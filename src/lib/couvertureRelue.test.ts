@@ -376,28 +376,109 @@ describe('la convention gardée avec le contrôle (préparée n° 55)', () => {
 
 // CE QUE L'IMPORT FAIT DE LA CONVENTION (REL-BQ1-Q3 (A)) : la poser quand le fichier la prouve, la demander sinon.
 describe('la convention que le fichier prouve à l’import (`conventionALImport`)', () => {
-  const controle = (coherent: boolean) => ({ coherent, dateInitiale: '2026-01-01' })
+  const controle = (coherent: boolean) => ({ coherent, dateInitiale: '2026-01-01', dateFinale: '2026-01-31', soldeInitial: 1000, soldeFinal: 1000 })
   it('un relevé qui boucle et porte, au jour de son ouverture, des opérations au total non nul s’ouvre le matin', () => {
-    expect(conventionALImport(controle(true), [m('2026-01-01', 12.5), m('2026-01-02', -3)] as { date: string; montant: number }[]))
-      .toEqual({ etat: 'prouvee', convention: 'matin' })
+    expect(conventionALImport(controle(true), [m('2026-01-01', 12.5), m('2026-01-02', -3)] as { date: string; montant: number }[], null))
+      .toEqual({ etat: 'prouvee', convention: 'matin', par: 'fichier' })
   })
   it('sans opération ce jour-là, ou à un total nul au centime, le fichier ne prouve rien : la question se pose', () => {
-    expect(conventionALImport(controle(true), [{ date: '2026-01-02', montant: -3 }])).toEqual({ etat: 'a_demander', jour: '2026-01-01' })
-    expect(conventionALImport(controle(true), [{ date: '2026-01-01', montant: 0.1 }, { date: '2026-01-01', montant: 0.2 }, { date: '2026-01-01', montant: -0.3 }]))
+    expect(conventionALImport(controle(true), [{ date: '2026-01-02', montant: -3 }], null)).toEqual({ etat: 'a_demander', jour: '2026-01-01' })
+    expect(conventionALImport(controle(true), [{ date: '2026-01-01', montant: 0.1 }, { date: '2026-01-01', montant: 0.2 }, { date: '2026-01-01', montant: -0.3 }], null))
       .toEqual({ etat: 'a_demander', jour: '2026-01-01' })
   })
   it('sans contrôle, ou un relevé qui ne boucle pas, rien à demander : il ne couvre rien', () => {
-    expect(conventionALImport(null, [{ date: '2026-01-01', montant: 5 }])).toEqual({ etat: 'sans_objet' })
-    expect(conventionALImport(controle(false), [{ date: '2026-01-01', montant: 5 }])).toEqual({ etat: 'sans_objet' })
+    expect(conventionALImport(null, [{ date: '2026-01-01', montant: 5 }], null)).toEqual({ etat: 'sans_objet' })
+    expect(conventionALImport(controle(false), [{ date: '2026-01-01', montant: 5 }], null)).toEqual({ etat: 'sans_objet' })
   })
-  it('ce qui se garde : la prouvée, la réponse du cabinet, nulle pour « je ne sais pas », sans réponse ou sans objet', () => {
-    const prouvee = { etat: 'prouvee', convention: 'matin' } as const
+  it('ce qui se garde : la prouvée — par le fichier ou par l’enchaînement —, la réponse du cabinet, nulle pour « je ne sais pas », sans réponse ou sans objet', () => {
+    const prouvee = { etat: 'prouvee', convention: 'matin', par: 'fichier' } as const
+    const enchainee = { etat: 'prouvee', convention: 'veille_au_soir', par: 'enchainement' } as const
     const aDemander = { etat: 'a_demander', jour: '2026-01-01' } as const
     expect(conventionAGarder(prouvee, 'veille_au_soir')).toBe('matin')
+    expect([conventionAGarder(enchainee, 'matin'), conventionAGarder(enchainee, null), conventionAGarder(enchainee, 'inconnue')])
+      .toEqual(['veille_au_soir', 'veille_au_soir', 'veille_au_soir'])
     expect(conventionAGarder(aDemander, 'veille_au_soir')).toBe('veille_au_soir')
     expect(conventionAGarder(aDemander, 'matin')).toBe('matin')
     expect([conventionAGarder(aDemander, 'inconnue'), conventionAGarder(aDemander, null), conventionAGarder({ etat: 'sans_objet' }, 'matin')])
       .toEqual([null, null, null])
+  })
+})
+
+// REL-BQ1-Q6 (A), décision du cabinet du 17/12/2026 : « Ne demander que si ni le fichier ni l'enchaînement des relevés ne le
+// prouvent ; sinon garder ce que dit l'enchaînement. » Le fichier d'abord ; puis le relevé PRÉCÉDENT du compte, celui que la
+// lecture lui donnera (le chaînage de `conventionsDesSoldes`) ; jamais une présomption (son suivant, le reste du compte). Ce qui
+// est prouvé s'écrit (`conventionAGarder`) : un fait du fichier, qui survit au retrait de son précédent. Données FICTIVES.
+describe('la convention que l’enchaînement avec le relevé précédent prouve à l’import (REL-BQ1-Q6 (A))', () => {
+  type Deja = Controle & { source_fichier: string | null }
+  const deja = (k: Controle, source_fichier: string): Deja => ({ ...k, source_fichier })
+  /** Le contrôle du fichier de mars, à l'import : ouvert le 01/03 à `ouverture`, aucune opération ce jour-là (le fichier ne
+   *  prouve rien), clos le 31/03. */
+  const MARS = { coherent: true, dateInitiale: '2026-03-01', dateFinale: '2026-03-31', soldeInitial: 500, soldeFinal: 480 }
+  const OPERATIONS_DE_MARS = [{ date: '2026-03-10', montant: -20 }]
+  const importer = (controles: readonly Deja[] | null, fichier: string | null = 'mars.csv', controle = MARS, operations = OPERATIONS_DE_MARS) =>
+    conventionALImport(controle, operations, controles === null ? null : { controles, fichier })
+  // Février, chaîné au matin (clos la veille du 01/03 sur 500), ou à la veille au soir (clos le 01/03 sur 500).
+  const FEV_MATIN = deja(releve('fevrier', '2026-02-01', '2026-02-28', 520, [m('2026-02-05', -20)]), 'fevrier.csv')
+  const FEV_SOIR = deja(releve('fevrier-soir', '2026-01-31', '2026-03-01', 520, [m('2026-02-05', -20)]), 'fevrier-soir.csv')
+
+  it('l’enchaînement prouve le matin : le précédent se termine la veille sur le solde d’ouverture — aucune question, la convention gardée', () => {
+    const a = importer([FEV_MATIN])
+    expect(a).toEqual({ etat: 'prouvee', convention: 'matin', par: 'enchainement' })
+    expect(conventionAGarder(a, null)).toBe('matin')
+  })
+  it('l’enchaînement prouve la veille au soir : le précédent se termine le jour même sur ce solde', () => {
+    expect(importer([FEV_SOIR])).toEqual({ etat: 'prouvee', convention: 'veille_au_soir', par: 'enchainement' })
+  })
+  it('le fichier prouve avant l’enchaînement, même quand celui-ci dit autre chose (un précédent arrêté avant une opération de son dernier jour)', () => {
+    const avecLePremier = { ...MARS, soldeFinal: 490 }
+    const operations = [{ date: '2026-03-01', montant: 10 }, { date: '2026-03-10', montant: -20 }]
+    expect(importer([FEV_SOIR], 'mars.csv', avecLePremier, operations)).toEqual({ etat: 'prouvee', convention: 'matin', par: 'fichier' })
+  })
+  it('ni l’un ni l’autre : le premier relevé du compte, un trou, un précédent clos la veille sur un autre solde, des relevés non lus', () => {
+    const question = { etat: 'a_demander', jour: '2026-03-01' }
+    expect(importer([])).toEqual(question)
+    expect(importer([deja(releve('janvier', '2026-01-01', '2026-01-31', 520, []), 'janvier.csv')])).toEqual(question)
+    expect(importer([deja(releve('fevrier', '2026-02-01', '2026-02-28', 521, [m('2026-02-05', -20)]), 'fevrier.csv')])).toEqual(question)
+    expect(importer(null)).toEqual(question)
+    // Le relevé qui suit (un import d'un mois passé) ne prouve rien de celui qu'on importe : une présomption de la même banque.
+    expect(importer([deja(releve('avril', '2026-04-01', '2026-04-30', 480, []), 'avril.csv')])).toEqual(question)
+    // Un solde du précédent non lu : rien ne s'enchaîne.
+    expect(importer([{ ...FEV_MATIN, solde_final: null as unknown as number }])).toEqual(question)
+  })
+  it('un enchaînement contradictoire ne prouve rien : clos le jour même sur un autre solde (« pas la veille au soir »), ou un précédent qui dépend de l’identifiant', () => {
+    const question = { etat: 'a_demander', jour: '2026-03-01' }
+    expect(importer([deja(releve('fevrier-soir', '2026-01-31', '2026-03-01', 530, [m('2026-02-05', -20)]), 'fevrier-soir.csv')])).toEqual(question)
+    // Un relevé d'un seul jour, le 01/03, déjà importé sous un autre nom, clos sur le même solde : rangé avant lui, le fichier a
+    // février pour précédent (le matin) ; rangé après, ce relevé (la veille au soir). Deux conventions : rien n'est prouvé.
+    const unJour = { ...MARS, dateFinale: '2026-03-01', soldeFinal: 500 }
+    const jumeau = deja(releve('jumeau', '2026-03-01', '2026-03-01', 500, []), 'jumeau.pdf')
+    expect(importer([FEV_MATIN, jumeau], 'un-jour.csv', unJour, [])).toEqual(question)
+    // Le même relevé, sous le même nom : son contrôle est celui que l'import remplace, il ne s'enchaîne pas à lui-même.
+    expect(importer([FEV_MATIN, jumeau], 'jumeau.pdf', unJour, [])).toEqual({ etat: 'prouvee', convention: 'matin', par: 'enchainement' })
+  })
+  it('le même relevé déjà importé sous un autre nom ne retire pas la preuve : rangé après lui, le fichier ne s’enchaîne à rien, rangé avant, à février', () => {
+    const autreNom = deja(releve('mars-pdf', '2026-03-01', '2026-03-31', 500, [m('2026-03-10', -20)]), 'mars.pdf')
+    expect(importer([FEV_MATIN, autreNom])).toEqual({ etat: 'prouvee', convention: 'matin', par: 'enchainement' })
+    expect(importer([FEV_MATIN, autreNom], 'mars.pdf')).toEqual({ etat: 'prouvee', convention: 'matin', par: 'enchainement' })
+    // Un jumeau d'un seul jour, clos le 01/03 sur un autre solde : « pas la veille au soir » ne dit aucune convention, celle de
+    // février reste la seule.
+    const unJour = { ...MARS, dateFinale: '2026-03-01', soldeFinal: 500 }
+    const autreSolde = deja(releve('jumeau', '2026-03-01', '2026-03-01', 510, []), 'jumeau.pdf')
+    expect(importer([FEV_MATIN, autreSolde], 'un-jour.csv', unJour, [])).toEqual({ etat: 'prouvee', convention: 'matin', par: 'enchainement' })
+  })
+  it('la preuve est celle de la lecture : gardée nulle, le chaînage dit la même convention ; gardée, elle survit au retrait de son précédent', () => {
+    const fichier = releve('mars', '2026-03-01', '2026-03-31', 500, [m('2026-03-10', -20)])
+    for (const precedent of [FEV_MATIN, FEV_SOIR]) {
+      const a = importer([precedent])
+      if (a.etat !== 'prouvee') throw new Error('prouvée attendue')
+      expect(conventionsDesSoldes([precedent, fichier]).get(fichier)).toBe(a.convention)
+      // Le précédent retiré : nulle, le relevé seul ne dirait plus rien ; gardée, il garde la sienne.
+      expect(conventionsDesSoldes([fichier]).get(fichier)).toBeNull()
+      const garde = { ...fichier, convention_du_solde: conventionAGarder(a, null) }
+      expect(conventionsDesSoldes([garde]).get(garde)).toBe(a.convention)
+      expect(relireLesControles([garde], [m('2026-03-10', -20)]).map(tient))
+        .toEqual([{ convention: a.convention, couvre: { debut: a.convention === 'matin' ? '2026-03-01' : '2026-03-02', fin: '2026-03-31' } }])
+    }
   })
 })
 

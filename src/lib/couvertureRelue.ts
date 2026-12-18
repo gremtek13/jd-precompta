@@ -27,9 +27,12 @@
 // LA CONVENTION GARDÉE AVEC LE CONTRÔLE (REL-BQ1-Q2 et Q3 (A), décisions du cabinet du 17/12/2026 ; préparée n° 55,
 // `convention_du_solde_et_couverture_relue`). Le contrôle garde la convention de son solde d'ouverture (`convention_du_solde`,
 // nulle d'emblée) : l'import la pose quand le fichier la PROUVE (`conventionALImport` : une opération du fichier datée du jour
-// du solde d'ouverture, au total non nul, dans un relevé qui boucle — la veille au soir, elle serait comptée deux fois) et la
-// demande au cabinet sinon, qui peut répondre qu'il ne sait pas. Gardée, elle passe AVANT le chaînage, pour son relevé seul ;
-// nulle, le chaînage d'hier. La base lit la même règle (`couverture_du_releve`, la même préparée), dans le même ordre.
+// du solde d'ouverture, au total non nul, dans un relevé qui boucle — la veille au soir, elle serait comptée deux fois) ou,
+// sinon, quand l'ENCHAÎNEMENT avec le relevé précédent du compte la prouve (REL-BQ1-Q6 (A), décision du cabinet du 17/12/2026 :
+// « Ne demander que si ni le fichier ni l'enchaînement des relevés ne le prouvent ; sinon garder ce que dit l'enchaînement »),
+// et la demande au cabinet dans les autres cas, qui peut répondre qu'il ne sait pas. Gardée, elle passe AVANT le chaînage, pour
+// son relevé seul ; nulle, le chaînage d'hier. La base lit la même règle (`couverture_du_releve`, la même préparée), dans le
+// même ordre. Les contrôles d'avant restent nuls (REL-BQ1-Q7 (A) : « l'enchaînement suffit, et un nouvel import la pose »).
 //
 // LA RÈGLE. Un contrôle cohérent, daté aux deux bouts, TIENT quand la somme, en centimes entiers, des mouvements de son compte
 // datés de sa période, lue sous sa convention (du `periode_debut` au `periode_fin` le matin ; du lendemain au `periode_fin` la
@@ -152,6 +155,22 @@ function jonction(precedent: ControleARelire & Date_, suivant: ControleARelire &
 }
 const estUneConvention = (j: Jonction | null | undefined): j is ConventionDuSolde => j === 'matin' || j === 'veille_au_soir'
 
+/** Les relevés datés, rangés comme lib/suiteDesReleves.ts (par début, fin, identifiant), chacun avec son PRÉCÉDENT : parmi ceux
+ *  rangés avant lui, celui qui va le plus loin — un relevé contenu dans un autre ne devient le précédent de personne. La lecture
+ *  (`conventionsDesSoldes`) et l'import (`conventionALImport`) le tirent de cette seule fonction. */
+function avecLeurPrecedent<C extends ControleARelire>(controles: readonly C[]): { releve: C & Date_; precedent: (C & Date_) | null }[] {
+  const dates = controles
+    .filter((k): k is C & Date_ => !!k.periode_debut && !!k.periode_fin)
+    .sort((a, b) => compare(a.periode_debut, b.periode_debut) || compare(a.periode_fin, b.periode_fin) || compare(a.id, b.id))
+  const rangees: { releve: C & Date_; precedent: (C & Date_) | null }[] = []
+  let precedent: (C & Date_) | null = null
+  for (const releve of dates) {
+    rangees.push({ releve, precedent })
+    if (precedent === null || releve.periode_fin > precedent.periode_fin) precedent = releve
+  }
+  return rangees
+}
+
 /**
  * La convention du solde d'ouverture de chaque relevé daté : celle que son contrôle garde ; sinon, lue au chaînage des soldes
  * (l'en-tête), celle que dit son précédent ; sinon celle que dit son suivant ; sinon celle que tous les chaînages du compte disent
@@ -159,25 +178,21 @@ const estUneConvention = (j: Jonction | null | undefined): j is ConventionDuSold
  * reçus sont ceux d'UN compte, à soldes lus (`lectureIncomplete`).
  */
 export function conventionsDesSoldes<C extends ControleARelire>(controles: readonly C[]): Map<C, ConventionDuSolde | null> {
-  const dates = controles
-    .filter((k): k is C & Date_ => !!k.periode_debut && !!k.periode_fin)
-    .sort((a, b) => compare(a.periode_debut, b.periode_debut) || compare(a.periode_fin, b.periode_fin) || compare(a.id, b.id))
+  const rangees = avecLeurPrecedent(controles)
   const propres = new Map<C, Jonction>()
   const parLeSuivant = new Map<C, Set<ConventionDuSolde>>()
-  let precedent: (C & Date_) | null = null
-  for (const suivant of dates) {
-    const j = precedent === null ? 'inconnue' : jonction(precedent, suivant)
-    propres.set(suivant, j)
+  for (const { releve, precedent } of rangees) {
+    const j = precedent === null ? 'inconnue' : jonction(precedent, releve)
+    propres.set(releve, j)
     if (precedent !== null && estUneConvention(j)) {
       const dites = parLeSuivant.get(precedent) ?? new Set<ConventionDuSolde>()
       parLeSuivant.set(precedent, dites.add(j))
     }
-    if (precedent === null || suivant.periode_fin > precedent.periode_fin) precedent = suivant
   }
   const votes = new Set([...propres.values()].filter(estUneConvention))
   const duCompte = votes.size === 1 ? [...votes][0] : null
   const conventions = new Map<C, ConventionDuSolde | null>()
-  for (const k of dates) {
+  for (const { releve: k } of rangees) {
     const propre = propres.get(k)
     const dites = parLeSuivant.get(k)
     const duSuivant = dites !== undefined && dites.size === 1 ? [...dites][0] : null
@@ -272,31 +287,84 @@ export function estUnReleveControle(controle: ControleARelire): boolean {
   return controle.coherent && !!controle.periode_debut && !!controle.periode_fin && controle.periode_debut <= controle.periode_fin
 }
 
-/** Ce que l'import fait de la convention d'un relevé (REL-BQ1-Q3 (A)) : rien à demander sans contrôle qui boucle (le relevé ne
- *  couvre rien) ; la poser quand le fichier la prouve ; la demander au cabinet sinon. */
+/** Ce que l'import fait de la convention d'un relevé (REL-BQ1-Q3 et Q6 (A)) : rien à demander sans contrôle qui boucle (le relevé
+ *  ne couvre rien) ; la poser quand le fichier la prouve, ou sinon l'enchaînement avec le relevé précédent du compte (`par`) ; la
+ *  demander au cabinet sinon. */
 export type ConventionALImport =
   | { etat: 'sans_objet' }
-  | { etat: 'prouvee'; convention: ConventionDuSolde }
+  | { etat: 'prouvee'; convention: ConventionDuSolde; par: 'fichier' | 'enchainement' }
   | { etat: 'a_demander'; jour: string }
 
-/** Le contrôle d'un fichier à l'import (lib/soldeReleve.ts, `ControleSolde`) : ce que la preuve en lit. */
-export interface ControleDuFichier { coherent: boolean; dateInitiale: string }
+/** Le contrôle d'un fichier à l'import (lib/soldeReleve.ts, `ControleSolde`) : ce que la preuve en lit — ses deux dates et ses
+ *  deux soldes, que l'enchaînement confronte au relevé précédent. */
+export interface ControleDuFichier { coherent: boolean; dateInitiale: string; dateFinale: string; soldeInitial: number; soldeFinal: number }
+
+/** Les relevés déjà contrôlés du compte de l'import, lus en ENTIER, et le nom du fichier importé : le contrôle qui porte ce nom
+ *  est celui que l'import remplace (il s'écrit sur le dossier et le nom du fichier), il ne s'enchaîne pas à lui-même. `null` :
+ *  ils n'ont pas été lus, ou pas en entier — l'enchaînement ne prouve alors rien, et la question se pose. Obligatoire : un
+ *  appelant qui l'oublierait poserait la question à chaque import. */
+export type EnchainementALImport = {
+  controles: readonly (ControleARelire & { source_fichier: string | null })[]
+  fichier: string | null
+} | null
 
 /**
- * La convention que le FICHIER prouve, sinon qu'il faut demander. Un relevé qui boucle et qui porte, au jour de son solde
- * d'ouverture, des opérations au total non nul (en centimes entiers) s'ouvre le MATIN : lu la veille au soir, ce solde les
- * compterait déjà, et le relevé ne bouclerait pas. Sans opération ce jour-là, ou à un total nul, les deux lectures bouclent :
- * le fichier ne prouve rien, et la veille au soir ne se prouve jamais par le fichier seul. Sans contrôle, ou qui ne boucle
- * pas, rien à demander. Les opérations reçues sont celles que le contrôle a sommées.
+ * La convention que le FICHIER prouve, sinon l'ENCHAÎNEMENT avec le relevé précédent du compte, sinon qu'il faut demander.
+ *
+ * Le fichier : un relevé qui boucle et qui porte, au jour de son solde d'ouverture, des opérations au total non nul (en centimes
+ * entiers) s'ouvre le MATIN — lu la veille au soir, ce solde les compterait déjà, et le relevé ne bouclerait pas. Sans
+ * opération ce jour-là, ou à un total nul, les deux lectures bouclent : le fichier ne prouve rien, et la veille au soir ne se
+ * prouve jamais par le fichier seul. Il passe AVANT l'enchaînement : sa preuve est une conséquence du contrôle, celle de
+ * l'enchaînement suppose un précédent fidèle (un précédent arrêté avant une opération de son dernier jour se lit « la veille
+ * au soir » à tort).
+ *
+ * L'enchaînement (REL-BQ1-Q6 (A)) : la règle du chaînage de la lecture (`jonction`), sur le précédent que la lecture lui
+ * donnera — parmi les relevés du compte rangés avant lui, celui qui va le plus loin (`avecLeurPrecedent`) : clos la VEILLE de
+ * son premier jour sur son solde d'ouverture, le matin ; clos le JOUR MÊME sur ce solde, la veille au soir. Rien d'autre ne
+ * prouve : ni un précédent clos le jour même sur un autre solde (« pas la veille au soir » ne dit pas « le matin »), ni ce que
+ * disent son suivant ou les autres relevés du compte (la même banque datant ses relevés de la même façon : une présomption,
+ * que la lecture applique encore à une convention nulle, jamais une preuve) — le premier relevé d'un compte, et un relevé qui
+ * ne s'enchaîne à rien, posent la question. Le précédent peut dépendre de l'identifiant que la base donnera au contrôle (un
+ * relevé de la même période déjà importé sous un autre nom) : le fichier se range avant puis après lui, et la preuve tient si
+ * ces précédents ne disent qu'UNE convention — l'un peut ne rien dire (« pas la veille au soir », un relevé qui ne s'enchaîne
+ * pas), aucun n'en dit une autre ; sinon, la question.
+ *
+ * CE QUI SE GARDE : la convention que l'enchaînement prouve s'écrit dans la colonne, comme celle du fichier — « garder ce
+ * que dit l'enchaînement ». Laissée nulle, la lecture la redéduirait à chaque fois du relevé précédent : qu'il soit retiré,
+ * ou remplacé par un fichier qui ne s'enchaîne plus (un export arrêté avant la fin du mois), et le relevé, que rien n'a
+ * changé, deviendrait « convention inconnue » et ne couvrirait plus rien. Écrite, elle reste ce que les deux soldes
+ * imprimés ont prouvé le jour de l'import, un fait du fichier, pas de son voisin. Une convention gardée ne vote pas pour ses
+ * voisins (`conventionsDesSoldes`) : écrite, elle ne change rien à leur lecture.
  */
 export function conventionALImport(
-  controle: ControleDuFichier | null, operations: readonly { date: string; montant: number }[],
+  controle: ControleDuFichier | null, operations: readonly { date: string; montant: number }[], enchainement: EnchainementALImport,
 ): ConventionALImport {
   if (controle === null || !controle.coherent) return { etat: 'sans_objet' }
   const jour = controle.dateInitiale.slice(0, 10)
   let net = 0
   for (const o of operations) if (o.date.slice(0, 10) === jour) net += centimes(o.montant)
-  return net !== 0 ? { etat: 'prouvee', convention: 'matin' } : { etat: 'a_demander', jour }
+  if (net !== 0) return { etat: 'prouvee', convention: 'matin', par: 'fichier' }
+  const parLePrecedent = enchainement === null ? null : conventionParLePrecedent(controle, enchainement)
+  return parLePrecedent === null ? { etat: 'a_demander', jour } : { etat: 'prouvee', convention: parLePrecedent, par: 'enchainement' }
+}
+
+/** Ce que l'enchaînement avec le relevé précédent prouve du fichier (voir `conventionALImport`), ou `null`. */
+function conventionParLePrecedent(controle: ControleDuFichier, { controles, fichier }: NonNullable<EnchainementALImport>): ConventionDuSolde | null {
+  const autres = controles.filter((k) => fichier === null || k.source_fichier !== fichier)
+  // Un solde non lu : rien ne s'enchaîne (le côté fermé : la question).
+  if (!autres.every((k) => estLu(k.solde_initial) && estLu(k.solde_final))) return null
+  const dites = new Set<Jonction>()
+  // Rangé avant, puis après, tout relevé de la même période : '' et '\uffff' encadrent tout identifiant de la base.
+  for (const id of ['', '\uffff']) {
+    const lui: ControleARelire = {
+      id, coherent: controle.coherent, periode_debut: controle.dateInitiale.slice(0, 10), periode_fin: controle.dateFinale.slice(0, 10),
+      solde_initial: controle.soldeInitial, solde_final: controle.soldeFinal,
+    }
+    const rangee = avecLeurPrecedent<ControleARelire>([...autres, lui]).find((r) => r.releve === lui)
+    dites.add(rangee === undefined || rangee.precedent === null ? 'inconnue' : jonction(rangee.precedent, rangee.releve))
+  }
+  const conventions = [...dites].filter(estUneConvention)
+  return conventions.length === 1 ? conventions[0] : null
 }
 
 /** La réponse du cabinet à la question de l'import : une convention, ou « je ne sais pas » (gardée nulle : le chaînage dira). */

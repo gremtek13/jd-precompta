@@ -61,7 +61,7 @@ describe('la convention du solde d’ouverture, en base (la préparée n° 55)',
     expect(code).toContain('coalesce(j.gardee,')
     expect(MODULE).toContain('if (estUneConvention(gardee)) conventions.set(k, gardee)')
     expect(code).toContain('order by a.fin desc, a.rang')
-    expect(MODULE).toContain('if (precedent === null || suivant.periode_fin > precedent.periode_fin) precedent = suivant')
+    expect(MODULE).toContain('if (precedent === null || releve.periode_fin > precedent.periode_fin) precedent = releve')
     expect(code).toContain("case l.convention when 'matin' then l.debut when 'veille_au_soir' then l.debut + 1 end as du")
     expect(MODULE).toContain("const total = cumul[rang(jours, fin, true)] - cumul[rang(jours, debut, convention === 'veille_au_soir')]")
     expect(code).toContain("when j.propre = 'pas_le_soir' then case when coalesce(s.dite, c.dite) = 'matin' then 'matin' end")

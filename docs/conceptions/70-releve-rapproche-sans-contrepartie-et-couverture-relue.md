@@ -76,6 +76,45 @@ accès qui porte « Dossier ».
 - **Le relevé qui ne tient plus** (Q4) : une carte de l'onglet Banque et l'attention `releves-qui-ne-tiennent-plus`, jamais
   un préalable de la validation (`lib/relevesQuiNeTiennentPlus.ts`) ; l'import de réparation reste à concevoir.
 - **Le drapeau** (Q5) : `COUVERTURE_RELUE_PREVUE` se lève dans le commit qui range la migration dans l'export.
-- **Ouvertes** : REL-BQ1-Q6, la question posée même quand le chaînage du relevé précédent dit déjà la convention (43 des 44
-  relevés cohérents de la production n'ont aucune opération à leur premier jour) ; REL-BQ1-Q7, un geste pour dire la
-  convention des contrôles d'avant (nulle, déduite du chaînage à la lecture).
+- **Ouvertes le 17/12/2026, tranchées (A) le même jour** (§ 5) : REL-BQ1-Q6, la question posée même quand le chaînage du
+  relevé précédent dit déjà la convention (43 des 44 relevés cohérents de la production n'ont aucune opération à leur premier
+  jour) ; REL-BQ1-Q7, un geste pour dire la convention des contrôles d'avant (nulle, déduite du chaînage à la lecture).
+
+## 5. REL-BQ1-Q6 et Q7 (A), le 17/12/2026 : l'enchaînement prouve, et ce qui se garde
+
+**Q6 (A)** — « Ne demander que si ni le fichier ni l'enchaînement des relevés ne le prouvent ; sinon garder ce que dit
+l'enchaînement. » `conventionALImport` reçoit, en troisième paramètre obligatoire, les relevés déjà contrôlés du compte de
+l'import, lus en entier, et le nom du fichier (`null` : non lus, rien ne s'enchaîne, la question se pose). Dans l'ordre :
+
+1. **le fichier** (inchangé) : une opération datée du premier jour, au total non nul, dans un relevé qui boucle — le matin ;
+   il passe avant l'enchaînement, sa preuve étant une conséquence du contrôle (un précédent arrêté avant une opération de son
+   dernier jour se lirait « la veille au soir » à tort) ;
+2. **l'enchaînement avec le relevé précédent** : le précédent que la lecture lui donnera (parmi les relevés du compte rangés
+   avant lui par début, fin, identifiant, celui qui va le plus loin ; `avecLeurPrecedent`, désormais la seule fonction qui le
+   tire, pour la lecture comme pour l'import), jugé par la règle du chaînage (`jonction`) — clos la veille du premier jour sur
+   le solde d'ouverture : le matin ; clos le jour même sur ce solde : la veille au soir. Le contrôle qui porte le nom du
+   fichier est celui que l'import remplace : il ne s'enchaîne pas à lui-même. Un relevé de la même période déjà importé sous
+   un autre nom peut changer le précédent selon l'identifiant que la base donnera : le fichier se range avant puis après lui,
+   et la preuve tient si ces précédents ne disent qu'une convention ;
+3. **sinon la question** : le premier relevé d'un compte, un relevé qui ne s'enchaîne à rien (un trou, un précédent clos sur
+   un autre solde, « pas la veille au soir »), des relevés non lus ou un solde non lu. Ce que disent le relevé SUIVANT ou le
+   reste du compte (la même banque datant ses relevés de la même façon) reste une présomption, que la lecture applique à une
+   convention nulle, jamais une preuve : la fiche de Q6 dit que la question ne reste « que pour le premier relevé d'un compte,
+   ou un relevé qui ne s'enchaîne à rien ».
+
+**Ce qui se garde : la convention prouvée par l'enchaînement s'ÉCRIT dans la colonne**, comme celle du fichier
+(`conventionAGarder` la rend pour l'une comme pour l'autre). Laissée nulle, la lecture la redéduirait à chaque fois du relevé
+précédent : retiré, ou remplacé par un fichier qui ne s'enchaîne plus (un export arrêté avant la fin du mois), il emporterait
+avec lui la convention d'un relevé que rien n'a changé, devenu « convention inconnue » — qui ne couvre plus rien dans « Mon
+année », alors que la base (`couverture_du_releve`, qui ne relit pas un relevé de convention inconnue) le compterait encore.
+Écrite, elle reste ce que deux soldes imprimés ont prouvé le jour de l'import : un fait du fichier, pas de son voisin. Un
+précédent remplacé par une version qui contredirait la preuve (clos le jour même au lieu de la veille, sur le même solde)
+supposerait un premier jour sans mouvement net : les deux lectures y donnent la même somme, et la gardée n'y est pas fausse.
+Une convention gardée ne vote pas pour ses voisins : l'écrire ne change rien à leur lecture. Le commentaire que la préparée
+n° 55 pose sur la colonne ne nomme que le fichier et le cabinet (« prouvée par le fichier […] ou dite par le cabinet à
+l'import ») : il ne se complète pas sans changer le texte présenté au cabinet, et reste tel jusqu'à une migration qui touche
+cette table.
+
+**Q7 (A)** — « Non : l'enchaînement suffit, et un nouvel import la pose. » Rien à écrire : aucun geste pour dire la convention
+d'un contrôle d'avant, aucune donnée posée par la migration ; un contrôle d'avant reste nul et se lit au chaînage, et
+réimporter son fichier pose sa convention (prouvée par le fichier, par l'enchaînement, ou dite).

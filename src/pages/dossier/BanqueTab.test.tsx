@@ -8279,9 +8279,16 @@ describe('REL-BQ1 — la date du solde d’ouverture à l’import, et le relev�
   const PHRASE_DE_JUIN = 'Le relevé du 01/06/2025 au 30/06/2025 (« releve-juin.csv ») ne tient plus depuis son import : les mouvements de sa '
     + 'période font 50,00\u00a0€ de moins qu’à l’import.'
 
+  // REL-BQ1-Q6 (A) : février, déjà importé et contrôlé, clos sur le solde d'ouverture de mars — la veille (le matin) ou le jour
+  // même (la veille au soir).
+  const FEVRIER: ControleReleveBancaire = { ...JUIN, id: 'controle-fevrier', source_fichier: 'releve-fevrier.csv', solde_initial: 1050,
+    solde_final: 1000, somme_mouvements: -50, periode_debut: '2025-02-01', periode_fin: '2025-02-28', convention_du_solde: null }
+  const FEVRIER_AU_SOIR: ControleReleveBancaire = { ...FEVRIER, id: 'controle-fevrier-soir', source_fichier: 'releve-fevrier-soir.csv',
+    periode_debut: '2025-01-31', periode_fin: '2025-03-01' }
+
   it('baissé : aucune question, le contrôle part sans la colonne, et aucun relevé ne se dit « ne tient plus »', async () => {
     reinitialiser()
-    faux.controlesReleves = [JUIN]
+    faux.controlesReleves = [FEVRIER, JUIN]
     rendre()
     const bouton = await deposer(CSV_SANS_LE_PREMIER, 'releve-mars.csv')
     expect(screen.queryByText(/Le solde d’ouverture de ce relevé/)).toBeNull()
@@ -8325,6 +8332,42 @@ describe('REL-BQ1 — la date du solde d’ouverture à l’import, et le relev�
     await act(async () => { bouton.click() })
     await waitFor(() => expect(controles()).toHaveLength(2))
     expect(controles()[1]).toMatchObject({ periode_debut: '2025-04-01', convention_du_solde: 'matin' })
+  })
+
+  it('levé : le relevé précédent du compte, clos la veille sur le solde d’ouverture, prouve le matin — aucune question, la convention gardée (REL-BQ1-Q6 (A))', async () => {
+    reinitialiser()
+    drapeauDeLaCouverture.leve = true
+    faux.controlesReleves = [FEVRIER]
+    rendre()
+    const bouton = await deposer(CSV_SANS_LE_PREMIER, 'releve-mars.csv')
+    expect(screen.queryByText(/Le solde d’ouverture de ce relevé/)).toBeNull()
+    expect(screen.queryByText(REFUS_SANS_CONVENTION)).toBeNull()
+    expect((bouton as HTMLButtonElement).disabled).toBe(false)
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(controles()).toHaveLength(1))
+    expect(controles()[0]).toMatchObject({ periode_debut: '2025-03-01', coherent: true, convention_du_solde: 'matin' })
+  })
+
+  it('levé : le précédent clos le jour même sur ce solde prouve la veille au soir, gardée', async () => {
+    reinitialiser()
+    drapeauDeLaCouverture.leve = true
+    faux.controlesReleves = [FEVRIER_AU_SOIR]
+    rendre()
+    const bouton = await deposer(CSV_SANS_LE_PREMIER, 'releve-mars.csv')
+    expect(screen.queryByText(/Le solde d’ouverture de ce relevé/)).toBeNull()
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(controles()).toHaveLength(1))
+    expect(controles()[0]).toMatchObject({ periode_debut: '2025-03-01', convention_du_solde: 'veille_au_soir' })
+  })
+
+  it('levé : un précédent clos la veille sur un autre solde ne prouve rien — la question se pose, l’import l’attend', async () => {
+    reinitialiser()
+    drapeauDeLaCouverture.leve = true
+    faux.controlesReleves = [{ ...FEVRIER, solde_final: 999.99 }]
+    rendre()
+    const bouton = await deposer(CSV_SANS_LE_PREMIER, 'releve-mars.csv')
+    expect(screen.getByText('Le solde d’ouverture de ce relevé, au 01/03/2025 : celui du matin, ou celui du soir ?')).toBeTruthy()
+    expect((bouton as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('levé : un relevé dont un mouvement de sa période a changé depuis son import se dit, avec son écart ; celui qui tient, non', async () => {

@@ -3270,18 +3270,21 @@ function celluleDeLaDateDeValeur(l: ReturnType<typeof interpreterReleve>['lignes
   return l.valeur.ecart === 'illisible' ? 'Illisible, non gardée' : `À plus de ${ECART_MAXIMAL_DE_LA_DATE_DE_VALEUR} jours, non gardée`
 }
 
-// REL-BQ1-Q3 (A) : ce que l'import fait de la date du solde d'ouverture d'un fichier (lib/couvertureRelue.ts, `conventionALImport`),
-// et la clé de sa question — le fichier, ses dates, ses soldes et sa somme : une réponse ne vaut que pour le fichier qui l'a reçue.
-// Drapeau `COUVERTURE_RELUE_PREVUE` baissé, rien : l'import d'hier.
+// REL-BQ1-Q3 et Q6 (A) : ce que l'import fait de la date du solde d'ouverture d'un fichier (lib/couvertureRelue.ts,
+// `conventionALImport`) — prouvée par le fichier, sinon par l'enchaînement avec le relevé précédent du compte (`controlesDuCompte`,
+// lus en entier, ou `null` : rien ne s'enchaîne, la question se pose), sinon demandée —, et la clé de sa question — le fichier, ses
+// dates, ses soldes et sa somme : une réponse ne vaut que pour le fichier qui l'a reçue. Drapeau `COUVERTURE_RELUE_PREVUE` baissé,
+// rien : l'import d'hier.
 interface ConventionDuFichier { a: ConventionALImport; cle: string }
 function conventionDuFichier(
   soldes: { date: string; montant: number }[], operations: { date: string; montant: number }[], fichier: string | null,
+  controlesDuCompte: ControleReleveBancaire[] | null,
 ): ConventionDuFichier | null {
   if (!COUVERTURE_RELUE_PREVUE) return null
   const controle = controlerSolde(soldes, operations)
   if (controle === null) return { a: { etat: 'sans_objet' }, cle: '' }
   return {
-    a: conventionALImport(controle, operations),
+    a: conventionALImport(controle, operations, controlesDuCompte === null ? null : { controles: controlesDuCompte, fichier }),
     cle: [fichier ?? '', controle.dateInitiale, controle.dateFinale, controle.soldeInitial, controle.soldeFinal, controle.sommeMouvements].join('|'),
   }
 }
@@ -3569,12 +3572,15 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
     ? phraseDuControleSansLesDatesAVenir({ soldesDuControle: lecturePdf.soldes, operations: lecturePdf.operations, operationsAVenir: lecturePdf.operationsAVenir })
     : null
   const refusPartPdf = partPdf ? refusDeLaPart(partPdf, frontiere, 'Aucune opération à importer : leurs montants sont nuls ou leurs dates vides.') : null
-  // REL-BQ1-Q3 (A) : la date du solde d'ouverture que le fichier prouve, sinon demandée avant le clic (lib/couvertureRelue.ts,
-  // `conventionALImport`), sur les soldes et les opérations que le contrôle somme. Drapeau `COUVERTURE_RELUE_PREVUE` baissé, rien.
+  // REL-BQ1-Q3 et Q6 (A) : la date du solde d'ouverture que le fichier prouve, sinon l'enchaînement avec le relevé précédent du
+  // compte, sinon demandée avant le clic (lib/couvertureRelue.ts, `conventionALImport`), sur les soldes et les opérations que le
+  // contrôle somme. Drapeau `COUVERTURE_RELUE_PREVUE` baissé, rien.
   const conventionCsv = useMemo(() => (interpretation
-    ? conventionDuFichier(interpretation.soldesDuControle, interpretation.operations, sourceFileName) : null), [interpretation, sourceFileName])
+    ? conventionDuFichier(interpretation.soldesDuControle, interpretation.operations, sourceFileName, controlesDuCompte) : null),
+  [interpretation, sourceFileName, controlesDuCompte])
   const conventionPdf = useMemo(() => (lecturePdf
-    ? conventionDuFichier(lecturePdf.soldes, lecturePdf.operations, sourceFileName) : null), [lecturePdf, sourceFileName])
+    ? conventionDuFichier(lecturePdf.soldes, lecturePdf.operations, sourceFileName, controlesDuCompte) : null),
+  [lecturePdf, sourceFileName, controlesDuCompte])
   const reponseDuFichier = (q: ConventionDuFichier | null) => (q !== null && reponseDeLaConvention?.cle === q.cle ? reponseDeLaConvention.reponse : null)
   const refusDeLaConvention = (q: ConventionDuFichier | null) => (q?.a.etat === 'a_demander' && reponseDuFichier(q) === null ? REFUS_SANS_CONVENTION : null)
   const refusConventionCsv = refusDeLaConvention(conventionCsv)
