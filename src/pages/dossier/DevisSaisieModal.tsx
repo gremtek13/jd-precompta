@@ -325,13 +325,13 @@ export default function DevisSaisieModal(props: Props) {
                     <input aria-label={`Désignation de la ligne ${i + 1}`} value={l.designation} onChange={(e) => changerLigne(l.cle, 'designation', e.target.value)} />
                   </td>
                   <td data-libelle="Quantité">
-                    <ChampNombre aria-label={`Quantité de la ligne ${i + 1}`} regles={REGLES_D_UNE_LIGNE_DE_DEVIS.quantite} value={l.quantite} onChange={(e) => changerLigne(l.cle, 'quantite', e.target.value)} style={{ width: 90 }} />
+                    <ChampNombre aria-label={`Quantité de la ligne ${i + 1}`} regles={REGLES_D_UNE_LIGNE_DE_DEVIS.quantite} value={l.quantite} onChange={(e) => changerLigne(l.cle, 'quantite', e.target.value)} style={{ width: 110 }} />
                   </td>
                   <td data-libelle="Prix unitaire HT">
                     <ChampNombre aria-label={`Prix unitaire HT de la ligne ${i + 1}`} regles={REGLES_D_UNE_LIGNE_DE_DEVIS.prix} value={l.prix} onChange={(e) => changerLigne(l.cle, 'prix', e.target.value)} style={{ width: 120 }} />
                   </td>
                   <td data-libelle="TVA %">
-                    <ChampNombre aria-label={`Taux de TVA de la ligne ${i + 1}`} regles={REGLES_D_UNE_LIGNE_DE_DEVIS.taux} value={l.taux} onChange={(e) => changerLigne(l.cle, 'taux', e.target.value)} style={{ width: 70 }} />
+                    <ChampNombre aria-label={`Taux de TVA de la ligne ${i + 1}`} regles={REGLES_D_UNE_LIGNE_DE_DEVIS.taux} value={l.taux} onChange={(e) => changerLigne(l.cle, 'taux', e.target.value)} style={{ width: 80 }} />
                   </td>
                   <td className="td-actions">
                     {lignes.length > 1 && (

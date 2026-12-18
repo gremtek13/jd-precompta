@@ -246,6 +246,10 @@ fieldset.field:not([style]) > legend { padding: 0 6px; font-size: 0.8rem; font-w
    non un `alignItems` en ligne : sur téléphone la rangée devient une colonne, où `flex-end` calerait les
    champs à DROITE, à la largeur de leur contenu — le style en ligne l'emporterait sur la règle mobile. */
 .field-row.aligne-bas { align-items: flex-end; }
+/* Le refus d'un `ChampNombre` (« abc n'est pas un nombre ») se dit SOUS son champ, sur sa ligne : dans une cellule de tableau il restait collé
+   à droite du champ, et dans une rangée calée sur le bas il montait les champs voisins au niveau de sa dernière ligne (banc, 18/12/2026). */
+.champ-nombre-refus { display: block; font-size: 0.8rem; line-height: 1.35; }
+.field-row.aligne-bas:has(.champ-nombre-refus) { align-items: flex-start; }
 /* Une rangée de boutons qui suit un repli (« Déjà facturé (2) » de « À facturer ») ne le touche plus : sans cette marge, le bouton
    collait au triangle du résumé (banc, 30/11/2026). */
 details + .field-row.aligne-bas,
@@ -2182,7 +2186,7 @@ div.encart-fe-ligne:hover { background: var(--color-surface); border-color: var(
      la ligne prend alors la largeur du champ le plus large, une liste à l'option longue sort de sa carte
      (mesuré le 30/09/2026 : 35 px pour le régime de TVA, 32 px pour le véhicule d'Informations). */
   .field-row { flex-direction: column; flex-wrap: nowrap; gap: 0; }
-  .field-row.aligne-bas { align-items: stretch; }
+  .field-row.aligne-bas, .field-row.aligne-bas:has(.champ-nombre-refus) { align-items: stretch; }
   /* Une rangée écrite en ligne (`display: flex; flex-wrap: wrap` posés sur l'élément) reste en colonne ici, mais le `flex: 1 1 240px`
      de ses champs devient alors une HAUTEUR de base : un grand vide sous « Fichier à joindre » (mesuré le 03/12/2026 sur « Mes demandes »
      à 390 px, 240 px de vide par réponse). En colonne, un champ prend la hauteur de son contenu ; l'`!important` l'emporte sur le style en ligne. */

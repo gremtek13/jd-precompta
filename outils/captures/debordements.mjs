@@ -32,6 +32,7 @@
 //   node outils/captures/debordements.mjs 1440 cabinet-neuf  # le premier jour d'un autre cabinet (levier `banc-cabinet-neuf`) : le socle
 //                                                           # seul, le chef seul, aucun dossier, puis un dossier neuf vide, onglet par
 //                                                           # onglet, et l'adresse directe d'un onglet fermé (`VISITES_CABINET_NEUF`)
+//   CAPTURES=<dossier> node outils/captures/debordements.mjs …  # une image par visite jouée, à regarder
 //   BANC_PORT=5200 node outils/captures/debordements.mjs …  # le banc servi sur un autre port (vite.config.ts le lit aussi)
 //   Les mesures elles-mêmes vivent dans mesures.mjs, que gestes.mjs reprend après chaque geste qui écrit.
 //   Les visites `factures/*` ouvrent chacune une fenêtre superposée et la mesurent contre sa carte (`fenetre`), dont celles
@@ -76,7 +77,7 @@
 // barres du bas posées AU-DESSUS des fenêtres : à 390 px, 20 boutons recouverts au cabinet et 10 chez le client ; à 720 px, 17 et 12.
 // Une ligne de plus dit le compte avant le total.
 import { chromium } from 'playwright-core'
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import {
   BASE_DU_BANC, SECTION_LIBRE, contrePassationFaite, contrePassationOuverte, contrePassationRetiree, ecritureLibrePassee, ecritureLibreRetiree, ecrituresFigeesOuvertes, ecrituresLibresSemees,
@@ -1196,6 +1197,71 @@ const VISITES_DE_LA_CONVENTION = [
   },
 ]
 
+// LES ÉCRANS DU 18/12/2026 : la fenêtre « Nouveau dossier » et son champ « Première année tenue » (dit, puis refusé), la carte des mouvements
+// non classés au-dessus de la 2035 de Clôture, la carte « Début d'activité et ACRE » de Cotisations, et un `ChampNombre` REFUSÉ (le message
+// sous le champ, dit au départ du champ) dans la caisse, une ligne de devis et l'onglet TVA.
+const refuserUnNombre = async (page, champ, saisie) => {
+  await champ.fill(saisie)
+  await champ.blur()
+  await page.locator('.champ-nombre-refus').first().waitFor({ timeout: 10000 })
+}
+const VISITES_DU_18_DECEMBRE = [
+  {
+    nom: 'nouveau-dossier/premiere-annee', chemin: '#/dossiers?nouveau=1', sansAssistant: true,
+    fenetre: '[aria-labelledby="fenetre-nouveau-dossier"]',
+    apres: async (page) => {
+      await page.getByRole('dialog', { name: 'Nouveau dossier' }).waitFor({ timeout: 10000 })
+      await page.getByLabel('Première année tenue', { exact: true }).waitFor({ timeout: 10000 })
+    },
+  },
+  {
+    nom: 'nouveau-dossier/premiere-annee-refusee', chemin: '#/dossiers?nouveau=1', sansAssistant: true,
+    fenetre: '[aria-labelledby="fenetre-nouveau-dossier"]',
+    apres: async (page) => {
+      await page.getByRole('dialog', { name: 'Nouveau dossier' }).waitFor({ timeout: 10000 })
+      await page.getByLabel('Première année tenue', { exact: true }).fill('1999')
+      await page.locator('#premiere-annee-nouveau-dossier-aide.error-text').waitFor({ timeout: 10000 })
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'cloture', nom: 'cloture/mouvements-non-classes',
+    apres: async (page) => {
+      const carte = page.locator('[data-testid^="non-classes-"]').first()
+      await carte.waitFor({ timeout: 10000 })
+      await carte.scrollIntoViewIfNeeded()
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'cotisations', nom: 'cotisations/debut-et-acre',
+    apres: async (page) => {
+      const titre = page.getByRole('heading', { name: 'Début d’activité et ACRE' })
+      await titre.waitFor({ timeout: 10000 })
+      await titre.scrollIntoViewIfNeeded()
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'caisse', nom: 'champ-nombre/caisse',
+    apres: async (page) => { await refuserUnNombre(page, page.locator('#caisse-montant'), 'abc') },
+  },
+  {
+    dossier: 'd7', onglet: 'factures', nom: 'champ-nombre/ligne-de-devis', fenetre: '[aria-labelledby="devis-titre"]',
+    apres: async (page) => {
+      await page.getByRole('tab', { name: /^Devis/ }).click()
+      await page.getByRole('button', { name: '+ Nouveau devis', exact: true }).click()
+      await refuserUnNombre(page, page.getByLabel('Quantité de la ligne 1'), '1,234.5')
+    },
+  },
+  {
+    dossier: 'd7', onglet: 'tva', nom: 'champ-nombre/tva',
+    apres: async (page) => {
+      const champ = page.locator('#tva-credit')
+      await champ.waitFor({ timeout: 10000 })
+      await refuserUnNombre(page, champ, 'abc')
+      await champ.scrollIntoViewIfNeeded()
+    },
+  },
+]
+
 export const VISITES = [
   // L'onglet TVA sur le seul dossier assujetti tenu en trésorerie : sur le cabinet infirmier, exonéré,
   // il ne montrerait qu'un message, et la vérification ne verrait jamais la déclaration elle-même.
@@ -2230,7 +2296,7 @@ export const VISITES = [
     apres: async (page) => {
       await ouvrirLaFacture(page)
       await choisirUnArticle(page, /^Audit de l’organisation commerciale/)
-      await ligneDuFormulaire(page, 0).locator('input[type="number"]').nth(1).fill('1300')
+      await ligneDuFormulaire(page, 0).locator('input[data-champ-nombre]').nth(1).fill('1300')
       await page.getByRole('button', { name: 'Mettre l’article à ce prix, ligne 1', exact: true }).waitFor({ timeout: 10000 })
     },
   },
@@ -2239,7 +2305,7 @@ export const VISITES = [
     apres: async (page) => {
       await ouvrirLaFacture(page)
       await ligneDuFormulaire(page, 0).locator('input').first().fill('Intervention de dépannage en urgence, déplacement et main-d’œuvre, le soir')
-      await ligneDuFormulaire(page, 0).locator('input[type="number"]').nth(1).fill('12.5')
+      await ligneDuFormulaire(page, 0).locator('input[data-champ-nombre]').nth(1).fill('12.5')
       await choisirUnArticle(page, /^Séance de conseil en gestion/)
       await page.getByRole('alertdialog', { name: 'Remplacer le contenu de la ligne ?' }).waitFor({ timeout: 10000 })
     },
@@ -2249,7 +2315,7 @@ export const VISITES = [
     apres: async (page) => {
       await ouvrirLaFacture(page)
       await choisirUnArticle(page, /^Joint torique de remplacement/)
-      await ligneDuFormulaire(page, 0).locator('input[type="number"]').nth(1).fill('0.2')
+      await ligneDuFormulaire(page, 0).locator('input[data-champ-nombre]').nth(1).fill('0.2')
       await page.getByRole('button', { name: 'Mettre l’article à ce prix, ligne 1', exact: true }).click()
       await page.getByRole('alertdialog', { name: 'Mettre l’article à ce prix ?' }).waitFor({ timeout: 10000 })
     },
@@ -2259,7 +2325,7 @@ export const VISITES = [
     apres: async (page) => {
       await ouvrirLaFacture(page)
       await ligneDuFormulaire(page, 0).locator('input').first().fill('Intervention de dépannage en urgence, déplacement et main-d’œuvre, le soir')
-      await ligneDuFormulaire(page, 0).locator('input[type="number"]').nth(1).fill('0.123456')
+      await ligneDuFormulaire(page, 0).locator('input[data-champ-nombre]').nth(1).fill('0.123456')
       await page.getByRole('button', { name: 'Enregistrer comme article, ligne 1', exact: true }).click()
       await page.getByRole('heading', { name: 'Nouvel article' }).waitFor({ timeout: 10000 })
     },
@@ -2781,6 +2847,7 @@ export const VISITES = [
   ...VISITES_DU_POINT_SANS_CONTREPARTIE,
   ...VISITES_DE_LA_CONVENTION,
   ...VISITES_DU_LOT_51,
+  ...VISITES_DU_18_DECEMBRE,
   // L'E-REPORTING (ligne 28.5, étape e5c), sur l'atelier (d7, redevable) : la fenêtre « Régime, périodes et déclarations » de
   // la carte de l'onglet TVA — le régime et son histoire, les trois objets, leurs périodes —, puis le détail d'un achat
   // DÉCLARÉ dont la fiche a changé (« À rectifier » et ses causes, la rectificative à déclarer), celui d'une vente déclarée à
@@ -3150,7 +3217,7 @@ export const VISITES_CLIENT = [
     apres: async (page) => {
       await ouvrirLaFacture(page)
       await choisirUnArticle(page, /^Audit de l’organisation commerciale/)
-      await ligneDuFormulaire(page, 0).locator('input[type="number"]').nth(1).fill('1300')
+      await ligneDuFormulaire(page, 0).locator('input[data-champ-nombre]').nth(1).fill('1300')
       await page.getByRole('button', { name: 'Mettre l’article à ce prix, ligne 1', exact: true }).waitFor({ timeout: 10000 })
     },
   },
@@ -3159,7 +3226,7 @@ export const VISITES_CLIENT = [
     apres: async (page) => {
       await ouvrirLaFacture(page)
       await ligneDuFormulaire(page, 0).locator('input').first().fill('Intervention de dépannage en urgence, déplacement et main-d’œuvre, le soir')
-      await ligneDuFormulaire(page, 0).locator('input[type="number"]').nth(1).fill('12.5')
+      await ligneDuFormulaire(page, 0).locator('input[data-champ-nombre]').nth(1).fill('12.5')
       await choisirUnArticle(page, /^Séance de conseil en gestion/)
       await page.getByRole('alertdialog', { name: 'Remplacer le contenu de la ligne ?' }).waitFor({ timeout: 10000 })
     },
@@ -3169,7 +3236,7 @@ export const VISITES_CLIENT = [
     apres: async (page) => {
       await ouvrirLaFacture(page)
       await choisirUnArticle(page, /^Joint torique de remplacement/)
-      await ligneDuFormulaire(page, 0).locator('input[type="number"]').nth(1).fill('0.2')
+      await ligneDuFormulaire(page, 0).locator('input[data-champ-nombre]').nth(1).fill('0.2')
       await page.getByRole('button', { name: 'Mettre l’article à ce prix, ligne 1', exact: true }).click()
       await page.getByRole('alertdialog', { name: 'Mettre l’article à ce prix ?' }).waitFor({ timeout: 10000 })
     },
@@ -3179,7 +3246,7 @@ export const VISITES_CLIENT = [
     apres: async (page) => {
       await ouvrirLaFacture(page)
       await ligneDuFormulaire(page, 0).locator('input').first().fill('Intervention de dépannage en urgence, déplacement et main-d’œuvre, le soir')
-      await ligneDuFormulaire(page, 0).locator('input[type="number"]').nth(1).fill('0.123456')
+      await ligneDuFormulaire(page, 0).locator('input[data-champ-nombre]').nth(1).fill('0.123456')
       await page.getByRole('button', { name: 'Enregistrer comme article, ligne 1', exact: true }).click()
       await page.getByRole('heading', { name: 'Nouvel article' }).waitFor({ timeout: 10000 })
     },
@@ -3493,7 +3560,14 @@ export const VISITES_CAISSE_CLIENT = [
       await page.locator('#caisse-genre').selectOption('prelevement')
       await page.locator('#caisse-date').fill('2026-09-02')
       await page.locator('#caisse-montant').fill('5000')
-      await page.getByText(/^Ce prélèvement de 5000,00 € rendrait la caisse négative/).waitFor({ timeout: 10000 })
+      await page.getByText(/^Ce prélèvement de 5[\s\u202f\u00a0]?000,00[\s\u202f\u00a0]€ rendrait la caisse négative/).waitFor({ timeout: 10000 })
+    },
+  },
+  {
+    chemin: '#/ma-caisse', nom: 'client/ma-caisse-nombre-refuse', nav: true,
+    apres: async (page) => {
+      await choisirSeptembre(page)
+      await refuserUnNombre(page, page.locator('#caisse-montant'), 'abc')
     },
   },
   // LE PAIEMENT D'UNE PIÈCE PAR LA CAISSE, DEPUIS « MES PIÈCES » (étape C12b) : la pièce payée « par toi », son paiement ouvert
@@ -3512,7 +3586,7 @@ export const VISITES_CAISSE_CLIENT = [
       await page.locator('tr', { hasText: 'p1.pdf' }).getByRole('button', { name: 'Je l’ai payée en espèces', exact: true }).click()
       await page.getByLabel('Jour où tu as payé').fill('2026-09-21')
       await page.getByLabel('Montant de tes espèces (€)').fill('5000')
-      await page.getByText(/^Ce paiement de 5000,00 € rendrait la caisse négative/).waitFor({ timeout: 10000 })
+      await page.getByText(/^Ce paiement de 5[\s\u202f\u00a0]?000,00[\s\u202f\u00a0]€ rendrait la caisse négative/).waitFor({ timeout: 10000 })
     },
   },
   // L'ORIGINAL D'UNE FACTURE REPRISE (A8Q5Q3Q2Q2-Q1) : le geste s'offre encore sur sa ligne, mais le formulaire dit, avant le
@@ -3977,6 +4051,11 @@ for (const { dossier, onglet, chemin, nom, apres, fenetre, nav, sansAssistant, d
       continue
     }
     await page.waitForTimeout(300)
+  }
+  // `CAPTURES=<dossier>` : une image de chaque visite jouée (nom de la visite, « / » devenu « _ »), pour la regarder après la mesure.
+  if (process.env.CAPTURES) {
+    mkdirSync(process.env.CAPTURES, { recursive: true })
+    await page.screenshot({ path: `${process.env.CAPTURES}/${nom.replaceAll('/', '_')}-${largeur}.png` })
   }
   const fautes = await mesurerLesDebordements(page, fenetre ?? null, nav ?? false)
   // Les boutons de la fenêtre ouverte, APRÈS le reste : la carte y est défilée jusqu'en bas, ce qui déplace ce que les règles
