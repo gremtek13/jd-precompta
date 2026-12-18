@@ -34,7 +34,7 @@ const CELUI_DU_RETOUR = definitionsSql('regler_pieces_par_mouvement', [{ chemin:
 const HIER = prosrc(definitionsSql('regler_pieces_par_mouvement', AVANT).at(-1)!.definition)
 /** Les définitions rendues (`pg_get_triggerdef`) que la garde de fin et l'essai comparent, dans l'ordre de leurs noms. */
 const rendus = (texte: string) =>
-  [...texte.matchAll(/CREATE TRIGGER (\w+) AFTER (INSERT|UPDATE) ON public\.(\w+) FOR EACH ROW WHEN (.*?) EXECUTE FUNCTION verrouiller_la_piece_reglee\(\)/g)]
+  [...texte.matchAll(/CREATE TRIGGER (\w+) AFTER (INSERT|UPDATE) ON public\.(\w+) FOR EACH ROW WHEN (.*?) EXECUTE FUNCTION verrouiller_la_piece_reglee\(\)/gi)]
     .map((m) => m[0])
 
 describe('le verrou partagé de la pièce réglée, en base (la préparée n° 57)', () => {
@@ -62,14 +62,14 @@ describe('le verrou partagé de la pièce réglée, en base (la préparée n° 5
 
   it('quatre déclencheurs AFTER par ligne, aucun BEFORE : ils ne jugent rien et ne tirent qu’une fois la policy passée', () => {
     const code = sansCommentaires(MIGRATION)
-    const poses = [...code.matchAll(/^create trigger (\w+)\s+(before|after) (insert|update|delete)[^;]*?for each row when \(/gm)]
+    const poses = [...code.matchAll(/^create trigger (\w+)\s+(before|after) (insert|update|delete)[^;]*?for each row when \(/gim)]
     expect(poses.map((m) => `${m[1]}:${m[2]}:${m[3]}`)).toEqual([
       'lignes_bancaires_verrou_de_la_piece_reglee_insertion:after:insert',
       'lignes_bancaires_verrou_de_la_piece_reglee_modification:after:update',
       'reglements_groupes_verrou_de_la_piece_reglee_insertion:after:insert',
       'reglements_groupes_verrou_de_la_piece_reglee_modification:after:update',
     ])
-    expect(code.match(/^create trigger/gm)).toHaveLength(4)
+    expect(code.match(/^create trigger/gim)).toHaveLength(4)
     expect(code).not.toMatch(/\bdeferrable\b|create constraint trigger/i)
     // La garde de fin et l'essai comparent les mêmes quatre définitions rendues.
     expect(rendus(MIGRATION)).toHaveLength(4)
@@ -110,7 +110,7 @@ describe('le verrou partagé de la pièce réglée, en base (la préparée n° 5
     expect(RETOUR).toContain(`is distinct from '${md5(HIER)}'`)
     const code = sansCommentaires(RETOUR)
     expect(code.match(/\bdrop\b/gi)).toHaveLength(5)
-    expect(code.match(/^drop trigger \w+_verrou_de_la_piece_reglee_(insertion|modification) on public\.(lignes_bancaires|reglements_groupes);$/gm))
+    expect(code.match(/^drop trigger \w+_verrou_de_la_piece_reglee_(insertion|modification) on public\.(lignes_bancaires|reglements_groupes);$/gim))
       .toHaveLength(4)
     expect(code).toContain('drop function public.verrouiller_la_piece_reglee();')
     // Le corps du virement groupé retire des lignes (`delete`) : la migration et son retour se collent, l'outil les retiendrait.
