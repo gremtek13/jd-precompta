@@ -20,7 +20,9 @@ const ACCES_LUS: AccesDuDossier = { etat: 'lus', comptes: ['u-client'] }
 describe('lirePrix — un prix tapé se lit sans être changé', () => {
   it.each([
     ['12,50', 12.5], ['12.5', 12.5], ['  12,5  ', 12.5], ['1 200,5', 1200.5], ['1 200,50', 1200.5], ['1 200', 1200],
-    ['007', 7], ['0,123456', 0.123456], ['12,', 12], ['-5', -5], ['0', 0],
+    ['007', 7], ['0,123456', 0.123456], ['12,', 12], ['-5', -5], ['0', 0], ['1 234,56', 1234.56],
+    // La règle commune des nombres saisis : le « € » et une virgule en tête se lisent.
+    ['12 €', 12], [',5', 0.5],
   ])('« %s » est %s', (texte, attendu) => {
     expect(lirePrix(texte)).toBe(attendu)
   })
@@ -29,7 +31,7 @@ describe('lirePrix — un prix tapé se lit sans être changé', () => {
     expect(lirePrix(texte)).toBeNull()
   })
 
-  it.each(['abc', '12,5,3', '1e3', '12 €', '--5', ',5', '0x10'])('« %s » n’est pas un nombre lisible', (texte) => {
+  it.each(['abc', '12,5,3', '1e3', '12 50', '1.234,56', '--5', '0x10'])('« %s » n’est pas un nombre lisible', (texte) => {
     expect(lirePrix(texte)).toBe('illisible')
   })
 

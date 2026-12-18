@@ -1,4 +1,5 @@
 import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
+import ChampNombre from '../../components/ChampNombre'
 import { useState, type CSSProperties } from 'react'
 import { NATURES_ARTICLE, UNITES_ARTICLE } from '../../lib/articles'
 import type { ArticlePourReference } from '../../lib/articles'
@@ -7,7 +8,7 @@ import { tauxCommeLaBase } from '../../lib/encaissementsFactures'
 import {
   LIBELLE_DESCRIPTION_ARTICLE, LIBELLE_DESCRIPTION_ARTICLE_CLIENT, LIBELLE_DESIGNATION_ARTICLE, LIBELLE_DESIGNATION_ARTICLE_CLIENT,
 } from '../../lib/droitsAcces'
-import { refusDeLaSaisie, saisieInitiale, saisieTouchee, type SaisieArticle } from '../../lib/articlesVue'
+import { refusDeLaSaisie, REGLES_DU_PRIX, saisieInitiale, saisieTouchee, type SaisieArticle } from '../../lib/articlesVue'
 import type { Article, NatureArticle, UniteArticle } from '../../lib/types'
 import type { EspaceVentes } from '../../lib/espaceVentes'
 
@@ -86,8 +87,8 @@ export default function ArticleSaisieModal({ dossierId, espace, article, saisieD
           </div>
           <div className="field">
             <label htmlFor="article-prix">Prix hors taxes (€)</label>
-            <input
-              id="article-prix" inputMode="decimal" placeholder="ex. 12,50" value={saisie.prix}
+            <ChampNombre
+              id="article-prix" regles={REGLES_DU_PRIX} placeholder="ex. 12,50" value={saisie.prix}
               onChange={(e) => changer('prix', e.target.value)}
             />
           </div>

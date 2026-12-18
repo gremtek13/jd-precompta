@@ -1,4 +1,5 @@
 import { useSaisieModifiee } from '../../lib/clavierDesFenetres'
+import ChampNombre from '../../components/ChampNombre'
 import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { formatMoney } from '../../lib/format'
@@ -7,7 +8,7 @@ import { pourLEspace, type EspaceVentes } from '../../lib/espaceVentes'
 import { libelleTypeContact } from '../../lib/contactsVue'
 import { livraisonOuverte, sirenOuvert, versEntreprise, type SaisieMentions } from '../../lib/mentionsFacture'
 import {
-  DEVIS_CITENT_UN_CONTACT, ligneDevisVide, lignesDeLaSaisie, refusDeLaSaisieDevis, totauxDeLaSaisie, type CibleDevis, type EmissionAJuger,
+  DEVIS_CITENT_UN_CONTACT, ligneDevisVide, lignesDeLaSaisie, REGLES_D_UNE_LIGNE_DE_DEVIS, refusDeLaSaisieDevis, totauxDeLaSaisie, type CibleDevis, type EmissionAJuger,
   type LigneDevisSaisie, type SaisieDevis,
 } from '../../lib/devis'
 import { lireLesContacts, type LectureDesContacts } from '../../lib/contactsLecture'
@@ -324,13 +325,13 @@ export default function DevisSaisieModal(props: Props) {
                     <input aria-label={`Désignation de la ligne ${i + 1}`} value={l.designation} onChange={(e) => changerLigne(l.cle, 'designation', e.target.value)} />
                   </td>
                   <td data-libelle="Quantité">
-                    <input aria-label={`Quantité de la ligne ${i + 1}`} inputMode="decimal" value={l.quantite} onChange={(e) => changerLigne(l.cle, 'quantite', e.target.value)} style={{ width: 90 }} />
+                    <ChampNombre aria-label={`Quantité de la ligne ${i + 1}`} regles={REGLES_D_UNE_LIGNE_DE_DEVIS.quantite} value={l.quantite} onChange={(e) => changerLigne(l.cle, 'quantite', e.target.value)} style={{ width: 90 }} />
                   </td>
                   <td data-libelle="Prix unitaire HT">
-                    <input aria-label={`Prix unitaire HT de la ligne ${i + 1}`} inputMode="decimal" value={l.prix} onChange={(e) => changerLigne(l.cle, 'prix', e.target.value)} style={{ width: 120 }} />
+                    <ChampNombre aria-label={`Prix unitaire HT de la ligne ${i + 1}`} regles={REGLES_D_UNE_LIGNE_DE_DEVIS.prix} value={l.prix} onChange={(e) => changerLigne(l.cle, 'prix', e.target.value)} style={{ width: 120 }} />
                   </td>
                   <td data-libelle="TVA %">
-                    <input aria-label={`Taux de TVA de la ligne ${i + 1}`} inputMode="decimal" value={l.taux} onChange={(e) => changerLigne(l.cle, 'taux', e.target.value)} style={{ width: 70 }} />
+                    <ChampNombre aria-label={`Taux de TVA de la ligne ${i + 1}`} regles={REGLES_D_UNE_LIGNE_DE_DEVIS.taux} value={l.taux} onChange={(e) => changerLigne(l.cle, 'taux', e.target.value)} style={{ width: 70 }} />
                   </td>
                   <td className="td-actions">
                     {lignes.length > 1 && (

@@ -1,4 +1,5 @@
 import { centimesExacts, euroCommeLaBase, remplirModele, tauxCommeLaBase } from './encaissementsFactures'
+import { lireLaSaisie, PRIX_SIGNE, QUANTITE_SIGNEE, TAUX_DE_TVA, type ReglesDeSaisie } from './saisieDecimale'
 import { montantsAuFormatDeLApplication } from './montantsDesRefus'
 import { numeroTvaImprime, TAUX_ADMIS, type DossierCii } from './factureCii'
 import { nomDansUnRefus } from './articles'
@@ -679,28 +680,25 @@ export function ligneDevisVide(statut: StatutTva | null, cle: string): LigneDevi
   return { cle, designation: '', quantite: '1', prix: '', taux: statut === 'redevable' ? '20' : '0' }
 }
 
-// Un nombre saisi, la virgule admise ; tout autre texte — vide compris — n'est PAS un nombre : il part en `null` dans le JSON,
-// et `refusEnregistrementDevis` le dit « pas une ligne de devis », comme la base. Jamais zéro par défaut : un prix oublié
-// partirait gratuit.
-const FORME_NOMBRE_SAISI = /^-?[0-9]+(\.[0-9]+)?$/
-
-/**
- * L'espace des milliers d'un montant saisi (« 1 234,56 » : espace normale, insécable ou fine) ne compte pas, entre deux chiffres
- * seulement : « 12 ,5 », « 1 2 x » ou un blanc en fin restent illisibles. Une seule espace par coupure.
- */
-export function sansEspacesDesMilliers(texte: string): string {
-  return texte.trim().replace(/(?<=[0-9])[ \u00a0\u202f](?=[0-9])/g, '')
+// Un nombre saisi, lu par la règle commune des nombres saisis (lib/saisieDecimale.ts) sous la règle de son champ — celles de
+// la ligne d'une facture (`REGLES_D_UNE_LIGNE_DE_DEVIS`) ; tout autre texte — vide compris — n'est PAS un nombre : il part en
+// `null` dans le JSON, et `refusEnregistrementDevis` le dit « pas une ligne de devis », comme la base. Jamais zéro par défaut :
+// un prix oublié partirait gratuit.
+function nombreSaisi(texte: string, regles: ReglesDeSaisie): number {
+  const lu = lireLaSaisie(texte, regles)
+  return lu.etat === 'lu' ? lu.valeur : Number.NaN
 }
 
-function nombreSaisi(texte: string): number {
-  const t = sansEspacesDesMilliers(texte).replace(',', '.')
-  return FORME_NOMBRE_SAISI.test(t) ? Number(t) : Number.NaN
-}
+/** Les règles des champs d'une ligne de devis : celles de la ligne d'une facture (FactureFormModal). */
+export const REGLES_D_UNE_LIGNE_DE_DEVIS = { quantite: QUANTITE_SIGNEE, prix: PRIX_SIGNE, taux: TAUX_DE_TVA } as const
 
 /** Les lignes qui partent, dans leur ordre, telles que le formulaire les tient. */
 export function lignesDeLaSaisie(lignes: readonly LigneDevisSaisie[]): LigneDevis[] {
   return lignes.map((l) => ({
-    designation: l.designation, quantite: nombreSaisi(l.quantite), prix_unitaire_ht: nombreSaisi(l.prix), taux_tva: nombreSaisi(l.taux),
+    designation: l.designation,
+    quantite: nombreSaisi(l.quantite, REGLES_D_UNE_LIGNE_DE_DEVIS.quantite),
+    prix_unitaire_ht: nombreSaisi(l.prix, REGLES_D_UNE_LIGNE_DE_DEVIS.prix),
+    taux_tva: nombreSaisi(l.taux, REGLES_D_UNE_LIGNE_DE_DEVIS.taux),
   }))
 }
 

@@ -67,7 +67,8 @@ describe('la saisie d’un devis', () => {
       const [l] = lignesDeLaSaisie([{ cle: 'a', designation: 'x', quantite: '1', prix: `1${e}234,56`, taux: '20' }])
       expect(l.prix_unitaire_ht).toBe(1234.56)
     }
-    for (const prix of ['1 2 x', '12 ,5', '1  234']) {
+    // La règle commune des nombres saisis : une espace ne sépare que des groupes de trois chiffres.
+    for (const prix of ['1 2 x', '12 50', '1  234']) {
       expect(Number.isNaN(lignesDeLaSaisie([{ cle: 'a', designation: 'x', quantite: '1', prix, taux: '20' }])[0].prix_unitaire_ht), prix).toBe(true)
     }
   })
@@ -78,7 +79,10 @@ describe('la saisie d’un devis', () => {
     expect(l.prix_unitaire_ht).toBeNaN()
     expect(l.taux_tva).toBeNaN()
     expect(lignesDeLaSaisie([{ cle: 'a', designation: 'x', quantite: '1e3', prix: '0x10', taux: '-5,5' }])[0])
-      .toMatchObject({ quantite: Number.NaN, prix_unitaire_ht: Number.NaN, taux_tva: -5.5 })
+      .toMatchObject({ quantite: Number.NaN, prix_unitaire_ht: Number.NaN, taux_tva: Number.NaN })
+    // Le taux d'une ligne suit la règle de la facture (`TAUX_DE_TVA`) : jamais signé, deux décimales au plus.
+    expect(lignesDeLaSaisie([{ cle: 'a', designation: 'x', quantite: '-1', prix: '-1 234,56 €', taux: '5,5' }])[0])
+      .toMatchObject({ quantite: -1, prix_unitaire_ht: -1234.56, taux_tva: 5.5 })
   })
 
   it('les totaux affichés ne comptent que les lignes lisibles', () => {
