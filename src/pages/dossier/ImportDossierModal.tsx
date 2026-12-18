@@ -320,7 +320,9 @@ export default function ImportDossierModal({ dossierId, sousDossiers, onClose, o
             <p className="muted" data-focus-apres-geste style={{ marginTop: -4 }}>
               {accorder(fichiers.length, 'fichier')} à importer
               {ignores.length > 0 && ` — ${bilanDesRefus('pieces', ignores)}`}
-              {done && ` — ${accorderLeGroupe(nbOk, 'importé[s]')}${nbACompleter > 0 ? `, ${accorderLeGroupe(nbACompleter, 'importé[s]')} sans lecture complète, à compléter` : ''}, ${accorderLeGroupe(nbDoublons, 'déjà importé[s]')}, ${nbErreur} en erreur${dontLesFichiersLaisses(fichiers.map((f) => (f.statut === 'erreur' ? f.laisse : null)))}`}
+              {/* « 0 importé, 2 importés sans lecture complète » se contredisait : à côté de ceux qui restent à compléter, ceux que la
+                  lecture a remplis se disent « importés et lus » (relecture du dossier neuf, 18/12/2026). */}
+              {done && ` — ${accorderLeGroupe(nbOk, nbACompleter > 0 ? 'importé[s] et lu[s]' : 'importé[s]')}${nbACompleter > 0 ? `, ${accorderLeGroupe(nbACompleter, 'importé[s]')} sans lecture complète, à compléter` : ''}, ${accorderLeGroupe(nbDoublons, 'déjà importé[s]')}, ${nbErreur} en erreur${dontLesFichiersLaisses(fichiers.map((f) => (f.statut === 'erreur' ? f.laisse : null)))}`}
             </p>
 
             {/* Repliée en fiches sous 520 pixels d'enveloppe (08/10/2026) : sur téléphone, le statut de chaque fichier passait

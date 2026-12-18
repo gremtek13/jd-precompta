@@ -72,6 +72,10 @@ export const OUVERTURE_FIGEE = 'Un exercice de ce dossier est validé : son ouve
 const decoder = (octets: ArrayBuffer): string => decoderUtf8OuWindows1252(octets).texte
 
 const pluriel = (n: number, mot: string, marque = 's') => `${n} ${mot}${n > 1 ? marque : ''}`
+// Les comptes de la balance d'où vient un candidat, entre parenthèses, seulement quand ils disent autre chose que lui (un 5120000
+// ramené à 512000, deux comptes réunis) : « Retenir 101300 (101300) » répétait le compte (relecture du dossier neuf, 18/12/2026).
+const origineDuCandidat = (c: { compte: string; comptesOrigine: readonly string[] }): string =>
+  c.comptesOrigine.length === 1 && c.comptesOrigine[0] === c.compte ? '' : ` (${c.comptesOrigine.join(', ')})`
 
 // L'ouverture enregistrée du dossier, lue en entier : à l'ouverture de la carte, puis après chaque geste, sous son verrou.
 // Les deux lectures ci-dessous écrivent chacune leur tranche : les scanners des lectures (`triTotal.test.ts`,
@@ -558,7 +562,7 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
                                     }}
                                   />
                                   {`Retenir ${p.candidat.compte}${p.candidat.libelle ? ` « ${p.candidat.libelle} »` : ''}`
-                                    + ` (${p.candidat.comptesOrigine.join(', ')})`}
+                                    + origineDuCandidat(p.candidat)}
                                 </label>
                               ) : `${p.candidat.compte} : déjà au plan`)}
                               {p.etat === 'au_choix' && (
@@ -574,7 +578,7 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
                                   <option value="…" disabled>— choisir —</option>
                                   {p.candidats.map((c) => (
                                     <option key={c.compte} value={c.compte}>
-                                      {`${c.compte}${c.libelle ? ` « ${c.libelle} »` : ''} (${c.comptesOrigine.join(', ')})`}
+                                      {`${c.compte}${c.libelle ? ` « ${c.libelle} »` : ''}${origineDuCandidat(c)}`}
                                     </option>
                                   ))}
                                   <option value="">{`Garder ${lu.plan[p.role]}, le compte du plan`}</option>
@@ -632,11 +636,6 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
               {erreurReglage && <p className="error-text">{erreurReglage}</p>}
               {confirmationReglage && <p className="muted">{confirmationReglage}</p>}
             </div>
-          )}
-
-          {/* PC7 : les catégories que la balance propose, sur le plan prêt (troisième temps). */}
-          {CATEGORIES_DU_DOSSIER_PREVUES && PLAN_DEPUIS_LA_BALANCE_PREVU && balanceEquilibree && planPret && (
-            <CategoriesDeLaBalance dossierId={dossierId} lignes={balanceEquilibree} plan={lu.plan} apresCreation={relireLesComptesDesCategories} />
           )}
 
           {preparation && (
@@ -738,10 +737,16 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
               )}
             </div>
           )}
+
+          {/* PC7 : les catégories que la balance propose, sur le plan prêt (troisième temps), APRÈS le deuxième : posées avant lui,
+              « 3. » se lisait au-dessus de « 2. » (relecture du dossier neuf, 18/12/2026). */}
+          {CATEGORIES_DU_DOSSIER_PREVUES && PLAN_DEPUIS_LA_BALANCE_PREVU && balanceEquilibree && planPret && (
+            <CategoriesDeLaBalance dossierId={dossierId} lignes={balanceEquilibree} plan={lu.plan} apresCreation={relireLesComptesDesCategories} />
+          )}
         </div>
       )}
 
-      {erreurEnregistrement && <p className="error-text">{erreurEnregistrement}</p>}
+      {erreurEnregistrement &&<p className="error-text">{erreurEnregistrement}</p>}
       {confirmation && <p className="muted">{confirmation}</p>}
     </div>
   )

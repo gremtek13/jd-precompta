@@ -3561,6 +3561,26 @@ function ligneNeuve(table: string, valeurs: Ligne): Ligne {
   const defauts = table === 'dossiers' ? defautsDUnDossierNeuf(id, valeurs) : {}
   return { ...gabaritDe(table), id, ...defauts, ...Object.fromEntries(Object.entries(valeurs).filter(([k, v]) => !(k in defauts) || v != null)) }
 }
+// LE COMPTE D'UN MOUVEMENT OU D'UN RELEVÉ ARRIVÉ SANS LE SIEN (`poser_compte_bancaire`, 20261112140805_comptes_bancaires.sql, § 4) :
+// celui du dossier quand il n'en a qu'un, et le principal, créé au premier mouvement quand il n'en a aucun. Les comptes que le
+// levier `banc-ecritures` sème le sont une fois, à la première lecture : un dossier créé ensuite au banc (« Nouveau dossier ») n'en
+// avait aucun, ses mouvements importés citaient un compte que la lecture des comptes ne rendait pas, et la Vue d'ensemble, Banque et
+// la validation disaient une lecture partielle que la base ne connaît pas (relecture du dossier neuf, 18/12/2026). Le refus de la
+// base devant plusieurs comptes n'est pas imité : la ligne reste alors sans compte.
+function poserLeCompteBancaire(ligne: Ligne): void {
+  if (ligne.compte_bancaire_id != null || !ecrituresTenues()) return
+  const comptes = (TABLES.comptes_bancaires ?? []).filter((c) => c.dossier_id === ligne.dossier_id)
+  if (comptes.length === 1) { ligne.compte_bancaire_id = comptes[0].id; return }
+  if (comptes.length > 1) return
+  const principal: Ligne = {
+    id: `cb-${String(ligne.dossier_id)}-1`, dossier_id: ligne.dossier_id, libelle: 'Compte principal', principal: true, compte: null,
+    compte_propre_depuis: null, ouvert_le: null, clos_le: null, fin_d_identifiant: null, created_by: 'u1', created_at: new Date().toISOString(),
+  }
+  TABLES.comptes_bancaires = [...(TABLES.comptes_bancaires ?? []), principal]
+  ligne.compte_bancaire_id = principal.id
+}
+// Les plans réglés au banc, par dossier (`regler_plan_du_dossier`), le temps de la page.
+const PLANS_REGLES_DU_BANC = new Map<string, Ligne[]>()
 type OperationDuBanc = { genre: 'insert' | 'update' | 'upsert' | 'delete'; valeurs: unknown; options?: Ligne }
 // L'écriture, appliquée à la table (pas à la copie que `lignesDuBanc` décore : les deux ont le même ordre et la même longueur,
 // sauf `comptes_bancaires` sans le levier `banc-comptes`, dont les lignes sont fabriquées à la lecture — une écriture y est
@@ -3588,6 +3608,7 @@ function appliquerEcriture(table: string, op: OperationDuBanc, filtres: readonly
         ecrites.push(base[existante])
       } else {
         const neuve = ligneNeuve(table, v)
+        if (table === 'lignes_bancaires' || table === 'controles_releves_bancaires') poserLeCompteBancaire(neuve)
         base.push(neuve)
         ecrites.push(neuve)
       }
@@ -4031,6 +4052,24 @@ function rpcDesGestes(nom: string, args?: Ligne): { data: unknown; error: null }
       const champs = Object.fromEntries(Object.entries(colonnes).filter(([p]) => typeof args[p] === 'boolean').map(([p, c]) => [c, args[p]]))
       TABLES.memberships = (TABLES.memberships ?? []).map((m) => (m.id === args.p_membership_id ? { ...m, ...champs } : m))
       data = (TABLES.memberships ?? []).find((m) => m.id === args.p_membership_id) ?? null
+      break
+    }
+    // LA REPRISE D'UNE BALANCE, EN DEUX TEMPS (PC6 ; relecture du dossier neuf, 18/12/2026) : le banc ne réglait pas le plan, la carte
+    // relisait le défaut et s'arrêtait au premier temps. `regler_plan_du_dossier` remplace le plan ENTIER du dossier (les rôles qui
+    // s'écartent du défaut), que `plan_du_dossier` rend ensuite avec l'origine « dossier » ; `enregistrer_a_nouveaux` remplace
+    // l'ouverture du dossier par ses lignes, à sa date et sous sa source.
+    case 'regler_plan_du_dossier':
+      PLANS_REGLES_DU_BANC.set(String(args.p_dossier_id), (args.p_comptes ?? []) as Ligne[])
+      data = ((args.p_comptes ?? []) as Ligne[]).length
+      break
+    case 'enregistrer_a_nouveaux': {
+      const lignes = ((args.p_lignes ?? []) as Ligne[]).map((l) => ligneNeuve('a_nouveaux', {
+        dossier_id: args.p_dossier_id, date: args.p_date, compte: l.compte, compte_origine: l.compte_origine === '' ? null : l.compte_origine,
+        libelle: l.libelle ?? '', sens: l.sens, montant: Number(l.montant), source_nom: args.p_source_nom,
+        source_empreinte: args.p_source_empreinte, created_at: new Date().toISOString(),
+      }))
+      TABLES.a_nouveaux = [...(TABLES.a_nouveaux ?? []).filter((a) => a.dossier_id !== args.p_dossier_id), ...lignes]
+      data = lignes.length
       break
     }
     default:
@@ -4569,9 +4608,13 @@ function rpcDuBanc(nom: string, dossierId: string | undefined): { data: unknown;
       // Les trois rôles de la sortie d'une immobilisation (SORTIE3, migration n° 30 préparée) : servis quand le banc lève
       // `ECRITURES_DES_SORTIES_PREVUES` (BANC_DRAPEAUX), comme la base les rendra après le collage — sans eux, le plan lu sous le
       // drapeau levé serait « incomplet » et aucun onglet ne se monterait.
-      data: [...ROLES_COMPTABLES, ...ROLES_DU_CHANGE, ROLE_AUTRES_IMPOTS, ...(ECRITURES_DES_SORTIES_PREVUES ? ROLES_DE_LA_SORTIE : [])].map((r) => ({
-        role: r.role, compte: r.compteDefaut, libelle: r.libelleDefaut, prefixe_auxiliaire: r.prefixeAuxiliaireDefaut, origine: 'application',
-      })),
+      // Un plan réglé au banc (`regler_plan_du_dossier`, sous `banc-ecritures`) l'emporte, rôle par rôle, avec l'origine « dossier ».
+      data: [...ROLES_COMPTABLES, ...ROLES_DU_CHANGE, ROLE_AUTRES_IMPOTS, ...(ECRITURES_DES_SORTIES_PREVUES ? ROLES_DE_LA_SORTIE : [])].map((r) => {
+        const regle = (PLANS_REGLES_DU_BANC.get(String(dossierId)) ?? []).find((c) => c.role === r.role)
+        return regle === undefined
+          ? { role: r.role, compte: r.compteDefaut, libelle: r.libelleDefaut, prefixe_auxiliaire: r.prefixeAuxiliaireDefaut, origine: 'application' }
+          : { role: r.role, compte: regle.compte, libelle: regle.libelle ?? r.libelleDefaut, prefixe_auxiliaire: regle.prefixe_auxiliaire ?? r.prefixeAuxiliaireDefaut, origine: 'dossier' }
+      }),
       error: null,
     }
   }

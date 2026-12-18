@@ -225,7 +225,7 @@ describe('AjouterDocumentsModal — ce que la lecture n’a pas rendu', () => {
     await act(async () => { faux.resoudreHashs?.() })
     const badge = await screen.findByText('Classé « Facture » → Justificatifs — montant non lu, à saisir')
     expect(badge.className).toContain('badge-warning')
-    await screen.findByText(/0 importé, 1 importé sans lecture complète, à compléter, 0 déjà présent, 0 en erreur/)
+    await screen.findByText(/0 importé et lu, 1 importé sans lecture complète, à compléter, 0 déjà présent, 0 en erreur/)
     faux.resultat = { statut: 'ok', message: 'Importé' }
   })
 

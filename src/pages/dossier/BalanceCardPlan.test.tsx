@@ -222,11 +222,20 @@ describe('BalanceCard — la reprise propose le plan (drapeau levé)', () => {
     fireEvent.change(screen.getByLabelText('Compte du rôle « Banque »'), { target: { value: '' } })
     // Le libellé de la balance change celui du rôle : proposé, et coché.
     expect(screen.getByText('TVA à décaisser : 445510 « TVA à décaisser » → 445510 « TVA à payer »')).toBeTruthy()
+    // Le compte d'origine se dit quand il diffère du candidat (4455100 ramené à 445510), jamais répété (18/12/2026).
+    expect(screen.getByLabelText('Retenir 445510 « TVA à payer » (4455100)')).toBeTruthy()
     fireEvent.click(screen.getByLabelText(/Retenir 445510 « TVA à payer »/))
 
     expect(screen.queryByRole('button', { name: 'Régler le plan' })).toBeNull()
     expect(screen.getByText('2. Ouvrir le dossier avec ces soldes, sur ce plan')).toBeTruthy()
     expect(nomsDesAppels()).toEqual(['plan_du_dossier'])
+  })
+
+  it('ne répète pas le compte proposé quand la balance le porte tel quel', async () => {
+    await monter()
+    await deposer(['Compte;Libelle;Debit;Credit', '512000;Banque;4 410,00;0,00', '101300;Capital individuel;0,00;4 410,00'].join('\n'))
+    expect(screen.getByLabelText('Retenir 101300')).toBeTruthy()
+    expect(screen.queryByText(/101300 \(101300\)/)).toBeNull()
   })
 
   it('dit avant le clic le compte écarté parce qu’il est celui d’une catégorie, et ne l’envoie pas', async () => {
@@ -300,7 +309,10 @@ describe('BalanceCard — la reprise propose le plan (drapeau levé)', () => {
     await deposer(['Compte;Libelle;Debit;Credit', '512000;Banque;500,00;0,00', '625100;Carburant;100,00;0,00', '101;Capital;0,00;600,00'].join('\n'))
     // La proposition du plan sur le 625100 est décochée : le plan est à jour, le troisième temps s'ouvre.
     fireEvent.click(screen.getByLabelText(/Retenir 625100 « Carburant »/))
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Créer la catégorie 625100' }))
+    await screen.findByRole('checkbox', { name: 'Créer la catégorie 625100' })
+    // Les trois temps dans leur ordre : « 3. » ne se lit plus au-dessus de « 2. » (18/12/2026).
+    expect(screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent?.slice(0, 2))).toEqual(['1.', '2.', '3.'])
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Créer la catégorie 625100' }))
     fireEvent.change(document.querySelector('#balance-poste-625100')!, { target: { value: 'Achats' } })
     fireEvent.click(screen.getByRole('button', { name: /Créer la catégorie cochée/ }))
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirmer' })) })

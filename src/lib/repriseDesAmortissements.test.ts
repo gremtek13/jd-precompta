@@ -105,6 +105,22 @@ describe('confronterLesAmortissementsRepris — compte par compte, au 31 décemb
   })
 })
 
+// LE DOSSIER NEUF QUI REPREND SA BALANCE (relecture du 18/12/2026) : un 28 repris sans aucun bien au registre. Le détail nommait
+// « sa fiche » d'un bien qui n'existe pas ; il nomme le geste qui l'inscrit, sans rien dire d'un compte que le registre porte.
+describe('detailDesEcartsDeLaReprise — un compte que le registre ne porte pas', () => {
+  it('renvoie à « Ajouter un bien repris » pour le seul compte à zéro', () => {
+    const c = confronter([FAUTEUIL], [aNouveau('a1', '281540', 'credit', 2690.63), aNouveau('a2', '281830', 'credit', 800)])!
+    for (const offert of [false, true]) {
+      const d = detailDesEcartsDeLaReprise(c, offert)
+      expect(d).toContain('Le registre ne porte rien sous 281830 : les biens que la balance y amortit n’y sont peut-être pas inscrits')
+      expect(d).toContain('« Ajouter un bien repris », onglet Immobilisations.')
+      expect(d).not.toContain('rien sous 281540')
+    }
+    const sansZero = confronter([FAUTEUIL], [aNouveau('a1', '281540', 'credit', 2690.63)])!
+    expect(detailDesEcartsDeLaReprise(sansZero, true)).not.toContain('Ajouter un bien repris')
+  })
+})
+
 // LE CUMUL REPRIS D'UN BIEN (EXP58-Q5) : un bien qui porte le cumul de l'ancien tableau au 31 décembre de la reprise compte ici
 // ce cumul même, et la confrontation devient celle des cumuls saisis au 28 repris — ce que l'expert-comptable vérifie.
 describe('confronterLesAmortissementsRepris — avec le cumul repris d’un bien', () => {

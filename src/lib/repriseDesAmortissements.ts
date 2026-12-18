@@ -143,13 +143,20 @@ export function detailDesEcartsDeLaReprise(c: ConfrontationDesAmortissementsRepr
     + ` (le registre ${e.ecartCentimes > 0 ? 'au-dessus' : 'en dessous'})`).join(' ; ')
   const sansCompte = c.biensSansCompte.length === 0 ? ''
     : ` ${accorderLeGroupe(c.biensSansCompte.length, 'bien[s] du registre sans nature : [son|leur] cumul n’est rangé sous aucun compte.')}`
+  // Un registre à zéro sous un compte que la balance porte : le plus souvent, aucun bien n'y est inscrit — le cas d'un dossier
+  // neuf qui vient de reprendre sa balance. La phrase d'après (« saisir dans sa fiche… ») supposait un bien ; elle nomme ici le
+  // geste qui l'inscrit (relecture du dossier neuf, 18/12/2026).
+  const vides = c.ecarts.filter((e) => e.registreCentimes === 0).map((e) => e.compte)
+  const sansBien = vides.length === 0 ? ''
+    : ` Le registre ne porte rien sous ${vides.join(', ')} : les biens que la balance y amortit n’y sont peut-être pas inscrits — `
+      + 'un bien acquis avant l’ouverture s’inscrit sans pièce par « Ajouter un bien repris », onglet Immobilisations.'
   if (cumulReprisOffert) {
-    return `Cumuls au ${formatDate(c.date)} — ${comptes}.${sansCompte} Le registre recalcule en 30/360 depuis la mise en service le `
+    return `Cumuls au ${formatDate(c.date)} — ${comptes}.${sansCompte}${sansBien} Le registre recalcule en 30/360 depuis la mise en service le `
       + `cumul d’un bien qui n’a pas de cumul repris : saisir dans sa fiche celui de l’ancien tableau au ${formatDate(c.date)}, et `
       + 'le plan continue depuis lui ; sinon corriger sa valeur, ses dates ou sa durée. Faute de quoi l’écart demeure chaque année '
       + 'et la case CH compte la dotation du registre.'
   }
-  return `Cumuls au ${formatDate(c.date)} — ${comptes}.${sansCompte} Le registre calcule chaque dotation en 30/360 depuis la mise `
+  return `Cumuls au ${formatDate(c.date)} — ${comptes}.${sansCompte}${sansBien} Le registre calcule chaque dotation en 30/360 depuis la mise `
     + 'en service : corriger la valeur, les dates ou la durée d’un bien pour retrouver l’ancien tableau d’amortissement, sinon '
     + 'l’écart demeure chaque année et la case CH compte la dotation du registre.'
 }
