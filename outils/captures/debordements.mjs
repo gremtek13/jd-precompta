@@ -85,6 +85,7 @@ import {
 import { mesurerLesBoutons, mesurerLesDebordements } from './mesures.mjs'
 import { boutonOuGeste, ouvrirLeMenuDeLigne } from './menuDeLigne.mjs'
 import { attendreLEtat } from './attente.mjs'
+import { PDFDocument, StandardFonts } from 'pdf-lib'
 
 // LA CAISSE (ligne 26.6, étape C4) : `CAISSE=1` joue l'onglet Caisse et la fiche de son versement d'espèces, le drapeau
 // `CAISSE_EXPORTEE` (src/lib/caisse.ts) levé dans la copie de travail le temps du banc — jamais commité. Baissé, l'adresse
@@ -1070,7 +1071,8 @@ const VISITES_DU_POINT_SANS_CONTREPARTIE = [
 // cabinet infirmier, septembre ne tenant plus) : la carte « Un relevé ne tient plus depuis son import » ; puis trois CSV FICTIFS
 // donnés à l'import, sans rien importer — octobre avec une opération le jour du solde d'ouverture (le fichier prouve le matin), octobre
 // ouvert sur le solde de clôture de septembre (l'enchaînement le prouve), novembre qui ne s'enchaîne à rien (la question, l'import la
-// réclamant avant le clic) — et la question répondue. Le levier se retire à la fin de chaque visite.
+// réclamant avant le clic) — et la question répondue ; puis les trois mêmes relevés en PDF (`convention/pdf-*`). Le levier se retire
+// à la fin de chaque visite.
 const RELEVE_DE_LA_CONVENTION = {
   fichier: {
     name: 'releve-fictif-octobre-2026-avec-une-operation-le-premier.csv',
@@ -1094,6 +1096,28 @@ async function deposerLeReleveDeLaConvention(page, cas) {
   const { name, texte } = RELEVE_DE_LA_CONVENTION[cas]
   await carte.locator('input[type=file]').first().setInputFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(texte, 'utf8') })
   await carte.getByText('Ce que l’import lira').waitFor({ timeout: 10000 })
+  return carte
+}
+// LE CHEMIN PDF des mêmes trois relevés : chaque ligne du CSV imprimée telle quelle, « date libellé montant », une ligne de texte par
+// ligne de relevé (le montant signé, le format « signe » de l'écran d'import), par pdf-lib. L'écran les lit par pdf.js, comme un relevé
+// déposé, et pose (ou non) la même question sous son tableau.
+async function releveEnPdf(texte) {
+  const doc = await PDFDocument.create()
+  const police = await doc.embedFont(StandardFonts.Helvetica)
+  const page = doc.addPage([595, 842])
+  let y = 780
+  for (const ligne of texte.trim().split('\n').slice(1)) {
+    page.drawText(ligne.split(';').join('   '), { x: 40, y, size: 9, font: police })
+    y -= 18
+  }
+  return Buffer.from(await doc.save())
+}
+async function deposerLeReleveDeLaConventionEnPdf(page, cas) {
+  const carte = CARTE_DE_L_IMPORT(page)
+  await carte.getByRole('button', { name: 'PDF', exact: true }).click()
+  const { name, texte } = RELEVE_DE_LA_CONVENTION[cas]
+  await carte.locator('input[type=file][accept^=".pdf"]').setInputFiles({ name: name.replace(/\.csv$/, '.pdf'), mimeType: 'application/pdf', buffer: await releveEnPdf(texte) })
+  await carte.getByRole('button', { name: /^Importer \d+ lignes?$/ }).waitFor({ timeout: 15000 })
   return carte
 }
 // Ce que chaque cas doit montrer : la question et le refus sous le bouton, ou aucun des deux et le bouton actif.
@@ -1128,6 +1152,27 @@ const VISITES_DE_LA_CONVENTION = [
         // La question (son titre en tête) ou, sans elle, le bouton qu'elle aurait retenu.
         await (cas === 'question' ? carte.getByRole('group', { name: /^Le solde d’ouverture de ce relevé/ })
           : carte.getByRole('button', { name: /^Importer \d+ lignes?$/ })).scrollIntoViewIfNeeded()
+      } finally {
+        await sansLevier(page, 'banc-convention')
+      }
+    },
+  })),
+  ...['fichier', 'enchainement', 'question'].map((cas) => ({
+    dossier: 'd1', onglet: 'banque', nom: `convention/pdf-${cas}`,
+    apres: async (page) => {
+      await avecLevier(page, 'banc-convention', '1')
+      try {
+        const carte = await deposerLeReleveDeLaConventionEnPdf(page, cas)
+        await conventionALEcran(carte, { question: cas === 'question' })
+        if (cas === 'question') {
+          const question = carte.getByRole('group', { name: /^Le solde d’ouverture de ce relevé, au 01\/11\/2026/ })
+          await question.scrollIntoViewIfNeeded()
+          // La réponse rend le bouton ; la capture garde la question répondue.
+          await question.getByRole('radio', { name: /Je ne sais pas/ }).check()
+          if (!(await carte.getByRole('button', { name: /^Importer \d+ lignes?$/ }).isEnabled())) throw new Error('le bouton reste désactivé après la réponse (PDF)')
+        } else {
+          await carte.getByRole('button', { name: /^Importer \d+ lignes?$/ }).scrollIntoViewIfNeeded()
+        }
       } finally {
         await sansLevier(page, 'banc-convention')
       }
