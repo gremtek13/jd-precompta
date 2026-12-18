@@ -156,6 +156,12 @@ describe('« Ma trésorerie » et la prévision de ton cabinet', () => {
     expect(nonComptes()).toContain(NON_COMPTE_PREVISION_A_PART)
     // La case relue à la base deux fois : la projection, puis la prévision.
     expect(faux.demandes.filter((d) => d === 'rpc:droits_sur_le_dossier')).toHaveLength(2)
+    // Les cartes de la projection et la prévision dans une même colonne à 16 px d'écart : elles se touchaient, bord contre bord
+    // (banc, 360 px, 18/12/2026).
+    const colonne = carte().parentElement as HTMLElement
+    expect(colonne.style.display).toBe('flex')
+    expect(colonne.style.gap).toBe('16px')
+    expect(within(colonne).getByRole('region', { name: 'Dans 90 jours' })).toBeTruthy()
   })
 
   it('rien n’est dit de la prévision avant son retour ; la projection, elle, n’attend pas', async () => {

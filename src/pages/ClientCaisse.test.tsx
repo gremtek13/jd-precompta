@@ -564,6 +564,12 @@ describe('la saisie d’un mois (C12A-Q1)', () => {
     expect(refus()).toBe('Opération n° 2, du 01/10/2025 : Choisis une date de 2026 : la caisse affichée est celle de 2026. Pour une autre année, change l’année en haut.')
     ligneDuMois(2, 'apport', '2026-10-21', '10,005')
     expect(refus()).toBe('Opération n° 2, du 21/10/2026 : Le montant d\'une opération de caisse est au centime.')
+    // Le rang que le refus nomme se lit sur la ligne elle-même (banc, 360 px, 18/12/2026 : repliée en fiche, la ligne ne le montrait
+    // nulle part), et la liste « Quoi » passe sous son libellé, à toute la largeur de la fiche, où « Recettes en espèces du jour »
+    // tient sans se couper.
+    const ligne2 = screen.getByLabelText('Montant, ligne 2').closest('tr')!
+    expect(ligne2.querySelector('td[data-libelle="Opération n°"]')?.textContent).toBe('2')
+    expect(screen.getByLabelText('Quoi, ligne 2').closest('td')?.classList.contains('champ-sous-son-libelle')).toBe(true)
     ligneDuMois(2, 'apport', '2026-10-21', 'dix')
     expect(refus()).toMatch(/^Opération n° 2 : Le montant n’est pas un nombre/)
     expect(enregistrerLeMois().disabled).toBe(true)

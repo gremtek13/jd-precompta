@@ -60,9 +60,10 @@ const pluriel = (n: number, mot: string, marque = 's') => `${n} ${mot}${n > 1 ? 
 const NON_RECONNUE = 'non_reconnue'
 // La borne d'un import, chiffres groupés (« 1 000 ») : le texte la lit dans le module, jamais recopiée.
 const MAX_DIT = new Intl.NumberFormat('fr-FR').format(LIGNES_PAR_IMPORT_MAX)
-// Un texte du fichier se coupe ENTRE ses mots ; un mot plus long que sa case seulement s'y coupe aussi. `overflow-wrap: anywhere`
-// (`.nom-fichier`) réduirait la colonne à sa plus petite lettre, et chaque mot s'y couperait dès que la sélection voisine est large.
-const MOT_ENTIER: CSSProperties = { overflowWrap: 'break-word' }
+// Un texte du fichier se coupe ENTRE ses mots ; un mot plus long que sa case seulement s'y coupe aussi (`.texte-du-fichier`, index.css,
+// qui dit aussi la fiche repliée). `overflow-wrap: anywhere` (`.nom-fichier`) réduirait la colonne à sa plus petite lettre, et chaque
+// mot s'y couperait dès que la sélection voisine est large.
+const MOT_ENTIER = 'texte-du-fichier'
 
 export default function ContactsImportModal({ dossierId, espace, articleExoneration, contacts, occupe, erreur, onImporter, onClose }: Props) {
   const client = espace === 'client'
@@ -246,9 +247,9 @@ export default function ContactsImportModal({ dossierId, espace, articleExonerat
                             const propose = choix != null && choix === proposes[i]
                             return (
                               <tr key={i}>
-                                <td data-libelle="Colonne"><span style={MOT_ENTIER}>{nom}</span></td>
+                                <td data-libelle="Colonne"><span className={MOT_ENTIER}>{nom}</span></td>
                                 <td data-libelle="Première valeur">
-                                  {exemple === undefined ? <span className="muted">vide</span> : <span style={MOT_ENTIER}>{nomDansUnRefus(exemple)}</span>}
+                                  {exemple === undefined ? <span className="muted">vide</span> : <span className={MOT_ENTIER}>{nomDansUnRefus(exemple)}</span>}
                                 </td>
                                 <td data-libelle="Champ">
                                     <select
@@ -300,7 +301,7 @@ export default function ContactsImportModal({ dossierId, espace, articleExonerat
                                 const nombre = tableau.lignes.filter((l) => valeurDuType(l.cellules[colonneDuType]) === v).length
                                 return (
                                   <tr key={v}>
-                                    <td data-libelle="Valeur">{v === '' ? <span className="muted">(vide)</span> : <span style={MOT_ENTIER}>{nomDansUnRefus(v)}</span>}</td>
+                                    <td data-libelle="Valeur">{v === '' ? <span className="muted">(vide)</span> : <span className={MOT_ENTIER}>{nomDansUnRefus(v)}</span>}</td>
                                     <td data-libelle="Lignes">{nombre}</td>
                                     <td data-libelle="Type">
                                         <select
@@ -380,7 +381,7 @@ export default function ContactsImportModal({ dossierId, espace, articleExonerat
                               {apercu.lignes.map(({ ligne, refus }) => (
                                 <tr key={ligne.numero}>
                                   <td data-libelle="Ligne" title={`Ligne ${ligne.ligneDuFichier} du fichier`}>{ligne.numero}</td>
-                                  <td data-libelle="Nom"><span style={MOT_ENTIER}>{ligne.envoyee.nom === '' ? '—' : nomDansUnRefus(ligne.envoyee.nom)}</span></td>
+                                  <td data-libelle="Nom"><span className={MOT_ENTIER}>{ligne.envoyee.nom === '' ? '—' : nomDansUnRefus(ligne.envoyee.nom)}</span></td>
                                   <td data-libelle="Type">{ligne.envoyee.type_client ? libelleTypeContact(espace, ligne.envoyee.type_client) : '—'}</td>
                                   <td data-libelle="SIREN / SIRET">{ligne.envoyee.siret ?? ligne.envoyee.siren ?? '—'}</td>
                                   <td data-libelle="État">{refus ? <span className="badge badge-danger">Refusée</span> : <span className="badge badge-neutral">Prête</span>}</td>
