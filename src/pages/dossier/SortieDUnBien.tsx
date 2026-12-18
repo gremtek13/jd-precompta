@@ -221,7 +221,9 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
               <tbody>
                 {lignesDuCalcul(jugement.calcul, jugement.sortie.quotePart).map((l) => (
                   <tr key={l.libelle}>
-                    <th scope="row" style={{ textAlign: 'left', fontWeight: 'normal' }}>{l.libelle}</th>
+                    {/* Une étiquette de ligne, pas un en-tête de colonne (relecture au navigateur du 18/12/2026) : sans ce style, la
+                        règle des `th` l'écrivait en petites capitales grises, « AMORTISSEMENTS PRATIQUÉS JUSQU'À LA VEILLE… ». */}
+                    <th scope="row" style={{ textAlign: 'left', fontWeight: 'normal', textTransform: 'none', letterSpacing: 'normal', fontSize: 'inherit', color: 'inherit' }}>{l.libelle}</th>
                     <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{l.valeur}</td>
                   </tr>
                 ))}

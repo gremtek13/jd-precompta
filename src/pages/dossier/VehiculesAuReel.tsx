@@ -27,6 +27,10 @@ import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 // (utilitaire, taxi, ambulance…) ») : à 390 px, chaque champ de la rangée sortait de la carte de 17 px (banc, 04/12/2026, le drapeau
 // levé). Une largeur en pourcentage la rend compressible : le champ se règle sur la rangée, l'option se lit à l'ouverture.
 const SELECT_COMPRESSIBLE = { width: '100%', minWidth: 0 } as const
+// Et chaque champ de la rangée part d'une base de 200 px (relecture au navigateur du 18/12/2026) : à `flex: 1`, la base nulle, les champs
+// au long libellé (« Part professionnelle : kilomètres ou % ») prenaient la rangée et les listes compressibles tombaient à une lettre
+// (« V▾ », « N▾ ») ; à 200 px, la rangée passe à la ligne avant. Le téléphone, en colonne, remet la base à `auto` (index.css).
+const CHAMP_DE_LA_RANGEE = { flex: '1 1 200px' } as const
 
 interface Props {
   dossierId: string
@@ -201,7 +205,7 @@ function SectionDuReel({ dossierId, auBareme, surLAnneeAuReel }: Props) {
             <>
               <p style={{ margin: '8px 0 4px' }}>{remplace === null ? 'Ajouter un véhicule aux frais réels' : `Modifier ${designation(remplace.immobilisation_id, remplace.libelle, lus.biens)}`}</p>
               <div className="field-row aligne-bas" style={{ flexWrap: 'wrap' }}>
-                <label className="field">
+                <label className="field" style={CHAMP_DE_LA_RANGEE}>
                   Véhicule
                   <select style={SELECT_COMPRESSIBLE} value={saisie.sorte} disabled={occupe || remplace !== null}
                     onChange={(e) => changer({ sorte: e.target.value as SaisieDuVehicule['sorte'] })}>
@@ -210,7 +214,7 @@ function SectionDuReel({ dossierId, auBareme, surLAnneeAuReel }: Props) {
                   </select>
                 </label>
                 {saisie.sorte === 'bien' ? (
-                  <label className="field">
+                  <label className="field" style={CHAMP_DE_LA_RANGEE}>
                     Bien du registre
                     <select style={SELECT_COMPRESSIBLE} value={saisie.immobilisationId} disabled={occupe || remplace !== null}
                       onChange={(e) => changer({ immobilisationId: e.target.value })}>
@@ -219,25 +223,25 @@ function SectionDuReel({ dossierId, auBareme, surLAnneeAuReel }: Props) {
                     </select>
                   </label>
                 ) : (
-                  <label className="field">
+                  <label className="field" style={CHAMP_DE_LA_RANGEE}>
                     Libellé de la location
                     <input value={saisie.libelle} disabled={occupe} maxLength={80} onChange={(e) => changer({ libelle: e.target.value })} />
                     <span className="muted">{PHRASE_DU_LIBELLE}</span>
                   </label>
                 )}
-                <label className="field">
+                <label className="field" style={CHAMP_DE_LA_RANGEE}>
                   Genre fiscal
                   <select style={SELECT_COMPRESSIBLE} value={saisie.genre} disabled={occupe} onChange={(e) => changer({ genre: e.target.value as SaisieDuVehicule['genre'] })}>
                     <option value="voiture_particuliere">Voiture particulière (plafonnée)</option>
                     <option value="hors_du_plafond">Hors du plafond (utilitaire, taxi, ambulance…)</option>
                   </select>
                 </label>
-                <label className="field">
+                <label className="field" style={CHAMP_DE_LA_RANGEE}>
                   Première mise en circulation
                   <input type="date" value={saisie.premiereMiseEnCirculation} disabled={occupe}
                     onChange={(e) => changer({ premiereMiseEnCirculation: e.target.value })} />
                 </label>
-                <label className="field">
+                <label className="field" style={CHAMP_DE_LA_RANGEE}>
                   Norme du CO2
                   <select style={SELECT_COMPRESSIBLE} value={saisie.norme} disabled={occupe} onChange={(e) => changer({ norme: e.target.value as SaisieDuVehicule['norme'] })}>
                     <option value="">Non dite</option>
@@ -245,34 +249,34 @@ function SectionDuReel({ dossierId, auBareme, surLAnneeAuReel }: Props) {
                     <option value="nedc">Ancienne (NEDC)</option>
                   </select>
                 </label>
-                <label className="field">
+                <label className="field" style={CHAMP_DE_LA_RANGEE}>
                   CO2 (g/km)
                   <input inputMode="numeric" value={saisie.co2} disabled={occupe} onChange={(e) => changer({ co2: e.target.value })} />
                 </label>
-                <label className="field">
+                <label className="field" style={CHAMP_DE_LA_RANGEE}>
                   Part professionnelle : kilomètres ou %
                   <input inputMode="numeric" value={saisie.partNumerateur} disabled={occupe} onChange={(e) => changer({ partNumerateur: e.target.value })} />
                 </label>
-                <label className="field">
+                <label className="field" style={CHAMP_DE_LA_RANGEE}>
                   sur (kilomètres de l’année, ou 100)
                   <input inputMode="numeric" value={saisie.partDenominateur} disabled={occupe} onChange={(e) => changer({ partDenominateur: e.target.value })} />
                 </label>
                 {saisie.sorte === 'location' && (
                   <>
-                    <label className="field">
+                    <label className="field" style={CHAMP_DE_LA_RANGEE}>
                       Début de la location
                       <input type="date" value={saisie.locationDebut} disabled={occupe} onChange={(e) => changer({ locationDebut: e.target.value })} />
                     </label>
-                    <label className="field">
+                    <label className="field" style={CHAMP_DE_LA_RANGEE}>
                       Fin de la location (vide : en cours)
                       <input type="date" value={saisie.locationFin} disabled={occupe} onChange={(e) => changer({ locationFin: e.target.value })} />
                     </label>
-                    <label className="field">
+                    <label className="field" style={CHAMP_DE_LA_RANGEE}>
                       Part annuelle du loyer non déductible (€, communiquée par le bailleur)
                       <input inputMode="decimal" value={saisie.loyerNonDeductible} disabled={occupe}
                         onChange={(e) => changer({ loyerNonDeductible: e.target.value })} />
                     </label>
-                    <label className="field">
+                    <label className="field" style={CHAMP_DE_LA_RANGEE}>
                       {libelleDesLoyers(saisie.genre)}
                       <input inputMode="decimal" value={saisie.loyersDeLAnnee} disabled={occupe}
                         onChange={(e) => changer({ loyersDeLAnnee: e.target.value })} />

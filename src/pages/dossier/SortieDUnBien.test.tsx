@@ -105,6 +105,8 @@ describe('SortieDUnBien — le calcul et les refus avant le clic', () => {
     saisirLeBofip()
     const table = screen.getByRole('table', { name: 'Calcul de la sortie de Véhicule' })
     expect(table.textContent).toMatch(/15\s166,67\s€/)
+    // Une étiquette de ligne, pas un en-tête de colonne : en casse ordinaire (relecture au navigateur du 18/12/2026).
+    for (const th of table.querySelectorAll('th[scope="row"]')) expect((th as HTMLElement).style.textTransform).toBe('none')
     expect(screen.getAllByText(/^2\s833,33\s€$/).length).toBeGreaterThanOrEqual(2)
     expect(screen.getByText(/en CB \(ligne 35\)/)).toBeTruthy()
     // L'étalement non traité (SORTIE-Q10) et les écritures absentes (SORTIE-Q9), toujours dits.

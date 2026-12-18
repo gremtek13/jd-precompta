@@ -191,6 +191,9 @@ describe('CotisationsTab — « Réunir » deux échéances', () => {
     faux.cotisations = [mensualite, regularisation]
     faux.documents = [avis({ attached_to_cotisation_id: 'cot-2' })]
     await ouvrirEtChoisir()
+    // La gardée se nomme avec son montant dans le titre (relecture au navigateur du 18/12/2026).
+    expect(within(fenetre()).getByRole('heading').textContent?.replace(/[\u202f\u00a0]/g, ' '))
+      .toBe(`Réunir à l’échéance du 20/03/2026 (${formatMoney(800).replace(/[\u202f\u00a0]/g, ' ')})`)
     expect(within(fenetre()).getByText(/^L’échéance du 20\/03\/2026 est gardée, à sa date, et portée à/).textContent).toBe(
       `L’échéance du 20/03/2026 est gardée, à sa date, et portée à ${formatMoney(2000)} appelés, dont ${formatMoney(750)} de CSG-CRDS. `
       + `Celle du 15/03/2026 (${formatMoney(1200)} appelés, dont ${formatMoney(450)} de CSG-CRDS) est retirée : aucun mouvement ne la paie. `

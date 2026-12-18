@@ -1045,6 +1045,77 @@ const ETAPES = [
       await note.getByText('La note est approuvée.').waitFor({ timeout: 10000 })
     },
   },
+  {
+    // LES GESTES DU QUOTIDIEN QUE LE DÉROULÉ NE MONTRE PAS (18/12/2026), sous le levier `banc-demonstration-semis` (demonstrationDuBanc.ts),
+    // posé ici et la page rechargée : la DERNIÈRE étape, le rechargement rendant le banc d'origine. Ce que la relecture a corrigé, rejoué.
+    // Le journal du banc repart à zéro au rechargement : l'étape juge elle-même les écritures parties (pas `ecrit`, compté d'avant).
+    nom: '7.1-gestes-du-quotidien', chemin: dossier('banque'),
+    jouer: async (page) => {
+      await page.evaluate(() => localStorage.setItem('banc-demonstration-semis', '1'))
+      await page.reload()
+      await page.waitForTimeout(2500)
+      // Le lot des règles : le mouvement à rapprocher plutôt qu'affecter, dit au singulier, s'ouvre d'ici.
+      await attendre(page, /^Affectations proposées par vos règles \(2\)$/)
+      await page.locator('.main summary', { hasText: /^1 mouvement à rapprocher/ }).first().click()
+      await attendre(page, /^Une règle le reconnaît, mais son justificatif/)
+      await page.locator('.main li', { hasText: 'CB PHARMADEMO 15' }).getByRole('button', { name: 'Ouvrir', exact: true }).click()
+      await page.locator('.fiche-mouvement').first().getByText('CB PHARMADEMO 15').first().waitFor({ timeout: 10000 })
+      await fermerLePanneau(page)
+      // « Réunir » : la gardée nommée avec son montant, puis une seule échéance du 10/12/2026, à la somme.
+      await aller(page, dossier('cotisations'))
+      await page.locator('.main tr', { hasText: '10/12/2026' }).first().getByRole('button', { name: 'Réunir…' }).click()
+      const fenetre = page.getByRole('dialog').last()
+      if (!/\(900,00\s€\)$/.test((await fenetre.getByRole('heading').innerText()).trim())) throw new Error('le titre de « Réunir » ne nomme pas le montant de la gardée')
+      await fenetre.locator('input[type=radio]').first().check()
+      await fenetre.getByRole('button', { name: 'Réunir', exact: true }).click()
+      await page.waitForTimeout(1500)
+      if (await page.locator('.main tbody tr', { hasText: '10/12/2026' }).count() !== 1) throw new Error('« Réunir » laisse deux échéances du 10/12/2026')
+      // La sortie d'un bien : ses lignes de calcul se lisent en casse ordinaire.
+      await aller(page, dossier('immobilisations'))
+      await page.locator('.main').getByRole('button', { name: 'Sortir ce bien' }).first().click()
+      const sortie = page.locator('.main form[aria-label^="Sortie du registre"]').first()
+      await sortie.locator('input[type=date]').fill('2026-12-15')
+      await sortie.locator('input[inputmode=decimal]').first().fill('3500')
+      const calcul = page.locator('.main table[aria-label^="Calcul de la sortie"] th').first()
+      await calcul.waitFor({ timeout: 10000 })
+      if (await calcul.evaluate((th) => getComputedStyle(th).textTransform) !== 'none') throw new Error('les lignes du calcul de la sortie sont en capitales')
+      // Les frais réels : une liste de la rangée garde la largeur d'un choix lisible (à l'ordinateur).
+      await aller(page, dossier('informations'))
+      const vehicule = page.locator('.main').getByLabel('Véhicule', { exact: true }).first()
+      await vehicule.waitFor({ timeout: 10000 })
+      if (!telephone && await vehicule.evaluate((el) => el.getBoundingClientRect().width < 150)) throw new Error('le choix du véhicule aux frais réels tombe à une lettre')
+      // ACD, ses réglages gardés : le téléchargement se note, et le journal le dit.
+      await aller(page, dossier('ecritures'))
+      await page.locator('.main').getByRole('button', { name: 'Exporter vers un logiciel comptable' }).click()
+      const carte = page.locator('[aria-label="Export vers un logiciel comptable"]').first()
+      await carte.getByRole('button', { name: /^Télécharger/ }).waitFor({ timeout: 15000 })
+      await Promise.all([page.waitForEvent('download', { timeout: 20000 }), carte.getByRole('button', { name: /^Télécharger/ }).click()])
+      await page.locator('[aria-label="Le journal des exports"]').getByText(/^Déjà exportée le /).first().waitFor({ timeout: 15000 })
+      // La fiche d'une pièce : « suivant » et « précédent », puis son fichier remplacé.
+      await aller(page, dossier('pieces'))
+      await page.locator('.main tr.clickable').nth(1).click()
+      const titre = page.locator('.fiche-piece h2, .fiche-piece h3').first()
+      await titre.getByText(/^Justificatif 2 sur \d+$/).waitFor({ timeout: 10000 })
+      await page.getByRole('button', { name: 'Justificatif suivant', exact: true }).click()
+      await titre.getByText(/^Justificatif 3 sur \d+$/).waitFor({ timeout: 10000 })
+      await page.getByRole('button', { name: 'Justificatif précédent', exact: true }).click()
+      await titre.getByText(/^Justificatif 2 sur \d+$/).waitFor({ timeout: 10000 })
+      await page.locator('.fiche-piece input#file').setInputFiles({
+        name: 'remplacement.pdf', mimeType: 'application/pdf',
+        buffer: pieceFictiveEnPdf({ tiers: 'Pharmadémo', date: '13/11/2026', ttc: '13,30' }),
+      })
+      await page.waitForTimeout(1500)
+      await page.locator('.fiche-piece').getByRole('button', { name: 'Enregistrer sans valider', exact: true }).click()
+      await page.waitForTimeout(2500)
+      await page.locator('.main tr.clickable').nth(1).click()
+      await page.locator('.fiche-piece').getByText('Actuel : remplacement.pdf').waitFor({ timeout: 10000 })
+      const journal = await page.evaluate(() => (window.__ecrituresDuBanc ?? []).map((e) => `${e.genre}${e.table ? ` ${e.table}` : ''}`))
+      for (const attendue of ['rpc supprimer_echeance_cotisation', 'rpc noter_export_vers_un_logiciel', 'upload pieces']) {
+        if (!journal.includes(attendue)) throw new Error(`l’écriture « ${attendue} » n’est pas partie`)
+      }
+    },
+    fermer: async (page) => { await page.evaluate(() => localStorage.removeItem('banc-demonstration-semis')) },
+  },
 ]
 
 const BRUT = /maquette|permission denied|violates|duplicate key|\[object Object\]|\bundefined\b|\bNaN\b|TypeError|ReferenceError|Cannot read prop|PGRST\d|42501|23514|P0001|\d\.\d{2}\s?(?:€|[A-Z]{3}\b)|(?<![\w-])\d{4}-\d{2}-\d{2}(?![\w-])/

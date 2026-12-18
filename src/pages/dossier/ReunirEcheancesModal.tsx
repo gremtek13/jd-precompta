@@ -3,6 +3,7 @@ import { useState, type CSSProperties } from 'react'
 import { montantDeLEcheance } from '../../lib/cotisationRapprochee'
 import { confirmationDeLaReunion, raisonDeNePasReunir, refusDeLaReunion, type ContexteDesGestes } from '../../lib/gestesDesEcheances'
 import { formatDate, formatMoney } from '../../lib/format'
+import { typo } from '../../lib/typographie'
 import type { CotisationDeclaree } from '../../lib/types'
 
 // LA FENÊTRE « RÉUNIR » (COT-Q1) : l'échéance gardée, celle qu'on lui réunit (au choix parmi les candidates), et, avant le
@@ -38,10 +39,13 @@ export default function ReunirEcheancesModal({
   return (
     <div style={overlayStyle}>
       <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="titre-reunir" style={{ width: 'min(560px, 92vw)', maxHeight: '92vh', overflowY: 'auto' }}>
-        <h2 id="titre-reunir" style={{ marginTop: 0 }}>Réunir à l’échéance du {formatDate(gardee.echeance)}</h2>
+        {/* Le montant de la gardée dans le titre (relecture au navigateur du 18/12/2026) : deux échéances du même jour, l'une gardée
+            et l'autre au choix, ne se distinguaient que par le montant de la seconde. */}
+        <h2 id="titre-reunir" style={{ marginTop: 0 }}>
+          {typo(`Réunir à l’échéance du ${formatDate(gardee.echeance)} (${formatMoney(montantDeLEcheance(gardee))})`)}
+        </h2>
         <p className="muted" style={{ marginTop: -8 }}>
-          Quand un seul prélèvement paie deux échéances (la mensualité et une régularisation), elles deviennent une seule, à leur
-          somme, avant le rapprochement : un prélèvement ne se rapproche que d’une échéance.
+          {typo('Quand un seul prélèvement paie deux échéances (la mensualité et une régularisation), elles deviennent une seule, à leur somme, avant le rapprochement : un prélèvement ne se rapproche que d’une échéance.')}
         </p>
         <fieldset style={{ border: 0, padding: 0, margin: '0 0 12px' }}>
           <legend style={{ fontWeight: 600, marginBottom: 6 }}>L’échéance à lui réunir</legend>
