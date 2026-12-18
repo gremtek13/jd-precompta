@@ -176,6 +176,23 @@ export async function mesurerLesBoutons(page, fenetre) {
       }
       return false
     }
+    // UNE LISTE QUI DÉFILE DANS LA FENÊTRE (18/12/2026) : « Choisir un client » range ses clients dans une liste à elle (`max-height:
+    // 52vh`, `overflow-y: auto`). À 360 px, le dernier client y dépassait de 28 px : son centre restait visible, le point de son bord
+    // bas tombait sous la liste, et le bouton passait pour recouvert « à aucune position » — alors que le doigt fait défiler la liste
+    // comme la carte. Avant de sonder un bouton, chaque ancêtre qui défile entre lui et la carte est défilé pour le montrer en entier,
+    // comme le ferait le pouce ; la carte elle-même garde son pas.
+    const montrerDansSesListes = (b) => {
+      for (let p = b.parentElement; p && p !== carte; p = p.parentElement) {
+        const st = getComputedStyle(p)
+        if (!/(auto|scroll)/.test(st.overflowY) || p.scrollHeight <= p.clientHeight) continue
+        const rb = b.getBoundingClientRect()
+        const rp = p.getBoundingClientRect()
+        if (rb.bottom > rp.bottom) p.scrollTop += Math.min(rb.bottom - rp.bottom, rb.top - rp.top)
+        else if (rb.top < rp.top) p.scrollTop -= rp.top - rb.top
+      }
+    }
+    const listesDefilees = new Map()
+    for (const p of carte.querySelectorAll('*')) if (p.scrollTop !== 0) listesDefilees.set(p, p.scrollTop)
     const defilementInitial = carte.scrollTop
     const bas = Math.max(carte.scrollHeight - carte.clientHeight, 0)
     const pas = Math.max(carte.clientHeight - 60, 40)
@@ -187,6 +204,7 @@ export async function mesurerLesBoutons(page, fenetre) {
     for (const position of positions) {
       carte.scrollTop = position
       for (const b of carte.querySelectorAll('button, a[href]')) {
+        montrerDansSesListes(b)
         const r = b.getBoundingClientRect()
         if (r.width === 0 || r.height === 0 || getComputedStyle(b).visibility === 'hidden') continue
         const cx = r.left + r.width / 2
@@ -208,6 +226,7 @@ export async function mesurerLesBoutons(page, fenetre) {
       }
     }
     carte.scrollTop = defilementInitial
+    for (const p of carte.querySelectorAll('*')) if (p.scrollTop !== 0 || listesDefilees.has(p)) p.scrollTop = listesDefilees.get(p) ?? 0
     const fautes = []
     let recouverts = 0
     for (const [b, e] of etat) {

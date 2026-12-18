@@ -62,10 +62,12 @@ export default function ClientTresorerie() {
       ) : lecture.etat === 'banque_fermee' ? (
         <div className="card"><p className="muted">{TRESORERIE_BANQUE_FERMEE}</p></div>
       ) : (
-        <>
+        // Une colonne à 16 px d'écart : les cartes de la projection et la prévision se touchaient, bord contre bord (banc, 360 px,
+        // 18/12/2026).
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <Projection {...composer(lecture, aujourdHui)} aujourdHui={aujourdHui} />
           {PREVISIONS_PUBLIEES_PREVUES && <PrevisionDuCabinet lecture={prevision} aujourdHui={aujourdHui} />}
-        </>
+        </div>
       )}
     </>
   )

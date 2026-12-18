@@ -541,6 +541,8 @@ describe('ClientUpload — les bornes du seau', () => {
       return texte
     })
     expect(erreur).toContain(typo('scan-complet.pdf : il pèse 25 Mo, au-delà des 20 Mo qu’une pièce peut peser.'))
+    // Le refus se dit aussi à qui n'a pas l'écran sous les yeux, comme l'avis et le succès (`status`) : banc, 360 px, 18/12/2026.
+    expect(container.querySelector('.error-text')?.getAttribute('role')).toBe('alert')
   })
 
   it('un fichier glissé d’un format refusé est dit, comme un fichier choisi', async () => {

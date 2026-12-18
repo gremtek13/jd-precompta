@@ -112,6 +112,17 @@ export default function ClientInformations() {
 
       {loading ? (
         <p className="muted">Chargement…</p>
+      ) : erreurChargement ? (
+        // UNE LECTURE RATÉE N'OFFRE AUCUN FORMULAIRE (CLAUDE.md, « Lecture → formulaire → écriture de tous les champs ») : le
+        // formulaire vide s'affichait au-dessus de la phrase, « Aucun » véhicule et rien de coché, comme si le praticien n'avait jamais
+        // répondu (banc, 360 px, 18/12/2026). Le motif de la base dans l'infobulle, pas en tête de la phrase (relecture adverse du
+        // 02/12/2026) : il s'y lisait tel quel, « permission denied for table informations_dossier », en anglais et au nom d'une table.
+        <div className="card" style={{ maxWidth: 640 }}>
+          <p className="error-text" role="alert" title={erreurChargement} style={{ margin: 0 }}>
+            Tes réponses n'ont pas pu être chargées : le formulaire ne s'affiche pas, pour que rien de ce que tu avais mis ne
+            s'efface. Recharge la page.
+          </p>
+        </div>
       ) : (
         <div className="card" style={{ maxWidth: 640 }}>
           <p className="muted" style={{ marginTop: -4 }}>
@@ -160,18 +171,9 @@ export default function ClientInformations() {
               <textarea id="notes" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
             </div>
 
-            {erreurChargement && (
-              // Le motif de la base dans l'infobulle, pas en tête de la phrase (relecture adverse du 02/12/2026) : il s'y lisait
-              // tel quel, « permission denied for table informations_dossier », en anglais et au nom d'une table.
-              <p className="error-text" title={erreurChargement}>
-                Tes réponses n'ont pas pu être chargées : le formulaire est
-                peut-être vide alors que tu avais déjà répondu, et enregistrer maintenant effacerait
-                ce que tu avais mis. Recharge la page avant de modifier quoi que ce soit.
-              </p>
-            )}
             {error && <p className="error-text" title={error.technique ?? undefined}>{error.phrase}</p>}
             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-              <button className="btn btn-primary" type="submit" disabled={saving || erreurChargement !== null}>
+              <button className="btn btn-primary" type="submit" disabled={saving}>
                 {saving ? 'Enregistrement…' : 'Enregistrer'}
               </button>
               {saved && <span className="muted">Enregistré ✓</span>}

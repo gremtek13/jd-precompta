@@ -425,6 +425,12 @@ tr.ligne-ouverte, tr.ligne-ouverte:hover { background: var(--tint-primary-strong
    rétrécissait la largeur minimale de la colonne et coupait « mutue|lle- » (banc, 20/10/2026). `break-word` ne coupe qu'une
    adresse qui dépasserait seule sa case, et ne touche pas à la largeur minimale : le tableau se replie en fiches ou défile. */
 .courriel { overflow-wrap: break-word; }
+/* Un texte lu dans le fichier qu'on importe (pages/dossier/ContactsImportModal.tsx) : coupé entre ses mots, un mot plus long que sa
+   case seulement coupé aussi. Repliée en fiche, sa cellule est une rangée `flex` : le texte y passe sous son libellé quand il ne
+   tient pas à côté, et `min-width: 0` le laisse alors se couper à la largeur de la fiche — sans lui, une adresse électronique de
+   27 caractères sortait de 13 px de la fenêtre à 360 px (banc, 18/12/2026). */
+.texte-du-fichier { overflow-wrap: break-word; min-width: 0; }
+.table-empilable-etroite td:has(> .texte-du-fichier) { flex-wrap: wrap; }
 
 /* ---------- Coque de l'application ---------- */
 /* Sur ordinateur, trois volets à la manière des applications récentes : la barre latérale posée sur
@@ -1201,6 +1207,10 @@ tr.ligne-ouverte, tr.ligne-ouverte:hover { background: var(--tint-primary-strong
   .table-empilable td select,
   .table-formulaire td input,
   .table-formulaire td select { flex: 1 1 auto; min-width: 0; max-width: 62%; }
+  /* Une liste dont les choix sont longs (« Recettes en espèces du jour », la saisie d'un mois de « Ma caisse ») passe sous son
+     libellé, à toute la largeur de la fiche : à 62 %, à 360 px, son choix se coupait au milieu d'un mot (banc, 18/12/2026). */
+  .table-empilable td.champ-sous-son-libelle { flex-wrap: wrap; }
+  .table-empilable td.champ-sous-son-libelle > select { flex: 1 1 100%; max-width: 100%; }
   /* Le corps d'un champ du cabinet (0,95 rem, comme `.field`) ; 16px seulement au doigt (en dessous, Safari iOS zoome à la mise au point et
      l'écran part de travers) — le téléphone l'a déjà par son bloc, une tablette par la règle qui suit. Sur ordinateur, un tableau replié
      par un panneau étroit (le panneau de droite ouvert) montrait des listes plus grosses que tous les champs voisins. */
@@ -2105,9 +2115,13 @@ div.encart-fe-ligne:hover { background: var(--color-surface); border-color: var(
   .topbar { flex-wrap: wrap; gap: 10px; }
   .topbar h1 { font-size: 1.3rem; }
 
-  /* L'arrivée sur les sections de l'assurance maladie (« Ma banque ») : la barre du haut est collée (sticky, environ 57 px) et
-     recouvrait le titre que le défilement amène en haut de page (mesuré à 390 px, 04/12/2026). */
-  #assurance-maladie { scroll-margin-top: 72px; }
+  /* Ce que le défilement amène à l'écran — une ancre, un `scrollIntoView`, le champ qui prend le focus — s'arrête sous la barre du
+     haut (collée, environ 57 px) et au-dessus de la barre du bas (fixée, environ 60 px, plus la zone du geste de l'iPhone). La barre
+     du haut recouvrait le titre des sections de l'assurance maladie de « Ma banque » (mesuré à 390 px, 04/12/2026 : une marge posée
+     sur `#assurance-maladie` seul) ; la barre du bas recouvrait la dernière ligne du refus d'un dépôt de « Mes pièces », que
+     `scrollIntoView({ block: 'nearest' })` amenait au ras de l'écran (banc, 360 px, 18/12/2026). Posé une fois, sur la racine qui
+     défile, il vaut pour tous. */
+  html { scroll-padding-top: 72px; scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
 
   .card { padding: 16px; border-radius: var(--radius-sm); }
   .stat-card { border-radius: var(--radius-sm); }

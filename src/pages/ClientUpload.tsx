@@ -720,7 +720,8 @@ export default function ClientUpload() {
 
       <div ref={retourDuDepot}>
         {succes && <p role="status" data-testid="depot-reussi" style={{ marginBottom: 14 }}>{succes}</p>}
-        {error && <p className="error-text" style={{ marginBottom: 14 }}>{typo(error)}</p>}
+        {/* `role="alert"` : le refus d'un dépôt se dit aussi à qui n'a pas l'écran sous les yeux, comme l'avis et le succès (`status`). */}
+        {error && <p className="error-text" role="alert" style={{ marginBottom: 14 }}>{typo(error)}</p>}
         {avisDeLecture && <p className="muted" role="status" style={{ marginBottom: 14 }}>{typo(avisDeLecture)}</p>}
       </div>
 

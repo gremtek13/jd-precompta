@@ -476,11 +476,14 @@ export default function ClientCaisse() {
                   </p>
                   <div className="tableau-adaptable">
                     <table className="table-formulaire table-empilable">
-                      <thead><tr><th>Quoi</th><th>Jour</th><th>Montant (€)</th><th></th></tr></thead>
+                      <thead><tr><th>N°</th><th>Quoi</th><th>Jour</th><th>Montant (€)</th><th></th></tr></thead>
                       <tbody>
                         {lignesDuMois.map((l, i) => (
                           <tr key={i}>
-                            <td data-libelle="Quoi">
+                            {/* Le rang que le refus nomme (« Opération n° 2, du … ») : repliée en fiche, la ligne ne le montrait nulle part. */}
+                            <td data-libelle="Opération n°">{i + 1}</td>
+                            {/* Sous son libellé, à toute la largeur de la fiche : à côté, à 62 %, « Recettes en espèces du jour » se coupait. */}
+                            <td data-libelle="Quoi" className="champ-sous-son-libelle">
                               <select
                                 aria-label={`Quoi, ligne ${i + 1}`} value={l.genre} disabled={enCours}
                                 onChange={(e) => champDuMois(i, 'genre', e.target.value)}
