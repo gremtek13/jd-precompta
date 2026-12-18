@@ -867,6 +867,9 @@ const SANS_LECTURE_AU_MONTAGE: Record<string, string> = {
     + '(VoletSocialCard, montée ici ; drapeau `PARAMETRES_DES_COTISATIONS_EXPORTES` levé le 07/11/2026) ; son test '
     + '(ParametresDesCotisationsCard.test.tsx) éprouve « chargement… » et aucun formulaire sur une lecture incomplète ; '
     + 'n’écrit que sur « Enregistrer les paramètres »',
+  'pages/dossier/ParametresDesCotisationsDeLOnglet.tsx': 'l’emballage de ParametresDesCotisationsCard dans l’onglet Cotisations '
+    + '(COT-DEBUT-Q1) : il lit les paramètres et la profession de l’exercice et les passe à la carte, sans rien écrire lui-même ; son test '
+    + '(ParametresDesCotisationsDeLOnglet.test.tsx) éprouve qu’aucun formulaire ne s’offre sur des paramètres lus en partie, et celui de la carte le reste',
   'pages/Login.tsx': 'se connecte, ou demande un lien « Mot de passe oublié », à la soumission du formulaire ; ne lit rien avant',
   'pages/NouveauMotDePasse.tsx': 'ne lit rien ; change le mot de passe à la soumission du formulaire',
   'pages/CodeDeConnexion.tsx': 'reçoit les appareils que porte la session ; ne vérifiez le code qu’à la soumission du formulaire',
