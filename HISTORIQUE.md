@@ -60761,3 +60761,32 @@ démonstration de janvier ; deux demandes de fusion (563, puis celle-ci). Aucune
 - **Essai** `profilsAdversesDesMigrationsRecentes.sql` (réplique seule) : 315 à 326 devant cinq profils, 395 appels, six mutations.
 - Le barème kilométrique se replie sous 1 000 px ; le véhicule des informations du client dit sa portée (il ne commande pas BJ).
 - Questions : SORTIE151-Q1, CARCDSF-ARRONDI ; un taux de TVA négatif sur une ligne de brouillon est désormais refusé (à confirmer).
+
+### 18/12/2026 — LA 56 EN PRODUCTION (327), ET LA QUATRIÈME VAGUE : NEUF RÉPONSES ÉCRITES, LES CHAMPS DE MONTANT, L'OFX RELU
+
+Neuf réponses du cabinet lues le 18/12/2026 au soir : REL-BQ1-Q9 (A) et sa fiche migration (A), REL-BQ1-Q8 (A, rien à
+faire), CAT606-Q1 (B, attendre l'expert-comptable), BANQ-CONN-Q1 (A, un geste du super-administrateur, pas fait par la
+session), CLOT-VIDE-Q1, COT-DEBUT-Q1, PREMIERE-ANNEE-Q1 et IMPCLI-MOTS-Q1 (A).
+
+- **La 56** (`convention_du_solde_aux_seuls_voisins`) appliquée par l'outil, version `20261218202731`, le texte de
+  l'historique à l'empreinte du fichier (`e787637b…`), le corps de `couverture_du_releve` à `76d212d3…`. Rangée par un
+  agent sur une copie de réplique portée à 327 : dérive, socle (87) et inventaire (4 286) égaux entre la production, la
+  copie et le dépôt ; les sept essais voisins justes ; le banc des préparées sans faute (dix seules, la chaîne, les
+  rebours refusés) ; le retour de la 55 refusé à 327, celui de la 56 rend le corps de la 55. `CONVENTION_AUX_SEULS_VOISINS_PREVUE`
+  levé, l'état d'avant joué par un accesseur. Dans « Démonstration », le second contrôle de mars 2025 n'a plus de
+  convention ; son jumeau couvre le mois, rien ne change à l'écran.
+- **CLOT-VIDE-Q1** : la carte de Clôture qui compte les mouvements non classés de l'exercice, par le calcul du point de la
+  Vue d'ensemble sorti dans `lib/mouvementsNonClassesDeLExercice.ts`. **COT-DEBUT-Q1** : la carte du début d'activité
+  aussi dans Cotisations (`ParametresDesCotisationsDeLOnglet.tsx`), l'année en cours sous « Toutes ».
+  **PREMIERE-ANNEE-Q1** : « Nouveau dossier » demande l'année, jugée par le module de la carte ; vidée, elle part nulle.
+  **IMPCLI-MOTS-Q1** : `phraseDeLEncodage(encodage, poids, espace)`.
+- **Les champs de montant** : 43 des 44 exceptions de la règle D du scanner converties à `ChampNombre` et
+  `lireLaSaisie` / `lireLesCentimes` (neuve) ; reste `VehiculesCard.tsx` (les amortissements à réintégrer, écrits à la
+  sortie du champ et arrondis au centime). Refusés désormais : une espace hors d'un groupe de milliers, un « € » au milieu ;
+  un taux de devis négatif ou à trois décimales ; relue ensuite par un second agent avant la fusion.
+- **L'OFX et le remède relus en adversaire** (drapeaux baissés) : le solde saisi dit son écart avant le clic
+  (`phraseDuSoldeSaisi`), rien ne se juge tant que le compte du relevé n'est pas connu, le remède reste monté pendant la
+  relecture. Le même défaut du compte pas encore choisi, EN PRODUCTION pour la convention d'un CSV ou d'un PDF, prouvé et
+  corrigé ; la clé de chaque question porte le compte. Questions posées : OFXV-Q1, REMEDE-Q2, OFXV-Q3.
+- Leçon gardée : `vitest --changed` ne voit pas les scanners qui lisent la source ; la suite entière se joue avant de pousser
+  un lot d'agents.
