@@ -56,6 +56,8 @@ import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import { saisieDiffere } from '../../lib/clavierDesFenetres'
 import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { messageErreur } from '../../lib/messageErreur'
+// Les refus du module redisent ceux de la base à l'octet (« 5000,00 € ») ; à l'écran, leurs montants au format de l'application.
+import { montantsAuFormatDeLApplication } from '../../lib/montantsDesRefus'
 
 // QUI REGARDE (espace client, étape P4a) : le cabinet, qui porte les deux droits (`gere_la_banque` en base) ; ou le client
 // « Ventes », avec ou sans « Banque » sur la société affichée. Les mêmes gestes, par les mêmes fonctions (P2 les lui
@@ -544,7 +546,7 @@ export default function EncaissementsFactureModal(props: Props) {
   const acces = props.espace === 'cabinet' ? props.acces : ACCES_SANS_OBJET
   // Le compte de la caisse du plan : au cabinet seulement, qui lit la caisse ; le client ne la lit pas.
   const compteCaisse = props.espace === 'cabinet' ? props.compteCaisse : null
-  const dire = (texte: string) => pourLEspace(espace, texte)
+  const dire = (texte: string) => montantsAuFormatDeLApplication(pourLEspace(espace, texte))
   const [lu, setLu] = useState<Lu | null>(null)
   const [manques, setManques] = useState<Manque[]>([])
   const [formulaire, setFormulaire] = useState<Formulaire | null>(null)
@@ -903,7 +905,7 @@ function Contenu({
   // La contre-passation que la fiche d'un débit impose (étape VF5d), ou nulle.
   contrePassationImposee: ContrePassationImposee | null
 }) {
-  const dire = (texte: string) => pourLEspace(espace, texte)
+  const dire = (texte: string) => montantsAuFormatDeLApplication(pourLEspace(espace, texte))
   const facture = lu.factures.find((f) => f.id === contexte.facture.id) as FactureEmise
   const statuts = statutsDeLaFacture(lu.statuts, facture.id)
   const obligation = obligationEncaissee(facture, lu.lignes, statutTva)
@@ -1492,7 +1494,7 @@ function EtapeDeclaration({
   onRelever: () => void
   espace: EspaceVentes
 }) {
-  const dire = (texte: string) => pourLEspace(espace, texte)
+  const dire = (texte: string) => montantsAuFormatDeLApplication(pourLEspace(espace, texte))
   const contrePassation = e.annule_id != null
   const hote = plateformeDeLaDeclaration(e, lu.declarations, lu.transmissions, lu.evenements)
   const refus = refusDeclaration(dossierId, e.id, lu.encaissements, lu.declarations, lu.transmissions, lu.evenements, lu.statuts, noteEnvoyee(etape.note))
@@ -1597,7 +1599,7 @@ function EtapeContrePassation({
   // Le débit que la fiche d'un débit impose à CETTE contre-passation (étape VF5d), ou nul.
   debitImpose: string | null
 }) {
-  const dire = (texte: string) => pourLEspace(espace, texte)
+  const dire = (texte: string) => montantsAuFormatDeLApplication(pourLEspace(espace, texte))
   const hote = declarationActive(lu.declarations, e.id)?.hote ?? '—'
   const impose = debitImpose === null ? undefined : lu.mouvements.find((m) => m.id === debitImpose)
   const cp = contrePassationDe(e, lu.parts)
@@ -1700,7 +1702,7 @@ function EtapeContrePassation({
         Sera écrit : {formatMoney(cp.montantCentimes / 100)}, dont {partsEnMots(cp.parts)}, du même moyen de paiement
         ({libelleMoyen(e.moyen)}).
       </p>
-      {refus && <p className="alerte-tva" style={{ marginTop: 0 }}>{pourLEspace(espace, refus.message)}</p>}
+      {refus && <p className="alerte-tva" style={{ marginTop: 0 }}>{dire(refus.message)}</p>}
       {inclassable && <p className="note-info">{pourLEspace(espace, inclassable)}</p>}
       {caisse.etat !== 'permis' && (
         <p className={caisse.etat === 'juge_par_la_base' ? 'note-info' : 'alerte-tva'} style={{ marginTop: 0 }}>

@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { COUPURE_AVANT_LA_REPONSE, MORCEAU_NON_CHARGE } from './coupureDuReseau'
 import { describe, expect, it } from 'vitest'
 import { echecDuGeste, finDePhrase, messageErreur } from './messageErreur'
@@ -111,5 +113,43 @@ describe('finDePhrase', () => {
     expect(finDePhrase('Vraiment ?')).toBe('Vraiment ?')
     expect(finDePhrase('Et ensuite…')).toBe('Et ensuite…')
     expect(finDePhrase('Fini. ')).toBe('Fini.')
+  })
+})
+
+// LES MONTANTS D'UN REFUS DE LA BASE AU FORMAT DE L'APPLICATION (18/12/2026). Tout refus qui atteint l'écran passe par
+// `messageErreur` : c'est là qu'un montant écrit par `replace(to_char(x, 'FM999999999990.00'), '.', ',')` (« 5000,00 € »)
+// prend la forme de `formatMoney` (« 5 000,00 € »). Éprouvé sur chaque `raise exception` de l'export qui compose un montant.
+describe('messageErreur — les montants des refus de la base', () => {
+  const euros = (n: number) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(n)
+
+  it('remet au format de l’écran les montants d’un refus, objet nu ou texte, et rien d’autre', () => {
+    expect(messageErreur({ message: 'Les parts font 5000,00 € au lieu des 4748,50 € du mouvement.' }))
+      .toBe(`Les parts font ${euros(5000)} au lieu des ${euros(4748.5)} du mouvement.`)
+    expect(messageErreur('Ces pièces ne se soldent pas : il reste 1234567,89 € sur le compte.'))
+      .toBe(`Ces pièces ne se soldent pas : il reste ${euros(1234567.89)} sur le compte.`)
+    // Le signe que la base écrit devant le nombre reste tel quel ; une facture, une date, un taux ne bougent pas.
+    expect(messageErreur({ message: 'La caisse serait négative (-12,30 €) le 05/03/2025 : facture F2026-0001, à 20 %.' }))
+      .toBe(`La caisse serait négative (-${euros(12.3)}) le 05/03/2025 : facture F2026-0001, à 20 %.`)
+    // Déjà au format de l'application : inchangé.
+    expect(messageErreur({ message: `Il reste ${euros(5000)} à encaisser.` })).toBe(`Il reste ${euros(5000)} à encaisser.`)
+  })
+
+  it('ne laisse aucun montant à la manière de la base dans les refus de l’export qui en composent', () => {
+    const dossier = join(process.cwd(), 'supabase', 'schema')
+    const gabarits = new Set<string>()
+    for (const f of readdirSync(dossier).filter((n) => n.endsWith('.sql'))) {
+      const texte = readFileSync(join(dossier, f), 'utf8')
+      for (const m of texte.matchAll(/raise exception\s+'((?:[^']|'')*)'([^;]*);/g)) {
+        if (m[2].includes('FM999999999990.00') && m[1].includes('% €')) gabarits.add(m[1])
+      }
+    }
+    // Un plancher : l'export en compte trente-huit gabarits distincts (18/12/2026) ; zéro dirait un balayage aveugle, pas un format juste.
+    expect(gabarits.size).toBeGreaterThanOrEqual(38)
+    for (const g of gabarits) {
+      const message = g.replace(/''/g, "'").replace(/%%/g, '\u0000').replace(/%/g, '12345,67').replace(/\u0000/g, '%')
+      const dit = messageErreur({ message })
+      expect(dit, g).not.toMatch(/(?<![\d.,])\d+,\d{2} €/)
+      expect(dit, g).toContain(euros(12345.67))
+    }
   })
 })

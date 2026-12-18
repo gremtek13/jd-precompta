@@ -5,6 +5,7 @@ import {
 import { etatDesAcomptes, type AcomptesLus, type EtatAcomptesDuDevis, type FactureDuDevis } from './acomptesDuDevis'
 import { calculerLigne, calculerTotaux } from './montantsFacture'
 import { formatDate, formatMoney } from './format'
+import { montantsAuFormatDeLApplication } from './montantsDesRefus'
 import { crediteDeLOrigine, refusDeLaReprise, type LectureDeLaRepriseDeLOrigine } from './avoirDUneFactureReprise'
 import { estUneVente } from './facturesReprises'
 import type { LigneAEnregistrer } from './factures'
@@ -296,7 +297,8 @@ export function refusDeLAvoir(
     const enVigueur = a.acomptes.acomptesValides.some((v) => v.id === origine.id)
     if (dejaCredite !== 0 || !enVigueur || montant !== Math.round(origine.montant_ttc * 100)
       || [...parTaux.values()].some((t) => t.ht !== 0 || t.tva !== 0)) {
-      return refusAvoirPartielDAcompte(origine.numero, origine.montant_ttc)
+      // Les mots de la base, son montant au format de l'écran (`montantsDesRefus.ts`), comme le refus du plafond ci-dessous.
+      return montantsAuFormatDeLApplication(refusAvoirPartielDAcompte(origine.numero, origine.montant_ttc))
     }
   }
   if (a.etat === 'finale') {

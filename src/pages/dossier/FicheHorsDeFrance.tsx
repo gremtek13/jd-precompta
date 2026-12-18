@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { supabase } from '../../lib/supabase'
 import { aujourdHuiAParis, formatDate } from '../../lib/format'
 import { messageErreur } from '../../lib/messageErreur'
+// Les refus du module redisent ceux de la base, ses montants à sa manière (« 1234,50 € ») : à l'écran, au format de l'application.
+import { montantsAuFormatDeLApplication } from '../../lib/montantsDesRefus'
 import { texteOcrExploitable } from '../../lib/texteOcr'
 import { lireMontantSaisi, montantPourSaisie } from '../../lib/encaissementsAffichage'
 import { DEBUT_EREPORTING_PME } from '../../lib/periodesEreporting'
@@ -530,7 +532,7 @@ export default function FicheHorsDeFrance({ dossierId, piece, pieceModifiee, don
           </p>
           {rejugee && (
             <p className="alerte-tva">
-              Telle qu’enregistrée, cette fiche ne passerait plus les contrôles de la base : {rejugee.message} Corrigez la
+              Telle qu’enregistrée, cette fiche ne passerait plus les contrôles de la base : {montantsAuFormatDeLApplication(rejugee.message)} Corrigez la
               pièce, saisissez une nouvelle version de la fiche, ou retirez-la.
             </p>
           )}
@@ -550,7 +552,7 @@ export default function FicheHorsDeFrance({ dossierId, piece, pieceModifiee, don
         </>
       )}
 
-      {refusDeLaPiece && refusDeLaPiece.cle !== rejugee?.cle && <p className="fiche-hdf-refus">{refusDeLaPiece.message}</p>}
+      {refusDeLaPiece && refusDeLaPiece.cle !== rejugee?.cle && <p className="fiche-hdf-refus">{montantsAuFormatDeLApplication(refusDeLaPiece.message)}</p>}
       {ecritureSuspendue && formulaire === null && <p className="fiche-hdf-refus">{ecritureSuspendue}</p>}
       {ecritureSuspendue === null && formulaire === null && (refusDeLaPiece === null || (courante !== null && courante.retire_le === null)) && (
         <div className="fiche-hdf-actions">
@@ -815,7 +817,7 @@ export default function FicheHorsDeFrance({ dossierId, piece, pieceModifiee, don
           {ecritureSuspendue ? (
             <p className="fiche-hdf-refus">{ecritureSuspendue}</p>
           ) : refusDeLaSaisie && (
-            <p className="fiche-hdf-refus" role="status">{refusDeLaSaisie.message}</p>
+            <p className="fiche-hdf-refus" role="status">{montantsAuFormatDeLApplication(refusDeLaSaisie.message)}</p>
           )}
           {refusDeLaSaisie?.cle === 'fiche_changee' && courante && (
             <div className="fiche-hdf-actions">

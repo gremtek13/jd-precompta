@@ -18,6 +18,7 @@ import { EnTeteTriable, SelecteurDeTri } from '../../components/EnTeteTriable'
 import { trierLignes, type ColonneTriable } from '../../lib/triDesTableaux'
 import { useTriDuTableau } from '../../lib/useTriDuTableau'
 import { messageErreur } from '../../lib/messageErreur'
+import { montantsAuFormatDeLApplication } from '../../lib/montantsDesRefus'
 import { CONNEXION_COUPEE, CONNEXION_COUPEE_EN_TETE, estUneCoupureDuReseau, gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 // Les taux CSG-CRDS vivaient ici, en dur dans ce composant — donc hors de portée des tests, et
 // invisibles pour le moteur de la 2035, qui déduisait la CSG-CRDS ENTIÈRE. Ils sont désormais au
@@ -1026,7 +1027,7 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
     !ecritureSuspendue && ouverture !== undefined && !paiementDe.has(c.id) && !c.paiement_personnel_le && !figeeDe(c)
   // L'état de leur écriture : à reprendre (absente, différente, ou qui ne peut pas s'écrire), hors exercice figé ; et,
   // pour dire ce qu'il en est d'une échéance figée, le même contrôle sans la frontière.
-  const aReprendre = new Map(paiementsPersonnelsAReprendre(ecritures, cotisations, modele, frontiere).map((p) => [p.cotisation.id, p.raison]))
+  const aReprendre = new Map(paiementsPersonnelsAReprendre(ecritures, cotisations, modele, frontiere).map((p) => [p.cotisation.id, montantsAuFormatDeLApplication(p.raison)]))
   const aReprendreSansFrontiere = new Set(paiementsPersonnelsAReprendre(ecritures, cotisations, modele, null).map((p) => p.cotisation.id))
   const cotisationsEcrites = new Set(ecritures.flatMap((e) => (e.cotisation_id ? [e.cotisation_id] : [])))
   const echeanceDeLaFenetre = paiementPersonnelDe === null ? null : cotisations.find((c) => c.id === paiementPersonnelDe) ?? null

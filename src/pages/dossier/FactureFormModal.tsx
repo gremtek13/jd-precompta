@@ -5,6 +5,7 @@ import { calculerLigne, calculerTotaux, enregistrerFacture, lignesSaisies, menti
 import { aujourdHuiAParis, formatDate, formatMoney, formaterPrixUnitaire } from '../../lib/format'
 import type { Article, ArticleExoneration, Contact, FactureEmise, FactureLigne, StatutTva } from '../../lib/types'
 import { messageErreur } from '../../lib/messageErreur'
+import { montantsOuRien } from '../../lib/montantsDesRefus'
 import { venteCoupee } from '../../lib/venteCoupee'
 import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { motifDeLaLecture, motifSelonLEspace } from '../../lib/motifAuClient'
@@ -458,11 +459,12 @@ export default function FactureFormModal(props: Props) {
   // Chaque ligne affichée par son numéro À L'ÉCRAN ; le refus de chacune se dit contre elle (`refusDesRemisesParLigne`, rangé comme
   // `lignesValides`), et le premier — celui que la base opposerait — sous les lignes.
   const contexteDesRemises = { avoir: false, chaineDUnDevis: false, reprise: false }
+  // Les mots de la base y écrivent leurs montants à sa manière (« 1234,50 € ») : à l'écran, au format de l'application.
   const refusDesRemisesParLigne: (string | null)[] = remisesSaisies.map((r, i) => (!remisesOffertes ? null
-    : 'refus' in r ? r.refus : refusDeLaRemiseDeLaLigne(lignesQuiPartent[i], numerosAffiches[i], contexteDesRemises)))
+    : 'refus' in r ? r.refus : montantsOuRien(refusDeLaRemiseDeLaLigne(lignesQuiPartent[i], numerosAffiches[i], contexteDesRemises))))
   const refusDeLaRemise = remisesOffertes
     ? (remisesSaisies.map((r) => ('refus' in r ? r.refus : null)).find((r) => r != null)
-      ?? refusDesRemisesNumerotees(lignesQuiPartent, contexteDesRemises, numerosAffiches))
+      ?? montantsOuRien(refusDesRemisesNumerotees(lignesQuiPartent, contexteDesRemises, numerosAffiches)))
     : null
 
   // CE QUE LE STATUT DE TVA DU DOSSIER DIT DE CETTE FACTURE, avant le clic (lib/statutTva.ts).

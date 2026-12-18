@@ -1042,7 +1042,8 @@ describe('StatistiquesTab — le lettrage fait à la main', () => {
     await act(async () => { screen.getByRole('button', { name: 'Lettrer ensemble' }).click() })
 
     expect(await screen.findByRole('alert')).toBeTruthy()
-    expect(screen.getByRole('alert').textContent).toBe('Ces pièces ne se soldent pas : il reste 1,00 € sur le compte.')
+    // Le montant de la base (« 1,00 € », `to_char`) au format de l'écran (`messageErreur`, `montantsDesRefus.ts`).
+    expect(screen.getByRole('alert').textContent).toBe(`Ces pièces ne se soldent pas : il reste ${formatMoney(1)} sur le compte.`)
     expect(caseDe('p-fact.pdf').checked).toBe(true)
     expect((screen.getByRole('button', { name: 'Lettrer ensemble' }) as HTMLButtonElement).disabled).toBe(false)
   })

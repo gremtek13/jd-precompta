@@ -4,6 +4,8 @@ import {
   confirmationPaiementPersonnel, refusPaiementPersonnel, type ContextePaiementPersonnel,
 } from '../../lib/cotisationPersonnelle'
 import { montantDeLEcheance } from '../../lib/cotisationRapprochee'
+// Les refus des montants redisent ceux de la base à l'octet (« 5000,00 € ») : leurs montants au format de l'écran.
+import { montantsAuFormatDeLApplication } from '../../lib/montantsDesRefus'
 import { aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
 import type { CotisationDeclaree } from '../../lib/types'
 
@@ -69,7 +71,7 @@ export default function PaiementPersonnelModal({
           propose pas.
         </p>
         {refus
-          ? <p className={refus.cle === 'date_absente' ? 'muted' : 'error-text'}>{refus.message}</p>
+          ? <p className={refus.cle === 'date_absente' ? 'muted' : 'error-text'}>{montantsAuFormatDeLApplication(refus.message)}</p>
           : <p>{confirmationPaiementPersonnel(cotisation, date, contexte.modele)}</p>}
         {attente && <p className="muted">{attente}</p>}
         {erreur && <p className="error-text">{erreur}</p>}

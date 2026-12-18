@@ -12,6 +12,9 @@ import {
 } from './encaissementsFactures'
 import { motDuDocument } from './facturesReprises'
 import { formatDate, formatMoney } from './format'
+// Les refus d'`encaissementsFactures.ts` redisent ceux de la base à l'octet (« 5000,00 € ») : ce module les rend à l'écran,
+// leurs montants au format de l'application (`montantsDesRefus.ts`), comme `messageErreur` le fait des refus d'après le clic.
+import { montantsAuFormatDeLApplication, montantsOuRien } from './montantsDesRefus'
 import { accorderLeGroupe } from './pluriel'
 import type { PlanComptable } from './planComptable'
 import type { EncaissementFacture, FactureEmise, LigneBancaire } from './types'
@@ -263,7 +266,7 @@ export const AUCUN_HORS_DES_LOTS: MouvementsHorsDesLots = new Map()
  */
 export function mouvementsHorsDesLots(v: VentesDuReleve): MouvementsHorsDesLots {
   if (v.etat !== 'lue') return AUCUN_HORS_DES_LOTS
-  return new Map([...v.mouvements.values()].map((m) => [m.id, m.refus.message]))
+  return new Map([...v.mouvements.values()].map((m) => [m.id, montantsAuFormatDeLApplication(m.refus.message)]))
 }
 
 export interface MouvementEcarte<L> {
@@ -525,7 +528,7 @@ export function carteDeVente(m: MouvementDeVente, acces: AccesDuDossier): CarteD
     titre: m.etat === 'classe' ? TITRE_CLASSE : TITRE_RESERVE,
     lignes,
     ensemble: unSeulDuMontant ? null : `Ensemble : ${formatMoney(total / 100)} ; le mouvement : ${formatMoney(m.montant)}.`,
-    pourquoi: m.refus.message,
+    pourquoi: montantsAuFormatDeLApplication(m.refus.message),
     suite: m.etat === 'classe'
       ? 'Ses écritures se passent dans l’onglet Écritures, section « Ventes facturées ».'
       : 'Tant qu’il n’est pas classé par ses encaissements, leurs écritures attendent dans l’onglet Écritures, section '
@@ -759,7 +762,7 @@ function apresLeRattachement(
   if (refus.cle === 'credit_non_fait') {
     return `Il restera ${euros(manqueDuCredit(m, apres, vente))} pour faire le crédit : son classement attendra qu’il soit fait.`
   }
-  return `Il ne pourra pas encore se classer par ses encaissements : « ${refus.message} »`
+  return `Il ne pourra pas encore se classer par ses encaissements : « ${montantsAuFormatDeLApplication(refus.message)} »`
 }
 
 function complementDuCredit(
@@ -794,7 +797,7 @@ function complementDuCredit(
         libelle,
         montant: e.montant,
         clientCite: cite(e),
-        refus: refusRattachement(dossierId, e.id, m.id, s.encaissements, s.mouvements, vente)?.message ?? null,
+        refus: montantsOuRien(refusRattachement(dossierId, e.id, m.id, s.encaissements, s.mouvements, vente)?.message ?? null),
         confirmation: `Rattacher à ${leCredit(m)} l’encaissement suivant ?\n\n— ${libelle} : ${formatMoney(e.montant)}\n\n`
           + 'Un encaissement ne se rattache qu’une fois : il citera ce mouvement, que la base réserve alors à ses '
           + `encaissements. ${fige(e)}${apresLeRattachement(dossierId, m, e, s, vente)}`,
@@ -871,7 +874,7 @@ export function gestesDuCredit(
     return {
       etat: 'classe',
       retrait: {
-        refus: refusRetraitDuClassement(dossierId, m.id, s.mouvements, vente)?.message ?? null,
+        refus: montantsOuRien(refusRetraitDuClassement(dossierId, m.id, s.mouvements, vente)?.message ?? null),
         confirmation: confirmationDuRetrait(m, numerosDes(portes, s.factures), numerosDes(dAvant, s.factures)),
       },
     }
@@ -888,7 +891,7 @@ export function gestesDuCredit(
     etat: 'reserve',
     ensemble: phraseDeLEnsemble(enCentimes(m.montant) - manque, enCentimes(m.montant), plan.services_bancaires),
     classement: {
-      refus: refusClassement(dossierId, m.id, s.mouvements, s.encaissements, vente, s.exemplaires)?.message ?? null,
+      refus: montantsOuRien(refusClassement(dossierId, m.id, s.mouvements, s.encaissements, vente, s.exemplaires)?.message ?? null),
       confirmation: confirmationDuClassement(m, portes, s.factures, plan.services_bancaires, numerosDes(dAvant, s.factures)),
     },
     complement,
@@ -1056,7 +1059,7 @@ function apresSurLeDebit(
   if (refus.cle === 'debit_ecart') {
     return `Il restera ${euros(manqueDuDebit(m, apres, vente))} pour faire le débit : son classement attendra qu’il soit fait.`
   }
-  return `Il ne pourra pas se classer par ses contre-passations : « ${refus.message} »`
+  return `Il ne pourra pas se classer par ses contre-passations : « ${montantsAuFormatDeLApplication(refus.message)} »`
 }
 
 // Ce que le rattachement d'une contre-passation fait à l'encaissement qu'elle annule : sans mouvement, elle disait
@@ -1167,7 +1170,7 @@ export function gestesDuDebit(
     return {
       etat: 'classe',
       retrait: {
-        refus: refusRetraitDuClassement(dossierId, m.id, s.mouvements, vente)?.message ?? null,
+        refus: montantsOuRien(refusRetraitDuClassement(dossierId, m.id, s.mouvements, vente)?.message ?? null),
         confirmation: confirmationDuRetraitDuDebit(m, [...new Set(portes.map((e) => s.factures.find((f) => f.id === e.facture_id)?.numero
           ?? SANS_NUMERO))]),
       },
@@ -1186,7 +1189,7 @@ export function gestesDuDebit(
   return {
     etat: 'reserve',
     ensemble: phraseDuDebit(enCentimes(-m.montant) - manque, enCentimes(-m.montant), plan.services_bancaires),
-    classement: { refus: refus?.message ?? null, confirmation: confirmationDuClassementDuDebit(m, portes, s.factures, plan.services_bancaires) },
+    classement: { refus: montantsOuRien(refus?.message ?? null), confirmation: confirmationDuClassementDuDebit(m, portes, s.factures, plan.services_bancaires) },
     complement,
   }
 }

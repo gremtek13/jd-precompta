@@ -1,4 +1,5 @@
 import { centimesExacts, euroCommeLaBase, remplirModele, tauxCommeLaBase } from './encaissementsFactures'
+import { montantsAuFormatDeLApplication } from './montantsDesRefus'
 import { numeroTvaImprime, TAUX_ADMIS, type DossierCii } from './factureCii'
 import { nomDansUnRefus } from './articles'
 import { ajouterMois, formatDate, formatMoney } from './format'
@@ -781,7 +782,8 @@ export function refusDeLaSaisieDevis(
   contactsDuDossier: readonly { id: string }[] | null = null,
 ): string | null {
   const refus = refusEnregistrementDevis(dossierId, cible, ecritureDuDevis(saisie, emettre), aujourdHui, emission, contactsDuDossier)
-  if (refus) return refus.message
+  // Les mots de la base, ses montants au format de l'écran (« 5 000,00 € », `montantsDesRefus.ts`) : ce refus est montré.
+  if (refus) return montantsAuFormatDeLApplication(refus.message)
   return refusDesMentions(saisie.mentions, saisie.tiersSiret, 'devis')[0] ?? null
 }
 

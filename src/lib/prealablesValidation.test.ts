@@ -1,3 +1,5 @@
+// Les préalables disent les montants de la base au format de l'écran (`montantsDesRefus.ts`).
+import { montantsAuFormatDeLApplication as auFormat } from './montantsDesRefus'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
 import type { CompteDuReleve, LectureDesComptes } from './importParCompte'
 import { AUCUNE_PIECE_CITEE } from './facturesSources'
@@ -278,7 +280,7 @@ describe('prealablesDeValidation — le report des soldes', () => {
   it('refuse une ouverture qui ne s’équilibre pas — sauf à côté d’une écriture déséquilibrée, qui en est la cause', () => {
     const seule = donnees({ anneesValidees: [2024], soldesReportes: [REPORTES[0]] })
     expect(prealable(seule, 'report-desequilibre')).toMatchObject({
-      nb: null, bloquant: true, cible: 'ecritures', detail: 'Écart de 1000,00 € entre les débits et les crédits.',
+      nb: null, bloquant: true, cible: 'ecritures', detail: auFormat('Écart de 1000,00 € entre les débits et les crédits.'),
       message: "Les soldes de l'exercice 2025 ne s'équilibrent pas, à-nouveaux compris : l'ouverture de l'exercice suivant ne peut pas s'écrire.",
     })
     const desequilibree = donnees({ ecritures: [E1, ecriture('e2', { compte: COMPTE_BANQUE, sens: 'credit', ligne_bancaire_id: 'l1', montant: 100 })] })
@@ -621,7 +623,7 @@ describe('prealablesDeValidation — la numérotation et la 2035', () => {
   // Le cas courant en trésorerie : une facture dont le paiement n'est pas rapproché a sa charge sans sa banque.
   it('nomme l’écriture déséquilibrée et son écart, et renvoie à Banque', () => {
     const p = prealable(donnees({ lignes: [ligne('l1', { statut: 'non_rapprochee', date: '2026-01-05' })], ecritures: [ecriture('e1', { date: '2025-03-10' })] }), 'ecritures-desequilibrees')
-    expect(p).toMatchObject({ nb: 1, cible: 'banque', bloquant: true, detail: '20250310-aaaaaaaa (écart de 120,00 €)' })
+    expect(p).toMatchObject({ nb: 1, cible: 'banque', bloquant: true, detail: auFormat('20250310-aaaaaaaa (écart de 120,00 €)') })
   })
 
   it('refuse une écriture que rien ne rattache, et l’écart qu’elle fait avec la 2035', () => {
@@ -2831,8 +2833,8 @@ describe('prealablesDeValidation — l’ouverture de l’exercice suivant, fig�
   it('la somme ne fait pas le 512000 reporté : bloquant, vers Banque, aux mots du refus de l’éclatement', () => {
     const p = retenue(base({ controlesReleves: [auTrenteEtUn('cp', 830), auTrenteEtUn('cs', 60)] }))
     expect(p).toMatchObject({ bloquant: true, cible: 'banque', nb: null })
-    expect(p?.message).toBe('Les soldes des relevés au 31/12/2025 (890,00 €) ne font pas l\'ouverture du compte 512000 (880,00 €) : '
-      + 'l\'ouverture de la banque ne s\'éclate pas entre ses comptes.')
+    expect(p?.message).toBe(auFormat('Les soldes des relevés au 31/12/2025 (890,00 €) ne font pas l\'ouverture du compte 512000 (880,00 €) : '
+      + 'l\'ouverture de la banque ne s\'éclate pas entre ses comptes.'))
     expect(p?.detail).toBe(detailDeLOuvertureSuivante(2025, '512000'))
     expect(p?.detail).toMatch(/^Un compte bancaire tient son propre 512 depuis le 01\/01\/2026 : .* l’exercice 2026 ne se validerait plus\./)
     // L'avertissement du 512 confronté au relevé reste dit, à côté : il chiffre l'écart.
@@ -2914,13 +2916,13 @@ describe('prealablesDeValidation — le 512 du principal partagé au 31 décembr
   })
 
   it('la somme ne fait pas le 512000 reporté, même le second compte à zéro : bloquant, les deux montants dits ; l’avertissement chiffre l’écart', () => {
-    expect(retenue(base({ controlesReleves: [auTrenteEtUn('cp', 830), auTrenteEtUn('cs', 60)] }))?.message).toBe(
+    expect(retenue(base({ controlesReleves: [auTrenteEtUn('cp', 830), auTrenteEtUn('cs', 60)] }))?.message).toBe(auFormat(
       'Les soldes des relevés au 31/12/2025 (890,00 €) ne font pas l\'ouverture du compte 512000 (880,00 €) : '
-        + 'l\'ouverture de la banque ne s\'éclate pas entre ses comptes.')
+        + 'l\'ouverture de la banque ne s\'éclate pas entre ses comptes.'))
     // À la différence de l'éclatement, un second compte au solde nul ne dispense de rien.
     const zero = base({ controlesReleves: [auTrenteEtUn('cp', 830), auTrenteEtUn('cs', 0)] })
-    expect(retenue(zero)?.message).toBe('Les soldes des relevés au 31/12/2025 (830,00 €) ne font pas l\'ouverture du compte 512000 '
-      + '(880,00 €) : l\'ouverture de la banque ne s\'éclate pas entre ses comptes.')
+    expect(retenue(zero)?.message).toBe(auFormat('Les soldes des relevés au 31/12/2025 (830,00 €) ne font pas l\'ouverture du compte 512000 '
+      + '(880,00 €) : l\'ouverture de la banque ne s\'éclate pas entre ses comptes.'))
     expect(prealable(zero, 'banque-au-releve')?.bloquant).toBe(false)
   })
 

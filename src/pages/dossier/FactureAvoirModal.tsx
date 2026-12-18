@@ -5,6 +5,7 @@ import { avoirQuiPart, calculerLigne, calculerTotaux, creerAvoir, lignesSaisies,
 import { aujourdHuiAParis, formatMoney } from '../../lib/format'
 import type { Contact, FactureEmise, FactureLigne } from '../../lib/types'
 import { messageErreur } from '../../lib/messageErreur'
+import { montantsOuRien } from '../../lib/montantsDesRefus'
 import { venteCoupee } from '../../lib/venteCoupee'
 import { teteDeLaConfirmation } from '../../lib/teteDeLaConfirmation'
 import { motifDeLaLecture, motifSelonLEspace } from '../../lib/motifAuClient'
@@ -341,10 +342,11 @@ export default function FactureAvoirModal(props: Props) {
   )
   // CE QUE LA BASE REFUSERAIT DES REMISES REPRISES (RL3 ; préparée n° 42) : une saisie qui ne fait pas un montant, puis les refus
   // de la base dans son ordre, sur les lignes TELLES QU'ELLES PARTENT (quantités positives : le brut de l'avoir relu en positif).
-  // L'avoir d'un acompte, d'une finale ou d'une facture reprise n'en porte pas (RL-Q3), ce que la base dirait de même.
+  // L'avoir d'un acompte, d'une finale ou d'une facture reprise n'en porte pas (RL-Q3), ce que la base dirait de même. Ses
+  // montants, écrits à la manière de la base (« 1234,50 € »), au format de l'écran (`montantsDesRefus.ts`).
   const refusDeLaRemise = avecRemises
     ? (remisesSaisies.map((r) => ('refus' in r ? r.refus : null)).find((r) => r != null)
-      ?? refusDesRemises(lignesQuiPartent, { avoir: false, chaineDUnDevis: acompte.etat !== 'sans', reprise: repriseDOrigine }))
+      ?? montantsOuRien(refusDesRemises(lignesQuiPartent, { avoir: false, chaineDUnDevis: acompte.etat !== 'sans', reprise: repriseDOrigine })))
     : null
   const refus = refusDeLAvoir ?? refusDeLaRemise ?? jugementMentions?.refusDeLEnregistrement
     ?? (retenue != null ? null : jugementMentions?.refusDeLaValidation ?? refusDeLaMention ?? refusDeLaDate ?? jugementSource.refus)

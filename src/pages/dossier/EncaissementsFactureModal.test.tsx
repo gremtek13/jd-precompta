@@ -1,3 +1,5 @@
+// Les refus du module, les mots de la base, sont montrés leurs montants au format de l'écran (`montantsDesRefus.ts`).
+import { montantsAuFormatDeLApplication as auFormat } from '../../lib/montantsDesRefus'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import EncaissementsFactureModal, { type ContrePassationImposee } from './EncaissementsFactureModal'
@@ -16,6 +18,8 @@ import type {
   EncaissementFacture, EncaissementFactureTaux, FactureEmise, FactureSuperpdpEvent, LigneBancaire, Piece, ReglementGroupe,
   StatutFactureRecu, StatutTva, TransmissionEncaissement, TransmissionFacture,
 } from '../../lib/types'
+// Le texte tel que l'écran l'écrit, ses espaces insécables comprises (le normaliseur par défaut les ramène à des espaces).
+const TEL_QUEL = { normalizer: (s: string) => s }
 
 // LA FENÊTRE DES ENCAISSEMENTS D'UNE FACTURE ÉMISE (ligne 28.5, étapes d3 et d4). Ce que ces cas gardent, et qu'aucun
 // test du module d2 ne voit parce que tout vit dans le câblage : les refus de la base dits AVANT le clic et le bouton
@@ -455,7 +459,7 @@ describe('EncaissementsFactureModal — les refus de la base, dits avant le clic
     monter()
     await saisirSansMouvement()
     fireEvent.change(champ('Part à 0 %'), { target: { value: '40,00' } })
-    screen.getByText('La répartition (1345,50 €) ne fait pas le montant encaissé (1355,50 €).')
+    screen.getByText(auFormat('La répartition (1345,50 €) ne fait pas le montant encaissé (1355,50 €).'), TEL_QUEL)
     expect(await bouton()).toHaveProperty('disabled', true)
   })
 
@@ -466,7 +470,7 @@ describe('EncaissementsFactureModal — les refus de la base, dits avant le clic
     // La répartition que l'essai de d1 a enregistrée pour 500 € (entrée d2).
     expect([champ('Part à 20 %').value, champ('Part à 5,5 %').value, champ('Part à 0 %').value]).toEqual(['442,64', '38,92', '18,44'])
     fireEvent.change(champ('Montant encaissé (€)'), { target: { value: '1400' } })
-    screen.getByText('L\'encaissement dépasserait le total de la facture : il reste 1355,50 € à encaisser.')
+    screen.getByText(auFormat('L\'encaissement dépasserait le total de la facture : il reste 1355,50 € à encaisser.'), TEL_QUEL)
   })
 })
 
