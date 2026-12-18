@@ -241,12 +241,14 @@ describe('donneesDeLaRevueAnalytique', () => {
 describe('centimesDeLaSaisie', () => {
   it.each([
     ['600', 60_000], ['1 200,50', 120_050], ['1200.5', 120_050], ['1 200,50 €', 120_050], ['0,07', 7], ['12,3', 1230],
-    ['0', 0], ['7.', Number.NaN],
+    ['0', 0], ['1 234,56', 123_456],
+    // La règle commune des nombres saisis : un séparateur sans décimale, une virgule en tête se lisent.
+    ['7.', 700], [',5', 50],
   ])('%s', (texte, attendu) => {
     expect(centimesDeLaSaisie(texte)).toBe(attendu)
   })
 
-  it.each(['', '   ', 'abc', '-5', '+5', '12,345', '1,2,3', '1.200,50', ',5', '1e3'])('refuse %j sans rien arrondir', (texte) => {
+  it.each(['', '   ', 'abc', '-5', '+5', '12,345', '1,2,3', '1.200,50', '12 50', '1e3'])('refuse %j sans rien arrondir', (texte) => {
     expect(centimesDeLaSaisie(texte)).toBeNaN()
   })
 })

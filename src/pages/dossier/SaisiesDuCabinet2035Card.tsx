@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react'
+import ChampNombre from '../../components/ChampNombre'
 import { casesDu2035 } from '../../lib/cases2035'
 import { formatMoney } from '../../lib/format'
 import { montantPourSaisie } from '../../lib/encaissementsAffichage'
 import { messageErreur } from '../../lib/messageErreur'
 import {
-  CASES_SAISIES_2035, CASES_SCM_ET_ETABLISSEMENT_PREVUES, caseSaisissableEn, centimesDeLaSaisie, changementsDesSaisies,
+  CASES_SAISIES_2035, CASES_SCM_ET_ETABLISSEMENT_PREVUES, caseSaisissableEn, centimesDeLaSaisie, REGLES_D_UN_MONTANT_SAISI_2035, changementsDesSaisies,
   parametresDeLEnregistrement, refusDesSaisies, saisiesDeLExercice, valeurLue,
 } from '../../lib/saisies2035'
 import type { CodeSaisie2035, LectureDesSaisies2035, Saisie2035, ValeurSaisie } from '../../lib/saisies2035'
@@ -101,7 +102,7 @@ export default function SaisiesDuCabinet2035Card({ dossierId, annee, lecture, fi
           <label htmlFor={`saisie-${annee}-${c.code}`}>{LIBELLES.get(c.code) ?? c.code}</label>
           <p className="muted" style={{ margin: '2px 0 4px' }}>{c.phrase} Notice, renvoi {c.renvoi}.</p>
           {fige ? <span>{enMots(valeurLue(lues, c.code))}</span> : (
-            <input id={`saisie-${annee}-${c.code}`} inputMode="decimal" value={champs[c.code]?.montant ?? ''}
+            <ChampNombre id={`saisie-${annee}-${c.code}`} regles={REGLES_D_UN_MONTANT_SAISI_2035} value={champs[c.code]?.montant ?? ''}
               onChange={(e) => setChamps({ ...champs, [c.code]: { ...champs[c.code], montant: e.target.value } })} />
           )}
           {c.code === 'CC' && <VehiculesDeLaCaseCC reintegrations={vehiculesDeCC} enCarte={false} />}

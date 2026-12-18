@@ -172,7 +172,8 @@ describe('le module, au plus près de la base', () => {
     expect(centimesDeLaSaisie('0,1')).toBe(10)
     expect(centimesDeLaSaisie('600')).toBe(60000)
     expect(centimesDeLaSaisie('')).toBe(0)
-    for (const t of ['12,345', '-5', '12a', '1.200,00']) expect(centimesDeLaSaisie(t), t).toBeNull()
+    expect(centimesDeLaSaisie('1 234,56 €')).toBe(123456)
+    for (const t of ['12,345', '-5', '12a', '1.200,00', '12 50']) expect(centimesDeLaSaisie(t), t).toBeNull()
   })
 
   it('les changements ne nomment que ce qui diffère de la valeur lue, et partent avec elle', () => {

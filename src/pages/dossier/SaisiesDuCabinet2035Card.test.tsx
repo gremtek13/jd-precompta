@@ -38,18 +38,18 @@ describe('la carte des saisies du cabinet', () => {
     rpc.mockResolvedValue({ data: 1, error: null })
     const relue = vi.fn(async () => {})
     render(<SaisiesDuCabinet2035Card vehiculesDeCC={undefined} dossierId="d1" annee={2025} lecture={LUES} fige={false} onRelire={relue} />)
-    fireEvent.change(screen.getByLabelText(/^DE — /), { target: { value: '300' } })
+    fireEvent.change(screen.getByLabelText(/^DE — /), { target: { value: '1 234,56' } })
     const bouton = screen.getByRole('button', { name: 'Enregistrer les saisies' })
     await act(async () => {
       fireEvent.click(bouton)
       fireEvent.click(bouton)
     })
     await waitFor(() => expect(relue).toHaveBeenCalledTimes(1))
-    expect(window.confirm).toHaveBeenCalledWith(expect.stringMatching(/DE : 0,00\s€ → 300,00\s€/))
+    expect(window.confirm).toHaveBeenCalledWith(expect.stringMatching(/DE : 0,00\s€ → 1\s234,56\s€/))
     expect(rpc).toHaveBeenCalledTimes(1)
     expect(rpc).toHaveBeenCalledWith('enregistrer_saisies_2035', {
       p_dossier_id: 'd1', p_annee: 2025,
-      p_lues: { DE: { centimes: 0, note_annexe: null } }, p_saisies: { DE: { centimes: 30000, note_annexe: null } },
+      p_lues: { DE: { centimes: 0, note_annexe: null } }, p_saisies: { DE: { centimes: 123456, note_annexe: null } },
     })
   })
 

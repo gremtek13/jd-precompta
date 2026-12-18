@@ -533,6 +533,9 @@ describe('RevisionTab, revue analytique — le seuil', () => {
     saisirLeSeuil('50', 'x'.repeat(4001))
     expect(boutonDeLaSection('Fixer le seuil').disabled).toBe(true)
     expect(texte(section())).toContain('Un motif tient en 4 000 caractères au plus.')
+    // Un montant que la règle commune des nombres saisis refuse (des espaces hors des milliers) retient aussi le geste.
+    saisirLeSeuil('12 50', MOTIF)
+    expect(boutonDeLaSection('Fixer le seuil').disabled).toBe(true)
     saisirLeSeuil('50', MOTIF)
     expect(boutonDeLaSection('Fixer le seuil').disabled).toBe(false)
     expect(faux.appels).toEqual([])

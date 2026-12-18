@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import ChampNombre from '../../components/ChampNombre'
+import { REGLES_D_UN_MONTANT_SAISI_2035 } from '../../lib/saisies2035'
 import type { DestinationDAffectation, OrganeDeLaDecision, OrigineDAffectation } from '../../lib/affectationDuResultat'
 import {
   LIBELLES_DES_ORGANES, ORIGINES_OFFERTES, SAISIE_VIERGE, confirmationDeLEnregistrement, confirmationDuRetrait, decisionEnVigueur,
@@ -324,7 +326,7 @@ function FormulaireDeLAffectation({ lue, modele, dossierId, annee, onRelire, tit
                   </div>
                   <div className="field">
                     <label htmlFor={MONTANT_DE_LA_LIGNE(annee, i)}>Montant de la ligne {i + 1} (€)</label>
-                    <input id={MONTANT_DE_LA_LIGNE(annee, i)} inputMode="decimal" value={l.montant} onChange={(e) => changeLigne(i, { montant: e.target.value })} />
+                    <ChampNombre id={MONTANT_DE_LA_LIGNE(annee, i)} regles={REGLES_D_UN_MONTANT_SAISI_2035} value={l.montant} onChange={(e) => changeLigne(i, { montant: e.target.value })} />
                   </div>
                   <button className="btn btn-outline btn-sm" disabled={enCours}
                     onClick={() => change({ lignes: saisie.lignes.filter((_, k) => k !== i) })}>
