@@ -4830,6 +4830,12 @@ function rpcServie(nom: string, args?: { p_dossier_id?: string } & Ligne): unkno
       // `achats_regles_par_le_releve` (ACHREG-Q2 (B), 303), que « Mes achats » lit : sans réponse, l'écran du praticien disait « Ce que
       // ton relevé a réglé n'a pas pu être lu » à chaque visite (démonstration rejouée, 17/12/2026). L'effet seul, comme la base le rend :
       // les pièces d'achat du dossier qu'un mouvement rapproché du relevé cite ; les parts des virements groupés ne sont pas jouées.
+      // `doublon_au_depot` (B6b, 296), que le dépôt du client appelle à la place de sa lecture des pièces depuis la case « Dossier » :
+      // sans réponse, la vérification levait, et « Mes pièces » refusait tout dépôt (parcours à 390 px, 18/12/2026). L'effet seul, comme
+      // la base le rend : une pièce ou un document du dossier à la même empreinte du fichier (le texte lu n'est pas comparé ici).
+      : nom === 'doublon_au_depot'
+        ? Promise.resolve({ data: ['pieces', 'documents_divers'].some((t) => lignesDuBanc(t)
+          .some((l) => l.dossier_id === args?.p_dossier_id && args?.p_empreinte_fichier != null && l.storage_hash === args.p_empreinte_fichier)), error: null })
       : nom === 'achats_regles_par_le_releve'
         ? Promise.resolve({ data: achatsReglesDuBanc(String(args?.p_dossier_id)), error: null })
       // `ventes_facturees_de_la_simulation` (VF8e), que « Ma simulation » lit pour toute société : un dossier qui n'a pas basculé

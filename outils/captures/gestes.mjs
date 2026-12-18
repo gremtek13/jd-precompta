@@ -52,6 +52,7 @@ import { mesurerLesBoutons, mesurerLesDebordements } from './mesures.mjs'
 import { bordereauFictifEnPdf } from '../../src/test/bordereauFictif.ts'
 import { gesteDeLigne } from './menuDeLigne.mjs'
 import { attendreLEtat } from './attente.mjs'
+import { PDFDocument, StandardFonts } from 'pdf-lib'
 
 const largeur = Number(process.argv[2] ?? 1440)
 const telephone = largeur <= 720
@@ -234,6 +235,14 @@ async function repondreALaConvention(carte, reponse) {
   const question = carte.getByRole('group', { name: /^Le solde d’ouverture de ce relevé/ })
   await question.waitFor({ timeout: 10000 })
   await question.getByRole('radio', { name: reponse }).check()
+}
+// Un relevé FICTIF en PDF, une ligne de texte par ligne de relevé (pdf-lib), que l'écran lit par pdf.js comme un relevé déposé.
+async function releveEnPdf(lignes) {
+  const doc = await PDFDocument.create()
+  const police = await doc.embedFont(StandardFonts.Helvetica)
+  const feuille = doc.addPage([595, 842])
+  lignes.forEach((ligne, i) => feuille.drawText(ligne, { x: 40, y: 780 - 18 * i, size: 9, font: police }))
+  return Buffer.from(await doc.save())
 }
 async function conventionGardee(page, fichier) {
   const controles = await page.evaluate(() => window.__tableDuBanc('controles_releves_bancaires'))
@@ -477,6 +486,29 @@ const GESTES = [
       if (gardee !== 'matin') throw new Error(`le contrôle a gardé la convention « ${gardee} », « matin » prouvé`)
     },
   })),
+  // Le chemin PDF (18/12/2026) : novembre, qui ne s'enchaîne à rien, lu par pdf.js — la question posée sous le tableau, la réponse
+  // « le soir » gardée avec le contrôle du PDF importé.
+  {
+    nom: 'gestes/importer-un-releve-pdf-question', chemin: '#/dossiers/d1/banque', ecrit: true, leviers: { 'banc-convention': '1' },
+    jouer: async (page, alertes) => {
+      const carte = page.locator('.card', { hasText: 'Importer un relevé bancaire' }).first()
+      await carte.getByRole('button', { name: 'PDF', exact: true }).click()
+      const fichier = 'releve-fictif-novembre-2026.pdf'
+      await carte.locator('input[type=file][accept^=".pdf"]').setInputFiles({ name: fichier, mimeType: 'application/pdf', buffer: await releveEnPdf([
+        '01/11/2026   SOLDE CREDITEUR AU 01/11/2026   6 900,00', '04/11/2026   VIR CPAM TIERS PAYANT NOVEMBRE   980,00',
+        '12/11/2026   CB PHARMACIE CENTRALE   -312,00', '30/11/2026   SOLDE CREDITEUR AU 30/11/2026   7 568,00',
+      ]) })
+      const bouton = carte.getByRole('button', { name: /^Importer \d+ lignes?$/ })
+      await bouton.waitFor({ timeout: 15000 })
+      if (await bouton.isEnabled()) throw new Error('l’import du PDF est offert avant la réponse à la question du solde d’ouverture')
+      await repondreALaConvention(carte, /^Le soir du 01\/11\/2026/)
+      await bouton.click()
+      await page.locator('tr.clickable', { hasText: 'CB PHARMACIE CENTRALE' }).first().waitFor({ timeout: 15000 })
+      if (!alertes.some((a) => /2 lignes importées/.test(a))) throw new Error(`l’import n’a pas dit « 2 lignes importées » (${alertes.join(' | ') || 'aucune alerte'})`)
+      const gardee = await conventionGardee(page, fichier)
+      if (gardee !== 'veille_au_soir') throw new Error(`le contrôle du PDF a gardé la convention « ${gardee} », « le soir » répondu`)
+    },
+  },
   {
     nom: 'gestes/regles-en-lot', chemin: '#/dossiers/d1/banque', ecrit: true,
     jouer: async (page) => {
