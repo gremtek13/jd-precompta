@@ -69,8 +69,9 @@ describe('le tableau du banc des migrations préparées', () => {
     // dix et e7a. Puis 54 rangée (325, par l'outil, le même jour), retirée du tableau et de la chaîne : restent les neuf de la
     // chaîne et e7a.
     // Puis 55 préparée (REL-BQ1-Q2, `convention_du_solde_et_couverture_relue`, le même jour), entrée dans la chaîne avant C7 :
-    // dix et e7a.
-    expect(fichiersPrepares.length).toBeGreaterThanOrEqual(11)
+    // dix et e7a. Puis 55 rangée (326, par l'outil, 18/12/2026), retirée du tableau et de la chaîne : restent les neuf de la
+    // chaîne et e7a.
+    expect(fichiersPrepares.length).toBeGreaterThanOrEqual(10)
     const nommes = tableau.preparees.map((p) => p.fichier).sort()
     expect(nommes).toEqual(fichiersPrepares)
     expect(new Set(tableau.preparees.map((p) => p.no)).size).toBe(tableau.preparees.length)

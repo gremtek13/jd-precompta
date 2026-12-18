@@ -51,8 +51,10 @@ const SD = releve('decembre-soir', '2025-11-30', '2025-12-31', 1000, DECEMBRE_SO
 const SJ = releve('janvier-soir', '2025-12-31', '2026-01-31', SD.solde_final, JANVIER_SOIR)
 
 describe('la convention du solde d’ouverture, lue une fois au chaînage des soldes', () => {
-  it('le drapeau est baissé jusqu’à la décision du cabinet : aucun lecteur ne relit encore ses contrôles', () => {
-    expect(COUVERTURE_RELUE_PREVUE).toBe(false)
+  // Levé avec la migration n° 55 rangée dans l'export (REL-BQ1-Q5 (A)) ; conventionDuSoldeEtCouvertureRelue.test.ts lie les deux.
+  // L'état baissé reste éprouvé par les accesseurs des tests des lecteurs (couvertureRelueBranchee, couvertureRelueLectures…).
+  it('le drapeau est levé avec sa migration : chaque lecteur relit ses contrôles', () => {
+    expect(COUVERTURE_RELUE_PREVUE).toBe(true)
   })
 
   it('le matin : le relevé s’ouvre sur le solde que son précédent ferme la veille ; le premier prend celle de son suivant', () => {

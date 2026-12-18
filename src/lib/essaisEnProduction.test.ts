@@ -695,7 +695,12 @@ describe('les essais de la base, rejoués en production', () => {
     // Vingt le même jour : `conventionDuSoldeEtCouvertureRelue` (REL-BQ1-Q2 (A), `convention_du_solde_et_couverture_relue`,
     // préparée 55) entré dans la famille « apres », après sa migration préparée ; 25 contrôles justes sur une copie de la réplique
     // à 325 munie d'elle (ses gardes de tête et de fin éprouvées, ses mutations qui mordent), sa ligne « EN ATTENTE » seule sans elle.
-    expect(cas.length).toBe(20)
+    // Dix-neuf le 18/12/2026 : `conventionDuSoldeEtCouvertureRelue` sorti, sa migration en production (la 55, 326, par l'outil) ; il
+    // ne cherche ni un semis ni le super-utilisateur, et se joue comme un essai de la production : sur une copie de la réplique portée
+    // à 326, 25 contrôles justes, « rien n'est resté » compris, et `couvertureDuReleveParCompte` (14), `banqueClient` (86),
+    // `caseDossier` (80), `lecturesDuClientResserrees` (100) et `comptesBancaires` (38) aussi, sans EN ATTENTE. Restent « apres » :
+    // `factureInternationale` (e7a) et `identifiantDuFichierEreporting`, préparées, pas appliquées.
+    expect(cas.length).toBe(19)
     for (const [essai, c] of cas) {
       expect(CLASSEMENT.production, essai).toContain(essai)
       expect(c.raison.length, essai).toBeGreaterThan(20)

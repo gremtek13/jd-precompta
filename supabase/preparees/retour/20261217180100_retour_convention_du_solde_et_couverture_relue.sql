@@ -1,14 +1,17 @@
--- LE RETOUR DE LA PRÉPARÉE N° 55 (`convention_du_solde_et_couverture_relue`, REL-BQ1-Q2 et Q3) : À COLLER dans l'éditeur SQL de
--- Supabase, dans une transaction, avec sa ligne d'historique (le mot qui retire la colonne retient l'outil).
+-- LE RETOUR DE LA MIGRATION N° 55 (`convention_du_solde_et_couverture_relue`, REL-BQ1-Q2 et Q3 ;
+-- supabase/schema/20261218152118_convention_du_solde_et_couverture_relue.sql, appliquée par l'outil le 18/12/2026, en production
+-- depuis, 326 ; le fichier quitte l'export quand ce retour se joue) : À COLLER dans l'éditeur SQL de Supabase, dans une
+-- transaction, avec sa ligne d'historique (le mot qui retire la colonne retient l'outil), sur l'accord du cabinet.
 --
 -- AVANT DE COLLER : rebaisser `COUVERTURE_RELUE_PREVUE` (src/lib/couvertureRelue.ts) et mettre l'application en ligne. Levé, le
 -- drapeau fait lire et écrire la colonne par l'import et par les lectures de la couverture : la colonne partie, chacune de ces
 -- requêtes échouerait (l'import ne garderait plus le contrôle de son relevé, « Mon année » se tairait). Baissé, rien ne la nomme.
 --
 -- CE QU'IL DÉTRUIT : la colonne `controles_releves_bancaires.convention_du_solde`, et avec elle chaque convention gardée depuis
--- l'application — prouvée par un fichier, ou dite par le cabinet à l'import. Les contrôles eux-mêmes restent (leurs soldes, leur
--- somme, leur période) ; une convention perdue se relit au chaînage des soldes quand le drapeau se relève avec la préparée, et un
--- relevé seul sur son compte ne la dit plus. Rien d'autre : ni policy, ni droit, ni donnée d'une autre table.
+-- l'application — prouvée par un fichier, prouvée par l'enchaînement avec le relevé précédent du compte (REL-BQ1-Q6 (A)), ou
+-- dite par le cabinet à l'import. Les contrôles eux-mêmes restent (leurs soldes, leur somme, leur période) ; une convention
+-- perdue se relit au chaînage des soldes quand le drapeau se relève avec la préparée, et un relevé seul sur son compte ne la dit
+-- plus. Rien d'autre : ni policy, ni droit, ni donnée d'une autre table.
 --
 -- CE QU'IL REND : `couverture_du_releve(uuid)` d'hier, au mot près (le corps de `lectures_du_client_resserrees`, B6c, à
 -- l'empreinte 6644243629fc7c29f678237ff66a5158) et son commentaire : « reste à envoyer » redit les mois des mouvements, sans

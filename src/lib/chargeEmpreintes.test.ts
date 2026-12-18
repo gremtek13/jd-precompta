@@ -178,7 +178,11 @@ const ATTENDUES = {
   // Et le 17/12/2026 (BANQUE-SANSCONTRE-Q1 (A)) : le point `rapproches-sans-contrepartie` (lib/rapprochesSansContrepartie.ts) entre
   // avant celui des rapprochés sans justificatif. Ce point retiré du rendu, l'empreinte d'avant revient à l'octet (9c1eebe9…) : rien
   // d'autre n'a changé.
-  checklist: '8220c3b191e7dc8fe129bfe6d4844f4dc63a4f61c51dd99d8d163b25139d1a70',
+  // Et le 18/12/2026 (REL-BQ1-Q5 (A), la n° 55 en production, 326) : `COUVERTURE_RELUE_PREVUE` levé, le point
+  // `releves-qui-ne-tiennent-plus` (lib/relevesQuiNeTiennentPlus.ts) entre dans la liste de tous les points, troisième, à zéro sur
+  // le dossier du banc : ses relevés, fidèles, tiennent tous (les mois reçus et manquants n'ont pas bougé). Le drapeau remis baissé
+  // par un accesseur, l'empreinte d'avant revient à l'octet (8220c3b1…) : rien d'autre n'a changé.
+  checklist: '33ea7281de72865b264d5091ab962939b0353ccbc56856275200f6f73f016e99',
   // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
   // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
   // Et le 04/12/2026 : les messages qui comptent s'accordent avec leur nombre (lib/pluriel.ts) ; l'empreinte d'avant : b2c955c4….

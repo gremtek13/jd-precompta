@@ -1,6 +1,6 @@
--- LA CONVENTION DU SOLDE D'OUVERTURE ET LA COUVERTURE DU RELEVÉ RELUE EN BASE (REL-BQ1-Q2 (A), REL-BQ1-Q3 (A) ; la préparée n° 55
--- `convention_du_solde_et_couverture_relue`, supabase/preparees/20261217180000_convention_du_solde_et_couverture_relue.sql, PAS
--- APPLIQUÉE). À rejouer après toute migration qui touche `couverture_du_releve`, `controles_releves_bancaires`, `comptes_bancaires`
+-- LA CONVENTION DU SOLDE D'OUVERTURE ET LA COUVERTURE DU RELEVÉ RELUE EN BASE (REL-BQ1-Q2 (A), REL-BQ1-Q3 (A) ; la n° 55
+-- `convention_du_solde_et_couverture_relue`, appliquée par l'outil le 18/12/2026, en production depuis (326) :
+-- supabase/schema/20261218152118_convention_du_solde_et_couverture_relue.sql ; son retour : supabase/preparees/retour/). À rejouer après toute migration qui touche `couverture_du_releve`, `controles_releves_bancaires`, `comptes_bancaires`
 -- ou `lignes_bancaires`. SANS LA MIGRATION (la colonne `convention_du_solde` absente), il se dit EN ATTENTE.
 --
 -- Ce qui se prouve ici, et ne se relit pas — chaque cas est aussi celui de src/lib/couvertureRelue.test.ts (« les cas de l'essai en

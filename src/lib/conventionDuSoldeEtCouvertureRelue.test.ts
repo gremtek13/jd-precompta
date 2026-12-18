@@ -6,7 +6,7 @@ import { definitionsSql, fichiersDuSchema, migrationRangee } from '../test/schem
 import { COUVERTURE_RELUE_PREVUE, type ConventionDuSolde } from './couvertureRelue'
 
 // LA CONVENTION DU SOLDE D'OUVERTURE GARDÉE AVEC LE CONTRÔLE, ET LA COUVERTURE DU RELEVÉ RELUE EN BASE (REL-BQ1-Q2 et Q3 (A),
-// décisions du cabinet du 17/12/2026 ; la préparée n° 55 `convention_du_solde_et_couverture_relue`, pas appliquée). Ce que la
+// décisions du cabinet du 17/12/2026 ; la n° 55 `convention_du_solde_et_couverture_relue`, rangée dans l'export). Ce que la
 // base en fait, l'essai le joue (supabase/essais/conventionDuSoldeEtCouvertureRelue.sql) et lib/couvertureRelue.test.ts rejoue ses
 // cas par le module (« les cas de l'essai en base ») ; ici, le texte : les deux valeurs de la colonne sont celles du module, la
 // règle de la base est celle du module, les empreintes se tiennent, le retour rend la fonction d'hier, et le drapeau

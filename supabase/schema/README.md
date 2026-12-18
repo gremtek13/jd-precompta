@@ -1933,3 +1933,37 @@ même (22 justes), `caisse` 693 justes sans EN ATTENTE (214c dans l'état « ave
 lui donnait, ni le banc du leurre n'ont été rejoués par ce rangement ; en production, seul `typeDUnePieceReglee` l'a été. Son retour reste dans `supabase/preparees/retour/`, À COLLER (il retire le déclencheur et
 la fonction ; aucune donnée) ; il se joue sans drapeau à baisser (l'écran refusait avant la base), et son fichier quitte l'export.
 Aucune Edge Function n'écrit le type d'une pièce : rien à redéployer ; rien n'entre au plan de sauvegarde.
+
+**Par l'outil, `20261218152118_convention_du_solde_et_couverture_relue` (326, la préparée 55).** Appliquée le 18/12/2026 par
+`apply_migration`, sur l'accord du cabinet (REL-BQ1-migration (A) : par l'outil, le drapeau levé dans le même commit, après la
+restauration rejouée et REL-BQ1-Q6 tranchée), sous la ligne d'historique `20261218152118` ; texte inchangé à l'octet
+(`91c5e280c091a5e15abe1441a0053b8f`, 20 611 octets : l'empreinte du fichier et celle de la ligne d'historique). 326 : la colonne
+`controles_releves_bancaires.convention_du_solde` (texte, nulle d'emblée, sans défaut ; la contrainte
+`controles_releves_bancaires_convention_du_solde` n'admet que `matin` et `veille_au_soir`), la convention du solde d'ouverture que
+l'import garde quand le fichier ou l'enchaînement avec le relevé précédent du compte la prouvent, ou que le cabinet la dit
+(REL-BQ1-Q2, Q3 et Q6 (A)) — les contrôles d'avant restent nuls (Q7 (A)) ; et `couverture_du_releve(uuid)` remplacée (corps
+`d3e5352f10209e09bd6a928ddc7118be`, celui d'hier `6644243629fc7c29f678237ff66a5158`), mêmes droits, même contrôle d'accès en tête
+(le cabinet et le client « Dossier ») : elle relit chaque relevé contrôlé cohérent et daté sous sa convention — la gardée d'abord,
+sinon le chaînage de ses soldes — et un mois qu'un relevé qui ne tient plus laisse sans autre relevé qui tienne n'est plus reçu, la
+règle de `lib/couvertureRelue.ts`. Sa garde de tête vérifie les corps de `couverture_du_releve`, `admin_du_dossier` et
+`client_du_dossier` ; sa garde de fin, le corps posé et les deux policies de la table, inchangées. Ni table, ni policy, aucun droit
+ouvert. Sur une copie de la copie semée à 324, portée à 325 puis à 326 par le texte des deux migrations sous leurs lignes
+d'historique, appliquées par le propriétaire : la dérive, 326 fichiers et 326 migrations, `8ec3488d53109263313793ba214a2c98`, égale au
+dépôt ; le socle, 87 instructions, `b37609403224202e902926e05434c95e`, inchangé ; l'inventaire, 4 286 objets,
+`553a299a1168c75da4ca4e7fef0bcd5d` (la colonne et sa contrainte de plus) — à relever en production, en lecture seule, après
+l'application. Les essais, sur la copie : `conventionDuSoldeEtCouvertureRelue` 25 contrôles justes, « rien n'est resté » compris,
+`couvertureDuReleveParCompte` 14, `banqueClient` 86, `caseDossier` 80, `lecturesDuClientResserrees` 100, `comptesBancaires` 38
+(`psql -1`, sous le propriétaire), `validationExercice` 250 et `droitsHorsRls` 20 (sous le super-utilisateur), sans EN ATTENTE ;
+`fonctionsDuDossierParDAutres` (528 appels, 0 en faute), `citationsEntreDossiers` (0 en faute sur 158 lignes) et `objetsDAilleurs`
+(162 couples et 1 074 sondes, 0 en faute) ; `restauration.sql` en entier, trois contrôles de relevé fictifs semés dans `test` (deux
+qui gardent leur convention, `matin` et `veille_au_soir`, un nul) : IDENTIQUE sur 128 tables, et son contrôle neuf, « chaque contrôle
+qui garde la convention de son solde d'ouverture, restauré avec elle », 2 sur 2 (une mutation qui change la convention restaurée le
+met en faute, 1 sur 2) ; le retour joué ensuite sur la copie rend la fonction d'hier (`6644243629fc7c29f678237ff66a5158`), et le
+contrôle se dit EN ATTENTE. Le banc du leurre : les 168 essais de la production (les deux « apres » exceptés) SÛRS sur la copie à 326.
+Le banc des préparées, passe « chaine », sur la même copie : JUSTE, `rls.sql` 248 mutations sur 248 au bout de la chaîne et 223 sur
+223 après ses retours (7 EN ATTENTE), la signature rendue. Le plan de sauvegarde ne change pas : la table y est déjà, recopiée ligne
+entière (`select('*')`).
+`COUVERTURE_RELUE_PREVUE` se lève dans ce commit (REL-BQ1-Q5 (A)) : chaque lecteur relit ses contrôles, l'import garde la
+convention. Son retour reste dans `supabase/preparees/retour/`, À COLLER (il retire la colonne, et avec elle chaque convention
+gardée, et rend la fonction d'hier) ; le drapeau se rebaisse d'abord, l'application en ligne, puis le fichier quitte l'export.
+Aucune Edge Function ne lit la colonne ni la fonction : rien à redéployer.
