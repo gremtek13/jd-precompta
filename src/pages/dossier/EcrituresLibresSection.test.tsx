@@ -237,6 +237,17 @@ describe('EcrituresLibresSection (EL5)', () => {
     expect(faux.tables).toEqual([])
   })
 
+  it('le montant d’une ligne se lit par la règle commune : « 1 234,56 » passe, « 12 50 » retient le geste', () => {
+    monter(LUES)
+    remplirUneEcritureEquilibree()
+    saisir('débit', 1, 'Montant', '12 50')
+    expect((screen.getByText('Passer l’écriture') as HTMLButtonElement).disabled).toBe(true)
+    saisir('débit', 1, 'Montant', '1 234,56')
+    saisir('crédit', 2, 'Montant', '1 234,56 €')
+    expect((screen.getByText('Passer l’écriture') as HTMLButtonElement).disabled).toBe(false)
+    expect(faux.rpcs).toEqual([])
+  })
+
   it('une confirmation refusée n’écrit rien', () => {
     vi.mocked(window.confirm).mockReturnValue(false)
     monter(LUES)
@@ -748,6 +759,12 @@ describe('EcrituresLibresSection — le blanchissage à domicile (BNC-067)', () 
     expect(proposer.disabled).toBe(true)
     expect(screen.getByText(/d’après quel tarif de blanchisseur/)).toBeTruthy()
     fireEvent.click(proposer)
+    // Le tarif se lit par la règle commune des nombres saisis : « 2 50 » se refuse, « 1 234,56 » se compte.
+    remplirLEvaluation()
+    fireEvent.change(screen.getByLabelText('Prix d’une pièce (€)'), { target: { value: '2 50' } })
+    expect(screen.getByText(/Le prix du blanchisseur pour une pièce se tape en euros/)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Prix d’une pièce (€)'), { target: { value: '1 234,56' } })
+    expect(screen.queryByText(/Le prix du blanchisseur pour une pièce se tape en euros/)).toBeNull()
     expect(screen.queryByRole('form', { name: 'Saisie de l’écriture libre' })).toBeNull()
     expect(faux.rpcs).toEqual([])
   })

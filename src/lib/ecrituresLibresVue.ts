@@ -10,6 +10,7 @@
 //
 // LE CLIENT n'a aucune branche sur la table (la policy est `admin_du_dossier`) : ses écrans ne la lisent pas, et ce qu'ils
 // calculent de la 2035 (« Ma simulation ») le dit — EL5-Q1, le côté fermé (`ECRITURES_LIBRES_DU_CLIENT`).
+import { lireLesCentimes, MONTANT_POSITIF } from './saisieDecimale'
 import {
   ECRITURES_LIBRES_PREVUES, classeDeResultat, ecartDeclare, posteDeLaClasse, type ContexteDEcritureLibre, type LigneDEcritureLibre, type ModeComptableDeLEcriture,
   type SaisieDEcritureLibre, type SensDUneLigne,
@@ -173,13 +174,15 @@ export function formulaireVide(date: string): FormulaireDEcritureLibre {
   }
 }
 
-/** Un montant AU CENTIME, positif ; NaN pour tout le reste — le module refuse alors sous les mots de la base. */
+/** Un montant AU CENTIME, positif, lu par la règle commune des nombres saisis (lib/saisieDecimale.ts,
+ *  `REGLES_D_UN_MONTANT_LIBRE`) ; NaN pour tout le reste — le vide compris —, que le module refuse sous les mots de la base. */
 export function centimesDuMontant(saisi: string): number {
-  const net = saisi.replace(/[\s  €]/g, '')
-  const m = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(net)
-  if (m === null) return Number.NaN
-  return Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0'))
+  const lu = lireLesCentimes(saisi, REGLES_D_UN_MONTANT_LIBRE)
+  return lu.etat === 'lu' ? lu.centimes : Number.NaN
 }
+
+/** La règle du montant d'une ligne d'écriture libre (et du tarif du blanchissage) : positif, au centime. */
+export const REGLES_D_UN_MONTANT_LIBRE = MONTANT_POSITIF
 
 /** Un compte tapé, lu comme l'application le lit (`lireCompteSaisi`) ; illisible, le texte tel quel — le module le refusera. */
 export function compteDuFormulaire(saisi: string): string {
