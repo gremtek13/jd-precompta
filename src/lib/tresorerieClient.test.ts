@@ -646,5 +646,9 @@ describe('les mots', () => {
 
   it('l’introduction, dite avant toute lecture, n’affirme rien', () => {
     expect(module.TRESORERIE_INTRODUCTION).not.toMatch(/\b(aucun|aucune|rien)\b|(^|[^\d,.])0(\s|$|,00)/i)
+    expect(module.TRESORERIE_INTRODUCTION_SANS_VENTES).not.toMatch(/\b(aucun|aucune|rien)\b|(^|[^\d,.])0(\s|$|,00)/i)
+    // Sans « Ventes », ni les clients ni leurs factures.
+    expect(module.TRESORERIE_INTRODUCTION_SANS_VENTES).not.toMatch(/client|facture/i)
+    expect(motsDuCabinet(module.TRESORERIE_INTRODUCTION_SANS_VENTES)).toEqual([])
   })
 })
