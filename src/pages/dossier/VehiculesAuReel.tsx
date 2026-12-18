@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import ChampNombre from '../../components/ChampNombre'
 import { messageErreur } from '../../lib/messageErreur'
 import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { formatDate } from '../../lib/format'
@@ -11,7 +12,7 @@ import { useExercicesValides } from '../../context/ExercicesValidesContext'
 import { lireLesVehiculesAuReel, type LectureDeLaSectionDesVehicules } from '../../lib/vehiculesAuReelLecture'
 import {
   calculDeLaLigne, confirmationDeLaPose, confirmationDuRetrait, designation, gesteRetenu, jugerLaSaisie, libelleDesLoyers, PHRASE_DU_LIBELLE,
-  phraseDesLoyers, SAISIE_VIERGE, saisieDeLaLigne, type SaisieDuVehicule, type VehiculeAuReelEnBase,
+  phraseDesLoyers, REGLES_D_UN_MONTANT_DU_VEHICULE, SAISIE_VIERGE, saisieDeLaLigne, type SaisieDuVehicule, type VehiculeAuReelEnBase,
 } from '../../lib/vehiculesAuReelVue'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 
@@ -273,12 +274,12 @@ function SectionDuReel({ dossierId, auBareme, surLAnneeAuReel }: Props) {
                     </label>
                     <label className="field" style={CHAMP_DE_LA_RANGEE}>
                       Part annuelle du loyer non déductible (€, communiquée par le bailleur)
-                      <input inputMode="decimal" value={saisie.loyerNonDeductible} disabled={occupe}
+                      <ChampNombre regles={REGLES_D_UN_MONTANT_DU_VEHICULE} value={saisie.loyerNonDeductible} disabled={occupe}
                         onChange={(e) => changer({ loyerNonDeductible: e.target.value })} />
                     </label>
                     <label className="field" style={CHAMP_DE_LA_RANGEE}>
                       {libelleDesLoyers(saisie.genre)}
-                      <input inputMode="decimal" value={saisie.loyersDeLAnnee} disabled={occupe}
+                      <ChampNombre regles={REGLES_D_UN_MONTANT_DU_VEHICULE} value={saisie.loyersDeLAnnee} disabled={occupe}
                         onChange={(e) => changer({ loyersDeLAnnee: e.target.value })} />
                       <span className="muted">{phraseDesLoyers(saisie.genre)}</span>
                     </label>

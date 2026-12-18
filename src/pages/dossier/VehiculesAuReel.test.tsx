@@ -230,6 +230,29 @@ describe('le véhicule aux frais réels dans la carte Véhicules', () => {
     expect(surLAnneeAuReel).not.toHaveBeenCalledWith(false)
   })
 
+  it('les loyers d’une location se lisent par la règle commune des nombres : « 12 50 » retenu avant le clic, « 1 234,56 » part', async () => {
+    faux.lecture = lus()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    monter()
+    fireEvent.change(await screen.findByLabelText('Véhicule', { exact: true }), { target: { value: 'location' } })
+    fireEvent.change(champ('Libellé de la location'), { target: { value: 'LLD fictive' } })
+    fireEvent.change(champ('Norme du CO2'), { target: { value: 'wltp' } })
+    fireEvent.change(champ('CO2 (g/km)'), { target: { value: '130' } })
+    fireEvent.change(champ('Première mise en circulation'), { target: { value: '2024-06-01' } })
+    fireEvent.change(champ('Part professionnelle : kilomètres'), { target: { value: '70' } })
+    fireEvent.change(champ('sur (kilomètres'), { target: { value: '100' } })
+    fireEvent.change(champ('Début de la location'), { target: { value: '2026-01-01' } })
+    const poser = screen.getByRole('button', { name: 'Poser aux frais réels' }) as HTMLButtonElement
+    const loyers = screen.getAllByRole('textbox').find((e) => e.closest('label')?.textContent?.startsWith('Loyers')) as HTMLInputElement
+    fireEvent.change(loyers, { target: { value: '12 50' } })
+    expect(screen.getByText('Les loyers de l’année sont un montant positif en euros, au centime.')).toBeTruthy()
+    expect(poser.disabled).toBe(true)
+    fireEvent.change(loyers, { target: { value: '1 234,56' } })
+    expect(poser.disabled).toBe(false)
+    act(() => { fireEvent.click(poser) })
+    expect(faux.ecritures[0]).toMatchObject({ geste: 'insert', valeurs: { libelle: 'LLD fictive', loyers_de_l_annee: 1234.56 } })
+  })
+
   it('le libellé d’une location dit de n’y mettre ni nom ni immatriculation', async () => {
     faux.lecture = lus()
     monter()
