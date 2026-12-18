@@ -55,6 +55,11 @@ import {
 import { phraseDuReleveQuiNeTientPlus, relevesQuiNeTiennentPlus } from '../../lib/relevesQuiNeTiennentPlus'
 import { QuestionDeLaConvention } from './QuestionDeLaConvention'
 import {
+  CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU, controleDeLOfx, ouvertureDeLOfx, phraseDeLOuverture, refusDeLOuverture,
+  type OfxAControler, type ReponseDeLOuverture,
+} from '../../lib/controleDeLOfxParLEnchainement'
+import { QuestionDeLOuvertureDeLOfx } from './QuestionDeLOuvertureDeLOfx'
+import {
   compteAEcrire, compteDeLImport, finAPoser, partDuCompte, refusDeLIdentifiant, refusDuCompte, refusDuNomDuFichier,
   type LectureDesComptes,
 } from '../../lib/importParCompte'
@@ -3369,6 +3374,9 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   // REL-BQ1-Q3 (A) : la réponse du cabinet à la date du solde d'ouverture, pour la question qu'elle a reçue (sa clé) — un autre
   // fichier, ou le même aux soldes changés, la repose.
   const [reponseDeLaConvention, setReponseDeLaConvention] = useState<{ cle: string; reponse: ReponseDeLaConvention } | null>(null)
+  // OFX-COUV-Q1 (A), pas encore tranchée : le solde d'ouverture d'un OFX saisi par le cabinet, pour la question qu'il a reçue (sa
+  // clé) — un autre fichier, ou le même aux opérations changées, la repose. Drapeau baissé, jamais posée.
+  const [reponseDeLOuverture, setReponseDeLOuverture] = useState<{ cle: string; reponse: ReponseDeLOuverture } | null>(null)
   // PLUSIEURS COMPTES BANCAIRES (MCB2, `lib/importParCompte.ts`) : le relevé entre sous un compte, jamais deviné quand le
   // dossier en tient deux ou plus ; le dédoublonnage, le recouvrement et la suite des soldes se jugent sur la part du relevé
   // de CE compte. Drapeau baissé : `sans_objet`, rien ne se lit, tout le relevé est un compte comme avant. La lecture est
@@ -3607,6 +3615,28 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   const questionPdf = refusPartPdf === null ? conventionPdf : null
   const refusConventionCsv = refusDeLaConvention(questionCsv)
   const refusConventionPdf = refusDeLaConvention(questionPdf)
+  // OFX-COUV-Q1 (A), pas encore tranchée (lib/controleDeLOfxParLEnchainement.ts) : un OFX ne donne que son solde de clôture ; son
+  // solde d'ouverture se tire du relevé précédent du compte (`controlesDuCompte`, lus en entier), sinon se demande avant le clic, et
+  // le contrôle qu'il donne est celui que l'import garde. Sur les opérations que l'import écrirait, la même interprétation que
+  // l'aperçu. Drapeau baissé, tout est nul : l'import d'un OFX d'hier, à l'octet (aucun contrôle, aucune question).
+  const ofxAControler = useMemo<OfxAControler | null>(() => (CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU && ofxQif && ofxQif.format !== 'qif'
+    && interpretation ? {
+      debut: ofxQif.periodeDeLaListe?.debut ?? null,
+      fin: ofxQif.periodeDeLaListe?.fin ?? null,
+      solde: ofxQif.soldeAnnonce?.nature === 'comptable' ? { date: ofxQif.soldeAnnonce.date, montant: ofxQif.soldeAnnonce.montant } : null,
+      operations: interpretation.operations,
+    } : null), [ofxQif, interpretation])
+  const ouvertureOfx = useMemo(() => (ofxAControler ? ouvertureDeLOfx(ofxAControler, controlesDuCompte, sourceFileName) : null),
+    [ofxAControler, controlesDuCompte, sourceFileName])
+  // La clé de la question : le fichier, le jour demandé, le solde de clôture et la somme des opérations.
+  const cleDeLOuverture = ofxAControler && ouvertureOfx?.etat === 'a_demander'
+    ? [sourceFileName ?? '', ouvertureOfx.jour, ofxAControler.solde?.date ?? '', ofxAControler.solde?.montant ?? '',
+      ofxAControler.operations.reduce((s, o) => s + Math.round(o.montant * 100), 0)].join('|') : null
+  const reponseOuverture = cleDeLOuverture !== null && reponseDeLOuverture?.cle === cleDeLOuverture ? reponseDeLOuverture.reponse : null
+  // Comme la question de la convention : posée sur un fichier que l'import accepterait d'ailleurs, jamais sous un autre refus.
+  const ouvertureOfxDite = refusReglage === null && refusPartCsv === null ? ouvertureOfx : null
+  const refusOuvertureOfx = refusDeLOuverture(ouvertureOfxDite, reponseOuverture)
+  const controleOfx = ofxAControler ? controleDeLOfx(ouvertureOfx, ofxAControler, reponseOuverture) : null
   // Les lignes peuvent avoir des longueurs différentes selon les banques (ex. ligne de solde plus
   // courte que les lignes d'opérations) — on prend le plus grand nombre de colonnes observé.
   const nbColonnes = rows ? rows.reduce((max, r) => Math.max(max, r.length), 0) : 0
@@ -3788,6 +3818,8 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       if (refus) throw new Error(refus)
       // REL-BQ1-Q3 (A) : la date du solde d'ouverture demandée et sans réponse retient l'import, avant toute écriture.
       if (refusConventionCsv) throw new Error(refusConventionCsv)
+      // OFX-COUV-Q1 (A) : le solde d'ouverture d'un OFX demandé et sans réponse lisible retient l'import, de même.
+      if (refusOuvertureOfx) throw new Error(refusOuvertureOfx)
       const conventionGardee = conventionCsv === null ? null : conventionAGarder(conventionCsv.a, reponseDuFichier(conventionCsv))
       // Les opérations d'un OFX dont le signe contredit le type, dites dans l'aperçu, se confirment encore au clic : elles
       // entrent avec le signe du montant, jamais retourné, et aucun écran ne retire un mouvement importé.
@@ -3838,6 +3870,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       setOfxQif(null)
       setSourceFileName(null)
       setReponseDeLaConvention(null)
+      setReponseDeLOuverture(null)
       setCompteChoisi(null)
       setRelectureDesComptes((n) => n + 1)
       onImported()
@@ -3852,7 +3885,9 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       if (soldes.length > 0) messages.push(accorderLeGroupe(soldes.length, 'ligne[s] de solde écartée[s]'))
       // Une ou plus de deux lignes de solde : le relevé n'est pas vérifié, et l'alerte le dit (zéro, l'aperçu l'a dit).
       // La colonne du solde courant qui ne contrôle pas le relevé (IMPORT-Q1) se redit aussi.
-      const phraseSoldes = [soldes.length > 0 ? phraseDesSoldes(soldesDuControle.length) : null, phraseDuSoldeCourant(interpretation.soldeCourant)]
+      // Un OFX contrôlé par l'enchaînement ou par le solde saisi (OFX-COUV-Q1) ne se dit pas « sans vérification ».
+      const phraseSoldes = [soldes.length > 0 && controleOfx === null ? phraseDesSoldes(soldesDuControle.length) : null,
+        phraseDuSoldeCourant(interpretation.soldeCourant)]
         .filter((p): p is string => p !== null).join('\n\n') || null
 
       // Le contrôle que les lignes de solde rendent possible : solde d'ouverture + mouvements doit
@@ -3861,10 +3896,13 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       // `toInsert` et non `aInserer` : le contrôle vérifie l'arithmétique DU FICHIER. Les lignes
       // écartées comme déjà présentes en base en font partie ; les retirer de la somme ferait
       // apparaître un écart qui n'existe pas dès qu'un relevé chevauche un import précédent.
-      const controle = controlerSolde(soldesDuControle, toInsert)
+      // Un OFX (OFX-COUV-Q1, drapeau levé) : le contrôle que l'aperçu a dit — son solde d'ouverture tiré du relevé précédent du
+      // compte, ou saisi —, et sa convention. Drapeau baissé, `controleOfx` est nul : le contrôle d'hier.
+      const controle = controleOfx ? controleOfx.controle : controlerSolde(soldesDuControle, toInsert)
+      const conventionDuControle = controleOfx ? controleOfx.convention : conventionGardee
       // Conservé en base, et pas seulement annoncé : l'alerte ci-dessous disparaît au premier clic,
       // alors qu'un relevé qui ne boucle pas reste un problème tant qu'il n'est pas traité.
-      const controleRefuse = controle ? await enregistrerControleReleve(dossierId, sourceFileName, controle, compteEcrit, conventionGardee) : null
+      const controleRefuse = controle ? await enregistrerControleReleve(dossierId, sourceFileName, controle, compteEcrit, conventionDuControle) : null
       // La suite des soldes avec les relevés déjà importés (RELEVE-Q1), dite après l'import : le relevé en base tel qu'il est
       // devenu. Un fichier sans ses deux soldes a sa phrase des soldes ; sans aucune ligne de solde, l'aperçu l'a dit.
       const suite = controle ? phraseDeLaSuiteDuFichier(controlesDuCompte, [...lignesDuCompte, ...aInserer], controleDuFichier(sourceFileName, controle))
@@ -3978,6 +4016,16 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
             {encodage !== null && UTF16_ANNONCE[encodage] && ` ${UTF16_ANNONCE[encodage]}`}
           </p>
           {phraseDuSoldeAnnonce(ofxQif.soldeAnnonce) && <p className="muted">{phraseDuSoldeAnnonce(ofxQif.soldeAnnonce)}</p>}
+          {ouvertureOfxDite !== null && phraseDeLOuverture(ouvertureOfxDite) !== null && (
+            <p style={ouvertureOfxDite.etat === 'par_l_enchainement' && ouvertureOfxDite.controle.coherent ? undefined : AVERTISSEMENT}
+              className={ouvertureOfxDite.etat === 'par_l_enchainement' && ouvertureOfxDite.controle.coherent ? 'muted' : undefined}>
+              {phraseDeLOuverture(ouvertureOfxDite)}
+            </p>
+          )}
+          {ouvertureOfxDite?.etat === 'a_demander' && cleDeLOuverture !== null && (
+            <QuestionDeLOuvertureDeLOfx jour={ouvertureOfxDite.jour} raison={ouvertureOfxDite.raison} reponse={reponseOuverture}
+              onRepondre={(reponse) => setReponseDeLOuverture({ cle: cleDeLOuverture, reponse })} />
+          )}
           {ofxQif.doutes.map((d) => <p key={d} style={AVERTISSEMENT}>{d}</p>)}
           {phraseDesSensDouteux(ofxQif.sensDouteux) && <p style={AVERTISSEMENT}>{phraseDesSensDouteux(ofxQif.sensDouteux)}</p>}
         </>
@@ -4100,8 +4148,9 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
               onRepondre={(reponse) => setReponseDeLaConvention({ cle: questionCsv.cle, reponse })} />
           )}
           {refusConventionCsv && <p className="error-text">{refusConventionCsv}</p>}
+          {refusOuvertureOfx && <p className="error-text">{refusOuvertureOfx}</p>}
 
-          <button className="btn btn-primary" onClick={handleImport} disabled={importing || lectureIncomplete !== null || lectureEnCours || refusReglage !== null || refusPartCsv !== null || refusCompte !== null || refusConventionCsv !== null}>
+          <button className="btn btn-primary" onClick={handleImport} disabled={importing || lectureIncomplete !== null || lectureEnCours || refusReglage !== null || refusPartCsv !== null || refusCompte !== null || refusConventionCsv !== null || refusOuvertureOfx !== null}>
             {importing ? 'Import…' : `Importer ${accorder(interpretation?.operations.length ?? 0, 'ligne')}`}
           </button>
         </>

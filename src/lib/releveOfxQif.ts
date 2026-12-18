@@ -1,4 +1,5 @@
 import { parseDateBancaire, parseMontantBancaire } from './csv'
+import { CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU } from './controleDeLOfxParLEnchainement'
 import { DATE_DE_VALEUR_PREVUE } from './dateDeValeur'
 import { decoderUtf8OuWindows1252, decoderWindows1252, type EncodageLu } from './decodageTexte'
 import { formatDate, formatMoney } from './format'
@@ -72,6 +73,10 @@ export type LectureOfxQif =
     // Les quatre derniers caractères (chiffres et capitales) de l'identifiant du compte (ACCTID de BANKACCTFROM) ; nul en
     // QIF, ou quand l'OFX ne le dit pas, ou en dit moins de quatre.
     finDIdentifiant: string | null
+    // LA PÉRIODE DE LA LISTE DES OPÉRATIONS d'un OFX (OFX-COUV-Q1, lib/controleDeLOfxParLEnchainement.ts) : DTSTART et DTEND de
+    // BANKTRANLIST, en dates civiles, chacune nulle si elle manque ou ne se lit pas. Présente sous
+    // `CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU` seulement, et jamais en QIF : baissé, la lecture d'hier, à l'octet.
+    periodeDeLaListe?: { debut: string | null; fin: string | null }
   }
 export type ReleveOfxQifLu = Extract<LectureOfxQif, { refus: null }>
 
@@ -219,6 +224,7 @@ const TYPES_AU_CREDIT = new Set(['CREDIT', 'DEP', 'DIRECTDEP'])
 interface OperationOfx { champs: Map<string, string>; devise: string | null }
 interface CompteOfx {
   curdef: string | null; operations: OperationOfx[]; balamt: string | null; dtasof: string | null; acctid: string | null
+  dtstart: string | null; dtend: string | null
 }
 
 /** Les quatre derniers caractères d'un identifiant de compte, en chiffres et capitales (les espaces, tirets et autres
@@ -264,7 +270,10 @@ function lireOfx(texte: string, format: FormatOfxQif): LectureOfxQif {
         return { format, refus: `Ce fichier est ${natureDUnAutreReleve(nom)}, pas le relevé d’un compte bancaire : il ne s’importe pas ici.` }
       }
       pile.push(nom)
-      if (nom === 'STMTRS') { compte = { curdef: null, operations: [], balamt: null, dtasof: null, acctid: null }; comptes.push(compte) }
+      if (nom === 'STMTRS') {
+        compte = { curdef: null, operations: [], balamt: null, dtasof: null, acctid: null, dtstart: null, dtend: null }
+        comptes.push(compte)
+      }
       else if (nom === 'STMTTRN' && compte) { operation = { champs: new Map(), devise: null }; compte.operations.push(operation) }
       else if (nom === 'LEDGERBAL') dansLedger = true
       continue
@@ -278,6 +287,9 @@ function lireOfx(texte: string, format: FormatOfxQif): LectureOfxQif {
       else if (nom === 'DTASOF') compte.dtasof = texteDuJeton
     } else if (compte && nom === 'CURDEF') compte.curdef = texteDuJeton.toUpperCase()
     else if (compte && nom === 'ACCTID' && pile[pile.length - 1] === 'BANKACCTFROM' && compte.acctid === null) compte.acctid = texteDuJeton
+    // DTSTART et DTEND, feuilles de BANKTRANLIST elle-même (OFX 2.2, § 11.4.2.2) : le premier de chacun, jamais celui d'un autre agrégat.
+    else if (compte && pile[pile.length - 1] === 'BANKTRANLIST' && nom === 'DTSTART' && compte.dtstart === null) compte.dtstart = texteDuJeton
+    else if (compte && pile[pile.length - 1] === 'BANKTRANLIST' && nom === 'DTEND' && compte.dtend === null) compte.dtend = texteDuJeton
   }
 
   if (comptes.length === 0) return { format, refus: 'Le fichier ne porte le relevé d’aucun compte bancaire (aucun STMTRS).' }
@@ -351,7 +363,13 @@ function lireOfx(texte: string, format: FormatOfxQif): LectureOfxQif {
       doutes.push('Le solde comptable du fichier (LEDGERBAL) ne se lit pas : il n’est pas repris, et rien ne confronte le relevé.')
     }
   }
-  return { format, refus: null, lignes, soldeAnnonce, sensDouteux, doutes, finDIdentifiant: seul.acctid === null ? null : finDeLIdentifiant(seul.acctid) }
+  return {
+    format, refus: null, lignes, soldeAnnonce, sensDouteux, doutes, finDIdentifiant: seul.acctid === null ? null : finDeLIdentifiant(seul.acctid),
+    // Une date de la liste d'une forme non reconnue est nulle : rien ne la suppose (`parseDateBancaire`, comme le solde comptable).
+    ...(CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU ? {
+      periodeDeLaListe: { debut: parseDateBancaire(dateOfx(seul.dtstart ?? '')), fin: parseDateBancaire(dateOfx(seul.dtend ?? '')) },
+    } : {}),
+  }
 }
 
 // ── Le QIF ───────────────────────────────────────────────────────────────────────────────────────────────────────────────

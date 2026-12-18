@@ -1,0 +1,160 @@
+import { describe, expect, it } from 'vitest'
+import {
+  CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU, controleDeLOfx, ouvertureDeLOfx, phraseDeLOuverture, REFUS_OUVERTURE_ILLISIBLE,
+  REFUS_SANS_OUVERTURE, refusDeLOuverture, type ControleVoisin, type OfxAControler,
+} from './controleDeLOfxParLEnchainement'
+
+// OFX-COUV-Q1 (A), pas encore tranchée : le solde d'ouverture d'un OFX tiré du relevé précédent du compte, sinon demandé. Données
+// FICTIVES : un relevé de décembre 2026 (deux opérations, -45,20 € et +250,00 €), son solde comptable au 31/12 de 1 204,80 €, et le
+// relevé de novembre déjà importé, clos le 30/11 sur 1 000,00 €.
+const DECEMBRE: OfxAControler = {
+  debut: '2026-12-01',
+  fin: '2026-12-31',
+  solde: { date: '2026-12-31', montant: 1204.8 },
+  operations: [{ date: '2026-12-03', montant: -45.2 }, { date: '2026-12-05', montant: 250 }],
+}
+// Les espaces des montants (`formatMoney`) : insécables, fines ou non — ramenées à une espace simple pour comparer les phrases.
+const lisible = (t: string | null) => t?.replace(/[\u00a0\u202f]/g, ' ') ?? null
+
+const NOVEMBRE: ControleVoisin = {
+  source_fichier: 'releve-novembre.csv', coherent: true, periode_debut: '2026-11-01', periode_fin: '2026-11-30', solde_final: 1000,
+}
+
+describe('ouvertureDeLOfx — le solde d’ouverture tiré du relevé précédent du compte', () => {
+  it('le drapeau reste baissé tant que le cabinet n’a pas tranché', () => {
+    expect(CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU).toBe(false)
+  })
+
+  it('clos la veille du premier jour : le matin, toutes les opérations comptées, le relevé boucle', () => {
+    const o = ouvertureDeLOfx(DECEMBRE, [NOVEMBRE], 'releve-decembre.ofx')
+    expect(o).toMatchObject({ etat: 'par_l_enchainement', convention: 'matin', precedent: { fichier: 'releve-novembre.csv', jour: '2026-11-30', solde: 1000 } })
+    if (o.etat !== 'par_l_enchainement') throw new Error('attendu')
+    expect(o.controle).toEqual({ soldeInitial: 1000, soldeFinal: 1204.8, dateInitiale: '2026-12-01', dateFinale: '2026-12-31',
+      sommeMouvements: 204.8, attendu: 1204.8, ecart: 0, coherent: true })
+    expect(lisible(phraseDeLOuverture(o))).toBe('Le solde d’ouverture de ce relevé est celui du relevé précédent de ce compte (« releve-novembre.csv »), '
+      + 'clos le 30/11/2026 sur 1 000,00 €. Avec les opérations du fichier, il retrouve le solde comptable du 31/12/2026 : le relevé '
+      + 'boucle, et ses jours compteront comme couverts.')
+  })
+
+  it('un enchaînement qui ne boucle pas donne un contrôle incohérent, dit avant le clic avec son écart', () => {
+    const o = ouvertureDeLOfx({ ...DECEMBRE, solde: { date: '2026-12-31', montant: 1300 } }, [NOVEMBRE], 'releve-decembre.ofx')
+    if (o.etat !== 'par_l_enchainement') throw new Error('attendu')
+    expect(o.controle).toMatchObject({ coherent: false, ecart: -95.2, attendu: 1204.8 })
+    expect(lisible(phraseDeLOuverture(o))).toMatch(/il donne 1 204,80 €, alors que le solde comptable du 31\/12\/2026 indique 1 300,00 € : écart de 95,20 €\. Le relevé s’importera comme un relevé qui ne boucle pas, et retiendra la validation de l’exercice\.$/)
+  })
+
+  it('clos le premier jour même : la veille au soir, les opérations de ce jour-là ne se comptent pas une seconde fois', () => {
+    const fichier: OfxAControler = { ...DECEMBRE, operations: [{ date: '2026-12-01', montant: -10 }, ...DECEMBRE.operations] }
+    const jusquAuPremier: ControleVoisin = { ...NOVEMBRE, source_fichier: 'releve-au-01.csv', periode_fin: '2026-12-01', solde_final: 990 }
+    const o = ouvertureDeLOfx({ ...fichier, solde: { date: '2026-12-31', montant: 1194.8 } }, [NOVEMBRE, jusquAuPremier], 'releve-decembre.ofx')
+    expect(o).toMatchObject({ etat: 'par_l_enchainement', convention: 'veille_au_soir', precedent: { jour: '2026-12-01', solde: 990 } })
+    if (o.etat !== 'par_l_enchainement') throw new Error('attendu')
+    expect(o.controle).toMatchObject({ sommeMouvements: 204.8, coherent: true, dateInitiale: '2026-12-01' })
+    expect(phraseDeLOuverture(o)).toMatch(/les opérations du fichier datées du 01\/12\/2026 y sont déjà comptées/)
+  })
+
+  it('le soir du jour même ne s’enchaîne pas avec un fichier qui ne va pas au-delà de ce jour', () => {
+    const unJour: OfxAControler = { debut: '2026-12-01', fin: '2026-12-01', solde: { date: '2026-12-01', montant: 990 }, operations: [{ date: '2026-12-01', montant: -10 }] }
+    const jusquAuPremier: ControleVoisin = { ...NOVEMBRE, periode_fin: '2026-12-01', solde_final: 990 }
+    expect(ouvertureDeLOfx(unJour, [jusquAuPremier], 'x.ofx')).toMatchObject({ etat: 'a_demander', jour: '2026-12-01' })
+    // Clos la veille, il s'enchaîne au matin.
+    expect(ouvertureDeLOfx(unJour, [NOVEMBRE], 'x.ofx')).toMatchObject({ etat: 'par_l_enchainement', convention: 'matin',
+      controle: { coherent: true } })
+  })
+
+  it('ne s’enchaîne qu’avec un relevé contrôlé, daté, d’un autre fichier, qui se termine la veille ou le jour même', () => {
+    for (const voisin of [
+      { ...NOVEMBRE, coherent: false },
+      { ...NOVEMBRE, periode_debut: null },
+      { ...NOVEMBRE, periode_fin: null },
+      { ...NOVEMBRE, source_fichier: 'releve-decembre.ofx' },
+      { ...NOVEMBRE, periode_fin: '2026-11-29' },
+      { ...NOVEMBRE, periode_fin: '2026-12-02' },
+    ]) {
+      expect(ouvertureDeLOfx(DECEMBRE, [voisin], 'releve-decembre.ofx')).toMatchObject({ etat: 'a_demander', jour: '2026-12-01',
+        raison: 'Aucun relevé contrôlé de ce compte ne se termine le 30/11/2026 : le solde d’ouverture ne se tire d’aucun relevé précédent.' })
+    }
+    // Un fichier sans nom ne s'écarte pas lui-même : rien à comparer.
+    expect(ouvertureDeLOfx(DECEMBRE, [NOVEMBRE], null).etat).toBe('par_l_enchainement')
+  })
+
+  it('deux relevés clos le même jour sur deux soldes : aucun ne se retient, la question se pose ; sur le même solde, il s’enchaîne', () => {
+    const autre: ControleVoisin = { ...NOVEMBRE, source_fichier: 'autre.csv', solde_final: 1000.01 }
+    expect(ouvertureDeLOfx(DECEMBRE, [NOVEMBRE, autre], 'releve-decembre.ofx')).toMatchObject({ etat: 'a_demander',
+      raison: 'Plusieurs relevés contrôlés de ce compte se terminent le 30/11/2026 sur des soldes différents : aucun ne se retient.' })
+    expect(ouvertureDeLOfx(DECEMBRE, [NOVEMBRE, { ...autre, solde_final: 1000 }], 'releve-decembre.ofx').etat).toBe('par_l_enchainement')
+  })
+
+  it('des contrôles illisibles : rien ne s’enchaîne, la question se pose', () => {
+    expect(ouvertureDeLOfx(DECEMBRE, null, 'releve-decembre.ofx')).toEqual({ etat: 'a_demander', jour: '2026-12-01',
+      raison: 'Les relevés déjà importés de ce compte n’ont pas pu être lus en entier : l’enchaînement avec le relevé précédent ne se juge pas.' })
+  })
+
+  it('le passage d’année se compte sur le calendrier civil', () => {
+    const janvier: OfxAControler = { debut: '2027-01-01', fin: '2027-01-31', solde: { date: '2027-01-31', montant: 1000 }, operations: [] }
+    const decembre: ControleVoisin = { ...NOVEMBRE, periode_debut: '2026-12-01', periode_fin: '2026-12-31' }
+    expect(ouvertureDeLOfx(janvier, [decembre], 'j.ofx')).toMatchObject({ etat: 'par_l_enchainement', precedent: { jour: '2026-12-31' } })
+    const mars: OfxAControler = { debut: '2028-03-01', fin: '2028-03-31', solde: { date: '2028-03-31', montant: 1000 }, operations: [] }
+    expect(ouvertureDeLOfx(mars, [{ ...NOVEMBRE, periode_fin: '2028-02-29' }], 'm.ofx').etat).toBe('par_l_enchainement')
+  })
+})
+
+describe('ouvertureDeLOfx — ce que le fichier ne permet pas de contrôler', () => {
+  const sansObjet = (o: OfxAControler) => {
+    const r = ouvertureDeLOfx(o, [NOVEMBRE], 'releve-decembre.ofx')
+    if (r.etat !== 'sans_objet') throw new Error(`attendu sans objet, rendu ${r.etat}`)
+    expect(r.raison).toMatch(/Le relevé s’importe sans contrôle de son arithmétique, et aucun de ses jours ne compte comme couvert\.$/)
+    expect(phraseDeLOuverture(r)).toBe(r.raison)
+    return r.raison
+  }
+  it('sans solde comptable, sans DTSTART ou sans DTEND : rien ne se suppose', () => {
+    expect(sansObjet({ ...DECEMBRE, solde: null })).toMatch(/^Le fichier ne donne pas de solde comptable lisible \(LEDGERBAL\)\./)
+    expect(sansObjet({ ...DECEMBRE, debut: null })).toMatch(/^Le fichier ne dit pas la période de sa liste d’opérations \(DTSTART et DTEND\)\./)
+    expect(sansObjet({ ...DECEMBRE, fin: null })).toMatch(/DTSTART et DTEND/)
+  })
+  it('un solde daté après la fin de la liste compte des opérations que le fichier ne porte pas (un relevé exporté plus tard)', () => {
+    expect(sansObjet({ ...DECEMBRE, solde: { date: '2027-01-15', montant: 1500 } }))
+      .toMatch(/^Le solde comptable du fichier est daté du 15\/01\/2027, après la fin de sa liste d’opérations \(le 31\/12\/2026\)/)
+    // Une fin exclusive (la spécification) au lendemain du dernier jour : le solde du 31/12 se contrôle.
+    expect(ouvertureDeLOfx({ ...DECEMBRE, fin: '2027-01-01' }, [NOVEMBRE], 'x.ofx').etat).toBe('par_l_enchainement')
+  })
+  it('un solde daté avant le début, une opération avant le début ou après le solde', () => {
+    expect(sansObjet({ ...DECEMBRE, solde: { date: '2026-11-30', montant: 1000 } })).toMatch(/avant le début de sa liste d’opérations/)
+    expect(sansObjet({ ...DECEMBRE, operations: [{ date: '2026-11-30', montant: -1 }] })).toMatch(/opérations datées avant le début qu’il annonce \(le 01\/12\/2026\)/)
+    expect(sansObjet({ ...DECEMBRE, solde: { date: '2026-12-04', montant: 954.8 } })).toMatch(/opérations datées après son solde comptable \(le 04\/12\/2026\)/)
+  })
+})
+
+describe('la question du solde d’ouverture : sa réponse, ses refus avant le clic, et le contrôle gardé', () => {
+  const question = ouvertureDeLOfx(DECEMBRE, [], 'releve-decembre.ofx')
+  it('sans réponse, ou un montant illisible : l’import l’attend', () => {
+    expect(question.etat).toBe('a_demander')
+    expect(phraseDeLOuverture(question)).toBeNull()
+    expect(refusDeLOuverture(question, null)).toBe(REFUS_SANS_OUVERTURE)
+    for (const texte of ['', '  ', 'mille', '12,34,56']) {
+      expect(refusDeLOuverture(question, { choix: 'saisi', texte })).toBe(REFUS_OUVERTURE_ILLISIBLE)
+      expect(controleDeLOfx(question, DECEMBRE, { choix: 'saisi', texte })).toBeNull()
+    }
+  })
+  it('un solde saisi donne le contrôle du matin du premier jour', () => {
+    expect(refusDeLOuverture(question, { choix: 'saisi', texte: '1 000,00' })).toBeNull()
+    expect(controleDeLOfx(question, DECEMBRE, { choix: 'saisi', texte: ' 1 000,00 ' })).toEqual({ convention: 'matin', controle: {
+      soldeInitial: 1000, soldeFinal: 1204.8, dateInitiale: '2026-12-01', dateFinale: '2026-12-31', sommeMouvements: 204.8, attendu: 1204.8,
+      ecart: 0, coherent: true } })
+    expect(controleDeLOfx(question, DECEMBRE, { choix: 'saisi', texte: '900' })).toMatchObject({ controle: { coherent: false, ecart: -100 } })
+  })
+  it('« je n’ai pas ce solde » : aucun refus, aucun contrôle — l’import d’hier', () => {
+    expect(refusDeLOuverture(question, { choix: 'sans_controle' })).toBeNull()
+    expect(controleDeLOfx(question, DECEMBRE, { choix: 'sans_controle' })).toBeNull()
+  })
+  it('hors de la question, aucune réponse n’est attendue ni lue', () => {
+    const chaine = ouvertureDeLOfx(DECEMBRE, [NOVEMBRE], 'releve-decembre.ofx')
+    expect(refusDeLOuverture(chaine, null)).toBeNull()
+    expect(refusDeLOuverture(null, null)).toBeNull()
+    expect(controleDeLOfx(chaine, DECEMBRE, { choix: 'saisi', texte: '1' })).toMatchObject({ controle: { soldeInitial: 1000 }, convention: 'matin' })
+    const sans = ouvertureDeLOfx({ ...DECEMBRE, debut: null }, [NOVEMBRE], 'x.ofx')
+    expect(refusDeLOuverture(sans, null)).toBeNull()
+    expect(controleDeLOfx(sans, DECEMBRE, { choix: 'saisi', texte: '1' })).toBeNull()
+    expect(controleDeLOfx(null, DECEMBRE, null)).toBeNull()
+  })
+})

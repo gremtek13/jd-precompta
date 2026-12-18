@@ -16,6 +16,7 @@ import { PLAN_DECALE, PLAN_PAR_DEFAUT, PREFIXES_DECALES } from '../../lib/planCo
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../../test/modeles'
 import { formatMoney } from '../../lib/format'
 import { REFUS_SANS_CONVENTION } from '../../lib/couvertureRelue'
+import { REFUS_OUVERTURE_ILLISIBLE, REFUS_SANS_OUVERTURE } from '../../lib/controleDeLOfxParLEnchainement'
 
 // « Tout rapprocher automatiquement » n'avait AUCUN verrou en `useRef`, contrairement à son voisin
 // `validerEtRapprocherLot` juste au-dessus dans le fichier : il ne se désactivait que via
@@ -177,6 +178,13 @@ const drapeauDeLaCouverture = vi.hoisted(() => ({ leve: false }))
 vi.mock('../../lib/couvertureRelue', async (original) => {
   const module = await original<typeof import('../../lib/couvertureRelue')>()
   return { ...module, get COUVERTURE_RELUE_PREVUE() { return drapeauDeLaCouverture.leve } }
+})
+// OFX-COUV-Q1 (A), pas encore tranchée : le drapeau `CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU` joué par un accesseur — baissé
+// par défaut, comme le vrai : l'import d'un OFX d'hier ; levé par les cas de l'enchaînement (en fin de fichier), qui le rebaissent.
+const drapeauDeLOfx = vi.hoisted(() => ({ leve: false }))
+vi.mock('../../lib/controleDeLOfxParLEnchainement', async (original) => {
+  const module = await original<typeof import('../../lib/controleDeLOfxParLEnchainement')>()
+  return { ...module, get CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU() { return drapeauDeLOfx.leve } }
 })
 // Le justificatif qu'on ouvre depuis la fiche d'un mouvement : le chemin demandé, sans ouvrir d'onglet.
 const justificatifs = vi.hoisted(() => ({ ouverts: [] as string[] }))
@@ -8418,5 +8426,105 @@ describe('REL-BQ1 — la date du solde d’ouverture à l’import, et le relev�
     const titre = await screen.findByText('Un relevé ne tient plus depuis son import')
     const carte = titre.closest('.card') as HTMLElement
     expect(within(carte).getAllByRole('listitem').map((li) => li.textContent)).toEqual([PHRASE_DE_JUIN])
+  })
+})
+
+// OFX-COUV-Q1 (A), pas encore tranchée (lib/controleDeLOfxParLEnchainement.ts) : un OFX ne donne que son solde de clôture ; son solde
+// d'ouverture se tire du relevé précédent du compte, sinon se demande avant le clic. Le drapeau dans ses deux états : baissé, l'import
+// d'un OFX d'hier, à l'octet (aucune phrase, aucune question, aucun contrôle). Données FICTIVES.
+describe('OFX-COUV-Q1 — le relevé OFX contrôlé par l’enchaînement, ou par le solde d’ouverture saisi', () => {
+  const alertes: string[] = []
+  beforeEach(() => {
+    alertes.length = 0
+    vi.spyOn(window, 'alert').mockImplementation((m?: unknown) => { alertes.push(String(m)) })
+  })
+  afterEach(() => { drapeauDeLOfx.leve = false; drapeauDeLaCouverture.leve = false })
+  const controles = () => faux.upserts.filter((u) => u.table === 'controles_releves_bancaires').map((u) => u.valeur as unknown as Record<string, unknown>)
+  const lot = () => faux.insertions.filter((i) => i.table === 'lignes_bancaires')
+  // Novembre 2026 : deux opérations (-45,20 € et +250,00 €), le solde comptable du 30/11 à 1 204,80 €.
+  const OFX = 'OFXHEADER:100\r\nDATA:OFXSGML\r\nVERSION:102\r\nENCODING:USASCII\r\nCHARSET:1252\r\n\r\n'
+    + '<OFX><BANKMSGSRSV1><STMTTRNRS><TRNUID>0<STMTRS><CURDEF>EUR<BANKACCTFROM><BANKID>99999<BRANCHID>00001<ACCTID>00012345678'
+    + '<ACCTTYPE>CHECKING</BANKACCTFROM><BANKTRANLIST><DTSTART>20261101<DTEND>20261130'
+    + '<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261103<TRNAMT>-45.20<FITID>F1<NAME>CB PHARMACIE FICTIVE</STMTTRN>'
+    + '<STMTTRN><TRNTYPE>CREDIT<DTPOSTED>20261105<TRNAMT>250.00<FITID>F2<NAME>VIR PATIENT FICTIF</STMTTRN>'
+    + '</BANKTRANLIST><LEDGERBAL><BALAMT>1204.80<DTASOF>20261130</LEDGERBAL></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>'
+  // Octobre, déjà importé et contrôlé, clos le 31/10 sur 1 000,00 €.
+  const OCTOBRE: ControleReleveBancaire = {
+    id: 'controle-octobre', dossier_id: 'dossier-de-test', compte_bancaire_id: 'cb-essai', source_fichier: 'releve-octobre.csv',
+    solde_initial: 900, solde_final: 1000, somme_mouvements: 100, ecart: 0, coherent: true, periode_debut: '2026-10-01',
+    periode_fin: '2026-10-31', created_at: '2026-11-02T10:00:00Z', convention_du_solde: 'matin',
+  }
+  async function deposer(contenu: string, nom = 'releve-novembre.ofx') {
+    const champ = document.querySelector('input[type=file][accept^=".csv,text/csv"]') as HTMLInputElement
+    await act(async () => { fireEvent.change(champ, { target: { files: [new File([contenu], nom)] } }) })
+    return screen.findByRole('button', { name: /Importer 2 lignes/ }) as Promise<HTMLButtonElement>
+  }
+
+  it('baissé : l’import d’hier — ni phrase, ni question, ni contrôle gardé', async () => {
+    reinitialiser()
+    drapeauDeLaCouverture.leve = true
+    faux.controlesReleves = [OCTOBRE]
+    rendre()
+    const bouton = await deposer(OFX)
+    expect(screen.queryByText(/Le solde d’ouverture de ce relevé/)).toBeNull()
+    expect(bouton.disabled).toBe(false)
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(lot()).toHaveLength(1))
+    expect(controles()).toHaveLength(0)
+    expect(alertes.join('\n')).toMatch(/1 ligne de solde reconnue, alors qu’il en faut exactement deux/)
+  })
+
+  it('levé : le relevé précédent du compte, clos la veille, donne le solde d’ouverture — dit avant le clic, le contrôle gardé au matin', async () => {
+    reinitialiser()
+    drapeauDeLOfx.leve = true
+    drapeauDeLaCouverture.leve = true
+    faux.controlesReleves = [OCTOBRE]
+    rendre()
+    const bouton = await deposer(OFX)
+    expect(screen.getByText(/^Le solde d’ouverture de ce relevé est celui du relevé précédent de ce compte \(« releve-octobre\.csv »\), clos le 31\/10\/2026/)).toBeTruthy()
+    expect(screen.queryByRole('group', { name: /Le solde d’ouverture de ce relevé OFX/ })).toBeNull()
+    expect(bouton.disabled).toBe(false)
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(controles()).toHaveLength(1))
+    expect(controles()[0]).toMatchObject({ source_fichier: 'releve-novembre.ofx', solde_initial: 1000, solde_final: 1204.8, somme_mouvements: 204.8,
+      ecart: 0, coherent: true, periode_debut: '2026-11-01', periode_fin: '2026-11-30', convention_du_solde: 'matin' })
+    expect(alertes.join('\n')).not.toMatch(/sans vérification de son arithmétique/)
+  })
+
+  it('levé : sans relevé précédent, la question se pose sans montant ni choix d’emblée, l’import l’attend, et le solde saisi se garde', async () => {
+    reinitialiser()
+    drapeauDeLOfx.leve = true
+    drapeauDeLaCouverture.leve = true
+    rendre()
+    const bouton = await deposer(OFX)
+    const question = screen.getByRole('group', { name: 'Le solde d’ouverture de ce relevé OFX, au matin du 01/11/2026' })
+    expect(question.className).toBe('field')
+    expect(within(question).getAllByRole('radio').map((r) => (r as HTMLInputElement).checked)).toEqual([false, false])
+    expect(within(question).queryByRole('textbox')).toBeNull()
+    expect(screen.getByText(REFUS_SANS_OUVERTURE)).toBeTruthy()
+    expect(bouton.disabled).toBe(true)
+    await act(async () => { fireEvent.click(within(question).getByLabelText(/^Je saisis le solde du matin du 01\/11\/2026/)) })
+    expect(screen.getByText(REFUS_OUVERTURE_ILLISIBLE)).toBeTruthy()
+    expect(bouton.disabled).toBe(true)
+    await act(async () => { fireEvent.change(screen.getByLabelText('Solde au matin du 01/11/2026, en euros'), { target: { value: '1 000,00' } }) })
+    expect(screen.queryByText(REFUS_OUVERTURE_ILLISIBLE)).toBeNull()
+    expect(bouton.disabled).toBe(false)
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(controles()).toHaveLength(1))
+    expect(controles()[0]).toMatchObject({ solde_initial: 1000, solde_final: 1204.8, coherent: true, periode_debut: '2026-11-01',
+      convention_du_solde: 'matin' })
+  })
+
+  it('levé : « je n’ai pas ce solde » importe le relevé sans contrôle, comme hier', async () => {
+    reinitialiser()
+    drapeauDeLOfx.leve = true
+    drapeauDeLaCouverture.leve = true
+    rendre()
+    const bouton = await deposer(OFX)
+    await act(async () => { fireEvent.click(screen.getByLabelText(/^Je n’ai pas ce solde : importer le relevé sans contrôle/)) })
+    expect(bouton.disabled).toBe(false)
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(lot()).toHaveLength(1))
+    expect(controles()).toHaveLength(0)
   })
 })
