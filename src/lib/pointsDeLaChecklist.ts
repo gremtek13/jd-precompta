@@ -414,6 +414,9 @@ export interface PointsDeLaChecklist {
 // modules ouverts, la liste revient identique.
 export const MODULE_DU_POINT_HORS_DE_SON_ONGLET: Readonly<Record<string, Module>> = {
   'periodes-tva-non-declarees': 'tenue',
+  // Le début d'activité se dit dans l'onglet Cotisations (du socle) depuis COT-DEBUT-Q1 (A), mais il ne sert que l'estimation des
+  // cotisations, de la tenue : sous elle, comme quand il menait à Clôture (relecture adverse du 18/12/2026).
+  'debut-d-activite-non-dit': 'tenue',
   // Les contrôles des paiements de l'assurance maladie (NOE6) : l'onglet Banque est du socle, l'import et l'association non.
   'assurance-maladie-credits-sans-paiement': 'assurance_maladie',
   'assurance-maladie-credits-hors-des-imports': 'assurance_maladie',
@@ -423,7 +426,7 @@ export const MODULE_DU_POINT_HORS_DE_SON_ONGLET: Readonly<Record<string, Module>
 }
 
 // LE PARAMÉTRAGE D'UN DOSSIER NEUF (relecture du 12/12/2026 : les premières minutes d'un dossier réel). Trois réglages qu'un
-// dossier qui commence n'a souvent pas, et que la Vue d'ensemble taisait : le début d'activité du volet social de Clôture (sans lui,
+// dossier qui commence n'a souvent pas, et que la Vue d'ensemble taisait : le début d'activité de l'onglet Cotisations (sans lui,
 // l'estimation des cotisations se tait), la première année tenue (non dite, l'exercice précédent se réclame en entier), et le compte
 // bancaire (aucun : le premier relevé importé crée le principal). Trois attentions du cadre « Paramétrage à compléter », jamais
 // bloquantes ; chacune mène à l'onglet où elle se règle. Elles ne parlent que de ce qui a été LU : une lecture partielle, refusée,

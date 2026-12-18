@@ -7,6 +7,7 @@ import { SECONDES_CASES } from '../../lib/cases2035'
 import type { CotisationDeclaree, DocumentDivers, EcritureBrouillon, LigneBancaire, ModeComptable } from '../../lib/types'
 import { NON_VALIDEE } from '../../test/ecritures'
 import { AvecExercicesValides } from '../../test/exercicesValides'
+import { ModulesFournis } from '../../context/ModulesOuverts'
 import { COMPTE_BANCAIRE_D_ESSAI, compteBancaireDEssai } from '../../test/compteBancaireDEssai'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../../test/modeles'
 import { PHRASE_DES_CONDITIONS_DES_CONTRATS_FACULTATIFS } from '../../lib/conditionsDesContratsFacultatifs'
@@ -1727,5 +1728,17 @@ describe('CotisationsTab — la carte des paramètres des cotisations', () => {
     const onglet2025 = await screen.findByRole('tab', { name: '2025' })
     await act(async () => { onglet2025.click() })
     expect(screen.getByTestId('parametres-des-cotisations').textContent).toBe('2025:validé')
+  })
+
+  // RELECTURE ADVERSE DU 18/12/2026 : le début d'activité et l'ACRE ne servent que l'estimation des cotisations (la tenue) ; au volet
+  // social de Clôture, ils ne s'offraient que sous elle.
+  it('un cabinet au socle seul : la carte ne se monte pas', async () => {
+    render(
+      <ModulesFournis etat={{ etat: 'lus', ouverts: [] }}>
+        <AvecExercicesValides annees={[]}><CotisationsTab dossierId="dossier-de-test" modele={{ mode: 'tresorerie', compteNotesDeFrais: '455000', plan: PLAN_PAR_DEFAUT, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT }} /></AvecExercicesValides>
+      </ModulesFournis>,
+    )
+    expect(await screen.findByText('Ajouter une échéance')).toBeTruthy()
+    expect(screen.queryByTestId('parametres-des-cotisations')).toBeNull()
   })
 })

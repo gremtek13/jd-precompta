@@ -61,6 +61,8 @@ import { lueAvecSaDescription, lueAvecSaPart } from '../../lib/gestesDesEcheance
 import { AIDE_DE_LA_PART, AUTRES_IMPOTS_DES_COTISATIONS_PREVUS, lireLaPartAutresImpots } from '../../lib/autresImpotsDesCotisations'
 import ReunirEcheancesModal from './ReunirEcheancesModal'
 import ParametresDesCotisationsDeLOnglet from './ParametresDesCotisationsDeLOnglet'
+import { useModulesOuverts } from '../../context/ModulesOuverts'
+import { estOuvert } from '../../lib/modulesDuCabinet'
 import { accorderLeGroupe, accorder } from '../../lib/pluriel'
 import { PHRASE_DES_CONDITIONS_DES_CONTRATS_FACULTATIFS } from '../../lib/conditionsDesContratsFacultatifs'
 import { PHRASE_DES_COTISATIONS_DU_CONJOINT_COLLABORATEUR } from '../../lib/cotisationsDuConjointCollaborateur'
@@ -154,6 +156,7 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
   // Le tri choisi d'un clic sur un en-tête (16/11/2026) : l'affichage seul, remis à l'ordre d'origine au changement de dossier.
   const { tri, trierPar, choisirTri } = useTriDuTableau(dossierId)
   const { frontiere, anneesValidees } = useExercicesValides()
+  const { ouverts: modulesOuverts } = useModulesOuverts()
   // L'ouverture d'un dossier repris (la plus ancienne date de ses à-nouveaux) : un paiement d'avant est dans les comptes
   // repris, et la base le refuse. `undefined` tant qu'elle n'a pas été lue EN ENTIER : le geste n'est pas offert.
   const [ouverture, setOuverture] = useState<string | null | undefined>(undefined)
@@ -1153,8 +1156,10 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
 
       {/* Le début d'activité et l'ACRE (COT-DEBUT-Q1 (A)) : la carte du volet social de Clôture, montée ici même sans 2035, pour
           l'exercice choisi, sinon l'année en cours. */}
-      <ParametresDesCotisationsDeLOnglet dossierId={dossierId} annee={anneeDesParametres}
-        exerciceValide={anneesValidees.includes(anneeDesParametres)} />
+      {estOuvert('tenue', modulesOuverts) && (
+        <ParametresDesCotisationsDeLOnglet dossierId={dossierId} annee={anneeDesParametres}
+          exerciceValide={anneesValidees.includes(anneeDesParametres)} />
+      )}
 
       <div className="card" style={{ marginBottom: 20 }}>
         <h3 style={{ marginTop: 0 }}>Ajouter une échéance</h3>

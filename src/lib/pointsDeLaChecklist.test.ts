@@ -14,7 +14,7 @@ import { NATURE_TAXABLE_PREVUE, RESERVE_DES_RECETTES_TAXABLES } from './franchis
 import { chiffresDeLaFranchise } from './soinsRemboursesDeLaFranchise'
 import { SANS_FACTURE_SOURCE, ventesFactureesVides } from '../test/ventesFacturees'
 import {
-  piecesPasEncoreAttendues, pointsDeLaChecklist, pointsDuParametrageDUnDossierNeuf, type ContexteDeLaChecklist, type DonneesDeLaChecklist,
+  piecesPasEncoreAttendues, pointsDeLaChecklist, pointsDuParametrageDUnDossierNeuf, pointsSousLesModules, type ContexteDeLaChecklist, type DonneesDeLaChecklist,
 } from './pointsDeLaChecklist'
 import { compteBancaireDEssai } from '../test/compteBancaireDEssai'
 import type {
@@ -2244,6 +2244,14 @@ describe('pointsDuParametrageDUnDossierNeuf', () => {
     expect(ids({ parametresDesCotisations: lus(null), premiereAnneeTenueLue: null, comptesBancaires: aucunCompte })).toEqual([
       'debut-d-activite-non-dit>cotisations:attention', 'premiere-annee-tenue-non-dite>informations:attention', 'aucun-compte-bancaire>informations:attention',
     ])
+  })
+
+  // RELECTURE ADVERSE DU 18/12/2026 : le point menait à Clôture (la tenue), il mène à Cotisations (le socle) ; un cabinet au socle seul,
+  // qui n'a pas l'estimation des cotisations, se voyait réclamer le début d'activité « sans lequel l'estimation se tait ».
+  it('le début d’activité reste sous la tenue : un cabinet au socle seul ne le voit pas', () => {
+    const points = pointsDuParametrageDUnDossierNeuf('d1', { parametresDesCotisations: lus(null), premiereAnneeTenueLue: null, comptesBancaires: aucunCompte })
+    expect(pointsSousLesModules(points, []).map((p) => p.id)).not.toContain('debut-d-activite-non-dit')
+    expect(pointsSousLesModules(points, ['tenue']).map((p) => p.id)).toContain('debut-d-activite-non-dit')
   })
 
   it('le paramétrage fait : rien', () => {

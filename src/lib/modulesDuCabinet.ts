@@ -241,6 +241,9 @@ export const MODULE_DE_LA_SECTION: Readonly<Record<string, ModuleOptionnel>> = {
   DuContrePaye: 'assurance_maladie',
   AssociationDansLaSection: 'assurance_maladie',
   EcrituresLibresSection: 'tenue',
+  // Le début d'activité et l'ACRE dans l'onglet Cotisations (COT-DEBUT-Q1 (A)) : ils ne servent que l'estimation des cotisations, de
+  // la tenue, comme au volet social de Clôture (relecture adverse du 18/12/2026).
+  ParametresDesCotisationsDeLOnglet: 'tenue',
   ConnexionBancaireCard: 'connexion_bancaire',
   // Les purges de minimisation (RGPD5-Q1 et Q2 (A), l'onglet Informations, pages/dossier/PurgesDeMinimisation.tsx).
   PurgeDesEmpreintesAssuranceMaladie: 'assurance_maladie',
