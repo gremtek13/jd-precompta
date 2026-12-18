@@ -8,6 +8,7 @@
 // RGPD, art. 28 (LM4-Q1 (A) : la sous-traitance de toute lettre) ; LM4-Q2 (A) : le numéro d'inscription au tableau de
 // l'Ordre se dit dans les conditions générales du modèle, que le cabinet saisit.
 
+import { lireLesCentimes, MONTANT_POSITIF } from './saisieDecimale'
 import {
   CLAUSES, CONTINUATION_DES_FORFAITS_PREVUE, MISSIONS, REFUS_DE_LA_CONTINUATION, REFUS_DE_LA_PROPOSITION, REFUS_DE_LA_REPONSE, REFUS_DU_BROUILLON,
   REFUS_DU_MODELE, REFUS_DU_RETRAIT, REFUS_DU_RETRAIT_DU_MODELE, clausesRequises, etatDeLaLettre, lettresEnVigueur, motsDuRefus,
@@ -224,16 +225,17 @@ export interface SaisieDeLaLettre {
   signataireQualite: string
 }
 
+/** La règle d'un montant d'honoraires saisi : positif, au centime, les milliers groupés par espaces, « € » admis. */
+export const REGLES_D_UN_MONTANT_D_HONORAIRES = MONTANT_POSITIF
+
 /**
- * Un montant saisi en euros, lu EXACTEMENT au centime (jamais par un flottant multiplié) : des chiffres, une virgule ou un
- * point, deux décimales au plus, les espaces ignorés. `null` : illisible, nul, négatif ou au-delà du milliard.
+ * Un montant saisi en euros, lu EXACTEMENT au centime (jamais par un flottant multiplié) par la règle commune des nombres.
+ * `null` : illisible, nul, négatif ou au-delà du milliard.
  */
 export function montantEnCentimes(saisi: string): number | null {
-  const t = saisi.replace(/[\s  ]/g, '').replace(',', '.')
-  const m = /^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(t)
-  if (!m) return null
-  const centimes = Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0'))
-  return centimes > 0 && centimes <= 99_999_999_999 ? centimes : null
+  const lu = lireLesCentimes(saisi, REGLES_D_UN_MONTANT_D_HONORAIRES)
+  if (lu.etat !== 'lu') return null
+  return lu.centimes > 0 && lu.centimes <= 99_999_999_999 ? lu.centimes : null
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/

@@ -1,5 +1,6 @@
 import { telechargerLesOctets } from '../../lib/telechargement'
 import { useRef, useState } from 'react'
+import ChampNombre from '../../components/ChampNombre'
 import {
   CONTINUATION_DES_FORFAITS_PREVUE, LETTRES_DE_MISSION_PREVUES, etatDeLaLettre, motsDuRefus, REFUS_DU_BROUILLON, type Clause, type Mission,
 } from '../../lib/lettresDeMission'
@@ -9,7 +10,7 @@ import {
   confirmationDuRetrait, confirmationDuRetraitDuModele, contenuDuBrouillon, contenuDuPdf, forfaitsContinuables, libelleDesHonorairesALEcran,
   modeleCourant, nomDuPdf, parametresDuModele, PROPOSITION_RETENUE_PAR_LE_BROUILLON_OUVERT, refusDeLaNouvelleVersion, refusDeLaProposition, refusDeLaReponse, refusDuBrouillon,
   refusDuModele, refusDuRetrait, refusDuRetraitDuModele, saisieDUneNouvelleVersion, saisieDeLaLettre, suiteDeLaValeur, valeurDeLaSuite,
-  versionRemplacee,
+  REGLES_D_UN_MONTANT_D_HONORAIRES, versionRemplacee,
   type LettreComplete, type Livrable, type ModeleLu, type Periodicite, type Reponse, type SaisieDeLaLettre, type SaisieDuModele,
 } from '../../lib/lettresDeMissionVue'
 import {
@@ -406,7 +407,7 @@ function FormulaireDeLettre({ edition, lecture, enCours, onChange, onAnnuler, on
               <option value="forfait">Forfait</option><option value="tache">À la tâche</option>
             </select>
             <input aria-label={`Libellé de la ligne ${i + 1}`} value={h.libelle} maxLength={300} onChange={(e) => majHonoraire(i, { libelle: e.target.value })} />
-            <input aria-label={`Montant HT de la ligne ${i + 1}`} inputMode="decimal" value={h.montant} onChange={(e) => majHonoraire(i, { montant: e.target.value })} />
+            <ChampNombre aria-label={`Montant HT de la ligne ${i + 1}`} regles={REGLES_D_UN_MONTANT_D_HONORAIRES} value={h.montant} onChange={(e) => majHonoraire(i, { montant: e.target.value })} />
             {h.forme === 'forfait' ? (
               <select aria-label={`Périodicité de la ligne ${i + 1}`} value={h.periodicite} onChange={(e) => majHonoraire(i, { periodicite: e.target.value as Periodicite })}>
                 {(Object.keys(LIBELLE_PERIODICITE) as Periodicite[]).map((p) => <option key={p} value={p}>{LIBELLE_PERIODICITE[p]}</option>)}

@@ -311,6 +311,19 @@ describe('la continuation des forfaits d’un avenant, à l’écran', () => {
     expect(contenu.honoraires.every((h) => !('continue' in h))).toBe(true)
   })
 
+  it('le montant d’une ligne se lit par la règle commune des nombres : « 12 50 » retenu avant le clic, « 1 234,56 » part', async () => {
+    ouvrirLaNouvelleVersion()
+    const montant = screen.getByLabelText('Montant HT de la ligne 1')
+    const enregistrer = screen.getByRole('button', { name: 'Enregistrer le brouillon' }) as HTMLButtonElement
+    fireEvent.change(montant, { target: { value: '12 50' } })
+    expect(enregistrer.disabled).toBe(true)
+    fireEvent.change(montant, { target: { value: '1 234,56' } })
+    expect(enregistrer.disabled).toBe(false)
+    await act(async () => { fireEvent.click(enregistrer) })
+    expect(etat.appels).toHaveLength(1)
+    expect((etat.appels[0][1][2] as { honoraires: { montant_ht: number }[] }).honoraires[0].montant_ht).toBe(1234.56)
+  })
+
   it('levé : rien de déclaré d’emblée ; « mission neuve » part nulle, « continue » part le rang, sous un seul appel', async () => {
     etat.continuation = true
     ouvrirLaNouvelleVersion()
