@@ -17,19 +17,23 @@ import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
 // désigne, et « Retirer ce mouvement » sur ceux qu'une preuve désigne et que rien ne retient. Le cabinet seul (la RLS n'ouvre au
 // client aucune suppression ; l'onglet Banque est celui du cabinet).
 //
-// L'appelant ne le monte que sur un relevé et des contrôles LUS EN ENTIER (la carte se tait sinon) ; les citations se lisent ici,
+// L'appelant ne le monte que sur un relevé et des contrôles LUS EN ENTIER (la carte se tait sinon), et le garde monté pendant sa
+// relecture, qu'il dit par `enRelecture` (aucun geste alors) : démonté par la relecture qui suit un retrait, il perdait la phrase
+// qui en dit l'issue — un retrait refusé ou coupé ne se disait plus (relecture adverse du 18/12/2026). Les citations se lisent ici,
 // en entier : pas encore revenues ou partielles, aucun geste. Le retrait passe sous un verrou, après une confirmation qui NOMME le
 // mouvement, relit juste avant ce qui le cite (la cascade emporterait ce qui l'a cité depuis), ne retire que s'il est resté tel que
 // lu, lit la ligne retirée, puis relit le relevé et la couverture (`onRelire`) avant de relâcher le verrou.
 //
 // DERRIÈRE `REMEDE_DU_RELEVE_PREVU`, que l'onglet Banque lit : baissé, ce composant n'est pas monté.
 
-export function RemedeDuReleve({ dossierId, releves, lignes, frontiere, onRelire }: {
+export function RemedeDuReleve({ dossierId, releves, lignes, frontiere, enRelecture, onRelire }: {
   dossierId: string
   releves: readonly ReleveQuiNeTientPlus<ControleReleveBancaire>[]
   /** Le relevé du dossier, lu en entier. */
   lignes: readonly LigneBancaire[]
   frontiere: string | null
+  /** L'onglet relit le relevé : aucun geste tant que la relecture n'est pas revenue. */
+  enRelecture: boolean
   /** Relit le relevé et les contrôles (la couverture se recalcule sur eux). */
   onRelire: () => Promise<void> | void
 }) {
@@ -57,7 +61,7 @@ export function RemedeDuReleve({ dossierId, releves, lignes, frontiere, onRelire
   const [message, setMessage] = useState<string | null>(null)
   const verrouDuRetrait = useRef(false)
   async function retirer(m: MouvementEnTrop<LigneBancaire>, releve: ReleveQuiNeTientPlus<ControleReleveBancaire>) {
-    if (verrouDuRetrait.current) return
+    if (verrouDuRetrait.current || enRelecture) return
     verrouDuRetrait.current = true
     try {
       if (!window.confirm(confirmationDuRetrait(m, releve))) return
@@ -112,7 +116,7 @@ export function RemedeDuReleve({ dossierId, releves, lignes, frontiere, onRelire
                 : (
                   <>
                     {' '}
-                    <button type="button" className="btn btn-outline btn-sm" disabled={enCours} onClick={() => retirer(m, r.releve)}>
+                    <button type="button" className="btn btn-outline btn-sm" disabled={enCours || enRelecture} onClick={() => retirer(m, r.releve)}>
                       Retirer ce mouvement
                     </button>
                   </>

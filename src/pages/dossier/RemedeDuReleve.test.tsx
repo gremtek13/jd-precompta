@@ -72,7 +72,7 @@ const LIGNES = [
 ]
 
 function rendre(onRelire = vi.fn(async () => {})) {
-  render(<RemedeDuReleve dossierId="dossier-1" releves={RELEVES} lignes={LIGNES} frontiere={null} onRelire={onRelire} />)
+  render(<RemedeDuReleve dossierId="dossier-1" releves={RELEVES} lignes={LIGNES} frontiere={null} enRelecture={false} onRelire={onRelire} />)
   return onRelire
 }
 
@@ -176,7 +176,7 @@ describe('RemedeDuReleve — « Retirer ce mouvement »', () => {
   })
 
   it('aucun mouvement d’un autre fichier : la phrase le dit, sans liste ni geste, et rien n’est lu', async () => {
-    render(<RemedeDuReleve dossierId="dossier-1" releves={RELEVES} lignes={[LIGNES[0]]} frontiere={null} onRelire={vi.fn()} />)
+    render(<RemedeDuReleve dossierId="dossier-1" releves={RELEVES} lignes={[LIGNES[0]]} frontiere={null} enRelecture={false} onRelire={vi.fn()} />)
     expect(await screen.findByText(/^« releve-juin\.csv » : aucun mouvement de sa période ne vient d’un autre fichier\./)).toBeTruthy()
     expect(screen.queryByRole('list')).toBeNull()
     expect(screen.queryByRole('button')).toBeNull()

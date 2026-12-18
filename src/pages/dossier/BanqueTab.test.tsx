@@ -130,6 +130,10 @@ const faux = vi.hoisted(() => ({
   // L'import d'un relevé dont la réponse ne revient pas (relecture du 12/12/2026) : la base ÉCRIT les lignes, et le navigateur ne
   // reçoit que l'erreur du moteur, « TypeError: Failed to fetch ».
   coupureALImport: false,
+  // Le retrait d'un mouvement (le remède d'un relevé qui ne tient plus, REL-BQ1-Q10) : les identifiants demandés ; refusé, la
+  // base ne rend aucune ligne et le mouvement reste.
+  retraitsDeLignes: [] as unknown[],
+  retraitDeLigneRefuse: false,
 }))
 
 // BanqueTab importe aussi lib/pdfText (import de relevé PDF), qui charge pdf.js — celui-ci touche au
@@ -345,6 +349,12 @@ vi.mock('../../lib/supabase', async () => {
             id: `coupee-${i}`, date: String(l.date), libelle: String(l.libelle), montant: Number(l.montant), source_fichier: String(l.source_fichier),
           }))]
           return Promise.resolve({ data: null, error: { message: 'TypeError: Failed to fetch', details: '', hint: '', code: '' } }).then(suite)
+        }
+        if (table === 'lignes_bancaires' && operation === 'delete') {
+          faux.retraitsDeLignes.push(idFiltre)
+          if (faux.retraitDeLigneRefuse || !faux.lignes.some((l) => l.id === idFiltre)) return Promise.resolve({ data: null, error: null }).then(suite)
+          faux.lignes = faux.lignes.filter((l) => l.id !== idFiltre)
+          return Promise.resolve({ data: { id: idFiltre }, error: null }).then(suite)
         }
         if (table === 'lignes_bancaires') {
           return Promise.resolve({ data: faux.lignes, error: null, count: faux.lignes.length }).then(suite)
@@ -634,6 +644,8 @@ function reinitialiser() {
   faux.refusAuEnvoi = null
   faux.coupureAuEnvoi = null
   faux.coupureALImport = false
+  faux.retraitsDeLignes = []
+  faux.retraitDeLigneRefuse = false
   faux.cotisations = []
   faux.emprunts = []
   faux.ventilations = []
@@ -8549,6 +8561,45 @@ describe('OFX-COUV-Q1 — le relevé OFX contrôlé par l’enchaînement, ou pa
       convention_du_solde: 'matin' })
   })
 
+  // Relecture adverse du 18/12/2026 : le solde saisi était lu sans que l'écran dise ce qu'il donnait — une faute de frappe
+  // s'importait en relevé qui ne boucle pas, gardé en base, sans avoir été dite avant le clic.
+  it('levé : le solde saisi dit, avant le clic, l’écart qu’il donne', async () => {
+    reinitialiser()
+    drapeauDeLOfx.leve = true
+    drapeauDeLaCouverture.leve = true
+    rendre()
+    await deposer(OFX)
+    const question = screen.getByRole('group', { name: 'Le solde d’ouverture de ce relevé OFX, au matin du 01/11/2026' })
+    await act(async () => { fireEvent.click(within(question).getByLabelText(/^Je saisis le solde du matin du 01\/11\/2026/)) })
+    await act(async () => { fireEvent.change(screen.getByLabelText('Solde au matin du 01/11/2026, en euros'), { target: { value: '900' } }) })
+    expect(screen.getByText(/^Avec le solde saisi \(900,00\s€\) et les opérations du fichier, le relevé donne 1\s104,80\s€/)).toBeTruthy()
+    await act(async () => { fireEvent.change(screen.getByLabelText('Solde au matin du 01/11/2026, en euros'), { target: { value: '1 000' } }) })
+    expect(screen.getByText(/^Avec le solde saisi et les opérations du fichier, le relevé retrouve le solde comptable du 30\/11\/2026/)).toBeTruthy()
+  })
+
+  // Relecture adverse du 18/12/2026 : deux comptes et aucun choisi, l'écran jugeait l'enchaînement contre AUCUN relevé et disait
+  // « aucun relevé contrôlé de ce compte ne se termine le 31/10/2026 » d'un compte qu'il ne connaissait pas, en demandant un solde.
+  it('levé : tant que le compte du relevé n’est pas choisi, rien ne se juge ni ne se demande ; choisi, le relevé précédent du compte donne l’ouverture', async () => {
+    reinitialiser()
+    drapeauDeLOfx.leve = true
+    drapeauDeLaCouverture.leve = true
+    drapeauDesComptes.leve = true
+    faux.comptesBancaires = [
+      { id: 'cb-essai', libelle: 'Compte principal', principal: true, fin_d_identifiant: null, compte: null, compte_propre_depuis: null, ouvert_le: null, clos_le: null },
+      { id: 'cb-s', libelle: 'Compte pro bis', principal: false, fin_d_identifiant: null, compte: '512100', compte_propre_depuis: '2026-01-01', ouvert_le: null, clos_le: null },
+    ]
+    faux.controlesReleves = [OCTOBRE]
+    rendre()
+    await deposer(OFX)
+    expect(screen.getByText(/Ce dossier tient 2 comptes bancaires : choisissez celui/)).toBeTruthy()
+    expect(screen.queryByRole('group', { name: /Le solde d’ouverture de ce relevé OFX/ })).toBeNull()
+    expect(screen.queryByText(/Aucun relevé contrôlé de ce compte/)).toBeNull()
+    const liste = await screen.findByLabelText('Compte bancaire dont ce relevé est l’extrait')
+    await act(async () => { fireEvent.change(liste, { target: { value: 'cb-essai' } }) })
+    expect(screen.getByText(/^Le solde d’ouverture de ce relevé est celui du relevé précédent de ce compte \(« releve-octobre\.csv »\)/)).toBeTruthy()
+    expect(screen.queryByRole('group', { name: /Le solde d’ouverture de ce relevé OFX/ })).toBeNull()
+  })
+
   it('levé : « je n’ai pas ce solde » importe le relevé sans contrôle, comme hier', async () => {
     reinitialiser()
     drapeauDeLOfx.leve = true
@@ -8601,5 +8652,32 @@ describe('REL-BQ1-Q10 — le remède d’un relevé qui ne tient plus', () => {
     const liste = within(carte).getByRole('list', { name: 'Mouvements en trop du relevé « releve-juin.csv »' })
     expect(within(liste).getAllByRole('listitem').map((li) => li.textContent?.replace(/[\u00a0\u202f]/g, ' ').split(' : ')[0]))
       .toEqual(['02/06/2025 — EDF — -50,00 €'])
+  })
+
+  // Relecture adverse du 18/12/2026 : le remède était démonté par la relecture qui suit le retrait (`loading`), et la phrase qui en
+  // dit l'issue partait avec lui — un retrait refusé par la base ne se disait plus.
+  it('levé : un retrait que la base refuse se dit encore après la relecture qui le suit', async () => {
+    reinitialiser()
+    drapeauDeLaCouverture.leve = true
+    drapeauDuRemede.leve = true
+    faux.controlesReleves = [JUIN]
+    faux.lignes = DEUX_FOIS
+    faux.retraitDeLigneRefuse = true
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    rendre()
+    const carte = (await screen.findByText('Un relevé ne tient plus depuis son import')).closest('.card') as HTMLElement
+    const bouton = await within(carte).findByRole('button', { name: 'Retirer ce mouvement' })
+    // La relecture qui suit le retrait retenue : l'onglet est « en relecture », comme le navigateur l'est le temps du réseau.
+    faux.retenirLectureLignes = true
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(faux.resoudreLectureLignes).not.toBeNull())
+    expect(faux.retraitsDeLignes).toEqual(['en-trop'])
+    // Pendant la relecture : la phrase reste, et aucun geste ne part.
+    expect(within(carte).getByRole('status').textContent).toMatch(/^Le mouvement n’a pas été retiré : /)
+    expect((within(carte).getByRole('button', { name: 'Retirer ce mouvement' }) as HTMLButtonElement).disabled).toBe(true)
+    await act(async () => { faux.resoudreLectureLignes?.() })
+    // La relecture revenue, la phrase reste et le geste s'offre de nouveau.
+    await waitFor(() => expect((within(carte).getByRole('button', { name: 'Retirer ce mouvement' }) as HTMLButtonElement).disabled).toBe(false))
+    expect(within(carte).getByRole('status').textContent).toMatch(/^Le mouvement n’a pas été retiré : /)
   })
 })
