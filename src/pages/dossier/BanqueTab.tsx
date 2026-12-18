@@ -2408,13 +2408,20 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
               relevé dont rien n'est revenu, ou des pièces « sans mouvement » dont le mouvement n'a pas été lu — un compte ne se
               dit que de listes toutes lues en entier. Les bandeaux plus haut disent laquelle. */}
           {loading ? 'Chargement…' : comptesDesEcartsTus !== null ? `Ces comptes se taisent tant qu’une lecture reste partielle (voir plus haut) : ${comptesDesEcartsTus}.` : (
-            <>
-              {texteDesNonRapproches(comptesNonRapproches)}
-              {' · '}
-              {accorderLeGroupe(piecesSansMouvement.length, 'pièce[s] validée[s] sans mouvement bancaire correspondant')}
-              {' · '}
-              {accorderLeGroupe(cotisationsSansMouvement.length, 'échéance[s] de cotisation sans mouvement bancaire correspondant')}
-            </>
+            // Rien à confronter, toutes les listes lues en entier : trois « 0 » de suite se lisaient comme un contrôle passé
+            // d'un dossier où rien n'est encore entré (relecture du dossier neuf, 18/12/2026).
+            comptesNonRapproches.etat === 'connus' && comptesNonRapproches.aRapprocher.nombre === 0 && comptesNonRapproches.reserves.nombre === 0
+              && piecesSansMouvement.length === 0 && cotisationsSansMouvement.length === 0
+              ? 'Aucun écart : aucun mouvement à rapprocher, aucune pièce validée ni échéance de cotisation qui attende le sien.'
+              : (
+                <>
+                  {texteDesNonRapproches(comptesNonRapproches)}
+                  {' · '}
+                  {accorderLeGroupe(piecesSansMouvement.length, 'pièce[s] validée[s] sans mouvement bancaire correspondant')}
+                  {' · '}
+                  {accorderLeGroupe(cotisationsSansMouvement.length, 'échéance[s] de cotisation sans mouvement bancaire correspondant')}
+                </>
+              )
           )}
         </p>
         {suggestionsAutomatiques.length > 0 && (
@@ -2827,9 +2834,13 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
           <p className="muted" style={{ padding: 20 }}>Chargement…</p>
         ) : filtered.length === 0 ? (
           <div className="empty-state">
+            {/* Un dossier dont le relevé, lu EN ENTIER, ne porte encore aucun mouvement : le filtre « Non rapprochés », ouvert
+                d'emblée, disait « dans ce filtre » d'un dossier neuf, sans le remède (relecture du dossier neuf, 18/12/2026). */}
             {recherche.trim()
               ? typo(`Aucun mouvement ne correspond à « ${recherche.trim()} ».`)
-              : filter !== 'toutes' || moisFilter !== 'tous' || (filtreProposes && filtreDesProposes.disponible)
+              : lignes.length === 0 && lignesIncompletes === null
+                ? typo('Aucun mouvement bancaire dans le dossier : importez le premier relevé dans « Importer un relevé bancaire », plus haut.')
+                : filter !== 'toutes' || moisFilter !== 'tous' || (filtreProposes && filtreDesProposes.disponible)
                 ? 'Aucun mouvement bancaire dans ce filtre.'
                 : typo(`Aucun mouvement bancaire${anneeFilter !== 'toutes' ? ' pour cet exercice' : ''} : importez un relevé dans « Importer un relevé bancaire », plus haut.`)}
           </div>

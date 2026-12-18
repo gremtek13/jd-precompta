@@ -385,6 +385,7 @@ describe('EstimationTab — la projection de l’année', () => {
     expect(valeur('Cotisations appelées à date')).toBe('300,00 €')
     expect(valeur('CA encaissé à date')).toBe('600,00 €')
     expect(valeur("Cotisations projetées sur l'année")).toBe('1 350,00 €')
+    expect(document.querySelector('[data-projection-vide]')).toBeNull()
   })
 
   // L'ANNÉE DE LA PROJECTION EST CELLE DU JOUR DE PARIS (12/12/2026), comme l'exercice que la base tient pour en cours : lue
@@ -604,6 +605,8 @@ describe('EstimationTab — une pièce compte à la date de son paiement', () =>
     faux.paiements = [paiement('p1', '2026-04-10', 1200)]
     await rendre()
     expect(valeur('CA encaissé à date')).toBe('0,00 €')
+    // Rien de l'année n'est compté : le zéro reste affiché, sous la phrase qui dit d'où viendront les chiffres (18/12/2026).
+    expect(document.querySelector('[data-projection-vide]')?.textContent).toMatch(/^Aucune recette ni aucune cotisation de 2026 n’est encore comptée/)
     vi.useRealTimers()
   })
 

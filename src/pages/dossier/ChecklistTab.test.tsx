@@ -2499,7 +2499,7 @@ describe('ChecklistTab — le paramétrage d’un dossier neuf', () => {
     )
   }
   const cadre = async () => (await screen.findByRole('heading', { name: 'Paramétrage à compléter' })).closest('section') as HTMLElement
-  const DEBUT = 'Début d’activité non dit — sans lui, l’estimation des cotisations se tait'
+  const DEBUT = 'Début d’activité non dit — sans lui, l’estimation des cotisations se tait ; il se dit dans Clôture, au volet social, dès qu’un exercice a sa 2035'
   const PREMIERE = /^Première année tenue non dite — l’exercice précédent se réclame en entier/
   const COMPTE = 'Aucun compte bancaire — le premier relevé importé crée le compte principal'
 
@@ -2516,7 +2516,8 @@ describe('ChecklistTab — le paramétrage d’un dossier neuf', () => {
     fireEvent.click(within(bloc).getByRole('button', { name: 'Dire le début d’activité' }))
     fireEvent.click(within(bloc).getByRole('button', { name: 'Dire la première année tenue' }))
     fireEvent.click(within(bloc).getByRole('button', { name: 'Voir les comptes bancaires' }))
-    expect(allees).toEqual(['cotisations', 'informations', 'informations'])
+    // Le début d'activité se dit au volet social de Clôture, que l'onglet Cotisations ne porte pas (relecture du 18/12/2026).
+    expect(allees).toEqual(['cloture', 'informations', 'informations'])
   })
 
   it('le paramétrage fait : aucune des trois lignes', async () => {

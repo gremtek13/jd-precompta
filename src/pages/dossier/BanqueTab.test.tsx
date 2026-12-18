@@ -6434,6 +6434,20 @@ describe('BanqueTab — les écarts à vérifier attendent le relevé', () => {
     await waitFor(() => expect(carteDesEcarts()).toMatch(/^Ces comptes se taisent tant qu’une lecture reste partielle \(voir plus haut\) : /))
     expect(carteDesEcarts()).not.toMatch(/non rapproché|sans mouvement bancaire/)
   })
+
+  // LE DOSSIER NEUF (relecture du 18/12/2026) : « 0 mouvement bancaire non rapproché (0,00 €) · 0 pièce… » se lisait comme un
+  // contrôle fait sur des données, et la liste vide disait « dans ce filtre » d'un dossier sans relevé. Lus en entier et vides,
+  // les trois comptes se disent en une phrase, et la liste nomme le premier geste.
+  it('un dossier sans mouvement ni pièce dit « Aucun écart » et renvoie à l’import du premier relevé', async () => {
+    reinitialiser()
+    faux.lignes = []
+    faux.pieces = []
+    rendre()
+    await waitFor(() => expect(carteDesEcarts()).toBe(
+      'Aucun écart : aucun mouvement à rapprocher, aucune pièce validée ni échéance de cotisation qui attende le sien.'))
+    expect(screen.getByText(/^Aucun mouvement bancaire dans le dossier : importez le premier relevé/)).toBeTruthy()
+    expect(screen.queryByText('Aucun mouvement bancaire dans ce filtre.')).toBeNull()
+  })
 })
 
 // LA SŒUR DE « UNE LECTURE PARTIELLE NE COMMANDE PAS D'ÉCRITURE » : UNE LECTURE PAS ENCORE REVENUE. Pendant la lecture de
