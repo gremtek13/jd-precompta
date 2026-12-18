@@ -14,6 +14,7 @@ import {
 } from './justificatifsDeLInventaire'
 import type { InventaireDeclare, ModeComptable, OperationInventaire, Provision, EcritureBrouillon } from './types'
 import { accorder, accorderLeGroupe } from './pluriel'
+import { lireLesCentimes, MONTANT_POSITIF } from './saisieDecimale'
 
 // L'ÉCRAN DE L'INVENTAIRE, SA LOGIQUE (ligne 35, lot INV5 ; docs/conceptions/35-inventaire.md, § 5.7). Un module PUR : l'onglet
 // (src/pages/dossier/InventaireTab.tsx) appelle, affiche et pose les verrous ; ici se décident ce que la saisie TELLE QU'ELLE
@@ -118,19 +119,21 @@ const SENS = { debit: 'Débit', credit: 'Crédit' } as const
 // ── Un montant tapé, en centimes exacts ──────────────────────────────────────────────────────────────────────────────────
 
 /**
- * Un montant saisi en euros, lu EXACTEMENT au centime (jamais par un flottant multiplié) : des chiffres, une virgule ou un
- * point, deux décimales au plus, les espaces et le « € » ignorés. Une saisie illisible rend `NaN` — que le juge du module
- * refuse sous ses mots, à sa place dans l'ordre —, jamais zéro ; une saisie vide ne vaut zéro que si l'appelant le dit (la TVA
- * d'attente), jamais pour un montant ni pour la cible d'une provision (« 0 » s'écrit).
+ * Un montant saisi en euros, lu EXACTEMENT au centime (jamais par un flottant multiplié), par la règle commune des nombres
+ * saisis (lib/saisieDecimale.ts, `REGLES_D_UN_MONTANT_D_INVENTAIRE`) : une virgule ou un point, deux décimales au plus, les
+ * milliers séparés d'espaces, le « € » en tête ou en fin, douze chiffres avant la virgule au plus. Une saisie illisible rend
+ * `NaN` — que le juge du module refuse sous ses mots, à sa place dans l'ordre —, jamais zéro ; une saisie vide ne vaut zéro que
+ * si l'appelant le dit (la TVA d'attente), jamais pour un montant ni pour la cible d'une provision (« 0 » s'écrit).
  */
 export function centimesDeLaSaisie(texte: string, videVautZero: boolean): number {
-  const t = texte.replace(/[\s\u00a0\u202f€]/g, '').replace(',', '.')
-  if (t === '') return videVautZero ? 0 : Number.NaN
-  const m = /^(\d{1,12})(?:\.(\d{1,2}))?$/.exec(t)
-  if (!m) return Number.NaN
-  const centimes = Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0'))
-  return Number.isSafeInteger(centimes) ? centimes : Number.NaN
+  const lu = lireLesCentimes(texte, REGLES_D_UN_MONTANT_D_INVENTAIRE)
+  if (lu.etat === 'vide') return videVautZero ? 0 : Number.NaN
+  if (lu.etat === 'refusee' || lu.centimes >= 1e14) return Number.NaN
+  return lu.centimes
 }
+
+/** La règle des champs de montant de l'inventaire et des régularisations reprises : positifs, au centime. */
+export const REGLES_D_UN_MONTANT_D_INVENTAIRE = MONTANT_POSITIF
 
 /** Des centimes tels qu'une saisie les relit (« 1200,50 »), pour remplir un formulaire d'une version retenue. */
 export function texteDesCentimes(centimes: number): string {

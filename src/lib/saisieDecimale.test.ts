@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ENTIER_POSITIF, MONTANT_POSITIF, MONTANT_SIGNE, PRIX_SIGNE, TAUX_AU_CENTIEME, TAUX_DE_TVA, TAUX_SIGNE, lireLaSaisie, nombreEnSaisie, nombreAffichable, nombreSaisi,
+  ENTIER_POSITIF, lireLesCentimes, MONTANT_POSITIF, MONTANT_SIGNE, PRIX_SIGNE, TAUX_AU_CENTIEME, TAUX_DE_TVA, TAUX_SIGNE, lireLaSaisie, nombreEnSaisie, nombreAffichable, nombreSaisi,
   refusDesSaisies,
 } from './saisieDecimale'
 
@@ -115,5 +115,20 @@ describe('refusDesSaisies, nombreSaisi, nombreAffichable', () => {
     expect(nombreAffichable('45,90', MONTANT_SIGNE)).toBe(45.9)
     expect(nombreAffichable('abc', MONTANT_SIGNE)).toBeNull()
     expect(nombreAffichable('', MONTANT_SIGNE)).toBeNull()
+  })
+})
+
+describe('lireLesCentimes — un montant saisi compté en centimes exacts, sur sa forme écrite', () => {
+  it('compte « 1 234,56 », « 0,07 », « -12,3 » sans flottant multiplié ; le vide et le refus restent dits', () => {
+    const c = (texte: string, regles = MONTANT_SIGNE) => {
+      const l = lireLesCentimes(texte, regles)
+      return l.etat === 'lu' ? l.centimes : l.etat
+    }
+    expect([c('1 234,56'), c('0,07'), c('-12,3'), c('600'), c('1 234,56 €')]).toEqual([123_456, 7, -1230, 60_000, 123_456])
+    // 0,29 × 100 vaut 28,999999999999996 en flottant : la forme écrite, elle, compte 29.
+    expect(c('0,29')).toBe(29)
+    expect([c(''), c('12,345'), c('-5', MONTANT_POSITIF), c('12 50')]).toEqual(['vide', 'refusee', 'refusee', 'refusee'])
+    expect(c('99 999 999 999 999 999')).toBe('refusee')
+    expect(() => lireLesCentimes('1', PRIX_SIGNE)).toThrow()
   })
 })
