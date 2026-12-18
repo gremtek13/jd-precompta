@@ -60810,3 +60810,26 @@ Quatre agents, sans migration, réunis en une demande de fusion.
   n'était pas parcourue et l'écran disait « Aucune 2035 à préparer ». `exercicesNonClassesSansLeur2035` rend ces exercices,
   la phrase prend une forme `aucune_2035`, la carte remplace l'état vide ; aucune 2035 inventée, la validation inchangée,
   un relevé lu en partie sans nombre.
+
+### 18/12/2026 — SIXIÈME VAGUE : LA RÉPÉTITION À 327, LE DÉROULÉ REJOUÉ, LE PARCOURS DU PRATICIEN AU TÉLÉPHONE, L'OUVERTURE D'UN FICHIER SOUS SAFARI IOS
+
+Cinq agents, sans migration.
+
+- **La répétition d'une année sur une copie à 327** (rien au dépôt) : quatre passes (`enBase.mts` graines 20251 et 7, la passe
+  `--sortie-validee` sous une horloge au 20/01/2027, `assujettiEnBase.mts`), 0 refus inattendu ; les essais de 325 à 327, 70
+  étapes justes. Observé : le second import d'un même mois se dit « convention inconnue » depuis la 327 (le coût annoncé) ;
+  la 325 n'est jamais la première garde à tirer sur ce dossier. Non rejoués : `rls.sql`, socle, inventaire, le stockage.
+- **Le déroulé de la démonstration rejoué au banc** (56 étapes du cabinet, 21 et 20 du praticien) : tous les chiffres tiennent.
+  `DEROULE.md` dit les deux avis neufs de la Clôture de 2026 (l'échéance d'emprunt, « 9 mouvements… pas encore classés ») et
+  le badge « Justificatif à ranger » d'une note approuvée ; le banc attend « 378,80 ». DEMO-ENVOIS-Q1 posée.
+- **Le parcours du praticien à 390 px** (`outils/captures/parcoursDuPraticien.mjs`, 0 faute) : le message de « Ma caisse »
+  revient à la vue après « Enregistrer » ; le refus de connexion en `role="alert"` ; « Mon analyse » sans factures ni devis
+  pour un accès sans « Ventes ». Puis cinq retouches : le jour d'une recette prérempli au jour de Paris et l'accès à la
+  saisie au-dessus du tableau ; le lien `otpauth://` rendu par Supabase à côté de « Copier la clé » ; l'état `en_cours` du
+  mois courant dans « Mon année », jamais compté (totaux identiques, prouvé) ; « Ma trésorerie » sans « tes clients » sans
+  « Ventes » ; des textes. PRAT-OFX-Q1 posée (un OFX que le praticien ne peut envoyer nulle part : une migration).
+- **L'ouverture d'un fichier** (`lib/apercu.ts`) : `window.open` venait après la signature du lien, hors du geste, ce que
+  Safari iOS bloque. L'onglet s'ouvre vide dans le geste (le chemin jugé avant, aucun onglet pour un chemin refusé), `opener`
+  coupé aussitôt, l'adresse posée par `location.replace`, l'onglet refermé sur un refus. `FacturesTab.ouvrirLOriginal`, seul
+  appelant qui lit d'abord, réserve l'onglet avant sa lecture. Cinq mutations au rouge. NON prouvé : aucun Safari ici,
+  l'essai est au cabinet sur son iPhone. Connu : pour un pack ZIP sur ordinateur, l'onglet du téléchargement peut rester vide.
