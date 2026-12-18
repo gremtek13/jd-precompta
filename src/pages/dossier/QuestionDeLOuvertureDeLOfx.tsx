@@ -1,4 +1,6 @@
+import ChampNombre from '../../components/ChampNombre'
 import { formatDate } from '../../lib/format'
+import { MONTANT_SIGNE } from '../../lib/saisieDecimale'
 import type { ReponseDeLOuverture } from '../../lib/controleDeLOfxParLEnchainement'
 
 // LE SOLDE D'OUVERTURE D'UN RELEVÉ OFX, DEMANDÉ À L'IMPORT (OFX-COUV-Q1, recommandation (A), pas encore tranchée ;
@@ -34,7 +36,7 @@ export function QuestionDeLOuvertureDeLOfx({ jour, raison, reponse, onRepondre }
       {reponse?.choix === 'saisi' && (
         <div className="field">
           <label htmlFor="ouverture-de-l-ofx-montant">Solde au matin du {formatDate(jour)}, en euros</label>
-          <input id="ouverture-de-l-ofx-montant" inputMode="decimal" autoComplete="off" value={saisi}
+          <ChampNombre id="ouverture-de-l-ofx-montant" regles={MONTANT_SIGNE} value={saisi}
             onChange={(e) => onRepondre({ choix: 'saisi', texte: e.target.value })} />
         </div>
       )}
