@@ -422,7 +422,7 @@ export const MODULE_DU_POINT_HORS_DE_SON_ONGLET: Readonly<Record<string, Module>
 }
 
 // LE PARAMÉTRAGE D'UN DOSSIER NEUF (relecture du 12/12/2026 : les premières minutes d'un dossier réel). Trois réglages qu'un
-// dossier qui commence n'a souvent pas, et que la Vue d'ensemble taisait : le début d'activité de l'onglet Cotisations (sans lui,
+// dossier qui commence n'a souvent pas, et que la Vue d'ensemble taisait : le début d'activité du volet social de Clôture (sans lui,
 // l'estimation des cotisations se tait), la première année tenue (non dite, l'exercice précédent se réclame en entier), et le compte
 // bancaire (aucun : le premier relevé importé crée le principal). Trois attentions du cadre « Paramétrage à compléter », jamais
 // bloquantes ; chacune mène à l'onglet où elle se règle. Elles ne parlent que de ce qui a été LU : une lecture partielle, refusée,
@@ -442,8 +442,11 @@ export function pointsDuParametrageDUnDossierNeuf(dossierId: string, p: Parametr
     && p.parametresDesCotisations.etat === 'lus' ? p.parametresDesCotisations : null
   const points: PointATraiter[] = [
     {
-      id: 'debut-d-activite-non-dit', label: 'Début d’activité non dit — sans lui, l’estimation des cotisations se tait',
-      action: 'Dire le début d’activité', nb: debutLu !== null && debutLu.debutActivite === null ? 1 : 0, cible: 'cotisations',
+      // Il se dit dans la carte des paramètres des cotisations, que seul le volet social de Clôture monte, pour un exercice qui a sa
+      // 2035 : le point menait à l'onglet Cotisations, qui ne la porte pas (relecture du dossier neuf, 18/12/2026 ; COT-DEBUT-Q1).
+      id: 'debut-d-activite-non-dit',
+      label: 'Début d’activité non dit — sans lui, l’estimation des cotisations se tait ; il se dit dans Clôture, au volet social, dès qu’un exercice a sa 2035',
+      action: 'Dire le début d’activité', nb: debutLu !== null && debutLu.debutActivite === null ? 1 : 0, cible: 'cloture',
       severite: 'attention', sansNombre: true,
     },
     {

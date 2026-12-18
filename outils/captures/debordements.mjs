@@ -3382,7 +3382,14 @@ export const VISITES_CABINET_NEUF = [
     await page.locator(AVIS_DU_MODULE('facture_electronique')).waitFor()
   }),
   ongletNeuf('pieces', async (page) => { await page.getByText(/^Aucune pièce( pour cet exercice)? : déposez des justificatifs/).waitFor() }),
-  ongletNeuf('banque', async (page) => { await page.locator(AVIS_DU_MODULE('connexion_bancaire')).waitFor() }),
+  // Le dossier neuf, sans relevé (relecture du 18/12/2026) : « Aucun écart » en une phrase plutôt que trois zéros, et la liste vide
+  // qui renvoie à l'import du premier relevé, jamais « dans ce filtre ».
+  ongletNeuf('banque', async (page) => {
+    await page.locator(AVIS_DU_MODULE('connexion_bancaire')).waitFor()
+    await page.getByText(/^Aucun écart : aucun mouvement à rapprocher/).waitFor()
+    await page.getByText(/^Aucun mouvement bancaire dans le dossier\s*: importez le premier relevé/).waitFor()
+    if ((await page.getByText('Aucun mouvement bancaire dans ce filtre.').count()) > 0) throw new Error('Banque : « dans ce filtre » d’un dossier sans relevé')
+  }),
   ongletNeuf('ecritures', async (page) => { await page.locator(AVIS_DU_MODULE('tenue')).waitFor() }),
   ongletNeuf('tva', async (page) => { await page.getByRole('heading', { name: 'Statut de TVA' }).waitFor() }),
   ongletNeuf('informations', async (page) => {
@@ -3393,7 +3400,7 @@ export const VISITES_CABINET_NEUF = [
   }),
   // L'adresse directe d'un onglet fermé : l'avis de son module, à la place de l'onglet.
   ongletNeuf('factures', async (page) => {
-    await page.locator(AVIS_DU_MODULE('facturation')).getByText(/L’onglet « Factures émises » appartient au module « Facturation »/).waitFor()
+    await page.locator(AVIS_DU_MODULE('facturation')).getByText(/L’onglet «\s*Factures émises\s*» appartient au module «\s*Facturation\s*»/).waitFor()
   }),
   {
     nom: 'cabinet-neuf/tableau-de-bord-un-dossier', chemin: '#/dossiers', sansAssistant: true,

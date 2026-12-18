@@ -3544,8 +3544,22 @@ function gabaritDe(table: string): Ligne {
     k, typeof v === 'boolean' ? false : ['created_at', 'updated_at', 'cree_le', 'modifiee_le'].includes(k) ? maintenant : null,
   ]))
 }
+// Ce que la base pose d'elle-même sur un dossier neuf (« Nouveau dossier ») : ses valeurs par défaut (migrations `regime_tva_du_dossier`,
+// `modele_comptable_du_dossier`) et ce que ses déclencheurs remplissent quand c'est nul — le cabinet de l'appelant (`cabinet_id`) et le
+// code e-mail (`generate_code_email`, ici le nom en tirets et le début de l'identifiant). Sans eux, le dossier créé au banc n'avait aucun
+// cabinet : `admin_du_dossier` le fermait au chef, et le parcours d'un dossier neuf s'arrêtait à sa création (relecture du 18/12/2026).
+function defautsDUnDossierNeuf(id: string, valeurs: Ligne): Ligne {
+  const base = String(valeurs.nom ?? 'dossier').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'dossier'
+  return {
+    cabinet_id: 'cab1', code_email: `${base}-${id.slice(0, 6)}`, mode_comptable: 'tresorerie', compte_notes_de_frais: '455000',
+    tva_periodicite: 'trimestrielle', tva_sur_debits: false, numero_tva_attribue: false, ventes_par_les_factures: false, archive: false,
+  }
+}
 function ligneNeuve(table: string, valeurs: Ligne): Ligne {
-  return { ...gabaritDe(table), id: idDuBanc(), ...valeurs }
+  const id = idDuBanc()
+  const defauts = table === 'dossiers' ? defautsDUnDossierNeuf(id, valeurs) : {}
+  return { ...gabaritDe(table), id, ...defauts, ...Object.fromEntries(Object.entries(valeurs).filter(([k, v]) => !(k in defauts) || v != null)) }
 }
 type OperationDuBanc = { genre: 'insert' | 'update' | 'upsert' | 'delete'; valeurs: unknown; options?: Ligne }
 // L'écriture, appliquée à la table (pas à la copie que `lignesDuBanc` décore : les deux ont le même ordre et la même longueur,
@@ -5059,6 +5073,22 @@ export const supabase = {
           return Promise.resolve({ data: null, error: { name: 'FunctionsHttpError', message: 'Edge Function returned a non-2xx status code', context: reponse } })
         }
         if (client) return Promise.resolve({ data: { ok: true, compte: 'existant' }, error: null })
+      }
+      // L'accès d'un client neuf (`create-client-access`, relecture du dossier neuf, 18/12/2026), sous le seul levier `banc-ecritures` :
+      // la fonction crée le compte et l'accès sans aucune case (toutes fausses par défaut en base), et rend `compte: "cree"` ; l'écran
+      // relit la liste, puis coche « Dossier » d'un dirigeant par `changer_droits_acces`. Une adresse déjà là reste une maquette.
+      if (nom === 'create-client-access' && ecrituresTenues()) {
+        const corps = options?.body ?? {}
+        const adresse = String(corps.email ?? '').toLowerCase()
+        if (adresse !== '' && !(TABLES.memberships ?? []).some((m) => String(m.email ?? '').toLowerCase() === adresse)) {
+          TABLES.memberships = [...(TABLES.memberships ?? []), {
+            id: idDuBanc(), user_id: idDuBanc(), dossier_id: corps.dossierId ?? null, role: 'client', email: adresse,
+            droit_ventes: false, droit_banque: false, droit_caisse: false, droit_comptes: false, droit_achats: false, droit_frais: false,
+            droit_documents: false, droit_dossier: false, created_at: new Date().toISOString(),
+          }]
+          JOURNAL_DES_ECRITURES.push({ genre: `invoke ${nom}`, table: 'memberships', lignes: 1, filtresNonTenus: [] })
+          return Promise.resolve({ data: { ok: true, compte: 'cree' }, error: null })
+        }
       }
       // La lecture fictive d'une pièce déposée (voir `lectureFictiveDuBanc`), sous le seul levier `banc-ecritures`.
       if (nom === 'extract-piece' && ecrituresTenues()) {

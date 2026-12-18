@@ -632,6 +632,15 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
               : `D'après les ${projection.moisEcoules.toFixed(1).replace('.', ',')} mois écoulés cette année, `
                 + 'ramenés à 12 mois — une règle simple, pas une prévision fine.'}
           </p>
+          {/* Rien de l'année n'est encore compté — ni recette, ni cotisation : quatre « 0,00 € », dont un chiffre d'affaires et des
+              cotisations PROJETÉS, se lisaient comme une estimation d'un dossier où rien n'est encore entré (relecture du dossier
+              neuf, 18/12/2026). Le zéro reste vrai et reste affiché ; la phrase dit d'où viendront les chiffres. */}
+          {projection.ca === 0 && projection.cotis === 0 && (
+            <p className="muted" data-projection-vide>
+              Aucune recette ni aucune cotisation de {projection.annee} n’est encore comptée dans le dossier : la projection se remplira
+              avec les recettes du relevé importé (onglet Banque), les pièces de vente validées et les échéances de l’onglet Cotisations.
+            </p>
+          )}
           <div style={{ display: 'flex', gap: 32, flexWrap: 'wrap' }}>
             <div>
               {/* En engagement, la facture fait le chiffre d'affaires, encaissée ou non : « encaissé » y
@@ -795,9 +804,9 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
             </div>
           </div>
           <p className="muted" style={{ marginTop: -8 }}>
-            "Bénéfice déclaré" : uniquement le chiffre déjà officiellement déclaré sur une 2035 réelle —
-            jamais calculé par l'appli, à saisir à la main pour l'instant (le préremplissage automatique
-            n'est pas encore fiable sur ce champ, voir le diagnostic ci-dessus).
+            « Bénéfice déclaré » : uniquement le chiffre déjà officiellement déclaré sur une 2035 réelle —
+            jamais calculé par l'application, à saisir à la main pour l'instant (le préremplissage depuis une ancienne
+            2035 n'est pas encore fiable sur ce champ : son diagnostic paraît sous l'import, après la lecture du PDF).
           </p>
           {error && <p className="error-text">{error}</p>}
           <button className="btn btn-primary btn-sm" type="submit" disabled={saving}>
