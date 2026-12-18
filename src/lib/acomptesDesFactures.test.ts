@@ -1,3 +1,4 @@
+import { montantsAuFormatDeLApplication as auFormat } from './montantsDesRefus'
 import { describe, expect, it } from 'vitest'
 import { REFUS_ACOMPTE, enTaux } from './acompteDevis'
 import {
@@ -161,7 +162,7 @@ describe('l’avoir', () => {
 
   it('un acompte se crédite en entier et en une fois', () => {
     const a = acompteDeLaFacture(lus(), 'fa1')
-    expect(refusDeLAvoir(ORIGINE, a, '2026-11-04', [{ ...toutes[0], prix_unitaire_ht: 100 }], 0, null)).toBe(refusAvoirPartielDAcompte('F2026-0010', 360))
+    expect(refusDeLAvoir(ORIGINE, a, '2026-11-04', [{ ...toutes[0], prix_unitaire_ht: 100 }], 0, null)).toBe(auFormat(refusAvoirPartielDAcompte('F2026-0010', 360)))
     expect(refusDeLAvoir(ORIGINE, a, '2026-11-04', toutes, 0, null)).toBeNull()
   })
 

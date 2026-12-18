@@ -1,3 +1,4 @@
+import { montantsAuFormatDeLApplication } from './montantsDesRefus'
 import { AUCUNE_PIECE_CITEE } from './facturesSources'
 import { describe, expect, it } from 'vitest'
 import type { AccesDuDossier } from './auteursVentes'
@@ -75,6 +76,11 @@ function gestes(s: SourcesDesGestes, id: string, annees: readonly number[] = [],
 
 function refus(liste: readonly { cle: string; modele: string }[], cle: string, ...valeurs: string[]): string {
   return remplirModele((liste.find((r) => r.cle === cle) as { modele: string }).modele, valeurs)
+}
+
+// Le refus tel que l'écran le montre : les mots de la base, ses montants au format de l'application (`montantsDesRefus.ts`).
+function refusALEcran(liste: readonly { cle: string; modele: string }[], cle: string, ...valeurs: string[]): string {
+  return montantsAuFormatDeLApplication(refus(liste, cle, ...valeurs))
 }
 
 describe('gestesDuCredit : la retenue de VF5a1 — rien ne s’offre sans des ventes lues en entier', () => {
@@ -219,7 +225,7 @@ describe('un crédit RÉSERVÉ : classer par ses encaissements', () => {
     const g = gestes(s, 'm1')
     if (g.etat !== 'reserve') throw new Error(g.etat)
     expect(g.ensemble).toBe(`Ses encaissements font ${fm(600)} pour un crédit de ${fm(500)} : l’écart, ${fm(100)}, dépasse ce que des frais bancaires expliquent.`)
-    expect(g.classement.refus).toBe(refus(REFUS_CLASSEMENT, 'credit_ecart', '600,00', '500,00'))
+    expect(g.classement.refus).toBe(refusALEcran(REFUS_CLASSEMENT, 'credit_ecart', '600,00', '500,00'))
     expect(g.complement).toBeNull()
   })
 
@@ -235,7 +241,7 @@ describe('un crédit RÉSERVÉ : classer par ses encaissements', () => {
       `Ses encaissements font ${fm(600)} pour un crédit de ${fm(900)} : il reste ${fm(300)} à rattacher ou à enregistrer pour `
       + 'faire le crédit, et son classement attend qu’il soit fait.',
     )
-    expect(g.classement.refus).toBe(refus(REFUS_CLASSEMENT, 'credit_non_fait', '600,00', '900,00'))
+    expect(g.classement.refus).toBe(refusALEcran(REFUS_CLASSEMENT, 'credit_non_fait', '600,00', '900,00'))
     expect(g.complement?.manqueCentimes).toBe(30000)
     expect(g.complement?.rattachables.map((e) => [e.id, e.refus])).toEqual([['e3', null]])
     // L'état d'après : le chèque fait le crédit, qui reste à classer.
@@ -386,7 +392,7 @@ describe('un crédit LIBRE : rattacher un encaissement, ou enregistrer celui d�
     if (g.etat !== 'libre') throw new Error(g.etat)
     const par = new Map(g.complement.rattachables.map((e) => [e.id, e]))
     expect(par.get('e3')?.refus).toBeNull()
-    expect(par.get('e5')?.refus).toBe(refus(REFUS_RATTACHEMENT, 'mouvement_depasse', '300,00', '310,00'))
+    expect(par.get('e5')?.refus).toBe(refusALEcran(REFUS_RATTACHEMENT, 'mouvement_depasse', '300,00', '310,00'))
     expect(par.get('e4')?.refus).toBeNull()
     expect(par.get('e4')?.confirmation).toContain(`Il restera ${fm(180)} pour faire le crédit : son classement attendra qu’il soit fait.`)
     expect(par.get('e4')?.confirmation).toContain(`— Facture F2026-0014 (SARL Horizon) — carte bancaire du 02/03/2026 : ${fm(120)}`)
@@ -425,7 +431,7 @@ describe('un crédit LIBRE : rattacher un encaissement, ou enregistrer celui d�
     if (g.etat !== 'libre') throw new Error(g.etat)
     const par = new Map(g.complement.rattachables.map((e) => [e.id, e]))
     // e3 (300 €) : le crédit justifierait 400 € — au-delà des frais, la base refuse.
-    expect(par.get('e3')?.refus).toBe(refus(REFUS_RATTACHEMENT, 'mouvement_depasse', '300,00', '400,00'))
+    expect(par.get('e3')?.refus).toBe(refusALEcran(REFUS_RATTACHEMENT, 'mouvement_depasse', '300,00', '400,00'))
     // e4 (120 €) : admis ; le classement compterait aussi les 100 € de la facture d'avant (le virement mixte, VF5h) — sans
     // l'exemplaire de cette facture, il les refuse d'abord, et l'état d'après le dit sous ses mots.
     expect(par.get('e4')?.refus).toBeNull()

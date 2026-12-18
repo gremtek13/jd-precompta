@@ -9,6 +9,9 @@ import {
   type DifferenceDOperation, type EtatDeLaDeclaration, type SaisieDeclaration,
 } from './declarationsEreporting'
 import { ajouterJours, formatDate, formatMoney } from './format'
+// Un refus du contenu peut porter un montant écrit à la manière de la base (« 1234,50 € », `achat_avec_tva`) : à l'écran, au
+// format de l'application.
+import { montantsOuRien } from './montantsDesRefus'
 import { ligneCsvPourTableur, nombreCsv, type CelluleCsv } from './csvPourTableur'
 import {
   calendrierEreporting, DEBUT_EREPORTING_PME, libelleFrequence, obligationsEreporting, periodeDe,
@@ -236,9 +239,9 @@ export function resumeDeLaLigne(
   if (calcul.etat === 'incomplete') {
     const premier = calcul.refus.find((r) => !['regime_a_confirmer', 'regime_a_reconfirmer', 'rien_a_declarer'].includes(r.cle)) ?? calcul.refus[0]
     if (cles.some((c) => REFUS_QUI_FONT_VERIFIER.includes(c))) {
-      return { code: 'a_verifier', libelle: 'À vérifier', ton: 'attention', detail: premier?.message ?? null }
+      return { code: 'a_verifier', libelle: 'À vérifier', ton: 'attention', detail: montantsOuRien(premier?.message ?? null) }
     }
-    return { code: 'a_completer', libelle: 'À compléter', ton: 'attention', detail: premier?.message ?? null }
+    return { code: 'a_completer', libelle: 'À compléter', ton: 'attention', detail: montantsOuRien(premier?.message ?? null) }
   }
   if (calcul.etat === 'rien_a_declarer') {
     return { code: 'rien_a_declarer', libelle: 'Rien à déclarer', ton: 'neutre', detail: calcul.refus.find((r) => r.cle === 'rien_a_declarer')?.message ?? null }

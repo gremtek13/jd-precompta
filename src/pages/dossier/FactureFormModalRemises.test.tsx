@@ -1,3 +1,5 @@
+// Les mots de la base, ses montants au format de l'écran (`montantsDesRefus.ts`).
+import { montantsAuFormatDeLApplication as auFormat } from '../../lib/montantsDesRefus'
 import { CABINET_DU_DOSSIER } from '../../test/mentionsFigees'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { SANS_ACOMPTE, acompteDeLaFacture, type AcompteDeLaFacture } from '../../lib/acomptesDesFactures'
@@ -124,7 +126,7 @@ describe('FactureFormModal — la remise d’une ligne, drapeau levé', () => {
     monter()
     fireEvent.change(remise(), { target: { value: '100' } })
     fireEvent.change(motif(), { target: { value: 'Erreur' } })
-    expect(document.querySelector('[data-refus="remise"]')?.textContent).toBe(MOTS_DES_REMISES.depasse(1, '100,00', '99,99'))
+    expect(document.querySelector('[data-refus="remise"]')?.textContent).toBe(auFormat(MOTS_DES_REMISES.depasse(1, '100,00', '99,99')))
     expect(valider().disabled).toBe(true)
   })
 
@@ -178,7 +180,7 @@ describe('FactureFormModal — la remise d’une ligne, drapeau levé', () => {
     fireEvent.change(remise(), { target: { value: '100' } })
     fireEvent.change(motif(), { target: { value: 'Erreur' } })
     fireEvent.change(screen.getByLabelText('Remise, ligne 2'), { target: { value: '1' } })
-    expect(premiere.querySelector('[data-refus-de-la-ligne="remise"]')?.textContent).toBe(MOTS_DES_REMISES.depasse(1, '100,00', '99,99'))
+    expect(premiere.querySelector('[data-refus-de-la-ligne="remise"]')?.textContent).toBe(auFormat(MOTS_DES_REMISES.depasse(1, '100,00', '99,99')))
     expect(seconde.querySelector('[data-refus-de-la-ligne="remise"]')?.textContent).toBe(MOTS_DES_REMISES.ensemble(2))
     expect(document.querySelector('[data-refus="remise"]')?.textContent).toBe(MOTS_DES_REMISES.ensemble(2))
   })

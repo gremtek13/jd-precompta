@@ -1,3 +1,4 @@
+import { montantsAuFormatDeLApplication } from './montantsDesRefus'
 import { AUCUNE_PIECE_CITEE } from './facturesSources'
 import { describe, expect, it } from 'vitest'
 import type { AccesDuDossier } from './auteursVentes'
@@ -68,6 +69,11 @@ function gestes(s: SourcesDuDebit, id: string, annees: readonly number[] = [], p
 
 function refus(liste: readonly { cle: string; modele: string }[], cle: string, ...valeurs: string[]): string {
   return remplirModele((liste.find((r) => r.cle === cle) as { modele: string }).modele, valeurs)
+}
+
+// Le refus tel que l'écran le montre : les mots de la base, ses montants au format de l'application (`montantsDesRefus.ts`).
+function refusALEcran(liste: readonly { cle: string; modele: string }[], cle: string, ...valeurs: string[]): string {
+  return montantsAuFormatDeLApplication(refus(liste, cle, ...valeurs))
 }
 
 const complementDe = (g: GestesDuDebit) => (g.etat === 'libre' || g.etat === 'reserve' ? g.complement : null)
@@ -247,7 +253,7 @@ describe('un débit LIBRE : contre-passer l’encaissement déclaré d’une fac
     }), 'd1')
     if (g.etat !== 'libre') throw new Error(g.etat)
     expect(g.complement.aContrePasser.map((e) => [e.id, e.apres])).toEqual([[
-      'e1', `Il ne pourra pas se classer par ses contre-passations : « ${refus(REFUS_CLASSEMENT, 'debit_depasse', '120,50', '120,00')} »`,
+      'e1', `Il ne pourra pas se classer par ses contre-passations : « ${refusALEcran(REFUS_CLASSEMENT, 'debit_depasse', '120,50', '120,00')} »`,
     ]])
   })
 
@@ -404,7 +410,7 @@ describe('un débit RÉSERVÉ : classer par ses contre-passations', () => {
       `Ses contre-passations font ${fm(120.5)} pour un débit de ${fm(120)} : elles le dépassent de ${fm(0.5)}. La base ne `
       + 'classe un débit que si ses contre-passations le font, ou qu’il les dépasse de quelques frais — jamais l’inverse.',
     )
-    expect(g.classement.refus).toBe(refus(REFUS_CLASSEMENT, 'debit_depasse', '120,50', '120,00'))
+    expect(g.classement.refus).toBe(refusALEcran(REFUS_CLASSEMENT, 'debit_depasse', '120,50', '120,00'))
     expect(g.complement).toBeNull()
   })
 
@@ -425,7 +431,7 @@ describe('un débit RÉSERVÉ : classer par ses contre-passations', () => {
       `Ses contre-passations font ${fm(600)} pour un débit de ${fm(900)} : il reste ${fm(300)} à rattacher ou à contre-passer `
       + 'pour faire le débit, et son classement attend qu’il soit fait.',
     )
-    expect(g.classement.refus).toBe(refus(REFUS_CLASSEMENT, 'debit_ecart', '600,00', '900,00'))
+    expect(g.classement.refus).toBe(refusALEcran(REFUS_CLASSEMENT, 'debit_ecart', '600,00', '900,00'))
     expect(g.complement?.manqueCentimes).toBe(30000)
     expect(g.complement?.rattachables.map((e) => e.id)).toEqual(['cp2'])
     expect(g.complement?.rattachables[0].confirmation).toContain('Ses contre-passations feront alors le débit : il restera à le classer par elles.')

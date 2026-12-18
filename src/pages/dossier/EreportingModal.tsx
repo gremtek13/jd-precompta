@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabase'
 import { aujourdHuiAParis, formatDate } from '../../lib/format'
 import { telechargerTexte } from '../../lib/fec'
 import { finDePhrase, messageErreur } from '../../lib/messageErreur'
+import { montantsAuFormatDeLApplication } from '../../lib/montantsDesRefus'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import type { DossierEreporting } from '../../lib/ereporting'
 import {
@@ -724,7 +725,7 @@ function DetailDeLaLigne({
           <ul>
             {refusAffiches.map((r, i) => {
               const sources = sourcesDuRefus(r, lu)
-              return <li key={`${r.cle}-${i}`}>{r.message}{sources && <> <span className="muted">({sources})</span></>}</li>
+              return <li key={`${r.cle}-${i}`}>{montantsAuFormatDeLApplication(r.message)}{sources && <> <span className="muted">({sources})</span></>}</li>
             })}
           </ul>
         </>

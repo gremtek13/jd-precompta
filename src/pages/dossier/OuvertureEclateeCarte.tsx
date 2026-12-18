@@ -2,6 +2,8 @@ import { useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { formatMoney } from '../../lib/format'
 import { messageErreur } from '../../lib/messageErreur'
+// Le module écrit ses montants comme la base (« 5000,00 € », `eurosDeLaBase`) : à l'écran, au format de l'application.
+import { montantsAuFormatDeLApplication, montantsOuRien } from '../../lib/montantsDesRefus'
 import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import {
   LIBELLE_ETAT_ECLATEMENT, argumentsDeLEclatement, confirmationDeLEclatement, eclatementAFaire, phraseDeLEclatement,
@@ -55,7 +57,7 @@ export default function OuvertureEclateeCarte({ dossierId, annee, carte, relectu
 
   async function agir() {
     if (aFaire === null || !gestePermis || typeof annee !== 'number' || ecritureEnCours.current) return
-    if (!window.confirm(confirmationDeLEclatement(aFaire, annee))) return
+    if (!window.confirm(montantsAuFormatDeLApplication(confirmationDeLEclatement(aFaire, annee)))) return
     // Posé AVANT le `try`, et avant tout `await` : un second clic du même rendu trouve le verrou.
     ecritureEnCours.current = true
     setEnCours(true)
@@ -102,7 +104,7 @@ export default function OuvertureEclateeCarte({ dossierId, annee, carte, relectu
         </p>
       ) : (
         <>
-          <p style={{ margin: '0 0 8px' }}>{phraseDeLEclatement(carte.eclatement, annee)}</p>
+          <p style={{ margin: '0 0 8px' }}>{montantsOuRien(phraseDeLEclatement(carte.eclatement, annee))}</p>
           {'lignes' in carte.eclatement && (
             <div className="table-scroll tableau-adaptable">
               <table className="table-empilable-etroite table-empilable-sans-jeu">

@@ -4,6 +4,7 @@ import BarreRecherche from '../../components/BarreRecherche'
 import { IconRevision } from '../../components/icons'
 import { correspondALaRecherche } from '../../lib/recherche'
 import { formatDate, formatMoney } from '../../lib/format'
+import { montantsAuFormatDeLApplication } from '../../lib/montantsDesRefus'
 import {
   apresLaValidation, argumentsDeJustifierSolde, decisionDeLaReprise, refusDeJustifierSolde, verifierCitation,
   type CompteEnRevision, type ContexteDeJustification, type DecisionComposee, type EtatDeLaCitation, type SourceCitee,
@@ -103,9 +104,11 @@ export default function FicheSolde(p: PropsFicheSolde) {
     compte: c.compte, soldeCentimes: c.soldeCentimes, etat, motif: motif === '' ? null : motif, portee, sources,
     preuveApplication: citerPreuve ? instantane : null, remplaceId: c.chaine.courante?.id ?? null, repriseDe,
   })
-  const refus = BOUTONS.map((b) => ({
-    ...b, refus: refusDeJustifierSolde(argumentsDeJustifierSolde(p.dossierId, p.annee, composer(b.etat)), p.contexte),
-  }))
+  // Les mots de la base, ses soldes écrits à sa manière (« est de 5000,00 € au débit ») : à l'écran, au format de l'application.
+  const refus = BOUTONS.map((b) => {
+    const r = refusDeJustifierSolde(argumentsDeJustifierSolde(p.dossierId, p.annee, composer(b.etat)), p.contexte)
+    return { ...b, refus: r && { ...r, message: montantsAuFormatDeLApplication(r.message) } }
+  })
   // Un même refus pour plusieurs boutons se dit une fois, avec les boutons qu'il retient.
   const refusDits = [...new Set(refus.flatMap((r) => (r.refus ? [r.refus.message] : [])))].map((message) => ({
     message, boutons: refus.filter((r) => r.refus?.message === message).map((r) => `« ${r.libelle} »`),

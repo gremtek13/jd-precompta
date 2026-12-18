@@ -1,3 +1,4 @@
+import { formatMoney } from '../../lib/format'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ContexteDossier } from '../../test/exercicesValides'
@@ -185,7 +186,8 @@ describe('Écrire : la fonction seule, sur un clic confirmé, sous un verrou rel
     fireEvent.click(bouton)
     await waitFor(() => expect(faux.rpcs).toHaveLength(1))
     const message = String(confirmation.mock.calls[0][0])
-    expect(message).toContain('512200 : 250,00 €')
+    // Le montant au format de l'écran (`montantsDesRefus.ts`), plus celui que le module écrit à la manière de la base.
+    expect(message).toContain(`512200 : ${formatMoney(250)}`)
     expect(message).toContain('face au 512000')
     expect(faux.rpcs[0]).toEqual({ nom: 'ecrire_ouverture_eclatee', args: {
       p_dossier_id: D, p_annee: 2026, p_ecritures: [

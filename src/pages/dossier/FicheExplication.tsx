@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { EntetePanneau } from '../../components/PanneauDroit'
 import { IconRevision } from '../../components/icons'
 import { formatDate, formatMoney } from '../../lib/format'
+import { montantsAuFormatDeLApplication } from '../../lib/montantsDesRefus'
 import {
   LIBELLE_DE_LA_SOURCE, LONGUEUR_MAX_EXPLICATION, argumentsDExpliquerVariation, refusDExpliquerVariation,
   type ContexteDeLExplication, type LigneDeLaRevue,
@@ -55,7 +56,9 @@ export default function FicheExplication(p: PropsFicheExplication) {
   useEffect(() => { onModifiee(modifiee) }, [modifiee, onModifiee])
 
   const remplaceId = depart === null ? courante?.id ?? null : depart.id
-  const refus = refusDExpliquerVariation(argumentsDExpliquerVariation(p.dossierId, p.annee, l, texte, remplaceId), p.contexte)
+  // Les mots de la base, ses montants écrits à sa manière (« 5000,00 € ») : à l'écran, au format de l'application.
+  const refusDuModule = refusDExpliquerVariation(argumentsDExpliquerVariation(p.dossierId, p.annee, l, texte, remplaceId), p.contexte)
+  const refus = refusDuModule && { ...refusDuModule, message: montantsAuFormatDeLApplication(refusDuModule.message) }
   const libelle = courante ? 'Remplacer l’explication' : 'Expliquer'
   // L'exercice ne se révise pas (en cours, hors des bornes) : la phrase de la base — les refus 2 et 3 précèdent tout ce que la
   // saisie pourrait changer.

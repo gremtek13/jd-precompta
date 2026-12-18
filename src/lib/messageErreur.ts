@@ -1,6 +1,7 @@
 import {
   COUPURE_AVANT_LA_REPONSE, estUneCoupureDuReseau, estUneErreurDePasserelle, MORCEAU_NON_CHARGE, PASSERELLE_AVANT_LA_REPONSE, remplacerLaCoupure,
 } from './coupureDuReseau'
+import { montantsAuFormatDeLApplication } from './montantsDesRefus'
 import { estUnMorceauPerime } from './morceauPerime'
 
 // Le pendant Postgrest de `invokeErreur.ts`, et il répare le même genre de panne : un vrai message
@@ -38,11 +39,21 @@ import { estUnMorceauPerime } from './morceauPerime'
 // « NetworkError when attempting to fetch resource. ») : il est remplacé par la phrase de `coupureDuReseau.ts`, qui dit l'issue
 // INCONNUE (la requête a pu aboutir), jamais « rien n'a été fait ». Un morceau de l'application qui n'a pas pu être chargé (un
 // écran, pdf-lib, exceljs…) a la sienne. Enchâssé dans un message composé, seul le fragment du moteur est remplacé.
+//
+// ET LES MONTANTS DE LA BASE AU FORMAT DE L'APPLICATION (18/12/2026). Un refus d'une fonction SQL écrit ses montants par
+// `replace(to_char(x, 'FM999999999990.00'), '.', ',')` — « 5000,00 € », sans séparateur de milliers — dans trente-huit
+// `raise exception` distincts de l'export (le registre des encaissements, la ventilation d'un mouvement, la cotisation
+// rapprochée, les règlements groupés, les devis et leurs acomptes, la caisse, la source de la vente, la validation…), que
+// messageErreur.test.ts balaye un à un. Tout refus de la base qui atteint un
+// écran passe par ici : c'est donc ici, un seul endroit, que ses montants prennent la forme de `formatMoney` (« 5 000,00 € »),
+// par `montantsAuFormatDeLApplication`, qui ne reconnaît que cette forme exacte et laisse tout autre texte à l'octet. Un écran
+// qui compare un refus à un texte (`receptionPlateforme`, le nom d'une contrainte) ne lit pas de montant ; les modules qui
+// redisent un refus avant le clic gardent le texte de la base, à l'octet, et passent par la même réécriture à l'affichage.
 export function messageErreur(erreur: unknown, repli = 'Une erreur est survenue.'): string {
   // Un `throw 'texte'` est rare mais légal, et son texte vaut mieux que n'importe quel repli.
   // Une erreur de passerelle (502 à 530) : jamais la page du relais ni « Bad Gateway », l'issue inconnue (COUP-Q1 (A)).
   if (estUneErreurDePasserelle(erreur)) return PASSERELLE_AVANT_LA_REPONSE
-  if (typeof erreur === 'string') return erreur.trim() ? remplacerLaCoupure(erreur) : repli
+  if (typeof erreur === 'string') return erreur.trim() ? montantsAuFormatDeLApplication(remplacerLaCoupure(erreur)) : repli
   if (erreur && typeof erreur === 'object') {
     const stockage = refusDuStockage(erreur)
     if (stockage) return stockage
@@ -50,7 +61,7 @@ export function messageErreur(erreur: unknown, repli = 'Une erreur est survenue.
     const message = (erreur as { message?: unknown }).message
     // Un message vide n'apprend rien et laisse l'écran sans explication : le repli, lui, en donne
     // au moins une. Même garde que dans `extraireErreurFonction`.
-    if (typeof message === 'string' && message.trim()) return remplacerLaCoupure(message)
+    if (typeof message === 'string' && message.trim()) return montantsAuFormatDeLApplication(remplacerLaCoupure(message))
   }
   return repli
 }

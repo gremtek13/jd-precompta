@@ -59,6 +59,7 @@ import type { EcrituresLibresDesExports } from './ecrituresLibresDesExports'
 import { LIBELLE_ETAT_SOURCE, type EtatsDesVentes, type SourceDeVenteEtat } from './ecrituresVentesFactureesEcran'
 import { MOYENS_ENCAISSEMENT } from './encaissementsFactures'
 import { anneeDe, formatDate, formatMoney } from './format'
+import { montantsAuFormatDeLApplication } from './montantsDesRefus'
 import { exerciceDesDates } from './pointsDeLaChecklist'
 import { accorder, formeDuGroupe } from './pluriel'
 import {
@@ -328,6 +329,16 @@ export function phraseDuFecSansChampsBnc(annee: number): string {
 // nombre, une fois pour tous : l'écran écrit « 1 pièce validée », jamais « pièce(s) ». Une condition (sans nombre) se lit seule.
 function accordeAvecSonNombre(p: PrealableDeValidation): PrealableDeValidation {
   return p.nb === null ? p : { ...p, message: formeDuGroupe(p.nb, p.message) }
+}
+
+// Un préalable dit avec les mots de la base porte ses montants à la manière de la base (« 5000,00 € », `to_char`) — l'éclatement de
+// l'ouverture, le paiement en espèces sans sa contrepartie, l'écart d'une écriture : l'écran les lit au format de l'application
+// (`montantsDesRefus.ts`), une fois pour tous, dans le message et le détail ; les fonctions qui redisent la base restent à l'octet.
+function montantsDuPrealable(p: PrealableDeValidation): PrealableDeValidation {
+  return {
+    ...p, message: montantsAuFormatDeLApplication(p.message),
+    ...(p.detail === undefined ? {} : { detail: montantsAuFormatDeLApplication(p.detail) }),
+  }
 }
 
 // Les lignes de la demande telles que la base les juge (`refusDesChampsBnc`) : leur écriture, le compte de leur ligne du
@@ -1637,7 +1648,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   }
 
   return {
-    prealables: prealables.map(accordeAvecSonNombre), numerotation, report, validable: !prealables.some((p) => p.bloquant),
+    prealables: prealables.map((p) => montantsDuPrealable(accordeAvecSonNombre(p))), numerotation, report, validable: !prealables.some((p) => p.bloquant),
     fecSansChampsBnc: d.modele.mode === 'tresorerie' && d.champsBnc.etat === 'non_exportes',
   }
 }
