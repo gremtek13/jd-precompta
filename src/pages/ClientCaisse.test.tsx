@@ -403,6 +403,28 @@ describe('les gestes', () => {
     expect(faux.lectures.filter((l) => l === 'caisse_du_client').length).toBe(lecturesAvant + 1)
   })
 
+  // Parcours du praticien à 390 px (18/12/2026) : l'issue s'écrit au-dessus du formulaire, hors de l'écran du téléphone ; elle se
+  // ramène à la vue une fois le geste fini, relecture comprise — jamais pendant, le tableau pouvant encore changer de hauteur.
+  it('ramène l’issue du geste à la vue, une fois la relecture revenue', async () => {
+    const defiler = vi.fn()
+    const avant = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = defiler
+    try {
+      await monter()
+      vi.spyOn(window, 'confirm').mockReturnValue(true)
+      remplir('recette', '2026-11-01', '25,50')
+      faux.retenirRpc = true
+      await act(async () => { fireEvent.click(bouton('Enregistrer')) })
+      expect(defiler).not.toHaveBeenCalled()
+      await act(async () => { for (const r of faux.rpcEnAttente.splice(0)) r() })
+      const issue = await screen.findByText(/^Enregistré : une recette du 01\/11\/2026/)
+      await waitFor(() => expect(defiler).toHaveBeenCalledWith({ block: 'nearest' }))
+      expect(defiler.mock.contexts.at(-1)).toBe(issue)
+    } finally {
+      Element.prototype.scrollIntoView = avant
+    }
+  })
+
   it('un montant recopié avec ses milliers, « 1 234,56 », part à 1234.56', async () => {
     await monter()
     vi.spyOn(window, 'confirm').mockReturnValue(true)

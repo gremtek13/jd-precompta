@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ClientAnalyse from './ClientAnalyse'
 import { DROITS_ILLISIBLES, MUET_ETAT, MUET_VENTES, RIEN_D_OUVERT, SOURCE_CHIFFRE_D_AFFAIRES } from '../lib/analyseClient'
-import { JOURNAL_MUET_DU_CLIENT, LIMITE_DU_JOURNAL_DU_CLIENT } from '../lib/journalDeLEspaceClient'
+import { JOURNAL_MUET_DU_CLIENT, LIMITE_DU_JOURNAL_DU_CLIENT, LIMITE_DU_JOURNAL_DU_CLIENT_SANS_VENTES } from '../lib/journalDeLEspaceClient'
 import { formatMoney } from '../lib/format'
 
 // « MON ANALYSE » (étape B9a) : rien avant le retour des lectures ; les cases relues à la base d'abord, et une section ne se
@@ -358,6 +358,9 @@ describe('« Mon analyse »', () => {
     expect(within(section).getAllByRole('listitem').map((l) => l.textContent))
       .toEqual(['Pièce déposée par toi, le 05/11/2026', 'Pièce déposée, le 04/11/2026', 'Précision sur une pièce par ton cabinet, le 03/11/2026'])
     expect(faux.demandes).not.toContain('emails_envoyes')
+    // Parcours du praticien à 390 px (18/12/2026) : sans « Ventes », la limite du journal ne parle ni de factures ni de devis.
+    expect(within(section).getByText(LIMITE_DU_JOURNAL_DU_CLIENT_SANS_VENTES)).toBeTruthy()
+    expect(within(section).queryByText(LIMITE_DU_JOURNAL_DU_CLIENT)).toBeNull()
   })
 
   // B6b, seconde partie (conception 61, § 6.6) : sous B6c, un accès sans « Dossier » ne lit plus que SES pièces et leurs

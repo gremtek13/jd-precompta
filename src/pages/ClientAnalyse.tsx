@@ -11,7 +11,7 @@ import {
 import { maBanqueOuverte } from '../lib/banqueClient'
 import { CAISSE_DU_CLIENT_EXPORTEE, maCaisseOuverte } from '../lib/caisseClient'
 import {
-  JOURNAL_MUET_DU_CLIENT, LIMITE_DU_JOURNAL_DU_CLIENT, ceQueTesCasesNeMontrentPas, debutDeLaFenetre, journalDuClient, phraseDuCompteDuClient,
+  JOURNAL_MUET_DU_CLIENT, ceQueTesCasesNeMontrentPas, limiteDuJournalDuClient, debutDeLaFenetre, journalDuClient, phraseDuCompteDuClient,
 } from '../lib/journalDeLEspaceClient'
 import { COUVERTURE_EXPORTEE } from '../lib/couvertureReleve'
 import { useDroitsAffiches } from '../context/OptionsDuCabinetContext'
@@ -103,7 +103,7 @@ function CeQuiABouge({ journal, soi, aujourdhui }: { journal: JournalDeLAnalyse;
         </>
       )}
       {horsCases && <p className="muted" style={{ fontSize: '0.85rem' }}>{horsCases}</p>}
-      <p className="muted" style={{ fontSize: '0.85rem' }}>{LIMITE_DU_JOURNAL_DU_CLIENT}</p>
+      <p className="muted" style={{ fontSize: '0.85rem' }}>{limiteDuJournalDuClient(journal.cases)}</p>
     </section>
   )
 }

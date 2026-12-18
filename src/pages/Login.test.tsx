@@ -186,7 +186,7 @@ describe('Login — la connexion', () => {
     faux.connexion = { data: { user: null, session: null }, error: new AuthApiError('Invalid login credentials', 400, 'invalid_credentials') }
     remplir()
     await act(async () => { fireEvent.submit(seConnecter()) })
-    expect(screen.getByText('Adresse e-mail ou mot de passe incorrect.')).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toBe('Adresse e-mail ou mot de passe incorrect.')
   })
 
   it('le service sans réponse : dit, jamais « incorrect »', async () => {

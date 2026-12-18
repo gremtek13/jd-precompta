@@ -7,6 +7,7 @@
 //   node outils/captures/debordements.mjs [largeur] …        # ce qui déborde, visite par visite (son en-tête)
 //   node outils/captures/gestes.mjs [largeur]                # les gestes qui ÉCRIVENT, joués et jugés à l'écran (son en-tête)
 //   node outils/captures/charge.mjs [largeur…]               # la charge à l'écran d'une année réelle, CPU ×4 (son en-tête)
+//   node outils/captures/parcoursDuPraticien.mjs             # le praticien du premier dossier réel, sur un iPhone émulé (son en-tête)
 //
 // Le faux Supabase (fauxSupabase.ts) ne fait rien d'une écriture, sauf sous le levier `banc-ecritures` (localStorage, que
 // gestes.mjs pose) : `insert`, `update`, `upsert` et `delete` s'appliquent alors aux lignes servies, le temps de la page, et

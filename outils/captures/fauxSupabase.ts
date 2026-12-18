@@ -93,6 +93,9 @@ const CLIENT_DU_DOSSIER_BASCULE = typeof localStorage === 'undefined' ? false : 
 // barre du bas du téléphone porte ses SEPT entrées, le cas le plus large (en base, « Ventes » suppose un dossier basculé : le banc
 // mesure la coque, il ne rejoue pas la garde) — et fixe la nature de ses recettes en espèces (c9, un produit).
 const CAISSE_DU_CLIENT_DU_BANC = typeof localStorage === 'undefined' ? false : localStorage.getItem('banc-client-caisse') === '1'
+// LE PRATICIEN DU PREMIER DOSSIER RÉEL (levier `banc-client-praticien`, 18/12/2026, posé avec `banc-client-caisse` par parcoursDuPraticien.mjs) :
+// le même accès, sans « Ventes » — un BNC de santé en trésorerie, exonéré, non basculé, n'a que « Dossier », « Banque » et « Caisse ».
+const PRATICIEN_DU_BANC = typeof localStorage === 'undefined' ? false : localStorage.getItem('banc-client-praticien') === '1'
 // « MES DOCUMENTS », « MES DEMANDES », « MES ACHATS », « MES NOTES DE FRAIS » ET « MES LETTRES DE MISSION » (lignes 47 et 51.5, étapes B3a, B5,
 // B8 et LM6) : une clé, posée par la passe `client-documents` de debordements.mjs, donne à l'accès du compte du banc au cabinet infirmier
 // (d1) les cases « Documents », « Achats » et « Notes de frais », sans « Ventes » ni « Banque » : dix entrées dans la navigation, le
@@ -2934,7 +2937,7 @@ const TABLES: Record<string, Ligne[]> = {
     { id: 'm1', user_id: 'u-claire', dossier_id: 'd1', role: 'client', email: 'claire.moreau@exemple.fr', droit_ventes: true, droit_banque: false, droit_caisse: false, droit_comptes: false, droit_achats: true, droit_frais: false, droit_documents: true, created_at: '2026-01-05T09:30:00Z' },
     { id: 'm2', user_id: 'u-secretariat', dossier_id: 'd1', role: 'client', email: 'secretariat.cabinet-moreau@exemple.fr', droit_ventes: false, droit_banque: false, droit_caisse: false, droit_comptes: false, created_at: '2026-02-10T09:30:00Z' },
     ...(CLIENT_DU_BANC && !CLIENT_DU_DOSSIER_BASCULE
-      ? [{ id: 'm-u1', user_id: 'u1', dossier_id: 'd1', role: 'client', email: 'client@exemple.fr', droit_ventes: CAISSE_DU_CLIENT_DU_BANC, droit_banque: CAISSE_DU_CLIENT_DU_BANC, droit_caisse: CAISSE_DU_CLIENT_DU_BANC, droit_comptes: false, droit_achats: CLIENT_DOCUMENTS_DU_BANC, droit_frais: CLIENT_DOCUMENTS_DU_BANC, droit_documents: CLIENT_DOCUMENTS_DU_BANC, created_at: '2026-01-05T09:00:00Z' }]
+      ? [{ id: 'm-u1', user_id: 'u1', dossier_id: 'd1', role: 'client', email: 'client@exemple.fr', droit_ventes: CAISSE_DU_CLIENT_DU_BANC && !PRATICIEN_DU_BANC, droit_banque: CAISSE_DU_CLIENT_DU_BANC, droit_caisse: CAISSE_DU_CLIENT_DU_BANC, droit_comptes: false, droit_achats: CLIENT_DOCUMENTS_DU_BANC, droit_frais: CLIENT_DOCUMENTS_DU_BANC, droit_documents: CLIENT_DOCUMENTS_DU_BANC, created_at: '2026-01-05T09:00:00Z' }]
       : []),
     ...(CLIENT_DU_BANC && CLIENT_DU_DOSSIER_BASCULE
       ? [{ id: 'm-u1-d12', user_id: 'u1', dossier_id: 'd12', role: 'client', email: 'client@exemple.fr', droit_ventes: true, droit_banque: true, droit_caisse: false, droit_comptes: false, created_at: '2026-01-05T09:00:00Z' }]
@@ -4478,6 +4481,12 @@ function requete(table: string) {
 }
 
 const session = { user: { id: 'u1', email: CLIENT_DU_BANC ? 'client@exemple.fr' : 'cabinet@exemple.fr' }, access_token: 'faux' }
+const SANS_SESSION_DU_BANC = typeof localStorage === 'undefined' ? false : localStorage.getItem('banc-sans-session') === '1'
+/** Le seul mot de passe que la connexion du banc accepte (levier `banc-sans-session`). */
+const MOT_DE_PASSE_DU_BANC = 'Banc-Praticien-2026!'
+const SESSION_DU_BANC = { ouverte: !SANS_SESSION_DU_BANC }
+const ABONNES_DE_LA_SESSION = new Set<(evenement: string, s: typeof session | null) => void>()
+const sessionOuverte = () => (SESSION_DU_BANC.ouverte ? session : null)
 
 // `couverture_du_releve` : les mois (au premier jour) où le relevé du dossier porte un mouvement ;
 // `droits_sur_le_dossier` : comme en base, le cabinet gère les ventes et la banque ; un client, selon les cases de son
@@ -5035,12 +5044,30 @@ export const supabase = {
         return Promise.resolve({ data: { id: 'f-banc-2' }, error: null })
       },
     },
-    getSession: () => Promise.resolve({ data: { session }, error: null }),
-    getUser: () => Promise.resolve({ data: { user: session.user }, error: null }),
-    onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+    // LA CONNEXION (levier `banc-sans-session`, 18/12/2026, parcoursDuPraticien.mjs) : sans session au départ, l'écran de connexion ;
+    // `signInWithPassword` accepte le seul mot de passe `MOT_DE_PASSE_DU_BANC` (un autre est refusé, comme le service le refuse) et
+    // annonce la session aux abonnés d'`onAuthStateChange`. Sans le levier, la session d'hier, toujours là.
+    getSession: () => Promise.resolve({ data: { session: sessionOuverte() }, error: null }),
+    getUser: () => Promise.resolve({ data: { user: sessionOuverte()?.user ?? null }, error: null }),
+    onAuthStateChange: (rappel: (evenement: string, s: typeof session | null) => void) => {
+      ABONNES_DE_LA_SESSION.add(rappel)
+      return { data: { subscription: { unsubscribe() { ABONNES_DE_LA_SESSION.delete(rappel) } } } }
+    },
+    signInWithPassword: (p: { email?: string; password?: string }) => {
+      REQUETES_PARTIES.push({ genre: 'auth', cible: 'signInWithPassword', valeurs: { email: p.email ?? null } })
+      if (p.password !== MOT_DE_PASSE_DU_BANC) {
+        return Promise.resolve({ data: { user: null, session: null }, error: { name: 'AuthApiError', code: 'invalid_credentials', status: 400, message: 'Invalid login credentials' } })
+      }
+      SESSION_DU_BANC.ouverte = true
+      for (const rappel of ABONNES_DE_LA_SESSION) rappel('SIGNED_IN', session)
+      return Promise.resolve({ data: { user: session.user, session }, error: null })
+    },
     signOut: () => Promise.resolve({ error: null }),
     // « Envoyer un lien de réinitialisation » (onglet Accès) : la demande est acceptée, et rien ne part vers personne.
-    resetPasswordForEmail: () => Promise.resolve({ data: {}, error: null }),
+    resetPasswordForEmail: (adresse: string) => {
+      REQUETES_PARTIES.push({ genre: 'auth', cible: 'resetPasswordForEmail', valeurs: { email: adresse } })
+      return Promise.resolve({ data: {}, error: null })
+    },
   },
   // « Vérifier l'empreinte » d'un exercice validé répond « intacte » ; la couverture du relevé et les droits de
   // l'appelant (espace client, étape P7), comme leurs fonctions en base ; tout autre appel, faux.
