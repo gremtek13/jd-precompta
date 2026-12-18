@@ -166,7 +166,7 @@ export function lignesDeLaRetraite(e: EstimationRetraite, formater: (centimes: n
 
 const TEXTE_DE_L_HYPOTHESE: Readonly<Record<HypotheseRetraite, string>> = {
   'carcdsf-reduction-du-forfait-supposee-demandee':
-    'CARCDSF : sous 85 % du plafond de la sécurité sociale, le forfait complémentaire est réduit ; la caisse ne l’accorde que sur demande, et l’estimation la suppose demandée.',
+    'CARCDSF : sous 85 % du plafond de la sécurité sociale en 2025, 65 % en 2026, le forfait complémentaire est réduit ; la caisse ne l’accorde que sur demande, et l’estimation la suppose demandée.',
   'carcdsf-exoneration-des-pcv-supposee-demandee':
     'CARCDSF : les faibles revenus sont exonérés des PCV ; la caisse ne l’accorde que sur demande, et l’estimation la suppose demandée.',
   'carmf-debut-d-activite-complementaire-suppose-du':

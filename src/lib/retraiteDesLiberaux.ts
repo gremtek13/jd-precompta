@@ -19,11 +19,14 @@
 // l'invalidité-décès à partir de l'année des 68 ans (« exonérations . âge ») : l'application ne sait pas l'âge, la
 // cotisation est comptée due et l'estimation le dit (`hypotheses`).
 //
-// LA RÉFÉRENCE EST LE MOTEUR DE L'URSSAF, `modele-ti` 0.1.0 (« profession libérale . cotisations caisse de retraite » et
+// LA RÉFÉRENCE EST LE MOTEUR DE L'URSSAF, `modele-ti` 1.0.0 depuis le 18/12/2026 (0.1.0 avant) (« profession libérale . cotisations caisse de retraite » et
 // ses règles, outils/cotisations/oracle.mjs retraite) : `retraiteDesLiberauxReference.ts` porte ses cas, et le test
 // exige l'égalité au centime. Les montants de la CARPIMKO pour 2026 ont en plus été relus sur son site (carpimko.com,
 // « selon mes revenus », le 10/11/2026 : 8,70 % entre 0,5 et 3 plafonds, soit 2 091 € et 12 544 € ; PCV 671 €, dont
-// 447 € par l'Assurance maladie, plus 0,40 % de l'assiette conventionnée ; invalidité-décès 1 022 €).
+// 447 € par l'Assurance maladie, plus 0,40 % de l'assiette conventionnée ; invalidité-décès 1 022 €), et relus le 18/12/2026
+// sur la même page, inchangés ; ceux de la CARCDSF pour 2026 le 18/12/2026 (carcdsf.fr, « Montant des cotisations » : la base
+// 8,73 % et 1,87 %, le plancher de 573 €, le forfait complémentaire de 3 210,60 €, les PCV du dentiste 1 663,60 € plus 0,725 %, et
+// autant par l'Assurance maladie, celles de la sage-femme 780 €, l'invalidité-décès 1 235 € et 384 €).
 //
 // CE SONT LES COTISATIONS DÉFINITIVES DE L'EXERCICE, CALCULÉES SUR SES REVENUS, comme le volet de l'Urssaf
 // (`voletSocialPamc.ts`) : pas l'échéancier de l'année, que la caisse appelle sur un revenu antérieur (la CARPIMKO
@@ -69,7 +72,7 @@
 // `dispenseDesDebuts`), elle suit ce que le cabinet a dit. L'exonération des cotisations de retraite 2025 d'un médecin en
 // cumul exerçant en zone d'intervention prioritaire (loi n° 2025-199, art. 6 ; RET2-Q2) : tant que sa case n'est pas en base,
 // les cotisations sont comptées dues ; la case en base (`exonerationEnZonePrioritaire`), l'estimation de 2025 d'un médecin en
-// cumul suit ce que le cabinet a dit. Deux gestes que la CARCDSF accorde SUR DEMANDE — la réduction du forfait complémentaire sous 85 % du
+// cumul suit ce que le cabinet a dit. Deux gestes que la CARCDSF accorde SUR DEMANDE — la réduction du forfait complémentaire sous 85 % (2025) ou 65 % (2026) du
 // plafond, l'exonération des PCV des faibles revenus — le moteur les suppose demandés ; l'estimation les suit et le dit
 // (`hypotheses`, RET-Q3).
 
@@ -144,6 +147,8 @@ interface Bareme {
     pcvForfait: number
   }
   carmf: {
+    /** « CARMF . retraite complémentaire », en dix-millièmes, jusqu'à 3,5 plafonds : 10,2 % en 2025, 11,8 % en 2026. */
+    complementaireTaux: number
     invaliditeDecesClasseA: number
     invaliditeDecesClasseC: number
     pcvForfait: number
@@ -152,6 +157,13 @@ interface Bareme {
   }
   carcdsf: {
     complementaireForfait: number
+    /** La part proportionnelle du complémentaire, en dix-millièmes, jusqu'à cinq plafonds. */
+    complementaireTaux: number
+    /**
+     * Son seuil, en pourcentage du plafond : la proportionnelle part de lui, et sous lui le forfait se réduit au rapport du
+     * revenu au seuil (accordée sur demande, supposée demandée). 85 % en 2025, 65 % en 2026.
+     */
+    complementaireSeuil: number
     invaliditeDecesDentiste: number
     invaliditeDecesSageFemme: number
     pcvForfaitDentiste: number
@@ -162,14 +174,24 @@ export const BAREMES_RETRAITE: Readonly<Record<number, Bareme>> = {
   2025: {
     smicHoraire: 11.88,
     carpimko: { complementaire: { forme: 'forfait', forfait: 2312, seuil: 25_246, borne: 237_179 }, invaliditeDeces: 1022, pcvForfait: 665 },
-    carmf: { invaliditeDecesClasseA: 623, invaliditeDecesClasseC: 999, pcvForfait: 5556, pcvTaux: 380 },
-    carcdsf: { complementaireForfait: 3178.8, invaliditeDecesDentiste: 1284.4, invaliditeDecesSageFemme: 380, pcvForfaitDentiste: 4946.28 },
+    carmf: { complementaireTaux: 1020, invaliditeDecesClasseA: 623, invaliditeDecesClasseC: 999, pcvForfait: 5556, pcvTaux: 380 },
+    carcdsf: { complementaireForfait: 3178.8, complementaireTaux: 1080, complementaireSeuil: 85, invaliditeDecesDentiste: 1284.4, invaliditeDecesSageFemme: 380, pcvForfaitDentiste: 4946.28 },
   },
   2026: {
     smicHoraire: 12.02,
     carpimko: { complementaire: { forme: 'proportionnelle' }, invaliditeDeces: 1022, pcvForfait: 671 },
-    carmf: { invaliditeDecesClasseA: 626, invaliditeDecesClasseC: 1010, pcvForfait: 5751, pcvTaux: 400 },
-    carcdsf: { complementaireForfait: 3210.6, invaliditeDecesDentiste: 1235, invaliditeDecesSageFemme: 384, pcvForfaitDentiste: 4990.8 },
+    // LE COMPLÉMENTAIRE DE 2026 (18/12/2026), mal recopié jusque-là des valeurs de 2025 — le moteur de référence d'alors,
+    // modele-ti 0.1.0, n'avait pas encore les siennes ; modele-ti 1.0.0 (publié le 18/12/2026) les porte :
+    //  - CARMF : 11,80 % jusqu'à 3,5 plafonds (10,20 % en 2025) — lettre du président de la CARMF, janvier 2026
+    //    (carmf.fr/doc/publications/lettrepresident/2026/01/lettre-president-web.pdf, tableau des taux 2026 et 2025, lu par
+    //    une recherche le 18/12/2026 : le site de la caisse ne répondait pas d'ici), et modele-ti 1.0.0 (« Taux 2026 »,
+    //    carmf.fr/page.php?page=chiffrescles/stats/2026/taux2026.htm).
+    //  - CARCDSF : 11,35 % des revenus compris entre 0,65 et 5 plafonds (31 239 € et 240 300 €), le forfait de 3 210,60 €
+    //    réduit sous 65 % du plafond (31 239 €) — carcdsf.fr, « Montant des cotisations », lu le 18/12/2026. modele-ti
+    //    1.0.0 porte le taux et le seuil de la proportionnelle, pas celui de la réduction, resté à 85 % : l'oracle le
+    //    corrige (outils/cotisations/oracle.mjs, « LA RÉDUCTION DU FORFAIT DE LA CARCDSF »).
+    carmf: { complementaireTaux: 1180, invaliditeDecesClasseA: 626, invaliditeDecesClasseC: 1010, pcvForfait: 5751, pcvTaux: 400 },
+    carcdsf: { complementaireForfait: 3210.6, complementaireTaux: 1135, complementaireSeuil: 65, invaliditeDecesDentiste: 1235, invaliditeDecesSageFemme: 384, pcvForfaitDentiste: 4990.8 },
   },
 }
 
@@ -181,11 +203,9 @@ const JOURS_SANS_PLANCHER = 90 // « durée d'activité cette année < 90 jour �
 const CARPIMKO_COMPLEMENTAIRE_2025 = 300 // 3 %
 const CARPIMKO_COMPLEMENTAIRE_2026 = 870 // 8,70 %
 const CARPIMKO_PCV_TAUX = 40 // 0,40 % de l'assiette de la prise en charge
-const CARMF_COMPLEMENTAIRE = 1020 // 10,2 % jusqu'à 3,5 plafonds
 const CARMF_INVALIDITE_B_FORFAIT = 434
 const CARMF_INVALIDITE_B_TAUX = 40 // 0,32 % + 0,08 %
 const CARMF_DEUX_ANS = 2 * JOURS_PAR_AN
-const CARCDSF_COMPLEMENTAIRE = 1080 // 10,80 % de 0,85 à 5 plafonds
 const CARCDSF_PCV_TAUX = 145 // 1,45 % jusqu'à cinq plafonds
 const CARCDSF_PCV_SEUIL_DENTISTE = 500 * 23 // 500 consultations à 23 € (« exonération PCV »)
 const CARCDSF_PCV_SEUIL_SAGE_FEMME = 3120
@@ -472,7 +492,7 @@ export function estimerRetraite(e: EntreeRetraite): ResultatRetraite {
     // en fin d'année < 2 ans » compare des jours à des années, mesuré le 10/11/2026), et l'application ne sait pas
     // l'âge : sans la case (RET-Q2), la cotisation est comptée DUE, et l'estimation le dit ; avec elle, ce que le
     // cabinet a dit (`DispenseDesDebuts`).
-    complementaire = aLEuro(fois(min(a, partDuPlafond(350)), taux(CARMF_COMPLEMENTAIRE)))
+    complementaire = aLEuro(fois(min(a, partDuPlafond(350)), taux(bareme.carmf.complementaireTaux)))
     const d = e.dispenseDesDebuts
     if (!d.tenue) {
       if (activite.joursAuTrenteEtUn < CARMF_DEUX_ANS) hypotheses.push('carmf-debut-d-activite-complementaire-suppose-du')
@@ -503,13 +523,13 @@ export function estimerRetraite(e: EntreeRetraite): ResultatRetraite {
     const tranche2 = fois(max(ZERO, moins(min(a, fois(P, q(CIPAV_COMPLEMENTAIRE_PLAFONDS))), P)), taux(CIPAV_COMPLEMENTAIRE_TRANCHE_2))
     complementaire = aLEuro(plus(tranche1, tranche2))
   } else {
-    const seuil = partDuPlafond(85)
+    const seuil = partDuPlafond(bareme.carcdsf.complementaireSeuil)
     let forfait = euros(bareme.carcdsf.complementaireForfait)
     if (compare(a, seuil) < 0) {
       forfait = fois(forfait, divise(a, seuil))
       hypotheses.push('carcdsf-reduction-du-forfait-supposee-demandee')
     }
-    const proportionnelle = fois(max(ZERO, moins(min(a, partDuPlafond(500)), seuil)), taux(CARCDSF_COMPLEMENTAIRE))
+    const proportionnelle = fois(max(ZERO, moins(min(a, partDuPlafond(500)), seuil)), taux(bareme.carcdsf.complementaireTaux))
     complementaire = auCentime(fois(plus(aLEuro(forfait), proportionnelle), prorata))
   }
 

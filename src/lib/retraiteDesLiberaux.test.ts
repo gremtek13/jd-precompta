@@ -43,7 +43,9 @@ function complementaireCarpimkoBorne(c: CasReferenceRetraite): { moteur: number;
 }
 // 26 depuis RET2Q3-Q1 (16/11/2026) : deux des vingt-huit d'hier, une auxiliaire installée le 15 octobre 2026, relèvent
 // désormais de l'année qui précède l'affiliation (ci-dessous), où la CARPIMKO n'appelle rien.
-const EXCEPTIONS_ATTENDUES = 26
+// 36 depuis le 18/12/2026 : les profils du premier dossier (oracle.mjs, « LES PROFILS ») en ajoutent dix — l'infirmier ou le
+// masseur-kinésithérapeute de 2026 à 15 000 et 30 000 €, sous le plancher, dans ses cinq situations.
+const EXCEPTIONS_ATTENDUES = 36
 
 // LA SECONDE EXCEPTION, ET SON NOMBRE (RET2-Q3, tranchée par le cabinet le 16/11/2026 : « (A) Zéro l'année qui précède
 // l'affiliation »). Un médecin dont l'activité commence en octobre, novembre ou décembre de l'exercice n'est affilié à la
@@ -65,7 +67,7 @@ const AVANT_L_AFFILIATION_ATTENDUS = { carmf: 6, carpimko: 6, carcdsf: 12 }
 
 describe('la retraite des professions libérales, contre le moteur de l’Urssaf', () => {
   it('porte une grille réelle : les deux années, les trois caisses, la création, l’ACRE, le cumul', () => {
-    expect(MOTEUR_REFERENCE_RETRAITE).toBe('modele-ti 0.1.0')
+    expect(MOTEUR_REFERENCE_RETRAITE).toBe('modele-ti 1.0.0')
     expect(CAS_REFERENCE_RETRAITE.length).toBeGreaterThanOrEqual(300)
     expect(new Set(CAS_REFERENCE_RETRAITE.map((c) => c.entree.annee))).toEqual(new Set(Object.keys(BAREMES_RETRAITE).map(Number)))
     for (const caisse of ['carpimko', 'carmf', 'carcdsf', 'cipav']) {
