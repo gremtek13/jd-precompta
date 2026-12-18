@@ -515,6 +515,18 @@ describe('l’onglet TVA', () => {
     expect(within(ligneDe('TVA nette due')).getByText(MONTANT('70,00 €'))).toBeTruthy()
   })
 
+  it('le crédit reporté proposé s’écrit à la virgule, sans le bruit du flottant, et ne retient rien (relecture du 18/12/2026)', async () => {
+    // 300,30 − 100,10 vaut 200.20000000000002 en flottant : la règle du champ le refusait, sur un champ qu'on n'a pas touché.
+    faux.tables.declarations_tva = [declaration({ tva_declaree: 100.1, credit_anterieur: 300.3 })]
+    await afficher()
+    expect((screen.getByLabelText(/Crédit reporté/) as HTMLInputElement).value).toBe('200,2')
+    expect(screen.queryByText(/Crédit reporté :/)).toBeNull()
+    await act(async () => { screen.getByRole('button', { name: 'Enregistrer comme déposée' }).click() })
+    // La CA3 préparée porte le crédit en ligne 22, arrondi à l'euro comme chacune de ses lignes.
+    expect(faux.rpcs).toHaveLength(1)
+    expect(faux.rpcs[0].args).toMatchObject({ p_credit_anterieur: 200 })
+  })
+
   // LA BASE ENREGISTRE LA DÉCLARATION ET SA LIQUIDATION ENSEMBLE (`enregistrer_declaration_tva`) : la TVA nette de la
   // période et le crédit reçu, pas le montant payé, ses cases, la TVA exacte des comptes, et l'écriture qui la solde.
   it('enregistre par la base la TVA nette de la période, le crédit reçu, et l’écriture qui la liquide', async () => {

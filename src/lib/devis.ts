@@ -1,5 +1,5 @@
 import { centimesExacts, euroCommeLaBase, remplirModele, tauxCommeLaBase } from './encaissementsFactures'
-import { lireLaSaisie, PRIX_SIGNE, QUANTITE_SIGNEE, TAUX_DE_TVA, type ReglesDeSaisie } from './saisieDecimale'
+import { lireLaSaisie, nombreEnSaisie, PRIX_SIGNE, QUANTITE_SIGNEE, TAUX_DE_TVA, type ReglesDeSaisie } from './saisieDecimale'
 import { montantsAuFormatDeLApplication } from './montantsDesRefus'
 import { numeroTvaImprime, TAUX_ADMIS, type DossierCii } from './factureCii'
 import { nomDansUnRefus } from './articles'
@@ -708,11 +708,13 @@ export function totauxDeLaSaisie(lignes: readonly LigneDevisSaisie[]): LigneCalc
     Number.isFinite(l.quantite) && Number.isFinite(l.prix_unitaire_ht) && Number.isFinite(l.taux_tva)))
 }
 
-/** Les lignes d'un brouillon lu, en textes ; une ligne vide pour un devis neuf. */
+/** Les lignes d'un brouillon lu, en textes à la virgule (« 1,5 », « 5,5 »), comme celles d'une facture (FactureFormModal) —
+ *  relecture du 18/12/2026 : elles s'y réaffichaient avec un point ; une ligne vide pour un devis neuf. */
 export function lignesSaisiesDuDevis(d: Pick<Devis, 'lignes'> | null, statut: StatutTva | null): LigneDevisSaisie[] {
   if (d == null || d.lignes.length === 0) return [ligneDevisVide(statut, 'l0')]
   return d.lignes.map((l, i) => ({
-    cle: `l${i}`, designation: l.designation, quantite: String(l.quantite), prix: String(l.prix_unitaire_ht), taux: String(l.taux_tva),
+    cle: `l${i}`, designation: l.designation, quantite: nombreEnSaisie(l.quantite), prix: nombreEnSaisie(l.prix_unitaire_ht),
+    taux: nombreEnSaisie(l.taux_tva),
   }))
 }
 

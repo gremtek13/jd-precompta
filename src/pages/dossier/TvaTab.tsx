@@ -1,6 +1,6 @@
 import { useBanquesDuDossier } from '../../lib/useBanquesDuDossier'
 import ChampNombre from '../../components/ChampNombre'
-import { MONTANT_SIGNE, nombreAffichable, refusDesSaisies } from '../../lib/saisieDecimale'
+import { MONTANT_SIGNE, nombreAffichable, nombreEnSaisie, refusDesSaisies } from '../../lib/saisieDecimale'
 import { useModulesOuverts } from '../../context/ModulesOuverts'
 import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { estOuvert } from '../../lib/modulesDuCabinet'
@@ -583,7 +583,10 @@ export default function TvaTab({
   const aLaMain = seSaisitALaMain(periode, ouverture)
   const precedente = declarationPrecedente(declarations, periode.debut)
   const creditPropose = precedente ? creditReporte(precedente) : 0
-  const creditTexte = saisieCredit[periode.debut] ?? String(creditPropose)
+  // Le crédit proposé, à la virgule et sans le bruit du calcul en flottant (relecture du 18/12/2026) : 300,30 − 100,10 vaut
+  // 200.20000000000002, que la règle du champ refusait (« 2 décimales au plus ») et qui retenait l'enregistrement d'un champ qu'on
+  // n'a pas touché. Dix décimales gardent tout ce que la base porte ; au-delà du centime, le champ le dit encore.
+  const creditTexte = saisieCredit[periode.debut] ?? nombreEnSaisie(Number(creditPropose.toFixed(10)))
   const creditLu = montantSaisi(creditTexte)
   const creditValide = creditLu !== null && creditLu >= 0
   const remboursementTexte = saisieRemboursement[periode.debut] ?? '0'

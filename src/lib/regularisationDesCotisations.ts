@@ -45,7 +45,7 @@
 // sinon la réunie, mêlée, perd sa part avec sa description, et la confirmation le nomme.
 
 import { anneeDe, formatDate, formatMoney } from './format'
-import { lireLaSaisie, PRIX_SIGNE } from './saisieDecimale'
+import { lireLaSaisie, nombreEnSaisie, PRIX_SIGNE } from './saisieDecimale'
 import type { ResultatEstimation } from './voletSocialPamc'
 import type { CotisationDeclaree, NatureCotisation, OrganismeCotisation } from './types'
 
@@ -95,11 +95,13 @@ export interface SaisieDeLaDescription {
 
 export type DescriptionDeLEcheance = Pick<CotisationDeclaree, 'organisme' | 'annee_payee' | 'nature' | 'part_regularisation'>
 
-/** La saisie pré-remplie d'une échéance : une colonne absente de la lecture (la migration pas appliquée) se dit vide. */
+/** La saisie pré-remplie d'une échéance : une colonne absente de la lecture (la migration pas appliquée) se dit vide. La part
+ *  s'écrit à la virgule (« -150,5 »), comme les montants du même formulaire (`saisieDe`, lib/gestesDesEcheances.ts) — relecture
+ *  du 18/12/2026 : elle s'y réaffichait avec un point. */
 export function saisieDeLaDescription(c: Partial<DescriptionDeLEcheance>): SaisieDeLaDescription {
   return {
     organisme: c.organisme ?? '', annee: c.annee_payee == null ? '' : String(c.annee_payee), nature: c.nature ?? '',
-    part: c.part_regularisation == null ? '' : String(c.part_regularisation),
+    part: c.part_regularisation == null ? '' : nombreEnSaisie(c.part_regularisation),
   }
 }
 

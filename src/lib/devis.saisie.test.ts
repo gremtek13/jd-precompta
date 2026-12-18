@@ -60,6 +60,11 @@ describe('la saisie d’un devis', () => {
     expect(ligneDevisVide(null, 'a').taux).toBe('0')
     expect(lignesSaisiesDuDevis(null, 'redevable')).toEqual([{ cle: 'l0', designation: '', quantite: '1', prix: '', taux: '20' }])
     expect(lignesSaisiesDuDevis(devis(), null)).toEqual([{ cle: 'l0', designation: 'Conseil', quantite: '1', prix: '1000', taux: '20' }])
+    // À la virgule, comme les lignes d'une facture, et relues identiques sans qu'on y touche (relecture du 18/12/2026).
+    const brouillon = { lignes: [{ designation: 'Pose', quantite: 1.5, prix_unitaire_ht: 12.345, taux_tva: 1.05 }] }
+    const lignes = lignesSaisiesDuDevis(brouillon as Parameters<typeof lignesSaisiesDuDevis>[0], 'redevable')
+    expect(lignes).toEqual([{ cle: 'l0', designation: 'Pose', quantite: '1,5', prix: '12,345', taux: '1,05' }])
+    expect(lignesDeLaSaisie(lignes)).toEqual([{ designation: 'Pose', quantite: 1.5, prix_unitaire_ht: 12.345, taux_tva: 1.05 }])
   })
 
   it('l’espace des milliers d’une saisie (normale, insécable, fine) se lit entre chiffres, pas ailleurs', () => {
