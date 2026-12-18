@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import ChampNombre from '../../components/ChampNombre'
+import { ENTIER_POSITIF, lireLaSaisie } from '../../lib/saisieDecimale'
 import { supabase } from '../../lib/supabase'
 import { lireTout } from '../../lib/lectureComplete'
 import { anneeDe, aujourdHuiAParis, formatMoney } from '../../lib/format'
@@ -84,11 +86,12 @@ function phraseEnDefaut(n: number): string {
     : `${n} forfaits manquent à un exercice fini ou ne suivent plus le cadre 7 : la Checklist les réclame.`
 }
 
-// Le kilométrage tel que le champ le donne : un nombre entier de kilomètres, la colonne étant entière en base.
-// « 12,5 » ou un champ vidé valent ce qu'on peut en garder sans deviner — la partie entière, ou zéro.
-function kilometrageSaisi(texte: string): number {
-  const km = Math.trunc(Number(texte.replace(',', '.')))
-  return Number.isFinite(km) && km > 0 ? km : 0
+// Le kilométrage ou la puissance fiscale tels que le champ les donne : un nombre ENTIER, la colonne l'étant en base, lu par la
+// règle de tout champ de nombre (lib/saisieDecimale.ts : « 12 500 » se lit). Un champ vidé vaut zéro ; « 12,5 » se refuse —
+// jusqu'au 18/12/2026, la partie entière en était gardée sans le dire, et un « 1.234 » tapé pour 1 234 km en devenait 1.
+function entierSaisi(texte: string): { valeur: number } | { refus: string } {
+  const lu = lireLaSaisie(texte, ENTIER_POSITIF)
+  return lu.etat === 'refusee' ? { refus: lu.raison } : { valeur: lu.etat === 'lu' ? lu.valeur : 0 }
 }
 
 export default function VehiculesCard({ dossierId, modele }: { dossierId: string; modele: ModeleComptable }) {
@@ -544,14 +547,18 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
                       </select>
                     </td>
                     <td data-libelle="Puiss. fisc.">
-                      <input
-                        type="number" min={0} max={99}
+                      <ChampNombre
+                        regles={ENTIER_POSITIF}
                         key={`${v.id}-puissance-${v.puissance_fiscale}`}
                         aria-label={`Puissance fiscale de ${nomDuVehicule(v)}`}
-                        defaultValue={v.puissance_fiscale}
+                        defaultValue={String(v.puissance_fiscale)}
                         // Le cyclomoteur n'a pas de puissance fiscale au sens du barème.
                         disabled={enCours || !!exerciceFige || v.type === 'cyclomoteur'}
-                        onBlur={(e) => { const cv = Number(e.target.value) || 0; if (cv !== v.puissance_fiscale) modifier(v.id, { puissance_fiscale: cv }) }}
+                        onBlur={(e) => {
+                          const cv = entierSaisi(e.target.value)
+                          if ('refus' in cv) { setErreur(`Puissance fiscale de « ${nomDuVehicule(v)} » : ${cv.refus}`); return }
+                          if (cv.valeur !== v.puissance_fiscale) modifier(v.id, { puissance_fiscale: cv.valeur })
+                        }}
                       />
                     </td>
                     <td data-libelle="Motorisation">
@@ -579,14 +586,18 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
                       </select>
                     </td>
                     <td data-libelle="Km pro">
-                      <input
-                        type="number" min={0} step={1}
+                      <ChampNombre
+                        regles={ENTIER_POSITIF}
                         key={`${v.id}-km-${v.km_professionnel}`}
                         aria-label={`Kilomètres professionnels de ${nomDuVehicule(v)}`}
-                        defaultValue={v.km_professionnel}
+                        defaultValue={String(v.km_professionnel)}
                         disabled={enCours || !!exerciceFige || anneeAuReel === true}
                         // Un nombre ENTIER de kilomètres : la colonne l'est en base, et « 12,5 » y serait refusé.
-                        onBlur={(e) => { const km = kilometrageSaisi(e.target.value); if (km !== v.km_professionnel) modifier(v.id, { km_professionnel: km }) }}
+                        onBlur={(e) => {
+                          const km = entierSaisi(e.target.value)
+                          if ('refus' in km) { setErreur(`Kilomètres professionnels de « ${nomDuVehicule(v)} » : ${km.refus}`); return }
+                          if (km.valeur !== v.km_professionnel) modifier(v.id, { km_professionnel: km.valeur })
+                        }}
                       />
                     </td>
                     <td data-libelle="Indemnité" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>

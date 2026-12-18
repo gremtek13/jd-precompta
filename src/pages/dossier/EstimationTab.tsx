@@ -1,4 +1,6 @@
 import { useBanquesDuDossier } from '../../lib/useBanquesDuDossier'
+import ChampNombre from '../../components/ChampNombre'
+import { MONTANT_SIGNE, nombreSaisi, refusDesSaisies } from '../../lib/saisieDecimale'
 import { useEcrituresLibres } from '../../lib/useEcrituresLibres'
 import { ecrituresLibresPourLesMoteurs, motifDesEcrituresLibres } from '../../lib/ecrituresLibresVue'
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
@@ -335,6 +337,11 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
 
   async function enregistrerReference(e: FormEvent) {
     e.preventDefault()
+    // Un montant que la règle commune ne lit pas ne part pas (lib/saisieDecimale.ts) : il se dit, rien ne s'écrit.
+    const refusDesChamps = refusDesSaisies([
+      ['Chiffre d’affaires', caSaisi, MONTANT_SIGNE], ['Total cotisations sociales', cotisationsSaisies, MONTANT_SIGNE], ['Bénéfice déclaré (2035)', resultatSaisi, MONTANT_SIGNE],
+    ])
+    if (refusDesChamps) { setError(refusDesChamps); return }
     if (ecritureDesReperes.current) return
     ecritureDesReperes.current = true
     setSaving(true)
@@ -346,9 +353,9 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
         const annee = parseInt(anneeSaisie, 10)
         const refus = await enregistrerRepereAnnuel(dossierId, {
           annee,
-          chiffre_affaires: caSaisi ? parseFloat(caSaisi) : null,
-          total_cotisations_sociales: cotisationsSaisies ? parseFloat(cotisationsSaisies) : null,
-          resultat_net: resultatSaisi ? parseFloat(resultatSaisi) : null,
+          chiffre_affaires: nombreSaisi(caSaisi, MONTANT_SIGNE),
+          total_cotisations_sociales: nombreSaisi(cotisationsSaisies, MONTANT_SIGNE),
+          resultat_net: nombreSaisi(resultatSaisi, MONTANT_SIGNE),
           source: 'saisie_manuelle',
         }, repereLu(references, annee))
         if (refus) {
@@ -366,9 +373,9 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
         {
           dossier_id: dossierId,
           annee: parseInt(anneeSaisie, 10),
-          chiffre_affaires: caSaisi ? parseFloat(caSaisi) : null,
-          total_cotisations_sociales: cotisationsSaisies ? parseFloat(cotisationsSaisies) : null,
-          resultat_net: resultatSaisi ? parseFloat(resultatSaisi) : null,
+          chiffre_affaires: nombreSaisi(caSaisi, MONTANT_SIGNE),
+          total_cotisations_sociales: nombreSaisi(cotisationsSaisies, MONTANT_SIGNE),
+          resultat_net: nombreSaisi(resultatSaisi, MONTANT_SIGNE),
           source: 'saisie_manuelle',
         },
         { onConflict: 'dossier_id,annee' },
@@ -499,6 +506,8 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
   async function enregistrerPoste(e: FormEvent) {
     e.preventDefault()
     if (!libellePoste.trim() || !montantPoste) return
+    const refusDuMontant = refusDesSaisies([['Montant', montantPoste, MONTANT_SIGNE]])
+    if (refusDuMontant) { setError(refusDuMontant); return }
     if (ecritureDesReperes.current) return
     ecritureDesReperes.current = true
     setSavingPoste(true)
@@ -509,7 +518,7 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
         // sinon il s'insère. Refusé parce qu'il a changé depuis, le détail se relit, et la saisie reste.
         const annee = parseInt(anneePoste, 10)
         const poste = libellePoste.trim()
-        const refus = await enregistrerPosteAnnuel(dossierId, { annee, poste, montant: parseFloat(montantPoste) }, posteLu(referencesPostes, annee, poste))
+        const refus = await enregistrerPosteAnnuel(dossierId, { annee, poste, montant: nombreSaisi(montantPoste, MONTANT_SIGNE) as number }, posteLu(referencesPostes, annee, poste))
         if (refus) {
           setError(refus.message)
           if (refus.changee) await load()
@@ -525,7 +534,7 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
           dossier_id: dossierId,
           annee: parseInt(anneePoste, 10),
           poste: libellePoste.trim(),
-          montant: parseFloat(montantPoste),
+          montant: nombreSaisi(montantPoste, MONTANT_SIGNE) as number,
         },
         { onConflict: 'dossier_id,annee,poste' },
       )
@@ -792,15 +801,15 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
             </div>
             <div className="field">
               <label htmlFor="caSaisi">Chiffre d'affaires</label>
-              <input id="caSaisi" type="number" step="0.01" value={caSaisi} onChange={(e) => setCaSaisi(e.target.value)} />
+              <ChampNombre id="caSaisi" regles={MONTANT_SIGNE} value={caSaisi} onChange={(e) => setCaSaisi(e.target.value)} />
             </div>
             <div className="field">
               <label htmlFor="cotisSaisies">Total cotisations sociales</label>
-              <input id="cotisSaisies" type="number" step="0.01" value={cotisationsSaisies} onChange={(e) => setCotisationsSaisies(e.target.value)} />
+              <ChampNombre id="cotisSaisies" regles={MONTANT_SIGNE} value={cotisationsSaisies} onChange={(e) => setCotisationsSaisies(e.target.value)} />
             </div>
             <div className="field">
               <label htmlFor="resultatSaisi">Bénéfice déclaré (2035)</label>
-              <input id="resultatSaisi" type="number" step="0.01" value={resultatSaisi} onChange={(e) => setResultatSaisi(e.target.value)} />
+              <ChampNombre id="resultatSaisi" regles={MONTANT_SIGNE} value={resultatSaisi} onChange={(e) => setResultatSaisi(e.target.value)} />
             </div>
           </div>
           <p className="muted" style={{ marginTop: -8 }}>
@@ -880,7 +889,7 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
             </div>
             <div className="field">
               <label htmlFor="montantPoste">Montant</label>
-              <input id="montantPoste" type="number" step="0.01" required value={montantPoste} onChange={(e) => setMontantPoste(e.target.value)} />
+              <ChampNombre id="montantPoste" regles={MONTANT_SIGNE} required value={montantPoste} onChange={(e) => setMontantPoste(e.target.value)} />
             </div>
           </div>
           <button className="btn btn-primary btn-sm" type="submit" disabled={savingPoste}>

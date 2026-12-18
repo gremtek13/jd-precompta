@@ -1,4 +1,5 @@
 import type { LigneEcritureMouvement, MouvementBancaire } from './affectationBanque'
+import { lireLaSaisie as lireUnNombre, PRIX_SIGNE } from './saisieDecimale'
 import { planDuMouvement, type BanquesDuDossier } from './banqueDuMouvement'
 import { AUTRES_IMPOTS_DES_COTISATIONS_PREVUS, compteDesAutresImpots, lireLaPartAutresImpots } from './autresImpotsDesCotisations'
 import {
@@ -156,12 +157,13 @@ export function lueAvecSaDescription(c: Partial<DescriptionDeLEcheance>): boolea
 type Lu = { ok: true; valeur: number | null } | { ok: false; message: string }
 
 // Un montant tapé : vide, il n'est pas saisi ; sinon un nombre au centime, la virgule admise. Jamais arrondi en silence.
+// La lecture du texte est celle de tout champ de nombre (`lib/saisieDecimale.ts` : la virgule ou le point, les espaces des
+// milliers, le « € ») ; le centime se juge ici, sous ses mots.
 function lireMontant(texte: string, nom: string): Lu {
-  const t = texte.trim().replace(',', '.')
-  if (t === '') return { ok: true, valeur: null }
-  if (!/^-?\d+(\.\d+)?$/.test(t)) return { ok: false, message: `${nom} n’est pas un montant.` }
-  const n = Number(t)
-  if (!Number.isFinite(n)) return { ok: false, message: `${nom} n’est pas un montant.` }
+  const lu = lireUnNombre(texte, PRIX_SIGNE)
+  if (lu.etat === 'vide') return { ok: true, valeur: null }
+  if (lu.etat === 'refusee') return { ok: false, message: `${nom} n’est pas un montant.` }
+  const n = lu.valeur
   if (!auCentime(n)) return { ok: false, message: `${nom} n’est pas au centime.` }
   return { ok: true, valeur: n }
 }

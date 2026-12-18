@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import ChampNombre from '../../components/ChampNombre'
+import { MONTANT_POSITIF, nombreAffichable, refusDesSaisies } from '../../lib/saisieDecimale'
 import { seuilAlignement } from '../../lib/alignementBanque'
 import { ecartEnJours } from '../../lib/appariementBanque'
 import { formatDate, formatMoney } from '../../lib/format'
@@ -101,14 +103,16 @@ export default function FormulaireReglementGroupe({
   // montant que le refus doit dire, pas un montant nul.
   const signees: PartReglement[] = parts.map((p) => {
     const piece = parId.get(p.pieceId)
-    const saisie = p.montant.trim() === '' ? Number.NaN : Number(p.montant)
+    const saisie = nombreAffichable(p.montant, MONTANT_POSITIF) ?? Number.NaN
     return { piece_id: p.pieceId, montant: piece && signeReglant(piece) !== 0 ? partSigneeDe(piece, saisie) : saisie }
   })
   const incomplete = parts.some((p) => p.pieceId === '' || p.montant.trim() === '')
   // La garde G4 juge chaque part à son écriture, APRÈS les refus de `regler_pieces_par_mouvement` : elle se dit après eux.
+  // Une part que la règle commune ne lit pas (lib/saisieDecimale.ts) se dit d'abord, sous son nom.
+  const refusDesChamps = refusDesSaisies(parts.map((p, i) => [`Part de la pièce ${i + 1}`, p.montant, MONTANT_POSITIF] as const))
   const refus = incomplete
     ? null
-    : refusReglementGroupe(ligne, signees, pieces, paiements)
+    : refusDesChamps ?? refusReglementGroupe(ligne, signees, pieces, paiements)
       ?? parts.map((p) => exemplairesDesSources.get(p.pieceId)).find((r) => r !== undefined) ?? null
   const aRepartir = resteARepartir(ligne, signees.map((s) => ({ ...s, montant: Number.isFinite(s.montant) ? s.montant : 0 })))
 
@@ -124,10 +128,8 @@ export default function FormulaireReglementGroupe({
                 <option key={o.id} value={o.id}>{libelleOption(o)}</option>
               ))}
             </select>
-            <input
-              type="number"
-              min={0}
-              step={0.01}
+            <ChampNombre
+              regles={MONTANT_POSITIF}
               aria-label={`Part de la pièce ${i + 1}`}
               value={p.montant}
               onChange={(e) => modifier(p.cle, { montant: e.target.value })}

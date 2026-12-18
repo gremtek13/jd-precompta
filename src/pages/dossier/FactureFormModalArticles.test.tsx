@@ -930,8 +930,9 @@ describe.each(['cabinet', 'client'] as const)('Un prix à plus de deux décimale
     saisir(0, 'designation', 'Pièce')
     saisir(0, 'prix', '0.123456')
     const champ = champsDe(0).prix
-    expect(champ.getAttribute('step')).toBe('any')
-    expect(champ.validity.stepMismatch).toBe(false)
+    // Depuis le 18/12/2026, un texte que lib/saisieDecimale.ts lit, sans limite de décimales pour un prix (`PRIX_SIGNE`).
+    expect(champ.type).toBe('text')
+    expect(champ.validity.valid).toBe(true)
     // La vérification existe bien dans ce navigateur d'essai : avec l'ancien pas de 0,01, le même champ aurait été refusé.
     const ancien = document.createElement('input')
     ancien.type = 'number'

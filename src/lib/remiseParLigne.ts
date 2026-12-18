@@ -1,3 +1,4 @@
+import { lireLaSaisie, POURCENTAGE_DE_REMISE, PRIX_POSITIF } from './saisieDecimale'
 import { calculerLigne, type LigneCalculee } from './montantsFacture'
 
 // LA REMISE PAR LIGNE D'UNE FACTURE (MANQ2-Q3 (A), docs/conceptions/68-remise-par-ligne.md ; RL1, 08/12/2026). Une ligne porte
@@ -372,7 +373,10 @@ export function remiseDeLaSaisie(
   const remiseMotif = motif === '' ? null : motif
   const valeur = saisie.valeur.trim()
   if (valeur === '') return { remise: { remise_centimes: null, remise_motif: remiseMotif } }
-  const d = decimalPositif(valeur)
+  // Le texte se lit par la règle de tout champ de nombre (`lib/saisieDecimale.ts` : la virgule ou le point, les espaces des
+  // milliers, le symbole), puis en décimal exact ; ce qu'elle refuse se dit sous les mots de la remise.
+  const lue = lireLaSaisie(valeur, saisie.en === 'euros' ? PRIX_POSITIF : POURCENTAGE_DE_REMISE)
+  const d = lue.etat === 'lu' ? decimalPositif(lue.forme) : null
   if (saisie.en === 'euros') {
     if (d === null || d.d > 100n) return { refus: MOTS_DE_LA_SAISIE.euros(numero) }
     const centimes = Number((d.n * 100n) / d.d)

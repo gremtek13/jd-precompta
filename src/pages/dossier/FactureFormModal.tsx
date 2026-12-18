@@ -1,4 +1,6 @@
 import { useSaisieModifiee } from '../../lib/clavierDesFenetres'
+import ChampNombre from '../../components/ChampNombre'
+import { POURCENTAGE_DE_REMISE, PRIX_POSITIF, PRIX_SIGNE, QUANTITE_SIGNEE, TAUX_SIGNE_AU_DIXIEME, nombreAffichable, refusDesSaisies } from '../../lib/saisieDecimale'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabase'
 import { calculerLigne, calculerTotaux, enregistrerFacture, lignesSaisies, mentionsLegalesParDefaut } from '../../lib/factures'
@@ -394,12 +396,18 @@ export default function FactureFormModal(props: Props) {
     setLignes((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== index) : prev))
   }
 
+  // Un champ que la règle commune ne lit pas (lib/saisieDecimale.ts) retient les deux boutons, sous sa raison : il ne compte
+  // ici que pour zéro, le temps de l'affichage, et la facture ne part pas avec lui.
+  const refusDesChampsDesLignes = lignes.map((l, i) => refusDesSaisies([
+    [`Ligne ${i + 1}, quantité`, l.quantite, QUANTITE_SIGNEE], [`Ligne ${i + 1}, prix unitaire HT`, l.prix_unitaire_ht, PRIX_SIGNE],
+    [`Ligne ${i + 1}, taux de TVA`, l.taux_tva, TAUX_SIGNE_AU_DIXIEME],
+  ])).find((r) => r !== null) ?? null
   const lignesNumeriques = lignes.map((l) => ({
     cle: l.cle,
     designation: l.designation,
-    quantite: parseFloat(l.quantite) || 0,
-    prix_unitaire_ht: parseFloat(l.prix_unitaire_ht) || 0,
-    taux_tva: parseFloat(l.taux_tva) || 0,
+    quantite: nombreAffichable(l.quantite, QUANTITE_SIGNEE) ?? 0,
+    prix_unitaire_ht: nombreAffichable(l.prix_unitaire_ht, PRIX_SIGNE) ?? 0,
+    taux_tva: nombreAffichable(l.taux_tva, TAUX_SIGNE_AU_DIXIEME) ?? 0,
     ...(acompte.etat === 'finale' && l.reprise_facture_id ? { reprise_facture_id: l.reprise_facture_id } : {}),
   }))
   // Une ligne sans désignation ou sans quantité positive ne part pas (lib/factures.ts:lignesSaisies). Les TOTAUX sont
@@ -1067,6 +1075,11 @@ export default function FactureFormModal(props: Props) {
       setError('Le nom du client est obligatoire.')
       return
     }
+    // Seconde ceinture : les deux boutons sont grisés sous ce refus, dit sous les lignes.
+    if (refusDesChampsDesLignes) {
+      setError(refusDesChampsDesLignes)
+      return
+    }
     if (lignesValides.length === 0) {
       // Le cabinet se vouvoie, le client se tutoie (NEUF4-Q1 (A)).
       setError(espace === 'client' ? 'Ajoute au moins une ligne avec une désignation et une quantité.'
@@ -1585,7 +1598,7 @@ export default function FactureFormModal(props: Props) {
                       const partante = lignesValides.findIndex((x) => x.cle === l.cle)
                       const remiseDeLaLigne = partante >= 0 ? remisesQuiPartent[partante] : SANS_REMISE
                       const refusDeCetteLigne = partante >= 0 ? refusDesRemisesParLigne[partante] : null
-                      const brute = { quantite: parseFloat(l.quantite) || 0, prix_unitaire_ht: parseFloat(l.prix_unitaire_ht) || 0, taux_tva: parseFloat(l.taux_tva) || 0 }
+                      const brute = { quantite: nombreAffichable(l.quantite, QUANTITE_SIGNEE) ?? 0, prix_unitaire_ht: nombreAffichable(l.prix_unitaire_ht, PRIX_SIGNE) ?? 0, taux_tva: nombreAffichable(l.taux_tva, TAUX_SIGNE_AU_DIXIEME) ?? 0 }
                       const c = remiseDeLaLigne.remise_centimes !== null
                         ? montantsEnregistres({ ...brute, ...remiseDeLaLigne }, false)
                         : calculerLigne(brute.quantite, brute.prix_unitaire_ht, brute.taux_tva)
@@ -1602,9 +1615,9 @@ export default function FactureFormModal(props: Props) {
                               {figee ? null : articleDeLaLigne(l, i)}
                             </div>
                           </td>
-                          <td data-libelle="Qté"><input type="number" step="0.01" value={l.quantite} disabled={figee} onChange={(e) => majLigne(i, { quantite: e.target.value })} style={{ width: 65 }} /></td>
-                          <td data-libelle="PU HT"><input type="number" step="any" value={l.prix_unitaire_ht} disabled={figee} onChange={(e) => majLigne(i, { prix_unitaire_ht: e.target.value })} style={{ width: 85 }} /></td>
-                          <td data-libelle="TVA %"><input type="number" step="0.1" value={l.taux_tva} disabled={figee} onChange={(e) => majLigne(i, { taux_tva: e.target.value })} style={{ width: 65 }} /></td>
+                          <td data-libelle="Qté"><ChampNombre aria-label={`Quantité, ligne ${i + 1}`} regles={QUANTITE_SIGNEE} value={l.quantite} disabled={figee} onChange={(e) => majLigne(i, { quantite: e.target.value })} style={{ width: 65 }} /></td>
+                          <td data-libelle="PU HT"><ChampNombre aria-label={`Prix unitaire HT, ligne ${i + 1}`} regles={PRIX_SIGNE} value={l.prix_unitaire_ht} disabled={figee} onChange={(e) => majLigne(i, { prix_unitaire_ht: e.target.value })} style={{ width: 85 }} /></td>
+                          <td data-libelle="TVA %"><ChampNombre aria-label={`Taux de TVA, ligne ${i + 1}`} regles={TAUX_SIGNE_AU_DIXIEME} value={l.taux_tva} disabled={figee} onChange={(e) => majLigne(i, { taux_tva: e.target.value })} style={{ width: 65 }} /></td>
                           {/* LA REMISE DE LA LIGNE (RL3) : un montant, ou un pourcentage du HT de la ligne dont le montant se montre avant
                               le clic (RL-Q1 (A) : seul le montant part), et son motif, obligatoire (RL-Q2 (A)). Un seul enfant, comme la
                               désignation. */}
@@ -1612,8 +1625,8 @@ export default function FactureFormModal(props: Props) {
                             <td data-libelle="Remise">
                               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: '1 1 auto', minWidth: 0 }}>
                                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                                  <input
-                                    aria-label={`Remise, ligne ${i + 1}`} type="number" step="any" min="0" value={l.remise.valeur} disabled={figee}
+                                  <ChampNombre
+                                    aria-label={`Remise, ligne ${i + 1}`} regles={l.remise.en === 'euros' ? PRIX_POSITIF : POURCENTAGE_DE_REMISE} value={l.remise.valeur} disabled={figee}
                                     onChange={(e) => majLigne(i, { remise: { ...l.remise, valeur: e.target.value } })} style={{ width: 85 }}
                                   />
                                   <select
@@ -1821,6 +1834,7 @@ export default function FactureFormModal(props: Props) {
             {refusDeLAdresse && <p className="error-text" role="alert">{pourLEspace(espace, refusDeLAdresse.message)}</p>}
             {refusDeLaLigne && <p className="error-text" role="alert">{pourLEspace(espace, refusDeLaLigne.message)}</p>}
             {refusDuTotal && <p className="error-text" role="alert">{pourLEspace(espace, refusDuTotal)}</p>}
+            {refusDesChampsDesLignes && <p className="error-text" role="alert">{refusDesChampsDesLignes}</p>}
             {refusInterValidation && <p className="error-text" role="alert">{pourLEspace(espace, refusInterValidation)}</p>}
             {jugementMentions?.avis.map((a) => <p key={a} className="note-info" role="note">{a}</p>)}
             {avisDuStatut && <p className="note-info" role="note">{avisDuStatut}</p>}
@@ -1829,10 +1843,10 @@ export default function FactureFormModal(props: Props) {
 
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 10, flexWrap: 'wrap' }}>
               <button type="button" className="btn btn-outline" onClick={onClose} disabled={!!saving}>Annuler</button>
-              <button type="submit" className="btn btn-outline" disabled={!!saving || peutEtreCreee || articleOccupe || contactOccupe || refusDeLaRemise != null || refusMentions.length > 0 || refusFigeBrouillon != null || refusInterBrouillon != null}>
+              <button type="submit" className="btn btn-outline" disabled={!!saving || peutEtreCreee || articleOccupe || contactOccupe || refusDesChampsDesLignes != null || refusDeLaRemise != null || refusMentions.length > 0 || refusFigeBrouillon != null || refusInterBrouillon != null}>
                 {saving === 'brouillon' ? 'Enregistrement…' : 'Enregistrer le brouillon'}
               </button>
-              <button type="button" className="btn btn-primary" disabled={!!saving || peutEtreCreee || articleOccupe || contactOccupe || refusDeLaRemise != null || refusTaxe != null || refusDuTotal != null || refusConformite != null || refusDuStatut != null || refusSansDate != null || refusDeLaDate != null || refusDeLAdresse != null || refusDeLaLigne != null || refusMentions.length > 0 || refusFigeValidation != null || jugementSource.refus != null || refusDeLAcompte != null || refusInterValidation != null} onClick={() => enregistrer('validee')} title="Attribue un numéro définitif — la facture ne sera plus modifiable ensuite">
+              <button type="button" className="btn btn-primary" disabled={!!saving || peutEtreCreee || articleOccupe || contactOccupe || refusDesChampsDesLignes != null || refusDeLaRemise != null || refusTaxe != null || refusDuTotal != null || refusConformite != null || refusDuStatut != null || refusSansDate != null || refusDeLaDate != null || refusDeLAdresse != null || refusDeLaLigne != null || refusMentions.length > 0 || refusFigeValidation != null || jugementSource.refus != null || refusDeLAcompte != null || refusInterValidation != null} onClick={() => enregistrer('validee')} title="Attribue un numéro définitif — la facture ne sera plus modifiable ensuite">
                 {saving === 'validation' ? 'Validation…' : 'Valider la facture'}
               </button>
             </div>

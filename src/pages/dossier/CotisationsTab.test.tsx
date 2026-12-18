@@ -948,6 +948,41 @@ describe('CotisationsTab — le verrou d’une échéance saisie à la main', ()
     await liberer()
   })
 
+  // LA SAISIE D'UN NOMBRE (lib/saisieDecimale.ts, 18/12/2026) : le champ est un texte que la règle commune lit — sous un
+  // navigateur qui n'est pas en français, `type="number"` changeait « 45,90 » en 4590.
+  it('un montant tapé à la française part tel quel : « 1 234,56 » vaut 1 234,56, « 45,90 » vaut 45,9', async () => {
+    monter()
+    await screen.findByText(/Ajouter une échéance/)
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Échéance'), { target: { value: '2026-06-05' } })
+      fireEvent.change(screen.getByLabelText('Montant appelé'), { target: { value: '1 234,56' } })
+      fireEvent.change(screen.getByLabelText('Montant versé'), { target: { value: '45,90' } })
+    })
+    expect((screen.getByLabelText('Montant appelé') as HTMLInputElement).type).toBe('text')
+    await act(async () => { screen.getByRole('button', { name: 'Ajouter' }).click() })
+    expect(insertionsDEcheance()).toHaveLength(1)
+    expect(insertionsDEcheance()[0].valeur).toMatchObject({ montant_appele: 1234.56, montant_verse: 45.9 })
+  })
+
+  it('un montant qui se lit de deux façons ne part pas : il se dit sous le champ, et le formulaire ne part pas', async () => {
+    monter()
+    await screen.findByText(/Ajouter une échéance/)
+    const champ = screen.getByLabelText('Montant appelé') as HTMLInputElement
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Échéance'), { target: { value: '2026-06-05' } })
+      fireEvent.change(champ, { target: { value: '1,234.56' } })
+      fireEvent.blur(champ)
+    })
+    expect(screen.getAllByRole('alert').map((a) => a.textContent).join(' ')).toMatch(/« 1,234\.56 » se lit de deux façons/)
+    expect(champ.getAttribute('aria-invalid')).toBe('true')
+    expect(champ.validity.customError).toBe(true)
+    const formulaire = champ.closest('form')!
+    await act(async () => { screen.getByRole('button', { name: 'Ajouter' }).click() })
+    await act(async () => { fireEvent.submit(formulaire) })
+    expect(insertionsDEcheance()).toHaveLength(0)
+    expect(screen.getByText(/^Montant appelé : « 1,234\.56 » se lit de deux façons/)).toBeTruthy()
+  })
+
   it('trois soumissions du formulaire — « Entrée » dans un champ — n’en écrivent qu’une', async () => {
     monter()
     const { formulaire } = await saisirUneEcheance()

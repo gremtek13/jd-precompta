@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import ChampNombre from '../../components/ChampNombre'
+import { MONTANT_SIGNE, nombreAffichable, nombreSaisi, refusDesSaisies } from '../../lib/saisieDecimale'
 import { cleDuFichierDepose } from '../../lib/cleDuFichier'
 import { useModulesOuverts } from '../../context/ModulesOuverts'
 import { useFocusApresGeste } from '../../lib/focusApresGeste'
@@ -169,7 +171,7 @@ function montantEnSaisie(montant: number | null | undefined): string {
 /** Une saisie égale au montant lu, à la forme près (« 120 » comme « 120.00 ») : la fiche ne s'en dit pas modifiée. */
 function memeMontant(saisie: string, montant: number | null | undefined): boolean {
   if (saisie === montantEnSaisie(montant)) return true
-  return saisie.trim() !== '' && montant !== null && montant !== undefined && Number(saisie) === montant
+  return montant !== null && montant !== undefined && nombreAffichable(saisie, MONTANT_SIGNE) === montant
 }
 
 export default function FichePiece({ dossierId, categories, sousDossiers, tiersCategories, tiersCategoriesCabinet, tiersConnus, piece, commentaires: commentairesInitiaux, onClose, onSaved, onCommentaireAjoute, onCommentaireSupprime, navigation, rapprochee = false, onValidee, onModifiee, sansTexteLu = false, figeePar = null, citeePar = null, remplacementRetenu = null, venteEmise = null, horsDeFrance, exemplaire = null, caisse = null, doublonProbable = null }: Props) {
@@ -454,9 +456,9 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
   }
 
   function recalcFromHtTva(ht: string, tva: string) {
-    const htN = parseFloat(ht)
-    const tvaN = parseFloat(tva)
-    if (!Number.isNaN(htN) && !Number.isNaN(tvaN)) {
+    const htN = nombreAffichable(ht, MONTANT_SIGNE)
+    const tvaN = nombreAffichable(tva, MONTANT_SIGNE)
+    if (htN !== null && tvaN !== null) {
       setMontantTtc((htN + tvaN).toFixed(2))
     }
   }
@@ -695,8 +697,8 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
       // Le TTC d'origine est la seule valeur sûre quand la pièce a déjà été convertie une fois :
       // reconvertir les montants EN EUROS déjà stockés les ferait passer deux fois par le change.
       const base = {
-        montant_ht: montantHt ? Number.parseFloat(montantHt) * trouve.taux : null,
-        montant_tva: montantTva ? Number.parseFloat(montantTva) * trouve.taux : null,
+        montant_ht: montantHt ? (nombreAffichable(montantHt, MONTANT_SIGNE) ?? Number.NaN) * trouve.taux : null,
+        montant_tva: montantTva ? (nombreAffichable(montantTva, MONTANT_SIGNE) ?? Number.NaN) * trouve.taux : null,
         montant_ttc: montantDevise,
       }
       const converti = convertirMontants(base, trouve.taux)
@@ -720,7 +722,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
   // Le contrôle partagé appliqué aux valeurs EN COURS DE SAISIE, sans passer par la base : la règle
   // n'existe qu'à un seul endroit (lib/controles.ts) et cet écran ne fait que la consulter. Un champ
   // vide vaut « non renseigné » — le contrôle ne se prononce que sur ce qui est là.
-  const nombreOuNull = (v: string) => (v.trim() === '' ? null : Number.parseFloat(v))
+  const nombreOuNull = (v: string) => nombreAffichable(v, MONTANT_SIGNE)
   const motifTvaSaisie = piecesTvaImpossible([{
     ...(piece ?? ({} as Piece)),
     montant_ht: nombreOuNull(montantHt),
@@ -769,6 +771,9 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
       }
       // Le champ est désactivé, mais un fichier choisi avant que la citation ne se lise ne part pas non plus (RA253-Q3 (A)).
       if (file && remplacementRefuse !== null) throw new Error(remplacementRefuse)
+      // Un montant que la règle commune ne lit pas ne part pas (lib/saisieDecimale.ts), avant tout dépôt.
+      const refusDesMontants = refusDesSaisies([['Montant HT', montantHt, MONTANT_SIGNE], ['TVA', montantTva, MONTANT_SIGNE], ['Montant TTC', montantTtc, MONTANT_SIGNE]])
+      if (refusDesMontants) throw new Error(refusDesMontants)
       await enregistrerLaNote()
       // Uniquement quand un nouveau fichier est choisi (pas en simple modification d'une pièce
       // existante sans redéposer) — même détection que l'import en masse et les autres dépôts à
@@ -791,9 +796,9 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
         type_piece: typePiece,
         categorie_id: categorieId || null,
         sous_dossier_id: sousDossierId || null,
-        montant_ht: montantHt ? parseFloat(montantHt) : null,
-        montant_tva: montantTva ? parseFloat(montantTva) : null,
-        montant_ttc: montantTtc ? parseFloat(montantTtc) : null,
+        montant_ht: nombreSaisi(montantHt, MONTANT_SIGNE),
+        montant_tva: nombreSaisi(montantTva, MONTANT_SIGNE),
+        montant_ttc: nombreSaisi(montantTtc, MONTANT_SIGNE),
         // Les trois montants ci-dessus sont en euros, toujours. Ces trois-ci disent dans quelle
         // devise le document est écrit et comment on est passé de l'un à l'autre (voir
         // lib/devises.ts) — une contrainte en base impose qu'ils soient nuls pour une pièce en euros.
@@ -1307,15 +1312,15 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
           <div className="field-row fiche-piece-montants">
             <div className="field">
               <label htmlFor="ht">Montant HT</label>
-              <input id="ht" type="number" step="0.01" value={montantHt} disabled={fige} onChange={(e) => { setMontantHt(e.target.value); recalcFromHtTva(e.target.value, montantTva) }} />
+              <ChampNombre id="ht" regles={MONTANT_SIGNE} value={montantHt} disabled={fige} onChange={(e) => { setMontantHt(e.target.value); recalcFromHtTva(e.target.value, montantTva) }} />
             </div>
             <div className="field">
               <label htmlFor="tva">TVA</label>
-              <input id="tva" type="number" step="0.01" value={montantTva} disabled={fige} onChange={(e) => { setMontantTva(e.target.value); recalcFromHtTva(montantHt, e.target.value) }} />
+              <ChampNombre id="tva" regles={MONTANT_SIGNE} value={montantTva} disabled={fige} onChange={(e) => { setMontantTva(e.target.value); recalcFromHtTva(montantHt, e.target.value) }} />
             </div>
             <div className="field">
               <label htmlFor="ttc">Montant TTC</label>
-              <input id="ttc" type="number" step="0.01" value={montantTtc} disabled={fige} onChange={(e) => setMontantTtc(e.target.value)} />
+              <ChampNombre id="ttc" regles={MONTANT_SIGNE} value={montantTtc} disabled={fige} onChange={(e) => setMontantTtc(e.target.value)} />
             </div>
           </div>
 

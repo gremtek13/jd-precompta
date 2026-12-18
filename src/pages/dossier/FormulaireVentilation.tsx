@@ -1,4 +1,6 @@
 import { Fragment, useState } from 'react'
+import ChampNombre from '../../components/ChampNombre'
+import { MONTANT_SIGNE, nombreAffichable, refusDesSaisies } from '../../lib/saisieDecimale'
 import { natureDuCompte, sensInhabituel } from '../../lib/affectationBanque'
 import { LIBELLES_COMPTES } from '../../lib/comptes'
 import { formatMoney } from '../../lib/format'
@@ -71,21 +73,23 @@ export default function FormulaireVentilation({
   const saisies: PartSaisie[] = parts.map((p) => ({
     categorie_id: p.cible && p.cible !== DIRIGEANT ? p.cible : null,
     part_personnelle: p.cible === DIRIGEANT,
-    montant: montantSigne(ligne, p.montant.trim() === '' ? Number.NaN : Number(p.montant)),
+    montant: montantSigne(ligne, nombreAffichable(p.montant, MONTANT_SIGNE) ?? Number.NaN),
     taux_tva: tauxDemande(p) && p.taux !== '' ? Number(p.taux) : null,
   }))
   // Ce que le taux choisi fait de la part, dit sous elle : le hors taxe va à la catégorie, la TVA au 445710.
   const detailTva = (p: LignePart): string | null => {
-    const montant = Number(p.montant)
-    if (!tauxDemande(p) || p.taux === '' || Number(p.taux) === 0 || p.montant.trim() === '' || !Number.isFinite(montant)) return null
+    const montant = nombreAffichable(p.montant, MONTANT_SIGNE)
+    if (!tauxDemande(p) || p.taux === '' || Number(p.taux) === 0 || montant === null) return null
     const { ht, tva } = horsTaxeEtTva(montant, Number(p.taux))
     return `hors taxe ${formatMoney(ht)} · TVA ${formatMoney(tva)}`
   }
   const compteOuMontantManquant = parts.some((p) => p.cible === '' || p.montant.trim() === '')
   const tauxManquant = parts.some((p) => tauxDemande(p) && p.taux === '')
   const incomplete = compteOuMontantManquant || tauxManquant
-  const refus = incomplete ? null : refusVentilation(ligne, saisies, categories, assujettiTva)
-  const reste = resteAVentiler(ligne, parts.map((p) => Number(p.montant) || 0))
+  // Une part que la règle commune ne lit pas (lib/saisieDecimale.ts) se dit d'abord, sous son nom ; elle ne compte pas au reste.
+  const refusDesChamps = refusDesSaisies(parts.map((p, i) => [`Montant de la part ${i + 1}`, p.montant, MONTANT_SIGNE] as const))
+  const refus = incomplete ? null : refusDesChamps ?? refusVentilation(ligne, saisies, categories, assujettiTva)
+  const reste = resteAVentiler(ligne, parts.map((p) => nombreAffichable(p.montant, MONTANT_SIGNE) ?? 0))
 
   // Une part qui DIMINUE sa catégorie — un encaissement sur une dépense, un paiement sur une recette — est
   // légitime pour un remboursement, et c'est aussi l'erreur la plus facile : la règle de l'affectation
@@ -118,9 +122,8 @@ export default function FormulaireVentilation({
                   <option value={DIRIGEANT}>Part personnelle — compte {compteDirigeant}</option>
                 </optgroup>
               </select>
-              <input
-                type="number"
-                step={0.01}
+              <ChampNombre
+                regles={MONTANT_SIGNE}
                 aria-label={`Montant de la part ${i + 1}`}
                 value={p.montant}
                 onChange={(e) => modifier(p.cle, { montant: e.target.value })}

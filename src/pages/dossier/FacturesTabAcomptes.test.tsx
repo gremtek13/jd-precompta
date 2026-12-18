@@ -278,17 +278,21 @@ const RENDU_D_HIER: Record<'cabinet' | 'client', { liste: string; formulaire: st
     liste: 'c085310777c34c6b12da241847e8b1ee50f5e6e35abe033ee5bcdd2586a19df0',
     // Relevée le 10/12/2026 : la 42 en production (311), `REMISES_DES_LIGNES_PREVUES` levé, le formulaire porte la remise de chaque
     // ligne (RL2) ; le drapeau des remises baissé, l'empreinte d'avant (27b13874…) revient.
-    formulaire: '7ad65136c4ff04906f08cfcbd48110161a6b134e3d7281743c4c5f45d3618e9e',
+    // Relevées le 18/12/2026 : quantité, prix, taux et remise d'une ligne sont des `ChampNombre` (textes que lib/saisieDecimale.ts
+    // lit), plus des `type="number"` que le navigateur lisait dans sa langue — le formulaire et l'avoir changent de balises, rien d'autre.
+    formulaire: 'e1baf061f936593f222e7ba1b60f0c4fb13b94ab2ea14eb8845e0ee57d5ff5c8',
     // Relevée le 12/12/2026 : l'avoir du cabinet vouvoie (« réduisez une quantité ou retirez une ligne », NEUF4-Q1 (A)) ; celui du client
     // reste tutoyé, son empreinte inchangée.
-    avoir: '14d6719da623cb45b81f1878b921b7ff2e4776ceb09946aced8cfbcdde04b65f',
+    avoir: 'a9234bbe79834f4694780afa40f3fcf459d13e9f8b56b4c31942bb7e42cbe2f4',
   },
   client: {
     liste: 'd67970cc99429dfac3245cc99e8f9525587daad5461f8a2734f6e6cba30235be',
     // Relevée le 05/12/2026 (VOC-Q1, suite) : le formulaire du client dit « non soumis à la TVA » là où il disait « non-assujetti », et son champ d'adresse électronique nomme « l'adresse que ton client t'a donnée ».
     // Relevée le 10/12/2026, de même (la remise de chaque ligne, RL2) ; le drapeau des remises baissé, c481f8b3… revient.
-    formulaire: '22bed7cee3e4419ff04a14db73d406249b60b431c74114e63f023b1fc5b22f76',
-    avoir: 'e985f8065004abb941993a08fe0410115f634a0bc565e56c3498004a18a78cd3',
+    // Relevées le 18/12/2026 : quantité, prix, taux et remise d'une ligne sont des `ChampNombre` (textes que lib/saisieDecimale.ts
+    // lit), plus des `type="number"` que le navigateur lisait dans sa langue — le formulaire et l'avoir changent de balises, rien d'autre.
+    formulaire: '419c64b8e85c567a1aec949117e718856be4d2b4e0b287cd17c2a7dc8a50bf26',
+    avoir: '01689ddee84b0fb94896d1ebaff363fc06e0f7f1ac71065a0b8de255bb442809',
   },
 }
 

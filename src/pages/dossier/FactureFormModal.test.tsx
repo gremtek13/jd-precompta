@@ -254,6 +254,28 @@ describe('FactureFormModal — l’en-tête est le total des lignes qui partent'
     expect(args.p_facture).toMatchObject({ montant_ht: 100, montant_tva: 20, montant_ttc: 120 })
   })
 
+  // LA SAISIE D'UN NOMBRE (lib/saisieDecimale.ts, 18/12/2026) : quantité, prix et taux sont des textes que la règle commune
+  // lit — « 1 234,56 » et « 5,5 » partent tels quels ; une saisie qui se lit de deux façons retient les deux boutons.
+  it('une ligne tapée à la française part telle quelle : « 2,5 » × « 1 234,56 » à « 5,5 » %', async () => {
+    monter('redevable')
+    fireEvent.change(screen.getByRole('textbox', { name: 'Quantité, ligne 1' }), { target: { value: '2,5' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Prix unitaire HT, ligne 1' }), { target: { value: '1 234,56' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Taux de TVA, ligne 1' }), { target: { value: '5,5' } })
+    await act(async () => { valider().click() })
+    const args = faux.appels[0].args as { p_lignes: unknown[] }
+    expect(args.p_lignes).toEqual([{ designation: 'Prestation', quantite: 2.5, prix_unitaire_ht: 1234.56, taux_tva: 5.5 }])
+  })
+
+  it('un prix qui se lit de deux façons retient la facture, sous sa raison, et rien ne part', async () => {
+    monter('redevable')
+    fireEvent.change(screen.getByRole('textbox', { name: 'Prix unitaire HT, ligne 1' }), { target: { value: '1,234.56' } })
+    expect(screen.getByText(/^Ligne 1, prix unitaire HT : « 1,234\.56 » se lit de deux façons/)).toBeTruthy()
+    expect((valider() as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Enregistrer le brouillon' }) as HTMLButtonElement).disabled).toBe(true)
+    await act(async () => { valider().click() })
+    expect(faux.appels).toHaveLength(0)
+  })
+
   // FACT2-Q3 (A) : une facture au TTC négatif (une remise saisie en prix négatif, plus forte que la prestation) est un avoir
   // qui ne dit pas son nom ; elle se validait. Le formulaire la retient avant le clic ; le brouillon reste enregistrable.
   it('une facture au total TTC négatif ne se valide pas, et le dit (FACT2-Q3)', async () => {

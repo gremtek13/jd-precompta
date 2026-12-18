@@ -1,4 +1,6 @@
 import AvisDuModuleFerme from '../../components/AvisDuModuleFerme'
+import ChampNombre from '../../components/ChampNombre'
+import { lireLaSaisie, MONTANT_SIGNE, refusDesSaisies } from '../../lib/saisieDecimale'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useModulesOuverts } from '../../context/ModulesOuverts'
 import { useFocusRenduDansLOnglet } from '../../lib/focusApresGeste'
@@ -171,6 +173,19 @@ function phraseLignesFigees(nb: number, frontiere: string, toutes: boolean, doub
     + `${nb > 1 ? 'ne s’importent' : 'ne s’importe'} pas — un exercice validé ne reçoit plus de mouvement. Le relevé de cet `
     + `exercice ne ${nb > 1 ? 'les' : 'la'} porte pas : une opération oubliée se corrige sur l’exercice suivant.${autres}`
 }
+
+// LA CORRECTION D'UN MONTANT LU DANS UN RELEVÉ PDF : le texte tapé est gardé avec la ligne (`montantTape`), et le montant ne
+// change que sur une saisie que la règle commune lit (lib/saisieDecimale.ts) ; vide, zéro, comme hier — une ligne nulle ne
+// s'importe pas. Refusée, la ligne garde son montant d'avant, et l'import est retenu sous la raison (`refusDesMontantsPdf`).
+interface LignePdfCorrigee extends LigneExtraite {
+  montantTape?: string
+}
+function montantCorrige(texte: string): Partial<LignePdfCorrigee> {
+  const lu = lireLaSaisie(texte, MONTANT_SIGNE)
+  return lu.etat === 'lu' ? { montant: lu.valeur, montantTape: texte } : lu.etat === 'vide' ? { montant: 0, montantTape: texte } : { montantTape: texte }
+}
+// Le montant lu, à la française dans le champ (« -45,9 »), sans séparateur de milliers qu'on retaperait.
+const montantPourLaCorrection = (montant: number) => String(montant).replace('.', ',')
 
 // CE QUI ENTRERA, DIT AVANT LE CLIC (relecture adverse de l'écran d'import, 12/12/2026) : les opérations déjà au relevé et celles
 // d'un exercice validé ne se disaient qu'après le clic, et un relevé déjà importé en entier offrait « Importer 30 lignes » pour
@@ -3370,7 +3385,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   const importEnCours = useRef(false)
   const [error, setError] = useState<string | null>(null)
 
-  const [pdfRows, setPdfRows] = useState<LigneExtraite[] | null>(null)
+  const [pdfRows, setPdfRows] = useState<LignePdfCorrigee[] | null>(null)
   // Les lignes brutes du PDF sont gardées telles quelles : changer le format du montant doit
   // pouvoir relire le relevé sans le redemander, et sans perdre les corrections déjà saisies moins
   // que de faire redéposer le fichier.
@@ -3610,6 +3625,10 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   const controleAVenirPdf = lecturePdf
     ? phraseDuControleSansLesDatesAVenir({ soldesDuControle: lecturePdf.soldes, operations: lecturePdf.operations, operationsAVenir: lecturePdf.operationsAVenir })
     : null
+  // Un montant corrigé que la règle commune ne lit pas (lib/saisieDecimale.ts) retient l'import, sous son numéro de ligne :
+  // la ligne garde sinon le montant d'avant la correction, qui partirait à sa place.
+  const refusDesMontantsPdf = pdfRows === null ? null
+    : refusDesSaisies(pdfRows.map((r, i) => [`Ligne ${i + 1}, montant`, r.montantTape ?? '', MONTANT_SIGNE] as const))
   const refusPartPdf = partPdf ? refusDeLaPart(partPdf, frontiere, 'Aucune opération à importer : leurs montants sont nuls ou leurs dates vides.') : null
   // REL-BQ1-Q3 et Q6 (A) : la date du solde d'ouverture que le fichier prouve, sinon l'enchaînement avec le relevé précédent du
   // compte, sinon demandée avant le clic (lib/couvertureRelue.ts, `conventionALImport`), sur les soldes et les opérations que le
@@ -3716,7 +3735,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   const documentsReleveCsv = documentsReleve.filter((d) => d.nom_fichier.toLowerCase().endsWith('.csv'))
   const documentsRelevePdf = documentsReleve.filter((d) => d.nom_fichier.toLowerCase().endsWith('.pdf'))
 
-  function updatePdfRow(index: number, patch: Partial<LigneExtraite>) {
+  function updatePdfRow(index: number, patch: Partial<LignePdfCorrigee>) {
     setPdfRows((prev) => prev && prev.map((r, i) => (i === index ? { ...r, ...patch } : r)))
   }
 
@@ -3736,6 +3755,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   async function handleImportPdfRows() {
     if (!pdfRows || pdfRows.length === 0 || importEnCours.current) return
     if (lectureIncomplete || lectureEnCours || refusCompte) return
+    if (refusDesMontantsPdf) { setError(refusDesMontantsPdf); return }
     importEnCours.current = true
     setImporting(true)
     setError(null)
@@ -4255,7 +4275,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
                         </td>
                         <td data-libelle="Date"><input type="date" value={r.date} onChange={(e) => updatePdfRow(i, { date: e.target.value })} style={{ width: 135 }} /></td>
                         <td data-libelle="Libellé"><input value={r.libelle} onChange={(e) => updatePdfRow(i, { libelle: e.target.value })} style={{ width: '100%', minWidth: 180 }} /></td>
-                        <td data-libelle="Montant"><input type="number" step="0.01" value={r.montant} onChange={(e) => updatePdfRow(i, { montant: parseFloat(e.target.value) || 0 })} style={{ width: 95 }} /></td>
+                        <td data-libelle="Montant"><ChampNombre aria-label={`Ligne ${i + 1} : montant`} regles={MONTANT_SIGNE} value={r.montantTape ?? montantPourLaCorrection(r.montant)} onChange={(e) => updatePdfRow(i, montantCorrige(e.target.value))} style={{ width: 95 }} /></td>
                         <td className="td-boutons"><button type="button" className="btn btn-outline btn-sm" onClick={() => removePdfRow(i)}>Retirer</button></td>
                       </tr>
                     ))}
@@ -4264,6 +4284,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
               </div>
               {phraseAVenirPdf && <p style={AVERTISSEMENT}>{phraseAVenirPdf}</p>}
               {controleAVenirPdf && <p style={AVERTISSEMENT}>{controleAVenirPdf}</p>}
+              {refusDesMontantsPdf && <p className="error-text">{refusDesMontantsPdf}</p>}
               {refusPartPdf && (lecturePdf?.operations.length ?? 0) > 0 && <p className="error-text">{refusPartPdf}</p>}
               {partPdf && phraseDeLaPart(partPdf, frontiere) && <p className="muted">{phraseDeLaPart(partPdf, frontiere)}</p>}
               {questionPdf !== null && jourDeLaQuestion(questionPdf) !== null && (
@@ -4274,7 +4295,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
               <button
                 className="btn btn-primary"
                 onClick={handleImportPdfRows}
-                disabled={importing || lectureIncomplete !== null || lectureEnCours || refusCompte !== null || refusPartPdf !== null || refusConventionPdf !== null}
+                disabled={importing || lectureIncomplete !== null || lectureEnCours || refusCompte !== null || refusDesMontantsPdf !== null || refusPartPdf !== null || refusConventionPdf !== null}
               >
                 {importing ? 'Import…' : `Importer ${accorder(lecturePdf?.operations.length ?? 0, 'ligne')}`}
               </button>

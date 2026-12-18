@@ -51,6 +51,8 @@ import {
   type ValeursDeLEcheance,
 } from '../../lib/gestesDesEcheances'
 import ModifierEcheanceModal from './ModifierEcheanceModal'
+import ChampNombre from '../../components/ChampNombre'
+import { MONTANT_POSITIF, MONTANT_SIGNE, nombreAffichable, nombreSaisi, refusDesSaisies } from '../../lib/saisieDecimale'
 import ChampsDeLaDescription from './ChampsDeLaDescription'
 import {
   LIBELLES_ORGANISME, ORGANISMES, REGULARISATION_DES_COTISATIONS_EXPORTEE, lireLaDescription, saisieDeLaDescription,
@@ -260,6 +262,12 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
     e.preventDefault()
     // Seconde ceinture : le bouton est grisé sur une échéance d'un exercice figé, et la raison déjà dite au-dessus.
     if (refusAjout || refusDescription || refusPart || refusMontantsAjout) return
+    // Un montant que la règle commune ne lit pas ne part pas : il se dit, et rien ne s'écrit (lib/saisieDecimale.ts).
+    const refusDesChamps = refusDesSaisies([
+      ['Montant appelé', montantAppele, MONTANT_SIGNE], ['Montant versé', montantVerse, MONTANT_SIGNE], ['dont CSG-CRDS', montantCsgCrds, MONTANT_SIGNE],
+    ])
+    if (refusDesChamps) { setError(refusDesChamps); return }
+    if (nombreSaisi(montantAppele, MONTANT_SIGNE) === null) { setError('Le montant appelé est à renseigner.'); return }
     // Posé avant le `try` : dedans, le `return` du deuxième envoi sortirait par le `finally` et relâcherait le verrou du
     // premier, encore en cours.
     if (saisieEnCours.current || ajoutIncertain) return
@@ -269,9 +277,9 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
     // Les échéances identiques à celle qui part, déjà lues : après une réponse perdue, la relecture en compte-t-elle une de plus ?
     // Sans unicité en base, un second « Ajouter » compterait la cotisation deux fois en BK. Jugé seulement sur une liste lue en
     // entier avant le clic.
-    const appele = parseFloat(montantAppele)
-    const verse = montantVerse ? parseFloat(montantVerse) : null
-    const csg = montantCsgCrds ? parseFloat(montantCsgCrds) : null
+    const appele = nombreSaisi(montantAppele, MONTANT_SIGNE) as number
+    const verse = nombreSaisi(montantVerse, MONTANT_SIGNE)
+    const csg = nombreSaisi(montantCsgCrds, MONTANT_SIGNE)
     const semblables = (liste: readonly CotisationDeclaree[]) => liste.filter((c) => c.echeance === echeance
       && c.montant_appele === appele && (c.montant_verse ?? null) === verse && (c.montant_csg_crds ?? null) === csg
       && c.previsionnel === previsionnel).length
@@ -969,9 +977,9 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
   const refuses = new Map(rapprochementsCotisationRefuses(paiements, cotisations, modeComptable, null).map((r) => [r.cotisation.id, r.raison]))
   // Une échéance saisie dans un exercice figé ne s'ajoute plus ; une proposée par un document non plus.
   // La description telle qu'elle part, jugée avant le clic sous les règles des contraintes de la base.
-  // La part (TNS-Q2-B) se borne sous le montant appelé tel qu'il partirait (`parseFloat`, comme l'insertion) ; illisible, la
-  // borne attend : l'insertion se refuserait d'elle-même.
-  const appeleQuiPartirait = parseFloat(montantAppele)
+  // La part (TNS-Q2-B) se borne sous le montant appelé tel qu'il partirait (lu par la règle commune, comme l'insertion) ;
+  // illisible, la borne attend : l'insertion ne part pas.
+  const appeleQuiPartirait = nombreAffichable(montantAppele, MONTANT_SIGNE) ?? Number.NaN
   const descriptionLue = REGULARISATION_DES_COTISATIONS_EXPORTEE
     ? lireLaDescription(description, echeance, Number.isFinite(appeleQuiPartirait) ? appeleQuiPartirait : null)
     : null
@@ -979,10 +987,10 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
   // La part « autres impôts » telle qu'elle partirait (EXP58-Q6), jugée avant le clic ; le drapeau baissé, rien.
   const partLue = AUTRES_IMPOTS_DES_COTISATIONS_PREVUS ? lireLaPartAutresImpots(montantAutresImpots) : null
   const refusPart = partLue && !partLue.ok ? partLue.message : null
-  // Les montants tels qu'ils partiraient (`parseFloat`, comme l'insertion), sous la règle de « Modifier » : une CSG-CRDS, ou une
-  // part « autres impôts » avec elle, plus forte que l'échéance se refuse avant le clic (relecture adverse du 28/11/2026). Un
-  // appelé illisible : rien à juger, le champ requis le dit.
-  const montantLu = (texte: string) => (texte.trim() === '' ? null : parseFloat(texte))
+  // Les montants tels qu'ils partiraient (lus par la règle commune, comme l'insertion), sous la règle de « Modifier » : une
+  // CSG-CRDS, ou une part « autres impôts » avec elle, plus forte que l'échéance se refuse avant le clic (relecture adverse du
+  // 28/11/2026). Un appelé illisible : rien à juger, le champ le dit sous lui.
+  const montantLu = (texte: string) => nombreAffichable(texte, MONTANT_SIGNE)
   const refusMontantsAjout = Number.isFinite(appeleQuiPartirait)
     ? refusDesMontantsDeLEcheance({
       montant_appele: appeleQuiPartirait, montant_verse: montantLu(montantVerse), montant_csg_crds: montantLu(montantCsgCrds),
@@ -1162,15 +1170,15 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
             </div>
             <div className="field">
               <label htmlFor="appele">Montant appelé</label>
-              <input id="appele" type="number" step="0.01" required value={montantAppele} onChange={(e) => setMontantAppele(e.target.value)} />
+              <ChampNombre id="appele" regles={MONTANT_SIGNE} required value={montantAppele} onChange={(e) => setMontantAppele(e.target.value)} />
             </div>
             <div className="field">
               <label htmlFor="verse">Montant versé</label>
-              <input id="verse" type="number" step="0.01" value={montantVerse} onChange={(e) => setMontantVerse(e.target.value)} />
+              <ChampNombre id="verse" regles={MONTANT_SIGNE} value={montantVerse} onChange={(e) => setMontantVerse(e.target.value)} />
             </div>
             <div className="field">
               <label htmlFor="csg">dont CSG-CRDS</label>
-              <input id="csg" type="number" step="0.01" value={montantCsgCrds} onChange={(e) => setMontantCsgCrds(e.target.value)} />
+              <ChampNombre id="csg" regles={MONTANT_SIGNE} value={montantCsgCrds} onChange={(e) => setMontantCsgCrds(e.target.value)} />
             </div>
           </div>
           <p className="muted" style={{ marginTop: -8 }}>
@@ -1182,7 +1190,7 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
             <>
               <div className="field">
                 <label htmlFor="autres-impots">dont autres impôts (CFP, CURPS)</label>
-                <input id="autres-impots" type="number" step="0.01" min="0" value={montantAutresImpots}
+                <ChampNombre id="autres-impots" regles={MONTANT_POSITIF} value={montantAutresImpots}
                   onChange={(e) => setMontantAutresImpots(e.target.value)} />
               </div>
               <p className="muted" style={{ marginTop: -8 }}>{AIDE_DE_LA_PART}</p>

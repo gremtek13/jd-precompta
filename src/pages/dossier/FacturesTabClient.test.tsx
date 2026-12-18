@@ -512,7 +512,7 @@ describe('FacturesTab en mode client — les gestes du cabinet retirés', () => 
     fireEvent.click(screen.getByRole('checkbox', { name: /Enregistrer comme adresse du dossier/ }))
     fireEvent.change(screen.getByLabelText('Client'), { target: { value: 'Client Fictif SAS' } })
     fireEvent.change(screen.getAllByRole('textbox').find((t) => (t as HTMLInputElement).value === '' && t.closest('td')) as HTMLElement, { target: { value: 'Conseil' } })
-    fireEvent.change(screen.getAllByRole('spinbutton')[1], { target: { value: '100' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Prix unitaire HT, ligne 1' }), { target: { value: '100' } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' })) })
     expect(faux.ecritures).toEqual(['dossiers update'])
     // VERS-Q2 : avec la version que la base rend (le faux n'en pose pas : nulle, et la page relira le dossier).
@@ -615,7 +615,7 @@ describe('FacturesTab en mode client — « Valider la facture », plusieurs cli
     fireEvent.change(screen.getByLabelText('Client'), { target: { value: 'Client Fictif SAS' } })
     const designation = screen.getAllByRole('textbox').find((t) => t.closest('td[data-libelle="Désignation"]')) as HTMLElement
     fireEvent.change(designation, { target: { value: 'Conseil' } })
-    fireEvent.change(screen.getAllByRole('spinbutton')[1], { target: { value: '100' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Prix unitaire HT, ligne 1' }), { target: { value: '100' } })
   }
 
   it.each([2, 3])('%i clics dans le même `act` : une seule validation, par la fonction', async (clics) => {

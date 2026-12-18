@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import ChampNombre from '../../components/ChampNombre'
+import { lireLaSaisie, MONTANT_POSITIF } from '../../lib/saisieDecimale'
 import { supabase } from '../../lib/supabase'
 import { arrondirPourFormulaire } from '../../lib/cases2035'
 import { formaterMontant } from '../../lib/gabarit2035'
@@ -72,12 +74,11 @@ function champsDe(ligne: VoletSocialPamc | null): Champs {
   }
 }
 
-// Un champ vide vaut « pas saisi » (null), jamais zéro : un zéro se saisit. `input type="number"`
-// rend une chaîne vide pour une saisie illisible, donc seul un nombre négatif est à refuser ici.
+// Un champ vide vaut « pas saisi » (null), jamais zéro : un zéro se saisit. Le texte se lit par la règle de tout champ de
+// nombre (lib/saisieDecimale.ts) : ce qu'elle refuse — une virgule et un point à la fois, un signe — est invalide.
 function montant(texte: string): number | null | 'invalide' {
-  if (texte.trim() === '') return null
-  const n = Number(texte)
-  return Number.isFinite(n) && n >= 0 ? n : 'invalide'
+  const lu = lireLaSaisie(texte, MONTANT_POSITIF)
+  return lu.etat === 'vide' ? null : lu.etat === 'lu' ? lu.valeur : 'invalide'
 }
 
 // Un montant ne se coupe pas en fin de ligne : `formaterMontant` est fait pour le PDF (pdf-lib n'écrit que du WinAnsi) et sépare
@@ -329,20 +330,20 @@ export default function VoletSocialCard({ dossierId, annee, valeurs, formulaireV
           <div className="field-row">
             <div className="field">
               <label htmlFor={`dscs-${annee}`}>Recettes brutes totales (DSCS)</label>
-              <input id={`dscs-${annee}`} type="number" step="0.01" min="0" value={champs.recettesBrutes}
+              <ChampNombre id={`dscs-${annee}`} regles={MONTANT_POSITIF} value={champs.recettesBrutes}
                 placeholder={blocage ? '' : String(recettesNettes)} onChange={changer('recettesBrutes')} />
             </div>
             <div className="field">
               <label htmlFor={`dsav-${annee}`}>Honoraires conventionnés, SNIR (DSAV)</label>
-              <input id={`dsav-${annee}`} type="number" step="0.01" min="0" value={champs.honoraires} onChange={changer('honoraires')} />
+              <ChampNombre id={`dsav-${annee}`} regles={MONTANT_POSITIF} value={champs.honoraires} onChange={changer('honoraires')} />
             </div>
             <div className="field">
               <label htmlFor={`dsaw-${annee}`}>Dépassements, SNIR (DSAW)</label>
-              <input id={`dsaw-${annee}`} type="number" step="0.01" min="0" value={champs.depassements} onChange={changer('depassements')} />
+              <ChampNombre id={`dsaw-${annee}`} regles={MONTANT_POSITIF} value={champs.depassements} onChange={changer('depassements')} />
             </div>
             <div className="field">
               <label htmlFor={`dsat-${annee}`}>Recettes en structures de soins (DSAT)</label>
-              <input id={`dsat-${annee}`} type="number" step="0.01" min="0" value={champs.structures} onChange={changer('structures')} />
+              <ChampNombre id={`dsat-${annee}`} regles={MONTANT_POSITIF} value={champs.structures} onChange={changer('structures')} />
             </div>
           </div>
           <p className="muted" style={{ marginTop: -6 }}>
