@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { anneeEtMoisEcoules } from '../lib/format'
+import { lireLaSaisieDeLaPremiereAnnee } from '../lib/premiereAnneeTenue'
 import DossiersList, {
   CREATION_AU_CHEF_SEUL, LISTE_SANS_DOSSIER, PRIORITES_SANS_DOSSIER, PRIORITES_SANS_DOSSIER_OUVERT, TUILES_SANS_DOSSIER, phraseSansDossier,
 } from './DossiersList'
@@ -625,6 +626,49 @@ describe('DossiersList — « Nouveau dossier » pose la première année tenue'
     vi.setSystemTime(new Date('2026-12-31T22:59:00Z'))
     await creerUnDossier()
     expect(faux.creations).toEqual([{ ...LIGNE_D_HIER, premiere_annee_tenue: 2026 }])
+  })
+
+  // PREMIERE-ANNEE-Q1 (A) (18/12/2026) : la fenêtre DEMANDE l'année, l'année en cours proposée, modifiable ; mêmes bornes et mêmes mots
+  // que la carte « Changer l'année » (`lireLaSaisieDeLaPremiereAnnee`).
+  async function ouvrirLaFenetre() {
+    faux.premiereAnneeTenuePrevue = true
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-03T10:00:00Z'))
+    await act(async () => { render(<MemoryRouter initialEntries={['/dossiers?nouveau=1']}><DossiersList /></MemoryRouter>) })
+    await act(async () => { fireEvent.change(screen.getByLabelText('Nom du client'), { target: { value: 'Cabinet Martin' } }) })
+  }
+  const champDeLAnnee = () => screen.getByLabelText('Première année tenue') as HTMLInputElement
+
+  it('levé : la fenêtre propose l’année en cours, et ce que le cabinet y met part dans la création', async () => {
+    await ouvrirLaFenetre()
+    expect(champDeLAnnee().value).toBe('2026')
+    await act(async () => { fireEvent.change(champDeLAnnee(), { target: { value: '2025' } }) })
+    await act(async () => { screen.getByRole('button', { name: 'Créer' }).click() })
+    expect(faux.creations).toEqual([{ ...LIGNE_D_HIER, premiere_annee_tenue: 2025 }])
+  })
+
+  it('levé : vidée, l’année part nulle (« non dite »), tout se réclamant comme hier', async () => {
+    await ouvrirLaFenetre()
+    await act(async () => { fireEvent.change(champDeLAnnee(), { target: { value: '' } }) })
+    await act(async () => { screen.getByRole('button', { name: 'Créer' }).click() })
+    expect(faux.creations).toEqual([{ ...LIGNE_D_HIER, premiere_annee_tenue: null }])
+  })
+
+  it.each(['26', '1999', '2101', '2025.0', 'abcd'])('levé : « %s » se refuse avant le clic, aux mots de la carte, et rien ne part', async (saisie) => {
+    await ouvrirLaFenetre()
+    await act(async () => { fireEvent.change(champDeLAnnee(), { target: { value: saisie } }) })
+    const attendu = lireLaSaisieDeLaPremiereAnnee(saisie)
+    expect(attendu.etat).toBe('refusee')
+    if (attendu.etat === 'refusee') expect(document.body.textContent).toContain(attendu.motif)
+    expect(champDeLAnnee().getAttribute('aria-invalid')).toBe('true')
+    expect((screen.getByRole('button', { name: 'Créer' }) as HTMLButtonElement).disabled).toBe(true)
+    await act(async () => { fireEvent.submit(champDeLAnnee().closest('form')!) })
+    expect(faux.creations).toEqual([])
+  })
+
+  it('baissé : aucun champ, la fenêtre est celle d’hier', async () => {
+    await act(async () => { render(<MemoryRouter initialEntries={['/dossiers?nouveau=1']}><DossiersList /></MemoryRouter>) })
+    expect(screen.queryByLabelText('Première année tenue')).toBeNull()
   })
 })
 
