@@ -991,6 +991,30 @@ describe('Page d’un dossier — les exercices du sélecteur', () => {
     })
   })
 
+  // UN DOSSIER NEUF (relecture du 18/12/2026) : ouvert vide, il n'avait aucun sélecteur ; un premier relevé importé sans quitter
+  // la page n'en faisait paraître aucun, l'exercice restait « toutes ». Les années se relisent au changement d'onglet, et la
+  // sélection que personne n'a choisie suit le défaut recalculé ; un « Toutes » choisi reste.
+  it('un dossier neuf : l’année apparue sans quitter la page se propose au changement d’onglet, un « Toutes » choisi reste', async () => {
+    faux.datesPieces.d1 = []
+    await afficher('/dossiers/d1/pieces')
+    // L'onglet monté : le fournisseur de l'exercice l'est aussi, parti de « toutes » (sans quoi il naîtrait du défaut d'après).
+    await screen.findByText('Liste des justificatifs')
+    expect(screen.queryByRole('tablist', { name: 'Exercice' })).toBeNull()
+
+    faux.datesPieces.d1 = ['2025-03-01', '2026-02-01']
+    const arbre = () => screen.getByRole('region', { name: 'Dossier ouvert' })
+    await act(async () => { fireEvent.click(within(arbre()).getByRole('link', { name: 'Banque' })) })
+    const exercice = await screen.findByRole('tablist', { name: 'Exercice' })
+    expect(exercices()).toEqual(['Toutes', '2026', '2025'])
+    expect(within(exercice).getByRole('tab', { selected: true }).textContent).toMatch(/^20\d\d$/)
+
+    await act(async () => { fireEvent.click(within(exercice).getByRole('tab', { name: 'Toutes' })) })
+    faux.datesPieces.d1 = ['2024-05-01', '2025-03-01', '2026-02-01']
+    await act(async () => { fireEvent.click(within(arbre()).getByRole('link', { name: 'Justificatifs' })) })
+    await waitFor(() => expect(exercices()).toEqual(['Toutes', '2026', '2025', '2024']))
+    expect(within(screen.getByRole('tablist', { name: 'Exercice' })).getByRole('tab', { selected: true }).textContent).toBe('Toutes')
+  })
+
   it('lus en entier, ils se taisent', async () => {
     await afficher('/dossiers/d1/checklist')
     expect(screen.getByRole('heading', { level: 1, name: 'Cabinet Hélène' })).toBeTruthy()

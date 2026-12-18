@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
 import type { ValeurAnnee } from '../components/AnneeTabs'
 
 interface AnneeContextValue {
@@ -15,8 +15,15 @@ const AnneeContext = createContext<AnneeContextValue | null>(null)
 // `defaut` est calculé par DossierDetail une fois les années réellement disponibles connues (jamais
 // "toutes" par défaut sur un dossier qui a déjà de l'historique — voir calculerAnneeParDefaut) :
 // "toutes" reste un choix explicite, pas l'état initial.
+//
+// UN DOSSIER NEUF (relecture du 18/12/2026) : monté sans aucune année, il partait de « toutes » — qu'aucun sélecteur n'offrait
+// encore — et y restait quand DossierDetail, relisant ses années, en trouvait une (un premier relevé importé, une première pièce
+// déposée) : Révision et Bilan demandaient de choisir un exercice que l'en-tête ne montrait pas. Tant que personne n'a choisi,
+// une sélection partie de « toutes » suit le défaut que DossierDetail recalcule ; un défaut d'abord numérique ne bouge plus.
 export function AnneeProvider({ defaut, children }: { defaut: ValeurAnnee; children: ReactNode }) {
-  const [annee, setAnnee] = useState<ValeurAnnee>(defaut)
+  const [etat, setEtat] = useState<{ annee: ValeurAnnee; choisie: boolean }>({ annee: defaut, choisie: false })
+  const annee = !etat.choisie && etat.annee === 'toutes' ? defaut : etat.annee
+  const setAnnee = useCallback((v: ValeurAnnee) => setEtat({ annee: v, choisie: true }), [])
   return <AnneeContext.Provider value={{ annee, setAnnee }}>{children}</AnneeContext.Provider>
 }
 
