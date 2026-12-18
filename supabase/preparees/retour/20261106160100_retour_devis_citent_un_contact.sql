@@ -16,6 +16,21 @@ begin
         not like '%(p_devis->>''contact_id'')::uuid%' then
     raise exception 'La migration devis_citent_un_contact n''est pas en base : rien à défaire.';
   end if;
+  -- Le corps que la migration a posé pour chaque fonction que ce retour remplace, à son empreinte (les retours chariot
+  -- écartés) : une migration d'après qui en a repris une verrait sa reprise écrasée par le corps d'hier. Ce retour se refuse
+  -- alors ; le retour de la migration d'après se joue d'abord, qui rend ce corps (retoursQuiRemplacentUneFonction.test.ts).
+  if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
+       where p.oid = to_regprocedure('public.enregistrer_devis(uuid, uuid, jsonb, jsonb, boolean)')) is distinct from '43042bb257d73976768f8a2203b9d707' then
+    raise exception 'Retour de devis_citent_un_contact : public.enregistrer_devis(uuid, uuid, jsonb, jsonb, boolean) n''a plus le corps que la migration a posé — une migration d''après l''a reprise, et ce retour l''écraserait. Rien n''est défait : jouer d''abord le retour de cette migration.';
+  end if;
+  if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
+       where p.oid = to_regprocedure('public.facturer_acompte_devis(uuid, uuid, jsonb, date)')) is distinct from 'fc4c9cdf6464d765a48c40c2d651ea40' then
+    raise exception 'Retour de devis_citent_un_contact : public.facturer_acompte_devis(uuid, uuid, jsonb, date) n''a plus le corps que la migration a posé — une migration d''après l''a reprise, et ce retour l''écraserait. Rien n''est défait : jouer d''abord le retour de cette migration.';
+  end if;
+  if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
+       where p.oid = to_regprocedure('public.facturer_devis(uuid, uuid)')) is distinct from '287a0083e22712dc60487bdb03537b5e' then
+    raise exception 'Retour de devis_citent_un_contact : public.facturer_devis(uuid, uuid) n''a plus le corps que la migration a posé — une migration d''après l''a reprise, et ce retour l''écraserait. Rien n''est défait : jouer d''abord le retour de cette migration.';
+  end if;
 end
 $garde$;
 

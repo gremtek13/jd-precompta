@@ -19,6 +19,17 @@ begin
   if exists (select 1 from public.contacts f where f.dossier_client_id is not null) then
     raise exception 'Des fiches du dossier du cabinet sont liées aux dossiers de leurs clients : le retour perdrait leur lien, et elles n''ont aucune identité à elles. Les effacer ou les réécrire d''abord.';
   end if;
+  -- Le corps que la migration a posé pour chaque fonction que ce retour remplace, à son empreinte (les retours chariot
+  -- écartés) : une migration d'après qui en a repris une verrait sa reprise écrasée par le corps d'hier. Ce retour se refuse
+  -- alors ; le retour de la migration d'après se joue d'abord, qui rend ce corps (retoursQuiRemplacentUneFonction.test.ts).
+  if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
+       where p.oid = to_regprocedure('public.enregistrer_contact(uuid, uuid, jsonb)')) is distinct from '14869272db5d5f6aaf9f51ac289d7140' then
+    raise exception 'Retour de fiche_liee_au_dossier_du_client : public.enregistrer_contact(uuid, uuid, jsonb) n''a plus le corps que la migration a posé — une migration d''après l''a reprise, et ce retour l''écraserait. Rien n''est défait : jouer d''abord le retour de cette migration.';
+  end if;
+  if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
+       where p.oid = to_regprocedure('public.effacer_contact(uuid, uuid)')) is distinct from '5497b8af490ca7266dbd1fbd0b7dbe53' then
+    raise exception 'Retour de fiche_liee_au_dossier_du_client : public.effacer_contact(uuid, uuid) n''a plus le corps que la migration a posé — une migration d''après l''a reprise, et ce retour l''écraserait. Rien n''est défait : jouer d''abord le retour de cette migration.';
+  end if;
 end
 $garde$;
 

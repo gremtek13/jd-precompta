@@ -4,6 +4,18 @@
 -- `comptes_bancaires` s'il faut retirer les deux (sinon il reste ce qu'il est : la fonction ne nomme plus la table). Après lui,
 -- le mois d'un compte couvre de nouveau le trou d'un autre, côté client.
 -- La migration est en production depuis le 12/11/2026 (version 20261112140829) : supabase/schema/20261112140829_couverture_du_releve_par_compte.sql.
+do $garde$
+begin
+  -- Le corps que la migration a posé pour chaque fonction que ce retour remplace, à son empreinte (les retours chariot
+  -- écartés) : une migration d'après qui en a repris une verrait sa reprise écrasée par le corps d'hier. Ce retour se refuse
+  -- alors ; le retour de la migration d'après se joue d'abord, qui rend ce corps (retoursQuiRemplacentUneFonction.test.ts).
+  if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
+       where p.oid = to_regprocedure('public.couverture_du_releve(uuid)')) is distinct from '31448c136edc143091570bb674456444' then
+    raise exception 'Retour de couverture_du_releve_par_compte : public.couverture_du_releve(uuid) n''a plus le corps que la migration a posé — une migration d''après l''a reprise, et ce retour l''écraserait. Rien n''est défait : jouer d''abord le retour de cette migration.';
+  end if;
+end
+$garde$;
+
 create or replace function public.couverture_du_releve(p_dossier_id uuid) returns date[]
 language plpgsql
 stable

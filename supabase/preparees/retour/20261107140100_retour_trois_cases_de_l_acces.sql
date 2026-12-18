@@ -26,6 +26,33 @@ begin
                  where coalesce(p.qual, '') || ' ' || coalesce(p.with_check, '') ~ '''(achats|frais|documents)''') then
     raise exception 'Une fonction ou une policy d''une étape d''après lit les trois cases : défaire d''abord cette étape. Rien n''est défait.';
   end if;
+  -- Le corps que la migration a posé pour chaque fonction que ce retour remplace, à son empreinte (les retours chariot
+  -- écartés) : une migration d'après qui en a repris une verrait sa reprise écrasée par le corps d'hier. Ce retour se refuse
+  -- alors ; le retour de la migration d'après se joue d'abord, qui rend ce corps (retoursQuiRemplacentUneFonction.test.ts).
+  if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
+       where p.oid = to_regprocedure('public.tracer_les_droits()')) is distinct from '2e86432a422c1d5d0371bb769e6053f1' then
+    raise exception 'Retour de trois_cases_de_l_acces : public.tracer_les_droits() n''a plus le corps que la migration a posé — une migration d''après l''a reprise, et ce retour l''écraserait. Rien n''est défait : jouer d''abord le retour de cette migration.';
+  end if;
+  if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
+       where p.oid = to_regprocedure('public.client_du_dossier(uuid, text)')) is distinct from '2b6b1bab4ba86f9436001ece622d3bd0' then
+    raise exception 'Retour de trois_cases_de_l_acces : public.client_du_dossier(uuid, text) n''a plus le corps que la migration a posé — une migration d''après l''a reprise, et ce retour l''écraserait. Rien n''est défait : jouer d''abord le retour de cette migration.';
+  end if;
+  if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
+       where p.oid = to_regprocedure('public.droits_sur_le_dossier(uuid)')) is distinct from 'c10293ec56bcd08052c181d5b5394d9e' then
+    raise exception 'Retour de trois_cases_de_l_acces : public.droits_sur_le_dossier(uuid) n''a plus le corps que la migration a posé — une migration d''après l''a reprise, et ce retour l''écraserait. Rien n''est défait : jouer d''abord le retour de cette migration.';
+  end if;
+  if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
+       where p.oid = to_regprocedure('public.changer_droits_acces(uuid, boolean, boolean, boolean, boolean)')) is distinct from 'e5b3fbd6e383e4c3eb8ea98e176714dc' then
+    raise exception 'Retour de trois_cases_de_l_acces : public.changer_droits_acces(uuid, boolean, boolean, boolean, boolean) n''a plus le corps que la migration a posé — une migration d''après l''a reprise, et ce retour l''écraserait. Rien n''est défait : jouer d''abord le retour de cette migration.';
+  end if;
+  if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
+       where p.oid = to_regprocedure('public.changer_droits_acces(uuid, boolean, boolean, boolean)')) is distinct from '60306b72769a1e99c495000a834a8d37' then
+    raise exception 'Retour de trois_cases_de_l_acces : public.changer_droits_acces(uuid, boolean, boolean, boolean) n''a plus le corps que la migration a posé — une migration d''après l''a reprise, et ce retour l''écraserait. Rien n''est défait : jouer d''abord le retour de cette migration.';
+  end if;
+  if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
+       where p.oid = to_regprocedure('public.changer_droits_acces(uuid, boolean, boolean)')) is distinct from '445fd8ef652f8671271cacaa51b3af30' then
+    raise exception 'Retour de trois_cases_de_l_acces : public.changer_droits_acces(uuid, boolean, boolean) n''a plus le corps que la migration a posé — une migration d''après l''a reprise, et ce retour l''écraserait. Rien n''est défait : jouer d''abord le retour de cette migration.';
+  end if;
 end
 $garde$;
 
