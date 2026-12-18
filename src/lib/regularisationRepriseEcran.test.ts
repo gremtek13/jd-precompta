@@ -125,6 +125,9 @@ describe('le verdict, sur la saisie telle qu’elle part', () => {
     expect(refus(saisie({ nature: 'fnp', compteRegularisation: '408400', compteResultat: '622600' }))).toEqual([MOTS_DES_REFUS.compteDeLaReprise])
     expect(refus(saisie({ compteResultat: '706000' }))).toEqual([MOTS_DES_REFUS.compteDeCharge])
     expect(refus(saisie({ montant: 'abc', objet: '' }))).toEqual([MOTS_DES_REFUS.montant, MOTS_DES_REFUS.objet])
+    // La règle commune des nombres saisis : des espaces hors des milliers se refusent, les milliers recopiés se lisent.
+    expect(refus(saisie({ montant: '12 50' }))).toEqual([MOTS_DES_REFUS.montant])
+    expect(refus(saisie({ montant: '1 234,56' }))).toEqual([])
     expect(refus(saisie({ pieceCitee: 'inconnue' }), ctx(), '2025-01-01', JUSTIFICATIFS)).toEqual([MOTS_DES_JUSTIFICATIFS.pieceHorsDuDossier])
     // Un exonéré : la TVA ne s'offre pas, rien ne part en TVA.
     const v = verdictDeLaReprise(saisie({ nature: 'fnp', compteRegularisation: '408200', compteResultat: '622600', tva: '20' }), ctx({ assujettiTva: false }), DONNEES, '2025-01-01', null, null)

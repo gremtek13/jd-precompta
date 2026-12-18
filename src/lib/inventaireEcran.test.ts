@@ -62,10 +62,13 @@ describe('un montant tapé, en centimes exacts', () => {
     expect(centimesDeLaSaisie('0,10', false)).toBe(10)
     expect(centimesDeLaSaisie('0', false)).toBe(0)
     expect(centimesDeLaSaisie('19 999 999,99 €', false)).toBe(1_999_999_999)
+    expect(centimesDeLaSaisie('1 234,56', false)).toBe(123_456)
+    // La règle commune des nombres saisis : une virgule en tête se lit.
+    expect(centimesDeLaSaisie(',5', false)).toBe(50)
   })
 
   it('refuse (NaN) ce qui est illisible : trois décimales, un signe, une lettre — jamais zéro', () => {
-    for (const t of ['1,234', '-5', '12a', '1,2,3', ',5', 'un euro']) expect(centimesDeLaSaisie(t, true), t).toBeNaN()
+    for (const t of ['1,234', '-5', '12a', '1,2,3', '12 50', '1.234,56', '1 000 000 000 000', 'un euro']) expect(centimesDeLaSaisie(t, true), t).toBeNaN()
   })
 
   it('ne tient une saisie vide pour zéro que quand l’appelant le dit (la TVA d’attente), jamais pour un montant', () => {

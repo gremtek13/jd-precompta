@@ -423,9 +423,10 @@ describe('saisir une régularisation', () => {
   it('une FNP d’un dossier assujetti part avec sa TVA d’attente ; un exonéré n’a pas ce champ', async () => {
     rendre()
     await attendreLaLecture()
-    remplir({ nature: 'fnp', resultat: '622000', montant: '1000', tva: '200', objet: 'Honoraires' })
+    // Les montants se lisent par la règle commune des nombres saisis : les milliers recopiés, le « € ».
+    remplir({ nature: 'fnp', resultat: '622000', montant: '1 234,56', tva: '200,00 €', objet: 'Honoraires' })
     await act(async () => { boutonDuFormulaire('Enregistrer').click() })
-    expect(faux.rpcs[0].args.p_operation).toMatchObject({ nature: 'fnp', montant_centimes: 100_000, tva_centimes: 20_000, compte_regularisation: '408110' })
+    expect(faux.rpcs[0].args.p_operation).toMatchObject({ nature: 'fnp', montant_centimes: 123_456, tva_centimes: 20_000, compte_regularisation: '408110' })
     cleanup()
     rendre({ assujettiTva: false })
     await attendreLaLecture()

@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
+import ChampNombre from '../../components/ChampNombre'
 import { formatDate } from '../../lib/format'
 import type { NatureReprise } from '../../lib/inventaire'
 import {
-  ecrituresAJour, euros, LIBELLES_DES_NATURES, natureAvecTvaDAttente, refusDuRetraitDeLOperation, type ContexteDeLInventaire,
+  ecrituresAJour, euros, LIBELLES_DES_NATURES, natureAvecTvaDAttente, refusDuRetraitDeLOperation, REGLES_D_UN_MONTANT_D_INVENTAIRE,
+  type ContexteDeLInventaire,
   type DonneesDeLInventaire,
 } from '../../lib/inventaireEcran'
 import {
@@ -222,12 +224,12 @@ export default function RegularisationsReprises(p: Props) {
           </div>
           <div className="field">
             <label htmlFor="rep-montant">{ctx.assujettiTva ? 'Montant hors taxes repris' : 'Montant toutes taxes comprises repris'}</label>
-            <input id="rep-montant" type="text" inputMode="decimal" autoComplete="off" placeholder="ex. 1 200,00" value={saisie.montant} onChange={(e) => champ('montant', e.target.value)} />
+            <ChampNombre id="rep-montant" regles={REGLES_D_UN_MONTANT_D_INVENTAIRE} placeholder="ex. 1 200,00" value={saisie.montant} onChange={(e) => champ('montant', e.target.value)} />
           </div>
           {avecTva && (
             <div className="field">
               <label htmlFor="rep-tva">TVA d’attente reprise</label>
-              <input id="rep-tva" type="text" inputMode="decimal" autoComplete="off" placeholder="ex. 240,00" value={saisie.tva} onChange={(e) => champ('tva', e.target.value)} />
+              <ChampNombre id="rep-tva" regles={REGLES_D_UN_MONTANT_D_INVENTAIRE} placeholder="ex. 240,00" value={saisie.tva} onChange={(e) => champ('tva', e.target.value)} />
             </div>
           )}
         </div>

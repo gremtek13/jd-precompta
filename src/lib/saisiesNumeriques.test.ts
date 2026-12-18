@@ -35,14 +35,9 @@ const EXCEPTIONS: Readonly<Record<string, { readonly A?: number; readonly C?: nu
 // conversion fait baisser son compte.
 const RAISON_ANALYSEUR_DU_MODULE = 'lu par l’analyseur de son module, qui prend la virgule ; à convertir à la règle commune'
 const ANALYSEURS_DES_MODULES: Readonly<Record<string, number>> = {
-  'pages/ClientAchats.tsx': 1,
-  'pages/ClientCaisse.tsx': 2,
-  'pages/ClientNotesDeFrais.tsx': 2,
-  'pages/PaiementParMaCaisse.tsx': 2,
   'pages/dossier/AffectationDuResultatCard.tsx': 1,
   'pages/dossier/ArticleSaisieModal.tsx': 1,
   'pages/dossier/BlanchissageADomicile.tsx': 1,
-  'pages/dossier/CaisseTab.tsx': 2,
   'pages/dossier/ChampsDeLaDescription.tsx': 1,
   'pages/dossier/DeductionsDuMedecin.tsx': 1,
   'pages/dossier/DevisAcompteModal.tsx': 1,
@@ -52,11 +47,8 @@ const ANALYSEURS_DES_MODULES: Readonly<Record<string, number>> = {
   'pages/dossier/FicheHorsDeFrance.tsx': 1,
   'pages/dossier/ImportDesFactures.tsx': 1,
   'pages/dossier/InformationsTab.tsx': 1,
-  'pages/dossier/InventaireTab.tsx': 5,
   'pages/dossier/LettresDeMissionCard.tsx': 1,
   'pages/dossier/ParametresDesCotisationsCard.tsx': 1,
-  'pages/dossier/ReglementParLaCaisse.tsx': 2,
-  'pages/dossier/RegularisationsReprises.tsx': 2,
   'pages/dossier/RevueAnalytiqueSection.tsx': 1,
   'pages/dossier/SaisiesDuCabinet2035Card.tsx': 1,
   'pages/dossier/SortieDUnBien.tsx': 3,

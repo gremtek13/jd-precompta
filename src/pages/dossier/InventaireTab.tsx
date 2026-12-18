@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
+import ChampNombre from '../../components/ChampNombre'
 import { lireLaBalanceRepriseDuDossier, type LectureDeLaBalanceReprise } from '../../lib/balanceRepriseDeLInventaireLecture'
 import { useAnnee } from '../../context/AnneeContext'
 import { useExercicesValides } from '../../context/ExercicesValidesContext'
@@ -17,6 +18,7 @@ import {
   refusDuRetraitDeLaDeclarationALEcran, refusDuRetraitDeLaProvision, refusDuRetraitDeLOperation, regularisationsDeLExercice,
   texteDesCentimes, verdictDeLEvaluation, verdictDeLaProvision, verdictDeLaRegularisation, type ContexteDeLInventaire,
   type FormulaireDeProvision, type FormulaireDeRegularisation,
+  REGLES_D_UN_MONTANT_D_INVENTAIRE,
 } from '../../lib/inventaireEcran'
 import { csvDeLEtat, etatDInventaire, nomDuFichierDeLEtat, pdfDeLEtat } from '../../lib/inventaireEtat'
 import {
@@ -484,12 +486,12 @@ function InventaireDuDossier({ dossierId, dossierNom, modele, assujettiTva }: {
           </div>
           <div className="field">
             <label htmlFor="inv-montant">{assujettiTva ? 'Montant hors taxes' : 'Montant toutes taxes comprises'}</label>
-            <input id="inv-montant" type="text" inputMode="decimal" autoComplete="off" placeholder="ex. 1 200,00" value={formulaire.montant} onChange={(e) => champ('montant', e.target.value)} />
+            <ChampNombre id="inv-montant" regles={REGLES_D_UN_MONTANT_D_INVENTAIRE} placeholder="ex. 1 200,00" value={formulaire.montant} onChange={(e) => champ('montant', e.target.value)} />
           </div>
           {avecTva && (
             <div className="field">
               <label htmlFor="inv-tva">TVA d’attente</label>
-              <input id="inv-tva" type="text" inputMode="decimal" autoComplete="off" placeholder="ex. 240,00" value={formulaire.tva} onChange={(e) => champ('tva', e.target.value)} />
+              <ChampNombre id="inv-tva" regles={REGLES_D_UN_MONTANT_D_INVENTAIRE} placeholder="ex. 240,00" value={formulaire.tva} onChange={(e) => champ('tva', e.target.value)} />
             </div>
           )}
         </div>
@@ -510,7 +512,7 @@ function InventaireDuDossier({ dossierId, dossierNom, modele, assujettiTva }: {
           {(formulaire.nature === 'cca' || formulaire.nature === 'pca') && (
             <div className="field">
               <label htmlFor="inv-piece">Montant de la pièce pour toute la période</label>
-              <input id="inv-piece" type="text" inputMode="decimal" autoComplete="off" placeholder="ex. 2 400,00" value={formulaire.montantDeLaPiece} onChange={(e) => champ('montantDeLaPiece', e.target.value)} />
+              <ChampNombre id="inv-piece" regles={REGLES_D_UN_MONTANT_D_INVENTAIRE} placeholder="ex. 2 400,00" value={formulaire.montantDeLaPiece} onChange={(e) => champ('montantDeLaPiece', e.target.value)} />
             </div>
           )}
         </div>
@@ -642,7 +644,7 @@ function InventaireDuDossier({ dossierId, dossierNom, modele, assujettiTva }: {
           {premierExerciceDeLaProvision && (
             <div className="field">
               <label htmlFor="prov-reprise">Part du solde repris de son compte</label>
-              <input id="prov-reprise" type="text" inputMode="decimal" autoComplete="off" placeholder="vide : née ici" value={provision.reprise} onChange={(e) => setSaisieProvision((p) => ({ ...p, reprise: e.target.value }))} />
+              <ChampNombre id="prov-reprise" regles={REGLES_D_UN_MONTANT_D_INVENTAIRE} placeholder="vide : née ici" value={provision.reprise} onChange={(e) => setSaisieProvision((p) => ({ ...p, reprise: e.target.value }))} />
             </div>
           )}
         </div>
@@ -709,8 +711,8 @@ function InventaireDuDossier({ dossierId, dossierNom, modele, assujettiTva }: {
                               : <span className="badge badge-neutral">À recomposer</span>}
                           </div>
                         )}
-                        <input
-                          type="text" inputMode="decimal" autoComplete="off" placeholder="Cible, ex. 5 000,00" aria-label={`Cible de « ${p.objet} » au 31/12/${exercice}`}
+                        <ChampNombre
+                          regles={REGLES_D_UN_MONTANT_D_INVENTAIRE} placeholder="Cible, ex. 5 000,00" aria-label={`Cible de « ${p.objet} » au 31/12/${exercice}`}
                           value={saisie} onChange={(e) => setCibles((c) => ({ ...c, [p.id]: e.target.value }))}
                         />
                         {v !== null && v.etat === 'permis' && (

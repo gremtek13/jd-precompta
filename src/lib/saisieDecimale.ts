@@ -131,6 +131,24 @@ export function nombreAffichable(texte: string, regles: ReglesDeSaisie): number 
   return lu.etat === 'lu' ? lu.valeur : null
 }
 
+export type LectureEnCentimes =
+  | { readonly etat: 'vide' }
+  | { readonly etat: 'lu'; readonly centimes: number }
+  | { readonly etat: 'refusee'; readonly raison: string }
+
+/** Un montant saisi, en CENTIMES EXACTS : lu par la même règle (`lireLaSaisie`), puis compté sur sa forme écrite — jamais un
+ *  flottant multiplié par cent. Pour des règles au centime au plus (`decimales` 0, 1 ou 2) ; au-delà des entiers sûrs, refusé. */
+export function lireLesCentimes(texte: string, regles: ReglesDeSaisie): LectureEnCentimes {
+  if (regles.decimales === 'libre' || regles.decimales > 2) throw new Error('lireLesCentimes : une règle au centime au plus.')
+  const lu = lireLaSaisie(texte, regles)
+  if (lu.etat !== 'lu') return lu
+  const negatif = lu.forme.startsWith('-')
+  const [entiers, decimales = ''] = (negatif ? lu.forme.slice(1) : lu.forme).split('.')
+  const centimes = Number(entiers) * 100 + Number(decimales.padEnd(2, '0'))
+  if (!Number.isSafeInteger(centimes)) return { etat: 'refusee', raison: `« ${texte.trim()} » : un nombre trop grand.` }
+  return { etat: 'lu', centimes: negatif ? -centimes : centimes }
+}
+
 /** Un nombre lu en base, ou calculé, écrit dans son champ à la française : « 120,5 », jamais « 120.5 » — un `<input
  *  type="number">` l'affichait ainsi sous une interface française, le champ texte ne le fait plus de lui-même. `decimales` :
  *  le nombre de décimales écrites (« 120,50 »), sinon celles du nombre. Relu par `lireLaSaisie`, il rend le même nombre. */
