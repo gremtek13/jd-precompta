@@ -44,7 +44,7 @@ export default function Login({ avis = null }: { avis?: string | null }) {
     if (verrouLien.current) return
     const adresse = email.trim()
     if (adresse === '') {
-      setErreurLien("Saisir l'adresse e-mail du compte.")
+      setErreurLien('Saisir l’adresse e-mail du compte.')
       return
     }
     verrouLien.current = true

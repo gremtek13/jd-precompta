@@ -223,11 +223,11 @@ describe('ClientSimulation — la projection de l’année', () => {
 
     screen.getByRole('heading', { name: 'Projection 2026' })
     // 80 jours en 30/360, soit 2,7 mois — et non « 3 mois entamés ».
-    screen.getByText(/D'après les 2,7 mois écoulés cette année/)
+    screen.getByText(/D’après les 2,7 mois écoulés cette année/)
     expect(valeur('Recettes encaissées à ce jour')).toBe('600,00 €')
     expect(valeur('Cotisations appelées à date')).toBe('300,00 €')
-    expect(valeur("Recettes projetées sur l'année")).toBe('2 700,00 €')
-    expect(valeur("Cotisations projetées sur l'année")).toBe('1 350,00 €')
+    expect(valeur('Recettes projetées sur l’année')).toBe('2 700,00 €')
+    expect(valeur('Cotisations projetées sur l’année')).toBe('1 350,00 €')
     // L'écart se compare à l'année d'AVANT celle de la projection.
     expect(screen.getAllByText('(-10 % vs 2025)')).toHaveLength(2)
   })
@@ -247,10 +247,12 @@ describe('ClientSimulation — la projection de l’année', () => {
 
     screen.getByRole('heading', { name: 'Projection 2027' })
     expect(valeur('Recettes encaissées à ce jour')).toBe('0,00 €')
-    expect(valeur("Recettes projetées sur l'année")).toBe('—')
-    expect(valeur("Cotisations projetées sur l'année")).toBe('—')
-    screen.getByText(/Moins d'un mois s'est écoulé depuis le 1er janvier/)
+    expect(valeur('Recettes projetées sur l’année')).toBe('—')
+    expect(valeur('Cotisations projetées sur l’année')).toBe('—')
+    screen.getByText(/Moins d’un mois s’est écoulé depuis le 1er janvier/)
     expect(screen.queryAllByText(/vs 2026\)/)).toHaveLength(0)
+    // Le texte affiché porte l'apostrophe typographique, jamais la droite (parcours du praticien, 18/12/2026).
+    expect(document.body.textContent).not.toMatch(/\p{L}'\p{L}/u)
   })
 
   // Relecture adverse du 12/12/2026 : l'année de la projection se lisait au jour de l'APPAREIL (`aujourdHuiSql`), quand
@@ -377,8 +379,8 @@ describe('ClientSimulation — une lecture qui échoue', () => {
     await monter()
 
     screen.getByText(/Tes données n'ont pas pu être affichées en entier/)
-    screen.getByText("Tes repères n'ont pas pu être affichés.")
-    expect(screen.queryAllByText("Ton cabinet n'a encore enregistré les chiffres d'aucune année passée.")).toHaveLength(0)
+    screen.getByText('Tes repères n’ont pas pu être affichés.')
+    expect(screen.queryAllByText('Ton cabinet n’a encore enregistré les chiffres d’aucune année passée.')).toHaveLength(0)
   })
 
   it('dit en revanche « aucun repère » quand la liste, lue en entier, est vide', async () => {
@@ -387,8 +389,9 @@ describe('ClientSimulation — une lecture qui échoue', () => {
     poser()
     await monter()
 
-    screen.getByText("Ton cabinet n'a encore enregistré les chiffres d'aucune année passée.")
-    expect(screen.queryAllByText(/n'ont pas pu être affiché/)).toHaveLength(0)
+    screen.getByText('Ton cabinet n’a encore enregistré les chiffres d’aucune année passée.')
+    expect(screen.queryAllByText(/n’ont pas pu être affiché/)).toHaveLength(0)
+    expect(document.body.textContent).not.toMatch(/\p{L}'\p{L}/u)
   })
 
   it('prévient quand les recettes ne sont lues qu’en partie', async () => {
@@ -414,7 +417,7 @@ describe('ClientSimulation — la projection muette sur une lecture partielle (R
     faux.muet = { pieces: 1 }
     await monter()
     expect(screen.getByTestId('projection-muette').textContent).toBe(PROJECTION_MUETTE)
-    for (const libelle of ['Recettes encaissées à ce jour', 'Recettes projetées sur l\'année', 'Cotisations appelées à date', 'Cotisations projetées sur l\'année']) {
+    for (const libelle of ['Recettes encaissées à ce jour', 'Recettes projetées sur l’année', 'Cotisations appelées à date', 'Cotisations projetées sur l’année']) {
       expect(screen.queryByText(libelle), libelle).toBeNull()
     }
     screen.getByText(/Tes données n'ont pas pu être affichées en entier/)
@@ -606,7 +609,7 @@ describe('ClientSimulation — les cotisations prélevées', () => {
     await monter()
     expect(valeur('Cotisations appelées à date')).toBe('430,00 €')
     // 430 € sur 2,7 mois, ramenés à douze.
-    expect(valeur("Cotisations projetées sur l'année")).toBe('1 935,00 €')
+    expect(valeur('Cotisations projetées sur l’année')).toBe('1 935,00 €')
   })
 })
 
@@ -754,7 +757,7 @@ describe('ClientSimulation — les ventes facturées, le drapeau levé (VF8e)', 
     await monter()
     expect(screen.getByText(BANDEAU).getAttribute('title')).toBe('ventes facturées refusées : Accès refusé à ce dossier.')
     expect(screen.getByRole('heading', { name: 'Projection 2026' })).toBeTruthy()
-    for (const libelle of ['Recettes encaissées à ce jour', 'Recettes projetées sur l\'année', 'Cotisations appelées à date', 'Cotisations projetées sur l\'année']) {
+    for (const libelle of ['Recettes encaissées à ce jour', 'Recettes projetées sur l’année', 'Cotisations appelées à date', 'Cotisations projetées sur l’année']) {
       expect(screen.queryByText(libelle)).toBeNull()
     }
     expect(screen.queryByText(/€/)).toBeNull()

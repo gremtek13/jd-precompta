@@ -839,3 +839,11 @@ describe('la recette du jour', () => {
     sansBouton('Saisir dans ta caisse')
   })
 })
+
+// Parcours du praticien à 390 px (18/12/2026) : le titre « Saisir un mois » redisait son bouton « Saisir un mois… », juste à côté.
+it('le titre de la saisie de plusieurs jours ne redit pas son bouton', async () => {
+  await monter()
+  expect(screen.getByRole('heading', { name: 'Plusieurs jours d’un coup' })).toBeTruthy()
+  expect(screen.queryByRole('heading', { name: /Saisir un mois/ })).toBeNull()
+  expect(bouton('Saisir un mois…')).toBeTruthy()
+})

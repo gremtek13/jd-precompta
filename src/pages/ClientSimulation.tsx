@@ -212,7 +212,7 @@ export default function ClientSimulation() {
   }, [dossierId, ouverte, annee])
 
   if (!dossierId) {
-    return <p className="muted">Aucun dossier ne t'est encore rattaché — contacte ton cabinet comptable.</p>
+    return <p className="muted">Aucun dossier ne t’est encore rattaché — contacte ton cabinet comptable.</p>
   }
   // Fermée par la case lue à la connexion (rien n'a été demandé), ou par la base au moment de la lecture.
   const raisonDeSeTaire = !ouverte ? SIMULATION_SANS_BANQUE : fermee
@@ -280,8 +280,8 @@ export default function ClientSimulation() {
 
       <div className="brouillon-banner">
         <strong>Estimation indicative</strong> — une projection pour anticiper, pas un calcul officiel de
-        régularisation URSSAF ni un substitut à l'avis de ton cabinet. Limitée aux charges
-        sociales : pour l'impôt sur le revenu, le simulateur des impôts reste plus fiable (il connaît le
+        régularisation URSSAF ni un substitut à l’avis de ton cabinet. Limitée aux charges
+        sociales : pour l’impôt sur le revenu, le simulateur des impôts reste plus fiable (il connaît le
         foyer fiscal entier, que ton cabinet ne voit pas ici).
       </div>
 
@@ -292,8 +292,8 @@ export default function ClientSimulation() {
           <>
             <p className="muted" style={{ marginTop: -8 }}>
               {projection.caProjete === null
-                ? "Moins d'un mois s'est écoulé depuis le 1er janvier : la projection s'affichera à la fin janvier."
-                : `D'après les ${projection.moisEcoules.toFixed(1).replace('.', ',')} mois écoulés cette année, `
+                ? 'Moins d’un mois s’est écoulé depuis le 1er janvier : la projection s’affichera à la fin janvier.'
+                : `D’après les ${projection.moisEcoules.toFixed(1).replace('.', ',')} mois écoulés cette année, `
                   + 'ramenés à 12 mois — une règle simple, pas une prévision fine.'}
             </p>
             <div style={{ display: 'flex', gap: 32, flexWrap: 'wrap' }}>
@@ -305,7 +305,7 @@ export default function ClientSimulation() {
                 <strong>{formatMoney(projection.ca)}</strong>
               </div>
               <div>
-                <span className="muted" style={{ display: 'block' }}>Recettes projetées sur l'année</span>
+                <span className="muted" style={{ display: 'block' }}>Recettes projetées sur l’année</span>
                 <strong>{projection.caProjete === null ? '—' : formatMoney(projection.caProjete)}</strong>
                 {projection.caProjete !== null && referenceN1?.chiffre_affaires != null && (
                   <span className="muted" style={{ marginLeft: 8 }}>({ecartPct(projection.caProjete, referenceN1.chiffre_affaires)} vs {annee - 1})</span>
@@ -316,7 +316,7 @@ export default function ClientSimulation() {
                 <strong>{formatMoney(projection.cotis)}</strong>
               </div>
               <div>
-                <span className="muted" style={{ display: 'block' }}>Cotisations projetées sur l'année</span>
+                <span className="muted" style={{ display: 'block' }}>Cotisations projetées sur l’année</span>
                 <strong>{projection.cotisationsProjetees === null ? '—' : formatMoney(projection.cotisationsProjetees)}</strong>
                 {projection.cotisationsProjetees !== null && referenceN1?.total_cotisations_sociales != null && (
                   <span className="muted" style={{ marginLeft: 8 }}>({ecartPct(projection.cotisationsProjetees, referenceN1.total_cotisations_sociales)} vs {annee - 1})</span>
@@ -340,12 +340,12 @@ export default function ClientSimulation() {
       <div className="card table-scroll" style={{ padding: 0, marginBottom: 20 }}>
         {references.length === 0 ? (
           <div className="empty-state">
-            {referencesIncompletes ? "Tes repères n'ont pas pu être affichés." : "Ton cabinet n'a encore enregistré les chiffres d'aucune année passée."}
+            {referencesIncompletes ? 'Tes repères n’ont pas pu être affichés.' : 'Ton cabinet n’a encore enregistré les chiffres d’aucune année passée.'}
           </div>
         ) : (
           <table>
             <thead>
-              <tr><th>Année</th><th>Chiffre d'affaires</th><th>Cotisations sociales</th><th>Bénéfice déclaré</th></tr>
+              <tr><th>Année</th><th>Chiffre d’affaires</th><th>Cotisations sociales</th><th>Bénéfice déclaré</th></tr>
             </thead>
             <tbody>
               {references.map((r) => (

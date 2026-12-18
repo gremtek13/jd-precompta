@@ -103,7 +103,7 @@ export default function ClientInformations() {
   }
 
   if (!dossierId) {
-    return <p className="muted">Aucun dossier ne t'est encore rattaché — contacte ton cabinet comptable.</p>
+    return <p className="muted">Aucun dossier ne t’est encore rattaché — contacte ton cabinet comptable.</p>
   }
 
   return (
@@ -119,8 +119,8 @@ export default function ClientInformations() {
         // 02/12/2026) : il s'y lisait tel quel, « permission denied for table informations_dossier », en anglais et au nom d'une table.
         <div className="card" style={{ maxWidth: 640 }}>
           <p className="error-text" role="alert" title={erreurChargement} style={{ margin: 0 }}>
-            Tes réponses n'ont pas pu être chargées : le formulaire ne s'affiche pas, pour que rien de ce que tu avais mis ne
-            s'efface. Recharge la page.
+            Tes réponses n’ont pas pu être chargées : le formulaire ne s’affiche pas, pour que rien de ce que tu avais mis ne
+            s’efface. Recharge la page.
           </p>
         </div>
       ) : (
@@ -149,20 +149,20 @@ export default function ClientInformations() {
             </div>
 
             <div className="field">
-              <label htmlFor="jours">Jours travaillés dans l'année</label>
+              <label htmlFor="jours">Jours travaillés dans l’année</label>
               <input id="jours" type="number" inputMode="numeric" min={0} max={366} value={joursTravailles} onChange={(e) => setJoursTravailles(e.target.value)} style={{ maxWidth: 140 }} />
             </div>
 
             <div className="field">
               <label>
                 <input type="checkbox" checked={ticketsRestaurant} onChange={(e) => setTicketsRestaurant(e.target.checked)} style={{ marginRight: 6 }} />
-                J'ai des titres-restaurant
+                J’ai des titres-restaurant
               </label>
             </div>
             <div className="field">
               <label>
                 <input type="checkbox" checked={chequesVacances} onChange={(e) => setChequesVacances(e.target.checked)} style={{ marginRight: 6 }} />
-                J'ai des chèques-vacances
+                J’ai des chèques-vacances
               </label>
             </div>
 
