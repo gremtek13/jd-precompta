@@ -109,7 +109,7 @@ describe('la carte des paramètres des cotisations', () => {
 
   it('le taux dentiste d’un chirurgien-dentiste, refusé avant le clic hors de 0 à 1 ou plus fin que le centième', async () => {
     afficher(lus('2015-01-01'), { profession: 'chirurgien_dentiste' })
-    for (const taux of ['1,5', '0,355', 'trente']) {
+    for (const taux of ['1,5', '0,355', 'trente', '0 35', '35 %']) {
       fireEvent.change(screen.getByLabelText('Taux dentiste 2025 (relevé SNIR)'), { target: { value: taux } })
       expect(screen.getByText(/se saisit entre 0 et 1, au centième/)).toBeTruthy()
       expect((bouton() as HTMLButtonElement).disabled).toBe(true)

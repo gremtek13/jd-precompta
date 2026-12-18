@@ -1,4 +1,5 @@
 import type { ParametresEstimation } from './voletSocialPamc'
+import { lireLaSaisie, type ReglesDeSaisie } from './saisieDecimale'
 
 // LES PARAMÈTRES DES COTISATIONS (ligne 27, TNS-Q1 et TNS-Q4, réponses du cabinet du 07/11/2026) : le début d'activité du
 // dossier, et pour chaque exercice le bénéfice de l'ACRE et le « taux dentiste » du relevé SNIR d'un chirurgien-dentiste.
@@ -216,6 +217,10 @@ export function saisieDe(valeurs: ValeursDesParametres): SaisieDesParametres {
   }
 }
 
+/** Le taux dentiste tapé : un coefficient du relevé SNIR (« 0,35 »), positif, sans unité — « % » le lirait cent fois trop
+ *  grand ; les décimales telles que tapées, le centième jugé ensuite par `tauxDentisteAdmis` (« 0,350 » se lit 0,35). */
+export const REGLES_DU_TAUX_DENTISTE: ReglesDeSaisie = { decimales: 'libre', negatif: false }
+
 /**
  * La saisie telle qu'elle part, ou le refus que la base opposerait, redit avant le clic : une date du calendrier
  * (AAAA-MM-JJ, entre 1900 et 2100, `debuts_d_activite_date`), un taux entre 0 et 1 au centième, virgule ou point.
@@ -238,8 +243,8 @@ export function valeursSaisies(
   }
   let taux: number | null = null
   if (s.tauxDentiste.trim() !== '') {
-    const t = s.tauxDentiste.trim().replace(',', '.')
-    const n = /^\d+(\.\d+)?$/.test(t) ? Number(t) : Number.NaN
+    const lu = lireLaSaisie(s.tauxDentiste, REGLES_DU_TAUX_DENTISTE)
+    const n = lu.etat === 'lu' ? lu.valeur : Number.NaN
     if (!tauxDentisteAdmis(n)) {
       return { valeurs: null, refus: 'Le taux dentiste se saisit entre 0 et 1, au centième, comme le relevé SNIR le porte (par exemple 0,35).' }
     }
