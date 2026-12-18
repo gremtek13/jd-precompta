@@ -1,6 +1,6 @@
 import type { ConventionDuSolde } from './couvertureRelue'
-import { parseMontantBancaire } from './csv'
 import { formatDate, formatMoney } from './format'
+import { MONTANT_SIGNE, lireLaSaisie } from './saisieDecimale'
 import { controlerSolde, type ControleSolde } from './soldeReleve'
 
 // LE CONTRÔLE D'UN RELEVÉ OFX PAR L'ENCHAÎNEMENT (OFX-COUV-Q1, recommandation (A), posée au cabinet le 18/12/2026, PAS ENCORE
@@ -148,9 +148,11 @@ export function ouvertureDeLOfx(ofx: OfxAControler, controles: readonly Controle
   return { etat: 'par_l_enchainement', precedent: { fichier: precedent.source_fichier, jour, solde: precedent.solde_final }, convention, controle }
 }
 
-/** Le montant de la réponse saisie, ou nul : il se lit comme un montant de la banque (lib/csv.ts), jamais autrement. */
+/** Le montant de la réponse saisie, ou nul : il se lit par la règle commune des nombres saisis (lib/saisieDecimale.ts), signé. */
 function montantSaisi(reponse: ReponseDeLOuverture | null): number | null {
-  return reponse?.choix === 'saisi' ? parseMontantBancaire(reponse.texte.trim()) : null
+  if (reponse?.choix !== 'saisi') return null
+  const lu = lireLaSaisie(reponse.texte, MONTANT_SIGNE)
+  return lu.etat === 'lu' ? lu.valeur : null
 }
 
 /** Ce qui retient l'import avant le clic : une question sans réponse, ou un solde saisi illisible ; sinon nul. */
