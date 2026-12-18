@@ -700,7 +700,11 @@ describe('les essais de la base, rejoués en production', () => {
     // à 326, 25 contrôles justes, « rien n'est resté » compris, et `couvertureDuReleveParCompte` (14), `banqueClient` (86),
     // `caseDossier` (80), `lecturesDuClientResserrees` (100) et `comptesBancaires` (38) aussi, sans EN ATTENTE. Restent « apres » :
     // `factureInternationale` (e7a) et `identifiantDuFichierEreporting`, préparées, pas appliquées.
-    expect(cas.length).toBe(19)
+    // Vingt le même jour : `conventionDuSoldeAuxSeulsVoisins` (REL-BQ1-Q9, `convention_du_solde_aux_seuls_voisins`, préparée 56)
+    // entré dans la famille « apres », après sa migration préparée ; 9 contrôles justes sur une copie de la réplique à 326 munie
+    // d'elle (ses gardes de tête et de fin éprouvées, ses étapes 4 et 6 en faute sous le corps de la 55), sa ligne « EN ATTENTE »
+    // seule sans elle.
+    expect(cas.length).toBe(20)
     for (const [essai, c] of cas) {
       expect(CLASSEMENT.production, essai).toContain(essai)
       expect(c.raison.length, essai).toBeGreaterThan(20)

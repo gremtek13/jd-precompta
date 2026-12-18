@@ -122,3 +122,50 @@ cette table.
 **Q7 (A)** — « Non : l'enchaînement suffit, et un nouvel import la pose. » Rien à écrire : aucun geste pour dire la convention
 d'un contrôle d'avant, aucune donnée posée par la migration ; un contrôle d'avant reste nul et se lit au chaînage, et
 réimporter son fichier pose sa convention (prouvée par le fichier, par l'enchaînement, ou dite).
+
+## 6. REL-BQ1-Q9, le 18/12/2026 : le vote du compte, et la préparée n° 56
+
+**Le défaut.** Une convention nulle (un contrôle d'avant la n° 55, que Q7 (A) laisse nul) se lit au chaînage du précédent, sinon
+à celui des suivants (les relevés dont il est le précédent), sinon à « l'accord de tous les chaînages du compte ». Ce dernier
+recours n'est pas local : un relevé importé n'importe où sur le compte, des années plus tard, y ajoute son chaînage — ce que le
+§ 5 refuse à un voisin (« la convention d'un relevé que rien n'a changé »). Établi sur le module (`conventionAuxSeulsVoisins.test.ts`)
+et sur une copie de la réplique à 326 (l'essai de la n° 56, étapes 1 à 4), dans les deux sens :
+
+- **un chaînage contraire ôte une convention** : 2025 chaîné au matin, mars clos d'un autre solde que février et sans suivant,
+  daté par le seul compte ; un import de 2026, au matin puis la veille au soir, et mars devient « convention inconnue ». Le module
+  ne le relit plus : « Mon année » ne compte plus mars, `moisRecusDuReleve` le retire de l'alerte du chiffre d'affaires (et de
+  l'avis du micro-BNC, de l'export par période), et l'attention se tait (elle ne dit que les mouvements changés). La base, qui
+  ne relit pas une convention inconnue, ne retire rien : les deux divergent. Sur les relevés de « Démonstration » rejoués par le
+  module (23 sur 23 tiennent), deux relevés ajoutés en 2027 font de même passer le second import de mars 2025 au matin à une
+  convention inconnue (24 sur 25) ;
+- **un premier chaînage en impose une** : deux relevés de 2025 qu'aucun voisin ne datait, le premier jour de l'un portant une
+  opération ; l'import de 2026 (au matin, puis la veille au soir) fait voter le compte « la veille au soir », et ce relevé « ne
+  tient plus (−100,00 €) » : l'attention le dit à tort, et la base retire janvier 2025 du « reste à envoyer » — le praticien se
+  voit réclamer un relevé de l'an passé pour un import de cette année.
+
+La validation n'est pas touchée : elle ne lit pas la couverture relue. Le module et la base décident la même convention ; leurs
+conséquences diffèrent par la règle de la n° 55 (la base ne rend jamais un mois de plus qu'hier, elle ne relit pas un relevé
+de convention inconnue). Le vote du compte est ÉCRIT (le module, le texte de la n° 55, l'historique du 17/12/2026) : le corriger
+change une règle tranchée, d'où la question.
+
+**REL-BQ1-Q9 (posée au cabinet).** (A), recommandée : une convention nulle ne se lit qu'au chaînage de ses seuls voisins, le
+précédent, sinon les suivants, jamais au vote du reste du compte ; un import ne change plus que ses voisins. Le prix : un relevé
+que seul le compte datait ne couvre plus rien dans « Mon année » jusqu'à son prochain import (Q6 la prouve et la garde), et la
+base n'y perd aucun mois. Relevé en production le 18/12/2026, en lecture seule : sur 45 contrôles datés (tous nuls), un seul
+dépend du vote — le second import de mars 2025 de « Démonstration » (`releve-2025-03-bis.csv`), son précédent étant son jumeau
+de même période ; le jumeau couvre mars en entier : aucun mois ne change. (B) : garder le vote (la règle de la n° 55).
+
+**La préparée n° 56** (`convention_du_solde_aux_seuls_voisins`, par l'outil, son retour aussi) : `couverture_du_releve`
+remplacée, le corps de la n° 55 moins la CTE `du_compte`, sa jointure et ses deux `coalesce` ; même signature, mêmes droits.
+Le module tombe le même recours sous `CONVENTION_AUX_SEULS_VOISINS_PREVUE` (`lib/conventionAuxSeulsVoisins.ts`), baissé jusqu'au
+commit qui la range ; `conventionDuSoldeAuxSeulsVoisins.test.ts` confronte les deux textes. Au banc (copie de la réplique à 326) :
+seule, puis dans la chaîne avant C7 ; son essai juste sous elle, en faute (étapes 4 et 6) sous le corps de la n° 55, « EN
+ATTENTE » sans elle ; l'essai de la n° 55 accepte les deux corps.
+
+**Juin 2025 de « Démonstration »** : la base le dit couvert, « Mon année » non couvert ; aucun n'a tort. Juin est venu par un
+fichier OFX, qui ne porte qu'un solde et ne se contrôle pas. La base répond « un relevé de ce mois est-il arrivé ? » (la règle
+d'hier pour un mois sans relevé contrôlé, que la n° 55 garde : sinon chaque mois importé sans soldes se réclamerait de nouveau) ;
+« Mon année » répond « le total de ce mois est-il prouvé ? » (un mois ne se compte que couvert par un relevé contrôlé qui tient).
+Le déroulé le montre comme la règle (DEROULE.md, « C'est la règle à montrer, pas un défaut »). La n° 56 ne le change pas : la
+convention n'y est pour rien. Le fermer serait contrôler un OFX par l'enchaînement de son solde de clôture avec le relevé
+précédent — une autre conception, que rien ne demande aujourd'hui.
