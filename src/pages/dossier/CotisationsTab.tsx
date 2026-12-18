@@ -60,6 +60,7 @@ import {
 import { lueAvecSaDescription, lueAvecSaPart } from '../../lib/gestesDesEcheances'
 import { AIDE_DE_LA_PART, AUTRES_IMPOTS_DES_COTISATIONS_PREVUS, lireLaPartAutresImpots } from '../../lib/autresImpotsDesCotisations'
 import ReunirEcheancesModal from './ReunirEcheancesModal'
+import ParametresDesCotisationsDeLOnglet from './ParametresDesCotisationsDeLOnglet'
 import { accorderLeGroupe, accorder } from '../../lib/pluriel'
 import { PHRASE_DES_CONDITIONS_DES_CONTRATS_FACULTATIFS } from '../../lib/conditionsDesContratsFacultatifs'
 import { PHRASE_DES_COTISATIONS_DU_CONJOINT_COLLABORATEUR } from '../../lib/cotisationsDuConjointCollaborateur'
@@ -1082,6 +1083,8 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
   // (relecture adverse du 12/12/2026).
   const anneeRetenue: ValeurAnnee = typeof anneeFilter === 'number' && !anneesDisponibles.includes(anneeFilter) ? 'toutes' : anneeFilter
   const cotisationsFiltrees = anneeRetenue === 'toutes' ? cotisations : cotisations.filter((c) => anneeDe(c.echeance) === anneeRetenue)
+  // L'exercice de l'ACRE et du taux dentiste dans la carte des paramètres : celui choisi, sinon l'année en cours à Paris.
+  const anneeDesParametres = typeof anneeRetenue === 'number' ? anneeRetenue : anneeDe(aujourdHuiAParis())
 
   // La recherche ne filtre QUE les lignes affichées : les quatre totaux ci-dessous restent calculés
   // sur `cotisationsFiltrees`. Les brancher sur la recherche ferait varier le « reste à verser » et la
@@ -1147,6 +1150,11 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
         consequence="Une échéance payée depuis le compte personnel ne se déclare pas : un paiement d’avant l’ouverture, dans les comptes repris, ne serait pas dit avant le clic."
       />
       <BrouillonBanner />
+
+      {/* Le début d'activité et l'ACRE (COT-DEBUT-Q1 (A)) : la carte du volet social de Clôture, montée ici même sans 2035, pour
+          l'exercice choisi, sinon l'année en cours. */}
+      <ParametresDesCotisationsDeLOnglet dossierId={dossierId} annee={anneeDesParametres}
+        exerciceValide={anneesValidees.includes(anneeDesParametres)} />
 
       <div className="card" style={{ marginBottom: 20 }}>
         <h3 style={{ marginTop: 0 }}>Ajouter une échéance</h3>

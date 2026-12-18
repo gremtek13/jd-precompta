@@ -3036,6 +3036,16 @@ describe('ClotureTab — valider l’exercice', () => {
     expect(screen.queryAllByText(/Sa validation a écrit l’ouverture|s’ouvre sans soldes reportés/)).toHaveLength(0)
   })
 
+  // CLOT-VIDE-Q1 (A) : un exercice validé ne dit pas ses mouvements non classés — plus rien ne les classe.
+  it('un exercice validé ne compte pas ses mouvements non classés au-dessus de sa 2035', async () => {
+    poserTenu()
+    faux.parTable.exercices_valides = [{ ...VALIDE, declaration: INSTANTANE }]
+    faux.parTable.lignes_bancaires = [PAIEMENT, { ...PAIEMENT, id: 'nr', statut: 'non_rapprochee', piece_id: null }]
+    monterAvec()
+    await screen.findByText(/2035 validée le 15\/01\/2026/)
+    expect(screen.queryByText(/pas encore classé/)).toBeNull()
+  })
+
   it('montre la 2035 validée, pas un calcul d’aujourd’hui, et la remplit telle quelle', async () => {
     poserTenu()
     faux.parTable.exercices_valides = [{ ...VALIDE, declaration: INSTANTANE }]
@@ -4605,5 +4615,51 @@ describe('ClotureTab — les avis du PDF près du bouton, la raison d’un bouto
     } finally {
       vi.restoreAllMocks()
     }
+  })
+})
+
+// CLOT-VIDE-Q1 (A) : au-dessus de la 2035, les mouvements du relevé de l'exercice qui ne sont pas encore classés, comptés par la
+// règle du point de la Vue d'ensemble (lib/mouvementsNonClassesDeLExercice.ts) ; muette sans aucun, sans chiffre sur une lecture
+// partielle ; le bouton ouvre Banque sur « Non rapprochés », l'exercice réglé.
+describe('ClotureTab — les mouvements du relevé non classés, dits au-dessus de la 2035', () => {
+  const libre = (id: string, date: string, statut = 'non_rapprochee') => ({
+    id, dossier_id: 'dossier-de-test', date, libelle: 'VIR DIVERS', montant: -5, statut, piece_id: null, cotisation_id: null,
+    categorie_id: null, emprunt_id: null, ventilee: false, reglement_groupe: false, compte_bilan: null, declaration_tva_id: null,
+    prelevement_personnel: false, source_fichier: null, libelle_brut: null, created_at: '2025-01-07T09:00:00Z',
+  })
+  // Le texte du nœud, ses espaces insécables (`typo`) ramenées à des espaces par la normalisation de Testing Library.
+  const PHRASE = '2 mouvements du relevé de 2025 ne sont pas encore classés : ils ne sont pas dans cette 2035.'
+
+  it('les compte pour l’exercice affiché seul, et mène à Banque sur « Non rapprochés »', async () => {
+    poser()
+    faux.parTable.lignes_bancaires = [
+      libre('m1', '2025-02-03'), libre('m2', '2025-07-01'), libre('m3', '2026-01-04'), libre('m4', '2025-03-03', 'ignoree'),
+    ]
+    const onNavigate = vi.fn()
+    render(
+      <ContexteDossier annee={2025}>
+        <ClotureTab statutTva={null} dossierId="dossier-de-test" assujettiTva periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} onNavigate={onNavigate} />
+      </ContexteDossier>,
+    )
+    const phrase = await screen.findByText(PHRASE)
+    fireEvent.click(within(phrase.closest('.card') as HTMLElement).getByRole('button', { name: 'Voir les mouvements non rapprochés' }))
+    expect(onNavigate).toHaveBeenCalledWith('banque', undefined, 'non_rapprochee')
+  })
+
+  it('muette sans mouvement non classé', async () => {
+    poser()
+    faux.parTable.lignes_bancaires = [libre('m1', '2025-02-03', 'rapprochee')]
+    monter(2025)
+    await screen.findByText(/Report sur la déclaration des revenus 2025/)
+    expect(screen.queryByText(/pas encore classé/)).toBeNull()
+  })
+
+  it('sur un relevé lu en partie, aucun nombre', async () => {
+    poser({ lignes_bancaires: 1 })
+    faux.parTable.lignes_bancaires = [libre('m1', '2025-02-03'), libre('m2', '2025-07-01')]
+    monter(2025)
+    const phrase = await screen.findByText(/Les mouvements du relevé de 2025 qui ne sont pas encore classés ne sont pas comptés/)
+    expect(phrase.textContent).not.toMatch(/\d+ mouvements? du relevé/)
+    expect(screen.queryByText(PHRASE)).toBeNull()
   })
 })

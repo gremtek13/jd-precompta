@@ -2242,7 +2242,7 @@ describe('pointsDuParametrageDUnDossierNeuf', () => {
 
   it('un dossier neuf, tout lu : les trois, chacune vers son onglet, en attention', () => {
     expect(ids({ parametresDesCotisations: lus(null), premiereAnneeTenueLue: null, comptesBancaires: aucunCompte })).toEqual([
-      'debut-d-activite-non-dit>cloture:attention', 'premiere-annee-tenue-non-dite>informations:attention', 'aucun-compte-bancaire>informations:attention',
+      'debut-d-activite-non-dit>cotisations:attention', 'premiere-annee-tenue-non-dite>informations:attention', 'aucun-compte-bancaire>informations:attention',
     ])
   })
 
