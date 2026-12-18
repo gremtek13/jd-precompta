@@ -179,6 +179,27 @@ export function controleDeLOfx(
   return controle === null ? null : { controle, convention: 'matin' }
 }
 
+/**
+ * Ce que le solde saisi donne, dit sous la question AVANT le clic (relecture adverse du 18/12/2026) : sans elle, une faute de
+ * frappe s'importait en relevé qui ne boucle pas — gardé en base, il retient la validation de l'exercice, et aucun écran ne
+ * réécrit le contrôle d'un relevé déjà importé (le même fichier réimporté n'écrit plus rien : ses opérations sont déjà là). Nul
+ * hors de la question, ou tant que la réponse n'est pas un montant lisible (`refusDeLOuverture` le dit).
+ */
+export function phraseDuSoldeSaisi(ouverture: OuvertureDeLOfx | null, ofx: OfxAControler, reponse: ReponseDeLOuverture | null): string | null {
+  if (ouverture?.etat !== 'a_demander') return null
+  const lu = controleDeLOfx(ouverture, ofx, reponse)
+  if (lu === null) return null
+  const { controle } = lu
+  return controle.coherent
+    ? `Avec le solde saisi et les opérations du fichier, le relevé retrouve le solde comptable du ${formatDate(controle.dateFinale)} : `
+      + 'il boucle, et ses jours compteront comme couverts.'
+    : `Avec le solde saisi (${formatMoney(controle.soldeInitial)}) et les opérations du fichier, le relevé donne `
+      + `${formatMoney(controle.attendu)}, alors que le solde comptable du ${formatDate(controle.dateFinale)} indique `
+      + `${formatMoney(controle.soldeFinal)} : écart de ${formatMoney(Math.abs(controle.ecart))}. Vérifiez le solde saisi : le relevé `
+      + 's’importerait comme un relevé qui ne boucle pas, et retiendrait la validation de l’exercice ; son contrôle ne se corrige plus '
+      + 'ensuite depuis l’import.'
+}
+
 /** Ce que l'aperçu dit avant le clic, hors de la question (que l'écran pose à part) ; nul pour une question. */
 export function phraseDeLOuverture(ouverture: OuvertureDeLOfx): string | null {
   if (ouverture.etat === 'sans_objet') return ouverture.raison

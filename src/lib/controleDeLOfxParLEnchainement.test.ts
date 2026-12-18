@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU, controleDeLOfx, ouvertureDeLOfx, phraseDeLOuverture, REFUS_OUVERTURE_ILLISIBLE,
+  CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU, controleDeLOfx, ouvertureDeLOfx, phraseDeLOuverture, phraseDuSoldeSaisi, REFUS_OUVERTURE_ILLISIBLE,
   REFUS_SANS_OUVERTURE, refusDeLOuverture, type ControleVoisin, type OfxAControler,
 } from './controleDeLOfxParLEnchainement'
 
@@ -143,6 +143,35 @@ describe('la question du solde d’ouverture : sa réponse, ses refus avant le c
       ecart: 0, coherent: true } })
     expect(controleDeLOfx(question, DECEMBRE, { choix: 'saisi', texte: '900' })).toMatchObject({ controle: { coherent: false, ecart: -100 } })
   })
+  it('le solde saisi se lit en centimes, signé, sous ses espaces insécables ou fines, son signe moins typographique compris', () => {
+    for (const [texte, solde] of [['1\u00a0000,00', 1000], ['1\u202f000,00 €', 1000], ['-12,30', -12.3], ['\u221212,30', -12.3], ['0', 0]] as const) {
+      expect(controleDeLOfx(question, DECEMBRE, { choix: 'saisi', texte })?.controle.soldeInitial).toBe(solde)
+    }
+    // Trois décimales : un montant que la règle commune refuse, jamais arrondi en silence.
+    expect(refusDeLOuverture(question, { choix: 'saisi', texte: '1000,005' })).toBe(REFUS_OUVERTURE_ILLISIBLE)
+    // Au centime : 0,10 + 0,20 − 0,30 ne laisse aucun écart de flottant.
+    const centimes: OfxAControler = { ...DECEMBRE, solde: { date: '2026-12-31', montant: 0 }, operations: [
+      { date: '2026-12-02', montant: 0.1 }, { date: '2026-12-03', montant: 0.2 }] }
+    expect(controleDeLOfx(question, centimes, { choix: 'saisi', texte: '-0,30' })?.controle).toMatchObject({ coherent: true, ecart: 0 })
+  })
+
+  // Relecture adverse du 18/12/2026 : le solde saisi ne se disait pas avant le clic ; une faute de frappe partait en relevé qui ne
+  // boucle pas, gardé en base, sans remède depuis l'import.
+  it('ce que donne le solde saisi se dit avant le clic : l’écart et son remède, ou le relevé qui boucle', () => {
+    expect(phraseDuSoldeSaisi(question, DECEMBRE, null)).toBeNull()
+    expect(phraseDuSoldeSaisi(question, DECEMBRE, { choix: 'sans_controle' })).toBeNull()
+    expect(phraseDuSoldeSaisi(question, DECEMBRE, { choix: 'saisi', texte: 'mille' })).toBeNull()
+    expect(lisible(phraseDuSoldeSaisi(question, DECEMBRE, { choix: 'saisi', texte: '1 000' }))).toBe('Avec le solde saisi et les opérations '
+      + 'du fichier, le relevé retrouve le solde comptable du 31/12/2026 : il boucle, et ses jours compteront comme couverts.')
+    expect(lisible(phraseDuSoldeSaisi(question, DECEMBRE, { choix: 'saisi', texte: '100' }))).toBe('Avec le solde saisi (100,00 €) et les '
+      + 'opérations du fichier, le relevé donne 304,80 €, alors que le solde comptable du 31/12/2026 indique 1 204,80 € : écart de 900,00 €. '
+      + 'Vérifiez le solde saisi : le relevé s’importerait comme un relevé qui ne boucle pas, et retiendrait la validation de l’exercice ; '
+      + 'son contrôle ne se corrige plus ensuite depuis l’import.')
+    // Hors de la question (l'enchaînement, sans objet, rien), rien ne se dit ici : `phraseDeLOuverture` le dit.
+    expect(phraseDuSoldeSaisi(ouvertureDeLOfx(DECEMBRE, [NOVEMBRE], 'x.ofx'), DECEMBRE, { choix: 'saisi', texte: '1' })).toBeNull()
+    expect(phraseDuSoldeSaisi(null, DECEMBRE, { choix: 'saisi', texte: '1' })).toBeNull()
+  })
+
   it('« je n’ai pas ce solde » : aucun refus, aucun contrôle — l’import d’hier', () => {
     expect(refusDeLOuverture(question, { choix: 'sans_controle' })).toBeNull()
     expect(controleDeLOfx(question, DECEMBRE, { choix: 'sans_controle' })).toBeNull()

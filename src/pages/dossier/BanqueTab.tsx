@@ -57,7 +57,7 @@ import {
 import { phraseDuReleveQuiNeTientPlus, relevesQuiNeTiennentPlus } from '../../lib/relevesQuiNeTiennentPlus'
 import { QuestionDeLaConvention } from './QuestionDeLaConvention'
 import {
-  CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU, controleDeLOfx, ouvertureDeLOfx, phraseDeLOuverture, refusDeLOuverture,
+  CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU, controleDeLOfx, ouvertureDeLOfx, phraseDeLOuverture, phraseDuSoldeSaisi, refusDeLOuverture,
   type OfxAControler, type ReponseDeLOuverture,
 } from '../../lib/controleDeLOfxParLEnchainement'
 import { QuestionDeLOuvertureDeLOfx } from './QuestionDeLOuvertureDeLOfx'
@@ -2399,10 +2399,11 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
           </ul>
           {/* REL-BQ1-Q10 (A), pas encore tranchée (lib/remedeDuReleve.ts) : les mouvements que l'import du relevé n'a pas écrits, et
               leur retrait. La carte ne se montre que sur un relevé et des contrôles lus en entier ; pendant une relecture, aucun
-              geste. Drapeau baissé, la carte d'hier. */}
-          {REMEDE_DU_RELEVE_PREVU && !loading && (
+              geste, mais le remède reste monté : la phrase qui dit l'issue d'un retrait survit à la relecture qui le suit.
+              Drapeau baissé, la carte d'hier. */}
+          {REMEDE_DU_RELEVE_PREVU && (
             <RemedeDuReleve dossierId={dossierId} releves={relevesQuiNeTiennentPlusDuReleve} lignes={lignes} frontiere={frontiere}
-              onRelire={load} />
+              enRelecture={loading} onRelire={load} />
           )}
         </div>
       )}
@@ -3659,8 +3660,13 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       solde: ofxQif.soldeAnnonce?.nature === 'comptable' ? { date: ofxQif.soldeAnnonce.date, montant: ofxQif.soldeAnnonce.montant } : null,
       operations: interpretation.operations,
     } : null), [ofxQif, interpretation])
-  const ouvertureOfx = useMemo(() => (ofxAControler ? ouvertureDeLOfx(ofxAControler, controlesDuCompte, sourceFileName) : null),
-    [ofxAControler, controlesDuCompte, sourceFileName])
+  // Le compte du relevé d'abord (relecture adverse du 18/12/2026) : tant qu'il n'est pas connu — deux comptes et aucun choisi, ou
+  // les comptes pas encore lus —, `controlesDuCompte` est vide, et l'écran disait « aucun relevé contrôlé de ce compte ne se
+  // termine la veille » d'un compte qu'il ne connaissait pas, puis demandait un solde que l'enchaînement donnerait peut-être. Rien ne
+  // se juge ni ne se demande alors ; l'import est retenu par `refusCompte`, qui le dit.
+  const compteConnu = refusCompte === null
+  const ouvertureOfx = useMemo(() => (ofxAControler && compteConnu ? ouvertureDeLOfx(ofxAControler, controlesDuCompte, sourceFileName) : null),
+    [ofxAControler, compteConnu, controlesDuCompte, sourceFileName])
   // La clé de la question : le fichier, le jour demandé, le solde de clôture et la somme des opérations.
   const cleDeLOuverture = ofxAControler && ouvertureOfx?.etat === 'a_demander'
     ? [sourceFileName ?? '', ouvertureOfx.jour, ofxAControler.solde?.date ?? '', ofxAControler.solde?.montant ?? '',
@@ -4059,6 +4065,12 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
           {ouvertureOfxDite?.etat === 'a_demander' && cleDeLOuverture !== null && (
             <QuestionDeLOuvertureDeLOfx jour={ouvertureOfxDite.jour} raison={ouvertureOfxDite.raison} reponse={reponseOuverture}
               onRepondre={(reponse) => setReponseDeLOuverture({ cle: cleDeLOuverture, reponse })} />
+          )}
+          {/* Ce que donne le solde saisi, avant le clic : une faute de frappe ne s'importe pas en relevé qui ne boucle pas sans être dite. */}
+          {ofxAControler !== null && phraseDuSoldeSaisi(ouvertureOfxDite, ofxAControler, reponseOuverture) !== null && (
+            <p style={controleOfx?.controle.coherent ? undefined : AVERTISSEMENT} className={controleOfx?.controle.coherent ? 'muted' : undefined}>
+              {phraseDuSoldeSaisi(ouvertureOfxDite, ofxAControler, reponseOuverture)}
+            </p>
           )}
           {ofxQif.doutes.map((d) => <p key={d} style={AVERTISSEMENT}>{d}</p>)}
           {phraseDesSensDouteux(ofxQif.sensDouteux) && <p style={AVERTISSEMENT}>{phraseDesSensDouteux(ofxQif.sensDouteux)}</p>}
