@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ContexteDossier } from '../../test/exercicesValides'
 import ClotureTab from './ClotureTab'
 import type { Immobilisation } from '../../lib/types'
@@ -4652,6 +4652,75 @@ describe('ClotureTab — les mouvements du relevé non classés, dits au-dessus 
     monter(2025)
     await screen.findByText(/Report sur la déclaration des revenus 2025/)
     expect(screen.queryByText(/pas encore classé/)).toBeNull()
+  })
+
+  // LE DOSSIER NEUF APRÈS SON PREMIER IMPORT, le cas que la fiche visait : aucune pièce, aucune échéance, un relevé de l'année en
+  // cours dont rien n'est classé. Le 18/12/2026, à Paris : 2026 n'est pas terminé, aucun exercice n'est « à valider ».
+  describe('le dossier neuf après son premier import', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date(2026, 11, 18, 12, 0, 0))
+    })
+    afterEach(() => { vi.useRealTimers() })
+    function poserLeDossierNeuf() {
+      poser({}, [], [])
+      faux.parTable.pieces = []
+      faux.parTable.lignes_bancaires = [libre('m1', '2026-02-03'), libre('m2', '2026-07-01')]
+    }
+
+    it('l’exercice choisi (celui que la page choisit d’emblée) : la phrase au-dessus de sa 2035', async () => {
+      poserLeDossierNeuf()
+      monter(2026)
+      await screen.findByText('2 mouvements du relevé de 2026 ne sont pas encore classés : ils ne sont pas dans cette 2035.')
+      await screen.findByText(/Report sur la déclaration des revenus 2026/)
+    })
+
+    // Sous « Toutes », Clôture ne parcourt que les exercices où quelque chose est classé, ou que la validation attend : 2026,
+    // en cours, n'en est pas. Ses mouvements non classés se disent quand même, sans 2035 inventée ni « Aucune 2035 à préparer ».
+    it('« Toutes » : la phrase sans 2035, et le même bouton vers Banque', async () => {
+      poserLeDossierNeuf()
+      const onNavigate = vi.fn()
+      render(
+        <ContexteDossier annee="toutes">
+          <ClotureTab statutTva={null} dossierId="dossier-de-test" assujettiTva periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} onNavigate={onNavigate} />
+        </ContexteDossier>,
+      )
+      const phrase = await screen.findByText(
+        '2 mouvements du relevé de 2026 ne sont pas encore classés : aucune 2035 ne les compte tant qu’ils ne sont pas classés.')
+      expect(screen.queryByText(/Aucune 2035 à préparer/)).toBeNull()
+      expect(screen.queryByText(/Report sur la déclaration des revenus/)).toBeNull()
+      expect(screen.queryByRole('button', { name: /Remplir le formulaire officiel/ })).toBeNull()
+      fireEvent.click(within(phrase.closest('.card') as HTMLElement).getByRole('button', { name: 'Voir les mouvements non rapprochés' }))
+      expect(onNavigate).toHaveBeenCalledWith('banque', undefined, 'non_rapprochee')
+    })
+
+    // Lu en partie, aucune 2035 ne se calcule et le bandeau le dit déjà : aucun nombre de mouvements nulle part.
+    it('« Toutes », le relevé lu en partie : le bandeau, aucun nombre', async () => {
+      poserLeDossierNeuf()
+      faux.muetApresParTable = { lignes_bancaires: 1 }
+      render(
+        <ContexteDossier annee="toutes">
+          <ClotureTab statutTva={null} dossierId="dossier-de-test" assujettiTva periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} />
+        </ContexteDossier>,
+      )
+      await waitFor(() => expect(document.body.textContent).toMatch(/Une source de la 2035 n.a pas pu être lue en entier/))
+      expect(document.body.textContent).not.toMatch(/\d+ mouvements? du relevé/)
+      expect(screen.queryByText(/Aucune 2035 à préparer/)).toBeNull()
+    })
+
+    it('« Toutes » : un exercice qui a sa 2035 garde la phrase au-dessus d’elle, celui qui n’en a pas la sienne', async () => {
+      poserLeDossierNeuf()
+      faux.parTable.lignes_bancaires = [...(faux.parTable.lignes_bancaires ?? []), libre('m3', '2025-05-05')]
+      faux.parTable.pieces = [PIECE]
+      render(
+        <ContexteDossier annee="toutes">
+          <ClotureTab statutTva={null} dossierId="dossier-de-test" assujettiTva periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} />
+        </ContexteDossier>,
+      )
+      await screen.findByText('1 mouvement du relevé de 2025 n’est pas encore classé : il n’est pas dans cette 2035.')
+      await screen.findByText(
+        '2 mouvements du relevé de 2026 ne sont pas encore classés : aucune 2035 ne les compte tant qu’ils ne sont pas classés.')
+    })
   })
 
   it('sur un relevé lu en partie, aucun nombre', async () => {

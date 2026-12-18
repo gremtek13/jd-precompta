@@ -71,7 +71,9 @@ import {
   libelleDeLaRecette, type RecetteDeCaisse } from '../../lib/recettesDeCaisse'
 import { typo } from '../../lib/typographie'
 import { RAISON_DU_PRIX_AU_DELA } from '../../lib/prixDeCessionEncaisse'
-import { mouvementsNonClassesDeLExercice, phraseDesMouvementsNonClasses } from '../../lib/mouvementsNonClassesDeLExercice'
+import {
+  exercicesNonClassesSansLeur2035, mouvementsNonClassesDeLExercice, phraseDesMouvementsNonClasses,
+} from '../../lib/mouvementsNonClassesDeLExercice'
 import type { FiltreDeBanque } from '../../lib/filtreDeBanqueDemande'
 import type { FicheDemandee } from '../../lib/ficheDemandee'
 
@@ -544,6 +546,31 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
 
   // DEMOBR-Q1 (A) : l'exercice affiché, s'il est validé, remplace le bandeau « Brouillon » par la date que la base a gardée.
   const valideLeAffiche = typeof anneeFilter === 'number' ? validationDe(anneeFilter).valide?.valide_le ?? null : null
+
+  // LES MOUVEMENTS DU RELEVÉ NON CLASSÉS (CLOT-VIDE-Q1 (A)) : la carte, au-dessus de la 2035 de son exercice, et le même bouton vers
+  // Banque sur « Non rapprochés », l'exercice réglé.
+  const carteDesNonClasses = (annee: number, phrase: string) => (
+    <div className="card" style={{ marginBottom: 12 }} data-testid={`non-classes-${annee}`}>
+      <p style={{ margin: 0 }}>{typo(phrase)}</p>
+      {onNavigate && (
+        <button className="btn btn-outline btn-sm" style={{ marginTop: 10 }}
+          onClick={() => { setAnnee(annee); onNavigate('banque', undefined, 'non_rapprochee') }}>
+          Voir les mouvements non rapprochés
+        </button>
+      )}
+    </div>
+  )
+  // Et l'exercice affiché qui n'a AUCUNE 2035 à montrer : sous « Toutes », Clôture ne parcourt que les exercices où quelque chose
+  // est classé (ou que la validation attend) — l'année en cours d'un dossier neuf après son premier import n'y est pas. Ses
+  // mouvements non classés se disent quand même, sans 2035 inventée ; la même règle, qui se tait ou ne compte pas.
+  const nonClassesSansLeur2035 = exercicesNonClassesSansLeur2035({
+    lignes: toutesLesLignes, ventes: ventesDeLaVueDEnsemble, affiches: anneeFilter,
+    avecLeur2035: formulaires.map((f) => f.declaration.annee), ouvert,
+  }).flatMap((annee) => {
+    const phrase = phraseDesMouvementsNonClasses(mouvementsNonClassesDeLExercice({
+      annee, lignes: toutesLesLignes, lectureIncomplete, ventes: ventesDeLaVueDEnsemble, exerciceValide: false }), annee, 'aucune_2035')
+    return phrase === null ? [] : [{ annee, phrase }]
+  })
 
   if (modeComptable === 'engagement') {
     const exercicesACloturer = typeof anneeFilter === 'number' ? [anneeFilter] : anneesDisponibles
@@ -1429,10 +1456,12 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
             + 's’affichent. Rechargez la page.'
           }
         />
-      ) : formulaires.length === 0 ? (
+      ) : formulaires.length === 0 && nonClassesSansLeur2035.length === 0 ? (
         <div className="card"><div className="empty-state">Aucune 2035 à préparer pour l’instant : celle d’un exercice apparaît ici dès qu’une pièce validée ou un mouvement du relevé porte sur lui.</div></div>
       ) : (
-        formulaires.map((f) => {
+        <>
+        {nonClassesSansLeur2035.map(({ annee, phrase }) => <Fragment key={`non-classes-${annee}`}>{carteDesNonClasses(annee, phrase)}</Fragment>)}
+        {formulaires.map((f) => {
           const annee = f.declaration.annee
           const validation = validationDe(annee, f)
           // La 2035 d'un exercice validé est celle que la base garde, pas un calcul d'aujourd'hui. Illisible, elle ne
@@ -1478,20 +1507,10 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
           // d'ensemble, au-dessus de la 2035 qui ne les compte pas ; tus sans aucun, « non comptés » sur une lecture partielle,
           // absents d'un exercice validé.
           const phraseDesNonClasses = phraseDesMouvementsNonClasses(mouvementsNonClassesDeLExercice({
-            annee, lignes: toutesLesLignes, lectureIncomplete, ventes: ventesDeLaVueDEnsemble, exerciceValide: !ouvert(annee) }), annee)
+            annee, lignes: toutesLesLignes, lectureIncomplete, ventes: ventesDeLaVueDEnsemble, exerciceValide: !ouvert(annee) }), annee, 'cette_2035')
           return (
             <Fragment key={annee}>
-              {phraseDesNonClasses !== null && (
-                <div className="card" style={{ marginBottom: 12 }} data-testid={`non-classes-${annee}`}>
-                  <p style={{ margin: 0 }}>{typo(phraseDesNonClasses)}</p>
-                  {onNavigate && (
-                    <button className="btn btn-outline btn-sm" style={{ marginTop: 10 }}
-                      onClick={() => { setAnnee(annee); onNavigate('banque', undefined, 'non_rapprochee') }}>
-                      Voir les mouvements non rapprochés
-                    </button>
-                  )}
-                </div>
-              )}
+              {phraseDesNonClasses !== null && carteDesNonClasses(annee, phraseDesNonClasses)}
               {validation.valide && !instantane ? (
                 <div className="card" style={{ marginBottom: 20 }}>
                   <strong>Exercice {annee}</strong>
@@ -1577,7 +1596,8 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
               />
             </Fragment>
           )
-        })
+        })}
+        </>
       )}
     </>
   )
