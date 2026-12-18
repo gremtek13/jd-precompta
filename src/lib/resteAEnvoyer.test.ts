@@ -204,7 +204,7 @@ describe('pointsAEnvoyer — une liste lue en partie ne dit rien de son point', 
 
   it('tout lu : les mots d’hier ; les cotisations lues en partie : « lecture incomplète », jamais « Aucun appel reçu »', () => {
     const lus = pointsAEnvoyer({ ...base, entieres })
-    expect(lus.find((p) => p.id === 'cotisations-2026')).toMatchObject({ lu: true, ok: false, detail: "Aucun appel reçu pour l'instant" })
+    expect(lus.find((p) => p.id === 'cotisations-2026')).toMatchObject({ lu: true, ok: false, detail: 'Aucun appel reçu pour l’instant' })
     const enPartie = pointsAEnvoyer({ ...base, entieres: { ...entieres, cotisations: false } })
     expect(enPartie.find((p) => p.id === 'cotisations-2026')).toMatchObject({ lu: false, ok: false, detail: POINT_LU_EN_PARTIE })
     expect(enPartie.find((p) => p.id === 'banque-2026')).toMatchObject({ lu: true })

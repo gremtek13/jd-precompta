@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  DOMAINE_DU_GENRE, GENRES_DU_JOURNAL, JOURNAL_MUET_DU_CLIENT, LIMITE_DU_JOURNAL, LIMITE_DU_JOURNAL_DU_CLIENT, PAR_TOI,
+  DOMAINE_DU_GENRE, GENRES_DU_JOURNAL, JOURNAL_MUET_DU_CLIENT, LIMITE_DU_JOURNAL, LIMITE_DU_JOURNAL_DU_CLIENT, LIMITE_DU_JOURNAL_DU_CLIENT_SANS_VENTES, limiteDuJournalDuClient, PAR_TOI,
   PAR_TON_CABINET, PAR_UN_AUTRE_ACCES, PLAFOND_DU_JOURNAL, ceQueTesCasesNeMontrentPas, debutDeLaFenetre, genreOuvert,
   journalDeLEspaceClient, journalDuClient, libelleDeLEvenement, parQui, phraseDuCompte, phraseDuCompteDuClient,
   type CasesDuJournal, type GenreDuJournal, type LectureDUneSource, type LigneDuJournal, type SourcesDuJournal,
@@ -297,11 +297,18 @@ describe('les mots du client', () => {
     }
   })
 
+  it('la limite du journal ne parle de factures ni de devis qu’à un accès « Ventes »', () => {
+    expect(limiteDuJournalDuClient({ ventes: true })).toBe(LIMITE_DU_JOURNAL_DU_CLIENT)
+    expect(LIMITE_DU_JOURNAL_DU_CLIENT).toMatch(/facture/)
+    expect(limiteDuJournalDuClient({ ventes: false })).toBe(LIMITE_DU_JOURNAL_DU_CLIENT_SANS_VENTES)
+    expect(LIMITE_DU_JOURNAL_DU_CLIENT_SANS_VENTES).not.toMatch(/factur|devis|article|client/i)
+  })
+
   it('tutoient et ne nomment aucun onglet', () => {
     const textes = [
       ...GENRES_DU_JOURNAL.map((g) => libelleDeLEvenement(g, null)),
       libelleDeLEvenement('devis_repondu', 'acceptee'), libelleDeLEvenement('devis_repondu', 'refusee'),
-      PAR_TOI, PAR_TON_CABINET, PAR_UN_AUTRE_ACCES, LIMITE_DU_JOURNAL_DU_CLIENT, JOURNAL_MUET_DU_CLIENT,
+      PAR_TOI, PAR_TON_CABINET, PAR_UN_AUTRE_ACCES, LIMITE_DU_JOURNAL_DU_CLIENT, LIMITE_DU_JOURNAL_DU_CLIENT_SANS_VENTES, JOURNAL_MUET_DU_CLIENT,
       ceQueTesCasesNeMontrentPas(AUCUNE) ?? '', ceQueTesCasesNeMontrentPas({ ...AUCUNE, ventes: true }) ?? '',
       phraseDuCompteDuClient({ etat: 'lu', depuis: '2026-10-08', evenements: [], total: 0 }),
     ]

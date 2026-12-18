@@ -180,7 +180,7 @@ export function pointsAEnvoyer(e: {
             ? `Mois manquants : ${manquants.map((m) => NOMS_MOIS[m - 1]).join(', ')}`
             : `${ex.moisAttendus.length}/${ex.moisAttendus.length} mois reçus`),
       point(ex.annee, `cotisations-${ex.annee}`, `Appels de cotisation ${ex.annee}`, e.entieres.cotisations, cotisationsEx.length > 0,
-        cotisationsEx.length > 0 ? `${cotisationsEx.length} ${cotisationsEx.length > 1 ? 'échéances reçues' : 'échéance reçue'}` : "Aucun appel reçu pour l'instant"),
+        cotisationsEx.length > 0 ? `${cotisationsEx.length} ${cotisationsEx.length > 1 ? 'échéances reçues' : 'échéance reçue'}` : 'Aucun appel reçu pour l’instant'),
       point(ex.annee, `depots-${ex.annee}`, `Factures et documents ${ex.annee}`, e.entieres.depots, depotsEx.length > 0,
         // Accordé au nombre : « Aucun fichier déposé », « 1 déposé », « 2 déposés » (le client lit ces mots sur son téléphone ;
         // « 0 déposé » se lisait comme un compteur, parcours du 04/12/2026).

@@ -170,7 +170,7 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   ['src/lib/factureAssuranceMaladieLecture.ts', 5, VOIX_CLIENT],
   ['src/lib/factureAssuranceMaladieVue.ts', 20, VOIX_CLIENT],
   ['src/lib/gesteDuClientCoupe.ts', 20, VOIX_CLIENT], // quatre de plus le 12/12/2026 (les deux phrases d'une coupure tranchée par la relecture) après six de plus le même jour : le brouillon, la facture et l'avoir de « Mes ventes › Factures »
-  ['src/lib/journalDeLEspaceClient.ts', 12, VOIX_CLIENT],
+  ['src/lib/journalDeLEspaceClient.ts', 15, VOIX_CLIENT], // trois de plus le 18/12/2026 : la limite du journal dite sans factures ni devis à un accès sans « Ventes »
   ['src/lib/lectureDesPieces.ts', 2, VOIX_CLIENT],
   ['src/lib/lecturesDuClient.ts', 12, VOIX_CLIENT],
   ['src/lib/lettresDuClient.ts', 9, VOIX_CLIENT],

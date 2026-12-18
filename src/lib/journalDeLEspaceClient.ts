@@ -330,3 +330,15 @@ export const LIMITE_DU_JOURNAL_DU_CLIENT =
   + 'devis, par exemple) n’y paraît pas, une modification d’article ou de client n’y paraît que pour la dernière, et seuls '
   + 'les e-mails de tes factures et de tes devis y figurent. Personne n’y est nommé : un geste est dit « par toi », « par ton '
   + 'cabinet » ou « par un autre accès de ton activité » quand l’application le sait, et sans auteur sinon.'
+
+/** La même limite pour un accès sans « Ventes » (parcours du praticien à 390 px, 18/12/2026) : un praticien de santé n'a ni facture,
+ * ni devis, ni article, ni client dans l'application, et la phrase d'hier lui parlait de leurs brouillons et de leurs e-mails. */
+export const LIMITE_DU_JOURNAL_DU_CLIENT_SANS_VENTES =
+  'Reconstitué des traces que l’application garde de chaque geste : ce qui se supprime sans trace n’y paraît pas. Personne '
+  + 'n’y est nommé : un geste est dit « par toi », « par ton cabinet » ou « par un autre accès de ton activité » quand '
+  + 'l’application le sait, et sans auteur sinon.'
+
+/** La limite du journal que l'accès lit : celle qui nomme les ventes, avec « Ventes » seulement. */
+export function limiteDuJournalDuClient(cases: Pick<CasesDuJournal, 'ventes'>): string {
+  return cases.ventes ? LIMITE_DU_JOURNAL_DU_CLIENT : LIMITE_DU_JOURNAL_DU_CLIENT_SANS_VENTES
+}

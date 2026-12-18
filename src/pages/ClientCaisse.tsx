@@ -83,6 +83,14 @@ export default function ClientCaisse() {
   // s'appuierait sur une caisse pas encore revenue. Relâché après la relecture.
   const ecritureEnCours = useRef(false)
   const [enCours, setEnCours] = useState(false)
+  // L'issue d'un geste se dit AU-DESSUS du formulaire, sous le tableau du mois : au téléphone (parcours du praticien à 390 px,
+  // 18/12/2026), « Enregistrer » touché, la confirmation acceptée, la page restait sur le formulaire et « Enregistré : … » (ou le
+  // refus) tombait sous la barre du haut — le praticien ne voyait que le montant vidé. Le geste fini (relecture comprise, le
+  // tableau ayant repris sa hauteur), le message se ramène à la vue ; `?.` : jsdom ne connaît pas `scrollIntoView`.
+  const issueALaVue = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (message !== null && !enCours) issueALaVue.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [message, enCours])
 
   useEffect(() => {
     if (!dossierId) return
@@ -297,7 +305,7 @@ export default function ClientCaisse() {
 
   // L'issue du dernier geste, sous son genre, dite dans chacun des trois états de la lecture qui le suit.
   const issueDuGeste = message && (
-    <p className={message.genre === 'erreur' ? 'error-text' : 'muted'} role={message.genre === 'erreur' ? 'alert' : 'status'}>
+    <p ref={issueALaVue} className={message.genre === 'erreur' ? 'error-text' : 'muted'} role={message.genre === 'erreur' ? 'alert' : 'status'}>
       {message.texte}
     </p>
   )

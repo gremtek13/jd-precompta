@@ -91,7 +91,9 @@ export default function Login({ avis = null }: { avis?: string | null }) {
                 <label htmlFor="password">Mot de passe</label>
                 <input id="password" type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
               </div>
-              {error && <p className="error-text">{error}</p>}
+              {/* `role="alert"` : un refus se dit aussi à qui ne regarde pas le bas du formulaire (le clavier du téléphone le couvre),
+                  comme celui de la demande de lien. */}
+              {error && <p className="error-text" role="alert">{error}</p>}
               <button className="btn btn-primary" type="submit" disabled={loading} style={{ width: '100%', marginTop: 6 }}>
                 {loading ? 'Connexion…' : 'Se connecter'}
               </button>
