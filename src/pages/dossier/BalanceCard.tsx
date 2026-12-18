@@ -32,6 +32,7 @@ import {
 import type { ANouveau } from '../../lib/types'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { useExercicesValides } from '../../context/ExercicesValidesContext'
+import { useRelectureDesAnnees } from '../../context/AnneeContext'
 
 // La reprise d'un dossier venu d'un autre logiciel. Deux temps, et c'est ce qui la rend sûre :
 //
@@ -127,6 +128,8 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
   const [erreurEnregistrement, setErreurEnregistrement] = useState<string | null>(null)
   const [confirmation, setConfirmation] = useState<string | null>(null)
   const { anneesValidees } = useExercicesValides()
+  // Les à-nouveaux enregistrés ou retirés font ou défont une année du dossier : la page la relit (`useRelectureDesAnnees`).
+  const relireLesAnnees = useRelectureDesAnnees()
   const ouvertureFigee = anneesValidees.length > 0
 
   // PC6 : les comptes des catégories, lus avec le dossier pour lequel ils l'ont été ; le plan relu par cette carte après
@@ -308,12 +311,17 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
       setConfirmation(`${pluriel(preparation.lignes.length, 'à-nouveau', 'x')} enregistré${preparation.lignes.length > 1 ? 's' : ''} : `
         + `ils ouvrent l’exercice ${exercice}.`)
       await relireLOuverture()
+      // Une balance reprise ouvre son exercice, peut-être le premier du dossier : la page relit ses années (`useRelectureDesAnnees`).
+      relireLesAnnees()
     } catch (err) {
       // Une réponse perdue n'est pas un refus (relecture du 12/12/2026) : la base a peut-être écrit. L'ouverture se relit avant que
       // le verrou se relâche, et le geste suivant est un remplacement, confirmé. Un refus rendu n'a rien écrit (une transaction).
       const coupe = gesteDuCabinetCoupe(err, 'les à-nouveaux sont peut-être enregistrés', OUVERTURE_A_RELIRE)
       setErreurEnregistrement(coupe ?? messageErreur(err, 'Les à-nouveaux n’ont pas pu être enregistrés.'))
-      if (coupe !== null) await relireLOuverture()
+      if (coupe !== null) {
+        await relireLOuverture()
+        relireLesAnnees()
+      }
     } finally {
       enregistrementEnCours.current = false
       setEnregistrement(false)
@@ -353,6 +361,7 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
       // Relue dans tous les cas, avant que le verrou se relâche : retirée, refusée ou partie sans réponse, la carte montre
       // l'ouverture telle que la base la tient.
       await relireLOuverture()
+      relireLesAnnees()
     } finally {
       retraitEnCours.current = false
       setRetrait(false)

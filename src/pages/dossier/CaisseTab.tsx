@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { useFocusApresGeste } from '../../lib/focusApresGeste'
 import BarreRecherche from '../../components/BarreRecherche'
-import { useAnnee } from '../../context/AnneeContext'
+import { useAnnee, useRelectureDesAnnees } from '../../context/AnneeContext'
 import { useExercicesValides } from '../../context/ExercicesValidesContext'
 import { natureDuCompte } from '../../lib/affectationBanque'
 import { origineDite, ouvertureDuDossier, premierJourDeLaCaisse, type SaisieDeCaisse } from '../../lib/caisse'
@@ -73,6 +73,9 @@ function CaisseDuDossier({ dossierId, modele, assujettiTva, ventesParLesFactures
   onNavigate: (onglet: DossierTab) => void
 }) {
   const { annee } = useAnnee()
+  // Une opération de caisse écrit son écriture à sa date, peut-être dans la PREMIÈRE année du dossier : la page la relit après
+  // chaque geste (`useRelectureDesAnnees`).
+  const relireLesAnnees = useRelectureDesAnnees()
   const { anneesValidees } = useExercicesValides()
   const [lecture, setLecture] = useState<LectureDeLaCaisseDuDossier | null>(null)
   const [formulaire, setFormulaire] = useState<FormulaireDeCaisse>(FORMULAIRE_VIDE)
@@ -163,6 +166,7 @@ function CaisseDuDossier({ dossierId, modele, assujettiTva, ventesParLesFactures
         setMessage({ genre: 'ok', texte: reussite })
         await relire()
       }
+      relireLesAnnees()
     } finally {
       ecritureEnCours.current = false
       setEnCours(false)
