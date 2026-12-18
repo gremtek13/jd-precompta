@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { supprimerDossierDefinitivement, messageNettoyage } from '../../lib/suppressionDossier'
 import ConfirmationSuppression from '../../components/ConfirmationSuppression'
+import ChampNombre from '../../components/ChampNombre'
 import type { InformationsDossier, VehiculeType } from '../../lib/types'
 import type { ModeleComptable } from '../../lib/engagement'
 import type { LectureDuPlan } from '../../lib/planComptable'
@@ -52,7 +53,7 @@ import {
 import {
   IDENTITE_NON_ENREGISTREE, PHRASE_IDENTITE_LEGALE_NON_LUE, phraseIdentiteLegale,
   choixDeForme, colonnesEcrites, ecritureQuiPart, estEntrepreneurIndividuel, identiteDepuisLaReponse, identiteLegaleLue,
-  phraseDuCapitalRemisANul, propositionDeDenomination, refusDeLIdentite, refusDeLaBase, saisieDepuisLaLigne,
+  phraseDuCapitalRemisANul, propositionDeDenomination, refusDeLIdentite, refusDeLaBase, REGLES_DU_CAPITAL, saisieDepuisLaLigne,
   type IdentiteRendue, type SaisieIdentite,
 } from '../../lib/identiteLegaleVue'
 import { LIBELLE_ADRESSE_IDENTITE, LIBELLE_DENOMINATION_IDENTITE, LIBELLE_RCS_VILLE_IDENTITE } from '../../lib/droitsAcces'
@@ -510,8 +511,8 @@ export default function InformationsTab({
             {!entrepreneurIndividuel && (
               <div className="field">
                 <label htmlFor="identite-capital">Capital social (en euros, facultatif)</label>
-                <input
-                  id="identite-capital" inputMode="decimal" value={saisie.capital} placeholder="par exemple 150 000,00"
+                <ChampNombre
+                  id="identite-capital" regles={REGLES_DU_CAPITAL} value={saisie.capital} placeholder="par exemple 150 000,00"
                   onChange={(e) => changerSaisie({ capital: e.target.value })} style={{ maxWidth: 240 }}
                 />
               </div>

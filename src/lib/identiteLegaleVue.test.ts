@@ -44,6 +44,12 @@ describe('le capital tapé se lit sans être changé', () => {
     ['0000150', 150],
     ['150,00', 150],
     ['9 999 999 999 999,99', 9999999999999.99],
+    // La règle commune des nombres : une décimale sans ses entiers, un séparateur en fin, « € » en tête.
+    [',5', 0.5],
+    ['.5', 0.5],
+    ['5,', 5],
+    ['5.', 5],
+    ['€ 10', 10],
   ])('lit « %s » comme %s', (texte, attendu) => {
     expect(lireCapital(texte)).toBe(attendu)
   })
@@ -59,10 +65,8 @@ describe('le capital tapé se lit sans être changé', () => {
     ['1,500.50'],
     ['1.500,50'],
     ['1.5.0'],
-    [',5'],
-    ['.5'],
-    ['5,'],
-    ['5.'],
+    ['12 50'], // une espace hors d'un groupe de milliers : hier recollée en « 1250 »
+    ['1€500'],
     ['dix mille'],
     ['10 euros'],
     ['0x10'],
@@ -79,7 +83,8 @@ describe('le capital tapé se lit sans être changé', () => {
     expect(lireCapital('10000000000000')).toBe(CAPITAL_BORNE)
     expect(refusDeLIdentite(saisie({ forme: SOCIETE, capital: '9999999999999,99' }), true)).toBeNull()
     expect(refusDeLIdentite(saisie({ forme: SOCIETE, capital: '10 000 000 000 000' }), true)?.cle).toBe('capital')
-    expect(refusDeLIdentite(saisie({ forme: SOCIETE, capital: '9'.repeat(400) }), true)?.cle).toBe('capital')
+    // Un nombre que la double précision ne porte plus n'est pas lu : illisible, dit avant le clic.
+    expect(refusDeLIdentite(saisie({ forme: SOCIETE, capital: '9'.repeat(400) }), true)?.cle).toBe('capital_illisible')
   })
 
   it('le zéro se lit, et le module le refuse : un capital est strictement positif', () => {
