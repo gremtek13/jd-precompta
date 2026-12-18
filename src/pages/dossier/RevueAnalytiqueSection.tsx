@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import ChampNombre from '../../components/ChampNombre'
 import BandeauLecturePartielle, { type AccordLecture } from '../../components/BandeauLecturePartielle'
 import { formatDate, formatMoney } from '../../lib/format'
 import { libelleCompteTenu, libelleDuPlanComptable } from '../../lib/comptes'
@@ -7,7 +8,7 @@ import {
   refusDeFixerSeuil, type CleDeLigne, type ContexteDuSeuil, type DepenseSansPiece, type LigneDeLaRevue, type RevueAnalytique,
 } from '../../lib/revueAnalytique'
 import {
-  PASTILLE_DE_L_ETAT_DE_LA_LIGNE, centimesDeLaSaisie, identifiantDeLaLigne, memeCleDeLigne, moisEnMots, parQui, titreDeLaLigne,
+  PASTILLE_DE_L_ETAT_DE_LA_LIGNE, REGLES_DU_SEUIL, centimesDeLaSaisie, identifiantDeLaLigne, memeCleDeLigne, moisEnMots, parQui, titreDeLaLigne,
   variationEnMots,
 } from '../../lib/revueAnalytiqueEcran'
 
@@ -202,8 +203,8 @@ function Seuil({ revue, utilisateur, raisonSansGeste, montant, motif, occupe, re
           </p>
           <div className="field">
             <label htmlFor="seuil-montant">Seuil de signification (€)</label>
-            <input
-              id="seuil-montant" type="text" inputMode="decimal" autoComplete="off" value={montant} disabled={occupe}
+            <ChampNombre
+              id="seuil-montant" regles={REGLES_DU_SEUIL} value={montant} disabled={occupe}
               onChange={(e) => onMontant(e.target.value)}
             />
           </div>

@@ -1,4 +1,5 @@
 import { calculerDeclaration2035, type Declaration2035, type EcrituresDesVentesDeLa2035 } from './declaration2035'
+import { lireLesCentimes, MONTANT_POSITIF } from './saisieDecimale'
 import { cotisationsComptees } from './cotisationRapprochee'
 import type { ModeleComptable } from './engagement'
 import { libelleCompteTenu, libelleDuPlanComptable } from './comptes'
@@ -156,17 +157,18 @@ export function donneesDeLaRevueAnalytique(
 // ── Ce qu'on tape ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * Un montant tapé en euros, en CENTIMES : « 1 200,50 », « 1200.5 », « 600 ». Les espaces (dont les insécables) et le
- * symbole € s'ignorent, la virgule vaut le point. NaN pour tout ce qui n'est pas un montant AU CENTIME — un champ vide,
- * une lettre, un signe, trois décimales : le module refuse alors sous les mots de la base (« un montant positif, au
- * centime »), au lieu qu'un arrondi silencieux change ce que le cabinet a tapé.
+ * Un montant tapé en euros, en CENTIMES : « 1 200,50 », « 1200.5 », « 600 », « 1 200,50 € », par la règle commune des nombres
+ * saisis (lib/saisieDecimale.ts, `REGLES_DU_SEUIL`). NaN pour tout ce qui n'est pas un montant AU CENTIME — un champ vide, une
+ * lettre, un signe, trois décimales, des espaces hors des milliers : le module refuse alors sous les mots de la base (« un
+ * montant positif, au centime »), au lieu qu'un arrondi silencieux change ce que le cabinet a tapé.
  */
 export function centimesDeLaSaisie(texte: string): number {
-  const net = texte.replace(/[\s  €]/g, '')
-  const m = /^(\d+)(?:[.,](\d+))?$/.exec(net)
-  if (m === null || (m[2] ?? '').length > 2) return Number.NaN
-  return Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0'))
+  const lu = lireLesCentimes(texte, REGLES_DU_SEUIL)
+  return lu.etat === 'lu' ? lu.centimes : Number.NaN
 }
+
+/** La règle du champ du seuil de signification : positif, au centime. */
+export const REGLES_DU_SEUIL = MONTANT_POSITIF
 
 // ── Ce qu'on dit ──────────────────────────────────────────────────────────────────────────────────────────────────
 

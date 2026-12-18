@@ -1,4 +1,4 @@
-import { lireMontantSaisi } from './encaissementsAffichage'
+import { lireLesCentimes, MONTANT_POSITIF } from './saisieDecimale'
 
 // LES CASES DE LA 2035 QUE LA COMPTABILITÉ NE DONNE PAS, SAISIES PAR LE CABINET (étapes 2035S3 à S5). La table
 // `saisies_2035` (migration `saisies_2035`, en production depuis le 07/11/2026, supabase/schema/20261107172059_saisies_2035.sql) en porte une ligne
@@ -136,18 +136,17 @@ export function lireSaisie2035(ligne: unknown): (Saisie2035 & { annee: number })
   return { code, annee: l.annee, centimes, noteAnnexe: l.note_annexe }
 }
 
-// UN MONTANT TAPÉ, EN CENTIMES EXACTS : « 1 200,50 », « 1200.5 », « 600 » ; vide vaut zéro (la case vidée). Rien n'est
-// arrondi : plus de deux décimales, un signe, une lettre se refusent (null).
+// UN MONTANT TAPÉ, EN CENTIMES EXACTS : « 1 200,50 », « 1200.5 », « 600 », par la règle commune des nombres saisis
+// (lib/saisieDecimale.ts, `REGLES_D_UN_MONTANT_SAISI_2035`) ; vide vaut zéro (la case vidée). Rien n'est arrondi : plus de deux
+// décimales, un signe, une lettre, des espaces hors des milliers se refusent (null).
 export function centimesDeLaSaisie(texte: string): number | null {
-  const lu = lireMontantSaisi(texte)
-  if (lu === null) return 0
-  if (Number.isNaN(lu)) return null
-  const net = texte.replace(/[\s  €]/g, '').replace(',', '.')
-  const [entiers, decimales = ''] = net.split('.')
-  if (decimales.length > 2) return null
-  const centimes = Number(entiers) * 100 + Number(decimales.padEnd(2, '0'))
-  return Number.isSafeInteger(centimes) && centimes <= CENTIMES_MAX ? centimes : null
+  const lu = lireLesCentimes(texte, REGLES_D_UN_MONTANT_SAISI_2035)
+  if (lu.etat === 'vide') return 0
+  return lu.etat === 'lu' && lu.centimes <= CENTIMES_MAX ? lu.centimes : null
 }
+
+/** La règle d'un champ de montant de la carte (et de l'affectation du résultat) : positif, au centime. */
+export const REGLES_D_UN_MONTANT_SAISI_2035 = MONTANT_POSITIF
 
 /** Ce que le formulaire de la carte fait partir pour une case : ses centimes et sa note annexe (nulle hors de CC et CL). */
 export interface ValeurSaisie {
