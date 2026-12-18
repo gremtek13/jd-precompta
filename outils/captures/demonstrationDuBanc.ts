@@ -54,7 +54,7 @@ export async function ajouterLaDemonstration(tables: Record<string, Ligne[]>, cl
   }
   if (client) {
     // LES CASES DE PLUS DU PARCOURS DU CLIENT (levier `banc-demonstration-cases`, 04/12/2026, outils/captures/demonstrationClient.mjs) :
-    // « caisse » et « comptes », séparées par des virgules, cochées EN PLUS des cinq de DEROULE.md, pour montrer « Ma caisse » et
+    // « caisse » et « comptes », séparées par des virgules, cochées EN PLUS des six autres de DEROULE.md, pour montrer « Ma caisse » et
     // « Mes comptes » au téléphone. Sans le levier, l'accès reste celui de DEROULE.md, à l'octet près.
     const cases = (typeof localStorage === 'undefined' ? '' : localStorage.getItem('banc-demonstration-cases') ?? '').split(',')
     tables.memberships = [
@@ -66,6 +66,16 @@ export async function ajouterLaDemonstration(tables: Record<string, Ligne[]>, cl
         droit_documents: true, droit_achats: true, droit_frais: true, droit_dossier: true, created_at: '2026-12-15T09:00:00Z',
       },
     ]
+    // LA NATURE DES RECETTES EN ESPÈCES DU PRATICIEN (DEMOCLI-Q1 (A)) : avec « Caisse », la veille, le cabinet la fixe sous la liste
+    // des accès — la catégorie de produit sous laquelle il a lui-même saisi les recettes en espèces du script (« Ventes /
+    // prestations », 706000). Sans elle, « Ma caisse » disait au téléphone « Ton cabinet n'a pas fixé la nature de tes recettes en
+    // espèces », ce que la séance ne montrera pas (vu le 18/12/2026).
+    if (cases.includes('caisse')) {
+      const recette = (lu.operations_caisse ?? []).find((o) => o.genre === 'recette' && o.categorie_id != null)
+      tables.dossiers = (tables.dossiers ?? []).map((d) => (d.id === DOSSIER_DE_DEMONSTRATION && d.categorie_recettes_client == null
+        ? { ...d, categorie_recettes_client: recette?.categorie_id ?? null }
+        : d))
+    }
   }
   return { dossier: DOSSIER_DE_DEMONSTRATION, comptes: lu.comptes_bancaires ?? [] }
 }
