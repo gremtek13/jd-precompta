@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react'
+import ChampNombre from '../../components/ChampNombre'
 import { formatDate } from '../../lib/format'
 import { messageErreur } from '../../lib/messageErreur'
 import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import {
   CASES_DU_MEDECIN_PREVUES, EXERCICE_DE_L_EXONERATION, EXONERATION_EN_ZONE_PRIORITAIRE_PREVUE, memesValeurs,
-  parametresDeLEnregistrement, refusDeLExoneration, saisieDe, valeursLues, valeursSaisies,
+  parametresDeLEnregistrement, refusDeLExoneration, REGLES_DU_TAUX_DENTISTE, saisieDe, valeursLues, valeursSaisies,
   type LectureDesParametres, type SaisieDesParametres, type ValeursDesParametres,
 } from '../../lib/parametresDesCotisations'
 import { supabase } from '../../lib/supabase'
@@ -166,7 +167,7 @@ function Formulaire({ annee, lus, profession, exerciceValide, enCours, message, 
         {dentiste && (
           <div className="field">
             <label htmlFor={`taux-dentiste-${annee}`}>Taux dentiste {annee} (relevé SNIR)</label>
-            <input id={`taux-dentiste-${annee}`} inputMode="decimal" value={saisie.tauxDentiste} disabled={exerciceValide}
+            <ChampNombre id={`taux-dentiste-${annee}`} regles={REGLES_DU_TAUX_DENTISTE} value={saisie.tauxDentiste} disabled={exerciceValide}
               placeholder="0,35" onChange={changer('tauxDentiste')} />
           </div>
         )}

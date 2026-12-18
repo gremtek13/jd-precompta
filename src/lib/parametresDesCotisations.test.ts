@@ -88,7 +88,8 @@ describe('la saisie, et les refus de la base redits avant le clic', () => {
     expect(valeursSaisies({ debutActivite: '', acre: 'non', tauxDentiste: '1', cumul: '', dispense: '', exoneration: '' }).valeurs).toEqual({ debut_activite: null, acre: false, taux_dentiste: 1, ...cases })
     // L'état d'avant RET-Q2 (le drapeau baissé) : les trois clés d'hier.
     expect(valeursSaisies({ debutActivite: '', acre: 'oui', tauxDentiste: '0,35', cumul: '', dispense: '', exoneration: '' }, false).valeurs).toEqual({ debut_activite: null, acre: true, taux_dentiste: 0.35 })
-    for (const t of ['1,5', '-0,1', '0,355', '1e-1', 'abc']) {
+    expect(valeursSaisies({ debutActivite: '', acre: '', tauxDentiste: ',35', cumul: '', dispense: '', exoneration: '' }, false).valeurs?.taux_dentiste).toBe(0.35)
+    for (const t of ['1,5', '-0,1', '0,355', '1e-1', 'abc', '0 35', '35 %']) {
       expect(valeursSaisies({ debutActivite: '', acre: '', tauxDentiste: t, cumul: '', dispense: '', exoneration: '' }).refus, t).toMatch(/entre 0 et 1, au centième/)
     }
   })
