@@ -126,6 +126,9 @@ const LECTEURS_PERMIS: Readonly<Record<string, string>> = {
     + 'dossier un dossier de santé ; aucun montant compté',
   'src/lib/seuilsDeLaFranchiseLecture.ts': 'la lecture du point de la franchise en base (TVA-186, en partie), qui lit les seuls '
     + 'identifiants des mouvements associés pour les RETIRER du cumul — des soins exonérés —, jamais un montant de paiement compté',
+  // REL-BQ1-Q10 (A), pas encore tranchée : le retrait d'un mouvement en trop emporterait son association, en cascade.
+  'src/lib/remedeDuReleveLecture.ts': 'la lecture du remède d’un relevé qui ne tient plus (REL-BQ1-Q10, derrière son drapeau), qui '
+    + 'lit les seuls identifiants des mouvements associés pour REFUSER leur retrait ; aucun paiement lu, rien de compté',
 }
 
 function fichiers(dossier: string): string[] {

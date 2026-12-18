@@ -1,0 +1,70 @@
+import { lireTout } from './lectureComplete'
+import type { CitationsDesMouvements, MouvementDuRemede } from './remedeDuReleve'
+import { supabase } from './supabase'
+
+// LA LECTURE ET LE GESTE DU REMÈDE D'UN RELEVÉ QUI NE TIENT PLUS (REL-BQ1-Q10 (A), pas encore tranchée ; lib/remedeDuReleve.ts),
+// sous `REMEDE_DU_RELEVE_PREVU`, que seul l'écran lit : baissé, rien ici n'est appelé.
+
+// Ce qui cite un mouvement ailleurs que sur sa ligne (relevé du catalogue le 18/12/2026, sur une réplique : les sept clés
+// étrangères vers `lignes_bancaires`) : l'encaissement d'une facture (sans action : la base refuse le retrait), les écritures du
+// brouillon (`SET NULL` : elles perdraient leur lien), le fil des précisions, la pièce proposée par le client et l'association à
+// un paiement de l'assurance maladie (`CASCADE` : retirées avec lui). Les deux dernières clés, les parts d'une ventilation et d'un
+// règlement groupé, ne vivent que sur un mouvement rapproché, que le remède refuse sur sa ligne même. Chaque table est nommée en
+// toutes lettres dans sa lecture, pour que les gardes de lecture du dépôt la voient.
+type Citation = { ligne_bancaire_id: string | null }
+
+const citesPar = (lignes: readonly Citation[]): Set<string> =>
+  new Set(lignes.map((l) => l.ligne_bancaire_id).filter((id): id is string => id !== null))
+
+/**
+ * Ce qui cite les mouvements `ids` du dossier, table par table, LU EN ENTIER ; nul si une lecture est refusée, coupée ou partielle
+ * (ne rejette jamais) : le remède retient alors chaque retrait. Aucun identifiant : rien à lire, aucune citation.
+ */
+export async function lireLesCitations(dossierId: string, ids: readonly string[]): Promise<CitationsDesMouvements | null> {
+  if (ids.length === 0) {
+    return { encaissements: new Set(), ecritures: new Set(), precisions: new Set(), justificatifs: new Set(), assuranceMaladie: new Set() }
+  }
+  const liste = [...ids]
+  try {
+    const [encaissements, ecritures, precisions, justificatifs, assuranceMaladie] = await Promise.all([
+      lireTout<Citation>((debut, fin) => supabase.from('encaissements_factures').select('ligne_bancaire_id', { count: 'exact' })
+        .eq('dossier_id', dossierId).in('ligne_bancaire_id', liste).order('id').range(debut, fin)),
+      lireTout<Citation>((debut, fin) => supabase.from('ecritures_brouillon').select('ligne_bancaire_id', { count: 'exact' })
+        .eq('dossier_id', dossierId).in('ligne_bancaire_id', liste).order('id').range(debut, fin)),
+      lireTout<Citation>((debut, fin) => supabase.from('precisions_mouvements').select('ligne_bancaire_id', { count: 'exact' })
+        .eq('dossier_id', dossierId).in('ligne_bancaire_id', liste).order('id').range(debut, fin)),
+      lireTout<Citation>((debut, fin) => supabase.from('justificatifs_proposes').select('ligne_bancaire_id', { count: 'exact' })
+        .eq('dossier_id', dossierId).in('ligne_bancaire_id', liste).order('id').range(debut, fin)),
+      lireTout<Citation>((debut, fin) => supabase.from('paiements_assurance_maladie_mouvements')
+        .select('ligne_bancaire_id', { count: 'exact' })
+        .eq('dossier_id', dossierId).in('ligne_bancaire_id', liste).order('id').range(debut, fin)),
+    ])
+    if ([encaissements, ecritures, precisions, justificatifs, assuranceMaladie].some((l) => !l.complete)) return null
+    return {
+      encaissements: citesPar(encaissements.lignes),
+      ecritures: citesPar(ecritures.lignes),
+      precisions: citesPar(precisions.lignes),
+      justificatifs: citesPar(justificatifs.lignes),
+      assuranceMaladie: citesPar(assuranceMaladie.lignes),
+    }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Retire un mouvement du relevé, s'il est TOUJOURS tel que le remède l'a lu : à traiter ou ignoré, sans aucun lien sur sa ligne,
+ * hors de la connexion bancaire — un mouvement rapproché ou classé depuis la lecture ne se retire pas (la base l'accepterait, et
+ * ses écritures perdraient leur lien). La ligne retirée se lit (`select('id')`) : aucune ligne rendue, rien n'a été retiré (déjà
+ * parti, changé depuis, ou écarté par la RLS). L'erreur, lue ici avec la ligne, se rend à l'écran, qui la dit (une coupure : peut-être
+ * fait).
+ */
+export async function retirerLeMouvement(dossierId: string, mouvement: MouvementDuRemede) {
+  const { data, error } = await supabase.from('lignes_bancaires').delete()
+    .eq('id', mouvement.id).eq('dossier_id', dossierId).eq('statut', mouvement.statut)
+    .eq('prelevement_personnel', false).eq('ventilee', false).eq('reglement_groupe', false).eq('encaissements_de_factures', false)
+    .is('piece_id', null).is('cotisation_id', null).is('categorie_id', null).is('emprunt_id', null).is('compte_bilan', null)
+    .is('declaration_tva_id', null).is('id_externe', null)
+    .select('id').maybeSingle()
+  return { data, error }
+}

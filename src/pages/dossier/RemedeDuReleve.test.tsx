@@ -1,0 +1,185 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import '../../test/ecrans'
+import type { ReleveQuiNeTientPlus } from '../../lib/relevesQuiNeTiennentPlus'
+import type { ControleReleveBancaire, LigneBancaire } from '../../lib/types'
+import { RemedeDuReleve } from './RemedeDuReleve'
+
+// REL-BQ1-Q10 (A), pas encore tranchée (lib/remedeDuReleve.ts) : le remède d'un relevé qui ne tient plus, dans la carte de l'onglet
+// Banque. Ce que l'écran garde et qu'aucun calcul pur ne voit : rien avant que les citations reviennent, aucun geste sur une lecture
+// partielle, la confirmation qui nomme, le verrou (deux clics dans le même `act`), la relecture des citations juste avant, la ligne
+// retirée lue, la relecture du relevé après. Données FICTIVES.
+const faux = vi.hoisted(() => ({
+  citations: {} as Record<string, { ligne_bancaire_id: string }[]>,
+  tronquees: new Set<string>(),
+  // Les lectures retenues jusqu'à `relacher` : la carte avant que les citations reviennent.
+  retenir: false,
+  enAttente: [] as (() => void)[],
+  suppressions: [] as [string, string, unknown][][],
+  retire: true,
+  lectures: 0,
+}))
+vi.mock('../../lib/supabase', () => {
+  function chaine(table: string) {
+    let operation = 'select'
+    const filtres: [string, string, unknown][] = []
+    const lire = () => {
+      faux.lectures += 1
+      const ids = (filtres.find(([op, col]) => op === 'in' && col === 'ligne_bancaire_id')?.[2] ?? []) as string[]
+      const lignes = (faux.citations[table] ?? []).filter((l) => ids.includes(l.ligne_bancaire_id))
+      return { data: lignes, error: null, count: faux.tronquees.has(table) ? lignes.length + 1 : lignes.length }
+    }
+    const c = {
+      select: () => c,
+      delete: () => { operation = 'delete'; return c },
+      eq: (col: string, v: unknown) => { filtres.push(['eq', col, v]); return c },
+      in: (col: string, v: unknown) => { filtres.push(['in', col, v]); return c },
+      is: (col: string, v: unknown) => { filtres.push(['is', col, v]); return c },
+      order: () => c,
+      range: () => c,
+      maybeSingle: () => {
+        if (operation !== 'delete') throw new Error('lecture d’une seule ligne inattendue')
+        faux.suppressions.push(filtres)
+        return Promise.resolve({ data: faux.retire ? { id: filtres.find(([, col]) => col === 'id')?.[2] } : null, error: null })
+      },
+      then: (resoudre: (v: unknown) => unknown, rejeter: (e: unknown) => unknown) => {
+        if (!faux.retenir) return Promise.resolve(lire()).then(resoudre, rejeter)
+        return new Promise((r) => { faux.enAttente.push(() => r(lire())) }).then(resoudre, rejeter)
+      },
+    }
+    return c
+  }
+  return { supabase: { from: (table: string) => chaine(table) } }
+})
+
+const ligne = (id: string, valeurs: Partial<LigneBancaire> = {}): LigneBancaire => ({
+  id, dossier_id: 'dossier-1', compte_bancaire_id: 'cb-1', date: '2026-06-10', libelle: 'PRLV SEPA EDF', montant: -42.5,
+  statut: 'non_rapprochee', piece_id: null, cotisation_id: null, categorie_id: null, taux_tva: null, emprunt_id: null,
+  emprunt_echeance: null, emprunt_interets: null, emprunt_assurance: null, ventilee: false, reglement_groupe: false, compte_bilan: null,
+  declaration_tva_id: null, encaissements_de_factures: false, prelevement_personnel: false, source_fichier: 'releve-juin.csv',
+  libelle_brut: null, id_externe: null, created_at: '2026-07-02T10:00:00Z', ...valeurs,
+})
+const CONTROLE: ControleReleveBancaire = {
+  id: 'controle-juin', dossier_id: 'dossier-1', compte_bancaire_id: 'cb-1', source_fichier: 'releve-juin.csv', solde_initial: 1000,
+  solde_final: 957.5, somme_mouvements: -42.5, ecart: 0, coherent: true, periode_debut: '2026-06-01', periode_fin: '2026-06-30',
+  created_at: '2026-07-02T10:00:00Z', convention_du_solde: 'matin',
+}
+const RELEVES: ReleveQuiNeTientPlus<ControleReleveBancaire>[] = [{ controle: CONTROLE, nomDuCompte: null, convention: 'matin', ecartCentimes: -4250 }]
+const LIGNES = [
+  ligne('edf-releve'),
+  ligne('edf-ofx', { libelle: 'EDF', source_fichier: 'export.ofx', created_at: '2026-07-05T09:00:00Z' }),
+  ligne('marche', { libelle: 'CB MARCHE', montant: -10, source_fichier: 'mai-juin.ofx', created_at: '2026-06-20T00:00:00Z' }),
+]
+
+function rendre(onRelire = vi.fn(async () => {})) {
+  render(<RemedeDuReleve dossierId="dossier-1" releves={RELEVES} lignes={LIGNES} frontiere={null} onRelire={onRelire} />)
+  return onRelire
+}
+
+beforeEach(() => {
+  faux.citations = {}
+  faux.tronquees = new Set()
+  faux.retenir = false
+  faux.enAttente = []
+  faux.suppressions = []
+  faux.retire = true
+  faux.lectures = 0
+})
+afterEach(() => { vi.restoreAllMocks() })
+
+describe('RemedeDuReleve — les mouvements que l’import du relevé n’a pas écrits', () => {
+  it('rien n’est offert avant que les citations reviennent', async () => {
+    faux.retenir = true
+    rendre()
+    expect(screen.getByText('Lecture de ce qui cite ces mouvements…')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Retirer ce mouvement' })).toBeNull()
+    faux.retenir = false
+    await act(async () => { for (const r of faux.enAttente.splice(0)) r() })
+    expect(await screen.findByRole('button', { name: 'Retirer ce mouvement' })).toBeTruthy()
+  })
+
+  it('le jumeau importé après se retire ; le mouvement sans preuve se montre, sa raison dite, sans geste', async () => {
+    rendre()
+    const liste = await screen.findByRole('list', { name: 'Mouvements en trop du relevé « releve-juin.csv »' })
+    // Rangés par jour, puis par instant d'import : le marché (importé le 20/06) avant EDF (le 05/07).
+    const [marche, edf] = within(liste).getAllByRole('listitem')
+    expect(edf.textContent?.replace(/[\u00a0\u202f]/g, ' ')).toMatch(/^10\/06\/2026 — EDF — -42,50 € : importé par « export\.ofx », après le relevé/)
+    expect(within(edf).getByRole('button', { name: 'Retirer ce mouvement' })).toBeTruthy()
+    expect(marche.textContent).toMatch(/Rien ne montre que ce mouvement soit en trop/)
+    expect(within(marche).queryByRole('button')).toBeNull()
+  })
+
+  it('une citation lue en partie retient tout retrait', async () => {
+    faux.tronquees.add('precisions_mouvements')
+    rendre()
+    expect(await screen.findAllByText(/Ce qui cite ce mouvement n’a pas pu être lu en entier/)).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: 'Retirer ce mouvement' })).toBeNull()
+  })
+
+  it('une précision qui cite le mouvement retient son retrait, dit avant le clic', async () => {
+    faux.citations = { precisions_mouvements: [{ ligne_bancaire_id: 'edf-ofx' }] }
+    rendre()
+    expect(await screen.findByText(/Un échange de précisions concerne ce mouvement : le retirer l’effacerait\./)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Retirer ce mouvement' })).toBeNull()
+  })
+})
+
+describe('RemedeDuReleve — « Retirer ce mouvement »', () => {
+  it('confirme en nommant le mouvement, ne retire qu’une fois sous deux clics, lit la ligne retirée, puis relit le relevé', async () => {
+    const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const onRelire = rendre()
+    const bouton = await screen.findByRole('button', { name: 'Retirer ce mouvement' })
+    await act(async () => { fireEvent.click(bouton); fireEvent.click(bouton) })
+    await waitFor(() => expect(onRelire).toHaveBeenCalledTimes(1))
+    expect(confirmation).toHaveBeenCalledTimes(1)
+    expect(String(confirmation.mock.calls[0][0]).replace(/[\u00a0\u202f]/g, ' '))
+      .toMatch(/^Retirer ce mouvement du relevé \?\n\n10\/06\/2026 — EDF — -42,50 €\nImporté par « export\.ofx » le 05\/07\/2026\./)
+    expect(faux.suppressions).toHaveLength(1)
+    // Retiré seulement s'il est resté tel que lu : à traiter, sans aucun lien, hors de la connexion bancaire.
+    expect(faux.suppressions[0]).toEqual(expect.arrayContaining([
+      ['eq', 'id', 'edf-ofx'], ['eq', 'dossier_id', 'dossier-1'], ['eq', 'statut', 'non_rapprochee'], ['is', 'piece_id', null],
+      ['is', 'categorie_id', null], ['is', 'cotisation_id', null], ['is', 'compte_bilan', null], ['is', 'id_externe', null],
+      ['eq', 'ventilee', false], ['eq', 'encaissements_de_factures', false], ['eq', 'prelevement_personnel', false],
+    ]))
+    expect(screen.getByRole('status').textContent?.replace(/[\u00a0\u202f]/g, ' ')).toBe('Mouvement retiré : 10/06/2026 — EDF — -42,50 €.')
+  })
+
+  it('une confirmation refusée ne retire rien', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const onRelire = rendre()
+    const bouton = await screen.findByRole('button', { name: 'Retirer ce mouvement' })
+    await act(async () => { fireEvent.click(bouton) })
+    expect(faux.suppressions).toHaveLength(0)
+    expect(onRelire).not.toHaveBeenCalled()
+  })
+
+  it('une précision posée depuis la lecture, relue juste avant, retient le retrait', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const onRelire = rendre()
+    const bouton = await screen.findByRole('button', { name: 'Retirer ce mouvement' })
+    faux.citations = { precisions_mouvements: [{ ligne_bancaire_id: 'edf-ofx' }] }
+    await act(async () => { fireEvent.click(bouton) })
+    await waitFor(() => expect(onRelire).toHaveBeenCalledTimes(1))
+    expect(faux.suppressions).toHaveLength(0)
+    expect(screen.getByRole('status').textContent).toBe('Le mouvement n’est pas retiré : Un échange de précisions concerne ce mouvement : '
+      + 'le retirer l’effacerait.')
+  })
+
+  it('aucune ligne rendue : rien n’a été retiré, et l’écran le dit, puis relit', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    faux.retire = false
+    const onRelire = rendre()
+    const bouton = await screen.findByRole('button', { name: 'Retirer ce mouvement' })
+    await act(async () => { fireEvent.click(bouton) })
+    await waitFor(() => expect(onRelire).toHaveBeenCalledTimes(1))
+    expect(screen.getByRole('status').textContent).toMatch(/^Le mouvement n’a pas été retiré : la ligne était déjà retirée, ou la base a refusé de la retirer/)
+  })
+
+  it('aucun mouvement d’un autre fichier : la phrase le dit, sans liste ni geste, et rien n’est lu', async () => {
+    render(<RemedeDuReleve dossierId="dossier-1" releves={RELEVES} lignes={[LIGNES[0]]} frontiere={null} onRelire={vi.fn()} />)
+    expect(await screen.findByText(/^« releve-juin\.csv » : aucun mouvement de sa période ne vient d’un autre fichier\./)).toBeTruthy()
+    expect(screen.queryByRole('list')).toBeNull()
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(faux.lectures).toBe(0)
+  })
+})

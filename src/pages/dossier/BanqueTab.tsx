@@ -59,6 +59,8 @@ import {
   type OfxAControler, type ReponseDeLOuverture,
 } from '../../lib/controleDeLOfxParLEnchainement'
 import { QuestionDeLOuvertureDeLOfx } from './QuestionDeLOuvertureDeLOfx'
+import { REMEDE_DU_RELEVE_PREVU } from '../../lib/remedeDuReleve'
+import { RemedeDuReleve } from './RemedeDuReleve'
 import {
   compteAEcrire, compteDeLImport, finAPoser, partDuCompte, refusDeLIdentifiant, refusDuCompte, refusDuNomDuFichier,
   type LectureDesComptes,
@@ -2380,6 +2382,13 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
               <li key={r.controle.id} style={{ marginBottom: 4 }}>{phraseDuReleveQuiNeTientPlus(r)}</li>
             ))}
           </ul>
+          {/* REL-BQ1-Q10 (A), pas encore tranchée (lib/remedeDuReleve.ts) : les mouvements que l'import du relevé n'a pas écrits, et
+              leur retrait. La carte ne se montre que sur un relevé et des contrôles lus en entier ; pendant une relecture, aucun
+              geste. Drapeau baissé, la carte d'hier. */}
+          {REMEDE_DU_RELEVE_PREVU && !loading && (
+            <RemedeDuReleve dossierId={dossierId} releves={relevesQuiNeTiennentPlusDuReleve} lignes={lignes} frontiere={frontiere}
+              onRelire={load} />
+          )}
         </div>
       )}
 
