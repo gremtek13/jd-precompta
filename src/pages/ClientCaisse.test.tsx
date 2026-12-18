@@ -787,6 +787,46 @@ describe('la recette du jour', () => {
     expect(jourSaisi()).toBe('2026-11-03')
   })
 
+  // Relecture adverse du 18/12/2026 : le jour proposé se figeait au montage. La page restée ouverte passé minuit (le téléphone
+  // posé, l'application reprise le lendemain sans rechargement) proposait la veille, et l'enregistrement suivant gardait ce jour.
+  it('passé minuit, la page restée ouverte propose le nouveau jour, pas la veille', async () => {
+    vi.setSystemTime(new Date('2026-11-02T22:59:00Z'))
+    await monter()
+    expect(jourSaisi()).toBe('2026-11-02')
+    vi.setSystemTime(new Date('2026-11-02T23:01:00Z'))
+    fireEvent.change(screen.getByLabelText('Montant (€)'), { target: { value: '45' } })
+    expect(jourSaisi()).toBe('2026-11-03')
+  })
+
+  it('passé minuit au changement de mois, le jour proposé suit le mois affiché', async () => {
+    vi.setSystemTime(new Date('2026-11-30T22:59:00Z'))
+    await monter()
+    expect(jourSaisi()).toBe('2026-11-30')
+    vi.setSystemTime(new Date('2026-11-30T23:01:00Z'))
+    fireEvent.change(screen.getByLabelText('Montant (€)'), { target: { value: '45' } })
+    expect((screen.getByLabelText('Mois') as HTMLSelectElement).value).toBe('12')
+    expect(jourSaisi()).toBe('2026-12-01')
+  })
+
+  it('un jour proposé ne suit pas un autre mois : il n’y propose rien, et revient avec le mois en cours', async () => {
+    await monter()
+    fireEvent.change(screen.getByLabelText('Mois'), { target: { value: '10' } })
+    expect(jourSaisi()).toBe('')
+    fireEvent.change(screen.getByLabelText('Mois'), { target: { value: '11' } })
+    expect(jourSaisi()).toBe('2026-11-02')
+  })
+
+  it('un jour choisi par le praticien ne bouge pas, ni passé minuit ni au changement de mois', async () => {
+    vi.setSystemTime(new Date('2026-11-02T22:59:00Z'))
+    await monter()
+    fireEvent.change(screen.getByLabelText('Jour'), { target: { value: '2026-11-01' } })
+    vi.setSystemTime(new Date('2026-11-02T23:01:00Z'))
+    fireEvent.change(screen.getByLabelText('Montant (€)'), { target: { value: '45' } })
+    expect(jourSaisi()).toBe('2026-11-01')
+    fireEvent.change(screen.getByLabelText('Mois'), { target: { value: '10' } })
+    expect(jourSaisi()).toBe('2026-11-01')
+  })
+
   it('une autre année ne propose rien ; revenir au mois en cours le repropose', async () => {
     faux.jours[2025] = [jour({ jour: '2025-12-31', operations: 50, solde: 50 })]
     faux.operations = [...faux.operations, operation({ id: 'o1', date: '2025-12-31', montant: 50 })]
