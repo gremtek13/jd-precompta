@@ -751,7 +751,9 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
   // LA PREMIÈRE ANNÉE TENUE (PREMIERE-ANNEE-Q1 (A), 18/12/2026) : la fenêtre la DEMANDE, l'année en cours proposée (au jour de Paris,
   // lue à l'ouverture de la fenêtre, jamais au chargement du module). Jugée par le module de la carte « Changer l'année »
   // (`lireLaSaisieDeLaPremiereAnnee`) : mêmes bornes, mêmes mots, aucune règle recopiée ; vidée, elle part « non dite » (nulle).
-  const [premiereAnneeSaisie, setPremiereAnneeSaisie] = useState(() => String(premiereAnneeALaCreation()))
+  // L'année proposée, gardée telle qu'elle a été lue : la saisie qui s'en écarte est une saisie à perdre (Échap la demande).
+  const [premiereAnneeProposee] = useState(() => String(premiereAnneeALaCreation()))
+  const [premiereAnneeSaisie, setPremiereAnneeSaisie] = useState(premiereAnneeProposee)
   const lectureDeLAnnee = lireLaSaisieDeLaPremiereAnnee(premiereAnneeSaisie)
   const refusDeLAnnee = PREMIERE_ANNEE_TENUE_PREVUE && lectureDeLAnnee.etat === 'refusee' ? lectureDeLAnnee.motif : null
   const [saving, setSaving] = useState(false)
@@ -791,7 +793,8 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
     enCours: saving,
     // Le dossier créé (le modèle seul refusé), ou peut-être créé (la réponse perdue, que la fenêtre dit de fermer), n'est plus une
     // saisie à perdre : Échap ferme sans la question.
-    saisieModifiee: !creationJouee && (nom !== '' || siret !== '' || contactNom !== '' || contactEmail !== '')
+    saisieModifiee: !creationJouee && (nom !== '' || siret !== '' || contactNom !== '' || contactEmail !== ''
+      || (PREMIERE_ANNEE_TENUE_PREVUE && premiereAnneeSaisie !== premiereAnneeProposee))
       ? 'le dossier en cours de saisie' : null,
   })
   // Le modèle de plan du cabinet (ligne 43, PC5), sous le drapeau de sa migration : lu à l'ouverture, pour DIRE avant le
@@ -837,11 +840,9 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
       setError('Saisissez le nom du client.')
       return
     }
-    // Le refus de la première année se dit avant tout envoi, aux mots de la carte (la base redirait la même borne).
-    if (refusDeLAnnee !== null) {
-      setError(refusDeLAnnee)
-      return
-    }
+    // Le refus de la première année se dit avant tout envoi, sous son champ, aux mots de la carte (la base redirait la même borne) ;
+    // rien ne part.
+    if (refusDeLAnnee !== null) return
     creationEnCours.current = true
     setSaving(true)
     setError(null)
@@ -954,7 +955,9 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
               <input
                 id="premiereAnneeNouveauDossier" type="text" inputMode="numeric" maxLength={4} autoComplete="off" value={premiereAnneeSaisie}
                 placeholder={`${PREMIERE_ANNEE_MINIMALE} à ${PREMIERE_ANNEE_MAXIMALE}`} disabled={saving}
-                onChange={(e) => { setPremiereAnneeSaisie(e.target.value); setError(null) }}
+                // La frappe ne touche qu'à ce qui porte sur l'année (son refus, sous le champ) : un refus de la base reste jusqu'au
+                // prochain envoi, comme pour le SIRET (12/12/2026 ; relecture adverse du 18/12/2026).
+                onChange={(e) => setPremiereAnneeSaisie(e.target.value)}
                 aria-invalid={refusDeLAnnee !== null}
                 aria-describedby="premiere-annee-nouveau-dossier-aide"
               />
