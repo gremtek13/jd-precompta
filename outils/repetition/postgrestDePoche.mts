@@ -190,6 +190,8 @@ class Requete implements PromiseLike<Reponse> {
   protected unique: 'aucun' | 'peut_etre' | 'exactement' = 'aucun'
   private corps: unknown = null
   private retour = false
+  /** Les colonnes de la contrainte que vise un `upsert` (son `onConflict`), nulles pour une insertion simple. */
+  private conflit: string[] | null = null
 
   private readonly table: string
 
@@ -211,6 +213,18 @@ class Requete implements PromiseLike<Reponse> {
     if (options && Object.keys(options).length > 0) throw new Error('postgrestDePoche : options d’insertion non traduites')
     this.operation = 'insert'
     this.corps = Array.isArray(lignes) ? lignes : [lignes]
+    return this
+  }
+  /** `upsert(lignes, { onConflict })` de PostgREST : l'insertion, et sur un conflit de la contrainte nommée, la mise à jour des
+   *  colonnes envoyées (`Prefer: resolution=merge-duplicates`). Seule l'option `onConflict` se traduit, et elle est exigée : la
+   *  clé primaire implicite de PostgREST n'est pas devinée ici. */
+  upsert(lignes: unknown, options?: { onConflict?: string }) {
+    const autres = Object.keys(options ?? {}).filter((k) => k !== 'onConflict')
+    if (autres.length > 0 || !options?.onConflict) throw new Error('postgrestDePoche : upsert sans onConflict, ou options non traduites')
+    this.operation = 'insert'
+    this.corps = Array.isArray(lignes) ? lignes : [lignes]
+    this.conflit = options.onConflict.split(',').map((c) => c.trim())
+    this.conflit.forEach(ident)
     return this
   }
   update(valeurs: Record<string, unknown>) { this.operation = 'update'; this.corps = valeurs; return this }
@@ -280,8 +294,13 @@ class Requete implements PromiseLike<Reponse> {
     if (this.operation === 'insert') {
       const lignes = this.corps as Record<string, unknown>[]
       if (lignes.length === 0) return `select json_build_object('data', ${this.retour ? `'[]'::json` : 'null'}, 'count', null)`
-      const noms = [...new Set(lignes.flatMap((l) => Object.keys(l).filter((k) => l[k] !== undefined)))].map(ident).join(', ')
-      return rendu(`insert into ${t} (${noms}) select ${noms} from json_populate_recordset(null::${t}, ${dollar(JSON.stringify(lignes))}::json)`)
+      const cles = [...new Set(lignes.flatMap((l) => Object.keys(l).filter((k) => l[k] !== undefined)))]
+      const noms = cles.map(ident).join(', ')
+      const insertion = `insert into ${t} (${noms}) select ${noms} from json_populate_recordset(null::${t}, ${dollar(JSON.stringify(lignes))}::json)`
+      if (this.conflit === null) return rendu(insertion)
+      const conflit = this.conflit
+      const misesAJour = cles.filter((c) => !conflit.includes(c)).map((c) => `${ident(c)} = excluded.${ident(c)}`)
+      return rendu(`${insertion} on conflict (${conflit.map(ident).join(', ')}) do ${misesAJour.length ? `update set ${misesAJour.join(', ')}` : 'nothing'}`)
     }
     if (this.operation === 'update') {
       const valeurs = this.corps as Record<string, unknown>

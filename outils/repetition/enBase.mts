@@ -33,6 +33,12 @@
 // 2035 —, quatre saisies que le module refuse confrontées aux refus de la base, la 2035 et le FEC avec elles, la validation,
 // puis la contre-passation d'une écriture figée (`contre_passer_ecriture_libre`) et ses refus. Le dossier assujetti à la
 // TVA, les règles et le lot de l'onglet Banque, « Ignorer », un second compte : `--assujetti` (assujettiEnBase.mts).
+// (11f) Le FEC relu jugé par outils/fec/controleur.mjs, sans rien de src/ : ses fautes, et son résultat face à CP − CR de la
+// 2035 validée, l'écart devant égaler les écritures libres hors de la 2035 (non jugé quand CB à CM portent quelque chose).
+// (12r, sauf `--sans-vie`) Les premiers mois de 2026 comme le praticien les vivra : deux relevés importés comme l'onglet Banque
+// (le premier enchaîné, convention prouvée ; le second au solde de la veille au soir), la convention gardée, la couverture
+// relue confrontée à `couverture_du_releve`, aussi sous un mouvement ajouté hors du relevé (annulé) ; une échéance de
+// cotisation rapprochée avec sa part « autres impôts » ; une pièce à part personnelle réglée puis générée ; la Clôture de 2026.
 // Le récit : HISTORIQUE.md, « LA RÉPÉTITION D'UNE ANNÉE, EN BASE ».
 
 import { spawnSync } from 'node:child_process'
@@ -54,6 +60,7 @@ import { ecritureDuVirementPersonnel } from '../../src/lib/virementPersonnel'
 import { ecritureDuCompteDeBilan } from '../../src/lib/compteDeBilan'
 import { ecritureDeLEcheance } from '../../src/lib/echeanceEmprunt'
 import { ecritureDeLaCotisation, cotisationsComptees } from '../../src/lib/cotisationRapprochee'
+import { compteDesAutresImpots } from '../../src/lib/autresImpotsDesCotisations'
 import { ecritureDuPaiementPersonnel } from '../../src/lib/cotisationPersonnelle'
 import { ecritureDeLOperation } from '../../src/lib/caisse'
 import { ecritureDeLaDotation, acquisitionsDesBiens } from '../../src/lib/amortissements'
@@ -76,7 +83,7 @@ import { AUCUNE_PIECE_CITEE } from '../../src/lib/facturesSources'
 import { calculerDeclaration2035 } from '../../src/lib/declaration2035'
 import { valeursDesCases, arrondirPourFormulaire } from '../../src/lib/cases2035'
 import { AUCUNE_SAISIE_2035 } from '../../src/lib/saisies2035'
-import { concordance2035, sortiesDeLaConcordance, SORTIES_ABSENTES_DE_LA_CONCORDANCE } from '../../src/lib/concordance2035'
+import { concordance2035, sortiesDeLaConcordance } from '../../src/lib/concordance2035'
 import { prealablesDeValidation, type ChampsBncDeLaValidation } from '../../src/lib/prealablesValidation'
 import { CHAMPS_BNC_EXPORTES } from '../../src/lib/champsBncExportes'
 import { ventesDeLaChecklist } from '../../src/lib/ventesDeLaChecklist'
@@ -94,14 +101,20 @@ import {
   composerLaContrePassation, contrePassationPourLaBase, refusDeLaContrePassation, saisieProposeeDeLaContrePassation,
 } from '../../src/lib/contrePassationDesEcrituresLibres'
 import { CHAMPS_BNC_NON_EXPORTES, formaterFec, numeroterFec, numerotationValidee, type ChampsBncDuFec } from '../../src/lib/fec'
-import { demandeDeValidation, instantane2035 } from '../../src/lib/validationExercice'
+import { demandeDeValidation, instantane2035, lireInstantane2035 } from '../../src/lib/validationExercice'
+import { controlerSolde } from '../../src/lib/soldeReleve'
+import { partagerParMultiplicite } from '../../src/lib/importReleve'
+import { conventionAGarder, conventionALImport, periodesCouvertes, relireLesControles } from '../../src/lib/couvertureRelue'
+import { relevesQuiNeTiennentPlus } from '../../src/lib/relevesQuiNeTiennentPlus'
+import { enregistrerControleReleve } from '../../src/lib/controlesReleves'
+import { confronterA2035, controlerLeFec } from '../fec/controleur.mjs'
 import { aujourdHuiAParis } from '../../src/lib/format'
 import { estLignePartagee, identiteLigne, planExportDossier, planReinsertion } from '../../src/lib/sauvegarde'
 import { categoriesCommunesDeLaSauvegarde, refusDesCategoriesCommunes } from '../../src/lib/categoriesCommunesALaRestauration'
-import { SORTIES_ABSENTES, type SortiesDuRegistre } from '../../src/lib/sortieDImmobilisation'
+import type { SortiesDuRegistre } from '../../src/lib/sortieDImmobilisation'
 import { VEHICULES_AU_REEL_ABSENTS } from '../../src/lib/vehiculesAuReelDeLa2035'
-import { PARTS_PERSONNELLES_ABSENTES } from '../../src/lib/partsPersonnellesDesMoteurs'
-import type { SortieEnBase } from '../../src/lib/sortieDImmobilisationEnBase'
+import { partsPersonnellesPourLesMoteurs } from '../../src/lib/partsPersonnellesDesMoteurs'
+import { sortieDeLaLigne, type SortieEnBase } from '../../src/lib/sortieDImmobilisationEnBase'
 import { ecrituresAEnvoyer, etatDeLaSortieEcrite } from '../../src/lib/etatDeLaSortieEcrite'
 import { compteDeLaNature } from '../../src/lib/ecrituresDeLaSortie'
 import { ECRITURES_DES_SORTIES_PREVUES, ROLES_DE_LA_SORTIE } from '../../src/lib/rolesDeLaSortie'
@@ -110,7 +123,7 @@ import { exporterDossier, restaurerSauvegarde, verifierRestauration } from '../.
 import { COMPTE_AU_PLAN_GENERAL_EN_BASE_PREVU, refusDesComptesALaRestauration } from '../../src/lib/compteAuPlanGeneral'
 import { REGISTRE_SANS_PART_EN_BASE_PREVU, refusDesPairesALaRestauration } from '../../src/lib/registreSansPartPersonnelle'
 import { refusDesNaturesTaxablesALaRestauration } from '../../src/lib/franchiseDesRecettesTaxables'
-import { brancherLaPoche } from './postgrestDePoche.mts'
+import { brancherLaPoche, supabase as poche } from './postgrestDePoche.mts'
 
 // ── Les arguments ────────────────────────────────────────────────────────────────────────────────────────────────────
 const args = process.argv.slice(2)
@@ -254,6 +267,12 @@ for (const k of CATEGORIES) {
   }
 }
 const communesAvant = categoriesDeLaBase.length
+// Une nature commune au 215400 : la production en porte une, et le semis des répliques la pose depuis le 17/12/2026
+// (outils/leurre/semis/replique/1_semis_replique.sql) ; une copie semée avant ne l'a pas. Posée ici, en superutilisateur, à
+// la ligne du semis, seulement si elle manque.
+requete(`insert into natures_immobilisation (dossier_id, libelle, duree_annees_defaut, ordre, compte_immobilisation)
+  select null, 'Matériel fictif au 215400', 5, 2, '215400'
+  where not exists (select 1 from natures_immobilisation where dossier_id is null and compte_immobilisation = '215400')`)
 const naturesDeLaBase = JSON.parse(requete(`select coalesce(json_agg(n), '[]') from natures_immobilisation n where dossier_id is null`)) as NatureImmobilisation[]
 const nature = naturesDeLaBase.find((n) => n.compte_immobilisation === NATURE_MATERIEL.compte_immobilisation)
 if (!nature) throw new Error('Aucune nature commune au 215400.')
@@ -416,6 +435,8 @@ interface Lu {
   soldesReportes: { compte: string; sens: 'debit' | 'credit'; montant: number; date: string }[]
   /** Les écritures libres lues comme l'onglet les lit (`ecritureLibreDeLaLigne`), puis passées aux moteurs. */
   libres: EcritureLibreDeLEtat[]; ecrituresLibres: EcrituresLibresDesExports
+  /** Les sorties du registre, relues comme lib/sortiesDImmobilisationsLecture.ts les relit (`sortieDeLaLigne`). */
+  sorties: SortieEnBase[]
 }
 function lire(): Lu {
   const t = (table: string, filtre = `dossier_id = '${DOSSIER}'`, ordre = 'id') => `'${table}', (select coalesce(json_agg(x order by ${ordre}), '[]') from ${table} x where ${filtre})`
@@ -424,7 +445,7 @@ function lire(): Lu {
     t('immobilisations'), t('vehicules'), t('cotisations_declarees'), t('lignes_bancaires'), t('ecritures_brouillon'), t('a_nouveaux'), t('operations_caisse'),
     t('factures_emises'), t('facture_lignes', `facture_id in (select id from factures_emises where dossier_id = '${DOSSIER}')`, 'facture_id, ordre'),
     t('encaissements_factures'), t('encaissements_factures_taux', `encaissement_id in (select id from encaissements_factures where dossier_id = '${DOSSIER}')`, 'encaissement_id, taux'),
-    t('emprunts'), t('controles_releves_bancaires'), t('comptes_bancaires'), t('exercices_valides', `dossier_id = '${DOSSIER}'`, 'annee'), t('soldes_reportes'),
+    t('emprunts'), t('controles_releves_bancaires'), t('sorties_d_immobilisations', `dossier_id = '${DOSSIER}'`, 'date_sortie, id'), t('comptes_bancaires'), t('exercices_valides', `dossier_id = '${DOSSIER}'`, 'annee'), t('soldes_reportes'),
     `'ecritures_libres', (select coalesce(json_agg(x order by exercice, numero, id), '[]') from (select ${colonnesDesEcrituresLibres(true)} from ecritures_libres where dossier_id = '${DOSSIER}') x)`,
   ].join(', ')})`)
   const o = JSON.parse(json) as Record<string, unknown[]>
@@ -432,6 +453,8 @@ function lire(): Lu {
   if (libres.some((e) => e === null)) throw new Error('Une écriture libre de la base n’a pas la forme que l’onglet lit.')
   const ecrituresLibres = ecrituresLibresPourLesMoteurs({ dossierId: DOSSIER, etat: 'lues', ecritures: libres as EcritureLibreDeLEtat[], auteurs: new Map(), motifDesAuteurs: null }, DOSSIER)
   if (ecrituresLibres === null) throw new Error('Les écritures libres ne se passent pas aux moteurs.')
+  const sorties = (o.sorties_d_immobilisations as unknown[]).map((l) => sortieDeLaLigne(l, DOSSIER))
+  if (sorties.some((x) => x === null)) throw new Error('Une sortie du registre n’a pas la forme que la base écrit.')
   const parts = (o.encaissements_factures_taux as { encaissement_id: string; taux: number; montant: number }[]).map((p) => ({ ...p, dossier_id: DOSSIER }))
   return {
     pieces: o.pieces as Piece[], categories: o.categories as Categorie[], natures: o.natures_immobilisation as NatureImmobilisation[],
@@ -441,7 +464,7 @@ function lire(): Lu {
     encaissements: o.encaissements_factures as EncaissementDesEcritures[], parts, emprunts: o.emprunts as EmpruntLu[],
     controles: o.controles_releves_bancaires as ControleReleveBancaire[], comptes: o.comptes_bancaires as CompteDuReleve[],
     exercices: o.exercices_valides as ExerciceValide[], soldesReportes: o.soldes_reportes as Lu['soldesReportes'],
-    libres: libres as EcritureLibreDeLEtat[], ecrituresLibres,
+    libres: libres as EcritureLibreDeLEtat[], ecrituresLibres, sorties: sorties as SortieEnBase[],
   }
 }
 
@@ -473,8 +496,12 @@ function moteurs(lu: Lu) {
   })
   const acquisitions = acquisitionsDesBiens(lu.immobilisations, lu.natures, OUVERTURE)
   const validees = lu.pieces.filter((p) => p.statut === 'validee')
-  const generation = ecrituresAGenerer(DOSSIER, piecesAComptabiliser(validees, lu.categories, acquisitions, ventes.sources), lu.brouillon, false, paiements, MODELE, null, banques, PARTS_PERSONNELLES_ABSENTES)
-  return { banques, caisseLue, recettesDeCaisse, operationsDeCaisse, paiements, partsReleve, comptees, ventes, sourcesEcritures, pourLa2035, composition, generation, validees }
+  // Les parts personnelles des pièces, lues comme l'onglet Écritures les lit (`partsPersonnellesPourLesMoteurs`) : la répétition
+  // passait `PARTS_PERSONNELLES_ABSENTES`, qui écrit entière une pièce à part (12r en porte une).
+  const parts = partsPersonnellesPourLesMoteurs(validees)
+  if (parts === null) throw new Error('La part personnelle d’une pièce n’a pas été lue.')
+  const generation = ecrituresAGenerer(DOSSIER, piecesAComptabiliser(validees, lu.categories, acquisitions, ventes.sources), lu.brouillon, false, paiements, MODELE, null, banques, parts)
+  return { parts, banques, caisseLue, recettesDeCaisse, operationsDeCaisse, paiements, partsReleve, comptees, ventes, sourcesEcritures, pourLa2035, composition, generation, validees }
 }
 
 // ── 7. La génération des écritures des pièces (l'insertion directe d'« Générer ») ────────────────────────────────────
@@ -516,7 +543,6 @@ const SORTIE_VALIDEE = args.includes('--sortie-validee')
 const PLAN_DES_SORTIES = { ...PLAN, ...Object.fromEntries(ROLES_DE_LA_SORTIE.map((r) => [r.role, r.compteDefaut])) } as typeof PLAN
 /** Le modèle de l'année tirée sous ce plan : celui que l'écran lit en base porte les rôles de la sortie (312). */
 const MODELE_DES_SORTIES = { ...MODELE, plan: PLAN_DES_SORTIES }
-let SORTIES_DU_REGISTRE: SortiesDuRegistre = SORTIES_ABSENTES
 let CONDITIONS_DES_SORTIES: ConditionsDesSorties = CONDITIONS_DES_SORTIES_SANS_OBJET
 const SORTIE_DE_2025 = `${RUN}-0000-4000-8063-000000002025`
 let BIEN_SORTI: string | null = null
@@ -540,7 +566,6 @@ if (SORTIE_VALIDEE) {
     { tag: 'écriture de la sortie', corps: `perform ecrire_sortie_d_immobilisation('${sortie.id}', ${js(lignesDeLaSortie)})` },
   ]))
   console.log(`  ${lignesDeLaSortie.length} ligne(s) : ${lignesDeLaSortie.map((l) => `${l.compte} ${l.sens} ${l.montant}`).join(', ')}`)
-  SORTIES_DU_REGISTRE = { etat: 'lues', sorties: [sortie] }
   CONDITIONS_DES_SORTIES = { etat: 'lues', conditions: { debutActivite: null, recettes: new Map(), motif: null } }
 }
 
@@ -576,12 +601,16 @@ function champsDuFec(lu: Lu, m: ReturnType<typeof moteurs>): ChampsBncDuFec {
 /** Ce que la carte de validation de Clôture calcule pour un exercice, sur le dossier lu en entier (useClotureDuDossier.ts). */
 function ecranDeValidation(an: number, anneesValidees: number[], lu: Lu) {
   const m = moteurs(lu)
-  const declaration = calculerDeclaration2035(an, m.validees, lu.categories, lu.immobilisations, m.comptees, lu.vehicules, false, m.paiements, m.partsReleve, [], PLAN, m.ventes, pourLa2035Pret(m.pourLa2035), m.recettesDeCaisse, lu.ecrituresLibres, SORTIES_DU_REGISTRE, VEHICULES_AU_REEL_ABSENTS)
+  // La forme de l'application (dix-huit arguments) : les parts personnelles lues et les sorties relues de la base, comme la Clôture
+  // les passe (useClotureDuDossier.ts). La répétition appelait la forme d'hier (les parts absentes) et des sorties tenues à la main
+  // (celle de 9s seule) : une pièce à part s'y comptait entière, une sortie de 2026 n'y était pas.
+  const sortiesLues: SortiesDuRegistre = { etat: 'lues', sorties: lu.sorties }
+  const declaration = calculerDeclaration2035(an, m.validees, lu.categories, lu.immobilisations, m.comptees, lu.vehicules, false, m.paiements, m.partsReleve, [], PLAN, m.ventes, pourLa2035Pret(m.pourLa2035), m.recettesDeCaisse, lu.ecrituresLibres, m.parts, sortiesLues, VEHICULES_AU_REEL_ABSENTS)
   const valeurs = valeursDesCases(declaration, AUCUNE_SAISIE_2035).valeurs
   const concordance = concordance2035(declaration, lu.brouillon, {
     piecesValidees: new Set(m.validees.map((x) => x.id)), piecesImmobilisees: new Set(lu.immobilisations.map((i) => i.piece_id ?? '')),
     mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(lu.lignes),
-  }, null, SORTIES_DU_REGISTRE.etat === 'lues' ? sortiesDeLaConcordance(SORTIES_DU_REGISTRE, lu.immobilisations, PLAN_DES_SORTIES) : SORTIES_ABSENTES_DE_LA_CONCORDANCE)
+  }, null, sortiesDeLaConcordance(sortiesLues, lu.immobilisations, PLAN_DES_SORTIES))
   const lectureDesSources = { dossierId: DOSSIER, etat: 'lue' as const, sources: m.sourcesEcritures }
   const facturesEmises = lu.factures.map((f) => ({ ...f, emetteur_siret: null, superpdp_invoice_id: null }))
   const etat = prealablesDeValidation({
@@ -593,9 +622,9 @@ function ecranDeValidation(an: number, anneesValidees: number[], lu: Lu) {
     piecesCitees: m.ventes.piecesCitees,
     etatsDesVentes: etatsDesVentesFacturees({ sources: m.sourcesEcritures, brouillon: lu.brouillon, mode: MODELE.mode, plan: PLAN, banques: m.banques, anneesValidees, ventesParLesFactures: true }),
     ventesDeLaChecklist: ventesDeLaChecklist(lectureDesSources, null), operationsDeCaisse: m.operationsDeCaisse, champsBnc: champsDeLaValidation(lu),
-    declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, sorties: sortiesDeLaValidation(SORTIES_DU_REGISTRE, ECRITURES_DES_SORTIES_PREVUES), conditionsDesSorties: CONDITIONS_DES_SORTIES, concordance,
+    declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, sorties: sortiesDeLaValidation(sortiesLues, ECRITURES_DES_SORTIES_PREVUES), conditionsDesSorties: CONDITIONS_DES_SORTIES, concordance,
   })
-  return { m, declaration, valeurs, etat }
+  return { m, declaration, valeurs, etat, concordance }
 }
 const avant = lire()
 const ecranSansLibres = ecranDeValidation(ANNEE, [], avant)
@@ -709,6 +738,43 @@ if (valide.ok) {
   console.log(`  les quatre champs figés : ${avecChamps} ligne(s) validée(s) sur ${figees.length} portent leur nature d'opération ; FEC relu à ${colonnesRelues} colonnes ; modes : ${[...new Set(figees.map((e) => e.mode_reglement ?? '(vide)'))].join(', ')}`)
   if (CHAMPS_BNC_EXPORTES !== null && (avecChamps !== figees.length || colonnesRelues !== 22)) constat('le drapeau levé, l’exercice ne s’est pas figé avec ses quatre champs')
   if (CHAMPS_BNC_EXPORTES === null && (avecChamps !== 0 || colonnesRelues !== 18)) constat('le drapeau baissé, l’exercice porte des champs d’un BNC')
+  // 11f. Le FEC relu de l'exercice validé, jugé par le contrôleur indépendant (outils/fec/controleur.mjs : rien de src/, l'article
+  // A47 A-1 et le plan général), puis confronté à la 2035 VALIDÉE (l'instantané relu comme la Clôture le relit) et au solde du
+  // relevé du 31/12. Les écritures libres hors de la 2035 (10L) y font l'écart de résultat que la Clôture déclare, et lui seul ;
+  // `--sans-libres` le joue sans elles.
+  {
+    const controle = controlerLeFec(new TextEncoder().encode(fecRelu), { exercice: ANNEE })
+    const instantane = lireInstantane2035(apres.exercices.find((e) => e.annee === ANNEE)?.declaration)
+    const releve3112 = apres.controles.filter((k) => k.periode_fin === FIN).map((k) => Number(k.solde_final))
+    console.log(`11f. le contrôleur indépendant du FEC relu : ${controle.lignes.length} lignes, ${controle.ecritures} écritures, ${controle.vingtDeux ? '22' : '18'} champs, `
+      + `${controle.fautes.length} faute(s)${controle.fautes.length ? ` (${controle.fautes.slice(0, 5).join(' | ')})` : ''}, ${controle.remarques.length} remarque(s)${controle.remarques.length ? ` (${controle.remarques.slice(0, 3).join(' | ')})` : ''}`)
+    if (controle.fautes.length > 0) constat(`11f. le contrôleur indépendant trouve ${controle.fautes.length} faute(s) au FEC de l’exercice validé`)
+    if (instantane === null) constat('11f. l’instantané validé de la 2035 ne se relit pas')
+    else {
+      const face = confronterA2035(controle, instantane.cases, releve3112.length === 1 ? { compte: PLAN.banque, releve: releve3112[0] } : null)
+      console.log(`  confronté à la 2035 validée : recettes ${face.recettes}, charges ${face.charges} + BV ${face.bv}, résultat ${face.resultat}, banque ${face.soldeBanque}`)
+      // Le contrôleur range chaque compte sous une ligne de la 2035 par son PRÉFIXE (la notice), l'application par la CATÉGORIE de la
+      // pièce ou le poste saisi (la NatOp du FEC le porte) : un écart de ligne est une différence de classement, que l'on dit sans le
+      // juger. Ce qui se juge : le résultat, qui ne s'écarte que des lignes des écritures libres hors de la 2035, que la Clôture déclare
+      // (`ecritures-libres-hors-2035`), et la banque au relevé du 31/12.
+      const lignesEcart = face.ecarts.filter((e) => /^[A-Z]{2} : /.test(e) || /^le compte /.test(e))
+      if (lignesEcart.length > 0) console.log(`  lignes de la 2035 classées autrement par le contrôleur (préfixe du compte) : ${lignesEcart.join(' | ')}`)
+      const enCentimes = (t: string) => Math.round(Number(t.replace(',', '.')) * 100)
+      const caseEnCentimes = (k: string) => Math.round((instantane.cases[k] ?? 0) * 100)
+      // L'effet sur le résultat des lignes de classe 6 ou 7 des écritures libres de l'exercice laissées hors de la 2035 (un crédit
+      // l'augmente, un débit le diminue).
+      const horsDeLa2035 = apres.libres.filter((e) => e.exercice === ANNEE).flatMap((e) => e.lignes)
+        .filter((l) => /^[67]/.test(l.compte) && l.poste_2035 === null)
+        .reduce((s, l) => s + (l.sens === 'credit' ? 1 : -1) * l.centimes, 0)
+      // Le contrôleur ne confronte le résultat que sans plus-value ni divers à réintégrer ou déduire (CB à CM), que le FEC ne connaît pas.
+      const autresCases = ['CB', 'CC', 'CD', 'CF', 'CG', 'CK', 'CL', 'CM'].some((k) => caseEnCentimes(k) !== 0)
+      const ecartDuResultat = enCentimes(face.resultat) - (caseEnCentimes('CP') - caseEnCentimes('CR'))
+      console.log(`  le résultat du FEC (moins BV) face à CP − CR de la 2035 validée : écart ${ecartDuResultat / 100} € ; les lignes des écritures libres hors de la 2035 : ${horsDeLa2035 / 100} €${autresCases ? ' (non jugé : la 2035 porte une plus-value ou des divers, CB à CM)' : ''}`)
+      if (!autresCases && ecartDuResultat !== horsDeLa2035) constat(`11f. le résultat du FEC validé s’écarte de la 2035 validée de ${(ecartDuResultat - horsDeLa2035) / 100} € au-delà des écritures libres hors de la 2035`)
+      const banque = face.ecarts.filter((e) => e.startsWith('banque '))
+      if (banque.length > 0) constat(`11f. ${banque.join(' | ')}`)
+    }
+  }
   // Les tables figées : 2025 refusée, 2026 acceptée (chaque essai annulé : une exception volontaire défait ce qui a passé).
   const essai = (tag: string, sql: string, attendu: 'refus' | 'accepte'): Geste => ({
     tag: `${attendu} ${tag}`,
@@ -862,6 +928,153 @@ if (valide.ok && AVEC_NEUVES) {
   ]))
   const compte = (t: string) => requete(`select count(*) from ${t} where dossier_id = '${DOSSIER}'`)
   console.log(`  en base : ${['sorties_d_immobilisations', 'exports_vers_un_logiciel', 'deductions_du_medecin', 'categories_couvertes_par_les_2_pourcent', 'vehicules_au_reel', 'professions_a_seuils_propres', 'natures_de_recette_pour_la_franchise', 'notes_de_frais'].map((t) => `${t} ${compte(t)}`).join(', ')} ; lignes de la sortie ${requete(`select count(*) from ecritures_brouillon where sortie_id = '${sortie.id}'`)} ; part ${requete(`select part_personnelle_centimes from pieces where id = '${PIECE_A_PART}'`)} ; remises ${requete(`select count(*) from facture_lignes l join factures_emises f on f.id = l.facture_id where f.dossier_id = '${DOSSIER}' and l.remise_centimes is not null`)}`)
+}
+
+// ── 12r. Ce que le praticien fera en 2026, par les chemins de l'application (sauf `--sans-vie`) ─────────────────────────
+// Deux relevés importés comme l'onglet Banque les importe (BanqueTab.tsx : le dédoublonnage par multiplicité, le contrôle des
+// soldes du fichier, la convention du solde d'ouverture prouvée par l'enchaînement — REL-BQ1-Q6 (A), la n° 55 —, l'insertion des
+// lignes et `enregistrerControleReleve` par le PostgREST de poche, sous le chef) : janvier, ouvert le MATIN du 1er sur le solde
+// du 31/12/2025, puis février, ouvert la VEILLE AU SOIR sur celui du 31/01. La couverture relue des deux côtés
+// (`couverture_du_releve` en base, lib/couvertureRelue.ts à l'écran), puis un mouvement de janvier ajouté hors du relevé (dans un
+// bloc annulé) : les deux côtés retirent janvier. Une échéance de cotisation à part « autres impôts » (la CFP, EXP58-Q6) rapprochée
+// par `rapprocher_cotisation`, deux frais bancaires affectés, la pièce à part personnelle de 12e rapprochée de son débit et
+// écrite par « Générer » sur les parts lues (PARTND) ; puis la Clôture de 2026 : les cases, la concordance, les préalables.
+// Elles partent avec la sauvegarde et la restauration qui suivent (13), qui les relisent ligne à ligne.
+const AVEC_VIE = !args.includes('--sans-vie')
+if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
+  const an = ANNEE + 1
+  const PIECE_A_PART = `${RUN}-0000-4000-8064-000000000001`
+  const duCompte = <T extends { compte_bancaire_id?: string | null }>(l: readonly T[]) => l.filter((x) => x.compte_bancaire_id === COMPTE_BANCAIRE)
+  const montants = <T extends { montant: number | string }>(l: readonly T[]) => l.map((x) => ({ ...x, montant: Number(x.montant) }))
+  const numeriques = (k: ControleReleveBancaire) => ({ ...k, solde_initial: Number(k.solde_initial), solde_final: Number(k.solde_final), somme_mouvements: Number(k.somme_mouvements) })
+  const centimes = (x: number) => Math.round(x * 100)
+  // L'import d'un fichier, tel que BanqueTab.tsx le fait (lignes 3760 à 3850), sur ce que le fichier porte déjà interprété.
+  const importer = async (fichier: string, soldes: { date: string; montant: number }[], operations: { date: string; libelle: string; montant: number }[]) => {
+    const lu = lire()
+    const lignesDuCompte = montants(duCompte(lu.lignes))
+    const controlesDuCompte = duCompte(lu.controles).map(numeriques)
+    const toInsert = operations.map((o) => ({
+      dossier_id: DOSSIER, date: o.date, libelle: o.libelle, montant: o.montant, statut: 'non_rapprochee', source_fichier: fichier,
+      libelle_brut: o.libelle, compte_bancaire_id: COMPTE_BANCAIRE,
+    }))
+    const { nouvelles, dejaPresentes } = partagerParMultiplicite(toInsert, lignesDuCompte)
+    const controle = controlerSolde(soldes, toInsert)
+    const convention = conventionALImport(controle, operations, { controles: controlesDuCompte, fichier })
+    const gardee = conventionAGarder(convention, null)
+    brancherLaPoche(adresse!, CHEF)
+    const { error } = await poche.from('lignes_bancaires').insert(nouvelles)
+    const refusDuControle = controle ? await enregistrerControleReleve(DOSSIER, fichier, controle, COMPTE_BANCAIRE, gardee) : 'aucun contrôle'
+    const k = lire().controles.find((x) => x.source_fichier === fichier)
+    console.log(`  12r. import « ${fichier} » : ${nouvelles.length} ligne(s) insérée(s)${error ? ` — REFUSÉES (${error.code} ${error.message})` : ''}, ${dejaPresentes} déjà présente(s) ; `
+      + `contrôle ${controle?.coherent ? 'cohérent' : 'INCOHÉRENT'} (${controle?.dateInitiale} → ${controle?.dateFinale}) ; convention ${convention.etat === 'prouvee' ? `prouvée par ${convention.par === 'fichier' ? 'le fichier' : 'l’enchaînement'} : ${convention.convention}` : convention.etat} ; `
+      + `en base : ${refusDuControle ?? `convention_du_solde = ${k?.convention_du_solde ?? 'nulle'}`}`)
+    if (error) constat(`12r. l’import de « ${fichier} » : les lignes refusées (${error.code} ${error.message})`)
+    if (refusDuControle) constat(`12r. l’import de « ${fichier} » : le contrôle refusé (${refusDuControle})`)
+    return { convention, k }
+  }
+
+  const lu0 = lire()
+  const e26Avant = ecranDeValidation(an, [ANNEE], lu0)
+  const relusDe2025 = relireLesControles(duCompte(lu0.controles).map(numeriques), montants(duCompte(lu0.lignes)))
+  console.log(`12r. avant les relevés de ${an} : ${relusDe2025.filter((r) => r.tient).length}/${relusDe2025.length} relevé(s) tiennent${relusDe2025.some((r) => !r.tient) ? ` (${relusDe2025.filter((r) => !r.tient).map((r) => `${r.controle.source_fichier} : ${r.raison}`).join(', ')})` : ''}`)
+  const dernier = duCompte(lu0.controles).map(numeriques).sort((a, b) => (a.periode_fin ?? '').localeCompare(b.periode_fin ?? '')).at(-1)!
+  const s0 = centimes(dernier.solde_final)
+  const loyer2026 = lu0.lignes.find((l) => l.date === `${an}-01-03` && l.libelle === 'PRLV LOYER CABINET')!
+  const janvier = [
+    { date: `${an}-01-03`, libelle: loyer2026.libelle, montant: Number(loyer2026.montant) },
+    { date: `${an}-01-12`, libelle: 'PRLV URSSAF COTISATIONS', montant: -412.3 },
+    { date: `${an}-01-31`, libelle: 'FRAIS TENUE DE COMPTE', montant: -12.5 },
+  ]
+  const s1 = s0 + janvier.reduce((s, o) => s + centimes(o.montant), 0)
+  const fevrier = [
+    { date: `${an}-02-11`, libelle: 'CB FOURNISSEUR MIXTE', montant: -100.01 },
+    { date: `${an}-02-28`, libelle: 'FRAIS TENUE DE COMPTE', montant: -12.5 },
+  ]
+  const s2 = s1 + fevrier.reduce((s, o) => s + centimes(o.montant), 0)
+  const imJ = await importer(`releve-${an}-01-repetition.csv`, [{ date: `${an}-01-01`, montant: s0 / 100 }, { date: `${an}-01-31`, montant: s1 / 100 }], janvier)
+  const imF = await importer(`releve-${an}-02-repetition.csv`, [{ date: `${an}-01-31`, montant: s1 / 100 }, { date: `${an}-02-28`, montant: s2 / 100 }], fevrier)
+  if (imJ.k?.convention_du_solde !== 'matin') constat(`12r. janvier : la convention gardée est ${imJ.k?.convention_du_solde ?? 'nulle'}, attendue « matin » (l’enchaînement avec décembre)`)
+  if (imF.k?.convention_du_solde !== 'veille_au_soir') constat(`12r. février : la convention gardée est ${imF.k?.convention_du_solde ?? 'nulle'}, attendue « veille_au_soir »`)
+
+  // Les gestes sur les mouvements importés : l'échéance à part « autres impôts » rapprochée, les frais affectés, la pièce à part.
+  const lu1 = lire()
+  const ligneDe = (date: string, libelle: string) => lu1.lignes.find((l) => l.date === date && l.libelle === libelle)!
+  const urssaf = { ...ligneDe(`${an}-01-12`, 'PRLV URSSAF COTISATIONS'), montant: -412.3 }
+  const frais = [ligneDe(`${an}-01-31`, 'FRAIS TENUE DE COMPTE'), ligneDe(`${an}-02-28`, 'FRAIS TENUE DE COMPTE')].map((l) => ({ ...l, montant: Number(l.montant) }))
+  const achat = ligneDe(`${an}-02-11`, 'CB FOURNISSEUR MIXTE')
+  const categorieFrais = lu1.categories.find((c) => c.dossier_id === null && c.code === 'frais_bancaires')!
+  const modeleCot = annee.cotisations[0]
+  const COT = `${RUN}-0000-4000-8065-000000000001`
+  const cotisation = { montant_csg_crds: 90, montant_autres_impots: 25 }
+  bilan('12r. l’échéance à part « autres impôts », les frais, la pièce à part', jouer([
+    { tag: 'échéance', corps: `insert into cotisations_declarees (id, dossier_id, echeance, montant_appele, montant_verse, montant_csg_crds, montant_autres_impots, previsionnel, organisme, annee_payee, nature) values ('${COT}', '${DOSSIER}', '${an}-01-10', 412.3, 412.3, 90, 25, false, ${lit(modeleCot.organisme ?? null)}, ${an}, ${lit(modeleCot.nature ?? null)})` },
+    { tag: 'rapprochement de l’échéance', corps: `perform rapprocher_cotisation('${urssaf.id}', '${COT}', ${js(ecritureDeLaCotisation(urssaf, cotisation, MODELE.mode, PLAN))})` },
+    ...frais.map((l) => ({ tag: `frais ${l.date}`, corps: `perform affecter_mouvement_bancaire('${l.id}', '${categorieFrais.id}', ${js(ecritureDuMouvement(l, categorieFrais.compte_comptable!, null, PLAN))}, null)` })),
+    { tag: 'pièce à part rapprochée', corps: `update lignes_bancaires set statut = 'rapprochee', piece_id = '${PIECE_A_PART}' where id = '${achat.id}' and statut = 'non_rapprochee' returning id into r; if r is null then raise exception 'aucune ligne rapprochée'; end if` },
+  ]))
+  const lu2 = lire()
+  const m2 = moteurs(lu2)
+  const aEcrire = m2.generation.lignes.filter((l) => l.piece_id === PIECE_A_PART)
+  const autres = m2.generation.lignes.filter((l) => l.piece_id !== PIECE_A_PART)
+  bilan('12r. « Générer » la pièce à part (parts lues)', jouer(aEcrire.length === 0 ? [] : [{
+    tag: 'génération', corps: `insert into ecritures_brouillon (${colonnes(aEcrire)}) select ${colonnes(aEcrire)} from json_populate_recordset(null::ecritures_brouillon, ${js(aEcrire)}::json)`,
+  }]))
+  if (aEcrire.length === 0) constat('12r. « Générer » n’écrit rien pour la pièce à part rapprochée')
+  if (autres.length > 0) constat(`12r. « Générer » attend aussi ${autres.length} ligne(s) d’autres pièces`)
+  const lu3 = lire()
+  const lignesDe = (filtre: (e: EcritureBrouillon) => boolean) => lu3.brouillon.filter(filtre).map((e) => `${e.compte} ${e.sens === 'debit' ? 'D' : 'C'} ${Number(e.montant).toFixed(2)}`).sort().join(', ')
+  const partEnBase = Number(lu3.pieces.find((p) => p.id === PIECE_A_PART)?.part_personnelle_centimes ?? NaN)
+  console.log(`  12r. l’échéance : ${lignesDe((e) => e.ligne_bancaire_id === urssaf.id)}`)
+  console.log(`  12r. la pièce à part (part ${partEnBase / 100}) : ${lignesDe((e) => e.piece_id === PIECE_A_PART)}`)
+  const ecritureCot = lu3.brouillon.filter((e) => e.ligne_bancaire_id === urssaf.id)
+  const surLe = (compte: string) => ecritureCot.filter((e) => e.compte === compte).reduce((s, e) => s + centimes(Number(e.montant)), 0)
+  if (surLe(compteDesAutresImpots(PLAN)) !== 2500 || surLe(PLAN.exploitant) !== 9000) constat(`12r. l’écriture de l’échéance ne porte pas 25 € au ${compteDesAutresImpots(PLAN)} et 90 € au ${PLAN.exploitant}`)
+  const ecriturePart = lu3.brouillon.filter((e) => e.piece_id === PIECE_A_PART)
+  const auCompteDeLExploitant = ecriturePart.filter((e) => e.compte === PLAN.exploitant && e.sens === 'debit').reduce((s, e) => s + centimes(Number(e.montant)), 0)
+  if (auCompteDeLExploitant !== partEnBase) constat(`12r. la part personnelle (${partEnBase / 100}) n’est pas au débit du ${PLAN.exploitant} (${auCompteDeLExploitant / 100})`)
+
+  // La couverture relue, des deux côtés, puis un mouvement de janvier ajouté hors du relevé (un bloc annulé en base, la même
+  // ligne ajoutée à la lecture à l'écran).
+  const moisDe = (r: string) => (r.replace(/[{}]/g, '').split(',').filter(Boolean)).filter((d) => d >= `${an}-01-01`)
+  const couvertureAvant = jouer([{ tag: 'couverture', corps: `r := (select couverture_du_releve('${DOSSIER}'))::text` }]).get('couverture')!
+  const tardif = { id: `${RUN}-0000-4000-8066-000000000001`, date: `${an}-01-15`, libelle: 'CB PHARMACIE', montant: -45 }
+  const couvertureApres = jouer([{
+    tag: 'couverture avec un mouvement ajouté', corps: `begin insert into lignes_bancaires (id, dossier_id, compte_bancaire_id, date, libelle, montant, statut, source_fichier) values ('${tardif.id}', '${DOSSIER}', '${COMPTE_BANCAIRE}', '${tardif.date}', '${tardif.libelle}', ${tardif.montant}, 'non_rapprochee', 'ajout-${an}-01.csv'); `
+      + `r := (select couverture_du_releve('${DOSSIER}'))::text; raise exception using errcode = 'P0003', message = r; exception when sqlstate 'P0003' then r := sqlerrm; end`,
+  }]).get('couverture avec un mouvement ajouté')!
+  const controles = duCompte(lu3.controles).map(numeriques)
+  const lignes = montants(duCompte(lu3.lignes))
+  const relusAvant = relireLesControles(controles, lignes)
+  const qui = (k: ControleReleveBancaire) => k.source_fichier ?? k.id
+  const ecran = (l: typeof lignes) => {
+    const r = relevesQuiNeTiennentPlus([{ nom: null, lignes: l, controles }])
+    const jours = periodesCouvertes(controles, l).filter((p) => p.fin >= `${an}-01-01`).map((p) => `${p.debut}..${p.fin}`)
+    return { neTiennentPlus: r === null ? null : r.map((x) => `${qui(x.controle)} (écart ${x.ecartCentimes / 100})`), jours }
+  }
+  const eAvant = ecran(lignes)
+  const eApres = ecran([...lignes, { ...lignes[0], ...tardif, statut: 'non_rapprochee', categorie_id: null, piece_id: null }])
+  const tiennent = relusAvant.filter((r) => r.tient).length
+  console.log(`12r. la couverture relue : ${tiennent}/${relusAvant.length} relevé(s) tiennent (${relusAvant.filter((r) => !r.tient).map((r) => `${qui(r.controle)} : ${r.raison}`).join(', ') || 'aucun qui ne tient pas'}) ; `
+    + `conventions de ${an} : ${relusAvant.filter((r) => (r.controle.periode_debut ?? '') >= `${an}-01-01`).map((r) => `${qui(r.controle)} ${r.tient || r.raison === 'mouvements_changes' ? r.convention : '—'}`).join(', ')}`)
+  console.log(`  en base, couverture_du_releve de ${an} : ${couvertureAvant.ok ? moisDe(couvertureAvant.retour).join(', ') || 'aucun mois' : `REFUS ${couvertureAvant.refus}`} ; à l’écran, jours couverts : ${eAvant.jours.join(', ') || 'aucun'} ; ne tiennent plus : ${eAvant.neTiennentPlus?.join(', ') || 'aucun'}`)
+  console.log(`  un mouvement de janvier ajouté hors du relevé : en base ${couvertureApres.ok ? moisDe(couvertureApres.retour).join(', ') || 'aucun mois' : `REFUS ${couvertureApres.refus}`} ; à l’écran, jours couverts : ${eApres.jours.join(', ') || 'aucun'} ; ne tiennent plus : ${eApres.neTiennentPlus?.join(', ') || 'aucun'}`)
+  const mois = (r: Issue) => (r.ok ? moisDe(r.retour) : [])
+  // Une convention inconnue n'est pas « ne tient plus » (le module ne couvre rien de ce relevé, la base ne lui retire rien) : elle
+  // se dit. Un relevé incohérent ou aux mouvements changés, avant tout ajout, est un constat.
+  if (relusAvant.some((r) => !r.tient && r.raison !== 'convention_inconnue')) constat('12r. un relevé contrôlé du dossier ne tient pas, avant tout ajout')
+  if (!mois(couvertureAvant).includes(`${an}-01-01`) || !mois(couvertureAvant).includes(`${an}-02-01`)) constat(`12r. la base ne dit pas janvier et février ${an} couverts`)
+  if (mois(couvertureApres).includes(`${an}-01-01`) || !mois(couvertureApres).includes(`${an}-02-01`)) constat('12r. le mouvement ajouté : la base ne retire pas janvier seul')
+  if ((eApres.neTiennentPlus ?? []).length !== 1 || !(eApres.neTiennentPlus ?? [])[0].startsWith(`releve-${an}-01-`)) constat('12r. le mouvement ajouté : l’écran ne dit pas le seul relevé de janvier qui ne tient plus')
+
+  // La Clôture de 2026 : la 2035 compte la part professionnelle seule et la CFP en BS, la concordance avec les écritures tient.
+  const e26 = ecranDeValidation(an, [ANNEE], lu3)
+  const ecartsDe = (c: typeof e26.concordance) => c.ecarts.map((e) => `${e.libelle} ${e.date ?? ''} (${e.motif} : 2035 ${e.declaration}, écritures ${e.ecritures})`)
+  const cases = (ks: string[]) => ks.map((k) => `${k} ${e26.valeurs.get(k) ?? 0}`).join(', ')
+  console.log(`12r. la Clôture de ${an} : ${cases(['BJ', 'BK', 'BS', 'BT', 'BM', 'BR', 'CP', 'CR'])} ; ${e26.etat.validable ? 'validable' : 'NON validable'} ; `
+    + `${e26.etat.prealables.map((p) => `${p.bloquant ? '[bloquant] ' : ''}${p.id}`).join(', ') || 'aucun préalable'}`)
+  for (const p of e26.etat.prealables.filter((x) => x.bloquant)) console.log(`    [bloquant] ${p.id} : ${p.message.slice(0, 300)}`)
+  console.log(`  les écarts de la concordance de ${an} avant les gestes de 12r : ${ecartsDe(e26Avant.concordance).join(' | ') || 'aucun'} ; après : ${ecartsDe(e26.concordance).join(' | ') || 'aucun'}`)
+  if (e26.etat.prealables.some((p) => /^(concordance|desynchronisees|ecritures-a-generer|ecritures-desequilibrees|cotisations-sans-ecriture|exclusions-2035)$/.test(p.id))) constat(`12r. la concordance de ${an} ne tient pas : ${e26.etat.prealables.map((p) => p.id).join(', ')}`)
 }
 
 // ── 13. La sauvegarde du dossier validé, sa suppression par le chef, puis sa restauration par le super-administrateur ──
