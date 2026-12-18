@@ -60679,3 +60679,25 @@ et 12 relevés : de 1,4 à 5,7 ms par appel. L'étape 24 de l'essai filtre la re
 vérifié : `restauration.sql` avec la colonne, le banc de captures de la question et de la carte, l'essai en production. Le client
 « Banque » lit la colonne neuve par sa policy existante (mêmes lignes). Ouvertes : REL-BQ1-Q6 (demander la convention quand le
 chaînage la prouve déjà ?) et Q7 (un geste pour les contrôles d'avant ?), REL-BQ1-migration.
+
+### 18/12/2026 — REL-BQ1-Q6 (A) ET LA 55 EN PRODUCTION (326)
+
+Trois réponses du cabinet, à la recommandation : REL-BQ1-migration (A), REL-BQ1-Q6 (A), REL-BQ1-Q7 (A).
+
+- **Q6 (A)** : à l'import, `conventionALImport` reçoit en troisième paramètre obligatoire les contrôles du compte et le nom du
+  fichier. Le fichier d'abord ; sinon la jonction avec le relevé PRÉCÉDENT seul (le contrôle du même nom ne compte pas) ; la
+  convention que l'enchaînement prouve S'ÉCRIT dans la colonne ; sinon la question. Q7 (A) : aucun rattrapage des contrôles
+  d'avant, l'enchaînement suffit et un nouvel import la pose.
+- **La 55** `convention_du_solde_et_couverture_relue` appliquée par l'outil, qui a posé sa version : `20261218152118` (le fichier
+  renommé sous elle, md5 de la ligne d'historique `91c5e280c091a5e15abe1441a0053b8f`, égal au fichier ; le corps de
+  `couverture_du_releve`, `d3e5352f10209e09bd6a928ddc7118be`). `COUVERTURE_RELUE_PREVUE` levé dans le même commit ; deux tests
+  d'hier tenus baissés par `vi.mock`.
+- **Avant** : sur une copie de la copie semée portée à 326, `restauration.sql` identique sur 128 tables (un contrôle neuf de la
+  colonne, muté), onze essais justes, le banc du leurre 168 essais sûrs, la passe en chaîne du banc des préparées juste.
+- **Après, en production, en lecture seule** : 326 migrations, la dérive `8ec3488d53109263313793ba214a2c98`, le socle 87
+  instructions `b37609403224202e902926e05434c95e`, l'inventaire 4 286 objets `553a299a1168c75da4ca4e7fef0bcd5d`, égaux au dépôt ;
+  l'essai `conventionDuSoldeEtCouvertureRelue.sql` rejoué, 25 contrôles justes, rien n'est resté. Les 44 relevés cohérents de la
+  production tiennent tous : aucune couverture ne change ce jour.
+- **Relevé en passant, pas corrigé** : le retour de MCB4 (`couverture_du_releve_par_compte`) ne vérifie pas le corps qu'il
+  remplace et écraserait la fonction de la 55 ; le commentaire de la colonne ne nomme pas l'enchaînement (REL-BQ1-Q8, à poser).
+- Restent dix préparées au tableau (la chaîne de neuf et e7a).

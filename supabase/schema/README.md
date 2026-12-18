@@ -1950,7 +1950,7 @@ règle de `lib/couvertureRelue.ts`. Sa garde de tête vérifie les corps de `cou
 ouvert. Sur une copie de la copie semée à 324, portée à 325 puis à 326 par le texte des deux migrations sous leurs lignes
 d'historique, appliquées par le propriétaire : la dérive, 326 fichiers et 326 migrations, `8ec3488d53109263313793ba214a2c98`, égale au
 dépôt ; le socle, 87 instructions, `b37609403224202e902926e05434c95e`, inchangé ; l'inventaire, 4 286 objets,
-`553a299a1168c75da4ca4e7fef0bcd5d` (la colonne et sa contrainte de plus) — à relever en production, en lecture seule, après
+`553a299a1168c75da4ca4e7fef0bcd5d` (la colonne et sa contrainte de plus) — relevés égaux en production, en lecture seule, le 18/12/2026, après
 l'application. Les essais, sur la copie : `conventionDuSoldeEtCouvertureRelue` 25 contrôles justes, « rien n'est resté » compris,
 `couvertureDuReleveParCompte` 14, `banqueClient` 86, `caseDossier` 80, `lecturesDuClientResserrees` 100, `comptesBancaires` 38
 (`psql -1`, sous le propriétaire), `validationExercice` 250 et `droitsHorsRls` 20 (sous le super-utilisateur), sans EN ATTENTE ;
