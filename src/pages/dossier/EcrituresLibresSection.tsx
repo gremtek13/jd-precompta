@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import ChampNombre from '../../components/ChampNombre'
 import { contrePasserEcritureLibre, enregistrerEcritureLibre, lireLesEcrituresLibres, retirerEcritureLibre } from '../../lib/ecrituresLibresLecture'
 import { verdictDUnePassationCoupee, type EcritureEnvoyee } from '../../lib/passationCoupee'
 import {
@@ -26,7 +27,7 @@ import { auteurDeLaVersion, instantDeLaVersion, referenceDeLEcritureLibre } from
 import {
   LIGNE_VIDE, compteDuFormulaire, confirmationDeLEcriture, confirmationDuRetrait, contexteDuJugement, ecrituresDeLExercice,
   equilibreDeLaSaisie, euros, formulaireDeLEcriture, formulaireVide, ligneAuCompteChange, ligneDeLaPieceCitee, optionDeLaPieceCitee,
-  optionsDesPiecesDUneEcritureLibre, saisieDuFormulaire, type FormulaireDEcritureLibre, type LectureDesEcrituresLibres,
+  optionsDesPiecesDUneEcritureLibre, REGLES_D_UN_MONTANT_LIBRE, saisieDuFormulaire, type FormulaireDEcritureLibre, type LectureDesEcrituresLibres,
   type LigneDuFormulaire,
 } from '../../lib/ecrituresLibresVue'
 import { effetDeLaLigne, genererEtatDesEcrituresLibresCsv, instantAParis, lignesDeLEtat, nomDuFichierDeLEtat, pdfDeLEtat } from '../../lib/etatDesEcrituresLibres'
@@ -451,7 +452,7 @@ export default function EcrituresLibresSection({
                     </select>
                   </label>
                   <label className="field">Montant
-                    <input type="text" inputMode="decimal" value={l.montant} onChange={(ev) => changerLigne(i, { montant: ev.target.value })} />
+                    <ChampNombre regles={REGLES_D_UN_MONTANT_LIBRE} value={l.montant} onChange={(ev) => changerLigne(i, { montant: ev.target.value })} />
                   </label>
                   {deResultat && (
                     <label className="field" style={{ flex: '1 1 100%', minWidth: 0, maxWidth: '100%' }}>Effet sur la 2035

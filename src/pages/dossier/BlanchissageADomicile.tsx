@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import ChampNombre from '../../components/ChampNombre'
 import {
   ARTICLES_AU_PLUS, ARTICLE_VIDE, AVIS_DE_LA_PROPOSITION, AVIS_DU_BLANCHISSAGE_DEJA_PASSE, DESIGNATION_AU_PLUS, SOURCE_AU_PLUS,
   blanchissageDejaPasse, compteProposeDuBlanchissage, formulaireDuBlanchissage, montantDeLaTrace, refusDuBlanchissage,
@@ -6,7 +7,7 @@ import {
 } from '../../lib/blanchissageADomicile'
 import type { ModeComptableDeLEcriture } from '../../lib/ecritureLibre'
 import { phraseDesVetementsDeTravail } from '../../lib/vetementsDeTravail'
-import type { FormulaireDEcritureLibre } from '../../lib/ecrituresLibresVue'
+import { REGLES_D_UN_MONTANT_LIBRE, type FormulaireDEcritureLibre } from '../../lib/ecrituresLibresVue'
 import type { Categorie } from '../../lib/types'
 
 // L'ÉVALUATION DU BLANCHISSAGE À DOMICILE (BNC-067), dans la section des écritures de l'expert-comptable. Rien ne s'écrit
@@ -71,7 +72,7 @@ export default function BlanchissageADomicile({
                 onChange={(ev) => changerArticle(i, { semaines: ev.target.value })} />
             </label>
             <label className="field">Prix d’une pièce (€)
-              <input type="text" inputMode="decimal" value={a.tarif} disabled={desactive}
+              <ChampNombre regles={REGLES_D_UN_MONTANT_LIBRE} value={a.tarif} disabled={desactive}
                 onChange={(ev) => changerArticle(i, { tarif: ev.target.value })} />
             </label>
             {saisie.articles.length > 1 && (

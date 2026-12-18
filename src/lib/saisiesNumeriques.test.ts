@@ -35,10 +35,8 @@ const EXCEPTIONS: Readonly<Record<string, { readonly A?: number; readonly C?: nu
 // conversion fait baisser son compte.
 const RAISON_ANALYSEUR_DU_MODULE = 'lu par l’analyseur de son module, qui prend la virgule ; à convertir à la règle commune'
 const ANALYSEURS_DES_MODULES: Readonly<Record<string, number>> = {
-  'pages/dossier/BlanchissageADomicile.tsx': 1,
   'pages/dossier/ChampsDeLaDescription.tsx': 1,
   'pages/dossier/DeductionsDuMedecin.tsx': 1,
-  'pages/dossier/EcrituresLibresSection.tsx': 1,
   'pages/dossier/ImportDesFactures.tsx': 1,
   'pages/dossier/InformationsTab.tsx': 1,
   'pages/dossier/LettresDeMissionCard.tsx': 1,
