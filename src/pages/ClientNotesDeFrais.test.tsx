@@ -114,6 +114,11 @@ describe('« Mes notes de frais »', () => {
     fireEvent.change(within(f).getByLabelText('Motif'), { target: { value: 'Déjeuner client fictif' } })
     fireEvent.change(within(f).getByLabelText('Montant TTC (€)'), { target: { value: '30,005' } })
     expect(within(f).getByText(REFUS_DES_NOTES.ttc)).toBeTruthy()
+    // La règle commune des nombres saisis : des espaces hors des milliers se refusent, les milliers recopiés se lisent.
+    fireEvent.change(within(f).getByLabelText('Montant TTC (€)'), { target: { value: '30 5' } })
+    expect(within(f).getByText(REFUS_DES_NOTES.ttc)).toBeTruthy()
+    fireEvent.change(within(f).getByLabelText('Montant TTC (€)'), { target: { value: '1 234,56' } })
+    expect(within(f).queryByText(REFUS_DES_NOTES.ttc)).toBeNull()
     fireEvent.change(within(f).getByLabelText('Montant TTC (€)'), { target: { value: '30,50' } })
     fireEvent.change(within(f).getByLabelText('Dont TVA (€, facultatif)'), { target: { value: '31' } })
     expect(within(f).getByText(REFUS_DES_NOTES.tva)).toBeTruthy()

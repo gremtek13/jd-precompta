@@ -1,5 +1,6 @@
 import { formatDate, formatMoney } from './format'
 import { baremeDeLAnnee, type TypeVehicule } from './baremeKilometrique'
+import { lireLaSaisie, MONTANT_POSITIF } from './saisieDecimale'
 import {
   centimesDesKilometres, depassementDeLaPremiereTranche, MOYENS_DE_REMBOURSEMENT, NATURES_DE_FRAIS, REFUS_DES_NOTES,
   TYPES_DE_VEHICULE, type EtatDeNote, type EtatDuJustificatif, type JustificatifAuNomDe, type MoyenDeRemboursement,
@@ -183,12 +184,15 @@ export function formulaireDeLaNote(n: NoteDeFrais): FormulaireDeNote {
   }
 }
 
-/** Un montant saisi, virgule ou point ; nul s'il n'en a pas la forme (le refus le dira : jamais un zéro inventé). */
+/** Un montant saisi, par la règle commune des nombres saisis (lib/saisieDecimale.ts) : virgule ou point, les milliers
+ *  séparés d'espaces, le « € » ; au centime, sans signe. Nul s'il ne se lit pas (le refus le dira : jamais un zéro inventé). */
 export function montantDuTexte(texte: string): number | null {
-  const t = texte.trim().replace(/\s/g, '')
-  if (!/^\d+([.,]\d+)?$/.test(t)) return null
-  return Number(t.replace(',', '.'))
+  const lu = lireLaSaisie(texte, MONTANT_POSITIF)
+  return lu.etat === 'lu' ? lu.valeur : null
 }
+
+/** La règle des champs de montant d'une note (le TTC, la TVA). */
+export const REGLES_DU_MONTANT_D_UNE_NOTE = MONTANT_POSITIF
 
 /** Un entier saisi ; NaN s'il n'en a pas la forme (le refus le dira), nul s'il est vide. */
 function entierDuTexte(texte: string): number | null {

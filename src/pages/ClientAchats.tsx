@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import ChampNombre from '../components/ChampNombre'
+import { MONTANT_POSITIF } from '../lib/saisieDecimale'
 import { scinderLeMotif } from '../lib/motifAuClient'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
@@ -371,7 +373,7 @@ function FormulaireDuPaiement({ f, aujourdhui, occupe, changer, annuler, envoyer
         </label>
         <label className="field">
           Montant payé (€)
-          <input type="text" inputMode="decimal" value={f.montant} disabled={occupe} onChange={(e) => changer({ ...f, montant: e.target.value })} />
+          <ChampNombre regles={MONTANT_POSITIF} value={f.montant} disabled={occupe} onChange={(e) => changer({ ...f, montant: e.target.value })} />
         </label>
         <button type="button" className="btn btn-primary btn-sm" disabled={occupe || refus !== null}
           title={refus === null ? undefined : pourLEspace('client', refus)} onClick={() => envoyer(f)}>

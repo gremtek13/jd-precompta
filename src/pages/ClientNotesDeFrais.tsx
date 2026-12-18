@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import ChampNombre from '../components/ChampNombre'
 import { scinderLeMotif } from '../lib/motifAuClient'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
@@ -14,7 +15,7 @@ import {
   confirmationDuRemboursement, confirmationDuRetrait, cumulDesKilometres, detailDesKilometres, etatDuJustificatif,
   FACTURE_A_TON_ACTIVITE, formulaireDeLaNote, formulaireNeuf, gestesDeLaNote, justificatifAuNomDeDitAuClient,
   justificatifsCitables, LIBELLES_DES_NATURES, LIBELLES_DES_VEHICULES, montantDesKilometres, MOTS_DE_L_ETAT, NATURES_PROPOSEES,
-  notesAMontrer, parametresDeLEnregistrement, passagesDeLaNote, personneDiteAuClient, PRESENTATION_DE_MES_NOTES_DE_FRAIS,
+  notesAMontrer, parametresDeLEnregistrement, passagesDeLaNote, REGLES_DU_MONTANT_D_UNE_NOTE, personneDiteAuClient, PRESENTATION_DE_MES_NOTES_DE_FRAIS,
   AUCUNE_NOTE_A_DECIDER, refusDeLaSoumission, SANS_LA_CASE_FRAIS, SANS_LA_SAISIE, saisieDuFormulaire, saisieOuverte,
   signalDeLaNote, signalDeLaTranche,
   type FormulaireDeNote, type NoteDeFrais, type PieceDeLAuteur,
@@ -393,11 +394,11 @@ function FormulaireDeLaNote({ f, lesNotes, pieces, moi, dossierId, achats, aujou
         <div className="field-row aligne-bas" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
           <label className="field">
             Montant TTC (€)
-            <input type="text" inputMode="decimal" value={f.ttc} disabled={occupe} onChange={(e) => changer({ ...f, ttc: e.target.value })} />
+            <ChampNombre regles={REGLES_DU_MONTANT_D_UNE_NOTE} value={f.ttc} disabled={occupe} onChange={(e) => changer({ ...f, ttc: e.target.value })} />
           </label>
           <label className="field">
             Dont TVA (€, facultatif)
-            <input type="text" inputMode="decimal" value={f.tva} disabled={occupe} onChange={(e) => changer({ ...f, tva: e.target.value })} />
+            <ChampNombre regles={REGLES_DU_MONTANT_D_UNE_NOTE} value={f.tva} disabled={occupe} onChange={(e) => changer({ ...f, tva: e.target.value })} />
           </label>
           <label className="field" style={{ flex: '1 1 220px' }}>
             Justificatif

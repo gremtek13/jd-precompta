@@ -88,8 +88,9 @@ describe('la saisie', () => {
   it('le montant tel que tapé, jamais arrondi ; illisible, nul', () => {
     expect(montantSaisi('120,50')).toBe(120.5)
     expect(montantSaisi(' 1 200.5 ')).toBe(1200.5)
-    expect(montantSaisi('10,005')).toBe(10.005)
-    for (const t of ['', '-3', '1e3', '12,', 'douze']) expect(montantSaisi(t), t).toBeNull()
+    expect(montantSaisi('1 234,56 €')).toBe(1234.56)
+    // Au centime : « 10,005 » se refuse ici, comme le module le refusait.
+    for (const t of ['', '-3', '1e3', '10,005', '12 0', '1.234,56', 'douze']) expect(montantSaisi(t), t).toBeNull()
   })
   it('le moyen de la liste fermée, ou nul', () => {
     expect(moyenSaisi('cheque')).toBe('cheque')
