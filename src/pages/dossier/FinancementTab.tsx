@@ -1,6 +1,6 @@
 import { useSaisieModifiee } from '../../lib/clavierDesFenetres'
 import ChampNombre from '../../components/ChampNombre'
-import { ENTIER_POSITIF, MONTANT_POSITIF, MONTANT_SIGNE, TAUX_AU_CENTIEME, TAUX_SIGNE_AU_DIXIEME, nombreAffichable, nombreSaisi, refusDesSaisies } from '../../lib/saisieDecimale'
+import { ENTIER_POSITIF, MONTANT_POSITIF, MONTANT_SIGNE, TAUX_AU_CENTIEME, TAUX_SIGNE, nombreAffichable, nombreEnSaisie, nombreSaisi, refusDesSaisies } from '../../lib/saisieDecimale'
 import { useBanquesDuDossier } from '../../lib/useBanquesDuDossier'
 import { useEcrituresLibres } from '../../lib/useEcrituresLibres'
 import { ecrituresLibresPourLesMoteurs, motifDesEcrituresLibres } from '../../lib/ecrituresLibresVue'
@@ -1150,10 +1150,10 @@ function PrevisionnelModal({ dossierId, assujettiTva, modeComptable, previsionne
 }) {
   const anneeParDefaut = anneeDe(aujourdHuiAParis()) - 1
   const [anneeReference, setAnneeReference] = useState(previsionnel?.annee_reference ?? anneeParDefaut)
-  const [caReference, setCaReference] = useState(String(previsionnel?.ca_reference ?? 0))
-  const [chargesReference, setChargesReference] = useState(String(previsionnel?.charges_reference ?? 0))
-  const [tauxCa, setTauxCa] = useState(String(previsionnel?.taux_croissance_ca ?? 0))
-  const [tauxCharges, setTauxCharges] = useState(String(previsionnel?.taux_croissance_charges ?? 0))
+  const [caReference, setCaReference] = useState(nombreEnSaisie(previsionnel?.ca_reference ?? 0))
+  const [chargesReference, setChargesReference] = useState(nombreEnSaisie(previsionnel?.charges_reference ?? 0))
+  const [tauxCa, setTauxCa] = useState(nombreEnSaisie(previsionnel?.taux_croissance_ca ?? 0))
+  const [tauxCharges, setTauxCharges] = useState(nombreEnSaisie(previsionnel?.taux_croissance_charges ?? 0))
   const [note, setNote] = useState(previsionnel?.note_hypotheses ?? '')
   const [saving, setSaving] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
@@ -1184,18 +1184,20 @@ function PrevisionnelModal({ dossierId, assujettiTva, modeComptable, previsionne
   function precharger() {
     if (situationDeReference === null) return
     const situation = situationDeReference
-    setCaReference(String(situation.recettes))
-    setChargesReference(String(situation.charges))
+    // Au centime et à la virgule (relecture du 18/12/2026) : la somme d'une année se calcule en nombres flottants, et « 12345.670000000002 »
+    // que `String` en écrivait se refusait sous la règle du champ (deux décimales) — le préremplissage retenait l'enregistrement.
+    setCaReference(nombreEnSaisie(situation.recettes, 2))
+    setChargesReference(nombreEnSaisie(situation.charges, 2))
   }
 
   const lignes = calculerPrevisionnel(
     anneeReference, nombreAffichable(caReference, MONTANT_SIGNE) ?? 0, nombreAffichable(chargesReference, MONTANT_SIGNE) ?? 0,
-    nombreAffichable(tauxCa, TAUX_SIGNE_AU_DIXIEME) ?? 0, nombreAffichable(tauxCharges, TAUX_SIGNE_AU_DIXIEME) ?? 0,
+    nombreAffichable(tauxCa, TAUX_SIGNE) ?? 0, nombreAffichable(tauxCharges, TAUX_SIGNE) ?? 0,
   )
   // Ce qui part : un champ que la règle commune ne lit pas ne part pas (il se dit sous lui) ; vide, zéro, comme hier.
   const champsDuPrevisionnel = [
     ['CA de référence', caReference, MONTANT_SIGNE], ['Charges de référence', chargesReference, MONTANT_SIGNE],
-    ['Croissance du CA', tauxCa, TAUX_SIGNE_AU_DIXIEME], ['Croissance des charges', tauxCharges, TAUX_SIGNE_AU_DIXIEME],
+    ['Croissance du CA', tauxCa, TAUX_SIGNE], ['Croissance des charges', tauxCharges, TAUX_SIGNE],
   ] as const
 
   async function enregistrer() {
@@ -1213,8 +1215,8 @@ function PrevisionnelModal({ dossierId, assujettiTva, modeComptable, previsionne
           annee_reference: anneeReference,
           ca_reference: nombreSaisi(caReference, MONTANT_SIGNE) ?? 0,
           charges_reference: nombreSaisi(chargesReference, MONTANT_SIGNE) ?? 0,
-          taux_croissance_ca: nombreSaisi(tauxCa, TAUX_SIGNE_AU_DIXIEME) ?? 0,
-          taux_croissance_charges: nombreSaisi(tauxCharges, TAUX_SIGNE_AU_DIXIEME) ?? 0,
+          taux_croissance_ca: nombreSaisi(tauxCa, TAUX_SIGNE) ?? 0,
+          taux_croissance_charges: nombreSaisi(tauxCharges, TAUX_SIGNE) ?? 0,
           note_hypotheses: note.trim() || null,
         }, previsionnel)
         if (refus?.changee) {
@@ -1234,8 +1236,8 @@ function PrevisionnelModal({ dossierId, assujettiTva, modeComptable, previsionne
         annee_reference: anneeReference,
         ca_reference: nombreSaisi(caReference, MONTANT_SIGNE) ?? 0,
         charges_reference: nombreSaisi(chargesReference, MONTANT_SIGNE) ?? 0,
-        taux_croissance_ca: nombreSaisi(tauxCa, TAUX_SIGNE_AU_DIXIEME) ?? 0,
-        taux_croissance_charges: nombreSaisi(tauxCharges, TAUX_SIGNE_AU_DIXIEME) ?? 0,
+        taux_croissance_ca: nombreSaisi(tauxCa, TAUX_SIGNE) ?? 0,
+        taux_croissance_charges: nombreSaisi(tauxCharges, TAUX_SIGNE) ?? 0,
         note_hypotheses: note.trim() || null,
         updated_at: new Date().toISOString(),
       }, { onConflict: 'dossier_id' })
@@ -1307,11 +1309,11 @@ function PrevisionnelModal({ dossierId, assujettiTva, modeComptable, previsionne
         <div className="field-row">
           <div className="field">
             <label htmlFor="prev-taux-ca">Croissance CA (%/an)</label>
-            <ChampNombre id="prev-taux-ca" regles={TAUX_SIGNE_AU_DIXIEME} value={tauxCa} onChange={(e) => setTauxCa(e.target.value)} />
+            <ChampNombre id="prev-taux-ca" regles={TAUX_SIGNE} value={tauxCa} onChange={(e) => setTauxCa(e.target.value)} />
           </div>
           <div className="field">
             <label htmlFor="prev-taux-charges">Croissance charges (%/an)</label>
-            <ChampNombre id="prev-taux-charges" regles={TAUX_SIGNE_AU_DIXIEME} value={tauxCharges} onChange={(e) => setTauxCharges(e.target.value)} />
+            <ChampNombre id="prev-taux-charges" regles={TAUX_SIGNE} value={tauxCharges} onChange={(e) => setTauxCharges(e.target.value)} />
           </div>
         </div>
 
@@ -1363,8 +1365,8 @@ function EmpruntFormModal({ dossierId, emprunt, rapprochements, onClose, onSaved
 }) {
   const [nom, setNom] = useState(emprunt?.nom ?? '')
   const [organisme, setOrganisme] = useState(emprunt?.organisme_preteur ?? '')
-  const [capital, setCapital] = useState(emprunt ? String(emprunt.capital_initial) : '')
-  const [taux, setTaux] = useState(emprunt ? String(emprunt.taux_annuel) : '')
+  const [capital, setCapital] = useState(emprunt ? nombreEnSaisie(emprunt.capital_initial) : '')
+  const [taux, setTaux] = useState(emprunt ? nombreEnSaisie(emprunt.taux_annuel) : '')
   const [dateDebut, setDateDebut] = useState(emprunt?.date_debut ?? aujourdHuiAParis())
   const [dureeMois, setDureeMois] = useState(emprunt ? String(emprunt.duree_mois) : '')
   const [saving, setSaving] = useState(false)

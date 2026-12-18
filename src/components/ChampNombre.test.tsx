@@ -62,4 +62,13 @@ describe('ChampNombre — un champ texte que la règle commune lit, jamais `type
     await act(async () => { fireEvent.change(champ, { target: { value: '12,5' } }); fireEvent.blur(champ) })
     expect(screen.getByRole('alert').textContent).toContain('un nombre entier')
   })
+
+  // Relecture du 18/12/2026 : le refus remplaçait l'aide que l'écran reliait au champ ; il s'y ajoute.
+  it('le refus s’ajoute à la description que l’écran relie au champ, sans la remplacer', async () => {
+    render(<><p id="aide">Au centime.</p><ChampNombre aria-label="m" aria-describedby="aide" regles={MONTANT_POSITIF} defaultValue="" /></>)
+    const champ = screen.getByLabelText('m') as HTMLInputElement
+    expect(champ.getAttribute('aria-describedby')).toBe('aide')
+    await act(async () => { fireEvent.change(champ, { target: { value: '1,234.5' } }); fireEvent.blur(champ) })
+    expect(champ.getAttribute('aria-describedby')).toBe(`aide ${screen.getByRole('alert').id}`)
+  })
 })

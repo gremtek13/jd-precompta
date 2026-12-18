@@ -1,6 +1,6 @@
 import { useSaisieModifiee } from '../../lib/clavierDesFenetres'
 import ChampNombre from '../../components/ChampNombre'
-import { POURCENTAGE_DE_REMISE, PRIX_POSITIF, PRIX_SIGNE, QUANTITE_SIGNEE, TAUX_SIGNE_AU_DIXIEME, nombreAffichable, refusDesSaisies } from '../../lib/saisieDecimale'
+import { POURCENTAGE_DE_REMISE, PRIX_POSITIF, PRIX_SIGNE, QUANTITE_SIGNEE, TAUX_DE_TVA, nombreAffichable, nombreEnSaisie, refusDesSaisies } from '../../lib/saisieDecimale'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabase'
 import { calculerLigne, calculerTotaux, enregistrerFacture, lignesSaisies, mentionsLegalesParDefaut } from '../../lib/factures'
@@ -316,8 +316,8 @@ export default function FactureFormModal(props: Props) {
       const l = (data ?? []) as FactureLigne[]
       setLignes(l.length > 0
         ? l.map((x) => ({
-          id: x.id, cle: x.id, designation: x.designation, quantite: String(x.quantite), prix_unitaire_ht: String(x.prix_unitaire_ht),
-          taux_tva: String(x.taux_tva), ...(MENTIONS_FIGEES_EXPORTEES ? provenanceDeLaLigneLue(x) : PROVENANCE_VIDE),
+          id: x.id, cle: x.id, designation: x.designation, quantite: nombreEnSaisie(x.quantite), prix_unitaire_ht: nombreEnSaisie(x.prix_unitaire_ht),
+          taux_tva: nombreEnSaisie(x.taux_tva), ...(MENTIONS_FIGEES_EXPORTEES ? provenanceDeLaLigneLue(x) : PROVENANCE_VIDE),
           // La remise d'un brouillon (RL3), en euros : le pourcentage n'a jamais été gardé (RL-Q1 (A)).
           remise: REMISES_DES_LIGNES_PREVUES ? saisieDeLaRemiseLue(x) : SAISIE_SANS_REMISE,
           ...(ACOMPTES_PREVUS && typeof (x as { reprise_facture_id?: unknown }).reprise_facture_id === 'string'
@@ -400,14 +400,14 @@ export default function FactureFormModal(props: Props) {
   // ici que pour zéro, le temps de l'affichage, et la facture ne part pas avec lui.
   const refusDesChampsDesLignes = lignes.map((l, i) => refusDesSaisies([
     [`Ligne ${i + 1}, quantité`, l.quantite, QUANTITE_SIGNEE], [`Ligne ${i + 1}, prix unitaire HT`, l.prix_unitaire_ht, PRIX_SIGNE],
-    [`Ligne ${i + 1}, taux de TVA`, l.taux_tva, TAUX_SIGNE_AU_DIXIEME],
+    [`Ligne ${i + 1}, taux de TVA`, l.taux_tva, TAUX_DE_TVA],
   ])).find((r) => r !== null) ?? null
   const lignesNumeriques = lignes.map((l) => ({
     cle: l.cle,
     designation: l.designation,
     quantite: nombreAffichable(l.quantite, QUANTITE_SIGNEE) ?? 0,
     prix_unitaire_ht: nombreAffichable(l.prix_unitaire_ht, PRIX_SIGNE) ?? 0,
-    taux_tva: nombreAffichable(l.taux_tva, TAUX_SIGNE_AU_DIXIEME) ?? 0,
+    taux_tva: nombreAffichable(l.taux_tva, TAUX_DE_TVA) ?? 0,
     ...(acompte.etat === 'finale' && l.reprise_facture_id ? { reprise_facture_id: l.reprise_facture_id } : {}),
   }))
   // Une ligne sans désignation ou sans quantité positive ne part pas (lib/factures.ts:lignesSaisies). Les TOTAUX sont
@@ -1598,7 +1598,7 @@ export default function FactureFormModal(props: Props) {
                       const partante = lignesValides.findIndex((x) => x.cle === l.cle)
                       const remiseDeLaLigne = partante >= 0 ? remisesQuiPartent[partante] : SANS_REMISE
                       const refusDeCetteLigne = partante >= 0 ? refusDesRemisesParLigne[partante] : null
-                      const brute = { quantite: nombreAffichable(l.quantite, QUANTITE_SIGNEE) ?? 0, prix_unitaire_ht: nombreAffichable(l.prix_unitaire_ht, PRIX_SIGNE) ?? 0, taux_tva: nombreAffichable(l.taux_tva, TAUX_SIGNE_AU_DIXIEME) ?? 0 }
+                      const brute = { quantite: nombreAffichable(l.quantite, QUANTITE_SIGNEE) ?? 0, prix_unitaire_ht: nombreAffichable(l.prix_unitaire_ht, PRIX_SIGNE) ?? 0, taux_tva: nombreAffichable(l.taux_tva, TAUX_DE_TVA) ?? 0 }
                       const c = remiseDeLaLigne.remise_centimes !== null
                         ? montantsEnregistres({ ...brute, ...remiseDeLaLigne }, false)
                         : calculerLigne(brute.quantite, brute.prix_unitaire_ht, brute.taux_tva)
@@ -1617,7 +1617,7 @@ export default function FactureFormModal(props: Props) {
                           </td>
                           <td data-libelle="Qté"><ChampNombre aria-label={`Quantité, ligne ${i + 1}`} regles={QUANTITE_SIGNEE} value={l.quantite} disabled={figee} onChange={(e) => majLigne(i, { quantite: e.target.value })} style={{ width: 65 }} /></td>
                           <td data-libelle="PU HT"><ChampNombre aria-label={`Prix unitaire HT, ligne ${i + 1}`} regles={PRIX_SIGNE} value={l.prix_unitaire_ht} disabled={figee} onChange={(e) => majLigne(i, { prix_unitaire_ht: e.target.value })} style={{ width: 85 }} /></td>
-                          <td data-libelle="TVA %"><ChampNombre aria-label={`Taux de TVA, ligne ${i + 1}`} regles={TAUX_SIGNE_AU_DIXIEME} value={l.taux_tva} disabled={figee} onChange={(e) => majLigne(i, { taux_tva: e.target.value })} style={{ width: 65 }} /></td>
+                          <td data-libelle="TVA %"><ChampNombre aria-label={`Taux de TVA, ligne ${i + 1}`} regles={TAUX_DE_TVA} value={l.taux_tva} disabled={figee} onChange={(e) => majLigne(i, { taux_tva: e.target.value })} style={{ width: 65 }} /></td>
                           {/* LA REMISE DE LA LIGNE (RL3) : un montant, ou un pourcentage du HT de la ligne dont le montant se montre avant
                               le clic (RL-Q1 (A) : seul le montant part), et son motif, obligatoire (RL-Q2 (A)). Un seul enfant, comme la
                               désignation. */}

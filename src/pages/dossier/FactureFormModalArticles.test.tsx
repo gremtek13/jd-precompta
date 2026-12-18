@@ -320,7 +320,7 @@ describe.each(['cabinet', 'client'] as const)('Un article dans la facture — le
     await monter(espace, { statut: 'redevable' })
     await chargerLesArticles()
     await choisir(/^Pièce détachée/)
-    expect(valeursDe(0)).toEqual({ designation: 'Pièce détachée', quantite: '1', prix: '0.123456', taux: '5.5' })
+    expect(valeursDe(0)).toEqual({ designation: 'Pièce détachée', quantite: '1', prix: '0,123456', taux: '5,5' })
   })
 
   it('franchise : 0 % ; la mention de la franchise est celle que le formulaire propose déjà, jamais une seconde', async () => {
@@ -502,7 +502,7 @@ describe.each(['cabinet', 'client'] as const)('Un article dans la facture — un
     expect(lisible(confirmation.textContent)).toContain('remplace la désignation « Consultation de conseil — Séance d’une heure »')
     fireEvent.click(within(confirmation).getByRole('button', { name: 'Remplacer' }))
     expect(provenanceDeLaLigne(0)).toBe('Forfait mensuel')
-    expect(valeursDe(0).prix).toBe('1234.5')
+    expect(valeursDe(0).prix).toBe('1234,5')
   })
 })
 
@@ -551,7 +551,7 @@ describe.each(['cabinet', 'client'] as const)('Un article dans la facture — la
     // Une ligne d'une facture rouverte, saisie à la main, peut devenir un article.
     expect(boutonsDeLigne('Enregistrer comme article')).toHaveLength(2)
     // Le prix à six décimales d'une ligne enregistrée se relit tel quel.
-    expect(valeursDe(1).prix).toBe('0.123456')
+    expect(valeursDe(1).prix).toBe('0,123456')
   })
 })
 
@@ -639,7 +639,7 @@ describe.each(['cabinet', 'client'] as const)('Un article dans la facture — «
     // Une ligne neuve qui choisit l'article en reprend le nouveau prix.
     fireEvent.click(screen.getByRole('button', { name: '+ Ligne' }))
     await choisir(/^Consultation de conseil/, 1)
-    expect(valeursDe(1).prix).toBe('0.123456')
+    expect(valeursDe(1).prix).toBe('0,123456')
   })
 
   it('un article retiré depuis (relu après un autre geste) : grisé sous le refus de la base, dit avant le clic', async () => {

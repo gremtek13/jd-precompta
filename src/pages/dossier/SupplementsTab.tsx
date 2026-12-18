@@ -1,6 +1,6 @@
 import { useSaisieModifiee } from '../../lib/clavierDesFenetres'
 import ChampNombre from '../../components/ChampNombre'
-import { MONTANT_POSITIF, TAUX_AU_CENTIEME, nombreSaisi, refusDesSaisies } from '../../lib/saisieDecimale'
+import { MONTANT_POSITIF, TAUX_AU_CENTIEME, nombreEnSaisie, nombreSaisi, refusDesSaisies } from '../../lib/saisieDecimale'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabase'
 import { aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
@@ -294,7 +294,7 @@ function SupplementFormModal({ dossierId, supplement, onClose, onSaved }: {
 }) {
   const [type, setType] = useState<TypeSupplement>(supplement?.type ?? 'creation_societe')
   const [libelle, setLibelle] = useState(supplement?.libelle ?? '')
-  const [montantHt, setMontantHt] = useState(supplement?.montant_ht != null ? String(supplement.montant_ht) : '')
+  const [montantHt, setMontantHt] = useState(supplement?.montant_ht != null ? nombreEnSaisie(supplement.montant_ht) : '')
   const [dateDemande, setDateDemande] = useState(supplement?.date_demande ?? aujourdHuiAParis())
   const [notes, setNotes] = useState(supplement?.notes ?? '')
   const [saving, setSaving] = useState(false)
@@ -455,7 +455,7 @@ function CompteFormModal({ dossierId, compte, onClose, onSaved }: {
   dossierId: string; compte: CompteCourantAssocie | null; onClose: () => void; onSaved: () => void
 }) {
   const [nom, setNom] = useState(compte?.nom_associe ?? '')
-  const [taux, setTaux] = useState(compte?.taux_interet_annuel != null ? String(compte.taux_interet_annuel) : '')
+  const [taux, setTaux] = useState(compte?.taux_interet_annuel != null ? nombreEnSaisie(compte.taux_interet_annuel) : '')
   const [saving, setSaving] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
   // Même verrou que la prestation, pour la même raison : deux soumissions du même rendu ouvraient deux comptes courants

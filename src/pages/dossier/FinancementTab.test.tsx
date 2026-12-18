@@ -774,7 +774,7 @@ describe('FinancementTab — préremplir le prévisionnel', () => {
     }]
     const bouton = await ouvrirLePrevisionnel()
     await act(async () => { bouton.click() })
-    expect((screen.getByLabelText('CA de référence (€)') as HTMLInputElement).value).toBe('10000')
+    expect((screen.getByLabelText('CA de référence (€)') as HTMLInputElement).value).toBe('10000,00')
   })
 
   it('préremplit en engagement les recettes facturées dans l’année, encaissées ou non', async () => {
@@ -786,7 +786,7 @@ describe('FinancementTab — préremplir le prévisionnel', () => {
     }]
     const bouton = await ouvrirLePrevisionnel('engagement')
     await act(async () => { bouton.click() })
-    expect((screen.getByLabelText('CA de référence (€)') as HTMLInputElement).value).toBe('15000')
+    expect((screen.getByLabelText('CA de référence (€)') as HTMLInputElement).value).toBe('15000,00')
   })
 
   it('préremplit, sur une lecture complète, les recettes de l’année entière', async () => {
@@ -796,7 +796,7 @@ describe('FinancementTab — préremplir le prévisionnel', () => {
 
     expect(screen.queryByText(/Préremplissage suspendu/)).toBeNull()
     await act(async () => { bouton.click() })
-    expect((screen.getByLabelText('CA de référence (€)') as HTMLInputElement).value).toBe('15000')
+    expect((screen.getByLabelText('CA de référence (€)') as HTMLInputElement).value).toBe('15000,00')
   })
 })
 
@@ -931,7 +931,7 @@ describe('FinancementTab — un dossier exonéré compte TVA comprise', () => {
     const titre = screen.getByRole('heading', { name: 'Prévisionnel à 3 ans', level: 3 })
     await act(async () => { within(titre.parentElement as HTMLElement).getByRole('button').click() })
     await act(async () => { screen.getByRole('button', { name: 'Précharger depuis cette année' }).click() })
-    expect((screen.getByLabelText('CA de référence (€)') as HTMLInputElement).value).toBe('12000')
+    expect((screen.getByLabelText('CA de référence (€)') as HTMLInputElement).value).toBe('12000,00')
   })
 })
 
@@ -1007,7 +1007,7 @@ describe('FinancementTab — les mouvements affectés sans justificatif', () => 
     const titre = screen.getByRole('heading', { name: 'Prévisionnel à 3 ans', level: 3 })
     await act(async () => { within(titre.parentElement as HTMLElement).getByRole('button').click() })
     await act(async () => { screen.getByRole('button', { name: 'Précharger depuis cette année' }).click() })
-    expect((screen.getByLabelText('CA de référence (€)') as HTMLInputElement).value).toBe('12000')
+    expect((screen.getByLabelText('CA de référence (€)') as HTMLInputElement).value).toBe('12000,00')
   })
 })
 
@@ -1368,7 +1368,7 @@ describe('FinancementTab — les mouvements ventilés sur plusieurs comptes', ()
     const titre = screen.getByRole('heading', { name: 'Prévisionnel à 3 ans', level: 3 })
     await act(async () => { within(titre.parentElement as HTMLElement).getByRole('button').click() })
     await act(async () => { screen.getByRole('button', { name: 'Précharger depuis cette année' }).click() })
-    expect((screen.getByLabelText('CA de référence (€)') as HTMLInputElement).value).toBe('12000')
+    expect((screen.getByLabelText('CA de référence (€)') as HTMLInputElement).value).toBe('12000,00')
   })
 
   it('dit la lecture partielle quand les parts sont lues en partie', async () => {
@@ -1536,7 +1536,7 @@ describe('FinancementTab — une échéance de cotisation payée par le relevé'
     const titre = screen.getByRole('heading', { name: 'Prévisionnel à 3 ans', level: 3 })
     await act(async () => { within(titre.parentElement as HTMLElement).getByRole('button').click() })
     await act(async () => { screen.getByRole('button', { name: 'Précharger depuis cette année' }).click() })
-    expect((screen.getByLabelText('Charges de référence (€)') as HTMLInputElement).value).toBe('198')
+    expect((screen.getByLabelText('Charges de référence (€)') as HTMLInputElement).value).toBe('198,00')
   })
 })
 

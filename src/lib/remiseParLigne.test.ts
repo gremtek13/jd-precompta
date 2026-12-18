@@ -263,7 +263,7 @@ describe('la saisie d’une remise (RL3 ; RL-Q1 (A) : le montant seul se garde, 
   })
 
   it('une remise enregistrée se relit en euros ; l’aperçu en dit le motif et le montant, rien sans elle (RL-Q5 (A))', () => {
-    expect(saisieDeLaRemiseLue({ remise_centimes: 1250, remise_motif: 'fidélité' })).toEqual({ valeur: '12.50', en: 'euros', motif: 'fidélité' })
+    expect(saisieDeLaRemiseLue({ remise_centimes: 1250, remise_motif: 'fidélité' })).toEqual({ valeur: '12,50', en: 'euros', motif: 'fidélité' })
     expect(saisieDeLaRemiseLue({})).toBe(SAISIE_SANS_REMISE)
     expect(phraseDeLaRemise({ remise_centimes: 1250, remise_motif: 'fidélité' })).toEqual({ raison: 'fidélité', euros: 12.5 })
     expect(phraseDeLaRemise({ remise_centimes: null, remise_motif: null })).toBeNull()

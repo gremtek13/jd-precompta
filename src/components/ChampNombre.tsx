@@ -33,11 +33,14 @@ export default function ChampNombre({ regles, value, defaultValue, onChange, onB
         {...(value !== undefined ? { value } : { defaultValue })}
         ref={champ}
         type="text"
+        // Le repère d'un champ numérique, que `type` ne porte plus : un test qui remplit un écran (ecransAvantLecture) y tape un nombre.
+        data-champ-nombre=""
         inputMode={modeDeSaisie(regles)}
         autoComplete="off"
         spellCheck={false}
         aria-invalid={dit ? true : undefined}
-        aria-describedby={dit ? idDuRefus : reste['aria-describedby']}
+        // Le refus s'ajoute à ce que l'écran relie déjà au champ (une aide, une note), sans le remplacer.
+        aria-describedby={dit ? [reste['aria-describedby'], idDuRefus].filter(Boolean).join(' ') : reste['aria-describedby']}
         onChange={(e) => { setTape(e.target.value); onChange?.(e) }}
         onBlur={(e) => { setQuitte(true); onBlur?.(e) }}
       />

@@ -970,8 +970,20 @@ describe('FichePiece — une pièce figée par un exercice validé', () => {
     await act(async () => { screen.getByRole('button', { name: /Convertir au taux du/ }).click() })
     expect(screen.getByText(/Les taux de change n’ont pas pu être lus : rien n’a été converti/)).toBeTruthy()
     expect(screen.queryByText(/permission denied/)).toBeNull()
-    expect((champ('ttc') as HTMLInputElement).value).toBe('100.00')
+    expect((champ('ttc') as HTMLInputElement).value).toBe('100,00')
     expect((screen.getByRole('button', { name: /Convertir au taux du/ }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  // Relecture du 18/12/2026 : le champ d'un montant est un texte (components/ChampNombre.tsx), que le navigateur ne réécrit plus à
+  // la française ; un montant lu en base s'y écrivait « 378.80 ». Il s'écrit à la virgule, et se relit au même nombre.
+  it('les montants lus en base s’écrivent à la virgule, au centime, dans leurs champs', () => {
+    monterFigee(null, { montant_ht: 315.67, montant_tva: 63.13, montant_ttc: 378.8 })
+    expect((champ('ht') as HTMLInputElement).value).toBe('315,67')
+    expect((champ('tva') as HTMLInputElement).value).toBe('63,13')
+    expect((champ('ttc') as HTMLInputElement).value).toBe('378,80')
+    // Le TTC recalculé d'un HT retouché s'écrit de même.
+    fireEvent.change(champ('ht'), { target: { value: '316,67' } })
+    expect((champ('ttc') as HTMLInputElement).value).toBe('379,80')
   })
 
   // Le montant lu sur le document, à la française (parcours du banc, 01/12/2026) : « Montant lu sur le document : 108.00 USD. »

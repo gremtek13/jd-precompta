@@ -495,10 +495,10 @@ describe('FactureAvoirModal — la remise d’une ligne reprise (RL3)', () => {
     const bouton = await monter({ lignes: REMISEE, origine })
     expect(screen.getByText('Remise reprise')).toBeTruthy()
     const montant = screen.getByLabelText('Remise reprise en euros, ligne 1') as HTMLInputElement
-    expect(montant.value).toBe('15.00')
+    expect(montant.value).toBe('15,00')
     fireEvent.change(document.querySelectorAll('tbody tr')[0].querySelectorAll('input')[1], { target: { value: '1' } })
     // 15,00 € × 1/3 : 5,00 €.
-    expect(montant.value).toBe('5.00')
+    expect(montant.value).toBe('5,00')
     fireEvent.change(document.querySelector('#avoir-motif')!, { target: { value: 'Une séance annulée' } })
     await act(async () => { bouton.click() })
     const params = faux.appelsRpc[0].params as { p_facture: Record<string, unknown>; p_lignes: unknown[] }

@@ -1,5 +1,5 @@
 import type { LigneEcritureMouvement, MouvementBancaire } from './affectationBanque'
-import { lireLaSaisie as lireUnNombre, PRIX_SIGNE } from './saisieDecimale'
+import { lireLaSaisie as lireUnNombre, nombreEnSaisie, PRIX_SIGNE } from './saisieDecimale'
 import { planDuMouvement, type BanquesDuDossier } from './banqueDuMouvement'
 import { AUTRES_IMPOTS_DES_COTISATIONS_PREVUS, compteDesAutresImpots, lireLaPartAutresImpots } from './autresImpotsDesCotisations'
 import {
@@ -135,7 +135,8 @@ export interface RefusDuGeste {
 export function saisieDe(
   c: CotisationDeclaree, avecDescription = REGULARISATION_DES_COTISATIONS_EXPORTEE, avecPart = AUTRES_IMPOTS_DES_COTISATIONS_PREVUS,
 ): SaisieDeLEcheance {
-  const texte = (n: number | null) => (n == null ? '' : String(n))
+  // À la virgule (« 120,5 ») : le champ est un texte, que le navigateur ne réécrit plus à la française (relecture du 18/12/2026).
+  const texte = (n: number | null) => (n == null ? '' : nombreEnSaisie(n))
   return {
     echeance: c.echeance, appele: texte(c.montant_appele), verse: texte(c.montant_verse), csg: texte(c.montant_csg_crds),
     previsionnel: c.previsionnel,

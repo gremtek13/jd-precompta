@@ -41,7 +41,12 @@ export const PRIX_POSITIF: ReglesDeSaisie = { decimales: 'libre', negatif: false
 // Une quantité prend les décimales qu'elle porte : celle d'une facture enregistrée se relit telle quelle dans son avoir.
 export const QUANTITE_SIGNEE: ReglesDeSaisie = { decimales: 'libre', negatif: true }
 export const QUANTITE_POSITIVE: ReglesDeSaisie = { decimales: 'libre', negatif: false }
-export const TAUX_SIGNE_AU_DIXIEME: ReglesDeSaisie = { decimales: 1, negatif: true, unite: '%' }
+// Le taux de TVA d'une ligne de facture : deux décimales, celles des taux admis (1,05 % et 1,75 % outre-mer ; `TAUX_ADMIS` de
+// lib/factureCii.ts, `articles_taux_check` en base), jamais négatif — le pavé décimal du téléphone (relecture du 18/12/2026 :
+// au dixième, « 1,05 » se refusait et la facture d'un article à 1,05 % ne partait plus, ni son avoir).
+export const TAUX_DE_TVA: ReglesDeSaisie = { decimales: 2, negatif: false, unite: '%' }
+// Une croissance d'un prévisionnel : signée, aux décimales qu'on tape — la lecture d'hier (`parseFloat`) n'en bornait aucune.
+export const TAUX_SIGNE: ReglesDeSaisie = { decimales: 'libre', negatif: true, unite: '%' }
 export const TAUX_AU_CENTIEME: ReglesDeSaisie = { decimales: 2, negatif: false, unite: '%' }
 export const POURCENTAGE_DE_REMISE: ReglesDeSaisie = { decimales: 'libre', negatif: false, unite: '%' }
 export const ENTIER_POSITIF: ReglesDeSaisie = { decimales: 0, negatif: false }
@@ -124,6 +129,14 @@ export function nombreSaisi(texte: string, regles: ReglesDeSaisie): number | nul
 export function nombreAffichable(texte: string, regles: ReglesDeSaisie): number | null {
   const lu = lireLaSaisie(texte, regles)
   return lu.etat === 'lu' ? lu.valeur : null
+}
+
+/** Un nombre lu en base, ou calculé, écrit dans son champ à la française : « 120,5 », jamais « 120.5 » — un `<input
+ *  type="number">` l'affichait ainsi sous une interface française, le champ texte ne le fait plus de lui-même. `decimales` :
+ *  le nombre de décimales écrites (« 120,50 »), sinon celles du nombre. Relu par `lireLaSaisie`, il rend le même nombre. */
+export function nombreEnSaisie(n: number, decimales?: number): string {
+  const texte = decimales === undefined ? String(n) : n.toFixed(decimales)
+  return texte.replace('.', ',')
 }
 
 /** Le clavier du téléphone pour un champ : décimal pour un positif à décimales, numérique pour un entier positif ; un champ

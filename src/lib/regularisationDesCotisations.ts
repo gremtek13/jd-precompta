@@ -45,6 +45,7 @@
 // sinon la réunie, mêlée, perd sa part avec sa description, et la confirmation le nomme.
 
 import { anneeDe, formatDate, formatMoney } from './format'
+import { lireLaSaisie, PRIX_SIGNE } from './saisieDecimale'
 import type { ResultatEstimation } from './voletSocialPamc'
 import type { CotisationDeclaree, NatureCotisation, OrganismeCotisation } from './types'
 
@@ -165,10 +166,12 @@ export function lireLaDescription(
 function lireLaPart(
   texte: string, nature: NatureCotisation | null, anneePayee: number | null, montantAppele: number | null,
 ): { valeur: number | null } | { refus: string } {
-  const t = texte.trim().replace(',', '.')
-  if (t === '') return { valeur: null }
-  if (!MONTANT_SIGNE.test(t) || !Number.isFinite(Number(t))) return { refus: 'La part de régularisation n’est pas un montant.' }
-  const part = Number(t)
+  // Lue par la règle de tout champ de nombre (lib/saisieDecimale.ts), comme le montant appelé du même formulaire (relecture du
+  // 18/12/2026 : « 1 234,56 » s'y lisait, et se refusait ici) ; le centime se juge ici, sous ses mots.
+  const lu = lireLaSaisie(texte, PRIX_SIGNE)
+  if (lu.etat === 'vide') return { valeur: null }
+  if (lu.etat === 'refusee') return { refus: 'La part de régularisation n’est pas un montant.' }
+  const part = lu.valeur
   if (Math.abs(part * 100 - Math.round(part * 100)) >= 1e-6) return { refus: 'La part de régularisation n’est pas au centime.' }
   if (centimes(part) === 0) return { refus: 'Une part de régularisation de zéro ne se dit pas : laissez le champ vide.' }
   if (nature === null || !NATURES_A_PART.includes(nature)) {
@@ -245,7 +248,6 @@ export type RegularisationEstimee =
   | { etat: 'inconnue'; annee: number; manques: string[] }
 
 const centimes = (n: number) => Math.round(n * 100)
-const MONTANT_SIGNE = /^-?[0-9]+([.][0-9]+)?$/
 const decrite = (c: CotisationDeclaree) => c.organisme != null && c.annee_payee != null && c.nature != null
 // La provisionnelle de son année qu'une échéance paie : son appelé, moins la part qui régularise l'année d'avant.
 const provisionnelleEnCentimes = (c: CotisationDeclaree) => centimes(c.montant_appele) - centimes(c.part_regularisation ?? 0)

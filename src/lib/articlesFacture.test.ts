@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { nombreAffichable, PRIX_SIGNE } from './saisieDecimale'
 import {
   articlesAChoisir, avecProvenance, ceQueLeChoixRemplace, choixDArticle, enumeration, garderProvenance, gestePrixDeLArticle,
   peutEnregistrerCommeArticle, saisieDeLaLigne, type LigneEnSaisie,
@@ -34,9 +35,9 @@ describe('choixDArticle — la ligne que le choix met sur le formulaire', () => 
 
   it('un prix à six décimales reste à six décimales, un taux décimal aussi : rien n’est arrondi', () => {
     expect(choixDArticle(PIECE, 'redevable', null).ligne).toEqual({
-      designation: 'Pièce détachée', quantite: '1', prix_unitaire_ht: '0.123456', taux_tva: '5.5',
+      designation: 'Pièce détachée', quantite: '1', prix_unitaire_ht: '0,123456', taux_tva: '5,5',
     })
-    expect(choixDArticle(article({ prix_unitaire_ht: 0.000001 }), 'redevable', null).ligne.prix_unitaire_ht).toBe('0.000001')
+    expect(choixDArticle(article({ prix_unitaire_ht: 0.000001 }), 'redevable', null).ligne.prix_unitaire_ht).toBe('0,000001')
   })
 
   it('franchise : 0 % et la mention de la franchise — le taux de l’article n’est pas facturé', () => {
@@ -76,8 +77,9 @@ describe('choixDArticle — la ligne que le choix met sur le formulaire', () => 
     const c = choixDArticle(a, statut, exo)
     expect(c.mention).toBe(attendu.mention)
     expect(c.avertissement).toBe(attendu.avertissement)
-    expect(Number(c.ligne.taux_tva)).toBe(attendu.ligne.taux_tva)
-    expect(Number(c.ligne.prix_unitaire_ht)).toBe(attendu.ligne.prix_unitaire_ht)
+    // Le texte du champ, relu par la règle commune (lib/saisieDecimale.ts) : à la virgule depuis le 18/12/2026.
+    expect(nombreAffichable(c.ligne.taux_tva, PRIX_SIGNE)).toBe(attendu.ligne.taux_tva)
+    expect(nombreAffichable(c.ligne.prix_unitaire_ht, PRIX_SIGNE)).toBe(attendu.ligne.prix_unitaire_ht)
     expect(c.ligne.designation).toBe(attendu.ligne.designation)
   })
 })
@@ -117,6 +119,14 @@ describe('ceQueLeChoixRemplace — ce qui se confirme, et ce qui se remplit dire
   it('une ligne qui dit déjà ce que l’article apporte : rien à confirmer', () => {
     expect(ceQueLeChoixRemplace(
       ligne({ designation: apporte.designation, quantite: '1.0', prix_unitaire_ht: '60.00', taux_tva: '20' }), apporte,
+    )).toEqual([])
+  })
+
+  // Relecture du 18/12/2026 : le champ est un texte, la virgule s'y tape ; `Number` lisait « 60,00 » NaN, et la confirmation disait
+  // remplacer un prix identique.
+  it('une ligne tapée à la virgule qui dit déjà ce que l’article apporte : rien à confirmer', () => {
+    expect(ceQueLeChoixRemplace(
+      ligne({ designation: apporte.designation, quantite: '1,0', prix_unitaire_ht: '60,00', taux_tva: '20' }), apporte,
     )).toEqual([])
   })
 
@@ -265,6 +275,10 @@ describe('« Enregistrer comme article » — la saisie tirée d’une ligne', (
     expect(saisieDeLaLigne(ligne({ designation: 'Prestation', prix_unitaire_ht: '12.5', taux_tva: '10' }), 'redevable')).toEqual({
       reference: '', designation: 'Prestation', description: '', unite: 'C62', prix: '12,5', taux: '10', nature: '',
     })
+  })
+
+  it('un taux tapé à la virgule est lu : « 5,5 » est le taux admis de 5,5 %', () => {
+    expect(saisieDeLaLigne(ligne({ designation: 'P', taux_tva: '5,5' }), 'redevable').taux).toBe('5.5')
   })
 
   it('un prix à six décimales n’est jamais arrondi', () => {

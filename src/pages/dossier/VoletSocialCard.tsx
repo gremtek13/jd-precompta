@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ChampNombre from '../../components/ChampNombre'
-import { lireLaSaisie, MONTANT_POSITIF } from '../../lib/saisieDecimale'
+import { lireLaSaisie, MONTANT_POSITIF, nombreEnSaisie } from '../../lib/saisieDecimale'
 import { supabase } from '../../lib/supabase'
 import { arrondirPourFormulaire } from '../../lib/cases2035'
 import { formaterMontant } from '../../lib/gabarit2035'
@@ -63,7 +63,7 @@ interface Champs {
 }
 
 function champsDe(ligne: VoletSocialPamc | null): Champs {
-  const texte = (n: number | null | undefined) => (n == null ? '' : String(n))
+  const texte = (n: number | null | undefined) => (n == null ? '' : nombreEnSaisie(n))
   return {
     profession: ligne?.profession ?? '',
     remplacant: ligne?.remplacant ?? false,

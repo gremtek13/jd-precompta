@@ -642,6 +642,19 @@ describe('l’onglet TVA', () => {
     expect(faux.rpcs[0].args).toMatchObject({ p_remboursement_demande: 0, p_credit_anterieur: 0, p_tva_declaree: 150 })
   })
 
+  // Relecture du 18/12/2026 : une saisie que la règle des champs refuse (lib/saisieDecimale.ts), gardée par un champ qui a disparu,
+  // retenait l'enregistrement sous un champ que l'écran ne montre plus.
+  it('oublie aussi un remboursement illisible quand la période cesse d’être en crédit', async () => {
+    faux.tables.declarations_tva = [declaration({ tva_declaree: -1000 })]
+    await afficher()
+    fireEvent.change(screen.getByLabelText('Remboursement demandé (ligne 26)'), { target: { value: '1.234,56' } })
+    expect(screen.getByText(/Remboursement demandé : « 1\.234,56 » se lit de deux façons/)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText(/Crédit reporté/), { target: { value: '0' } })
+    expect(screen.queryByLabelText('Remboursement demandé (ligne 26)')).toBeNull()
+    expect(screen.queryByText(/Remboursement demandé :/)).toBeNull()
+    expect((screen.getByRole('button', { name: 'Enregistrer comme déposée' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
   // Le champ n'est proposé que sur une période en crédit : ce qu'il gardait d'une saisie ne compte plus ailleurs.
   it('ne propose pas de remboursement sur une période qui n’est pas en crédit', async () => {
     await afficher()

@@ -182,6 +182,9 @@ describe('la part qui régularise l’année d’avant (TNS-Q2-B), sous les deux
     // à l'entier LE PLUS PROCHE, jamais tronqué.
     expect(lire('0,29', 550)).toMatchObject({ valeurs: { part_regularisation: 0.29 } })
     expect(lire('-1.15', 550)).toMatchObject({ valeurs: { part_regularisation: -1.15 } })
+    // Comme le montant appelé du même formulaire (lib/saisieDecimale.ts) : les espaces des milliers ; deux séparateurs, jamais.
+    expect(lire('1 234,56', 5500)).toMatchObject({ valeurs: { part_regularisation: 1234.56 } })
+    expect(lire('1.234,56', 5500)).toEqual({ refus: 'La part de régularisation n’est pas un montant.' })
   })
 })
 
