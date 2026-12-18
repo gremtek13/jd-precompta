@@ -970,7 +970,7 @@ describe('FichePiece — une pièce figée par un exercice validé', () => {
     await act(async () => { screen.getByRole('button', { name: /Convertir au taux du/ }).click() })
     expect(screen.getByText(/Les taux de change n’ont pas pu être lus : rien n’a été converti/)).toBeTruthy()
     expect(screen.queryByText(/permission denied/)).toBeNull()
-    expect((champ('ttc') as HTMLInputElement).value).toBe('100')
+    expect((champ('ttc') as HTMLInputElement).value).toBe('100.00')
     expect((screen.getByRole('button', { name: /Convertir au taux du/ }) as HTMLButtonElement).disabled).toBe(false)
   })
 

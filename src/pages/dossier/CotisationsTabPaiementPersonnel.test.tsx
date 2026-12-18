@@ -400,8 +400,8 @@ describe('CotisationsTab — l’échéance payée depuis le compte personnel', 
 
     await screen.findByText('Écrite')
     await act(async () => { screen.getByRole('button', { name: 'Retirer' }).click() })
-    expect(message).toBe(
-      'Retirer cette échéance ?\n\nAucun mouvement bancaire ne la paie. Son paiement du 10/03/2026 depuis le compte personnel part avec elle, '
+    expect(message.replace(/[\u202f\u00a0]/g, ' ')).toBe(
+      'Retirer l’échéance du 05/03/2026 (1 000,00 € appelés) ?\n\nAucun mouvement bancaire ne la paie. Son paiement du 10/03/2026 depuis le compte personnel part avec elle, '
       + 'et son écriture est retirée du brouillon.',
     )
     expect(faux.rpcs).toEqual([{ nom: 'supprimer_echeance_cotisation', args: { p_cotisation_id: 'cot-1' } }])

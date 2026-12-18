@@ -228,8 +228,17 @@ describe('D1 — le même achat entré deux fois se dit dans Justificatifs, et d
     const lignes = [...document.querySelectorAll('tbody tr')]
     expect(lignes).toHaveLength(2)
     expect(lignes.map((tr) => within(tr as HTMLElement).queryByText('Doublon probable') !== null)).toEqual([true, true])
+    // Le statut n'est pas lu sous les doublons : aucun bouton de statut ne s'y dit actif ; en choisir un quitte les doublons.
+    expect(filtre.getAttribute('aria-pressed')).toBe('true')
+    for (const nom of ['Toutes', 'À valider', 'Validées']) expect(screen.getByRole('button', { name: nom }).getAttribute('aria-pressed')).toBe('false')
+    await act(async () => { screen.getByRole('button', { name: 'Toutes' }).click() })
+    expect(screen.getByRole('button', { name: 'Toutes' }).getAttribute('aria-pressed')).toBe('true')
+    expect(filtre.getAttribute('aria-pressed')).toBe('false')
+    await act(async () => { filtre.click() })
+    const relues = [...document.querySelectorAll('tbody tr')]
+    expect(relues).toHaveLength(2)
     // La fiche de la photo nomme le PDF.
-    await act(async () => { (within(lignes[1] as HTMLElement).getAllByRole('cell')[1] as HTMLElement).click() })
+    await act(async () => { (within(relues[1] as HTMLElement).getAllByRole('cell')[1] as HTMLElement).click() })
     const note = await screen.findByRole('note')
     expect(espaces(note.textContent ?? '')).toContain('Doublon probable de « facture-2025-031.pdf » (MEDICAL PLUS, 30/12/2025, 86,40 €)')
   })

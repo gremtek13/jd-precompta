@@ -347,7 +347,8 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
     // confirmation le nomme.
     const message = [avertissementRetraitEcheance(paiementDe.get(c.id) ?? null, paiementsIncomplets === null), avertissementSuppressionEcheancePayee(c)]
       .filter((m) => m !== null).join(' ')
-    if (!window.confirm(`Retirer cette échéance ?\n\n${message}`)) return
+    // La question nomme l'échéance (sa date, son appelé) : « Retirer cette échéance ? » ne disait pas laquelle (banc du 18/12/2026).
+    if (!window.confirm(`Retirer l’échéance du ${formatDate(c.echeance)} (${formatMoney(c.montant_appele)} appelés) ?\n\n${message}`)) return
     ecritureEnCours.current = true
     setEnCours(true)
     try {

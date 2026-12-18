@@ -2381,27 +2381,6 @@ export default function EcrituresTab({
             return contenu === null ? null : { nom: nomFichierFec(dossierSiret, anneeFilter), contenu: contenu.contenu }
           }}
         />
-        {/* L'export vers le logiciel comptable de l'expert-comptable (EXP1) : CE FEC-là, mis en forme par un profil, avec ou sans
-            les justificatifs ; derrière son drapeau, aux mêmes préalables que le FEC. */}
-        {EXPORT_VERS_UN_LOGICIEL_OFFERT && typeof anneeFilter === 'number' && (
-          <ExportVersUnLogiciel
-            key={`logiciel-${dossierId}-${anneeFilter}`}
-            dossierId={dossierId}
-            utilisateur={session?.user.id ?? null}
-            nomDuFec={nomFichierFec(dossierSiret, anneeFilter)}
-            exercice={exerciceCivil(anneeFilter)}
-            fec={numerotationDuFec}
-            pieces={piecesValidees}
-            exerciceValide={typeof anneeFilter === 'number' && frontiere !== null && `${anneeFilter}-12-31` <= frontiere}
-            indisponible={
-              brouillonIncomplet ?? aNouveauxIncomplets ?? reportesIncomplets ?? lettragesManquants ?? ventesIndisponibles
-              ?? caisseIndisponible ?? (champsBncIndisponibles !== null && fecValide === null ? champsBncIndisponibles : null)
-              ?? (libresIndisponibles !== null ? `les écritures de l’expert-comptable : ${libresIndisponibles}` : null)
-              ?? (ventesDesExports === null || operationsDuFec === null ? 'les ventes facturées ou la caisse ne sont pas encore lues' : null)
-              ?? (ecrituresFiltrees.length === 0 && aNouveauxExercice.length === 0 ? 'aucune écriture dans cet exercice' : null)
-            }
-          />
-        )}
         {/* Le paquet d'archive d'un exercice validé (ligne 44, INAL3a) : il porte CE FEC-là, calculé au clic comme ci-dessus. */}
         {fecValide && typeof anneeFilter === 'number' && (
           <PaquetDArchiveBouton
@@ -2447,6 +2426,29 @@ export default function EcrituresTab({
         >
           {exportPiste ? 'Export…' : `Exporter la piste d'audit ${typeof anneeFilter === 'number' ? anneeFilter : ''}`}
         </button>
+        {/* L'export vers un logiciel vient en DERNIER dans la rangée : ouvert, son aperçu y prend toute la largeur (`flexBasis`), et la
+            piste d'audit et le paquet d'archive, rendus après lui, passaient sous l'aperçu, loin des autres exports (banc du 18/12/2026). */}
+        {/* L'export vers le logiciel comptable de l'expert-comptable (EXP1) : CE FEC-là, mis en forme par un profil, avec ou sans
+            les justificatifs ; derrière son drapeau, aux mêmes préalables que le FEC. */}
+        {EXPORT_VERS_UN_LOGICIEL_OFFERT && typeof anneeFilter === 'number' && (
+          <ExportVersUnLogiciel
+            key={`logiciel-${dossierId}-${anneeFilter}`}
+            dossierId={dossierId}
+            utilisateur={session?.user.id ?? null}
+            nomDuFec={nomFichierFec(dossierSiret, anneeFilter)}
+            exercice={exerciceCivil(anneeFilter)}
+            fec={numerotationDuFec}
+            pieces={piecesValidees}
+            exerciceValide={typeof anneeFilter === 'number' && frontiere !== null && `${anneeFilter}-12-31` <= frontiere}
+            indisponible={
+              brouillonIncomplet ?? aNouveauxIncomplets ?? reportesIncomplets ?? lettragesManquants ?? ventesIndisponibles
+              ?? caisseIndisponible ?? (champsBncIndisponibles !== null && fecValide === null ? champsBncIndisponibles : null)
+              ?? (libresIndisponibles !== null ? `les écritures de l’expert-comptable : ${libresIndisponibles}` : null)
+              ?? (ventesDesExports === null || operationsDuFec === null ? 'les ventes facturées ou la caisse ne sont pas encore lues' : null)
+              ?? (ecrituresFiltrees.length === 0 && aNouveauxExercice.length === 0 ? 'aucune écriture dans cet exercice' : null)
+            }
+          />
+        )}
       </div>
 
       <TableauDesEcritures dossierId={dossierId} ecrituresFiltrees={ecrituresFiltrees} lettrage={lettrage} loading={loading}

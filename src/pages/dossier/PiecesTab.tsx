@@ -1255,11 +1255,15 @@ export default function PiecesTab({
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {/* Sous « Doublons probables », le statut n'est pas lu (les deux moitiés d'une paire, quel que soit leur statut) : aucun bouton
+              de statut ne s'y dit actif, et en choisir un quitte les doublons — sinon « À valider » restait allumé sur une liste qui
+              montrait aussi la moitié validée. */}
           {(['toutes', 'a_valider', 'validee'] as const).map((s) => (
             <button
               key={s}
-              className={`btn btn-sm ${statutFilter === s ? 'btn-primary' : 'btn-outline'}`}
-              onClick={() => setStatutFilter(s)}
+              className={`btn btn-sm ${statutFilter === s && !doublonsSeulement ? 'btn-primary' : 'btn-outline'}`}
+              aria-pressed={statutFilter === s && !doublonsSeulement}
+              onClick={() => { setStatutFilter(s); setDoublonsSeulement(false) }}
             >
               {s === 'toutes' ? 'Toutes' : s === 'a_valider' ? 'À valider' : 'Validées'}
             </button>
@@ -1279,6 +1283,7 @@ export default function PiecesTab({
           {(doublons.parPiece.size > 0 || doublonsSeulement) && (
             <button
               className={`btn btn-sm ${doublonsSeulement ? 'btn-primary' : 'btn-outline'}`}
+              aria-pressed={doublonsSeulement}
               onClick={() => { setDoublonsSeulement((v) => !v); setSansDateOnly(false) }}
               title="Pièces de dépense au même montant, du même fournisseur, à sept jours au plus — le même achat entré deux fois ? Les deux pièces de chaque paire, quels que soient l'exercice et le statut."
             >
