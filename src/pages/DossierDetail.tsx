@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { useDerniereLecture } from '../lib/derniereLecture'
 import { rechercherCodeNaf } from '../lib/sirene'
 import { EXPLICATIONS_MODE, modeleDuDossier } from '../lib/engagement'
 import { lireLePlanDuDossier, type LectureDuPlan } from '../lib/planComptable'
@@ -310,25 +311,30 @@ function PageDuDossier() {
   // l'exercice (voir TABS_AVEC_EXERCICE) — juste la colonne date de chacune, pas les lignes entières :
   // chaque onglet continue de charger ses propres données pour son propre affichage, cette requête ne
   // sert qu'à calculer l'exercice par défaut et la liste de boutons de l'en-tête.
-  useEffect(() => {
-    if (!id) return
-    let annule = false
-    Promise.all([
+  // RELUES À CHAQUE CHANGEMENT D'ONGLET (relecture du dossier neuf, 18/12/2026) : lues une fois à l'ouverture, elles restaient
+  // celles d'un dossier vide après un premier relevé importé ou une première pièce déposée sans quitter la page — l'en-tête n'avait
+  // aucun sélecteur d'exercice, l'exercice restait « toutes », et Révision et Bilan disaient « choisissez-en un en tête du dossier »
+  // d'un en-tête qui n'en montrait aucun. La liste d'avant reste en place pendant la relecture (les onglets ne se démontent pas),
+  // et la dernière lecture partie écrit seule (`useDerniereLecture`).
+  const commencerLaLectureDesAnnees = useDerniereLecture()
+  const lireLesAnnees = useCallback(async (dossierId: string) => {
+    const courante = commencerLaLectureDesAnnees()
+    const [pcs, lgs, ecr, fct, enc] = await Promise.all([
       // Lues par tranches : tronquées, elles ne perdent pas des lignes visibles — elles font
       // disparaître un EXERCICE du sélecteur, et tout ce que le cabinet regarde ensuite est filtré
       // par lui (voir lib/lectureComplete.ts). Ce commentaire le disait depuis le début pendant que
       // le drapeau partait à la poubelle : la page le DIT désormais, sous la barre de ses écrans.
       lireTout<{ date_piece: string | null }>((debut, fin) =>
         supabase.from('pieces').select('date_piece', { count: 'exact' })
-          .eq('dossier_id', id).not('date_piece', 'is', null).order('id').range(debut, fin),
+          .eq('dossier_id', dossierId).not('date_piece', 'is', null).order('id').range(debut, fin),
       ),
       lireTout<{ date: string }>((debut, fin) =>
         supabase.from('lignes_bancaires').select('date', { count: 'exact' })
-          .eq('dossier_id', id).order('id').range(debut, fin),
+          .eq('dossier_id', dossierId).order('id').range(debut, fin),
       ),
       lireTout<{ date: string }>((debut, fin) =>
         supabase.from('ecritures_brouillon').select('date', { count: 'exact' })
-          .eq('dossier_id', id).order('id').range(debut, fin),
+          .eq('dossier_id', dossierId).order('id').range(debut, fin),
       ),
       // LES VENTES FACTURÉES (ligne 28.65, chantier EC-Q3, étape VF8g ; VF3b1 le laissait au sélecteur) : un dossier basculé
       // peut avoir un exercice que seules ses factures sources portent — la facture et ses avoirs à leur date d'émission (en
@@ -338,32 +344,34 @@ function PageDuDossier() {
       // basculé n'a aucune facture source (la base le garde) : ces deux lectures ne lui ajoutent aucune année.
       lireTout<{ date_emission: string; date_prestation: string | null }>((debut, fin) =>
         supabase.from('factures_emises').select('date_emission, date_prestation', { count: 'exact' })
-          .eq('dossier_id', id).eq('statut', 'validee').eq('source_de_la_vente', true).order('id').range(debut, fin),
+          .eq('dossier_id', dossierId).eq('statut', 'validee').eq('source_de_la_vente', true).order('id').range(debut, fin),
       ),
       lireTout<{ date_encaissement: string }>((debut, fin) =>
         supabase.from('encaissements_factures').select('date_encaissement, factures_emises!inner(source_de_la_vente)', { count: 'exact' })
-          .eq('dossier_id', id).eq('factures_emises.source_de_la_vente', true).is('retire_le', null).order('id').range(debut, fin),
+          .eq('dossier_id', dossierId).eq('factures_emises.source_de_la_vente', true).is('retire_le', null).order('id').range(debut, fin),
       ),
-    ]).then(([pcs, lgs, ecr, fct, enc]) => {
-      if (annule) return
-      const annees = new Set<number>()
-      for (const p of pcs.lignes) if (p.date_piece) annees.add(anneeDe(p.date_piece))
-      for (const l of lgs.lignes) annees.add(anneeDe(l.date))
-      for (const e of ecr.lignes) annees.add(anneeDe(e.date))
-      for (const f of fct.lignes) {
-        annees.add(anneeDe(f.date_emission))
-        if (f.date_prestation) annees.add(anneeDe(f.date_prestation))
-      }
-      for (const e of enc.lignes) annees.add(anneeDe(e.date_encaissement))
-      setAnnees({
-        id,
-        liste: [...annees].sort((a, b) => b - a),
-        // Lues en partie, le motif d'aujourd'hui, de la première qui a manqué : rien ne s'affirme.
-        motif: [pcs, lgs, ecr, fct, enc].find((l) => !l.complete)?.motif ?? null,
-      })
+    ])
+    if (!courante()) return
+    const annees = new Set<number>()
+    for (const p of pcs.lignes) if (p.date_piece) annees.add(anneeDe(p.date_piece))
+    for (const l of lgs.lignes) annees.add(anneeDe(l.date))
+    for (const e of ecr.lignes) annees.add(anneeDe(e.date))
+    for (const f of fct.lignes) {
+      annees.add(anneeDe(f.date_emission))
+      if (f.date_prestation) annees.add(anneeDe(f.date_prestation))
+    }
+    for (const e of enc.lignes) annees.add(anneeDe(e.date_encaissement))
+    setAnnees({
+      id: dossierId,
+      liste: [...annees].sort((a, b) => b - a),
+      // Lues en partie, le motif d'aujourd'hui, de la première qui a manqué : rien ne s'affirme.
+      motif: [pcs, lgs, ecr, fct, enc].find((l) => !l.complete)?.motif ?? null,
     })
-    return () => { annule = true }
-  }, [id])
+  }, [commencerLaLectureDesAnnees])
+  useEffect(() => {
+    if (!id) return
+    void lireLesAnnees(id)
+  }, [id, tab, lireLesAnnees])
 
   if (!id) return null
 
