@@ -208,6 +208,7 @@ describe('apercuDeTransmission : ce qui empêcherait la facture validée de part
     numeroTvaAttribue: false,
     optionDebits: false,
     aujourdHui: '2026-10-08',
+    echeanceDejaDite: false,
     ...b,
   })
 
@@ -260,6 +261,20 @@ describe('apercuDeTransmission : ce qui empêcherait la facture validée de part
       .toEqual({ cas: 'transmissible' })
     expect(apercuDeTransmission(brouillon(sansTva, { statutTva: 'franchise', numeroTvaAttribue: false, lignes }))).toEqual({
       cas: 'a_completer', refus: [expect.stringContaining('sa case se coche dans l’onglet TVA du dossier')], ailleurs: 0,
+    })
+  })
+
+  // L'échéance qui manque d'une facture à une entreprise : le formulaire la refuse déjà (`refusSansEcheance`) ; l'aperçu ne la
+  // redit pas, ne la compte pas avec la TVA, et la facture n'est jamais dite « transmissible » pour autant.
+  it('ne redit pas l’échéance que le formulaire refuse déjà, sans la compter avec la TVA', () => {
+    expect(apercuDeTransmission(brouillon({ tiers_siren: null, date_echeance: null }, { echeanceDejaDite: true }))).toEqual({
+      cas: 'a_completer', refus: [expect.stringContaining('Le SIREN du client manque')], ailleurs: 0,
+    })
+    expect(apercuDeTransmission(brouillon({ date_echeance: null }, { echeanceDejaDite: true })))
+      .toEqual({ cas: 'a_completer', refus: [], ailleurs: 0 })
+    // Le formulaire ne la dit pas : elle se dit ici.
+    expect(apercuDeTransmission(brouillon({ date_echeance: null }))).toEqual({
+      cas: 'a_completer', refus: [expect.stringContaining('date d’échéance')], ailleurs: 0,
     })
   })
 

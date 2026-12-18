@@ -193,7 +193,14 @@ export interface BrouillonATransmettre {
   // L'option pour les débits que la validation figera : celle du dossier, s'il est redevable.
   optionDebits: boolean
   aujourdHui: string
+  // Le formulaire dit déjà, et retient la validation sur, l'échéance qui manque d'une facture à une entreprise
+  // (`refusSansEcheance`, lib/echeanceDeLaFacture.ts) : le refus des fonctions qui transmettent ne se redit pas ici.
+  echeanceDejaDite: boolean
 }
+
+// Le début du refus des fonctions qui transmettent pour une facture sans échéance (`refusEmission`, lib/factureCii.ts, recopié
+// dans `plateforme-agreee` et `superpdp-emit` : il ne change pas d'ici).
+const DEBUT_DU_REFUS_SANS_ECHEANCE = 'La date d’échéance est à indiquer'
 
 export type ApercuTransmission =
   // Un particulier ou un client établi hors de France : la facture ne passe pas par une plateforme.
@@ -240,6 +247,10 @@ export function apercuDeTransmission(b: BrouillonATransmettre): ApercuTransmissi
     if (r) dejaDits.add(r)
   }
   const tous = refusEmission(donnees)
-  const refus = tous.filter((r) => !dejaDits.has(r) && !dejaDits.has(r.replace(/^Ligne \d+ : /, '')))
-  return tous.length === 0 ? { cas: 'transmissible' } : { cas: 'a_completer', refus, ailleurs: tous.length - refus.length }
+  // L'échéance que le formulaire dit déjà (le banc du 18/12/2026 la lisait deux fois) : hors de la liste et hors d'`ailleurs`,
+  // qui ne compte que la TVA ; le formulaire la rappelle d'une ligne. Elle empêche toujours la facture d'être « transmissible ».
+  const echeance = (r: string) => b.echeanceDejaDite && r.startsWith(DEBUT_DU_REFUS_SANS_ECHEANCE)
+  const aDire = tous.filter((r) => !echeance(r))
+  const refus = aDire.filter((r) => !dejaDits.has(r) && !dejaDits.has(r.replace(/^Ligne \d+ : /, '')))
+  return tous.length === 0 ? { cas: 'transmissible' } : { cas: 'a_completer', refus, ailleurs: aDire.length - refus.length }
 }

@@ -315,7 +315,7 @@ describe('avec la case « Caisse »', () => {
   it('les refus avant le clic : la caisse qui passerait sous zéro, un montant signé, une date d’avant la caisse lue', async () => {
     await monter()
     await ouvrirEtRemplir('Je l’ai payée en espèces', '2026-03-12', '150')
-    expect(screen.getByRole('alert').textContent).toMatch(/^Ce paiement de 150,00 € rendrait la caisse négative le 12\/03\/2026 \(−50,00 €\)/)
+    expect(screen.getByRole('alert').textContent).toMatch(/^Ce paiement de 150,00\u00a0€ rendrait la caisse négative le 12\/03\/2026 \(−50,00\u00a0€\)/)
     expect((bouton('Enregistrer') as HTMLButtonElement).disabled).toBe(true)
     fireEvent.change(screen.getByLabelText('Montant de tes espèces (€)'), { target: { value: '-10' } })
     expect(screen.getByRole('alert').textContent).toBe('Écris le montant sans signe : ta caisse sait déjà si ces espèces sortent ou entrent.')

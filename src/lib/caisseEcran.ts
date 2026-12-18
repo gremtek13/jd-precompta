@@ -12,6 +12,7 @@ import type { ModeleComptable } from './engagement'
 import { CONNEXION_COUPEE, estUneCoupureDuReseau } from './coupureDuReseau'
 import { formatMoney } from './format'
 import { messageErreur } from './messageErreur'
+import { montantsAuFormatDeLApplication, montantsOuRien } from './montantsDesRefus'
 import { refusDuMouvementAvantLOuverture } from './paiementParLaCaisse'
 import type { CaisseLue } from './recettesDeCaisse'
 import type { ANouveau, Categorie, LigneBancaire, OperationCaisse, Piece } from './types'
@@ -414,7 +415,7 @@ export const GESTE_DE_CAISSE_PEUT_ETRE_FAIT = `${CONNEXION_COUPEE.charAt(0).toUp
 export function issueDuGesteDeCaisse(erreur: unknown, echec: string, quoi: string): string {
   return estUneCoupureDuReseau(erreur)
     ? `${GESTE_DE_CAISSE_PEUT_ETRE_FAIT} : ${quoi}. Relisez la caisse avant de refaire le geste, pour ne rien saisir deux fois.`
-    : `${echec} : ${messageErreur(erreur, 'raison inconnue')}`
+    : `${echec} : ${montantsAuFormatDeLApplication(messageErreur(erreur, 'raison inconnue'))}`
 }
 
 /** Les taux qu'une recette porte, pour la liste de choix : ceux du module, jamais une liste recopiée. */
@@ -475,7 +476,7 @@ export function verdictDuFormulaire(
   const dossier = dossierDeLEcran(ctx, d)
   const saisie = saisieDuFormulaire(f, ctx, d.categories, dossier.caisse)
   const refus = remplace == null ? refusDeLaSaisie(saisie, dossier) : refusDuRemplacement(remplace, saisie, dossier)
-  return refus ? { etat: 'refuse', message: refus.message, saisie } : { etat: 'permis', saisie }
+  return refus ? { etat: 'refuse', message: montantsAuFormatDeLApplication(refus.message), saisie } : { etat: 'permis', saisie }
 }
 
 // ── La saisie d'un mois ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -509,14 +510,15 @@ export function verdictDuMois(lignes: readonly FormulaireDeCaisse[], ctx: Contex
     operations.push(saisieDuFormulaire(lignes[i], ctx, d.categories, dossier.caisse))
   }
   const refus = refusDeLaSaisieDUnMois(operations, dossier)
-  return refus ? { etat: 'refuse', message: refus.message, operations } : { etat: 'permis', operations }
+  return refus ? { etat: 'refuse', message: montantsAuFormatDeLApplication(refus.message), operations } : { etat: 'permis', operations }
 }
 
 // ── Le retrait ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Le refus de `retirer_operation_caisse` pour cette opération — la frontière, la caisse qui passerait sous zéro —, ou rien. */
 export function refusDuRetraitDeLOperation(operationId: string, ctx: ContexteDeLaCaisse, d: DonneesDeLaCaisse): string | null {
-  return refusDuRetrait(operationId, dossierDeLEcran(ctx, d))?.message ?? null
+  const r = refusDuRetrait(operationId, dossierDeLEcran(ctx, d))
+  return r ? montantsAuFormatDeLApplication(r.message) : null
 }
 
 /**
@@ -632,10 +634,11 @@ export function caisseDeLaFiche(
     soldeAvec: soldeAuJour(avec, ligne.date),
     // D'avant l'ouverture, il ne s'y classe pas. Sinon, un crédit classé sur la caisse en sort des espèces : `versement`. Un
     // débit y en met : aucun refus.
-    refusDuClassement: refusDuMouvementAvantLOuverture(ligne, compte, etat)?.message
-      ?? (ligne.montant > 0 ? refusDeLaCaisse(avec, 'versement', centimes)?.message ?? null : null),
+    refusDuClassement: montantsOuRien(refusDuMouvementAvantLOuverture(ligne, compte, etat)?.message
+      ?? (ligne.montant > 0 ? refusDeLaCaisse(avec, 'versement', centimes)?.message ?? null : null)),
     // Retirer de la caisse un débit déjà classé lui enlève ces espèces : `retrait_d_especes_retire`. Un crédit retiré lui en rend.
-    refusDuRetrait: surLaCaisse && ligne.montant < 0 ? refusDeLaCaisse(sans, 'retrait_d_especes_retire', centimes)?.message ?? null : null,
+    refusDuRetrait: surLaCaisse && ligne.montant < 0
+      ? montantsOuRien(refusDeLaCaisse(sans, 'retrait_d_especes_retire', centimes)?.message ?? null) : null,
   }
 }
 

@@ -1,3 +1,4 @@
+import { montantsAuFormatDeLApplication as auFormat } from './montantsDesRefus'
 import { describe, expect, it } from 'vitest'
 import {
   ecritureDeLOperation, ensembleDuJour, jugerLaSaisie, premierJourNegatif, refusDeLaSaisie, refusDeLaSaisieDUnMois,
@@ -334,7 +335,7 @@ describe('le verdict du formulaire, avant le clic', () => {
     // Des espèces rendues, de même, sous les leurs.
     const rendues = verdictDuFormulaire(formulaire({ genre: 'recette', date: '2026-03-02', categorieId: HONORAIRES.id, montant: '-200' }), contexte(), mars())
     expect(rendues).toMatchObject({ etat: 'refuse' })
-    if (rendues.etat === 'refuse') expect(rendues.message).toMatch(/^Ces espèces rendues, 200,00 €, rendraient la caisse négative le 02\/03\/2026/)
+    if (rendues.etat === 'refuse') expect(sansEspaceInsecable(rendues.message)).toMatch(/^Ces espèces rendues, 200,00 €, rendraient la caisse négative le 02\/03\/2026/)
   })
 
   it('refusé : les espèces d’une facture du jour comptées entre-temps — le module juge l’ensemble que l’écran a montré', () => {
@@ -727,7 +728,7 @@ describe('une batterie tirée : tout ce que l’écran laisse partir, la base l�
         expect(premierJourNegatif(etatDeLaCaisseLu(MODELE, d)), `après la saisie ${i}`).toBeNull()
       } else if (v.etat === 'refuse') {
         refusees++
-        expect(v.message).toBe(refusDeLaSaisie(v.saisie, dossierDeLEcran(contexte(), d))!.message)
+        expect(v.message).toBe(auFormat(refusDeLaSaisie(v.saisie, dossierDeLEcran(contexte(), d))!.message))
       }
     }
     // Un plancher : une batterie qui n'accepterait ou ne refuserait rien serait aveugle.

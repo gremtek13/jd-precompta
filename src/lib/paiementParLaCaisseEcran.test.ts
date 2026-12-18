@@ -255,7 +255,7 @@ describe('le retrait d’un paiement', () => {
     // Retirer l'encaissement en espèces d'une vente qu'un prélèvement a suivi : la caisse passerait sous zéro.
     const encaisse = operation({ id: 'pv', genre: 'paiement', date: '2026-03-02', montant: 80, piece_id: 'p2' })
     const sortie = operation({ id: 'pl', genre: 'prelevement', date: '2026-03-03', montant: 250 })
-    expect(refusDuRetraitDuPaiement('pv', CTX, donnees({ operations: [APPORT, encaisse, sortie] }))).toMatch(/^Retirer ce paiement de 80,00 €/)
+    expect(refusDuRetraitDuPaiement('pv', CTX, donnees({ operations: [APPORT, encaisse, sortie] }))).toMatch(/^Retirer ce paiement de 80,00\u00a0€/)
   })
 })
 

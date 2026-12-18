@@ -489,6 +489,9 @@ export default function FactureFormModal(props: Props) {
   // La date de règlement d'une facture à une entreprise (C. com., art. L441-9 ; lib/echeanceDeLaFacture.ts, FAC-061) : jugée
   // sur la date TELLE QU'ELLE PART ; au-delà de soixante jours, un avis seul (art. L441-10, I ; FAC-127).
   const echeanceAJuger = { type: 'facture' as const, typeClient: mentions.typeClient, dateEmission, dateEcheance }
+  // L'échéance qui manque se dit UNE fois, par le refus qui tient le bouton de validation : l'aperçu de transmission, plus bas,
+  // ne redit pas le refus des fonctions qui transmettent (`echeanceDejaDite`), il y renvoie d'une ligne.
+  const echeanceRefusee = refusSansEcheance(echeanceAJuger) !== null
   const refusConformite = refusDeLaMentionTva(mentionAbsente, franchiseHorsStatut)
     ?? refusSansPenalites(lectureDesParametres, dossierId, mentions.typeClient, mentionsLegales)
     ?? refusSansEcheance(echeanceAJuger)
@@ -623,6 +626,7 @@ export default function FactureFormModal(props: Props) {
     // Le jour de PARIS, celui que les fonctions qui transmettent jugent (superpdp-emit, plateforme-agreee) et que la date
     // proposée suit : le jour local d'un navigateur en retard sur Paris dirait « pas encore arrivé » la facture du jour.
     aujourdHui: aujourdHuiAParis(),
+    echeanceDejaDite: echeanceRefusee,
   })
   const nonTransmissible = apercu?.cas === 'a_completer' && versEntreprise(mentions.typeClient) ? apercu : null
   // LA FACTURE D'UN DOSSIER BASCULÉ (chantier EC-Q3, étape VF8c ; lib/sourceDeLaVente.ts) : ce que la validation d'une facture
@@ -1793,6 +1797,7 @@ export default function FactureFormModal(props: Props) {
                 <ul style={{ margin: '4px 0', paddingLeft: 18 }}>
                   {apercu.refus.map((r) => <li key={r}>{pourLEspace(espace, r)}</li>)}
                   {apercu.ailleurs > 0 && <li>régler la TVA, comme le formulaire le signale plus haut.</li>}
+                  {echeanceRefusee && <li>porter sa date d’échéance, comme le formulaire le signale plus bas.</li>}
                 </ul>
                 Une facture validée ne se corrige plus que par un avoir : {espace === 'client' ? 'complète-la' : 'complétez-la'} avant de la
                 valider si elle doit partir ainsi.

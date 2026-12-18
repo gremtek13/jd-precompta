@@ -315,7 +315,10 @@ describe('ClientSimulation — le chiffre d’affaires encaissé', () => {
     poser({ recettes: [recette()], paiements: [encaissement('2026-04-10')] })
     faux.refusees = new Set(['lignes_bancaires'])
     await monter()
-    screen.getByText(/Tes données n'ont pas pu être affichées en entier/)
+    const bandeau = screen.getByText(/Tes données n'ont pas pu être affichées en entier/)
+    // Sous le titre, comme sur les autres écrans du client : le titre d'abord, puis ce qui n'a pas pu être lu.
+    const titre = screen.getByRole('heading', { level: 1, name: 'Ma simulation' })
+    expect(titre.compareDocumentPosition(bandeau) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })
 

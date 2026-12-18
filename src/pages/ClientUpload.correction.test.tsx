@@ -231,7 +231,7 @@ describe('le drapeau levé : « Corriger » son paiement d’un seul geste', () 
     expect(screen.getByRole('alert').textContent).toBe('Écris le montant sans signe : ta caisse sait déjà si ces espèces sortent ou entrent.')
     // 100 € reportés, 10 € payés par le cabinet le 01/03 : 95 € le 12/03 la vident de 5 €.
     fireEvent.change(champ(MONTANT), { target: { value: '95' } })
-    expect(screen.getByRole('alert').textContent).toMatch(/^Ce paiement de 95,00 € rendrait la caisse négative le 12\/03\/2026 \(−5,00 €\)/)
+    expect(screen.getByRole('alert').textContent).toMatch(/^Ce paiement de 95,00\u00a0€ rendrait la caisse négative le 12\/03\/2026 \(−5,00\u00a0€\)/)
     fireEvent.change(champ(MONTANT), { target: { value: '80' } })
     fireEvent.change(champ(JOUR), { target: { value: '2024-12-31' } })
     expect(screen.getByRole('alert').textContent).toBe('Ta caisse est lue ici depuis le 01/01/2025 : pour un paiement plus ancien, demande à ton cabinet.')
