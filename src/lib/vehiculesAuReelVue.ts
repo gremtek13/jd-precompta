@@ -1,5 +1,6 @@
 import type { BienAmortissable } from './amortissements'
 import { formatMoney } from './format'
+import { lireLesCentimes, MONTANT_POSITIF } from './saisieDecimale'
 import {
   moisDeDisposition, montantDesLoyers, partDuLoyerDeLAnnee, partsDeLaDotation, partsDuLoyer, PREMIERE_IMMATRICULATION_WLTP, plafondDuVehicule,
   refusDeLaFraction, type GenreFiscal, type NormeCo2, type PartsDeLaDotation, type PlafondDuVehicule,
@@ -152,11 +153,15 @@ function entierSaisi(texte: string): number | null | undefined {
   return /^\d{1,9}$/.test(t) ? Number(t) : null
 }
 
-/** Un montant en euros, au centime au plus, sinon null ; vide : undefined. */
+/** La règle d'un montant saisi de la section : positif, au centime, les milliers groupés par espaces, « € » admis. */
+export const REGLES_D_UN_MONTANT_DU_VEHICULE = MONTANT_POSITIF
+
+/** Un montant en euros, au centime au plus, de douze chiffres entiers au plus, par la règle commune des nombres, sinon null ;
+ *  vide : undefined. */
 function montantSaisi(texte: string): number | null | undefined {
-  const t = texte.replace(/\s/g, '').replace(',', '.')
-  if (t === '') return undefined
-  return /^\d{1,12}(\.\d{1,2})?$/.test(t) ? Number(t) : null
+  const lu = lireLesCentimes(texte, REGLES_D_UN_MONTANT_DU_VEHICULE)
+  if (lu.etat === 'vide') return undefined
+  return lu.etat === 'lu' && lu.centimes < 1e14 ? lu.centimes / 100 : null
 }
 
 /** La désignation d'une ligne ou d'une saisie : le libellé du bien du registre, sinon celui de la location. */

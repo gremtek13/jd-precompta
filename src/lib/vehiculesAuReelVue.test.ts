@@ -70,6 +70,7 @@ describe('les refus dits avant le clic', () => {
       part_pro_numerateur: 70, part_pro_denominateur: 100, location_debut: null } })
     const l = jugerLaSaisie(location({ libelle: '  LLD n° 1  ', loyerNonDeductible: '1 200,50' }), contexte())
     expect(l).toMatchObject({ ok: true, ligne: { immobilisation_id: null, libelle: 'LLD n° 1', loyer_non_deductible: 1200.5 } })
+    expect(jugerLaSaisie(location({ loyersDeLAnnee: '1 234,56 €' }), contexte())).toMatchObject({ ok: true, ligne: { loyers_de_l_annee: 1234.56 } })
   })
 
   it('la garde : figée (pose et modification), véhicule changé, bien d’ailleurs, avant l’acquisition, année au barème — ses mots', () => {
@@ -110,6 +111,7 @@ describe('les refus dits avant le clic', () => {
       [location({ genre: 'hors_du_plafond', loyerNonDeductible: '100' }), contexte(), 'vehicules_au_reel_loyer'],
       [location({ loyersDeLAnnee: '-3' }), contexte(), 'vehicules_au_reel_loyers'],
       [location({ loyersDeLAnnee: '12,345' }), contexte(), 'vehicules_au_reel_loyers'],
+      [location({ loyersDeLAnnee: '12 50' }), contexte(), 'vehicules_au_reel_loyers'],
       [location({ locationFin: '2026-04-01' }), contexte(), 'vehicules_au_reel_location'],
       [location({ locationDebut: '2027-01-01' }), contexte(), 'vehicules_au_reel_location_dans_l_annee'],
       [location({ locationDebut: '2024-01-01', locationFin: '2025-12-31' }), contexte(), 'vehicules_au_reel_location_dans_l_annee'],

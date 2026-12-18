@@ -35,7 +35,10 @@ const EXCEPTIONS: Readonly<Record<string, { readonly A?: number; readonly C?: nu
 // conversion fait baisser son compte.
 const RAISON_ANALYSEUR_DU_MODULE = 'lu par l’analyseur de son module, qui prend la virgule ; à convertir à la règle commune'
 const ANALYSEURS_DES_MODULES: Readonly<Record<string, number>> = {
-  'pages/dossier/VehiculesAuReel.tsx': 2,
+  // Les amortissements à réintégrer d'un véhicule (relecture du 18/12/2026) : un champ NON CONTRÔLÉ, écrit à sa sortie
+  // (`defaultValue`, la clé suivant la valeur en base), que `ChampNombre`, contrôlé, ne porte pas ; et `amortissementsSaisis`
+  // arrondit au centime ce qu'on tape au-delà (« 1 200,456 » écrit 1 200,46), un choix que son test fixe. Le convertir change
+  // l'écriture à la sortie et resserre l'arrondi : une décision, pas une conversion.
   'pages/dossier/VehiculesCard.tsx': 1,
 }
 
