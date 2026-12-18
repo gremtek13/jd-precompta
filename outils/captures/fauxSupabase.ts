@@ -3532,6 +3532,14 @@ const refuseeParLeBanc = (cible: string): boolean => ecrituresTenues()
 type EcritureDuBanc = { genre: string; table: string; lignes: number; filtresNonTenus: string[] }
 const JOURNAL_DES_ECRITURES: EcritureDuBanc[] = []
 if (typeof window !== 'undefined') (window as unknown as { __ecrituresDuBanc: EcritureDuBanc[] }).__ecrituresDuBanc = JOURNAL_DES_ECRITURES
+// CE QUI PART, TEL QU'IL PART (outils/captures/saisies.mjs, 18/12/2026) : chaque appel d'une fonction (ses arguments) et chaque écriture
+// demandée sur une table (ses valeurs), copiés au moment de l'appel, avec ou sans le levier, refusés ou non. Le journal des écritures
+// ci-dessus ne dit que ce qui s'est appliqué, sans les valeurs : celui-ci dit le NOMBRE qu'un champ a fait partir, que le banc des
+// saisies compare à ce qu'on a tapé. Aucune lecture n'y entre ; une page qui ne le lit pas est celle d'hier.
+type RequeteDuBanc = { genre: string; cible: string; valeurs: unknown }
+const REQUETES_PARTIES: RequeteDuBanc[] = []
+if (typeof window !== 'undefined') (window as unknown as { __requetesDuBanc: RequeteDuBanc[] }).__requetesDuBanc = REQUETES_PARTIES
+const copieDe = (v: unknown): unknown => (v === undefined ? null : JSON.parse(JSON.stringify(v)) as unknown)
 // LE PASSAGE D'UN ESPACE À L'AUTRE (démonstration, 17/12/2026) : le faux vit dans la mémoire de SA page, et le cabinet et le praticien
 // sont deux pages. Deux fonctions de la page, que seul `outils/captures/demonstration.mjs` appelle, portent d'une page à l'autre ce
 // qu'une base partagée montrerait : `__tableDuBanc` lit une table telle que la page la tient, `__ajoutsAuBanc` y verse des lignes (les
@@ -4386,6 +4394,7 @@ function requete(table: string) {
   let retour = false
   const nonTenus: string[] = []
   const ecriture = (genre: OperationDuBanc['genre']) => (valeurs?: unknown, options?: Ligne) => {
+    REQUETES_PARTIES.push({ genre, cible: table, valeurs: genre === 'delete' ? null : copieDe(valeurs) })
     if (ecrituresTenues()) operation = genre === 'delete' ? { genre, valeurs: null, options: valeurs as Ligne | undefined } : { genre, valeurs, options }
     return chaine
   }
@@ -5035,7 +5044,10 @@ export const supabase = {
   },
   // « Vérifier l'empreinte » d'un exercice validé répond « intacte » ; la couverture du relevé et les droits de
   // l'appelant (espace client, étape P7), comme leurs fonctions en base ; tout autre appel, faux.
-  rpc: (nom: string, args?: { p_dossier_id?: string } & Ligne) => fonctionDuBanc(nom, () => rpcServie(nom, args)),
+  rpc: (nom: string, args?: { p_dossier_id?: string } & Ligne) => {
+    REQUETES_PARTIES.push({ genre: 'rpc', cible: nom, valeurs: copieDe(args) })
+    return fonctionDuBanc(nom, () => rpcServie(nom, args))
+  },
   from: (table: string) => requete(table),
   storage: {
     // Le seau `ventes` (étape A5c2a) rend et range les logos ; les autres seaux restent une maquette.
