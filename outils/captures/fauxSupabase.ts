@@ -2618,6 +2618,32 @@ function regimeDuBanc(table: string): Ligne[] | null {
   return [...base, ...recettes]
 }
 
+// LA DATE DU SOLDE D'OUVERTURE À L'IMPORT ET LE RELEVÉ QUI NE TIENT PLUS (REL-BQ1, la migration n° 55 en production depuis le
+// 18/12/2026), joués par le levier `banc-convention` sur le cabinet infirmier (d1) : deux relevés déjà contrôlés de son compte, août et
+// septembre 2026, au matin. Août boucle encore sur les mouvements servis (sa somme est la leur) ; septembre a été importé avec 45 € de
+// plus que ses mouvements d'aujourd'hui (un mouvement retiré depuis, dirait la base) : l'onglet Banque le dit « ne tient plus ».
+// Septembre se clôt sur 5 000,00 € le 30/09 : un relevé d'octobre qui s'ouvre le 01/10 sur ce solde s'enchaîne à lui (le matin,
+// prouvé par l'enchaînement) ; un relevé de novembre ne s'enchaîne à rien, et l'import pose la question. Sans le levier, rien de ceci.
+function conventionDuBanc(table: string): Ligne[] | null {
+  if (levierDuBanc('banc-convention') !== '1' || table !== 'controles_releves_bancaires') return null
+  const base = (TABLES[table] ?? []).map((l) => ({ ...l, compte_bancaire_id: l.compte_bancaire_id ?? `cb-${String(l.dossier_id)}-1` }))
+  // La somme des mouvements servis du cabinet infirmier sur une période, en centimes entiers (comme la relecture).
+  const somme = (debut: string, fin: string) => (TABLES.lignes_bancaires ?? [])
+    .filter((l) => l.dossier_id === 'd1' && String(l.date) >= debut && String(l.date) <= fin)
+    .reduce((s, l) => s + Math.round(Number(l.montant) * 100), 0)
+  const septembre = somme('2026-09-01', '2026-09-30') + 4500
+  const aout = somme('2026-08-01', '2026-08-31')
+  const finAout = 500000 - septembre
+  const releve = (id: string, fichier: string, debut: string, fin: string, initial: number, mouvements: number): Ligne => ({
+    id, dossier_id: 'd1', compte_bancaire_id: 'cb-d1-1', source_fichier: fichier, solde_initial: initial / 100, solde_final: (initial + mouvements) / 100,
+    somme_mouvements: mouvements / 100, ecart: 0, coherent: true, periode_debut: debut, periode_fin: fin, created_at: MAINTENANT, convention_du_solde: 'matin',
+  })
+  return [...base,
+    releve('cv-d1-08', 'releve-fictif-aout-2026.csv', '2026-08-01', '2026-08-31', finAout - aout, aout),
+    releve('cv-d1-09', 'releve-fictif-septembre-2026.csv', '2026-09-01', '2026-09-30', finAout, septembre),
+  ]
+}
+
 // LES FACTURES D'ACHAT REÇUES HORS DE LA PLATEFORME (FE-007, Vue d'ensemble), jouées par le levier `banc-hors-plateforme` : trois achats
 // de septembre 2026 du cabinet infirmier (p1, p2, p3) reçoivent un texte lu qui porte l'identité d'une entreprise française (un numéro
 // de TVA, deux SIREN nommés), un quatrième (p4) n'en a aucun : la recherche en nomme trois et dit celui qu'elle n'a pas pu examiner.
@@ -2703,6 +2729,8 @@ function lignesDuBanc(table: string): Ligne[] {
   if (semis !== null) return semis
   const lot51 = lot51DuBanc(table)
   if (lot51 !== null) return lot51
+  const convention = conventionDuBanc(table)
+  if (convention !== null) return convention
   const horsPlateforme = horsPlateformeDuBanc(table)
   if (horsPlateforme !== null) return horsPlateforme
   const regime = regimeDuBanc(table)

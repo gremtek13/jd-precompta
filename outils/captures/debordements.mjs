@@ -1065,6 +1065,92 @@ const VISITES_DU_POINT_SANS_CONTREPARTIE = [
   },
 ]
 
+// LA DATE DU SOLDE D'OUVERTURE À L'IMPORT D'UN RELEVÉ ET LE RELEVÉ QUI NE TIENT PLUS (REL-BQ1, la n° 55 en production depuis le
+// 18/12/2026, `COUVERTURE_RELUE_PREVUE` levé), sous le levier `banc-convention` du faux (août et septembre 2026 déjà contrôlés au
+// cabinet infirmier, septembre ne tenant plus) : la carte « Un relevé ne tient plus depuis son import » ; puis trois CSV FICTIFS
+// donnés à l'import, sans rien importer — octobre avec une opération le jour du solde d'ouverture (le fichier prouve le matin), octobre
+// ouvert sur le solde de clôture de septembre (l'enchaînement le prouve), novembre qui ne s'enchaîne à rien (la question, l'import la
+// réclamant avant le clic) — et la question répondue. Le levier se retire à la fin de chaque visite.
+const RELEVE_DE_LA_CONVENTION = {
+  fichier: {
+    name: 'releve-fictif-octobre-2026-avec-une-operation-le-premier.csv',
+    texte: 'Date;Libellé;Montant\n01/10/2026;SOLDE CREDITEUR AU 01/10/2026;4 200,00\n01/10/2026;VIR CPAM TIERS PAYANT;320,00\n'
+      + '06/10/2026;CB PHARMACIE CENTRALE;-45,90\n31/10/2026;SOLDE CREDITEUR AU 31/10/2026;4 474,10\n',
+  },
+  enchainement: {
+    name: 'releve-fictif-octobre-2026.csv',
+    texte: 'Date;Libellé;Montant\n01/10/2026;SOLDE CREDITEUR AU 01/10/2026;5 000,00\n03/10/2026;VIR CPAM TIERS PAYANT OCTOBRE;1 250,40\n'
+      + '06/10/2026;CB PHARMACIE CENTRALE;-45,90\n31/10/2026;SOLDE CREDITEUR AU 31/10/2026;6 204,50\n',
+  },
+  question: {
+    name: 'releve-fictif-novembre-2026.csv',
+    texte: 'Date;Libellé;Montant\n01/11/2026;SOLDE CREDITEUR AU 01/11/2026;6 900,00\n04/11/2026;VIR CPAM TIERS PAYANT NOVEMBRE;980,00\n'
+      + '12/11/2026;PRLV ASSURANCE PRO SANTE;-312,00\n30/11/2026;SOLDE CREDITEUR AU 30/11/2026;7 568,00\n',
+  },
+}
+const CARTE_DE_L_IMPORT = (page) => page.locator('.card', { hasText: 'Importer un relevé bancaire' }).first()
+async function deposerLeReleveDeLaConvention(page, cas) {
+  const carte = CARTE_DE_L_IMPORT(page)
+  const { name, texte } = RELEVE_DE_LA_CONVENTION[cas]
+  await carte.locator('input[type=file]').first().setInputFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(texte, 'utf8') })
+  await carte.getByText('Ce que l’import lira').waitFor({ timeout: 10000 })
+  return carte
+}
+// Ce que chaque cas doit montrer : la question et le refus sous le bouton, ou aucun des deux et le bouton actif.
+async function conventionALEcran(carte, { question }) {
+  const vue = await carte.getByText(/^Le solde d’ouverture de ce relevé, au /).count()
+  const refus = await carte.getByText('Dites d’abord la date du solde d’ouverture de ce relevé (ci-dessus) : l’import l’attend.').count()
+  const actif = await carte.getByRole('button', { name: /^Importer \d+ lignes?$/ }).isEnabled()
+  if (question && (vue !== 1 || refus !== 1 || actif)) throw new Error(`la question attendue manque (question ${vue}, refus ${refus}, bouton ${actif ? 'actif' : 'désactivé'})`)
+  if (!question && (vue !== 0 || refus !== 0 || !actif)) throw new Error(`une question inattendue (question ${vue}, refus ${refus}, bouton ${actif ? 'actif' : 'désactivé'})`)
+}
+const VISITES_DE_LA_CONVENTION = [
+  {
+    dossier: 'd1', onglet: 'banque', nom: 'convention/releve-qui-ne-tient-plus',
+    apres: async (page) => {
+      await avecLevier(page, 'banc-convention', '1')
+      try {
+        const titre = page.getByRole('heading', { name: /^Un relevé ne tient plus depuis son import/ })
+        await titre.waitFor({ timeout: 10000 })
+        await titre.scrollIntoViewIfNeeded()
+      } finally {
+        await sansLevier(page, 'banc-convention')
+      }
+    },
+  },
+  ...['fichier', 'enchainement', 'question'].map((cas) => ({
+    dossier: 'd1', onglet: 'banque', nom: `convention/import-${cas}`,
+    apres: async (page) => {
+      await avecLevier(page, 'banc-convention', '1')
+      try {
+        const carte = await deposerLeReleveDeLaConvention(page, cas)
+        await conventionALEcran(carte, { question: cas === 'question' })
+        // La question (son titre en tête) ou, sans elle, le bouton qu'elle aurait retenu.
+        await (cas === 'question' ? carte.getByRole('group', { name: /^Le solde d’ouverture de ce relevé/ })
+          : carte.getByRole('button', { name: /^Importer \d+ lignes?$/ })).scrollIntoViewIfNeeded()
+      } finally {
+        await sansLevier(page, 'banc-convention')
+      }
+    },
+  })),
+  {
+    dossier: 'd1', onglet: 'banque', nom: 'convention/import-question-repondue',
+    apres: async (page) => {
+      await avecLevier(page, 'banc-convention', '1')
+      try {
+        const carte = await deposerLeReleveDeLaConvention(page, 'question')
+        await carte.getByRole('radio', { name: /Le soir du 01\/11\/2026/ }).check()
+        if (await carte.getByText(/^Dites d’abord la date du solde d’ouverture/).count()) throw new Error('le refus reste après la réponse')
+        const bouton = carte.getByRole('button', { name: /^Importer \d+ lignes?$/ })
+        if (!(await bouton.isEnabled())) throw new Error('le bouton reste désactivé après la réponse')
+        await bouton.scrollIntoViewIfNeeded()
+      } finally {
+        await sansLevier(page, 'banc-convention')
+      }
+    },
+  },
+]
+
 export const VISITES = [
   // L'onglet TVA sur le seul dossier assujetti tenu en trésorerie : sur le cabinet infirmier, exonéré,
   // il ne montrerait qu'un message, et la vérification ne verrait jamais la déclaration elle-même.
@@ -2648,6 +2734,7 @@ export const VISITES = [
   ...VISITES_DES_SEMIS,
   ...VISITES_DU_REJEU_DU_LOT,
   ...VISITES_DU_POINT_SANS_CONTREPARTIE,
+  ...VISITES_DE_LA_CONVENTION,
   ...VISITES_DU_LOT_51,
   // L'E-REPORTING (ligne 28.5, étape e5c), sur l'atelier (d7, redevable) : la fenêtre « Régime, périodes et déclarations » de
   // la carte de l'onglet TVA — le régime et son histoire, les trois objets, leurs périodes —, puis le détail d'un achat

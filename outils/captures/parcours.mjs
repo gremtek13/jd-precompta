@@ -176,6 +176,11 @@ const ETAPES = [
       // L'aperçu : les cinq mouvements signés, les deux soldes reconnus, rien d'écrit avant le clic.
       await carte.getByText('CB FOURNITURES FICTIVES SOINS').first().waitFor({ timeout: 10000 })
       if ((await journal(page)).some((e) => e.startsWith('insert lignes_bancaires'))) throw new Error('l’aperçu a écrit avant le clic')
+      // REL-BQ1 (la n° 55, 18/12/2026) : aucune opération le jour du solde d'ouverture, aucun relevé contrôlé avant lui — l'import demande
+      // la date de ce solde, son bouton retenu jusqu'à la réponse.
+      const question = carte.getByRole('group', { name: /^Le solde d’ouverture de ce relevé/ })
+      await question.waitFor({ timeout: 10000 })
+      await question.getByRole('radio', { name: /^Le matin du 01\/11\/2026/ }).check()
       await doubleClic(carte.getByRole('button', { name: /^Importer \d+ lignes?$/ }))
       await page.locator('tr.clickable', { hasText: 'VIR CPAM REMBOURSEMENTS NOVEMBRE' }).first().waitFor({ timeout: 10000 })
       const n = (await journal(page)).filter((e) => e === 'insert lignes_bancaires').length
