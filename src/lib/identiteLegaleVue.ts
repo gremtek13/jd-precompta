@@ -15,6 +15,7 @@ import { sansBlancsAuxBords } from './articles'
 import { siretDuDossierAEnregistrer } from './siretDuDossier'
 import { CATEGORIES_JURIDIQUES, CATEGORIE_ENTREPRENEUR_INDIVIDUEL, categorieJuridique } from './categoriesJuridiques'
 import { formatMoney } from './format'
+import { lireLaSaisie, MONTANT_POSITIF } from './saisieDecimale'
 import { messageErreur } from './messageErreur'
 import { refusDUnGesteDesVentes } from './espaceVentes'
 import {
@@ -89,24 +90,23 @@ export function saisieDepuisLaLigne(l: IdentiteLue): SaisieIdentite {
   }
 }
 
-// Le capital tapé : des chiffres, la virgule ou le point, UNE fois, et deux décimales au plus TELLES QUE TAPÉES. Un nombre
-// qu'on lirait en le changeant — « 12,345 », « 0,10000000000000000001 » — n'est pas lu : arrondir sans le dire est ce que
-// l'écran s'interdit. Les espaces et « € » s'ignorent, comme `formatMoney` les écrit : `\s` couvre l'espace ordinaire, l'insécable (U+00A0), la fine (U+2009) et la fine insécable (U+202F).
-// Avec treize chiffres entiers au plus et deux décimales, le nombre rendu est exact ; au-delà de la borne il n'a plus à
-// l'être, la contrainte le refuse sous ses mots.
-const A_IGNORER = /[\s€]/g
-const FORME_DU_CAPITAL = /^\d+(?:[.,]\d{1,2})?$/
+// Le capital tapé, par la règle commune des nombres (`lib/saisieDecimale.ts`) : la virgule ou le point, UNE fois, deux
+// décimales au plus TELLES QUE TAPÉES — un nombre qu'on lirait en le changeant (« 12,345 ») n'est pas lu : arrondir sans
+// le dire est ce que l'écran s'interdit —, les espaces en groupes de trois chiffres (ordinaire, insécable, fine, fine
+// insécable, comme `formatMoney` les écrit) et « € » en tête ou en fin. Au-delà de la borne, le nombre n'a plus à être
+// exact : la contrainte le refuse sous ses mots.
+export const REGLES_DU_CAPITAL = MONTANT_POSITIF
 
 /** Le capital tapé : un nombre, `null` quand le champ est vide, `'illisible'` quand ce n'est pas un montant qu'on lit sans le changer. */
 export function lireCapital(texte: string): number | null | 'illisible' {
-  const net = texte.replace(A_IGNORER, '')
-  if (net === '') return null
-  if (!FORME_DU_CAPITAL.test(net)) return 'illisible'
-  return Number(net.replace(',', '.'))
+  const lu = lireLaSaisie(texte, REGLES_DU_CAPITAL)
+  if (lu.etat === 'vide') return null
+  if (lu.etat === 'refusee') return 'illisible'
+  return lu.valeur
 }
 
 export const CAPITAL_ILLISIBLE =
-  'Le capital n’est pas un montant que l’écran sait lire sans le changer : des chiffres, la virgule ou le point, deux décimales au plus (par exemple 150 000,00).'
+  'Le capital n’est pas un montant que l’écran sait lire sans le changer : des chiffres en groupes de trois, la virgule ou le point, deux décimales au plus (par exemple 150 000,00).'
 
 const texteOuNul = (t: string): string | null => {
   const net = sansBlancsAuxBords(t)

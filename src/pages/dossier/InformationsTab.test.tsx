@@ -1238,6 +1238,12 @@ describe('l’identité du dossier : six colonnes, une écriture', () => {
     expect(faux.ecritures).toEqual([])
 
     // Le refus d'une contrainte, redit par le module : une dénomination trop longue.
+    // La règle commune des nombres : une espace hors d'un groupe de milliers se refuse, « 1 234,56 » se lit.
+    saisir(/^Capital social/, '12 50')
+    expect(screen.getByText(CAPITAL_ILLISIBLE)).toBeTruthy()
+    expect(bouton().disabled).toBe(true)
+    saisir(/^Capital social/, '1 234,56')
+    expect(screen.queryByText(CAPITAL_ILLISIBLE)).toBeNull()
     saisir(/^Capital social/, '1500')
     expect(screen.queryByText(CAPITAL_ILLISIBLE)).toBeNull()
     expect(bouton().disabled).toBe(false)
