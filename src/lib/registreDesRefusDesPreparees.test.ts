@@ -32,12 +32,22 @@ const RENOMME = 'libellé renommé à l\'écran (LIB-Q6) : même texte que la pr
 // redisait `regler_piece_par_la_caisse`, ses six refus d'hier au mot près et son refus neuf, qui ne se dit qu'au client « Caisse »
 // sans « Ventes ». Appliquée par l'outil le même jour (318) et rangée dans l'export, ses sept exceptions sont tombées avec elle :
 // le registre de l'export garde les six d'hier (« à reprendre ») et reçoit la phrase neuve sous « client seul ».
-const EXCEPTIONS_TUTOIEMENT: readonly Exception[] = []
+// Le 18/12/2026, la préparée 57 (`verrou_de_la_piece_reglee`) en porte trois : elle redit `regler_pieces_par_mouvement` au mot
+// près, une seule instruction ajoutée (le verrou partagé des pièces de ses parts) ; ses trois refus d'hier qui tutoient sont ceux
+// que le registre de l'export garde « à reprendre ». Ils tomberont avec son collage, ou avec la migration du registre.
+const EXCEPTIONS_TUTOIEMENT: readonly Exception[] = [
+  { fonction: 'regler_pieces_par_mouvement', extrait: 'personnel : annule d\'abord ce classement.', nombre: 1, raison: MEME_TEXTE },
+  { fonction: 'regler_pieces_par_mouvement', extrait: 'pièce figure deux fois : réunis ses parts en une.', nombre: 1, raison: MEME_TEXTE },
+  { fonction: 'regler_pieces_par_mouvement', extrait: 'lu : saisis-le avant de la régler avec d\'autres.', nombre: 1, raison: MEME_TEXTE },
+]
 // Le « ignorer » de `valider_exercice` : la phrase redit celle de la production. Le « (BNC, 2035) » de l'inventaire (INV2, INV4,
 // INV3, six fonctions) n'est plus une exception depuis le 04/12/2026 : ces fonctions ne vivent pas en production, leur refus a
 // reçu les mots de LIB-Q3 dans les trois préparées, leurs essais et `lib/inventaire.ts`, les empreintes reportées.
 const EXCEPTIONS_RENOMMES: readonly Exception[] = [
   { fonction: 'valider_exercice', extrait: 'à traiter : les ignorer avant la validation.', nombre: 1, raison: RENOMME },
+  // Le « virement personnel » de `regler_pieces_par_mouvement`, que la préparée 57 redit au mot près (le registre de l'export le
+  // garde de même).
+  { fonction: 'regler_pieces_par_mouvement', extrait: 'personnel : annule d\'abord ce classement.', nombre: 1, raison: RENOMME },
 ]
 
 function lirePrepares(): Definition[] {
@@ -61,8 +71,9 @@ describe('les refus des migrations préparées vouvoient le cabinet', () => {
     // l'export avec leur application : leurs refus vivent désormais au registre de l'export.
     expect(nombreDeFichiers).toBeGreaterThanOrEqual(10)
     expect(definitions.length).toBeGreaterThanOrEqual(55)
-    // Plus aucune préparée ne tutoie depuis que la 49 (CAISSE-NUM) est rangée dans l'export (318), comme après la 42 (RL1, 311) :
-    // ni plus ni moins de fonctions que celles que nomment les exceptions, aucune ; le scanner mord (plus bas).
+    // Plus aucune préparée ne tutoie depuis que la 49 (CAISSE-NUM) est rangée dans l'export (318), comme après la 42 (RL1, 311),
+    // hors des refus d'hier que la 57 redit au mot près : ni plus ni moins de fonctions que celles que nomment les exceptions ; le
+    // scanner mord (plus bas).
     expect([...new Set(tutoyants.map((t) => t.fonction))].sort()).toEqual([...new Set(EXCEPTIONS_TUTOIEMENT.map((e) => e.fonction))].sort())
     expect(renommes.some((t) => t.fonction === 'valider_exercice' && /ignorer/i.test(t.texte))).toBe(true)
     // L'inventaire est lu (ses six fonctions, dans leurs trois préparées) : son refus en trésorerie n'échappe pas au relevé.
