@@ -103,8 +103,9 @@ de page). Des attentions neuves de la Vue d'ensemble, ce dossier montre l'amende
   (l'onglet le dit avant le clic), et sans elle le praticien ne lit que ses propres dépôts, pas les pièces du dossier.
   « Documents », « Achats » et « Notes de frais » ouvrent les écrans de la section 5 (en production depuis le 03/12/2026). Cocher
   aussi « Caisse » (le dossier est exonéré : la case s'y coche), puis, dans « Recettes en espèces saisies par le client », sous la
-  liste des accès, choisir la nature (la catégorie des honoraires du dossier) : sans « Caisse », « Ma caisse » ne se monte pas, et
-  sans la nature des recettes, « Ma simulation » se tait (DEMOCLI-Q1 (A), 07/12/2026). Aucun accès client n'est encore ouvert sur
+  liste des accès, choisir la nature « Ventes / prestations » (706000, celle des recettes en espèces saisies par le cabinet ;
+  « Honoraires », 622600, est une charge, que la base refuse) : sans « Caisse », « Ma caisse » ne se monte pas, et sans la nature
+  des recettes, elle dit au praticien que son cabinet ne l'a pas fixée et n'offre pas sa saisie (DEMOCLI-Q1 (A), 07/12/2026). Aucun accès client n'est encore ouvert sur
   le dossier collé en production (relu le 17/12/2026) : tout est à créer la veille. Le parcours du téléphone, geste par geste,
   est dans `DEROULE-CLIENT.md`.
 - Pour la section 5 : un PDF à publier au praticien — le plus simple, celui de la 2035 de 2025, téléchargé de la Clôture
@@ -305,15 +306,20 @@ de page). Des attentions neuves de la Vue d'ensemble, ce dossier montre l'amende
 Se connecter sur le téléphone avec l'accès client de démonstration (créé la veille) :
 
 1. L'accueil : le solde du compte et sa courbe (« Banque »), les tuiles. Le solde est celui du dernier relevé que le cabinet
-   a CONTRÔLÉ : le relevé de décembre importé en 1.4 s'y voit donc aussi (même base).
+   a CONTRÔLÉ : le relevé de décembre importé en 1.4 s'y voit donc aussi (même base) — 23 144,97 € au 31/12/2026, et « Ce qu'il
+   reste à envoyer » ne réclame plus décembre.
 2. **Mes pièces** : déposer une photo de ticket (une pièce arrive « à valider » chez le cabinet).
 3. **Ma banque** → « Mon année » : en janvier, elle s'ouvre sur 2027, qu'aucun relevé ne couvre ; choisir **2026** dans
-   « Année » : les mois de 2026, entrées, sorties et différence. Le cumul à date ne se compare PAS à 2025, et l'écran le dit
+   « Année » (ou toucher « Voir 2026 ») : après l'import de décembre (1.4), « Toute l'année 2026 est couverte par des relevés
+   contrôlés », entrées, sorties et différence mois par mois. Le cumul à date ne se compare PAS à 2025, et l'écran le dit
    (« Pas de comparaison avec 2025 : ton relevé n'y est pas couvert sans interruption… ») : juin 2025 est venu par un fichier OFX,
    qui ne porte qu'un solde, et un mois ne se compte que couvert par un relevé dont le solde a été contrôlé — sinon un mouvement
    pourrait manquer sans que rien ne le dise. C'est la règle à montrer, pas un défaut : ne rien promettre d'autre. Puis
    « Comparer les années » : 2027 et 2026 sont cochées d'emblée (l'année en cours et la précédente) ; décocher 2027 et cocher
-   2025 : les deux courbes, celle de 2025 coupée en juin (la légende « courbe coupée : mois non couvert »).
+   2025 : les deux courbes, celle de 2025 coupée en juin (la légende « courbe coupée : mois non couvert »). Plus bas, « Paiements
+   de l'assurance maladie » et « Facturé à l'assurance maladie » montrent les imports de décembre faits en 2.3. Le reste de
+   l'espace du praticien (« Ma caisse », « Mon analyse », « Ma trésorerie à 90 jours »), geste par geste et chiffre par chiffre :
+   `DEROULE-CLIENT.md`.
 4. **Mes ventes › Factures** : la facture en retard, vue par le praticien ; **Mon échéancier** : l'appel Urssaf de février 2027
    saisi d'avance — l'écran le dit « Cotisations sociales : échéance prévisionnelle », « pas encore un appel » ; avec la case « Banque »,
    le montant saisi s'y lit (≈ 713,99 €, MONECH-Q1), sans elle aucun montant —, la 2035 de mai.
@@ -582,3 +588,8 @@ d'où « Générer les écritures manquantes (7) » en 1.7 ; les crédits de l'a
 (2.3), d'où l'alerte « en attente » de décembre seul (2.4) et l'estimation de 2026 de 3.3. Le banc ne joue pas : la lecture des six PDF par Textract (sa lecture est
 fictive, à leur empreinte), la clôture de la demande (« Clore », 5.3), le refus ni le remboursement d'une note, ni l'ouverture réelle du PDF
 par un lecteur (l'aperçu est une image du banc) ; le PDF de la réponse y est une pièce fictive, non le relevé de décembre.
+Le 18/12/2026, `demonstrationClient.mjs` rejoué en entier (22 étapes à 390 px, 21 à 1 280 px, 0 faute, sur une réplique à 326) : il
+joue d'abord, dans une page du cabinet, l'import du relevé de décembre (1.4) et ceux de l'assurance maladie (2.3), puis porte leurs
+lignes à la page du praticien, comme la base partagée de la séance (`--sans-le-cabinet` : le seul script) ; le banc fixe aussi la
+nature des recettes en espèces que la veille pose. Les deux graphiques de « Mon année » ne s'étirent plus au-delà de 600 px sur
+l'ordinateur (leurs lettres y passaient à près de 28 px).
