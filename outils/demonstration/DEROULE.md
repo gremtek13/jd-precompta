@@ -281,8 +281,14 @@ de page). Des attentions neuves de la Vue d'ensemble, ce dossier montre l'amende
    journaux, la forme des tiers — puis « Enregistrer ces réglages » ; les saisir avant la séance (ce que l'expert-comptable
    attend, ne pas deviner) ou les demander à l'interlocuteur, c'est un bon moment de la démonstration. Dire :
    « l'expert-comptable importe ce fichier ; rien ne change au FEC ».
-3. **Clôture**, exercice **2026**, carte « Avant de valider » : les préalables, dits avant le clic — les mouvements à traiter
-   (ceux de décembre compris), les deux pièces à valider, les six PDF déposés s'ils sont encore sans date, les pièces validées qui
+3. **Clôture**, exercice **2026** : en tête, au-dessus de la 2035, deux avis — « Échéances d’emprunt non rapprochées (1) » (le
+   prélèvement du prêt du 15/12/2026, que la séance ne classe pas) et, depuis le 18/12/2026 (CLOT-VIDE-Q1), « 9 mouvements du
+   relevé de 2026 ne sont pas encore classés : ils ne sont pas dans cette 2035. » (après les gestes de la séance : les huit
+   mouvements de décembre qu'elle ne classe pas — loyer, Urssaf, échéance du prêt, deux virements d'honoraires, le virement au
+   compte personnel, les frais de tenue de compte, le versement d'espèces — et les frais bancaires de novembre ; « Voir les
+   mouvements non rapprochés » mène à Banque). Le dire d'emblée : la 2035 de 2026 et l'estimation qui en découle sont celles d'un
+   exercice en cours, pas encore celles du dépôt. Puis la carte « Avant de valider » : les préalables, dits avant le clic — les
+   mouvements à traiter (ceux de décembre compris), les deux pièces à valider, les six PDF déposés s'ils sont encore sans date, les pièces validées qui
    attendent encore leur paiement (DEMO2-Q4), les écarts entre la
    2035 et les écritures, les dotations à écrire. La sortie de la table (6.8) ne fait plus d'écart : la concordance lit les sorties du
    registre (10/12/2026) et la carte « Concordance avec les écritures » la dit à part, « Mise au rebut — Table fictive reprise
@@ -342,7 +348,11 @@ s'écrit que sous le compte du praticien.
    à l'étape 4 (la case « Achats » laisse aussi le praticien approuver sa propre note : la règle de la migration 288, que le
    cabinet a gardée, NDFAUTO-Q1 (A)).
 4. **Justificatifs** (cabinet), section « Notes de frais du client » : la note soumise, « Approuver » ; dire qu'en trésorerie
-   la note de l'exploitant ne justifie aucun mouvement — son remboursement se classe en virement personnel.
+   la note de l'exploitant ne justifie aucun mouvement — son remboursement se classe en virement personnel. Approuvée, la note
+   porte le badge ambre « Justificatif à ranger » et la phrase « Son justificatif est rangé en « Achat » : à reprendre dans sa
+   fiche, en « Note de frais ». » : c'est attendu, la photo déposée par le praticien est arrivée comme une pièce d'achat. Dire
+   que l'application signale le rangement sans rien changer seule ; le geste (la fiche de la pièce, « Type » : « Note de
+   frais ») peut se faire devant l'interlocuteur, ou se taire (rejoué au banc le 18/12/2026).
 5. **« Mes achats »** (téléphone), si le temps le permet : les factures d'achat du dossier et leur échéance ; « J'ai payé » est
    une proposition au cabinet, rien ne s'écrit en comptabilité. Leurs fichiers manquent comme côté cabinet (« Aperçu
    indisponible. »).
@@ -588,8 +598,15 @@ d'où « Générer les écritures manquantes (7) » en 1.7 ; les crédits de l'a
 (2.3), d'où l'alerte « en attente » de décembre seul (2.4) et l'estimation de 2026 de 3.3. Le banc ne joue pas : la lecture des six PDF par Textract (sa lecture est
 fictive, à leur empreinte), la clôture de la demande (« Clore », 5.3), le refus ni le remboursement d'une note, ni l'ouverture réelle du PDF
 par un lecteur (l'aperçu est une image du banc) ; le PDF de la réponse y est une pièce fictive, non le relevé de décembre.
-Le 18/12/2026, `demonstrationClient.mjs` rejoué en entier (22 étapes à 390 px, 21 à 1 280 px, 0 faute, sur une réplique à 326) : il
+Le 18/12/2026, `demonstrationClient.mjs` rejoué en entier (22 étapes à 390 px, 21 à 1 280 px avec `--cases=caisse,comptes` ; 21 et
+20 sous les seules cases de la veille, « Mes comptes » en moins ; 0 faute, sur une réplique à 326) : il
 joue d'abord, dans une page du cabinet, l'import du relevé de décembre (1.4) et ceux de l'assurance maladie (2.3), puis porte leurs
 lignes à la page du praticien, comme la base partagée de la séance (`--sans-le-cabinet` : le seul script) ; le banc fixe aussi la
 nature des recettes en espèces que la veille pose. Les deux graphiques de « Mon année » ne s'étirent plus au-delà de 600 px sur
 l'ordinateur (leurs lettres y passaient à près de 28 px).
+Rejoués le 18/12/2026 au soir sur le code de la cinquième vague (les champs de nombre par `ChampNombre`, la couverture d'un mois
+relue, la Clôture qui dit les mouvements non classés, le début d'activité dans Cotisations), sur les lignes de la réplique à 326 :
+`demonstration.mjs` à 1 440 px, 56 étapes (les 54 du déroulé, plus 7.0 et 7.1, le quotidien du cabinet hors du déroulé), 0 faute
+une fois l'attente de 7.0 remise à la virgule (le montant d'une fiche se réaffiche « 378,80 ») ; `demonstrationClient.mjs` à 390
+et 1 280 px, 0 faute. Deux textes neufs entrés au déroulé : les deux avis en tête de la Clôture de 2026 (3.3) et le
+« Justificatif à ranger » de la note approuvée (5.4).
