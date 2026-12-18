@@ -503,8 +503,10 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
           {/* `table-formulaire` : une ligne de ce tableau est un FORMULAIRE, pas une donnée à lire.
               Dans une carte étroite — téléphone, 1 024 pixels, volet ouvert —, elle se replie en fiche
               empilée libellé/champ plutôt que de se comprimer (`table-empilable`) ; `tableau-adaptable`
-              est l'enveloppe dont la largeur en décide — voir index.css. */}
-          <table className="table-formulaire table-empilable">
+              est l'enveloppe dont la largeur en décide — voir index.css. Onze colonnes : il se replie dès
+              1 000 pixels de cette enveloppe (`table-empilable-large`, VEH-TABLE-Q1 (A)), sans quoi « Retirer »
+              sortait de vue à 1 280 pixels. */}
+          <table className="table-formulaire table-empilable table-empilable-large">
             <thead>
               <tr>
                 <th>Modèle</th>

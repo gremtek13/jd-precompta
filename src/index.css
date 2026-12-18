@@ -1336,6 +1336,55 @@ tr.ligne-ouverte, tr.ligne-ouverte:hover { background: var(--tint-primary-strong
   .table-empilable-etroite tbody td[colspan] { display: block; }
 }
 
+/* LE BARÈME KILOMÉTRIQUE SE REPLIE PLUS TÔT (18/12/2026, VEH-TABLE-Q1 (A)). Onze colonnes, dont six champs : à 896 pixels de
+   carte (1 280, volet fermé), le tableau en demandait 979 et « Retirer » sortait de vue ; à 1 056 (1 440), il tenait au pixel
+   près, le modèle réduit à « ex. Peu » et le type à une lettre (banc, 18/12/2026). Il porte donc `table-empilable-large`, qui
+   le replie en fiches dès 1 000 pixels de SON conteneur — l'enveloppe `.tableau-adaptable`, jamais un ancêtre qui contient un
+   élément `position: fixed`. Une requête de conteneur ne prend pas son seuil dans une variable : les règles du bloc à 860
+   pixels qui servent ce tableau sont redites ici, une à une, aux mêmes valeurs (sous 860, les deux blocs s'accordent). */
+@container tableau (max-width: 1000px) {
+  .table-empilable-large thead { display: none; }
+  .table-empilable-large,
+  .table-empilable-large tbody,
+  .table-empilable-large tfoot,
+  .table-empilable-large tr,
+  .table-empilable-large td { display: block; width: 100%; }
+  .table-empilable-large tr {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    padding: 4px 12px;
+    margin-bottom: 12px;
+    background: var(--color-surface);
+  }
+  .table-empilable-large tfoot tr { background: var(--color-surface-2); margin-bottom: 0; }
+  .table-empilable-large td {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--color-border);
+    text-align: left !important; max-width: none !important;
+    overflow-wrap: anywhere;
+  }
+  .table-empilable-large tr td:last-child { border-bottom: none; }
+  .table-empilable-large td::before {
+    content: attr(data-libelle);
+    flex: 0 0 auto;
+    font-size: 0.78rem; font-weight: 600; color: var(--color-text-light);
+  }
+  .table-empilable-large td:not([data-libelle])::before { content: none; }
+  .table-empilable-large tfoot td[colspan] { display: none; }
+  /* Le pied ne porte que son total : ses cellules vides, sous les colonnes de champs, n'y feraient que des filets. */
+  .table-empilable-large tfoot td:empty { display: none; }
+  .table-empilable-large td input:not([type="checkbox"]):not([type="radio"]),
+  .table-empilable-large td select { flex: 1 1 auto; min-width: 0; max-width: 62%; font-size: 0.95rem; }
+  @media (pointer: coarse) {
+    .table-empilable-large td input:not([type="checkbox"]):not([type="radio"]),
+    .table-empilable-large td select { font-size: 16px; }
+  }
+  .table-empilable-large td.td-action { padding-top: 10px; flex-direction: column; align-items: stretch; }
+  .table-empilable-large td.td-action:empty { display: none; }
+  .table-empilable-large td.td-action .btn { width: 100%; }
+}
+
 /* Le bouton « Assistant » de l'en-tête du dossier (voir AssistantDossier) — enfoncé tant que
    l'assistant occupe le panneau. Sur mobile c'est la bulle qui l'ouvre (voir la media query). */
 .bouton-assistant {

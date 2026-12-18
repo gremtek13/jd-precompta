@@ -46,7 +46,9 @@ import type { LectureDesCopies } from '../../lib/copieDesFichiers'
 import { lireLesCopiesDuCabinet } from '../../lib/copieDesFichiersLecture'
 import type { DerniereSauvegarde } from '../../lib/sauvegardesTelechargees'
 import { lireLaDerniereSauvegardeDuDossier } from '../../lib/sauvegardesTelechargeesLecture'
-import { chargerInformationsDossier, enregistrerInformationsDossier } from '../../lib/informationsDossier'
+import {
+  chargerInformationsDossier, enregistrerInformationsDossier, INFORMATIONS_PAS_ENCORE_RENSEIGNEES, PHRASE_DU_VEHICULE_DECLARE,
+} from '../../lib/informationsDossier'
 import {
   IDENTITE_NON_ENREGISTREE, PHRASE_IDENTITE_LEGALE_NON_LUE, phraseIdentiteLegale,
   choixDeForme, colonnesEcrites, ecritureQuiPart, estEntrepreneurIndividuel, identiteDepuisLaReponse, identiteLegaleLue,
@@ -608,12 +610,15 @@ export default function InformationsTab({
         Renseigné une fois, rarement modifié — sert à savoir quels justificatifs demander (voir la Vue d’ensemble).
         Les jours travaillés ne servent encore à aucun calcul.
       </p>
+      {informationsLues === null && erreurChargement === null && (
+        <p className="muted" data-informations-non-renseignees="">{typo(INFORMATIONS_PAS_ENCORE_RENSEIGNEES)}</p>
+      )}
 
       <form onSubmit={handleSubmit}>
         <div className="field-row">
           <div className="field">
             <label htmlFor="vehiculeType">Véhicule</label>
-            <select id="vehiculeType" value={vehiculeType} onChange={(e) => setVehiculeType(e.target.value as VehiculeType)}>
+            <select id="vehiculeType" aria-describedby="vehiculeTypePortee" value={vehiculeType} onChange={(e) => setVehiculeType(e.target.value as VehiculeType)}>
               <option value="aucun">Aucun</option>
               <option value="personnel_ik">Personnel — indemnités kilométriques (IK)</option>
               <option value="societe">Véhicule de société</option>
@@ -626,6 +631,7 @@ export default function InformationsTab({
             </div>
           )}
         </div>
+        <p id="vehiculeTypePortee" className="muted" style={{ marginTop: -4 }}>{typo(PHRASE_DU_VEHICULE_DECLARE)}</p>
 
         <div className="field">
           <label htmlFor="jours">Jours travaillés dans l'année</label>
