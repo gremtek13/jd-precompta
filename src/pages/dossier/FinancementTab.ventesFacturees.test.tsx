@@ -214,7 +214,8 @@ describe('FinancementTab — la situation lit les ventes facturées', () => {
       await act(async () => { bouton('Prévisionnel à 3 ans').click() })
       // L'année de référence par défaut est l'année passée, 2026 : 500 € facturés encaissés, l'exemplaire ignoré.
       await act(async () => { screen.getByRole('button', { name: 'Précharger depuis cette année' }).click() })
-      expect((screen.getByLabelText('CA de référence (€)') as HTMLInputElement).value).toBe('500')
+      // Au centime et à la virgule : le champ est un texte que la règle commune relit (relecture du 18/12/2026).
+      expect((screen.getByLabelText('CA de référence (€)') as HTMLInputElement).value).toBe('500,00')
     } finally {
       vi.useRealTimers()
     }
@@ -407,7 +408,7 @@ describe('FinancementTab — les frais d’un mouvement d’encaissements', () =
       await act(async () => { bouton('Prévisionnel à 3 ans').click() })
       expect(screen.queryByText(/Frais d’encaissements que le préremplissage ne compte pas/)).toBeNull()
       await act(async () => { screen.getByRole('button', { name: 'Précharger depuis cette année' }).click() })
-      expect((screen.getByLabelText('Charges de référence (€)') as HTMLInputElement).value).toBe('2')
+      expect((screen.getByLabelText('Charges de référence (€)') as HTMLInputElement).value).toBe('2,00')
       cleanup()
       poserLeMouvement(frais({ poste_2035: null }))
       render(<FinancementTab plan={PLAN_PAR_DEFAUT} ventesParLesFactures={true} dossierId={D} assujettiTva={true} modeComptable="tresorerie" />)

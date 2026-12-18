@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import ChampNombre from '../../components/ChampNombre'
-import { MONTANT_SIGNE, nombreAffichable, nombreSaisi, refusDesSaisies } from '../../lib/saisieDecimale'
+import { MONTANT_SIGNE, nombreAffichable, nombreEnSaisie, nombreSaisi, refusDesSaisies } from '../../lib/saisieDecimale'
 import { cleDuFichierDepose } from '../../lib/cleDuFichier'
 import { useModulesOuverts } from '../../context/ModulesOuverts'
 import { useFocusApresGeste } from '../../lib/focusApresGeste'
@@ -163,10 +163,11 @@ export const PIECE_CHANGEE_DEPUIS =
   + 'un nouvel essai se refuserait encore.'
 
 
-/** Un montant lu en base, dans son champ de saisie : deux décimales (« 378,80 », non « 378,8 », banc du 18/12/2026). La même forme sert
- *  à juger la saisie modifiée, pour qu'une fiche qu'on n'a pas touchée ne se dise jamais modifiée. */
+/** Un montant lu en base, dans son champ de saisie : deux décimales, à la virgule (« 378,80 », non « 378,8 » ni « 378.80 », banc
+ *  et relecture du 18/12/2026 : le champ est un texte, que le navigateur ne réécrit plus à la française). La même forme sert à juger
+ *  la saisie modifiée, pour qu'une fiche qu'on n'a pas touchée ne se dise jamais modifiée. */
 function montantEnSaisie(montant: number | null | undefined): string {
-  return montant === null || montant === undefined ? '' : montant.toFixed(2)
+  return montant === null || montant === undefined ? '' : nombreEnSaisie(montant, 2)
 }
 /** Une saisie égale au montant lu, à la forme près (« 120 » comme « 120.00 ») : la fiche ne s'en dit pas modifiée. */
 function memeMontant(saisie: string, montant: number | null | undefined): boolean {
@@ -459,7 +460,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
     const htN = nombreAffichable(ht, MONTANT_SIGNE)
     const tvaN = nombreAffichable(tva, MONTANT_SIGNE)
     if (htN !== null && tvaN !== null) {
-      setMontantTtc((htN + tvaN).toFixed(2))
+      setMontantTtc(nombreEnSaisie(htN + tvaN, 2))
     }
   }
 
@@ -529,9 +530,10 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
         setConversionErreur(`Document en ${lue}, mais aucun taux BCE n'a pu être obtenu — les montants restent à convertir.`)
       }
 
-      if (montants.montant_ht != null) setMontantHt(montants.montant_ht.toString())
-      if (montants.montant_tva != null) setMontantTva(montants.montant_tva.toString())
-      if (montants.montant_ttc != null) setMontantTtc(montants.montant_ttc.toString())
+      // À la virgule, sans arrondi : un montant lu à trois décimales se refuse sous son champ, jamais arrondi en silence.
+      if (montants.montant_ht != null) setMontantHt(nombreEnSaisie(montants.montant_ht))
+      if (montants.montant_tva != null) setMontantTva(nombreEnSaisie(montants.montant_tva))
+      if (montants.montant_ttc != null) setMontantTtc(nombreEnSaisie(montants.montant_ttc))
       // Une date déduite plafonne la confiance à « moyenne », comme aux deux dépôts (lib/dateDeduite.ts).
       setConfiance(confianceDeLExtraction(result))
       // Un bordereau de télétransmission est une pièce, mais dans l'autre sens : ce que le praticien a
@@ -601,9 +603,9 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
         suggestCategorieFromTiers(champs.tiers)
       }
       if (montants) {
-        setMontantHt(montants.montant_ht?.toString() ?? '')
-        setMontantTva(montants.montant_tva?.toString() ?? '')
-        setMontantTtc(montants.montant_ttc?.toString() ?? '')
+        setMontantHt(montants.montant_ht == null ? '' : nombreEnSaisie(montants.montant_ht))
+        setMontantTva(montants.montant_tva == null ? '' : nombreEnSaisie(montants.montant_tva))
+        setMontantTtc(montants.montant_ttc == null ? '' : nombreEnSaisie(montants.montant_ttc))
         setDevise(montants.devise)
         setMontantDevise(montants.montant_devise)
         setTauxChange(montants.taux_change)
@@ -702,9 +704,9 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
         montant_ttc: montantDevise,
       }
       const converti = convertirMontants(base, trouve.taux)
-      setMontantHt(converti.montant_ht?.toFixed(2) ?? '')
-      setMontantTva(converti.montant_tva?.toFixed(2) ?? '')
-      setMontantTtc(converti.montant_ttc?.toFixed(2) ?? '')
+      setMontantHt(converti.montant_ht == null ? '' : nombreEnSaisie(converti.montant_ht, 2))
+      setMontantTva(converti.montant_tva == null ? '' : nombreEnSaisie(converti.montant_tva, 2))
+      setMontantTtc(converti.montant_ttc == null ? '' : nombreEnSaisie(converti.montant_ttc, 2))
       setTauxChange(trouve.taux)
       setDateTaux(trouve.date)
       // Reconvertir à la BCE reprend une valeur provisoire, même si la pièce avait déjà été réglée

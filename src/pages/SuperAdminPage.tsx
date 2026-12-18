@@ -1,6 +1,6 @@
 import { saisieDiffere } from '../lib/clavierDesFenetres'
 import ChampNombre from '../components/ChampNombre'
-import { MONTANT_POSITIF, nombreSaisi, refusDesSaisies } from '../lib/saisieDecimale'
+import { MONTANT_POSITIF, nombreEnSaisie, nombreSaisi, refusDesSaisies } from '../lib/saisieDecimale'
 import CarteDeFenetre from '../components/CarteDeFenetre'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
@@ -337,8 +337,8 @@ export default function SuperAdminPage() {
 
   function ouvrirPlafond(c: CabinetApercu) {
     setPlafondEdit(c)
-    setPlafondAlerte(c.limite_ia_alerte_usd != null ? String(c.limite_ia_alerte_usd) : '')
-    setPlafondBlocage(c.limite_ia_blocage_usd != null ? String(c.limite_ia_blocage_usd) : '')
+    setPlafondAlerte(c.limite_ia_alerte_usd != null ? nombreEnSaisie(c.limite_ia_alerte_usd) : '')
+    setPlafondBlocage(c.limite_ia_blocage_usd != null ? nombreEnSaisie(c.limite_ia_blocage_usd) : '')
     setPlafondErreur(null)
   }
 
@@ -568,7 +568,7 @@ export default function SuperAdminPage() {
 
       {plafondEdit && (
         <div style={overlayStyle}>
-          <CarteDeFenetre fermeture={{ fermer: () => setPlafondEdit(null), enCours: plafondEnregistrement, saisieModifiee: saisieDiffere([plafondAlerte, plafondBlocage], [plafondEdit.limite_ia_alerte_usd != null ? String(plafondEdit.limite_ia_alerte_usd) : '', plafondEdit.limite_ia_blocage_usd != null ? String(plafondEdit.limite_ia_blocage_usd) : '']) ? 'les plafonds en cours de saisie' : null }} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-plafond-ia" style={{ width: 'min(420px, 92vw)' }}>
+          <CarteDeFenetre fermeture={{ fermer: () => setPlafondEdit(null), enCours: plafondEnregistrement, saisieModifiee: saisieDiffere([plafondAlerte, plafondBlocage], [plafondEdit.limite_ia_alerte_usd != null ? nombreEnSaisie(plafondEdit.limite_ia_alerte_usd) : '', plafondEdit.limite_ia_blocage_usd != null ? nombreEnSaisie(plafondEdit.limite_ia_blocage_usd) : '']) ? 'les plafonds en cours de saisie' : null }} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-plafond-ia" style={{ width: 'min(420px, 92vw)' }}>
             <h2 id="fenetre-plafond-ia" style={{ marginTop: 0 }}>Plafond IA — {plafondEdit.nom}</h2>
             <p className="muted" style={{ marginTop: -8 }}>
               Calculé sur l'usage de l'agent comptable (Claude, tous les dossiers du cabinet confondus)

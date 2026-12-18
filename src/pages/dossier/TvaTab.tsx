@@ -619,8 +619,12 @@ export default function TvaTab({
             anneesValidees, ventesParLesFactures,
           }),
         }
+  // Seuls les champs montrés se jugent (relecture du 18/12/2026) : sans crédit dans la période (ligne 25), le remboursement n'est pas
+  // proposé et ce qu'il gardait ne compte plus — une saisie illisible qu'il gardait retenait l'enregistrement sous un champ absent.
+  const remboursementMontre = aLaMain || (ca3 !== null && ca3.cases.l25 > 0)
   const refusDesChampsTva = refusDesSaisies([
-    ['Crédit reporté', creditTexte, MONTANT_SIGNE], ['Remboursement demandé', remboursementTexte, MONTANT_SIGNE],
+    ['Crédit reporté', creditTexte, MONTANT_SIGNE],
+    ...(remboursementMontre ? [['Remboursement demandé', remboursementTexte, MONTANT_SIGNE] as const] : []),
     ...(aLaMain ? [['TVA nette de la période', montantTexte, MONTANT_SIGNE] as const] : []),
   ])
   const refus = demande === null ? null : refusEnregistrement(demande, {

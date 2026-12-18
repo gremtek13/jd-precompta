@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react'
 import ChampNombre from '../../components/ChampNombre'
-import { ENTIER_POSITIF, MONTANT_POSITIF } from '../../lib/saisieDecimale'
+import { ENTIER_POSITIF, MONTANT_POSITIF, nombreEnSaisie } from '../../lib/saisieDecimale'
 import { supabase } from '../../lib/supabase'
 import { lireTout } from '../../lib/lectureComplete'
 import { anneeDe, aujourdHuiAParis, dateLocaleDe, formatDate, formatMoney } from '../../lib/format'
@@ -641,9 +641,9 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
     setEdition({
       id: i.id,
       bien: {
-        libelle: i.libelle, natureId: i.nature_id ?? '', valeur: String(i.valeur), dateAcquisition: i.date_acquisition,
+        libelle: i.libelle, natureId: i.nature_id ?? '', valeur: nombreEnSaisie(i.valeur), dateAcquisition: i.date_acquisition,
         dateMiseEnService: i.date_mise_en_service ?? '', duree: String(i.duree_annees),
-        cumulRepris: i.cumul_repris != null ? String(i.cumul_repris) : '',
+        cumulRepris: i.cumul_repris != null ? nombreEnSaisie(i.cumul_repris) : '',
       },
     })
   }

@@ -353,7 +353,8 @@ export const MOTS_DE_LA_SAISIE = {
 /** La saisie d'une remise lue d'une ligne enregistrée : le montant en euros, le motif tel quel. */
 export function saisieDeLaRemiseLue(l: { remise_centimes?: number | null; remise_motif?: string | null }): SaisieDeRemise {
   if (!lignePorteUneRemise(l)) return l.remise_motif ? { ...SAISIE_SANS_REMISE, motif: l.remise_motif } : SAISIE_SANS_REMISE
-  return { valeur: enEuros(l.remise_centimes as number).replace(',', '.'), en: 'euros', motif: l.remise_motif ?? '' }
+  // À la virgule (« 12,50 ») : le champ est un texte que la règle commune relit (relecture du 18/12/2026).
+  return { valeur: enEuros(l.remise_centimes as number), en: 'euros', motif: l.remise_motif ?? '' }
 }
 
 /**

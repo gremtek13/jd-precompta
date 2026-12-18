@@ -1,4 +1,5 @@
 import { tauxCommeLaBase } from './encaissementsFactures'
+import { nombreAffichable, PRIX_SIGNE } from './saisieDecimale'
 import { TAUX_ADMIS } from './factureCii'
 import { formaterPrixUnitaire } from './format'
 import { ligneDepuisArticle, nomDansUnRefus, sansBlancsAuxBords } from './articles'
@@ -39,7 +40,8 @@ export interface ChoixDArticle {
 
 /**
  * La ligne qu'un article pré-remplit, en texte de champ. Le prix s'écrit en notation décimale, sans exposant et sans
- * arrondi (`tauxCommeLaBase`, avec un point : un champ numérique n'a pas de virgule) : six décimales restent six décimales.
+ * arrondi (`tauxCommeLaBase`) : six décimales restent six décimales. À la virgule depuis le 18/12/2026 : le champ est un texte
+ * que `lib/saisieDecimale.ts` lit (components/ChampNombre.tsx), plus un champ numérique que le navigateur réécrit.
  */
 export function choixDArticle(
   article: Pick<Article, 'designation' | 'description' | 'prix_unitaire_ht' | 'taux_tva'>,
@@ -50,20 +52,21 @@ export function choixDArticle(
   return {
     ligne: {
       designation: ligne.designation,
-      quantite: tauxCommeLaBase(ligne.quantite).replace(',', '.'),
-      prix_unitaire_ht: tauxCommeLaBase(ligne.prix_unitaire_ht).replace(',', '.'),
-      taux_tva: tauxCommeLaBase(ligne.taux_tva).replace(',', '.'),
+      quantite: tauxCommeLaBase(ligne.quantite),
+      prix_unitaire_ht: tauxCommeLaBase(ligne.prix_unitaire_ht),
+      taux_tva: tauxCommeLaBase(ligne.taux_tva),
     },
     mention,
     avertissement,
   }
 }
 
-// Deux textes de champ numérique disent-ils le même nombre ? « 1 » et « 1.0 » oui ; un texte qui n'est pas un nombre, non.
+// Deux textes de champ disent-ils le même nombre ? « 1 », « 1.0 » et « 1,0 » oui ; un texte qui n'est pas un nombre, non. Lus par la
+// règle des champs (lib/saisieDecimale.ts) : `Number` lisait « 12,50 » NaN, et la confirmation disait remplacé un prix identique.
 const memeNombre = (a: string, b: string) => {
-  const x = Number(a.trim())
-  const y = Number(b.trim())
-  return a.trim() !== '' && b.trim() !== '' && Number.isFinite(x) && Number.isFinite(y) && x === y
+  const x = nombreAffichable(a, PRIX_SIGNE)
+  const y = nombreAffichable(b, PRIX_SIGNE)
+  return x !== null && y !== null && x === y
 }
 
 const dit = (texte: string) => `« ${nomDansUnRefus(texte.trim())} »`
@@ -172,7 +175,8 @@ export function peutEnregistrerCommeArticle(ligne: LigneEnSaisie): boolean {
  */
 export function saisieDeLaLigne(ligne: LigneEnSaisie, statut: StatutTva | null): SaisieArticle {
   const prix = lirePrix(ligne.prix_unitaire_ht)
-  const taux = Number(ligne.taux_tva.trim())
+  // Le taux lu par la règle des champs : « 5,5 », tapé à la française, est 5,5 % (`Number` le lisait NaN, et le taux se perdait).
+  const taux = nombreAffichable(ligne.taux_tva, PRIX_SIGNE) ?? Number.NaN
   return {
     // L'unité générique, la référence et la description vides, la nature à choisir : la saisie d'un article neuf.
     ...saisieInitiale(null),

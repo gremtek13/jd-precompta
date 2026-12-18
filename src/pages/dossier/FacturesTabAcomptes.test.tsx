@@ -273,6 +273,9 @@ async function ouvrirLeBrouillon(montant: string) {
 // Les six relevées de nouveau le 04/12/2026 : les gestes secondaires d'une ligne rangés sous son menu « … » (`MenuDeLigne`), la liste change, et avec elle les deux autres rendus ;
 // puis de nouveau le même jour, après d5b48259 (les gestes dans une rangée interne `.gestes-ligne`, la cellule `td-boutons`) :
 // le balisage seul — le menu « … » fermé ne rend que son bouton, inchangé.
+// Les quatre du formulaire et de l'avoir relevées de nouveau le 18/12/2026 (relecture du commit des saisies numériques), comparées
+// balise par balise au rendu d'avant : chaque `ChampNombre` porte son repère `data-champ-nombre`, et le taux de TVA d'une ligne
+// (TAUX_DE_TVA, positif) reçoit le clavier décimal ; rien d'autre ne change.
 const RENDU_D_HIER: Record<'cabinet' | 'client', { liste: string; formulaire: string; avoir: string }> = {
   cabinet: {
     liste: 'c085310777c34c6b12da241847e8b1ee50f5e6e35abe033ee5bcdd2586a19df0',
@@ -280,10 +283,10 @@ const RENDU_D_HIER: Record<'cabinet' | 'client', { liste: string; formulaire: st
     // ligne (RL2) ; le drapeau des remises baissé, l'empreinte d'avant (27b13874…) revient.
     // Relevées le 18/12/2026 : quantité, prix, taux et remise d'une ligne sont des `ChampNombre` (textes que lib/saisieDecimale.ts
     // lit), plus des `type="number"` que le navigateur lisait dans sa langue — le formulaire et l'avoir changent de balises, rien d'autre.
-    formulaire: 'e1baf061f936593f222e7ba1b60f0c4fb13b94ab2ea14eb8845e0ee57d5ff5c8',
+    formulaire: '6f9a0d516b6f8b2da6bf53ec2affbe9ac7f832402019e7f1c9b35f51d47a3d61',
     // Relevée le 12/12/2026 : l'avoir du cabinet vouvoie (« réduisez une quantité ou retirez une ligne », NEUF4-Q1 (A)) ; celui du client
     // reste tutoyé, son empreinte inchangée.
-    avoir: 'a9234bbe79834f4694780afa40f3fcf459d13e9f8b56b4c31942bb7e42cbe2f4',
+    avoir: 'ff9e108db2a51463c024cc0ae1738aa3fd071215a475c3d440ebd1474d5d986c',
   },
   client: {
     liste: 'd67970cc99429dfac3245cc99e8f9525587daad5461f8a2734f6e6cba30235be',
@@ -291,8 +294,8 @@ const RENDU_D_HIER: Record<'cabinet' | 'client', { liste: string; formulaire: st
     // Relevée le 10/12/2026, de même (la remise de chaque ligne, RL2) ; le drapeau des remises baissé, c481f8b3… revient.
     // Relevées le 18/12/2026 : quantité, prix, taux et remise d'une ligne sont des `ChampNombre` (textes que lib/saisieDecimale.ts
     // lit), plus des `type="number"` que le navigateur lisait dans sa langue — le formulaire et l'avoir changent de balises, rien d'autre.
-    formulaire: '419c64b8e85c567a1aec949117e718856be4d2b4e0b287cd17c2a7dc8a50bf26',
-    avoir: '01689ddee84b0fb94896d1ebaff363fc06e0f7f1ac71065a0b8de255bb442809',
+    formulaire: '23656e19aceca361ee796f15eb8f64dc238a53a74365b7541df75eb3c4e43e7b',
+    avoir: 'cd96cd11b3fdac1ce24cebf81357e7e01cd66de0e23a38681b0f616e8bf2b7f1',
   },
 }
 

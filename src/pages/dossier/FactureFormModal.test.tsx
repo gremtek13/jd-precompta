@@ -266,6 +266,18 @@ describe('FactureFormModal — l’en-tête est le total des lignes qui partent'
     expect(args.p_lignes).toEqual([{ designation: 'Prestation', quantite: 2.5, prix_unitaire_ht: 1234.56, taux_tva: 5.5 }])
   })
 
+  // Relecture du 18/12/2026 : le taux se lisait au dixième, et 1,05 % — un taux admis outre-mer (`TAUX_ADMIS`,
+  // `articles_taux_check`) — retenait la facture ; il prend deux décimales, jamais un signe.
+  it('un taux admis à deux décimales part : « 1,05 » %', async () => {
+    monter('redevable')
+    fireEvent.change(screen.getByRole('textbox', { name: 'Prix unitaire HT, ligne 1' }), { target: { value: '100' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Taux de TVA, ligne 1' }), { target: { value: '1,05' } })
+    expect(screen.queryByText(/taux de TVA :/)).toBeNull()
+    await act(async () => { valider().click() })
+    const args = faux.appels[0].args as { p_lignes: unknown[] }
+    expect(args.p_lignes).toEqual([{ designation: 'Prestation', quantite: 1, prix_unitaire_ht: 100, taux_tva: 1.05 }])
+  })
+
   it('un prix qui se lit de deux façons retient la facture, sous sa raison, et rien ne part', async () => {
     monter('redevable')
     fireEvent.change(screen.getByRole('textbox', { name: 'Prix unitaire HT, ligne 1' }), { target: { value: '1,234.56' } })

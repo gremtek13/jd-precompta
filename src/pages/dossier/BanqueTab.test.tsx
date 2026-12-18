@@ -3595,8 +3595,8 @@ describe('BanqueTab — une échéance d’emprunt se découpe et s’écrit', (
     await ouvrir('PRLV ECHEANCE PRET')
     expect(within(volet()).getByText('Échéance d’emprunt proposée')).toBeTruthy()
     expect(champ('Échéance n°').value).toBe('1')
-    expect(champ('Intérêts (661100)').value).toBe('36.00')
-    expect(champ('Assurance (616800)').value).toBe('21.03')
+    expect(champ('Intérêts (661100)').value).toBe('36,00')
+    expect(champ('Assurance (616800)').value).toBe('21,03')
     expect(within(volet()).getByText(/L’échéancier prévoit 518,97.*le 05\/02\/2025.*21,03.*de plus/)).toBeTruthy()
     expect(within(volet()).getByText(/Capital remboursé/).textContent).toMatch(/482,97/)
     // Ce que l'affectation coûterait, dit sous « Sans justificatif » ; et une proposition existe, donc
@@ -3631,8 +3631,8 @@ describe('BanqueTab — une échéance d’emprunt se découpe et s’écrit', (
     rendre()
     await ouvrir('PRLV ECHEANCE PRET')
     saisir('Échéance n°', '3')
-    expect(champ('Intérêts (661100)').value).toBe('33.10')
-    expect(champ('Assurance (616800)').value).toBe('21.03')
+    expect(champ('Intérêts (661100)').value).toBe('33,10')
+    expect(champ('Assurance (616800)').value).toBe('21,03')
     expect(within(volet()).getByText(/L’échéancier prévoit 518,97.*le 05\/04\/2025/)).toBeTruthy()
     // Loin du mouvement, c'est dit : une échéance éloignée d'un mois n'est sans doute pas la bonne.
     expect(within(volet()).getByText(/Cette échéance tombe à 58 jours du mouvement/)).toBeTruthy()
@@ -3691,8 +3691,8 @@ describe('BanqueTab — une échéance d’emprunt se découpe et s’écrit', (
     // prélèvement peut porter, et l'écart dit.
     expect((within(volet()).getByLabelText('Emprunt') as HTMLSelectElement).value).toBe('emp-1')
     expect(champ('Échéance n°').value).toBe('1')
-    expect(champ('Intérêts (661100)').value).toBe('36.00')
-    expect(champ('Assurance (616800)').value).toBe('0.00')
+    expect(champ('Intérêts (661100)').value).toBe('36,00')
+    expect(champ('Assurance (616800)').value).toBe('0,00')
     expect(within(volet()).getByText(/Le prélèvement est inférieur de 480,57/)).toBeTruthy()
     await act(async () => { within(volet()).getByRole('button', { name: 'Rapprocher de cette échéance' }).click() })
     expect(rapprochements()).toHaveLength(1)
@@ -3796,8 +3796,8 @@ describe('BanqueTab — une échéance d’emprunt se découpe et s’écrit', (
     expect(within(volet()).queryByLabelText('Intérêts (661100)')).toBeNull()
     await act(async () => { within(volet()).getByRole('button', { name: 'Corriger le découpage…' }).click() })
     expect(champ('Échéance n°').value).toBe('1')
-    expect(champ('Intérêts (661100)').value).toBe('36.00')
-    expect(champ('Assurance (616800)').value).toBe('21.03')
+    expect(champ('Intérêts (661100)').value).toBe('36,00')
+    expect(champ('Assurance (616800)').value).toBe('21,03')
     saisir('Intérêts (661100)', '35')
     await act(async () => { within(volet()).getByRole('button', { name: 'Enregistrer le découpage' }).click() })
     expect(rapprochements()[0].args).toMatchObject({
@@ -3820,8 +3820,8 @@ describe('BanqueTab — une échéance d’emprunt se découpe et s’écrit', (
     await voirLesRapproches()
     await ouvrir('PRLV ECHEANCE PRET')
     await act(async () => { within(volet()).getByRole('button', { name: 'Corriger le découpage…' }).click() })
-    expect(champ('Intérêts (661100)').value).toBe('35.10')
-    expect(champ('Assurance (616800)').value).toBe('22.00')
+    expect(champ('Intérêts (661100)').value).toBe('35,10')
+    expect(champ('Assurance (616800)').value).toBe('22,00')
   })
 
   it('dit qu’une échéance rapprochée désigne un emprunt qui n’a pas été lu', async () => {
@@ -6735,8 +6735,8 @@ describe('BanqueTab — sous le plan du dossier', () => {
     faux.lignes = [ligneDeTest({ libelle: 'PRLV ECHEANCE PRET', montant: -540, date: '2025-02-06' })]
     rendre(DECALE)
     await ouvrir('PRLV ECHEANCE PRET')
-    expect((within(volet()).getByLabelText('Intérêts (661110)') as HTMLInputElement).value).toBe('36.00')
-    expect((within(volet()).getByLabelText('Assurance (616810)') as HTMLInputElement).value).toBe('21.03')
+    expect((within(volet()).getByLabelText('Intérêts (661110)') as HTMLInputElement).value).toBe('36,00')
+    expect((within(volet()).getByLabelText('Assurance (616810)') as HTMLInputElement).value).toBe('21,03')
     expect(within(volet()).getAllByText(/au compte 164100/).length).toBeGreaterThan(0)
     expect(volet().textContent).not.toMatch(/164000|661100|616800|512000/)
 

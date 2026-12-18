@@ -1,6 +1,6 @@
 import { Fragment, useState, type ReactNode } from 'react'
 import ChampNombre from '../../components/ChampNombre'
-import { ENTIER_POSITIF, MONTANT_POSITIF, nombreAffichable, refusDesSaisies } from '../../lib/saisieDecimale'
+import { ENTIER_POSITIF, MONTANT_POSITIF, nombreAffichable, nombreEnSaisie, refusDesSaisies } from '../../lib/saisieDecimale'
 import { EntetePanneau } from '../../components/PanneauDroit'
 import { useFocusApresGeste } from '../../lib/focusApresGeste'
 import { AssociationDansLaFiche } from '../../components/AssociationsAssuranceMaladie'
@@ -509,7 +509,8 @@ function CarteDeclarationTva({ declaration, suivi, encaissement, signaux, action
   )
 }
 
-const auCentimeSaisi = (n: number) => n.toFixed(2)
+// Au centime, à la virgule : le champ est un texte que la règle commune relit (relecture du 18/12/2026).
+const auCentimeSaisi = (n: number) => nombreEnSaisie(n, 2)
 
 // Le formulaire d'un rapprochement d'emprunt : l'emprunt, puis — pour une échéance — son numéro, ses
 // intérêts et son assurance, le capital recalculé à chaque frappe. Rendu à deux endroits de la fiche

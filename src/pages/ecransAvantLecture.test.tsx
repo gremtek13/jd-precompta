@@ -1358,8 +1358,10 @@ const MOT_DE_PASSE_FICTIF = 'Valeur-fictive-1'
 function remplirLesChamps() {
   for (const champ of document.querySelectorAll<HTMLInputElement>('input')) {
     if (champ.disabled || champ.value || ['file', 'checkbox', 'radio', 'hidden', 'color'].includes(champ.type)) continue
+    // Un champ numérique est un texte depuis ChampNombre (jamais `type="number"`) : il se reconnaît à son repère, et reçoit un nombre.
     const valeur = champ.autocomplete === 'new-password'
       ? MOT_DE_PASSE_FICTIF
+      : champ.hasAttribute('data-champ-nombre') ? '100'
       : { number: '100', date: '2026-09-15', email: 'contact@exemple-fictif.fr', month: '2026-09' }[champ.type] ?? 'Valeur fictive'
     fireEvent.change(champ, { target: { value: valeur } })
   }

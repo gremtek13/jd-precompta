@@ -94,6 +94,10 @@ describe('« Modifier » — la saisie telle qu’elle part', () => {
 
   it('« Rien n’a changé » se dit discrètement', () => {
     expect(refusDe(jugerLaModification(cotisation(), saisie(cotisation()), contexte()))).toEqual({ message: 'Rien n’a changé.', discret: true })
+    // Relecture du 18/12/2026 : un montant à décimales s'écrit à la virgule dans son champ, et se relit au même nombre.
+    const c = cotisation({ montant_appele: 812.5, montant_csg_crds: 300.25 })
+    expect(saisieDe(c)).toMatchObject({ appele: '812,5', csg: '300,25', verse: '' })
+    expect(refusDe(jugerLaModification(c, saisie(c), contexte()))).toEqual({ message: 'Rien n’a changé.', discret: true })
   })
 
   it('une CSG-CRDS plus forte que l’échéance se refuse', () => {

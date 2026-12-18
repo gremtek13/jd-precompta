@@ -1,6 +1,6 @@
 import { useSaisieModifiee } from '../../lib/clavierDesFenetres'
 import ChampNombre from '../../components/ChampNombre'
-import { PRIX_POSITIF, PRIX_SIGNE, QUANTITE_POSITIVE, TAUX_SIGNE_AU_DIXIEME, nombreAffichable, refusDesSaisies } from '../../lib/saisieDecimale'
+import { PRIX_POSITIF, PRIX_SIGNE, QUANTITE_POSITIVE, TAUX_DE_TVA, nombreAffichable, nombreEnSaisie, refusDesSaisies } from '../../lib/saisieDecimale'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { supabase } from '../../lib/supabase'
 import { avoirQuiPart, calculerLigne, calculerTotaux, creerAvoir, lignesSaisies, refusAvoir } from '../../lib/factures'
@@ -62,7 +62,7 @@ interface LigneAvoirEdit extends ProvenanceDeLigne {
 }
 
 // Des centimes en euros, tels qu'un champ numérique les porte (« 12.5 » → « 12.50 ») ; vide sur ce qui n'est pas un nombre.
-const champDesEuros = (centimes: number) => (Number.isSafeInteger(centimes) ? (centimes / 100).toFixed(2) : '')
+const champDesEuros = (centimes: number) => (Number.isSafeInteger(centimes) ? nombreEnSaisie(centimes / 100, 2) : '')
 
 // Qui crée l'avoir : le cabinet, ou le client « Ventes » (espace client, étape P4a) — le même geste, par la même
 // fonction ; seuls les mots changent (lib/espaceVentes.ts). Le cabinet passe aussi le nom du cabinet du dossier (étape P4 ;
@@ -162,9 +162,10 @@ export default function FactureAvoirModal(props: Props) {
       const l = (data ?? []) as FactureLigne[]
       setLignes(l.map((x) => ({
         designation: x.designation,
-        quantite: String(x.quantite),
-        prix_unitaire_ht: String(x.prix_unitaire_ht),
-        taux_tva: String(x.taux_tva),
+        // À la virgule : le champ est un texte que la règle commune relit (relecture du 18/12/2026).
+        quantite: nombreEnSaisie(x.quantite),
+        prix_unitaire_ht: nombreEnSaisie(x.prix_unitaire_ht),
+        taux_tva: nombreEnSaisie(x.taux_tva),
         ...(MENTIONS_FIGEES_EXPORTEES ? provenanceDeLaLigneLue(x) : PROVENANCE_VIDE),
         ...(ACOMPTES_PREVUS && typeof (x as { reprise_facture_id?: unknown }).reprise_facture_id === 'string'
           ? { reprise_facture_id: (x as { reprise_facture_id?: unknown }).reprise_facture_id as string } : {}),
@@ -240,14 +241,14 @@ export default function FactureAvoirModal(props: Props) {
   // pour zéro, le temps de l'affichage, et l'avoir ne part pas avec lui.
   const refusDesChampsDesLignes = lignes.map((l, i) => refusDesSaisies([
     [`Ligne ${i + 1}, quantité`, l.quantite, QUANTITE_POSITIVE], [`Ligne ${i + 1}, prix unitaire HT`, l.prix_unitaire_ht, PRIX_SIGNE],
-    [`Ligne ${i + 1}, taux de TVA`, l.taux_tva, TAUX_SIGNE_AU_DIXIEME],
+    [`Ligne ${i + 1}, taux de TVA`, l.taux_tva, TAUX_DE_TVA],
     ...(l.remiseDOrigine !== null ? [[`Ligne ${i + 1}, remise reprise`, l.remise, PRIX_POSITIF] as const] : []),
   ])).find((r) => r !== null) ?? null
   const lignesNumeriques = lignes.map((l) => ({
     designation: l.designation,
     quantite: nombreAffichable(l.quantite, QUANTITE_POSITIVE) ?? 0,
     prix_unitaire_ht: nombreAffichable(l.prix_unitaire_ht, PRIX_SIGNE) ?? 0,
-    taux_tva: nombreAffichable(l.taux_tva, TAUX_SIGNE_AU_DIXIEME) ?? 0,
+    taux_tva: nombreAffichable(l.taux_tva, TAUX_DE_TVA) ?? 0,
     ...(acompte.etat === 'finale' && l.reprise_facture_id ? { reprise_facture_id: l.reprise_facture_id } : {}),
   }))
   // Une ligne sans désignation ou sans quantité ne part pas — mettre sa quantité à zéro est la façon d'écarter une
@@ -498,7 +499,7 @@ export default function FactureAvoirModal(props: Props) {
                       // Le TTC crédité, net de la remise reprise quand elle part (RL3) ; sans remise, celui d'hier.
                       const n = lignesValides.indexOf(lignesNumeriques[i])
                       const remiseDeLaLigne = n >= 0 ? remisesQuiPartent[n] : SANS_REMISE
-                      const brute = { quantite: nombreAffichable(l.quantite, QUANTITE_POSITIVE) ?? 0, prix_unitaire_ht: nombreAffichable(l.prix_unitaire_ht, PRIX_SIGNE) ?? 0, taux_tva: nombreAffichable(l.taux_tva, TAUX_SIGNE_AU_DIXIEME) ?? 0 }
+                      const brute = { quantite: nombreAffichable(l.quantite, QUANTITE_POSITIVE) ?? 0, prix_unitaire_ht: nombreAffichable(l.prix_unitaire_ht, PRIX_SIGNE) ?? 0, taux_tva: nombreAffichable(l.taux_tva, TAUX_DE_TVA) ?? 0 }
                       const c = remiseDeLaLigne.remise_centimes !== null
                         ? montantsEnregistres({ ...brute, ...remiseDeLaLigne }, false)
                         : calculerLigne(brute.quantite, brute.prix_unitaire_ht, brute.taux_tva)
@@ -509,7 +510,7 @@ export default function FactureAvoirModal(props: Props) {
                           <td data-libelle="Désignation"><input value={l.designation} disabled={figee} onChange={(e) => majLigne(i, { designation: e.target.value })} style={{ minWidth: 160 }} /></td>
                           <td data-libelle="Qté"><ChampNombre aria-label={`Quantité, ligne ${i + 1}`} regles={QUANTITE_POSITIVE} value={l.quantite} disabled={figee} onChange={(e) => majLigne(i, { quantite: e.target.value })} style={{ width: 65 }} /></td>
                           <td data-libelle="PU HT"><ChampNombre aria-label={`Prix unitaire HT, ligne ${i + 1}`} regles={PRIX_SIGNE} value={l.prix_unitaire_ht} disabled={figee} onChange={(e) => majLigne(i, { prix_unitaire_ht: e.target.value })} style={{ width: 85 }} /></td>
-                          <td data-libelle="TVA %"><ChampNombre aria-label={`Taux de TVA, ligne ${i + 1}`} regles={TAUX_SIGNE_AU_DIXIEME} value={l.taux_tva} disabled={figee} onChange={(e) => majLigne(i, { taux_tva: e.target.value })} style={{ width: 65 }} /></td>
+                          <td data-libelle="TVA %"><ChampNombre aria-label={`Taux de TVA, ligne ${i + 1}`} regles={TAUX_DE_TVA} value={l.taux_tva} disabled={figee} onChange={(e) => majLigne(i, { taux_tva: e.target.value })} style={{ width: 65 }} /></td>
                           {/* LA REMISE REPRISE (RL-Q4 (A)) : celle de la facture sur une ligne créditée en entier ; au prorata, montrée et
                               modifiable, en partie. Un seul enfant, comme la désignation. */}
                           {avecRemises && (

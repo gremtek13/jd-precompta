@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ENTIER_POSITIF, MONTANT_POSITIF, MONTANT_SIGNE, PRIX_SIGNE, TAUX_SIGNE_AU_DIXIEME, lireLaSaisie, nombreAffichable, nombreSaisi,
+  ENTIER_POSITIF, MONTANT_POSITIF, MONTANT_SIGNE, PRIX_SIGNE, TAUX_AU_CENTIEME, TAUX_DE_TVA, TAUX_SIGNE, lireLaSaisie, nombreEnSaisie, nombreAffichable, nombreSaisi,
   refusDesSaisies,
 } from './saisieDecimale'
 
@@ -51,19 +51,45 @@ describe('lireLaSaisie — la saisie d’un nombre, à la française comme à l�
     for (const illisible of ['abc', '1e3', '+12', '12 % ', '45,90 $', '-', '€', '12-3', 'Infinity', '0x10']) {
       expect(lu(illisible), illisible).toBe('refusee')
     }
-    expect(lu('5,5 %', TAUX_SIGNE_AU_DIXIEME)).toBe(5.5)
+    expect(lu('5,5 %', TAUX_DE_TVA)).toBe(5.5)
   })
 
   it('refuse plus de décimales que le champ n’en prend, un signe qu’il ne prend pas : jamais un arrondi ni une troncature', () => {
     expect(lireLaSaisie('12,345', MONTANT_SIGNE)).toMatchObject({ etat: 'refusee', raison: expect.stringContaining('au centime') })
     expect(lu('12,345', PRIX_SIGNE)).toBe(12.345)
-    expect(lu('5,55', TAUX_SIGNE_AU_DIXIEME)).toBe('refusee')
+    expect(lu('5,555', TAUX_AU_CENTIEME)).toBe('refusee')
     expect(lireLaSaisie('12,5', ENTIER_POSITIF)).toMatchObject({ etat: 'refusee', raison: expect.stringContaining('entier') })
     expect(lu('12 500', ENTIER_POSITIF)).toBe(12500)
     expect(lu('1.234', ENTIER_POSITIF)).toBe('refusee')
     expect(lireLaSaisie('-3', MONTANT_POSITIF)).toMatchObject({ etat: 'refusee', raison: expect.stringContaining('positif') })
     expect(lu('-0', MONTANT_POSITIF)).toBe(0)
     expect(lu('\u221245,90', MONTANT_SIGNE)).toBe(-45.9)
+  })
+
+  // Relecture du 18/12/2026 : au dixième, le taux d'une ligne de facture refusait 1,05 % et 1,75 %, deux taux admis (outre-mer ;
+  // `TAUX_ADMIS`, `articles_taux_check`), et « 5,50 ». Le taux de TVA prend deux décimales et jamais un signe (le pavé décimal).
+  it('le taux de TVA prend les taux admis à deux décimales, et jamais un signe ; la croissance d’un prévisionnel, tout', () => {
+    for (const [texte, valeur] of [['1,05', 1.05], ['1.75', 1.75], ['5,50', 5.5], ['20 %', 20], ['0', 0]] as const) {
+      expect(lu(texte, TAUX_DE_TVA), texte).toBe(valeur)
+    }
+    expect(lu('-5,5', TAUX_DE_TVA)).toBe('refusee')
+    expect(lu('1,055', TAUX_DE_TVA)).toBe('refusee')
+    expect(lu('-2,25 %', TAUX_SIGNE)).toBe(-2.25)
+    expect(lu('3,125', TAUX_SIGNE)).toBe(3.125)
+  })
+
+  it('écrit un nombre dans son champ à la française, et la règle le relit au même nombre', () => {
+    expect(nombreEnSaisie(120.5)).toBe('120,5')
+    expect(nombreEnSaisie(120.5, 2)).toBe('120,50')
+    expect(nombreEnSaisie(-45.9, 2)).toBe('-45,90')
+    expect(nombreEnSaisie(12)).toBe('12')
+    // La somme flottante d'une année (le préremplissage du prévisionnel) : écrite par `String`, elle se refusait au centime.
+    expect(lu(String(0.1 + 0.2))).toBe('refusee')
+    expect(lu(nombreEnSaisie(0.1 + 0.2, 2))).toBe(0.3)
+    for (const n of [0, 120.5, -45.9, 1234.56, 0.000001, 1.05]) {
+      expect(lu(nombreEnSaisie(n), PRIX_SIGNE), String(n)).toBe(n)
+      expect(lu(nombreEnSaisie(n, 2), PRIX_SIGNE), String(n)).toBe(Math.round(n * 100) / 100)
+    }
   })
 
   it('distingue le champ vide de zéro', () => {
