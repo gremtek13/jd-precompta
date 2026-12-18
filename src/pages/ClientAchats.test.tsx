@@ -126,6 +126,11 @@ describe('« Mes achats »', () => {
     fireEvent.change(within(c).getByLabelText('Moyen'), { target: { value: 'cheque' } })
     fireEvent.change(within(c).getByLabelText('Montant payé (€)'), { target: { value: '10,005' } })
     expect(within(c).getByText(REFUS_DES_ACHATS.montantPaiement)).toBeTruthy()
+    // La règle commune des nombres saisis : des espaces hors des milliers se refusent, les milliers recopiés se lisent.
+    fireEvent.change(within(c).getByLabelText('Montant payé (€)'), { target: { value: '12 0' } })
+    expect(within(c).getByText(REFUS_DES_ACHATS.montantPaiement)).toBeTruthy()
+    fireEvent.change(within(c).getByLabelText('Montant payé (€)'), { target: { value: '1 234,56' } })
+    expect(within(c).queryByText(REFUS_DES_ACHATS.montantPaiement)).toBeNull()
     fireEvent.change(within(c).getByLabelText('Montant payé (€)'), { target: { value: '100,25' } })
     fireEvent.change(within(c).getByLabelText('Payée le'), { target: { value: '2026-11-12' } })
     expect(within(c).getByText(REFUS_DES_ACHATS.datePaiement)).toBeTruthy()

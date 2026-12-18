@@ -101,6 +101,9 @@ describe('le formulaire, tel qu’il part', () => {
     expect(s).toMatchObject({ montantTtc: 24.5, distanceKm: null, vehicule: null })
     expect(refusDeLaSaisie(s, { aujourdHui: '2026-11-11', achats: false, justificatif: null })).toBe(REFUS_DES_NOTES.tva)
     expect(saisieDuFormulaire({ ...f, tva: '' }).montantTva).toBeNull()
+    // La règle commune des nombres saisis : les milliers recopiés se lisent, des espaces hors des milliers se refusent.
+    expect(saisieDuFormulaire({ ...f, ttc: '1 234,56', tva: '205,76 €' })).toMatchObject({ montantTtc: 1234.56, montantTva: 205.76 })
+    expect(saisieDuFormulaire({ ...f, ttc: '12 34' }).montantTtc).toBeNull()
     expect(refusDeLaSaisie(saisieDuFormulaire({ ...f, ttc: 'douze' }), { aujourdHui: '2026-11-11', achats: false, justificatif: null }))
       .toBe(REFUS_DES_NOTES.ttc)
   })

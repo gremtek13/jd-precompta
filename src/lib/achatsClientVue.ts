@@ -1,5 +1,6 @@
 import { formatDate, formatMoney } from './format'
 import { estLeClient, type AccesDuDossier } from './auteursVentes'
+import { lireLaSaisie, MONTANT_POSITIF } from './saisieDecimale'
 import {
   echeanceLueSurLaFacture, etatDeLEcheance, LIBELLES_DES_MOYENS, MAX_PIECES_VUES_PAR_APPEL, MOYENS_DECLARES,
   type EcheanceDUnePiece, type EtatDeLEcheance, type MoyenDeclare, type PaiementDeclare, type PieceVue,
@@ -127,13 +128,13 @@ export function lotsDeVues(achats: readonly AchatDit[]): string[][] {
 }
 
 /**
- * Le montant tel que le client l'a tapé, en nombre : « 120,50 » ou « 120.50 », sans espace ni signe. Rien n'est arrondi —
- * « 10,005 » reste 10.005, que le module refuse ; une saisie illisible est nulle, refusée de même.
+ * Le montant tel que le client l'a tapé, en nombre, par la règle commune des nombres saisis (lib/saisieDecimale.ts) :
+ * « 120,50 », « 120.50 », « 1 200,50 », « 120,50 € » ; ni signe ni plus de deux décimales. Une saisie illisible ou refusée est
+ * nulle, et le module la refuse (`montantPaiement`) : jamais un zéro inventé.
  */
 export function montantSaisi(texte: string): number | null {
-  const t = texte.trim().replace(/\s/g, '')
-  if (!/^\d+([.,]\d+)?$/.test(t)) return null
-  return Number(t.replace(',', '.'))
+  const lu = lireLaSaisie(texte, MONTANT_POSITIF)
+  return lu.etat === 'lu' ? lu.valeur : null
 }
 
 /** Un moyen de la liste fermée, ou nul. */
