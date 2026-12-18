@@ -11,6 +11,7 @@ import {
 } from './correctionDuPaiement'
 import { pourLEspace } from './espaceVentes'
 import { formatDate } from './format'
+import { montantsAuFormatDeLApplication } from './montantsDesRefus'
 import {
   especesEntrentPour, jugerLeReglementDuClientSelon, PAIEMENT_PAR_LA_CAISSE_EXPORTE, type PieceDuPaiementDuClient,
   type SaisieDuReglement,
@@ -232,7 +233,7 @@ export function verdictDuPaiementSelon(enBase: boolean, f: FormulaireDuPaiement,
   const saisie = saisieDuPaiement(f, piece)
   const juge = jugerLeReglementDuClientSelon(enBase, saisie, dossier, [piece], 'nouveau-paiement')
   if (juge.etat === 'absent') return { etat: 'refuse', message: 'Le paiement d’une pièce par ta caisse ne s’offre pas encore.' }
-  if (juge.etat === 'refuse') return { etat: 'refuse', message: pourLEspace('client', juge.refus.message) }
+  if (juge.etat === 'refuse') return { etat: 'refuse', message: montantsAuFormatDeLApplication(pourLEspace('client', juge.refus.message)) }
   return { etat: 'permis', saisie, soldeApres: soldeAuJour(juge.caisse, saisie.date!) }
 }
 
@@ -314,7 +315,7 @@ export function correctionDuPaiementSelon(enBase: boolean, o: OperationDuClient,
   if (o.date < `${premiere}-01-01`) return { offert: true, refus: avantLaCaisseLue(premiere) }
   if (anneeFigee(jours, Number(o.date.slice(0, 4))) === true) return { offert: false }
   const ancien = refusDeLAncienne(o.id, dossier).refus
-  return { offert: true, refus: ancien ? pourLEspace('client', ancien.message) : null }
+  return { offert: true, refus: ancien ? montantsAuFormatDeLApplication(pourLEspace('client', ancien.message)) : null }
 }
 
 /** La même, selon le drapeau. */
@@ -357,7 +358,7 @@ export function verdictDeLaCorrectionDuClientSelon(enBase: boolean, f: Formulair
   const juge = jugerLaCorrectionDuClientSelon(enBase, ancien.id, { date: saisie.date, montant: saisie.montant }, dossier, [piece],
     'maintenant', 'paiement-corrige')
   if (juge.etat === 'absent') return non('La correction d’un paiement par ta caisse ne s’offre pas encore.')
-  if (juge.etat === 'refuse') return non(pourLEspace('client', juge.refus.message))
+  if (juge.etat === 'refuse') return non(montantsAuFormatDeLApplication(pourLEspace('client', juge.refus.message)))
   const { date, montant } = juge.operation
   return {
     etat: 'permis', saisie: { operation_id: ancien.id, date, montant }, soldeApres: soldeAuJour(juge.caisse, date),

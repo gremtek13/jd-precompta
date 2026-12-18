@@ -503,6 +503,11 @@ for (const espace of ['cabinet', 'client'] as const) {
       await waitFor(() => expect(valider().disabled).toBe(true))
       const refus = screen.getAllByRole('alert').map((a) => a.textContent)
       expect(refus).toContain(REFUS_SANS_ECHEANCE)
+      // DIT UNE FOIS (le banc du 18/12/2026 le lisait deux fois) : le refus qui tient le bouton, et l'aperçu de transmission
+      // n'y ajoute pas celui des fonctions qui transmettent, il y renvoie d'une ligne.
+      expect(screen.getAllByText(/L441-9/)).toHaveLength(1)
+      expect(screen.queryByText(/La date d’échéance est à indiquer/)).toBeNull()
+      screen.getByText('porter sa date d’échéance, comme le formulaire le signale plus bas.')
       // Le brouillon reste enregistrable sans échéance.
       expect(brouillon().disabled).toBe(false)
       // Un clic sur la validation grisée n'envoie rien.

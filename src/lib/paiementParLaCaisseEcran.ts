@@ -10,6 +10,7 @@ import {
 import { DEVISE_PIVOT } from './devises'
 import { formatMoney } from './format'
 import type { LectureComplete } from './lectureComplete'
+import { montantsAuFormatDeLApplication, montantsOuRien } from './montantsDesRefus'
 import {
   especesEntrentPour, jugerLeReglementSelon, MOTS_DU_PAIEMENT, PAIEMENT_PAR_LA_CAISSE_EXPORTE, paiementsParLaCaisseSelon,
   refusDuChangementDeLaPiece, type PieceDuPaiement, type SaisieDuReglement,
@@ -186,7 +187,7 @@ export function verdictDuReglement(
   const saisie = saisieDuReglement(f, piece.id)
   const jugement = jugerLeReglementSelon(true, saisie, dossierDeLEcran(ctx, d), [piece], 'nouveau-paiement')
   if (jugement.etat === 'absent') return { etat: 'absent' }
-  if (jugement.etat === 'refuse') return { etat: 'refuse', message: jugement.refus.message }
+  if (jugement.etat === 'refuse') return { etat: 'refuse', message: montantsAuFormatDeLApplication(jugement.refus.message) }
   return { etat: 'permis', saisie, operation: jugement.operation, soldeDuJour: soldeAuJour(jugement.caisse, jugement.operation.date) }
 }
 
@@ -289,7 +290,7 @@ export function formulaireDeLaCorrection(o: Pick<OperationCaisse, 'date' | 'mont
 export function correctionDeLaFiche(o: OperationCaisse, ctx: ContexteDeLaCaisse, d: DonneesDeLaCaisse):
   { offerte: false } | { offerte: true; refus: string | null } {
   if (!correctionOfferteSelon(CORRECTION_DU_PAIEMENT_EXPORTEE, o)) return { offerte: false }
-  return { offerte: true, refus: refusDeLAncienne(o.id, dossierDeLEcran(ctx, d)).refus?.message ?? null }
+  return { offerte: true, refus: montantsOuRien(refusDeLAncienne(o.id, dossierDeLEcran(ctx, d)).refus?.message ?? null) }
 }
 
 export type VerdictDeLaCorrection =
@@ -326,7 +327,7 @@ export function verdictDeLaCorrection(
   if (correctionSansChangement(ancien, saisie)) return { etat: 'refuse', message: RIEN_A_CORRIGER }
   const j = jugerLaCorrectionSelon(true, ancien.id, saisie, dossierDeLEcran(ctx, d), [piece], 'maintenant', 'paiement-corrige')
   if (j.etat === 'absent') return { etat: 'absent' }
-  if (j.etat === 'refuse') return { etat: 'refuse', message: j.refus.message }
+  if (j.etat === 'refuse') return { etat: 'refuse', message: montantsAuFormatDeLApplication(j.refus.message) }
   return {
     etat: 'permis', saisie: { operation_id: j.ancien.id, date: j.operation.date, montant: j.operation.montant },
     ancien: j.ancien, operation: j.operation, soldeDuJour: soldeAuJour(j.caisse, j.operation.date),

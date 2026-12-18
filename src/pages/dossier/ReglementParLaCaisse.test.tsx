@@ -177,7 +177,7 @@ describe('Régler par la caisse', () => {
     expect(bouton().disabled).toBe(true)
     // La caisse jamais négative, à l'appel : 200 € d'apport, 250 € payés d'une pièce de 300 €.
     fireEvent.change(champ(/Montant/), { target: { value: '-250' } })
-    expect(screen.getByRole('alert').textContent).toMatch(/^Ce paiement de 250,00 € rendrait la caisse négative le 05\/03\/2026/)
+    expect(screen.getByRole('alert').textContent).toMatch(/^Ce paiement de 250,00\u00a0€ rendrait la caisse négative le 05\/03\/2026/)
     await act(async () => { fireEvent.click(bouton()) })
     expect(confirmation).not.toHaveBeenCalled()
     expect(faux.rpcs).toEqual([])
@@ -377,7 +377,7 @@ describe('« Corriger » un paiement (C12B-Q1)', () => {
     // La caisse négative par le nouveau : avant l'apport.
     fireEvent.change(champ(/Montant corrigé/), { target: { value: '-50' } })
     fireEvent.change(champ(/Jour corrigé/), { target: { value: '2026-02-28' } })
-    expect(screen.getByRole('alert').textContent).toMatch(/^Ce paiement de 50,00 € rendrait la caisse négative le 28\/02\/2026/)
+    expect(screen.getByRole('alert').textContent).toMatch(/^Ce paiement de 50,00\u00a0€ rendrait la caisse négative le 28\/02\/2026/)
     expect(enregistrer().disabled).toBe(true)
     await act(async () => { fireEvent.click(enregistrer()) })
     expect(confirmation).not.toHaveBeenCalled()

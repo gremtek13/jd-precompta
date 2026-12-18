@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { montantsAuFormatDeLApplication as auFormat } from './montantsDesRefus'
 import { texteCaisseNegative, type DossierDeLaCaisse } from './caisse'
 import { caisseRejouee, dossierDuClient, type DossierDuClient, type JourDeLaCaisseDuClient, type OperationDuClient } from './caisseClient'
 import type { LectureDeLaCaisseDuClient } from './caisseClientLecture'
@@ -242,7 +243,7 @@ describe('le formulaire', () => {
     expect(verdictDuPaiement({ date: '2026-03-12', montant: '0' }, ACHAT, d, [], 2025))
       .toEqual({ etat: 'refuse', message: 'Une opération de caisse de zéro euro n\'a rien à écrire.' })
     expect(verdictDuPaiement({ date: '2026-03-12', montant: '150' }, ACHAT, d, [], 2025))
-      .toEqual({ etat: 'refuse', message: texteCaisseNegative('paiement', -15000, '2026-03-12', -5000) })
+      .toEqual({ etat: 'refuse', message: auFormat(texteCaisseNegative('paiement', -15000, '2026-03-12', -5000)) })
     // Une entrée ne vide jamais la caisse.
     expect(verdictDuPaiement({ date: '2026-03-12', montant: '150' }, VENTE, d, [], 2025)).toMatchObject({ etat: 'permis', soldeApres: 25000 })
   })
@@ -331,7 +332,7 @@ describe('les paiements d’une pièce, et qui les a saisis', () => {
     const sortie = operation({ id: 's', montant: -130, date: '2026-02-02', origine: 'cabinet', cree_par: 'u-cabinet' })
     const d2 = dossierRejoue([encaissement, sortie])
     expect(retraitDuPaiement(encaissement, d2, [], MOI, 2025)).toEqual({
-      offert: true, refus: pourLEspace('client', texteCaisseNegative('retrait_paiement', 6000, '2026-02-02', -3000)),
+      offert: true, refus: auFormat(pourLEspace('client', texteCaisseNegative('retrait_paiement', 6000, '2026-02-02', -3000))),
     })
   })
 
@@ -440,7 +441,7 @@ describe('la correction d’un paiement depuis « Mes pièces » (C12B-Q1)', () 
     expect(juger('2026-03-12', '80,00')).toEqual({ etat: 'refuse', message: RIEN_A_CORRIGER })
     expect(juger('2026-03-12', '0')).toEqual({ etat: 'refuse', message: pourLEspace('client', MOTS.montant_nul.gabarit) })
     // La caisse négative : 100 € reportés, 10 € payés par le cabinet le 01/03 ; 95 € le 12/03, sans l'ancien, la vident de 5 €.
-    expect(juger('2026-03-12', '95')).toEqual({ etat: 'refuse', message: pourLEspace('client', texteCaisseNegative('paiement', -9500, '2026-03-12', -500)) })
+    expect(juger('2026-03-12', '95')).toEqual({ etat: 'refuse', message: auFormat(pourLEspace('client', texteCaisseNegative('paiement', -9500, '2026-03-12', -500))) })
     const figes = jours().map((j) => ({ ...j, fige: j.jour.startsWith('2025') }))
     expect(verdictDeLaCorrectionDuClientSelon(true, { date: '2025-06-01', montant: '80' }, sien, ACHAT, d(), figes, 2025))
       .toEqual({ etat: 'refuse', message: anneeValidee(2025) })

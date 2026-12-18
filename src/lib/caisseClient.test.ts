@@ -1,4 +1,5 @@
 import { issueDeLaCoupureDeCaisse, type OperationDuClient as OperationRelue } from './caisseClient'
+import { montantsOuRien } from './montantsDesRefus'
 import { describe, expect, it } from 'vitest'
 import {
   ensembleDuJour, fluxDeLaCaisse, jugerLaSaisie, jugerLaSaisieDUnMois, jugerLeRemplacement, jugerLeRetrait, MOTS_DE_LA_CAISSE, refus,
@@ -254,7 +255,7 @@ describe('la caisse rejouée juge comme la caisse entière', () => {
     const jours = caisseDuClientSimulee(etat, 2026)
     const cas: [ReturnType<typeof formulaire>, string | null][] = [
       [formulaire('recette', '2026-04-02', '50'), null],
-      [formulaire('prelevement', '2026-03-12', '500'), 'Ce prélèvement de 500,00 € rendrait la caisse négative le 12/03/2026 (−310,00 €) : saisis d’abord les recettes en espèces qui le précèdent.'],
+      [formulaire('prelevement', '2026-03-12', '500'), 'Ce prélèvement de 500,00\u00a0€ rendrait la caisse négative le 12/03/2026 (−310,00\u00a0€) : saisis d’abord les recettes en espèces qui le précèdent.'],
       [formulaire('apport', '2026-12-01', '10'), 'Une opération de caisse ne se date pas dans l’avenir : nous sommes le 02/11/2026.'],
       [formulaire('recette', '2026-03-12', '10,005'), MOTS_DE_LA_CAISSE.montant_centime.gabarit],
       [formulaire('apport', '2026-03-12', '-5'), MOTS_DE_LA_CAISSE.montant_negatif.gabarit],
@@ -265,7 +266,7 @@ describe('la caisse rejouée juge comme la caisse entière', () => {
       const reel = jugerLaSaisie({ ...saisieDuFormulaire(f, jours), encaissements_du_jour: f.genre === 'recette' ? ensembleDuJour(etat, f.date) : null },
         dossierReel(etat), false, 'saisie')
       expect(v.etat === 'refuse' ? v.message.replace(/'/g, '’') : null, JSON.stringify(f)).toBe(attendu?.replace(/'/g, '’') ?? null)
-      expect(v.etat === 'refuse' ? v.message : null).toBe(reel.refus?.message ?? null)
+      expect(v.etat === 'refuse' ? v.message : null).toBe(montantsOuRien(reel.refus?.message ?? null))
     }
     // Permis : la recette du 2 avril reconnaît les espèces de ce jour, et la caisse passe à 50 € de plus.
     const v = verdictDuFormulaire(formulaire('recette', '2026-04-02', '50'), 2026, jours, synth, null)
@@ -344,7 +345,7 @@ describe('la caisse rejouée juge comme la caisse entière', () => {
           const v = verdictDuFormulaire(f, annee, jours, synth, null)
           const saisie: SaisieDeCaisse = { ...saisieDuFormulaire(f, jours), encaissements_du_jour: genre === 'recette' ? ensembleDuJour(etat, f.date) : null }
           const juge = jugerLaSaisie(saisie, reel, false, 'saisie')
-          expect(v.etat === 'refuse' ? v.message : null, `${n} ${JSON.stringify(f)}`).toBe(juge.refus?.message ?? null)
+          expect(v.etat === 'refuse' ? v.message : null, `${n} ${JSON.stringify(f)}`).toBe(montantsOuRien(juge.refus?.message ?? null))
           if (v.etat === 'permis' && !juge.refus) expect(v.soldeApres).toBe(soldeAuJour(juge.caisse, f.date))
           comparees++
           if (v.etat === 'refuse') refusees++
@@ -352,12 +353,12 @@ describe('la caisse rejouée juge comme la caisse entière', () => {
         }
         // Les retraits et les corrections : chaque opération de l'année.
         for (const o of operations.filter((x) => x.date >= `${annee}-01-01`)) {
-          expect(refusDuRetraitDuClient(o.id, synth), `retrait ${o.id}`).toBe(jugerLeRetrait(o.id, reel, 'maintenant').refus?.message ?? null)
+          expect(refusDuRetraitDuClient(o.id, synth), `retrait ${o.id}`).toBe(montantsOuRien(jugerLeRetrait(o.id, reel, 'maintenant').refus?.message ?? null))
           const f = formulaire(GENRES_DU_CLIENT[entier(3)].genre, jourTire(annee), String((1 + entier(40000)) / 100).replace('.', ','))
           const v = verdictDuFormulaire(f, annee, jours, synth, o.id)
           const saisie: SaisieDeCaisse = { ...saisieDuFormulaire(f, jours), encaissements_du_jour: f.genre === 'recette' ? ensembleDuJour(etat, f.date) : null }
           const juge = jugerLeRemplacement(o.id, saisie, reel, 'maintenant', 'saisie')
-          expect(v.etat === 'refuse' ? v.message : null, `correction ${o.id} ${JSON.stringify(f)}`).toBe(juge.refus?.message ?? null)
+          expect(v.etat === 'refuse' ? v.message : null, `correction ${o.id} ${JSON.stringify(f)}`).toBe(montantsOuRien(juge.refus?.message ?? null))
           if (v.etat === 'permis' && !juge.refus) expect(v.soldeApres).toBe(soldeAuJour(juge.caisse, f.date))
           comparees++
         }
@@ -514,7 +515,7 @@ describe('la saisie d’un mois (C12A-Q1)', () => {
       const forme = (x: string) => x.replace(/'/g, '’').replace(/\s€/g, ' €')
       expect(v.etat === 'refuse' ? forme(v.message) : v.etat, JSON.stringify(lignes)).toBe(forme(attendu))
       // Le même refus que celui de la base sur la caisse entière.
-      expect(v.etat === 'refuse' ? v.message : null).toBe(jugerLaSaisieDUnMois(tableauReel(lignes, etat), dossierReel(etat)).refus?.message ?? null)
+      expect(v.etat === 'refuse' ? v.message : null).toBe(montantsOuRien(jugerLaSaisieDUnMois(tableauReel(lignes, etat), dossierReel(etat)).refus?.message ?? null))
     }
     // Les règles du formulaire, qui ne sont pas celles de la base : l'année affichée, un montant illisible.
     expect(verdictDuMoisDuClient([ligne('apport', '2026-03-02', '10'), ligne('apport', '2025-12-31', '10')], 2026, jours, synth))
@@ -588,7 +589,7 @@ describe('la saisie d’un mois (C12A-Q1)', () => {
           })
           const v = verdictDuMoisDuClient(lignes, annee, jours, synth)
           const juge = jugerLaSaisieDUnMois(tableauReel(lignes, etat), reel)
-          expect(v.etat === 'refuse' ? v.message : null, `${n} ${annee} ${JSON.stringify(lignes)}`).toBe(juge.refus?.message ?? null)
+          expect(v.etat === 'refuse' ? v.message : null, `${n} ${annee} ${JSON.stringify(lignes)}`).toBe(montantsOuRien(juge.refus?.message ?? null))
           if (v.etat === 'permis' && !juge.refus) {
             expect(v.resume.soldeApres).toBe(soldeAuJour(juge.caisse, v.resume.dernierJour))
             permis++

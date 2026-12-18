@@ -263,6 +263,8 @@ export default function ClientSimulation() {
 
   return (
     <>
+      {/* Le titre d'abord, puis ce qui n'a pas pu être lu : l'ordre des autres écrans du client (« Ma banque », « Ma caisse »). */}
+      <div className="topbar"><h1>Ma simulation</h1></div>
       <BandeauLecturePartielle
         quoi="Tes données"
         motif={lectureIncomplete}
@@ -275,7 +277,6 @@ export default function ClientSimulation() {
         technique={false}
         consequence={SANS_PROJECTION}
       />
-      <div className="topbar"><h1>Ma simulation</h1></div>
 
       <div className="brouillon-banner">
         <strong>Estimation indicative</strong> — une projection pour anticiper, pas un calcul officiel de

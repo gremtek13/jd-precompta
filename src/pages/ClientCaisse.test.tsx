@@ -357,7 +357,11 @@ describe('les refus de la base, avant le clic', () => {
   it('le prélèvement qui viderait la caisse, la date à venir, le montant au centime, l’année affichée', async () => {
     await monter()
     remplir('prelevement', '2026-11-01', '500')
-    expect(screen.getByRole('alert').textContent).toBe('Ce prélèvement de 500,00 € rendrait la caisse négative le 01/11/2026 (−360,00 €) : saisis d\'abord les recettes en espèces qui le précèdent.')
+    // Les montants au format de l'application, insécables compris, jamais « 5000,00 € » comme la base les écrit.
+    expect(screen.getByRole('alert').textContent).toBe('Ce prélèvement de 500,00\u00a0€ rendrait la caisse négative le 01/11/2026 (−360,00\u00a0€) : saisis d\'abord les recettes en espèces qui le précèdent.')
+    remplir('prelevement', '2026-11-01', '5000')
+    expect(screen.getByRole('alert').textContent).toBe('Ce prélèvement de 5\u202f000,00\u00a0€ rendrait la caisse négative le 01/11/2026 (−4\u202f860,00\u00a0€) : saisis d\'abord les recettes en espèces qui le précèdent.')
+    remplir('prelevement', '2026-11-01', '500')
     expect((bouton('Enregistrer') as HTMLButtonElement).disabled).toBe(true)
     remplir('apport', '2026-11-03', '10')
     expect(screen.getByRole('alert').textContent).toBe('Une opération de caisse ne se date pas dans l\'avenir : nous sommes le 02/11/2026.')

@@ -8,6 +8,7 @@ import { euros, lireLeMontantSaisi, nomDeLOperation, soldeAuJour } from './caiss
 import type { ModeleComptable } from './engagement'
 import { pourLEspace } from './espaceVentes'
 import { messageErreur } from './messageErreur'
+import { montantsAuFormatDeLApplication } from './montantsDesRefus'
 import { CONNEXION_COUPEE, CONNEXION_COUPEE_EN_TETE, estUneCoupureDuReseau } from './coupureDuReseau'
 import { ROLES_COMPTABLES, type LibellesDuPlan, type PlanComptable, type PrefixesDuPlan } from './planComptable'
 import type { Dossier, OperationCaisse } from './types'
@@ -331,7 +332,7 @@ export function verdictDuFormulaire(
   const juge = remplace == null
     ? jugerLaSaisie(saisie, dossier, false, 'saisie')
     : jugerLeRemplacement(remplace, saisie, dossier, 'maintenant', 'saisie')
-  if (juge.refus) return { etat: 'refuse', message: pourLEspace('client', juge.refus.message), saisie }
+  if (juge.refus) return { etat: 'refuse', message: montantsAuFormatDeLApplication(pourLEspace('client', juge.refus.message)), saisie }
   return { etat: 'permis', saisie, soldeApres: soldeAuJour(juge.caisse, f.date) }
 }
 
@@ -391,7 +392,7 @@ export function verdictDuMoisDuClient(
     }
   }
   const juge = jugerLaSaisieDUnMois(operations, dossier)
-  if (juge.refus) return { etat: 'refuse', message: pourLEspace('client', juge.refus.message), operations }
+  if (juge.refus) return { etat: 'refuse', message: montantsAuFormatDeLApplication(pourLEspace('client', juge.refus.message)), operations }
   const parSens = (sortie: boolean) => operations.reduce((total, o) => {
     const c = centimes(o.montant as number)
     const sort = o.genre === 'prelevement' || c < 0
@@ -415,7 +416,7 @@ export function confirmationDuMois(r: ResumeDuMois): string {
 /** Le refus de la base pour le retrait de cette opération, aux mots du client ; ou rien. */
 export function refusDuRetraitDuClient(operationId: string, dossier: DossierDeLaCaisse): string | null {
   const r: RefusCaisse | null = jugerLeRetrait(operationId, dossier, 'maintenant').refus
-  return r ? pourLEspace('client', r.message) : null
+  return r ? montantsAuFormatDeLApplication(pourLEspace('client', r.message)) : null
 }
 
 // ── Les mots ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -539,7 +540,8 @@ export const GESTE_PEUT_ETRE_ENREGISTRE = `${CONNEXION_COUPEE} avant la réponse
 
 /** Le refus d'un geste de caisse aux mots du client : la base, réécrite (`pourLEspace`) ; une connexion coupée, `GESTE_PEUT_ETRE_ENREGISTRE`. */
 export function refusDuGesteDeCaisse(erreur: unknown): string {
-  return estUneCoupureDuReseau(erreur) ? GESTE_PEUT_ETRE_ENREGISTRE : pourLEspace('client', messageErreur(erreur, 'raison inconnue'))
+  return estUneCoupureDuReseau(erreur) ? GESTE_PEUT_ETRE_ENREGISTRE
+    : montantsAuFormatDeLApplication(pourLEspace('client', messageErreur(erreur, 'raison inconnue')))
 }
 
 /**
