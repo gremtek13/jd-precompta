@@ -52,13 +52,40 @@ export function mouvementsNonClassesDeLExercice(e: {
   return nombre === 0 ? { etat: 'muet' } : { etat: 'comptes', nombre }
 }
 
-/** La phrase au-dessus de la 2035, ou nulle quand elle se tait. */
-export function phraseDesMouvementsNonClasses(m: MouvementsNonClasses, annee: number): string | null {
+/** LES EXERCICES AFFICHÉS QUI N'ONT AUCUNE 2035 À MONTRER et portent des mouvements non classés : sous « Toutes », Clôture ne
+ *  parcourt que les exercices où quelque chose est déjà classé (ou que la validation attend) — l'année en cours d'un dossier neuf,
+ *  dont le relevé vient d'être importé et dont rien n'est classé, n'y était pas, ni sa phrase. Les années des mouvements
+ *  `non_rapprochee` (hors de ceux qu'un encaissement de facture source réserve, quand les ventes sont lues), dans ce qui est
+ *  affiché, sans 2035 montrée, et ouvertes ; les plus récentes d'abord. Chacune se dit ensuite par `mouvementsNonClassesDeLExercice`,
+ *  la même règle, qui se tait ou ne compte pas. */
+export function exercicesNonClassesSansLeur2035(e: {
+  lignes: readonly Pick<LigneBancaire, 'id' | 'statut' | 'date'>[]
+  ventes: VentesDesNonClasses | null
+  /** L'exercice choisi ; « toutes » (ou « sans date », que Clôture lit comme « toutes ») : tous ceux de Clôture. */
+  affiches: number | 'toutes' | 'sans_date'
+  /** Les exercices dont une 2035 est montrée. */
+  avecLeur2035: readonly number[]
+  ouvert: (annee: number) => boolean
+}): number[] {
+  const annees = new Set(lignesNonRapprochees(e.lignes, e.ventes ?? { etat: 'sans_objet' }).map((l) => anneeDe(l.date)))
+  return [...annees]
+    .filter((a) => (typeof e.affiches !== 'number' || a === e.affiches) && !e.avecLeur2035.includes(a) && e.ouvert(a))
+    .sort((a, b) => b - a)
+}
+
+/** La phrase au-dessus de la 2035 (`cette_2035`), ou à la place d'une 2035 que l'exercice n'a pas encore (`aucune_2035`) ; nulle
+ *  quand elle se tait. */
+export function phraseDesMouvementsNonClasses(
+  m: MouvementsNonClasses, annee: number, ou: 'cette_2035' | 'aucune_2035',
+): string | null {
   if (m.etat === 'muet') return null
   if (m.etat === 'non_comptes') {
     return `Les mouvements du relevé de ${annee} qui ne sont pas encore classés ne sont pas comptés (${m.motif}) : `
-      + 'un mouvement non classé n’est pas dans cette 2035.'
+      + (ou === 'cette_2035' ? 'un mouvement non classé n’est pas dans cette 2035.'
+        : 'aucune 2035 ne compte un mouvement tant qu’il n’est pas classé.')
   }
-  return accorderLeGroupe(m.nombre,
-    `mouvement[s] du relevé de ${annee} [n’est|ne sont] pas encore classé[s] : [il n’est|ils ne sont] pas dans cette 2035.`)
+  return accorderLeGroupe(m.nombre, ou === 'cette_2035'
+    ? `mouvement[s] du relevé de ${annee} [n’est|ne sont] pas encore classé[s] : [il n’est|ils ne sont] pas dans cette 2035.`
+    : `mouvement[s] du relevé de ${annee} [n’est|ne sont] pas encore classé[s] : aucune 2035 ne [le|les] compte tant `
+      + `qu’[il n’est|ils ne sont] pas classé[s].`)
 }
