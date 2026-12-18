@@ -41,7 +41,7 @@ import { estOuvert } from '../../lib/modulesDuCabinet'
 import PlateformeClientModal from './PlateformeClientModal'
 import AdresseReceptionModal from './AdresseReceptionModal'
 import CategoriserTiersModal from './CategoriserTiersModal'
-import { useAnnee } from '../../context/AnneeContext'
+import { useAnnee, useRelectureDesAnnees } from '../../context/AnneeContext'
 import { useAuth } from '../../context/AuthContext'
 import { retirerFichiers } from '../../lib/stockage'
 import { fichiersQuiPeuventPartir } from '../../lib/fichierEncoreDesigneLecture'
@@ -123,6 +123,13 @@ export default function PiecesTab({
   // une date), donc rien à unifier avec l'en-tête pour ce cas précis. Mutuellement exclusif avec
   // l'exercice sélectionné : cocher "Sans date" met de côté le filtre d'exercice, comme avant.
   const { annee: anneeFilter } = useAnnee()
+  // Une pièce déposée ou reçue peut porter la PREMIÈRE année du dossier : la page la relit avec elle (`useRelectureDesAnnees`).
+  // La relecture des pièces reste attendue par la fenêtre qui dépose, sous son verrou.
+  const relireLesAnnees = useRelectureDesAnnees()
+  const apresUnDepot = () => {
+    relireLesAnnees()
+    return load()
+  }
   // Le tri choisi d'un clic sur un en-tête (16/11/2026) : un état d'écran, remis à l'ordre d'origine au changement de dossier.
   const { tri, trierPar, choisirTri } = useTriDuTableau(dossierId)
   // Sert à mémoriser aussi la règle au niveau cabinet quand la catégorie est globale — une mutuelle
@@ -1519,7 +1526,7 @@ export default function PiecesTab({
           dossierId={dossierId}
           sousDossiers={sousDossiers}
           onClose={() => setAjoutOuvert(false)}
-          onImported={load}
+          onImported={apresUnDepot}
         />
       )}
 
@@ -1528,12 +1535,12 @@ export default function PiecesTab({
           dossierId={dossierId}
           sousDossiers={sousDossiers}
           onClose={() => setImportDossierOuvert(false)}
-          onImported={load}
+          onImported={apresUnDepot}
         />
       )}
 
       {factureElectroniqueOuverte && superPdpOpen && (
-        <SuperPdpModal espace="cabinet" dossierId={dossierId} onClose={() => setSuperPdpOpen(false)} onImported={load} />
+        <SuperPdpModal espace="cabinet" dossierId={dossierId} onClose={() => setSuperPdpOpen(false)} onImported={apresUnDepot} />
       )}
 
       {factureElectroniqueOuverte && plateformeOuverte && (
@@ -1543,7 +1550,7 @@ export default function PiecesTab({
           dossierSiret={dossierSiret}
           ventesParLesFactures={ventesParLesFactures}
           onClose={() => setPlateformeOuverte(false)}
-          onImported={load}
+          onImported={apresUnDepot}
         />
       )}
 

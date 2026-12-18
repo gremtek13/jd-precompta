@@ -57,6 +57,8 @@ const faux = vi.hoisted(() => ({
   // aussi être retenue.
   datesPieces: {} as Record<string, string[]>,
   retenuesAnnees: {} as Record<string, Promise<void>>,
+  // Les dates des à-nouveaux d'une balance reprise, par dossier (la sixième source des années).
+  datesANouveaux: {} as Record<string, string[]>,
   erreurAnnees: null as string | null,
   // Les ventes facturées de chaque dossier (étape VF8g), d'où la page tire aussi ses exercices : les factures (validées ou
   // non, sources ou non) et les encaissements (retirés ou non, d'une facture source ou non). Le faux client APPLIQUE les
@@ -237,6 +239,10 @@ vi.mock('../lib/supabase', () => ({
                 : { data: pieces, error: null, count: pieces.length }))
               .then(suite)
           }
+          if (table === 'a_nouveaux') {
+            const lignes = (faux.datesANouveaux[dossierId] ?? []).map((date, i) => ({ id: `an${i}`, date }))
+            return Promise.resolve({ data: lignes, error: null, count: lignes.length }).then(suite)
+          }
           if (table === 'conservations_des_dossiers') {
             faux.lecturesConservation++
             const identifiant = dossierId
@@ -305,14 +311,22 @@ vi.mock('./dossier/RevisionTab', () => ({
 }))
 // Les justificatifs reçoivent le SIRET du dossier : la fenêtre « Plateforme du client » en tire le SIREN sans lequel
 // elle ne sait pas à quel dossier une facture reçue est adressée (lib/receptionPlateforme.ts). Le double le montre.
-vi.mock('./dossier/PiecesTab', () => ({
-  default: ({ dossierSiret }: { dossierSiret?: string | null }) => (
-    <>
-      <p>Liste des justificatifs</p>
-      <p>Justificatifs — SIRET {dossierSiret ?? '(aucun)'}</p>
-    </>
-  ),
-}))
+// Le double porte le rappel d'un dépôt (`useRelectureDesAnnees`) : le vrai l'appelle après chaque pièce déposée ou reçue.
+vi.mock('./dossier/PiecesTab', async () => {
+  const { useRelectureDesAnnees } = await import('../context/AnneeContext')
+  return {
+    default: function DoubleJustificatifs({ dossierSiret }: { dossierSiret?: string | null }) {
+      const relireLesAnnees = useRelectureDesAnnees()
+      return (
+        <>
+          <p>Liste des justificatifs</p>
+          <p>Justificatifs — SIRET {dossierSiret ?? '(aucun)'}</p>
+          <button type="button" onClick={relireLesAnnees}>Déposer une pièce (double)</button>
+        </>
+      )
+    },
+  }
+})
 // Factures propose la mention de TVA d'une facture et refuse une ligne taxée selon le statut du dossier
 // (lib/statutTva.ts) : doublé pour montrer le statut et l'article qu'il REÇOIT.
 vi.mock('./dossier/FacturesTab', () => ({
@@ -711,6 +725,7 @@ beforeEach(() => {
   // mêmes : c'est ce qui permet de voir d'où vient l'exercice proposé.
   faux.datesPieces = { d1: ['2025-03-01', '2026-02-01'], d2: ['2023-05-01', '2024-06-01'] }
   faux.retenuesAnnees = {}
+  faux.datesANouveaux = {}
   faux.erreurAnnees = null
   faux.factures = {}
   faux.encaissements = {}
@@ -920,7 +935,7 @@ describe('Page d’un dossier — les exercices du sélecteur', () => {
   it('lus en partie, ils le disent : un exercice peut manquer au sélecteur', async () => {
     faux.erreurAnnees = 'refus simulé'
     await afficher('/dossiers/d1/checklist')
-    expect(screen.getByText(/Les dates des justificatifs, relevés, écritures, factures et encaissements n'ont pas pu être lues en entier \(lecture interrompue après 0 ligne : la base n’a pas rendu la suite de la liste, code inconnu\)/)).toBeTruthy()
+    expect(screen.getByText(/Les dates des justificatifs, relevés, écritures, à-nouveaux, factures et encaissements n'ont pas pu être lues en entier \(lecture interrompue après 0 ligne : la base n’a pas rendu la suite de la liste, code inconnu\)/)).toBeTruthy()
     expect(document.body.textContent).not.toContain('refus simulé')
   })
 
@@ -959,7 +974,7 @@ describe('Page d’un dossier — les exercices du sélecteur', () => {
     faux.encaissements = { d1: [encaissement({ id: 'e1', date_encaissement: '2024-01-10' })] }
     faux.refusVentes = { table, message: 'refus simulé des ventes' }
     await afficher('/dossiers/d1/pieces')
-    expect(screen.getByText(/Les dates des justificatifs, relevés, écritures, factures et encaissements n'ont pas pu être lues en entier \(lecture interrompue après 0 ligne : la base n’a pas rendu la suite de la liste, code inconnu\)/)).toBeTruthy()
+    expect(screen.getByText(/Les dates des justificatifs, relevés, écritures, à-nouveaux, factures et encaissements n'ont pas pu être lues en entier \(lecture interrompue après 0 ligne : la base n’a pas rendu la suite de la liste, code inconnu\)/)).toBeTruthy()
     expect(document.body.textContent).not.toContain('refus simulé des ventes')
     expect(screen.getByText(/un exercice absent de la liste n’est pas forcément vide/)).toBeTruthy()
   })
@@ -1013,6 +1028,50 @@ describe('Page d’un dossier — les exercices du sélecteur', () => {
     await act(async () => { fireEvent.click(within(arbre()).getByRole('link', { name: 'Justificatifs' })) })
     await waitFor(() => expect(exercices()).toEqual(['Toutes', '2026', '2025', '2024']))
     expect(within(screen.getByRole('tablist', { name: 'Exercice' })).getByRole('tab', { selected: true }).textContent).toBe('Toutes')
+  })
+
+  // APRÈS UN GESTE, SANS CHANGER D'ONGLET (18/12/2026) : un relevé importé, une pièce déposée, une balance reprise, une saisie de
+  // caisse peuvent créer la première année ; l'onglet appelle le rappel de la page (`useRelectureDesAnnees`), qui relit par la
+  // même lecture que le changement d'onglet.
+  it('un dossier neuf : la pièce déposée fait paraître le sélecteur sans changer d’onglet', async () => {
+    faux.datesPieces.d1 = []
+    await afficher('/dossiers/d1/pieces')
+    await screen.findByText('Liste des justificatifs')
+    expect(screen.queryByRole('tablist', { name: 'Exercice' })).toBeNull()
+
+    faux.datesPieces.d1 = ['2025-03-01', '2026-02-01']
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Déposer une pièce (double)' })) })
+    const exercice = await screen.findByRole('tablist', { name: 'Exercice' })
+    expect(exercices()).toEqual(['Toutes', '2026', '2025'])
+    expect(within(exercice).getByRole('tab', { selected: true }).textContent).toMatch(/^20\d\d$/)
+    expect(screen.getByText('Liste des justificatifs')).toBeTruthy()
+  })
+
+  it('deux gestes de suite : la relecture partie la première, revenue la dernière, n’écrit pas', async () => {
+    faux.datesPieces.d1 = []
+    await afficher('/dossiers/d1/pieces')
+    await screen.findByText('Liste des justificatifs')
+
+    // La première relecture part sur une seule année et reste en route ; la seconde part sur deux et revient.
+    const lente = retenue()
+    faux.datesPieces.d1 = ['2025-03-01']
+    faux.retenuesAnnees.d1 = lente.promesse
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Déposer une pièce (double)' })) })
+    faux.datesPieces.d1 = ['2025-03-01', '2026-02-01']
+    delete faux.retenuesAnnees.d1
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Déposer une pièce (double)' })) })
+    await waitFor(() => expect(exercices()).toEqual(['Toutes', '2026', '2025']))
+
+    await act(async () => { lente.relacher(); await lente.promesse })
+    expect(exercices()).toEqual(['Toutes', '2026', '2025'])
+  })
+
+  it('une balance reprise ouvre son exercice : les à-nouveaux comptent dans les années', async () => {
+    faux.datesPieces.d1 = ['2025-03-01']
+    faux.datesANouveaux.d1 = ['2026-01-01']
+    await afficher('/dossiers/d1/pieces')
+    await screen.findByRole('tablist', { name: 'Exercice' })
+    expect(exercices()).toEqual(['Toutes', '2026', '2025'])
   })
 
   it('lus en entier, ils se taisent', async () => {

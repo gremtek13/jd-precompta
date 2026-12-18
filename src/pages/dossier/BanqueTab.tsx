@@ -31,7 +31,7 @@ import type {
 import { paiementsDesPieces, piecesPayees } from '../../lib/rattachement'
 import { partsEncaissees } from '../../lib/encaissementsFactures'
 import { nomDeLaPiece, piecesPayeesEnTrop, refusReglementGroupe, refusSecondPaiement, rejetAccepte, type PartReglement } from '../../lib/reglementGroupe'
-import { useAnnee } from '../../context/AnneeContext'
+import { useAnnee, useRelectureDesAnnees } from '../../context/AnneeContext'
 import { useExercicesValides } from '../../context/ExercicesValidesContext'
 import { dateFigee, estFigee } from '../../lib/validationExercice'
 import { avisDuChangementDExercice, exercicesDesEcheances } from '../../lib/gestesDesEcheances'
@@ -347,6 +347,12 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   // Exercice partagé avec Pièces/Écritures/Statistiques/Clôture, sélectionné dans l'en-tête du
   // dossier (voir AnneeContext) — pas de sélecteur local ici.
   const { annee: anneeFilter } = useAnnee()
+  // Un relevé importé peut porter la PREMIÈRE année du dossier : la page la relit avec lui (`useRelectureDesAnnees`).
+  const relireLesAnnees = useRelectureDesAnnees()
+  const apresLImport = () => {
+    relireLesAnnees()
+    return load()
+  }
   // CE QU'UN EXERCICE VALIDÉ A FIGÉ (lib/validationExercice.ts) : un mouvement daté au plus tard à la frontière ne
   // s'importe, ne se rapproche, ne se classe et ne se modifie plus — la base le refuse (`garder_mouvement_valide`).
   // Les imports l'écartent et le comptent, la fiche ne propose plus rien, et les points qui réclameraient un geste
@@ -2296,12 +2302,12 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         lectureEnCours={loading}
         frontiere={frontiere}
         lectureDesComptes={lectureDesComptesDuReleve}
-        onImported={load}
+        onImported={apresLImport}
       /> : <AvisDuModuleFerme quoi="La connexion bancaire, qui importe le relevé depuis la banque," module="connexion_bancaire" cadre="dossier" />}
 
       <ImportCsv
         dossierId={dossierId}
-        onImported={load}
+        onImported={apresLImport}
         regles={regles}
         lignesExistantes={lignes}
         lectureIncomplete={lignesIncompletes ?? referencesIncompletes}

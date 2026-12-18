@@ -4,7 +4,12 @@ import type { ValeurAnnee } from '../components/AnneeTabs'
 interface AnneeContextValue {
   annee: ValeurAnnee
   setAnnee: (v: ValeurAnnee) => void
+  // Relit les années du dossier (DossierDetail, `lireLesAnnees`) : voir `useRelectureDesAnnees`.
+  relireLesAnnees: () => void
 }
+
+// Hors de DossierDetail (un onglet rendu seul par son test), rien à relire.
+const SANS_RELECTURE = () => {}
 
 const AnneeContext = createContext<AnneeContextValue | null>(null)
 
@@ -20,11 +25,13 @@ const AnneeContext = createContext<AnneeContextValue | null>(null)
 // encore — et y restait quand DossierDetail, relisant ses années, en trouvait une (un premier relevé importé, une première pièce
 // déposée) : Révision et Bilan demandaient de choisir un exercice que l'en-tête ne montrait pas. Tant que personne n'a choisi,
 // une sélection partie de « toutes » suit le défaut que DossierDetail recalcule ; un défaut d'abord numérique ne bouge plus.
-export function AnneeProvider({ defaut, children }: { defaut: ValeurAnnee; children: ReactNode }) {
+export function AnneeProvider({ defaut, relire = SANS_RELECTURE, children }: {
+  defaut: ValeurAnnee; relire?: () => void; children: ReactNode
+}) {
   const [etat, setEtat] = useState<{ annee: ValeurAnnee; choisie: boolean }>({ annee: defaut, choisie: false })
   const annee = !etat.choisie && etat.annee === 'toutes' ? defaut : etat.annee
   const setAnnee = useCallback((v: ValeurAnnee) => setEtat({ annee: v, choisie: true }), [])
-  return <AnneeContext.Provider value={{ annee, setAnnee }}>{children}</AnneeContext.Provider>
+  return <AnneeContext.Provider value={{ annee, setAnnee, relireLesAnnees: relire }}>{children}</AnneeContext.Provider>
 }
 
 export function useAnnee(): AnneeContextValue {
@@ -37,4 +44,13 @@ export function useAnnee(): AnneeContextValue {
 // voient (lib/pointsDeLaChecklist.ts, `exercice`) ; rendue seule (ses tests, la révision), elle ne choisit rien.
 export function useAnneeSiPresente(): AnneeContextValue | null {
   return useContext(AnneeContext)
+}
+
+// LES ANNÉES RELUES APRÈS UN GESTE QUI PEUT EN CRÉER UNE (18/12/2026). DossierDetail relit les années du dossier à chaque changement
+// d'onglet ; un geste qui peut créer la PREMIÈRE année sans en changer — un relevé importé (Banque), une pièce déposée
+// (Justificatifs), une balance reprise, une saisie de caisse — laissait l'en-tête sans sélecteur jusqu'à l'onglet suivant. Le geste
+// appelle ce rappel après sa propre relecture, sous son verrou : c'est la page qui relit, par sa seule lecture (`lireLesAnnees`,
+// sous `useDerniereLecture` : la dernière partie écrit seule, le démontage la périme) ; un seul mécanisme, le même que l'onglet.
+export function useRelectureDesAnnees(): () => void {
+  return useContext(AnneeContext)?.relireLesAnnees ?? SANS_RELECTURE
 }

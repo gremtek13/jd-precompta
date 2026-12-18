@@ -319,7 +319,7 @@ function PageDuDossier() {
   const commencerLaLectureDesAnnees = useDerniereLecture()
   const lireLesAnnees = useCallback(async (dossierId: string) => {
     const courante = commencerLaLectureDesAnnees()
-    const [pcs, lgs, ecr, fct, enc] = await Promise.all([
+    const [pcs, lgs, ecr, fct, enc, anx] = await Promise.all([
       // Lues par tranches : tronquées, elles ne perdent pas des lignes visibles — elles font
       // disparaître un EXERCICE du sélecteur, et tout ce que le cabinet regarde ensuite est filtré
       // par lui (voir lib/lectureComplete.ts). Ce commentaire le disait depuis le début pendant que
@@ -350,6 +350,12 @@ function PageDuDossier() {
         supabase.from('encaissements_factures').select('date_encaissement, factures_emises!inner(source_de_la_vente)', { count: 'exact' })
           .eq('dossier_id', dossierId).eq('factures_emises.source_de_la_vente', true).is('retire_le', null).order('id').range(debut, fin),
       ),
+      // LES À-NOUVEAUX (18/12/2026) : une balance reprise ouvre son exercice au 1er janvier, avant toute pièce, tout relevé et toute
+      // écriture — sans eux, un dossier neuf repris d'un autre logiciel n'avait aucun exercice à choisir dans l'en-tête.
+      lireTout<{ date: string }>((debut, fin) =>
+        supabase.from('a_nouveaux').select('date', { count: 'exact' })
+          .eq('dossier_id', dossierId).order('id').range(debut, fin),
+      ),
     ])
     if (!courante()) return
     const annees = new Set<number>()
@@ -361,17 +367,23 @@ function PageDuDossier() {
       if (f.date_prestation) annees.add(anneeDe(f.date_prestation))
     }
     for (const e of enc.lignes) annees.add(anneeDe(e.date_encaissement))
+    for (const a of anx.lignes) annees.add(anneeDe(a.date))
     setAnnees({
       id: dossierId,
       liste: [...annees].sort((a, b) => b - a),
       // Lues en partie, le motif d'aujourd'hui, de la première qui a manqué : rien ne s'affirme.
-      motif: [pcs, lgs, ecr, fct, enc].find((l) => !l.complete)?.motif ?? null,
+      motif: [pcs, lgs, ecr, fct, enc, anx].find((l) => !l.complete)?.motif ?? null,
     })
   }, [commencerLaLectureDesAnnees])
   useEffect(() => {
     if (!id) return
     void lireLesAnnees(id)
   }, [id, tab, lireLesAnnees])
+  // Le rappel des onglets (`useRelectureDesAnnees`) : un geste qui peut créer une première année sans changer d'onglet — un relevé
+  // importé, une pièce déposée, une balance reprise, une saisie de caisse — relit les années par la même lecture.
+  const relireLesAnneesDuDossier = useCallback(() => {
+    if (id) void lireLesAnnees(id)
+  }, [id, lireLesAnnees])
 
   if (!id) return null
 
@@ -543,11 +555,11 @@ function PageDuDossier() {
         </>
       ) : (
         <ExercicesValidesProvider exercices={exercicesValides ?? []} relire={relireExercicesValides}>
-          <AnneeProvider key={id} defaut={calculerAnneeParDefaut(anneesDisponibles)}>
+          <AnneeProvider key={id} defaut={calculerAnneeParDefaut(anneesDisponibles)} relire={relireLesAnneesDuDossier}>
             {cockpit}
             <DossierParcours tab={tab} onChange={allerA} mode={modeLu} />
             <BandeauLecturePartielle
-              quoi="Les dates des justificatifs, relevés, écritures, factures et encaissements"
+              quoi="Les dates des justificatifs, relevés, écritures, à-nouveaux, factures et encaissements"
               motif={motifAnnees}
               consequence={
                 'Le sélecteur d’exercice de l’en-tête peut donc omettre une année — un exercice absent de ' +
