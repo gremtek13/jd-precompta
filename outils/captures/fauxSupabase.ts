@@ -2618,6 +2618,7 @@ function regimeDuBanc(table: string): Ligne[] | null {
     return [...base, {
       id: 'cb-d1-2024-2025', dossier_id: 'd1', compte_bancaire_id: 'cb-d1-1', source_fichier: 'releves-2024-2025.csv', solde_initial: 3000,
       solde_final: 165000, somme_mouvements: 162000, ecart: 0, coherent: true, periode_debut: '2024-01-01', periode_fin: '2025-12-31',
+      convention_du_solde: 'matin',
       created_at: MAINTENANT,
     }]
   }
