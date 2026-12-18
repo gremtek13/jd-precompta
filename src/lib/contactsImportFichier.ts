@@ -120,7 +120,7 @@ export function decoderLeFichier(octets: Uint8Array, espace: EspaceVentes): Fich
     } catch {
       return {
         refus: (espace === 'client'
-          ? `Ce fichier s’annonce en ${marque.nom}, mais son contenu n’en est pas : il ne se lit pas sans erreur. `
+          ? `Ce fichier s’annonce en ${NOM_SIMPLE_DE_L_ENCODAGE[marque.encodage]}, mais son contenu n’en est pas : il ne se lit pas sans erreur. `
           : `Ce fichier s’annonce en ${marque.nom} par sa marque d’ordre, mais ses octets n’en sont pas : il ne se lit pas sans erreur. `)
           + reenregistrer(espace),
       }
@@ -138,7 +138,9 @@ export function decoderLeFichier(octets: Uint8Array, espace: EspaceVentes): Fich
   const nul = texte.indexOf('\u0000')
   if (nul >= 0) {
     return {
-      refus: `Ce fichier porte un caractère nul (U+0000) à la ligne ${ligneDeLaPosition(texte, nul)} : il a sans doute été enregistré `
+      // Au praticien, ni « nul » ni « U+0000 » (IMPCLI-MOTS-Q1 (A) ; relecture adverse du 18/12/2026) : « un caractère illisible ».
+      refus: `Ce fichier porte ${espace === 'client' ? 'un caractère illisible' : 'un caractère nul (U+0000)'} à la ligne `
+        + `${ligneDeLaPosition(texte, nul)} : il a sans doute été enregistré `
         + (espace === 'client' ? 'en UTF-16' : 'en UTF-16 sans marque d’ordre')
         + `, ou ce n’est pas un fichier texte. ${reenregistrer(espace)}`,
     }

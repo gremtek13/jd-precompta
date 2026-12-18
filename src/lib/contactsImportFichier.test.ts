@@ -78,7 +78,7 @@ describe('l’encodage', () => {
     expect(r).toEqual({ refus: expect.stringMatching(/^Ce fichier s’annonce en UTF-8 par sa marque d’ordre, mais ses octets n’en sont pas/) })
     // Un nombre impair d'octets après la marque d'UTF-16.
     const impair = decoderLeFichier(new Uint8Array([0xff, 0xfe, 0x41, 0x00, 0x42]), 'client')
-    expect(impair).toEqual({ refus: expect.stringMatching(/^Ce fichier s’annonce en UTF-16 \(petit-boutiste\).*Enregistre-le de nouveau en CSV UTF-8/) })
+    expect(impair).toEqual({ refus: expect.stringMatching(/^Ce fichier s’annonce en UTF-16,.*Enregistre-le de nouveau en CSV UTF-8/) })
   })
 
   it('UTF-16 sans marque : ses caractères nuls refusent le fichier, en français, avec la cause probable et la ligne', () => {
@@ -91,7 +91,7 @@ describe('l’encodage', () => {
 
   it('un caractère nul plus loin : sa ligne physique (CRLF, LF et CR seul comptent une fois chacun)', () => {
     const r = decoderLeFichier(utf8('a\r\nb\nc\rd\u0000'), 'client') as { refus: string }
-    expect(r.refus).toMatch(/^Ce fichier porte un caractère nul \(U\+0000\) à la ligne 4 : .*Enregistre-le de nouveau en CSV UTF-8 depuis ton tableur/)
+    expect(r.refus).toMatch(/^Ce fichier porte un caractère illisible à la ligne 4 : .*Enregistre-le de nouveau en CSV UTF-8 depuis ton tableur/)
   })
 
   it('un caractère nul derrière une marque d’UTF-16 se refuse aussi', () => {
@@ -419,10 +419,13 @@ describe('l’encodage dit dans chaque espace (IMPCLI-MOTS-Q1 (A))', () => {
 
   it('les refus d’encodage du praticien disent « contenu » et ne nomment ni « marque d’ordre » ni « octets » ; ceux du cabinet restent', () => {
     const impair = (decoderLeFichier(new Uint8Array([0xff, 0xfe, 0x41, 0x00, 0x42]), 'client') as { refus: string }).refus
-    expect(impair).toMatch(/^Ce fichier s’annonce en UTF-16 \(petit-boutiste\), mais son contenu n’en est pas/)
+    expect(impair).toMatch(/^Ce fichier s’annonce en UTF-16, mais son contenu n’en est pas/)
     const nul = (decoderLeFichier(utf16('Nom\nA', 'le'), 'client') as { refus: string }).refus
     expect(nul).toMatch(/enregistré en UTF-16, ou ce n’est pas un fichier texte/)
-    for (const t of [impair, nul]) expect(t).not.toMatch(/octets|marque d’ordre/)
+    // Relecture adverse du 18/12/2026 : « petit-boutiste » et « U+0000 » restaient au praticien.
+    const gros = (decoderLeFichier(new Uint8Array([0xfe, 0xff, 0x00]), 'client') as { refus: string }).refus
+    for (const t of [impair, nul, gros]) expect(t).not.toMatch(/octets|marque d’ordre|boutiste|U\+0000/)
+    expect((decoderLeFichier(new Uint8Array([0xff, 0xfe, 0x41, 0x00, 0x42]), 'cabinet') as { refus: string }).refus).toContain('petit-boutiste')
     const cabinet = (decoderLeFichier(utf16('Nom\nA', 'le'), 'cabinet') as { refus: string }).refus
     expect(cabinet).toContain('sans marque d’ordre')
   })
