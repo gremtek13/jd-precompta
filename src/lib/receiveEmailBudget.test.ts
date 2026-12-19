@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest'
 // le mur soit celui d'extract-piece, et que les bornes soient BRANCHÉES (le signal de l'appel, la minuterie, l'échéance déduite
 // de l'entrée dans le gestionnaire). Ce qu'elles font se joue en HTTP (contratsFonctions.ts, les scénarios du budget ; les
 // défauts plantés d'edgeFunctionsHttp.test.ts). Ce qu'il ne peut pas garder : la valeur réelle du mur chez Supabase, et que
-// le SDK de Resend déployé honore le signal de sa demande (`npm:resend@6`, 6.50 lu le 19/12/2026 : il le passe à son `fetch`).
+// le SDK de Resend déployé honore le signal de sa demande (`npm:resend@6.50.0`, épinglé, lu le 19/12/2026 : il le passe à son `fetch`).
 
 const RECEPTION = readFileSync(new URL('../../supabase/functions/receive-email/index.ts', import.meta.url), 'utf8')
 const EXTRACTION = readFileSync(new URL('../../supabase/functions/extract-piece/index.ts', import.meta.url), 'utf8')

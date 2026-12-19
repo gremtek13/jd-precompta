@@ -11,6 +11,8 @@ import {
   LECTURES_ILLISIBLES, LECTURE_DU_DOSSIER_TOMBEE, RECEPTION_AU_BUDGET, LECTURE_ABANDONNEE, LECTURE_TROP_TARD, PRISE_NON_ACHEVEE, PRISE_ACHEVEE,
   ETAT_DE_LA_RESERVATION_ILLISIBLE, type ContratFonction, type Contexte,
   PIECE_JOINTE_AU_FLUX, PIECE_JOINTE_ANNONCEE, PIECE_JOINTE_AU_POIDS_MENTEUR, PIECE_JOINTE_A_LA_BORNE, RESEND_SANS_REPONSE,
+  PASSAGER_PUIS_REJEU, RESEND_404, PASSAGER_A_LA_DERNIERE_TENTATIVE, PASSAGER_SANS_INSTANT, PASSAGER_AVANT_LA_DERNIERE,
+  STOCKAGE_PASSAGER, RESERVATION_ILLISIBLE, PIECE_JOINTE_AU_FLUX_COUPE,
   LECTURE_RENDUE_DEMESUREE,
   BCE_MUETTE, BCE_TROP_VOLUMINEUSE, BCE_COUPEE, DATE_IMPOSSIBLE_POUR_LA_BCE, COURS_REFUSE_PAR_LA_BASE, RATTACHEMENT_EN_ANGLAIS,
   RATTACHEMENT_DE_LA_LECTURE_EN_ANGLAIS, TEXTRACT_EN_ANGLAIS, MODELE_QUI_CITE_LE_DOCUMENT, RETRAIT_DE_S3_REFUSE,
@@ -1477,53 +1479,53 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   {
     slug: 'receive-email', quoi: 'la pièce jointe que Resend ne rend pas, sans trace',
     remplacements: [[
-      '        console.error(`Récupération pièce jointe échouée: ${fichier.id} (${genreDeLErreur(attachError)})`)\n'
-      + '        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", null)\n',
-      '        console.error(`Récupération pièce jointe échouée: ${fichier.id} (${genreDeLErreur(attachError)})`)\n',
+      '        if (attachError && !echecPassagerDeResend(attachError)) await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", null)\n'
+      + '        else await echecPassager(fichier.id, null)\n',
+      '        if (!(attachError && !echecPassagerDeResend(attachError))) await echecPassager(fichier.id, null)\n',
     ]],
     scenario: 'Resend ne rend pas la pièce jointe : un dépôt échoué au poids inconnu, consigné, et la suivante se dépose',
   },
   {
     slug: 'receive-email', quoi: 'le téléchargement raté, sans trace',
     remplacements: [[
-      '        console.error("Téléchargement pièce jointe échoué:", fichier.id, telecharge.statut)\n'
-      + '        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", null)\n',
-      '        console.error("Téléchargement pièce jointe échoué:", fichier.id, telecharge.statut)\n',
+      '        if (statutPassager(telecharge.statut)) await echecPassager(fichier.id, null)\n'
+      + '        else await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", null)\n',
+      '        if (statutPassager(telecharge.statut)) await echecPassager(fichier.id, null)\n',
     ]],
     scenario: 'le téléchargement de la pièce jointe échoue : un dépôt échoué au poids inconnu, consigné, rien au stockage',
   },
   {
-    slug: 'receive-email', quoi: 'la recherche de doublon tombée, sans trace',
+    slug: 'receive-email', quoi: 'la recherche de doublon tombée, la pièce jointe déposée à l’aveugle',
     remplacements: [[
-      '(${genreDeLErreur(erreurDoublon)})`)\n        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", octets)\n',
+      '(${genreDeLErreur(erreurDoublon)})`)\n        // Une lecture que la base n\'a pas faite : la base momentanément en erreur, un échec passager.\n        await echecPassager(fichier.id, octets)\n        continue\n',
       '(${genreDeLErreur(erreurDoublon)})`)\n',
     ]],
-    scenario: 'la détection de doublon tombe : la pièce jointe n’est pas déposée à l’aveugle, et le dépôt échoué se consigne avec son poids',
+    scenario: 'la détection de doublon tombe : la pièce jointe n’est pas déposée à l’aveugle, un échec passager — rien de consigné, 503',
   },
   {
     slug: 'receive-email', quoi: 'le stockage refusé, sans trace',
     remplacements: [[
-      '        console.error(`Upload storage échoué: ${fichier.id} (${genreDeLErreur(uploadError)})`)\n'
-      + '        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", octets)\n',
-      '        console.error(`Upload storage échoué: ${fichier.id} (${genreDeLErreur(uploadError)})`)\n',
+      '        if (echecPassagerDuStockage(uploadError)) await echecPassager(fichier.id, octets)\n'
+      + '        else await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", octets)\n',
+      '        if (echecPassagerDuStockage(uploadError)) await echecPassager(fichier.id, octets)\n',
     ]],
     scenario: 'le stockage refuse le dépôt : le dépôt échoué se consigne avec le poids lu, rien d’inséré',
   },
   {
     slug: 'receive-email', quoi: 'l’insertion refusée, sans trace',
     remplacements: [[
-      '        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", octets)\n        continue\n      }\n      fichierSansLigne = false\n',
+      '        else await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", octets)\n        continue\n      }\n      fichierSansLigne = false\n',
       '        continue\n      }\n      fichierSansLigne = false\n',
     ]],
     scenario: 'l’insertion de la pièce tombe : le fichier déposé est retiré du stockage, et le dépôt échoué se consigne avec son poids',
   },
   {
-    slug: 'receive-email', quoi: 'l’exception, sans trace',
+    slug: 'receive-email', quoi: 'l’exception consignée en dépôt échoué, 200 — Resend ne rejoue plus (la régression du 19/12/2026)',
     remplacements: [[
-      '      }\n      await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", octets)\n    }\n  }\n',
-      '      }\n    }\n  }\n',
+      '      await echecPassager(fichier.id, octets)\n    }\n  }\n',
+      '      await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", octets)\n    }\n  }\n',
     ]],
-    scenario: 'une exception après la lecture (l’insertion lève) : le dépôt échoué se consigne avec le poids lu',
+    scenario: 'une exception après la lecture (l’insertion lève) : un échec passager, le fichier laissé compté, rien de consigné — 503',
   },
   {
     slug: 'receive-email', quoi: 'le doublon consigné comme un dépôt échoué',
@@ -1537,16 +1539,16 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   {
     slug: 'receive-email', quoi: 'un poids inventé pour un dépôt échoué avant toute lecture',
     remplacements: [[
-      'telecharge.statut)\n        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", null)',
-      'telecharge.statut)\n        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", 1)',
+      'await echecPassager(fichier.id, null)\n        else await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", null)\n        continue\n      }\n      // LA BORNE',
+      'await echecPassager(fichier.id, null)\n        else await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", 1)\n        continue\n      }\n      // LA BORNE',
     ]],
     scenario: 'le téléchargement de la pièce jointe échoue : un dépôt échoué au poids inconnu, consigné, rien au stockage',
   },
   {
     slug: 'receive-email', quoi: 'le poids lu jeté (un dépôt échoué consigné au poids inconnu)',
     remplacements: [[
-      'uploadError)})`)\n        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", octets)',
-      'uploadError)})`)\n        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", null)',
+      'await echecPassager(fichier.id, octets)\n        else await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", octets)\n        continue\n      }\n      // Le fichier est au stockage',
+      'await echecPassager(fichier.id, octets)\n        else await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", null)\n        continue\n      }\n      // Le fichier est au stockage',
     ]],
     scenario: 'le stockage refuse le dépôt : le dépôt échoué se consigne avec le poids lu, rien d’inséré',
   },
@@ -1567,7 +1569,7 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   {
     slug: 'receive-email', quoi: 'le fichier retiré sur toute erreur, coupure comprise',
     remplacements: [['        if (refusRenduParLaBase(insertError)) {\n', '        if (insertError) {\n']],
-    scenario: 'l’insertion sans réponse de la base (une coupure, un code vide) : le fichier n’est pas retiré, il se compte, et la pièce jointe se consigne',
+    scenario: 'l’insertion sans réponse de la base (une coupure, un code vide) : le fichier n’est pas retiré, il se compte, un échec passager — 503',
   },
   {
     slug: 'receive-email', quoi: 'le fichier laissé sans réponse de la base, non compté',
@@ -1575,7 +1577,7 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
       '          console.error(`[receive-email] 1 fichier laissé dans le stockage, l\'insertion sans réponse de la base (la pièce peut-être écrite) : pièce jointe ${fichier.id}`)\n',
       '',
     ]],
-    scenario: 'l’insertion sans réponse de la base (une coupure, un code vide) : le fichier n’est pas retiré, il se compte, et la pièce jointe se consigne',
+    scenario: 'l’insertion sans réponse de la base (une coupure, un code vide) : le fichier n’est pas retiré, il se compte, un échec passager — 503',
   },
   {
     slug: 'receive-email', quoi: 'le retrait supposé fait, sans lire ce que le stockage rend',
@@ -1583,17 +1585,17 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
     scenario: 'l’insertion refusée, et le stockage qui ne retire rien (une liste vide, sans erreur) : le fichier se compte',
   },
   {
-    slug: 'receive-email', quoi: 'la pièce jointe d’une insertion sans réponse non consignée',
+    slug: 'receive-email', quoi: 'l’insertion sans réponse consignée en dépôt échoué, 200 — Resend ne rejoue plus',
     remplacements: [[
-      '        fichierSansLigne = false\n        // La pièce jointe se consigne en dépôt échoué dans les deux cas',
-      '        fichierSansLigne = false\n        if (!refusRenduParLaBase(insertError)) continue\n        // La pièce jointe se consigne en dépôt échoué dans les deux cas',
+      '        if (!refusRenduParLaBase(insertError) || refusPassagerDeLaBase(insertError)) await echecPassager(fichier.id, octets)\n',
+      '        if (refusPassagerDeLaBase(insertError)) await echecPassager(fichier.id, octets)\n',
     ]],
-    scenario: 'l’insertion sans réponse de la base (une coupure, un code vide) : le fichier n’est pas retiré, il se compte, et la pièce jointe se consigne',
+    scenario: 'l’insertion sans réponse de la base (une coupure, un code vide) : le fichier n’est pas retiré, il se compte, un échec passager — 503',
   },
   {
     slug: 'receive-email', quoi: 'le fichier d’une insertion interrompue, non compté',
     remplacements: [['      if (fichierSansLigne) {\n', '      if (false) {\n']],
-    scenario: 'une exception après la lecture (l’insertion lève) : le dépôt échoué se consigne avec le poids lu',
+    scenario: 'une exception après la lecture (l’insertion lève) : un échec passager, le fichier laissé compté, rien de consigné — 503',
   },
   {
     slug: 'receive-email', quoi: 'le refus de la trace qui lève et arrête la boucle',
@@ -1831,8 +1833,65 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   },
   {
     slug: 'receive-email', quoi: 'la réception laissée au rejeu par le budget rend 200 — Resend ne rejoue plus',
-    remplacements: [['  if (nbLaisseesAuRejeu > 0 || nbPrisesNonAchevees > 0) {\n', '  if (nbPrisesNonAchevees > 0) {\n']],
+    remplacements: [['  if (nbLaisseesAuRejeu > 0 || nbPrisesNonAchevees > 0 || echecsPassagers.size > 0) {\n', '  if (nbPrisesNonAchevees > 0 || echecsPassagers.size > 0) {\n']],
     scenario: RECEPTION_AU_BUDGET,
+  },
+  // L'ÉCHEC PASSAGER ET L'ÉCHEC DÉFINITIF (relecture adverse du 19/12/2026) : la régression du matin rejouée (tout échec de Resend
+  // consigné, 200) ; l'inverse (un 404 rejoué sans fin) ; l'échec passager qui achève sa réservation, ou qui rend 200 ; le flux
+  // coupé, le stockage muet et la réservation muette consignés ; la dernière tentative jamais reconnue, avancée, ou un évènement
+  // sans instant tenu pour la première.
+  {
+    slug: 'receive-email', quoi: 'tout échec de Resend consigné en dépôt échoué, 200 — la régression du 19/12/2026',
+    remplacements: [['        if (attachError && !echecPassagerDeResend(attachError)) await noterLaPieceJointeEcartee(', '        if (true) await noterLaPieceJointeEcartee(']],
+    scenario: RESEND_SANS_REPONSE,
+  },
+  {
+    slug: 'receive-email', quoi: 'tout échec de Resend tenu pour passager — un 404 rejoué sans fin',
+    remplacements: [['  if (typeof statusCode === "number" && Number.isInteger(statusCode)) return statutPassager(statusCode)\n', '  if (typeof statusCode === "number" && Number.isInteger(statusCode)) return true\n']],
+    scenario: RESEND_404,
+  },
+  {
+    slug: 'receive-email', quoi: 'l’échec passager achève sa réservation — le rejeu le saute, la pièce jointe perdue sans trace',
+    remplacements: [['    if (!depotsEchoues.has(pieceJointe) && !echecsPassagers.has(pieceJointe)) await acheverLaPieceJointe(', '    if (!depotsEchoues.has(pieceJointe)) await acheverLaPieceJointe(']],
+    scenario: PASSAGER_PUIS_REJEU,
+  },
+  {
+    slug: 'receive-email', quoi: 'l’échec passager rend 200 — Resend ne rejoue plus',
+    remplacements: [['  if (nbLaisseesAuRejeu > 0 || nbPrisesNonAchevees > 0 || echecsPassagers.size > 0) {\n', '  if (nbLaisseesAuRejeu > 0 || nbPrisesNonAchevees > 0) {\n']],
+    scenario: PASSAGER_PUIS_REJEU,
+  },
+  {
+    slug: 'receive-email', quoi: 'le flux coupé consigné en dépôt échoué, 200',
+    remplacements: [['      await echecPassager(fichier.id, octets)\n    }\n  }\n', '      await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", octets)\n    }\n  }\n']],
+    scenario: PIECE_JOINTE_AU_FLUX_COUPE,
+  },
+  {
+    slug: 'receive-email', quoi: 'le stockage muet consigné en dépôt échoué, 200',
+    remplacements: [['        if (echecPassagerDuStockage(uploadError)) await echecPassager(fichier.id, octets)\n', '        if (false) await echecPassager(fichier.id, octets)\n']],
+    scenario: STOCKAGE_PASSAGER,
+  },
+  {
+    slug: 'receive-email', quoi: 'la réservation muette consignée en dépôt échoué, 200',
+    remplacements: [[
+      '        await echecPassager(fichier.id, null)\n        continue\n      }\n      if (reservee.etat === "prise") {',
+      '        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", null)\n        continue\n      }\n      if (reservee.etat === "prise") {',
+    ]],
+    scenario: RESERVATION_ILLISIBLE,
+  },
+  {
+    slug: 'receive-email', quoi: 'la dernière tentative jamais reconnue — l’échec passager jamais consigné, la pièce jointe perdue après la huitième',
+    remplacements: [['  const derniere = derniereTentative(event.created_at, Date.now())\n', '  const derniere = false\n']],
+    scenario: PASSAGER_A_LA_DERNIERE_TENTATIVE,
+  },
+  {
+    slug: 'receive-email', quoi: 'la dernière tentative avancée à vingt heures — la septième tentative consignée trop tôt',
+    remplacements: [['const DERNIERE_TENTATIVE_APRES_MS = 79_200_000\n', 'const DERNIERE_TENTATIVE_APRES_MS = 72_000_000\n']],
+    scenario: PASSAGER_AVANT_LA_DERNIERE,
+  },
+  {
+    slug: 'receive-email', quoi: 'un évènement sans instant tenu pour une première tentative',
+    remplacements: [['  if (typeof creeLe !== "string" || !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}/.test(creeLe)) return true\n', '  if (typeof creeLe !== "string" || !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}/.test(creeLe)) return false\n']],
+    scenario: PASSAGER_SANS_INSTANT,
   },
   {
     slug: 'receive-email', quoi: 'la lecture sans échéance (l’appel à extract-piece sans signal)',
