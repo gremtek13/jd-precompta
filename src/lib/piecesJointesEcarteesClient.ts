@@ -130,6 +130,10 @@ export const SI_LA_LECTURE_MANQUE =
  * adresse devinée : `adresse` est nulle tant que la lecture n'est pas revenue, quand elle a échoué ou que le dossier n'a
  * pas de code.
  */
+/** Le remède d'une photo d'iPhone en HEIC, dit au client dès qu'un format est refusé (voir `PHOTO_HEIC_AU_CABINET`). */
+export const PHOTO_HEIC_AU_CLIENT = 'Une photo d’iPhone peut être au format HEIC, même nommée « .jpg » : enregistre-la en JPEG avant de la renvoyer '
+  + '(sur l’iPhone, Réglages › Appareil photo › Formats › « Le plus compatible »).'
+
 export function ouRenvoyer(adresse: string | null): string {
   return `dans « Déposer des fichiers », ci-dessus, ou par e-mail, à ${adresse ?? 'la même adresse'}`
 }
@@ -182,6 +186,9 @@ export function ceQueTuPeuxFaire(toutes: readonly Pick<PieceJointeEcarteeDuClien
       + 'Un bordereau ne se photographie pas : enregistre-le en PDF depuis ton logiciel de télétransmission.')
   }
   if (formats > 0) {
+    // Une photo d'iPhone (19/12/2026) : en HEIC, même nommée « .jpg », receive-email l'écarte à ses octets sous `format` ; le
+    // client croit avoir envoyé un JPEG. La base ne garde que la raison : « peut », dès qu'un format est refusé.
+    phrases.push(PHOTO_HEIC_AU_CLIENT)
     phrases.push('Une pièce jointe qui n’était pas une pièce — une signature électronique, une invitation… — n’a pas à être renvoyée.')
   }
   if (lignes.length === 1) phrases.push('Cette liste ne sait pas si tu l’as renvoyée depuis : si c’est fait, tu n’as rien à faire.')

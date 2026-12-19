@@ -49,6 +49,11 @@ const DEBUTS: number[][] = [
   [], [0x25, 0x50, 0x44, 0x46], [0x25, 0x50, 0x44], [0xff, 0xd8, 0xff], [0xff, 0xd8], [0x89, 0x50, 0x4e, 0x47],
   [0x89, 0x50, 0x4e, 0x48], [0x47, 0x49, 0x46, 0x38], [0x49, 0x49, 0x2a, 0], [0x3c, 0x73, 0x76, 0x67],
   [0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50], [0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70],
+  // Une photo HEIC d'iPhone (19/12/2026) : chaque marque HEVC de la boîte « ftyp », et deux marques ISO qui n'en sont pas
+  // (`mif1`, `avif`) — sous « a.jpg » ou « a.png », les premières ne se prennent pas, les secondes gardent leur extension.
+  ...['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'hevm', 'hevs', 'mif1', 'avif', 'HEIC']
+    .map((marque) => [0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, ...[...marque].map((c) => c.charCodeAt(0))]),
+  [0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69],
 ]
 
 const lire = (m: Copie) => [m.TAILLE_MAX_PIECE, ...NOMS.flatMap((nom) => DEBUTS.map((d) => m.typeDUnePiece(nom, new Uint8Array(d))))]
@@ -135,6 +140,13 @@ describe('la copie du bloc bornesDesPieces dans receive-email', () => {
     const borne = copie.replace('export const TAILLE_MAX_PIECE = 20 * 1024 * 1024', 'export const TAILLE_MAX_PIECE = 25 * 1024 * 1024')
     expect(borne).not.toBe(copie)
     expect(lire(executerModule<Copie>(borne))).not.toEqual(lire(module))
+    // Une marque HEVC oubliée, ou la règle des octets retirée : la photo HEIC sous « .jpg » entrerait de nouveau par e-mail.
+    const marque = copie.replace("'hevm', 'hevs'])", "'hevm'])")
+    expect(marque).not.toBe(copie)
+    expect(lire(executerModule<Copie>(marque))).not.toEqual(lire(module))
+    const sansOctets = copie.replace("  if ((parExtension === 'image/jpeg' || parExtension === 'image/png') && marqueHeic(debut)) return null\n", '')
+    expect(sansOctets).not.toBe(copie)
+    expect(lire(executerModule<Copie>(sansOctets.replace('function marqueHeic(', 'export function marqueHeic(')))).not.toEqual(lire(module))
   })
 
   it('le garde du type déclaré mord : lu pour un dépôt, ou le compte tiré hors du journal, se voit', () => {
