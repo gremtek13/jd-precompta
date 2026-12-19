@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { signatureMouvement } from './importReleve'
 import type { ReleveQuiNeTientPlus } from './relevesQuiNeTiennentPlus'
 import {
   confirmationDuRetrait, identifiantsACiter, mouvementsEnTrop, phraseDuMouvementEnTrop, phraseSansMouvementEnTrop, REMEDE_DU_RELEVE_PREVU,
-  refusDesCitations,
-  type CitationsDesMouvements, type ControleDuRemede, type MouvementDuRemede,
+  refusDesCitations, signatureDuDedoublonnage,
+  type AutreReleveDuRemede, type CitationsDesMouvements, type ControleDuRemede, type MouvementDuRemede,
 } from './remedeDuReleve'
 
 // REL-BQ1-Q10 (A), pas encore tranchée : les mouvements qu'un relevé qui ne tient plus n'a pas importés, et leur retrait. Données
@@ -32,7 +33,7 @@ describe('mouvementsEnTrop — ce que l’import du relevé n’a pas écrit', (
   })
 
   it('le jumeau d’un autre fichier, importé après : désigné, il fait tenir le relevé, son retrait s’offre', () => {
-    const r = mouvementsEnTrop(JUIN, [EDF_DU_RELEVE, EDF_EN_TROP], AUCUNE, null)
+    const r = mouvementsEnTrop(JUIN, [EDF_DU_RELEVE, EDF_EN_TROP], AUCUNE, null, [])
     expect(r.mouvements).toHaveLength(1)
     expect(r.mouvements[0]).toMatchObject({ ligne: { id: 'edf-ofx' }, jumeau: { id: 'edf-releve' }, importeApres: true, feraitTenir: true, refus: null })
     expect(lisible(phraseDuMouvementEnTrop(r.mouvements[0], JUIN))).toBe('10/06/2026 — EDF — -42,50 € : importé par « export.ofx », après le '
@@ -51,36 +52,36 @@ describe('mouvementsEnTrop — ce que l’import du relevé n’a pas écrit', (
       ligne('du-releve', { created_at: '2026-07-09T00:00:00Z' }),
     ]
     const premier = ligne('le-premier', { date: '2026-06-01', source_fichier: 'x.ofx', created_at: '2026-07-05T00:00:00Z' })
-    expect(mouvementsEnTrop(JUIN, [...hors, premier], AUCUNE, null).mouvements.map((m) => m.ligne.id)).toEqual(['le-premier'])
+    expect(mouvementsEnTrop(JUIN, [...hors, premier], AUCUNE, null, []).mouvements.map((m) => m.ligne.id)).toEqual(['le-premier'])
     // Le solde d'ouverture du soir : le premier jour n'est pas dans la période.
-    expect(mouvementsEnTrop({ ...JUIN, convention: 'veille_au_soir' }, [...hors, premier], AUCUNE, null).mouvements).toEqual([])
+    expect(mouvementsEnTrop({ ...JUIN, convention: 'veille_au_soir' }, [...hors, premier], AUCUNE, null, []).mouvements).toEqual([])
     // Un relevé sans période : rien.
-    expect(mouvementsEnTrop({ ...JUIN, controle: { ...JUIN.controle, periode_debut: null } }, [premier], AUCUNE, null).mouvements).toEqual([])
+    expect(mouvementsEnTrop({ ...JUIN, controle: { ...JUIN.controle, periode_debut: null } }, [premier], AUCUNE, null, []).mouvements).toEqual([])
     // Un mouvement sans nom de fichier n'est pas du relevé.
-    expect(mouvementsEnTrop(JUIN, [ligne('sans-nom', { source_fichier: null, created_at: '2026-07-05T00:00:00Z' })], AUCUNE, null)
+    expect(mouvementsEnTrop(JUIN, [ligne('sans-nom', { source_fichier: null, created_at: '2026-07-05T00:00:00Z' })], AUCUNE, null, [])
       .mouvements.map((m) => [m.ligne.id, m.refus])).toEqual([['sans-nom', null]])
   })
 
   it('sans preuve — importé avant le relevé, sans jumeau —, il se montre sans geste : il en fait peut-être partie', () => {
     const avant = ligne('avant', { libelle: 'CB MARCHE', montant: -10, source_fichier: 'mai-juin.ofx', created_at: '2026-06-20T00:00:00Z' })
-    const [m] = mouvementsEnTrop(JUIN, [EDF_DU_RELEVE, avant], AUCUNE, null).mouvements
+    const [m] = mouvementsEnTrop(JUIN, [EDF_DU_RELEVE, avant], AUCUNE, null, []).mouvements
     expect(m).toMatchObject({ jumeau: null, importeApres: false, feraitTenir: false })
     expect(m.refus).toMatch(/^Rien ne montre que ce mouvement soit en trop : importé avant le relevé/)
     // Un instant illisible ne prouve rien non plus.
-    expect(mouvementsEnTrop(JUIN, [{ ...avant, created_at: 'illisible' }], AUCUNE, null).mouvements[0]).toMatchObject({ importeApres: null })
-    expect(mouvementsEnTrop(JUIN, [{ ...avant, created_at: 'illisible' }], AUCUNE, null).mouvements[0].refus).toMatch(/^Rien ne montre/)
+    expect(mouvementsEnTrop(JUIN, [{ ...avant, created_at: 'illisible' }], AUCUNE, null, []).mouvements[0]).toMatchObject({ importeApres: null })
+    expect(mouvementsEnTrop(JUIN, [{ ...avant, created_at: 'illisible' }], AUCUNE, null, []).mouvements[0].refus).toMatch(/^Rien ne montre/)
     // Importé avant, mais jumeau d'un mouvement du relevé : désigné.
     const jumeauAvant = { ...EDF_EN_TROP, created_at: '2026-06-20T00:00:00Z' }
-    expect(mouvementsEnTrop(JUIN, [EDF_DU_RELEVE, jumeauAvant], AUCUNE, null).mouvements[0]).toMatchObject({ importeApres: false, refus: null })
+    expect(mouvementsEnTrop(JUIN, [EDF_DU_RELEVE, jumeauAvant], AUCUNE, null, []).mouvements[0]).toMatchObject({ importeApres: false, refus: null })
     // Au même instant que le relevé : pas « après ».
-    expect(mouvementsEnTrop(JUIN, [{ ...avant, created_at: '2026-07-02T10:00:00Z' }], AUCUNE, null).mouvements[0]).toMatchObject({ importeApres: false })
+    expect(mouvementsEnTrop(JUIN, [{ ...avant, created_at: '2026-07-02T10:00:00Z' }], AUCUNE, null, []).mouvements[0]).toMatchObject({ importeApres: false })
     // Importé après, sans jumeau : désigné.
-    expect(mouvementsEnTrop(JUIN, [{ ...avant, created_at: '2026-07-03T00:00:00Z' }], AUCUNE, null).mouvements[0].refus).toBeNull()
+    expect(mouvementsEnTrop(JUIN, [{ ...avant, created_at: '2026-07-03T00:00:00Z' }], AUCUNE, null, []).mouvements[0].refus).toBeNull()
   })
 
   it('les refus dits avant le clic, dans l’ordre : exercice validé, rapprochement, connexion bancaire, citations', () => {
     const refus = (l: MouvementDuRemede, citations: CitationsDesMouvements | null = AUCUNE, frontiere: string | null = null) =>
-      mouvementsEnTrop(JUIN, [EDF_DU_RELEVE, l], citations, frontiere).mouvements[0].refus
+      mouvementsEnTrop(JUIN, [EDF_DU_RELEVE, l], citations, frontiere, []).mouvements[0].refus
     expect(refus(EDF_EN_TROP, AUCUNE, '2026-12-31')).toBe('L’exercice 2026 est validé : ce mouvement ne se retire plus.')
     expect(refus(EDF_EN_TROP, AUCUNE, '2025-12-31')).toBeNull()
     // Le jour même de la frontière est figé (la garde de la base : `old.date <= v_frontiere`).
@@ -108,26 +109,79 @@ describe('mouvementsEnTrop — ce que l’import du relevé n’a pas écrit', (
 
   it('« fait tenir » : son montant est l’écart, au centime ; sinon la confirmation dit que l’écart restant se dira', () => {
     const autre = ligne('autre', { libelle: 'CB', montant: -10, source_fichier: 'x.ofx', created_at: '2026-07-05T00:00:00Z' })
-    const [m] = mouvementsEnTrop({ ...JUIN, ecartCentimes: -5250 }, [EDF_DU_RELEVE, autre], AUCUNE, null).mouvements
+    const [m] = mouvementsEnTrop({ ...JUIN, ecartCentimes: -5250 }, [EDF_DU_RELEVE, autre], AUCUNE, null, []).mouvements
     expect(m.feraitTenir).toBe(false)
     expect(confirmationDuRetrait(m, JUIN)).toMatch(/Le retirer ne suffit pas à faire tenir le relevé « releve-juin\.csv » : l’écart restant se dira\./)
-    expect(mouvementsEnTrop({ ...JUIN, ecartCentimes: -1000 }, [autre], AUCUNE, null).mouvements[0].feraitTenir).toBe(true)
+    expect(mouvementsEnTrop({ ...JUIN, ecartCentimes: -1000 }, [autre], AUCUNE, null, []).mouvements[0].feraitTenir).toBe(true)
   })
 
   it('les identifiants à citer : ceux de tous les mouvements montrés, une fois chacun, triés', () => {
     const autre = ligne('a-autre', { source_fichier: 'x.ofx' })
-    const r = [mouvementsEnTrop(JUIN, [EDF_DU_RELEVE, EDF_EN_TROP, autre], null, null), mouvementsEnTrop(JUIN, [EDF_EN_TROP], null, null)]
+    const r = [mouvementsEnTrop(JUIN, [EDF_DU_RELEVE, EDF_EN_TROP, autre], null, null, []), mouvementsEnTrop(JUIN, [EDF_EN_TROP], null, null, [])]
     expect(identifiantsACiter(r)).toEqual(['a-autre', 'edf-ofx'])
   })
 
   it('aucun mouvement d’un autre fichier : la phrase le dit, et nomme le doublon qu’un fichier du même nom ne laisse pas voir', () => {
     // Un mouvement du même nom de fichier, même importé après, n'est jamais montré : rien ne garde quel import l'a écrit.
     const memeNom = ligne('edf-reimporte', { libelle: 'EDF', created_at: '2026-07-05T09:00:00Z' })
-    expect(mouvementsEnTrop(JUIN, [EDF_DU_RELEVE, memeNom], AUCUNE, null).mouvements).toEqual([])
+    expect(mouvementsEnTrop(JUIN, [EDF_DU_RELEVE, memeNom], AUCUNE, null, []).mouvements).toEqual([])
     expect(phraseSansMouvementEnTrop(JUIN)).toBe('« releve-juin.csv » : aucun mouvement de sa période ne vient d’un autre fichier. Un '
       + 'mouvement entré deux fois par un fichier du même nom ne se distingue pas de ceux du relevé : rien ne se retire d’ici.')
     const sansPeriode = { ...JUIN, controle: { ...JUIN.controle, periode_fin: null } }
-    expect(mouvementsEnTrop(sansPeriode, [EDF_EN_TROP], AUCUNE, null).mouvements).toEqual([])
+    expect(mouvementsEnTrop(sansPeriode, [EDF_EN_TROP], AUCUNE, null, []).mouvements).toEqual([])
     expect(phraseSansMouvementEnTrop(sansPeriode)).toBe('« releve-juin.csv » : sa période ne se lit pas ; rien ne se retire d’ici.')
+  })
+
+  // Relecture adverse du 19/12/2026, avant la levée du drapeau.
+  it('la signature recopiée est celle du dédoublonnage', () => {
+    for (const l of [EDF_DU_RELEVE, EDF_EN_TROP, ligne('x', { montant: 12.1 }), ligne('y', { montant: -0.005 })]) {
+      expect(signatureDuDedoublonnage(l)).toBe(signatureMouvement(l))
+    }
+  })
+
+  it('un jumeau sous la même signature que le dédoublonnage n’en est pas un : deux opérations que le relevé porte', () => {
+    // Un import partiel d'avant porte la première des deux consultations ; le relevé, les deux, en a écrit une et reconnu l'autre.
+    const avant = ligne('partiel', { libelle: 'VIR CONSULTATION', montant: 25, source_fichier: 'debut-juin.csv', created_at: '2026-06-16T00:00:00Z' })
+    const duReleve = ligne('releve', { libelle: 'VIR CONSULTATION', montant: 25 })
+    const [m] = mouvementsEnTrop({ ...JUIN, ecartCentimes: 500 }, [avant, duReleve], AUCUNE, null, []).mouvements
+    expect(m.jumeau).toBeNull()
+    expect(m.refus).toMatch(/^Rien ne montre que ce mouvement soit en trop/)
+  })
+
+  it('les jumeaux se prennent un pour un : un mouvement du relevé n’en désigne qu’un', () => {
+    const a = ligne('a', { libelle: 'EDF 1', source_fichier: 'x.ofx', created_at: '2026-06-20T00:00:00Z' })
+    const b = ligne('b', { libelle: 'EDF 2', source_fichier: 'x.ofx', created_at: '2026-06-21T00:00:00Z' })
+    const r = mouvementsEnTrop(JUIN, [EDF_DU_RELEVE, a, b], AUCUNE, null, []).mouvements
+    expect(r.map((m) => [m.ligne.id, m.jumeau?.id ?? null, m.refus === null])).toEqual([['a', 'edf-releve', true], ['b', null, false]])
+  })
+
+  it('un mouvement d’un relevé contrôlé importé AVANT celui-ci ne se retire jamais d’ici, même désigné par un jumeau', () => {
+    // Mai-juin en CSV, contrôlé le 20/06 ; puis juin en OFX, contrôlé le 02/07 (JUIN, sous le nom de l'OFX).
+    const MAI_JUIN: AutreReleveDuRemede = { id: 'mai-juin', compte_bancaire_id: 'cb-1', source_fichier: 'mai-juin.csv', coherent: true,
+      periode_debut: '2026-05-15', periode_fin: '2026-06-15', created_at: '2026-06-20T00:00:00Z', convention_du_solde: 'matin' }
+    const premier = ligne('premier', { libelle: 'EDF', source_fichier: 'mai-juin.csv', created_at: '2026-06-20T00:00:00Z' })
+    const [m] = mouvementsEnTrop(JUIN, [EDF_DU_RELEVE, premier], AUCUNE, null, [MAI_JUIN]).mouvements
+    expect(m.jumeau?.id).toBe('edf-releve')
+    expect(m.refus).toBe('Il fait partie du relevé contrôlé « mai-juin.csv », importé avant celui-ci : il ne se retire pas d’ici. Si '
+      + 'l’opération est entrée deux fois, c’est l’exemplaire de ce relevé-ci qui se retire, depuis la ligne de « mai-juin.csv ».')
+    // Avant tout autre refus : rapproché, il ne se dit pas « annulez d'abord son rapprochement ».
+    expect(mouvementsEnTrop(JUIN, [EDF_DU_RELEVE, { ...premier, piece_id: 'p' }], AUCUNE, null, [MAI_JUIN]).mouvements[0].refus).toMatch(/^Il fait partie/)
+    // Hors de sa période, d'un autre compte, d'un autre fichier, ou d'un relevé qui ne boucle pas : la règle d'hier.
+    for (const autre of [{ ...MAI_JUIN, periode_fin: '2026-06-09' }, { ...MAI_JUIN, compte_bancaire_id: 'cb-2' },
+      { ...MAI_JUIN, source_fichier: 'autre.csv' }, { ...MAI_JUIN, coherent: false }]) {
+      expect(mouvementsEnTrop(JUIN, [EDF_DU_RELEVE, premier], AUCUNE, null, [autre]).mouvements[0].refus).toBeNull()
+    }
+    // Le premier jour d'un relevé au solde de la veille au soir n'est pas dans sa période.
+    expect(mouvementsEnTrop(JUIN, [EDF_DU_RELEVE, premier], AUCUNE, null,
+      [{ ...MAI_JUIN, periode_debut: '2026-06-10', convention_du_solde: 'veille_au_soir' }]).mouvements[0].refus).toBeNull()
+    // Importé APRÈS celui-ci : il se retire d'ici (le premier relevé importé garde les siens).
+    expect(mouvementsEnTrop(JUIN, [EDF_DU_RELEVE, premier], AUCUNE, null, [{ ...MAI_JUIN, created_at: '2026-07-03T00:00:00Z' }])
+      .mouvements[0].refus).toBeNull()
+    // Un instant illisible : supposé d'avant, du côté qui retient.
+    expect(mouvementsEnTrop(JUIN, [EDF_DU_RELEVE, premier], AUCUNE, null, [{ ...MAI_JUIN, created_at: 'illisible' }])
+      .mouvements[0].refus).toMatch(/^Il fait partie/)
+    // Le relevé lui-même n'est jamais « un autre relevé ».
+    expect(mouvementsEnTrop(JUIN, [EDF_DU_RELEVE, EDF_EN_TROP], AUCUNE, null, [{ ...JUIN.controle, coherent: true, convention_du_solde: 'matin' }])
+      .mouvements[0].refus).toBeNull()
   })
 })

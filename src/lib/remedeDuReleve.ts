@@ -26,6 +26,20 @@ import type { ControleReleveBancaire, LigneBancaire } from './types'
 //     par rapport à son fichier).
 // Sans preuve, le mouvement se montre, sa raison dite, sans geste.
 //
+// LA RELECTURE ADVERSE DU 19/12/2026 (répétition en base : un mois importé en CSV puis réimporté en OFX, contrôlé par
+// l'enchaînement — deux relevés contrôlés qui ne tiennent plus, chacun montrant les mouvements de l'autre) a resserré les deux
+// preuves :
+//   - le jumeau se prend UN pour UN (deux mouvements en trop ne désignent pas le même jumeau), et jamais sous la même signature
+//     que le dédoublonnage (date, libellé, montant, `signatureMouvement` de lib/importReleve.ts) : deux mouvements de même
+//     signature, l'un du relevé, l'autre d'un autre fichier, sont deux opérations que le relevé porte (son import a écrit l'une
+//     et reconnu l'autre), jamais un doublon ;
+//   - deux relevés contrôlés qui se recouvrent montraient chacun les mouvements de l'autre, et la carte de chacun s'offrait :
+//     un exemplaire retiré par la carte du second, son jumeau, « importé après » le premier, restait offert par la carte du
+//     premier — les DEUX exemplaires de l'opération s'effaçaient (prouvé par `remedeDuReleve.repetition.test.ts`). Un mouvement
+//     qui fait partie d'un AUTRE relevé contrôlé importé AVANT celui-ci (même compte, même fichier, dans sa période) ne se retire
+//     donc jamais d'ici : c'est l'exemplaire du relevé importé le plus tard qui se retire, depuis la carte du premier. Les
+//     mouvements du premier relevé importé ne se retirent ainsi jamais, et « importé après » reste une preuve sur sa carte.
+//
 // LES REFUS, DITS AVANT LE CLIC (vérifiés sur une réplique le 18/12/2026, la n° 55 appliquée) : la base refuse elle-même la
 // suppression d'un mouvement d'un exercice validé (`garder_mouvement_valide`, 23514), d'un mouvement qu'un encaissement de
 // facture cite (clé étrangère sans action) et toute suppression par un accès client (la RLS n'ouvre au client « Banque » que la
@@ -54,6 +68,11 @@ export interface CitationsDesMouvements {
 
 export type ControleDuRemede = Pick<ControleReleveBancaire, 'id' | 'compte_bancaire_id' | 'source_fichier' | 'periode_debut' | 'periode_fin' | 'created_at'>
 
+/** Un relevé contrôlé du dossier, lu en entier avec les autres : ce qui dit qu'un mouvement d'un autre fichier fait partie d'un
+ *  autre relevé contrôlé. */
+export type AutreReleveDuRemede = Pick<ControleReleveBancaire,
+  'id' | 'compte_bancaire_id' | 'source_fichier' | 'periode_debut' | 'periode_fin' | 'coherent' | 'created_at' | 'convention_du_solde'>
+
 /** Un mouvement de la période du relevé que son import n'a pas écrit, ce qui le désigne, et ce qui en retient le retrait. */
 export interface MouvementEnTrop<M extends MouvementDuRemede = MouvementDuRemede> {
   ligne: M
@@ -73,6 +92,11 @@ export interface RemedeDUnReleve<M extends MouvementDuRemede = MouvementDuRemede
 }
 
 const centimes = (montant: number) => Math.round(montant * 100)
+
+/** La signature du dédoublonnage (`signatureMouvement`, lib/importReleve.ts, confrontée par le test) : recopiée ici, l'import
+ *  lisant le drapeau de ce module. */
+export const signatureDuDedoublonnage = (l: Pick<MouvementDuRemede, 'date' | 'libelle' | 'montant'>) =>
+  `${l.date}|${l.libelle}|${l.montant.toFixed(2)}`
 
 function lendemainDe(jour: string): string {
   const [a, m, j] = jour.split('-').map(Number)
@@ -99,32 +123,59 @@ const estRapprocheOuClasse = (l: MouvementDuRemede) => l.statut === 'rapprochee'
 /** L'année d'une date civile, pour le refus d'un exercice validé. */
 const anneeDe = (jour: string) => jour.slice(0, 4)
 
+const parOrdreDImport = (a: MouvementDuRemede, b: MouvementDuRemede) =>
+  a.date.localeCompare(b.date) || (a.created_at ?? '').localeCompare(b.created_at ?? '') || a.id.localeCompare(b.id)
+
+/** L'autre relevé contrôlé dont un mouvement fait partie : même compte, même fichier, daté dans sa période sous la convention
+ *  gardée (sans convention gardée, bornes comprises : un jour de trop ne fait que retenir un retrait de plus). */
+function autreReleveDe(ligne: MouvementDuRemede, controle: ControleDuRemede, controles: readonly AutreReleveDuRemede[]): AutreReleveDuRemede | null {
+  if (ligne.source_fichier === null) return null
+  return controles.find((k) => {
+    if (k.id === controle.id || !k.coherent || k.compte_bancaire_id !== ligne.compte_bancaire_id || k.source_fichier !== ligne.source_fichier) return false
+    const p = periodeCouverte(k, k.convention_du_solde === 'veille_au_soir' ? 'veille_au_soir' : 'matin')
+    return p !== null && ligne.date >= p.debut && ligne.date <= p.fin
+  }) ?? null
+}
+
+/** L'autre relevé a été importé avant celui-ci (un instant illisible : on le suppose, du côté qui retient). */
+function importeAvant(autre: AutreReleveDuRemede, controle: ControleDuRemede): boolean {
+  const a = instant(autre.created_at)
+  const c = instant(controle.created_at)
+  return a === null || c === null || a < c
+}
+
 /**
  * Les mouvements en trop d'un relevé qui ne tient plus : ceux de son compte et de sa période (sous sa convention) que son import
  * n'a pas écrits, chacun avec ce qui le désigne et ce qui en retient le retrait. `lignes` : le relevé du dossier, LU EN ENTIER ;
  * `citations` : nulles tant qu'elles ne sont pas lues en entier — chaque retrait est alors retenu ; `frontiere` : le dernier
- * jour du dernier exercice validé, ou nul.
+ * jour du dernier exercice validé, ou nul ; `controles` : les relevés contrôlés du dossier, lus en entier (un mouvement qui fait
+ * partie de l'un d'eux, importé avant celui-ci, ne se retire pas d'ici).
  */
 export function mouvementsEnTrop<M extends MouvementDuRemede, C extends ControleDuRemede>(
   releve: ReleveQuiNeTientPlus<C>, lignes: readonly M[], citations: CitationsDesMouvements | null, frontiere: string | null,
+  controles: readonly AutreReleveDuRemede[],
 ): RemedeDUnReleve<M, C> {
   const { controle, convention } = releve
   const periode = periodeCouverte(controle, convention)
   if (periode === null) return { releve, mouvements: [] }
   const duCompte = lignes.filter((l) => l.compte_bancaire_id === controle.compte_bancaire_id && l.date >= periode.debut && l.date <= periode.fin)
-  const duReleve = duCompte.filter((l) => controle.source_fichier !== null && l.source_fichier === controle.source_fichier)
+  const duReleve = duCompte.filter((l) => controle.source_fichier !== null && l.source_fichier === controle.source_fichier).sort(parOrdreDImport)
   const importDuReleve = instant(controle.created_at)
+  // Les jumeaux, un pour un : chaque mouvement du relevé ne désigne qu'un mouvement en trop, et jamais sous la même signature.
+  const pris = new Set<string>()
   const mouvements = duCompte
     .filter((l) => controle.source_fichier === null || l.source_fichier !== controle.source_fichier)
-    .sort((a, b) => a.date.localeCompare(b.date) || (a.created_at ?? '').localeCompare(b.created_at ?? '') || a.id.localeCompare(b.id))
+    .sort(parOrdreDImport)
     .map((ligne): MouvementEnTrop<M> => {
-      const jumeau = duReleve.find((l) => l.date === ligne.date && centimes(l.montant) === centimes(ligne.montant)) ?? null
+      const jumeau = duReleve.find((l) => !pris.has(l.id) && l.date === ligne.date && centimes(l.montant) === centimes(ligne.montant)
+        && signatureDuDedoublonnage(l) !== signatureDuDedoublonnage(ligne)) ?? null
+      if (jumeau !== null) pris.add(jumeau.id)
       const importe = instant(ligne.created_at)
       const importeApres = importe === null || importDuReleve === null ? null : importe > importDuReleve
       return {
         ligne, jumeau, importeApres,
         feraitTenir: centimes(ligne.montant) === releve.ecartCentimes,
-        refus: refusDuRetrait(ligne, jumeau, importeApres, citations, frontiere),
+        refus: refusDuRetrait(ligne, jumeau, importeApres, citations, frontiere, autreReleveDe(ligne, controle, controles), controle),
       }
     })
   return { releve, mouvements }
@@ -132,9 +183,15 @@ export function mouvementsEnTrop<M extends MouvementDuRemede, C extends Controle
 
 function refusDuRetrait(
   ligne: MouvementDuRemede, jumeau: MouvementDuRemede | null, importeApres: boolean | null,
-  citations: CitationsDesMouvements | null, frontiere: string | null,
+  citations: CitationsDesMouvements | null, frontiere: string | null, autreReleve: AutreReleveDuRemede | null, controle: ControleDuRemede,
 ): string | null {
   if (frontiere !== null && ligne.date <= frontiere) return `L’exercice ${anneeDe(ligne.date)} est validé : ce mouvement ne se retire plus.`
+  // Avant tout autre refus : défaire son rapprochement ne le rendrait pas retirable d'ici.
+  if (autreReleve !== null && importeAvant(autreReleve, controle)) {
+    return `Il fait partie du relevé contrôlé « ${autreReleve.source_fichier ?? ''} », importé avant celui-ci : il ne se retire pas `
+      + `d’ici. Si l’opération est entrée deux fois, c’est l’exemplaire de ce relevé-ci qui se retire, depuis la ligne de « ${
+        autreReleve.source_fichier ?? ''} ».`
+  }
   if (estRapprocheOuClasse(ligne)) return 'Ce mouvement est rapproché ou classé : annulez d’abord son rapprochement.'
   if (ligne.id_externe !== null) return 'Ce mouvement vient de la connexion bancaire : la prochaine récupération le réimporterait.'
   const cite = refusDesCitations(ligne.id, citations)

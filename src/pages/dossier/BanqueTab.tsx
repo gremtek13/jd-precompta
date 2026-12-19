@@ -64,6 +64,7 @@ import {
 import { QuestionDeLOuvertureDeLOfx } from './QuestionDeLOuvertureDeLOfx'
 import { REMEDE_DU_RELEVE_PREVU } from '../../lib/remedeDuReleve'
 import { RemedeDuReleve } from './RemedeDuReleve'
+
 import {
   compteAEcrire, compteDeLImport, finAPoser, partDuCompte, refusDeLIdentifiant, refusDuCompte, refusDuNomDuFichier,
   type LectureDesComptes,
@@ -157,6 +158,9 @@ import {
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
 import type { FiltreDeBanqueDemande } from '../../lib/filtreDeBanqueDemande'
+
+// Le remède ne se monte que sur des contrôles lus (la carte se tait sinon) : une liste vide stable, pour ses mémos.
+const AUCUN_CONTROLE_DU_REMEDE: readonly ControleReleveBancaire[] = []
 
 const NOMS_MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre']
 
@@ -2403,7 +2407,8 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
               geste, mais le remède reste monté : la phrase qui dit l'issue d'un retrait survit à la relecture qui le suit.
               Drapeau baissé, la carte d'hier. */}
           {REMEDE_DU_RELEVE_PREVU && (
-            <RemedeDuReleve dossierId={dossierId} releves={relevesQuiNeTiennentPlusDuReleve} lignes={lignes} frontiere={frontiere}
+            <RemedeDuReleve dossierId={dossierId} releves={relevesQuiNeTiennentPlusDuReleve} controles={controlesReleves ?? AUCUN_CONTROLE_DU_REMEDE}
+              lignes={lignes} frontiere={frontiere}
               enRelecture={loading} onRelire={load} />
           )}
         </div>

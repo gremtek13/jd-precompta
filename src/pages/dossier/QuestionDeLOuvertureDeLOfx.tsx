@@ -26,7 +26,8 @@ export function QuestionDeLOuvertureDeLOfx({ jour, raison, reponse, onRepondre }
       <legend>Le solde d’ouverture de ce relevé OFX, au matin du {formatDate(jour)}</legend>
       <p className="muted" style={{ marginTop: 0 }}>
         {raison} Le fichier ne donne que son solde de clôture : saisissez le solde d’ouverture lu sur le relevé de la banque, pour
-        que l’import contrôle le relevé et que ses jours comptent comme couverts. Il se garde avec le contrôle du relevé.
+        que l’import contrôle le relevé et que ses jours comptent comme couverts. Un solde débiteur se saisit précédé du signe moins
+        (« -1 234,56 »). Il se garde avec le contrôle du relevé.
       </p>
       <label>
         <input type="radio" name="ouverture-de-l-ofx" value="saisi" checked={reponse?.choix === 'saisi'}
