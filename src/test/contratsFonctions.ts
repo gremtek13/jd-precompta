@@ -1181,6 +1181,10 @@ export const PIECE_JOINTE_AU_POIDS_MENTEUR = 'une pièce jointe de 64 Mo sous un
 export const PIECE_JOINTE_A_LA_BORNE = 'une pièce jointe de 20 Mio exactement, la borne : téléchargée entière et déposée'
 export const RESEND_SANS_REPONSE = 'Resend ne répond pas à la demande d’une pièce jointe : abandonnée à son délai, consignée en dépôt échoué'
 export const LECTURE_RENDUE_DEMESUREE = 'extract-piece rend une lecture démesurée : lue jusqu’à sa borne, la pièce jointe déposée sans lecture'
+export const PIECE_JOINTE_PAR_MORCEAUX_A_LA_BORNE = 'une pièce jointe de 20 Mio servie par morceaux, sans Content-Length : téléchargée entière et déposée'
+export const PIECE_JOINTE_AU_FLUX_COUPE = 'le flux d’une pièce jointe coupé au milieu : un dépôt échoué au poids inconnu, la réservation laissée ouverte'
+export const PIECE_JOINTE_AU_CORPS_NUL = 'une pièce jointe rendue sans corps : écartée comme vide, au poids zéro'
+export const PIECE_JOINTE_LOURDE_HORS_FORMAT = 'une pièce jointe trop lourde ET d’un format refusé : écartée sous `taille`, le poids jugé avant le format'
 export const LECTURES_ILLISIBLES = 'le compte des lectures du jour illisible : la pièce jointe se dépose sans lecture, le côté fermé'
 // Une autre image que PNG, pour qu'une seconde pièce jointe ne soit pas le doublon de la première.
 const PNG_DIFFERENTE = new Uint8Array([...PNG, 0])
@@ -1864,6 +1868,87 @@ const RECEIVE_EMAIL: ContratFonction = {
           ...ecartsConsignes(m, [], ['facture-0', 'png']),
           ...(lignes(m, 'pieces').length === 1 ? [] : [`${lignes(m, 'pieces').length} pièce(s) déposée(s) au lieu d’une`]),
           ...pieceJointeTiree(32 * 1024 * 1024 + MORCEAU_DU_FLUX, true),
+        ],
+      },
+    },
+    // LA RELECTURE ADVERSE DES LECTURES BORNÉES (19/12/2026) : ce qu'une pièce jointe légitime ne doit pas perdre. Un transfert
+    // par morceaux (aucun Content-Length) à la borne exacte se dépose ; un flux que le réseau coupe au milieu se consigne en dépôt
+    // échoué, au poids inconnu, sa réservation laissée ouverte (jamais achevée à tort) ; un corps nul est une pièce jointe vide.
+    {
+      nom: PIECE_JOINTE_PAR_MORCEAUX_A_LA_BORNE,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.hotes[HOTE_PIECES_JOINTES] = () => pieceJointeAuFlux(LOURDE - 1)
+      },
+      requete: requeteWebhook(evenementRecu()),
+      attendu: {
+        statut: 200, depenses: DEPOSEE_A_LA_BORNE,
+        verifier: (_r, m) => [
+          ...ecartsConsignes(m, [], ['facture-0', 'png']),
+          ...(lignes(m, 'pieces').length === 1 ? [] : [`${lignes(m, 'pieces').length} pièce(s) déposée(s) au lieu d’une`]),
+          ...(pieceTiree.octets === LOURDE - 1 && !pieceTiree.annule ? [] : [`${pieceTiree.octets} octets tirés, la pièce jointe entière attendue`]),
+        ],
+      },
+    },
+    {
+      nom: PIECE_JOINTE_AU_FLUX_COUPE,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.hotes[HOTE_PIECES_JOINTES] = () => {
+          let tires = 0
+          return new Response(new ReadableStream<Uint8Array>({
+            pull(controleur) {
+              if (tires === 2) { controleur.error(new TypeError('connexion réinitialisée par le pair')); return }
+              const octets = new Uint8Array(MORCEAU_DU_FLUX)
+              if (tires === 0) octets.set(PNG)
+              tires++
+              controleur.enqueue(octets)
+            },
+          }, { highWaterMark: 0 }))
+        }
+      },
+      requete: requeteWebhook(evenementRecu()),
+      attendu: {
+        statut: 200, depenses: ecartee('pj-0'),
+        verifier: (_r, m) => [
+          ...journalise(m, /Erreur traitement pièce jointe: pj-0/, 'l’exception du flux coupé'),
+          ...ecartsConsignes(m, [{ raison: 'depot', octets: null }], ['facture-0', 'png']),
+          ...(lignes(m, 'pieces').length === 0 ? [] : ['une pièce posée sur un flux coupé']),
+          ...(m.fichiers.size === 0 ? [] : ['un fichier est arrivé au stockage']),
+          ...(m.receptionsReservees[empreinteDeLaPieceJointe('pj-0')]?.acheveeLe === null ? [] : ['la réservation d’un dépôt échoué achevée, ou absente']),
+        ],
+      },
+    },
+    {
+      nom: PIECE_JOINTE_AU_CORPS_NUL,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.hotes[HOTE_PIECES_JOINTES] = () => new Response(null, { status: 200 })
+      },
+      requete: requeteWebhook(evenementRecu()),
+      attendu: {
+        statut: 200, depenses: ecartee('pj-0'),
+        verifier: (_r, m) => [
+          ...ecartsConsignes(m, [{ raison: 'vide', octets: 0 }], ['facture-0', 'png']),
+          ...(m.receptionsReservees[empreinteDeLaPieceJointe('pj-0')]?.acheveeLe != null ? [] : ['la réservation d’une issue finale non achevée']),
+        ],
+      },
+    },
+    // L'ORDRE DES REFUS (relecture adverse, 19/12/2026) : le poids se juge pendant le téléchargement, donc AVANT le format — une
+    // pièce jointe trop lourde ET d'un format refusé s'écarte sous `taille` (hier `format`), au poids qui la dit au moins.
+    {
+      nom: PIECE_JOINTE_LOURDE_HORS_FORMAT,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.hotes[HOTE_PIECES_JOINTES] = () => pieceJointeAuFlux(PIECE_DEMESUREE)
+        m.sensibles.push(NOM_HORS_FORMAT)
+      },
+      requete: requeteWebhook(evenementRecu({ fichier: { nom: NOM_HORS_FORMAT, type: 'application/msword' } })),
+      attendu: {
+        statut: 200, depenses: ecartee('pj-0'),
+        verifier: (_r, m) => [
+          ...ecartsConsignes(m, [{ raison: 'taille', octets: LOURDE }], [NOM_HORS_FORMAT, 'docx']),
+          ...rienDeLEmailAuJournal(m, [NOM_HORS_FORMAT]),
         ],
       },
     },
