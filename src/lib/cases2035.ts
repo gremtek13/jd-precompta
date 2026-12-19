@@ -10,6 +10,7 @@ import { CODES_SAISISSABLES_2035, DONT_DE_CL_RENDUS_AU_REVENU_BRUT_SOCIAL, SAISI
 import { SORTIE_D_IMMOBILISATION_PREVUE } from './sortieDImmobilisationEnBase'
 import type { Saisie2035 } from './saisies2035'
 import { arrondiFiscalALEuro } from './arrondiFiscal'
+import { typo } from './typographie'
 
 // Rattachement des postes du moteur (voir declaration2035.ts) aux cases du formulaire officiel.
 //
@@ -164,7 +165,7 @@ export const DONT_DE_CL: readonly Case2035[] = [
   { code: 'CJ', libelle: 'dont exonération Zone France Ruralités Revitalisation (ZFRR)' },
   { code: 'AX', libelle: 'dont revenus nets de cession, concession et sous concession de brevets taxables à 10 %' },
   { code: 'DH', libelle: 'dont déductions « médecins conventionnés de secteur I » – abattement forfaitaire pour frais du groupe III' },
-].map((c) => ({ ...c, ligne: '43', formulaire: '2035-B' as const, cadre: 'resultat' as const, sousCaseDe: 'CL', saisieCabinet: true as const }))
+].map((c) => ({ ...c, libelle: typo(c.libelle), ligne: '43', formulaire: '2035-B' as const, cadre: 'resultat' as const, sousCaseDe: 'CL', saisieCabinet: true as const }))
 
 // LE TABLEAU DES CASES SELON LE DRAPEAU DES SAISIES : sans lui, celui d'hier, exactement ; avec lui, les douze « dont » de CL
 // juste avant leur porteuse, comme toute case « dont ». Une fonction, pour que chacun des deux états se teste (une constante

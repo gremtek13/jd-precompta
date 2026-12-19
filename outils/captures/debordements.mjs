@@ -1204,6 +1204,8 @@ const refuserUnNombre = async (page, champ, saisie) => {
   await champ.fill(saisie)
   await champ.blur()
   await page.locator('.champ-nombre-refus').first().waitFor({ timeout: 10000 })
+  // Le blur a rendu le focus au document : un lecteur qui lit le refus reste dans le champ, et fenetres.mjs juge le focus d'une fenêtre ouverte.
+  await champ.focus()
 }
 const VISITES_DU_18_DECEMBRE = [
   {
