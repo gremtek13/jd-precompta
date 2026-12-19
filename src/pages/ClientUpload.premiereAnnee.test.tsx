@@ -184,3 +184,60 @@ describe('ClientUpload — une tenue qui commence l’an prochain (CABNEUF-Q5)',
     expect(screen.queryByText(/Mois manquants/)).toBeNull()
   })
 })
+
+// « MES PIÈCES » RESTÉE OUVERTE SUIT LE JOUR (JANV-Q10, décision du cabinet du 19/12/2026) — le pendant de l'accueil
+// (ClientHome.premiereAnnee.test.tsx). L'exercice 2026 est clos : en janvier 2027, aucun mois n'est fini et ni les appels ni les pièces
+// ne se réclament (JANV-Q4) ; le 1er février, le relevé de janvier et les appels de l'année le sont. Sans clic, sans relire la base.
+describe('ClientUpload — « Mes pièces » restée ouverte passe le jour (JANV-Q10)', () => {
+  function poserJanvier() {
+    poser({ data: { premiere_annee_tenue: null } })
+    faux.parTable.exercices_clotures = [{ annee: 2026 }]
+    faux.couverture = { data: [], error: null }
+  }
+  const lectures = () => faux.demandees.length + faux.rpcs.length
+
+  it('le 31 janvier à 23 h 59 (Paris), minuit passe : le relevé de janvier et les appels se réclament, sans clic ni lecture', async () => {
+    // La minuterie de minuit est une `setTimeout` : elle se simule ; l'horloge suit le temps réel le temps des lectures.
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    vi.setSystemTime(new Date('2027-01-31T22:59:00Z'))
+    poserJanvier()
+    await monter()
+    expect(screen.getByText('Aucun mois encore terminé cette année')).toBeTruthy()
+    expect(screen.queryByText('Appels de cotisation 2027')).toBeNull()
+    const avant = lectures()
+    act(() => { vi.advanceTimersByTime(2 * 60 * 1000) })
+    expect(screen.queryByText('Aucun mois encore terminé cette année')).toBeNull()
+    expect(screen.getByText('Mois manquants : janvier')).toBeTruthy()
+    expect(screen.getByText('Appels de cotisation 2027')).toBeTruthy()
+    expect(lectures()).toBe(avant)
+  })
+
+  it('le lendemain, au retour sur l’onglet : la liste se met à jour d’elle-même', async () => {
+    vi.setSystemTime(new Date('2027-01-31T19:00:00Z'))
+    poserJanvier()
+    await monter()
+    expect(screen.getByText('Aucun mois encore terminé cette année')).toBeTruthy()
+    const avant = lectures()
+    vi.setSystemTime(new Date('2027-02-01T07:30:00Z'))
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(screen.getByText('Mois manquants : janvier')).toBeTruthy()
+    expect(screen.getByText('Factures et documents 2027')).toBeTruthy()
+    expect(lectures()).toBe(avant)
+  })
+
+  it('un jour ordinaire, le retour sur l’onglet ne change rien et ne relit rien', async () => {
+    vi.setSystemTime(new Date('2027-03-10T09:00:00Z'))
+    poserJanvier()
+    await monter()
+    const reste = screen.getByText('Relevés bancaires 2027').closest('.card')
+    const rendu = reste?.innerHTML
+    expect(rendu).toContain('janvier, février')
+    const avant = lectures()
+    vi.setSystemTime(new Date('2027-03-10T09:00:30Z'))
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(reste?.innerHTML).toBe(rendu)
+    expect(lectures()).toBe(avant)
+  })
+})

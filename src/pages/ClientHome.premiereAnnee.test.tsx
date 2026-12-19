@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ClientHome from './ClientHome'
@@ -156,5 +156,70 @@ describe('ClientHome — une tenue qui commence l’an prochain (CABNEUF-Q5)', (
     expect(screen.queryByText('tous reçus')).toBeNull()
     expect(screen.queryByText('aucun appel reçu')).toBeNull()
     expect(screen.getAllByText('rien à envoyer encore')).toHaveLength(2)
+  })
+})
+
+// L'ACCUEIL RESTÉ OUVERT SUIT LE JOUR (JANV-Q10, décision du cabinet du 19/12/2026) : un téléphone laissé sur l'accueil le soir du
+// 31 janvier disait encore « Rien à envoyer encore » le 1er février, jusqu'au geste suivant. L'exercice 2026 est clos : en janvier
+// 2027, rien n'est attendu (JANV-Q4) ; le 1er février, le relevé de janvier l'est. L'écran change sans clic, sans rien relire en base.
+describe('ClientHome — l’accueil resté ouvert passe le jour (JANV-Q10)', () => {
+  function poserJanvier() {
+    poser({ premiere_annee_tenue: null })
+    faux.parTable.exercices_clotures = [{ annee: 2026 }]
+    faux.couverture = { data: [], error: null }
+  }
+  const lectures = () => faux.demandees.length + faux.rpcs.length
+  // L'écran entier revenu, la carte de l'état du dossier comprise (sa lecture part après les autres) : ce qui se lit ensuite est une
+  // relecture.
+  const toutLu = () => screen.findByRole('heading', { name: 'Ton dossier chez ton cabinet' })
+
+  it('le 31 janvier à 23 h 59 (Paris), minuit passe : « Rien à envoyer encore » laisse place à l’anneau, sans clic ni lecture', async () => {
+    // La minuterie de minuit est une `setTimeout` : elle se simule ; l'horloge suit le temps réel le temps des lectures (quelques
+    // millisecondes), loin de minuit.
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+    vi.setSystemTime(new Date('2027-01-31T22:59:00Z'))
+    poserJanvier()
+    monter()
+    expect(await screen.findByText('Rien à envoyer encore pour 2027')).toBeTruthy()
+    await toutLu()
+    expect(screen.queryAllByRole('img', { name: /sur .* à jour/ })).toHaveLength(0)
+    const avant = lectures()
+    // La minuterie de minuit (lib/jourDeParis.ts) part une seconde après minuit à Paris.
+    act(() => { vi.advanceTimersByTime(2 * 60 * 1000) })
+    expect(screen.queryByText('Rien à envoyer encore pour 2027')).toBeNull()
+    expect(screen.getAllByRole('img', { name: /sur .* à jour/ })).toHaveLength(1)
+    expect(lectures()).toBe(avant)
+  })
+
+  it('le lendemain, au retour sur l’onglet : l’écran se met à jour de lui-même', async () => {
+    vi.setSystemTime(new Date('2027-01-31T19:00:00Z'))
+    poserJanvier()
+    monter()
+    expect(await screen.findByText('Rien à envoyer encore pour 2027')).toBeTruthy()
+    await toutLu()
+    const avant = lectures()
+    vi.setSystemTime(new Date('2027-02-01T07:30:00Z'))
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(screen.queryByText('Rien à envoyer encore pour 2027')).toBeNull()
+    expect(screen.getAllByRole('img', { name: /sur .* à jour/ })).toHaveLength(1)
+    expect(lectures()).toBe(avant)
+  })
+
+  it('un jour ordinaire, le retour sur l’onglet ne change rien et ne relit rien', async () => {
+    vi.setSystemTime(new Date('2027-03-10T09:00:00Z'))
+    poserJanvier()
+    monter()
+    const reste = (await screen.findByRole('heading', { name: 'Ce qu’il reste à envoyer' })).closest('section')
+    expect(await screen.findByText('Relevés bancaires 2027')).toBeTruthy()
+    const rendu = reste?.innerHTML
+    expect(rendu).toContain('janvier, février')
+    await toutLu()
+    const avant = lectures()
+    vi.setSystemTime(new Date('2027-03-10T09:00:30Z'))
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(reste?.innerHTML).toBe(rendu)
+    expect(lectures()).toBe(avant)
   })
 })

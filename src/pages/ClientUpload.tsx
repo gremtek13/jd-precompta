@@ -8,7 +8,7 @@ import { avisDeConversion } from '../lib/conversionHeicRegle'
 import { conseilPdfTropLourd, pdfTropLourdPourEtreLu } from '../lib/extraction'
 import { avisDeLectureClient, DEPOTS_LUS_A_LA_FOIS, pieceNonLue } from '../lib/lectureDesPieces'
 import { creerReservoir } from '../lib/reservoir'
-import { anneeEtMoisEcoules, aujourdHuiAParis, formatDate } from '../lib/format'
+import { anneeEtMoisEcoules, formatDate } from '../lib/format'
 import { lireAnneesCloturees } from '../lib/clotureExercice'
 import { exercicesAReclamer, pointsAEnvoyer, reserveCloturesInconnues } from '../lib/resteAEnvoyer'
 import { lireLaPremiereAnneeTenue, PREMIERE_ANNEE_TENUE_PREVUE } from '../lib/premiereAnneeTenue'
@@ -58,6 +58,7 @@ import {
 } from '../lib/ouvertureDeMesPieces'
 import { useOuvertureDeMesPieces } from '../lib/ouvertureDeMesPiecesGeste'
 import { useDerniereLecture } from '../lib/derniereLecture'
+import { useJourDeParis } from '../lib/jourDeParis'
 import { useConsigneDuBordereau } from '../lib/consigneDuBordereauLecture'
 import { refusDUnBordereauAuClient } from '../lib/refusDesBordereaux'
 import {
@@ -218,7 +219,12 @@ export default function ClientUpload() {
   // l'année d'avant. Sans la case, rien ne se lit et « Mes pièces » est celle d'hier. Gardée avec la société et l'année lues :
   // une réponse d'une autre société ne s'affiche pas (`caisseDeMesPieces`).
   const caisseOuverte = moi !== null && maCaisseOuverte(CAISSE_DU_CLIENT_EXPORTEE, droits.caisse)
-  const aujourdhui = aujourdHuiAParis()
+  // « MES PIÈCES » RESTÉE OUVERTE SUIT LE JOUR (JANV-Q10, décision du cabinet du 19/12/2026) : le crochet relit le jour de Paris au
+  // retour sur l'onglet, au passage de minuit et à chaque minute (lib/jourDeParis.ts), et ne rend que si le jour a changé ; « ce qu'il
+  // reste à envoyer » (`anneeEtMoisEcoules`, la règle de JANV-Q4, la première année tenue) se relit déjà à chaque rendu. La seule
+  // relecture en base est celle de la caisse, une fois l'an, quand `anneeEnCours` change (son effet, plus bas) ; les autres listes ne
+  // dépendent pas du jour.
+  const aujourdhui = useJourDeParis()
   const anneeEnCours = Number(aujourdhui.slice(0, 4))
   const [caisseLue, setCaisseLue] = useState<LectureDeLaCaisseDuClient | null>(null)
   // Les pièces lues EN ENTIER : sans elles, aucun paiement ne s'offre (la base refuserait une pièce qu'elles ne portent pas).

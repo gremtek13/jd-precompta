@@ -47,6 +47,7 @@ import { useDernierChangementDeRib } from '../lib/changementDeRibLecture'
 import { fichierDeLaPiece, fichierDuDocument } from '../lib/ouvertureDeMesPieces'
 import DerniersEnvoisAccueil, { type EnvoiDeLAccueil } from './DerniersEnvoisAccueil'
 import { useDerniereLecture } from '../lib/derniereLecture'
+import { useJourDeParis } from '../lib/jourDeParis'
 import { salutationDuClient } from '../lib/salutationDuClient'
 import { typo } from '../lib/typographie'
 import { forme } from '../lib/pluriel'
@@ -169,6 +170,12 @@ export default function ClientHome() {
 
   // Seule la dernière lecture partie écrit : une relecture plus ancienne, revenue après, ne remplace rien (lib/derniereLecture.ts).
   const commencerLecture = useDerniereLecture()
+  // L'ACCUEIL RESTÉ OUVERT SUIT LE JOUR (JANV-Q10, décision du cabinet du 19/12/2026) : un téléphone laissé sur l'accueil le soir du
+  // 31 janvier disait encore « Rien à envoyer encore » le 1er février, jusqu'au geste suivant. Le crochet relit le jour de Paris au
+  // retour sur l'onglet, au passage de minuit et à chaque minute (lib/jourDeParis.ts), et ne rend que si le jour a changé ; tout ce qui
+  // en dépend ici — l'année et les mois écoulés (`anneeEtMoisEcoules`), les exercices réclamés, la règle de JANV-Q4, l'anneau, la
+  // date affichée — se relit déjà à chaque rendu. Rien ne se relit en base : aucune des listes lues ne dépend du jour.
+  useJourDeParis()
   async function load() {
     const courante = commencerLecture()
     if (!dossierId) return

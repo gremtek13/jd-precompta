@@ -33,7 +33,10 @@ import { aujourdHuiAParis } from './format'
 // pour qu'aucun ne soit nécessaire.
 //
 // Il ne sert QUE là où une valeur écrite ou un refus en dépend (une date proposée, l'année d'une saisie) ; un simple affichage
-// se relit avec sa lecture. Ce qui se juge au moment du geste lit `aujourdHuiAParis()` dans le gestionnaire.
+// se relit avec sa lecture. Deux exceptions,
+// décidées par le cabinet (JANV-Q10, 19/12/2026) : l'accueil du client et « Mes pièces », qu'un téléphone garde ouverts des jours,
+// suivent le jour pour ce qu'ils réclament (« rien à envoyer encore » le 31 janvier, les relevés de janvier dus le 1er février).
+// Ce qui se juge au moment du geste lit `aujourdHuiAParis()` dans le gestionnaire.
 
 /** Les millisecondes qui restent avant le prochain minuit à Paris, à l'instant donné (au moins une seconde). */
 export function millisecondesAvantMinuitAParis(instant: Date): number {
