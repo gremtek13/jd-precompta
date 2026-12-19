@@ -12,7 +12,7 @@
 // cours chez ton cabinet »). Baissé, la carte de l'accueil ne lit rien et ne montre rien — l'état d'avant, que
 // CarteEtatDuDossier.test.tsx joue encore par un accesseur ; etatDuDossier.test.ts confronte le drapeau à l'export.
 import type { ReponseDeLaBase } from './couvertureReleve'
-import { formatDate } from './format'
+import { anneeDe, formatDate, moisDe } from './format'
 import { messageErreur } from './messageErreur'
 
 export const ETAT_DU_DOSSIER_EXPORTE: boolean = true
@@ -112,4 +112,27 @@ export function phraseDeLExercice(e: EtatDUnExercice): string {
 /** La pastille d'un exercice : en attente de toi, en cours chez le cabinet, ou fait. */
 export function statutDeLExercice(e: EtatDUnExercice): 'warning' | 'neutral' | 'ok' {
   return e.phase === 'pieces_attendues' ? 'warning' : e.phase === 'validee' ? 'ok' : 'neutral'
+}
+
+// L'EXERCICE QUI COMMENCE, EN JANVIER (parcours du praticien rejoué au 01/01 et au 15/01/2027, 19/12/2026). La base rend « pièces
+// attendues » pour l'exercice de l'année dès son premier jour : la carte disait « Ton cabinet attend encore tes pièces de 2027 »,
+// pastille orange, au-dessus de tuiles qui disaient « Relevés 2027 — rien à envoyer encore » — l'accueil réclamait et ne
+// réclamait pas la même année. La règle de JANV-Q4 (décision du cabinet du 19/12/2026, `piecesEtAppelsReclames`) : rien de
+// l'année qui commence ne se réclame tant qu'aucun de ses mois n'est fini, soit jusqu'au 31 janvier inclus, jour de Paris. La
+// carte la suit, pour cet exercice-là seul ; dès le 1er février, ou pour toute autre année, la phrase et la pastille d'hier.
+// La phase lue n'est pas changée : seule sa lecture en janvier.
+
+/** L'exercice de l'année du jour (AAAA-MM-JJ, Paris), pièces attendues, en janvier : aucun mois n'en est encore fini. */
+export function exerciceQuiCommence(e: EtatDUnExercice, jour: string): boolean {
+  return e.phase === 'pieces_attendues' && e.annee === anneeDe(jour) && moisDe(jour) === 1
+}
+
+/** La phrase d'un exercice telle que la carte la dit au jour donné. */
+export function phraseDeLExerciceAuJour(e: EtatDUnExercice, jour: string): string {
+  return exerciceQuiCommence(e, jour) ? `Aucun mois de ${e.annee} n’est encore fini : rien à envoyer avant février.` : phraseDeLExercice(e)
+}
+
+/** La pastille d'un exercice au jour donné : neutre pour l'exercice qui commence, rien n'en étant encore attendu. */
+export function statutDeLExerciceAuJour(e: EtatDUnExercice, jour: string): 'warning' | 'neutral' | 'ok' {
+  return exerciceQuiCommence(e, jour) ? 'neutral' : statutDeLExercice(e)
 }

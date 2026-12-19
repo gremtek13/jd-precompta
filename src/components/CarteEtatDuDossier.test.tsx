@@ -1,5 +1,5 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../test/ecrans'
 import CarteEtatDuDossier from './CarteEtatDuDossier'
 
@@ -76,5 +76,40 @@ describe('la carte de l’état du dossier', () => {
     await act(async () => { rendus[1]({ data: [exercices[0]], error: null }) })
     await waitFor(() => expect(screen.getByText('Exercice 2026')).toBeTruthy())
     expect(screen.queryByText('Exercice 2025')).toBeNull()
+  })
+})
+
+// L'EXERCICE QUI COMMENCE (parcours du praticien rejoué au 01/01 et au 15/01/2027) : en janvier, l'année du jour ne se réclame pas
+// (JANV-Q4) — ni phrase « attend encore », ni pastille orange ; l'exercice précédent reste réclamé comme hier ; dès le 1er février,
+// la phrase d'hier revient.
+describe('la carte de l’état du dossier au passage d’année', () => {
+  afterEach(() => { vi.useRealTimers() })
+  const annees = [
+    { annee: 2027, phase: 'pieces_attendues', valide_le: null, declaration_2035: false },
+    { annee: 2026, phase: 'pieces_attendues', valide_le: null, declaration_2035: false },
+  ]
+  const pastille = (annee: number) => screen.getByText(`Exercice ${annee}`).closest('li')!.querySelector('.check-dot')!.className
+
+  it('le 15 janvier 2027, l’exercice 2027 ne se réclame pas, 2026 si', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-01-15T10:00:00+01:00'))
+    etat.rpc.mockResolvedValue({ data: annees, error: null })
+    render(<CarteEtatDuDossier dossierId="d1" />)
+    await screen.findByText('Exercice 2027')
+    expect(screen.getByText('Aucun mois de 2027 n’est encore fini : rien à envoyer avant février.')).toBeTruthy()
+    expect(screen.queryByText('Ton cabinet attend encore tes pièces de 2027.')).toBeNull()
+    expect(pastille(2027)).toContain('check-neutre')
+    expect(screen.getByText('Ton cabinet attend encore tes pièces de 2026.')).toBeTruthy()
+    expect(pastille(2026)).toContain('check-attention')
+  })
+
+  it('le 1er février 2027, la phrase et la pastille d’hier reviennent', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-02-01T00:30:00+01:00'))
+    etat.rpc.mockResolvedValue({ data: annees, error: null })
+    render(<CarteEtatDuDossier dossierId="d1" />)
+    await screen.findByText('Exercice 2027')
+    expect(screen.getByText('Ton cabinet attend encore tes pièces de 2027.')).toBeTruthy()
+    expect(pastille(2027)).toContain('check-attention')
   })
 })
