@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ClientUpload from './ClientUpload'
@@ -33,6 +33,8 @@ const faux = vi.hoisted(() => ({
   rpcs: [] as { nom: string; args: unknown }[],
   couverture: { data: [] as unknown, error: null as { message: string } | null },
   porteCouverture: null as Promise<void> | null,
+  // Retient la lecture de la première année tenue (relecture adverse du 19/12/2026) : nulle, elle répond aussitôt.
+  portePremiereAnnee: null as Promise<void> | null,
 }))
 
 vi.mock('../lib/depot', () => ({ deposerFichier: vi.fn() }))
@@ -50,9 +52,11 @@ vi.mock('../lib/supabase', () => ({
         order: () => chaine,
         // L'adresse e-mail du dossier (ligne 22.93) : un dossier SANS code, ce fichier n'étant pas celui de l'adresse
         // (ClientUpload.adresse.test.tsx) — rien ne s'en affiche, et aucune autre lecture n'en dépend.
-        maybeSingle: () => Promise.resolve(table === 'dossiers'
-          ? (colonnes === 'premiere_annee_tenue' ? faux.premiereAnnee : { data: { code_email: null }, error: null })
-          : { data: null, error: { message: `lecture inattendue : ${table}` } }),
+        maybeSingle: () => (table === 'dossiers' && colonnes === 'premiere_annee_tenue'
+          ? Promise.resolve(faux.portePremiereAnnee).then(() => faux.premiereAnnee)
+          : Promise.resolve(table === 'dossiers'
+            ? { data: { code_email: null }, error: null }
+            : { data: null, error: { message: `lecture inattendue : ${table}` } })),
         range: (d: number, f: number) => { debut = d; fin = f; return chaine },
         then: (suite: (r: { data: unknown[]; error: null; count: number }) => unknown) => {
           faux.demandees.push(table)
@@ -102,6 +106,7 @@ function poser(premiereAnnee: { data: unknown; error?: { message: string } | nul
   faux.colonnesDuDossier = []
   faux.couverture = { data: ['2026-01-01', '2026-02-01'], error: null }
   faux.porteCouverture = null
+  faux.portePremiereAnnee = null
   faux.premiereAnnee = { data: premiereAnnee.data, error: premiereAnnee.error ?? null }
 }
 
@@ -156,6 +161,26 @@ describe('ClientUpload — une tenue qui commence l’an prochain (CABNEUF-Q5)',
     expect(screen.queryByText('Relevés bancaires 2025')).toBeNull()
     expect(screen.queryByText('Appels de cotisation 2026')).toBeNull()
     expect(screen.queryByText('Factures et documents 2026')).toBeNull()
+    expect(screen.queryByText(/Mois manquants/)).toBeNull()
+  })
+
+  // RELECTURE ADVERSE DU 19/12/2026 : la première année tenue se lit À PART, et la liste se montrait dès le reste revenu — tenu depuis
+  // 2027, « Relevés bancaires 2026 — Mois manquants : janvier… novembre » s'affichait en rouge jusqu'au retour de l'année, puis
+  // disparaissait. Tant qu'elle n'est pas revenue, rien n'est affirmé : « Chargement… ».
+  it('la première année pas encore revenue : « Chargement… », jamais les mois de 2026 réclamés', async () => {
+    vi.setSystemTime(new Date('2026-12-19T10:00:00Z'))
+    poser({ data: { premiere_annee_tenue: 2027 } })
+    let ouvrir: () => void = () => {}
+    faux.portePremiereAnnee = new Promise<void>((r) => { ouvrir = r })
+    render(<MemoryRouter><ClientUpload /></MemoryRouter>)
+    await screen.findByRole('heading', { name: 'Mes dépôts' })
+    await waitFor(() => expect(faux.demandees).toEqual(expect.arrayContaining(['exercices_clotures', 'cotisations_declarees'])))
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)) })
+    expect(screen.queryByText(/Mois manquants/)).toBeNull()
+    expect(screen.queryByText('Relevés bancaires 2025')).toBeNull()
+    expect(screen.getAllByText('Chargement…').length).toBeGreaterThan(0)
+    await act(async () => { ouvrir() })
+    expect(await screen.findByText('Rien à envoyer avant janvier 2027')).toBeTruthy()
     expect(screen.queryByText(/Mois manquants/)).toBeNull()
   })
 })

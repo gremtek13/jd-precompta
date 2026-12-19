@@ -621,6 +621,9 @@ export default function ClientUpload() {
   // La première année tenue (NEUF3-Q3 (A), NEUF3Q3-Q1 (A)) : celle du dossier AFFICHÉ, comme l'accueil et le cabinet — nulle tant qu'elle
   // n'est pas revenue pour cette société, et si sa lecture a raté : l'exercice précédent se réclame comme hier.
   const premiereAnneeTenue = anneeTenueLue !== null && anneeTenueLue.dossierId === dossierId ? anneeTenueLue.annee : null
+  // Lue à part, elle revient après le reste ou avant : tant qu'elle n'est pas revenue pour cette société, la liste ne s'affirme pas — elle
+  // réclamait en rouge les mois d'une année que la tenue ne couvre pas, puis les retirait (relecture adverse du 19/12/2026, CABNEUF-Q5).
+  const premiereAnneeEnAttente = PREMIERE_ANNEE_TENUE_PREVUE && (anneeTenueLue === null || anneeTenueLue.dossierId !== dossierId)
   const exercices = exercicesAReclamer(ANNEE_COURANTE, MOIS_ECOULES, anneesCloturees, premiereAnneeTenue)
   // Les points et leur lecture : `lib/resteAEnvoyer.ts`, partagé avec l'accueil (PRAT-Q2 (A)).
   const items = pointsAEnvoyer({ exercices, anneeEnCours: ANNEE_COURANTE, lignes, cotisations, depots, entieres: listesEntieres })
@@ -750,7 +753,7 @@ export default function ClientUpload() {
       {dossierEntier && (<>
       <h3>Ce qu’il reste à envoyer</h3>
       <div className="card" style={{ padding: 0, marginBottom: 20 }}>
-        {chargement ? (
+        {chargement || premiereAnneeEnAttente ? (
           <p className="muted" style={{ padding: 20 }}>Chargement…</p>
         ) : items.map((item) => (
           <div key={item.id} className="checklist-item">
@@ -770,7 +773,7 @@ export default function ClientUpload() {
           </div>
         ))}
       </div>
-      {reserveCloturesInconnues(clotureInconnue, ANNEE_COURANTE, { technique: false, premiereAnneeTenue }) && (
+      {!premiereAnneeEnAttente && reserveCloturesInconnues(clotureInconnue, ANNEE_COURANTE, { technique: false, premiereAnneeTenue }) && (
         <p className="muted" style={{ fontSize: '0.82rem', marginTop: -12, marginBottom: 20 }}>
           {reserveCloturesInconnues(clotureInconnue, ANNEE_COURANTE, { technique: false, premiereAnneeTenue })}
         </p>
