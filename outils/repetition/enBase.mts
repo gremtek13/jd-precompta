@@ -51,7 +51,7 @@
 // Le récit : HISTORIQUE.md, « LA RÉPÉTITION D'UNE ANNÉE, EN BASE ».
 
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createHash, randomBytes } from 'node:crypto'
 import type {
   ANouveau, Categorie, ControleReleveBancaire, SoldeReporte, CotisationDeclaree, EcritureBrouillon, Immobilisation,
@@ -525,6 +525,59 @@ function moteurs(lu: Lu) {
   return { parts, banques, caisseLue, recettesDeCaisse, operationsDeCaisse, paiements, partsReleve, comptees, ventes, sourcesEcritures, pourLa2035, composition, generation, validees }
 }
 
+// ── 6v. Les variantes adverses (`--variante=a1|a2|b|c1|c2`), sur l'année tirée, avant « Générer » et la validation ─────
+// a1 : avril importé une seconde fois sous un autre format (un OFX, libellés tronqués : le dédoublonnage ne les reconnaît pas,
+//      le recouvrement confirmé), ses doublons laissés à traiter ; a2 : les mêmes, le cabinet classant chaque doublon comme
+//      son original (une catégorie), « Ignorer » les autres ; b : un achat validé du 26/12 payé par un chèque passé au relevé
+//      le 02/01 de l'année suivante ; c1 : une échéance rapprochée modifiée (+40 € de versé, tous de CSG-CRDS) sans que son
+//      écriture soit réécrite (le second temps de « Modifier » perdu) ; c2 : la même, réécrite par `rapprocher_cotisation`.
+const VARIANTE = args.find((a) => a.startsWith('--variante='))?.slice(11) ?? null
+const SORTIES = args.find((a) => a.startsWith('--sorties='))?.slice(10) ?? null
+if (SORTIES) mkdirSync(SORTIES, { recursive: true })
+if (VARIANTE) {
+  const lu = lire()
+  const gestes: Geste[] = []
+  if (VARIANTE === 'a1' || VARIANTE === 'a2') {
+    const avril = lu.lignes.filter((l) => l.date.startsWith(`${ANNEE}-04`))
+    const doublons = avril.map((l, i) => ({ ...l, id: `${RUN}-0000-4000-8998-${String(i).padStart(12, '0')}`, libelle: `${l.libelle.toUpperCase().slice(0, 16)} OFX`, statut: 'non_rapprochee' as const,
+      piece_id: null, cotisation_id: null, categorie_id: null, compte_bilan: null, prelevement_personnel: false, emprunt_id: null, emprunt_echeance: null,
+      emprunt_interets: null, emprunt_assurance: null, encaissements_de_factures: false, source_fichier: `releve-${ANNEE}-04.ofx`, libelle_brut: null }))
+    gestes.push({ tag: `avril en OFX (${doublons.length} mouvements)`, corps: `insert into lignes_bancaires (id, dossier_id, compte_bancaire_id, date, libelle, montant, statut, source_fichier) select id, dossier_id, compte_bancaire_id, date, libelle, montant, statut, source_fichier from json_populate_recordset(null::lignes_bancaires, ${js(doublons.map((d) => ({ id: d.id, dossier_id: DOSSIER, compte_bancaire_id: COMPTE_BANCAIRE, date: d.date, libelle: d.libelle, montant: d.montant, statut: 'non_rapprochee', source_fichier: d.source_fichier })))}::json)` })
+    bilan('6v. (a) avril importé une seconde fois, en OFX', jouer(gestes))
+    console.log(`  6v. ${doublons.length} doublon(s) : ${avril.filter((l) => l.categorie_id).length} classé(s) par catégorie à l’original, ${avril.filter((l) => !l.categorie_id).length} autre(s)`)
+    if (VARIANTE === 'a2') {
+      const cat = new Map(lu.categories.map((k) => [k.id, k]))
+      bilan('6v. (a2) les doublons classés comme leur original', jouer(doublons.map((d, i) => {
+        const k = avril[i].categorie_id ? cat.get(avril[i].categorie_id!) : null
+        return k ? { tag: `catégorie ${d.date} ${d.libelle}`, corps: `perform affecter_mouvement_bancaire('${d.id}', '${k.id}', ${js(ecritureDuMouvement(d, k.compte_comptable!, null, PLAN))}, null)` }
+          : { tag: `ignorer ${d.date} ${d.libelle}`, corps: `update lignes_bancaires set statut = 'ignoree' where id = '${d.id}' and statut = 'non_rapprochee' returning id into r; if r is null then raise exception 'aucune ligne ignorée'; end if` }
+      })))
+    }
+  } else if (VARIANTE === 'b') {
+    const modele = lu.pieces.find((p) => p.statut === 'validee' && p.type_piece === 'achat' && p.categorie_id)!
+    const id = `${RUN}-0000-4000-8997-000000000001`
+    const piece = { ...pieceInseree(modele), id, dossier_id: DOSSIER, storage_path: `${DOSSIER}/piece-cheque.pdf`, nom_fichier: 'piece-cheque.pdf', storage_hash: `cheque-${RUN}`,
+      date_piece: `${ANNEE}-12-26`, created_at: `${ANNEE}-12-27T10:00:00Z`, tiers: 'Fournisseur payé par chèque', montant_ht: 240, montant_tva: 0, montant_ttc: 240 }
+    const ligne = `${RUN}-0000-4000-8997-000000000002`
+    bilan('6v. (b) l’achat du 26/12 payé par un chèque passé au relevé le 02/01', jouer([
+      { tag: 'pièce', corps: `insert into pieces (${COLONNES_PIECE}) select ${COLONNES_PIECE} from json_populate_record(null::pieces, ${js(piece)}::json)` },
+      { tag: 'mouvement du 02/01', corps: `insert into lignes_bancaires (id, dossier_id, compte_bancaire_id, date, libelle, montant, statut, source_fichier) values ('${ligne}', '${DOSSIER}', '${COMPTE_BANCAIRE}', '${ANNEE + 1}-01-02', 'CHEQUE 0001234', -240, 'non_rapprochee', 'releve-${ANNEE + 1}-01.csv')` },
+      { tag: 'rapprochement', corps: `update lignes_bancaires set statut = 'rapprochee', piece_id = '${id}' where id = '${ligne}' and statut = 'non_rapprochee' returning id into r; if r is null then raise exception 'aucune ligne rapprochée'; end if` },
+    ]))
+    console.log(`  6v. modèle : ${modele.nom_fichier} (catégorie ${lu.categories.find((k) => k.id === modele.categorie_id)?.libelle})`)
+  } else if (VARIANTE === 'c1' || VARIANTE === 'c2') {
+    const l = lu.lignes.find((x) => x.statut === 'rapprochee' && x.cotisation_id && x.date.startsWith(`${ANNEE}-0`))!
+    const c = lu.cotisations.find((k) => k.id === l.cotisation_id)!
+    console.log(`  6v. l’échéance ${c.echeance} ${c.organisme} : versé ${c.montant_verse}, appelé ${c.montant_appele}, CSG-CRDS ${c.montant_csg_crds} ; mouvement ${l.date} ${l.montant}`)
+    const apres = { ...c, montant_verse: c.montant_verse === null ? null : Math.round((c.montant_verse + 40) * 100) / 100,
+      montant_appele: c.montant_verse === null ? Math.round((c.montant_appele + 40) * 100) / 100 : c.montant_appele,
+      montant_csg_crds: Math.round(((c.montant_csg_crds ?? 0) + 40) * 100) / 100 }
+    const g: Geste[] = [{ tag: 'modifier l’échéance', corps: `update cotisations_declarees set montant_verse = ${apres.montant_verse ?? 'null'}, montant_appele = ${apres.montant_appele}, montant_csg_crds = ${apres.montant_csg_crds} where id = '${c.id}' returning id into r; if r is null then raise exception 'aucune échéance modifiée'; end if` }]
+    if (VARIANTE === 'c2') g.push({ tag: 'réécrire son écriture', corps: `perform rapprocher_cotisation('${l.id}', '${c.id}', ${js(ecritureDeLaCotisation(l, apres, MODELE.mode, PLAN))})` })
+    bilan(`6v. (${VARIANTE}) l’échéance rapprochée modifiée${VARIANTE === 'c2' ? ', son écriture réécrite' : ', son écriture laissée'}`, jouer(g))
+  } else throw new Error(`Variante inconnue : ${VARIANTE}`)
+}
+
 // ── 7. La génération des écritures des pièces (l'insertion directe d'« Générer ») ────────────────────────────────────
 {
   const m = moteurs(lire())
@@ -726,6 +779,26 @@ if (AVEC_LIBRES) {
   console.log(`  la 2035 avec les écritures libres : ${diff.map((k) => `${k} ${ecranSansLibres.valeurs.get(k) ?? 0} → ${valeurs.get(k) ?? 0}`).join(', ') || 'aucune case ne change'}`)
   if (etat.numerotation && formaterFec(etat.numerotation, new Map(), MODELE.mode) !== fecAvant) constat('la numérotation des préalables n’est pas celle du FEC composé avec les écritures libres')
 }
+/** Les faits hors du FEC pour outils/fec/contreCalcul2035.mjs, lus de la base (la CSG-CRDS des échéances payées dans l'année,
+ *  le barème, le registre), comme src/lib/contreCalcul2035.test.ts les tire de l'année. */
+function faitsDuContreCalcul(lu: Lu) {
+  const payeeLe = new Map<string, string>()
+  for (const l of lu.lignes) if (l.statut === 'rapprochee' && l.cotisation_id) payeeLe.set(l.cotisation_id, l.date)
+  const csg = lu.cotisations.filter((k) => (k.paiement_personnel_le ?? payeeLe.get(k.id))?.startsWith(String(ANNEE)))
+    .reduce((s, k) => s + Math.round((k.montant_csg_crds ?? 0) * 100), 0)
+  return {
+    exercice: ANNEE, csgCrdsPayee: csg / 100,
+    lignesDesComptes: { '606100': 'BA', '613200': 'BF', '616100': 'BH', '616800': 'BH', '625110': 'BJ', '627000': 'BN', '628000': 'BM', '628100': 'BY', '646000': 'BK', '661100': 'BN', '681100': 'CH', '706000': 'AA' },
+    bareme: { option: true, compte: '625110', vehicules: lu.vehicules.filter((v) => v.annee === ANNEE && v.bareme === 'bnc').map((v) => ({ designation: v.modele ?? undefined, type: v.type, puissance: v.puissance_fiscale, km: v.km_professionnel, electrique: v.motorisation === 'electrique' })) },
+    immobilisations: lu.immobilisations.map((b) => ({ designation: b.libelle, valeur: b.valeur, miseEnService: b.date_mise_en_service ?? b.date_acquisition, duree: b.duree_annees })),
+  }
+}
+if (SORTIES) {
+  writeFileSync(`${SORTIES}/fec-avant.txt`, fecAvant)
+  writeFileSync(`${SORTIES}/cases-avant.json`, JSON.stringify({ cases: Object.fromEntries(valeurs), arrondies: Object.fromEntries(arrondirPourFormulaire(valeurs, ANNEE)) }))
+  writeFileSync(`${SORTIES}/faits.json`, JSON.stringify(faitsDuContreCalcul(lu10)))
+  writeFileSync(`${SORTIES}/prealables.json`, JSON.stringify({ validable: etat.validable, prealables: etat.prealables.map((p) => ({ id: p.id, bloquant: p.bloquant, message: p.message })) }, null, 1))
+}
 const entete = { nom: `RÉPÉTITION ${RUN}`, activite: 'Activités des professionnels de la rééducation', siret: null }
 const demande = demandeDeValidation(etat.numerotation ?? numerotationAvant, instantane2035(declaration, valeurs, arrondirPourFormulaire(valeurs, ANNEE), entete))
 const issueValidation = jouer([{
@@ -768,6 +841,11 @@ if (valide.ok) {
   // `--sans-libres` le joue sans elles.
   {
     const controle = controlerLeFec(new TextEncoder().encode(fecRelu), { exercice: ANNEE })
+    if (SORTIES) {
+      writeFileSync(`${SORTIES}/fec-relu.txt`, fecRelu)
+      const inst = lireInstantane2035(apres.exercices.find((e) => e.annee === ANNEE)?.declaration)
+      if (inst) writeFileSync(`${SORTIES}/cases-validees.json`, JSON.stringify({ cases: inst.cases, arrondies: inst.formulaire }))
+    }
     const instantane = lireInstantane2035(apres.exercices.find((e) => e.annee === ANNEE)?.declaration)
     const releve3112 = apres.controles.filter((k) => k.periode_fin === FIN).map((k) => Number(k.solde_final))
     console.log(`11f. le contrôleur indépendant du FEC relu : ${controle.lignes.length} lignes, ${controle.ecritures} écritures, ${controle.vingtDeux ? '22' : '18'} champs, `
