@@ -1,5 +1,6 @@
 import { libelleDeLigne, type ColumnMapping } from './csv'
 import { formatMoney } from './format'
+import { accorderLeGroupe, formeDuGroupe } from './pluriel'
 
 // Lignes de solde d'un relevé bancaire, et contrôle de cohérence qui en découle.
 //
@@ -72,8 +73,8 @@ export function phraseDesSoldes(nombre: number): string | null {
     return 'Aucune ligne de solde reconnue : le relevé s’importe sans vérification de son arithmétique (solde d’ouverture + '
       + 'mouvements = solde de clôture).'
   }
-  return `${nombre} ligne${nombre > 1 ? 's' : ''} de solde reconnue${nombre > 1 ? 's' : ''}, alors qu’il en faut exactement deux `
-    + '(ouverture et clôture) : le relevé s’importe sans vérification de son arithmétique. Ces lignes ne s’importent pas.'
+  return `${accorderLeGroupe(nombre, 'ligne[s] de solde reconnue[s]')}, alors qu’il en faut exactement deux `
+    + `(ouverture et clôture) : le relevé s’importe sans vérification de son arithmétique. ${formeDuGroupe(nombre, '[Cette ligne ne s’importe|Ces lignes ne s’importent]')} pas.`
 }
 
 // Repère les lignes qui décrivent un solde plutôt qu'une opération. Deux signaux, volontairement
