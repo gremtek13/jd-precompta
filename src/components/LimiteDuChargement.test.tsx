@@ -60,13 +60,23 @@ describe('LimiteDuChargement', () => {
 
   it('reconnaît les messages des trois moteurs et de Vite, rien d’autre', () => {
     for (const m of ['Failed to fetch dynamically imported module: x', 'error loading dynamically imported module: x',
-      'Importing a module script failed.', 'Unable to preload CSS for /assets/a.css']) expect(estUnMorceauPerime(new TypeError(m))).toBe(true)
-    for (const v of [new Error('Failed to fetch'), { message: 42 }, null, 'Failed to fetch dynamically imported module']) {
+      'Importing a module script failed.', 'Unable to preload CSS for /assets/a.css',
+      // WebKit, un morceau disparu servi en page HTML (un repli de l'hébergeur, un portail de Wi-Fi public).
+      '\'text/html\' is not a valid JavaScript MIME type.']) expect(estUnMorceauPerime(new TypeError(m))).toBe(true)
+    for (const v of [new Error('Failed to fetch'), new Error('Load failed'), { message: 42 }, null, 'Failed to fetch dynamically imported module']) {
       expect(estUnMorceauPerime(v)).toBe(false)
     }
   })
 
   it('la phrase ne tutoie ni ne vouvoie', () => {
     expect(PHRASE_DU_MORCEAU_PERIME).not.toMatch(/\b(tu|te|ton|ta|tes|vous|votre|vos)\b/i)
+  })
+
+  // Le moteur ne distingue pas un déploiement d'une connexion perdue (un iPhone dans un tunnel) : recharger hors connexion perdrait
+  // l'application entière, la phrase dit donc les deux causes et d'attendre la connexion.
+  it('la phrase dit les deux causes, la mise à jour et la connexion coupée', () => {
+    expect(PHRASE_DU_MORCEAU_PERIME).toMatch(/mise à jour/)
+    expect(PHRASE_DU_MORCEAU_PERIME).toMatch(/connexion est coupée/)
+    expect(PHRASE_DU_MORCEAU_PERIME).toMatch(/une fois la connexion revenue/)
   })
 })
