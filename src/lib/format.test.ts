@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ajouterJours, ajouterMois, anneeDe, anneeEtMoisEcoules, anneeLocaleDe, aujourdHuiAParis, cleFournisseur, dateAParis, comptesParMois, dateLocaleDe, dernierJourDuMois, formatDate, formatMoney, formaterPrixUnitaire, formaterQuantite, jourDe, motsDIdentite, moisDe, nomDeFichierLisible, nomUnique, premierJourDuMoisCourant } from './format'
+import { ajouterJours, ajouterMois, anneeDe, anneeEtMoisEcoules, anneeLocaleDe, aujourdHuiAParis, cleFournisseur, dateAParis, comptesParMois, dateLocaleDe, dernierJourDuMois, formatDate, formatMoney, formaterPrixUnitaire, formaterQuantite, jourDe, jourEnLettresAParis, motsDIdentite, moisDe, nomDeFichierLisible, nomUnique, premierJourDuMoisCourant } from './format'
 
 // Ces primitives existent pour une raison précise : trois calculs de dates de l'application
 // passaient par `new Date(...)` puis `toISOString()`, ce qui rendait la veille du bon jour dès que
@@ -584,5 +584,21 @@ describe('nomDeFichierLisible', () => {
 
   it('garde le chiffre, le tiret et le souligné, comme hier', () => {
     expect(nomDeFichierLisible('SCM_2025-bis')).toBe('SCM_2025-bis')
+  })
+})
+
+describe('jourEnLettresAParis', () => {
+  it('écrit le premier du mois « 1er », jamais « 1 » (parcours du 01/01/2027)', () => {
+    expect(jourEnLettresAParis(new Date('2027-01-01T10:00:00+01:00'))).toBe('vendredi 1er janvier')
+    expect(jourEnLettresAParis(new Date('2027-02-01T10:00:00+01:00'))).toBe('lundi 1er février')
+  })
+  it('garde les autres jours tels quels, sans toucher au 11, au 21 ni au 31', () => {
+    expect(jourEnLettresAParis(new Date('2027-01-15T10:00:00+01:00'))).toBe('vendredi 15 janvier')
+    expect(jourEnLettresAParis(new Date('2027-01-11T10:00:00+01:00'))).toBe('lundi 11 janvier')
+    expect(jourEnLettresAParis(new Date('2027-01-21T10:00:00+01:00'))).toBe('jeudi 21 janvier')
+    expect(jourEnLettresAParis(new Date('2026-12-31T10:00:00+01:00'))).toBe('jeudi 31 décembre')
+  })
+  it('lit le jour à Paris : 23 h 30 UTC le 31 décembre est déjà le 1er janvier', () => {
+    expect(jourEnLettresAParis(new Date('2026-12-31T23:30:00Z'))).toBe('vendredi 1er janvier')
   })
 })

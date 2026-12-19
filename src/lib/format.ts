@@ -272,6 +272,18 @@ export function aujourdHuiAParis(): string {
   return dateAParis(new Date())
 }
 
+// LE JOUR EN LETTRES, EN TÊTE DES ACCUEILS (« vendredi 15 janvier ») : le premier du mois s'écrit « 1er », jamais « 1 »
+// (parcours du 01/01/2027 rejoué le 19/12/2026 : l'accueil du praticien et le tableau de bord du cabinet disaient
+// « vendredi 1 janvier »). `Intl` ne connaît pas l'ordinal : le jour se remplace dans ses parties, le reste à l'identique,
+// à Paris comme les autres « aujourd'hui » de l'application.
+let formateurDuJourEnLettres: Intl.DateTimeFormat | null = null
+export function jourEnLettresAParis(instant: Date): string {
+  formateurDuJourEnLettres ??= new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' })
+  return formateurDuJourEnLettres.formatToParts(instant)
+    .map((p) => (p.type === 'day' && p.value === '1' ? '1er' : p.value))
+    .join('')
+}
+
 export function moisDe(date: string): number {
   return Number(date.slice(5, 7))
 }
