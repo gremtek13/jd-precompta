@@ -60888,3 +60888,84 @@ gardes de tête et de fin par empreinte, bloc PU de `rls.sql` (EN ATTENTE), huit
 seule et en chaîne dans trois ordres, 2 100 sondes de sept profils identiques avant et après, retours rendant la signature.
 Non vérifié : l'`alter policy` du stockage en production. Suite entière avant les trois derniers commits : 1 378 fichiers,
 31 722 tests verts.
+
+
+### 19/12/2026 — NEUVIÈME VAGUE : LA 58 EN PRODUCTION (328), L'IPHONE, LES FILETS DE LA VALIDATION, LE REMÈDE ÉPROUVÉ
+
+(Agents `architecte`, `dev` et d'exécution, l'après-midi du 19/12/2026.)
+
+**La 58 en production (328).** `policies_anciennes_aux_seuls_connectes`, appliquée par `apply_migration` sur l'accord du
+cabinet (POLPUB-Q1 (A), POLPUB-migration (A)), version `20261219134926` datée par l'outil, texte inchangé à l'octet
+(`057720664079e7f4f31e8fcc4e2decff`, aussi l'empreinte de la ligne d'historique) : plus aucune policy de `public` ni de
+`storage` au rôle `public`. Avant l'application, ses deux gardes posent `lock_timeout` à trois secondes, locales à la
+transaction (sous une transaction qui tient une table, elle échouait en 3,05 s sans rien changer, au lieu de bloquer
+l'application). Rangement : socle régénéré (ses dix-sept policies `to authenticated`), trois contrôles égaux, l'export
+rejoué dans une base vide égal à la production ; le détail et les essais au paragraphe 328 de `supabase/schema/README.md`.
+Deux défauts trouvés au rangement : `restaurationEtSuppressionDUnDossier` prenait son empreinte sur `polroles::text`, des oid
+qui diffèrent entre la production et une réplique (lit désormais les rôles par leur nom) ; `dossiersOuverts.test.ts` levait
+sur tout `alter policy … to` de `dossiers` (rejoue désormais la seule clause `to`).
+
+**Le dépôt depuis un iPhone.** Une photo de plus de 10 Mio que le navigateur n'a pas redécodée ne part plus vers le 413
+d'`extract-piece` : `extractPiece` lève avant l'appel, la pièce est dite « non lue ». Une photo HEIC sous un nom d'image
+(« .jpg », « .png ») se refuse sur ses octets, avant tout envoi, au dépôt (l'espace client ajoute son remède, « Prendre une
+photo ») et à la réception par e-mail (`marqueHeic` dans le bloc copié `bornesDesPieces`, écartée sous `format` ; la liste des
+pièces jointes écartées dit alors le remède, `PHOTO_HEIC_AU_CABINET`, `PHOTO_HEIC_AU_CLIENT`). Les photos « image.jpg » d'un
+même lot reçoivent leur rang dans le bilan, deux dépôts du même nom disent leur heure ; une coupure dit combien sont arrivés
+et que le lot se redépose sans doublon. Relecture adverse sans défaut. `receive-email` est À REDÉPLOYER pour la réception.
+
+**Le jour de Paris sur iPhone et le morceau non chargé.** `useJourDeParis` relit aussi au `pageshow` (le cache avant-arrière
+ne garantit pas `visibilitychange`) et par un sondage d'une minute (l'application installée reprend parfois sans évènement).
+Le refus MIME de WebKit d'un morceau disparu (« 'text/html' is not a valid JavaScript MIME type ») se reconnaît comme un
+morceau périmé ; la phrase dit aussi la connexion coupée et de recharger une fois revenue.
+
+**JANV-Q5, JANV-Q6, CABNEUF-Q5 (réponses recommandées, pas encore tranchées).** JANV-Q5 : la Vue d'ensemble et le tableau de
+bord ne réclament les pièces et les appels de l'année qui commence qu'après le 31 janvier, par `piecesEtAppelsReclames`.
+JANV-Q6 : l'anneau de l'accueil du client ne compte plus un relevé que rien n'attend (`pasEncoreAttendu`, « Rien à envoyer
+encore pour <année> »). CABNEUF-Q5 : avant la première année tenue, rien n'est réclamé, l'exercice en cours compris
+(`exercicesAReclamer`, `tenueDes`). Défaut de « Mes pièces » relevé en relecture adverse : la liste « Ce qu'il reste à
+envoyer » se montrait avant le retour de la première année tenue (relevés de 2026 en rouge pour une tenue à partir de 2027) ;
+elle dit « Chargement… » jusque-là (`lireLaPremiereAnneeTenue` ne lève jamais).
+
+**Le remède du relevé (REL-BQ1-Q10).** Défaut grave trouvé avant toute levée : deux relevés contrôlés qui se recouvrent
+montraient chacun les mouvements de l'autre, et en alternant, 27 retraits au lieu de 14 effaçaient treize opérations. Un
+mouvement d'un relevé contrôlé importé avant ne se retire plus d'ici ; le jumeau se prend un pour un, jamais sous la
+signature du dédoublonnage. Puis éprouvé en base (`outils/repetition/enBase.mts --variante=a1 --remede`, la requête de
+l'écran) sur une copie de réplique à 327 : 14 retraits, 0 relevé qui ne tient plus, la 2035 identique à l'octet à celle de
+l'année sans doublon [À COMPLÉTER PAR LA SESSION : le FEC à l'octet, s'il a été comparé], 169 `created_at` relus après la
+restauration, 0 changé. Le banc a sa carte (levier `banc-remede`). Drapeaux toujours baissés (`REMEDE_DU_RELEVE_PREVU`,
+`CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU`) ; REL-BQ1-Q10 et OFX-COUV-Q1 restent ouvertes.
+
+**Le contre-calcul de la 2035 corrigé ; l'application avait raison.** Sur la répétition en base avec les écritures libres,
+douze écarts de 300 € et une anomalie sur le 671200. La charge d'énergie rattachée au 31/12 (606100 face au 408000) n'est pas
+payée dans l'année et ne se déduit pas (BOI-BNC-BASE-40-10, § 110 et § 260) : `contreCalcul2035.mjs` écarte désormais une ligne
+de classe 6 ou 7 dont la contrepartie n'est que des comptes 40 et 41, et le dit. Le 671200 est une pénalité que l'expert sort
+de la 2035 (§ 100). Après : 0 anomalie, 0 écart. La répétition a trois variantes adverses avant la validation
+(`--variante=a1|a2|b|c1|c2` : avril importé deux fois, laissé ou classé ; un achat du 26/12 payé le 02/01 ; une échéance
+rapprochée modifiée sans puis avec la réécriture de son écriture) et `--sorties=<dossier>` pour le contre-calcul.
+
+**Le millésime 2027.** PASS 2027 : 48 900 € (arrêté du 18/11/2026, JO du 28/11/2026), lu par le plafond des facultatives ;
+l'estimation de l'Urssaf n'emprunte pas les taux de 2026 et se tait sur une année hors de `ANNEES_DES_TAUX_DE_L_URSSAF`. La
+carte Véhicules dit que le barème kilométrique des revenus 2026 est repris de 2025 (`BAREMES_A_CONFIRMER`,
+`avisDuBaremeAConfirmer`), aucun montant changé. KM2027-Q1 tranchée, préparée 60 [À COMPLÉTER PAR LA SESSION : son objet et
+son état, aucun commit de ce lot ne la porte].
+
+**Les filets de la validation.** VALID-BANQUE-Q1 : derrière `BANQUE_AU_RELEVE_BLOQUANTE_PREVUE` (baissé dans ce lot ; sa
+levée [À COMPLÉTER PAR LA SESSION]), l'écart du 512 au relevé devient le préalable bloquant `banque-au-releve-retenue` quand un
+relevé contrôlé et cohérent finit le 31 décembre sur chaque compte du groupe, sinon l'avertissement d'hier
+(`lib/banqueAuReleveRetenue.ts`, le remède : chercher un mois entré deux fois ; la variante a2 en est le cas). VALID-COTIS-Q1 :
+la préparée 59 `cotisations_a_la_validation` (md5 `0230e341aed57fd5bc97651e951a2943`), un déclencheur différé sur
+`exercices_valides` qui refuse la validation quand une échéance rapprochée de l'exercice n'a pas au brouillon, au centime,
+l'écriture que `rapprocher_cotisation` composerait ; dans la chaîne avant C7, `COTISATIONS_A_LA_VALIDATION_PREVUES` baissé ;
+la variante c1, validée hier, y est refusée ; fiche VALIDCOTIS-migration en attente.
+
+**Documentation et préparation du jour J.** La documentation des traitements, version du 19/12/2026 (copie datée
+`2026-12-19-53e773f6`) : ce qui est livré depuis le 12/12, et trois corrections (la forme 2 ne scelle pas la pièce d'une
+écriture libre ; les refus de `valider_exercice` ; la version de la documentation). `RGPD.md` et `PLAN_DE_REPRISE.md` relus
+contre le code. `docs/jour-j-premier-dossier-reel.md` : la veille et le jour même (la 57, `receive-email`, l'accès d'essai
+retiré de `test` puis `rls.sql` rejoué, la double authentification de l'équipe, MVP-D8 et MVP-D9, la création, les
+sauvegardes, le premier mois), huit lectures SQL jugées simples par le garde-fou. Les déroulés de la démonstration suivent
+JANV-Q1 et JANV-Q4.
+
+**À ne pas réenquêter.** `rls.sql` entier et `exemplairesDesFactures` ne se rejouent pas par `execute_sql` (trop longs pour
+l'outil) ; `banqueClient` s'arrête en production sur ESSAI_IMPOSSIBLE (le client d'essai a un accès à `test`) : tous trois se
+jouent sur une copie de réplique. Le contre-calcul ne se corrige plus vers l'application sur une charge face à un tiers seul.
