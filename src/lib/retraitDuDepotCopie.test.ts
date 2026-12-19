@@ -123,7 +123,11 @@ describe('la copie du bloc retraitDuDepot dans receive-email, plateforme-agreee 
     }
     // receive-email : le retrait n'est tenté que sous le refus rendu ; l'ancienne compensation sur toute erreur a disparu.
     expect(horsBloc['receive-email']).toMatch(/if \(refusRenduParLaBase\(insertError\)\) \{\n\s+const resultat = await retirerLeFichierDepose\(supabase, path\)/)
-    expect(horsBloc['receive-email'].match(/retirerLeFichierDepose\(/g)?.length).toBe(2)
+    // Et sous le dépôt sans réponse (seconde relecture adverse du 19/12/2026) : avant toute insertion, aucune ligne ne peut désigner
+    // le fichier que le stockage a peut-être écrit — le retrait ne laisse aucune pièce sans fichier.
+    expect(horsBloc['receive-email']).toMatch(/if \(echecPassagerDuStockage\(uploadError\)\) \{\n(?:\s+\/\/[^\n]*\n)+\s+const resultat = await retirerLeFichierDepose\(supabase, path\)/)
+    expect(horsBloc['receive-email'].indexOf('retirerLeFichierDepose(supabase, path)')).toBeLessThan(horsBloc['receive-email'].indexOf('.from("pieces").insert('))
+    expect(horsBloc['receive-email'].match(/retirerLeFichierDepose\(/g)?.length).toBe(3)
     expect(horsBloc['receive-email']).not.toMatch(/error: erreurRetrait/)
     // plateforme-agreee : sans réponse de la base, la réponse part avant tout retrait.
     const apresLInsertion = horsBloc['plateforme-agreee'].slice(horsBloc['plateforme-agreee'].indexOf('if (erreurPiece || !piece) {'))

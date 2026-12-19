@@ -14,6 +14,7 @@ const SOURCE = readFileSync(CHEMIN, 'utf8')
 
 interface Jugements {
   statutPassager: (statut: number) => boolean
+  statutPassagerDeResend: (statut: number) => boolean
   echecPassagerDeResend: (erreur: unknown) => boolean
   echecPassagerDuStockage: (erreur: unknown) => boolean
   refusPassagerDeLaBase: (erreur: unknown) => boolean
@@ -85,11 +86,23 @@ describe('receive-email — les jugements de l’échec passager', () => {
     expect(j.echecPassagerDeResend({ name: 'dns_lookup_failed' })).toBe(true)
     expect(j.echecPassagerDeResend({ statusCode: 404, name: 'not_found' })).toBe(false)
     expect(j.echecPassagerDeResend({ statusCode: 404, name: 'application_error' })).toBe(false)
-    expect(j.echecPassagerDeResend({ statusCode: 401, name: 'missing_api_key' })).toBe(false)
+    // La clé refusée se répare (seconde relecture adverse du 19/12/2026) : passagère, sous son statut comme sous son seul genre.
+    expect(j.echecPassagerDeResend({ statusCode: 401, name: 'missing_api_key' })).toBe(true)
+    expect(j.echecPassagerDeResend({ statusCode: 403, name: 'restricted_api_key' })).toBe(true)
+    expect(j.echecPassagerDeResend({ name: 'invalid_api_key' })).toBe(true)
+    expect(j.echecPassagerDeResend({ statusCode: 422, name: 'validation_error' })).toBe(false)
     expect(j.echecPassagerDeResend({ name: 'not_found' })).toBe(false)
     expect(j.echecPassagerDeResend({})).toBe(false)
     expect(j.echecPassagerDeResend(null)).toBe(false)
     expect(j.echecPassagerDeResend('délai')).toBe(false)
+  })
+
+  it('Resend et son lien de téléchargement : 401 et 403 se réparent ; 404 et 410 sont définitifs', () => {
+    for (const s of [401, 403, 408, 429, 500, 503]) expect(j.statutPassagerDeResend(s), String(s)).toBe(true)
+    for (const s of [400, 404, 410, 413, 422]) expect(j.statutPassagerDeResend(s), String(s)).toBe(false)
+    // Le statut d'un autre que Resend ne change pas : 401 et 403 y restent définitifs.
+    expect(j.statutPassager(401)).toBe(false)
+    expect(j.statutPassager(403)).toBe(false)
   })
 
   it('le stockage : sans statut ou un statut passager ; un refus 4xx définitif', () => {
@@ -127,8 +140,14 @@ describe('receive-email — les jugements de l’échec passager', () => {
     for (const v of [undefined, null, '', 42, 'hier', '2026-13-45T99:99:00Z', '19/12/2026 10:00']) {
       expect(j.derniereTentative(v, maintenant), String(v)).toBe(true)
     }
-    // Un instant à venir (une horloge de Resend en avance) n'est pas la dernière.
+    // Un instant à venir de quelques minutes (une horloge en avance) n'est pas la dernière ; au-delà d'une heure, il se tient pour
+    // illisible — sinon il ne vieillirait jamais assez, et la huitième tentative rendrait encore 503.
     expect(j.derniereTentative('2026-12-19T12:05:00Z', maintenant)).toBe(false)
+    expect(j.derniereTentative('2026-12-19T13:00:00Z', maintenant)).toBe(false)
+    expect(j.derniereTentative('2026-12-19T13:00:01Z', maintenant)).toBe(true)
+    expect(j.derniereTentative('2027-12-19T12:00:00Z', maintenant)).toBe(true)
+    // Un rejeu demandé au tableau de bord de Resend, des jours plus tard : la dernière.
+    expect(j.derniereTentative('2026-12-10T12:00:00Z', maintenant)).toBe(true)
   })
 
   it('un défaut planté : le seuil avancé sous la septième tentative — attrapé', () => {
