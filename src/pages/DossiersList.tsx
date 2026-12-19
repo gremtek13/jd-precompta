@@ -9,6 +9,7 @@ import { rechercherCodeNaf } from '../lib/sirene'
 import { avisDuSiretDuDossier, siretDuDossierAEnregistrer } from '../lib/siretDuDossier'
 import { correspondALaRecherche } from '../lib/recherche'
 import { anneeEtMoisEcoules, aujourdHuiAParis, dateRelative, moisDe } from '../lib/format'
+import { useJourDeParis } from '../lib/jourDeParis'
 import { phraseDeLaPremiereAnnee } from '../lib/phraseDeLaPremiereAnnee'
 import { INTRODUCTION_DES_PREMIERS_PAS, TITRE_DES_PREMIERS_PAS, premiersPasDuCabinet } from '../lib/premiersPasDuCabinet'
 import { accorder, accorderLeGroupe } from '../lib/pluriel'
@@ -341,9 +342,13 @@ export default function DossiersList() {
     setLoading(false)
   }
 
+  // Le mois de Paris, relu au retour sur l'onglet et au passage de minuit (lib/jourDeParis.ts) : la liste restée ouverte le
+  // 31 décembre se recharge en janvier, et l'année des en-têtes change AVEC les chiffres qu'elle étiquette (`load` les lit
+  // ensemble) ; l'année et le compte de mois ne dépendent que du mois.
+  const moisDeParis = useJourDeParis().slice(0, 7)
   useEffect(() => {
     load(compte)
-  }, [compte])
+  }, [compte, moisDeParis])
 
   // Même moteur de recherche que partout ailleurs (lib/recherche) : insensible aux accents et aux
   // majuscules, et multi-termes. Cherche aussi sur le SIRET et le contact, pas seulement le nom —

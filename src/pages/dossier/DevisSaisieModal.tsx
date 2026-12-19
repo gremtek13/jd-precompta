@@ -8,7 +8,7 @@ import { pourLEspace, type EspaceVentes } from '../../lib/espaceVentes'
 import { libelleTypeContact } from '../../lib/contactsVue'
 import { livraisonOuverte, sirenOuvert, versEntreprise, type SaisieMentions } from '../../lib/mentionsFacture'
 import {
-  DEVIS_CITENT_UN_CONTACT, ligneDevisVide, lignesDeLaSaisie, REGLES_D_UNE_LIGNE_DE_DEVIS, refusDeLaSaisieDevis, totauxDeLaSaisie, type CibleDevis, type EmissionAJuger,
+  DEVIS_CITENT_UN_CONTACT, ligneDevisVide, lignesDeLaSaisie, REGLES_D_UNE_LIGNE_DE_DEVIS, refusDeLaSaisieDevis, totauxDeLaSaisie, validiteParDefaut, type CibleDevis, type EmissionAJuger,
   type LigneDevisSaisie, type SaisieDevis,
 } from '../../lib/devis'
 import { lireLesContacts, type LectureDesContacts } from '../../lib/contactsLecture'
@@ -75,7 +75,19 @@ export default function DevisSaisieModal(props: Props) {
   const clientsNonLus = (erreur: unknown) => motifSelonLEspace(espace, motifDeLaLecture(
     espace === 'client' ? 'Tes clients n’ont pas pu être lus' : 'Les clients n’ont pas pu être lus', erreur,
   ))
-  const [saisie, setSaisie] = useState(props.depart)
+  const [saisieBrute, setSaisie] = useState(props.depart)
+  // LA DATE ET LA VALIDITÉ D'UN DEVIS NEUF SUIVENT LE JOUR (relecture du 19/12/2026, lib/jourDeParis.ts) : la vue donne le jour de
+  // Paris relu au retour sur l'onglet et au passage de minuit ; tant que la saisie ne les a pas changées, la date proposée est ce
+  // jour et la validité celle qu'il donne par défaut. Rangées à l'ouverture, une fenêtre ouverte la veille datait le devis de la
+  // veille. Un brouillon garde les siennes ; une date ou une validité saisie ne bouge plus.
+  const [dateSaisie, setDateSaisie] = useState(!cible.nouveau || props.depart.dateEmission !== aujourdHui)
+  const [validiteSaisie, setValiditeSaisie] = useState(
+    !cible.nouveau || props.depart.dateValidite !== validiteParDefaut(props.depart.dateEmission))
+  const saisie: Omit<SaisieDevis, 'lignes'> = {
+    ...saisieBrute,
+    dateEmission: dateSaisie ? saisieBrute.dateEmission : aujourdHui,
+    dateValidite: validiteSaisie ? saisieBrute.dateValidite : validiteParDefaut(aujourdHui),
+  }
   const [lignes, setLignes] = useState(props.lignesDeDepart)
   // Les clés des lignes ajoutées : jamais celles des lignes lues (« l0 », « l1 »…).
   const prochaineCle = useRef(0)
@@ -83,7 +95,7 @@ export default function DevisSaisieModal(props: Props) {
   const [lectureContacts, setLectureContacts] = useState<LectureContacts | null>(null)
   const [choixOuvert, setChoixOuvert] = useState(false)
   const [remplacement, setRemplacement] = useState<Remplacement | null>(null)
-  const devisAChange = useSaisieModifiee({ saisie, lignes }, true)
+  const devisAChange = useSaisieModifiee({ saisie: saisieBrute, lignes }, true)
   // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
   const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
     fermer: props.onClose,
@@ -237,11 +249,11 @@ export default function DevisSaisieModal(props: Props) {
         <div className="field-row">
           <div className="field">
             <label htmlFor="devis-date">Date du devis</label>
-            <input id="devis-date" type="date" value={saisie.dateEmission} onChange={(e) => changer('dateEmission', e.target.value)} />
+            <input id="devis-date" type="date" value={saisie.dateEmission} onChange={(e) => { setDateSaisie(true); changer('dateEmission', e.target.value) }} />
           </div>
           <div className="field">
             <label htmlFor="devis-validite">Valable jusqu’au</label>
-            <input id="devis-validite" type="date" value={saisie.dateValidite} onChange={(e) => changer('dateValidite', e.target.value)} />
+            <input id="devis-validite" type="date" value={saisie.dateValidite} onChange={(e) => { setValiditeSaisie(true); changer('dateValidite', e.target.value) }} />
           </div>
         </div>
         <div className="field-row">

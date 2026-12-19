@@ -1933,3 +1933,44 @@ describe('FinancementTab — relecture adverse du câblage', () => {
     expect((within(modale).getByRole('button', { name: 'Publier cette situation' }) as HTMLButtonElement).disabled).toBe(true)
   })
 })
+
+// LES FENÊTRES RESTÉES OUVERTES PASSÉ LE 31 DÉCEMBRE (relecture du 19/12/2026, lib/jourDeParis.ts) : l'arrêté de la situation
+// et l'année de référence du prévisionnel se rangeaient à l'ouverture ; ils suivent le jour relu au retour sur l'onglet tant
+// que la saisie ne les a pas changés.
+describe('FinancementTab — les fenêtres restées ouvertes passé le 31 décembre', () => {
+  const revenirLeLendemain = () => {
+    vi.setSystemTime(new Date('2027-01-01T08:00:00Z'))
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+  }
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-31T16:00:00Z'))
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('la situation intermédiaire s’arrête au jour relu, et une date saisie ne bouge plus', async () => {
+    render(<FinancementTab plan={PLAN_PAR_DEFAUT} ventesParLesFactures={false} dossierId="d" assujettiTva modeComptable="tresorerie" />)
+    await cliquerGenerer(await screen.findByRole('heading', { name: 'Situation intermédiaire', level: 3 }))
+    const date = () => (screen.getByLabelText('À la date du') as HTMLInputElement).value
+    expect(date()).toBe('2026-12-31')
+    revenirLeLendemain()
+    expect(date()).toBe('2027-01-01')
+    fireEvent.change(screen.getByLabelText('À la date du'), { target: { value: '2026-12-31' } })
+    vi.setSystemTime(new Date('2027-01-02T08:00:00Z'))
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(date()).toBe('2026-12-31')
+  })
+
+  it('l’année de référence proposée du prévisionnel suit l’année', async () => {
+    render(<FinancementTab plan={PLAN_PAR_DEFAUT} ventesParLesFactures={false} dossierId="d" assujettiTva modeComptable="tresorerie" />)
+    const tuile = screen.getByText('Trésorerie actuelle (banque)').parentElement as HTMLElement
+    await waitFor(() => expect(tuile.querySelector('strong')?.textContent).not.toBe('—'))
+    const titre = screen.getByRole('heading', { name: 'Prévisionnel à 3 ans', level: 3 })
+    await act(async () => { within(titre.parentElement as HTMLElement).getByRole('button').click() })
+    const annee = () => (screen.getByLabelText('Année de référence') as HTMLInputElement).value
+    expect(annee()).toBe('2025')
+    revenirLeLendemain()
+    expect(annee()).toBe('2026')
+  })
+})

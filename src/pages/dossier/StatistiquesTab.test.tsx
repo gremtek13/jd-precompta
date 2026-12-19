@@ -765,6 +765,17 @@ describe('StatistiquesTab — les comptes de tiers, en engagement', () => {
     expect([...pied.children].map((c) => (c.textContent ?? '').replace(/\s/g, ' '))).toEqual(['Total', '130,00 €', '—', '—', '50,00 €', '—'])
   })
 
+  // L'ONGLET RESTÉ OUVERT PASSÉ MINUIT (relecture du 19/12/2026, lib/jourDeParis.ts) : l'arrêté « à aujourd'hui » se relit au
+  // retour sur l'onglet, sans attendre une frappe.
+  it('l’arrêté du jour suit le jour, l’onglet resté ouvert depuis la veille', async () => {
+    monter('toutes')
+    expect(await screen.findByText('Comptes de tiers au 15/04/2026')).toBeTruthy()
+    vi.setSystemTime(new Date('2026-04-16T08:00:00Z'))
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(screen.getByText('Comptes de tiers au 16/04/2026')).toBeTruthy()
+  })
+
   // L'ouverture est le point de départ des comptes, pas une écriture de son seul exercice : l'année d'après, elle
   // compte encore — c'est ce qui distingue la vue à une date de la balance d'un exercice.
   it('garde l’ouverture d’un dossier repris dans la vue de l’exercice suivant', async () => {
