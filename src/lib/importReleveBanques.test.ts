@@ -51,6 +51,8 @@ import {
 } from './importReleve'
 import { decoderReleve, lireReleveOfxQif, REGLAGE_OFX_QIF } from './releveOfxQif'
 import { controlerSolde, phraseDesSoldes } from './soldeReleve'
+import { conventionAGarder, conventionALImport, periodesCouvertes, relireLesControles, type ControleARelire } from './couvertureRelue'
+import { partagerAvecLesJumeaux } from './jumeauxALImport'
 
 // Les octets d'un jeu d'essai dans l'encodage de sa banque.
 type Encodage = 'windows-1252' | 'iso-8859-15' | 'utf-8' | 'utf-8-bom'
@@ -670,5 +672,46 @@ describe('Une année entière, mois par mois, puis l’année d’un seul fichie
     const chevauche = recouvrements(nouvelles.map((n) => n.date), enBase)
     expect(chevauche.map((c) => c.source)).toEqual(Array.from({ length: 12 }, (_, i) => `releve-2025-${i + 1}.csv`))
     expect(phraseDesRecouvrements(chevauche)).toMatch(/^La période de ce relevé recouvre celle d’un relevé déjà importé : « releve-2025-1\.csv »/)
+  })
+
+  // LES JUMEAUX À L'IMPORT (lib/jumeauxALImport.ts, `JUMEAUX_A_L_IMPORT_PREVUS`, baissé) : la même année, chaque mois contrôlé par
+  // son solde courant ; l'OFX de l'année ne fait plus entrer ses 24 libellés longs, et chaque relevé mensuel tient encore.
+  it('levé, l’année en OFX : les 24 libellés longs sont des jumeaux probables, rien n’entre deux fois, chaque mois tient', () => {
+    const enBase: EnBase[] = []
+    const controles: ControleARelire[] = []
+    for (let m = 1; m <= 12; m++) {
+      const { r } = importer(fichier(operationsDuMois(m), ouvertureDuMois[m]), `releve-2025-${m}.csv`, enBase)
+      const k = r.controle
+      if (!k) throw new Error('mois sans contrôle')
+      controles.push({ id: String(m), coherent: k.coherent, periode_debut: k.dateInitiale, periode_fin: k.dateFinale, solde_initial: k.soldeInitial,
+        // La convention que l'écran garde (REL-BQ1-Q3) : le fichier la prouve, une opération au jour de son solde d'ouverture.
+        solde_final: k.soldeFinal, somme_mouvements: k.sommeMouvements,
+        convention_du_solde: conventionAGarder(conventionALImport(k, r.releve.operations, null), null) })
+    }
+    expect(controles.every((k) => k.convention_du_solde === 'matin')).toBe(true)
+    const couvertes = periodesCouvertes(controles, enBase)
+    // Du 2 de chaque mois (le jour de sa première opération) à sa fin : le 1er, sans opération, n'est couvert par aucun.
+    expect(couvertes).toHaveLength(12)
+    expect(couvertes[0]).toEqual({ debut: '2025-01-02', fin: '2025-01-31' })
+    const annee = Array.from({ length: 12 }, (_, i) => operationsDuMois(i + 1)).flat()
+    const ofx = ['OFXHEADER:100', 'DATA:OFXSGML', 'VERSION:102', '', '<OFX>', '<BANKMSGSRSV1>', '<STMTTRNRS>', '<TRNUID>0', '<STMTRS>',
+      '<CURDEF>EUR', '<BANKACCTFROM>', '<BANKID>99999', '<BRANCHID>00001', '<ACCTID>00000000000', '<ACCTTYPE>CHECKING', '</BANKACCTFROM>',
+      '<BANKTRANLIST>', '<DTSTART>20250101', '<DTEND>20251231',
+      ...annee.flatMap((o, i) => ['<STMTTRN>', `<TRNTYPE>${o.centimes < 0 ? 'DEBIT' : 'CREDIT'}`,
+        `<DTPOSTED>${o.jour.slice(6)}${o.jour.slice(3, 5)}${o.jour.slice(0, 2)}`, `<TRNAMT>${(o.centimes / 100).toFixed(2)}`,
+        `<FITID>FICTIF${i}`, `<NAME>${o.libelle.slice(0, 32)}`, '</STMTTRN>']),
+      '</BANKTRANLIST>', '</STMTRS>', '</STMTTRNRS>', '</BANKMSGSRSV1>', '</OFX>', ''].join('\r\n')
+    const l = lireReleveOfxQif(ofx)
+    if (!l || l.refus !== null) throw new Error(`refusé : ${l?.refus}`)
+    const operations = interpreterReleve(l.lignes, REGLAGE_OFX_QIF, AUCUNE_DECISION, [], '2099-12-31').operations
+    const p = partagerAvecLesJumeaux(operations, enBase, couvertes, new Set())
+    expect(p.dejaPresentes).toBe(48)
+    expect(p.jumeaux).toHaveLength(24)
+    expect(p.jumeaux.every((j) => j.nature === 'probable' && !j.importee)).toBe(true)
+    expect(p.nouvelles).toEqual([])
+    // Rien n'entre : chaque mois tient. Hier, les 24 entraient, et aucun mois ne tenait plus.
+    expect(relireLesControles(controles, [...enBase, ...p.nouvelles]).every((r) => r.tient)).toBe(true)
+    const hier = partagerParMultiplicite(operations, enBase).nouvelles
+    expect(relireLesControles(controles, [...enBase, ...hier]).filter((r) => r.tient)).toEqual([])
   })
 })
