@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { ConversionImpossible, convertirEnJpeg, type ImageDecodee, type OutilsDeConversion } from './conversionHeic'
-import type { EssaiDEncodage } from './conversionHeicRegle'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ConversionImpossible, convertirEnJpeg, OUTILS_DU_NAVIGATEUR, type ImageDecodee, type OutilsDeConversion } from './conversionHeic'
+import { AIRE_MAX, COTE_MAX, type EssaiDEncodage } from './conversionHeicRegle'
 
 // jsdom et node n'ont ni canevas ni `createImageBitmap` : les outils du navigateur sont injectés. Ce qui est jugé ici, c'est
 // l'ORDRE (le décodeur natif, puis libheif), les essais d'encodage, la signature du rendu et la libération de l'image. Le
@@ -112,9 +112,10 @@ describe('convertirEnJpeg', () => {
     expect(png.journal.liberations).toBe(1)
   })
 
-  it('des dimensions illisibles : `dimensions`, rien d’encodé', async () => {
+  // `dimensions` dit « trop grande pour cet appareil » (lib/pieceADeposer.ts) : une image de zéro pixel n'est pas trop grande.
+  it('des dimensions illisibles : `decodage`, jamais `dimensions`, rien d’encodé', async () => {
     const { outils: o, journal } = outils({ largeur: 0 })
-    await expect(convertirEnJpeg(photo, o)).rejects.toMatchObject({ code: 'dimensions' })
+    await expect(convertirEnJpeg(photo, o)).rejects.toMatchObject({ code: 'decodage' })
     expect(journal.essais).toEqual([])
     expect(journal.liberations).toBe(1)
   })
@@ -140,4 +141,71 @@ describe('convertirEnJpeg', () => {
     const { outils: o } = outils({ natif: 'leve', libheif: 'dimensions' })
     await expect(convertirEnJpeg(photo, o)).rejects.toMatchObject({ code: 'dimensions' })
   })
+
+  // Les photos par défaut des iPhone récents (24 Mpx) et leur plus grand format (48 Mpx) : lues par le décodeur du navigateur,
+  // elles ne passent jamais par la borne de libheif, et s'encodent réduites.
+  it.each([[5712, 4284], [8064, 6048], [4284, 5712]])('une photo de %i × %i lue par le navigateur : réduite à 4 096 pixels, libheif jamais appelée', async (l, h) => {
+    const { outils: o, journal } = outils({ largeur: l, hauteur: h, libheif: 'dimensions' })
+    expect((await convertirEnJpeg(photo, o)).type).toBe('image/jpeg')
+    expect(journal).toMatchObject({ natif: 1, libheif: 0, liberations: 1 })
+    const [premier] = journal.essais
+    expect(Math.max(premier.largeur, premier.hauteur)).toBe(COTE_MAX)
+    expect(premier.largeur * premier.hauteur).toBeLessThanOrEqual(AIRE_MAX)
+    expect(premier.qualite).toBe(0.9)
+  })
+})
+
+// LES OUTILS DU NAVIGATEUR EUX-MÊMES, sur un appareil TACTILE (`pointer: coarse` vrai), le décodeur natif simulé : ce qu'on juge,
+// c'est qu'aucune borne de dimensions ne s'applique à la voie native, que le seul canevas créé est celui de l'encodage, sous la
+// limite de Safari, et que l'image y est dessinée réduite. Le décodage réel de Safari n'est pas éprouvé ici (voir l'en-tête).
+describe('les outils du navigateur, sur un appareil tactile, le HEIC lu par le navigateur', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  function navigateur(largeur: number, hauteur: number) {
+    const journal = { canevas: [] as { largeur: number; hauteur: number }[], dessins: [] as number[][], fermes: 0, media: [] as string[] }
+    const bitmap = { width: largeur, height: hauteur, close: () => { journal.fermes += 1 } }
+    vi.stubGlobal('createImageBitmap', async (source: Blob, options: { imageOrientation?: string }) => {
+      expect(source.type).toBe('image/heic')
+      expect(options.imageOrientation).toBe('from-image')
+      return bitmap
+    })
+    vi.stubGlobal('matchMedia', (requete: string) => { journal.media.push(requete); return { matches: true } })
+    vi.stubGlobal('document', {
+      createElement: (balise: string) => {
+        expect(balise).toBe('canvas')
+        const toile = {
+          width: 0, height: 0,
+          getContext: () => ({
+            fillStyle: '', imageSmoothingEnabled: false, imageSmoothingQuality: 'low',
+            fillRect: () => {},
+            drawImage: (image: unknown, x: number, y: number, l: number, h: number) => {
+              expect(image).toBe(bitmap)
+              journal.dessins.push([x, y, l, h])
+            },
+          }),
+          toBlob: (rappel: (b: Blob) => void, type: string) => {
+            journal.canevas.push({ largeur: toile.width, hauteur: toile.height })
+            rappel(new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])], { type }))
+          },
+        }
+        return toile
+      },
+    })
+    return journal
+  }
+
+  it.each([[5712, 4284, 4096, 3072], [8064, 6048, 4096, 3072], [4200, 4200, 4096, 4096]])(
+    '%i × %i : convertie en %i × %i, le canevas sous la limite de Safari, aucune borne consultée',
+    async (l, h, attenduL, attenduH) => {
+      const journal = navigateur(l, h)
+      const rendu = await convertirEnJpeg(new Blob([new Uint8Array(16)]), OUTILS_DU_NAVIGATEUR)
+      expect(rendu.type).toBe('image/jpeg')
+      expect(journal.canevas).toEqual([{ largeur: attenduL, hauteur: attenduH }])
+      expect(journal.dessins).toEqual([[0, 0, attenduL, attenduH]])
+      for (const c of journal.canevas) expect(c.largeur * c.hauteur).toBeLessThanOrEqual(AIRE_MAX)
+      // Le pointeur n'est consulté que par libheif : la voie native ne le lit pas.
+      expect(journal.media).toEqual([])
+      expect(journal.fermes).toBe(1)
+    },
+  )
 })

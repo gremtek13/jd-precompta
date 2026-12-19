@@ -107,7 +107,10 @@ export async function deposerFichier(dossierId: string, fichierChoisi: File, has
   const { fichier: file, convertie, refus: refusDeLaConversion } = await fichierADeposer(fichierChoisi)
   const siConvertie = convertie === null ? {} : { convertie: convertie.nomOriginal }
   // Le décodeur des photos HEIC qui n'a pas pu se charger (la connexion coupée) : dit comme tel, jamais « format non pris en charge ».
-  if (refusDeLaConversion) return { statut: 'erreur', message: refusDeLaConversion.message }
+  // Une photo trop grande pour être convertie sur cet appareil : sa phrase, puis le remède du client, comme au refus du format.
+  if (refusDeLaConversion) {
+    return { statut: 'erreur', message: refusDeLaConversion.photoHeic ? `${refusDeLaConversion.message}, ${REMEDE_D_UNE_PHOTO_HEIC_AU_CLIENT}` : refusDeLaConversion.message }
+  }
   // LES BORNES DU SEAU D'ABORD (ligne 22.6), avant toute lecture et tout envoi : le glisser-déposer de « Mes pièces » et
   // l'appareil photo (`image/*`) laissaient partir n'importe quel fichier, de n'importe quel poids. Le refus est dit au
   // client avec le poids et la borne ; le fichier part RÉÉTIQUETÉ du type que le seau admet (voir lib/bornesStockage.ts).

@@ -133,7 +133,7 @@ vi.mock('./extraction', async (importOriginal) => {
 // LA CONVERSION D'UNE PHOTO HEIC (lib/pieceADeposer.ts) : le drapeau joué dans ses deux états par un accesseur, baissé par
 // défaut (tous les tests d'avant le jouent ainsi) ; la conversion du navigateur simulée, chaque appel rendant un JPEG DIFFÉRENT
 // (`conversion.varie`) pour éprouver la réservation de l'original dans un lot.
-const conversion = { prevue: false, appels: 0, echoue: false, varie: false, nonChargee: false }
+const conversion = { prevue: false, appels: 0, echoue: false, varie: false, nonChargee: false, tropGrande: false }
 vi.mock('./conversionHeicRegle', async (importOriginal) => {
   const reel = await importOriginal<typeof import('./conversionHeicRegle')>()
   return { ...reel, get CONVERSION_HEIC_PREVUE() { return conversion.prevue } }
@@ -148,6 +148,7 @@ vi.mock('./conversionHeic', async (importOriginal) => {
       await Promise.resolve()
       if (conversion.echoue) throw new reel.ConversionImpossible('decodage')
       if (conversion.nonChargee) throw new reel.ConversionImpossible('chargement')
+      if (conversion.tropGrande) throw new reel.ConversionImpossible('dimensions')
       return new Blob([new Uint8Array([0xff, 0xd8, 0xff]), `jpeg${conversion.varie ? rang : ''}`], { type: 'image/jpeg' })
     },
   }
@@ -173,6 +174,7 @@ beforeEach(() => {
   conversion.echoue = false
   conversion.varie = false
   conversion.nonChargee = false
+  conversion.tropGrande = false
   etat.presents = new Set()
   etat.lectureDoublonLeve = false
   etat.uploadError = null
@@ -691,6 +693,18 @@ describe('deposerFichier — la photo HEIC convertie en JPEG', () => {
     const { CONVERSION_NON_CHARGEE } = await import('./pieceADeposer')
     const issue = await deposerFichier('d1', photoHeic(), new Set())
     expect(issue).toEqual({ statut: 'erreur', message: CONVERSION_NON_CHARGEE })
+    expect(etat.lectures).toBe(0)
+    expect(journal).toEqual([])
+  })
+
+  it('une photo trop grande pour être convertie sur cet appareil : sa phrase, puis le remède du client, rien lu, rien envoyé', async () => {
+    conversion.prevue = true
+    conversion.tropGrande = true
+    const { CONVERSION_TROP_GRANDE } = await import('./pieceADeposer')
+    const { REMEDE_D_UNE_PHOTO_HEIC_AU_CLIENT } = await import('./retourDuDepot')
+    const issue = await deposerFichier('d1', photoHeic(), new Set())
+    expect(issue).toEqual({ statut: 'erreur', message: `${CONVERSION_TROP_GRANDE}, ${REMEDE_D_UNE_PHOTO_HEIC_AU_CLIENT}` })
+    expect(issue.statut === 'erreur' && issue.message).not.toMatch(/non pris en charge/)
     expect(etat.lectures).toBe(0)
     expect(journal).toEqual([])
   })

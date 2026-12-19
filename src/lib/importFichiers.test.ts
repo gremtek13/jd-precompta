@@ -116,7 +116,7 @@ vi.mock('./extraction', async (importOriginal) => {
 })
 
 // La conversion d'une photo HEIC (lib/pieceADeposer.ts) : le drapeau par un accesseur, baissé par défaut ; le navigateur simulé.
-const conversion = { prevue: false, echoue: false, nonChargee: false }
+const conversion = { prevue: false, echoue: false, nonChargee: false, tropGrande: false }
 vi.mock('./conversionHeicRegle', async (importOriginal) => {
   const reel = await importOriginal<typeof import('./conversionHeicRegle')>()
   return { ...reel, get CONVERSION_HEIC_PREVUE() { return conversion.prevue } }
@@ -128,6 +128,7 @@ vi.mock('./conversionHeic', async (importOriginal) => {
     convertirEnJpeg: async () => {
       if (conversion.echoue) throw new reel.ConversionImpossible('decodage')
       if (conversion.nonChargee) throw new reel.ConversionImpossible('chargement')
+      if (conversion.tropGrande) throw new reel.ConversionImpossible('dimensions')
       return new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: 'image/jpeg' })
     },
   }
@@ -146,6 +147,7 @@ beforeEach(() => {
   conversion.prevue = false
   conversion.echoue = false
   conversion.nonChargee = false
+  conversion.tropGrande = false
   etat.pieces = { data: [], error: null }
   etat.documents = { data: [], error: null }
   etat.plafond = null
@@ -471,6 +473,13 @@ describe('importerFichierDossier — la photo HEIC convertie en JPEG', () => {
     conversion.nonChargee = true
     const { CONVERSION_NON_CHARGEE } = await import('./pieceADeposer')
     expect(await importerHeic()).toEqual({ statut: 'erreur', message: `Non importé : ${CONVERSION_NON_CHARGEE}` })
+    expect(journal).toEqual([])
+  })
+  it('drapeau levé, une photo trop grande pour cet appareil : sa phrase, définitive, jamais « format non pris en charge »', async () => {
+    conversion.prevue = true
+    conversion.tropGrande = true
+    const { CONVERSION_TROP_GRANDE } = await import('./pieceADeposer')
+    expect(await importerHeic()).toEqual({ statut: 'erreur', message: `Non importé : ${CONVERSION_TROP_GRANDE}`, definitif: true })
     expect(journal).toEqual([])
   })
 })
