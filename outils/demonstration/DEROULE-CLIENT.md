@@ -18,7 +18,9 @@ parenthèses, ce qu'on lit si le téléphone passe avant.
 Phrase de fond : « Le client voit sa banque, ses ventes et ce que vous lui demandez ; il ne voit ni vos catégories ni vos comptes. »
 
 1. **Accueil** : le solde du dernier relevé contrôlé, 30 558,82 € au 31/12/2026 (29 488,06 € au 30/11/2026), et sa courbe ;
-   « Ce qu'il reste à envoyer » ne réclame plus que les pièces de 2027 (avant : décembre aussi).
+   « Ce qu'il reste à envoyer » ne réclame plus rien (« Relevés bancaires 2027 : aucun mois encore terminé cette année »), décembre étant
+   couvert (avant : « Relevés bancaires 2026 : mois manquants : décembre »). Les factures et documents, les appels de cotisation de 2027 n'y
+   sont pas réclamés avant la fin de janvier (JANV-Q4) : « Mes pièces » le dit de même, et l'accueil montre « Relevés 2027 — rien à envoyer encore ».
 2. **Mes pièces** : « Prendre une photo » d'un ticket — il arrive « à valider » chez vous ; l'adresse e-mail du dossier, à copier.
 3. **Ma banque › Mon année** : en janvier, l'écran garde 2027 et dit « Rien encore en 2027 » : toucher « Voir 2026 » (CLI6-Q1 (B)) —
    « Toute l'année 2026 est couverte par des relevés contrôlés » : entrées 64 262,41 €, sorties 56 721,12 €, différence 7 541,29 €

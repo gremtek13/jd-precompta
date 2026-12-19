@@ -56,7 +56,7 @@ bordereaux) sont fictifs de même ; `src/lib/fichiersSanteDeLaDemonstration.test
 
 ## Le parcours de vingt-cinq minutes (l'ordre de la séance de janvier 2027)
 
-En janvier 2027, chaque onglet s'ouvre sur 2027 : choisir l'exercice que la colonne « Exercice » indique (section 0).
+En janvier 2027, chaque onglet d'un dossier s'ouvre d'emblée sur **2026**, l'exercice que le cabinet clôt encore (ni clôturé ni validé : JANV-Q1, 19/12/2026) : rien à choisir pour les écrans de 2026 ; choisir **2025** là où la colonne « Exercice » l'indique (Clôture, FEC), la section 0 le redit.
 La dernière colonne dit ce que CE dossier montre vraiment : **oui** (les données du script le font paraître), **en direct**
 (le geste se joue pendant la séance, sur un fichier de `fichiers/` ou une saisie), **vide** (l'écran s'ouvre, mais le jeu de
 données n'a rien à y mettre : le dire, ou passer).
@@ -90,8 +90,9 @@ de page). Des attentions neuves de la Vue d'ensemble, ce dossier montre l'amende
 
 - Se connecter comme chef du cabinet ; ouvrir le dossier « Démonstration » ; vérifier que la Vue d'ensemble s'affiche.
 - Si la séance a lieu **après le 31 décembre 2026** (janvier 2027, comme prévu) :
-  - chaque onglet qui a un exercice s'ouvre sur **2027**, vide : choisir **2026** en haut à droite (Banque, Justificatifs,
-    Caisse, Écritures, Balance), puis **2025** pour la Clôture validée et le FEC ; « Ma banque › Mon année » du praticien aussi ;
+  - chaque onglet qui a un exercice s'ouvre d'emblée sur **2026** (Banque, Justificatifs, Caisse, Écritures, Balance, Clôture), tant
+    que 2026 n'est ni clôturé ni validé (JANV-Q1, rejoué au banc les 12 et 20/01/2027) : rien à choisir ; choisir **2025** pour la
+    Clôture validée et le FEC. Du côté du praticien, « Ma banque › Mon année » s'ouvre sur 2027, vide : « Voir 2026 » ;
   - l'alerte du chiffre d'affaires porte sur le 4ᵉ trimestre : avant l'import, « se jugera quand le relevé de décembre 2026 sera
     importé et contrôlé en entier » ; après, « … quand ses encaissements de novembre 2026 à décembre 2026 seront traités », puis,
     les crédits de l'assurance maladie affectés en recette (2.3), « … quand ses encaissements de décembre 2026 seront traités »
@@ -318,7 +319,7 @@ Se connecter sur le téléphone avec l'accès client de démonstration (créé l
 
 1. L'accueil : le solde du compte et sa courbe (« Banque »), les tuiles. Le solde est celui du dernier relevé que le cabinet
    a CONTRÔLÉ : le relevé de décembre importé en 1.4 s'y voit donc aussi (même base) — 30 558,82 € au 31/12/2026, et « Ce qu'il
-   reste à envoyer » ne réclame plus décembre.
+   reste à envoyer » ne réclame plus décembre (ni, avant la fin de janvier, les factures et les appels de cotisation de 2027, JANV-Q4).
 2. **Mes pièces** : déposer une photo de ticket (une pièce arrive « à valider » chez le cabinet).
 3. **Ma banque** → « Mon année » : en janvier, elle s'ouvre sur 2027, qu'aucun relevé ne couvre ; choisir **2026** dans
    « Année » (ou toucher « Voir 2026 ») : après l'import de décembre (1.4), « Toute l'année 2026 est couverte par des relevés
@@ -621,3 +622,9 @@ ordinale, téléphone et logiciel, quittances, capital repris au 101000 ; README
 recopiait (le résultat CP, les lignes et écritures du FEC) se lisent désormais ici. Rejoués le même jour après la seconde
 relecture (l'acompte de l'Urssaf de décembre saisi, que 1.5 associe à son prélèvement ; les libellés de la CFE et des virements
 des patients ; les frais de tenue de compte fixes) : 56 étapes à 1 440 px et 21 à 390 px, 0 faute.
+Rejoués le 19/12/2026 au soir sur `main` (les changements d'écran du jour : l'exercice d'emblée, JANV-Q1, le jour de Paris, JANV-Q4), aux 12
+et 20/01/2027 : `demonstration.mjs` à 1 440 px, 56 étapes, 0 faute (5.3 attendait « Factures et documents 20xx » dans « Mes pièces »,
+que le client ne se voit plus réclamer en janvier : le banc attend « Mes dépôts » ; il vérifie aussi que Banque s'ouvre d'emblée sur 2026
+dès le 1er janvier) ; `demonstrationClient.mjs` à 390 px, 21 étapes, 0 faute (il vérifie « Ce qu'il reste à envoyer » en janvier). Le
+déroulé n'est pas jouable avant le 29/12/2026 : le relevé de décembre porte des opérations datées jusqu'au 29/12, que l'import écarte
+(« date à venir ») avant cette date, et le relevé ne boucle plus.
