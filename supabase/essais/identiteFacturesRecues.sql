@@ -320,10 +320,15 @@ begin
            || ' ' || coalesce(p.with_check, '-'), ' | ' order by p.policyname)) into obs
     from (select * from pg_policies where not (policyname = 'deux_facteurs' and permissive = 'RESTRICTIVE')) p where p.schemaname = 'public' and p.tablename = 'pieces';
   -- Sous B6c (`lectures_du_client_resserrees`, préparée), la lecture et le dépôt du client sont récrits en place : leur
-  -- empreinte suit, la garde de cette migration n'y étant pour rien.
-  verdicts := verdicts || jsonb_build_object('controle', '36. catalogue : les policies de pieces sont celles d''avant la migration (ou de B6c)',
-    'observe', obs, 'ok', obs = case when to_regprocedure('public.fichier_de_ses_depots(text)') is not null
-                                     then '4 3bc7b07ca5a7f1a3a1e20c0c5e1c37c7' else '4 95217063cdf4065ac70bf19b67c62fda' end);
+  -- empreinte suit, la garde de cette migration n'y étant pour rien. Sous la préparée 58 (`policies_anciennes_aux_seuls_
+  -- connectes`, POLPUB-Q1 (A)), la mise à jour et le retrait passent à authenticated seul, leur prédicat inchangé : l'état
+  -- se lit au catalogue (plus aucune policy de public ni de storage au rôle public), et l'empreinte suit.
+  verdicts := verdicts || jsonb_build_object('controle', '36. catalogue : les policies de pieces sont celles d''avant la migration (ou de B6c, ou de la préparée 58)',
+    'observe', obs, 'ok', obs = case when to_regprocedure('public.fichier_de_ses_depots(text)') is null then '4 95217063cdf4065ac70bf19b67c62fda'
+                                     when exists (select 1 from pg_policy p join pg_class c on c.oid = p.polrelid
+                                                   where c.relnamespace in ('public'::regnamespace, 'storage'::regnamespace)
+                                                     and 0::oid = any (p.polroles) and not (p.polname = 'deux_facteurs' and not p.polpermissive)) then '4 3bc7b07ca5a7f1a3a1e20c0c5e1c37c7'
+                                     else '4 3f6feabd8e1e99865cd78dfd42ba0fef' end);
 
   -- ══ 37. Rien n'est resté ══════════
   select jsonb_build_object('pieces', (select count(*) from pieces),

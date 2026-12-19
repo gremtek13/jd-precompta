@@ -205,7 +205,14 @@ begin
                                ',' order by p.polname)
                from pg_policy p where p.polrelid = 'public.controles_releves_bancaires'::regclass
                  and not (p.polname = 'deux_facteurs' and not p.polpermissive))
-            = 'controles_releves_bancaires_all:true:*:{-}:admin_du_dossier(dossier_id):admin_du_dossier(dossier_id),'
+            -- Le rôle de la policy du cabinet : public, ou authenticated seul une fois la préparée 58 en base
+            -- (`policies_anciennes_aux_seuls_connectes`, POLPUB-Q1 (A)), lue au catalogue — plus aucune policy de public ni de
+            -- storage au rôle public, ce que le bloc PU de rls.sql juge.
+            = 'controles_releves_bancaires_all:true:*:'
+              || case when exists (select 1 from pg_policy p2 join pg_class c2 on c2.oid = p2.polrelid
+                                    where c2.relnamespace in ('public'::regnamespace, 'storage'::regnamespace)
+                                      and 0::oid = any (p2.polroles) and not (p2.polname = 'deux_facteurs' and not p2.polpermissive)) then '{-}' else '{authenticated}' end
+              || ':admin_du_dossier(dossier_id):admin_du_dossier(dossier_id),'
               || 'controles_releves_bancaires_lecture_banque:true:r:{authenticated}:client_du_dossier(dossier_id, ''banque''::text):',
       'observe', 'relu au catalogue');
     raise exception 'ANNULATION_ESSAI_GLOBALE';
