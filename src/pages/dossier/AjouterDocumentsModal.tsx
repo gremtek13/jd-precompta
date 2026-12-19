@@ -6,7 +6,7 @@ import { messageErreur } from '../../lib/messageErreur'
 import { CONNEXION_COUPEE, estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { bilanDesRefus, poids, TAILLE_MAX_PIECE, type RefusDuDepot } from '../../lib/bornesStockage'
 // Une photo HEIC se juge après sa conversion en JPEG, drapeau levé (lib/pieceADeposer.ts) ; baissé, le refus d'hier.
-import { refusDUnePieceADeposer } from '../../lib/pieceADeposer'
+import { fichierADeposer, refusDUnePieceADeposer } from '../../lib/pieceADeposer'
 import { hashFichier, pdfTropLourdPourEtreLu } from '../../lib/extraction'
 import { PDF_TROP_LOURD_AVANT_ENVOI } from '../../lib/lectureDesPieces'
 import { useFocusApresGeste, useFocusDeLaFenetre } from '../../lib/focusApresGeste'
@@ -231,7 +231,11 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
         console.error('[AjouterDocumentsModal] relecture de la liste après la coupure :', err)
         liste = { complete: false }
       }
-      const empreintes = await Promise.all(fichiers.map((f) => (f.statut === 'peut_etre' ? hashFichier(f.file).catch(() => null) : null)))
+      // L'empreinte du fichier DÉPOSÉ, celle que la base garde : le JPEG d'une photo HEIC convertie (drapeau levé,
+      // lib/pieceADeposer.ts, la conversion déjà faite rendue telle quelle), jamais celle de la photo choisie.
+      const empreintes = await Promise.all(fichiers.map((f) => (f.statut === 'peut_etre'
+        ? fichierADeposer(f.file).then((r) => hashFichier(r.fichier)).catch(() => null)
+        : null)))
       const decision = decisionDeLaReprise(fichiers.map((f, i) => ({ statut: f.statut, empreinte: empreintes[i] })), liste)
       for (const i of decision.retrouves) setStatutFichier(i, 'ok', FICHIER_RETROUVE)
       // La phrase de la coupure comptait les fichiers d'avant la relecture : la liste relue en entier la remplace.

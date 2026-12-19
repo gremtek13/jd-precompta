@@ -48,6 +48,25 @@ vi.mock('../../lib/importFichiers', () => ({
   },
 }))
 
+// LA PHOTO HEIC CONVERTIE EN JPEG (drapeau `CONVERSION_HEIC_PREVUE`, lib/pieceADeposer.ts), levé ici par un accesseur : la
+// conversion simulée (jsdom n'a pas de canevas) rend un JPEG fixe pour un nom en « .HEIC », le même objet à chaque appel, comme la
+// `WeakMap` du vrai module. Baissé (par défaut), le module réel, à l'octet.
+const conversion = vi.hoisted(() => ({ prevue: false, rendus: new WeakMap<File, File>() }))
+vi.mock('../../lib/pieceADeposer', async (importOriginal) => {
+  const reel = await importOriginal<typeof import('../../lib/pieceADeposer')>()
+  const { refusDUnePiece } = await import('../../lib/bornesStockage')
+  const fichierADeposer = async (f: File) => {
+    if (!conversion.prevue || !f.name.endsWith('.HEIC')) return reel.fichierADeposer(f)
+    let jpeg = conversion.rendus.get(f)
+    if (jpeg === undefined) {
+      jpeg = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])], f.name.replace(/\.HEIC$/, '.jpg'), { type: 'image/jpeg' })
+      conversion.rendus.set(f, jpeg)
+    }
+    return { fichier: jpeg, convertie: { nomOriginal: f.name, original: f } }
+  }
+  return { ...reel, fichierADeposer, refusDUnePieceADeposer: async (f: File) => refusDUnePiece((await fichierADeposer(f)).fichier) }
+})
+
 vi.mock('../../lib/supabase', () => ({
   supabase: {
     auth: { getUser: () => Promise.resolve({ data: { user: faux.sansSession ? null : { id: 'utilisateur-de-test' } }, error: null }) },
@@ -367,6 +386,29 @@ describe('ImportDossierModal — une connexion coupée', () => {
     expect(nomsImportes()).toEqual(['b.pdf', 'c.pdf', 'd.pdf'])
     expect(screen.getByText(/4 importés, 0 déjà importé, 0 en erreur/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Reprendre l’import' })).toBeNull()
+  })
+
+  // RELECTURE ADVERSE DE LA CONVERSION HEIC (19/12/2026) : la base garde l'empreinte du JPEG déposé, jamais celle de la photo
+  // choisie. La liste relue après une coupure cherchait l'empreinte du HEIC : le JPEG arrivé n'y était jamais.
+  it('drapeau levé, la photo HEIC en cours se cherche dans la liste relue par l’empreinte de son JPEG', async () => {
+    reinitialiser()
+    conversion.prevue = true
+    try {
+      faux.reponses = [coupure]
+      const heic = new File([new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63])], 'IMG_0042.HEIC', { type: 'image/heic' })
+      Object.defineProperty(heic, 'webkitRelativePath', { value: 'Praticien/IMG_0042.HEIC' })
+      await choisir([heic])
+      await act(async () => { screen.getByRole('button', { name: /Importer 1 fichier/ }).click() })
+      await act(async () => { faux.resoudreHashs?.() })
+      const { fichierADeposer } = await import('../../lib/pieceADeposer')
+      faux.empreintesRelues = new Set([await hashFichier((await fichierADeposer(heic)).fichier)])
+      await act(async () => { screen.getByRole('button', { name: 'Relire la liste' }).click() })
+      await act(async () => { faux.resoudreHashs?.() })
+      expect(await screen.findByText('Importé : retrouvé dans la liste relue')).toBeTruthy()
+      expect(screen.queryByRole('button', { name: 'Reprendre l’import' })).toBeNull()
+    } finally {
+      conversion.prevue = false
+    }
   })
 
   it('le fichier en cours retrouvé dans la liste relue se dit importé, et ne repart pas', async () => {
