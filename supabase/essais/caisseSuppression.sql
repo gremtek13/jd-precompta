@@ -57,6 +57,12 @@
 -- de genre « …6 » ne se joue qu'avec la migration : sans elle, une ligne dit qu'elles attendent (EN ATTENTE). Joué sur la
 -- réplique de l'étape (la production du jour, 170 migrations) : sans elle, 32 verdicts justes (la ligne EN ATTENTE de
 -- plus), 0 en faute ; avec elle, 37, 0 en faute ; rien n'est resté.
+--
+-- ÉTENDU LE 19/12/2026 (MOUV-SUPPR-Q1 : la migration `mouvement_lie_ne_se_supprime_pas`, la préparée n° 62, PRÉPARÉE, pas
+-- appliquée). Avec elle, un mouvement classé ne se supprime plus, celui de la caisse compris : les contrôles 5 et 6 d'hier
+-- (genre « …9h », joués sans elle seulement) laissent la place à 5 et 6, sous ses mots, et à 6b, le versement dont le
+-- classement est retiré d'abord, qui se supprime (genre « …9 », joués avec elle seulement) ; une ligne dit ce qui attend, ou
+-- ce qui est remplacé. Le contrôle 10 retire le classement de son mouvement avant de le supprimer, dans les deux états.
 do $essai$
 declare
   chef uuid := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
@@ -82,6 +88,11 @@ declare
   -- La migration de C12B-Q1 : sans elle, ses étapes (genre « …6 ») attendent.
   c12 boolean := to_regprocedure('public.remplacer_paiement_par_la_caisse(uuid, uuid, date, numeric)') is not null;
   en_attente6 integer := 0;
+  -- La préparée 62 (MOUV-SUPPR-Q1) : sans elle, ses étapes (genre « …9 ») attendent ; avec elle, celles d'avant (« …9h »)
+  -- cèdent la place.
+  c62 boolean := to_regprocedure('public.garder_suppression_d_un_mouvement_lie()') is not null;
+  en_attente9 integer := 0;
+  remplacees9 integer := 0;
 begin
   -- La garde de tête (AUDIT-Q1) : sur une réplique seulement, avant toute écriture.
   if not exists (select 1 from pg_roles where rolname = 'proprietaire') then
@@ -163,9 +174,17 @@ begin
       update operations_caisse set retire_le = now(), retire_par = '{CHEF}' where dossier_id = '{S}' and genre = 'prelevement';
       delete from a_nouveaux where dossier_id = '{S}'$q$,
       'OK', ''],
-    array['controle', '5. supprimer le retrait d''espèces pour la caisse dont les espèces ont servi', 'chef', $q$delete from lignes_bancaires where id = '{MS2}'$q$,
+    array['controle9h', '5. supprimer le retrait d''espèces pour la caisse dont les espèces ont servi', 'chef', $q$delete from lignes_bancaires where id = '{MS2}'$q$,
       '23514', 'Retirer ce retrait d''espèces de 200,00 € pour la caisse rendrait la caisse négative le 07/03/2026 (−170,00 €) : retire d''abord les sorties d''espèces qui le suivent.'],
-    array['controle', '6. supprimer le versement en banque, qui ne fait que la remplir, passe', 'chef', $q$delete from lignes_bancaires where id = '{MS1}'$q$,
+    array['controle9h', '6. supprimer le versement en banque, qui ne fait que la remplir, passe', 'chef', $q$delete from lignes_bancaires where id = '{MS1}'$q$,
+      'OK', ''],
+    -- Avec la préparée 62 : un mouvement classé sur la caisse ne se supprime plus, avant même que la caisse le juge.
+    array['controle9', '5. supprimer le retrait d''espèces pour la caisse, classé : refusé par la garde d''un mouvement lié (MOUV-SUPPR-Q1)', 'chef', $q$delete from lignes_bancaires where id = '{MS2}'$q$,
+      '23514', 'Le mouvement du relevé du 06/03/2026 (-200,00 €) est déjà rapproché ou classé : il ne se supprime plus. Retirez d''abord ce qui le classe, dans l''onglet Banque.'],
+    array['controle9', '6. … le versement en banque, classé, de même', 'chef', $q$delete from lignes_bancaires where id = '{MS1}'$q$,
+      '23514', 'Le mouvement du relevé du 05/03/2026 (100,00 €) est déjà rapproché ou classé : il ne se supprime plus. Retirez d''abord ce qui le classe, dans l''onglet Banque.'],
+    array['controle9', '6b. … son classement retiré d''abord, le versement, qui ne faisait que remplir la caisse, se supprime (le contrôle POSITIF)', 'chef', $q$update lignes_bancaires set compte_bilan = null, statut = 'non_rapprochee' where id = '{MS1}';
+      delete from lignes_bancaires where id = '{MS1}'$q$,
       'OK', ''],
 
     -- ══ 7 et 8. Ce que la caisse cite ══════════
@@ -186,10 +205,12 @@ begin
       'OK', ''],
 
     -- ══ 10. Ce qui ne peut pas être de la caisse ne laisse rien en attente ══════════
-    -- Le moteur joue les déclencheurs après chaque étape : rien n'est en attente quand une étape commence.
+    -- Le moteur joue les déclencheurs après chaque étape : rien n'est en attente quand une étape commence. Le classement du
+    -- mouvement retiré avant sa suppression : un mouvement classé ne se supprime plus sous la préparée 62 (MOUV-SUPPR-Q1).
     array['controle', '10. un mouvement et un à-nouveau hors de la racine 53, insérés, modifiés et supprimés : leur table change ensuite de structure dans la même transaction', 'postgres', $q$insert into lignes_bancaires (id, dossier_id, date, libelle, montant, statut) values ('{MS3}', '{S}', '2026-03-08', 'ESSAI VIREMENT', 10, 'non_rapprochee');
       update lignes_bancaires set compte_bilan = '455000', statut = 'rapprochee' where id = '{MS3}';
       update lignes_bancaires set libelle = 'ESSAI VIREMENT (bis)' where id = '{MS3}';
+      update lignes_bancaires set compte_bilan = null, statut = 'non_rapprochee' where id = '{MS3}';
       delete from lignes_bancaires where id = '{MS3}';
       insert into a_nouveaux (id, dossier_id, date, compte, sens, montant, source_nom, source_empreinte) values ('{AS3}', '{S}', '2026-01-01', '512000', 'debit', 5, 'balance-essai-caisse-s.csv', repeat('e', 64));
       update a_nouveaux set montant = 6 where id = '{AS3}';
@@ -291,6 +312,20 @@ begin
     foreach etape slice 1 in array etapes loop
       -- Une étape de l'étape C8 (« …4 ») ne se joue qu'avec sa migration.
       genre := etape[1];
+      -- Une étape de MOUV-SUPPR-Q1 (« …9 ») ne se joue qu'avec la préparée 62, une d'avant elle (« …9h ») que sans elle.
+      if genre like '%9h' then
+        if c62 then
+          remplacees9 := remplacees9 + 1;
+          continue;
+        end if;
+        genre := left(genre, -2);
+      elsif genre like '%9' then
+        if not c62 then
+          en_attente9 := en_attente9 + 1;
+          continue;
+        end if;
+        genre := left(genre, -1);
+      end if;
       -- Une étape de C12B-Q1 (« …6 ») ne se joue qu'avec sa migration.
       if genre like '%6' then
         if not c12 then
@@ -362,6 +397,14 @@ begin
     if en_attente6 > 0 then
       verdicts := verdicts || jsonb_build_object('controle', '13. EN ATTENTE de la migration correction_du_paiement_par_la_caisse (C12B-Q1) : '
         || en_attente6 || ' étapes — la correction d''un paiement par la caisse, sa contrepartie et la pièce qu''il cite', 'observe', 'absente : elles se jouent dès qu''elle y est', 'ok', true);
+    end if;
+    if en_attente9 > 0 then
+      verdicts := verdicts || jsonb_build_object('controle', '5. EN ATTENTE de la migration mouvement_lie_ne_se_supprime_pas (MOUV-SUPPR-Q1, n° 62) : '
+        || en_attente9 || ' étapes — un mouvement classé sur la caisse ne se supprime plus', 'observe', 'absente : elles se jouent dès qu''elle y est', 'ok', true);
+    end if;
+    if remplacees9 > 0 then
+      verdicts := verdicts || jsonb_build_object('controle', '5. la migration mouvement_lie_ne_se_supprime_pas (MOUV-SUPPR-Q1, n° 62) en base : '
+        || remplacees9 || ' étapes d''avant elle remplacées par les siennes', 'observe', 'présente', 'ok', true);
     end if;
     raise exception 'ANNULATION_ESSAI_GLOBALE';
   exception when others then
