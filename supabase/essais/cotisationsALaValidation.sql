@@ -22,10 +22,13 @@
 --         fausse d'un centime, datée de la veille, une ligne de trop, en engagement l'écriture de la trésorerie, la jambe de banque
 --         au 512 du rôle quand le mouvement est d'un compte au 512 propre, l'échéance réunie dont l'écriture n'a pas suivi — l'appel
 --         rend, la fin de la transaction refuse, aux mots du filet ; et chaque raison d'un rapprochement qui ne peut pas s'écrire ;
+--         et l'écriture laissée en 2025 par un mouvement porté en 2026, ou en 2024 sans exercice validé avant (sa date changée
+--         après son écriture : la relecture adverse du 19/12/2026, F4) ;
 --   CV-C. hors de ce cas, 2025 se valide comme hier : une échéance payée depuis le compte personnel, un mouvement de 2026, un
 --         mouvement de 2024 (exercice validé), un remboursement, un prélèvement mixte (une part de régularisation signée), une
 --         échéance faite toute de CSG-CRDS et de part, l'engagement, un compte au 512 propre, une échéance d'un autre montant que
---         son mouvement, une échéance réunie réécrite ;
+--         son mouvement, une échéance réunie réécrite, l'écriture laissée en 2025 par un mouvement de 2024 figé par une
+--         validation (rien ne le réécrit plus) ;
 --   CV-D. qui est jugé : la ligne qu'insère le propriétaire (comme `valider_exercice`, en definer) ; jamais celle que la
 --         restauration réinsère sous le rôle de l'API.
 -- Puis des MUTATIONS de la fonction et du déclencheur, chacune dans une sous-transaction annulée, qui doivent faire virer un
@@ -264,6 +267,22 @@ begin
     valider_2025, 'chef', verif_2025);
   perform pg_temp.verdict('CV-B19. l''échéance aussi payée depuis le compte personnel (posé en passant outre les gardes) : « ne peut pas s''écrire »', issue,
     issue = fin || replace(refuse, '{RAISON}', 'l''échéance est aussi payée depuis le compte personnel'));
+  -- La date du mouvement changée après son écriture, hors de l'exercice (aucun écran ne la change ; l'API le peut) : l'écriture
+  -- laissée en 2025 se juge avec 2025 — sinon 2025 la figerait, et le mouvement, jugé avec son exercice, ne s'écrirait plus.
+  issue := pg_temp.joue(pg_temp.avec(dossier, '{MODE}', 'tresorerie')
+      || pg_temp.avec(echeance, '{ECH}', '2025-03-05', '{APPELE}', '500', '{VERSE}', 'null', '{CSG}', '60', '{PART}', '20',
+           '{NATURE}', 'null', '{ANNEE_PAYEE}', 'null', '{REGUL}', 'null')
+      || pg_temp.avec(mouvement, '{COMPTE}', 'null', '{DATE}', '2026-01-05', '{MONTANT}', '-500', '{PERSO}', 'false') || juste,
+    valider_2025, 'chef', verif_2025);
+  perform pg_temp.verdict('CV-B20. le mouvement porté au 05/01/2026 après son écriture du 05/03/2025 : « n''est plus à jour », le mouvement nommé à sa date', issue,
+    issue = fin || replace(pas_a_jour, 'par le mouvement du 05/03/2025', 'par le mouvement du 05/01/2026'));
+  issue := pg_temp.joue(pg_temp.avec(dossier, '{MODE}', 'tresorerie')
+      || pg_temp.avec(echeance, '{ECH}', '2025-03-05', '{APPELE}', '500', '{VERSE}', 'null', '{CSG}', '60', '{PART}', '20',
+           '{NATURE}', 'null', '{ANNEE_PAYEE}', 'null', '{REGUL}', 'null')
+      || pg_temp.avec(mouvement, '{COMPTE}', 'null', '{DATE}', '2024-12-05', '{MONTANT}', '-500', '{PERSO}', 'false') || juste,
+    valider_2025, 'chef', verif_2025);
+  perform pg_temp.verdict('CV-B21. le mouvement porté au 05/12/2024, aucun exercice validé avant 2025 : « n''est plus à jour »', issue,
+    issue = fin || replace(pas_a_jour, 'par le mouvement du 05/03/2025', 'par le mouvement du 05/12/2024'));
 
   -- ══ CV-C. Hors de ce cas, comme hier ══
   issue := pg_temp.joue(pg_temp.avec(dossier, '{MODE}', 'tresorerie')
@@ -327,6 +346,13 @@ begin
   perform pg_temp.verdict('CV-C10. l''échéance réunie (800 €, 100 de CSG-CRDS), son écriture réécrite : 2025 se valide', issue, issue = valide_ok);
   issue := pg_temp.joue(t || replace(juste, '''Cotisation''', '''Un autre libellé'''), valider_2025, 'chef', verif_2025);
   perform pg_temp.verdict('CV-C11. l''écriture juste sous un autre libellé : le libellé ne se compare pas, 2025 se valide', issue, issue = valide_ok);
+  issue := pg_temp.joue(pg_temp.avec(dossier, '{MODE}', 'tresorerie')
+      || pg_temp.avec(echeance, '{ECH}', '2025-03-05', '{APPELE}', '500', '{VERSE}', 'null', '{CSG}', '60', '{PART}', '20',
+           '{NATURE}', 'null', '{ANNEE_PAYEE}', 'null', '{REGUL}', 'null')
+      || pg_temp.avec(mouvement, '{COMPTE}', 'null', '{DATE}', '2024-06-05', '{MONTANT}', '-500', '{PERSO}', 'false') || juste
+      || restauree_2024,
+    valider_2025, 'chef', verif_2025);
+  perform pg_temp.verdict('CV-C12. un mouvement de 2024 (exercice validé avant), son écriture laissée en 2025 : rien ne le réécrit plus, il ne se juge pas, 2025 se valide', issue, issue = valide_ok);
 
   -- ══ CV-D. Qui est jugé ══
   issue := pg_temp.joue(t, replace(valide, '{ANNEE}', '2025'), 'proprietaire', null);
@@ -343,7 +369,7 @@ begin
     t || pg_temp.avec(ecriture, '{LIGNES}', replace(j1, '2025-03-05', '2025-03-04')), valider_2025, 'chef');
   insert into cv_mutation (mutation, observe, mord) values ('M2 — sans la date : l''écriture datée de la veille passe (CV-B5)', issue, issue like 'OK%');
   issue := pg_temp.mute(replace(pg_get_functiondef('public.garder_cotisations_a_la_validation()'::regprocedure),
-      'and l.date between v_debut and v_fin', ''),
+      'and (l.date between v_debut and v_fin', 'and (true'),
     pg_temp.avec(dossier, '{MODE}', 'tresorerie')
       || pg_temp.avec(echeance, '{ECH}', '2025-12-05', '{APPELE}', '500', '{VERSE}', 'null', '{CSG}', '60', '{PART}', '20',
            '{NATURE}', 'null', '{ANNEE_PAYEE}', 'null', '{REGUL}', 'null')
@@ -384,6 +410,23 @@ begin
       || pg_temp.avec(ecriture, '{LIGNES}', replace(j1, '''512000''', '''512100''')),
     valider_2025, 'chef');
   insert into cv_mutation (mutation, observe, mord) values ('M9 — la banque du rôle au lieu de celle du mouvement : le compte au 512 propre se refuse (CV-C8)', issue, issue not like 'OK%');
+  issue := pg_temp.mute(replace(pg_get_functiondef('public.garder_cotisations_a_la_validation()'::regprocedure),
+      'or (exists (select 1 from public.ecritures_brouillon e', 'or (false and exists (select 1 from public.ecritures_brouillon e'),
+    pg_temp.avec(dossier, '{MODE}', 'tresorerie')
+      || pg_temp.avec(echeance, '{ECH}', '2025-03-05', '{APPELE}', '500', '{VERSE}', 'null', '{CSG}', '60', '{PART}', '20',
+           '{NATURE}', 'null', '{ANNEE_PAYEE}', 'null', '{REGUL}', 'null')
+      || pg_temp.avec(mouvement, '{COMPTE}', 'null', '{DATE}', '2026-01-05', '{MONTANT}', '-500', '{PERSO}', 'false') || juste,
+    valider_2025, 'chef');
+  insert into cv_mutation (mutation, observe, mord) values ('M10 — seuls les mouvements datés de l''exercice : l''écriture laissée en 2025 par un mouvement porté en 2026 passe (CV-B20)', issue, issue like 'OK%');
+  issue := pg_temp.mute(replace(pg_get_functiondef('public.garder_cotisations_a_la_validation()'::regprocedure),
+      'and not (l.date < v_debut', 'and not (false and l.date < v_debut'),
+    pg_temp.avec(dossier, '{MODE}', 'tresorerie')
+      || pg_temp.avec(echeance, '{ECH}', '2025-03-05', '{APPELE}', '500', '{VERSE}', 'null', '{CSG}', '60', '{PART}', '20',
+           '{NATURE}', 'null', '{ANNEE_PAYEE}', 'null', '{REGUL}', 'null')
+      || pg_temp.avec(mouvement, '{COMPTE}', 'null', '{DATE}', '2024-06-05', '{MONTANT}', '-500', '{PERSO}', 'false') || juste
+      || restauree_2024,
+    valider_2025, 'chef');
+  insert into cv_mutation (mutation, observe, mord) values ('M11 — le mouvement d''un exercice figé jugé aussi : 2025 se refuse sur ce que rien ne réécrit plus (CV-C12)', issue, issue not like 'OK%');
 end
 $essai$;
 

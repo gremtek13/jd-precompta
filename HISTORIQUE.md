@@ -60953,7 +60953,7 @@ son état, aucun commit de ce lot ne la porte].
 levée [À COMPLÉTER PAR LA SESSION]), l'écart du 512 au relevé devient le préalable bloquant `banque-au-releve-retenue` quand un
 relevé contrôlé et cohérent finit le 31 décembre sur chaque compte du groupe, sinon l'avertissement d'hier
 (`lib/banqueAuReleveRetenue.ts`, le remède : chercher un mois entré deux fois ; la variante a2 en est le cas). VALID-COTIS-Q1 :
-la préparée 59 `cotisations_a_la_validation` (md5 `0230e341aed57fd5bc97651e951a2943`), un déclencheur différé sur
+la préparée 59 `cotisations_a_la_validation` (md5 `594f9081d84757cc0f70d32aeed76226` après sa relecture adverse, qui lui fait juger aussi l'écriture qu'un mouvement laisse dans l'exercice qu'il a quitté ; `0230e341…` avant), un déclencheur différé sur
 `exercices_valides` qui refuse la validation quand une échéance rapprochée de l'exercice n'a pas au brouillon, au centime,
 l'écriture que `rapprocher_cotisation` composerait ; dans la chaîne avant C7, `COTISATIONS_A_LA_VALIDATION_PREVUES` baissé ;
 la variante c1, validée hier, y est refusée ; fiche VALIDCOTIS-migration en attente.

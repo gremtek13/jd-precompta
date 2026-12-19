@@ -17,7 +17,12 @@
 --
 -- LA RÈGLE, pour l'exercice qui se valide : chaque mouvement du relevé du dossier rapproché d'une échéance (statut « rapprochee »,
 -- `cotisation_id`), DATÉ DE L'EXERCICE — une échéance compte à la date du mouvement qui la paie (src/lib/cotisationRapprochee.ts,
--- `cotisationsComptees` ; `garder_cotisation_valide` la fige à cette date) —, dans l'ordre des dates :
+-- `cotisationsComptees` ; `garder_cotisation_valide` la fige à cette date) —, et tout mouvement rapproché DATÉ D'AILLEURS qui a
+-- laissé une ligne propre dans l'exercice : sa date changée après son écriture (aucun écran ne la change, l'API le peut). Validé
+-- ainsi, l'exercice figerait l'écriture d'un paiement qu'il ne compte pas, et le mouvement, jugé avec son propre exercice, ne
+-- s'écrirait plus jamais (« Écrire », retirer le rapprochement ou l'échéance, le ramener : tout se refuse sous la frontière ; la
+-- relecture adverse du 19/12/2026, F4) ; refusé ici, « Écrire » réécrit l'écriture à la date du mouvement. Sauf un mouvement
+-- antérieur figé par une validation précédente, que rien ne réécrit plus. Dans l'ordre des dates :
 --   - un rapprochement qui ne peut pas s'écrire se refuse, aux mots de `cotisations-rapprochement-refuse`, sa raison dite dans
 --     l'ordre de l'écran (`refusRapprochementCotisationSelon`) et de `rapprocher_cotisation` : un mouvement ou une échéance de zéro
 --     euro, deux signes qui ne vont pas ensemble, la CSG-CRDS (en trésorerie) ou la part « autres impôts » qui n'est pas au centime
@@ -35,7 +40,8 @@
 --     `cotisations-sans-ecriture`. Le libellé ne se compare pas : l'écran ne le compare pas non plus.
 -- Ce qui ne se juge pas ici, comme hier : une échéance payée depuis le compte personnel (son écriture s'écrit et se fige avec le
 -- paiement, `enregistrer_paiement_personnel_cotisation` et `garder_paiement_personnel` ; le préalable `paiements-personnels-a-reprendre`
--- reste à l'écran) ; un mouvement d'un autre exercice (l'échéance de décembre prélevée en janvier compte en janvier) ; le montant
+-- reste à l'écran) ; un mouvement d'un autre exercice écrit à sa date (l'échéance de décembre prélevée en janvier compte en
+-- janvier) ; le montant
 -- propre de l'échéance (versé, sinon appelé), qui n'entre pas dans l'écriture — celle-ci porte le mouvement, et `rapprocher_cotisation`
 -- ne lit de l'échéance que son signe ; la part de régularisation d'un prélèvement mixte (TNS-Q2-B), qui n'y entre pas non plus ; une
 -- échéance réunie, qui n'est plus qu'une échéance, sa somme portée par le geste qui la réunit.
@@ -133,7 +139,16 @@ begin
            c.paiement_personnel_le
       from public.lignes_bancaires l
       join public.cotisations_declarees c on c.id = l.cotisation_id and c.dossier_id = l.dossier_id
-     where l.dossier_id = v_dossier and l.statut = 'rapprochee' and l.date between v_debut and v_fin
+     where l.dossier_id = v_dossier and l.statut = 'rapprochee'
+       and (l.date between v_debut and v_fin
+            -- Daté d'ailleurs, mais une ligne propre datée de l'exercice : la date du mouvement changée après son écriture.
+            -- Sauf un mouvement antérieur, figé par une validation précédente : rien ne le réécrit plus.
+            or (exists (select 1 from public.ecritures_brouillon e
+                         where e.ligne_bancaire_id = l.id and e.piece_id is null and e.facture_id is null
+                           and e.encaissement_id is null and e.date between v_debut and v_fin)
+                and not (l.date < v_debut
+                         and exists (select 1 from public.exercices_valides v
+                                      where v.dossier_id = v_dossier and v.annee < new.annee))))
      order by l.date, l.id
   loop
     -- Les montants de `rapprocher_cotisation` : le mouvement, en valeur absolue ; la CSG-CRDS en trésorerie seulement ; la part.
@@ -198,7 +213,7 @@ end
 $$;
 revoke all on function public.garder_cotisations_a_la_validation() from public, anon, authenticated, service_role;
 comment on function public.garder_cotisations_a_la_validation() is
-  'Filet de la validation (VALID-COTIS-Q1) : à la fin de la transaction qui valide un exercice, chaque mouvement de l''exercice rapproché d''une échéance de cotisation a son écriture à jour — recomposée comme rapprocher_cotisation la compose (la banque du mouvement, la cotisation, la CSG-CRDS en trésorerie, la part « autres impôts »), comparée en multiensemble (compte, sens, montant exact) aux lignes propres du mouvement, à sa date, sans le libellé — sinon la validation se refuse : l''écriture manque, n''est plus à jour, ou le rapprochement ne peut pas s''écrire. Tire après les filets de la banque (261, 264), avant celui des sorties (313). La restauration (sous le rôle de l''API) ne se rejuge pas.';
+  'Filet de la validation (VALID-COTIS-Q1) : à la fin de la transaction qui valide un exercice, chaque mouvement de l''exercice rapproché d''une échéance de cotisation, et chaque mouvement rapproché daté d''ailleurs qui y a laissé une ligne propre (sauf un mouvement antérieur figé par une validation précédente), a son écriture à jour — recomposée comme rapprocher_cotisation la compose (la banque du mouvement, la cotisation, la CSG-CRDS en trésorerie, la part « autres impôts »), comparée en multiensemble (compte, sens, montant exact) aux lignes propres du mouvement, à sa date, sans le libellé — sinon la validation se refuse : l''écriture manque, n''est plus à jour, ou le rapprochement ne peut pas s''écrire. Tire après les filets de la banque (261, 264), avant celui des sorties (313). La restauration (sous le rôle de l''API) ne se rejuge pas.';
 create constraint trigger exercices_valides_releves_des_cotisations
   after insert on public.exercices_valides
   deferrable initially deferred
