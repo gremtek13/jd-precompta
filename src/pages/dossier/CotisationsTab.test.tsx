@@ -198,6 +198,14 @@ vi.mock('../../lib/supabase', async () => {
 })
 
 // Doublés pour ne rien facturer : ce test porte sur l'écran, jamais sur l'OCR.
+const apercu = vi.hoisted(() => ({ appels: [] as string[], retenir: [] as (() => void)[] }))
+vi.mock('../../lib/apercu', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/apercu')>()),
+  ouvrirApercu: (_seau: string, chemin: string) => {
+    apercu.appels.push(chemin)
+    return new Promise((r) => { apercu.retenir.push(() => r({ ok: true })) })
+  },
+}))
 vi.mock('../../lib/extraction', () => ({
   // La lecture avant le stockage (BOR6, troisième partie) : Textract lit l'avis, et l'erreur d'un bordereau porte son code.
   CODE_D_UN_BORDEREAU_LU: 'bordereau',
@@ -1704,6 +1712,20 @@ describe('CotisationsTab — relecture adverse du 12/12/2026', () => {
     expect(document.body.textContent).toMatch(/Le document n’a pas pu être rattaché : permission denied/)
     // Revenue sur « Attacher… » : le nom de l'avis n'y reste pas, comme s'il était joint.
     expect(choix.value).toBe('')
+  })
+
+  it('le nom d’un avis non rattaché : deux clics dans le même rendu n’ouvrent qu’une fois', async () => {
+    apercu.appels = []; apercu.retenir = []
+    faux.cotisations = [cotisation()]
+    faux.documents = [avis()]
+    monter()
+    const lien = await screen.findByRole('link', { name: 'avis-urssaf.pdf' })
+    act(() => { fireEvent.click(lien); fireEvent.click(lien) })
+    expect(apercu.appels).toEqual(['dossier-de-test/documents/avis.pdf'])
+    await act(async () => { apercu.retenir.forEach((r) => r()) })
+    act(() => { fireEvent.click(lien) })
+    expect(apercu.appels).toHaveLength(2)
+    await act(async () => { apercu.retenir.forEach((r) => r()) })
   })
 
   it('un rattachement accepté attache l’avis', async () => {

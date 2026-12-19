@@ -282,7 +282,22 @@ export async function deposerFichier(dossierId: string, file: File, hashsEnVol: 
 // "pieces" n'est pas public) — même mécanisme que l'aperçu de FichePiece, réutilisé pour
 // consulter un justificatif sans quitter l'écran de rapprochement bancaire (voir BanqueTab) : on n'y
 // affichait jusqu'ici que le tiers et le montant, jamais le document lui-même.
+// Un justificatif déjà en cours d'ouverture ne s'ouvre pas une seconde fois (double clic : trois écrans l'appellent, la fonction
+// n'a pas de rendu où poser un `useRef`) ; la clé se libère dans le `finally`.
+const justificatifsEnCours = new Set<string>()
+
 export async function ouvrirJustificatif(storagePath: string, dossierId: string): Promise<void> {
+  const cle = `${dossierId}/${storagePath}`
+  if (justificatifsEnCours.has(cle)) return
+  justificatifsEnCours.add(cle)
+  try {
+    await ouvrirLeJustificatif(storagePath, dossierId)
+  } finally {
+    justificatifsEnCours.delete(cle)
+  }
+}
+
+async function ouvrirLeJustificatif(storagePath: string, dossierId: string): Promise<void> {
   // Passe par le point unique (lib/apercu.ts) : la version locale disait « Aperçu indisponible »
   // sans la raison, et son `noopener` rendait par-dessus le marché un blocage de fenêtre
   // indiscernable d'une réussite.

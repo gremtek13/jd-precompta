@@ -944,9 +944,17 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
     }
   }
 
+  // Un verrou à lui : deux clics du même rendu n'ouvrent pas deux onglets.
+  const ouvertureDuDocumentEnCours = useRef(false)
   async function voirDocument(storagePath: string) {
-    const resultat = await ouvrirApercu('pieces', storagePath, 300, dossierId)
-    if (!resultat.ok) window.alert(resultat.message)
+    if (ouvertureDuDocumentEnCours.current) return
+    ouvertureDuDocumentEnCours.current = true
+    try {
+      const resultat = await ouvrirApercu('pieces', storagePath, 300, dossierId)
+      if (!resultat.ok) window.alert(resultat.message)
+    } finally {
+      ouvertureDuDocumentEnCours.current = false
+    }
   }
 
   // Une cotisation sans ventilation saisie n'a pas « zéro » de CSG déductible : on ne sait pas.

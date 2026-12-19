@@ -201,6 +201,19 @@ describe('« Voir l’original » : un CSV ou un texte se télécharge, le reste
     await waitFor(() => expect(apercu.telecharger).toHaveBeenCalledWith('ventes', `d1/imports/l1/${'c'.repeat(64)}${extension}`, 60, 'd1', `${'c'.repeat(64)}${extension}`))
     expect(apercu.ouvrir).not.toHaveBeenCalled()
   })
+  it('« Voir l’original » : deux clics dans le même rendu n’ouvrent qu’une fois', async () => {
+    etat.originaux = true
+    appels.lire.mockResolvedValue(lue({ lots: [lot('.pdf')] }))
+    let relacher: (v: { ok: true }) => void = () => {}
+    apercu.ouvrir.mockReset().mockReturnValue(new Promise((r) => { relacher = r }))
+    monter()
+    const bouton = await screen.findByRole('button', { name: 'Voir l’original' })
+    act(() => { fireEvent.click(bouton); fireEvent.click(bouton) })
+    expect(apercu.ouvrir).toHaveBeenCalledTimes(1)
+    await act(async () => { relacher({ ok: true }) })
+    act(() => { fireEvent.click(bouton) })
+    expect(apercu.ouvrir).toHaveBeenCalledTimes(2)
+  })
   it.each(['.xml', '.pdf'])('un original %s : ouvert dans un onglet comme avant', async (extension) => {
     etat.originaux = true
     appels.lire.mockResolvedValue(lue({ lots: [lot(extension)] }))

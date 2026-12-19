@@ -40,6 +40,14 @@ vi.mock('../../lib/supabase', () => ({
     },
   },
 }))
+const apercu = vi.hoisted(() => ({ appels: [] as string[], retenir: [] as (() => void)[] }))
+vi.mock('../../lib/apercu', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/apercu')>()),
+  ouvrirApercu: (_seau: string, chemin: string) => {
+    apercu.appels.push(chemin)
+    return new Promise((r) => { apercu.retenir.push(() => r({ ok: true })) })
+  },
+}))
 vi.mock('../../lib/documentsEtDemandesLecture', () => ({
   lireLesDemandesDuCabinet: () => { faux.lectures++; return faux.lecture ? Promise.resolve(faux.lecture) : new Promise(() => {}) },
   lireLesAccesARelancer: () => { faux.accesLus++; return faux.acces ? Promise.resolve(faux.acces) : new Promise(() => {}) },
@@ -61,7 +69,7 @@ vi.mock('../../lib/caseDossier', async (original) => {
 beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-11-11T10:00:00Z')) })
 afterAll(() => { vi.useRealTimers() })
 afterEach(() => {
-  faux.lecture = null; faux.lectures = 0; faux.appels = []; faux.retenir = []
+  faux.lecture = null; faux.lectures = 0; faux.appels = []; faux.retenir = []; apercu.appels = []; apercu.retenir = []
   faux.drapeaux = { documents: true, relance: false }; faux.acces = null; faux.accesLus = 0; faux.caseDossier = false
   faux.reponse = { data: { ok: true, relanceInscrite: true }, error: null }
   faux.rendu = { data: {}, error: null }
@@ -142,6 +150,20 @@ describe('les demandes au client (cabinet)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clore la demande' }))
     await relacher()
     await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/la demande « Relevé de décembre » est peut-être close\./))
+  })
+
+  it('« Ouvrir » le fichier d’une réponse : deux clics dans le même rendu n’ouvrent qu’une fois', async () => {
+    faux.lecture = lecture([demande({ id: 'dm2', objet: 'Contrat de bail' })],
+      [{ id: 'r1', dossier_id: 'd1', demande_id: 'dm2', auteur: 'u1', texte: 'Le voici', fichier: 'piece', piece_id: 'p1',
+        document_id: null, fichier_sha256: 'b'.repeat(64), ecrite_le: '2026-11-03T09:00:00Z' }])
+    render(<DemandesAuClient dossierId="d1" />)
+    const bouton = await screen.findByRole('button', { name: 'Ouvrir' })
+    act(() => { fireEvent.click(bouton); fireEvent.click(bouton) })
+    expect(apercu.appels).toEqual(['d1/p1.pdf'])
+    await act(async () => { apercu.retenir.forEach((r) => r()) })
+    act(() => { fireEvent.click(bouton) })
+    expect(apercu.appels).toHaveLength(2)
+    await act(async () => { apercu.retenir.forEach((r) => r()) })
   })
 
   it('l’état déduit, la réponse et son fichier ; relancer puis clore, un appel pour deux clics chacun', async () => {

@@ -51,6 +51,8 @@ export default function ImportDesFactures({ dossierId, onChange }: Props) {
   const importEnCours = useRef(false)
   const retraitEnCours = useRef(false)
   const repriseEnCours = useRef(false)
+  // Un verrou à lui : deux clics du même rendu n'ouvrent (ni ne téléchargent) deux fois.
+  const ouvertureEnCours = useRef(false)
   const dossierAffiche = useRef(dossierId)
   const depots = useRef(0)
 
@@ -178,11 +180,17 @@ export default function ImportDesFactures({ dossierId, onChange }: Props) {
   }
 
   const voir = async (chemin: string) => {
-    // Un original CSV ou texte ne s'affiche pas toujours dans un onglet : il se télécharge (lib/apercu.ts).
-    const r = seTelechargeAuLieuDOuvrir(chemin)
-      ? await telechargerDuStockage('ventes', chemin, 60, dossierId, nomDuFichierDuChemin(chemin))
-      : await ouvrirApercu('ventes', chemin, 60, dossierId)
-    if (!r.ok) setAvis({ dossierId, erreur: r.message, fait: null })
+    if (ouvertureEnCours.current) return
+    ouvertureEnCours.current = true
+    try {
+      // Un original CSV ou texte ne s'affiche pas toujours dans un onglet : il se télécharge (lib/apercu.ts).
+      const r = seTelechargeAuLieuDOuvrir(chemin)
+        ? await telechargerDuStockage('ventes', chemin, 60, dossierId, nomDuFichierDuChemin(chemin))
+        : await ouvrirApercu('ventes', chemin, 60, dossierId)
+      if (!r.ok) setAvis({ dossierId, erreur: r.message, fait: null })
+    } finally {
+      ouvertureEnCours.current = false
+    }
   }
 
   const refusDate = etat ? refusDeLaDateDeReprise(etat, mois, estChef) : null
