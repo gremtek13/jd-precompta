@@ -61036,3 +61036,62 @@ et sur une copie portée à 329, égaux au dépôt : dérive 329 `debc65a1…`, 
 arrêterait sur ESSAI_IMPOSSIBLE (le premier accès du client d'essai est `test`, RLSPREM-Q1), et trois trop longs pour l'outil :
 tous justes sur la copie, `validationExercice` 250 compris (le détail au paragraphe 329 de `supabase/schema/README.md`). Reste :
 la copie de `cotisationsAEcrire` dans `agent-comptable` juge encore à deux centimes près (une jumelle et un redéploiement).
+
+### 19/12/2026 — ONZIÈME VAGUE : LE RELEVÉ QUI NE TIENT PLUS, LA COQUE ALLÉGÉE, LA PRÉPARÉE 62, L'ENQUÊTE D'INTÉGRITÉ
+
+(Agents, la nuit du 19/12/2026 ; rien en production, rien déployé. Ce que la dixième vague et « LA 59 EN PRODUCTION (329) »
+disent déjà n'est pas redit.)
+
+**La validation.** VALID-RELEVE-Q1 (décision du cabinet, qui renverse REL-BQ1-Q4 (A) pour la validation) : un relevé de
+l'exercice qui ne tient plus retient l'exercice de chaque jour qu'il couvrirait (`releves-qui-ne-tiennent-plus-retenus`,
+règle d'écran, `lib/relevesQuiNeTiennentPlus.ts`), derrière `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU` BAISSÉ : aucun écran ne
+retire encore un mouvement importé (REL-BQ1-Q10, `REMEDE_DU_RELEVE_PREVU` baissé), et un mois réimporté sous un autre format
+laisserait l'exercice invalidable sans geste. VALID-BANQUE-Q1 levé : la phrase de `lib/banqueAuReleveRetenue.ts` ne nomme
+« Retirer ce mouvement » que sous le drapeau du remède levé, sinon « ignorer » seul.
+
+**Janvier.** La Vue d'ensemble et le tableau de bord suivent la règle du client (`piecesEtAppelsReclames`) : rien de l'année
+naissante avant le 1er février que ses relevés (JANV-Q5 dans le code, JANV-Q9 selon la session) ; un exercice sans mois
+attendu est « Rien à réclamer », hors de l'anneau. JANV-Q10 : l'accueil du client et « Mes pièces » prennent `useJourDeParis`.
+DEPOT-PAGES-Q1 : une ligne permanente (`lib/consigneDesPages.ts`) sous la zone de dépôt de « Mes pièces » et sous « Prendre une
+photo » de l'accueil : un fichier par pièce, une facture de plusieurs pages en un seul PDF.
+
+**Documentation.** DOCTRAIT-Q1 : la documentation des traitements reste un seul document, sa limite portée à 600 lignes.
+MILL2027-Q1 : `docs/valeurs-a-guetter.md`, vingt et une valeurs annuelles (où, sans elle, source, parution, état), gardé par
+`valeursAGuetter.test.ts` ; la session la relit à chaque reprise et dit ce qui est paru et pas saisi. EXPERT-JANV-Q1 : quatre
+points de contrôle interne pour la rencontre de janvier.
+
+**La coque allégée** (commit `cb3461ff`) : quinze feuilles sans import (`lib/<module>Drapeau.ts`, `lib/droitsAccesParDossier.ts`),
+réexportées par leurs modules d'origine ; le morceau d'entrée et ses préchargés passent de 417 007 à 181 382 octets gzip
+(36 préchargés à 10) ; `coqueSansModuleLourd.test.ts` refuse qu'un des quinze modules lourds entre par main.tsx.
+
+**La photo HEIC** (drapeau toujours baissé) : la voie native ramène l'encodage sous 4 096 px et 16 777 216 px (24 et 48 Mpx
+éprouvées) ; libheif garde les bornes (50 Mio, l'aire lue dans le conteneur) ; un refus de dimensions se dit
+`CONVERSION_TROP_GRANDE`, des dimensions illisibles `decodage`. LICENCE-Q1, HEIC-Q2 et HEIC-Q4 ouvertes.
+
+**`receive-email`, seconde relecture adverse** (sans migration, PAS déployée : la production reste à v37) : la dernière
+tentative (au-delà de 22 h) consigne toute pièce jointe non achevée et rend 200 ; 401 et 403 de Resend passagers ; un
+`created_at` à plus d'une heure dans le futur tenu pour illisible ; un fichier déposé sans réponse retiré, vérifié. Non
+corrigé : un échec passager après la lecture la fait repayer, au plus huit fois.
+
+**Le relevé.** Le remède (REL-BQ1-Q10) et les jumeaux à l'import partagent `lib/libellesDesJumeaux.ts` (libellés compatibles,
+appariement au plus proche) ; un mouvement importé avant le relevé ne prouve qu'au libellé compatible et au fichier daté comme
+lui (`dateCommeLeReleve`, sept jours) ; un mouvement d'un relevé contrôlé antérieur ne se retire plus d'ici. Répétés en base
+(`--remede`) et au banc (levier `banc-remede`, visites `jumeaux/*`), drapeaux baissés ; JUMEAUX-Q1 ouverte. L'OFX : le solde
+daté du dernier jour sans `DTSERVER` d'après ce jour arrête le contrôle à la veille (`clotureDuControle`, `ofxAuTrenteEtUn.test.ts`).
+
+**La préparée 62** `mouvement_lie_ne_se_supprime_pas` (MOUV-SUPPR-Q1 tranchée : une garde en base ; fiche MOUVSUPPR-migration) :
+une fonction à elle, le jugement de la 61 recopié à la lettre (`mouvementLieNeSeSupprimePas.test.ts`), la cascade du dossier
+passant ; banc à 329 seule et en chaîne. Le tableau compte treize préparées dans la chaîne et e7a. La 60 (KM2027) est à
+appliquer avant le 01/01/2027 (fiche KM2027-migration).
+
+**L'enquête d'intégrité** (sans commit). P3 : la pièce que seule une écriture libre validée cite n'est pas figée — le cabinet
+peut changer `storage_path`, `storage_hash`, `created_at`, puis retirer le fichier d'origine, sans que l'empreinte de
+l'exercice le voie ; le client ne peut rien (fiche P3-INTEG, préparée 63 en cours d'écriture). P4 : un `created_at` fourni à
+l'insertion est gardé tel quel sur `pieces`, `documents_divers` et `piece_commentaires` (le client sur ses dépôts, le cabinet
+partout ; fiche P4-DATE, préparée 64 en cours d'écriture).
+
+**La production relue le soir** : six dossiers fictifs, dont « Dossier fictif de démonstration » (`de305000`, restauré le
+16/11/2026, DEMO305-Q1 ouverte) et « deltasoins 10 » (`fa9d4123`) ; le client d'essai a quatre accès.
+
+**À ne pas refaire.** Un `npm install` lancé dans un worktree aux `node_modules` faits de liens a vidé en partie les dépendances
+partagées ; réparées par une installation en place avec les manifestes de la branche.
