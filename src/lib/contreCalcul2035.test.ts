@@ -210,6 +210,46 @@ describe('le contre-calcul indépendant de la 2035', () => {
     expect(r5.anomalies.some((a) => a.startsWith('les dotations du FEC'))).toBe(true)
   })
 
+  // Les deux écritures libres de l'expert-comptable que la répétition en base passe (outils/repetition/enBase.mts, 10L) et que la
+  // 2035 de l'application laisse hors de la déclaration : une charge rattachée au 31 décembre, face au 408 (BOI-BNC-BASE-40-10,
+  // § 110 et § 260 : une dépense non acquittée dans l'année ne se déduit pas), et une pénalité au compte de l'exploitant, que les
+  // faits disent hors de la 2035 (§ 100 : les amendes pénales ne se déduisent pas) ; datée ici du 31 décembre, le journal restant
+  // chronologique. Le 19/12/2026, la première comptait en BA dans le contre-calcul (douze écarts sur la répétition en base).
+  it('laisse hors de la 2035 une charge face à un compte de tiers seul, et une pénalité que les faits y mettent', () => {
+    const j = jeux[2]
+    const lignes = j.fec.split('\r\n').filter((l) => l !== '')
+    const modele = lignes.find((l) => l.split('\t')[0] === 'OD')!.split('\t')
+    const numeros = lignes.slice(1).map((l) => l.split('\t')).filter((c) => c[0] === 'OD').map((c) => Number(c[2].slice(2)))
+    let n = Math.max(...numeros)
+    const ecriture = (date: string, piece: string, l1: [string, string], l2: [string, string], centimes: string) => {
+      n += 1
+      const num = `OD${String(n).padStart(5, '0')}`
+      return ([[l1, true], [l2, false]] as const).map(([[compte, lib], debit]) => {
+        const c = [...modele]
+        c[2] = num; c[3] = date; c[4] = compte; c[5] = lib; c[6] = ''; c[7] = ''; c[8] = piece; c[9] = date
+        c[10] = 'Écriture libre'; c[11] = debit ? centimes : '0,00'; c[12] = debit ? '0,00' : centimes; c[13] = ''; c[14] = ''
+        c[15] = date
+        if (c.length === 22) { c[18] = ''; c[19] = ''; c[20] = 'Dépense'; c[21] = '' } // la NatOp d'une ligne hors de la 2035, sans poste
+        return c.join('\t')
+      })
+    }
+    const avec = (face: [string, string]) => [...lignes,
+      ...ecriture('20251231', 'EL2025-0003', ['671200', '671200'], ['108000', 'Compte de l\'exploitant'], '50,00'),
+      ...ecriture('20251231', 'EL2025-0002', ['606100', 'Achats fournisseurs'], face, '300,00'),
+    ].join('\r\n') + '\r\n'
+    const base = contreCalculer2035(enOctets(j.fec), j.faits)
+    const faits = { ...j.faits, lignesDesComptes: { ...j.faits.lignesDesComptes, '671200': 'hors' as const } }
+    const r = contreCalculer2035(enOctets(avec(['408000', 'Fournisseurs et comptes rattachés'])), faits)
+    expect(r.anomalies).toEqual([])
+    expect(r.cents).toEqual(base.cents)
+    expect(confronter(r, j.cases, j.arrondies)).toEqual([])
+    expect(r.remarques.some((x) => x.includes('606100 (300,00) face à un compte de tiers seul (408000)'))).toBe(true)
+    // Sans le fait, la pénalité n'a pas de ligne ; payée par la banque, la charge compte en BA.
+    expect(contreCalculer2035(enOctets(avec(['408000', 'Fournisseurs et comptes rattachés'])), j.faits).anomalies.some((a) => a.includes('671200'))).toBe(true)
+    const payee = contreCalculer2035(enOctets(avec(['512000', 'Banque'])), faits)
+    expect(payee.cents.BA - base.cents.BA).toBe(30_000)
+  })
+
   it('lit la NatOp au libellé imprimé de la ligne, et les orthographes déclarées de l’application', () => {
     expect(codeDeLaNatOp('Dépense — Achats')).toBe('BA')
     expect(codeDeLaNatOp('Recette — Recettes encaissées y compris les remboursements de frais')).toBe('AA')
