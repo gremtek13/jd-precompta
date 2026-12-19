@@ -60,7 +60,14 @@ begin
    where p.polrelid = 'public.piece_commentaires'::regclass and p.polname = 'piece_commentaires_restauration'
      and p.polcmd = 'a' and p.polpermissive and p.polroles = array['authenticated'::regrole]::oid[]
      and p.polqual is null and pg_get_expr(p.polwithcheck, p.polrelid) = 'is_super_admin()';
-  select md5(string_agg(p.polname::text || ':' || p.polcmd::text || ':' || p.polpermissive::text || ':' || p.polroles::text
+  -- Le rôle d'une policy entre dans l'empreinte par son NOM, le rôle public (oid nul) écrit « 0 » : l'oid d'authenticated
+  -- n'est pas le même en production (16485) et sur une réplique (16386), et l'empreinte qui le portait (`polroles::text`,
+  -- depuis B6c) ne tenait que sur la réplique où elle avait été calculée — le contrôle 1 était en faute en production,
+  -- relevé le 19/12/2026 après la 58. Les trois policies d'hier, au seul rôle public, rendent le texte d'avant à l'octet :
+  -- l'empreinte d'avant B6c ne change pas.
+  select md5(string_agg(p.polname::text || ':' || p.polcmd::text || ':' || p.polpermissive::text || ':'
+           || (select '{' || string_agg(case when u.r = 0 then '0' else u.r::regrole::text end, ',' order by u.o) || '}'
+                 from unnest(p.polroles) with ordinality as u(r, o))
            || ':' || coalesce(pg_get_expr(p.polqual, p.polrelid), '') || ':' || coalesce(pg_get_expr(p.polwithcheck, p.polrelid), ''),
            '|' order by p.polname collate "C")) into obs
     from pg_policy p
@@ -77,8 +84,8 @@ begin
     'ok', n = 1 and obs = case when to_regprocedure('public.fichier_de_ses_depots(text)') is null then '610103bdc75f7204a7ef3232e23b863d'
                                when exists (select 1 from pg_policy p join pg_class c on c.oid = p.polrelid
                                              where c.relnamespace in ('public'::regnamespace, 'storage'::regnamespace)
-                                               and 0::oid = any (p.polroles) and not (p.polname = 'deux_facteurs' and not p.polpermissive)) then 'd8193dda017d8ef8bcdfbdbcc940e28d'
-                               else '33075498d25bc7392a8a5bcfa1b24e1f' end
+                                               and 0::oid = any (p.polroles) and not (p.polname = 'deux_facteurs' and not p.polpermissive)) then 'c6f38a6a0340433d9d01504d2b69b2a8'
+                               else '1225d78a60d5f1d247f98ad00cc9db7c' end
       and obs2 = 'piece_commentaires_delete=d,piece_commentaires_insert=a,piece_commentaires_restauration=a,piece_commentaires_select=r'
       and (select c.relrowsecurity from pg_class c where c.oid = 'public.piece_commentaires'::regclass));
 

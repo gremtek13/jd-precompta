@@ -2001,3 +2001,51 @@ de « Démonstration », celui que son identifiant range second ne couvre plus r
 dans `supabase/preparees/retour/`, PAR L'OUTIL (il rend le corps de la 55 et ne retire rien) : le drapeau se rebaisse d'abord,
 l'application en ligne ; il se joue avant celui de la n° 55, que sa garde retient jusque-là, puis le fichier quitte l'export.
 Aucune Edge Function ne lit la fonction : rien à redéployer ; rien n'entre au plan de sauvegarde.
+
+**Par l'outil, `20261219134926_policies_anciennes_aux_seuls_connectes` (328, la préparée 58).** Appliquée le 19/12/2026 par
+`apply_migration`, sur l'accord du cabinet (POLPUB-Q1 (A), POLPUB-migration (A)), sous la ligne d'historique que l'outil
+date : le fichier, préparé sous `20261219120000`, se renomme à cette version ; texte inchangé à l'octet
+(`057720664079e7f4f31e8fcc4e2decff`, 20 433 octets : l'empreinte du fichier et celle de la ligne d'historique). 328 :
+cinquante-trois `alter policy … to authenticated` — les cinquante policies d'avant la règle sur trente-cinq tables de `public`,
+et trois de `storage.objects` (`cabinet_logos_ecriture_chef`, `cabinet_logos_suppression_chef`, `pieces_storage_insert`),
+quittent le rôle `public`, anon compris ; leur prédicat, leur commande et leur nature permissive restent (un `alter policy` sans
+`using` ni `with check` les garde). Sa garde de tête pose un délai d'attente de verrou de trois secondes, refuse une seconde
+application, vérifie les cinquante-trois (table, nom, commande, empreinte des deux expressions) et garde leurs identifiants dans
+un réglage local à la transaction ; sa garde de fin exige qu'aucune policy de `public` ni de `storage` ne reste au rôle `public`
+et que les mêmes identifiants soient à `authenticated` seul (`46022df49c29495476c0621916c5bb4f`). Ni table, ni colonne, ni
+fonction, aucun droit ouvert, aucune donnée. Le socle suit : ses dix-sept policies (`socle/1_tables_sans_migration.sql`) passent
+`to authenticated`, telles que le catalogue les rend. Relevés en production le 19/12/2026, en lecture seule, après
+l'application, et égaux au dépôt : la dérive, 328 fichiers et 328 migrations, `bdd9c75ae46cdcb2f60c3793c0f51f4f` ; le socle,
+87 instructions, `df62e2e9c650f1f3bc533c54db492255` (`b3760940…` à 327 : ses dix-sept clauses `to`) ; l'inventaire, 4 286
+objets, `553a299a1168c75da4ca4e7fef0bcd5d`, inchangé (le rôle d'une policy n'y entre pas) ; 289 policies de `public` et de
+`storage`, aucune au rôle `public` (`f27616fc5eff40f85b06ef8ef8c0f408`, les rôles par leur nom). L'export rejoué dans une base
+vide (`reprise/rejouer.py`, sur une grappe neuve, supprimée ensuite) : 328 migrations, 98 objets du socle intercalés, 8 formes
+provisoires, 0 reprise ; la signature égale à celle de la production sur ses neuf familles (policies 272, `6509ed84…`), les 289
+policies à la même empreinte. En production, par `execute_sql`, dans leurs transactions annulées : le bloc PU de `rls.sql`
+(5 365 caractères, `6775d8ca18865cb030c0d072bec36196`) dit « aucune », 0 en faute, M-PU1 et M-PU2 mordent, rien n'est resté ;
+`relancesDesFactures` 14 contrôles justes et 4 mutations sur 4, `conventionDuSoldeEtCouvertureRelue` 25,
+`relanceDesDemandesParEmail` 21 et 4 sur 4, `envoiDesDevis` 26 et 5 sur 5, `identiteFacturesRecues` 37 (son contrôle 36 sur
+l'empreinte d'après la 58), `restaurationEtSuppressionDUnDossier` 6 après sa correction (plus bas), « rien n'est resté »
+compris chaque fois. Ne s'y rejouent pas : `rls.sql` entier et `exemplairesDesFactures`, trop longs pour être recopiés dans un
+appel de l'outil (837 816 et quelque 144 000 octets sans leurs lignes de commentaire), et `banqueClient`, qui s'arrête sur
+ESSAI_IMPOSSIBLE avant toute écriture (son jeu de départ veut que le client d'essai n'ait aucun accès à `test`, et il en a un) :
+joués, comme à la 55 et à la 56, sur une copie de la copie semée à 324, portée à 328 par le texte des quatre migrations sous
+leurs lignes d'historique, appliquées par le propriétaire. Elle rend les trois mêmes contrôles ; `rls.sql` entier, 355
+invariants et 1 654 vérifications, 0 en faute, 225 mutations sur 225, 7 EN ATTENTE (AF, DF, EX, ID, IV, PV, ST), le bloc PU
+« aucune » ; les huit essais justes (`banqueClient` 86, `exemplairesDesFactures` 323, les six autres comme en production) ; les
+communs (`validationExercice` 250, `fonctionsDuDossierParDAutres` 528 appels sur 132 fonctions, `citationsEntreDossiers` 0 sur
+158, `droitsHorsRls` 20, `objetsDAilleurs` 0 en faute sur 1 074 sondes). Un défaut d'essai, relevé par ce rejeu :
+`restaurationEtSuppressionDUnDossier` prenait l'empreinte des policies de `piece_commentaires` sur `polroles::text`, des oid, et
+l'oid d'`authenticated` n'est pas le même en production (16485) et sur une réplique (16386) ; ses deux empreintes, celle de B6c
+(entrée le 12/12/2026) et celle de la 58, ne tenaient que sur une réplique, et son contrôle 1 était en faute en production. Il lit désormais
+les rôles par leur nom (`public` écrit « 0 ») : `c6f38a6a0340433d9d01504d2b69b2a8` sous B6c avant la 58,
+`1225d78a60d5f1d247f98ad00cc9db7c` après elle, celle d'avant B6c inchangée ; juste en production (6), sur une copie à 324 puis
+à 328 (6, la même empreinte qu'en production), et SÛR au banc du leurre (la copie à 328 munie de la nature commune au 215400 :
+0 écart, 0 motif, 0 écriture du leurre, « Démonstration » collée comprise, le témoin vu de ses cinq façons). Le relevé des
+policies de `dossiers` (`dossiersOuverts.test.ts`) levait sur tout `alter policy` de la table : il rejoue désormais celui qui ne
+porte qu'une clause `to`, lève sur toute autre forme ou une policy inconnue, et exige `dossiers_select` à `authenticated` (cinq
+défauts plantés mordent). La 58 sort du tableau des préparées et de l'ordre de la chaîne (restent les dix de la chaîne et e7a).
+Son retour reste dans `supabase/preparees/retour/`, PAR L'OUTIL, sur l'accord du cabinet (un élargissement : les
+cinquante-trois reviennent à `public`) ; il se joue avant les retours de `stockage_sans_mise_a_jour`,
+`logos_des_cabinets_sans_listage` et `piece_figee_dans_le_stockage`, puis le fichier quitte l'export et le socle revient à
+`to public`. Aucune Edge Function, aucun drapeau, rien au plan de sauvegarde.

@@ -5,8 +5,10 @@ import { describe, expect, it } from 'vitest'
 import { policiesDuSchema, type PolicyDuSchema } from '../test/policiesDuSchema'
 import { fichiersDuSchema, fichiersPrepares, migrationRangee } from '../test/schema'
 
-// LES POLICIES D'AVANT AUX SEULS COMPTES CONNECTÉS (la n° 58 `policies_anciennes_aux_seuls_connectes`, préparée le 19/12/2026,
-// pas appliquée ; POLPUB-Q1 (A)). Une policy sans clause `to` vise le rôle public, donc l'anonyme : la relecture du 19/12/2026
+// LES POLICIES D'AVANT AUX SEULS COMPTES CONNECTÉS (la n° 58 `policies_anciennes_aux_seuls_connectes`, préparée le 19/12/2026 ;
+// POLPUB-Q1 (A) ; en production depuis le 19/12/2026, 328, sous la version 20261219134926, par l'outil, POLPUB-migration (A) :
+// le fichier rangé dans l'export, les cas qui suivent jugent alors l'export). Une policy sans clause `to` vise le rôle public,
+// donc l'anonyme : la relecture du 19/12/2026
 // en a nommé trois, le catalogue en compte cinquante-trois, toutes d'avant la règle (CLAUDE.md, « Un prédicat de policy ne
 // doit JAMAIS pouvoir être vrai sans session »). La migration les passe à `authenticated` par `alter policy`, leur prédicat
 // inchangé. Ce que la base fait, la copie de réplique l'a joué (le banc des préparées, outils/preparees/, et le bloc PU de
