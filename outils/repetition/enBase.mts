@@ -863,7 +863,9 @@ function faitsDuContreCalcul(lu: Lu) {
     .reduce((s, k) => s + Math.round((k.montant_csg_crds ?? 0) * 100), 0)
   return {
     exercice: ANNEE, csgCrdsPayee: csg / 100,
-    lignesDesComptes: { '606100': 'BA', '613200': 'BF', '616100': 'BH', '616800': 'BH', '625110': 'BJ', '627000': 'BN', '628000': 'BM', '628100': 'BY', '646000': 'BK', '661100': 'BN', '681100': 'CH', '706000': 'AA' },
+    // Le 671200 : la pénalité de l'écriture libre « hors de la 2035 » (10L), que l'expert sort de la déclaration — un fait de
+    // classement donné au contre-calcul (BOI-BNC-BASE-40-10, § 100 : les amendes pénales ne se déduisent pas).
+    lignesDesComptes: { '606100': 'BA', '613200': 'BF', '616100': 'BH', '616800': 'BH', '625110': 'BJ', '627000': 'BN', '628000': 'BM', '628100': 'BY', '646000': 'BK', '661100': 'BN', '671200': 'hors', '681100': 'CH', '706000': 'AA' },
     bareme: { option: true, compte: '625110', vehicules: lu.vehicules.filter((v) => v.annee === ANNEE && v.bareme === 'bnc').map((v) => ({ designation: v.modele ?? undefined, type: v.type, puissance: v.puissance_fiscale, km: v.km_professionnel, electrique: v.motorisation === 'electrique' })) },
     immobilisations: lu.immobilisations.map((b) => ({ designation: b.libelle, valeur: b.valeur, miseEnService: b.date_mise_en_service ?? b.date_acquisition, duree: b.duree_annees })),
   }

@@ -20,6 +20,9 @@
 //             revalorisation pour les revenus 2023, 2024 et 2025 ;
 //   [CSG]     CGI, art. 154 quinquies, II : de la CSG sur les revenus d'activité (9,2 points), 6,8 points sont déductibles ; la
 //             CRDS (0,5 point) ne l'est pas — la part déductible de la CSG-CRDS payée est donc 6,8 / 9,7 ; [N] ligne 14 et renvoi (13) ;
+//   [DEP]     BOI-BNC-BASE-40-10-20260722 (lu le 19/12/2026), § 260 : les dépenses professionnelles doivent « avoir été
+//             effectivement acquittées au titre de l'année d'imposition » ; § 110 : celles qui ne l'ont pas été ne sont pas
+//             déductibles, « la constitution de provisions ne peut pas être admise » ; § 300 : sauf cessation ou décès ;
 //   [ARR]     BOI-IR-LIQ-20-20-40-20180704, § 50 (CGI, art. 1657, 1) : l'euro le plus proche, 0,50 € compté pour 1 — appliqué à la
 //             2035 par décision du cabinet (2035-ARRONDI-Q2 (A), 14/12/2026 : la notice n'en dit rien).
 //
@@ -238,11 +241,30 @@ export function contreCalculer2035(octets, faits) {
   const compteDuBareme = faits.bareme?.compte ?? null
   let forfaitDuFec = 0, dotationsDuFec = 0, lignesDeBV = 0
   const iso = (d) => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`
+  // [CGI93], [DEP] : une charge ou un produit dont l'écriture n'a pour contrepartie qu'un compte de tiers (classes 40 et 41 :
+  // fournisseurs, clients, factures à recevoir ou à établir) n'est ni payé ni encaissé par cette écriture — une charge rattachée
+  // à l'exercice, une provision, une créance. Il n'entre pas dans la 2035 ; son paiement ou son encaissement, s'il vient, y
+  // entrera à sa date. Toute autre contrepartie (la banque, la caisse, le compte de l'exploitant, un emprunt) vaut paiement.
+  const contreparties = new Map()
+  for (const l of fec.lignes) {
+    if (l.journal === 'AN' || /^[67]/.test(l.compte)) continue
+    const k = `${l.journal}|${l.ecriture}`
+    const s = contreparties.get(k) ?? new Set(); s.add(l.compte); contreparties.set(k, s)
+  }
+  const nonReglee = (l) => {
+    const s = contreparties.get(`${l.journal}|${l.ecriture}`)
+    return s !== undefined && s.size > 0 && [...s].every((c) => /^4[01]/.test(c))
+  }
   for (const l of fec.lignes) {
     if (l.journal === 'AN') continue // les à-nouveaux : des comptes de bilan, hors du résultat
     if (!/^[67]/.test(l.compte)) continue
     const date = iso(l.date)
     if (date < debut || date > fin) { anomalies.push(`ligne ${l.numero} : ${l.compte} daté du ${date}, hors de l’exercice`); continue }
+    if (nonReglee(l)) {
+      const montant = l.compte.startsWith('7') ? l.credit - l.debit : l.debit - l.credit
+      remarques.push(`ligne ${l.numero} : ${l.compte} (${euros(montant)}) face à un compte de tiers seul (${[...contreparties.get(`${l.journal}|${l.ecriture}`)].join(', ')}), ni payé ni encaissé : hors de la 2035 [DEP] § 110 et § 260`)
+      continue
+    }
     const natOp = fec.vingtDeux ? l.champs[COLONNE_NATOP] : null
     const parNatOp = natOp ? codeDeLaNatOp(natOp) : null
     if (natOp && parNatOp && RENVOI_PAR_LIBELLE.has(cle(natOp.slice(natOp.indexOf(' — ') + 3)))) ecartsDeclares.add('orthographes-natop')
