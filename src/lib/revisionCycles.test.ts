@@ -298,6 +298,8 @@ describe('le rangement des contrôles existants', () => {
       'caisse-d-un-dossier-redevable',
       // MVPD7-Q2 : le 512 confronté au relevé du 31 décembre, et la banque d'un dossier ouvert sans balance reprise.
       'banque-au-releve', 'ouverture-sans-reprise', 'ouverture-a-eclater',
+      // VALID-BANQUE-Q1 (préparé) : le même écart, retenu quand le relevé contrôlé du 31 décembre le prouve.
+      'banque-au-releve-retenue',
       // MCBR-Q2 (A) : l'ouverture de l'exercice suivant, que la validation figerait sans remède.
       'ouverture-suivante-retenue',
       // MCBR2-Q2 (A) : le 512 du principal partagé au 31 décembre avec un second compte.

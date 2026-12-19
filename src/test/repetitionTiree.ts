@@ -451,6 +451,10 @@ export interface EntreesDeLaComposition {
 
 export interface Options {
   perturbation?: Perturbation
+  /** AVRIL RÉIMPORTÉ SOUS UN AUTRE FORMAT, ses doublons classés (la variante a2 de outils/repetition/enBase.mts, VALID-BANQUE-Q1) :
+   *  chaque mouvement d'avril une seconde fois, en OFX, son libellé tronqué — le dédoublonnage de l'import ne le reconnaît pas —,
+   *  classé par la catégorie de son original, ignoré sinon. Aucun contrôle pour cet OFX : la base n'en garde pas dans la variante. */
+  avrilReimporte?: boolean
   /** L'ordre des entrées : une permutation des listes que les moteurs reçoivent (même contenu, autre ordre). */
   melanger?: <T>(liste: readonly T[]) => T[]
 }
@@ -498,6 +502,17 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
       encaissements_de_factures: k?.type === 'encaissements',
     }
   })
+  const doublonsDAvril = !o.avrilReimporte ? [] : lignes.filter((l) => l.date.startsWith(`${ANNEE}-04`)).map((l, i) => {
+    const categorie = l.categorie_id === null ? null : categoriesDeLAnnee.find((k) => k.id === l.categorie_id) ?? null
+    const ligne: LigneBancaire = {
+      ...l, id: uuid(19, i), libelle: `${l.libelle.toUpperCase().slice(0, 16)} OFX`, source_fichier: `releve-${ANNEE}-04.ofx`, libelle_brut: null,
+      statut: categorie === null ? 'ignoree' : 'rapprochee', piece_id: null, cotisation_id: null, categorie_id: categorie?.id ?? null,
+      prelevement_personnel: false, emprunt_id: null, emprunt_echeance: null, emprunt_interets: null, emprunt_assurance: null, compte_bilan: null,
+      encaissements_de_factures: false,
+    }
+    return { ligne, categorie }
+  })
+  lignes.push(...doublonsDAvril.map((x) => x.ligne))
   const ligneDuMouvement = (x: MouvementTire) => lignes.find((l) => mouvementDeLaLigne.get(l.id) === x) ?? null
 
   // Les pièces : le doublon validé, ou la pièce à valider, selon la perturbation.
@@ -558,8 +573,9 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
   const generation = ecrituresAGenerer(D, piecesAComptabiliser(piecesValidees, categoriesDeLAnnee, acquisitions, ventes.sources), [], ASSUJETTI, paiements, MODELE, null, BANQUES, PARTS_PERSONNELLES_ABSENTES)
   const brouillon: EcritureBrouillon[] = generation.lignes.map((l) => ecriture(l))
   for (const l of lignes) {
-    if (l.statut === 'non_rapprochee') continue
-    const x = mouvementDeLaLigne.get(l.id)!.classement
+    const tire = mouvementDeLaLigne.get(l.id)
+    if (l.statut === 'non_rapprochee' || tire === undefined) continue
+    const x = tire.classement
     const composees = x.type === 'categorie' ? ecritureDuMouvement(l, x.categorie.compte_comptable!, null, PLAN)
       : x.type === 'cotisation' ? ecritureDeLaCotisation(l, a.cotisations.find((k) => k.id === x.cotisationId)!, MODELE.mode, PLAN)
         : x.type === 'personnel' ? (l.piece_id ? [] : ecritureDuVirementPersonnel(l, MODELE))
@@ -567,6 +583,10 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
             : x.type === 'emprunt' ? ecritureDeLEcheance(l, { echeance: x.echeance.numero, interets: x.echeance.interets, assurance: x.assurance }, PLAN)
               : []
     for (const k of composees) brouillon.push(ecriture({ date: l.date, ...k, ligne_bancaire_id: l.id }))
+  }
+  // Les doublons d'avril classés comme leur original : l'écriture d'`affecter_mouvement_bancaire`, que la variante a2 passe.
+  for (const { ligne, categorie } of doublonsDAvril) {
+    if (categorie !== null) for (const k of ecritureDuMouvement(ligne, categorie.compte_comptable!, null, PLAN)) brouillon.push(ecriture({ date: ligne.date, ...k, ligne_bancaire_id: ligne.id }))
   }
   // L'échéance payée du compte personnel : l'écriture que `enregistrer_paiement_personnel_cotisation` vérifie, à la date saisie.
   for (const k of a.cotisations.filter((x) => x.paiement_personnel_le)) {
