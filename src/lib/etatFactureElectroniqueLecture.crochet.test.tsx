@@ -68,6 +68,20 @@ describe('useEtatFactureElectronique', () => {
     expect(result.current).toEqual({ etat: 'lue', lu: ETAT_NEUF })
   })
 
+  // Le mode strict de l'application (main.tsx ; enquête du 19/12/2026, un « Chargement… » de l'encart resté vingt secondes au
+  // banc du cabinet neuf) : l'effet part, s'annule, repart — deux appels. Quel que soit l'ordre des réponses, la seconde s'inscrit
+  // et la carte sort de « en cours » ; la première, annulée, n'écrit rien.
+  it.each([
+    ['la première revient la dernière', [1, 0]],
+    ['la première revient la première', [0, 1]],
+  ])('en mode strict, %s : la lecture courante s’inscrit, jamais « en cours » pour toujours', async (_cas, ordre) => {
+    const { result } = renderHook(() => useEtatFactureElectronique('d1'), { reactStrictMode: true })
+    expect(faux.appels).toHaveLength(2)
+    const reponses = [{ data: ETAT_NEUF, error: null }, { data: ETAT_FICTIF, error: null }]
+    for (const i of ordre) await act(async () => { faux.enAttente[i](reponses[i]) })
+    expect(result.current).toEqual({ etat: 'lue', lu: ETAT_FICTIF })
+  })
+
   it('une réponse arrivée après le démontage ne s’inscrit pas', async () => {
     const { result, unmount } = renderHook(() => useEtatFactureElectronique('d1'))
     unmount()

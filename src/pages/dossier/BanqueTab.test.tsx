@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ContexteDossier } from '../../test/exercicesValides'
 import BanqueTab, { MOUVEMENT_CHANGE_DEPUIS } from './BanqueTab'
@@ -8745,5 +8746,36 @@ describe('REL-BQ1-Q10 — le remède d’un relevé qui ne tient plus', () => {
     // La relecture revenue, la phrase reste et le geste s'offre de nouveau.
     await waitFor(() => expect((within(carte).getByRole('button', { name: 'Retirer ce mouvement' }) as HTMLButtonElement).disabled).toBe(false))
     expect(within(carte).getByRole('status').textContent).toMatch(/^Le mouvement n’a pas été retiré : /)
+  })
+})
+
+// LE MODE STRICT DE L'APPLICATION (main.tsx ; enquête du 19/12/2026, un « Chargement… » resté vingt secondes au banc du cabinet
+// neuf) : le mode strict monte l'onglet, le démonte et le remonte — deux lectures partent, la première périmée par le démontage
+// simulé (lib/derniereLecture.ts). Revenue la DERNIÈRE, elle ne doit ni écrire ni laisser le tableau en « Chargement… » : seule la
+// seconde, courante, pose le relevé et sort du chargement.
+describe('BanqueTab — le mode strict de l’application', () => {
+  it('la lecture du premier montage, périmée, revient la dernière : le tableau sort de « Chargement… » et le reste', async () => {
+    reinitialiser()
+    faux.retenirLectureLignes = true
+    render(
+      <StrictMode>
+        <FournisseurPanneauDroit>
+          <ContexteDossier annee="toutes" valides={[]}>
+            <BanqueTab dossierId="dossier-de-test" modele={TRESORERIE} assujettiTva={false} ventesParLesFactures={false} statutTva="redevable" codeNaf="86.90D" />
+          </ContexteDossier>
+          <EmplacementPanneauDroit />
+        </FournisseurPanneauDroit>
+      </StrictMode>,
+    )
+    // La seconde lecture, immédiate, a posé le relevé ; la première attend encore sa réponse.
+    await screen.findByText('PRLV SEPA FOURNISSEUR')
+    expect(faux.resoudreLectureLignes).not.toBeNull()
+    const tableau = screen.getByText('PRLV SEPA FOURNISSEUR').closest('.card') as HTMLElement
+    expect(within(tableau).queryByText('Chargement…')).toBeNull()
+    // Elle revient, avec un relevé VIDE : périmée, elle n'écrit rien — ni le vide, ni « Chargement… ».
+    faux.lignes = []
+    await act(async () => { faux.resoudreLectureLignes?.() })
+    expect(screen.getByText('PRLV SEPA FOURNISSEUR')).toBeTruthy()
+    expect(within(tableau).queryByText('Chargement…')).toBeNull()
   })
 })
