@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import FacturesTab from './FacturesTab'
 import { SUPPRESSION_BROUILLON_EXPORTEE } from '../../lib/factures'
@@ -85,6 +85,27 @@ const faux = vi.hoisted(() => ({
   libererRelectures: null as null | (() => void),
   // La lecture des statuts REJETTE (la requête lève au lieu de rendre une erreur) : la relecture qui suit un relevé réussi.
   rejetStatuts: null as string | null,
+}))
+
+// L'ORIGINAL D'UNE FACTURE REPRISE : la lecture de son chemin et les trois sorties de lib/apercu.ts (onglet, ouverture, téléchargement)
+// sont doublées ; les deux fonctions pures qui jugent l'extension (lib/originalATelecharger.ts) restent les vraies.
+const original = vi.hoisted(() => ({
+  chemin: 'dossier-de-test/imports/l1/abc.pdf',
+  onglet: { closed: false } as { closed: boolean },
+  reserver: vi.fn(),
+  fermer: vi.fn(),
+  ouvrirDans: vi.fn(),
+  telecharger: vi.fn(),
+}))
+vi.mock('../../lib/originalDUneFactureReprise', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/originalDUneFactureReprise')>()),
+  lireLOriginalDUneReprise: async () => ({ etat: 'chemin', chemin: original.chemin }),
+}))
+vi.mock('../../lib/apercu', () => ({
+  reserverUnOnglet: original.reserver,
+  fermerLOnglet: original.fermer,
+  ouvrirApercuDans: original.ouvrirDans,
+  telechargerDuStockage: original.telecharger,
 }))
 
 // La fenêtre de transmission a ses propres tests (TransmissionFactureModal.test.tsx) : doublée ici pour montrer ce que
@@ -283,6 +304,50 @@ async function ligne(client: string) {
 }
 
 afterEach(() => { vi.restoreAllMocks() })
+
+// L'ORIGINAL D'UNE FACTURE REPRISE s'ouvre dans un onglet réservé DANS le clic, avant la lecture de son chemin. Un original CSV ou
+// texte ne s'affiche pas toujours dans un onglet : le chemin lu, l'onglet réservé se referme et le fichier se télécharge.
+describe('FacturesTab — l’original d’une facture reprise', () => {
+  beforeEach(() => {
+    original.onglet = { closed: false }
+    original.reserver.mockReset().mockImplementation(() => original.onglet)
+    original.fermer.mockReset()
+    original.ouvrirDans.mockReset().mockResolvedValue({ ok: true })
+    original.telecharger.mockReset().mockResolvedValue({ ok: true })
+  })
+
+  async function cliquerLaReprise() {
+    poser([facture({ statut: 'importee' as never })])
+    monter()
+    fireEvent.click(await ligne('CLINIQUE DU PARC'))
+  }
+
+  it.each(['.csv', '.CSV', '.txt'])('un original %s : l’onglet réservé se referme, puis le fichier se télécharge sous son nom', async (extension) => {
+    original.chemin = `dossier-de-test/imports/l1/${'c'.repeat(64)}${extension}`
+    await cliquerLaReprise()
+    await waitFor(() => expect(original.telecharger).toHaveBeenCalledWith(
+      'ventes', original.chemin, 60, 'dossier-de-test', `${'c'.repeat(64)}${extension}`,
+    ))
+    expect(original.reserver).toHaveBeenCalledTimes(1)
+    expect(original.fermer).toHaveBeenCalledWith(original.onglet)
+    expect(original.fermer.mock.invocationCallOrder[0]).toBeLessThan(original.telecharger.mock.invocationCallOrder[0])
+    expect(original.ouvrirDans).not.toHaveBeenCalled()
+  })
+
+  it.each(['.pdf', '.png', '.jpg'])('un original %s : ouvert dans l’onglet réservé, rien téléchargé', async (extension) => {
+    original.chemin = `dossier-de-test/imports/l1/${'c'.repeat(64)}${extension}`
+    await cliquerLaReprise()
+    await waitFor(() => expect(original.ouvrirDans).toHaveBeenCalledWith(original.onglet, 'ventes', original.chemin, 60, 'dossier-de-test'))
+    expect(original.telecharger).not.toHaveBeenCalled()
+  })
+
+  it('un téléchargement refusé se dit', async () => {
+    original.chemin = `dossier-de-test/imports/l1/${'c'.repeat(64)}.csv`
+    original.telecharger.mockResolvedValue({ ok: false, cause: 'lien', message: 'Le lien de téléchargement n’a pas pu être créé (raison).' })
+    await cliquerLaReprise()
+    await screen.findByText(/Le lien de téléchargement n’a pas pu être créé/)
+  })
+})
 
 describe('FacturesTab — ce que chaque ligne permet', () => {
   it('une facture validée ne se supprime pas : elle se corrige par un avoir', async () => {

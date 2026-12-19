@@ -24,7 +24,11 @@ vi.mock('../../lib/importDesFacturesLecture', () => ({
   lireLEtatDeLImport: appels.lire, lireLesFichiers: appels.fichiers, importerLeLot: appels.importer,
   retirerLImport: appels.retirer, fixerLaDateDeReprise: appels.fixer,
 }))
-vi.mock('../../lib/apercu', () => ({ ouvrirApercu: vi.fn() }))
+const apercu = vi.hoisted(() => ({ ouvrir: vi.fn(), telecharger: vi.fn() }))
+vi.mock('../../lib/apercu', () => ({
+  ouvrirApercu: apercu.ouvrir,
+  telechargerDuStockage: apercu.telecharger,
+}))
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ estChef: etat.chef }) }))
 
 import ImportDesFactures from './ImportDesFactures'
@@ -180,6 +184,30 @@ describe('les originaux d’un lot (drapeau des originaux levé)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Retirer l’import' }))
     await waitFor(() => expect(appels.retirer).toHaveBeenCalledWith('d1', AVEC, true, false))
     expect(window.confirm).toHaveBeenCalledWith(expect.stringMatching(/Son original reste dans le stockage : seul le chef du cabinet/))
+  })
+})
+
+describe('« Voir l’original » : un CSV ou un texte se télécharge, le reste s’ouvre', () => {
+  const lot = (extension: string) => ({ ...LOT, factures: [{ ...LOT.factures[0], fichier_chemin: `d1/imports/l1/${'c'.repeat(64)}${extension}` }] })
+  beforeEach(() => {
+    apercu.ouvrir.mockReset().mockResolvedValue({ ok: true })
+    apercu.telecharger.mockReset().mockResolvedValue({ ok: true })
+  })
+  it.each(['.csv', '.txt'])('un original %s : téléchargé sous son nom, aucun onglet', async (extension) => {
+    etat.originaux = true
+    appels.lire.mockResolvedValue(lue({ lots: [lot(extension)] }))
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Voir l’original' }))
+    await waitFor(() => expect(apercu.telecharger).toHaveBeenCalledWith('ventes', `d1/imports/l1/${'c'.repeat(64)}${extension}`, 60, 'd1', `${'c'.repeat(64)}${extension}`))
+    expect(apercu.ouvrir).not.toHaveBeenCalled()
+  })
+  it.each(['.xml', '.pdf'])('un original %s : ouvert dans un onglet comme avant', async (extension) => {
+    etat.originaux = true
+    appels.lire.mockResolvedValue(lue({ lots: [lot(extension)] }))
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Voir l’original' }))
+    await waitFor(() => expect(apercu.ouvrir).toHaveBeenCalledWith('ventes', `d1/imports/l1/${'c'.repeat(64)}${extension}`, 60, 'd1'))
+    expect(apercu.telecharger).not.toHaveBeenCalled()
   })
 })
 
