@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { fichiersDuSchema } from '../test/schema'
 import {
   BAREMES,
+  BAREMES_A_CONFIRMER,
+  avisDuBaremeAConfirmer,
   baremeDeLAnnee,
   carburantApplicable,
   amortissementsSaisis,
@@ -524,5 +526,18 @@ describe('le barème est le même en base et ici', () => {
     expect(valeurs).toHaveLength(6120)
     expect(valeurs.filter((v) => v !== null)).toHaveLength(1904)
     expect(empreinte(valeurs)).toBe('68dabf7d77edaf698ad8ba7b5730a51b')
+  })
+})
+
+// L'inventaire des millésimes du 19/12/2026 : le barème des revenus 2026, repris de 2025 sur la confirmation du cabinet, se dit.
+describe('le barème repris de l’année d’avant se dit', () => {
+  it('2026 : repris de 2025, à confronter à la publication ; 2025 publié et 2027 absent ne disent rien', () => {
+    expect(avisDuBaremeAConfirmer(2026)).toBe('Le barème kilométrique des revenus 2026 n’est pas encore publié : l’application '
+      + 'applique celui des revenus 2025, non revalorisé, sur la confirmation du cabinet (septembre 2026). À confronter à la '
+      + 'publication de l’administration, attendue au printemps 2027.')
+    expect(avisDuBaremeAConfirmer(2025)).toBeNull()
+    expect(avisDuBaremeAConfirmer(2027)).toBeNull()
+    // Chaque année à confirmer est une année du barème : une entrée orpheline ne dirait rien, et le test le voit.
+    for (const annee of BAREMES_A_CONFIRMER.keys()) expect(baremeDeLAnnee(annee)).not.toBeNull()
   })
 })
