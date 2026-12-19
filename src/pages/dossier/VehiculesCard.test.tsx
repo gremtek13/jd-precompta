@@ -267,6 +267,21 @@ describe('VehiculesCard', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /Ajouter un véhicule/ })).toBeDefined())
   })
 
+  // L'inventaire des millésimes (19/12/2026) : le barème des revenus 2026, repris de 2025, se dit sur la carte de 2026, pas sur 2025.
+  it('dit, sur l’exercice 2026, que son barème est repris de 2025 et reste à confronter à la publication', async () => {
+    monter(2026)
+    const avis = await waitFor(() => {
+      const p = document.querySelector('[data-bareme-a-confirmer]')
+      expect(p).not.toBeNull()
+      return p!
+    })
+    expect(avis.textContent).toMatch(/^Le barème kilométrique des revenus 2026 n’est pas encore publié : l’application applique celui des revenus 2025/)
+    cleanup()
+    monter(2025)
+    await screen.findByText(/^Le barème couvre le carburant/)
+    expect(document.querySelector('[data-bareme-a-confirmer]')).toBeNull()
+  })
+
   // VEH-Q1 (04/11/2026) : la carte dit ce que le barème couvre, là où l'option se prend — le carburant rangé sous la catégorie
   // commune « Carburant / déplacements » s'ajoutait au forfait en case BJ sans un mot.
   it('dit ce que le barème couvre, et ce qu’il ne couvre pas', async () => {

@@ -5,7 +5,7 @@ import { supabase } from '../../lib/supabase'
 import { lireTout } from '../../lib/lectureComplete'
 import { anneeDe, aujourdHuiAParis, formatMoney } from '../../lib/format'
 import {
-  amortissementsSaisis, carburantApplicable, completerModificationVehicule, exercicesProposables,
+  amortissementsSaisis, avisDuBaremeAConfirmer, carburantApplicable, completerModificationVehicule, exercicesProposables,
   totalIndemnitesKilometriques, vehiculeDuDossier,
 } from '../../lib/baremeKilometrique'
 import { avisAuDelaDesLignes } from '../../lib/cadre7'
@@ -404,6 +404,11 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
         brouillon au 31 décembre : les indemnités au compte {modele.plan.indemnites_kilometriques}, face au compte du dirigeant
         ({compteDuDirigeant(modele)}) — c'est lui qui a supporté les frais du véhicule.
       </p>
+      {/* Un barème repris de l'année d'avant, pas encore confronté à sa publication (lib/baremeKilometrique.ts,
+          `BAREMES_A_CONFIRMER`, inventaire des millésimes du 19/12/2026) : dit là où ses indemnités se lisent. */}
+      {exercice !== null && avisDuBaremeAConfirmer(exercice) !== null && (
+        <p className="muted" data-bareme-a-confirmer="">{avisDuBaremeAConfirmer(exercice)}</p>
+      )}
       {/* VEH-Q1 (04/11/2026, sur la recommandation) : ce que le barème couvre, dit là où l'option se prend — le carburant rangé
           sous la catégorie commune « Carburant / déplacements » s'ajoutait au forfait en case BJ sans un mot
           (BOI-BNC-BASE-40-60-40-20, § 120 ; notice 2035, renvoi 12). Clôture et la validation le signalent aussi. */}

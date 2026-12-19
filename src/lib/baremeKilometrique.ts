@@ -139,6 +139,22 @@ export function baremeDeLAnnee(annee: number, baremes: BaremeAnnuel[] = BAREMES)
   return baremes.find((b) => b.annee === annee) ?? null
 }
 
+// LES MILLÉSIMES REPRIS DE L'ANNÉE D'AVANT, AVANT LA PUBLICATION DE LEUR BARÈME (inventaire des millésimes du 19/12/2026) :
+// l'année → la publication attendue. Le barème des revenus 2026 est celui de 2025 sur la confirmation du cabinet, et la source
+// de `BAREME_2026` le disait sans qu'aucun écran le montre ; la carte Véhicules le dit (`avisDuBaremeAConfirmer`). L'entrée se
+// retire le jour où la publication est relue et la table remplacée par elle.
+export const BAREMES_A_CONFIRMER: ReadonlyMap<number, { fondement: string; attendue: string }> = new Map([
+  [2026, { fondement: 'sur la confirmation du cabinet (septembre 2026)', attendue: 'au printemps 2027' }],
+])
+
+/** La phrase d'un barème repris de l'année d'avant et pas encore confronté à sa publication, ou rien. */
+export function avisDuBaremeAConfirmer(annee: number): string | null {
+  const reprise = BAREMES_A_CONFIRMER.get(annee)
+  if (reprise === undefined || baremeDeLAnnee(annee) === null) return null
+  return `Le barème kilométrique des revenus ${annee} n’est pas encore publié : l’application applique celui des revenus ${annee - 1}, `
+    + `non revalorisé, ${reprise.fondement}. À confronter à la publication de l’administration, attendue ${reprise.attendue}.`
+}
+
 export interface Vehicule {
   type: TypeVehicule
   puissanceFiscale: number
