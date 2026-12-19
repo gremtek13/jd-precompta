@@ -489,6 +489,23 @@ describe('une photo HEIC d’iPhone, et la voix des refus d’une pièce', () =>
     expect(bilanDesRefus('pieces', refus ? [refus] : [])).toBe('1 ignoré : 1 au format non pris en charge')
   })
 
+  // Relecture adverse du dépôt depuis un iPhone (19/12/2026) : le type se décide d'abord à l'extension, et une photo HEIC nommée
+  // « .jpg » partait sous `image/jpeg`, que ni Textract ni le poste du cabinet ne lisent. Ses octets font foi.
+  it('une photo HEIC sous un nom d’image (.jpg, .jpeg, .png) se refuse comme une photo HEIC, avant tout envoi', async () => {
+    for (const f of [fichier('IMG_0042.jpg', HEIC, 'image/jpeg'), fichier('image.JPEG', HEVC), fichier('photo.png', HEIC, 'image/png')]) {
+      const refus = await refusDUnePiece(f)
+      expect(refus, f.name).toEqual(expect.objectContaining({ raison: 'format', photoHeic: true }))
+      expect(refus?.message, f.name).toMatch(/HEIC/)
+    }
+    // Un vrai JPEG, un vrai PNG passent comme hier, et un refus générique ne porte pas la marque.
+    expect(corpsDe(await preparerPiece(fichier('image.jpg', JPEG))).type).toBe('image/jpeg')
+    expect(corpsDe(await preparerPiece(fichier('capture.png', PNG))).type).toBe('image/png')
+    expect((await refusDUnePiece(fichier('scan.tif', TIFF)))?.photoHeic).toBeUndefined()
+    // Une marque ISO qui n'est pas HEVC (un AVIF) sous « .jpg » n'est pas dite HEIC : rien n'est deviné au-delà de la liste.
+    const AVIF = [0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x61, 0x76, 0x69, 0x66]
+    expect((await refusDUnePiece(fichier('image.jpg', AVIF)))?.photoHeic).toBeUndefined()
+  })
+
   it('aucun refus d’une pièce ne tutoie ni ne parle à l’impératif singulier : ils servent aussi le cabinet', async () => {
     const illisible = fichier('facture.pdf', PDF)
     Object.defineProperty(illisible, 'slice', { value: () => ({ arrayBuffer: () => Promise.reject(new Error('NotReadableError')) }) })

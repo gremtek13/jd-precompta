@@ -59,7 +59,9 @@ import { useOuvertureDeMesPieces } from '../lib/ouvertureDeMesPiecesGeste'
 import { useDerniereLecture } from '../lib/derniereLecture'
 import { useConsigneDuBordereau } from '../lib/consigneDuBordereauLecture'
 import { refusDUnBordereauAuClient } from '../lib/refusDesBordereaux'
-import { succesDuDepot, ZONE_A_LA_SOURIS, ZONE_AU_DOIGT } from '../lib/retourDuDepot'
+import {
+  avisDeLaCoupure, heureDuDepot, nomsDistinctsDuLot, nomsQuiReviennent, succesDuDepot, ZONE_A_LA_SOURIS, ZONE_AU_DOIGT,
+} from '../lib/retourDuDepot'
 import { typo } from '../lib/typographie'
 
 const LABEL_CATEGORIE: Record<DocumentDivers['categorie'], string> = {
@@ -161,7 +163,7 @@ export default function ClientUpload() {
   // faisant son lot) perdaient ainsi le succès ou la lecture non aboutie du premier fini sous le bilan du second. Les lots en
   // vol cumulent donc un même bilan, que chacun dit en entier à sa fin ; il repart vierge au premier lot qui part quand plus
   // rien n'est en vol. Un `useRef` : deux lots lancés dans le même instant se croisent avant tout rendu.
-  const bilanDesLots = useRef({ enVol: 0, erreurs: [] as string[], envoyes: 0, nonAboutis: [] as string[] })
+  const bilanDesLots = useRef({ enVol: 0, erreurs: [] as string[], envoyes: 0, nonAboutis: [] as string[], total: 0, coupure: false })
   const [dragOver, setDragOver] = useState(false)
   const [recherche, setRecherche] = useState('')
   // LA RECHERCHE DIFFÉRÉE (28/11/2026, outils/captures/charge.mjs) : le champ suit la frappe, la liste la suit dans un rendu que
@@ -466,35 +468,42 @@ export default function ClientUpload() {
       bilan.erreurs = []
       bilan.envoyes = 0
       bilan.nonAboutis = []
+      bilan.total = 0
+      bilan.coupure = false
       setError(null)
       setAvisDeLecture(null)
       setSucces(null)
     }
     bilan.enVol += 1
+    bilan.total += files.length
     const { erreurs, nonAboutis } = bilan
+    // Les noms que le bilan dit : dix photos de l'iPhone s'appellent toutes « image.jpg », chacune reçoit alors son rang.
+    const nomsDits = nomsDistinctsDuLot(files.map((f) => f.name))
     // Les branches d'un lot partent ensemble — trois lues à la fois —, et les lots entre eux aussi : le MÊME ensemble
     // d'empreintes en vol sert à tous (voir `empreintesEnVol`), sans quoi deux fichiers de contenu identique passeraient
     // tous deux la vérification anti-doublon en base avant que l'un ait écrit sa ligne (voir deposerFichier).
     const hashsEnVol = empreintesEnVol.current
 
-    await Promise.all(files.map(async (file) => {
+    await Promise.all(files.map(async (file, rang) => {
+      const nom = nomsDits[rang]
       const localId = `${Date.now()}-${Math.random()}-${file.name}`
       setEnCours((prev) => [...prev, { id: localId, nomFichier: file.name, enAttente: true }])
       const resultat = await lectures.current.executer(() => {
         setEnCours((prev) => prev.map((f) => (f.id === localId ? { ...f, enAttente: false } : f)))
         return deposerFichier(dossierId, file, hashsEnVol)
       })
-      if (resultat.statut === 'doublon') erreurs.push(`${file.name} : déjà déposé, pas réenvoyé.`)
+      if (resultat.statut === 'doublon') erreurs.push(`${nom} : déjà déposé, pas réenvoyé.`)
       // Un bordereau refusé : le refus suit la règle de la ligne, le renvoi à « Ma banque » sous le module et la case relue
       // seulement (BOR6TQ1Q1-Q2 (A)) ; tant que rien n'est relu, sans renvoi.
       else if (resultat.statut === 'erreur') {
         // Un refus qui finit déjà sa phrase ne reçoit pas un second point (`finDePhrase`, relecture du 12/12/2026).
-        erreurs.push(`${file.name} : ${finDePhrase(resultat.bordereau ? refusDUnBordereauAuClient(resultat.bordereau, renvoiDuBordereau) : resultat.message)}`)
+        if (resultat.coupure) bilan.coupure = true
+        erreurs.push(`${nom} : ${finDePhrase(resultat.bordereau ? refusDUnBordereauAuClient(resultat.bordereau, renvoiDuBordereau) : resultat.message)}`)
       }
       else {
         // `ok` ne revient qu'après l'insertion qui a rendu sa ligne (lib/depot.ts) : ce fichier est envoyé.
         bilan.envoyes += 1
-        if (resultat.lectureNonAboutie) nonAboutis.push(file.name)
+        if (resultat.lectureNonAboutie) nonAboutis.push(nom)
         // Un seul fichier déposé : on ouvre sa zone de précision, tant que le client se souvient de ce
         // qu'il vient d'envoyer. Sur un lot, on ne devine pas lequel mériterait un mot — en ouvrir un
         // au hasard ferait écrire la précision sous la mauvaise pièce.
@@ -507,7 +516,9 @@ export default function ClientUpload() {
       await load()
     } finally {
       // Le bilan de TOUS les lots partis depuis que rien n'était en vol, ce lot compris : jamais celui du seul dernier fini.
-      setError(erreurs.length > 0 ? erreurs.join(' ') : null)
+      // Une coupure du réseau dans le lot (un iPhone mis en veille) : combien sont arrivés, et que le lot se redépose sans doublon.
+      const coupure = avisDeLaCoupure(bilan.coupure, bilan.envoyes, bilan.total)
+      setError(erreurs.length > 0 ? [...erreurs, ...(coupure === null ? [] : [coupure])].join(' ') : null)
       setSucces(succesDuDepot(bilan.envoyes))
       setAvisDeLecture(avisDeLectureClient(nonAboutis))
       bilan.enVol -= 1
@@ -567,6 +578,8 @@ export default function ClientUpload() {
   ].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
 
   const parCible = commentairesParCible(commentaires)
+  // Un nom qui revient dans la liste (« image.jpg », le nom de chaque photo de l'iPhone) : sa ligne dit aussi l'heure du dépôt.
+  const nomsRepetes = nomsQuiReviennent(depots.map((d) => d.nomFichier))
 
   const caisse = caisseDeMesPieces({
     ouverte: caisseOuverte, lecture: caisseLue, dossierId, anneeEnCours, moi: moi ?? '', aujourdhui,
@@ -835,7 +848,10 @@ export default function ClientUpload() {
                     <Fragment key={d.id}>
                       <tr>
                         <td data-libelle="Fichier" className="nom-fichier">{d.nomFichier}</td>
-                        <td data-libelle="Déposé le">{formatDate(d.createdAt)}</td>
+                        <td data-libelle="Déposé le">
+                          {formatDate(d.createdAt)}
+                          {nomsRepetes.has(d.nomFichier.toLocaleLowerCase('fr-FR')) && heureDuDepot(d.createdAt) !== '' && ` à ${heureDuDepot(d.createdAt)}`}
+                        </td>
                         <td data-libelle="Statut">
                           {!d.traite && d.label === 'Analyse en cours…'
                             ? <span className="badge badge-neutral">Analyse en cours…</span>

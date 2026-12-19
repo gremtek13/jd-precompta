@@ -173,10 +173,18 @@ describe('deposerFichier — les bornes du seau', () => {
     // Une photo d'iPhone : le refus dit le remède (l'enregistrer en JPEG), pas seulement les formats admis.
     const issue = await deposerFichier('d1', heic, lot)
     expect(issue.statut).toBe('erreur')
-    expect(issue.statut === 'erreur' && issue.message).toMatch(/^format HEIC .* JPEG .*« Le plus compatible »\)$/)
+    expect(issue.statut === 'erreur' && issue.message).toMatch(/^format HEIC .* JPEG .*« Le plus compatible »\), ou la photo se prend par le bouton « Prendre une photo », qui l’envoie en JPEG$/)
     expect(journal).toEqual([])
     // Rien n'est réservé dans le lot : le refus n'engage aucune empreinte.
     expect(lot.size).toBe(0)
+  })
+
+  // Relecture adverse du dépôt depuis un iPhone (19/12/2026) : une photo HEIC nommée « image.jpg » partait sous `image/jpeg`.
+  it('une photo HEIC nommée « .jpg » : refusée avec le remède du client, rien lu, rien envoyé', async () => {
+    const heic = new File([new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63])], 'image.jpg', { type: 'image/jpeg' })
+    const issue = await deposerFichier('d1', heic, new Set())
+    expect(issue.statut === 'erreur' && issue.message).toMatch(/^format HEIC .*« Prendre une photo »/)
+    expect(journal).toEqual([])
   })
 
   it('refuse un fichier plus lourd que la borne — à la borne, il part', async () => {
@@ -371,7 +379,7 @@ describe('deposerFichier', () => {
     const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
       expect(await deposer('facture.pdf')).toEqual({
-        statut: 'erreur', message: `${CONNEXION_COUPEE} ; ${ENREGISTREMENT_INCERTAIN_AU_DEPOT}`, fichierLaisse: 'incertain',
+        statut: 'erreur', message: `${CONNEXION_COUPEE} ; ${ENREGISTREMENT_INCERTAIN_AU_DEPOT}`, fichierLaisse: 'incertain', coupure: true,
       })
       expect(journal.map((j) => j.action)).toEqual(['upload', 'insert:pieces'])
     } finally {
@@ -392,7 +400,7 @@ describe('deposerFichier', () => {
     try {
       const resultat = await deposer('facture.pdf')
       expect(resultat).toEqual({
-        statut: 'erreur', message: `${CONNEXION_COUPEE} ; ${ENVOI_SANS_REPONSE_AU_DEPOT}`, fichierLaisse: 'envoi_sans_reponse',
+        statut: 'erreur', message: `${CONNEXION_COUPEE} ; ${ENVOI_SANS_REPONSE_AU_DEPOT}`, fichierLaisse: 'envoi_sans_reponse', coupure: true,
       })
       expect(journal.map((j) => j.action)).toEqual(['upload', 'remove'])
     } finally {
@@ -405,7 +413,7 @@ describe('deposerFichier', () => {
   it('retire le fichier arrivé sans réponse et le dit (DEPOT-PERDU)', async () => {
     etat.uploadError = { message: 'Load failed', __isStorageError: true } as never
     const resultat = await deposer('facture.pdf')
-    expect(resultat).toEqual({ statut: 'erreur', message: `${CONNEXION_COUPEE} ; ${ENVOI_SANS_REPONSE_RETIRE_AU_DEPOT}` })
+    expect(resultat).toEqual({ statut: 'erreur', message: `${CONNEXION_COUPEE} ; ${ENVOI_SANS_REPONSE_RETIRE_AU_DEPOT}`, coupure: true })
     expect(journal.map((j) => j.action)).toEqual(['upload', 'remove'])
     expect(journal[1].cible).toBe(journal[0].cible)
   })
@@ -421,7 +429,7 @@ describe('deposerFichier', () => {
     etat.extraction = { classification: 'facture', date_piece: '2026-03-10', tiers: 'AMAZON US', montant_ttc: 120, devise: 'USD', confiance: 'haute' }
     etat.tauxIllisible = true
     etat.tauxMessage = 'TypeError: Load failed'
-    expect(await deposer('invoice.pdf')).toEqual({ statut: 'erreur', message: DEPOT_SANS_CONNEXION })
+    expect(await deposer('invoice.pdf')).toEqual({ statut: 'erreur', message: DEPOT_SANS_CONNEXION, coupure: true })
     expect(journal.map((j) => j.action)).not.toContain('upload')
   })
 
