@@ -44,7 +44,7 @@ const identiteDe = (p: PolicyDuSchema) => `${p.table}|${p.nom}|${LETTRE[p.comman
 const horsDesGardes = (texte: string) =>
   sansCommentaires(texte).replace(/^do \$(garde|fin)\$[\s\S]*?^\$\1\$;/gm, '').split('\n').map((l) => l.trim()).filter(Boolean)
 const changements = (texte: string) =>
-  horsDesGardes(texte).map((l) => /^alter policy (\w+) on (public|storage)\.(\w+) to (\w+);$/.exec(l))
+  horsDesGardes(texte).map((l) => /^alter policy (\w+) on (public|storage)\.(\w+) to (\w+);$/i.exec(l))
 const auRolePublic = (p: PolicyDuSchema) =>
   /^(public|storage)\./.test(p.table) && p.roles.includes('public')
 
