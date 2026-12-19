@@ -1,4 +1,4 @@
-import { anneesQuiNeSeReclamentPlus, exerciceEncoreReclame, exercicesAReclamer } from './resteAEnvoyer'
+import { anneesQuiNeSeReclamentPlus, exercicesAReclamer, piecesEtAppelsReclames } from './resteAEnvoyer'
 import { accorderLeGroupe } from './pluriel'
 
 // LE TABLEAU DE BORD RÉCLAME L'EXERCICE PRÉCÉDENT (VUE-Q2 (A), réponse du cabinet du 29/11/2026). Il ne lisait que les relevés
@@ -45,9 +45,18 @@ export function badgeDesRelevesPrecedents(r: RelevesPrecedents): string {
  * celle des relevés (VUE-Q2 (A)), par la clôture et jamais par une date : tant que l'exercice précédent se réclame (ni clos, ni
  * validé, ni antérieur à la première année tenue), ses cotisations se réclament ; une fois clos, celles de l'année en cours. Des
  * marques illisibles, passées vides, laissent l'exercice précédent réclamé — le côté qui demande.
+ *
+ * L'ANNÉE QUI COMMENCE NE SE RÉCLAME QU'APRÈS SON PREMIER MOIS (JANV-Q5) : quand l'exercice précédent ne se réclame plus, les
+ * cotisations de l'année en cours ne se réclament pas avant la fin de janvier (`moisEcoules` nul, jour de Paris), la règle même de
+ * la Vue d'ensemble et des écrans du client (`piecesEtAppelsReclames`, JANV-Q4) : rendu nul, rien n'est réclamé. Dès le 1er février
+ * comme hier.
  */
 export function anneeDesCotisationsReclamees(
-  annee: number, anneesCloturees: readonly number[], anneesValidees: readonly number[], premiereAnneeTenue: number | null,
-): number {
-  return exerciceEncoreReclame(annee, anneesCloturees, anneesValidees, premiereAnneeTenue)
+  annee: number, moisEcoules: number, anneesCloturees: readonly number[], anneesValidees: readonly number[],
+  premiereAnneeTenue: number | null,
+): number | null {
+  const [exercice] = exercicesAReclamer(
+    annee, moisEcoules, anneesQuiNeSeReclamentPlus(anneesCloturees, anneesValidees), premiereAnneeTenue,
+  )
+  return piecesEtAppelsReclames(exercice) ? exercice.annee : null
 }

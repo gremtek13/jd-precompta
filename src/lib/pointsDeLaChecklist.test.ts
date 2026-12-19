@@ -1521,8 +1521,8 @@ describe('pointsDeLaChecklist — les pièces d’un exercice qui commence', () 
       ...CONTEXTE, anneeCourante: 2027, moisEcoules, aujourdHui: '2027-01-15', premierJourDuMois: '2027-01-01',
     }).documentsAttendus.find((d) => d.id === `factures-${annee}`)
 
-  it('janvier et février de l’exercice en cours : en attention', () => {
-    expect(documentDe(0, 2027)).toMatchObject({ ok: false, severite: 'attention' })
+  it('février de l’exercice en cours : en attention (en janvier, le point ne se réclame pas, JANV-Q5)', () => {
+    expect(documentDe(0, 2027)).toBeUndefined()
     expect(documentDe(1, 2027)).toMatchObject({ ok: false, severite: 'attention' })
   })
 
@@ -1538,6 +1538,53 @@ describe('pointsDeLaChecklist — les pièces d’un exercice qui commence', () 
     expect(piecesPasEncoreAttendues(2027, 2027, 1)).toBe(true)
     expect(piecesPasEncoreAttendues(2027, 2027, 2)).toBe(false)
     expect(piecesPasEncoreAttendues(2026, 2027, 0)).toBe(false)
+  })
+})
+
+// JANV-Q5 : la Vue d'ensemble suit la règle du client (JANV-Q4, `piecesEtAppelsReclames`) — ni « Appels de cotisation » ni
+// « Factures / pièces » de l'année qui commence jusqu'au 31 janvier inclus (jour de Paris : `moisEcoules` nul), dès le 1er février
+// comme hier. L'exercice révolu encore réclamé garde les siens. Données FICTIVES.
+describe('pointsDeLaChecklist — l’année qui commence, avant la fin de son premier mois (JANV-Q5)', () => {
+  const piece = (o: Partial<Piece> = {}): Piece => ({
+    id: 'x', dossier_id: 'd1', uploaded_by: null, source: 'upload', storage_path: 'd1/x.pdf', nom_fichier: 'x.pdf', storage_hash: null,
+    date_piece: '2026-03-10', tiers: 'Papeterie fictive', montant_ht: null, montant_tva: null, montant_ttc: 50, devise: 'EUR', montant_devise: null,
+    taux_change: null, conversion_source: null, categorie_id: 'c-fourn', sous_dossier_id: null, type_piece: 'achat', statut: 'a_valider',
+    confiance: null, superpdp_invoice_id: null, flux_hote: null, flux_id: null, lisible_path: null, identite_numero: null,
+    identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, part_personnelle_centimes: null, vente_hors_des_factures: false,
+    created_at: '2026-03-10T09:00:00Z', updated_at: '2026-03-10T09:00:00Z', ...o,
+  })
+  const au = (aujourdHui: string, moisEcoules: number, d: Partial<DonneesDeLaChecklist> = {}, c: Partial<ContexteDeLaChecklist> = {}) =>
+    pointsDeLaChecklist(donnees(d), {
+      ...CONTEXTE, anneeCourante: 2027, moisEcoules, aujourdHui, premierJourDuMois: `${aujourdHui.slice(0, 7)}-01`, ...c,
+    }).documentsAttendus.map((x) => x.id)
+
+  it('le 1er et le 31 janvier 2027 : les relevés de 2027 seuls, 2026 réclamé en entier', () => {
+    for (const jour of ['2027-01-01', '2027-01-31']) {
+      expect(au(jour, 0)).toEqual(expect.arrayContaining(['banque-2026', 'cotisations-2026', 'factures-2026', 'banque-2027']))
+      expect(au(jour, 0)).not.toContain('cotisations-2027')
+      expect(au(jour, 0)).not.toContain('factures-2027')
+    }
+  })
+
+  it('le 1er février 2027 : les appels et les pièces de 2027 se réclament comme hier', () => {
+    expect(au('2027-02-01', 1)).toEqual(expect.arrayContaining(['banque-2027', 'cotisations-2027', 'factures-2027']))
+  })
+
+  it('2026 clos, en janvier : rien de 2027 que ses relevés, aucun appel ni pièce réclamé', () => {
+    const ids = au('2027-01-31', 0, {}, { anneesValidees: [2026], frontiere: '2026-12-31' })
+    expect(ids.filter((id) => /-202[67]$/.test(id))).toEqual(['banque-2027'])
+  })
+
+  it('la mention des pièces sans date passe sur l’exercice révolu en janvier, même satisfait ; sur 2027 dès février', () => {
+    const d = { piecesAValider: [piece({ id: 'sd', date_piece: null }), piece({ id: 'p26', date_piece: '2026-04-02' })] }
+    const detail = (jour: string, mois: number, id: string) => pointsDeLaChecklist(donnees(d), {
+      ...CONTEXTE, anneeCourante: 2027, moisEcoules: mois, aujourdHui: jour, premierJourDuMois: `${jour.slice(0, 7)}-01`,
+    }).documentsAttendus.find((x) => x.id === id)
+    expect(detail('2027-01-15', 0, 'factures-2026')).toMatchObject({ ok: true })
+    expect(detail('2027-01-15', 0, 'factures-2026')?.detail).toMatch(/1 pièce sans date, rattachée à aucun exercice/)
+    expect(detail('2027-01-15', 0, 'factures-2026')).not.toHaveProperty('mention')
+    expect(detail('2027-02-01', 1, 'factures-2026')).toBeUndefined()
+    expect(detail('2027-02-01', 1, 'factures-2027')?.detail).toMatch(/1 pièce sans date/)
   })
 })
 
