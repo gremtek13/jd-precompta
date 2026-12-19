@@ -7,7 +7,9 @@ import { CHANGEMENT_DE_RIB_EXPORTE } from '../../lib/changementDeRib'
 import { CONTACTS_EXPORTES } from '../../lib/contacts'
 import { IMPORT_CONTACTS_EXPORTE } from '../../lib/contactsImport'
 import { DEVIS_EXPORTES } from '../../lib/devis'
-import { ceQueDisentLesCases, ceQueDisentLesCasesDuDossier, type ReglageDuDossier } from '../../lib/droitsAcces'
+import { CE_QUE_DONNE_UN_ACCES, ceQueDisentLesCases, ceQueDisentLesCasesDuDossier, ceQueDonneUnAccesSousLesModules, type ReglageDuDossier } from '../../lib/droitsAcces'
+import { ModulesFournis } from '../../context/ModulesOuverts'
+import { TOUS_LES_MODULES, type ModuleOptionnel } from '../../lib/modulesDuCabinet'
 import { LOGO_DES_FACTURES_EXPORTE } from '../../lib/logoDesFactures'
 import { PARAMETRES_FACTURATION_EXPORTES } from '../../lib/parametresFacturation'
 import { SIMULATION_VENTES_FACTUREES_EXPORTEE } from '../../lib/simulationVentesFacturees'
@@ -116,5 +118,29 @@ describe('AccesTab — la phrase des cases, les deux étapes en base', () => {
     // Depuis l'étape P9, la banque a son écran : « Ma banque ».
     expect(phrase.textContent).toContain(typo('« Banque » ouvre au client « Ma banque »'))
     expect(screen.queryByText(/cocher une case ne change pas|Cocher « Ventes » ne change pas/)).toBeNull()
+  })
+})
+
+// LE PREMIER JOUR D'UN CABINET NEUF (parcoursDuCabinetNeuf.mjs, 19/12/2026) : au socle seul, « Donner un accès client » ne promet ni la case
+// « Banque » (module « Espace client de gestion ») ni la simulation (« Tenue et déclarations »), qu'aucun écran ne lui offre ; tout ouvert,
+// la phrase d'hier.
+describe('AccesTab — ce que donne un accès, sous les modules du cabinet', () => {
+  const monter = (ouverts: readonly ModuleOptionnel[]) => render(
+    <ModulesFournis etat={{ etat: 'lus', ouverts }}>
+      <AccesTab dossierId="d1" dossierNom="Cabinet Martin" codeEmail="abc123" versionDuDossier="v1" onNatureUpdated={() => {}} onDossierARelire={() => {}} />
+    </ModulesFournis>,
+  )
+  it('au socle seul, ni « Banque » ni la simulation', async () => {
+    faux.lignes = []
+    monter([])
+    const phrase = await screen.findByText(/^Avec son accès/)
+    expect(phrase.textContent).toBe(typo(ceQueDonneUnAccesSousLesModules(true, false, false)))
+    expect(phrase.textContent).not.toMatch(/Banque|simulation/)
+    expect(phrase.textContent).toContain('dépose ses pièces et ses documents')
+  })
+  it('tout ouvert, la phrase d’hier', async () => {
+    faux.lignes = []
+    monter(TOUS_LES_MODULES)
+    expect((await screen.findByText(/^Avec son accès/)).textContent).toBe(typo(CE_QUE_DONNE_UN_ACCES))
   })
 })

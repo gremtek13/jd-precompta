@@ -4198,3 +4198,16 @@ describe('EcrituresTab — relecture adverse de l’écran (12/12/2026)', () => 
     expect(telecharge.fichiers.filter((f) => f.nom.startsWith('piste-audit'))).toHaveLength(1)
   })
 })
+
+// LE PREMIER JOUR D'UN DOSSIER NEUF (parcoursDuCabinetNeuf.mjs, 19/12/2026) : le brouillon vide offre le choix du modèle comptable, et le
+// libellé entier de chaque bouton passe à la ligne — sur un téléphone, « Comptabilité de trésorerie (recettes encaissées, dépenses payées) »
+// sortait de 74 px du panneau.
+describe('EcrituresTab — le choix du modèle comptable d’un brouillon vide', () => {
+  it('ses deux boutons passent à la ligne', async () => {
+    poser({ pieces: [] })
+    monter()
+    const tresorerie = await screen.findByRole('button', { name: 'Comptabilité de trésorerie (recettes encaissées, dépenses payées)' })
+    const engagement = screen.getByRole('button', { name: 'Comptabilité d’engagement (créances et dettes)' })
+    for (const bouton of [tresorerie, engagement]) expect(bouton.classList.contains('btn-qui-passe-a-la-ligne')).toBe(true)
+  })
+})

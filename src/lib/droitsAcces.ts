@@ -342,6 +342,24 @@ export function ceQueDonneUnAcces(simulationSousBanque: boolean): string {
       + 'et les packs ne lui sont pas montrés.'
 }
 
+/**
+ * Ce que dit « Donner un accès client » sous les modules du cabinet du dossier (parcoursDuCabinetNeuf.mjs, 19/12/2026) : un cabinet
+ * neuf n'a que le socle, et la phrase lui promettait la case « Banque » (module « Espace client de gestion ») et la simulation (route
+ * de « Tenue et déclarations ») qu'aucun écran ne lui offre. Ce qu'un module fermé n'ouvre pas ne se dit plus ; tout ouvert, la phrase
+ * est celle d'hier, au caractère près.
+ */
+export function ceQueDonneUnAccesSousLesModules(simulationSousBanque: boolean, banqueOuverte: boolean, simulationOuverte: boolean): string {
+  if (banqueOuverte && simulationOuverte) return ceQueDonneUnAcces(simulationSousBanque)
+  const fin = ' Les écritures, les catégories et les packs ne lui sont pas montrés.'
+  if (simulationSousBanque && banqueOuverte) {
+    return 'Avec son accès, le client dépose ses pièces et ses documents, répond à vos précisions et tient à jour ses '
+      + 'informations ; avec la case « Banque », il voit aussi sa banque — les mouvements du relevé que vous avez importé, '
+      + 'le solde de ses relevés contrôlés.' + fin
+  }
+  if (!simulationSousBanque && simulationOuverte) return ceQueDonneUnAcces(false)
+  return 'Avec son accès, le client dépose ses pièces et ses documents, répond à vos précisions et tient à jour ses informations.' + fin
+}
+
 // Ce que la case « Banque » ouvre de plus à la simulation du client quand ses ventes facturées sont en base (étape VF8e,
 // `SIMULATION_VENTES_FACTUREES_EXPORTEE`) : elle prend la place de « La case lui ouvre aussi sa simulation. ».
 export const PHRASE_DES_VENTES_DE_LA_SIMULATION = ' La case lui ouvre aussi sa simulation, qui compte ses ventes facturées : '

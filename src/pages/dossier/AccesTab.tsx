@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useModulesOuverts } from '../../context/ModulesOuverts'
-import { estOuvert, moduleDeLaCase } from '../../lib/modulesDuCabinet'
+import { COUVERTURE_EXPORTEE } from '../../lib/couvertureReleve'
+import { estOuvert, MODULE_DE_LA_ROUTE, moduleDeLaCase } from '../../lib/modulesDuCabinet'
 import DeuxFacteursDesComptes from '../../components/DeuxFacteursDesComptes'
 import { casesDesAcces } from '../../lib/deuxFacteursExiges'
 import { supabase } from '../../lib/supabase'
@@ -17,7 +18,7 @@ import {
 } from '../../lib/recuperationMotDePasse'
 import {
   casesSansEffetSelon, ceQueDitLaCaseAchats, ceQueDitLaCaseDocuments, ceQueDitLaCaseFrais, ceQueDitLaCaseSansEffet,
-  CE_QUE_DONNE_UN_ACCES, DOMAINES, ceQueDisentLesCasesDuDossier, ceQueDitLaCaseCaisse, ceQueDitLaCaseComptes, changementApplique,
+  DOMAINES, ceQueDisentLesCasesDuDossier, ceQueDonneUnAccesSousLesModules, ceQueDitLaCaseCaisse, ceQueDitLaCaseComptes, changementApplique,
   ceQueDitLaBanqueDeLaPrevision,
   confirmationDeLaCaseCaisse, definitionDe, demandeDeChangement, droitsDeLaLigne, enumeration, gesteDeLaCase, libelleDeLaCase, messageDuRefus,
   refusDeLaCase, type Domaine, ceQueDitLaCaseDossier, refusDeLaCaseDossierDansLAcces,
@@ -639,7 +640,9 @@ export default function AccesTab({
 
       <div className="card" style={{ marginBottom: 20 }}>
         <h3 style={{ marginTop: 0 }}>Donner un accès client</h3>
-        <p className="muted" style={{ marginTop: -8 }}>{typo(CE_QUE_DONNE_UN_ACCES)}</p>
+        <p className="muted" style={{ marginTop: -8 }}>{typo(ceQueDonneUnAccesSousLesModules(
+          COUVERTURE_EXPORTEE, estOuvert(moduleDeLaCase('banque'), ouverts), estOuvert(MODULE_DE_LA_ROUTE['/ma-simulation'], ouverts),
+        ))}</p>
         {formulaire.etat !== 'offert' && (
           // Le refus du dossier du cabinet se dit avant le clic, aux mots de la garde ; une désignation pas lue ou illisible
           // retient le formulaire et le dit : aucun champ, aucun bouton.

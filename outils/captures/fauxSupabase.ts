@@ -130,6 +130,9 @@ const DEMONSTRATION_DU_BANC = typeof localStorage === 'undefined' ? false : loca
 // du cabinet devient neutre, sans logo ni couleur. Sans lui, rien
 // ne change.
 const CABINET_NEUF_DU_BANC = typeof localStorage === 'undefined' ? null : localStorage.getItem('banc-cabinet-neuf')
+// LE CABINET NEUF À QUI L'ÉDITEUR A TOUT OUVERT (levier `banc-cabinet-neuf-modules` à `tous`, 19/12/2026, parcoursDuCabinetNeuf.mjs) : le
+// même cabinet neuf, ses huit modules ouverts (`options_des_cabinets`), comme le super-administrateur les ouvre d'OPT4. Sans lui, le socle.
+const MODULES_DU_CABINET_NEUF_OUVERTS = typeof localStorage === 'undefined' ? false : localStorage.getItem('banc-cabinet-neuf-modules') === 'tous'
 const LIGNES_PAR_PAGE_DE_POSTGREST = 1000
 let comptesDeCharge: Ligne[] = []
 let dossierDeCharge: string | null = null
@@ -246,6 +249,9 @@ if (DEDUCTIONS_DU_MEDECIN_PREVUES) {
 const DOSSIER_NEUF: Ligne = {
   ...(dossiers.find((d) => d.id === 'd2') as Ligne),
   id: 'dn', nom: 'Anne Durand', code_email: 'anne-durand-0a1b2c', created_at: '2026-12-01T09:00:00Z', updated_at: '2026-12-01T09:00:00Z',
+  // La date de reprise des factures de l'ancien logiciel (A8d2b), nulle comme en base pour un dossier neuf : sans la colonne, l'onglet
+  // Factures d'un cabinet à qui la facturation est ouverte disait l'état de l'import illisible (parcoursDuCabinetNeuf.mjs, 19/12/2026).
+  reprise_des_factures_le: null,
 }
 
 // Les postes sont ceux que le formulaire connaît (lib/cases2035.ts), comme un cabinet les saisit — sauf
@@ -2991,7 +2997,7 @@ const TABLES: Record<string, Ligne[]> = {
     : { id: 'cab1', nom: 'JD Consult', couleur_primaire: null, police_google_font: null, logo_storage_path: LOGO_DU_BANC ? 'cab1/logo.png' : null, dossier_du_cabinet: null }],
   // LES OPTIONS DU CABINET (OPT1, en production depuis le 19/11/2026) : le cabinet du banc a tout ouvert, comme les cabinets
   // existants le jour de la migration — sans elles, chaque visite tomberait au socle seul et perdrait ses onglets.
-  options_des_cabinets: CABINET_NEUF_DU_BANC ? [] : MODULES_OPTIONNELS.map((module) => ({ cabinet_id: 'cab1', module, ouverte: true })),
+  options_des_cabinets: CABINET_NEUF_DU_BANC && !MODULES_DU_CABINET_NEUF_OUVERTS ? [] : MODULES_OPTIONNELS.map((module) => ({ cabinet_id: 'cab1', module, ouverte: true })),
   // Pour le membre de l'équipe, ce que `dossiers_select` lui rend : ses dossiers assignés, et celui dont il est client.
   dossiers: CABINET_NEUF_DU_BANC === 'vide' ? [] : CABINET_NEUF_DU_BANC === 'dossier-neuf' ? [DOSSIER_NEUF] : MEMBRE_DU_BANC
     ? dossiers.filter((d) => [...DOSSIERS_ASSIGNES_AU_MEMBRE, DOSSIER_DONT_LE_MEMBRE_EST_CLIENT].includes(String(d.id)))
@@ -3561,7 +3567,9 @@ if (typeof window !== 'undefined') {
 const idDuBanc = (): string => crypto.randomUUID()
 // Ce que la base poserait sur une ligne neuve, imité au plus près sans la connaître : la forme d'une ligne déjà servie de la table.
 function gabaritDe(table: string): Ligne {
-  const modele = (TABLES[table] ?? [])[0]
+  // Le cabinet neuf sans dossier (`banc-cabinet-neuf` à `vide`) n'a aucune ligne de `dossiers` : son premier dossier prend la forme
+  // du dossier neuf du banc, sans quoi il naissait sans `updated_at` ni statut de TVA, et ses gestes d'un champ refusaient (19/12/2026).
+  const modele = (TABLES[table] ?? [])[0] ?? (table === 'dossiers' ? DOSSIER_NEUF : undefined)
   if (!modele) return {}
   const maintenant = new Date().toISOString()
   return Object.fromEntries(Object.entries(modele).map(([k, v]) => [
@@ -4616,7 +4624,9 @@ function rpcDuBanc(nom: string, dossierId: string | undefined): { data: unknown;
     const levier = typeof localStorage === 'undefined' ? null : localStorage.getItem('banc-rib-liste')
     if (levier === 'refusee') return { data: null, error: { message: 'Seul le cabinet lit les RIB à confirmer.' } }
     if (levier === 'illisible') return { data: { dossiers: 'pas une liste' }, error: null }
-    if (levier === 'vide') return { data: { dossiers: [] }, error: null }
+    // Le cabinet neuf (`banc-cabinet-neuf`) n'a aucun des dossiers du banc : aucun n'attend sa confirmation. Sans cela, ses huit modules
+    // ouverts, son tableau de bord nommait trois dossiers d'un autre cabinet (parcoursDuCabinetNeuf.mjs, 19/12/2026).
+    if (levier === 'vide' || CABINET_NEUF_DU_BANC) return { data: { dossiers: [] }, error: null }
     const uuid = (texte: string) => {
       const hex = [...texte].map((c) => c.charCodeAt(0).toString(16).padStart(2, '0')).join('').padEnd(32, '0').slice(0, 32)
       return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`
@@ -5186,6 +5196,16 @@ export const supabase = {
           return Promise.resolve({ data: null, error: { name: 'FunctionsHttpError', message: 'Edge Function returned a non-2xx status code', context: reponse } })
         }
         if (client) return Promise.resolve({ data: { ok: true, compte: 'existant' }, error: null })
+        // Une adresse neuve, sous le seul levier `banc-ecritures` (le cabinet neuf invite son premier membre, 19/12/2026) : la fonction crée
+        // le compte et sa ligne de l'équipe au rôle choisi, et rend `compte: "cree"` ; l'écran relit l'équipe. Une adresse de l'équipe
+        // reste une maquette.
+        if (ecrituresTenues() && adresse !== '' && !(TABLES.cabinet_admins ?? []).some((a) => String(a.email ?? '').toLowerCase() === adresse)) {
+          TABLES.cabinet_admins = [...(TABLES.cabinet_admins ?? []), {
+            user_id: idDuBanc(), cabinet_id: 'cab1', role: options?.body?.role === 'comptable_en_chef' ? 'comptable_en_chef' : 'comptable', email: adresse,
+          }]
+          JOURNAL_DES_ECRITURES.push({ genre: `invoke ${nom}`, table: 'cabinet_admins', lignes: 1, filtresNonTenus: [] })
+          return Promise.resolve({ data: { ok: true, compte: 'cree' }, error: null })
+        }
       }
       // L'accès d'un client neuf (`create-client-access`, relecture du dossier neuf, 18/12/2026), sous le seul levier `banc-ecritures` :
       // la fonction crée le compte et l'accès sans aucune case (toutes fausses par défaut en base), et rend `compte: "cree"` ; l'écran

@@ -8,7 +8,7 @@ import {
   LIBELLE_TITULAIRE_PARAMETRES, LIBELLE_TITULAIRE_PARAMETRES_CLIENT,
   LIBELLE_ADRESSE_DE_REPONSE_PARAMETRES, LIBELLE_ADRESSE_DE_REPONSE_PARAMETRES_CLIENT,
   LIBELLE_ADRESSE_IDENTITE, LIBELLE_DENOMINATION_IDENTITE, LIBELLE_RCS_VILLE_IDENTITE,
-  LIBELLE_ADRESSE_CONTACT, LIBELLE_DESCRIPTION_ARTICLE, LIBELLE_DESIGNATION_ARTICLE, LIBELLE_NOM_CONTACT, LIBELLE_NOTE_DECLARATION, LIBELLE_OBSERVATIONS_CONTACT, LIBELLE_NOTES_DEVIS, LIBELLE_NOTES_FACTURE, LIBELLE_QUESTION_MOUVEMENT, ceQueDisentLesCases, ceQueDisentLesCasesDuDossier, ceQueDonneUnAcces, changementApplique, definitionDe,
+  LIBELLE_ADRESSE_CONTACT, LIBELLE_DESCRIPTION_ARTICLE, LIBELLE_DESIGNATION_ARTICLE, LIBELLE_NOM_CONTACT, LIBELLE_NOTE_DECLARATION, LIBELLE_OBSERVATIONS_CONTACT, LIBELLE_NOTES_DEVIS, LIBELLE_NOTES_FACTURE, LIBELLE_QUESTION_MOUVEMENT, ceQueDisentLesCases, ceQueDisentLesCasesDuDossier, ceQueDonneUnAcces, ceQueDonneUnAccesSousLesModules, changementApplique, definitionDe,
   demandeDeChangement, droitsDeLaLigne, droitsParDossier, droitsSur, libelleDeLaCase, messageDuRefus, type ReglageDuDossier,
   type EtatCaisseDuDossier, CE_QUE_LA_CASE_CAISSE_OUVRE, CE_QUE_LA_CASE_RETIENT, CE_QUE_MONTRE_MA_CAISSE, REFUS_CAISSE_DOSSIER_NON_EXCLU,
   REFUS_STATUT_SOUS_LA_CASE_CAISSE, TABLES_LUES_AVEC_CAISSE, ceQueDitLaCaseCaisse, confirmationDeLaCaseCaisse, enumeration,
@@ -2443,5 +2443,29 @@ describe('les écrans du client lisent les cases masquées par leur module', () 
   it('pages/EcheancierAccueil.tsx masque la case « Banque » de son dossier', () => {
     expect(readFileSync(resolve(racine, 'pages/EcheancierAccueil.tsx'), 'utf8'))
       .toContain('droitsMasques(droitsSur(droitsParDossier ?? {}, dossierId), ouverts).banque === true')
+  })
+})
+
+// Ce que dit « Donner un accès client » sous les modules du cabinet du dossier (parcoursDuCabinetNeuf.mjs, 19/12/2026).
+describe('ceQueDonneUnAccesSousLesModules', () => {
+  it('tout ouvert, la phrase d’hier dans ses deux états', () => {
+    for (const etat of [true, false]) expect(ceQueDonneUnAccesSousLesModules(etat, true, true)).toBe(ceQueDonneUnAcces(etat))
+  })
+  it('au socle seul, ni « Banque » ni la simulation, dans les deux états', () => {
+    for (const etat of [true, false]) {
+      const phrase = ceQueDonneUnAccesSousLesModules(etat, false, false)
+      expect(phrase).not.toMatch(/Banque|simulation/)
+      expect(phrase).toContain('dépose ses pièces et ses documents, répond à vos précisions et tient à jour ses informations.')
+      expect(phrase).toContain('Les écritures, les catégories et les packs ne lui sont pas montrés.')
+    }
+  })
+  it('la banque ouverte sans la tenue : « Banque » sans la simulation', () => {
+    const phrase = ceQueDonneUnAccesSousLesModules(true, true, false)
+    expect(phrase).toContain('avec la case « Banque », il voit aussi sa banque — les mouvements du relevé que vous avez importé')
+    expect(phrase).not.toMatch(/simulation/)
+  })
+  it('la tenue ouverte sans la banque : la simulation sous « Banque » ne se dit pas ; sans la couverture, elle se dit seule', () => {
+    expect(ceQueDonneUnAccesSousLesModules(true, false, true)).not.toMatch(/Banque|simulation/)
+    expect(ceQueDonneUnAccesSousLesModules(false, false, true)).toBe(ceQueDonneUnAcces(false))
   })
 })
