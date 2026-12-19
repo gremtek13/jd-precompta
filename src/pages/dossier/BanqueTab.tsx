@@ -4273,7 +4273,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
                   const coches = pdfRows.filter((r) => r.estSolde).length
                   if (coches === 2) return ' ✓ Deux soldes désignés : le relevé sera vérifié.'
                   if (coches === 0) return ' Aucun solde désigné pour l’instant : le relevé sera importé sans vérification.'
-                  return ` ${coches} solde désigné : il en faut exactement deux (ouverture et clôture) pour que la vérification soit possible.`
+                  return ` ${accorderLeGroupe(coches, 'solde[s] désigné[s]')} : il en faut exactement deux (ouverture et clôture) pour que la vérification soit possible.`
                 })()}
               </p>
               {pdfRows.some((r) => r.soldeATrancher) && (
