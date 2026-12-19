@@ -40,8 +40,9 @@ export interface EtapeDeLEssai {
 // (`especes_sans_mouvement`), « 3h » pour une que celle-ci remplace (ce que la base répondait sans elle) ; puis « 4 » pour
 // une de l'étape C8 (`paiement_par_la_caisse`), « 4h » pour une qu'elle remplace — après le suffixe d'une étape d'avant ;
 // puis « 5 » pour une de l'étape C10 (`caisse_du_client`), « 5h » pour une qu'elle remplace ; puis « 6 » pour une de C12B-Q1
-// (`correction_du_paiement_par_la_caisse`), « 6h » pour une qu'elle remplace.
-const GENRES = /\n {4}array\['((?:jeu|controle|fait|valeur|capture)(?:2|3h?)?(?:4h?)?(?:5h?)?(?:6h?)?)', /g
+// (`correction_du_paiement_par_la_caisse`), « 6h » pour une qu'elle remplace ; puis « 8 » pour une de la préparée 61
+// (`mouvement_ecrit_garde_sa_date`, pas encore appliquée), « 8h » pour une qu'elle remplacera.
+const GENRES = /\n {4}array\['((?:jeu|controle|fait|valeur|capture)(?:2|3h?)?(?:4h?)?(?:5h?)?(?:6h?)?(?:8h?)?)', /g
 
 /** Les littéraux SQL qui suivent, joints : `'a' || 'b'` rend `ab` ; l'apostrophe doublée rendue simple. */
 function litteraux(texte: string): string[] {
@@ -316,11 +317,19 @@ export function rejouerLEssai(essai: string, aujourdhui: string): Issue[] {
     for (const [cle, v] of ids) sql = sql.split(`{${cle}}`).join(v)
     // Une étape qu'une migration remplace (« …3h » pour l'étape C6, « …4h » pour l'étape C8, « …5h » pour l'étape C10, « …6h »
     // pour C12B-Q1) dit ce que la base répondait sans elle : ce banc rejoue la base d'après, et l'étape qui la remplace.
-    if (/6h$/.test(etape.genre)) {
+    // La préparée 61 (MOUV-DATE-Q1, `mouvement_ecrit_garde_sa_date`), pas encore appliquée : ses étapes (« …8 ») disent le refus de
+    // sa garde, que le module ne porte pas — la base, pas le module ; celles qu'elle remplacera (« …8h ») disent la base
+    // d'aujourd'hui, que ce banc rejoue sous leur genre d'origine.
+    if (/8$/.test(etape.genre)) {
+      issues.push({ genre: 'hors_module', etape, raison: 'la garde de la préparée 61 (mouvement_ecrit_garde_sa_date) : la base, pas le module' })
+      continue
+    }
+    const genreDuJour = etape.genre.replace(/8h$/, '')
+    if (/6h$/.test(genreDuJour)) {
       issues.push({ genre: 'hors_module', etape, raison: 'remplacée par la migration de C12B-Q1 (correction_du_paiement_par_la_caisse)' })
       continue
     }
-    const sansC12 = etape.genre.replace(/6$/, '')
+    const sansC12 = genreDuJour.replace(/6$/, '')
     if (/5h$/.test(sansC12)) {
       issues.push({ genre: 'hors_module', etape, raison: 'remplacée par la migration de l’étape C10 (caisse_du_client)' })
       continue

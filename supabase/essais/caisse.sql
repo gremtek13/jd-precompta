@@ -225,6 +225,10 @@ declare
   c49 boolean := exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.regler_piece_par_la_caisse(uuid, uuid, date, numeric)')
                           and p.prosrc like '%sur la facture, par ton cabinet.%');
   en_attente7 integer := 0; remplacees7 integer := 0;
+  -- La préparée 61 (MOUV-DATE-Q1) : la date et le montant d'un mouvement classé ne changent plus. Sans elle, ses étapes (genre
+  -- « …8 ») attendent ; avec elle, celles qu'elle remplace (genre « …8h ») se taisent.
+  c61 boolean := to_regprocedure('public.garder_date_et_montant_d_un_mouvement_ecrit()') is not null;
+  en_attente8 integer := 0; remplacees8 integer := 0;
   genre text; en_attente integer := 0; en_attente3 integer := 0; remplacees integer := 0;
   en_attente4 integer := 0; remplacees4 integer := 0;
   en_attente5 integer := 0; remplacees5 integer := 0;
@@ -804,10 +808,16 @@ begin
       'OK', ''],
     array['controle', '72c. déclasser le retrait se refuse', 'chef', $q$update lignes_bancaires set compte_bilan = null, statut = 'non_rapprochee' where id = '{MD1}'$q$,
       '23514', 'Retirer ce retrait d''espèces de 200,00 € pour la caisse rendrait la caisse négative le 07/03/2026 (−134,50 €) : retire d''abord les sorties d''espèces qui le suivent.'],
-    array['controle', '72d. … le dater après le prélèvement aussi', 'chef', $q$update lignes_bancaires set date = '2026-03-08' where id = '{MD1}'$q$,
+    array['controle8h', '72d. … le dater après le prélèvement aussi', 'chef', $q$update lignes_bancaires set date = '2026-03-08' where id = '{MD1}'$q$,
       '23514', 'Ce changement d''un mouvement classé sur la caisse la rendrait négative le 07/03/2026 (−134,50 €).'],
-    array['controle', '72e. … le dater plus tôt passe', 'chef', $q$update lignes_bancaires set date = '2026-03-04' where id = '{MD1}'$q$,
+    array['controle8h', '72e. … le dater plus tôt passe', 'chef', $q$update lignes_bancaires set date = '2026-03-04' where id = '{MD1}'$q$,
       'OK', ''],
+    -- La préparée 61 (MOUV-DATE-Q1) : un mouvement classé ne change plus de date, sur la caisse comme ailleurs ; sa garde, BEFORE,
+    -- refuse avant que la caisse se juge.
+    array['controle8', '72d. … le dater après le prélèvement : la date d''un mouvement classé ne change plus (61)', 'chef', $q$update lignes_bancaires set date = '2026-03-08' where id = '{MD1}'$q$,
+      '23514', 'Le mouvement du relevé du 06/03/2026 (-200,00 €) est déjà rapproché ou classé : sa date et son montant ne changent plus. Retirez d''abord ce qui le classe, dans l''onglet Banque.'],
+    array['controle8', '72e. … le dater plus tôt non plus (61)', 'chef', $q$update lignes_bancaires set date = '2026-03-04' where id = '{MD1}'$q$,
+      '23514', 'Le mouvement du relevé du 06/03/2026 (-200,00 €) est déjà rapproché ou classé : sa date et son montant ne changent plus. Retirez d''abord ce qui le classe, dans l''onglet Banque.'],
     array['controle', '72f. … un mouvement sans compte de bilan qui change ne se juge pas', 'chef', $q$update lignes_bancaires set libelle = 'ESSAI VERSEMENT ESPECES (bis)' where id = '{MV1}'$q$,
       'OK', ''],
     -- Depuis MCB1 (`comptes_bancaires`, en production depuis le 12/11/2026), un mouvement ne quitte plus son dossier : son
@@ -2067,9 +2077,10 @@ begin
       'CREATE TRIGGER lignes_bancaires_sur_la_caisse_depuis_l_ouverture BEFORE INSERT OR UPDATE OF compte_bilan, date, dossier_id ON public.lignes_bancaires FOR EACH ROW WHEN (("left"(new.compte_bilan, 2) = ''53''::text)) EXECUTE FUNCTION garder_caisse_depuis_l_ouverture() | CREATE TRIGGER pieces_payees_par_la_caisse BEFORE UPDATE OF dossier_id, type_piece, facture_id ON public.pieces FOR EACH ROW WHEN (((old.dossier_id IS DISTINCT FROM new.dossier_id) OR (old.type_piece IS DISTINCT FROM new.type_piece) OR (old.facture_id IS DISTINCT FROM new.facture_id))) EXECUTE FUNCTION garder_piece_payee_par_la_caisse()'],
     -- Hors des gardes des citations (CATDOS-Q1 et CATDOS2-Q1, préparées : `…_tient_sa_citation_…`, `…_vers_un_autre_dossier`),
     -- qui se nomment pour tirer après elle — tenues par leurs gardes de fin et par citationsEntreDossiers.sql.
-    array['valeur4', '230d. la garde de l''ouverture est la dernière des gardes de la ligne du relevé, par son nom (hors des gardes des citations, qui la suivent)', 'postgres', $q$select (array_agg(t.tgname order by t.tgname desc))[1] from pg_trigger t where t.tgrelid = 'public.lignes_bancaires'::regclass and not t.tgisinternal and (t.tgtype & 2) = 2
+    array['valeur4', '230d. la garde de l''ouverture est la dernière des gardes de la ligne du relevé, par son nom (hors des gardes des citations, et de celle de la date d''un mouvement écrit (61), qui la suivent)', 'postgres', $q$select (array_agg(t.tgname order by t.tgname desc))[1] from pg_trigger t where t.tgrelid = 'public.lignes_bancaires'::regclass and not t.tgisinternal and (t.tgtype & 2) = 2
       and not (t.tgname like 'lignes_bancaires_tient_sa_citation_%' and t.tgfoid in (to_regprocedure('public.garder_citation_dans_son_dossier()'), to_regprocedure('public.garder_citation_entre_dossiers()')))
-      and not (t.tgname = 'lignes_bancaires_vers_un_autre_dossier' and t.tgfoid = to_regprocedure('public.garder_dossier_d_un_objet_cite_entre_dossiers()'))$q$, '',
+      and not (t.tgname = 'lignes_bancaires_vers_un_autre_dossier' and t.tgfoid = to_regprocedure('public.garder_dossier_d_un_objet_cite_entre_dossiers()'))
+      and not (t.tgname = 'lignes_bancaires_une_fois_ecrites_gardent_date_et_montant' and t.tgfoid = to_regprocedure('public.garder_date_et_montant_d_un_mouvement_ecrit()'))$q$, '',
       'lignes_bancaires_sur_la_caisse_depuis_l_ouverture'],
     array['valeur4', '231. aucune autre fonction ne dit les refus neufs ; aucune n''écrit une ligne du brouillon pour un paiement', 'postgres', $q$select string_agg(p.proname, ',' order by p.proname collate "C") from pg_proc p where p.pronamespace = 'public'::regnamespace
       and (p.prosrc like '%précède l''''ouverture du dossier, le % : il est déjà%' or p.prosrc like '%La contrepartie d''''un paiement par la caisse%' or p.prosrc like '%Cette pièce est payée par la caisse%' or p.prosrc like '%paiement en espèces d''''une pièce de vente%')$q$, '',
@@ -2532,6 +2543,20 @@ begin
       -- le suffixe qui reste se juge comme celui de toute étape.
       -- Une étape de la préparée 49 (« …7 ») ne se joue qu'avec elle ; une qu'elle remplace (« …7h »), que sans elle — puis le
       -- suffixe qui reste se juge comme celui de toute étape.
+      -- Une étape de la préparée 61 (« …8 ») ne se joue qu'avec elle ; une qu'elle remplace (« …8h »), que sans elle.
+      if genre like '%8h' then
+        if c61 then
+          remplacees8 := remplacees8 + 1;
+          continue;
+        end if;
+        genre := left(genre, -2);
+      elsif genre like '%8' then
+        if not c61 then
+          en_attente8 := en_attente8 + 1;
+          continue;
+        end if;
+        genre := left(genre, -1);
+      end if;
       if genre like '%7h' then
         if c49 then
           remplacees7 := remplacees7 + 1;
@@ -2702,6 +2727,14 @@ begin
     if en_attente7 > 0 then
       verdicts := verdicts || jsonb_build_object('controle', '290. EN ATTENTE de la préparée 49 numero_de_la_facture_tu_au_client (CAISSE-NUM) : '
         || en_attente7 || ' étapes — le numéro de la facture tu au client sans « Ventes »', 'observe', 'absente : elles se jouent dès qu''elle y est', 'ok', true);
+    end if;
+    if en_attente8 > 0 then
+      verdicts := verdicts || jsonb_build_object('controle', '72. EN ATTENTE de la préparée 61 mouvement_ecrit_garde_sa_date (MOUV-DATE-Q1) : '
+        || en_attente8 || ' étapes — la date d''un mouvement classé ne change plus', 'observe', 'absente : elles se jouent dès qu''elle y est', 'ok', true);
+    end if;
+    if remplacees8 > 0 then
+      verdicts := verdicts || jsonb_build_object('controle', '72. la préparée 61 mouvement_ecrit_garde_sa_date (MOUV-DATE-Q1) en base : '
+        || remplacees8 || ' étapes d''avant elle remplacées par les siennes (72d, 72e)', 'observe', 'remplacée', 'ok', true);
     end if;
     if remplacees7 > 0 then
       verdicts := verdicts || jsonb_build_object('controle', '290. la préparée 49 numero_de_la_facture_tu_au_client (CAISSE-NUM) en base : '

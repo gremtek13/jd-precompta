@@ -197,7 +197,9 @@ begin
       alter table public.lignes_bancaires set (autovacuum_enabled = true);
       alter table public.a_nouveaux set (autovacuum_enabled = true)$q$,
       'OK', ''],
-    array['controle', '10b. … un mouvement classé sur la caisse y laisse son événement : sa table ne change plus de structure avant la fin de la transaction', 'postgres', $q$update lignes_bancaires set date = '2026-03-04' where id = '{MS1}';
+    -- Son libellé, que la garde de la préparée 61 laisse changer (sa date ne change plus : MOUV-DATE-Q1) ; le déclencheur différé
+    -- de la caisse tire sur toute modification d'un mouvement classé sur un compte 53.
+    array['controle', '10b. … un mouvement classé sur la caisse y laisse son événement : sa table ne change plus de structure avant la fin de la transaction', 'postgres', $q$update lignes_bancaires set libelle = libelle || ' (bis)' where id = '{MS1}';
       alter table public.lignes_bancaires set (autovacuum_enabled = true)$q$,
       '55006', 'cannot ALTER TABLE "lignes_bancaires" because it has pending trigger events'],
     array['controle', '10c. … l''ouverture de la caisse de même', 'postgres', $q$update a_nouveaux set montant = 60 where id = '{AS1}';
