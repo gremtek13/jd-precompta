@@ -224,6 +224,9 @@ export interface DocumentAttendu {
   // Un document qui manque se dit en pastille rouge ; « attention » seulement là où le manque n'est pas encore une faute —
   // aucune pièce datée d'un exercice EN COURS dont moins de deux mois sont écoulés (`piecesPasEncoreAttendues`).
   severite?: 'attention'
+  // Les relevés d'une année que la tenue ne couvre pas encore (CABNEUF-Q5) : dits, ni reçus ni manquants, hors du compte de l'anneau —
+  // jamais « reçus » d'une année que le cabinet ne tient pas.
+  rienAReclamer?: true
 }
 
 /** Janvier ou février de l'exercice en cours (moins de deux mois écoulés) : l'absence de pièce datée n'y est pas encore un
@@ -1971,14 +1974,17 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
       label: `Relevés bancaires ${ex.annee}`,
       ok: manquants.length === 0,
       // Aucun mois attendu (janvier, aucun mois encore révolu) : rien à réclamer pour l'instant,
-      // pas un "0/0" qui se lirait comme un compte à rebours étrange.
-      detail: ex.moisAttendus.length === 0
-        ? "Aucun mois encore révolu cette année"
-        : manquants.length > 0
-          ? `Mois manquants : ${manquants.map((m) => `${NOMS_MOIS[m - 1]}${nomme(m)}`).join(', ')}`
-          : `${recus}/${ex.moisAttendus.length} mois reçus`,
+      // pas un "0/0" qui se lirait comme un compte à rebours étrange. Une tenue qui commence plus tard (CABNEUF-Q5) le dit.
+      detail: ex.tenueDes !== undefined
+        ? `Tenue à partir de ${ex.tenueDes} : rien à réclamer avant`
+        : ex.moisAttendus.length === 0
+          ? "Aucun mois encore révolu cette année"
+          : manquants.length > 0
+            ? `Mois manquants : ${manquants.map((m) => `${NOMS_MOIS[m - 1]}${nomme(m)}`).join(', ')}`
+            : `${recus}/${ex.moisAttendus.length} mois reçus`,
       cible: 'banque',
       action: 'Importer le relevé manquant',
+      ...(ex.tenueDes !== undefined ? { rienAReclamer: true as const } : {}),
     }
     if (!piecesEtAppelsReclames(ex)) return [releves]
     const porteLaMention = ex.annee === exerciceDeLaMention && mentionSansDate !== ''

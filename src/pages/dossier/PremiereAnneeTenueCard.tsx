@@ -119,7 +119,7 @@ export default function PremiereAnneeTenueCard({
           <p className="muted" style={{ margin: '4px 0 0' }}>
             {premiereAnnee === null
               ? 'Tant qu’elle n’est pas dite, la Vue d’ensemble, le tableau de bord, « Mes pièces » et l’accueil de votre client réclament l’exercice précédent comme avant : ses relevés, ses cotisations, ses pièces.'
-              : `La Vue d’ensemble, le tableau de bord, « Mes pièces » et l’accueil de votre client ne réclament plus un exercice antérieur à ${premiereAnnee}. L’exercice en cours se réclame toujours.`}
+              : `La Vue d’ensemble, le tableau de bord, « Mes pièces » et l’accueil de votre client ne réclament plus rien d’avant ${premiereAnnee}, l’exercice en cours compris.`}
           </p>
           <button type="button" className="btn btn-outline btn-sm" style={{ marginTop: 10 }} onClick={ouvrir}>
             {premiereAnnee === null ? 'Dire la première année tenue' : 'Changer l’année'}

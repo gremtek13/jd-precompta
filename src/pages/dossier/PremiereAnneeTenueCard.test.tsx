@@ -113,7 +113,7 @@ describe('PremiereAnneeTenueCard — dire la première année que le cabinet tie
   it('dite : l’année se lit, et la phrase dit qu’un exercice antérieur ne se réclame plus, l’exercice en cours toujours', () => {
     monter(2026)
     expect(screen.getByText('2026')).toBeTruthy()
-    expect(screen.getByText(/« Mes pièces » et l’accueil de votre client ne réclament plus un exercice antérieur à 2026\. L’exercice en cours se réclame toujours\./)).toBeTruthy()
+    expect(screen.getByText(/« Mes pièces » et l’accueil de votre client ne réclament plus rien d’avant 2026, l’exercice en cours compris\./)).toBeTruthy()
     expect(bouton('Changer l’année')).toBeTruthy()
   })
 

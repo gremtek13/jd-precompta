@@ -376,6 +376,9 @@ export default function ClientHome() {
   // Reçus PARMI les mois révolus : « mois présents » laissait un relevé daté d'un mois à venir
   // gonfler le numérateur, d'où le Math.min qui vivait sur la tuile.
   const moisRecus = exerciceCourant.moisAttendus.length - moisManquants.length
+  // Les mois attendus de l'année, jamais les mois écoulés : une tenue qui commence plus tard n'en attend aucun (CABNEUF-Q5), et la tuile
+  // ne dit pas « tous reçus » d'une année que le cabinet ne tient pas.
+  const moisAttendus = exerciceCourant.moisAttendus.length
   // Les appels de l'année en cours ne se réclament qu'après son premier mois (JANV-Q4) : en janvier, la tuile ne dit pas « aucun
   // appel reçu » en alerte, comme celle des relevés dit « rien à envoyer encore ». Un appel déjà reçu se compte quand même.
   const appelsReclames = piecesEtAppelsReclames(exerciceCourant)
@@ -602,9 +605,9 @@ export default function ClientHome() {
           <div className="span-3">
             <KpiTile
               libelle={`Relevés ${ANNEE_COURANTE}`}
-              valeur={moisEcoules === 0 || !listesEntieres.couverture ? '—' : <>{moisRecus}<small>/ {moisEcoules}</small></>}
-              statut={moisEcoules === 0 || !listesEntieres.couverture ? 'neutral' : moisManquants.length > 0 ? 'warning' : 'ok'}
-              detail={moisEcoules === 0 ? 'rien à envoyer encore' : !listesEntieres.couverture ? LU_EN_PARTIE
+              valeur={moisAttendus === 0 || !listesEntieres.couverture ? '—' : <>{moisRecus}<small>/ {moisAttendus}</small></>}
+              statut={moisAttendus === 0 || !listesEntieres.couverture ? 'neutral' : moisManquants.length > 0 ? 'warning' : 'ok'}
+              detail={moisAttendus === 0 ? 'rien à envoyer encore' : !listesEntieres.couverture ? LU_EN_PARTIE
                 : moisManquants.length > 0 ? `${moisManquants.length} mois à envoyer` : 'tous reçus'}
               onClick={() => navigate('/mes-pieces')}
             />

@@ -94,11 +94,28 @@ describe('exercicesAReclamer — la première année tenue (NEUF3-Q3)', () => {
     }
   })
 
-  it('l’exercice en cours se réclame toujours, même devant une première année dite dans l’avenir', () => {
-    // Une année tenue « dans l'avenir » ne fait pas taire l'année où l'on est : seul l'exercice PRÉCÉDENT se retire.
-    const ex = exercicesAReclamer(2026, 8, [], 2027)
-    expect(ex.map((e) => e.annee)).toEqual([2026])
-    expect(ex[0].moisAttendus).toHaveLength(8)
+  // CABNEUF-Q5 : rien n'est réclamé avant la première année tenue, l'exercice en cours compris. Il reste rendu (les écrans lisent le
+  // dernier), sans aucun mois attendu, sous `tenueDes` ; ses pièces et ses appels ne se réclament pas.
+  it('une première année dite dans l’avenir : l’exercice en cours rendu sans aucun mois attendu, rien ne s’y réclame', () => {
+    const ex = exercicesAReclamer(2026, 11, [], 2027)
+    expect(ex).toEqual([{ annee: 2026, moisAttendus: [], enCours: true, tenueDes: 2027 }])
+    expect(piecesEtAppelsReclames(ex[0])).toBe(false)
+    expect(exercicesAReclamer(2026, 0, [], 2028)).toEqual([{ annee: 2026, moisAttendus: [], enCours: true, tenueDes: 2028 }])
+    // L'année tenue elle-même, et après : comme hier, sans `tenueDes`.
+    expect(exercicesAReclamer(2027, 1, [2026], 2027)).toEqual([{ annee: 2027, moisAttendus: [1], enCours: true }])
+  })
+
+  it('CABNEUF-Q5 : un dossier créé le 19/12/2026 pour une tenue de 2027 — rien à envoyer, ni relevé, ni appel, ni pièce', () => {
+    const points = pointsAEnvoyer({
+      exercices: exercicesAReclamer(2026, 11, [], 2027), anneeEnCours: 2026, lignes: [], cotisations: [], depots: [],
+      entieres: { releves: true, cotisations: true, depots: true },
+    })
+    expect(points).toEqual([expect.objectContaining({
+      id: 'banque-2026', ok: true, pasEncoreAttendu: true, tenueDes: 2027, detail: 'Rien à envoyer avant janvier 2027',
+    })])
+    expect(comptesDesPoints(points)).toEqual({ lus: 0, recus: 0, manquants: 0, illisibles: 0 })
+    expect(rienAEnvoyerEncore(points, 2026)).toBe('Rien à envoyer avant janvier 2027')
+    expect(reserveCloturesInconnues('refusée', 2026, { technique: false, premiereAnneeTenue: 2027 })).toBeNull()
   })
 
   it('une valeur qui n’est pas une année entière se lit « non dite » : le côté qui demande un document de trop', () => {
