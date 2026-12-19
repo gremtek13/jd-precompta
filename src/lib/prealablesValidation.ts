@@ -81,6 +81,10 @@ import type { RelevesAuTrenteEtUn, SoldeDuReleve } from './releveAuTrenteEtUn'
 import type { LectureDesComptes } from './importParCompte'
 import { banquesAuTrenteEtUn, duCompte, premiersRelevesParCompte, releveParCompte, type BanqueDUnCompteDuPlan, type PartDuReleve } from './releveParCompte'
 import { BANQUE_AU_RELEVE_BLOQUANTE_PREVUE, phraseDeLaRetenue, remedeDeLaRetenue, retenueDeLaBanque } from './banqueAuReleveRetenue'
+import { COUVERTURE_RELUE_PREVUE } from './couvertureRelue'
+import {
+  detailDuPrealable, MESSAGE_DES_RELEVES_QUI_NE_TIENNENT_PLUS, RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU, relevesQuiRetiennentLaValidation,
+} from './relevesQuiNeTiennentPlus'
 import { soldeEnMots } from './revisionPreuves'
 import type { VentesDeLaChecklist } from './ventesDeLaChecklist'
 import {
@@ -1351,6 +1355,18 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
       nb: d.controlesReleves.filter((r) => !r.coherent
         && (r.periode_debut === null || r.periode_fin === null || (r.periode_debut <= fin && r.periode_fin >= debut))).length,
       message: "relevé[s] bancaire[s] de l'exercice qui ne [boucle|bouclent] pas — des mouvements manquent : [le|les] compléter.",
+    })
+    // ET CELUI QUI A CESSÉ DE BOUCLER DEPUIS SON IMPORT (VALID-RELEVE-Q1, tranchée le 19/12/2026 : « Bloquer la validation, comme un
+    // relevé qui ne boucle pas à l'import » ; lib/relevesQuiNeTiennentPlus.ts) : un relevé contrôlé dont un mouvement de sa période a
+    // été ajouté, retiré ou changé, et dont un jour qu'il couvrirait est de l'exercice. Derrière `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU`,
+    // BAISSÉ tant qu'aucun écran ne retire un mouvement en trop (REL-BQ1-Q10) : baissé, rien ne change. Muet sur une part qu'il manque de
+    // quoi relire ; une lecture partielle a déjà retenu plus haut. Rien en base : règle d'écran (refusDeLaValidation.test.ts).
+    const quiNeTiennentPlus = !RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU || !COUVERTURE_RELUE_PREVUE ? []
+      : relevesQuiRetiennentLaValidation(partsDuReleve.map((p) => ({ nom: p.nom, lignes: p.lignes, controles: p.controles })), d.annee) ?? []
+    bloque({
+      id: 'releves-qui-ne-tiennent-plus-retenus', cible: 'banque', nb: quiNeTiennentPlus.length,
+      message: MESSAGE_DES_RELEVES_QUI_NE_TIENNENT_PLUS,
+      detail: quiNeTiennentPlus.length > 0 ? detailDuPrealable(quiNeTiennentPlus) : undefined,
     })
   }
 

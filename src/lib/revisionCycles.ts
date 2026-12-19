@@ -179,6 +179,8 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   'releves-en-rupture': 'tresorerie',
   // REL-BQ1-Q4 (A) : un relevé contrôlé dont un mouvement de sa période a changé depuis son import.
   'releves-qui-ne-tiennent-plus': 'tresorerie',
+  // Et le même relevé, retenu à la validation de son exercice (VALID-RELEVE-Q1, derrière son drapeau baissé).
+  'releves-qui-ne-tiennent-plus-retenus': 'tresorerie',
   'releves-inconnus': 'tresorerie',
   // Le compte de banque confronté au relevé du 31 décembre, et la banque d'un dossier ouvert sans balance reprise alors que
   // son premier relevé part d'un solde (MVPD7-Q2) : ce que le relevé affirme, face au 512.

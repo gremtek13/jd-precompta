@@ -12,10 +12,31 @@
 // Un relevé dont la convention ne se dit pas (`convention_inconnue`) ne se relit pas : il n'est pas dit « ne tient plus ».
 //
 // LA RÉPARATION n'est pas ici : un second temps (REL-BQ1-Q4 (A)). La phrase dit ce qui a changé, jamais ce qu'il faut faire.
+//
+// LA VALIDATION RETENUE (VALID-RELEVE-Q1, décision du cabinet du 19/12/2026 : « Bloquer la validation, comme un relevé qui ne
+// boucle pas à l'import », qui renverse REL-BQ1-Q4 (A) pour la validation). Un relevé qui cesse de boucler après son import est la
+// même anomalie qu'un relevé qui ne boucle pas dès son import (`releve-incoherent`, qui retient déjà) : le préalable
+// `releves-qui-ne-tiennent-plus-retenus` (lib/prealablesValidation.ts) retient l'exercice de chaque jour que le relevé couvrirait
+// s'il tenait, sous sa convention (`joursQuIlCouvrirait`, la règle de `couverture_du_releve`) : un relevé à cheval retient les deux
+// exercices, celui de janvier ouvert « la veille au soir » du 31 décembre le seul exercice de janvier ; un exercice validé, jamais
+// (la validation d'un exercice validé se refuse déjà, et rien ne se rouvre). Règle d'ÉCRAN : la base ne relit pas les contrôles.
+//
+// DERRIÈRE `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU`, BAISSÉ : aujourd'hui, aucun écran ne retire un mouvement importé
+// (lib/importReleve.ts, `phraseDesRecouvrements` ; le retrait de REL-BQ1-Q10 attend derrière `REMEDE_DU_RELEVE_PREVU`, baissé), et
+// ignorer un mouvement ne le retire pas du relevé (la relecture compte tout mouvement de la période, quel que soit son statut). Le
+// cas le plus courant — la même opération entrée deux fois par deux fichiers, un OFX après un CSV — laisserait l'exercice
+// invalidable sans AUCUN geste à l'écran. Seul un mouvement qui MANQUE se répare aujourd'hui (le fichier réimporté sous son nom).
+// Baissé : rien ne change, au caractère près — l'attention de la Vue d'ensemble et la carte de Banque d'hier.
 
 import { relireLesControles, type ControleARelire, type ConventionDuSolde, lectureIncomplete, type MouvementARelire } from './couvertureRelue'
 import { formatDate, formatMoney } from './format'
 import { accorder } from './pluriel'
+import { REMEDE_DU_RELEVE_PREVU } from './remedeDuReleve'
+
+/** VALID-RELEVE-Q1, tranchée le 19/12/2026 (« Bloquer la validation ») : BAISSÉ tant qu'aucun écran ne retire un mouvement en
+ *  trop (REL-BQ1-Q10, `REMEDE_DU_RELEVE_PREVU`). Levé, un relevé de l'exercice qui ne tient plus en retient la validation ;
+ *  baissé, l'état d'hier, que relevesQuiNeTiennentPlusRetenus.test.ts joue aussi par un accesseur. */
+export const RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU: boolean = false
 
 /** Un relevé qui ne tient plus : son contrôle, le nom de son compte (dès deux comptes, sinon nul), la convention sous laquelle
  *  il a été relu et l'écart, en centimes, de la somme des mouvements de sa période en base à celle de l'import. */
@@ -70,4 +91,73 @@ export function detailDesRelevesQuiNeTiennentPlus(releves: readonly ReleveQuiNeT
   const dits = releves.slice(0, 3).map((r) => `${r.nomDuCompte === null ? '' : `compte « ${r.nomDuCompte} », `}`
     + `${periode(r.controle)} : ${ecart(r.ecartCentimes)} qu’à l’import`)
   return dits.join(' ; ') + (releves.length > 3 ? ` ; et ${accorder(releves.length - 3, 'autre')}` : '') + '.'
+}
+
+const JOUR_MS = 86_400_000
+function lendemain(date: string): string {
+  const d = new Date(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) + JOUR_MS)
+  return `${String(d.getUTCFullYear()).padStart(4, '0')}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`
+}
+
+/** Les jours que le relevé couvrirait s'il tenait : du matin de son premier jour, ou du lendemain sous la convention « la veille au
+ *  soir » (lib/couvertureRelue.ts, `relireLesControles`) ; nuls pour un relevé d'un seul jour lu la veille au soir. */
+export function joursQuIlCouvrirait(r: ReleveQuiNeTientPlus<ControleARelire>): { debut: string; fin: string } | null {
+  const debut = r.controle.periode_debut ?? null
+  const fin = r.controle.periode_fin
+  if (!debut || !fin) return null
+  const premier = r.convention === 'veille_au_soir' ? lendemain(debut) : debut
+  return premier <= fin ? { debut: premier, fin } : null
+}
+
+/**
+ * Les relevés qui ne tiennent plus et retiennent la validation de l'exercice `annee` : ceux dont un jour qu'ils couvriraient est de
+ * l'exercice. `null` quand une part ne se relit pas en entier : le préalable se tait (une lecture partielle du relevé ou des
+ * contrôles retient déjà la validation, `lecture-partielle` et `releves-inconnus`).
+ */
+export function relevesQuiRetiennentLaValidation<C extends ControleNomme>(
+  parts: readonly PartARelire<C>[], annee: number,
+): ReleveQuiNeTientPlus<C>[] | null {
+  const releves = relevesQuiNeTiennentPlus(parts)
+  if (releves === null) return null
+  const debut = `${annee}-01-01`
+  const fin = `${annee}-12-31`
+  return releves.filter((r) => {
+    const jours = joursQuIlCouvrirait(r)
+    return jours !== null && jours.debut <= fin && jours.fin >= debut
+  })
+}
+
+/** Le message du préalable (le nombre en tête, accordé par l'écran). */
+export const MESSAGE_DES_RELEVES_QUI_NE_TIENNENT_PLUS = 'relevé[s] bancaire[s] de l’exercice qui ne [tient|tiennent] plus depuis [son|leur] '
+  + 'import — un mouvement de [sa|leur] période a été ajouté, retiré ou changé : comme un relevé qui ne boucle pas, [il retient|ils retiennent] '
+  + 'la validation.'
+
+/**
+ * Le détail du préalable : chaque relevé, comme la carte de Banque le dit (sa période, son fichier, son compte, l'écart), puis ce
+ * que le cabinet peut faire à l'écran — jamais un geste qui n'existe pas. Un mouvement qui manque revient en réimportant le fichier
+ * du relevé sous son nom (le dédoublonnage n'importe que ce qui manque, et le contrôle refait remplace l'ancien, lib/importReleve.ts) ;
+ * un mouvement en trop ne se retire que par le remède de REL-BQ1-Q10, drapeau levé. Ignorer un doublon le sort du compte de banque
+ * (ce que `banque-au-releve-retenue` attend), jamais du relevé : la phrase le dit, pour que les deux préalables ne se contredisent pas.
+ *
+ * LE SIGNE DE L'ÉCART NE DIT PAS LA CAUSE (la répétition a2 : avril réimporté en OFX, ses doublons surtout des débits, fait « 1 826,11 €
+ * de moins qu'à l'import » — des mouvements EN TROP) : les deux remèdes se disent toujours, jamais choisis d'après le signe.
+ */
+export function detailDuPrealable(releves: readonly ReleveQuiNeTientPlus<ControleNomme>[]): string {
+  const retrait = REMEDE_DU_RELEVE_PREVU
+    ? ' Un mouvement en trop — le plus souvent la même opération entrée deux fois par deux fichiers, un OFX après un CSV — se montre '
+      + 'dans Banque, sous la carte « Un relevé ne tient plus depuis son import », et « Retirer ce mouvement » retire celui qu’une preuve '
+      + 'désigne. Ignorer un doublon le sort du compte de banque, pas du relevé : le relevé n’en tiendrait pas davantage.'
+    : ' Un mouvement en trop — le plus souvent la même opération entrée deux fois par deux fichiers, un OFX après un CSV — ne se retire '
+      + 'aujourd’hui d’aucun écran. Ignorer un doublon le sort du compte de banque, pas du relevé : le relevé n’en tiendrait pas davantage.'
+  const reimport = ' Un mouvement qui manque revient en réimportant le fichier du relevé sous le même nom : seul ce qui manque s’importe, et le '
+    + 'contrôle refait remplace l’ancien.'
+  return releves.map((r) => phraseDuReleveQuiNeTientPlus(r)).join(' ') + retrait + reimport
+}
+
+/** La phrase de la carte de Banque sur ce que le relevé retient, selon `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU` que l'appelant
+ *  lit (un accesseur forcé par un test l'atteint ainsi) : rien hier ; levé, la validation de son exercice. */
+export function ceQueRetientLeReleve(bloquant: boolean): string {
+  return bloquant
+    ? 'Tant qu’il ne tient pas de nouveau, il retient la validation de l’exercice qu’il couvre.'
+    : 'Rien n’est bloqué.'
 }
