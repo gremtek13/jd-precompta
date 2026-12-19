@@ -1,0 +1,48 @@
+COMPOSANTS LOGICIELS DE TIERS DISTRIBUÉS AVEC CETTE APPLICATION : MENTIONS, LICENCES ET SOURCES
+
+Ce fichier est servi avec l'application, à l'adresse /licences/COMPOSANTS.txt. À côté de lui :
+  - /licences/LGPL-3.0.txt : le texte de la GNU Lesser General Public License, version 3 ;
+  - /licences/GPL-3.0.txt : le texte de la GNU General Public License, version 3, que la LGPL version 3 complète ;
+  - /licences/DEPENDANCES.md : les licences des autres bibliothèques incluses dans le code de l'application, tirées de leurs
+    paquets à chaque construction (en anglais, telles que leurs auteurs les publient).
+
+
+== libheif-js 1.23.5 ==
+
+Ce qu'il fait ici : la conversion en JPEG, dans le navigateur, d'une photo HEIC (le format des photos d'iPhone) qu'un navigateur
+ne sait pas lire lui-même, avant qu'elle soit déposée comme pièce.
+
+Paquet npm : libheif-js, version 1.23.5 — licence déclarée par le paquet : LGPL-3.0.
+Il contient, compilées en WebAssembly par Emscripten :
+  - libheif 1.23.5, le décodeur du format HEIF/HEIC, sous la GNU Lesser General Public License, version 3 ;
+  - libde265 1.0.15, le décodeur vidéo HEVC (H.265) qui décode l'image d'une photo HEIC, sous la GNU Lesser General Public
+    License, version 3.
+Ces deux versions sont lues du fichier distribué lui-même : sa fonction heif_get_version() rend « 1.23.5 » et sa fonction
+de265_get_version() rend « 1.0.15 ».
+
+Le fichier distribué : assets/libheif-bundle-<empreinte>.mjs, copie à l'octet, NON MODIFIÉE, du fichier
+libheif-wasm/libheif-bundle.mjs du paquet (le binaire WebAssembly y est inclus).
+  SHA-256 : 095194187be00d3e36335b8ad7f5552d70655e5e2159486d7d36cd4daa47bba9
+Ce fichier est séparé du reste de l'application : il n'est lié à aucun autre de ses fichiers, et il n'est chargé (par un import
+dynamique) que la première fois qu'une photo HEIC doit être convertie sans le décodeur du navigateur. Il peut être remplacé par
+une autre version du même fichier qui offre la même interface (la fabrique exportée par défaut et sa classe HeifDecoder).
+
+Les sources :
+  - libheif-js 1.23.5 : https://github.com/catdad-experiments/libheif-js (étiquette 1.23.5) ; le paquet publié :
+    https://registry.npmjs.org/libheif-js/-/libheif-js-1.23.5.tgz
+    (intégrité sha512-umXZPthnWZtF3iG/5mQG+AZ2V6i0UeYpo3z2CkggTEgL8dKmIIwJT6TDuAMuabXa1yTW8uJ1ZAgR+CxNTklYYw==) ;
+  - le binaire WebAssembly, que le paquet télécharge à sa construction :
+    https://github.com/catdad-experiments/libheif-emscripten (étiquette v1.23.5), l'archive
+    https://github.com/catdad-experiments/libheif-emscripten/releases/download/v1.23.5/libheif.tar.gz ; ce dépôt compile libheif
+    sans modifier ses sources ni ses scripts de construction (selon son propre README). Le binaire porté par le fichier
+    distribué est, à l'octet, le fichier libheif-wasm/libheif.wasm de cette archive
+    (SHA-256 184d3d20f8323877f13e9f5254f9c6a0ce272c9a3a2f823b0b2bcd2ee9f73f80) ;
+  - libheif 1.23.5 : https://github.com/strukturag/libheif (étiquette v1.23.5 ; la compilation en WebAssembly par son script
+    build-emscripten.sh) ;
+  - libde265 1.0.15 : https://github.com/strukturag/libde265 (étiquette v1.0.15), l'archive
+    https://github.com/strukturag/libde265/releases/download/v1.0.15/libde265-1.0.15.tar.gz que ce script télécharge.
+
+Les textes des licences : LGPL-3.0.txt est le fichier LICENSE du paquet libheif-js ; GPL-3.0.txt est recopié du fichier
+libheif/LICENSE du même paquet, qui reproduit le fichier COPYING de libheif.
+
+Ces bibliothèques sont distribuées SANS AUCUNE GARANTIE, dans les termes de leurs licences (GNU GPL version 3, articles 15 et 16).

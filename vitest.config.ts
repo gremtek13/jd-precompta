@@ -1,5 +1,28 @@
 import react from '@vitejs/plugin-react'
+import { realpathSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { searchForWorkspaceRoot } from 'vite'
 import { defineConfig } from 'vitest/config'
+
+// LE `node_modules` D'UNE COPIE DE TRAVAIL FAITE DE LIENS (le worktree d'un agent ; la même règle que outils/captures/vite.config.ts).
+// Chaque paquet y est un LIEN vers le `node_modules` du dépôt principal, que Vite résout vers sa cible, HORS de la racine qu'il
+// sert : un fichier importé par `?url` (lib/conversionHeic.ts, libheif-js) y est refusé (« Denied ID »), et chaque écran qui
+// l'atteint échoue avant son premier test. On autorise le `node_modules` RÉEL, celui où vit Vite ; dans un dépôt ordinaire (la
+// CI), il est déjà sous la racine : rien n'est ajouté, la liste reste celle de Vite.
+const racine = path.dirname(fileURLToPath(import.meta.url))
+function nodeModulesReel(): string | null {
+  try {
+    const reel = path.dirname(path.dirname(realpathSync(createRequire(import.meta.url).resolve('vite/package.json'))))
+    const depuisLaRacine = path.relative(realpathSync(racine), reel)
+    return depuisLaRacine.startsWith('..') || path.isAbsolute(depuisLaRacine) ? reel : null
+  } catch {
+    return null
+  }
+}
+const reel = nodeModulesReel()
+const serveur = reel === null ? {} : { server: { fs: { allow: [searchForWorkspaceRoot(racine), reel] } } }
 
 // Deux projets, et la séparation est délibérée.
 //
@@ -20,6 +43,7 @@ export default defineConfig({
   test: {
     projects: [
       {
+        ...serveur,
         test: {
           name: 'logique',
           environment: 'node',
@@ -28,6 +52,7 @@ export default defineConfig({
       },
       {
         plugins: [react()],
+        ...serveur,
         test: {
           name: 'écrans',
           environment: 'jsdom',

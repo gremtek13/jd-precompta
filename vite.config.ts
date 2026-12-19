@@ -18,6 +18,12 @@ export default defineConfig({
   // plus depuis un sous-chemin GitHub Pages, d'où base '/' et non '/jd-precompta/'.
   base: '/',
   plugins: [react()],
+  // LES LICENCES DES BIBLIOTHÈQUES INCLUSES DANS LE CODE (relecture de la conversion HEIC, 19/12/2026) : la construction minifie
+  // tout et ne garde aucun commentaire de licence ; MIT, BSD et Apache demandent pourtant que leur notice accompagne une copie.
+  // Vite écrit, à chaque construction, le nom, la version, la licence déclarée et le fichier LICENSE de chaque paquet dont un
+  // module entre dans un morceau, servi à côté des mentions tenues à la main (public/licences/COMPOSANTS.txt). Il ne voit ni
+  // les fichiers copiés tels quels (`?url`, les polices) ni ce qu'un paquet a lui-même empaqueté : licencesDesComposants.test.ts.
+  build: { license: { fileName: 'licences/DEPENDANCES.md' } },
   // Le commit de l'application, qu'écrit le manifeste du paquet d'archive (DOCV-Q1) : `GITHUB_SHA` sur GitHub Actions
   // (deploy.yml), sinon git, sinon null.
   define: {
