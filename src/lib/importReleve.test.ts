@@ -365,6 +365,8 @@ describe('les lignes de solde — la forme d’un solde', () => {
     expect(phraseDesSoldes(2)).toBeNull()
     expect(phraseDesSoldes(0)).toMatch(/Aucune ligne de solde reconnue/)
     expect(phraseDesSoldes(1)).toMatch(/^1 ligne de solde reconnue, alors qu’il en faut exactement deux/)
+    expect(phraseDesSoldes(1)).toMatch(/Cette ligne ne s’importe pas\.$/)
+    expect(phraseDesSoldes(3)).toMatch(/Ces lignes ne s’importent pas\.$/)
     expect(phraseDesSoldes(3)).toMatch(/^3 lignes de solde reconnues/)
   })
 })

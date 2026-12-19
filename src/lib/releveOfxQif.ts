@@ -497,6 +497,6 @@ export function phraseDesSensDouteux(liste: readonly SensDouteux[]): string | nu
   if (liste.length === 0) return null
   const noms = liste.map((s) => `${formatDate(s.date)} « ${s.libelle} » (${s.type}, ${formatMoney(s.montant)})`)
   return `${liste.length === 1 ? 'Une opération a' : `${liste.length} opérations ont`} un montant dont le signe contredit le type `
-    + `donné par la banque : ${noms.join(' ; ')}. Elle${liste.length === 1 ? ' entre' : 's entrent'} avec le signe du montant, `
-    + 'jamais retourné : vérifiez-les sur le relevé de la banque avant d’importer.'
+    + `donné par la banque : ${noms.join(' ; ')}. ${liste.length === 1 ? 'Elle entre' : 'Elles entrent'} avec le signe du montant, `
+    + `jamais retourné : ${liste.length === 1 ? 'vérifiez-la' : 'vérifiez-les'} sur le relevé de la banque avant d’importer.`
 }

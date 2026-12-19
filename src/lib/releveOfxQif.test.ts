@@ -142,6 +142,10 @@ describe('l’OFX 1.x (SGML)', () => {
     expect(interpreter(l).operations.map((o) => o.montant)).toEqual([45.2, -10, 8, -3])
     expect(phraseDesSensDouteux(l.sensDouteux)).toMatch(/^2 opérations ont un montant dont le signe contredit le type.*jamais retourné/)
     expect(phraseDesSensDouteux([])).toBeNull()
+    const une = phraseDesSensDouteux([l.sensDouteux[0]])
+    expect(une).toMatch(/^Une opération a un montant/)
+    expect(une).toMatch(/Elle entre avec le signe du montant.*vérifiez-la sur/)
+    expect(phraseDesSensDouteux(l.sensDouteux)).toMatch(/Elles entrent.*vérifiez-les sur/)
   })
 
   it('ne garde ni le numéro du compte, ni le code banque, ni le guichet', () => {
