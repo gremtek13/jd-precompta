@@ -32,6 +32,10 @@ const TABLES = [
   'sorties_d_immobilisations',
 ]
 
+// Les tables lues à part, plus bas : les catégories (les communes, et depuis DEMO-VRAI, 19/12/2026, celle de la CFE, du dossier)
+// et les natures d'immobilisation.
+const LUES_A_PART = ['categories', 'natures_immobilisation']
+
 function requete(sql) {
   const r = spawnSync('psql', [adresse, '-X', '-q', '-At', '-v', 'ON_ERROR_STOP=1'], { input: sql, encoding: 'utf8', maxBuffer: 1 << 30 })
   if (r.status !== 0) throw new Error(`Requête refusée : ${r.stderr}`)
@@ -41,7 +45,7 @@ function requete(sql) {
 const oubliees = requete(`do $$ declare r record; n bigint; l text := ''; begin
   for r in select c.relname from pg_class c join pg_namespace s on s.oid = c.relnamespace
     join pg_attribute a on a.attrelid = c.oid and a.attname = 'dossier_id' and not a.attisdropped
-    where s.nspname = 'public' and c.relkind = 'r' and c.relname <> all (array[${TABLES.map((t) => `'${t}'`).join(',')}]) order by 1 loop
+    where s.nspname = 'public' and c.relkind = 'r' and c.relname <> all (array[${[...TABLES, ...LUES_A_PART].map((t) => `'${t}'`).join(',')}]) order by 1 loop
     execute format('select count(*) from public.%I where dossier_id = %L', r.relname, '${DOSSIER}') into n;
     if n > 0 then l := l || r.relname || ' '; end if;
   end loop;
@@ -53,7 +57,7 @@ const champs = TABLES.map((t) => `'${t}', (select coalesce(json_agg(x order by x
 const lu = JSON.parse(requete(`select json_build_object(${champs.join(', ')},
   'dossiers', (select coalesce(json_agg(x), '[]') from public.dossiers x where id = '${DOSSIER}'),
   'facture_lignes', (select coalesce(json_agg(x order by x), '[]') from public.facture_lignes x join public.factures_emises f on f.id = x.facture_id where f.dossier_id = '${DOSSIER}'),
-  'categories', (select coalesce(json_agg(x order by x.code), '[]') from public.categories x where dossier_id is null),
+  'categories', (select coalesce(json_agg(x order by x.code), '[]') from public.categories x where dossier_id is null or dossier_id = '${DOSSIER}'),
   'natures_immobilisation', (select coalesce(json_agg(x order by x.libelle), '[]') from public.natures_immobilisation x where dossier_id is null or dossier_id = '${DOSSIER}'),
   '_banc', json_build_object(
     'cabinet', (select cabinet_id from public.dossiers where id = '${DOSSIER}'),

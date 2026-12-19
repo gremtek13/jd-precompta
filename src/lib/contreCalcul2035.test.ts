@@ -44,7 +44,9 @@ const objet = (m: Map<string, number>) => Object.fromEntries(m)
 const LIGNES_DES_COMPTES: Record<string, CodeDeLigne> = {
   '606100': 'BA', // ligne 8, « Achats »
   '613200': 'BF', // ligne 15, « Loyer et charges locatives »
+  '616100': 'BH', // ligne 22, « Primes d'assurances » (la responsabilité civile professionnelle du dossier « Démonstration »)
   '616800': 'BH', // ligne 22, « Primes d'assurances » (l'assurance d'un emprunt)
+  '635110': 'JY', // ligne 12, « Contribution économique territoriale » (la CFE du dossier « Démonstration »)
   '625110': 'BJ', // ligne 23, le forfait du barème (cadre 7)
   '627000': 'BN', // ligne 31, « Frais financiers » : la notice, renvoi (14), « notamment » les intérêts — les frais bancaires y sont un choix
   '628000': 'BM', // ligne 30, « Autres frais divers de gestion »
