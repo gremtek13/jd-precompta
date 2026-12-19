@@ -16,6 +16,7 @@ import { useTriDuTableau } from '../lib/useTriDuTableau'
 import { useTranchesDuTableau } from '../lib/useTranchesDuTableau'
 import SuiteDuTableau from '../components/SuiteDuTableau'
 import { deposerFichier } from '../lib/depot'
+import { avisDeConversion } from '../lib/conversionHeicRegle'
 import {
   anneesDuReleve, argumentsDeLaPrecision, argumentsDeProposer, argumentsDeRetirer, attendUnePiece, auteurPourLeClient,
   COLONNES_DE_LA_PIECE, COLONNES_DES_ENCAISSEMENTS, COLONNES_DES_FACTURES, COLONNES_DU_MOUVEMENT, COLONNES_DU_MOUVEMENT_PAR_COMPTE,
@@ -371,7 +372,11 @@ export default function ClientBanque() {
           texte: refusDuGeste(error, 'Ta pièce est déposée dans ton dossier, mais elle n’a pas été envoyée pour ce mouvement',
             'ta pièce est déposée dans ton dossier, et peut-être envoyée pour ce mouvement'),
         }
-        : { mouvementId: mouvement.id, erreur: false, texte: 'Ta pièce est déposée et envoyée : ton cabinet la voit à côté de ce mouvement.' })
+        : {
+          mouvementId: mouvement.id, erreur: false,
+          // Une photo HEIC convertie en JPEG avant l'envoi (lib/pieceADeposer.ts) : dit à la suite, son nom d'origine.
+          texte: `Ta pièce est déposée et envoyée : ton cabinet la voit à côté de ce mouvement.${depot.convertie === undefined ? '' : ` ${avisDeConversion([depot.convertie])}`}`,
+        })
       await relire(dossierId)
     } finally {
       ecritureEnCours.current = false

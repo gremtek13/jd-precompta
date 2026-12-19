@@ -4,7 +4,9 @@ import { chargerHashsExistants, importerFichierDossier } from '../../lib/importF
 import type { SousDossier } from '../../lib/types'
 import { messageErreur } from '../../lib/messageErreur'
 import { CONNEXION_COUPEE, estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
-import { bilanDesRefus, poids, refusDUnePiece, TAILLE_MAX_PIECE, type RefusDuDepot } from '../../lib/bornesStockage'
+import { bilanDesRefus, poids, TAILLE_MAX_PIECE, type RefusDuDepot } from '../../lib/bornesStockage'
+// Une photo HEIC se juge après sa conversion en JPEG, drapeau levé (lib/pieceADeposer.ts) ; baissé, le refus d'hier.
+import { refusDUnePieceADeposer } from '../../lib/pieceADeposer'
 import { hashFichier, pdfTropLourdPourEtreLu } from '../../lib/extraction'
 import { PDF_TROP_LOURD_AVANT_ENVOI } from '../../lib/lectureDesPieces'
 import { useFocusApresGeste, useFocusDeLaFenetre } from '../../lib/focusApresGeste'
@@ -80,7 +82,7 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
     setEnVerification((n) => n + choisis.length)
     try {
       for (const file of choisis) {
-        const refus = await refusDUnePiece(file)
+        const refus = await refusDUnePieceADeposer(file)
         if (refus) refuses.push(refus)
         else acceptes.push({ file, statut: 'attente' })
       }

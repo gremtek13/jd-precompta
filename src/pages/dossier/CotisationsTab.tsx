@@ -41,6 +41,8 @@ import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { useExercicesValides } from '../../context/ExercicesValidesContext'
 import { dateFigee } from '../../lib/validationExercice'
 import { preparerPiece } from '../../lib/bornesStockage'
+import { fichierADeposer } from '../../lib/pieceADeposer'
+import { avisDeConversion } from '../../lib/conversionHeicRegle'
 import { refusRenduParLaBase, retirerEtVerifier } from '../../lib/stockage'
 import { avecLeFichierLaisse, fichierLaisseAuCabinet } from '../../lib/orphelinDuDepot'
 import {
@@ -153,6 +155,8 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
   // COTISR-Q3 (A) : l'organisme de l'avis, demandé avant de créer — jamais préchoisi, remis à vide avec chaque avis lu.
   const [organismeDeLAvis, setOrganismeDeLAvis] = useState<OrganismeCotisation | ''>('')
   const [diagCotisation, setDiagCotisation] = useState<string[] | undefined>(undefined)
+  // L'avis d'appel photographié en HEIC, converti en JPEG avant l'envoi (drapeau `CONVERSION_HEIC_PREVUE`, lib/pieceADeposer.ts).
+  const [avisDuFichierConverti, setAvisDuFichierConverti] = useState<string | null>(null)
   const [creantEcheances, setCreantEcheances] = useState(false)
   const creationEnCours = useRef(false)
   // Celui du rattachement et du détachement d'un avis : relâché après la relecture, comme les autres gestes.
@@ -741,16 +745,20 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
   // mensualités (pas "un montant + une date"), proposées ci-dessous dès qu'elles arrivent, jamais
   // créées automatiquement sans confirmation.
   async function handleUpload(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file) return
+    const choisi = e.target.files?.[0]
+    if (!choisi) return
     if (depotEnCours.current) return
     depotEnCours.current = true
     setUploading(true)
     setError(null)
+    setAvisDuFichierConverti(null)
     setEcheancesProposees([])
     setOrganismeDeLAvis('')
     setDiagCotisation(undefined)
     try {
+      // Une photo HEIC se convertit en JPEG avant tout le reste (drapeau levé ; lib/pieceADeposer.ts) : le fichier qui suit est
+      // le JPEG ; baissé, ou pour tout autre fichier, le fichier choisi.
+      const { fichier: file, convertie } = await fichierADeposer(choisi)
       // Les bornes du seau des pièces (ligne 22.6) avant toute lecture et tout envoi : le refus se dit avec le poids et
       // la borne, et l'avis part RÉÉTIQUETÉ du type que le seau admet (lib/bornesStockage.ts).
       const pret = await preparerPiece(file)
@@ -805,6 +813,7 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
         throw new Error(avecLeFichierLaisse(messageErreur(insertError), fichierLaisseAuCabinet('incertain', 1)))
       }
       load()
+      if (convertie !== null) setAvisDuFichierConverti(avisDeConversion([convertie.nomOriginal]))
       const extraction = lecture.etat === 'lue' ? lecture.extraction : null
       setEcheancesProposees(extraction?.lecture_cotisation.echeances ?? [])
       setOrganismeDeLAvis('')
@@ -1247,6 +1256,7 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
               <input type="file" accept=".pdf,.jpg,.jpeg,.png" style={{ display: 'none' }} disabled={uploading} onChange={handleUpload} />
             </label>
             {analyseEnCours && <span className="badge badge-neutral">Analyse du document en cours…</span>}
+            {avisDuFichierConverti && <span className="muted">{avisDuFichierConverti}</span>}
           </div>
         </form>
         <p className="muted" style={{ marginTop: 10, marginBottom: 0 }}>

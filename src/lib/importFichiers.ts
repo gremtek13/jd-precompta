@@ -13,6 +13,8 @@ import { refusRenduParLaBase, retirerEtVerifier } from './stockage'
 import { DepotSansSaLigne, fichierLaisseAuCabinet } from './orphelinDuDepot'
 import { messageErreur } from './messageErreur'
 import { preparerPiece } from './bornesStockage'
+import { fichierADeposer } from './pieceADeposer'
+import { mentionDuFichierConverti } from './conversionHeicRegle'
 import { lireAuDepot } from './lectureAuDepot'
 import { REFUS_D_UN_BORDEREAU_LU } from './refusDesBordereaux'
 import { confianceDeLExtraction, dateDeduite, DATE_DEDUITE_A_VERIFIER } from './dateDeduite'
@@ -88,14 +90,33 @@ export interface ResultatImportFichier {
 // appels successifs du même lot pour repérer aussi un doublon entre deux fichiers identiques déposés
 // ensemble. onProgress est appelé juste avant chaque étape lente (upload, puis extraction), pour
 // afficher une progression sans que l'appelant ait à deviner le déroulé interne.
-export async function importerFichierDossier(params: {
+interface ParametresDeLImport {
   dossierId: string
   file: File
   sousDossierId: string | null
   hashsConnus: Set<string>
   userId: string
   onProgress?: (phase: 'upload' | 'extraction') => void
-}): Promise<ResultatImportFichier> {
+}
+
+// UNE PHOTO HEIC SE CONVERTIT EN JPEG AVANT L'IMPORT (drapeau `CONVERSION_HEIC_PREVUE`, lib/pieceADeposer.ts) : les bornes,
+// l'empreinte, la lecture, le nom et le fichier au stockage sont ceux du JPEG, et le message du fichier le dit. L'empreinte de
+// l'original se retient aussi dans le lot (après une écriture réussie, comme celle du JPEG) : une seconde copie de la même photo
+// s'y heurte, même si son JPEG différait. Baissé, ou pour tout autre fichier, l'import d'hier, sur le fichier reçu.
+export async function importerFichierDossier(params: ParametresDeLImport): Promise<ResultatImportFichier> {
+  const { fichier, convertie } = await fichierADeposer(params.file)
+  if (convertie === null) return importerLeFichier({ ...params, file: fichier })
+  const empreinteDeLOriginal = await hashFichier(convertie.original).catch(() => null)
+  if (empreinteDeLOriginal !== null && params.hashsConnus.has(empreinteDeLOriginal)) {
+    return { statut: 'doublon', message: 'Déjà présent dans ce dossier — ignoré' }
+  }
+  const issue = await importerLeFichier({ ...params, file: fichier })
+  if (issue.statut !== 'ok') return issue
+  if (empreinteDeLOriginal !== null) params.hashsConnus.add(empreinteDeLOriginal)
+  return { ...issue, message: `${issue.message ?? 'Importé'} — ${mentionDuFichierConverti(convertie.nomOriginal)}` }
+}
+
+async function importerLeFichier(params: ParametresDeLImport): Promise<ResultatImportFichier> {
   const { dossierId, file, sousDossierId, hashsConnus, userId, onProgress } = params
 
   // Les fenêtres écartent déjà ce que le seau refuserait, au choix des fichiers ; jugé ici aussi, avant tout envoi, pour

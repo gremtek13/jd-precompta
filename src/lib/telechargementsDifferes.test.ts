@@ -28,6 +28,9 @@ const EXCEPTIONS: Record<string, { raison: string; nombre: number }> = {
   'src/pages/dossier/FactureApercu.tsx': {
     raison: 'le logo vérifié d’une facture affichée, libéré quand l’aperçu part', nombre: 1,
   },
+  'src/lib/conversionHeic.ts': {
+    raison: 'la photo HEIC décodée par un élément <img>, son adresse libérée avec l’image décodée (aucun téléchargement)', nombre: 1,
+  },
   'src/lib/branding.ts': {
     raison: 'le manifeste de l’application installée, remplacé par celui du cabinet suivant (une adresse vivante, pas un fichier)',
     nombre: 2,

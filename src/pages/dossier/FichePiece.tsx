@@ -50,6 +50,8 @@ import { passageJugeParG3, refusDeLaValidationDUneVente, type PieceMarquable } f
 import { pieceAJour, type LectureDeCeQueLaPieceEst, type MarquesDeLaPiece } from '../../lib/marquesDeLaPiece'
 import { lireCeQueLaPieceEst, relireLesMarquesDeLaPiece } from '../../lib/marquesDeLaPieceLecture'
 import { preparerPiece, refusDUnePiece } from '../../lib/bornesStockage'
+import { fichierADeposer } from '../../lib/pieceADeposer'
+import { avisDeConversion } from '../../lib/conversionHeicRegle'
 import { confianceDeLExtraction, dateDeduite as estDateDeduite } from '../../lib/dateDeduite'
 import ReglementParLaCaisse, { type CaisseDeLaPiece } from './ReglementParLaCaisse'
 import AchatDeLaPiece from './AchatDeLaPiece'
@@ -201,6 +203,9 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
   const fichierLuSansBordereau = useRef<File | null>(null)
   const champDuFichier = useRef<HTMLInputElement>(null)
   const [refusFichier, setRefusFichier] = useState<string | null>(null)
+  // La photo HEIC choisie, convertie en JPEG dès le choix (drapeau `CONVERSION_HEIC_PREVUE`, lib/pieceADeposer.ts) : le fichier
+  // retenu est le JPEG — l'aperçu, « Extraire », l'empreinte, le nom et l'envoi le lisent —, et une ligne sous le champ le dit.
+  const [avisDuFichierConverti, setAvisDuFichierConverti] = useState<string | null>(null)
   const [datePiece, setDatePiece] = useState(piece?.date_piece ?? '')
   const [tiers, setTiers] = useState(piece?.tiers ?? '')
   const [typePiece, setTypePiece] = useState<TypePiece>(piece?.type_piece ?? 'achat')
@@ -470,6 +475,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
     choixDuFichier.current = null
     setFile(null)
     if (champDuFichier.current) champDuFichier.current.value = ''
+    setAvisDuFichierConverti(null)
     setRefusFichier(`Ce fichier n’est pas pris : ${REFUS_D_UN_BORDEREAU_LU}.`)
   }
 
@@ -637,17 +643,29 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
     setConfiance(null)
     setExtractionError(null)
     setRefusFichier(null)
+    setAvisDuFichierConverti(null)
     if (!choisi) return
+    // Le fichier retenu : le choisi, ou le JPEG d'une photo HEIC convertie (drapeau levé ; baissé, toujours le choisi).
+    let retenu = choisi
     let refus
     try {
-      refus = await refusDUnePiece(choisi)
+      const entree = await fichierADeposer(choisi)
+      if (choixDuFichier.current !== choisi) return
+      if (entree.convertie !== null) {
+        retenu = entree.fichier
+        choixDuFichier.current = retenu
+        setFile(retenu)
+        setAvisDuFichierConverti(avisDeConversion([entree.convertie.nomOriginal]))
+      }
+      refus = await refusDUnePiece(retenu)
     } catch (e) {
       console.warn('[FichePiece] le fichier choisi n’a pas pu être lu ; l’enregistrement le rejugera :', messageErreur(e, 'illisible'))
       return
     }
-    if (!refus || choixDuFichier.current !== choisi) return
+    if (!refus || choixDuFichier.current !== retenu) return
     choixDuFichier.current = null
     setFile(null)
+    setAvisDuFichierConverti(null)
     champ.value = ''
     setRefusFichier(`Ce fichier n’est pas pris : ${refus.message}.`)
   }
@@ -1190,6 +1208,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
                 <input ref={champDuFichier} id="file" type="file" accept=".pdf,.jpg,.jpeg,.png" disabled={fige || remplacementRefuse !== null} onChange={(e) => { void choisirFichier(e.target) }} />
                 {piece && !file && <span className="muted nom-fichier">Actuel : {piece.nom_fichier}</span>}
                 {refusFichier && <span className="error-text">{refusFichier}</span>}
+                {avisDuFichierConverti && file && <span className="muted">{avisDuFichierConverti}</span>}
               </div>
 
               <div className="field" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>

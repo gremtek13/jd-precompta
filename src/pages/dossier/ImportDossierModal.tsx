@@ -3,7 +3,9 @@ import { supabase } from '../../lib/supabase'
 import { chargerHashsExistants, importerFichierDossier } from '../../lib/importFichiers'
 import type { SousDossier } from '../../lib/types'
 import { messageErreur } from '../../lib/messageErreur'
-import { bilanDesRefus, poids, refusDUnePiece, TAILLE_MAX_PIECE, type RefusDuDepot } from '../../lib/bornesStockage'
+import { bilanDesRefus, poids, TAILLE_MAX_PIECE, type RefusDuDepot } from '../../lib/bornesStockage'
+// Une photo HEIC se juge après sa conversion en JPEG, drapeau levé (lib/pieceADeposer.ts) ; baissé, le refus d'hier.
+import { refusDUnePieceADeposer } from '../../lib/pieceADeposer'
 import { hashFichier, pdfTropLourdPourEtreLu } from '../../lib/extraction'
 import { PDF_TROP_LOURD_AVANT_ENVOI } from '../../lib/lectureDesPieces'
 import { useFocusApresGeste, useFocusDeLaFenetre } from '../../lib/focusApresGeste'
@@ -95,7 +97,7 @@ export default function ImportDossierModal({ dossierId, sousDossiers, onClose, o
     const rejetes: RefusDuDepot[] = []
     for (const file of liste) {
       const relatif = (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name
-      const refus = await refusDUnePiece(file)
+      const refus = await refusDUnePieceADeposer(file)
       if (refus) {
         rejetes.push(refus)
         continue
