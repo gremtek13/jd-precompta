@@ -203,8 +203,11 @@ describe('ClientHome — les pièces et les appels de l’année qui commence at
     expect(screen.getByText('Relevés bancaires 2027')).toBeTruthy()
     expect(screen.queryAllByText('Appels de cotisation 2027')).toHaveLength(0)
     expect(screen.queryAllByText('Factures et documents 2027')).toHaveLength(0)
-    // Les trois points de 2026 en attente et le relevé de 2027, sans mois attendu : un sur quatre, jamais les points de 2027 à 0.
-    expect(screen.getByRole('img', { name: '1 sur 4 points à jour' })).toBeTruthy()
+    // Les trois points de 2026 en attente ; le relevé de 2027, sans mois attendu, ne compte pas (JANV-Q6) : zéro sur trois, l'anneau
+    // de l'exercice précédent gardé, jamais « 1 sur 4 ».
+    expect(screen.getByRole('img', { name: '0 sur 3 points à jour' })).toBeTruthy()
+    expect(screen.getByLabelText('Rien d’attendu encore')).toBeTruthy()
+    expect(screen.queryAllByText('Rien à envoyer encore pour 2027')).toHaveLength(0)
     // La tuile des cotisations ne dit pas « aucun appel reçu » en alerte : rien n'est encore attendu, comme pour les relevés.
     expect(screen.queryAllByText('aucun appel reçu')).toHaveLength(0)
     expect(screen.getAllByText('rien à envoyer encore')).toHaveLength(2)
@@ -218,7 +221,11 @@ describe('ClientHome — les pièces et les appels de l’année qui commence at
     expect(await screen.findByText('Relevés bancaires 2027')).toBeTruthy()
     expect(screen.queryAllByText('Appels de cotisation 2027')).toHaveLength(0)
     expect(screen.queryAllByText('Factures et documents 2027')).toHaveLength(0)
-    expect(screen.getByRole('img', { name: '1 sur 1 point à jour' })).toBeTruthy()
+    // JANV-Q6 : plus d'anneau « 1 sur 1 » d'une année qui n'attend rien, la phrase à sa place ; le relevé ni reçu ni en attente.
+    expect(screen.getByText('Rien à envoyer encore pour 2027')).toBeTruthy()
+    expect(screen.queryAllByRole('img', { name: /sur .* à jour/ })).toHaveLength(0)
+    expect(screen.getByLabelText('Rien d’attendu encore')).toBeTruthy()
+    expect(screen.queryAllByLabelText('Reçu')).toHaveLength(0)
   })
 
   it('le 1er février 2027 (0 h 30 à Paris) : les deux points de 2027 se réclament, et comptent', async () => {
@@ -231,6 +238,7 @@ describe('ClientHome — les pièces et les appels de l’année qui commence at
     expect(screen.getByText('Mois manquants : janvier')).toBeTruthy()
     expect(screen.getByRole('img', { name: '0 sur 3 points à jour' })).toBeTruthy()
     expect(screen.getByText('aucun appel reçu')).toBeTruthy()
+    expect(screen.queryAllByText('Rien à envoyer encore pour 2027')).toHaveLength(0)
   })
 })
 
