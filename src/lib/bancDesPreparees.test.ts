@@ -78,7 +78,8 @@ describe('le tableau du banc des migrations préparées', () => {
     // 19/12/2026), entrée dans la chaîne avant C7 : onze et e7a. Puis 59 préparée (VALID-COTIS-Q1, `cotisations_a_la_validation`,
     // le même jour), entrée dans la chaîne avant C7 : douze et e7a. Puis 58 rangée (328, par l'outil, le même jour), retirée du
     // tableau et de la chaîne : restent les onze de la chaîne et e7a. Puis 60 (KM2027-Q1, `bareme_du_dernier_millesime_publie`)
-    // et 61 (MOUV-DATE-Q1, `mouvement_ecrit_garde_sa_date`) préparées le même jour, avant C7 : treize et e7a.
+    // et 61 (MOUV-DATE-Q1, `mouvement_ecrit_garde_sa_date`) préparées le même jour, avant C7 : treize et e7a. Puis 59 rangée (329,
+    // par l'outil, le même jour), retirée du tableau et de la chaîne : restent les douze de la chaîne et e7a.
     expect(fichiersPrepares.length).toBeGreaterThanOrEqual(11)
     const nommes = tableau.preparees.map((p) => p.fichier).sort()
     expect(nommes).toEqual(fichiersPrepares)

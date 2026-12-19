@@ -97,11 +97,12 @@ const SORTIES = ['sorties-a-ecrire'] as const
 // SORTIE-MSG (A) et SORTIE-REPORTEE-Q1 (A), la n° 50 (`remede_de_la_sortie_reportee`, 319) : le remède de la sortie reportée,
 // adouci. Rangée dans l'export le 14/12/2026, sa phrase a remplacé celle d'hier d'elle-même ; le retour, son fichier hors de
 // l'export, rendrait celle d'hier (src/lib/remedeDeLaSortieReportee.test.ts la confronte).
-// VALID-COTIS-Q1 (posée au cabinet le 19/12/2026, pas tranchée) : la préparée n° 59 (`cotisations_a_la_validation`) pose sur
-// `exercices_valides` le filet différé des cotisations, dont chaque refus est dit, aux mots de l'écran, par les deux préalables
-// des cotisations — qui jugent comme lui sous `COTISATIONS_A_LA_VALIDATION_PREVUES` levé (lib/cotisationRapprochee.ts : les
-// lignes propres au mouvement, au centime exact). Préparée, elle se confronte à son texte (le dernier `describe`, qui simule
-// aussi son rangement) ; rangée dans l'export, elle rejoint les cartes ci-dessous d'elle-même.
+// VALID-COTIS-Q1 (posée au cabinet le 19/12/2026) : la n° 59 (`cotisations_a_la_validation`, en production depuis le 19/12/2026,
+// 329, par l'outil, VALIDCOTIS-migration (A)) pose sur `exercices_valides` le filet différé des cotisations, dont chaque refus est
+// dit, aux mots de l'écran, par les deux préalables des cotisations — qui jugent comme lui sous `COTISATIONS_A_LA_VALIDATION_PREVUES`
+// levé (lib/cotisationRapprochee.ts : les lignes propres au mouvement, au centime exact). Préparée, elle se confrontait à son texte
+// (le dernier `describe`, qui simulait aussi son rangement) ; rangée dans l'export le même jour, elle a rejoint les cartes
+// ci-dessous d'elle-même, et le dernier `describe` la lit dans l'export.
 const FILET_DES_COTISATIONS_EN_BASE = migrationRangee('cotisations_a_la_validation')
 const REFUS_DU_FILET_DES_COTISATIONS: Readonly<Record<string, Sort>> = {
   "Le rapprochement de l'échéance de cotisation du % et du mouvement du % (% €) ne peut pas s'écrire — % : l'annuler dans l'onglet Banque, ou corriger l'échéance, avant la validation de l'exercice %.": { prealables: ['cotisations-rapprochement-refuse'] },
@@ -552,9 +553,10 @@ describe('la sortie d’une immobilisation devant la validation (les préparées
   })
 })
 
-// VALID-COTIS-Q1 : la préparée n° 59, confrontée d'avance — ses refus à son texte, et son rangement simulé (l'export, plus
-// elle) contre les cartes qui l'attendent.
-describe('le filet des cotisations devant la validation (la préparée n° 59), rangé d’avance', () => {
+// VALID-COTIS-Q1 : la n° 59, confrontée d'avance quand elle était préparée — ses refus à son texte, et son rangement simulé
+// (l'export, plus elle) contre les cartes qui l'attendaient ; rangée dans l'export (329), l'export seul la porte, et le filtre des
+// préparées ne rend plus rien.
+describe('le filet des cotisations devant la validation (la n° 59), rangé dans l’export', () => {
   const simulee = [...fichiersDuSchema(), ...fichiersPrepares().filter((f) => /_cotisations_a_la_validation\.sql$/.test(f.chemin))]
   const definitions = definitionsSql('garder_cotisations_a_la_validation', simulee)
 
