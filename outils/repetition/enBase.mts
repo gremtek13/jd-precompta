@@ -872,7 +872,24 @@ function faitsDuContreCalcul(lu: Lu, an = ANNEE) {
     // classement donné au contre-calcul (BOI-BNC-BASE-40-10, § 100 : les amendes pénales ne se déduisent pas).
     lignesDesComptes: { ...horsDesLibres, '606100': 'BA', '613200': 'BF', '616100': 'BH', '616800': 'BH', '625110': 'BJ', '627000': 'BN', '628000': 'BM', '628100': 'BY', '646000': 'BK', '661100': 'BN', '671200': 'hors', '681100': 'CH', '706000': 'AA' },
     bareme: { option: true, compte: '625110', vehicules: lu.vehicules.filter((v) => v.annee === an && v.bareme === 'bnc').map((v) => ({ designation: v.modele ?? undefined, type: v.type, puissance: v.puissance_fiscale, km: v.km_professionnel, electrique: v.motorisation === 'electrique' })) },
-    immobilisations: lu.immobilisations.map((b) => ({ designation: b.libelle, valeur: b.valeur, miseEnService: b.date_mise_en_service ?? b.date_acquisition, duree: b.duree_annees })),
+    // Le registre, et la sortie de chaque bien sorti telle que la base la garde (sorties_d_immobilisations) : la date, le prix, la
+    // quote-part, l'exonération retenue (SORTIE2-Q1 (B)), la part déduite d'un cumul repris ; le véhicule plafonné et les années
+    // sous le barème passent tels quels, l'outil les dit hors de son champ.
+    immobilisations: lu.immobilisations.map((b) => {
+      const s = lu.sorties.find((x) => x.immobilisation_id === b.id)
+      return {
+        designation: b.libelle, valeur: b.valeur, miseEnService: b.date_mise_en_service ?? b.date_acquisition, duree: b.duree_annees, acquisition: b.date_acquisition,
+        ...(b.cumul_repris != null && b.cumul_repris_au != null ? { cumulRepris: { montant: b.cumul_repris, au: b.cumul_repris_au } } : {}),
+        ...(s ? { sortie: {
+          date: s.date_sortie, prix: s.prix, nature: s.nature === 'mise_au_rebut' ? 'rebut' as const : s.nature,
+          quotePart: { numerateur: s.quote_part_numerateur, denominateur: s.quote_part_denominateur },
+          ...(s.exoneration_numerateur !== null && s.exoneration_denominateur !== null ? { exoneration: { numerateur: s.exoneration_numerateur, denominateur: s.exoneration_denominateur } } : {}),
+          ...(s.deduits_du_cumul_repris !== null ? { deduitsDuCumulRepris: s.deduits_du_cumul_repris } : {}),
+          ...(s.base_deductible !== null ? { baseDeductible: s.base_deductible } : {}),
+          ...(s.annees_sous_bareme.length > 0 ? { anneesSousBareme: s.annees_sous_bareme } : {}),
+        } } : {}),
+      }
+    }),
   }
 }
 if (SORTIES) {

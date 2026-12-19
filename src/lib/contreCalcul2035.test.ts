@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { composerLeFecFictif } from '../test/fecFictif'
 import { composer, tirerLAnnee, type AnneeTiree } from '../test/repetitionTiree'
+import type { SortieEnBase } from './sortieDImmobilisationEnBase'
+import { deuxAnsApres as deuxAnsApresDeLApplication, dotationDeLExerciceAvecSortie, sortieAJugerDeLaLigne, sortieDUnBien } from './sortieDImmobilisation'
 import { anneeDe2025 } from '../../outils/demonstration/annees.mts'
 import {
   ANNEE, COTISATIONS, CATEGORIES, D, FACTURES, IMMOBILISATIONS, MOUVEMENTS, OPERATIONS_DE_CAISSE, PIECES, VEHICULES, encaissementsEtParts,
@@ -8,7 +10,8 @@ import {
 } from '../test/repetitionDUneAnnee'
 import { modeleDeTest } from '../test/modeles'
 import {
-  aLEuro, codeDeLaNatOp, confronter, contreCalculer2035, dotationDeLExercice, indemniteKilometrique, type FaitsHorsDuFec, type CodeDeLigne,
+  aLEuro, codeDeLaNatOp, confronter, contreCalculer2035, deuxAnsApres, dotationDeLExercice, indemniteKilometrique, resultatDeLaSortie,
+  type BienDuRegistre, type FaitsHorsDuFec, type CodeDeLigne,
 } from '../../outils/fec/contreCalcul2035.mjs'
 import { arrondirPourFormulaire, valeursDesCases } from './cases2035'
 import { calculerDeclaration2035 } from './declaration2035'
@@ -60,9 +63,18 @@ const LIGNES_DES_COMPTES: Record<string, CodeDeLigne> = {
 const vehiculesAuBareme = (vs: readonly VehiculeDossier[], annee: number) => vs.filter((v) => v.annee === annee && v.bareme === 'bnc').map((v) => ({
   designation: v.modele ?? undefined, type: v.type, puissance: v.puissance_fiscale, km: v.km_professionnel, electrique: v.motorisation === 'electrique',
 }))
-const registre = (biens: readonly Immobilisation[]) => biens.map((b) => ({
-  designation: b.libelle, valeur: b.valeur, miseEnService: b.date_mise_en_service ?? b.date_acquisition, duree: b.duree_annees,
-}))
+/** Le registre, et la sortie de chaque bien sorti, telle que la base la garde : les faits que outils/repetition/enBase.mts lit. */
+const registre = (biens: readonly Immobilisation[], sorties: readonly SortieEnBase[] = []): BienDuRegistre[] => biens.map((b) => {
+  const s = sorties.find((x) => x.immobilisation_id === b.id)
+  return {
+    designation: b.libelle, valeur: b.valeur, miseEnService: b.date_mise_en_service ?? b.date_acquisition, duree: b.duree_annees,
+    acquisition: b.date_acquisition,
+    ...(s ? { sortie: {
+      date: s.date_sortie, prix: s.prix, quotePart: { numerateur: s.quote_part_numerateur, denominateur: s.quote_part_denominateur },
+      ...(s.exoneration_numerateur !== null && s.exoneration_denominateur !== null ? { exoneration: { numerateur: s.exoneration_numerateur, denominateur: s.exoneration_denominateur } } : {}),
+    } } : {}),
+  }
+})
 
 // ── L'année fictive de l'épreuve du fichier ─────────────────────────────────────────────────────────────────────────────
 // La 2035 de l'application, par la chaîne de l'onglet Clôture sur les mêmes données que le FEC fictif (la façon de
@@ -112,7 +124,7 @@ const FAITS_DE_L_ANNEE_FICTIVE: FaitsHorsDuFec = {
 
 // ── L'année tirée et la démonstration ───────────────────────────────────────────────────────────────────────────────────
 /** Les faits d'une année tirée : la CSG-CRDS des échéances PAYÉES dans l'année (le relevé, ou le compte personnel). */
-function faitsDeLAnneeTiree(a: AnneeTiree, annee: number): FaitsHorsDuFec {
+function faitsDeLAnneeTiree(a: AnneeTiree, annee: number, sorties: readonly SortieEnBase[] = []): FaitsHorsDuFec {
   const payeeLe = new Map<string, string>()
   for (const m of a.mouvements) if (m.classement.type === 'cotisation') payeeLe.set(m.classement.cotisationId, m.date)
   const csg = a.cotisations.filter((k) => {
@@ -122,12 +134,12 @@ function faitsDeLAnneeTiree(a: AnneeTiree, annee: number): FaitsHorsDuFec {
   return {
     exercice: annee, csgCrdsPayee: csg / 100, lignesDesComptes: LIGNES_DES_COMPTES,
     bareme: { option: true, compte: '625110', vehicules: vehiculesAuBareme(a.vehicules, annee) },
-    immobilisations: registre(a.immobilisations),
+    immobilisations: registre(a.immobilisations, sorties),
   }
 }
-function jeuTire(a: AnneeTiree) {
-  const k = composer(a)
-  return { fec: k.fec, faits: faitsDeLAnneeTiree(a, 2025), cases: objet(k.cases), arrondies: objet(arrondirPourFormulaire(k.cases, 2025)) }
+function jeuTire(a: AnneeTiree, sorties?: readonly SortieEnBase[]) {
+  const k = composer(a, sorties ? { sorties } : {})
+  return { fec: k.fec, faits: faitsDeLAnneeTiree(a, 2025, sorties), cases: objet(k.cases), arrondies: objet(arrondirPourFormulaire(k.cases, 2025)) }
 }
 
 interface Jeu { nom: string; fec: string; faits: FaitsHorsDuFec; cases: Record<string, number>; arrondies: Record<string, number> }
@@ -313,5 +325,149 @@ describe('les règles du contre-calcul confrontées une à une aux moteurs de l�
       }
     }
     expect(vus).toBeGreaterThan(1000)
+  })
+})
+
+// ── LA SORTIE D'UN BIEN DU REGISTRE (lot du 19/12/2026) ─────────────────────────────────────────────────────────────────────
+// Le constat de la répétition en base (outils/repetition/enBase.mts, 12e) : sur 2026, deux anomalies et dix écarts, tous dus à la
+// sortie d'un bien, que le contre-calcul ne connaissait pas. Ici, la sortie plantée dans l'année tirée (graines 1 et 2) : l'écriture
+// de la sortie au FEC (lib/etatDeLaSortieEcrite.ts, comme l'écran l'écrit), la 2035 de l'application sur les sorties lues, et le
+// contre-calcul sur les faits que la base garde — la date, le prix, la quote-part, l'exonération retenue.
+const sortie = (bien: Immobilisation, n: number, o: { date: string; prix: number; nature?: SortieEnBase['nature']; qp?: [number, number]; exo?: [number, number] }): SortieEnBase => ({
+  id: `00000000-0000-4000-8063-${String(n).padStart(12, '0')}`, dossier_id: bien.dossier_id, immobilisation_id: bien.id, nature: o.nature ?? 'cession',
+  date_sortie: o.date, prix: o.prix, quote_part_numerateur: o.qp?.[0] ?? 1, quote_part_denominateur: o.qp?.[1] ?? 1, base_deductible: null,
+  annees_sous_bareme: [], deduits_du_cumul_repris: null, exoneration_numerateur: o.exo?.[0] ?? null, exoneration_denominateur: o.exo?.[1] ?? null,
+  modifiee_le: '2026-01-10T10:00:00Z',
+})
+/** Les scénarios sur l'année d'une graine : l'appareil acquis le 1er avril de l'année (moins de deux ans), la table reprise acquise
+ *  trois ans plus tôt (plus de deux ans). Ce que chacun doit remplir, pour qu'un scénario vide ne prouve rien. */
+function scenarios(a: AnneeTiree) {
+  const [appareil, table] = a.immobilisations
+  const appareilCede = (exo?: [number, number]) => sortie(appareil, 1, { date: '2025-10-15', prix: appareil.valeur, exo })
+  const tableCedee = (o: { qp?: [number, number]; exo?: [number, number] } = {}) => sortie(table, 2, { date: '2025-09-30', prix: Math.round((table.valeur + 300) * 100) / 100, ...o })
+  return [
+    { nom: 'à court terme seule (moins de deux ans)', sorties: [appareilCede()], remplit: ['CB'], longTerme: false },
+    { nom: 'mixte, court et long terme (plus de deux ans)', sorties: [tableCedee()], remplit: ['CB'], longTerme: true },
+    { nom: 'mixte, un bien aux deux tiers professionnel', sorties: [tableCedee({ qp: [2, 3] })], remplit: ['CB'], longTerme: true },
+    { nom: 'exonérée au tiers (art. 151 septies), deux plus-values compensées', sorties: [appareilCede([1, 3]), tableCedee({ exo: [1, 3] })], remplit: ['CB', 'CL', 'CQ', 'DE'], longTerme: true },
+    { nom: 'une moins-value (mise au rebut)', sorties: [sortie(appareil, 3, { date: '2025-08-31', prix: 0, nature: 'mise_au_rebut' })], remplit: ['CK'], longTerme: false },
+    { nom: 'une moins-value et un retrait compensés', sorties: [sortie(appareil, 3, { date: '2025-08-31', prix: 0, nature: 'mise_au_rebut' }),
+      sortie(table, 4, { date: '2025-12-01', prix: Math.round(table.valeur * 40) / 100, nature: 'retrait' })], remplit: [], longTerme: null },
+    { nom: 'une moins-value et une plus-value compensées, exonérées à moitié', sorties: [sortie(appareil, 3, { date: '2025-08-31', prix: Math.round(appareil.valeur * 90) / 100, exo: [1, 2] }),
+      sortie(table, 2, { date: '2025-09-30', prix: Math.round((table.valeur + appareil.valeur) * 100) / 100, exo: [1, 2] })], remplit: ['CB', 'CQ', 'DE'], longTerme: true },
+  ]
+}
+
+describe('le contre-calcul et la sortie d’un bien du registre', () => {
+  it('concorde, case par case, avec l’application, sur sept scénarios de sortie et deux graines', () => {
+    let vus = 0
+    for (const g of [1, 2]) {
+      const a = tirerLAnnee(g)
+      for (const sc of scenarios(a)) {
+        const j = jeuTire(a, sc.sorties)
+        const r = contreCalculer2035(enOctets(j.fec), j.faits)
+        const jeu = `graine ${g}, ${sc.nom}`
+        expect({ jeu, anomalies: r.anomalies }).toEqual({ jeu, anomalies: [] })
+        expect({ jeu, ecarts: confronter(r, j.cases, j.arrondies) }).toEqual({ jeu, ecarts: [] })
+        for (const k of sc.remplit) expect({ jeu, k, v: r.cents[k] > 0 }).toEqual({ jeu, k, v: true })
+        if (sc.sorties.length > 1 && sc.sorties[0].prix < a.immobilisations[0].valeur) {
+          // La compensation éprouvée : une moins-value et une plus-value à court terme dans le même exercice.
+          expect({ jeu, signes: r.plusEtMoinsValues.sorties.map((x) => Math.sign(x.courtTerme)).sort() }).toEqual({ jeu, signes: [-1, 1] })
+        }
+        if (sc.longTerme !== null) expect({ jeu, longTerme: r.plusEtMoinsValues.longTerme > 0 }).toEqual({ jeu, longTerme: sc.longTerme })
+        expect({ jeu, sorties: r.plusEtMoinsValues.sorties.length }).toEqual({ jeu, sorties: sc.sorties.length })
+        vus++
+      }
+    }
+    expect(vus).toBe(14)
+  })
+
+  it('voit ce qu’on plante : une valeur cédée fausse au FEC, deux exonérations différentes, un véhicule plafonné', () => {
+    const a = tirerLAnnee(1)
+    const [appareil, table] = a.immobilisations
+    const sorties = [sortie(appareil, 1, { date: '2025-10-15', prix: appareil.valeur, exo: [1, 3] }), sortie(table, 2, { date: '2025-09-30', prix: table.valeur, exo: [1, 3] })]
+    const j = jeuTire(a, sorties)
+    expect(contreCalculer2035(enOctets(j.fec), j.faits).anomalies).toEqual([])
+    const autre = { ...j.faits, immobilisations: j.faits.immobilisations!.map((b, i) => (i === 1 ? { ...b, sortie: { ...b.sortie!, exoneration: { numerateur: 1, denominateur: 2 } } } : b)) }
+    expect(contreCalculer2035(enOctets(j.fec), autre).anomalies.some((x) => x.includes('ne retiennent pas la même exonération'))).toBe(true)
+    // La date de la sortie de l'appareil déplacée d'un jour : la dotation à la veille et la valeur cédée ne sont plus celles du FEC.
+    const decale = { ...j.faits, immobilisations: j.faits.immobilisations!.map((b, i) => (i === 0 ? { ...b, sortie: { ...b.sortie!, date: '2025-10-16' } } : b)) }
+    const r = contreCalculer2035(enOctets(j.fec), decale).anomalies
+    expect(r.some((x) => x.startsWith('les dotations du FEC'))).toBe(true)
+    expect(r.some((x) => x.includes('valeurs comptables cédées (657)'))).toBe(true)
+    const plafonne = { ...j.faits, immobilisations: j.faits.immobilisations!.map((b, i) => (i === 0 ? { ...b, sortie: { ...b.sortie!, baseDeductible: 1000 } } : b)) }
+    expect(contreCalculer2035(enOctets(j.fec), plafonne).anomalies.some((x) => x.includes('véhicule plafonné'))).toBe(true)
+  })
+
+  it('la répétition en base, 2026 : l’appareil cédé 500 € le 30 juin, une moins-value à court terme en CK, la dotation à la veille', () => {
+    const bien: BienDuRegistre = { valeur: 3000, miseEnService: '2025-04-01', acquisition: '2025-04-01', duree: 5, sortie: { date: '2026-06-30', prix: 500 } }
+    const r = resultatDeLaSortie(bien)
+    if ('refus' in r) throw new Error(r.refus)
+    expect(r.pratiques).toBe(dotationDeLExercice(bien, 2025) + dotationDeLExercice(bien, 2026))
+    expect(r.courtTerme).toBe(r.resultat)
+    expect(r.longTerme).toBe(0)
+  })
+})
+
+describe('les règles de la sortie confrontées une à une au module de l’application', () => {
+  it('les deux ans de date à date, et le 29 février', () => {
+    for (const d of ['2023-02-28', '2024-02-29', '2024-03-01', '2025-12-31', '2026-01-01', '2026-06-15']) expect(deuxAnsApres(d)).toBe(deuxAnsApresDeLApplication(d))
+    expect(deuxAnsApres('2024-02-29')).toBe('2026-03-01')
+  })
+
+  // La dotation arrêtée à la veille de la sortie, de jour en jour sur deux années : les fins de mois (le 31, le 28 et le 29 février)
+  // sont celles où deux lectures de la « veille » à 360 jours peuvent différer.
+  it('la dotation de l’année de la sortie, arrêtée à la veille, jour par jour', () => {
+    const divergences: string[] = []
+    let vus = 0
+    for (const [valeur, service, duree] of [[3600, '2023-03-15', 5], [1234.57, '2024-01-31', 3], [999.99, '2025-04-01', 7]] as const) {
+      for (let t = Date.UTC(2025, 0, 1); t <= Date.UTC(2026, 11, 31); t += 86_400_000) {
+        const date = new Date(t).toISOString().slice(0, 10)
+        const nous = { valeur, miseEnService: service, duree, sortie: { date, prix: 0 } }
+        const app = { valeur, duree_annees: duree, date_acquisition: service, date_mise_en_service: service, cumul_repris: null, cumul_repris_au: null }
+        for (const annee of [2025, 2026]) {
+          vus++
+          const n = dotationDeLExercice(nous, annee), x = Math.round(dotationDeLExerciceAvecSortie(app, annee, date) * 100)
+          if (n !== x) divergences.push(`${service} → ${date} (${annee}) : contre-calcul ${n}, application ${x}`)
+        }
+      }
+    }
+    expect(vus).toBeGreaterThan(2000)
+    expect(divergences).toEqual([])
+  })
+
+  it('le résultat, le court et le long terme : le même que le module de l’application, de prix en prix et de date en date', () => {
+    const divergences: string[] = []
+    let vus = 0, refus = 0
+    // Le dernier bien porte un cumul repris (EXP58-Q5) : entier, il compte comme déduit ; mixte, sans la part dite, une plus-value à
+    // partager ne se juge pas — des deux côtés.
+    const cas = [[3600, '2022-03-15', 5, null], [5000, '2024-02-29', 4, null], [999.99, '2025-04-01', 7, null], [4352.14, '2020-05-10', 7, 1501.33]] as const
+    for (const [valeur, service, duree, repris] of cas) {
+      for (const date of ['2025-03-01', '2025-06-30', '2025-07-31', '2026-02-28', '2026-03-01', '2026-03-15', '2026-12-31']) {
+        if (date <= service) continue
+        for (const prix of [0, 100, valeur / 2, valeur, valeur + 1234.56]) {
+          for (const qp of [[1, 1], [2, 3]] as const) {
+            vus++
+            const nous = resultatDeLaSortie({ valeur, miseEnService: service, acquisition: service, duree, sortie: { date, prix, quotePart: { numerateur: qp[0], denominateur: qp[1] } },
+              ...(repris === null ? {} : { cumulRepris: { montant: repris, au: '2024-12-31' } }) })
+            const bien = { id: 'b', dossier_id: 'd', piece_id: null, nature_id: 'n', libelle: 'b', valeur, date_acquisition: service, date_mise_en_service: service, duree_annees: duree, created_at: '',
+              cumul_repris: repris, cumul_repris_au: repris === null ? null : '2024-12-31' }
+            const j = sortieDUnBien(sortieAJugerDeLaLigne(bien, sortie(bien, 9, { date, prix, qp: [qp[0], qp[1]] })))
+            if ('refus' in nous || j.sortie === null) {
+              if (!('refus' in nous) || j.sortie !== null) divergences.push(`${service} → ${date}, ${prix} : refus d’un seul côté (${'refus' in nous ? nous.refus : j.refus})`)
+              else refus++
+              continue
+            }
+            const app = j.sortie
+            const x = { resultat: app.resultat, courtTerme: app.courtTerme, longTerme: app.longTerme, vnc: app.valeurNette }
+            const n = { resultat: nous.resultat, courtTerme: nous.courtTerme, longTerme: nous.longTerme, vnc: nous.vnc }
+            if (JSON.stringify(n) !== JSON.stringify(x)) divergences.push(`${service} → ${date}, prix ${prix}, ${qp.join('/')} : contre-calcul ${JSON.stringify(n)}, application ${JSON.stringify(x)}`)
+          }
+        }
+      }
+    }
+    expect(vus).toBeGreaterThan(200)
+    expect(refus).toBeGreaterThan(0)
+    expect(divergences).toEqual([])
   })
 })
