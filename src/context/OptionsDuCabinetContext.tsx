@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useAuth } from './AuthContext'
 import { EN_LECTURE, etatDeLaLecture, ModulesFournis, TOUT_OUVERT_SANS_LECTURE, useModulesOuverts, type EtatDesModules } from './ModulesOuverts'
-import { droitsSur, type DroitsAcces } from '../lib/droitsAcces'
+import { droitsSur, type DroitsAcces } from '../lib/droitsAccesParDossier'
 import { droitsMasques, OPTIONS_DES_CABINETS_PREVUES } from '../lib/modulesDuCabinet'
 import { lireLesModulesDuCabinet, lireLesModulesDuDossier } from '../lib/optionsDuCabinetLecture'
 

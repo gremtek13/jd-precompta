@@ -21,12 +21,8 @@ import type { SituationIntermediaire } from './situationIntermediaire'
 //     sans poste, une pièce ou une recette dont la TVA est écartée) retient la publication : un chiffre montré au client
 //     ne tait pas un trou.
 
-// LE DRAPEAU : levé le 07/11/2026, la migration dans l'export sous la version 20261107164102 (C4A-Q1, C4B-Q1 ;
-// situationsPubliees.test.ts le lie au fichier) : la table entre au plan de sauvegarde (lib/sauvegarde.ts,
-// `auPlanAujourdHui`), et les écrans de C4b s'ouvrent — « Publier au client », « Mes comptes », la case « Comptes ».
-// Baissé — l'état d'avant, que leurs tests jouent encore (`vi.mock`, `vi.doMock`, `…Selon(false)`) —, rien de cela.
-export const SITUATIONS_PUBLIEES_EXPORTEES = true
-
+// Réexporté de lib/situationsPublieesDrapeau.ts, une feuille que le démarrage lit sans tirer ce module (coqueSansModuleLourd.test.ts).
+export { SITUATIONS_PUBLIEES_EXPORTEES, mesComptesOuverts } from './situationsPublieesDrapeau'
 export const VERSION_DU_CONTENU = 1
 
 export type StatutDeLaSituation = 'provisoire' | 'validee'
@@ -199,10 +195,6 @@ export function situationsEnCours(lignes: readonly SituationPubliee[]): Situatio
 // SituationsPubliees.tsx) ; côté client, « Mes comptes » lit la situation en cours (pages/ClientComptes.tsx). Les mots et
 // les règles sont ici ; la lecture, dans lib/situationsPublieesLecture.ts.
 
-/** « Mes comptes » existe si la migration est en base et si la société AFFICHÉE porte la case « Comptes ». */
-export function mesComptesOuverts(situationsPublieesExportees: boolean, droitComptes: boolean): boolean {
-  return situationsPublieesExportees && droitComptes
-}
 
 export const STATUT_DIT: Readonly<Record<StatutDeLaSituation, string>> = { provisoire: 'provisoire', validee: 'validée' }
 

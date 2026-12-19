@@ -16,10 +16,8 @@ import {
 // du client, une PROPOSITION qui n'écrit rien en comptabilité (MEG2-Q5), retirées sur une confirmation qui nomme ce qui part
 // (B4-Q4 : la ligne reste) ; l'échéance et qui l'a fixée.
 
-/** « Mes achats » existe-t-il ? Avec la migration, et la case « Achats » de la société affichée (relue ensuite à la base). */
-export function mesAchatsOuverts(migrationEnBase: boolean, droitAchats: boolean): boolean {
-  return migrationEnBase && droitAchats
-}
+// Réexporté de lib/achatsClientVueDrapeau.ts, une feuille que le démarrage lit sans tirer ce module (coqueSansModuleLourd.test.ts).
+export { mesAchatsOuverts } from './achatsClientVueDrapeau'
 
 export const PRESENTATION_DE_MES_ACHATS = 'Les factures d’achat de ton activité, telles que ton cabinet les a reçues : leur '
   + 'échéance et ce que tu as déjà payé. « J’ai payé » informe ton cabinet ; ta comptabilité, c’est lui qui la tient.'

@@ -28,13 +28,8 @@ import type { ControleReleveBancaire, FactureEmise, FactureLigne } from './types
 // (`MOTS_DU_CABINET`, lib/espaceVentes.ts, confronté par analyseClient.test.ts).
 
 // ── Qui voit « Mon analyse » ───────────────────────────────────────────────────────────────────────────────────────────
-/**
- * « Mon analyse » s'offre-t-elle (sa route, App.tsx ; son entrée, Layout.tsx) ? Quand « Mes ventes » OU « Ma banque »
- * s'offre sur la société affichée — chacune sous la garde de sa propre route (`mesVentesOuvertes`, `maBanqueOuverte`).
- */
-export function monAnalyseOuverte(mesVentes: boolean, maBanque: boolean): boolean {
-  return mesVentes || maBanque
-}
+// Réexporté de lib/analyseClientDrapeau.ts, une feuille que le démarrage lit sans tirer ce module (coqueSansModuleLourd.test.ts).
+export { monAnalyseOuverte } from './analyseClientDrapeau'
 
 // ── Ce que la page lit ─────────────────────────────────────────────────────────────────────────────────────────────────
 /** La provenance d'une ligne de facture (étape A7a) : l'article qui l'a pré-remplie, ou l'acompte qu'elle reprend. */

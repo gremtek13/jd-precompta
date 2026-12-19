@@ -54,15 +54,8 @@ import type {
 import { forme } from './pluriel'
 
 // ── Qui voit « Ma banque » ────────────────────────────────────────────────────────────────────────────────────────
-/**
- * « Ma banque » s'offre-t-il au client (sa route, App.tsx ; son entrée, Layout.tsx ; sa tuile, ClientHome.tsx) ? Avec la
- * case « Banque » sur la société AFFICHÉE, et seulement une fois la banque du client en base (`COUVERTURE_EXPORTEE`, la
- * migration `banque_du_client` qui porte aussi ses deux registres) : avant elle, la RLS rendrait les propositions et le fil
- * VIDES sans erreur, et l'écran dirait « sans justificatif » d'un mouvement qui en a un.
- */
-export function maBanqueOuverte(banqueExportee: boolean, droitBanque: boolean): boolean {
-  return banqueExportee && droitBanque
-}
+// Réexporté de lib/banqueClientDrapeau.ts, une feuille que le démarrage lit sans tirer ce module (coqueSansModuleLourd.test.ts).
+export { maBanqueOuverte } from './banqueClientDrapeau'
 
 // ── Ce que l'écran lit d'un mouvement ────────────────────────────────────────────────────────────────────────────────
 // Les colonnes, et elles seules : celles que l'écran montre (date, libellé, montant) et celles dont l'état se déduit. La

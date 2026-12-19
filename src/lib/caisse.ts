@@ -39,14 +39,8 @@ import { compteDuDirigeant } from './virementPersonnel'
 // fixe (`refusDeLaNatureDesRecettesDuClient`). NEUTRE pour le cabinet : ces branches ne s'ouvrent que pour `quiEcrit`
 // « client », que la base ne rend à personne avant la migration, et que l'écran du cabinet ne passe jamais.
 //
-// LE DRAPEAU. LES DEUX MIGRATIONS SONT EN BASE depuis le 30/10/2026 : `caisse`, par l'outil (version 20261030073812),
-// puis `caisse_retrait_et_versement`, collée par le cabinet (version 20261030123801), toutes deux dans l'export. Le
-// drapeau est levé : la table se lit (`caisseLecture.ts`), la sauvegarde la porte (`sauvegarde.ts`), le compte de bilan
-// du relevé (`compteDeBilan.ts`) et la reprise (`aNouveaux.ts`) la connaissent, et les moteurs comptent ses recettes.
-// Baissé, l'application se conduisait comme avant la caisse : les fonctions `…Selon` gardent cet état, que les tests
-// jouent encore.
-export const CAISSE_EXPORTEE = true
-
+// Réexporté de lib/caisseDrapeau.ts, une feuille que le démarrage lit sans tirer ce module (coqueSansModuleLourd.test.ts).
+export { CAISSE_EXPORTEE } from './caisseDrapeau'
 // ── Les mots de la base ───────────────────────────────────────────────────────────────────────────────────────────────
 
 // 23503 depuis la relecture du 01/11/2026 : la pièce qu'un paiement cite, supprimée sous la contrepartie de ce paiement

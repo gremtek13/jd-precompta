@@ -41,14 +41,8 @@ export function refusDUnGesteDesVentes(erreur: unknown, repli: string): string {
   return estUneCoupureDuReseau(erreur) ? GESTE_DES_VENTES_COUPE_AU_CABINET : messageErreur(erreur, repli)
 }
 
-/**
- * « Mes ventes » s'offre-t-il au client (sa route, App.tsx ; son entrée, Layout.tsx) ? Avec la case « Ventes » sur la société
- * AFFICHÉE, et seulement une fois les ventes du client en base (`VENTES_DU_CLIENT_EXPORTEES`, étape P2) : avant elles, la
- * RLS rendrait ses factures VIDES sans erreur, et l'écran dirait « Aucune facture » d'une société qui en a.
- */
-export function mesVentesOuvertes(ventesExportees: boolean, droitVentes: boolean): boolean {
-  return ventesExportees && droitVentes
-}
+// Réexporté de lib/espaceVentesDrapeau.ts, une feuille que le démarrage lit sans tirer ce module (coqueSansModuleLourd.test.ts).
+export { mesVentesOuvertes } from './espaceVentesDrapeau'
 
 // Chaque réécriture : une phrase telle que son module la produit, et ce que lit le client. La plus longue d'abord — une
 // phrase entière l'emporte sur les mots qu'elle contient. espaceVentes.test.ts appelle le module qui produit chacune et

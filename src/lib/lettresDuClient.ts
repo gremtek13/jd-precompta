@@ -11,22 +11,8 @@ import { formatDate } from './format'
 // valeurs figées par la même mise en page que le cabinet (`contenuDuPdf`) : mêmes octets pour une même lettre, et rien ne
 // se tire d'une lettre dont la base n'a pas retrouvé l'empreinte. Les mots tutoient (espace client), sans nom d'onglet.
 
-/**
- * La migration `lettres_du_client` (LM6) : en production depuis le 03/12/2026, après LM1, B1 (la case « Documents ») et
- * LM4. Baissé, aucun écran ne s'offrait ni ne lisait. Levé après celui des documents (B2, `DOCUMENTS_ET_DEMANDES_PREVUS`) :
- * la case « Documents » dit les lettres à la suite des documents, jamais seule (droitsAcces.test.ts tient cet ordre).
- * Un objet, pour que les tests jouent ses deux états sans recharger le module.
- */
-export const DRAPEAU_DES_LETTRES_DU_CLIENT = { prevues: true }
-
-export function lettresDuClientPrevues(): boolean {
-  return DRAPEAU_DES_LETTRES_DU_CLIENT.prevues
-}
-
-/** « Mes lettres de mission » s'offre avec sa migration et la case « Documents » sur la société AFFICHÉE. */
-export function lettresDuClientOuvertes(migrationEnBase: boolean, droitDocuments: boolean): boolean {
-  return migrationEnBase && droitDocuments
-}
+// Réexporté de lib/lettresDuClientDrapeau.ts, une feuille que le démarrage lit sans tirer ce module (coqueSansModuleLourd.test.ts).
+export { DRAPEAU_DES_LETTRES_DU_CLIENT, lettresDuClientPrevues, lettresDuClientOuvertes } from './lettresDuClientDrapeau'
 
 export const FONCTION_DES_LETTRES_DU_CLIENT = 'lettres_de_mission_du_client'
 export const PARAMETRE_DES_LETTRES_DU_CLIENT = 'p_dossier_id'

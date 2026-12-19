@@ -476,14 +476,9 @@ export function repartitionProposee(
 
 // ── Ce que la base refuserait ─────────────────────────────────────────────────────────────────────────────────────────
 
-// LES VENTES DU CLIENT SONT-ELLES DANS L'EXPORT ? (espace client, étape P2.) La migration `ventes_du_client` fait
-// accepter par les fonctions des encaissements le client qui porte le droit « Ventes », et donne à
-// `enregistrer_encaissement` un refus NEUF, au rang 2 : le mouvement bancaire ne se désigne qu'avec le droit « Banque ».
-// Appliquée en production le 10/10/2026 (20261010123950), puis `ventes_du_client_facturation` (20261010130643) ;
-// l'export porte les deux depuis. Ce module dit ce refus à son rang (`mouvement_sans_banque`) — sans effet sur le cabinet,
-// qui porte les deux droits —, et encaissementsFactures.test.ts le confronte au texte de la fonction : au texte entier
-// tant que ceci est `true`, et le test vire au rouge si l'export et ce drapeau cessent de dire la même chose.
-export const VENTES_DU_CLIENT_EXPORTEES: boolean = true
+// LES VENTES DU CLIENT SONT-ELLES DANS L'EXPORT ? Réexporté de lib/encaissementsFacturesDrapeau.ts, une feuille que le démarrage
+// lit sans tirer ce module (coqueSansModuleLourd.test.ts).
+export { VENTES_DU_CLIENT_EXPORTEES } from './encaissementsFacturesDrapeau'
 
 // Les refus d'`enregistrer_encaissement`, DANS SON ORDRE ET SOUS SES MOTS (sa dernière définition exportée, celle de la
 // migration encaissements_de_la_vente_facturee) : l'écran les dit avant le clic, et un refus de la base arrivé après — une

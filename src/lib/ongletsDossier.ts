@@ -8,8 +8,8 @@
 // icône par destination, la barre latérale n'en met pas sur les écrans du dossier). Toute nouvelle vue
 // de dossier s'ajoute ici — et à TABS_VALIDES dans DossierDetail.tsx pour être routable.
 
-import { CAISSE_EXPORTEE } from './caisse'
-import { INVENTAIRE_EXPORTE } from './inventaire'
+import { CAISSE_EXPORTEE } from './caisseDrapeau'
+import { INVENTAIRE_EXPORTE } from './inventaireDrapeau'
 import { ongletOuvert, TOUS_LES_MODULES, type ModuleOptionnel } from './modulesDuCabinet'
 import type { ModeComptable } from './types'
 
