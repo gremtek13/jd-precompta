@@ -80,6 +80,7 @@ import {
 import type { RelevesAuTrenteEtUn, SoldeDuReleve } from './releveAuTrenteEtUn'
 import type { LectureDesComptes } from './importParCompte'
 import { banquesAuTrenteEtUn, duCompte, premiersRelevesParCompte, releveParCompte, type BanqueDUnCompteDuPlan, type PartDuReleve } from './releveParCompte'
+import { BANQUE_AU_RELEVE_BLOQUANTE_PREVUE, phraseDeLaRetenue, remedeDeLaRetenue, retenueDeLaBanque } from './banqueAuReleveRetenue'
 import { soldeEnMots } from './revisionPreuves'
 import type { VentesDeLaChecklist } from './ventesDeLaChecklist'
 import {
@@ -1553,6 +1554,32 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     message: "forfait[s] kilométrique[s] de l'exercice à écrire, qui ne [suit|suivent] plus le cadre 7, ou que le barème ne sait pas calculer — la ligne du cadre 7 est alors à corriger : [l'écrire|les écrire].",
   })
 
+  // ── Le 512 qui ne concorde pas avec le relevé contrôlé du 31 décembre (VALID-BANQUE-Q1, préparé le 19/12/2026, PAS
+  // TRANCHÉ ; lib/banqueAuReleveRetenue.ts). Le drapeau levé, l'écart de la confrontation ci-dessous (MVPD7-Q2) RETIENT la
+  // validation quand le solde du compte du plan au 31 décembre est prouvé par un relevé contrôlé qui finit ce jour-là, hors du
+  // 512 partagé (`banque-partagee-retenue` le retient déjà) et hors de l'écart hérité d'une ouverture figée, que rien ne répare
+  // dans l'exercice. Le compte retenu ne se redit pas en avertissement. Rien en base : la base ne confronte pas le relevé à la
+  // banque (refusDeLaValidation.test.ts, `ECRAN_SEUL`). Le drapeau baissé, rien ne change, au caractère près.
+  const confrontations = d.controlesReleves !== null && !prealables.some((p) => p.id === 'ouverture-sans-reprise')
+    ? confrontationsDeLaBanque(d, numerotation, partsDuReleve, mouvementDeLExercice) : []
+  let groupesALaVeille: BanqueDUnCompteDuPlan<LigneBancaire, ControleReleveBancaire>[] | null = null
+  const retenues = !BANQUE_AU_RELEVE_BLOQUANTE_PREVUE ? [] : confrontations.flatMap((x) => {
+    const r = retenueDeLaBanque({
+      groupe: x.groupe, role: d.modele.plan.banque, soldeCentimes: x.soldeCentimes, ouvertureCentimes: x.ouvertureCentimes,
+      ouvertureFigee: d.anneesValidees.includes(d.annee - 1),
+      groupesALaVeille: () => (groupesALaVeille ??= banquesAuTrenteEtUn(partsDuReleve, d.annee - 1, d.modele.plan.banque)),
+    })
+    return r.retenue ? [{ ...x, retenue: r }] : []
+  })
+  if (retenues.length > 0) {
+    bloque({
+      id: 'banque-au-releve-retenue', nb: null, cible: 'banque',
+      message: retenues.map((x) => `${x.message}${phraseDeLaRetenue(x.retenue, d.annee)}`).join(' '),
+      detail: `${remedeDeLaRetenue(retenues.flatMap((x) => x.groupe.soldes.map((s) => s.part)), d.annee)} `
+        + [...new Set(retenues.map((x) => x.detail))].join(' '),
+    })
+  }
+
   // ── Les avertissements : à lire avant de valider, sans refuser. ────────────────────────────────────────
   // LA BANQUE DES COMPTES CONFRONTÉE AU RELEVÉ DU 31 DÉCEMBRE (MVPD7-Q2, D2 de la relecture du 03/11/2026, sur la
   // recommandation) : le solde du compte de banque tel que la validation le reportera — l'ouverture de l'exercice, puis ses
@@ -1561,8 +1588,9 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   // ne départage pas (une ouverture fausse, un mouvement ignoré ou à traiter, une écriture sans mouvement, un relevé
   // incomplet), et la Révision les compte. Mais validé, l'exercice reporte ce 512 sur le suivant. Rien quand l'ouverture
   // sans reprise retient déjà la validation : son écart est ce solde initial.
-  if (d.controlesReleves !== null && !prealables.some((p) => p.id === 'ouverture-sans-reprise')) {
-    const banque = confrontationDeLaBanque(d, numerotation, partsDuReleve, mouvementDeLExercice)
+  // Le drapeau de VALID-BANQUE-Q1 levé, sans les comptes que `banque-au-releve-retenue` retient (ci-dessus).
+  {
+    const banque = confrontationsReunies(confrontations.filter((x) => !retenues.some((r) => r.groupe === x.groupe)))
     if (banque !== null) prealables.push({ id: 'banque-au-releve', nb: null, cible: 'banque', bloquant: false, ...banque })
   }
   const couverture = couvertureDuReleve(d.lignes, frontiere)
@@ -1664,16 +1692,43 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
 // à la somme des soldes au 31 décembre des comptes bancaires dont la banque s'y écrit dans l'exercice — tant qu'un compte autre
 // que le principal ne tient pas son propre 512, celui du principal les réunit tous (2025 se valide à un seul 512) ; depuis son
 // 1er janvier, il tient le sien, confronté à lui seul. Drapeau baissé, ou un seul compte : la règle d'hier, au caractère près.
-function confrontationDeLaBanque(
+interface ConfrontationDUnCompte {
+  groupe: BanqueDUnCompteDuPlan<LigneBancaire, ControleReleveBancaire>
+  message: string
+  detail: string
+  /** Le compte du plan tel que la validation le reportera, et son ouverture, en centimes. */
+  soldeCentimes: number
+  ouvertureCentimes: number
+}
+
+function confrontationsDeLaBanque(
   d: Pick<DonneesDeValidation, 'annee' | 'modele' | 'lignes'>,
   numerotation: NumerotationFec,
   parts: readonly PartDuReleve<LigneBancaire, ControleReleveBancaire>[],
   mouvementDeLExercice: (l: { date: string }) => boolean,
-): { message: string; detail: string } | null {
-  const dites = banquesAuTrenteEtUn(parts, d.annee, d.modele.plan.banque)
-    .flatMap((g) => confrontationDUnCompteDuPlan(d, numerotation, g, mouvementDeLExercice) ?? [])
+): ConfrontationDUnCompte[] {
+  return banquesAuTrenteEtUn(parts, d.annee, d.modele.plan.banque).flatMap((g) => {
+    const dite = confrontationDUnCompteDuPlan(d, numerotation, g, mouvementDeLExercice)
+    if (dite === null) return []
+    const { ouverture, solde } = soldeDuCompteDuPlan(numerotation, g.compte)
+    return [{ groupe: g, ...dite, soldeCentimes: solde, ouvertureCentimes: ouverture }]
+  })
+}
+
+/** Les confrontations réunies sous un seul préalable : leurs phrases à la suite, leurs détails sans redite. */
+function confrontationsReunies(dites: readonly ConfrontationDUnCompte[]): { message: string; detail: string } | null {
   if (dites.length === 0) return null
   return { message: dites.map((x) => x.message).join(' '), detail: [...new Set(dites.map((x) => x.detail))].join(' ') }
+}
+
+/** Le compte du plan au 31 décembre, tel que la validation le reportera : son ouverture, puis ses écritures numérotées. */
+function soldeDuCompteDuPlan(numerotation: NumerotationFec, compte: string): { ouverture: number; ecritures: number; solde: number } {
+  const signe = (sens: 'debit' | 'credit') => (sens === 'debit' ? 1 : -1)
+  const ouverture = numerotation.aNouveaux.filter((a) => a.aNouveau.compte === compte)
+    .reduce((s, a) => s + signe(a.aNouveau.sens) * Math.round(a.aNouveau.montant * 100), 0)
+  const ecritures = numerotation.lignes.filter((l) => l.ecriture.compte === compte)
+    .reduce((s, l) => s + signe(l.ecriture.sens) * Math.round(l.ecriture.montant * 100), 0)
+  return { ouverture, ecritures, solde: ouverture + ecritures }
 }
 
 function confrontationDUnCompteDuPlan(
@@ -1683,12 +1738,7 @@ function confrontationDUnCompteDuPlan(
   mouvementDeLExercice: (l: { date: string }) => boolean,
 ): { message: string; detail: string } | null {
   const { compte } = g
-  const signe = (sens: 'debit' | 'credit') => (sens === 'debit' ? 1 : -1)
-  const ouverture = numerotation.aNouveaux.filter((a) => a.aNouveau.compte === compte)
-    .reduce((s, a) => s + signe(a.aNouveau.sens) * Math.round(a.aNouveau.montant * 100), 0)
-  const ecritures = numerotation.lignes.filter((l) => l.ecriture.compte === compte)
-    .reduce((s, l) => s + signe(l.ecriture.sens) * Math.round(l.ecriture.montant * 100), 0)
-  const solde = ouverture + ecritures
+  const { ouverture, ecritures, solde } = soldeDuCompteDuPlan(numerotation, compte)
   const fin = `31/12/${d.annee}`
   const leCompte = `Le ${compte} au ${fin} — ${soldeEnMots(ouverture)} à l’ouverture, ${soldeEnMots(ecritures)} d’écritures dans `
     + `l’exercice, ${soldeEnMots(solde)} au total`
