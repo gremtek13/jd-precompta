@@ -856,17 +856,22 @@ if (AVEC_LIBRES) {
 }
 /** Les faits hors du FEC pour outils/fec/contreCalcul2035.mjs, lus de la base (la CSG-CRDS des échéances payées dans l'année,
  *  le barème, le registre), comme src/lib/contreCalcul2035.test.ts les tire de l'année. */
-function faitsDuContreCalcul(lu: Lu) {
+function faitsDuContreCalcul(lu: Lu, an = ANNEE) {
   const payeeLe = new Map<string, string>()
   for (const l of lu.lignes) if (l.statut === 'rapprochee' && l.cotisation_id) payeeLe.set(l.cotisation_id, l.date)
-  const csg = lu.cotisations.filter((k) => (k.paiement_personnel_le ?? payeeLe.get(k.id))?.startsWith(String(ANNEE)))
+  const csg = lu.cotisations.filter((k) => (k.paiement_personnel_le ?? payeeLe.get(k.id))?.startsWith(String(an)))
     .reduce((s, k) => s + Math.round((k.montant_csg_crds ?? 0) * 100), 0)
+  // Les écritures libres de l'exercice laissées hors de la 2035 (leurs lignes de charge ou de produit sans poste) : le 671200 de 10L
+  // en 2025, et en 2026 la contre-passation de 12L, que l'écran propose hors de la 2035 (`saisieProposeeDeLaContrePassation`).
+  // Un compte que les autres sources de l'année emploient (le 606100 de la charge rattachée) garde sa ligne : il passe après.
+  const horsDesLibres = Object.fromEntries(lu.libres.filter((e) => e.date.startsWith(String(an))).flatMap((e) => e.lignes)
+    .filter((l) => /^[67]/.test(l.compte) && l.poste_2035 === null).map((l) => [l.compte, 'hors']))
   return {
-    exercice: ANNEE, csgCrdsPayee: csg / 100,
+    exercice: an, csgCrdsPayee: csg / 100,
     // Le 671200 : la pénalité de l'écriture libre « hors de la 2035 » (10L), que l'expert sort de la déclaration — un fait de
     // classement donné au contre-calcul (BOI-BNC-BASE-40-10, § 100 : les amendes pénales ne se déduisent pas).
-    lignesDesComptes: { '606100': 'BA', '613200': 'BF', '616100': 'BH', '616800': 'BH', '625110': 'BJ', '627000': 'BN', '628000': 'BM', '628100': 'BY', '646000': 'BK', '661100': 'BN', '671200': 'hors', '681100': 'CH', '706000': 'AA' },
-    bareme: { option: true, compte: '625110', vehicules: lu.vehicules.filter((v) => v.annee === ANNEE && v.bareme === 'bnc').map((v) => ({ designation: v.modele ?? undefined, type: v.type, puissance: v.puissance_fiscale, km: v.km_professionnel, electrique: v.motorisation === 'electrique' })) },
+    lignesDesComptes: { ...horsDesLibres, '606100': 'BA', '613200': 'BF', '616100': 'BH', '616800': 'BH', '625110': 'BJ', '627000': 'BN', '628000': 'BM', '628100': 'BY', '646000': 'BK', '661100': 'BN', '671200': 'hors', '681100': 'CH', '706000': 'AA' },
+    bareme: { option: true, compte: '625110', vehicules: lu.vehicules.filter((v) => v.annee === an && v.bareme === 'bnc').map((v) => ({ designation: v.modele ?? undefined, type: v.type, puissance: v.puissance_fiscale, km: v.km_professionnel, electrique: v.motorisation === 'electrique' })) },
     immobilisations: lu.immobilisations.map((b) => ({ designation: b.libelle, valeur: b.valeur, miseEnService: b.date_mise_en_service ?? b.date_acquisition, duree: b.duree_annees })),
   }
 }
@@ -1184,9 +1189,14 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
   console.log(`12r. avant les relevés de ${an} : ${relusDe2025.filter((r) => r.tient).length}/${relusDe2025.length} relevé(s) tiennent${relusDe2025.some((r) => !r.tient) ? ` (${relusDe2025.filter((r) => !r.tient).map((r) => `${r.controle.source_fichier} : ${r.raison}`).join(', ')})` : ''}`)
   const dernier = duCompte(lu0.controles).map(numeriques).sort((a, b) => (a.periode_fin ?? '').localeCompare(b.periode_fin ?? '')).at(-1)!
   const s0 = centimes(dernier.solde_final)
-  const loyer2026 = lu0.lignes.find((l) => l.date === `${an}-01-03` && l.libelle === 'PRLV LOYER CABINET')!
+  // Le relevé de janvier porte tout ce que la base tient déjà de janvier sur ce compte (le loyer de 12b, et, sous la variante b,
+  // le chèque du 02/01 de l'achat de décembre) : un fichier qui en tairait un ne tiendrait pas, par la faute de l'outil.
+  const dejaEnJanvier = duCompte(lu0.lignes).filter((l) => l.date.startsWith(`${an}-01`))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
+    .map((l) => ({ date: l.date, libelle: l.libelle, montant: Number(l.montant) }))
+  if (!dejaEnJanvier.some((o) => o.date === `${an}-01-03` && o.libelle === 'PRLV LOYER CABINET')) throw new Error('12r. le loyer de janvier (12b) manque.')
   const janvier = [
-    { date: `${an}-01-03`, libelle: loyer2026.libelle, montant: Number(loyer2026.montant) },
+    ...dejaEnJanvier,
     { date: `${an}-01-12`, libelle: 'PRLV URSSAF COTISATIONS', montant: -412.3 },
     { date: `${an}-01-31`, libelle: 'FRAIS TENUE DE COMPTE', montant: -12.5 },
   ]
@@ -1429,7 +1439,12 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
   if (relusAvant.some((r) => !r.tient && r.raison !== 'convention_inconnue')) constat('12r. un relevé contrôlé du dossier ne tient pas, avant tout ajout')
   if (!mois(couvertureAvant).includes(`${an}-01-01`) || !mois(couvertureAvant).includes(`${an}-02-01`)) constat(`12r. la base ne dit pas janvier et février ${an} couverts`)
   if (mois(couvertureApres).includes(`${an}-01-01`) || !mois(couvertureApres).includes(`${an}-02-01`)) constat('12r. le mouvement ajouté : la base ne retire pas janvier seul')
-  if ((eApres.neTiennentPlus ?? []).length !== 1 || !(eApres.neTiennentPlus ?? [])[0].startsWith(`releve-${an}-01-`)) constat('12r. le mouvement ajouté : l’écran ne dit pas le seul relevé de janvier qui ne tient plus')
+  // Ce que le mouvement ajouté fait dire de PLUS à l'écran : un relevé qui ne tenait déjà pas (sous la variante a2, avril) n'est pas
+  // de son fait. Le nom seul compte : l'écart d'un relevé déjà cité ne change pas (le mouvement est de janvier).
+  const nomDe = (x: string) => x.replace(/ \(écart .*\)$/, '')
+  const dejaCites = new Set((eAvant.neTiennentPlus ?? []).map(nomDe))
+  const ajoutes = (eApres.neTiennentPlus ?? []).filter((x) => !dejaCites.has(nomDe(x)))
+  if (eApres.neTiennentPlus === null || ajoutes.length !== 1 || !ajoutes[0].startsWith(`releve-${an}-01-`)) constat('12r. le mouvement ajouté : l’écran ne dit pas le seul relevé de janvier qui ne tient plus')
 
   // 12d. Un relevé qui ne tient plus, en vrai, et ce que le cabinet peut y faire aujourd'hui (REL-BQ1-Q4 (A) : la réparation est
   // « un second temps ») : une recherche d'opérations exportée du site de la banque (LCL, sans soldes) reprend le prélèvement de
@@ -1516,6 +1531,12 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
       console.log(`  le contrôleur indépendant : ${controle.lignes.length} lignes, ${controle.ecritures} écritures, ${controle.vingtDeux ? '22' : '18'} champs, ${controle.fautes.length} faute(s)${controle.fautes.length ? ` (${controle.fautes.slice(0, 5).join(' | ')})` : ''}`)
       if (controle.fautes.length > 0) constat(`12v. le contrôleur indépendant trouve ${controle.fautes.length} faute(s) au FEC de ${an}`)
       const instantane = lireInstantane2035(ex.declaration)
+      // Les entrées du contre-calcul de cet exercice (outils/fec/contreCalcul2035.mjs), comme pour 2025 (10, 11).
+      if (SORTIES) {
+        writeFileSync(`${SORTIES}/fec-relu-${an}.txt`, relu)
+        writeFileSync(`${SORTIES}/faits-${an}.json`, JSON.stringify(faitsDuContreCalcul(l10, an)))
+        if (instantane) writeFileSync(`${SORTIES}/cases-validees-${an}.json`, JSON.stringify({ cases: instantane.cases, arrondies: instantane.formulaire }))
+      }
       if (instantane !== null) {
         const face = confronterA2035(controle, instantane.cases, null)
         console.log(`  confronté à la 2035 validée de ${an} : recettes ${face.recettes}, charges ${face.charges} + BV ${face.bv}, résultat ${face.resultat}`)
