@@ -425,6 +425,9 @@ tr.ligne-ouverte, tr.ligne-ouverte:hover { background: var(--tint-primary-strong
 .numero-entier { white-space: nowrap; }
 /* La ligne du formulaire d'une case de la 2035 (« 23 et 24 », « 17 à 22 ») : coupée, elle se lisait sur deux lignes à 1 440 px. */
 .ligne-du-formulaire { white-space: nowrap; }
+/* Le nom du formulaire d'une case (« 2035-A », « 2035-B ») : à 390 px, « 2035- » finissait une ligne et « B » ouvrait la suivante
+   (banc, parcours du cabinet, 19/12/2026). */
+.nom-du-formulaire { white-space: nowrap; }
 /* Une adresse électronique garde son plus long morceau (« gestion@mutuelle- », jusqu'au trait d'union) : `anywhere` en
    rétrécissait la largeur minimale de la colonne et coupait « mutue|lle- » (banc, 20/10/2026). `break-word` ne coupe qu'une
    adresse qui dépasserait seule sa case, et ne touche pas à la largeur minimale : le tableau se replie en fiches ou défile. */

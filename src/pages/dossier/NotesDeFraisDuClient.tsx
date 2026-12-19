@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { typo } from '../../lib/typographie'
 import { supabase } from '../../lib/supabase'
 import { messageErreur } from '../../lib/messageErreur'
 import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
@@ -175,7 +176,7 @@ export default function NotesDeFraisDuClient({ dossierId, mode }: { dossierId: s
                           <p className="muted" style={{ margin: '2px 0' }}>{attention}</p>
                         </div>
                       )}
-                      {passagesDeLaNote(n).length > 0 && <p className="muted" style={{ margin: '4px 0' }}>{passagesDeLaNote(n).join(' · ')}</p>}
+                      {passagesDeLaNote(n).length > 0 && <p className="muted" style={{ margin: '4px 0' }}>{typo(passagesDeLaNote(n).join(' · '))}</p>}
                       {signal !== null && <p className="muted" role="note" style={{ margin: '4px 0' }}>{signal}</p>}
                       {rangement !== null && (
                         <div role="note" aria-label="Le type de son justificatif" style={{ margin: '4px 0' }}>

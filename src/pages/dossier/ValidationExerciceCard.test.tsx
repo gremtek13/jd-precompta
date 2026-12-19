@@ -147,6 +147,25 @@ describe('ValidationExerciceCard', () => {
     expect((screen.getByRole('button', { name: 'Valider l’exercice 2025' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
+  // Sur un téléphone, le « : » d'un préalable passait seul en tête de ligne (parcours du cabinet sur le banc, 19/12/2026) :
+  // le message et son détail passent par typo(), qui lie la ponctuation au mot qui la précède par une espace insécable.
+  it('lie la ponctuation d’un préalable au mot qui la précède', () => {
+    const etat: EtatDeValidation = {
+      validable: false, numerotation: null, report: null, fecSansChampsBnc: false,
+      prealables: [{ id: 'dossier-conserve', nb: null, cible: 'informations', bloquant: true, message: 'Ce dossier est conservé : aucun exercice ne s’y valide plus.', detail: 'Le détail : dans l’onglet Informations.' }],
+    }
+    render(
+      <ValidationExerciceCard plan={PLAN_PAR_DEFAUT}
+        dossierId="d1" annee={2025} valide={null} etat={etat} demande={null} reportesEcrits={null} estChef onValide={async () => {}} onRefus={async () => {}}
+        onNavigate={() => {}} onChoisirExercice={() => {}}
+      />,
+    )
+    const ligne = screen.getByText(/Ce dossier est conservé/).closest('li') as HTMLElement
+    expect(ligne.textContent).toContain('conservé\u00a0: aucun')
+    expect(ligne.textContent).toContain('détail\u00a0: dans')
+    expect(ligne.textContent).not.toMatch(/ [:;?!]/)
+  })
+
   // Banque et Justificatifs filtrent sur l'exercice de l'en-tête : un préalable dont les éléments sont d'un autre exercice
   // (un mouvement d'avant l'ouverture, une pièce sans date) y règle l'en-tête AVANT d'y mener, sinon l'onglet ne les montre
   // pas (relecture adverse du 12/12/2026).

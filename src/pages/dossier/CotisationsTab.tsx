@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { typo } from '../../lib/typographie'
 import { cleDuFichierDepose } from '../../lib/cleDuFichier'
 import { useBanquesDuDossier } from '../../lib/useBanquesDuDossier'
 import { useDerniereLecture } from '../../lib/derniereLecture'
@@ -1235,9 +1236,9 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
           </div>
         </form>
         <p className="muted" style={{ marginTop: 10, marginBottom: 0 }}>
-          Utile pour les papiers des années précédentes : déposez-le ici directement, l'application essaie d'y
-          reconnaître l'échéancier — sinon la colonne « Pièce jointe » du tableau ci-dessous le propose,
-          pour l'attacher à une échéance saisie à la main.
+          {typo('Utile pour les papiers des années précédentes : déposez-le ici directement, l’application essaie d’y '
+            + 'reconnaître l’échéancier — sinon la colonne « Pièce jointe » du tableau ci-dessous le propose, '
+            + 'pour l’attacher à une échéance saisie à la main.')}
         </p>
         {diagCotisation && diagCotisation.length > 0 && (
           <details style={{ marginTop: 10 }}>

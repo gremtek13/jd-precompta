@@ -4048,8 +4048,8 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
           <div className="field">
             <input type="file" accept=".csv,text/csv,.ofx,.qif" onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f, f.name) }} />
             <p className="muted" style={{ marginTop: 6 }}>
-              Un relevé exporté par la banque en CSV, en OFX (« Money ») ou en QIF (« Quicken ») : le format se reconnaît au
-              contenu du fichier. L’OFX et le QIF se lisent sans réglage de colonnes — un recours quand le CSV se lit mal.
+              {typo('Un relevé exporté par la banque en CSV, en OFX (« Money ») ou en QIF (« Quicken ») : le format se reconnaît au '
+                + 'contenu du fichier. L’OFX et le QIF se lisent sans réglage de colonnes — un recours quand le CSV se lit mal.')}
             </p>
           </div>
         </>

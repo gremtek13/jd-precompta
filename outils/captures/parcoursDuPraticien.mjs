@@ -27,7 +27,9 @@ const MOT_DE_PASSE_DU_BANC = 'Banc-Praticien-2026!'
 
 const rev = readdirSync('/opt/pw-browsers').filter((d) => /^chromium-\d+$/.test(d)).sort().pop()
 const exe = ['chrome-linux', 'chrome-linux64'].map((d) => `/opt/pw-browsers/${rev}/${d}/chrome`).find((f) => existsSync(f))
-const nav = await chromium.launch({ executablePath: exe, args: ['--lang=fr-FR'] })
+// `--lang` ne suffit pas : les contrôles natifs (le bouton d'un champ de fichier, l'ordre jour/mois d'un champ de date) suivent la
+// langue du PROCESSUS, d'où `LANG` (vu par le parcours du cabinet, 19/12/2026 : « Choose File », « 09/24/2026 » sans elle).
+const nav = await chromium.launch({ executablePath: exe, args: ['--lang=fr-FR'], env: { ...process.env, LANG: 'fr_FR.UTF-8', LANGUAGE: 'fr' } })
 const { defaultBrowserType: _type, ...iphone } = devices['iPhone 13']
 const ctx = await nav.newContext({ ...iphone, locale: 'fr-FR', timezoneId: 'Europe/Paris' })
 const leviers = {

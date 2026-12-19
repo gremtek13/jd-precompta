@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { typo } from '../../lib/typographie'
 import ChampNombre from '../../components/ChampNombre'
 import { formatDate } from '../../lib/format'
 import { messageErreur } from '../../lib/messageErreur'
@@ -149,9 +150,9 @@ function Formulaire({ annee, lus, profession, exerciceValide, enCours, message, 
     <div style={{ marginTop: 12 }}>
       <strong>Paramètres des cotisations</strong>
       <p className="muted" style={{ margin: '4px 0 8px' }}>
-        L’estimation les demande : l’année où l’activité commence, le plafond se proratise et la CURPS n’est pas due ;
-        l’ACRE joue l’année de la création et la suivante ; un chirurgien-dentiste a sa prise en charge sur le « taux
-        dentiste » de son relevé SNIR. Le client n’en lit rien.
+        {typo('L’estimation les demande : l’année où l’activité commence, le plafond se proratise et la CURPS n’est pas due ; '
+          + 'l’ACRE joue l’année de la création et la suivante ; un chirurgien-dentiste a sa prise en charge sur le « taux '
+          + 'dentiste » de son relevé SNIR. Le client n’en lit rien.')}
       </p>
       <div className="field-row">
         <div className="field">
