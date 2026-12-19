@@ -209,7 +209,7 @@ describe('la répétition tirée de 2025 : ce qui reste à faire se dit, et seul
     'piece-a-valider': { vue: [], validation: ['pieces-a-valider'] },
     'credit-am-non-associe': { vue: ['assurance-maladie-exercices-en-ecart'], validation: [] },
     'doublon-valide': { vue: ['doublons-probables'], validation: ['doublons-probables'] },
-    'aout-non-importe': { vue: ['releves-en-rupture'], validation: ['banque-au-releve'] },
+    'aout-non-importe': { vue: ['releves-en-rupture'], validation: ['banque-au-releve-retenue'] }, // retenu depuis VALID-BANQUE-Q1 (19/12/2026)
     'cotisation-non-rapprochee': { vue: ['lignes-non-rapprochees'], validation: ['mouvements-a-traiter', 'concordance'] },
     'dotation-non-ecrite': { vue: [], validation: ['dotations-a-ecrire', 'concordance'] },
     'note-de-frais-rapprochee': { vue: ['notes-de-frais-rapprochees'], validation: [] },

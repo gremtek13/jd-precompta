@@ -249,7 +249,7 @@ const ECRAN_SEUL: Readonly<Record<string, string>> = {
   'date-impossible': 'La base ne lit pas les pièces.',
   'inventaire-mal-numerote': 'Le refus d’INV3, préparée, pas en production.',
   'ouverture-sans-reprise': 'MVPD7-Q2 : la base ne confronte pas le relevé à la banque.',
-  'banque-au-releve-retenue': 'VALID-BANQUE-Q1 (préparé, BANQUE_AU_RELEVE_BLOQUANTE_PREVUE baissé) : la base ne confronte pas le relevé à la banque ; drapeau baissé, le préalable ne se dit jamais.',
+  'banque-au-releve-retenue': 'VALID-BANQUE-Q1 (BANQUE_AU_RELEVE_BLOQUANTE_PREVUE levé le 19/12/2026) : une règle d’écran, la base ne confronte pas le relevé à la banque.',
   'ouverture-en-ecart': 'O33-Q1 : la confrontation de l’ouverture au bilan précédent se calcule dans l’application (lib/ouvertureConfrontee.ts).',
   'concordance': 'La base ne recalcule pas la 2035.',
   'exclusions-2035': 'La base ne recalcule pas la 2035.',

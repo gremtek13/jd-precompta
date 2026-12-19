@@ -494,7 +494,7 @@ describe('la seconde passe : douze relevés mensuels, importés l’un après l�
     expect(multiensemble(b.lignes)).toEqual(PREMIERE_PASSE)
   })
 
-  it('un mois manquant (août) : chaque fichier boucle ; l’import de septembre dit la rupture, la Vue d’ensemble réclame août, la validation avertit', () => {
+  it('un mois manquant (août) : chaque fichier boucle ; l’import de septembre dit la rupture, la Vue d’ensemble réclame août, la validation se retient', () => {
     const b = new Banque()
     const r = douzeMois(b, DOUZE.filter((m) => m !== 8))
     expect(r.every((x) => x.erreur === null && x.controle?.coherent === true && x.recouvrement === null)).toBe(true)
@@ -511,8 +511,10 @@ describe('la seconde passe : douze relevés mensuels, importés l’un après l�
     // frais −7,50, virement personnel −2 000.
     const aout = 120 + 4000 - 800 - 650 - 1800 - 7.5 - 2000
     expect(c(aout)).toBe(operationsDe(mois(8)).reduce((s, x) => s + c(x.montant), 0))
-    const banque = p.validation.prealables.find((x) => x.id === 'banque-au-releve')
-    expect(banque?.bloquant).toBe(false)
+    // Le relevé de décembre, contrôlé, finit le 31 : l'écart retient la validation (VALID-BANQUE-Q1, levé le 19/12/2026).
+    expect(p.validation.prealables.map((x) => x.id)).not.toContain('banque-au-releve')
+    const banque = p.validation.prealables.find((x) => x.id === 'banque-au-releve-retenue')
+    expect(banque?.bloquant).toBe(true)
     expect(banque?.message).toContain(`de solde final ${formatMoney(4215.31)} : un écart de ${formatMoney(-aout)}.`)
     expect(p.checklist.tousLesPointsATraiter.find((x) => x.id === 'releves-en-rupture')).toMatchObject({ nb: 1, severite: 'attention', cible: 'banque' })
     // Importé ensuite, août complète le relevé : celui de la première passe, rien en double, et la suite des soldes se referme.
@@ -521,10 +523,10 @@ describe('la seconde passe : douze relevés mensuels, importés l’un après l�
     expect(multiensemble(b.lignes)).toEqual(PREMIERE_PASSE)
     expect(parcours(b.lignes, b.controlesEnBase(), horlogeDuJour()).checklist.tousLesPointsATraiter.find((x) => x.id === 'releves-en-rupture')?.nb).toBe(0)
   })
-  it('un mois incomplet (août exporté jusqu’au 15) : chaque fichier boucle ; l’import de septembre et la Vue d’ensemble disent la rupture, la validation avertit', () => {
+  it('un mois incomplet (août exporté jusqu’au 15) : chaque fichier boucle ; l’import de septembre et la Vue d’ensemble disent la rupture, la validation se retient', () => {
     // RELEVE-Q1 (08/11/2026) : le solde de clôture d'août (15/08) confronté à l'ouverture de septembre (01/09). La Vue d'ensemble
     // compte les MOIS présents, et août en a : seule la suite des soldes voit la quinzaine manquante, à l'import de septembre et
-    // en « attention ». La confrontation du 512 au relevé de décembre (MVPD7-Q2) dit le même écart, à la main — frais −7,50,
+    // en « attention ». La confrontation du 512 au relevé de décembre (MVPD7-Q2) dit le même écart, et le retient (VALID-BANQUE-Q1) — frais −7,50,
     // virement personnel −2 000.
     const quinzaine = { du: debutDuMois(8), au: `${ANNEE}-08-15` }
     const b = new Banque()
@@ -551,8 +553,9 @@ describe('la seconde passe : douze relevés mensuels, importés l’un après l�
     const b2 = new Banque()
     const r2 = [...DOUZE.filter((m) => m !== 8), 8].map((m) => b2.importer(nomDuMois(m), csvDeLaPeriode(m === 8 ? quinzaine : mois(m))))
     expect(r2[11].suite).toContain(`« ${nomDuMois(8)} ») finit à ${finDuQuinze}`)
-    const banque = p.validation.prealables.find((x) => x.id === 'banque-au-releve')
-    expect(banque?.bloquant).toBe(false)
+    expect(p.validation.prealables.map((x) => x.id)).not.toContain('banque-au-releve')
+    const banque = p.validation.prealables.find((x) => x.id === 'banque-au-releve-retenue')
+    expect(banque?.bloquant).toBe(true)
     expect(banque?.message).toContain(`un écart de ${formatMoney(7.5 + 2000)}.`)
   })
 })

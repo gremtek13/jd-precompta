@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { pointsDeLaChecklist, type ContexteDeLaChecklist, type DonneesDeLaChecklist, type PointATraiter } from './pointsDeLaChecklist'
 import { POINTS_DE_LA_CHECKLIST_ECARTES, prealablesDeValidation, type EtatDeValidation } from './prealablesValidation'
+import { BANQUE_AU_RELEVE_BLOQUANTE_PREVUE } from './banqueAuReleveRetenue'
 import { CAISSE_PAS_EN_BASE, OPERATIONS_DE_CAISSE_ABSENTES } from './controlesDeLaCaisse'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
 import { VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS } from './vehiculesAuReelDesMoteurs'
@@ -187,6 +188,13 @@ const date2026 = (tirer: (x: number) => number) => `${ANNEE}-${deux(1 + tirer(12
 const achatsPayes = (a: AnneeTiree) => a.pieces.filter((p) => p.type_piece === 'achat' && p.statut === 'validee' && p.date_piece !== null
   && p.date_piece >= OUVERTURE && p.date_piece <= `${ANNEE}-12-25` && (p.montant_ttc ?? 0) > 0 && !a.parts.has(p.id))
 
+// Le 512 qui ne vaut plus le relevé contrôlé du 31 décembre : retenu depuis la levée de VALID-BANQUE-Q1 (19/12/2026,
+// lib/banqueAuReleveRetenue.ts) ; un simple avertissement avant elle, et quand aucun relevé contrôlé ne finit le 31 décembre
+// (décembre jamais importé), ou que les mouvements encore à traiter expliquent l'écart (`mouvements-a-traiter` retient déjà).
+// Les deux états du drapeau se jouent dans banqueAuReleveRetenue.test.ts et prealablesValidation.test.ts.
+const ecartAuReleve = (seulementDit = false): [string, string] =>
+  BANQUE_AU_RELEVE_BLOQUANTE_PREVUE && !seulementDit ? ['banque-au-releve-retenue', 'B:null'] : ['banque-au-releve', 'a:null']
+
 const DEFAUTS: Defaut[] = [
   {
     nom: 'une pièce à valider', // Aucun point : la Vue d'ensemble les compte dans sa tuile « Pièces à valider » (ChecklistTab), toutes années.
@@ -202,7 +210,7 @@ const DEFAUTS: Defaut[] = [
   },
   {
     nom: 'une pièce validée sans catégorie, payée', // Hors de la 2035 (`exclusions-2035`), et sans écriture (« Générer » ne l'écrit pas) : le 512 ne vaut plus le relevé.
-    attendu: (n) => ({ points: [['sans-categorie', n]], prealables: [['sans-categorie', `B:${n}`], ['exclusions-2035', `B:${n}`], ['banque-au-releve', 'a:null']] }), plusieurs: true,
+    attendu: (n) => ({ points: [['sans-categorie', n]], prealables: [['sans-categorie', `B:${n}`], ['exclusions-2035', `B:${n}`], ecartAuReleve()] }), plusieurs: true,
     planter: (a, n, tirer) => {
       const pieces = Array.from({ length: n }, (_, i) => ({
         ...a.pieces[0], id: `p-sc-${i}`, statut: 'validee', type_piece: 'achat', categorie_id: null, date_piece: `${ANNEE}-0${1 + i}-10`,
@@ -218,7 +226,7 @@ const DEFAUTS: Defaut[] = [
   },
   {
     // Un débit du relevé que personne n'a classé : ni catégorie, ni pièce, ni cotisation.
-    nom: 'un mouvement à traiter', attendu: (n) => ({ points: [['lignes-non-rapprochees', n]], prealables: [['mouvements-a-traiter', 'B:null'], ['banque-au-releve', 'a:null']] }), plusieurs: true,
+    nom: 'un mouvement à traiter', attendu: (n) => ({ points: [['lignes-non-rapprochees', n]], prealables: [['mouvements-a-traiter', 'B:null'], ecartAuReleve(true)] }), plusieurs: true,
     planter: (a, n, tirer) => ({
       annee: { ...a, lignes: [...a.lignes, ...Array.from({ length: n }, (_, i) => ligneLibre(a, { id: `l-at-${i}`, date: date2026(tirer), montant: -(5 + i), statut: 'non_rapprochee' }))] },
     }),
@@ -277,7 +285,7 @@ const DEFAUTS: Defaut[] = [
     // L'écriture d'un débit affecté que la catégorie ne suit plus : son montant changé d'un euro, des deux côtés (des débits seuls :
     // un crédit et un débit changés ensemble laisseraient le 512 au relevé).
     nom: 'une écriture pas à jour', // L'écriture changée s'écarte aussi de la 2035 (`concordance`, un écart par mouvement) et du relevé.
-    attendu: (n) => ({ points: [['affectes-perimes', n]], prealables: [['affectes-perimes', `B:${n}`], ['concordance', `B:${n}`], ['banque-au-releve', 'a:null']] }), plusieurs: true,
+    attendu: (n) => ({ points: [['affectes-perimes', n]], prealables: [['affectes-perimes', `B:${n}`], ['concordance', `B:${n}`], ecartAuReleve()] }), plusieurs: true,
     planter: (a, n, tirer) => {
       const affectes = a.lignes.filter((l) => l.categorie_id !== null && l.montant < 0 && l.date.startsWith(`${ANNEE}-`))
       const choisis = new Set<string>()
@@ -291,10 +299,10 @@ const DEFAUTS: Defaut[] = [
   {
     // Un mois du relevé jamais importé : un mois sans paiement de pièce ni de cotisation (l'année tirée en a souvent un).
     nom: 'un mois de relevé manquant', // La suite des soldes rompue entre le mois d'avant et celui d'après (aucune paire en janvier ni en décembre) ; le mois se dit
-    // aussi dans les documents attendus (vérifié à part) ; le 512 ne vaut plus le relevé — ce que la validation dit, sans retenir.
+    // aussi dans les documents attendus (vérifié à part) ; le 512 ne vaut plus le relevé — ce que la validation retient (`ecartAuReleve`).
     attendu: (_n, p) => {
       const m = Number(p.absents![0].date.slice(5, 7))
-      return { points: m > 1 && m < 12 ? [['releves-en-rupture', 1]] : [], prealables: [['banque-au-releve', 'a:null']] }
+      return { points: m > 1 && m < 12 ? [['releves-en-rupture', 1]] : [], prealables: [ecartAuReleve(m === 12)] }
     }, plusieurs: false,
     planter: (a, _n, tirer) => {
       const mois = Array.from({ length: 12 }, (_, i) => `${ANNEE}-${deux(i + 1)}`).filter((m) =>
