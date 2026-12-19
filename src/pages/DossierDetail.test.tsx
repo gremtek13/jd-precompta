@@ -59,6 +59,9 @@ const faux = vi.hoisted(() => ({
   retenuesAnnees: {} as Record<string, Promise<void>>,
   // Les dates des à-nouveaux d'une balance reprise, par dossier (la sixième source des années).
   datesANouveaux: {} as Record<string, string[]>,
+  // Les exercices marqués clos par l'onglet Clôture (`exercices_clotures`), par dossier ; leur lecture refusée à la demande (JANV-Q1).
+  clotures: {} as Record<string, number[]>,
+  erreurClotures: null as string | null,
   erreurAnnees: null as string | null,
   // Les ventes facturées de chaque dossier (étape VF8g), d'où la page tire aussi ses exercices : les factures (validées ou
   // non, sources ou non) et les encaissements (retirés ou non, d'une facture source ou non). Le faux client APPLIQUE les
@@ -238,6 +241,12 @@ vi.mock('../lib/supabase', () => ({
                 ? { data: null, error: { message: faux.erreurAnnees }, count: null }
                 : { data: pieces, error: null, count: pieces.length }))
               .then(suite)
+          }
+          if (table === 'exercices_clotures') {
+            const lignes = (faux.clotures[dossierId] ?? []).map((annee) => ({ annee }))
+            return Promise.resolve(faux.erreurClotures
+              ? { data: null, error: { message: faux.erreurClotures } }
+              : { data: lignes, error: null }).then(suite)
           }
           if (table === 'a_nouveaux') {
             const lignes = (faux.datesANouveaux[dossierId] ?? []).map((date, i) => ({ id: `an${i}`, date }))
@@ -491,8 +500,9 @@ vi.mock('./dossier/ImmobilisationsTab', () => doubleTva('Immobilisations'))
 // PERSONNEL s'écrit face au compte du dirigeant (lib/cotisationPersonnelle.ts) : l'onglet reçoit le modèle ENTIER.
 // Doublé pour montrer ce qu'il REÇOIT.
 vi.mock('./dossier/CotisationsTab', () => ({
-  default: ({ modele }: { modele: { mode: string; compteNotesDeFrais: string; plan: { banque: string; exploitant: string } } }) => (
+  default: ({ modele, exerciceReclame }: { modele: { mode: string; compteNotesDeFrais: string; plan: { banque: string; exploitant: string } }; exerciceReclame: number }) => (
     <>
+      <p>Cotisations — exercice réclamé {exerciceReclame}</p>
       <p>Cotisations — modèle {modele.mode}</p>
       <p>Cotisations — dirigeant {modele.compteNotesDeFrais}</p>
       <p>Cotisations — plan : banque {modele.plan.banque}, exploitant {modele.plan.exploitant}</p>
@@ -726,6 +736,8 @@ beforeEach(() => {
   faux.datesPieces = { d1: ['2025-03-01', '2026-02-01'], d2: ['2023-05-01', '2024-06-01'] }
   faux.retenuesAnnees = {}
   faux.datesANouveaux = {}
+  faux.clotures = {}
+  faux.erreurClotures = null
   faux.erreurAnnees = null
   faux.factures = {}
   faux.encaissements = {}
@@ -1000,6 +1012,66 @@ describe('Page d’un dossier — les exercices du sélecteur', () => {
       vi.useFakeTimers({ toFake: ['Date'] })
       vi.setSystemTime(new Date('2026-12-31T23:30:00Z'))
       faux.datesPieces.d1 = ['2025-03-01', '2027-01-01']
+      await afficher('/dossiers/d1/pieces')
+      await screen.findByRole('tablist', { name: 'Exercice' })
+      expect(choisi()).toBe('2027')
+    })
+  })
+
+  // JANV-Q1 (décision du cabinet du 19/12/2026) : tant que l'exercice précédent n'est ni clos ni validé, le dossier s'ouvre sur
+  // lui — un relevé de janvier importé ouvrait hier la nouvelle année, au moment où le cabinet clôt l'ancienne. La règle de la Vue
+  // d'ensemble (`exerciceEncoreReclame`), jamais recopiée ; le choix à la main reste libre.
+  describe('le 12 janvier 2027, l’exercice encore réclamé', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2027-01-12T09:00:00Z'))
+      faux.datesPieces.d1 = ['2026-03-01', '2027-01-05']
+    })
+    afterEach(() => { vi.useRealTimers() })
+    const choisi = () => within(screen.getByRole('tablist', { name: 'Exercice' })).getByRole('tab', { selected: true }).textContent
+
+    it('ni clos ni validé : 2026, et le cabinet choisit 2027 à la main', async () => {
+      await afficher('/dossiers/d1/pieces')
+      await screen.findByRole('tablist', { name: 'Exercice' })
+      expect(choisi()).toBe('2026')
+      await act(async () => { fireEvent.click(within(screen.getByRole('tablist', { name: 'Exercice' })).getByRole('tab', { name: '2027' })) })
+      expect(choisi()).toBe('2027')
+    })
+
+    it('2026 clos, ou validé : 2027', async () => {
+      faux.clotures.d1 = [2026]
+      await afficher('/dossiers/d1/pieces')
+      await screen.findByRole('tablist', { name: 'Exercice' })
+      expect(choisi()).toBe('2027')
+      cleanup()
+      faux.clotures.d1 = []
+      faux.valides.d1 = [2026]
+      await afficher('/dossiers/d1/pieces')
+      await screen.findByRole('tablist', { name: 'Exercice' })
+      expect(choisi()).toBe('2027')
+    })
+
+    it('les clôtures illisibles : 2026, le côté qui réclame, comme la Vue d’ensemble', async () => {
+      faux.erreurClotures = 'refus simulé des clôtures'
+      await afficher('/dossiers/d1/pieces')
+      await screen.findByRole('tablist', { name: 'Exercice' })
+      expect(choisi()).toBe('2026')
+      expect(document.body.textContent).not.toContain('refus simulé des clôtures')
+    })
+
+    // JANV-Q3 : la carte des paramètres de Cotisations prend, sous « Toutes », l'exercice que la page lui passe.
+    it('Cotisations reçoit l’exercice que le cabinet clôt encore : 2026, puis 2027 une fois 2026 clos', async () => {
+      await afficher('/dossiers/d1/cotisations')
+      expect(await screen.findByText('Cotisations — exercice réclamé 2026')).toBeTruthy()
+      cleanup()
+      faux.clotures.d1 = [2026]
+      await afficher('/dossiers/d1/cotisations')
+      expect(await screen.findByText('Cotisations — exercice réclamé 2027')).toBeTruthy()
+    })
+
+    it('la première année tenue 2027 (drapeau levé) : 2027, l’année d’avant ne se propose pas', async () => {
+      faux.premiereAnneePrevue = true
+      faux.dossiers.d1.premiere_annee_tenue = 2027
       await afficher('/dossiers/d1/pieces')
       await screen.findByRole('tablist', { name: 'Exercice' })
       expect(choisi()).toBe('2027')

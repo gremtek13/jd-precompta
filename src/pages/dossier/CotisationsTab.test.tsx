@@ -262,9 +262,10 @@ const ecritureJuste = (id = 'l-1', montant = 420, date = '2026-03-06') => [
   ecriture({ id: `${id}-b`, ligne_bancaire_id: id, compte: '512000', sens: 'credit', montant, date }),
 ]
 
-// Les exercices validés que la page du dossier fournit (DossierDetail) : aucun par défaut.
-const monter = (mode: ModeComptable = 'tresorerie', valides: readonly number[] = []) => render(
-  <AvecExercicesValides annees={valides}><CotisationsTab dossierId="dossier-de-test" modele={{ mode, compteNotesDeFrais: '455000', plan: PLAN_PAR_DEFAUT, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT }} /></AvecExercicesValides>,
+// Les exercices validés que la page du dossier fournit (DossierDetail) : aucun par défaut. L'exercice que le cabinet clôt encore
+// (JANV-Q3), que la page calcule : l'année en cours à Paris, lue au rendu, sauf mention contraire.
+const monter = (mode: ModeComptable = 'tresorerie', valides: readonly number[] = [], exerciceReclame?: number) => render(
+  <AvecExercicesValides annees={valides}><CotisationsTab dossierId="dossier-de-test" modele={{ mode, compteNotesDeFrais: '455000', plan: PLAN_PAR_DEFAUT, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT }} exerciceReclame={exerciceReclame ?? anneeDe(aujourdHuiAParis())} /></AvecExercicesValides>,
 )
 
 beforeEach(() => {
@@ -1206,7 +1207,7 @@ describe('CotisationsTab — sous le plan du dossier', () => {
     faux.lignes = [ligne({ id: 'l-1' })]
     render(
       <AvecExercicesValides annees={[]}>
-        <CotisationsTab dossierId="dossier-de-test" modele={{ mode: 'tresorerie', compteNotesDeFrais: PLAN_DECALE.associe, plan: PLAN_DECALE, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_DECALES }} />
+        <CotisationsTab dossierId="dossier-de-test" modele={{ mode: 'tresorerie', compteNotesDeFrais: PLAN_DECALE.associe, plan: PLAN_DECALE, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_DECALES }} exerciceReclame={2026} />
       </AvecExercicesValides>,
     )
 
@@ -1752,12 +1753,29 @@ describe('CotisationsTab — la carte des paramètres des cotisations', () => {
     expect(screen.getByTestId('parametres-des-cotisations').textContent).toBe('2025:validé')
   })
 
+  // JANV-Q3 (décision du cabinet du 19/12/2026) : sous « Toutes », la carte prend l'exercice que le cabinet clôt encore — le
+  // 12 janvier 2027, 2026 tant qu'il n'est ni clos ni validé —, et non l'année en cours ; un exercice choisi reste le sien.
+  it('le 12 janvier 2027, sous « Toutes » : l’exercice 2026 que le cabinet clôt encore ; 2027 choisi reste 2027', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-01-12T09:00:00Z'))
+    try {
+      faux.cotisations = [cotisation({ id: 'cot-26', echeance: '2026-03-05' }), cotisation({ id: 'cot-27', echeance: '2027-01-05' })]
+      monter('tresorerie', [], 2026)
+      expect((await screen.findByTestId('parametres-des-cotisations')).textContent).toBe('2026:ouvert')
+      const onglet2027 = await screen.findByRole('tab', { name: '2027' })
+      await act(async () => { onglet2027.click() })
+      expect(screen.getByTestId('parametres-des-cotisations').textContent).toBe('2027:ouvert')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   // RELECTURE ADVERSE DU 18/12/2026 : le début d'activité et l'ACRE ne servent que l'estimation des cotisations (la tenue) ; au volet
   // social de Clôture, ils ne s'offraient que sous elle.
   it('un cabinet au socle seul : la carte ne se monte pas', async () => {
     render(
       <ModulesFournis etat={{ etat: 'lus', ouverts: [] }}>
-        <AvecExercicesValides annees={[]}><CotisationsTab dossierId="dossier-de-test" modele={{ mode: 'tresorerie', compteNotesDeFrais: '455000', plan: PLAN_PAR_DEFAUT, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT }} /></AvecExercicesValides>
+        <AvecExercicesValides annees={[]}><CotisationsTab dossierId="dossier-de-test" modele={{ mode: 'tresorerie', compteNotesDeFrais: '455000', plan: PLAN_PAR_DEFAUT, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT }} exerciceReclame={2026} /></AvecExercicesValides>
       </ModulesFournis>,
     )
     expect(await screen.findByText('Ajouter une échéance')).toBeTruthy()

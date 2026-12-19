@@ -96,7 +96,12 @@ import { PHRASE_DES_COTISATIONS_DU_CONJOINT_COLLABORATEUR } from '../../lib/coti
 // deux échéances qu'un même prélèvement paie deviennent une seule, à leur somme, avant le rapprochement. Les deux gestes
 // passent par une mise à jour qui RETIENT la version lue (rien n'est écrit sur une échéance changée depuis), sous le verrou
 // des écritures du brouillon, et ne sont offerts que sur ce que l'onglet a lu en entier.
-export default function CotisationsTab({ dossierId, modele }: { dossierId: string; modele: ModeleComptable }) {
+// `exerciceReclame` : l'exercice que le cabinet clôt encore (JANV-Q3, `exerciceEncoreReclame`, calculé par la page du dossier avec
+// les clôtures, les exercices validés et la première année tenue) — SANS valeur par défaut : la carte des paramètres le prend sous
+// « Toutes », et l'oublier rendrait l'année en cours d'hier au moment où le cabinet clôt la précédente.
+export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
+  dossierId: string; modele: ModeleComptable; exerciceReclame: number
+}) {
   const modeComptable = modele.mode
   // La banque de chaque mouvement qui paie une échéance (MCB5, lib/banqueDuMouvement.ts) : le 512 de son compte bancaire.
   // Drapeau baissé, le plan lui-même, sans attente ; comptes en cours de lecture ou illisibles, les gestes se suspendent.
@@ -1095,8 +1100,9 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
   // (relecture adverse du 12/12/2026).
   const anneeRetenue: ValeurAnnee = typeof anneeFilter === 'number' && !anneesDisponibles.includes(anneeFilter) ? 'toutes' : anneeFilter
   const cotisationsFiltrees = anneeRetenue === 'toutes' ? cotisations : cotisations.filter((c) => anneeDe(c.echeance) === anneeRetenue)
-  // L'exercice de l'ACRE et du taux dentiste dans la carte des paramètres : celui choisi, sinon l'année en cours à Paris.
-  const anneeDesParametres = typeof anneeRetenue === 'number' ? anneeRetenue : anneeDe(aujourdHuiAParis())
+  // L'exercice de l'ACRE et du taux dentiste dans la carte des paramètres : celui choisi, sinon, sous « Toutes », l'exercice que le
+  // cabinet clôt encore (JANV-Q3, décision du 19/12/2026 : le 12 janvier, l'année d'avant tant qu'elle n'est ni close ni validée).
+  const anneeDesParametres = typeof anneeRetenue === 'number' ? anneeRetenue : exerciceReclame
 
   // La recherche ne filtre QUE les lignes affichées : les quatre totaux ci-dessous restent calculés
   // sur `cotisationsFiltrees`. Les brancher sur la recherche ferait varier le « reste à verser » et la

@@ -18,12 +18,15 @@ import { usePublierLeModeDuDossier } from '../context/ModeDuDossierOuvert'
 import { estOuvert, MODULE_DE_L_ONGLET, MOTS_DU_REFUS, TOUS_LES_MODULES } from '../lib/modulesDuCabinet'
 import AvisDuModuleFerme from '../components/AvisDuModuleFerme'
 import LimiteDuChargement from '../components/LimiteDuChargement'
-import AnneeTabs, { type ValeurAnnee } from '../components/AnneeTabs'
+import AnneeTabs from '../components/AnneeTabs'
 import { AnneeProvider, useAnnee } from '../context/AnneeContext'
 import { ExercicesValidesProvider } from '../context/ExercicesValidesContext'
 import Avatar from '../components/widgets/Avatar'
 import BandeauLecturePartielle from '../components/BandeauLecturePartielle'
 import { anneeDe, aujourdHuiAParis } from '../lib/format'
+import { exerciceEncoreReclame } from '../lib/resteAEnvoyer'
+import { exerciceOuvertParDefaut } from '../lib/exerciceOuvertParDefaut'
+import { lireAnneesCloturees } from '../lib/clotureExercice'
 import { lireTout } from '../lib/lectureComplete'
 import { messageErreur } from '../lib/messageErreur'
 import { estUneCoupureDuReseau } from '../lib/coupureDuReseau'
@@ -77,20 +80,6 @@ const TvaTab = lazy(CHARGEURS_DES_ONGLETS.tva)
 // Onglets où l'exercice sélectionné a un effet réel (voir AnneeContext) — le sélecteur d'exercice de
 // l'en-tête ne s'affiche que là, pas sur des écrans (Informations, Packs...) où il ne changerait rien.
 const TABS_AVEC_EXERCICE: DossierTab[] = ['pieces', 'banque', 'caisse', 'ecritures', 'statistiques', 'bilan', 'revision', 'inventaire', 'cloture']
-
-// Exercice le plus pertinent à afficher par défaut à l'ouverture du dossier — jamais "toutes" sur un
-// dossier qui a déjà de l'historique : mélanger plusieurs exercices dans un total (Clôture, en
-// particulier) n'a de sens que si l'utilisateur le choisit explicitement. Préfère l'année civile en
-// cours si elle a déjà de l'activité, sinon l'année précédente (cas courant : on clôture N-1 en début
-// d'année N), sinon la plus récente année avec de l'activité, sinon "toutes" (dossier neuf, rien à
-// mélanger).
-function calculerAnneeParDefaut(anneesDisponibles: number[]): ValeurAnnee {
-  if (anneesDisponibles.length === 0) return 'toutes'
-  const anneeCourante = anneeDe(aujourdHuiAParis())
-  if (anneesDisponibles.includes(anneeCourante)) return anneeCourante
-  if (anneesDisponibles.includes(anneeCourante - 1)) return anneeCourante - 1
-  return anneesDisponibles[0]
-}
 
 // LES MODULES DU CABINET DU DOSSIER (OPT3-Q1 (A), 19/11/2026) : tout ce que cette page monte — onglets, fiches, assistant —
 // suit les modules du cabinet AUQUEL LE DOSSIER APPARTIENT, lus avec l'identifiant du dossier (context/ModulesDuDossier.tsx ;
@@ -155,7 +144,10 @@ function PageDuDossier() {
   // l'écran et disparaissait au premier clic). Gardé avec le dossier pour lequel elle a échoué : la page ne se remonte pas d'un
   // dossier à l'autre, et l'échec de l'un ne se dit pas sur l'autre.
   const [echecDeLaDetection, setEchecDeLaDetection] = useState<{ dossierId: string; message: string } | null>(null)
-  const [annees, setAnnees] = useState<{ id: string; liste: number[]; motif: string | null } | null>(null)
+  // `cloturees` : les exercices que l'onglet Clôture a marqués clos (`exercices_clotures`), relus avec les années, pour l'exercice
+  // ouvert d'emblée et la carte des paramètres de Cotisations (JANV-Q1, JANV-Q3). Illisibles, rendus vides (`lireAnneesCloturees`) :
+  // l'exercice précédent reste celui qu'on tient, le côté qui demande, comme la Vue d'ensemble.
+  const [annees, setAnnees] = useState<{ id: string; liste: number[]; motif: string | null; cloturees: number[] } | null>(null)
   const motifAnnees = annees && annees.id === id ? annees.motif : null
   // Les exercices validés du dossier (voir ExercicesValidesContext), lus comme son identité : avec
   // l'identifiant pour lequel ils l'ont été. Sans eux, un onglet proposerait de modifier ce que la validation
@@ -217,6 +209,14 @@ function PageDuDossier() {
   // jusqu'à la migration) : baissé, nulle, et la règle d'hier tourne à l'identique. Levé, une colonne absente de la lecture ou
   // nulle se lit « non dite » — tout se réclame, le côté qui demande un document de trop.
   const premiereAnneeTenue = PREMIERE_ANNEE_TENUE_PREVUE ? premiereAnneeTenueDe(dossier) : null
+
+  // L'EXERCICE QUE LE CABINET CLÔT ENCORE (JANV-Q1, JANV-Q3, lib/resteAEnvoyer.ts) : le précédent tant qu'il n'est ni clos, ni
+  // validé, ni antérieur à la première année tenue, sinon l'année en cours à Paris — lue à chaque rendu, jamais au chargement.
+  // Les onglets ne se montent qu'avec les années et les exercices validés lus (`pret`) : avant, rien ne se calcule.
+  const anneeCourante = anneeDe(aujourdHuiAParis())
+  const exerciceReclame = annees && annees.id === id && exercicesValides
+    ? exerciceEncoreReclame(anneeCourante, annees.cloturees, exercicesValides.map((e) => e.annee), premiereAnneeTenue)
+    : null
 
   // LE DOSSIER CONSERVÉ DIX ANS (ligne 44, INAL5 ; lib/departDuClient.ts) : la coque le dit sur chaque onglet, une ligne
   // discrète qui mène à l'onglet Informations, où la conservation se lève — sinon le cabinet ne l'apprendrait qu'au refus de la
@@ -319,7 +319,7 @@ function PageDuDossier() {
   const commencerLaLectureDesAnnees = useDerniereLecture()
   const lireLesAnnees = useCallback(async (dossierId: string) => {
     const courante = commencerLaLectureDesAnnees()
-    const [pcs, lgs, ecr, fct, enc, anx] = await Promise.all([
+    const [pcs, lgs, ecr, fct, enc, anx, clotures] = await Promise.all([
       // Lues par tranches : tronquées, elles ne perdent pas des lignes visibles — elles font
       // disparaître un EXERCICE du sélecteur, et tout ce que le cabinet regarde ensuite est filtré
       // par lui (voir lib/lectureComplete.ts). Ce commentaire le disait depuis le début pendant que
@@ -356,6 +356,8 @@ function PageDuDossier() {
         supabase.from('a_nouveaux').select('date', { count: 'exact' })
           .eq('dossier_id', dossierId).order('id').range(debut, fin),
       ),
+      // Ne rejette jamais : une lecture refusée rend une liste vide (JANV-Q1, le côté qui réclame l'exercice précédent).
+      lireAnneesCloturees(dossierId),
     ])
     if (!courante()) return
     const annees = new Set<number>()
@@ -373,6 +375,7 @@ function PageDuDossier() {
       liste: [...annees].sort((a, b) => b - a),
       // Lues en partie, le motif d'aujourd'hui, de la première qui a manqué : rien ne s'affirme.
       motif: [pcs, lgs, ecr, fct, enc, anx].find((l) => !l.complete)?.motif ?? null,
+      cloturees: clotures.annees,
     })
   }, [commencerLaLectureDesAnnees])
   useEffect(() => {
@@ -555,7 +558,7 @@ function PageDuDossier() {
         </>
       ) : (
         <ExercicesValidesProvider exercices={exercicesValides ?? []} relire={relireExercicesValides}>
-          <AnneeProvider key={id} defaut={calculerAnneeParDefaut(anneesDisponibles)} relire={relireLesAnneesDuDossier}>
+          <AnneeProvider key={id} defaut={exerciceOuvertParDefaut(anneesDisponibles, anneeCourante, exerciceReclame ?? anneeCourante)} relire={relireLesAnneesDuDossier}>
             {cockpit}
             <DossierParcours tab={tab} onChange={allerA} mode={modeLu} />
             <BandeauLecturePartielle
@@ -691,7 +694,7 @@ function PageDuDossier() {
                 {tab === 'immobilisations' && modele && (
                   <ImmobilisationsTab dossierId={id} assujettiTva={dossier?.assujetti_tva ?? false} plan={modele.plan} mode={modele.mode} />
                 )}
-                {tab === 'cotisations' && modele && <CotisationsTab dossierId={id} modele={modele} />}
+                {tab === 'cotisations' && modele && <CotisationsTab dossierId={id} modele={modele} exerciceReclame={exerciceReclame ?? anneeCourante} />}
                 {/* L'onglet Inventaire (ligne 35, INV5) : routable le drapeau levé seulement, monté en ENGAGEMENT seulement — un dossier
                     tenu en comptabilité de trésorerie n'en reçoit aucun, et l'écran le dit sans rien lire. */}
                 {tab === 'inventaire' && INVENTAIRE_EXPORTE && dossier && modele && (

@@ -236,6 +236,25 @@ describe('pointsDeLaChecklist', () => {
     expect(zero.exerciceCourant.moisAttendus).toEqual([])
   })
 
+  // JANV-Q2 (décision du cabinet du 19/12/2026) : la tuile « Relevés » porte l'exercice que le cabinet clôt encore — le précédent
+  // tant qu'il se réclame, ses douze mois —, et l'exercice en cours une fois le précédent clos, validé, ou antérieur à la première
+  // année tenue. Ses mois sont ceux de la liste (`manquantsDe`), jamais un autre calcul.
+  it('la tuile « Relevés » suit l’exercice que le cabinet clôt encore', () => {
+    const d = donnees({ lignes: [ligne({ date: '2025-02-10' }), ligne({ id: 'l-2', date: '2026-03-10' })] })
+    const reclame = pointsDeLaChecklist(d, { ...CONTEXTE, moisEcoules: 0 }).relevesDeLaTuile
+    expect(reclame.exercice.annee).toBe(2025)
+    expect(reclame.exercice.moisAttendus).toHaveLength(12)
+    expect(reclame.moisRecus).toBe(1)
+    expect(reclame.moisManquants).toHaveLength(11)
+    expect(reclame.moisManquants).not.toContain(2)
+    const valide = pointsDeLaChecklist(d, { ...CONTEXTE, anneesValidees: [2025] }).relevesDeLaTuile
+    expect(valide.exercice.annee).toBe(2026)
+    expect(valide.moisRecus).toBe(1)
+    expect(valide.moisManquants).toHaveLength(8)
+    expect(pointsDeLaChecklist(donnees({ ...d, anneesCloturees: [2025] }), CONTEXTE).relevesDeLaTuile.exercice.annee).toBe(2026)
+    expect(pointsDeLaChecklist(d, { ...CONTEXTE, premiereAnneeTenue: 2026 }).relevesDeLaTuile.exercice.annee).toBe(2026)
+  })
+
   it('ne montre que les points qui comptent quelque chose, rangés en paramétrage et en travail', () => {
     const r = pointsDeLaChecklist(donnees({ lignes: [ligne({ statut: 'non_rapprochee' })] }), { ...CONTEXTE, statutTva: null })
     expect(r.pointsATraiter.map((p) => p.id)).toEqual(expect.arrayContaining(['statut-tva', 'lignes-non-rapprochees']))

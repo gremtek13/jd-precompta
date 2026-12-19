@@ -29,7 +29,7 @@ const TRESORERIE: ModeleComptable = {
   prefixes: PREFIXES_PAR_DEFAUT,
 }
 const monter = () => render(
-  <AvecExercicesValides annees={[]}><CotisationsTab dossierId="dossier-de-test" modele={TRESORERIE} /></AvecExercicesValides>,
+  <AvecExercicesValides annees={[]}><CotisationsTab dossierId="dossier-de-test" modele={TRESORERIE} exerciceReclame={2026} /></AvecExercicesValides>,
 )
 const ligneDe = async (date: string) => (await screen.findByText(date)).closest('tr')!
 const fenetre = () => screen.getByRole('dialog')

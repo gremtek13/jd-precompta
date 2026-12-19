@@ -84,6 +84,18 @@ export function anneesQuiNeSeReclamentPlus(anneesCloturees: readonly number[], a
   return [...new Set([...anneesCloturees, ...anneesValidees])].sort((a, b) => a - b)
 }
 
+// L'EXERCICE QUE LE CABINET CLÔT ENCORE (JANV-Q1 à Q3, décisions du cabinet du 19/12/2026) : l'exercice précédent tant qu'il se
+// réclame — ni clos, ni validé, ni antérieur à la première année tenue —, sinon l'année en cours. La règle même de la liste de la
+// Vue d'ensemble et du tableau de bord (`exercicesAReclamer`, `anneesQuiNeSeReclamentPlus`, VUE-Q1 et VUE-Q2 (A)), jamais
+// recopiée : l'exercice qu'un dossier ouvre d'emblée, la tuile « Relevés » de la Vue d'ensemble et la carte des paramètres de
+// Cotisations sous « Toutes » la suivent. Des marques illisibles se passent vides : l'exercice précédent reste celui qu'on tient,
+// le côté qui demande. `premiereAnneeTenue` SANS valeur par défaut, comme `exercicesAReclamer`. Pur : ni base, ni horloge.
+export function exerciceEncoreReclame(
+  annee: number, anneesCloturees: readonly number[], anneesValidees: readonly number[], premiereAnneeTenue: number | null,
+): number {
+  return exercicesAReclamer(annee, 0, anneesQuiNeSeReclamentPlus(anneesCloturees, anneesValidees), premiereAnneeTenue)[0].annee
+}
+
 const MOIS_DE_L_ANNEE = Array.from({ length: 12 }, (_, i) => i + 1)
 
 // Les mois de CET exercice dont aucune ligne bancaire ne porte la date. `lignes` est la collection
