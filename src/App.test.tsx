@@ -76,6 +76,19 @@ vi.mock('./lib/supabase', () => {
   }
 })
 
+// Le préchargement de la première page (pages/chargeursDesPages.ts), la vraie fonction, observée au passage.
+const precharges = vi.hoisted(() => [] as { espace: string; chemin: string; ecransMontes: number }[])
+vi.mock('./pages/chargeursDesPages', async (importOriginal) => {
+  const original = await importOriginal<typeof import('./pages/chargeursDesPages')>()
+  return {
+    ...original,
+    prechargerLaPage: (espace: 'cabinet' | 'client', chemin: string) => {
+      precharges.push({ espace, chemin, ecransMontes: faux.ecrans.length })
+      original.prechargerLaPage(espace, chemin)
+    },
+  }
+})
+
 vi.mock('./components/Layout', async () => {
   const { Outlet } = await import('react-router-dom')
   return { default: () => <Outlet /> }
@@ -237,5 +250,41 @@ describe('App — les accès du compte illisibles', () => {
     await charger('/')
     expect(await screen.findByText('Accueil du client')).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+// LE MORCEAU DE LA PREMIÈRE PAGE (19/12/2026, pages/chargeursDesPages.ts) : dès le rôle lu, la page que l'adresse montera est
+// demandée — avant qu'aucun écran ne se monte —, celle de l'espace du rôle ; des accès illisibles ou l'absence de session n'en
+// demandent aucune. Le préchargement est la vraie fonction, observée au passage : il ne change aucun écran.
+describe('App — le morceau de la première page', () => {
+  beforeEach(() => { precharges.length = 0 })
+
+  it('le client : son accueil, demandé avant tout écran', async () => {
+    faux.sessionInitiale = { access_token: 'jeton-ordinaire', user: CLIENT }
+    await charger('/')
+    expect(await screen.findByText('Accueil du client')).toBeTruthy()
+    expect(precharges).toEqual([{ espace: 'client', chemin: '/', ecransMontes: 0 }])
+    expect(faux.ecrans).toEqual(['accueil du client'])
+  })
+
+  it('le cabinet : la page de l’adresse', async () => {
+    faux.sessionInitiale = { access_token: 'jeton-ordinaire', user: CHEF }
+    await charger('/#/dossiers')
+    expect(await screen.findByText('Liste des dossiers')).toBeTruthy()
+    expect(precharges).toEqual([{ espace: 'cabinet', chemin: '/dossiers', ecransMontes: 0 }])
+  })
+
+  it('sans session, aucune', async () => {
+    await charger('/#/accueil')
+    expect(await screen.findByRole('button', { name: 'Se connecter' })).toBeTruthy()
+    expect(precharges).toEqual([])
+  })
+
+  it('des accès illisibles, aucune', async () => {
+    faux.lectureEnEchec = 'memberships'
+    faux.sessionInitiale = { access_token: 'jeton-ordinaire', user: CLIENT }
+    await charger('/')
+    await screen.findByRole('alert')
+    expect(precharges).toEqual([])
   })
 })
