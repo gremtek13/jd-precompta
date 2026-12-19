@@ -66,7 +66,20 @@ const vue = async (page, nom) => {
 
 const ETAPES = [
   { nom: 'accueil', chemin: '#/accueil', jouer: async (page) => { await attendre(page, /Bonjour|Ton espace|Ta banque/) } },
-  { nom: 'mes-pieces', chemin: '#/mes-pieces', jouer: async (page) => { await attendre(page, /Dépose|Déposer/) } },
+  {
+    nom: 'mes-pieces', chemin: '#/mes-pieces',
+    jouer: async (page) => {
+      await attendre(page, /Dépose|Déposer/)
+      // « Ce qu'il reste à envoyer » (DEROULE-CLIENT.md, 1) : en janvier, les factures et les appels de l'année qui commence ne se
+      // réclament pas avant la fin du mois (JANV-Q4), et décembre n'y est plus une fois son relevé importé par le cabinet.
+      if (avecLeCabinet && DATE_DEMO >= '2027-01-01' && DATE_DEMO < '2027-01-31') {
+        await attendre(page, /Relevés bancaires 2027/)
+        const texte = await page.locator('.main').innerText()
+        if (/(Factures et documents|Appels de cotisation) 2027/.test(texte)) throw new Error('« Ce qu’il reste à envoyer » réclame déjà les pièces ou les appels de 2027 en janvier')
+        if (/Mois manquants/.test(texte)) throw new Error('« Ce qu’il reste à envoyer » réclame encore un mois de relevé, que le déroulé dit couvert')
+      }
+    },
+  },
   { nom: 'ma-banque', chemin: '#/ma-banque', jouer: async (page) => { await attendre(page, 'Mon année') } },
   {
     nom: 'ma-banque-mon-annee', chemin: '#/ma-banque',
