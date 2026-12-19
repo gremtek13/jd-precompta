@@ -991,6 +991,8 @@ const ETAPES_LECTURE = [
   'Resend piece-jointe', `réseau GET ${HOTE_PIECES_JOINTES}/pj-0`, `réseau POST ${HOTE_PROJET}/functions/v1/extract-piece`,
 ]
 const deposeeApres = (...lecture: string[]) => [...ETAPES_LECTURE, ...lecture, 'stockage upload pieces']
+// À la borne exacte (20 Mio), la pièce jointe dépasse la borne de la lecture d'extract-piece (10 Mio, 413) : déposée sans lecture.
+const DEPOSEE_A_LA_BORNE = [...ETAPES_LECTURE, 'stockage upload pieces', 'écriture insert pieces']
 
 // Les bornes du seau des pièces (ligne 22.6) : un nom de pièce jointe inventé, qu'aucun journal ne doit porter, et le
 // début d'un document Word — un format que le seau n'admet pas.
@@ -1028,6 +1030,33 @@ const NOM_NOTE = 'Trelvandor-Mirquaze.txt'
 const CONTENU_NOTE = 'Contenu Vrelmondaxe Quarzibul du harnais'
 const NOTE = new TextEncoder().encode(CONTENU_NOTE)
 const LOURDE = 20 * 1024 * 1024 + 1
+// Une pièce jointe démesurée (64 Mio), servie en flux par morceaux d'un Mio (relecture de sécurité du 19/12/2026) :
+// `pieceTiree` dit ce que la fonction en a tiré, et si elle a annulé le flux.
+const PIECE_DEMESUREE = 64 * 1024 * 1024
+const pieceTiree = { octets: 0, annule: false }
+function pieceJointeAuFlux(total: number, entetes: Record<string, string> = {}): Response {
+  pieceTiree.octets = 0
+  pieceTiree.annule = false
+  let restant = total
+  const flux = new ReadableStream<Uint8Array>({
+    pull(controleur) {
+      if (restant <= 0) { controleur.close(); return }
+      const morceau = Math.min(MORCEAU_DU_FLUX, restant)
+      restant -= morceau
+      const octets = new Uint8Array(morceau)
+      if (pieceTiree.octets === 0) octets.set(PNG.subarray(0, Math.min(PNG.length, morceau)))
+      pieceTiree.octets += morceau
+      controleur.enqueue(octets)
+    },
+    cancel() { pieceTiree.annule = true },
+  }, { highWaterMark: 0 })
+  return new Response(flux, { headers: entetes })
+}
+/** Jamais plus que `auPlus` octets tirés de la pièce jointe ; le flux annulé, ou lu jusqu'au bout, selon `annule`. */
+const pieceJointeTiree = (auPlus: number, annule: boolean): string[] => [
+  ...(pieceTiree.octets <= auPlus ? [] : [`${pieceTiree.octets} octets tirés du flux, au plus ${auPlus} attendus`]),
+  ...(pieceTiree.annule === annule ? [] : [annule ? 'le flux n’a pas été annulé' : 'le flux a été annulé']),
+]
 // Une pièce jointe arrivée vide (ligne 22.91) : son nom inventé, qu'aucun journal ni aucune trace ne doit porter.
 const NOM_VIDE = 'Glorvandine-Stebulaire.pdf'
 const VIDE = new Uint8Array(0)
@@ -1145,6 +1174,13 @@ export const LECTURE_TROP_TARD = 'trop peu de temps pour une lecture : rien n’
 export const PRISE_NON_ACHEVEE = 'une autre réception tient la pièce jointe sans l’avoir achevée : rien de dépensé, 503 — Resend rejouera'
 export const PRISE_ACHEVEE = 'une autre réception a achevé la pièce jointe : sautée, rien de dépensé, 200'
 export const ETAT_DE_LA_RESERVATION_ILLISIBLE = 'l’état de la réservation illisible : le côté qui rejoue, 503'
+// LES LECTURES BORNÉES DE LA RÉCEPTION (relecture de sécurité du 19/12/2026) : les noms des scénarios, que les défauts plantés désignent.
+export const PIECE_JOINTE_AU_FLUX = 'une pièce jointe plus lourde que la borne d’une pièce : écartée avant tout dépôt, consignée pour le cabinet'
+export const PIECE_JOINTE_ANNONCEE = 'une pièce jointe dont le Content-Length annonce 64 Mo : écartée sans rien en tirer, au poids annoncé'
+export const PIECE_JOINTE_AU_POIDS_MENTEUR = 'une pièce jointe de 64 Mo sous un Content-Length de 1 000 octets : la lecture s’arrête à la borne'
+export const PIECE_JOINTE_A_LA_BORNE = 'une pièce jointe de 20 Mio exactement, la borne : téléchargée entière et déposée'
+export const RESEND_SANS_REPONSE = 'Resend ne répond pas à la demande d’une pièce jointe : abandonnée à son délai, consignée en dépôt échoué'
+export const LECTURE_RENDUE_DEMESUREE = 'extract-piece rend une lecture démesurée : lue jusqu’à sa borne, la pièce jointe déposée sans lecture'
 export const LECTURES_ILLISIBLES = 'le compte des lectures du jour illisible : la pièce jointe se dépose sans lecture, le côté fermé'
 // Une autre image que PNG, pour qu'une seconde pièce jointe ne soit pas le doublon de la première.
 const PNG_DIFFERENTE = new Uint8Array([...PNG, 0])
@@ -1725,19 +1761,109 @@ const RECEIVE_EMAIL: ContratFonction = {
         ],
       },
     },
+    // LA PIÈCE JOINTE LUE SOUS LA BORNE D'UNE PIÈCE (relecture de sécurité du 19/12/2026) : elle se téléchargeait EN ENTIER avant
+    // que son poids ne se juge. Servie en flux, ce qu'en tire la fonction se compte : jamais plus que la borne et un morceau,
+    // le flux annulé ; un en-tête qui annonce plus refuse sans rien tirer ; un en-tête menteur ne change rien ; à la borne
+    // exacte, elle se dépose comme hier.
     {
-      nom: 'une pièce jointe plus lourde que la borne d’une pièce : écartée avant tout dépôt, consignée pour le cabinet',
+      nom: PIECE_JOINTE_AU_FLUX,
       preparer: (m, voisine) => {
-        const lourde = new Uint8Array(LOURDE)
-        lourde.set(PNG)
-        boiteAuxLettres(m, voisine, { octets: lourde })
+        boiteAuxLettres(m, voisine)
+        m.hotes[HOTE_PIECES_JOINTES] = () => pieceJointeAuFlux(PIECE_DEMESUREE)
       },
       requete: requeteWebhook(evenementRecu()),
       attendu: {
         statut: 200, depenses: ecartee('pj-0'),
         verifier: (_r, m) => [
-          ...journalise(m, /Pièce jointe écartée, 20971521 octets au-delà de la borne de 20971520 : pj-0/, 'l’écart du poids'),
+          ...journalise(m, /^Pièce jointe écartée, plus de 20971520 octets \(lecture arrêtée à la borne\) : pj-0$/, 'l’écart du poids'),
           ...ecartsConsignes(m, [{ raison: 'taille', octets: LOURDE }], ['facture-0', 'png']),
+          ...pieceJointeTiree(LOURDE - 1 + MORCEAU_DU_FLUX, true),
+        ],
+      },
+    },
+    {
+      nom: PIECE_JOINTE_ANNONCEE,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.hotes[HOTE_PIECES_JOINTES] = () => pieceJointeAuFlux(PIECE_DEMESUREE, { 'Content-Length': String(PIECE_DEMESUREE) })
+      },
+      requete: requeteWebhook(evenementRecu()),
+      attendu: {
+        statut: 200, depenses: ecartee('pj-0'),
+        verifier: (_r, m) => [
+          ...journalise(m, /^Pièce jointe écartée, 67108864 octets annoncés au-delà de la borne de 20971520 : pj-0$/, 'l’écart du poids annoncé'),
+          ...ecartsConsignes(m, [{ raison: 'taille', octets: PIECE_DEMESUREE }], ['facture-0', 'png']),
+          ...pieceJointeTiree(0, true),
+        ],
+      },
+    },
+    {
+      nom: PIECE_JOINTE_AU_POIDS_MENTEUR,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.hotes[HOTE_PIECES_JOINTES] = () => pieceJointeAuFlux(PIECE_DEMESUREE, { 'Content-Length': '1000' })
+      },
+      requete: requeteWebhook(evenementRecu()),
+      attendu: {
+        statut: 200, depenses: ecartee('pj-0'),
+        verifier: (_r, m) => [
+          ...journalise(m, /^Pièce jointe écartée, plus de 20971520 octets \(lecture arrêtée à la borne\) : pj-0$/, 'l’écart du poids'),
+          ...ecartsConsignes(m, [{ raison: 'taille', octets: LOURDE }], ['facture-0', 'png']),
+          ...pieceJointeTiree(LOURDE - 1 + MORCEAU_DU_FLUX, true),
+        ],
+      },
+    },
+    {
+      nom: PIECE_JOINTE_A_LA_BORNE,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.hotes[HOTE_PIECES_JOINTES] = () => pieceJointeAuFlux(LOURDE - 1, { 'Content-Length': String(LOURDE - 1) })
+      },
+      requete: requeteWebhook(evenementRecu()),
+      attendu: {
+        statut: 200, depenses: DEPOSEE_A_LA_BORNE,
+        verifier: (_r, m) => [
+          ...ecartsConsignes(m, [], ['facture-0', 'png']),
+          ...(lignes(m, 'pieces').length === 1 ? [] : [`${lignes(m, 'pieces').length} pièce(s) déposée(s) au lieu d’une`]),
+          ...pieceJointeTiree(LOURDE - 1, false),
+          ...(pieceTiree.octets === LOURDE - 1 ? [] : [`${pieceTiree.octets} octets tirés, la pièce jointe entière attendue`]),
+        ],
+      },
+    },
+    // LA DEMANDE FAITE À RESEND SOUS SON DÉLAI (relecture de sécurité du 19/12/2026) : Resend ne répond pas ; la demande
+    // s'abandonne à son délai, la pièce jointe se consigne en dépôt échoué, au poids inconnu, sa réservation laissée au rejeu.
+    {
+      nom: RESEND_SANS_REPONSE,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.resend.sansReponse = true
+      },
+      requete: requeteWebhook(evenementRecu()),
+      attendu: {
+        statut: 200, depenses: ['Resend piece-jointe', 'écriture upsert pieces_jointes_ecartees'],
+        verifier: (_r, m) => [
+          ...((m.notes.demandeSansDelai ?? []).length === 0 ? [] : ['la demande à Resend est partie sans délai']),
+          ...journalise(m, /^Récupération pièce jointe échouée: pj-0 \(application_error\)$/, 'la demande abandonnée, par son seul genre'),
+          ...ecartsConsignes(m, [{ raison: 'depot', octets: null }], ['facture-0', 'png']),
+        ],
+      },
+    },
+    // LA LECTURE RENDUE PAR EXTRACT-PIECE SOUS SA BORNE (relecture de sécurité du 19/12/2026) : une réponse démesurée ne se lit
+    // pas en entier ; la pièce jointe se dépose sans lecture, comme une lecture ratée.
+    {
+      nom: LECTURE_RENDUE_DEMESUREE,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.hotes[HOTE_PROJET] = () => pieceJointeAuFlux(PIECE_DEMESUREE)
+      },
+      requete: requeteWebhook(evenementRecu()),
+      attendu: {
+        statut: 200, depenses: [...ETAPES_LECTURE, 'stockage upload pieces', 'écriture insert pieces'],
+        verifier: (_r, m) => [
+          ...journalise(m, /^\[receive-email\] lecture d'extract-piece illisible ou au-delà de sa borne : pièce jointe déposée sans lecture$/, 'la lecture démesurée'),
+          ...ecartsConsignes(m, [], ['facture-0', 'png']),
+          ...(lignes(m, 'pieces').length === 1 ? [] : [`${lignes(m, 'pieces').length} pièce(s) déposée(s) au lieu d’une`]),
+          ...pieceJointeTiree(32 * 1024 * 1024 + MORCEAU_DU_FLUX, true),
         ],
       },
     },

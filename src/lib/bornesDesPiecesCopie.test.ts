@@ -115,7 +115,9 @@ describe('la copie du bloc bornesDesPieces dans receive-email', () => {
     const horsBloc = FONCTION.replace(ORIGINE, '')
     expect(horsBloc).toMatch(/const type = typeDeLaPieceJointe\(nomFichier, bytes\.subarray\(0, 16\)\)/)
     expect(horsBloc).toMatch(/if \(type === null\) \{/)
-    expect(horsBloc).toMatch(/if \(bytes\.byteLength > TAILLE_MAX_PIECE\) \{/)
+    // La borne se juge pendant le téléchargement (relecture de sécurité du 19/12/2026) : le corps lu sous elle, jamais en entier.
+    expect(horsBloc).toMatch(/return await reponseSousSaBorne\(res, TAILLE_MAX_PIECE\)/)
+    expect(horsBloc).not.toMatch(/arrayBuffer\(\)/)
     expect(horsBloc).toMatch(/\.upload\(path, new Blob\(\[bytes\], \{ type \}\)\)/)
     // Ni le type que déclare l'expéditeur — hors du seul compte au journal (ligne 22.92) —, ni la borne écrite en dur.
     expect(typeDeclareHorsDuCompte(FONCTION)).toEqual([])
@@ -129,7 +131,7 @@ describe('la copie du bloc bornesDesPieces dans receive-email', () => {
     expect(horsBloc.indexOf('typeDeLaPieceJointe(nomFichier')).toBeGreaterThan(-1)
     expect(horsBloc.indexOf('typeDeLaPieceJointe(nomFichier')).toBeLessThan(depot)
     expect(horsBloc).toMatch(/function typeDeLaPieceJointe\([^)]*\)[^{]*\{\n  return typeParSignature\(debut\) === "application\/pdf" \? "application\/pdf" : typeDUnePiece\(nom, debut\)\n\}/)
-    expect(horsBloc.indexOf('> TAILLE_MAX_PIECE')).toBeLessThan(depot)
+    expect(horsBloc.indexOf('reponseSousSaBorne(res, TAILLE_MAX_PIECE)')).toBeLessThan(depot)
   })
 
   it('le garde mord : un caractère changé dans la copie, ou une extension de plus, se voit — en texte et à l’exécution', () => {

@@ -66,7 +66,9 @@ export function phraseDeLaRaison(e: Pick<PieceJointeEcartee, 'raison' | 'octets'
   // Le format et la taille ont toujours leur poids — la base l'exige (`pieces_jointes_ecartees_poids_connu`) — : sans
   // lui, rien ne s'invente non plus.
   if (e.raison === 'format') return e.octets === null ? 'format non pris en charge' : `format non pris en charge (${poids(e.octets)})`
-  if (e.octets === null) return `au-delà des ${poids(TAILLE_MAX_PIECE)} qu’une pièce peut peser`
+  // La borne et un octet : ce que receive-email consigne quand sa lecture s'arrête à la borne sans que le poids soit annoncé
+  // (relecture de sécurité du 19/12/2026) — « au moins », pas un poids : dit sans chiffre, comme un poids inconnu.
+  if (e.octets === null || e.octets === TAILLE_MAX_PIECE + 1) return `au-delà des ${poids(TAILLE_MAX_PIECE)} qu’une pièce peut peser`
   const dits = poidsFaceALaBorne([e.octets], TAILLE_MAX_PIECE)
   return `au-delà des ${dits.borne} qu’une pièce peut peser (${dits.lus[0]})`
 }

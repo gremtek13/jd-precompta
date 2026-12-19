@@ -10,6 +10,8 @@ import {
   SCENARIOS_RECEPTION_SOUS_L_AUTEUR, jugerScenario, LECTURES_AU_BORD, LECTURES_AU_PLAFOND, LECTURES_DES_TROIS_SOURCES, LECTURES_HORS_DU_COMPTE,
   LECTURES_ILLISIBLES, LECTURE_DU_DOSSIER_TOMBEE, RECEPTION_AU_BUDGET, LECTURE_ABANDONNEE, LECTURE_TROP_TARD, PRISE_NON_ACHEVEE, PRISE_ACHEVEE,
   ETAT_DE_LA_RESERVATION_ILLISIBLE, type ContratFonction, type Contexte,
+  PIECE_JOINTE_AU_FLUX, PIECE_JOINTE_ANNONCEE, PIECE_JOINTE_AU_POIDS_MENTEUR, PIECE_JOINTE_A_LA_BORNE, RESEND_SANS_REPONSE,
+  LECTURE_RENDUE_DEMESUREE,
   BCE_MUETTE, BCE_TROP_VOLUMINEUSE, BCE_COUPEE, DATE_IMPOSSIBLE_POUR_LA_BCE, COURS_REFUSE_PAR_LA_BASE, RATTACHEMENT_EN_ANGLAIS,
   RATTACHEMENT_DE_LA_LECTURE_EN_ANGLAIS, TEXTRACT_EN_ANGLAIS, MODELE_QUI_CITE_LE_DOCUMENT, RETRAIT_DE_S3_REFUSE,
   PRESTATAIRE_EN_ANGLAIS, CLE_QUE_WEBCRYPTO_REFUSE, ACCES_EN_PANNE_EN_ANGLAIS, PAGE_DE_MOUVEMENTS_TROP_VOLUMINEUSE,
@@ -687,8 +689,48 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   },
   {
     slug: 'receive-email', quoi: 'la trace d’un poids refusé jetée',
-    remplacements: [['        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "taille", bytes.byteLength)\n', '']],
-    scenario: 'une pièce jointe plus lourde que la borne d’une pièce : écartée avant tout dépôt, consignée pour le cabinet',
+    remplacements: [['        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "taille", octets)\n', '']],
+    scenario: PIECE_JOINTE_AU_FLUX,
+  },
+  // LES LECTURES BORNÉES DE LA RÉCEPTION (relecture de sécurité du 19/12/2026) : la pièce jointe lue en entier, comme avant la
+  // correction ; l'en-tête qui annonce plus ignoré ; un en-tête menteur cru ; la borne décalée d'un cran, à l'en-tête puis au
+  // flux ; la demande faite à Resend sans délai ; la lecture d'extract-piece lue en entier.
+  {
+    slug: 'receive-email', quoi: 'la pièce jointe téléchargée en entier avant que son poids ne se juge',
+    remplacements: [['        return await reponseSousSaBorne(res, TAILLE_MAX_PIECE)\n', '        return { octets: new Uint8Array(await res.arrayBuffer()) }\n']],
+    scenario: PIECE_JOINTE_AU_FLUX,
+  },
+  {
+    slug: 'receive-email', quoi: 'le Content-Length d’une pièce jointe ignoré',
+    remplacements: [['  if (/^\\d+$/.test(annonce) && Number(annonce) > borne) {\n    await res.body?.cancel().catch(() => {})\n    return { auDela: Number.isSafeInteger(Number(annonce)) ? Number(annonce) : null }\n  }\n', '']],
+    scenario: PIECE_JOINTE_ANNONCEE,
+  },
+  {
+    slug: 'receive-email', quoi: 'le Content-Length d’une pièce jointe cru quand il annonce peu',
+    remplacements: [['    if (total > borne) {\n      // Le reste ne se lit pas : le flux s\'annule, et ce qui en est déjà lu se jette.\n      await lecteur.cancel().catch(() => {})\n      return { auDela: null }\n',
+      '    if (total > borne && !/^\\d+$/.test(annonce)) {\n      await lecteur.cancel().catch(() => {})\n      return { auDela: null }\n']],
+    scenario: PIECE_JOINTE_AU_POIDS_MENTEUR,
+  },
+  {
+    slug: 'receive-email', quoi: 'la borne de l’en-tête décalée d’un cran (la pièce jointe de 20 Mio écartée)',
+    remplacements: [['Number(annonce) > borne) {\n    await res.body', 'Number(annonce) >= borne) {\n    await res.body']],
+    scenario: PIECE_JOINTE_A_LA_BORNE,
+  },
+  {
+    slug: 'receive-email', quoi: 'la borne du flux décalée d’un cran (la pièce jointe de 20 Mio écartée)',
+    remplacements: [['    if (total > borne) {\n      // Le reste ne se lit pas : le flux s\'annule, et ce qui en est déjà lu se jette.\n      await lecteur.cancel().catch(() => {})\n      return { auDela: null }\n',
+      '    if (total >= borne) {\n      await lecteur.cancel().catch(() => {})\n      return { auDela: null }\n']],
+    scenario: PIECE_JOINTE_A_LA_BORNE,
+  },
+  {
+    slug: 'receive-email', quoi: 'la demande faite à Resend sans délai',
+    remplacements: [['resend.emails.receiving.attachments.get({ emailId: email_id, id: fichier.id }, { signal }))', 'resend.emails.receiving.attachments.get({ emailId: email_id, id: fichier.id }))']],
+    scenario: RESEND_SANS_REPONSE,
+  },
+  {
+    slug: 'receive-email', quoi: 'la lecture rendue par extract-piece lue en entier',
+    remplacements: [['    const result = await jsonSousSaBorne(res, BORNE_DE_LA_LECTURE_RENDUE)\n', '    const result: unknown = await res.json().catch(() => undefined)\n']],
+    scenario: LECTURE_RENDUE_DEMESUREE,
   },
   {
     slug: 'receive-email', quoi: 'la raison mal écrite',
