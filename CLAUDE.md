@@ -221,7 +221,7 @@ outils/captures/  banc VERSIONNÉ : l'application et un faux Supabase sous Playw
                   gestes.mjs : les gestes qui écrivent, sous le levier `banc-ecritures` du faux (l'effet seul, jamais un refus de la base).
                   fenetres.mjs : chaque fenêtre que les visites de debordements.mjs ouvrent, jugée au clavier (focus, Tab, Échap, ouvreur).
                   saisies.mjs : les champs de nombre tapés au clavier sous un Chromium français puis anglais, ce qui part confronté (saisiesDuBanc.test.ts).
-                  parcoursDuPraticien.mjs et parcoursDuCabinet.mjs : le parcours entier du praticien, puis du cabinet, sur un iPhone émulé, ses fautes comptées ; demonstration.mjs et demonstrationClient.mjs : les deux déroulés.
+                  parcoursDuPraticien.mjs et parcoursDuCabinet.mjs : le parcours entier du praticien, puis du cabinet, sur un iPhone émulé, ses fautes comptées ; parcoursDuCabinetNeuf.mjs : le premier quart d'heure d'un cabinet sans dossier, socle seul puis tout ouvert ; `PARCOURS_DATE` rejoue un parcours à une autre date ; demonstration.mjs et demonstrationClient.mjs : les deux déroulés.
 outils/cotisations/  oracle.mjs : les cas de référence Urssaf (moteur installé à la demande, jamais en dépendance).
 outils/facturation/  valider.mjs, cdar/valider.mjs, ereporting/valider.mjs : les exemples fictifs jugés par les
                   instruments officiels (hors du dépôt, à leur empreinte), confrontés par leurs tests.
@@ -1424,7 +1424,7 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
 - **Une suppression se confirme, et la confirmation NOMME ce qu'on perd** → « UNE SUPPRESSION SE CONFIRME ». En lot, la
   ligne d'abord, le fichier seulement si la base a RENDU la ligne (`.select('id').maybeSingle()`), le bilan dit
   (`lib/bilanSuppression.ts`).
-- **Un fichier s'ouvre par `lib/apercu.ts` seulement** (pas de `noopener`, retour de `window.open` lu ; depuis le 18/12/2026 l'onglet s'ouvre VIDE dans le geste, avant toute attente, `opener` coupé, puis reçoit l'adresse — Safari iOS bloque une fenêtre ouverte après une attente ; un appelant qui attend d'abord réserve l'onglet, `reserverUnOnglet`, `ouvrirApercuDans`, `fermerLOnglet` → « SIXIÈME VAGUE » ; un fichier qui ne s'affiche pas, un pack, se télécharge dans l'onglet courant par `telechargerDuStockage`) → « UN BOUTON QUI
+- **Un fichier s'ouvre par `lib/apercu.ts` seulement** (pas de `noopener`, retour de `window.open` lu ; depuis le 18/12/2026 l'onglet s'ouvre VIDE dans le geste, avant toute attente, `opener` coupé, puis reçoit l'adresse — Safari iOS bloque une fenêtre ouverte après une attente ; un appelant qui attend d'abord réserve l'onglet, `reserverUnOnglet`, `ouvrirApercuDans`, `fermerLOnglet` → « SIXIÈME VAGUE » ; un fichier qui ne s'affiche pas, un pack, se télécharge dans l'onglet courant par `telechargerDuStockage` ; chaque appelant sous un verrou testé AVANT l'onglet réservé, `ouvrirJustificatif` sous un verrou par chemin) → « UN BOUTON QUI
   OUVRE UN FICHIER ».
 - **Un fichier se télécharge par `lib/telechargement.ts` seulement** (l'adresse libérée après une minute, Safari iOS ; `telechargementsDifferes.test.ts`) ; un état CSV
   qu'un tableur ouvre passe `lib/csvPourTableur.ts` (CWE-1236), le FEC, ACD, le texte délimité et la fiche client restant à l'octet → « DIX AGENTS EN PARALLÈLE, SUITE ».
