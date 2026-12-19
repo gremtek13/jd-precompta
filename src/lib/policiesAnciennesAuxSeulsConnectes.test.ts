@@ -122,6 +122,24 @@ describe('les policies d’avant aux seuls comptes connectés (la préparée n°
     expect(retour).toContain('p.polroles = array[0]::oid[]) l;')
   })
 
+  it('le délai d’attente d’un verrou est la première instruction de la garde de tête, dans la migration comme dans son retour', () => {
+    // Trente-six relations sous verrou exclusif jusqu'à la fin de la transaction : sans ce délai, une transaction qui tient
+    // l'une d'elles fait attendre la migration, et l'application derrière elle, jusqu'à l'abandon de PostgREST (8 s). Joué sur
+    // une copie de réplique le 19/12/2026 : l'échec vers 3 s, rien de changé, la requête de l'application servie.
+    for (const [nom, texte] of [['la migration', MIGRATION], ['le retour', RETOUR]] as const) {
+      const code = sansCommentaires(texte)
+      // La garde de tête est la première instruction du texte : rien ne prend un verrou avant le délai.
+      expect(code.trimStart().startsWith('do $garde$\n'), nom).toBe(true)
+      const garde = /^do \$garde\$\n[\s\S]*?^\$garde\$;$/m.exec(code)?.[0] ?? ''
+      const debut = /^begin$/m.exec(garde)
+      expect(debut, nom).not.toBeNull()
+      const corps = garde.slice((debut?.index ?? garde.length) + 'begin'.length)
+      expect(corps.split('\n').map((l) => l.trim()).find(Boolean), nom).toBe("perform set_config('lock_timeout', '3s', true);")
+      // Posé une fois, local à la transaction (`true`), et nulle part ailleurs.
+      expect(code.match(/lock_timeout/gi), nom).toHaveLength(1)
+    }
+  })
+
   it('le bloc PU de rls.sql : en attente avant elle, jugé après, et deux mutations', () => {
     expect(BLOC_PU).toContain('EN ATTENTE de la migration policies_anciennes_aux_seuls_connectes')
     expect(BLOC_PU).toContain('elsif n = 53 and empreinte = empreinte_d_hier then')
