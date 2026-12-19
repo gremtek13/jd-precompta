@@ -16,7 +16,10 @@
 --   MG-B. ce qui se refuse, sous le chef du cabinet et sous le propriétaire : la date, le montant, d'un mouvement affecté à une
 --         catégorie (par `affecter_mouvement_bancaire`), écrit sur un compte de bilan (par `ecrire_mouvement_compte_bilan`),
 --         classé en virement personnel, cité par une seule ligne du brouillon, par une part de ventilation, par une part de
---         règlement groupé — chacun aux mots de la base ;
+--         règlement groupé, par un encaissement de facture, par une association à un paiement de l'assurance maladie — chacun
+--         aux mots de la base (ces deux dernières citations posées hors des gardes et des clés, `session_replication_role`, la
+--         garde ne lisant que la ligne qui cite le mouvement : un encaissement ou une association de l'application exigent une
+--         facture validée ou un import, que ce dossier jetable ne porte pas ; ajoutées le 19/12/2026) ;
 --   MG-C. ce qui passe comme hier : la date et le montant d'un mouvement libre, ignoré, ou dont le classement a été retiré ; le
 --         libellé d'un mouvement classé ; une date « changée » pour la même ;
 --   MG-D. l'ordre : un mouvement classé d'un exercice validé, ou porté dans un exercice validé, dit d'abord le refus du gel.
@@ -82,6 +85,7 @@ declare
   d constant text := '61c00000-0000-4000-8000-0000000000d1';
   l constant text := '61c00000-0000-4000-8000-0000000000a1';
   jeu text; affecte text; bilan text; perso text; ligne text; ventile text; groupe text; ignore text; retire text;
+  encaisse text; assurance text;
   valide_2024 text; date_2026 text; montant_120 text; issue text;
   refus constant text := 'l''appel : 23514 Le mouvement du relevé du 05/03/2025 (-100,00 €) est déjà {RAISON} : sa date et son montant ne changent plus. Retirez d''abord ce qui le classe, dans l''onglet Banque.';
 begin
@@ -132,6 +136,17 @@ begin
       values (%L, %L, '2025-03-05', '580000', 'ESSAI MOUVDATE', 100, 'debit', 'proposee');$q$, d, l);
   ventile := format($q$insert into ventilations_bancaires (dossier_id, ligne_bancaire_id, montant, part_personnelle) values (%L, %L, 100, true);$q$, d, l);
   groupe := format($q$insert into reglements_groupes (dossier_id, ligne_bancaire_id, montant) values (%L, %L, 100);$q$, d, l);
+  -- Un encaissement de facture qui cite le mouvement (un mouvement « réservé » à ses encaissements, G2, reste à traiter), et une
+  -- association à un paiement de l'assurance maladie : la seule ligne qui cite, posée hors des gardes et des clés (la facture et
+  -- le paiement qu'elle nomme n'existent pas dans ce dossier jetable) ; le mouvement reste libre par ailleurs.
+  encaisse := format($q$select set_config('session_replication_role', 'replica', true);
+      insert into encaissements_factures (dossier_id, facture_id, date_encaissement, montant, moyen, ligne_bancaire_id)
+      values (%L, '61c00000-0000-4000-8000-0000000000f1', '2025-03-05', 100, 'virement', %L);
+      select set_config('session_replication_role', 'origin', true);$q$, d, l);
+  assurance := format($q$select set_config('session_replication_role', 'replica', true);
+      insert into paiements_assurance_maladie_mouvements (dossier_id, paiement_id, ligne_bancaire_id, associe_par)
+      values (%L, '61c00000-0000-4000-8000-0000000000e1', %L, %L);
+      select set_config('session_replication_role', 'origin', true);$q$, d, l, chef);
   ignore := format($q$update lignes_bancaires set statut = 'ignoree' where id = %L;$q$, l);
   retire := format($q$set local role authenticated; select retirer_affectation_mouvement_bancaire(%L); reset role;$q$, l);
   valide_2024 := format($q$insert into exercices_valides (dossier_id, annee, valide_le, valide_par, mode_comptable, nb_lignes,
@@ -162,6 +177,12 @@ begin
   issue := pg_temp.joue(jeu || groupe, montant_120, 'chef');
   perform pg_temp.verdict('MG-B8. cité par une part de règlement groupé : refusé', issue,
     issue = replace(refus, '{RAISON}', 'cité par un règlement groupé'));
+  issue := pg_temp.joue(jeu || encaisse, date_2026, 'chef');
+  perform pg_temp.verdict('MG-B9. libre, mais cité par un encaissement de facture : refusé', issue,
+    issue = replace(refus, '{RAISON}', 'cité par un encaissement de facture'));
+  issue := pg_temp.joue(jeu || assurance, montant_120, 'chef');
+  perform pg_temp.verdict('MG-B10. libre, mais associé à un paiement de l''assurance maladie : refusé', issue,
+    issue = replace(refus, '{RAISON}', 'associé à un paiement de l''assurance maladie'));
 
   -- ══ MG-C. Ce qui passe comme hier ══
   issue := pg_temp.joue(jeu, date_2026 || '; ' || montant_120, 'chef');
@@ -222,6 +243,14 @@ begin
       'when exists (select 1 from public.ventilations_bancaires v', 'when false and exists (select 1 from public.ventilations_bancaires v'),
     jeu || ventile, montant_120, 'chef');
   insert into mg_mutation (mutation, observe, mord) values ('M7 — la ventilation ne compte plus (MG-B7)', issue, issue = 'OK');
+  issue := pg_temp.mute(replace(pg_get_functiondef('public.garder_date_et_montant_d_un_mouvement_ecrit()'::regprocedure),
+      'when exists (select 1 from public.encaissements_factures e', 'when false and exists (select 1 from public.encaissements_factures e'),
+    jeu || encaisse, date_2026, 'chef');
+  insert into mg_mutation (mutation, observe, mord) values ('M9 — l''encaissement de facture ne compte plus (MG-B9)', issue, issue = 'OK');
+  issue := pg_temp.mute(replace(pg_get_functiondef('public.garder_date_et_montant_d_un_mouvement_ecrit()'::regprocedure),
+      'when exists (select 1 from public.paiements_assurance_maladie_mouvements p', 'when false and exists (select 1 from public.paiements_assurance_maladie_mouvements p'),
+    jeu || assurance, montant_120, 'chef');
+  insert into mg_mutation (mutation, observe, mord) values ('M10 — l''association à l''assurance maladie ne compte plus (MG-B10)', issue, issue = 'OK');
   issue := pg_temp.mute(replace(pg_get_functiondef('public.garder_date_et_montant_d_un_mouvement_ecrit()'::regprocedure),
       'SECURITY DEFINER', 'SECURITY INVOKER'),
     jeu || groupe || 'revoke select on public.reglements_groupes from authenticated;', montant_120, 'chef');

@@ -145,9 +145,14 @@ describe('le tableau du banc des migrations préparées', () => {
     // Le second accès du client d'essai (14/12/2026) : la réplique n'en porte qu'un, la production deux ; droitsAcces exige
     // les deux, et se jouait sur une copie de la base munie du semis de la famille du banc du leurre. Le 15/12/2026, la 48
     // rangée dans l'export (324) : plus aucune préparée ne nomme droitsAcces, et son semis quitte le tableau ; le banc garde
-    // sa lecture pour la prochaine.
+    // sa lecture pour la prochaine. Le 19/12/2026, la 61 (mouvement_ecrit_garde_sa_date) nomme les sept essais qui modifient un
+    // mouvement du dossier `test` que la réplique ne porte pas : le jeu de départ du banc du leurre le sème, fictif, et ils se
+    // jouent en une transaction (leur table de verdicts tombe au commit).
     const semis = tableau.semis ?? {}
-    expect(semis).toEqual({})
+    const sept = ['affectation', 'compteBilan', 'cotisationRapprochee', 'echeanceEmprunt', 'reglementGroupe', 'ventilation',
+      'virementPersonnel']
+    expect(semis).toEqual(Object.fromEntries(sept.map((e) => [e, 'outils/leurre/semis/jeu_de_depart.sql'])))
+    for (const e of sept) expect(tableau.en_une_transaction, e).toContain(e)
     const nommes = new Set([...tableau.communs, ...tableau.preparees.flatMap((p) => p.essais)])
     for (const [essai, fichier] of Object.entries(semis)) {
       expect(nommes.has(essai), essai).toBe(true)
