@@ -1,5 +1,7 @@
 import type { EcritureBrouillon } from './types'
 import type { OuvertureBanque } from './planTresorerie'
+import { nomDuMois } from './exportParPeriode'
+import { formatMoney } from './format'
 
 export interface MoisPilotage {
   mois: string // 'YYYY-MM'
@@ -90,6 +92,21 @@ export function soldesFinDeMois(
     return { mois, solde: cumul / 100 }
   })
   return cumules.slice(-nbMois)
+}
+
+// LA VARIATION DE LA TUILE « TRÉSORERIE (BROUILLON) » NOMME SON MOIS (parcours du cabinet rejoué au 15/01/2027, 19/12/2026) : elle
+// compare les deux derniers soldes de `soldesFinDeMois`, ceux des deux derniers mois qui ont une écriture de banque — en janvier,
+// ceux d'un relevé de septembre resté le dernier importé. « −4 446,70 € sur le mois » se lisait alors comme janvier, le mois du
+// jour ; le mois du dernier solde se dit donc en toutes lettres. Nul sans deux soldes, comme la tuile qui n'en dit rien.
+export function variationDuDernierMois(soldes: readonly { mois: string; solde: number }[]): { texte: string; positif: boolean } | null {
+  if (soldes.length < 2) return null
+  const dernier = soldes[soldes.length - 1]
+  // En centimes, comme les soldes : une différence de flottants dirait « −0,00 € ».
+  const centimes = Math.round(dernier.solde * 100) - Math.round(soldes[soldes.length - 2].solde * 100)
+  return {
+    texte: `${centimes >= 0 ? '+' : '−'}${formatMoney(Math.abs(centimes) / 100)} sur ${nomDuMois(dernier.mois)}`,
+    positif: centimes >= 0,
+  }
 }
 
 // La banque, l'ensemble de ses comptes, comme pour `soldesFinDeMois`. Un virement interne entre deux comptes y paraît une
