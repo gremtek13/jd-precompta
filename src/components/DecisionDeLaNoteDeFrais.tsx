@@ -25,7 +25,10 @@ export default function DecisionDeLaNoteDeFrais({ note, genre, espace, libelleDu
   envoyer: (d: DecisionSaisie) => void
 }) {
   const [motif, setMotif] = useState('')
-  const [date, setDate] = useState(aujourdhui)
+  // La date du remboursement SUIT le jour que l'écran lui donne (`useJourDeParis`, lib/jourDeParis.ts) tant qu'on n'y a pas
+  // touché : une décision ouverte la veille ne date pas le remboursement du jour de son ouverture. Nulle = pas touchée.
+  const [dateSaisie, setDate] = useState<string | null>(null)
+  const date = dateSaisie ?? aujourdhui
   const [moyen, setMoyen] = useState('')
   const refus = genre === 'refus' ? refusDuMotifDeRefus(motif) : refusDuRemboursement(note, date, moyen, aujourdhui)
   const dit = refus === null ? null : pourLEspace(espace, refus)

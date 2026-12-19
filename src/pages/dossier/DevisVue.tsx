@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import BarreRecherche from '../../components/BarreRecherche'
 import { correspondALaRecherche } from '../../lib/recherche'
-import { aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
+import { formatDate, formatMoney } from '../../lib/format'
+import { useJourDeParis } from '../../lib/jourDeParis'
 import { motifDeLaLecture, motifSelonLEspace, scinderLeMotif } from '../../lib/motifAuClient'
 import { FENETRE_RETENUE_APRES_UNE_COUPURE, pourLEspace, refusDUnGesteDesVentes, type EspaceVentes } from '../../lib/espaceVentes'
 import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
@@ -133,8 +134,9 @@ export default function DevisVue(props: Props) {
     }
   }
 
-  // Le jour à Paris, lu au rendu : l'état « expiré » et le refus d'une émission datée de l'avenir le jugent comme la base.
-  const aujourdHui = aujourdHuiAParis()
+  // Le jour à Paris, lu au rendu : l'état « expiré » et le refus d'une émission datée de l'avenir le jugent comme la base. Relu
+  // au retour sur l'onglet et au passage de minuit (lib/jourDeParis.ts) : la vue reste montée des jours durant.
+  const aujourdHui = useJourDeParis()
   const courante = lecture?.dossierId === dossierId ? lecture : null
   // Drapeau levé, les acomptes se lisent avec les devis : rien ne s'affiche avant eux.
   const acomptesCourants = acomptes?.dossierId === dossierId ? acomptes : null

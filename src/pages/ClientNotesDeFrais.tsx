@@ -3,7 +3,8 @@ import ChampNombre from '../components/ChampNombre'
 import { scinderLeMotif } from '../lib/motifAuClient'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
-import { aujourdHuiAParis, formatDate, formatMoney } from '../lib/format'
+import { formatDate, formatMoney } from '../lib/format'
+import { useJourDeParis } from '../lib/jourDeParis'
 import { pourLEspace } from '../lib/espaceVentes'
 import { LIBELLE_MOTIF_REFUS_NOTE_DE_FRAIS_CLIENT } from '../lib/droitsAcces'
 import {
@@ -75,6 +76,10 @@ export default function ClientNotesDeFrais() {
     return () => { annule = true }
   }, [dossierId, moi])
 
+  // Le jour de Paris, relu au retour sur l'onglet et au passage de minuit (lib/jourDeParis.ts) : la date proposée d'un
+  // remboursement et son refus « à venir » le suivent, l'écran restant ouvert d'un jour à l'autre.
+  const jourDeParis = useJourDeParis()
+
   if (!NOTES_DE_FRAIS_PREVUES) return null
 
   async function relire(id: string, compte: string): Promise<MesNotesDeFraisLues> {
@@ -86,7 +91,7 @@ export default function ClientNotesDeFrais() {
 
   const lue = lecture !== null && lecture.dossierId === dossierId ? lecture : null
   const entiere = lue?.etat === 'lues' && lue.lesNotes.complete && lue.pieces.complete ? lue : null
-  const aujourdhui = aujourdHuiAParis()
+  const aujourdhui = jourDeParis
   const lesNotes = entiere?.lesNotes.lignes ?? []
   const pieces = entiere?.pieces.lignes ?? []
 

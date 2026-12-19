@@ -6,7 +6,7 @@ import { anneeVersLaquelleRevenir } from '../lib/rienEncoreCetteAnnee'
 import { scinderLeMotif } from '../lib/motifAuClient'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
-import { aujourdHuiAParis } from '../lib/format'
+import { useJourDeParis } from '../lib/jourDeParis'
 import { jourDit, type SaisieDeCaisse } from '../lib/caisse'
 import { euros, REGLES_DU_MONTANT_DE_CAISSE } from '../lib/caisseEcran'
 import {
@@ -67,8 +67,10 @@ export default function ClientCaisse() {
   const { dossierActifId, session } = useAuth()
   const dossierId = dossierActifId
   const moi = session?.user.id ?? null
-  // « Maintenant » se lit au rendu, jamais au chargement du module.
-  const aujourdhui = aujourdHuiAParis()
+  // « Maintenant » se lit au rendu, jamais au chargement du module, et se relit quand l'application revient au premier plan ou
+  // que minuit passe (lib/jourDeParis.ts) : le téléphone posé puis repris le lendemain rend aussitôt l'écran du jour, avant
+  // toute frappe — le jour proposé d'une saisie ne part plus de la veille.
+  const aujourdhui = useJourDeParis()
   const anneeEnCours = Number(aujourdhui.slice(0, 4))
   // L'année affichée suit l'année en cours tant que le praticien n'en a pas choisi une (passage d'année, 19/12/2026) : rangée au
   // montage, elle se figeait — la page ouverte le 31 décembre et reprise passé minuit restait sur décembre de l'année finie, sans

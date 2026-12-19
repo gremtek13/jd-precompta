@@ -3,7 +3,8 @@ import { typo } from '../../lib/typographie'
 import { supabase } from '../../lib/supabase'
 import { messageErreur } from '../../lib/messageErreur'
 import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
-import { aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
+import { formatDate, formatMoney } from '../../lib/format'
+import { useJourDeParis } from '../../lib/jourDeParis'
 import { LIBELLE_MOTIF_REFUS_NOTE_DE_FRAIS } from '../../lib/droitsAcces'
 import { JUSTIFICATIF_AU_NOM_DE_PREVU, NOTES_DE_FRAIS_PREVUES, REFUS_LIBERE_LE_JUSTIFICATIF_PREVU } from '../../lib/notesDeFrais'
 import {
@@ -60,6 +61,10 @@ export default function NotesDeFraisDuClient({ dossierId, mode }: { dossierId: s
     return () => { annule = true }
   }, [dossierId])
 
+  // Le jour de Paris, relu au retour sur l'onglet et au passage de minuit (lib/jourDeParis.ts) : la date proposée d'un
+  // remboursement et son refus « à venir » le suivent, l'écran restant ouvert d'un jour à l'autre.
+  const jourDeParis = useJourDeParis()
+
   if (!NOTES_DE_FRAIS_PREVUES) return null
 
   async function relire() {
@@ -110,7 +115,7 @@ export default function NotesDeFraisDuClient({ dossierId, mode }: { dossierId: s
   const lesNotes = lue !== null && lue.lesNotes.complete ? lue.lesNotes.lignes : null
   const justificatifs = lue !== null && lue.justificatifs.complete ? lue.justificatifs.lignes : null
   const achats = lue !== null ? achatsDesAccesLus(lue.acces) : null
-  const aujourdhui = aujourdHuiAParis()
+  const aujourdhui = jourDeParis
 
   // Aucune note, ni soumise ni en brouillon, sur des lectures revenues ENTIÈRES : la carte se tait, au lieu d'occuper le haut
   // de l'onglet pour dire qu'il n'y a rien. Jamais avant le retour ni sur une lecture partielle, qui gardent leur phrase.

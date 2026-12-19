@@ -182,3 +182,41 @@ describe('FactureAvoirModal — la date d’émission, les mots du client', () =
     }
   })
 })
+
+// LA FENÊTRE RESTÉE OUVERTE PASSÉ MINUIT (relecture du 19/12/2026, lib/jourDeParis.ts) : la date proposée suit le jour de Paris
+// tant qu'on n'y a pas touché, relu au retour sur l'onglet ; une date saisie ne bouge plus.
+describe('FactureAvoirModal — la fenêtre restée ouverte passé minuit', () => {
+  const proposee = () => (document.querySelector('#avoir-date') as HTMLInputElement).value
+  const revenirSurLOnglet = () => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+  }
+  const ouvrir = async () => {
+    render(
+      <FactureAvoirModal
+        acompte={SANS_ACOMPTE} {...quiCree('cabinet')} dossierId="d1" factureOrigine={origine} credite={0} reglageDesVentes={NON_BASCULE}
+        modelesDeNumerotation={MODELES.cabinet} facturesDeLaSerie={SERIE} onClose={() => {}} onCreated={() => {}}
+      />,
+    )
+    await screen.findByDisplayValue('Consultation')
+  }
+
+  it('la date proposée passe au lendemain au retour sur l’onglet', async () => {
+    vi.setSystemTime(new Date('2026-12-31T16:00:00Z'))
+    await ouvrir()
+    expect(proposee()).toBe('2026-12-31')
+    vi.setSystemTime(new Date('2027-01-01T08:00:00Z'))
+    revenirSurLOnglet()
+    expect(proposee()).toBe('2027-01-01')
+    expect(refusDeLaDate()).toEqual([])
+  })
+
+  it('une date saisie ne suit pas le jour', async () => {
+    vi.setSystemTime(new Date('2026-12-31T16:00:00Z'))
+    await ouvrir()
+    fireEvent.change(document.querySelector('#avoir-date')!, { target: { value: '2026-12-30' } })
+    vi.setSystemTime(new Date('2027-01-01T08:00:00Z'))
+    revenirSurLOnglet()
+    expect(proposee()).toBe('2026-12-30')
+  })
+})

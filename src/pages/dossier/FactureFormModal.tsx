@@ -4,7 +4,8 @@ import { POURCENTAGE_DE_REMISE, PRIX_POSITIF, PRIX_SIGNE, QUANTITE_SIGNEE, TAUX_
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabase'
 import { calculerLigne, calculerTotaux, enregistrerFacture, lignesSaisies, mentionsLegalesParDefaut } from '../../lib/factures'
-import { aujourdHuiAParis, formatDate, formatMoney, formaterPrixUnitaire } from '../../lib/format'
+import { formatDate, formatMoney, formaterPrixUnitaire } from '../../lib/format'
+import { useDateDuJourProposee, useJourDeParis } from '../../lib/jourDeParis'
 import type { Article, ArticleExoneration, Contact, FactureEmise, FactureLigne, StatutTva } from '../../lib/types'
 import { messageErreur } from '../../lib/messageErreur'
 import { montantsOuRien } from '../../lib/montantsDesRefus'
@@ -220,8 +221,11 @@ export default function FactureFormModal(props: Props) {
   const [tiersSiret, setTiersSiret] = useState(facture?.tiers_siret ?? '')
   // La date proposée est le jour de PARIS, celui que la base juge (rang 17, lib/validationDeLaFacture.ts) : le jour local
   // d'un navigateur en avance sur Paris (Auckland, ou un territoire d'outre-mer, une partie de la journée) serait « à venir »
-  // et retiendrait la validation dès l'ouverture du formulaire.
-  const [dateEmission, setDateEmission] = useState(facture?.date_emission ?? aujourdHuiAParis())
+  // et retiendrait la validation dès l'ouverture du formulaire. Elle SUIT le jour tant qu'on n'y a pas touché
+  // (lib/jourDeParis.ts) : un formulaire ouvert la veille, ou le 31 décembre, ne date pas la facture du jour de son ouverture.
+  const [dateEmission, setDateEmission, dateEmissionSaisie] = useDateDuJourProposee(facture?.date_emission)
+  // Le jour de Paris, relu au retour sur l'onglet et au passage de minuit : celui que jugent les refus de la date, plus bas.
+  const jourDeParis = useJourDeParis()
   const [dateEcheance, setDateEcheance] = useState(facture?.date_echeance ?? '')
   // La case « déjà payée » (MANQ2-Q1 (A)) : celle que le brouillon porte ; décochée pour une facture neuve.
   const [dejaPayee, setDejaPayee] = useState(facture?.deja_payee === true)
@@ -281,7 +285,7 @@ export default function FactureFormModal(props: Props) {
   // Ce que le choix a retenu de l'échéance (le délai du contact, la date d'émission d'alors) : la date d'émission qui change ensuite
   // le DIT, elle ne recalcule rien d'elle-même.
   const [suiviEcheance, setSuiviEcheance] = useState<SuiviDeLEcheance | null>(null)
-  const factureAChange = useSaisieModifiee({ tiersNom, tiersAdresse, tiersSiret, dateEmission, dateEcheance, texteLibre: notes, mentionsLegalesSaisies, emetteurAdresse, enregistrerAdresseDossier, mentions, lignes, contactChoisi, international, dejaPayee }, !chargementLignes && lignesIllisibles === null)
+  const factureAChange = useSaisieModifiee({ tiersNom, tiersAdresse, tiersSiret, dateEmission: dateEmissionSaisie, dateEcheance, texteLibre: notes, mentionsLegalesSaisies, emetteurAdresse, enregistrerAdresseDossier, mentions, lignes, contactChoisi, international, dejaPayee }, !chargementLignes && lignesIllisibles === null)
   // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
   const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
     fermer: onClose,
@@ -544,9 +548,10 @@ export default function FactureFormModal(props: Props) {
   // modèles : le rang 18 s'y tait, et la base le juge au clic. Jugée sur la date TELLE QU'ELLE PART, pour tout auteur, et dite avant le clic ;
   // le brouillon reste enregistrable (la date ne se juge qu'à la validation). Sur une liste lue en partie, le rang 18 se tait —
   // une facture plus récente peut manquer, et la base le dira au clic — mais le rang 17 ne dépend d'aucune liste : on le dit encore.
-  // Le jour de Paris se lit ici, à chaque rendu, jamais au chargement du module.
+  // Le jour de Paris se lit ici, à chaque rendu, jamais au chargement du module, et se relit quand l'onglet revient ou que
+  // minuit passe (`useJourDeParis`) : un refus « à venir » jugé contre la veille tomberait faux.
   const refusDeLaDate = refusDeLaDateDEmission({
-    type: 'facture', dateEmission, aujourdhui: aujourdHuiAParis(), factures: facturesDeLaSerie ?? [],
+    type: 'facture', dateEmission, aujourdhui: jourDeParis, factures: facturesDeLaSerie ?? [],
     // Le dossier du cabinet (LM2) numérote dans la série du dossier, même quand le cabinet valide (`serieDeQuiValide`).
     espace: serieDeQuiValide(espace, props.espace === 'cabinet' ? props.mandataire : null), modeles: modelesDeNumerotation,
   // LA CHRONOLOGIE DU DOSSIER (FACT2-Q4, lib/signeEtChronologieALaValidation.ts), après eux comme dans la base : dans l'espace
@@ -635,7 +640,7 @@ export default function FactureFormModal(props: Props) {
     optionDebits,
     // Le jour de PARIS, celui que les fonctions qui transmettent jugent (superpdp-emit, plateforme-agreee) et que la date
     // proposée suit : le jour local d'un navigateur en retard sur Paris dirait « pas encore arrivé » la facture du jour.
-    aujourdHui: aujourdHuiAParis(),
+    aujourdHui: jourDeParis,
     echeanceDejaDite: echeanceRefusee,
   })
   const nonTransmissible = apercu?.cas === 'a_completer' && versEntreprise(mentions.typeClient) ? apercu : null

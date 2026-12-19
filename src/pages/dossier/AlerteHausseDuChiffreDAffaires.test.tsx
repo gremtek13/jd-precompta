@@ -142,3 +142,23 @@ describe('l’alerte de la Vue d’ensemble', () => {
     expect(screen.getByText(TITRE_DE_L_ALERTE)).toBeTruthy()
   })
 })
+
+// LA VUE D'ENSEMBLE RESTÉE OUVERTE D'UN TRIMESTRE À L'AUTRE (relecture du 19/12/2026, lib/jourDeParis.ts) : le jour du dernier
+// trimestre clos se lisait au montage ; il se relit au retour sur l'onglet, et l'alerte se relit avec lui.
+describe('l’alerte, la Vue d’ensemble restée ouverte passé le 31 décembre', () => {
+  afterEach(() => { vi.useRealTimers() })
+
+  it('se relit au retour sur l’onglet quand le jour a changé, et pas sinon', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-31T16:00:00Z'))
+    render(<AlerteHausseDuChiffreDAffaires dossier={DOSSIER} />)
+    await act(async () => {})
+    expect(faux.lues).toBe(1)
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(faux.lues).toBe(1)
+    vi.setSystemTime(new Date('2027-01-01T08:00:00Z'))
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(faux.lues).toBe(2)
+  })
+})

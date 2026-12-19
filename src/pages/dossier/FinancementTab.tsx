@@ -15,6 +15,7 @@ import { echecDuGeste, messageErreur } from '../../lib/messageErreur'
 import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { motifDeLaLecture } from '../../lib/motifAuClient'
 import { ajouterMois, anneeDe, aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
+import { useDateDuJourProposee } from '../../lib/jourDeParis'
 import { capitalRestantDu, empruntActif, genererEcheancier, type Emprunt } from '../../lib/emprunts'
 import { calculerSituationIntermediaire, moisEcoulesDeLAnnee } from '../../lib/situationIntermediaire'
 import { SITUATIONS_PUBLIEES_EXPORTEES } from '../../lib/situationsPubliees'
@@ -1367,7 +1368,8 @@ function EmpruntFormModal({ dossierId, emprunt, rapprochements, onClose, onSaved
   const [organisme, setOrganisme] = useState(emprunt?.organisme_preteur ?? '')
   const [capital, setCapital] = useState(emprunt ? nombreEnSaisie(emprunt.capital_initial) : '')
   const [taux, setTaux] = useState(emprunt ? nombreEnSaisie(emprunt.taux_annuel) : '')
-  const [dateDebut, setDateDebut] = useState(emprunt?.date_debut ?? aujourdHuiAParis())
+  // La date proposée SUIT le jour tant qu'on n'y a pas touché (lib/jourDeParis.ts).
+  const [dateDebut, setDateDebut, dateDebutSaisie] = useDateDuJourProposee(emprunt?.date_debut)
   const [dureeMois, setDureeMois] = useState(emprunt ? String(emprunt.duree_mois) : '')
   const [saving, setSaving] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
@@ -1377,7 +1379,7 @@ function EmpruntFormModal({ dossierId, emprunt, rapprochements, onClose, onSaved
   // (dedans, le `return` du deuxième envoi relâcherait celui du premier par le `finally`) ; relâché sans attendre la
   // relecture : la fenêtre se referme sur un succès.
   const enregistrementEnCours = useRef(false)
-  const empruntAChange = useSaisieModifiee({ nom, organisme, capital, taux, dateDebut, dureeMois }, true)
+  const empruntAChange = useSaisieModifiee({ nom, organisme, capital, taux, dateDebut: dateDebutSaisie, dureeMois }, true)
   // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
   const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
     fermer: onClose,

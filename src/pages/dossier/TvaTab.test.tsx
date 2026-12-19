@@ -553,6 +553,21 @@ describe('l’onglet TVA', () => {
     expect(screen.getByText('déjà déposée')).toBeTruthy()
   })
 
+  // L'ONGLET RESTÉ OUVERT PASSÉ MINUIT (relecture du 19/12/2026, lib/jourDeParis.ts) : la date de dépôt proposée suivait le jour
+  // de l'ouverture de l'onglet ; elle suit le jour de Paris, relu au retour sur l'onglet, tant qu'on n'y a pas touché.
+  it('la date de dépôt proposée suit le jour, l’onglet resté ouvert depuis la veille', async () => {
+    faux.tables.declarations_tva = [declaration({ tva_declaree: -80 })]
+    vi.setSystemTime(new Date('2027-04-14T10:00:00Z'))
+    await afficher()
+    expect((document.querySelector('#tva-date-depot') as HTMLInputElement).value).toBe('2027-04-14')
+    vi.setSystemTime(new Date('2027-04-15T10:00:00Z'))
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect((document.querySelector('#tva-date-depot') as HTMLInputElement).value).toBe('2027-04-15')
+    await act(async () => { screen.getByRole('button', { name: 'Enregistrer comme déposée' }).click() })
+    expect(faux.rpcs[0].args).toMatchObject({ p_date_declaration: '2027-04-15' })
+  })
+
   it('montre l’écriture de liquidation avant le clic, et l’arrondi à l’euro', async () => {
     // 1 000,40 € de recette à 20 % : 200,08 € de TVA, déclarée 200 € — huit centimes de produit.
     faux.tables.pieces = [piece({ montant_ht: 1000.40, montant_tva: 200.08, montant_ttc: 1200.48 }), ...faux.tables.pieces.slice(1)]
