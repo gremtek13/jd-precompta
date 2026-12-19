@@ -467,8 +467,11 @@ const ETAPES = [
       await attendre(page, /2035 validée le/)
       etat.memo.aa = await caseDeLa2035(page, 'AA')
       etat.memo.cp = await caseDeLa2035(page, 'CP')
-      egal('recettes de la 2035 validée (AA) contre le déroulé', etat.memo.aa, 58850.05)
-      egal('bénéfice de la 2035 validée (CP) contre le déroulé', etat.memo.cp, 26570.27)
+      // Les deux chiffres lus dans le déroulé (DEMO-VRAI, 19/12/2026 : ils étaient recopiés ici, et le jeu les a changés).
+      const [, aa, cp] = ditLeDeroule(/recettes AA ([\d ]+,\d\d) €, résultat CP ([\d ]+,\d\d) €/)
+      const euros = (t) => Number(t.replaceAll(' ', '').replace(',', '.'))
+      egal('recettes de la 2035 validée (AA) contre le déroulé', etat.memo.aa, euros(aa))
+      egal('bénéfice de la 2035 validée (CP) contre le déroulé', etat.memo.cp, euros(cp))
       // DEMO2-Q9 (A) : 2025 est clôturé par le script ; la Clôture n'offre plus le geste irréversible, seulement le rattrapage —
       // sous l'étiquette « exercice validé » et « Effacer les textes lus devenus inutiles » depuis DEMO9-Q2 (A).
       await attendre(page, /^exercice validé$/)
@@ -510,7 +513,10 @@ const ETAPES = [
       const separateur = lignes[0].includes('\t') ? '\t' : '|'
       const ecritures = new Set(lignes.slice(1).map((l) => { const c = l.split(separateur); return `${c[0]}|${c[2]}` }))
       writeFileSync(`${SORTIE}3.2-fec.txt`, `${telechargement.suggestedFilename()} : ${lignes.length - 1} lignes, ${ecritures.size} écritures\n`)
-      if (lignes.length - 1 !== 415 || ecritures.size !== 188) throw new Error(`FEC 2025 : ${lignes.length - 1} lignes, ${ecritures.size} écritures (le déroulé dit 415 et 188)`)
+      const [, nbLignes, nbEcritures] = ditLeDeroule(/\(validé\) » ; (\d+) lignes, (\d+) écritures/)
+      if (lignes.length - 1 !== Number(nbLignes) || ecritures.size !== Number(nbEcritures)) {
+        throw new Error(`FEC 2025 : ${lignes.length - 1} lignes, ${ecritures.size} écritures (le déroulé dit ${nbLignes} et ${nbEcritures})`)
+      }
     },
   },
   {
