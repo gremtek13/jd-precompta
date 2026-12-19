@@ -69,6 +69,10 @@ declare
   v_connectees integer;
   v_hier integer;
 begin
+  -- Le délai d'attente d'un verrou, posé en premier, comme dans la migration (sa garde de tête dit pourquoi : trente-six
+  -- relations sous verrou exclusif jusqu'à la fin de la transaction, des requêtes de l'application que PostgREST abandonne à
+  -- 8 s derrière elles) : au-delà de trois secondes par verrou attendu, le retour échoue entier et rien n'est rendu.
+  perform set_config('lock_timeout', '3s', true);
   select count(*) into v_publiques
     from pg_policy p join pg_class c on c.oid = p.polrelid join pg_namespace n on n.oid = c.relnamespace
    where n.nspname in ('public', 'storage') and 0::oid = any (p.polroles);

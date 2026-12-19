@@ -15,7 +15,9 @@
 --
 -- CE QU'ELLE POSE : cinquante-trois `alter policy … to authenticated`. Un `alter policy` sans `using` ni `with check` garde les
 -- deux expressions telles quelles (la documentation de PostgreSQL, ALTER POLICY) : la commande, la nature permissive et le
--- prédicat de chacune ne changent pas, la garde de fin le vérifie.
+-- prédicat de chacune ne changent pas, la garde de fin le vérifie. Sa garde de tête pose d'abord, le temps de la transaction,
+-- un délai d'attente de trois secondes par verrou (`lock_timeout`, elle dit pourquoi) : sous un verrou que l'on ne lui cède
+-- pas, la migration échoue entière plutôt que de faire attendre l'application.
 --
 -- CE QU'ELLE NE CHANGE PAS : aucune table, colonne, fonction, déclencheur ni ligne ; aucun droit sur une table. Un compte
 -- connecté (le cabinet, l'équipe, le client, le super-administrateur) lit et écrit exactement ce qu'il lisait et écrivait :
@@ -114,6 +116,15 @@ declare
   v_en_plus text;
   v_absentes text;
 begin
+  -- LE DÉLAI D'ATTENTE D'UN VERROU, POSÉ EN PREMIER (19/12/2026). Chaque `alter policy` prend un verrou exclusif (ACCESS
+  -- EXCLUSIVE) sur sa table et le garde jusqu'à la fin de la transaction : trente-six relations, les trente-cinq tables de
+  -- public et storage.objects, dans l'ordre de la liste. Mesuré sur une copie de réplique : 45 ms en tout. Mais si une
+  -- transaction tient l'une de ces tables (un essai, une lecture longue), la migration attend en gardant les verrous déjà
+  -- pris, et chaque requête de l'application sur ces tables attend derrière elle jusqu'à son propre délai : PostgREST
+  -- l'abandonne à 8 s (« canceling statement due to lock timeout » ; joué sur la copie, une transaction tenant `vehicules`).
+  -- Trois secondes au plus par verrou attendu, le temps de la transaction (`true`) : au-delà, la migration échoue entière,
+  -- rien n'est changé, les requêtes qui attendaient passent, et elle se rejoue à un moment calme.
+  perform set_config('lock_timeout', '3s', true);
   -- La forme d'une ligne : « schéma.table|policy|commande|md5(using|with check) », l'expression absente écrite « - ».
   select coalesce(array_agg(l.forme order by l.forme collate "C"), '{}') into v_publiques
     from (select n.nspname || '.' || c.relname || '|' || p.polname || '|' || p.polcmd::text || '|'
