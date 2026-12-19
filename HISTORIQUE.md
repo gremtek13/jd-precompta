@@ -60833,3 +60833,9 @@ Cinq agents, sans migration.
   coupé aussitôt, l'adresse posée par `location.replace`, l'onglet refermé sur un refus. `FacturesTab.ouvrirLOriginal`, seul
   appelant qui lit d'abord, réserve l'onglet avant sa lecture. Cinq mutations au rouge. NON prouvé : aucun Safari ici,
   l'essai est au cabinet sur son iPhone. Connu : pour un pack ZIP sur ordinateur, l'onglet du téléchargement peut rester vide.
+- **Relecture adverse du lot, et la suite** (19/12) : le jour prérempli de « Ma caisse » était figé au montage (la veille
+  proposée passé minuit) : il suit le jour de Paris tant qu'aucun jour n'est choisi ; un mois en cours qu'un relevé touche
+  sans le couvrir dès le 1er reste « non couvert », `en_cours` ne valant que sans aucun relevé. Rien trouvé sur l'ouverture
+  ni sur le lien `otpauth://`. Un pack se télécharge dans l'onglet courant (`telechargerDuStockage`,
+  `suivreUneAdresseEnTelechargement`). `outils/captures/parcoursDuCabinet.mjs` : le parcours du cabinet sur un iPhone émulé,
+  0 faute ; 23 ponctuations seules en tête de ligne passées par `typo()`, « 2035-B » insécable (`.nom-du-formulaire`).
