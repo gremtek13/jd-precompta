@@ -10,6 +10,11 @@ function revenirSurLOnglet() {
   act(() => { document.dispatchEvent(new Event('visibilitychange')) })
 }
 
+function quitterLOnglet() {
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+  act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+}
+
 afterEach(() => { vi.useRealTimers() })
 
 describe('millisecondesAvantMinuitAParis', () => {
@@ -55,6 +60,43 @@ describe('useJourDeParis', () => {
     // La minuterie s'est reposée : le minuit suivant passe aussi.
     act(() => { vi.advanceTimersByTime(24 * 3600 * 1000) })
     expect(result.current).toBe('2027-01-02')
+  })
+
+  it('relit le jour dès l’effet : un jour passé entre le premier rendu et l’effet est rattrapé', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-31T22:59:59Z'))
+    let premier = true
+    const { result } = renderHook(() => {
+      const jour = useJourDeParis()
+      // Minuit passe APRÈS le premier rendu, avant que l'effet ne s'exécute.
+      if (premier) { premier = false; vi.setSystemTime(new Date('2026-12-31T23:00:01Z')) }
+      return jour
+    })
+    expect(result.current).toBe('2027-01-01')
+  })
+
+  it('un retour sur l’onglet ne laisse qu’une seule minuterie armée', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(new Date('2026-12-19T10:00:00Z'))
+    renderHook(() => useJourDeParis())
+    expect(vi.getTimerCount()).toBe(1)
+    revenirSurLOnglet()
+    revenirSurLOnglet()
+    expect(vi.getTimerCount()).toBe(1)
+  })
+
+  it('ne relit rien quand l’onglet se cache', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-18T10:00:00Z'))
+    let rendus = 0
+    const { result } = renderHook(() => { rendus++; return useJourDeParis() })
+    const avant = rendus
+    vi.setSystemTime(new Date('2026-12-19T10:00:00Z'))
+    quitterLOnglet()
+    expect(rendus).toBe(avant)
+    expect(result.current).toBe('2026-12-18')
+    revenirSurLOnglet()
+    expect(result.current).toBe('2026-12-19')
   })
 
   it('ne rend rien de plus tant que le jour ne change pas', () => {
