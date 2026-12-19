@@ -4,6 +4,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { ARRIVEE_SUR_L_ASSURANCE_MALADIE, LIEN_DEPUIS_MES_PIECES } from '../lib/assuranceMaladieDansMaBanque'
 import { useAuth } from '../context/AuthContext'
 import { deposerFichier } from '../lib/depot'
+import { avisDeConversion } from '../lib/conversionHeicRegle'
 import { conseilPdfTropLourd, pdfTropLourdPourEtreLu } from '../lib/extraction'
 import { avisDeLectureClient, DEPOTS_LUS_A_LA_FOIS, pieceNonLue } from '../lib/lectureDesPieces'
 import { creerReservoir } from '../lib/reservoir'
@@ -153,6 +154,11 @@ export default function ClientUpload() {
   // Les fichiers du dernier lot déposés sans que la lecture ait rendu leur date ou leur montant (D5) : dit au praticien,
   // au lieu d'un dépôt muet.
   const [avisDeLecture, setAvisDeLecture] = useState<string | null>(null)
+  // Ce que l'accueil transmet après une photo prise : la pièce à préciser, et le nom d'origine d'une photo HEIC convertie.
+  const etatDepuisAccueil = useLocation().state as { preciser?: CibleCommentaire; convertie?: unknown } | null
+  // Les photos HEIC converties en JPEG avant l'envoi (drapeau `CONVERSION_HEIC_PREVUE`, lib/pieceADeposer.ts) : leurs noms d'origine.
+  const [avisDeConversionDuLot, setAvisDeConversionDuLot] = useState<string | null>(() =>
+    (typeof etatDepuisAccueil?.convertie === 'string' ? avisDeConversion([etatDepuisAccueil.convertie]) : null))
   // Les empreintes des fichiers EN VOL, de tous les lots de l'écran (lib/depot.ts) : un `useRef`, car deux lots lancés
   // coup sur coup — le même fichier glissé puis choisi, deux gestes avant la fin du premier — se croisent avant que
   // l'écran ait pu se redessiner. Un Set neuf par lot les laissait passer tous deux le contrôle anti-doublon en base avant
@@ -163,7 +169,7 @@ export default function ClientUpload() {
   // faisant son lot) perdaient ainsi le succès ou la lecture non aboutie du premier fini sous le bilan du second. Les lots en
   // vol cumulent donc un même bilan, que chacun dit en entier à sa fin ; il repart vierge au premier lot qui part quand plus
   // rien n'est en vol. Un `useRef` : deux lots lancés dans le même instant se croisent avant tout rendu.
-  const bilanDesLots = useRef({ enVol: 0, erreurs: [] as string[], envoyes: 0, nonAboutis: [] as string[], total: 0, coupure: false })
+  const bilanDesLots = useRef({ enVol: 0, erreurs: [] as string[], envoyes: 0, nonAboutis: [] as string[], convertis: [] as string[], total: 0, coupure: false })
   const [dragOver, setDragOver] = useState(false)
   const [recherche, setRecherche] = useState('')
   // LA RECHERCHE DIFFÉRÉE (28/11/2026, outils/captures/charge.mjs) : le champ suit la frappe, la liste la suit dans un rendu que
@@ -190,7 +196,7 @@ export default function ClientUpload() {
   const [clotureInconnue, setClotureInconnue] = useState<string | null>(null)
   // Le dépôt dont la zone de précision est ouverte. Amorcé par la photo prise depuis l'accueil, qui
   // navigue ici en désignant la ligne qu'elle vient de créer (voir ClientHome).
-  const cibleDepuisAccueil = (useLocation().state as { preciser?: CibleCommentaire } | null)?.preciser
+  const cibleDepuisAccueil = etatDepuisAccueil?.preciser
   const [filOuvert, setFilOuvert] = useState<string | null>(
     cibleDepuisAccueil ? cleCible(cibleDepuisAccueil) : null,
   )
@@ -468,10 +474,12 @@ export default function ClientUpload() {
       bilan.erreurs = []
       bilan.envoyes = 0
       bilan.nonAboutis = []
+      bilan.convertis = []
       bilan.total = 0
       bilan.coupure = false
       setError(null)
       setAvisDeLecture(null)
+      setAvisDeConversionDuLot(null)
       setSucces(null)
     }
     bilan.enVol += 1
@@ -504,6 +512,7 @@ export default function ClientUpload() {
         // `ok` ne revient qu'après l'insertion qui a rendu sa ligne (lib/depot.ts) : ce fichier est envoyé.
         bilan.envoyes += 1
         if (resultat.lectureNonAboutie) nonAboutis.push(nom)
+        if (resultat.convertie !== undefined) bilan.convertis.push(nom)
         // Un seul fichier déposé : on ouvre sa zone de précision, tant que le client se souvient de ce
         // qu'il vient d'envoyer. Sur un lot, on ne devine pas lequel mériterait un mot — en ouvrir un
         // au hasard ferait écrire la précision sous la mauvaise pièce.
@@ -521,6 +530,7 @@ export default function ClientUpload() {
       setError(erreurs.length > 0 ? [...erreurs, ...(coupure === null ? [] : [coupure])].join(' ') : null)
       setSucces(succesDuDepot(bilan.envoyes))
       setAvisDeLecture(avisDeLectureClient(nonAboutis))
+      setAvisDeConversionDuLot(avisDeConversion(bilan.convertis))
       bilan.enVol -= 1
     }
   }
@@ -739,6 +749,7 @@ export default function ClientUpload() {
         {/* `role="alert"` : le refus d'un dépôt se dit aussi à qui n'a pas l'écran sous les yeux, comme l'avis et le succès (`status`). */}
         {error && <p className="error-text" role="alert" style={{ marginBottom: 14 }}>{typo(error)}</p>}
         {avisDeLecture && <p className="muted" role="status" style={{ marginBottom: 14 }}>{typo(avisDeLecture)}</p>}
+        {avisDeConversionDuLot && <p className="muted" role="status" data-testid="photos-converties" style={{ marginBottom: 14 }}>{typo(avisDeConversionDuLot)}</p>}
       </div>
 
       {/* Le dépôt en tête (relecture à 390 px, 04/12/2026) : sur le téléphone, le praticien vient d'abord déposer ; les pièces

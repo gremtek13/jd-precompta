@@ -346,6 +346,14 @@ function estUnePhotoHeic(nom: string, debut: Uint8Array): boolean {
   return marqueHeic(debut)
 }
 
+/**
+ * La photo HEIC que `preparerPiece` refuse comme telle (`photoHeic`) : ni son extension ni sa signature n'en font une pièce, et
+ * son extension ou sa boîte « ftyp » la disent HEIC. Celle que la conversion en JPEG prend, drapeau levé (lib/conversionHeicRegle.ts).
+ */
+export function photoHeicRefusee(nom: string, debut: Uint8Array): boolean {
+  return typeDUnePiece(nom, debut) === null && estUnePhotoHeic(nom, debut)
+}
+
 function refusDUnePhotoHeic(taille: number): RefusDuDepot {
   return {
     raison: 'format', taille, photoHeic: true,

@@ -91,6 +91,18 @@ vi.mock('../lib/supabase', () => ({
 
 vi.mock('../lib/depot', () => ({ deposerFichier: faux.deposer }))
 
+// La conversion d'une photo HEIC (lib/pieceADeposer.ts), jouée par le vrai dépôt : le drapeau par un accesseur, baissé par
+// défaut ; le navigateur simulé (jsdom n'a pas de canevas), qui échoue ici — le refus d'hier doit suivre.
+const conversion = vi.hoisted(() => ({ prevue: false }))
+vi.mock('../lib/conversionHeicRegle', async (importOriginal) => {
+  const reel = await importOriginal<typeof import('../lib/conversionHeicRegle')>()
+  return { ...reel, get CONVERSION_HEIC_PREVUE() { return conversion.prevue } }
+})
+vi.mock('../lib/conversionHeic', async (importOriginal) => {
+  const reel = await importOriginal<typeof import('../lib/conversionHeic')>()
+  return { ...reel, convertirEnJpeg: async () => { throw new reel.ConversionImpossible('decodage') } }
+})
+
 vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({ dossierActifId: 'dossier-de-test' }),
 }))
@@ -353,6 +365,30 @@ describe('ClientUpload — déposer', () => {
     }
   }
 
+  // LA PHOTO HEIC CONVERTIE EN JPEG (demande du cabinet du 19/12/2026) : le dépôt rend le nom d'origine, l'écran le dit au lot.
+  it('dit les photos HEIC converties en JPEG avant l’envoi, sous le succès du lot', async () => {
+    poser()
+    faux.deposer.mockImplementation(async (dossier: string, fichier: File) => {
+      const rendu = await depotReussi(`conv-${fichier.name}`)(dossier, fichier)
+      return fichier.name === 'IMG_0042.HEIC' ? { ...rendu, convertie: 'IMG_0042.HEIC' } : rendu
+    })
+    const { container } = await monter()
+    await deposer(container, ['IMG_0042.HEIC', 'facture.pdf'])
+    const avis = await screen.findByTestId('photos-converties')
+    expect(avis.textContent).toBe(typo('1 photo HEIC convertie en JPEG avant l’envoi : IMG_0042.HEIC.'))
+    expect(avis.getAttribute('role')).toBe('status')
+    expect(screen.getByTestId('depot-reussi').textContent).toBe('2 fichiers envoyés')
+  })
+
+  it('aucun avis de conversion quand aucune photo n’a été convertie', async () => {
+    poser()
+    faux.deposer.mockImplementation(depotReussi('sans-conversion'))
+    const { container } = await monter()
+    await deposer(container, ['photo.jpg'])
+    await screen.findByTestId('depot-reussi')
+    expect(screen.queryByTestId('photos-converties')).toBeNull()
+  })
+
   it('ouvre la zone de précision du fichier qu’on vient d’envoyer seul', async () => {
     poser()
     faux.deposer.mockImplementation(depotReussi('nouvelle'))
@@ -554,6 +590,25 @@ describe('ClientUpload — les bornes du seau', () => {
     expect(erreur).toContain(typo('scan-complet.pdf : il pèse 25 Mo, au-delà des 20 Mo qu’une pièce peut peser.'))
     // Le refus se dit aussi à qui n'a pas l'écran sous les yeux, comme l'avis et le succès (`status`) : banc, 360 px, 18/12/2026.
     expect(container.querySelector('.error-text')?.getAttribute('role')).toBe('alert')
+  })
+
+  it('drapeau levé, une conversion ratée : le refus d’hier et son remède, rien d’envoyé', async () => {
+    conversion.prevue = true
+    try {
+      poser()
+      await deposerReellement()
+      const { container } = await monter()
+      const heic = new File([new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63])], 'IMG_0042.HEIC', { type: 'image/heic' })
+      const champ = container.querySelector('input[type="file"][multiple]') as HTMLInputElement
+      await act(async () => { fireEvent.change(champ, { target: { files: [heic] } }) })
+      await waitFor(() => {
+        expect(container.querySelector('.error-text')?.textContent ?? '').toContain(typo('IMG_0042.HEIC : format HEIC (une photo d’iPhone) non pris en charge'))
+      })
+      expect(screen.queryByTestId('photos-converties')).toBeNull()
+      expect(screen.queryByTestId('depot-reussi')).toBeNull()
+    } finally {
+      conversion.prevue = false
+    }
   })
 
   it('un fichier glissé d’un format refusé est dit, comme un fichier choisi', async () => {

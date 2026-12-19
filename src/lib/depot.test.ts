@@ -130,6 +130,28 @@ vi.mock('./extraction', async (importOriginal) => {
   }
 })
 
+// LA CONVERSION D'UNE PHOTO HEIC (lib/pieceADeposer.ts) : le drapeau joué dans ses deux états par un accesseur, baissé par
+// défaut (tous les tests d'avant le jouent ainsi) ; la conversion du navigateur simulée, chaque appel rendant un JPEG DIFFÉRENT
+// (`conversion.varie`) pour éprouver la réservation de l'original dans un lot.
+const conversion = { prevue: false, appels: 0, echoue: false, varie: false }
+vi.mock('./conversionHeicRegle', async (importOriginal) => {
+  const reel = await importOriginal<typeof import('./conversionHeicRegle')>()
+  return { ...reel, get CONVERSION_HEIC_PREVUE() { return conversion.prevue } }
+})
+vi.mock('./conversionHeic', async (importOriginal) => {
+  const reel = await importOriginal<typeof import('./conversionHeic')>()
+  return {
+    ...reel,
+    convertirEnJpeg: async () => {
+      conversion.appels += 1
+      const rang = conversion.appels
+      await Promise.resolve()
+      if (conversion.echoue) throw new reel.ConversionImpossible('decodage')
+      return new Blob([new Uint8Array([0xff, 0xd8, 0xff]), `jpeg${conversion.varie ? rang : ''}`], { type: 'image/jpeg' })
+    },
+  }
+})
+
 const { deposerFichier } = await import('./depot')
 const {
   ENREGISTREMENT_INCERTAIN_AU_DEPOT, ENVOI_SANS_REPONSE_AU_DEPOT, ENVOI_SANS_REPONSE_RETIRE_AU_DEPOT, FICHIER_RESTE_AU_DEPOT,
@@ -145,6 +167,10 @@ const deposer = (nom: string, contenu?: string, lot = new Set<string>()) =>
   deposerFichier('d1', fichier(nom, contenu), lot)
 
 beforeEach(() => {
+  conversion.prevue = false
+  conversion.appels = 0
+  conversion.echoue = false
+  conversion.varie = false
   etat.presents = new Set()
   etat.lectureDoublonLeve = false
   etat.uploadError = null
@@ -601,5 +627,65 @@ describe('deposerFichier — rien ne part au stockage avant ce qui peut encore �
 
   it('le fichier resté au stockage se dit au client sans le vouvoyer', () => {
     for (const phrase of [FICHIER_RESTE_AU_DEPOT, ENREGISTREMENT_INCERTAIN_AU_DEPOT]) expect(phrase).not.toMatch(/\b(?:vous|votre|vos)\b/i)
+  })
+})
+
+// LA PHOTO HEIC CONVERTIE EN JPEG AVANT LE DÉPÔT (demande du cabinet du 19/12/2026, `CONVERSION_HEIC_PREVUE`).
+describe('deposerFichier — la photo HEIC convertie en JPEG', () => {
+  const OCTETS_HEIC = [0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63]
+  const photoHeic = (nom = 'IMG_0042.HEIC') => new File([new Uint8Array(OCTETS_HEIC)], nom, { type: 'image/heic' })
+
+  it('drapeau baissé : rien converti, la photo refusée avec son remède, comme hier', async () => {
+    const issue = await deposerFichier('d1', photoHeic(), new Set())
+    expect(issue.statut === 'erreur' && issue.message).toMatch(/^format HEIC .*« Prendre une photo »/)
+    expect(conversion.appels).toBe(0)
+    expect(journal).toEqual([])
+  })
+
+  it('drapeau levé : le JPEG est lu, déposé sous `image/jpeg` et rangé ; le résultat nomme l’original', async () => {
+    conversion.prevue = true
+    const issue = await deposerFichier('d1', photoHeic(), new Set())
+    expect(issue).toEqual({ statut: 'ok', cible: { type: 'piece', id: 'id-pieces' }, convertie: 'IMG_0042.HEIC' })
+    expect(etat.lectures).toBe(1)
+    expect(corpsDeposes).toHaveLength(1)
+    expect(corpsDeposes[0].type).toBe('image/jpeg')
+    expect([...new Uint8Array(await corpsDeposes[0].slice(0, 3).arrayBuffer())]).toEqual([0xff, 0xd8, 0xff])
+    expect(journal.map((j) => j.action)).toEqual(['upload', 'insert:pieces'])
+    expect(journal[0].cible).toMatch(/\.jpg$/)
+  })
+
+  it('l’empreinte comparée à la base est celle du JPEG déposé', async () => {
+    conversion.prevue = true
+    const jpeg = new Blob([new Uint8Array([0xff, 0xd8, 0xff]), 'jpeg'])
+    etat.presents.add(`hash-de-${await jpeg.text()}`)
+    expect(await deposerFichier('d1', photoHeic(), new Set())).toEqual({ statut: 'doublon' })
+    expect(journal).toEqual([])
+  })
+
+  it('deux copies de la même photo dans un lot : la seconde se heurte à l’original réservé, même si son JPEG diffère', async () => {
+    conversion.prevue = true
+    conversion.varie = true
+    const lot = new Set<string>()
+    const [a, b] = await Promise.all([deposerFichier('d1', photoHeic('a.HEIC'), lot), deposerFichier('d1', photoHeic('b.HEIC'), lot)])
+    expect(conversion.appels).toBe(2)
+    expect([a.statut, b.statut].sort()).toEqual(['doublon', 'ok'])
+    expect(corpsDeposes).toHaveLength(1)
+    // Les empreintes en vol sont toutes rendues à la fin.
+    expect(lot.size).toBe(0)
+  })
+
+  it('une conversion ratée : le refus d’hier avec son remède, rien lu, rien envoyé', async () => {
+    conversion.prevue = true
+    conversion.echoue = true
+    const issue = await deposerFichier('d1', photoHeic(), new Set())
+    expect(issue.statut === 'erreur' && issue.message).toMatch(/^format HEIC .*« Prendre une photo »/)
+    expect(etat.lectures).toBe(0)
+    expect(journal).toEqual([])
+  })
+
+  it('un PDF ne passe jamais par la conversion, drapeau levé', async () => {
+    conversion.prevue = true
+    expect((await deposer('facture.pdf')).statut).toBe('ok')
+    expect(conversion.appels).toBe(0)
   })
 })

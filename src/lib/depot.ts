@@ -16,6 +16,7 @@ import { CONNEXION_COUPEE, DEPOT_SANS_CONNEXION, estUneCoupureDuReseau } from '.
 import { ouvrirApercu } from './apercu'
 import { refusRenduParLaBase, retirerEtVerifier, retirerLEnvoiSansReponse } from './stockage'
 import { MESSAGE_D_UN_FICHIER_ILLISIBLE, preparerPiece } from './bornesStockage'
+import { fichierADeposer } from './pieceADeposer'
 import { REFUS_D_UN_BORDEREAU_AU_CLIENT, REFUS_D_UN_BORDEREAU_LU_AU_CLIENT, type SorteDuRefusDUnBordereau } from './refusDesBordereaux'
 import { lireAuDepot } from './lectureAuDepot'
 import { REMEDE_D_UNE_PHOTO_HEIC_AU_CLIENT } from './retourDuDepot'
@@ -47,8 +48,10 @@ async function fichierDejaAuDossier(dossierId: string, hash: string): Promise<bo
 // montant — ratée, incomplète, ou pas tentée sur un PDF de plus de 10 Mo. Le dépôt reste réussi (le fichier est au
 // dossier, le cabinet le complétera), et l'écran le dit au lieu de le taire (`LECTURE_NON_ABOUTIE_CLIENT`). Absent d'un
 // document rangé dans Documents : il n'a ni date ni montant à lire.
+// `convertie` : la photo HEIC déposée a été convertie en JPEG avant l'envoi (lib/pieceADeposer.ts, drapeau
+// `CONVERSION_HEIC_PREVUE`) — son nom d'origine, que l'écran dit (`avisDeConversion`).
 export type ResultatDepot =
-  | { statut: 'ok'; cible: CibleCommentaire; lectureNonAboutie?: true }
+  | { statut: 'ok'; cible: CibleCommentaire; lectureNonAboutie?: true; convertie?: string }
   | { statut: 'doublon' }
   // `bordereau` : un refus de bordereau de télétransmission (BOR6), sa sorte ; le message est alors la version SANS renvoi à
   // « Ma banque », le côté fermé, que l'écran qui a relu la case remplace (`refusDUnBordereauAuClient`, BOR6TQ1Q1-Q2 (A)).
@@ -97,7 +100,12 @@ export type ResultatDepot =
 // fichier redéposé plus tard s'y heurte) ; raté, un nouvel essai doit rester possible. C'est ce qui
 // permet à un écran de partager UN seul Set entre tous ses lots (un `useRef`), là où un Set neuf par
 // lot laissait deux lots lancés coup sur coup déposer deux fois le même fichier (ligne 28.8).
-export async function deposerFichier(dossierId: string, file: File, hashsEnVol: Set<string>): Promise<ResultatDepot> {
+export async function deposerFichier(dossierId: string, fichierChoisi: File, hashsEnVol: Set<string>): Promise<ResultatDepot> {
+  // UNE PHOTO HEIC SE CONVERTIT EN JPEG AVANT TOUT LE RESTE (drapeau `CONVERSION_HEIC_PREVUE`, lib/pieceADeposer.ts) : les bornes,
+  // l'empreinte, la lecture, le nom et le fichier au stockage sont ceux du JPEG. Baissé, ou pour tout autre fichier, `file` est
+  // le fichier choisi, à l'octet. Une conversion ratée rend la photo telle quelle, que les bornes refusent comme hier.
+  const { fichier: file, convertie } = await fichierADeposer(fichierChoisi)
+  const siConvertie = convertie === null ? {} : { convertie: convertie.nomOriginal }
   // LES BORNES DU SEAU D'ABORD (ligne 22.6), avant toute lecture et tout envoi : le glisser-déposer de « Mes pièces » et
   // l'appareil photo (`image/*`) laissaient partir n'importe quel fichier, de n'importe quel poids. Le refus est dit au
   // client avec le poids et la borne ; le fichier part RÉÉTIQUETÉ du type que le seau admet (voir lib/bornesStockage.ts).
@@ -114,13 +122,17 @@ export async function deposerFichier(dossierId: string, file: File, hashsEnVol: 
   // choix, `NotReadableError`), et le dépôt rend alors son erreur au lieu de rejeter (relecture du 02/12/2026).
   const hash = await hashFichier(file).catch(() => null)
   if (hash === null) return { statut: 'erreur', message: MESSAGE_D_UN_FICHIER_ILLISIBLE }
+  // Une photo convertie réserve AUSSI l'empreinte de son original : deux copies de la même photo HEIC dans un lot se heurtent
+  // ainsi, même si leurs deux JPEG différaient d'un octet. La base, elle, ne connaît que l'empreinte du JPEG déposé.
+  const empreinteDeLOriginal = convertie === null ? null : await hashFichier(convertie.original).catch(() => null)
+  const reservees = empreinteDeLOriginal === null ? [hash] : [hash, empreinteDeLOriginal]
   // Ce `return` vient AVANT le `try` : l'empreinte appartient alors à un autre dépôt en vol, que le `finally` plus bas ne
   // doit surtout pas libérer à sa place.
-  if (hashsEnVol.has(hash)) return { statut: 'doublon' }
+  if (reservees.some((h) => hashsEnVol.has(h))) return { statut: 'doublon' }
   // Réservation immédiate : aucun `await` entre le test et l'ajout, donc rien ne peut s'intercaler
   // (JavaScript est mono-thread). Elle est relâchée à la fin du dépôt, quelle qu'en soit l'issue : un fichier dont
   // l'envoi a raté serait sinon annoncé « déjà déposé » et ne repartirait jamais.
-  hashsEnVol.add(hash)
+  for (const h of reservees) hashsEnVol.add(h)
   // Ce qu'est devenu le fichier déposé quand sa ligne n'a pas été écrite : posé par `enregistrer`, lu par le `catch` (un
   // objet, que le contrôle de flux du compilateur ne fige pas à sa valeur initiale).
   const issue: { fichierLaisse: FichierLaisse | null } = { fichierLaisse: null }
@@ -224,7 +236,7 @@ export async function deposerFichier(dossierId: string, file: File, hashsEnVol: 
       const id = await enregistrer('documents_divers', {
         dossier_id: dossierId, storage_path: path, storage_hash: hash, nom_fichier: file.name, categorie: 'releve_bancaire',
       })
-      return { statut: 'ok', cible: { type: 'document', id } }
+      return { statut: 'ok', cible: { type: 'document', id }, ...siConvertie }
     }
 
     if (orientation.destination === 'documents') {
@@ -236,7 +248,7 @@ export async function deposerFichier(dossierId: string, file: File, hashsEnVol: 
       // déjà payé. Le jeter ici rendait illisible tout ce qui part en archive — relevés, cotisations,
       // et les SNIR qui portent les honoraires de l'année.
       await enregistrerTexteOcr(dossierId, { type: 'document', id }, extraction?.texte_ocr)
-      return { statut: 'ok', cible: { type: 'document', id } }
+      return { statut: 'ok', cible: { type: 'document', id }, ...siConvertie }
     } else {
       const uploadedBy = CASE_DOSSIER_PREVUE ? auteurExige : (await supabase.auth.getUser()).data.user?.id ?? null
       // Conversion en euros AVANT l'insertion (et, depuis le 12/12/2026, avant l'envoi, plus haut), comme le classement et les
@@ -257,8 +269,8 @@ export async function deposerFichier(dossierId: string, file: File, hashsEnVol: 
       await enregistrerTexteOcr(dossierId, { type: 'piece', id }, extraction?.texte_ocr)
       // Déposée, mais sans date ou sans montant : le praticien le lit, au lieu d'un « ok » muet (D5).
       return issueDeLaLecture(extraction) === 'lue'
-        ? { statut: 'ok', cible: { type: 'piece', id } }
-        : { statut: 'ok', cible: { type: 'piece', id }, lectureNonAboutie: true }
+        ? { statut: 'ok', cible: { type: 'piece', id }, ...siConvertie }
+        : { statut: 'ok', cible: { type: 'piece', id }, lectureNonAboutie: true, ...siConvertie }
     }
   } catch (err) {
     // Une connexion coupée se dit en français (lib/coupureDuReseau.ts), jamais par le message du navigateur ; l'incertitude d'une
@@ -279,7 +291,7 @@ export async function deposerFichier(dossierId: string, file: File, hashsEnVol: 
   } finally {
     // Réussi, doublon de la base ou raté : l'empreinte n'est plus en vol. La ligne écrite, s'il y en a une, l'est avant
     // d'arriver ici — le même fichier redéposé ensuite se heurte à la base.
-    hashsEnVol.delete(hash)
+    for (const h of reservees) hashsEnVol.delete(h)
   }
 }
 
