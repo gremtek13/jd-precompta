@@ -1,4 +1,5 @@
--- RETOUR DE `policies_anciennes_aux_seuls_connectes` (la préparée n° 58, supabase/preparees/20261219120000) : les mêmes
+-- RETOUR DE `policies_anciennes_aux_seuls_connectes` (la n° 58, en production depuis le 19/12/2026 par l'outil, 328 :
+-- supabase/schema/20261219134926_policies_anciennes_aux_seuls_connectes.sql) : les mêmes
 -- cinquante-trois policies rendues au rôle public, au mot près — le prédicat de chacune, que la migration n'a pas touché, reste
 -- le sien. Un ÉLARGISSEMENT au rôle `anon` (sans effet pour lui tant que ces prédicats restent faux sans session) : À ACCORDER
 -- PAR LE CABINET ; le texte ne retire rien (des `alter policy`, ni suppression ni barre oblique inverse ni retour chariot) :
