@@ -1557,9 +1557,10 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     message: "forfait[s] kilométrique[s] de l'exercice à écrire, qui ne [suit|suivent] plus le cadre 7, ou que le barème ne sait pas calculer — la ligne du cadre 7 est alors à corriger : [l'écrire|les écrire].",
   })
 
-  // ── Le 512 qui ne concorde pas avec le relevé contrôlé du 31 décembre (VALID-BANQUE-Q1, préparé le 19/12/2026, PAS
-  // TRANCHÉ ; lib/banqueAuReleveRetenue.ts). Le drapeau levé, l'écart de la confrontation ci-dessous (MVPD7-Q2) RETIENT la
-  // validation quand le solde du compte du plan au 31 décembre est prouvé par un relevé contrôlé qui finit ce jour-là, hors du
+  // ── Le 512 qui ne concorde pas avec le relevé contrôlé du 31 décembre (VALID-BANQUE-Q1, tranché par le cabinet et
+  // levé le 19/12/2026 ; lib/banqueAuReleveRetenue.ts). Le drapeau levé, l'écart de la confrontation ci-dessous (MVPD7-Q2) RETIENT la
+  // validation quand le solde du compte du plan au 31 décembre est prouvé par un relevé contrôlé qui finit ce jour-là (et
+  // qu'aucun relevé suivant ne contredit), hors du
   // 512 partagé (`banque-partagee-retenue` le retient déjà) et hors de l'écart hérité d'une ouverture figée, que rien ne répare
   // dans l'exercice. Le compte retenu ne se redit pas en avertissement. Rien en base : la base ne confronte pas le relevé à la
   // banque (refusDeLaValidation.test.ts, `ECRAN_SEUL`). Le drapeau baissé, rien ne change, au caractère près.
@@ -1571,6 +1572,9 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
       groupe: x.groupe, role: d.modele.plan.banque, soldeCentimes: x.soldeCentimes, ouvertureCentimes: x.ouvertureCentimes,
       ouvertureFigee: d.anneesValidees.includes(d.annee - 1),
       groupesALaVeille: () => (groupesALaVeille ??= banquesAuTrenteEtUn(partsDuReleve, d.annee - 1, d.modele.plan.banque)),
+      aTraiterCentimes: x.groupe.soldes.flatMap((s) => s.part.lignes)
+        .filter((l) => l.statut === 'non_rapprochee' && mouvementDeLExercice(l))
+        .reduce((t, l) => t + Math.round(l.montant * 100), 0),
     })
     return r.retenue ? [{ ...x, retenue: r }] : []
   })

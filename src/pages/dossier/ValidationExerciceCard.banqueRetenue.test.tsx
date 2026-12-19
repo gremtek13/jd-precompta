@@ -7,7 +7,7 @@ import { prealablesPourLaRevision } from '../../lib/prealablesDeLaRevision'
 import { cycleDuControle } from '../../lib/revisionCycles'
 import type { DemandeDeValidation } from '../../lib/validationExercice'
 
-// VALID-BANQUE-Q1 (préparé le 19/12/2026, PAS TRANCHÉ) dans les écrans qui montrent les préalables : la carte « Valider
+// VALID-BANQUE-Q1 (préparé le 19/12/2026, tranché le 19/12/2026 par le cabinet, « Bloquer quand un relevé contrôlé finit le 31 décembre », le drapeau levé le même jour) dans les écrans qui montrent les préalables : la carte « Valider
 // l'exercice » de Clôture et l'onglet Révision (`prealablesPourLaRevision`, la même liste), sur l'année tirée dont avril est
 // réimporté en OFX, ses doublons classés (la variante a2 de la répétition en base). Le drapeau dans ses deux états.
 vi.mock('../../lib/supabase', () => ({ supabase: { rpc: () => Promise.resolve({ data: null, error: null }) } }))

@@ -1,4 +1,4 @@
-// VALID-BANQUE-Q1 (préparé le 19/12/2026, PAS TRANCHÉ) : la répétition en base du 19/12/2026 (outils/repetition/enBase.mts,
+// VALID-BANQUE-Q1 (préparé le 19/12/2026, tranché le 19/12/2026 par le cabinet, « Bloquer quand un relevé contrôlé finit le 31 décembre », le drapeau levé le même jour) : la répétition en base du 19/12/2026 (outils/repetition/enBase.mts,
 // variante a2) rejouée sans base, sur l'année tirée de la troisième passe (src/test/repetitionTiree.ts) — avril réimporté en
 // OFX, chaque doublon classé comme son original ou ignoré. Le drapeau baissé, la validation d'hier : un avertissement, l'exercice
 // validable. Levé : l'écart retient, la phrase nomme l'écart au format de l'écran et le mois à chercher. L'année faite ne retient
@@ -35,8 +35,8 @@ beforeAll(() => {
 const prealable = (cle: string, id: string) => compositions.get(cle)!.validation.prealables.find((p) => p.id === id)
 
 describe('VALID-BANQUE-Q1 : la répétition a2 (avril réimporté en OFX, ses doublons classés) sans base', () => {
-  it('le drapeau est baissé : la validation d’hier', () => {
-    expect(BANQUE_AU_RELEVE_BLOQUANTE_PREVUE).toBe(false)
+  it('le drapeau est levé (décision du cabinet du 19/12/2026)', () => {
+    expect(BANQUE_AU_RELEVE_BLOQUANTE_PREVUE).toBe(true)
   })
 
   it('les doublons d’avril sont dans le relevé et le 512, et la 2035 les compte deux fois', () => {
@@ -106,14 +106,14 @@ describe('retenueDeLaBanque', () => {
   const groupe = (soldes: Groupe['soldes'], compte = '512000'): Groupe => ({
     compte, soldes, centimes: soldes.every((s) => s.etat === 'connu' || s.etat === 'clos') ? soldes.reduce((t, s) => t + (s.etat === 'connu' || s.etat === 'clos' ? s.centimes : 0), 0) : null,
   })
-  const juge = (g: Groupe, solde: number, o: { figee?: boolean; ouverture?: number; veille?: Groupe[] } = {}) => retenueDeLaBanque({
+  const juge = (g: Groupe, solde: number, o: { figee?: boolean; ouverture?: number; veille?: Groupe[]; aTraiter?: number } = {}) => retenueDeLaBanque({
     groupe: g, role: '512000', soldeCentimes: solde, ouvertureCentimes: o.ouverture ?? 0, ouvertureFigee: o.figee ?? false,
-    groupesALaVeille: () => o.veille ?? [],
+    groupesALaVeille: () => o.veille ?? [], aTraiterCentimes: o.aTraiter ?? 0,
   })
 
   it('retient l’écart prouvé par le relevé qui finit le 31 décembre, sur une ouverture qui n’est pas figée', () => {
     expect(juge(groupe([connu(controle())]), 10_000)).toEqual({ retenue: false })
-    expect(juge(groupe([connu(controle())]), 12_000)).toEqual({ retenue: true, ecartCentimes: 2_000, heriteCentimes: 0 })
+    expect(juge(groupe([connu(controle())]), 12_000)).toEqual({ retenue: true, ecartCentimes: 2_000, heriteCentimes: 0, aTraiterCentimes: 0 })
   })
 
   it('ne retient pas un solde que seul un relevé à cheval ou celui de janvier dit, ni un relevé qui ne boucle pas', () => {
@@ -135,10 +135,22 @@ describe('retenueDeLaBanque', () => {
     const veille = [groupe([connu(controle({ periode_debut: '2024-12-01', periode_fin: '2024-12-31', solde_final: 50 }))])]
     // Ouverture 80 €, relevé de la veille 50 € : 30 € hérités. Le 512 à 130 € contre 100 € au relevé : tout est hérité.
     expect(juge(groupe([connu(controle())]), 13_000, { figee: true, ouverture: 8_000, veille })).toEqual({ retenue: false })
-    expect(juge(groupe([connu(controle())]), 14_000, { figee: true, ouverture: 8_000, veille })).toEqual({ retenue: true, ecartCentimes: 4_000, heriteCentimes: 3_000 })
+    expect(juge(groupe([connu(controle())]), 14_000, { figee: true, ouverture: 8_000, veille })).toEqual({ retenue: true, ecartCentimes: 4_000, heriteCentimes: 3_000, aTraiterCentimes: 0 })
     // Aucun compte ne s'écrivait à ce 512 la veille : rien d'hérité qu'une ouverture sans relevé.
-    expect(juge(groupe([connu(controle())]), 12_000, { figee: true, ouverture: 0, veille: [] })).toEqual({ retenue: true, ecartCentimes: 2_000, heriteCentimes: 0 })
+    expect(juge(groupe([connu(controle())]), 12_000, { figee: true, ouverture: 0, veille: [] })).toEqual({ retenue: true, ecartCentimes: 2_000, heriteCentimes: 0, aTraiterCentimes: 0 })
     const illisible = [groupe([{ part: part(), etat: 'inconnu', releves: { finissent: [], couvrent: [], regardes: [], soldes: [] } }])]
     expect(juge(groupe([connu(controle())]), 14_000, { figee: true, ouverture: 8_000, veille: illisible })).toEqual({ retenue: false })
+  })
+
+  // Relecture adverse avant la levée (19/12/2026) : des mouvements encore à traiter ne sont pas au 512 ; un écart qu'ils
+  // expliquent seuls ne retient pas ici (`mouvements-a-traiter` retient déjà) ; ce qu'ils n'expliquent pas retient.
+  it('les mouvements encore à traiter : l’écart qu’ils expliquent ne retient pas, le reste retient, leur part gardée', () => {
+    // Le 512 à 80 € contre 100 € au relevé, 20 € de crédits encore à traiter : tout est expliqué.
+    expect(juge(groupe([connu(controle())]), 8_000, { aTraiter: 2_000 })).toEqual({ retenue: false })
+    // 30 € de plus au relevé qu'au 512, dont 20 € à traiter : 10 € restent, et retiennent.
+    expect(juge(groupe([connu(controle())]), 7_000, { aTraiter: 2_000 })).toEqual({ retenue: true, ecartCentimes: -3_000, heriteCentimes: 0, aTraiterCentimes: 2_000 })
+    // Avec l'écart hérité d'une ouverture figée : expliqué par les deux, rien ne retient.
+    const veille = [groupe([connu(controle({ periode_debut: '2024-12-01', periode_fin: '2024-12-31', solde_final: 50 }))])]
+    expect(juge(groupe([connu(controle())]), 11_000, { figee: true, ouverture: 8_000, veille, aTraiter: 2_000 })).toEqual({ retenue: false })
   })
 })
