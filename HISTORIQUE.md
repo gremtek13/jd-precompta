@@ -60855,7 +60855,7 @@ proposé en janvier, la tuile des relevés, l'année de la carte des cotisations
 le bouton du modèle comptable passe à la ligne, « Donner un accès client » ne promet plus ce qu'un module fermé n'offre
 pas (`ceQueDonneUnAccesSousLesModules`). Résultat négatif à ne pas réenquêter sans fait neuf : un « Chargement… » resté
 plus de 20 s, trois fois sur dix-sept passes du banc (Banque, encart « Facture électronique »), non reproduit en neuf
-essais, aucune requête en attente ; serveur de développement ou course, non élucidé. (5) Sur une copie portée à 327,
+essais, aucune requête en attente ; non élucidé : la relecture du code n'a trouvé aucun chemin qui laisse « Chargement… » sur ces deux écrans (aucun `finally` conditionnel, aucune garde `useRef` d'effet), deux preuves sous le mode strict ajoutées (`BanqueTab.test.tsx`, `etatFactureElectroniqueLecture.crochet.test.tsx`) ; pour trancher une prochaine fois, relever au moment de la faute la fin de `window.__requetesDuBanc` et les classes des ancêtres du texte. La confirmation du rattachement d'un compte dit ce que l'accès donne sous les modules du cabinet ; les sept verrous d'ouverture éprouvés par mutation. (5) Sur une copie portée à 327,
 rien écrit en production : `rls.sql` entier sans faute (223 mutations sur 223), 223 essais justes sur 230 (les sept
 autres attendent des préparées ou un cabinet avec dossier), la restauration à 128 tables identiques, onze profils par
 impersonation sur les gestes de 325 à 327 ; la préparée 57 rejouée seule, juste. Trois policies d'avant visent encore
