@@ -1,5 +1,6 @@
 import type { ConventionDuSolde } from './couvertureRelue'
 import { formatDate, formatMoney } from './format'
+import { apparierLesPlusProches } from './libellesDesJumeaux'
 import type { ReleveQuiNeTientPlus } from './relevesQuiNeTiennentPlus'
 import type { ControleReleveBancaire, LigneBancaire } from './types'
 
@@ -40,6 +41,24 @@ import type { ControleReleveBancaire, LigneBancaire } from './types'
 //     donc jamais d'ici : c'est l'exemplaire du relevé importé le plus tard qui se retire, depuis la carte du premier. Les
 //     mouvements du premier relevé importé ne se retirent ainsi jamais, et « importé après » reste une preuve sur sa carte.
 //
+// LA RELECTURE ADVERSE DU 19/12/2026, À LA LUMIÈRE DES JUMEAUX À L'IMPORT (lib/jumeauxALImport.ts, même cœur : même jour, même
+// montant au centime, jamais la même signature) : « un mouvement du relevé au même jour et au même montant » ne prouvait pas, seul,
+// qu'un mouvement importé AVANT le relevé soit en trop. Deux défauts établis (`remedeDuReleve.test.ts`, (a) et (b)) :
+//   - deux virements de l'assurance maladie du même jour et du même montant, l'un reconnu par l'import du relevé (le seul exemplaire
+//     en base de cette opération réelle), l'autre entré deux fois sous un libellé coupé : pris dans l'ordre d'import, le reconnu
+//     recevait le jumeau de l'autre, et son retrait s'offrait ;
+//   - un autre format qui date les achats par carte au jour de l'achat, le relevé au jour où la banque les passe : le paiement
+//     quotidien du même montant (un parking) trouve au même jour un AUTRE passage, et celui du dernier jour du mois, que la banque
+//     passe le mois suivant, s'offrait.
+// Le jumeau d'un mouvement importé avant ne prouve donc plus qu'avec les deux conditions des jumeaux probables de l'import :
+//   - des libellés COMPATIBLES (`compatibilite`, lib/libellesDesJumeaux.ts), appariés le plus proche d'abord dans tout le groupe
+//     (`apparierLesPlusProches`), jamais dans l'ordre d'import ; un mouvement du même jour et du même montant sous un tout autre
+//     libellé se nomme encore (`libelleCompatible` faux), sans rien prouver ;
+//   - un fichier qui date ses opérations COMME le relevé (`dateCommeLeReleve`) : sur les jours que le relevé et ce fichier couvrent
+//     tous deux, aucune opération qu'ils portent chacun une seule fois (un montant unique) n'y est datée autrement à quelques jours
+//     près — un autre achat par carte, passé au compte le lendemain, le trahit.
+// « Importé après » reste une preuve sans condition : le relevé bouclait à son import.
+//
 // LES REFUS, DITS AVANT LE CLIC (vérifiés sur une réplique le 18/12/2026, la n° 55 appliquée) : la base refuse elle-même la
 // suppression d'un mouvement d'un exercice validé (`garder_mouvement_valide`, 23514), d'un mouvement qu'un encaissement de
 // facture cite (clé étrangère sans action) et toute suppression par un accès client (la RLS n'ouvre au client « Banque » que la
@@ -76,8 +95,12 @@ export type AutreReleveDuRemede = Pick<ControleReleveBancaire,
 /** Un mouvement de la période du relevé que son import n'a pas écrit, ce qui le désigne, et ce qui en retient le retrait. */
 export interface MouvementEnTrop<M extends MouvementDuRemede = MouvementDuRemede> {
   ligne: M
-  /** Le mouvement du relevé, au même jour et au même montant, s'il y en a un. */
+  /** Le mouvement du relevé, au même jour et au même montant, s'il y en a un : un pour un, d'abord au libellé le plus proche. */
   jumeau: M | null
+  /** Le libellé du jumeau est compatible avec le sien (faux sans jumeau) : sinon le jumeau ne prouve rien. */
+  libelleCompatible: boolean
+  /** Son fichier date ses opérations comme le relevé, sur les jours qu'ils couvrent tous deux (`dateCommeLeReleve`). */
+  fichierConcorde: boolean
   /** Importé après le premier import du relevé ; nul quand un des deux instants ne se lit pas. */
   importeApres: boolean | null
   /** Le retirer seul fait tenir le relevé : son montant est l'écart. */
@@ -92,6 +115,7 @@ export interface RemedeDUnReleve<M extends MouvementDuRemede = MouvementDuRemede
 }
 
 const centimes = (montant: number) => Math.round(montant * 100)
+const cleDuJour = (l: Pick<MouvementDuRemede, 'date' | 'montant'>) => `${l.date}|${centimes(l.montant)}`
 
 /** La signature du dédoublonnage (`signatureMouvement`, lib/importReleve.ts, confrontée par le test) : recopiée ici, l'import
  *  lisant le drapeau de ce module. */
@@ -144,6 +168,64 @@ function importeAvant(autre: AutreReleveDuRemede, controle: ControleDuRemede): b
   return a === null || c === null || a < c
 }
 
+/** Deux exemplaires d'une même opération datés autrement par deux formats : le jour de l'achat et le jour où la banque le passe,
+ *  un week-end ou un jour férié entre les deux. Au-delà, deux opérations du même montant ne disent rien de la date. */
+export const ECART_DE_DATE_ENTRE_DEUX_FORMATS = 7
+
+const joursEntre = (a: string, b: string) => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000
+
+/**
+ * Le fichier d'un mouvement date ses opérations comme le relevé. Sur les jours que la période du relevé et ce fichier (du premier
+ * au dernier jour de ses mouvements du compte) couvrent tous deux, aucun montant que ce fichier et le relevé portent chacun UNE SEULE
+ * FOIS n'y est daté autrement, à moins de `ECART_DE_DATE_ENTRE_DEUX_FORMATS` jours : un achat par carte daté du jour de l'achat par
+ * l'un, du jour où la banque le passe par l'autre, et le paiement quotidien du même montant se retrouvait « au même jour » qu'un
+ * AUTRE de ses passages.
+ *
+ * POURQUOI PAS LE MULTIENSEMBLE DE L'IMPORT (`concorde`, lib/jumeauxALImport.ts). À l'import, le fichier entier se compare au relevé
+ * en base, une fois. Ici, le relevé n'a écrit que ce que la base n'avait pas sous la même signature, ce fichier porte aussi ce que
+ * le relevé a reconnu, et chaque retrait d'un exemplaire en trop retire un mouvement de ce fichier : exiger que chaque mouvement
+ * écrit par le relevé retrouve un mouvement de ce fichier au même jour et au même montant rompait la concordance au premier retrait,
+ * et le second exemplaire d'une même opération ne s'offrait plus (mesuré par la répétition inversée). Un montant qu'un seul des deux
+ * porte ne se juge donc pas ; un montant qu'ils portent chacun une fois, à deux dates proches, est la même opération datée autrement.
+ * Ce que la règle ne voit pas : un fichier dont SEULES des opérations de montants répétés changent de jour (le paiement quotidien
+ * sans autre achat par carte dans la période) — `remedeDuReleve.test.ts` le garde écrit. Un mouvement sans nom de fichier ne concorde
+ * avec rien (rien ne dit d'où il vient).
+ */
+function dateCommeLeReleve(fichier: string | null, compte: string | null, lignes: readonly MouvementDuRemede[],
+  duReleve: readonly MouvementDuRemede[], periode: { debut: string; fin: string }): boolean {
+  if (fichier === null) return false
+  const duFichier = lignes.filter((l) => l.compte_bancaire_id === compte && l.source_fichier === fichier)
+  if (duFichier.length === 0) return false
+  let debut = periode.debut
+  let fin = periode.fin
+  let premier = duFichier[0].date
+  let dernier = premier
+  for (const l of duFichier) {
+    if (l.date < premier) premier = l.date
+    if (l.date > dernier) dernier = l.date
+  }
+  if (premier > debut) debut = premier
+  if (dernier < fin) fin = dernier
+  if (debut > fin) return false
+  const parMontant = (liste: readonly MouvementDuRemede[]) => {
+    const m = new Map<number, string[]>()
+    for (const l of liste) {
+      if (l.date < debut || l.date > fin) continue
+      const dates = m.get(centimes(l.montant))
+      if (dates) dates.push(l.date)
+      else m.set(centimes(l.montant), [l.date])
+    }
+    return m
+  }
+  const duReleveParMontant = parMontant(duReleve)
+  for (const [montant, dates] of parMontant(duFichier)) {
+    const auReleve = duReleveParMontant.get(montant)
+    if (dates.length !== 1 || auReleve?.length !== 1) continue
+    if (dates[0] !== auReleve[0] && joursEntre(dates[0], auReleve[0]) <= ECART_DE_DATE_ENTRE_DEUX_FORMATS) return false
+  }
+  return true
+}
+
 /**
  * Les mouvements en trop d'un relevé qui ne tient plus : ceux de son compte et de sa période (sous sa convention) que son import
  * n'a pas écrits, chacun avec ce qui le désigne et ce qui en retient le retrait. `lignes` : le relevé du dossier, LU EN ENTIER ;
@@ -161,28 +243,42 @@ export function mouvementsEnTrop<M extends MouvementDuRemede, C extends Controle
   const duCompte = lignes.filter((l) => l.compte_bancaire_id === controle.compte_bancaire_id && l.date >= periode.debut && l.date <= periode.fin)
   const duReleve = duCompte.filter((l) => controle.source_fichier !== null && l.source_fichier === controle.source_fichier).sort(parOrdreDImport)
   const importDuReleve = instant(controle.created_at)
-  // Les jumeaux, un pour un : chaque mouvement du relevé ne désigne qu'un mouvement en trop, et jamais sous la même signature.
-  const pris = new Set<string>()
-  const mouvements = duCompte
-    .filter((l) => controle.source_fichier === null || l.source_fichier !== controle.source_fichier)
-    .sort(parOrdreDImport)
-    .map((ligne): MouvementEnTrop<M> => {
-      const jumeau = duReleve.find((l) => !pris.has(l.id) && l.date === ligne.date && centimes(l.montant) === centimes(ligne.montant)
-        && signatureDuDedoublonnage(l) !== signatureDuDedoublonnage(ligne)) ?? null
-      if (jumeau !== null) pris.add(jumeau.id)
-      const importe = instant(ligne.created_at)
-      const importeApres = importe === null || importDuReleve === null ? null : importe > importDuReleve
-      return {
-        ligne, jumeau, importeApres,
-        feraitTenir: centimes(ligne.montant) === releve.ecartCentimes,
-        refus: refusDuRetrait(ligne, jumeau, importeApres, citations, frontiere, autreReleveDe(ligne, controle, controles), controle),
-      }
-    })
+  const autres = duCompte.filter((l) => controle.source_fichier === null || l.source_fichier !== controle.source_fichier).sort(parOrdreDImport)
+  // Les jumeaux, un pour un, jamais sous la même signature : d'abord les libellés compatibles, le plus proche d'abord dans tout le
+  // groupe ; puis, dans l'ordre d'import, un mouvement du même jour et du même montant sous un autre libellé — nommé, sans preuve.
+  const memeSignature = (a: MouvementDuRemede, b: MouvementDuRemede) => signatureDuDedoublonnage(a) === signatureDuDedoublonnage(b)
+  const compatibles = apparierLesPlusProches(autres, duReleve, cleDuJour, cleDuJour, memeSignature)
+  const pris = new Set(compatibles.values())
+  const jumeaux = autres.map((ligne, i): { jumeau: M | null; libelleCompatible: boolean } => {
+    const k = compatibles.get(i)
+    if (k !== undefined) return { jumeau: duReleve[k], libelleCompatible: true }
+    const autre = duReleve.findIndex((l, j) => !pris.has(j) && cleDuJour(l) === cleDuJour(ligne) && !memeSignature(l, ligne))
+    if (autre < 0) return { jumeau: null, libelleCompatible: false }
+    pris.add(autre)
+    return { jumeau: duReleve[autre], libelleCompatible: false }
+  })
+  const concordances = new Map<string | null, boolean>()
+  const concorde = (fichier: string | null) => {
+    if (!concordances.has(fichier)) concordances.set(fichier, dateCommeLeReleve(fichier, controle.compte_bancaire_id, lignes, duReleve, periode))
+    return concordances.get(fichier) as boolean
+  }
+  const mouvements = autres.map((ligne, i): MouvementEnTrop<M> => {
+    const { jumeau, libelleCompatible } = jumeaux[i]
+    const fichierConcorde = concorde(ligne.source_fichier)
+    const importe = instant(ligne.created_at)
+    const importeApres = importe === null || importDuReleve === null ? null : importe > importDuReleve
+    return {
+      ligne, jumeau, libelleCompatible, fichierConcorde, importeApres,
+      feraitTenir: centimes(ligne.montant) === releve.ecartCentimes,
+      refus: refusDuRetrait(ligne, jumeau, libelleCompatible, fichierConcorde, importeApres, citations, frontiere,
+        autreReleveDe(ligne, controle, controles), controle),
+    }
+  })
   return { releve, mouvements }
 }
 
 function refusDuRetrait(
-  ligne: MouvementDuRemede, jumeau: MouvementDuRemede | null, importeApres: boolean | null,
+  ligne: MouvementDuRemede, jumeau: MouvementDuRemede | null, libelleCompatible: boolean, fichierConcorde: boolean, importeApres: boolean | null,
   citations: CitationsDesMouvements | null, frontiere: string | null, autreReleve: AutreReleveDuRemede | null, controle: ControleDuRemede,
 ): string | null {
   if (frontiere !== null && ligne.date <= frontiere) return `L’exercice ${anneeDe(ligne.date)} est validé : ce mouvement ne se retire plus.`
@@ -196,9 +292,21 @@ function refusDuRetrait(
   if (ligne.id_externe !== null) return 'Ce mouvement vient de la connexion bancaire : la prochaine récupération le réimporterait.'
   const cite = refusDesCitations(ligne.id, citations)
   if (cite !== null) return cite
-  if (jumeau === null && importeApres !== true) {
+  if (importeApres === true) return null
+  if (jumeau === null) {
     return 'Rien ne montre que ce mouvement soit en trop : importé avant le relevé, sans mouvement du relevé au même jour et au même '
       + 'montant, il en fait peut-être partie (son import l’a alors reconnu comme déjà présent).'
+  }
+  if (!libelleCompatible) {
+    return 'Rien ne montre que ce mouvement soit en trop : importé avant le relevé, il a le jour et le montant d’un mouvement du relevé, '
+      + 'mais sous un tout autre libellé — ce peut être une autre opération (deux virements du même montant le même jour) ; il fait '
+      + 'peut-être partie du relevé (son import l’a alors reconnu comme déjà présent).'
+  }
+  if (!fichierConcorde) {
+    return `Rien ne montre que ce mouvement soit en trop : importé avant le relevé, son fichier ${ligne.source_fichier
+      ? `« ${ligne.source_fichier} »` : '(sans nom)'} ne date pas ses opérations comme le relevé (une même opération y est datée `
+      + 'd’un autre jour : le jour de l’achat, et non celui où la banque le passe) : le mouvement du relevé du même jour et du même '
+      + 'montant peut être une autre opération.'
   }
   return null
 }
@@ -228,7 +336,8 @@ export function phraseDuMouvementEnTrop(m: MouvementEnTrop, releve: ReleveQuiNeT
   const origine = m.ligne.source_fichier ? `importé par « ${m.ligne.source_fichier} »` : 'importé sans nom de fichier'
   const quand = m.importeApres === true ? `, après le relevé « ${releve.controle.source_fichier ?? ''} »`
     : m.importeApres === false ? `, avant le relevé « ${releve.controle.source_fichier ?? ''} »` : ''
-  const jumeau = m.jumeau ? ` Le relevé porte un mouvement du même jour et du même montant : « ${m.jumeau.libelle} ».` : ''
+  const jumeau = m.jumeau ? ` Le relevé porte un mouvement du même jour et du même montant${
+    m.libelleCompatible ? '' : ', sous un autre libellé'} : « ${m.jumeau.libelle} ».` : ''
   const tenir = m.feraitTenir ? ' Le retirer fait tenir le relevé.' : ''
   return `${formatDate(m.ligne.date)} — ${m.ligne.libelle} — ${formatMoney(m.ligne.montant)} : ${origine}${quand}.${jumeau}${tenir}`
 }
@@ -253,7 +362,8 @@ export function confirmationDuRetrait(m: MouvementEnTrop, releve: ReleveQuiNeTie
   return `Retirer ce mouvement du relevé ?\n\n${formatDate(m.ligne.date)} — ${m.ligne.libelle} — ${formatMoney(m.ligne.montant)}\n`
     + `${m.ligne.source_fichier ? `Importé par « ${m.ligne.source_fichier} »` : 'Importé sans nom de fichier'}${
       m.ligne.created_at ? ` le ${formatDate(m.ligne.created_at)}` : ''}.\n`
-    + (m.jumeau ? `Le relevé ${nomDuReleve} porte un mouvement du même jour et du même montant : « ${m.jumeau.libelle} ».\n` : '')
+    + (m.jumeau ? `Le relevé ${nomDuReleve} porte un mouvement du même jour et du même montant${
+      m.libelleCompatible ? '' : ', sous un autre libellé'} : « ${m.jumeau.libelle} ».\n` : '')
     + (m.feraitTenir ? `Le retirer fait tenir le relevé ${nomDuReleve} : les mouvements de sa période retrouvent la somme de son fichier.\n`
       : `Le retirer ne suffit pas à faire tenir le relevé ${nomDuReleve} : l’écart restant se dira.\n`)
     + '\nLe mouvement disparaît du relevé du dossier ; cela ne se défait pas.'

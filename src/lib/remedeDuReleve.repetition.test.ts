@@ -169,4 +169,46 @@ describe('la répétition du 19/12/2026 : avril en CSV puis en OFX, réparé par
     expect(reparer(sansControle.d, 'premiere')).toBe(14)
     expect(sansControle.d.avrilEnBase()).toEqual(AVRIL_ATTENDU)
   })
+
+  // (c) L'ORDRE INVERSÉ (relecture adverse du 19/12/2026, à la lumière des jumeaux à l'import) : l'OFX, le fichier aux libellés
+  // changés, importé le PREMIER, puis le CSV, contrôlé. Aucune opération ne se perd, quel que soit l'ordre des clics.
+  function inversee(reponse: 'enchainement' | 'sans_controle') {
+    const d = new Dossier()
+    d.importer('mars.csv', MARS, '2026-04-02T08:00:00Z',
+      controlerSolde([{ date: jour(3, 1), montant: OUVERTURE_DE_MARS }, { date: jour(3, 31), montant: CLOTURE_DE_MARS }], MARS), 'matin')
+    const ops = ofxDAvril()
+    const ofx: OfxAControler = { debut: jour(4, 1), fin: jour(4, 30), solde: { date: jour(4, 30), montant: CLOTURE_D_AVRIL }, operations: ops }
+    // Sans contrôle : l'OFX importé avant que l'enchaînement ne le contrôle (le drapeau d'OFX-COUV-Q1 baissé), sans relevé contrôlé.
+    const lu = reponse === 'sans_controle' ? null : controleDeLOfx(ouvertureDeLOfx(ofx, d.controles.map((k) => ({ ...k })), 'avril.ofx'), ofx, null)
+    d.importer('avril.ofx', ops, '2026-05-03T08:00:00Z', lu?.controle ?? null, lu?.convention ?? 'matin')
+    d.importer('avril.csv', AVRIL, '2026-12-19T10:00:00Z',
+      controlerSolde([{ date: jour(4, 1), montant: CLOTURE_DE_MARS }, { date: jour(4, 30), montant: CLOTURE_D_AVRIL }], AVRIL), 'matin')
+    return d
+  }
+  /** Chaque opération d'avril encore en base au moins autant de fois qu'elle a eu lieu. */
+  const rienDePerdu = (d: Dossier) => {
+    const enBase = d.avrilEnBase()
+    return AVRIL_ATTENDU.every((k) => enBase.filter((x) => x === k).length >= AVRIL_ATTENDU.filter((x) => x === k).length)
+  }
+
+  for (const ordre of ['premiere', 'derniere', 'alterner'] as const) {
+    it(`(c) l’OFX contrôlé importé le premier : les quatorze exemplaires du CSV se retirent (${ordre} ligne d’abord), rien de perdu`, () => {
+      const d = inversee('enchainement')
+      expect(reparer(d, ordre)).toBe(14)
+      expect(d.cartes()).toEqual([])
+      expect(d.avrilEnBase()).toEqual(AVRIL_ATTENDU)
+      expect(d.lignes.filter((l) => l.date.startsWith('2026-04') && l.source_fichier === 'avril.csv')).toEqual([])
+    })
+  }
+
+  it('(c) l’OFX sans contrôle importé le premier : seuls les doubles aux libellés compatibles s’offrent, rien de perdu', () => {
+    const d = inversee('sans_controle')
+    const [csv] = d.remedes()
+    // Les deux remboursements « CB VIR CPAM » retrouvent « VIR CPAM » ; « CB OP 3 » et « OP 3 » ne se rapprochent pas (`compatibilite`).
+    expect(csv.mouvements.filter((m) => m.refus === null).map((m) => m.ligne.libelle)).toEqual(['CB VIR CPAM', 'CB VIR CPAM'])
+    expect(csv.mouvements.filter((m) => m.jumeau !== null && !m.libelleCompatible)).toHaveLength(12)
+    expect(reparer(d, 'alterner')).toBe(2)
+    expect(rienDePerdu(d)).toBe(true)
+    expect(d.cartes().map((r) => r.controle.source_fichier)).toEqual(['avril.csv'])
+  })
 })

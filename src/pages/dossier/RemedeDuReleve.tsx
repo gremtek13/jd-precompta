@@ -99,8 +99,8 @@ export function RemedeDuReleve({ dossierId, releves, controles, lignes, frontier
       <h4 style={{ margin: '0 0 6px' }}>Les mouvements que leur import n’a pas écrits</h4>
       <p className="muted" style={{ marginTop: 0 }}>
         Dans la période de chaque relevé, les mouvements importés par un autre fichier. Un mouvement entré deux fois sous deux
-        libellés se reconnaît à son jumeau, importé par le relevé au même jour et au même montant ; un mouvement importé après le
-        relevé est en trop par rapport à son fichier. Un mouvement d’un relevé contrôlé importé avant celui-ci ne se retire jamais
+        libellés se reconnaît à son jumeau, importé par le relevé au même jour, au même montant et sous un libellé compatible, quand
+        son fichier date ses opérations comme le relevé ; un mouvement importé après le relevé est en trop par rapport à son fichier. Un mouvement d’un relevé contrôlé importé avant celui-ci ne se retire jamais
         d’ici : l’opération entrée deux fois se répare sur la ligne du premier relevé importé. Seul un mouvement que rien ne retient
         se retire.
       </p>
