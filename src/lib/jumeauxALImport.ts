@@ -1,6 +1,7 @@
 import { relireLesControles, type ControleARelire, type MouvementARelire, type PeriodeCouverte } from './couvertureRelue'
 import { formatDate, formatMoney } from './format'
 import { signatureMouvement, type MouvementSigne } from './importReleve'
+import { apparierLesPlusProches } from './libellesDesJumeaux'
 import { accorderLeGroupe, formeDuGroupe, nombreEcrit } from './pluriel'
 
 // LE MÊME MOIS IMPORTÉ SOUS DEUX FORMATS, RECONNU À L'IMPORT (lot du 19/12/2026, préparé derrière `JUMEAUX_A_L_IMPORT_PREVUS`,
@@ -45,47 +46,9 @@ import { accorderLeGroupe, formeDuGroupe, nombreEcrit } from './pluriel'
 /** Préparé, BAISSÉ : baissé, l'import d'hier (le dédoublonnage exact seul). */
 export const JUMEAUX_A_L_IMPORT_PREVUS: boolean = false
 
-/** Un libellé ramené à ses lettres et chiffres : sans accent, en capitales, chaque suite d'autres signes en une espace. */
-export function libelleNormalise(libelle: string): string {
-  return libelle.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim()
-}
-
-/** Un libellé normalisé plus court ne se retrouve dans un autre que s'il a au moins cette longueur : « CB » ou « VIR » se
- *  retrouvent partout. */
-export const LONGUEUR_MINIMALE_INCLUSE = 8
-/** Deux libellés qui commencent pareil sur au moins cette longueur, l'un COUPÉ au milieu d'un mot que l'autre poursuit : la moitié
- *  des 32 caractères de `NAME` (OFX 1.x), auxquels une banque coupe le libellé avant d'en mettre la suite, ou autre chose, en
- *  `MEMO`. Un début commun qui s'arrête entre deux mots ne suffit pas (relecture adverse du 19/12/2026, mesuré) : les mots de la
- *  banque dépassent seize caractères (« PAIEMENT PAR CARTE X1234 », vingt-cinq), et deux tiers les partagent. */
-export const DEBUT_COMMUN_MINIMAL = 16
-/** Un début commun qui s'arrête entre deux mots rapproche encore deux libellés s'il atteint la longueur entière de `NAME` (OFX 1.x,
- *  « A-32 ») : un `NAME` coupé en fin de mot, suivi d'un `MEMO` sans rapport. */
-export const DEBUT_COMMUN_DU_NAME = 32
-
-/** Ce qui rapproche deux libellés : égaux une fois normalisés ; l'un dans l'autre (tronqué, ou précédé des mots d'une autre
- *  forme d'export) ; un même début assez long ; ou rien. */
-export type Compatibilite = 'egaux' | 'inclus' | 'debut_commun' | null
-
-export function compatibilite(a: string, b: string): Compatibilite {
-  const x = libelleNormalise(a)
-  const y = libelleNormalise(b)
-  if (x === '' || y === '') return null
-  if (x === y) return 'egaux'
-  const [court, long] = x.length <= y.length ? [x, y] : [y, x]
-  if (court.length >= LONGUEUR_MINIMALE_INCLUSE && long.includes(court)) return 'inclus'
-  let commun = 0
-  while (commun < court.length && x[commun] === y[commun]) commun++
-  if (commun < DEBUT_COMMUN_MINIMAL) return null
-  // Là où les deux libellés se séparent : deux chiffres différents sont deux nombres (une référence, une date, une carte) — deux
-  // opérations ; l'un qui s'arrête au milieu d'un mot que l'autre poursuit est une coupure.
-  const estUnChiffre = (c: string | undefined) => c !== undefined && c >= '0' && c <= '9'
-  const estDUnMot = (c: string | undefined) => c !== undefined && c !== ' '
-  if (estUnChiffre(x[commun]) && estUnChiffre(y[commun])) return null
-  const coupe = estDUnMot(x[commun - 1]) && estDUnMot(x[commun]) !== estDUnMot(y[commun])
-  return coupe || commun >= DEBUT_COMMUN_DU_NAME ? 'debut_commun' : null
-}
-
-const RANG_DE_LA_COMPATIBILITE: Record<Exclude<Compatibilite, null>, number> = { egaux: 3, inclus: 2, debut_commun: 1 }
+// La comparaison des libellés et l'appariement au plus proche vivent dans lib/libellesDesJumeaux.ts, que le remède d'un relevé qui
+// ne tient plus partage ; ils se redonnent d'ici, où leurs tests les cherchent.
+export { compatibilite, DEBUT_COMMUN_DU_NAME, DEBUT_COMMUN_MINIMAL, libelleNormalise, LONGUEUR_MINIMALE_INCLUSE, type Compatibilite } from './libellesDesJumeaux'
 
 /** Pourquoi un jumeau n'est que possible : des libellés incompatibles ; un jour qu'aucun relevé contrôlé qui tient ne couvre ; ou un
  *  jour couvert, mais le fichier ne porte pas, jour pour jour et montant pour montant, les mouvements du relevé qui le couvre. */
@@ -184,48 +147,28 @@ export function partagerAvecLesJumeaux<T extends MouvementSigne, E extends Mouve
     const liste = parSignature.get(signatureMouvement(fichier[i]))
     if (liste && liste.length > 0) { liste.shift(); dejaPresentes++ } else restantes.push(i)
   }
-  // Les mouvements en base que le dédoublonnage n'a pas pris, par jour et par montant.
-  const libres = new Map<string, E[]>()
-  for (const liste of parSignature.values()) {
-    for (const l of liste) {
-      const k = cleDuJour(l)
-      const groupe = libres.get(k)
-      if (groupe) groupe.push(l)
-      else libres.set(k, [l])
-    }
-  }
+  // Les mouvements en base que le dédoublonnage n'a pas pris.
+  const libres: E[] = [...parSignature.values()].flat()
+  // D'abord les libellés compatibles, un pour un, le PLUS PROCHE d'abord dans tout le groupe (`apparierLesPlusProches`) : pris dans
+  // l'ordre du fichier, deux virements de l'assurance maladie au même jour et au même montant, l'un déjà en base, faisaient prendre
+  // son mouvement par l'AUTRE (seize caractères de début commun) quand il venait le premier, et l'opération qui en était la copie
+  // exacte entrait en double.
+  const compatibles = apparierLesPlusProches(restantes.map((i) => fichier[i]), libres, cleDuJour, cleDuJour)
   const paire = new Map<number, { enBase: E; compatible: boolean }>()
-  // D'abord les libellés compatibles, un pour un, le PLUS PROCHE d'abord dans tout le groupe (égaux, puis l'un dans l'autre, puis
-  // un début commun), à rang égal dans l'ordre du fichier puis de la base : pris dans l'ordre du fichier, deux virements de
-  // l'assurance maladie au même jour et au même montant, l'un déjà en base, faisaient prendre son mouvement par l'AUTRE (seize
-  // caractères de début commun) quand il venait le premier, et l'opération qui en était la copie exacte entrait en double.
-  const aretes: { i: number; k: number; rang: number; groupe: E[] }[] = []
-  for (const i of restantes) {
-    const groupe = libres.get(cleDuJour(fichier[i]))
-    if (!groupe) continue
-    groupe.forEach((l, k) => {
-      const c = compatibilite(fichier[i].libelle, l.libelle)
-      if (c !== null) aretes.push({ i, k, rang: RANG_DE_LA_COMPATIBILITE[c], groupe })
-    })
-  }
-  aretes.sort((a, b) => b.rang - a.rang || a.i - b.i || a.k - b.k)
-  // Les places prises, par groupe et par rang dans le groupe (jamais par l'objet : deux mouvements peuvent être le même objet).
-  const prises = new Map<E[], Set<number>>()
-  for (const a of aretes) {
-    const dansLeGroupe = prises.get(a.groupe) ?? new Set<number>()
-    if (paire.has(a.i) || dansLeGroupe.has(a.k)) continue
-    prises.set(a.groupe, dansLeGroupe.add(a.k))
-    paire.set(a.i, { enBase: a.groupe[a.k], compatible: true })
-  }
-  for (const [cle, groupe] of libres) {
-    const dansLeGroupe = prises.get(groupe)
-    if (dansLeGroupe) libres.set(cle, groupe.filter((_, k) => !dansLeGroupe.has(k)))
-  }
+  compatibles.forEach((k, j) => paire.set(restantes[j], { enBase: libres[k], compatible: true }))
+  const prises = new Set(compatibles.values())
+  const restesParJour = new Map<string, E[]>()
+  libres.forEach((l, k) => {
+    if (prises.has(k)) return
+    const groupe = restesParJour.get(cleDuJour(l))
+    if (groupe) groupe.push(l)
+    else restesParJour.set(cleDuJour(l), [l])
+  })
   // Puis, dans un jour couvert seulement, un mouvement au libellé incompatible : le jour porte toutes ses opérations, et
   // celle-ci en est peut-être une sous un tout autre libellé — possible, jamais probable.
   for (const i of restantes) {
     if (paire.has(i) || !estCouvert(fichier[i].date, couvertes)) continue
-    const groupe = libres.get(cleDuJour(fichier[i]))
+    const groupe = restesParJour.get(cleDuJour(fichier[i]))
     if (groupe && groupe.length > 0) paire.set(i, { enBase: groupe.shift() as E, compatible: false })
   }
   // Les relevés que le fichier CONFIRME (`concorde`) : seuls leurs jours rendent un jumeau probable.
