@@ -8,7 +8,7 @@ import { supabase } from '../lib/supabase'
 import { rechercherCodeNaf } from '../lib/sirene'
 import { avisDuSiretDuDossier, siretDuDossierAEnregistrer } from '../lib/siretDuDossier'
 import { correspondALaRecherche } from '../lib/recherche'
-import { anneeEtMoisEcoules, aujourdHuiAParis, dateRelative, moisDe } from '../lib/format'
+import { anneeEtMoisEcoules, aujourdHuiAParis, dateRelative, jourEnLettresAParis, moisDe } from '../lib/format'
 import { useJourDeParis } from '../lib/jourDeParis'
 import { phraseDeLaPremiereAnnee } from '../lib/phraseDeLaPremiereAnnee'
 import { INTRODUCTION_DES_PREMIERS_PAS, TITRE_DES_PREMIERS_PAS, premiersPasDuCabinet } from '../lib/premiersPasDuCabinet'
@@ -422,7 +422,7 @@ export default function DossiersList() {
 
   // La majuscule du seul premier mot : `text-transform: capitalize` en mettait une à chaque mot, et le mois s'écrivait
   // « Décembre » (la relecture du cabinet neuf, 02/12/2026) — un nom de mois ne prend pas de majuscule en français.
-  const jourLong = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' })
+  const jourLong = jourEnLettresAParis(new Date())
   const aujourdhui = jourLong.charAt(0).toUpperCase() + jourLong.slice(1)
 
   return (

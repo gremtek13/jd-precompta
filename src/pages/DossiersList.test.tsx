@@ -263,6 +263,14 @@ describe('DossiersList — l’année affichée est celle des chiffres, pas cell
     expect(screen.queryAllByText(/Relevés 2026/)).toHaveLength(0)
   })
 
+  // Le parcours du cabinet rejoué au 01/01/2027 lisait « Vendredi 1 janvier » en tête du tableau de bord : « 1er » en français.
+  it('le 1er janvier, l’en-tête dit « Vendredi 1er janvier », jamais « 1 janvier »', async () => {
+    vi.setSystemTime(new Date('2027-01-01T08:00:00Z'))
+    await monter()
+    expect(screen.getByText('Vendredi 1er janvier')).toBeTruthy()
+    expect(screen.queryByText(/Vendredi 1 janvier/)).toBeNull()
+  })
+
   it('et une liste affichée de nouveau repart sur la nouvelle année', async () => {
     // Garde symétrique : sans lui, « l'en-tête garde l'année de ses chiffres » serait satisfait par un
     // écran qui fige l'année pour toute la session — le défaut d'origine de « maintenant figé ».

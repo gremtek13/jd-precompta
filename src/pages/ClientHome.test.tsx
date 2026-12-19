@@ -212,6 +212,8 @@ describe('ClientHome — les pièces et les appels de l’année qui commence at
     // La tuile des cotisations ne dit pas « aucun appel reçu » en alerte : rien n'est encore attendu, comme pour les relevés.
     expect(screen.queryAllByText('aucun appel reçu')).toHaveLength(0)
     expect(screen.getAllByText('rien à envoyer encore')).toHaveLength(2)
+    // L'en-tête dit le premier du mois « 1er » (parcours du praticien rejoué au 01/01/2027 : « vendredi 1 janvier »).
+    expect(screen.getByText('vendredi 1er janvier')).toBeTruthy()
   })
 
   it('le 31 janvier 2027 (23 h 30 à Paris), 2026 clôturé : rien de 2027 que son relevé', async () => {
