@@ -14,14 +14,16 @@ validation d'un exercice et les restitue dans le fichier des écritures comptabl
   sous `src/`, une fonction ou une constante de ce module par son nom. Le garde
   `lib/documentationDesTraitements.test.ts` fait tomber la suite si l'un de ces noms disparaît : le document vieillit
   avec le code, ou la suite le dit.
-- **Version.** Celle du commit qui le porte : la documentation en vigueur pour un exercice est celle du dépôt au jour
-  de sa validation (`exercices_valides`, colonne `valide_le`). Le paquet d'archive d'un exercice validé
-  (`lib/paquetDArchive.ts`) joint celle que l'application porte au jour où il se fabrique : le télécharger le jour de la
-  validation. Son manifeste la nomme par son SHA-256, qui retrouve ce texte exact dans l'historique du dépôt, et dit si
-  la fabrication suit la validation (`documentationsDuManifeste`).
+- **Version.** Du 19/12/2026. Chaque version a sa copie datée, jamais réécrite, dans `docs/documentation-des-traitements/`
+  (`COPIES_DATEES_DE_LA_DOCUMENTATION`, `lib/copiesDeLaDocumentation.ts`) ; celle en vigueur pour un exercice est la
+  dernière datée au plus tard du jour de sa validation (`copieEnVigueurAu` ; `exercices_valides`, colonne `valide_le`). Le
+  paquet d'archive (`lib/paquetDArchive.ts`) joint la version du jour où il se fabrique ; son manifeste la nomme par son
+  SHA-256 et sa copie, nomme celle en vigueur à la validation, et dit si la fabrication la suit
+  (`documentationsDuManifeste`).
 - **Hors de son champ.** La comptabilité d'ENGAGEMENT (un dossier BIC ou une société : `lib/engagement.ts`), dite en
   une ligne quand elle diffère ; la déclaration 2035 elle-même, qui se calcule depuis les sources et se compare aux
-  écritures (`lib/concordance2035.ts`) sans en produire.
+  écritures (`lib/concordance2035.ts`) sans en produire ; les compteurs techniques (e-mails envoyés, pages lues, appels à
+  l'assistant), qui ne portent ni pièce, ni écriture, ni montant, et restent hors de la sauvegarde d'un dossier.
 
 ## 1. Le principe : l'application compose, la base vérifie, le cabinet décide
 
@@ -35,6 +37,9 @@ validation d'un exercice et les restitue dans le fichier des écritures comptabl
    d'affectation PROPOSE, elle n'écrit pas (`lib/reglesAffectation.ts`).
 4. Toute écriture entre au brouillon (`ecritures_brouillon`), statut « proposée ». Elle se remplace ou se retire tant
    que son exercice n'est pas validé ; validée, elle est figée en base (§ 4).
+5. Un nombre saisi se lit par une seule règle (`lireLaSaisie`, `lib/saisieDecimale.ts`), jamais selon la langue du
+   navigateur ; une saisie ambiguë se refuse. L'exercice montré d'emblée est celui que le cabinet clôt encore
+   (`exerciceOuvertParDefaut`) : il choisit ce que l'écran affiche, jamais la date d'une écriture, qui vient de sa source.
 
 ## 2. Le plan du dossier : des rôles, jamais des numéros écrits en dur
 
@@ -75,6 +80,11 @@ propose, `valider_exercice()` les juge et les fige.
 
 ### 3.1 Les pièces : achats, recettes, notes de frais, acquisitions
 
+- **L'arrivée.** Déposée, reçue par e-mail ou par la plateforme agréée, une pièce arrive « à valider ». Son SHA-256 se
+  calcule avant tout dépôt et se garde (`storage_hash`) ; un fichier déjà au dossier se refuse (`deposerFichier`,
+  `lib/depot.ts`, un contrôle de l'application, pas de la base) ; sa clé de stockage ne porte pas son nom
+  (`lib/cleDuFichier.ts`), la ligne garde le nom et le déposant (`uploaded_by`). Une pièce jointe reçue est réservée
+  avant son téléchargement (`receptions_reservees`) ; écartée, elle se dit sans son nom (`pieces_jointes_ecartees`).
 - **Ce qui s'écrit.** Une pièce VALIDÉE, catégorisée, de montant non nul (`piecesAComptabiliser`, `lib/ecritures.ts`).
   En trésorerie, la charge ou le produit au compte de sa catégorie, au montant retenu — hors taxe pour un dossier
   assujetti, toutes taxes pour un exonéré ou une franchise (`montantRetenu`, `lib/montantRetenu.ts`) —, la TVA au
@@ -88,6 +98,10 @@ propose, `valider_exercice()` les juge et les fige.
   (`rejetAccepte`).
 - **La note de frais** que l'exploitant a payée de sa poche s'écrit face au compte de l'`exploitant`, la ligne soldant
   les autres au centime (`ligneContrepartieDirigeant`) : un apport, ni charge ni recette de plus.
+- **La part non déductible** (repas, BOI-BNC-BASE-40-60-60 ; usage mixte, BOI-BNC-BASE-40-10, § 240) se pose en centimes
+  par `poser_part_des_repas()`, `poser_part_d_usage_mixte()` ou `retirer_part_personnelle()` (`part_personnelle_centimes`) :
+  TTC, elle sort entière à l'`exploitant`, charge et TVA ne portant que le professionnel (`partageDeLaPiece`,
+  `lib/partNonDeductible.ts`) ; la piste d'audit la dit.
 - **L'acquisition d'un bien** s'écrit sur la pièce du bien, au compte de sa nature et non de sa catégorie (le registre,
   `lib/amortissements.ts`, `acquisitionsDesBiens`) ; un bien repris d'avant l'ouverture n'a pas d'acquisition écrite,
   la balance reprise le porte (`bienReprisSansPiece`).
@@ -101,10 +115,11 @@ propose, `valider_exercice()` les juge et les fige.
   (`pages/dossier/EcrituresTab.tsx`, « Générer » et « Régénérer ») et, au rapprochement d'un mouvement, par
   `synchroniserContrepartieBanque` (`lib/contrepartieBanque.ts`), sous la policy du dossier : AUCUNE fonction SQL ne
   les recompose. La base les garde par ses déclencheurs (la contrepartie de caisse, `garder_ecriture_de_caisse()` ;
-  l'exemplaire d'une facture source, `garder_exemplaire_d_une_source()` ; le gel, § 4) et les juge à la validation (une
-  écriture équilibrée au centime, une pièce, une date, § 4). L'application les contrôle avant : `analyserEcritures` (`lib/ecritures.ts`), les
-  ruptures de la piste d'audit (`rupturesPisteAudit`, `lib/pisteAudit.ts`) et la concordance de la 2035 avec le
-  brouillon (`concordance`, `lib/concordance2035.ts`).
+  l'exemplaire d'une facture source, `garder_exemplaire_d_une_source()` ; depuis le 17/12/2026, le type d'une pièce
+  rapprochée ou payée par la caisse, qui inverserait le sens d'une écriture passée, `garder_type_d_une_piece_reglee()` ;
+  le gel, § 4) et les juge à la validation (une écriture équilibrée au centime, une pièce, une date, § 4). L'application
+  les contrôle avant : `analyserEcritures` (`lib/ecritures.ts`), les ruptures de la piste d'audit (`rupturesPisteAudit`,
+  `lib/pisteAudit.ts`) et la concordance de la 2035 avec le brouillon (`concordance`, `lib/concordance2035.ts`).
 
 ### 3.2 Le relevé bancaire : chaque mouvement s'écrit
 
@@ -126,7 +141,16 @@ mouvement (« Relevé du JJ/MM/AAAA », jamais le nom du fichier importé : `ref
 **Le libellé** d'une écriture du relevé ne recopie pas la banque quand elle peut nommer qui a payé : « Crédit du relevé
 du JJ/MM/AAAA » pour un crédit, « Débit du relevé du JJ/MM/AAAA » pour un débit qui rend ou défait l'argent d'un client,
 le libellé de la banque pour tout autre débit (`libellerLEcritureDuReleve`, `libelleDeLEcritureDuReleve`,
-`debitQuiRendLArgentDUnClient`, `lib/libellesDuReleve.ts`). Un mouvement « ignoré » ne s'écrit pas (§ 6).
+`debitQuiRendLArgentDUnClient`, `lib/libellesDuReleve.ts`). Un mouvement « ignoré » ne s'écrit pas (§ 6). Son mode de
+règlement est posé par le cabinet, sur un clic (`poser_modes_de_reglement()`, `mode_reglement`, `lib/modeDeReglement.ts`) ;
+sa date de valeur se garde (`date_valeur`), aucun calcul ne la lit.
+
+**Le contrôle du relevé.** L'import juge chaque fichier : solde d'ouverture et mouvements font-ils le solde de clôture
+(`controles_releves_bancaires`, `coherent`, `somme_mouvements`, `lib/soldeReleve.ts`) ? Depuis le 18/12/2026, il garde la
+convention du solde d'ouverture, le matin du premier jour ou la veille au soir (`convention_du_solde`), prouvée par le
+fichier ou l'enchaînement des relevés, sinon demandée au cabinet. À chaque lecture, un relevé ne couvre ses jours que si
+les mouvements de sa période font encore la somme de l'import (`relireLesControles`, `lib/couvertureRelue.ts` ; en base,
+`couverture_du_releve()`) ; sinon son mois redevient « non couvert », et le cabinet le lit (`relevesQuiNeTiennentPlus`).
 
 ### 3.3 La caisse
 
@@ -155,7 +179,10 @@ l'encaissement, à sa date, écrit le compte de trésorerie (la `banque` pour un
 `ventes_de_biens`) et à la TVA ; une contre-passation l'inverse ; le mouvement que des encaissements classent
 (`classer_mouvement_par_encaissements()`) solde ces comptes d'attente et porte l'écart des frais aux
 `services_bancaires`. Journal `VE` (la facture, l'avoir, l'encaissement) ou `BQ` (le mouvement) ; pièce : le numéro de
-la facture, ou le relevé. Libellé : le geste et le numéro du document, suivi du nom du client quand c'est une entreprise
+la facture, ou le relevé ; ce numéro, la base le donne à la validation (`attribuer_numero_facture()`, par
+`enregistrer_facture()`), dans la série du client ou celle du cabinet mandataire selon qui valide, continue et jamais datée
+d'avant sa plus récente (CGI, ann. II, art. 242 nonies A) ; validée, la facture est figée (`garder_factures_validees()`) et
+se corrige par un avoir. Libellé : le geste et le numéro du document, suivi du nom du client quand c'est une entreprise
 (`libelleDUneVenteFacturee`, `libelleDUnMouvementDesVentes`). Un dossier qui n'a pas basculé compte ses ventes par les
 pièces de vente déposées (§ 3.1).
 
@@ -178,6 +205,13 @@ que le cabinet a vu et que l'application ne garde pas.
   `lib/forfaitKilometrique.ts`) : `indemnites_kilometriques` face à l'`exploitant` ; libellé « Indemnités kilométriques
   AAAA — » suivi du type et de la puissance du véhicule (`nomDuVehicule`) ; journal `OD`, pièce « Barème kilométrique
   AAAA ».
+- **La sortie d'un bien** (`sorties_d_immobilisations`) s'écrit au jour de la sortie par
+  `ecrire_sortie_d_immobilisation()`, qui recompose `ecritureDeLaSortie` (`lib/ecrituresDeLaSortie.ts`) : la dotation
+  jusqu'à la veille (aucune au 31 décembre de l'année), les amortissements soldés, la valeur nette au 657
+  (`valeur_des_immobilisations_cedees`), le bien sorti de son compte ; une reprise dans le patrimoine privé, sa valeur
+  vénale au 757 face à l'`exploitant`. En trésorerie, le prix d'une cession entre encaissé, par le mouvement classé au 757
+  (`lib/prixDeCessionEncaisse.ts`), jamais en recette. Journal `OD`, pièce « Sortie d'immobilisation du JJ/MM/AAAA »
+  (`referenceDeLaSortie`) ; un bien sorti ne se modifie ni ne se retire.
 
 ### 3.7 La TVA d'un dossier assujetti
 
@@ -220,21 +254,32 @@ validée, elle ne se corrige que par sa contre-passation (`contre_passer_ecritur
   deux libellés (A47 A-1 : une écriture, une date ; une numérotation continue) ;
 - un mouvement du relevé reste à traiter ou réservé à un encaissement ; une vente facturée n'est pas écrite à jour ; un
   paiement en espèces n'a pas sa contrepartie entière en caisse ;
-- les soldes de clôture ne s'équilibrent pas, ou portent un compte hors des classes 1 à 5 après report ;
-- en trésorerie, la 2035 à figer manque.
+- l'exercice précède l'ouverture du dossier (les comptes repris), ou des écritures d'avant elle ne sont pas validées ;
+- les soldes de clôture ne s'équilibrent pas, ou portent un compte qui n'est ni de bilan ni de résultat ;
+- en trésorerie, la 2035 à figer manque ; un champ propre au FEC d'un BNC (§ 5) sort de sa liste ou varie dans l'écriture.
+
+Des gardes de la ligne de l'exercice refusent aussi le module « Tenue et déclarations » fermé au cabinet
+(`garder_frontiere_de_la_tenue()`), un dossier sous conservation (`garder_dossier_conserve()`), l'ouverture de la banque
+de plusieurs comptes bancaires qui n'est pas éclatée à jour entre leurs 512 (`garder_ouverture_eclatee_a_la_validation()`) ;
+et, en fin de transaction, ce que l'ouverture suivante ou les relevés ne justifient pas
+(`garder_ouverture_suivante_a_la_validation()`, `garder_banque_partagee_a_la_validation()`) et une sortie de bien dont
+l'écriture n'est pas à jour (`garder_sorties_a_la_validation()`).
 
 Puis, d'un seul tenant : chaque écriture passe « validée », avec son journal, son numéro, sa pièce, sa date de pièce et
-le libellé de son compte ; l'en-tête s'écrit dans `exercices_valides` (mode, nombres de lignes et d'écritures, totaux,
-empreintes, et la 2035 telle que validée, colonne `declaration`, un instantané versionné, `instantane2035`) ; les soldes
-de l'exercice suivant s'écrivent (§ 3.8).
+le libellé de son compte ; l'en-tête s'écrit dans `exercices_valides` (auteur `valide_par`, instant, mode, nombres de
+lignes et d'écritures, totaux, empreintes, et la 2035 validée, colonne `declaration`, un instantané versionné,
+`instantane2035`) ; les soldes de l'exercice suivant s'écrivent (§ 3.8).
 
 **Le gel.** Un exercice validé se fige par déclencheurs, la frontière étant le 31 décembre du dernier exercice validé
 (`frontiere_validation()`, `exercice_fige()`) : les écritures (`garder_ecritures_validees()`), les pièces
 (`garder_piece_validee()`), les mouvements et leurs parts (`garder_mouvement_valide()`,
-`garder_parts_mouvement_valide()`), les biens et véhicules (`garder_bien_valide()`, `garder_vehicule_valide()`), les
-échéances de cotisation (`garder_cotisation_valide()`), les à-nouveaux (`garder_a_nouveaux_valides()`). Seule la
-validation elle-même passe ; aucune fonction ne dévalide un exercice. Deux sorties seulement : la suppression du
-dossier entier, et sa restauration par le super-administrateur (policy `exercices_valides_restauration`).
+`garder_parts_mouvement_valide()`), les biens et véhicules (`garder_bien_valide()`, `garder_vehicule_valide()`), un bien
+sorti et sa sortie (`garder_bien_sorti_valide()`, `garder_bien_sorti()`), les écritures libres
+(`garder_ecritures_libres()`), les échéances de cotisation (`garder_cotisation_valide()`), les à-nouveaux
+(`garder_a_nouveaux_valides()`). Seule la validation elle-même passe ; aucune fonction ne dévalide un exercice. Deux
+sorties seulement : la suppression du dossier entier — refusée tant qu'une conservation court, ou qu'un exercice encore
+à conserver n'a pas de paquet d'archive téléchargé à son empreinte (`garder_depart_du_dossier()`), sauf par le
+super-administrateur —, et sa restauration par le super-administrateur (policy `exercices_valides_restauration`).
 
 **L'empreinte, forme 1.** `empreinte_exercice()` calcule un SHA-256 sur l'empreinte de l'exercice
 précédent, puis chaque écriture validée de l'exercice — identifiant, date, journal, numéro, compte et son libellé,
@@ -245,22 +290,34 @@ la recalcule et vérifie le maillon ; l'écran la lance (`pages/dossier/Validati
 `pages/dossier/RevisionTab.tsx`).
 
 **La forme 2 (en vigueur depuis le 10/11/2026).** `empreinte_exercice_forme_2()` enveloppe la forme 1 avec l'en-tête
-(bornes, instant et auteur de la validation, mode, nombres et totaux), les pièces citées (chemin et `storage_hash` de
-chaque fichier) et la 2035 validée (`declaration`) ; `forme_empreinte` dit la forme de chaque exercice, que
-`verifier_exercice_valide()` recalcule dans la sienne.
+(bornes, instant et auteur de la validation, mode, nombres et totaux), les pièces que les écritures validées citent,
+directement ou par leur bien (chemin et `storage_hash` de chaque fichier), et la 2035 validée (`declaration`) ;
+`forme_empreinte` dit la forme de chaque exercice, que `verifier_exercice_valide()` recalcule dans la sienne. Toute
+validation l'écrit en forme 2.
 
 **Ce que l'empreinte ne prouve pas.** Elle ne couvre ni l'exemplaire d'une facture source, ni le CII transmis, ni les
-pièces de la révision. Et le chaînage montre qu'une écriture validée a
+pièces de la révision, ni la pièce qu'une écriture libre cite (ses lignes au brouillon ne portent pas de pièce : le
+stockage garde son fichier, ci-dessous, sans que l'empreinte le scelle). Et le chaînage montre qu'une écriture validée a
 changé par un chemin qui contourne les déclencheurs ; il ne prouve rien contre qui peut tout : le super-administrateur
 qui supprime puis restaure un dossier retouché, ou le propriétaire de la base qui désactive un déclencheur — la chaîne
 se recalcule de bout en bout. Seul un témoin hors de la base (une copie gardée ailleurs, un jeton d'horodatage) l'arrête.
 Le stockage garde le fichier d'une pièce figée ou qu'une écriture libre cite (`fichier_fige()`).
 
 **L'archive.** Le paquet d'archive d'un exercice validé (`lib/paquetDArchive.ts`) porte le FEC, la piste d'audit, la 2035
-validée et son PDF, les fichiers originaux relus à leur empreinte, ce document et un manifeste ; le départ d'un client
-garde trace des paquets téléchargés (`paquets_d_archive_telecharges`) et de la conservation dix ans
-(`conservations_des_dossiers`) ; la copie des fichiers sur un support du cabinet : `lib/copieDesFichiers.ts`. Reste
-l'horodatage par un tiers (INAL7).
+validée et son PDF, les originaux relus à leur empreinte (un écart refuse tout le paquet ; une pièce sans empreinte de
+dépôt entre « non vérifiée »), ce document et un manifeste ; chaque paquet téléchargé se note à l'empreinte vérifiée de
+l'exercice (`enregistrer_paquet_telecharge()`, `paquets_d_archive_telecharges`). Au départ d'un client, le chef peut
+conserver le dossier dix ans après son dernier exercice validé (`conserver_le_dossier()`, `conservations_des_dossiers`) :
+rien ne s'y ajoute plus. La copie de tous les fichiers sur un support du cabinet s'atteste à son manifeste
+(`lib/copieDesFichiers.ts`, `attester_copie_des_fichiers()`). Reste l'horodatage par un tiers (INAL7).
+
+**La sauvegarde.** L'hébergeur sauvegarde la base chaque jour, sept jours gardés, sans les fichiers du stockage
+(PLAN_DE_REPRISE.md, § 1), que seule la copie des fichiers porte en entier. L'application sauvegarde aussi les lignes d'UN
+dossier (`exporterDossier`, `lib/sauvegardeDonnees.ts`), chaque téléchargement attesté en base, sans contenu
+(`attester_sauvegarde_telechargee()`, `sauvegardes_telechargees`) ; le super-administrateur seul la restaure
+(`restaurerSauvegarde`) : chaque ligne avec son identifiant, rien d'écrasé, puis le dossier relu et comparé
+(`verifierRestauration`). Les purges de minimisation, sur un clic du cabinet, ne touchent ni pièce, ni écriture, ni
+relevé (`purger_empreintes_des_lots()`, `purger_conversations_de_l_assistant()`).
 
 ## 5. Le fichier des écritures comptables (FEC) et la piste d'audit
 
@@ -274,20 +331,33 @@ colonnes FIGÉES par la validation (`numerotationValidee`) : deux exports d'un e
   règlement, nature de l'opération, identification du client), calculés par `lib/champsBncDuFec.ts`, jugés par la base
   à la validation (`lib/champsBncFiges.ts`, `REFUS_DES_CHAMPS_BNC`) ; exportés depuis le 04/12/2026 (`CHAMPS_BNC_EXPORTES`,
   levé sur la réponse de l'expert-comptable à FEC22-E2 : vides pour une écriture qui n'est pas un règlement), sauf pour un
-  exercice validé avant, qui reste à dix-huit colonnes (`numerotationValidee`). L'identification du client
-  n'est que sur les écritures d'une facture émise : le code de la fiche d'où vient son client, posé par la base à la création
-  de la fiche (EXP58-Q2, `codeDuClientDeLaFacture`, sous `CODES_DES_CLIENTS_PREVUS`, levé le 25/11/2026, la migration
-  en production), sinon le SIREN d'une entreprise ou le numéro de la facture (`identificationDuClient`).
+  exercice validé avant, qui reste à dix-huit colonnes (`numerotationValidee`) ; un dossier en engagement aussi. Le mode
+  de règlement d'un mouvement est celui que le cabinet a posé (§ 3.2), sinon « Banque » (`modeRgltDuReleve`). Le client
+  ne s'identifie que sur les écritures d'une facture émise : le code de sa fiche, posé par la base
+  (`codeDuClientDeLaFacture`), sinon le SIREN d'une entreprise ou le numéro de la facture (`identificationDuClient`).
 - Une écriture que rien ne rattache à une source n'entre pas dans le fichier, et l'écran le dit ; inventer une pièce
   serait pire. Un mouvement ignoré non plus (`mouvementsIgnoresHorsFec`, `lib/controles.ts`).
 - Aucun nom de patient : ni le libellé du relevé d'un crédit, ni le nom d'un fichier, ni le client d'une vente qui n'est
   pas une entreprise (`tiersAuFec`, `lib/libellesDesVentes.ts`).
+- **Le FEC et sa description** (`fabriquerLeFecAvecSaDescription`, `lib/fecAvecSaDescription.ts`) : un ZIP du FEC à
+  l'octet, d'une description de son organisation tirée du fichier même (`NOM_DE_LA_DESCRIPTION`) et de ce document.
+
+**Les exports vers un logiciel comptable** remettent ce FEC en forme sans le changer : ACD (`mettreEnFormePourAcd`,
+`lib/profilsDExport.ts` : Windows-1252, comptes à la longueur réglée, journaux aux codes saisis, `reglages_d_export`),
+les justificatifs sous leur référence de pièce (`justificatifsDeLExport`), un texte délimité réglé par le cabinet
+(`lib/profilDelimite.ts`) ; d'un exercice validé, un caractère hors de l'encodage se remplace, nommé avant le clic,
+sinon l'export se refuse ; une période ne coupe jamais une écriture (`restreindreALaPeriode`, `lib/exportParPeriode.ts`).
+Chaque fichier ACD parti se note avec son empreinte et celle de sa période (`noter_export_vers_un_logiciel()`,
+`exports_vers_un_logiciel`) : une écriture changée depuis se dit. Quadra et TRA sont écrits, pas offerts
+(`PROFIL_QUADRA_OFFERT`, `PROFIL_TRA_OFFERT`).
 
 **La piste d'audit** (PCG, art. 1011-3) se produit dans `lib/pisteAudit.ts` (`pisteAudit`, `genererPisteAuditCsv`) :
 pour chaque écriture, son justificatif — la pièce (date de dépôt et empreinte, jamais le nom du fichier,
 `designationDUnePiece`), le relevé, la facture et l'empreinte de son exemplaire ou du CII transmis, le tableau
 d'amortissement, le barème, la CA3, le relevé du compte personnel, le brouillard de caisse. `rupturesPisteAudit` dit
-chaque écriture dont le justificatif manque. Le CSV porte un BOM UTF-8 (`champCsvPourTableur`).
+chaque écriture dont le justificatif manque. Un crédit associé à un paiement de l'assurance maladie cite sa journée
+comptable et son nombre de factures, aucun nom (`citerLesPaiementsDansLaPiste`, `lib/controlesAssuranceMaladie.ts`) ; lus
+en partie, l'export se refuse. Le CSV porte un BOM UTF-8 (`champCsvPourTableur`).
 
 ## 6. Ce qui ne s'écrit pas
 
@@ -301,8 +371,25 @@ chaque écriture dont le justificatif manque. Le CSV porte un BOM UTF-8 (`champC
 - Le détail des recettes en espèces, patient par patient (§ 3.3), et les bordereaux de télétransmission (RGPD.md, § 8.7).
 - Les saisies de la 2035 propres au cabinet (`saisies_2035`) : elles vont à la déclaration, pas au brouillon.
 - Une opération diverse saisie à la main, hors de l'écriture libre de l'expert-comptable (§ 3.9).
+- Les paiements de l'assurance maladie importés : ils justifient un crédit du relevé (§ 5), ne s'écrivent ni ne comptent.
 
-## 7. Ce que ce document ne remplace pas
+## 7. Les accès et la traçabilité
+
+- **Qui lit et écrit.** Chaque table est gardée en base par sa politique d'accès, qu'aucune visite sans session ne
+  satisfait : le cabinet du dossier, son chef ou un membre assigné (`admin_du_dossier()`), et les accès client de
+  `memberships`, bornés à leurs cases (`droit_ventes`, `droit_banque`, `droit_caisse`…). Le chef seul valide
+  (`est_chef_du_cabinet()`). Un compte de l'équipe n'a pas d'accès client (`garder_acces_hors_de_l_equipe()`) ; depuis le
+  15/12/2026, y entrer retire ceux qu'il avait (`retirer_les_acces_client_de_l_equipe()`).
+- **Ce qui se trace.** Chaque case cochée ou décochée, chaque accès ouvert ou retiré (`trace_des_droits`,
+  `tracer_les_droits()`, `tracer_les_acces()`), le compte qui a ouvert un accès (`attester_ouverture_d_acces()`) ; l'auteur
+  et l'instant, posés par la base, accompagnent aussi la validation (`valide_par`), l'écriture libre (`cree_par`), le
+  paquet, la sauvegarde et l'export téléchargés. Une ligne du brouillon garde ses instants, jamais son auteur : avant la
+  validation, elle se remplace ou se retire sans trace.
+- **La connexion.** Un compte qui a inscrit une application d'authentification donne son code à chaque connexion
+  (`pages/CodeDeConnexion.tsx`) ; la double authentification n'est pas encore exigée en base
+  (`DEUX_FACTEURS_EXIGES_EXPORTE`).
+
+## 8. Ce que ce document ne remplace pas
 
 Il décrit la chaîne ; il ne la prouve pas. Les preuves sont ailleurs : les essais de la base rejoués par impersonation
 (`supabase/essais/`, dont `supabase/essais/validationExercice.sql` et `supabase/essais/reportDesSoldes.sql`), les tests
