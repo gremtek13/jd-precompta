@@ -6,7 +6,7 @@ import { deposerFichier } from '../lib/depot'
 import { finDePhrase } from '../lib/messageErreur'
 import { anneeDe, anneeLocaleDe, anneeEtMoisEcoules, comptesParMois } from '../lib/format'
 import { lireAnneesCloturees } from '../lib/clotureExercice'
-import { comptesDesPoints, exercicesAReclamer, moisManquantsDe, pointsAEnvoyer, reserveCloturesInconnues } from '../lib/resteAEnvoyer'
+import { comptesDesPoints, exercicesAReclamer, moisManquantsDe, piecesEtAppelsReclames, pointsAEnvoyer, reserveCloturesInconnues } from '../lib/resteAEnvoyer'
 import { PREMIERE_ANNEE_TENUE_PREVUE, premiereAnneeTenueDe } from '../lib/premiereAnneeTenue'
 import { IconBanque, IconBilan, IconCaisse, IconCamera, IconChecklist, IconDocuments, IconEcheancier, IconEcritures, IconEstimation, IconFactures, IconStatistiques, IconTresorerie, IconInformations, IconVirements } from '../components/icons'
 import { monAnalyseOuverte } from '../lib/analyseClient'
@@ -374,6 +374,9 @@ export default function ClientHome() {
   // Reçus PARMI les mois révolus : « mois présents » laissait un relevé daté d'un mois à venir
   // gonfler le numérateur, d'où le Math.min qui vivait sur la tuile.
   const moisRecus = exerciceCourant.moisAttendus.length - moisManquants.length
+  // Les appels de l'année en cours ne se réclament qu'après son premier mois (JANV-Q4) : en janvier, la tuile ne dit pas « aucun
+  // appel reçu » en alerte, comme celle des relevés dit « rien à envoyer encore ». Un appel déjà reçu se compte quand même.
+  const appelsReclames = piecesEtAppelsReclames(exerciceCourant)
 
   // Les points et leur lecture : `lib/resteAEnvoyer.ts`, partagé avec « Mes pièces » (PRAT-Q2 (A), 02/12/2026). Un point dont la liste
   // n'est pas lue en entier ne compte pas dans l'anneau et n'offre pas « Envoyer ».
@@ -606,8 +609,9 @@ export default function ClientHome() {
             <KpiTile
               libelle={`Cotisations ${ANNEE_COURANTE}`}
               valeur={listesEntieres.cotisations ? cotisationsAnnee.length : '—'}
-              statut={!listesEntieres.cotisations ? 'neutral' : cotisationsAnnee.length > 0 ? 'ok' : 'warning'}
-              detail={!listesEntieres.cotisations ? LU_EN_PARTIE : cotisationsAnnee.length > 1 ? 'échéances reçues' : cotisationsAnnee.length === 1 ? 'échéance reçue' : 'aucun appel reçu'}
+              statut={!listesEntieres.cotisations ? 'neutral' : cotisationsAnnee.length > 0 ? 'ok' : appelsReclames ? 'warning' : 'neutral'}
+              detail={!listesEntieres.cotisations ? LU_EN_PARTIE : cotisationsAnnee.length > 1 ? 'échéances reçues' : cotisationsAnnee.length === 1 ? 'échéance reçue'
+                : appelsReclames ? 'aucun appel reçu' : 'rien à envoyer encore'}
               onClick={() => navigate('/mes-pieces')}
             />
           </div>

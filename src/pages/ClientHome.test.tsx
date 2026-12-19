@@ -186,6 +186,54 @@ describe('ClientHome — au 1er janvier, l’exercice révolu reste réclamé', 
 // passaient tous deux la vérification en base, et le même reçu entrait deux fois — deux pièces, et deux lectures
 // FACTURÉES. `pieces` n'a pas d'index unique sur l'empreinte (voir lib/depot.ts). Le cas à TROIS envois est le seul à
 // distinguer un verrou posé dans le `try`.
+// JANV-Q4, décision du cabinet du 19/12/2026 : le 1er janvier, l'anneau montrait 25 % pour 2027, ses pièces et ses appels réclamés
+// avant d'exister. Ils ne se réclament ni ne se comptent qu'après le premier mois, comme les relevés ; 2026, non clôturé, reste réclamé.
+describe('ClientHome — les pièces et les appels de l’année qui commence attendent la fin de janvier (JANV-Q4)', () => {
+  afterEach(() => { vi.useRealTimers() })
+  const auJour = (instant: string) => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(instant)) }
+
+  it('le 1er janvier 2027 (0 h 30 à Paris) : ni « Factures et documents 2027 » ni « Appels de cotisation 2027 », l’anneau sans eux', async () => {
+    auJour('2026-12-31T23:30:00Z')
+    poser()
+    monter()
+
+    expect(await screen.findByText('Relevés bancaires 2026')).toBeTruthy()
+    expect(screen.getByText('Appels de cotisation 2026')).toBeTruthy()
+    expect(screen.getByText('Factures et documents 2026')).toBeTruthy()
+    expect(screen.getByText('Relevés bancaires 2027')).toBeTruthy()
+    expect(screen.queryAllByText('Appels de cotisation 2027')).toHaveLength(0)
+    expect(screen.queryAllByText('Factures et documents 2027')).toHaveLength(0)
+    // Les trois points de 2026 en attente et le relevé de 2027, sans mois attendu : un sur quatre, jamais les points de 2027 à 0.
+    expect(screen.getByRole('img', { name: '1 sur 4 points à jour' })).toBeTruthy()
+    // La tuile des cotisations ne dit pas « aucun appel reçu » en alerte : rien n'est encore attendu, comme pour les relevés.
+    expect(screen.queryAllByText('aucun appel reçu')).toHaveLength(0)
+    expect(screen.getAllByText('rien à envoyer encore')).toHaveLength(2)
+  })
+
+  it('le 31 janvier 2027 (23 h 30 à Paris), 2026 clôturé : rien de 2027 que son relevé', async () => {
+    auJour('2027-01-31T22:30:00Z')
+    poser({ clotures: [{ annee: 2026 }] })
+    monter()
+
+    expect(await screen.findByText('Relevés bancaires 2027')).toBeTruthy()
+    expect(screen.queryAllByText('Appels de cotisation 2027')).toHaveLength(0)
+    expect(screen.queryAllByText('Factures et documents 2027')).toHaveLength(0)
+    expect(screen.getByRole('img', { name: '1 sur 1 point à jour' })).toBeTruthy()
+  })
+
+  it('le 1er février 2027 (0 h 30 à Paris) : les deux points de 2027 se réclament, et comptent', async () => {
+    auJour('2027-01-31T23:30:00Z')
+    poser({ clotures: [{ annee: 2026 }] })
+    monter()
+
+    expect(await screen.findByText('Appels de cotisation 2027')).toBeTruthy()
+    expect(screen.getByText('Factures et documents 2027')).toBeTruthy()
+    expect(screen.getByText('Mois manquants : janvier')).toBeTruthy()
+    expect(screen.getByRole('img', { name: '0 sur 3 points à jour' })).toBeTruthy()
+    expect(screen.getByText('aucun appel reçu')).toBeTruthy()
+  })
+})
+
 describe('ClientHome — le verrou de la prise de photo', () => {
   beforeEach(() => {
     poser()

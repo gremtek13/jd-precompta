@@ -156,6 +156,17 @@ export interface PointAEnvoyer {
   detail: string
 }
 
+// LES PIÈCES ET LES APPELS DE L'EXERCICE EN COURS NE SE RÉCLAMENT QU'APRÈS SON PREMIER MOIS (JANV-Q4, décision du cabinet du
+// 19/12/2026). Le 1er janvier, « Factures et documents » et « Appels de cotisation » de l'année qui commence se disaient « en attente »
+// et comptaient dans l'anneau de l'accueil (25 % le 1er janvier 2027) : on réclamait au client des documents qui n'existent pas
+// encore, au jour même où il doit envoyer ceux de l'année qu'on clôture. Ils suivent donc la règle des relevés : rien n'est attendu
+// tant qu'aucun mois de l'année n'est fini, soit jusqu'au 31 janvier inclus (jour de Paris, `anneeEtMoisEcoules`), et dès le 1er
+// février comme hier. L'exercice précédent, lui, attend tous ses mois : il reste réclamé comme hier. Le même signal que les relevés
+// (`moisAttendus`), pour que les deux ne puissent pas diverger.
+export function piecesEtAppelsReclames(exercice: ExerciceAReclamer): boolean {
+  return !exercice.enCours || exercice.moisAttendus.length > 0
+}
+
 export function pointsAEnvoyer(e: {
   exercices: readonly ExerciceAReclamer[]
   anneeEnCours: number
@@ -172,13 +183,16 @@ export function pointsAEnvoyer(e: {
     const manquants = moisManquantsDe(ex, e.lignes)
     const cotisationsEx = e.cotisations.filter((c) => anneeDe(c.echeance) === ex.annee)
     const depotsEx = e.depots.filter((d) => anneeLocaleDe(d.createdAt) === ex.annee)
-    return [
-      point(ex.annee, `banque-${ex.annee}`, `Relevés bancaires ${ex.annee}`, e.entieres.releves, manquants.length === 0,
+    const releves = point(ex.annee, `banque-${ex.annee}`, `Relevés bancaires ${ex.annee}`, e.entieres.releves, manquants.length === 0,
         ex.moisAttendus.length === 0
           ? 'Aucun mois encore terminé cette année'
           : manquants.length > 0
             ? `Mois manquants : ${manquants.map((m) => NOMS_MOIS[m - 1]).join(', ')}`
-            : `${ex.moisAttendus.length}/${ex.moisAttendus.length} mois reçus`),
+            : `${ex.moisAttendus.length}/${ex.moisAttendus.length} mois reçus`)
+    // Avant la fin du premier mois de l'exercice en cours, ni ses pièces ni ses appels : ni réclamés, ni comptés (JANV-Q4).
+    if (!piecesEtAppelsReclames(ex)) return [releves]
+    return [
+      releves,
       point(ex.annee, `cotisations-${ex.annee}`, `Appels de cotisation ${ex.annee}`, e.entieres.cotisations, cotisationsEx.length > 0,
         cotisationsEx.length > 0 ? `${cotisationsEx.length} ${cotisationsEx.length > 1 ? 'échéances reçues' : 'échéance reçue'}` : 'Aucun appel reçu pour l’instant'),
       point(ex.annee, `depots-${ex.annee}`, `Factures et documents ${ex.annee}`, e.entieres.depots, depotsEx.length > 0,

@@ -234,6 +234,16 @@ describe('ClientUpload — au passage d’une année', () => {
     expect(detailDe('Relevés bancaires 2026')).toMatch(/^Mois manquants\s: janvier, février, mars/)
   })
 
+  // JANV-Q4 (19/12/2026) : les pièces et les appels de 2027 ne se réclament qu'après la fin de janvier, la règle de l'accueil.
+  it('ne réclame ni les pièces ni les appels de 2027 avant la fin de janvier ; ceux de 2026 restent dus', async () => {
+    poser()
+    await monter()
+
+    expect(detailDe('Appels de cotisation 2026')).toBe('Aucun appel reçu pour l’instant')
+    expect(screen.queryAllByText('Appels de cotisation 2027')).toHaveLength(0)
+    expect(screen.queryAllByText('Factures et documents 2027')).toHaveLength(0)
+  })
+
   it('cesse de le réclamer une fois la clôture cochée', async () => {
     poser({ clotures: [{ annee: 2026 }] })
     await monter()

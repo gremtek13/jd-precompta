@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { anneeEtMoisEcoules } from './format'
 import {
-  POINT_LU_EN_PARTIE, anneesQuiNeSeReclamentPlus, comptesDesPoints, exercicesAReclamer, moisManquantsDe, pointsAEnvoyer, pointsUtiles,
-  reserveCloturesInconnues,
+  POINT_LU_EN_PARTIE, anneesQuiNeSeReclamentPlus, comptesDesPoints, exercicesAReclamer, moisManquantsDe, piecesEtAppelsReclames,
+  pointsAEnvoyer, pointsUtiles, reserveCloturesInconnues,
 } from './resteAEnvoyer'
 
 // Ce module existe parce que le calcul était écrit TROIS FOIS et avait déjà divergé deux fois. Les
@@ -215,5 +216,51 @@ describe('pointsAEnvoyer — une liste lue en partie ne dit rien de son point', 
       ...base, cotisations: [{ echeance: '2026-02-05' }], entieres: { releves: false, cotisations: true, depots: false },
     })
     expect(comptesDesPoints(points)).toEqual({ lus: 1, recus: 1, manquants: 0, illisibles: 2 })
+  })
+})
+
+// JANV-Q4, décision du cabinet du 19/12/2026 : les pièces et les appels de l'année qui commence ne se réclament ni ne se comptent avant
+// la fin de son premier mois, comme les relevés. « Maintenant » se lit au jour de Paris (`anneeEtMoisEcoules`), sous une horloge feinte :
+// le 1er janvier à 0 h 30 à Paris est encore le 31 décembre en UTC, et le 1er février à 0 h 30, le 31 janvier.
+describe('pointsAEnvoyer — les pièces et les appels de l’année en cours après son premier mois (JANV-Q4)', () => {
+  afterEach(() => { vi.useRealTimers() })
+  const entieres = { releves: true, cotisations: true, depots: true }
+
+  function pointsAu(instant: string, o: { clotures?: number[]; premiereAnneeTenue?: number | null } = {}) {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(instant))
+    const { annee, moisEcoules } = anneeEtMoisEcoules()
+    const exercices = exercicesAReclamer(annee, moisEcoules, o.clotures ?? [], o.premiereAnneeTenue ?? null)
+    return pointsAEnvoyer({ exercices, anneeEnCours: annee, lignes: [], cotisations: [], depots: [], entieres })
+  }
+  const ids = (points: { id: string }[]) => points.map((p) => p.id)
+
+  it('le 1er janvier 2027 (0 h 30 à Paris) : ni « Factures et documents 2027 » ni « Appels de cotisation 2027 » ; 2026 réclamé en entier', () => {
+    const points = pointsAu('2026-12-31T23:30:00Z')
+    expect(ids(points)).toEqual(['banque-2026', 'cotisations-2026', 'depots-2026', 'banque-2027'])
+    // L'anneau ne compte que le relevé de 2027, sans mois attendu : rien de ce qui commence ne se réclame.
+    expect(comptesDesPoints(points)).toEqual({ lus: 4, recus: 1, manquants: 3, illisibles: 0 })
+  })
+
+  it('le 31 janvier 2027 (23 h 30 à Paris) : toujours rien de 2027 que son relevé', () => {
+    expect(ids(pointsAu('2027-01-31T22:30:00Z', { clotures: [2026] }))).toEqual(['banque-2027'])
+  })
+
+  it('le 1er février 2027 (0 h 30 à Paris) : les deux points de 2027 se réclament comme hier', () => {
+    const points = pointsAu('2027-01-31T23:30:00Z', { clotures: [2026] })
+    expect(ids(points)).toEqual(['banque-2027', 'cotisations-2027', 'depots-2027'])
+    expect(points.find((p) => p.id === 'cotisations-2027')).toMatchObject({ ok: false, detail: 'Aucun appel reçu pour l’instant' })
+    expect(points.find((p) => p.id === 'depots-2027')).toMatchObject({ ok: false, detail: 'Aucun fichier déposé' })
+  })
+
+  it('la première année tenue s’applique toujours : tenu depuis 2027, le 1er janvier ne réclame rien de 2026', () => {
+    expect(ids(pointsAu('2027-01-01T09:00:00Z', { premiereAnneeTenue: 2027 }))).toEqual(['banque-2027'])
+  })
+
+  it('piecesEtAppelsReclames : l’exercice révolu toujours, l’exercice en cours dès un mois attendu', () => {
+    const [revolu, enCours] = exercicesAReclamer(2027, 0, [], null)
+    expect(piecesEtAppelsReclames(revolu)).toBe(true)
+    expect(piecesEtAppelsReclames(enCours)).toBe(false)
+    expect(piecesEtAppelsReclames(exercicesAReclamer(2027, 1, [2026], null)[0])).toBe(true)
   })
 })
