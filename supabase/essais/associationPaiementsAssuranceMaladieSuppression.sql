@@ -3,9 +3,10 @@
 -- Le pendant de associationPaiementsAssuranceMaladie.sql. Chaque étape se joue dans sa sous-transaction et s'y annule.
 --
 -- Ce qui se prouve : une association ne se retire pas en direct, même par le rôle des Edge Functions ; un mouvement retiré
--- emporte son association ; la suppression d'un dossier passe, ses associations parties avec lui (la clé vers le paiement,
--- sans action à la suppression, se vérifie en fin d'instruction) ; un paiement associé ne part pas, même quand la garde de
--- NOE3 le laisserait partir (la clé le retient) ; un import associé ne se retire pas (le déclencheur, sous ses mots). Une
+-- emporte son association — avec la préparée 62 (MOUV-SUPPR-Q1, 19/12/2026), un mouvement associé ne se supprime plus :
+-- l'étape 2 joue l'un ou l'autre, selon qu'elle est en base ; la suppression d'un dossier passe, ses associations parties
+-- avec lui (la clé vers le paiement, sans action à la suppression, se vérifie en fin d'instruction) ; un paiement associé
+-- ne part pas, même quand la garde de NOE3 le laisserait partir (la clé le retient) ; un import associé ne se retire pas (le déclencheur, sous ses mots). Une
 -- garde de tête refuse de le jouer hors d'une réplique (ESSAI_HORS_REPLIQUE : le rôle `proprietaire` manque à la production).
 do $essai$
 declare
@@ -30,8 +31,16 @@ begin
     (1, '1. le rôle des Edge Functions ne retire pas une association en direct (23514)', 'service',
       format('delete from paiements_assurance_maladie_mouvements where ligne_bancaire_id = %L', l), '23514',
       'Une association d''un paiement de l''assurance maladie ne se défait que par sa fonction, ou avec son mouvement ou son dossier.'),
-    (2, '2. un mouvement retiré emporte son association', 'proprietaire',
-      format('delete from lignes_bancaires where id = %L; select count(*)::text from paiements_assurance_maladie_mouvements where dossier_id = %L', l, d), 'OK', '0'),
+    -- Sans la préparée 62, un mouvement retiré emporte son association ; avec elle (MOUV-SUPPR-Q1), un mouvement associé ne se
+    -- supprime plus, pour tout auteur : il garde son association, que seule la suppression du dossier (3) emporte avec lui.
+    (2, case when to_regprocedure('public.garder_suppression_d_un_mouvement_lie()') is null
+          then '2. un mouvement retiré emporte son association'
+          else '2. un mouvement associé ne se supprime plus, même par le propriétaire (MOUV-SUPPR-Q1, la préparée 62)' end,
+      'proprietaire',
+      format('delete from lignes_bancaires where id = %L; select count(*)::text from paiements_assurance_maladie_mouvements where dossier_id = %L', l, d),
+      case when to_regprocedure('public.garder_suppression_d_un_mouvement_lie()') is null then 'OK' else '23514' end,
+      case when to_regprocedure('public.garder_suppression_d_un_mouvement_lie()') is null then '0'
+        else 'Le mouvement du relevé du 05/03/2026 (50,00 €) est déjà associé à un paiement de l''assurance maladie : il ne se supprime plus. Retirez d''abord ce qui le classe, dans l''onglet Banque.' end),
     (3, '3. la suppression du dossier passe, ses associations parties avec lui', 'proprietaire',
       format('delete from dossiers where id = %L; select (select count(*) from paiements_assurance_maladie_mouvements where dossier_id = %L) + (select count(*) from paiements_assurance_maladie where dossier_id = %L)', d, d, d), 'OK', '0'),
     (4, '4. un paiement associé ne part pas, même laissé par la garde de NOE3 (la clé, 23503)', 'proprietaire',

@@ -80,6 +80,7 @@ describe('le tableau du banc des migrations préparées', () => {
     // tableau et de la chaîne : restent les onze de la chaîne et e7a. Puis 60 (KM2027-Q1, `bareme_du_dernier_millesime_publie`)
     // et 61 (MOUV-DATE-Q1, `mouvement_ecrit_garde_sa_date`) préparées le même jour, avant C7 : treize et e7a. Puis 59 rangée (329,
     // par l'outil, le même jour), retirée du tableau et de la chaîne : restent les douze de la chaîne et e7a.
+    // Puis 62 (MOUV-SUPPR-Q1, `mouvement_lie_ne_se_supprime_pas`) préparée le même jour, après la 61 et avant C7 : treize et e7a.
     expect(fichiersPrepares.length).toBeGreaterThanOrEqual(11)
     const nommes = tableau.preparees.map((p) => p.fichier).sort()
     expect(nommes).toEqual(fichiersPrepares)
