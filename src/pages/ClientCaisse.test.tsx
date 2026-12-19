@@ -844,6 +844,32 @@ describe('la recette du jour', () => {
     expect(jourSaisi()).toBe('2026-12-01')
   })
 
+  // Passage d'année (19/12/2026) : l'année affichée se rangeait au montage. Ouverte le 31 décembre et reprise passé minuit, la
+  // page restait sur décembre de l'année finie, sans jour proposé.
+  it('passé minuit le 31 décembre, la page restée ouverte passe à janvier de la nouvelle année et y propose le jour', async () => {
+    vi.setSystemTime(new Date('2026-12-31T22:50:00Z'))
+    render(<MemoryRouter><ClientCaisse /></MemoryRouter>)
+    await screen.findByText(/Décembre 2026/)
+    expect(jourSaisi()).toBe('2026-12-31')
+    vi.setSystemTime(new Date('2026-12-31T23:10:00Z'))
+    fireEvent.change(screen.getByLabelText('Montant (€)'), { target: { value: '45' } })
+    await screen.findByText(/Janvier 2027/)
+    expect((screen.getByLabelText('Année') as HTMLSelectElement).value).toBe('2027')
+    expect((screen.getByLabelText('Mois') as HTMLSelectElement).value).toBe('1')
+    expect(jourSaisi()).toBe('2027-01-01')
+  })
+
+  it('une année choisie par le praticien ne bouge pas passé minuit le 31 décembre', async () => {
+    vi.setSystemTime(new Date('2026-12-31T22:50:00Z'))
+    render(<MemoryRouter><ClientCaisse /></MemoryRouter>)
+    await screen.findByText(/Décembre 2026/)
+    fireEvent.change(screen.getByLabelText('Année'), { target: { value: '2026' } })
+    vi.setSystemTime(new Date('2026-12-31T23:10:00Z'))
+    fireEvent.change(screen.getByLabelText('Montant (€)'), { target: { value: '45' } })
+    expect((screen.getByLabelText('Année') as HTMLSelectElement).value).toBe('2026')
+    expect(screen.getByText(/Décembre 2026/)).toBeTruthy()
+  })
+
   it('un jour proposé ne suit pas un autre mois : il n’y propose rien, et revient avec le mois en cours', async () => {
     await monter()
     fireEvent.change(screen.getByLabelText('Mois'), { target: { value: '10' } })

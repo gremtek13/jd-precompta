@@ -1023,7 +1023,10 @@ const MARGE_BASSE = 24
 const eurosEntiers = (centimes: number) => formatMoney(Math.round(centimes / 100)).replace(/,00(?=\s*€)/, '')
 
 function ComparerLesAnnees({ source, aujourdHui }: { source: Extract<SourceDUnCompte, { etat: 'lue' }>; aujourdHui: string }) {
-  const [cochees, setCochees] = useState<number[]>(() => anneesCocheesParDefaut(source, aujourdHui))
+  // Les années cochées d'emblée suivent l'année en cours tant que rien n'a été coché ni décoché (passage d'année, 19/12/2026) :
+  // calculées au montage, la page ouverte le 31 décembre et reprise passé minuit gardait l'année finie et celle d'avant.
+  const [cocheesChoisies, setCochees] = useState<number[] | null>(null)
+  const cochees = cocheesChoisies ?? anneesCocheesParDefaut(source, aujourdHui)
   const [mesure, setMesure] = useState<MesureDesCourbes>('entrees')
   const ident = useId()
   const libelleDeLaMesure = MESURES_DES_COURBES.find((m) => m.valeur === mesure)?.libelle ?? ''
@@ -1032,7 +1035,10 @@ function ComparerLesAnnees({ source, aujourdHui }: { source: Extract<SourceDUnCo
   const courbes = courbesDesAnnees(source, annees, mesure, aujourdHui)
   const style = (annee: number) => `annee-banque-courbe annee-banque-courbe-${source.annees.indexOf(annee) % STYLES_DES_COURBES}`
   const basculer = (annee: number, coche: boolean) =>
-    setCochees((avant) => (coche ? [...avant.filter((a) => a !== annee), annee] : avant.filter((a) => a !== annee)))
+    setCochees((choisies) => {
+      const avant = choisies ?? cochees
+      return coche ? [...avant.filter((a) => a !== annee), annee] : avant.filter((a) => a !== annee)
+    })
 
   return (
     <div className="annee-banque-comparer" data-testid="comparer-les-annees">

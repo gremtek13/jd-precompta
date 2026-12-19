@@ -70,7 +70,11 @@ export default function ClientCaisse() {
   // « Maintenant » se lit au rendu, jamais au chargement du module.
   const aujourdhui = aujourdHuiAParis()
   const anneeEnCours = Number(aujourdhui.slice(0, 4))
-  const [annee, setAnnee] = useState(anneeEnCours)
+  // L'année affichée suit l'année en cours tant que le praticien n'en a pas choisi une (passage d'année, 19/12/2026) : rangée au
+  // montage, elle se figeait — la page ouverte le 31 décembre et reprise passé minuit restait sur décembre de l'année finie, sans
+  // jour proposé, quand celle d'aujourd'hui s'ouvre sur janvier. Comme le jour proposé (`jourDuPraticien`, plus bas).
+  const [anneeChoisie, setAnneeChoisie] = useState<number | null>(null)
+  const annee = anneeChoisie ?? anneeEnCours
   const [mois, setMois] = useState<number | null>(null)
   const [lecture, setLecture] = useState<LectureDeLaCaisseDuClient | null>(null)
   // Le jour de la saisie, proposé à aujourd'hui (jour de Paris) sur le mois en cours (parcours du praticien, 18/12/2026) : le
@@ -310,7 +314,7 @@ export default function ClientCaisse() {
     return Array.from({ length: anneeEnCours - premiere + 1 }, (_, i) => anneeEnCours - i)
   })()
   const changerDAnnee = (a: number) => {
-    setAnnee(a); setMois(null); setRemplace(null); setFormulaire(FORMULAIRE_VIDE); setJourDuPraticien(false); setLignesDuMois(MOIS_VIDE())
+    setAnneeChoisie(a); setMois(null); setRemplace(null); setFormulaire(FORMULAIRE_VIDE); setJourDuPraticien(false); setLignesDuMois(MOIS_VIDE())
     setMessage(null)
   }
   // CLI6-Q1 (B) : l'année en cours gardée ; sans aucune opération (lues en entier), elle le dit et mène à l'année d'avant.

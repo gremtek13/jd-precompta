@@ -9,6 +9,7 @@
 //
 //   npx vite --config outils/captures/vite.config.ts              # sert l'application (voir vitrine.mjs)
 //   node outils/captures/parcoursDuPraticien.mjs                  # BANC_PORT pour une seconde copie de travail
+//   PARCOURS_DATE=2027-01-12T10:00:00+01:00 node …          # l'heure de la page figée (le passage d'année)
 //   PARCOURS_CLICHES=/un/dossier node outils/captures/parcoursDuPraticien.mjs   # garde une image et le texte de chaque étape
 //
 // Une faute se compte (le script échoue) : une étape dont l'attente expire, une page plus large que l'écran, un texte qui vouvoie le
@@ -40,6 +41,12 @@ await ctx.addInitScript((l) => { for (const [k, v] of Object.entries(l)) localSt
 // Rien ne sort du banc : toute adresse hors de l'application est coupée.
 await ctx.route(/^https?:\/\//, (r) => (r.request().url().startsWith(BASE) ? r.continue() : r.abort()))
 const page = await ctx.newPage()
+// `PARCOURS_DATE` (19/12/2026) : l'heure de la page figée à un instant donné (comme `DATE_DEMO` de demonstration.mjs ; seule l'heure
+// est figée, les minuteries tournent), pour rejouer le parcours au passage d'année. Sans elle, l'heure de la machine, comme avant.
+const DATE_DU_PARCOURS = process.env.PARCOURS_DATE ?? null
+if (DATE_DU_PARCOURS) await page.clock.setFixedTime(new Date(DATE_DU_PARCOURS))
+// « Maintenant » vu par la page : l'instant figé, sinon celui de la machine.
+const maintenantDeLaPage = () => (DATE_DU_PARCOURS ? new Date(DATE_DU_PARCOURS) : new Date())
 
 const fautes = []
 const faute = (etape, texte) => { fautes.push(`${etape} : ${texte}`); console.log(`FAUTE ${etape} : ${texte}`) }
@@ -158,7 +165,7 @@ await etape('ma-banque', async () => {
   await page.getByRole('heading', { name: 'Mon année' }).scrollIntoViewIfNeeded()
   // Le mois civil en cours ne se dit jamais « non couvert » : son relevé ne peut pas encore exister (18/12/2026).
   const annee = await page.locator('section', { has: page.getByRole('heading', { name: 'Mon année' }) }).first().innerText()
-  const moisEnCours = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', month: 'long', year: 'numeric' }).format(new Date())
+  const moisEnCours = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', month: 'long', year: 'numeric' }).format(maintenantDeLaPage())
   if (new RegExp(`Non couverts? : [^.]*${moisEnCours}`).test(annee)) throw new Error(`« Mon année » réclame le relevé de ${moisEnCours}, le mois en cours`)
 })
 await etape('paiements-de-l-assurance-maladie', async () => {
@@ -179,7 +186,7 @@ await etape('recette-en-especes-du-jour', async () => {
   const acces = page.getByRole('button', { name: 'Saisir dans ta caisse', exact: true })
   if (!(await aLaVue(acces))) throw new Error('le bouton « Saisir dans ta caisse » n’est pas à la vue en arrivant')
   await acces.tap()
-  const aujourdHui = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date())
+  const aujourdHui = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(maintenantDeLaPage())
   const jour = await page.locator('#caisse-date').inputValue()
   if (jour !== aujourdHui) throw new Error(`le jour proposé est « ${jour} », pas aujourd’hui (${aujourdHui})`)
   if (!(await page.locator('#caisse-montant').evaluate((el) => el === document.activeElement))) throw new Error('le montant n’a pas la main')
