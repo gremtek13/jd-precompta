@@ -2,7 +2,8 @@
 // rejouer après toute modification de src/index.css ou de la coque (Layout, barre latérale).
 //
 //   npx vite --config outils/captures/vite.config.ts        # sert l'application sur 127.0.0.1:5199
-//   npm i --no-save playwright-core@1.56.1                   # hors package.json : outil, pas dépendance
+//   playwright est préinstallé dans l'environnement de la session (require('playwright')) : n'installez RIEN. Dans un
+//   worktree dont node_modules est fait de liens, « npm i » vide les dépendances partagées de tous (19/12/2026).
 //   node outils/captures/vitrine.mjs [filtre]                # images dans outils/captures/sorties/
 //   node outils/captures/debordements.mjs [largeur] …        # ce qui déborde, visite par visite (son en-tête)
 //   node outils/captures/gestes.mjs [largeur]                # les gestes qui ÉCRIVENT, joués et jugés à l'écran (son en-tête)

@@ -3,7 +3,7 @@
 // de public/manifest.webmanifest, de src/lib/manifesteCabinet.ts ou de src/lib/branding.ts.
 //
 //   npx vite --config outils/captures/vite.config.ts        # sert l'application sur 127.0.0.1:5199
-//   npm i --no-save playwright-core@1.56.1                   # hors package.json : outil, pas dépendance
+//   playwright est préinstallé (require('playwright')) : n'installez rien, surtout dans un worktree aux node_modules faits de liens.
 //   node outils/captures/installable.mjs                     # sort 1 au moindre écart
 //
 // Pourquoi ce banc existe. Le manifeste d'un cabinet en marque blanche n'était PAS installable — son
