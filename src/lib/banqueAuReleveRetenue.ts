@@ -4,6 +4,7 @@ import type { BanqueDUnCompteDuPlan, PartDuReleve } from './releveParCompte'
 import { detailDesRelevesQuiNeTiennentPlus, relevesQuiNeTiennentPlus } from './relevesQuiNeTiennentPlus'
 import { formatMoney } from './format'
 import { relevesAuTrenteEtUn } from './releveAuTrenteEtUn'
+import { REMEDE_DU_RELEVE_PREVU } from './remedeDuReleve'
 
 // LE 512 QUI NE CONCORDE PAS AVEC LE RELEVÉ CONTRÔLÉ DU 31 DÉCEMBRE RETIENT LA VALIDATION (VALID-BANQUE-Q1, préparé le
 // 19/12/2026 sur la réponse recommandée, tranché le 19/12/2026 par le cabinet, « Bloquer quand un relevé contrôlé finit le 31 décembre », le drapeau levé le même jour). La répétition en base du 19/12/2026 (outils/repetition/enBase.mts,
@@ -141,7 +142,12 @@ export function remedeDeLaRetenue(
   const deLExercice = releves.filter((r) => (r.controle.periode_debut ?? '') <= fin && (r.controle.periode_fin ?? '') >= debut)
   const nommes = detailDesRelevesQuiNeTiennentPlus(deLExercice)
   return 'Chercher d’abord un mois entré deux fois : un relevé réimporté sous un autre format (un OFX après un CSV, des libellés '
-    + 'tronqués) ajoute ses mouvements une seconde fois, sans que l’import les reconnaisse — dans Banque, ignorer ou retirer chaque '
-    + 'doublon, et défaire le classement qu’il a reçu.'
+    + 'tronqués) ajoute ses mouvements une seconde fois, sans que l’import les reconnaisse — '
+    // Le geste de retrait n'existe qu'avec le remède de REL-BQ1-Q10 (`REMEDE_DU_RELEVE_PREVU`, baissé) : baissé, la phrase ne nomme
+    // que « ignorer », qui sort le doublon du compte de banque ; levé, elle nomme aussi le bouton de la carte du relevé.
+    + (REMEDE_DU_RELEVE_PREVU
+      ? 'dans Banque, ignorer chaque doublon (il sort du compte de banque), ou le retirer par « Retirer ce mouvement » sous la carte '
+        + '« Un relevé ne tient plus depuis son import », et défaire le classement qu’il a reçu.'
+      : 'dans Banque, ignorer chaque doublon (il sort du compte de banque), et défaire le classement qu’il a reçu.')
     + (nommes === undefined ? '' : ` Des relevés de l’exercice ne tiennent plus depuis leur import : ${nommes}`)
 }
