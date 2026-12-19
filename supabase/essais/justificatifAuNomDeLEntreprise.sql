@@ -219,9 +219,11 @@ begin
         and (select p.prosecdef and p.pronargdefaults = 0 and has_function_privilege('authenticated', p.oid, 'execute')
                     and not has_function_privilege('anon', p.oid, 'execute')
                from pg_proc p where p.oid = 'public.enregistrer_note_de_frais(uuid, uuid, integer, date, text, text, numeric, numeric, text, uuid, integer, text, integer, boolean, text)'::regprocedure)
+        -- La forme d'hier, à son corps de production ; sous la préparée n° 60 (KM2027-Q1), à celui qu'elle pose.
         and (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
               where p.oid = 'public.enregistrer_note_de_frais(uuid, uuid, integer, date, text, text, numeric, numeric, text, uuid, integer, text, integer, boolean)'::regprocedure)
-            = 'd4cbde011d0ee3057438f39ef39be72c',
+            = case when to_regprocedure('public.millesime_du_bareme_des_notes(integer)') is null
+                   then 'd4cbde011d0ee3057438f39ef39be72c' else '146112a57bbf885d81bf2f7421aaf098' end,
       'observe', 'relu au catalogue');
     raise exception 'ANNULATION_ESSAI_GLOBALE';
   exception when others then

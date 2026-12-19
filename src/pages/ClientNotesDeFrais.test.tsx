@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import ClientNotesDeFrais from './ClientNotesDeFrais'
 import { gesteDuClientCoupe, SANS_TRACE_APRES_LA_COUPURE } from '../lib/gesteDuClientCoupe'
-import { motsDuCabinet } from '../lib/espaceVentes'
+import { motsDuCabinet, pourLEspace } from '../lib/espaceVentes'
 import { REFUS_DES_NOTES } from '../lib/notesDeFrais'
 import {
   AUCUNE_NOTE_A_DECIDER, FACTURE_A_TON_ACTIVITE, SANS_LA_CASE_FRAIS, SANS_LA_SAISIE, type NoteDeFrais, type PieceDeLAuteur,
@@ -19,6 +19,7 @@ import type { MesNotesDeFraisLues } from '../lib/notesDeFraisLecture'
 const faux = vi.hoisted(() => ({
   leve: true,
   justificatif: false,
+  millesime: false,
   lecture: null as MesNotesDeFraisLues | null,
   lectures: 0,
   appels: [] as { nom: string; args: Record<string, unknown> }[],
@@ -32,6 +33,7 @@ vi.mock('../lib/notesDeFrais', async (original) => {
     ...vrai,
     get NOTES_DE_FRAIS_PREVUES() { return faux.leve },
     get JUSTIFICATIF_AU_NOM_DE_PREVU() { return faux.justificatif },
+    get BAREME_DU_DERNIER_MILLESIME_PREVU() { return faux.millesime },
   }
 })
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ dossierActifId: 'd1', session: { user: { id: 'u1' } } }) }))
@@ -50,7 +52,7 @@ vi.mock('../lib/notesDeFraisLecture', () => ({
 beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-11-11T10:00:00Z')) })
 afterAll(() => { vi.useRealTimers() })
 afterEach(() => {
-  faux.leve = true; faux.justificatif = false; faux.lecture = null; faux.lectures = 0; faux.appels = []; faux.retenir = []
+  faux.leve = true; faux.justificatif = false; faux.millesime = false; faux.lecture = null; faux.lectures = 0; faux.appels = []; faux.retenir = []
   faux.erreur = null
   vi.restoreAllMocks()
 })
@@ -256,6 +258,50 @@ describe('« Mes notes de frais »', () => {
     act(() => { fireEvent.click(enregistrer) })
     expect(faux.appels[0].args).toMatchObject({ p_nature: 'kilometres', p_montant_ttc: 23.81, p_montant_tva: null, p_piece_id: null,
       p_distance_km: 45, p_vehicule_type: 'voiture', p_puissance_fiscale: 3, p_electrique: false })
+  })
+
+  // KM2027-Q1 (la préparée n° 60) : le 15/01/2027, le barème des revenus 2027 n'est pas dans l'application (le dernier : 2026).
+  it('KM2027-Q1 : des kilomètres de 2027 — baissé, refusés avant le clic comme hier ; levé, au barème de 2026, dit, et la note le garde', async () => {
+    const saisirLesKilometres = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Nouvelle note' }))
+      const f = screen.getByLabelText('Nouvelle note de frais')
+      fireEvent.change(within(f).getByLabelText('Nature'), { target: { value: 'kilometres' } })
+      fireEvent.change(within(f).getByLabelText('Motif'), { target: { value: 'Rendez-vous fictif' } })
+      fireEvent.change(within(f).getByLabelText('Distance (km)'), { target: { value: '45' } })
+      fireEvent.change(within(f).getByLabelText('Véhicule'), { target: { value: 'voiture' } })
+      fireEvent.change(within(f).getByLabelText('Puissance fiscale (CV)'), { target: { value: '3' } })
+      fireEvent.change(within(f).getByLabelText('Électrique'), { target: { value: 'non' } })
+      return f
+    }
+    const gardee = note({ id: 'k1', nature: 'kilometres', etat: 'soumise', soumise_le: '2027-01-06T10:00:00Z', montant_ttc: 23.81,
+      piece_id: null, distance_km: 45, vehicule_type: 'voiture', puissance_fiscale: 3, electrique: false, date_depense: '2027-01-05',
+      motif: 'Visite fictive', millesime_du_bareme: 2026 })
+    vi.setSystemTime(new Date('2027-01-15T10:00:00Z'))
+    try {
+      // Baissé : la règle d'hier, à l'octet — rien ne se calcule, le refus de la base avant le clic, aucun avis.
+      faux.lecture = lecture([], [piece({})])
+      const baisse = render(<ClientNotesDeFrais />)
+      const f = await saisirLesKilometres()
+      expect(within(f).getByText(pourLEspace('client', REFUS_DES_NOTES.baremeAbsent(2027)))).toBeTruthy()
+      expect(within(f).getByText('Le montant se calcule au barème de l’année de la dépense.')).toBeTruthy()
+      expect(within(f).queryByText(/pas encore dans l’application/)).toBeNull()
+      expect((within(f).getByRole('button', { name: 'Enregistrer le brouillon' }) as HTMLButtonElement).disabled).toBe(true)
+      baisse.unmount()
+      // Levé : le dernier millésime, dit sous le montant ; la note part au montant de 2026, et la note gardée le dit.
+      faux.millesime = true
+      faux.lecture = lecture([gardee], [piece({})])
+      render(<ClientNotesDeFrais />)
+      const k = await carte('Kilomètres du 05/01/2027')
+      expect(within(k).getByText(/au barème de 2026 \(celui de 2027 n’était pas encore dans l’application\)/)).toBeTruthy()
+      const g = await saisirLesKilometres()
+      expect(within(g).getByText(/Montant au barème de 2026/).textContent).toContain('23,81')
+      expect(within(g).getByText('Le barème kilométrique de 2027 n’est pas encore dans l’application : ta note se calcule au '
+        + 'dernier, celui de 2026, et le garde une fois soumise.')).toBeTruthy()
+      act(() => { fireEvent.click(within(g).getByRole('button', { name: 'Enregistrer le brouillon' })) })
+      expect(faux.appels[0].args).toMatchObject({ p_date: '2027-01-15', p_nature: 'kilometres', p_montant_ttc: 23.81, p_distance_km: 45 })
+    } finally {
+      vi.setSystemTime(new Date('2026-11-11T10:00:00Z'))
+    }
   })
 
   it('soumettre et retirer un brouillon, sur une confirmation qui le nomme ; le refus de la soumission dit avant le clic', async () => {

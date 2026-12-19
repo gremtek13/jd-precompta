@@ -9,6 +9,7 @@ import {
   confirmationDeLApprobation, confirmationDeLaSoumission, confirmationDuRefus, confirmationDuRemboursement, confirmationDuRetrait,
   cumulDesKilometres, etatDuJustificatif, formulaireDeLaNote, formulaireNeuf, gestesDeLaNote, justificatifsCitables,
   mesNotesDeFraisOuvertes, saisieOuverte, SANS_LA_SAISIE, AUCUNE_NOTE_A_DECIDER, montantDesKilometres, notesAMontrer, parametresDeLEnregistrement, passagesDeLaNote,
+  avisDuBaremeDeLaNote, detailDesKilometres, millesimeDuFormulaire,
   personneDiteAuClient, PRESENTATION_DE_MES_NOTES_DE_FRAIS, refusDeLaSoumission, refusDuMotifDeRefus, refusDuRemboursement,
   SANS_LA_CASE_FRAIS, saisieDuFormulaire, signalDeLaNote, signalDeLaTranche, type FormulaireDeNote, type NoteDeFrais,
   type PieceDeLAuteur,
@@ -66,8 +67,9 @@ describe('« Mes notes de frais » et ses justificatifs', () => {
   it('l’état du justificatif donne à `refusDeLaSaisie` les refus de la base, dans son ordre', () => {
     const notes = [note({ id: 'n2', piece_id: 'p4' })]
     const pieces = [piece({}), piece({ id: 'p2', uploaded_by: 'u2' }), piece({ id: 'p3', statut: 'validee' }), piece({ id: 'p4' })]
-    const refus = (pieceId: string) => refusDeLaSaisie(saisieDuFormulaire(formulaire({ nature: 'repas', motif: 'Déjeuner', ttc: '24,50', pieceId })), {
+    const refus = (pieceId: string) => refusDeLaSaisie(saisieDuFormulaire(formulaire({ nature: 'repas', motif: 'Déjeuner', ttc: '24,50', pieceId }), false), {
       aujourdHui: '2026-11-11', achats: false, justificatif: etatDuJustificatif(pieceId, pieces, notes, 'u1', 'd1', null),
+      dernierMillesime: false,
     })
     expect(refus('p1')).toBeNull()
     expect(refus('p2')).toBe(REFUS_DES_NOTES.justificatifDeLAuteur)
@@ -84,41 +86,41 @@ describe('le formulaire, tel qu’il part', () => {
       nature: 'kilometres', motif: 'Rendez-vous', date: '2026-11-02', distance: '45', vehicule: 'voiture', puissance: '3',
       electrique: 'non', ttc: '99', tva: '5', pieceId: 'p1',
     })
-    expect(montantDesKilometres(f)).toBe(23.81)
-    const s = saisieDuFormulaire(f)
+    expect(montantDesKilometres(f, false)).toBe(23.81)
+    const s = saisieDuFormulaire(f, false)
     expect(s).toMatchObject({ montantTtc: 23.81, montantTva: null, pieceId: null, distanceKm: 45,
       vehicule: { type: 'voiture', puissanceFiscale: 3, electrique: false } })
-    expect(refusDeLaSaisie(s, { aujourdHui: '2026-11-11', achats: false, justificatif: null })).toBeNull()
+    expect(refusDeLaSaisie(s, { aujourdHui: '2026-11-11', achats: false, justificatif: null, dernierMillesime: false })).toBeNull()
     // Sans barème pour l'année, rien ne se calcule à sa place.
-    expect(montantDesKilometres({ ...f, date: '2019-03-01' })).toBeNull()
-    expect(refusDeLaSaisie(saisieDuFormulaire({ ...f, date: '2019-03-01' }), { aujourdHui: '2026-11-11', achats: false, justificatif: null }))
+    expect(montantDesKilometres({ ...f, date: '2019-03-01' }, false)).toBeNull()
+    expect(refusDeLaSaisie(saisieDuFormulaire({ ...f, date: '2019-03-01' }, false), { aujourdHui: '2026-11-11', achats: false, justificatif: null, dernierMillesime: false }))
       .toBe(REFUS_DES_NOTES.baremeAbsent(2019))
   })
 
   it('une dépense : ni distance ni véhicule, une TVA illisible refusée, jamais un zéro inventé', () => {
     const f = formulaire({ nature: 'repas', motif: 'Déjeuner', ttc: '24,50', tva: '2,2,3', distance: '45', vehicule: 'voiture' })
-    const s = saisieDuFormulaire(f)
+    const s = saisieDuFormulaire(f, false)
     expect(s).toMatchObject({ montantTtc: 24.5, distanceKm: null, vehicule: null })
-    expect(refusDeLaSaisie(s, { aujourdHui: '2026-11-11', achats: false, justificatif: null })).toBe(REFUS_DES_NOTES.tva)
-    expect(saisieDuFormulaire({ ...f, tva: '' }).montantTva).toBeNull()
+    expect(refusDeLaSaisie(s, { aujourdHui: '2026-11-11', achats: false, justificatif: null, dernierMillesime: false })).toBe(REFUS_DES_NOTES.tva)
+    expect(saisieDuFormulaire({ ...f, tva: '' }, false).montantTva).toBeNull()
     // La règle commune des nombres saisis : les milliers recopiés se lisent, des espaces hors des milliers se refusent.
-    expect(saisieDuFormulaire({ ...f, ttc: '1 234,56', tva: '205,76 €' })).toMatchObject({ montantTtc: 1234.56, montantTva: 205.76 })
-    expect(saisieDuFormulaire({ ...f, ttc: '12 34' }).montantTtc).toBeNull()
-    expect(refusDeLaSaisie(saisieDuFormulaire({ ...f, ttc: 'douze' }), { aujourdHui: '2026-11-11', achats: false, justificatif: null }))
+    expect(saisieDuFormulaire({ ...f, ttc: '1 234,56', tva: '205,76 €' }, false)).toMatchObject({ montantTtc: 1234.56, montantTva: 205.76 })
+    expect(saisieDuFormulaire({ ...f, ttc: '12 34' }, false).montantTtc).toBeNull()
+    expect(refusDeLaSaisie(saisieDuFormulaire({ ...f, ttc: 'douze' }, false), { aujourdHui: '2026-11-11', achats: false, justificatif: null, dernierMillesime: false }))
       .toBe(REFUS_DES_NOTES.ttc)
   })
 
   it('la note d’un salarié se refuse sans « Achats » (B7-Q1)', () => {
-    const s = saisieDuFormulaire(formulaire({ pourUnSalarie: true, salarie: 'Salarié fictif', nature: 'repas', motif: 'Déjeuner', ttc: '10' }))
-    expect(refusDeLaSaisie(s, { aujourdHui: '2026-11-11', achats: false, justificatif: null })).toBe(REFUS_DES_NOTES.salarieSansAchats)
-    expect(refusDeLaSaisie(s, { aujourdHui: '2026-11-11', achats: true, justificatif: null })).toBeNull()
+    const s = saisieDuFormulaire(formulaire({ pourUnSalarie: true, salarie: 'Salarié fictif', nature: 'repas', motif: 'Déjeuner', ttc: '10' }), false)
+    expect(refusDeLaSaisie(s, { aujourdHui: '2026-11-11', achats: false, justificatif: null, dernierMillesime: false })).toBe(REFUS_DES_NOTES.salarieSansAchats)
+    expect(refusDeLaSaisie(s, { aujourdHui: '2026-11-11', achats: true, justificatif: null, dernierMillesime: false })).toBeNull()
   })
 
   it('les paramètres sont ceux de `enregistrer_note_de_frais`, dans son ordre ; un brouillon relu retient sa version', () => {
     const entete = /create function public\.enregistrer_note_de_frais\(([^)]*)\)/i.exec(MIGRATION)![1]
     const noms = [...entete.matchAll(/\b(p_[a-z_]+)\s/g)].map((m) => m[1])
     const f = formulaireDeLaNote(note({ version: 4 }))
-    const p = parametresDeLEnregistrement('d1', f, saisieDuFormulaire(f), false)
+    const p = parametresDeLEnregistrement('d1', f, saisieDuFormulaire(f, false), false)
     expect(Object.keys(p)).toEqual(noms)
     expect(p).toMatchObject({ p_note_id: 'n1', p_version_lue: 4, p_montant_ttc: 24.5, p_montant_tva: 2.23, p_piece_id: 'p1' })
     expect(formulaireDeLaNote(km({})).ttc).toBe('')
@@ -129,14 +131,14 @@ describe('le formulaire, tel qu’il part', () => {
     const noms = [...entete.matchAll(/\b(p_[a-z_]+)\s/g)].map((m) => m[1])
     expect(noms).toHaveLength(15)
     const f = formulaireDeLaNote(note({ version: 4, justificatif_au_nom_de: 'entreprise' }))
-    const p = parametresDeLEnregistrement('d1', f, saisieDuFormulaire(f), true)
+    const p = parametresDeLEnregistrement('d1', f, saisieDuFormulaire(f, false), true)
     expect(Object.keys(p)).toEqual(noms)
     expect(p.p_justificatif_au_nom_de).toBe('entreprise')
     // Rien n'en est dit : le paramètre part nul, et la forme à quinze le garde nul.
     const neuf = formulaire({ nature: 'repas', motif: 'Déjeuner', ttc: '10' })
-    expect(parametresDeLEnregistrement('d1', neuf, saisieDuFormulaire(neuf), true).p_justificatif_au_nom_de).toBeNull()
+    expect(parametresDeLEnregistrement('d1', neuf, saisieDuFormulaire(neuf, false), true).p_justificatif_au_nom_de).toBeNull()
     // Le drapeau baissé : la forme de B7, à l'octet — la valeur saisie ne part pas.
-    expect(parametresDeLEnregistrement('d1', f, saisieDuFormulaire(f), false)).not.toHaveProperty('p_justificatif_au_nom_de')
+    expect(parametresDeLEnregistrement('d1', f, saisieDuFormulaire(f, false), false)).not.toHaveProperty('p_justificatif_au_nom_de')
   })
 })
 
@@ -155,14 +157,14 @@ describe('les kilomètres de l’année et la première tranche (B7-Q3)', () => 
   })
 
   it('au-delà de la première tranche, le signal ; en deçà, rien ; sans barème, rien', () => {
-    expect(signalDeLaTranche(2026, 'voiture', 5000, 'client')).toBeNull()
-    const signal = signalDeLaTranche(2026, 'voiture', 5001, 'client')!
+    expect(signalDeLaTranche(2026, 'voiture', 5000, 'client', false)).toBeNull()
+    const signal = signalDeLaTranche(2026, 'voiture', 5001, 'client', false)!
     expect(signal).toContain('(5\u202f000 km)')
     expect(signal).toContain('ton cabinet régularise')
-    expect(signalDeLaTranche(2026, 'voiture', 5001, 'cabinet')).toContain('le cabinet régularise')
-    expect(signalDeLaTranche(2019, 'voiture', 9000, 'client')).toBeNull()
-    expect(signalDeLaNote(km({ distance_km: 5200 }), [km({ distance_km: 5200 })], 'client')).not.toBeNull()
-    expect(signalDeLaNote(note({}), [note({})], 'client')).toBeNull()
+    expect(signalDeLaTranche(2026, 'voiture', 5001, 'cabinet', false)).toContain('le cabinet régularise')
+    expect(signalDeLaTranche(2019, 'voiture', 9000, 'client', false)).toBeNull()
+    expect(signalDeLaNote(km({ distance_km: 5200 }), [km({ distance_km: 5200 })], 'client', false)).not.toBeNull()
+    expect(signalDeLaNote(note({}), [note({})], 'client', false)).toBeNull()
   })
 })
 
@@ -187,12 +189,12 @@ describe('les gestes, aux règles des six fonctions', () => {
   })
 
   it('les refus de la soumission, du motif et du remboursement, avant le clic', () => {
-    expect(refusDeLaSoumission(note({ piece_id: null }), [])).toBe(REFUS_DES_NOTES.sansJustificatif)
-    expect(refusDeLaSoumission(note({}), [piece({ statut: 'validee' })])).toBe(REFUS_DES_NOTES.justificatifValide)
-    expect(refusDeLaSoumission(note({}), [piece({})])).toBeNull()
-    expect(refusDeLaSoumission(km({}), [])).toBeNull()
-    expect(refusDeLaSoumission(km({ montant_ttc: 23.8 }), [])).toBe(REFUS_DES_NOTES.baremeChange(2026))
-    expect(refusDeLaSoumission(km({ date_depense: '2019-03-01' }), [])).toBe(REFUS_DES_NOTES.baremeAbsent(2019))
+    expect(refusDeLaSoumission(note({ piece_id: null }), [], false)).toBe(REFUS_DES_NOTES.sansJustificatif)
+    expect(refusDeLaSoumission(note({}), [piece({ statut: 'validee' })], false)).toBe(REFUS_DES_NOTES.justificatifValide)
+    expect(refusDeLaSoumission(note({}), [piece({})], false)).toBeNull()
+    expect(refusDeLaSoumission(km({}), [], false)).toBeNull()
+    expect(refusDeLaSoumission(km({ montant_ttc: 23.8 }), [], false)).toBe(REFUS_DES_NOTES.baremeChange(2026))
+    expect(refusDeLaSoumission(km({ date_depense: '2019-03-01' }), [], false)).toBe(REFUS_DES_NOTES.baremeAbsent(2019))
     expect(refusDuMotifDeRefus('  ')).toBe(REFUS_DES_NOTES.motifDuRefus)
     expect(refusDuMotifDeRefus('x'.repeat(201))).toBe(REFUS_DES_NOTES.motifDuRefus)
     expect(refusDuMotifDeRefus('Sans rapport avec l’activité')).toBeNull()
@@ -233,7 +235,7 @@ describe('les mots', () => {
     const auClient = [
       ...textes, PRESENTATION_DE_MES_NOTES_DE_FRAIS, SANS_LA_CASE_FRAIS, SANS_LA_SAISIE, AUCUNE_NOTE_A_DECIDER, LIBELLE_MOTIF_REFUS_NOTE_DE_FRAIS_CLIENT,
       personneDiteAuClient(n, 'u1'), personneDiteAuClient(note({ auteur: 'u2', beneficiaire_salarie: 'Salarié fictif' }), 'u1'),
-      signalDeLaTranche(2026, 'voiture', 6000, 'client')!,
+      signalDeLaTranche(2026, 'voiture', 6000, 'client', false)!,
       ...passagesDeLaNote(note({ etat: 'refusee', soumise_le: '2026-11-03T10:00:00Z', refusee_le: '2026-11-04T10:00:00Z', motif_refus: 'Hors activité' })),
     ]
     expect(auClient.flatMap(motsDuCabinet)).toEqual([])
@@ -259,12 +261,12 @@ describe('au nom de qui est le justificatif (MANQ2-Q2 (A), FE-109)', () => {
     expect(formulaireDeLaNote(note({ justificatif_au_nom_de: null })).justificatifAuNomDe).toBe('')
     expect(formulaireDeLaNote(note({ justificatif_au_nom_de: 'beneficiaire' })).justificatifAuNomDe).toBe('beneficiaire')
     const f = formulaire({ nature: 'repas', motif: 'Déjeuner', ttc: '10' })
-    expect(saisieDuFormulaire(f).justificatifAuNomDe).toBeNull()
-    expect(saisieDuFormulaire({ ...f, justificatifAuNomDe: 'entreprise' }).justificatifAuNomDe).toBe('entreprise')
+    expect(saisieDuFormulaire(f, false).justificatifAuNomDe).toBeNull()
+    expect(saisieDuFormulaire({ ...f, justificatifAuNomDe: 'entreprise' }, false).justificatifAuNomDe).toBe('entreprise')
     const k = formulaire({ nature: 'kilometres', motif: 'Visite', distance: '45', vehicule: 'voiture', puissance: '3', electrique: 'non' })
-    expect(saisieDuFormulaire({ ...k, justificatifAuNomDe: 'entreprise' }).justificatifAuNomDe).toBeNull()
-    expect(refusDeLaSaisie(saisieDuFormulaire({ ...k, justificatifAuNomDe: 'entreprise' }),
-      { aujourdHui: '2026-11-11', achats: false, justificatif: null })).toBeNull()
+    expect(saisieDuFormulaire({ ...k, justificatifAuNomDe: 'entreprise' }, false).justificatifAuNomDe).toBeNull()
+    expect(refusDeLaSaisie(saisieDuFormulaire({ ...k, justificatifAuNomDe: 'entreprise' }, false),
+      { aujourdHui: '2026-11-11', achats: false, justificatif: null, dernierMillesime: false })).toBeNull()
   })
 
   it('les choix du client : « Non précisé » d’abord, puis les deux valeurs de la base, dans son ordre', () => {
@@ -326,5 +328,76 @@ describe('au nom de qui est le justificatif (MANQ2-Q2 (A), FE-109)', () => {
       attentionDuJustificatifAuNomDe(note({ etat: 'soumise', justificatif_au_nom_de: 'entreprise' }))!,
     ]
     for (const texte of auCabinet) expect(texte).not.toMatch(/(?<![\p{L}])(tu|toi|ton|ta|tes|te)(?![\p{L}])/iu)
+  })
+})
+
+// KM2027-Q1 (la préparée n° 60, `BAREME_DU_DERNIER_MILLESIME_PREVU` baissé jusqu'à elle) : les deux états joués. Baissé, une note
+// datée après le dernier millésime du barème se refuse comme hier, sous l'année ; levé, elle se calcule au dernier, le formulaire
+// le dit, et la note le garde — que son détail dit, à l'un et l'autre espace.
+describe('une note de kilomètres datée après le dernier millésime du barème (KM2027-Q1)', () => {
+  const f = formulaire({
+    nature: 'kilometres', motif: 'Rendez-vous', date: '2027-01-05', distance: '45', vehicule: 'voiture', puissance: '3',
+    electrique: 'non',
+  })
+  const contexte = (dernierMillesime: boolean) => ({ aujourdHui: '2027-01-15', achats: false, justificatif: null, dernierMillesime })
+
+  it('baissé : rien ne se calcule, le refus nomme l’année, aucun avis — comme hier', () => {
+    expect(montantDesKilometres(f, false)).toBeNull()
+    expect(millesimeDuFormulaire(f, false)).toBe(2027)
+    expect(avisDuBaremeDeLaNote(f, false)).toBeNull()
+    expect(refusDeLaSaisie(saisieDuFormulaire(f, false), contexte(false))).toBe(REFUS_DES_NOTES.baremeAbsent(2027))
+    expect(refusDeLaSoumission(km({ date_depense: '2027-01-05' }), [], false)).toBe(REFUS_DES_NOTES.baremeAbsent(2027))
+    expect(signalDeLaTranche(2027, 'voiture', 9000, 'client', false)).toBeNull()
+  })
+
+  it('levé : le montant du dernier millésime, dit sous le montant ; la saisie et la soumission passent', () => {
+    expect(montantDesKilometres(f, true)).toBe(23.81)
+    expect(millesimeDuFormulaire(f, true)).toBe(2026)
+    const avis = avisDuBaremeDeLaNote(f, true)!
+    expect(avis).toBe('Le barème kilométrique de 2027 n’est pas encore dans l’application : ta note se calcule au dernier, celui '
+      + 'de 2026, et le garde une fois soumise.')
+    expect(motsDuCabinet(avis)).toEqual([])
+    expect(refusDeLaSaisie(saisieDuFormulaire(f, true), contexte(true))).toBeNull()
+    expect(refusDeLaSaisie({ ...saisieDuFormulaire(f, true), montantTtc: 23.8 }, contexte(true)))
+      .toBe(REFUS_DES_NOTES.montantDesKilometres(2026))
+    // Le cyclomoteur de 5 CV n'a de ligne dans aucun millésime : le refus nomme celui que la note applique, comme la base.
+    expect(refusDeLaSaisie(saisieDuFormulaire({ ...f, vehicule: 'cyclomoteur', puissance: '5' }, true), contexte(true)))
+      .toBe(REFUS_DES_NOTES.baremeAbsent(2026))
+    expect(refusDeLaSoumission(km({ date_depense: '2027-01-05' }), [], true)).toBeNull()
+    // Un brouillon que le barème de son année, entré depuis, ne retrouve plus : l'année de la dépense, comme la base.
+    expect(refusDeLaSoumission(km({ date_depense: '2027-01-05', montant_ttc: 23.8 }), [], true)).toBe(REFUS_DES_NOTES.baremeChange(2027))
+    // La première tranche se lit dans le barème que les notes de l'année appliquent.
+    expect(signalDeLaTranche(2027, 'voiture', 5000, 'client', true)).toBeNull()
+    expect(signalDeLaTranche(2027, 'voiture', 5001, 'client', true)).toContain('(5\u202f000 km)')
+    expect(signalDeLaNote(km({ date_depense: '2027-01-05', distance_km: 5200 }), [km({ date_depense: '2027-01-05', distance_km: 5200 })],
+      'cabinet', true)).toContain('le cabinet régularise')
+  })
+
+  it('levé ou baissé : une année qui a son barème ne change pas, et rien ne s’emprunte avant le premier millésime', () => {
+    for (const dernier of [false, true]) {
+      const g = { ...f, date: '2026-11-02' }
+      expect(montantDesKilometres(g, dernier)).toBe(23.81)
+      expect(millesimeDuFormulaire(g, dernier)).toBe(2026)
+      expect(avisDuBaremeDeLaNote(g, dernier)).toBeNull()
+      expect(montantDesKilometres({ ...f, date: '2019-03-01' }, dernier)).toBeNull()
+      expect(refusDeLaSaisie(saisieDuFormulaire({ ...f, date: '2019-03-01' }, dernier), contexte(dernier)))
+        .toBe(REFUS_DES_NOTES.baremeAbsent(2019))
+      expect(refusDeLaSoumission(km({ date_depense: '2019-03-01' }), [], dernier)).toBe(REFUS_DES_NOTES.baremeAbsent(2019))
+      expect(millesimeDuFormulaire({ date: '' }, dernier)).toBeNull()
+      expect(avisDuBaremeDeLaNote({ date: '' }, dernier)).toBeNull()
+      expect(avisDuBaremeDeLaNote({ date: '2019-03-01' }, dernier)).toBeNull()
+    }
+  })
+
+  it('le détail d’une note dit le millésime qu’elle garde, quand il n’est pas celui de son année ; sans pronom', () => {
+    const detail = detailDesKilometres(km({ date_depense: '2027-01-05', millesime_du_bareme: 2026 }))!
+    expect(detail).toBe('45 km en voiture de 3 CV, au barème de 2026 (celui de 2027 n’était pas encore dans l’application)')
+    expect(detail).not.toMatch(/(?<![\p{L}])(tu|toi|ton|ta|tes|te|vous|votre|vos)(?![\p{L}])/iu)
+    expect(motsDuCabinet(detail)).toEqual([])
+    // Le millésime de son année, nul (une note d'avant la migration, une autre nature) ou absent (le drapeau baissé) : comme hier.
+    for (const n of [km({ millesime_du_bareme: 2026 }), km({ millesime_du_bareme: null }), km({})]) {
+      expect(detailDesKilometres(n)).toBe('45 km en voiture de 3 CV, au barème de 2026')
+    }
+    expect(detailDesKilometres(note({}))).toBeNull()
   })
 })

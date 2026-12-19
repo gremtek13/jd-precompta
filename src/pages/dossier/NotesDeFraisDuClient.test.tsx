@@ -18,6 +18,7 @@ import {
 const faux = vi.hoisted(() => ({
   leve: true,
   justificatif: false,
+  millesime: false,
   lecture: null as NotesDeFraisDuDossierLues | null,
   lectures: 0,
   appels: [] as { nom: string; args: Record<string, unknown> }[],
@@ -31,6 +32,7 @@ vi.mock('../../lib/notesDeFrais', async (original) => {
     ...vrai,
     get NOTES_DE_FRAIS_PREVUES() { return faux.leve },
     get JUSTIFICATIF_AU_NOM_DE_PREVU() { return faux.justificatif },
+    get BAREME_DU_DERNIER_MILLESIME_PREVU() { return faux.millesime },
   }
 })
 vi.mock('../../lib/supabase', () => ({
@@ -48,7 +50,7 @@ vi.mock('../../lib/notesDeFraisLecture', () => ({
 beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-11-11T10:00:00Z')) })
 afterAll(() => { vi.useRealTimers() })
 afterEach(() => {
-  faux.leve = true; faux.justificatif = false; faux.lecture = null; faux.lectures = 0; faux.appels = []; faux.retenir = []
+  faux.leve = true; faux.justificatif = false; faux.millesime = false; faux.lecture = null; faux.lectures = 0; faux.appels = []; faux.retenir = []
   faux.erreur = null
   vi.restoreAllMocks()
 })
@@ -261,6 +263,35 @@ describe('au nom de qui est le justificatif, côté cabinet (MANQ2-Q2 (A))', () 
     expect(within(n).getByText('Le client n’a pas dit au nom de qui est ce justificatif.')).toBeTruthy()
     // Rien de plus à décider : les gestes d'une note soumise, et eux seuls.
     expect(within(e).getAllByRole('button').map((x) => x.textContent)).toEqual(['Approuver', 'Refuser'])
+    expect(faux.appels).toEqual([])
+  })
+})
+
+// KM2027-Q1 (la préparée n° 60) : une note de 2027 calculée au barème de 2026, que la note garde ; le cumul de 2027 lu dans ce
+// barème sous le drapeau levé seulement.
+describe('le millésime du barème d’une note de kilomètres (KM2027-Q1)', () => {
+  const km = (n: Partial<NoteDeFrais>) => note({ nature: 'kilometres', piece_id: null, montant_ttc: 23.81, distance_km: 45,
+    vehicule_type: 'voiture', puissance_fiscale: 3, electrique: false, ...n })
+  const lesNotes = () => [
+    km({ id: 'k1', date_depense: '2027-01-05', motif: 'Visite fictive', millesime_du_bareme: 2026 }),
+    km({ id: 'k2', date_depense: '2027-01-06', motif: 'Tournée fictive', montant_ttc: 2700, distance_km: 5000, millesime_du_bareme: 2026 }),
+    km({ id: 'k3', date_depense: '2026-11-04', motif: 'Visite fictive 2026', millesime_du_bareme: null }),
+  ]
+
+  it('la note dit le barème qu’elle garde ; baissé, le cumul de 2027 ne se juge pas (aucun barème de 2027) ; levé, sous celui de 2026', async () => {
+    faux.lecture = lecture(lesNotes())
+    const baisse = render(<NotesDeFraisDuClient dossierId="d1" mode="tresorerie" />)
+    const k1 = await carte('Kilomètres du 05/01/2027')
+    expect(within(k1).getByText(/au barème de 2026 \(celui de 2027 n’était pas encore dans l’application\)/)).toBeTruthy()
+    expect(within(k1).queryByText(/km en 2027 pour ce type de véhicule/)).toBeNull()
+    const k3 = await carte('Kilomètres du 04/11/2026')
+    expect(within(k3).getByText(/, au barème de 2026$/)).toBeTruthy()
+    baisse.unmount()
+    faux.millesime = true
+    faux.lecture = lecture(lesNotes())
+    render(<NotesDeFraisDuClient dossierId="d1" mode="tresorerie" />)
+    const signal = within(await carte('Kilomètres du 05/01/2027')).getByText(/km en 2027 pour ce type de véhicule/)
+    expect(signal.textContent).toMatch(/^5\s045 km en 2027 .*\(5\s000 km\).*le cabinet régularise sur l’année\.$/)
     expect(faux.appels).toEqual([])
   })
 })

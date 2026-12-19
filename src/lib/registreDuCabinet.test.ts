@@ -178,7 +178,7 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   ['src/lib/lotsProbablementDejaImportes.ts', 5, VOIX_CLIENT],
   ['src/lib/modulesDuCabinet.ts', 3, VOIX_CLIENT],
   ['src/lib/notesDeFraisLecture.ts', 6, VOIX_CLIENT],
-  ['src/lib/notesDeFraisVue.ts', 24, VOIX_CLIENT],
+  ['src/lib/notesDeFraisVue.ts', 25, VOIX_CLIENT], // un de plus le 19/12/2026 : l'avis du barème du dernier millésime (KM2027-Q1), dans le formulaire du client seul
   ['src/lib/ouvertureDeMesPieces.ts', 3, VOIX_CLIENT],
   ['src/lib/paiementDeMesPieces.ts', 39, VOIX_CLIENT],
   ['src/lib/paiementsAssuranceMaladieLecture.ts', 5, VOIX_CLIENT],

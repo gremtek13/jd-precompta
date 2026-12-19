@@ -9,7 +9,7 @@
 // copie) et dit le dépassement de la première tranche. Il ne lit ni n'écrit rien : les écrans passeront par les six
 // fonctions seules. notesDeFrais.test.ts le confronte au texte de la migration et à l'essai.
 
-import { baremeDeLAnnee, indemniteKilometriqueCentimes, type TypeVehicule } from './baremeKilometrique'
+import { baremeDeLAnnee, indemniteKilometriqueCentimes, millesimeDuBaremeDesNotes, type TypeVehicule } from './baremeKilometrique'
 import type { DefinitionRoleComptable } from './planComptable'
 
 /** La migration est-elle en base ? Oui, depuis le 03/12/2026 : le drapeau suit l'export. Baissé, aucun écran ne lisait sa
@@ -29,6 +29,15 @@ export const REFUS_LIBERE_LE_JUSTIFICATIF_PREVU: boolean = true
  *  l'export). Baissé, aucun écran ne lisait la colonne ni n'appelait la forme à quinze paramètres — l'état d'avant, que les
  *  tests des écrans et de la lecture gardent éprouvé par leur accesseur. La forme à quatorze reste en base. */
 export const JUSTIFICATIF_AU_NOM_DE_PREVU: boolean = true
+
+/** Une note de kilomètres datée après le dernier millésime du barème que la base tient prend-elle ce dernier, en le disant
+ *  (KM2027-Q1, tranchée par le cabinet le 19/12/2026 ; la préparée n° 60,
+ *  supabase/preparees/20261219160000_bareme_du_dernier_millesime_publie.sql : `millesime_du_bareme_des_notes` et la colonne
+ *  `millesime_du_bareme`) ? Pas encore : la migration n'est pas appliquée, le drapeau reste baissé jusqu'au commit qui range son
+ *  fichier dans l'export (notesDeFrais.test.ts le tient à l'export). Baissé, tout est comme hier, à l'octet : la saisie d'une
+ *  année sans barème se refuse avant le clic, et aucune lecture ne nomme la colonne. Les fonctions qui en dépendent le
+ *  reçoivent en paramètre, sans défaut (`dernierMillesime`). */
+export const BAREME_DU_DERNIER_MILLESIME_PREVU: boolean = false
 
 /** Au nom de qui est le justificatif d'une note : la liste fermée de la contrainte `notes_de_frais_justificatif_au_nom_de` —
  *  « entreprise », une facture au nom de l'entreprise (une facture électronique que la plateforme de réception du client
@@ -110,14 +119,25 @@ export interface VehiculeDeLaNote {
   electrique: boolean
 }
 
-/** L'indemnité d'une note de kilomètres, EN CENTIMES : le barème de l'année de la dépense appliqué à SA distance (B7-Q3),
- *  en entiers comme `indemnite_kilometrique_centimes`, ou null quand le barème de l'année manque pour ce véhicule — jamais
- *  celui d'une autre année. */
-export function centimesDesKilometres(dateDepense: string, distanceKm: number, vehicule: VehiculeDeLaNote): bigint | null {
+/** Le millésime du barème qu'applique une note de kilomètres datée de `dateDepense`. `dernierMillesime` —
+ *  `BAREME_DU_DERNIER_MILLESIME_PREVU`, sans défaut — : levé, la règle de la préparée n° 60 (`millesimeDuBaremeDesNotes` :
+ *  l'année, ou après le dernier millésime ce dernier, ou null avant le premier) ; baissé, l'année de la dépense, toujours — la
+ *  règle d'hier, son barème absent rien ne se calcule. */
+export function millesimeDeLaNote(dateDepense: string, dernierMillesime: boolean): number | null {
   const annee = Number(dateDepense.slice(0, 4))
+  return dernierMillesime ? millesimeDuBaremeDesNotes(annee) : annee
+}
+
+/** L'indemnité d'une note de kilomètres, EN CENTIMES : le barème de son millésime (`millesimeDeLaNote`) appliqué à SA
+ *  distance (B7-Q3), en entiers comme `indemnite_kilometrique_centimes`, ou null quand ce barème manque pour ce véhicule. */
+export function centimesDesKilometres(
+  dateDepense: string, distanceKm: number, vehicule: VehiculeDeLaNote, dernierMillesime: boolean,
+): bigint | null {
+  const millesime = millesimeDeLaNote(dateDepense, dernierMillesime)
+  if (millesime === null) return null
   return indemniteKilometriqueCentimes(
     { type: vehicule.type, puissanceFiscale: vehicule.puissanceFiscale, kmProfessionnel: distanceKm, electrique: vehicule.electrique },
-    annee,
+    millesime,
   )
 }
 
@@ -153,10 +173,13 @@ const uneLigne = (t: string, max: number) => sansEspacesAuxBords(t) !== '' && t.
  * fonction, après l'accès, la note existante et sa version, que l'écran juge sur ce qu'il a lu : le salarié (la case
  * « Achats »), la date (au jour de Paris), la nature, le motif, puis les kilomètres ou la dépense, puis au nom de qui est le
  * justificatif (la forme à quinze paramètres, MANQ2-Q2 (A) : des kilomètres qui en disent quelque chose sous le refus d'un
- * justificatif cité, une valeur hors de la liste après la dépense), puis le justificatif.
+ * justificatif cité, une valeur hors de la liste après la dépense), puis le justificatif. `contexte.dernierMillesime` —
+ * `BAREME_DU_DERNIER_MILLESIME_PREVU`, sans défaut — : le millésime du barème des kilomètres (`millesimeDeLaNote`), que les
+ * deux refus du barème nomment, comme la préparée n° 60 (l'année quand rien ne s'applique).
  */
 export function refusDeLaSaisie(
-  saisie: SaisieDeNote, contexte: { aujourdHui: string; achats: boolean; justificatif: EtatDuJustificatif | null },
+  saisie: SaisieDeNote,
+  contexte: { aujourdHui: string; achats: boolean; justificatif: EtatDuJustificatif | null; dernierMillesime: boolean },
 ): string | null {
   const R = REFUS_DES_NOTES
   const auNomDe = saisie.justificatifAuNomDe ?? null
@@ -180,10 +203,12 @@ export function refusDeLaSaisie(
     }
     if ((saisie.montantTva ?? 0) !== 0) return R.tvaDesKilometres
     if (saisie.pieceId !== null || auNomDe !== null) return R.justificatifDesKilometres
-    const centimes = centimesDesKilometres(date, d, { type: v.type as TypeVehicule, puissanceFiscale: v.puissanceFiscale, electrique: v.electrique })
-    if (centimes === null) return R.baremeAbsent(annee)
+    const millesime = millesimeDeLaNote(date, contexte.dernierMillesime) ?? annee
+    const centimes = centimesDesKilometres(date, d, { type: v.type as TypeVehicule, puissanceFiscale: v.puissanceFiscale, electrique: v.electrique },
+      contexte.dernierMillesime)
+    if (centimes === null) return R.baremeAbsent(millesime)
     const m = saisie.montantTtc
-    if (m === null || !auCentimePres(m) || BigInt(Math.round(m * 100)) !== centimes) return R.montantDesKilometres(annee)
+    if (m === null || !auCentimePres(m) || BigInt(Math.round(m * 100)) !== centimes) return R.montantDesKilometres(millesime)
   } else {
     if (saisie.distanceKm !== null || (saisie.vehicule !== null
       && (saisie.vehicule.type !== null || saisie.vehicule.puissanceFiscale !== null || saisie.vehicule.electrique !== null))) {
@@ -209,10 +234,14 @@ export function refusDeLaSaisie(
  * voiture, 3 000 pour un deux-roues, lus dans le barème de l'année) : chaque note est calculée au barème appliqué à SA
  * distance, ce qui vaut tant que le cumul reste dans la première tranche ; au-delà, la formule de la tranche suivante
  * s'applique au total, et le cabinet régularise — l'écran le SIGNALE (MEG2-Q8), rien ne se recalcule à sa place. Null
- * quand le barème de l'année manque.
+ * quand le barème manque. `dernierMillesime` (`BAREME_DU_DERNIER_MILLESIME_PREVU`, sans défaut) : levé, la borne se lit dans
+ * le barème que les notes de l'année appliquent (`millesimeDuBaremeDesNotes`) ; baissé, dans celui de l'année, comme hier.
  */
-export function depassementDeLaPremiereTranche(annee: number, type: TypeVehicule, cumulKm: number): boolean | null {
-  const bareme = baremeDeLAnnee(annee)
+export function depassementDeLaPremiereTranche(
+  annee: number, type: TypeVehicule, cumulKm: number, dernierMillesime: boolean,
+): boolean | null {
+  const millesime = dernierMillesime ? millesimeDuBaremeDesNotes(annee) : annee
+  const bareme = millesime === null ? null : baremeDeLAnnee(millesime)
   const ligne = bareme?.lignes.find((l) => l.type === type)
   const borne = ligne?.tranches[0]?.jusqua
   if (borne === undefined || borne === null) return null

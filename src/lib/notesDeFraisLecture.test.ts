@@ -10,6 +10,7 @@ import {
 const faux = vi.hoisted(() => ({
   drapeau: true,
   justificatif: false,
+  millesime: false,
   droits: { data: { frais: true, achats: false } as unknown, error: null as unknown },
   lues: [] as string[],
   colonnes: [] as string[],
@@ -21,6 +22,7 @@ vi.mock('./notesDeFrais', async (original) => ({
   ...await original<typeof import('./notesDeFrais')>(),
   get NOTES_DE_FRAIS_PREVUES() { return faux.drapeau },
   get JUSTIFICATIF_AU_NOM_DE_PREVU() { return faux.justificatif },
+  get BAREME_DU_DERNIER_MILLESIME_PREVU() { return faux.millesime },
 }))
 vi.mock('./supabase', () => {
   const requete = (table: string) => {
@@ -40,7 +42,7 @@ vi.mock('./supabase', () => {
 })
 
 afterEach(() => {
-  faux.drapeau = true; faux.justificatif = false; faux.droits = { data: { frais: true, achats: false }, error: null }; faux.lues = []
+  faux.drapeau = true; faux.justificatif = false; faux.millesime = false; faux.droits = { data: { frais: true, achats: false }, error: null }; faux.lues = []
   faux.colonnes = []
   faux.refuser = null; faux.lever = null
 })
@@ -111,16 +113,40 @@ describe('« Mes notes de frais » : les cases relues à la base', () => {
 // refuserait toute la lecture des notes pour une colonne inconnue.
 describe('la colonne du justificatif au nom de l’entreprise, sous son drapeau seul', () => {
   it('baissé : les colonnes de B7, aux deux lectures ; levé : la colonne en plus, aux deux', async () => {
-    expect(colonnesDeLaNote(false)).not.toContain('justificatif_au_nom_de')
-    expect(colonnesDeLaNote(true)).toBe(`${colonnesDeLaNote(false)}, justificatif_au_nom_de`)
+    expect(colonnesDeLaNote(false, false)).not.toContain('justificatif_au_nom_de')
+    expect(colonnesDeLaNote(true, false)).toBe(`${colonnesDeLaNote(false, false)}, justificatif_au_nom_de`)
     await lireMesNotesDeFrais('d1', 'u1')
     await lireLesNotesDeFraisDuDossier('d1')
     const notes = () => faux.colonnes.filter((c) => c.startsWith('notes_de_frais: '))
-    expect(notes()).toEqual([`notes_de_frais: ${colonnesDeLaNote(false)}`, `notes_de_frais: ${colonnesDeLaNote(false)}`])
+    expect(notes()).toEqual([`notes_de_frais: ${colonnesDeLaNote(false, false)}`, `notes_de_frais: ${colonnesDeLaNote(false, false)}`])
     faux.colonnes = []
     faux.justificatif = true
     await lireMesNotesDeFrais('d1', 'u1')
     await lireLesNotesDeFraisDuDossier('d1')
-    expect(notes()).toEqual([`notes_de_frais: ${colonnesDeLaNote(true)}`, `notes_de_frais: ${colonnesDeLaNote(true)}`])
+    expect(notes()).toEqual([`notes_de_frais: ${colonnesDeLaNote(true, false)}`, `notes_de_frais: ${colonnesDeLaNote(true, false)}`])
+  })
+})
+
+// KM2027-Q1 : `millesime_du_bareme` n'est nommé que sous son drapeau (la préparée n° 60, pas appliquée) — même règle.
+describe('la colonne du millésime du barème d’une note, sous son drapeau seul', () => {
+  it('baissé : les colonnes d’hier, à l’octet ; levé : la colonne en plus, en dernier, aux deux lectures', async () => {
+    const hier = 'id, dossier_id, auteur, beneficiaire_salarie, date_depense, nature, motif, montant_ttc, montant_tva, distance_km, '
+      + 'vehicule_type, puissance_fiscale, electrique, piece_id, etat, version, cree_le, soumise_le, approuvee_le, refusee_le, '
+      + 'motif_refus, remboursee_le, date_remboursement, moyen_remboursement'
+    expect(colonnesDeLaNote(false, false)).toBe(hier)
+    expect(colonnesDeLaNote(true, false)).toBe(`${hier}, justificatif_au_nom_de`)
+    expect(colonnesDeLaNote(false, true)).toBe(`${hier}, millesime_du_bareme`)
+    expect(colonnesDeLaNote(true, true)).toBe(`${hier}, justificatif_au_nom_de, millesime_du_bareme`)
+    const notes = () => faux.colonnes.filter((c) => c.startsWith('notes_de_frais: '))
+    faux.justificatif = true
+    await lireMesNotesDeFrais('d1', 'u1')
+    await lireLesNotesDeFraisDuDossier('d1')
+    expect(notes()).toEqual([`notes_de_frais: ${hier}, justificatif_au_nom_de`, `notes_de_frais: ${hier}, justificatif_au_nom_de`])
+    faux.colonnes = []
+    faux.millesime = true
+    await lireMesNotesDeFrais('d1', 'u1')
+    await lireLesNotesDeFraisDuDossier('d1')
+    expect(notes()).toEqual([`notes_de_frais: ${hier}, justificatif_au_nom_de, millesime_du_bareme`,
+      `notes_de_frais: ${hier}, justificatif_au_nom_de, millesime_du_bareme`])
   })
 })

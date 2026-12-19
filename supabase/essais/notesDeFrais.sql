@@ -16,6 +16,14 @@
 -- dossier ; le rôle `personnel` au catalogue, réglable par dossier sous ses racines. Et onze MUTATIONS, qui doivent mordre :
 -- chacune affaiblit un contrôle le temps d'une sous-transaction et rejoue l'étape qui le garde.
 --
+-- Sous la préparée n° 60 (`bareme_du_dernier_millesime_publie`, KM2027-Q1), six étapes de plus (93 à 98) et quatre mutations
+-- (M12 à M15) : le millésime d'une note de kilomètres — l'année de son barème, après le dernier millésime ce dernier, avant le
+-- premier aucun —, gardé avec la note, posé à sa soumission, figé par la garde ; le calcul du barème, celui du forfait du
+-- cadre 7, n'emprunte rien. Une date à venir ne se saisit pas : pour qu'une note du jour vienne après le dernier millésime,
+-- les étapes 96 et 97 rejouent la règle sous un barème DÉCALÉ le temps de leur sous-transaction (`bareme_kilometrique()`
+-- récrit par une PRÉPARATION, ses millésimes reculés jusqu'à l'année d'avant celle du jour), annulé avec elle, comme une
+-- mutation. Sans la n° 60, une ligne dit qu'elles attendent (« 93. EN ATTENTE »).
+--
 -- Trois dossiers jetables du cabinet du dossier `test` (préfixe `b7000000-0000-4000-8000`) : DN, où l'accès du client
 -- d'essai porte « Notes de frais » ; DA, où il porte « Notes de frais » et « Achats » ; DS, où il ne porte ni l'une ni
 -- l'autre. Chaque étape se joue dans sa sous-transaction et s'y ANNULE (`ANNULATION_ETAPE`) : ce que le chef pose d'abord
@@ -44,6 +52,8 @@ declare
   nz constant text := 'b7000000-0000-4000-8000-0000000000c3';
   nw constant text := 'b7000000-0000-4000-8000-0000000000c4';
   cabinet uuid := (select cabinet_id from dossiers where id = '001c7ed7-c23b-4590-901e-693489f8af24');
+  -- La préparée n° 60 (KM2027-Q1) en base : ses étapes (93 à 98) et ses mutations (M12 à M15) se jouent ; sinon, elles attendent.
+  millesime_en_base constant boolean := to_regprocedure('public.millesime_du_bareme_des_notes(integer)') is not null;
   e record; k record; v_code text; v_msg text; v_req text; v_pose text; v_pose_client text; v_obs text; v_ok boolean; v_ddl text; v_avant text;
   -- Les gabarits d'une pose : les pièces (un ticket du client dans DN et dans DA, une pièce du cabinet, une pièce déjà
   -- validée) ; un brouillon et des kilomètres saisis par le client ; une note soumise dans DA ; les notes d'un AUTRE compte,
@@ -238,7 +248,21 @@ begin
         (88, '88. réglable par dossier sous ses racines : le 428600', $q$select regler_plan_du_dossier('{DN}', '[{"role": "personnel", "compte": "428600", "libelle": null, "prefixe_auxiliaire": null}]'::jsonb)$q$, null, 'chef',
           $q$select p.compte from plan_du_dossier('{DN}') p where p.role = 'personnel'$q$, 'OK', '428600'),
         (89, '89. pas sous le 467 du dirigeant non associé (22023)', null, null, 'chef',
-          $q$select regler_plan_du_dossier('{DN}', '[{"role": "personnel", "compte": "467100", "libelle": null, "prefixe_auxiliaire": null}]'::jsonb)::text$q$, '22023', 'Le compte du rôle « personnel » commence par sa racine du plan comptable (421 ou 4286) : « 467100 » n''en est pas un.')
+          $q$select regler_plan_du_dossier('{DN}', '[{"role": "personnel", "compte": "467100", "libelle": null, "prefixe_auxiliaire": null}]'::jsonb)::text$q$, '22023', 'Le compte du rôle « personnel » commence par sa racine du plan comptable (421 ou 4286) : « 467100 » n''en est pas un.'),
+        -- La préparée n° 60 (KM2027-Q1) : jouées sous elle seule (le filtre de la requête de la boucle). La grille se lit sur les
+        -- millésimes que la base tient (le premier, le dernier), jamais sur des années écrites ici.
+        (93, '93. (la n° 60) le millésime d''une note : l''année de son barème ; après le dernier, ce dernier ; avant le premier, aucun ; le calcul du barème, celui du forfait du cadre 7, n''emprunte rien ; l''anonyme ne l''exécute pas', null, null, 'client',
+          $q$with b as (select min(m.a) as p, max(m.a) as d from bareme_kilometrique() k cross join lateral unnest(k.annees) as m(a)) select concat_ws(' ', millesime_du_bareme_des_notes(b.p - 1) is null, millesime_du_bareme_des_notes(b.p) = b.p, millesime_du_bareme_des_notes(b.d) = b.d, millesime_du_bareme_des_notes(b.d + 1) = b.d, millesime_du_bareme_des_notes(b.d + 5) = b.d, millesime_du_bareme_des_notes(null) is null, indemnite_kilometrique_centimes(b.d + 1, 'voiture', 3, false, 45) is null, not has_function_privilege('anon', 'public.millesime_du_bareme_des_notes(integer)', 'execute')) from b$q$, 'OK', 't t t t t t t t'),
+        (94, '94. (la n° 60) des kilomètres d''une année qui a son barème : les deux formes gardent l''année ; une autre nature, aucun millésime', null, null, 'client',
+          $q$select a.millesime_du_bareme || ' ' || a.montant_ttc || ' ' || b.millesime_du_bareme || ' ' || b.montant_ttc || ' ' || coalesce(c.millesime_du_bareme::text, '-') from enregistrer_note_de_frais('{DN}', null, null, '2026-11-03', 'kilometres', 'Visite chez un client', 23.81, null, null, null, 45, 'voiture', 3, false) a, enregistrer_note_de_frais('{DN}', null, null, '2026-11-04', 'kilometres', 'Visite', 23.81, null, null, null, 45, 'voiture', 3, false, null) b, enregistrer_note_de_frais('{DN}', null, null, '2026-11-02', 'repas', 'Déjeuner', 24.50, null, null, null, null, null, null, null) c$q$, 'OK', '2026 23.81 2026 23.81 -'),
+        (95, '95. (la n° 60) un brouillon de kilomètres d''avant elle, sans millésime, le reçoit à sa soumission', $q$insert into notes_de_frais (id, dossier_id, auteur, date_depense, nature, motif, montant_ttc, distance_km, vehicule_type, puissance_fiscale, electrique) values ('{NX}', '{DN}', '{CLIENT}', '2026-11-03', 'kilometres', 'Visite', 23.81, 45, 'voiture', 3, false)$q$, null, 'client',
+          $q$select n.etat || ' ' || n.montant_ttc || ' ' || n.millesime_du_bareme from soumettre_note_de_frais('{NX}', 1) n$q$, 'OK', 'soumise 23.81 2026'),
+        (96, '96. (la n° 60) sous un barème décalé le temps de l''étape, l''année du jour après son dernier millésime : des kilomètres du jour se saisissent au dernier, au montant de son barème, gardé avec la note', null, null, 'client',
+          $q$select n.etat || ' ' || (n.millesime_du_bareme = extract(year from n.date_depense)::integer - 1) || ' ' || (n.montant_ttc * 100 = indemnite_kilometrique_centimes(n.millesime_du_bareme, 'voiture', 3, false, 45)) from enregistrer_note_de_frais('{DN}', null, null, (now() at time zone 'Europe/Paris')::date, 'kilometres', 'Visite', indemnite_kilometrique_centimes(extract(year from now() at time zone 'Europe/Paris')::integer - 1, 'voiture', 3, false, 45) / 100.0, null, null, null, 45, 'voiture', 3, false) n$q$, 'OK', 'brouillon true true'),
+        (97, '97. (la n° 60) sous le même barème décalé, la note se soumet à ce millésime et le garde', null, $q$select 1 from enregistrer_note_de_frais('{DN}', null, null, (now() at time zone 'Europe/Paris')::date, 'kilometres', 'Visite', indemnite_kilometrique_centimes(extract(year from now() at time zone 'Europe/Paris')::integer - 1, 'voiture', 3, false, 45) / 100.0, null, null, null, 45, 'voiture', 3, false)$q$, 'client',
+          $q$select n.etat || ' ' || (n.millesime_du_bareme = extract(year from n.date_depense)::integer - 1) from soumettre_note_de_frais((select x.id from notes_de_frais x where x.dossier_id = '{DN}' and x.nature = 'kilometres'), 1) n$q$, 'OK', 'soumise true'),
+        (98, '98. (la n° 60) le millésime d''une note soumise ne se réécrit pas, même sous le réglage de ses fonctions (la garde)', $q$insert into notes_de_frais (id, dossier_id, auteur, date_depense, nature, motif, montant_ttc, distance_km, vehicule_type, puissance_fiscale, electrique, millesime_du_bareme, etat, soumise_le) values ('{NX}', '{DN}', '{CLIENT}', '2026-11-03', 'kilometres', 'Visite', 23.81, 45, 'voiture', 3, false, 2026, 'soumise', now())$q$, null, 'service',
+          $q$with s as (select set_config('jd.notes_de_frais', '{NX}', true) as v) update notes_de_frais set etat = 'approuvee', approuvee_par = '{CHEF}', approuvee_le = now(), millesime_du_bareme = 2025 from s where id = '{NX}' returning 1$q$, '23514', 'Une note de frais soumise ne se réécrit pas : seul son passage suivant s''y ajoute.')
       ),
       mutations (m, libelle, ddl, rang) as (values
         ('M1', 'M1 — la lecture « Achats » passée à tout accès', $m$alter policy notes_de_frais_lecture_achats on public.notes_de_frais using (etat not in ('brouillon', 'retiree') and client_du_dossier(dossier_id, 'membre'))$m$, 73),
@@ -251,11 +275,27 @@ begin
         ('M8', 'M8 — la garde laisse réécrire une note soumise', $m$FONCTION:garder_note_de_frais():if (to_jsonb(new) - array['etat', 'version', 'modifiee_le'] - v_passage):if false and (to_jsonb(new) - array['etat', 'version', 'modifiee_le'] - v_passage)$m$, 84),
         ('M9', 'M9 — la garde laisse une note soumise revenir au brouillon', $m$FONCTION:garder_note_de_frais():or (old.etat = 'soumise' and new.etat in ('approuvee', 'refusee')):or (old.etat = 'soumise' and new.etat in ('approuvee', 'refusee', 'brouillon'))$m$, 85),
         ('M10', 'M10 — la garde de pieces laisse partir le justificatif', $m$FONCTION:garder_piece_d_une_note_de_frais():if exists (select 1 from public.notes_de_frais n where n.piece_id = old.id) then:if false then$m$, 86),
-        ('M11', 'M11 — la lecture de l''auteur sans sa case', $m$alter policy notes_de_frais_lecture_auteur on public.notes_de_frais using (auteur = (select auth.uid()))$m$, 71)
+        ('M11', 'M11 — la lecture de l''auteur sans sa case', $m$alter policy notes_de_frais_lecture_auteur on public.notes_de_frais using (auteur = (select auth.uid()))$m$, 71),
+        -- La préparée n° 60 : un fragment ne porte jamais de deux-points (le séparateur de la forme `FONCTION:`).
+        ('M12', 'M12 — le millésime emprunté avant le premier', $m$FONCTION:millesime_du_bareme_des_notes(integer):when p_annee > max(m.annee) then max(m.annee) end:else max(m.annee) end$m$, 93),
+        ('M13', 'M13 — la soumission ne pose pas le millésime', $m$FONCTION:soumettre_note_de_frais(uuid,integer):soumise_le = now(), millesime_du_bareme = v_millesime,:soumise_le = now(),$m$, 95),
+        ('M14', 'M14 — l''enregistrement au barème de l''année seule', $m$FONCTION:enregistrer_note_de_frais(uuid,uuid,integer,date,text,text,numeric,numeric,text,uuid,integer,text,integer,boolean):public.millesime_du_bareme_des_notes(v_annee);:v_annee;$m$, 96),
+        ('M15', 'M15 — la garde laisse réécrire le millésime d''une note soumise', $m$FONCTION:garder_note_de_frais():array['etat', 'version', 'modifiee_le']:array['etat', 'version', 'modifiee_le', 'millesime_du_bareme']$m$, 98)
+      ),
+      -- Une PRÉPARATION : une requête qui compose le DDL d'une étape, joué avant ses poses, annulé avec elle. Sous la n° 60, le
+      -- barème décalé : chaque millésime reculé (ou avancé) d'autant que le dernier est loin de l'année d'avant celle du jour, le
+      -- calcul et les lignes inchangés ; aucune ligne rendue quand la forme qu'elle récrit manque (l'étape le dit).
+      preparations (rang, requete) as (
+        select r, $p$select replace(f.def, '  select * from (values', '  select array(select x + (' || (extract(year from now() at time zone 'Europe/Paris')::integer - 1 - f.dernier) || ') from unnest(b.annees) as x), b.type, b.puissance_min, b.puissance_max, b.electrique, b.borne_1, b.coefficient_1, b.forfait_1, b.borne_2, b.coefficient_2, b.forfait_2, b.coefficient_3, b.forfait_3 from (values') from (select pg_get_functiondef('public.bareme_kilometrique()'::regprocedure) as def, (select max(m.a) from public.bareme_kilometrique() k cross join lateral unnest(k.annees) as m(a)) as dernier) f where strpos(f.def, '  select * from (values') > 0$p$
+        from unnest(array[96, 97]) as r
       )
-      select null::text as m, null::text as libelle, null::text as ddl, t.* from etapes t
+      select null::text as m, null::text as libelle, null::text as ddl, p.requete as preparation, t.*
+        from etapes t left join preparations p on p.rang = t.rang
+       where t.rang < 93 or millesime_en_base
       union all
-      select mu.m, mu.libelle, mu.ddl, t.* from mutations mu join etapes t on t.rang = mu.rang
+      select mu.m, mu.libelle, mu.ddl, p.requete, t.*
+        from mutations mu join etapes t on t.rang = mu.rang left join preparations p on p.rang = t.rang
+       where t.rang < 93 or millesime_en_base
       order by 1 nulls first, rang
     loop
       v_code := 'OK'; v_msg := null; v_obs := null;
@@ -273,6 +313,15 @@ begin
           else
             execute e.ddl;
           end if;
+        end if;
+        -- Une préparation : la requête rend le DDL, qui se joue ici, sous le rôle de l'essai ; rien de rendu, l'étape le dit.
+        if e.preparation is not null then
+          v_ddl := null;
+          execute e.preparation into v_ddl;
+          if v_ddl is null then
+            raise exception 'PREPARATION_SANS_EFFET';
+          end if;
+          execute v_ddl;
         end if;
         if e.profil = 'chef_simple' then
           insert into cabinet_admins (user_id, cabinet_id, role) values (client::uuid, cabinet, 'comptable_en_chef');
@@ -338,6 +387,10 @@ begin
           'ok', not v_ok and v_code <> 'ESSAI', 'observe', case when v_ok then '*** NE MORD PAS *** ' else 'le contrôle mord : ' end || v_code || ' ' || coalesce(v_msg, '-'));
       end if;
     end loop;
+    if not millesime_en_base then
+      verdicts := verdicts || jsonb_build_object('rang', 93, 'etape', '93. EN ATTENTE de la migration bareme_du_dernier_millesime_publie (la n° 60 : ses étapes 93 à 98, ses mutations M12 à M15)',
+        'ok', true, 'observe', 'absente : elles se jouent dès qu''elle y est');
+    end if;
 
     -- Le catalogue : la RLS de la table, quatre policies à authenticated (hors la restrictive `deux_facteurs`), de lecture ou
     -- de restauration ; les lectures du client sous ses cases ; les fonctions et les gardes.
