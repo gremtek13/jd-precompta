@@ -65,6 +65,7 @@ import {
   avisDeLaCoupure, heureDuDepot, nomsDistinctsDuLot, nomsQuiReviennent, succesDuDepot, ZONE_A_LA_SOURIS, ZONE_AU_DOIGT,
 } from '../lib/retourDuDepot'
 import { typo } from '../lib/typographie'
+import { ceQueLaZoneAccepte, LIGNE_DES_PAGES_DANS_MES_PIECES } from '../lib/consigneDesPages'
 
 const LABEL_CATEGORIE: Record<DocumentDivers['categorie'], string> = {
   releve_bancaire: 'Relevé bancaire',
@@ -680,9 +681,11 @@ export default function ClientUpload() {
           <span className="zone-depot-souris">{ZONE_A_LA_SOURIS}</span>
           <span className="zone-depot-doigt">{ZONE_AU_DOIGT}</span>
         </p>
-        <p className="muted" style={{ margin: '0 0 14px' }}>
-          Factures, reçus, notes de frais, relevés bancaires (CSV), appels de cotisation — plusieurs fichiers à la fois,
-          {' '}{poids(TAILLE_MAX_PIECE)} au plus chacun.
+        <p className="muted" style={{ margin: '0 0 6px' }}>{ceQueLaZoneAccepte(poids(TAILLE_MAX_PIECE))}</p>
+        {/* DEPOT-PAGES-Q1 : chaque fichier devient une pièce ; une facture de plusieurs pages s'envoie en un seul PDF
+            (lib/consigneDesPages.ts). Permanente, pour tout client. */}
+        <p className="muted" role="note" data-testid="consigne-des-pages" style={{ margin: '0 0 14px', fontSize: '0.85rem' }}>
+          {typo(LIGNE_DES_PAGES_DANS_MES_PIECES)}
         </p>
         {ligneDuBordereau !== null && (
           <p className="muted" role="note" data-testid="consigne-du-bordereau" style={{ margin: '0 0 14px', fontSize: '0.85rem' }}>

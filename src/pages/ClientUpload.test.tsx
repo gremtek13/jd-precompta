@@ -622,7 +622,7 @@ describe('ClientUpload — les bornes du seau', () => {
     await screen.findByText('compte.xlsx : format non pris en charge (une pièce se dépose en PDF, JPEG, PNG ou CSV).')
     expect(container.querySelector('input[type="file"][multiple]')?.getAttribute('accept')).toBe('.pdf,.jpg,.jpeg,.png,.csv')
     // La borne se dit avant le choix, sous la zone de dépôt.
-    expect(zone.textContent).toContain('plusieurs fichiers à la fois, 20 Mo au plus chacun.')
+    expect(zone.textContent).toContain('plusieurs pièces à la fois, un fichier par pièce, 20 Mo au plus chacun.')
   })
 })
 
