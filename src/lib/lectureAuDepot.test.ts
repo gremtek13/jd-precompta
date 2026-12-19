@@ -4,12 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 // dépôt, par le vrai `extractPiece` et le vrai `codeDeLErreurFonction`, sur un faux client dont `invoke` rend ce que rend
 // supabase-js — une erreur dont `context` est la Response brute, jamais lue (lib/invokeErreur.ts).
 
-const etat = { reponse: null as Response | null, donnees: null as unknown, panne: false }
+const etat = { reponse: null as Response | null, donnees: null as unknown, panne: false, appels: 0 }
 
 vi.mock('./supabase', () => ({
   supabase: {
     functions: {
       invoke: async () => {
+        etat.appels += 1
         if (etat.panne) throw new Error('réseau coupé')
         if (etat.reponse) return { data: null, error: Object.assign(new Error('Edge Function returned a non-2xx status code'), { context: etat.reponse }) }
         return { data: etat.donnees, error: null }
@@ -28,6 +29,7 @@ beforeEach(() => {
   etat.reponse = null
   etat.donnees = { classification: 'facture', date_piece: '2026-03-10', tiers: 'EDF', montant_ttc: 120, confiance: 'haute' }
   etat.panne = false
+  etat.appels = 0
 })
 
 describe('lireAuDepot', () => {
@@ -59,5 +61,27 @@ describe('lireAuDepot', () => {
     etat.panne = false
     etat.donnees = { error: 'illisible' }
     expect(await lireAuDepot(pdf(), 'scan.pdf')).toEqual({ etat: 'ratee' })
+  })
+})
+
+// UNE PHOTO DE PLUS DE 10 MIO QUE LE NAVIGATEUR N'A PAS REDÉCODÉE (relecture adverse du dépôt depuis un iPhone, 19/12/2026) : elle
+// partait entière vers un 413 d'extract-piece, par le réseau du téléphone. Rien ne part ; le dépôt la tient pour une lecture ratée.
+// Ici, sans `createImageBitmap` (node), la normalisation rend l'image telle quelle, comme un navigateur qui ne sait pas la lire.
+describe('une image trop lourde pour la lecture', () => {
+  const photo = (taille: number) => {
+    const f = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], 'image.jpg', { type: 'image/jpeg' })
+    Object.defineProperty(f, 'size', { value: taille })
+    return f
+  }
+
+  it('au-delà de 10 Mio, aucun appel : l’erreur le dit, et la lecture au dépôt est « ratee »', async () => {
+    await expect(extractPiece(photo(12 * 1024 * 1024), 'image.jpg')).rejects.toThrow(/10 Mo que la lecture automatique accepte/)
+    expect(await lireAuDepot(photo(10 * 1024 * 1024 + 1), 'image.jpg')).toEqual({ etat: 'ratee' })
+    expect(etat.appels).toBe(0)
+  })
+
+  it('à 10 Mio tout juste, elle part comme hier', async () => {
+    expect(await lireAuDepot(photo(10 * 1024 * 1024), 'image.jpg')).toEqual({ etat: 'lue', extraction: etat.donnees })
+    expect(etat.appels).toBe(1)
   })
 })

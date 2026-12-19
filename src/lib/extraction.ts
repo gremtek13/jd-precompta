@@ -209,6 +209,14 @@ export function textractPeutLire(nomFichier: string): boolean {
 // dossier de fichiers (ImportDossierModal) — même normalisation, même appel à la fonction Edge.
 export async function extractPiece(source: Blob, name: string): Promise<ExtractionResult> {
   const normalized = await normalizeForExtraction(source, name)
+  // AU-DELÀ DE CE QUE LA LECTURE ACCEPTE, RIEN NE PART (relecture adverse du dépôt depuis un iPhone, 19/12/2026) : une photo que
+  // le navigateur n'a pas su redécoder (`normalizeForExtraction` la rend telle quelle) peut peser plus de 10 Mio — une photo de
+  // 48 Mpx d'un iPhone récent —, et partait entière, par le réseau du téléphone, vers un refus en 413 d'extract-piece. Textract
+  // n'en lit pas davantage en synchrone (https://docs.aws.amazon.com/textract/latest/dg/limits-document.html). L'erreur se lève
+  // ici, avant tout appel ; les deux chemins du dépôt la tiennent pour une lecture ratée (la pièce arrive « non lue », dit).
+  if (normalized.size > TAILLE_MAX_LECTURE) {
+    throw new Error('Ce fichier pèse plus que les 10 Mo que la lecture automatique accepte : il n’a pas été lu.')
+  }
   const bytes = await normalized.arrayBuffer()
 
   const { data: result, error } = await supabase.functions.invoke<ExtractionResult>('extract-piece', { body: bytes })
