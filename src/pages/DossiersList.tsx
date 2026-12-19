@@ -8,7 +8,9 @@ import { supabase } from '../lib/supabase'
 import { rechercherCodeNaf } from '../lib/sirene'
 import { avisDuSiretDuDossier, siretDuDossierAEnregistrer } from '../lib/siretDuDossier'
 import { correspondALaRecherche } from '../lib/recherche'
-import { anneeEtMoisEcoules, dateRelative, moisDe } from '../lib/format'
+import { anneeEtMoisEcoules, aujourdHuiAParis, dateRelative, moisDe } from '../lib/format'
+import { phraseDeLaPremiereAnnee } from '../lib/phraseDeLaPremiereAnnee'
+import { INTRODUCTION_DES_PREMIERS_PAS, TITRE_DES_PREMIERS_PAS, premiersPasDuCabinet } from '../lib/premiersPasDuCabinet'
 import { accorder, accorderLeGroupe } from '../lib/pluriel'
 import type { Dossier } from '../lib/types'
 import KpiTile from '../components/widgets/KpiTile'
@@ -355,6 +357,10 @@ export default function DossiersList() {
   // Une source lue en partie ne lève ni ne tait une alerte : ce qu'elle dirait n'est pas su (sauf les exercices clos ou validés,
   // dont l'illisible laisse l'exercice réclamé). Les dossiers en alerte sont alors un minimum, et l'écran le dit.
   const lu = sourcesLues
+  // Les premiers pas (CABNEUF-Q3) : la liste lue en entier et vide, jamais sur une lecture partielle, refusée ou pas revenue.
+  const premiersPas = premiersPasDuCabinet({
+    listeLueEnEntier: !loading && erreurChargement === null, nombreDeDossiers: dossiers.length, estChef, roleEnChargement,
+  })
   const alertesLuesEnEntier = lu.pieces && lu.releves && lu.cotisations && lu.exercices
   const alerte = (d: DossierRow) => (lu.pieces && d.nbAValider > 0) || (lu.releves && d.moisPresents < d.moisEcoules)
     || (lu.cotisations && !d.cotisationsOk) || (lu.releves && d.relevesPrecedents !== null)
@@ -462,6 +468,17 @@ export default function DossiersList() {
 
       {!loading && !erreurChargement && (
         <>
+          {premiersPas && (
+            <div className="card premiers-pas" data-premiers-pas style={{ marginBottom: 20 }}>
+              <h2 style={{ marginTop: 0 }}>{TITRE_DES_PREMIERS_PAS}</h2>
+              <p className="muted" style={{ marginTop: 0 }}>{INTRODUCTION_DES_PREMIERS_PAS}</p>
+              <ol style={{ margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {premiersPas.map((geste) => (
+                  <li key={geste.id}><Link to={geste.chemin}>{geste.libelle}</Link> : {geste.aide}</li>
+                ))}
+              </ol>
+            </div>
+          )}
           <div className="bento">
             <div className="span-3">
               <KpiTile libelle="Dossiers suivis" valeur={dossiers.length} detail="hors archivés" />
@@ -962,7 +979,9 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
                 aria-describedby="premiere-annee-nouveau-dossier-aide"
               />
               <span id="premiere-annee-nouveau-dossier-aide" className={refusDeLAnnee ? 'error-text' : 'muted'} style={{ fontSize: '0.82rem' }}>
-                {refusDeLAnnee ?? 'L’année depuis laquelle vous tenez ce dossier : un exercice antérieur ne sera pas réclamé. Vide, elle reste « non dite » et tout se réclame.'}
+                {refusDeLAnnee ?? (lectureDeLAnnee.etat === 'dite'
+                  ? phraseDeLaPremiereAnnee(lectureDeLAnnee.annee, aujourdHuiAParis())
+                  : 'Vide, la première année reste « non dite » et tout se réclame comme avant.')}
               </span>
             </div>
           )}

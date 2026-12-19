@@ -1023,3 +1023,63 @@ describe('DossiersList — le 2 janvier, les cotisations de l’exercice encore 
     expect(screen.getAllByText('cotisations 2026 absentes')).toHaveLength(1)
   })
 })
+
+// CABNEUF-Q3 (19/12/2026) : la carte « Premiers pas » d'un cabinet sans dossier — lue en entier et vide seulement, au chef seul.
+describe('DossiersList — « Premiers pas » d’un cabinet sans dossier', () => {
+  beforeEach(() => { faux.parTable = { dossiers: [] }; faux.signaux = 0 })
+  afterEach(() => { compteDuTest.estChef = true })
+  const monter = () => act(async () => { render(<MemoryRouter initialEntries={['/dossiers']}><DossiersList /></MemoryRouter>) })
+
+  it('sans dossier : la carte, en tête, avec ses trois liens vers les écrans existants', async () => {
+    await monter()
+    const carte = document.querySelector('[data-premiers-pas]')!
+    expect(carte.textContent).toContain('Premiers pas')
+    const liens = Array.from(carte.querySelectorAll('a')).map((a) => [a.textContent, a.getAttribute('href')])
+    expect(liens).toEqual([['Apparence du cabinet', '/apparence'], ['Équipe', '/equipe'], ['Nouveau dossier', '/dossiers?nouveau=1']])
+    // En tête : avant les tuiles.
+    expect(carte.compareDocumentPosition(document.querySelector('.bento')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('avec un dossier : aucune carte', async () => {
+    faux.parTable = { dossiers: [dossier('alpha', 'Alpha Santé')] }
+    await monter()
+    expect(document.querySelector('[data-premiers-pas]')).toBeNull()
+  })
+
+  it('sur une lecture refusée ou partielle : aucune carte (jamais « aucun dossier » d’une liste qu’on n’a pas lue)', async () => {
+    faux.refus = { 'dossiers|*': 'panne' }
+    await monter()
+    expect(document.querySelector('[data-premiers-pas]')).toBeNull()
+    cleanup()
+    faux.refus = {}
+    faux.compteEnPlus = { 'dossiers|*': 5 }
+    await monter()
+    expect(document.querySelector('[data-premiers-pas]')).toBeNull()
+  })
+
+  it('un membre de l’équipe qui n’est pas chef : aucune carte, ses liens ne lui sont pas offerts', async () => {
+    compteDuTest.estChef = false
+    await monter()
+    expect(document.querySelector('[data-premiers-pas]')).toBeNull()
+  })
+})
+
+// CABNEUF-Q4 (19/12/2026) : sous le champ « première année tenue » de la création, ce que le choix réclame.
+describe('DossiersList — la phrase sous « Première année tenue » à la création', () => {
+  beforeEach(() => { faux.parTable = { dossiers: [] }; faux.premiereAnneeTenuePrevue = true })
+
+  it('l’année en cours proposée d’emblée, et la phrase dit les mois finis réclamés, accordés, suivant la saisie', async () => {
+    await act(async () => { render(<MemoryRouter initialEntries={['/dossiers?nouveau=1']}><DossiersList /></MemoryRouter>) })
+    const champ = screen.getByLabelText('Première année tenue') as HTMLInputElement
+    const { annee, moisEcoules } = anneeEtMoisEcoules()
+    expect(champ.value).toBe(String(annee))
+    const aide = () => document.getElementById('premiere-annee-nouveau-dossier-aide')!.textContent!
+    expect(aide()).toContain(`chaque mois fini de ${annee}`)
+    expect(aide()).toContain(`choisissez ${annee + 1}`)
+    if (moisEcoules >= 2) expect(aide()).toContain(`${moisEcoules} mois à ce jour`)
+    fireEvent.change(champ, { target: { value: String(annee + 1) } })
+    expect(aide()).toContain(`l’exercice en cours, ${annee}, l’est quand même`)
+    fireEvent.change(champ, { target: { value: '' } })
+    expect(aide()).toContain('non dite')
+  })
+})

@@ -299,3 +299,16 @@ describe('PremiereAnneeTenueCard — dire la première année que le cabinet tie
     expect(faux.ecritures).toHaveLength(2)
   })
 })
+
+describe('PremiereAnneeTenueCard — ce que le choix réclame (CABNEUF-Q4)', () => {
+  it('sous le champ, la phrase suit la saisie ; vidé ou refusé, elle se tait', () => {
+    monter(null)
+    fireEvent.click(bouton('Dire la première année tenue'))
+    expect(document.getElementById('premiere-annee-reclamee')).toBeNull()
+    const annee = new Date().getFullYear()
+    saisir(String(annee))
+    expect(document.getElementById('premiere-annee-reclamee')?.textContent).toMatch(/chaque mois fini|Aucun mois/)
+    saisir('26')
+    expect(document.getElementById('premiere-annee-reclamee')).toBeNull()
+  })
+})
