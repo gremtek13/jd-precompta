@@ -1088,7 +1088,7 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
                       {formatMoney(part.csgNonDeductible)}
                     </td>
                     <td data-libelle="Cotisations sans CSG-CRDS saisie" style={{ color: 'var(--color-danger)' }}>
-                      {`${part.nbSansVentilation} — part non déductible non chiffrable, à saisir dans Cotisations (« dont CSG-CRDS »)`}
+                      {typo(`${part.nbSansVentilation} — part non déductible non chiffrable, à saisir dans Cotisations (« dont CSG-CRDS »)`)}
                     </td>
                   </tr>
                 ))}
@@ -1799,7 +1799,7 @@ function FormulaireAnnuel({
               <td>
                 {c.libelle}
                 <span className="muted" style={{ marginLeft: 8, fontSize: '0.85em' }}>
-                  {c.formulaire}{c.calculee ? ` — ${c.calculee}` : ''}
+                  <span className="nom-du-formulaire">{c.formulaire}</span>{c.calculee ? ` — ${c.calculee}` : ''}
                 </span>
               </td>
               <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { typo } from '../../lib/typographie'
 import { echecDuGeste } from '../../lib/messageErreur'
 import { COMPTES_BANCAIRES_PREVUS, dateDite } from '../../lib/comptesBancaires'
 import {
@@ -149,8 +150,8 @@ function CarteDesComptes({ dossierId, plan }: { dossierId: string; plan: PlanCom
     <div className="card" style={{ maxWidth: 640, marginBottom: 20 }} data-testid="comptes-bancaires">
       <h3 style={{ marginTop: 0 }}>Comptes bancaires</h3>
       <p className="muted" style={{ marginTop: -8 }}>
-        Les comptes bancaires professionnels du dossier : chaque relevé s’importe sous le sien, dans l’onglet Banque. Le compte
-        principal suit le compte de banque du plan ({plan.banque}) ; {regleDuComptePropreDite(exercices)}
+        {typo('Les comptes bancaires professionnels du dossier : chaque relevé s’importe sous le sien, dans l’onglet Banque. Le compte '
+          + `principal suit le compte de banque du plan (${plan.banque}) ; ${regleDuComptePropreDite(exercices)}`)}
       </p>
       {lecture === null && <p className="muted">Chargement…</p>}
       {lecture?.etat === 'illisible' && (

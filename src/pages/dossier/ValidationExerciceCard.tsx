@@ -1,4 +1,5 @@
 import type { PlanComptable } from '../../lib/planComptable'
+import { typo } from '../../lib/typographie'
 import { useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { formatDate, formatMoney } from '../../lib/format'
@@ -169,9 +170,9 @@ export default function ValidationExerciceCard({
     <div className="card validation-exercice" style={{ marginBottom: 20 }}>
       <h3 style={{ marginTop: 0 }}>Valider l’exercice {annee}</h3>
       <p className="muted" style={{ marginTop: -8 }}>
-        La validation rend les écritures de l'exercice définitives : elles ne se modifient plus, et ce qui les a
-        produites est figé avec elles. Elle ne se défait pas — une erreur trouvée ensuite se corrige sur l'exercice
-        suivant. Elle ne clôture pas l'exercice : « Clôturer » reste un geste à part.
+        {typo('La validation rend les écritures de l’exercice définitives : elles ne se modifient plus, et ce qui les a '
+          + 'produites est figé avec elles. Elle ne se défait pas — une erreur trouvée ensuite se corrige sur l’exercice '
+          + 'suivant. Elle ne clôture pas l’exercice : « Clôturer » reste un geste à part.')}
       </p>
       {bloquants.length > 0 ? (
         <>
@@ -289,8 +290,8 @@ export function ListePrealables({ ici, prealables, onNavigate, onChoisirExercice
       {prealables.map((p) => (
         <li key={p.id} style={{ marginBottom: 6 }}>
           {p.nb !== null && <strong>{p.nb} </strong>}
-          {p.message}
-          {p.detail && <span className="muted"> {p.detail}</span>}
+          {typo(p.message)}
+          {p.detail && <span className="muted"> {typo(p.detail)}</span>}
           {p.exercice !== undefined && onChoisirExercice && (
             <>
               {' '}

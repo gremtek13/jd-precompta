@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { typo } from '../../lib/typographie'
 import { supabase } from '../../lib/supabase'
 import { messageErreur } from '../../lib/messageErreur'
 import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
@@ -147,7 +148,7 @@ function ListeDesNatures({ dossierId, taxablePrevue }: Props) {
         I du CGI) ; « activité propre » les juge aux seuils propres de l’art. 293 B, I bis, avec la case « profession à seuils
         propres » de l’onglet TVA. Une catégorie commune se marque pour ce dossier seul. Les ventes facturées et les écritures libres
         ne portent pas de catégorie : elles comptent avec les recettes sans nature.
-        {lues.seuilsPropres === null ? ' La case « profession à seuils propres » n’est pas cochée : « activité propre » ne s’offre pas.' : ''}
+        {lues.seuilsPropres === null ? typo(' La case « profession à seuils propres » n’est pas cochée : « activité propre » ne s’offre pas.') : ''}
         {phraseDeLaNatureTaxable(statut)}
       </p>
       {lignes.length === 0 ? (

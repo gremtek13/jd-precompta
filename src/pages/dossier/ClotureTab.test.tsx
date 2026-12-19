@@ -245,6 +245,8 @@ vi.mock('../../lib/supabase', async () => {
 // dessin, que `gabarit2035.test.ts` éprouve sur le vrai PDF.
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ estChef: faux.estChef, isSuperAdmin: faux.superAdmin }) }))
 
+// Les préalables passent par typo() : les espaces insécables qu'elle pose se ramènent ici à des espaces simples.
+const sansInsecables = (el: Element) => (el.textContent ?? '').replace(/[\u00a0\u202f]/g, ' ')
 const TRESORERIE = { mode: 'tresorerie', compteNotesDeFrais: '108000', plan: PLAN_PAR_DEFAUT, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT } as const
 const HUIT_CLES = ['id', 'journal', 'numero', 'piece_ref', 'piece_date', 'compte_lib', 'comp_aux_num', 'comp_aux_lib']
 const ENGAGEMENT = { mode: 'engagement', compteNotesDeFrais: '455000', plan: PLAN_PAR_DEFAUT, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT } as const
@@ -2692,7 +2694,7 @@ describe('ClotureTab — valider l’exercice', () => {
     const onNavigate = monterAvec()
     const c = await carte()
     const ligne = c.getByText(/Ce dossier est conservé jusqu’au 31\/12\/2035/).closest('li') as HTMLElement
-    expect(ligne.textContent).toContain('Ce dossier est conservé jusqu’au 31/12/2035 : aucun exercice ne s’y valide plus. '
+    expect(sansInsecables(ligne)).toContain('Ce dossier est conservé jusqu’au 31/12/2035 : aucun exercice ne s’y valide plus. '
       + 'La conservation se lève dans l’onglet Informations.')
     expect((c.getByRole('button', { name: 'Valider l’exercice 2025' }) as HTMLButtonElement).disabled).toBe(true)
     await act(async () => { fireEvent.click(within(ligne).getByRole('button')) })
@@ -2742,7 +2744,7 @@ describe('ClotureTab — valider l’exercice', () => {
     const onNavigate = monterAvec()
     const c = await carte()
     const ligne = c.getByText(/« Livret fictif » ne se lit sur aucun de ses relevés contrôlés/).closest('li') as HTMLElement
-    expect(ligne.textContent).toContain('Le solde au 31/12/2025 du compte bancaire « Livret fictif » ne se lit sur aucun de ses relevés '
+    expect(sansInsecables(ligne)).toContain('Le solde au 31/12/2025 du compte bancaire « Livret fictif » ne se lit sur aucun de ses relevés '
       + 'contrôlés : importer le relevé qui finit ce jour-là, ou celui qui le couvre, avant d\'éclater l\'ouverture de la banque.')
     expect(ligne.textContent).toContain('l’exercice 2026 ne se validerait plus')
     expect((c.getByRole('button', { name: 'Valider l’exercice 2025' }) as HTMLButtonElement).disabled).toBe(true)
@@ -2782,8 +2784,8 @@ describe('ClotureTab — valider l’exercice', () => {
     monterAvec()
     const c = await carte()
     const ligne = c.getByText(/cases? « dont » supérieures? à (sa|leur) case porteuse/).closest('li') as HTMLElement
-    expect(ligne.textContent).toContain('1 case « dont » supérieure à sa case porteuse — le plus souvent un remboursement de cotisations classé en charge')
-    expect(ligne.textContent).toContain("le saisir en échéance négative dans l'onglet Cotisations avant la validation")
+    expect(sansInsecables(ligne)).toContain('1 case « dont » supérieure à sa case porteuse — le plus souvent un remboursement de cotisations classé en charge')
+    expect(sansInsecables(ligne)).toContain("le saisir en échéance négative dans l'onglet Cotisations avant la validation")
     expect((c.getByRole('button', { name: 'Valider l’exercice 2025' }) as HTMLButtonElement).disabled).toBe(true)
     // La carte de Clôture, elle, dit les deux cases : le préalable renvoie à elle.
     const incoherentes = within((await screen.findByText('Cases « dont » incohérentes (1)')).closest('.card') as HTMLElement)
@@ -3319,9 +3321,9 @@ describe('ClotureTab — valider l’exercice', () => {
       c.getByText('Avant de valider')
       const item = c.getByText(/L'ouverture de l'exercice 2025 ne reprend pas la clôture de 2024 : 2 comptes et 2 rubriques du bilan en écart\./)
         .closest('li') as HTMLElement
-      expect(item.textContent).toContain("l'exercice 2025 ne se valide pas sur cet écart.")
-      expect(item.textContent).toMatch(/En écart : Disponibilités \(actif\), ouverture 1\s000,01\s€, clôture de 2024 1\s000,00\s€ \(compte 512000\)/)
-      expect(item.textContent).toContain("Le détail, compte par compte, est dans l'onglet Bilan de l'exercice 2025, à la ligne « Ouverture ».")
+      expect(sansInsecables(item)).toContain("l'exercice 2025 ne se valide pas sur cet écart.")
+      expect(sansInsecables(item)).toMatch(/En écart : Disponibilités \(actif\), ouverture 1\s000,01\s€, clôture de 2024 1\s000,00\s€ \(compte 512000\)/)
+      expect(sansInsecables(item)).toContain("Le détail, compte par compte, est dans l'onglet Bilan de l'exercice 2025, à la ligne « Ouverture ».")
       const valider = c.getByRole('button', { name: 'Valider l’exercice 2025' }) as HTMLButtonElement
       expect(valider.disabled).toBe(true)
       await act(async () => { fireEvent.click(valider) })

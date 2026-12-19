@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { typo } from '../../lib/typographie'
 import { Link } from 'react-router-dom'
 import type { DossierTab } from '../../components/DossierParcours'
 import Widget from '../../components/widgets/Widget'
@@ -87,7 +88,7 @@ export default function EncartFactureElectronique(props: Props) {
           const a = phraseDeLAdresse(lu.adresse, aujourdhui, espace)
           return ligne(
             'adresse', 'Adresse de réception',
-            <><span className="encart-fe-texte">{a.texte}</span><span className="encart-fe-texte encart-fe-etablit">{a.etablit}</span></>,
+            <><span className="encart-fe-texte">{typo(a.texte)}</span><span className="encart-fe-texte encart-fe-etablit">{typo(a.etablit)}</span></>,
           )
         })()}
         {ligne('plateformes', 'Plateformes', texte(phrasesDesPlateformes(lu)))}

@@ -2871,6 +2871,8 @@ describe('ChecklistTab — ses lectures, sorties de l’écran', () => {
 // est la sienne : une lecture ratée ne tait que la carte, jamais la Vue d'ensemble ; ses lignes mènent à Justificatifs.
 describe('ChecklistTab — la carte « Facture électronique »', () => {
   const carte = () => document.querySelector('section.encart-fe') as HTMLElement | null
+  // Ses phrases passent par typo() : les espaces insécables qu'elle pose se ramènent ici à des espaces simples.
+  const texteDeLaCarte = () => (carte()?.textContent ?? '').replace(/[\u00a0\u202f]/g, ' ')
 
   it('active : l’état, l’adresse et les plateformes, aux mots du cabinet, et pas « ce qui attend »', async () => {
     poser({})
@@ -2883,7 +2885,7 @@ describe('ChecklistTab — la carte « Facture électronique »', () => {
       { nom: 'etat_facture_electronique', args: { p_dossier_id: 'dossier-de-test' } },
     ])
     expect(carte()?.textContent).toContain('Plateforme agréée : reliée (Plateforme fictive Alpha).')
-    expect(carte()?.textContent).toContain('Non vérifiée : simple déclaration.')
+    expect(texteDeLaCarte()).toContain('Non vérifiée : simple déclaration.')
     expect(carte()?.textContent).not.toMatch(/attend|refusée ou rejetée/)
     // Jamais le tutoiement du client (« Bêta » n'est pas « ta » : un mot entier, lettres accentuées comprises).
     expect(carte()?.textContent).not.toMatch(/(?<![\p{L}])(tu|ta|ton|tes)(?![\p{L}])/iu)
@@ -2903,7 +2905,7 @@ describe('ChecklistTab — la carte « Facture électronique »', () => {
     faux.etatFE = etatFictif({ adresse: adresseFictive({ prise_effet: '2099-01-01' }) })
     monter()
     await screen.findByText('À compléter : 1 point')
-    expect(carte()?.textContent).toContain('À venir : à partir du 01/01/2099.')
+    expect(texteDeLaCarte()).toContain('À venir : à partir du 01/01/2099.')
   })
 
   it('une valeur illisible ou un refus : la carte le dit, sans état — et le reste de la Vue d’ensemble se monte', async () => {

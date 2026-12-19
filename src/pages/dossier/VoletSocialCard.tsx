@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { typo } from '../../lib/typographie'
 import ChampNombre from '../../components/ChampNombre'
 import { lireLaSaisie, MONTANT_POSITIF, nombreEnSaisie } from '../../lib/saisieDecimale'
 import { supabase } from '../../lib/supabase'
@@ -667,7 +668,7 @@ function Regularisation({ resultat }: { resultat: RegularisationEstimee }) {
       {resultat.etat === 'inconnue' ? (
         <>
           <p className="muted" style={{ margin: '6px 0 4px' }}>Elle ne s’estime pas encore :</p>
-          <ul style={{ margin: 0, paddingLeft: 20 }}>{resultat.manques.map((m) => <li key={m}>{m}</li>)}</ul>
+          <ul style={{ margin: 0, paddingLeft: 20 }}>{resultat.manques.map((m) => <li key={m}>{typo(m)}</li>)}</ul>
         </>
       ) : (
         <>
