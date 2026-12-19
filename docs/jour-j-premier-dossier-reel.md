@@ -8,10 +8,10 @@ accord. Écrit sur le dépôt du 19/12/2026 : à relire la veille.
 
 ## 1. La veille : ce qui doit être fermé avant que les données arrivent
 
-- **1.1 Deux migrations préparées.** La n° 57 `verrou_de_la_piece_reglee` ferme une course rare entre un règlement par le relevé et le
-  changement du type d'une pièce (fiche VERROU57, à coller) ; la n° 58 `policies_anciennes_aux_seuls_connectes` réserve
-  cinquante-trois anciennes règles d'accès aux seuls comptes connectés (fiche POLPUB-migration, par l'outil) ; le cabinet décide sur
-  chaque fiche. Preuve : le bloc A rend 329, puis les trois contrôles de l'export. Si on l'oublie : rien ne casse, mais toute
+- **1.1 Une migration préparée.** La n° 57 `verrou_de_la_piece_reglee` ferme une course rare entre un règlement par le relevé et le
+  changement du type d'une pièce (fiche VERROU57, à coller) ; le cabinet décide sur sa fiche. La n° 58, qui réserve cinquante-trois
+  anciennes règles d'accès aux seuls comptes connectés, est en production depuis le 19/12/2026 (328). Preuve : le bloc A rend 329,
+  puis les trois contrôles de l'export. Si on l'oublie : rien ne casse, mais toute
   migration posée après l'étape 3 coûte un bouton par essai rejoué. Les autres ne concernent pas ce dossier (sociétés, e-reporting
   d'un redevable), sauf la n° 20, la double authentification exigée, après le MVP (SEC2-Q1), et la n° 29 (étape 4.6).
 - **1.2 Une Edge Function à redéployer.** La session, sur l'accord du cabinet : `receive-email` porte un changement du 19/12/2026 (une
@@ -25,7 +25,7 @@ accord. Écrit sur le dépôt du 19/12/2026 : à relire la veille.
   Preuve : le bloc C, autant de comptes avec code que de membres. Si on l'oublie : un mot de passe volé suffit à lire un dossier réel.
 
 ```sql
--- A. Les migrations en production (attendu : 327 ce jour, 329 après la 57 et la 58).
+-- A. Les migrations en production (attendu : 328 le 19/12/2026, 329 après la 57).
 select count(*) as migrations, max(version) as derniere from supabase_migrations.schema_migrations;
 -- B. L'accès du compte client d'essai au dossier test (attendu : 0).
 select count(*) as acces_d_essai_a_test from memberships
@@ -145,6 +145,6 @@ where dossier_id = '<identifiant du dossier réel>' and recue_le > now() - inter
 
 OFX-COUV-Q1 et REL-BQ1-Q10 (le relevé) ; DU-Q1 (après un premier import des paiements de l'assurance maladie) ; 2035S3-Q3 et la
 migration n° 29 (la 2035 de 2025 déposée) ; CC2035-Q1 (le contre-calcul de la 2035) ; COT-DEBUT-Q2 (le début d'activité sous la
-tenue) ; les fiches VERROU57 et POLPUB-migration (1.1) ; le sort de « Démonstration » après la rencontre, écrit nulle part. Pour un
+tenue) ; la fiche VERROU57 (1.1) ; le sort de « Démonstration » après la rencontre, écrit nulle part. Pour un
 médecin de secteur I, MEDS4 attend la loi de finances pour 2026 promulguée. Hors du code : l'accord de sous-traitance de Resend et sa
 durée de conservation des messages, à obtenir avant que des e-mails réels y passent (RGPD.md, § 8.2).
