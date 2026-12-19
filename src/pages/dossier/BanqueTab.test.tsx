@@ -8538,7 +8538,10 @@ describe('REL-BQ1 — la date du solde d’ouverture à l’import, et le relev�
     rendre()
     const titre = await screen.findByText('Un relevé ne tient plus depuis son import')
     const carte = titre.closest('.card') as HTMLElement
-    expect(within(carte).getAllByRole('listitem').map((li) => li.textContent)).toEqual([PHRASE_DE_JUIN])
+    const lignes = within(carte).getAllByRole('listitem').map((li) => li.textContent ?? '')
+    expect(lignes.map((l) => l.replace(/[\u00a0\u202f]/g, ' '))).toEqual([PHRASE_DE_JUIN.replace(/[\u00a0\u202f]/g, ' ')])
+    // Le nom du fichier ne se détache jamais de ses guillemets en fin de ligne (le banc : ponctuation orpheline à 390 px).
+    expect(lignes[0]).toContain('(«\u00a0releve-juin.csv\u00a0»)')
   })
 })
 

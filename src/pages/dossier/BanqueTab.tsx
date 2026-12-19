@@ -2399,7 +2399,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
           </p>
           <ul style={{ margin: 0, paddingLeft: 20 }}>
             {relevesQuiNeTiennentPlusDuReleve.map((r) => (
-              <li key={r.controle.id} style={{ marginBottom: 4 }}>{phraseDuReleveQuiNeTientPlus(r)}</li>
+              <li key={r.controle.id} style={{ marginBottom: 4 }}>{typo(phraseDuReleveQuiNeTientPlus(r))}</li>
             ))}
           </ul>
           {/* REL-BQ1-Q10 (A), pas encore tranchée (lib/remedeDuReleve.ts) : les mouvements que l'import du relevé n'a pas écrits, et
