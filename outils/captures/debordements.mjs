@@ -1179,6 +1179,31 @@ const VISITES_DE_LA_CONVENTION = [
       }
     },
   })),
+  // LE REMÈDE DU RELEVÉ (REL-BQ1-Q10, `REMEDE_DU_RELEVE_PREVU`, baissé : « non jouée » sans `BANC_DRAPEAUX`), sous les leviers
+  // `banc-convention` et `banc-remede` : la section « Les mouvements que leur import n’a pas écrits » de la carte, un mouvement offert
+  // (l'OFX importé après le relevé) et chaque refus écrit sur sa ligne, avant tout clic ; rien n'est retiré.
+  {
+    dossier: 'd1', onglet: 'banque', nom: 'convention/remede-du-releve', drapeau: 'REMEDE_DU_RELEVE_PREVU',
+    apres: async (page) => {
+      await avecLevier(page, 'banc-convention', '1')
+      await avecLevier(page, 'banc-remede', '1')
+      try {
+        const section = page.getByRole('heading', { name: 'Les mouvements que leur import n’a pas écrits' })
+        await section.waitFor({ timeout: 10000 })
+        const liste = page.getByRole('list', { name: /^Mouvements en trop du relevé « releve-fictif-septembre-2026\.csv »$/ })
+        await liste.waitFor({ timeout: 10000 })
+        const boutons = await liste.getByRole('button', { name: 'Retirer ce mouvement', exact: true }).count()
+        const lignes = await liste.locator('li').count()
+        if (boutons !== 1) throw new Error(`un seul mouvement doit s’offrir au retrait (${boutons})`)
+        const refus = await liste.locator('li').filter({ hasNot: page.getByRole('button') }).count()
+        if (refus !== lignes - 1) throw new Error(`chaque autre ligne dit son refus (${refus} sur ${lignes - 1})`)
+        await liste.getByRole('button', { name: 'Retirer ce mouvement', exact: true }).scrollIntoViewIfNeeded()
+      } finally {
+        await sansLevier(page, 'banc-remede')
+        await sansLevier(page, 'banc-convention')
+      }
+    },
+  },
   {
     dossier: 'd1', onglet: 'banque', nom: 'convention/import-question-repondue',
     apres: async (page) => {

@@ -2666,6 +2666,20 @@ function conventionDuBanc(table: string): Ligne[] | null {
   ]
 }
 
+// LE REMÈDE D'UN RELEVÉ QUI NE TIENT PLUS (REL-BQ1-Q10, `REMEDE_DU_RELEVE_PREVU`), joué par le levier `banc-remede` AVEC
+// `banc-convention` : un mouvement de septembre 2026 entré une seconde fois, par un OFX importé une heure APRÈS le relevé contrôlé de
+// septembre (le virement de la CPAM du 08/09, sous le libellé de l'OFX) — la carte l'offre au retrait (importé après) ; les mouvements
+// servis, importés avec le relevé par un autre fichier, y disent chacun leur refus (rapproché, ou rien ne le montre en trop). Sans le
+// levier, rien de ceci.
+function remedeDuBanc(table: string): Ligne[] | null {
+  if (levierDuBanc('banc-remede') !== '1' || levierDuBanc('banc-convention') !== '1' || table !== 'lignes_bancaires') return null
+  const base = (TABLES[table] ?? []).map((l) => ({ ...l, compte_bancaire_id: l.compte_bancaire_id ?? `cb-${String(l.dossier_id)}-1` }))
+  return [...base, {
+    ...ligne('lr-ofx', '2026-09-08', 'VIR CPAM TIERS PAYANT SEPT OFX', 2418.6, 'non_rapprochee', null),
+    compte_bancaire_id: 'cb-d1-1', source_fichier: 'releve-fictif-septembre-2026.ofx', created_at: '2026-09-25T09:00:00Z', mode_reglement: null,
+  }]
+}
+
 // LES FACTURES D'ACHAT REÇUES HORS DE LA PLATEFORME (FE-007, Vue d'ensemble), jouées par le levier `banc-hors-plateforme` : trois achats
 // de septembre 2026 du cabinet infirmier (p1, p2, p3) reçoivent un texte lu qui porte l'identité d'une entreprise française (un numéro
 // de TVA, deux SIREN nommés), un quatrième (p4) n'en a aucun : la recherche en nomme trois et dit celui qu'elle n'a pas pu examiner.
@@ -2751,6 +2765,8 @@ function lignesDuBanc(table: string): Ligne[] {
   if (semis !== null) return semis
   const lot51 = lot51DuBanc(table)
   if (lot51 !== null) return lot51
+  const remede = remedeDuBanc(table)
+  if (remede !== null) return remede
   const convention = conventionDuBanc(table)
   if (convention !== null) return convention
   const horsPlateforme = horsPlateformeDuBanc(table)
