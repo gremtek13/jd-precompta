@@ -5,12 +5,15 @@
 //      sans rien télécharger de plus. `createImageBitmap` d'abord (l'orientation de l'image appliquée, `imageOrientation:
 //      'from-image'`), puis un élément <img> (qui l'applique aussi, `image-orientation: from-image` par défaut). Chrome et Firefox
 //      ne décodent pas le HEIC : les deux lèvent, et l'on passe au second.
-//   2. LIBHEIF, COMPILÉE EN WEBASSEMBLY (paquet `libheif-js`, version 1.23.5, LGPL-3.0, avec le décodeur HEVC libde265, LGPL-3.0),
-//      CHARGÉE À LA DEMANDE par un `import()` dynamique : Vite en fait un morceau à part (environ 2 Mo, le binaire porté par le
-//      fichier même), servi par l'application, jamais par un CDN — aucun appel réseau externe —, et que le navigateur ne charge
-//      que la première fois qu'une photo HEIC se dépose sans décodeur natif. Ce morceau séparé, chargé dynamiquement et
-//      remplaçable tel quel, est ce que la LGPL demande d'une bibliothèque liée (LGPL-3.0, § 4 d) : la licence et l'adresse de
-//      la source vont avec (node_modules/libheif-js/LICENSE). Les transformations du conteneur (rotation `irot`, miroir `imir`)
+//   2. LIBHEIF, COMPILÉE EN WEBASSEMBLY (paquet `libheif-js` 1.23.5 : libheif 1.23.5 et son décodeur HEVC libde265 1.0.15, sous
+//      la LGPL-3.0 — versions lues du binaire même, `heif_get_version` et `de265_get_version`), CHARGÉE À LA DEMANDE, la première
+//      fois qu'une photo HEIC se dépose sans décodeur natif. Son fichier (`libheif-wasm/libheif-bundle.mjs`, environ 2 Mo, le
+//      binaire porté par le fichier même) est servi par l'application, jamais par un CDN — aucun appel réseau externe —, et TEL
+//      QU'IL EST PUBLIÉ dans le paquet, à l'octet (importé par `?url`, comme l'ouvrier de pdf.js : Vite le copie sans le
+//      transformer) : la bibliothèque reste un fichier séparé, chargé dynamiquement, que l'on peut remplacer par une autre
+//      version de même interface (LGPL-3.0, § 4 d) 1)), et son empreinte SHA-256 est celle que donne la mention. La mention, la
+//      source et les textes des licences sont servis avec l'application, sous /licences/ (public/licences/COMPOSANTS.txt, gardé
+//      par licencesDesComposants.test.ts). Les transformations du conteneur (rotation `irot`, miroir `imir`)
 //      sont appliquées par libheif au décodage, comme les options par défaut le font.
 //
 // PUIS UN CANEVAS ENCODE LE JPEG (`toBlob('image/jpeg', qualité)`), aux dimensions et à la qualité que la règle propose, essai
@@ -22,6 +25,7 @@
 //
 // Ce qui n'est pas éprouvé ici : Safari réel sur iPhone (le décodeur natif) ; il l'est sous Chromium, par libheif.
 
+import adresseDeLibheif from 'libheif-js/libheif-wasm/libheif-bundle.mjs?url'
 import { TAILLE_MAX_PIECE } from './bornesStockage'
 import { encoreUnEssai, essaisDEncodage, renduGarde, type EssaiDEncodage } from './conversionHeicRegle'
 
@@ -136,16 +140,27 @@ async function decoderNativement(fichier: Blob): Promise<ImageDecodee> {
 }
 
 type ModuleLibheif = import('libheif-js/libheif-wasm/libheif-bundle.mjs').LibHeif
+type FabriqueLibheif = typeof import('libheif-js/libheif-wasm/libheif-bundle.mjs').default
 
 let libheifChargee: Promise<ModuleLibheif> | null = null
+let chargementsRates = 0
 
-/** libheif, chargée une fois, à la première photo qui en a besoin ; un chargement raté se retente au dépôt suivant. */
+/**
+ * libheif, chargée une fois, à la première photo qui en a besoin ; un chargement raté se retente au dépôt suivant. Le fichier
+ * s'importe par son adresse, tel que le paquet le publie (`?url`) : Vite ne le réécrit pas, ne le lie à aucun autre morceau.
+ * Après un échec, l'adresse porte un paramètre de plus (`?essai=N`) : un navigateur garde l'échec d'un `import()` pour son
+ * adresse, et le même essai échouerait encore sans rien demander au réseau ; GitHub Pages sert le même fichier.
+ */
 function chargerLibheif(): Promise<ModuleLibheif> {
   if (libheifChargee === null) {
-    libheifChargee = import('libheif-js/libheif-wasm/libheif-bundle.mjs')
+    const adresse = chargementsRates === 0
+      ? adresseDeLibheif
+      : `${adresseDeLibheif}${adresseDeLibheif.includes('?') ? '&' : '?'}essai=${chargementsRates}`
+    libheifChargee = (import(/* @vite-ignore */ adresse) as Promise<{ default: FabriqueLibheif }>)
       .then((m) => m.default())
       .catch((e: unknown) => {
         libheifChargee = null
+        chargementsRates += 1
         throw e
       })
   }
