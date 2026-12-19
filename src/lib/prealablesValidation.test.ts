@@ -1109,6 +1109,9 @@ describe('prealablesDeValidation — chaque contrôle repris, ramené à l’exe
         'factures-deja-payees-sans-encaissement',
         // Un préalable de SORTIE4 : la sortie du registre dont l'écriture n'est pas à jour. Ses cas sont en fin de fichier.
         'sorties-a-ecrire',
+        // Un préalable de VALID-BANQUE-Q1, préparé derrière BANQUE_AU_RELEVE_BLOQUANTE_PREVUE baissé : il ne se dit que drapeau
+        // levé. Ses cas sont plus bas, sous le drapeau forcé dans ses deux états.
+        'banque-au-releve-retenue',
       ].includes(id))
     expect(repris.length).toBeGreaterThanOrEqual(20)
     expect(repris.filter((id) => !cas.some(([c]) => c === id))).toEqual([])
@@ -2959,6 +2962,130 @@ describe('prealablesDeValidation — le 512 du principal partagé au 31 décembr
     const partielle = prealablesDeValidation(base({ controlesReleves: [auTrenteEtUn('cp', 830)], lectureIncomplete: 'les relevés : 1 000 lus sur 1 200' }))
     expect(partielle.prealables.map((p) => p.id)).toEqual(['lecture-partielle'])
     expect(partielle.validable).toBe(false)
+  })
+})
+
+// VALID-BANQUE-Q1 (préparé le 19/12/2026, PAS TRANCHÉ ; lib/banqueAuReleveRetenue.ts) : le 512 qui ne concorde pas avec le
+// relevé contrôlé du 31 décembre RETIENT la validation, le drapeau levé ; baissé, la validation d'hier (MVPD7-Q2, les cas
+// plus haut, inchangés). Le drapeau joué par un accesseur, remis à celui du module après chaque cas. Données FICTIVES.
+const banqueRetenue = vi.hoisted(() => ({ leve: null as boolean | null }))
+vi.mock('./banqueAuReleveRetenue', async (original) => {
+  const vrai = await original<typeof import('./banqueAuReleveRetenue')>()
+  return { ...vrai, get BANQUE_AU_RELEVE_BLOQUANTE_PREVUE() { return banqueRetenue.leve ?? vrai.BANQUE_AU_RELEVE_BLOQUANTE_PREVUE } }
+})
+afterEach(() => { banqueRetenue.leve = null })
+
+describe('prealablesDeValidation — le 512 retenu par le relevé contrôlé du 31 décembre (VALID-BANQUE-Q1, préparé)', () => {
+  const sous = <R,>(leve: boolean, f: () => R): R => { banqueRetenue.leve = leve; try { return f() } finally { banqueRetenue.leve = null } }
+  const ids = (d: DonneesDeValidation) => prealablesDeValidation(d).prealables.map((p) => p.id)
+  const LE_512 = `Le 512000 au 31/12/2025 — nul à l’ouverture, ${formatMoney(120)} au crédit d’écritures dans l’exercice, `
+    + `${formatMoney(120)} au crédit au total`
+  const FAIT_FOI = ' Le relevé qui finit le 31/12/2025 a été contrôlé à son import : il fait foi, et la validation se retient tant que l’écart demeure.'
+  const ecartDe100 = () => donnees({ controlesReleves: [controle({ solde_final: 100 })] })
+
+  it('drapeau baissé : l’avertissement d’hier, au caractère près, et l’exercice validable', () => {
+    const etat = sous(false, () => prealablesDeValidation(ecartDe100()))
+    expect(etat.validable).toBe(true)
+    expect(etat.prealables.map((p) => p.id)).not.toContain('banque-au-releve-retenue')
+    expect(etat.prealables.find((p) => p.id === 'banque-au-releve')).toMatchObject({
+      bloquant: false, message: `${LE_512} — ne concorde pas avec le relevé du 01/12/2025 au 31/12/2025, de solde final ${formatMoney(100)} : un écart de ${formatMoney(220)}.`,
+    })
+  })
+
+  it('drapeau levé : l’écart que prouve le relevé qui finit le 31 décembre retient, au format de l’écran, avec son remède', () => {
+    const etat = sous(true, () => prealablesDeValidation(ecartDe100()))
+    expect(etat.validable).toBe(false)
+    expect(etat.prealables.map((p) => p.id)).not.toContain('banque-au-releve')
+    const p = etat.prealables.find((x) => x.id === 'banque-au-releve-retenue')
+    expect(p).toMatchObject({
+      bloquant: true, cible: 'banque', nb: null,
+      message: `${LE_512} — ne concorde pas avec le relevé du 01/12/2025 au 31/12/2025, de solde final ${formatMoney(100)} : un écart de ${formatMoney(220)}.${FAIT_FOI}`,
+    })
+    expect(p?.detail).toMatch(/^Chercher d’abord un mois entré deux fois : un relevé réimporté sous un autre format/)
+    expect(p?.detail).toMatch(/Le relevé fait foi : une ouverture fausse .* Validé, l’exercice 2025 reporterait ce 512000 sur l’exercice 2026\.$/)
+    // Le relevé concorde : rien, sous les deux états.
+    for (const leve of [false, true]) {
+      expect(sous(leve, () => ids(donnees({ controlesReleves: [controle({ solde_final: -120 })] })))).not.toContain('banque-au-releve-retenue')
+    }
+  })
+
+  it('drapeau levé : un avertissement quand aucun relevé contrôlé ne finit le 31 décembre, ou que deux s’y contredisent', () => {
+    const janvier = controle({ periode_debut: '2026-01-01', periode_fin: '2026-01-31', solde_initial: -100, solde_final: -50 })
+    const lignes = [L1, ligne('l-dec', { date: '2025-12-20', montant: 5, source_fichier: 'chevauche.csv' }),
+      ligne('l-jan', { date: '2026-01-10', montant: -35, statut: 'non_rapprochee', source_fichier: 'chevauche.csv' })]
+    const chevauche = controle({ periode_debut: '2025-12-15', periode_fin: '2026-01-15', source_fichier: 'chevauche.csv', solde_initial: -126, solde_final: -156 })
+    const cas: DonneesDeValidation[] = [
+      donnees({ controlesReleves: [janvier] }),
+      donnees({ anneesValidees: [2024], lignes, controlesReleves: [chevauche] }),
+      donnees({ controlesReleves: [controle({ solde_final: 100, coherent: false })] }),
+      donnees({ controlesReleves: [controle({ id: 'a', solde_final: 100 }), controle({ id: 'b', solde_final: 90 })] }),
+    ]
+    for (const d of cas) {
+      const etat = sous(true, () => prealablesDeValidation(d))
+      expect(etat.prealables.map((p) => p.id)).not.toContain('banque-au-releve-retenue')
+      expect(etat.prealables.find((p) => p.id === 'banque-au-releve')?.bloquant).toBe(false)
+    }
+  })
+
+  it('drapeau levé : un mouvement entré deux fois — le relevé qui ne tient plus se nomme, son solde final fait toujours foi', () => {
+    const doublon = ligne('l1-bis', { piece_id: null, categorie_id: 'c-achats', libelle: 'PRLV FOURNISSEUR OFX', source_fichier: 'releve-2025.ofx' })
+    const d = donnees({
+      lignes: [L1, doublon],
+      ecritures: [E1, E2, ecriture('e3', { piece_id: null, ligne_bancaire_id: 'l1-bis' }),
+        ecriture('e4', { piece_id: null, ligne_bancaire_id: 'l1-bis', compte: COMPTE_BANQUE, sens: 'credit' })],
+      controlesReleves: [controle({ id: 'r-annee', periode_debut: '2025-01-01', source_fichier: 'releve-2025.pdf', solde_final: -120, convention_du_solde: 'matin' })],
+    })
+    expect(sous(false, () => prealable(d, 'banque-au-releve'))?.bloquant).toBe(false)
+    const p = sous(true, () => prealable(d, 'banque-au-releve-retenue'))
+    expect(p?.message).toContain(`de solde final ${formatMoney(-120)} : un écart de ${formatMoney(120)}.${FAIT_FOI}`)
+    expect(p?.detail).toContain(`Des relevés de l’exercice ne tiennent plus depuis leur import : du 01/01/2025 au 31/12/2025 : ${formatMoney(120)} de moins qu’à l’import.`)
+  })
+
+  it('drapeau levé : l’écart hérité de l’ouverture figée ne retient pas ; ce qui s’en écarte retient, les deux parts dites', () => {
+    const reportes = [reporte('s1', '2025-01-01', COMPTE_BANQUE, 'Banque', 'debit', 1000), reporte('s2', '2025-01-01', '101000', 'Capital individuel', 'credit', 1000)]
+    const veille = (solde: number) => controle({ id: 'r-2024', periode_debut: '2024-12-01', periode_fin: '2024-12-31', solde_initial: solde, solde_final: solde })
+    const au31 = (solde: number) => controle({ id: 'r-2025', solde_initial: solde, solde_final: solde })
+    const fige = (controles: ControleReleveBancaire[]) => donnees({ anneesValidees: [2024], soldesReportes: reportes, controlesReleves: controles })
+    // Le 512 à 880 € ; la veille, le relevé disait 950 € pour 1 000 € reportés : 50 € hérités, que 2025 ne répare pas.
+    const herite = sous(true, () => prealablesDeValidation(fige([veille(950), au31(830)])))
+    expect(herite.prealables.map((p) => p.id)).not.toContain('banque-au-releve-retenue')
+    expect(herite.prealables.find((p) => p.id === 'banque-au-releve')?.message).toMatch(new RegExp(`un écart de ${formatMoney(50).replace(/\s/g, '\\s')}\\.$`))
+    const enPlus = sous(true, () => prealable(fige([veille(950), au31(800)]), 'banque-au-releve-retenue'))
+    expect(enPlus?.message).toContain(`un écart de ${formatMoney(80)}. ${formatMoney(50)} en viennent de l’ouverture, figée avec l’exercice 2024 : `
+      + `l’écart propre à l’exercice 2025 est de ${formatMoney(30)}.${FAIT_FOI}`)
+    // La veille concorde : tout l'écart est de 2025.
+    expect(sous(true, () => prealable(fige([veille(1000), au31(830)]), 'banque-au-releve-retenue'))?.message).toContain(`un écart de ${formatMoney(50)}.${FAIT_FOI}`)
+    // Aucun relevé ne dit le 31/12/2024 : la part héritée ne se départage pas, l'avertissement reste.
+    const illisible = sous(true, () => prealablesDeValidation(fige([au31(800)])))
+    expect(illisible.prealables.map((p) => p.id)).not.toContain('banque-au-releve-retenue')
+    expect(illisible.prealables.find((p) => p.id === 'banque-au-releve')?.bloquant).toBe(false)
+  })
+
+  it('drapeau levé, plusieurs comptes : le 512 d’un seul compte retenu, le 512 partagé laissé à `banque-partagee-retenue`', () => {
+    const PRINCIPAL: CompteDuReleve = { id: 'cp', libelle: 'Compte principal', principal: true, fin_d_identifiant: null, compte: null,
+      compte_propre_depuis: null, ouvert_le: null, clos_le: null }
+    const SECOND: CompteDuReleve = { id: 'cs', libelle: 'Compte second fictif', principal: false, fin_d_identifiant: null, compte: '512200',
+      compte_propre_depuis: '2027-01-01', ouvert_le: '2024-06-01', clos_le: null }
+    const auTrenteEtUn = (compte: string, solde: number, id = `r-${compte}`) =>
+      controle({ id, compte_bancaire_id: compte, solde_initial: solde, solde_final: solde, somme_mouvements: 0 })
+    const base = (o: Partial<DonneesDeValidation> = {}, second: Partial<CompteDuReleve> = {}) => donnees({
+      aNouveaux: ouvertureReprise('2025-01-01'), lignes: [ligne('l1', { piece_id: 'p1', compte_bancaire_id: 'cp' })],
+      comptesBancaires: { etat: 'lus', comptes: [PRINCIPAL, { ...SECOND, ...second }] },
+      controlesReleves: [auTrenteEtUn('cp', 830), auTrenteEtUn('cs', 50)], ...o,
+    })
+    // Le 512 partagé (somme 890 € contre 880 €) : `banque-partagee-retenue` seul retient ; l'avertissement chiffre l'écart.
+    const partage = sous(true, () => prealablesDeValidation(base({ controlesReleves: [auTrenteEtUn('cp', 830), auTrenteEtUn('cs', 60)] })))
+    expect(partage.prealables.map((p) => p.id)).toContain('banque-partagee-retenue')
+    expect(partage.prealables.map((p) => p.id)).not.toContain('banque-au-releve-retenue')
+    expect(partage.prealables.find((p) => p.id === 'banque-au-releve')?.bloquant).toBe(false)
+    // Le second clos en 2025, ou tenant son 512 propre : le 512000 du principal seul, à 830 € contre 880 €, retient.
+    for (const second of [{ clos_le: '2025-11-30' }, { ouvert_le: '2025-02-01', compte_propre_depuis: '2025-01-01' }]) {
+      const etat = sous(true, () => prealablesDeValidation(base({ controlesReleves: [auTrenteEtUn('cp', 830)] }, second)))
+      expect(etat.prealables.find((p) => p.id === 'banque-au-releve-retenue')?.message).toMatch(new RegExp(`un écart de ${formatMoney(50).replace(/\s/g, '\\s')}\\.`))
+      expect(etat.prealables.map((p) => p.id)).not.toContain('banque-au-releve')
+      // Baissé : l'avertissement d'hier.
+      expect(sous(false, () => prealable(base({ controlesReleves: [auTrenteEtUn('cp', 830)] }, second), 'banque-au-releve'))?.bloquant).toBe(false)
+    }
   })
 })
 
