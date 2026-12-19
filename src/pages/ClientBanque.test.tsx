@@ -986,6 +986,26 @@ describe('« Mon année »', () => {
       expect(bloc().querySelectorAll('g[data-annee="2024"] circle, g[data-annee="2024"] polyline')).toHaveLength(0)
     })
 
+    // Passage d'année (19/12/2026) : les années cochées d'emblée se calculaient au montage — la page ouverte le 31 décembre et
+    // reprise passé minuit gardait l'année finie et celle d'avant. Rien coché ni décoché, elles suivent l'année en cours ;
+    // un choix fait reste.
+    it('passé minuit le 31 décembre, rien coché : l’année nouvelle et la précédente ; un choix fait ne bouge pas', async () => {
+      vi.setSystemTime(new Date('2026-12-31T22:50:00Z'))
+      await monter()
+      expect(caseDe(2026).checked).toBe(true)
+      expect(caseDe(2025).checked).toBe(true)
+      vi.setSystemTime(new Date('2026-12-31T23:10:00Z'))
+      // Un rendu de la section, par son choix d'année : la date se relit.
+      await act(async () => { fireEvent.change(within(section()).getByLabelText('Année'), { target: { value: '2026' } }) })
+      expect(caseDe(2027).checked).toBe(true)
+      expect(caseDe(2026).checked).toBe(true)
+      expect(caseDe(2025).checked).toBe(false)
+      await act(async () => { fireEvent.click(caseDe(2025)) })
+      vi.setSystemTime(new Date('2027-01-01T10:00:00Z'))
+      await act(async () => { fireEvent.change(within(section()).getByLabelText('Année'), { target: { value: '2025' } }) })
+      expect([2027, 2026, 2025].map((a) => caseDe(a).checked)).toEqual([true, true, true])
+    })
+
     it('une lecture partielle : rien de la comparaison ne s’affiche', async () => {
       faux.muetApres = { controles_releves_bancaires: 1 }
       await monter()

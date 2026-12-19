@@ -11,6 +11,7 @@
 //
 //   npx vite --config outils/captures/vite.config.ts              # sert l'application (voir vitrine.mjs)
 //   node outils/captures/parcoursDuCabinet.mjs                    # BANC_PORT pour une seconde copie de travail
+//   PARCOURS_DATE=2027-01-12T10:00:00+01:00 node …          # l'heure de la page figée (le passage d'année)
 //   PARCOURS_CLICHES=/un/dossier node outils/captures/parcoursDuCabinet.mjs   # garde une image et le texte de chaque étape
 //
 // Une faute se compte (le script échoue) : une étape dont l'attente expire ; une page plus large que l'écran ; un texte qui tutoie
@@ -45,6 +46,10 @@ await ctx.addInitScript((l) => { for (const [k, v] of Object.entries(l)) localSt
 // Rien ne sort du banc : toute adresse hors de l'application est coupée.
 await ctx.route(/^https?:\/\//, (r) => (r.request().url().startsWith(BASE) ? r.continue() : r.abort()))
 const page = await ctx.newPage()
+// `PARCOURS_DATE` (19/12/2026) : l'heure de la page figée à un instant donné (comme `DATE_DEMO` de demonstration.mjs ; seule l'heure
+// est figée, les minuteries tournent), pour rejouer le parcours au passage d'année. Sans elle, l'heure de la machine, comme avant.
+const DATE_DU_PARCOURS = process.env.PARCOURS_DATE ?? null
+if (DATE_DU_PARCOURS) await page.clock.setFixedTime(new Date(DATE_DU_PARCOURS))
 // Une attente qui n'aboutit pas se dit vite : à 30 s par défaut, une étape ratée en ferait expirer dix derrière elle.
 page.setDefaultTimeout(8000)
 
