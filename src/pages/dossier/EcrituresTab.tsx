@@ -1469,7 +1469,9 @@ export default function EcrituresTab({
                 <button
                   key={mode}
                   type="button"
-                  className={`btn btn-sm ${modele.mode === mode ? 'btn-primary' : 'btn-outline'}`}
+                  // Le libellé entier passe à la ligne : sur un téléphone, « Comptabilité de trésorerie (recettes encaissées, dépenses
+                  // payées) » sortait de 74 px du panneau (le premier jour d'un dossier neuf, parcoursDuCabinetNeuf.mjs, 19/12/2026).
+                  className={`btn btn-sm btn-qui-passe-a-la-ligne ${modele.mode === mode ? 'btn-primary' : 'btn-outline'}`}
                   aria-pressed={modele.mode === mode}
                   disabled={changementModele || generating || (mode === 'engagement' && modele.mode !== 'engagement' && refusEngagement !== null)}
                   onClick={() => { if (modele.mode !== mode) changerModele({ mode_comptable: mode }) }}
@@ -1490,7 +1492,7 @@ export default function EcrituresTab({
                     <li key={c.compte}>
                       <button
                         type="button"
-                        className={`btn btn-sm ${modele.compteNotesDeFrais === c.compte ? 'btn-primary' : 'btn-outline'}`}
+                        className={`btn btn-sm btn-qui-passe-a-la-ligne ${modele.compteNotesDeFrais === c.compte ? 'btn-primary' : 'btn-outline'}`}
                         aria-pressed={modele.compteNotesDeFrais === c.compte}
                         disabled={changementModele || generating}
                         onClick={() => { if (modele.compteNotesDeFrais !== c.compte) changerModele({ compte_notes_de_frais: c.compte }) }}
