@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
+import { StrictMode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { millisecondesAvantMinuitAParis, useDateDuJourProposee, useJourDeParis } from './jourDeParis'
+import { millisecondesAvantMinuitAParis, SONDAGE_DU_JOUR_MS, useDateDuJourProposee, useJourDeParis } from './jourDeParis'
 
 // LE JOUR DE PARIS D'UN ÉCRAN RESTÉ OUVERT : un onglet laissé ouvert le 31 décembre ne doit pas proposer, le 1er janvier, la
 // date de la veille. Le crochet relit le jour au retour sur l'onglet, au retour du focus et au passage de minuit à Paris.
@@ -75,14 +76,85 @@ describe('useJourDeParis', () => {
     expect(result.current).toBe('2027-01-01')
   })
 
-  it('un retour sur l’onglet ne laisse qu’une seule minuterie armée', () => {
-    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+  it('un retour sur l’onglet ne laisse armées que la minuterie de minuit et le sondage', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
     vi.setSystemTime(new Date('2026-12-19T10:00:00Z'))
     renderHook(() => useJourDeParis())
-    expect(vi.getTimerCount()).toBe(1)
+    expect(vi.getTimerCount()).toBe(2)
     revenirSurLOnglet()
     revenirSurLOnglet()
-    expect(vi.getTimerCount()).toBe(1)
+    act(() => { window.dispatchEvent(new Event('pageshow')) })
+    expect(vi.getTimerCount()).toBe(2)
+  })
+
+  // Safari et Chromium rendent une page du cache avant-arrière par `pageshow` (`persisted` vrai), sans garantir de
+  // `visibilitychange` (https://web.dev/articles/bfcache).
+  it('relit le jour quand la page revient du cache avant-arrière (`pageshow`), sans `visibilitychange`', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-31T21:00:00Z'))
+    const { result } = renderHook(() => useJourDeParis())
+    vi.setSystemTime(new Date('2027-01-01T08:00:00Z'))
+    const evenement = new Event('pageshow')
+    Object.defineProperty(evenement, 'persisted', { value: true })
+    act(() => { window.dispatchEvent(evenement) })
+    expect(result.current).toBe('2027-01-01')
+  })
+
+  it('`pageshow` repose la minuterie de minuit, figée pendant que la page dormait', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(new Date('2026-12-31T22:00:00Z'))
+    const { result } = renderHook(() => useJourDeParis())
+    // La page a dormi deux jours sans que rien ne coure ; elle revient le 2 janvier à 23 h 59 30 de Paris.
+    vi.setSystemTime(new Date('2027-01-02T22:59:30Z'))
+    act(() => { window.dispatchEvent(new Event('pageshow')) })
+    expect(result.current).toBe('2027-01-02')
+    act(() => { vi.advanceTimersByTime(31 * 1000) })
+    expect(result.current).toBe('2027-01-03')
+  })
+
+  // L'application installée sur l'écran d'accueil d'un iPhone peut reprendre sans aucun évènement (WebKit, bogues 180523 et 207256) :
+  // le sondage, figé avec la page, repart avec elle et relit le jour.
+  it('sans aucun évènement à la reprise, le sondage relit le jour dans la minute', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    vi.setSystemTime(new Date('2026-12-18T20:00:00Z'))
+    let rendus = 0
+    const { result } = renderHook(() => { rendus++; return useJourDeParis() })
+    const avant = rendus
+    // Tant que le jour ne change pas, le sondage ne rend rien.
+    act(() => { vi.advanceTimersByTime(5 * SONDAGE_DU_JOUR_MS) })
+    expect(rendus).toBe(avant)
+    vi.setSystemTime(new Date('2026-12-19T07:00:00Z'))
+    act(() => { vi.advanceTimersByTime(SONDAGE_DU_JOUR_MS) })
+    expect(result.current).toBe('2026-12-19')
+    expect(rendus).toBe(avant + 1)
+  })
+
+  it('ne s’abonne qu’une fois, même en StrictMode, et se désabonne entièrement au démontage', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    vi.setSystemTime(new Date('2026-12-19T10:00:00Z'))
+    const ecoutes = new Map<string, number>()
+    const compter = (cible: EventTarget) => {
+      const ajouter = cible.addEventListener.bind(cible)
+      const retirer = cible.removeEventListener.bind(cible)
+      vi.spyOn(cible, 'addEventListener').mockImplementation((type, ecouteur, options) => {
+        ecoutes.set(type, (ecoutes.get(type) ?? 0) + 1); ajouter(type, ecouteur, options)
+      })
+      vi.spyOn(cible, 'removeEventListener').mockImplementation((type, ecouteur, options) => {
+        ecoutes.set(type, (ecoutes.get(type) ?? 0) - 1); retirer(type, ecouteur, options)
+      })
+    }
+    compter(window)
+    compter(document)
+    try {
+      const { unmount } = renderHook(() => useJourDeParis(), { wrapper: StrictMode })
+      expect(Object.fromEntries(ecoutes)).toEqual({ visibilitychange: 1, pageshow: 1, focus: 1 })
+      expect(vi.getTimerCount()).toBe(2)
+      unmount()
+      expect(Object.fromEntries(ecoutes)).toEqual({ visibilitychange: 0, pageshow: 0, focus: 0 })
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.restoreAllMocks()
+    }
   })
 
   it('ne relit rien quand l’onglet se cache', () => {
