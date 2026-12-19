@@ -26,3 +26,31 @@ describe.each(['cabinet', 'client'] as const)('DevisReponseModal — le refus de
     expect((screen.getByRole('button', { name: 'Enregistrer la réponse' }) as HTMLButtonElement).disabled).toBe(true)
   })
 })
+
+// LA FENÊTRE RESTÉE OUVERTE PASSÉ MINUIT (relecture du 19/12/2026, lib/jourDeParis.ts) : la date de la réponse suit le jour que
+// la vue lui donne tant qu'on n'y a pas touché ; elle se figeait à l'ouverture, et la réponse partait datée de la veille.
+describe('DevisReponseModal — la date de la réponse suit le jour de la vue', () => {
+  const d = devis({ dossier_id: 'd1', numero: 'D2026-0002', statut: 'emis', date_emission: '2026-10-01', date_validite: '2027-01-31' })
+  const fenetre = (aujourdHui: string, onRepondre: (s: unknown) => void = () => {}) => (
+    <DevisReponseModal espace="cabinet" dossierId="d1" devis={d} aujourdHui={aujourdHui}
+      occupe={false} erreur={null} onClose={() => {}} onRepondre={onRepondre} />
+  )
+
+  it('le jour change : la date proposée et ce qui part le suivent', () => {
+    const recu: unknown[] = []
+    const { rerender } = render(fenetre('2026-12-31', (s) => recu.push(s)))
+    fireEvent.click(screen.getByLabelText('Accepté'))
+    expect((screen.getByLabelText('Date de la réponse') as HTMLInputElement).value).toBe('2026-12-31')
+    rerender(fenetre('2027-01-01', (s) => recu.push(s)))
+    expect((screen.getByLabelText('Date de la réponse') as HTMLInputElement).value).toBe('2027-01-01')
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer la réponse' }))
+    expect(recu).toEqual([{ reponse: 'acceptee', dateReponse: '2027-01-01' }])
+  })
+
+  it('une date saisie ne bouge plus', () => {
+    const { rerender } = render(fenetre('2026-12-31'))
+    fireEvent.change(screen.getByLabelText('Date de la réponse'), { target: { value: '2026-12-30' } })
+    rerender(fenetre('2027-01-01'))
+    expect((screen.getByLabelText('Date de la réponse') as HTMLInputElement).value).toBe('2026-12-30')
+  })
+})

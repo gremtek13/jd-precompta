@@ -13,6 +13,7 @@ import { lireTout } from '../../lib/lectureComplete'
 import { messageErreur } from '../../lib/messageErreur'
 import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { anneeDe, aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
+import { useDateDuJourProposee } from '../../lib/jourDeParis'
 import {
   calculerCa3,
   comparerDeclarations,
@@ -309,7 +310,9 @@ export default function TvaTab({
   const [saisieCredit, setSaisieCredit] = useState<Record<string, string>>({})
   const [saisieRemboursement, setSaisieRemboursement] = useState<Record<string, string>>({})
   const [saisieMontant, setSaisieMontant] = useState<Record<string, string>>({})
-  const [dateDepot, setDateDepot] = useState(aujourdHuiAParis())
+  // La date de dépôt proposée SUIT le jour tant qu'on n'y a pas touché (lib/jourDeParis.ts) : l'onglet reste monté des jours
+  // durant, et un onglet ouvert le 31 décembre enregistrait la déclaration de janvier datée du 31 décembre.
+  const [dateDepot, setDateDepot] = useDateDuJourProposee()
   const [ecritureEnCours, setEcritureEnCours] = useState(false)
   // Verrou d'exécution : un `useRef`, jamais un état React — deux clics du même rendu enregistreraient deux fois la
   // même déclaration (voir CLAUDE.md, « un verrou d'exécution »). UN seul pour l'enregistrement et le retrait : ils

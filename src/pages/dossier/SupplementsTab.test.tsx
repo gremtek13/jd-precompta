@@ -375,3 +375,23 @@ describe.each([
     expect(document.activeElement).toBe(ouvrir)
   })
 })
+
+// LA FENÊTRE DES MOUVEMENTS RESTÉE OUVERTE PASSÉ MINUIT (relecture du 19/12/2026, lib/jourDeParis.ts) : la date proposée se
+// figeait au jour de l'ouverture, et un apport saisi le lendemain partait daté de la veille. Elle suit le jour de Paris, relu
+// au retour sur l'onglet, tant qu'on n'y a pas touché.
+describe('le mouvement de compte courant, la fenêtre restée ouverte passé minuit', () => {
+  afterEach(() => { vi.useRealTimers() })
+
+  it('la date proposée suit le jour, et le mouvement part daté du jour', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-31T16:00:00Z'))
+    const { bouton } = await saisirUnMouvement()
+    expect((screen.getByLabelText('Date') as HTMLInputElement).value).toBe('2026-12-31')
+    vi.setSystemTime(new Date('2027-01-01T08:00:00Z'))
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect((screen.getByLabelText('Date') as HTMLInputElement).value).toBe('2027-01-01')
+    await act(async () => { bouton.click() })
+    expect(creationsDe('mouvements_cca')[0].ligne).toMatchObject({ date: '2027-01-01', montant: 250 })
+  })
+})

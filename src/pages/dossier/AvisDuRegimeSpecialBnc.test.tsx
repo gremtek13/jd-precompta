@@ -51,3 +51,22 @@ describe('AvisDuRegimeSpecialBnc (BNC-138)', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 })
+
+// LA VUE D'ENSEMBLE RESTÉE OUVERTE LE 31 DÉCEMBRE (relecture du 19/12/2026, lib/jourDeParis.ts) : l'année jugée se lisait au
+// montage et ne changeait plus ; elle se relit au retour sur l'onglet, et l'avis se relit pour la nouvelle année.
+describe('AvisDuRegimeSpecialBnc — passé le 31 décembre', () => {
+  afterEach(() => { vi.useRealTimers() })
+
+  it('relit le régime de la nouvelle année au retour sur l’onglet', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-31T16:00:00Z'))
+    lecture.regime = { etat: 'muet' }
+    render(<AvisDuRegimeSpecialBnc dossier={DOSSIER} />)
+    await act(async () => {})
+    expect(lecture.appels.map((a) => a[1])).toEqual([2026])
+    vi.setSystemTime(new Date('2027-01-01T08:00:00Z'))
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(lecture.appels.map((a) => a[1])).toEqual([2026, 2027])
+  })
+})

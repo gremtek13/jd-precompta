@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import BalanceCard from './BalanceCard'
 import { AvecExercicesValides } from '../../test/exercicesValides'
@@ -287,6 +287,42 @@ describe('BalanceCard — en faire les à-nouveaux du dossier', () => {
     expect(screen.getByText(`6 à-nouveaux enregistrés : ils ouvrent l’exercice ${ANNEE}.`)).toBeTruthy()
     // La relecture montre l'ouverture qu'on vient d'écrire.
     expect(await screen.findByText(/Ouverture enregistrée/)).toBeTruthy()
+  })
+
+  // LA CARTE RESTÉE OUVERTE LE 31 DÉCEMBRE (relecture du 19/12/2026, lib/jourDeParis.ts) : l'exercice proposé était l'année du
+  // montage, et partait au clic. Tant que le cabinet ne l'a pas choisi, il suit l'année de Paris, relue au retour sur l'onglet.
+  it('l’exercice proposé suit l’année, la carte restée ouverte passé le 31 décembre', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2026-12-31T16:00:00Z'))
+      await monter()
+      await deposer(fichier(octetsUtf8(AVANT_CLOTURE)))
+      expect((document.querySelector('#an-exercice') as HTMLSelectElement).value).toBe('2026')
+      vi.setSystemTime(new Date('2027-01-02T09:00:00Z'))
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+      act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+      expect((document.querySelector('#an-exercice') as HTMLSelectElement).value).toBe('2027')
+      await act(async () => { screen.getByRole('button', { name: 'Enregistrer les à-nouveaux' }).click() })
+      expect(faux.appelsRpc[0]).toMatchObject({ nom: 'enregistrer_a_nouveaux', p_date: '2027-01-01' })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('un exercice choisi par le cabinet ne suit pas l’année', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2026-12-31T16:00:00Z'))
+      await monter()
+      await deposer(fichier(octetsUtf8(AVANT_CLOTURE)))
+      fireEvent.change(document.querySelector('#an-exercice')!, { target: { value: '2025' } })
+      vi.setSystemTime(new Date('2027-01-02T09:00:00Z'))
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+      act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+      expect((document.querySelector('#an-exercice') as HTMLSelectElement).value).toBe('2025')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   // La reprise ne range que la banque et deux comptes de TVA (lib/aNouveaux.ts) : un 164 ou un 108 de la balance s'ouvre

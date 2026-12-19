@@ -122,6 +122,57 @@ describe('FactureFormModal — la date proposée est le jour de Paris, celui de 
   })
 })
 
+// LE FORMULAIRE RESTÉ OUVERT PASSÉ MINUIT (relecture du 19/12/2026, lib/jourDeParis.ts) : ouvert le 31 décembre et repris le
+// 1er janvier, il proposait encore le 31 décembre, et la facture partait datée de la veille, dans la série de l'année finie. La
+// date proposée suit le jour tant qu'on n'y a pas touché ; une date saisie ne bouge plus.
+describe('FactureFormModal — le formulaire resté ouvert passé minuit', () => {
+  const proposee = () => (document.querySelector('#date-emission') as HTMLInputElement).value
+  const ouvrir = () => render(<FactureFormModal espace="client" dossierId="d1" dossierNom="Dossier fictif" dossierSiret={null}
+    dossierAdresse={null} statutTva="franchise" articleExoneration={null} numeroTvaAttribue={false} tvaSurDebits={false}
+    facture={null} reglageDesVentes={NON_BASCULE} acompte={SANS_ACOMPTE} facturesDeLaSerie={[]}
+    modelesDeNumerotation={MODELES.client} onClose={() => {}} onSaved={() => {}} />)
+  const revenirSurLOnglet = () => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+  }
+
+  it('la date proposée passe au 1er janvier au retour sur l’onglet, et la facture part datée du jour', async () => {
+    vi.setSystemTime(new Date('2026-12-31T16:00:00Z'))
+    ouvrir()
+    expect(proposee()).toBe('2026-12-31')
+    vi.setSystemTime(new Date('2027-01-01T08:00:00Z'))
+    revenirSurLOnglet()
+    expect(proposee()).toBe('2027-01-01')
+    expect(refusDeLaDate()).toEqual([])
+    fireEvent.change(document.querySelector('#tiers-nom')!, { target: { value: 'Client SARL' } })
+    fireEvent.change(document.querySelectorAll('tbody input')[0]!, { target: { value: 'Prestation' } })
+    await act(async () => { fireEvent.click(brouillon()) })
+    expect(faux.appels).toHaveLength(1)
+    expect(JSON.stringify(faux.appels[0].args)).toContain('"date_emission":"2027-01-01"')
+  })
+
+  it('une date saisie ne suit pas le jour', () => {
+    vi.setSystemTime(new Date('2026-12-31T16:00:00Z'))
+    ouvrir()
+    fireEvent.change(document.querySelector('#date-emission')!, { target: { value: '2026-12-30' } })
+    vi.setSystemTime(new Date('2027-01-01T08:00:00Z'))
+    revenirSurLOnglet()
+    expect(proposee()).toBe('2026-12-30')
+  })
+
+  it('le refus « à venir » se juge contre le jour relu, pas celui de l’ouverture', () => {
+    vi.setSystemTime(new Date('2026-12-31T16:00:00Z'))
+    ouvrir()
+    fireEvent.change(document.querySelector('#tiers-nom')!, { target: { value: 'Client SARL' } })
+    fireEvent.change(document.querySelectorAll('tbody input')[0]!, { target: { value: 'Prestation' } })
+    fireEvent.change(document.querySelector('#date-emission')!, { target: { value: '2027-01-01' } })
+    expect(refusDeLaDate()).toHaveLength(1)
+    vi.setSystemTime(new Date('2027-01-01T08:00:00Z'))
+    revenirSurLOnglet()
+    expect(refusDeLaDate()).toEqual([])
+  })
+})
+
 describe.each(['cabinet', 'client'] as const)('FactureFormModal — la date d’émission, dans l’espace « %s »', (espace) => {
   it('une date à venir : le rang 17 se dit avant le clic, la validation est retenue, le brouillon reste enregistrable', async () => {
     monter(espace, serie(espace), '2026-11-07', MODELES[espace])

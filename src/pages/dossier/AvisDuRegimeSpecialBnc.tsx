@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { anneeEtMoisEcoules } from '../../lib/format'
+import { anneeDe } from '../../lib/format'
+import { useJourDeParis } from '../../lib/jourDeParis'
 import { NOM_DE_L_AVIS_DU_REGIME_SPECIAL, phraseDuRegimeSpecial } from '../../lib/regimeSpecialBnc'
 import { lireLeRegimeSpecialDuDossier } from '../../lib/regimeSpecialBncLecture'
 import { NOM_DE_L_AVIS_DE_LA_DATE_DU_RELEVE, phraseDeLaDateDuReleve } from '../../lib/toleranceDuReleve'
@@ -16,14 +17,17 @@ type Lu = Awaited<ReturnType<typeof lireLeRegimeSpecialDuDossier>>
 export default function AvisDuRegimeSpecialBnc({ dossier, className }: { dossier: DossierDeLaHausse; className?: string }) {
   const [lu, setLu] = useState<Lu | null>(null)
   const { id, assujetti_tva: assujettiTva, mode_comptable: mode } = dossier
+  // L'année en cours, à Paris, relue au retour sur l'onglet et au passage de minuit (lib/jourDeParis.ts) : la Vue d'ensemble
+  // restée ouverte le 31 décembre juge, en janvier, le régime de la nouvelle année.
+  const anneeEnCours = anneeDe(useJourDeParis())
 
   useEffect(() => {
     let annule = false
-    // L'année en cours, à Paris, lue à la lecture : le régime jugé est le sien.
-    lireLeRegimeSpecialDuDossier({ id, assujetti_tva: assujettiTva, mode_comptable: mode }, anneeEtMoisEcoules().annee)
+    // L'année en cours, à Paris : le régime jugé est le sien.
+    lireLeRegimeSpecialDuDossier({ id, assujetti_tva: assujettiTva, mode_comptable: mode }, anneeEnCours)
       .then((lecture) => { if (!annule) setLu(lecture) })
     return () => { annule = true }
-  }, [id, assujettiTva, mode])
+  }, [id, assujettiTva, mode, anneeEnCours])
 
   if (lu === null || lu.dossierId !== id) return null
   const { regime, dateDuReleve } = lu

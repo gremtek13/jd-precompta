@@ -4,7 +4,8 @@ import { PRIX_POSITIF, PRIX_SIGNE, QUANTITE_POSITIVE, TAUX_DE_TVA, nombreAfficha
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { supabase } from '../../lib/supabase'
 import { avoirQuiPart, calculerLigne, calculerTotaux, creerAvoir, lignesSaisies, refusAvoir } from '../../lib/factures'
-import { aujourdHuiAParis, formatMoney } from '../../lib/format'
+import { formatMoney } from '../../lib/format'
+import { useDateDuJourProposee, useJourDeParis } from '../../lib/jourDeParis'
 import type { Contact, FactureEmise, FactureLigne } from '../../lib/types'
 import { messageErreur } from '../../lib/messageErreur'
 import { montantsOuRien } from '../../lib/montantsDesRefus'
@@ -117,7 +118,10 @@ type Props = QuiCree & {
 export default function FactureAvoirModal(props: Props) {
   const { dossierId, espace, factureOrigine, credite, facturesDeLaSerie, modelesDeNumerotation, reglageDesVentes, acompte, onClose, onCreated } = props
   // Le jour de PARIS, celui que la base juge (rang 17) : le jour local d'un navigateur en avance sur Paris serait « à venir ».
-  const [dateEmission, setDateEmission] = useState(aujourdHuiAParis())
+  // La date proposée SUIT le jour tant qu'on n'y a pas touché (lib/jourDeParis.ts) : une fenêtre ouverte la veille, ou le
+  // 31 décembre, ne date pas l'avoir du jour de son ouverture.
+  const [dateEmission, setDateEmission, dateEmissionSaisie] = useDateDuJourProposee()
+  const jourDeParis = useJourDeParis()
   const [motif, setMotif] = useState('')
   // La mention de la facture, sans la phrase des pénalités quand son client est un particulier (FACT-Q4 (A)) ; modifiable.
   const [mentionsLegales, setMentionsLegales] = useState(
@@ -128,7 +132,7 @@ export default function FactureAvoirModal(props: Props) {
   // voudrait dire « il n'y a rien à créditer » — voir l'effet ci-dessous.
   const [lignesIllisibles, setLignesIllisibles] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const avoirAChange = useSaisieModifiee({ dateEmission, motif, mentionsLegales, lignes }, !chargement && lignesIllisibles === null)
+  const avoirAChange = useSaisieModifiee({ dateEmission: dateEmissionSaisie, motif, mentionsLegales, lignes }, !chargement && lignesIllisibles === null)
   // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
   const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
     fermer: onClose,
@@ -327,7 +331,7 @@ export default function FactureAvoirModal(props: Props) {
   // lue en partie, le rang 18 se tait — un avoir plus récent peut manquer, et la base le dira au clic — mais le rang 17 ne
   // dépend d'aucune liste : on le dit encore. Le jour de Paris se lit ici, à chaque rendu, jamais au chargement du module.
   const refusDeLaDate = refusDeLaDateDEmission({
-    type: 'avoir', dateEmission, aujourdhui: aujourdHuiAParis(), factures: facturesDeLaSerie ?? [],
+    type: 'avoir', dateEmission, aujourdhui: jourDeParis, factures: facturesDeLaSerie ?? [],
     // Le dossier du cabinet (LM2) numérote dans la série du dossier, même quand le cabinet valide (`serieDeQuiValide`).
     espace: serieDeQuiValide(espace, props.espace === 'cabinet' ? props.mandataire : null), modeles: modelesDeNumerotation,
   // LA CHRONOLOGIE DU DOSSIER (FACT2-Q4), après eux comme dans la base : au client, l'auteur ; muette sur une liste non lue
@@ -346,7 +350,7 @@ export default function FactureAvoirModal(props: Props) {
   const retenueDite = repriseDite?.texte ?? retenue
   const motifDeLaRetenue = repriseDite !== null ? repriseDite.motif : jugementMentions?.motifDeLaRetenue ?? null
   // Ce que la fenêtre dit d'une facture reprise avant le clic : un document de l'application, sa série, ce qu'il fige.
-  const anneeDeLAvoir = /^\d{4}-/.test(dateEmission) ? Number(dateEmission.slice(0, 4)) : Number(aujourdHuiAParis().slice(0, 4))
+  const anneeDeLAvoir = /^\d{4}-/.test(dateEmission) ? Number(dateEmission.slice(0, 4)) : Number(jourDeParis.slice(0, 4))
   const avisReprise = avisDeLAvoirDUneReprise(
     factureOrigine, espace, serieDeLaValidation(serieDeQuiValide(espace, props.espace === 'cabinet' ? props.mandataire : null), 'avoir', anneeDeLAvoir, modelesDeNumerotation), anneeDeLAvoir, lectureReprise,
   )

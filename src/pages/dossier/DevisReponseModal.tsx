@@ -29,10 +29,14 @@ type Props = {
 export default function DevisReponseModal(props: Props) {
   const { espace, dossierId, devis, aujourdHui, occupe, erreur } = props
   const dire = (texte: string) => pourLEspace(espace, texte)
-  const [saisie, setSaisie] = useState<SaisieReponseDevis>({ reponse: '', dateReponse: aujourdHui })
+  // La date de la réponse SUIT le jour que la vue lui donne (`useJourDeParis`, lib/jourDeParis.ts) tant qu'on n'y a pas touché :
+  // une fenêtre ouverte la veille ne date pas la réponse du jour de son ouverture. Nulle = pas touchée.
+  const [saisieLue, setSaisie] = useState<{ reponse: SaisieReponseDevis['reponse']; dateReponse: string | null }>(
+    { reponse: '', dateReponse: null })
+  const saisie: SaisieReponseDevis = { reponse: saisieLue.reponse, dateReponse: saisieLue.dateReponse ?? aujourdHui }
   const refus = refusDeLaReponse(dossierId, devis, saisie, aujourdHui)
   const avis = avisHorsValidite(devis, saisie)
-  const reponseAChange = useSaisieModifiee(saisie, true)
+  const reponseAChange = useSaisieModifiee(saisieLue, true)
   // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
   const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
     fermer: props.onClose,

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { aujourdHuiAParis } from '../../lib/format'
+import { useJourDeParis } from '../../lib/jourDeParis'
 import { messageErreur } from '../../lib/messageErreur'
 import {
   HAUSSE_DU_CHIFFRE_D_AFFAIRES_PREVUE, LIBELLE_MARQUER_VUE, MARQUE_NON_ENREGISTREE, NOM_DE_L_ALERTE, SOURCE_DU_CHIFFRE, ceQueDitLaVue,
@@ -29,16 +30,19 @@ export default function AlerteHausseDuChiffreDAffaires({ dossier, className }: {
   const dossierAffiche = useRef(dossier.id)
   const titre = useId()
   const { id, assujetti_tva: assujettiTva, mode_comptable: mode } = dossier
+  // Le jour de Paris, relu au retour sur l'onglet et au passage de minuit (lib/jourDeParis.ts) : la Vue d'ensemble restée
+  // ouverte d'un trimestre à l'autre relit l'alerte sur le trimestre qui vient de se clore.
+  const jourDeParis = useJourDeParis()
 
   useEffect(() => {
     if (!HAUSSE_DU_CHIFFRE_D_AFFAIRES_PREVUE) return
     dossierAffiche.current = id
     let annule = false
     // Le jour de Paris, lu à la lecture : le dernier trimestre clos en dépend.
-    lireLaHausseDuDossier({ id, assujetti_tva: assujettiTva, mode_comptable: mode }, aujourdHuiAParis())
+    lireLaHausseDuDossier({ id, assujetti_tva: assujettiTva, mode_comptable: mode }, jourDeParis)
       .then((lecture) => { if (!annule) setLu(lecture) })
     return () => { annule = true }
-  }, [id, assujettiTva, mode])
+  }, [id, assujettiTva, mode, jourDeParis])
 
   if (!HAUSSE_DU_CHIFFRE_D_AFFAIRES_PREVUE) return null
 

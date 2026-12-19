@@ -3,7 +3,8 @@ import ChampNombre from '../../components/ChampNombre'
 import { MONTANT_POSITIF, TAUX_AU_CENTIEME, nombreEnSaisie, nombreSaisi, refusDesSaisies } from '../../lib/saisieDecimale'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabase'
-import { aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
+import { formatDate, formatMoney } from '../../lib/format'
+import { useDateDuJourProposee } from '../../lib/jourDeParis'
 import { finDePhrase, messageErreur } from '../../lib/messageErreur'
 import {
   LABEL_STATUT_SUPPLEMENT, LABEL_TYPE_SUPPLEMENT, type Supplement, type TypeSupplement,
@@ -295,7 +296,9 @@ function SupplementFormModal({ dossierId, supplement, onClose, onSaved }: {
   const [type, setType] = useState<TypeSupplement>(supplement?.type ?? 'creation_societe')
   const [libelle, setLibelle] = useState(supplement?.libelle ?? '')
   const [montantHt, setMontantHt] = useState(supplement?.montant_ht != null ? nombreEnSaisie(supplement.montant_ht) : '')
-  const [dateDemande, setDateDemande] = useState(supplement?.date_demande ?? aujourdHuiAParis())
+  // La date proposée SUIT le jour tant qu'on n'y a pas touché (lib/jourDeParis.ts) : une fenêtre ouverte la veille ne date pas la
+  // demande du jour de son ouverture.
+  const [dateDemande, setDateDemande, dateDemandeSaisie] = useDateDuJourProposee(supplement?.date_demande)
   const [notes, setNotes] = useState(supplement?.notes ?? '')
   const [saving, setSaving] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
@@ -304,7 +307,7 @@ function SupplementFormModal({ dossierId, supplement, onClose, onSaved }: {
   // deux prestations à facturer pour une. Posé avant le `try` (dedans, le `return` du deuxième envoi relâcherait celui du
   // premier par le `finally`) ; relâché sans attendre la relecture : la fenêtre se referme sur un succès.
   const enregistrementSupplementEnCours = useRef(false)
-  const prestationAChange = useSaisieModifiee({ type, libelle, montantHt, dateDemande, texteLibre: notes }, true)
+  const prestationAChange = useSaisieModifiee({ type, libelle, montantHt, dateDemande: dateDemandeSaisie, texteLibre: notes }, true)
   // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
   const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
     fermer: onClose,
@@ -540,7 +543,9 @@ function CompteFormModal({ dossierId, compte, onClose, onSaved }: {
 function MouvementsModal({ compte, mouvements, motifLecture, onClose, onChanged }: {
   compte: CompteCourantAssocie; mouvements: MouvementCca[]; motifLecture: string | null; onClose: () => void; onChanged: () => Promise<void>
 }) {
-  const [date, setDate] = useState(aujourdHuiAParis())
+  // La date proposée SUIT le jour tant qu'on n'y a pas touché (lib/jourDeParis.ts) : la fenêtre reste ouverte d'un mouvement à
+  // l'autre, et une fenêtre ouverte la veille datait le mouvement de la veille.
+  const [date, setDate, dateSaisie] = useDateDuJourProposee()
   const [type, setType] = useState<TypeMouvementCca>('apport')
   const [montant, setMontant] = useState('')
   const [libelle, setLibelle] = useState('')
@@ -552,7 +557,7 @@ function MouvementsModal({ compte, mouvements, motifLecture, onClose, onChanged 
   // nouvel envoi partirait pendant qu'elle montre encore la liste et le solde d'avant. La suppression d'un mouvement le
   // partage (voir `supprimer`).
   const ajoutEnCours = useRef(false)
-  const mouvementAChange = useSaisieModifiee({ date, type, montant, libelle }, true)
+  const mouvementAChange = useSaisieModifiee({ date: dateSaisie, type, montant, libelle }, true)
   // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
   const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
     fermer: onClose,
