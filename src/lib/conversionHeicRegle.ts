@@ -30,7 +30,9 @@ export function photoAConvertir(nom: string, debut: Uint8Array): boolean {
 // Le plus grand côté : 4 096 pixels. Une photo de 12 Mpx d'iPhone (4 032 × 3 024) passe entière ; une de 24 ou de 48 Mpx
 // (5 712 × 4 284, 8 064 × 6 048) est réduite, ce qui suffit largement à lire un ticket ou une facture. La même borne tient le
 // canevas sous la limite de Safari sur iOS (16 777 216 pixels par canevas : 4 096 × 4 096), au-delà de laquelle il rend une
-// image vide sans lever.
+// image vide sans lever. Pour la lecture : Textract ne détecte pas un texte de moins de 15 pixels de haut (un corps de 8 points
+// à 150 ppp, https://docs.aws.amazon.com/textract/latest/dg/limits-document.html) ; une page A4 photographiée en entier sur
+// 4 096 pixels l'est à environ 350 ppp, plus du double de ce qu'il faut.
 export const COTE_MAX = 4096
 export const AIRE_MAX = 16_777_216
 
@@ -60,11 +62,19 @@ export function poidsAdmisPourLaConversion(taille: number): boolean {
 // la pleine taille (le tas WebAssembly, l'`ImageData`, le canevas), quatre octets par pixel. Sur un appareil tactile — un
 // téléphone Android, dont Chrome ne décode pas le HEIC, ou un iPhone d'avant iOS 17 —, au-delà de `AIRE_MAX` (16 777 216
 // pixels, la limite du canevas de Safari sur iOS, qui rend sinon une image vide), on ne décode pas : trois copies d'une photo de
-// 48 Mpx pèsent près de 600 Mo. Une photo de 12 Mpx (4 032 × 3 024) passe ; le refus d'hier se dit pour une plus grande, avec
-// son remède (« Le plus compatible » enregistre en JPEG). Sur un poste de travail, pas de borne de plus que le poids.
+// 48 Mpx pèsent près de 600 Mo. Une photo de 12 Mpx (4 032 × 3 024) passe ; une plus grande se refuse avec SA phrase (trop
+// grande pour être convertie sur cet appareil, lib/pieceADeposer.ts, `CONVERSION_TROP_GRANDE`), jamais « format non pris en
+// charge ». Sur un poste de travail, pas de borne de plus que le poids. LA VOIE NATIVE N'A PAS CETTE BORNE : le navigateur
+// décode hors de tout canevas, et le seul canevas qu'elle crée est celui de l'encodage, déjà borné (`dimensionsBornees`) ; une
+// photo de 24 ou de 48 Mpx que Safari décode (iOS 17 et après) se convertit donc sur l'iPhone, réduite à 4 096 × 3 072.
+/** Des dimensions entières et positives (une image dont le conteneur dit la taille). */
+export function dimensionsLisibles(largeur: number, hauteur: number): boolean {
+  return Number.isInteger(largeur) && Number.isInteger(hauteur) && largeur > 0 && hauteur > 0
+}
+
 /** Les dimensions annoncées par le conteneur se décodent-elles par libheif sur cet appareil ? */
 export function pixelsAdmisParLibheif(largeur: number, hauteur: number, tactile: boolean): boolean {
-  if (!Number.isInteger(largeur) || !Number.isInteger(hauteur) || largeur <= 0 || hauteur <= 0) return false
+  if (!dimensionsLisibles(largeur, hauteur)) return false
   return !tactile || largeur * hauteur <= AIRE_MAX
 }
 

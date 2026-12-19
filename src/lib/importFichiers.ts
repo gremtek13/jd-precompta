@@ -107,7 +107,9 @@ export async function importerFichierDossier(params: ParametresDeLImport): Promi
   const { fichier, convertie, refus } = await fichierADeposer(params.file)
   // Le décodeur des photos HEIC qui n'a pas pu se charger (la connexion coupée) : dit comme tel, et rejouable — un nouvel essai
   // retente la conversion (lib/pieceADeposer.ts).
-  if (refus) return { statut: 'erreur', message: `Non importé : ${refus.message}` }
+  // Une photo trop grande pour être convertie sur cet appareil (`photoHeic`) : définitif, comme le refus du format — un nouvel
+  // essai sur le même appareil dirait le même.
+  if (refus) return { statut: 'erreur', message: `Non importé : ${refus.message}`, ...(refus.photoHeic ? { definitif: true as const } : {}) }
   if (convertie === null) return importerLeFichier({ ...params, file: fichier })
   const empreinteDeLOriginal = await hashFichier(convertie.original).catch(() => null)
   if (empreinteDeLOriginal !== null && params.hashsConnus.has(empreinteDeLOriginal)) {

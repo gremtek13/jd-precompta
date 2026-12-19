@@ -50,6 +50,18 @@ export const CONVERSION_NON_CHARGEE = 'la conversion des photos HEIC n’a pas p
   + 'peut-être coupée, ou l’application a été mise à jour) : la photo n’est pas en cause, elle se choisit de nouveau une fois la '
   + 'connexion revenue, après avoir rechargé la page si le refus se répète'
 
+/**
+ * Le refus d'une photo HEIC trop grande pour être convertie SUR CET APPAREIL (code `dimensions`) : un téléphone ou une tablette
+ * dont le navigateur ne décode pas le HEIC lui-même (Android, un iPhone d'avant iOS 17), au-delà de 16 777 216 pixels
+ * (lib/conversionHeicRegle.ts, `pixelsAdmisParLibheif`). Sans s'adresser à personne, le cabinet le lisant comme le client ; le
+ * remède : la photo en JPEG (le réglage « Le plus compatible » de l'iPhone, sans chemin de menu que l'on ne peut vérifier ici),
+ * ou déposée depuis un ordinateur, qui la convertit (aucune borne de dimensions hors d'un appareil tactile). L'espace client y
+ * ajoute son bouton « Prendre une photo » (lib/depot.ts), comme au refus du format.
+ */
+export const CONVERSION_TROP_GRANDE = 'photo HEIC trop grande pour être convertie en JPEG sur cet appareil (plus de 16,7 millions '
+  + 'de pixels) : la photo est à enregistrer en JPEG avant d’être déposée (sur un iPhone, l’appareil photo réglé sur « Le plus '
+  + 'compatible »), ou à déposer depuis un ordinateur, qui la convertit'
+
 const conversions = new WeakMap<File, Promise<FichierADeposer>>()
 
 /**
@@ -62,8 +74,9 @@ export function fichierADeposer(fichier: File): Promise<FichierADeposer> {
   if (deja !== undefined) return deja
   const issue = convertirSiHeic(fichier)
   conversions.set(fichier, issue)
-  // Un décodeur qui ne s'est pas chargé ne décide rien pour ce fichier : l'essai suivant le reconvertit.
-  void issue.then((r) => { if (r.refus !== null && conversions.get(fichier) === issue) conversions.delete(fichier) })
+  // Un décodeur qui ne s'est pas chargé ne décide rien pour ce fichier : l'essai suivant le reconvertit. Une photo trop grande
+  // pour cet appareil (`photoHeic`), elle, le reste : son refus se garde.
+  void issue.then((r) => { if (r.refus !== null && r.refus.photoHeic !== true && conversions.get(fichier) === issue) conversions.delete(fichier) })
   return issue
 }
 
@@ -92,9 +105,13 @@ async function convertirSiHeic(fichier: File): Promise<FichierADeposer> {
   } catch (e) {
     // Le code seul, jamais le nom de la photo : le refus d'hier suit, et se dit — sauf un décodeur non chargé, dit comme tel.
     const code = typeof e === 'object' && e !== null && 'code' in e ? String((e as { code: unknown }).code) : 'inconnu'
-    console.warn(`[conversionHeic] photo HEIC non convertie (${code}) : ${code === 'chargement' ? 'le décodeur ne s’est pas chargé' : 'le refus du format suit'}`)
-    if (code !== 'chargement') return tel
-    return { fichier, convertie: null, refus: { raison: 'illisible', taille: fichier.size, message: CONVERSION_NON_CHARGEE } }
+    console.warn(`[conversionHeic] photo HEIC non convertie (${code}) : ${
+      code === 'chargement' ? 'le décodeur ne s’est pas chargé' : code === 'dimensions' ? 'trop grande pour cet appareil' : 'le refus du format suit'}`)
+    if (code === 'chargement') return { fichier, convertie: null, refus: { raison: 'illisible', taille: fichier.size, message: CONVERSION_NON_CHARGEE } }
+    // Trop grande pour cet appareil : sa phrase à elle, jamais « format non pris en charge » ; la photo HEIC reste en cause
+    // (`photoHeic`, le remède du client s'y ajoute), et le refus se garde pour ce fichier — un nouvel essai, ici, dirait le même.
+    if (code === 'dimensions') return { fichier, convertie: null, refus: { raison: 'format', taille: fichier.size, photoHeic: true, message: CONVERSION_TROP_GRANDE } }
+    return tel
   }
 }
 

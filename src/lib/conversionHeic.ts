@@ -20,15 +20,23 @@
 // après essai jusqu'à passer sous les 10 Mio de la lecture ; le fond est peint en blanc (un HEIC à canal alpha rendrait du noir
 // en JPEG) ; le rendu se vérifie à sa signature (FF D8 FF) — un navigateur qui ne sait pas encoder le JPEG rendrait un PNG.
 //
+// LES GRANDES PHOTOS (24 Mpx, 5 712 × 4 284, le réglage par défaut des iPhone récents ; 48 Mpx, 8 064 × 6 048). Le canevas
+// d'ENCODAGE, le seul que la voie native crée, est toujours ramené sous `COTE_MAX` et `AIRE_MAX` (`dimensionsBornees`, 4 096 ×
+// 3 072 pour l'une comme pour l'autre) : l'image décodée par le navigateur — un `ImageBitmap` ou un <img>, qui ne sont pas des
+// canevas — y est dessinée réduite (`drawImage` à la taille de l'essai). AUCUNE borne de dimensions ne s'applique donc à la voie
+// native, sur un téléphone comme sur un ordinateur (conversionHeic.test.ts, « les outils du navigateur »). Seule la voie libheif
+// en porte une, sur un appareil tactile : elle pose la photo à sa pleine taille sur un canevas (voir `decoderParLibheif`).
+//
 // Rien ici ne décide QUELLE photo se convertit (lib/conversionHeicRegle.ts) ni ne dépose (lib/pieceADeposer.ts). Les outils
 // du navigateur sont un paramètre : jsdom n'a ni canevas ni `createImageBitmap`, les tests injectent les leurs.
 //
-// Ce qui n'est pas éprouvé ici : Safari réel sur iPhone (le décodeur natif) ; il l'est sous Chromium, par libheif.
+// Ce qui n'est pas éprouvé ici : Safari réel sur iPhone (le décodeur natif) ; il l'est sous Chromium, par libheif, et par un
+// décodeur natif injecté (une grande photo lue par `createImageBitmap`, réduite au canevas d'encodage).
 
 import adresseDeLibheif from 'libheif-js/libheif-wasm/libheif-bundle.mjs?url'
 import { TAILLE_MAX_PIECE } from './bornesStockage'
 import {
-  encoreUnEssai, essaisDEncodage, pixelsAdmisParLibheif, poidsAdmisPourLaConversion, renduGarde, type EssaiDEncodage,
+  dimensionsLisibles, encoreUnEssai, essaisDEncodage, pixelsAdmisParLibheif, poidsAdmisPourLaConversion, renduGarde, type EssaiDEncodage,
 } from './conversionHeicRegle'
 import { estUnMorceauPerime } from './morceauPerime'
 
@@ -49,7 +57,9 @@ export interface OutilsDeConversion {
 /**
  * Pourquoi une conversion a échoué : un code, jamais une valeur de la photo. `chargement` : le décodeur (libheif, un fichier
  * chargé à la demande) n'a pas pu se charger — la connexion coupée, ou l'application republiée depuis l'ouverture de la page
- * (`estUnMorceauPerime`) ; la photo n'est pas en cause, et un nouvel essai peut réussir (lib/pieceADeposer.ts).
+ * (`estUnMorceauPerime`) ; la photo n'est pas en cause, et un nouvel essai peut réussir (lib/pieceADeposer.ts). `dimensions` :
+ * une photo trop grande pour que libheif la décode SUR CET APPAREIL (tactile, au-delà de `AIRE_MAX`) ; jamais rendu par la voie
+ * native, ni pour des dimensions illisibles (`decodage`).
  */
 export class ConversionImpossible extends Error {
   readonly code: 'decodage' | 'dimensions' | 'encodage' | 'trop_lourde' | 'chargement'
@@ -77,8 +87,9 @@ export async function convertirEnJpeg(fichier: Blob, outils: OutilsDeConversion 
     }
   }
   try {
+    // Des dimensions qui ne sont pas des entiers positifs : une image mal décodée, jamais « trop grande ».
     const essais = essaisDEncodage(image.largeur, image.hauteur)
-    if (essais.length === 0) throw new ConversionImpossible('dimensions')
+    if (essais.length === 0) throw new ConversionImpossible('decodage')
     const rendus: Blob[] = []
     for (const essai of essais) {
       let rendu: Blob
@@ -197,9 +208,12 @@ async function decoderParLibheif(fichier: Blob): Promise<ImageDecodee> {
     const image = images.find((i) => i.is_primary()) ?? images[0]
     if (image === undefined) throw new Error('aucune image')
     // Les dimensions que le conteneur annonce, lues sans décoder un pixel : sur un appareil tactile, une trop grande photo ne se
-    // décode pas (trois copies RGBA de sa pleine taille ; lib/conversionHeicRegle.ts, `pixelsAdmisParLibheif`).
+    // décode pas (trois copies RGBA de sa pleine taille ; lib/conversionHeicRegle.ts, `pixelsAdmisParLibheif`). libheif-js
+    // n'offre aucun décodage réduit : `HeifImage.display` rend la pleine taille, et `_heif_image_scale_image`, exporté nu, ne
+    // réduit qu'une image déjà décodée en entier dans le tas WebAssembly, par des pointeurs que l'interface JavaScript ne donne pas.
     const largeur = image.get_width()
     const hauteur = image.get_height()
+    if (!dimensionsLisibles(largeur, hauteur)) throw new Error('dimensions illisibles')
     if (!pixelsAdmisParLibheif(largeur, hauteur, appareilTactile())) throw new ConversionImpossible('dimensions')
     const toile = document.createElement('canvas')
     toile.width = largeur

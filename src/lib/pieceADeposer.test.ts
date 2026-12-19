@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Le drapeau joué dans ses deux états par un accesseur, et la conversion du navigateur simulée (jsdom n'a pas de canevas).
-const etat = { prevue: false, appels: 0, echoue: false, nonChargee: 0 }
+const etat = { prevue: false, appels: 0, echoue: false, nonChargee: 0, tropGrande: false }
 vi.mock('./conversionHeicRegle', async (importOriginal) => {
   const reel = await importOriginal<typeof import('./conversionHeicRegle')>()
   return { ...reel, get CONVERSION_HEIC_PREVUE() { return etat.prevue } }
@@ -14,6 +14,7 @@ vi.mock('./conversionHeic', async (importOriginal) => {
       etat.appels += 1
       await Promise.resolve()
       if (etat.echoue) throw new reel.ConversionImpossible('decodage')
+      if (etat.tropGrande) throw new reel.ConversionImpossible('dimensions')
       // Le décodeur qui ne se charge pas, pour les `nonChargee` premiers appels.
       if (etat.nonChargee > 0) {
         etat.nonChargee -= 1
@@ -24,7 +25,7 @@ vi.mock('./conversionHeic', async (importOriginal) => {
   }
 })
 
-const { CONVERSION_NON_CHARGEE, fichierADeposer, refusDUnePieceADeposer, seraConvertie } = await import('./pieceADeposer')
+const { CONVERSION_NON_CHARGEE, CONVERSION_TROP_GRANDE, fichierADeposer, refusDUnePieceADeposer, seraConvertie } = await import('./pieceADeposer')
 
 const HEIC = [0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63, 0, 0, 0, 0]
 const heic = (nom = 'IMG_0042.HEIC') => new File([new Uint8Array(HEIC)], nom, { type: nom.endsWith('.jpg') ? 'image/jpeg' : 'image/heic', lastModified: 1_700_000_000_000 })
@@ -35,6 +36,7 @@ beforeEach(() => {
   etat.appels = 0
   etat.echoue = false
   etat.nonChargee = 0
+  etat.tropGrande = false
 })
 
 describe('drapeau baissé : le dépôt d’hier, à l’octet', () => {
@@ -132,5 +134,26 @@ describe('drapeau levé', () => {
   it('le refus au choix d’un décodeur non chargé est le sien', async () => {
     etat.nonChargee = 1
     expect(await refusDUnePieceADeposer(heic())).toMatchObject({ raison: 'illisible', message: CONVERSION_NON_CHARGEE })
+  })
+
+  // Une photo que libheif ne décode pas sur un appareil tactile (au-delà de 16 777 216 pixels) : sa phrase à elle, jamais le
+  // « format non pris en charge » d'hier ; la photo HEIC en cause (le remède du client s'y ajoute) ; gardé pour ce fichier.
+  it('une photo trop grande pour cet appareil : sa phrase, la photo HEIC en cause, rien converti, une seule tentative', async () => {
+    etat.tropGrande = true
+    const photo = heic()
+    const issue = await fichierADeposer(photo)
+    expect(issue.fichier).toBe(photo)
+    expect(issue.convertie).toBeNull()
+    expect(issue.refus).toEqual({ raison: 'format', taille: photo.size, photoHeic: true, message: CONVERSION_TROP_GRANDE })
+    expect(await refusDUnePieceADeposer(photo)).toEqual(issue.refus)
+    expect(etat.appels).toBe(1)
+  })
+
+  it('la phrase de la photo trop grande : ni « non pris en charge », le remède en JPEG ou par un ordinateur, sans s’adresser à personne', () => {
+    expect(CONVERSION_TROP_GRANDE).not.toMatch(/non pris en charge/)
+    expect(CONVERSION_TROP_GRANDE).toMatch(/^photo HEIC trop grande pour être convertie en JPEG sur cet appareil \(plus de 16,7 millions de pixels\) : /)
+    expect(CONVERSION_TROP_GRANDE).toMatch(/« Le plus compatible »/)
+    expect(CONVERSION_TROP_GRANDE).toMatch(/depuis un ordinateur, qui la convertit$/)
+    expect(CONVERSION_TROP_GRANDE).not.toMatch(/\b(tu|te|ton|ta|tes|toi|vous|votre|vos)\b/i)
   })
 })

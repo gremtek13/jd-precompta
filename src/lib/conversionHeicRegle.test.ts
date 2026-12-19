@@ -140,5 +140,11 @@ describe('les bornes de la conversion', () => {
     expect(pixelsAdmisParLibheif(8064, 6048, false)).toBe(true)
     expect(pixelsAdmisParLibheif(0, 3024, false)).toBe(false)
     expect(pixelsAdmisParLibheif(4032.5, 3024, false)).toBe(false)
+    // Les photos par défaut des iPhone récents (24 Mpx) et leur plus grand format (48 Mpx) : au-delà sur un téléphone, par libheif
+    // seulement ; la voie native ne consulte pas cette borne (conversionHeic.test.ts).
+    expect(pixelsAdmisParLibheif(5712, 4284, true)).toBe(false)
+    expect(pixelsAdmisParLibheif(5712, 4284, false)).toBe(true)
+    // « plus de 16,7 millions de pixels », dans la phrase du refus (lib/pieceADeposer.ts) : la borne arrondie au dixième.
+    expect(Math.floor(AIRE_MAX / 100_000) / 10).toBe(16.7)
   })
 })
