@@ -38,6 +38,7 @@ import { appliquerLeModeleAuDossier, lireLeModeleDuCabinet } from '../lib/modele
 import { messageErreur } from '../lib/messageErreur'
 import { estUneCoupureDuReseau } from '../lib/coupureDuReseau'
 import { useDerniereLecture } from '../lib/derniereLecture'
+import { exercicesAReclamer } from '../lib/resteAEnvoyer'
 import {
   anneeDesCotisationsReclamees, badgeDesRelevesPrecedents, relevesPrecedentsManquants, type RelevesPrecedents,
 } from '../lib/exercicePrecedentDuTableauDeBord'
@@ -52,7 +53,10 @@ interface DossierRow extends Dossier {
   // comble pas un mars absent (la relecture adverse du 12/12/2026).
   moisCouverts: ReadonlySet<number>
   moisPresents: number
+  // Les mois de l'année qui attendent un relevé : les mois écoulés, aucun pour une tenue qui commence plus tard (CABNEUF-Q5,
+  // `exercicesAReclamer`, la règle de la Vue d'ensemble), alors dite par `tenueDes`.
   moisEcoules: number
+  tenueDes: number | null
   cotisationsOk: boolean
   // L'année dont les cotisations se réclament : l'exercice précédent tant qu'il se réclame, sinon l'année en cours
   // (COTIS-1ERJANV-Q1 (B), `anneeDesCotisationsReclamees`) — après son premier mois seulement : nulle en janvier, rien n'est
@@ -315,13 +319,17 @@ export default function DossiersList() {
       const anneeDesCotisations = anneeDesCotisationsReclamees(
         annee, moisEcoules, cloturees.get(d.id) ?? [], validees.get(d.id) ?? [], PREMIERE_ANNEE_TENUE_PREVUE ? premiereAnneeTenueDe(d) : null,
       )
-      const moisCouverts = new Set([...(moisParDossier.get(d.id) ?? [])].filter((m) => m >= 1 && m <= moisEcoules))
+      const exercices = exercicesAReclamer(annee, moisEcoules, [], PREMIERE_ANNEE_TENUE_PREVUE ? premiereAnneeTenueDe(d) : null)
+      const courant = exercices[exercices.length - 1]
+      const moisAttendus = courant.moisAttendus.length
+      const moisCouverts = new Set([...(moisParDossier.get(d.id) ?? [])].filter((m) => m >= 1 && m <= moisAttendus))
       return {
         ...d,
         nbAValider: aValider.get(d.id) ?? 0,
         moisCouverts,
         moisPresents: moisCouverts.size,
-        moisEcoules,
+        moisEcoules: moisAttendus,
+        tenueDes: courant.tenueDes ?? null,
         cotisationsOk: anneeDesCotisations === null || (anneesDesCotisations.get(d.id)?.has(anneeDesCotisations) ?? false),
         anneeDesCotisations,
         // NEUF3-Q3 (A) : la première année que le cabinet tient pour CE dossier — l'exercice précédent qui lui est antérieur ne se réclame
@@ -691,6 +699,8 @@ export default function DossiersList() {
                               par zéro à afficher, juste rien à attendre encore. */}
                           {!lu.releves ? (
                             <span className="badge badge-neutral">non lus</span>
+                          ) : d.tenueDes !== null ? (
+                            <span className="muted" style={{ fontSize: '0.8rem' }}>Tenue à partir de {d.tenueDes}</span>
                           ) : d.moisEcoules === 0 ? (
                             <span className="muted" style={{ fontSize: '0.8rem' }}>Aucun mois écoulé</span>
                           ) : (

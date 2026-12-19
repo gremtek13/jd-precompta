@@ -54,4 +54,8 @@ describe('l’année dont les cotisations se réclament', () => {
     expect(anneeDesCotisationsReclamees(2027, 0, [], [], 2027)).toBeNull()
     expect(anneeDesCotisationsReclamees(2027, 1, [], [], 2027)).toBe(2027)
   })
+  it('CABNEUF-Q5 : une tenue qui commence plus tard ne réclame rien, en décembre comme en janvier', () => {
+    expect(anneeDesCotisationsReclamees(2026, 11, [], [], 2027)).toBeNull()
+    expect(relevesPrecedentsManquants(2026, new Set(), [], [], 2027)).toBeNull()
+  })
 })

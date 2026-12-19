@@ -144,3 +144,18 @@ describe('ClientUpload — la première année tenue du dossier affiché', () =>
     expect(faux.colonnesDuDossier).not.toContain('premiere_annee_tenue')
   })
 })
+
+// CABNEUF-Q5 : tenu depuis 2027, le 19/12/2026, « Mes pièces » ne réclame rien de 2026 — ni relevé, ni appel, ni pièce.
+describe('ClientUpload — une tenue qui commence l’an prochain (CABNEUF-Q5)', () => {
+  it('le 19 décembre 2026, tenu depuis 2027 : rien à envoyer avant janvier 2027', async () => {
+    vi.setSystemTime(new Date('2026-12-19T10:00:00Z'))
+    poser({ data: { premiere_annee_tenue: 2027 } })
+    await monter()
+    expect(screen.getByText('Relevés bancaires 2026')).toBeTruthy()
+    expect(screen.getByText('Rien à envoyer avant janvier 2027')).toBeTruthy()
+    expect(screen.queryByText('Relevés bancaires 2025')).toBeNull()
+    expect(screen.queryByText('Appels de cotisation 2026')).toBeNull()
+    expect(screen.queryByText('Factures et documents 2026')).toBeNull()
+    expect(screen.queryByText(/Mois manquants/)).toBeNull()
+  })
+})

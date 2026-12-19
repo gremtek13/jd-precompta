@@ -745,8 +745,9 @@ export default function ClientUpload() {
               className="pastille"
               style={{
                 width: 14, height: 14, borderRadius: '50%', flexShrink: 0,
-                // Une liste lue en partie : ni reçu ni manquant, une pastille neutre (PRAT-Q2 (A)).
-                background: !item.lu ? 'var(--color-border)' : item.ok ? 'var(--color-primary)' : 'var(--color-danger)',
+                // Une liste lue en partie : ni reçu ni manquant, une pastille neutre (PRAT-Q2 (A)) ; rien d'attendu encore (janvier, une
+                // tenue qui commence plus tard, CABNEUF-Q5), de même.
+                background: item.pasEncoreAttendu || !item.lu ? 'var(--color-border)' : item.ok ? 'var(--color-primary)' : 'var(--color-danger)',
               }}
             />
             <div className="checklist-item-body">

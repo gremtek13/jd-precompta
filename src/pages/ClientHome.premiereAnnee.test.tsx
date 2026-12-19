@@ -139,3 +139,22 @@ describe('ClientHome — la première année tenue du dossier affiché', () => {
     expect(await screen.findByText('Relevés bancaires 2025')).toBeTruthy()
   })
 })
+
+// CABNEUF-Q5 : un dossier créé le 19/12/2026 pour une tenue qui commence en 2027 — rien n'est réclamé avant, l'exercice en cours
+// compris : ni relevé, ni appel, ni pièce de 2026, aucun anneau, et jamais « tous reçus » d'une année que le cabinet ne tient pas.
+describe('ClientHome — une tenue qui commence l’an prochain (CABNEUF-Q5)', () => {
+  it('le 19 décembre 2026, tenu depuis 2027 : rien à envoyer avant janvier 2027', async () => {
+    vi.setSystemTime(new Date('2026-12-19T10:00:00Z'))
+    poser({ premiere_annee_tenue: 2027 })
+    monter()
+    expect(await screen.findByText('Relevés bancaires 2026')).toBeTruthy()
+    expect(screen.getAllByText('Rien à envoyer avant janvier 2027')).toHaveLength(2)
+    expect(screen.queryByText('Relevés bancaires 2025')).toBeNull()
+    expect(screen.queryByText('Appels de cotisation 2026')).toBeNull()
+    expect(screen.queryByText('Factures et documents 2026')).toBeNull()
+    expect(screen.queryAllByRole('img', { name: /sur .* à jour/ })).toHaveLength(0)
+    expect(screen.queryByText('tous reçus')).toBeNull()
+    expect(screen.queryByText('aucun appel reçu')).toBeNull()
+    expect(screen.getAllByText('rien à envoyer encore')).toHaveLength(2)
+  })
+})

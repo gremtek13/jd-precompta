@@ -19,9 +19,13 @@ describe('phraseDeLaPremiereAnnee', () => {
     expect(phraseDeLaPremiereAnnee(2026, '2026-02-10')).toContain('1 mois à ce jour')
     expect(phraseDeLaPremiereAnnee(2026, '2026-01-10')).toContain('Aucun mois de 2026 n’est encore fini')
   })
-  it('l’année suivante : l’exercice en cours se réclame quand même, dit', () => {
-    expect(phraseDeLaPremiereAnnee(2027, '2026-12-19')).toContain('l’exercice en cours, 2026, l’est quand même : 11 mois finis à ce jour')
-    expect(phraseDeLaPremiereAnnee(2027, '2026-02-19')).toContain('1 mois fini à ce jour')
+  // CABNEUF-Q5 : rien n'est réclamé avant la première année tenue, l'exercice en cours compris.
+  it('l’année suivante : rien n’est réclamé avant janvier de cette année, l’exercice en cours compris', () => {
+    expect(phraseDeLaPremiereAnnee(2027, '2026-12-19')).toBe(
+      'Rien ne sera réclamé avant janvier 2027 : ni les relevés, ni les appels de cotisation, ni les pièces de 2026.',
+    )
+    expect(phraseDeLaPremiereAnnee(2027, '2026-02-19')).not.toMatch(/quand même|mois fini/)
+    expect(phraseDeLaPremiereAnnee(2028, '2026-12-19')).toContain('Rien ne sera réclamé avant janvier 2028')
   })
   it('une année passée : l’exercice précédent entier et les mois finis de l’année', () => {
     expect(phraseDeLaPremiereAnnee(2025, '2026-12-19')).toContain('les 12 mois de 2025 et 11 mois finis de 2026')

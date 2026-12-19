@@ -587,6 +587,32 @@ describe('DossiersList — la première année tenue : l’exercice d’avant ne
   })
 })
 
+// CABNEUF-Q5 : un dossier créé le 19/12/2026 pour une tenue qui commence en 2027 — rien n'est réclamé avant, l'exercice en cours compris :
+// ni relevé de 2026, ni cotisations, et jamais « à jour » d'une année qu'il ne tient pas. Bravo, sans année dite, en témoin.
+describe('DossiersList — une tenue qui commence l’an prochain (CABNEUF-Q5)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-19T10:00:00Z'))
+    faux.premiereAnneeTenuePrevue = true
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('le 19 décembre 2026 : Alpha, tenu depuis 2027, n’a rien à fournir ; Bravo, sans année dite, onze relevés et ses cotisations', async () => {
+    faux.parTable.dossiers = [{ ...dossier('alpha', 'Alpha Santé'), premiere_annee_tenue: 2027 }, dossier('bravo', 'Bravo Cabinet')]
+    faux.parTable.pieces = []
+    faux.parTable.lignes_bancaires = []
+    faux.parTable.cotisations_declarees = []
+    faux.parTable.exercices_clotures = []
+    faux.parTable.exercices_valides = []
+    await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
+    expect(valeurTuile('À examiner')).toBe('1')
+    expect(valeurTuile('À jour')).toBe('1')
+    expect(screen.getAllByText('Tenue à partir de 2027')).toHaveLength(1)
+    expect(screen.getAllByText('pas encore réclamées')).toHaveLength(1)
+    expect(screen.getAllByText('cotisations 2025 absentes')).toHaveLength(1)
+  })
+})
+
 // « NOUVEAU DOSSIER » POSE L'ANNÉE EN COURS (NEUF3-Q3 (A)) : le dossier que le cabinet crée est tenu depuis l'année du jour, AU JOUR DE
 // PARIS lu au clic ; baissé, l'insertion part exactement comme hier — la colonne n'existe pas, et la base refuserait une clé inconnue.
 describe('DossiersList — « Nouveau dossier » pose la première année tenue', () => {
@@ -1113,7 +1139,8 @@ describe('DossiersList — la phrase sous « Première année tenue » à la cr�
     expect(aide()).toContain(`choisissez ${annee + 1}`)
     if (moisEcoules >= 2) expect(aide()).toContain(`${moisEcoules} mois à ce jour`)
     fireEvent.change(champ, { target: { value: String(annee + 1) } })
-    expect(aide()).toContain(`l’exercice en cours, ${annee}, l’est quand même`)
+    // CABNEUF-Q5 : une tenue qui commence l'an prochain ne réclame rien avant, l'exercice en cours compris.
+    expect(aide()).toContain(`Rien ne sera réclamé avant janvier ${annee + 1}`)
     fireEvent.change(champ, { target: { value: '' } })
     expect(aide()).toContain('non dite')
   })
