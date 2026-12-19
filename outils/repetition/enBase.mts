@@ -145,6 +145,8 @@ import type { RegleDeSens } from '../../src/lib/sensDesReglesIgnorees'
 import type { PaiementEnBase } from '../../src/lib/paiementsAssuranceMaladie'
 import { rapprocherLesPaiements, type AssociationDuRapprochement, type PaiementDuRapprochement } from '../../src/lib/rapprochementAssuranceMaladie'
 import { controlesDeLAssuranceMaladie, nombresDesControles, type MouvementControle } from '../../src/lib/controlesAssuranceMaladie'
+import { identifiantsACiter, mouvementsEnTrop, refusDesCitations } from '../../src/lib/remedeDuReleve'
+import { lireLesCitations, retirerLeMouvement } from '../../src/lib/remedeDuReleveLecture'
 
 // ── Les arguments ────────────────────────────────────────────────────────────────────────────────────────────────────
 const args = process.argv.slice(2)
@@ -576,6 +578,79 @@ if (VARIANTE) {
     if (VARIANTE === 'c2') g.push({ tag: 'réécrire son écriture', corps: `perform rapprocher_cotisation('${l.id}', '${c.id}', ${js(ecritureDeLaCotisation(l, apres, MODELE.mode, PLAN))})` })
     bilan(`6v. (${VARIANTE}) l’échéance rapprochée modifiée${VARIANTE === 'c2' ? ', son écriture réécrite' : ', son écriture laissée'}`, jouer(g))
   } else throw new Error(`Variante inconnue : ${VARIANTE}`)
+}
+
+// ── 6r. Le remède du relevé (REL-BQ1-Q10, `--remede`, relecture adverse du 19/12/2026) ─────────────────────────────────
+// Après la variante, ce que la carte « Un relevé ne tient plus » de l'onglet Banque ferait, drapeau levé : les relevés qui ne
+// tiennent plus (lib/relevesQuiNeTiennentPlus.ts), les mouvements que le remède désigne (lib/remedeDuReleve.ts, les contrôles
+// passés), leurs citations lues par la lecture de l'écran, puis chaque retrait par la requête EXACTE de l'écran
+// (`retirerLeMouvement`, sous le chef, par le PostgREST de poche), la citation relue juste avant comme l'écran la relit. Un
+// mouvement à la fois, jusqu'à ce qu'aucune carte n'offre plus rien ; puis la couverture de la base.
+const REMEDE = args.includes('--remede')
+const CREES_AVANT_LA_RESTAURATION = new Map<string, string>()
+if (REMEDE) {
+  const etatDuReleve = () => {
+    const l = lire()
+    const ks = l.controles.filter((k) => k.compte_bancaire_id === COMPTE_BANCAIRE)
+      .map((k) => ({ ...k, solde_initial: Number(k.solde_initial), solde_final: Number(k.solde_final), somme_mouvements: Number(k.somme_mouvements) }))
+    const ls = l.lignes.filter((x) => x.compte_bancaire_id === COMPTE_BANCAIRE).map((x) => ({ ...x, montant: Number(x.montant) }))
+    return { l, ks, ls, releves: relevesQuiNeTiennentPlus([{ nom: null, lignes: ls, controles: ks }]) }
+  }
+  const couverture = () => jouer([{ tag: 'couverture', corps: `r := (select couverture_du_releve('${DOSSIER}'))::text` }]).get('couverture')!
+  brancherLaPoche(adresse!, CHEF)
+  const depart = etatDuReleve()
+  console.log(`6r. avant le remède : ${depart.releves === null ? 'muet (une part ne se relit pas)' : `${depart.releves.length} relevé(s) ne tien(nen)t plus : ${depart.releves.map((r) => `${r.controle.source_fichier} (${r.ecartCentimes / 100} €)`).join(', ')}`} ; `
+    + `couverture de la base : ${couverture().retour.slice(0, 300)}`)
+  const raisons = new Map<string, number>()
+  if (depart.releves) {
+    const premiers = depart.releves.map((r) => mouvementsEnTrop(r, depart.ls, null, null, depart.ks))
+    const citations = await lireLesCitations(DOSSIER, identifiantsACiter(premiers))
+    for (const r of depart.releves.map((x) => mouvementsEnTrop(x, depart.ls, citations, null, depart.ks))) {
+      for (const m of r.mouvements) {
+        const cle = m.refus === null ? `offert${m.jumeau ? ' (jumeau)' : ' (importé après)'}` : m.refus.slice(0, 70)
+        raisons.set(`${r.releve.controle.source_fichier} : ${cle}`, (raisons.get(`${r.releve.controle.source_fichier} : ${cle}`) ?? 0) + 1)
+      }
+    }
+    console.log(`  ce que la carte montre : ${[...raisons].map(([k, n]) => `${n} × ${k}`).join(' | ')}`)
+  }
+  let retraits = 0
+  const refusDuRetrait: string[] = []
+  for (let tour = 0; tour < 400; tour++) {
+    const e = etatDuReleve()
+    if (e.releves === null) { constat('6r. le relevé ne se relit pas en entier'); break }
+    const sans = e.releves.map((r) => mouvementsEnTrop(r, e.ls, null, null, e.ks))
+    const citations = await lireLesCitations(DOSSIER, identifiantsACiter(sans))
+    if (citations === null) { constat('6r. les citations ne se lisent pas en entier'); break }
+    const offert = e.releves.map((r) => mouvementsEnTrop(r, e.ls, citations, null, e.ks)).flatMap((r) => r.mouvements).find((m) => m.refus === null)
+    if (!offert) break
+    // Le geste de l'écran : les citations relues juste avant, puis la suppression filtrée, la ligne retirée lue.
+    const refus = refusDesCitations(offert.ligne.id, await lireLesCitations(DOSSIER, [offert.ligne.id]))
+    if (refus !== null) { refusDuRetrait.push(refus); break }
+    const { data, error } = await retirerLeMouvement(DOSSIER, offert.ligne)
+    if (error || !data) { refusDuRetrait.push(error ? `${error.code} ${error.message}` : 'aucune ligne retirée'); break }
+    retraits++
+  }
+  const fin = etatDuReleve()
+  console.log(`  ${retraits} retrait(s) acceptés par la base (requête de l'écran)${refusDuRetrait.length ? ` ; refusés : ${refusDuRetrait.join(' | ')}` : ''} ; `
+    + `ensuite ${fin.releves === null ? 'muet' : `${fin.releves.length} relevé(s) ne tien(nen)t plus`} ; couverture de la base : ${couverture().retour.slice(0, 300)}`)
+  if (fin.releves === null || fin.releves.length > 0) constat(`6r. le remède laisse ${fin.releves?.length ?? '?'} relevé(s) qui ne tiennent plus`)
+  // Les refus de la base elle-même, dans des blocs annulés : un mouvement rapproché (la base l'accepte : l'écran seul le retient,
+  // et la requête de l'écran, filtrée, n'en retire rien), et un mouvement qu'un encaissement de facture cite (la clé étrangère).
+  const rapproche = fin.l.lignes.find((x) => x.statut === 'rapprochee' && x.piece_id !== null && x.compte_bancaire_id === COMPTE_BANCAIRE)
+  const encaisse = fin.l.lignes.find((x) => x.encaissements_de_factures)
+  const essais = jouer([
+    ...(rapproche ? [{ tag: 'rapproché, suppression nue', corps: `delete from lignes_bancaires where id = '${rapproche.id}' returning id into r; if r is null then raise exception 'aucune ligne retirée'; end if; raise exception using errcode = 'P0003', message = 'annulé'` }] : []),
+    ...(encaisse ? [{ tag: 'cité par un encaissement, suppression nue', corps: `delete from lignes_bancaires where id = '${encaisse.id}' returning id into r; raise exception using errcode = 'P0003', message = 'annulé'` }] : []),
+  ])
+  for (const [tag, i] of essais) console.log(`  ${tag} : ${i.ok ? 'ACCEPTÉ' : i.refus.startsWith('P0003') ? 'accepté par la base (bloc annulé)' : `refusé (${i.refus.slice(0, 160)})`}`)
+  if (rapproche) {
+    const { data, error } = await retirerLeMouvement(DOSSIER, { ...rapproche, statut: 'non_rapprochee', piece_id: null } as typeof rapproche)
+    console.log(`  rapproché, par la requête de l'écran sur une lecture périmée (lu « à traiter ») : ${error ? `refus ${error.code}` : data ? 'RETIRÉ' : 'aucune ligne retirée (les filtres le protègent)'}`)
+  }
+  const cascade = requete(`select string_agg(conrelid::regclass::text || ' ' || confdeltype::text, ', ' order by conrelid::regclass::text) from pg_constraint where confrelid = 'public.lignes_bancaires'::regclass and contype = 'f'`)
+  console.log(`  les clés étrangères vers lignes_bancaires (a : refus, c : cascade, n : set null) : ${cascade}`)
+  for (const x of lire().lignes) CREES_AVANT_LA_RESTAURATION.set(`ligne ${x.id}`, String(x.created_at))
+  for (const k of lire().controles) CREES_AVANT_LA_RESTAURATION.set(`controle ${k.id}`, String(k.created_at))
 }
 
 // ── 7. La génération des écritures des pièces (l'insertion directe d'« Générer ») ────────────────────────────────────
@@ -1730,6 +1805,18 @@ if (valide.ok && !args.includes('--sans-restauration')) {
     for (const [id, ligne] of apres) if (!avant.has(id) && !estLignePartagee(table, ligne)) ecartsRelus.push(`${table} ${id} : en trop`)
   }
   console.log(`  le dossier restauré relu contre la sauvegarde : ${ecartsRelus.length === 0 ? 'IDENTIQUE, ligne à ligne' : `${ecartsRelus.length} écart(s)\n    ${ecartsRelus.slice(0, 20).join('\n    ')}`}`)
+  // 6r, suite : l'instant d'import d'un mouvement et d'un contrôle, dont « importé avant / après » du remède dépend, après la restauration.
+  if (REMEDE) {
+    const restaures = new Map<string, string>([
+      ...(relu.lignes_bancaires ?? []).map((x) => [`ligne ${String(x.id)}`, String(x.created_at)] as [string, string]),
+      ...(relu.controles_releves_bancaires ?? []).map((x) => [`controle ${String(x.id)}`, String(x.created_at)] as [string, string]),
+    ])
+    const changes = [...CREES_AVANT_LA_RESTAURATION].filter(([k, v]) => restaures.has(k) && Date.parse(restaures.get(k)!) !== Date.parse(v))
+    const absents = [...CREES_AVANT_LA_RESTAURATION.keys()].filter((k) => !restaures.has(k))
+    console.log(`  6r. created_at après la restauration : ${CREES_AVANT_LA_RESTAURATION.size - absents.length} mouvements et contrôles relus, ${changes.length} changé(s)`
+      + `${changes.length ? ` (${changes.slice(0, 3).map(([k, v]) => `${k} ${v} → ${restaures.get(k)}`).join(' ; ')})` : ''}${absents.length ? `, ${absents.length} absent(s)` : ''}`)
+    if (changes.length > 0) constat('6r. la restauration change l’instant d’import des mouvements ou des contrôles : le remède désignerait autrement')
+  }
   // L'empreinte de chaque table, avant et après : ses lignes (hors des communes), clés triées, dans l'ordre de leur identité.
   const parTable = Object.keys(contenu).filter((t) => (contenu[t] ?? []).some((l) => !estLignePartagee(t, l)))
     .map((t) => `${t} ${contenu[t].filter((l) => !estLignePartagee(t, l)).length} ${empreinteDe(t, contenu[t])}${empreinteDe(t, contenu[t]) === empreinteDe(t, relu[t] ?? []) ? '' : ` ≠ ${empreinteDe(t, relu[t] ?? [])}`}`)
