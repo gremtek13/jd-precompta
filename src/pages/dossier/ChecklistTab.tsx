@@ -302,7 +302,7 @@ export default function ChecklistTab({
     ventesIncompletes, entreesDeLaCaisseIncompletes, piecesAValiderIncompletes, ecrituresIncompletes, releveIncomplet,
   } = lecture
   const {
-    pointsParametrage: pointsParametrageCalcules, pointsTravail: pointsTravailCalcules, documentsAttendus, moisManquants, moisRecus,
+    pointsParametrage: pointsParametrageCalcules, pointsTravail: pointsTravailCalcules, documentsAttendus, relevesDeLaTuile,
     piecesConfianceBasse, assuranceMaladie,
   } = points
   // Les points des seuls modules ouverts du cabinet (conception 56, OPT3) : le drapeau baissé, tous ceux d'hier.
@@ -315,6 +315,7 @@ export default function ChecklistTab({
     }),
   ], modulesOuverts)
   const pointsTravail = pointsSousLesModules(pointsTravailCalcules, modulesOuverts)
+  const moisAttendusDeLaTuile = relevesDeLaTuile.exercice.moisAttendus.length
   const items: ItemChecklist[] = documentsAttendus.map((item) => {
     const coche = item.coche
     return coche ? { ...item, onToggle: () => toggleJustificatif(coche) } : item
@@ -522,12 +523,13 @@ export default function ChecklistTab({
           />
         </div>
         <div className="span-3">
+          {/* L'exercice que le cabinet clôt encore (JANV-Q2) : le 12 janvier, « Relevés 2026 » sur ses douze mois, et non « — ». */}
           <KpiTile
-            libelle={`Relevés ${anneeCourante}`}
-            valeur={moisEcoules === 0 || releveIncomplet !== null ? '—' : <>{moisRecus}<small>/ {moisEcoules}</small></>}
-            statut={moisEcoules === 0 || releveIncomplet !== null ? 'neutral' : moisManquants.length > 0 ? 'warning' : 'ok'}
-            detail={moisEcoules === 0 ? 'aucun mois encore révolu' : releveIncomplet !== null ? 'relevé lu en partie' : moisManquants.length > 0 ? accorderLeGroupe(moisManquants.length, 'mois manquant[s]') : 'tous les mois reçus'}
-            onClick={() => allerALExercice(anneeCourante, 'banque')}
+            libelle={`Relevés ${relevesDeLaTuile.exercice.annee}`}
+            valeur={moisAttendusDeLaTuile === 0 || releveIncomplet !== null ? '—' : <>{relevesDeLaTuile.moisRecus}<small>/ {moisAttendusDeLaTuile}</small></>}
+            statut={moisAttendusDeLaTuile === 0 || releveIncomplet !== null ? 'neutral' : relevesDeLaTuile.moisManquants.length > 0 ? 'warning' : 'ok'}
+            detail={moisAttendusDeLaTuile === 0 ? 'aucun mois encore révolu' : releveIncomplet !== null ? 'relevé lu en partie' : relevesDeLaTuile.moisManquants.length > 0 ? accorderLeGroupe(relevesDeLaTuile.moisManquants.length, 'mois manquant[s]') : 'tous les mois reçus'}
+            onClick={() => allerALExercice(relevesDeLaTuile.exercice.annee, 'banque')}
           />
         </div>
         <div className="span-3">

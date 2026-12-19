@@ -21,7 +21,7 @@ const GESTE = 'Payée depuis le compte personnel…'
 const RETIRER = 'Retirer ce paiement'
 
 const monter = (valides: readonly number[] = []) => render(
-  <AvecExercicesValides annees={valides}><CotisationsTab dossierId="dossier-de-test" modele={TRESORERIE} /></AvecExercicesValides>,
+  <AvecExercicesValides annees={valides}><CotisationsTab dossierId="dossier-de-test" modele={TRESORERIE} exerciceReclame={2026} /></AvecExercicesValides>,
 )
 
 beforeEach(() => {

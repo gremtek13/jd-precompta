@@ -3873,6 +3873,51 @@ describe('ChecklistTab — relecture adverse du 12/12/2026', () => {
       expect(onNavigate).toHaveBeenCalledWith('banque')
     })
 
+    // JANV-Q2 (décision du cabinet du 19/12/2026) : la tuile « Relevés » porte l'exercice que le cabinet clôt encore — hier
+    // l'année en cours, « — » tout janvier, faute de mois révolu.
+    it('la tuile « Relevés 2026 » : ses douze mois attendus, et Banque s’ouvre sur 2026', async () => {
+      poser({ validees: [piece({ id: 'v1', statut: 'validee', date_piece: '2027-01-05' })] })
+      const onNavigate = vi.fn()
+      monterSous(2027, onNavigate)
+      const tuile = (await screen.findByText('Relevés 2026')).closest('button') as HTMLElement
+      expect(screen.queryByText('Relevés 2027')).toBeNull()
+      expect(tuile.textContent).toContain('0/ 12')
+      expect(tuile.textContent).toContain('12 mois manquants')
+      fireEvent.click(tuile)
+      expect(exerciceAffiche()).toBe('2026')
+      expect(onNavigate).toHaveBeenCalledWith('banque')
+    })
+
+    it('la tuile « Relevés » : 2027 une fois 2026 clos, ou validé', async () => {
+      poser({ clotures: [{ annee: 2026 }] })
+      monterSous(2027)
+      const tuile = (await screen.findByText('Relevés 2027')).closest('button') as HTMLElement
+      expect(tuile.textContent).toContain('aucun mois encore révolu')
+      cleanup()
+      poser({})
+      render(
+        <AvecExercicesValides annees={[2026]}>
+          <AnneeProvider defaut={2027}>
+            <ChecklistTab premiereAnneeTenueLue={undefined} premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={vi.fn()} />
+          </AnneeProvider>
+        </AvecExercicesValides>,
+      )
+      expect(await screen.findByText('Relevés 2027')).toBeTruthy()
+    })
+
+    it('la tuile « Relevés » : 2027 quand la première année tenue est 2027', async () => {
+      poser({})
+      render(
+        <AvecExercicesValides annees={[]}>
+          <AnneeProvider defaut={2027}>
+            <ChecklistTab premiereAnneeTenueLue={2027} premiereAnneeTenue={2027} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={vi.fn()} />
+          </AnneeProvider>
+        </AvecExercicesValides>,
+      )
+      expect(await screen.findByText('Relevés 2027')).toBeTruthy()
+      expect(screen.queryByText('Relevés 2026')).toBeNull()
+    })
+
     it('« Factures / pièces 2026 » : Pièces s’ouvre sur 2026', async () => {
       poser({ validees: [piece({ id: 'v1', statut: 'validee', date_piece: '2027-01-05' })] })
       monterSous(2027)
@@ -3893,9 +3938,10 @@ describe('ChecklistTab — relecture adverse du 12/12/2026', () => {
   })
 
   it('la tuile « Relevés » de l’année ouvre Banque sur cette année', async () => {
-    poser({})
-    const onNavigate = vi.fn()
     const annee = new Date().getFullYear()
+    // L'exercice précédent clos : la tuile porte l'année en cours (JANV-Q2, sinon l'exercice encore réclamé).
+    poser({ clotures: [{ annee: annee - 1 }] })
+    const onNavigate = vi.fn()
     monterSous(annee - 1, onNavigate)
     fireEvent.click((await screen.findByText(`Relevés ${annee}`)).closest('button') as HTMLElement)
     expect(exerciceAffiche()).toBe(String(annee))

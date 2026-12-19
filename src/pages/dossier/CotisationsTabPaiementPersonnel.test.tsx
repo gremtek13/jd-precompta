@@ -22,7 +22,7 @@ vi.mock('../../lib/extraction', async () => (await import('../../test/cotisation
 const TRESORERIE: ModeleComptable = { mode: 'tresorerie', compteNotesDeFrais: '455000', plan: PLAN_PAR_DEFAUT, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT }
 
 const monter = (modele: ModeleComptable = TRESORERIE, valides: readonly number[] = []) => render(
-  <AvecExercicesValides annees={valides}><CotisationsTab dossierId="dossier-de-test" modele={modele} /></AvecExercicesValides>,
+  <AvecExercicesValides annees={valides}><CotisationsTab dossierId="dossier-de-test" modele={modele} exerciceReclame={2026} /></AvecExercicesValides>,
 )
 
 beforeEach(() => {

@@ -58,6 +58,15 @@ function serialiser(x: unknown): string {
 }
 const empreinte = (x: unknown) => createHash('sha256').update(serialiser(x), 'utf8').digest('hex')
 
+// LA TUILE « RELEVÉS » (JANV-Q2, 19/12/2026) : un champ AJOUTÉ au rendu de la Vue d'ensemble — les mois de l'exercice que le cabinet
+// clôt encore, par le calcul d'hier (`manquantsDe`) —, rien de ce qu'elle rendait déjà n'a changé : le rendu d'avant reste comparé à
+// son empreinte, sans lui ; le champ a ses tests (pointsDeLaChecklist.test.ts, ChecklistTab.test.tsx).
+function sansLaTuileDesReleves<T extends { relevesDeLaTuile: unknown }>(points: T): Omit<T, 'relevesDeLaTuile'> {
+  const { relevesDeLaTuile, ...reste } = points
+  void relevesDeLaTuile
+  return reste
+}
+
 // Les empreintes relevées sur le code d'avant (0236b386), l'année du banc au facteur 1.
 // Sept relevées de nouveau le 02/12/2026 (ecrituresSansObjet, analyserEcritures, etatsDesVentes, etatsDesVentesAReecrire,
 // pisteAudit, checklist, prealables ; les deux des états des ventes portent aussi DEMO2-Q7, plus bas) : DEMO2-Q4 (A), « Générer » n'écrit plus la charge seule des 100 pièces de l'année que rien
@@ -303,7 +312,7 @@ function releve(): Record<keyof typeof ATTENDUES, string> {
       ventes: { ecritures: a.compositionDesVentes, factures: a.factures, encaissements: a.encaissements, exemplaires: [], transmissions: [], piecesCitees: AUCUNE_PIECE_CITEE },
       ecrituresLibres: a.libres,
     }, PARTS_PERSONNELLES_ABSENTES)),
-    checklist: empreinte(pointsDeLaChecklist({
+    checklist: empreinte(sansLaTuileDesReleves(pointsDeLaChecklist({
       notesDeFrais: { etat: 'sans_objet' as const }, facturesDejaPayees: { etat: 'sans_objet' as const },
       piecesValidees: a.pieces, piecesAValider: [], cotisations: a.cotisations, lignes: a.lignes, relevesIncoherents: [], controlesReleves: a.controles,
       comptesBancaires: LECTURE_DES_COMPTES, doublonsTexte: [],
@@ -318,7 +327,7 @@ function releve(): Record<keyof typeof ATTENDUES, string> {
       assujettiTva: false, periodiciteTva: 'mensuelle', statutTva: null, modele: MODELE, frontiere: null, anneesValidees: [],
       aujourdHui: `${ANNEE}-12-31`, anneeCourante: ANNEE, moisEcoules: 11, premierJourDuMois: `${ANNEE}-12-01`,
       premiereAnneeTenue: null, offreAssuranceMaladie: { codeNaf: '86.22C', moduleOuvert: true },
-    })),
+    }))),
     candidatsPieces: empreinte(libres.map((l) => candidatsPieces(l, a.pieces, piecesPayees(paiements), ventes.sources).map((p) => p.id))),
     planAutomatique: empreinte(planRapprochementAutomatique(libres, a.pieces, a.cotisations, {
       pieces: piecesPayees(paiements), cotisations: new Set(a.lignes.map((l) => l.cotisation_id).filter((id): id is string => id != null)),

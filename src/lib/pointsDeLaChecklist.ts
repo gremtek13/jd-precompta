@@ -401,6 +401,10 @@ export interface PointsDeLaChecklist {
   exerciceCourant: ExerciceAReclamer
   moisManquants: number[]
   moisRecus: number
+  // LA TUILE « RELEVÉS » (JANV-Q2, décision du cabinet du 19/12/2026) : l'exercice que le cabinet clôt encore — le précédent tant
+  // qu'il se réclame, sinon l'année en cours (`exerciceEncoreReclame`, la même règle que la liste) —, ses mois attendus, manquants
+  // et reçus ; hier l'année en cours, qui disait « — » tout janvier.
+  relevesDeLaTuile: { exercice: ExerciceAReclamer; moisManquants: number[]; moisRecus: number }
   piecesConfianceBasse: Piece[]
   // Les contrôles des paiements de l'assurance maladie (NOE6), tels que calculés : la Vue d'ensemble dit le motif d'un calcul
   // muet sous sa lecture partielle.
@@ -520,6 +524,14 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
   // Reçus PARMI LES MOIS RÉVOLUS, et non « mois présents » : un relevé daté d'un mois à venir
   // gonflait le numérateur et affichait « 13/8 ».
   const moisRecus = exerciceCourant.moisAttendus.length - moisManquants.length
+  // Le premier exercice rendu est celui que le cabinet clôt encore (`exerciceEncoreReclame` le lit de la même liste) : le précédent
+  // s'il se réclame, sinon l'exercice en cours.
+  const exerciceDeLaTuile = exercices[0]
+  const manquantsDeLaTuile = exerciceDeLaTuile === exerciceCourant ? moisManquants : manquantsDe(exerciceDeLaTuile).mois
+  const relevesDeLaTuile = {
+    exercice: exerciceDeLaTuile, moisManquants: manquantsDeLaTuile,
+    moisRecus: exerciceDeLaTuile.moisAttendus.length - manquantsDeLaTuile.length,
+  }
   // Les pièces DATÉES de cette année, validées ou non — se limiter aux validées faisait dire "aucune
   // pièce déposée" alors que des pièces fraîchement importées, encore à valider, étaient déjà bien là.
   //
@@ -2043,6 +2055,6 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
 
   return {
     tousLesPointsATraiter, pointsATraiter, pointsParametrage, pointsTravail, documentsAttendus: items, exerciceCourant,
-    moisManquants, moisRecus, piecesConfianceBasse, assuranceMaladie,
+    moisManquants, moisRecus, relevesDeLaTuile, piecesConfianceBasse, assuranceMaladie,
   }
 }

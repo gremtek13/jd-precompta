@@ -1,4 +1,4 @@
-import { anneesQuiNeSeReclamentPlus, exercicesAReclamer } from './resteAEnvoyer'
+import { anneesQuiNeSeReclamentPlus, exerciceEncoreReclame, exercicesAReclamer } from './resteAEnvoyer'
 import { accorderLeGroupe } from './pluriel'
 
 // LE TABLEAU DE BORD RÉCLAME L'EXERCICE PRÉCÉDENT (VUE-Q2 (A), réponse du cabinet du 29/11/2026). Il ne lisait que les relevés
@@ -49,8 +49,5 @@ export function badgeDesRelevesPrecedents(r: RelevesPrecedents): string {
 export function anneeDesCotisationsReclamees(
   annee: number, anneesCloturees: readonly number[], anneesValidees: readonly number[], premiereAnneeTenue: number | null,
 ): number {
-  const precedent = exercicesAReclamer(
-    annee, 0, anneesQuiNeSeReclamentPlus(anneesCloturees, anneesValidees), premiereAnneeTenue,
-  ).find((e) => !e.enCours)
-  return precedent ? precedent.annee : annee
+  return exerciceEncoreReclame(annee, anneesCloturees, anneesValidees, premiereAnneeTenue)
 }
