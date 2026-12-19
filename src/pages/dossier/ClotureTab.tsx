@@ -1,3 +1,4 @@
+import { libelleDuPosteSansCase } from '../../lib/libelleDuPosteSansCase'
 import { telechargerLesOctets } from '../../lib/telechargement'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
@@ -960,7 +961,7 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
               <tbody>
                 {postesSansCase.map((p) => (
                   <tr key={`${p.ligne.nature}:${p.ligne.poste}`}>
-                    <td>{p.ligne.poste}</td>
+                    <td>{libelleDuPosteSansCase(p.ligne.poste)}</td>
                     <td className="muted">
                       {p.raison === 'case du mauvais sens'
                         ? `case ${p.codeRefuse} incompatible avec une ${p.ligne.nature}`
@@ -982,7 +983,7 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
                   {categoriesSansCase.map((c) => (
                     <tr key={c.id}>
                       <td data-libelle="Catégorie">{c.libelle}</td>
-                      <td data-libelle="Poste actuel">{c.poste_2035}</td>
+                      <td data-libelle="Poste actuel">{c.poste_2035 === null ? null : libelleDuPosteSansCase(c.poste_2035)}</td>
                       {categorieReglableIci(c, isSuperAdmin) ? (
                         <>
                           <td data-libelle="Nouveau poste">

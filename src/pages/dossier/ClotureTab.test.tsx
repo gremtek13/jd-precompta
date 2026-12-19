@@ -847,6 +847,17 @@ describe('ClotureTab — un poste qu’aucune case ne porte', () => {
     expect(faux.misesAJour).toContainEqual({ table: 'categories', valeurs: { poste_2035: 'Achats' } })
   })
 
+  it('dit le libellé du poste quand le dépôt le connaît, et le code tel quel sinon', async () => {
+    poser()
+    faux.parTable.categories = [{ ...CATEGORIE, poste_2035: 'achats_fournisseurs' }]
+    monter()
+    const titre = await screen.findByRole('heading', { name: 'Postes sans case du formulaire (1)' })
+    const carte = titre.closest('.card') as HTMLElement
+    const lignes = within(carte).getAllByRole('row').map((r) => r.textContent ?? '')
+    expect(lignes.some((l) => l.startsWith('Achats'))).toBe(true)
+    expect(carte.textContent).not.toContain('achats_fournisseurs')
+  })
+
   // La catégorie a une suggestion (« Achats ») : enregistrer sans rien taper l'écrirait à la place d'un choix.
   it('n’enregistre ni le poste actuel ni une suggestion tant que rien n’est tapé', async () => {
     poserPosteSansCase()
