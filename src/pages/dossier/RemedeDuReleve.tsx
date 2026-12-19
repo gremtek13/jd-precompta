@@ -6,7 +6,7 @@ import { messageErreur } from '../../lib/messageErreur'
 import type { ReleveQuiNeTientPlus } from '../../lib/relevesQuiNeTiennentPlus'
 import {
   confirmationDuRetrait, identifiantsACiter, mouvementsEnTrop, phraseDuMouvementEnTrop, phraseSansMouvementEnTrop, refusDesCitations,
-  type CitationsDesMouvements, type MouvementEnTrop, type RemedeDUnReleve,
+  type AutreReleveDuRemede, type CitationsDesMouvements, type MouvementEnTrop, type RemedeDUnReleve,
 } from '../../lib/remedeDuReleve'
 import { lireLesCitations, retirerLeMouvement } from '../../lib/remedeDuReleveLecture'
 import type { ControleReleveBancaire, LigneBancaire } from '../../lib/types'
@@ -26,9 +26,11 @@ import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
 //
 // DERRIÈRE `REMEDE_DU_RELEVE_PREVU`, que l'onglet Banque lit : baissé, ce composant n'est pas monté.
 
-export function RemedeDuReleve({ dossierId, releves, lignes, frontiere, enRelecture, onRelire }: {
+export function RemedeDuReleve({ dossierId, releves, controles, lignes, frontiere, enRelecture, onRelire }: {
   dossierId: string
   releves: readonly ReleveQuiNeTientPlus<ControleReleveBancaire>[]
+  /** Les relevés contrôlés du dossier, lus en entier : un mouvement d'un relevé importé avant celui de la ligne n'y est jamais offert. */
+  controles: readonly AutreReleveDuRemede[]
   /** Le relevé du dossier, lu en entier. */
   lignes: readonly LigneBancaire[]
   frontiere: string | null
@@ -38,7 +40,7 @@ export function RemedeDuReleve({ dossierId, releves, lignes, frontiere, enRelect
   onRelire: () => Promise<void> | void
 }) {
   // Les mouvements en trop, sans leurs citations : de quoi savoir lesquelles lire.
-  const sansCitations = useMemo(() => releves.map((r) => mouvementsEnTrop(r, lignes, null, frontiere)), [releves, lignes, frontiere])
+  const sansCitations = useMemo(() => releves.map((r) => mouvementsEnTrop(r, lignes, null, frontiere, controles)), [releves, lignes, frontiere, controles])
   const ids = useMemo(() => identifiantsACiter(sansCitations), [sansCitations])
   const cle = `${dossierId}|${ids.join(',')}`
   // Les citations lues pour CES mouvements (leur clé) ; `undefined` tant qu'elles ne sont pas revenues pour eux.
@@ -53,8 +55,8 @@ export function RemedeDuReleve({ dossierId, releves, lignes, frontiere, enRelect
   }, [cle, dossierId, ids, commencerLecture])
   const lues = citations?.cle === cle ? citations.lues : undefined
   const remedes: RemedeDUnReleve<LigneBancaire, ControleReleveBancaire>[] = useMemo(
-    () => (lues === undefined ? [] : releves.map((r) => mouvementsEnTrop(r, lignes, lues, frontiere))),
-    [lues, releves, lignes, frontiere],
+    () => (lues === undefined ? [] : releves.map((r) => mouvementsEnTrop(r, lignes, lues, frontiere, controles))),
+    [lues, releves, lignes, frontiere, controles],
   )
 
   const [enCours, setEnCours] = useState(false)
@@ -98,7 +100,9 @@ export function RemedeDuReleve({ dossierId, releves, lignes, frontiere, enRelect
       <p className="muted" style={{ marginTop: 0 }}>
         Dans la période de chaque relevé, les mouvements importés par un autre fichier. Un mouvement entré deux fois sous deux
         libellés se reconnaît à son jumeau, importé par le relevé au même jour et au même montant ; un mouvement importé après le
-        relevé est en trop par rapport à son fichier. Seul un mouvement que rien ne retient se retire.
+        relevé est en trop par rapport à son fichier. Un mouvement d’un relevé contrôlé importé avant celui-ci ne se retire jamais
+        d’ici : l’opération entrée deux fois se répare sur la ligne du premier relevé importé. Seul un mouvement que rien ne retient
+        se retire.
       </p>
       {lues === undefined && <p className="muted">Lecture de ce qui cite ces mouvements…</p>}
       {message && <p className="muted" role="status" data-focus-apres-geste>{message}</p>}

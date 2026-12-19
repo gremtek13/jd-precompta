@@ -8769,6 +8769,25 @@ describe('REL-BQ1-Q10 — le remède d’un relevé qui ne tient plus', () => {
     await waitFor(() => expect((within(carte).getByRole('button', { name: 'Retirer ce mouvement' }) as HTMLButtonElement).disabled).toBe(false))
     expect(within(carte).getByRole('status').textContent).toMatch(/^Le mouvement n’a pas été retiré : /)
   })
+
+  // Relecture adverse du 19/12/2026 (la répétition : un mois en CSV, puis en OFX contrôlé par l'enchaînement) : deux relevés
+  // contrôlés qui se recouvrent montraient chacun les mouvements de l'autre, retirables des deux côtés — les deux exemplaires
+  // d'une opération s'effaçaient. L'onglet passe les contrôles au remède : la ligne de l'OFX, importé après, ne retire rien du CSV.
+  it('levé : deux relevés contrôlés qui se recouvrent — un seul chemin, depuis la ligne du premier importé', async () => {
+    reinitialiser()
+    drapeauDeLaCouverture.leve = true
+    drapeauDuRemede.leve = true
+    const OFX: ControleReleveBancaire = { ...JUIN, id: 'controle-ofx', source_fichier: 'export.ofx', created_at: '2025-07-05T09:00:01Z' }
+    faux.controlesReleves = [JUIN, OFX]
+    faux.lignes = DEUX_FOIS
+    rendre()
+    const carte = (await screen.findByText('2 relevés ne tiennent plus depuis leur import')).closest('.card') as HTMLElement
+    const duCsv = await within(carte).findByRole('list', { name: 'Mouvements en trop du relevé « releve-juin.csv »' })
+    expect(await within(duCsv).findByRole('button', { name: 'Retirer ce mouvement' })).toBeTruthy()
+    const deLOfx = within(carte).getByRole('list', { name: 'Mouvements en trop du relevé « export.ofx »' })
+    expect(within(deLOfx).queryByRole('button')).toBeNull()
+    expect(deLOfx.textContent).toMatch(/Il fait partie du relevé contrôlé « releve-juin\.csv », importé avant celui-ci/)
+  })
 })
 
 // LE MODE STRICT DE L'APPLICATION (main.tsx ; enquête du 19/12/2026, un « Chargement… » resté vingt secondes au banc du cabinet
