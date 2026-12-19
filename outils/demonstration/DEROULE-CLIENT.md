@@ -17,7 +17,7 @@ du tableau) — `--sans-le-cabinet` le joue sur le seul script. Les chiffres ci-
 parenthèses, ce qu'on lit si le téléphone passe avant.
 Phrase de fond : « Le client voit sa banque, ses ventes et ce que vous lui demandez ; il ne voit ni vos catégories ni vos comptes. »
 
-1. **Accueil** : le solde du dernier relevé contrôlé, 30 559,45 € au 31/12/2026 (29 489,81 € au 30/11/2026), et sa courbe ;
+1. **Accueil** : le solde du dernier relevé contrôlé, 30 558,82 € au 31/12/2026 (29 488,06 € au 30/11/2026), et sa courbe ;
    « Ce qu'il reste à envoyer » ne réclame plus que les pièces de 2027 (avant : décembre aussi).
 2. **Mes pièces** : « Prendre une photo » d'un ticket — il arrive « à valider » chez vous ; l'adresse e-mail du dossier, à copier.
 3. **Ma banque › Mon année** : en janvier, l'écran garde 2027 et dit « Rien encore en 2027 » : toucher « Voir 2026 » (CLI6-Q1 (B)) —

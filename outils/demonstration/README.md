@@ -28,12 +28,19 @@ les factures. Tiré de la répétition (`src/test/repetitionTiree.ts`, graines 2
 **Le jeu rendu vraisemblable** (DEMO-VRAI, 19/12/2026, `annees.mts`, bloc « LE JEU RENDU VRAISEMBLABLE ») : les acomptes de
 l'Urssaf constants (245 € par mois en 2025, 255 € en 2026, la CSG-CRDS à la part de l'estimation) et la régularisation de
 l'année d'avant le 20 novembre (96 € de 2024, puis les 123 € de 2025 que l'estimation de 2025 dit à payer) ; la CARPIMKO au
-niveau estimé, en dix mensualités de 651,90 € ; une CFE chaque année (412 €, puis 427 €), sous une catégorie du dossier au
+niveau estimé, en dix mensualités de 651,90 €, le 10 de janvier à octobre ; une CFE chaque année (412 €, puis 427 €), sous une catégorie du dossier au
 635110, ligne 12 de la 2035 (JY), payée en ligne le 18 novembre ; l'assurance de responsabilité civile professionnelle
-(« Assurance »), la cotisation ordinale, le téléphone et le logiciel du cabinet (« Autre »), chacun une pièce rapprochée de son
-prélèvement ; une quittance pour chaque loyer de 2025 et de janvier à novembre 2026 (le loyer de 2026 révisé, 821,18 €) ; la
+(« Assurance »), la cotisation ordinale (« Cotisations professionnelles », une catégorie du dossier au 628100, en BM et dans sa
+case « dont » BY), le téléphone et le logiciel du cabinet (« Autre »), chacun une pièce rapprochée de son prélèvement ; une quittance pour chaque loyer de 2025 et de janvier à novembre 2026 (le loyer de 2026 révisé, 821,18 €) ; la
 balance reprise portée au 101000 « Capital individuel », au crédit, la trésorerie de fin 2024 relevée de 9 000 € (le relevé de
-2025 ne passe plus sous zéro). Le relevé de décembre 2026, importé en séance, n'a ni quittance, ni charge courante.
+2025 ne passe plus sous zéro). Le relevé de décembre 2026, importé en séance, n'a ni quittance, ni charge courante. La
+relecture du 19/12/2026 a mis chaque prélèvement et chaque virement un jour d'ouverture de TARGET (ni samedi, ni dimanche, ni
+1er janvier, Vendredi saint, lundi de Pâques, 1er mai, 25 et 26 décembre ; `jourOuvre`), l'encaissement d'une facture suivant
+son crédit ; une carte et un versement d'espèces gardent leur jour. Elle a aussi posé des frais de tenue de compte fixes (7,80 €
+par mois en 2025, 7,90 € en 2026), libellé un virement de patient « VIR SEPA RECU /MOTIF SEANCES KINE » (celui de la facture de
+décembre 2025 restée due cite son numéro), le paiement de la CFE « PRLV SEPA DGFIP IMPOT CFE <année> », et saisi l'acompte de
+l'Urssaf de décembre 2026 (05/12, 255 €), que le prélèvement du relevé de décembre, importé en séance, rapproche. La 2035 de
+2025 : AA 58 850,05 €, CP 27 794,12 € (les frais, 2 centimes de plus), BY 298 €.
 
 **Recoller ce jeu à la place de l'ancien** : le dossier déjà collé en production est l'ancien jeu (2025 validé). Le retirer comme
 ci-dessous (super-administrateur, « Supprimer ce dossier définitivement »), puis coller le nouveau `demonstration.sql` ; le
@@ -56,7 +63,7 @@ les six PDF sont des doublons (DEROULE.md, § 0).
 **Ce que le dossier porte** : 2025 validé **et clôturé**, son FEC à vingt-deux champs figés avec lui (le drapeau
 `CHAMPS_BNC_EXPORTES` levé, 04/12/2026) (47 factures et leurs encaissements, 192 mouvements écrits un à un par
 leur fonction, la caisse, l'emprunt, les échéances Urssaf et CARPIMKO, l'assurance maladie importée et associée, un bien acheté
-et un bien repris amortis, le forfait kilométrique ; 2035 : recettes 58 850,05 €, résultat 27 794,14 € ; la clôture posée par
+et un bien repris amortis, le forfait kilométrique ; 2035 : recettes 58 850,05 €, résultat 27 794,12 € ; la clôture posée par
 le geste de l'écran, DEMO2-Q9 (A), sans texte lu à purger : la Clôture de 2025 n'offre plus que « ↻ Effacer les textes lus devenus inutiles ») ;
 2026 jusqu'au 30 novembre, avec, voulus pour la démonstration : trois mouvements à traiter en novembre (un crédit de
 l'assurance maladie à associer, le débit d'une pièce validée — le rapprochement proposé —, des frais bancaires), deux pièces à
@@ -77,7 +84,7 @@ Ajoutés le 04/12/2026 (DEMO3, `annees.mts` et l'étape 4m du script) : quatre n
 « Formation Gestes Fictive », sous lui ; une amende « PRLV ANTAI AMENDE » (135 €, « Autre ») ; onze versements mensuels « PRLV
 ASS VIE FICTIVE » (100 €, « Assurance ») ; une fiche client entreprise au SIREN fictif 111 111 118, deux devis (l'un accepté,
 d'où la facture M2026-0048 du 30/11/2026, due le 29/01/2027 ; l'autre en attente) ; et `fichiers/releve-2027-01.csv`, du 01/01
-au 12/01/2027, raccordé au solde du 31/12/2026 (30 559,45 €), portant « REMISE CHEQUES N 12 » le 05/01/2027, à importer en
+au 12/01/2027, raccordé au solde du 31/12/2026 (30 558,82 €), portant « REMISE CHEQUES N 12 » le 05/01/2027, à importer en
 séance. Le relevé de décembre (`fichiers/`) sépare les deux parts de l'assurance maladie : la CPAM ne verse que l'obligatoire, une
 mutuelle fictive la complémentaire, quatre jours après la journée (DEMO2-Q5 (A)) ; le solde de fin d'année est inchangé. Joué
 à l'écran : `outils/captures/demonstration.mjs` (DEROULE.md, dernière section). Ajoutés le 10/12/2026 (DEMO-1210G, `annees.mts`

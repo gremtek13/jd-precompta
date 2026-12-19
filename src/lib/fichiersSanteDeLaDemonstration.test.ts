@@ -90,8 +90,8 @@ describe('l’export des paiements de l’assurance maladie de décembre (NOE4)'
       return e?.genre === 'propose' ? { date: m.date, paiements: e.proposition.paiementIds, reference: e.proposition.reference, joursApres: e.proposition.joursApres, autres: e.autres.length } : e
     }
     // p1 : l'obligatoire du 04/12 ; p2 : la complémentaire du 10/12 ; p3 : l'obligatoire du 10/12.
-    expect(proposition('VIR CPAM 751 261204')).toEqual({ date: '2026-12-06', paiements: ['p1'], reference: true, joursApres: 2, autres: 0 })
-    expect(proposition('VIR CPAM 751 261210')).toEqual({ date: '2026-12-12', paiements: ['p3'], reference: true, joursApres: 2, autres: 0 })
+    expect(proposition('VIR CPAM 751 261204')).toEqual({ date: '2026-12-07', paiements: ['p1'], reference: true, joursApres: 3, autres: 0 })
+    expect(proposition('VIR CPAM 751 261210')).toEqual({ date: '2026-12-14', paiements: ['p3'], reference: true, joursApres: 4, autres: 0 })
     expect(proposition('VIR MUTUELLE FICTIVE TIERS PAYANT')).toEqual({ date: '2026-12-14', paiements: ['p2'], reference: false, joursApres: 4, autres: 0 })
     // Aucun autre mouvement ne se voit proposer un paiement ; les deux crédits de la CPAM ont les trois signaux du lot.
     expect([...r.parMouvement.values()].filter((e) => e.genre === 'propose')).toHaveLength(3)

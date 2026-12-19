@@ -46,7 +46,7 @@ import { demandeDeValidation, instantane2035 } from '../../src/lib/validationExe
 import { pdfDUneFacture, PIECES_DE_DECEMBRE } from './fichiers.mts'
 import { FICHIER_DES_BORDEREAUX, lotsDeLExport, pdfDesBordereaux } from './bordereaux.mts'
 import { COMPTE_BANCAIRE, DOSSIER, NOM_DU_DOSSIER, PLAN_DU_DOSSIER, PREFIXE, champsDuFec, conditionsDuDossier, ecranDeValidation, lireLeDossier, moteurs, type Lu } from './commun.mts'
-import { GRAINE_2025, GRAINE_2026, R, anneeDe2025, annee2026, CFE, COMMUNES_AJOUTEES, DEVIS_DE_2026, ENTREPRISE_CLIENTE, FACTURE_REMISEE_DE_2026, JANVIER_2027, PART_D_USAGE_MIXTE_DE_2026, SORTIE_DE_2026, type FactureDemo } from './annees.mts'
+import { GRAINE_2025, GRAINE_2026, R, anneeDe2025, annee2026, CFE, COTISATIONS_PROFESSIONNELLES, COMMUNES_AJOUTEES, DEVIS_DE_2026, ENTREPRISE_CLIENTE, FACTURE_REMISEE_DE_2026, JANVIER_2027, PART_D_USAGE_MIXTE_DE_2026, SORTIE_DE_2026, type FactureDemo } from './annees.mts'
 import { mentionsLegalesParDefaut } from '../../src/lib/factures'
 import { jugerLUsageMixte, type PieceEtSaPart } from '../../src/lib/partNonDeductibleVue'
 import { SAISIE_DE_SORTIE_VIDE, colonnesDeLaSortie, exerciceEtProposition, jugerLaSaisie } from '../../src/lib/sortieDImmobilisationVue'
@@ -409,6 +409,8 @@ jouer('1. le dossier, son modèle, son statut de TVA, la bascule, son compte, sa
   // DEMO-VRAI (19/12/2026) : la catégorie de la CFE, du dossier (aucune commune ne la porte), comme l'écran « Catégories du
   // dossier » la crée (lib/categoriesDuDossierLecture.ts, `creerLesCategories`), avant toute pièce qui la cite.
   { tag: 'catégorie de la CFE', sql: `insert into categories (id, dossier_id, code, libelle, ordre, compte_comptable, poste_2035) values ('${CFE.id}', '${DOSSIER}', ${lit(CFE.code)}, ${lit(CFE.libelle)}, ${CFE.ordre}, '${CFE.compte_comptable}', ${lit(CFE.poste_2035)})`, attendu: 1 },
+  // La catégorie des cotisations professionnelles (relecture du 19/12/2026) : la cotisation ordinale en BM et sa case « dont » BY.
+  { tag: 'catégorie des cotisations professionnelles', sql: `insert into categories (id, dossier_id, code, libelle, ordre, compte_comptable, poste_2035) values ('${COTISATIONS_PROFESSIONNELLES.id}', '${DOSSIER}', ${lit(COTISATIONS_PROFESSIONNELLES.code)}, ${lit(COTISATIONS_PROFESSIONNELLES.libelle)}, ${COTISATIONS_PROFESSIONNELLES.ordre}, '${COTISATIONS_PROFESSIONNELLES.compte_comptable}', ${lit(COTISATIONS_PROFESSIONNELLES.poste_2035)})`, attendu: 1 },
   { tag: 'balance reprise', sql: `select enregistrer_a_nouveaux('${DOSSIER}', '${OUVERTURE}', 'balance-2024.csv', '${EMPREINTE_DE_LA_BALANCE}', ${js(a25.aNouveaux.map((a) => ({ compte: a.compte, compte_origine: a.compte_origine ?? '', libelle: a.libelle, sens: a.sens, montant: a.montant })))})` },
 ])
 capturer('a_nouveaux')

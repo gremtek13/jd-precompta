@@ -284,6 +284,16 @@ const ETAPES = [
         await fermerLePanneau(page)
         await page.waitForTimeout(500)
       }
+      // L'acompte de l'Urssaf de décembre, saisi dans Cotisations (relecture du 19/12/2026) : le prélèvement du 07/12 le propose,
+      // « Associer cette échéance » ; sans ce geste, la Clôture de 2026 le compterait à son échéance et le dirait.
+      await page.locator('tr.clickable', { hasText: 'PRLV URSSAF' }).filter({ hasText: '07/12/2026' }).first().click()
+      const urssaf = page.locator('.fiche-mouvement').first()
+      await urssaf.getByText('Échéance proposée').first().waitFor({ timeout: 10000 })
+      if (!/05\/12\/2026/.test(await urssaf.innerText())) throw new Error('le prélèvement de l’Urssaf du 07/12 ne propose pas l’échéance du 05/12/2026')
+      writeFileSync(`${SORTIE}1.5-fiche-urssaf-de-decembre.txt`, await urssaf.innerText())
+      await doubleClic(page.getByRole('button', { name: 'Associer cette échéance', exact: true }))
+      await urssaf.locator('.badge', { hasText: /^Rapproché$/ }).first().waitFor({ timeout: 10000 })
+      await fermerLePanneau(page)
     },
   },
   {
@@ -1080,7 +1090,8 @@ const ETAPES = [
       await page.locator('.main tr', { hasText: '10/12/2026' }).first().getByRole('button', { name: 'Réunir…' }).click()
       const fenetre = page.getByRole('dialog').last()
       if (!/\(900,00\s€\)$/.test((await fenetre.getByRole('heading').innerText()).trim())) throw new Error('le titre de « Réunir » ne nomme pas le montant de la gardée')
-      await fenetre.locator('input[type=radio]').first().check()
+      // L'échéance de la CARPIMKO (687,97 €) : l'acompte de l'Urssaf du 05/12 est aussi offert, d'un autre organisme (refusé).
+      await fenetre.locator('label', { hasText: '687,97' }).locator('input[type=radio]').first().check()
       await fenetre.getByRole('button', { name: 'Réunir', exact: true }).click()
       await page.waitForTimeout(1500)
       if (await page.locator('.main tbody tr', { hasText: '10/12/2026' }).count() !== 1) throw new Error('« Réunir » laisse deux échéances du 10/12/2026')

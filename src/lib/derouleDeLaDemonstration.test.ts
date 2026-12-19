@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { NATURE_MATERIEL, PLAN, composer, type Composition } from '../test/repetitionTiree'
-import { R, anneeDe2025, annee2026, libelleDeBanque, AMENDE_DE_2026, ASSURANCE, AUTRE_POUR_L_AMENDE, FACTURE_REMISEE_DE_2026, HONORAIRES, JANVIER_2027, PART_D_USAGE_MIXTE_DE_2026, SORTIE_DE_2026, type Annee2026 } from '../../outils/demonstration/annees.mts'
+import { R, anneeDe2025, jourOuvre, annee2026, libelleDeBanque, AMENDE_DE_2026, ASSURANCE, AUTRE_POUR_L_AMENDE, FACTURE_REMISEE_DE_2026, HONORAIRES, JANVIER_2027, PART_D_USAGE_MIXTE_DE_2026, SORTIE_DE_2026, type Annee2026 } from '../../outils/demonstration/annees.mts'
 import { PIECES_DE_DECEMBRE } from '../../outils/demonstration/fichiers.mts'
 import { FICHIER_DES_BORDEREAUX } from '../../outils/demonstration/bordereaux.mts'
 import { banquesDuDossier } from './banqueDuMouvement'
@@ -111,6 +111,15 @@ describe('l’exercice 2025 du déroulé (3.1, 3.2, 1.7), recalculé sur l’ann
 })
 
 describe('l’exercice 2026 du déroulé, sur l’année que le script tire (sans base)', () => {
+  // La relecture du 19/12/2026 : aucun prélèvement ni virement daté d'un jour où TARGET est fermé (un samedi, un dimanche, le 1er
+  // janvier, le Vendredi saint, le lundi de Pâques, le 1er mai, les 25 et 26 décembre) ; la carte et le versement d'espèces, tels quels.
+  it('les prélèvements et les virements des deux années et de décembre tombent un jour ouvré (annees.mts, `jourOuvre`)', () => {
+    const parLaBanque = [...anneeDe2025().mouvements, ...a26.mouvements, ...a26.decembre].filter((m) => !/^(CB |VERSEMENT ESPECES)/.test(m.libelle))
+    expect(parLaBanque.length).toBeGreaterThan(300)
+    expect(parLaBanque.filter((m) => jourOuvre(m.date) !== m.date).map((m) => `${m.date} ${m.libelle}`)).toEqual([])
+    expect([jourOuvre('2025-01-05'), jourOuvre('2025-04-18'), jourOuvre('2026-04-06'), jourOuvre('2026-12-25'), jourOuvre('2026-05-14')])
+      .toEqual(['2025-01-06', '2025-04-22', '2026-04-07', '2026-12-28', '2026-05-14'])
+  })
   it('les deux pièces à valider, dont le doublon probable de Hygiène Plus Démo (1.2, 1.6)', () => {
     expect(a26.aValider).toHaveLength(nombre(dit(/les tuiles \((\S+) pièces à valider/)[1]))
     expect(a26.aValider).toHaveLength(nombre(dit(/les (\S+) pièces à valider de 2026/)[1]))
@@ -186,7 +195,7 @@ describe('l’exercice 2026 du déroulé, sur l’année que le script tire (san
   })
 
   it('la facture de décembre 2025 restée due, réglée par le virement de janvier 2026 (1.7, 2.1)', () => {
-    const m = dit(/\*\*(M2025-\d{4})\*\* \((\d\d)\/(\d\d)\/(\d{4}), ([\d ]+,\d\d) €\), restée due au\s+31\/12\/2025, est réglée par le crédit « (VIR SEPA HONORAIRES M2025-\d{4}) » du (\d\d)\/(\d\d)\/(\d{4})/)
+    const m = dit(/\*\*(M2025-\d{4})\*\* \((\d\d)\/(\d\d)\/(\d{4}), ([\d ]+,\d\d) €\), restée due au\s+31\/12\/2025, est réglée par le crédit « (VIR SEPA RECU \/MOTIF FACTURE M2025-\d{4}) » du (\d\d)\/(\d\d)\/(\d{4})/)
     const d = a26.dueDe2025
     const a25 = anneeDe2025()
     // La seule facture de 2025 sans paiement, et son numéro dans l'ordre où le script valide les factures de 2025 : leur date.
@@ -240,7 +249,8 @@ describe('les données ajoutées pour la rencontre (DEMO3, 04/12/2026 : 6.2, 6.3
     const vies = a26.mouvements.filter((x) => x.libelle === m[8])
     expect(vies).toHaveLength(nombre(m[7]))
     for (const v of vies) {
-      expect([v.date.slice(8), Math.round(v.montant * 100)]).toEqual(['15', -centimes(m[9])])
+      // Le 15, ou le jour ouvré qui suit (un prélèvement ne se règle ni un samedi ni un dimanche : annees.mts, `jourOuvre`).
+      expect([v.date, Math.round(v.montant * 100)]).toEqual([jourOuvre(`${v.date.slice(0, 8)}15`), -centimes(m[9])])
       expect(v.classement).toMatchObject({ type: 'categorie', categorie: { id: ASSURANCE.id } })
     }
   })
