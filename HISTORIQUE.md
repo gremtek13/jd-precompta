@@ -61022,3 +61022,17 @@ la neuvième vague.
 
 **À ne pas réenquêter.** Seize caractères de début commun rapprochaient deux tiers différents (16 paires sur 28 libellés) ;
 un fichier dont seules des opérations de même montant changent de jour reste hors de portée, écrit dans le test.
+
+### 19/12/2026 — LA 59 EN PRODUCTION (329)
+
+Sur l'accord du cabinet (fiche VALIDCOTIS-migration (A)), `cotisations_a_la_validation` appliquée par l'outil : version
+`20261219160713`, l'empreinte de sa ligne d'historique égale au fichier (`594f9081…`), le corps de
+`garder_cotisations_a_la_validation()` à `27eb84c6…`, la production à 329. Rangée par un agent : le fichier renommé à cette
+version, texte inchangé ; la 59 hors du tableau et de la chaîne (restent douze et e7a) ; `COTISATIONS_A_LA_VALIDATION_PREVUES`
+levé, l'état d'avant joué par les fonctions `…Selon` ; son retour dans `preparees/retour/`. Les trois contrôles, en production
+et sur une copie portée à 329, égaux au dépôt : dérive 329 `debc65a1…`, socle 87 `df62e2e9…`, inventaire 4 289 `32ed46a2…`.
+« Démonstration » : 27 mouvements rapprochés d'une échéance, tous conformes ; `test`, aucun. En production :
+`regularisationDesCotisations` 56, `autresImpotsDesCotisations` 27, rien n'est resté ; cinq essais du jeu, que leur garde
+arrêterait sur ESSAI_IMPOSSIBLE (le premier accès du client d'essai est `test`, RLSPREM-Q1), et trois trop longs pour l'outil :
+tous justes sur la copie, `validationExercice` 250 compris (le détail au paragraphe 329 de `supabase/schema/README.md`). Reste :
+la copie de `cotisationsAEcrire` dans `agent-comptable` juge encore à deux centimes près (une jumelle et un redéploiement).

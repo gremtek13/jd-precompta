@@ -38,13 +38,16 @@ import { estFigee } from './validationExercice'
 const centimes = (n: number) => Math.round(n * 100)
 const auCentime = (n: number) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6
 
-// VALID-COTIS-Q1 (préparée n° 59, `cotisations_a_la_validation`, PAS APPLIQUÉE) : la base retiendra la validation d'un exercice
-// dont une échéance rapprochée n'a pas son écriture, et la jugera sur les seules lignes PROPRES au mouvement (ni pièce, ni
-// facture, ni encaissement : celles que `rapprocher_cotisation` remplace), au centime EXACT. Drapeau levé, l'écran juge comme
-// elle (`cotisationsAEcrire`) : le préalable qu'il dit avant le clic est le refus qu'elle rendrait. Baissé, l'écran d'hier — à
-// deux centimes près, toute ligne sans pièce comptée. Il se lève dans le commit qui range la migration dans l'export
-// (src/lib/cotisationsALaValidation.test.ts le confronte à son rangement).
-export const COTISATIONS_A_LA_VALIDATION_PREVUES: boolean = false
+// VALID-COTIS-Q1 (la n° 59, `cotisations_a_la_validation`, en production depuis le 19/12/2026, 329, par l'outil,
+// VALIDCOTIS-migration (A)) : la base retient la validation d'un exercice dont une échéance rapprochée n'a pas son écriture, et la
+// juge sur les seules lignes PROPRES au mouvement (ni pièce, ni facture, ni encaissement : celles que `rapprocher_cotisation`
+// remplace), au centime EXACT. LEVÉ (la migration rangée dans l'export, dans le même commit), l'écran juge comme elle
+// (`cotisationsAEcrire`) : le préalable qu'il dit avant le clic est le refus qu'elle rendrait. BAISSÉ — l'état d'avant, que les
+// tests jouent encore par les fonctions `…Selon` —, l'écran d'hier, à deux centimes près, toute ligne sans pièce comptée ; c'est
+// aussi le premier geste d'un retour : le drapeau rebaissé et l'application en ligne, puis le retour collé
+// (supabase/preparees/retour/20261219150100_retour_cotisations_a_la_validation.sql). src/lib/cotisationsALaValidation.test.ts le
+// confronte à son rangement.
+export const COTISATIONS_A_LA_VALIDATION_PREVUES: boolean = true
 
 /** Le montant d'une échéance : le versement saisi, sinon l'appel. Son SIGNE dit ce qu'elle est. */
 export function montantDeLEcheance(c: Pick<CotisationDeclaree, 'montant_verse' | 'montant_appele'>): number {

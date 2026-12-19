@@ -1,5 +1,6 @@
--- ESSAI DU FILET DES COTISATIONS À LA VALIDATION (VALID-COTIS-Q1 ; la migration préparée n° 59 `cotisations_a_la_validation`,
--- supabase/preparees/20261219150000_cotisations_a_la_validation.sql). Le défaut, montré par la répétition en base du 19/12/2026
+-- ESSAI DU FILET DES COTISATIONS À LA VALIDATION (VALID-COTIS-Q1 ; la n° 59 `cotisations_a_la_validation`, appliquée par l'outil le
+-- 19/12/2026, en production depuis (329) : supabase/schema/20261219160713_cotisations_a_la_validation.sql ; son retour :
+-- supabase/preparees/retour/). Le défaut, montré par la répétition en base du 19/12/2026
 -- (outils/repetition/enBase.mts, la variante c1) : une échéance rapprochée dont l'écriture ne porte plus ses parts se validait.
 -- SUR UNE RÉPLIQUE SEULEMENT : il crée un dossier, des échéances, des mouvements, des écritures et des exercices validés fictifs,
 -- simule la fin de la transaction en rendant les contraintes immédiates, passe outre des gardes (`session_replication_role`) pour

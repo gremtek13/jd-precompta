@@ -12,15 +12,17 @@ import type { CotisationDeclaree, EcritureBrouillon, ModeComptable } from './typ
 import { contientSql, derniereDefinitionSql, migrationRangee } from '../test/schema'
 import { NON_VALIDEE } from '../test/ecritures'
 
-// VALID-COTIS-Q1 (posée au cabinet le 19/12/2026, pas tranchée) : la préparée n° 59 (`cotisations_a_la_validation`) pose un filet
-// différé sur `exercices_valides` — la validation d'un exercice se refuse tant qu'un mouvement de l'exercice rapproché d'une
-// échéance de cotisation n'a pas son écriture à jour. Ce test confronte son texte à la fonction dont il redit la composition
-// (`rapprocher_cotisation`, 243) et aux refus que l'écran dit avant le clic, et joue les deux états du drapeau de l'écran
-// (`COTISATIONS_A_LA_VALIDATION_PREVUES`), qui juge comme le filet une fois levé.
+// VALID-COTIS-Q1 (posée au cabinet le 19/12/2026 ; la n° 59 `cotisations_a_la_validation`, préparée le même jour, en production
+// depuis le 19/12/2026, 329, sous la version 20261219160713, par l'outil, VALIDCOTIS-migration (A) : le fichier rangé dans
+// l'export, les cas qui suivent jugent alors l'export) pose un filet différé sur `exercices_valides` — la validation d'un exercice
+// se refuse tant qu'un mouvement de l'exercice rapproché d'une échéance de cotisation n'a pas son écriture à jour. Ce test
+// confronte son texte à la fonction dont il redit la composition (`rapprocher_cotisation`, 243) et aux refus que l'écran dit avant
+// le clic, et joue les deux états du drapeau de l'écran (`COTISATIONS_A_LA_VALIDATION_PREVUES`, levé avec le rangement), qui juge
+// comme le filet.
 
 const RACINE = new URL('../../', import.meta.url)
 const lire = (chemin: string) => readFileSync(new URL(chemin, RACINE), 'utf8')
-const MIGRATION = lire('supabase/preparees/20261219150000_cotisations_a_la_validation.sql')
+const MIGRATION = lire('supabase/schema/20261219160713_cotisations_a_la_validation.sql')
 const RETOUR = lire('supabase/preparees/retour/20261219150100_retour_cotisations_a_la_validation.sql')
 const RAPPROCHER = derniereDefinitionSql('rapprocher_cotisation')
 
@@ -47,7 +49,7 @@ describe('le drapeau de l’écran suit le rangement de la migration', () => {
   })
 })
 
-describe('la préparée n° 59 recompose l’écriture comme `rapprocher_cotisation`', () => {
+describe('la n° 59 recompose l’écriture comme `rapprocher_cotisation`', () => {
   it('le bloc de la composition, recopié à la lettre', () => {
     expect(composition(FILET, 'ecrites')).toBe(composition(RAPPROCHER, 'recues'))
     // Et ses quatre lignes, que l'écran compose aussi (`ecritureDeLaCotisation`), au plan par défaut.
@@ -208,8 +210,9 @@ describe('le retour retire le filet et sa fonction, rien d’autre', () => {
 })
 
 // L'ÉCRAN, DANS SES DEUX ÉTATS : drapeau baissé, le jugement d'hier (toute ligne sans pièce du mouvement, à deux centimes près) ;
-// levé, celui du filet (les lignes propres au mouvement, au centime exact). L'écriture juste et l'écriture absente se jugent de
-// même dans les deux états ; un centime d'écart et la ligne d'un encaissement laissée sur le mouvement les départagent.
+// levé — l'état d'aujourd'hui, la n° 59 en production —, celui du filet (les lignes propres au mouvement, au centime exact).
+// L'écriture juste et l'écriture absente se jugent de même dans les deux états ; un centime d'écart et la ligne d'un encaissement
+// laissée sur le mouvement les départagent.
 describe('cotisationsAEcrire, selon COTISATIONS_A_LA_VALIDATION_PREVUES', () => {
   const banques = banquesDuDossier({ etat: 'sans_objet' }, PLAN_PAR_DEFAUT)
   const ligne = (o: Partial<EcritureBrouillon>): EcritureBrouillon => ({
@@ -227,7 +230,7 @@ describe('cotisationsAEcrire, selon COTISATIONS_A_LA_VALIDATION_PREVUES', () => 
   const juger = (exact: boolean, ecritures: readonly EcritureBrouillon[], mode: ModeComptable = 'tresorerie') =>
     cotisationsAEcrireSelon(exact, ecritures, [mouvementRapproche()], [echeance()], mode, null, PLAN_PAR_DEFAUT, banques).length
 
-  it('le drapeau baissé est le jugement d’hier, à l’octet', () => {
+  it('l’état d’aujourd’hui est celui du drapeau, levé avec la n° 59 rangée, à l’octet', () => {
     for (const ecritures of [JUSTE, [], JUSTE.slice(1)]) {
       expect(cotisationsAEcrire(ecritures, [mouvementRapproche()], [echeance()], 'tresorerie', null, PLAN_PAR_DEFAUT, banques))
         .toEqual(cotisationsAEcrireSelon(COTISATIONS_A_LA_VALIDATION_PREVUES, ecritures, [mouvementRapproche()], [echeance()], 'tresorerie', null, PLAN_PAR_DEFAUT, banques))

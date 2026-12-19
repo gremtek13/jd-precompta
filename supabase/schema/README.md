@@ -2049,3 +2049,46 @@ Son retour reste dans `supabase/preparees/retour/`, PAR L'OUTIL, sur l'accord du
 cinquante-trois reviennent à `public`) ; il se joue avant les retours de `stockage_sans_mise_a_jour`,
 `logos_des_cabinets_sans_listage` et `piece_figee_dans_le_stockage`, puis le fichier quitte l'export et le socle revient à
 `to public`. Aucune Edge Function, aucun drapeau, rien au plan de sauvegarde.
+
+**Par l'outil, `20261219160713_cotisations_a_la_validation` (329, la préparée 59).** Appliquée le 19/12/2026 par
+`apply_migration`, sur l'accord du cabinet (VALID-COTIS-Q1 (A), VALIDCOTIS-migration (A)), sous la ligne d'historique que
+l'outil date : le fichier, préparé sous `20261219150000`, se renomme à cette version ; texte inchangé à l'octet
+(`594f9081d84757cc0f70d32aeed76226`, 20 019 octets, sans retour chariot : l'empreinte du fichier et celle de la ligne
+d'historique). 329 : une fonction, `garder_cotisations_a_la_validation()` (`security definer`, `search_path` à `public`, son
+exécution retirée à `public`, `anon`, `authenticated` et `service_role` ; corps `27eb84c64bef93db1c7c30c49c0f9aad`), et un
+déclencheur de contrainte différé, `exercices_valides_releves_des_cotisations` (après l'insertion dans `exercices_valides`,
+`deferrable initially deferred`, `when (current_user <> 'authenticated')`), le troisième des quatre filets différés de la
+validation dans leur ordre de nom (après l'ouverture suivante et la banque partagée, avant les sorties écrites) : un exercice
+dont une échéance rapprochée n'a pas son écriture — les lignes propres au mouvement (ni pièce, ni facture, ni encaissement),
+recomposées comme `rapprocher_cotisation` les écrit, au centime exact et à la date du mouvement — ne se valide plus. Ni table,
+ni colonne, ni policy, aucun droit ouvert, aucune donnée. Relevés en production le 19/12/2026, en lecture seule, après
+l'application, et égaux au dépôt : la dérive, 329 fichiers et 329 migrations, `debc65a19491ba6b953c0b0d2b12dc32` ; le socle,
+87 instructions, `df62e2e9c650f1f3bc533c54db492255`, inchangé ; l'inventaire, 4 289 objets,
+`32ed46a2acdcb816467bc1147de89d23` (4 286 à 328 : la fonction, le déclencheur et sa contrainte). Le déclencheur activé et
+différé, la fonction sans droit d'exécution pour `anon`, `authenticated` ni `service_role`. Dans les dossiers d'essai :
+« Démonstration », 27 mouvements rapprochés d'une échéance (14 dans 2025, l'exercice validé, 13 dans 2026), tous à leur
+écriture au centime — un recollage de son fichier, qui valide 2025, passerait le filet ; `test`, aucun. En production, par
+`execute_sql`, dans leurs transactions annulées : `regularisationDesCotisations`, 56 étapes justes (sa validation de 2025,
+les différés jugés aussitôt, passe le filet), `autresImpotsDesCotisations`, 27 dont « rien n'est resté », et aucun de leurs
+dossiers jetables relu ensuite. Ne s'y rejouent pas : `cotisationsALaValidation`, `sortiesALaValidation`,
+`banquePartageeALaValidation` et `ouvertureSuivanteALaValidation` (sur une réplique seulement) ; `validationExercice`,
+`cotisationPersonnelle`, `retraitPaiementPersonnel`, `liquidationTva` et `piecesHorsDeFrance`, que leur garde de départ
+arrête sur ESSAI_IMPOSSIBLE avant toute écriture (elle prend le premier accès du client d'essai par identifiant, et c'est
+celui de `test` : RLSPREM-Q1 ; relu en base, aucun n'a été envoyé) ;
+`caisse`, `ventesFacturees` et `ecrituresVentesFacturees`, trop longs pour être recopiés dans un appel de l'outil (337 296,
+127 464 et 97 569 octets sans leurs lignes de commentaire ; `validationExercice` aussi, 149 090) ; `parametresDesCotisations`
+et `gardesDeLaValidation`, laissés à la copie. Tous joués sur une copie de la copie semée à 324, portée à 329 par le texte des
+cinq migrations sous leurs lignes d'historique, appliquées par le propriétaire, et qui rend les trois mêmes contrôles :
+`cotisationsALaValidation` 0 en faute sur 38 et 11 mutations sur 11, `sortiesALaValidation` 0 sur 24 et 11 sur 11,
+`banquePartageeALaValidation` 0 sur 17 et 8 sur 8, `ouvertureSuivanteALaValidation` 0 sur 13 et 5 sur 5,
+`gardesDeLaValidation` 21, `retraitPaiementPersonnel` 24, `regularisationDesCotisations` 56, `autresImpotsDesCotisations` 27,
+`parametresDesCotisations` 62, `cotisationPersonnelle` 91, `cotisationRapprochee` 51, `liquidationTva` 75,
+`piecesHorsDeFrance` 197, `ecrituresVentesFacturees` 209, `ventesFacturees` 339, `caisse` 694 (une étape EN ATTENTE de la
+61), et les communs (`validationExercice` 250, `fonctionsDuDossierParDAutres` 528 appels sur 132 fonctions,
+`citationsEntreDossiers` 0 en faute sur 158, `droitsHorsRls` 20, `objetsDAilleurs` 0 en faute sur 1 074 sondes). `rls.sql`
+ne se rejoue pas : aucune policy ne change. La 59 sort du tableau des préparées et de l'ordre de la chaîne (restent les douze
+de la chaîne et e7a). `COTISATIONS_A_LA_VALIDATION_PREVUES` levé (`src/lib/cotisationRapprochee.ts`) : l'écran juge comme la
+base, l'état d'avant joué par les fonctions `…Selon`. Son retour reste dans `supabase/preparees/retour/`, à coller sur l'accord
+du cabinet (le mot qui retire retient l'outil), le drapeau rebaissé d'abord et l'application en ligne. Aucune Edge Function
+(la copie de `cotisationsAEcrire` dans `agent-comptable` garde le jugement d'hier, à deux centimes près), rien au plan de
+sauvegarde.

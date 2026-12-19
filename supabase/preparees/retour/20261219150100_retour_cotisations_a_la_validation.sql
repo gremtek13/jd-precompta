@@ -1,4 +1,5 @@
--- LE RETOUR DE LA MIGRATION n° 59, `cotisations_a_la_validation` (supabase/preparees/20261219150000_cotisations_a_la_validation.sql).
+-- LE RETOUR DE LA MIGRATION n° 59, `cotisations_a_la_validation` (en production depuis le 19/12/2026 par l'outil, 329 :
+-- supabase/schema/20261219160713_cotisations_a_la_validation.sql ; le drapeau se rebaisse d'abord, l'application en ligne).
 -- À COLLER, sur l'accord du cabinet (le mot qui retire retient l'outil) : il retire le filet de la validation et sa fonction, rien
 -- d'autre — ni table, ni colonne, ni donnée. Ce qu'il rend : la base d'avant, où seul l'écran (les préalables
 -- `cotisations-sans-ecriture` et `cotisations-rapprochement-refuse`) retient la validation d'une échéance rapprochée dont l'écriture
