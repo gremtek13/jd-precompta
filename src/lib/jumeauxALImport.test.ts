@@ -5,7 +5,7 @@ import { AUCUNE_DECISION, interpreterReleve, partagerParMultiplicite, signatureM
 import { periodesCouvertes, relireLesControles, type ControleARelire, type PeriodeCouverte } from './couvertureRelue'
 import { partDuCompte, type CompteDuReleve } from './importParCompte'
 import {
-  compatibilite, DEBUT_COMMUN_MINIMAL, JUMEAUX_A_L_IMPORT_PREVUS, libelleNormalise, ligneDUnJumeau, partagerAvecLesJumeaux,
+  compatibilite, DEBUT_COMMUN_DU_NAME, DEBUT_COMMUN_MINIMAL, JUMEAUX_A_L_IMPORT_PREVUS, libelleNormalise, ligneDUnJumeau, partagerAvecLesJumeaux,
   phraseDesJumeaux, phraseDesJumeauxRetenus, rangsChanges,
 } from './jumeauxALImport'
 import type { ControleSolde } from './soldeReleve'
@@ -42,10 +42,39 @@ describe('compatibilite', () => {
     expect(compatibilite('CB', 'CB PHARMACIE FICTIVE')).toBeNull()
     expect(compatibilite('', 'CB PHARMACIE FICTIVE')).toBeNull()
   })
-  it('le seuil du début commun est mordant : quinze caractères ne suffisent pas, seize oui', () => {
+  // Mesuré à la relecture adverse du 19/12/2026 : sur 28 libellés DISTINCTS qu'un praticien de santé voit le même jour au même
+  // montant (fictifs, aux formes publiques des banques), seize caractères de début commun en rapprochaient 16 paires sur 378 —
+  // toutes de deux tiers ou de deux opérations différentes : les mots de la banque dépassent seize caractères (« PAIEMENT PAR CARTE
+  // X1234 », vingt-cinq), et deux virements de l'assurance maladie ne diffèrent que par leur référence.
+  it('deux tiers, ou deux références, sous les mêmes mots de la banque ne sont jamais compatibles', () => {
+    const paires: [string, string][] = [
+      ['VIR SEPA CPAM DES BOUCHES DU RHONE REF 2025061200001', 'VIR SEPA CPAM DES BOUCHES DU RHONE REF 2025061200002'],
+      ['VIR SEPA CPAM DU VAR PAIEMENT LOT 0412', 'VIR SEPA CPAM DU VAR PAIEMENT LOT 0413'],
+      ['VIREMENT DE CPAM BOUCHES DU RHONE NOEMIE 123456', 'VIREMENT DE CPAM BOUCHES DU RHONE NOEMIE 123457'],
+      ['VIR SEPA MUTUELLE FICTIVE SANTE TIERS PAYANT 0001', 'VIR SEPA MUTUELLE FICTIVE SANTE TIERS PAYANT 0002'],
+      ['PRLV SEPA URSSAF PACA COTISATIONS 06/2025', 'PRLV SEPA URSSAF PACA REGULARISATION 2024'],
+      ['PRLV SEPA CARPIMKO COTISATION PROVISIONNELLE', 'PRLV SEPA CARPIMKO COTISATION REGULARISATION'],
+      ['PAIEMENT PAR CARTE X1234 PHARMACIE CENTRALE 12/06', 'PAIEMENT PAR CARTE X1234 BOULANGERIE DU PORT 12/06'],
+      ['PAIEMENT PAR CARTE X1234 PARKING INDIGO 12/06', 'PAIEMENT PAR CARTE X1234 PARKING INDIGO 13/06'],
+      ['CARTE X1234 12/06 STATION TOTAL', 'CARTE X1234 12/06 STATION ESSO'],
+      ['FACTURE CARTE DU 120625 PHARMACIE CENTRALE CARTE 4974XXXXXXXX1234', 'FACTURE CARTE DU 120625 BOULANGERIE DU PORT CARTE 4974XXXXXXXX1234'],
+      ['REMISE CHEQUE N 1234567', 'REMISE CHEQUE N 1234568'],
+      ['VIR SEPA RETROCESSION DR FICTIF JUIN', 'VIR SEPA RETROCESSION DR FICTIVE JUIN'],
+    ]
+    expect(paires.filter(([a, b]) => compatibilite(a, b) !== null)).toEqual([])
+  })
+  it('le NAME d’un OFX coupé en fin de mot, puis un MEMO sans rapport : le même début, au-delà de 32 caractères', () => {
+    const entier = 'PRLV SEPA URSSAF FICTIVE COTISATIONS PROVISIONNELLES'
+    expect(compatibilite(`${'PRLV SEPA URSSAF FICTIVE COTISATIONS'.slice(0, 32)} — REF 0042`, entier)).toBe('debut_commun')
+    expect(compatibilite('VIR SEPA HONORAIRES FICTIFS DUPONT — REF 0042', 'VIR SEPA HONORAIRES FICTIFS DUPONT JUIN')).toBe('debut_commun')
+  })
+  it('le seuil du début commun est mordant : quinze caractères ne suffisent pas, seize oui ; coupé entre deux mots, trente-deux', () => {
     expect(DEBUT_COMMUN_MINIMAL).toBe(16)
-    expect(compatibilite('ABCDEFGHIJKLMNO X', 'ABCDEFGHIJKLMNO Y')).toBe('debut_commun') // « ABCDEFGHIJKLMNO » + espace
-    expect(compatibilite('ABCDEFGHIJKLMN X', 'ABCDEFGHIJKLMN Y')).toBeNull()
+    expect(compatibilite('ABCDEFGHIJKLMNOP REF', 'ABCDEFGHIJKLMNOPQRS')).toBe('debut_commun') // coupé au milieu d'un mot
+    expect(compatibilite('ABCDEFGHIJKLMNO REF', 'ABCDEFGHIJKLMNOQRS')).toBeNull()
+    expect(DEBUT_COMMUN_DU_NAME).toBe(32)
+    expect(compatibilite(`${'A'.repeat(31)} X`, `${'A'.repeat(31)} Y`)).toBe('debut_commun') // 31 lettres et l'espace : 32
+    expect(compatibilite(`${'A'.repeat(30)} X`, `${'A'.repeat(30)} Y`)).toBeNull()
   })
 })
 
@@ -73,12 +102,16 @@ describe('partagerAvecLesJumeaux', () => {
     expect(coche.retenus).toBe(0)
   })
 
-  it('deux vrais paiements identiques le même jour, un seul déjà en base : un jumeau, le second s’importe', () => {
+  it('deux vrais paiements identiques le même jour, un seul déjà en base : un jumeau, possible, et les deux s’importent', () => {
     const base = [m('2025-06-12', 'CB PHARMACIE FICTIVE', -12.5)]
     const fichier = [m('2025-06-12', 'CB PHARMACIE FICT', -12.5), m('2025-06-12', 'CB PHARMACIE FICT', -12.5)]
     const p = partagerAvecLesJumeaux(fichier, base, JUIN, AUCUN)
     expect(p.jumeaux.map((j) => j.rang)).toEqual([0])
-    expect(p.nouvelles).toEqual([fichier[1]])
+    // Le relevé qui couvre le 12/06 porte un paiement, le fichier deux : ils ne concordent pas (relecture adverse du 19/12/2026),
+    // l'un des deux ne dit pas tout, et rien ne dit lequel — le jumeau n'est que possible, et s'importe (le cabinet peut le décocher).
+    expect(p.jumeaux[0]).toMatchObject({ nature: 'possible', raison: 'releve_different', importee: true })
+    expect(p.nouvelles).toEqual(fichier)
+    expect(partagerAvecLesJumeaux(fichier, base, JUIN, new Set([0])).nouvelles).toEqual([fichier[1]])
     // Sous le même libellé, le dédoublonnage d'hier les apparie déjà : l'un retrouvé, l'autre importé, aucun jumeau.
     const memes = [m('2025-06-12', 'CB PHARMACIE FICTIVE', -12.5), m('2025-06-12', 'CB PHARMACIE FICTIVE', -12.5)]
     const q = partagerAvecLesJumeaux(memes, base, JUIN, AUCUN)
@@ -87,12 +120,17 @@ describe('partagerAvecLesJumeaux', () => {
 
   it('les deux paiements en base et le fichier sous un autre libellé : deux jumeaux, un pour un, rien ne s’importe', () => {
     const base = [m('2025-06-12', 'CB PHARMACIE FICTIVE', -12.5), m('2025-06-12', 'CB PHARMACIE FICTIVE', -12.5)]
-    const fichier = [m('2025-06-12', 'PAIEMENT CB PHARMACIE FICTIVE', -12.5), m('2025-06-12', 'PAIEMENT CB PHARMACIE FICTIVE', -12.5), m('2025-06-12', 'PAIEMENT CB PHARMACIE FICTIVE', -12.5)]
+    const fichier = [m('2025-06-12', 'PAIEMENT CB PHARMACIE FICTIVE', -12.5), m('2025-06-12', 'PAIEMENT CB PHARMACIE FICTIVE', -12.5)]
     const p = partagerAvecLesJumeaux(fichier, base, JUIN, AUCUN)
-    expect(p.jumeaux.map((j) => j.rang)).toEqual([0, 1])
+    expect(p.jumeaux.map((j) => [j.rang, j.nature])).toEqual([[0, 'probable'], [1, 'probable']])
     expect(new Set(p.jumeaux.map((j) => j.enBase)).size).toBe(2)
-    // Le troisième : la base n'en porte que deux, il s'importe.
-    expect(p.nouvelles).toEqual([fichier[2]])
+    expect(p.nouvelles).toEqual([])
+    // Un troisième au fichier : la base n'en porte que deux, il s'importe — et le fichier ne concorde plus avec le relevé du 12/06,
+    // les deux autres ne sont que possibles (relecture adverse du 19/12/2026).
+    const trois = [...fichier, m('2025-06-12', 'PAIEMENT CB PHARMACIE FICTIVE', -12.5)]
+    const q = partagerAvecLesJumeaux(trois, base, JUIN, AUCUN)
+    expect(q.jumeaux.map((j) => [j.rang, j.nature])).toEqual([[0, 'possible'], [1, 'possible']])
+    expect(q.nouvelles).toEqual(trois)
   })
 
   it('un mouvement d’un autre tiers, même jour et même montant : jamais probable — possible dans un jour couvert, rien ailleurs', () => {
@@ -149,6 +187,78 @@ describe('partagerAvecLesJumeaux', () => {
   })
 })
 
+// LA RELECTURE ADVERSE DU 19/12/2026 : l'argument « un jour couvert par un relevé qui tient porte toutes ses opérations » suppose que
+// le fichier date les opérations comme le relevé en base. Le même mois sous deux formats peut les dater autrement : un paiement
+// par carte passé au compte le lendemain de l'achat (la date de comptabilisation du CSV) et daté de l'achat (la date en tête de
+// ligne d'un PDF, lib/relevePdf.ts).
+describe('partagerAvecLesJumeaux — le fichier qui ne date pas comme le relevé (relecture adverse)', () => {
+  const MARS: PeriodeCouverte[] = [{ debut: '2025-03-01', fin: '2025-03-31' }]
+  const jour = (j: number) => `2025-03-${String(j).padStart(2, '0')}`
+  // Un parking à 3,50 € chaque jour du 28 février au 31 mars. Le CSV de mars en base, à la date de comptabilisation (le lendemain) :
+  // les passages du 28/02 au 30/03, datés du 01/03 au 31/03 ; le passage du 31/03 est daté du 01/04, hors du relevé de mars.
+  const parkingsEnBase = Array.from({ length: 31 }, (_, k) => m(jour(k + 1), 'CB PARKING FICTIF CENTRE', -3.5, 'mars.csv'))
+  // Le PDF de mars, à la date de l'achat : les passages du 01/03 au 31/03.
+  const parkingsDuPdf = Array.from({ length: 31 }, (_, k) => m(jour(k + 1), 'PAIEMENT CB PARKING FICTIF CENTRE', -3.5, null))
+  const virement = m('2025-03-10', 'VIR CLIENT FICTIF', 400, 'mars.csv')
+
+  it('un autre achat par carte change de jour : le fichier ne concorde pas, aucun jumeau probable — le passage du 31/03 n’est pas écarté', () => {
+    // Un achat du 14/03 en librairie, compté au 15/03.
+    const base = [...parkingsEnBase, virement, m('2025-03-15', 'CB LIBRAIRIE FICTIVE', -27.9, 'mars.csv')]
+    const fichier = [...parkingsDuPdf, { ...virement, source_fichier: null }, m('2025-03-14', 'PAIEMENT CB LIBRAIRIE FICTIVE', -27.9, null)]
+    const p = partagerAvecLesJumeaux(fichier, base, MARS, AUCUN)
+    // Le virement est au même jour sous le même libellé : un double exact. Les 31 parkings retrouvent chacun un parking au même jour.
+    expect(p.dejaPresentes).toBe(1)
+    expect(p.jumeaux).toHaveLength(31)
+    // Hier (le commit relu), tous probables : le passage réel du 31/03, que la base n'a pas (il est au 01/04 du CSV), était écarté.
+    expect(p.jumeaux.filter((j) => j.nature === 'probable')).toEqual([])
+    expect(p.jumeaux.every((j) => j.raison === 'releve_different' && j.importee)).toBe(true)
+    expect(p.nouvelles).toContain(fichier[30])
+  })
+
+  it('ce que la règle ne voit pas : SEULS des montants égaux changent de jour — le passage du 31/03 reste écarté (écrit, pas corrigé)', () => {
+    const p = partagerAvecLesJumeaux([...parkingsDuPdf, { ...virement, source_fichier: null }], [...parkingsEnBase, virement], MARS, AUCUN)
+    expect(p.jumeaux.every((j) => j.nature === 'probable')).toBe(true)
+    expect(p.nouvelles).not.toContain(parkingsDuPdf[30])
+  })
+
+  it('un relevé qui tient et un fichier qui porte une opération de plus dans ses jours : le jumeau n’est que possible', () => {
+    // Le relevé en base tient (rien n'a bougé depuis son import), mais le fichier porte, dans les mêmes jours, un paiement de plus
+    // que lui : l'un des deux ne dit pas tout, et rien ne dit lequel.
+    const base = [m('2025-06-05', 'PRLV SEPA URSSAF FICTIVE COTISATIONS PROVISIONNELLES', -900)]
+    const fichier = [m('2025-06-05', 'PRLV SEPA URSSAF FICTIVE COTISAT', -900, null), m('2025-06-08', 'CB LIBRAIRIE FICTIVE', -27.9, null)]
+    const p = partagerAvecLesJumeaux(fichier, base, JUIN, AUCUN)
+    expect(p.jumeaux).toEqual([expect.objectContaining({ nature: 'possible', raison: 'releve_different', importee: true })])
+    expect(p.nouvelles).toEqual(fichier)
+  })
+
+  it('un fichier qui ne recouvre qu’une partie du relevé se juge sur les jours qu’il couvre', () => {
+    const base = [m('2025-06-02', 'PRLV SEPA FOURNISSEUR FICTIF', -100), m('2025-06-20', 'PRLV SEPA URSSAF FICTIVE COTISATIONS PROVISIONNELLES', -900)]
+    // Du 15/06 au 15/07 : le 02/06 n'est pas dans le fichier, et ne compte pas.
+    const fichier = [m('2025-06-20', 'PRLV SEPA URSSAF FICTIVE COTISAT', -900, null), m('2025-07-15', 'VIR CLIENT FICTIF', 400, null)]
+    const p = partagerAvecLesJumeaux(fichier, base, JUIN, AUCUN)
+    expect(p.jumeaux).toEqual([expect.objectContaining({ nature: 'probable', rang: 0 })])
+    expect(p.nouvelles).toEqual([fichier[1]])
+  })
+})
+
+describe('partagerAvecLesJumeaux — l’appariement ne dépend pas de l’ordre du fichier (relecture adverse)', () => {
+  // Deux virements de l'assurance maladie au même jour et au même montant, déjà en base sous deux formes ; le fichier les porte
+  // sous la forme de l'un. Le virement 0002 commence comme le 0001 (seize caractères et plus) : pris dans l'ordre du fichier, il
+  // prenait le mouvement du 0001, et le 0001, copie exacte, n'était plus que « possible ».
+  const B1 = m('2025-06-12', 'VIR SEPA CPAM FICTIVE DES BOUCHES REF 0001', 61.25)
+  const B2 = m('2025-06-12', 'VIREMENT ASSURANCE MALADIE 0002', 61.25)
+  const F1 = m('2025-06-12', 'VIR SEPA CPAM FICTIVE DES BOUCHES REF 0001 ', 61.25, null)
+  const F2 = m('2025-06-12', 'VIR SEPA CPAM FICTIVE DES BOUCHES REF 0002', 61.25, null)
+  for (const [nom, fichier] of [['dans l’ordre', [F1, F2]], ['à rebours', [F2, F1]]] as const) {
+    it(`${nom} : la copie exacte retrouve son mouvement, et seule elle est probable`, () => {
+      const p = partagerAvecLesJumeaux(fichier, [B1, B2], JUIN, AUCUN)
+      const de = (f: typeof F1) => p.jumeaux.find((j) => j.operation === f)
+      expect(de(F1)).toMatchObject({ enBase: B1, nature: 'probable' })
+      expect(de(F2)).toMatchObject({ enBase: B2, nature: 'possible', raison: 'libelles_differents' })
+    })
+  }
+})
+
 describe('les phrases', () => {
   const base = [m('2025-06-05', 'PRLV SEPA URSSAF FICTIVE COTISATIONS PROVISIONNELLES', -900), m('2025-06-12', 'CB BOULANGERIE FICTIVE', -12.5)]
   const fichier = [m('2025-06-05', 'PRLV SEPA URSSAF FICTIVE COTISAT', -900, null), m('2025-06-12', 'CB PHARMACIE FICTIVE', -12.5, null)]
@@ -160,8 +270,8 @@ describe('les phrases', () => {
     expect(phraseDesJumeaux(p.jumeaux)).toBe('Une opération de ce fichier est probablement déjà au relevé sous un autre libellé : même jour '
       + 'et même montant qu’un mouvement de ce compte, un libellé compatible, et un jour qu’un relevé contrôlé couvre déjà et qui tient. '
       + 'Elle ne s’importera pas, sauf si vous cochez « Importer quand même ». Une opération de ce fichier a le jour et le montant d’un '
-      + 'mouvement déjà au relevé, sans que rien ne prouve que ce soit le même (libellés différents, ou jour qu’aucun relevé contrôlé ne '
-      + 'couvre) : elle s’importera, sauf si vous décochez « Importer ». Chacune ne retrouve qu’un mouvement : deux paiements identiques '
+      + 'mouvement déjà au relevé, sans que rien ne prouve que ce soit le même (libellés différents, jour qu’aucun relevé contrôlé ne '
+      + 'couvre, ou fichier qui ne porte pas les mêmes opérations que le relevé contrôlé de ce jour) : elle s’importera, sauf si vous décochez « Importer ». Chacune ne retrouve qu’un mouvement : deux paiements identiques '
       + 'le même jour restent deux opérations.')
     const deux = partagerAvecLesJumeaux([fichier[0], fichier[0]], [base[0], base[0]], JUIN, AUCUN)
     expect(phraseDesJumeaux(deux.jumeaux)).toMatch(/^2 opérations de ce fichier sont probablement .* Elles ne s’importeront pas/)
@@ -212,19 +322,31 @@ describe('la répétition, avril réimporté en OFX (variante a2)', () => {
     expect(relireLesControles(controles, apres).filter((r) => !r.tient).map((r) => r.controle.id)).toEqual(['releve-2025-4.csv'])
   })
 
-  it('levé : chacun est un jumeau probable de son original, rien ne s’importe, et chaque relevé tient', () => {
+  it('levé : chacun est un jumeau de son original, probable sauf un libellé coupé entre deux mots, et seul celui-là s’importe', () => {
     const p = partagerAvecLesJumeaux(avril, enBase.lignes, periodesCouvertes(controles, enBase.lignes), AUCUN)
     expect(p.jumeaux).toHaveLength(deLaBase.length)
-    expect(p.jumeaux.every((j) => j.nature === 'probable')).toBe(true)
     // Un pour un, et chacun retrouve le mouvement dont il est la copie (le libellé original, au même jour et au même montant).
     expect(new Set(p.jumeaux.map((j) => j.enBase)).size).toBe(deLaBase.length)
     expect(p.jumeaux.every((j) => j.operation.libelle === `${j.enBase.libelle.toUpperCase().slice(0, 16)} OFX`)).toBe(true)
-    expect(p.nouvelles).toEqual([])
-    expect(relireLesControles(controles, [...enBase.lignes, ...p.nouvelles]).every((r) => r.tient)).toBe(true)
+    // La variante coupe à SEIZE caractères (un vrai NAME d'OFX, à trente-deux) : « VIR FOURNISSEUR  OFX » est coupé entre deux mots,
+    // suivi d'un mot sans rapport, et seize caractères de début commun entre deux mots ne rapprochent plus deux libellés (relecture
+    // adverse du 19/12/2026 : « PAIEMENT PAR CARTE X1234 » en a vingt-cinq) — possible, et importé, avril ne tient plus de son montant.
+    const possibles = p.jumeaux.filter((j) => j.nature === 'possible')
+    expect(possibles.map((j) => [j.operation.libelle, j.raison])).toEqual([['VIR FOURNISSEUR  OFX', 'libelles_differents']])
+    expect(p.nouvelles).toEqual(possibles.map((j) => j.operation))
+    const relus = relireLesControles(controles, [...enBase.lignes, ...p.nouvelles])
+    expect(relus.filter((r) => !r.tient)).toEqual([expect.objectContaining({ controle: expect.objectContaining({ id: 'releve-2025-4.csv' }),
+      ecartCentimes: Math.round(possibles[0].operation.montant * 100) })])
+    // Décoché par le cabinet, rien ne s'importe, et chaque relevé tient.
+    const decoche = partagerAvecLesJumeaux(avril, enBase.lignes, periodesCouvertes(controles, enBase.lignes), new Set(possibles.map((j) => j.rang)))
+    expect(decoche.nouvelles).toEqual([])
+    expect(relireLesControles(controles, [...enBase.lignes, ...decoche.nouvelles]).every((r) => r.tient)).toBe(true)
     // Un jumeau coché « importer quand même » défait avril, de son montant : la carte « ne tient plus » le dira.
-    const coche = partagerAvecLesJumeaux(avril, enBase.lignes, periodesCouvertes(controles, enBase.lignes), new Set([0]))
-    const relus = relireLesControles(controles, [...enBase.lignes, ...coche.nouvelles])
-    expect(relus.find((r) => r.controle.id === 'releve-2025-4.csv')).toMatchObject({ tient: false, raison: 'mouvements_changes', ecartCentimes: Math.round(avril[0].montant * 100) })
+    const premier = p.jumeaux.find((j) => j.nature === 'probable')
+    if (!premier) throw new Error('aucun probable')
+    const coche = partagerAvecLesJumeaux(avril, enBase.lignes, periodesCouvertes(controles, enBase.lignes), new Set([...possibles.map((j) => j.rang), premier.rang]))
+    const relusCoche = relireLesControles(controles, [...enBase.lignes, ...coche.nouvelles])
+    expect(relusCoche.find((r) => r.controle.id === 'releve-2025-4.csv')).toMatchObject({ tient: false, raison: 'mouvements_changes', ecartCentimes: Math.round(premier.operation.montant * 100) })
   })
 
   it('sans relevé contrôlé (les CSV sans leurs soldes) : les jumeaux ne sont que possibles, et s’importent comme hier', () => {
