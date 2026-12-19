@@ -1,4 +1,4 @@
-import { telechargerLesOctets } from './telechargement'
+import { telechargerLesOctets, suivreUneAdresseEnTelechargement } from './telechargement'
 import { supabase } from './supabase'
 import { messageErreur } from './messageErreur'
 import { cheminDuDossier, MOTIF_CHEMIN_HORS_DU_DOSSIER } from './cheminDuDossier'
@@ -132,6 +132,31 @@ export async function ouvrirApercuDans(
     // Le réseau coupé sous la signature : l'onglet vide ne reste pas ouvert ; l'appelant dit l'erreur (il la rattrape).
     fermerLOnglet(onglet)
     throw e
+  }
+}
+
+// UN FICHIER DU STOCKAGE QUI SE TÉLÉCHARGE, JAMAIS UN ONGLET (19/12/2026) : un ZIP ou un XLSX (les packs) ne s'affiche dans aucun
+// navigateur ; l'onglet que `ouvrirApercu` ouvre vide dans le geste y resterait vide. Le chemin se juge d'abord contre son dossier
+// (rien n'est demandé au stockage sinon, comme `ouvrirApercu`), l'adresse est signée avec `download: nom` (le stockage répond
+// `Content-Disposition: attachment`, sous le nom donné, qui est celui de l'APPELANT : jamais une saisie), puis suivie par un lien
+// `<a download>` cliqué dans le document courant — aucun `window.open`, donc rien que le bloqueur de fenêtres puisse refuser.
+export async function telechargerDuStockage(
+  seau: string, chemin: string, validiteSecondes: number, dossierId: string, nom: string,
+): Promise<ResultatApercu> {
+  if (!cheminDuDossier(chemin, dossierId)) return refusDuChemin()
+  const { data, error } = await supabase.storage.from(seau).createSignedUrl(chemin, validiteSecondes, { download: nom })
+  if (error || !data) {
+    return {
+      ok: false,
+      cause: 'lien',
+      message: `Le lien de téléchargement n'a pas pu être créé (${messageErreur(error, 'raison inconnue')}).`,
+    }
+  }
+  try {
+    suivreUneAdresseEnTelechargement(data.signedUrl, nom)
+    return { ok: true }
+  } catch (e) {
+    return { ok: false, cause: 'telechargement', message: messageErreur(e, 'le fichier n’a pas pu être téléchargé') }
   }
 }
 

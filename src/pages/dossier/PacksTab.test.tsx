@@ -34,6 +34,7 @@ const faux = vi.hoisted(() => ({
   // gardé à part par `apercu.test.ts`.
   apercu: { ok: true } as { ok: true } | { ok: false; message: string },
   cheminsDemandes: [] as string[],
+  nomsDemandes: [] as string[],
   // La lecture de l'historique attend que le test la libère (voir `retenirPacks`) : on regarde l'écran PENDANT elle.
   portePacks: null as Promise<void> | null,
   lecturesPacks: 0,
@@ -64,8 +65,9 @@ vi.mock('../../lib/packGenerator', () => ({
 }))
 
 vi.mock('../../lib/apercu', () => ({
-  ouvrirApercu: (_seau: string, chemin: string) => {
+  telechargerDuStockage: (_seau: string, chemin: string, _validite: number, _dossierId: string, nom: string) => {
     faux.cheminsDemandes.push(chemin)
+    faux.nomsDemandes.push(nom)
     return Promise.resolve(faux.apercu)
   },
 }))
@@ -176,6 +178,7 @@ beforeEach(() => {
   faux.erreurPacks = null
   faux.apercu = { ok: true }
   faux.cheminsDemandes = []
+  faux.nomsDemandes = []
 })
 
 describe('PacksTab — l’aperçu suit la période affichée, pas la lecture la plus lente', () => {
@@ -265,6 +268,7 @@ describe('PacksTab — le téléchargement d’un pack', () => {
     await act(async () => { excel.click() })
 
     expect(faux.cheminsDemandes).toEqual(['d1/p/recap.xlsx'])
+    expect(faux.nomsDemandes).toEqual(['recap.xlsx'])
     expect(screen.queryAllByText(/bloquée par le navigateur/)).toHaveLength(0)
   })
 })

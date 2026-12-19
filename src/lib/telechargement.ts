@@ -41,3 +41,16 @@ export function telechargerLeTexte(nomFichier: string, contenu: string): void {
 export function telechargerLesOctets(nomFichier: string, octets: Uint8Array, type: string): void {
   telechargerLeBlob(nomFichier, new Blob([octets as Uint8Array<ArrayBuffer>], { type }))
 }
+
+/** Suit une adresse distante (une URL signée du stockage, qui répond en pièce jointe) par un lien cliqué dans le document courant : jamais `window.open`. Rien à libérer. */
+export function suivreUneAdresseEnTelechargement(adresse: string, nomFichier: string): void {
+  const lien = document.createElement('a')
+  lien.href = adresse
+  lien.download = nomFichier
+  document.body.appendChild(lien)
+  try {
+    lien.click()
+  } finally {
+    document.body.removeChild(lien)
+  }
+}
