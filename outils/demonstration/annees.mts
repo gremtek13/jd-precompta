@@ -1,7 +1,7 @@
 // LES DEUX ANNÉES DU DOSSIER DE DÉMONSTRATION (sorties de script.mts le 02/12/2026, DEMO8, à l'identique) : l'année 2025 et
 // l'année 2026 telles que le script les joue, tirées de la répétition (src/test/repetitionTiree.ts), sans aucune base. Pur : le
 // script les écrit dans une réplique, et src/lib/derouleDeLaDemonstration.test.ts y recalcule les chiffres que DEROULE.md annonce.
-import type { Categorie, CotisationDeclaree, OperationCaisse, Piece, PaiementAssuranceMaladie } from '../../src/lib/types'
+import type { ANouveau, Categorie, CotisationDeclaree, OperationCaisse, Piece, PaiementAssuranceMaladie } from '../../src/lib/types'
 import { genererEcheancier } from '../../src/lib/emprunts'
 import { AUTRE, D, NATURE_MATERIEL, tirerLAnnee, LOYER, type AnneeTiree, type MouvementTire, type FactureTiree } from '../../src/test/repetitionTiree'
 import { FOURNISSEURS, PIECES_DE_DECEMBRE } from './fichiers.mts'
@@ -40,9 +40,9 @@ function slugDuFournisseur(t: string): string {
   return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[^a-z0-9]+/)
     .filter((m) => m !== '' && !/^(fictif|fictive|fictifs|fictives|demo|imaginaire|imaginaires)$/.test(m)).join('-') || 'fournisseur'
 }
-/** L'année 2025 de la démonstration : la répétition tirée de sa graine, ses noms inventés. */
+/** L'année 2025 de la démonstration : la répétition tirée de sa graine, ses noms inventés, rendue vraisemblable (plus bas). */
 export function anneeDe2025(): AnneeTiree {
-  return renommer(tirerLAnnee(GRAINE_2025))
+  return rendre2025Vraisemblable(renommer(tirerLAnnee(GRAINE_2025)))
 }
 
 // ── CE QUE LE TIRAGE NE MONTRE PAS (DEMO3, 04/12/2026) : des données de 2026 ajoutées pour la rencontre de janvier 2027 ──────
@@ -55,6 +55,151 @@ export const HONORAIRES = commune('f0abeb6e-de1f-4e00-bf43-865d5ea10e93', 'honor
 export const ASSURANCE = commune('4a530aec-f059-4ab0-8743-b0c17bc373ed', 'assurance', 'Assurance', '616100', "Primes d'assurance", 30)
 /** Les catégories communes que le script cite en plus de celles du tirage. */
 export const COMMUNES_AJOUTEES: readonly Categorie[] = [HONORAIRES, ASSURANCE]
+
+// ── LE JEU RENDU VRAISEMBLABLE (DEMO-VRAI, 19/12/2026) ─────────────────────────────────────────────────────────────────
+// La relecture du 19/12/2026 jugeait les CALCULS justes et le JEU invraisemblable pour un masseur-kinésithérapeute installé
+// depuis 2019 en cabinet loué : des acomptes de l'Urssaf qui sautaient de 450 à 850 € d'un mois sur l'autre et deux fois
+// l'estimation de l'application, une CARPIMKO à la moitié de la sienne, une CSG-CRDS à 30 % pile, aucune CFE, aucune
+// assurance, ni cotisation ordinale, ni téléphone, ni logiciel ; le compte de l'exploitant au débit dans la balance reprise ;
+// des loyers sans quittance. Ce que ce bloc change, sur l'année tirée, sans toucher au tirage (src/test/repetitionTiree.ts, que
+// d'autres essais rejouent) ni à rien de ce que le déroulé MONTRE à dessein (l'amende, l'assurance-vie, le doublon, la DAS2,
+// les trois mouvements laissés de novembre, la pièce Pharmadémo, la table mise au rebut).
+
+/** La CFE : aucune catégorie commune ne la porte. Une catégorie du DOSSIER, que le script crée (l'écran « Catégories du
+ *  dossier » le ferait, lib/categoriesDuDossierLecture.ts), au 635110 et sous la ligne 12 de la 2035, « Contribution
+ *  économique territoriale », case JY (notice 2035-NOT-SD, cadre 3 ; la CFE en est la seule part due ici, la CVAE ne l'étant
+ *  pas sous 500 000 € de chiffre d'affaires, CGI, art. 1586 ter) — et non en BS, « Autres impôts », la ligne 13. */
+export const CFE: Categorie = { id: `${PREFIXE}080-000000000001`, dossier_id: D, code: 'cfe', libelle: 'CFE',
+  ordre: 100, compte_comptable: '635110', poste_2035: 'Contribution économique territoriale' }
+/** Les catégories que l'année 2025 cite en plus des cinq du tirage : l'assurance (commune) et la CFE (du dossier). */
+export const CATEGORIES_EN_PLUS: readonly Categorie[] = [ASSURANCE, CFE]
+/** La balance reprise : la trésorerie de fin 2024 relevée d'autant, pour que le relevé de 2025 ne passe jamais sous zéro (il
+ *  descendait à -2 645,80 € en septembre) et que les capitaux propres repris soient positifs, portés au 101000 « Capital
+ *  individuel », le compte de l'exploitant (108) soldé sur lui à chaque clôture (PCG, art. 1211-10 ; lib/reportDesSoldes.ts). */
+export const TRESORERIE_DE_FIN_2024_EN_PLUS = 9000
+export const COMPTE_DU_CAPITAL = '101000'
+/** Le loyer de 2026 : celui de 2025 révisé à l'anniversaire du bail, au 1er janvier, de l'indice des loyers commerciaux (le
+ *  tirage de 2026 en tirait un autre, 18 % plus bas). */
+export const LOYER_DE_2026 = 821.18
+/** Les cotisations, au niveau que l'application estime pour ce dossier (la carte du volet social de 2025, rejouée par
+ *  preuve.mts, étape 5 : l'Urssaf 3 063 €, la CARPIMKO 6 519 €). L'Urssaf prélève un acompte CONSTANT chaque mois, calculé sur
+ *  le dernier revenu connu, et la régularisation de l'année d'avant le 20 novembre (CSS, art. L131-6-2) : en 2025, 245 € par
+ *  mois (2 940 €), la régularisation de 2025 (123 €) appelée en novembre 2026 ; en 2026, l'estimation de 2025 en douze
+ *  (255 €). La CSG-CRDS d'un acompte, la part qu'elle tient dans l'estimation (2 625 € de 3 063 € : la maladie d'un
+ *  praticien conventionné est prise en charge par l'assurance maladie). La CARPIMKO, en dix mensualités de janvier à octobre,
+ *  au niveau de l'estimation de 2025 (deux échéances de 3 260 € seraient dites « inhabituelles » par la Vue d'ensemble,
+ *  au-delà de dix fois la médiane des débits). */
+export const COTISATIONS_VRAISEMBLABLES = {
+  2025: { urssaf: 245, csg: 209.97, regularisation: { montant: 96, csg: 82.27 }, carpimko: 651.9 },
+  2026: { urssaf: 255, csg: 218.54, regularisation: { montant: 123, csg: 105.41 }, carpimko: 651.9 },
+} as const
+/** Les mensualités de la CARPIMKO : prélevées le 12, de janvier à octobre. */
+const MENSUALITES_DE_LA_CARPIMKO = 10
+/** Les charges courantes d'un cabinet de kinésithérapie, chacune une pièce validée payée par un prélèvement rapproché d'elle. */
+interface ChargeCourante {
+  tiers: string; nature: string; banque: string; categorie: Categorie
+  echeances: readonly { piece: string; paiement: string; montant: number }[]
+}
+const chaqueMois = (an: number, mois: number, jourPiece: number, jourPaiement: number, montant: number) =>
+  Array.from({ length: mois }, (_, i) => ({ piece: `${an}-${String(i + 1).padStart(2, '0')}-${String(jourPiece).padStart(2, '0')}`,
+    paiement: `${an}-${String(i + 1).padStart(2, '0')}-${String(jourPaiement).padStart(2, '0')}`, montant }))
+/** Douze mois en 2025, onze en 2026 : le relevé de décembre 2026, importé en séance, reste celui d'hier. */
+function chargesCourantes(an: 2025 | 2026): ChargeCourante[] {
+  const mois = an === 2025 ? 12 : 11
+  return [
+    { tiers: 'Télécom Imaginaire', nature: 'facture', banque: 'PRLV TELECOM IMAGINAIRE', categorie: AUTRE, echeances: chaqueMois(an, mois, 2, 6, 39.99) },
+    { tiers: 'Logiciel Cabinet Fictif', nature: 'facture', banque: 'PRLV LOGICIEL CABINET FICTIF', categorie: AUTRE, echeances: chaqueMois(an, mois, 1, 10, 29.9) },
+    // L'assurance de responsabilité civile professionnelle (C. santé publ., art. L1142-2), une prime annuelle.
+    { tiers: 'Assurance Pro Imaginaire', nature: 'appel-de-prime', banque: 'PRLV ASSURANCE PRO IMAGINAIRE', categorie: ASSURANCE,
+      echeances: [{ piece: `${an}-01-05`, paiement: `${an}-01-15`, montant: an === 2025 ? 186.4 : 192.1 }] },
+    // La cotisation ordinale (C. santé publ., art. L4321-16), appelée en février, payée avant la fin mars.
+    { tiers: 'Ordre professionnel fictif', nature: 'appel-de-cotisation', banque: 'PRLV COTISATION ORDINALE FICTIVE', categorie: AUTRE,
+      echeances: [{ piece: `${an}-02-16`, paiement: `${an}-03-04`, montant: an === 2025 ? 298 : 305 }] },
+    // La CFE, l'avis mis en ligne mi-novembre et payé en ligne avant le 15 décembre (CGI, art. 1679 quinquies) : le 18
+    // novembre, que la pièce Pharmadémo du 21/11/2026 reste le dernier achat de novembre que le déroulé laisse à rapprocher.
+    { tiers: 'SIE de Ville-Fictive', nature: 'avis-de-cfe', banque: 'PAIEMENT CFE SIE VILLE-FICTIVE', categorie: CFE,
+      echeances: [{ piece: `${an}-11-12`, paiement: `${an}-11-18`, montant: an === 2025 ? 412 : 427 }] },
+  ]
+}
+/** Le bailleur des quittances de loyer. */
+const BAILLEUR = 'SCI du Cabinet Imaginaire'
+
+/** Les pièces et les prélèvements des charges courantes d'une année, et les quittances des loyers qu'elle prélève (`loyers`, les
+ *  mouvements du loyer à quittancer). `premier` : le premier numéro de pièce de l'année (genre 1), hors de ceux du tirage. */
+function piecesDesCharges(an: 2025 | 2026, modele: Piece, premier: number, loyers: readonly MouvementTire[]) {
+  let n = premier
+  const pieces: Piece[] = []
+  const mouvements: MouvementTire[] = []
+  const nouvelle = (tiers: string, nature: string, date: string, ttc: number, categorie: Categorie): Piece => {
+    const p: Piece = { ...modele, id: `00000000-0000-4000-8001-${String(n++).padStart(12, '0')}`, storage_path: `${D}/piece-${n}.pdf`,
+      storage_hash: `empreinte-demo-vrai-${an}-${n}`, nom_fichier: `${nature}-${slugDuFournisseur(tiers)}-${date}.pdf`, date_piece: date, tiers,
+      montant_ht: ttc, montant_tva: 0, montant_ttc: ttc, categorie_id: categorie.id, type_piece: 'achat', statut: 'validee', confiance: 'haute',
+      facture_id: null, part_personnelle_centimes: null, created_at: `${date}T10:00:00Z`, updated_at: `${date}T10:00:00Z` }
+    pieces.push(p)
+    return p
+  }
+  for (const charge of chargesCourantes(an)) {
+    for (const e of charge.echeances) {
+      const p = nouvelle(charge.tiers, charge.nature, e.piece, e.montant, charge.categorie)
+      mouvements.push({ date: e.paiement, libelle: charge.banque, montant: -e.montant, classement: { type: 'piece', pieceId: p.id } })
+    }
+  }
+  // Les quittances : chacune datée du premier du mois, du montant prélevé le 3.
+  const quittances = new Map<MouvementTire, Piece>()
+  for (const l of loyers) quittances.set(l, nouvelle(BAILLEUR, 'quittance-de-loyer', `${l.date.slice(0, 8)}01`, -l.montant, LOYER))
+  return { pieces, mouvements, quittances }
+}
+
+/** Les échéances de cotisation au niveau estimé, et les prélèvements de la CARPIMKO, qui remplacent ceux du tirage ;
+ *  `montant` : celui de chaque échéance de l'Urssaf, par son identifiant, pour le mouvement qui la paie ; `premier` : le
+ *  premier numéro d'échéance (genre 3) des mensualités de la CARPIMKO, hors de ceux du tirage. */
+function cotisationsAuNiveauEstime(an: 2025 | 2026, cotisations: readonly CotisationDeclaree[], premier: number) {
+  const n = COTISATIONS_VRAISEMBLABLES[an]
+  const carpimko = cotisations.filter((k) => k.organisme === 'carpimko')
+  if (carpimko.length !== 2) throw new Error(`${carpimko.length} échéances de la CARPIMKO tirées au lieu de deux.`)
+  const urssaf = cotisations.filter((k) => k.organisme !== 'carpimko').map((k): CotisationDeclaree => {
+    const [montant, csg] = k.nature === 'regularisation' ? [n.regularisation.montant, n.regularisation.csg] : [n.urssaf, n.csg]
+    return { ...k, montant_appele: montant, montant_verse: k.montant_verse === null ? null : montant, montant_csg_crds: csg }
+  })
+  const mensualites = Array.from({ length: MENSUALITES_DE_LA_CARPIMKO }, (_, i): CotisationDeclaree => {
+    const echeance = `${an}-${String(i + 1).padStart(2, '0')}-12`
+    return { ...carpimko[0], id: `00000000-0000-4000-8003-${String(premier + i).padStart(12, '0')}`, echeance, montant_appele: n.carpimko,
+      montant_verse: n.carpimko, montant_csg_crds: 0, created_at: `${echeance}T08:00:00Z` }
+  })
+  return {
+    cotisations: [...urssaf, ...mensualites], montant: new Map(urssaf.map((k) => [k.id, k.montant_appele])), retirees: new Set(carpimko.map((k) => k.id)),
+    prelevements: mensualites.map((k): MouvementTire => ({ date: k.echeance, libelle: 'PRLV CARPIMKO', montant: -k.montant_appele, classement: { type: 'cotisation', cotisationId: k.id } })),
+  }
+}
+
+/** L'année 2025 vraisemblable : la balance reprise au capital, les cotisations au niveau estimé, les charges courantes, les
+ *  quittances. Les crédits de l'assurance maladie gardent leurs paiements (leurs rangs refaits dans le relevé trié). */
+function rendre2025Vraisemblable(a: AnneeTiree): AnneeTiree {
+  const credits = new Map([...a.paiementsDuCredit].map(([rang, ids]) => [a.mouvements[rang], ids]))
+  const { cotisations, montant, retirees, prelevements } = cotisationsAuNiveauEstime(2025, a.cotisations, 100)
+  const loyers = a.mouvements.filter((m) => m.classement.type === 'categorie' && m.classement.categorie.id === LOYER.id)
+  const charges = piecesDesCharges(2025, a.pieces[0], 500, loyers)
+  const mouvements = [...a.mouvements.filter((m) => !(m.classement.type === 'cotisation' && retirees.has(m.classement.cotisationId))).map((m): MouvementTire => {
+    if (m.classement.type === 'cotisation') return { ...m, montant: -montant.get(m.classement.cotisationId)! }
+    const quittance = charges.quittances.get(m)
+    return quittance ? { ...m, classement: { type: 'piece', pieceId: quittance.id } } : m
+  }), ...prelevements, ...charges.mouvements].sort((p, q) => p.date.localeCompare(q.date))
+  // La balance reprise : la banque relevée, le capital pour solde, au crédit.
+  const soldeOuverture = Math.round((a.soldeOuverture + TRESORERIE_DE_FIN_2024_EN_PLUS) * 100) / 100
+  const signe = (x: ANouveau) => Math.round(x.montant * 100) * (x.sens === 'debit' ? 1 : -1)
+  const banque = a.aNouveaux.find((x) => x.compte === '512000')!
+  const autres = a.aNouveaux.filter((x) => x !== banque && x.libelle !== "Compte de l'exploitant")
+  if (autres.length !== a.aNouveaux.length - 2) throw new Error('La balance reprise du tirage n’a plus sa forme.')
+  const capital = Math.round(soldeOuverture * 100) + autres.reduce((s, x) => s + signe(x), 0)
+  if (capital <= 0) throw new Error(`Le capital repris serait au débit (${capital / 100} €).`)
+  const exploitant = a.aNouveaux.find((x) => x.libelle === "Compte de l'exploitant")!
+  const aNouveaux: ANouveau[] = [{ ...banque, montant: soldeOuverture }, ...autres,
+    { ...exploitant, compte: COMPTE_DU_CAPITAL, compte_origine: COMPTE_DU_CAPITAL, libelle: 'Capital individuel', sens: 'credit', montant: capital / 100 }]
+  return {
+    ...a, soldeOuverture, aNouveaux, cotisations, pieces: [...a.pieces, ...charges.pieces], mouvements,
+    paiementsDuCredit: new Map([...credits].map(([m, ids]) => [mouvements.indexOf(m), ids])), categoriesEnPlus: CATEGORIES_EN_PLUS,
+  }
+}
 /** LA DAS2 : un bénéficiaire inventé (un conseil en ergonomie du cabinet, des honoraires qui ne sont pas des rétrocessions),
  *  3 000 € TTC en trois notes payées par virement, au-dessus du seuil de 2 400 € de 2026 (CGI, art. 240 ; lib/etatDas2.ts, MILLESIMES_DAS2) ; un second,
  *  450 €, sous le seuil, la ligne « pour mémoire ». Chaque note est payée par un virement rapproché trois jours après elle. */
@@ -98,7 +243,7 @@ export const SORTIE_DE_2026 = { id: `${PREFIXE}063-000000000001`, bien: `${PREFI
  *  31/12/2026 ; la remise de chèques du 05/01 que la Vue d'ensemble de 2027 nomme (lib/chequesDuPassageDAnnee.ts). */
 export const JANVIER_2027 = { au: '2027-01-12', mouvements: [
   { date: '2027-01-05', libelle: 'REMISE CHEQUES N 12', montant: 240 },
-  { date: '2027-01-05', libelle: 'PRLV LOYER CABINET', montant: -662.77 },
+  { date: '2027-01-05', libelle: 'PRLV LOYER CABINET', montant: -LOYER_DE_2026 },
 ] } as const
 
 /** L'année suivante : une autre graine, ses identifiants décalés (aucun ne rencontre ceux de 2025), ses dates d'un an. */
@@ -129,8 +274,24 @@ export function annee2026(a25: AnneeTiree): Annee2026 {
     .replace(/\b(202[2-5])-(\d\d)-(\d\d)/g, (_, an: string, m: string, j: string) => `${Number(an) + 1}-${m}-${j}`)
     .replace(/CPAM 751 25/g, 'CPAM 751 26')) as T
   const x = decaler({ ...t, paiementsDuCredit: [] as unknown[], mouvements: avecAm })
-  const exclues = new Set([x.immobilisations[0].piece_id, ...x.pieces.filter((p) => (p.date_piece ?? '') < '2026-01-01').map((p) => p.id)])
   const FIN_NOV = '2026-11-30'
+  // DEMO-VRAI (19/12/2026) : les cotisations au niveau estimé, le loyer de 2025 révisé, ses quittances de janvier à novembre, les
+  // charges courantes de janvier à novembre (le relevé de décembre, importé en séance, garde son loyer et son acompte de l'Urssaf,
+  // à leurs montants d'aujourd'hui, et reste sans quittance ni charge courante).
+  {
+    const { cotisations, montant, retirees, prelevements } = cotisationsAuNiveauEstime(2026, x.cotisations, 1_000_100)
+    const estLeLoyer = (m: MouvementTire) => m.classement.type === 'categorie' && m.classement.categorie.id === LOYER.id
+    const revus = x.mouvements.filter((m) => !(m.classement.type === 'cotisation' && retirees.has(m.classement.cotisationId))).map((m) => (m.classement.type === 'cotisation' ? { ...m, montant: -montant.get(m.classement.cotisationId)! }
+      : estLeLoyer(m) ? { ...m, montant: -LOYER_DE_2026 } : m))
+    const charges = piecesDesCharges(2026, x.pieces[0], 1_000_500, revus.filter((m) => estLeLoyer(m) && m.date <= FIN_NOV))
+    x.cotisations = cotisations
+    x.pieces = [...x.pieces, ...charges.pieces]
+    x.mouvements = [...revus.map((m) => {
+      const quittance = charges.quittances.get(m)
+      return quittance ? { ...m, classement: { type: 'piece' as const, pieceId: quittance.id } } : m
+    }), ...[...prelevements, ...charges.mouvements].map((m) => ({ ...m, paiementsAm: [] as string[] }))]
+  }
+  const exclues = new Set([x.immobilisations[0].piece_id, ...x.pieces.filter((p) => (p.date_piece ?? '') < '2026-01-01').map((p) => p.id)])
   const exclu = (m: MouvementTire) => m.classement.type === 'emprunt' || (m.classement.type === 'piece' && exclues.has(m.classement.pieceId))
     || (m.date > FIN_NOV && m.classement.type === 'piece')
   // L'emprunt de 2025 continue : ses échéances de 2026, avec la même assurance.

@@ -276,12 +276,13 @@ export function controlerLExportAcd(octetsDuFec, octetsDuZip, nomDuFec, longueur
 // Le compte (préfixe le plus long) → la ligne de la 2035-A où sa charge ou son produit se déclare, d'après la notice : 60 achats
 // (BA) ; 6132 locations immobilières (BF) ; 6135 locations mobilières (BG) ; 615, 616, 622, 6061 (BH : entretien, assurances,
 // honoraires, énergie) ; 6251 et 6257 (BJ : déplacements, réceptions) ; 625 autres et 618, 623, 626, 628, 6181 (BM : frais
-// divers de gestion) ; 627 et 661 (BN : frais financiers) ; 641 (BB) ; 645, 647 (BC) ; 646 (BK) ; 635, 637 (BS) ; 658, 67 (BP) ;
+// divers de gestion) ; 627 et 661 (BN : frais financiers) ; 641 (BB) ; 645, 647 (BC) ; 646 (BK) ; 63511 (JY : la contribution
+// économique territoriale, ligne 12) ; 635 autres, 637 (BS) ; 658, 67 (BP) ;
 // 68 (CH, les dotations) ; 70 (AA), 75 et 77 (AF), 76 (AE).
 const POSTES = [
   ['6061', 'BH'], ['60', 'BA'], ['6132', 'BF'], ['6135', 'BG'], ['613', 'BF'], ['615', 'BH'], ['616', 'BH'], ['622', 'BH'],
   ['6251', 'BJ'], ['6257', 'BM'], ['625', 'BJ'], ['618', 'BM'], ['623', 'BM'], ['626', 'BM'], ['628', 'BM'], ['627', 'BN'], ['661', 'BN'],
-  ['641', 'BB'], ['645', 'BC'], ['647', 'BC'], ['646', 'BK'], ['635', 'BS'], ['637', 'BS'], ['658', 'BP'], ['67', 'BP'], ['68', 'CH'],
+  ['641', 'BB'], ['645', 'BC'], ['647', 'BC'], ['646', 'BK'], ['63511', 'JY'], ['635', 'BS'], ['637', 'BS'], ['658', 'BP'], ['67', 'BP'], ['68', 'CH'],
   ['70', 'AA'], ['75', 'AF'], ['77', 'AF'], ['76', 'AE'],
 ]
 export function posteDuCompte(compte) {
@@ -310,13 +311,13 @@ export function confronterA2035(fec, cases, banque) {
   for (const [compte, net] of horsPoste) ecarts.push(`le compte ${compte} (${euros(net)}) n’a pas de ligne de la 2035-A connue du contrôleur`)
   const enCentimes = (x) => Math.round((x ?? 0) * 100)
   const lignes = []
-  for (const poste of ['AA', 'AE', 'AF', 'BA', 'BB', 'BC', 'BF', 'BG', 'BH', 'BJ', 'BK', 'BM', 'BN', 'BP', 'BS', 'CH']) {
+  for (const poste of ['AA', 'AE', 'AF', 'BA', 'BB', 'BC', 'BD', 'JY', 'BF', 'BG', 'BH', 'BJ', 'BK', 'BM', 'BN', 'BP', 'BS', 'CH']) {
     const duFec = parPoste.get(poste) ?? 0
     const de2035 = enCentimes(cases[poste])
     lignes.push({ poste, fec: euros(duFec), declaration: euros(de2035), ecart: euros(de2035 - duFec) })
     if (duFec !== de2035) ecarts.push(`${poste} : FEC ${euros(duFec)}, 2035 ${euros(de2035)}`)
   }
-  const charges = [...parPoste].filter(([p]) => /^B/.test(p)).reduce((s, [, v]) => s + v, 0)
+  const charges = [...parPoste].filter(([p]) => /^B|^JY$/.test(p)).reduce((s, [, v]) => s + v, 0)
   const bv = enCentimes(cases.BV)
   if (charges + bv !== enCentimes(cases.BR)) ecarts.push(`BR : charges du FEC ${euros(charges)} + BV ${euros(bv)} ≠ ${euros(enCentimes(cases.BR))}`)
   const recettes = (parPoste.get('AA') ?? 0) + (parPoste.get('AE') ?? 0) + (parPoste.get('AF') ?? 0)

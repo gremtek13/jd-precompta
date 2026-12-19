@@ -131,6 +131,9 @@ export interface AnneeTiree {
   paiementsAm: PaiementAssuranceMaladie[]
   /** Pour chaque crédit de l'assurance maladie (son rang dans `mouvements`), les paiements qu'il règle. */
   paiementsDuCredit: Map<number, string[]>
+  /** Des catégories que l'année cite en plus des cinq communes du tirage (le dossier de démonstration : ses charges courantes,
+   *  outils/demonstration/chargesDuPraticien.mts) ; absentes, les cinq seules, comme hier. */
+  categoriesEnPlus?: readonly Categorie[]
 }
 
 export function tirerLAnnee(graine: number): AnneeTiree {
@@ -454,6 +457,7 @@ export interface Options {
 
 export function composer(a: AnneeTiree, o: Options = {}): Composition {
   const p = o.perturbation
+  const categoriesDeLAnnee: Categorie[] = [...CATEGORIES, ...(a.categoriesEnPlus ?? [])]
   const mel = o.melanger ?? (<T,>(l: readonly T[]) => [...l])
 
   // Douze relevés mensuels, juin en OFX, mars importé deux fois (le second ne doit rien ajouter).
@@ -520,12 +524,12 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
 
   // La chaîne de l'onglet Clôture, sur des lectures faites en entier.
   const caisseLue: CaisseLue = { dossierId: D, enBase: true, lignes: mel(a.operationsDeCaisse), complete: true, motif: null }
-  const recettesDeCaisse = recettesPourLesMoteurs(recettesDeCaisseDuDossier(caisseLue, D, CATEGORIES, ASSUJETTI))
+  const recettesDeCaisse = recettesPourLesMoteurs(recettesDeCaisseDuDossier(caisseLue, D, categoriesDeLAnnee, ASSUJETTI))
   const operationsDeCaisse = operationsPourLesControles(operationsDeCaisseDuDossier(caisseLue, D))
   const paiementsDeLaCaisse = paiementsParLaCaisseDuDossier(caisseLue, D)
   if (recettesDeCaisse === null || operationsDeCaisse === null || paiementsDeLaCaisse === null) throw new Error('La caisse ne se lit pas.')
   const paiements = paiementsDesPieces(lignesMelangees, [], [], paiementsDeLaCaisse)
-  const partsReleve = partsDuReleve(lignesMelangees, CATEGORIES, [], ASSUJETTI)
+  const partsReleve = partsDuReleve(lignesMelangees, categoriesDeLAnnee, [], ASSUJETTI)
   const cotisations = mel(a.cotisations)
   const comptees = cotisationsComptees(cotisations, lignesMelangees, MODELE.mode)
   const ventes = ventesFacturees({ piecesCitees: AUCUNE_PIECE_CITEE, dossierId: D, factures, lignes: lignesDeFacture, encaissements: mel(encaissements), parts: mel(parts), acomptes: SANS_ACOMPTE })
@@ -551,7 +555,7 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
   })
   const immobilisations = mel(a.immobilisations)
   const acquisitions = acquisitionsDesBiens(immobilisations, [NATURE_MATERIEL], OUVERTURE)
-  const generation = ecrituresAGenerer(D, piecesAComptabiliser(piecesValidees, CATEGORIES, acquisitions, ventes.sources), [], ASSUJETTI, paiements, MODELE, null, BANQUES, PARTS_PERSONNELLES_ABSENTES)
+  const generation = ecrituresAGenerer(D, piecesAComptabiliser(piecesValidees, categoriesDeLAnnee, acquisitions, ventes.sources), [], ASSUJETTI, paiements, MODELE, null, BANQUES, PARTS_PERSONNELLES_ABSENTES)
   const brouillon: EcritureBrouillon[] = generation.lignes.map((l) => ecriture(l))
   for (const l of lignes) {
     if (l.statut === 'non_rapprochee') continue
@@ -570,7 +574,7 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
   }
   for (const op of a.operationsDeCaisse) {
     if (op.genre === 'paiement') continue
-    const aEcrire = { genre: op.genre, date: op.date, montant: op.montant, taux_tva: op.taux_tva, categorie: op.genre === 'recette' ? CATEGORIES.find((k) => k.id === op.categorie_id)! : null }
+    const aEcrire = { genre: op.genre, date: op.date, montant: op.montant, taux_tva: op.taux_tva, categorie: op.genre === 'recette' ? categoriesDeLAnnee.find((k) => k.id === op.categorie_id)! : null }
     for (const k of ecritureDeLOperation(aEcrire, MODELE)) brouillon.push(ecriture({ date: op.date, ...k, operation_caisse_id: op.id }))
   }
   const composition = ecrituresDesVentesFacturees({
@@ -585,7 +589,7 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
   for (const v of a.vehicules) for (const k of ecritureDuForfait(v, MODELE, null) ?? []) brouillon.push(ecriture({ date: FIN, ...k, vehicule_id: v.id }))
   const brouillonMelange = mel(brouillon)
 
-  const declaration = calculerDeclaration2035(ANNEE, piecesValidees, CATEGORIES, immobilisations, comptees, a.vehicules, ASSUJETTI, paiements, partsReleve, [], PLAN, ventes, pourLa2035.ecritures, recettesDeCaisse, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)
+  const declaration = calculerDeclaration2035(ANNEE, piecesValidees, categoriesDeLAnnee, immobilisations, comptees, a.vehicules, ASSUJETTI, paiements, partsReleve, [], PLAN, ventes, pourLa2035.ecritures, recettesDeCaisse, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)
   const contexteConcordance = {
     piecesValidees: new Set(piecesValidees.map((x) => x.id)), piecesImmobilisees: new Set(a.immobilisations.map((i) => i.piece_id ?? '')),
     mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(lignesMelangees),
@@ -614,7 +618,7 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
   const checklist = pointsDeLaChecklist({
     notesDeFrais: { etat: 'sans_objet' as const }, facturesDejaPayees: { etat: 'sans_objet' as const },
     piecesValidees, piecesAValider, cotisations, lignes: lignesMelangees, relevesIncoherents: controlesReleves.filter((k) => !k.coherent), controlesReleves, comptesBancaires: { etat: 'sans_objet' }, doublonsTexte: [],
-    immobilisations, natures: [NATURE_MATERIEL], categories: CATEGORIES, ecritures: brouillonMelange, emprunts: a.emprunts, ventilations: [],
+    immobilisations, natures: [NATURE_MATERIEL], categories: categoriesDeLAnnee, ecritures: brouillonMelange, emprunts: a.emprunts, ventilations: [],
     ventilationsPartielles: false, reglements: [], reglementsPartiels: false, paiementsPartiels: false, lettragesManuels: [], vehicules: a.vehicules,
     declarationsTva: [], declarationsPartielles: false, facturesEmises, transmissions: [], jumellesPartielles: false,
     facturesSources: ventes.sources, info: null, infoInconnue: null, anneesCloturees: [], ouverture: ouvertureBanque(a.aNouveaux, new Set([PLAN.banque])), ouvertureIncomplete: null,
@@ -629,7 +633,7 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
   const validation = prealablesDeValidation({
     notesDeFrais: { etat: 'sans_objet' as const }, facturesDejaPayees: { etat: 'sans_objet' as const },
     annee: ANNEE, anneeCourante: ANNEE + 1, aujourdHui: `${ANNEE + 1}-01-20`, modele: MODELE, assujettiTva: ASSUJETTI, anneesValidees: [],
-    lectureIncomplete: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, piecesValidees, piecesAValider, categories: CATEGORIES, immobilisations,
+    lectureIncomplete: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, piecesValidees, piecesAValider, categories: categoriesDeLAnnee, immobilisations,
     natures: [NATURE_MATERIEL], ecritures: brouillonMelange, lignes: lignesMelangees, ventilations: [], reglements: [], encaissees: [], cotisations,
     vehicules: a.vehicules, emprunts: a.emprunts, aNouveaux: a.aNouveaux, soldesReportes: [], declarationsTva: [], periodiciteTva: 'mensuelle',
     comptesBancaires: { etat: 'sans_objet' }, controlesReleves, doublonsTexte: [], facturesEmises, transmissions: [], facturesSources: ventes.sources, piecesCitees: ventes.piecesCitees,
@@ -638,7 +642,7 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
     declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, sorties: SORTIES_SANS_OBJET, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET, concordance,
   })
 
-  const numerotation = numeroterFec(brouillonMelange, piecesValidees, CATEGORIES, a.aNouveaux, MODELE, lignesMelangees, composition.ecritures, operationsDeCaisse, CHAMPS_BNC_NON_EXPORTES, ECRITURES_LIBRES_ABSENTES)
+  const numerotation = numeroterFec(brouillonMelange, piecesValidees, categoriesDeLAnnee, a.aNouveaux, MODELE, lignesMelangees, composition.ecritures, operationsDeCaisse, CHAMPS_BNC_NON_EXPORTES, ECRITURES_LIBRES_ABSENTES)
   const fec = formaterFec(numerotation, new Map(), MODELE.mode)
   const piste = pisteAudit(brouillonMelange, piecesValidees, lignesMelangees, a.aNouveaux, {
         ouverture: OUVERTURE,
@@ -648,7 +652,7 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
   }, PARTS_PERSONNELLES_ABSENTES)
   return {
     releve, lignes, mouvementDeLaLigne, brouillon, numerotation, declaration, cases: valeursDesCases(declaration, AUCUNE_SAISIE_2035).valeurs, concordance,
-    checklist, validation, fec, piste, balance: calculerBalance(brouillon, CATEGORIES, a.aNouveaux),
+    checklist, validation, fec, piste, balance: calculerBalance(brouillon, categoriesDeLAnnee, a.aNouveaux),
     entrees: {
       encaissements, parts, sourcesEcritures, caisseLue, paiementsDeLaCaisse, recettesDeCaisse, associations, ventes,
       ecrituresDesVentes: pourLa2035.ecritures, piecesValidees,
