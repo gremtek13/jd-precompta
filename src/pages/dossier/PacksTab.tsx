@@ -208,10 +208,17 @@ export default function PacksTab({ dossierId, dossierNom }: { dossierId: string;
   // LISAIT SON ERREUR PUIS FAISAIT `return` — donc le bouton de téléchargement d'un pack ne faisait
   // visiblement RIEN, sur le livrable qu'on envoie au comptable. Même défaut que l'export
   // d'InformationsTab, sur l'autre chemin de téléchargement du MÊME fichier.
+  const telechargementEnCours = useRef(false)
   async function download(path: string) {
-    // Le nom du fichier est celui que `generatePack` a composé dans le chemin (Pack_<dossier>_<période>.zip, Recap.xlsx), jamais une saisie.
-    const resultat = await telechargerDuStockage('packs', path, 60, dossierId, path.slice(path.lastIndexOf('/') + 1))
-    if (!resultat.ok) setError(resultat.message)
+    if (telechargementEnCours.current) return
+    telechargementEnCours.current = true
+    try {
+      // Le nom du fichier est celui que `generatePack` a composé dans le chemin (Pack_<dossier>_<période>.zip, Recap.xlsx), jamais une saisie.
+      const resultat = await telechargerDuStockage('packs', path, 60, dossierId, path.slice(path.lastIndexOf('/') + 1))
+      if (!resultat.ok) setError(resultat.message)
+    } finally {
+      telechargementEnCours.current = false
+    }
   }
 
   return (

@@ -258,6 +258,16 @@ describe('PacksTab — le téléchargement d’un pack', () => {
     expect(screen.getByText(/bloquée par le navigateur/)).toBeTruthy()
   })
 
+  it('deux clics dans le même rendu ne téléchargent qu’une fois', async () => {
+    poserUnPack()
+    await act(async () => { render(<PacksTab dossierId="d1" dossierNom="Dossier test" />) })
+    const zip = screen.getByRole('button', { name: 'ZIP' })
+    await act(async () => { fireEvent.click(zip); fireEvent.click(zip) })
+    expect(faux.cheminsDemandes).toEqual(['d1/p/pack.zip'])
+    await act(async () => { fireEvent.click(zip) })
+    expect(faux.cheminsDemandes).toHaveLength(2)
+  })
+
   it('ne se plaint pas quand l’ouverture réussit', async () => {
     // Garde SYMÉTRIQUE : sans lui, « l'écran dit l'échec » serait satisfait par un écran qui se
     // plaint toujours, y compris sur le téléchargement qui vient de partir.

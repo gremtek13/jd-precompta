@@ -1122,6 +1122,18 @@ describe('DocumentsTab — la fiche d’un document dans le volet', () => {
     expect(onglets.onglets[0].opener).toBeNull()
   })
 
+  it('« Ouvrir dans un onglet » : deux clics dans le même rendu n’ouvrent qu’un onglet', async () => {
+    reinitialiser()
+    faux.documents = [documentDeTest({ nom_fichier: 'releve.csv', storage_path: 'dossier-de-test/releve.csv' })]
+    const onglets = espionnerLesOnglets()
+    rendre()
+    fireEvent.click(await screen.findByText('releve.csv'))
+    const bouton = await within(volet()).findByRole('button', { name: 'Ouvrir dans un onglet ↗' })
+    await act(async () => { fireEvent.click(bouton); fireEvent.click(bouton) })
+    expect(onglets.appels).toHaveLength(1)
+    expect(onglets.onglets).toHaveLength(1)
+  })
+
   it('« Supprimer » depuis la fiche demande la même confirmation, n’écrit qu’une fois sur trois clics, et ferme la fiche', async () => {
     reinitialiser()
     const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(true)

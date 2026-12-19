@@ -131,9 +131,17 @@ export default function DocumentsMisADisposition({ dossierId }: { dossierId: str
     }
   }
 
+  // Un verrou à lui : deux clics du même rendu n'ouvrent pas deux onglets (le bouton ne se grise pas avant le rendu suivant).
+  const ouvertureEnCours = useRef(false)
   async function ouvrir(document: DocumentDuCabinet) {
-    const resultat = await ouvrirApercu('documents-cabinet', document.chemin, 300, dossierId)
-    if (!resultat.ok) setMessage({ genre: 'erreur', texte: resultat.message })
+    if (ouvertureEnCours.current) return
+    ouvertureEnCours.current = true
+    try {
+      const resultat = await ouvrirApercu('documents-cabinet', document.chemin, 300, dossierId)
+      if (!resultat.ok) setMessage({ genre: 'erreur', texte: resultat.message })
+    } finally {
+      ouvertureEnCours.current = false
+    }
   }
 
   const fenetre = confirmer === null ? null

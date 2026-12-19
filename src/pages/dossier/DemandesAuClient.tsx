@@ -196,9 +196,16 @@ export default function DemandesAuClient({ dossierId }: { dossierId: string }) {
   }
 
   // Une pièce comme un document du dossier vivent dans le seau des pièces (l'onglet Documents les ouvre de même).
+  const ouvertureDuDepotEnCours = useRef(false)
   async function ouvrirLeDepot(chemin: string) {
-    const resultat = await ouvrirApercu('pieces', chemin, 300, dossierId)
-    if (!resultat.ok) setMessage({ genre: 'erreur', texte: resultat.message })
+    if (ouvertureDuDepotEnCours.current) return
+    ouvertureDuDepotEnCours.current = true
+    try {
+      const resultat = await ouvrirApercu('pieces', chemin, 300, dossierId)
+      if (!resultat.ok) setMessage({ genre: 'erreur', texte: resultat.message })
+    } finally {
+      ouvertureDuDepotEnCours.current = false
+    }
   }
 
   const fenetre = aClore === null ? null : confirmationDeLaCloture(aClore.demande, aClore.motif)

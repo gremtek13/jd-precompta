@@ -29,6 +29,14 @@ vi.mock('../../lib/supabase', () => ({
     },
   },
 }))
+const apercu = vi.hoisted(() => ({ appels: [] as string[], retenir: [] as (() => void)[] }))
+vi.mock('../../lib/apercu', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/apercu')>()),
+  ouvrirApercu: (_seau: string, chemin: string) => {
+    apercu.appels.push(chemin)
+    return new Promise((r) => { apercu.retenir.push(() => r({ ok: true })) })
+  },
+}))
 vi.mock('../../lib/documentsEtDemandesLecture', () => ({
   lireLesDocumentsDuCabinet: () => { faux.lectures++; return faux.lecture ? Promise.resolve(faux.lecture) : new Promise(() => {}) },
 }))
@@ -40,7 +48,7 @@ vi.mock('../../lib/documentsEtDemandesEcriture', () => ({
 }))
 
 afterEach(() => {
-  faux.lecture = null; faux.lectures = 0; faux.publications = []; faux.appels = []; faux.retenir = []
+  faux.lecture = null; faux.lectures = 0; faux.publications = []; faux.appels = []; faux.retenir = []; apercu.appels = []; apercu.retenir = []
   faux.publication = { ok: true, document: { titre: 'Liasse 2025' } }; faux.rendu = { data: {}, error: null }
 })
 
@@ -154,6 +162,18 @@ describe('les documents mis à disposition (cabinet)', () => {
     expect(faux.appels).toEqual([{ nom: 'retirer_document_du_cabinet', args: { p_document_id: 'doc1' } }])
     await act(async () => { faux.retenir.forEach((r) => r()) })
     expect(await screen.findByText('Le document « Liasse 2024 » est retiré.')).toBeTruthy()
+  })
+
+  it('« Ouvrir » : deux clics dans le même rendu n’ouvrent qu’une fois, et le geste se rouvre ensuite', async () => {
+    faux.lecture = lecture([document({})])
+    render(<DocumentsMisADisposition dossierId="d1" />)
+    const bouton = await screen.findByRole('button', { name: 'Ouvrir' })
+    act(() => { fireEvent.click(bouton); fireEvent.click(bouton) })
+    expect(apercu.appels).toEqual(['d1/doc1/x.pdf'])
+    await act(async () => { apercu.retenir.forEach((r) => r()) })
+    act(() => { fireEvent.click(bouton) })
+    expect(apercu.appels).toHaveLength(2)
+    await act(async () => { apercu.retenir.forEach((r) => r()) })
   })
 
   it('une lecture partielle des documents ou des accès n’offre aucun geste et ne dit pas le vide', async () => {

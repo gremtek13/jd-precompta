@@ -442,9 +442,17 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
     return { offert: true, sousDossiers }
   }
 
+  // Un verrou à lui : deux clics du même rendu n'ouvrent pas deux onglets.
+  const ouvertureEnCours = useRef(false)
   async function voir(storagePath: string) {
-    const resultat = await ouvrirApercu('pieces', storagePath, 300, dossierId)
-    if (!resultat.ok) window.alert(resultat.message)
+    if (ouvertureEnCours.current) return
+    ouvertureEnCours.current = true
+    try {
+      const resultat = await ouvrirApercu('pieces', storagePath, 300, dossierId)
+      if (!resultat.ok) window.alert(resultat.message)
+    } finally {
+      ouvertureEnCours.current = false
+    }
   }
 
   // Supprime UN document : la ligne d'abord, le fichier ensuite — et seulement si la ligne est bien
