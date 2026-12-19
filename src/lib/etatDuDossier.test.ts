@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { motsDuCabinet } from './espaceVentes'
 import {
   ETAT_DU_DOSSIER_EXPORTE, exercicesDeLaBase, lectureDeLEtat, lireLEtatDuDossier, phraseDeLExercice, SI_LA_LECTURE_MANQUE,
-  statutDeLExercice, TITRE_DE_LA_CARTE, type EtatDUnExercice,
+  exerciceQuiCommence, phraseDeLExerciceAuJour, statutDeLExercice, statutDeLExerciceAuJour, TITRE_DE_LA_CARTE, type EtatDUnExercice,
 } from './etatDuDossier'
 import { fichiersDuSchema } from '../test/schema'
 
@@ -103,5 +103,29 @@ describe('la migration préparée est celle que le module lit', () => {
   it('ETAT_DU_DOSSIER_EXPORTE si et seulement si l’export porte la fonction', () => {
     const exportee = fichiersDuSchema().some((f) => /create\s+(or\s+replace\s+)?function\s+public\.phase_des_exercices\(/i.test(f.texte))
     expect(exportee, 'ETAT_DU_DOSSIER_EXPORTE ne dit plus ce que porte l’export').toBe(ETAT_DU_DOSSIER_EXPORTE)
+  })
+})
+
+describe('l’exercice qui commence, en janvier (JANV-Q4)', () => {
+  const attendu = (annee: number): EtatDUnExercice => ({ annee, phase: 'pieces_attendues', valideLe: null, declaration2035: false })
+
+  it('l’exercice de l’année du jour ne se réclame pas du 1er au 31 janvier, jour de Paris', () => {
+    for (const jour of ['2027-01-01', '2027-01-15', '2027-01-31']) {
+      expect(exerciceQuiCommence(attendu(2027), jour), jour).toBe(true)
+      expect(phraseDeLExerciceAuJour(attendu(2027), jour)).toBe('Aucun mois de 2027 n’est encore fini : rien à envoyer avant février.')
+      expect(statutDeLExerciceAuJour(attendu(2027), jour)).toBe('neutral')
+    }
+  })
+
+  it('ni l’exercice précédent, ni février, ni une autre phase ne changent', () => {
+    expect(phraseDeLExerciceAuJour(attendu(2026), '2027-01-15')).toBe('Ton cabinet attend encore tes pièces de 2026.')
+    expect(statutDeLExerciceAuJour(attendu(2026), '2027-01-15')).toBe('warning')
+    expect(phraseDeLExerciceAuJour(attendu(2027), '2027-02-01')).toBe('Ton cabinet attend encore tes pièces de 2027.')
+    expect(statutDeLExerciceAuJour(attendu(2027), '2027-02-01')).toBe('warning')
+    expect(exerciceQuiCommence({ annee: 2027, phase: 'en_cours', valideLe: null, declaration2035: false }, '2027-01-15')).toBe(false)
+  })
+
+  it('la phrase de janvier passe les mots du client', () => {
+    expect(motsDuCabinet(phraseDeLExerciceAuJour(attendu(2027), '2027-01-15'))).toEqual([])
   })
 })
