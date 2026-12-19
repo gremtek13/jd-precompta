@@ -3430,7 +3430,9 @@ describe('ClotureTab — valider l’exercice', () => {
     coherent: true, periode_debut: '2025-01-01', periode_fin: '2025-12-31', created_at: '2026-01-05T00:00:00Z', ...o,
   })
 
-  it('confronte le 512 au relevé du 31 décembre qui boucle : se tait s’il concorde, avertit sans retenir sinon', async () => {
+  // Le relevé contrôlé finit le 31 décembre : l'écart retient la validation (VALID-BANQUE-Q1, levé le 19/12/2026 ; l'avertissement
+  // d'avant, drapeau baissé, se joue dans ValidationExerciceCard.banqueRetenue.test.tsx).
+  it('confronte le 512 au relevé du 31 décembre qui boucle : se tait s’il concorde, retient sinon', async () => {
     poserTenu()
     faux.parTable.controles_releves_bancaires = [controle({})]
     const vue = render(
@@ -3447,12 +3449,11 @@ describe('ClotureTab — valider l’exercice', () => {
     faux.parTable.controles_releves_bancaires = [controle({ solde_final: 100, somme_mouvements: 100 })]
     monterAvec()
     c = await carte()
-    c.getByText('À lire avant de valider')
     const ligne = c.getByText(/ne concorde pas avec le relevé du 01\/01\/2025 au 31\/12\/2025/).closest('li') as HTMLElement
     expect(ligne.textContent!.replace(/\s/g, ' ')).toContain('Le 512000 au 31/12/2025 — nul à l’ouverture, 120,00 € au crédit d’écritures dans '
       + 'l’exercice, 120,00 € au crédit au total — ne concorde pas avec le relevé du 01/01/2025 au 31/12/2025, de solde final 100,00 € : un '
-      + 'écart de 220,00 €.')
-    expect((c.getByRole('button', { name: 'Valider l’exercice 2025' }) as HTMLButtonElement).disabled).toBe(false)
+      + 'écart de 220,00 €. Le relevé qui finit le 31/12/2025 a été contrôlé à son import : il fait foi')
+    expect((c.getByRole('button', { name: 'Valider l’exercice 2025' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('retient la validation d’un dossier ouvert sans reprise dont le premier relevé part d’un solde, et mène aux Informations du dossier', async () => {

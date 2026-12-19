@@ -183,7 +183,7 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   // Le compte de banque confronté au relevé du 31 décembre, et la banque d'un dossier ouvert sans balance reprise alors que
   // son premier relevé part d'un solde (MVPD7-Q2) : ce que le relevé affirme, face au 512.
   'banque-au-releve': 'tresorerie',
-  // Et le même écart, retenu quand le relevé contrôlé qui finit le 31 décembre le prouve (VALID-BANQUE-Q1, préparé).
+  // Et le même écart, retenu quand le relevé contrôlé qui finit le 31 décembre le prouve (VALID-BANQUE-Q1, levé le 19/12/2026).
   'banque-au-releve-retenue': 'tresorerie',
   'ouverture-sans-reprise': 'tresorerie',
   // L'ouverture de la banque éclatée entre les comptes bancaires (MCB5, sixième partie) : la trésorerie de chaque compte.

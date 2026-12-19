@@ -3,9 +3,10 @@ import { estUnReleveControle } from './couvertureRelue'
 import type { BanqueDUnCompteDuPlan, PartDuReleve } from './releveParCompte'
 import { detailDesRelevesQuiNeTiennentPlus, relevesQuiNeTiennentPlus } from './relevesQuiNeTiennentPlus'
 import { formatMoney } from './format'
+import { relevesAuTrenteEtUn } from './releveAuTrenteEtUn'
 
 // LE 512 QUI NE CONCORDE PAS AVEC LE RELEVÉ CONTRÔLÉ DU 31 DÉCEMBRE RETIENT LA VALIDATION (VALID-BANQUE-Q1, préparé le
-// 19/12/2026 sur la réponse recommandée, PAS TRANCHÉ). La répétition en base du 19/12/2026 (outils/repetition/enBase.mts,
+// 19/12/2026 sur la réponse recommandée, tranché le 19/12/2026 par le cabinet, « Bloquer quand un relevé contrôlé finit le 31 décembre », le drapeau levé le même jour). La répétition en base du 19/12/2026 (outils/repetition/enBase.mts,
 // variante a2) : avril réimporté sous un autre format — un OFX après le CSV, les libellés tronqués, que le dédoublonnage de
 // l'import ne reconnaît pas —, chaque doublon classé comme son original ; le 512 diffère du relevé du 31 décembre de la somme
 // des doublons classés, `banque-au-releve` n'en est qu'un avertissement (MVPD7-Q2), et la validation fige une 2035 qui compte
@@ -34,14 +35,15 @@ import { formatMoney } from './format'
 //
 // MODULE PUR, en centimes entiers.
 
-/** Le drapeau de VALID-BANQUE-Q1 : baissé, la validation d'hier, au caractère près (l'avertissement seul). */
-export const BANQUE_AU_RELEVE_BLOQUANTE_PREVUE: boolean = false
+/** Le drapeau de VALID-BANQUE-Q1, levé le 19/12/2026 : baissé, la validation d'hier, au caractère près (l'avertissement seul),
+ *  état que banqueAuReleveRetenue.test.ts et prealablesValidation.test.ts jouent encore par un accesseur. */
+export const BANQUE_AU_RELEVE_BLOQUANTE_PREVUE: boolean = true
 
 type Groupe = BanqueDUnCompteDuPlan<LigneBancaire, ControleReleveBancaire>
 
 /** Ce que la validation fait de l'écart d'un compte du plan au relevé du 31 décembre. */
 export type RetenueDeLaBanque =
-  | { retenue: true; ecartCentimes: number; heriteCentimes: number }
+  | { retenue: true; ecartCentimes: number; heriteCentimes: number; aTraiterCentimes: number }
   | { retenue: false }
 
 const NON_RETENUE: RetenueDeLaBanque = { retenue: false }
@@ -51,17 +53,42 @@ export function estPartage(g: Groupe, role: string): boolean {
   return g.compte === role && g.soldes.some((s) => s.part.compte !== null && !s.part.compte.principal && s.etat !== 'clos')
 }
 
-/** Le solde du compte du plan au 31 décembre est-il prouvé par un relevé contrôlé qui finit ce jour-là (ou une clôture) ? */
+/**
+ * Le solde du compte du plan au 31 décembre est-il prouvé par un relevé contrôlé qui finit ce jour-là (ou une clôture) ?
+ *
+ * Et qu'aucun relevé du même compte qui COUVRE la fin du 31 décembre ne contredit (relecture adverse du 19/12/2026, avant la
+ * levée) : `relevesAuTrenteEtUn` ne regarde ceux-là que faute d'un relevé qui finit ce jour-là et boucle. Or une banque peut
+ * dater du 31 décembre le solde final d'un relevé arrêté au MATIN de ce jour, et porter les opérations du 31 sur le relevé
+ * suivant, ouvert le 31 sous la convention « matin » (REL-BQ1) : le solde final ne dit alors pas la fin de la journée, le 512
+ * qui porte ces opérations s'en écarte sans faute, et la validation se retiendrait à tort. Un relevé suivant dont le solde
+ * de la fin du 31 (son solde initial, ou son solde initial et ses mouvements jusqu'à ce jour) diffère : la cause ne se
+ * départage pas, l'avertissement reste (MVPD7-Q2). Un relevé suivant qui ne boucle pas, ou dont les mouvements ont changé,
+ * ne dit rien et ne contredit rien.
+ */
 export function soldeProuveAuTrenteEtUn(g: Groupe): boolean {
   const prouve = (s: Groupe['soldes'][number]) => s.etat === 'clos'
-    || (s.etat === 'connu' && s.lu.lu === 'solde_final' && estUnReleveControle(s.lu.controle))
+    || (s.etat === 'connu' && s.lu.lu === 'solde_final' && estUnReleveControle(s.lu.controle) && !contreditParLeSuivant(s))
   return g.centimes !== null && g.soldes.every(prouve) && g.soldes.some((s) => s.etat === 'connu')
+}
+
+function contreditParLeSuivant(s: Extract<Groupe['soldes'][number], { etat: 'connu' }>): boolean {
+  const fin = s.lu.controle.periode_fin as string
+  const annee = Number(fin.slice(0, 4))
+  const suivants = s.part.controles.filter((c) => c.periode_fin !== fin)
+  return relevesAuTrenteEtUn(suivants, s.part.lignes, annee).soldes
+    .some((l) => l.lu !== null && l.centimes !== s.centimes)
 }
 
 /**
  * L'écart d'un compte du plan au relevé du 31 décembre retient-il la validation ? `soldeCentimes` et `ouvertureCentimes` : le
  * compte tel que la validation le reportera, et son ouverture ; `ouvertureFigee` : l'ouverture vient des soldes reportés par la
- * validation de l'exercice précédent ; `groupesALaVeille` : `banquesAuTrenteEtUn` de l'année précédente (lue seulement alors).
+ * validation de l'exercice précédent ; `groupesALaVeille` : `banquesAuTrenteEtUn` de l'année précédente (lue seulement alors) ;
+ * `aTraiterCentimes` : la somme signée des mouvements de l'exercice, sur les comptes bancaires du groupe, encore à traiter.
+ *
+ * LES MOUVEMENTS ENCORE À TRAITER (relecture adverse du 19/12/2026, avant la levée) : au relevé, ils ne sont pas encore au 512.
+ * Un écart qu'ils expliquent seuls (avec l'écart hérité) ne retient pas ici — `mouvements-a-traiter` retient déjà la validation,
+ * et le remède d'un doublon y égarerait le cabinet (le dossier de démonstration, décembre importé et pas encore classé) ; une fois
+ * traités, l'écart qui resterait se juge de nouveau. Ce qu'ils n'expliquent pas retient, leur part dite.
  */
 export function retenueDeLaBanque(e: {
   groupe: Groupe
@@ -70,6 +97,7 @@ export function retenueDeLaBanque(e: {
   ouvertureCentimes: number
   ouvertureFigee: boolean
   groupesALaVeille: () => readonly Groupe[]
+  aTraiterCentimes: number
 }): RetenueDeLaBanque {
   const g = e.groupe
   if (estPartage(g, e.role) || !soldeProuveAuTrenteEtUn(g)) return NON_RETENUE
@@ -82,7 +110,8 @@ export function retenueDeLaBanque(e: {
     if (aLaVeille === null) return NON_RETENUE
     heriteCentimes = e.ouvertureCentimes - aLaVeille
   }
-  return ecartCentimes === heriteCentimes ? NON_RETENUE : { retenue: true, ecartCentimes, heriteCentimes }
+  return ecartCentimes + e.aTraiterCentimes === heriteCentimes ? NON_RETENUE
+    : { retenue: true, ecartCentimes, heriteCentimes, aTraiterCentimes: e.aTraiterCentimes }
 }
 
 /** La phrase ajoutée à la confrontation d'un compte retenu : ce qui est hérité, et pourquoi la validation se retient. */
@@ -90,8 +119,12 @@ export function phraseDeLaRetenue(r: Extract<RetenueDeLaBanque, { retenue: true 
   const herite = r.heriteCentimes === 0 ? ''
     : ` ${formatMoney(Math.abs(r.heriteCentimes) / 100)} en viennent de l’ouverture, figée avec l’exercice ${annee - 1} : l’écart propre à `
       + `l’exercice ${annee} est de ${formatMoney(Math.abs(r.ecartCentimes - r.heriteCentimes) / 100)}.`
+  const aTraiter = r.aTraiterCentimes === 0 ? ''
+    : ` Les mouvements de l’exercice encore à traiter, ${formatMoney(r.aTraiterCentimes / 100)} au relevé, ne sont pas encore au compte : `
+      + `traités, l’écart ${r.heriteCentimes === 0 ? '' : 'propre à l’exercice '}serait de `
+      + `${formatMoney(Math.abs(r.ecartCentimes + r.aTraiterCentimes - r.heriteCentimes) / 100)}.`
   return `${herite} Le relevé qui finit le 31/12/${annee} a été contrôlé à son import : il fait foi, et la validation se retient tant que `
-    + 'l’écart demeure.'
+    + `l’écart demeure.${aTraiter}`
 }
 
 /**
