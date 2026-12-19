@@ -2044,7 +2044,7 @@ les rôles par leur nom (`public` écrit « 0 ») : `c6f38a6a0340433d9d01504d2b6
 0 écart, 0 motif, 0 écriture du leurre, « Démonstration » collée comprise, le témoin vu de ses cinq façons). Le relevé des
 policies de `dossiers` (`dossiersOuverts.test.ts`) levait sur tout `alter policy` de la table : il rejoue désormais celui qui ne
 porte qu'une clause `to`, lève sur toute autre forme ou une policy inconnue, et exige `dossiers_select` à `authenticated` (cinq
-défauts plantés mordent). La 58 sort du tableau des préparées et de l'ordre de la chaîne (restent les dix de la chaîne et e7a).
+défauts plantés mordent). La 58 sort du tableau des préparées et de l'ordre de la chaîne (restent les onze de la chaîne, la 59 comprise, et e7a).
 Son retour reste dans `supabase/preparees/retour/`, PAR L'OUTIL, sur l'accord du cabinet (un élargissement : les
 cinquante-trois reviennent à `public`) ; il se joue avant les retours de `stockage_sans_mise_a_jour`,
 `logos_des_cabinets_sans_listage` et `piece_figee_dans_le_stockage`, puis le fichier quitte l'export et le socle revient à

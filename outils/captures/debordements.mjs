@@ -85,6 +85,7 @@ import {
 } from './ecrituresLibres.mjs'
 import { mesurerLesBoutons, mesurerLesDebordements } from './mesures.mjs'
 import { boutonOuGeste, ouvrirLeMenuDeLigne } from './menuDeLigne.mjs'
+import { RELEVES_OFX } from './relevesOfx.mjs'
 import { attendreLEtat } from './attente.mjs'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
 
@@ -1220,6 +1221,111 @@ const VISITES_DE_LA_CONVENTION = [
       }
     },
   },
+]
+
+// LES RELEVÉS OFX ET QIF, DONNÉS À L'IMPORT (19/12/2026) : le chemin que le premier praticien réel prendra sans doute, jamais vu dans un
+// navigateur avant ce passage (le banc n'importait que du CSV et du PDF). Contenu FICTIF construit ici, sous le levier `banc-convention` du
+// faux (septembre 2026 se clôt le 30/09 sur 5 000,00 € au compte du cabinet infirmier, d1). Deux états, que la balise `banc-drapeaux` dit :
+// `CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU` baissé (l'import d'hier : aucune phrase d'ouverture, aucune question, le relevé s'importe
+// sans contrôle) ou levé par `BANC_DRAPEAUX` (l'OFX d'octobre, qui s'ouvre sur la clôture de septembre, se dit contrôlé ; celui de novembre,
+// qui ne s'enchaîne à rien, demande le solde du matin, et le solde saisi dit avant le clic s'il boucle). Le QIF ne porte aucun solde : il
+// n'est jamais contrôlé, dans les deux états. La même visite se rejoue sous chaque état ; `ofx/solde-saisi` n'existe que drapeau levé.
+async function deposerUnReleveOfx(page, cas) {
+  const carte = CARTE_DE_L_IMPORT(page)
+  const { name, mimeType, texte } = RELEVES_OFX[cas]
+  await carte.locator('input[type=file]').first().setInputFiles({ name, mimeType, buffer: Buffer.from(texte, 'utf8') })
+  await carte.getByText(/^Fichier lu : /).waitFor({ timeout: 10000 })
+  await carte.getByText('Ce que l’import lira').waitFor({ timeout: 10000 })
+  return carte
+}
+const drapeauDeLOfxLeve = async (page) => ((await page.locator('meta[name="banc-drapeaux"]').getAttribute('content', { timeout: 3000 }).catch(() => null)) ?? '')
+  .split(',').includes('CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU')
+const PHRASE_D_ENCHAINEMENT = /^Le solde d’ouverture de ce relevé est celui du relevé précédent de ce compte/
+const QUESTION_DE_L_OFX = /^Le solde d’ouverture de ce relevé OFX, au matin du /
+const BOUTON_IMPORTER = /^Importer \d+ lignes?$/
+// Ce que l'aperçu doit montrer, par cas et par état du drapeau ; une faute lève, la visite se dit « non jouée » avec sa raison.
+async function ofxALEcran(carte, cas, leve) {
+  const phrase = await carte.getByText(PHRASE_D_ENCHAINEMENT).count()
+  const question = await carte.getByRole('group', { name: QUESTION_DE_L_OFX }).count()
+  const refus = await carte.getByText(/^Le solde d’ouverture de ce relevé est demandé ci-dessus/).count()
+  const actif = await carte.getByRole('button', { name: BOUTON_IMPORTER }).isEnabled()
+  const attendu = !leve || cas === 'qif' ? { phrase: 0, question: 0, refus: 0, actif: true }
+    : cas === 'enchaine' ? { phrase: 1, question: 0, refus: 0, actif: true } : { phrase: 0, question: 1, refus: 1, actif: false }
+  const vu = { phrase, question, refus, actif }
+  if (JSON.stringify(vu) !== JSON.stringify(attendu)) throw new Error(`${cas}, drapeau ${leve ? 'levé' : 'baissé'} : attendu ${JSON.stringify(attendu)}, vu ${JSON.stringify(vu)}`)
+  // L'aperçu signé : le crédit en positif, le débit en négatif, avant tout clic.
+  const apercu = ((await carte.textContent()) ?? '').replace(/[\u202f\u00a0]/g, ' ')
+  for (const signe of RELEVES_OFX[cas].signes) if (!apercu.includes(signe)) throw new Error(`${cas} : le montant signé « ${signe} » manque à l’aperçu`)
+}
+const VISITES_DE_L_OFX = [
+  ...['enchaine', 'demande', 'qif'].map((cas) => ({
+    dossier: 'd1', onglet: 'banque', nom: `ofx/apercu-${cas}`,
+    apres: async (page) => {
+      await avecLevier(page, 'banc-convention', '1')
+      try {
+        const carte = await deposerUnReleveOfx(page, cas)
+        await ofxALEcran(carte, cas, await drapeauDeLOfxLeve(page))
+        await (carte.getByRole('group', { name: QUESTION_DE_L_OFX }).or(carte.getByRole('button', { name: BOUTON_IMPORTER }))).first().scrollIntoViewIfNeeded()
+      } finally {
+        await sansLevier(page, 'banc-convention')
+      }
+    },
+  })),
+  // L'OFX qui n'enchaîne pas, drapeau levé : le solde saisi dit avant le clic s'il boucle (juste, puis faux, puis illisible), le bouton rendu par la réponse.
+  {
+    dossier: 'd1', onglet: 'banque', nom: 'ofx/solde-saisi', drapeau: 'CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU',
+    apres: async (page) => {
+      await avecLevier(page, 'banc-convention', '1')
+      try {
+        const carte = await deposerUnReleveOfx(page, 'demande')
+        await carte.getByRole('radio', { name: /^Je saisis le solde du matin du 01\/11\/2026/ }).check()
+        const champ = carte.getByLabel(/^Solde au matin du 01\/11\/2026, en euros/)
+        await champ.fill('6900,00')
+        await carte.getByText(/il boucle, et ses jours compteront comme couverts/).waitFor({ timeout: 5000 })
+        if (!(await carte.getByRole('button', { name: BOUTON_IMPORTER }).isEnabled())) throw new Error('le bouton reste désactivé après un solde lisible')
+        await champ.fill('6800,00')
+        await carte.getByText(/alors que le solde comptable du 30\/11\/2026 indique/).waitFor({ timeout: 5000 })
+        await champ.fill('abc')
+        await champ.blur()
+        await carte.getByText(/^Le solde d’ouverture saisi ne se lit pas comme un montant/).waitFor({ timeout: 5000 })
+        if (await carte.getByRole('button', { name: BOUTON_IMPORTER }).isEnabled()) throw new Error('un solde illisible laisse le bouton actif')
+        await champ.fill('6900,00')
+        await carte.getByRole('button', { name: BOUTON_IMPORTER }).scrollIntoViewIfNeeded()
+      } finally {
+        await sansLevier(page, 'banc-convention')
+      }
+    },
+  },
+  // Les trois imports, sous `banc-ecritures` : le clic, puis ce que l'alerte de fin dit du contrôle de solde (le texte est joint au compte rendu).
+  ...['enchaine', 'demande', 'qif'].map((cas) => ({
+    dossier: 'd1', onglet: 'banque', nom: `ofx/import-${cas}`,
+    apres: async (page) => {
+      await avecLevier(page, 'banc-convention', '1')
+      await avecLevier(page, 'banc-ecritures', '1')
+      try {
+        const leve = await drapeauDeLOfxLeve(page)
+        const carte = await deposerUnReleveOfx(page, cas)
+        if (cas === 'demande' && leve) {
+          await carte.getByRole('radio', { name: /^Je saisis le solde du matin du 01\/11\/2026/ }).check()
+          await carte.getByLabel(/^Solde au matin du 01\/11\/2026, en euros/).fill('6900,00')
+        }
+        let alerte = null
+        page.once('dialog', (d) => { alerte = d.message(); void d.accept() })
+        await carte.getByRole('button', { name: BOUTON_IMPORTER }).click()
+        await carte.getByRole('button', { name: BOUTON_IMPORTER }).waitFor({ state: 'detached', timeout: 15000 })
+        await page.waitForTimeout(500)
+        const dite = alerte ?? '(aucune alerte)'
+        console.log(`  ofx/import-${cas} (drapeau ${leve ? 'levé' : 'baissé'}) : ${dite.replace(/\n+/g, ' / ')}`)
+        // Contrôlé (enchaîné ou saisi), l'import ne dit jamais « sans vérification » ; sinon, il le dit (le QIF n'a aucun solde à dire).
+        const controle = leve && cas !== 'qif'
+        if (controle && /sans vérification/i.test(dite)) throw new Error(`l’import contrôlé se dit sans vérification : ${dite.slice(0, 120)}`)
+        if (!controle && cas !== 'qif' && !/sans vérification/i.test(dite)) throw new Error(`l’import sans contrôle ne le dit pas : ${dite.slice(0, 120)}`)
+      } finally {
+        await sansLevier(page, 'banc-ecritures')
+        await sansLevier(page, 'banc-convention')
+      }
+    },
+  })),
 ]
 
 // LES ÉCRANS DU 18/12/2026 : la fenêtre « Nouveau dossier » et son champ « Première année tenue » (dit, puis refusé), la carte des mouvements
@@ -2873,6 +2979,7 @@ export const VISITES = [
   ...VISITES_DU_REJEU_DU_LOT,
   ...VISITES_DU_POINT_SANS_CONTREPARTIE,
   ...VISITES_DE_LA_CONVENTION,
+  ...VISITES_DE_L_OFX,
   ...VISITES_DU_LOT_51,
   ...VISITES_DU_18_DECEMBRE,
   // L'E-REPORTING (ligne 28.5, étape e5c), sur l'atelier (d7, redevable) : la fenêtre « Régime, périodes et déclarations » de

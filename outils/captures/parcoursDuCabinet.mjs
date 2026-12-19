@@ -27,6 +27,7 @@ import { chromium, devices } from 'playwright-core'
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { mesurerLesBoutons, mesurerLesDebordements } from './mesures.mjs'
 import { ouvrirLeMenuDeLigne } from './menuDeLigne.mjs'
+import { RELEVES_OFX } from './relevesOfx.mjs'
 
 const BASE = `http://127.0.0.1:${process.env.BANC_PORT ?? 5199}/`
 const CLICHES = process.env.PARCOURS_CLICHES ?? null
@@ -408,6 +409,41 @@ await etape('retour-depuis-un-onglet', async () => {
   // tableau de bord d'emblée. (Une adresse tapée — `page.goto` — ne porte pas l'index du routeur : la coque ne la compte pas.)
   await retour().tap()
   await page.waitForURL(/\/dossiers\/d1\/acces/, { timeout: 10000 })
+})
+
+// UN RELEVÉ OFX ET UN QIF (19/12/2026), à l'import : le chemin que le premier praticien réel prendra sans doute. Drapeau de l'OFX baissé, le
+// relevé s'importe sans contrôle ; levé (`BANC_DRAPEAUX`), le solde d'ouverture se demande (rien ne s'enchaîne à novembre) et se saisit au doigt.
+await etape('banque-importer-un-ofx', async () => {
+  await onglet('Banque', 'Banque', 'banque')
+  const carte = page.locator('.card', { hasText: 'Importer un relevé bancaire' }).first()
+  const deposer = async (cas) => {
+    const { name, mimeType, texte } = RELEVES_OFX[cas]
+    await carte.locator('input[type=file]').first().setInputFiles({ name, mimeType, buffer: Buffer.from(texte, 'utf8') })
+    await carte.getByText(/^Fichier lu : /).waitFor({ timeout: 10000 })
+    await carte.getByText('Ce que l’import lira').waitFor({ timeout: 10000 })
+  }
+  await deposer('demande')
+  const question = carte.getByRole('group', { name: /^Le solde d’ouverture de ce relevé OFX, au matin du 01\/11\/2026/ })
+  if (await question.count()) {
+    await question.getByRole('radio', { name: /^Je saisis le solde du matin/ }).tap()
+    await question.getByLabel(/^Solde au matin du 01\/11\/2026, en euros/).fill('6900,00')
+    await carte.getByText(/il boucle, et ses jours compteront comme couverts/).waitFor({ timeout: 5000 })
+  }
+  const bouton = carte.getByRole('button', { name: /^Importer \d+ lignes?$/ })
+  await bouton.scrollIntoViewIfNeeded()
+  await bouton.tap()
+  await bouton.waitFor({ state: 'detached', timeout: 10000 })
+  if (!questions.some((q) => /2 lignes importées/.test(q))) throw new Error('l’import de l’OFX n’a pas dit « 2 lignes importées »')
+})
+await etape('banque-importer-un-qif', async () => {
+  const carte = page.locator('.card', { hasText: 'Importer un relevé bancaire' }).first()
+  const { name, mimeType, texte } = RELEVES_OFX.qif
+  await carte.locator('input[type=file]').first().setInputFiles({ name, mimeType, buffer: Buffer.from(texte, 'utf8') })
+  await carte.getByText(/^Fichier lu : QIF/).waitFor({ timeout: 10000 })
+  const bouton = carte.getByRole('button', { name: /^Importer \d+ lignes?$/ })
+  await bouton.scrollIntoViewIfNeeded()
+  await bouton.tap()
+  await bouton.waitFor({ state: 'detached', timeout: 10000 })
 })
 
 await nav.close()
