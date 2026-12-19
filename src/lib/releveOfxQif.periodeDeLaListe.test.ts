@@ -31,7 +31,7 @@ describe('releveOfxQif — la période de la liste des opérations (OFX-COUV-Q1)
     drapeau.leve = true
     const lu = lireReleveOfxQif(texte)
     if (!lu || lu.refus !== null || !hier || hier.refus !== null) throw new Error('attendu lu')
-    expect(lu.periodeDeLaListe).toEqual({ debut: '2026-11-01', fin: '2026-12-01' })
+    expect(lu.periodeDeLaListe).toEqual({ debut: '2026-11-01', fin: '2026-12-01', serveur: null })
     // Tout le reste est la lecture du drapeau baissé.
     const { periodeDeLaListe: _periode, ...reste } = lu
     expect(reste).toEqual(hier)
@@ -41,10 +41,10 @@ describe('releveOfxQif — la période de la liste des opérations (OFX-COUV-Q1)
     drapeau.leve = true
     const sans = lireReleveOfxQif(sgml(''))
     if (!sans || sans.refus !== null) throw new Error('attendu lu')
-    expect(sans.periodeDeLaListe).toEqual({ debut: null, fin: null })
+    expect(sans.periodeDeLaListe).toEqual({ debut: null, fin: null, serveur: null })
     const illisibles = lireReleveOfxQif(sgml('<DTSTART>2026-11-01<DTEND>20261331'))
     if (!illisibles || illisibles.refus !== null) throw new Error('attendu lu')
-    expect(illisibles.periodeDeLaListe).toEqual({ debut: null, fin: null })
+    expect(illisibles.periodeDeLaListe).toEqual({ debut: null, fin: null, serveur: null })
   })
 
   it('levé : un DTSTART hors de BANKTRANLIST ne se prend pas pour elle', () => {
@@ -52,7 +52,7 @@ describe('releveOfxQif — la période de la liste des opérations (OFX-COUV-Q1)
     const texte = sgml('<DTEND>20261130').replace('<BANKTRANLIST>', '<BANKTRANLIST>').replace('<CURDEF>EUR', '<CURDEF>EUR<DTSTART>20200101')
     const lu = lireReleveOfxQif(texte)
     if (!lu || lu.refus !== null) throw new Error('attendu lu')
-    expect(lu.periodeDeLaListe).toEqual({ debut: null, fin: '2026-11-30' })
+    expect(lu.periodeDeLaListe).toEqual({ debut: null, fin: '2026-11-30', serveur: null })
   })
 
   it('levé : le relevé OFX de « Démonstration » (XML, décembre 2026) se lit du 01/12 au 31/12', () => {
@@ -60,7 +60,8 @@ describe('releveOfxQif — la période de la liste des opérations (OFX-COUV-Q1)
     const texte = readFileSync(new URL('../../outils/demonstration/fichiers/releve-2026-12.ofx', import.meta.url), 'utf-8')
     const lu = lireReleveOfxQif(texte)
     if (!lu || lu.refus !== null) throw new Error('attendu lu')
-    expect(lu.periodeDeLaListe).toEqual({ debut: '2026-12-01', fin: '2026-12-31' })
+    // Téléchargé le 31 décembre (DTSERVER) : le solde comptable de ce jour n'est pas celui d'une journée close (lib/controleDeLOfxParLEnchainement.ts).
+    expect(lu.periodeDeLaListe).toEqual({ debut: '2026-12-01', fin: '2026-12-31', serveur: '2026-12-31' })
     expect(lu.soldeAnnonce).toEqual({ nature: 'comptable', date: '2026-12-31', montant: 30558.82 })
   })
 

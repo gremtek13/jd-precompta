@@ -76,7 +76,9 @@ export type LectureOfxQif =
     // LA PÉRIODE DE LA LISTE DES OPÉRATIONS d'un OFX (OFX-COUV-Q1, lib/controleDeLOfxParLEnchainement.ts) : DTSTART et DTEND de
     // BANKTRANLIST, en dates civiles, chacune nulle si elle manque ou ne se lit pas. Présente sous
     // `CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU` seulement, et jamais en QIF : baissé, la lecture d'hier, à l'octet.
-    periodeDeLaListe?: { debut: string | null; fin: string | null }
+    // `serveur` : le jour de la réponse de la banque (DTSERVER de SONRS, OFX 2.2, § 2.5.1.2), en date civile, nul s'il manque
+    // ou ne se lit pas — le solde comptable daté de ce jour-là est celui d'une journée que la banque n'avait pas close.
+    periodeDeLaListe?: { debut: string | null; fin: string | null; serveur: string | null }
   }
 export type ReleveOfxQifLu = Extract<LectureOfxQif, { refus: null }>
 
@@ -250,6 +252,7 @@ function lireOfx(texte: string, format: FormatOfxQif): LectureOfxQif {
   let compte: CompteOfx | null = null
   let operation: OperationOfx | null = null
   let dansLedger = false
+  let dtserver: string | null = null
   for (const m of corps.matchAll(/<(\/?)([A-Za-z0-9_.]+)(?:\s[^>]*)?>([^<]*)/g)) {
     const nom = m[2].toUpperCase()
     const texteDuJeton = decoderEntites(m[3]).trim()
@@ -279,7 +282,8 @@ function lireOfx(texte: string, format: FormatOfxQif): LectureOfxQif {
       continue
     }
     // Une feuille, rangée dans l'agrégat le plus proche qui compte ici.
-    if (operation) {
+    if (nom === 'DTSERVER' && pile[pile.length - 1] === 'SONRS' && dtserver === null) dtserver = texteDuJeton
+    else if (operation) {
       if (nom === 'CURSYM' && pile[pile.length - 1] === 'CURRENCY') operation.devise = texteDuJeton.toUpperCase()
       else if (!operation.champs.has(nom)) operation.champs.set(nom, texteDuJeton)
     } else if (compte && dansLedger) {
@@ -367,7 +371,10 @@ function lireOfx(texte: string, format: FormatOfxQif): LectureOfxQif {
     format, refus: null, lignes, soldeAnnonce, sensDouteux, doutes, finDIdentifiant: seul.acctid === null ? null : finDeLIdentifiant(seul.acctid),
     // Une date de la liste d'une forme non reconnue est nulle : rien ne la suppose (`parseDateBancaire`, comme le solde comptable).
     ...(CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU ? {
-      periodeDeLaListe: { debut: parseDateBancaire(dateOfx(seul.dtstart ?? '')), fin: parseDateBancaire(dateOfx(seul.dtend ?? '')) },
+      periodeDeLaListe: {
+        debut: parseDateBancaire(dateOfx(seul.dtstart ?? '')), fin: parseDateBancaire(dateOfx(seul.dtend ?? '')),
+        serveur: parseDateBancaire(dateOfx(dtserver ?? '')),
+      },
     } : {}),
   }
 }

@@ -3747,6 +3747,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
     && interpretation ? {
       debut: ofxQif.periodeDeLaListe?.debut ?? null,
       fin: ofxQif.periodeDeLaListe?.fin ?? null,
+      serveur: ofxQif.periodeDeLaListe?.serveur ?? null,
       solde: ofxQif.soldeAnnonce?.nature === 'comptable' ? { date: ofxQif.soldeAnnonce.date, montant: ofxQif.soldeAnnonce.montant } : null,
       operations: interpretation.operations,
     } : null), [ofxQif, interpretation])

@@ -11,6 +11,8 @@ const DECEMBRE: OfxAControler = {
   debut: '2026-12-01',
   fin: '2026-12-31',
   solde: { date: '2026-12-31', montant: 1204.8 },
+  // Téléchargé le 5 janvier : la banque avait clos le 31 décembre (le jour non clos se joue à part, plus bas).
+  serveur: '2027-01-05',
   operations: [{ date: '2026-12-03', montant: -45.2 }, { date: '2026-12-05', montant: 250 }],
 }
 // Les espaces des montants (`formatMoney`) : insécables, fines ou non — ramenées à une espace simple pour comparer les phrases.
@@ -54,7 +56,7 @@ describe('ouvertureDeLOfx — le solde d’ouverture tiré du relevé précéden
   })
 
   it('le soir du jour même ne s’enchaîne pas avec un fichier qui ne va pas au-delà de ce jour', () => {
-    const unJour: OfxAControler = { debut: '2026-12-01', fin: '2026-12-01', solde: { date: '2026-12-01', montant: 990 }, operations: [{ date: '2026-12-01', montant: -10 }] }
+    const unJour: OfxAControler = { debut: '2026-12-01', fin: '2026-12-01', solde: { date: '2026-12-01', montant: 990 }, serveur: '2026-12-05', operations: [{ date: '2026-12-01', montant: -10 }] }
     const jusquAuPremier: ControleVoisin = { ...NOVEMBRE, periode_fin: '2026-12-01', solde_final: 990 }
     expect(ouvertureDeLOfx(unJour, [jusquAuPremier], 'x.ofx')).toMatchObject({ etat: 'a_demander', jour: '2026-12-01' })
     // Clos la veille, il s'enchaîne au matin.
@@ -86,15 +88,15 @@ describe('ouvertureDeLOfx — le solde d’ouverture tiré du relevé précéden
   })
 
   it('des contrôles illisibles : rien ne s’enchaîne, la question se pose', () => {
-    expect(ouvertureDeLOfx(DECEMBRE, null, 'releve-decembre.ofx')).toEqual({ etat: 'a_demander', jour: '2026-12-01',
+    expect(ouvertureDeLOfx(DECEMBRE, null, 'releve-decembre.ofx')).toEqual({ etat: 'a_demander', jour: '2026-12-01', jourNonClos: null,
       raison: 'Les relevés déjà importés de ce compte n’ont pas pu être lus en entier : l’enchaînement avec le relevé précédent ne se juge pas.' })
   })
 
   it('le passage d’année se compte sur le calendrier civil', () => {
-    const janvier: OfxAControler = { debut: '2027-01-01', fin: '2027-01-31', solde: { date: '2027-01-31', montant: 1000 }, operations: [] }
+    const janvier: OfxAControler = { debut: '2027-01-01', fin: '2027-01-31', solde: { date: '2027-01-31', montant: 1000 }, serveur: '2027-02-03', operations: [] }
     const decembre: ControleVoisin = { ...NOVEMBRE, periode_debut: '2026-12-01', periode_fin: '2026-12-31' }
     expect(ouvertureDeLOfx(janvier, [decembre], 'j.ofx')).toMatchObject({ etat: 'par_l_enchainement', precedent: { jour: '2026-12-31' } })
-    const mars: OfxAControler = { debut: '2028-03-01', fin: '2028-03-31', solde: { date: '2028-03-31', montant: 1000 }, operations: [] }
+    const mars: OfxAControler = { debut: '2028-03-01', fin: '2028-03-31', solde: { date: '2028-03-31', montant: 1000 }, serveur: '2028-04-02', operations: [] }
     expect(ouvertureDeLOfx(mars, [{ ...NOVEMBRE, periode_fin: '2028-02-29' }], 'm.ofx').etat).toBe('par_l_enchainement')
   })
 })

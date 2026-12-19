@@ -32,6 +32,22 @@ import { controlerSolde, type ControleSolde } from './soldeReleve'
 // convention du solde (`convention_du_solde`, la n° 55, en production depuis le 18/12/2026) — : aucune migration (vérifié sur
 // une réplique le 18/12/2026 : le chef du cabinet y écrit un contrôle chaîné, cohérent ou non ; rien ne garde la table).
 //
+// LE DERNIER JOUR DE LA LISTE N'EST PAS UN JOUR CLOS (relecture adverse du 19/12/2026, la rencontre avec VALID-BANQUE-Q1,
+// lib/banqueAuReleveRetenue.ts). Le solde comptable d'un OFX est celui de l'instant où la banque répond — DTASOF est presque
+// toujours le jour du téléchargement —, pas celui de la fin de sa journée : une opération de ce jour-là, postée après le
+// téléchargement, n'est ni dans le fichier ni dans ce solde, et le fichier suivant l'apporte. Tenu pour le solde du soir, ce
+// solde faisait d'un OFX téléchargé le 31 décembre au soir la PREUVE du 512 au 31 décembre : l'opération du 31 postée plus tard,
+// importée en janvier, retenait à tort la validation (sous le remède d'un mois entré deux fois), et le relevé de janvier, enchaîné
+// « veille au soir », ne bouclait plus. Quand le solde comptable est daté du DERNIER jour de la liste (DTASOF = DTEND, en dates
+// civiles : rien ne dit que la banque avait clos ce jour), le contrôle s'arrête donc à la VEILLE, sur le solde comptable moins
+// les opérations du fichier datées de ce jour : l'arithmétique est la même (ouverture + opérations = solde comptable), mais aucun
+// jour n'est dit couvert au-delà de la veille, et aucun solde final n'est celui d'une journée que la banque n'a peut-être pas
+// close. Les opérations de ce jour s'importent comme les autres, hors de la période contrôlée ; le relevé suivant, qui commence
+// ce jour-là, s'enchaîne au matin. Le jour du solde n'est tenu pour clos que si la banque a répondu APRÈS lui (DTSERVER, la date
+// de sa réponse, OFX 2.2, § 2.5.1.2, postérieure à DTASOF) : le relevé d'avril téléchargé en mai, au solde du 30 avril, reste
+// contrôlé jusqu'au 30 avril, comme hier. DTSERVER absent ou illisible (il est obligatoire) : le doute, la veille. Dans le
+// doute, l'avertissement : jamais la preuve.
+//
 // CE QUE LE CABINET TRANCHE ENCORE (OFX-COUV-Q1 et sa suite) : un enchaînement qui ne boucle pas se garde comme tout relevé qui ne
 // boucle pas, et retient donc la validation de l'exercice (`releve-incoherent`) — c'est la règle d'un CSV, que ce module suit.
 
@@ -46,6 +62,8 @@ export interface OfxAControler {
   fin: string | null
   /** Le solde comptable (LEDGERBAL) : BALAMT au DTASOF ; nul s'il manque ou ne se lit pas. */
   solde: { date: string; montant: number } | null
+  /** Le jour de la réponse de la banque (DTSERVER) ; nul s'il manque ou ne se lit pas. */
+  serveur: string | null
   /** Les opérations que l'import écrirait (l'interprétation du relevé) : leur date et leur montant. */
   operations: readonly { date: string; montant: number }[]
 }
@@ -63,14 +81,16 @@ export type OuvertureDeLOfx =
   // Rien ne se contrôle : le fichier ne le permet pas. Le relevé s'importe sans contrôle, comme hier.
   | { etat: 'sans_objet'; raison: string }
   // Le solde d'ouverture tiré du relevé précédent du compte, et le contrôle qu'il donne, cohérent ou non.
+  // `jourNonClos` : le jour du solde comptable, dernier de la liste, hors du contrôle (arrêté à sa veille) ; nul sinon.
   | {
     etat: 'par_l_enchainement'
     precedent: { fichier: string | null; jour: string; solde: number }
     convention: ConventionDuSolde
     controle: ControleSolde
+    jourNonClos: string | null
   }
   // Le solde du matin de `jour` se demande au cabinet ; `raison` dit pourquoi l'enchaînement ne le donne pas.
-  | { etat: 'a_demander'; jour: string; raison: string }
+  | { etat: 'a_demander'; jour: string; raison: string; jourNonClos: string | null }
 
 /** La réponse du cabinet à la question : le solde saisi (texte tel que tapé), ou « je n'ai pas ce solde ». */
 export type ReponseDeLOuverture = { choix: 'saisi'; texte: string } | { choix: 'sans_controle' }
@@ -90,6 +110,22 @@ function veilleDe(jour: string): string {
 }
 
 const SANS_CONTROLE = ' Le relevé s’importe sans contrôle de son arithmétique, et aucun de ses jours ne compte comme couvert.'
+
+/**
+ * La fin du contrôle d'un OFX : le solde comptable et les opérations qu'il compte, ou, ce solde daté du dernier jour de la liste
+ * (`fin`) sans que la banque ait répondu après ce jour (`serveur`), la veille de ce jour, sur ce solde moins les opérations du
+ * fichier datées de ce jour, qui restent hors du contrôle.
+ */
+function clotureDuControle(ofx: OfxAControler): { date: string; montant: number; operations: { date: string; montant: number }[]; jourNonClos: string | null } | null {
+  const cloture = ofx.solde
+  if (cloture === null) return null
+  if (cloture.date !== ofx.fin || (ofx.serveur !== null && ofx.serveur > cloture.date)) return { date: cloture.date, montant: cloture.montant, operations: [...ofx.operations], jourNonClos: null }
+  const duJour = ofx.operations.filter((o) => o.date === cloture.date).reduce((t, o) => t + centimes(o.montant), 0)
+  return {
+    date: veilleDe(cloture.date), montant: (centimes(cloture.montant) - duJour) / 100,
+    operations: ofx.operations.filter((o) => o.date < cloture.date), jourNonClos: cloture.date,
+  }
+}
 
 /**
  * Le solde d'ouverture d'un OFX : tiré du relevé précédent du compte (`controles`, ceux du compte du fichier lus en entier ;
@@ -118,34 +154,41 @@ export function ouvertureDeLOfx(ofx: OfxAControler, controles: readonly Controle
     return { etat: 'sans_objet', raison: `Le fichier porte des opérations datées après son solde comptable (le ${formatDate(cloture.date)}) : `
       + `ce solde ne les compte peut-être pas.${SANS_CONTROLE}` }
   }
+  const arret = clotureDuControle(ofx) as NonNullable<ReturnType<typeof clotureDuControle>>
+  const { jourNonClos } = arret
+  if (arret.date < debut) {
+    return { etat: 'sans_objet', raison: `Le solde comptable du fichier est daté du ${formatDate(cloture.date)}, premier et dernier jour de sa `
+      + 'liste d’opérations : ce jour n’est peut-être pas clos à la banque (le solde est souvent celui de l’instant du téléchargement), '
+      + `et le fichier ne porte aucun jour avant lui.${SANS_CONTROLE}` }
+  }
   if (controles === null) {
-    return { etat: 'a_demander', jour: debut, raison: 'Les relevés déjà importés de ce compte n’ont pas pu être lus en entier : '
+    return { etat: 'a_demander', jour: debut, jourNonClos, raison: 'Les relevés déjà importés de ce compte n’ont pas pu être lus en entier : '
       + 'l’enchaînement avec le relevé précédent ne se juge pas.' }
   }
   const veille = veilleDe(debut)
-  // Le soir du jour même ne s'enchaîne que si le fichier va au-delà de ce jour : sinon, il n'y aurait rien à contrôler.
+  // Le soir du jour même ne s'enchaîne que si le contrôle va au-delà de ce jour : sinon, il n'y aurait rien à contrôler.
   const candidats = controles.filter((c) => c.coherent && c.periode_debut !== null && c.periode_fin !== null
     && !(fichier !== null && c.source_fichier === fichier)
-    && (c.periode_fin === veille || (c.periode_fin === debut && cloture.date > debut)))
+    && (c.periode_fin === veille || (c.periode_fin === debut && arret.date > debut)))
   if (candidats.length === 0) {
-    return { etat: 'a_demander', jour: debut, raison: `Aucun relevé contrôlé de ce compte ne se termine le ${formatDate(veille)} : le solde `
+    return { etat: 'a_demander', jour: debut, jourNonClos, raison: `Aucun relevé contrôlé de ce compte ne se termine le ${formatDate(veille)} : le solde `
       + 'd’ouverture ne se tire d’aucun relevé précédent.' }
   }
   // Le relevé qui va le plus loin : celui du soir du jour même, s'il y en a un, sinon celui de la veille.
   const jour = candidats.some((c) => c.periode_fin === debut) ? debut : veille
   const retenus = candidats.filter((c) => c.periode_fin === jour)
   if (new Set(retenus.map((c) => centimes(c.solde_final))).size > 1) {
-    return { etat: 'a_demander', jour: debut, raison: `Plusieurs relevés contrôlés de ce compte se terminent le ${formatDate(jour)} sur des `
+    return { etat: 'a_demander', jour: debut, jourNonClos, raison: `Plusieurs relevés contrôlés de ce compte se terminent le ${formatDate(jour)} sur des `
       + 'soldes différents : aucun ne se retient.' }
   }
   const [precedent] = retenus
   const convention: ConventionDuSolde = jour === veille ? 'matin' : 'veille_au_soir'
   // Au soir du jour même, les opérations du fichier datées de ce jour sont dans le solde du relevé précédent : elles ne se comptent
   // pas, et le contrôle garde la convention qui le dit (sa période commence le lendemain, `relireLesControles`).
-  const mouvements = convention === 'matin' ? ofx.operations : ofx.operations.filter((o) => o.date > debut)
-  const controle = controlerSolde([{ date: debut, montant: precedent.solde_final }, { date: cloture.date, montant: cloture.montant }], [...mouvements])
+  const mouvements = convention === 'matin' ? arret.operations : arret.operations.filter((o) => o.date > debut)
+  const controle = controlerSolde([{ date: debut, montant: precedent.solde_final }, { date: arret.date, montant: arret.montant }], mouvements)
   if (controle === null) throw new Error('Deux soldes donnent toujours un contrôle.')
-  return { etat: 'par_l_enchainement', precedent: { fichier: precedent.source_fichier, jour, solde: precedent.solde_final }, convention, controle }
+  return { etat: 'par_l_enchainement', precedent: { fichier: precedent.source_fichier, jour, solde: precedent.solde_final }, convention, controle, jourNonClos }
 }
 
 /** Le montant de la réponse saisie, ou nul : il se lit par la règle commune des nombres saisis (lib/saisieDecimale.ts), signé. */
@@ -174,8 +217,9 @@ export function controleDeLOfx(
   if (ouverture === null || ouverture.etat === 'sans_objet') return null
   if (ouverture.etat === 'par_l_enchainement') return { controle: ouverture.controle, convention: ouverture.convention }
   const montant = montantSaisi(reponse)
-  if (montant === null || ofx.solde === null) return null
-  const controle = controlerSolde([{ date: ouverture.jour, montant }, ofx.solde], [...ofx.operations])
+  const arret = clotureDuControle(ofx)
+  if (montant === null || arret === null) return null
+  const controle = controlerSolde([{ date: ouverture.jour, montant }, { date: arret.date, montant: arret.montant }], arret.operations)
   return controle === null ? null : { controle, convention: 'matin' }
 }
 
@@ -190,30 +234,48 @@ export function phraseDuSoldeSaisi(ouverture: OuvertureDeLOfx | null, ofx: OfxAC
   const lu = controleDeLOfx(ouverture, ofx, reponse)
   if (lu === null) return null
   const { controle } = lu
-  return controle.coherent
-    ? `Avec le solde saisi et les opérations du fichier, le relevé retrouve le solde comptable du ${formatDate(controle.dateFinale)} : `
+  const solde = soldeDit(controle, ouverture.jourNonClos)
+  return (controle.coherent
+    ? `Avec le solde saisi et les opérations du fichier, le relevé retrouve ${solde} : `
       + 'il boucle, et ses jours compteront comme couverts.'
     : `Avec le solde saisi (${formatMoney(controle.soldeInitial)}) et les opérations du fichier, le relevé donne `
-      + `${formatMoney(controle.attendu)}, alors que le solde comptable du ${formatDate(controle.dateFinale)} indique `
+      + `${formatMoney(controle.attendu)}, alors que ${solde} indique `
       + `${formatMoney(controle.soldeFinal)} : écart de ${formatMoney(Math.abs(controle.ecart))}. Vérifiez le solde saisi : le relevé `
       + 's’importerait comme un relevé qui ne boucle pas, et retiendrait la validation de l’exercice ; son contrôle ne se corrige plus '
-      + 'ensuite depuis l’import.'
+      + 'ensuite depuis l’import.') + phraseDuJourNonClos(controle, ouverture.jourNonClos)
+}
+
+/** Le solde final du contrôle, nommé : le solde comptable du fichier, ou, arrêté à la veille, ce qu'il en reste à ce soir-là. */
+function soldeDit(controle: ControleSolde, jourNonClos: string | null): string {
+  return jourNonClos === null ? `le solde comptable du ${formatDate(controle.dateFinale)}`
+    : `le solde du soir du ${formatDate(controle.dateFinale)} (le solde comptable du ${formatDate(jourNonClos)}, moins les opérations `
+      + 'du fichier datées de ce jour)'
+}
+
+/** Pourquoi le contrôle s'arrête à la veille du solde comptable : nul quand il ne s'y arrête pas. */
+function phraseDuJourNonClos(controle: ControleSolde, jourNonClos: string | null): string {
+  return jourNonClos === null ? ''
+    : ` Le solde comptable est daté du ${formatDate(jourNonClos)}, dernier jour de la liste : rien ne dit que la banque avait clos ce `
+      + 'jour (le solde est souvent celui de l’instant du téléchargement). Le relevé se contrôle donc jusqu’au '
+      + `${formatDate(controle.dateFinale)} ; les opérations du ${formatDate(jourNonClos)} s’importent sans compter comme couvertes, et le `
+      + 'relevé suivant, qui commence ce jour-là, s’enchaînera au matin.'
 }
 
 /** Ce que l'aperçu dit avant le clic, hors de la question (que l'écran pose à part) ; nul pour une question. */
 export function phraseDeLOuverture(ouverture: OuvertureDeLOfx): string | null {
   if (ouverture.etat === 'sans_objet') return ouverture.raison
   if (ouverture.etat === 'a_demander') return null
-  const { precedent, controle, convention } = ouverture
+  const { precedent, controle, convention, jourNonClos } = ouverture
   const nom = precedent.fichier ? ` (« ${precedent.fichier} »)` : ''
   const jourMeme = convention === 'veille_au_soir'
     ? ` ; les opérations du fichier datées du ${formatDate(precedent.jour)} y sont déjà comptées, et ne se comptent pas une seconde fois` : ''
   const debut = `Le solde d’ouverture de ce relevé est celui du relevé précédent de ce compte${nom}, clos le ${formatDate(precedent.jour)} `
     + `sur ${formatMoney(precedent.solde)}${jourMeme}.`
-  return controle.coherent
-    ? `${debut} Avec les opérations du fichier, il retrouve le solde comptable du ${formatDate(controle.dateFinale)} : le relevé `
+  const solde = soldeDit(controle, jourNonClos)
+  return (controle.coherent
+    ? `${debut} Avec les opérations du fichier, il retrouve ${solde} : le relevé `
       + 'boucle, et ses jours compteront comme couverts.'
-    : `${debut} Avec les opérations du fichier, il donne ${formatMoney(controle.attendu)}, alors que le solde comptable du `
-      + `${formatDate(controle.dateFinale)} indique ${formatMoney(controle.soldeFinal)} : écart de ${formatMoney(Math.abs(controle.ecart))}. `
-      + 'Le relevé s’importera comme un relevé qui ne boucle pas, et retiendra la validation de l’exercice.'
+    : `${debut} Avec les opérations du fichier, il donne ${formatMoney(controle.attendu)}, alors que `
+      + `${solde} indique ${formatMoney(controle.soldeFinal)} : écart de ${formatMoney(Math.abs(controle.ecart))}. `
+      + 'Le relevé s’importera comme un relevé qui ne boucle pas, et retiendra la validation de l’exercice.') + phraseDuJourNonClos(controle, jourNonClos)
 }
