@@ -246,18 +246,18 @@ describe('le contre-calcul indépendant de la 2035', () => {
       })
     }
     const avec = (face: [string, string]) => [...lignes,
-      ...ecriture('20251231', 'EL2025-0003', ['671200', '671200'], ['108000', 'Compte de l\'exploitant'], '50,00'),
+      ...ecriture('20251231', 'EL2025-0003', ['658900', '658900'], ['108000', 'Compte de l\'exploitant'], '50,00'),
       ...ecriture('20251231', 'EL2025-0002', ['606100', 'Achats fournisseurs'], face, '300,00'),
     ].join('\r\n') + '\r\n'
     const base = contreCalculer2035(enOctets(j.fec), j.faits)
-    const faits = { ...j.faits, lignesDesComptes: { ...j.faits.lignesDesComptes, '671200': 'hors' as const } }
+    const faits = { ...j.faits, lignesDesComptes: { ...j.faits.lignesDesComptes, '658900': 'hors' as const } }
     const r = contreCalculer2035(enOctets(avec(['408000', 'Fournisseurs et comptes rattachés'])), faits)
     expect(r.anomalies).toEqual([])
     expect(r.cents).toEqual(base.cents)
     expect(confronter(r, j.cases, j.arrondies)).toEqual([])
     expect(r.remarques.some((x) => x.includes('606100 (300,00) face à un compte de tiers seul (408000)'))).toBe(true)
     // Sans le fait, la pénalité n'a pas de ligne ; payée par la banque, la charge compte en BA.
-    expect(contreCalculer2035(enOctets(avec(['408000', 'Fournisseurs et comptes rattachés'])), j.faits).anomalies.some((a) => a.includes('671200'))).toBe(true)
+    expect(contreCalculer2035(enOctets(avec(['408000', 'Fournisseurs et comptes rattachés'])), j.faits).anomalies.some((a) => a.includes('658900'))).toBe(true)
     const payee = contreCalculer2035(enOctets(avec(['512000', 'Banque'])), faits)
     expect(payee.cents.BA - base.cents.BA).toBe(30_000)
     // Son extourne, que le FEC de l'exercice suivant porte au 1er janvier (408 au débit, la charge au crédit) : hors de la 2035
