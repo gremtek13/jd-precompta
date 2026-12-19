@@ -224,8 +224,8 @@ export interface DocumentAttendu {
   // Un document qui manque se dit en pastille rouge ; « attention » seulement là où le manque n'est pas encore une faute —
   // aucune pièce datée d'un exercice EN COURS dont moins de deux mois sont écoulés (`piecesPasEncoreAttendues`).
   severite?: 'attention'
-  // Les relevés d'une année que la tenue ne couvre pas encore (CABNEUF-Q5) : dits, ni reçus ni manquants, hors du compte de l'anneau —
-  // jamais « reçus » d'une année que le cabinet ne tient pas.
+  // Les relevés d'une année qui n'attend encore aucun mois — une tenue qui commence plus tard (CABNEUF-Q5), ou janvier (JANV-Q6) :
+  // dits, ni reçus ni manquants, hors du compte de l'anneau — jamais « reçus » d'une année qui n'attend rien.
   rienAReclamer?: true
 }
 
@@ -1984,7 +1984,10 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
             : `${recus}/${ex.moisAttendus.length} mois reçus`,
       cible: 'banque',
       action: 'Importer le relevé manquant',
-      ...(ex.tenueDes !== undefined ? { rienAReclamer: true as const } : {}),
+      // Aucun mois attendu — une tenue qui commence plus tard, ou janvier (relecture adverse du 19/12/2026) : ni « reçu » ni compté,
+      // la règle de l'accueil du client (`pasEncoreAttendu`, JANV-Q6) ; sinon l'anneau disait « 1 sur 1 reçus » d'une année qui
+      // n'attend encore rien.
+      ...(ex.moisAttendus.length === 0 ? { rienAReclamer: true as const } : {}),
     }
     if (!piecesEtAppelsReclames(ex)) return [releves]
     const porteLaMention = ex.annee === exerciceDeLaMention && mentionSansDate !== ''

@@ -60931,7 +60931,7 @@ montraient chacun les mouvements de l'autre, et en alternant, 27 retraits au lie
 mouvement d'un relevé contrôlé importé avant ne se retire plus d'ici ; le jumeau se prend un pour un, jamais sous la
 signature du dédoublonnage. Puis éprouvé en base (`outils/repetition/enBase.mts --variante=a1 --remede`, la requête de
 l'écran) sur une copie de réplique à 327 : 14 retraits, 0 relevé qui ne tient plus, la 2035 identique à l'octet à celle de
-l'année sans doublon [À COMPLÉTER PAR LA SESSION : le FEC à l'octet, s'il a été comparé], 169 `created_at` relus après la
+l'année sans doublon (le FEC non comparé : aucun commit ne le dit), 169 `created_at` relus après la
 restauration, 0 changé. Le banc a sa carte (levier `banc-remede`). Drapeaux toujours baissés (`REMEDE_DU_RELEVE_PREVU`,
 `CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU`) ; REL-BQ1-Q10 et OFX-COUV-Q1 restent ouvertes.
 
@@ -60946,11 +60946,19 @@ rapprochée modifiée sans puis avec la réécriture de son écriture) et `--sor
 **Le millésime 2027.** PASS 2027 : 48 900 € (arrêté du 18/11/2026, JO du 28/11/2026), lu par le plafond des facultatives ;
 l'estimation de l'Urssaf n'emprunte pas les taux de 2026 et se tait sur une année hors de `ANNEES_DES_TAUX_DE_L_URSSAF`. La
 carte Véhicules dit que le barème kilométrique des revenus 2026 est repris de 2025 (`BAREMES_A_CONFIRMER`,
-`avisDuBaremeAConfirmer`), aucun montant changé. KM2027-Q1 tranchée, préparée 60 [À COMPLÉTER PAR LA SESSION : son objet et
-son état, aucun commit de ce lot ne la porte].
+`avisDuBaremeAConfirmer`), aucun montant changé. KM2027-Q1 tranchée (« Accepter sur le dernier barème publié, en le
+disant ») : la préparée 60 `bareme_du_dernier_millesime_publie` (par l'outil, pas appliquée) accepte la note de kilomètres
+d'une année sans barème en base au dernier millésime publié (`millesime_du_bareme_des_notes`), gardé dans
+`notes_de_frais.millesime_du_bareme`, posé par les deux formes d'`enregistrer_note_de_frais` et `soumettre_note_de_frais`,
+figé dès la soumission ; le barème, son calcul et le forfait du cadre 7 inchangés (la 2035 de 2027 reste muette sans son
+barème) ; son retour, à coller, se refuse tant qu'une note porte un millésime emprunté ; l'écran sous
+`BAREME_DU_DERNIER_MILLESIME_PREVU` baissé ; dans la chaîne avant la n° 20 ; fiche KM2027-migration en attente.
 
-**Les filets de la validation.** VALID-BANQUE-Q1 : derrière `BANQUE_AU_RELEVE_BLOQUANTE_PREVUE` (baissé dans ce lot ; sa
-levée [À COMPLÉTER PAR LA SESSION]), l'écart du 512 au relevé devient le préalable bloquant `banque-au-releve-retenue` quand un
+**Les filets de la validation.** VALID-BANQUE-Q1 : derrière `BANQUE_AU_RELEVE_BLOQUANTE_PREVUE` (levé le même jour sur la
+décision du cabinet, « Bloquer quand un relevé contrôlé finit le 31 décembre », règle d'écran, l'état baissé joué par un
+accesseur ; deux défauts de la relecture adverse corrigés avant : un relevé suivant du même compte qui couvre la fin du 31
+et en dit un autre solde retire la preuve, l'avertissement seul ; l'écart que les mouvements encore à traiter expliquent ne
+retient pas ici, `mouvements-a-traiter` retenant déjà, leur part dite dans la phrase), l'écart du 512 au relevé devient le préalable bloquant `banque-au-releve-retenue` quand un
 relevé contrôlé et cohérent finit le 31 décembre sur chaque compte du groupe, sinon l'avertissement d'hier
 (`lib/banqueAuReleveRetenue.ts`, le remède : chercher un mois entré deux fois ; la variante a2 en est le cas). VALID-COTIS-Q1 :
 la préparée 59 `cotisations_a_la_validation` (md5 `594f9081d84757cc0f70d32aeed76226` après sa relecture adverse, qui lui fait juger aussi l'écriture qu'un mouvement laisse dans l'exercice qu'il a quitté ; `0230e341…` avant), un déclencheur différé sur
@@ -60969,3 +60977,48 @@ JANV-Q1 et JANV-Q4.
 **À ne pas réenquêter.** `rls.sql` entier et `exemplairesDesFactures` ne se rejouent pas par `execute_sql` (trop longs pour
 l'outil) ; `banqueClient` s'arrête en production sur ESSAI_IMPOSSIBLE (le client d'essai a un accès à `test`) : tous trois se
 jouent sur une copie de réplique. Le contre-calcul ne se corrige plus vers l'application sur une charge face à un tiers seul.
+
+
+### 19/12/2026 — DIXIÈME VAGUE : LA PHOTO HEIC CONVERTIE, RECEIVE-EMAIL QUI LAISSE REJOUER, LES JUMEAUX À L'IMPORT, LES PRÉPARÉES 59 À 61
+
+(Agents `architecte`, `dev` et d'exécution, le soir du 19/12/2026 ; rien en production, rien déployé.)
+
+**La photo HEIC convertie dans le navigateur** (HEIC-Q1 : garder le JPEG converti seul), derrière `CONVERSION_HEIC_PREVUE`
+baissé (hier à l'octet, les deux états testés) : décodage natif d'abord (Safari), sinon libheif-js 1.23.5 épinglé (LGPL-3.0 ;
+libheif 1.23.5, libde265 1.0.15), chargé à la demande par `?url`, copié à l'octet hors de la minification, jamais au premier
+chargement ni depuis un CDN, un chargement raté repris sous `?essai=N`. Le JPEG est borné (4 096 px de côté, 16,7 Mpx, visé
+sous 10 Mio, jamais au-delà des 20 Mio du seau) ; un HEIC de plus de 50 Mio (`POIDS_MAX_HEIC`) ou, sur un appareil tactile,
+d'une aire lue dans le conteneur au-delà de `AIRE_MAX` garde le refus d'hier ; un décodeur non chargé se dit comme un morceau
+non chargé (`CONVERSION_NON_CHARGEE`), jamais « format non pris en charge ». Branchée dans les quatre préparateurs ; l'empreinte
+du doublon est celle du JPEG (« Relire la liste » d'un import coupé la cherche aussi) ; la fiche d'une pièce retient « Extraire »
+pendant la conversion. Les mentions servies sous `public/licences/` (le composant, ses sources, les SHA-256 du fichier et du
+WASM, les textes LGPL et GPL), `build.license` écrit les notices des bibliothèques ; `licencesDesComposants.test.ts` les garde.
+
+**`receive-email`** (préparée, PAS déployée) : la pièce jointe lue sous la borne d'une pièce (`reponseSousSaBorne`, au-delà
+écartée sous `taille`), la lecture d'`extract-piece` sous 32 Mio, Resend sous 4 s. Puis un échec passager (délai, réseau, 5xx,
+408, 425, 429, base injoignable) ne se consigne plus : la réservation reste à reprendre et la réception rend 503 pour que
+Resend rejoue ; au-delà de 22 h depuis le `created_at` signé, ou sans instant lisible, la dernière tentative se consigne en
+dépôt échoué et rend 200. `npm:resend@6.50.0` épinglé (`receiveEmailRejeu.test.ts`). Une photo HEIC nommée « .jpg » s'y écarte
+sous `format`.
+
+**L'import d'un relevé.** Les jumeaux d'un mois importé sous deux formats (`JUMEAUX_A_L_IMPORT_PREVUS` baissé) : un pour un, au
+même jour et au même montant, « probable » (décoché) seulement si le fichier porte le même multiensemble (jour, montant) que le
+relevé contrôlé qui couvre ces jours, relevé par relevé, et si les libellés sont compatibles (égaux, l'un dans l'autre, ou un
+début commun coupé au milieu d'un mot ou de trente-deux caractères, jamais deux chiffres qui diffèrent) ; sinon « possible »
+(`releve_different`), importé et dit. L'OFX contrôlé par l'enchaînement (drapeau toujours baissé) s'arrête à la veille quand
+le solde est daté du dernier jour et que `DTSERVER` ne prouve pas une réponse d'après ce jour (`ofxAuTrenteEtUn.test.ts`).
+Quatre exports de banque de plus et une année entière lus justes, sans changement du code.
+
+**Trois préparées, en attente d'accord.** La 59 (plus haut) ; la 60 (KM2027-Q1, plus haut) ; la 61
+`mouvement_ecrit_garde_sa_date` (MOUV-DATE-Q1) : un mouvement rapproché, classé ou cité ne change plus de date ni de montant
+(23514), un mouvement libre comme hier. Le tableau du banc compte treize préparées dans la chaîne et e7a.
+
+**Le reste.** Le bien du registre à usage mixte (MIXTE-Q1 ouverte, `bienMixteDuRegistre.test.ts`) : CH porte la dotation
+entière, CC rien ; seule la voie des véhicules aux frais réels est juste ; l'écriture libre qui reprend la part laisse le
+tableau I de la 2035-SD à l'annuité entière. La pénalité de la répétition passe au 658900 (le 67 n'est plus au plan de 2026).
+`pages/chargeursDesPages.ts` : le morceau de la première page part dès le rôle lu. Le contre-calcul de la 2035 connaît la
+sortie d'un bien (sept scénarios, 0 écart sur la répétition à 328). PASS 2027 et barème des revenus 2026 à confirmer : voir
+la neuvième vague.
+
+**À ne pas réenquêter.** Seize caractères de début commun rapprochaient deux tiers différents (16 paires sur 28 libellés) ;
+un fichier dont seules des opérations de même montant changent de jour reste hors de portée, écrit dans le test.

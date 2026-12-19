@@ -530,7 +530,8 @@ function moteurs(lu: Lu) {
 // ── 6v. Les variantes adverses (`--variante=a1|a2|b|c1|c2`), sur l'année tirée, avant « Générer » et la validation ─────
 // a1 : avril importé une seconde fois sous un autre format (un OFX, libellés tronqués : le dédoublonnage ne les reconnaît pas,
 //      le recouvrement confirmé), ses doublons laissés à traiter ; a2 : les mêmes, le cabinet classant chaque doublon comme
-//      son original (une catégorie), « Ignorer » les autres ; b : un achat validé du 26/12 payé par un chèque passé au relevé
+//      son original (une catégorie), « Ignorer » les autres — l'écran retient (`banque-au-releve-retenue`), la base valide,
+//      un écart attendu (étape 10) ; b : un achat validé du 26/12 payé par un chèque passé au relevé
 //      le 02/01 de l'année suivante ; c1 : une échéance rapprochée modifiée (+40 € de versé, tous de CSG-CRDS) sans que son
 //      écriture soit réécrite (le second temps de « Modifier » perdu) ; c2 : la même, réécrite par `rapprocher_cotisation`.
 const VARIANTE = args.find((a) => a.startsWith('--variante='))?.slice(11) ?? null
@@ -907,7 +908,14 @@ const issueValidation = jouer([{
 bilan('10. valider_exercice', issueValidation)
 const valide = issueValidation.get('valider_exercice')!
 if (valide.ok) console.log(`  durée de valider_exercice : ${valide.retour} ms (${demande.p_lignes.length} lignes demandées)`)
-if (etat.validable !== valide.ok) constat(`DISCORDANCE : l’écran dit ${etat.validable ? 'validable' : 'non validable'}, la base ${valide.ok ? 'valide' : `refuse (« ${valide.refus} »)`}`)
+// Les préalables que l'écran seul tient, sans garde en base : la base valide quand l'écran ne retient que pour eux, et ce n'est
+// pas une discordance. `banque-au-releve-retenue` (lib/banqueAuReleveRetenue.ts, VALID-BANQUE-Q1, le drapeau levé le
+// 19/12/2026) : l'écart du 512 au relevé contrôlé du 31 décembre, la variante a2 (avril réimporté puis classé).
+const RETENUES_DE_L_ECRAN_SEUL = new Set(['banque-au-releve-retenue'])
+const bloquantsDeLEcran = etat.prealables.filter((p) => p.bloquant).map((p) => p.id)
+if (!etat.validable && valide.ok && bloquantsDeLEcran.length > 0 && bloquantsDeLEcran.every((id) => RETENUES_DE_L_ECRAN_SEUL.has(id))) {
+  console.log(`  écart attendu : l’écran retient (${bloquantsDeLEcran.join(', ')}, une règle d’écran sans garde en base), la base valide`)
+} else if (etat.validable !== valide.ok) constat(`DISCORDANCE : l’écran dit ${etat.validable ? 'validable' : 'non validable'}, la base ${valide.ok ? 'valide' : `refuse (« ${valide.refus} »)`}`)
 
 /** Le FEC de l'exercice validé, relu de ses colonnes figées comme l'onglet Écritures le relit (`numerotationValidee`) : 2025, sur
  *  la balance reprise ; un exercice suivant (12v), sur son ouverture (`ouvertureDeLExercice`, les soldes reportés). */

@@ -585,6 +585,19 @@ describe('ChecklistTab — le 1er janvier, l’exercice révolu reste réclamé 
     expect(screen.queryAllByText('Relevés bancaires 2026')).toHaveLength(0)
   })
 
+  // RELECTURE ADVERSE DU 19/12/2026 : depuis JANV-Q5, le 5 janvier, l'exercice révolu clos, il ne reste à la Vue d'ensemble que
+  // « Relevés bancaires 2027 — Aucun mois encore révolu », compté « reçu » en vert : l'anneau disait « 1 sur 1 reçus » quand l'accueil
+  // du client dit « Rien à envoyer encore pour 2027 » sous une pastille neutre (JANV-Q6). Rien d'attendu ne se compte pas.
+  it('LE 5 JANVIER, L’EXERCICE RÉVOLU CLOS : le relevé de 2027 ni « reçu » ni compté dans l’anneau', async () => {
+    poser({ validees: [], clotures: [{ annee: 2026 }] })
+    monter()
+    expect(await screen.findByText('Relevés bancaires 2027')).toBeTruthy()
+    const pastille = screen.getByText('Relevés bancaires 2027').closest('.check-ligne')!.querySelector('.check-dot')!
+    expect(pastille.getAttribute('aria-label')).toBe('Rien à réclamer')
+    // L'anneau ne compte que ce qui s'attend (ici les informations complémentaires, à recevoir) : « 1 sur 2 » avant la correction.
+    expect(screen.getByRole('img', { name: /sur \d+ reçus$/ }).getAttribute('aria-label')).toBe('0 sur 1 reçus')
+  })
+
   it('NE RÉCLAME PAS un exercice révolu qui n’a rien à envoyer', async () => {
     // Un point satisfait d'un exercice révolu n'apprend rien : sans ce filtre, un dossier à jour
     // afficherait six points pour dire qu'il ne reste rien, et une liste qui ne dit jamais rien
