@@ -248,6 +248,14 @@ describe('le contre-calcul indépendant de la 2035', () => {
     expect(contreCalculer2035(enOctets(avec(['408000', 'Fournisseurs et comptes rattachés'])), j.faits).anomalies.some((a) => a.includes('671200'))).toBe(true)
     const payee = contreCalculer2035(enOctets(avec(['512000', 'Banque'])), faits)
     expect(payee.cents.BA - base.cents.BA).toBe(30_000)
+    // Son extourne, que le FEC de l'exercice suivant porte au 1er janvier (408 au débit, la charge au crédit) : hors de la 2035
+    // de même, aucune recette ni charge négative (vu sur la répétition en base de 2026, le 19/12/2026).
+    n = Math.max(...numeros)
+    const extourne = [...lignes, ...ecriture('20251231', 'EL2025-0002', ['408000', 'Fournisseurs et comptes rattachés'], ['606100', 'Achats fournisseurs'], '300,00')].join('\r\n') + '\r\n'
+    const rx = contreCalculer2035(enOctets(extourne), j.faits)
+    expect(rx.anomalies).toEqual([])
+    expect(rx.cents).toEqual(base.cents)
+    expect(rx.remarques.some((x) => x.includes('606100 (\u2212300,00) face à un compte de tiers seul (408000)'))).toBe(true)
   })
 
   it('lit la NatOp au libellé imprimé de la ligne, et les orthographes déclarées de l’application', () => {
