@@ -7,7 +7,8 @@
 //   node outils/demonstration/versLeBanc.mjs "postgresql://…"     # une fois : les lignes du dossier, hors du dépôt
 //   BANC_PORT=5207 npx vite --config outils/captures/vite.config.ts
 //   BANC_PORT=5207 node outils/captures/demonstration.mjs [largeur] [--sortie=<dossier>]   # 1440 par défaut ; 390 : le téléphone
-//   DATE_DEMO=2026-12-16T10:00:00+01:00 node outils/captures/demonstration.mjs …             # la séance avant le 31 décembre
+//   DATE_DEMO=2027-01-20T10:00:00+01:00 node outils/captures/demonstration.mjs …             # une autre séance de janvier ; avant le 29/12/2026, le
+//                                                                                           # relevé de décembre porte des opérations « à venir » : ne boucle pas
 //
 // Comme parcours.mjs : une seule page par espace, sous `banc-ecritures` (les gestes s'appliquent aux lignes servies le temps de la
 // page) ; chaque étape porte le numéro et le titre de DEROULE.md. Après chaque étape, se relèvent et se comptent : l'attente de
@@ -109,6 +110,14 @@ async function exercice(page, annee) {
   await onglet.click()
   await page.waitForTimeout(1500)
 }
+// L'exercice sur lequel un onglet s'ouvre D'EMBLÉE (JANV-Q1, 19/12/2026) : en janvier, 2026 tant qu'il n'est ni clôturé ni validé, jamais
+// 2027 — le déroulé (partie 0) dit qu'il n'y a rien à choisir ; une page qui s'ouvre sur 2027 est une faute, avant le clic de `exercice`.
+async function exerciceOuvertDEmblee(page, annee) {
+  const onglet = page.getByRole('tab', { name: String(annee), exact: true }).first()
+  await onglet.waitFor({ timeout: 10000 })
+  await page.waitForTimeout(1500)
+  if ((await onglet.getAttribute('aria-selected')) !== 'true') throw new Error(`l’onglet ne s’ouvre pas d’emblée sur ${annee}, ce que le déroulé annonce`)
+}
 async function fermerLePanneau(page) {
   const fermer = page.getByRole('button', { name: 'Fermer le panneau', exact: true }).first()
   if (await fermer.isVisible().catch(() => false)) await fermer.click()
@@ -185,6 +194,7 @@ const ETAPES = [
   {
     nom: '1.3-banque-associer-la-piece-proposee', chemin: dossier('banque'), ecritQuelqueChose: true,
     jouer: async (page) => {
+      if (DATE_DEMO >= '2027-01-01') await exerciceOuvertDEmblee(page, 2026)
       await exercice(page, 2026)
       const fiche = await ouvrirLeMouvement(page, 'CB PHARMADEMO 15')
       await fiche.getByText('Pharmadémo').first().waitFor({ timeout: 10000 })
@@ -992,7 +1002,7 @@ const ETAPES = [
   {
     nom: '5.3-praticien-depose-le-fichier-de-sa-reponse', client: true, chemin: '#/mes-pieces', ecrit: ['insert pieces'],
     jouer: async (page) => {
-      await attendre(page, /Factures et documents 20\d\d/)
+      await attendre(page, 'Mes dépôts')
       await page.getByLabel('Choisir des fichiers').setInputFiles(PIECE_DE_LA_REPONSE)
       // La ligne paraît dès l'envoi, « Analyse en cours… » : attendre la fin du dépôt, sans quoi « Mes demandes », lu à son
       // montage, ne proposerait pas encore le fichier (vu le 18/12/2026 sur une machine chargée).
