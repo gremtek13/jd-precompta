@@ -24,11 +24,20 @@ const AnneeContext = createContext<AnneeContextValue | null>(null)
 // UN DOSSIER NEUF (relecture du 18/12/2026) : monté sans aucune année, il partait de « toutes » — qu'aucun sélecteur n'offrait
 // encore — et y restait quand DossierDetail, relisant ses années, en trouvait une (un premier relevé importé, une première pièce
 // déposée) : Révision et Bilan demandaient de choisir un exercice que l'en-tête ne montrait pas. Tant que personne n'a choisi,
-// une sélection partie de « toutes » suit le défaut que DossierDetail recalcule ; un défaut d'abord numérique ne bouge plus.
+// une sélection partie de « toutes » suit le défaut que DossierDetail recalcule, jusqu'au PREMIER défaut numérique, qu'elle garde.
+//
+// LE PREMIER DÉFAUT NUMÉRIQUE SE GARDE (relecture adverse du 19/12/2026) : le défaut dépend des clôtures et des exercices validés
+// (JANV-Q1), relus à chaque changement d'onglet et après une validation. Suivi indéfiniment, il faisait sauter l'exercice sous les
+// mains du cabinet : 2025 validé dans Clôture, ou coché « clos » puis un autre onglet, et l'en-tête passait seul à 2026. Le
+// premier défaut numérique atteint est donc rangé dans l'état (sans le marquer choisi) ; un autre dossier repart de zéro
+// (`key={dossierId}`).
 export function AnneeProvider({ defaut, relire = SANS_RELECTURE, children }: {
   defaut: ValeurAnnee; relire?: () => void; children: ReactNode
 }) {
   const [etat, setEtat] = useState<{ annee: ValeurAnnee; choisie: boolean }>({ annee: defaut, choisie: false })
+  // Mise à jour pendant le rendu (le motif de React pour un état dérivé d'une prop) : la sélection rendue est déjà la bonne, et
+  // aucun rendu intermédiaire ne montre « toutes ».
+  if (!etat.choisie && etat.annee === 'toutes' && defaut !== 'toutes') setEtat({ annee: defaut, choisie: false })
   const annee = !etat.choisie && etat.annee === 'toutes' ? defaut : etat.annee
   const setAnnee = useCallback((v: ValeurAnnee) => setEtat({ annee: v, choisie: true }), [])
   return <AnneeContext.Provider value={{ annee, setAnnee, relireLesAnnees: relire }}>{children}</AnneeContext.Provider>

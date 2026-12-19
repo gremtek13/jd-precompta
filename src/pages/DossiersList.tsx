@@ -362,9 +362,11 @@ export default function DossiersList() {
   // Une source lue en partie ne lève ni ne tait une alerte : ce qu'elle dirait n'est pas su (sauf les exercices clos ou validés,
   // dont l'illisible laisse l'exercice réclamé). Les dossiers en alerte sont alors un minimum, et l'écran le dit.
   const lu = sourcesLues
-  // Les premiers pas (CABNEUF-Q3) : la liste lue en entier et vide, jamais sur une lecture partielle, refusée ou pas revenue.
+  // Les premiers pas (CABNEUF-Q3) : la liste lue en entier et vide, jamais sur une lecture partielle, refusée ou pas revenue. Vide
+  // de TOUT dossier, le dossier du cabinet compris (relecture adverse du 19/12/2026) : `dossiers` ne compte que les clients, et un
+  // cabinet qui n'avait que le sien s'entendait dire « Votre cabinet n'a pas encore de dossier » sous sa carte « Mon cabinet ».
   const premiersPas = premiersPasDuCabinet({
-    listeLueEnEntier: !loading && erreurChargement === null, nombreDeDossiers: dossiers.length, estChef, roleEnChargement,
+    listeLueEnEntier: !loading && erreurChargement === null, nombreDeDossiers: dossiers.length + duCabinet.length, estChef, roleEnChargement,
   })
   const alertesLuesEnEntier = lu.pieces && lu.releves && lu.cotisations && lu.exercices
   const alerte = (d: DossierRow) => (lu.pieces && d.nbAValider > 0) || (lu.releves && d.moisPresents < d.moisEcoules)
