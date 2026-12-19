@@ -116,7 +116,7 @@ vi.mock('./extraction', async (importOriginal) => {
 })
 
 // La conversion d'une photo HEIC (lib/pieceADeposer.ts) : le drapeau par un accesseur, baissé par défaut ; le navigateur simulé.
-const conversion = { prevue: false, echoue: false }
+const conversion = { prevue: false, echoue: false, nonChargee: false }
 vi.mock('./conversionHeicRegle', async (importOriginal) => {
   const reel = await importOriginal<typeof import('./conversionHeicRegle')>()
   return { ...reel, get CONVERSION_HEIC_PREVUE() { return conversion.prevue } }
@@ -127,6 +127,7 @@ vi.mock('./conversionHeic', async (importOriginal) => {
     ...reel,
     convertirEnJpeg: async () => {
       if (conversion.echoue) throw new reel.ConversionImpossible('decodage')
+      if (conversion.nonChargee) throw new reel.ConversionImpossible('chargement')
       return new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: 'image/jpeg' })
     },
   }
@@ -144,6 +145,7 @@ const importer = (nom: string, hashsConnus = new Set<string>()) =>
 beforeEach(() => {
   conversion.prevue = false
   conversion.echoue = false
+  conversion.nonChargee = false
   etat.pieces = { data: [], error: null }
   etat.documents = { data: [], error: null }
   etat.plafond = null
@@ -461,6 +463,14 @@ describe('importerFichierDossier — la photo HEIC convertie en JPEG', () => {
     conversion.prevue = true
     conversion.echoue = true
     expect((await importerHeic()).message).toMatch(/^Non importé : format HEIC/)
+    expect(journal).toEqual([])
+  })
+
+  it('drapeau levé, le décodeur qui ne se charge pas : dit comme tel, et rejouable (jamais `definitif`)', async () => {
+    conversion.prevue = true
+    conversion.nonChargee = true
+    const { CONVERSION_NON_CHARGEE } = await import('./pieceADeposer')
+    expect(await importerHeic()).toEqual({ statut: 'erreur', message: `Non importé : ${CONVERSION_NON_CHARGEE}` })
     expect(journal).toEqual([])
   })
 })

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   AIRE_MAX, avisDeConversion, CONVERSION_HEIC_PREVUE, COTE_MAX, dimensionsBornees, encoreUnEssai, essaisDEncodage,
-  mentionDuFichierConverti, nomEnJpg, photoAConvertir, QUALITE_JPEG, renduGarde, TAILLE_VISEE,
+  mentionDuFichierConverti, nomEnJpg, photoAConvertir, pixelsAdmisParLibheif, POIDS_MAX_HEIC, poidsAdmisPourLaConversion,
+  QUALITE_JPEG, renduGarde, TAILLE_VISEE,
 } from './conversionHeicRegle'
 import { TAILLE_MAX_PIECE } from './bornesStockage'
 
@@ -116,5 +117,28 @@ describe('le nom et les mots', () => {
     expect(avisDeConversion(['IMG_1.HEIC'])).toBe('1 photo HEIC convertie en JPEG avant l’envoi : IMG_1.HEIC.')
     expect(avisDeConversion(['IMG_1.HEIC', 'IMG_2.HEIC'])).toBe('2 photos HEIC converties en JPEG avant l’envoi : IMG_1.HEIC, IMG_2.HEIC.')
     expect(mentionDuFichierConverti('IMG_1.HEIC')).toBe('photo HEIC convertie en JPEG (IMG_1.HEIC)')
+  })
+})
+
+// La relecture adverse de la conversion (19/12/2026) : le poids jugé avant toute lecture, les dimensions avant le décodage.
+describe('les bornes de la conversion', () => {
+  it('le poids : 50 Mio au plus, cinq fois la plus lourde photo attendue, et plus que la borne des pièces', () => {
+    expect(POIDS_MAX_HEIC).toBe(50 * MIO)
+    expect(POIDS_MAX_HEIC).toBeGreaterThan(TAILLE_MAX_PIECE)
+    expect(poidsAdmisPourLaConversion(9 * MIO)).toBe(true)
+    expect(poidsAdmisPourLaConversion(POIDS_MAX_HEIC)).toBe(true)
+    expect(poidsAdmisPourLaConversion(POIDS_MAX_HEIC + 1)).toBe(false)
+    expect(poidsAdmisPourLaConversion(Number.NaN)).toBe(false)
+    expect(poidsAdmisPourLaConversion(-1)).toBe(false)
+  })
+  it('les dimensions annoncées : sur un appareil tactile, la limite du canevas de Safari ; sinon, aucune de plus', () => {
+    expect(pixelsAdmisParLibheif(4032, 3024, true)).toBe(true)
+    expect(pixelsAdmisParLibheif(4096, 4096, true)).toBe(true)
+    expect(4096 * 4096).toBe(AIRE_MAX)
+    expect(pixelsAdmisParLibheif(4096, 4097, true)).toBe(false)
+    expect(pixelsAdmisParLibheif(8064, 6048, true)).toBe(false)
+    expect(pixelsAdmisParLibheif(8064, 6048, false)).toBe(true)
+    expect(pixelsAdmisParLibheif(0, 3024, false)).toBe(false)
+    expect(pixelsAdmisParLibheif(4032.5, 3024, false)).toBe(false)
   })
 })

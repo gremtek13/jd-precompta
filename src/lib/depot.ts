@@ -104,8 +104,10 @@ export async function deposerFichier(dossierId: string, fichierChoisi: File, has
   // UNE PHOTO HEIC SE CONVERTIT EN JPEG AVANT TOUT LE RESTE (drapeau `CONVERSION_HEIC_PREVUE`, lib/pieceADeposer.ts) : les bornes,
   // l'empreinte, la lecture, le nom et le fichier au stockage sont ceux du JPEG. Baissé, ou pour tout autre fichier, `file` est
   // le fichier choisi, à l'octet. Une conversion ratée rend la photo telle quelle, que les bornes refusent comme hier.
-  const { fichier: file, convertie } = await fichierADeposer(fichierChoisi)
+  const { fichier: file, convertie, refus: refusDeLaConversion } = await fichierADeposer(fichierChoisi)
   const siConvertie = convertie === null ? {} : { convertie: convertie.nomOriginal }
+  // Le décodeur des photos HEIC qui n'a pas pu se charger (la connexion coupée) : dit comme tel, jamais « format non pris en charge ».
+  if (refusDeLaConversion) return { statut: 'erreur', message: refusDeLaConversion.message }
   // LES BORNES DU SEAU D'ABORD (ligne 22.6), avant toute lecture et tout envoi : le glisser-déposer de « Mes pièces » et
   // l'appareil photo (`image/*`) laissaient partir n'importe quel fichier, de n'importe quel poids. Le refus est dit au
   // client avec le poids et la borne ; le fichier part RÉÉTIQUETÉ du type que le seau admet (voir lib/bornesStockage.ts).

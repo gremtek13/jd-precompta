@@ -17,6 +17,11 @@
 // navigateurs différents (l'iPhone et le poste du cabinet), deux JPEG différents, que l'empreinte ne rapproche pas — l'empreinte du
 // texte lu (`texte_md5`) reste le second filet. L'empreinte de l'ORIGINAL sert la réservation d'un lot en vol, jamais la base.
 //
+// LE DÉCODEUR QUI NE SE CHARGE PAS (relecture adverse de la conversion, 19/12/2026). libheif est un fichier chargé à la demande :
+// la connexion coupée (un iPhone dans un tunnel), ou le site republié depuis l'ouverture de la page, et son import lève. La photo
+// n'est pas en cause : son refus le dit (`refus`, aux mots des autres morceaux non chargés), et la conversion ratée NE SE GARDE
+// PAS pour ce fichier — un nouvel essai la retente (lib/conversionHeic.ts change l'adresse de son import après un échec).
+//
 // Drapeau baissé, rien n'est lu ni changé : le fichier rendu est celui reçu, à l'octet.
 
 import { refusDUnePiece, type RefusDuDepot } from './bornesStockage'
@@ -29,11 +34,21 @@ export interface PhotoConvertie {
   original: File
 }
 
-/** Le fichier à déposer — le JPEG d'une photo HEIC convertie, sinon celui reçu — et la conversion faite, s'il y en a une. */
+/**
+ * Le fichier à déposer — le JPEG d'une photo HEIC convertie, sinon celui reçu —, la conversion faite, s'il y en a une, et le
+ * refus à dire À LA PLACE de celui des bornes quand le décodeur n'a pas pu se charger (`null` sinon) : chaque appelant le lit
+ * avant `preparerPiece`, qui dirait à tort « format HEIC non pris en charge ».
+ */
 export interface FichierADeposer {
   fichier: File
   convertie: PhotoConvertie | null
+  refus: RefusDuDepot | null
 }
+
+/** Le refus d'une photo HEIC que le décodeur, faute d'avoir pu se charger, n'a pas convertie : sans s'adresser à personne. */
+export const CONVERSION_NON_CHARGEE = 'la conversion des photos HEIC n’a pas pu se charger sur cet appareil (la connexion est '
+  + 'peut-être coupée, ou l’application a été mise à jour) : la photo n’est pas en cause, elle se choisit de nouveau une fois la '
+  + 'connexion revenue, après avoir rechargé la page si le refus se répète'
 
 const conversions = new WeakMap<File, Promise<FichierADeposer>>()
 
@@ -42,31 +57,49 @@ const conversions = new WeakMap<File, Promise<FichierADeposer>>()
  * `preparerPiece` juge ensuite comme hier.
  */
 export function fichierADeposer(fichier: File): Promise<FichierADeposer> {
-  if (!CONVERSION_HEIC_PREVUE) return Promise.resolve({ fichier, convertie: null })
+  if (!CONVERSION_HEIC_PREVUE) return Promise.resolve({ fichier, convertie: null, refus: null })
   const deja = conversions.get(fichier)
   if (deja !== undefined) return deja
   const issue = convertirSiHeic(fichier)
   conversions.set(fichier, issue)
+  // Un décodeur qui ne s'est pas chargé ne décide rien pour ce fichier : l'essai suivant le reconvertit.
+  void issue.then((r) => { if (r.refus !== null && conversions.get(fichier) === issue) conversions.delete(fichier) })
   return issue
 }
 
+async function premiersOctets(fichier: File): Promise<Uint8Array | null> {
+  return fichier.slice(0, 16).arrayBuffer().then((o) => new Uint8Array(o)).catch(() => null)
+}
+
+/**
+ * Ce fichier sera-t-il converti avant son dépôt (drapeau levé, une photo HEIC) ? Ce qu'un écran lit pour retenir ses gestes le
+ * temps de la conversion (la fiche d'une pièce) ; drapeau baissé, toujours non, sans rien lire.
+ */
+export async function seraConvertie(fichier: File): Promise<boolean> {
+  if (!CONVERSION_HEIC_PREVUE) return false
+  const debut = await premiersOctets(fichier)
+  return debut !== null && photoAConvertir(fichier.name, debut)
+}
+
 async function convertirSiHeic(fichier: File): Promise<FichierADeposer> {
-  const tel = { fichier, convertie: null }
-  const debut = await fichier.slice(0, 16).arrayBuffer().then((o) => new Uint8Array(o)).catch(() => null)
+  const tel = { fichier, convertie: null, refus: null }
+  const debut = await premiersOctets(fichier)
   if (debut === null || !photoAConvertir(fichier.name, debut)) return tel
   try {
     const jpeg = await convertirEnJpeg(fichier)
     const converti = new File([jpeg], nomEnJpg(fichier.name), { type: 'image/jpeg', lastModified: fichier.lastModified })
-    return { fichier: converti, convertie: { nomOriginal: fichier.name, original: fichier } }
+    return { fichier: converti, convertie: { nomOriginal: fichier.name, original: fichier }, refus: null }
   } catch (e) {
-    // Le code seul, jamais le nom de la photo : le refus d'hier suit, et se dit.
+    // Le code seul, jamais le nom de la photo : le refus d'hier suit, et se dit — sauf un décodeur non chargé, dit comme tel.
     const code = typeof e === 'object' && e !== null && 'code' in e ? String((e as { code: unknown }).code) : 'inconnu'
-    console.warn(`[conversionHeic] photo HEIC non convertie (${code}) : le refus du format suit`)
-    return tel
+    console.warn(`[conversionHeic] photo HEIC non convertie (${code}) : ${code === 'chargement' ? 'le décodeur ne s’est pas chargé' : 'le refus du format suit'}`)
+    if (code !== 'chargement') return tel
+    return { fichier, convertie: null, refus: { raison: 'illisible', taille: fichier.size, message: CONVERSION_NON_CHARGEE } }
   }
 }
 
 /** Le refus d'une pièce au choix, la photo HEIC jugée APRÈS sa conversion (drapeau levé) ; null si elle peut partir. */
 export async function refusDUnePieceADeposer(fichier: File): Promise<RefusDuDepot | null> {
-  return refusDUnePiece((await fichierADeposer(fichier)).fichier)
+  const entree = await fichierADeposer(fichier)
+  return entree.refus ?? refusDUnePiece(entree.fichier)
 }

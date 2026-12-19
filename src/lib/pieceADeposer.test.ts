@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Le drapeau joué dans ses deux états par un accesseur, et la conversion du navigateur simulée (jsdom n'a pas de canevas).
-const etat = { prevue: false, appels: 0, echoue: false }
+const etat = { prevue: false, appels: 0, echoue: false, nonChargee: 0 }
 vi.mock('./conversionHeicRegle', async (importOriginal) => {
   const reel = await importOriginal<typeof import('./conversionHeicRegle')>()
   return { ...reel, get CONVERSION_HEIC_PREVUE() { return etat.prevue } }
@@ -14,12 +14,17 @@ vi.mock('./conversionHeic', async (importOriginal) => {
       etat.appels += 1
       await Promise.resolve()
       if (etat.echoue) throw new reel.ConversionImpossible('decodage')
+      // Le décodeur qui ne se charge pas, pour les `nonChargee` premiers appels.
+      if (etat.nonChargee > 0) {
+        etat.nonChargee -= 1
+        throw new reel.ConversionImpossible('chargement')
+      }
       return new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])], { type: 'image/jpeg' })
     },
   }
 })
 
-const { fichierADeposer, refusDUnePieceADeposer } = await import('./pieceADeposer')
+const { CONVERSION_NON_CHARGEE, fichierADeposer, refusDUnePieceADeposer, seraConvertie } = await import('./pieceADeposer')
 
 const HEIC = [0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63, 0, 0, 0, 0]
 const heic = (nom = 'IMG_0042.HEIC') => new File([new Uint8Array(HEIC)], nom, { type: nom.endsWith('.jpg') ? 'image/jpeg' : 'image/heic', lastModified: 1_700_000_000_000 })
@@ -29,6 +34,7 @@ beforeEach(() => {
   etat.prevue = false
   etat.appels = 0
   etat.echoue = false
+  etat.nonChargee = 0
 })
 
 describe('drapeau baissé : le dépôt d’hier, à l’octet', () => {
@@ -37,8 +43,15 @@ describe('drapeau baissé : le dépôt d’hier, à l’octet', () => {
     const issue = await fichierADeposer(photo)
     expect(issue.fichier).toBe(photo)
     expect(issue.convertie).toBeNull()
+    expect(issue.refus).toBeNull()
     expect(etat.appels).toBe(0)
     expect(await refusDUnePieceADeposer(photo)).toMatchObject({ raison: 'format', photoHeic: true })
+  })
+
+  it('`seraConvertie` répond non sans rien lire', async () => {
+    const photo = heic()
+    Object.defineProperty(photo, 'slice', { value: () => { throw new Error('lu, drapeau baissé') } })
+    expect(await seraConvertie(photo)).toBe(false)
   })
 })
 
@@ -73,7 +86,7 @@ describe('drapeau levé', () => {
 
   it('tout autre fichier part tel quel, sans conversion', async () => {
     const facture = pdf()
-    expect(await fichierADeposer(facture)).toEqual({ fichier: facture, convertie: null })
+    expect(await fichierADeposer(facture)).toEqual({ fichier: facture, convertie: null, refus: null })
     const jpegNommeHeic = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], 'IMG.HEIC')
     expect((await fichierADeposer(jpegNommeHeic)).fichier).toBe(jpegNommeHeic)
     expect(etat.appels).toBe(0)
@@ -83,7 +96,7 @@ describe('drapeau levé', () => {
     etat.echoue = true
     const photo = heic()
     const issue = await fichierADeposer(photo)
-    expect(issue).toEqual({ fichier: photo, convertie: null })
+    expect(issue).toEqual({ fichier: photo, convertie: null, refus: null })
     expect(await refusDUnePieceADeposer(photo)).toMatchObject({ raison: 'format', photoHeic: true })
   })
 
@@ -92,5 +105,32 @@ describe('drapeau levé', () => {
     Object.defineProperty(illisible, 'slice', { value: () => ({ arrayBuffer: () => Promise.reject(new Error('NotReadableError')) }) })
     expect((await fichierADeposer(illisible)).fichier).toBe(illisible)
     expect(etat.appels).toBe(0)
+  })
+
+  it('`seraConvertie` : oui pour une photo HEIC, non pour tout autre fichier', async () => {
+    expect(await seraConvertie(heic())).toBe(true)
+    expect(await seraConvertie(heic('image.jpg'))).toBe(true)
+    expect(await seraConvertie(pdf())).toBe(false)
+    expect(etat.appels).toBe(0)
+  })
+
+  it('le décodeur qui ne se charge pas : dit comme tel, jamais « format non pris en charge », et un nouvel essai le retente', async () => {
+    etat.nonChargee = 1
+    const photo = heic()
+    const issue = await fichierADeposer(photo)
+    expect(issue.fichier).toBe(photo)
+    expect(issue.convertie).toBeNull()
+    expect(issue.refus).toEqual({ raison: 'illisible', taille: photo.size, message: CONVERSION_NON_CHARGEE })
+    expect(issue.refus?.photoHeic).toBeUndefined()
+    // L'échec ne se garde pas pour ce fichier : le choix suivant reconvertit, et réussit.
+    expect(await refusDUnePieceADeposer(photo)).toBeNull()
+    expect(etat.appels).toBe(2)
+    expect((await fichierADeposer(photo)).convertie?.nomOriginal).toBe('IMG_0042.HEIC')
+    expect(etat.appels).toBe(2)
+  })
+
+  it('le refus au choix d’un décodeur non chargé est le sien', async () => {
+    etat.nonChargee = 1
+    expect(await refusDUnePieceADeposer(heic())).toMatchObject({ raison: 'illisible', message: CONVERSION_NON_CHARGEE })
   })
 })

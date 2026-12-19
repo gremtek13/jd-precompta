@@ -50,8 +50,8 @@ import { passageJugeParG3, refusDeLaValidationDUneVente, type PieceMarquable } f
 import { pieceAJour, type LectureDeCeQueLaPieceEst, type MarquesDeLaPiece } from '../../lib/marquesDeLaPiece'
 import { lireCeQueLaPieceEst, relireLesMarquesDeLaPiece } from '../../lib/marquesDeLaPieceLecture'
 import { preparerPiece, refusDUnePiece } from '../../lib/bornesStockage'
-import { fichierADeposer } from '../../lib/pieceADeposer'
-import { avisDeConversion } from '../../lib/conversionHeicRegle'
+import { fichierADeposer, seraConvertie } from '../../lib/pieceADeposer'
+import { avisDeConversion, CONVERSION_HEIC_PREVUE } from '../../lib/conversionHeicRegle'
 import { confianceDeLExtraction, dateDeduite as estDateDeduite } from '../../lib/dateDeduite'
 import ReglementParLaCaisse, { type CaisseDeLaPiece } from './ReglementParLaCaisse'
 import AchatDeLaPiece from './AchatDeLaPiece'
@@ -206,6 +206,12 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
   // La photo HEIC choisie, convertie en JPEG dès le choix (drapeau `CONVERSION_HEIC_PREVUE`, lib/pieceADeposer.ts) : le fichier
   // retenu est le JPEG — l'aperçu, « Extraire », l'empreinte, le nom et l'envoi le lisent —, et une ligne sous le champ le dit.
   const [avisDuFichierConverti, setAvisDuFichierConverti] = useState<string | null>(null)
+  // LA CONVERSION EN COURS RETIENT LES GESTES (relecture adverse de la conversion, 19/12/2026) : tant qu'elle tourne, le fichier
+  // retenu est encore la photo HEIC, et « Extraire » l'envoyait à la lecture, « Enregistrer » la faisait refuser comme un format
+  // non pris en charge. Le verrou (`choixEnConversion`, posé dès le choix, drapeau levé, et relâché dès que le fichier se sait
+  // non HEIC) ferme les deux clics du même rendu ; l'état désactive les boutons et dit pourquoi.
+  const choixEnConversion = useRef<File | null>(null)
+  const [photoEnConversion, setPhotoEnConversion] = useState(false)
   const [datePiece, setDatePiece] = useState(piece?.date_piece ?? '')
   const [tiers, setTiers] = useState(piece?.tiers ?? '')
   const [typePiece, setTypePiece] = useState<TypePiece>(piece?.type_piece ?? 'achat')
@@ -480,6 +486,8 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
   }
 
   async function handleExtract() {
+    // La photo HEIC en cours de conversion ne part pas à la lecture : le JPEG, une fois là, partira.
+    if (choixEnConversion.current !== null) return
     // Posé avant le `try` : dedans, le `return` du deuxième clic sortirait par le `finally` et relâcherait le verrou du
     // premier, encore en cours.
     if (extractionEnCours.current) return
@@ -644,11 +652,19 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
     setExtractionError(null)
     setRefusFichier(null)
     setAvisDuFichierConverti(null)
+    choixEnConversion.current = choisi !== null && CONVERSION_HEIC_PREVUE ? choisi : null
+    setPhotoEnConversion(false)
     if (!choisi) return
     // Le fichier retenu : le choisi, ou le JPEG d'une photo HEIC convertie (drapeau levé ; baissé, toujours le choisi).
     let retenu = choisi
     let refus
     try {
+      if (await seraConvertie(choisi)) {
+        if (choixDuFichier.current !== choisi) return
+        setPhotoEnConversion(true)
+      } else if (choixEnConversion.current === choisi) {
+        choixEnConversion.current = null
+      }
       const entree = await fichierADeposer(choisi)
       if (choixDuFichier.current !== choisi) return
       if (entree.convertie !== null) {
@@ -657,10 +673,15 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
         setFile(retenu)
         setAvisDuFichierConverti(avisDeConversion([entree.convertie.nomOriginal]))
       }
-      refus = await refusDUnePiece(retenu)
+      refus = entree.refus ?? await refusDUnePiece(retenu)
     } catch (e) {
       console.warn('[FichePiece] le fichier choisi n’a pas pu être lu ; l’enregistrement le rejugera :', messageErreur(e, 'illisible'))
       return
+    } finally {
+      if (choixEnConversion.current === choisi) {
+        choixEnConversion.current = null
+        setPhotoEnConversion(false)
+      }
     }
     if (!refus || choixDuFichier.current !== retenu) return
     choixDuFichier.current = null
@@ -763,6 +784,8 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
 
   async function save(statut: 'a_valider' | 'validee') {
     if (enregistrementEnCours.current) return
+    // Ni la photo HEIC en cours de conversion (le JPEG, une fois là, partira).
+    if (choixEnConversion.current !== null) return
     // Une pièce désignée exemplaire d'une facture, ou déclarée vente hors des factures, reste une pièce de vente : le refus de
     // la garde est dit sous le champ, et rien ne part qu'elle refuserait. Ni une validation que G3 refuserait, ou qui attend
     // de savoir si elle la refuserait.
@@ -1209,13 +1232,18 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
                 {piece && !file && <span className="muted nom-fichier">Actuel : {piece.nom_fichier}</span>}
                 {refusFichier && <span className="error-text">{refusFichier}</span>}
                 {avisDuFichierConverti && file && <span className="muted">{avisDuFichierConverti}</span>}
+                {photoEnConversion && (
+                  <span className="muted" role="status">
+                    Photo HEIC en cours de conversion en JPEG : la lecture et l’enregistrement attendent qu’elle finisse.
+                  </span>
+                )}
               </div>
 
               <div className="field" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   className="btn btn-outline btn-sm"
-                  disabled={fige || extracting || (!file && !piece?.storage_path)}
+                  disabled={fige || extracting || photoEnConversion || (!file && !piece?.storage_path)}
                   onClick={handleExtract}
                 >
                   {extracting ? 'Extraction…' : '✨ Extraire automatiquement'}
@@ -1483,14 +1511,14 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
           ) : <span />}
           <div className="fiche-piece-actions">
             {!fige && (
-              <button type="button" className="btn btn-outline btn-sm" disabled={occupee || refusDeLaNature !== null} onClick={() => save('a_valider')}>
+              <button type="button" className="btn btn-outline btn-sm" disabled={occupee || photoEnConversion || refusDeLaNature !== null} onClick={() => save('a_valider')}>
                 Enregistrer sans valider
               </button>
             )}
             <button
               type="submit"
               className="btn btn-primary btn-sm"
-              disabled={occupee || refusDeLaNature !== null || refusDeLaValidation !== null || attenteDeLaValidation !== null}
+              disabled={occupee || photoEnConversion || refusDeLaNature !== null || refusDeLaValidation !== null || attenteDeLaValidation !== null}
             >
               {saving ? 'Enregistrement…' : fige ? 'Enregistrer' : 'Valider'}
             </button>

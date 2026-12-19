@@ -758,9 +758,14 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
     try {
       // Une photo HEIC se convertit en JPEG avant tout le reste (drapeau levé ; lib/pieceADeposer.ts) : le fichier qui suit est
       // le JPEG ; baissé, ou pour tout autre fichier, le fichier choisi.
-      const { fichier: file, convertie } = await fichierADeposer(choisi)
+      const { fichier: file, convertie, refus: refusDeLaConversion } = await fichierADeposer(choisi)
       // Les bornes du seau des pièces (ligne 22.6) avant toute lecture et tout envoi : le refus se dit avec le poids et
-      // la borne, et l'avis part RÉÉTIQUETÉ du type que le seau admet (lib/bornesStockage.ts).
+      // la borne, et l'avis part RÉÉTIQUETÉ du type que le seau admet (lib/bornesStockage.ts). Avant elles, le décodeur des
+      // photos HEIC qui n'a pas pu se charger, dit comme tel (jamais « format non pris en charge »).
+      if (refusDeLaConversion) {
+        setError(`Ce fichier n’est pas déposé : ${refusDeLaConversion.message}.`)
+        return
+      }
       const pret = await preparerPiece(file)
       if ('refus' in pret) {
         setError(`Ce fichier n’est pas déposé : ${pret.refus.message}.`)

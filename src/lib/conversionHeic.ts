@@ -27,7 +27,10 @@
 
 import adresseDeLibheif from 'libheif-js/libheif-wasm/libheif-bundle.mjs?url'
 import { TAILLE_MAX_PIECE } from './bornesStockage'
-import { encoreUnEssai, essaisDEncodage, renduGarde, type EssaiDEncodage } from './conversionHeicRegle'
+import {
+  encoreUnEssai, essaisDEncodage, pixelsAdmisParLibheif, poidsAdmisPourLaConversion, renduGarde, type EssaiDEncodage,
+} from './conversionHeicRegle'
+import { estUnMorceauPerime } from './morceauPerime'
 
 /** Une image décodée : ses dimensions (orientation appliquée), de quoi la dessiner à une taille donnée, et de quoi la libérer. */
 export interface ImageDecodee {
@@ -43,9 +46,13 @@ export interface OutilsDeConversion {
   encoder(image: ImageDecodee, essai: EssaiDEncodage): Promise<Blob>
 }
 
-/** Pourquoi une conversion a échoué : un code, jamais une valeur de la photo. */
+/**
+ * Pourquoi une conversion a échoué : un code, jamais une valeur de la photo. `chargement` : le décodeur (libheif, un fichier
+ * chargé à la demande) n'a pas pu se charger — la connexion coupée, ou l'application republiée depuis l'ouverture de la page
+ * (`estUnMorceauPerime`) ; la photo n'est pas en cause, et un nouvel essai peut réussir (lib/pieceADeposer.ts).
+ */
 export class ConversionImpossible extends Error {
-  readonly code: 'decodage' | 'dimensions' | 'encodage' | 'trop_lourde'
+  readonly code: 'decodage' | 'dimensions' | 'encodage' | 'trop_lourde' | 'chargement'
   constructor(code: ConversionImpossible['code']) {
     super(`conversion HEIC impossible (${code})`)
     this.code = code
@@ -57,14 +64,16 @@ export class ConversionImpossible extends Error {
  * décodeur natif d'abord, libheif s'il lève.
  */
 export async function convertirEnJpeg(fichier: Blob, outils: OutilsDeConversion = OUTILS_DU_NAVIGATEUR): Promise<Blob> {
+  // Le poids d'abord, avant toute lecture : les deux décodeurs lisent le fichier entier en mémoire (lib/conversionHeicRegle.ts).
+  if (!poidsAdmisPourLaConversion(fichier.size)) throw new ConversionImpossible('trop_lourde')
   let image: ImageDecodee
   try {
     image = await outils.decoderNativement(fichier)
   } catch {
     try {
       image = await outils.decoderParLibheif(fichier)
-    } catch {
-      throw new ConversionImpossible('decodage')
+    } catch (e) {
+      throw new ConversionImpossible(codeDuDecodageRate(e))
     }
   }
   try {
@@ -88,6 +97,18 @@ export async function convertirEnJpeg(fichier: Blob, outils: OutilsDeConversion 
   } finally {
     image.liberer()
   }
+}
+
+/**
+ * Le code d'un décodage par libheif raté : celui qu'il a donné (des dimensions refusées avant le décodage), `chargement` si le
+ * fichier de libheif ne s'est pas chargé, sinon `decodage`. L'erreur se lit par sa forme, jamais par `instanceof`.
+ */
+function codeDuDecodageRate(e: unknown): ConversionImpossible['code'] {
+  if (typeof e === 'object' && e !== null && 'code' in e) {
+    const code = (e as { code: unknown }).code
+    if (code === 'dimensions' || code === 'chargement') return code
+  }
+  return estUnMorceauPerime(e) ? 'chargement' : 'decodage'
 }
 
 async function estUnJpeg(rendu: Blob): Promise<boolean> {
@@ -175,8 +196,11 @@ async function decoderParLibheif(fichier: Blob): Promise<ImageDecodee> {
   try {
     const image = images.find((i) => i.is_primary()) ?? images[0]
     if (image === undefined) throw new Error('aucune image')
+    // Les dimensions que le conteneur annonce, lues sans décoder un pixel : sur un appareil tactile, une trop grande photo ne se
+    // décode pas (trois copies RGBA de sa pleine taille ; lib/conversionHeicRegle.ts, `pixelsAdmisParLibheif`).
     const largeur = image.get_width()
     const hauteur = image.get_height()
+    if (!pixelsAdmisParLibheif(largeur, hauteur, appareilTactile())) throw new ConversionImpossible('dimensions')
     const toile = document.createElement('canvas')
     toile.width = largeur
     toile.height = hauteur
@@ -200,6 +224,11 @@ async function decoderParLibheif(fichier: Blob): Promise<ImageDecodee> {
       decodeur.decoder = null
     }
   }
+}
+
+/** Un appareil dont le pointeur principal est le doigt (un téléphone, une tablette) ; faux si le navigateur ne le dit pas. */
+function appareilTactile(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
 }
 
 /** Un essai d'encodage : un canevas aux dimensions de l'essai, fond blanc, l'image dessinée lissée, puis `toBlob` en JPEG. */
