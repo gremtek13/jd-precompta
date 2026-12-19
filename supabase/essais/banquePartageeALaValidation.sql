@@ -136,6 +136,8 @@ begin
     (select string_agg(t.tgname, ',' order by t.tgname collate "C") from pg_trigger t
       where t.tgrelid = 'public.exercices_valides'::regclass and not t.tgisinternal and t.tgdeferrable)
       = 'exercices_valides_ouverture_suivante,exercices_valides_releves_de_la_banque_partagee'
+        -- Et, la préparée n° 59 en base (VALID-COTIS-Q1, `cotisations_a_la_validation`), le filet des cotisations avant celui des sorties.
+        || case when to_regprocedure('public.garder_cotisations_a_la_validation()') is null then '' else ',exercices_valides_releves_des_cotisations' end
         || case when to_regprocedure('public.garder_sorties_a_la_validation()') is null then '' else ',exercices_valides_sorties_ecrites' end);
 
   -- ══ Le jeu ══

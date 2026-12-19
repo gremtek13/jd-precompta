@@ -97,6 +97,17 @@ const SORTIES = ['sorties-a-ecrire'] as const
 // SORTIE-MSG (A) et SORTIE-REPORTEE-Q1 (A), la n° 50 (`remede_de_la_sortie_reportee`, 319) : le remède de la sortie reportée,
 // adouci. Rangée dans l'export le 14/12/2026, sa phrase a remplacé celle d'hier d'elle-même ; le retour, son fichier hors de
 // l'export, rendrait celle d'hier (src/lib/remedeDeLaSortieReportee.test.ts la confronte).
+// VALID-COTIS-Q1 (posée au cabinet le 19/12/2026, pas tranchée) : la préparée n° 59 (`cotisations_a_la_validation`) pose sur
+// `exercices_valides` le filet différé des cotisations, dont chaque refus est dit, aux mots de l'écran, par les deux préalables
+// des cotisations — qui jugent comme lui sous `COTISATIONS_A_LA_VALIDATION_PREVUES` levé (lib/cotisationRapprochee.ts : les
+// lignes propres au mouvement, au centime exact). Préparée, elle se confronte à son texte (le dernier `describe`, qui simule
+// aussi son rangement) ; rangée dans l'export, elle rejoint les cartes ci-dessous d'elle-même.
+const FILET_DES_COTISATIONS_EN_BASE = migrationRangee('cotisations_a_la_validation')
+const REFUS_DU_FILET_DES_COTISATIONS: Readonly<Record<string, Sort>> = {
+  "Le rapprochement de l'échéance de cotisation du % et du mouvement du % (% €) ne peut pas s'écrire — % : l'annuler dans l'onglet Banque, ou corriger l'échéance, avant la validation de l'exercice %.": { prealables: ['cotisations-rapprochement-refuse'] },
+  "L'écriture de l'échéance de cotisation du %, payée par le mouvement du % (% €), manque : l'écrire depuis l'onglet Cotisations avant la validation de l'exercice %.": { prealables: ['cotisations-sans-ecriture'] },
+  "L'écriture de l'échéance de cotisation du %, payée par le mouvement du % (% €), n'est plus à jour : l'écrire depuis l'onglet Cotisations avant la validation de l'exercice %.": { prealables: ['cotisations-sans-ecriture'] },
+}
 const REFUS_DE_LA_SORTIE_REPORTEE = migrationRangee('remede_de_la_sortie_reportee')
   ? "L'écriture de la sortie du registre de « % », reportée au %, est encore datée du % : ramener la sortie à une date passée pour la réécrire, ou la retirer depuis l'onglet Immobilisations puis la ressaisir, avant la validation de l'exercice %."
   : "L'écriture de la sortie du registre de « % », reportée au %, est encore datée du % : retirer la sortie depuis l'onglet Immobilisations, puis la ressaisir, avant la validation de l'exercice %."
@@ -135,6 +146,7 @@ const REFUS_DES_DECLENCHEURS: Readonly<Record<string, Readonly<Record<string, So
     "Les soldes des relevés au % (% €) ne font pas l'ouverture du compte % (% €) : l'ouverture de la banque ne s'éclate pas entre ses comptes.": { prealables: BANQUE_PARTAGEE },
   },
   ...(FILET_DES_SORTIES_EN_BASE ? { garder_sorties_a_la_validation: REFUS_DU_FILET_DES_SORTIES } : {}),
+  ...(FILET_DES_COTISATIONS_EN_BASE ? { garder_cotisations_a_la_validation: REFUS_DU_FILET_DES_COTISATIONS } : {}),
   // La porte devant les gardes (291, posée sur `exercices_valides` avec la garde du dossier conservé) et cette garde.
   acces_avant_les_gardes: {
     'new row violates row-level security policy for table "%"': { inatteignable: HORS_RLS_DE_LA_VALIDATION },
@@ -168,8 +180,13 @@ function declencheursDesSorties(ecritures: boolean, filet: boolean): Readonly<Re
     ...(filet ? { 'exercices_valides.exercices_valides_sorties_ecrites': { fonction: 'garder_sorties_a_la_validation', refus: true } as const } : {}),
   }
 }
+/** Le déclencheur de la préparée n° 59 sur `exercices_valides`, rangée ou non (le dernier `describe` joue les deux). */
+function declencheurDesCotisations(filet: boolean): Readonly<Record<string, SortDuDeclencheur>> {
+  return filet ? { 'exercices_valides.exercices_valides_releves_des_cotisations': { fonction: 'garder_cotisations_a_la_validation', refus: true } } : {}
+}
 const DECLENCHEURS: Readonly<Record<string, SortDuDeclencheur>> = {
   ...declencheursDesSorties(ECRITURES_DES_SORTIES_EN_BASE, FILET_DES_SORTIES_EN_BASE),
+  ...declencheurDesCotisations(FILET_DES_COTISATIONS_EN_BASE),
   'exercices_valides.frontiere_de_la_tenue': { fonction: 'garder_frontiere_de_la_tenue', refus: true },
   'exercices_valides.exercices_valides_ouverture_eclatee': { fonction: 'garder_ouverture_eclatee_a_la_validation', refus: true },
   'exercices_valides.exercices_valides_ouverture_suivante': { fonction: 'garder_ouverture_suivante_a_la_validation', refus: true },
@@ -210,6 +227,15 @@ function raisonDesSortiesAEcrire(filet: boolean): string {
   return filet
     ? 'En partie : le filet des sorties (n° 33) recompose les comptes, les sens, les montants et la date de chaque écriture de sortie ; son libellé, que l’écran compare aussi, non (SORTIE4-Q3).'
     : 'La base ne recompose pas encore l’écriture des sorties du registre : la préparée n° 33 (`sorties_a_la_validation`, SORTIE8) la tiendra.'
+}
+
+/** Les deux préalables des cotisations que le filet de la n° 59 tient : rangé, il les tient entiers (les mêmes mouvements de
+ *  l'exercice, la même écriture recomposée, au centime exact, aux mots de l'écran) et ils quittent l'écran seul ; préparé, non. */
+function cotisationsALEcranSeul(filet: boolean): Readonly<Record<string, string>> {
+  return filet ? {} : {
+    'cotisations-sans-ecriture': 'La base ne recompose pas encore les écritures des cotisations : la préparée n° 59 (`cotisations_a_la_validation`, VALID-COTIS-Q1) les tiendra.',
+    'cotisations-rapprochement-refuse': 'La base ne recompose pas encore les écritures des cotisations : la préparée n° 59 (`cotisations_a_la_validation`, VALID-COTIS-Q1) les tiendra.',
+  }
 }
 
 // LES PRÉALABLES BLOQUANTS QUE LA BASE NE TIENT PAS (l'API validerait). Chacun avec sa raison ; « en partie » quand un refus de
@@ -253,9 +279,9 @@ const ECRAN_SEUL: Readonly<Record<string, string>> = {
   'paiements-tva-perimes': 'La base ne recompose pas les écritures de la TVA.',
   'virements-sans-ecriture': 'La base ne recompose pas les écritures du relevé.',
   'echeances-emprunt-perimees': 'La base ne recompose pas les écritures du relevé.',
-  'cotisations-sans-ecriture': 'La base ne recompose pas les écritures des cotisations.',
+  ...cotisationsALEcranSeul(FILET_DES_COTISATIONS_EN_BASE),
   'cotisations-classees-par-categorie': 'COT-Q2 : une règle de l’écran.',
-  'cotisations-rapprochement-refuse': 'La base ne recompose pas les écritures des cotisations.',
+  // Le filet de la n° 59 ne juge pas les paiements depuis le compte personnel : leur écriture s'écrit et se fige avec le paiement.
   'paiements-personnels-a-reprendre': 'La base ne recompose pas les écritures des cotisations.',
   'caisse-negative': 'La garde de la caisse la refuse à chaque écriture ; seule une restauration la laisserait négative.',
   'recettes-de-caisse-a-revoir': 'Une règle de l’écran sur la caisse rejouée.',
@@ -522,5 +548,43 @@ describe('la sortie d’une immobilisation devant la validation (les préparées
     expect(raisonDesSortiesAEcrire(true)).toMatch(/^En partie : /)
     expect(raisonDesSortiesAEcrire(false)).not.toMatch(/^En partie : /)
     expect(ECRAN_SEUL['sorties-a-ecrire']).toBe(raisonDesSortiesAEcrire(FILET_DES_SORTIES_EN_BASE))
+  })
+})
+
+// VALID-COTIS-Q1 : la préparée n° 59, confrontée d'avance — ses refus à son texte, et son rangement simulé (l'export, plus
+// elle) contre les cartes qui l'attendent.
+describe('le filet des cotisations devant la validation (la préparée n° 59), rangé d’avance', () => {
+  const simulee = [...fichiersDuSchema(), ...fichiersPrepares().filter((f) => /_cotisations_a_la_validation\.sql$/.test(f.chemin))]
+  const definitions = definitionsSql('garder_cotisations_a_la_validation', simulee)
+
+  it('chaque refus du filet est dit par un préalable des cotisations, bloquant — et la liste ne nomme que ses refus', () => {
+    expect(definitions).toHaveLength(1)
+    const lus = refusDe(definitions[0].definition)
+    expect(lus).toHaveLength(3)
+    expect(nonClasses(lus, REFUS_DU_FILET_DES_COTISATIONS)).toEqual([])
+    expect(Object.keys(REFUS_DU_FILET_DES_COTISATIONS).filter((m) => !lus.includes(m))).toEqual([])
+    for (const sort of Object.values(REFUS_DU_FILET_DES_COTISATIONS)) for (const id of prealablesDe(sort)) expect(PREALABLES.get(id), id).toBe(true)
+    // Le contrôle : un refus de plus vire au rouge, et une raison du `case` (sans point final) n'est pas lue comme un refus.
+    const plante = definitions[0].definition.replace('  for v_paiement in', "  raise exception 'Un refus de plus.' using errcode = '23514';\n  for v_paiement in")
+    expect(plante).not.toBe(definitions[0].definition)
+    expect(nonClasses(refusDe(plante), REFUS_DU_FILET_DES_COTISATIONS)).toEqual(['Un refus de plus.'])
+  })
+
+  it('rangée, chaque déclencheur des tables de la validation est attendu, le sien différé et muet sous le rôle de l’API', () => {
+    const lus = declencheurs(simulee, TABLES)
+    const carte = { ...DECLENCHEURS, ...declencheurDesCotisations(true) }
+    expect([...lus.keys()].filter((k) => !(k in carte)).sort()).toEqual([])
+    expect(Object.keys(carte).filter((k) => !lus.has(k)).sort()).toEqual([])
+    for (const [cle, d] of lus) expect(d.fonction, cle).toBe(carte[cle].fonction)
+    expect(lus.get('exercices_valides.exercices_valides_releves_des_cotisations')!.quand).toMatch(/^after insert\b.*\bdeferrable initially deferred for each row when \(current_user <> 'authenticated'\)$/i)
+  })
+
+  it('rangé, le filet tient les deux préalables des cotisations, qui quittent l’écran seul ; préparé, ils y restent', () => {
+    expect(cotisationsALEcranSeul(true)).toEqual({})
+    expect(Object.keys(cotisationsALEcranSeul(false)).sort()).toEqual(['cotisations-rapprochement-refuse', 'cotisations-sans-ecriture'])
+    for (const raison of Object.values(cotisationsALEcranSeul(false))) expect(raison).not.toMatch(/^En partie : /)
+    const tenus = new Set(Object.values(REFUS_DU_FILET_DES_COTISATIONS).flatMap(prealablesDe))
+    expect([...tenus].sort()).toEqual(['cotisations-rapprochement-refuse', 'cotisations-sans-ecriture'])
+    for (const id of Object.keys(cotisationsALEcranSeul(false))) expect(ECRAN_SEUL[id] === undefined, id).toBe(FILET_DES_COTISATIONS_EN_BASE)
   })
 })

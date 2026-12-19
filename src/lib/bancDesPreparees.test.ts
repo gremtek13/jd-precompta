@@ -75,7 +75,8 @@ describe('le tableau du banc des migrations préparées', () => {
     // dix et e7a. Puis 57 préparée (la course du type d'une pièce réglée, `verrou_de_la_piece_reglee`, le même jour), entrée
     // dans la chaîne avant C7 : onze et e7a. Puis 56 rangée (327, par l'outil, le même jour), retirée du tableau et de la
     // chaîne : restent les dix de la chaîne et e7a. Puis 58 préparée (POLPUB-Q1, `policies_anciennes_aux_seuls_connectes`,
-    // 19/12/2026), entrée dans la chaîne avant C7 : onze et e7a.
+    // 19/12/2026), entrée dans la chaîne avant C7 : onze et e7a. Puis 59 préparée (VALID-COTIS-Q1, `cotisations_a_la_validation`,
+    // le même jour), entrée dans la chaîne avant C7 : douze et e7a.
     expect(fichiersPrepares.length).toBeGreaterThanOrEqual(11)
     const nommes = tableau.preparees.map((p) => p.fichier).sort()
     expect(nommes).toEqual(fichiersPrepares)
