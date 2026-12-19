@@ -344,6 +344,11 @@ export interface Monde {
   troisCasesEnBase?: boolean
   /** Le stockage rend une liste VIDE, sans erreur, à tout retrait : il ne retire rien (DEPOT-EDGE-Q1). */
   retraitsSansEffet?: boolean
+  /**
+   * Le stockage ÉCRIT le fichier déposé, puis la réponse se perd : l'appelant reçoit cette erreur, sans statut (relecture adverse
+   * du 19/12/2026, receive-email). Consommée au premier dépôt.
+   */
+  depotEcritSansReponse?: ErreurFactice
   textract: ((commande: string, entree: Record<string, unknown>) => unknown) | null
   s3: ((commande: string, entree: Record<string, unknown>) => unknown) | null
   // `options` : ce que la fonction passe en second argument de `messages.create` — le signal qui borne l'appel
@@ -1730,6 +1735,11 @@ function clientSupabase(monde: Monde, env: Environnement, url: unknown, cleRecue
           const nom = `${seau}/${chemin}`
           if (monde.fichiers.has(nom) && !opts?.upsert) return { data: null, error: { message: 'The resource already exists', status: 409 } }
           monde.fichiers.set(nom, corps)
+          if (monde.depotEcritSansReponse) {
+            const perdue = monde.depotEcritSansReponse
+            monde.depotEcritSansReponse = undefined
+            return { data: null, error: perdue }
+          }
           return { data: { path: chemin }, error: null }
         },
         // `list` : les ENFANTS DIRECTS du chemin, comme le stockage les rend — un fichier sous son nom relatif, un

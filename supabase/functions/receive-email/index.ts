@@ -87,16 +87,30 @@ export function statutPassager(statut: number): boolean {
   return statut === 408 || statut === 425 || statut === 429 || (statut >= 500 && statut <= 599)
 }
 
+// LA CLÉ ET LE LIEN QUI SE RÉPARENT (seconde relecture adverse du 19/12/2026). Un 401 ou un 403 de l'API de Resend dit la clé
+// refusée — révoquée, changée, restreinte à l'envoi —, celui du lien de téléchargement un lien expiré : tenus pour définitifs, toutes
+// les pièces jointes reçues pendant que la clé est cassée se consignaient en dépôt échoué, et chaque client devait tout renvoyer,
+// alors que la clé se répare et que chaque rejeu redemande un lien neuf. Ils se rejouent comme un échec passager, et se consignent
+// à la dernière tentative si rien n'a changé (au plus huit demandes de métadonnées, sans lecture payée).
+/** Un statut de Resend (son API, ou le lien de téléchargement qu'elle rend) qui se répare : passager, 401 ou 403. */
+export function statutPassagerDeResend(statut: number): boolean {
+  return statut === 401 || statut === 403 || statutPassager(statut)
+}
+
 // Les genres d'erreur passagers de l'API de Resend (resend.com/docs/api-reference/errors, lue le 19/12/2026 : 429, 500, 503), lus
 // quand l'erreur ne porte pas son statut : `application_error` est aussi celui d'un `fetch` qui lève ou s'abandonne (le SDK 6.50
 // le rend, `statusCode` nul).
-const GENRES_PASSAGERS_DE_RESEND = new Set(["application_error", "service_unavailable", "dns_lookup_failed", "rate_limit_exceeded"])
+const GENRES_PASSAGERS_DE_RESEND = new Set([
+  "application_error", "service_unavailable", "dns_lookup_failed", "rate_limit_exceeded",
+  // La clé refusée (401, 403 ; `statutPassagerDeResend`), sous son seul genre.
+  "missing_api_key", "invalid_api_key", "restricted_api_key",
+])
 
 /** L'erreur que le SDK de Resend rend est-elle passagère ? Son statut d'abord, sinon son genre ; un genre inconnu est définitif. */
 export function echecPassagerDeResend(erreur: unknown): boolean {
   if (erreur === null || typeof erreur !== "object") return false
   const { statusCode, name } = erreur as { statusCode?: unknown; name?: unknown }
-  if (typeof statusCode === "number" && Number.isInteger(statusCode)) return statutPassager(statusCode)
+  if (typeof statusCode === "number" && Number.isInteger(statusCode)) return statutPassagerDeResend(statusCode)
   return typeof name === "string" && GENRES_PASSAGERS_DE_RESEND.has(name)
 }
 
@@ -128,12 +142,17 @@ export function refusPassagerDeLaBase(erreur: unknown): boolean {
 // consigne enfin en dépôt échoué, et la réception rend 200, comme avant. Un `created_at` absent ou illisible tient chaque tentative
 // pour la dernière (le côté qui laisse une trace) : la consigne d'hier.
 const DERNIERE_TENTATIVE_APRES_MS = 79_200_000
+// UN INSTANT À VENIR (seconde relecture adverse du 19/12/2026) : un `created_at` loin devant l'horloge de la fonction — celle de
+// Resend ou la nôtre fausse — ne vieillissait jamais assez : chaque tentative passait pour une première, et la huitième rendait
+// encore 503, la pièce jointe perdue sans trace. Au-delà d'une heure d'avance, l'instant se tient pour illisible (la dernière).
+const AVANCE_ADMISE_DE_L_INSTANT_MS = 3_600_000
 
 /** Vrai quand l'évènement créé à `creeLe` (ISO 8601) a plus de 22 h à `maintenantMs`, ou quand son instant ne se lit pas. */
 export function derniereTentative(creeLe: unknown, maintenantMs: number): boolean {
   if (typeof creeLe !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(creeLe)) return true
   const instant = Date.parse(creeLe)
-  return !Number.isFinite(instant) || maintenantMs - instant >= DERNIERE_TENTATIVE_APRES_MS
+  if (!Number.isFinite(instant) || instant - maintenantMs > AVANCE_ADMISE_DE_L_INSTANT_MS) return true
+  return maintenantMs - instant >= DERNIERE_TENTATIVE_APRES_MS
 }
 
 /** Le code du dossier que désigne le premier destinataire au domaine de collecte, ou null : aucun n'en désigne. */
@@ -2226,6 +2245,11 @@ Deno.serve(async (req: Request) => {
   // rien refaire de ce qui est achevé. À la dernière tentative, l'échec passager se consigne en dépôt échoué, comme un définitif.
   const echecsPassagers = new Set<string>()
   let nbPassagersConsignes = 0
+  // LA DERNIÈRE TENTATIVE NE LAISSE RIEN AU REJEU (seconde relecture adverse du 19/12/2026) : il n'y en a plus. Une pièce jointe que le
+  // budget n'engage pas, ou qu'une autre réception tient sans l'avoir achevée, rendait encore 503 — Resend ne rejoue pas après la
+  // huitième, et elle se perdait sans trace. Elles se consignent en dépôt échoué après la boucle, sauf celle dont la réservation se
+  // lit achevée (une tentative d'avant l'a finie) ; une réservation illisible se consigne (le côté qui laisse une trace).
+  const nonDeposeesALaDerniere: string[] = []
   const echecPassager = async (pieceJointeId: string, poids: number | null): Promise<void> => {
     if (derniere) {
       nbPassagersConsignes++
@@ -2240,7 +2264,8 @@ Deno.serve(async (req: Request) => {
   for (const fichier of fichiers) {
     // Le budget, avant d'engager la pièce jointe : au-delà, rien de plus ne s'engage, et le rejeu reprendra la suite.
     if (Date.now() - debutMs > ENGAGEMENT_MAX_MS) {
-      nbLaisseesAuRejeu = fichiers.length - nbEngagees
+      if (derniere) nonDeposeesALaDerniere.push(...fichiers.slice(nbEngagees).map((f) => f.id))
+      else nbLaisseesAuRejeu = fichiers.length - nbEngagees
       break
     }
     nbEngagees++
@@ -2254,7 +2279,10 @@ Deno.serve(async (req: Request) => {
       }
       if (reservee.etat === "prise") {
         nbDejaPrises++
-        if (!(await reservationAchevee(supabase, reservee.empreinte, fichier.id))) nbPrisesNonAchevees++
+        if (!(await reservationAchevee(supabase, reservee.empreinte, fichier.id))) {
+          if (derniere) nonDeposeesALaDerniere.push(fichier.id)
+          else nbPrisesNonAchevees++
+        }
         continue
       }
       reservees.push({ empreinte: reservee.empreinte, pieceJointe: fichier.id })
@@ -2270,8 +2298,8 @@ Deno.serve(async (req: Request) => {
         resend.emails.receiving.attachments.get({ emailId: email_id, id: fichier.id }, { signal }))
       if (attachError || !detail) {
         console.error(`Récupération pièce jointe échouée: ${fichier.id} (${genreDeLErreur(attachError)})`)
-        // Un 4xx de Resend (hors 408, 425 et 429) : la pièce jointe n'existe plus, un dépôt échoué. Tout autre échec — un délai
-        // dépassé, le réseau, un 5xx, un 429, une réponse sans erreur ni données — est passager.
+        // Un 4xx de Resend (hors 401, 403, 408, 425 et 429) : la pièce jointe n'existe plus, un dépôt échoué. Tout autre échec — un
+        // délai dépassé, le réseau, un 5xx, un 429, la clé refusée, une réponse sans erreur ni données — est passager.
         if (attachError && !echecPassagerDeResend(attachError)) await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", null)
         else await echecPassager(fichier.id, null)
         continue
@@ -2290,7 +2318,7 @@ Deno.serve(async (req: Request) => {
       })
       if ("statut" in telecharge) {
         console.error("Téléchargement pièce jointe échoué:", fichier.id, telecharge.statut)
-        if (statutPassager(telecharge.statut)) await echecPassager(fichier.id, null)
+        if (statutPassagerDeResend(telecharge.statut)) await echecPassager(fichier.id, null)
         else await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", null)
         continue
       }
@@ -2420,8 +2448,17 @@ Deno.serve(async (req: Request) => {
         .upload(path, new Blob([bytes], { type }))
       if (uploadError) {
         console.error(`Upload storage échoué: ${fichier.id} (${genreDeLErreur(uploadError)})`)
-        if (echecPassagerDuStockage(uploadError)) await echecPassager(fichier.id, octets)
-        else await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", octets)
+        if (echecPassagerDuStockage(uploadError)) {
+          // LE DÉPÔT SANS RÉPONSE (seconde relecture adverse du 19/12/2026) : le stockage a pu écrire le fichier avant que la réponse se
+          // perde, et le rejeu le déposera sous une autre clé — un fichier que rien ne désigne, qui restait sans être compté. Aucune
+          // ligne ne peut le désigner (l'insertion n'est pas partie, la clé est tirée au hasard) : il se retire, et ce que le
+          // stockage ne dit pas retiré ni absent se compte (DEPOT-EDGE-Q1). « Sans effet » : il n'était pas là.
+          const resultat = await retirerLeFichierDepose(supabase, path)
+          if (resultat === "refusé" || resultat === "interrompu") {
+            console.error(`[receive-email] 1 fichier peut-être laissé dans le stockage, le dépôt sans réponse, retrait ${resultat} : pièce jointe ${fichier.id}`)
+          }
+          await echecPassager(fichier.id, octets)
+        } else await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", octets)
         continue
       }
       // Le fichier est au stockage, sans ligne qui le désigne tant que l'insertion n'a pas répondu : une exception d'ici à
@@ -2523,6 +2560,18 @@ Deno.serve(async (req: Request) => {
   // cette réception — rien ne reste d'une réception à l'autre, ni d'une requête à celle que l'isolat sert en même temps.
   for (const { empreinte, pieceJointe } of reservees) {
     if (!depotsEchoues.has(pieceJointe) && !echecsPassagers.has(pieceJointe)) await acheverLaPieceJointe(supabase, empreinte, pieceJointe)
+  }
+  let nbNonDeposeesConsignees = 0
+  for (const pieceJointe of nonDeposeesALaDerniere) {
+    if (RECEPTIONS_RESERVEES_EN_BASE) {
+      const empreinte = await hashBytes(new TextEncoder().encode(JSON.stringify(Array.of(email_id, pieceJointe))))
+      if (await reservationAchevee(supabase, empreinte, pieceJointe)) continue
+    }
+    nbNonDeposeesConsignees++
+    await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, pieceJointe, "depot", null)
+  }
+  if (nbNonDeposeesConsignees > 0) {
+    console.warn(`[receive-email] dernière tentative de Resend pour l'e-mail ${email_id} : ${nbNonDeposeesConsignees} pièce(s) jointe(s) ni déposée(s) ni achevée(s) consignée(s) en dépôt échoué`)
   }
   if (nbPassagersConsignes > 0) {
     console.warn(`[receive-email] dernière tentative de Resend pour l'e-mail ${email_id} : ${nbPassagersConsignes} échec(s) passager(s) consigné(s) en dépôt échoué`)

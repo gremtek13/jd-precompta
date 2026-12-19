@@ -1212,6 +1212,15 @@ export const PASSAGER_SANS_INSTANT = 'Resend ne répond pas, l’évènement san
 export const PASSAGER_AVANT_LA_DERNIERE = 'Resend ne répond pas, l’évènement créé il y a vingt et une heures (la septième tentative au plus tard) : encore passager, 503'
 export const STOCKAGE_PASSAGER = 'le stockage ne répond pas (503) : un échec passager — rien de consigné, rien d’inséré, la réservation à reprendre, 503'
 export const RESERVATION_ILLISIBLE = 'la réservation de la pièce jointe ne répond pas : un échec passager — rien de téléchargé ni de consigné, 503'
+// LA SECONDE RELECTURE ADVERSE DU 19/12/2026 : la dernière tentative consigne tout ce qui n'est pas déposé, la clé de Resend et le
+// lien de téléchargement refusés se rejouent, un instant à venir tenu pour illisible, le dépôt sans réponse retiré avant le rejeu.
+export const BUDGET_A_LA_DERNIERE = 'la dernière tentative de Resend arrêtée par le budget : la pièce jointe non engagée se consigne en dépôt échoué, celle qu’une tentative d’avant a achevée non — 200'
+export const PRISE_A_LA_DERNIERE = 'la dernière tentative de Resend trouve la pièce jointe prise et pas achevée : consignée en dépôt échoué — 200'
+export const RESEND_401 = 'Resend refuse la clé (401) à la demande d’une pièce jointe : une clé se répare, un échec passager — rien de consigné, 503'
+export const TELECHARGEMENT_403 = 'le lien de téléchargement refusé (403, expiré) : le rejeu en demande un neuf, un échec passager — rien de consigné, 503'
+export const INSTANT_A_VENIR = 'Resend ne répond pas, l’évènement daté de deux heures plus tard : un instant illisible, la tentative tenue pour la dernière — consignée, 200'
+export const DEPOT_SANS_REPONSE_NON_RETIRE = 'le stockage écrit le fichier puis ne répond pas, et refuse son retrait : le fichier compté au journal, sans son chemin ni son nom — 503'
+export const DEPOT_SANS_REPONSE = 'le stockage écrit le fichier puis ne répond pas : un échec passager, le fichier retiré avant le rejeu (aucune ligne ne le désigne) — 503'
 export const LECTURES_ILLISIBLES = 'le compte des lectures du jour illisible : la pièce jointe se dépose sans lecture, le côté fermé'
 // Une autre image que PNG, pour qu'une seconde pièce jointe ne soit pas le doublon de la première.
 const PNG_DIFFERENTE = new Uint8Array([...PNG, 0])
@@ -2307,11 +2316,123 @@ const RECEIVE_EMAIL: ContratFonction = {
       requete: requeteWebhook(evenementRecu({ fichier: { nom: NOM_REFUSE, type: 'image/png' } })),
       attendu: {
         statut: 503, refusEnFrancais: true,
-        depenses: deposeeApres('AWS textract DetectDocumentText', 'modèle'),
+        // Le retrait du fichier peut-être écrit (seconde relecture adverse du 19/12/2026) : absent, il ne retire rien.
+        depenses: [...deposeeApres('AWS textract DetectDocumentText', 'modèle'), 'stockage remove pieces'],
         verifier: (_r, m) => [
           ...journalise(m, /^Upload storage échoué: pj-0 \(503\)$/, 'le stockage muet, par son seul statut'),
           ...laisseAuRejeu(m, ['pj-0']),
           ...(lignes(m, 'pieces').length === 0 ? [] : ['une pièce insérée malgré le stockage muet']),
+        ],
+      },
+    },
+    {
+      nom: BUDGET_A_LA_DERNIERE,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine, { octetsPar: { 'pj-1': PNG_DIFFERENTE, 'pj-2': new Uint8Array([...PNG, 0, 0]) } })
+        // La deuxième, déposée par une tentative d'avant : sa réservation achevée.
+        m.receptionsReservees[empreinteDeLaPieceJointe('pj-1')] = { dossier: D, reserveeLe: Date.now() - 3_600_000, acheveeLe: Date.now() - 3_590_000 }
+        const servir = m.hotes[HOTE_PIECES_JOINTES]!
+        m.hotes[HOTE_PIECES_JOINTES] = (requete) => {
+          if (new URL(requete.url).pathname === '/pj-0') m.decalageHorloge += 85_000
+          return servir(requete)
+        }
+      },
+      requete: requeteWebhook(evenementRecu({ pieces: 3, creeIlYaMs: 23 * 3_600_000 })),
+      attendu: {
+        statut: 200, depenses: [...deposee('pj-0'), 'écriture upsert pieces_jointes_ecartees'],
+        verifier: (_r, m) => [
+          ...ecartsConsignes(m, [{ raison: 'depot', octets: null }], []),
+          ...(lignes(m, 'pieces_jointes_ecartees')[0]?.empreinte === empreinteDeLaPieceJointe('pj-2') ? [] : ['la pièce jointe consignée n’est pas la troisième']),
+          ...journalise(m, new RegExp(`^\\[receive-email\\] dernière tentative de Resend pour l'e-mail ${EMAIL_ID} : 1 pièce\\(s\\) jointe\\(s\\) ni déposée\\(s\\) ni achevée\\(s\\) consignée\\(s\\) en dépôt échoué$`), 'la dernière tentative'),
+          ...(m.journaux.some((j) => j.texte.includes('réception inachevée')) ? ['la dernière tentative dite inachevée'] : []),
+        ],
+      },
+    },
+    {
+      nom: PRISE_A_LA_DERNIERE,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.receptionsReservees[empreinteDeLaPieceJointe('pj-0')] = { dossier: D, reserveeLe: Date.now(), acheveeLe: null }
+      },
+      requete: requeteWebhook(evenementRecu({ creeIlYaMs: 23 * 3_600_000 })),
+      attendu: {
+        statut: 200, depenses: ['écriture upsert pieces_jointes_ecartees'],
+        verifier: (_r, m) => [
+          ...ecartsConsignes(m, [{ raison: 'depot', octets: null }], ['facture-0', 'png']),
+          ...(m.journaux.some((j) => j.texte.includes('réception inachevée')) ? ['la dernière tentative dite inachevée'] : []),
+        ],
+      },
+    },
+    {
+      nom: RESEND_401,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.resend.pieceJointe = () => ({ data: null, error: { statusCode: 401, name: 'invalid_api_key', message: messageQuiCite(m, 'Clé refusée :') } })
+      },
+      requete: requeteWebhook(evenementRecu()),
+      attendu: {
+        statut: 503, refusEnFrancais: true, depenses: ['Resend piece-jointe'],
+        verifier: (_r, m) => laisseAuRejeu(m, ['pj-0']),
+      },
+    },
+    {
+      nom: TELECHARGEMENT_403,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.hotes[HOTE_PIECES_JOINTES] = () => new Response('expiré', { status: 403 })
+      },
+      requete: requeteWebhook(evenementRecu()),
+      attendu: {
+        statut: 503, refusEnFrancais: true, depenses: ['Resend piece-jointe', `réseau GET ${HOTE_PIECES_JOINTES}/pj-0`],
+        verifier: (_r, m) => laisseAuRejeu(m, ['pj-0']),
+      },
+    },
+    {
+      nom: INSTANT_A_VENIR,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.resend.sansReponse = true
+      },
+      requete: requeteWebhook(evenementRecu({ creeIlYaMs: -2 * 3_600_000 })),
+      attendu: {
+        statut: 200, depenses: ['Resend piece-jointe', 'écriture upsert pieces_jointes_ecartees'],
+        verifier: (_r, m) => ecartsConsignes(m, [{ raison: 'depot', octets: null }], ['facture-0', 'png']),
+      },
+    },
+    {
+      nom: DEPOT_SANS_REPONSE,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.depotEcritSansReponse = { message: messageQuiCite(m, 'fetch failed for') }
+        m.sensibles.push(NOM_REFUSE)
+      },
+      requete: requeteWebhook(evenementRecu({ fichier: { nom: NOM_REFUSE, type: 'image/png' } })),
+      attendu: {
+        statut: 503, refusEnFrancais: true,
+        depenses: [...deposeeApres('AWS textract DetectDocumentText', 'modèle'), 'stockage remove pieces'],
+        verifier: (_r, m) => [
+          ...laisseAuRejeu(m, ['pj-0']),
+          ...(m.fichiers.size === 0 ? [] : [`${m.fichiers.size} fichier(s) laissé(s) au stockage, que le rejeu doublera`]),
+          ...(lignes(m, 'pieces').length === 0 ? [] : ['une pièce insérée']),
+        ],
+      },
+    },
+    {
+      nom: DEPOT_SANS_REPONSE_NON_RETIRE,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.depotEcritSansReponse = { message: messageQuiCite(m, 'fetch failed for') }
+        m.pannes.push({ stockage: 'remove', erreur: { message: messageQuiCite(m, 'Retrait refusé pour'), status: 503 } })
+        m.sensibles.push(NOM_REFUSE)
+      },
+      requete: requeteWebhook(evenementRecu({ fichier: { nom: NOM_REFUSE, type: 'image/png' } })),
+      attendu: {
+        statut: 503, refusEnFrancais: true,
+        depenses: [...deposeeApres('AWS textract DetectDocumentText', 'modèle'), 'stockage remove pieces'],
+        verifier: (_r, m) => [
+          ...laisseAuRejeu(m, ['pj-0']),
+          ...journalise(m, /^\[receive-email\] 1 fichier peut-être laissé dans le stockage, le dépôt sans réponse, retrait refusé : pièce jointe pj-0$/, 'le fichier peut-être laissé'),
+          ...(m.fichiers.size === 1 ? [] : [`${m.fichiers.size} fichier(s) au stockage au lieu d’un`]),
         ],
       },
     },
