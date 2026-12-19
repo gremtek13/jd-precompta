@@ -12,10 +12,10 @@ import { anneeDe, aujourdHuiAParis } from './format'
 // c'est l'application qui pose l'année en cours quand le cabinet CRÉE un dossier (`premiereAnneeALaCreation`), jamais elle qui
 // devine pour un dossier existant.
 //
-// CE QUE LA RÈGLE RETIRE, ET CE QU'ELLE LAISSE : l'exercice PRÉCÉDENT, quand il est antérieur à la première année tenue. Jamais
-// l'exercice en cours : il se réclame toujours — un dossier dont la première année tenue serait dite dans l'avenir ne se tait pas
-// pour autant sur l'année où l'on est. Ni ce qui est déjà dit ailleurs (un exercice validé, une clôture cochée) : la première
-// année ne fait que retirer, jamais ajouter une demande.
+// CE QUE LA RÈGLE RETIRE, ET CE QU'ELLE LAISSE : tout exercice antérieur à la première année tenue, l'exercice en cours compris
+// (CABNEUF-Q5) — un dossier créé en décembre pour une tenue qui commence en janvier ne se voit rien réclamer de l'année qui finit ;
+// l'exercice en cours reste rendu, sans aucun mois attendu (`tenueDes`, lib/resteAEnvoyer.ts). Ni ce qui est déjà dit ailleurs (un
+// exercice validé, une clôture cochée) : la première année ne fait que retirer, jamais ajouter une demande.
 //
 // ÉCRIT PAR LE CABINET DU DOSSIER SEUL (`dossiers_update`, `admin_du_dossier`), lu aussi par ses accès clients : les écrans du
 // client (« Mes pièces », l'accueil) la suivent aussi (NEUF3Q3-Q1 (A), décision du cabinet du 03/12/2026) — les trois écrans disent

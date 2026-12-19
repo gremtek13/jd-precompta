@@ -650,6 +650,23 @@ describe('ChecklistTab — le 1er janvier, l’exercice révolu reste réclamé 
     expect(screen.queryAllByText('Factures / pièces 2026')).toHaveLength(0)
   })
 
+  // CABNEUF-Q5 : un dossier créé en décembre 2026 pour une tenue qui commence en 2027 ne se voit rien réclamer de 2026.
+  it('TENU DEPUIS L’AN PROCHAIN, LE 19/12/2026 : rien de 2026 ne se réclame, ni relevé, ni appel, ni pièce', async () => {
+    vi.setSystemTime(new Date('2026-12-19T10:00:00Z'))
+    poser({ validees: [] })
+    monterTenuDepuis(2027)
+    expect(await screen.findByText('Tenue à partir de 2027 : rien à réclamer avant')).toBeTruthy()
+    expect(screen.getByText('Relevés bancaires 2026')).toBeTruthy()
+    expect(screen.getByText('tenue à partir de 2027')).toBeTruthy()
+    expect(screen.queryAllByText('Relevés bancaires 2025')).toHaveLength(0)
+    expect(screen.queryAllByText('Appels de cotisation 2026')).toHaveLength(0)
+    expect(screen.queryAllByText('Factures / pièces 2026')).toHaveLength(0)
+    expect(screen.queryAllByText(/Mois manquants/)).toHaveLength(0)
+    // Jamais « reçu » d'une année non tenue : la pastille neutre, hors de l'anneau.
+    expect(screen.getByLabelText('Rien à réclamer')).toBeTruthy()
+    expect(screen.queryAllByRole('img', { name: /^[1-9]\d* sur \d+ reçus$/ })).toHaveLength(0)
+  })
+
   it('NON DITE, OU TENU DEPUIS L’EXERCICE RÉVOLU : il se réclame comme hier', async () => {
     poser({ validees: [piece({ id: 'v1', statut: 'validee', date_piece: '2026-03-10' })] })
     monterTenuDepuis(null)

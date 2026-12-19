@@ -321,8 +321,11 @@ export default function ChecklistTab({
     return coche ? { ...item, onToggle: () => toggleJustificatif(coche) } : item
   })
 
-  const nbManquants = items.filter((i) => !i.ok).length
-  const nbOk = items.length - nbManquants
+  // Les relevés d'une année que la tenue ne couvre pas encore ne comptent pas (CABNEUF-Q5) : sans rien d'autre à compter, pas d'anneau.
+  const itemsComptes = items.filter((i) => !i.rienAReclamer)
+  const nbManquants = itemsComptes.filter((i) => !i.ok).length
+  const nbOk = itemsComptes.length - nbManquants
+  const anneauDesDocuments = itemsComptes.length > 0 || itemsComptes.length === items.length
 
   // Tendances de trésorerie (compte 512 du brouillon d'écritures, voir lib/tableauPilotage) —
   // indépendantes de l'exercice sélectionné dans l'en-tête : une pente récente reste utile même en
@@ -528,7 +531,8 @@ export default function ChecklistTab({
             libelle={`Relevés ${relevesDeLaTuile.exercice.annee}`}
             valeur={moisAttendusDeLaTuile === 0 || releveIncomplet !== null ? '—' : <>{relevesDeLaTuile.moisRecus}<small>/ {moisAttendusDeLaTuile}</small></>}
             statut={moisAttendusDeLaTuile === 0 || releveIncomplet !== null ? 'neutral' : relevesDeLaTuile.moisManquants.length > 0 ? 'warning' : 'ok'}
-            detail={moisAttendusDeLaTuile === 0 ? 'aucun mois encore révolu' : releveIncomplet !== null ? 'relevé lu en partie' : relevesDeLaTuile.moisManquants.length > 0 ? accorderLeGroupe(relevesDeLaTuile.moisManquants.length, 'mois manquant[s]') : 'tous les mois reçus'}
+            detail={relevesDeLaTuile.exercice.tenueDes !== undefined ? `tenue à partir de ${relevesDeLaTuile.exercice.tenueDes}`
+              : moisAttendusDeLaTuile === 0 ? 'aucun mois encore révolu' : releveIncomplet !== null ? 'relevé lu en partie' : relevesDeLaTuile.moisManquants.length > 0 ? accorderLeGroupe(relevesDeLaTuile.moisManquants.length, 'mois manquant[s]') : 'tous les mois reçus'}
             onClick={() => allerALExercice(relevesDeLaTuile.exercice.annee, 'banque')}
           />
         </div>
@@ -557,18 +561,18 @@ export default function ChecklistTab({
           className="span-5"
           titre="Documents attendus"
           sousTitre="Ce que le dossier attend du client"
-          action={<ProgressRing ratio={items.length > 0 ? nbOk / items.length : 1} statut={nbManquants > 0 ? 'warning' : 'ok'} taille={56} epaisseur={6} libelle={`${nbOk} sur ${items.length} reçus`} />}
+          action={anneauDesDocuments ? <ProgressRing ratio={itemsComptes.length > 0 ? nbOk / itemsComptes.length : 1} statut={nbManquants > 0 ? 'warning' : 'ok'} taille={56} epaisseur={6} libelle={`${nbOk} sur ${itemsComptes.length} reçus`} /> : undefined}
         >
           <div>
             {items.map((item) => (
               <div key={item.id} className="check-ligne">
                 <button
                   type="button"
-                  className={`check-dot ${item.ok ? '' : item.severite === 'attention' ? 'check-attention' : 'check-manque'} ${item.onToggle ? 'check-cliquable' : ''}`}
+                  className={`check-dot ${item.rienAReclamer ? 'check-inconnu' : item.ok ? '' : item.severite === 'attention' ? 'check-attention' : 'check-manque'} ${item.onToggle ? 'check-cliquable' : ''}`}
                   onClick={item.onToggle}
                   disabled={!item.onToggle}
                   title={item.onToggle ? 'Cliquer pour marquer comme reçu/non reçu' : undefined}
-                  aria-label={item.ok ? 'Reçu' : item.severite === 'attention' ? 'Pas encore reçu' : 'Manquant'}
+                  aria-label={item.rienAReclamer ? 'Rien à réclamer' : item.ok ? 'Reçu' : item.severite === 'attention' ? 'Pas encore reçu' : 'Manquant'}
                 />
                 <div className="check-ligne-corps">
                   <div className="check-ligne-libelle">{typo(item.label)}</div>

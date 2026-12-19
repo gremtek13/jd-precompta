@@ -37,6 +37,9 @@ export interface ExerciceAReclamer {
   // document qui n'existe pas encore.
   moisAttendus: number[]
   enCours: boolean
+  /** L'exercice en cours d'un dossier dont la tenue commence plus tard (CABNEUF-Q5) : la première année tenue, et aucun mois
+   *  attendu — rien ne se réclame avant elle. Absente pour tout exercice tenu. */
+  tenueDes?: number
 }
 
 // CE QUI EST RÉCLAMÉ, ET CE QUI NE L'EST PLUS — un arbitrage écrit, parce qu'il a une limite.
@@ -56,9 +59,14 @@ export interface ExerciceAReclamer {
 //
 // LA PREMIÈRE ANNÉE TENUE (NEUF3-Q3 (A), 03/12/2026) : un exercice antérieur à l'année que le cabinet dit tenir depuis ne se réclame
 // pas — un dossier ouvert en décembre 2026, tenu depuis 2026, n'a jamais eu de 2025 à clôturer, et le lui réclamer serait du bruit.
-// Elle ne retire QUE l'exercice précédent, jamais l'exercice en cours, et nulle (« non dite ») tout se réclame comme hier
-// (lib/premiereAnneeTenue.ts). PARAMÈTRE OBLIGATOIRE, sans valeur par défaut : un appelant qui l'oublierait réclamerait encore ce que le
-// cabinet a dit ne pas tenir ; il choisit, par écrit, et `null` est le choix d'hier.
+// Nulle (« non dite »), tout se réclame comme hier (lib/premiereAnneeTenue.ts). PARAMÈTRE OBLIGATOIRE, sans valeur par défaut : un
+// appelant qui l'oublierait réclamerait encore ce que le cabinet a dit ne pas tenir ; il choisit, par écrit, et `null` est le choix
+// d'hier.
+//
+// RIEN N'EST RÉCLAMÉ AVANT LA PREMIÈRE ANNÉE TENUE, L'EXERCICE EN COURS COMPRIS (CABNEUF-Q5) : un dossier créé en décembre 2026 pour une
+// tenue qui commence en 2027 se voyait réclamer les onze relevés de 2026, ses appels et ses pièces. L'exercice en cours reste rendu
+// (dernier de la liste, que les écrans lisent), sans aucun mois attendu et sous `tenueDes` : ses relevés n'attendent rien, et ses
+// pièces et ses appels ne se réclament pas (`piecesEtAppelsReclames`, le même signal que janvier).
 export function exercicesAReclamer(
   annee: number, moisEcoules: number, anneesCloturees: number[], premiereAnneeTenue: number | null,
 ): ExerciceAReclamer[] {
@@ -66,11 +74,10 @@ export function exercicesAReclamer(
   if (!anneesCloturees.includes(annee - 1) && exerciceReclame(annee - 1, premiereAnneeTenue)) {
     exercices.push({ annee: annee - 1, moisAttendus: MOIS_DE_L_ANNEE, enCours: false })
   }
-  exercices.push({
-    annee,
-    moisAttendus: Array.from({ length: moisEcoules }, (_, i) => i + 1),
-    enCours: true,
-  })
+  const tenueDes = exerciceReclame(annee, premiereAnneeTenue) ? null : premiereAnneeTenue
+  exercices.push(tenueDes === null
+    ? { annee, moisAttendus: Array.from({ length: moisEcoules }, (_, i) => i + 1), enCours: true }
+    : { annee, moisAttendus: [], enCours: true, tenueDes })
   return exercices
 }
 
@@ -169,6 +176,13 @@ export interface PointAEnvoyer {
   /** Rien n'est encore attendu sous ce point (les relevés de l'année qui commence, en janvier) : il se dit, ni reçu ni en attente,
    *  et ne compte pas dans l'anneau (JANV-Q6). */
   pasEncoreAttendu?: true
+  /** La première année tenue, quand le point est celui d'un exercice qu'elle précède (CABNEUF-Q5). */
+  tenueDes?: number
+}
+
+/** Ce qui se dit au client d'une année que la tenue ne couvre pas encore (CABNEUF-Q5). */
+export function rienAvantLaTenue(tenueDes: number): string {
+  return `Rien à envoyer avant janvier ${tenueDes}`
 }
 
 // LES PIÈCES ET LES APPELS DE L'EXERCICE EN COURS NE SE RÉCLAMENT QU'APRÈS SON PREMIER MOIS (JANV-Q4, décision du cabinet du
@@ -177,7 +191,8 @@ export interface PointAEnvoyer {
 // encore, au jour même où il doit envoyer ceux de l'année qu'on clôture. Ils suivent donc la règle des relevés : rien n'est attendu
 // tant qu'aucun mois de l'année n'est fini, soit jusqu'au 31 janvier inclus (jour de Paris, `anneeEtMoisEcoules`), et dès le 1er
 // février comme hier. L'exercice précédent, lui, attend tous ses mois : il reste réclamé comme hier. Le même signal que les relevés
-// (`moisAttendus`), pour que les deux ne puissent pas diverger.
+// (`moisAttendus`), pour que les deux ne puissent pas diverger. L'exercice en cours d'une tenue qui commence plus tard (`tenueDes`,
+// CABNEUF-Q5) n'attend aucun mois : rien ne s'y réclame, en décembre comme en janvier.
 export function piecesEtAppelsReclames(exercice: ExerciceAReclamer): boolean {
   return !exercice.enCours || exercice.moisAttendus.length > 0
 }
@@ -198,11 +213,13 @@ export function pointsAEnvoyer(e: {
     const manquants = moisManquantsDe(ex, e.lignes)
     const cotisationsEx = e.cotisations.filter((c) => anneeDe(c.echeance) === ex.annee)
     const depotsEx = e.depots.filter((d) => anneeLocaleDe(d.createdAt) === ex.annee)
-    // Aucun mois attendu (janvier) : la lecture du relevé n'y change rien, rien n'est réclamé ni reçu (JANV-Q6).
+    // Aucun mois attendu (janvier, ou une tenue qui commence plus tard, CABNEUF-Q5) : la lecture du relevé n'y change rien, rien
+    // n'est réclamé ni reçu (JANV-Q6).
     const releves: PointAEnvoyer = ex.moisAttendus.length === 0
       ? {
         annee: ex.annee, id: `banque-${ex.annee}`, label: `Relevés bancaires ${ex.annee}`, lu: true, ok: true,
-        detail: 'Aucun mois encore terminé cette année', pasEncoreAttendu: true,
+        detail: ex.tenueDes === undefined ? 'Aucun mois encore terminé cette année' : rienAvantLaTenue(ex.tenueDes),
+        pasEncoreAttendu: true, ...(ex.tenueDes === undefined ? {} : { tenueDes: ex.tenueDes }),
       }
       : point(ex.annee, `banque-${ex.annee}`, `Relevés bancaires ${ex.annee}`, e.entieres.releves, manquants.length === 0,
         manquants.length > 0
@@ -238,5 +255,7 @@ export function comptesDesPoints(points: readonly PointAEnvoyer[]): { lus: numbe
 export function rienAEnvoyerEncore(points: readonly PointAEnvoyer[], anneeEnCours: number): string | null {
   const { lus, illisibles } = comptesDesPoints(points)
   if (lus > 0 || illisibles > 0) return null
-  return points.some((p) => p.pasEncoreAttendu && p.annee === anneeEnCours) ? `Rien à envoyer encore pour ${anneeEnCours}` : null
+  const attendu = points.find((p) => p.pasEncoreAttendu && p.annee === anneeEnCours)
+  if (!attendu) return null
+  return attendu.tenueDes === undefined ? `Rien à envoyer encore pour ${anneeEnCours}` : rienAvantLaTenue(attendu.tenueDes)
 }

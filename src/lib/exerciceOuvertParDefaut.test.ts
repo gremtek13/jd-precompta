@@ -12,6 +12,8 @@ describe('exerciceEncoreReclame', () => {
     expect(exerciceEncoreReclame(2027, [], [], 2027)).toBe(2027)
     expect(exerciceEncoreReclame(2027, [], [], 2026)).toBe(2026)
     expect(exerciceEncoreReclame(2027, [], [], 2020)).toBe(2026)
+    // CABNEUF-Q5 : une tenue qui commence plus tard s'ouvre sur l'année en cours, où rien n'est réclamé.
+    expect(exerciceEncoreReclame(2026, [], [], 2027)).toBe(2026)
   })
 })
 
