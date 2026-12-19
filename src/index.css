@@ -236,6 +236,9 @@ label.field input, label.field select, label.field textarea { font-weight: 400; 
    au lieu du filet noir et du titre au corps du navigateur ; ceux qui posent leur propre style en ligne (la numérotation, l'adresse de
    réception) restent à eux. */
 fieldset.field:not([style]) { border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 8px 14px 4px; min-width: 0; }
+/* Le libellé d'un bouton radio ou d'une case du groupe : le texte reste à droite du bouton sur toutes ses lignes, jamais dessous. */
+fieldset.field:not([style]) > label:has(> input[type="radio"]) { display: flex; align-items: flex-start; gap: 8px; }
+fieldset.field:not([style]) > label > input[type="radio"] { flex: none; margin-top: 2px; }
 fieldset.field:not([style]) > legend { padding: 0 6px; font-size: 0.8rem; font-weight: 600; color: var(--color-text-light); }
 .field-row { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .field-row .field { flex: 1; }
@@ -620,6 +623,13 @@ tr.ligne-ouverte, tr.ligne-ouverte:hover { background: var(--tint-primary-strong
   background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm);
   box-shadow: var(--shadow-lg);
 }
+/* Qui est connecté, en tête du menu « … » du téléphone (côté cabinet) : l'adresse puis le rôle, séparés des entrées. */
+.options-menu-identite {
+  display: flex; flex-direction: column; padding: 6px 10px 8px; margin-bottom: 4px;
+  border-bottom: 1px solid var(--color-border); font-size: 0.82rem;
+}
+.options-menu-identite .courriel { font-weight: 700; }
+.options-menu-identite .muted { font-size: 0.72rem; }
 
 /* Le travail, dans un panneau posé sur la coque : c'est ce contraste — la coque plus soutenue, le
    panneau plus clair aux coins arrondis — qui dessine les volets, sans bordure lourde. Le lavis de la
