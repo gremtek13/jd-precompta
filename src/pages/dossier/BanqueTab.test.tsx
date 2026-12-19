@@ -8861,8 +8861,10 @@ describe('BanqueTab — import : les jumeaux d’un mouvement entré sous un aut
     ]
     faux.controlesReleves = [JUIN]
   }
+  // Le virement neuf est de juillet : dans les jours de juin, le fichier porte les jours et les montants du relevé contrôlé (il
+  // CONCORDE avec lui, relecture adverse du 19/12/2026).
   const CSV = 'Date;Libellé;Montant\n05/06/2025;PRLV SEPA URSSAF FICTIVE COTISAT;-900,00\n12/06/2025;CB PHARMACIE FICTIVE;-12,50\n'
-    + '20/06/2025;VIR CLIENT DUPONT;250,00\n'
+    + '02/07/2025;VIR CLIENT DUPONT;250,00\n'
   async function deposer(contenu: string, n: number) {
     const champ = document.querySelector('input[type=file][accept^=".csv,text/csv"]') as HTMLInputElement
     await act(async () => { fireEvent.change(champ, { target: { files: [new File([contenu], 'releve-juin-bis.csv', { type: 'text/csv' })] } }) })
@@ -8922,6 +8924,19 @@ describe('BanqueTab — import : les jumeaux d’un mouvement entré sous un aut
     expect((bouton as HTMLButtonElement).disabled).toBe(true)
     await act(async () => { fireEvent.click(screen.getByRole('checkbox', { name: /^Importer quand même/ })) })
     expect((bouton as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('levé, un fichier qui porte en juin une opération que le relevé contrôlé de juin n’a pas : le jumeau n’est que possible', async () => {
+    // Le relevé de juin tient, et ne porte pas ce virement du 20/06 : l'un des deux ne dit pas tout — rien n'est écarté d'office.
+    enBase()
+    drapeauDeLaCouverture.leve = true
+    drapeauDesJumeaux.leve = true
+    rendre()
+    const bouton = await deposer(CSV.replace('02/07/2025', '20/06/2025'), 3)
+    expect(screen.queryByText(/probablement déjà au relevé/)).toBeNull()
+    expect((screen.getByRole('checkbox', { name: /^Importer — 05\/06\/2025.*le fichier ne porte pas les mêmes opérations que le relevé contrôlé de ce jour$/ }) as HTMLInputElement).checked).toBe(true)
+    await act(async () => { bouton.click() })
+    expect(inserees()).toEqual(['PRLV SEPA URSSAF FICTIVE COTISAT', 'CB PHARMACIE FICTIVE', 'VIR CLIENT DUPONT'])
   })
 
   it('levé, sans relevé contrôlé qui tienne : le jumeau n’est que possible, et s’importe', async () => {

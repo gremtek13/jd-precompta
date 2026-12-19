@@ -19,7 +19,8 @@ import {
   type MouvementSigne, type ReglageDeLImport,
 } from '../../lib/importReleve'
 import {
-  JUMEAUX_A_L_IMPORT_PREVUS, ligneDUnJumeau, partagerAvecLesJumeaux, phraseDesJumeaux, phraseDesJumeauxRetenus, rangsChanges,
+  JUMEAUX_A_L_IMPORT_PREVUS, ligneDUnJumeau, partagerAvecLesJumeaux, periodesDesRelevesQuiTiennent, phraseDesJumeaux, phraseDesJumeauxRetenus,
+  rangsChanges,
   type JumeauALImport, type PartageAvecLesJumeaux,
 } from '../../lib/jumeauxALImport'
 import { extractPdfLignes } from '../../lib/pdfText'
@@ -57,7 +58,7 @@ import {
 } from '../../lib/releveOfxQif'
 import { chargerControlesReleves, enregistrerControleReleve } from '../../lib/controlesReleves'
 import {
-  COUVERTURE_RELUE_PREVUE, conventionAGarder, conventionALImport, periodesCouvertes, REFUS_SANS_CONVENTION, type ConventionALImport,
+  COUVERTURE_RELUE_PREVUE, conventionAGarder, conventionALImport, REFUS_SANS_CONVENTION, type ConventionALImport,
   type PeriodeCouverte, type ReponseDeLaConvention,
 } from '../../lib/couvertureRelue'
 import { phraseDuReleveQuiNeTientPlus, relevesQuiNeTiennentPlus } from '../../lib/relevesQuiNeTiennentPlus'
@@ -3493,10 +3494,11 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   const lignesDuCompte = useMemo(() => partDuCompte(lignesExistantes, compteImport), [lignesExistantes, compteImport])
   const controlesDuCompte = useMemo(() => (controlesReleves ? partDuCompte(controlesReleves, compteImport) : null), [controlesReleves, compteImport])
   // LES JUMEAUX À L'IMPORT (lib/jumeauxALImport.ts, `JUMEAUX_A_L_IMPORT_PREVUS`, baissé) : les jours que les relevés contrôlés du
-  // compte couvrent encore (relus, lib/couvertureRelue.ts) — sans eux, aucun jumeau n'est probable ; et les opérations dont le
+  // compte couvrent encore, relevé par relevé (relus, lib/couvertureRelue.ts ; la concordance du fichier se juge sur chacun) — sans
+  // eux, aucun jumeau n'est probable ; et les opérations dont le
   // cabinet a changé le défaut, par l'objet de l'aperçu (un autre fichier, un autre réglage refont les objets : le défaut revient).
   const couvertesDuCompte = useMemo(() => (JUMEAUX_A_L_IMPORT_PREVUS && COUVERTURE_RELUE_PREVUE && controlesDuCompte !== null
-    ? periodesCouvertes(controlesDuCompte, lignesDuCompte) : []), [controlesDuCompte, lignesDuCompte])
+    ? periodesDesRelevesQuiTiennent(controlesDuCompte, lignesDuCompte) : []), [controlesDuCompte, lignesDuCompte])
   const [jumeauxChanges, setJumeauxChanges] = useState<ReadonlySet<object>>(() => new Set())
   function basculerUnJumeau(operation: object) {
     setJumeauxChanges((avant) => {
