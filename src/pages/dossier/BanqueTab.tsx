@@ -16,8 +16,12 @@ import { argumentsDuMode, MODE_DE_REGLEMENT_PREVU, modeDeLaFiche, type ModeDUnMo
 import {
   AUCUNE_DECISION, douteDeLaDerniereLigne, douteDuSens, interpreterReleve, operationsDuPdf, partagerParMultiplicite, phraseDeLOrigineDesSoldes,
   phraseDesDatesAVenir, phraseDuControleSansLesDatesAVenir, phraseDesDatesUniverselles, phraseDesEcartees, phraseDuSoldeCourant, phraseDesRecouvrements, recouvrements, refusDesLignesATrancher, refusDesTableauxSuivants, refusDuReglage, type DecisionDeSolde, type Recouvrement,
-  type ReglageDeLImport,
+  type MouvementSigne, type ReglageDeLImport,
 } from '../../lib/importReleve'
+import {
+  JUMEAUX_A_L_IMPORT_PREVUS, ligneDUnJumeau, partagerAvecLesJumeaux, phraseDesJumeaux, phraseDesJumeauxRetenus, rangsChanges,
+  type JumeauALImport, type PartageAvecLesJumeaux,
+} from '../../lib/jumeauxALImport'
 import { extractPdfLignes } from '../../lib/pdfText'
 import { parseLignesFromPdf, type FormatMontant, type LigneExtraite, type LignePdf } from '../../lib/relevePdf'
 import { anneeDe, aujourdHuiAParis, formatDate, formatMoney, moisDe } from '../../lib/format'
@@ -53,7 +57,8 @@ import {
 } from '../../lib/releveOfxQif'
 import { chargerControlesReleves, enregistrerControleReleve } from '../../lib/controlesReleves'
 import {
-  COUVERTURE_RELUE_PREVUE, conventionAGarder, conventionALImport, REFUS_SANS_CONVENTION, type ConventionALImport, type ReponseDeLaConvention,
+  COUVERTURE_RELUE_PREVUE, conventionAGarder, conventionALImport, periodesCouvertes, REFUS_SANS_CONVENTION, type ConventionALImport,
+  type PeriodeCouverte, type ReponseDeLaConvention,
 } from '../../lib/couvertureRelue'
 import { phraseDuReleveQuiNeTientPlus, relevesQuiNeTiennentPlus } from '../../lib/relevesQuiNeTiennentPlus'
 import { QuestionDeLaConvention } from './QuestionDeLaConvention'
@@ -196,24 +201,45 @@ const montantPourLaCorrection = (montant: number) => String(montant).replace('.'
 // d'un exercice validé ne se disaient qu'après le clic, et un relevé déjà importé en entier offrait « Importer 30 lignes » pour
 // répondre ensuite « Ce relevé semble déjà importé ». Le MÊME partage que l'import (`partagerParMultiplicite`, puis la frontière),
 // sur le relevé du compte : ce que l'écran dit est ce que le clic fera.
-type PartDeLImport = { entrent: number; doublons: number; figees: number }
-function partDeLImport(operations: readonly { date: string; libelle: string; montant: number }[],
-  existantes: readonly LigneBancaire[], frontiere: string | null): PartDeLImport {
-  const { nouvelles, dejaPresentes } = partagerParMultiplicite(operations, existantes)
-  const entrent = nouvelles.filter((o) => !estFigee(o.date, frontiere)).length
-  return { entrent, doublons: dejaPresentes, figees: nouvelles.length - entrent }
+// `jumeaux` : les opérations probablement déjà au relevé sous un autre libellé, qui ne s'importeront pas (lib/jumeauxALImport.ts,
+// `JUMEAUX_A_L_IMPORT_PREVUS`, baissé : toujours zéro, et l'écran d'hier).
+type PartDeLImport = { entrent: number; doublons: number; figees: number; jumeaux: number }
+function partDuPartage(partage: Pick<PartageAvecLesJumeaux<{ date: string }, unknown>, 'nouvelles' | 'dejaPresentes' | 'retenus'>,
+  frontiere: string | null): PartDeLImport {
+  const entrent = partage.nouvelles.filter((o) => !estFigee(o.date, frontiere)).length
+  return { entrent, doublons: partage.dejaPresentes, figees: partage.nouvelles.length - entrent, jumeaux: partage.retenus }
+}
+// LE PARTAGE D'UN FICHIER CONTRE LE RELEVÉ DU COMPTE, celui de l'aperçu et celui de l'import. Drapeau `JUMEAUX_A_L_IMPORT_PREVUS`
+// baissé : le dédoublonnage d'hier (`partagerParMultiplicite`), sans aucun jumeau. Levé : les jumeaux d'un même mouvement entré
+// sous un autre format (lib/jumeauxALImport.ts), les probables retenus sauf ceux que le cabinet coche, les possibles importés
+// sauf ceux qu'il décoche — `changees` garde son choix par l'objet de l'opération de l'APERÇU (`apercu`), dont `fichier` suit
+// l'ordre (l'import CSV en recopie chaque opération dans une ligne à insérer, au même rang).
+function partageDuFichier<T extends MouvementSigne>(
+  fichier: readonly T[], apercu: readonly object[], existantes: readonly LigneBancaire[], couvertes: readonly PeriodeCouverte[],
+  changees: ReadonlySet<object>,
+): PartageAvecLesJumeaux<T, LigneBancaire> {
+  if (!JUMEAUX_A_L_IMPORT_PREVUS) return { ...partagerParMultiplicite(fichier, existantes), jumeaux: [], retenus: 0 }
+  return partagerAvecLesJumeaux(fichier, existantes, couvertes, rangsChanges(apercu, changees))
 }
 // Le refus d'un fichier dont rien n'entrerait : les mots que l'import disait après le clic. `aucune` : rien à lire du tout.
 function refusDeLaPart(part: PartDeLImport, frontiere: string | null, aucune: string): string | null {
   if (part.entrent > 0) return null
   return part.figees > 0 && frontiere ? phraseLignesFigees(part.figees, frontiere, true, part.doublons)
+    : part.jumeaux > 0 ? refusDesJumeaux(part)
     : part.doublons > 0 ? 'Ce relevé semble déjà importé (mêmes date, libellé et montant).' : aucune
+}
+// Un fichier dont chaque opération est déjà au relevé, certaines sous un autre libellé (lib/jumeauxALImport.ts).
+function refusDesJumeaux(part: PartDeLImport): string {
+  const exacts = part.doublons > 0 ? `${accorderLeGroupe(part.doublons, 'opération[s]')} sous les mêmes date, libellé et montant, ` : ''
+  return `Ce relevé semble déjà importé : ${exacts}${accorderLeGroupe(part.jumeaux, 'opération[s]')} sous un autre libellé (non `
+    + `${formeDuGroupe(part.jumeaux, 'cochée[s]')} ci-dessus). Cochez la case de celles qui n’y sont pas.`
 }
 // Ce qui ne s'importera pas d'un fichier dont une partie entre ; rien quand tout entre.
 function phraseDeLaPart(part: PartDeLImport, frontiere: string | null): string | null {
-  if (part.entrent === 0 || (part.doublons === 0 && part.figees === 0)) return null
+  if (part.entrent === 0 || (part.doublons === 0 && part.figees === 0 && part.jumeaux === 0)) return null
   const parties = [
     ...(part.doublons > 0 ? [`${part.doublons} déjà au relevé`] : []),
+    ...(part.jumeaux > 0 ? [`${part.jumeaux} déjà au relevé sous un autre libellé (non ${formeDuGroupe(part.jumeaux, 'cochée[s]')} ci-dessus)`] : []),
     ...(part.figees > 0 && frontiere ? [`${accorderLeGroupe(part.figees, 'datée[s] d’un exercice validé')} (au plus tard le ${formatDate(frontiere)})`] : []),
   ]
   return `Ne s’importeront pas : ${parties.join(', ')}. ${accorderLeGroupe(part.entrent, 'ligne[s] [entrera|entreront]')}.`
@@ -3217,6 +3243,31 @@ const UTF16_ANNONCE: Partial<Record<EncodageDuReleve, string>> = {
   'utf-16be': 'Fichier lu en UTF-16 (gros-boutiste), annoncé par sa marque d’ordre.',
 }
 
+// LES JUMEAUX D'UN FICHIER, DITS AVANT LE CLIC (lib/jumeauxALImport.ts) : la phrase, puis chaque opération avec le mouvement
+// déjà au relevé qu'elle retrouve, sous une case — décochée pour un jumeau probable (« Importer quand même »), cochée pour un
+// possible (« Importer ») —, que le cabinet change ligne par ligne. Rien sans jumeau (et toujours rien, drapeau baissé).
+function JumeauxDuFichier({ jumeaux, onBasculer }: {
+  jumeaux: readonly JumeauALImport<MouvementSigne & object, LigneBancaire>[]; onBasculer: (operation: object) => void
+}) {
+  const phrase = phraseDesJumeaux(jumeaux)
+  if (phrase === null) return null
+  return (
+    <div className="field">
+      <p style={AVERTISSEMENT}>{phrase}</p>
+      <ul style={{ margin: 0, paddingLeft: 0, listStyle: 'none' }}>
+        {jumeaux.map((j) => (
+          <li key={j.rang} style={{ marginBottom: 6 }}>
+            <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+              <input type="checkbox" checked={j.importee} onChange={() => onBasculer(j.operation)} />
+              <span><strong>{j.nature === 'probable' ? 'Importer quand même' : 'Importer'}</strong> — {ligneDUnJumeau(j)}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 function ApercuInterprete({ interpretation, phraseSoldes, doute, recouvrement, suite, retirees, enteteReconnu, onDecider }: {
   interpretation: ReturnType<typeof interpreterReleve>; phraseSoldes: string | null; doute: string | null; recouvrement: string | null
   // La suite des soldes avec les relevés déjà importés (RELEVE-Q1) : une rupture, ou ce qui ne se compare pas.
@@ -3441,6 +3492,20 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   // La part du relevé et des contrôles du compte : ce contre quoi le fichier se juge.
   const lignesDuCompte = useMemo(() => partDuCompte(lignesExistantes, compteImport), [lignesExistantes, compteImport])
   const controlesDuCompte = useMemo(() => (controlesReleves ? partDuCompte(controlesReleves, compteImport) : null), [controlesReleves, compteImport])
+  // LES JUMEAUX À L'IMPORT (lib/jumeauxALImport.ts, `JUMEAUX_A_L_IMPORT_PREVUS`, baissé) : les jours que les relevés contrôlés du
+  // compte couvrent encore (relus, lib/couvertureRelue.ts) — sans eux, aucun jumeau n'est probable ; et les opérations dont le
+  // cabinet a changé le défaut, par l'objet de l'aperçu (un autre fichier, un autre réglage refont les objets : le défaut revient).
+  const couvertesDuCompte = useMemo(() => (JUMEAUX_A_L_IMPORT_PREVUS && COUVERTURE_RELUE_PREVUE && controlesDuCompte !== null
+    ? periodesCouvertes(controlesDuCompte, lignesDuCompte) : []), [controlesDuCompte, lignesDuCompte])
+  const [jumeauxChanges, setJumeauxChanges] = useState<ReadonlySet<object>>(() => new Set())
+  function basculerUnJumeau(operation: object) {
+    setJumeauxChanges((avant) => {
+      const apres = new Set(avant)
+      if (apres.has(operation)) apres.delete(operation)
+      else apres.add(operation)
+      return apres
+    })
+  }
 
   useEffect(() => {
     // Lue par tranches (voir lib/lectureComplete.ts) : un dossier accumule un relevé par mois et
@@ -3596,23 +3661,23 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   }
   // Avant l'import : ce qui s'importerait vraiment (le relevé en base retiré, par multiplicité), et les relevés déjà
   // importés dont la période le recouvre.
+  const partageCsv = useMemo(() => (interpretation
+    ? partageDuFichier(interpretation.operations, interpretation.operations, lignesDuCompte, couvertesDuCompte, jumeauxChanges) : null),
+  [interpretation, lignesDuCompte, couvertesDuCompte, jumeauxChanges])
   const recouvrementsCsv = useMemo(() => {
-    if (!interpretation) return []
-    const { nouvelles } = partagerParMultiplicite(interpretation.operations, lignesDuCompte)
-    return recouvrements(nouvelles.map((o) => o.date), lignesDuCompte)
-  }, [interpretation, lignesDuCompte])
+    if (!partageCsv) return []
+    return recouvrements(partageCsv.nouvelles.map((o) => o.date), lignesDuCompte)
+  }, [partageCsv, lignesDuCompte])
   // La suite des soldes, avant l'import (RELEVE-Q1) : le contrôle du fichier, confronté aux relevés déjà importés, le relevé
   // en base augmenté des opérations du fichier sous son nom (le dédoublonnage n'en écarte que celles déjà en base). Un fichier
   // sans ses deux soldes : la phrase des soldes le dit déjà, rien de plus.
   const suiteCsv = useMemo(() => {
     if (!interpretation) return null
     const controle = controlerSolde(interpretation.soldesDuControle, interpretation.operations)
-    if (!controle) return null
-    const { nouvelles } = partagerParMultiplicite(interpretation.operations, lignesDuCompte)
-    return phraseDeLaSuiteDuFichier(controlesDuCompte, [...lignesDuCompte, ...nouvelles.map((o) => ({ ...o, source_fichier: sourceFileName }))], controleDuFichier(sourceFileName, controle))
-  }, [interpretation, lignesDuCompte, controlesDuCompte, sourceFileName])
-  const partCsv = useMemo(() => (interpretation ? partDeLImport(interpretation.operations, lignesDuCompte, frontiere) : null),
-    [interpretation, lignesDuCompte, frontiere])
+    if (!controle || !partageCsv) return null
+    return phraseDeLaSuiteDuFichier(controlesDuCompte, [...lignesDuCompte, ...partageCsv.nouvelles.map((o) => ({ ...o, source_fichier: sourceFileName }))], controleDuFichier(sourceFileName, controle))
+  }, [interpretation, partageCsv, lignesDuCompte, controlesDuCompte, sourceFileName])
+  const partCsv = useMemo(() => (partageCsv ? partDuPartage(partageCsv, frontiere) : null), [partageCsv, frontiere])
   const refusPartCsv = partCsv ? refusDeLaPart(partCsv, frontiere, 'Aucune ligne exploitable — vérifiez le réglage des colonnes.') : null
   // Le compte du relevé (MCB2) : à choisir dès deux comptes, un fichier au nom d'un relevé d'un autre compte, un OFX dont
   // l'identifiant contredit le compte choisi — dits avant le clic, le bouton grisé, pour le CSV comme pour le PDF.
@@ -3635,13 +3700,14 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   // qui part reste ce qui est montré.
   const jourDuPdf = useJourDeParis()
   const lecturePdf = useMemo(() => (pdfRows ? operationsDuPdf(pdfRows, jourDuPdf) : null), [pdfRows, jourDuPdf])
+  const partagePdf = useMemo(() => (lecturePdf
+    ? partageDuFichier(lecturePdf.operations, lecturePdf.operations, lignesDuCompte, couvertesDuCompte, jumeauxChanges) : null),
+  [lecturePdf, lignesDuCompte, couvertesDuCompte, jumeauxChanges])
   const recouvrementsPdf = useMemo(() => {
-    if (!lecturePdf) return []
-    const { nouvelles } = partagerParMultiplicite(lecturePdf.operations, lignesDuCompte)
-    return recouvrements(nouvelles.map((r) => r.date), lignesDuCompte)
-  }, [lecturePdf, lignesDuCompte])
-  const partPdf = useMemo(() => (lecturePdf ? partDeLImport(lecturePdf.operations, lignesDuCompte, frontiere) : null),
-    [lecturePdf, lignesDuCompte, frontiere])
+    if (!partagePdf) return []
+    return recouvrements(partagePdf.nouvelles.map((r) => r.date), lignesDuCompte)
+  }, [partagePdf, lignesDuCompte])
+  const partPdf = useMemo(() => (partagePdf ? partDuPartage(partagePdf, frontiere) : null), [partagePdf, frontiere])
   // Ce que l'aperçu d'un PDF dit des opérations datées à venir et de leur effet sur le contrôle de solde : les deux phrases du
   // CSV, lues sur le même objet (IMPORT-FUTUR-PDF (A)).
   const phraseAVenirPdf = lecturePdf ? phraseDesDatesAVenir(lecturePdf, jourDuPdf) : null
@@ -3798,11 +3864,12 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       const conventionGardeePdf = conventionPdf === null ? null : conventionAGarder(conventionPdf.a, reponseDuFichier(conventionPdf))
 
       // Par multiplicité (`partagerParMultiplicite`) : deux opérations identiques du même relevé s'importent toutes deux.
-      const { nouvelles, dejaPresentes: doublons } = partagerParMultiplicite(operations, lignesDuCompte)
+      // Les jumeaux (lib/jumeauxALImport.ts) : ceux que l'aperçu a montrés, le choix du cabinet compris ; drapeau baissé, aucun.
+      const { nouvelles, dejaPresentes: doublons, retenus: jumeauxRetenus } = partageDuFichier(operations, operations, lignesDuCompte, couvertesDuCompte, jumeauxChanges)
       const aInserer = nouvelles.filter((r) => !estFigee(r.date, frontiere))
       const figees = nouvelles.length - aInserer.length
       if (aInserer.length === 0) {
-        throw new Error(refusDeLaPart({ entrent: 0, doublons, figees }, frontiere, 'Aucune opération à importer : leurs montants sont nuls ou leurs dates vides.') ?? '')
+        throw new Error(refusDeLaPart({ entrent: 0, doublons, figees, jumeaux: jumeauxRetenus }, frontiere, 'Aucune opération à importer : leurs montants sont nuls ou leurs dates vides.') ?? '')
       }
       if (!confirmerRecouvrement(recouvrements(aInserer.map((r) => r.date), lignesDuCompte))) return
 
@@ -3839,13 +3906,16 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       setPdfLignes(null)
       setSourceFileName(null)
       setReponseDeLaConvention(null)
+      setJumeauxChanges(new Set())
       // Le relevé est importé : le compte choisi l'était pour lui seul, le suivant se choisit de nouveau.
       setCompteChoisi(null)
       setRelectureDesComptes((n) => n + 1)
       onImported()
       const ignoresDites = phraseDesIgnores(aInserer, regles)
-      if (doublons > 0 || figees > 0 || alertePdf || nulles > 0 || sansDate > 0 || operationsAVenir.length > 0 || ignoresDites || suitePdf) {
+      const jumeauxDitsPdf = phraseDesJumeauxRetenus(jumeauxRetenus)
+      if (doublons > 0 || jumeauxDitsPdf || figees > 0 || alertePdf || nulles > 0 || sansDate > 0 || operationsAVenir.length > 0 || ignoresDites || suitePdf) {
         window.alert(`${accorderLeGroupe(aInserer.length, 'ligne[s] importée[s]')}${doublons > 0 ? `, ${accorderLeGroupe(doublons, 'déjà présente[s] ignorée[s]')}` : ''}`
+          + `${jumeauxDitsPdf ? `, ${jumeauxDitsPdf}` : ''}`
           + `${nulles > 0 ? `, ${accorderLeGroupe(nulles, 'à 0,00 € ignorée[s]')}` : ''}${sansDate > 0 ? `, ${accorderLeGroupe(sansDate, 'sans date ignorée[s]')}` : ''}`
           + `${operationsAVenir.length > 0 ? `, ${accorderLeGroupe(operationsAVenir.length, 'datée[s] à venir ignorée[s]')}` : ''}`
           + `${soldesDesignes.length > 0 ? `, ${accorderLeGroupe(soldesDesignes.length, 'ligne[s] de solde écartée[s]')}` : ''}.`
@@ -3902,11 +3972,13 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       // erreur...) dupliquerait sinon silencieusement chaque mouvement — même signature (date,
       // libellé, montant) qu'une ligne déjà en base. Par MULTIPLICITÉ, jamais à l'intérieur du fichier :
       // deux opérations identiques du même relevé (deux passages à la pharmacie le même jour) s'importent toutes deux.
-      const { nouvelles, dejaPresentes: doublons } = partagerParMultiplicite(toInsert, lignesDuCompte)
+      // Les jumeaux (lib/jumeauxALImport.ts) : ceux que l'aperçu a montrés, le choix du cabinet compris (`toInsert` suit l'ordre des
+      // opérations de l'aperçu) ; drapeau baissé, aucun.
+      const { nouvelles, dejaPresentes: doublons, retenus: jumeauxRetenus } = partageDuFichier(toInsert, operations, lignesDuCompte, couvertesDuCompte, jumeauxChanges)
       const aInserer = nouvelles.filter((l) => !estFigee(l.date, frontiere))
       const figees = nouvelles.length - aInserer.length
       if (aInserer.length === 0) {
-        throw new Error(refusDeLaPart({ entrent: 0, doublons, figees }, frontiere, 'Aucune ligne exploitable — vérifiez le réglage des colonnes.') ?? '')
+        throw new Error(refusDeLaPart({ entrent: 0, doublons, figees, jumeaux: jumeauxRetenus }, frontiere, 'Aucune ligne exploitable — vérifiez le réglage des colonnes.') ?? '')
       }
       if (!confirmerRecouvrement(recouvrements(aInserer.map((l) => l.date), lignesDuCompte))) return
 
@@ -3929,11 +4001,14 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       setSourceFileName(null)
       setReponseDeLaConvention(null)
       setReponseDeLOuverture(null)
+      setJumeauxChanges(new Set())
       setCompteChoisi(null)
       setRelectureDesComptes((n) => n + 1)
       onImported()
       const messages = [accorderLeGroupe(aInserer.length, 'ligne[s] importée[s]')]
       if (doublons > 0) messages.push(accorderLeGroupe(doublons, 'déjà présente[s], ignorée[s]'))
+      const jumeauxDits = phraseDesJumeauxRetenus(jumeauxRetenus)
+      if (jumeauxDits) messages.push(jumeauxDits)
       if (figees > 0 && frontiere) messages.push(accorderLeGroupe(figees, 'datée[s] d’un exercice validé, non importée[s]'))
       const phraseEcartees = phraseDesEcartees(ecartees)
       if (phraseEcartees) messages.push(phraseEcartees)
@@ -3974,7 +4049,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       const ignoresDites = phraseDesIgnores(aInserer, regles)
       const finDite = finNonPosee === null ? '' : `\n\nLa fin de l’identifiant de ce relevé OFX n’a pas pu être retenue sur son compte `
         + `(${finNonPosee}) : le prochain relevé OFX de ce compte ne s’y confrontera pas.`
-      if (doublons > 0 || phraseEcartees || soldes.length > 0 || phraseSoldes || figees > 0 || alerte || ignoresDites || suite || finDite) {
+      if (doublons > 0 || jumeauxDits || phraseEcartees || soldes.length > 0 || phraseSoldes || figees > 0 || alerte || ignoresDites || suite || finDite) {
         window.alert(messages.join(', ') + '.' + (figees > 0 && frontiere ? `\n\n${phraseLignesFigees(figees, frontiere, false)}` : '')
           + (phraseSoldes ? `\n\n${phraseSoldes}` : '') + alerte + (suite ? `\n\n${suite}` : '') + ignoresDites + finDite)
       }
@@ -4204,6 +4279,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
               onDecider={decider}
             />
           )}
+          {!refusReglage && partageCsv && <JumeauxDuFichier jumeaux={partageCsv.jumeaux} onBasculer={basculerUnJumeau} />}
           {refusReglage && <p className="error-text">{refusReglage}</p>}
           {!refusReglage && refusPartCsv && <p className="error-text">{refusPartCsv}</p>}
           {!refusReglage && partCsv && phraseDeLaPart(partCsv, frontiere) && <p className="muted">{phraseDeLaPart(partCsv, frontiere)}</p>}
@@ -4285,6 +4361,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
                 </p>
               )}
               {recouvrementsPdf.length > 0 && <p style={AVERTISSEMENT}>{phraseDesRecouvrements(recouvrementsPdf)}</p>}
+              {partagePdf && <JumeauxDuFichier jumeaux={partagePdf.jumeaux} onBasculer={basculerUnJumeau} />}
               {/* Repliée en fiches sous 860 pixels de cadre (08/10/2026) : le libellé (180 pixels au moins), le montant et « Retirer »
                   passaient derrière un défilement latéral, et la ligne qu'on corrige n'était jamais entière à l'écran — sur téléphone,
                   et volet de droite ouvert dans le panneau central. Le cadre a déjà son trait : les fiches gardent le jeu de 12 pixels
