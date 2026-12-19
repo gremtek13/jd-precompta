@@ -27,3 +27,20 @@ export const RELEVES_OFX = {
     texte: '!Type:Bank\r\nD15/10/2026\r\nT1250,40\r\nPVIR CPAM TIERS PAYANT OCTOBRE\r\n^\r\nD20/10/2026\r\nT-45,90\r\nPCB PHARMACIE CENTRALE\r\n^\r\n',
   },
 }
+
+// AOÛT 2026 IMPORTÉ UNE SECONDE FOIS, EN OFX (les jumeaux à l'import, lib/jumeauxALImport.ts, `JUMEAUX_A_L_IMPORT_PREVUS`) : août est
+// déjà au relevé du cabinet infirmier sous le levier `banc-convention`, contrôlé, et il TIENT (sa somme est celle des mouvements
+// servis). Ses six opérations reviennent sous les libellés tronqués d'un OFX : une à l'identique (le dédoublonnage d'hier), quatre
+// sous un libellé compatible, une sous un tout autre libellé. `concordant` les date toutes comme le relevé : les quatre sont des
+// jumeaux probables (non importés), le virement de la CPAM possible (libellés différents). `dateAutrement` date l'achat de papeterie au jour de
+// l'achat (le 23, le relevé le 24) : le fichier ne concorde plus avec le relevé d'août, les trois autres deviennent possibles
+// (`releve_different`), et l'achat du 23 entre comme une opération neuve. Aucun solde contrôlé (un seul solde, sans le drapeau de
+// l'enchaînement) ; rien n'est importé par la visite.
+const AOUT = (papeterie) => OFX_FICTIF([
+  ['20260805', -520, 'PRLV URSSAF COTISATIO'], ['20260820', 1850.4, 'VIREMENT ASSURANCE MALADIE'], [papeterie, -27.35, 'CB PAPETERIE MODER'],
+  ['20260825', 150, 'VERSEMENT ESPECES'], ['20260828', -348.51, 'PRLV ECHEANCE PRET VEH'], ['20260831', -8.5, 'FRAIS TENUE DE COMPTE'],
+], { debut: '20260801', fin: '20260831', solde: 4000, au: '20260831' })
+export const RELEVES_D_AOUT_EN_OFX = {
+  concordant: { name: 'export-annuel-aout-2026.ofx', mimeType: 'application/x-ofx', texte: AOUT('20260824') },
+  dateAutrement: { name: 'export-cartes-aout-2026.ofx', mimeType: 'application/x-ofx', texte: AOUT('20260823') },
+}

@@ -2668,17 +2668,36 @@ function conventionDuBanc(table: string): Ligne[] | null {
 }
 
 // LE REMÈDE D'UN RELEVÉ QUI NE TIENT PLUS (REL-BQ1-Q10, `REMEDE_DU_RELEVE_PREVU`), joué par le levier `banc-remede` AVEC
-// `banc-convention` : un mouvement de septembre 2026 entré une seconde fois, par un OFX importé une heure APRÈS le relevé contrôlé de
-// septembre (le virement de la CPAM du 08/09, sous le libellé de l'OFX) — la carte l'offre au retrait (importé après) ; les mouvements
-// servis, importés avec le relevé par un autre fichier, y disent chacun leur refus (rapproché, ou rien ne le montre en trop). Sans le
-// levier, rien de ceci.
+// `banc-convention` : les mouvements servis de septembre du cabinet infirmier y sont CEUX du relevé contrôlé (son fichier,
+// « releve-fictif-septembre-2026.csv »), et cinq mouvements de plus, chacun pour une règle de la carte (relecture adverse du
+// 19/12/2026 : le jumeau d'un mouvement importé avant ne prouve qu'au libellé compatible et au fichier daté comme le relevé) :
+//   - deux mouvements entrés une seconde fois par un OFX importé une heure APRÈS le relevé : offerts au retrait (importés après),
+//     l'un sous un libellé compatible avec son jumeau (le virement de la CPAM du 08/09), l'autre sous un tout autre libellé (celui du
+//     22/09) — la phrase et la confirmation le disent « sous un autre libellé » ;
+//   - un mouvement d'un PDF importé AVANT le relevé, au jour et au montant d'un mouvement du relevé mais sous un tout autre libellé :
+//     refusé (le libellé) ;
+//   - deux mouvements d'un export des cartes importé avant le relevé, qui date ses achats au jour de l'achat (l'énergie le 05/09, le
+//     relevé le 06/09) : celui du 11/09 a un jumeau au libellé compatible, mais son fichier ne date pas comme le relevé — refusé (le
+//     fichier) ; celui du 05/09 n'a aucun jumeau — refusé (rien ne le montre).
+// Sans le levier, rien de ceci.
 function remedeDuBanc(table: string): Ligne[] | null {
   if (levierDuBanc('banc-remede') !== '1' || levierDuBanc('banc-convention') !== '1' || table !== 'lignes_bancaires') return null
-  const base = (TABLES[table] ?? []).map((l) => ({ ...l, compte_bancaire_id: l.compte_bancaire_id ?? `cb-${String(l.dossier_id)}-1` }))
-  return [...base, {
-    ...ligne('lr-ofx', '2026-09-08', 'VIR CPAM TIERS PAYANT SEPT OFX', 2418.6, 'non_rapprochee', null),
-    compte_bancaire_id: 'cb-d1-1', source_fichier: 'releve-fictif-septembre-2026.ofx', created_at: '2026-09-25T09:00:00Z', mode_reglement: null,
-  }]
+  const base = (TABLES[table] ?? []).map((l) => ({
+    ...l, compte_bancaire_id: l.compte_bancaire_id ?? `cb-${String(l.dossier_id)}-1`,
+    ...(l.dossier_id === 'd1' && String(l.date).startsWith('2026-09') && l.source_fichier === 'releve-septembre.csv'
+      ? { source_fichier: 'releve-fictif-septembre-2026.csv' } : {}),
+  }))
+  const enTrop = (id: string, date: string, libelle: string, montant: number, fichier: string, importe: string): Ligne => ({
+    ...ligne(id, date, libelle, montant, 'non_rapprochee', null),
+    compte_bancaire_id: 'cb-d1-1', source_fichier: fichier, created_at: importe, mode_reglement: null,
+  })
+  return [...base,
+    enTrop('lr-ofx', '2026-09-08', 'VIR CPAM TIERS PAYANT SEPT OFX', 2418.6, 'releve-fictif-septembre-2026.ofx', '2026-09-25T09:00:00Z'),
+    enTrop('lr-ofx-autre', '2026-09-22', 'VIREMENT ASSURANCE MALADIE OFX', 1375.2, 'releve-fictif-septembre-2026.ofx', '2026-09-25T09:00:00Z'),
+    enTrop('lr-pdf', '2026-09-15', 'PRELEVEMENT ABONNEMENT INTERNET', -39.99, 'releve-fictif-septembre-2026.pdf', '2026-09-24T10:00:00Z'),
+    enTrop('lr-carte-1', '2026-09-11', 'CB PHARMA DISTRIB SUD 10/09', -186.4, 'export-cartes-septembre-2026.csv', '2026-09-24T11:00:00Z'),
+    enTrop('lr-carte-2', '2026-09-05', 'CB ENERGIE SERVICES 05/09', -84.2, 'export-cartes-septembre-2026.csv', '2026-09-24T11:00:00Z'),
+  ]
 }
 
 // LES FACTURES D'ACHAT REÇUES HORS DE LA PLATEFORME (FE-007, Vue d'ensemble), jouées par le levier `banc-hors-plateforme` : trois achats

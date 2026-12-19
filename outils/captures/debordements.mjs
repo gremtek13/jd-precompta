@@ -85,7 +85,7 @@ import {
 } from './ecrituresLibres.mjs'
 import { mesurerLesBoutons, mesurerLesDebordements } from './mesures.mjs'
 import { boutonOuGeste, ouvrirLeMenuDeLigne } from './menuDeLigne.mjs'
-import { RELEVES_OFX } from './relevesOfx.mjs'
+import { RELEVES_D_AOUT_EN_OFX, RELEVES_OFX } from './relevesOfx.mjs'
 import { attendreLEtat } from './attente.mjs'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
 
@@ -1197,8 +1197,10 @@ const VISITES_DE_LA_CONVENTION = [
     },
   })),
   // LE REMÈDE DU RELEVÉ (REL-BQ1-Q10, `REMEDE_DU_RELEVE_PREVU`, baissé : « non jouée » sans `BANC_DRAPEAUX`), sous les leviers
-  // `banc-convention` et `banc-remede` : la section « Les mouvements que leur import n’a pas écrits » de la carte, un mouvement offert
-  // (l'OFX importé après le relevé) et chaque refus écrit sur sa ligne, avant tout clic ; rien n'est retiré.
+  // `banc-convention` et `banc-remede` : la section « Les mouvements que leur import n’a pas écrits » de la carte — les deux mouvements
+  // de l'OFX importé après le relevé offerts, l'un sous un libellé compatible avec son jumeau, l'autre « sous un autre libellé » ; les
+  // trois importés avant refusés, chacun pour sa raison (le libellé, le fichier daté autrement, aucun jumeau), écrite sur sa ligne avant
+  // tout clic ; puis la confirmation du second, qui nomme son jumeau « sous un autre libellé », refusée : rien n'est retiré.
   {
     dossier: 'd1', onglet: 'banque', nom: 'convention/remede-du-releve', drapeau: 'REMEDE_DU_RELEVE_PREVU',
     apres: async (page) => {
@@ -1209,12 +1211,34 @@ const VISITES_DE_LA_CONVENTION = [
         await section.waitFor({ timeout: 10000 })
         const liste = page.getByRole('list', { name: /^Mouvements en trop du relevé « releve-fictif-septembre-2026\.csv »$/ })
         await liste.waitFor({ timeout: 10000 })
-        const boutons = await liste.getByRole('button', { name: 'Retirer ce mouvement', exact: true }).count()
+        const bouton = { name: 'Retirer ce mouvement', exact: true }
+        const ligneDe = (libelle) => liste.locator('li').filter({ hasText: libelle })
+        const attendu = [
+          ['VIR CPAM TIERS PAYANT SEPT OFX', true, /Le relevé porte un mouvement du même jour et du même montant : « VIR CPAM TIERS PAYANT »/],
+          ['VIREMENT ASSURANCE MALADIE OFX', true, /du même jour et du même montant, sous un autre libellé : « VIR CPAM TIERS PAYANT SEPT »/],
+          ['PRELEVEMENT ABONNEMENT INTERNET', false, /sous un tout autre libellé — ce peut être une autre opération/],
+          ['CB PHARMA DISTRIB SUD 10/09', false, /ne date pas ses opérations comme le relevé/],
+          ['CB ENERGIE SERVICES 05/09', false, /sans mouvement du relevé au même jour et au même montant/],
+        ]
         const lignes = await liste.locator('li').count()
-        if (boutons !== 1) throw new Error(`un seul mouvement doit s’offrir au retrait (${boutons})`)
-        const refus = await liste.locator('li').filter({ hasNot: page.getByRole('button') }).count()
-        if (refus !== lignes - 1) throw new Error(`chaque autre ligne dit son refus (${refus} sur ${lignes - 1})`)
-        await liste.getByRole('button', { name: 'Retirer ce mouvement', exact: true }).scrollIntoViewIfNeeded()
+        if (lignes !== attendu.length) throw new Error(`${attendu.length} mouvements en trop attendus (${lignes})`)
+        for (const [libelle, offert, phrase] of attendu) {
+          const li = ligneDe(libelle)
+          if ((await li.count()) !== 1) throw new Error(`la ligne « ${libelle} » manque`)
+          if ((await li.getByRole('button', bouton).count()) !== (offert ? 1 : 0)) throw new Error(`« ${libelle} » : ${offert ? 'non offert' : 'offert à tort'}`)
+          if (!phrase.test(((await li.textContent()) ?? '').replace(/\s+/g, ' '))) throw new Error(`« ${libelle} » : la phrase attendue manque (${phrase})`)
+        }
+        // La confirmation du mouvement au libellé incompatible : elle nomme son jumeau « sous un autre libellé » ; refusée, rien ne part.
+        let confirmation = null
+        page.once('dialog', (d) => { confirmation = d.message(); void d.dismiss() })
+        await ligneDe('VIREMENT ASSURANCE MALADIE OFX').getByRole('button', bouton).click()
+        await page.waitForTimeout(300)
+        if (confirmation === null || !/sous un autre libellé : « VIR CPAM TIERS PAYANT SEPT »/.test(confirmation)) {
+          throw new Error(`la confirmation ne nomme pas le jumeau sous un autre libellé : ${String(confirmation).slice(0, 200)}`)
+        }
+        console.log(`  convention/remede-du-releve, la confirmation : ${confirmation.replace(/\n+/g, ' / ')}`)
+        if ((await liste.getByRole('button', bouton).count()) !== 2) throw new Error('un mouvement est parti malgré la confirmation refusée')
+        await ligneDe('VIREMENT ASSURANCE MALADIE OFX').scrollIntoViewIfNeeded()
       } finally {
         await sansLevier(page, 'banc-remede')
         await sansLevier(page, 'banc-convention')
@@ -1338,6 +1362,64 @@ const VISITES_DE_L_OFX = [
         if (!controle && cas !== 'qif' && !/sans vérification/i.test(dite)) throw new Error(`l’import sans contrôle ne le dit pas : ${dite.slice(0, 120)}`)
       } finally {
         await sansLevier(page, 'banc-ecritures')
+        await sansLevier(page, 'banc-convention')
+      }
+    },
+  })),
+  // LES JUMEAUX À L'IMPORT (lib/jumeauxALImport.ts, `JUMEAUX_A_L_IMPORT_PREVUS`, baissé : « non jouée » sans `BANC_DRAPEAUX`), sous le
+  // levier `banc-convention` (août contrôlé, et il tient) : août redonné en OFX (relevesOfx.mjs, `RELEVES_D_AOUT_EN_OFX`), rien importé.
+  // `concordant` : quatre jumeaux probables, leur case décochée (« Importer quand même »), un possible aux libellés différents, coché ;
+  // une case recochée, puis le possible décoché, « N lignes entreront » suivant chaque fois. `date-autrement` : le fichier ne porte plus
+  // les opérations du relevé d'août jour pour jour — les trois autres deviennent possibles (`releve_different`), cochés, aucun probable.
+  ...[['concordant', 'concordant'], ['date-autrement', 'dateAutrement']].map(([cas, cle]) => ({
+    dossier: 'd1', onglet: 'banque', nom: `jumeaux/import-${cas}`, drapeau: 'JUMEAUX_A_L_IMPORT_PREVUS',
+    apres: async (page) => {
+      await avecLevier(page, 'banc-convention', '1')
+      try {
+        const carte = CARTE_DE_L_IMPORT(page)
+        const { name, mimeType, texte } = RELEVES_D_AOUT_EN_OFX[cle]
+        await carte.locator('input[type=file]').first().setInputFiles({ name, mimeType, buffer: Buffer.from(texte, 'utf8') })
+        await carte.getByText('Ce que l’import lira').waitFor({ timeout: 10000 })
+        const ligne = (libelle) => carte.locator('li').filter({ hasText: `« ${libelle} »` }).filter({ has: page.getByRole('checkbox') })
+        const etat = async (libelle) => {
+          const li = ligne(libelle)
+          if ((await li.count()) !== 1) throw new Error(`${cas} : le jumeau « ${libelle} » manque à la liste`)
+          const t = ((await li.textContent()) ?? '').replace(/\s+/g, ' ')
+          return { coche: await li.getByRole('checkbox').isChecked(), probable: t.includes('Importer quand même'), texte: t }
+        }
+        // Ce qui entrera, que la phrase sous l'aperçu dit (le bouton, lui, compte les opérations du fichier, doubles compris).
+        const nombreAImporter = async () => Number(((await carte.textContent()) ?? '').replace(/\s+/g, ' ').match(/(\d+) lignes? (?:entrera|entreront)\./)?.[1] ?? NaN)
+        const phrase = ((await carte.textContent()) ?? '').replace(/\s+/g, ' ')
+        if (!/Chacune ne retrouve qu’un mouvement/.test(phrase)) throw new Error(`${cas} : la phrase des jumeaux manque`)
+        const compatibles = ['PRLV URSSAF COTISATIO', 'CB PAPETERIE MODER', 'VERSEMENT ESPECES', 'PRLV ECHEANCE PRET VEH']
+        const autre = await etat('VIREMENT ASSURANCE MALADIE')
+        if (autre.probable || !autre.coche || !autre.texte.includes('— libellés différents')) throw new Error(`${cas} : le possible aux libellés différents : ${autre.texte}`)
+        if (await ligne('FRAIS TENUE DE COMPTE').count()) throw new Error(`${cas} : le double exact passe pour un jumeau`)
+        if (cas === 'concordant') {
+          for (const l of compatibles) {
+            const e = await etat(l)
+            if (!e.probable || e.coche) throw new Error(`concordant : « ${l} » n’est pas un jumeau probable décoché : ${e.texte}`)
+          }
+          if (!/probablement déjà au relevé sous un autre libellé/.test(phrase)) throw new Error('concordant : la phrase des probables manque')
+          const avant = await nombreAImporter()
+          await ligne('CB PAPETERIE MODER').getByRole('checkbox').check()
+          if (!(await etat('CB PAPETERIE MODER')).coche || (await nombreAImporter()) !== avant + 1) throw new Error('concordant : la case recochée ne compte pas')
+          await ligne('VIREMENT ASSURANCE MALADIE').getByRole('checkbox').uncheck()
+          if ((await etat('VIREMENT ASSURANCE MALADIE')).coche || (await nombreAImporter()) !== avant) throw new Error('concordant : le possible décoché ne se retire pas')
+          console.log(`  jumeaux/import-concordant : ${avant} ligne(s) à importer avant tout clic, ${avant + 1} la papeterie recochée, ${avant} le virement décoché`)
+        } else {
+          for (const l of compatibles.filter((x) => x !== 'CB PAPETERIE MODER')) {
+            const e = await etat(l)
+            if (e.probable || !e.coche || !e.texte.includes('— le fichier ne porte pas les mêmes opérations que le relevé contrôlé de ce jour')) {
+              throw new Error(`date-autrement : « ${l} » n’est pas un possible « releve_different » coché : ${e.texte}`)
+            }
+          }
+          if (await ligne('CB PAPETERIE MODER').count()) throw new Error('date-autrement : l’achat du 23 retrouve un jumeau')
+          if (/probablement déjà au relevé/.test(phrase)) throw new Error('date-autrement : un probable reste')
+          console.log(`  jumeaux/import-date-autrement : ${await nombreAImporter()} ligne(s) à importer, aucun probable`)
+        }
+        await carte.getByRole('button', { name: BOUTON_IMPORTER }).scrollIntoViewIfNeeded()
+      } finally {
         await sansLevier(page, 'banc-convention')
       }
     },

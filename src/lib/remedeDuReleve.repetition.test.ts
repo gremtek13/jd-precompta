@@ -177,7 +177,8 @@ describe('la répétition du 19/12/2026 : avril en CSV puis en OFX, réparé par
     d.importer('mars.csv', MARS, '2026-04-02T08:00:00Z',
       controlerSolde([{ date: jour(3, 1), montant: OUVERTURE_DE_MARS }, { date: jour(3, 31), montant: CLOTURE_DE_MARS }], MARS), 'matin')
     const ops = ofxDAvril()
-    const ofx: OfxAControler = { debut: jour(4, 1), fin: jour(4, 30), solde: { date: jour(4, 30), montant: CLOTURE_D_AVRIL }, operations: ops }
+    // La banque a répondu le 03/05 (DTSERVER), le jour de l'import : le solde du 30/04 est celui d'un jour clos (7d388e2e).
+    const ofx: OfxAControler = { debut: jour(4, 1), fin: jour(4, 30), solde: { date: jour(4, 30), montant: CLOTURE_D_AVRIL }, serveur: jour(5, 3), operations: ops }
     // Sans contrôle : l'OFX importé avant que l'enchaînement ne le contrôle (le drapeau d'OFX-COUV-Q1 baissé), sans relevé contrôlé.
     const lu = reponse === 'sans_controle' ? null : controleDeLOfx(ouvertureDeLOfx(ofx, d.controles.map((k) => ({ ...k })), 'avril.ofx'), ofx, null)
     d.importer('avril.ofx', ops, '2026-05-03T08:00:00Z', lu?.controle ?? null, lu?.convention ?? 'matin')
