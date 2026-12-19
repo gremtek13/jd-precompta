@@ -55,12 +55,24 @@ import type { ProfessionLiberale, ProfessionPamc, VoletSocialPamc } from './type
  * refuser l'estimation plutôt que de retomber sur la précédente — un plafond périmé déplace toutes
  * les tranches, et le résultat reste plausible. 2025 : les bornes de l'abattement publiées par la
  * notice (829 € et 61 230 €, soit 1,76 % et 130 % de 47 100 €). 2026 : 48 060 €, repris de
- * service-public.fr (fiche F39739 : 19 % du plafond = 9 131 €, 40 % = 19 224 €).
+ * service-public.fr (fiche F39739 : 19 % du plafond = 9 131 €, 40 % = 19 224 €). 2027 : 48 900 €, arrêté du 18 novembre 2026
+ * portant fixation du plafond de la sécurité sociale pour l'année 2027, JO du 28 novembre 2026 (service-public.gouv.fr,
+ * actualité A15386, lue le 19/12/2026 : « 48 900 € » par an, 4 075 € par mois).
  */
 export const PLAFONDS_SECURITE_SOCIALE: Readonly<Record<number, number>> = {
   2025: 47_100,
   2026: 48_060,
+  2027: 48_900,
 }
+
+/**
+ * Les années dont les TAUX de l'estimation (maladie, indemnités journalières, allocations familiales, CSG-CRDS, CURPS,
+ * formation, prises en charge) sont relevés contre le moteur de l'Urssaf (voletSocialPamcReference.ts). Le plafond d'une
+ * année peut être connu avant ses taux : le PASS 2027 l'est depuis l'arrêté du 18/11/2026, et sert déjà au plafond des
+ * cotisations facultatives (lib/plafondDesFacultatives.ts). Une année hors de cette liste ne s'estime pas — les taux de
+ * l'année d'avant ne s'empruntent pas plus que son plafond, la loi de financement de la sécurité sociale pouvant les changer.
+ */
+export const ANNEES_DES_TAUX_DE_L_URSSAF: readonly number[] = [2025, 2026]
 
 
 export const LIBELLES_PROFESSION: Readonly<Record<ProfessionLiberale, string>> = {
@@ -386,6 +398,13 @@ export function estimerCotisationsUrssaf(e: EntreeEstimation): ResultatEstimatio
   const plafond = PLAFONDS_SECURITE_SOCIALE[e.annee]
   if (plafond === undefined) {
     return { disponible: false, motif: `Le plafond de la sécurité sociale ${e.annee} n'est pas encore saisi dans l'application.` }
+  }
+  if (!ANNEES_DES_TAUX_DE_L_URSSAF.includes(e.annee)) {
+    return {
+      disponible: false,
+      motif: `Les taux des cotisations ${e.annee} ne sont pas encore saisis dans l'application (seul le plafond de la sécurité sociale `
+        + `${e.annee} l'est) : l'estimation n'emprunte pas ceux de ${e.annee - 1}.`,
+    }
   }
   const profession = e.profession
   if (profession === null) {
