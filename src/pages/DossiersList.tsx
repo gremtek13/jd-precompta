@@ -55,8 +55,9 @@ interface DossierRow extends Dossier {
   moisEcoules: number
   cotisationsOk: boolean
   // L'année dont les cotisations se réclament : l'exercice précédent tant qu'il se réclame, sinon l'année en cours
-  // (COTIS-1ERJANV-Q1 (B), `anneeDesCotisationsReclamees`).
-  anneeDesCotisations: number
+  // (COTIS-1ERJANV-Q1 (B), `anneeDesCotisationsReclamees`) — après son premier mois seulement : nulle en janvier, rien n'est
+  // réclamé, et `cotisationsOk` ne lève aucune alerte (JANV-Q5).
+  anneeDesCotisations: number | null
   // L'exercice précédent encore réclamé et ses relevés manquants (VUE-Q2 (A), lib/exercicePrecedentDuTableauDeBord.ts), ou nul.
   relevesPrecedents: RelevesPrecedents | null
 }
@@ -312,7 +313,7 @@ export default function DossiersList() {
     setAnneeChargee(annee)
     const lignes = ouverts.dossiers.map((d) => {
       const anneeDesCotisations = anneeDesCotisationsReclamees(
-        annee, cloturees.get(d.id) ?? [], validees.get(d.id) ?? [], PREMIERE_ANNEE_TENUE_PREVUE ? premiereAnneeTenueDe(d) : null,
+        annee, moisEcoules, cloturees.get(d.id) ?? [], validees.get(d.id) ?? [], PREMIERE_ANNEE_TENUE_PREVUE ? premiereAnneeTenueDe(d) : null,
       )
       const moisCouverts = new Set([...(moisParDossier.get(d.id) ?? [])].filter((m) => m >= 1 && m <= moisEcoules))
       return {
@@ -321,7 +322,7 @@ export default function DossiersList() {
         moisCouverts,
         moisPresents: moisCouverts.size,
         moisEcoules,
-        cotisationsOk: anneesDesCotisations.get(d.id)?.has(anneeDesCotisations) ?? false,
+        cotisationsOk: anneeDesCotisations === null || (anneesDesCotisations.get(d.id)?.has(anneeDesCotisations) ?? false),
         anneeDesCotisations,
         // NEUF3-Q3 (A) : la première année que le cabinet tient pour CE dossier — l'exercice précédent qui lui est antérieur ne se réclame
         // pas, comme à sa Vue d'ensemble. Sous le drapeau (baissé jusqu'à la migration : nulle, la règle d'hier) ; une colonne absente
@@ -383,7 +384,7 @@ export default function DossiersList() {
     { cle: 'releves', libelle: 'Relevés', type: 'montant', valeur: (d) => (lu.releves && d.moisEcoules > 0 ? d.moisPresents : null) },
     {
       cle: 'cotisations', libelle: 'Cotisations', type: 'rang', ordre: ['aucune', 'enregistrees'],
-      valeur: (d) => (!lu.cotisations ? null : d.cotisationsOk ? 'enregistrees' : 'aucune'),
+      valeur: (d) => (!lu.cotisations || d.anneeDesCotisations === null ? null : d.cotisationsOk ? 'enregistrees' : 'aucune'),
     },
   ]
   const lignesAffichees = trierLignes(trie, colonnesTri, tri)
@@ -710,6 +711,8 @@ export default function DossiersList() {
                         <td className="hide-mobile">
                           {!lu.cotisations ? (
                             <span className="badge badge-neutral">non lues</span>
+                          ) : d.anneeDesCotisations === null ? (
+                            <span className="badge badge-neutral">pas encore réclamées</span>
                           ) : d.cotisationsOk ? (
                             <span className="badge badge-ok">enregistrées{d.anneeDesCotisations !== anneeChargee ? ` en ${d.anneeDesCotisations}` : ''}</span>
                           ) : (

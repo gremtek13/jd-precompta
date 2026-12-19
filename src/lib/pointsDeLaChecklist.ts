@@ -112,7 +112,9 @@ import {
 } from './facturesRecuesHorsPlateforme'
 import type { EcrituresLibresDesExports } from './ecrituresLibresDesExports'
 import { detailDesExercicesAClore, exercicesAClore, LIBELLE_EXERCICES_A_CLORE } from './delaiDeCloture'
-import { anneesQuiNeSeReclamentPlus, exercicesAReclamer, moisManquantsDe, pointsUtiles, type ExerciceAReclamer } from './resteAEnvoyer'
+import {
+  anneesQuiNeSeReclamentPlus, exercicesAReclamer, moisManquantsDe, piecesEtAppelsReclames, pointsUtiles, type ExerciceAReclamer,
+} from './resteAEnvoyer'
 import type { LectureDesVentesDuReleve } from './mouvementsDesVentes'
 import { detailDesEncaissementsSansMouvement, ventesDeLaChecklist } from './ventesDeLaChecklist'
 import { lignesNonRapprochees as lignesNonRapprocheesDuReleve } from './mouvementsNonClassesDeLExercice'
@@ -1944,7 +1946,15 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
   // UN JEU DE POINTS PAR EXERCICE RÉCLAMÉ. Au 1er janvier, l'exercice révolu reste réclamé en entier
   // tant que sa clôture n'est pas cochée — c'est le moment précis où le cabinet court après ses
   // pièces, et où cette liste repartait à zéro en annonçant qu'il ne restait rien.
-  const pointsParExercice = exercices.flatMap((ex): (DocumentAttendu & { annee: number })[] => {
+  //
+  // LES APPELS ET LES PIÈCES DE L'EXERCICE QUI COMMENCE NE SE RÉCLAMENT QU'APRÈS SON PREMIER MOIS (JANV-Q5) : la règle même des
+  // écrans du client (JANV-Q4), par la même fonction (`piecesEtAppelsReclames`), jamais recopiée — jusqu'au 31 janvier inclus, jour
+  // de Paris, ni « Appels de cotisation » ni « Factures / pièces » de l'année qui commence ; dès le 1er février comme hier.
+  // La mention des pièces sans date se porte sur le dernier exercice dont les pièces se réclament (en janvier, l'exercice révolu),
+  // et le garde affiché même satisfait : elle n'appartient à aucun exercice, et la taire en janvier ferait relancer le client
+  // pour des documents déjà reçus.
+  const exerciceDeLaMention = [...exercices].reverse().find((ex) => piecesEtAppelsReclames(ex))?.annee ?? null
+  const pointsParExercice = exercices.flatMap((ex): (DocumentAttendu & { annee: number; mention?: true })[] => {
     const manquantsDuReleve = ex.annee === anneeCourante ? manquantsCourants : manquantsDe(ex)
     const manquants = manquantsDuReleve.mois
     // Dès deux comptes, chaque mois dit les comptes qui l'attendent sans mouvement (MCB4).
@@ -1955,22 +1965,25 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     const cotisationsEx = cotisations.filter((c) => anneeDe(c.echeance) === ex.annee)
     const piecesEx = toutesPieces.filter((p) => p.date_piece && anneeDe(p.date_piece) === ex.annee)
     const recus = ex.moisAttendus.length - manquants.length
+    const releves: DocumentAttendu & { annee: number } = {
+      annee: ex.annee,
+      id: `banque-${ex.annee}`,
+      label: `Relevés bancaires ${ex.annee}`,
+      ok: manquants.length === 0,
+      // Aucun mois attendu (janvier, aucun mois encore révolu) : rien à réclamer pour l'instant,
+      // pas un "0/0" qui se lirait comme un compte à rebours étrange.
+      detail: ex.moisAttendus.length === 0
+        ? "Aucun mois encore révolu cette année"
+        : manquants.length > 0
+          ? `Mois manquants : ${manquants.map((m) => `${NOMS_MOIS[m - 1]}${nomme(m)}`).join(', ')}`
+          : `${recus}/${ex.moisAttendus.length} mois reçus`,
+      cible: 'banque',
+      action: 'Importer le relevé manquant',
+    }
+    if (!piecesEtAppelsReclames(ex)) return [releves]
+    const porteLaMention = ex.annee === exerciceDeLaMention && mentionSansDate !== ''
     return [
-      {
-        annee: ex.annee,
-        id: `banque-${ex.annee}`,
-        label: `Relevés bancaires ${ex.annee}`,
-        ok: manquants.length === 0,
-        // Aucun mois attendu (janvier, aucun mois encore révolu) : rien à réclamer pour l'instant,
-        // pas un "0/0" qui se lirait comme un compte à rebours étrange.
-        detail: ex.moisAttendus.length === 0
-          ? "Aucun mois encore révolu cette année"
-          : manquants.length > 0
-            ? `Mois manquants : ${manquants.map((m) => `${NOMS_MOIS[m - 1]}${nomme(m)}`).join(', ')}`
-            : `${recus}/${ex.moisAttendus.length} mois reçus`,
-        cible: 'banque',
-        action: 'Importer le relevé manquant',
-      },
+      releves,
       {
         annee: ex.annee,
         id: `cotisations-${ex.annee}`,
@@ -1990,16 +2003,20 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
         // exercice.
         detail: (piecesEx.length > 0
           ? accorderLeGroupe(piecesEx.length, 'pièce[s] datée[s] de cet exercice')
-          : 'Aucune pièce datée de cet exercice') + (ex.annee === anneeCourante ? mentionSansDate : ''),
+          : 'Aucune pièce datée de cet exercice') + (porteLaMention ? mentionSansDate : ''),
         cible: 'pieces',
         action: 'Voir les pièces',
         ...(piecesEx.length === 0 && piecesPasEncoreAttendues(ex.annee, anneeCourante, moisEcoules) ? { severite: 'attention' as const } : {}),
+        ...(porteLaMention ? { mention: true as const } : {}),
       },
     ]
   })
   // Un point SATISFAIT d'un exercice révolu n'apprend rien : la liste dit ce qu'il reste à envoyer,
-  // pas ce qui a déjà été reçu il y a un an (voir pointsUtiles).
-  const items: DocumentAttendu[] = pointsUtiles(pointsParExercice, anneeCourante)
+  // pas ce qui a déjà été reçu il y a un an (voir pointsUtiles) — sauf celui qui porte la mention des pièces sans date.
+  const utiles = new Set(pointsUtiles(pointsParExercice, anneeCourante))
+  const items: DocumentAttendu[] = pointsParExercice
+    .filter((p) => utiles.has(p) || p.mention)
+    .map(({ mention: _mention, ...p }) => p)
 
   // `!info && !infoInconnue` : « il n'y a rien » et « on n'a pas lu » ne donnent pas le même point.
   // Le second est dit à part (voir le bandeau), parce que le contraire — réclamer des informations

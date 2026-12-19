@@ -37,14 +37,21 @@ describe('relevesPrecedentsManquants', () => {
   })
 })
 
-// COTIS-1ERJANV-Q1 (B), 14/12/2026 : les cotisations de l'exercice précédent tant qu'il se réclame, puis celles de l'année en cours.
+// COTIS-1ERJANV-Q1 (B), 14/12/2026 : les cotisations de l'exercice précédent tant qu'il se réclame, puis celles de l'année en cours —
+// après son premier mois seulement (JANV-Q5) : `moisEcoules` vaut 0 du 1er au 31 janvier (jour de Paris), 1 dès le 1er février.
 describe('l’année dont les cotisations se réclament', () => {
-  it('l’exercice précédent tant qu’il n’est ni clos ni validé ; l’année en cours ensuite', () => {
-    expect(anneeDesCotisationsReclamees(2027, [], [], null)).toBe(2026)
-    expect(anneeDesCotisationsReclamees(2027, [2026], [], null)).toBe(2027)
-    expect(anneeDesCotisationsReclamees(2027, [], [2026], null)).toBe(2027)
+  it('l’exercice précédent tant qu’il n’est ni clos ni validé, dès le 1er janvier', () => {
+    expect(anneeDesCotisationsReclamees(2027, 0, [], [], null)).toBe(2026)
+    expect(anneeDesCotisationsReclamees(2027, 1, [], [], null)).toBe(2026)
+  })
+  it('clos ou validé : rien le 1er et le 31 janvier 2027, l’année en cours dès le 1er février (JANV-Q5)', () => {
+    expect(anneeDesCotisationsReclamees(2027, 0, [2026], [], null)).toBeNull()
+    expect(anneeDesCotisationsReclamees(2027, 0, [], [2026], null)).toBeNull()
+    expect(anneeDesCotisationsReclamees(2027, 1, [2026], [], null)).toBe(2027)
+    expect(anneeDesCotisationsReclamees(2027, 1, [], [2026], null)).toBe(2027)
   })
   it('un exercice antérieur à la première année tenue ne se réclame pas', () => {
-    expect(anneeDesCotisationsReclamees(2027, [], [], 2027)).toBe(2027)
+    expect(anneeDesCotisationsReclamees(2027, 0, [], [], 2027)).toBeNull()
+    expect(anneeDesCotisationsReclamees(2027, 1, [], [], 2027)).toBe(2027)
   })
 })
