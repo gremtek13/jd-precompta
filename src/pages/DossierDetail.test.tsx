@@ -1069,6 +1069,38 @@ describe('Page d’un dossier — les exercices du sélecteur', () => {
       expect(await screen.findByText('Cotisations — exercice réclamé 2027')).toBeTruthy()
     })
 
+    // Relecture adverse du 19/12/2026 : le défaut dépend des clôtures et des exercices validés, relus à chaque changement
+    // d'onglet ; suivi indéfiniment, il faisait passer l'en-tête seul de 2026 à 2027 dès 2026 coché « clos ».
+    it('2026 clos en cours de route : l’exercice ouvert reste 2026, au changement d’onglet comme pour un dossier neuf', async () => {
+      const arbre = () => screen.getByRole('region', { name: 'Dossier ouvert' })
+      await afficher('/dossiers/d1/pieces')
+      await screen.findByRole('tablist', { name: 'Exercice' })
+      expect(choisi()).toBe('2026')
+      // Une année de plus avec la clôture : son apparition prouve que la relecture est revenue.
+      faux.clotures.d1 = [2026]
+      faux.datesPieces.d1 = ['2025-06-01', '2026-03-01', '2027-01-05']
+      await act(async () => { fireEvent.click(within(arbre()).getByRole('link', { name: 'Banque' })) })
+      await waitFor(() => expect(exercices()).toEqual(['Toutes', '2027', '2026', '2025']))
+      expect(choisi()).toBe('2026')
+      cleanup()
+
+      // Le dossier neuf : « toutes » pendant que rien n'est lu, puis 2026 au premier défaut numérique, gardé ensuite.
+      faux.clotures.d1 = []
+      faux.datesPieces.d1 = []
+      await afficher('/dossiers/d1/pieces')
+      await screen.findByText('Liste des justificatifs')
+      expect(screen.queryByRole('tablist', { name: 'Exercice' })).toBeNull()
+      faux.datesPieces.d1 = ['2026-03-01', '2027-01-05']
+      await act(async () => { fireEvent.click(within(arbre()).getByRole('link', { name: 'Banque' })) })
+      await screen.findByRole('tablist', { name: 'Exercice' })
+      expect(choisi()).toBe('2026')
+      faux.clotures.d1 = [2026]
+      faux.datesPieces.d1 = ['2025-06-01', '2026-03-01', '2027-01-05']
+      await act(async () => { fireEvent.click(within(arbre()).getByRole('link', { name: 'Justificatifs' })) })
+      await waitFor(() => expect(exercices()).toEqual(['Toutes', '2027', '2026', '2025']))
+      expect(choisi()).toBe('2026')
+    })
+
     it('la première année tenue 2027 (drapeau levé) : 2027, l’année d’avant ne se propose pas', async () => {
       faux.premiereAnneePrevue = true
       faux.dossiers.d1.premiere_annee_tenue = 2027

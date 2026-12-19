@@ -290,8 +290,27 @@ describe('BalanceCard — en faire les à-nouveaux du dossier', () => {
   })
 
   // LA CARTE RESTÉE OUVERTE LE 31 DÉCEMBRE (relecture du 19/12/2026, lib/jourDeParis.ts) : l'exercice proposé était l'année du
-  // montage, et partait au clic. Tant que le cabinet ne l'a pas choisi, il suit l'année de Paris, relue au retour sur l'onglet.
-  it('l’exercice proposé suit l’année, la carte restée ouverte passé le 31 décembre', async () => {
+  // montage, et partait au clic. Tant que la carte est vierge, il suit l'année de Paris, relue au retour sur l'onglet.
+  it('la carte vierge restée ouverte passé le 31 décembre : le fichier choisi en janvier ouvre l’année nouvelle', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2026-12-31T16:00:00Z'))
+      await monter()
+      vi.setSystemTime(new Date('2027-01-02T09:00:00Z'))
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+      act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+      await deposer(fichier(octetsUtf8(AVANT_CLOTURE)))
+      expect((document.querySelector('#an-exercice') as HTMLSelectElement).value).toBe('2027')
+      await act(async () => { screen.getByRole('button', { name: 'Enregistrer les à-nouveaux' }).click() })
+      expect(faux.appelsRpc[0]).toMatchObject({ nom: 'enregistrer_a_nouveaux', p_date: '2027-01-01' })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  // UN APERÇU PRÉPARÉ LE 31 DÉCEMBRE (relecture adverse du 19/12/2026) : il passait seul à l'exercice suivant au retour en janvier,
+  // et le clic écrivait celui-là, que le cabinet n'avait pas regardé. Dès qu'un fichier est chargé, l'exercice ne bouge plus seul.
+  it('un aperçu préparé le 31 décembre garde son exercice au retour en janvier, et c’est lui qui part', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     try {
       vi.setSystemTime(new Date('2026-12-31T16:00:00Z'))
@@ -301,9 +320,9 @@ describe('BalanceCard — en faire les à-nouveaux du dossier', () => {
       vi.setSystemTime(new Date('2027-01-02T09:00:00Z'))
       Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
       act(() => { document.dispatchEvent(new Event('visibilitychange')) })
-      expect((document.querySelector('#an-exercice') as HTMLSelectElement).value).toBe('2027')
+      expect((document.querySelector('#an-exercice') as HTMLSelectElement).value).toBe('2026')
       await act(async () => { screen.getByRole('button', { name: 'Enregistrer les à-nouveaux' }).click() })
-      expect(faux.appelsRpc[0]).toMatchObject({ nom: 'enregistrer_a_nouveaux', p_date: '2027-01-01' })
+      expect(faux.appelsRpc[0]).toMatchObject({ nom: 'enregistrer_a_nouveaux', p_date: '2026-01-01' })
     } finally {
       vi.useRealTimers()
     }

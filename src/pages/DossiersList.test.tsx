@@ -1056,6 +1056,15 @@ describe('DossiersList — « Premiers pas » d’un cabinet sans dossier', () =
     expect(document.querySelector('[data-premiers-pas]')).toBeNull()
   })
 
+  // Relecture adverse du 19/12/2026 : la liste des clients exclut le dossier du cabinet (LM1) ; un cabinet qui n'avait que le sien
+  // s'entendait dire qu'il n'avait « pas encore de dossier », sous sa carte « Mon cabinet ».
+  it('avec son seul dossier du cabinet : aucune carte', async () => {
+    faux.parTable = { dossiers: [dossier('cab', 'Cabinet Martin')], cabinets: [{ id: 'cabinet-de-test', dossier_du_cabinet: 'cab' }] }
+    await monter()
+    expect(screen.getAllByText('Cabinet Martin').length).toBeGreaterThan(0)
+    expect(document.querySelector('[data-premiers-pas]')).toBeNull()
+  })
+
   it('sur une lecture refusée ou partielle : aucune carte (jamais « aucun dossier » d’une liste qu’on n’a pas lue)', async () => {
     faux.refus = { 'dossiers|*': 'panne' }
     await monter()

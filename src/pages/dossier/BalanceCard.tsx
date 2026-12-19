@@ -4,7 +4,7 @@ import { dateOuverture, preparerANouveaux } from '../../lib/aNouveaux'
 import { parseCsv } from '../../lib/csv'
 import { decoderUtf8OuWindows1252 } from '../../lib/decodageTexte'
 import { hashFichier } from '../../lib/extraction'
-import { anneeDe, formatDate, formatMoney } from '../../lib/format'
+import { anneeDe, aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
 import { useJourDeParis } from '../../lib/jourDeParis'
 import { lireTout } from '../../lib/lectureComplete'
 import { useDerniereLecture } from '../../lib/derniereLecture'
@@ -117,9 +117,10 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
   const commencer = useDerniereLecture()
 
   // L'exercice qu'ouvrent les soldes : d'ordinaire celui qui suit la balance, donc l'année en cours
-  // pour un dossier repris maintenant. Un choix du cabinet, montré avant d'enregistrer. Tant qu'il n'a pas choisi, l'année en
+  // pour un dossier repris maintenant. Un choix du cabinet, montré avant d'enregistrer. Tant que la carte est VIERGE, l'année en
   // cours SUIT le jour de Paris (lib/jourDeParis.ts) : une carte ouverte le 31 décembre proposait encore, en janvier, l'exercice
-  // de l'année finie — et l'écrivait au clic.
+  // de l'année finie — et l'écrivait au clic. Dès qu'un fichier est choisi, l'exercice se fige à l'année du geste (relecture
+  // adverse du 19/12/2026) : un aperçu préparé le 31 décembre ne passe pas seul à l'autre exercice au retour en janvier.
   const jourDeParis = useJourDeParis()
   const [exerciceChoisi, setExercice] = useState<number | null>(null)
   const exercice = exerciceChoisi ?? anneeDe(jourDeParis)
@@ -212,6 +213,8 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
     setNomFichier(fichier?.name ?? null)
     e.target.value = ''
     if (!fichier) return
+    // L'exercice ne suit plus le jour : celui que montre l'aperçu est celui qui part au clic, quel que soit le jour du clic.
+    setExercice((avant) => avant ?? anneeDe(aujourdHuiAParis()))
 
     setEnCours(true)
     try {
