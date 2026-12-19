@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
 import ChampNombre from '../../components/ChampNombre'
 import { formatMoney } from '../../lib/format'
-import { ouvrirApercu } from '../../lib/apercu'
+import { ouvrirApercu, telechargerDuStockage } from '../../lib/apercu'
+import { nomDuFichierDuChemin, seTelechargeAuLieuDOuvrir } from '../../lib/originalATelecharger'
 import { ORIGINAUX_DES_IMPORTS_PREVUS } from '../../lib/bornesStockage'
 import { NATURES, TRANSMISSIONS, TYPES_CLIENT, type TransmiseePar } from '../../lib/lectureDesFacturesReprises'
 import {
@@ -177,7 +178,10 @@ export default function ImportDesFactures({ dossierId, onChange }: Props) {
   }
 
   const voir = async (chemin: string) => {
-    const r = await ouvrirApercu('ventes', chemin, 60, dossierId)
+    // Un original CSV ou texte ne s'affiche pas toujours dans un onglet : il se télécharge (lib/apercu.ts).
+    const r = seTelechargeAuLieuDOuvrir(chemin)
+      ? await telechargerDuStockage('ventes', chemin, 60, dossierId, nomDuFichierDuChemin(chemin))
+      : await ouvrirApercu('ventes', chemin, 60, dossierId)
     if (!r.ok) setAvis({ dossierId, erreur: r.message, fait: null })
   }
 

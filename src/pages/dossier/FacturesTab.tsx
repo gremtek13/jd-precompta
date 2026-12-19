@@ -25,7 +25,8 @@ import FactureFormModal from './FactureFormModal'
 import FactureAvoirModal from './FactureAvoirModal'
 import { estUneFactureReprise } from '../../lib/facturesReprises'
 import { lireLOriginalDUneReprise, PHRASE_SANS_ORIGINAL } from '../../lib/originalDUneFactureReprise'
-import { fermerLOnglet, ouvrirApercuDans, reserverUnOnglet } from '../../lib/apercu'
+import { fermerLOnglet, ouvrirApercuDans, reserverUnOnglet, telechargerDuStockage } from '../../lib/apercu'
+import { nomDuFichierDuChemin, seTelechargeAuLieuDOuvrir } from '../../lib/originalATelecharger'
 import { reprisesAuClientPrevues } from '../../lib/reprisesAuClient'
 import { TITRE_AVOIR_D_UNE_REPRISE } from '../../lib/avoirDUneFactureReprise'
 import MenuDeLigne, { type EntreeDeMenuDeLigne } from '../../components/MenuDeLigne'
@@ -475,7 +476,13 @@ export default function FacturesTab(props: Props) {
       const original = await lireLOriginalDUneReprise(dossierId, f.id)
       if (original.etat === 'absent') setErreur(PHRASE_SANS_ORIGINAL)
       else if (original.etat === 'illisible') setErreur(`L’original de la facture reprise n’a pas été ouvert (${original.motif}).`)
-      else {
+      else if (seTelechargeAuLieuDOuvrir(original.chemin)) {
+        // Un original CSV ou texte ne s'affiche pas toujours dans un onglet : il se télécharge dans celui-ci, l'onglet réservé refermé.
+        fermerLOnglet(onglet)
+        remis = true
+        const r = await telechargerDuStockage('ventes', original.chemin, 60, dossierId, nomDuFichierDuChemin(original.chemin))
+        if (!r.ok) setErreur(r.message)
+      } else {
         remis = true
         const r = await ouvrirApercuDans(onglet, 'ventes', original.chemin, 60, dossierId)
         if (!r.ok) setErreur(r.message)
