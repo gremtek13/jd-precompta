@@ -304,13 +304,14 @@ l'application devrait choisir seule.
   - l'ancien fichier d'une pièce dont le cabinet remplace le fichier reste au stockage, sans ligne qui le désigne : il part avec le
     dossier, dont la suppression retire le préfixe ; rien ne le retire avant, faute de prouver qu'aucune autre ligne ne le désigne (PIECE-Q2 (A)) ;
   - le texte lu d'une pièce ou d'un document reçu par e-mail s'enregistre dans `piece_textes_ocr`, comme aux trois autres chemins du
-    dépôt (PIECE-Q1 (A), `receive-email`, à redéployer) : la même copie dérivée, sans durée légale propre (§8.3) ;
+    dépôt (PIECE-Q1 (A), `receive-email` déployée le 29/11/2026) : la même copie dérivée, sans durée légale propre (§8.3) ;
   - la date, l'auteur (un identifiant de compte) et le nombre de lignes de chaque sauvegarde téléchargée d'un dossier se gardent
     avec lui (`sauvegardes_telechargees`, SAUVQ1-Q1 (A), en production depuis le 29/11/2026), lus par son cabinet seul : aucun
     contenu ; hors de la sauvegarde d'un dossier, ils partent avec lui.
   - deux journaux que les fonctions de lecture et de réception écrivent seules, sous la clé du service, sans policy ni droit d'API
     (EDGE-Q1 et EDGE-Q2 (A), en production depuis le 03/12/2026) : `lectures_directes_d_extract_piece`, un compteur par compte (un
-    identifiant) et par jour de Paris, qui borne les lectures directes d'un compte ; `receptions_reservees`, l'empreinte des
+    identifiant) et par jour de Paris, qui borne à 500 les lectures directes d'un compte (refus 429 `plafond`, 503 sans compteur,
+    avant tout appel à Textract) ; `receptions_reservees`, l'empreinte des
     identifiants d'une pièce jointe reçue par e-mail, son dossier et ses instants, pour qu'un rejeu ne dépose rien deux fois. Ni nom,
     ni expéditeur, ni objet, ni contenu ; lus par personne hors de la fonction ; hors de la sauvegarde d'un dossier ; une
     réservation part avec son dossier.
@@ -380,6 +381,9 @@ Ce qui est **prouvé**, pas seulement affirmé :
   `facture_numerotation`). *(Relu le 28/11/2026 : elles sont dix, sans aucune policy, que seules leurs fonctions
   atteignent — les trois, plus `connexions_bancaires`, `connexions_plateformes`, `devis_numerotation`,
   `contacts_numerotation`, `originaux_liberes`, `lots_teletransmission_importes` et `cles_des_lots_teletransmission` ;
+  relu le 19/12/2026 : quinze, avec `consommations_de_l_assistant` (29/11/2026), `lectures_directes_d_extract_piece`,
+  `receptions_reservees` (03/12/2026), `envois_du_jour` et `pages_du_jour` (14/12/2026), toutes écrites par une Edge Function
+  seule, sous la clé du service ;
   la policy restrictive `deux_facteurs` que certaines migrations posent sous condition n'existe pas en production tant
   que le second temps de la double authentification n'est pas appliqué.)*
 - **Isolation des fichiers entre cabinets**, corrigée après audit : les policies du stockage
@@ -821,7 +825,8 @@ Le seau `pieces`, le dépôt du CLIENT (DEPOT-CLIENT-Q1 (A), décision du cabine
 vient de déposer, le dépôt le retire — mais aucune policy ne lui ouvrait ce retrait, et le fichier restait au stockage, qu'aucun
 écran ne montre, jusqu'à la suppression du dossier. La policy du déposant le lui ouvre, et rien d'autre : son propre fichier
 (`owner_id`, tiré de son jeton par l'API), dans un dossier dont il est membre, sous la forme exacte du chemin de son dépôt
-(`<dossier>/<horodatage>-<nom>`), déposé depuis moins d'un quart d'heure, qu'aucune ligne de pièce ni de document ne désigne
+(`<dossier>/<horodatage>-<nom>` pour un fichier d'avant le 02/12/2026, `<dossier>/<horodatage>-<32 chiffres hexadécimaux>.<extension>`
+depuis : la forme du dépôt d'aujourd'hui, PATIENT-Q2 (A), que la même expression accepte), déposé depuis moins d'un quart d'heure, qu'aucune ligne de pièce ni de document ne désigne
 (`fichier_designe` : donc jamais un fichier figé, ni l'ancien fichier d'une pièce remplacée, PIECE-Q2, déposé plus tôt). Un
 fichier qui peut porter des données personnelles ne reste plus sans raison (minimisation, art. 5, 1, c). L'écran du client ne le
 retire que sur un refus que la base a rendu, et dit le fichier resté quand le retrait échoue (`lib/depot.ts`, « il reste dans ton
@@ -928,13 +933,15 @@ base et le stockage du dossier (la pièce, son texte lu, le libellé du relevé,
 la sauvegarde, le pack et le paquet d'archive (qui les portent pour le cabinet), dans l'e-mail d'une facture (adressé au patient
 lui-même) ; chez AWS (Union européenne), le texte lu d'une pièce de vente, par Textract puis par le modèle de citation
 (`extract-piece`), et par la proposition de catégorie (`proposer-categorie`, sur clic), que la règle de l'assistant (VF9C-Q1)
-ne couvre pas — question PATIENT-Q1 ; dans la CLÉ du fichier au stockage, qui reprend le nom du fichier déposé
+ne couvre pas — question PATIENT-Q1, tranchée (A) : une pièce de vente est refusée à `proposer-categorie` en 422 avant toute dépense,
+et le bouton est absent de sa fiche (déployée le 02/12/2026, v6) ; dans la CLÉ du fichier au stockage, qui reprenait le nom du fichier déposé
 (`<dossier>/<horodatage>-<nom>`), donc dans les journaux de requêtes de Supabase et l'historique du navigateur qui ouvre son
-lien — question PATIENT-Q2 ; dans le tiers et le nom de fichier qu'une pièce « autre » ou mal classée en « achat » rend à
+lien — question PATIENT-Q2, tranchée (A) : la clé d'un NOUVEAU dépôt ne porte plus le nom (`<dossier>/<horodatage>-<32 chiffres hexadécimaux>.<extension>`,
+`src/lib/cleDuFichier.ts`, copiée dans `receive-email`), le nom restant dans la ligne ; les clés d'avant gardent le leur, rien ne les réécrit ; dans le tiers et le nom de fichier qu'une pièce « autre » ou mal classée en « achat » rend à
 l'assistant, et dans le libellé d'une écriture de crédit qui cite une telle pièce — question PATIENT-Q3, tranchée (A) et écrite le
 02/12/2026 : dans un dossier de santé (la règle de la section de l'assurance maladie, des imports illisibles comptant pour la
 santé), une pièce « autre » part sans tiers ni nom de fichier, et l'écriture d'un crédit se nomme par le mouvement, quelle que
-soit la pièce citée (`agent-comptable`, à redéployer) ; reste le tiers d'une pièce « achat » dans `lister_pieces`, un fournisseur
+soit la pièce citée (`agent-comptable` déployée le 02/12/2026, v71) ; reste le tiers d'une pièce « achat » dans `lister_pieces`, un fournisseur
 par sa nature, et un patient seulement si la pièce est mal classée.
 
 **Pour mémoire, si un hébergement HDS devenait un jour nécessaire** (recherché le 24/09/2026) :
