@@ -183,14 +183,22 @@ async function classifierEtExtraire(
     })
     if (!res.ok) {
       if (res.status === 422) {
-        const corps: unknown = await res.json().catch(() => null)
+        const corps = await jsonSousSaBorne(res, BORNE_D_UN_REFUS_DE_LA_LECTURE)
         if (corps !== null && typeof corps === "object" && (corps as { code?: unknown }).code === "bordereau") return { etat: "bordereau" }
       }
       console.error(`[receive-email] extract-piece a répondu ${res.status} : pièce jointe déposée sans lecture`)
+      // Le corps d'un autre refus ne se lit pas : il s'annule (déjà lu sous sa borne, un 422 ne s'annule plus, sans effet).
+      await res.body?.cancel().catch(() => {})
       return { etat: "ratee" }
     }
-    const result = await res.json()
-    return result.error ? { etat: "ratee" } : { etat: "lue", extraction: result }
+    // La lecture rendue, lue sous sa borne (relecture de sécurité du 19/12/2026) comme toute réponse d'un appel sortant : au-delà,
+    // ou hors JSON, une lecture ratée — la pièce jointe se dépose sans lecture, et la relecture groupée du cabinet la reprend.
+    const result = await jsonSousSaBorne(res, BORNE_DE_LA_LECTURE_RENDUE)
+    if (result === null || typeof result !== "object") {
+      console.error("[receive-email] lecture d'extract-piece illisible ou au-delà de sa borne : pièce jointe déposée sans lecture")
+      return { etat: "ratee" }
+    }
+    return (result as { error?: unknown }).error ? { etat: "ratee" } : { etat: "lue", extraction: result as ExtractionPiece }
   } catch (err) {
     if (abandon.signal.aborted) {
       console.error(`[receive-email] lecture abandonnée après ${Math.round(delaiMs / 1000)} s (budget de la réception) : pièce jointe déposée sans lecture`)
@@ -1690,11 +1698,27 @@ const OCTETS_DECOMPRESSES_MAX = 48 * 1024 * 1024
 //     la ligne, garder le texte, achever les réservations et répondre —, et ne part pas s'il reste moins de `LECTURE_MINIMALE_MS` :
 //     la pièce jointe se dépose alors sans lecture, comme au-delà du plafond (RECEP-Q1).
 // Une pièce jointe engagée au dernier instant tient sous le mur : 80 s, plus 20 s de téléchargement, 1 s de lecture des PDF et
-// 15 s de lecture minimale, laissent encore 9 s à la demande faite à Resend avant l'échéance des lectures (125 s), puis 25 s.
-// `receiveEmailBudget.test.ts` refait cette somme sur les constantes servies.
+// 15 s de lecture minimale, et la demande faite à Resend sous son délai de 4 s, laissent encore 5 s avant l'échéance des lectures
+// (125 s), puis 25 s. `receiveEmailBudget.test.ts` refait cette somme sur les constantes servies.
+//
+// LA DEMANDE FAITE À RESEND (relecture de sécurité du 19/12/2026) : elle n'avait aucun délai — « la marge la couvre », disait-on,
+// mais une API qui ne répond pas tenait la réception jusqu'au mur. Elle part sous `DELAI_DE_LA_DEMANDE_A_RESEND_MS` : le SDK
+// (`npm:resend@6`, 6.50 lu le 19/12/2026 : `attachments.get(options, requestOptions)` passe `signal` à son `fetch`) rend alors une
+// erreur, et la pièce jointe se consigne en dépôt échoué, sa réservation laissée au rejeu. La demande ne rend que les métadonnées
+// d'une pièce jointe (son adresse de téléchargement) ; 4 s en couvrent des dizaines de fois la durée ordinaire.
 const MUR_DE_LA_PLATEFORME_MS = 150_000
 const ENGAGEMENT_MAX_MS = 80_000
+const DELAI_DE_LA_DEMANDE_A_RESEND_MS = 4_000
 const DELAI_DU_TELECHARGEMENT_MS = 20_000
+// LES BORNES DE LECTURE DES RÉPONSES (relecture de sécurité du 19/12/2026 ; `reponseSousSaBorne`). Le corps d'une pièce jointe
+// téléchargée : celle d'une pièce du seau (`TAILLE_MAX_PIECE`, 20 Mio) — au-delà, elle s'écarte sous la raison `taille`, sans
+// être lue en entier. La lecture rendue par extract-piece (des champs et le texte lu) : extract-piece ne lit que 10 Mio
+// (`TAILLE_MAX_LECTURE`), un PDF d'au plus 3 000 pages (`PAGES_AU_PIRE_D_UN_PDF`) ; 3 000 pages de texte dense, quelque 5 000
+// caractères chacune, une partie accentuée (deux octets en UTF-8) et échappée en JSON, tiennent sous 32 Mio — une borne qui ne
+// coupe aucune lecture réelle et garde la mémoire de la fonction (256 Mo, la pièce jointe déjà dedans). Son refus (le code d'un
+// bordereau, `{ error, code }`) : quelques dizaines d'octets, 64 Kio.
+const BORNE_DE_LA_LECTURE_RENDUE = 32 * 1024 * 1024
+const BORNE_D_UN_REFUS_DE_LA_LECTURE = 64 * 1024
 const MARGE_APRES_LA_LECTURE_MS = 25_000
 const LECTURE_MINIMALE_MS = 15_000
 
@@ -1891,6 +1915,58 @@ async function formeDUnBordereauDansLePdf(
   )
   if (lu.etat === "illisible") return { forme: "illisible", raison: lu.raison }
   return { forme: lu.arrete ? "bordereau" : "absente" }
+}
+
+// LA RÉPONSE D'UN APPEL SORTANT LUE SOUS SA BORNE (relecture de sécurité du 19/12/2026). La règle du dépôt (lot 4) : chaque appel
+// sortant sous un délai ET une borne de lecture. Le téléchargement d'une pièce jointe lisait son corps EN ENTIER
+// (le tampon entier de la réponse, sous son délai seulement) avant que son poids ne se compare à `TAILLE_MAX_PIECE` : un expéditeur qui
+// joint un fichier de plusieurs centaines de mégaoctets faisait tout tenir en mémoire (256 Mo pour la fonction) avant l'écart.
+// La forme est celle de `corpsDuWebhookSousSaBorne` (et de `corpsSousSaBorne` d'extract-piece) : un `Content-Length` qui
+// annonce plus que la borne refuse sans rien lire (RFC 9110, § 8.6), le flux annulé ; sinon le flux se lit morceau par
+// morceau et s'annule dès que la somme dépasse la borne — un en-tête absent ou qui ment ne garde jamais plus que la borne et
+// un morceau. Au-delà, ce qui est su du poids : celui qu'annonce l'en-tête (un entier exact), sinon rien (`null`) — au moins
+// la borne et un octet, jamais deviné. Ne lève que si le flux lève (le délai de l'appelant l'abandonne, le réseau le coupe).
+type ReponseBornee = { octets: Uint8Array<ArrayBuffer> } | { auDela: number | null }
+
+async function reponseSousSaBorne(res: Response, borne: number): Promise<ReponseBornee> {
+  const annonce = res.headers.get("Content-Length")?.trim() ?? ""
+  if (/^\d+$/.test(annonce) && Number(annonce) > borne) {
+    await res.body?.cancel().catch(() => {})
+    return { auDela: Number.isSafeInteger(Number(annonce)) ? Number(annonce) : null }
+  }
+  if (res.body === null) return { octets: new Uint8Array(0) }
+  const lecteur = res.body.getReader()
+  const morceaux: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await lecteur.read()
+    if (done) break
+    total += value.byteLength
+    if (total > borne) {
+      // Le reste ne se lit pas : le flux s'annule, et ce qui en est déjà lu se jette.
+      await lecteur.cancel().catch(() => {})
+      return { auDela: null }
+    }
+    morceaux.push(value)
+  }
+  const octets = new Uint8Array(total)
+  let position = 0
+  for (const morceau of morceaux) {
+    octets.set(morceau, position)
+    position += morceau.byteLength
+  }
+  return { octets }
+}
+
+/** Le JSON d'une réponse lu sous sa borne : `undefined` au-delà, ou s'il n'est pas du JSON. Ne lève que si le flux lève. */
+async function jsonSousSaBorne(res: Response, borne: number): Promise<unknown> {
+  const lu = await reponseSousSaBorne(res, borne)
+  if ("auDela" in lu) return undefined
+  try {
+    return JSON.parse(new TextDecoder().decode(lu.octets))
+  } catch {
+    return undefined
+  }
 }
 
 // LE CORPS DU WEBHOOK LU SOUS SA BORNE (relecture adverse des seize Edge Functions, 02/12/2026). La seule porte de la
@@ -2102,10 +2178,9 @@ Deno.serve(async (req: Request) => {
     // rendue, son téléchargement a échoué, une exception est venue avant —, et dit tel quel au cabinet, jamais deviné.
     let octets: number | null = null
     try {
-      const { data: detail, error: attachError } = await resend.emails.receiving.attachments.get({
-        emailId: email_id,
-        id: fichier.id,
-      })
+      // La demande des métadonnées, sous son délai (voir `DELAI_DE_LA_DEMANDE_A_RESEND_MS`).
+      const { data: detail, error: attachError } = await sousDelai<{ data: { download_url: string } | null; error: unknown }>(DELAI_DE_LA_DEMANDE_A_RESEND_MS, (signal) =>
+        resend.emails.receiving.attachments.get({ emailId: email_id, id: fichier.id }, { signal }))
       if (attachError || !detail) {
         console.error(`Récupération pièce jointe échouée: ${fichier.id} (${genreDeLErreur(attachError)})`)
         await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", null)
@@ -2113,14 +2188,31 @@ Deno.serve(async (req: Request) => {
       }
 
       // Le téléchargement, corps compris, sous son délai (le budget) : abandonné, il lève, et la pièce jointe se consigne en
-      // dépôt échoué, comme un téléchargement que le réseau coupe.
+      // dépôt échoué, comme un téléchargement que le réseau coupe. Le corps se lit SOUS LA BORNE D'UNE PIÈCE
+      // (`reponseSousSaBorne`, relecture de sécurité du 19/12/2026), jamais en entier avant elle.
       const telecharge = await sousDelai(DELAI_DU_TELECHARGEMENT_MS, async (signal) => {
         const res = await fetch(detail.download_url, { signal })
-        return res.ok ? { octets: new Uint8Array(await res.arrayBuffer()) } : { statut: res.status }
+        if (!res.ok) {
+          await res.body?.cancel().catch(() => {})
+          return { statut: res.status }
+        }
+        return await reponseSousSaBorne(res, TAILLE_MAX_PIECE)
       })
       if ("statut" in telecharge) {
         console.error("Téléchargement pièce jointe échoué:", fichier.id, telecharge.statut)
         await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", null)
+        continue
+      }
+      // LA BORNE DU SEAU DES PIÈCES (ligne 22.6), jugée pendant la lecture : au-delà, la pièce jointe s'écarte avant tout envoi,
+      // journalisée sans son nom, et se consigne pour le cabinet (ligne 22.7) sous la raison `taille` — au poids qu'annonçait
+      // l'en-tête, sinon à la borne et un octet, le « au moins » que l'écran dit sans chiffre (`phraseDeLaRaison`). Avant le
+      // format : une pièce jointe trop lourde ne se lit pas assez pour qu'il se juge.
+      if ("auDela" in telecharge) {
+        octets = telecharge.auDela ?? TAILLE_MAX_PIECE + 1
+        console.warn(telecharge.auDela === null
+          ? `Pièce jointe écartée, plus de ${TAILLE_MAX_PIECE} octets (lecture arrêtée à la borne) : ${fichier.id}`
+          : `Pièce jointe écartée, ${octets} octets annoncés au-delà de la borne de ${TAILLE_MAX_PIECE} : ${fichier.id}`)
+        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "taille", octets)
         continue
       }
       const bytes = telecharge.octets
@@ -2138,17 +2230,12 @@ Deno.serve(async (req: Request) => {
       // LES BORNES DU SEAU DES PIÈCES (ligne 22.6), celles que l'application applique à tout dépôt : le type se décide
       // sur le nom et les premiers octets — jamais sur celui que DÉCLARE l'expéditeur, qui partait tel quel au stockage
       // —, et une pièce jointe hors des bornes est écartée avant tout envoi, journalisée sans son nom, et consignée pour
-      // le cabinet (ligne 22.7).
+      // le cabinet (ligne 22.7). Le poids s'est jugé au téléchargement (plus haut) : `bytes` tient sous la borne.
       const nomFichier = fichier.filename || `piece-${fichier.id}`
       const type = typeDeLaPieceJointe(nomFichier, bytes.subarray(0, 16))
       if (type === null) {
         console.warn(`Pièce jointe écartée, format non pris en charge (PDF, JPEG, PNG ou CSV) : ${fichier.id}`)
         await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "format", bytes.byteLength)
-        continue
-      }
-      if (bytes.byteLength > TAILLE_MAX_PIECE) {
-        console.warn(`Pièce jointe écartée, ${bytes.byteLength} octets au-delà de la borne de ${TAILLE_MAX_PIECE} : ${fichier.id}`)
-        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "taille", bytes.byteLength)
         continue
       }
       // UN BORDEREAU DE TÉLÉTRANSMISSION (BOR6) : jugé sur un PDF, après les bornes et AVANT le doublon, le stockage et Textract.

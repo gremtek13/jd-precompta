@@ -56,8 +56,11 @@ describe('pourquoi, quand, combien — sans nom', () => {
     expect(phraseDeLaRaison({ raison: 'taille', octets: 27_000_000 })).toBe('au-delà des 20\u00a0Mo qu’une pièce peut peser (25,7\u00a0Mo)')
     // 20 Mio et un octet se liraient « 20 Mo » : tout se dit alors à l'octet (espace fine insécable entre les milliers).
     // Le poids et son unité se tiennent par une espace insécable (bornesStockage.ts : une coupure n'y passe pas).
-    expect(phraseDeLaRaison({ raison: 'taille', octets: TAILLE_MAX_PIECE + 1 }))
-      .toBe('au-delà des 20\u202f971\u202f520\u00a0octets qu’une pièce peut peser (20\u202f971\u202f521\u00a0octets)')
+    expect(phraseDeLaRaison({ raison: 'taille', octets: TAILLE_MAX_PIECE + 2 }))
+      .toBe('au-delà des 20\u202f971\u202f520\u00a0octets qu’une pièce peut peser (20\u202f971\u202f522\u00a0octets)')
+    // La borne et un octet : le « au moins » de la réception, qui arrête sa lecture à la borne sans connaître le poids
+    // (relecture de sécurité du 19/12/2026) — dit sans chiffre, jamais un poids inventé.
+    expect(phraseDeLaRaison({ raison: 'taille', octets: TAILLE_MAX_PIECE + 1 })).toBe('au-delà des 20\u00a0Mo qu’une pièce peut peser')
     expect(poids(TAILLE_MAX_PIECE)).toBe('20\u00a0Mo')
   })
 
@@ -274,13 +277,19 @@ describe('la table, la fonction qui l’écrit et l’écran disent la même cho
     // Depuis EDGE-Q2 (02/12/2026), une perte de plus en tête, au poids inconnu : la réservation de la pièce jointe qui ne
     // répond pas, sous la constante `RECEPTIONS_RESERVEES_EN_BASE`.
     expect(appels.map((m) => `${m[1]}:${m[2]}`)).toEqual([
-      'depot:null', 'depot:null', 'depot:null', 'vide:0', 'format:bytes.byteLength', 'taille:bytes.byteLength', 'bordereau:bytes.byteLength',
+      'depot:null', 'depot:null', 'depot:null', 'taille:octets', 'vide:0', 'format:bytes.byteLength', 'bordereau:bytes.byteLength',
       'depot:octets', 'bordereau:bytes.byteLength', 'depot:octets', 'depot:octets', 'depot:octets',
     ])
     const lu = RECEIVE_EMAIL.indexOf('      octets = bytes.byteLength\n')
     expect(lu).toBeGreaterThan(0)
+    // La taille (relecture de sécurité du 19/12/2026) se juge PENDANT le téléchargement, jamais lu en entier au-delà de la
+    // borne : au poids qu'annonce l'en-tête, sinon à la borne et un octet — posé juste avant sa trace, jamais inconnu.
+    const auDela = RECEIVE_EMAIL.indexOf('        octets = telecharge.auDela ?? TAILLE_MAX_PIECE + 1\n')
+    expect(auDela).toBeGreaterThan(0)
     for (const m of appels) {
-      if (m[2] === 'null') expect(m.index).toBeLessThan(lu)
+      if (m[1] === 'taille') expect(m.index).toBeGreaterThan(auDela)
+      if (m[1] === 'taille') expect(m.index).toBeLessThan(lu)
+      else if (m[2] === 'null') expect(m.index).toBeLessThan(auDela)
       else expect(m.index).toBeGreaterThan(lu)
     }
     expect(RECEIVE_EMAIL).toContain('    let octets: number | null = null\n    try {\n')
