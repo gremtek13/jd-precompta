@@ -161,6 +161,11 @@ export interface RefusDuDepot {
   // par e-mail l'écarte (ligne 22.91) — une pièce sans contenu ne justifie rien.
   // `illisible` : un fichier que le navigateur n'a pas pu lire (même relecture).
   raison: 'format' | 'taille' | 'bordereau' | 'vide' | 'illisible'
+  /**
+   * Une photo HEIC d'iPhone (un refus de FORMAT) : l'espace client y ajoute son remède à lui, le bouton « Prendre une photo »
+   * (lib/retourDuDepot.ts) ; le message, lui, ne s'adresse à personne, le cabinet le lisant aussi.
+   */
+  photoHeic?: true
   /** La phrase, sans majuscule ni point final : l'écran la place après le nom du fichier, ou après un deux-points. */
   message: string
   /** Ce que pèse le fichier, en octets. */
@@ -291,6 +296,13 @@ export async function preparerPiece(fichier: File): Promise<IssueDuDepot> {
   if (type === null) {
     return { refus: estUnePhotoHeic(fichier.name, debut) ? refusDUnePhotoHeic(fichier.size) : refusDeFormat(genreDuSeau('pieces'), fichier.size) }
   }
+  // UNE PHOTO HEIC SOUS UN NOM D'IMAGE (relecture adverse du dépôt depuis un iPhone, 19/12/2026) : le type se décide d'abord à
+  // l'extension (`typeDUnePiece`, copié dans receive-email, qu'on ne touche pas), et un fichier « IMG_0042.jpg » dont les octets
+  // sont ceux d'un HEIC partait sous `image/jpeg`. Safari d'un Mac peut transcoder une photo en HEIC sans changer de lui-même ce
+  // qu'il annonce (https://bugs.webkit.org/show_bug.cgi?id=303803), une application de partage peut renommer : le navigateur du
+  // déposant la décode, Textract (JPEG, PNG, PDF, TIFF : https://docs.aws.amazon.com/textract/latest/dg/limits-document.html)
+  // et le poste du cabinet non. Ses octets font foi : le refus et le remède de la photo HEIC, avant tout envoi.
+  if ((type === 'image/jpeg' || type === 'image/png') && marqueHeic(debut)) return { refus: refusDUnePhotoHeic(fichier.size) }
   // Zéro octet : un téléchargement raté, une photo que le téléphone n'a pas fini d'écrire. Déposé, il devenait une pièce
   // « reçue » qu'aucun fichier ne justifie ; la réception par e-mail l'écarte déjà (`vide`, ligne 22.91). Refusé avant tout
   // envoi, après le format (qui se juge le premier, comme avant la taille), avec la consigne de la réception : vérifier le
@@ -319,6 +331,11 @@ const MARQUES_HEIC = new Set(['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'h
 function estUnePhotoHeic(nom: string, debut: Uint8Array): boolean {
   const point = nom.lastIndexOf('.')
   if (point >= 0 && EXTENSIONS_HEIC.has(nom.slice(point + 1).toLowerCase())) return true
+  return marqueHeic(debut)
+}
+
+/** Les premiers octets d'un HEIC : la boîte « ftyp » d'une marque HEVC. */
+function marqueHeic(debut: Uint8Array): boolean {
   if (debut.length < 12) return false
   const texte = String.fromCharCode(...debut.subarray(4, 12))
   return texte.startsWith('ftyp') && MARQUES_HEIC.has(texte.slice(4))
@@ -326,7 +343,7 @@ function estUnePhotoHeic(nom: string, debut: Uint8Array): boolean {
 
 function refusDUnePhotoHeic(taille: number): RefusDuDepot {
   return {
-    raison: 'format', taille,
+    raison: 'format', taille, photoHeic: true,
     message: 'format HEIC (une photo d’iPhone) non pris en charge : la photo est à enregistrer en JPEG avant d’être déposée '
       + '(sur l’iPhone, Réglages › Appareil photo › Formats › « Le plus compatible »)',
   }

@@ -18,6 +18,7 @@ import { refusRenduParLaBase, retirerEtVerifier, retirerLEnvoiSansReponse } from
 import { MESSAGE_D_UN_FICHIER_ILLISIBLE, preparerPiece } from './bornesStockage'
 import { REFUS_D_UN_BORDEREAU_AU_CLIENT, REFUS_D_UN_BORDEREAU_LU_AU_CLIENT, type SorteDuRefusDUnBordereau } from './refusDesBordereaux'
 import { lireAuDepot } from './lectureAuDepot'
+import { REMEDE_D_UNE_PHOTO_HEIC_AU_CLIENT } from './retourDuDepot'
 import { confianceDeLExtraction } from './dateDeduite'
 import { auteurDuDepot, CASE_DOSSIER_PREVUE, REFUS_VERIFICATION_DU_COMPTE_ECHOUEE, demandeDuDoublonAuDepot, doublonDuRendu } from './caseDossier'
 
@@ -56,7 +57,9 @@ export type ResultatDepot =
   // ligne a peut-être été écrite : le fichier n'est pas retiré), `envoi_sans_reponse` quand l'envoi au stockage est resté sans
   // réponse (le fichier a pu arriver, aucune pièce n'est tentée). Le message le dit (`FICHIER_RESTE_AU_DEPOT`,
   // `ENREGISTREMENT_INCERTAIN_AU_DEPOT`, `ENVOI_SANS_REPONSE_AU_DEPOT`).
-  | { statut: 'erreur'; message: string; bordereau?: SorteDuRefusDUnBordereau; fichierLaisse?: FichierLaisse }
+  // `coupure` : la connexion s'est coupée pendant ce dépôt (le message le dit) ; l'écran d'un lot en tire l'avis qui dit combien
+  // sont arrivés et que le lot se redépose sans doublon (`avisDeLaCoupure`, lib/retourDuDepot.ts).
+  | { statut: 'erreur'; message: string; bordereau?: SorteDuRefusDUnBordereau; fichierLaisse?: FichierLaisse; coupure?: true }
 
 // Dépose un seul fichier pour un dossier client : hash anti-doublon, upload storage, extraction
 // automatique (sauf CSV, classé direct en relevé bancaire), puis insertion en pieces ou
@@ -104,7 +107,8 @@ export async function deposerFichier(dossierId: string, file: File, hashsEnVol: 
   if ('refus' in pret) {
     return pret.refus.raison === 'bordereau'
       ? { statut: 'erreur', message: REFUS_D_UN_BORDEREAU_AU_CLIENT, bordereau: 'forme' }
-      : { statut: 'erreur', message: pret.refus.message }
+      // Une photo HEIC : le refus de format, puis le remède que l'espace client offre seul, son bouton « Prendre une photo ».
+      : { statut: 'erreur', message: pret.refus.photoHeic ? `${pret.refus.message}, ${REMEDE_D_UNE_PHOTO_HEIC_AU_CLIENT}` : pret.refus.message }
   }
   // L'empreinte relit le fichier entier : sa lecture peut lever comme celle des premiers octets (un fichier changé depuis son
   // choix, `NotReadableError`), et le dépôt rend alors son erreur au lieu de rejeter (relecture du 02/12/2026).
@@ -172,7 +176,7 @@ export async function deposerFichier(dossierId: string, file: File, hashsEnVol: 
       // DEPOT-PERDU (A), 14/12/2026 : le stockage se relit par le retrait vérifié ; le fichier arrivé est retiré, et c'est dit.
       if (estUneCoupureDuReseau(uploadError)) {
         if (await retirerLEnvoiSansReponse('pieces', path, 'depot', dossierId)) {
-          return { statut: 'erreur', message: `${CONNEXION_COUPEE} ; ${ENVOI_SANS_REPONSE_RETIRE_AU_DEPOT}` }
+          return { statut: 'erreur', message: `${CONNEXION_COUPEE} ; ${ENVOI_SANS_REPONSE_RETIRE_AU_DEPOT}`, coupure: true }
         }
         issue.fichierLaisse = 'envoi_sans_reponse'
         console.error(`[depot] l'envoi de ${path} est resté sans réponse : le fichier a peut-être été reçu, sans pièce qui le désigne`)
@@ -261,16 +265,17 @@ export async function deposerFichier(dossierId: string, file: File, hashsEnVol: 
     // insertion partie sans réponse reste dite, elle, par `ENREGISTREMENT_INCERTAIN_AU_DEPOT`.
     const coupure = estUneCoupureDuReseau(err)
     const message = coupure ? CONNEXION_COUPEE : messageErreur(err, "l'envoi a échoué")
+    const siCoupure = coupure ? { coupure: true as const } : {}
     if (issue.fichierLaisse === 'reste') {
-      return { statut: 'erreur', message: `${message} ; ${FICHIER_RESTE_AU_DEPOT}`, fichierLaisse: 'reste' }
+      return { statut: 'erreur', message: `${message} ; ${FICHIER_RESTE_AU_DEPOT}`, fichierLaisse: 'reste', ...siCoupure }
     }
     if (issue.fichierLaisse === 'incertain') {
-      return { statut: 'erreur', message: `${message} ; ${ENREGISTREMENT_INCERTAIN_AU_DEPOT}`, fichierLaisse: 'incertain' }
+      return { statut: 'erreur', message: `${message} ; ${ENREGISTREMENT_INCERTAIN_AU_DEPOT}`, fichierLaisse: 'incertain', ...siCoupure }
     }
     if (issue.fichierLaisse === 'envoi_sans_reponse') {
-      return { statut: 'erreur', message: `${message} ; ${ENVOI_SANS_REPONSE_AU_DEPOT}`, fichierLaisse: 'envoi_sans_reponse' }
+      return { statut: 'erreur', message: `${message} ; ${ENVOI_SANS_REPONSE_AU_DEPOT}`, fichierLaisse: 'envoi_sans_reponse', ...siCoupure }
     }
-    return { statut: 'erreur', message: coupure ? DEPOT_SANS_CONNEXION : message }
+    return { statut: 'erreur', message: coupure ? DEPOT_SANS_CONNEXION : message, ...siCoupure }
   } finally {
     // Réussi, doublon de la base ou raté : l'empreinte n'est plus en vol. La ligne écrite, s'il y en a une, l'est avant
     // d'arriver ici — le même fichier redéposé ensuite se heurte à la base.

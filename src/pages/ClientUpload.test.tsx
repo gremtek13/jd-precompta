@@ -546,8 +546,9 @@ describe('ClientUpload — les bornes du seau', () => {
     // leurs refus arrivent dans l'ordre de leurs réponses.
     const erreur = await waitFor(() => {
       const texte = container.querySelector('.error-text')?.textContent ?? ''
-      // Une photo d'iPhone : le refus dit le remède (relecture adverse du 12/12/2026).
-      expect(texte).toContain(typo('IMG_0042.HEIC : format HEIC (une photo d’iPhone) non pris en charge : la photo est à enregistrer en JPEG avant d’être déposée (sur l’iPhone, Réglages › Appareil photo › Formats › « Le plus compatible »).'))
+      // Une photo d'iPhone : le refus dit le remède (relecture adverse du 12/12/2026), et celui de l'espace client, son bouton
+      // « Prendre une photo » (relecture adverse du dépôt depuis un iPhone, 19/12/2026).
+      expect(texte).toContain(typo('IMG_0042.HEIC : format HEIC (une photo d’iPhone) non pris en charge : la photo est à enregistrer en JPEG avant d’être déposée (sur l’iPhone, Réglages › Appareil photo › Formats › « Le plus compatible »), ou la photo se prend par le bouton « Prendre une photo », qui l’envoie en JPEG.'))
       return texte
     })
     expect(erreur).toContain(typo('scan-complet.pdf : il pèse 25 Mo, au-delà des 20 Mo qu’une pièce peut peser.'))
