@@ -9,7 +9,7 @@ const faux = vi.hoisted(() => ({
   /** Retenue, la signature ne revient qu'à `liberer()`. */
   retenir: false,
   liberer: null as null | (() => void),
-  appels: [] as { seau: string; chemin: string; secondes: number }[],
+  appels: [] as { seau: string; chemin: string; secondes: number; options?: { download?: string } }[],
   journal: [] as string[],
 }))
 
@@ -17,8 +17,8 @@ vi.mock('./supabase', () => ({
   supabase: {
     storage: {
       from: (seau: string) => ({
-        createSignedUrl: (chemin: string, secondes: number) => {
-          faux.appels.push({ seau, chemin, secondes })
+        createSignedUrl: (chemin: string, secondes: number, options?: { download?: string }) => {
+          faux.appels.push({ seau, chemin, secondes, ...(options ? { options } : {}) })
           faux.journal.push('signer')
           if (faux.leve) return Promise.reject(new Error('Failed to fetch'))
           const reponse = faux.erreur || !faux.url
@@ -32,7 +32,7 @@ vi.mock('./supabase', () => ({
   },
 }))
 
-const { ouvrirApercu, ouvrirApercuDans, reserverUnOnglet, fermerLOnglet, OUVERTURE_BLOQUEE_AU_CABINET } = await import('./apercu')
+const { ouvrirApercu, telechargerDuStockage, ouvrirApercuDans, reserverUnOnglet, fermerLOnglet, OUVERTURE_BLOQUEE_AU_CABINET } = await import('./apercu')
 
 // Ce que `window.open` a reçu, ce qu'il a rendu, et ce qu'est devenu l'onglet. Le RETOUR est tout l'enjeu : c'est le seul
 // signal qu'un navigateur donne quand il refuse une fenêtre surgissante.
@@ -342,5 +342,52 @@ describe('aucune ouverture de fenêtre hors du point unique', () => {
   it('laisse passer l’appel au point unique, et le défaut CITÉ dans un commentaire', () => {
     expect(ouverturesDirectes([{ chemin: 'sain.ts', texte: SOURCE_SAINE }])).toEqual([])
     expect(ouverturesDirectes([{ chemin: 'commente.ts', texte: SOURCE_COMMENTEE }])).toEqual([])
+  })
+})
+
+describe('telechargerDuStockage : un fichier qui se télécharge, sans onglet', () => {
+  // Un faux document : le lien créé, son adresse, son nom, et le fait qu'il est cliqué entre son entrée et sa sortie.
+  const liens: { href: string; download: string; clics: number; dansLeDocument: boolean }[] = []
+  beforeEach(() => {
+    liens.length = 0
+    vi.stubGlobal('document', {
+      createElement: () => {
+        const lien = { href: '', download: '', clics: 0, dansLeDocument: false, click() { lien.clics += lien.dansLeDocument ? 1 : 0 } }
+        liens.push(lien)
+        return lien
+      },
+      body: {
+        appendChild: (l: { dansLeDocument: boolean }) => { l.dansLeDocument = true },
+        removeChild: (l: { dansLeDocument: boolean }) => { l.dansLeDocument = false },
+      },
+    })
+  })
+
+  it('signe avec le nom demandé, puis clique un lien vers l’adresse signée : aucun window.open', async () => {
+    const r = await telechargerDuStockage('packs', 'd1/p/pack.zip', 60, 'd1', 'pack.zip')
+    expect(r).toEqual({ ok: true })
+    expect(faux.appels).toEqual([{ seau: 'packs', chemin: 'd1/p/pack.zip', secondes: 60, options: { download: 'pack.zip' } }])
+    expect(liens).toHaveLength(1)
+    expect(liens[0]).toMatchObject({ href: 'https://exemple/fichier.pdf', download: 'pack.zip', clics: 1, dansLeDocument: false })
+    expect(ouvert.appels).toEqual([])
+  })
+
+  it('refuse un chemin hors du dossier sans toucher au stockage ni au document', async () => {
+    for (const chemin of ['d2/pack.zip', 'd1/../d2/pack.zip', 'd1']) {
+      const r = await telechargerDuStockage('packs', chemin, 60, 'd1', 'pack.zip')
+      expect(r.ok).toBe(false)
+      if (!r.ok) { expect(r.cause).toBe('chemin'); expect(r.message).not.toContain('pack.zip') }
+    }
+    expect(faux.appels).toEqual([])
+    expect(liens).toEqual([])
+  })
+
+  it('rend la raison quand le stockage refuse de signer, sans créer de lien', async () => {
+    faux.erreur = { message: 'Object not found' }
+    const r = await telechargerDuStockage('packs', 'd1/p/pack.zip', 60, 'd1', 'pack.zip')
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.cause).toBe('lien')
+    expect(liens).toEqual([])
+    expect(ouvert.appels).toEqual([])
   })
 })

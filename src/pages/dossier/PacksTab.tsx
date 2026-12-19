@@ -6,7 +6,7 @@ import { lireTout } from '../../lib/lectureComplete'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import type { Pack, Piece } from '../../lib/types'
 import { finDePhrase, messageErreur } from '../../lib/messageErreur'
-import { ouvrirApercu } from '../../lib/apercu'
+import { telechargerDuStockage } from '../../lib/apercu'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { accorderLeGroupe, forme } from '../../lib/pluriel'
 import { refusRenduParLaBase, retirerEtVerifier } from '../../lib/stockage'
@@ -209,7 +209,8 @@ export default function PacksTab({ dossierId, dossierNom }: { dossierId: string;
   // visiblement RIEN, sur le livrable qu'on envoie au comptable. Même défaut que l'export
   // d'InformationsTab, sur l'autre chemin de téléchargement du MÊME fichier.
   async function download(path: string) {
-    const resultat = await ouvrirApercu('packs', path, 60, dossierId)
+    // Le nom du fichier est celui que `generatePack` a composé dans le chemin (Pack_<dossier>_<période>.zip, Recap.xlsx), jamais une saisie.
+    const resultat = await telechargerDuStockage('packs', path, 60, dossierId, path.slice(path.lastIndexOf('/') + 1))
     if (!resultat.ok) setError(resultat.message)
   }
 
