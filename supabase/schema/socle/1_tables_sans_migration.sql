@@ -460,9 +460,11 @@ alter table public.tiers_categories enable row level security;
 
 -- ─────────────────────────────── 5. policies
 --
--- REPRODUITES TELLES QUE LE CATALOGUE LES REND, sans reformatage — clause `to` comprise, y compris
--- `to public`, que 70 des 73 policies du schéma portent (voir CLAUDE.md). Ce qui ferme l'accès est
--- le PRÉDICAT : `admin_du_dossier(...)` rend `false` sans session.
+-- REPRODUITES TELLES QUE LE CATALOGUE LES REND, sans reformatage — clause `to` comprise. Le 10/10/2026,
+-- 70 des 73 policies du schéma portaient `to public` (voir CLAUDE.md) ; le 19/12/2026, la migration
+-- `policies_anciennes_aux_seuls_connectes` (328) a passé les cinquante-trois qui restaient, dont les
+-- dix-sept d'ici, à `authenticated`, leur prédicat inchangé. Ce qui ferme l'accès reste le PRÉDICAT :
+-- `admin_du_dossier(...)` rend `false` sans session.
 --
 -- LE NON-REFORMATAGE EST CE QUI REND CE FICHIER VÉRIFIABLE : tout est copié du rendu de
 -- `pg_policies`, donc `supabase/essais/socle.py` peut régénérer depuis la base et comparer AU
@@ -470,7 +472,7 @@ alter table public.tiers_categories enable row level security;
 -- invérifiable — c'est-à-dire exactement le genre de plan de reprise qu'on croit avoir.
 
 create policy "cotisations_declarees_all" on public.cotisations_declarees
-  for all to public
+  for all to authenticated
   using (admin_du_dossier(dossier_id))
   with check (admin_du_dossier(dossier_id));
 
@@ -479,7 +481,7 @@ create policy "membres peuvent lire leurs cotisations" on public.cotisations_dec
   using (client_du_dossier(dossier_id, 'dossier'::text));
 
 create policy "documents_divers_admins_all" on public.documents_divers
-  for all to public
+  for all to authenticated
   using (admin_du_dossier(dossier_id))
   with check (admin_du_dossier(dossier_id));
 
@@ -492,17 +494,17 @@ create policy "membres peuvent lire leurs documents" on public.documents_divers
   using ((client_du_dossier(dossier_id, 'dossier'::text) OR ((deposant = ( SELECT auth.uid() AS uid)) AND client_du_dossier(dossier_id, 'membre'::text))));
 
 create policy "ecritures_brouillon_all" on public.ecritures_brouillon
-  for all to public
+  for all to authenticated
   using (admin_du_dossier(dossier_id))
   with check (admin_du_dossier(dossier_id));
 
 create policy "immobilisations_all" on public.immobilisations
-  for all to public
+  for all to authenticated
   using (admin_du_dossier(dossier_id))
   with check (admin_du_dossier(dossier_id));
 
 create policy "informations_dossier_admins_all" on public.informations_dossier
-  for all to public
+  for all to authenticated
   using (admin_du_dossier(dossier_id))
   with check (admin_du_dossier(dossier_id));
 
@@ -520,7 +522,7 @@ create policy "membres peuvent modifier leurs informations" on public.informatio
   with check (client_du_dossier(dossier_id, 'dossier'::text));
 
 create policy "lignes_bancaires_all" on public.lignes_bancaires
-  for all to public
+  for all to authenticated
   using (admin_du_dossier(dossier_id))
   with check (admin_du_dossier(dossier_id));
 
@@ -532,7 +534,7 @@ create policy "membres peuvent lire leurs lignes bancaires" on public.lignes_ban
   using (client_du_dossier(dossier_id, 'banque'::text));
 
 create policy "natures_immobilisation_delete" on public.natures_immobilisation
-  for delete to public
+  for delete to authenticated
   using ((((dossier_id IS NULL) AND is_super_admin()) OR ((dossier_id IS NOT NULL) AND admin_du_dossier(dossier_id))));
 
 create policy "natures_immobilisation_select" on public.natures_immobilisation
@@ -540,12 +542,12 @@ create policy "natures_immobilisation_select" on public.natures_immobilisation
   using (((dossier_id IS NULL) OR admin_du_dossier(dossier_id)));
 
 create policy "natures_immobilisation_update" on public.natures_immobilisation
-  for update to public
+  for update to authenticated
   using ((((dossier_id IS NULL) AND is_super_admin()) OR ((dossier_id IS NOT NULL) AND admin_du_dossier(dossier_id))))
   with check ((((dossier_id IS NULL) AND is_super_admin()) OR ((dossier_id IS NOT NULL) AND admin_du_dossier(dossier_id))));
 
 create policy "natures_immobilisation_write" on public.natures_immobilisation
-  for insert to public
+  for insert to authenticated
   with check ((((dossier_id IS NULL) AND is_super_admin()) OR ((dossier_id IS NOT NULL) AND admin_du_dossier(dossier_id))));
 
 create policy "membres peuvent lire leurs references annuelles" on public.references_annuelles
@@ -553,7 +555,7 @@ create policy "membres peuvent lire leurs references annuelles" on public.refere
   using (client_du_dossier(dossier_id, 'dossier'::text));
 
 create policy "references_annuelles_all" on public.references_annuelles
-  for all to public
+  for all to authenticated
   using (admin_du_dossier(dossier_id))
   with check (admin_du_dossier(dossier_id));
 
@@ -562,21 +564,21 @@ create policy "membres peuvent lire leurs references postes" on public.reference
   using (client_du_dossier(dossier_id, 'dossier'::text));
 
 create policy "references_postes_annuels_all" on public.references_postes_annuels
-  for all to public
+  for all to authenticated
   using (admin_du_dossier(dossier_id))
   with check (admin_du_dossier(dossier_id));
 
 create policy "regles_bancaires_ignorees_all" on public.regles_bancaires_ignorees
-  for all to public
+  for all to authenticated
   using (admin_du_dossier(dossier_id))
   with check (admin_du_dossier(dossier_id));
 
 create policy "sous_dossiers_delete" on public.sous_dossiers
-  for delete to public
+  for delete to authenticated
   using (admin_du_dossier(dossier_id));
 
 create policy "sous_dossiers_insert" on public.sous_dossiers
-  for insert to public
+  for insert to authenticated
   with check (admin_du_dossier(dossier_id));
 
 create policy "sous_dossiers_select" on public.sous_dossiers
@@ -584,7 +586,7 @@ create policy "sous_dossiers_select" on public.sous_dossiers
   using ((admin_du_dossier(dossier_id) OR client_du_dossier(dossier_id, 'dossier'::text)));
 
 create policy "sous_dossiers_update" on public.sous_dossiers
-  for update to public
+  for update to authenticated
   using (admin_du_dossier(dossier_id))
   with check (admin_du_dossier(dossier_id));
 
@@ -593,10 +595,10 @@ create policy "tiers_categories_select" on public.tiers_categories
   using ((admin_du_dossier(dossier_id) OR client_du_dossier(dossier_id, 'dossier'::text)));
 
 create policy "tiers_categories_update" on public.tiers_categories
-  for update to public
+  for update to authenticated
   using (admin_du_dossier(dossier_id))
   with check (admin_du_dossier(dossier_id));
 
 create policy "tiers_categories_write" on public.tiers_categories
-  for insert to public
+  for insert to authenticated
   with check (admin_du_dossier(dossier_id));

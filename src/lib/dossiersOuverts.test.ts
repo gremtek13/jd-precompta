@@ -99,18 +99,31 @@ describe('dossiersOuverts — les phrases de la page d’un dossier', () => {
 // plus ferait paraître un dossier qu'elle n'ouvre pas ; une fonction qui lirait `memberships` ouvrirait au client ce que le cabinet
 // ne lui ouvre pas. Le premier qui change fait tomber ce test, et la règle se revoit avec lui.
 describe('dossiersOuverts — ce que la règle suppose de la base', () => {
-  // Les policies de `dossiers`, rejouées dans l'ordre de l'export : une création ajoute, une suppression retire.
-  function policiesDesDossiers(): Map<string, string> {
-    const policies = new Map<string, string>()
+  // Les policies de `dossiers`, rejouées dans l'ordre de l'export : une création ajoute, une suppression retire, et un `alter
+  // policy` qui ne porte qu'une clause `to` ne change que ses rôles, les deux expressions restant telles quelles (la documentation
+  // de PostgreSQL, ALTER POLICY) — la 58, `policies_anciennes_aux_seuls_connectes` (328, 19/12/2026), a passé ainsi les quatre
+  // policies de `dossiers` de `public` à `authenticated`. Toute autre forme d'`alter policy` (`using`, `with check`, `rename`), ou
+  // celui d'une policy que le relevé ne connaît pas, lève, au lieu d'être ignorée.
+  function policiesDesDossiers(): Map<string, { corps: string; roles: string }> {
+    const policies = new Map<string, { corps: string; roles: string }>()
     for (const { texte } of fichiersDuSchema()) {
       const sql = texte.split('\n').filter((l) => !l.trimStart().startsWith('--')).join('\n')
-      // Une forme que ce relevé ne rejoue pas lève, au lieu d'être ignorée.
-      if (/alter\s+policy\s+"?\w+"?\s+on\s+(?:public\.)?"?dossiers"?\s/i.test(sql)) throw new Error('alter policy sur dossiers : à rejouer')
-      const motif = /(create|drop)\s+policy\s+(?:if\s+exists\s+)?"?(\w+)"?\s+on\s+(?:public\.)?"?(\w+)"?([^;]*);/gi
+      const motif = /(create|drop|alter)\s+policy\s+(?:if\s+exists\s+)?"?(\w+)"?\s+on\s+(?:public\.)?"?(\w+)"?([^;]*);/gi
       for (const [, verbe, nom, table, reste] of sql.matchAll(motif)) {
         if (table !== 'dossiers') continue
-        if (verbe.toLowerCase() === 'drop') policies.delete(nom)
-        else policies.set(nom, reste.replace(/\s+/g, ' ').trim())
+        const corps = reste.replace(/\s+/g, ' ').trim()
+        const verbeLu = verbe.toLowerCase()
+        if (verbeLu === 'drop') policies.delete(nom)
+        else if (verbeLu === 'create') {
+          // Sans clause `to`, une policy vaut pour `public`.
+          const roles = /^(?:as \w+ )?(?:for \w+ )?to ([^()]+?)(?= using\b| with check\b|$)/i.exec(corps)?.[1] ?? 'public'
+          policies.set(nom, { corps, roles })
+        } else {
+          const roles = /^to ("?\w+"?(?: ?, ?"?\w+"?)*)$/i.exec(corps)?.[1]
+          const connue = policies.get(nom)
+          if (roles === undefined || connue === undefined) throw new Error(`alter policy ${nom} sur dossiers : à rejouer`)
+          policies.set(nom, { ...connue, roles })
+        }
       }
     }
     return policies
@@ -119,11 +132,13 @@ describe('dossiersOuverts — ce que la règle suppose de la base', () => {
   it('une seule policy rend un dossier en lecture, et elle a deux branches : admin_du_dossier, ou un accès client', () => {
     // Sans `for`, une policy vaut pour toutes les commandes, la lecture comprise.
     const commande = (corps: string) => /\bfor\s+(all|select|insert|update|delete)\b/i.exec(corps)?.[1].toLowerCase() ?? 'all'
-    const lecture = [...policiesDesDossiers()].filter(([, corps]) => ['select', 'all'].includes(commande(corps)))
-    expect(lecture).toEqual([[
+    const lecture = [...policiesDesDossiers()].filter(([, { corps }]) => ['select', 'all'].includes(commande(corps)))
+    expect(lecture.map(([nom, { corps }]) => [nom, corps])).toEqual([[
       'dossiers_select',
       'for select using (admin_du_dossier(id) or exists (select 1 from memberships m where m.dossier_id = dossiers.id and m.user_id = auth.uid()))',
     ]])
+    // Ses rôles, depuis la 58 : le relevé a rejoué son `alter policy`, il ne l'a pas ignoré.
+    expect(lecture[0]?.[1].roles).toBe('authenticated')
   })
 
   it('admin_du_dossier ouvre au super-administrateur, au chef du cabinet et au membre assigné — jamais par un accès client', () => {
