@@ -56,7 +56,13 @@ begin
 
   ids := jsonb_build_object('CLIENT', client, 'CHEF', chef, 'CAB', cabinet,
     'DA', 'e55e0000-0000-4000-8000-0000000006a1', 'DB', 'e55e0000-0000-4000-8000-0000000006b1',
-    'ACCES', 'e55e0000-0000-4000-8000-0000000006c1', 'INCONNUE', 'e55e0000-0000-4000-8000-0000000006d1');
+    'ACCES', 'e55e0000-0000-4000-8000-0000000006c1', 'INCONNUE', 'e55e0000-0000-4000-8000-0000000006d1',
+    -- Le rôle de la policy du cabinet sur emails_envoyes : public, écrit « - », ou authenticated seul une fois la préparée 58
+    -- en base (`policies_anciennes_aux_seuls_connectes`, POLPUB-Q1 (A)), lue au catalogue — plus aucune policy de public ni
+    -- de storage au rôle public, ce que le bloc PU de rls.sql juge.
+    'ROLE_D_AVANT', case when exists (select 1 from pg_policy p join pg_class c on c.oid = p.polrelid
+                                       where c.relnamespace in ('public'::regnamespace, 'storage'::regnamespace)
+                                         and 0::oid = any (p.polroles) and not (p.polname = 'deux_facteurs' and not p.polpermissive)) then '-' else 'authenticated' end);
 
   -- Les tables de B2 ne se comptent qu'avec la migration : sans B2, les nommer arrêterait l'essai avant sa ligne 0.
   if en_base then
@@ -108,7 +114,7 @@ begin
         $q$select string_agg(p.polname || '/' || p.polcmd::text || '/' || array_to_string(p.polroles::regrole[]::text[], ',')
                || '/' || coalesce(pg_get_expr(p.polqual, p.polrelid), ''), ' | ' order by p.polname)
              from (select * from pg_policy where not (polname = 'deux_facteurs' and not polpermissive)) p where p.polrelid = 'public.emails_envoyes'::regclass$q$,
-        'OK', 'emails_envoyes_all/*/-/admin_du_dossier(dossier_id) | emails_envoyes_lecture_ventes/r/authenticated/(client_du_dossier(dossier_id, ''ventes''::text) AND (type = ANY (ARRAY[''facture''::text, ''devis''::text, ''relance_facture''::text])))', null),
+        'OK', 'emails_envoyes_all/*/{ROLE_D_AVANT}/admin_du_dossier(dossier_id) | emails_envoyes_lecture_ventes/r/authenticated/(client_du_dossier(dossier_id, ''ventes''::text) AND (type = ANY (ARRAY[''facture''::text, ''devis''::text, ''relance_facture''::text])))', null),
 
       -- ══ 4 à 14. Ce qui s'inscrit ══════════
       ('4', 'controle', 'le service inscrit la relance de la demande de A : la relance au canal « email »', 'service', null,

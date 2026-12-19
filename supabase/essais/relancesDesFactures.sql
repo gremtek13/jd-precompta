@@ -48,7 +48,13 @@ begin
 
   ids := jsonb_build_object('CLIENT', client, 'CHEF', chef, 'CAB', cabinet,
     'DA', 'e55e0000-0000-4000-8000-0000000005a1', 'DB', 'e55e0000-0000-4000-8000-0000000005b1',
-    'ACCES', 'e55e0000-0000-4000-8000-0000000005c1');
+    'ACCES', 'e55e0000-0000-4000-8000-0000000005c1',
+    -- Le rôle de la policy du cabinet sur emails_envoyes : public, écrit « - », ou authenticated seul une fois la préparée 58
+    -- en base (`policies_anciennes_aux_seuls_connectes`, POLPUB-Q1 (A)), lue au catalogue — plus aucune policy de public ni
+    -- de storage au rôle public, ce que le bloc PU de rls.sql juge.
+    'ROLE_D_AVANT', case when exists (select 1 from pg_policy p join pg_class c on c.oid = p.polrelid
+                                       where c.relnamespace in ('public'::regnamespace, 'storage'::regnamespace)
+                                         and 0::oid = any (p.polroles) and not (p.polname = 'deux_facteurs' and not p.polpermissive)) then '-' else 'authenticated' end);
 
   select string_agg(n::text, '/') into avant from (values
     ((select count(*) from dossiers)), ((select count(*) from memberships)), ((select count(*) from emails_envoyes))
@@ -85,7 +91,7 @@ begin
         $q$select string_agg(p.polname || '/' || p.polcmd::text || '/' || p.polpermissive || '/' || array_to_string(p.polroles::regrole[]::text[], ',')
                || '/' || coalesce(pg_get_expr(p.polqual, p.polrelid), '') || '/' || coalesce(pg_get_expr(p.polwithcheck, p.polrelid), ''), ' | ' order by p.polname)
              from (select * from pg_policy where not (polname = 'deux_facteurs' and not polpermissive)) p where p.polrelid = 'public.emails_envoyes'::regclass$q$,
-        'OK', 'emails_envoyes_all/*/true/-/admin_du_dossier(dossier_id)/admin_du_dossier(dossier_id) | emails_envoyes_lecture_ventes/r/true/authenticated/(client_du_dossier(dossier_id, ''ventes''::text) AND (type = ANY (ARRAY[''facture''::text, ''devis''::text, ''relance_facture''::text])))/', null),
+        'OK', 'emails_envoyes_all/*/true/{ROLE_D_AVANT}/admin_du_dossier(dossier_id)/admin_du_dossier(dossier_id) | emails_envoyes_lecture_ventes/r/true/authenticated/(client_du_dossier(dossier_id, ''ventes''::text) AND (type = ANY (ARRAY[''facture''::text, ''devis''::text, ''relance_facture''::text])))/', null),
 
       -- ══ 3 à 7. Ce qui s'écrit ══════════
       ('3', 'fait', '`send-email` (la clé de service) journalise une relance de facture dans A', 'proprietaire', null,

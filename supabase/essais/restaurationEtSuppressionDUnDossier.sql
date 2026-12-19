@@ -71,9 +71,14 @@ begin
   verdicts := verdicts || jsonb_build_object('rang', 1, 'etape', '1. la policy de la restauration (insertion, authenticated seul, is_super_admin()), les trois d''hier à leur empreinte, aucune mise à jour, la RLS active',
     'observe', n || ' | ' || obs || ' | ' || obs2 || ' | RLS ' || (select c.relrowsecurity::text from pg_class c where c.oid = 'public.piece_commentaires'::regclass),
     -- Sous B6c (`lectures_du_client_resserrees`, préparée), la lecture et l'insertion du client sont récrites en place : leur
-    -- empreinte suit ; la policy de la restauration, elle, ne change pas.
-    'ok', n = 1 and obs = case when to_regprocedure('public.fichier_de_ses_depots(text)') is not null
-                               then 'd8193dda017d8ef8bcdfbdbcc940e28d' else '610103bdc75f7204a7ef3232e23b863d' end
+    -- empreinte suit ; la policy de la restauration, elle, ne change pas. Sous la préparée 58 (`policies_anciennes_aux_seuls_
+    -- connectes`, POLPUB-Q1 (A)), le retrait d'un commentaire passe à authenticated seul, son prédicat inchangé : l'état se
+    -- lit au catalogue (plus aucune policy de public ni de storage au rôle public), et l'empreinte suit.
+    'ok', n = 1 and obs = case when to_regprocedure('public.fichier_de_ses_depots(text)') is null then '610103bdc75f7204a7ef3232e23b863d'
+                               when exists (select 1 from pg_policy p join pg_class c on c.oid = p.polrelid
+                                             where c.relnamespace in ('public'::regnamespace, 'storage'::regnamespace)
+                                               and 0::oid = any (p.polroles) and not (p.polname = 'deux_facteurs' and not p.polpermissive)) then 'd8193dda017d8ef8bcdfbdbcc940e28d'
+                               else '33075498d25bc7392a8a5bcfa1b24e1f' end
       and obs2 = 'piece_commentaires_delete=d,piece_commentaires_insert=a,piece_commentaires_restauration=a,piece_commentaires_select=r'
       and (select c.relrowsecurity from pg_class c where c.oid = 'public.piece_commentaires'::regclass));
 

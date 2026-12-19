@@ -257,6 +257,10 @@
 --  30. Le compteur des pages lues à la réception (bloc PJ, en fin de fichier ; migration `pages_lues_a_la_reception`,
 --      EXTRACT-PAGES-Q1 (B), la préparée 53, PRÉPARÉE) : de même, pour le compteur des pages et ses deux fonctions. Deux
 --      mutations ; avant la migration, une ligne « EN ATTENTE ».
+--  31. Les policies d'avant aux seuls comptes connectés (bloc PU, en fin de fichier ; migration
+--      `policies_anciennes_aux_seuls_connectes`, POLPUB-Q1 (A), la préparée 58, PRÉPARÉE) : aucune policy des schémas public
+--      et storage ne vise le rôle public, qui comprend l'anonyme (lu au catalogue). Deux mutations ; avant la migration, une
+--      ligne « EN ATTENTE », reconnue à l'empreinte des cinquante-trois policies d'hier (le bloc SM suit l'un ou l'autre état).
 --
 -- Les écritures d'essai sont annulées par le mécanisme de sous-transaction de PL/pgSQL : un bloc
 -- `BEGIN ... EXCEPTION` est un point de reprise implicite, donc lever volontairement une exception à
@@ -11556,7 +11560,10 @@ end $rt$;
 -- Un fichier déposé ne se réécrit, ne s'écrase ni ne se déplace : aucune policy permissive de storage.objects n'ouvre la
 -- mise à jour, ni « pour tout ». Les packs se lisent, se déposent et se retirent sous trois policies, à authenticated
 -- seul, au prédicat d'hier ; les logos sous les leurs, comme avant — leur lecture, la publique d'hier ou, la migration de
--- NEUF-Q1 (A) en base (`logos_des_cabinets_sans_listage`), la lecture du cabinet, que le bloc LG juge.
+-- NEUF-Q1 (A) en base (`logos_des_cabinets_sans_listage`), la lecture du cabinet, que le bloc LG juge. Le dépôt et la
+-- suppression des logos visent le rôle public, ou, la préparée 58 en base (`policies_anciennes_aux_seuls_connectes`,
+-- POLPUB-Q1 (A)), authenticated seul : l'état se lit au catalogue (plus aucune policy de storage.objects au rôle public),
+-- et le bloc PU le juge.
 --   SM1. Le catalogue, lu sous un chemin vide, les blancs réduits : aucune policy permissive de mise à jour ni « pour
 --        tout » ; les trois policies des packs et les trois des logos, mot pour mot, dans l'un ou l'autre état.
 --   SM2. La mise à jour d'un pack et d'un logo d'essai (leur contenu et leur nom) : l'anonyme, un compte rattaché à rien,
@@ -11591,7 +11598,7 @@ declare
        ' ; ' order by p.polname collate "C")
      from pg_policy p where p.polrelid = 'storage.objects'::regclass and p.polpermissive
       and (left(p.polname, 6) = 'packs_' or left(p.polname, 14) = 'cabinet_logos_')$q$;
-  logos_migree boolean; cabinet uuid; chemin_pack text; chemin_logo text; attendu text;
+  logos_migree boolean; role_des_logos text; cabinet uuid; chemin_pack text; chemin_logo text; attendu text;
   ouvertes text; familles text; profil text; sub uuid; touchees bigint; n bigint; obs text; accepte boolean; motif text;
   pred_pack text; pred_logo text; erreur text; construit boolean := false;
   verdicts jsonb := '[]'::jsonb; mutations jsonb := '[]'::jsonb;
@@ -11609,10 +11616,15 @@ begin
   -- celle d'hier est attendue — un catalogue qui ne dit ni l'un ni l'autre met SM1 en faute.
   logos_migree := exists (select 1 from pg_policy p where p.polrelid = 'storage.objects'::regclass and p.polname = 'cabinet_logos_lecture_du_cabinet')
                   and not exists (select 1 from pg_policy p where p.polrelid = 'storage.objects'::regclass and p.polname = 'cabinet_logos_lecture_publique');
-  attendu := 'cabinet_logos_ecriture_chef:a:{-}:-:' || logos
+  -- Le rôle du dépôt et de la suppression des logos : public, ou authenticated seul une fois la préparée 58 en base
+  -- (`policies_anciennes_aux_seuls_connectes`), lue au catalogue — plus aucune policy de storage.objects au rôle public.
+  role_des_logos := case when exists (select 1 from pg_policy p where p.polrelid = 'storage.objects'::regclass and 0::oid = any (p.polroles)
+                                            and not (p.polname = 'deux_facteurs' and not p.polpermissive))
+                         then '{-}' else '{authenticated}' end;
+  attendu := 'cabinet_logos_ecriture_chef:a:' || role_des_logos || ':-:' || logos
     || case when logos_migree then ' ; cabinet_logos_lecture_du_cabinet:r:{authenticated}:' || lecture_du_cabinet || ':-'
             else ' ; cabinet_logos_lecture_publique:r:{-}:(bucket_id = ''cabinet-logos''::text):-' end
-    || ' ; cabinet_logos_suppression_chef:d:{-}:' || logos || ':-'
+    || ' ; cabinet_logos_suppression_chef:d:' || role_des_logos || ':' || logos || ':-'
     || ' ; packs_storage_depot:a:{authenticated}:-:' || packs
     || ' ; packs_storage_lecture:r:{authenticated}:' || packs || ':-'
     || ' ; packs_storage_suppression:d:{authenticated}:' || packs || ':-';
@@ -15322,6 +15334,84 @@ begin
   insert into rls_mutation select m.mutation, m.attendu, m.observe, m.mord
     from jsonb_to_recordset(mutations) as m(mutation text, attendu text, observe text, mord boolean);
 end $pj$;
+
+-- ══ PU. Les policies d'avant aux seuls comptes connectés (POLPUB-Q1 (A), le 19/12/2026 ; migration
+--    `policies_anciennes_aux_seuls_connectes`, la préparée 58, PRÉPARÉE) ════════════════════════════════════════════════
+-- Une policy sans clause TO vise le rôle public, donc aussi l'anonyme (CLAUDE.md, « Un prédicat de policy ne doit JAMAIS
+-- pouvoir être vrai sans session ») : la migration passe à authenticated les cinquante-trois policies d'avant la règle qui
+-- le visaient, sans toucher leur prédicat.
+--   PU1. Le catalogue : aucune policy des schémas public et storage ne vise le rôle public. Avant la migration, les
+--        cinquante-trois d'hier, et elles seules, le visent encore : une ligne « EN ATTENTE », reconnue à l'empreinte de
+--        leur liste — la forme de la garde de tête de la migration, « schéma.table|policy|commande|md5(using|with check) »,
+--        l'expression absente écrite « - », les lignes dans l'ordre « C », jointes d'un saut de ligne. Tout autre état —
+--        une policy neuve sans clause TO, l'une des cinquante-trois changée, ou passée seule à authenticated — est EN FAUTE.
+-- Deux mutations, qui doivent mordre, chacune dans une sous-transaction annulée : M-PU1 (une policy plantée sans clause TO,
+-- au prédicat faux, sur controles_releves_bancaires) et M-PU2 (l'une des cinquante-trois changée de rôle seule :
+-- `pieces_update` rendue au rôle public après la migration, passée à authenticated avant elle). Le jeu n'écrit aucune
+-- ligne ; ce qu'il rend ne dépend d'aucune ligne d'un dossier.
+do $pu$
+declare
+  empreinte_d_hier constant text := '46022df49c29495476c0621916c5bb4f';
+  q_etat constant text := $q$select count(*)::int, md5(string_agg(l.forme, chr(10) order by l.forme collate "C"))
+     from (select n.nspname || '.' || c.relname || '|' || p.polname || '|' || p.polcmd::text || '|'
+                  || md5(coalesce(pg_get_expr(p.polqual, p.polrelid), '-') || '|' || coalesce(pg_get_expr(p.polwithcheck, p.polrelid), '-')) as forme
+             from pg_policy p join pg_class c on c.oid = p.polrelid join pg_namespace n on n.oid = c.relnamespace
+            where n.nspname in ('public', 'storage') and 0::oid = any (p.polroles)
+              and not (p.polname = 'deux_facteurs' and not p.polpermissive)) l$q$;
+  n integer; empreinte text; noms text;
+  n1 integer; empreinte1 text; n2 integer; empreinte2 text;
+  migree boolean; erreur text;
+  verdicts jsonb := '[]'::jsonb; mutations jsonb := '[]'::jsonb;
+begin
+  execute q_etat into n, empreinte;
+  migree := n = 0;
+  select string_agg(sch.nspname || '.' || c.relname || '.' || p.polname, ', ' order by sch.nspname || '.' || c.relname || '.' || p.polname collate "C")
+    into noms
+    from pg_policy p join pg_class c on c.oid = p.polrelid join pg_namespace sch on sch.oid = c.relnamespace
+   where sch.nspname in ('public', 'storage') and 0::oid = any (p.polroles) and not (p.polname = 'deux_facteurs' and not p.polpermissive);
+  if migree then
+    verdicts := verdicts || jsonb_build_object('controle', 'PU1. aucune policy des schémas public et storage ne vise le rôle public, qui comprend l''anonyme (lecture du catalogue)',
+      'cible', 'les policies de public et de storage', 'observe', 'aucune', 'ok', true);
+  elsif n = 53 and empreinte = empreinte_d_hier then
+    verdicts := verdicts || jsonb_build_object('controle', 'PU1. les cinquante-trois policies d''avant visent encore le rôle public : EN ATTENTE de la migration policies_anciennes_aux_seuls_connectes (POLPUB-Q1 (A))',
+      'cible', 'les policies de public et de storage', 'observe', 'les cinquante-trois d''hier, à leur empreinte : la règle se juge dès que la migration y est', 'ok', true);
+  else
+    verdicts := verdicts || jsonb_build_object('controle', 'PU1. des policies des schémas public et storage visent le rôle public, hors de l''état d''hier (les cinquante-trois à leur empreinte) comme de celui de la migration (aucune)',
+      'cible', 'les policies de public et de storage', 'observe', n || ' : ' || coalesce(left(noms, 600), '?'), 'ok', false);
+  end if;
+
+  -- M-PU1 : une policy plantée sans clause TO (le rôle public), au prédicat faux — PU1 la voit.
+  begin
+    create policy rls_essai_sans_clause_to on public.controles_releves_bancaires for select using (false);
+    execute q_etat into n1, empreinte1;
+    raise exception 'ANNULATION_ESSAI';
+  exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then erreur := coalesce(erreur, sqlstate || ' ' || sqlerrm); end if;
+  end;
+  mutations := mutations || jsonb_build_object('mutation', 'M-PU1 — une policy plantée sans clause TO sur controles_releves_bancaires, au prédicat faux',
+    'attendu', 'PU1 en faute', 'observe', coalesce(n1::text, '?') || ' au rôle public',
+    'mord', coalesce(n1 is not null and n1 <> 0 and not (n1 = 53 and empreinte1 = empreinte_d_hier), false));
+
+  -- M-PU2 : l'une des cinquante-trois changée de rôle seule — rendue au rôle public après la migration, passée à
+  -- authenticated avant elle. PU1 la voit dans les deux états.
+  begin
+    if migree then
+      alter policy pieces_update on public.pieces to public;
+    else
+      alter policy pieces_update on public.pieces to authenticated;
+    end if;
+    execute q_etat into n2, empreinte2;
+    raise exception 'ANNULATION_ESSAI';
+  exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then erreur := coalesce(erreur, sqlstate || ' ' || sqlerrm); end if;
+  end;
+  mutations := mutations || jsonb_build_object('mutation', 'M-PU2 — pieces_update changée de rôle seule (rendue au rôle public, ou passée seule à authenticated)',
+    'attendu', 'PU1 en faute', 'observe', coalesce(n2::text, '?') || ' au rôle public' || coalesce(' ; ' || erreur, ''),
+    'mord', coalesce(n2 is not null and n2 <> 0 and not (n2 = 53 and empreinte2 = empreinte_d_hier), false));
+
+  insert into rls_verdict select v.controle, v.cible, v.observe, v.ok
+    from jsonb_to_recordset(verdicts) as v(controle text, cible text, observe text, ok boolean);
+  insert into rls_mutation select m.mutation, m.attendu, m.observe, m.mord
+    from jsonb_to_recordset(mutations) as m(mutation text, attendu text, observe text, mord boolean);
+end $pu$;
 
 -- Le verdict, les deux moitiés dans UN seul tableau. Ce n'est pas une coquetterie de présentation :
 -- `execute_sql` ne rend que le résultat de la DERNIÈRE requête, donc en deux `select` le verdict des

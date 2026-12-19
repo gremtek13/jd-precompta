@@ -98,7 +98,13 @@ begin
     'MA', 'e57b1000-0000-4000-8007-000000000003',
     'P', 'e57b1000-0000-4000-8007-000000000011', 'P2', 'e57b1000-0000-4000-8007-000000000012',
     'PA', 'e57b1000-0000-4000-8007-000000000013',
-    'X', 'e57b1000-0000-4000-8007-0000000000ff');
+    'X', 'e57b1000-0000-4000-8007-0000000000ff',
+    -- Le rôle des policies d'avant la règle des portes (le contrôle 2) : public, ou authenticated seul une fois la préparée
+    -- 58 en base (`policies_anciennes_aux_seuls_connectes`, POLPUB-Q1 (A)), lue au catalogue — plus aucune policy de public
+    -- ni de storage au rôle public, ce que le bloc PU de rls.sql juge.
+    'ROLE_D_AVANT', case when exists (select 1 from pg_policy p join pg_class c on c.oid = p.polrelid
+                                       where c.relnamespace in ('public'::regnamespace, 'storage'::regnamespace)
+                                         and 0::oid = any (p.polroles) and not (p.polname = 'deux_facteurs' and not p.polpermissive)) then 'public' else 'authenticated' end);
 
   etapes := array[
     -- ══ 1 à 6. Le catalogue ═════════════════════════════════════════════════════════════════════════════════════
@@ -115,7 +121,7 @@ begin
       $q$select string_agg(p.policyname || ' ' || p.cmd || ' ' || array_to_string(p.roles, ',') || ' ' || coalesce(p.qual, '-')
                 || ' ' || coalesce(p.with_check, '-'), ' ; ' order by p.policyname)
            from (select * from pg_policies where not (policyname = 'deux_facteurs' and permissive = 'RESTRICTIVE')) p where p.schemaname = 'public' and p.tablename = 'controles_releves_bancaires'$q$,
-      '', 'controles_releves_bancaires_all ALL public admin_du_dossier(dossier_id) admin_du_dossier(dossier_id) ; controles_releves_bancaires_lecture_banque SELECT authenticated client_du_dossier(dossier_id, ''banque''::text) -'],
+      '', 'controles_releves_bancaires_all ALL {ROLE_D_AVANT} admin_du_dossier(dossier_id) admin_du_dossier(dossier_id) ; controles_releves_bancaires_lecture_banque SELECT authenticated client_du_dossier(dossier_id, ''banque''::text) -'],
     array['valeur', '3. le resserrement : les lectures client des mouvements, des parts et des règlements groupés passent au droit « Banque », pour les seuls comptes connectés', 'postgres',
       $q$select string_agg(p.tablename || '.' || p.policyname || ' ' || p.cmd || ' ' || array_to_string(p.roles, ',') || ' ' || coalesce(p.qual, '-'), ' ; '
                 order by p.tablename, p.policyname)
