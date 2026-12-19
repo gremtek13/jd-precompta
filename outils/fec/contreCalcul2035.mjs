@@ -25,9 +25,30 @@
 //             déductibles, « la constitution de provisions ne peut pas être admise » ; § 300 : sauf cessation ou décès ;
 //   [ARR]     BOI-IR-LIQ-20-20-40-20180704, § 50 (CGI, art. 1657, 1) : l'euro le plus proche, 0,50 € compté pour 1 — appliqué à la
 //             2035 par décision du cabinet (2035-ARRONDI-Q2 (A), 14/12/2026 : la notice n'en dit rien).
+//   [PV]      LA SORTIE D'UN BIEN DU REGISTRE (lot du 19/12/2026) : CGI, art. 93 quater, I (les plus et moins-values d'un BNC suivent
+//             les art. 39 duodecies à 39 quindecies) ; art. 39 duodecies, 2 et 3 ; BOI-BNC-BASE-30-30-10 (lu le 19/12/2026 dans sa
+//             version du 03/02/2016, la seule que le site rendait ; la version en vigueur date du 04/07/2018) : § 20 (court terme : un
+//             bien acquis ou créé depuis moins de deux ans ; au-delà, « dans la mesure où [la plus-value] correspond à des
+//             amortissements déduits pour l'assiette de l'impôt »), § 40 (la moins-value d'un bien amortissable est à court terme
+//             « quelle que soit la durée de [sa] détention »), § 60 (le long terme, le reste), § 80 (une compensation générale par
+//             année), § 90 (la plus-value nette à court terme s'ajoute au bénéfice), § 120 (la moins-value nette s'en retranche) ;
+//   [SD]      formulaire 2035-SD 2026, cadre II, « Plus ou moins-value à court terme (à reporter ligne CB ou CK de l'annexe 2035-B) » ;
+//             [F] ligne 35 (CB), ligne 42 (CK), ligne 43 (CL) dont CQ « plus-values à court terme exonérées (art. 151 septies…) », et
+//             au cadre 8 DE, les sommes réintégrées au revenu brut social, que [N] renvoi (26) ajoute ; la ligne 6 de la 2035-A n'est
+//             pas le prix de cession (la plus-value le porte) ;
+//   [VNC]     la valeur nette d'un bien : son prix de revient moins les amortissements pratiqués ([N], le tableau de détermination
+//             des plus et moins-values du cadre II) ; ils courent jusqu'à la VEILLE de la sortie (le BOFiP compte cinq mois pour
+//             une cession au 1er juin, BOI-BNC-BASE-30-20, § 90) ; la part professionnelle seule d'un bien mixte (même § 100) ;
+//   [151S]    CGI, art. 151 septies : l'exonération, totale ou partielle, est un CHOIX du déclarant, qui s'applique au net de chaque
+//             terme (BOI-BIC-PVMV-40-10-10-30, § 130) : l'outil reçoit le taux retenu dans les faits, il ne le calcule pas ;
+//   [ANC]     règlement ANC n° 2022-06 (le plan comptable des exercices ouverts depuis le 1er janvier 2025) : 657, la valeur comptable
+//             des immobilisations cédées ; 757, le produit de leurs cessions ; 462, la créance sur cession. Ces comptes ne sont
+//             pas des lignes de la 2035 : la sortie y entre par CB ou CK, recalculée des faits ; le FEC les confronte.
 //
-// CE QUE L'OUTIL NE FAIT PAS (il le dit dans `horsDuChamp`) : les plus-values et moins-values (CB, CK, CQ), le plafond de
-// l'art. 39, 4 et la part personnelle d'un véhicule aux frais réels (CC), les plafonds Madelin de l'art. 154 bis, II, les
+// CE QUE L'OUTIL NE FAIT PAS (il le dit dans `horsDuChamp`) : les amortissements déduits d'un véhicule plafonné (art. 39, 4) ou
+// sous le barème, l'étalement de la plus-value nette à court terme (art. 39 quaterdecies), les conditions de l'art. 151 septies
+// (le taux retenu se reçoit), la page 1 de la 2035-SD (le long terme se calcule, aucune case de la 2035-B ne le porte), le plafond
+// de l'art. 39, 4 et la part personnelle d'un véhicule aux frais réels (CC), les plafonds Madelin de l'art. 154 bis, II, les
 // déductions des médecins de secteur I (DF, DG, DH), l'engagement (créances-dettes), la TVA d'un redevable (BD, CX à CZ),
 // l'annexe 2035-E. Ce que le cabinet saisit (CB à CM, DE, DB, les « dont » de CL) se reçoit dans les faits et se reporte tel quel.
 
@@ -166,13 +187,80 @@ function cumulAuSoir(bien, rang) {
   const restants = Math.max(service + total - debut, 1)
   return repris + prorata(valeur - repris, Math.min(Math.max(rang - debut + 1, 0), restants), restants)
 }
-/** La dotation d'un bien pour l'exercice, en centimes. */
+/** [VNC] Le rang du dernier jour amorti d'un bien sorti : la veille de la sortie, le jour de la sortie exclu. Dans la
+ *  représentation à 360 jours de l'outil (`rang360`), le jour de la sortie occupe son rang ; tout ce qui le précède est amorti. */
+const rangDeLaVeille = (date) => rang360(date) - 1
+/** La dotation d'un bien pour l'exercice, en centimes : arrêtée à la veille de sa sortie, nulle après elle. */
 export function dotationDeLExercice(bien, annee) {
-  const fin = cumulAuSoir(bien, rang360(`${annee}-12-31`))
+  let dernier = rang360(`${annee}-12-31`)
+  if (bien.sortie) {
+    const veille = rangDeLaVeille(bien.sortie.date)
+    if (veille <= rang360(`${annee - 1}-12-31`)) return 0
+    dernier = Math.min(dernier, veille)
+  }
+  const fin = cumulAuSoir(bien, dernier)
   const debut = bien.cumulRepris && rang360(`${annee - 1}-12-31`) <= rang360(bien.cumulRepris.au)
     ? enCentimes(bien.cumulRepris.montant) : cumulAuSoir(bien, rang360(`${annee - 1}-12-31`))
   if (fin === null || debut === null) return 0
   return fin - debut
+}
+
+// ── La sortie d'un bien [PV], [VNC] ────────────────────────────────────────────────────────────────────────────────────
+/** Le même jour deux ans plus tard ; un 29 février donne le 1er mars (aucun 29 février deux ans après). */
+export function deuxAnsApres(date) {
+  const [a, m, j] = date.split('-').map(Number)
+  const bissextile = (x) => (x % 4 === 0 && x % 100 !== 0) || x % 400 === 0
+  if (m === 2 && j === 29 && !bissextile(a + 2)) return `${a + 2}-03-01`
+  return `${a + 2}-${String(m).padStart(2, '0')}-${String(j).padStart(2, '0')}`
+}
+const fraction = (f, quoi) => {
+  if (f === undefined || f === null) return { numerateur: 1, denominateur: 1 }
+  if (!Number.isInteger(f.numerateur) || !Number.isInteger(f.denominateur) || f.denominateur <= 0 || f.numerateur < 0 || f.numerateur > f.denominateur) {
+    throw new Error(`${quoi} illisible dans les faits : ${JSON.stringify(f)}`)
+  }
+  return f
+}
+/**
+ * Le résultat de la sortie d'un bien, en centimes : la valeur nette (bien entier), les amortissements pratiqués jusqu'à la veille,
+ * la plus ou moins-value professionnelle, et sa part à court terme et à long terme.
+ */
+export function resultatDeLaSortie(bien) {
+  const s = bien.sortie
+  if (!s) throw new Error('Ce bien ne sort pas.')
+  if (s.baseDeductible !== undefined || (s.anneesSousBareme ?? []).length > 0) {
+    return { refus: 'les amortissements déduits d’un véhicule plafonné ou sous le barème ne se recalculent pas ici' }
+  }
+  const valeur = enCentimes(bien.valeur)
+  const repris = bien.cumulRepris ? enCentimes(bien.cumulRepris.montant) : null
+  const veille = rangDeLaVeille(s.date)
+  const auSoir = cumulAuSoir(bien, veille)
+  // Sorti dans les années de l'ancien tableau : le cumul repris est tout ce qu'on sait de ses amortissements.
+  const pratiques = auSoir === null ? repris : auSoir
+  const vnc = valeur - pratiques
+  const prix = enCentimes(s.prix)
+  const qp = fraction(s.quotePart, 'la quote-part professionnelle')
+  // [VNC] la part professionnelle seule, sur le résultat (BOI-BNC-BASE-30-20, § 100) ; les amortissements déduits, de même.
+  const resultat = prorata(prix - vnc, qp.numerateur, qp.denominateur)
+  // [PV] § 20 : les amortissements « déduits pour l'assiette de l'impôt » — ce que chaque exercice a déduit, sa dotation à sa part
+  // professionnelle, au centime, exercice par exercice (une 2035 par année) ; le cumul repris compte comme déduit, sauf la part
+  // que le cabinet en dit ; d'un bien mixte, l'ancien tableau ne dit pas ce qui a été déduit : sans la part dite, pas de partage.
+  let deduits = 0
+  let premiere = Number((bien.miseEnService).slice(0, 4))
+  if (repris !== null) {
+    if (s.deduitsDuCumulRepris !== undefined) deduits = enCentimes(s.deduitsDuCumulRepris)
+    else if (qp.numerateur === qp.denominateur) deduits = repris
+    else deduits = null
+    premiere = Math.max(premiere, Number(bien.cumulRepris.au.slice(0, 4)) + 1)
+  }
+  if (deduits !== null) for (let annee = premiere; annee <= Number(s.date.slice(0, 4)); annee++) deduits += prorata(dotationDeLExercice(bien, annee), qp.numerateur, qp.denominateur)
+  const acquis = bien.acquisition ?? bien.miseEnService
+  const deuxAns = s.date >= deuxAnsApres(acquis)
+  // [PV] § 40 : une moins-value d'un bien amortissable, à court terme ; § 20 : moins de deux ans, tout à court terme ; au-delà,
+  // à court terme à hauteur des amortissements déduits, le reste à long terme (§ 60).
+  const partage = resultat > 0 && deuxAns
+  if (partage && deduits === null) return { refus: 'un bien mixte repris avec son cumul : la part déduite de ce cumul n’est pas dite, elle décide du court terme' }
+  const courtTerme = partage ? Math.min(resultat, deduits) : resultat
+  return { vnc, pratiques, prix, resultat, deduits, deuxAns, courtTerme, longTerme: resultat - courtTerme }
 }
 
 // ── Les écarts déclarés ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -239,7 +327,7 @@ export function contreCalculer2035(octets, faits) {
   }
   const lignesDesComptes = faits.lignesDesComptes ?? {}
   const compteDuBareme = faits.bareme?.compte ?? null
-  let forfaitDuFec = 0, dotationsDuFec = 0, lignesDeBV = 0
+  let forfaitDuFec = 0, dotationsDuFec = 0, lignesDeBV = 0, valeursCedeesDuFec = 0, prixDesCessionsDuFec = 0
   const iso = (d) => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`
   // [CGI93], [DEP] : une charge ou un produit dont l'écriture n'a pour contrepartie qu'un compte de tiers (classes 40 et 41 :
   // fournisseurs, clients, factures à recevoir ou à établir) n'est ni payé ni encaissé par cette écriture — une charge rattachée
@@ -265,6 +353,10 @@ export function contreCalculer2035(octets, faits) {
       remarques.push(`ligne ${l.numero} : ${l.compte} (${euros(montant)}) face à un compte de tiers seul (${[...contreparties.get(`${l.journal}|${l.ecriture}`)].join(', ')}), ni payé ni encaissé : hors de la 2035 [DEP] § 110 et § 260`)
       continue
     }
+    // [ANC] la valeur comptable des immobilisations cédées et le produit de leurs cessions : hors des lignes de la 2035 ([SD] : la
+    // sortie y entre par CB ou CK), confrontés plus bas au registre.
+    if (/^657/.test(l.compte)) { valeursCedeesDuFec += l.debit - l.credit; continue }
+    if (/^757/.test(l.compte)) { prixDesCessionsDuFec += l.credit - l.debit; continue }
     const natOp = fec.vingtDeux ? l.champs[COLONNE_NATOP] : null
     const parNatOp = natOp ? codeDeLaNatOp(natOp) : null
     if (natOp && parNatOp && RENVOI_PAR_LIBELLE.has(cle(natOp.slice(natOp.indexOf(' — ') + 3)))) ecartsDeclares.add('orthographes-natop')
@@ -322,6 +414,37 @@ export function contreCalculer2035(octets, faits) {
   ajouter('CH', 'registre', ch)
   if (ch !== dotationsDuFec) anomalies.push(`les dotations du FEC (${euros(dotationsDuFec)}) ne sont pas celles du registre recalculées (${euros(ch)})`)
 
+  // CB, CK, CL dont CQ, DE : les sorties de l'exercice [PV], [SD], [151S].
+  const sorties = []
+  for (const b of faits.immobilisations ?? []) {
+    if (!b.sortie || b.sortie.date < debut || b.sortie.date > fin) continue
+    const r = resultatDeLaSortie(b)
+    if (r.refus) { anomalies.push(`sortie de ${b.designation ?? 'un bien'} : ${r.refus}`); continue }
+    sorties.push({ designation: b.designation ?? null, date: b.sortie.date, exoneration: b.sortie.exoneration ?? null, ...r })
+  }
+  const courtTerme = sorties.reduce((x, r) => x + r.courtTerme, 0)
+  const longTerme = sorties.reduce((x, r) => x + r.longTerme, 0)
+  // [PV] § 80 à § 120 : la compensation de l'année ; le net positif en CB, le net négatif en CK ([SD], cadre II).
+  if (courtTerme > 0) ajouter('CB', 'sorties', courtTerme)
+  if (courtTerme < 0) ajouter('CK', 'sorties', -courtTerme)
+  // [151S] un seul taux pour l'exercice, appliqué au net de chaque terme : CL dont CQ, puis DE pour le revenu brut social.
+  const taux = new Set(sorties.map((r) => (r.exoneration ? `${r.exoneration.numerateur}/${r.exoneration.denominateur}` : 'aucun')))
+  let exonereCourt = 0, exonereLong = 0
+  if (taux.size > 1) anomalies.push(`les sorties de l’exercice ne retiennent pas la même exonération (${[...taux].join(', ')}) : l’art. 151 septies s’applique au net de chaque terme`)
+  else if (sorties.length > 0 && sorties[0].exoneration) {
+    const e = fraction(sorties[0].exoneration, 'l’exonération retenue')
+    exonereCourt = courtTerme > 0 ? prorata(courtTerme, e.numerateur, e.denominateur) : 0
+    exonereLong = longTerme > 0 ? prorata(longTerme, e.numerateur, e.denominateur) : 0
+    for (const k of ['CL', 'CQ', ...(annee >= 2025 ? ['DE'] : [])]) ajouter(k, 'exonération retenue (art. 151 septies)', exonereCourt)
+  }
+  // [ANC] le FEC : la valeur nette du bien entier au 657 ; au 757, au plus les prix de l'exercice (un prix encaissé plus tard n'y est pas).
+  const vnc = sorties.reduce((x, r) => x + r.vnc, 0)
+  const prix = sorties.reduce((x, r) => x + r.prix, 0)
+  if (valeursCedeesDuFec !== vnc) anomalies.push(`le FEC porte ${euros(valeursCedeesDuFec)} de valeurs comptables cédées (657) ; les sorties recalculées en font ${euros(vnc)}`)
+  if (prixDesCessionsDuFec > prix || prixDesCessionsDuFec < 0) anomalies.push(`le FEC porte ${euros(prixDesCessionsDuFec)} de produits des cessions (757) pour ${euros(prix)} de prix dans les sorties de l’exercice`)
+  else if (prixDesCessionsDuFec !== 0) remarques.push(`${euros(prixDesCessionsDuFec)} de produits des cessions (757) au FEC, hors des recettes : la sortie entre par CB ou CK [SD]`)
+  const plusEtMoinsValues = { sorties, courtTerme, longTerme, exonereCourt, exonereLong }
+
   // BT [N] renvoi (13), [F] ligne 25 : les cotisations obligatoires, BK sans ses facultatives ni ce que les faits disent sans nature.
   cents.BT = cents.BK - cents.BZ - cents.BU - enCentimes(faits.bkSansNature ?? 0)
   if ((faits.bkSansNature ?? 0) !== 0) ecartsDeclares.add('bt-onglet-cotisations')
@@ -348,10 +471,12 @@ export function contreCalculer2035(octets, faits) {
     }
   }
   return {
-    annee, cents, arrondies, anomalies, remarques, vingtDeux: fec.vingtDeux,
+    annee, cents, arrondies, anomalies, remarques, vingtDeux: fec.vingtDeux, plusEtMoinsValues,
     ecartsDeclares: ECARTS_DECLARES.filter((e) => ecartsDeclares.has(e.id)),
     detail: Object.fromEntries([...detail].map(([k, d]) => [k, Object.fromEntries(d)])),
-    horsDuChamp: ['CB, CK, CQ (plus et moins-values)', 'CC du véhicule aux frais réels (art. 39, 4)', 'plafonds de l’art. 154 bis, II (BZ, BU)',
+    horsDuChamp: ['les amortissements déduits d’un véhicule plafonné ou sous le barème, à sa sortie', 'l’étalement de la plus-value nette à court terme (art. 39 quaterdecies)',
+      'les conditions de l’art. 151 septies (le taux retenu se reçoit)', 'la page 1 de la 2035-SD (le long terme)',
+      'CC du véhicule aux frais réels (art. 39, 4)', 'plafonds de l’art. 154 bis, II (BZ, BU)',
       'DF, DG, DH (médecins de secteur I)', 'l’engagement', 'BD et le cadre 5 d’un redevable', 'l’annexe 2035-E'],
   }
 }

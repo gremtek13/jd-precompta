@@ -36,7 +36,7 @@ import { decoderReleve, lireReleveOfxQif, REGLAGE_OFX_QIF } from '../lib/releveO
 import { controlerSolde, type ControleSolde } from '../lib/soldeReleve'
 import { cotisationsComptees, ecritureDeLaCotisation } from '../lib/cotisationRapprochee'
 import { ecritureDuPaiementPersonnel } from '../lib/cotisationPersonnelle'
-import { concordance2035, type Concordance2035, SORTIES_ABSENTES_DE_LA_CONCORDANCE } from '../lib/concordance2035'
+import { concordance2035, type Concordance2035, SORTIES_ABSENTES_DE_LA_CONCORDANCE, sortiesDeLaConcordance } from '../lib/concordance2035'
 import { calculerDeclaration2035, type Declaration2035 } from '../lib/declaration2035'
 import { valeursDesCases } from '../lib/cases2035'
 import { calculerBalance, ecrituresAGenerer, piecesAComptabiliser, type LigneBalance } from '../lib/ecritures'
@@ -66,7 +66,10 @@ import { AUCUNE_CONSERVATION } from '../lib/departDuClient'
 import { CONDITIONS_DES_SORTIES_SANS_OBJET, SORTIES_SANS_OBJET } from '../lib/sortiesDeLaValidation'
 import { ouvertureBanque } from '../lib/aNouveaux'
 import type { LectureDesControles } from '../lib/controlesAssuranceMaladie'
-import { SORTIES_ABSENTES } from '../lib/sortieDImmobilisation'
+import { SORTIES_ABSENTES, type SortiesDuRegistre } from '../lib/sortieDImmobilisation'
+import type { SortieEnBase } from '../lib/sortieDImmobilisationEnBase'
+import { ecrituresAEnvoyer, etatDeLaSortieEcrite } from '../lib/etatDeLaSortieEcrite'
+import { ROLES_DE_LA_SORTIE } from '../lib/rolesDeLaSortie'
 import { VEHICULES_AU_REEL_ABSENTS } from '../lib/vehiculesAuReelDeLa2035'
 import { PARTS_PERSONNELLES_ABSENTES } from '../lib/partsPersonnellesDesMoteurs'
 
@@ -457,7 +460,13 @@ export interface Options {
   avrilReimporte?: boolean
   /** L'ordre des entrées : une permutation des listes que les moteurs reçoivent (même contenu, autre ordre). */
   melanger?: <T>(liste: readonly T[]) => T[]
+  /** LES SORTIES DU REGISTRE plantées dans l'année (le contre-calcul de la 2035, src/lib/contreCalcul2035.test.ts) : chaque bien
+   *  sorti perd sa dotation du 31 décembre, l'écriture de sa sortie la porte jusqu'à la veille (comme outils/repetition/enBase.mts,
+   *  12e) ; la 2035 et la concordance reçoivent les sorties lues. Absentes, l'année d'hier à l'octet. */
+  sorties?: readonly SortieEnBase[]
 }
+/** Le plan de l'année tirée et les rôles de la sortie (657, 757, 462), que l'écran lit du catalogue. */
+export const PLAN_DES_SORTIES = { ...PLAN, ...Object.fromEntries(ROLES_DE_LA_SORTIE.map((r) => [r.role, r.compteDefaut])) } as typeof PLAN
 
 export function composer(a: AnneeTiree, o: Options = {}): Composition {
   const p = o.perturbation
@@ -602,19 +611,33 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
     mouvements: mouvementsDesEncaissements, comptesDeContrepartie: new Map(), exemplaires: [], mode: MODELE.mode, plan: PLAN, banques: BANQUES,
   })
   for (const v of composition.ecritures) for (const k of lignesAuBrouillon(D, v)) brouillon.push(ecriture(k))
+  const sortiesPlantees = o.sorties ?? []
   for (const bien of a.immobilisations) {
     if (p === 'dotation-non-ecrite' && bien.piece_id === null) continue
+    if (sortiesPlantees.some((x) => x.immobilisation_id === bien.id)) continue
     for (const k of ecritureDeLaDotation(bien, NATURE_MATERIEL.compte_immobilisation, ANNEE, OUVERTURE, PLAN)) brouillon.push(ecriture({ date: FIN, ...k, immobilisation_id: bien.id }))
   }
+  for (const sortie of sortiesPlantees) {
+    const bien = a.immobilisations.find((b) => b.id === sortie.immobilisation_id)!
+    const etat = etatDeLaSortieEcrite({
+      sortie, bien, compteImmobilisation: NATURE_MATERIEL.compte_immobilisation, mode: MODELE.mode, ouverture: OUVERTURE, aujourdhui: FIN,
+      plan: PLAN_DES_SORTIES, lignesDesSorties: [], dotationsDuBien: [],
+    })
+    const lignesDeLaSortie = ecrituresAEnvoyer(etat)
+    if (lignesDeLaSortie === null) throw new Error(`La sortie ne s’écrit pas : ${JSON.stringify(etat)}`)
+    for (const k of lignesDeLaSortie) brouillon.push(ecriture({ date: sortie.date_sortie, ...k, sortie_id: sortie.id }))
+  }
+  const sortiesLues: SortiesDuRegistre = o.sorties === undefined ? SORTIES_ABSENTES : { etat: 'lues', sorties: o.sorties }
   for (const v of a.vehicules) for (const k of ecritureDuForfait(v, MODELE, null) ?? []) brouillon.push(ecriture({ date: FIN, ...k, vehicule_id: v.id }))
   const brouillonMelange = mel(brouillon)
 
-  const declaration = calculerDeclaration2035(ANNEE, piecesValidees, categoriesDeLAnnee, immobilisations, comptees, a.vehicules, ASSUJETTI, paiements, partsReleve, [], PLAN, ventes, pourLa2035.ecritures, recettesDeCaisse, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)
+  const declaration = calculerDeclaration2035(ANNEE, piecesValidees, categoriesDeLAnnee, immobilisations, comptees, a.vehicules, ASSUJETTI, paiements, partsReleve, [], PLAN, ventes, pourLa2035.ecritures, recettesDeCaisse, ECRITURES_LIBRES_ABSENTES, sortiesLues, VEHICULES_AU_REEL_ABSENTS)
   const contexteConcordance = {
     piecesValidees: new Set(piecesValidees.map((x) => x.id)), piecesImmobilisees: new Set(a.immobilisations.map((i) => i.piece_id ?? '')),
     mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(lignesMelangees),
   }
-  const concordance = concordance2035(declaration, brouillonMelange, contexteConcordance, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
+  const concordance = concordance2035(declaration, brouillonMelange, contexteConcordance, null,
+    o.sorties === undefined ? SORTIES_ABSENTES_DE_LA_CONCORDANCE : sortiesDeLaConcordance(sortiesLues, immobilisations, PLAN_DES_SORTIES))
   const lectureDesSources = { dossierId: D, etat: 'lue' as const, sources: sourcesEcritures }
   const facturesEmises = factures.map((f) => ({ ...f, emetteur_siret: null, superpdp_invoice_id: null }))
   const controlesReleves: ControleReleveBancaire[] = [...releve.controles].map(([nom, k], i) => ({
