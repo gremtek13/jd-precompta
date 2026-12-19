@@ -96,7 +96,7 @@ function repetition(options: { decalage?: number; mars?: boolean; reponse?: 'enc
   d.importer('avril.csv', AVRIL, '2026-05-03T08:00:00Z',
     controlerSolde([{ date: jour(4, 1), montant: CLOTURE_DE_MARS }, { date: jour(4, 30), montant: CLOTURE_D_AVRIL }], AVRIL), 'matin')
   const ops = ofxDAvril(decalage)
-  const ofx: OfxAControler = { debut: jour(4, 1), fin: jour(4, 30), solde: { date: jour(4, 30), montant: CLOTURE_D_AVRIL }, operations: ops }
+  const ofx: OfxAControler = { debut: jour(4, 1), fin: jour(4, 30), solde: { date: jour(4, 30), montant: CLOTURE_D_AVRIL }, serveur: '2026-12-19', operations: ops }
   const ouverture = ouvertureDeLOfx(ofx, d.controles.map((k) => ({ ...k })), 'avril.ofx')
   const lu = controleDeLOfx(ouverture, ofx, reponse === 'saisi' ? { choix: 'saisi', texte: '3 835,00' } : reponse === 'sans_controle'
     ? { choix: 'sans_controle' } : null)
