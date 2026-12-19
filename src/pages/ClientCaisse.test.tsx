@@ -425,6 +425,42 @@ describe('les gestes', () => {
     }
   })
 
+  // GESTES-Q1 (A), parcours du praticien du 18/12/2026 : « Enregistrer » touché, le bouton se désactive pendant l'écriture et le
+  // focus retombait sur la page ; fini le geste, il va au message du résultat. Un focus encore tenu ailleurs ne se déplace pas.
+  it('rend le focus perdu au message du résultat, une fois le geste fini', async () => {
+    await monter()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    remplir('recette', '2026-11-01', '25,50')
+    faux.retenirRpc = true
+    const enregistrer = bouton('Enregistrer')
+    enregistrer.focus()
+    await act(async () => { fireEvent.click(enregistrer) })
+    // Le bouton cliqué quitte le focus (désactivé, ou retiré par la relecture).
+    // jsdom ne blur pas un bouton désactivé : le focus retombe sur le document, comme dans un navigateur.
+    act(() => { document.body.tabIndex = -1; document.body.focus(); document.body.removeAttribute('tabindex') })
+    expect(document.activeElement).toBe(document.body)
+    await act(async () => { for (const r of faux.rpcEnAttente.splice(0)) r() })
+    const issue = await screen.findByText(/^Enregistré : une recette du 01\/11\/2026/)
+    await waitFor(() => expect(document.activeElement).toBe(issue))
+  })
+
+  it('ne déplace pas un focus encore tenu par un champ de la page', async () => {
+    await monter()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    remplir('recette', '2026-11-01', '25,50')
+    faux.retenirRpc = true
+    await act(async () => { fireEvent.click(bouton('Enregistrer')) })
+    // Un élément que le geste ne désactive pas (hors de l'écran) : le focus qu'il tient ne se déplace pas.
+    const ailleurs = document.body.appendChild(document.createElement('input'))
+    act(() => { ailleurs.focus() })
+    await act(async () => { for (const r of faux.rpcEnAttente.splice(0)) r() })
+    const issue = await screen.findByText(/^Enregistré : une recette du 01\/11\/2026/)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(document.activeElement).toBe(ailleurs)
+    expect(document.activeElement).not.toBe(issue)
+    ailleurs.remove()
+  })
+
   it('un montant recopié avec ses milliers, « 1 234,56 », part à 1234.56', async () => {
     await monter()
     vi.spyOn(window, 'confirm').mockReturnValue(true)

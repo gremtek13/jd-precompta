@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useFocusApresGeste } from '../lib/focusApresGeste'
 import ChampNombre from '../components/ChampNombre'
 import { RienEncoreCetteAnnee } from '../components/RienEncoreCetteAnnee'
 import { anneeVersLaquelleRevenir } from '../lib/rienEncoreCetteAnnee'
@@ -98,6 +99,9 @@ export default function ClientCaisse() {
   // refus) tombait sous la barre du haut — le praticien ne voyait que le montant vidé. Le geste fini (relecture comprise, le
   // tableau ayant repris sa hauteur), le message se ramène à la vue ; `?.` : jsdom ne connaît pas `scrollIntoView`.
   const issueALaVue = useRef<HTMLParagraphElement>(null)
+  // Le focus perdu après un geste se rend à son message de résultat (GESTES-Q1 (A), lib/focusApresGeste.ts) : « Enregistrer » part
+  // sous un verrou, le bouton se désactive, et le focus retombait sur la page entière.
+  const conteneurDuFocus = useFocusApresGeste<HTMLDivElement>(enCours)
   // Au téléphone, le formulaire du jour tombe sous le tableau du mois, des écrans plus bas : un bouton au-dessus du tableau y
   // mène et donne la main au montant (le jour est déjà proposé). Sur ordinateur, il ne s'affiche pas (`.caisse-acces-saisie`).
   const formulaireDuJour = useRef<HTMLDivElement>(null)
@@ -330,13 +334,13 @@ export default function ClientCaisse() {
 
   // L'issue du dernier geste, sous son genre, dite dans chacun des trois états de la lecture qui le suit.
   const issueDuGeste = message && (
-    <p ref={issueALaVue} className={message.genre === 'erreur' ? 'error-text' : 'muted'} role={message.genre === 'erreur' ? 'alert' : 'status'}>
+    <p ref={issueALaVue} className={message.genre === 'erreur' ? 'error-text' : 'muted'} role={message.genre === 'erreur' ? 'alert' : 'status'} data-focus-apres-geste="">
       {message.texte}
     </p>
   )
 
   return (
-    <>
+    <div ref={conteneurDuFocus}>
       <div className="topbar"><h1>Ma caisse</h1></div>
       <p className="muted" style={{ marginTop: 0 }}>
         Tes espèces, jour par jour : ce que tu saisis ici, ton cabinet le retrouve dans ta caisse.
@@ -583,7 +587,7 @@ export default function ClientCaisse() {
           )}
         </>
       )}
-    </>
+    </div>
   )
 }
 
