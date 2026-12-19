@@ -153,8 +153,8 @@ describe('DOCUMENTATION_DES_TRAITEMENTS.md', () => {
     }
   })
 
-  it('reste sous quatre cents lignes', () => {
-    expect(texte.split('\n').length).toBeLessThanOrEqual(400)
+  it('reste sous six cents lignes (DOCTRAIT-Q1, 19/12/2026 : un seul document, la limite relevée de 400 à 600)', () => {
+    expect(texte.split('\n').length).toBeLessThanOrEqual(600)
   })
 })
 
