@@ -81,6 +81,9 @@ describe('le dépassement lu dans les cases de la 2035', () => {
     expect(depassementDesFacultatives(2024, cases({ BZ: 1_000_000 }))).toBeNull()
     // L'année 2025 a le sien (47 100 €) : le même montant s'y dit.
     expect(depassementDesFacultatives(2025, cases({ BZ: 1_000_000 }))?.plafonds.pass).toBe(4_710_000)
+    // 2027 a le sien (48 900 €, arrêté du 18/11/2026), avant même les taux de l'estimation de l'Urssaf ; 2028 n'en a pas.
+    expect(depassementDesFacultatives(2027, cases({ BZ: 1_000_000 }))?.plafonds.pass).toBe(4_890_000)
+    expect(depassementDesFacultatives(2028, cases({ BZ: 1_000_000 }))).toBeNull()
   })
 
   it('la phrase nomme les montants et dit « à vérifier », jamais un refus', () => {

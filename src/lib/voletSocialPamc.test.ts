@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  ANNEES_DES_TAUX_DE_L_URSSAF,
   PLAFONDS_SECURITE_SOCIALE,
   arrondiUrssaf,
   estimerCotisationsUrssaf,
@@ -125,6 +126,20 @@ describe('ce que l’estimation refuse, et dit', () => {
 
   it('une année dont le plafond n’est pas saisi — jamais celui d’une autre', () => {
     expect(motif({ annee: 2027 })).toMatch(/plafond de la sécurité sociale 2027/)
+    expect(motif({ annee: 2028 })).toBe('Le plafond de la sécurité sociale 2028 n\'est pas encore saisi dans l\'application.')
+  })
+
+  // Le PASS 2027 (arrêté du 18/11/2026) est saisi avant les taux de 2027 : l'estimation de 2027 se tait, sans emprunter ceux de 2026.
+  it('le plafond 2027 saisi, ses taux non : l’estimation de 2027 se tait et le dit', () => {
+    expect(PLAFONDS_SECURITE_SOCIALE[2027]).toBe(48_900)
+    expect(ANNEES_DES_TAUX_DE_L_URSSAF).toEqual([2025, 2026])
+    expect(motif({ annee: 2027 })).toBe('Les taux des cotisations 2027 ne sont pas encore saisis dans l\'application (seul le plafond '
+      + 'de la sécurité sociale 2027 l\'est) : l\'estimation n\'emprunte pas ceux de 2026.')
+    // Chaque année dont les taux sont relevés a son plafond, et sa grille de référence.
+    for (const annee of ANNEES_DES_TAUX_DE_L_URSSAF) {
+      expect(PLAFONDS_SECURITE_SOCIALE[annee]).toBeGreaterThan(0)
+      expect(CAS_REFERENCE.some((c) => c.entree.annee === annee)).toBe(true)
+    }
   })
 
   it('sans profession choisie', () => {

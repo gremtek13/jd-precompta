@@ -173,11 +173,12 @@ describe('la retraite dans le volet social', () => {
     expect(retraite().queryByRole('table')).toBeNull()
   })
 
+  // 2028 : depuis l'inventaire des millésimes (19/12/2026), le plafond de 2027 est saisi (ses taux ne le sont pas, voletSocialPamc.test.ts).
   it('un exercice sans barème dit son motif et n’affiche aucun montant, jamais zéro', async () => {
-    await afficher(2027)
+    await afficher(2028)
     saisir(/Profession/, 'auxiliaire_medical')
     saisir(/Honoraires conventionnés/, '80000')
-    expect(retraite().getByText(/plafond de la sécurité sociale 2027 n'est pas encore saisi/)).toBeTruthy()
+    expect(retraite().getByText(/plafond de la sécurité sociale 2028 n'est pas encore saisi/)).toBeTruthy()
     expect(retraite().queryByRole('table')).toBeNull()
     expect(retraite().queryByText(/0,00/)).toBeNull()
     expect(retraite().getByText(PHRASE_DE_LA_CAISSE)).toBeTruthy()
