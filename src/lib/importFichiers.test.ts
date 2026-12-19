@@ -115,6 +115,23 @@ vi.mock('./extraction', async (importOriginal) => {
   }
 })
 
+// La conversion d'une photo HEIC (lib/pieceADeposer.ts) : le drapeau par un accesseur, baissé par défaut ; le navigateur simulé.
+const conversion = { prevue: false, echoue: false }
+vi.mock('./conversionHeicRegle', async (importOriginal) => {
+  const reel = await importOriginal<typeof import('./conversionHeicRegle')>()
+  return { ...reel, get CONVERSION_HEIC_PREVUE() { return conversion.prevue } }
+})
+vi.mock('./conversionHeic', async (importOriginal) => {
+  const reel = await importOriginal<typeof import('./conversionHeic')>()
+  return {
+    ...reel,
+    convertirEnJpeg: async () => {
+      if (conversion.echoue) throw new reel.ConversionImpossible('decodage')
+      return new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: 'image/jpeg' })
+    },
+  }
+})
+
 const { chargerHashsExistants, importerFichierDossier, extensionDe } = await import('./importFichiers')
 const { fichierLaisseDe } = await import('./orphelinDuDepot')
 
@@ -125,6 +142,8 @@ const importer = (nom: string, hashsConnus = new Set<string>()) =>
   importerFichierDossier({ dossierId: 'd1', file: fichier(nom), sousDossierId: null, hashsConnus, userId: 'u1' })
 
 beforeEach(() => {
+  conversion.prevue = false
+  conversion.echoue = false
   etat.pieces = { data: [], error: null }
   etat.documents = { data: [], error: null }
   etat.plafond = null
@@ -405,5 +424,43 @@ describe('importerFichierDossier — rien ne part au stockage avant ce qui peut 
     etat.extraction = { classification: 'facture', date_piece: '2026-03-10', tiers: 'AMAZON US', montant_ttc: 120, devise: 'USD', confiance: 'haute' }
     await expect(importer('invoice.pdf')).rejects.toThrow('Taux de change illisibles : coupure du réseau')
     expect(journal.map((j) => j.action)).not.toContain('upload')
+  })
+})
+
+// LA PHOTO HEIC CONVERTIE EN JPEG AVANT L'IMPORT (demande du cabinet du 19/12/2026, `CONVERSION_HEIC_PREVUE`).
+describe('importerFichierDossier — la photo HEIC convertie en JPEG', () => {
+  const OCTETS_HEIC = [0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63]
+  const importerHeic = (hashsConnus = new Set<string>()) => importerFichierDossier({
+    dossierId: 'd1', file: new File([new Uint8Array(OCTETS_HEIC)], 'IMG_0042.HEIC'), sousDossierId: null, hashsConnus, userId: 'u1',
+  })
+
+  it('drapeau baissé : « Non importé », le refus d’hier, définitif', async () => {
+    const issue = await importerHeic()
+    expect(issue).toMatchObject({ statut: 'erreur', definitif: true })
+    expect(issue.message).toMatch(/^Non importé : format HEIC/)
+    expect(journal).toEqual([])
+  })
+
+  it('drapeau levé : le JPEG part, le message le dit, les deux empreintes retenues dans le lot', async () => {
+    conversion.prevue = true
+    const connus = new Set<string>()
+    const issue = await importerHeic(connus)
+    expect(issue.statut).toBe('ok')
+    expect(issue.message).toMatch(/ — photo HEIC convertie en JPEG \(IMG_0042\.HEIC\)$/)
+    expect(corpsDeposes.map((c) => c.type)).toEqual(['image/jpeg'])
+    expect([...connus].sort()).toEqual(['hash-de-IMG_0042.HEIC', 'hash-de-IMG_0042.jpg'])
+  })
+
+  it('drapeau levé : l’original déjà importé dans le lot se dit doublon, rien n’est envoyé', async () => {
+    conversion.prevue = true
+    expect(await importerHeic(new Set(['hash-de-IMG_0042.HEIC']))).toEqual({ statut: 'doublon', message: 'Déjà présent dans ce dossier — ignoré' })
+    expect(journal).toEqual([])
+  })
+
+  it('drapeau levé, conversion ratée : le refus d’hier', async () => {
+    conversion.prevue = true
+    conversion.echoue = true
+    expect((await importerHeic()).message).toMatch(/^Non importé : format HEIC/)
+    expect(journal).toEqual([])
   })
 })

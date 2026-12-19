@@ -313,7 +313,8 @@ export default function ClientHome() {
       // On emporte la ligne qui vient d'être créée : « Mes pièces » ouvre alors la zone de précision
       // sur ce dépôt-là. C'est le seul moment où le client sait encore pourquoi il a photographié ce
       // reçu — deux mois plus tard, personne au cabinet ne pourra le reconstituer.
-      navigate('/mes-pieces', { state: { preciser: resultat.cible } })
+      // Une photo HEIC convertie en JPEG avant l'envoi (lib/pieceADeposer.ts) : « Mes pièces » le dit, son nom d'origine.
+      navigate('/mes-pieces', { state: { preciser: resultat.cible, ...(resultat.convertie === undefined ? {} : { convertie: resultat.convertie }) } })
     } finally {
       captureEnCours.current = false
       setCapturing(false)
