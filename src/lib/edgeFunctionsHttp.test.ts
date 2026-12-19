@@ -673,6 +673,18 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
     remplacements: [['        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "format", bytes.byteLength)\n', '']],
     scenario: 'une pièce jointe d’un format que le seau n’admet pas : écartée avant tout dépôt, journalisée sans son nom, consignée pour le cabinet',
   },
+  // UNE PHOTO HEIC SOUS UN NOM D'IMAGE (19/12/2026) : la règle des octets retirée de la copie, la photo se dépose en `image/jpeg` ;
+  // une règle qui prendrait tout pour un HEIC écarterait le JPEG témoin.
+  {
+    slug: 'receive-email', quoi: 'la photo HEIC nommée « .jpg » prise à son extension',
+    remplacements: [["  if ((parExtension === 'image/jpeg' || parExtension === 'image/png') && marqueHeic(debut)) return null\n", '']],
+    scenario: 'une photo HEIC d’iPhone nommée « .jpg » : écartée sous `format` avant toute lecture, rien au stockage, son nom hors du journal',
+  },
+  {
+    slug: 'receive-email', quoi: 'tout fichier pris pour une photo HEIC',
+    remplacements: [["  return texte.startsWith('ftyp') && MARQUES_HEIC.has(texte.slice(4))\n", '  return texte.length >= 0\n']],
+    scenario: 'un vrai JPEG nommé « .jpg », témoin de la photo HEIC : lu puis déposé comme hier',
+  },
   {
     slug: 'receive-email', quoi: 'la trace d’un poids refusé jetée',
     remplacements: [['        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "taille", bytes.byteLength)\n', '']],

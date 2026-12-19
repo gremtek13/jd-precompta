@@ -372,14 +372,32 @@ function typeParSignature(o: Uint8Array): string | null {
   return null
 }
 
+// UNE PHOTO HEIC SOUS UN NOM D'IMAGE (relecture adverse du dépôt depuis un iPhone, 19/12/2026). L'iPhone photographie en HEIC
+// (HEIF) ; Mail d'iOS en joint souvent, une application de partage peut la renommer « .jpg », et Safari d'un Mac peut transcoder
+// une photo en HEIC sans changer de lui-même ce qu'il annonce (https://bugs.webkit.org/show_bug.cgi?id=303803). Sous ce nom,
+// l'extension la faisait partir en `image/jpeg`, que ni Textract (JPEG, PNG, PDF, TIFF :
+// https://docs.aws.amazon.com/textract/latest/dg/limits-document.html) ni le poste du cabinet ne lisent. Ses octets font foi :
+// la boîte ISO « ftyp » d'une marque HEVC (ISO/IEC 23008-12, annexe B) à l'octet 4. Une autre marque ISO (AVIF, `mif1`) n'est
+// pas dite HEIC : rien n'est deviné au-delà de la liste. Dans ce bloc, pour que la réception par e-mail l'écarte aussi.
+const MARQUES_HEIC = new Set(['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'hevm', 'hevs'])
+
+/** Les premiers octets d'un HEIC : la boîte « ftyp » d'une marque HEVC. */
+function marqueHeic(debut: Uint8Array): boolean {
+  if (debut.length < 12) return false
+  const texte = String.fromCharCode(...debut.subarray(4, 12))
+  return texte.startsWith('ftyp') && MARQUES_HEIC.has(texte.slice(4))
+}
+
 /**
  * Le type sous lequel une pièce se dépose, ou null si l'application ne la prend pas : son extension d'abord, comme
  * l'import l'a toujours fait ; sinon sa signature — un PDF renommé sans extension reste un PDF. Le type que déclare le
- * navigateur ou l'expéditeur d'un e-mail ne compte pas.
+ * navigateur ou l'expéditeur d'un e-mail ne compte pas. Une extension d'image (JPEG, PNG) sur les octets d'un HEIC ne
+ * vaut rien : la pièce n'est pas prise.
  */
 export function typeDUnePiece(nom: string, debut: Uint8Array): string | null {
   const point = nom.lastIndexOf('.')
   const parExtension = point < 0 ? undefined : TYPES_PAR_EXTENSION.get(nom.slice(point + 1).toLowerCase())
+  if ((parExtension === 'image/jpeg' || parExtension === 'image/png') && marqueHeic(debut)) return null
   return parExtension ?? typeParSignature(debut)
 }
 // ── FIN COPIE bornesDesPieces ────────────────────────────────────────────────────────────────────────────────────────

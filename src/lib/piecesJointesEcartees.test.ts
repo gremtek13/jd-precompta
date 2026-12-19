@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { poids, TAILLE_MAX_PIECE } from './bornesStockage'
 import {
-  CE_QUE_FAIT_LA_MARQUE, ceQueLeCabinetPeutFaire, libelleDuGeste, phraseDeLaLigneVue, phraseDeLaRaison, quandRecue,
+  CE_QUE_FAIT_LA_MARQUE, ceQueLeCabinetPeutFaire, libelleDuGeste, PHOTO_HEIC_AU_CABINET, phraseDeLaLigneVue, phraseDeLaRaison, quandRecue,
   rangerLesEcarts, REFUS_DE_MARQUER, refusDeMarquerVues, SANS_LISTE_EN_COURS, SANS_LISTE_PARTIELLE, titreDuSignalement,
 } from './piecesJointesEcartees'
 import type { PieceJointeEcartee } from './types'
@@ -72,7 +72,7 @@ describe('pourquoi, quand, combien — sans nom', () => {
   it('combien, et ce que le cabinet peut faire : les formats, la borne, l’adresse de collecte ou « Mes pièces »', () => {
     expect(titreDuSignalement(1)).toBe('1 pièce jointe reçue par e-mail n’a pas été déposée')
     expect(titreDuSignalement(3)).toBe('3 pièces jointes reçues par e-mail n’ont pas été déposées')
-    expect(ceQueLeCabinetPeutFaire([ecart()])).toBe('Le client croit l’avoir envoyée : demandez-lui de la renvoyer en PDF, JPEG, PNG ou CSV, et sous 20\u00a0Mo — à l’adresse de collecte du dossier ou dans « Mes pièces ».')
+    expect(ceQueLeCabinetPeutFaire([ecart()])).toBe('Le client croit l’avoir envoyée : demandez-lui de la renvoyer en PDF, JPEG, PNG ou CSV, et sous 20\u00a0Mo — à l’adresse de collecte du dossier ou dans « Mes pièces ». ' + PHOTO_HEIC_AU_CABINET)
     expect(ceQueLeCabinetPeutFaire([ecart(), ecart({ raison: 'taille', octets: TAILLE_MAX_PIECE + 1 })]))
       .toMatch(/^Le client croit les avoir envoyées : demandez-lui de les renvoyer en PDF, JPEG, PNG ou CSV, et sous 20\u00a0Mo chacune/)
     expect(libelleDuGeste(1)).toBe('Marquer comme vue')
@@ -129,10 +129,10 @@ describe('le dépôt qui a échoué (ligne 22.8) : pas du fait du client, son po
       `Le client croit les avoir envoyées, et ce n’est pas de son fait si elles ne sont pas arrivées : demandez-lui de les renvoyer telles quelles — ${ou}.`)
     expect(ceQueLeCabinetPeutFaire([ecart(), depot()])).toBe(
       `Le client croit les avoir envoyées : demandez-lui de renvoyer celle refusée à son format ou à son poids en PDF, JPEG, PNG ou CSV, et sous 20${NBSP}Mo, `
-      + `et telle quelle celle dont le dépôt a échoué (ce n’est pas de son fait) — ${ou}.`)
+      + `et telle quelle celle dont le dépôt a échoué (ce n’est pas de son fait) — ${ou}. ${PHOTO_HEIC_AU_CABINET}`)
     expect(ceQueLeCabinetPeutFaire([ecart(), ecart({ raison: 'taille', octets: TAILLE_MAX_PIECE + 1 }), depot(), depot({ octets: 12 })])).toBe(
       `Le client croit les avoir envoyées : demandez-lui de renvoyer celles refusées à leur format ou à leur poids en PDF, JPEG, PNG ou CSV, et sous 20${NBSP}Mo chacune, `
-      + `et telles quelles celles dont le dépôt a échoué (ce n’est pas de son fait) — ${ou}.`)
+      + `et telles quelles celles dont le dépôt a échoué (ce n’est pas de son fait) — ${ou}. ${PHOTO_HEIC_AU_CABINET}`)
   })
 
   it('l’historique d’une ligne vue, et le rangement : un dépôt échoué se range et se dit comme les autres', () => {
@@ -170,18 +170,18 @@ describe('la pièce jointe arrivée vide (ligne 22.91) : son poids de zéro, et 
   it('mêlée aux autres raisons : chacune sa consigne, celles à renvoyer d’abord, puis celles à vérifier', () => {
     expect(ceQueLeCabinetPeutFaire([ecart(), vide()])).toBe(
       `Le client croit les avoir envoyées : demandez-lui de renvoyer celle refusée à son format ou à son poids en PDF, JPEG, PNG ou CSV, et sous 20${NBSP}Mo, `
-      + `et de vérifier le fichier de celle arrivée vide (qu’il s’ouvre et ne soit pas vide) avant de la renvoyer — ${ou}.`)
+      + `et de vérifier le fichier de celle arrivée vide (qu’il s’ouvre et ne soit pas vide) avant de la renvoyer — ${ou}. ${PHOTO_HEIC_AU_CABINET}`)
     expect(ceQueLeCabinetPeutFaire([depot(), vide(), vide({ id: 'x2' })])).toBe(
       'Le client croit les avoir envoyées : demandez-lui de renvoyer telle quelle celle dont le dépôt a échoué (ce n’est pas de son fait), '
       + `et de vérifier les fichiers de celles arrivées vides (qu’ils s’ouvrent et ne soient pas vides) avant de les renvoyer — ${ou}.`)
     expect(ceQueLeCabinetPeutFaire([ecart(), ecart({ raison: 'taille', octets: TAILLE_MAX_PIECE + 1 }), depot(), vide()])).toBe(
       `Le client croit les avoir envoyées : demandez-lui de renvoyer celles refusées à leur format ou à leur poids en PDF, JPEG, PNG ou CSV, et sous 20${NBSP}Mo chacune, `
       + 'et telle quelle celle dont le dépôt a échoué (ce n’est pas de son fait), '
-      + `et de vérifier le fichier de celle arrivée vide (qu’il s’ouvre et ne soit pas vide) avant de la renvoyer — ${ou}.`)
+      + `et de vérifier le fichier de celle arrivée vide (qu’il s’ouvre et ne soit pas vide) avant de la renvoyer — ${ou}. ${PHOTO_HEIC_AU_CABINET}`)
     // Sans pièce jointe vide, la phrase d'avant, au caractère près.
     expect(ceQueLeCabinetPeutFaire([ecart(), depot()])).toBe(
       `Le client croit les avoir envoyées : demandez-lui de renvoyer celle refusée à son format ou à son poids en PDF, JPEG, PNG ou CSV, et sous 20${NBSP}Mo, `
-      + `et telle quelle celle dont le dépôt a échoué (ce n’est pas de son fait) — ${ou}.`)
+      + `et telle quelle celle dont le dépôt a échoué (ce n’est pas de son fait) — ${ou}. ${PHOTO_HEIC_AU_CABINET}`)
   })
 
   it('comptée dans le titre, rangée et dite dans l’historique comme les autres', () => {
@@ -243,12 +243,13 @@ describe('la table, la fonction qui l’écrit et l’écran disent la même cho
     // La fonction en écrit exactement autant, `bordereau` sous sa constante, levée le 22/11/2026 (BOR6R-Q1).
     expect([...new Set(appels.map((m) => m[1]))].sort()).toEqual([...raisonsDeLaBase].sort())
     expect(RECEIVE_EMAIL).toContain('const BORDEREAUX_ECARTES_A_LA_RECEPTION = true')
-    // Chaque raison de la base a sa phrase, et une consigne à elle (format et taille partagent la leur).
+    // Chaque raison de la base a sa phrase, et une consigne à elle (format et taille partagent la leur, le format y ajoutant la
+    // photo d'iPhone en HEIC, 19/12/2026).
     for (const r of raisonsDeLaBase) {
       expect(phraseDeLaRaison({ raison: r as PieceJointeEcartee['raison'], octets: r === 'vide' ? 0 : TAILLE_MAX_PIECE + 1024 })).not.toBe('')
     }
     const consignes = raisonsDeLaBase.map((r) => ceQueLeCabinetPeutFaire([{ raison: r as PieceJointeEcartee['raison'] }]))
-    expect(new Set(consignes.slice(0, 2)).size).toBe(1)
+    expect(consignes[0]).toBe(`${consignes[1]} ${PHOTO_HEIC_AU_CABINET}`)
     expect(new Set(consignes.slice(1)).size).toBe(4)
   })
 
