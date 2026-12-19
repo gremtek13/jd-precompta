@@ -60861,3 +60861,30 @@ autres attendent des préparées ou un cabinet avec dossier), la restauration à
 impersonation sur les gestes de 325 à 327 ; la préparée 57 rejouée seule, juste. Trois policies d'avant visent encore
 `public`, leur prédicat faux sans session (POLPUB-Q1).
 
+
+### 19/12/2026 — HUITIÈME VAGUE : JANVIER ÉCRIT, LE JOUR RELU, LE JEU DE DÉMONSTRATION RÉGÉNÉRÉ, LA PRÉPARÉE 58
+
+(Agents `dev`, `architecte` et d'exécution ; rien en production.) Huit réponses du cabinet écrites. JANV-Q1 à Q3 : une règle,
+`exerciceEncoreReclame` (`lib/resteAEnvoyer.ts`), sert l'ouverture du dossier (`lib/exerciceOuvertParDefaut.ts`), la tuile
+« Relevés » (`relevesDeLaTuile`) et la carte des paramètres de Cotisations (prop `exerciceReclame`) ; elle vaut toute l'année
+(JANV-Q7 posée) et un exercice clôturé non validé n'est plus réclamé (JANV-Q8). JANV-Q4 : `piecesEtAppelsReclames`, chez le
+client seul (JANV-Q5 et Q6 posées : la Vue d'ensemble du cabinet, l'anneau). CABNEUF-Q3 et Q4 : « Premiers pas » et la phrase
+sous la première année tenue, qui dit que l'exercice en cours reste réclamé (CABNEUF-Q5 posée). La relecture « écran resté
+ouvert » : `lib/jourDeParis.ts`, onze dates écrites et deux refus corrigés, puis le devis neuf, la liste des dossiers, les
+statistiques, l'import PDF et Financement. Une relecture adverse du lot a trouvé l'année qui sautait après une clôture (le
+défaut suivi indéfiniment par `AnneeProvider`) : le premier défaut numérique est gardé ; la balance reprise se fige au fichier
+choisi ; « Premiers pas » compte le dossier du cabinet. Laissé et dit : une facture commencée le 31/12 à 23 h 50, jamais
+redatée, part au 01/01. Le jeu de démonstration (DEMO-JEU-Q1 (A), points 1 à 4 et 6) régénéré puis relu en adversaire sur des
+copies à 327 : jours ouvrés (112 mouvements déplacés), CARPIMKO le 10, l'Ordre en « Cotisations professionnelles » (628100, BY),
+l'acompte Urssaf de décembre 2026 saisi (régularisation estimée 817 €, un geste « Associer cette échéance » ajouté en 1.5),
+libellés de la CFE et des virements, frais de compte fixes ; 2035 de 2025 : AA 58 850,05, CP 27 794,12 ; FEC 485 lignes, 223
+écritures ; 809 gestes, SHA-256 `21188443…` ; preuve, contrôleur, déroulés (56 et 21 étapes) sans faute. Non recoupé : le jour
+de prélèvement de la CARPIMKO en 2025-2026, la cotisation ordinale, la date de débit d'une CFE. Laissé : l'énergie et la
+papeterie en « Achats fournisseurs » (CAT606-Q1), des séances jusqu'à 158 €, un emprunt sans immobilisation. Le banc : trois
+fautes du matin corrigées (en-tête des widgets à 768 px, focus d'une visite, guillemets des « dont » de CL). La préparée 58
+(`policies_anciennes_aux_seuls_connectes`) : la relecture nommait trois policies au rôle public, le catalogue en compte
+cinquante-trois (50 sur 35 tables, 3 sur `storage.objects`), recomptées en production ; `alter policy … to authenticated`,
+gardes de tête et de fin par empreinte, bloc PU de `rls.sql` (EN ATTENTE), huit essais acceptant les deux états ; sur copie :
+seule et en chaîne dans trois ordres, 2 100 sondes de sept profils identiques avant et après, retours rendant la signature.
+Non vérifié : l'`alter policy` du stockage en production. Suite entière avant les trois derniers commits : 1 378 fichiers,
+31 722 tests verts.
