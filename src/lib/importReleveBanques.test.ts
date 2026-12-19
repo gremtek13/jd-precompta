@@ -23,6 +23,22 @@
 //             https://help.qonto.com/en/articles/4359527 (les champs « Settlement date (UTC) », « Total amount (incl.
 //             VAT) ») ; le format de date « DD-MM-YYYY HH:mm:ss » relevé par
 //             https://dev.classmethod.jp/articles/retrieve-qontos-transactions-via-api/
+//   [FORTUNEO] connecteur Fortuneo de Cozy Cloud, `lib.js` — https://orandin.github.io/cozy-konnector-bank-fortuneo/lib.js.html
+//             (l'exemple « Date;Valeur;Libellé;Débit;Crédit; » puis « 31/12/18;01/01/19;INTERETS 2018;;38,67; » : point-virgule
+//             final, année sur deux chiffres, virgule décimale ; le fichier lu en `latin1`, ses lignes coupées sur « \r\n »).
+//             Ce qu'il n'établit pas : le signe d'un débit (aucun exemple de débit) — les deux signes sont joués.
+//   [OF-CMSO] OpenFlyers, « Modèle d'import de relevé bancaire CSV CMSO avec tabulation » (Crédit Mutuel du Sud-Ouest, groupe
+//             Arkéa) — https://doc4-fr.openflyers.com/Modèle-d%27import-de-relevé-bancaire-CSV-CMSO-avec-tabulation (ISO-8859-15,
+//             tabulation, « Date operation, Date valeur, Libelle, Debit, Credit » sans accents, une ligne vide après l'en-tête,
+//             le point décimal, un débit écrit en positif, des lignes vides ou de tabulations seules en fin de fichier).
+//   [OF-BNPPRO] OpenFlyers, « Modèle d'import de relevé bancaire CSV BNP professionnel avec point-virgule » —
+//             https://doc4-fr.openflyers.com/Modèle-d%27import-de-relevé-bancaire-CSV-BNP-professionnel-avec-point-virgule (six
+//             colonnes sans en-tête : date d'opération, protocole, description, libellé, « date comptable », montant signé au
+//             point décimal ; la première ligne, le compte et son solde).
+//   [SHINE]   question « Export OFX depuis banque SHINE » sur Launchpad — https://answers.launchpad.net/homebank/+question/809246
+//             (le bloc d'une opération : TRNTYPE DEBIT, DTPOSTED et DTUSER à huit chiffres, TRNAMT « -4.60 », un FITID à tirets,
+//             un MEMO sans NAME). L'enveloppe du fichier n'y est pas : celle du jeu d'essai est celle de la spécification OFX 1.0.2.
+//   [OFX102]  spécification OFX 1.0.2, l'agrégat STMTTRN : NAME est un texte de 32 caractères au plus (« A-32 »).
 //   [BOURSO]  aide de BoursoBank, « Comment et sous quels formats puis-je exporter mes mouvements… » —
 //             https://www.boursobank.com/aide-en-ligne/banque/releves-et-documents-bancaires/question/comment-et-sous-quels-formats-puis-je-exporter-mes-mouvements-de-compte-et-de-carte-bancaire-26780
 import { readFileSync } from 'node:fs'
@@ -30,10 +46,10 @@ import { describe, expect, it } from 'vitest'
 import { colonneDeLaDateDeValeur, detectColumnMapping, estUnSoldeCourant, lignesDeDonnees, parseCsv, parseMontantBancaire, refusDeLaDevise, refusDuDecoupage } from './csv'
 import {
   AUCUNE_DECISION, douteDuSens, interpreterReleve, partagerParMultiplicite, phraseDeLOrigineDesSoldes, phraseDesDatesUniverselles,
-  phraseDesEcartees, phraseDuSoldeCourant, refusDesLignesATrancher, refusDesTableauxSuivants, refusDuReglage, signatureMouvement,
-  type MouvementSigne, type ReglageDeLImport,
+  phraseDesEcartees, phraseDesRecouvrements, phraseDuSoldeCourant, recouvrements, refusDesLignesATrancher, refusDesTableauxSuivants,
+  refusDuReglage, signatureMouvement, type MouvementSigne, type ReglageDeLImport,
 } from './importReleve'
-import { decoderReleve, lireReleveOfxQif } from './releveOfxQif'
+import { decoderReleve, lireReleveOfxQif, REGLAGE_OFX_QIF } from './releveOfxQif'
 import { controlerSolde, phraseDesSoldes } from './soldeReleve'
 
 // Les octets d'un jeu d'essai dans l'encodage de sa banque.
@@ -461,5 +477,198 @@ describe('IMPORT-Q1 (A) — la colonne du solde courant, prouvée, tire le contr
       + '02/11/2026;PRLV FICTIF;-10,00;;100,00\n'))
     expect(r.releve.soldeCourant).toEqual({ etat: 'muet', raison: 'deux ordres' })
     expect(r.controle).toBeNull()
+  })
+})
+
+describe('Fortuneo [FORTUNEO]', () => {
+  it('« Date;Valeur;Libellé;Débit;Crédit; » : l’année sur deux chiffres, le point-virgule final, le passage d’année à la date d’opération', () => {
+    const r = commeLEcran(octets('fortuneo.csv', 'iso-8859-15'))
+    expect(r.refus).toBeNull()
+    expect(r.detection).toMatchObject({ format: 'debit_credit', colDate: 0, colLibelle: 2, colDebit: 3, colCredit: 4, ligneEnTete: 0, doute: null })
+    // « 31/12/25 » valeur « 02/01/26 » : les intérêts de 2025 restent en 2025, datés de l'opération.
+    expect(r.releve.operations.map((o) => [o.date, o.libelle, o.montant])).toEqual([
+      ['2026-01-05', 'CB PHARMACIE FICTIVE 03/01', -12.5], ['2026-01-02', 'VIR SEPA CPAM FICTIVE', 312.8],
+      ['2025-12-31', 'INTERETS 2025', 0.38], ['2025-12-31', 'PRLV SEPA URSSAF FICTIVE', -1053.57],
+    ])
+    expect(r.releve.ecartees).toEqual([])
+    expect(r.releve.soldes).toEqual([])
+    // « Valeur » seul n'est pas un en-tête de date de valeur que l'import reconnaisse : la date de valeur n'est pas gardée.
+    expect(r.reglage.colDateValeur).toBeNull()
+    expect(r.doute).toBeNull()
+  })
+
+  it('le signe d’un débit, que la source ne montre pas : écrit en négatif, le même relevé', () => {
+    const positif = commeLEcran(octets('fortuneo.csv', 'iso-8859-15'))
+    const negatif = commeLEcran(retouche('fortuneo.csv', (t) => t.replace(';12,50;', ';-12,50;').replace(';1 053,57;', ';-1 053,57;')))
+    expect(negatif.refus).toBeNull()
+    expect(lus(negatif)).toEqual(lus(positif))
+    expect(negatif.doute).toBeNull()
+  })
+})
+
+describe('Crédit Mutuel du Sud-Ouest (Arkéa) [OF-CMSO]', () => {
+  it('à tabulations, en-tête sans accents, une ligne vide après lui, point décimal, débit positif, fin de tabulations seules', () => {
+    const r = commeLEcran(octets('cmso-tabulations.csv', 'iso-8859-15'))
+    expect(r.refus).toBeNull()
+    expect(r.detection).toMatchObject({ format: 'debit_credit', colDate: 0, colLibelle: 2, colDebit: 3, colCredit: 4, ligneEnTete: 0, doute: null })
+    expect(r.reglage.colDateValeur).toBe(1)
+    expect(r.releve.operations.map((o) => [o.date, o.montant, o.dateValeur])).toEqual([
+      ['2026-12-04', 530, '2026-12-04'], ['2026-12-04', -2.55, '2026-12-04'], ['2026-12-09', -1053.57, '2026-12-09'],
+      ['2026-12-15', 312.8, '2026-12-16'],
+    ])
+    // Les lignes vides et la ligne de tabulations seules ne sont ni des opérations ni des écartées.
+    expect(r.releve.ecartees).toEqual([])
+    expect(r.releve.soldes).toEqual([])
+  })
+})
+
+describe('BNP Paribas professionnel [OF-BNPPRO]', () => {
+  it('six colonnes sans en-tête : le compte retiré, le libellé de la quatrième, daté de la première colonne', () => {
+    const r = commeLEcran(octets('bnp-professionnel.csv', 'iso-8859-15'))
+    expect(r.refus).toBeNull()
+    expect(r.detection).toMatchObject({ format: 'signe', colDate: 0, colMontant: 5, colLibelle: 3, ligneEnTete: null })
+    expect(r.retirees).toEqual([['Compte à Vue', 'CABINET FICTIF', '****0000', '08/12/2026', '', '9 025.61']])
+    // La cinquième colonne (« date comptable » pour OpenFlyers, qui ne la lit pas) ne date rien : sans en-tête qui la nomme,
+    // BANQ-Q1 ne s'applique pas. Le prélèvement du 30/11, passé au compte le 01/12, reste un mouvement du 30/11.
+    expect(r.releve.operations.map((o) => [o.date, o.libelle, o.montant])).toEqual([
+      ['2026-12-05', 'URSSAF FICTIVE ECH/051226 ID EME', -40.71], ['2026-12-05', '00000 0000', -260.15],
+      ['2026-11-30', 'D.G.F.I.P. FICTIVE ECH/1130 ID EME', -16], ['2026-11-28', '/DE CPAM FICTIVE /MOTIF PAIEMENT FSE', 7.43],
+    ])
+    expect(r.releve.ecartees).toEqual([])
+    expect(r.doute).toBeNull()
+  })
+})
+
+describe('Shine [SHINE, OFX102]', () => {
+  it('l’OFX d’une opération à MEMO sans NAME : le MEMO fait le libellé, DTPOSTED la date, DTUSER ignorée', () => {
+    const texte = ['OFXHEADER:100', 'DATA:OFXSGML', 'VERSION:102', 'SECURITY:NONE', 'ENCODING:USASCII', 'CHARSET:1252',
+      'COMPRESSION:NONE', 'OLDFILEUID:NONE', 'NEWFILEUID:NONE', '', '<OFX>', '<BANKMSGSRSV1>', '<STMTTRNRS>', '<TRNUID>0',
+      '<STATUS>', '<CODE>0', '<SEVERITY>INFO', '</STATUS>', '<STMTRS>', '<CURDEF>EUR', '<BANKACCTFROM>', '<BANKID>99999',
+      '<BRANCHID>00001', '<ACCTID>00000000000', '<ACCTTYPE>CHECKING', '</BANKACCTFROM>', '<BANKTRANLIST>', '<DTSTART>20261101',
+      '<DTEND>20261130', '<STMTTRN>', '<TRNTYPE>DEBIT', '<DTPOSTED>20261130', '<DTUSER>20261128', '<TRNAMT>-4.60',
+      '<FITID>AAAAA-BBBBB-CCCCC-DDDDD', '<MEMO>PARKING FICTIF', '</STMTTRN>', '<STMTTRN>', '<TRNTYPE>CREDIT',
+      '<DTPOSTED>20261103', '<DTUSER>20261103', '<TRNAMT>312.80', '<FITID>AAAAA-BBBBB-CCCCC-EEEEE', '<MEMO>CPAM FICTIVE',
+      '</STMTTRN>', '</BANKTRANLIST>', '</STMTRS>', '</STMTTRNRS>', '</BANKMSGSRSV1>', '</OFX>', ''].join('\r\n')
+    const l = lireReleveOfxQif(decoderReleve(new TextEncoder().encode(texte)).texte)
+    expect(l?.refus).toBeNull()
+    if (!l || l.refus !== null) throw new Error('refusé')
+    const releve = interpreterReleve(l.lignes, REGLAGE_OFX_QIF, AUCUNE_DECISION, [], '2099-12-31')
+    expect(releve.operations.map((o) => [o.date, o.libelle, o.montant])).toEqual([
+      ['2026-11-30', 'PARKING FICTIF', -4.6], ['2026-11-03', 'CPAM FICTIVE', 312.8],
+    ])
+    expect(releve.ecartees).toEqual([])
+  })
+})
+
+// UNE ANNÉE ENTIÈRE (le praticien du MVP importera douze mois de 2025 puis ceux de 2026) : douze fichiers mensuels de la forme
+// du Crédit Mutuel (« Date;Date de valeur;Débit;Crédit;Libellé;Solde », UTF-8 à marque d'ordre, [OF] et le jeu
+// `credit-mutuel.csv`), importés à la suite ; puis un mois redéposé ; puis l'export de l'année, dans la même forme, puis en OFX.
+describe('Une année entière, mois par mois, puis l’année d’un seul fichier', () => {
+  type Op = { jour: string; libelle: string; centimes: number }
+  const LONG_URSSAF = 'PRLV SEPA URSSAF FICTIVE COTISATIONS PROVISIONNELLES'
+  const LONG_CPAM = 'VIR SEPA CPAM FICTIVE PAIEMENT FSE LOT 0000'
+  // Les opérations d'un mois de 2025, au jour de la banque (« JJ/MM/2025 »), du plus ancien au plus récent. Deux passages
+  // identiques à la pharmacie le même jour ; le 31 décembre a une opération.
+  function operationsDuMois(m: number): Op[] {
+    const mm = String(m).padStart(2, '0')
+    const dernier = new Date(Date.UTC(2025, m, 0)).getUTCDate()
+    return [
+      { jour: `02/${mm}/2025`, libelle: LONG_CPAM, centimes: 150000 + m * 1001 },
+      { jour: `05/${mm}/2025`, libelle: LONG_URSSAF, centimes: -(90000 + m * 7) },
+      { jour: `12/${mm}/2025`, libelle: 'CB PHARMACIE FICTIVE', centimes: -1250 },
+      { jour: `12/${mm}/2025`, libelle: 'CB PHARMACIE FICTIVE', centimes: -1250 },
+      { jour: `20/${mm}/2025`, libelle: 'VIR MUTUELLE FICTIVE', centimes: 2300 + m },
+      { jour: `${dernier}/${mm}/2025`, libelle: 'FRAIS TENUE DE COMPTE FICTIFS', centimes: -890 },
+    ]
+  }
+  const montant = (c: number) => (c / 100).toFixed(2).replace('.', ',').replace(/^(-?\d+)(\d{3}),/, '$1 $2,')
+  // Le fichier de la forme du Crédit Mutuel, son solde courant tenu depuis `ouverture` (en centimes).
+  function fichier(ops: readonly Op[], ouverture: number): Uint8Array {
+    let solde = ouverture
+    const lignes = ops.map((o) => {
+      solde += o.centimes
+      return `${o.jour};${o.jour};${o.centimes < 0 ? montant(o.centimes) : ''};${o.centimes > 0 ? montant(o.centimes) : ''};${o.libelle};${montant(solde)}`
+    })
+    return new TextEncoder().encode(`\ufeffDate;Date de valeur;Débit;Crédit;Libellé;Solde\r\n${lignes.join('\r\n')}\r\n`)
+  }
+  type EnBase = MouvementSigne & { source_fichier: string | null }
+  const ouvertureDuMois: number[] = []
+  let cumul = 1_000_00
+  for (let m = 1; m <= 12; m++) {
+    ouvertureDuMois[m] = cumul
+    cumul += operationsDuMois(m).reduce((s, o) => s + o.centimes, 0)
+  }
+  // Ce que l'écran insère : les nouvelles, sous le nom du fichier (`source_fichier`), après le recouvrement dit.
+  function importer(o: Uint8Array, nom: string, enBase: EnBase[]) {
+    const r = commeLEcran(o, enBase)
+    const chevauche = recouvrements(r.nouvelles.map((n) => n.date), enBase)
+    enBase.push(...r.nouvelles.map((n) => ({ date: n.date, libelle: n.libelle, montant: n.montant, source_fichier: nom })))
+    return { r, chevauche }
+  }
+  function lesDouzeMois(): EnBase[] {
+    const enBase: EnBase[] = []
+    for (let m = 1; m <= 12; m++) {
+      const { r, chevauche } = importer(fichier(operationsDuMois(m), ouvertureDuMois[m]), `releve-2025-${m}.csv`, enBase)
+      expect(r.refus).toBeNull()
+      expect(r.nouvelles).toHaveLength(6)
+      expect(r.dejaPresentes).toBe(0)
+      expect(chevauche).toEqual([])
+      expect(r.controle).toMatchObject({ coherent: true, soldeInitial: ouvertureDuMois[m] / 100 })
+    }
+    return enBase
+  }
+
+  it('douze mois à la suite : chacun entier, ses deux paiements identiques compris, son solde courant cohérent, aucun recouvrement', () => {
+    const enBase = lesDouzeMois()
+    expect(enBase).toHaveLength(72)
+    expect(enBase.filter((l) => l.date === '2025-12-31')).toHaveLength(1)
+    const total = enBase.reduce((s, l) => s + Math.round(l.montant * 100), 0)
+    expect(total).toBe(cumul - 1_000_00)
+  })
+
+  it('un mois redéposé : tout est reconnu, rien n’entre', () => {
+    const enBase = lesDouzeMois()
+    const { r, chevauche } = importer(fichier(operationsDuMois(3), ouvertureDuMois[3]), 'releve-2025-3-bis.csv', enBase)
+    expect(r.dejaPresentes).toBe(6)
+    expect(r.nouvelles).toEqual([])
+    expect(chevauche).toEqual([])
+    expect(enBase).toHaveLength(72)
+  })
+
+  it('l’export de l’année dans la même forme : tout est reconnu, le solde courant de l’année cohérent, rien ne double', () => {
+    const enBase = lesDouzeMois()
+    const annee = Array.from({ length: 12 }, (_, i) => operationsDuMois(i + 1)).flat()
+    const { r } = importer(fichier(annee, ouvertureDuMois[1]), 'releve-2025.csv', enBase)
+    expect(r.refus).toBeNull()
+    expect(r.releve.operations).toHaveLength(72)
+    expect(r.dejaPresentes).toBe(72)
+    expect(r.nouvelles).toEqual([])
+    expect(r.controle).toMatchObject({ coherent: true, soldeInitial: 1000, soldeFinal: cumul / 100 })
+    expect(enBase).toHaveLength(72)
+  })
+
+  it('l’année en OFX, NAME tronqué à 32 caractères : les libellés longs ne se reconnaissent pas, et le recouvrement nomme les douze mois avant le clic', () => {
+    // Le même relevé sous un autre format : la règle de `phraseDesRecouvrements`. Les deux opérations aux libellés courts de
+    // chaque mois se reconnaissent ; les deux aux libellés longs (plus de 32 caractères, [OFX102]) entreraient deux fois.
+    const enBase = lesDouzeMois()
+    const annee = Array.from({ length: 12 }, (_, i) => operationsDuMois(i + 1)).flat()
+    const ofx = ['OFXHEADER:100', 'DATA:OFXSGML', 'VERSION:102', 'SECURITY:NONE', 'ENCODING:USASCII', 'CHARSET:1252', 'COMPRESSION:NONE',
+      'OLDFILEUID:NONE', 'NEWFILEUID:NONE', '', '<OFX>', '<BANKMSGSRSV1>', '<STMTTRNRS>', '<TRNUID>0', '<STMTRS>', '<CURDEF>EUR',
+      '<BANKACCTFROM>', '<BANKID>99999', '<BRANCHID>00001', '<ACCTID>00000000000', '<ACCTTYPE>CHECKING', '</BANKACCTFROM>',
+      '<BANKTRANLIST>', '<DTSTART>20250101', '<DTEND>20251231',
+      ...annee.flatMap((o, i) => ['<STMTTRN>', `<TRNTYPE>${o.centimes < 0 ? 'DEBIT' : 'CREDIT'}`,
+        `<DTPOSTED>${o.jour.slice(6)}${o.jour.slice(3, 5)}${o.jour.slice(0, 2)}`, `<TRNAMT>${(o.centimes / 100).toFixed(2)}`,
+        `<FITID>FICTIF${i}`, `<NAME>${o.libelle.slice(0, 32)}`, '</STMTTRN>']),
+      '</BANKTRANLIST>', '</STMTRS>', '</STMTTRNRS>', '</BANKMSGSRSV1>', '</OFX>', ''].join('\r\n')
+    const l = lireReleveOfxQif(ofx)
+    if (!l || l.refus !== null) throw new Error(`refusé : ${l?.refus}`)
+    const releve = interpreterReleve(l.lignes, REGLAGE_OFX_QIF, AUCUNE_DECISION, [], '2099-12-31')
+    expect(releve.operations).toHaveLength(72)
+    const { nouvelles, dejaPresentes } = partagerParMultiplicite(releve.operations, enBase)
+    expect(dejaPresentes).toBe(48)
+    expect(nouvelles).toHaveLength(24)
+    const chevauche = recouvrements(nouvelles.map((n) => n.date), enBase)
+    expect(chevauche.map((c) => c.source)).toEqual(Array.from({ length: 12 }, (_, i) => `releve-2025-${i + 1}.csv`))
+    expect(phraseDesRecouvrements(chevauche)).toMatch(/^La période de ce relevé recouvre celle d’un relevé déjà importé : « releve-2025-1\.csv »/)
   })
 })
