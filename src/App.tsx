@@ -32,33 +32,35 @@ import { maTresorerieOuverte, TRESORERIE_A_90_JOURS_OFFERTE } from './lib/tresor
 import SousLaLectureDuDossier from './components/SousLaLectureDuDossier'
 import PrechargementDeLOnglet from './pages/dossier/PrechargementDeLOnglet'
 import { LECTURES_DU_CLIENT_RESSERREES } from './lib/caseDossier'
+import { CHARGEURS_DES_PAGES, cheminDuFragment, prechargerLaPage } from './pages/chargeursDesPages'
 
 // LE PREMIER CHARGEMENT (05/12/2026) : les écrans d'après la connexion se chargent à leur première visite (`lazy`), sous le
 // « Chargement… » de la coque (Layout.tsx) ; l'entrée ne porte plus que les portes (connexion, code, mot de passe) et la coque.
-const SecuriteDuCompte = lazy(() => import('./pages/SecuriteDuCompte'))
-const DossiersList = lazy(() => import('./pages/DossiersList'))
+// Leurs imports vivent dans pages/chargeursDesPages.ts, que le préchargement de la première page appelle aussi (19/12/2026).
+const SecuriteDuCompte = lazy(CHARGEURS_DES_PAGES.SecuriteDuCompte)
+const DossiersList = lazy(CHARGEURS_DES_PAGES.DossiersList)
 // Son onglet part en même temps qu'elle : `PrechargementDeLOnglet`, autour de ses deux routes (plus bas).
-const DossierDetail = lazy(() => import('./pages/DossierDetail'))
-const ClientHome = lazy(() => import('./pages/ClientHome'))
-const ClientUpload = lazy(() => import('./pages/ClientUpload'))
-const ClientInformations = lazy(() => import('./pages/ClientInformations'))
-const ClientSimulation = lazy(() => import('./pages/ClientSimulation'))
-const ClientVentes = lazy(() => import('./pages/ClientVentes'))
-const ClientBanque = lazy(() => import('./pages/ClientBanque'))
-const ClientCaisse = lazy(() => import('./pages/ClientCaisse'))
-const ClientComptes = lazy(() => import('./pages/ClientComptes'))
-const ClientDocuments = lazy(() => import('./pages/ClientDocuments'))
-const ClientLettresDeMission = lazy(() => import('./pages/ClientLettresDeMission'))
-const ClientDemandes = lazy(() => import('./pages/ClientDemandes'))
-const ClientAchats = lazy(() => import('./pages/ClientAchats'))
-const ClientNotesDeFrais = lazy(() => import('./pages/ClientNotesDeFrais'))
-const ClientEcheancier = lazy(() => import('./pages/ClientEcheancier'))
-const ClientAnalyse = lazy(() => import('./pages/ClientAnalyse'))
-const ClientTresorerie = lazy(() => import('./pages/ClientTresorerie'))
-const SuperAdminPage = lazy(() => import('./pages/SuperAdminPage'))
-const EquipePage = lazy(() => import('./pages/EquipePage'))
-const CabinetBrandingPage = lazy(() => import('./pages/CabinetBrandingPage'))
-const RetourBanque = lazy(() => import('./pages/RetourBanque'))
+const DossierDetail = lazy(CHARGEURS_DES_PAGES.DossierDetail)
+const ClientHome = lazy(CHARGEURS_DES_PAGES.ClientHome)
+const ClientUpload = lazy(CHARGEURS_DES_PAGES.ClientUpload)
+const ClientInformations = lazy(CHARGEURS_DES_PAGES.ClientInformations)
+const ClientSimulation = lazy(CHARGEURS_DES_PAGES.ClientSimulation)
+const ClientVentes = lazy(CHARGEURS_DES_PAGES.ClientVentes)
+const ClientBanque = lazy(CHARGEURS_DES_PAGES.ClientBanque)
+const ClientCaisse = lazy(CHARGEURS_DES_PAGES.ClientCaisse)
+const ClientComptes = lazy(CHARGEURS_DES_PAGES.ClientComptes)
+const ClientDocuments = lazy(CHARGEURS_DES_PAGES.ClientDocuments)
+const ClientLettresDeMission = lazy(CHARGEURS_DES_PAGES.ClientLettresDeMission)
+const ClientDemandes = lazy(CHARGEURS_DES_PAGES.ClientDemandes)
+const ClientAchats = lazy(CHARGEURS_DES_PAGES.ClientAchats)
+const ClientNotesDeFrais = lazy(CHARGEURS_DES_PAGES.ClientNotesDeFrais)
+const ClientEcheancier = lazy(CHARGEURS_DES_PAGES.ClientEcheancier)
+const ClientAnalyse = lazy(CHARGEURS_DES_PAGES.ClientAnalyse)
+const ClientTresorerie = lazy(CHARGEURS_DES_PAGES.ClientTresorerie)
+const SuperAdminPage = lazy(CHARGEURS_DES_PAGES.SuperAdminPage)
+const EquipePage = lazy(CHARGEURS_DES_PAGES.EquipePage)
+const CabinetBrandingPage = lazy(CHARGEURS_DES_PAGES.CabinetBrandingPage)
+const RetourBanque = lazy(CHARGEURS_DES_PAGES.RetourBanque)
 
 // Un lien « Mot de passe oublié » refusé (expiré, déjà servi) alors qu'une AUTRE session est ouverte dans ce
 // navigateur : il se dit avant l'application, sans fermer la session en place.
@@ -108,6 +110,14 @@ function Gate() {
   useEffect(() => {
     if (!loading && lireRetourDuLien(window.location.href).nature !== 'aucun') navigate('/', { replace: true })
   }, [loading, navigate])
+
+  // LE MORCEAU DE LA PREMIÈRE PAGE (19/12/2026, pages/chargeursDesPages.ts) : dès que le rôle est lu, celui de la page que l'adresse
+  // montera part, pendant la lecture des modules du cabinet, au lieu d'attendre le rendu des routes. Rien n'est monté ni décidé ici.
+  // Des accès illisibles n'ouvrent aucun écran : aucun morceau ne part.
+  useEffect(() => {
+    if (role === null || accesIllisibles) return
+    prechargerLaPage(role, cheminDuFragment(window.location.hash))
+  }, [role, accesIllisibles])
 
   // LE SECOND FACTEUR (ligne 51.5, étape C7) : une session dont le compte a un facteur vérifié et qui n'a pas donné son code
   // n'ouvre aucun écran. La porte se lit sur la session elle-même (son jeton et la copie de l'utilisateur qu'elle porte,
