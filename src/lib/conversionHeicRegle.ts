@@ -43,6 +43,31 @@ export const QUALITE_JPEG = 0.9
  */
 export const TAILLE_VISEE = 10 * 1024 * 1024
 
+// LE POIDS DE LA PHOTO, JUGÉ AVANT TOUTE LECTURE (relecture adverse de la conversion, 19/12/2026). Le décodage lit le fichier
+// ENTIER en mémoire (libheif le recopie de plus dans son tas WebAssembly) : sans borne, un fichier de plusieurs centaines de Mo
+// nommé « .heic » pouvait faire tomber l'onglet d'un téléphone. 50 Mio, c'est cinq fois la plus lourde photo que l'on attend :
+// une photo HEIC de 48 Mpx d'iPhone pèse moins de 10 Mio, et la pièce déposée elle-même est bornée à 20 Mio
+// (`TAILLE_MAX_PIECE`). Au-delà, la conversion n'est pas tentée, et le refus d'hier se dit (format HEIC, son remède).
+export const POIDS_MAX_HEIC = 50 * 1024 * 1024
+
+/** La photo est-elle assez légère pour être lue en mémoire et convertie ? */
+export function poidsAdmisPourLaConversion(taille: number): boolean {
+  return Number.isFinite(taille) && taille >= 0 && taille <= POIDS_MAX_HEIC
+}
+
+// LES DIMENSIONS ANNONCÉES, JUGÉES AVANT LE DÉCODAGE PAR LIBHEIF (même relecture). libheif lit les dimensions de l'image dans
+// son conteneur sans décoder un pixel (`get_width`, `get_height` d'une poignée) ; le décodage pose ensuite TROIS copies RGBA de
+// la pleine taille (le tas WebAssembly, l'`ImageData`, le canevas), quatre octets par pixel. Sur un appareil tactile — un
+// téléphone Android, dont Chrome ne décode pas le HEIC, ou un iPhone d'avant iOS 17 —, au-delà de `AIRE_MAX` (16 777 216
+// pixels, la limite du canevas de Safari sur iOS, qui rend sinon une image vide), on ne décode pas : trois copies d'une photo de
+// 48 Mpx pèsent près de 600 Mo. Une photo de 12 Mpx (4 032 × 3 024) passe ; le refus d'hier se dit pour une plus grande, avec
+// son remède (« Le plus compatible » enregistre en JPEG). Sur un poste de travail, pas de borne de plus que le poids.
+/** Les dimensions annoncées par le conteneur se décodent-elles par libheif sur cet appareil ? */
+export function pixelsAdmisParLibheif(largeur: number, hauteur: number, tactile: boolean): boolean {
+  if (!Number.isInteger(largeur) || !Number.isInteger(hauteur) || largeur <= 0 || hauteur <= 0) return false
+  return !tactile || largeur * hauteur <= AIRE_MAX
+}
+
 export interface Dimensions { largeur: number; hauteur: number }
 
 /**

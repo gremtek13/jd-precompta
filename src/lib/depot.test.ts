@@ -133,7 +133,7 @@ vi.mock('./extraction', async (importOriginal) => {
 // LA CONVERSION D'UNE PHOTO HEIC (lib/pieceADeposer.ts) : le drapeau joué dans ses deux états par un accesseur, baissé par
 // défaut (tous les tests d'avant le jouent ainsi) ; la conversion du navigateur simulée, chaque appel rendant un JPEG DIFFÉRENT
 // (`conversion.varie`) pour éprouver la réservation de l'original dans un lot.
-const conversion = { prevue: false, appels: 0, echoue: false, varie: false }
+const conversion = { prevue: false, appels: 0, echoue: false, varie: false, nonChargee: false }
 vi.mock('./conversionHeicRegle', async (importOriginal) => {
   const reel = await importOriginal<typeof import('./conversionHeicRegle')>()
   return { ...reel, get CONVERSION_HEIC_PREVUE() { return conversion.prevue } }
@@ -147,6 +147,7 @@ vi.mock('./conversionHeic', async (importOriginal) => {
       const rang = conversion.appels
       await Promise.resolve()
       if (conversion.echoue) throw new reel.ConversionImpossible('decodage')
+      if (conversion.nonChargee) throw new reel.ConversionImpossible('chargement')
       return new Blob([new Uint8Array([0xff, 0xd8, 0xff]), `jpeg${conversion.varie ? rang : ''}`], { type: 'image/jpeg' })
     },
   }
@@ -171,6 +172,7 @@ beforeEach(() => {
   conversion.appels = 0
   conversion.echoue = false
   conversion.varie = false
+  conversion.nonChargee = false
   etat.presents = new Set()
   etat.lectureDoublonLeve = false
   etat.uploadError = null
@@ -679,6 +681,16 @@ describe('deposerFichier — la photo HEIC convertie en JPEG', () => {
     conversion.echoue = true
     const issue = await deposerFichier('d1', photoHeic(), new Set())
     expect(issue.statut === 'erreur' && issue.message).toMatch(/^format HEIC .*« Prendre une photo »/)
+    expect(etat.lectures).toBe(0)
+    expect(journal).toEqual([])
+  })
+
+  it('le décodeur qui ne se charge pas : dit comme tel, sans le remède du format, rien lu, rien envoyé', async () => {
+    conversion.prevue = true
+    conversion.nonChargee = true
+    const { CONVERSION_NON_CHARGEE } = await import('./pieceADeposer')
+    const issue = await deposerFichier('d1', photoHeic(), new Set())
+    expect(issue).toEqual({ statut: 'erreur', message: CONVERSION_NON_CHARGEE })
     expect(etat.lectures).toBe(0)
     expect(journal).toEqual([])
   })

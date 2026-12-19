@@ -17,7 +17,7 @@ interface Journal { natif: number; libheif: number; essais: EssaiDEncodage[]; li
 
 function outils(options: {
   natif?: 'ok' | 'leve'
-  libheif?: 'ok' | 'leve'
+  libheif?: 'ok' | 'leve' | 'non_chargee' | 'dimensions'
   largeur?: number
   hauteur?: number
   tailles?: number[]
@@ -42,6 +42,9 @@ function outils(options: {
       decoderParLibheif: async () => {
         journal.libheif += 1
         if ((options.libheif ?? 'ok') === 'leve') throw new Error('libheif')
+        // Le fichier de libheif qui ne se charge pas : l'erreur de Chromium pour un import dynamique raté.
+        if (options.libheif === 'non_chargee') throw new TypeError('Failed to fetch dynamically imported module: https://exemple.invalid/assets/libheif-bundle.mjs')
+        if (options.libheif === 'dimensions') throw new ConversionImpossible('dimensions')
         return image()
       },
       encoder: async (_i, essai) => {
@@ -114,5 +117,27 @@ describe('convertirEnJpeg', () => {
     await expect(convertirEnJpeg(photo, o)).rejects.toMatchObject({ code: 'dimensions' })
     expect(journal.essais).toEqual([])
     expect(journal.liberations).toBe(1)
+  })
+
+  it('une photo plus lourde que 50 Mio : `trop_lourde` avant toute lecture, aucun décodeur appelé', async () => {
+    const { outils: o, journal } = outils({})
+    const lourde = new Blob([new Uint8Array(16)])
+    Object.defineProperty(lourde, 'size', { value: 50 * MIO + 1 })
+    await expect(convertirEnJpeg(lourde, o)).rejects.toMatchObject({ code: 'trop_lourde' })
+    expect(journal).toMatchObject({ natif: 0, libheif: 0, liberations: 0 })
+    const juste = new Blob([new Uint8Array(16)])
+    Object.defineProperty(juste, 'size', { value: 50 * MIO })
+    expect((await convertirEnJpeg(juste, outils({}).outils)).type).toBe('image/jpeg')
+  })
+
+  it('libheif qui ne se charge pas (la connexion coupée) : `chargement`, jamais `decodage`', async () => {
+    const { outils: o, journal } = outils({ natif: 'leve', libheif: 'non_chargee' })
+    await expect(convertirEnJpeg(photo, o)).rejects.toMatchObject({ code: 'chargement' })
+    expect(journal.essais).toEqual([])
+  })
+
+  it('des dimensions que libheif refuse avant de décoder (un téléphone) : `dimensions`, gardé tel quel', async () => {
+    const { outils: o } = outils({ natif: 'leve', libheif: 'dimensions' })
+    await expect(convertirEnJpeg(photo, o)).rejects.toMatchObject({ code: 'dimensions' })
   })
 })

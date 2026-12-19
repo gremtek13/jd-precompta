@@ -87,6 +87,25 @@ const faux = vi.hoisted(() => ({
 // le PDF choisi n'est pas un bordereau.
 vi.mock('../../lib/refusDesBordereauxLecture', () => ({ bordereauDansLeFichier: () => Promise.resolve(false) }))
 
+// LA PHOTO HEIC CONVERTIE EN JPEG (drapeau `CONVERSION_HEIC_PREVUE`, lib/pieceADeposer.ts) : levé par un accesseur dans le seul
+// bloc qui la joue, baissé partout ailleurs (l'état d'avant, à l'octet) ; la conversion du navigateur simulée (jsdom n'a pas de
+// canevas), retenue par une porte que le test ouvre.
+const conversionHeic = vi.hoisted(() => ({ prevue: false, porte: null as Promise<void> | null }))
+vi.mock('../../lib/conversionHeicRegle', async (importOriginal) => {
+  const reel = await importOriginal<typeof import('../../lib/conversionHeicRegle')>()
+  return { ...reel, get CONVERSION_HEIC_PREVUE() { return conversionHeic.prevue } }
+})
+vi.mock('../../lib/conversionHeic', async (importOriginal) => {
+  const reel = await importOriginal<typeof import('../../lib/conversionHeic')>()
+  return {
+    ...reel,
+    convertirEnJpeg: async () => {
+      await conversionHeic.porte
+      return new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])], { type: 'image/jpeg' })
+    },
+  }
+})
+
 // L'état d'avant les achats du client : `ACHATS_DU_CLIENT_PREVUS` est LEVÉ depuis le 03/12/2026 (B4 en production, 287) ;
 // ici forcé baissé — un drapeau levé garde son état d'avant éprouvé. La fiche sous le drapeau levé (la section « Achats du
 // client », la lecture de la facture électronique reçue) se joue dans AchatDeLaPiece.test.tsx et FichePiece.factureRecue.test.tsx.
@@ -1516,5 +1535,66 @@ describe('FichePiece — un bordereau reconnu à la lecture ne se dépose pas', 
     await act(async () => { fireEvent.click(valider) })
     await waitFor(() => expect(faux.uploads.length).toBe(1))
     expect(faux.extractions).toBe(1)
+  })
+})
+
+// LA CONVERSION EN COURS RETIENT LES GESTES (relecture adverse de la conversion HEIC, 19/12/2026) : tant qu'elle tourne, le fichier
+// retenu est encore la photo HEIC ; « Extraire » l'envoyait à la lecture, « Valider » la faisait refuser comme un format non pris
+// en charge, ou partait sur le fichier d'avant. Les deux attendent, la raison se dit, puis le JPEG part.
+describe('FichePiece — la photo HEIC en cours de conversion retient « Extraire » et l’enregistrement', () => {
+  const HEIC = [0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63, 0, 0, 0, 0]
+  const photo = () => new File([new Uint8Array(HEIC)], 'IMG_0042.HEIC', { type: 'image/heic' })
+
+  it('les clics du même rendu que le choix, puis l’envoi du formulaire : rien ne part avant le JPEG, qui part ensuite', async () => {
+    const valider = monter()
+    conversionHeic.prevue = true
+    let ouvrir: () => void = () => {}
+    conversionHeic.porte = new Promise<void>((r) => { ouvrir = r })
+    faux.textractLit = true
+    try {
+      const extraire = screen.getByRole('button', { name: '✨ Extraire automatiquement' }) as HTMLButtonElement
+      // Le choix et deux clics dans le même `act` : les boutons ne sont pas encore désactivés, le verrou seul les retient.
+      await act(async () => {
+        fireEvent.change(document.querySelector('#file')!, { target: { files: [photo()] } })
+        extraire.click()
+        ;(valider as HTMLButtonElement).click()
+      })
+      expect(faux.extractions).toBe(0)
+      expect(faux.uploads).toEqual([])
+      expect(faux.inserts).toEqual([])
+      // Rendue : la raison se dit, les boutons sont désactivés, et le formulaire envoyé (la touche Entrée) ne part pas.
+      expect(screen.getByText(/Photo HEIC en cours de conversion en JPEG/)).toBeTruthy()
+      expect(extraire.disabled).toBe(true)
+      expect((valider as HTMLButtonElement).disabled).toBe(true)
+      await act(async () => { fireEvent.submit(valider.closest('form')!) })
+      expect(faux.uploads).toEqual([])
+      expect(screen.queryByText(/format HEIC/)).toBeNull()
+
+      // La conversion finie : le JPEG est retenu, les gestes reviennent, et c'est lui qui part.
+      await act(async () => { ouvrir() })
+      await waitFor(() => expect(screen.queryByText(/Photo HEIC en cours de conversion en JPEG/)).toBeNull())
+      expect(screen.getByText('1 photo HEIC convertie en JPEG avant l’envoi : IMG_0042.HEIC.')).toBeTruthy()
+      expect(extraire.disabled).toBe(false)
+      await act(async () => { (screen.getByRole('button', { name: 'Valider' }) as HTMLButtonElement).click() })
+      await waitFor(() => expect(faux.typesDeposes).toEqual(['image/jpeg']))
+    } finally {
+      conversionHeic.prevue = false
+      conversionHeic.porte = null
+    }
+  })
+
+  it('témoin : un PDF choisi, drapeau levé, n’affiche rien et ne retient rien', async () => {
+    const valider = monter()
+    conversionHeic.prevue = true
+    try {
+      await act(async () => {
+        fireEvent.change(document.querySelector('#file')!, { target: { files: [new File(['%PDF-1.7'], 'facture.pdf', { type: 'application/pdf' })] } })
+      })
+      expect(screen.queryByText(/Photo HEIC en cours de conversion/)).toBeNull()
+      await act(async () => { (valider as HTMLButtonElement).click() })
+      await waitFor(() => expect(faux.typesDeposes).toEqual(['application/pdf']))
+    } finally {
+      conversionHeic.prevue = false
+    }
   })
 })

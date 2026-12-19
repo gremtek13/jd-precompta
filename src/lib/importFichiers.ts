@@ -104,7 +104,10 @@ interface ParametresDeLImport {
 // l'original se retient aussi dans le lot (après une écriture réussie, comme celle du JPEG) : une seconde copie de la même photo
 // s'y heurte, même si son JPEG différait. Baissé, ou pour tout autre fichier, l'import d'hier, sur le fichier reçu.
 export async function importerFichierDossier(params: ParametresDeLImport): Promise<ResultatImportFichier> {
-  const { fichier, convertie } = await fichierADeposer(params.file)
+  const { fichier, convertie, refus } = await fichierADeposer(params.file)
+  // Le décodeur des photos HEIC qui n'a pas pu se charger (la connexion coupée) : dit comme tel, et rejouable — un nouvel essai
+  // retente la conversion (lib/pieceADeposer.ts).
+  if (refus) return { statut: 'erreur', message: `Non importé : ${refus.message}` }
   if (convertie === null) return importerLeFichier({ ...params, file: fichier })
   const empreinteDeLOriginal = await hashFichier(convertie.original).catch(() => null)
   if (empreinteDeLOriginal !== null && params.hashsConnus.has(empreinteDeLOriginal)) {
