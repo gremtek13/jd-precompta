@@ -102,6 +102,16 @@ describe('les types d’une pièce', () => {
     expect(typeDUnePiece(nom, new Uint8Array(octets))).toBeNull()
   })
 
+  // Une photo HEIC sous un nom d'image (19/12/2026) : la règle vit dans `typeDUnePiece`, dans le bloc copié dans receive-email, pour
+  // qu'une pièce jointe d'iPhone renommée « .jpg » s'écarte aussi sous `format`. Un AVIF sous « .jpg » garde son extension.
+  it.each([
+    ['IMG_0042.jpg', HEIC, null], ['image.JPEG', [0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x76, 0x63], null], ['photo.png', HEIC, null],
+    ['photo.jpg', JPEG, 'image/jpeg'], ['image.jpg', [0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x61, 0x76, 0x69, 0x66], 'image/jpeg'],
+    ['facture.pdf', HEIC, 'application/pdf'], ['releve.csv', HEIC, 'text/csv'],
+  ])('%s aux octets donnés : %s', (nom, octets, type) => {
+    expect(typeDUnePiece(nom, new Uint8Array(octets))).toBe(type)
+  })
+
   it('le type du navigateur ne compte pas : un CSV étiqueté par Excel part en text/csv', async () => {
     for (const typeDuNavigateur of ['application/vnd.ms-excel', 'text/comma-separated-values', '', 'application/octet-stream']) {
       const pret = corpsDe(await preparerPiece(fichier('releve.csv', [0x64, 0x61], typeDuNavigateur)))

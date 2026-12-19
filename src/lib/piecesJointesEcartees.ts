@@ -111,8 +111,23 @@ export function ceQueLeCabinetPeutFaire(lignes: readonly Pick<PieceJointeEcartee
   return autres.length === 0 ? bordereau : `${consigneDesAutres(autres)} ${bordereau}`
 }
 
-/** La consigne des pièces jointes qui se renvoient : refusées à leur format ou à leur poids, au dépôt échoué, ou vides. */
+/**
+ * UNE PHOTO D'IPHONE (19/12/2026) : Mail d'iOS joint souvent la photo telle que l'iPhone l'a prise, en HEIC, parfois sous un nom
+ * « .jpg » ; receive-email l'écarte à ses octets sous `format`, et le client, qui croit avoir envoyé un JPEG, ne comprendrait pas
+ * « renvoyez-la en JPEG ». La base ne garde que la raison (ni le type ni le nom) : la phrase se dit dès qu'un format est refusé,
+ * sous « peut ». Sans s'adresser à personne, le remède de la photo HEIC au dépôt (lib/bornesStockage.ts).
+ */
+export const PHOTO_HEIC_AU_CABINET = 'Une photo d’iPhone peut être au format HEIC, même nommée « .jpg » : elle se renvoie enregistrée en JPEG '
+  + '(sur l’iPhone, Réglages › Appareil photo › Formats › « Le plus compatible »).'
+
+/** La consigne des pièces jointes qui se renvoient, et la phrase de la photo d'iPhone dès qu'un format est refusé. */
 function consigneDesAutres(lignes: readonly Pick<PieceJointeEcartee, 'raison'>[]): string {
+  const consigne = consigneSansLaPhoto(lignes)
+  return lignes.some((l) => l.raison === 'format') ? `${consigne} ${PHOTO_HEIC_AU_CABINET}` : consigne
+}
+
+/** La consigne des pièces jointes qui se renvoient : refusées à leur format ou à leur poids, au dépôt échoué, ou vides. */
+function consigneSansLaPhoto(lignes: readonly Pick<PieceJointeEcartee, 'raison'>[]): string {
   const echouees = lignes.filter((l) => l.raison === 'depot').length
   const vides = lignes.filter((l) => l.raison === 'vide').length
   const refusees = lignes.length - echouees - vides

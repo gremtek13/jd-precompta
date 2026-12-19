@@ -7,7 +7,7 @@ import * as cabinet from './piecesJointesEcartees'
 import {
   ACCUEIL_VERIFICATION_IMPOSSIBLE, CE_QUE_DIT_LA_COLLECTE, ceQueDitLaCollecte, ceQueTuPeuxFaire, dOuEllesViennent, ECARTEES_DU_CLIENT_EXPORTEES,
   ECARTEES_EN_LECTURE, JOURS_DE_LA_LECTURE_DU_CLIENT, lectureDesEcarteesDuClient, lignesDuClient, lireLesEcarteesDuClient,
-  ouRenvoyer, phraseDeLaRaison, quandPourLeClient, SI_LA_LECTURE_MANQUE, titreDuSignalement, VOIR_DANS_MES_PIECES,
+  ouRenvoyer, PHOTO_HEIC_AU_CLIENT, phraseDeLaRaison, quandPourLeClient, SI_LA_LECTURE_MANQUE, titreDuSignalement, VOIR_DANS_MES_PIECES,
 } from './piecesJointesEcarteesClient'
 import type { PieceJointeEcarteeDuClient } from './types'
 import { derniereDefinitionSql, fichiersDuSchema } from '../test/schema'
@@ -135,7 +135,7 @@ describe('ce que le client peut faire : chaque raison garde sa consigne', () => 
     ])
     // Un format refusé peut n'avoir jamais été une pièce : il n'a rien à faire.
     expect(peutFaire([ligne(), ligne({ raison: 'taille' })])).toEqual([
-      `Pour qu’elles arrivent, renvoie-les en PDF, JPEG, PNG ou CSV, et sous ${BORNE} chacune — ${OU}.`, pasUnePiece, resteN,
+      `Pour qu’elles arrivent, renvoie-les en PDF, JPEG, PNG ou CSV, et sous ${BORNE} chacune — ${OU}.`, PHOTO_HEIC_AU_CLIENT, pasUnePiece, resteN,
     ])
     expect(BORNE).toBe('20 Mo')
   })
@@ -165,6 +165,7 @@ describe('ce que le client peut faire : chaque raison garde sa consigne', () => 
       'Celle dont le dépôt a échoué : ce n’est pas de ton fait, renvoie-la telle quelle.',
       'Celle arrivée vide : vérifie ton fichier (qu’il s’ouvre et ne soit pas vide) avant de le renvoyer.',
       `Renvoie-les ${OU}.`,
+      PHOTO_HEIC_AU_CLIENT,
       pasUnePiece,
       resteN,
     ])

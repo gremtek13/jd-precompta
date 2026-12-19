@@ -996,6 +996,11 @@ const deposeeApres = (...lecture: string[]) => [...ETAPES_LECTURE, ...lecture, '
 // début d'un document Word — un format que le seau n'admet pas.
 const NOM_HORS_FORMAT = 'Brimvoltek-Quarzel.docx'
 const DOCX = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x14, 0, 0x06, 0])
+// Une photo HEIC d'iPhone sous un nom d'image (19/12/2026) : la boîte « ftyp » d'une marque HEVC à l'octet 4, un nom inventé
+// qu'aucun journal ni aucune trace ne doit porter ; et son témoin, un vrai JPEG sous le même nom.
+const NOM_HEIC_EN_JPG = 'Quelvandrine-Ostapol.jpg'
+const HEIC_EN_JPG = new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63, 0, 0, 0, 0, 0x6d, 0x69, 0x66, 0x31])
+const JPEG_EN_JPG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1])
 // Une pièce jointe écartée : lue chez Resend, téléchargée, puis CONSIGNÉE pour le cabinet (ligne 22.7) — rien au stockage.
 const ecartee = (pj: string) => ['Resend piece-jointe', `réseau GET ${HOTE_PIECES_JOINTES}/${pj}`, 'écriture upsert pieces_jointes_ecartees']
 // Une pièce jointe lue chez Resend, téléchargée, lue par extract-piece, déposée au stockage, son insertion tentée.
@@ -1685,6 +1690,38 @@ const RECEIVE_EMAIL: ContratFonction = {
         verifier: (_r, m) => [
           ...journalise(m, /Pièce jointe écartée, format non pris en charge \(PDF, JPEG, PNG ou CSV\) : pj-0/, 'l’écart du format'),
           ...ecartsConsignes(m, [{ raison: 'format', octets: DOCX.byteLength }], [NOM_HORS_FORMAT, 'docx']),
+        ],
+      },
+    },
+    // UNE PHOTO HEIC SOUS UN NOM D'IMAGE (19/12/2026) : Mail d'iOS joint souvent la photo telle que l'iPhone l'a prise, en HEIC,
+    // parfois renommée « .jpg ». L'extension la faisait déposer en `image/jpeg`, que ni Textract ni le poste du cabinet ne lisent ;
+    // ses octets font foi (`typeDUnePiece`, la copie) : écartée sous `format`, comme un HEIC sous son vrai nom, avant toute lecture.
+    {
+      nom: 'une photo HEIC d’iPhone nommée « .jpg » : écartée sous `format` avant toute lecture, rien au stockage, son nom hors du journal',
+      preparer: (m, voisine) => { boiteAuxLettres(m, voisine, { octets: HEIC_EN_JPG }); m.sensibles.push(NOM_HEIC_EN_JPG) },
+      requete: requeteWebhook(evenementRecu({ fichier: { nom: NOM_HEIC_EN_JPG, type: 'image/jpeg' } })),
+      attendu: {
+        statut: 200, depenses: ecartee('pj-0'),
+        verifier: (_r, m) => [
+          ...journalise(m, /Pièce jointe écartée, format non pris en charge \(PDF, JPEG, PNG ou CSV\) : pj-0/, 'l’écart du format'),
+          ...ecartsConsignes(m, [{ raison: 'format', octets: HEIC_EN_JPG.byteLength }], [NOM_HEIC_EN_JPG, 'Quelvandrine']),
+          ...rienDeLEmailAuJournal(m, [NOM_HEIC_EN_JPG]),
+          ...(m.fichiers.size === 0 ? [] : ['un fichier est arrivé au stockage']),
+          ...(((m.notes.appelsExtractPiece ?? []) as unknown[]).length === 0 ? [] : ['extract-piece appelée pour une photo HEIC']),
+          ...(lignes(m, 'pieces').length === 0 ? [] : ['une pièce posée pour une photo HEIC']),
+        ],
+      },
+    },
+    {
+      nom: 'un vrai JPEG nommé « .jpg », témoin de la photo HEIC : lu puis déposé comme hier',
+      preparer: (m, voisine) => { boiteAuxLettres(m, voisine, { octets: JPEG_EN_JPG }); m.sensibles.push(NOM_HEIC_EN_JPG) },
+      requete: requeteWebhook(evenementRecu({ fichier: { nom: NOM_HEIC_EN_JPG, type: 'image/jpeg' } })),
+      attendu: {
+        statut: 200, depenses: deposee('pj-0'),
+        verifier: (_r, m) => [
+          ...ecartsConsignes(m, [], [NOM_HEIC_EN_JPG]),
+          ...(lignes(m, 'pieces').length === 1 ? [] : [`${lignes(m, 'pieces').length} pièce(s) déposée(s) au lieu d’une`]),
+          ...(m.fichiers.size === 1 ? [] : ['le JPEG n’est pas arrivé au stockage']),
         ],
       },
     },

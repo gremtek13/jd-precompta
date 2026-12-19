@@ -64,14 +64,32 @@ function typeParSignature(o: Uint8Array): string | null {
   return null
 }
 
+// UNE PHOTO HEIC SOUS UN NOM D'IMAGE (relecture adverse du dépôt depuis un iPhone, 19/12/2026). L'iPhone photographie en HEIC
+// (HEIF) ; Mail d'iOS en joint souvent, une application de partage peut la renommer « .jpg », et Safari d'un Mac peut transcoder
+// une photo en HEIC sans changer de lui-même ce qu'il annonce (https://bugs.webkit.org/show_bug.cgi?id=303803). Sous ce nom,
+// l'extension la faisait partir en `image/jpeg`, que ni Textract (JPEG, PNG, PDF, TIFF :
+// https://docs.aws.amazon.com/textract/latest/dg/limits-document.html) ni le poste du cabinet ne lisent. Ses octets font foi :
+// la boîte ISO « ftyp » d'une marque HEVC (ISO/IEC 23008-12, annexe B) à l'octet 4. Une autre marque ISO (AVIF, `mif1`) n'est
+// pas dite HEIC : rien n'est deviné au-delà de la liste. Dans ce bloc, pour que la réception par e-mail l'écarte aussi.
+const MARQUES_HEIC = new Set(['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'hevm', 'hevs'])
+
+/** Les premiers octets d'un HEIC : la boîte « ftyp » d'une marque HEVC. */
+function marqueHeic(debut: Uint8Array): boolean {
+  if (debut.length < 12) return false
+  const texte = String.fromCharCode(...debut.subarray(4, 12))
+  return texte.startsWith('ftyp') && MARQUES_HEIC.has(texte.slice(4))
+}
+
 /**
  * Le type sous lequel une pièce se dépose, ou null si l'application ne la prend pas : son extension d'abord, comme
  * l'import l'a toujours fait ; sinon sa signature — un PDF renommé sans extension reste un PDF. Le type que déclare le
- * navigateur ou l'expéditeur d'un e-mail ne compte pas.
+ * navigateur ou l'expéditeur d'un e-mail ne compte pas. Une extension d'image (JPEG, PNG) sur les octets d'un HEIC ne
+ * vaut rien : la pièce n'est pas prise.
  */
 export function typeDUnePiece(nom: string, debut: Uint8Array): string | null {
   const point = nom.lastIndexOf('.')
   const parExtension = point < 0 ? undefined : TYPES_PAR_EXTENSION.get(nom.slice(point + 1).toLowerCase())
+  if ((parExtension === 'image/jpeg' || parExtension === 'image/png') && marqueHeic(debut)) return null
   return parExtension ?? typeParSignature(debut)
 }
 // ── FIN COPIE bornesDesPieces ────────────────────────────────────────────────────────────────────────────────────────
@@ -296,13 +314,6 @@ export async function preparerPiece(fichier: File): Promise<IssueDuDepot> {
   if (type === null) {
     return { refus: estUnePhotoHeic(fichier.name, debut) ? refusDUnePhotoHeic(fichier.size) : refusDeFormat(genreDuSeau('pieces'), fichier.size) }
   }
-  // UNE PHOTO HEIC SOUS UN NOM D'IMAGE (relecture adverse du dépôt depuis un iPhone, 19/12/2026) : le type se décide d'abord à
-  // l'extension (`typeDUnePiece`, copié dans receive-email, qu'on ne touche pas), et un fichier « IMG_0042.jpg » dont les octets
-  // sont ceux d'un HEIC partait sous `image/jpeg`. Safari d'un Mac peut transcoder une photo en HEIC sans changer de lui-même ce
-  // qu'il annonce (https://bugs.webkit.org/show_bug.cgi?id=303803), une application de partage peut renommer : le navigateur du
-  // déposant la décode, Textract (JPEG, PNG, PDF, TIFF : https://docs.aws.amazon.com/textract/latest/dg/limits-document.html)
-  // et le poste du cabinet non. Ses octets font foi : le refus et le remède de la photo HEIC, avant tout envoi.
-  if ((type === 'image/jpeg' || type === 'image/png') && marqueHeic(debut)) return { refus: refusDUnePhotoHeic(fichier.size) }
   // Zéro octet : un téléchargement raté, une photo que le téléphone n'a pas fini d'écrire. Déposé, il devenait une pièce
   // « reçue » qu'aucun fichier ne justifie ; la réception par e-mail l'écarte déjà (`vide`, ligne 22.91). Refusé avant tout
   // envoi, après le format (qui se juge le premier, comme avant la taille), avec la consigne de la réception : vérifier le
@@ -324,21 +335,15 @@ export const MESSAGE_D_UN_FICHIER_ILLISIBLE = 'il n’a pas pu être lu sur cet 
 // photo glissée depuis un Mac, ou choisie dans l'app « Fichiers », arrive telle quelle — et le refus générique du format ne disait
 // pas quoi faire. Reconnue à son extension, ou à sa boîte ISO « ftyp » d'une marque HEVC (ISO/IEC 23008-12, annexe B), quand
 // rien d'autre ne l'a admise : un JPEG nommé « .heic » reste un JPEG. Le refus reste un refus de FORMAT (le bilan d'un lot le
-// compte ainsi) ; seule la phrase dit le remède. Hors de la copie de receive-email : une pièce jointe se dit par sa raison seule.
+// compte ainsi) ; seule la phrase dit le remède. La phrase hors de la copie de receive-email : une pièce jointe se dit par sa
+// raison seule ; la marque, elle, est dans le bloc copié (`marqueHeic`), et une photo HEIC sous un nom d'image que `typeDUnePiece`
+// n'a pas prise arrive ici, reconnue à ses octets (19/12/2026).
 const EXTENSIONS_HEIC = new Set(['heic', 'heif', 'hif'])
-const MARQUES_HEIC = new Set(['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'hevm', 'hevs'])
 
 function estUnePhotoHeic(nom: string, debut: Uint8Array): boolean {
   const point = nom.lastIndexOf('.')
   if (point >= 0 && EXTENSIONS_HEIC.has(nom.slice(point + 1).toLowerCase())) return true
   return marqueHeic(debut)
-}
-
-/** Les premiers octets d'un HEIC : la boîte « ftyp » d'une marque HEVC. */
-function marqueHeic(debut: Uint8Array): boolean {
-  if (debut.length < 12) return false
-  const texte = String.fromCharCode(...debut.subarray(4, 12))
-  return texte.startsWith('ftyp') && MARQUES_HEIC.has(texte.slice(4))
 }
 
 function refusDUnePhotoHeic(taille: number): RefusDuDepot {
