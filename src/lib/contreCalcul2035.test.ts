@@ -50,6 +50,7 @@ const LIGNES_DES_COMPTES: Record<string, CodeDeLigne> = {
   '625110': 'BJ', // ligne 23, le forfait du barème (cadre 7)
   '627000': 'BN', // ligne 31, « Frais financiers » : la notice, renvoi (14), « notamment » les intérêts — les frais bancaires y sont un choix
   '628000': 'BM', // ligne 30, « Autres frais divers de gestion »
+  '628100': 'BY', // ligne 29, « Cotisations syndicales et professionnelles », dont BY de BM (la cotisation ordinale du dossier « Démonstration »)
   '646000': 'BK', // ligne 25, « Charges sociales personnelles », hors CSG-CRDS (renvoi (13))
   '661100': 'BN', // ligne 31, les intérêts d'emprunt (renvoi (14))
   '681100': 'CH', // ligne 41, la dotation, renvoi (20)

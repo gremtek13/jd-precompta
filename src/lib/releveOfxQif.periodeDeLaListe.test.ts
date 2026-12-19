@@ -61,7 +61,7 @@ describe('releveOfxQif — la période de la liste des opérations (OFX-COUV-Q1)
     const lu = lireReleveOfxQif(texte)
     if (!lu || lu.refus !== null) throw new Error('attendu lu')
     expect(lu.periodeDeLaListe).toEqual({ debut: '2026-12-01', fin: '2026-12-31' })
-    expect(lu.soldeAnnonce).toEqual({ nature: 'comptable', date: '2026-12-31', montant: 30559.45 })
+    expect(lu.soldeAnnonce).toEqual({ nature: 'comptable', date: '2026-12-31', montant: 30558.82 })
   })
 
   it('le QIF n’a pas de liste : aucune clé, même levé', () => {

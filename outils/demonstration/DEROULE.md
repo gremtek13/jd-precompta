@@ -142,9 +142,9 @@ de page). Des attentions neuves de la Vue d'ensemble, ce dossier montre l'amende
    paiement ne règle encore (« Rapprocher son paiement » : c'est le débit de l'étape 3), les trois lignes bancaires non
    rapprochées, et les trois attentions des données ajoutées (DEMO3, 6.2 : la DAS2 des versements de 2026, l'amende, les onze
    versements à l'assurance-vie, qui font 13 des 23 anomalies), les trois crédits d'un montant peu courant (plus de dix fois la
-   médiane des crédits de 2026 : ceux du 12/02, du 16/05 et du 18/11/2026, des virements de la CPAM ; un
+   médiane des crédits de 2026 : ceux du 12/02, du 18/05 et du 18/11/2026, des virements de la CPAM ; un
    repère, rien de plus, OEC9Q2-Q1, entré le 08/12/2026), enfin la contribution à la formation professionnelle restée
-   probablement en BK (les deux échéances de l'Urssaf de novembre 2026 sans part « autres impôts » : à saisir dans Cotisations,
+   probablement en BK (les deux échéances de l'Urssaf de novembre 2026, et celle de décembre, sans part « autres impôts » : à saisir dans Cotisations,
    SOC-043) — et « Documents attendus » : en janvier 2027, « Relevés bancaires 2026 » (le relevé de décembre manquant ; il
    disparaît après l'étape 4), « Factures / pièces 2027 » (aucune pièce de 2027) et « Informations complémentaires du client »
    (la fiche des véhicules, tickets restaurant et chèques vacances, que le script ne remplit pas). Le cadre « Paramétrage à
@@ -159,11 +159,11 @@ de page). Des attentions neuves de la Vue d'ensemble, ce dossier montre l'amende
 4. **Importer le relevé de décembre en direct** : Banque → carte « Importer un relevé bancaire » → `fichiers/releve-2026-12.csv`
    (le CSV, pas l'OFX : un OFX ne porte qu'un solde, celui de la fin, et ne se contrôle donc pas — décembre resterait « non
    couvert » dans « Mon année » du praticien, section 4) ; l'aperçu (« Ce que l'import lira ») montre les mouvements signés et les deux
-   lignes « Prises pour des soldes, non importées » (01/12/2026, 29 489,81 € ; 31/12/2026, 30 559,45 €) : le contrôle du
+   lignes « Prises pour des soldes, non importées » (01/12/2026, 29 488,06 € ; 31/12/2026, 30 558,82 €) : le contrôle du
    solde ne dit RIEN quand le relevé boucle et se raccorde à novembre — seul un écart se dirait, avant le clic ; « Importer 17 lignes » : « 17 lignes importées,
    2 lignes de solde écartées ». Depuis le 18/12/2026 (326), l'import garde avec le contrôle la date du solde d'ouverture (le matin
    ou la veille au soir) ; il ne la demande que si ni le fichier ni l'enchaînement avec le relevé précédent ne la prouvent. Ici,
-   novembre se termine sur 29 489,81 € la veille : rien n'est demandé, et l'import garde « le matin du 01/12/2026 » (rejoué au
+   novembre se termine sur 29 488,06 € la veille : rien n'est demandé, et l'import garde « le matin du 01/12/2026 » (rejoué au
    banc le 18/12/2026, sur une réplique à 326). Si la question paraissait (« Le solde d'ouverture de ce relevé, au … : celui du
    matin, ou celui du soir ? »), c'est qu'un relevé du compte manque ou a été retiré : ne pas importer en séance.
 5. **Justificatifs** → « + Ajouter des documents » → les six PDF `fichiers/facture-*.pdf` : la lecture (OCR) cite le
@@ -176,7 +176,10 @@ de page). Des attentions neuves de la Vue d'ensemble, ce dossier montre l'amende
    de décembre et « Valider la sélection (6) » : la phrase dit ce qui part, et ne nomme plus de pièce sans catégorie (rejoué au
    banc le 18/12/2026). Revenir à Banque : les six débits de
    décembre « CB MEDIFOURNI FICTIF »… proposent chacun sa pièce — **les associer tous** : une pièce validée ne s'écrit qu'une
-   fois payée ; non associée, elle attend son paiement, et l'étape 7 le dit (DEMO2-Q4 (A)). Ne pas cliquer « Relire les
+   fois payée ; non associée, elle attend son paiement, et l'étape 7 le dit (DEMO2-Q4 (A)). Puis le prélèvement « PRLV URSSAF »
+   du 07/12/2026 : sa fiche propose l'échéance de l'Urssaf du 05/12/2026 (l'acompte de décembre, saisi dans Cotisations comme
+   les onze autres), « Associer cette échéance » ; sans ce geste, la Clôture de 2026 la compterait à son échéance et le dirait
+   (rejoué au banc le 19/12/2026). Ne pas cliquer « Relire les
    documents (N) » de la barre de Justificatifs : les pièces écrites par le script n'ont pas de fichier, la relecture n'y
    trouverait rien à lire.
 6. **Justificatifs** : les deux pièces à valider de 2026 — dont le doublon probable, que le filtre « Doublons probables »
@@ -201,7 +204,7 @@ de page). Des attentions neuves de la Vue d'ensemble, ce dossier montre l'amende
    22/10/2026) et le geste de relance — « … » au bout de sa ligne, puis « Relancer », comme « Avoir » (l'e-mail ne part que sur un clic ; ne pas l'envoyer pendant la séance, l'adresse
    d'un « Particulier » fictif n'existe pas). Dire : « une facture validée ne se modifie plus : un avoir, puis une nouvelle ».
    Si l'interlocuteur demande ce que devient une facture de fin d'année : **M2025-0046** (03/12/2025, 107,70 €), restée due au
-   31/12/2025, est réglée par le crédit « VIR SEPA HONORAIRES M2025-0046 » du 09/01/2026 (Banque, exercice 2026, janvier) — en
+   31/12/2025, est réglée par le crédit « VIR SEPA RECU /MOTIF FACTURE M2025-0046 » du 09/01/2026 (Banque, exercice 2026, janvier) — en
    trésorerie, une recette de 2026 ; 2025, validé, n'en change pas.
    **Une entreprise cliente** (DEMO3) : « Clients », la fiche « Atelier Bois Imaginaire SARL » (une entreprise établie en France,
    SIREN fictif 111 111 118, son code client C00001 posé par la base, soixante jours de délai) ; « Devis » : **D2026-0001** du
@@ -229,7 +232,7 @@ de page). Des attentions neuves de la Vue d'ensemble, ce dossier montre l'amende
    aucun nom, aucun numéro de facture ; « Importer 3 paiements », puis « Confirmer l'import ». Ouvrir le crédit « VIR CPAM 751
    261116 » du 18/11 : la fiche propose le paiement de sa journée (même montant au centime, deux jours après, la référence du
    virement) ; « Associer », puis l'affecter en recette comme tout crédit. Faire de même pour **« VIR CPAM 751 261204 »** du
-   06/12 (huit factures, 2 017,37 €) et **« VIR CPAM 751 261210 »** du 12/12 (la part obligatoire du 10/12, cinq factures,
+   07/12 (huit factures, 2 017,37 €) et **« VIR CPAM 751 261210 »** du 14/12 (la part obligatoire du 10/12, cinq factures,
    2 246,47 €). La part complémentaire du 10/12 arrive à part, comme dans la réalité du tiers payant : le crédit **« VIR
    MUTUELLE FICTIVE TIERS PAYANT » du 14/12 (68,06 €)** se propose aussi (même montant, quatre jours après ; « organisme non
    dit », la référence ne porte pas la journée) — l'associer (DEMO2-Q5 (A)). Les trois paiements importés sont alors associés.
@@ -260,7 +263,7 @@ de page). Des attentions neuves de la Vue d'ensemble, ce dossier montre l'amende
 ## 3. L'envoi vers le logiciel de l'expert-comptable (quatre minutes)
 
 1. **Clôture**, exercice **2025** : validé (« 2035 validée le … : elle est relue telle qu'elle a été validée ») ; la 2035 de
-   2025 (recettes AA 58 850,05 €, résultat CP 27 794,14 €), son PDF ; la **Balance** de 2025 redit le 706000 au centime. Dire :
+   2025 (recettes AA 58 850,05 €, résultat CP 27 794,12 €), son PDF ; la **Balance** de 2025 redit le 706000 au centime. Dire :
    « l'exercice validé est figé en base, son empreinte se vérifie ». 2025 est aussi **clôturé** (DEMO2-Q9 (A) ; son étiquette
    dit « exercice validé », DEMO9-Q2 (A)) : le script a joué le geste de l'écran, et la Clôture n'offre plus « 🔒 Clôturer l'exercice »,
    irréversible, mais « ↻ Effacer les textes lus devenus inutiles » (la purge du texte lu des pièces de vente validées depuis la clôture : il n'y
@@ -283,9 +286,9 @@ de page). Des attentions neuves de la Vue d'ensemble, ce dossier montre l'amende
    attend, ne pas deviner) ou les demander à l'interlocuteur, c'est un bon moment de la démonstration. Dire :
    « l'expert-comptable importe ce fichier ; rien ne change au FEC ».
 3. **Clôture**, exercice **2026** : en tête, au-dessus de la 2035, deux avis — « Échéances d’emprunt non rapprochées (1) » (le
-   prélèvement du prêt du 15/12/2026, que la séance ne classe pas) et, depuis le 18/12/2026 (CLOT-VIDE-Q1), « 9 mouvements du
-   relevé de 2026 ne sont pas encore classés : ils ne sont pas dans cette 2035. » (après les gestes de la séance : les huit
-   mouvements de décembre qu'elle ne classe pas — loyer, Urssaf, échéance du prêt, deux virements d'honoraires, le virement au
+   prélèvement du prêt du 15/12/2026, que la séance ne classe pas) et, depuis le 18/12/2026 (CLOT-VIDE-Q1), « 8 mouvements du
+   relevé de 2026 ne sont pas encore classés : ils ne sont pas dans cette 2035. » (après les gestes de la séance : les sept
+   mouvements de décembre qu'elle ne classe pas — loyer, échéance du prêt, deux virements d'honoraires, le virement au
    compte personnel, les frais de tenue de compte, le versement d'espèces — et les frais bancaires de novembre ; « Voir les
    mouvements non rapprochés » mène à Banque). Le dire d'emblée : la 2035 de 2026 et l'estimation qui en découle sont celles d'un
    exercice en cours, pas encore celles du dépôt. Puis la carte « Avant de valider » : les préalables, dits avant le clic — les
@@ -299,12 +302,13 @@ de page). Des attentions neuves de la Vue d'ensemble, ce dossier montre l'amende
    que les étapes 3 et 8 ont associé et écrit (rejoué au banc le 17/12/2026) ; puis « À lire avant de valider » (le doublon, le 512 contre le relevé du
    31/12, l'échéance d'emprunt de décembre). Dire : « on sait toujours ce qui retient ». Plus bas, **l'estimation des
    cotisations de 2026** (DEMO2-Q3 (A) : le script a posé le début d'activité, le 01/03/2019, et le volet social, auxiliaire
-   médical) : « Cotisations Urssaf estimées sur les revenus 2026 », assiette 32 228 € (revenu brut social 43 551 € moins
-   l'abattement de 26 %), **3 879 €** à la charge du praticien, puis la retraite de la **CARPIMKO**, **7 509 €** (chiffres du
-   banc au 14/01/2027, après les gestes en direct de la séance : le relevé de décembre importé, les six pièces de décembre
-   validées et associées, les crédits de l'assurance maladie affectés en recette ; AA à 64 412,95 €, rejoué le 19/12/2026 ;
-   sans ces gestes, sur l'année tenue au 30 novembre : assiette 27 628 €, revenu brut social 37 335 €, 3 128 €, CARPIMKO
-   6 619 €). La ligne « Contribution de 3,25 % » (204 €) vient de ce que les
+   médical) : « Cotisations Urssaf estimées sur les revenus 2026 », assiette 32 223 € (revenu brut social 43 545 € moins
+   l'abattement de 26 %), **3 877 €** à la charge du praticien, puis la retraite de la **CARPIMKO**, **7 507 €** (chiffres du
+   banc au 12/01/2027, après les gestes en direct de la séance : le relevé de décembre importé, les six pièces de décembre
+   validées et associées, l'acompte de l'Urssaf de décembre rapproché, les crédits de l'assurance maladie affectés en recette ;
+   AA à 64 412,95 €, rejoué le 19/12/2026 ; sans ces gestes, sur l'année tenue au 30 novembre : assiette 27 623 €, revenu brut
+   social 37 329 €, 3 127 €, CARPIMKO 6 617 €). La « Régularisation estimée de 2026 » : 3 877 € moins les douze acomptes
+   appelés (3 060 €), **817 €** à payer en 2027. La ligne « Contribution de 3,25 % » (204 €) vient de ce que les
    honoraires conventionnés saisis sont 90 % des recettes : le dire, ou ne pas s'y arrêter (DEMO4-Q1, tranchée : rien à changer). Dire : « une
    estimation, comme le simulateur de l'Urssaf ; seul l'avis de l'organisme chiffre ».
 
@@ -313,7 +317,7 @@ de page). Des attentions neuves de la Vue d'ensemble, ce dossier montre l'amende
 Se connecter sur le téléphone avec l'accès client de démonstration (créé la veille) :
 
 1. L'accueil : le solde du compte et sa courbe (« Banque »), les tuiles. Le solde est celui du dernier relevé que le cabinet
-   a CONTRÔLÉ : le relevé de décembre importé en 1.4 s'y voit donc aussi (même base) — 30 559,45 € au 31/12/2026, et « Ce qu'il
+   a CONTRÔLÉ : le relevé de décembre importé en 1.4 s'y voit donc aussi (même base) — 30 558,82 € au 31/12/2026, et « Ce qu'il
    reste à envoyer » ne réclame plus décembre.
 2. **Mes pièces** : déposer une photo de ticket (une pièce arrive « à valider » chez le cabinet).
 3. **Ma banque** → « Mon année » : en janvier, elle s'ouvre sur 2027, qu'aucun relevé ne couvre ; choisir **2026** dans
@@ -386,12 +390,12 @@ en montre réellement.
 
    **Ce dossier en fait paraître quatre** (DEMO3, 04/12/2026 ; aucune ne nomme un libellé, un tiers ni un fichier) :
    - dès la Vue d'ensemble de 1.2 : l'amende (« PRLV ANTAI AMENDE » du 14/04/2026, 135 €, classée sous « Autre »), les onze
-     versements à une assurance-vie fictive (« PRLV ASS VIE FICTIVE », 100 € le 15 de chaque mois de janvier à novembre, classés
+     versements à une assurance-vie fictive (« PRLV ASS VIE FICTIVE », 100 € le 15 de chaque mois, ou le jour ouvré qui suit, de janvier à novembre, classés
      sous « Assurance »), leur bouton menant à Banque, et la DAS2 des versements de 2026 à déposer (« Ergonome Conseil
      Imaginaire (3 000,00 €) », au plus tard le 04/05/2027, « Voir l'état préparatoire »). Dire : « l'amende n'est pas déductible,
      l'assurance-vie non plus ; l'application le signale, elle ne reclasse rien, et rien ne bloque » ;
    - après l'import de `fichiers/releve-2027-01.csv` dans Banque (du 01/01 au 12/01/2027, raccordé au solde du 31/12/2026,
-     30 559,45 € : importer d'abord le relevé de décembre, étape 1.4 ; dans l'autre ordre, rien ne précède janvier depuis le
+     30 558,82 € : importer d'abord le relevé de décembre, étape 1.4 ; dans l'autre ordre, rien ne précède janvier depuis le
      30/11/2026 et l'import demande « Le solde d'ouverture de ce relevé, au 01/01/2027 : celui du matin, ou celui du soir ? » —
      la réponse serait « Le matin du 01/01/2027 », mais décembre manquerait), la remise de chèques du 05/01/2027 (« REMISE CHEQUES N
      12 », 240 €), qui compte en 2026 si les chèques datent de décembre — 2026 n'étant pas validé : « 1 chèque passé au relevé
@@ -614,4 +618,6 @@ et 1 280 px, 0 faute. Deux textes neufs entrés au déroulé : les deux avis en 
 Rejoués le 19/12/2026 sur le jeu rendu vraisemblable (DEMO-VRAI : cotisations au niveau estimé, CFE, assurance, cotisation
 ordinale, téléphone et logiciel, quittances, capital repris au 101000 ; README.md), sur une réplique à 327 : `demonstration.mjs` à
 1 440 px, 56 étapes, 0 faute ; `demonstrationClient.mjs` à 390 px, 21 étapes, 0 faute. Les deux chiffres de 3.1 et 3.2 que le banc
-recopiait (le résultat CP, les lignes et écritures du FEC) se lisent désormais ici.
+recopiait (le résultat CP, les lignes et écritures du FEC) se lisent désormais ici. Rejoués le même jour après la seconde
+relecture (l'acompte de l'Urssaf de décembre saisi, que 1.5 associe à son prélèvement ; les libellés de la CFE et des virements
+des patients ; les frais de tenue de compte fixes) : 56 étapes à 1 440 px et 21 à 390 px, 0 faute.
