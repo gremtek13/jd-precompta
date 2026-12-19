@@ -8,7 +8,7 @@
 // Le titulaire change le sien lui-même : « Mot de passe oublié » sur l'écran de connexion, ou, pour un client, le lien
 // que le cabinet lui envoie depuis l'onglet Accès. Aucun appel ici : les écrans appellent, ce module décide de ce qui se
 // dit (comme `recuperationMotDePasse.ts`), et de ce qui part.
-import { CE_QUE_DONNE_UN_ACCES, libellesDesCases } from './droitsAcces'
+import { libellesDesCases } from './droitsAcces'
 import { SITUATIONS_PUBLIEES_EXPORTEES } from './situationsPubliees'
 import { LECTURES_DU_CLIENT_RESSERREES } from './caseDossier'
 import { DOCUMENTS_ET_DEMANDES_PREVUS } from './documentsEtDemandes'
@@ -140,10 +140,11 @@ export interface ConfirmationDuRattachement {
 
 /**
  * Ce que dit la fenêtre de confirmation, avec l'adresse TELLE QU'ELLE PARTIRA (celle du premier appel, que le second
- * renvoie) et le nom du dossier. Ce que l'accès ouvre est la phrase de l'onglet (`CE_QUE_DONNE_UN_ACCES`, à l'état de son
- * drapeau), jamais une règle recopiée ; un accès neuf arrive sans ses cases, que la phrase nomme par leur libellé.
+ * renvoie) et le nom du dossier. Ce que l'accès ouvre est la phrase de l'onglet, que l'appelant passe telle qu'il la dit sous
+ * les modules du cabinet (`ceQueDonneUnAccesSousLesModules`, paramètre obligatoire : un module fermé ne promet rien), jamais une
+ * règle recopiée ; un accès neuf arrive sans ses cases, que la phrase nomme par leur libellé.
  */
-export function confirmationDuRattachement(adresse: string, dossierNom: string): ConfirmationDuRattachement {
+export function confirmationDuRattachement(adresse: string, dossierNom: string, ceQueDonneLAcces: string): ConfirmationDuRattachement {
   const cases = libellesDesCases()
   return {
     titre: 'Rattacher ce compte au dossier ?',
@@ -155,7 +156,7 @@ export function confirmationDuRattachement(adresse: string, dossierNom: string):
         + 'à la personne qui le tient, avec son propre mot de passe.',
     },
     paragraphes: [
-      CE_QUE_DONNE_UN_ACCES,
+      ceQueDonneLAcces,
       `L'accès arrive sans les cases ${cases} : vous les cochez ensuite dans la liste des accès, si besoin.`,
       "Le mot de passe initial que vous avez saisi ne sert pas : ce compte garde le sien, et rien n'y est changé.",
       // ACCES-Q1 (A), réponse du cabinet du 27/11/2026 (relecture adverse de sécurité des Edge Functions) : ce mot de passe,

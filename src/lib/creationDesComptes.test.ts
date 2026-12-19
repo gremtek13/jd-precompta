@@ -164,7 +164,7 @@ describe('le rattachement d’un compte que ce cabinet ne connaît pas, ou plus 
 
   it('la fenêtre nomme l’adresse telle qu’elle partira et le dossier, dit ce que l’accès ouvre, et que le mot de passe ne sert pas', () => {
     const adresse = 'Ancien.Client+cabinet@exemple.fr'
-    const c = confirmationDuRattachement(adresse, 'Cabinet Martin')
+    const c = confirmationDuRattachement(adresse, 'Cabinet Martin', CE_QUE_DONNE_UN_ACCES)
     // L'adresse est rendue telle quelle : ni casse changée, ni blanc retiré.
     expect(c.adresse.adresse).toBe(adresse)
     expect(c.adresse.avant).toBe("L'adresse ")
