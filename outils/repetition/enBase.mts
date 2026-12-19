@@ -911,7 +911,9 @@ if (valide.ok) console.log(`  durée de valider_exercice : ${valide.retour} ms (
 // Les préalables que l'écran seul tient, sans garde en base : la base valide quand l'écran ne retient que pour eux, et ce n'est
 // pas une discordance. `banque-au-releve-retenue` (lib/banqueAuReleveRetenue.ts, VALID-BANQUE-Q1, le drapeau levé le
 // 19/12/2026) : l'écart du 512 au relevé contrôlé du 31 décembre, la variante a2 (avril réimporté puis classé).
-const RETENUES_DE_L_ECRAN_SEUL = new Set(['banque-au-releve-retenue'])
+// `releves-qui-ne-tiennent-plus-retenus` (lib/relevesQuiNeTiennentPlus.ts, VALID-RELEVE-Q1, derrière son drapeau baissé) : un relevé
+// contrôlé de l'exercice qui ne tient plus depuis son import — les variantes a1 et a2, drapeau levé.
+const RETENUES_DE_L_ECRAN_SEUL = new Set(['banque-au-releve-retenue', 'releves-qui-ne-tiennent-plus-retenus'])
 const bloquantsDeLEcran = etat.prealables.filter((p) => p.bloquant).map((p) => p.id)
 if (!etat.validable && valide.ok && bloquantsDeLEcran.length > 0 && bloquantsDeLEcran.every((id) => RETENUES_DE_L_ECRAN_SEUL.has(id))) {
   console.log(`  écart attendu : l’écran retient (${bloquantsDeLEcran.join(', ')}, une règle d’écran sans garde en base), la base valide`)

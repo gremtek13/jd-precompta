@@ -61,7 +61,7 @@ import {
   COUVERTURE_RELUE_PREVUE, conventionAGarder, conventionALImport, REFUS_SANS_CONVENTION, type ConventionALImport,
   type PeriodeCouverte, type ReponseDeLaConvention,
 } from '../../lib/couvertureRelue'
-import { phraseDuReleveQuiNeTientPlus, relevesQuiNeTiennentPlus } from '../../lib/relevesQuiNeTiennentPlus'
+import { ceQueRetientLeReleve, phraseDuReleveQuiNeTientPlus, RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU, relevesQuiNeTiennentPlus } from '../../lib/relevesQuiNeTiennentPlus'
 import { QuestionDeLaConvention } from './QuestionDeLaConvention'
 import {
   CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU, controleDeLOfx, ouvertureDeLOfx, phraseDeLOuverture, phraseDuSoldeSaisi, refusDeLOuverture,
@@ -2422,7 +2422,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
           </h3>
           <p className="muted" style={{ marginTop: -8 }}>
             Chaque relevé bouclait à son import. Depuis, un mouvement de sa période a été retiré, ajouté ou changé : la somme des
-            mouvements de sa période n’est plus celle du fichier, et ses jours ne comptent plus comme couverts. Rien n’est bloqué.
+            mouvements de sa période n’est plus celle du fichier, et ses jours ne comptent plus comme couverts. {ceQueRetientLeReleve(RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU)}
           </p>
           <ul style={{ margin: 0, paddingLeft: 20 }}>
             {relevesQuiNeTiennentPlusDuReleve.map((r) => (

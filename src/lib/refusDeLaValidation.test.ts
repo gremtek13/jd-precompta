@@ -270,6 +270,7 @@ const ECRAN_SEUL: Readonly<Record<string, string>> = {
   'ventes-en-double': 'Le pont des ventes se juge dans l’application (lib/pont.ts).',
   'releves-inconnus': 'Garde de lecture de l’écran.',
   'releve-incoherent': 'Le contrôle du solde du relevé se calcule dans l’application.',
+  'releves-qui-ne-tiennent-plus-retenus': 'VALID-RELEVE-Q1 (RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU baissé) : une règle d’écran, la base ne relit pas les contrôles des relevés.',
   'affectes-perimes': 'La base ne recompose pas les écritures du relevé.',
   'recettes-affectees-assujetti': 'La base ne recompose pas les écritures du relevé.',
   'ventiles-perimes': 'La base ne recompose pas les écritures du relevé.',
