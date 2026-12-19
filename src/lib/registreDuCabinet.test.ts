@@ -145,6 +145,7 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   ['src/lib/changementDeRib.ts', 33, VOIX_CLIENT],
   ['src/lib/codesDesClients.ts', 2, VOIX_CLIENT],
   ['src/lib/consigneDuBordereau.ts', 2, VOIX_CLIENT],
+  ['src/lib/consigneDesPages.ts', 1, VOIX_CLIENT], // DEPOT-PAGES-Q1 : la consigne des pages, sous la zone de dépôt et sous la photo
   ['src/lib/envoiDuClient.ts', 5, VOIX_CLIENT], // MAIL-DEST-Q1 (A) : les refus et l'avis qu'un accès client seul reçoit
   ['src/lib/assuranceMaladieDansMaBanque.ts', 4, VOIX_CLIENT],
   ['src/lib/contactsExport.ts', 4, VOIX_CLIENT],

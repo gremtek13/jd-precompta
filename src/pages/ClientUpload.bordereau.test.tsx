@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { useEffect } from 'react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { LIGNE_DES_PAGES_DANS_MES_PIECES } from '../lib/consigneDesPages'
 import ClientUpload from './ClientUpload'
 import { LIGNE_DU_BORDEREAU_DANS_MES_PIECES, LIGNE_DU_BORDEREAU_SANS_MA_BANQUE } from '../lib/consigneDuBordereau'
 import { ModulesFournis } from '../context/ModulesOuverts'
@@ -118,6 +119,16 @@ describe('ClientUpload — la consigne du bordereau, sur les seuls dossiers de s
     await waitFor(() => expect(faux.lus).toEqual(['dossier-a']))
     await act(async () => { await Promise.resolve() })
     expect(ligne()).toBeNull()
+  })
+
+  // DEPOT-PAGES-Q1 (19/12/2026) : la consigne des pages, elle, se dit à tout client, d'emblée, sous ce que la zone accepte — qui dit
+  // plusieurs PIÈCES à la fois, plus « plusieurs fichiers ».
+  it('la consigne des pages : permanente, pour tout client, et la zone accorde « plusieurs pièces »', async () => {
+    faux.codes['dossier-a'] = '62.01Z'
+    await monter()
+    expect(screen.getByTestId('consigne-des-pages').textContent).toBe(typo(LIGNE_DES_PAGES_DANS_MES_PIECES))
+    expect(screen.getByText(/plusieurs pièces à la fois, un fichier par pièce/)).toBeTruthy()
+    expect(screen.queryByText(/plusieurs fichiers à la fois/)).toBeNull()
   })
 
   it('hors de la santé, un import du facturé déjà en base : la ligne', async () => {

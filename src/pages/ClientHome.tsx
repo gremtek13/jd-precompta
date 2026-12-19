@@ -50,6 +50,7 @@ import { useDerniereLecture } from '../lib/derniereLecture'
 import { useJourDeParis } from '../lib/jourDeParis'
 import { salutationDuClient } from '../lib/salutationDuClient'
 import { typo } from '../lib/typographie'
+import { LIGNE_DES_PAGES_SOUS_LA_PHOTO } from '../lib/consigneDesPages'
 import { forme } from '../lib/pluriel'
 import { LECTURES_DU_CLIENT_RESSERREES } from '../lib/caseDossier'
 import { filtreDeSesDepots, PHRASE_DE_TES_DEPOTS, phraseDeLaPorteeIllisible, TITRE_DE_TES_DEPOTS } from '../lib/lecturesDuClient'
@@ -567,6 +568,11 @@ export default function ClientHome() {
           </Link>
         )}
       </div>
+      {/* DEPOT-PAGES-Q1 : la photo ne prend qu'une page ; une facture de plusieurs pages s'envoie en un seul PDF, depuis « Mes pièces »
+          (lib/consigneDesPages.ts). Hors de la tuile : sur téléphone, sa description se cache (index.css, `.tuile-desc`). */}
+      <p className="muted" role="note" data-testid="consigne-des-pages" style={{ marginTop: -10, marginBottom: 20, fontSize: '0.85rem' }}>
+        {typo(LIGNE_DES_PAGES_SOUS_LA_PHOTO)}
+      </p>
 
       {captureError && <p className="error-text" style={{ marginBottom: 16 }}>{typo(captureError)}</p>}
 

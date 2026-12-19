@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { LIGNE_DES_PAGES_SOUS_LA_PHOTO } from '../lib/consigneDesPages'
 import ClientHome from './ClientHome'
 import type { ResultatDepot } from '../lib/depot'
 import { typo } from '../lib/typographie'
@@ -261,6 +262,17 @@ describe('ClientHome — le verrou de la prise de photo', () => {
   }
   const champ = () => document.querySelector('input[type=file][accept="image/*"]') as HTMLInputElement
   const photo = () => new File(['jpeg'], 'recu.jpg', { type: 'image/jpeg' })
+
+  // DEPOT-PAGES-Q1 (19/12/2026) : sous le bouton, la photo ne prend qu'une page ; la ligne reste visible sur téléphone (hors de la
+  // tuile, dont la description s'y cache).
+  it('sous « Prendre une photo », la consigne des pages, hors de la tuile', async () => {
+    monter()
+    await screen.findByText('Prendre une photo')
+    const consigne = screen.getByTestId('consigne-des-pages')
+    expect(consigne.textContent).toBe(typo(LIGNE_DES_PAGES_SOUS_LA_PHOTO))
+    expect(consigne.closest('.tuile')).toBeNull()
+    expect(consigne.previousElementSibling?.classList.contains('tuiles')).toBe(true)
+  })
 
   it('ne dépose qu’une fois quand la photo arrive deux fois dans le même rendu', async () => {
     monter()
