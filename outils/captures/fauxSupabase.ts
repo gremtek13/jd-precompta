@@ -24,6 +24,7 @@ import type { ModeleComptable } from '../../src/lib/engagement'
 import { CHAMPS_BNC_NON_EXPORTES, numeroterFec } from '../../src/lib/fec'
 import { COLONNE_DE_VERSION, TABLES_A_VERSION_TENUE } from '../../src/lib/versionTenueParLaBase'
 import { ecritureDuForfait } from '../../src/lib/forfaitKilometrique'
+import { millesimeDuBaremeDesNotes } from '../../src/lib/baremeKilometrique'
 import { aPayerDe, declarationDeLaCa3, ecritureDeLaLiquidation, ecritureDuPaiementTva } from '../../src/lib/liquidationTva'
 import { calculerTotaux } from '../../src/lib/montantsFacture'
 import { totauxRemises } from '../../src/lib/remiseParLigne'
@@ -2858,6 +2859,12 @@ const NOTES_DE_FRAIS_D1: Ligne[] = [
   { id: 'nf3', dossier_id: 'd1', auteur: 'u1', beneficiaire_salarie: null, date_depense: '2026-08-21', nature: 'fournitures', motif: 'Papier à en-tête et enveloppes', montant_ttc: 27.35, montant_tva: 4.56, distance_km: null, vehicule_type: null, puissance_fiscale: null, electrique: null, piece_id: 'p7', etat: 'approuvee', version: 3, cree_le: '2026-08-22T09:00:00Z', soumise_le: '2026-08-22T09:05:00Z', approuvee_le: '2026-08-25T10:00:00Z', refusee_le: null, motif_refus: null, remboursee_le: null, date_remboursement: null, moyen_remboursement: null },
   { id: 'nf4', dossier_id: 'd1', auteur: 'u1', beneficiaire_salarie: null, date_depense: '2026-07-14', nature: 'transport', motif: 'Taxi pour rejoindre le cabinet un jour de grève', montant_ttc: 42, montant_tva: 3.82, distance_km: null, vehicule_type: null, puissance_fiscale: null, electrique: null, piece_id: null, etat: 'refusee', version: 3, cree_le: '2026-07-15T09:00:00Z', soumise_le: '2026-07-15T09:05:00Z', approuvee_le: null, refusee_le: '2026-07-20T10:00:00Z', motif_refus: 'Aucun justificatif joint : le reçu du taxi est nécessaire pour que la dépense soit déductible.', remboursee_le: null, date_remboursement: null, moyen_remboursement: null },
 ]
+// KM2027-Q1 (la préparée n° 60, `BAREME_DU_DERNIER_MILLESIME_PREVU` baissé) : sous le levier `banc-notes-2027`, une note de
+// kilomètres du 10/01/2027 soumise au barème de 2026 (`millesime_du_bareme`), celui de 2027 n'étant pas encore dans l'application —
+// ce que la base rendra après la n° 60. Sans le levier, le banc d'hier : aucune note de 2027 (la base d'aujourd'hui la refuse).
+const NOTE_DE_KILOMETRES_2027: Ligne = { id: 'nf5', dossier_id: 'd1', auteur: 'u1', beneficiaire_salarie: null, date_depense: '2027-01-10', nature: 'kilometres', motif: 'Tournée des patients de Saint-Martin-de-Crau, trois visites à domicile', montant_ttc: 23.81, montant_tva: 0, distance_km: 45, vehicule_type: 'voiture', puissance_fiscale: 3, electrique: false, piece_id: null, etat: 'soumise', version: 2, cree_le: '2027-01-10T18:00:00Z', soumise_le: '2027-01-10T18:05:00Z', approuvee_le: null, refusee_le: null, motif_refus: null, remboursee_le: null, date_remboursement: null, moyen_remboursement: null, millesime_du_bareme: 2026 }
+const NOTES_DE_FRAIS_DU_BANC: Ligne[] = typeof localStorage !== 'undefined' && localStorage.getItem('banc-notes-2027') === '1'
+  ? [...NOTES_DE_FRAIS_D1, NOTE_DE_KILOMETRES_2027] : NOTES_DE_FRAIS_D1
 // Les deux lettres du cabinet infirmier (LM6) : la valeur de `lettres_de_mission_du_client`, dans l'ordre de leur proposition.
 const MODELE_DES_LETTRES_D1 = { id: 'mod1', titre: 'Lettre de mission d’un praticien en trésorerie', conditions_generales: 'Les conditions générales du cabinet s’appliquent à la présente lettre.', missions: { tenue_comptable: 'Le cabinet tient la comptabilité en trésorerie à partir des pièces et du relevé que le client transmet.', declaration_2035: 'Le cabinet établit la déclaration de résultat n° 2035 et ses annexes.' }, clauses: { sous_traitance: 'Le cabinet peut confier une partie de sa mission à un sous-traitant, sous sa responsabilité et dans le respect du secret professionnel.' } }
 const LETTRES_DU_CLIENT_D1: Ligne[] = [
@@ -2993,7 +3000,7 @@ const TABLES: Record<string, Ligne[]> = {
   emails_envoyes: [{ id: 'em1', dossier_id: 'd1', type: 'relance_pieces', destinataire: 'claire.moreau@exemple.fr', objet: 'Relevé de la carte professionnelle d’octobre et de novembre 2026', facture_id: null, devis_id: null, resend_id: null, envoye_par: 'u-cabinet', created_at: '2026-11-27T08:30:00Z' }],
   paiements_declares: PAIEMENTS_DECLARES_D1,
   pieces_vues: PIECES_VUES_D1,
-  notes_de_frais: NOTES_DE_FRAIS_D1,
+  notes_de_frais: NOTES_DE_FRAIS_DU_BANC,
   // « Mes comptes » (étape C4b) et la publication du cabinet (C4a) : les situations que le cabinet a publiées à l'atelier (d7), DERRIÈRE
   // `SITUATIONS_PUBLIEES_EXPORTEES` (le banc le lève : `BANC_DRAPEAUX`, voir vite.config.ts) — baissé, aucune lecture. Le contenu
   // est celui que `publier_situation` fige : des centimes entiers, la recette positive et la dépense négative, un poste au nom
@@ -3911,6 +3918,10 @@ function rpcDesGestes(nom: string, args?: Ligne): { data: unknown; error: null }
         electrique: args.p_electrique ?? null, piece_id: args.p_piece_id ?? null, etat: 'brouillon', version: 1,
         cree_le: new Date().toISOString(), soumise_le: null, approuvee_le: null, refusee_le: null, motif_refus: null,
         remboursee_le: null, date_remboursement: null, moyen_remboursement: null,
+        // Le millésime du barème que la préparée n° 60 garde avec des kilomètres (KM2027-Q1) : servi seulement à une lecture qui
+        // nomme la colonne (voir `requete`), comme la base après la n° 60.
+        millesime_du_bareme: args.p_nature === 'kilometres' && typeof args.p_date === 'string'
+          ? millesimeDuBaremeDesNotes(Number(args.p_date.slice(0, 4))) : null,
       })
       TABLES.notes_de_frais = [...(TABLES.notes_de_frais ?? []), note]
       data = note.id
@@ -4419,6 +4430,7 @@ function requete(table: string) {
   // pas, et si un `select` la suit. Sans lui, rien de tout cela n'est posé et la chaîne répond comme hier.
   let operation: OperationDuBanc | null = null
   let retour = false
+  let colonnes = ''
   const nonTenus: string[] = []
   const ecriture = (genre: OperationDuBanc['genre']) => (valeurs?: unknown, options?: Ligne) => {
     REQUETES_PARTIES.push({ genre, cible: table, valeurs: genre === 'delete' ? null : copieDe(valeurs) })
@@ -4431,7 +4443,7 @@ function requete(table: string) {
   }
   const compare = (x: unknown, v: unknown) => (typeof x === 'number' && typeof v === 'number' ? x - v : String(x).localeCompare(String(v)))
   Object.assign(chaine, {
-    select: (_c?: string, options?: { head?: boolean }) => { tete = !!options?.head; retour = true; return chaine },
+    select: (c?: string, options?: { head?: boolean }) => { colonnes = c ?? ''; tete = !!options?.head; retour = true; return chaine },
     insert: ecriture('insert'), update: ecriture('update'), upsert: ecriture('upsert'), delete: ecriture('delete'),
     // LA JOINTURE DES LIGNES DE FACTURE (étape VF4c2) : `facture_lignes` se filtre sur une colonne de SA facture
     // (`factures_emises.dossier_id`, `factures_emises.source_de_la_vente` — lib/ventesFactureesLecture.ts), qu'une ligne ne
@@ -4472,7 +4484,11 @@ function requete(table: string) {
         operation = null
         return Promise.resolve({ data, error: null, count: compte, status: 200, statusText: 'OK' }).then(suite, echec)
       }
-      const lignes = lignesDuBanc(table).filter((l) => filtres.every((f) => f(l)))
+      // `notes_de_frais.millesime_du_bareme` (la préparée n° 60) n'est rendue qu'à une lecture qui la nomme : le drapeau baissé, la
+      // lecture ne la demande pas et l'écran la reçoit absente, comme aujourd'hui (le banc rend sinon les lignes entières).
+      const lignes = lignesDuBanc(table).filter((l) => filtres.every((f) => f(l))).map((l) => (table === 'notes_de_frais'
+        && 'millesime_du_bareme' in l && !colonnes.includes('millesime_du_bareme')
+        ? Object.fromEntries(Object.entries(l).filter(([k]) => k !== 'millesime_du_bareme')) : l))
       let reponse: unknown
       if (unique) reponse = { data: lignes[0] ?? null, error: null }
       else if (tete) reponse = { data: null, error: null, count: lignes.length }

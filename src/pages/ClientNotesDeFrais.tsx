@@ -401,7 +401,11 @@ function FormulaireDeLaNote({ f, lesNotes, pieces, moi, dossierId, achats, aujou
           <p style={{ margin: 0 }}>
             {montant !== null
               ? <>Montant au barème de {millesimeDuFormulaire(f, BAREME_DU_DERNIER_MILLESIME_PREVU)} : <span>{formatMoney(montant)}</span></>
-              : <span className="muted">Le montant se calcule au barème de l’année de la dépense.</span>}
+              // Une note datée après le dernier millésime (KM2027-Q1, l'avis dessous) ne se calcule pas au barème de son année :
+              // la phrase d'attente nomme le barème qui s'appliquera, sans quoi elle démentirait l'avis.
+              : <span className="muted">{avisDuBareme !== null
+                ? `Le montant se calcule au barème de ${millesimeDuFormulaire(f, BAREME_DU_DERNIER_MILLESIME_PREVU)}.`
+                : 'Le montant se calcule au barème de l’année de la dépense.'}</span>}
           </p>
           {avisDuBareme !== null && <p className="muted" style={{ margin: 0, flexBasis: '100%' }}>{avisDuBareme}</p>}
         </div>

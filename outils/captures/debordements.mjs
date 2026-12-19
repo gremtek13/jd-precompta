@@ -346,6 +346,22 @@ const VISITES_DES_TROIS_CASES = [
       await phrase.scrollIntoViewIfNeeded()
     },
   },
+  // KM2027-Q1 (la préparée n° 60, `BAREME_DU_DERNIER_MILLESIME_PREVU` baissé : « non jouée » sans `BANC_DRAPEAUX`) : une note de
+  // kilomètres du 10/01/2027 soumise au barème de 2026, que le levier `banc-notes-2027` ajoute au cabinet infirmier (lu au chargement
+  // du faux : la page se recharge, puis le levier se retire — le banc d'origine revient au prochain chargement).
+  {
+    dossier: 'd1', onglet: 'pieces', nom: 'frais/note-au-dernier-bareme', drapeau: 'BAREME_DU_DERNIER_MILLESIME_PREVU',
+    apres: async (page) => {
+      await page.evaluate(() => localStorage.setItem('banc-notes-2027', '1'))
+      await page.reload()
+      await page.evaluate(() => localStorage.removeItem('banc-notes-2027'))
+      const fermer = page.getByRole('button', { name: 'Fermer le panneau', exact: true })
+      if (await fermer.count()) await fermer.first().click()
+      const ligne = page.getByText(/au barème de 2026 \(celui de 2027 n’était pas encore dans l’application\)/)
+      await ligne.waitFor({ timeout: 10000 })
+      await ligne.scrollIntoViewIfNeeded()
+    },
+  },
 ]
 
 // LA RELANCE PAR E-MAIL D'UNE DEMANDE ET LE DÉPART D'UN CLIENT (B3b et INAL5, en production le 04/12/2026, 290 et 291). La
@@ -3489,6 +3505,26 @@ export const VISITES_DOCUMENTS_CLIENT = [
   { chemin: '#/mes-achats', nom: 'client/mes-achats', nav: 'sans-ventes', apres: (page) => page.locator('li.card').first().waitFor({ timeout: 10000 }) },
   { chemin: '#/mes-notes-de-frais', nom: 'client/mes-notes-de-frais', nav: 'sans-ventes', apres: (page) => page.getByText(/Taxi pour rejoindre le cabinet/).first().waitFor({ timeout: 10000 }) },
   { chemin: '#/mes-lettres-de-mission', nom: 'client/mes-lettres-de-mission', nav: 'sans-ventes', apres: (page) => page.getByRole('heading', { name: /^Lettre proposée le/ }).first().waitFor({ timeout: 10000 }) },
+  // KM2027-Q1 (la préparée n° 60, `BAREME_DU_DERNIER_MILLESIME_PREVU` baissé : « non jouée » sans `BANC_DRAPEAUX`) : le 15/01/2027,
+  // une note de kilomètres saisie, dont l'avis dit le barème de 2026. La DERNIÈRE de la passe : elle fige l'horloge de la page.
+  {
+    chemin: '#/mes-notes-de-frais', nom: 'client/note-au-dernier-bareme', nav: 'sans-ventes', drapeau: 'BAREME_DU_DERNIER_MILLESIME_PREVU',
+    apres: async (page) => {
+      await page.clock.setFixedTime(new Date('2027-01-15T10:00:00+01:00'))
+      await page.reload()
+      await page.getByRole('button', { name: 'Nouvelle note', exact: true }).click()
+      const carte = page.getByLabel('Nouvelle note de frais')
+      await carte.getByLabel('Nature').selectOption('kilometres')
+      await carte.getByLabel('Motif').fill('Tournée des patients de Saint-Martin-de-Crau, trois visites à domicile')
+      await carte.getByLabel('Distance (km)').fill('45')
+      await carte.getByLabel('Véhicule').selectOption('voiture')
+      await carte.getByLabel('Puissance fiscale (CV)').fill('3')
+      await carte.getByLabel('Électrique').selectOption('non')
+      const avis = carte.getByText(/ta note se calcule au dernier, celui de 2026/)
+      await avis.waitFor({ timeout: 10000 })
+      await avis.scrollIntoViewIfNeeded()
+    },
+  },
 ]
 
 export const VISITES_MEMBRE = [
