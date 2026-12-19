@@ -34,6 +34,7 @@ export const COPIES_DATEES_DE_LA_DOCUMENTATION: readonly CopieDateeDeLaDocumenta
   copie('2026-12-04', '1799a3024396afc643a2bf60d0bbbef4847065d50bd64ceda5d7fbd747e2689c'),
   copie('2026-12-05', 'a7b229f8a0e16e2967bb3bba608c3ee881c41cab6305cea6461e7f0836ce1db6'),
   copie('2026-12-12', '12904f5838f06a6d1637cab6562c1e8f0493b97592a55f7a70c134c94f1e72d9'),
+  copie('2026-12-19', '53e773f6db172fba03dc529814e297fc55ebb30a1fc8b689598b03e02c30df44'),
 ]
 
 /** La copie datée qui porte ce SHA-256, ou rien. */
