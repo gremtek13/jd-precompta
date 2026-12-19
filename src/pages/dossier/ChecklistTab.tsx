@@ -12,7 +12,7 @@ import { accorderLeGroupe } from '../../lib/pluriel'
 import {
   SANS_IMPOT_SUR_LES_SOCIETES, echeanceDuModeComptable, estEcheanceDeLImpot, prochainesEcheancesDeLEmployeur, prochainesEcheancesDesOptionsDeLaCfe, prochainesEcheancesDuDossier,
 } from '../../lib/echeancesFiscales'
-import { calculerEvolutionMensuelle, soldesAvecLesMoisNonCouverts, soldesFinDeMois } from '../../lib/tableauPilotage'
+import { calculerEvolutionMensuelle, soldesAvecLesMoisNonCouverts, soldesFinDeMois, variationDuDernierMois } from '../../lib/tableauPilotage'
 import { echeancesDeLEmployeurSelonLeStatut } from '../../lib/taxeSurLesSalaires'
 import { banquesDuDossier, banqueDesLecteurs } from '../../lib/banqueDuMouvement'
 import type { PeriodiciteTva, StatutTva } from '../../lib/types'
@@ -337,11 +337,10 @@ export default function ChecklistTab({
   const banqueDuDossier = banqueDesLecteurs(modele.plan, banquesDuDossier(lecture.comptesBancaires, modele.plan))
   const soldes = banqueDuDossier === null || ecrituresIncompletes !== null ? [] : soldesFinDeMois(ecritures, NB_MOIS_TRESORERIE, ouverture, banqueDuDossier)
   const soldeActuel = soldes.length > 0 ? soldes[soldes.length - 1].solde : null
-  const soldePrecedent = soldes.length > 1 ? soldes[soldes.length - 2].solde : null
   // La courbe de la tuile : un mois sans écriture de banque s'y montre non couvert, la courbe coupée (STATS-MOIS-Q1).
   const tendanceDesSoldes = soldesAvecLesMoisNonCouverts(soldes, NB_MOIS_TRESORERIE)
   const moisNonCouverts = tendanceDesSoldes.filter((s) => s.solde === null).length
-  const variationSolde = soldeActuel !== null && soldePrecedent !== null ? soldeActuel - soldePrecedent : null
+  const variationSolde = variationDuDernierMois(soldes)
   const evolutionMensuelle = banqueDuDossier === null || ecrituresIncompletes !== null ? [] : calculerEvolutionMensuelle(ecritures, NB_MOIS_COLONNES, banqueDuDossier)
   // La tuile « Trésorerie » se tait sur une ouverture ou un brouillon lus en partie : ni montant, ni couleur.
   const tresorerieMuette = ouvertureIncomplete !== null || ecrituresIncompletes !== null
@@ -513,7 +512,7 @@ export default function ChecklistTab({
             libelle="Trésorerie (brouillon)"
             valeur={tresorerieMuette || soldeActuel === null ? '—' : formatMoney(soldeActuel)}
             statut={tresorerieMuette || soldeActuel === null ? 'neutral' : soldeActuel < 0 ? 'danger' : 'ok'}
-            delta={tresorerieMuette || variationSolde === null ? undefined : { texte: `${variationSolde >= 0 ? '+' : '−'}${formatMoney(Math.abs(variationSolde))} sur le mois`, positif: variationSolde >= 0 }}
+            delta={tresorerieMuette || variationSolde === null ? undefined : variationSolde}
             detail={
               ouvertureIncomplete !== null ? 'ouverture illisible'
                 : ecrituresIncompletes !== null ? 'écritures lues en partie'

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PLAN_DECALE, PLAN_PAR_DEFAUT } from './planComptable'
-import { calculerEvolutionMensuelle, soldesAvecLesMoisNonCouverts, soldesFinDeMois } from './tableauPilotage'
+import { calculerEvolutionMensuelle, soldesAvecLesMoisNonCouverts, soldesFinDeMois, variationDuDernierMois } from './tableauPilotage'
 import { COMPTE_BANQUE } from './comptes'
 import type { EcritureBrouillon } from './types'
 
@@ -164,5 +164,21 @@ describe('les mois non couverts de la tendance (STATS-MOIS-Q1)', () => {
     // Le passage d'année.
     expect(soldesAvecLesMoisNonCouverts([{ mois: '2025-12', solde: 1 }, { mois: '2026-02', solde: 2 }], 12).map((s) => s.mois))
       .toEqual(['2025-12', '2026-01', '2026-02'])
+  })
+})
+
+describe('variationDuDernierMois', () => {
+  it('nomme le mois du dernier solde : en janvier, « sur septembre 2026 », jamais « sur le mois » (parcours du 15/01/2027)', () => {
+    expect(variationDuDernierMois([
+      { mois: '2026-08', solde: 23223.39 }, { mois: '2026-09', solde: 18776.69 },
+    ])).toEqual({ texte: '−4\u202f446,70\u00a0€ sur septembre 2026', positif: false })
+  })
+  it('une hausse se dit « + », une variation nulle aussi, sans « −0,00 € » d’un reste de flottant', () => {
+    expect(variationDuDernierMois([{ mois: '2026-01', solde: 100 }, { mois: '2026-02', solde: 150.5 }])?.texte).toBe('+50,50\u00a0€ sur février 2026')
+    expect(variationDuDernierMois([{ mois: '2026-01', solde: 0.1 + 0.2 }, { mois: '2026-02', solde: 0.3 }])).toEqual({ texte: '+0,00\u00a0€ sur février 2026', positif: true })
+  })
+  it('sans deux soldes, rien', () => {
+    expect(variationDuDernierMois([])).toBeNull()
+    expect(variationDuDernierMois([{ mois: '2026-01', solde: 10 }])).toBeNull()
   })
 })

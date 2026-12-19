@@ -1142,6 +1142,9 @@ describe('ChecklistTab — la tuile de trésorerie d’un dossier ouvert par des
     await screen.findByText('depuis l’ouverture du 01/01/2026')
     expect(tuile().querySelector('.kpi-valeur')!.textContent).toMatch(/^8\s?100,00\s€$/)
     expect(tuile().className).toContain('kpi-ok')
+    // La variation nomme son mois, celui du dernier solde : « sur le mois » se lisait, en janvier, comme le mois du jour.
+    expect(tuile().textContent).toMatch(/−300,00\s€ sur février 2026/)
+    expect(tuile().textContent).not.toMatch(/sur le mois/)
   })
 
   // GARDE SYMÉTRIQUE : sans elle, « la tuile part de l'ouverture » serait satisfait par une tuile qui
