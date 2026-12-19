@@ -60839,3 +60839,25 @@ Cinq agents, sans migration.
   ni sur le lien `otpauth://`. Un pack se télécharge dans l'onglet courant (`telechargerDuStockage`,
   `suivreUneAdresseEnTelechargement`). `outils/captures/parcoursDuCabinet.mjs` : le parcours du cabinet sur un iPhone émulé,
   0 faute ; 23 ponctuations seules en tête de ligne passées par `typo()`, « 2035-B » insécable (`.nom-du-formulaire`).
+
+### 19/12/2026 — SEPTIÈME VAGUE : JANVIER REJOUÉ, LE CABINET NEUF, LES OUVERTURES SOUS VERROU, LES POLICIES À 327
+
+Quatre agents, un lot. (1) Cinq retouches : « Postes sans case » de Clôture dit le libellé du poste
+(`lib/libelleDuPosteSansCase.ts`) ; le menu « … » du téléphone, côté cabinet, porte l'adresse et le rôle du compte ;
+les boutons radio de l'onglet Accès gardent leur libellé à droite ; « Ma caisse » rend le focus après « Enregistrer » ;
+l'original CSV ou texte d'une facture reprise se télécharge (`lib/originalATelecharger.ts`). (2) Sept appelants de
+l'ouverture d'un fichier passent sous verrou (deux clics, un onglet), `ouvrirJustificatif` sous un verrou par chemin au
+niveau du module, faute de rendu où poser un `useRef`. (3) Les deux déroulés de la démonstration et les deux parcours
+rejoués au 12/01/2027 et au 01/01/2027 à 0 h 30 (`PARCOURS_DATE`) : 0 faute ; une page ouverte le 31/12 et reprise après
+minuit restait sur l'année finie dans « Ma caisse » et « Comparer les années », corrigé ; JANV-Q1 à Q4 posées (l'exercice
+proposé en janvier, la tuile des relevés, l'année de la carte des cotisations, ce qui se réclame dès le 1er janvier).
+(4) `parcoursDuCabinetNeuf.mjs` : un cabinet sans dossier, socle seul puis tout ouvert, à 1 440 px et sur iPhone, 0 faute ;
+le bouton du modèle comptable passe à la ligne, « Donner un accès client » ne promet plus ce qu'un module fermé n'offre
+pas (`ceQueDonneUnAccesSousLesModules`). Résultat négatif à ne pas réenquêter sans fait neuf : un « Chargement… » resté
+plus de 20 s, trois fois sur dix-sept passes du banc (Banque, encart « Facture électronique »), non reproduit en neuf
+essais, aucune requête en attente ; serveur de développement ou course, non élucidé. (5) Sur une copie portée à 327,
+rien écrit en production : `rls.sql` entier sans faute (223 mutations sur 223), 223 essais justes sur 230 (les sept
+autres attendent des préparées ou un cabinet avec dossier), la restauration à 128 tables identiques, onze profils par
+impersonation sur les gestes de 325 à 327 ; la préparée 57 rejouée seule, juste. Trois policies d'avant visent encore
+`public`, leur prédicat faux sans session (POLPUB-Q1).
+
