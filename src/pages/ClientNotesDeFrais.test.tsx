@@ -293,6 +293,14 @@ describe('« Mes notes de frais »', () => {
       render(<ClientNotesDeFrais />)
       const k = await carte('Kilomètres du 05/01/2027')
       expect(within(k).getByText(/au barème de 2026 \(celui de 2027 n’était pas encore dans l’application\)/)).toBeTruthy()
+      // Avant la distance, la phrase d'attente nomme le barème de 2026, jamais « celui de l'année de la dépense », que l'avis dément.
+      fireEvent.click(await screen.findByRole('button', { name: 'Nouvelle note' }))
+      const attente = screen.getByLabelText('Nouvelle note de frais')
+      fireEvent.change(within(attente).getByLabelText('Nature'), { target: { value: 'kilometres' } })
+      expect(within(attente).getByText('Le montant se calcule au barème de 2026.')).toBeTruthy()
+      expect(within(attente).queryByText('Le montant se calcule au barème de l’année de la dépense.')).toBeNull()
+      expect(within(attente).getByText(/ta note se calcule au dernier, celui de 2026/)).toBeTruthy()
+      act(() => { fireEvent.click(within(attente).getByRole('button', { name: 'Annuler' })) })
       const g = await saisirLesKilometres()
       expect(within(g).getByText(/Montant au barème de 2026/).textContent).toContain('23,81')
       expect(within(g).getByText('Le barème kilométrique de 2027 n’est pas encore dans l’application : ta note se calcule au '
