@@ -12,9 +12,8 @@
 import { baremeDeLAnnee, indemniteKilometriqueCentimes, millesimeDuBaremeDesNotes, type TypeVehicule } from './baremeKilometrique'
 import type { DefinitionRoleComptable } from './planComptable'
 
-/** La migration est-elle en base ? Oui, depuis le 03/12/2026 : le drapeau suit l'export. Baissé, aucun écran ne lisait sa
- *  table ni n'appelait ses fonctions, et sa table restait hors du plan de sauvegarde (sauvegarde.ts, `auPlanDesNotesDeFrais`). */
-export const NOTES_DE_FRAIS_PREVUES: boolean = true
+// Réexporté de lib/notesDeFraisDrapeau.ts, une feuille que le démarrage lit sans tirer ce module (coqueSansModuleLourd.test.ts).
+export { NOTES_DE_FRAIS_PREVUES } from './notesDeFraisDrapeau'
 
 /** Le refus d'une note libère-t-il son justificatif (NDFREF-Q1 (A), la migration `refus_libere_le_justificatif`,
  *  supabase/schema/20261204203955) ? Oui : en production depuis le 04/12/2026 (295, par l'outil), le drapeau levé ; la

@@ -17,13 +17,8 @@ import {
 // Justificatifs : les notes soumises et la suite, à approuver, refuser sous un motif que l'auteur LIT, déclarer remboursées.
 // Jamais une catégorie, un compte ni une écriture : la note d'un salarié au 421 vient après (B7-Q4).
 
-/** « Mes notes de frais » existe-t-il ? Avec la migration, et la case « Notes de frais » OU « Achats » de la société affichée
- *  (relues ensuite à la base). B8-Q1, tranchée par le cabinet le 12/11/2026 : le dirigeant qui n'a que « Achats » approuve,
- *  refuse et rembourse les notes de ses salariés (MEG2-Q6 ; la base de B7 le lui permet déjà) ; la SAISIE d'une note reste à
- *  « Notes de frais » (`saisieOuverte`). */
-export function mesNotesDeFraisOuvertes(migrationEnBase: boolean, droits: { frais: boolean; achats: boolean }): boolean {
-  return migrationEnBase && (droits.frais || droits.achats)
-}
+// Réexporté de lib/notesDeFraisVueDrapeau.ts, une feuille que le démarrage lit sans tirer ce module (coqueSansModuleLourd.test.ts).
+export { mesNotesDeFraisOuvertes } from './notesDeFraisVueDrapeau'
 
 /** La saisie d'une note (« Nouvelle note », un brouillon à soi) : la case « Notes de frais » seule l'ouvre (B8-Q1). */
 export function saisieOuverte(droits: { frais: boolean }): boolean {

@@ -414,18 +414,5 @@ export const SANS_LA_CASE_DOCUMENTS = 'Ton cabinet n’a pas ouvert « Documents
   + 'pas ici. Demande-lui de l’ouvrir.'
 
 // ── Les entrées de l'espace client ────────────────────────────────────────────────────────────────────────────────────
-/**
- * « Mes documents » existe-t-il ? Avec la migration (`DOCUMENTS_ET_DEMANDES_PREVUS`) ET la case « Documents » sur la
- * société AFFICHÉE, lue à la connexion ; l'écran la relit à la base. Sans elle, la RLS rendrait les documents VIDES.
- */
-export function mesDocumentsOuverts(migrationEnBase: boolean, droitDocuments: boolean): boolean {
-  return migrationEnBase && droitDocuments
-}
-
-/**
- * « Mes demandes » existe-t-il ? Avec la migration, sans la case « Documents » (MEG2-Q9) ; la case « Dossier », sans laquelle
- * la base ne les lit plus depuis B6c (297), ses appelants la jugent (`dossierEntier`, la portée relue à la base).
- */
-export function mesDemandesOuvertes(migrationEnBase: boolean): boolean {
-  return migrationEnBase
-}
+// Réexporté de lib/documentsEtDemandesVueDrapeau.ts, une feuille que le démarrage lit sans tirer ce module (coqueSansModuleLourd.test.ts).
+export { mesDocumentsOuverts, mesDemandesOuvertes } from './documentsEtDemandesVueDrapeau'

@@ -149,11 +149,21 @@ vi.mock('../lib/caisse', async (original) => {
   const vrai = await original<typeof import('../lib/caisse')>()
   return { ...vrai, get CAISSE_EXPORTEE() { return caisseDuGarde.levee } }
 })
+// La même valeur pour la feuille que lit la coque (lib/caisseDrapeau.ts, réexportée par lib/caisse.ts).
+vi.mock('../lib/caisseDrapeau', async (original) => {
+  const vrai = await original<typeof import('../lib/caisseDrapeau')>()
+  return { ...vrai, get CAISSE_EXPORTEE() { return caisseDuGarde.levee } }
+})
 // LE DRAPEAU DE L'ONGLET INVENTAIRE (`INVENTAIRE_EXPORTE`, lib/inventaire.ts, ligne 35, INV5), baissé : l'onglet ne lit rien
 // sans lui. Même patron que la caisse : levé le temps du montage de l'onglet Inventaire seulement, baissé par `afterEach`.
 const inventaireGarde = vi.hoisted(() => ({ leve: false }))
 vi.mock('../lib/inventaire', async (original) => {
   const vrai = await original<typeof import('../lib/inventaire')>()
+  return { ...vrai, get INVENTAIRE_EXPORTE() { return inventaireGarde.leve } }
+})
+// La même valeur pour la feuille que lit la coque (lib/inventaireDrapeau.ts, réexportée par lib/inventaire.ts).
+vi.mock('../lib/inventaireDrapeau', async (original) => {
+  const vrai = await original<typeof import('../lib/inventaireDrapeau')>()
   return { ...vrai, get INVENTAIRE_EXPORTE() { return inventaireGarde.leve } }
 })
 // LE DRAPEAU DES DEVIS QUI CITENT UN CONTACT (`DEVIS_CITENT_UN_CONTACT`, lib/devis.ts), baissé : le formulaire d'un devis ne lit
@@ -171,6 +181,11 @@ vi.mock('../lib/achatsClient', async (original) => {
 const notesDeFraisGarde = vi.hoisted(() => ({ leve: false }))
 vi.mock('../lib/notesDeFrais', async (original) => {
   const vrai = await original<typeof import('../lib/notesDeFrais')>()
+  return { ...vrai, get NOTES_DE_FRAIS_PREVUES() { return notesDeFraisGarde.leve } }
+})
+// La même valeur pour la feuille que lit la coque (lib/notesDeFraisDrapeau.ts, réexportée par lib/notesDeFrais.ts).
+vi.mock('../lib/notesDeFraisDrapeau', async (original) => {
+  const vrai = await original<typeof import('../lib/notesDeFraisDrapeau')>()
   return { ...vrai, get NOTES_DE_FRAIS_PREVUES() { return notesDeFraisGarde.leve } }
 })
 // LE DRAPEAU DE LA REPRISE QUI PROPOSE LE PLAN (`PLAN_DEPUIS_LA_BALANCE_PREVU`, lib/planDepuisLaBalance.ts, PC6), LEVÉ le

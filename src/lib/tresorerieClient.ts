@@ -48,17 +48,8 @@ import type { ControleReleveBancaire, LigneBancaire, ReglementGroupe } from './t
 // nomment aucun onglet (`MOTS_DU_CABINET`, confronté par le test). Rien ne s'écrit depuis cette page.
 
 // ── Le drapeau, et qui voit la page ───────────────────────────────────────────────────────────────────────────────────
-/**
- * La page « Ma trésorerie » (sa route, App.tsx ; son entrée, Layout.tsx) : LEVÉ le 15/11/2026 sur C8-Q1 (A) « l'ouvrir
- * maintenant », après sa vérification au banc (outils/captures/, la passe `client-banque`). Aucune migration ne l'attendait.
- * Son état d'avant reste éprouvé tant que le drapeau existe (espaceClientTresorerie.test.tsx joue les deux par un accesseur).
- */
-export const TRESORERIE_A_90_JOURS_OFFERTE: boolean = true
-
-/** La page s'offre-t-elle ? Avec son drapeau, et quand « Ma banque » s'offre sur la société affichée (`maBanqueOuverte`). */
-export function maTresorerieOuverte(offerte: boolean, maBanque: boolean): boolean {
-  return offerte && maBanque
-}
+// Réexporté de lib/tresorerieClientDrapeau.ts, une feuille que le démarrage lit sans tirer ce module (coqueSansModuleLourd.test.ts).
+export { TRESORERIE_A_90_JOURS_OFFERTE, maTresorerieOuverte } from './tresorerieClientDrapeau'
 
 // ── L'horizon ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 export const HORIZON_EN_JOURS = 90

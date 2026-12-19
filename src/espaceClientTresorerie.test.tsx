@@ -58,6 +58,11 @@ vi.mock('./lib/tresorerieClient', async (original) => {
   const vrai = await original<typeof import('./lib/tresorerieClient')>()
   return { ...vrai, get TRESORERIE_A_90_JOURS_OFFERTE() { return faux.offerte } }
 })
+// La même valeur pour la feuille que lit la coque (lib/tresorerieClientDrapeau.ts, réexportée par lib/tresorerieClient.ts).
+vi.mock('./lib/tresorerieClientDrapeau', async (original) => {
+  const vrai = await original<typeof import('./lib/tresorerieClientDrapeau')>()
+  return { ...vrai, get TRESORERIE_A_90_JOURS_OFFERTE() { return faux.offerte } }
+})
 
 vi.mock('./lib/branding', () => ({ useCabinetBranding: () => null }))
 vi.mock('./lib/theme', () => ({ useTheme: () => ({ theme: 'light', toggleTheme: () => {} }) }))

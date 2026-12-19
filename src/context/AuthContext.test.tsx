@@ -44,6 +44,11 @@ vi.mock('../lib/situationsPubliees', async (importOriginal) => ({
   ...await importOriginal<typeof import('../lib/situationsPubliees')>(),
   SITUATIONS_PUBLIEES_EXPORTEES: false,
 }))
+// La même valeur pour la feuille que lit la coque (lib/situationsPublieesDrapeau.ts, réexportée par lib/situationsPubliees.ts).
+vi.mock('../lib/situationsPublieesDrapeau', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../lib/situationsPublieesDrapeau')>(),
+  SITUATIONS_PUBLIEES_EXPORTEES: false,
+}))
 // De même L'ÉTAT D'AVANT LES TROIS CASES DE B1 (en production depuis le 03/12/2026, 285), dont la branche passe avant celle
 // de C4a dans la constante des colonnes : levée, la lecture nomme en plus `droit_comptes`, `droit_achats`, `droit_frais` et
 // `droit_documents` — la liste confrontée aux cases que l'export pose sur `memberships` (troisCasesDeLAcces.test.ts).

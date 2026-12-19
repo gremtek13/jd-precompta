@@ -42,19 +42,8 @@ export const MONTANT_ILLISIBLE_DU_CLIENT = 'Le montant n’est pas un nombre : �
 //
 // PUR : aucun appel au réseau, aucun import du client Supabase.
 
-// LA MIGRATION EST EN BASE (`caisse_du_client`, version 20261102081129, appliquée le 02/11/2026) : la fonction de lecture et la
-// branche « client » des fonctions de la caisse existent. Le drapeau dit seulement que la route et l'entrée de « Ma caisse »
-// peuvent s'offrir ; baissé, aucun accès « Caisse » ne les verrait (la base refuserait sa lecture).
-export const CAISSE_DU_CLIENT_EXPORTEE = true
-
-/**
- * « Ma caisse » s'offre-t-elle au client (sa route, App.tsx ; son entrée, Layout.tsx ; sa tuile, ClientHome.tsx) ? Avec la
- * case « Caisse » sur la société AFFICHÉE (`AuthContext`, `droitsParDossier`), et la migration en base. L'écran relit la case
- * à la base avant tout : une case retirée depuis la connexion ne laisse rien lire.
- */
-export function maCaisseOuverte(caisseDuClientExportee: boolean, droitCaisse: boolean): boolean {
-  return caisseDuClientExportee && droitCaisse
-}
+// Réexporté de lib/caisseClientDrapeau.ts, une feuille que le démarrage lit sans tirer ce module (coqueSansModuleLourd.test.ts).
+export { CAISSE_DU_CLIENT_EXPORTEE, maCaisseOuverte } from './caisseClientDrapeau'
 
 // ── Ce que l'écran lit ────────────────────────────────────────────────────────────────────────────────────────────────
 

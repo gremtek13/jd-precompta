@@ -532,6 +532,11 @@ vi.mock('../lib/caisse', async (original) => {
   const vrai = await original<typeof import('../lib/caisse')>()
   return { ...vrai, get CAISSE_EXPORTEE() { return drapeauDeLaCaisse.leve } }
 })
+// La même valeur pour la feuille que lit la coque (lib/caisseDrapeau.ts, réexportée par lib/caisse.ts).
+vi.mock('../lib/caisseDrapeau', async (original) => {
+  const vrai = await original<typeof import('../lib/caisseDrapeau')>()
+  return { ...vrai, get CAISSE_EXPORTEE() { return drapeauDeLaCaisse.leve } }
+})
 vi.mock('./dossier/CaisseTab', () => ({
   default: ({ dossierId, modele, assujettiTva, ventesParLesFactures, onNavigate }: {
     dossierId: string; modele: { mode: string }; assujettiTva: boolean; ventesParLesFactures: boolean; onNavigate: (t: 'banque') => void
@@ -548,6 +553,11 @@ vi.mock('./dossier/CaisseTab', () => ({
 const drapeauDeLInventaire = vi.hoisted(() => ({ leve: false }))
 vi.mock('../lib/inventaire', async (original) => {
   const vrai = await original<typeof import('../lib/inventaire')>()
+  return { ...vrai, get INVENTAIRE_EXPORTE() { return drapeauDeLInventaire.leve } }
+})
+// La même valeur pour la feuille que lit la coque (lib/inventaireDrapeau.ts, réexportée par lib/inventaire.ts).
+vi.mock('../lib/inventaireDrapeau', async (original) => {
+  const vrai = await original<typeof import('../lib/inventaireDrapeau')>()
   return { ...vrai, get INVENTAIRE_EXPORTE() { return drapeauDeLInventaire.leve } }
 })
 vi.mock('./dossier/InventaireTab', () => ({

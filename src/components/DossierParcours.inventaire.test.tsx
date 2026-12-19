@@ -13,6 +13,11 @@ vi.mock('../lib/inventaire', async (original) => {
   const vrai = await original<typeof import('../lib/inventaire')>()
   return { ...vrai, get INVENTAIRE_EXPORTE() { return drapeau.leve } }
 })
+// La même valeur pour la feuille que lit la coque (lib/inventaireDrapeau.ts, réexportée par lib/inventaire.ts).
+vi.mock('../lib/inventaireDrapeau', async (original) => {
+  const vrai = await original<typeof import('../lib/inventaireDrapeau')>()
+  return { ...vrai, get INVENTAIRE_EXPORTE() { return drapeau.leve } }
+})
 // La barre latérale lit les dossiers au cabinet par la base : elle les reçoit ici, déjà lus.
 vi.mock('../lib/supabase', () => ({ supabase: {} }))
 
