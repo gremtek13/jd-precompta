@@ -159,7 +159,10 @@ begin
       where t.tgrelid = 'public.exercices_valides'::regclass and not t.tgisinternal and t.tgdeferrable),
     (select string_agg(t.tgname, ',' order by t.tgname collate "C") from pg_trigger t
       where t.tgrelid = 'public.exercices_valides'::regclass and not t.tgisinternal and t.tgdeferrable)
-      = 'exercices_valides_ouverture_suivante,exercices_valides_releves_de_la_banque_partagee,exercices_valides_sorties_ecrites');
+      = 'exercices_valides_ouverture_suivante,exercices_valides_releves_de_la_banque_partagee'
+        -- La préparée n° 59 en base (VALID-COTIS-Q1, `cotisations_a_la_validation`), le filet des cotisations entre eux.
+        || case when to_regprocedure('public.garder_cotisations_a_la_validation()') is null then '' else ',exercices_valides_releves_des_cotisations' end
+        || ',exercices_valides_sorties_ecrites');
 
   -- ══ Le jeu ══
   dossier := format($q$insert into dossiers (id, nom, cabinet_id, mode_comptable) values (%L, 'ESSAI SORTIE8', %L, 'tresorerie');$q$, d, cabinet);
