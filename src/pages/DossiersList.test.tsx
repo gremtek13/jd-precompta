@@ -1017,12 +1017,28 @@ describe('DossiersList — le 2 janvier, les cotisations de l’exercice encore 
     expect(screen.queryByText(/relevés? 2026 manquants?/)).toBeNull()
   })
 
-  it('2026 clos pour un dossier : ses cotisations de 2027 se réclament, à lui seul', async () => {
+  // JANV-Q5 : l'année qui commence ne se réclame qu'après son premier mois (jour de Paris), la règle de la Vue d'ensemble et du
+  // client. Le 2 et le 31 janvier, un dossier dont 2026 est clos n'a rien à réclamer ; dès le 1er février, ses cotisations de 2027.
+  it('2026 clos pour un dossier, le 2 janvier : ses cotisations de 2027 ne se réclament pas encore (JANV-Q5)', async () => {
     jeu()
     faux.parTable.exercices_clotures = [{ dossier_id: 'alpha', annee: 2026 }]
     await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
-    expect(valeurTuile('À examiner')).toBe('1')
+    expect(valeurTuile('À examiner')).toBe('0')
+    expect(screen.queryByText(/cotisations 202[67] absentes/)).toBeNull()
+    expect(screen.getAllByText('pas encore réclamées')).toHaveLength(1)
+  })
+
+  it('le 31 janvier à 22 h à Paris : toujours rien ; le 1er février à 0 h 30 : « cotisations 2027 absentes », à lui seul', async () => {
+    vi.setSystemTime(new Date('2027-01-31T21:00:00Z'))
+    jeu()
+    faux.parTable.exercices_clotures = [{ dossier_id: 'alpha', annee: 2026 }]
+    const { unmount } = await act(async () => render(<MemoryRouter><DossiersList /></MemoryRouter>))
+    expect(screen.queryByText(/cotisations 202[67] absentes/)).toBeNull()
+    unmount()
+    vi.setSystemTime(new Date('2027-01-31T23:30:00Z'))
+    await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
     expect(screen.getAllByText('cotisations 2027 absentes')).toHaveLength(1)
+    expect(screen.queryAllByText('pas encore réclamées')).toHaveLength(0)
   })
 
   it('2026 encore ouvert sans échéance de 2026 : « cotisations 2026 absentes »', async () => {

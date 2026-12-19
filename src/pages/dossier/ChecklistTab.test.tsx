@@ -538,15 +538,33 @@ describe('ChecklistTab — le 1er janvier, l’exercice révolu reste réclamé 
     expect(screen.getByText('Relevés bancaires 2026')).toBeTruthy()
   })
 
+  // JANV-Q5 : jusqu'au 31 janvier inclus (jour de Paris), ni les appels ni les pièces de l'année qui commence ne se réclament — la
+  // règle du client (`piecesEtAppelsReclames`) ; l'exercice révolu, toujours réclamé, garde les siens.
+  it('LE 5 ET LE 31 JANVIER : ni « Appels de cotisation 2027 » ni « Factures / pièces 2027 », 2026 réclamé', async () => {
+    for (const instant of [PREMIER_JANVIER, new Date('2027-01-31T21:00:00Z')]) {
+      vi.setSystemTime(instant)
+      poser({ validees: [] })
+      const { unmount } = monter()
+      expect(await screen.findByText('Factures / pièces 2026')).toBeTruthy()
+      expect(screen.getByText('Appels de cotisation 2026')).toBeTruthy()
+      expect(screen.getByText('Relevés bancaires 2027')).toBeTruthy()
+      expect(screen.queryAllByText('Factures / pièces 2027')).toHaveLength(0)
+      expect(screen.queryAllByText('Appels de cotisation 2027')).toHaveLength(0)
+      unmount()
+    }
+  })
+
   // Le banc de la démonstration du 03/12/2026 : en janvier, « Factures / pièces 2027 — Aucune pièce datée de cet exercice »
-  // s'allumait en rouge. Un exercice en cours depuis moins de deux mois n'a pas encore à en avoir : une attention ; l'exercice
-  // révolu, toujours réclamé, garde son rouge.
-  it('UN EXERCICE QUI COMMENCE : l’absence de pièce datée en attention, l’exercice révolu en rouge', async () => {
+  // s'allumait en rouge. Depuis JANV-Q5, le point n'apparaît qu'au 1er février : une attention tant que moins de deux mois sont
+  // écoulés ; l'exercice révolu, toujours réclamé, garde son rouge.
+  it('UN EXERCICE QUI COMMENCE, LE 1ER FÉVRIER : l’absence de pièce datée en attention, l’exercice révolu en rouge', async () => {
+    vi.setSystemTime(new Date('2027-01-31T23:30:00Z'))
     poser({ validees: [] })
     monter()
     const pastille = (libelle: string) =>
       screen.getByText(libelle).closest('.check-ligne')!.querySelector('.check-dot')!
     expect(await screen.findByText('Factures / pièces 2027')).toBeTruthy()
+    expect(screen.getByText('Appels de cotisation 2027')).toBeTruthy()
     expect(pastille('Factures / pièces 2027').className).toMatch(/check-attention/)
     expect(pastille('Factures / pièces 2027').className).not.toMatch(/check-manque/)
     expect(pastille('Factures / pièces 2027').getAttribute('aria-label')).toBe('Pas encore reçu')
