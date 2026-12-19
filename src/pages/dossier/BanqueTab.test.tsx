@@ -197,6 +197,13 @@ vi.mock('../../lib/remedeDuReleve', async (original) => {
   const module = await original<typeof import('../../lib/remedeDuReleve')>()
   return { ...module, get REMEDE_DU_RELEVE_PREVU() { return drapeauDuRemede.leve } }
 })
+// LES JUMEAUX À L'IMPORT (lib/jumeauxALImport.ts) : le drapeau `JUMEAUX_A_L_IMPORT_PREVUS` joué de même — baissé par défaut,
+// l'import d'hier ; levé par les cas des jumeaux (en fin de fichier), qui le rebaissent.
+const drapeauDesJumeaux = vi.hoisted(() => ({ leve: false }))
+vi.mock('../../lib/jumeauxALImport', async (original) => {
+  const module = await original<typeof import('../../lib/jumeauxALImport')>()
+  return { ...module, get JUMEAUX_A_L_IMPORT_PREVUS() { return drapeauDesJumeaux.leve } }
+})
 // Le justificatif qu'on ouvre depuis la fiche d'un mouvement : le chemin demandé, sans ouvrir d'onglet.
 const justificatifs = vi.hoisted(() => ({ ouverts: [] as string[] }))
 vi.mock('../../lib/depot', () => ({
@@ -8821,5 +8828,111 @@ describe('BanqueTab — le mode strict de l’application', () => {
     await act(async () => { faux.resoudreLectureLignes?.() })
     expect(screen.getByText('PRLV SEPA FOURNISSEUR')).toBeTruthy()
     expect(within(tableau).queryByText('Chargement…')).toBeNull()
+  })
+})
+
+// LE MÊME MOIS SOUS DEUX FORMATS (lib/jumeauxALImport.ts, `JUMEAUX_A_L_IMPORT_PREVUS`, baissé). Juin est au relevé, importé en CSV et
+// contrôlé (il tient : −900,00 − 12,50 = −912,50) ; le fichier redéposé porte le prélèvement de l'Urssaf sous un NAME d'OFX tronqué
+// (un jumeau probable), un paiement d'un AUTRE tiers au jour et au montant d'un mouvement de juin (un jumeau possible), et un
+// virement neuf.
+describe('BanqueTab — import : les jumeaux d’un mouvement entré sous un autre format', () => {
+  const alertes: string[] = []
+  const confirmations: string[] = []
+  beforeEach(() => {
+    alertes.length = 0
+    confirmations.length = 0
+    vi.spyOn(window, 'alert').mockImplementation((m?: unknown) => { alertes.push(String(m)) })
+    vi.spyOn(window, 'confirm').mockImplementation((m?: string) => { confirmations.push(String(m)); return true })
+  })
+  afterEach(() => {
+    drapeauDesJumeaux.leve = false
+    drapeauDeLaCouverture.leve = false
+  })
+  const JUIN: ControleReleveBancaire = {
+    id: 'controle-juin', dossier_id: 'dossier-de-test', compte_bancaire_id: 'cb-essai', source_fichier: 'releve-juin.csv', solde_initial: 1000,
+    solde_final: 87.5, somme_mouvements: -912.5, ecart: 0, coherent: true, periode_debut: '2025-06-01', periode_fin: '2025-06-30',
+    created_at: '2025-07-02T10:00:00Z', convention_du_solde: 'matin',
+  }
+  function enBase() {
+    reinitialiser()
+    faux.lignes = [
+      ligneDeTest({ id: 'urssaf', date: '2025-06-05', libelle: 'PRLV SEPA URSSAF FICTIVE COTISATIONS PROVISIONNELLES', montant: -900, source_fichier: 'releve-juin.csv' }),
+      ligneDeTest({ id: 'boulangerie', date: '2025-06-12', libelle: 'CB BOULANGERIE FICTIVE', montant: -12.5, source_fichier: 'releve-juin.csv' }),
+    ]
+    faux.controlesReleves = [JUIN]
+  }
+  const CSV = 'Date;Libellé;Montant\n05/06/2025;PRLV SEPA URSSAF FICTIVE COTISAT;-900,00\n12/06/2025;CB PHARMACIE FICTIVE;-12,50\n'
+    + '20/06/2025;VIR CLIENT DUPONT;250,00\n'
+  async function deposer(contenu: string, n: number) {
+    const champ = document.querySelector('input[type=file][accept^=".csv,text/csv"]') as HTMLInputElement
+    await act(async () => { fireEvent.change(champ, { target: { files: [new File([contenu], 'releve-juin-bis.csv', { type: 'text/csv' })] } }) })
+    return screen.findByRole('button', { name: new RegExp(`Importer ${n} ligne`) })
+  }
+  const inserees = () => faux.insertions.filter((i) => i.table === 'lignes_bancaires')
+    .flatMap((i) => (i.valeur as unknown as { libelle: string }[]).map((l) => l.libelle))
+
+  it('baissé : l’import d’hier — aucun jumeau dit, les trois opérations entrent', async () => {
+    enBase()
+    drapeauDeLaCouverture.leve = true
+    rendre()
+    const bouton = await deposer(CSV, 3)
+    expect(screen.queryByText(/probablement déjà au relevé/)).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: /Importer/ })).toBeNull()
+    await act(async () => { bouton.click() })
+    expect(inserees()).toEqual(['PRLV SEPA URSSAF FICTIVE COTISAT', 'CB PHARMACIE FICTIVE', 'VIR CLIENT DUPONT'])
+  })
+
+  it('levé : le jumeau probable est dit et décoché, le possible coché ; l’import n’écrit que les deux autres, et le dit', async () => {
+    enBase()
+    drapeauDeLaCouverture.leve = true
+    drapeauDesJumeaux.leve = true
+    rendre()
+    const bouton = await deposer(CSV, 3)
+    expect(screen.getByText(/^Une opération de ce fichier est probablement déjà au relevé sous un autre libellé/)).toBeTruthy()
+    const probable = screen.getByRole('checkbox', { name: /Importer quand même — 05\/06\/2025 — « PRLV SEPA URSSAF FICTIVE COTISAT »/ }) as HTMLInputElement
+    const possible = screen.getByRole('checkbox', { name: /^Importer — 12\/06\/2025 — « CB PHARMACIE FICTIVE ».*« CB BOULANGERIE FICTIVE » \(« releve-juin\.csv »\) — libellés différents$/ }) as HTMLInputElement
+    expect([probable.checked, possible.checked]).toEqual([false, true])
+    expect(screen.getByText('Ne s’importeront pas : 1 déjà au relevé sous un autre libellé (non cochée ci-dessus). 2 lignes entreront.')).toBeTruthy()
+    await act(async () => { bouton.click() })
+    expect(inserees()).toEqual(['CB PHARMACIE FICTIVE', 'VIR CLIENT DUPONT'])
+    expect(alertes).toEqual([expect.stringMatching(/^2 lignes importées, 1 opération déjà au relevé sous un autre libellé, non importée\./)])
+  })
+
+  it('levé : le cabinet coche le probable et décoche le possible, l’import suit son choix', async () => {
+    enBase()
+    drapeauDeLaCouverture.leve = true
+    drapeauDesJumeaux.leve = true
+    rendre()
+    const bouton = await deposer(CSV, 3)
+    await act(async () => { fireEvent.click(screen.getByRole('checkbox', { name: /^Importer quand même/ })) })
+    await act(async () => { fireEvent.click(screen.getByRole('checkbox', { name: /^Importer — 12\/06/ })) })
+    // Le possible décoché ne s'importe pas : compté avec les jumeaux non cochés, sans « probablement ».
+    expect(screen.getByText('Ne s’importeront pas : 1 déjà au relevé sous un autre libellé (non cochée ci-dessus). 2 lignes entreront.')).toBeTruthy()
+    await act(async () => { bouton.click() })
+    expect(inserees()).toEqual(['PRLV SEPA URSSAF FICTIVE COTISAT', 'VIR CLIENT DUPONT'])
+  })
+
+  it('levé : un fichier dont tout est déjà au relevé se refuse avant le clic, et le dit', async () => {
+    enBase()
+    drapeauDeLaCouverture.leve = true
+    drapeauDesJumeaux.leve = true
+    rendre()
+    const bouton = await deposer('Date;Libellé;Montant\n05/06/2025;PRLV SEPA URSSAF FICTIVE COTISAT;-900,00\n', 1)
+    expect(screen.getByText('Ce relevé semble déjà importé : 1 opération sous un autre libellé (non cochée ci-dessus). Cochez la case de celles qui n’y sont pas.')).toBeTruthy()
+    expect((bouton as HTMLButtonElement).disabled).toBe(true)
+    await act(async () => { fireEvent.click(screen.getByRole('checkbox', { name: /^Importer quand même/ })) })
+    expect((bouton as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('levé, sans relevé contrôlé qui tienne : le jumeau n’est que possible, et s’importe', async () => {
+    enBase()
+    faux.controlesReleves = []
+    drapeauDeLaCouverture.leve = true
+    drapeauDesJumeaux.leve = true
+    rendre()
+    const bouton = await deposer(CSV, 3)
+    expect((screen.getByRole('checkbox', { name: /^Importer — 05\/06\/2025.*jour qu’aucun relevé contrôlé ne couvre$/ }) as HTMLInputElement).checked).toBe(true)
+    await act(async () => { bouton.click() })
+    expect(inserees()).toEqual(['PRLV SEPA URSSAF FICTIVE COTISAT', 'CB PHARMACIE FICTIVE', 'VIR CLIENT DUPONT'])
   })
 })
