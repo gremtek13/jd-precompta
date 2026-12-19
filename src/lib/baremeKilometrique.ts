@@ -84,7 +84,9 @@ const deuxRoues = (
 // Une année absente de la liste `BAREMES` fait échouer le calcul plutôt que d'emprunter le barème
 // d'une autre année : un millésime périmé appliqué en silence est le défaut le plus coûteux ici.
 // Ajouter une année reste donc un acte explicite, même quand les valeurs ne changent pas — voir
-// BAREME_2026 plus bas.
+// BAREME_2026 plus bas. Une seule exception, dite et gardée : la note de frais de kilomètres datée
+// après le dernier millésime prend ce dernier (`millesimeDuBaremeDesNotes`, KM2027-Q1) — jamais le
+// forfait du cadre 7.
 const BAREME_2025: BaremeAnnuel = {
   annee: 2025,
   source: 'impots.gouv.fr — barème kilométrique applicable aux revenus 2025, non revalorisé en 2026',
@@ -137,6 +139,22 @@ export const BAREMES: BaremeAnnuel[] = [BAREME_2025, BAREME_2026]
 
 export function baremeDeLAnnee(annee: number, baremes: BaremeAnnuel[] = BAREMES): BaremeAnnuel | null {
   return baremes.find((b) => b.annee === annee) ?? null
+}
+
+/**
+ * Le millésime du barème qu'applique une NOTE DE FRAIS de kilomètres datée de `annee` (KM2027-Q1, tranchée par le cabinet le
+ * 19/12/2026 : « accepter sur le dernier barème publié, en le disant » ; en base, `millesime_du_bareme_des_notes`, la préparée
+ * n° 60, que baremeKilometrique.test.ts confronte à son texte et à son essai) : l'année, quand son barème est saisi ; après le
+ * dernier millésime saisi, ce dernier — le barème des revenus d'une année ne paraît que l'année qui suit, et une note se saisit
+ * le jour de sa dépense ; avant le premier, null (rien ne s'emprunte en arrière). La note garde ce millésime et l'écran le dit.
+ * Pour la note SEULE : le forfait du cadre 7 (`indemniteKilometriqueCentimes`, `baremeDeLAnnee`) n'emprunte jamais le barème
+ * d'une autre année, la règle de tête de ce module.
+ */
+export function millesimeDuBaremeDesNotes(annee: number, baremes: BaremeAnnuel[] = BAREMES): number | null {
+  if (baremeDeLAnnee(annee, baremes) !== null) return annee
+  if (baremes.length === 0) return null
+  const dernier = Math.max(...baremes.map((b) => b.annee))
+  return annee > dernier ? dernier : null
 }
 
 // LES MILLÉSIMES REPRIS DE L'ANNÉE D'AVANT, AVANT LA PUBLICATION DE LEUR BARÈME (inventaire des millésimes du 19/12/2026) :

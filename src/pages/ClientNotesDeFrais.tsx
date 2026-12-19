@@ -8,14 +8,16 @@ import { useJourDeParis } from '../lib/jourDeParis'
 import { pourLEspace } from '../lib/espaceVentes'
 import { LIBELLE_MOTIF_REFUS_NOTE_DE_FRAIS_CLIENT } from '../lib/droitsAcces'
 import {
-  JUSTIFICATIF_AU_NOM_DE_PREVU, NOTES_DE_FRAIS_PREVUES, REFUS_LIBERE_LE_JUSTIFICATIF_PREVU, refusDeLaSaisie, TYPES_DE_VEHICULE,
+  BAREME_DU_DERNIER_MILLESIME_PREVU, JUSTIFICATIF_AU_NOM_DE_PREVU, NOTES_DE_FRAIS_PREVUES, REFUS_LIBERE_LE_JUSTIFICATIF_PREVU,
+  refusDeLaSaisie, TYPES_DE_VEHICULE,
 } from '../lib/notesDeFrais'
 import type { TypeVehicule } from '../lib/baremeKilometrique'
 import {
-  choixDuJustificatifAuNomDe, confirmationDeLApprobation, confirmationDeLaSoumission, confirmationDuRefus,
+  avisDuBaremeDeLaNote, choixDuJustificatifAuNomDe, confirmationDeLApprobation, confirmationDeLaSoumission, confirmationDuRefus,
   confirmationDuRemboursement, confirmationDuRetrait, cumulDesKilometres, detailDesKilometres, etatDuJustificatif,
   FACTURE_A_TON_ACTIVITE, formulaireDeLaNote, formulaireNeuf, gestesDeLaNote, justificatifAuNomDeDitAuClient,
-  justificatifsCitables, LIBELLES_DES_NATURES, LIBELLES_DES_VEHICULES, montantDesKilometres, MOTS_DE_L_ETAT, NATURES_PROPOSEES,
+  justificatifsCitables, LIBELLES_DES_NATURES, LIBELLES_DES_VEHICULES, millesimeDuFormulaire, montantDesKilometres, MOTS_DE_L_ETAT,
+  NATURES_PROPOSEES,
   notesAMontrer, parametresDeLEnregistrement, passagesDeLaNote, REGLES_DU_MONTANT_D_UNE_NOTE, personneDiteAuClient, PRESENTATION_DE_MES_NOTES_DE_FRAIS,
   AUCUNE_NOTE_A_DECIDER, refusDeLaSoumission, SANS_LA_CASE_FRAIS, SANS_LA_SAISIE, saisieDuFormulaire, saisieOuverte,
   signalDeLaNote, signalDeLaTranche,
@@ -45,6 +47,10 @@ import DecisionDeLaNoteDeFrais, { type DecisionSaisie } from '../components/Deci
 // si son justificatif est une facture à son activité ou un ticket (ou une facture à lui comme particulier, ou au nom du salarié) ;
 // rien ne se refuse, et « Non précisé » reste offert. Baissé, ni le choix ni sa ligne, et l'enregistrement part à quatorze
 // paramètres, comme hier.
+//
+// KM2027-Q1 (la préparée n° 60, pas appliquée), sous `BAREME_DU_DERNIER_MILLESIME_PREVU`, baissé : des kilomètres datés après le
+// dernier millésime du barème se calculent à ce dernier, que le formulaire dit sous le montant (`avisDuBaremeDeLaNote`) et que
+// la note garde (`detailDesKilometres` le lit) ; baissé, la saisie d'une année sans barème se refuse avant le clic, comme hier.
 
 const BADGE: Readonly<Record<NoteDeFrais['etat'], string>> = {
   brouillon: 'badge-neutral', soumise: 'badge-warning', approuvee: 'badge-ok', refusee: 'badge-danger', remboursee: 'badge-ok',
@@ -138,7 +144,7 @@ export default function ClientNotesDeFrais() {
   function enregistrer(f: FormulaireDeNote) {
     if (!dossierId) return
     const cle = f.noteId ?? NOUVELLE
-    const saisie = saisieDuFormulaire(f)
+    const saisie = saisieDuFormulaire(f, BAREME_DU_DERNIER_MILLESIME_PREVU)
     void agir(cle, 'enregistrer_note_de_frais',
       parametresDeLEnregistrement(dossierId, f, saisie, JUSTIFICATIF_AU_NOM_DE_PREVU),
       'Ton brouillon est enregistré : soumets-le quand il est prêt.', 'Ton brouillon n’est pas enregistré', () => setFormulaire(null),
@@ -229,9 +235,9 @@ export default function ClientNotesDeFrais() {
                 const enModification = formulaire !== null && formulaire.noteId === n.id ? formulaire : null
                 const decisionOuverte = decision !== null && decision.noteId === n.id ? decision : null
                 const justificatif = n.piece_id === null ? null : pieces.find((p) => p.id === n.piece_id) ?? null
-                const refusSoumission = gestes.soumettre ? refusDeLaSoumission(n, pieces) : null
+                const refusSoumission = gestes.soumettre ? refusDeLaSoumission(n, pieces, BAREME_DU_DERNIER_MILLESIME_PREVU) : null
                 const kilometres = detailDesKilometres(n)
-                const signal = signalDeLaNote(n, lesNotes, 'client')
+                const signal = signalDeLaNote(n, lesNotes, 'client', BAREME_DU_DERNIER_MILLESIME_PREVU)
                 const auNomDe = JUSTIFICATIF_AU_NOM_DE_PREVU ? justificatifAuNomDeDitAuClient(n) : null
                 return (
                   <li key={n.id} className="card" aria-label={`Note « ${LIBELLES_DES_NATURES[n.nature]} du ${formatDate(n.date_depense)} »`}>
@@ -318,19 +324,22 @@ function FormulaireDeLaNote({ f, lesNotes, pieces, moi, dossierId, achats, aujou
   annuler: () => void
   envoyer: (f: FormulaireDeNote) => void
 }) {
-  const saisie = saisieDuFormulaire(f)
+  const saisie = saisieDuFormulaire(f, BAREME_DU_DERNIER_MILLESIME_PREVU)
   const refus = refusDeLaSaisie(saisie, {
     aujourdHui: aujourdhui, achats,
     justificatif: etatDuJustificatif(saisie.pieceId, pieces, lesNotes, moi, dossierId, f.noteId),
+    dernierMillesime: BAREME_DU_DERNIER_MILLESIME_PREVU,
   })
   const citables = justificatifsCitables(pieces, lesNotes, moi, dossierId, f.noteId)
   const kilometres = f.nature === 'kilometres'
-  const montant = kilometres ? montantDesKilometres(f) : null
+  const montant = kilometres ? montantDesKilometres(f, BAREME_DU_DERNIER_MILLESIME_PREVU) : null
+  const avisDuBareme = kilometres ? avisDuBaremeDeLaNote(f, BAREME_DU_DERNIER_MILLESIME_PREVU) : null
   const annee = Number(f.date.slice(0, 4))
   const distance = /^\d+$/.test(f.distance.trim()) ? Number(f.distance.trim()) : 0
   const signal = kilometres && (TYPES_DE_VEHICULE as readonly string[]).includes(f.vehicule) && Number.isInteger(annee)
     ? signalDeLaTranche(annee, f.vehicule as TypeVehicule, distance + cumulDesKilometres(lesNotes,
-      { auteur: moi, beneficiaire_salarie: f.pourUnSalarie ? f.salarie : null }, annee, f.vehicule as TypeVehicule, f.noteId), 'client')
+      { auteur: moi, beneficiaire_salarie: f.pourUnSalarie ? f.salarie : null }, annee, f.vehicule as TypeVehicule, f.noteId), 'client',
+      BAREME_DU_DERNIER_MILLESIME_PREVU)
     : null
   const dit = refus === null ? null : pourLEspace('client', refus)
   return (
@@ -391,9 +400,10 @@ function FormulaireDeLaNote({ f, lesNotes, pieces, moi, dossierId, achats, aujou
           </label>
           <p style={{ margin: 0 }}>
             {montant !== null
-              ? <>Montant au barème de {f.date.slice(0, 4)} : <span>{formatMoney(montant)}</span></>
+              ? <>Montant au barème de {millesimeDuFormulaire(f, BAREME_DU_DERNIER_MILLESIME_PREVU)} : <span>{formatMoney(montant)}</span></>
               : <span className="muted">Le montant se calcule au barème de l’année de la dépense.</span>}
           </p>
+          {avisDuBareme !== null && <p className="muted" style={{ margin: 0, flexBasis: '100%' }}>{avisDuBareme}</p>}
         </div>
       ) : (
         <div className="field-row aligne-bas" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>

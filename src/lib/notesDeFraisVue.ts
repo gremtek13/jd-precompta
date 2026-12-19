@@ -1,9 +1,9 @@
 import { formatDate, formatMoney } from './format'
-import { baremeDeLAnnee, type TypeVehicule } from './baremeKilometrique'
+import { baremeDeLAnnee, millesimeDuBaremeDesNotes, type TypeVehicule } from './baremeKilometrique'
 import { lireLaSaisie, MONTANT_POSITIF } from './saisieDecimale'
 import {
-  centimesDesKilometres, depassementDeLaPremiereTranche, MOYENS_DE_REMBOURSEMENT, NATURES_DE_FRAIS, REFUS_DES_NOTES,
-  TYPES_DE_VEHICULE, type EtatDeNote, type EtatDuJustificatif, type JustificatifAuNomDe, type MoyenDeRemboursement,
+  centimesDesKilometres, depassementDeLaPremiereTranche, millesimeDeLaNote, MOYENS_DE_REMBOURSEMENT, NATURES_DE_FRAIS,
+  REFUS_DES_NOTES, TYPES_DE_VEHICULE, type EtatDeNote, type EtatDuJustificatif, type JustificatifAuNomDe, type MoyenDeRemboursement,
   type NatureDeFrais, type SaisieDeNote,
 } from './notesDeFrais'
 
@@ -90,6 +90,10 @@ export interface NoteDeFrais {
   /** Au nom de qui est le justificatif (MANQ2-Q2 (A), la préparée n° 41) : lue sous `JUSTIFICATIF_AU_NOM_DE_PREVU` seulement ;
    *  absente le drapeau baissé (la colonne n'existe pas), nulle quand la note n'en dit rien. */
   justificatif_au_nom_de?: JustificatifAuNomDe | null
+  /** Le millésime du barème appliqué à une note de kilomètres (KM2027-Q1, la préparée n° 60) : lu sous
+   *  `BAREME_DU_DERNIER_MILLESIME_PREVU` seulement ; absent le drapeau baissé (la colonne n'existe pas), nul pour une autre note
+   *  et pour une note d'avant la migration — le barème de son année. */
+  millesime_du_bareme?: number | null
 }
 
 /** Une pièce que l'auteur a déposée dans le dossier : ce que la liste des justificatifs en dit. */
@@ -203,9 +207,10 @@ function entierDuTexte(texte: string): number | null {
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 
-/** Le montant des kilomètres au barème de l'année de la dépense, en euros ; nul tant que la saisie ne le permet pas, ou quand
- *  le barème de l'année manque pour ce véhicule (jamais celui d'une autre année). */
-export function montantDesKilometres(f: FormulaireDeNote): number | null {
+/** Le montant des kilomètres au barème de leur millésime (`millesimeDeLaNote` : l'année de la dépense, ou, `dernierMillesime`
+ *  levé, le dernier millésime après lui), en euros ; nul tant que la saisie ne le permet pas, ou quand ce barème manque pour
+ *  ce véhicule. `dernierMillesime` : `BAREME_DU_DERNIER_MILLESIME_PREVU`, sans défaut. */
+export function montantDesKilometres(f: FormulaireDeNote, dernierMillesime: boolean): number | null {
   const distance = entierDuTexte(f.distance)
   const puissance = entierDuTexte(f.puissance)
   if (!DATE.test(f.date) || distance === null || !Number.isInteger(distance) || distance < 1 || distance > 100_000) return null
@@ -213,22 +218,38 @@ export function montantDesKilometres(f: FormulaireDeNote): number | null {
     || puissance > 99 || f.electrique === '') return null
   const centimes = centimesDesKilometres(f.date, distance, {
     type: f.vehicule as TypeVehicule, puissanceFiscale: puissance, electrique: f.electrique === 'oui',
-  })
+  }, dernierMillesime)
   return centimes === null ? null : Number(centimes) / 100
+}
+
+/** Le millésime du barème que le formulaire applique à ses kilomètres : celui de `millesimeDeLaNote` ; nul sans date lisible,
+ *  ou, levé, avant le premier millésime. Baissé, l'année de la date, comme le disait le formulaire. */
+export function millesimeDuFormulaire(f: Pick<FormulaireDeNote, 'date'>, dernierMillesime: boolean): number | null {
+  return DATE.test(f.date) ? millesimeDeLaNote(f.date, dernierMillesime) : null
+}
+
+/** Ce que le formulaire dit, sous le montant, d'une note datée après le dernier millésime du barème (KM2027-Q1) ; nul quand la
+ *  note prend le barème de son année, sans date lisible, et toujours le drapeau baissé. Au client, qui seul saisit une note. */
+export function avisDuBaremeDeLaNote(f: Pick<FormulaireDeNote, 'date'>, dernierMillesime: boolean): string | null {
+  const millesime = millesimeDuFormulaire(f, dernierMillesime)
+  const annee = Number(f.date.slice(0, 4))
+  if (millesime === null || millesime === annee) return null
+  return `Le barème kilométrique de ${annee} n’est pas encore dans l’application : ta note se calcule au dernier, celui de `
+    + `${millesime}, et le garde une fois soumise.`
 }
 
 /**
  * La saisie TELLE QU'ELLE PART vers `enregistrer_note_de_frais` : pour des kilomètres, le montant du barème, ni TVA ni
  * justificatif, ni rien qui dise au nom de qui il est ; sinon, ni distance ni véhicule — un champ devenu sans objet part nul,
- * dans la même écriture.
+ * dans la même écriture. `dernierMillesime` : `BAREME_DU_DERNIER_MILLESIME_PREVU`, sans défaut (le barème du montant).
  */
-export function saisieDuFormulaire(f: FormulaireDeNote): SaisieDeNote {
+export function saisieDuFormulaire(f: FormulaireDeNote, dernierMillesime: boolean): SaisieDeNote {
   const kilometres = f.nature === 'kilometres'
   return {
     dateDepense: f.date === '' ? null : f.date,
     nature: f.nature === '' ? null : f.nature,
     motif: f.motif === '' ? null : f.motif,
-    montantTtc: kilometres ? montantDesKilometres(f) : montantDuTexte(f.ttc),
+    montantTtc: kilometres ? montantDesKilometres(f, dernierMillesime) : montantDuTexte(f.ttc),
     montantTva: kilometres || f.tva.trim() === '' ? null : (montantDuTexte(f.tva) ?? Number.NaN),
     beneficiaireSalarie: f.pourUnSalarie ? f.salarie : null,
     pieceId: kilometres || f.pieceId === '' ? null : f.pieceId,
@@ -329,20 +350,27 @@ export function cumulDesKilometres(
     .reduce((s, n) => s + (n.distance_km ?? 0), 0)
 }
 
-/** Le signal de la première tranche, ou nul : au-delà de sa borne, le calcul note par note ne vaut plus. */
-export function signalDeLaTranche(annee: number, type: TypeVehicule, cumulKm: number, espace: 'client' | 'cabinet'): string | null {
-  if (depassementDeLaPremiereTranche(annee, type, cumulKm) !== true) return null
-  const borne = baremeDeLAnnee(annee)?.lignes.find((l) => l.type === type)?.tranches[0]?.jusqua
+/** Le signal de la première tranche, ou nul : au-delà de sa borne, le calcul note par note ne vaut plus. `dernierMillesime`
+ *  (`BAREME_DU_DERNIER_MILLESIME_PREVU`, sans défaut) : la borne lue dans le barème que les notes de l'année appliquent. */
+export function signalDeLaTranche(
+  annee: number, type: TypeVehicule, cumulKm: number, espace: 'client' | 'cabinet', dernierMillesime: boolean,
+): string | null {
+  if (depassementDeLaPremiereTranche(annee, type, cumulKm, dernierMillesime) !== true) return null
+  const millesime = dernierMillesime ? millesimeDuBaremeDesNotes(annee) : annee
+  const borne = millesime === null ? null : baremeDeLAnnee(millesime)?.lignes.find((l) => l.type === type)?.tranches[0]?.jusqua
   const qui = espace === 'client' ? 'ton cabinet régularise' : 'le cabinet régularise'
   return `${cumulKm.toLocaleString('fr-FR')} km en ${annee} pour ce type de véhicule : au-delà de la première tranche du barème `
     + `(${(borne ?? 0).toLocaleString('fr-FR')} km), le calcul note par note ne vaut plus, et ${qui} sur l’année.`
 }
 
 /** Le signal d'une note de kilomètres lue, sur le cumul de toute l'année des notes lues ; nul pour une autre note. */
-export function signalDeLaNote(note: NoteDeFrais, notes: readonly NoteDeFrais[], espace: 'client' | 'cabinet'): string | null {
+export function signalDeLaNote(
+  note: NoteDeFrais, notes: readonly NoteDeFrais[], espace: 'client' | 'cabinet', dernierMillesime: boolean,
+): string | null {
   if (note.nature !== 'kilometres' || note.vehicule_type === null || note.etat === 'retiree' || note.etat === 'refusee') return null
   const annee = Number(note.date_depense.slice(0, 4))
-  return signalDeLaTranche(annee, note.vehicule_type, cumulDesKilometres(notes, note, annee, note.vehicule_type, null), espace)
+  return signalDeLaTranche(annee, note.vehicule_type, cumulDesKilometres(notes, note, annee, note.vehicule_type, null), espace,
+    dernierMillesime)
 }
 
 // ── Les gestes ─────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -374,8 +402,10 @@ export function gestesDeLaNote(
 }
 
 /** Ce que `soumettre_note_de_frais` refuserait d'un brouillon lu, après l'accès, l'état et la version : le barème des
- *  kilomètres, ou le justificatif — absent, ou validé depuis. Nul : rien à redire. */
-export function refusDeLaSoumission(note: NoteDeFrais, pieces: readonly PieceDeLAuteur[]): string | null {
+ *  kilomètres, ou le justificatif — absent, ou validé depuis. Nul : rien à redire. `dernierMillesime`
+ *  (`BAREME_DU_DERNIER_MILLESIME_PREVU`, sans défaut) : le barème que la soumission applique, comme la préparée n° 60 — le
+ *  refus d'un barème absent nomme ce millésime, celui d'un barème changé l'année de la dépense. */
+export function refusDeLaSoumission(note: NoteDeFrais, pieces: readonly PieceDeLAuteur[], dernierMillesime: boolean): string | null {
   const R = REFUS_DES_NOTES
   const annee = Number(note.date_depense.slice(0, 4))
   if (note.nature === 'kilometres') {
@@ -384,8 +414,8 @@ export function refusDeLaSoumission(note: NoteDeFrais, pieces: readonly PieceDeL
     }
     const centimes = centimesDesKilometres(note.date_depense, note.distance_km, {
       type: note.vehicule_type, puissanceFiscale: note.puissance_fiscale, electrique: note.electrique,
-    })
-    if (centimes === null) return R.baremeAbsent(annee)
+    }, dernierMillesime)
+    if (centimes === null) return R.baremeAbsent(millesimeDeLaNote(note.date_depense, dernierMillesime) ?? annee)
     if (BigInt(Math.round(note.montant_ttc * 100)) !== centimes) return R.baremeChange(annee)
     return null
   }
@@ -415,11 +445,18 @@ export function nomDeLaNote(n: Pick<NoteDeFrais, 'nature' | 'date_depense' | 'mo
   return `${LIBELLES_DES_NATURES[n.nature]} du ${formatDate(n.date_depense)} — « ${n.motif} »`
 }
 
-/** Le détail d'une note de kilomètres : la distance et le véhicule ; nul pour une autre note. */
+/** Le détail d'une note de kilomètres : la distance, le véhicule et le barème — celui de son année, ou le millésime que la note
+ *  garde quand il est autre (KM2027-Q1 : la colonne lue sous son drapeau seul ; absente ou nulle, l'année, comme hier) ; nul
+ *  pour une autre note. Sans pronom : le client et le cabinet le lisent. */
 export function detailDesKilometres(n: NoteDeFrais): string | null {
   if (n.nature !== 'kilometres' || n.distance_km === null || n.vehicule_type === null) return null
+  const annee = Number(n.date_depense.slice(0, 4))
+  const millesime = n.millesime_du_bareme ?? null
+  const bareme = millesime === null || millesime === annee
+    ? `${n.date_depense.slice(0, 4)}`
+    : `${millesime} (celui de ${annee} n’était pas encore dans l’application)`
   return `${n.distance_km.toLocaleString('fr-FR')} km en ${LIBELLES_DES_VEHICULES[n.vehicule_type]} de ${n.puissance_fiscale ?? '?'} CV`
-    + `${n.electrique ? ', électrique' : ''}, au barème de ${n.date_depense.slice(0, 4)}`
+    + `${n.electrique ? ', électrique' : ''}, au barème de ${bareme}`
 }
 
 /** Pour qui, et par qui, dit au client : lui, un salarié qu'il saisit, ou un autre accès de la société — jamais un nom de

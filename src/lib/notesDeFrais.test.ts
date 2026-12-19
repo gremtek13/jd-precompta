@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { indemniteKilometriqueCentimes } from './baremeKilometrique'
 import { racinesDuDirigeantNonAssocieSelon } from './dirigeantAu468'
 import {
-  centimesDesKilometres, depassementDeLaPremiereTranche, ETATS_DES_NOTES, JUSTIFICATIF_AU_NOM_DE_PREVU, JUSTIFICATIFS_AU_NOM_DE,
+  BAREME_DU_DERNIER_MILLESIME_PREVU, centimesDesKilometres, depassementDeLaPremiereTranche, ETATS_DES_NOTES,
+  JUSTIFICATIF_AU_NOM_DE_PREVU, JUSTIFICATIFS_AU_NOM_DE, millesimeDeLaNote,
   MOYENS_DE_REMBOURSEMENT, NATURES_DE_FRAIS, NOTES_DE_FRAIS_PREVUES, REFUS_DES_NOTES, REFUS_DU_JUSTIFICATIF_AU_NOM_DE,
   REFUS_LIBERE_LE_JUSTIFICATIF_PREVU, refusDeLaSaisie, ROLE_DU_PERSONNEL, type SaisieDeNote, TABLES_DES_NOTES_DE_FRAIS,
 } from './notesDeFrais'
@@ -47,7 +48,7 @@ const KM: SaisieDeNote = {
   ...SAISIE, nature: 'kilometres', montantTtc: 23.81, montantTva: null, distanceKm: 45,
   vehicule: { type: 'voiture', puissanceFiscale: 3, electrique: false },
 }
-const CONTEXTE = { aujourdHui: '2026-11-11', achats: false, justificatif: null }
+const CONTEXTE = { aujourdHui: '2026-11-11', achats: false, justificatif: null, dernierMillesime: false }
 
 describe('le drapeau et la migration', () => {
   it('le drapeau suit l’export', () => {
@@ -163,21 +164,21 @@ describe('les kilomètres : le barème que la base tient, appelé, jamais recopi
   })
 
   it('le montant du module est celui du barème de l’année, en entiers ; l’essai le confronte en base (45 km, 3 CV : 23,81 €)', () => {
-    expect(centimesDesKilometres('2026-11-03', 45, { type: 'voiture', puissanceFiscale: 3, electrique: false }))
+    expect(centimesDesKilometres('2026-11-03', 45, { type: 'voiture', puissanceFiscale: 3, electrique: false }, false))
       .toBe(indemniteKilometriqueCentimes({ type: 'voiture', puissanceFiscale: 3, kmProfessionnel: 45, electrique: false }, 2026))
-    expect(centimesDesKilometres('2026-11-03', 45, { type: 'voiture', puissanceFiscale: 3, electrique: false })).toBe(2381n)
+    expect(centimesDesKilometres('2026-11-03', 45, { type: 'voiture', puissanceFiscale: 3, electrique: false }, false)).toBe(2381n)
     expect(ESSAI).toContain("'kilometres', 'Visite chez un client', 23.81, null, null, null, 45, 'voiture', 3, false")
     expect(ESSAI).toContain("'kilometres', 'Visite', 23.80, null, null, null, 45, 'voiture', 3, false")
-    expect(centimesDesKilometres('2024-06-03', 45, { type: 'voiture', puissanceFiscale: 3, electrique: false })).toBeNull()
-    expect(centimesDesKilometres('2026-11-03', 45, { type: 'cyclomoteur', puissanceFiscale: 5, electrique: false })).toBeNull()
+    expect(centimesDesKilometres('2024-06-03', 45, { type: 'voiture', puissanceFiscale: 3, electrique: false }, false)).toBeNull()
+    expect(centimesDesKilometres('2026-11-03', 45, { type: 'cyclomoteur', puissanceFiscale: 5, electrique: false }, false)).toBeNull()
   })
 
   it('le dépassement de la première tranche se dit, lu dans le barème de l’année (MEG2-Q8)', () => {
-    expect(depassementDeLaPremiereTranche(2026, 'voiture', 5000)).toBe(false)
-    expect(depassementDeLaPremiereTranche(2026, 'voiture', 5001)).toBe(true)
-    expect(depassementDeLaPremiereTranche(2026, 'moto', 3001)).toBe(true)
-    expect(depassementDeLaPremiereTranche(2026, 'cyclomoteur', 3000)).toBe(false)
-    expect(depassementDeLaPremiereTranche(2024, 'voiture', 9000)).toBeNull()
+    expect(depassementDeLaPremiereTranche(2026, 'voiture', 5000, false)).toBe(false)
+    expect(depassementDeLaPremiereTranche(2026, 'voiture', 5001, false)).toBe(true)
+    expect(depassementDeLaPremiereTranche(2026, 'moto', 3001, false)).toBe(true)
+    expect(depassementDeLaPremiereTranche(2026, 'cyclomoteur', 3000, false)).toBe(false)
+    expect(depassementDeLaPremiereTranche(2024, 'voiture', 9000, false)).toBeNull()
   })
 })
 
@@ -327,5 +328,164 @@ describe('MANQ2-Q2 (A) : au nom de qui est le justificatif (préparée n° 41, 3
     expect(refusDeLaSaisie({ ...SAISIE, pieceId: 'p', justificatifAuNomDe: 'salarie' }, CONTEXTE)).toBe(REFUS_DU_JUSTIFICATIF_AU_NOM_DE)
     expect(refusDeLaSaisie({ ...KM, justificatifAuNomDe: 'entreprise' }, CONTEXTE)).toBe(R.justificatifDesKilometres)
     expect(refusDeLaSaisie({ ...KM, justificatifAuNomDe: null }, CONTEXTE)).toBeNull()
+  })
+})
+
+// KM2027-Q1 — LA PRÉPARÉE N° 60 (`bareme_du_dernier_millesime_publie`, préparée le 19/12/2026, pas appliquée) : une note de
+// kilomètres datée après le dernier millésime du barème que la base tient prend ce dernier, et le garde (`millesime_du_bareme`).
+// Les trois corps qu'elle remplace sont ceux de production aux seuls remplacements nommés ci-dessous (scratchpad : composer.py),
+// que ce test défait ; son retour les rend à l'octet. `BAREME_DU_DERNIER_MILLESIME_PREVU` reste baissé jusqu'à son rangement.
+const NOM_60 = 'bareme_du_dernier_millesime_publie'
+const RANGEE_60 = readdirSync(SCHEMA).find((n) => /^\d{14}_/.test(n) && n.slice(15) === `${NOM_60}.sql`)
+const PREPAREE_60 = readFileSync(RANGEE_60 ? new URL(RANGEE_60, SCHEMA) : new URL(`20261219160000_${NOM_60}.sql`, PREPAREES), 'utf8')
+const RETOUR_60 = readFileSync(new URL(`retour/20261219160100_retour_${NOM_60}.sql`, PREPAREES), 'utf8')
+
+/** Les définitions d'une fonction dans un texte, de leur `create [or replace] function` à la fin de leur corps, ramenées à
+ *  `create function` : la forme de B7 et de la n° 41, qu'elles remplacent. */
+function definitionsDans(texte: string, nom: string): string[] {
+  return [...texte.matchAll(new RegExp(`create (?:or replace )?function public\\.${nom}\\(`, 'gi'))]
+    .map((m) => texte.slice(m.index, texte.indexOf('\n$$;', m.index)).replace(/^create or replace function/i, 'create function'))
+}
+/** Le corps tel que `pg_proc.prosrc` le porte, et son empreinte (les retours chariot écartés, comme les gardes). */
+const prosrcDe = (d: string) => `${d.slice(d.indexOf('$$') + 2)}\n`
+const empreinteDe = (d: string) => createHash('md5').update(prosrcDe(d).replace(/\r/g, ''), 'utf8').digest('hex')
+/** Défait des remplacements nommés, chacun présent une fois. */
+function defaire(texte: string, paires: readonly (readonly [string, string])[]): string {
+  let t = texte
+  for (const [avant, apres] of paires) {
+    expect(t.split(apres).length - 1, apres.slice(0, 70)).toBe(1)
+    t = t.replace(apres, () => avant)
+  }
+  return t
+}
+/** Le texte d'un bloc `do $<nom>$ … $<nom>$;`. */
+const bloc = (texte: string, nom: string) => texte.slice(texte.indexOf(`do $${nom}$`), texte.indexOf(`$${nom}$;`))
+
+const REMPLACEMENTS_60_ENREGISTRER: readonly (readonly [string, string])[] = [
+  ["  v_annee integer;\n  v_centimes bigint;\n  v_id uuid;",
+    "  v_annee integer;\n  v_millesime integer;\n  v_centimes bigint;\n  v_id uuid;"],
+  ["  -- 5. Des kilomètres : la distance et le véhicule, ni TVA ni justificatif, au barème de l'année de la dépense — celui que\n  --    la base tient, jamais recopié ni emprunté à une autre année (MEG2-Q8 ; B7-Q3 : le barème appliqué à la distance de\n  --    la note, le cumul de l'année signalé par l'écran, jamais recalculé ici).\n",
+    "  -- 5. Des kilomètres : la distance et le véhicule, ni TVA ni justificatif, au barème de l'année de la dépense — celui que\n  --    la base tient, jamais recopié ; après le dernier millésime qu'elle tient, ce dernier, gardé avec la note\n  --    (`millesime_du_bareme`) et dit par l'écran (KM2027-Q1, la préparée n° 60) ; avant le premier, aucun (MEG2-Q8 ; B7-Q3 :\n  --    le barème appliqué à la distance de la note, le cumul de l'année signalé par l'écran, jamais recalculé ici).\n"],
+  ["    v_annee := extract(year from p_date)::integer;\n    v_centimes := public.indemnite_kilometrique_centimes(v_annee, p_vehicule_type, p_puissance_fiscale, p_electrique, p_distance_km);\n    if v_centimes is null then\n      raise exception 'Le barème kilométrique de % n''est pas en base pour ce véhicule : rien ne se calcule à sa place.', v_annee\n        using errcode = '22023';\n    end if;\n    if p_montant_ttc is null or p_montant_ttc * 100 <> v_centimes then\n      raise exception 'Le montant des kilomètres est celui du barème de % pour cette distance et ce véhicule.', v_annee\n        using errcode = '22023';\n    end if;\n",
+    "    v_annee := extract(year from p_date)::integer;\n    v_millesime := public.millesime_du_bareme_des_notes(v_annee);\n    v_centimes := public.indemnite_kilometrique_centimes(v_millesime, p_vehicule_type, p_puissance_fiscale, p_electrique, p_distance_km);\n    if v_centimes is null then\n      raise exception 'Le barème kilométrique de % n''est pas en base pour ce véhicule : rien ne se calcule à sa place.',\n        coalesce(v_millesime, v_annee) using errcode = '22023';\n    end if;\n    if p_montant_ttc is null or p_montant_ttc * 100 <> v_centimes then\n      raise exception 'Le montant des kilomètres est celui du barème de % pour cette distance et ce véhicule.', v_millesime\n        using errcode = '22023';\n    end if;\n"],
+  ["puissance_fiscale, electrique, piece_id",
+    "puissance_fiscale, electrique, millesime_du_bareme, piece_id"],
+  ["p_puissance_fiscale, p_electrique, p_piece_id",
+    "p_puissance_fiscale, p_electrique, v_millesime, p_piece_id"],
+  ["           piece_id = p_piece_id, ",
+    "           millesime_du_bareme = v_millesime, piece_id = p_piece_id, "],
+]
+const REMPLACEMENTS_60_SOUMETTRE: readonly (readonly [string, string])[] = [
+  ["  v_annee integer;\n  v_centimes bigint;\nbegin",
+    "  v_annee integer;\n  v_millesime integer;\n  v_centimes bigint;\nbegin"],
+  ["    v_annee := extract(year from v_note.date_depense)::integer;\n    v_centimes := public.indemnite_kilometrique_centimes(v_annee, v_note.vehicule_type, v_note.puissance_fiscale,\n                                                         v_note.electrique, v_note.distance_km);\n    if v_centimes is null then\n      raise exception 'Le barème kilométrique de % n''est pas en base pour ce véhicule : rien ne se calcule à sa place.', v_annee\n        using errcode = '22023';\n    end if;\n",
+    "    v_annee := extract(year from v_note.date_depense)::integer;\n    -- KM2027-Q1 (la préparée n° 60) : le barème que la règle de l'enregistrement donne aujourd'hui ; la note soumise garde ce\n    -- millésime, et son montant ne change plus quand le barème de son année entre en base.\n    v_millesime := public.millesime_du_bareme_des_notes(v_annee);\n    v_centimes := public.indemnite_kilometrique_centimes(v_millesime, v_note.vehicule_type, v_note.puissance_fiscale,\n                                                         v_note.electrique, v_note.distance_km);\n    if v_centimes is null then\n      raise exception 'Le barème kilométrique de % n''est pas en base pour ce véhicule : rien ne se calcule à sa place.',\n        coalesce(v_millesime, v_annee) using errcode = '22023';\n    end if;\n"],
+  ["  update public.notes_de_frais set etat = 'soumise', soumise_le = now(), version = version + 1, modifiee_le = now()\n",
+    "  update public.notes_de_frais set etat = 'soumise', soumise_le = now(), millesime_du_bareme = v_millesime,\n         version = version + 1, modifiee_le = now()\n"],
+]
+
+describe('KM2027-Q1 : la note de kilomètres au dernier millésime du barème (préparée n° 60)', () => {
+  const [e14, e15] = definitionsDans(PREPAREE_60, 'enregistrer_note_de_frais')
+  const [soumettre] = definitionsDans(PREPAREE_60, 'soumettre_note_de_frais')
+  const [regle] = definitionsDans(PREPAREE_60, 'millesime_du_bareme_des_notes')
+  const PRODUCTION = ['d4cbde011d0ee3057438f39ef39be72c', '84428a945ce624530052020e75270d79', '6c9be621e18b8b81efc94f9a11a46ffe']
+
+  it('le drapeau suit l’export : baissé, la migration préparée, son retour à côté', () => {
+    expect(BAREME_DU_DERNIER_MILLESIME_PREVU).toBe(migrationRangee(NOM_60))
+    expect(BAREME_DU_DERNIER_MILLESIME_PREVU).toBe(false)
+    expect(readdirSync(PREPAREES)).toContain(`20261219160000_${NOM_60}.sql`)
+    expect(definitionsDans(PREPAREE_60, 'enregistrer_note_de_frais')).toHaveLength(2)
+    expect(definitionsDans(PREPAREE_60, 'soumettre_note_de_frais')).toHaveLength(1)
+    expect(definitionsDans(PREPAREE_60, 'millesime_du_bareme_des_notes')).toHaveLength(1)
+  })
+
+  it('chaque corps remplacé est celui de production aux seuls remplacements nommés', () => {
+    expect([corps('enregistrer_note_de_frais'), corpsA15(), corps('soumettre_note_de_frais')].map(empreinteDe)).toEqual(PRODUCTION)
+    expect(defaire(e14, REMPLACEMENTS_60_ENREGISTRER)).toBe(corps('enregistrer_note_de_frais'))
+    expect(defaire(e15, REMPLACEMENTS_60_ENREGISTRER)).toBe(corpsA15())
+    expect(defaire(soumettre, REMPLACEMENTS_60_SOUMETTRE)).toBe(corps('soumettre_note_de_frais'))
+    // Les refus du barème nomment le millésime appliqué (l'année quand rien ne s'applique) ; un barème changé, l'année.
+    for (const d of [e14, e15, soumettre]) expect(d).toContain('coalesce(v_millesime, v_annee) using errcode = \'22023\';')
+    for (const d of [e14, e15]) expect(d).toContain(`'${enSql(REFUS_DES_NOTES.montantDesKilometres(0).replace('0', '%'))}', v_millesime`)
+    expect(soumettre).toContain(`'${enSql(REFUS_DES_NOTES.baremeChange(0).replace('0', '%'))}', v_annee`)
+  })
+
+  it('la garde de tête nomme les corps de production et la garde de la table ; la garde de fin, ce qu’elle pose', () => {
+    const posees = [e14, e15, soumettre, regle].map(empreinteDe)
+    expect(posees).toEqual(['146112a57bbf885d81bf2f7421aaf098', '666eb6da90c6087103f541ec709f4d37', '6edfd80e5f171007868d5eecec088bed',
+      'a9bbe69ca8e7605ae299c24b5dec4c2d'])
+    const tete = bloc(PREPAREE_60, 'garde')
+    const fin = bloc(PREPAREE_60, 'fin')
+    for (const e of PRODUCTION) {
+      expect(tete).toContain(e)
+      expect(fin).not.toContain(e)
+    }
+    expect(tete).toContain('3964d0f0ddb39a1984deacf836804e83')
+    expect(tete).toContain("perform set_config('lock_timeout', '3s', true);")
+    for (const e of posees) expect(fin).toContain(e)
+    // Le retour : sa garde de tête, ce que la migration a posé ; sa fin, la production rendue.
+    const teteDuRetour = bloc(RETOUR_60, 'garde')
+    const finDuRetour = bloc(RETOUR_60, 'fin')
+    for (const e of posees.slice(0, 3)) expect(teteDuRetour).toContain(e)
+    for (const e of PRODUCTION) expect(finDuRetour).toContain(e)
+  })
+
+  it('le retour rend les corps de production à l’octet et ne retire que ce qu’elle a posé : destructif, à coller', () => {
+    expect(definitionsDans(RETOUR_60, 'enregistrer_note_de_frais')).toEqual([corps('enregistrer_note_de_frais'), corpsA15()])
+    expect(definitionsDans(RETOUR_60, 'soumettre_note_de_frais')).toEqual([corps('soumettre_note_de_frais')])
+    const code = RETOUR_60.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n')
+    expect([...code.matchAll(/\bdrop\b/gi)]).toHaveLength(3)
+    expect(code).toMatch(/drop function public\.millesime_du_bareme_des_notes\(integer\);/i)
+    expect(code).toMatch(/alter table public\.notes_de_frais\n {2}drop constraint notes_de_frais_millesime_du_bareme,\n {2}drop column millesime_du_bareme;/i)
+  })
+
+  it('par l’outil : ni le mot de la suppression, ni barre oblique inverse, ni retour chariot ; la colonne nulle permise', () => {
+    expect(PREPAREE_60).not.toMatch(/\b(drop|truncate|delete)\b/i)
+    expect(PREPAREE_60).not.toMatch(/[\\\r]/)
+    expect(PREPAREE_60).toMatch(/add column millesime_du_bareme integer,\n/i)
+    expect(PREPAREE_60).not.toMatch(/millesime_du_bareme integer not null/i)
+  })
+
+  it('l’essai garde ses mutations sous elle : chaque fragment qu’une mutation récrit est dans le corps qu’elle pose', () => {
+    const corpsPoses: Record<string, string> = {
+      'enregistrer_note_de_frais(uuid,uuid,integer,date,text,text,numeric,numeric,text,uuid,integer,text,integer,boolean)': e14,
+      'soumettre_note_de_frais(uuid,integer)': soumettre,
+      'millesime_du_bareme_des_notes(integer)': regle,
+    }
+    let vues = 0
+    for (const [, signature, fragment] of ESSAI.matchAll(/\$m\$FONCTION:([^:]+):([^:]+):[^$]*\$m\$/g)) {
+      const c = corpsPoses[signature]
+      if (c === undefined) continue
+      vues++
+      expect(c, `${signature} : ${fragment}`).toContain(fragment)
+    }
+    // M3, M4, M5 et M14 sur l'enregistrement ; M7 et M13 sur la soumission ; M12 sur la règle.
+    expect(vues).toBe(7)
+    for (const m of ['M12', 'M13', 'M14', 'M15']) expect(ESSAI).toContain(`('${m}', '${m} — `)
+  })
+
+  it('le module redit la règle, ses deux états joués', () => {
+    const R = REFUS_DES_NOTES
+    const v3 = { type: 'voiture', puissanceFiscale: 3, electrique: false } as const
+    expect(millesimeDeLaNote('2027-01-05', true)).toBe(2026)
+    expect(millesimeDeLaNote('2027-01-05', false)).toBe(2027)
+    expect(millesimeDeLaNote('2024-06-03', true)).toBeNull()
+    expect(millesimeDeLaNote('2026-11-03', true)).toBe(2026)
+    expect(centimesDesKilometres('2027-01-05', 45, v3, true)).toBe(2381n)
+    expect(centimesDesKilometres('2027-01-05', 45, v3, false)).toBeNull()
+    expect(centimesDesKilometres('2024-06-03', 45, v3, true)).toBeNull()
+    expect(centimesDesKilometres('2026-11-03', 45, v3, true)).toBe(2381n)
+    const k27 = { ...KM, dateDepense: '2027-01-05' }
+    const leve = { ...CONTEXTE, aujourdHui: '2027-01-15', dernierMillesime: true }
+    const baisse = { ...leve, dernierMillesime: false }
+    expect(refusDeLaSaisie(k27, leve)).toBeNull()
+    expect(refusDeLaSaisie({ ...k27, montantTtc: 23.8 }, leve)).toBe(R.montantDesKilometres(2026))
+    expect(refusDeLaSaisie({ ...k27, vehicule: { type: 'cyclomoteur', puissanceFiscale: 5, electrique: false } }, leve)).toBe(R.baremeAbsent(2026))
+    expect(refusDeLaSaisie(k27, baisse)).toBe(R.baremeAbsent(2027))
+    expect(refusDeLaSaisie({ ...KM, dateDepense: '2024-06-03' }, leve)).toBe(R.baremeAbsent(2024))
+    expect(depassementDeLaPremiereTranche(2027, 'voiture', 5000, true)).toBe(false)
+    expect(depassementDeLaPremiereTranche(2027, 'voiture', 5001, true)).toBe(true)
+    expect(depassementDeLaPremiereTranche(2027, 'voiture', 5001, false)).toBeNull()
+    expect(depassementDeLaPremiereTranche(2024, 'voiture', 9000, true)).toBeNull()
   })
 })

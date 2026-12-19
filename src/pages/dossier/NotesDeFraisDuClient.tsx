@@ -6,7 +6,9 @@ import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { formatDate, formatMoney } from '../../lib/format'
 import { useJourDeParis } from '../../lib/jourDeParis'
 import { LIBELLE_MOTIF_REFUS_NOTE_DE_FRAIS } from '../../lib/droitsAcces'
-import { JUSTIFICATIF_AU_NOM_DE_PREVU, NOTES_DE_FRAIS_PREVUES, REFUS_LIBERE_LE_JUSTIFICATIF_PREVU } from '../../lib/notesDeFrais'
+import {
+  BAREME_DU_DERNIER_MILLESIME_PREVU, JUSTIFICATIF_AU_NOM_DE_PREVU, NOTES_DE_FRAIS_PREVUES, REFUS_LIBERE_LE_JUSTIFICATIF_PREVU,
+} from '../../lib/notesDeFrais'
 import {
   attentionDuJustificatifAuNomDe, confirmationDeLApprobation, confirmationDuRefus, confirmationDuRemboursement,
   detailDesKilometres, gestesDeLaNote, justificatifAuNomDeDitAuCabinet, LIBELLES_DES_NATURES, MOTS_DE_L_ETAT, notesAMontrer,
@@ -149,7 +151,7 @@ export default function NotesDeFraisDuClient({ dossierId, mode }: { dossierId: s
                   const ouverte = decision !== null && decision.noteId === n.id ? decision : null
                   const justificatif = n.piece_id === null ? null : justificatifs.find((p) => p.id === n.piece_id) ?? null
                   const kilometres = detailDesKilometres(n)
-                  const signal = signalDeLaNote(n, lesNotes, 'cabinet')
+                  const signal = signalDeLaNote(n, lesNotes, 'cabinet', BAREME_DU_DERNIER_MILLESIME_PREVU)
                   const rangement = rangementDuJustificatif(n, justificatif, achats, mode)
                   const suite = suiteDuRemboursement(pourQuiEstLaNote(n, achats), mode)
                   const auNomDe = JUSTIFICATIF_AU_NOM_DE_PREVU ? justificatifAuNomDeDitAuCabinet(n) : null

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { fichiersDuSchema } from '../test/schema'
 import {
@@ -12,6 +13,7 @@ import {
   exercicesProposables,
   indemniteKilometrique,
   indemniteKilometriqueCentimes,
+  millesimeDuBaremeDesNotes,
   motifNonCalcule,
   totalIndemnitesKilometriques,
 } from './baremeKilometrique'
@@ -539,5 +541,85 @@ describe('le barème repris de l’année d’avant se dit', () => {
     expect(avisDuBaremeAConfirmer(2027)).toBeNull()
     // Chaque année à confirmer est une année du barème : une entrée orpheline ne dirait rien, et le test le voit.
     for (const annee of BAREMES_A_CONFIRMER.keys()) expect(baremeDeLAnnee(annee)).not.toBeNull()
+  })
+})
+
+// KM2027-Q1 — LE MILLÉSIME DU BARÈME D'UNE NOTE DE FRAIS (décision du cabinet du 19/12/2026 ; en base, la préparée n° 60,
+// `millesime_du_bareme_des_notes`) : l'année, quand son barème est saisi ; après le dernier millésime, ce dernier ; avant le
+// premier, aucun. Pour la note de frais seule : le forfait du cadre 7 n'emprunte jamais le barème d'une autre année.
+describe('le millésime du barème d’une note de frais (KM2027-Q1, la préparée n° 60)', () => {
+  const RACINE = new URL('../../', import.meta.url)
+  const NOM = 'bareme_du_dernier_millesime_publie'
+  /** La migration, préparée, ou rangée dans l'export sous sa version d'application. */
+  function laMigration(): string {
+    const rangee = readdirSync(new URL('supabase/schema/', RACINE)).find((n) => /^\d{14}_/.test(n) && n.slice(15) === `${NOM}.sql`)
+    return readFileSync(new URL(rangee ? `supabase/schema/${rangee}` : `supabase/preparees/20261219160000_${NOM}.sql`, RACINE), 'utf8')
+  }
+  /** Le corps de `millesime_du_bareme_des_notes` dans la migration, de son `create` à la fin de son corps. */
+  function laRegle(): string {
+    const texte = laMigration()
+    const debut = texte.search(/create function public\.millesime_du_bareme_des_notes\(p_annee integer\)/i)
+    expect(debut).toBeGreaterThanOrEqual(0)
+    return texte.slice(debut, texte.indexOf('\n$$;', debut))
+  }
+  /** Les millésimes que `bareme_kilometrique()` sert en base : la dernière migration qui le définit. */
+  function millesimesEnBase(): number[] {
+    const definitions = fichiersDuSchema()
+      .filter((f) => /create\s+(or\s+replace\s+)?function\s+public\.bareme_kilometrique\(\)/i.test(f.texte))
+    const texte = definitions[definitions.length - 1].texte
+    const bloc = texte.slice(texte.indexOf('-- ── DÉBUT BARÈME ──'), texte.indexOf('-- ── FIN BARÈME ──'))
+    return [...new Set([...bloc.matchAll(/\(array\[([\d, ]+)\]/g)].flatMap((m) => m[1].split(',').map((a) => Number(a.trim()))))]
+      .sort((a, b) => a - b)
+  }
+
+  it('l’année de son barème ; après le dernier millésime, ce dernier ; avant le premier, aucun', () => {
+    expect(millesimeDuBaremeDesNotes(2025)).toBe(2025)
+    expect(millesimeDuBaremeDesNotes(2026)).toBe(2026)
+    expect(millesimeDuBaremeDesNotes(2027)).toBe(2026)
+    expect(millesimeDuBaremeDesNotes(2031)).toBe(2026)
+    expect(millesimeDuBaremeDesNotes(2024)).toBeNull()
+    expect(millesimeDuBaremeDesNotes(1999)).toBeNull()
+    // Sur une liste donnée, la même règle ; sans barème du tout, aucun.
+    expect(millesimeDuBaremeDesNotes(2025, [bareme])).toBe(2025)
+    expect(millesimeDuBaremeDesNotes(2026, [bareme])).toBe(2025)
+    expect(millesimeDuBaremeDesNotes(2024, [bareme])).toBeNull()
+    expect(millesimeDuBaremeDesNotes(2027, [])).toBeNull()
+  })
+
+  it('le forfait du cadre 7 n’emprunte rien : sans le barème de son année, ni montant ni total', () => {
+    const v: Vehicule = { type: 'voiture', puissanceFiscale: 3, kmProfessionnel: 45, electrique: false }
+    expect(baremeDeLAnnee(2027)).toBeNull()
+    expect(indemniteKilometriqueCentimes(v, 2027)).toBeNull()
+    expect(indemniteKilometrique(v, 2027)).toBeNull()
+    const total = totalIndemnitesKilometriques([v], 2027)
+    expect(total.nonCalcules).toHaveLength(1)
+    expect(Number(total.total)).toBe(0)
+  })
+
+  it('la règle est celle de la migration : ses deux branches au mot près, et la même grille sur les millésimes de la base', () => {
+    const regle = laRegle()
+    expect(regle).toContain('select case when bool_or(m.annee = p_annee) then p_annee\n'
+      + '              when p_annee > max(m.annee) then max(m.annee) end\n'
+      + '    from public.bareme_kilometrique() as b cross join lateral unnest(b.annees) as m(annee)')
+    // Aucune autre branche : un `else` emprunterait en arrière.
+    expect(regle).not.toMatch(/\belse\b/i)
+    expect(regle).toMatch(/\bimmutable\b/i)
+    expect(regle).toMatch(/\bstrict\b/i)
+    // Le module, ici, sur les millésimes que la base sert ; ceux de la base et ceux du module sont les mêmes (plus haut).
+    const annees = millesimesEnBase()
+    expect(annees).toEqual(BAREMES.map((b) => b.annee))
+    const dernier = Math.max(...annees)
+    for (let annee = annees[0] - 5; annee <= dernier + 5; annee++) {
+      const enBase = annees.includes(annee) ? annee : annee > dernier ? dernier : null
+      expect(millesimeDuBaremeDesNotes(annee), String(annee)).toBe(enBase)
+    }
+  })
+
+  it('l’essai la rejoue sur les millésimes que la base tient, jamais sur des années écrites ici', () => {
+    const essai = readFileSync(new URL('supabase/essais/notesDeFrais.sql', RACINE), 'utf8')
+    for (const extrait of ['millesime_du_bareme_des_notes(b.p - 1) is null', 'millesime_du_bareme_des_notes(b.d + 1) = b.d',
+      'millesime_du_bareme_des_notes(b.d + 5) = b.d', "indemnite_kilometrique_centimes(b.d + 1, 'voiture', 3, false, 45) is null"]) {
+      expect(essai).toContain(extrait)
+    }
   })
 })
