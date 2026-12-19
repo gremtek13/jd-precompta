@@ -38,6 +38,14 @@ import { estFigee } from './validationExercice'
 const centimes = (n: number) => Math.round(n * 100)
 const auCentime = (n: number) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6
 
+// VALID-COTIS-Q1 (préparée n° 59, `cotisations_a_la_validation`, PAS APPLIQUÉE) : la base retiendra la validation d'un exercice
+// dont une échéance rapprochée n'a pas son écriture, et la jugera sur les seules lignes PROPRES au mouvement (ni pièce, ni
+// facture, ni encaissement : celles que `rapprocher_cotisation` remplace), au centime EXACT. Drapeau levé, l'écran juge comme
+// elle (`cotisationsAEcrire`) : le préalable qu'il dit avant le clic est le refus qu'elle rendrait. Baissé, l'écran d'hier — à
+// deux centimes près, toute ligne sans pièce comptée. Il se lève dans le commit qui range la migration dans l'export
+// (src/lib/cotisationsALaValidation.test.ts le confronte à son rangement).
+export const COTISATIONS_A_LA_VALIDATION_PREVUES: boolean = false
+
 /** Le montant d'une échéance : le versement saisi, sinon l'appel. Son SIGNE dit ce qu'elle est. */
 export function montantDeLEcheance(c: Pick<CotisationDeclaree, 'montant_verse' | 'montant_appele'>): number {
   return c.montant_verse ?? c.montant_appele
@@ -377,12 +385,57 @@ export function cotisationsAEcrire<L extends MouvementBancaire>(
   // compte bancaire ; drapeau baissé, le plan lui-même. Un mouvement dont la banque ne se sait pas n'est pas jugé.
   banques: BanquesDuDossier,
 ): RapprochementCotisation<L>[] {
-  const parLigne = ecrituresSansPieceParMouvement(ecritures)
+  return cotisationsAEcrireSelon(COTISATIONS_A_LA_VALIDATION_PREVUES, ecritures, lignes, cotisations, mode, frontiere, plan, banques)
+}
+
+// Les deux jugements de l'écriture d'une échéance rapprochée, selon le drapeau de VALID-COTIS-Q1, sans valeur par défaut : le
+// test joue les deux. `auCentimeExact` : celui du filet de la base (`garder_cotisations_a_la_validation`) — les lignes propres
+// au mouvement, chaque montant au centime et égal à celui de l'écriture composée, à la date du mouvement ; sinon celui d'hier.
+export function cotisationsAEcrireSelon<L extends MouvementBancaire>(
+  auCentimeExact: boolean,
+  ecritures: readonly EcritureBrouillon[],
+  lignes: readonly L[],
+  cotisations: readonly CotisationDeclaree[],
+  mode: ModeComptable,
+  frontiere: string | null,
+  plan: PlanComptable,
+  banques: BanquesDuDossier,
+): RapprochementCotisation<L>[] {
+  const parLigne = auCentimeExact ? lignesPropresParMouvement(ecritures) : ecrituresSansPieceParMouvement(ecritures)
+  const conforme = auCentimeExact ? ecritureExacte : ecritureConforme
   return rapprochementsDeCotisation(lignes, cotisations).filter(({ ligne, cotisation }) => {
     if (estFigee(ligne.date, frontiere) || refusRapprochementCotisation(ligne, cotisation, mode)) return false
     const duMouvement = planPourJuger(plan, ligne, banques)
-    return !!duMouvement && !ecritureConforme(parLigne.get(ligne.id) ?? [], ecritureDeLaCotisation(ligne, cotisation, mode, duMouvement), ligne.date)
+    return !!duMouvement && !conforme(parLigne.get(ligne.id) ?? [], ecritureDeLaCotisation(ligne, cotisation, mode, duMouvement), ligne.date)
   })
+}
+
+// Les lignes PROPRES à chaque mouvement, celles que `rapprocher_cotisation` retire et réécrit (`ligne_bancaire_id` posé, ni
+// `piece_id`, ni `facture_id`, ni `encaissement_id`) : un mouvement libéré de ses encaissements garde leurs lignes, qui ne sont
+// pas l'écriture de sa cotisation (lib/mouvementsDesVentes.ts, « les fonctions du relevé ne touchent que les lignes propres »).
+function lignesPropresParMouvement(ecritures: readonly EcritureBrouillon[]): Map<string, EcritureBrouillon[]> {
+  const parLigne = new Map<string, EcritureBrouillon[]>()
+  for (const e of ecritures) {
+    if (!e.ligne_bancaire_id || e.piece_id || e.facture_id || e.encaissement_id) continue
+    const groupe = parLigne.get(e.ligne_bancaire_id)
+    if (groupe) groupe.push(e)
+    else parLigne.set(e.ligne_bancaire_id, [e])
+  }
+  return parLigne
+}
+
+// L'écriture présente est-elle EXACTEMENT celle attendue — les mêmes lignes en multiensemble (compte, sens, montant au
+// centime), toutes à la date du mouvement ? Le jugement du filet de la base, en centimes entiers : un centime d'écart suffit.
+function ecritureExacte(presentes: readonly EcritureBrouillon[], attendues: readonly LigneEcritureMouvement[], date: string): boolean {
+  if (presentes.length !== attendues.length) return false
+  const restantes = [...presentes]
+  for (const a of attendues) {
+    const i = restantes.findIndex((e) => e.compte === a.compte && e.sens === a.sens && e.date === date
+      && auCentime(e.montant) && centimes(e.montant) === centimes(a.montant))
+    if (i < 0) return false
+    restantes.splice(i, 1)
+  }
+  return true
 }
 
 export interface RapprochementCotisationRefuse<L extends MouvementBancaire = MouvementBancaire> extends RapprochementCotisation<L> {
