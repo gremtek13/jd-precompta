@@ -755,6 +755,16 @@ describe('Barre latérale — le menu du compte', () => {
     screen.getByRole('button', { name: 'Déconnexion' })
   })
 
+  it('dit en tête du menu « … » quel compte est connecté, son adresse et son rôle', async () => {
+    await afficher('/dossiers')
+    ouvrirLeMenuMobile()
+    const menu = document.querySelector('.sidebar-actions-mobile .options-menu') as HTMLElement
+    const identite = menu.querySelector('.options-menu-identite') as HTMLElement
+    expect(menu.firstElementChild).toBe(identite)
+    expect(identite.querySelector('.courriel')?.textContent).toBe('chef@cabinet-de-test.fr')
+    expect(identite.textContent).toContain('Chef de cabinet')
+  })
+
   it('réserve l’apparence au chef de cabinet, comme sa page', async () => {
     compte.estChef = false
     await afficher('/dossiers')

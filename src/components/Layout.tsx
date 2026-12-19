@@ -515,6 +515,13 @@ function Coque() {
           </button>
           {menuOuvert && (
             <div className="options-menu">
+              {/* Qui est connecté, côté cabinet : la barre latérale de l'ordinateur le dit, la barre du haut du téléphone n'a pas la place. */}
+              {role === 'cabinet' && email && (
+                <div className="options-menu-identite">
+                  <span className="courriel">{email}</span>
+                  <span className="muted">{libelleRole}</span>
+                </div>
+              )}
               {/* MOB-Q1 (A) : sur téléphone, les entrées du client que la barre du bas ne porte pas, avant celles du compte. */}
               {entreesDuClient.filter((e) => !barreDuBas.has(e.to)).map((e) => (
                 <NavLink key={e.to} to={e.to} className={({ isActive }) => `nav-menu-item${isActive ? ' active' : ''}`}
