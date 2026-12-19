@@ -410,6 +410,32 @@ export function cotisationsAEcrireSelon<L extends MouvementBancaire>(
   })
 }
 
+// L'EXERCICE OÙ SE JUGE L'ÉCRITURE D'UNE ÉCHÉANCE RAPPROCHÉE, comme le filet de la base (`garder_cotisations_a_la_validation`) :
+// celui de son mouvement ; levé, aussi celui où une ligne PROPRE du mouvement est datée. La date d'un mouvement changée après son
+// écriture (aucun écran ne la change ; l'API le peut) laisse l'écriture dans l'exercice d'où il est parti : la base refuse de
+// valider celui-ci ainsi, sinon le mouvement ne s'écrirait plus jamais (la relecture adverse du 19/12/2026, F4). Un mouvement figé
+// par une validation précédente n'est pas rendu par les deux jugements (`estFigee`), comme la base l'excepte. Sans valeur par
+// défaut : le test joue les deux états.
+export function jugeeDansLExerciceSelon(
+  auCentimeExact: boolean,
+  ecritures: readonly EcritureBrouillon[],
+  dansLExercice: (date: string) => boolean,
+): (ligne: Pick<MouvementBancaire, 'id' | 'date'>) => boolean {
+  if (!auCentimeExact) return (ligne) => dansLExercice(ligne.date)
+  const ecritsDansLExercice = new Set<string>()
+  for (const [id, lignes] of lignesPropresParMouvement(ecritures)) {
+    if (lignes.some((e) => dansLExercice(e.date))) ecritsDansLExercice.add(id)
+  }
+  return (ligne) => dansLExercice(ligne.date) || ecritsDansLExercice.has(ligne.id)
+}
+
+export function jugeeDansLExercice(
+  ecritures: readonly EcritureBrouillon[],
+  dansLExercice: (date: string) => boolean,
+): (ligne: Pick<MouvementBancaire, 'id' | 'date'>) => boolean {
+  return jugeeDansLExerciceSelon(COTISATIONS_A_LA_VALIDATION_PREVUES, ecritures, dansLExercice)
+}
+
 // Les lignes PROPRES à chaque mouvement, celles que `rapprocher_cotisation` retire et réécrit (`ligne_bancaire_id` posé, ni
 // `piece_id`, ni `facture_id`, ni `encaissement_id`) : un mouvement libéré de ses encaissements garde leurs lignes, qui ne sont
 // pas l'écriture de sa cotisation (lib/mouvementsDesVentes.ts, « les fonctions du relevé ne touchent que les lignes propres »).

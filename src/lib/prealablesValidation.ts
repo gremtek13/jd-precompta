@@ -36,7 +36,7 @@ import { mouvementsSurUnCompteDeBilanDesynchronises } from './compteDeBilan'
 import { mouvementsAffectes, mouvementsAffectesDesynchronises, recettesAffecteesSansTaux } from './affectationBanque'
 import { mouvementsVentilesDesynchronises, partsDesVentilations, recettesVentileesSansTaux, ventilationsIncoherentes } from './ventilationBanque'
 import { virementsPersonnelsAEcrire } from './virementPersonnel'
-import { cotisationsAEcrire, cotisationsComptees, rapprochementsCotisationRefuses } from './cotisationRapprochee'
+import { cotisationsAEcrire, cotisationsComptees, jugeeDansLExercice, rapprochementsCotisationRefuses } from './cotisationRapprochee'
 import { paiementsPersonnelsAReprendre } from './cotisationPersonnelle'
 import { cotisationsClasseesParCategorie, detailDesCotisationsClassees } from './cotisationsClasseesParCategorie'
 import { couvertureDuReleve, echeancesDesynchronisees, echeancesNonRapprochees } from './echeanceEmprunt'
@@ -1402,8 +1402,11 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     id: 'echeances-emprunt-perimees', nb: echeancesDesynchronisees(d.ecritures, d.lignes, d.modele.plan, banques).filter(mouvementDeLExercice).length, cible: 'banque',
     message: "échéance[s] d'emprunt dont l'écriture ne suit plus le découpage : [la|les] rapprocher de nouveau.",
   })
+  // L'écriture d'une échéance rapprochée se juge avec l'exercice de son mouvement, et, drapeau levé, aussi avec celui où une
+  // ligne propre du mouvement est datée — comme le filet de la base (`jugeeDansLExercice`, lib/cotisationRapprochee.ts).
+  const cotisationDeLExercice = jugeeDansLExercice(d.ecritures, dansLExercice)
   bloque({
-    id: 'cotisations-sans-ecriture', nb: cotisationsAEcrire(d.ecritures, d.lignes, d.cotisations, d.modele.mode, frontiere, d.modele.plan, banques).filter((c) => mouvementDeLExercice(c.ligne)).length,
+    id: 'cotisations-sans-ecriture', nb: cotisationsAEcrire(d.ecritures, d.lignes, d.cotisations, d.modele.mode, frontiere, d.modele.plan, banques).filter((c) => cotisationDeLExercice(c.ligne)).length,
     cible: 'cotisations',
     message: "échéance[s] de cotisation payée[s] dont l'écriture manque ou n'est plus à jour : [l'écrire|les écrire].",
   })
@@ -1422,7 +1425,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   }
   bloque({
     id: 'cotisations-rapprochement-refuse', cible: 'banque',
-    nb: rapprochementsCotisationRefuses(d.lignes, d.cotisations, d.modele.mode, frontiere).filter((c) => mouvementDeLExercice(c.ligne)).length,
+    nb: rapprochementsCotisationRefuses(d.lignes, d.cotisations, d.modele.mode, frontiere).filter((c) => cotisationDeLExercice(c.ligne)).length,
     message: "rapprochement[s] d'une échéance de cotisation qui ne [peut|peuvent] pas s'écrire : [l'annuler|les annuler].",
   })
   // LES PAIEMENTS DEPUIS LE COMPTE PERSONNEL (lib/cotisationPersonnelle.ts) : la base écrit le paiement et son écriture

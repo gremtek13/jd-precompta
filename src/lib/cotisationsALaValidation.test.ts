@@ -4,8 +4,8 @@ import type { MouvementBancaire } from './affectationBanque'
 import { banquesDuDossier } from './banqueDuMouvement'
 import { COMPTE_BANQUE, COMPTE_COTISATIONS_EXPLOITANT, COMPTE_EXPLOITANT } from './comptes'
 import {
-  COTISATIONS_A_LA_VALIDATION_PREVUES, cotisationsAEcrire, cotisationsAEcrireSelon, REFUS_PART_PAS_AU_CENTIME,
-  refusRapprochementCotisation,
+  COTISATIONS_A_LA_VALIDATION_PREVUES, cotisationsAEcrire, cotisationsAEcrireSelon, jugeeDansLExercice, jugeeDansLExerciceSelon,
+  REFUS_PART_PAS_AU_CENTIME, refusRapprochementCotisation,
 } from './cotisationRapprochee'
 import { PLAN_PAR_DEFAUT } from './planComptable'
 import type { CotisationDeclaree, EcritureBrouillon, ModeComptable } from './types'
@@ -86,8 +86,13 @@ describe('la préparée n° 59 recompose l’écriture comme `rapprocher_cotisat
     expect(espaces(RAPPROCHER)).toContain('(select count(*) from recues) = (select count(*) from attendues) and not exists (select compte, sens, montant from attendues except all select compte, sens, montant from recues)')
   })
 
-  it('ne juge que les mouvements rapprochés de l’exercice, sous le rôle qui valide', () => {
-    expect(espaces(FILET)).toContain("where l.dossier_id = v_dossier and l.statut = 'rapprochee' and l.date between v_debut and v_fin")
+  it('juge les mouvements rapprochés de l’exercice, et ceux qui y ont laissé leur écriture, sous le rôle qui valide', () => {
+    const filet = espaces(FILET.replace(/--[^\n]*/g, ''))
+    expect(filet).toContain("where l.dossier_id = v_dossier and l.statut = 'rapprochee' and (l.date between v_debut and v_fin or (exists (")
+    // Daté d'ailleurs (sa date changée après son écriture : la relecture adverse du 19/12/2026, F4), une ligne PROPRE — celles que
+    // la fonction retire et réécrit — datée de l'exercice ; sauf un mouvement antérieur, figé par une validation précédente.
+    expect(filet).toContain('select 1 from public.ecritures_brouillon e where e.ligne_bancaire_id = l.id and e.piece_id is null and e.facture_id is null and e.encaissement_id is null and e.date between v_debut and v_fin)')
+    expect(filet).toContain('and not (l.date < v_debut and exists (select 1 from public.exercices_valides v where v.dossier_id = v_dossier and v.annee < new.annee))))')
     expect(FILET).toContain('v_debut date := make_date(new.annee, 1, 1);')
     expect(FILET).toContain('v_fin date := make_date(new.annee, 12, 31);')
     expect(espaces(MIGRATION)).toMatch(/create constraint trigger exercices_valides_releves_des_cotisations after insert on public\.exercices_valides deferrable initially deferred for each row when \(current_user <> 'authenticated'\) execute function public\.garder_cotisations_a_la_validation\(\);/i)
@@ -262,5 +267,28 @@ describe('cotisationsAEcrire, selon COTISATIONS_A_LA_VALIDATION_PREVUES', () => 
       expect(juger(exact, engagement, 'engagement'), String(exact)).toBe(0)
       expect(juger(exact, JUSTE, 'engagement'), String(exact)).toBe(1)
     }
+  })
+
+  // L'EXERCICE OÙ SE JUGE L'ÉCRITURE (la relecture adverse du 19/12/2026, F4) : un mouvement porté en 2026 après son écriture du
+  // 05/03/2025 laisse ses lignes propres en 2025 ; levé, 2025 le juge, comme la base (CV-B20 de l'essai) ; baissé, comme hier.
+  it('le mouvement porté hors de l’exercice après son écriture : jugé avec l’exercice de ses lignes propres, levé seulement', () => {
+    const de2025 = (date: string) => date >= '2025-01-01' && date <= '2025-12-31'
+    const porte = { id: 'l1', date: '2026-01-05' }
+    for (const exact of [false, true]) {
+      // Le mouvement de l'exercice, dans les deux états ; un mouvement d'ailleurs sans ligne dans l'exercice, dans aucun.
+      expect(jugeeDansLExerciceSelon(exact, JUSTE, de2025)({ id: 'l1', date: '2025-03-05' }), String(exact)).toBe(true)
+      expect(jugeeDansLExerciceSelon(exact, [], de2025)(porte), String(exact)).toBe(false)
+      // La ligne d'une pièce, d'une facture ou d'un encaissement n'est pas propre au mouvement : elle ne le juge pas.
+      const nonPropres = [ligne({ id: 'p', piece_id: 'p1' }), ligne({ id: 'f', facture_id: 'f1' }), ligne({ id: 'n', encaissement_id: 'enc1' })]
+      expect(jugeeDansLExerciceSelon(exact, nonPropres, de2025)(porte), String(exact)).toBe(false)
+    }
+    expect(jugeeDansLExerciceSelon(false, JUSTE, de2025)(porte)).toBe(false)
+    expect(jugeeDansLExerciceSelon(true, JUSTE, de2025)(porte)).toBe(true)
+    // Il se juge aussi avec son propre exercice, comme hier.
+    const de2026 = (date: string) => date >= '2026-01-01' && date <= '2026-12-31'
+    expect(jugeeDansLExerciceSelon(true, JUSTE, de2026)(porte)).toBe(true)
+    expect(jugeeDansLExerciceSelon(false, JUSTE, de2026)(porte)).toBe(true)
+    // L'état d'aujourd'hui, à l'octet de celui du drapeau.
+    expect(jugeeDansLExercice(JUSTE, de2025)(porte)).toBe(jugeeDansLExerciceSelon(COTISATIONS_A_LA_VALIDATION_PREVUES, JUSTE, de2025)(porte))
   })
 })
