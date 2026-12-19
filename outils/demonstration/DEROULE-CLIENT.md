@@ -17,11 +17,11 @@ du tableau) — `--sans-le-cabinet` le joue sur le seul script. Les chiffres ci-
 parenthèses, ce qu'on lit si le téléphone passe avant.
 Phrase de fond : « Le client voit sa banque, ses ventes et ce que vous lui demandez ; il ne voit ni vos catégories ni vos comptes. »
 
-1. **Accueil** : le solde du dernier relevé contrôlé, 23 144,97 € au 31/12/2026 (22 169,07 € au 30/11/2026), et sa courbe ;
+1. **Accueil** : le solde du dernier relevé contrôlé, 30 559,45 € au 31/12/2026 (29 489,81 € au 30/11/2026), et sa courbe ;
    « Ce qu'il reste à envoyer » ne réclame plus que les pièces de 2027 (avant : décembre aussi).
 2. **Mes pièces** : « Prendre une photo » d'un ticket — il arrive « à valider » chez vous ; l'adresse e-mail du dossier, à copier.
 3. **Ma banque › Mon année** : en janvier, l'écran garde 2027 et dit « Rien encore en 2027 » : toucher « Voir 2026 » (CLI6-Q1 (B)) —
-   « Toute l'année 2026 est couverte par des relevés contrôlés » : entrées 64 262,41 €, sorties 54 500,20 €, différence 9 762,21 €
+   « Toute l'année 2026 est couverte par des relevés contrôlés » : entrées 64 262,41 €, sorties 56 721,12 €, différence 7 541,29 €
    (avant : onze mois, décembre « non couvert »). Le cumul ne se compare pas à 2025, et l'écran le dit : juin 2025 est venu par un
    OFX, qui ne porte qu'un solde ; c'est la règle, pas un défaut.
 4. **Comparer les années** : décocher 2027, cocher 2025 — deux courbes, 2026 sur douze mois, 2025 coupée en juin (« courbe coupée :
@@ -35,7 +35,7 @@ Phrase de fond : « Le client voit sa banque, ses ventes et ce que vous lui dema
    « Filtrer les règlements — aucun filtre posé », les totaux sous « Totaux — 9 078,52 € encaissés » : les déplier d'un toucher.
 8. **Ma caisse** : 2026, novembre — la recette en espèces du 26, la caisse à 974,63 €, « saisie par ton cabinet » ; sous elle, « Saisir
    dans ta caisse », la saisie du praticien (ne rien enregistrer).
-9. **Mon échéancier** : « Cotisations sociales : échéance prévisionnelle » du 5 février 2027 (≈ 713,99 €, montant lu avec « Banque » ; « pas encore un appel »), la 2035 du 19 mai, la CFE.
+9. **Mon échéancier** : « Cotisations sociales : échéance prévisionnelle » du 5 février 2027 (≈ 255,00 €, montant lu avec « Banque » ; « pas encore un appel »), la 2035 du 19 mai, la CFE.
 10. **Mon analyse** : sous « Tes indicateurs », « Du 1er au 14 janvier 2027 : 0,00 € (du 1er au 14 janvier 2026 : 297,50 €, −100 %) » —
    le jeu de données n'a aucune facture de 2027 : le dire, ne pas s'y arrêter ; puis « Voir 2026 » sous « Tes ventes en détail »
    (5 548,32 € facturés en 2026) ; **Ma trésorerie à 90 jours** (le solde du 31/12/2026, les deux factures à l'entreprise, l'échéance
