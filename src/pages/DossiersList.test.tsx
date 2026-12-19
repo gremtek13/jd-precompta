@@ -221,20 +221,30 @@ describe('DossiersList — l’année affichée est celle des chiffres, pas cell
     return rendu
   }
 
-  it('passer le Nouvel An écran ouvert ne réétiquette pas les chiffres de l’année finie', async () => {
+  it('passer le Nouvel An écran ouvert recharge la liste : l’en-tête change d’année AVEC ses chiffres', async () => {
     await monter()
     expect(screen.getByText('Relevés 2026')).toBeTruthy()
 
     vi.setSystemTime(LENDEMAIN)
-    // Un rendu SANS rechargement : c'est exactement ce que produit une recherche tapée.
+    // Un rendu quelconque — ici une recherche tapée — relit le mois de Paris (lib/jourDeParis.ts, 19/12/2026) : la liste se
+    // recharge, et l'en-tête passe à 2027 avec les chiffres lus sur 2027. Avant le crochet, l'en-tête restait sur 2026 au-dessus
+    // des chiffres de 2026, juste mais périmé ; avant encore, il passait seul à 2027 au-dessus des chiffres de 2026.
     await act(async () => {
       fireEvent.change(screen.getByPlaceholderText(/Rechercher un dossier/), { target: { value: 'Bravo' } })
     })
 
-    // Avant correction : « Relevés 2027 » et « Cotisations 2027 », au-dessus des chiffres de 2026.
-    expect(screen.getByText('Relevés 2026')).toBeTruthy()
-    expect(screen.getByText('Cotisations 2026')).toBeTruthy()
-    expect(screen.queryAllByText(/2027/)).toHaveLength(0)
+    expect(await screen.findByText('Relevés 2027')).toBeTruthy()
+    expect(screen.getByText('Cotisations 2027')).toBeTruthy()
+    expect(screen.queryAllByText(/^(Relevés|Cotisations) 2026$/)).toHaveLength(0)
+  })
+
+  it('la liste restée ouverte se recharge au retour sur l’onglet, passé le Nouvel An', async () => {
+    await monter()
+    vi.setSystemTime(LENDEMAIN)
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(await screen.findByText('Relevés 2027')).toBeTruthy()
+    expect(screen.queryAllByText(/Relevés 2026/)).toHaveLength(0)
   })
 
   it('une liste RECHARGÉE après le Nouvel An change d’année avec ses chiffres', async () => {

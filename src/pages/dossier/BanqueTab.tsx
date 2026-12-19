@@ -21,6 +21,7 @@ import {
 import { extractPdfLignes } from '../../lib/pdfText'
 import { parseLignesFromPdf, type FormatMontant, type LigneExtraite, type LignePdf } from '../../lib/relevePdf'
 import { anneeDe, aujourdHuiAParis, formatDate, formatMoney, moisDe } from '../../lib/format'
+import { useJourDeParis } from '../../lib/jourDeParis'
 import { concurrentesDuLot } from '../../lib/concurrentesDuLot'
 import { accorder, accorderLeGroupe, formeDuGroupe } from '../../lib/pluriel'
 import { CONNEXION_COUPEE, estUneCoupureDuReseau, gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
@@ -3624,7 +3625,11 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   const compteDeLaQuestion = compteConnu ? (compteEcrit ?? '') : null
   // Les lignes du PDF telles que l'import les lira, au jour de Paris : une opération datée à venir s'écarte et se compte avant le
   // clic, par la règle du CSV (IMPORT-FUTUR-PDF (A), `operationsDuPdf`).
-  const lecturePdf = useMemo(() => (pdfRows ? operationsDuPdf(pdfRows, aujourdHuiAParis()) : null), [pdfRows])
+  // Le jour se relit au retour sur l'onglet et au passage de minuit (lib/jourDeParis.ts, 19/12/2026) : un fichier choisi la
+  // veille écartait encore, le lendemain, l'opération du jour comme « à venir ». L'aperçu et l'import lisent le même objet : ce
+  // qui part reste ce qui est montré.
+  const jourDuPdf = useJourDeParis()
+  const lecturePdf = useMemo(() => (pdfRows ? operationsDuPdf(pdfRows, jourDuPdf) : null), [pdfRows, jourDuPdf])
   const recouvrementsPdf = useMemo(() => {
     if (!lecturePdf) return []
     const { nouvelles } = partagerParMultiplicite(lecturePdf.operations, lignesDuCompte)
@@ -3634,7 +3639,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
     [lecturePdf, lignesDuCompte, frontiere])
   // Ce que l'aperçu d'un PDF dit des opérations datées à venir et de leur effet sur le contrôle de solde : les deux phrases du
   // CSV, lues sur le même objet (IMPORT-FUTUR-PDF (A)).
-  const phraseAVenirPdf = lecturePdf ? phraseDesDatesAVenir(lecturePdf, aujourdHuiAParis()) : null
+  const phraseAVenirPdf = lecturePdf ? phraseDesDatesAVenir(lecturePdf, jourDuPdf) : null
   const controleAVenirPdf = lecturePdf
     ? phraseDuControleSansLesDatesAVenir({ soldesDuControle: lecturePdf.soldes, operations: lecturePdf.operations, operationsAVenir: lecturePdf.operationsAVenir })
     : null

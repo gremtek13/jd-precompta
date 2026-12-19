@@ -15,7 +15,7 @@ import { echecDuGeste, messageErreur } from '../../lib/messageErreur'
 import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { motifDeLaLecture } from '../../lib/motifAuClient'
 import { ajouterMois, anneeDe, aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
-import { useDateDuJourProposee } from '../../lib/jourDeParis'
+import { useDateDuJourProposee, useJourDeParis } from '../../lib/jourDeParis'
 import { capitalRestantDu, empruntActif, genererEcheancier, type Emprunt } from '../../lib/emprunts'
 import { calculerSituationIntermediaire, moisEcoulesDeLAnnee } from '../../lib/situationIntermediaire'
 import { SITUATIONS_PUBLIEES_EXPORTEES } from '../../lib/situationsPubliees'
@@ -1011,7 +1011,9 @@ function SituationIntermediaireModal({ dossierId, assujettiTva, modeComptable, p
     enCours: false,
     saisieModifiee: null,
   })
-  const [dateFin, setDateFin] = useState(aujourdHuiAParis())
+  // L'arrêté proposé SUIT le jour tant qu'on n'y a pas touché (lib/jourDeParis.ts, 19/12/2026) : la fenêtre ouverte la veille
+  // arrêtait encore la situation — et sa publication au client — au jour de son ouverture.
+  const [dateFin, setDateFin] = useDateDuJourProposee()
   const periodeDebut = `${anneeDe(dateFin)}-01-01`
 
   const situation = calculerSituationIntermediaire(piecesValidees, categories, immobilisations, cotisations, periodeDebut, dateFin, assujettiTva, paiements, modeComptable, partsReleve, ventesFacturees, plan, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, partsPersonnelles)
@@ -1149,8 +1151,11 @@ function PrevisionnelModal({ dossierId, assujettiTva, modeComptable, previsionne
   // RETVERS-Q1, le drapeau levé : le prévisionnel a changé depuis sa lecture — l'onglet ferme la fenêtre, le relit et le dit.
   onChangeDepuis: (avis: string) => void
 }) {
-  const anneeParDefaut = anneeDe(aujourdHuiAParis()) - 1
-  const [anneeReference, setAnneeReference] = useState(previsionnel?.annee_reference ?? anneeParDefaut)
+  // L'année de référence proposée (l'année finie) SUIT le jour tant que la saisie ne l'a pas changée (lib/jourDeParis.ts,
+  // 19/12/2026) : la fenêtre ouverte le 31 décembre proposait encore, en janvier, l'année d'avant la dernière.
+  const anneeParDefaut = anneeDe(useJourDeParis()) - 1
+  const [anneeSaisie, setAnneeReference] = useState<number | null>(previsionnel?.annee_reference ?? null)
+  const anneeReference = anneeSaisie ?? anneeParDefaut
   const [caReference, setCaReference] = useState(nombreEnSaisie(previsionnel?.ca_reference ?? 0))
   const [chargesReference, setChargesReference] = useState(nombreEnSaisie(previsionnel?.charges_reference ?? 0))
   const [tauxCa, setTauxCa] = useState(nombreEnSaisie(previsionnel?.taux_croissance_ca ?? 0))
@@ -1161,7 +1166,7 @@ function PrevisionnelModal({ dossierId, assujettiTva, modeComptable, previsionne
   // Le verrou d'exécution : le drapeau levé, sans prévisionnel lu, l'enregistrement INSÈRE (RETVERS-Q1), et deux envois du même
   // rendu se heurteraient ; le drapeau baissé, deux upserts du même rendu écrivaient deux fois la même ligne.
   const enregistrementDuPrevisionnel = useRef(false)
-  const previsionnelAChange = useSaisieModifiee({ anneeReference, caReference, chargesReference, tauxCa, tauxCharges, note }, true)
+  const previsionnelAChange = useSaisieModifiee({ anneeReference: anneeSaisie, caReference, chargesReference, tauxCa, tauxCharges, note }, true)
   // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
   const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
     fermer: onClose,

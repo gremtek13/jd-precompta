@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { anneeDe, aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
+import { anneeDe, formatDate, formatMoney } from '../../lib/format'
+import { useJourDeParis } from '../../lib/jourDeParis'
 import { correspondALaRecherche } from '../../lib/recherche'
 import { calculerBalance } from '../../lib/ecritures'
 import { calculerEvolutionMensuelle } from '../../lib/tableauPilotage'
@@ -228,7 +229,10 @@ export default function StatistiquesTab({ dossierId, onNavigate, modele }: {
     const banque = banqueDesLecteurs(plan, banques)
     return banque === null ? null : calculerEvolutionMensuelle(ecritures, NB_MOIS_EVOLUTION, banque)
   }, [ecritures, plan, banques])
-  const anneeCourante = anneeDe(aujourdHuiAParis())
+  // Le jour de Paris, lu à chaque rendu et relu au retour sur l'onglet et au passage de minuit (lib/jourDeParis.ts) : l'onglet
+  // resté ouvert d'une année à l'autre compte l'avancement de la nouvelle année et arrête les comptes de tiers au jour même.
+  const jourDeParis = useJourDeParis()
+  const anneeCourante = anneeDe(jourDeParis)
   const piecesAnnee = pieces.filter((p) => p.date_piece && anneeDe(p.date_piece) === anneeCourante)
   const piecesValideesAnnee = piecesAnnee.filter((p) => p.statut === 'validee')
   const avancementPct = piecesAnnee.length > 0 ? Math.round((piecesValideesAnnee.length / piecesAnnee.length) * 100) : null
@@ -251,7 +255,7 @@ export default function StatistiquesTab({ dossierId, onNavigate, modele }: {
   // quand il est fini, sinon à aujourd'hui — un exercice en cours, ou toutes années confondues, se lit au jour où on le
   // regarde. Sur TOUT le brouillon et toute l'ouverture, pas sur l'exercice : une facture d'un exercice précédent encore
   // ouverte reste due, et `comptesDeTiers` ne garde d'elle-même que ce qui est daté jusqu'à l'arrêté.
-  const aujourdHui = aujourdHuiAParis()
+  const aujourdHui = jourDeParis
   const finExercice = typeof anneeFilter === 'number' ? `${anneeFilter}-12-31` : null
   const dateArrete = finExercice !== null && finExercice < aujourdHui ? finExercice : aujourdHui
   const soldesDeTiers = useMemo(

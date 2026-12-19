@@ -7236,6 +7236,28 @@ describe('Relecture — import d’un relevé CSV', () => {
     await act(async () => { (screen.getByRole('button', { name: /Importer 2 lignes/ }) as HTMLButtonElement).click() })
     expect(insere()).toHaveLength(2)
   })
+  // LE FICHIER CHOISI LA VEILLE (relecture du 19/12/2026, lib/jourDeParis.ts) : le jour qui écarte une opération « à venir » se
+  // lisait au choix du fichier ; il se relit au retour sur l'onglet, et l'aperçu comme l'import le suivent.
+  it('le chemin PDF choisi le 31 décembre et importé le 1er janvier n’écarte plus l’opération du jour', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2026-12-31T16:00:00Z'))
+      reinitialiser()
+      faux.lignes = []
+      rendre()
+      await deposerPdf([
+        { texte: '30/12/2026 PRLV SEPA ORANGE -40,00', xFin: 0 }, { texte: '01/01/2027 VIR CPAM 120,00', xFin: 0 },
+      ], 1)
+      vi.setSystemTime(new Date('2027-01-01T08:00:00Z'))
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+      act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+      const bouton = screen.getByRole('button', { name: /Importer 2 lignes/ }) as HTMLButtonElement
+      await act(async () => { bouton.click() })
+      expect(insere().map((l) => l.libelle)).toEqual(['PRLV SEPA ORANGE', 'VIR CPAM'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
   // IMPORT-FUTUR-PDF (A), réponse du cabinet du 14/12/2026 : la règle du CSV (« 01/01/69 » lu 2069 ne s'importe pas), ses deux
   // phrases avant le clic, le contrôle gardé « ne boucle pas » et l'écart dit après l'import, avec son remède.
   it('le chemin PDF écarte une opération datée à venir, le dit avant le clic, et garde le contrôle sans elle', async () => {
