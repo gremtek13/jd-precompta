@@ -1563,10 +1563,10 @@ tr.ligne-ouverte, tr.ligne-ouverte:hover { background: var(--tint-primary-strong
   /* Son propre conteneur, pour ses lignes de check (plus bas). Elle ne porte aucune fenêtre superposée — voir `.bento`. */
   container: carte / inline-size;
 }
-.widget-entete { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 20px 0; }
+.widget-entete { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 20px 0; }
 .widget-titre { margin: 0; font-size: 0.95rem; font-weight: 700; letter-spacing: -0.01em; }
 .widget-sous-titre { margin: 3px 0 0; font-size: 0.8rem; color: var(--color-text-light); }
-.widget-action { flex-shrink: 0; }
+.widget-action { flex-shrink: 0; max-width: 100%; }
 .widget-corps { padding: 14px 20px 20px; flex: 1; min-width: 0; }
 .widget-plein .widget-corps { padding: 0; }
 .widget-plein .widget-entete { padding-bottom: 12px; }
