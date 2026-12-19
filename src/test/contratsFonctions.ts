@@ -72,6 +72,13 @@ export interface Scenario {
    * base, les fichiers, les journaux et les exceptions de la première restent.
    */
   dejaRecue?: boolean
+  /**
+   * Les réceptions qui PRÉCÈDENT la requête jugée, dans le même monde et sous la même source (la réservation levée) : un webhook
+   * que Resend rejoue après un 503 (relecture adverse du 19/12/2026). Chacune son statut attendu, ce qu'elle laisse
+   * (`verifier`), et ce qui change avant la suivante (`ensuite` : l'horloge qui avance, une panne levée). Le journal des demandes
+   * repart à vide avant la requête jugée.
+   */
+  precedentes?: { statut: number; verifier?: (m: Monde) => string[]; ensuite?: (m: Monde) => void }[]
 }
 
 export interface ContratFonction {
@@ -142,7 +149,7 @@ export function messagePropre(source: string, message: unknown): boolean {
 export async function jouerScenario(
   contrat: ContratFonction, scenario: Scenario, contexte: Contexte,
   options: { source?: string; apres?: (monde: Monde) => void } = {},
-): Promise<{ monde: Monde; fonction: FonctionChargee; r: Resultat }> {
+): Promise<{ monde: Monde; fonction: FonctionChargee; r: Resultat; fautesDesPrecedentes: string[] }> {
   const monde = mondeDeReference()
   const voisine = (slug: string) => chargerFonction(slug, monde)
   scenario.preparer?.(monde, voisine)
@@ -153,15 +160,23 @@ export async function jouerScenario(
     await fonction.appeler(scenario.requete(contrat.slug, contexte), { passerelle: scenario.passerelle })
     monde.journal.length = 0
   }
+  const fautesDesPrecedentes: string[] = []
+  for (const [i, p] of (scenario.precedentes ?? []).entries()) {
+    const r0 = await fonction.appeler(scenario.requete(contrat.slug, contexte), { passerelle: scenario.passerelle })
+    if (r0.statut !== p.statut) fautesDesPrecedentes.push(`réception précédente n° ${i + 1} : statut ${r0.statut} au lieu de ${p.statut}`)
+    for (const f of p.verifier?.(monde) ?? []) fautesDesPrecedentes.push(`réception précédente n° ${i + 1} : ${f}`)
+    p.ensuite?.(monde)
+    monde.journal.length = 0
+  }
   const r = await fonction.appeler(scenario.requete(contrat.slug, contexte), { passerelle: scenario.passerelle })
-  return { monde, fonction, r }
+  return { monde, fonction, r, fautesDesPrecedentes }
 }
 
 export async function jugerScenario(
   contrat: ContratFonction, scenario: Scenario, contexte: Contexte, source?: string,
 ): Promise<string[]> {
-  const { monde, fonction, r } = await jouerScenario(contrat, scenario, contexte, { source })
-  const fautes: string[] = []
+  const { monde, fonction, r, fautesDesPrecedentes } = await jouerScenario(contrat, scenario, contexte, { source })
+  const fautes: string[] = [...fautesDesPrecedentes]
   const a = scenario.attendu
 
   // Ce qui vaut partout.
@@ -894,6 +909,9 @@ function evenementRecu(options: {
   // publique de l'événement les décrit (`id`, `filename`, `content_type`, `content_disposition`, `content_id`) : une
   // disposition `undefined` est une clé ABSENTE du corps, `null` une clé nulle.
   integres?: readonly ElementIntegre[]
+  // L'instant où Resend a créé l'évènement (`created_at`, au premier niveau, signé, le même à chaque tentative ;
+  // resend.com/docs/webhooks/emails/received) : `creeIlYaMs` avant le chargement du contrat (zéro par défaut) ; `null`, absent.
+  creeIlYaMs?: number | null
 } = {}): string {
   const fichiers = options.fichiers ?? Array.from({ length: options.pieces ?? 1 }, (_, i) => ({
     nom: options.fichier?.nom ?? `facture-${i}.png`, type: options.fichier?.type ?? 'image/png',
@@ -902,6 +920,7 @@ function evenementRecu(options: {
   // ne tiendrait plus, et c'est ce que ce corps permet de voir.
   return JSON.stringify({
     type: options.type ?? 'email.received',
+    ...(options.creeIlYaMs === null ? {} : { created_at: new Date(Date.now() - (options.creeIlYaMs ?? 0)).toISOString() }),
     data: {
       email_id: EMAIL_ID,
       to: options.destinataires ?? [options.a ?? 'Dossier <dossier-fictif@precompta.jdarnis.fr>'],
@@ -1179,12 +1198,20 @@ export const PIECE_JOINTE_AU_FLUX = 'une pièce jointe plus lourde que la borne 
 export const PIECE_JOINTE_ANNONCEE = 'une pièce jointe dont le Content-Length annonce 64 Mo : écartée sans rien en tirer, au poids annoncé'
 export const PIECE_JOINTE_AU_POIDS_MENTEUR = 'une pièce jointe de 64 Mo sous un Content-Length de 1 000 octets : la lecture s’arrête à la borne'
 export const PIECE_JOINTE_A_LA_BORNE = 'une pièce jointe de 20 Mio exactement, la borne : téléchargée entière et déposée'
-export const RESEND_SANS_REPONSE = 'Resend ne répond pas à la demande d’une pièce jointe : abandonnée à son délai, consignée en dépôt échoué'
+export const RESEND_SANS_REPONSE = 'Resend ne répond pas à la demande d’une pièce jointe : abandonnée à son délai, un échec passager — rien de consigné, la réservation à reprendre, 503'
 export const LECTURE_RENDUE_DEMESUREE = 'extract-piece rend une lecture démesurée : lue jusqu’à sa borne, la pièce jointe déposée sans lecture'
 export const PIECE_JOINTE_PAR_MORCEAUX_A_LA_BORNE = 'une pièce jointe de 20 Mio servie par morceaux, sans Content-Length : téléchargée entière et déposée'
-export const PIECE_JOINTE_AU_FLUX_COUPE = 'le flux d’une pièce jointe coupé au milieu : un dépôt échoué au poids inconnu, la réservation laissée ouverte'
+export const PIECE_JOINTE_AU_FLUX_COUPE = 'le flux d’une pièce jointe coupé au milieu : un échec passager — rien de consigné, la réservation à reprendre, 503'
 export const PIECE_JOINTE_AU_CORPS_NUL = 'une pièce jointe rendue sans corps : écartée comme vide, au poids zéro'
 export const PIECE_JOINTE_LOURDE_HORS_FORMAT = 'une pièce jointe trop lourde ET d’un format refusé : écartée sous `taille`, le poids jugé avant le format'
+// L'ÉCHEC PASSAGER ET L'ÉCHEC DÉFINITIF (relecture adverse du 19/12/2026) : les noms des scénarios, que les défauts plantés désignent.
+export const PASSAGER_PUIS_REJEU = 'trois pièces jointes, la deuxième en échec passager chez Resend (500) : 503, puis 503 au rejeu de cinq secondes (prise pas achevée), puis 200 au rejeu d’après quatre minutes — trois pièces, aucune en double, rien de consigné'
+export const RESEND_404 = 'Resend répond 404 à la demande d’une pièce jointe (elle n’existe plus) : un échec définitif — consigné en dépôt échoué, 200'
+export const PASSAGER_A_LA_DERNIERE_TENTATIVE = 'Resend ne répond pas, l’évènement créé il y a vingt-trois heures (la dernière tentative) : l’échec passager consigné en dépôt échoué, 200'
+export const PASSAGER_SANS_INSTANT = 'Resend ne répond pas, l’évènement sans `created_at` : chaque tentative tenue pour la dernière, l’échec passager consigné, 200'
+export const PASSAGER_AVANT_LA_DERNIERE = 'Resend ne répond pas, l’évènement créé il y a vingt et une heures (la septième tentative au plus tard) : encore passager, 503'
+export const STOCKAGE_PASSAGER = 'le stockage ne répond pas (503) : un échec passager — rien de consigné, rien d’inséré, la réservation à reprendre, 503'
+export const RESERVATION_ILLISIBLE = 'la réservation de la pièce jointe ne répond pas : un échec passager — rien de téléchargé ni de consigné, 503'
 export const LECTURES_ILLISIBLES = 'le compte des lectures du jour illisible : la pièce jointe se dépose sans lecture, le côté fermé'
 // Une autre image que PNG, pour qu'une seconde pièce jointe ne soit pas le doublon de la première.
 const PNG_DIFFERENTE = new Uint8Array([...PNG, 0])
@@ -1206,6 +1233,18 @@ function etatDeLaReservationLu(m: Monde): string[] {
   const lues = m.journal.flatMap((e) => e.genre === 'lecture' && e.table === 'receptions_reservees' ? [e] : [])
   return lues.length === 1 && lues[0].role === 'service' && JSON.stringify(lues[0].filtres) === JSON.stringify([`eq empreinte ${empreinteDeLaPieceJointe('pj-0')}`])
     ? [] : [`lectures de la réservation : ${JSON.stringify(lues)}`]
+}
+
+/**
+ * Des échecs passagers laissés au rejeu (relecture adverse du 19/12/2026) : rien de consigné pour le cabinet, la réservation de
+ * chaque pièce jointe nommée à reprendre (jamais achevée), et la ligne de la réception inachevée qui compte `passagers`.
+ */
+function laisseAuRejeu(m: Monde, pjs: readonly string[], passagers = pjs.length): string[] {
+  return [
+    ...ecartsConsignes(m, [], []),
+    ...pjs.flatMap((pj) => m.receptionsReservees[empreinteDeLaPieceJointe(pj)]?.acheveeLe === null ? [] : [`la réservation de ${pj}, en échec passager, achevée ou absente`]),
+    ...journalise(m, new RegExp(`^\\[receive-email\\] réception inachevée de l'e-mail ${EMAIL_ID} : 0 pièce\\(s\\) jointe\\(s\\) laissée\\(s\\) au rejeu par le budget de temps, 0 prise\\(s\\) par une réception pas achevée, ${passagers} en échec passager — 503, Resend rejouera$`), 'la réception inachevée'),
+  ]
 }
 
 /** Une pièce posée « à valider » sans rien de lu, après `appels` appels à extract-piece. */
@@ -1598,17 +1637,18 @@ const RECEIVE_EMAIL: ContratFonction = {
       },
     },
     {
-      nom: 'la détection de doublon tombe : la pièce jointe n’est pas déposée à l’aveugle, et le dépôt échoué se consigne avec son poids',
+      nom: 'la détection de doublon tombe : la pièce jointe n’est pas déposée à l’aveugle, un échec passager — rien de consigné, 503',
       preparer: (m, voisine) => {
         boiteAuxLettres(m, voisine)
         m.pannes.push({ table: 'documents_divers', operation: 'select', erreur: { code: '57014', message: messageQuiCite(m, 'canceling statement due to statement timeout') } })
       },
       requete: requeteWebhook(evenementRecu()),
       attendu: {
-        statut: 200, depenses: ecartee('pj-0'),
+        statut: 503, refusEnFrancais: true, depenses: ['Resend piece-jointe', `réseau GET ${HOTE_PIECES_JOINTES}/pj-0`],
         verifier: (_r, m) => [
           ...journalise(m, /^Détection de doublon impossible, pièce jointe ignorée: pj-0 \(57014\)$/, 'la recherche tombée'),
-          ...ecartsConsignes(m, [{ raison: 'depot', octets: PNG.byteLength }], ['facture-0']),
+          ...laisseAuRejeu(m, ['pj-0']),
+          ...(lignes(m, 'pieces').length === 0 ? [] : ['une pièce déposée à l’aveugle']),
         ],
       },
     },
@@ -1835,7 +1875,8 @@ const RECEIVE_EMAIL: ContratFonction = {
       },
     },
     // LA DEMANDE FAITE À RESEND SOUS SON DÉLAI (relecture de sécurité du 19/12/2026) : Resend ne répond pas ; la demande
-    // s'abandonne à son délai, la pièce jointe se consigne en dépôt échoué, au poids inconnu, sa réservation laissée au rejeu.
+    // s'abandonne à son délai. Un échec PASSAGER (relecture adverse du même jour) : rien ne se consigne, la réservation reste à
+    // reprendre, et la réception rend 503 — Resend rejoue, comme quand la fonction tombait au mur.
     {
       nom: RESEND_SANS_REPONSE,
       preparer: (m, voisine) => {
@@ -1844,11 +1885,107 @@ const RECEIVE_EMAIL: ContratFonction = {
       },
       requete: requeteWebhook(evenementRecu()),
       attendu: {
-        statut: 200, depenses: ['Resend piece-jointe', 'écriture upsert pieces_jointes_ecartees'],
+        statut: 503, refusEnFrancais: true, depenses: ['Resend piece-jointe'],
         verifier: (_r, m) => [
           ...((m.notes.demandeSansDelai ?? []).length === 0 ? [] : ['la demande à Resend est partie sans délai']),
           ...journalise(m, /^Récupération pièce jointe échouée: pj-0 \(application_error\)$/, 'la demande abandonnée, par son seul genre'),
+          ...laisseAuRejeu(m, ['pj-0']),
+        ],
+      },
+    },
+    // LA DERNIÈRE TENTATIVE DE RESEND (resend.com/docs/webhooks/retries-and-replays : la huitième au plus tôt 27 h 35 après
+    // l'évènement, la septième au plus tard vers 17 h 50) : au-delà de 22 h, l'échec passager se consigne enfin, et 200 ; un
+    // évènement sans instant lisible se traite comme hier.
+    {
+      nom: PASSAGER_A_LA_DERNIERE_TENTATIVE,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.resend.sansReponse = true
+      },
+      requete: requeteWebhook(evenementRecu({ creeIlYaMs: 23 * 3_600_000 })),
+      attendu: {
+        statut: 200, depenses: ['Resend piece-jointe', 'écriture upsert pieces_jointes_ecartees'],
+        verifier: (_r, m) => [
           ...ecartsConsignes(m, [{ raison: 'depot', octets: null }], ['facture-0', 'png']),
+          ...(m.receptionsReservees[empreinteDeLaPieceJointe('pj-0')]?.acheveeLe === null ? [] : ['la réservation d’un dépôt échoué achevée, ou absente']),
+          ...journalise(m, new RegExp(`^\\[receive-email\\] dernière tentative de Resend pour l'e-mail ${EMAIL_ID} : 1 échec\\(s\\) passager\\(s\\) consigné\\(s\\) en dépôt échoué$`), 'la dernière tentative'),
+          ...(m.journaux.some((j) => j.texte.includes('réception inachevée')) ? ['la dernière tentative dite inachevée'] : []),
+        ],
+      },
+    },
+    {
+      nom: PASSAGER_SANS_INSTANT,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.resend.sansReponse = true
+      },
+      requete: requeteWebhook(evenementRecu({ creeIlYaMs: null })),
+      attendu: {
+        statut: 200, depenses: ['Resend piece-jointe', 'écriture upsert pieces_jointes_ecartees'],
+        verifier: (_r, m) => ecartsConsignes(m, [{ raison: 'depot', octets: null }], ['facture-0', 'png']),
+      },
+    },
+    {
+      nom: PASSAGER_AVANT_LA_DERNIERE,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.resend.sansReponse = true
+      },
+      requete: requeteWebhook(evenementRecu({ creeIlYaMs: 21 * 3_600_000 })),
+      attendu: {
+        statut: 503, refusEnFrancais: true, depenses: ['Resend piece-jointe'],
+        verifier: (_r, m) => laisseAuRejeu(m, ['pj-0']),
+      },
+    },
+    // LE REJEU D'UN ÉCHEC PASSAGER (relecture adverse du 19/12/2026, EDGE-Q2) : la deuxième de trois pièces jointes en échec passager
+    // chez Resend ; la première et la troisième se déposent et s'achèvent, la réception rend 503. Le rejeu de cinq secondes trouve
+    // la deuxième prise et pas achevée : 503, rien de dépensé. Celui d'après quatre minutes la reprend, et elle seule : trois pièces,
+    // aucune en double, aucune consignée.
+    {
+      nom: PASSAGER_PUIS_REJEU,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine, { octetsPar: { 'pj-1': PNG_DIFFERENTE, 'pj-2': new Uint8Array([...PNG, 0, 0]) } })
+        const rendre = m.resend.pieceJointe!
+        let premiere = true
+        m.resend.pieceJointe = (demande) => {
+          if (demande.id === 'pj-1' && premiere) {
+            premiere = false
+            return { data: null, error: { statusCode: 500, name: 'application_error', message: messageQuiCite(m, 'Erreur interne de Resend :') } }
+          }
+          return rendre(demande)
+        }
+      },
+      precedentes: [
+        {
+          statut: 503,
+          verifier: (m) => [
+            ...laisseAuRejeu(m, ['pj-1']),
+            ...(lignes(m, 'pieces').length === 2 ? [] : [`${lignes(m, 'pieces').length} pièce(s) déposée(s) au lieu de deux`]),
+            ...(['pj-0', 'pj-2'].every((pj) => m.receptionsReservees[empreinteDeLaPieceJointe(pj)]?.acheveeLe != null) ? [] : ['les deux pièces déposées non achevées']),
+          ],
+          // Le rejeu de Resend, cinq secondes plus tard.
+          ensuite: (m) => { m.decalageHorloge += 5_000 },
+        },
+        {
+          statut: 503,
+          verifier: (m) => [
+            ...(depensesDe(m.journal).length === 0 ? [] : [`dépenses du rejeu de cinq secondes : ${depensesDe(m.journal).map(decrire).join(' ; ')}`]),
+            ...ecartsConsignes(m, [], []),
+          ],
+          // Le rejeu d'après : la réservation est morte (plus de quatre minutes), sous les cinq minutes de la signature de Svix.
+          ensuite: (m) => { m.decalageHorloge += 245_000 },
+        },
+      ],
+      requete: requeteWebhook(evenementRecu({ pieces: 3 })),
+      attendu: {
+        statut: 200, depenses: deposee('pj-1'),
+        verifier: (_r, m) => [
+          ...ecartsConsignes(m, [], []),
+          ...(lignes(m, 'pieces').length === 3 ? [] : [`${lignes(m, 'pieces').length} pièce(s) au dossier au lieu de trois`]),
+          ...(new Set(lignes(m, 'pieces').map((p) => p.storage_hash)).size === 3 ? [] : ['une pièce en double']),
+          ...(Object.values(m.receptionsReservees).length === 3 && Object.values(m.receptionsReservees).every((r) => r.acheveeLe !== null)
+            ? [] : [`réservations : ${JSON.stringify(Object.values(m.receptionsReservees))}`]),
+          ...journalise(m, new RegExp(`^\\[receive-email\\] 2 pièce\\(s\\) jointe\\(s\\) de l'e-mail ${EMAIL_ID} déjà prise\\(s\\) par une autre réception$`), 'les deux pièces achevées sautées'),
         ],
       },
     },
@@ -1909,13 +2046,12 @@ const RECEIVE_EMAIL: ContratFonction = {
       },
       requete: requeteWebhook(evenementRecu()),
       attendu: {
-        statut: 200, depenses: ecartee('pj-0'),
+        statut: 503, refusEnFrancais: true, depenses: ['Resend piece-jointe', `réseau GET ${HOTE_PIECES_JOINTES}/pj-0`],
         verifier: (_r, m) => [
           ...journalise(m, /Erreur traitement pièce jointe: pj-0/, 'l’exception du flux coupé'),
-          ...ecartsConsignes(m, [{ raison: 'depot', octets: null }], ['facture-0', 'png']),
+          ...laisseAuRejeu(m, ['pj-0']),
           ...(lignes(m, 'pieces').length === 0 ? [] : ['une pièce posée sur un flux coupé']),
           ...(m.fichiers.size === 0 ? [] : ['un fichier est arrivé au stockage']),
-          ...(m.receptionsReservees[empreinteDeLaPieceJointe('pj-0')]?.acheveeLe === null ? [] : ['la réservation d’un dépôt échoué achevée, ou absente']),
         ],
       },
     },
@@ -2046,7 +2182,7 @@ const RECEIVE_EMAIL: ContratFonction = {
         boiteAuxLettres(m, voisine)
         const rendre = m.resend.pieceJointe!
         m.resend.pieceJointe = (demande) => (demande.id === 'pj-0'
-          ? { data: null, error: { name: 'not_found', message: messageQuiCite(m, 'Pièce jointe introuvable chez Resend :') } }
+          ? { data: null, error: { statusCode: 404, name: 'not_found', message: messageQuiCite(m, 'Pièce jointe introuvable chez Resend :') } }
           : rendre(demande))
         m.sensibles.push(NOM_PERDU)
       },
@@ -2058,6 +2194,23 @@ const RECEIVE_EMAIL: ContratFonction = {
           ...journalise(m, /^Récupération pièce jointe échouée: pj-0 \(not_found\)$/, 'la pièce jointe que Resend ne rend pas, par son seul genre'),
           ...ecartsConsignes(m, [{ raison: 'depot', octets: null }], [NOM_PERDU, 'pdf']),
           ...(lignes(m, 'pieces').length === 1 ? [] : [`${lignes(m, 'pieces').length} pièce(s) déposée(s) au lieu d’une`]),
+        ],
+      },
+    },
+    {
+      nom: RESEND_404,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.resend.pieceJointe = () => ({ data: null, error: { statusCode: 404, name: 'not_found', message: messageQuiCite(m, 'Pièce jointe introuvable :') } })
+      },
+      requete: requeteWebhook(evenementRecu()),
+      attendu: {
+        statut: 200, depenses: ['Resend piece-jointe', 'écriture upsert pieces_jointes_ecartees'],
+        verifier: (_r, m) => [
+          ...ecartsConsignes(m, [{ raison: 'depot', octets: null }], ['facture-0', 'png']),
+          // Un dépôt échoué laisse sa réservation ouverte : un rejeu que le cabinet demande la reprend (EDGE-Q2).
+          ...(m.receptionsReservees[empreinteDeLaPieceJointe('pj-0')]?.acheveeLe === null ? [] : ['la réservation d’un dépôt échoué achevée, ou absente']),
+          ...(m.journaux.some((j) => j.texte.includes('réception inachevée')) ? ['un échec définitif dit inachevé'] : []),
         ],
       },
     },
@@ -2094,17 +2247,17 @@ const RECEIVE_EMAIL: ContratFonction = {
       },
       requete: requeteWebhook(evenementRecu({ fichier: { nom: NOM_PERDU, type: 'application/pdf' } })),
       attendu: {
-        statut: 200,
-        depenses: ecartee('pj-0'),
+        statut: 503, refusEnFrancais: true,
+        depenses: ['Resend piece-jointe', `réseau GET ${HOTE_PIECES_JOINTES}/pj-0`],
         verifier: (_r, m) => [
           ...journalise(m, /^Erreur traitement pièce jointe: pj-0 TypeError$/, 'l’exception, par son seul genre'),
           ...(m.journaux.some((j) => j.texte.includes(HOTE_PIECES_JOINTES) || j.texte.includes('signature=')) ? ['le journal recopie l’adresse de la pièce jointe'] : []),
-          ...ecartsConsignes(m, [{ raison: 'depot', octets: null }], [NOM_PERDU, 'pdf']),
+          ...laisseAuRejeu(m, ['pj-0']),
         ],
       },
     },
     {
-      nom: 'le téléchargement lève (le réseau coupé) : un dépôt échoué au poids inconnu, et la suivante se dépose',
+      nom: 'le téléchargement lève (le réseau coupé) : un échec passager, rien de consigné, et la suivante se dépose — 503',
       preparer: (m, voisine) => {
         boiteAuxLettres(m, voisine)
         m.hotes[HOTE_PIECES_JOINTES] = (requete) => {
@@ -2115,20 +2268,22 @@ const RECEIVE_EMAIL: ContratFonction = {
       },
       requete: requeteWebhook(evenementRecu({ fichiers: [{ nom: NOM_PERDU, type: 'application/pdf' }, { nom: 'facture-1.png', type: 'image/png' }] })),
       attendu: {
-        statut: 200,
-        depenses: [...ecartee('pj-0'), ...deposee('pj-1')],
+        statut: 503, refusEnFrancais: true,
+        depenses: ['Resend piece-jointe', `réseau GET ${HOTE_PIECES_JOINTES}/pj-0`, ...deposee('pj-1')],
         verifier: (_r, m) => [
           ...journalise(m, /Erreur traitement pièce jointe: pj-0/, 'l’exception'),
-          ...ecartsConsignes(m, [{ raison: 'depot', octets: null }], [NOM_PERDU, 'pdf']),
+          ...laisseAuRejeu(m, ['pj-0']),
           ...(lignes(m, 'pieces').length === 1 ? [] : [`${lignes(m, 'pieces').length} pièce(s) déposée(s) au lieu d’une`]),
+          ...(m.receptionsReservees[empreinteDeLaPieceJointe('pj-1')]?.acheveeLe != null ? [] : ['la pièce jointe déposée non achevée']),
         ],
       },
     },
     {
+      // Un refus du stockage (un 4xx) : définitif, consigné.
       nom: 'le stockage refuse le dépôt : le dépôt échoué se consigne avec le poids lu, rien d’inséré',
       preparer: (m, voisine) => {
         boiteAuxLettres(m, voisine)
-        m.pannes.push({ stockage: 'upload', erreur: { message: messageQuiCite(m, 'Le seau ne répond pas pour'), status: 503 } })
+        m.pannes.push({ stockage: 'upload', erreur: { message: messageQuiCite(m, 'Le seau refuse le fichier'), status: 400 } })
         m.sensibles.push(NOM_REFUSE)
       },
       requete: requeteWebhook(evenementRecu({ fichier: { nom: NOM_REFUSE, type: 'image/png' } })),
@@ -2136,9 +2291,43 @@ const RECEIVE_EMAIL: ContratFonction = {
         statut: 200,
         depenses: [...deposeeApres('AWS textract DetectDocumentText', 'modèle'), 'écriture upsert pieces_jointes_ecartees'],
         verifier: (_r, m) => [
-          ...journalise(m, /^Upload storage échoué: pj-0 \(503\)$/, 'le refus du stockage, par son seul statut'),
+          ...journalise(m, /^Upload storage échoué: pj-0 \(400\)$/, 'le refus du stockage, par son seul statut'),
           ...ecartsConsignes(m, [{ raison: 'depot', octets: PNG.byteLength }], [NOM_REFUSE, 'png']),
           ...(lignes(m, 'pieces').length === 0 ? [] : ['une pièce insérée malgré le refus du stockage']),
+        ],
+      },
+    },
+    {
+      nom: STOCKAGE_PASSAGER,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.pannes.push({ stockage: 'upload', erreur: { message: messageQuiCite(m, 'Le seau ne répond pas pour'), status: 503 } })
+        m.sensibles.push(NOM_REFUSE)
+      },
+      requete: requeteWebhook(evenementRecu({ fichier: { nom: NOM_REFUSE, type: 'image/png' } })),
+      attendu: {
+        statut: 503, refusEnFrancais: true,
+        depenses: deposeeApres('AWS textract DetectDocumentText', 'modèle'),
+        verifier: (_r, m) => [
+          ...journalise(m, /^Upload storage échoué: pj-0 \(503\)$/, 'le stockage muet, par son seul statut'),
+          ...laisseAuRejeu(m, ['pj-0']),
+          ...(lignes(m, 'pieces').length === 0 ? [] : ['une pièce insérée malgré le stockage muet']),
+        ],
+      },
+    },
+    {
+      nom: RESERVATION_ILLISIBLE,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.pannes.push({ rpc: 'reserver_une_reception', erreur: { code: '57014', message: messageQuiCite(m, 'canceling statement due to statement timeout') } })
+      },
+      requete: requeteWebhook(evenementRecu()),
+      attendu: {
+        statut: 503, refusEnFrancais: true, aucuneDepense: true,
+        verifier: (_r, m) => [
+          ...journalise(m, /^\[receive-email\] réservation de la pièce jointe illisible \(57014\) : pj-0$/, 'la réservation illisible, par son seul code'),
+          ...ecartsConsignes(m, [], []),
+          ...journalise(m, new RegExp(`^\\[receive-email\\] réception inachevée de l'e-mail ${EMAIL_ID} : 0 pièce\\(s\\) jointe\\(s\\) laissée\\(s\\) au rejeu par le budget de temps, 0 prise\\(s\\) par une réception pas achevée, 1 en échec passager — 503, Resend rejouera$`), 'la réception inachevée'),
         ],
       },
     },
@@ -2172,7 +2361,7 @@ const RECEIVE_EMAIL: ContratFonction = {
     // DEPOT-EDGE-Q1 (A), 01/12/2026 : le fichier déposé ne se retire que sur un REFUS rendu par la base, son retrait se vérifie,
     // et ce qui reste se compte — jamais un chemin ni un nom au journal.
     {
-      nom: 'l’insertion sans réponse de la base (une coupure, un code vide) : le fichier n’est pas retiré, il se compte, et la pièce jointe se consigne',
+      nom: 'l’insertion sans réponse de la base (une coupure, un code vide) : le fichier n’est pas retiré, il se compte, un échec passager — 503',
       preparer: (m, voisine) => {
         boiteAuxLettres(m, voisine)
         // Ce que supabase-js rend d'une coupure : un message, un code VIDE — la ligne a pu être écrite.
@@ -2181,13 +2370,13 @@ const RECEIVE_EMAIL: ContratFonction = {
       },
       requete: requeteWebhook(evenementRecu({ fichier: { nom: NOM_REFUSE, type: 'image/png' } })),
       attendu: {
-        statut: 200,
-        depenses: [...insertionTentee('pj-0'), 'écriture upsert pieces_jointes_ecartees'],
+        statut: 503, refusEnFrancais: true,
+        depenses: insertionTentee('pj-0'),
         verifier: (_r, m) => [
           ...(m.journal.some((e) => e.genre === 'stockage' && e.operation === 'remove') ? ['un retrait tenté sans refus rendu'] : []),
           ...(m.fichiers.size === 1 ? [] : [`${m.fichiers.size} fichier(s) au stockage au lieu d’un`]),
           ...journalise(m, /^\[receive-email\] 1 fichier laissé dans le stockage, l'insertion sans réponse de la base \(la pièce peut-être écrite\) : pièce jointe pj-0$/, 'le fichier laissé, compté'),
-          ...ecartsConsignes(m, [{ raison: 'depot', octets: PNG.byteLength }], [NOM_REFUSE, 'png']),
+          ...laisseAuRejeu(m, ['pj-0']),
         ],
       },
     },
@@ -2211,7 +2400,7 @@ const RECEIVE_EMAIL: ContratFonction = {
       },
     },
     {
-      nom: 'une exception après la lecture (l’insertion lève) : le dépôt échoué se consigne avec le poids lu',
+      nom: 'une exception après la lecture (l’insertion lève) : un échec passager, le fichier laissé compté, rien de consigné — 503',
       preparer: (m, voisine) => {
         boiteAuxLettres(m, voisine)
         m.defauts.pieces = () => { throw new Error('connexion coupée pendant l’écriture') }
@@ -2219,11 +2408,11 @@ const RECEIVE_EMAIL: ContratFonction = {
       },
       requete: requeteWebhook(evenementRecu({ fichier: { nom: NOM_REFUSE, type: 'image/png' } })),
       attendu: {
-        statut: 200,
-        depenses: [...insertionTentee('pj-0'), 'écriture upsert pieces_jointes_ecartees'],
+        statut: 503, refusEnFrancais: true,
+        depenses: insertionTentee('pj-0'),
         verifier: (_r, m) => [
           ...journalise(m, /Erreur traitement pièce jointe: pj-0/, 'l’exception'),
-          ...ecartsConsignes(m, [{ raison: 'depot', octets: PNG.byteLength }], [NOM_REFUSE, 'png']),
+          ...laisseAuRejeu(m, ['pj-0']),
           // L'insertion a levé après le dépôt : la ligne a pu être écrite, le fichier reste et se compte (DEPOT-EDGE-Q1).
           ...(m.fichiers.size === 1 ? [] : [`${m.fichiers.size} fichier(s) au stockage au lieu d’un`]),
           ...journalise(m, /^\[receive-email\] 1 fichier laissé dans le stockage, l'insertion interrompue \(la pièce peut-être écrite\) : pièce jointe pj-0$/, 'le fichier laissé, compté'),
@@ -2267,7 +2456,7 @@ const RECEIVE_EMAIL: ContratFonction = {
         statut: 503, refusEnFrancais: true,
         depenses: deposee('pj-0'),
         verifier: (_r, m) => [
-          ...journalise(m, new RegExp(`^\\[receive-email\\] réception inachevée de l'e-mail ${EMAIL_ID} : 1 pièce\\(s\\) jointe\\(s\\) laissée\\(s\\) au rejeu par le budget de temps, 0 prise\\(s\\) par une réception pas achevée — 503, Resend rejouera$`), 'la réception inachevée'),
+          ...journalise(m, new RegExp(`^\\[receive-email\\] réception inachevée de l'e-mail ${EMAIL_ID} : 1 pièce\\(s\\) jointe\\(s\\) laissée\\(s\\) au rejeu par le budget de temps, 0 prise\\(s\\) par une réception pas achevée, 0 en échec passager — 503, Resend rejouera$`), 'la réception inachevée'),
           ...bilanAuJournal(m, 1, 2),
           // La seconde n'est pas engagée : ni réservée, ni demandée à Resend ; la première, finie, s'achève.
           ...(Object.values(m.receptionsReservees).map((r) => r.acheveeLe !== null).join() === 'true' ? [] : [`réservations : ${JSON.stringify(Object.values(m.receptionsReservees))}`]),
@@ -2334,7 +2523,7 @@ const RECEIVE_EMAIL: ContratFonction = {
         statut: 503, refusEnFrancais: true, aucuneDepense: true,
         verifier: (_r, m) => [
           ...etatDeLaReservationLu(m),
-          ...journalise(m, new RegExp(`^\\[receive-email\\] réception inachevée de l'e-mail ${EMAIL_ID} : 0 pièce\\(s\\) jointe\\(s\\) laissée\\(s\\) au rejeu par le budget de temps, 1 prise\\(s\\) par une réception pas achevée — 503, Resend rejouera$`), 'la réception inachevée'),
+          ...journalise(m, new RegExp(`^\\[receive-email\\] réception inachevée de l'e-mail ${EMAIL_ID} : 0 pièce\\(s\\) jointe\\(s\\) laissée\\(s\\) au rejeu par le budget de temps, 1 prise\\(s\\) par une réception pas achevée, 0 en échec passager — 503, Resend rejouera$`), 'la réception inachevée'),
         ],
       },
     },
@@ -2372,9 +2561,10 @@ const RECEIVE_EMAIL: ContratFonction = {
       dejaRecue: true,
       preparer: (m, voisine) => {
         boiteAuxLettres(m, voisine)
-        // La première réception échoue au téléchargement ; le rejeu lit un document Word.
+        // La première réception échoue au téléchargement, définitivement (un 404 : consigné, 200) ; le rejeu — celui que le cabinet
+        // demande à Resend — lit un document Word.
         let appels = 0
-        m.hotes[HOTE_PIECES_JOINTES] = () => (++appels === 1 ? new Response('indisponible', { status: 503 }) : new Response(DOCX))
+        m.hotes[HOTE_PIECES_JOINTES] = () => (++appels === 1 ? new Response('introuvable', { status: 404 }) : new Response(DOCX))
         m.sensibles.push(NOM_HORS_FORMAT)
       },
       requete: requeteWebhook(evenementRecu({ fichier: { nom: NOM_HORS_FORMAT, type: 'application/msword' } })),

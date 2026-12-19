@@ -21,9 +21,10 @@ import {
 //   - levée, extract-piece compte la lecture d'un compte, sous la clé du service, après le corps jugé et avant AWS ; au plafond,
 //     429 `plafond` sans rien dépenser ; un compteur qui ne répond pas, 503 sans rien dépenser ; la clé secrète ne se compte pas ;
 //   - levée, receive-email réserve chaque pièce jointe avant de la télécharger, sous l'empreinte des pièces jointes écartées,
-//     l'achève quand son issue est finale, la laisse ouverte sur un dépôt échoué ; un rejeu rend 200 sans rien dépenser, et
-//     reprend après quatre minutes ce qu'un dépôt échoué a laissé ; une réservation qui ne répond pas consigne un dépôt échoué ;
-//     deux réceptions du même e-mail servies ensemble par un isolat tiennent chacune leurs dépôts échoués (SECU5).
+//     l'achève quand son issue est finale, la laisse ouverte sur un dépôt échoué ou un échec passager ; un rejeu rend 200 sans
+//     rien dépenser, et reprend après quatre minutes ce qu'un dépôt échoué a laissé ; une réservation qui ne répond pas est un
+//     échec passager, 503, rien de consigné (19/12/2026) ; deux réceptions du même e-mail servies ensemble par un isolat tiennent
+//     chacune leurs dépôts échoués et leurs échecs passagers (SECU5).
 
 const contexte: Contexte = { entetesDuNavigateur: [] }
 const contrat = (slug: string): ContratFonction => {
@@ -298,12 +299,13 @@ describe('receive-email', () => {
   const empreinteDe = (pj: string) => createHash('sha256').update(JSON.stringify(['courriel-du-harnais', pj])).digest('hex')
 
   /**
-   * La première réception d'un e-mail à deux pièces jointes perd pj-0 (son téléchargement lève), puis attend au téléchargement
-   * de pj-1, que le test retient ; le rejeu de Resend, servi par le MÊME isolat pendant ce temps, trouve les deux prises, rend
-   * 200 et finit le premier ; puis la première reprend et finit.
+   * La première réception d'un e-mail à deux pièces jointes perd pj-0, puis attend au téléchargement de pj-1, que le test
+   * retient ; le rejeu de Resend, servi par le MÊME isolat pendant ce temps, trouve les deux prises, rend 503 ; puis la première
+   * reprend et finit. Perte DÉFINITIVE (`passager` faux) : le téléchargement de pj-0 rend 404 — un dépôt échoué consigné, 200.
+   * Perte PASSAGÈRE (19/12/2026) : il lève (le réseau coupé) — rien de consigné, 503, Resend rejouera.
    */
-  async function rejeuPendantLaPremiere(source: string): Promise<Monde> {
-    const s = scenario(RECEPTION, 'le téléchargement lève (le réseau coupé) : un dépôt échoué au poids inconnu, et la suivante se dépose')
+  async function rejeuPendantLaPremiere(source: string, passager = false): Promise<Monde> {
+    const s = scenario(RECEPTION, 'le téléchargement lève (le réseau coupé) : un échec passager, rien de consigné, et la suivante se dépose — 503')
     const monde = mondeDeReference()
     s.preparer?.(monde, (slug) => chargerFonction(slug, monde))
     const hote = 'pieces-jointes.resend.invalid'
@@ -314,7 +316,9 @@ describe('receive-email', () => {
     let atteinte = () => {}
     const pj1Demandee = new Promise<void>((r) => { atteinte = r })
     monde.hotes[hote] = async (requete) => {
-      if (new URL(requete.url).pathname === '/pj-1') { atteinte(); await retenue }
+      const chemin = new URL(requete.url).pathname
+      if (chemin === '/pj-0' && !passager) return new Response('introuvable', { status: 404 })
+      if (chemin === '/pj-1') { atteinte(); await retenue }
       return telecharger(requete)
     }
     const fonction = chargerFonction('receive-email', monde, { source })
@@ -326,9 +330,9 @@ describe('receive-email', () => {
     expect(rejeu.statut).toBe(503)
     expect(monde.journaux.map((j) => j.texte)).toContain('[receive-email] 2 pièce(s) jointe(s) de l\'e-mail courriel-du-harnais déjà prise(s) par une autre réception')
     liberer()
-    expect((await premiere).statut).toBe(200)
+    expect((await premiere).statut).toBe(passager ? 503 : 200)
     expect(monde.exceptions).toEqual([])
-    expect((monde.base.pieces_jointes_ecartees ?? []).map((l) => [l.raison, l.octets])).toEqual([['depot', null]])
+    expect((monde.base.pieces_jointes_ecartees ?? []).map((l) => [l.raison, l.octets])).toEqual(passager ? [] : [['depot', null]])
     expect((monde.base.pieces ?? []).length).toBe(1)
     return monde
   }
@@ -340,20 +344,37 @@ describe('receive-email', () => {
     expect(monde.receptionsReservees[empreinteDe('pj-1')]?.acheveeLe).toBeTypeOf('number')
   })
 
-  it('levée : une réservation qui ne répond pas — un dépôt échoué consigné au poids inconnu, rien de téléchargé', async () => {
+  it('levée : le rejeu servi pendant la première réception n’achève pas la pièce jointe de son échec passager', async () => {
+    const monde = await rejeuPendantLaPremiere(receptionLevee(), true)
+    expect(monde.receptionsReservees[empreinteDe('pj-0')]?.acheveeLe).toBeNull()
+    expect(monde.receptionsReservees[empreinteDe('pj-1')]?.acheveeLe).toBeTypeOf('number')
+  })
+
+  // Une réservation qui ne répond pas est un échec PASSAGER (19/12/2026) : la base reviendra, Resend rejoue. Hier, un dépôt
+  // échoué consigné et 200 — la pièce jointe perdue sur un hoquet de la base.
+  it('levée : une réservation qui ne répond pas — rien de téléchargé ni de consigné, 503, Resend rejouera', async () => {
     const { monde, r } = await jouerScenario(RECEPTION, deposee, contexte, {
       source: receptionLevee(), apres: (m) => { m.pannes.push({ rpc: 'reserver_une_reception', erreur: { message: 'délai dépassé' } }) },
     })
-    expect(r.statut).toBe(200)
-    expect(depensesDe(monde.journal).map(decrire)).toEqual(['écriture upsert pieces_jointes_ecartees'])
-    expect((monde.base.pieces_jointes_ecartees ?? []).map((l) => [l.raison, l.octets])).toEqual([['depot', null]])
+    expect(r.statut).toBe(503)
+    expect(depensesDe(monde.journal).map(decrire)).toEqual([])
+    expect(monde.base.pieces_jointes_ecartees ?? []).toEqual([])
     expect(rpcs(monde, 'achever_une_reception')).toEqual([])
+  })
+
+  it('un défaut planté : les échecs passagers tenus par le module — le rejeu servi pendant la première les efface, la réservation s’achève', async () => {
+    const plante = muter(receptionLevee(), [
+      ['  const echecsPassagers = new Set<string>()\n', ''],
+      [`${RECEPTIONS_RESERVEES_LEVEES}\n`, `${RECEPTIONS_RESERVEES_LEVEES}\nconst echecsPassagers = new Set<string>()\n`],
+      ['  if (nbDejaPrises > 0) {\n', '  for (const fichier of fichiers) echecsPassagers.delete(fichier.id)\n  if (nbDejaPrises > 0) {\n'],
+    ])
+    await expect(rejeuPendantLaPremiere(plante, true)).rejects.toThrow(/expected 200 to be 503/)
   })
 
   it('un défaut planté : la réservation achevée sur un dépôt échoué — le rejeu tardif ne reprendrait plus', async () => {
     const plante = receptionLevee().replace(
-      '    if (!depotsEchoues.has(pieceJointe)) await acheverLaPieceJointe(',
-      '    await acheverLaPieceJointe(',
+      '    if (!depotsEchoues.has(pieceJointe) && !echecsPassagers.has(pieceJointe)) await acheverLaPieceJointe(',
+      '    if (!echecsPassagers.has(pieceJointe)) await acheverLaPieceJointe(',
     )
     expect(plante).not.toBe(receptionLevee())
     const { monde } = await deuxFois(telechargementRate, plante)

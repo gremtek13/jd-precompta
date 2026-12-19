@@ -20,6 +20,7 @@ declare module 'jsr:@supabase/supabase-js@2'
 declare module 'npm:@anthropic-ai/bedrock-sdk@0.33.4'
 declare module 'npm:@anthropic-ai/sdk@0.124.0'
 declare module 'npm:resend@6'
+declare module 'npm:resend@6.50.0'
 declare module 'npm:@aws-sdk/client-textract@3'
 declare module 'npm:@aws-sdk/client-s3@3'
 

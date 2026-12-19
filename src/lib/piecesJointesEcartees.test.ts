@@ -273,13 +273,20 @@ describe('la table, la fonction qui l’écrit et l’écran disent la même cho
     // poids lu (l'exception aussi : inconnu si elle est venue avant). Le bordereau deux fois, au poids téléchargé : sa couche de
     // texte (un PDF), puis, après le doublon, la lecture d'extract-piece (une photo, un PDF numérisé : BOR6, troisième partie),
     // avant le stockage.
-    const appels = [...RECEIVE_EMAIL.matchAll(/noterLaPieceJointeEcartee\(supabase, dossier\.id, email_id, fichier\.id, "(\w+)", ([\w.]+)\)/g)]
+    // Depuis le 19/12/2026, un échec PASSAGER (`echecPassager`) ne se consigne qu'à la dernière tentative de Resend, sous le
+    // poids qu'il reçoit : il compte ici sous `passager`, à la même règle du poids qu'un dépôt échoué.
+    const appels = [...RECEIVE_EMAIL.matchAll(
+      /(?:noterLaPieceJointeEcartee\(supabase, dossier\.id, email_id, fichier\.id, "(\w+)"|echecPassager\(fichier\.id()), ([\w.]+)\)/g)]
+      .map((m) => Object.assign(m, { 1: m[1] ?? 'passager' }))
     // Depuis EDGE-Q2 (02/12/2026), une perte de plus en tête, au poids inconnu : la réservation de la pièce jointe qui ne
-    // répond pas, sous la constante `RECEPTIONS_RESERVEES_EN_BASE`.
-    expect(appels.map((m) => `${m[1]}:${m[2]}`)).toEqual([
-      'depot:null', 'depot:null', 'depot:null', 'taille:octets', 'vide:0', 'format:bytes.byteLength', 'bordereau:bytes.byteLength',
-      'depot:octets', 'bordereau:bytes.byteLength', 'depot:octets', 'depot:octets', 'depot:octets',
+    // répond pas, sous la constante `RECEPTIONS_RESERVEES_EN_BASE` — un échec passager depuis le 19/12/2026.
+    expect(appels.map((m) => `${m[1]}:${m[3]}`)).toEqual([
+      'passager:null', 'depot:null', 'passager:null', 'passager:null', 'depot:null',
+      'taille:octets', 'vide:0', 'format:bytes.byteLength', 'bordereau:bytes.byteLength',
+      'passager:octets', 'bordereau:bytes.byteLength', 'passager:octets', 'depot:octets', 'passager:octets', 'depot:octets',
+      'passager:octets',
     ])
+    expect(RECEIVE_EMAIL).toContain('await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, pieceJointeId, "depot", poids)')
     const lu = RECEIVE_EMAIL.indexOf('      octets = bytes.byteLength\n')
     expect(lu).toBeGreaterThan(0)
     // La taille (relecture de sécurité du 19/12/2026) se juge PENDANT le téléchargement, jamais lu en entier au-delà de la
@@ -289,7 +296,7 @@ describe('la table, la fonction qui l’écrit et l’écran disent la même cho
     for (const m of appels) {
       if (m[1] === 'taille') expect(m.index).toBeGreaterThan(auDela)
       if (m[1] === 'taille') expect(m.index).toBeLessThan(lu)
-      else if (m[2] === 'null') expect(m.index).toBeLessThan(auDela)
+      else if (m[3] === 'null') expect(m.index).toBeLessThan(auDela)
       else expect(m.index).toBeGreaterThan(lu)
     }
     expect(RECEIVE_EMAIL).toContain('    let octets: number | null = null\n    try {\n')

@@ -2032,7 +2032,9 @@ export function chargerFonction(
     },
     'npm:@anthropic-ai/bedrock-sdk@0.33.4': { default: clientBedrock(monde) },
     'npm:@anthropic-ai/sdk@0.124.0': { default: { APIError: ErreurApiModele } },
+    // receive-email épingle le SDK à sa version (la 6.50, qui passe le `signal` de la demande à son `fetch`) ; send-email, pas encore.
     'npm:resend@6': { Resend: clientResend(monde, env) },
+    'npm:resend@6.50.0': { Resend: clientResend(monde, env) },
   }
   // `__esModule` : le compilateur enveloppe un import par défaut (`__importDefault`) sauf s'il vient d'un module ES — ce
   // que sont les vrais SDK. Sans lui, `new AnthropicBedrock(…)` viserait l'enveloppe et lèverait.
