@@ -353,6 +353,13 @@ export interface Monde {
   resend: {
     envoyer: ((message: Record<string, unknown>) => unknown) | null
     pieceJointe: ((demande: Record<string, unknown>) => unknown) | null
+    /**
+     * Resend ne répond pas à la demande d'une pièce jointe (relecture de sécurité du 19/12/2026) : le faux SDK attend l'abandon
+     * du signal que la fonction lui passe, puis rend l'erreur du SDK (6.50 : un `fetch` abandonné rend `application_error`,
+     * jamais ne lève). Sans signal, la demande attendrait jusqu'au mur : le faux le note (`notes.demandeSansDelai`) et rend une
+     * erreur à lui, pour que le scénario finisse et le dise.
+     */
+    sansReponse?: boolean
   }
   fichiers: Map<string, unknown>
   pannes: Panne[]
@@ -1875,7 +1882,7 @@ function clientResend(monde: Monde, env: Environnement) {
     readonly webhooks: { verify: (demande: { payload: string; headers: Record<string, unknown>; webhookSecret: unknown }) => unknown }
     readonly emails: {
       send: (message: Record<string, unknown>) => Promise<unknown>
-      receiving: { attachments: { get: (demande: Record<string, unknown>) => Promise<unknown> } }
+      receiving: { attachments: { get: (demande: Record<string, unknown>, options?: { signal?: unknown }) => Promise<unknown> } }
     }
     constructor(cle: unknown) {
       this.cle = cle
@@ -1895,10 +1902,22 @@ function clientResend(monde: Monde, env: Environnement) {
         },
         receiving: {
           attachments: {
-            get: async (demande) => {
+            get: async (demande, options) => {
               monde.journal.push({ genre: 'resend', operation: 'piece-jointe' })
               if (cle !== env.RESEND_API_KEY) return refusCle
               if (!monde.resend.pieceJointe) throw new Error('Harnais : lecture de pièce jointe non attendue par le test')
+              if (monde.resend.sansReponse) {
+                const signal = options?.signal
+                if (!(signal instanceof AbortSignal)) {
+                  ;(monde.notes.demandeSansDelai ??= []).push(demande.id)
+                  return { data: null, error: { name: 'harnais_demande_sans_delai', message: 'aucun signal' } }
+                }
+                await new Promise<void>((rendre) => {
+                  if (signal.aborted) rendre()
+                  else signal.addEventListener('abort', () => rendre(), { once: true })
+                })
+                return { data: null, error: { name: 'application_error', statusCode: null, message: 'Unable to fetch data. The request could not be resolved.' } }
+              }
               return monde.resend.pieceJointe(demande)
             },
           },

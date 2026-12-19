@@ -11,8 +11,8 @@ import { describe, expect, it } from 'vitest'
 // Ce que ce test garde : l'ARITHMÉTIQUE du budget — une pièce jointe engagée au dernier instant tient encore sous le mur —, que
 // le mur soit celui d'extract-piece, et que les bornes soient BRANCHÉES (le signal de l'appel, la minuterie, l'échéance déduite
 // de l'entrée dans le gestionnaire). Ce qu'elles font se joue en HTTP (contratsFonctions.ts, les scénarios du budget ; les
-// défauts plantés d'edgeFunctionsHttp.test.ts). Ce qu'il ne peut pas garder : la valeur réelle du mur chez Supabase, et la
-// durée de la demande faite à Resend, que le SDK ne borne pas (la marge la couvre).
+// défauts plantés d'edgeFunctionsHttp.test.ts). Ce qu'il ne peut pas garder : la valeur réelle du mur chez Supabase, et que
+// le SDK de Resend déployé honore le signal de sa demande (`npm:resend@6`, 6.50 lu le 19/12/2026 : il le passe à son `fetch`).
 
 const RECEPTION = readFileSync(new URL('../../supabase/functions/receive-email/index.ts', import.meta.url), 'utf8')
 const EXTRACTION = readFileSync(new URL('../../supabase/functions/extract-piece/index.ts', import.meta.url), 'utf8')
@@ -27,6 +27,7 @@ describe('budget de temps de receive-email', () => {
   const mur = constante(RECEPTION, 'MUR_DE_LA_PLATEFORME_MS')
   const engagement = constante(RECEPTION, 'ENGAGEMENT_MAX_MS')
   const telechargement = constante(RECEPTION, 'DELAI_DU_TELECHARGEMENT_MS')
+  const demandeAResend = constante(RECEPTION, 'DELAI_DE_LA_DEMANDE_A_RESEND_MS')
   const lectureDesPdf = constante(RECEPTION, 'LECTURE_DES_PDF_MS')
   const marge = constante(RECEPTION, 'MARGE_APRES_LA_LECTURE_MS')
   const lectureMinimale = constante(RECEPTION, 'LECTURE_MINIMALE_MS')
@@ -38,9 +39,9 @@ describe('budget de temps de receive-email', () => {
 
   it('une pièce jointe engagée au dernier instant tient sous l’échéance des lectures, puis sous le mur', () => {
     const echeanceDesLectures = mur - marge
-    // Engagée à la limite, téléchargée au plus lent, ses PDF lus, sa lecture minimale : encore avant l'échéance, avec du jeu
-    // pour la demande faite à Resend (que rien ne borne).
-    const auPlusTard = engagement + telechargement + lectureDesPdf + lectureMinimale
+    // Engagée à la limite, la demande faite à Resend à son délai (relecture de sécurité du 19/12/2026), téléchargée au plus lent,
+    // ses PDF lus, sa lecture minimale : encore avant l'échéance, avec du jeu.
+    const auPlusTard = engagement + demandeAResend + telechargement + lectureDesPdf + lectureMinimale
     expect(auPlusTard).toBeLessThan(echeanceDesLectures)
     expect(echeanceDesLectures - auPlusTard).toBeGreaterThanOrEqual(5_000)
     // La marge après la lecture : déposer 20 Mio, insérer, garder le texte, achever les réservations, répondre.
@@ -56,6 +57,9 @@ describe('budget de temps de receive-email', () => {
     expect(RECEPTION).toContain('      signal: abandon.signal,\n')
     expect(RECEPTION).toContain('        const res = await fetch(detail.download_url, { signal })\n')
     expect(RECEPTION).toContain('      const telecharge = await sousDelai(DELAI_DU_TELECHARGEMENT_MS, async (signal) => {\n')
+    expect(RECEPTION).toMatch(/await sousDelai<[^\n]*>\(DELAI_DE_LA_DEMANDE_A_RESEND_MS, \(signal\) =>\n/)
+    expect(RECEPTION).toContain('resend.emails.receiving.attachments.get({ emailId: email_id, id: fichier.id }, { signal }))\n')
+    expect(RECEPTION.match(/resend\.emails\.receiving\.attachments\.get\(/g)).toHaveLength(1)
     expect(RECEPTION).toContain('classifierEtExtraire(bytes, supabaseUrl, cleSecrete, echeanceDesLecturesMs - Date.now(), dossier.id)')
   })
 })
