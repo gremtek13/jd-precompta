@@ -4,18 +4,24 @@
 // validable. Levé : l'écart retient, la phrase nomme l'écart au format de l'écran et le mois à chercher. L'année faite ne retient
 // rien sous les deux états, et août jamais importé retient aussi, levé (le relevé de décembre fait foi).
 
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { composer, tirerLAnnee, type Composition } from '../test/repetitionTiree'
 import { formatMoney } from './format'
-import { BANQUE_AU_RELEVE_BLOQUANTE_PREVUE, estPartage, retenueDeLaBanque, soldeProuveAuTrenteEtUn } from './banqueAuReleveRetenue'
+import { BANQUE_AU_RELEVE_BLOQUANTE_PREVUE, estPartage, remedeDeLaRetenue, retenueDeLaBanque, soldeProuveAuTrenteEtUn } from './banqueAuReleveRetenue'
 import type { BanqueDUnCompteDuPlan } from './releveParCompte'
 import type { ControleReleveBancaire, LigneBancaire } from './types'
 
-const drapeau = vi.hoisted(() => ({ leve: null as boolean | null }))
+const drapeau = vi.hoisted(() => ({ leve: null as boolean | null, remede: null as boolean | null }))
 vi.mock('./banqueAuReleveRetenue', async (original) => {
   const vrai = await original<typeof import('./banqueAuReleveRetenue')>()
   return { ...vrai, get BANQUE_AU_RELEVE_BLOQUANTE_PREVUE() { return drapeau.leve ?? vrai.BANQUE_AU_RELEVE_BLOQUANTE_PREVUE } }
 })
+
+vi.mock('./remedeDuReleve', async (original) => {
+  const vrai = await original<typeof import('./remedeDuReleve')>()
+  return { ...vrai, get REMEDE_DU_RELEVE_PREVU() { return drapeau.remede ?? vrai.REMEDE_DU_RELEVE_PREVU } }
+})
+afterEach(() => { drapeau.remede = null })
 
 const sous = (leve: boolean, f: () => Composition): Composition => {
   drapeau.leve = leve
@@ -152,5 +158,17 @@ describe('retenueDeLaBanque', () => {
     // Avec l'écart hérité d'une ouverture figée : expliqué par les deux, rien ne retient.
     const veille = [groupe([connu(controle({ periode_debut: '2024-12-01', periode_fin: '2024-12-31', solde_final: 50 }))])]
     expect(juge(groupe([connu(controle())]), 11_000, { figee: true, ouverture: 8_000, veille, aTraiter: 2_000 })).toEqual({ retenue: false })
+  })
+
+  // Le remède ne nomme que ce qu'un écran offre : « ignorer » seul tant que `REMEDE_DU_RELEVE_PREVU` est baissé ; levé, aussi le bouton.
+  it('le remède de la retenue ne promet un retrait que drapeau du remède levé', () => {
+    for (const leve of [false, true]) {
+      drapeau.remede = leve
+      const phrase = remedeDeLaRetenue([], 2025)
+      expect(phrase).toContain('ignorer chaque doublon (il sort du compte de banque)')
+      expect(phrase).not.toContain('ignorer ou retirer')
+      expect(phrase.includes('Retirer ce mouvement')).toBe(leve)
+      expect(phrase.includes('retirer chaque')).toBe(false)
+    }
   })
 })

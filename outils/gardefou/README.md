@@ -1,10 +1,12 @@
 # Le garde-fou de MVP-D9 — préparé, PAS branché
 
-Quand la base portera les données réelles d'un premier praticien (vers le 20 novembre 2026), les migrations, les
+Quand la base portera les données réelles d'un premier praticien (vers la mi-janvier 2027), les migrations, les
 déploiements et toute écriture en base attendent le bouton du cabinet ; les lectures partent seules. C'est la
-recommandation de MVP-D9, que le cabinet a accordée le 15/11/2026 (MVPD9-Q1 (A)) ; **rien ici n'est encore branché** :
-le branchement est un commit de la session principale, après l'épreuve sur le journal ci-dessous.
-`.claude/settings.json` ne nomme pas encore ce programme.
+recommandation de MVP-D9, que le cabinet a accordée le 15/11/2026 (MVPD9-Q1 (A)), à brancher le jour où le premier
+dossier réel arrive, pas avant (MVPD9-Q2 (B)). **Rien ici n'est encore branché** (relu le 19/12/2026) :
+`.claude/settings.json` n'a ni clé `hooks` ni liste `ask`, et ne nomme pas ce programme. Le branchement est un commit
+de la session principale sur l'accord du cabinet, suivi de l'épreuve avec lui (plus bas) ; l'épreuve sur le journal de
+la session est faite (04/12/2026). La liste du jour J : `docs/jour-j-premier-dossier-reel.md`, § 3.
 
 `lectureSeule.mjs` lit chaque requête de l'outil `execute_sql` avant son départ (un hook PreToolUse de Claude Code) et
 ne laisse partir seule qu'une LECTURE SIMPLE. Son test : `src/lib/gardefouLectureSeule.test.ts`.
@@ -46,13 +48,14 @@ savoir ce qu'elle fait.
   d'avant le garde-fou ne l'a pas, le hook ne démarre pas, et `onFailure: "block"` arrête toutes ses requêtes — du
   côté fermé, mais à savoir quand un agent dit « execute_sql refusé ». À vérifier le jour du branchement : aucune clé secrète de la base dans l'environnement de la
   session (elle n'atteint la base que par les outils).
-- Il compte sur le bouton. La session tourne en mode « auto » (relevé le 13/11/2026), où la demande d'un hook et une
+- Il compte sur le bouton. La session tournait en mode « auto » (relevé le 13/11/2026 ; à revérifier le jour du
+  branchement), où la demande d'un hook et une
   règle « ask » font paraître le bouton (documentation de Claude Code). En mode `bypassPermissions`, où rien ne le
   garantit pour un hook, le garde-fou REFUSE au lieu de demander.
 - Un garde-fou qui ne démarre pas ou répond mal ARRÊTE l'appel (`onFailure: "block"`, Claude Code 2.1.295 ou plus ; le
-  conteneur porte 2.1.323) : si `execute_sql` est refusé pour tout, c'est lui qu'il faut regarder.
+  conteneur porte 2.1.353 le 19/12/2026) : si `execute_sql` est refusé pour tout, c'est lui qu'il faut regarder.
 
-## Le bloc à poser dans `.claude/settings.json`, le jour de l'accord
+## Le bloc à poser dans `.claude/settings.json`, le jour où le premier dossier réel arrive
 
 À fusionner dans le fichier (la clé `hooks` à côté de `permissions`, la liste `ask` à côté de `allow`) :
 
@@ -117,11 +120,11 @@ Les huit lignes « allow » s'AJOUTENT à la liste existante : ce sont des lectu
 (`mcp__Supabase`, retiré ci-dessous) couvrait seul ; sans elles, le mode « auto » les soumettrait à son classifieur.
 `submit_feedback` et `delete_feedback` envoient un texte hors du projet : ils attendent le bouton. Les champs `args` et
 `onFailure` du hook, la forme exacte du `matcher`, et « une règle ask l'emporte sur l'accord d'un hook » ont été relus
-dans la documentation publique le 04/12/2026 ; le conteneur porte Claude Code 2.1.336.
+dans la documentation publique le 04/12/2026 (à relire le jour du branchement, la version ayant changé depuis).
 
 ## Ce que le resserrement retire
 
-Ces lignes sortent de la liste « allow » — aujourd'hui, elles laissent partir sans bouton TOUT outil Supabase, écritures,
+Ces lignes sortent de la liste « allow » (toutes y sont le 19/12/2026, ce que le test vérifie) — aujourd'hui, elles laissent partir sans bouton TOUT outil Supabase, écritures,
 migrations et déploiements compris :
 
 ```json
