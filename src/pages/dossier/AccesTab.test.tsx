@@ -3,13 +3,16 @@ import { AuthWeakPasswordError, FunctionsFetchError, FunctionsHttpError } from '
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AccesTab from './AccesTab'
 import {
-  CE_QUE_COMPTENT_SES_FACTURES, CE_QUE_DONNE_UN_ACCES, ceQueDisentLesCasesDuDossier, messageDuRefus,
+  CE_QUE_COMPTENT_SES_FACTURES, CE_QUE_DONNE_UN_ACCES, ceQueDisentLesCasesDuDossier, ceQueDonneUnAccesSousLesModules, messageDuRefus,
   raisonDuDossierNonBascule, raisonDuReglageIllisible, REFUS_VENTES_DOSSIER_NON_BASCULE,
 } from '../../lib/droitsAcces'
+import { COUVERTURE_EXPORTEE } from '../../lib/couvertureReleve'
 import { BASCULE_OFFERTE } from '../../lib/basculeDesVentes'
 import { REGLE_DU_MOT_DE_PASSE, refusDuMotDePasse } from '../../lib/recuperationMotDePasse'
 import { CE_QUE_DIT_LA_COLLECTE } from '../../lib/piecesJointesEcarteesClient'
 import { typo } from '../../lib/typographie'
+import { ModulesFournis } from '../../context/ModulesOuverts'
+import type { ModuleOptionnel } from '../../lib/modulesDuCabinet'
 
 // L'ÉCRAN QUI DIT QUI PEUT ENTRER DANS UN DOSSIER, et il se trompait dans les deux sens.
 //
@@ -218,8 +221,10 @@ vi.mock('../../components/DeuxFacteursDesComptes', () => ({
   },
 }))
 
-function monter() {
-  return render(<AccesTab dossierId="d1" dossierNom="Cabinet Martin" codeEmail="abc123" versionDuDossier="v1" onNatureUpdated={() => {}} onDossierARelire={() => {}} />)
+function monter(ouverts?: readonly ModuleOptionnel[]) {
+  const onglet = <AccesTab dossierId="d1" dossierNom="Cabinet Martin" codeEmail="abc123" versionDuDossier="v1" onNatureUpdated={() => {}} onDossierARelire={() => {}} />
+  // Sans liste, l'écran rendu seul voit tout ouvert ; avec elle, les modules du cabinet sont ceux-là.
+  return render(ouverts === undefined ? onglet : <ModulesFournis etat={{ etat: 'lus', ouverts }}>{onglet}</ModulesFournis>)
 }
 
 // Un mot de passe initial qui suit la règle du projet (lib/recuperationMotDePasse.ts) : sans elle, le formulaire refuse
@@ -1217,8 +1222,8 @@ describe('AccesTab — rattacher un compte que ce cabinet ne connaît pas, ou pl
   }
   const corpsDeLAppel = (rang: number) => (faux.appels[rang] as { options: { body: unknown } }).options.body
 
-  async function soumettre(adresse: string) {
-    monter()
+  async function soumettre(adresse: string, ouverts?: readonly ModuleOptionnel[]) {
+    monter(ouverts)
     await screen.findByText('client@exemple.fr')
     await act(async () => {
       fireEvent.change(screen.getByLabelText('Email du client'), { target: { value: adresse } })
@@ -1228,8 +1233,8 @@ describe('AccesTab — rattacher un compte que ce cabinet ne connaît pas, ou pl
   }
 
   // Le premier appel, refusé avec le marqueur : la fenêtre s'ouvre (cherchée hors de l'`act`, elle paraît après lecture du corps).
-  async function ouvrirLaConfirmation(adresse = 'ancien@exemple.fr') {
-    await soumettre(adresse)
+  async function ouvrirLaConfirmation(adresse = 'ancien@exemple.fr', ouverts?: readonly ModuleOptionnel[]) {
+    await soumettre(adresse, ouverts)
     await act(async () => { faux.resoudre?.(refusHttp({ error: REFUS, rattachementAConfirmer: true })) })
     return screen.findByRole('alertdialog')
   }
@@ -1265,6 +1270,18 @@ describe('AccesTab — rattacher un compte que ce cabinet ne connaît pas, ou pl
     expect(screen.getByLabelText<HTMLInputElement>('Email du client').value).toBe('ancien@exemple.fr')
     expect(screen.getByLabelText<HTMLInputElement>('Mot de passe initial').value).toBe(MOT_DE_PASSE)
     expect(screen.getByRole<HTMLButtonElement>('button', { name: /Créer l'accès/ }).disabled).toBe(false)
+  })
+
+  it('au socle seul, la fenêtre du rattachement ne promet ni « Banque » ni la simulation : la phrase du formulaire, modules fermés', async () => {
+    const dialogue = await ouvrirLaConfirmation('ancien@exemple.fr', [])
+    const phrase = typo(ceQueDonneUnAccesSousLesModules(COUVERTURE_EXPORTEE, false, false))
+    const paragraphe = within(dialogue).getByText(/^Avec son accès/)
+    expect(paragraphe.textContent).toBe(ceQueDonneUnAccesSousLesModules(COUVERTURE_EXPORTEE, false, false))
+    expect(paragraphe.textContent).not.toMatch(/simulation/)
+    expect(phrase).not.toMatch(/simulation/)
+    // La liste des cases manquantes, elle, reste la sienne (une case se coche ensuite si son module s'ouvre).
+    expect(dialogue.textContent).toContain('sans les cases')
+    expect(within(dialogue).queryByText(/avec la case « Banque », il voit aussi sa banque/)).toBeNull()
   })
 
   it('« Rattacher ce compte » envoie le second appel — l’adresse et le mot de passe du premier, la confirmation à true — ; l’avis dit le compte existant, et la liste relue le montre', async () => {

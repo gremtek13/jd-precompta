@@ -90,6 +90,10 @@ export default function AccesTab({
   // cochée, elle reste en base (§ 3.3), et la confirmation du retrait d'un accès la nomme toujours (`DOMAINES`). Le drapeau
   // baissé : toutes les cases d'hier.
   const { ouverts } = useModulesOuverts()
+  // Ce que l'accès donne, sous les modules du cabinet : la même phrase sous le formulaire et dans la fenêtre du rattachement.
+  const ceQueDonneUnAcces = ceQueDonneUnAccesSousLesModules(
+    COUVERTURE_EXPORTEE, estOuvert(moduleDeLaCase('banque'), ouverts), estOuvert(MODULE_DE_LA_ROUTE['/ma-simulation'], ouverts),
+  )
   const casesDesModulesOuverts = DOMAINES.filter((d) => estOuvert(moduleDeLaCase(d.domaine), ouverts))
   const [rows, setRows] = useState<AccesLu[]>([])
   // Le dossier du cabinet ne reçoit aucun accès client (ligne 47, LM2) : la désignation, lue pour CE dossier (une lecture qui ne
@@ -640,9 +644,7 @@ export default function AccesTab({
 
       <div className="card" style={{ marginBottom: 20 }}>
         <h3 style={{ marginTop: 0 }}>Donner un accès client</h3>
-        <p className="muted" style={{ marginTop: -8 }}>{typo(ceQueDonneUnAccesSousLesModules(
-          COUVERTURE_EXPORTEE, estOuvert(moduleDeLaCase('banque'), ouverts), estOuvert(MODULE_DE_LA_ROUTE['/ma-simulation'], ouverts),
-        ))}</p>
+        <p className="muted" style={{ marginTop: -8 }}>{typo(ceQueDonneUnAcces)}</p>
         {formulaire.etat !== 'offert' && (
           // Le refus du dossier du cabinet se dit avant le clic, aux mots de la garde ; une désignation pas lue ou illisible
           // retient le formulaire et le dit : aucun champ, aucun bouton.
@@ -942,7 +944,7 @@ export default function AccesTab({
       {/* La confirmation du rattachement (23-Q2) : une fenêtre de la page, jamais `window.confirm` — elle nomme l'adresse
           telle qu'elle partira, le dossier et ce que l'accès ouvre. « Annuler » n'envoie rien. */}
       {aRattacher && (() => {
-        const confirmation = confirmationDuRattachement(aRattacher.email, dossierNom)
+        const confirmation = confirmationDuRattachement(aRattacher.email, dossierNom, ceQueDonneUnAcces)
         return (
           <ConfirmationArticle
             titre={confirmation.titre} boutonLabel={confirmation.bouton} occupe={inviting} refus={null} erreur={null}
