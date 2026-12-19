@@ -6,7 +6,9 @@ import { deposerFichier } from '../lib/depot'
 import { finDePhrase } from '../lib/messageErreur'
 import { anneeDe, anneeLocaleDe, anneeEtMoisEcoules, comptesParMois } from '../lib/format'
 import { lireAnneesCloturees } from '../lib/clotureExercice'
-import { comptesDesPoints, exercicesAReclamer, moisManquantsDe, piecesEtAppelsReclames, pointsAEnvoyer, reserveCloturesInconnues } from '../lib/resteAEnvoyer'
+import {
+  comptesDesPoints, exercicesAReclamer, moisManquantsDe, piecesEtAppelsReclames, pointsAEnvoyer, reserveCloturesInconnues, rienAEnvoyerEncore,
+} from '../lib/resteAEnvoyer'
 import { PREMIERE_ANNEE_TENUE_PREVUE, premiereAnneeTenueDe } from '../lib/premiereAnneeTenue'
 import { IconBanque, IconBilan, IconCaisse, IconCamera, IconChecklist, IconDocuments, IconEcheancier, IconEcritures, IconEstimation, IconFactures, IconStatistiques, IconTresorerie, IconInformations, IconVirements } from '../components/icons'
 import { monAnalyseOuverte } from '../lib/analyseClient'
@@ -385,6 +387,8 @@ export default function ClientHome() {
     entieres: { releves: listesEntieres.couverture, cotisations: listesEntieres.cotisations, depots: listesEntieres.pieces && listesEntieres.documents },
   })
   const { lus: nbLus, recus: nbEnvoye, manquants: nbManquant, illisibles: nbIllisibles } = comptesDesPoints(aEnvoyer)
+  // Rien à compter parce que l'année n'attend encore rien (janvier, l'exercice précédent clos) : la phrase à la place de l'anneau.
+  const rienEncore = rienAEnvoyerEncore(aEnvoyer, ANNEE_COURANTE)
   const sousTitreDuReste = nbIllisibles > 0
     ? nbManquant > 0
       ? `${nbManquant} ${accordeAuNombre(nbManquant, 'point', 'points')} en attente de ta part ; d’autres n’ont pas pu être lus, recharge la page`
@@ -625,7 +629,7 @@ export default function ClientHome() {
             className="span-7"
             titre="Ce qu’il reste à envoyer"
             sousTitre={sousTitreDuReste}
-            action={nbLus === 0 ? undefined : (
+            action={nbLus === 0 ? (rienEncore === null ? undefined : <span className="muted">{rienEncore}</span>) : (
               <ProgressRing
                 ratio={nbEnvoye / nbLus}
                 statut={nbManquant > 0 ? 'warning' : 'ok'}
@@ -638,10 +642,11 @@ export default function ClientHome() {
             <div>
               {aEnvoyer.map((item) => (
                 <div key={item.id} className="check-ligne">
-                  {/* Lu en partie : une pastille neutre, ni « Reçu » ni « En attente » (PRAT-Q2 (A)). */}
+                  {/* Lu en partie : une pastille neutre, ni « Reçu » ni « En attente » (PRAT-Q2 (A)) ; rien d'attendu encore, de même
+                      (JANV-Q6). */}
                   <span
-                    className={`check-dot ${!item.lu ? 'check-inconnu' : item.ok ? '' : 'check-manque'}`}
-                    aria-label={!item.lu ? 'Lecture incomplète' : item.ok ? 'Reçu' : 'En attente'}
+                    className={`check-dot ${item.pasEncoreAttendu || !item.lu ? 'check-inconnu' : item.ok ? '' : 'check-manque'}`}
+                    aria-label={item.pasEncoreAttendu ? 'Rien d’attendu encore' : !item.lu ? 'Lecture incomplète' : item.ok ? 'Reçu' : 'En attente'}
                   />
                   <div className="check-ligne-corps">
                     <div className="check-ligne-libelle">{item.label}</div>

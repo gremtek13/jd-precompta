@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { anneeEtMoisEcoules } from './format'
 import {
-  POINT_LU_EN_PARTIE, anneesQuiNeSeReclamentPlus, comptesDesPoints, exercicesAReclamer, moisManquantsDe, piecesEtAppelsReclames,
+  POINT_LU_EN_PARTIE, anneesQuiNeSeReclamentPlus, comptesDesPoints, exercicesAReclamer, moisManquantsDe, piecesEtAppelsReclames, rienAEnvoyerEncore,
   pointsAEnvoyer, pointsUtiles, reserveCloturesInconnues,
 } from './resteAEnvoyer'
 
@@ -238,12 +238,43 @@ describe('pointsAEnvoyer — les pièces et les appels de l’année en cours ap
   it('le 1er janvier 2027 (0 h 30 à Paris) : ni « Factures et documents 2027 » ni « Appels de cotisation 2027 » ; 2026 réclamé en entier', () => {
     const points = pointsAu('2026-12-31T23:30:00Z')
     expect(ids(points)).toEqual(['banque-2026', 'cotisations-2026', 'depots-2026', 'banque-2027'])
-    // L'anneau ne compte que le relevé de 2027, sans mois attendu : rien de ce qui commence ne se réclame.
-    expect(comptesDesPoints(points)).toEqual({ lus: 4, recus: 1, manquants: 3, illisibles: 0 })
+    // Le relevé de 2027, sans mois attendu, ne compte pas dans l'anneau (JANV-Q6) : rien de ce qui commence ne se réclame ni ne se reçoit.
+    expect(comptesDesPoints(points)).toEqual({ lus: 3, recus: 0, manquants: 3, illisibles: 0 })
+    expect(points.find((p) => p.id === 'banque-2027')).toMatchObject({ pasEncoreAttendu: true, detail: 'Aucun mois encore terminé cette année' })
+    expect(rienAEnvoyerEncore(points, 2027)).toBeNull()
   })
 
-  it('le 31 janvier 2027 (23 h 30 à Paris) : toujours rien de 2027 que son relevé', () => {
-    expect(ids(pointsAu('2027-01-31T22:30:00Z', { clotures: [2026] }))).toEqual(['banque-2027'])
+  it('le 31 janvier 2027 (23 h 30 à Paris) : toujours rien de 2027 que son relevé, rien à compter, la phrase à la place de l’anneau', () => {
+    const points = pointsAu('2027-01-31T22:30:00Z', { clotures: [2026] })
+    expect(ids(points)).toEqual(['banque-2027'])
+    expect(comptesDesPoints(points)).toEqual({ lus: 0, recus: 0, manquants: 0, illisibles: 0 })
+    expect(rienAEnvoyerEncore(points, 2027)).toBe('Rien à envoyer encore pour 2027')
+  })
+
+  it('JANV-Q6 : le relevé sans mois attendu ne compte ni lu, ni illisible, même sur un relevé lu en partie', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-01-01T09:00:00Z'))
+    const points = pointsAEnvoyer({
+      exercices: exercicesAReclamer(2027, 0, [2026], null), anneeEnCours: 2027, lignes: [], cotisations: [], depots: [],
+      entieres: { releves: false, cotisations: true, depots: true },
+    })
+    expect(points).toEqual([expect.objectContaining({ id: 'banque-2027', lu: true, pasEncoreAttendu: true })])
+    expect(comptesDesPoints(points)).toEqual({ lus: 0, recus: 0, manquants: 0, illisibles: 0 })
+    expect(rienAEnvoyerEncore(points, 2027)).toBe('Rien à envoyer encore pour 2027')
+  })
+
+  it('JANV-Q6 : 2026 encore réclamé mais tout reçu — rien à compter, la phrase ; un point illisible, ni phrase ni anneau à zéro', () => {
+    const lignes = Array.from({ length: 12 }, (_, i) => ({ date: `2026-${String(i + 1).padStart(2, '0')}-05` }))
+    const base = {
+      exercices: exercicesAReclamer(2027, 0, [], null), anneeEnCours: 2027, lignes,
+      cotisations: [{ echeance: '2026-05-05' }], depots: [{ createdAt: '2026-06-01T10:00:00Z' }],
+    }
+    const recus = pointsAEnvoyer({ ...base, entieres })
+    expect(ids(recus)).toEqual(['banque-2027'])
+    expect(rienAEnvoyerEncore(recus, 2027)).toBe('Rien à envoyer encore pour 2027')
+    const illisible = pointsAEnvoyer({ ...base, entieres: { ...entieres, cotisations: false } })
+    expect(comptesDesPoints(illisible)).toEqual({ lus: 0, recus: 0, manquants: 0, illisibles: 1 })
+    expect(rienAEnvoyerEncore(illisible, 2027)).toBeNull()
   })
 
   it('le 1er février 2027 (0 h 30 à Paris) : les deux points de 2027 se réclament comme hier', () => {
@@ -251,6 +282,8 @@ describe('pointsAEnvoyer — les pièces et les appels de l’année en cours ap
     expect(ids(points)).toEqual(['banque-2027', 'cotisations-2027', 'depots-2027'])
     expect(points.find((p) => p.id === 'cotisations-2027')).toMatchObject({ ok: false, detail: 'Aucun appel reçu pour l’instant' })
     expect(points.find((p) => p.id === 'depots-2027')).toMatchObject({ ok: false, detail: 'Aucun fichier déposé' })
+    expect(points.find((p) => p.id === 'banque-2027')?.pasEncoreAttendu).toBeUndefined()
+    expect(rienAEnvoyerEncore(points, 2027)).toBeNull()
   })
 
   it('la première année tenue s’applique toujours : tenu depuis 2027, le 1er janvier ne réclame rien de 2026', () => {

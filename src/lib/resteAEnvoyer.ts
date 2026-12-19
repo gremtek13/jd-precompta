@@ -166,6 +166,9 @@ export interface PointAEnvoyer {
   /** Reçu, sur une liste lue en entier ; toujours faux sur une liste lue en partie. */
   ok: boolean
   detail: string
+  /** Rien n'est encore attendu sous ce point (les relevés de l'année qui commence, en janvier) : il se dit, ni reçu ni en attente,
+   *  et ne compte pas dans l'anneau (JANV-Q6). */
+  pasEncoreAttendu?: true
 }
 
 // LES PIÈCES ET LES APPELS DE L'EXERCICE EN COURS NE SE RÉCLAMENT QU'APRÈS SON PREMIER MOIS (JANV-Q4, décision du cabinet du
@@ -195,12 +198,16 @@ export function pointsAEnvoyer(e: {
     const manquants = moisManquantsDe(ex, e.lignes)
     const cotisationsEx = e.cotisations.filter((c) => anneeDe(c.echeance) === ex.annee)
     const depotsEx = e.depots.filter((d) => anneeLocaleDe(d.createdAt) === ex.annee)
-    const releves = point(ex.annee, `banque-${ex.annee}`, `Relevés bancaires ${ex.annee}`, e.entieres.releves, manquants.length === 0,
-        ex.moisAttendus.length === 0
-          ? 'Aucun mois encore terminé cette année'
-          : manquants.length > 0
-            ? `Mois manquants : ${manquants.map((m) => NOMS_MOIS[m - 1]).join(', ')}`
-            : `${ex.moisAttendus.length}/${ex.moisAttendus.length} mois reçus`)
+    // Aucun mois attendu (janvier) : la lecture du relevé n'y change rien, rien n'est réclamé ni reçu (JANV-Q6).
+    const releves: PointAEnvoyer = ex.moisAttendus.length === 0
+      ? {
+        annee: ex.annee, id: `banque-${ex.annee}`, label: `Relevés bancaires ${ex.annee}`, lu: true, ok: true,
+        detail: 'Aucun mois encore terminé cette année', pasEncoreAttendu: true,
+      }
+      : point(ex.annee, `banque-${ex.annee}`, `Relevés bancaires ${ex.annee}`, e.entieres.releves, manquants.length === 0,
+        manquants.length > 0
+          ? `Mois manquants : ${manquants.map((m) => NOMS_MOIS[m - 1]).join(', ')}`
+          : `${ex.moisAttendus.length}/${ex.moisAttendus.length} mois reçus`)
     // Avant la fin du premier mois de l'exercice en cours, ni ses pièces ni ses appels : ni réclamés, ni comptés (JANV-Q4).
     if (!piecesEtAppelsReclames(ex)) return [releves]
     return [
@@ -215,9 +222,21 @@ export function pointsAEnvoyer(e: {
   }), e.anneeEnCours)
 }
 
-/** Ce que l'anneau compte : les points LUS seulement ; les autres se disent à part. */
+/** Ce que l'anneau compte : les points LUS seulement ; les autres se disent à part. Un point sous lequel rien n'est encore attendu
+ *  ne compte nulle part (JANV-Q6) : le relevé de janvier se comptait « reçu », et l'anneau disait « 1 sur 1 » d'une année qui
+ *  n'attend encore rien. */
 export function comptesDesPoints(points: readonly PointAEnvoyer[]): { lus: number; recus: number; manquants: number; illisibles: number } {
-  const lus = points.filter((p) => p.lu)
+  const comptes = points.filter((p) => !p.pasEncoreAttendu)
+  const lus = comptes.filter((p) => p.lu)
   const recus = lus.filter((p) => p.ok).length
-  return { lus: lus.length, recus, manquants: lus.length - recus, illisibles: points.length - lus.length }
+  return { lus: lus.length, recus, manquants: lus.length - recus, illisibles: comptes.length - lus.length }
+}
+
+/** À LA PLACE DE L'ANNEAU (JANV-Q6) : quand il ne reste rien à compter — aucun point lu ni illisible — parce que l'année en cours
+ *  n'attend encore rien, la phrase le dit ; sinon nulle (l'anneau, ou rien comme hier). L'exercice précédent encore réclamé garde
+ *  ses points, donc son anneau. */
+export function rienAEnvoyerEncore(points: readonly PointAEnvoyer[], anneeEnCours: number): string | null {
+  const { lus, illisibles } = comptesDesPoints(points)
+  if (lus > 0 || illisibles > 0) return null
+  return points.some((p) => p.pasEncoreAttendu && p.annee === anneeEnCours) ? `Rien à envoyer encore pour ${anneeEnCours}` : null
 }
