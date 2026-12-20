@@ -1,5 +1,5 @@
--- ESSAI DE LA GARDE DE LA DATE ET DU MONTANT D'UN MOUVEMENT ÉCRIT (MOUV-DATE-Q1 ; la migration préparée n° 61
--- `mouvement_ecrit_garde_sa_date`, supabase/preparees/20261219170000_mouvement_ecrit_garde_sa_date.sql). Le défaut, montré sur une
+-- ESSAI DE LA GARDE DE LA DATE ET DU MONTANT D'UN MOUVEMENT ÉCRIT (MOUV-DATE-Q1 ; la n° 61 `mouvement_ecrit_garde_sa_date`,
+-- collée par le cabinet le 20/12/2026, en production depuis (330) : supabase/schema/20261220123000_mouvement_ecrit_garde_sa_date.sql). Le défaut, montré sur une
 -- réplique le 19/12/2026 : un mouvement affecté à une catégorie, ou écrit sur un compte de bilan, puis daté d'un autre exercice par
 -- l'API, laissait son écriture à l'ancienne date, que `valider_exercice` figeait.
 -- SUR UNE RÉPLIQUE SEULEMENT : il crée un dossier, des mouvements, des écritures et un exercice validé fictifs, et falsifie la

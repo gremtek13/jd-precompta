@@ -65,17 +65,17 @@ import type { ControleReleveBancaire, LigneBancaire } from './types'
 // < |écart|, en centimes) — un mouvement du mauvais sens, ou plus grand que deux fois l'écart, ne se retire pas d'ici, et la raison
 // se dit (`rapprocheLEcart`). Le relevé relu après chaque retrait, l'écart se rejuge sur ce qui reste.
 //
-// LA GARDE DE LA BASE À VENIR (la préparée 62, `mouvement_lie_ne_se_supprime_pas`, MOUV-SUPPR-Q1) refusera la suppression d'un
-// mouvement « lié » : rapproché, personnel, écrit au brouillon, cité par un encaissement, une ventilation, un règlement groupé ou une
-// association à l'assurance maladie. L'écran est au moins aussi strict : la ligne (`estRapprocheOuClasse`, et les filtres du retrait)
+// LA GARDE DE LA BASE (la n° 62, `mouvement_lie_ne_se_supprime_pas`, MOUV-SUPPR-Q1, en production depuis le 20/12/2026, 332)
+// refuse la suppression d'un mouvement « lié » : rapproché, personnel, écrit au brouillon, cité par un encaissement, une
+// ventilation, un règlement groupé ou une association à l'assurance maladie. L'écran est au moins aussi strict : la ligne (`estRapprocheOuClasse`, et les filtres du retrait)
 // et les sept tables qui citent un mouvement, lues en entier (`CitationsDesMouvements`, les ventilations et les règlements groupés
 // compris le 20/12/2026 : jusque-là, leur drapeau sur la ligne seul les disait).
 //
 // LES REFUS, DITS AVANT LE CLIC (vérifiés sur une réplique le 18/12/2026, la n° 55 appliquée) : la base refuse elle-même la
 // suppression d'un mouvement d'un exercice validé (`garder_mouvement_valide`, 23514), d'un mouvement qu'un encaissement de
 // facture cite (clé étrangère sans action) et toute suppression par un accès client (la RLS n'ouvre au client « Banque » que la
-// lecture : zéro ligne, sans erreur). Le reste dépend de la préparée n° 62 (`mouvement_lie_ne_se_supprime_pas`, MOUV-SUPPR-Q1,
-// préparée, pas appliquée) :
+// lecture : zéro ligne, sans erreur). Le reste dépend de la n° 62 (`mouvement_lie_ne_se_supprime_pas`, MOUV-SUPPR-Q1,
+// en production depuis le 20/12/2026, 332) :
 //   - sans elle, la base ACCEPTE de supprimer un mouvement rapproché ou classé (ses écritures du brouillon perdraient leur lien,
 //     `ON DELETE SET NULL` ; ses parts de ventilation et de règlement groupé et son association à un paiement de l'assurance
 //     maladie partiraient en cascade) ;

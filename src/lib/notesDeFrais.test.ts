@@ -331,7 +331,7 @@ describe('MANQ2-Q2 (A) : au nom de qui est le justificatif (préparée n° 41, 3
   })
 })
 
-// KM2027-Q1 — LA PRÉPARÉE N° 60 (`bareme_du_dernier_millesime_publie`, préparée le 19/12/2026, pas appliquée) : une note de
+// KM2027-Q1 — LA N° 60 (`bareme_du_dernier_millesime_publie`, préparée le 19/12/2026, collée le 20/12/2026, 331) : une note de
 // kilomètres datée après le dernier millésime du barème que la base tient prend ce dernier, et le garde (`millesime_du_bareme`).
 // Les trois corps qu'elle remplace sont ceux de production aux seuls remplacements nommés ci-dessous (scratchpad : composer.py),
 // que ce test défait ; son retour les rend à l'octet. `BAREME_DU_DERNIER_MILLESIME_PREVU` reste baissé jusqu'à son rangement.
@@ -390,10 +390,12 @@ describe('KM2027-Q1 : la note de kilomètres au dernier millésime du barème (p
   const [regle] = definitionsDans(PREPAREE_60, 'millesime_du_bareme_des_notes')
   const PRODUCTION = ['d4cbde011d0ee3057438f39ef39be72c', '84428a945ce624530052020e75270d79', '6c9be621e18b8b81efc94f9a11a46ffe']
 
-  it('le drapeau suit l’export : baissé, la migration préparée, son retour à côté', () => {
-    expect(BAREME_DU_DERNIER_MILLESIME_PREVU).toBe(migrationRangee(NOM_60))
+  // Collée par le cabinet le 20/12/2026 (331) : rangée dans l'export sous 20261220130000, son retour resté dans retour/.
+  it('la migration rangée dans l’export, son retour à côté ; le drapeau, baissé, se lève au commit qui suit', () => {
+    expect(migrationRangee(NOM_60)).toBe(true)
+    expect(RANGEE_60).toBe(`20261220130000_${NOM_60}.sql`)
+    expect(readdirSync(PREPAREES)).not.toContain(`20261219160000_${NOM_60}.sql`)
     expect(BAREME_DU_DERNIER_MILLESIME_PREVU).toBe(false)
-    expect(readdirSync(PREPAREES)).toContain(`20261219160000_${NOM_60}.sql`)
     expect(definitionsDans(PREPAREE_60, 'enregistrer_note_de_frais')).toHaveLength(2)
     expect(definitionsDans(PREPAREE_60, 'soumettre_note_de_frais')).toHaveLength(1)
     expect(definitionsDans(PREPAREE_60, 'millesime_du_bareme_des_notes')).toHaveLength(1)

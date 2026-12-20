@@ -83,6 +83,8 @@ describe('le tableau du banc des migrations préparées', () => {
     // Puis 62 (MOUV-SUPPR-Q1, `mouvement_lie_ne_se_supprime_pas`) préparée le même jour, après la 61 et avant C7 : treize et e7a.
     // Puis 63 (P3-INTEG, option A1, `piece_citee_par_une_ecriture_libre_figee`) préparée le même jour, avant C7 : quatorze et e7a.
     // Puis 64 (P4-DATE, `date_de_depot_tenue_par_la_base`) préparée le même jour, avant C7 : quinze et e7a.
+    // Puis 65 (MIXTE-Q1, `part_professionnelle_des_biens`) préparée le 20/12/2026, avant C7 : seize et e7a. Puis 61, 60 et 62
+    // collées par le cabinet le même jour (330 à 332), retirées du tableau et de la chaîne : restent les treize de la chaîne et e7a.
     expect(fichiersPrepares.length).toBeGreaterThanOrEqual(11)
     const nommes = tableau.preparees.map((p) => p.fichier).sort()
     expect(nommes).toEqual(fichiersPrepares)
@@ -151,11 +153,14 @@ describe('le tableau du banc des migrations préparées', () => {
     // rangée dans l'export (324) : plus aucune préparée ne nomme droitsAcces, et son semis quitte le tableau ; le banc garde
     // sa lecture pour la prochaine. Le 19/12/2026, la 61 (mouvement_ecrit_garde_sa_date) nomme les sept essais qui modifient un
     // mouvement du dossier `test` que la réplique ne porte pas : le jeu de départ du banc du leurre le sème, fictif, et ils se
-    // jouent en une transaction (leur table de verdicts tombe au commit).
+    // jouent en une transaction (leur table de verdicts tombe au commit). Le 20/12/2026, la 61 rangée dans l'export (330) : plus
+    // aucune préparée ne nomme ces sept essais, et leur semis quitte le tableau ; le banc garde sa lecture, et le jeu de départ
+    // reste pour la prochaine.
     const semis = tableau.semis ?? {}
     const sept = ['affectation', 'compteBilan', 'cotisationRapprochee', 'echeanceEmprunt', 'reglementGroupe', 'ventilation',
       'virementPersonnel']
-    expect(semis).toEqual(Object.fromEntries(sept.map((e) => [e, 'outils/leurre/semis/jeu_de_depart.sql'])))
+    expect(semis).toEqual({})
+    expect(existsSync(new URL('outils/leurre/semis/jeu_de_depart.sql', RACINE))).toBe(true)
     for (const e of sept) expect(tableau.en_une_transaction, e).toContain(e)
     const nommes = new Set([...tableau.communs, ...tableau.preparees.flatMap((p) => p.essais)])
     for (const [essai, fichier] of Object.entries(semis)) {

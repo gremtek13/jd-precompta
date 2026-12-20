@@ -2092,3 +2092,31 @@ base, l'état d'avant joué par les fonctions `…Selon`. Son retour reste dans 
 du cabinet (le mot qui retire retient l'outil), le drapeau rebaissé d'abord et l'application en ligne. Aucune Edge Function
 (la copie de `cotisationsAEcrire` dans `agent-comptable` garde le jugement d'hier, à deux centimes près), rien au plan de
 sauvegarde.
+
+**Collées par le cabinet, `20261220123000_mouvement_ecrit_garde_sa_date` (330, la préparée 61),
+`20261220130000_bareme_du_dernier_millesime_publie` (331, la préparée 60) et `20261220133000_mouvement_lie_ne_se_supprime_pas`
+(332, la préparée 62).** Collées le 20/12/2026 dans l'éditeur SQL, sur l'accord du cabinet (MOUV-DATE-Q1 (A), KM2027-migration (A),
+MOUVSUPPR-migration (A)), chacune sous la ligne d'historique donnée avec elle : les fichiers, préparés sous `20261219170000`,
+`20261219160000` et `20261219180000`, se renomment à ces versions, texte inchangé à l'octet. Le texte collé est le fichier sans son
+dernier saut de ligne, en fins de ligne `\r\n` : ramené à `\n`, son empreinte (`md5(replace(statements[1], chr(13), ''))`) est celle
+du fichier sans son dernier saut de ligne — `8ae552bfdab3f5cb5b26c9ca555220a5` (14 007 octets), `2ea9f5fe23e71d30b8a21d857cfe2654`
+(40 711) et `1ff1f2e9ba3f6422148ea20dc8e99ca5` (14 820) —, et le contrôle de dérive, qui pose lui-même le saut de ligne final, les
+compte égaux. 330 : `garder_date_et_montant_d_un_mouvement_ecrit()` (corps `2c2b77f3…`, exécution retirée à `public`, `anon`,
+`authenticated` et `service_role`) et le déclencheur BEFORE UPDATE `lignes_bancaires_une_fois_ecrites_gardent_date_et_montant` : un
+mouvement rapproché, classé ou cité ne change plus de date ni de montant. 331 : `millesime_du_bareme_des_notes(integer)` (corps
+`ca7f13d3…`, à `authenticated`), la colonne `notes_de_frais.millesime_du_bareme` et sa contrainte `notes_de_frais_millesime_du_bareme`,
+et les deux formes d'`enregistrer_note_de_frais` et `soumettre_note_de_frais` remplacées : une note de kilomètres datée après le dernier
+millésime du barème que la base tient prend ce dernier et le garde (aucune note en base, aucune colonne remplie). 332 :
+`garder_suppression_d_un_mouvement_lie()` (corps `374c3cf8…`, exécution retirée aux quatre rôles) et le déclencheur BEFORE DELETE
+`lignes_bancaires_liees_ne_se_suppriment_pas`, le jugement de la 61 à la lettre : un mouvement lié ne se supprime qu'avec son dossier.
+Ni table, ni policy, aucun droit ouvert hors de la fonction de la 60, aucune donnée. Relevés en production le 20/12/2026, en lecture
+seule, et égaux au dépôt : la dérive, 332 fichiers et 332 migrations, `726ada6469faef79344f4ff34bb08573` ; le socle, 87 instructions,
+`df62e2e9c650f1f3bc533c54db492255`, inchangé (les deux déclencheurs de `lignes_bancaires`, table du socle, sont aux fichiers de leurs
+migrations) ; l'inventaire, 4 296 objets, `9cbebfb0017699f955705321700af27e` (4 289 à 329 : trois fonctions, deux déclencheurs, une
+colonne, une contrainte). Les essais de leurs jeux (le tableau des préparées d'hier) restent à rejouer, en production pour ceux qui ne
+font qu'annuler, sur une copie portée à 332 pour les autres ; `rls.sql` ne se rejoue pas : aucune policy ne change. Les trois sortent
+du tableau des préparées et de l'ordre de la chaîne (restent les treize de la chaîne et e7a), et le semis des sept essais qui modifient
+un mouvement de `test` avec la 61. Leurs retours restent dans `supabase/preparees/retour/`, à coller sur l'accord du cabinet (le mot
+qui retire retient l'outil) ; celui de la 60, `BAREME_DU_DERNIER_MILLESIME_PREVU` rebaissé d'abord et l'application en ligne. Aucune
+Edge Function à redéployer pour elles ; rien au plan de sauvegarde (la colonne de la 60 est sur `notes_de_frais`, déjà au plan, que
+la sauvegarde recopie par `select('*')`).

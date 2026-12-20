@@ -56,15 +56,35 @@ const DIX_HUIT = [
   'supprimer_echeance_cotisation', 'ventiler_mouvement_bancaire',
 ]
 
+// LES EXCEPTIONS, chacune avec sa raison et son nombre d'instructions. Les gardes des n° 61 et 62 (MOUV-DATE-Q1, MOUV-SUPPR-Q1,
+// en production depuis le 20/12/2026, 330 et 332) ne touchent aucune ligne : elles REFUSENT de changer la date ou le montant d'un
+// mouvement, ou de le supprimer, dès qu'une ligne du brouillon le cite — une ligne propre, d'une pièce OU d'une vente facturée
+// (l'en-tête de la 61 le dit) : écarter les lignes d'une vente facturée ouvrirait le changement d'un mouvement qu'elles citent.
+const JUGENT_TOUTE_LIGNE_SANS_RIEN_TOUCHER: Readonly<Record<string, number>> = {
+  garder_date_et_montant_d_un_mouvement_ecrit: 1,
+  garder_suppression_d_un_mouvement_lie: 1,
+}
+
 describe('les fonctions de la base ne touchent que les lignes propres d’un mouvement', () => {
   const definitions = dernieresDefinitions()
   const visees = [...definitions].flatMap(([nom, corps]) =>
     instructionsSurLesLignesDUnMouvement(corps).map((instruction) => ({ nom, instruction })))
 
   it('chaque instruction qui désigne les lignes d’un mouvement écarte celles d’une vente facturée', () => {
-    const fautes = visees.filter((v) => !ecarteLaVenteFacturee(v.instruction))
+    const fautes = visees.filter((v) => !ecarteLaVenteFacturee(v.instruction) && !(v.nom in JUGENT_TOUTE_LIGNE_SANS_RIEN_TOUCHER))
       .map((v) => `${v.nom} : ${v.instruction.replace(/\s+/g, ' ').trim().slice(0, 120)}`)
     expect(fautes).toEqual([])
+  })
+
+  it('les exceptions, au nombre près : des gardes qui jugent, sans supprimer, écrire ni recopier', () => {
+    for (const [nom, nombre] of Object.entries(JUGENT_TOUTE_LIGNE_SANS_RIEN_TOUCHER)) {
+      const siennes = visees.filter((v) => v.nom === nom)
+      expect(siennes, nom).toHaveLength(nombre)
+      for (const v of siennes) {
+        expect(v.instruction, nom).not.toMatch(/\b(?:delete|insert|update)\b/i)
+        expect(v.instruction, nom).toMatch(/\bexists\s*\(\s*select\s+1\s+from\s+public\.ecritures_brouillon\b/i)
+      }
+    }
   })
 
   it('le plancher : les dix-huit du relevé, et les deux de la vente facturée, quarante-six instructions', () => {
