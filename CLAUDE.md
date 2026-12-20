@@ -1721,6 +1721,11 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   pas de 2035, dite), qui ne passent aux moteurs que les lignes et les sorties, le registre étant le leur (VEHREG) ; une pièce de
   location qui porte une part se dit en attention (`loyers-de-vehicules-avec-une-part`) → « VEH1 », « VEH2 », « VEH2035 », « VEHCLO »,
   « VEHLOC-Q1 », « DEDMED ET VEHLOC », « VEHLOC2-Q1 (B), VEHREG ET LA LEVÉE DU VÉHICULE AUX FRAIS RÉELS ».
+- **La part professionnelle d'un bien du registre à usage mixte** (MIXTE-Q1 (A), conception 71, 20/12/2026) : une ligne par bien et par
+  année, une fraction exacte ; la part personnelle de la dotation en CC, CH entière, rien d'écrit ; la sortie reprend la part de chaque
+  année (`lib/partProfessionnelleDesBiens.ts`, la 2035 à dix-neuf paramètres, `PART_PROFESSIONNELLE_DES_BIENS_PREVUE` baissé, les
+  absences comptées par `partProfessionnelleDesBiensAppelants.test.ts`) ; la préparée 65, à appliquer avec MIXTE3 (l'écran, la lecture,
+  le préalable, la carte de CC ; MIXTE-migration) ; MIXTE2-Q1 à Q5 ouvertes.
 - **Barème kilométrique** saisi par millésime, à TROIS endroits → « Le barème kilométrique est saisi ». **Cotisations
   Urssaf** testées contre le moteur de l'Urssaf → « L'ESTIMATION DES COTISATIONS URSSAF ». **Dotations** : le cumul
   s'arrondit, pas l'annuité ; le compte d'amortissement est 28 + le compte du bien sans son 2 ni ses zéros de fin, à six
