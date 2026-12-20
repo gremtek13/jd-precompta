@@ -612,11 +612,16 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   jour de Paris ; `receive-email` nomme le dossier, `extract-piece` refuse en 400 une lecture sous la clé secrète qui ne le nomme pas) ;
   `ENVOIS_RESERVES_EN_BASE` et `PAGES_LUES_A_LA_RECEPTION_EN_BASE` levés avec leurs jumelles, les compteurs hors de la sauvegarde d'un
   dossier ; au déploiement, TOUJOURS `receive-email` avant `extract-piece` (l'inverse stocke la photo d'un bordereau) → « LA 51 ET LA 53 EN PRODUCTION (321, 322) ».
+  Préparée le 20/12/2026, la n° 67 `pages_rendues_au_refus_d_emblee` (PAGES-Q3 (B), contre la recommandation) : une lecture que Textract refuse à
+  l'appel qui l'ouvre (BadDocument, UnsupportedDocument, DocumentTooLarge) rend sa réservation, sous 10 000 pages rendues par dossier et par jour de
+  Paris, tout le reste gardant son pire ; `PAGES_RENDUES_AU_REFUS_D_EMBLEE_EN_BASE` baissée avec sa jumelle (PAGESQ3-Q1 ouverte) → « PRAT-OFX-Q1, MAIL-REPONSE-Q2, PAGES-Q3 ET SORTIE151-Q1 ».
 - **L'adresse de réponse des e-mails d'un dossier** (MAIL-EXPED, la n° 52 `adresse_de_reponse`, en production depuis le 14/12/2026, 323, par
   l'outil) : un dixième champ des paramètres de facturation, que le cabinet et le client « Ventes » saisissent ; `send-email` la lit
   (`adresse_de_reponse_du_dossier`, au service seul) pour une facture, un devis et la relance d'une facture, 503 si la lecture échoue, la
   relance de pièces gardant l'adresse du compte qui l'envoie ; `ADRESSE_DE_REPONSE_PREVUE` et `ADRESSE_DE_REPONSE_EN_BASE` levés
-  → « LA 52 EN PRODUCTION (323) ».
+  → « LA 52 EN PRODUCTION (323) ». Préparée le 20/12/2026, la n° 66 `adresse_de_reponse_confirmee` (MAIL-REPONSE-Q2 (C)) : l'adresse posée par
+  un client n'est que proposée, et ne vaut que pour les envois du compte qui l'a posée, jusqu'à `confirmer_adresse_de_reponse` par le cabinet ;
+  `ADRESSE_DE_REPONSE_CONFIRMEE_PREVUE` et `ADRESSE_DE_REPONSE_CONFIRMEE_EN_BASE` baissés (MAIL-REPONSE-Q3 ouverte) → « PRAT-OFX-Q1, MAIL-REPONSE-Q2, PAGES-Q3 ET SORTIE151-Q1 ».
 - **En production le 15/12/2026 (324, collée)** : la n° 48 `acces_client_retires_a_l_entree_dans_l_equipe` (ACCEQ-Q1 (A), renverse 23Q2Q2-Q1 :
   l'entrée d'un compte dans une équipe retire ses accès client, dit dans la confirmation), `ACCES_RETIRES_A_L_ENTREE_PREVU` et
   `ACCES_RETIRES_A_L_ENTREE_EN_BASE` levés → « LA 48 EN PRODUCTION (324) ».
@@ -1417,7 +1422,8 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   « DELETE-CABINET RETIRE LE LOGO DU CABINET ».
 - **Les bornes des seaux** (`lib/bornesStockage.ts`) : tout dépôt passe par un `preparer…` : le type décidé par
   l'application (jamais `file.type`) et la taille jugés AVANT l'envoi, un Blob RÉÉTIQUETÉ ; pièces PDF, JPEG, PNG, CSV,
-  20 Mio ; packs ZIP, XLSX, 50 Mio ; logos PNG, JPEG, WebP, 500 Kio, jamais de SVG ; `ventes` 20 Mio, PNG, JPEG,
+  20 Mio (au dépôt du praticien, un relevé OFX ou QIF aussi, reconnu à son extension et à son contenu, en texte brut, rangé en relevé bancaire
+  sans lecture : `preparerDepotDuPraticien`, PRAT-OFX-Q1 (A) ; l'import du cabinet et `receive-email` inchangés, PRATOFX-Q2 → « PRAT-OFX-Q1, MAIL-REPONSE-Q2, PAGES-Q3 ET SORTIE151-Q1 ») ; packs ZIP, XLSX, 50 Mio ; logos PNG, JPEG, WebP, 500 Kio, jamais de SVG ; `ventes` 20 Mio, PNG, JPEG,
   PDF, texte brut et CSV depuis le 11/11/2026 (A8d2a), un logo de facture restant PNG ou JPEG, 500 Kio ; une photo HEIC, même nommée « .jpg », se refuse sur ses octets, convertie en JPEG dans le navigateur avant le dépôt, `CONVERSION_HEIC_PREVUE` levé le 19/12/2026 (HEIC-Q2, `lib/conversionHeic.ts` ; HEIC-Q1, libheif-js 1.23.5 épinglé, ses mentions sous `public/licences/`, `licencesDesComposants.test.ts` ; libheif sous 50 Mio et l'aire lue, la voie native ramenée à 4 096 px et 16 777 216 px, un refus de dimensions dit `CONVERSION_TROP_GRANDE` ; la page « Licences des composants » du menu du compte, `pages/LicencesDesComposants.tsx` (HEIC-Q4), et les archives que le cabinet garde, `docs/licences-des-composants.md` (LICENCE-Q1 (A))) → « DIXIÈME VAGUE », « ONZIÈME VAGUE » ; les mêmes en base (`bornesStockage.test.ts`, `depotsDansLesSeaux.test.ts`) → « LES BORNES DES SEAUX DU STOCKAGE ».
 - **Le type d'une pièce rapprochée ou payée par la caisse ne change pas** : règle d'écran (`lib/typeDUnePieceReglee.ts`, PIECE-TYPE-Q1 (A)) ; la garde
   en base, en production depuis le 17/12/2026 (325, par l'outil, `type_d_une_piece_reglee`, PIECETYPE-migration (A) : 23514 pour tout auteur, sous
@@ -1626,6 +1632,9 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   (`exonerations-non-retenues`, SORTIE2-Q1 (B), SORTIE2Q1-Q2 (A)) ; `sorties-a-reprendre` retient la validation ; 657, 757 et 462 de l'ANC 2022-06,
   le complément de dotation dans l'écriture de la sortie (`lib/ecrituresDeLaSortie.ts`), rôles aux rangs 700 à 720 ; en trésorerie, le prix encaissé au relevé, au compte des produits des cessions sans poste, est un classement à lui, ni recette ni exclusion, accepté en entier jusqu'au total des prix des cessions de l'exercice, retenu en entier au-delà (`lib/prixDeCessionEncaisse.ts`, CONC-SORTIE-Q1 (A), 13/12/2026 ; Q2 à Q4 ouvertes) → « LA SORTIE D'UNE IMMOBILISATION »,
   « LES ÉCRITURES DE LA SORTIE D'UNE IMMOBILISATION », « SORTIE2Q1-Q2, OEC9Q2-Q1 ET COTIS6Q1-Q1 », « 10/12/2026 — TROIS MIGRATIONS EN PRODUCTION (312 À 314) », « CONC-SORTIE-Q1 (A) ».
+  Pour un dossier repris, les recettes (case AD) des deux années d'avant la première année tenue se saisissent pour ce seul calcul (SORTIE151-Q1 (A),
+  la n° 68 `recettes_d_avant_la_reprise`, préparée : au cabinet seul, une 2035 validée l'emportant, gelées avec les exercices qui les lisent ;
+  `RECETTES_D_AVANT_LA_REPRISE_PREVUES` baissé : la section de l'onglet Immobilisations, la lecture, le plan de sauvegarde) → « PRAT-OFX-Q1, MAIL-REPONSE-Q2, PAGES-Q3 ET SORTIE151-Q1 ».
 - **Un bien acquis avant l'ouverture s'inscrit sans pièce** (« Ajouter un bien repris », `bienReprisSansPiece`, IMMO-Q2,
   confirmée le 04/11/2026) : aucune acquisition écrite, ses dotations si, et `immobilisationSansJustificatif` prend
   l'ouverture ; les candidates ne sont que des achats, hors des postes qui ne rangent jamais un bien
