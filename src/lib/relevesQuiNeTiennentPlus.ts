@@ -22,7 +22,7 @@
 // (la validation d'un exercice validé se refuse déjà, et rien ne se rouvre). Règle d'ÉCRAN : la base ne relit pas les contrôles.
 //
 // DERRIÈRE `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU`, BAISSÉ : aujourd'hui, aucun écran ne retire un mouvement importé
-// (lib/importReleve.ts, `phraseDesRecouvrements` ; le retrait de REL-BQ1-Q10 attend derrière `REMEDE_DU_RELEVE_PREVU`, baissé), et
+// (lib/importReleve.ts, `phraseDesRecouvrements` ; le retrait de REL-BQ1-Q10 derrière `REMEDE_DU_RELEVE_PREVU`, levé le 20/12/2026), et
 // ignorer un mouvement ne le retire pas du relevé (la relecture compte tout mouvement de la période, quel que soit son statut). Le
 // cas le plus courant — la même opération entrée deux fois par deux fichiers, un OFX après un CSV — laisserait l'exercice
 // invalidable sans AUCUN geste à l'écran. Seul un mouvement qui MANQUE se répare aujourd'hui (le fichier réimporté sous son nom).
@@ -146,7 +146,7 @@ export function detailDuPrealable(releves: readonly ReleveQuiNeTientPlus<Control
   const retrait = REMEDE_DU_RELEVE_PREVU
     ? ' Un mouvement en trop — le plus souvent la même opération entrée deux fois par deux fichiers, un OFX après un CSV — se montre '
       + 'dans Banque, sous la carte « Un relevé ne tient plus depuis son import », et « Retirer ce mouvement » retire celui qu’une preuve '
-      + 'désigne. Ignorer un doublon le sort du compte de banque, pas du relevé : le relevé n’en tiendrait pas davantage.'
+      + 'désigne et dont le retrait rapproche l’écart de zéro. Ignorer un doublon le sort du compte de banque, pas du relevé : le relevé n’en tiendrait pas davantage.'
     : ' Un mouvement en trop — le plus souvent la même opération entrée deux fois par deux fichiers, un OFX après un CSV — ne se retire '
       + 'aujourd’hui d’aucun écran. Ignorer un doublon le sort du compte de banque, pas du relevé : le relevé n’en tiendrait pas davantage.'
   const reimport = ' Un mouvement qui manque revient en réimportant le fichier du relevé sous le même nom : seul ce qui manque s’importe, et le '
