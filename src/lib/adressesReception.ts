@@ -1,5 +1,5 @@
-import { remplirModele } from './encaissementsFactures'
-import { sirenDuDossier } from './factureElectronique'
+import { remplirModele } from './remplirModele'
+import { sirenDuDossier } from './sirenDuDossier'
 import { dateAParis, formatDate } from './format'
 import type { AdresseReception, FormeAdresseReception, VerificationAdresseReception } from './types'
 import { estUnJourCivil } from './jourCivil'

@@ -37,8 +37,9 @@ vi.mock('../lib/etatFactureElectroniqueLecture', () => ({
   },
 }))
 
-vi.mock('../lib/fec', () => ({
-  telechargerTexte: (nom: string, contenu: string) => { faux.exports.push({ nom, contenu }) },
+vi.mock('../lib/telechargement', async (original) => ({
+  ...await original<typeof import('../lib/telechargement')>(),
+  telechargerLeTexte: (nom: string, contenu: string) => { faux.exports.push({ nom, contenu }) },
 }))
 
 const PRET: LectureRevenue = { etat: 'lue', lu: etatFictif() }

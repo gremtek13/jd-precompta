@@ -703,9 +703,9 @@ export type LectureDesMissions =
   | { etat: 'refusee'; dossierClientId: string; motif: string }
   | { etat: 'illisible'; dossierClientId: string; motif: string }
 
-/** Les colonnes qu'on lit d'une lettre depuis le dossier d'un client : ni honoraires, ni textes, ni identités. */
-export const COLONNES_SANS_MONTANT =
-  'id, remplace_id, dossier_client_id, missions, date_effet, fin_initiale, reconduction_tacite, proposee_le, acceptee_le, refusee_le, retiree_le, fin_au'
+// Les colonnes qu'on lit d'une lettre depuis le dossier d'un client vivent dans une feuille (lib/colonnesSansMontant.ts), que le
+// tableau de bord du cabinet lit sans tirer cet écran (tableauDeBordSansModuleLourd.test.ts) ; réexportées ici sous le même nom.
+export { COLONNES_SANS_MONTANT } from './colonnesSansMontant'
 
 export interface MissionEnVigueur { lettreId: string; missions: Mission[]; dateEffet: string; finInitiale: string | null; reconduction: boolean }
 

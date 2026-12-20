@@ -6,10 +6,11 @@ import { gesteDuCabinetCoupe } from './coupureDuReseau'
 import { LETTRES_DE_MISSION_PREVUES } from './lettresDeMission'
 import { DEPART_DU_CLIENT_PREVU } from './departDuClient'
 import { lireLesMissionsParLaFonction, missionsDuClientPrevues } from './missionsDuClient'
-import {
-  COLONNES_SANS_MONTANT, type ClientDuCabinet, type DocumentDuCabinet, type LectureDesPapiersSignes, type LettreComplete,
-  type LectureDesMissions, type LettreSansMontant, type ModeleLu, type Reponse,
+import type {
+  ClientDuCabinet, DocumentDuCabinet, LectureDesPapiersSignes, LettreComplete, LectureDesMissions, LettreSansMontant, ModeleLu,
+  Reponse,
 } from './lettresDeMissionVue'
+import { COLONNES_SANS_MONTANT } from './colonnesSansMontant'
 
 // LES LETTRES DE MISSION, LUES ET ÉCRITES POUR L'ÉCRAN (ligne 47, LM5). Rien ne se lit tant que `LETTRES_DE_MISSION_PREVUES`
 // est baissé : les tables n'existent pas en production. Chaque lecture se fait EN ENTIER (`lireTout`) ou se dit illisible,

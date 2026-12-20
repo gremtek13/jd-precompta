@@ -1,9 +1,9 @@
-import { remplirModele } from './encaissementsFactures'
+import { remplirModele } from './remplirModele'
 import { dernierJourDuMois, formatDate, jourDe, moisDe } from './format'
 import {
   frequenceDesPaiements, frequenceDesTransactions, libelleFrequence, type FrequenceEreporting,
 } from './periodesEreporting'
-import { ficheCourante, TYPES_DE_PIECE_DECRITS } from './piecesHorsDeFrance'
+import { ficheCourante, TYPES_DE_PIECE_DECRITS } from './ficheHorsDeFranceCourante'
 import type {
   ArticleExoneration, Dossier, FrequencePaiementsEreporting, FrequenceTransactionsEreporting, PeriodiciteTva, Piece,
   PieceEcarteeEreporting, PieceHorsDeFrance, RegimeEreporting, StatutTva,

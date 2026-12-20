@@ -2,7 +2,7 @@ import { useId } from 'react'
 import { Link } from 'react-router-dom'
 import { LIBELLE_ALLER_AUX_FACTURES } from '../lib/changementDeRib'
 import { MENTION_DOSSIER_ARCHIVE, ceQueDitLaListe, type LectureDesDossiersAuRib } from '../lib/dossiersAuRibAConfirmer'
-import { CONSEIL_VERIFICATION_RIB } from '../lib/parametresFacturationVue'
+import { CONSEIL_VERIFICATION_RIB } from '../lib/conseilVerificationRib'
 import { TITRE_MON_CABINET } from '../lib/dossierDuCabinet'
 import { typo } from '../lib/typographie'
 

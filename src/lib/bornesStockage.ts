@@ -34,6 +34,7 @@
 import { REFUS_D_UN_BORDEREAU, REFUS_DES_BORDEREAUX_PREVU } from './refusDesBordereaux'
 import { bordereauDansLeFichier } from './refusDesBordereauxLecture'
 import { accorderLeGroupe } from './pluriel'
+import { ORIGINAUX_DES_IMPORTS_PREVUS } from './originauxDesImportsDrapeau'
 
 export type Seau = 'pieces' | 'packs' | 'cabinet-logos' | 'ventes'
 
@@ -109,8 +110,9 @@ export function typeDUnePiece(nom: string, debut: Uint8Array): string | null {
 // 512 000 octets. `ORIGINAUX_DES_IMPORTS_PREVUS` dit si elle est en base : levé le 11/11/2026 ; son état d'avant (le seau aux bornes du
 // logo) reste éprouvé par `bornesDuSeauDesVentes(false)` et, dans les écrans, par un accesseur.
 
-/** La migration `originaux_des_imports` est-elle en base ? Oui depuis le 11/11/2026 (A8d2a, version 20261111131855). */
-export const ORIGINAUX_DES_IMPORTS_PREVUS: boolean = true
+// Le drapeau vit dans une feuille (lib/originauxDesImportsDrapeau.ts), que la copie des fichiers du tableau de bord lit sans tirer
+// les bornes des seaux ni le refus des bordereaux (tableauDeBordSansModuleLourd.test.ts) ; réexporté ici sous le même nom.
+export { ORIGINAUX_DES_IMPORTS_PREVUS } from './originauxDesImportsDrapeau'
 
 /** Ce que `preparerLogoDeFacture` peut envoyer : PNG ou JPEG. */
 export const TYPES_DES_LOGOS_DE_FACTURE = ['image/png', 'image/jpeg'] as const

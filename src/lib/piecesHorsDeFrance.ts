@@ -1,6 +1,7 @@
 import { centimesExacts, euroCommeLaBase, remplirModele, tauxCommeLaBase } from './encaissementsFactures'
 import { dernierJourDuMois, formatDate, jourDe, moisDe } from './format'
-import type { CodeTvaHorsDeFrance, NatureAchatHorsDeFrance, Piece, PieceHorsDeFrance, TypePiece } from './types'
+import type { CodeTvaHorsDeFrance, NatureAchatHorsDeFrance, Piece, PieceHorsDeFrance } from './types'
+import { TYPES_DE_PIECE_DECRITS, ficheCourante } from './ficheHorsDeFranceCourante'
 
 // LA FICHE « FOURNISSEUR ÉTABLI HORS DE FRANCE » D'UNE PIÈCE D'ACHAT (ligne 28.5, étape e : e-reporting, deuxième temps
 // e2 ; conception du 09/10/2026, HISTORIQUE.md, « L'E-REPORTING : LA CONCEPTION », §3).
@@ -79,9 +80,10 @@ export const NUMERO_TVA_UNION = /^[A-Z]{2}[0-9A-Z+*]{2,16}$/
 /** Les clés qu'une ligne de la ventilation peut porter : une autre la rend illisible. */
 export const CLES_DE_LIGNE_VENTILATION: readonly string[] = ['code', 'taux', 'base', 'tva', 'motif_code', 'motif_texte']
 
-/** Les pièces qui reçoivent une fiche : un achat, une note de frais. Une vente à l'étranger demande ses lignes et ses
- * mentions, qui viendront avec elle. */
-export const TYPES_DE_PIECE_DECRITS: readonly TypePiece[] = ['achat', 'note_frais']
+// Les pièces qui reçoivent une fiche, et la fiche courante d'une pièce, vivent dans une feuille (lib/ficheHorsDeFranceCourante.ts),
+// que l'e-reporting du tableau de bord lit sans tirer les encaissements (tableauDeBordSansModuleLourd.test.ts) ; réexportées ici
+// sous le même nom.
+export { TYPES_DE_PIECE_DECRITS, ficheCourante } from './ficheHorsDeFranceCourante'
 
 // ── Les refus ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -162,15 +164,6 @@ function refus(cle: CleRefusFiche, ...valeurs: string[]): RefusFiche {
 
 // ── La fiche courante, le montant de la pièce ──────────────────────────────────────────────────────────────────────
 
-/** La fiche COURANTE d'une pièce : celle qu'aucune autre ne remplace — la chaîne est linéaire (une seule première, une
- * seule suite par fiche). Retirée, elle reste la courante : c'est elle qu'une fiche nouvelle remplace. */
-export function ficheCourante(
-  fiches: readonly Pick<PieceHorsDeFrance, 'id' | 'piece_id' | 'remplace_id'>[],
-  pieceId: string,
-): string | null {
-  const remplacees = new Set(fiches.map((f) => f.remplace_id).filter((id): id is string => id != null))
-  return fiches.find((f) => f.piece_id === pieceId && !remplacees.has(f.id))?.id ?? null
-}
 
 /** Le préfixe du numéro de TVA d'un État membre : son code de pays, EL pour la Grèce. */
 export function prefixeTva(pays: string): string {

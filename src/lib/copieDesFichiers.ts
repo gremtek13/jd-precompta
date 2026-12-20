@@ -1,7 +1,7 @@
 import type { DocumentDivers, Piece } from './types'
 import { accorder, accorderLeGroupe } from './pluriel'
 import { dateAParis } from './format'
-import { referenceDUnePiece } from './fec'
+import { referenceDUnePiece } from './referenceDUnePiece'
 import { cheminDuDossier } from './cheminDuDossier'
 
 // LA COPIE DES FICHIERS DES DOSSIERS SUR UN SUPPORT DU CABINET (lignes 20.65 et 44, INAL6 ; INAL-Q3 : « d'abord un support

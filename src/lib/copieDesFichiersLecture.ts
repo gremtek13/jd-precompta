@@ -1,5 +1,5 @@
 import { DOCUMENTS_ET_DEMANDES_PREVUS } from './documentsEtDemandes'
-import { ORIGINAUX_DES_IMPORTS_PREVUS } from './bornesStockage'
+import { ORIGINAUX_DES_IMPORTS_PREVUS } from './originauxDesImportsDrapeau'
 import {
   cheminDuDossier, compterLesLignes, confronterLeManifeste, inventaireDuDossier, manifesteDeLaCopie, MANIFESTE_AU_PLUS,
   MOTIF_HORS_DU_DOSSIER, NOM_DU_MANIFESTE, relireUnFichier, sha256Hex,

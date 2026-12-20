@@ -215,13 +215,9 @@ function sirenDe(idLegal: Element | null, tva: string | null): string | null {
   return m ? m[1] : null
 }
 
-/** Le SIREN d'un dossier, tiré de son SIRET (ou d'un SIREN saisi seul) ; nul quand on ne peut pas le savoir. */
-export function sirenDuDossier(siret: string | null | undefined): string | null {
-  const v = (siret ?? '').replace(/\s/g, '')
-  if (/^\d{14}$/.test(v)) return v.slice(0, 9)
-  if (/^\d{9}$/.test(v)) return v
-  return null
-}
+// Le SIREN d'un dossier vit dans une feuille (lib/sirenDuDossier.ts), que l'adresse de réception lit sans tirer la lecture de la
+// facture électronique (tableauDeBordSansModuleLourd.test.ts) ; réexporté ici sous le même nom.
+export { sirenDuDossier } from './sirenDuDossier'
 
 // Le total de TVA dans la devise de la facture : quand la facture est en devise, elle peut porter AUSSI celui de la
 // devise de comptabilisation (BT-111), sous le même nom — c'est l'attribut de devise qui les distingue. Un total seul et
