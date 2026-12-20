@@ -64,7 +64,8 @@ import {
 import { ceQueRetientLeReleve, phraseDuReleveQuiNeTientPlus, RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU, relevesQuiNeTiennentPlus } from '../../lib/relevesQuiNeTiennentPlus'
 import { QuestionDeLaConvention } from './QuestionDeLaConvention'
 import {
-  CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU, controleDeLOfx, ouvertureDeLOfx, phraseDeLOuverture, phraseDuSoldeSaisi, refusDeLOuverture,
+  CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU, controleDeLOfx, ouvertureDeLOfx, phraseDeLOuverture, phraseDesOperationsDeLaJonction, phraseDuSoldeSaisi,
+  refusDeLOuverture, sansLesOperationsDeLaJonction,
   type OfxAControler, type ReponseDeLOuverture,
 } from '../../lib/controleDeLOfxParLEnchainement'
 import { QuestionDeLOuvertureDeLOfx } from './QuestionDeLOuvertureDeLOfx'
@@ -3671,11 +3672,44 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       return apres
     })
   }
+  // Le compte du relevé (MCB2) : à choisir dès deux comptes, un fichier au nom d'un relevé d'un autre compte, un OFX dont
+  // l'identifiant contredit le compte choisi — dits avant le clic, le bouton grisé, pour le CSV comme pour le PDF.
+  const finDuFichier = ofxQif?.finDIdentifiant ?? null
+  const refusCompte = refusDuCompte(compteImport)
+    ?? refusDuNomDuFichier(sourceFileName, compteImport, lignesExistantes, controlesReleves ?? [], lectureDesComptes)
+    ?? (source === 'csv' ? refusDeLIdentifiant(finDuFichier, compteImport, lectureDesComptes) : null)
+  // Le compte du relevé d'abord (relecture adverse du 18/12/2026) : tant qu'il n'est pas connu — deux comptes et aucun choisi, ou
+  // les comptes pas encore lus —, `controlesDuCompte` est vide, et l'écran jugeait l'enchaînement contre aucun relevé : il disait
+  // « aucun relevé contrôlé de ce compte ne se termine la veille » d'un compte qu'il ne connaissait pas, puis demandait ce que
+  // l'enchaînement donnerait peut-être (le solde d'ouverture d'un OFX, la convention du solde d'un CSV ou d'un PDF). Rien ne se juge
+  // ni ne se demande alors ; l'import est retenu par `refusCompte`, qui le dit. La clé d'une question porte le compte : une réponse
+  // donnée sous un compte ne vaut pas sous un autre.
+  const compteConnu = refusCompte === null
+  const compteDeLaQuestion = compteConnu ? (compteEcrit ?? '') : null
+  // OFX-COUV-Q1 (A), tranchée le 20/12/2026 (lib/controleDeLOfxParLEnchainement.ts) : un OFX ne donne que son solde de clôture ; son
+  // solde d'ouverture se tire du relevé précédent du compte (`controlesDuCompte`, lus en entier), sinon se demande avant le clic, et
+  // le contrôle qu'il donne est celui que l'import garde. Sur les opérations du fichier, la même interprétation que l'aperçu.
+  // Drapeau baissé, tout est nul : l'import d'un OFX d'hier, à l'octet (aucun contrôle, aucune question). Jugé AVANT le partage du
+  // fichier : enchaîné « veille au soir », les opérations du jour de jonction ne s'importent pas (OFXV-Q1 (A)), et le partage, la
+  // part qui entre et l'import ne voient que `operationsDuFichier`.
+  const ofxAControler = useMemo<OfxAControler | null>(() => (CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU && ofxQif && ofxQif.format !== 'qif'
+    && interpretation ? {
+      debut: ofxQif.periodeDeLaListe?.debut ?? null,
+      fin: ofxQif.periodeDeLaListe?.fin ?? null,
+      serveur: ofxQif.periodeDeLaListe?.serveur ?? null,
+      solde: ofxQif.soldeAnnonce?.nature === 'comptable' ? { date: ofxQif.soldeAnnonce.date, montant: ofxQif.soldeAnnonce.montant } : null,
+      operations: interpretation.operations,
+    } : null), [ofxQif, interpretation])
+  // Le compte du relevé d'abord (`compteConnu`, plus haut).
+  const ouvertureOfx = useMemo(() => (ofxAControler && compteConnu ? ouvertureDeLOfx(ofxAControler, controlesDuCompte, sourceFileName) : null),
+    [ofxAControler, compteConnu, controlesDuCompte, sourceFileName])
+  const operationsDuFichier = useMemo(() => (interpretation ? sansLesOperationsDeLaJonction(interpretation.operations, ouvertureOfx) : null),
+    [interpretation, ouvertureOfx])
   // Avant l'import : ce qui s'importerait vraiment (le relevé en base retiré, par multiplicité), et les relevés déjà
   // importés dont la période le recouvre.
-  const partageCsv = useMemo(() => (interpretation
-    ? partageDuFichier(interpretation.operations, interpretation.operations, lignesDuCompte, couvertesDuCompte, jumeauxChanges) : null),
-  [interpretation, lignesDuCompte, couvertesDuCompte, jumeauxChanges])
+  const partageCsv = useMemo(() => (operationsDuFichier
+    ? partageDuFichier(operationsDuFichier, operationsDuFichier, lignesDuCompte, couvertesDuCompte, jumeauxChanges) : null),
+  [operationsDuFichier, lignesDuCompte, couvertesDuCompte, jumeauxChanges])
   const recouvrementsCsv = useMemo(() => {
     if (!partageCsv) return []
     return recouvrements(partageCsv.nouvelles.map((o) => o.date), lignesDuCompte)
@@ -3691,20 +3725,6 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   }, [interpretation, partageCsv, lignesDuCompte, controlesDuCompte, sourceFileName])
   const partCsv = useMemo(() => (partageCsv ? partDuPartage(partageCsv, frontiere) : null), [partageCsv, frontiere])
   const refusPartCsv = partCsv ? refusDeLaPart(partCsv, frontiere, 'Aucune ligne exploitable — vérifiez le réglage des colonnes.') : null
-  // Le compte du relevé (MCB2) : à choisir dès deux comptes, un fichier au nom d'un relevé d'un autre compte, un OFX dont
-  // l'identifiant contredit le compte choisi — dits avant le clic, le bouton grisé, pour le CSV comme pour le PDF.
-  const finDuFichier = ofxQif?.finDIdentifiant ?? null
-  const refusCompte = refusDuCompte(compteImport)
-    ?? refusDuNomDuFichier(sourceFileName, compteImport, lignesExistantes, controlesReleves ?? [], lectureDesComptes)
-    ?? (source === 'csv' ? refusDeLIdentifiant(finDuFichier, compteImport, lectureDesComptes) : null)
-  // Le compte du relevé d'abord (relecture adverse du 18/12/2026) : tant qu'il n'est pas connu — deux comptes et aucun choisi, ou
-  // les comptes pas encore lus —, `controlesDuCompte` est vide, et l'écran jugeait l'enchaînement contre aucun relevé : il disait
-  // « aucun relevé contrôlé de ce compte ne se termine la veille » d'un compte qu'il ne connaissait pas, puis demandait ce que
-  // l'enchaînement donnerait peut-être (le solde d'ouverture d'un OFX, la convention du solde d'un CSV ou d'un PDF). Rien ne se juge
-  // ni ne se demande alors ; l'import est retenu par `refusCompte`, qui le dit. La clé d'une question porte le compte : une réponse
-  // donnée sous un compte ne vaut pas sous un autre.
-  const compteConnu = refusCompte === null
-  const compteDeLaQuestion = compteConnu ? (compteEcrit ?? '') : null
   // Les lignes du PDF telles que l'import les lira, au jour de Paris : une opération datée à venir s'écarte et se compte avant le
   // clic, par la règle du CSV (IMPORT-FUTUR-PDF (A), `operationsDuPdf`).
   // Le jour se relit au retour sur l'onglet et au passage de minuit (lib/jourDeParis.ts, 19/12/2026) : un fichier choisi la
@@ -3749,21 +3769,6 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   const questionPdf = refusPartPdf === null ? conventionPdf : null
   const refusConventionCsv = refusDeLaConvention(questionCsv)
   const refusConventionPdf = refusDeLaConvention(questionPdf)
-  // OFX-COUV-Q1 (A), pas encore tranchée (lib/controleDeLOfxParLEnchainement.ts) : un OFX ne donne que son solde de clôture ; son
-  // solde d'ouverture se tire du relevé précédent du compte (`controlesDuCompte`, lus en entier), sinon se demande avant le clic, et
-  // le contrôle qu'il donne est celui que l'import garde. Sur les opérations que l'import écrirait, la même interprétation que
-  // l'aperçu. Drapeau baissé, tout est nul : l'import d'un OFX d'hier, à l'octet (aucun contrôle, aucune question).
-  const ofxAControler = useMemo<OfxAControler | null>(() => (CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU && ofxQif && ofxQif.format !== 'qif'
-    && interpretation ? {
-      debut: ofxQif.periodeDeLaListe?.debut ?? null,
-      fin: ofxQif.periodeDeLaListe?.fin ?? null,
-      serveur: ofxQif.periodeDeLaListe?.serveur ?? null,
-      solde: ofxQif.soldeAnnonce?.nature === 'comptable' ? { date: ofxQif.soldeAnnonce.date, montant: ofxQif.soldeAnnonce.montant } : null,
-      operations: interpretation.operations,
-    } : null), [ofxQif, interpretation])
-  // Le compte du relevé d'abord (`compteConnu`, plus haut).
-  const ouvertureOfx = useMemo(() => (ofxAControler && compteConnu ? ouvertureDeLOfx(ofxAControler, controlesDuCompte, sourceFileName) : null),
-    [ofxAControler, compteConnu, controlesDuCompte, sourceFileName])
   // La clé de la question : le fichier, le jour demandé, le solde de clôture, la somme des opérations et le compte du relevé.
   const cleDeLOuverture = ofxAControler && ouvertureOfx?.etat === 'a_demander'
     ? [sourceFileName ?? '', ouvertureOfx.jour, ofxAControler.solde?.date ?? '', ofxAControler.solde?.montant ?? '',
@@ -3771,7 +3776,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   const reponseOuverture = cleDeLOuverture !== null && reponseDeLOuverture?.cle === cleDeLOuverture ? reponseDeLOuverture.reponse : null
   // Comme la question de la convention : posée sur un fichier que l'import accepterait d'ailleurs, jamais sous un autre refus.
   const ouvertureOfxDite = refusReglage === null && refusPartCsv === null ? ouvertureOfx : null
-  const refusOuvertureOfx = refusDeLOuverture(ouvertureOfxDite, reponseOuverture)
+  const refusOuvertureOfx = ofxAControler ? refusDeLOuverture(ouvertureOfxDite, ofxAControler, reponseOuverture) : null
   const controleOfx = ofxAControler ? controleDeLOfx(ouvertureOfx, ofxAControler, reponseOuverture) : null
   // Les lignes peuvent avoir des longueurs différentes selon les banques (ex. ligne de solde plus
   // courte que les lignes d'opérations) — on prend le plus grand nombre de colonnes observé.
@@ -3972,7 +3977,10 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       // pourront jamais être rapprochées. Elles sont écartées de l'import — et servent juste après à
       // contrôler le relevé lui-même. Les lignes dont la date ou le montant ne se lit pas sont écartées et
       // comptées, leur raison dite (`interpreterReleve`) : un montant illisible ne vaut jamais zéro.
-      const { operations, soldes, soldesDuControle, ecartees } = interpretation
+      // OFXV-Q1 (A) : enchaîné « veille au soir », les opérations du jour de jonction, que le relevé précédent compte déjà, n'entrent
+      // pas — les mêmes que l'aperçu a écartées (`operationsDuFichier`).
+      const { soldes, soldesDuControle, ecartees } = interpretation
+      const operations = operationsDuFichier ?? interpretation.operations
       const toInsert = operations.map((o) => ({
         dossier_id: dossierId, date: o.date, libelle: o.libelle, montant: o.montant, statut: statutPourMouvement(o, regles),
         source_fichier: sourceFileName, libelle_brut: o.brut,
@@ -4020,6 +4028,8 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       onImported()
       const messages = [accorderLeGroupe(aInserer.length, 'ligne[s] importée[s]')]
       if (doublons > 0) messages.push(accorderLeGroupe(doublons, 'déjà présente[s], ignorée[s]'))
+      const deLaJonction = interpretation.operations.length - operations.length
+      if (deLaJonction > 0) messages.push(accorderLeGroupe(deLaJonction, 'opération[s] du jour de jonction, déjà comptée[s] par le relevé précédent, non importée[s]'))
       const jumeauxDits = phraseDesJumeauxRetenus(jumeauxRetenus)
       if (jumeauxDits) messages.push(jumeauxDits)
       if (figees > 0 && frontiere) messages.push(accorderLeGroupe(figees, 'datée[s] d’un exercice validé, non importée[s]'))
@@ -4062,7 +4072,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       const ignoresDites = phraseDesIgnores(aInserer, regles)
       const finDite = finNonPosee === null ? '' : `\n\nLa fin de l’identifiant de ce relevé OFX n’a pas pu être retenue sur son compte `
         + `(${finNonPosee}) : le prochain relevé OFX de ce compte ne s’y confrontera pas.`
-      if (doublons > 0 || jumeauxDits || phraseEcartees || soldes.length > 0 || phraseSoldes || figees > 0 || alerte || ignoresDites || suite || finDite) {
+      if (doublons > 0 || deLaJonction > 0 || jumeauxDits || phraseEcartees || soldes.length > 0 || phraseSoldes || figees > 0 || alerte || ignoresDites || suite || finDite) {
         window.alert(messages.join(', ') + '.' + (figees > 0 && frontiere ? `\n\n${phraseLignesFigees(figees, frontiere, false)}` : '')
           + (phraseSoldes ? `\n\n${phraseSoldes}` : '') + alerte + (suite ? `\n\n${suite}` : '') + ignoresDites + finDite)
       }
@@ -4167,6 +4177,11 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
               className={ouvertureOfxDite.etat === 'par_l_enchainement' && ouvertureOfxDite.controle.coherent ? 'muted' : undefined}>
               {phraseDeLOuverture(ouvertureOfxDite)}
             </p>
+          )}
+          {/* OFXV-Q1 (A) : les opérations du jour de jonction, que le relevé précédent compte déjà, ne s'importent pas, dit avant le
+              clic — même sous un autre refus (tout le fichier écarté le dirait sinon « aucune ligne exploitable » sans raison). */}
+          {interpretation !== null && phraseDesOperationsDeLaJonction(interpretation.operations, ouvertureOfx) !== null && (
+            <p className="muted">{phraseDesOperationsDeLaJonction(interpretation.operations, ouvertureOfx)}</p>
           )}
           {ouvertureOfxDite?.etat === 'a_demander' && cleDeLOuverture !== null && (
             <QuestionDeLOuvertureDeLOfx jour={ouvertureOfxDite.jour} raison={ouvertureOfxDite.raison} reponse={reponseOuverture}

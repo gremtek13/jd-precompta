@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { lireReleveOfxQif } from './releveOfxQif'
 
-// OFX-COUV-Q1 (A), pas encore tranchée : la période de la liste des opérations d'un OFX (DTSTART et DTEND de BANKTRANLIST, OFX 2.2,
+// OFX-COUV-Q1 (A), tranchée le 20/12/2026 (drapeau levé) : la période de la liste des opérations d'un OFX (DTSTART et DTEND de BANKTRANLIST, OFX 2.2,
 // § 11.4.2.2), lue sous `CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU` seulement. Le drapeau joué par un accesseur, dans ses deux
 // états : baissé, la lecture d'hier, à l'octet (aucune clé de plus).
 const drapeau = vi.hoisted(() => ({ leve: false }))

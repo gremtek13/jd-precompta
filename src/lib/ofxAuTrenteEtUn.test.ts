@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 // LA RENCONTRE DE DEUX DRAPEAUX (relecture adverse du 19/12/2026) : `BANQUE_AU_RELEVE_BLOQUANTE_PREVUE` (VALID-BANQUE-Q1, levé —
 // l'écart du 512 au relevé contrôlé qui finit le 31 décembre retient la validation) et `CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU`
-// (OFX-COUV-Q1, baissé — un OFX contrôlé par l'enchaînement ou par un solde saisi), joués levés ensemble par leurs accesseurs.
+// (OFX-COUV-Q1, levé le 20/12/2026 — un OFX contrôlé par l'enchaînement ou par un solde saisi), joués levés ensemble par leurs accesseurs.
 // Le solde comptable d'un OFX (LEDGERBAL) est daté de la réponse de la banque (DTASOF), presque toujours le jour du
 // téléchargement : il ne doit jamais passer pour le solde de la fin d'une journée que la banque n'avait pas close. Chaque cas
 // part du TEXTE d'un fichier OFX (lib/releveOfxQif.ts), suit l'import (`ouvertureDeLOfx`, `controleDeLOfx`, la ligne que
