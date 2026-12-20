@@ -181,7 +181,7 @@ const ETAPES = [
       const question = carte.getByRole('group', { name: /^Le solde d’ouverture de ce relevé/ })
       await question.waitFor({ timeout: 10000 })
       await question.getByRole('radio', { name: /^Le matin du 01\/11\/2026/ }).check()
-      await doubleClic(carte.getByRole('button', { name: /^Importer \d+ lignes?$/ }))
+      await doubleClic(carte.getByRole('button', { name: /^(?:Importer \d+ lignes?|Aucune ligne à importer)$/ }))
       await page.locator('tr.clickable', { hasText: 'VIR CPAM REMBOURSEMENTS NOVEMBRE' }).first().waitFor({ timeout: 10000 })
       const n = (await journal(page)).filter((e) => e === 'insert lignes_bancaires').length
       if (n !== 1) throw new Error(`l’insertion du relevé est partie ${n} fois pour un double clic`)

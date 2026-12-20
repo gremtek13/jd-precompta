@@ -122,8 +122,8 @@ de page). Des attentions neuves de la Vue d'ensemble, ce dossier montre l'amende
   refusé (« Ces paiements sont déjà tous importés : rien de neuf. »), et son import, dont les paiements sont associés aux
   crédits, n'offre plus « Retirer » ; un bordereau déjà importé est refusé (« … a déjà été importé le … : un lot ne s'importe
   pas deux fois. »). Le reste ne se rejoue pas non plus : le relevé de décembre réimporté n'ajoute rien — l'aperçu le dit avant
-  le clic (« Ce relevé semble déjà importé (mêmes date, libellé et montant). ») et « Importer » reste grisé (relecture du
-  12/12/2026) —, les six PDF sont des doublons, le débit de Pharmadémo est déjà associé et son écriture générée.
+  le clic (« Ce relevé semble déjà importé (mêmes date, libellé et montant). ») et le bouton, grisé, dit « Aucune ligne à
+  importer » (relecture du 12/12/2026, banc du 19/12/2026) —, les six PDF sont des doublons, le débit de Pharmadémo est déjà associé et son écriture générée.
   Supprimer : connecté comme **super-administrateur**, « Informations du dossier », carte « Zone dangereuse », « Supprimer ce
   dossier définitivement », taper `Démonstration`. Depuis le 04/12/2026 (291, le départ d'un client), la base refuse au chef du
   cabinet la suppression d'un dossier dont un exercice validé n'a pas son paquet d'archive téléchargé ; celui de 2025 ne se
