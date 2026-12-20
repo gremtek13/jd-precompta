@@ -92,6 +92,10 @@ vi.mock('../../lib/supabase', async () => {
           faux.parTable[table] = (faux.parTable[table] ?? []).map((l) => (visees.includes(l) ? { ...l, ...valeurs } : l))
           return Promise.resolve({ data: visees.length > 0 ? { id: visees[0].id } : null, error: null }).then(suite, echec)
         }
+        // La relecture d'« Associer » (VERROU57-Q2) : la pièce sous sa version lue, filtres appliqués, une ligne au plus.
+        if (operation === 'select' && unique && table === 'pieces') {
+          return Promise.resolve({ data: filtrer(faux.parTable[table] ?? [], predicats)[0] ?? null, error: null }).then(suite, echec)
+        }
         if (operation !== 'select' || unique) return Promise.resolve({ data: null, error: null }).then(suite, echec)
         const cle = `${table}|${colonnes}`
         faux.demandes.push(cle)

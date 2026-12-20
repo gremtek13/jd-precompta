@@ -16,6 +16,7 @@ import { NON_VALIDEE } from '../../test/ecritures'
 import { PLAN_DECALE, PLAN_PAR_DEFAUT, PREFIXES_DECALES } from '../../lib/planComptable'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../../test/modeles'
 import { formatMoney } from '../../lib/format'
+import { PHRASE_DE_LA_PIECE_CHANGEE } from '../../lib/versionDeLaPieceAssociee'
 import { REFUS_SANS_CONVENTION } from '../../lib/couvertureRelue'
 import { REFUS_OUVERTURE_ILLISIBLE, REFUS_SANS_OUVERTURE } from '../../lib/controleDeLOfxParLEnchainement'
 
@@ -472,6 +473,8 @@ vi.mock('../../lib/supabase', async () => {
           // partielle. Les tests d'avant passaient dans cet état dégradé — donc pour une raison qui
           // n'était pas celle qu'ils annonçaient. C'est le coût récurrent de `lireTout`, et il se
           // paie une fois par faux client.
+          // La relecture d'« Associer » (VERROU57-Q2) : la pièce sous sa version lue, filtres appliqués, une ligne au plus.
+          if (unique && operation === 'select') return Promise.resolve({ data: filtrer(faux.pieces, predicats)[0] ?? null, error: null }).then(suite)
           return Promise.resolve({ data: faux.pieces, error: null, count: faux.pieces.length }).then(suite)
         }
         // regles_bancaires_ignorees, controles_releves_bancaires,
@@ -1381,6 +1384,29 @@ describe('BanqueTab — le mouvement dans le panneau de droite', () => {
   // Trois clics dans le MÊME rendu, et pas deux : un verrou posé DANS le `try` laisse le refus du
   // deuxième sortir par le `finally`, qui relâche le verrou du premier — le troisième passe alors
   // (voir CLAUDE.md, « Le verrou se pose AVANT le `try` »).
+  // VERROU57-Q2 (A) : « Associer » relit la pièce sous la version qu'il a lue ; changée depuis (un autre onglet, une autre
+  // session), rien ne s'écrit, la phrase le dit, et l'écran se relit — puis la pièce relue s'associe.
+  it('« Associer » refuse une pièce changée depuis sa lecture, le dit, relit, puis associe la pièce relue', async () => {
+    reinitialiser()
+    faux.majImmediate = true
+    rendre()
+    await ouvrir()
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    // Un autre onglet a changé la pièce (sa catégorie) : la base a tenu sa version.
+    faux.pieces = [pieceDeTest({ updated_at: '2025-06-02T08:00:00Z' })]
+    const associer = within(volet()).getByRole('button', { name: 'Associer cette pièce' })
+    await act(async () => { associer.click(); associer.click() })
+    await waitFor(() => expect(alerte).toHaveBeenCalledWith(PHRASE_DE_LA_PIECE_CHANGEE))
+    expect(alerte).toHaveBeenCalledTimes(1)
+    expect(faux.updatesLignes).toEqual([])
+    // La relecture de l'écran a repris la version d'aujourd'hui : la pièce relue s'associe.
+    await waitFor(() => expect(within(volet()).getByRole('button', { name: 'Associer cette pièce' }).hasAttribute('disabled')).toBe(false))
+    await act(async () => { within(volet()).getByRole('button', { name: 'Associer cette pièce' }).click() })
+    await waitFor(() => expect(faux.updatesLignes).toEqual([expect.objectContaining({ statut: 'rapprochee', piece_id: 'piece-1' })]))
+    expect(alerte).toHaveBeenCalledTimes(1)
+    alerte.mockRestore()
+  })
+
   it('n’associe qu’une fois, même sur trois clics rapprochés', async () => {
     reinitialiser()
     rendre()
