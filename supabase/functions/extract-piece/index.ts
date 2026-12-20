@@ -240,6 +240,59 @@ async function reglerLesPagesDeLaReception(
     console.error("[extract-piece] règlement des pages de la réception injoignable : le pire reste compté")
   }
 }
+
+// LA RÉSERVATION RENDUE D'UNE LECTURE QUE TEXTRACT REFUSE D'EMBLÉE (PAGES-Q3 (B), réponse du cabinet du 20/12/2026, contre la
+// recommandation de la fiche ; la préparée 67, `pages_rendues_au_refus_d_emblee`). Une lecture refusée gardait son pire : quatre
+// PDF illisibles passaient le plafond du jour. « D'emblée », au plus étroit : l'appel qui OUVRE la lecture la refuse lui-même
+// (StartDocumentTextDetection pour un PDF, DetectDocumentText pour une image), sous l'une des trois erreurs que la référence de
+// l'API d'Amazon Textract attache au DOCUMENT (« Errors », HTTP 400 : BadDocumentException, « Amazon Textract isn't able to read
+// the document » ; UnsupportedDocumentException ; DocumentTooLargeException) ; `marquerLeRefusDEmblee` le note au moment de cet
+// appel, sans toucher à l'erreur (son nom reste celui que le `catch` dit). Tout le reste garde son pire : un travail lancé puis
+// FAILED, ou abandonné à la borne du temps (la lecture a commencé), le débit, une panne, le dépôt sur S3. Le risque que la fiche
+// nommait — aucune page publique d'AWS ne dit si un refus se facture (AWS facture « the number of pages and images processed ») —
+// se borne en base : `rendre_des_pages` ne rend que sous `PLAFOND_DES_PAGES_RENDUES_PAR_JOUR` (10 000 pages par dossier et par
+// jour de Paris, trois PDF) ; au-delà, la réservation se garde, et les pages rendues restent comptées jour par jour, à confronter
+// à la facturation d'AWS. Ne lève jamais : un rendu refusé garde le pire, le côté fermé. La constante, BAISSÉE tant que la
+// migration n'est pas en base, et son jumeau `PAGES_RENDUES_AU_REFUS_D_EMBLEE_EN_BASE` de src/lib/pagesRenduesAuRefusDEmblee.ts
+// (edgePagesRenduesAuRefusDEmblee.test.ts les veut égaux, et joue les deux états) ; baissée, la fonction d'hier.
+const PAGES_RENDUES_AU_REFUS_D_EMBLEE_EN_BASE = false
+const PLAFOND_DES_PAGES_RENDUES_PAR_JOUR = 10_000
+const REFUS_D_EMBLEE_DE_TEXTRACT: readonly string[] = ["BadDocumentException", "DocumentTooLargeException", "UnsupportedDocumentException"]
+const refusDEmblee = new WeakSet<object>()
+
+/** Note l'erreur de l'appel qui ouvre la lecture quand Textract y refuse le document lui-même. Branchée à côté de l'attente
+ *  (un `.catch` posé sur la promesse de l'appel, à part), elle ne change pas le rejet : l'erreur remonte telle que Textract l'a rendue, sans
+ *  être relevée par ce code (côté Edge Functions, on ne lève que des `new …`), et le gestionnaire la juge dans son `catch`. */
+function marquerLeRefusDEmblee(err: unknown): void {
+  if (err !== null && typeof err === "object" && REFUS_D_EMBLEE_DE_TEXTRACT.includes(String((err as { name?: unknown }).name))) {
+    refusDEmblee.add(err)
+  }
+}
+
+/** Rend la réservation d'une lecture que Textract a refusée d'emblée, sous le plafond des pages rendues ; sinon la garde. Ne lève
+ *  jamais : appelée du `catch` du gestionnaire, elle ne reçoit qu'une FABRIQUE du client du service, appelée dans son propre
+ *  `try`, et seulement pour un refus noté — sur toute autre erreur, ou la constante baissée, rien n'est créé ni appelé. */
+async function rendreLesPagesDUnRefusDEmblee(
+  admin: () => { rpc: (nom: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { code?: string } | null }> },
+  reservees: PagesReservees,
+  err: unknown,
+): Promise<void> {
+  if (!PAGES_RENDUES_AU_REFUS_D_EMBLEE_EN_BASE || err === null || typeof err !== "object" || !refusDEmblee.has(err)) return
+  try {
+    const { data, error } = await admin().rpc("rendre_des_pages", {
+      p_dossier: reservees.dossier, p_jour: reservees.jour, p_reserve: reservees.pire, p_plafond: PLAFOND_DES_PAGES_RENDUES_PAR_JOUR,
+    })
+    if (error) {
+      console.error(`[extract-piece] réservation d'un refus d'emblée non rendue (${error.code || "sans code"}) : le pire reste compté`)
+    } else if (data !== true) {
+      console.warn("[extract-piece] plafond des pages rendues atteint : le pire du refus d'emblée reste compté")
+    } else {
+      console.log("[extract-piece] document refusé d'emblée par Textract : sa réservation est rendue")
+    }
+  } catch {
+    console.error("[extract-piece] rendu des pages de la réception injoignable : le pire reste compté")
+  }
+}
 // ── FIN DES PAGES LUES À LA RÉCEPTION ──
 
 /** Le corps lu sans jamais en garder plus que `borne` octets ; `null` dès qu'il la dépasse (annoncé ou lu). */
@@ -1698,9 +1751,13 @@ async function detecterTextePdfAsync(
   await s3.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: fileBytes, ContentType: "application/pdf" }))
 
   try {
-    const start = await textract.send(
+    // Un refus du DOCUMENT par l'appel qui ouvre la lecture se note ici, et ici seulement (bloc LES PAGES LUES À LA RÉCEPTION) : un
+    // regard sur le rejet, à côté de l'attente, qui ne le change pas.
+    const ouverture = textract.send(
       new StartDocumentTextDetectionCommand({ DocumentLocation: { S3Object: { Bucket: bucket, Name: key } } }),
     )
+    ouverture.catch(marquerLeRefusDEmblee)
+    const start = await ouverture
     const jobId = start.JobId
     if (!jobId) throw new ErreurDeLaLecture("Textract n'a pas renvoyé d'identifiant de job.")
 
@@ -1887,6 +1944,8 @@ Deno.serve(async (req: Request) => {
   // Compté à l'ENTRÉE, lecture du corps comprise : c'est le mur de la plateforme qu'on longe, et il
   // part de la requête, pas du lancement du job Textract.
   const debut = Date.now()
+  // Le rendu de la réservation des pages d'une lecture refusée d'emblée (bloc LES PAGES LUES À LA RÉCEPTION), posé avec elle.
+  let rendreAuRefusDEmblee: ((err: unknown) => Promise<void>) | null = null
 
   try {
     // AVANT de lire le corps : un appelant refusé ne doit rien coûter, pas même la lecture de ses
@@ -1958,6 +2017,9 @@ Deno.serve(async (req: Request) => {
         req.headers.get(EN_TETE_DU_DOSSIER_DE_LA_RECEPTION), fileBytes)
       if (reservation instanceof Response) return reservation
       pagesReservees = reservation
+      // Une lecture que Textract refuse d'emblée rend cette réservation, dans le `catch` du gestionnaire ; toute autre erreur la garde.
+      rendreAuRefusDEmblee = (err) =>
+        rendreLesPagesDUnRefusDEmblee(() => createClient(Deno.env.get("SUPABASE_URL")!, cleSecrete), reservation, err)
     }
 
     // UNE SEULE région pour les trois clients AWS — Textract, le S3 du chemin asynchrone, et Bedrock.
@@ -1977,9 +2039,16 @@ Deno.serve(async (req: Request) => {
     // Les PDF passent par le chemin asynchrone (seul à supporter le multi-pages) ; les images
     // (JPEG/PNG re-encodées côté client) restent sur le chemin synchrone, plus rapide et sans S3.
     const finLecture = debut + MUR_PLATEFORME_MS - MARGE_REPONSE_MS - BUDGET_CITATION_MS
+    // Une image : l'appel synchrone ouvre et finit la lecture ; son refus du document se note à côté de l'attente (bloc LES PAGES
+    // LUES À LA RÉCEPTION), sans changer le rejet.
+    const lireUneImage = async () => {
+      const ouverture = textract.send(new DetectDocumentTextCommand({ Document: { Bytes: fileBytes } }))
+      ouverture.catch(marquerLeRefusDEmblee)
+      return (await ouverture).Blocks ?? []
+    }
     const blocks = isPdf(fileBytes)
       ? await detecterTextePdfAsync(fileBytes, textract, region, finLecture)
-      : (await textract.send(new DetectDocumentTextCommand({ Document: { Bytes: fileBytes } }))).Blocks ?? []
+      : await lireUneImage()
     // Le pire réservé, réglé aux pages que Textract a rendues (bloc LES PAGES LUES À LA RÉCEPTION), avant tout refus qui suit.
     if (pagesReservees) await reglerLesPagesDeLaReception(createClient(Deno.env.get("SUPABASE_URL")!, cleSecrete), pagesReservees, blocks)
 
@@ -2035,6 +2104,8 @@ Deno.serve(async (req: Request) => {
 
     return json(extraireChamps(blocks, lignes, citation))
   } catch (err) {
+    // Une lecture que Textract a refusée d'emblée rend sa réservation (bloc LES PAGES LUES À LA RÉCEPTION) ; toute autre la garde.
+    if (rendreAuRefusDEmblee) await rendreAuRefusDEmblee(err)
     // Nos propres messages seuls (voir `ErreurDeLaLecture`) ; toute autre erreur par son nom, à l'écran comme au journal.
     const nom = nomDeLErreur(err)
     console.error(`[extract-piece] lecture interrompue (${nom})`)
