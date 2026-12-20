@@ -2,6 +2,7 @@ import { INVENTAIRE_PREVU } from './inventaire'
 import { VEHICULES_AU_REEL_PREVUS } from './vehiculesAuReelEnBase'
 import { DEDUCTIONS_DU_MEDECIN_PREVUES } from './deductionsDuMedecinEnBase'
 import { CATEGORIES_COUVERTES_PREVUES } from './categoriesCouvertesEnBase'
+import { RECETTES_D_AVANT_LA_REPRISE_PREVUES } from './recettesDAvantLaReprise'
 import { NATURES_ET_SEUILS_PROPRES_PREVUS } from './franchiseParNature'
 import { describe, expect, it } from 'vitest'
 import { ADRESSES_DES_ACCES_RETIRES_PREVUES } from './adressesDesAccesRetires'
@@ -107,7 +108,7 @@ import {
   auPlanDesDocumentsEtDemandes, auPlanDesAchatsDuClient, auPlanDesNotesDeFrais, auPlanDesSaisies2035E, auPlanDuModeleDuCabinet, auPlanDesCopiesDesFichiers, auPlanDesExercices, auPlanDuDepart, TABLES_DU_DEPART,
   auPlanDesOptionsDesCabinets, auPlanDesEcrituresLibres, auGrapheDesEcrituresLibres, auPlanDesReglagesDExport,
   auPlanDesCodesDesClients, auPlanDesRemplacementsAssuranceMaladie, auPlanDesConsommations, auPlanDesSortiesDImmobilisations, auPlanDesVehiculesAuReel, auPlanDesDeductionsDuMedecin,
-  auPlanDesCategoriesCouvertes, auPlanDesNaturesDeRecette,
+  auPlanDesCategoriesCouvertes, auPlanDesNaturesDeRecette, auPlanDesRecettesDAvantLaReprise,
   auPlanDuJournalDesExports,
   auPlanDesEnvoisDuJour, auPlanDesPagesDuJour, auPlanDesPartsProfessionnelles,
 } from './sauvegarde'
@@ -200,6 +201,8 @@ describe('le filtre du plan', () => {
         && auPlanDesDeductionsDuMedecin(table, DEDUCTIONS_DU_MEDECIN_PREVUES)
         // Depuis MEDS3 (07/12/2026), celui des catégories couvertes par les 2 % (sauvegardeCategoriesCouvertes.test.ts).
         && auPlanDesCategoriesCouvertes(table, CATEGORIES_COUVERTES_PREVUES)
+        // Depuis SORTIE151-Q1 (20/12/2026), celui des recettes d'avant la reprise (sauvegardeRecettesDAvantLaReprise.test.ts).
+        && auPlanDesRecettesDAvantLaReprise(table, RECETTES_D_AVANT_LA_REPRISE_PREVUES)
         // Depuis TVA4-Q1 (08/12/2026), celui des natures de recette (sauvegardeNaturesDeRecette.test.ts).
         && auPlanDesNaturesDeRecette(table, NATURES_ET_SEUILS_PROPRES_PREVUS)
         && auPlanDesExercices(table, EXERCICES_DECALES_PREVUS)

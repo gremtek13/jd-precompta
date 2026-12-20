@@ -52,6 +52,7 @@ import { PART_PROFESSIONNELLE_DES_BIENS_PREVUE, TABLES_DES_PARTS_PROFESSIONNELLE
 import { DEDUCTIONS_DU_MEDECIN_PREVUES, TABLES_DES_DEDUCTIONS_DU_MEDECIN } from './deductionsDuMedecinEnBase'
 import { CATEGORIES_COUVERTES_PREVUES, TABLES_DES_CATEGORIES_COUVERTES } from './categoriesCouvertesEnBase'
 import { NATURES_ET_SEUILS_PROPRES_PREVUS, TABLES_DES_NATURES_ET_SEUILS_PROPRES } from './franchiseParNature'
+import { RECETTES_D_AVANT_LA_REPRISE_PREVUES, TABLES_DES_RECETTES_D_AVANT_LA_REPRISE } from './recettesDAvantLaReprise'
 import { ENVOIS_RESERVES_EN_BASE, TABLES_DES_ENVOIS_DU_JOUR } from './envoisReserves'
 import { PAGES_LUES_A_LA_RECEPTION_EN_BASE, TABLES_DES_PAGES_DU_JOUR } from './pagesLuesALaReception'
 import {
@@ -1610,9 +1611,30 @@ function blocDesPartsProfessionnelles(texte: string): BlocDesVehiculesAuReel {
   }
 }
 
-const avecLesBlocs = (texte: string): PlanDeLEssai => avecLesVehiculesAuReel(avecLesVehiculesAuReel(avecLesVehiculesAuReel(avecLesVehiculesAuReel(
+// LES RECETTES D'AVANT LA REPRISE (SORTIE151-Q1 (A), la préparée 68) : un bloc à part, du même gabarit, met leur table juste AVANT
+// `debuts_d_activite` — que le bloc des paramètres des cotisations a posée plus haut dans le script, et devant laquelle aucun autre
+// bloc ne s'insère — ; son chemin direct ; aucune vague. Joué ici avec les blocs autonomes, après celui des cotisations.
+const MARQUE_DES_RECETTES_D_AVANT_LA_REPRISE = "-- ══ Les recettes d'avant la reprise (SORTIE151-Q1 (A)) ══"
+
+function blocDesRecettesDAvantLaReprise(texte: string): BlocDesVehiculesAuReel {
+  const debut = texte.indexOf(MARQUE_DES_RECETTES_D_AVANT_LA_REPRISE)
+  const corps = debut < 0 ? '' : texte.slice(debut, texte.indexOf('end $$;', debut))
+  const chemins: PlanDeLEssai['chemins'] = {}
+  for (const m of corps.matchAll(/\('(\w+)','(\w+)',(?:null|'(\w+)'),(?:null|'(\w+)')\)/g)) {
+    chemins[m[1]] = { acces: m[2], parent: m[3] ?? null, colonne: m[4] ?? null }
+  }
+  return {
+    avant: /where o\.table_nom = '(\w+)';/.exec(corps)?.[1] ?? null,
+    tables: [...corps.matchAll(/values \(v_rang, '(\w+)'\)/g)].map((m) => m[1]),
+    chemins,
+    recule: corps.includes('set rang = -(rang + 1) where rang >= v_rang;') && corps.includes('set rang = -rang where rang < 0;'),
+    conditionne: corps.includes("if to_regclass('public.recettes_d_avant_la_reprise') is not null then"),
+  }
+}
+
+const avecLesBlocs = (texte: string): PlanDeLEssai => avecLesVehiculesAuReel(avecLesVehiculesAuReel(avecLesVehiculesAuReel(avecLesVehiculesAuReel(avecLesVehiculesAuReel(
   avecLesVehiculesAuReel(avecLesBlocsSansLesVehicules(texte), blocDesVehiculesAuReel(texte)), blocDesDeductionsDuMedecin(texte)),
-blocDesCategoriesCouvertes(texte)), blocDesNaturesDeRecette(texte)), blocDesPartsProfessionnelles(texte))
+blocDesCategoriesCouvertes(texte)), blocDesRecettesDAvantLaReprise(texte)), blocDesNaturesDeRecette(texte)), blocDesPartsProfessionnelles(texte))
 
 /** Chaque écart entre ce que le script recopie et ce que le code exécute, dit en une phrase. */
 function ecartsAuCode(
@@ -1796,8 +1818,11 @@ describe('l’essai de restauration rejoue le plan du code', () => {
   const courantSansLesCategoriesCouvertes = DEDUCTIONS_DU_MEDECIN_PREVUES
     ? avecLesVehiculesAuReel(courantSansLesDeductions, deductionsDuMedecin) : courantSansLesDeductions
   const categoriesCouvertes = blocDesCategoriesCouvertes(texteDeLEssai)
-  const courantSansLesNaturesDeRecette = CATEGORIES_COUVERTES_PREVUES
+  const courantSansLesRecettesDAvantLaReprise = CATEGORIES_COUVERTES_PREVUES
     ? avecLesVehiculesAuReel(courantSansLesCategoriesCouvertes, categoriesCouvertes) : courantSansLesCategoriesCouvertes
+  const recettesDAvantLaReprise = blocDesRecettesDAvantLaReprise(texteDeLEssai)
+  const courantSansLesNaturesDeRecette = RECETTES_D_AVANT_LA_REPRISE_PREVUES
+    ? avecLesVehiculesAuReel(courantSansLesRecettesDAvantLaReprise, recettesDAvantLaReprise) : courantSansLesRecettesDAvantLaReprise
   const naturesDeRecette = blocDesNaturesDeRecette(texteDeLEssai)
   const courantSansLesParts = NATURES_ET_SEUILS_PROPRES_PREVUS
     ? avecLesVehiculesAuReel(courantSansLesNaturesDeRecette, naturesDeRecette) : courantSansLesNaturesDeRecette
@@ -1873,6 +1898,41 @@ describe('l’essai de restauration rejoue le plan du code', () => {
     const reculDUn = texteDeLEssai.slice(0, debut)
       + texteDeLEssai.slice(debut).replace('set rang = -(rang + 2) where rang >= v_rang;', 'set rang = -(rang + 1) where rang >= v_rang;')
     expect(blocDesNaturesDeRecette(reculDUn).recule).toBe(false)
+  })
+
+  it('le bloc des recettes d’avant la reprise : sa table, avant `debuts_d_activite`, après le bloc des cotisations, conditionné, son chemin (SORTIE151-Q1)', () => {
+    expect(recettesDAvantLaReprise).toEqual({
+      avant: 'debuts_d_activite', tables: [...TABLES_DES_RECETTES_D_AVANT_LA_REPRISE], recule: true, conditionne: true,
+      chemins: { recettes_d_avant_la_reprise: { acces: 'direct', parent: null, colonne: null } },
+    })
+    const rang = ORDRE_RESTAURATION_PREVU.indexOf('debuts_d_activite')
+    expect(ORDRE_RESTAURATION_PREVU[rang - 1]).toBe('recettes_d_avant_la_reprise')
+    // Avant les exercices validés : leur gel refuserait des recettes réinsérées après eux.
+    expect(ORDRE_RESTAURATION_PREVU.indexOf('recettes_d_avant_la_reprise')).toBeLessThan(ORDRE_RESTAURATION_PREVU.indexOf('exercices_valides'))
+    // Son ancre est posée par le bloc des paramètres des cotisations : il le suit dans le script, et précède la copie des tables.
+    expect(texteDeLEssai.indexOf(MARQUE_DES_RECETTES_D_AVANT_LA_REPRISE)).toBeGreaterThan(texteDeLEssai.indexOf(MARQUE_DES_PARAMETRES_DES_COTISATIONS))
+    expect(texteDeLEssai.indexOf(MARQUE_DES_RECETTES_D_AVANT_LA_REPRISE)).toBeLessThan(texteDeLEssai.indexOf(MARQUE_DES_OPTIONS_DES_CABINETS))
+    expect(texteDeLEssai.indexOf(MARQUE_DES_RECETTES_D_AVANT_LA_REPRISE))
+      .toBeLessThan(indiceSql(texteDeLEssai, "execute format('create table essai_restauration.%I (like public.%I"))
+    expect(courant.ordre.some((o) => o.table === 'recettes_d_avant_la_reprise')).toBe(RECETTES_D_AVANT_LA_REPRISE_PREVUES)
+    const sansLeBloc = texteDeLEssai.replace("if to_regclass('public.recettes_d_avant_la_reprise') is not null then", 'if false then')
+    expect(blocDesRecettesDAvantLaReprise(sansLeBloc).conditionne).toBe(false)
+    const debut = texteDeLEssai.indexOf(MARQUE_DES_RECETTES_D_AVANT_LA_REPRISE)
+    const oublie = texteDeLEssai.slice(0, debut) + texteDeLEssai.slice(texteDeLEssai.indexOf('end $$;', debut) + 'end $$;'.length)
+    expect(ecartsAuCode(avecLesBlocs(oublie), ORDRE_RESTAURATION_PREVU, CHEMINS_DOSSIER_PREVUS,
+      TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES).join('\n')).toContain('recettes_d_avant_la_reprise')
+    const ailleurs = texteDeLEssai.slice(0, debut)
+      + texteDeLEssai.slice(debut).replace("where o.table_nom = 'debuts_d_activite';", "where o.table_nom = 'parametres_des_cotisations';")
+    expect(blocDesRecettesDAvantLaReprise(ailleurs).avant).toBe('parametres_des_cotisations')
+    expect(ecartsAuCode(avecLesBlocs(ailleurs), ORDRE_RESTAURATION_PREVU, CHEMINS_DOSSIER_PREVUS,
+      TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES).join('\n')).toContain('_ordre diffère')
+    const sansRecul = texteDeLEssai.slice(0, debut)
+      + texteDeLEssai.slice(debut).replace('set rang = -(rang + 1) where rang >= v_rang;', 'set rang = -(rang + 1) where rang > v_rang;')
+    expect(blocDesRecettesDAvantLaReprise(sansRecul).recule).toBe(false)
+    const sansChemin = texteDeLEssai.slice(0, debut)
+      + texteDeLEssai.slice(debut).replace("\n     ('recettes_d_avant_la_reprise','direct',null,null);", '\n     (null);')
+    expect(ecartsAuCode(avecLesBlocs(sansChemin), ORDRE_RESTAURATION_PREVU, CHEMINS_DOSSIER_PREVUS,
+      TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES).join('\n')).toContain('_chemins : recettes_d_avant_la_reprise manque')
   })
 
   it('le bloc des catégories couvertes par les 2 % : sa table, avant `documents_divers`, conditionné, son chemin (conception 67, MEDS3)', () => {
@@ -2697,6 +2757,7 @@ describe('l’essai de restauration rejoue le plan du code', () => {
       && !(TABLES_DES_PARTS_PROFESSIONNELLES as readonly string[]).includes(t)
       && !(TABLES_DES_DEDUCTIONS_DU_MEDECIN as readonly string[]).includes(t)
       && !(TABLES_DES_CATEGORIES_COUVERTES as readonly string[]).includes(t)
+      && !(TABLES_DES_RECETTES_D_AVANT_LA_REPRISE as readonly string[]).includes(t)
       && !(TABLES_DES_NATURES_ET_SEUILS_PROPRES as readonly string[]).includes(t)
     const vaguesSansLesBlocs = TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES.filter((a) => horsDesBlocs(a.table))
     const ordreSansLesBlocs = ORDRE_RESTAURATION_PREVU.filter(horsDesBlocs)

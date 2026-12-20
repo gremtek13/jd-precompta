@@ -11,6 +11,8 @@ import { supabase } from './supabase'
 import { ECRITURES_DES_SORTIES_PREVUES } from './rolesDeLaSortie'
 import type { EcritureBrouillon } from './types'
 import { lireInstantane2035 } from './validationExercice'
+import { motifDesRecettesDAvantLaReprise, RECETTES_D_AVANT_LA_REPRISE_PREVUES, recettesAvecCellesDAvantLaReprise } from './recettesDAvantLaReprise'
+import { lireLesRecettesDAvantLaRepriseSelon } from './recettesDAvantLaRepriseLecture'
 
 export type { ConditionsLues }
 
@@ -21,6 +23,9 @@ export type { ConditionsLues }
 // Avec elles, ce que l'exonération de l'article 151 septies demande, sans quoi elle se tait en le disant (H6, H7 ; SORTIE-Q6 (A) et
 // SORTIE-Q7 (A)) : le début d'activité de l'onglet Cotisations, et la case AD (ligne 4) des 2035 VALIDÉES, telles que l'instantané
 // de leur validation les porte. Une lecture ratée de ces conditions ne retient pas les sorties : la proposition se tait, son motif dit.
+// Le drapeau `RECETTES_D_AVANT_LA_REPRISE_PREVUES` levé (SORTIE151-Q1 (A)), les recettes que le cabinet a saisies pour les deux années
+// qui précèdent la première année tenue les complètent (`recettesAvecCellesDAvantLaReprise` : une 2035 validée fait foi sur sa
+// propre année) ; leur lecture ratée ne compte rien de plus et se dit dans le motif. Baissé, rien de plus n'est lu, à l'octet.
 
 export type LectureDesSorties =
   | { dossierId: string; etat: 'absentes' }
@@ -78,7 +83,14 @@ async function lireLesConditions(dossierId: string): Promise<ConditionsLues> {
   } catch (e) {
     motifs.push(`les exercices validés : ${messageErreur(e, 'la lecture a échoué')}`)
   }
-  return { debutActivite, recettes, motif: motifs.length > 0 ? motifs.join(' ; ') : null }
+  if (!RECETTES_D_AVANT_LA_REPRISE_PREVUES) return { debutActivite, recettes, motif: motifs.length > 0 ? motifs.join(' ; ') : null }
+  const avantLaReprise = await lireLesRecettesDAvantLaRepriseSelon(dossierId, true)
+  const motifAvant = motifDesRecettesDAvantLaReprise(avantLaReprise)
+  if (motifAvant) motifs.push(motifAvant)
+  return {
+    debutActivite, recettes: recettesAvecCellesDAvantLaReprise(recettes, avantLaReprise),
+    motif: motifs.length > 0 ? motifs.join(' ; ') : null, avantLaReprise,
+  }
 }
 
 /** Ce que les moteurs reçoivent d'une lecture : les sorties lues, leur absence (drapeau baissé), ou rien — une lecture en cours ou
