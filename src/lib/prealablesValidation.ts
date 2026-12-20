@@ -1,3 +1,6 @@
+import {
+  detailDesPartsDesBiensAReprendre, MESSAGE_DES_PARTS_DES_BIENS_A_REPRENDRE, partsDesBiensAReprendre,
+} from './partProfessionnelleDesBiensDesMoteurs'
 import { refusDuDossierConserve, type ConservationDeLaValidation } from './departDuClient'
 import { detailDesVehiculesAReprendre, MESSAGE_DES_VEHICULES_A_REPRENDRE, vehiculesAReprendre } from './vehiculesAuReelDesMoteurs'
 import type { Saisie2035 } from './saisies2035'
@@ -1136,6 +1139,17 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     bloque({
       id: 'vehicules-au-reel-a-reprendre', nb: vehiculesARevoir.length, cible: 'informations',
       message: MESSAGE_DES_VEHICULES_A_REPRENDRE, detail: detailDesVehiculesAReprendre(vehiculesARevoir),
+    })
+    // LES PARTS PROFESSIONNELLES DES BIENS À USAGE MIXTE (conception 71, § 7 ; MIXTE3) : une part de l'exercice que le calcul refuse
+    // (le bien hors du registre, un bien suivi aux frais réels comme véhicule, deux parts d'une année) tait la réintégration ENTIÈRE
+    // des biens mixtes dans CC (`reintegrationDesBiensMixtesDeCC`) — la 2035 validée déduirait en silence la part personnelle de
+    // leurs dotations. Le même calcul que la 2035 (`reintegrationsDesBiensMixtes`, posé par le moteur sur des parts lues) ; les
+    // parts absentes (le drapeau `PART_PROFESSIONNELLE_DES_BIENS_PREVUE` baissé) n'en portent aucune : rien, la liste d'hier. Des
+    // parts illisibles ne laissent pas calculer la 2035 (`lecture-partielle`).
+    const partsDesBiensARevoir = partsDesBiensAReprendre(d.declaration.reintegrationsDesBiensMixtes)
+    bloque({
+      id: 'parts-des-biens-a-reprendre', nb: partsDesBiensARevoir.length, cible: 'immobilisations',
+      message: MESSAGE_DES_PARTS_DES_BIENS_A_REPRENDRE, detail: detailDesPartsDesBiensAReprendre(partsDesBiensARevoir),
     })
     // LES SORTIES DU REGISTRE À REPRENDRE (conception 63, § 10) : une sortie de l'exercice que le module refuse tait CB et CK pour
     // tout l'exercice ; une exonération de l'article 151 septies gardée que l'exercice ne propose plus serait déduite en CL dont CQ

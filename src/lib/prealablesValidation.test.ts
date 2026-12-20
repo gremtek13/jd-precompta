@@ -1339,6 +1339,20 @@ describe('prealablesDeValidation — la 2035 que la validation figerait', () => 
     expect(ids(avec({ annee: 2025, vehicules: [], centimes: 12_00, refus: [], aSaisir: [] }))).not.toContain('vehicules-au-reel-a-reprendre')
   })
 
+  // LES PARTS PROFESSIONNELLES DES BIENS (conception 71, MIXTE3) : une part refusée tait la réintégration entière des biens mixtes
+  // dans CC ; la validation le retient, par la réintégration que le moteur pose. Les parts absentes (le drapeau baissé) : rien.
+  it('retient une part professionnelle d’un bien que la 2035 refuse, nommée ; absentes, rien', () => {
+    expect(ids(donnees())).not.toContain('parts-des-biens-a-reprendre')
+    const d = donnees()
+    const avec = (r: NonNullable<Declaration2035['reintegrationsDesBiensMixtes']>) => ({ ...d, declaration: { ...d.declaration!, reintegrationsDesBiensMixtes: r } })
+    const p = prealable(avec({
+      annee: 2025, biens: [], centimes: 0, refus: [{ immobilisationId: 'b1', libelle: 'Ordinateur', refus: 'Le bien de cette part n’est plus au registre.' }],
+    }), 'parts-des-biens-a-reprendre')
+    expect(p).toMatchObject({ bloquant: true, nb: 1, cible: 'immobilisations' })
+    expect(p?.detail).toBe('Ordinateur (2025) : Le bien de cette part n’est plus au registre.')
+    expect(ids(avec({ annee: 2025, biens: [], centimes: 333_33, refus: [] }))).not.toContain('parts-des-biens-a-reprendre')
+  })
+
   // LES SORTIES À REPRENDRE (conception 63, § 10) : une sortie que la 2035 refuse tait CB et CK ; une exonération gardée que
   // l'exercice ne propose plus serait déduite et figée. La validation les retient, par les plus et moins-values que le moteur pose
   // sur la 2035 et les conditions lues avec les sorties. Les sorties absentes (le drapeau baissé) : rien.
