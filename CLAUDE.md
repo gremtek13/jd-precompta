@@ -1736,7 +1736,7 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
 - **La part professionnelle d'un bien du registre à usage mixte** (MIXTE-Q1 (A), conception 71, 20/12/2026) : une ligne par bien et par
   année, une fraction exacte ; la part personnelle de la dotation en CC, CH entière, rien d'écrit ; la sortie reprend la part de chaque
   année (`lib/partProfessionnelleDesBiens.ts`, la 2035 à dix-neuf paramètres, `PART_PROFESSIONNELLE_DES_BIENS_PREVUE` baissé, les
-  absences comptées par `partProfessionnelleDesBiensAppelants.test.ts`, deux restent : l'écran de la sortie) ; MIXTE3 écrit derrière le
+  absences comptées par `partProfessionnelleDesBiensAppelants.test.ts`, aucune ne reste depuis MIXTE4, l'écran de la sortie branché) ; MIXTE3 écrit derrière le
   drapeau (20/12/2026) : la lecture (`lib/partProfessionnelleDesBiensLecture.ts`), la section sous le registre (`PartsProfessionnellesDesBiens.tsx`,
   `lib/partProfessionnelleDesBiensVue.ts`, MIXTE2-Q1 à Q5 à la recommandation (A) dans `CHOIX_DU_CABINET_SUR_LES_PARTS`), Clôture, la revue
   et la Vue d'ensemble, le préalable `parts-des-biens-a-reprendre`, la carte de CC (« à ne pas ressaisir ») ; la préparée 65 à appliquer
