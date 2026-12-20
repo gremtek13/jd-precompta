@@ -2585,6 +2585,12 @@ export interface ParametresFacturation {
   // 14/12/2026, 323) : une adresse, ou nulle. Facultative dans ce type, comme les colonnes du logo : une lecture qui ne la
   // rendrait pas (une base sans la migration, son retour joué) n'est pas une adresse nulle (src/lib/adresseDeReponse.ts).
   adresse_de_reponse?: string | null
+  // L'état de l'adresse de réponse (MAIL-REPONSE-Q2 (C), la préparée 66 `adresse_de_reponse_confirmee`, PAS APPLIQUÉE) : facultatifs
+  // tant qu'elle n'est pas en base — une colonne absente de la lecture n'est pas une colonne nulle (src/lib/adresseDeReponseConfirmee.ts).
+  adresse_de_reponse_etat?: 'proposee' | 'confirmee' | null
+  adresse_de_reponse_posee_par?: string | null
+  adresse_de_reponse_confirmee_par?: string | null
+  adresse_de_reponse_confirmee_le?: string | null
 }
 
 // LE STOCK DE CLÔTURE D'UN COMPTE (ligne 36, LIA2 ; migration `stocks_de_cloture`, préparée, pas appliquée — lib/stocks.ts) :

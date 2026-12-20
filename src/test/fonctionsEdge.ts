@@ -220,6 +220,31 @@ export function pagesLuesBaissees(source: string): string {
   return muter(source, [[PAGES_LUES_LEVEES, PAGES_LUES_BAISSEES]])
 }
 
+/** L'adresse en vigueur des versions des paramètres d'un dossier, au sens de la préparée 66 (une version sans l'état de son adresse
+ *  n'est pas proposée : la base d'aujourd'hui, la version courante). */
+function adresseEnVigueurDuFaux(monde: Monde, dossierId: string): unknown {
+  const versions = (monde.base.parametres_facturation ?? []).filter((p) => p.dossier_id === dossierId)
+  let v = versions.find((p) => !versions.some((s) => s.remplace_id === p.id))
+  for (let pas = 0; v !== undefined && pas <= versions.length; pas++) {
+    if (v.adresse_de_reponse_etat !== 'proposee') return v.adresse_de_reponse ?? null
+    const precedente: unknown = v.remplace_id
+    v = versions.find((p) => p.id === precedente)
+  }
+  return null
+}
+
+/** La constante de send-email qui lit l'adresse de réponse confirmée (MAIL-REPONSE-Q2 (C), la préparée 66), baissée : la source
+ *  servie tant que la migration n'est pas en base, et celle de son retour. */
+export const ADRESSE_CONFIRMEE_BAISSEE = 'const ADRESSE_DE_REPONSE_CONFIRMEE_EN_BASE = false'
+/** La même, levée : la source de send-email une fois la migration rangée dans l'export. */
+export const ADRESSE_CONFIRMEE_LEVEE = 'const ADRESSE_DE_REPONSE_CONFIRMEE_EN_BASE = true'
+
+/** La source de send-email telle qu'elle se servira, la préparée 66 en base : la constante levée, rien d'autre de changé. Une
+ *  occurrence exactement de la constante baissée, sinon `muter` lève. */
+export function adresseConfirmeeLevee(source: string): string {
+  return muter(source, [[ADRESSE_CONFIRMEE_BAISSEE, ADRESSE_CONFIRMEE_LEVEE]])
+}
+
 /** La constante de send-email qui lit l'adresse de réponse du dossier (MAIL-REPONSE-Q1), baissée : la source d'avant sa
  *  migration, et celle du retour. */
 export const ADRESSE_DE_REPONSE_BAISSEE = 'const ADRESSE_DE_REPONSE_EN_BASE = false'
@@ -873,7 +898,9 @@ const FONCTIONS_SQL: Record<string, (monde: Monde, appelant: Appelant, args: Rec
   },
   // `adresse_de_reponse_du_dossier(p_dossier)` (migration `adresse_de_reponse`, en production, 323, MAIL-REPONSE-Q1) :
   // exécutable par le service seul, 42501 sinon ; l'adresse de réponse de la version courante des paramètres de facturation du
-  // dossier — celle qu'aucune ne remplace —, ou nulle.
+  // dossier — celle qu'aucune ne remplace —, ou nulle. La préparée 66 (`adresse_de_reponse_confirmee`, MAIL-REPONSE-Q2 (C)) en
+  // change le sens, que le faux suit dès qu'une version porte l'état de son adresse : l'adresse EN VIGUEUR — on remonte la chaîne
+  // depuis la courante tant que la version est « proposee » ; une chaîne toute proposée n'en a aucune.
   adresse_de_reponse_du_dossier: (monde, { role }, args) => {
     if (Object.keys(args).join() !== 'p_dossier') {
       throw new Error(`Faux PostgREST : adresse_de_reponse_du_dossier(${JSON.stringify(args)}) n'est pas modélisé`)
@@ -881,9 +908,24 @@ const FONCTIONS_SQL: Record<string, (monde: Monde, appelant: Appelant, args: Rec
     if (role !== 'service') {
       throw new ErreurPostgrest({ code: '42501', message: 'permission denied for function adresse_de_reponse_du_dossier', status: 403 })
     }
+    return adresseEnVigueurDuFaux(monde, String(args.p_dossier))
+  },
+  // `adresse_de_reponse_de_l_envoi(p_dossier, p_expediteur)` (la préparée 66, PAS APPLIQUÉE, MAIL-REPONSE-Q2 (C)) : exécutable par
+  // le service seul, 42501 sinon ; l'adresse proposée de la version courante si ce compte l'a posée, sinon l'adresse en vigueur.
+  adresse_de_reponse_de_l_envoi: (monde, { role }, args) => {
+    if (Object.keys(args).sort().join() !== 'p_dossier,p_expediteur') {
+      throw new Error(`Faux PostgREST : adresse_de_reponse_de_l_envoi(${JSON.stringify(args)}) n'est pas modélisé`)
+    }
+    if (role !== 'service') {
+      throw new ErreurPostgrest({ code: '42501', message: 'permission denied for function adresse_de_reponse_de_l_envoi', status: 403 })
+    }
     const versions = (monde.base.parametres_facturation ?? []).filter((p) => p.dossier_id === args.p_dossier)
     const courante = versions.find((p) => !versions.some((s) => s.remplace_id === p.id))
-    return courante?.adresse_de_reponse ?? null
+    if (!courante) return null
+    if (courante.adresse_de_reponse_etat === 'proposee' && courante.adresse_de_reponse_posee_par === args.p_expediteur) {
+      return courante.adresse_de_reponse ?? null
+    }
+    return adresseEnVigueurDuFaux(monde, String(args.p_dossier))
   },
   // `plan_du_dossier(p_dossier_id)` (migration `plan_comptable_des_dossiers`, ligne 43) : AUX DROITS DE L'APPELANT
   // (ni `security definer`, ni réservée au service), son corps refuse en 42501 qui n'est pas admis au dossier — le rôle du

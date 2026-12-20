@@ -44,3 +44,18 @@ export async function confirmerRib(dossierId: string, versionId: string): Promis
   if (error) throw new Error(messageErreur(error, 'Le RIB n’a pas pu être confirmé.'))
   return versionEcrite(data, dossierId, { confirmee: versionId })
 }
+
+/**
+ * Confirme l'adresse de réponse proposée de la version courante (le cabinet seul ; MAIL-REPONSE-Q2 (C), la préparée 66, sous
+ * `ADRESSE_DE_REPONSE_CONFIRMEE_PREVUE`). Rend la version confirmée — celle visée, du dossier, son adresse confirmée ; lève le
+ * refus de la base.
+ */
+export async function confirmerAdresseDeReponse(dossierId: string, versionId: string): Promise<ParametresFacturation> {
+  const { data, error } = await supabase.rpc('confirmer_adresse_de_reponse', { p_dossier_id: dossierId, p_version_id: versionId })
+  if (error) throw new Error(messageErreur(error, 'L’adresse de réponse n’a pas pu être confirmée.'))
+  const v = data as Partial<ParametresFacturation> | null
+  if (v == null || typeof v !== 'object' || v.id !== versionId || v.dossier_id !== dossierId || v.adresse_de_reponse_etat !== 'confirmee') {
+    throw new Error('La base n’a pas rendu les paramètres écrits : relisez-les avant de recommencer.')
+  }
+  return v as ParametresFacturation
+}

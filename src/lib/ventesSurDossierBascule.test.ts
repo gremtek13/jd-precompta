@@ -356,8 +356,10 @@ describe('les essais qui cochent « Ventes »', () => {
     // jetable inséré basculé.
     // adresseDeReponse.sql (14/12/2026, MAIL-REPONSE-Q1, préparée 52) : le client porte « Ventes » sur DP, un dossier jetable
     // inséré basculé.
+    // adresseDeReponseConfirmee.sql (20/12/2026, MAIL-REPONSE-Q2 (C), préparée 66) : le client porte « Ventes » sur DP et DQ, deux
+    // dossiers jetables insérés basculés.
     expect(ecrivent).toEqual([
-      'acomptesDesDevis.sql', 'adresseDeReponse.sql', 'adresseDuClientExigee.sql', 'apercuFactureElectronique.sql', 'articles.sql', 'auteurDesConnexions.sql', 'banqueClient.sql', 'batterieEncaissements.mjs', 'caisse.sql', 'citationsEntreDossiers.sql', 'codesDesClients.sql', 'contacts.sql', 'dateDEmissionExigee.sql', 'dernierChangementDeRib.sql', 'devis.sql',
+      'acomptesDesDevis.sql', 'adresseDeReponse.sql', 'adresseDeReponseConfirmee.sql', 'adresseDuClientExigee.sql', 'apercuFactureElectronique.sql', 'articles.sql', 'auteurDesConnexions.sql', 'banqueClient.sql', 'batterieEncaissements.mjs', 'caisse.sql', 'citationsEntreDossiers.sql', 'codesDesClients.sql', 'contacts.sql', 'dateDEmissionExigee.sql', 'dernierChangementDeRib.sql', 'devis.sql',
       'devisCitentUnContact.sql', 'dossiersAuRibAConfirmer.sql', 'droitsAcces.sql', 'ecrituresVentesFacturees.sql', 'encaissementsDesReprises.sql', 'envoiDesDevis.sql', 'etatFactureElectronique.sql',
       'exemplairesDesFactures.sql', 'factureDejaPayee.sql', 'factureInternationale.sql', 'factures.sql', 'facturesImportees.sql', 'ibanHorsDesParametres.sql', 'importContacts.sql', 'logoDesFactures.sql', 'logoDesFacturesSuppression.sql',
       'mentionsFigees.sql', 'montantsEtTauxALaValidation.sql', 'numerotationContinue.sql', 'objetsDAilleurs.sql', 'originalDUnImport.sql', 'originauxDesImports.sql', 'parametresFacturation.sql', 'pieceDUneFactureReprise.sql', 'piecesJointesEcartees.sql', 'relanceDesDemandesParEmail.sql', 'relancesDesFactures.sql', 'remisesDesLignes.sql', 'reprisesAuClient.sql', 'rls.sql',

@@ -4,10 +4,11 @@ import {
   type Scenario,
 } from '../test/contratsFonctions'
 import {
-  ADRESSE_DE_REPONSE_BAISSEE, ADRESSE_DE_REPONSE_LEVEE, ID, PERSONNES, adresseDeReponseBaissee, decrire, depensesDe, prechauffer,
-  sourceDe, type Monde,
+  ADRESSE_CONFIRMEE_BAISSEE, ADRESSE_CONFIRMEE_LEVEE, ADRESSE_DE_REPONSE_BAISSEE, ADRESSE_DE_REPONSE_LEVEE, ID, PERSONNES,
+  adresseConfirmeeLevee, adresseDeReponseBaissee, decrire, depensesDe, prechauffer, sourceDe, type Monde,
 } from '../test/fonctionsEdge'
 import { ADRESSE_DE_REPONSE_PREVUE } from './adresseDeReponse'
+import { ADRESSE_DE_REPONSE_CONFIRMEE_PREVUE } from './adresseDeReponseConfirmee'
 
 // L'ADRESSE DE RÉPONSE DU DOSSIER (MAIL-REPONSE-Q1 (A)), en HTTP, sur la vraie source de send-email : servie (la constante LEVÉE
 // depuis que la migration `adresse_de_reponse` est en production, 323, MAILREPONSE-migration (A)) et baissée en mémoire (l'état
@@ -57,7 +58,11 @@ function preparer(envois: Record<string, unknown>[], adresse?: unknown) {
   }
 }
 
-beforeAll(() => { for (const s of [servie(), baissee()]) prechauffer(s) })
+const confirmeeLevee = () => adresseConfirmeeLevee(servie())
+const lectures = (m: Monde) => m.journal.filter((e) => e.genre === 'rpc'
+  && (e.nom === 'adresse_de_reponse_du_dossier' || e.nom === 'adresse_de_reponse_de_l_envoi'))
+
+beforeAll(() => { for (const s of [servie(), baissee(), confirmeeLevee()]) prechauffer(s) })
 
 describe('la constante de send-email et son jumeau de l’application', () => {
   it('servie, levée, une fois exactement ; baissée en mémoire, rien d’autre ne change ; le drapeau la redit', () => {
@@ -69,7 +74,7 @@ describe('la constante de send-email et son jumeau de l’application', () => {
 
   it('l’adresse se lit avant le plafond, qui reste le dernier contrôle, et elle seule part en `replyTo`', () => {
     const gestionnaire = servie().slice(servie().indexOf('Deno.serve('))
-    const lecture = gestionnaire.indexOf('await adresseDeReponse(admin, dossierId, type, callerData.user.email ?? null)')
+    const lecture = gestionnaire.indexOf('await adresseDeReponse(admin, dossierId, type, callerData.user.email ?? null, callerData.user.id)')
     expect(lecture).toBeGreaterThan(0)
     expect(lecture).toBeLessThan(gestionnaire.indexOf('if (!lus.droits.cabinet || relanceDeDemande) {'))
     expect(gestionnaire.match(/replyTo:/g)).toHaveLength(1)
@@ -159,5 +164,100 @@ describe('levée (servie)', () => {
     const envois: Record<string, unknown>[] = []
     await jouerScenario(SEND, RELANCE_DE_PIECES, contexte, { source: plante, apres: preparer(envois, ADRESSE_DU_DOSSIER) })
     expect(envois.map((e) => e.replyTo)).toEqual([ADRESSE_DU_DOSSIER])
+  })
+})
+
+// ── MAIL-REPONSE-Q2 (C) : l'adresse posée par le client ne vaut que pour ses propres envois tant que le cabinet ne l'a pas
+// confirmée (la préparée 66, `adresse_de_reponse_confirmee`, PAS APPLIQUÉE). La constante `ADRESSE_DE_REPONSE_CONFIRMEE_EN_BASE`
+// servie BAISSÉE ; levée en mémoire (la source d'après la migration). Le faux modélise la base d'après : une version qui porte
+// l'état de son adresse, l'adresse en vigueur remonte la chaîne tant qu'elle est proposée.
+
+const ADRESSE_CONFIRMEE = 'cabinet.factures@example.test'
+const ADRESSE_PROPOSEE = 'praticien.propose@example.test'
+const CLIENT_VENTES_FACTURE = scenario('client « Ventes » : le 30e e-mail du jour part, et il est journalisé à son nom')
+
+/** Ce que Resend a reçu, gardé ; et deux versions : le cabinet a posé une adresse (confirmée), le client l'a changée (proposée). */
+function preparerLaChaine(envois: Record<string, unknown>[]) {
+  return (m: Monde) => {
+    m.resend.envoyer = (message) => { envois.push(message as Record<string, unknown>); return { data: { id: 'courriel-envoye' }, error: null } }
+    const versions = (m.base.parametres_facturation ??= [])
+    versions.push(
+      { id: 'pf000000-0000-4000-8000-0000000000b1', dossier_id: ID.dossier, remplace_id: null, adresse_de_reponse: ADRESSE_CONFIRMEE,
+        adresse_de_reponse_etat: 'confirmee', adresse_de_reponse_posee_par: PERSONNES.chef.id },
+      { id: 'pf000000-0000-4000-8000-0000000000b2', dossier_id: ID.dossier, remplace_id: 'pf000000-0000-4000-8000-0000000000b1',
+        adresse_de_reponse: ADRESSE_PROPOSEE, adresse_de_reponse_etat: 'proposee', adresse_de_reponse_posee_par: PERSONNES.client.id },
+    )
+  }
+}
+
+describe('MAIL-REPONSE-Q2 (C) : la constante de send-email et son jumeau', () => {
+  it('servie, baissée, une fois exactement ; levée en mémoire, rien d’autre ne change ; le drapeau de l’application la redit', () => {
+    expect(servie().split(ADRESSE_CONFIRMEE_BAISSEE)).toHaveLength(2)
+    expect(servie()).not.toContain(ADRESSE_CONFIRMEE_LEVEE)
+    expect(confirmeeLevee().replace(ADRESSE_CONFIRMEE_LEVEE, ADRESSE_CONFIRMEE_BAISSEE)).toBe(servie())
+    expect(servie().includes(ADRESSE_CONFIRMEE_LEVEE)).toBe(ADRESSE_DE_REPONSE_CONFIRMEE_PREVUE)
+  })
+})
+
+describe('MAIL-REPONSE-Q2 (C) : baissée (servie)', () => {
+  it('l’adresse se lit par la lecture de 323, qui rend, la migration en base, l’adresse en vigueur à tous — le client compris', async () => {
+    for (const s of [FACTURE_DU_CABINET, CLIENT_VENTES_FACTURE]) {
+      const envois: Record<string, unknown>[] = []
+      const { monde, r } = await jouerScenario(SEND, s, contexte, { source: servie(), apres: preparerLaChaine(envois) })
+      expect(r.statut, s.nom).toBe(200)
+      expect(envois.map((e) => e.replyTo), s.nom).toEqual([ADRESSE_CONFIRMEE])
+      expect(lectures(monde).map((e) => decrire(e)), s.nom).toEqual(['rpc adresse_de_reponse_du_dossier (service)'])
+    }
+  })
+})
+
+describe('MAIL-REPONSE-Q2 (C) : levée (la source d’après la migration)', () => {
+  it('tout ce que send-email joue passe encore', async () => {
+    const source = confirmeeLevee()
+    const fautes: string[] = []
+    for (const s of TOUS) {
+      for (const f of await jugerScenario(SEND, s, contexte, source)) fautes.push(`${s.nom} — ${f}`)
+    }
+    expect(fautes).toEqual([])
+  })
+
+  it('le client qui l’a posée envoie sous l’adresse proposée ; le cabinet sous la confirmée ; l’expéditeur part en base', async () => {
+    const cas = [
+      { s: CLIENT_VENTES_FACTURE, attendu: ADRESSE_PROPOSEE },
+      { s: FACTURE_DU_CABINET, attendu: ADRESSE_CONFIRMEE },
+      { s: RELANCE_DU_CABINET, attendu: ADRESSE_CONFIRMEE },
+    ]
+    for (const { s, attendu } of cas) {
+      const envois: Record<string, unknown>[] = []
+      const { monde, r } = await jouerScenario(SEND, s, contexte, { source: confirmeeLevee(), apres: preparerLaChaine(envois) })
+      expect(r.statut, s.nom).toBe(200)
+      expect(envois.map((e) => e.replyTo), s.nom).toEqual([attendu])
+      // L'adresse rendue dépend du compte que la fonction reçoit (le faux le lit, comme la base) : elle prouve qu'il part.
+      expect(lectures(monde).map((e) => decrire(e)), s.nom).toEqual(['rpc adresse_de_reponse_de_l_envoi (service)'])
+    }
+  })
+
+  it('une lecture qui échoue : 503, rien d’envoyé ni dépensé', async () => {
+    const envois: Record<string, unknown>[] = []
+    const { monde, r } = await jouerScenario(SEND, CLIENT_VENTES_FACTURE, contexte, {
+      source: confirmeeLevee(),
+      apres: (m) => {
+        preparerLaChaine(envois)(m)
+        m.pannes.push({ rpc: 'adresse_de_reponse_de_l_envoi', erreur: { message: `délai dépassé pour ${ADRESSE_PROPOSEE}`, code: '57014' } })
+      },
+    })
+    expect(r.statut).toBe(503)
+    expect(envois).toEqual([])
+    expect(depensesDe(monde.journal).map(decrire)).toEqual([])
+    expect(monde.journaux.some((j) => j.texte.includes(ADRESSE_PROPOSEE))).toBe(false)
+  })
+
+  it('un défaut planté : la lecture de 323 gardée, levée — le client perdrait l’adresse qu’il a posée', async () => {
+    const plante = confirmeeLevee().replace('await admin.rpc("adresse_de_reponse_de_l_envoi", { p_dossier: dossierId, p_expediteur: expediteur })',
+      'await admin.rpc("adresse_de_reponse_du_dossier", { p_dossier: dossierId })')
+    expect(plante).not.toBe(confirmeeLevee())
+    const envois: Record<string, unknown>[] = []
+    await jouerScenario(SEND, CLIENT_VENTES_FACTURE, contexte, { source: plante, apres: preparerLaChaine(envois) })
+    expect(envois.map((e) => e.replyTo)).toEqual([ADRESSE_CONFIRMEE])
   })
 })
