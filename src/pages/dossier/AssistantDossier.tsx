@@ -1,6 +1,7 @@
 import { IconAssistant } from '../../components/icons'
 import PanneauDroit from '../../components/PanneauDroit'
 import { usePanneauDroit } from '../../lib/panneauDroit'
+import { useBulleMasqueePendantLeDefilement } from '../../lib/bulleAuDefilement'
 import AssistantTab from './AssistantTab'
 
 // L'assistant n'est pas une étape du dossier : il sert « à tout moment, sur n'importe quelle
@@ -11,6 +12,8 @@ const NOM = 'assistant'
 
 export default function AssistantDossier({ dossierId, dossierNom }: { dossierId: string; dossierNom: string | null }) {
   const { ouvert, basculer, fermer } = usePanneauDroit(NOM)
+  // Effacée pendant un défilement, revenue à l'arrêt (ASSIST-BULLE-Q1 (B), lib/bulleAuDefilement.ts) ; jamais l'assistant ouvert.
+  const masquee = useBulleMasqueePendantLeDefilement(!ouvert)
   return (
     <>
       {/* `key` : une instance par dossier. Cette page ne se remonte pas quand on passe d'un dossier à
@@ -30,7 +33,7 @@ export default function AssistantDossier({ dossierId, dossierNom }: { dossierId:
         aria-label={ouvert ? "Fermer l'assistant" : "Ouvrir l'assistant"}
         aria-expanded={ouvert}
         aria-controls="panneau-droit"
-        className="assistant-bouton"
+        className={`assistant-bouton${masquee ? ' masquee' : ''}`}
       >
         <IconAssistant width={24} height={24} />
       </button>
