@@ -77,9 +77,9 @@ describe('l’espace client sous les modules', () => {
     })
   }
 
-  it('socle seul : l’accueil, « Mes pièces », « Mes informations », « Mon échéancier », « Ma caisse » et la sécurité ; ni « Ma simulation » (la tenue)', () => {
+  it('socle seul : l’accueil, « Mes pièces », « Mes informations », « Mon échéancier », « Ma caisse », la sécurité et les licences ; ni « Ma simulation » (la tenue)', () => {
     expect(ROUTES_DE_L_ESPACE_CLIENT.filter((r) => routeDuClientOuverte(r, []))).toEqual(
-      ['/accueil', '/mes-pieces', '/mes-informations', '/mon-echeancier', '/ma-caisse', '/securite'],
+      ['/accueil', '/mes-pieces', '/mes-informations', '/mon-echeancier', '/ma-caisse', '/securite', '/licences-des-composants'],
     )
   })
 })

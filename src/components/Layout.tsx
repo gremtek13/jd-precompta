@@ -252,6 +252,11 @@ function Coque() {
           <IconCadenas width={16} height={16} />
           Sécurité du compte
         </NavLink>
+        {/* Les composants de tiers servis avec l'application et leurs licences (HEIC-Q4) : aux deux espaces, la même page. */}
+        <NavLink to="/licences-des-composants" className={({ isActive }) => `nav-menu-item${isActive ? ' active' : ''}`} onClick={fermer}>
+          <IconDocuments width={16} height={16} />
+          Licences des composants
+        </NavLink>
         <BoutonInstallation nomApplication={branding?.logoUrl ? branding.nom : NOM_DU_PRODUIT} fermerMenu={fermer} />
         <button type="button" className="nav-menu-item" onClick={() => { toggleTheme(); fermer() }}>
           {theme === 'dark' ? <IconSun width={16} height={16} /> : <IconMoon width={16} height={16} />}

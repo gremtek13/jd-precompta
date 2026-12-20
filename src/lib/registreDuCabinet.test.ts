@@ -102,6 +102,8 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   // 4 depuis la relecture adverse du 12/12/2026 : les trois phrases d'une coupure de la clé `client` de COUPURES, choisie par
   // `estCabinet` comme le message de la session.
   ['src/lib/commentaires.ts', 4, BRANCHE_CLIENT],
+  // La phrase de la clé `client` de MOTS_DES_LICENCES.adresse, choisie par l'espace de la page « Licences des composants » (HEIC-Q4).
+  ['src/lib/licencesDesComposants.ts', 1, BRANCHE_CLIENT],
   ['src/pages/dossier/AdresseReceptionModal.tsx', 12, BRANCHE_CLIENT],
   ['src/pages/dossier/ArticleChoixModal.tsx', 1, BRANCHE_CLIENT],
   ['src/pages/dossier/ArticlesVue.tsx', 6, BRANCHE_CLIENT],

@@ -10,6 +10,7 @@ import { prechargerLOngletDeLAdresse } from './dossier/chargeursDesOnglets'
 // morceau de trop, jamais un écran de plus.
 export const CHARGEURS_DES_PAGES = {
   SecuriteDuCompte: () => import('./SecuriteDuCompte'),
+  LicencesDesComposants: () => import('./LicencesDesComposants'),
   DossiersList: () => import('./DossiersList'),
   DossierDetail: () => import('./DossierDetail'),
   ClientHome: () => import('./ClientHome'),
@@ -39,7 +40,7 @@ export type PageChargee = keyof typeof CHARGEURS_DES_PAGES
 export type EspaceDeLaPage = 'cabinet' | 'client'
 
 // Les routes de chaque espace et la page qu'elles montent, comme App.tsx les déclare (chargeursDesPages.test.ts les confronte).
-// `/securite` est aux deux espaces.
+// `/securite` et `/licences-des-composants` sont aux deux espaces.
 const PAGES_DU_CLIENT: Readonly<Record<string, PageChargee>> = {
   '/accueil': 'ClientHome',
   '/mes-pieces': 'ClientUpload',
@@ -58,6 +59,7 @@ const PAGES_DU_CLIENT: Readonly<Record<string, PageChargee>> = {
   '/mon-analyse': 'ClientAnalyse',
   '/ma-tresorerie': 'ClientTresorerie',
   '/securite': 'SecuriteDuCompte',
+  '/licences-des-composants': 'LicencesDesComposants',
 }
 
 const PAGES_DU_CABINET: Readonly<Record<string, PageChargee>> = {
@@ -67,6 +69,7 @@ const PAGES_DU_CABINET: Readonly<Record<string, PageChargee>> = {
   '/apparence': 'CabinetBrandingPage',
   '/retour-banque': 'RetourBanque',
   '/securite': 'SecuriteDuCompte',
+  '/licences-des-composants': 'LicencesDesComposants',
 }
 
 // Ce que monte la redirection `*` de chaque espace.

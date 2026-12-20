@@ -319,7 +319,7 @@ export const MODULE_DE_L_ONGLET: Readonly<Record<DossierTab, Module>> = {
 export const ROUTES_DE_L_ESPACE_CLIENT = [
   '/accueil', '/mes-pieces', '/mes-informations', '/ma-simulation', '/mon-echeancier', '/mes-ventes', '/ma-banque',
   '/ma-caisse', '/mes-comptes', '/mes-documents', '/mes-lettres-de-mission', '/mes-demandes', '/mes-achats',
-  '/mes-notes-de-frais', '/mon-analyse', '/ma-tresorerie', '/securite',
+  '/mes-notes-de-frais', '/mon-analyse', '/ma-tresorerie', '/securite', '/licences-des-composants',
 ] as const
 export type RouteDeLEspaceClient = typeof ROUTES_DE_L_ESPACE_CLIENT[number]
 
@@ -348,12 +348,13 @@ export const MODULE_DE_LA_ROUTE: Readonly<Record<RouteDeLEspaceClient, Module>> 
   '/mon-analyse': 'espace_client',
   '/ma-tresorerie': 'espace_client',
   '/securite': 'socle',
+  '/licences-des-composants': 'socle',
 }
 
 /** Les routes du cabinet (App.tsx, le bloc `role === 'cabinet'`), hors de la redirection `*`. */
 export const ROUTES_DU_CABINET = [
   '/dossiers', '/dossiers/:id', '/dossiers/:id/:tab', '/comptes-master', '/equipe', '/apparence', '/retour-banque',
-  '/securite',
+  '/securite', '/licences-des-composants',
 ] as const
 export type RouteDuCabinet = typeof ROUTES_DU_CABINET[number]
 
@@ -368,6 +369,7 @@ export const MODULE_DE_LA_ROUTE_DU_CABINET: Readonly<Record<RouteDuCabinet, Modu
   '/apparence': 'socle',
   '/retour-banque': 'connexion_bancaire',
   '/securite': 'socle',
+  '/licences-des-composants': 'socle',
 }
 
 /** Ce qui, dans les routes, n'est l'écran d'aucun module, avec sa raison. */
