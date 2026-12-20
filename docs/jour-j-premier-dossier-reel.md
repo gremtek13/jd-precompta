@@ -4,25 +4,23 @@ Le premier dossier réel est celui d'un praticien de santé, en bénéfices non 
 doit entrer vers la mi-janvier 2027. Voici, dans l'ordre, ce que le cabinet et la session font la veille et le jour même : qui agit,
 le geste exact, ce qui prouve qu'il est fait, ce qui arrive si on l'oublie. Les blocs SQL ne font que LIRE, une requête à la fois ; le
 garde-fou de l'étape 3 les laisse partir seuls (rejoué le 19/12/2026 sur chacun d'eux). Tout geste qui écrit en base est du cabinet,
-ou attend son accord. **État relevé en production le 19/12/2026 au soir** (lectures seules) : à relire la veille, chaque chiffre
-ci-dessous se reprend par son bloc. « À vérifier » marque ce qui n'a pas pu être établi.
+ou attend son accord. **État relevé en production le 19/12/2026 au soir** (lectures seules), **dépôt relu le 20/12/2026** : à relire la veille, chaque
+chiffre ci-dessous se reprend par son bloc. « À vérifier » marque ce qui n'a pas pu être établi.
 
 ## 0. L'état de la production au 19/12/2026
 
-- **Migrations : 329**, la dernière `20261219160713` (la n° 59 `cotisations_a_la_validation`, appliquée ce soir-là). Son rangement
-  dans `supabase/schema/` et la levée de `COTISATIONS_A_LA_VALIDATION_PREVUES` (`src/lib/cotisationRapprochee.ts`, encore baissé sur
-  le dépôt du 19/12) restent à faire par la session dans le même commit, puis les trois contrôles de l'export (à vérifier le jour J :
-  le fichier `20261219160713_cotisations_a_la_validation.sql` présent dans `supabase/schema/`, le drapeau levé).
+- **Migrations : 329**, la dernière `20261219160713` (la n° 59 `cotisations_a_la_validation`). Dans le dépôt (20/12/2026) : son
+  fichier est rangé dans `supabase/schema/`, les trois contrôles de l'export sont rendus, `COTISATIONS_A_LA_VALIDATION_PREVUES` est levé.
 - **Edge Functions** (versions lues par `list_edge_functions`) : `agent-comptable` v78, `extract-piece` v60, `receive-email` v37,
   `send-email` v24, `create-client-access` v25, `create-team-member` v17, `plateforme-agreee` v23, `superpdp-emit` v25,
   `superpdp-sync` v17, `superpdp-credentials` v9, `delete-cabinet` v9, `create-cabinet` v11, `proposer-categorie` v7,
   `banque-connexion` v7, `taux-change-bce` v7, `evaluer-extraction` v12 ; `bright-task` (hors du dépôt, à supprimer quand un outil le
-  permettra). Seule `receive-email` a changé dans le dépôt depuis son déploiement (étape 1.2) ; les autres n'ont aucun commit depuis
-  leur commit de déploiement — à confirmer par `allerretour.py` avant d'y toucher.
+  permettra). Dans le dépôt, `receive-email` (étape 1.2) et `agent-comptable` (sa copie de `cotisationsAEcrire`, alignée sur la n° 59) ont changé
+  depuis leur déploiement ; les autres, rien relevé — à confirmer par `allerretour.py` avant d'y toucher.
 - **Six dossiers, tous fictifs** : `test` (`001c7ed7`) ; « DARNIS » (`ac538d93`), que vingt-trois essais citent ; « 2023 »
   (`6f4f7ac3`) ; « deltasoins 10 » (`fa9d4123`), sans accès ni citation ; « Dossier fictif de démonstration » (`de305000…0001`, le
   fichier de sauvegarde de `src/test/dossierDeDemonstration.ts` restauré le 16/11/2026) ; « Démonstration » (`de300000…3025`, collé
-  le 16/12/2026). Aucun n'est désigné dossier du cabinet.
+  le 16/12/2026). Aucun n'est désigné dossier du cabinet. `de305000` se supprime avec « deltasoins 10 » le jour J (DEMO305-Q1 (A)).
 - **Le compte client d'essai** (`797fe440`) a un accès sur quatre dossiers : `test`, `ac538d93`, `6f4f7ac3` et `de305000`. Un second
   compte client (`83dfdfdd`, l'« autre compte » de trois essais) a un accès sur `test`.
 - **Le membre d'équipe d'essai** (`3e3b0000…0001`, rôle « comptable », affecté à `test` seul) existe ; l'équipe compte deux membres,
@@ -31,25 +29,30 @@ ci-dessous se reprend par son bloc. « À vérifier » marque ce qui n'a pas pu 
 
 ## 1. La veille : ce qui doit être fermé avant que les données arrivent
 
-- **1.1 Trois migrations préparées attendent l'accord du cabinet**, chacune sur sa fiche de la page des arbitrages
-  (`outils/preparees/tableau.json`, chaîne `29, 57, 60, 61, 20`, la 59 étant passée) :
-  - la n° 57 `verrou_de_la_piece_reglee` (fiche VERROU57, migration et Q2) : ferme la course rare entre un règlement par le relevé et
-    le changement du type de la pièce ; aucun écran ne change ;
-  - la n° 60 `bareme_du_dernier_millesime_publie` (KM2027-Q1 tranchée, fiche KM2027-migration) : sans elle, **du 1er janvier 2027 à
-    l'entrée du barème de 2027, aucune note de kilomètres de 2027 ne s'enregistre** ; avec elle, la note prend le barème de 2026 et le
-    dit, `BAREME_DU_DERNIER_MILLESIME_PREVU` (`src/lib/notesDeFrais.ts`) levé dans le même commit ;
-  - la n° 61 `mouvement_ecrit_garde_sa_date` : attend d'abord la réponse à MOUV-DATE-Q1 (pas encore tranchée), puis sa fiche ; elle
-    refuse qu'un mouvement déjà classé ou écrit change de date ou de montant.
-  Preuve : le bloc A rend 329 plus le nombre de migrations appliquées, puis les trois contrôles de l'export. Si on l'oublie : rien ne
-  casse pour la 57 et la 61 (un défaut rare reste ouvert) ; pour la 60, le praticien ne saisit pas ses kilomètres de 2027. Toute
-  migration posée après l'étape 3 coûte un bouton par essai rejoué. Ne concernent pas ce dossier : la n° 29 (étape 4.6 seulement), la
-  n° 20 (double authentification exigée en base, après le MVP, SEC2-Q1), les préparées des sociétés (12 à 18) et e7a.
-- **1.2 `receive-email` à redéployer** (la session, sur l'accord du cabinet). Quatre commits du 19/12/2026 que la v37 n'a pas : une
+- **1.1 Six migrations préparées, relues et prêtes, PAS appliquées** (`outils/preparees/tableau.json`, chaîne `12` à `18`, `29`, `57`,
+  `60` à `64`, `20`). Réponses du cabinet des 19 et 20/12/2026 :
+  - **n° 57** `verrou_de_la_piece_reglee` (VERROU57-migration (A)) : **à coller par le cabinet** (le bloc est donné dans la
+    conversation, avec sa ligne d'historique) ; ferme la course rare entre un règlement par le relevé et le changement du type de la pièce ;
+  - **n° 60** `bareme_du_dernier_millesime_publie` (KM2027-migration (A)) : la session l'applique par l'outil, **avant le 01/01/2027**,
+    puis lève `BAREME_DU_DERNIER_MILLESIME_PREVU` (`src/lib/notesDeFrais.ts`, baissé) dans le même commit, ce qui active l'affichage ;
+    sans elle, aucune note de kilomètres de 2027 ne s'enregistre avant l'entrée du barème de 2027 ;
+  - **n° 61** `mouvement_ecrit_garde_sa_date` (MOUV-DATE-Q1 (A)) : par l'outil, après les essais restants ; un mouvement déjà classé ou
+    écrit ne change plus de date ni de montant ;
+  - **n° 62** `mouvement_lie_ne_se_supprime_pas` (MOUVSUPPR-migration (A)) : par l'outil, après la 61 ;
+  - **n° 63** `piece_citee_par_une_ecriture_libre_figee` (P3-INTEG (A), fiche PIECECITEE-migration) et **n° 64**
+    `date_de_depot_tenue_par_la_base` (P4-DATE (A), fiche DATEDEPOT-migration) : **fiches en attente** du cabinet.
+  Preuve : le bloc A rend 329 plus le nombre de migrations appliquées, puis les trois contrôles de l'export. Si on l'oublie : rien
+  ne casse pour la 57, la 61 et la 62 (un défaut rare reste ouvert) ; pour la 60, le praticien ne saisit pas ses kilomètres de 2027 ;
+  les 63 et 64 gardent ouvertes deux fenêtres dites à la rencontre de janvier. Toute migration posée après l'étape 3 coûte un bouton
+  par essai rejoué : tout se pose avant. Ne concernent pas ce dossier : la n° 29 (étape 4.6 seulement), la n° 20 (double
+  authentification exigée en base, après le MVP, SEC2-Q1), les préparées des sociétés (12 à 18) et e7a.
+- **1.2 `receive-email` à redéployer** (la session, sur l'accord du cabinet). Des commits des 19 et 20/12/2026 que la v37 n'a pas : une
   photo HEIC sous un nom d'image s'écarte sous la raison « format » ; la pièce jointe lue sous la borne d'une pièce, chaque appel
   sous un délai et une borne ; un échec passager de Resend, du stockage ou de la base rend 503 pour que Resend rejoue, la dernière
-  tentative (au-delà de 22 h) consignée en dépôt échoué ; le SDK de Resend épinglé. Sans migration. Le déploiement importe le dépôt
-  public à un commit : ces commits doivent d'abord être sur `main`. `extract-piece` ne change pas ; si elle devait être redéployée
-  avec elle, **toujours `receive-email` avant `extract-piece`** (CLAUDE.md). `verify_jwt = false` (`supabase/config.toml`). Preuve :
+  tentative (au-delà de 22 h) consignée en dépôt échoué ; le SDK de Resend épinglé ; une seconde relecture (401 et 403 passagers de Resend, un `created_at` à plus d'une heure dans le
+  futur tenu pour illisible, un fichier déposé sans réponse retiré et vérifié). Sans migration. Le déploiement importe le dépôt
+  public à un commit : ces commits doivent d'abord être sur `main`. `extract-piece` ne change pas ; **`agent-comptable` se redéploie dans le même temps** (sa copie de `cotisationsAEcrire`, alignée sur
+  la n° 59). Si `extract-piece` devait être redéployée avec elles, **toujours `receive-email` avant `extract-piece`** (CLAUDE.md). `verify_jwt = false` (`supabase/config.toml`). Preuve :
   `allerretour.py`, puis `list_edge_functions` rend v38. Si on l'oublie : la photo d'iPhone envoyée par e-mail entre au stockage
   comme un fichier illisible, et une panne passagère de Resend perd la pièce jointe sans rejeu.
 - **1.3 L'accès d'essai retiré du dossier `test`** (RLSPREM-Q1 (A)). Le cabinet, onglet Accès de `test`, retire l'accès du compte
@@ -75,23 +78,26 @@ from cabinet_admins c where c.user_id <> '3e3b0000-0000-4000-8000-000000000001';
 - **1.5 Les drapeaux baissés qui touchent ce dossier** ne bloquent pas l'entrée des données. Chacun, et ce qui le lève :
   - `SAISIES_2035_EXPORTEES` (CC, CL, DE et le reste de DB) : la 2035 de 2025 déposée (2035S3-Q3) ; `CASES_SCM_ET_ETABLISSEMENT_PREVUES`
     (CD, CM, CG, BE) : la même, puis la migration n° 29 (CASES66-migration (B)) — étape 4.6 ;
-  - `CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU` : OFX-COUV-Q1 ; `REMEDE_DU_RELEVE_PREVU` (retirer un mouvement entré deux fois) :
-    REL-BQ1-Q10 ; `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU` : VALID-RELEVE-Q1 est tranchée (« Bloquer la validation »), il attend
-    `REMEDE_DU_RELEVE_PREVU` ;
-  - `JUMEAUX_A_L_IMPORT_PREVUS` (le même mois importé sous deux formats) : ce qui le lève n'est écrit nulle part — à vérifier ;
-  - `CONVERSION_HEIC_PREVUE` (la photo HEIC convertie en JPEG dans le navigateur ; baissé, elle se refuse au dépôt avec son remède) :
-    ce qui le lève n'est écrit nulle part — à vérifier ; un essai sur un vrai iPhone s'impose avant (étape 5) ;
+  - `CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU` (OFX-COUV-Q1 (A), OFXV-Q1 (A), OFXV-Q3 (B)) et `REMEDE_DU_RELEVE_PREVU` (retirer un
+    mouvement entré deux fois ; REL-BQ1-Q10 (A), REMEDE-Q2 (A)) : décidés, **en cours d'écriture** ;
+    `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU` : VALID-RELEVE-Q1 est tranchée (« Bloquer la validation »), il attend le remède ;
+  - **levés** (le dépôt, 20/12/2026) : `JUMEAUX_A_L_IMPORT_PREVUS` (JUMEAUX-Q1 (A) : le même mois importé sous deux formats ne
+    s'importe plus en double) et `CONVERSION_HEIC_PREVUE` (HEIC-Q2 : la photo HEIC se convertit en JPEG dans le navigateur) ; un essai
+    sur un vrai iPhone reste à faire (étape 5) ;
+  - PRAT-OFX-Q1 (A) (le praticien dépose un OFX ou un QIF : une migration), MAIL-REPONSE-Q2 (C) (l'adresse de réponse posée par le
+    client ne vaut que pour ses envois tant que le cabinet ne l'a pas confirmée), PAGES-Q3 (B) (la réservation d'un document refusé
+    d'emblée se rend) et SORTIE151-Q1 (A) (les recettes d'avant la reprise saisies, pour l'art. 151 septies) : décidés, **en cours de
+    préparation** ;
   - `DU_CONTRE_PAYE_PREVU` (ce que l'assurance maladie doit) : DU-Q1, après un premier import réel des deux côtés ;
-  - `BAREME_DU_DERNIER_MILLESIME_PREVU` : la n° 60 (1.1) ; `COTISATIONS_A_LA_VALIDATION_PREVUES` : le rangement de la 59 (§ 0).
+  - `BAREME_DU_DERNIER_MILLESIME_PREVU` : la n° 60 (1.1) ; `COTISATIONS_A_LA_VALIDATION_PREVUES` est levé.
 
 ## 2. MVP-D8 : le dossier fictif en trop se supprime, les autres restent
 
 MVP-D8 (A) garde `test` et les deux dossiers où le compte client d'essai avait ses accès (`ac538d93` et `6f4f7ac3`), que les essais de
-la base supposent ; « Démonstration » (`de300000…3025`) reste pour la rencontre de janvier. Le dossier qui se supprime est
-**« deltasoins 10 » (`fa9d4123`)** : aucun accès, aucune occurrence dans le dépôt. **À trancher par le cabinet** : « Dossier fictif de
-démonstration » (`de305000…0001`), restauré le 16/11/2026 et ouvert depuis au compte client d'essai, que MVP-D8 ne connaissait pas ;
-seuls les tests le nomment (son identifiant de fichier), aucun essai de la base. La veille, la session relance le bloc D, cherche les
-identifiants retenus dans tout le dépôt et les présente au cabinet.
+la base supposent ; « Démonstration » (`de300000…3025`) reste pour la rencontre de janvier. Se suppriment ce jour-là :
+**« deltasoins 10 » (`fa9d4123`)** (aucun accès, aucune occurrence dans le dépôt) et **« Dossier fictif de démonstration »
+(`de305000…0001`)**, restauré le 16/11/2026 (DEMO305-Q1 (A)). La veille, la session relance le bloc D et cherche les identifiants
+dans tout le dépôt avant de présenter la liste au cabinet.
 
 ```sql
 -- D. Les dossiers (la veille seulement, quand rien de réel n'existe encore).
@@ -101,7 +107,7 @@ select d.id, d.nom, d.created_at::date as cree_le,
 from dossiers d order by d.created_at;
 ```
 
-Pour chaque dossier à supprimer, le cabinet : Informations, carte « Sauvegarde des données », « Télécharger la sauvegarde » ; au tableau
+Pour chacun des deux dossiers, le cabinet : Informations, carte « Sauvegarde des données », « Télécharger la sauvegarde » ; au tableau
 de bord, « Copier les fichiers des dossiers en un ZIP » puis « Recharger le manifeste (MANIFESTE.txt) » ; enfin Informations, « Zone
 dangereuse », dont la confirmation rappelle ces deux dates. Preuve : le bloc D ne le montre plus. Si on l'oublie : un dossier de trop,
 rien d'autre. Les essais de production supposent ensuite `test`, le client d'essai, ses dossiers et le membre d'équipe d'essai.
@@ -148,8 +154,11 @@ from memberships where dossier_id = '<identifiant du dossier réel>';
   bordereau qu'elle reconnaît, la consigne couvre le reste. Si on l'oublie : des données de santé entrent chez un hébergeur non
   certifié pour elles.
 - **4.4 Le relevé.** Onglet Banque, « Importer un relevé bancaire », compte par compte : de préférence un CSV qui porte le solde, ou
-  le PDF du relevé, qui prouvent la couverture de chaque mois ; un OFX ne la prouve pas tant qu'OFX-COUV-Q1 n'est pas tranchée. Le
-  même mois sous deux formats se double tant que `JUMEAUX_A_L_IMPORT_PREVUS` est baissé : un seul format par mois.
+  le PDF du relevé, qui prouvent la couverture de chaque mois ; un OFX ne la prouve pas tant que son contrôle
+  (OFX-COUV-Q1 (A)) est en cours d'écriture. Le même mois sous deux formats est reconnu à l'import (JUMEAUX-Q1 (A)) : un seul format
+  par mois reste la règle. Tant que PRAT-OFX-Q1 (A) est en préparation, le praticien exporte son relevé en CSV ou en PDF.
+  **BNPPRO-DATE-Q1** (l'export de la BNP professionnelle porte deux dates sans en-tête, l'application prend la première) : à
+  trancher dès qu'on connaît la banque du praticien ; si c'est la BNP, avant le premier import.
 - **4.5 L'ouverture de 2025.** Si le premier relevé part d'un solde non nul : Informations, carte « Balance d'un autre logiciel » (la
   banque, la caisse, les biens et leurs amortissements, l'emprunt, au 1er janvier 2025), sinon la validation de 2025 se refuse
   (`ouverture-sans-reprise`) ; un bien acquis avant 2025, par « Ajouter un bien repris » (Immobilisations).
@@ -162,8 +171,8 @@ from memberships where dossier_id = '<identifiant du dossier réel>';
 
 Aucun n'a encore eu lieu en production :
 - un vrai e-mail avec une pièce jointe vers l'adresse de collecte d'un dossier d'essai, après 1.2 (la pièce arrive « à valider ») ;
-- une photo HEIC prise sur iPhone : déposée dans « Mes pièces » (refusée avec son remède tant que `CONVERSION_HEIC_PREVUE` est baissé),
-  puis envoyée par e-mail (écartée sous « format », dite dans « Mes pièces ») ;
+- une photo HEIC prise sur iPhone (le cabinet) : déposée dans « Mes pièces » (convertie en JPEG dans le navigateur, HEIC-Q2), puis
+  envoyée par e-mail, après 1.2 (écartée sous « format », dite dans « Mes pièces ») ;
 - le lien « Mot de passe oublié » sur iPhone, depuis l'écran de connexion puis depuis l'onglet Accès ;
 - un relevé réel de la banque du praticien, dans le format qu'il obtient (les exports déjà éprouvés : `importReleveBanques.test.ts`) ;
 - la proposition de catégorie, un premier clic réel sur une pièce d'achat ;
@@ -171,21 +180,26 @@ Aucun n'a encore eu lieu en production :
 
 ## 6. Les gestes que seul le cabinet fait, dans l'ordre
 
-1. Trancher MOUV-DATE-Q1, puis les fiches VERROU57, KM2027-migration et celle de la 61 (1.1) ; la 57 se colle dans l'éditeur SQL, avec
-   sa ligne d'historique.
-2. Accorder le redéploiement de `receive-email` (1.2).
-3. Onglet Accès de `test` : retirer l'accès du compte client d'essai (1.3).
-4. Menu du compte, « Sécurité du compte » : inscrire son application d'authentification (1.4).
-5. Trancher le sort de `de305000` ; pour `fa9d4123` (et `de305000` s'il part) : sauvegarde, copie des fichiers attestée, « Zone
-   dangereuse » (§ 2).
-6. Tableau de bord de Supabase : désactiver les clés historiques (anon et service_role) — l'emplacement exact est à vérifier dans le
+1. Trancher les fiches de migration en attente : PIECECITEE-migration (n° 63) et DATEDEPOT-migration (n° 64), puis celles des migrations
+   en préparation (PRAT-OFX-Q1, SORTIE151-Q1…). La session applique par l'outil les n° 60, 61 et 62 (réponses données) ; la 60 avant le
+   01/01/2027.
+2. Coller la n° 57 dans l'éditeur SQL, avec sa ligne d'historique (bloc donné dans la conversation).
+3. Accorder le redéploiement de `receive-email` et d'`agent-comptable` (1.2).
+4. Onglet Accès de `test` : retirer l'accès du compte client d'essai (1.3).
+5. Menu du compte, « Sécurité du compte » : inscrire son application d'authentification (1.4).
+6. Le sort des dossiers d'essai : sauvegarde, copie des fichiers attestée, « Zone dangereuse » pour `fa9d4123` et `de305000` (§ 2).
+7. Tableau de bord de Supabase : désactiver les clés historiques (anon et service_role) — l'emplacement exact est à vérifier dans le
    tableau de bord (réglages du projet, clés d'API) ; rien de l'application ni des Edge Functions ne les lit plus.
-7. Tableau de bord de Supabase, authentification, modèles d'e-mail : le modèle « mot de passe oublié » en français (resté à faire
+8. Tableau de bord de Supabase, authentification, modèles d'e-mail : le modèle « mot de passe oublié » en français (resté à faire
    d'après CLAUDE.md, à vérifier).
-8. Obtenir de Resend l'accord de sous-traitance et sa durée de conservation des messages, avant que des e-mails réels y passent
+9. Obtenir de Resend l'accord de sous-traitance et sa durée de conservation des messages, avant que des e-mails réels y passent
    (RGPD.md, § 8.2).
-9. Accorder le branchement du garde-fou et faire l'épreuve (§ 3).
-10. Créer le dossier, l'accès, donner la consigne (§ 4).
+10. Accorder le branchement du garde-fou et faire l'épreuve (§ 3), une fois les migrations posées.
+11. Créer le dossier, l'accès, donner la consigne (§ 4).
+12. Garder chez soi les archives des sources de `docs/licences-des-composants.md` (LICENCE-Q1 (A) : huit fichiers, hors dépôt) ; la
+    relecture par un juriste vient plus tard.
+13. Essayer une vraie photo HEIC depuis un iPhone (§ 5).
+14. Faire une première copie des fichiers attestée (§ 7) ; aucune ne l'a jamais été.
 
 ## 7. Les sauvegardes
 
@@ -210,10 +224,12 @@ select raison, count(*) from pieces_jointes_ecartees
 where dossier_id = '<identifiant du dossier réel>' and recue_le > now() - interval '7 days' group by raison;
 ```
 
-## 9. Ce qui attend encore une décision du cabinet et touche ce dossier
+## 9. Ce qui attend encore une décision ou une écriture, et touche ce dossier
 
-MOUV-DATE-Q1, les fiches VERROU57 et KM2027-migration (1.1) ; OFX-COUV-Q1 et REL-BQ1-Q10 (le relevé) ; DU-Q1 (après un premier
-import des paiements de l'assurance maladie) ; 2035S3-Q3 et la migration n° 29 (la 2035 de 2025 déposée) ; CC2035-Q1 (le
-contre-calcul de la 2035) ; COT-DEBUT-Q2 (le début d'activité sous la tenue) ; le sort de `de305000` (§ 2) et celui de
-« Démonstration » après la rencontre, écrit nulle part. Pour un médecin de secteur I, MEDS4 attend la loi de finances pour 2026
-promulguée.
+- **Décisions du cabinet** : les fiches PIECECITEE-migration et DATEDEPOT-migration (1.1) ; BNPPRO-DATE-Q1 (la banque du praticien) ;
+  DU-Q1 (après un premier import des paiements de l'assurance maladie) ; 2035S3-Q3 et la migration n° 29 (la 2035 de 2025 déposée) ;
+  CC2035-Q1 (le contre-calcul de la 2035) ; COT-DEBUT-Q2 (le début d'activité sous la tenue) ; le sort de « Démonstration » après la
+  rencontre, écrit nulle part. HEIC-Q2 est levée dans le dépôt, son essai d'iPhone reste à faire.
+- **Décidé, en cours d'écriture ou de préparation** : OFX-COUV-Q1, OFXV-Q1, OFXV-Q3, REL-BQ1-Q10, REMEDE-Q2 (le relevé) ; PRAT-OFX-Q1,
+  MAIL-REPONSE-Q2, PAGES-Q3, SORTIE151-Q1.
+- Pour un médecin de secteur I, MEDS4 attend la loi de finances pour 2026 promulguée.
