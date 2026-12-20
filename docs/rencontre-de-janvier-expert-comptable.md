@@ -62,14 +62,21 @@ doit passer avant la validation du premier exercice réel, sinon deux formes d'e
 
 ## 4. Aucun horodatage des pièces par un tiers
 
-**Aujourd'hui.** Les dates de dépôt et de validation sont posées par la base au moment de l'écriture (par exemple `pieces.created_at`,
-`exercices_valides.valide_le`). Le témoin extérieur à la base est le paquet d'archive téléchargé et la copie des fichiers sur un support
-du cabinet, chacun avec un manifeste des empreintes SHA-256. Le cabinet a décidé de ne pas recourir à un horodatage par un tiers pour le
-premier dossier (INAL-Q2 : un prestataire qualifié, sur devis, plus tard).
+**Aujourd'hui.** Les dates de dépôt et de validation sont posées par la base au moment de l'écriture quand celle-ci n'en fournit pas
+(par exemple `pieces.created_at`, `exercices_valides.valide_le`) ; l'application n'en fournit jamais, sauf la restauration d'une
+sauvegarde, qui remet les dates d'origine. Le témoin extérieur à la base est le paquet d'archive téléchargé et la copie des fichiers
+sur un support du cabinet, chacun avec un manifeste des empreintes SHA-256. Le cabinet a décidé de ne pas recourir à un horodatage par
+un tiers pour le premier dossier (INAL-Q2 : un prestataire qualifié, sur devis, plus tard).
 **Ce qu'elle ne garantit pas.** Rien ne prouve, face à un tiers, la date à laquelle une pièce ou un exercice existait sous cette forme :
-qui administre la base pourrait réécrire une date. Une date de création fournie lors de l'insertion n'est pas, d'après l'export,
-écrasée par la base (à vérifier). L'horodatage par un tiers n'est imposé par aucun texte à une comptabilité ; il ne vaut que comme
-preuve renforcée.
+qui administre la base pourrait réécrire une date. Et une date de dépôt fournie par une écriture directe dans la base, hors de
+l'application, est aujourd'hui gardée telle quelle (vérifié le 20/12/2026 sur une réplique égale à la production) : par le client, sur
+ses propres dépôts (pièces, documents, commentaires), et par le cabinet partout, qui peut aussi la changer ensuite tant que la pièce
+n'est pas figée par un exercice validé. Aucun calcul fiscal n'en dépend, sauf en repli pour une pièce sans date (le jour de son dépôt
+tient alors lieu de date dans le FEC, la TVA et les écritures), qu'un préalable de la validation retient ; elle sert aussi de borne au
+contrôle des dates impossibles, et la piste d'audit la cite (« déposée le »). Une tenue de cette date par la base (l'instant de
+l'écriture, la restauration par le super-administrateur exceptée, et plus aucune mise à jour) est préparée, pas appliquée
+(`supabase/preparees/20261219200000_date_de_depot_tenue_par_la_base.sql`). L'horodatage par un tiers n'est imposé par aucun texte à
+une comptabilité ; il ne vaut que comme preuve renforcée.
 **La question.** Pour les dossiers que vous suivrez, la copie gardée par le cabinet suffit-elle comme témoin, ou souhaitez-vous un
 horodatage par un prestataire qualifié, et à quel moment (à chaque validation, ou au dépôt de chaque pièce) ?
 **Ce que la réponse changerait.** « Suffit » : rien. « À la validation » : un réglage et un appel à un prestataire choisi sur devis (le
