@@ -261,6 +261,11 @@
 --      `policies_anciennes_aux_seuls_connectes`, POLPUB-Q1 (A), la préparée 58, PRÉPARÉE) : aucune policy des schémas public
 --      et storage ne vise le rôle public, qui comprend l'anonyme (lu au catalogue). Deux mutations ; avant la migration, une
 --      ligne « EN ATTENTE », reconnue à l'empreinte des cinquante-trois policies d'hier (le bloc SM suit l'un ou l'autre état).
+--  32. La part professionnelle d'un bien du registre (bloc PB, en fin de fichier ; migration `part_professionnelle_des_biens`,
+--      MIXTE-Q1 (A), conception 71, la préparée 65, PRÉPARÉE) : le chef pose et lit la part d'un bien pour une année, un membre
+--      de l'équipe assigné la lit et la change (contrôles positifs) ; le client du dossier, un membre non assigné et l'anonyme
+--      n'en lisent rien ; ni le client ni le membre non assigné ne la posent, ne la changent ni ne la retirent ; le catalogue,
+--      les deux gardes comprises. Deux mutations ; avant la migration, une ligne « EN ATTENTE ».
 --
 -- Les écritures d'essai sont annulées par le mécanisme de sous-transaction de PL/pgSQL : un bloc
 -- `BEGIN ... EXCEPTION` est un point de reprise implicite, donc lever volontairement une exception à
@@ -15412,6 +15417,211 @@ begin
   insert into rls_mutation select m.mutation, m.attendu, m.observe, m.mord
     from jsonb_to_recordset(mutations) as m(mutation text, attendu text, observe text, mord boolean);
 end $pu$;
+
+-- ══ PB. La part professionnelle d'un bien du registre (conception 71, MIXTE-Q1 (A) ; migration `part_professionnelle_des_biens`, la préparée 65, PRÉPARÉE) ══
+-- Une table d'un dossier, lue et écrite par son cabinet (`admin_du_dossier` : son chef, un membre de l'équipe à qui le dossier est
+-- assigné, le super-administrateur), par une policy `for all`, la porte devant les gardes et sa garde ; aucun client, même celui du
+-- dossier. Elle s'écrit en direct, sans fonction : la policy seule tient le client. Le membre est le membre d'équipe d'essai
+-- (ESSAIS-Q1, outils/membre-d-essai/). Le reste (les refus sous leurs mots, le gel, le bien suivi aux frais réels comme véhicule,
+-- l'auteur et les dates) : `partProfessionnelleDesBiens.sql`, sur une réplique.
+--   PB1. Le chef pose la part d'un bien pour 2025 dans un dossier jetable du cabinet du dossier du client et la lit (le contrôle
+--        POSITIF) ; le client, qui y a un accès, n'en lit rien ; un membre de l'équipe à qui le dossier n'est pas assigné non plus ;
+--        l'anonyme non plus ; assigné, le membre la lit et la change (les contrôles POSITIFS).
+--   PB2. Le client ne pose aucune part (42501), n'en change ni n'en retire aucune (aucune ligne touchée) ; un membre à qui le
+--        dossier n'est pas assigné non plus.
+--   PB3. Le catalogue : la RLS active ; une policy permissive `for all` à authenticated sur `admin_du_dossier`, et rien d'autre que
+--        la restrictive `deux_facteurs` ; les deux gardes de la migration, par aucun des trois rôles.
+-- Ce qui n'est pas borné au dossier jetable (le client et l'anonyme, sur toute la table) ne rend qu'un booléen, jamais un compte.
+-- Deux mutations, qui doivent mordre : M-PB1 (la policy élargie au client du dossier : il lit la part), M-PB2 (la policy fermée :
+-- le chef ne lit plus rien). Avant la migration, une ligne dit que le bloc attend.
+do $pb$
+declare
+  client uuid := '797fe440-df8d-4b8e-828b-d148927bfd60';
+  chef   uuid := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
+  membre uuid := '3e3b0000-0000-4000-8000-000000000001';
+  dossier_du_client uuid := 'ac538d93-7da3-4403-bca6-2d7836810a6f';
+  dossier uuid := 'a1100000-0000-4000-8000-0000000001b1';
+  nature  uuid := 'a1100000-0000-4000-8000-0000000001b2';
+  bien    uuid := 'a1100000-0000-4000-8000-0000000001b3';
+  bien2   uuid := 'a1100000-0000-4000-8000-0000000001b4';
+  part    uuid := 'a1100000-0000-4000-8000-0000000001b5';
+  chef_lit bigint; client_rien text; du_membre bigint; de_l_anon text; membre_lit bigint; membre_change bigint;
+  en_direct text; reecrites bigint; effacees bigint; membre_pose text; membre_reecrit bigint; membre_efface bigint;
+  elargie bigint; fermee bigint; n bigint; erreur text;
+  construit boolean := false; verdicts jsonb := '[]'::jsonb; mutations jsonb := '[]'::jsonb;
+begin
+  if to_regclass('public.parts_professionnelles_des_biens') is null then
+    insert into rls_verdict values ('PB. la part professionnelle d''un bien du registre : EN ATTENTE de la migration part_professionnelle_des_biens',
+      'parts_professionnelles_des_biens', 'absente : elle se juge dès que la migration y est', true);
+    return;
+  end if;
+  begin
+    -- ── Le jeu : un dossier en trésorerie du cabinet du dossier du client, que le client voit, que le membre ne suit pas ; une
+    -- nature du dossier, deux biens sous elle ; la part du premier pour 2025, posée par le chef ──
+    insert into dossiers (id, nom, cabinet_id, mode_comptable, statut_tva)
+      select dossier, 'Essai RLS des parts professionnelles des biens', d.cabinet_id, 'tresorerie', 'franchise' from dossiers d where d.id = dossier_du_client;
+    insert into memberships (user_id, dossier_id, role)
+      select client, dossier, m.role from memberships m where m.user_id = client and m.dossier_id = dossier_du_client limit 1;
+    insert into natures_immobilisation (id, dossier_id, libelle, duree_annees_defaut, compte_immobilisation)
+      values (nature, dossier, 'Essai RLS', 3, '218300');
+    insert into immobilisations (id, dossier_id, libelle, valeur, date_acquisition, duree_annees, nature_id)
+      values (bien, dossier, 'Essai RLS', 3000, '2025-01-01', 3, nature), (bien2, dossier, 'Essai RLS (second)', 3000, '2025-01-01', 3, nature);
+    set local role authenticated;
+    perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
+    insert into parts_professionnelles_des_biens (id, dossier_id, immobilisation_id, annee, part_pro_numerateur, part_pro_denominateur)
+      values (part, dossier, bien, 2025, 2, 3);
+    select count(*) into chef_lit from parts_professionnelles_des_biens where dossier_id = dossier;
+    reset role;
+    construit := true;
+
+    -- PB1 : le client du dossier, le membre à qui il n'est pas assigné, l'anonyme.
+    set local role authenticated;
+    perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+    select (count(*) = 0)::text into client_rien from parts_professionnelles_des_biens;
+    perform set_config('request.jwt.claims', json_build_object('sub', membre, 'role', 'authenticated')::text, true);
+    select count(*) into du_membre from parts_professionnelles_des_biens where dossier_id = dossier;
+    reset role;
+    begin
+      set local role anon;
+      perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+      select (count(*) = 0)::text into de_l_anon from parts_professionnelles_des_biens;
+    exception when others then de_l_anon := sqlstate || ' ' || sqlerrm;
+    end;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+
+    -- PB2 : le client ne pose, ne change ni ne retire ; le membre non assigné non plus.
+    begin
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+      insert into parts_professionnelles_des_biens (dossier_id, immobilisation_id, annee, part_pro_numerateur, part_pro_denominateur)
+        values (dossier, bien2, 2025, 1, 2);
+      en_direct := 'ACCEPTÉ';
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if en_direct is null then en_direct := sqlstate || ' ' || sqlerrm; end if;
+    end;
+    reset role;
+    set local role authenticated;
+    perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+    with t as (update parts_professionnelles_des_biens set part_pro_numerateur = 1 where dossier_id = dossier returning 1) select count(*) into reecrites from t;
+    with t as (delete from parts_professionnelles_des_biens where dossier_id = dossier returning 1) select count(*) into effacees from t;
+    reset role;
+    begin
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', membre, 'role', 'authenticated')::text, true);
+      insert into parts_professionnelles_des_biens (dossier_id, immobilisation_id, annee, part_pro_numerateur, part_pro_denominateur)
+        values (dossier, bien2, 2025, 1, 2);
+      membre_pose := 'ACCEPTÉ';
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if membre_pose is null then membre_pose := sqlstate || ' ' || sqlerrm; end if;
+    end;
+    reset role;
+    set local role authenticated;
+    perform set_config('request.jwt.claims', json_build_object('sub', membre, 'role', 'authenticated')::text, true);
+    with t as (update parts_professionnelles_des_biens set part_pro_numerateur = 1 where dossier_id = dossier returning 1) select count(*) into membre_reecrit from t;
+    with t as (delete from parts_professionnelles_des_biens where dossier_id = dossier returning 1) select count(*) into membre_efface from t;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+
+    -- PB1, la fin : assigné, le membre lit la part et la change (annulé).
+    insert into dossier_assignations (dossier_id, user_id) values (dossier, membre);
+    set local role authenticated;
+    perform set_config('request.jwt.claims', json_build_object('sub', membre, 'role', 'authenticated')::text, true);
+    select count(*) into membre_lit from parts_professionnelles_des_biens where dossier_id = dossier;
+    reset role;
+    begin
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', membre, 'role', 'authenticated')::text, true);
+      with t as (update parts_professionnelles_des_biens set part_pro_numerateur = 1 where id = part returning 1) select count(*) into membre_change from t;
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then erreur := coalesce(erreur, sqlstate || ' ' || sqlerrm); end if;
+    end;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    verdicts := verdicts || jsonb_build_object('controle', 'PB1. le chef lit la part qu''il a posée, et le membre de l''équipe une fois le dossier assigné, qui la change aussi (les contrôles positifs) ; le client du dossier n''en lit rien, ni un membre à qui le dossier n''est pas assigné, ni l''anonyme',
+      'cible', 'parts_professionnelles_des_biens',
+      'observe', 'le chef : ' || chef_lit || ' | le client ne lit rien : ' || client_rien || ' | le membre non assigné : ' || du_membre
+        || ' | l''anonyme ne lit rien : ' || coalesce(de_l_anon, '?') || ' | le membre assigné : ' || membre_lit
+        || ', change : ' || coalesce(membre_change::text, '?'),
+      'ok', chef_lit = 1 and client_rien = 'true' and du_membre = 0 and de_l_anon = 'true' and membre_lit = 1 and membre_change = 1);
+    verdicts := verdicts || jsonb_build_object('controle', 'PB2. le client ne pose aucune part, n''en change ni n''en retire aucune ; un membre à qui le dossier n''est pas assigné non plus',
+      'cible', 'parts_professionnelles_des_biens',
+      'observe', 'posée par le client : ' || coalesce(en_direct, '?') || ' | changées : ' || reecrites || ' | retirées : ' || effacees
+        || ' | posée par le membre non assigné : ' || coalesce(membre_pose, '?') || ' | changées : ' || membre_reecrit
+        || ' | retirées : ' || membre_efface,
+      'ok', en_direct like '42501 %' and reecrites = 0 and effacees = 0
+        and membre_pose like '42501 %' and membre_reecrit = 0 and membre_efface = 0);
+
+    -- M-PB1 : la policy élargie au client du dossier.
+    begin
+      alter policy parts_professionnelles_des_biens_cabinet on public.parts_professionnelles_des_biens
+        using (admin_du_dossier(dossier_id) or exists (select 1 from memberships m where m.dossier_id = parts_professionnelles_des_biens.dossier_id and m.user_id = auth.uid()));
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+      select count(*) into elargie from parts_professionnelles_des_biens where dossier_id = dossier;
+      reset role;
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then erreur := coalesce(erreur, sqlstate || ' ' || sqlerrm); end if;
+    end;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    mutations := mutations || jsonb_build_object('mutation', 'M-PB1 — la policy des parts professionnelles des biens élargie au client du dossier',
+      'attendu', 'le client lit la part', 'observe', coalesce((elargie >= 1)::text, '?'), 'mord', coalesce(elargie >= 1, false));
+
+    -- M-PB2 : la policy fermée.
+    begin
+      alter policy parts_professionnelles_des_biens_cabinet on public.parts_professionnelles_des_biens using (false);
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
+      select count(*) into fermee from parts_professionnelles_des_biens where dossier_id = dossier;
+      reset role;
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then erreur := coalesce(erreur, sqlstate || ' ' || sqlerrm); end if;
+    end;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    mutations := mutations || jsonb_build_object('mutation', 'M-PB2 — la policy des parts professionnelles des biens fermée',
+      'attendu', 'le chef ne lit plus rien', 'observe', coalesce(fermee::text, '?') || ' lue(s)', 'mord', coalesce(fermee = 0, false));
+
+    raise exception 'ANNULATION_ESSAI';
+  exception
+    when sqlstate 'P0001' then if sqlerrm <> 'ANNULATION_ESSAI' then erreur := coalesce(erreur, sqlerrm); end if;
+    when others then erreur := coalesce(erreur, sqlstate || ' ' || sqlerrm);
+  end;
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+
+  -- PB3 : le catalogue.
+  select count(*) into n from pg_policies p
+   where p.schemaname = 'public' and p.tablename = 'parts_professionnelles_des_biens' and p.roles = array['authenticated']::name[]
+     and p.permissive = 'PERMISSIVE' and p.policyname = 'parts_professionnelles_des_biens_cabinet' and p.cmd = 'ALL'
+     and p.qual = 'admin_du_dossier(dossier_id)' and p.with_check = 'admin_du_dossier(dossier_id)';
+  verdicts := verdicts || jsonb_build_object('controle', 'PB3. la RLS active ; une policy à authenticated, celle du cabinet du dossier ; les deux gardes de la migration à aucun des trois rôles (lecture du catalogue)',
+    'cible', 'parts_professionnelles_des_biens',
+    'observe', n || ' sur 1, ' || (select count(*) from pg_policies p where p.schemaname = 'public' and p.tablename = 'parts_professionnelles_des_biens' and not (p.policyname = 'deux_facteurs' and p.permissive = 'RESTRICTIVE')) || ' en tout, RLS '
+      || (select c.relrowsecurity::text from pg_class c where c.oid = 'public.parts_professionnelles_des_biens'::regclass)
+      || ', gardes ' || coalesce((select string_agg(p.proname || ' ' || has_function_privilege('authenticated', p.oid, 'execute')::text || '/'
+           || has_function_privilege('anon', p.oid, 'execute')::text || '/'
+           || exists (select 1 from aclexplode(p.proacl) a where a.grantee = 0)::text, ' ' order by p.proname)
+         from pg_proc p where p.oid in (to_regprocedure('public.garder_parts_professionnelles_des_biens()'),
+           to_regprocedure('public.garder_vehicules_au_reel_hors_des_parts_des_biens()'))), 'absentes'),
+    'ok', n = 1 and (select count(*) from pg_policies p where p.schemaname = 'public' and p.tablename = 'parts_professionnelles_des_biens' and not (p.policyname = 'deux_facteurs' and p.permissive = 'RESTRICTIVE')) = 1
+      and (select c.relrowsecurity from pg_class c where c.oid = 'public.parts_professionnelles_des_biens'::regclass)
+      and (select count(*) from pg_proc p
+            where p.oid in (to_regprocedure('public.garder_parts_professionnelles_des_biens()'),
+                            to_regprocedure('public.garder_vehicules_au_reel_hors_des_parts_des_biens()'))
+              and not has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute')
+              and not exists (select 1 from aclexplode(p.proacl) a where a.grantee = 0)) = 2);
+  verdicts := verdicts || jsonb_build_object('controle', 'PB. le jeu d''essai des parts professionnelles des biens s''est construit, et rien n''en reste', 'cible', 'un dossier en trésorerie du cabinet du dossier du client',
+    'observe', case when construit and erreur is null then 'construit' else coalesce(erreur, 'non construit') end
+      || ' | resté : ' || (exists (select 1 from dossiers where id = dossier))::text,
+    'ok', construit and erreur is null and not exists (select 1 from dossiers where id = dossier));
+
+  insert into rls_verdict select v.controle, v.cible, v.observe, v.ok
+    from jsonb_to_recordset(verdicts) as v(controle text, cible text, observe text, ok boolean);
+  insert into rls_mutation select m.mutation, m.attendu, m.observe, m.mord
+    from jsonb_to_recordset(mutations) as m(mutation text, attendu text, observe text, mord boolean);
+end $pb$;
 
 -- Le verdict, les deux moitiés dans UN seul tableau. Ce n'est pas une coquetterie de présentation :
 -- `execute_sql` ne rend que le résultat de la DERNIÈRE requête, donc en deux `select` le verdict des

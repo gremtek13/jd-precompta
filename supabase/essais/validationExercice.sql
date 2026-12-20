@@ -838,6 +838,10 @@ begin
       -- Et celle des véhicules aux frais réels (conception 65, `vehicules_au_reel`, préparée le 04/12/2026 :
       -- `vehicules_au_reel_garde`, de la forme `dossier` — une ligne part avec son dossier, vehiculesAuReel.sql, étape 5i),
       -- comptée quand sa table existe — relevée le même jour sur une copie de la réplique à 294 munie de la préparée.
+      -- Et celle des parts professionnelles des biens (conception 71, `parts_professionnelles_des_biens`, la préparée 65, le
+      -- 20/12/2026 : `parts_professionnelles_des_biens_garde`, de la forme `dossier` — une part part avec son dossier, ce que sa
+      -- garde admet, partProfessionnelleDesBiens.sql, étape 6h), comptée quand sa table existe — relevée le même jour sur une
+      -- copie de la réplique à 329 munie de la préparée. Sa garde inverse sur `vehicules_au_reel` ne tire pas à la suppression.
       -- Et les gardes des deux compteurs préparés le 14/12/2026 (`envois_du_jour`, MAIL-PLAFOND-Q1, la préparée 51 ;
       -- `pages_du_jour`, EXTRACT-PAGES-Q1, la préparée 53), de la forme `dossier` — un compteur part avec son dossier, ce que sa
       -- garde admet : le dossier n'existe plus —, comptées quand leur table existe.
@@ -888,6 +892,7 @@ begin
            || case when to_regclass('public.receptions_reservees') is null then array[]::text[] else array['receptions_reservees.receptions_reservees_garde:garder_receptions_reservees:dossier:O'] end
            || case when to_regclass('public.sorties_d_immobilisations') is null then array[]::text[] else array['sorties_d_immobilisations.sorties_d_immobilisations_garde:garder_sorties_d_immobilisations:dossier:O'] end
            || case when to_regclass('public.vehicules_au_reel') is null then array[]::text[] else array['vehicules_au_reel.vehicules_au_reel_garde:garder_vehicules_au_reel:dossier:O'] end
+           || case when to_regclass('public.parts_professionnelles_des_biens') is null then array[]::text[] else array['parts_professionnelles_des_biens.parts_professionnelles_des_biens_garde:garder_parts_professionnelles_des_biens:dossier:O'] end
            || case when to_regclass('public.exports_vers_un_logiciel') is null then array[]::text[] else array['exports_vers_un_logiciel.exports_vers_un_logiciel_garde:garder_exports_vers_un_logiciel:dossier:O'] end
            || case when to_regclass('public.deductions_du_medecin') is null then array[]::text[] else array['deductions_du_medecin.deductions_du_medecin_garde:garder_deductions_du_medecin:dossier:O'] end
            || case when to_regclass('public.envois_du_jour') is null then array[]::text[] else array['envois_du_jour.envois_du_jour_garde:garder_envois_du_jour:dossier:O'] end
