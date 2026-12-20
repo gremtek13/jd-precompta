@@ -68,6 +68,15 @@ const AccueilVentesClient = lazy(chargerLesVentesDeLAccueil)
 const accordeAuNombre = (n: number, un: string, plusieurs: string) => (n > 1 ? plusieurs : un)
 
 const CLE_ONBOARDING_VU = 'jd-precompta-client-onboarding-vu'
+
+/** L'aide « Comment ça marche » déjà masquée ? Un stockage qui lève (Safari sous « Bloquer tous les cookies ») la laisse visible. */
+function onboardingDejaVu(): boolean {
+  try {
+    return localStorage.getItem(CLE_ONBOARDING_VU) === '1'
+  } catch {
+    return false
+  }
+}
 const NB_MOIS_TENDANCE = 12
 const NB_DERNIERS_DEPOTS = 5
 
@@ -141,6 +150,11 @@ export default function ClientHome() {
     if (ventesOuvertes) chargerLesVentesDeLAccueil().catch(() => undefined)
   }, [ventesOuvertes])
   const changementDuRib = useDernierChangementDeRib(destinataireDuRib === null ? null : dossierId)
+  // L'ACCUEIL NE BOUGE PAS APRÈS SON AFFICHAGE (décalage de mise en page mesuré de 0,34 à 0,55 sur un iPhone émulé, 20/12/2026) : les
+  // tuiles de « Dossier » (demandes, échéancier, informations) s'ajoutaient au milieu de la grille à la lecture de la portée, et la ligne
+  // des pièces écartées comme l'avis du RIB s'insérant AU-DESSUS d'elles, tout ce qui suivait descendait. Tant que la portée n'est pas
+  // lue, un squelette de la grille tient la place et rien ne la suit ; ces deux lectures, à part, se posent sous les tuiles.
+  const porteeLue = portee.etat !== 'en_cours'
   const [dossier, setDossier] = useState<Dossier | null>(null)
   const [pieces, setPieces] = useState<Piece[]>([])
   const [documents, setDocuments] = useState<DocumentDivers[]>([])
@@ -159,7 +173,8 @@ export default function ClientHome() {
   // ci-dessus disait la lecture partielle, mais la tuile « En cours de vérification » affirmait « 0 — tout est traité » et
   // « Mes derniers envois » « Rien d'envoyé pour l'instant » sur une lecture des pièces refusée.
   const [listesEntieres, setListesEntieres] = useState({ pieces: false, documents: false, couverture: false, cotisations: false })
-  const [onboardingVu, setOnboardingVu] = useState(true)
+  // Lu à l'ouverture et non dans un effet : l'aide qui paraissait après le premier rendu poussait ce qui la précède.
+  const [onboardingVu, setOnboardingVu] = useState(onboardingDejaVu)
   const [capturing, setCapturing] = useState(false)
   // Verrou d'exécution de la prise de photo, en `useRef` : `disabled={capturing}` ne prend effet qu'au rendu suivant, et
   // chaque dépôt part avec son propre ensemble d'empreintes — deux envois du même rendu passaient tous deux la
@@ -281,18 +296,6 @@ export default function ClientHome() {
   }
 
   useEffect(() => { load() }, [dossierId, portee.etat, moi])
-
-  useEffect(() => {
-    // Un stockage qui lève (Safari sous « Bloquer tous les cookies ») faisait tomber l'accueil (relecture adverse du
-    // 12/12/2026) : illisible, l'aide se montre ; « Compris » la masque pour l'onglet.
-    let vu = false
-    try {
-      vu = localStorage.getItem(CLE_ONBOARDING_VU) === '1'
-    } catch {
-      vu = false
-    }
-    setOnboardingVu(vu)
-  }, [])
 
   function masquerOnboarding() {
     try {
@@ -423,6 +426,15 @@ export default function ClientHome() {
   const depotsEntiers = listesEntieres.pieces && listesEntieres.documents
   const LU_EN_PARTIE = 'lecture incomplète, recharge la page'
 
+  // Le nombre de tuiles du squelette : celles que les cases et les modules ouvrent, avec celles de « Dossier » (la portée n'est pas lue),
+  // car c'est l'accès de la plupart des clients ; la grille réelle prend le relais à la même hauteur ou presque.
+  const nbTuilesPrevues = 2 + [
+    ventesOuvertes, banqueOuverte, tresorerieOuverte, caisseOuverte, documentsOuverts, lettresOuvertes,
+    routeDuClientOuverte('/mes-demandes', ouverts) && mesDemandesOuvertes(DOCUMENTS_ET_DEMANDES_PREVUS), achatsOuverts, notesDeFraisOuvertes,
+    comptesOuverts, analyseOuverte, true, true,
+    routeDuClientOuverte('/ma-simulation', ouverts) && simulationOuverte(COUVERTURE_EXPORTEE, droits.banque),
+  ].filter(Boolean).length
+
   return (
     <>
       <BandeauLecturePartielle
@@ -448,17 +460,13 @@ export default function ClientHome() {
         </div>
       )}
 
-      {/* Au-dessus des tuiles, sous la salutation : une pièce attendue qui n'est pas arrivée se voit d'abord. Rien de plus
-          que cette ligne ; « Mes pièces » dit le reste. Drapeau baissé : la lecture reste nulle, donc ni appel ni ligne. */}
-      <PiecesJointesEcarteesAccueil lecture={ecartees} />
-
-      {/* Le dernier changement du RIB de ses factures (étape A5b3b), à côté de cette ligne : un RIB proposé depuis un accès de son
-          dossier, ou posé, changé, confirmé, retiré par son cabinet, trente jours durant. Muet avant la lecture et sur « aucun
-          changement » ; « Ventes » est mené à « Mes ventes », « Banque » seul n'a pas de lien. Rien ne s'écrit d'ici. */}
-      {destinataireDuRib !== null && (
-        <AvisChangementDeRib espace="client" destinataire={destinataireDuRib} lecture={changementDuRib} className="avis-rib-accueil" />
-      )}
-
+      {/* Les tuiles : leur squelette tant que la portée de l'accès n'est pas lue (les tuiles de « Dossier » s'ajoutent alors au milieu de la
+          grille) ; la consigne, l'aide du premier passage et ce qui se lit à part vivent sous elles, à leur place dès le premier rendu. */}
+      {!porteeLue ? (
+        <div className="tuiles" aria-busy="true" aria-label="Chargement">
+          {Array.from({ length: nbTuilesPrevues }, (_, k) => <div key={k} className="skeleton skeleton-tuile" />)}
+        </div>
+      ) : (
       <div className="tuiles">
         <label className={`tuile tuile-principale${capturing ? ' tuile-desactivee' : ''}`}>
           <span className="tuile-icone"><IconCamera width={24} height={24} /></span>
@@ -581,6 +589,7 @@ export default function ClientHome() {
           </Link>
         )}
       </div>
+      )}
       {/* DEPOT-PAGES-Q1 : la photo ne prend qu'une page ; une facture de plusieurs pages s'envoie en un seul PDF, depuis « Mes pièces »
           (lib/consigneDesPages.ts). Hors de la tuile : sur téléphone, sa description se cache (index.css, `.tuile-desc`). */}
       <p className="muted" role="note" data-testid="consigne-des-pages" style={{ marginTop: -10, marginBottom: 20, fontSize: '0.85rem' }}>
@@ -589,6 +598,64 @@ export default function ClientHome() {
 
       {captureError && <p className="error-text" style={{ marginBottom: 16 }}>{typo(captureError)}</p>}
 
+      {!onboardingVu && (
+        <div className="widget">
+          <header className="widget-entete">
+            <div>
+              <h3 className="widget-titre">Comment ça marche</h3>
+              <p className="widget-sous-titre">Trois étapes, rien à trier de ton côté.</p>
+            </div>
+            <div className="widget-action">
+              <button type="button" className="btn btn-outline btn-sm" onClick={masquerOnboarding}>Compris</button>
+            </div>
+          </header>
+          <div className="widget-corps">
+            <div className="etapes">
+              <div className="etape">
+                <span className="etape-num">1</span>
+                <div>
+                  <div className="etape-titre">Dépose tes fichiers</div>
+                  <div className="etape-desc">Factures, reçus, relevés, appels de cotisation — sans trier.</div>
+                </div>
+              </div>
+              <div className="etape">
+                <span className="etape-num">2</span>
+                <div>
+                  <div className="etape-titre">Ton cabinet vérifie</div>
+                  <div className="etape-desc">Ton document est lu dès l’envoi ; ton cabinet le vérifie et le classe.</div>
+                </div>
+              </div>
+              {dossierEntier && (
+                <div className="etape">
+                  <span className="etape-num">3</span>
+                  <div>
+                    <div className="etape-titre">Suis ce qu’il reste</div>
+                    <div className="etape-desc">Le bloc « Ce qu’il reste à envoyer » te dit ce qui manque.</div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Ce qui se lit à part et peut n'arriver qu'après coup — la ligne des pièces écartées, l'avis du RIB — est SOUS les tuiles et la
+          consigne, devant la seule zone des chiffres : une insertion n'y pousse que cette zone, jamais ce qui est déjà lu. */}
+      {porteeLue && (<>
+      {/* Sous les tuiles (20/12/2026 : lue à part, elle n’arrive qu’après coup) : une pièce attendue qui n’est pas arrivée. Rien de plus
+          que cette ligne ; « Mes pièces » dit le reste. Drapeau baissé : la lecture reste nulle, donc ni appel ni ligne. */}
+      <PiecesJointesEcarteesAccueil lecture={ecartees} />
+
+      {/* Le dernier changement du RIB de ses factures (étape A5b3b), à côté de cette ligne : un RIB proposé depuis un accès de son
+          dossier, ou posé, changé, confirmé, retiré par son cabinet, trente jours durant. Muet avant la lecture et sur « aucun
+          changement » ; « Ventes » est mené à « Mes ventes », « Banque » seul n'a pas de lien. Rien ne s'écrit d'ici. */}
+      {destinataireDuRib !== null && (
+        <AvisChangementDeRib espace="client" destinataire={destinataireDuRib} lecture={changementDuRib} className="avis-rib-accueil" />
+      )}
+
+      </>)}
+
+      {porteeLue && (<>
       {porteeIllisible !== null && !chargement ? (
         <p className="error-text" role="alert" title={porteeIllisible}>{phraseDeLaPorteeIllisible()}</p>
       ) : chargement ? (
@@ -728,47 +795,8 @@ export default function ClientHome() {
           {dossierEntier && <EcheancierAccueil key={`echeancier-${dossierId}`} dossierId={dossierId} />}
         </div>
       )}
+      </>)}
 
-      {!onboardingVu && (
-        <div className="widget">
-          <header className="widget-entete">
-            <div>
-              <h3 className="widget-titre">Comment ça marche</h3>
-              <p className="widget-sous-titre">Trois étapes, rien à trier de ton côté.</p>
-            </div>
-            <div className="widget-action">
-              <button type="button" className="btn btn-outline btn-sm" onClick={masquerOnboarding}>Compris</button>
-            </div>
-          </header>
-          <div className="widget-corps">
-            <div className="etapes">
-              <div className="etape">
-                <span className="etape-num">1</span>
-                <div>
-                  <div className="etape-titre">Dépose tes fichiers</div>
-                  <div className="etape-desc">Factures, reçus, relevés, appels de cotisation — sans trier.</div>
-                </div>
-              </div>
-              <div className="etape">
-                <span className="etape-num">2</span>
-                <div>
-                  <div className="etape-titre">Ton cabinet vérifie</div>
-                  <div className="etape-desc">Ton document est lu dès l’envoi ; ton cabinet le vérifie et le classe.</div>
-                </div>
-              </div>
-              {dossierEntier && (
-                <div className="etape">
-                  <span className="etape-num">3</span>
-                  <div>
-                    <div className="etape-titre">Suis ce qu’il reste</div>
-                    <div className="etape-desc">Le bloc « Ce qu’il reste à envoyer » te dit ce qui manque.</div>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </>
   )
 }

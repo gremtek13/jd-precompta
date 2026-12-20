@@ -52,7 +52,7 @@ export default function SoldeAccueil({ dossierId }: { dossierId: string }) {
   const lecture = useSoldeDuClient(dossierId)
 
   if (lecture === null) {
-    return <div className="skeleton skeleton-kpi span-12" aria-busy="true" aria-label="Chargement de ton solde" />
+    return <div className="skeleton skeleton-solde span-12" aria-busy="true" aria-label="Chargement de ton solde" />
   }
   // La base ne voit pas (ou plus) la case « Banque » : pas de carte.
   if (lecture.etat === 'sans_banque') return null

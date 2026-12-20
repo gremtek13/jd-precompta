@@ -2014,6 +2014,10 @@ div.encart-fe-ligne:hover { background: var(--color-surface); border-color: var(
 @keyframes skeleton-glisse { to { transform: translateX(100%); } }
 .skeleton-kpi { height: 118px; border-radius: var(--radius-lg); }
 .skeleton-widget { height: 240px; border-radius: var(--radius-lg); }
+/* La tuile de l'accueil du client avant sa lecture : la hauteur d'une tuile lue (description comprise sur ordinateur, sans elle au téléphone). */
+.skeleton-tuile { height: 179px; border-radius: var(--radius-lg); }
+/* Le solde de l'accueil avant sa lecture : la hauteur de la carte lue, plus haute au téléphone (le montant passe sur sa propre ligne). */
+.skeleton-solde { height: 114px; border-radius: var(--radius-lg); }
 .skeleton-ligne { height: 14px; margin: 8px 0; }
 
 /* ---------- Accueil client 2027 : carte de bienvenue + tuiles descriptives ---------- */
@@ -2375,11 +2379,15 @@ div.encart-fe-ligne:hover { background: var(--color-surface); border-color: var(
   .sidebar-user { display: none; }
   .client-hero { padding: 20px 18px; border-radius: var(--radius); }
   .client-hero h1 { font-size: 1.4rem; }
+  /* Deux lignes réservées : « Ton espace » devient « Ton espace pour <société> » à la lecture du dossier, et passe d'une ligne à deux. */
+  .client-hero-sous { min-height: 2.72em; min-height: 2lh; }
   .tuiles { grid-template-columns: repeat(2, 1fr); gap: 10px; }
   .tuile { padding: 14px; gap: 10px; border-radius: var(--radius); }
   .tuile-icone { width: 42px; height: 42px; border-radius: 12px; }
   .tuile-libelle { font-size: 0.9rem; }
   .tuile-desc { display: none; }
+  .skeleton-tuile { height: 101px; border-radius: var(--radius); }
+  .skeleton-solde { height: 158px; }
   .colonnes-zone { height: 150px; }
   .colonne { width: 10px; }
   .colonnes-mois { font-size: 0.64rem; }
