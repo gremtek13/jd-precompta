@@ -723,8 +723,8 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
           {ecritureSuspendue && (
             <p className="error-text">Écriture suspendue : une lecture est partielle (voir plus haut). Rechargez la page.</p>
           )}
-          <div className="table-scroll">
-            <table aria-label="Forfaits à écrire">
+          <div className="table-scroll tableau-adaptable">
+            <table aria-label="Forfaits à écrire" className="table-empilable-etroite table-empilable-sans-jeu">
               <thead>
                 <tr>
                   <th>Véhicule</th>
@@ -736,12 +736,12 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
               <tbody>
                 {aTraiter.map((f) => (
                   <tr key={f.vehicule.id}>
-                    <td>{nomDuVehicule(f.vehicule)}</td>
-                    <td>{f.vehicule.annee}{f.vehicule.annee === anneeCourante ? ' (en cours)' : ''}</td>
-                    <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                    <td data-libelle="Véhicule">{nomDuVehicule(f.vehicule)}</td>
+                    <td data-libelle="Exercice">{f.vehicule.annee}{f.vehicule.annee === anneeCourante ? ' (en cours)' : ''}</td>
+                    <td data-libelle="Forfait" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                       {f.centimes === null ? '—' : formatMoney(Number(f.centimes) / 100)}
                     </td>
-                    <td>
+                    <td data-libelle="État">
                       <span style={{ whiteSpace: 'nowrap' }}>{LIBELLE_ETAT[f.etat]}</span>
                       {f.refus && <div className="muted" style={{ fontSize: '0.85em' }}>{f.refus}</div>}
                     </td>
