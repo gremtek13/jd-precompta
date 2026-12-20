@@ -328,9 +328,12 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // préparée 51), sous sa condition, sur la table qu'elle crée.
     // Soixante le même jour : celle du compteur des pages lues à la réception (`pages_du_jour`, EXTRACT-PAGES-Q1 (B), la préparée
     // 53), sous sa condition, sur la table qu'elle crée.
+    // Soixante et une le 20/12/2026 : celle des parts professionnelles des biens (`parts_professionnelles_des_biens`, MIXTE-Q1 (A),
+    // conception 71, la préparée 65), sous sa condition, sur la table qu'elle crée. Et quarante-cinq rendus comparés : les trois
+    // déclencheurs qu'elle pose (la porte et la garde de sa table, la garde inverse sur `vehicules_au_reel`), relus par sa garde de fin.
     const tout = releve([...SCHEMA, ...PREPAREES])
-    expect(tout.cas).toEqual({ restrictive: 60, paire: 26, balayage: 1, porteDesPreparees: 10 })
-    expect(tout.verifications).toBe(42)
+    expect(tout.cas).toEqual({ restrictive: 61, paire: 26, balayage: 1, porteDesPreparees: 10 })
+    expect(tout.verifications).toBe(45)
     expect(tout.blocs).toBeGreaterThanOrEqual(220)
     // 37 blocs dans les préparées le 27/11/2026, trois préparées rangées dans l'export (255 à 257) : le plancher à 35 ; puis
     // 32, les cinq blocs de MCB5g (258 : sa garde, la paire de ses sœurs, sa garde de fin ; 259 : sa garde et sa garde de fin)
@@ -628,8 +631,9 @@ ${pose}`
     // déductions du médecin, conception 67, la préparée 31 ; le 07/12/2026, cinquante-six : les catégories couvertes par les 2 %,
     // conception 67, MEDS3, la préparée 36 ; le 08/12/2026, cinquante-huit : la case « profession à seuils propres » et les natures
     // de recette, TVA4-Q1 (A), TVA3-Q1 (A), la préparée 39 ; le 14/12/2026, cinquante-neuf : le compteur des envois d'e-mails,
-    // MAIL-PLAFOND-Q1 (A), la préparée 51 ; soixante : le compteur des pages lues à la réception, EXTRACT-PAGES-Q1 (B), la préparée 53).
-    expect(total([...SCHEMA, ...PREPAREES])).toEqual({ balayage: 1, sous_condition: 60, retrait: 0 })
+    // MAIL-PLAFOND-Q1 (A), la préparée 51 ; soixante : le compteur des pages lues à la réception, EXTRACT-PAGES-Q1 (B), la préparée 53 ;
+    // le 20/12/2026, soixante et une : les parts professionnelles des biens, MIXTE-Q1 (A), conception 71, la préparée 65).
+    expect(total([...SCHEMA, ...PREPAREES])).toEqual({ balayage: 1, sous_condition: 61, retrait: 0 })
     expect(RETOURS.filter((f) => formes[abs(f.chemin)].retrait > 0).map((f) => f.chemin)).toEqual([RETOUR_DF?.chemin])
     expect(total(RETOURS)).toEqual({ balayage: 0, sous_condition: 0, retrait: 1 })
   })

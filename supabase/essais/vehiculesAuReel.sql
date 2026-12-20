@@ -32,6 +32,8 @@
 --      kilomètres au cadre 7 se posent encore sur une année au réel (la limite connue de la 28 seule) ; avec elle, refusés — à
 --      l'insertion, par la mise à jour des kilomètres ou de l'année, pour le chef comme pour le propriétaire hors de la RLS —, une
 --      ligne sans kilomètres, une autre année ou un autre dossier acceptés ; son déclencheur à sa place et le même verrou.
+--  10. LA PRÉPARÉE 65 (`part_professionnelle_des_biens`, conception 71) : sa garde inverse sur cette table se compte au catalogue
+--      quand elle est en base, dans ses deux états (partProfessionnelleDesBiens.sql l'éprouve).
 --
 -- Deux dossiers jetables du cabinet du dossier `test` (préfixe `c0e28000-0000-4000-8000`) : DA, ses biens BV (une voiture de
 -- 30 000 € acquise le 15 mars 2024) et BW (acquise le 10 janvier 2025) ; DS, son bien BS. Chaque étape se joue dans sa
@@ -54,6 +56,8 @@ declare
   appliquee constant boolean := to_regclass('public.vehicules_au_reel') is not null;
   -- La préparée 35 (le refus inverse) : ses étapes attendent le refus avec elle, l'acceptation sans elle.
   inverse constant boolean := to_regprocedure('public.garder_bareme_hors_des_vehicules_au_reel()') is not null;
+  -- La préparée 65 (`part_professionnelle_des_biens`, conception 71) pose sur cette table sa garde inverse : un déclencheur de plus.
+  parts_des_biens constant boolean := to_regprocedure('public.garder_vehicules_au_reel_hors_des_parts_des_biens()') is not null;
   valide_2025 constant text := $q$insert into exercices_valides (dossier_id, annee, valide_le, valide_par, mode_comptable, nb_lignes,
     nb_ecritures, total_debit, total_credit, empreinte, declaration) values ('{DA}', 2025, now(), '{CHEF}', 'tresorerie', 0, 0, 0, 0,
     repeat('0', 64), '{}'::jsonb);$q$;
@@ -132,6 +136,7 @@ begin
           || 'vehicules_au_reel_un_bien_par_annee,vehicules_au_reel_une_location_par_annee'
           || ' | vehicules_au_reel_cabinet * true admin_du_dossier(dossier_id) authenticated'
           || ' | _acces_avant_les_gardes 23 acces_avant_les_gardes false ; vehicules_au_reel_garde 31 garder_vehicules_au_reel true'
+          || case when parts_des_biens then ' ; vehicules_au_reel_hors_des_parts_des_biens 23 garder_vehicules_au_reel_hors_des_parts_des_biens true' else '' end
           || ' | false'),
       (2, '2. le chef pose la ligne 2026 du bien BV : acceptée, telle qu''il la dit',
         null, 'chef', replace(bien, '{A}', '2026'),

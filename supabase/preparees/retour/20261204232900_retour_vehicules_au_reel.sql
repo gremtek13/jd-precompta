@@ -15,6 +15,12 @@ begin
   if to_regprocedure('public.garder_bareme_hors_des_vehicules_au_reel()') is not null then
     raise exception 'retour_vehicules_au_reel : une migration qui lit les véhicules aux frais réels est encore en base (bareme_hors_des_vehicules_au_reel) ; jouer d''abord son retour, à rebours (35, puis 28).';
   end if;
+  -- La préparée 65 (`part_professionnelle_des_biens`, conception 71) lit cette table dans sa garde et pose sur elle sa garde
+  -- inverse : son retour d'abord, à rebours (65, puis 28).
+  if to_regprocedure('public.garder_parts_professionnelles_des_biens()') is not null
+     or to_regprocedure('public.garder_vehicules_au_reel_hors_des_parts_des_biens()') is not null then
+    raise exception 'retour_vehicules_au_reel : une migration qui lit les véhicules aux frais réels est encore en base (part_professionnelle_des_biens) ; jouer d''abord son retour, à rebours (65, puis 28).';
+  end if;
   if exists (select 1 from public.vehicules_au_reel) then
     raise exception 'retour_vehicules_au_reel : des véhicules aux frais réels existent ; les relever et les retirer d''abord.';
   end if;
