@@ -353,14 +353,21 @@ describe('VehiculesCard', () => {
     expect(faux.modifiees.at(-1)).toEqual({ inscrit_immobilisations: false, amortissements_a_reintegrer: null })
   })
 
-  it('un montant illisible ne s’écrit pas, et se dit', async () => {
+  // VEH-AMORT-Q1 (A), 20/12/2026 : la règle commune de saisie ; une troisième décimale se refuse (hier, « 1 200,456 » écrivait
+  // 1 200,46), dite sous le champ, comme un signe moins, et rien ne s'écrit.
+  it('un montant refusé ne s’écrit pas, et se dit sous le champ : le signe, la troisième décimale', async () => {
     faux.vehicules = [vehicule({ inscrit_immobilisations: true })]
     monter(2025)
     const champ = await screen.findByLabelText(/Amortissements à réintégrer de Peugeot 308/)
     fireEvent.change(champ, { target: { value: '-12' } })
     await act(async () => { fireEvent.blur(champ) })
     expect(faux.modifiees).toEqual([])
-    expect(screen.getByText(/Montant à réintégrer illisible pour « Peugeot 308 »/)).toBeDefined()
+    expect(screen.getByRole('alert').textContent).toBe('« -12 » : un nombre positif.')
+    fireEvent.change(champ, { target: { value: '1 200,456' } })
+    await act(async () => { fireEvent.blur(champ) })
+    expect(faux.modifiees).toEqual([])
+    expect(screen.getByRole('alert').textContent).toBe('« 1 200,456 » : 2 décimales au plus (au centime).')
+    expect(champ.getAttribute('inputmode')).toBe('decimal')
   })
 
   // CADRE7-Q3 (« à déconseiller », 17/11/2026) : au-delà de deux véhicules au barème, un avis, rien de refusé.

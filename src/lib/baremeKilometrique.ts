@@ -14,6 +14,7 @@
 // doivent alors figurer à aucun poste de charges, et les amortissements des véhicules inscrits au
 // registre doivent être réintégrés.
 
+import { lireLaSaisie, MONTANT_POSITIF } from './saisieDecimale'
 import type { VehiculeDossier } from './types'
 
 export type TypeVehicule = 'voiture' | 'moto' | 'cyclomoteur'
@@ -218,15 +219,15 @@ export function completerModificationVehicule(champs: Partial<VehiculeDossier>):
   return complet
 }
 
-// Le montant à réintégrer tel que le champ le donne (CADRE7-Q2) : des euros, au centime (la colonne est `numeric(12, 2)`).
-// Un champ vidé vaut null (« pas encore dit », « à saisir » sur le cadre 7) ; un montant négatif ou illisible, `undefined` :
-// rien ne s'écrit, plutôt qu'un zéro qui se lirait « dit ».
+// Le montant à réintégrer tel que le champ le donne (CADRE7-Q2) : des euros, au centime (la colonne est `numeric(12, 2)`), lu par
+// la règle commune de saisie (`MONTANT_POSITIF`, VEH-AMORT-Q1 (A), 20/12/2026) : une troisième décimale se refuse au lieu de
+// s'arrondir, et le champ le dit sous lui. Un champ vidé vaut null (« pas encore dit », « à saisir » sur le cadre 7) ; un montant
+// refusé ou hors de la colonne, `undefined` : rien ne s'écrit, plutôt qu'un zéro qui se lirait « dit ».
 export function amortissementsSaisis(texte: string): number | null | undefined {
-  const t = texte.trim().replace(/\s/g, '').replace(',', '.')
-  if (t === '') return null
-  const n = Number(t)
-  if (!Number.isFinite(n) || n < 0 || n >= 1e10) return undefined
-  return Math.round(n * 100) / 100
+  const lu = lireLaSaisie(texte, MONTANT_POSITIF)
+  if (lu.etat === 'vide') return null
+  if (lu.etat === 'refusee' || lu.valeur >= 1e10) return undefined
+  return lu.valeur
 }
 
 // Le carburant a-t-il un sens pour cette motorisation ? Sert à griser le champ plutôt qu'à le masquer :

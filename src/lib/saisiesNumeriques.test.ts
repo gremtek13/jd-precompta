@@ -34,13 +34,9 @@ const EXCEPTIONS: Readonly<Record<string, { readonly A?: number; readonly C?: nu
 // espaces hors des milliers, le « € », le signe). Comptés au fichier près : un champ neuf passe par `ChampNombre`, et chaque
 // conversion fait baisser son compte.
 const RAISON_ANALYSEUR_DU_MODULE = 'lu par l’analyseur de son module, qui prend la virgule ; à convertir à la règle commune'
-const ANALYSEURS_DES_MODULES: Readonly<Record<string, number>> = {
-  // Les amortissements à réintégrer d'un véhicule (relecture du 18/12/2026) : un champ NON CONTRÔLÉ, écrit à sa sortie
-  // (`defaultValue`, la clé suivant la valeur en base), que `ChampNombre`, contrôlé, ne porte pas ; et `amortissementsSaisis`
-  // arrondit au centime ce qu'on tape au-delà (« 1 200,456 » écrit 1 200,46), un choix que son test fixe. Le convertir change
-  // l'écriture à la sortie et resserre l'arrondi : une décision, pas une conversion.
-  'pages/dossier/VehiculesCard.tsx': 1,
-}
+// Le dernier, les amortissements à réintégrer d'un véhicule, converti le 20/12/2026 (VEH-AMORT-Q1 (A)) : la liste est vide, et
+// un champ neuf hors de `ChampNombre` y est une faute.
+const ANALYSEURS_DES_MODULES: Readonly<Record<string, number>> = {}
 
 // Les commentaires retirés, sans toucher à une adresse (« https:// ») ni au texte d'une chaîne qui en contiendrait.
 function sansCommentaires(texte: string): string {
@@ -136,7 +132,7 @@ describe('les champs de nombre se lisent par la règle commune, jamais par le na
     expect(fautesDuSource('pages/Plante.tsx', '<input inputMode="decimal" value={m} onChange={(e) => poser(e.target.value)} />')
       .map((f) => f.regle)).toEqual(['D'])
     expect(RAISON_ANALYSEUR_DU_MODULE).not.toBe('')
-    expect(Object.values(ANALYSEURS_DES_MODULES).reduce((a, b) => a + b, 0)).toBeGreaterThan(0)
+    expect(Object.values(ANALYSEURS_DES_MODULES).reduce((a, b) => a + b, 0)).toBe(0)
     // Hors d'un écran, parseFloat (la lecture d'un fichier) ne se compte pas ; dans une balise, si.
     expect(fautesDuSource('lib/lecture.ts', 'const n = parseFloat(cellule)')).toEqual([])
     // Le champ de la règle commune passe.

@@ -61139,3 +61139,16 @@ trésorerie nomme son mois (`variationDuDernierMois`). Deux tableaux de plus rep
 au mouvement ; jumelle `COTISATIONS_A_LA_VALIDATION_PREVUES` levée), `agentComptableCotisation.test.ts` en batterie tirée. À redéployer après la fusion, avec `receive-email`.
 
 **Documentation.** `docs/valeurs-a-guetter.md` : le taux de la BCE relevé le 20/12/2026, à saisir le 1er janvier.
+
+### 20/12/2026 — SEPT RÉPONSES DU CABINET ÉCRITES
+
+Sans migration ni Edge Function, chacune au plus étroit, avec son test :
+- ASSIST-BULLE-Q1 (B) : `lib/bulleAuDefilement.ts` écoute le défilement en capture (la page ou un conteneur) ; la bulle prend `.masquee` (opacité nulle, hors d'atteinte du doigt) et revient 400 ms après le dernier défilement ; l'assistant ouvert, elle reste.
+- BAL-EXERCICE-Q1 (A) : `exerciceProposeALaReprise` et `exercicesProposesALaReprise` (`lib/premiereAnneeTenue.ts`) ; la carte reçoit la première année tenue de l'onglet Informations, sans valeur par défaut ; hors de la fenêtre des cinq ans, elle s'ajoute au choix.
+- DEMO-ENVOIS-Q1 (B) : `PHRASE_DES_DERNIERS_ENVOIS_DU_DOSSIER`, rien de changé à ce qui est listé.
+- FICHE-CAISSE-Q1 (A) : `regleeParLeReleve`, le reste après le relevé dans l'écart d'alignement de la pièce ; la raison et le remède (annuler le rapprochement) à la place du formulaire ; payée en partie, le geste reste.
+- PND-RAISON-Q1 (A) : la raison nulle d'emblée (`saisieDeLaPartEnPlace`), `jugerLaPart` invite à la choisir, aucun champ ni part avant.
+- TVA-SIGNE-Q1 (A) : le crédit reporté et le remboursement demandé sous `MONTANT_POSITIF` (le pavé décimal ; « -80 » refusé sous le champ), la TVA nette d'une période à la main reste signée ; cas chiffrés dans `TvaTab.test.tsx` (1 234,56 part en 1 235 à la ligne 22, 800 en ligne 26).
+- VEH-AMORT-Q1 (A) : `amortissementsSaisis` lit par `lireLaSaisie` ; « 1 200,456 » se refuse au lieu de s'arrondir, dit sous le champ ; `ANALYSEURS_DES_MODULES` de `saisiesNumeriques.test.ts` est vide.
+Restent : VUE-SEV-Q1 (A) demande de monter la lecture de Clôture dans la Vue d'ensemble, l'onglet d'ouverture (question VUE-SEV-Q2 au cabinet) ; REV-CAISSE-Q1 (A), une preuve de plus (`TYPES_DE_PREUVE`, la caisse dans `DonneesDesPreuves`) ; VERROU57-Q2 (A), la version de la pièce retenue par « Associer » — non écrits dans ce lot.
+

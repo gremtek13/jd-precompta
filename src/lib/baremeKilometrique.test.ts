@@ -260,8 +260,12 @@ describe('cohérence de la fiche véhicule', () => {
     expect(completerModificationVehicule({ inscrit_immobilisations: true })).toEqual({ inscrit_immobilisations: true })
   })
 
-  it('lit le montant à réintégrer au centime ; vide, « pas encore dit » ; négatif ou illisible, rien ne s’écrit', () => {
-    expect(amortissementsSaisis('1 200,456')).toBe(1200.46)
+  // VEH-AMORT-Q1 (A), 20/12/2026 : la règle commune ; une troisième décimale se refuse, jamais un arrondi.
+  it('lit le montant à réintégrer au centime ; vide, « pas encore dit » ; négatif, illisible ou au-delà du centime, rien ne s’écrit', () => {
+    expect(amortissementsSaisis('1 200,456')).toBeUndefined()
+    expect(amortissementsSaisis('1 200,46')).toBe(1200.46)
+    expect(amortissementsSaisis('1200.5')).toBe(1200.5)
+    expect(amortissementsSaisis('10 000 000 000')).toBeUndefined()
     expect(amortissementsSaisis('0')).toBe(0)
     expect(amortissementsSaisis('  ')).toBeNull()
     expect(amortissementsSaisis('-3')).toBeUndefined()
