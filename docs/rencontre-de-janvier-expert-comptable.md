@@ -39,15 +39,26 @@ la reprise des fonctions qui écrivent le brouillon ; les écritures déjà pré
 validée et les pièces que ses écritures citent, chacune avec l'empreinte de son fichier (la « forme 2 »,
 `supabase/schema/20261110124917_empreinte_des_exercices_forme_2.sql`). Une écriture libre ne cite pas sa pièce par ce chemin
 (`ecritures_libres.piece_citee_id`), si bien que cette pièce n'entre pas dans l'empreinte. Elle est protégée autrement : sa ligne ne
-peut pas être supprimée ni changer de dossier, son fichier ne peut pas être retiré du stockage
+peut pas être supprimée ni changer de dossier, son fichier ne peut pas être retiré du stockage tant que la ligne le désigne
 (`supabase/schema/20261126065131_fichier_cite_par_une_ecriture_libre.sql`), et l'écran ne propose plus d'en remplacer le fichier.
-**Ce qu'elle ne garantit pas.** Une modification de la fiche de cette pièce (son montant, sa date, ou le fichier qu'elle désigne) ne
-serait pas détectée par la vérification de l'empreinte : d'après l'export, aucune garde de la base ne fige la fiche d'une pièce citée
-seulement par une écriture libre (à vérifier sur la base elle-même avant de l'affirmer en séance).
+**Ce qu'elle ne garantit pas.** Vérifié le 19/12/2026 sur une copie de la base égale à la production (329 migrations, la même
+signature du schéma) : aucune garde ne fige la fiche d'une pièce que seule une écriture libre d'un exercice validé cite. Un compte du
+cabinet (le chef, ou un membre de l'équipe affecté au dossier) peut, hors de l'écran, en changer le fichier désigné (son chemin dans
+le stockage, son empreinte, sa version lisible), le nom du fichier, la date de dépôt et le déposant, comme ses montants et sa date ;
+seul le changement de dossier est refusé. Le fichier n'est protégé qu'au chemin que la ligne porte : ce chemin changé, l'original se
+retire du stockage, la protection contournée en deux temps. Le client du dossier ne le peut pas : la base ne lui laisse modifier ni
+supprimer aucune pièce. Rien de cela ne se voit à la vérification de l'empreinte, qui ne lit pas cette pièce (`empreinte_exercice_forme_2`
+ne lit que les pièces des écritures du brouillon et des biens du registre). La suppression de la pièce reste refusée, mais sous un
+message technique en anglais. Une garde est préparée, pas appliquée (la migration préparée n° 63,
+`supabase/preparees/20261219190000_piece_citee_par_une_ecriture_libre_figee.sql`, qui attend la décision du cabinet) : la pièce
+qu'une écriture libre figée cite ne se supprimerait plus et garderait son fichier, son empreinte, sa version lisible, son nom, sa date
+de dépôt, son déposant et son dossier, pour tout auteur, sous les mots de l'écran. Ses montants, sa date, son tiers, sa catégorie et
+son statut resteraient modifiables, et la pièce resterait hors de l'empreinte de l'exercice : la question ci-dessous reste entière.
 **La question.** La pièce qui fonde une écriture libre doit-elle être scellée avec l'exercice validé, comme celles des autres
 écritures ?
-**Ce que la réponse changerait.** « Non » : rien. « Oui » : une migration (la pièce citée ajoutée à l'empreinte, et figée à la
-validation) ; elle doit passer avant la validation du premier exercice réel, sinon deux formes d'empreinte coexisteraient dix ans.
+**Ce que la réponse changerait.** « Non » : rien de plus que la garde préparée, si le cabinet l'applique. « Oui » : une migration (la
+pièce citée ajoutée à l'empreinte, et ses montants et sa date figés à la validation, au-delà de ce que la garde préparée fige) ; elle
+doit passer avant la validation du premier exercice réel, sinon deux formes d'empreinte coexisteraient dix ans.
 
 ## 4. Aucun horodatage des pièces par un tiers
 
