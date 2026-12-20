@@ -375,7 +375,7 @@ describe('ClientHome — les bornes du seau', () => {
     await act(async () => { fireEvent.change(champ(), { target: { files: [svg] } }) })
 
     expect(container.querySelector('.error-text')?.textContent)
-      .toBe(typo('dessin.svg : format non pris en charge (une pièce se dépose en PDF, JPEG, PNG ou CSV).'))
+      .toBe(typo('dessin.svg : format non pris en charge (une pièce se dépose en PDF, JPEG, PNG ou CSV, un relevé bancaire aussi en OFX ou en QIF).'))
     expect(screen.getByText('Prendre une photo')).toBeTruthy()
   })
 

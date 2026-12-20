@@ -35,6 +35,10 @@ import { REFUS_D_UN_BORDEREAU, REFUS_DES_BORDEREAUX_PREVU } from './refusDesBord
 import { bordereauDansLeFichier } from './refusDesBordereauxLecture'
 import { accorderLeGroupe } from './pluriel'
 import { ORIGINAUX_DES_IMPORTS_PREVUS } from './originauxDesImportsDrapeau'
+import {
+  aLaFormeDUnReleveOfxQif, FORMATS_DU_DEPOT_DU_PRATICIEN, OCTETS_LUS_POUR_LE_FORMAT, porteLExtensionDUnReleveOfxQif,
+  REFUS_D_UN_RELEVE_SANS_SA_FORME, TYPE_D_UN_RELEVE_OFX_QIF,
+} from './releveOfxQifDuPraticien'
 
 export type Seau = 'pieces' | 'packs' | 'cabinet-logos' | 'ventes'
 
@@ -170,6 +174,12 @@ export type TypeDuSeau<S extends Seau> = TypeAdmis<S> | `${TypeAdmis<S>};${strin
 
 /** Ce que `preparerPiece` peut envoyer — et `typeDUnePiece`, dans receive-email. */
 export const TYPES_DES_FICHIERS_DE_PIECE = ['application/pdf', 'image/jpeg', 'image/png', 'text/csv'] as const
+
+/**
+ * Ce que `preparerDepotDuPraticien` peut envoyer : les types d'une pièce, et le texte brut d'un relevé OFX ou QIF
+ * (PRAT-OFX-Q1 (A), lib/releveOfxQifDuPraticien.ts) — un type que le seau des pièces admet déjà.
+ */
+export const TYPES_DU_DEPOT_DU_PRATICIEN = [...TYPES_DES_FICHIERS_DE_PIECE, TYPE_D_UN_RELEVE_OFX_QIF] as const
 
 /** Ce que `preparerLogo` peut envoyer. */
 export const TYPES_DES_LOGOS = TYPES_ADMIS['cabinet-logos']
@@ -322,8 +332,46 @@ export async function preparerPiece(fichier: File): Promise<IssueDuDepot> {
   // fichier avant de le renvoyer.
   // Sans s'adresser à personne (relecture adverse du dépôt du praticien, 12/12/2026) : ce refus s'affiche aussi au cabinet, qui se
   // vouvoie (« Non importé : … », la fiche d'une pièce, Cotisations), et au client, qui se tutoie.
-  if (fichier.size === 0) return { refus: { raison: 'vide', taille: 0, message: 'il est vide (0 octet) : le fichier est à vérifier avant d’être renvoyé' } }
+  if (fichier.size === 0) return { refus: refusDUnFichierVide() }
   return sansBordereau(borner(genreDuSeau('pieces'), fichier, type), fichier).catch(illisible)
+}
+
+/** Le refus d'un fichier de zéro octet, avec la consigne de la réception par e-mail : vérifier le fichier avant de le renvoyer. */
+function refusDUnFichierVide(): RefusDuDepot {
+  return { raison: 'vide', taille: 0, message: 'il est vide (0 octet) : le fichier est à vérifier avant d’être renvoyé' }
+}
+
+/** Ce que le praticien dépose (`preparerDepotDuPraticien`) : la borne et ce qu'est une pièce, ses formats et ceux d'un relevé. */
+const DEPOT_DU_PRATICIEN: Genre = { borne: TAILLE_MAX_PIECE, ceQueCest: CE_QU_IL_CONTIENT.pieces, formats: FORMATS_DU_DEPOT_DU_PRATICIEN }
+
+/**
+ * Un fichier que le PRATICIEN dépose (lib/depot.ts, `deposerFichier` : « Mes pièces », la photo de l'accueil, le dépôt pour un
+ * mouvement de « Ma banque ») : une pièce, comme `preparerPiece` la prend — ses refus compris, aux formats du praticien —, ou un
+ * relevé OFX ou QIF (PRAT-OFX-Q1 (A)), à son extension ET au début de son contenu (`aLaFormeDUnReleveOfxQif`), qui part en texte
+ * brut. Ni l'import du cabinet ni la réception par e-mail ne passent par ici : ils gardent `preparerPiece`.
+ *
+ * Un fichier sous l'extension d'un relevé sans en avoir la forme suit `preparerPiece`, comme hier (un PDF ainsi nommé reste une
+ * pièce) ; refusé, son refus dit qu'il n'a pas la forme d'un relevé.
+ */
+export async function preparerDepotDuPraticien(fichier: File): Promise<IssueDuDepot> {
+  const illisible = (): IssueDuDepot => ({ refus: { raison: 'illisible', taille: fichier.size, message: MESSAGE_D_UN_FICHIER_ILLISIBLE } })
+  const sousSonNom = porteLExtensionDUnReleveOfxQif(fichier.name)
+  if (sousSonNom) {
+    // Zéro octet : le refus d'une pièce vide, avant le format (un fichier vide n'a la forme de rien).
+    if (fichier.size === 0) return { refus: refusDUnFichierVide() }
+    const debut = await fichier.slice(0, OCTETS_LUS_POUR_LE_FORMAT).arrayBuffer().then((o) => new Uint8Array(o)).catch(() => null)
+    if (debut === null) return illisible()
+    if (aLaFormeDUnReleveOfxQif(debut)) return sansBordereau(borner(DEPOT_DU_PRATICIEN, fichier, TYPE_D_UN_RELEVE_OFX_QIF), fichier).catch(illisible)
+  }
+  const issue = await preparerPiece(fichier)
+  // Les refus d'une pièce passent tels quels (la taille, le vide, le bordereau, une photo HEIC et son remède) ; celui du format se
+  // dit aux formats du praticien, ou, sous le nom d'un relevé, comme le refus d'un relevé sans sa forme.
+  if (!('refus' in issue) || issue.refus.raison !== 'format' || issue.refus.photoHeic === true) return issue
+  return {
+    refus: sousSonNom
+      ? { raison: 'format', taille: issue.refus.taille, message: REFUS_D_UN_RELEVE_SANS_SA_FORME }
+      : refusDeFormat(DEPOT_DU_PRATICIEN, issue.refus.taille),
+  }
 }
 
 /**

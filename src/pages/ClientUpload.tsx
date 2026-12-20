@@ -66,6 +66,7 @@ import {
 } from '../lib/retourDuDepot'
 import { typo } from '../lib/typographie'
 import { ceQueLaZoneAccepte, LIGNE_DES_PAGES_DANS_MES_PIECES } from '../lib/consigneDesPages'
+import { ACCEPTES_PAR_MES_PIECES } from '../lib/releveOfxQifDuPraticien'
 
 const LABEL_CATEGORIE: Record<DocumentDivers['categorie'], string> = {
   releve_bancaire: 'Relevé bancaire',
@@ -705,7 +706,7 @@ export default function ClientUpload() {
             <input
               type="file"
               multiple
-              accept=".pdf,.jpg,.jpeg,.png,.csv"
+              accept={ACCEPTES_PAR_MES_PIECES}
               style={{ display: 'none' }}
               onChange={(e) => { if (e.target.files) handleFiles(e.target.files); e.target.value = '' }}
             />

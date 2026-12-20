@@ -333,6 +333,29 @@ describe('deposerFichier', () => {
     expect(journal.find((j) => j.action === 'insert:documents_divers')?.cible).toBe('releve_bancaire')
   })
 
+  // PRAT-OFX-Q1 (A), 20/12/2026 : un relevé OFX ou QIF déposé par le praticien se range comme un CSV, sans lecture, en texte brut.
+  it('classe un relevé OFX ou QIF en relevé, sans lecture, en texte brut sous une clé « .txt », son nom gardé', async () => {
+    etat.extractionLeve = true
+    const ofx = new File(['OFXHEADER:100\r\nDATA:OFXSGML\r\n\r\n<OFX></OFX>'], 'releve-novembre.ofx', { type: 'application/x-ofx' })
+    const qif = new File(['!Type:Bank\nD05/11/2026\nT-12,50\n^\n'], 'compte.qif', { type: '' })
+    for (const f of [ofx, qif]) {
+      journal.length = 0
+      corpsDeposes.length = 0
+      expect(await deposerFichier('d1', f, new Set()), f.name).toEqual({ statut: 'ok', cible: { type: 'document', id: 'id-documents_divers' } })
+      expect(journal.find((j) => j.action === 'insert:documents_divers')?.cible, f.name).toBe('releve_bancaire')
+      expect(journal.find((j) => j.action === 'upload')?.cible, f.name).toMatch(/^d1\/\d+-[0-9a-f]{32}\.txt$/)
+      expect(corpsDeposes.map((c) => c.type), f.name).toEqual(['text/plain'])
+    }
+    expect(etat.lectures).toBe(0)
+  })
+
+  it('un fichier sous le nom d’un relevé sans sa forme : refusé, rien envoyé', async () => {
+    const faux = new File(['<html>pas un relevé</html>'], 'releve.ofx', { type: 'application/x-ofx' })
+    const issue = await deposerFichier('d1', faux, new Set())
+    expect(issue.statut === 'erreur' && issue.message).toMatch(/^son nom est celui d’un relevé OFX ou QIF, mais son contenu n’en a pas la forme/)
+    expect(journal).toEqual([])
+  })
+
   it('archive quand même le fichier en Pièces si l’extraction échoue', async () => {
     // Le client n'a pas le droit de corriger une pièce après coup : un document illisible par
     // Textract doit quand même arriver au cabinet, à compléter à la main, pas être refusé.

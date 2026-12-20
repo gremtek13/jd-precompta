@@ -8,7 +8,9 @@ import {
   typeDUnOriginal, typeSansParametres, type IssueDuDepot, type Seau,
   cheminDUnDocumentDuCabinet, FORME_CHEMIN_D_UN_DOCUMENT_DU_CABINET, preparerDocumentDuCabinet, SEAU_DES_DOCUMENTS_DU_CABINET,
   TAILLE_MAX_DOCUMENT_DU_CABINET, TYPES_DES_DOCUMENTS_DU_CABINET, typeDUnDocumentDuCabinet,
+  preparerDepotDuPraticien, TYPES_DU_DEPOT_DU_PRATICIEN,
 } from './bornesStockage'
+import { REFUS_D_UN_RELEVE_SANS_SA_FORME } from './releveOfxQifDuPraticien'
 import { DOCUMENTS_ET_DEMANDES_PREVUS } from './documentsEtDemandes'
 import { LOGO_DES_FACTURES_EXPORTE } from './logoDesFactures'
 import {
@@ -529,5 +531,84 @@ describe('une photo HEIC d’iPhone, et la voix des refus d’une pièce', () =>
       expect(m).not.toMatch(/(?<![\p{L}])(?:tu|toi|ton|ta|tes|te)(?![\p{L}])|(?<![\p{L}])t['’]/iu)
       expect(m).not.toMatch(/\b(?:vérifie|rouvre|enregistre|renvoie|prends|choisis)(?:-le|-la)?\b/iu)
     }
+  })
+})
+
+// LE DÉPÔT DU PRATICIEN : UN RELEVÉ OFX OU QIF EN PLUS (PRAT-OFX-Q1 (A), décision du cabinet du 20/12/2026). Le préparateur de
+// `deposerFichier` seul : une pièce comme `preparerPiece` la prend, et un relevé OFX ou QIF — son extension ET son contenu —, en
+// texte brut, que le seau des pièces admet déjà.
+describe('PRAT-OFX-Q1 : le dépôt du praticien prend aussi un relevé OFX ou QIF', () => {
+  const texte = (t: string) => [...new TextEncoder().encode(t)]
+  const OFX_SGML = texte('OFXHEADER:100\r\nDATA:OFXSGML\r\nVERSION:102\r\n\r\n<OFX></OFX>')
+  const OFX_XML = texte('<?xml version="1.0" encoding="UTF-8"?>\n<?OFX OFXHEADER="200" VERSION="220"?>\n<OFX></OFX>')
+  const QIF = texte('!Type:Bank\nD05/11/2026\nT-12,50\n^\n')
+  const CSV = texte('Date;Libellé;Montant\n05/11/2026;CARTE FICTIVE;-12,50\n')
+
+  it('un relevé OFX 1.x, OFX 2.x ou QIF part en texte brut, quel que soit le type du navigateur', async () => {
+    for (const f of [
+      fichier('releve.ofx', OFX_SGML, 'application/x-ofx'), fichier('RELEVE.OFX', OFX_XML, 'application/xml'),
+      fichier('compte.qif', QIF, ''), fichier('compte.QIF', OFX_SGML, 'application/qif'),
+    ]) {
+      const pret = corpsDe(await preparerDepotDuPraticien(f))
+      expect([pret.type, pret.corps.type], f.name).toEqual(['text/plain', 'text/plain'])
+      expect(pret.taille, f.name).toBe(f.size)
+    }
+  })
+
+  it('ce que le préparateur du cabinet refuse toujours : il garde ses quatre formats', async () => {
+    const refus = await refusDUnePiece(fichier('releve.ofx', OFX_SGML))
+    expect(refus?.raison).toBe('format')
+    expect(refus?.message).toBe('format non pris en charge (une pièce se dépose en PDF, JPEG, PNG ou CSV)')
+  })
+
+  it('une pièce passe comme par preparerPiece : mêmes types, mêmes refus de taille, de vide, de bordereau et de photo HEIC', async () => {
+    expect(corpsDe(await preparerDepotDuPraticien(fichier('facture.pdf', PDF))).type).toBe('application/pdf')
+    expect(corpsDe(await preparerDepotDuPraticien(fichier('photo.jpg', JPEG))).type).toBe('image/jpeg')
+    expect(corpsDe(await preparerDepotDuPraticien(fichier('capture.png', PNG))).type).toBe('image/png')
+    expect(corpsDe(await preparerDepotDuPraticien(fichier('releve.csv', CSV, 'application/vnd.ms-excel'))).type).toBe('text/csv')
+    for (const f of [fichier('vide.pdf', []), pesant(fichier('lourd.pdf', PDF), TAILLE_MAX_PIECE + 1), fichier('IMG_0042.HEIC', HEIC)]) {
+      expect(await preparerDepotDuPraticien(f), f.name).toEqual(await preparerPiece(f))
+    }
+  })
+
+  it('le refus du format dit aussi l’OFX et le QIF ; sous le nom d’un relevé sans sa forme, il le dit', async () => {
+    const refus = async (f: File) => {
+      const issue = await preparerDepotDuPraticien(f)
+      return 'refus' in issue ? issue.refus : null
+    }
+    expect(await refus(fichier('compte.xlsx', [0x50, 0x4b, 3, 4]))).toEqual({
+      raison: 'format', taille: 4,
+      message: 'format non pris en charge (une pièce se dépose en PDF, JPEG, PNG ou CSV, un relevé bancaire aussi en OFX ou en QIF)',
+    })
+    expect(await refus(fichier('releve.ofx', CSV))).toEqual({ raison: 'format', taille: CSV.length, message: REFUS_D_UN_RELEVE_SANS_SA_FORME })
+    expect(await refus(fichier('releve.qif', SVG))).toEqual({ raison: 'format', taille: SVG.length, message: REFUS_D_UN_RELEVE_SANS_SA_FORME })
+    // Un relevé de zéro octet : le refus d'une pièce vide, jamais « sans sa forme ».
+    expect((await refus(fichier('releve.ofx', [])))?.raison).toBe('vide')
+    // Un relevé trop lourd : la borne d'une pièce.
+    expect((await refus(pesant(fichier('releve.ofx', OFX_SGML), TAILLE_MAX_PIECE + 1)))?.raison).toBe('taille')
+    expect(corpsDe(await preparerDepotDuPraticien(pesant(fichier('releve.ofx', OFX_SGML), TAILLE_MAX_PIECE))).taille).toBe(TAILLE_MAX_PIECE)
+  })
+
+  it('un PDF sous le nom d’un relevé reste une pièce, comme hier ; un relevé sous un autre nom suit la règle d’hier', async () => {
+    expect(corpsDe(await preparerDepotDuPraticien(fichier('releve.ofx', PDF))).type).toBe('application/pdf')
+    // Un OFX nommé « .txt » ou sans extension n'est pas un relevé pour le dépôt (la réponse nomme .ofx et .qif) : refusé au format.
+    for (const f of [fichier('releve.txt', OFX_SGML), fichier('releve', QIF)]) {
+      const issue = await preparerDepotDuPraticien(f)
+      expect('refus' in issue && issue.refus.raison, f.name).toBe('format')
+    }
+  })
+
+  it('un fichier que le navigateur ne relit plus : le refus d’un fichier illisible, jamais un rejet', async () => {
+    const illisible = fichier('releve.ofx', OFX_SGML)
+    Object.defineProperty(illisible, 'slice', { value: () => ({ arrayBuffer: () => Promise.reject(new Error('NotReadableError')) }) })
+    const issue = await preparerDepotDuPraticien(illisible)
+    expect('refus' in issue && issue.refus.raison).toBe('illisible')
+  })
+
+  it('ce qu’il peut envoyer : les types d’une pièce et le texte brut, tous admis par le seau des pièces', () => {
+    expect([...TYPES_DU_DEPOT_DU_PRATICIEN]).toEqual([...TYPES_DES_FICHIERS_DE_PIECE, 'text/plain'])
+    for (const type of TYPES_DU_DEPOT_DU_PRATICIEN) expect(TYPES_ADMIS.pieces).toContain(type)
+    // Et la migration du seau l'admet déjà : aucune migration (le texte de `bornes_du_stockage`).
+    expect(bornesDeLaMigration(texteDeLaMigration()).find((b) => b.seau === 'pieces')?.types).toContain('text/plain')
   })
 })

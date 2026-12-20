@@ -15,7 +15,8 @@ import { messageErreur } from './messageErreur'
 import { CONNEXION_COUPEE, DEPOT_SANS_CONNEXION, estUneCoupureDuReseau } from './coupureDuReseau'
 import { ouvrirApercu } from './apercu'
 import { refusRenduParLaBase, retirerEtVerifier, retirerLEnvoiSansReponse } from './stockage'
-import { MESSAGE_D_UN_FICHIER_ILLISIBLE, preparerPiece } from './bornesStockage'
+import { MESSAGE_D_UN_FICHIER_ILLISIBLE, preparerDepotDuPraticien } from './bornesStockage'
+import { TYPE_D_UN_RELEVE_OFX_QIF } from './releveOfxQifDuPraticien'
 import { fichierADeposer } from './pieceADeposer'
 import { REFUS_D_UN_BORDEREAU_AU_CLIENT, REFUS_D_UN_BORDEREAU_LU_AU_CLIENT, type SorteDuRefusDUnBordereau } from './refusDesBordereaux'
 import { lireAuDepot } from './lectureAuDepot'
@@ -65,7 +66,7 @@ export type ResultatDepot =
   | { statut: 'erreur'; message: string; bordereau?: SorteDuRefusDUnBordereau; fichierLaisse?: FichierLaisse; coupure?: true }
 
 // Dépose un seul fichier pour un dossier client : hash anti-doublon, upload storage, extraction
-// automatique (sauf CSV, classé direct en relevé bancaire), puis insertion en pieces ou
+// automatique (sauf un relevé CSV, OFX ou QIF, classé direct en relevé bancaire), puis insertion en pieces ou
 // documents_divers selon le résultat. Extrait de ClientUpload pour être partagé avec la prise de
 // photo directe sur l'accueil (ClientHome) — un seul endroit à faire évoluer si le pipeline change,
 // peu importe d'où vient le fichier (glisser-déposer, sélecteur, appareil photo).
@@ -114,7 +115,9 @@ export async function deposerFichier(dossierId: string, fichierChoisi: File, has
   // LES BORNES DU SEAU D'ABORD (ligne 22.6), avant toute lecture et tout envoi : le glisser-déposer de « Mes pièces » et
   // l'appareil photo (`image/*`) laissaient partir n'importe quel fichier, de n'importe quel poids. Le refus est dit au
   // client avec le poids et la borne ; le fichier part RÉÉTIQUETÉ du type que le seau admet (voir lib/bornesStockage.ts).
-  const pret = await preparerPiece(file)
+  // Le préparateur du PRATICIEN (PRAT-OFX-Q1 (A), 20/12/2026) : celui d'une pièce, et un relevé OFX ou QIF en plus, en texte brut
+  // (lib/releveOfxQifDuPraticien.ts) — ce dépôt est celui de l'espace client seul ; le cabinet garde `preparerPiece`.
+  const pret = await preparerDepotDuPraticien(file)
   // Un bordereau de télétransmission (BOR6) : refusé avant tout envoi, aux mots du client — ce dépôt est celui de l'espace
   // client seul (ClientUpload, ClientHome, ClientBanque).
   if ('refus' in pret) {
@@ -154,12 +157,14 @@ export async function deposerFichier(dossierId: string, fichierChoisi: File, has
     // LA LECTURE AVANT LE STOCKAGE (BOR6, troisième partie, 27/11/2026) : une photo d'un bordereau de télétransmission, ou un
     // PDF numérisé, ne se reconnaît qu'à la lecture d'extract-piece (lib/lectureAuDepot.ts) ; lue après l'envoi, elle aurait
     // laissé le fichier au stockage. Reconnu, rien ne part ; une lecture ratée reste tolérée, la pièce arrive sans rien de lu.
-    const estCsv = file.name.toLowerCase().endsWith('.csv')
+    // Un relevé CSV, ou un relevé OFX ou QIF que les bornes ont reconnu (son type, le texte brut, n'est rendu que pour lui) : rangé
+    // en relevé bancaire, sans lecture — Textract ne lit ni l'un ni l'autre ; l'onglet Banque du cabinet l'importe à son contenu.
+    const estUnReleve = file.name.toLowerCase().endsWith('.csv') || pret.type === TYPE_D_UN_RELEVE_OFX_QIF
     let extraction: ExtractionResult | null = null
     // Le PDF se juge au type que les bornes ont décidé, sa signature comprise (relecture adverse du 12/12/2026) : un PDF sans
     // extension, que le navigateur laisse sans type, partait à la lecture au-delà de ses 10 Mo — quinze mégaoctets envoyés pour
     // un refus, et une pièce dite lue en vain.
-    if (!estCsv && textractPeutLire(file.name) && !pdfTropLourdPourEtreLu({ name: file.name, size: file.size, type: pret.type })) {
+    if (!estUnReleve && textractPeutLire(file.name) && !pdfTropLourdPourEtreLu({ name: file.name, size: file.size, type: pret.type })) {
       const lecture = await lireAuDepot(file, file.name)
       if (lecture.etat === 'bordereau') return { statut: 'erreur', message: REFUS_D_UN_BORDEREAU_LU_AU_CLIENT, bordereau: 'lecture' }
       extraction = lecture.etat === 'lue' ? lecture.extraction : null // best-effort : à compléter par le cabinet si ratée
@@ -180,7 +185,7 @@ export async function deposerFichier(dossierId: string, fichierChoisi: File, has
     // CE QUI PEUT ENCORE ÉCHOUER SE FAIT AVANT L'ENVOI (relecture adverse du 12/12/2026) : le classement, et pour une pièce les
     // montants convertis en euros, qui lisent le cache des taux de change — illisible, il LÈVE. Calculés après l'envoi, ils
     // laissaient le fichier au stockage, ni retiré ni dit, et chaque nouvel essai en déposait un de plus.
-    const orientation = estCsv ? null : extraction ? orientationDe(extraction.classification) : ACHAT_PAR_DEFAUT
+    const orientation = estUnReleve ? null : extraction ? orientationDe(extraction.classification) : ACHAT_PAR_DEFAUT
     const montants = orientation !== null && orientation.destination !== 'documents'
       ? await montantsPourPiece(extraction ?? {}, extraction?.date_piece ?? null)
       : null

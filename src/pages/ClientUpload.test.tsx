@@ -619,8 +619,9 @@ describe('ClientUpload — les bornes du seau', () => {
     const tableur = new File(['PK'], 'compte.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
     await act(async () => { fireEvent.drop(zone, { dataTransfer: { files: [tableur] } }) })
 
-    await screen.findByText('compte.xlsx : format non pris en charge (une pièce se dépose en PDF, JPEG, PNG ou CSV).')
-    expect(container.querySelector('input[type="file"][multiple]')?.getAttribute('accept')).toBe('.pdf,.jpg,.jpeg,.png,.csv')
+    // Le dépôt du praticien prend aussi un relevé OFX ou QIF (PRAT-OFX-Q1 (A)) : le refus le dit, le sélecteur le propose.
+    await screen.findByText('compte.xlsx : format non pris en charge (une pièce se dépose en PDF, JPEG, PNG ou CSV, un relevé bancaire aussi en OFX ou en QIF).')
+    expect(container.querySelector('input[type="file"][multiple]')?.getAttribute('accept')).toBe('.pdf,.jpg,.jpeg,.png,.csv,.ofx,.qif')
     // La borne se dit avant le choix, sous la zone de dépôt.
     expect(zone.textContent).toContain('plusieurs pièces à la fois, un fichier par pièce, 20 Mo au plus chacun.')
   })
