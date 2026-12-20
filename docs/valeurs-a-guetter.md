@@ -6,7 +6,7 @@ valeur, ce qui est PARU et PAS ENCORE SAISI. Elle ne saisit rien d'elle-même : 
 citée dans le code et le test du module mis à jour. Une valeur saisie change son état ci-dessous, et la date de relecture avance.
 Les années suivantes suivent la même règle : une valeur qui change chaque année se guette pour l'année N + 1 dès l'automne de N.
 
-**Dernière relecture : 19/12/2026** (sur le dépôt du jour ; les fichiers et constantes nommés sont gardés par
+**Dernière relecture : 20/12/2026** (sur le dépôt du jour ; les fichiers et constantes nommés sont gardés par
 `src/lib/valeursAGuetter.test.ts`, qui refuse un fichier disparu ou une constante renommée).
 
 Une règle commune à tout l'inventaire : **aucune valeur ne s'emprunte à l'année d'avant en silence.** Une année absente fait taire
@@ -152,6 +152,32 @@ Lecture d'une entrée : **Quoi** ; **Où** (le fichier et la constante ; une lig
 - **Source :** BOFiP, BOI-BAREME-000025 et BOI-BNC-SECT-40 ; la loi de finances de l'année, sur Légifrance (MEDS1-Q1).
 - **Parution :** à vérifier.
 - **État au 19/12/2026 :** 2026 à confirmer (la loi de finances pour 2026 promulguée n'a pas été lue) ; **2027 manquant.**
+
+### 22. La loi de financement de la sécurité sociale pour 2027 (LFSS)
+
+- **Quoi :** les taux et règles sociales que la loi fixe pour 2027 : cotisations d'un praticien, CSG-CRDS, prises en charge. Rien n'est
+  saisi d'avance.
+- **Où :** `src/lib/voletSocialPamc.ts` — `ANNEES_DES_TAUX_DE_L_URSSAF`, `TAUX_CURPS`
+- **Où :** `src/lib/declaration2035.ts` — `TAUX_CSG_DEDUCTIBLE`, `TAUX_CSG_CRDS_TOTAL`
+- **Sans elle :** l'estimation de 2027 se refuse en le disant (entrée 2) ; les taux de la CSG portés à la 2035 ne changeraient pas, sans
+  que rien ne le dise (entrée 19).
+- **Source :** Légifrance, la loi de financement de la sécurité sociale pour 2027 telle que promulguée, et la décision du Conseil
+  constitutionnel qui la précède ; puis le moteur public de l'Urssaf pour les taux.
+- **Parution :** à vérifier (le texte promulgué n'a pas été lu).
+- **État au 20/12/2026 :** **à lire à sa promulgation**, avant de saisir quoi que ce soit des entrées 2, 3 et 19.
+
+### 23. Les dates limites de dépôt de 2027 (2035, 2042, DSFU et DSI)
+
+- **Quoi :** les dates limites de la 2035 (revenus 2026), de la déclaration de revenus du praticien (2042) et des déclarations sociales
+  des indépendants (DSFU, DSI).
+- **Où :** `src/lib/echeancesFiscales.ts` — `echeancesFiscales`, `DELAI_TELEDECLARATION_JOURS`
+- **Sans elle :** la date de la 2035 se calcule (le deuxième jour ouvré après le 1er mai, plus quinze jours en ligne) ; une date que
+  la DGFiP fixerait autrement ne se verrait pas. **Le code ne porte aucune date de 2042, de DSFU ni de DSI** : elles ne s'affichent
+  nulle part, et rien n'est à saisir tant que le cabinet ne les demande pas à l'écran.
+- **Source :** impots.gouv.fr, le calendrier fiscal de la campagne de déclaration des revenus 2027 et la notice 2035-NOT-SD ; pour les
+  déclarations sociales, les sites officiels qui les publient (à vérifier lequel publie chacune).
+- **Parution :** à vérifier (la 2035 de 2027 est attendue en mai 2027, déposée par l'expert-comptable).
+- **État au 20/12/2026 :** **à confronter au calendrier publié** ; aucune date de 2027 pour la 2042, la DSFU et la DSI n'est lue.
 
 ## Les valeurs qui ne changent qu'avec une loi (pas de millésime, à relire à chaque loi de finances)
 

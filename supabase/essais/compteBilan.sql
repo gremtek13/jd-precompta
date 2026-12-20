@@ -90,8 +90,17 @@ declare
   regularisation_2019 constant text := 'Un compte de régularisation (charges à payer, produits à recevoir, charges ou produits constatés d''avance) ne reçoit pas un mouvement de banque : il se passe à l''inventaire.';
   regularisation_2026 constant text := 'Un compte de régularisation (frais d''émission des emprunts, charges ou produits constatés d''avance, répartition périodique des charges et des produits) ne reçoit pas un mouvement de banque : les frais d''émission d''un emprunt se rangent en charge, par une catégorie — l''application ne les étale pas sur sa durée —, et le reste se passe à l''inventaire.';
 begin
-  select * into debit from lignes_bancaires
-   where dossier_id = dossier_test and statut = 'non_rapprochee' and montant < 0 order by date, id limit 1;
+  select lb.* into debit from lignes_bancaires lb
+   where lb.dossier_id = dossier_test and lb.statut = 'non_rapprochee' and lb.montant < 0
+     -- Un débit que RIEN n'écrit ni ne classe, au jugement des préparées 61 et 62 (MOUV-DATE-Q1, MOUV-SUPPR-Q1) : sinon le
+     -- montant ramené à zéro plus bas heurterait la garde de la 61 (23514) avant la fonction éprouvée (22023).
+     and not lb.prelevement_personnel
+     and not exists (select 1 from ecritures_brouillon eb where eb.ligne_bancaire_id = lb.id)
+     and not exists (select 1 from encaissements_factures ef where ef.ligne_bancaire_id = lb.id)
+     and not exists (select 1 from ventilations_bancaires vb where vb.ligne_bancaire_id = lb.id)
+     and not exists (select 1 from reglements_groupes rg where rg.ligne_bancaire_id = lb.id)
+     and not exists (select 1 from paiements_assurance_maladie_mouvements pm where pm.ligne_bancaire_id = lb.id)
+   order by lb.date, lb.id limit 1;
   select * into credit from lignes_bancaires
    where dossier_id = dossier_test and statut = 'non_rapprochee' and montant > 0 order by date, id limit 1;
   select l.* into du_client from lignes_bancaires l

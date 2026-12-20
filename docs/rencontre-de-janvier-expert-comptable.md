@@ -1,8 +1,9 @@
 # Rencontre de janvier 2027 avec l'expert-comptable : quatre points de contrôle interne
 
 Une page à lire ensemble (EXPERT-JANV-Q1, décision du cabinet du 19/12/2026). Pour chacun des quatre points : ce que l'application
-fait aujourd'hui, ce qu'elle ne garantit pas, la question posée, et ce que la réponse changerait. Chaque affirmation a été vérifiée le
-19/12/2026 dans le code ou dans l'export du schéma de la base (`supabase/schema/`) ; ce qui n'a pas pu l'être est dit « à vérifier ».
+fait aujourd'hui, ce qu'elle ne garantit pas, la question posée, et ce que la réponse changerait. Chaque affirmation a été vérifiée les
+19 et 20/12/2026 dans le code ou dans l'export du schéma de la base (`supabase/schema/`) ; ce qui n'a pas pu l'être est dit « à vérifier ».
+Au 20/12/2026, la production est à 329 migrations ; les préparées n° 63 et 64 (points 3 et 4) sont relues, pas appliquées.
 
 ## 1. Le même justificatif déposé deux fois
 
@@ -50,11 +51,12 @@ retire du stockage, la protection contournée en deux temps. Le client du dossie
 supprimer aucune pièce. Rien de cela ne se voit à la vérification de l'empreinte, qui ne lit pas cette pièce (`empreinte_exercice_forme_2`
 ne lit que les pièces des écritures du brouillon et des biens du registre). La suppression de la pièce reste refusée, mais sous un
 message technique en anglais. Une garde est préparée, pas appliquée (la migration préparée n° 63,
-`supabase/preparees/20261219190000_piece_citee_par_une_ecriture_libre_figee.sql`, qui attend la décision du cabinet) : la pièce
+`supabase/preparees/20261219190000_piece_citee_par_une_ecriture_libre_figee.sql` ; le cabinet a choisi de figer l'identité de la pièce
+citée, P3-INTEG (A), et la fiche PIECECITEE-migration, qui demande de l'appliquer, attend sa réponse) : la pièce
 qu'une écriture libre figée cite ne se supprimerait plus et garderait son fichier, son empreinte, sa version lisible, son nom, sa date
 de dépôt, son déposant et son dossier, pour tout auteur, sous les mots de l'écran. Ses montants, sa date, son tiers, sa catégorie et
 son statut resteraient modifiables, et la pièce resterait hors de l'empreinte de l'exercice : la question ci-dessous reste entière.
-**La question.** La pièce qui fonde une écriture libre doit-elle être scellée avec l'exercice validé, comme celles des autres
+**La question.** (Le point reste entier : le cabinet n'a pas encore tranché l'empreinte, P3-INTEG (B).) La pièce qui fonde une écriture libre doit-elle être scellée avec l'exercice validé, comme celles des autres
 écritures ?
 **Ce que la réponse changerait.** « Non » : rien de plus que la garde préparée, si le cabinet l'applique. « Oui » : une migration (la
 pièce citée ajoutée à l'empreinte, et ses montants et sa date figés à la validation, au-delà de ce que la garde préparée fige) ; elle
@@ -75,7 +77,8 @@ n'est pas figée par un exercice validé. Aucun calcul fiscal n'en dépend, sauf
 tient alors lieu de date dans le FEC, la TVA et les écritures), qu'un préalable de la validation retient ; elle sert aussi de borne au
 contrôle des dates impossibles, et la piste d'audit la cite (« déposée le »). Une tenue de cette date par la base (l'instant de
 l'écriture, la restauration par le super-administrateur exceptée, et plus aucune mise à jour) est préparée, pas appliquée
-(`supabase/preparees/20261219200000_date_de_depot_tenue_par_la_base.sql`). L'horodatage par un tiers n'est imposé par aucun texte à
+(`supabase/preparees/20261219200000_date_de_depot_tenue_par_la_base.sql` ; le cabinet a choisi cette tenue, P4-DATE (A), sur les trois
+tables où le client écrit, et la fiche DATEDEPOT-migration, qui demande de l'appliquer, attend sa réponse). L'horodatage par un tiers n'est imposé par aucun texte à
 une comptabilité ; il ne vaut que comme preuve renforcée.
 **La question.** Pour les dossiers que vous suivrez, la copie gardée par le cabinet suffit-elle comme témoin, ou souhaitez-vous un
 horodatage par un prestataire qualifié, et à quel moment (à chaque validation, ou au dépôt de chaque pièce) ?
