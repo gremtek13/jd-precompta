@@ -8,7 +8,7 @@ import { useFocusApresGeste } from '../../lib/focusApresGeste'
 import { PART_NON_DEDUCTIBLE_PREVUE, type RaisonPartNonDeductible } from '../../lib/partNonDeductible'
 import { lireLaPartDeLaPiece, type LectureDeLaPart } from '../../lib/partNonDeductibleLecture'
 import {
-  confirmationDeLaPose, confirmationDuRetraitDeLaPart, gestesDeLaPart, jugerLesRepas, jugerLUsageMixte, LIBELLES_DES_RAISONS,
+  confirmationDeLaPose, confirmationDuRetraitDeLaPart, gestesDeLaPart, jugerLaPart, LIBELLES_DES_RAISONS,
   partDite, PHRASE_DE_LA_PART, REFUS_DE_LA_GARDE_SOUS_LA_PART, saisieDeLaPartEnPlace,
 } from '../../lib/partNonDeductibleVue'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
@@ -38,7 +38,8 @@ const sansSoumettre = (e: KeyboardEvent<HTMLElement>) => { if (e.key === 'Enter'
 
 function SectionDeLaPart({ dossierId, pieceId, figeePar }: Props) {
   const [lecture, setLecture] = useState<LectureDeLaPart | null>(null)
-  const [raison, setRaison] = useState<RaisonPartNonDeductible>('repas')
+  // Aucune raison d'emblée (PND-RAISON-Q1 (A)) : le cabinet la choisit, rien ne se pose sans elle.
+  const [raison, setRaison] = useState<RaisonPartNonDeductible | null>(null)
   const [nombreDeRepas, setNombreDeRepas] = useState('')
   const [pourcentage, setPourcentage] = useState('')
   const [message, setMessage] = useState<{ genre: 'ok' | 'erreur'; texte: string } | null>(null)
@@ -75,7 +76,7 @@ function SectionDeLaPart({ dossierId, pieceId, figeePar }: Props) {
   const piece = lue?.piece ?? null
   const gestes = piece !== null && lue !== null ? gestesDeLaPart(piece, { figeePar, immobilisee: lue.immobilisee }) : null
   const dite = piece !== null ? partDite(piece) : null
-  const jugee = piece === null ? null : raison === 'repas' ? jugerLesRepas(piece, nombreDeRepas) : jugerLUsageMixte(piece, pourcentage)
+  const jugee = piece === null ? null : jugerLaPart(piece, raison, nombreDeRepas, pourcentage)
 
   async function poser() {
     if (partEnCours.current) return
@@ -153,12 +154,14 @@ function SectionDeLaPart({ dossierId, pieceId, figeePar }: Props) {
                     dans la fiche d'une pièce, banc du 18/12/2026) ; le nombre de repas passe alors à la ligne. */}
                 <label className="field champ-a-son-texte">
                   Raison
-                  <select value={raison} disabled={occupe} onChange={(e) => setRaison(e.target.value as RaisonPartNonDeductible)}>
+                  <select value={raison ?? ''} disabled={occupe}
+                    onChange={(e) => setRaison(e.target.value === '' ? null : e.target.value as RaisonPartNonDeductible)}>
+                    <option value="">— choisir —</option>
                     <option value="repas">{LIBELLES_DES_RAISONS.repas}</option>
                     <option value="usage_mixte">{LIBELLES_DES_RAISONS.usage_mixte}</option>
                   </select>
                 </label>
-                {raison === 'repas' ? (
+                {raison === null ? null : raison === 'repas' ? (
                   <label className="field">
                     Nombre de repas de la note
                     <input inputMode="numeric" value={nombreDeRepas} disabled={occupe} onKeyDown={sansSoumettre}

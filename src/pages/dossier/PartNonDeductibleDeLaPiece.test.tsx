@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import PartNonDeductibleDeLaPiece from './PartNonDeductibleDeLaPiece'
-import { REFUS_DES_FONCTIONS_DE_LA_PART, type PieceEtSaPart } from '../../lib/partNonDeductibleVue'
+import { INVITE_DE_LA_RAISON, REFUS_DES_FONCTIONS_DE_LA_PART, type PieceEtSaPart } from '../../lib/partNonDeductibleVue'
 import type { LectureDeLaPart } from '../../lib/partNonDeductibleLecture'
 
 // LA PART NON DÉDUCTIBLE DANS LA FICHE D'UNE PIÈCE (conception 64, § 8, point 4) : drapeau baissé, rien ne s'affiche ni ne se lit ;
@@ -82,6 +82,12 @@ describe('la part non déductible dans la fiche d’une pièce', () => {
     expect(await screen.findByText('Aucune part personnelle : la pièce entière compte en charge.')).toBeTruthy()
     const bouton = screen.getByRole('button', { name: 'Poser la part' }) as HTMLButtonElement
     expect(bouton.disabled).toBe(true)
+    // PND-RAISON-Q1 (A) : aucune raison d'emblée, ni champ ni part tant qu'elle n'est pas choisie.
+    expect((screen.getByLabelText('Raison') as HTMLSelectElement).value).toBe('')
+    expect(screen.queryByLabelText('Nombre de repas de la note')).toBeNull()
+    expect(screen.getByText(INVITE_DE_LA_RAISON)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Raison'), { target: { value: 'repas' } })
+    expect(bouton.disabled).toBe(true)
     const champ = screen.getByLabelText('Nombre de repas de la note')
     fireEvent.change(champ, { target: { value: '0' } })
     expect(screen.getByText(REFUS_DES_FONCTIONS_DE_LA_PART.nombreDeRepas)).toBeTruthy()
@@ -161,7 +167,8 @@ describe('la part non déductible dans la fiche d’une pièce', () => {
     faux.lecture = lue()
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     const premier = monter()
-    fireEvent.change(await screen.findByLabelText('Nombre de repas de la note'), { target: { value: '3' } })
+    fireEvent.change(await screen.findByLabelText('Raison'), { target: { value: 'repas' } })
+    fireEvent.change(screen.getByLabelText('Nombre de repas de la note'), { target: { value: '3' } })
     faux.erreur = { message: 'TypeError: Load failed' }
     fireEvent.click(screen.getByRole('button', { name: 'Poser la part' }))
     const avant = faux.lectures
