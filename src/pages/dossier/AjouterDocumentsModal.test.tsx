@@ -68,6 +68,12 @@ vi.mock('../../lib/refusDesBordereauxLecture', () => ({ bordereauDansLeFichier: 
 // conversion simulée (jsdom n'a pas de canevas) rend un JPEG fixe pour un nom en « .HEIC », le même objet à chaque appel, comme la
 // `WeakMap` du vrai module. Baissé (par défaut), le module réel, à l'octet.
 const conversion = vi.hoisted(() => ({ prevue: false, rendus: new WeakMap<File, File>() }))
+// Le drapeau lui-même suit le même accesseur depuis qu'il est levé dans le dépôt (HEIC-Q2, 20/12/2026) : sans cela, le module
+// réel tenterait une vraie conversion sous jsdom pour « photo.heic », et le bilan des bornes arrivait après l'`act` du choix.
+vi.mock('../../lib/conversionHeicRegle', async (importOriginal) => {
+  const reel = await importOriginal<typeof import('../../lib/conversionHeicRegle')>()
+  return { ...reel, get CONVERSION_HEIC_PREVUE() { return conversion.prevue } }
+})
 vi.mock('../../lib/pieceADeposer', async (importOriginal) => {
   const reel = await importOriginal<typeof import('../../lib/pieceADeposer')>()
   const { refusDUnePiece } = await import('../../lib/bornesStockage')
