@@ -164,6 +164,7 @@ import {
 } from '../../lib/virementsInternes'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
+import { refusDeLaPieceRelue, VERSION_DE_LA_PIECE_ASSOCIEE } from '../../lib/versionDeLaPieceAssociee'
 import type { FiltreDeBanqueDemande } from '../../lib/filtreDeBanqueDemande'
 import { GESTE_NE_PAS_COMPTABILISER } from '../../lib/motsDuGesteIgnorer'
 
@@ -1238,6 +1239,15 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     if (ligne && pieceAvant && dejaPayee.length > 0) {
       const refus = refusSecondPaiement(ligne, pieceAvant, dejaPayee)
       if (refus) { window.alert(refus); return false }
+    }
+    // La pièce encore telle que l'écran l'a lue (VERROU57-Q2 (A) ; lib/versionDeLaPieceAssociee.ts) : l'écriture de banque se compose
+    // sur elle, et une pièce changée depuis dans un autre onglet ou une autre session ne s'associe pas — la phrase le dit, l'écran se
+    // relit. Une relecture refusée ou coupée retient le geste de même.
+    if (pieceAvant) {
+      const { data: relue, error: erreurDeRelecture } = await supabase.from('pieces').select('id')
+        .eq('id', pieceAvant.id).eq('dossier_id', dossierId).eq(VERSION_DE_LA_PIECE_ASSOCIEE, pieceAvant.updated_at).maybeSingle()
+      const refusDeVersion = refusDeLaPieceRelue(erreurDeRelecture, relue, pieceAvant.id)
+      if (refusDeVersion) { window.alert(refusDeVersion); return true }
     }
     // Sur un mouvement encore « à traiter » seulement, comme « Tout rapprocher » : ignoré ou classé depuis un autre onglet,
     // il ne s'écrase pas, et la relecture montre ce qu'il est devenu.

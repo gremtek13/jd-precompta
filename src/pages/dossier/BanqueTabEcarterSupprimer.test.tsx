@@ -101,12 +101,14 @@ vi.mock('../../lib/supabase', async () => {
           return Promise.resolve({ data: null, error: null }).then(suite, echec)
         }
         if (operation !== 'select') return Promise.resolve({ data: null, error: null }).then(suite, echec)
-        if (unique) return Promise.resolve({ data: null, error: null }).then(suite, echec)
+        if (unique && table !== 'pieces') return Promise.resolve({ data: null, error: null }).then(suite, echec)
         const source = servies(table)
         if (source === null) return Promise.resolve({ data: [], error: null, count: 0 }).then(suite, echec)
         const predicats = appels.map(([nom, [colonne, valeur]]) =>
           nom === 'eq' ? predicatEq(colonne as string, valeur) : predicatIn(colonne as string, valeur as unknown[]))
         const toutes = filtrer(source, predicats)
+        // La relecture d'« Associer » (VERROU57-Q2) : la pièce sous sa version lue, une ligne au plus.
+        if (unique) return Promise.resolve({ data: toutes[0] ?? null, error: null }).then(suite, echec)
         const muet = faux.muet[table]
         const rendu = toutes.slice(debut, Math.min(fin + 1, muet ?? Number.MAX_SAFE_INTEGER))
         const reponse = { data: rendu, error: null, count: toutes.length }

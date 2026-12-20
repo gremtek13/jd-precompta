@@ -1682,7 +1682,9 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   relevés au 31 décembre ne s'additionnent jamais ; le seuil est MOTIVÉ par le cabinet, aucune variation n'est dite
   « normale » ; le dossier permanent n'appartient à aucun exercice ; une source citée ne se supprime plus
   (`garder_source_citee`, dit avant le clic) ; l'onglet ne montre rien sur une lecture partielle → « LE MODULE DE LA
-  RÉVISION », « L'ÉCRAN DE LA RÉVISION ».
+  RÉVISION », « L'ÉCRAN DE LA RÉVISION ». Le compte de la caisse du plan se prouve par la caisse tenue dans l'application,
+  rejouée au 31 décembre (`fluxDeLaCaisse`), qui ne vaut pas un comptage et le dit ; lue en partie, rien ne se propose ;
+  absente, « aucune » d'hier (preuve `caisse`, `lib/caisseDesPreuves.ts`, REV-CAISSE-Q1 (A), sans migration) → « 20/12/2026 — REV-CAISSE-Q1 ET VERROU57-Q2 ».
 - **Le plan comptable se cite dans la numérotation de ses ARTICLES au 1er janvier 2026** (l'art. 941-10 est devenu
   l'art. 1211-10) ; ses COMPTES de l'exploitant n'ont pas changé : le 108 « Compte de l'exploitant » reste au plan de 2026, son
   solde viré au 101 « Capital » en fin d'exercice (art. 1211-10), ce que le report fait à l'ouverture suivante
@@ -1739,7 +1741,9 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   remède nomme la correction de la pièce, hors taxe, TVA ou TTC (`remedeDuDesequilibre`, BALQ1-Q1 (A)) → « BAL-Q1 ET BALQ1-Q1 ».
 - **Rapprochement** : valider automatiquement demande TROIS signaux ; un lot n'écrit que ce qui n'a qu'un candidat dans
   les DEUX sens ; la banque fait foi sous `min(2 %, 5 €)` ; un mouvement n'a qu'un lien
-  (`lignes_bancaires_un_seul_rapprochement`) ; une pièce et une échéance candidates du même mouvement le laissent hors du lot (RAPP-Q1), l'échéance cherchée à sept jours, rapprochée à cinq seulement (RAPP3-Q1 (A)) → « LA BANQUE FAIT FOI, MAIS SOUS UN SEUIL ». **Un exercice validé se
+  (`lignes_bancaires_un_seul_rapprochement`) ; une pièce et une échéance candidates du même mouvement le laissent hors du lot (RAPP-Q1), l'échéance cherchée à sept jours, rapprochée à cinq seulement (RAPP3-Q1 (A)) → « LA BANQUE FAIT FOI, MAIS SOUS UN SEUIL ». « Associer » relit la pièce sous sa version lue (`updated_at`) avant
+  d'écrire et refuse une pièce changée depuis, puis relit (`lib/versionDeLaPieceAssociee.ts`, VERROU57-Q2 (A)) ; ni « Tout rapprocher »
+  ni le règlement groupé, ni la base (VERROU57-Q3, Q4 ouvertes) → « 20/12/2026 — REV-CAISSE-Q1 ET VERROU57-Q2 ». **Un exercice validé se
   fige** par DÉCLENCHEURS, frontière au 31 décembre, deux sorties seulement (suppression du dossier, restauration) ; une
   échéance de cotisation se fige à la date qui la compte ; préalables dits avant le clic (`prealablesValidation.ts`), chaque
   refus de `valider_exercice` et des déclencheurs de ses tables rangé dans `refusDeLaValidation.test.ts`, qui part de l'export
