@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { banquesDuDossier } from './banqueDuMouvement'
 import ts from 'typescript'
 import * as lib_cotisationRapprochee from './cotisationRapprochee'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { COMPTE_BANQUE, COMPTE_COTISATIONS_EXPLOITANT, COMPTE_EXPLOITANT } from './comptes'
 import {
   csgDeLEcriture, ecritureDeLaCotisation, montantDeLEcheance, 
@@ -11,6 +11,7 @@ import {
 import { REFUS_REGLE_EN_GROUPE } from './reglementGroupe'
 import type { CotisationDeclaree, EcritureBrouillon, LigneBancaire, ModeComptable } from './types'
 import { NON_VALIDEE } from '../test/ecritures'
+import { entierTire, tirage } from '../test/encaissementsBatterie'
 import { PLAN_PAR_DEFAUT } from './planComptable'
 import { PLANS_DES_GARDES, avecLePlanEtLaBanqueDuRole, blocDesBanques, entreesSous, traduire } from '../test/copieAuPlan'
 import type { PlanComptable } from './planComptable'
@@ -36,6 +37,8 @@ function sourceDeployee(): string {
 type Ecriture = { compte: string; sens: string; montant: number }
 type Rapprochement = { ligne: { id: string }; cotisation: { id: string } }
 interface Copie {
+  // La jumelle de `COTISATIONS_A_LA_VALIDATION_PREVUES` (src/lib/cotisationRapprochee.ts), telle que la copie la déclare.
+  COTISATIONS_A_LA_VALIDATION_PREVUES: boolean
   montantDeLEcheance: typeof montantDeLEcheance
   csgDeLEcriture: typeof csgDeLEcriture
   refusRapprochementCotisation: (l: LigneBancaire, c: CotisationDeclaree, mode: ModeComptable) => string | null
@@ -57,7 +60,7 @@ function extraire(source: string, plan: PlanComptable): Copie {
   }
   const bloc = `${bornes('VALIDATION')}\n${blocDesBanques(source)}\n${bornes('AFFECTATION')}\n${bornes('COTISATION')}`
   const js = ts.transpileModule(bloc, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
-  return avecLePlanEtLaBanqueDuRole(new Function(`${js}\nreturn { montantDeLEcheance, csgDeLEcriture, refusRapprochementCotisation, ecritureDeLaCotisation, cotisationsAEcrire, rapprochementsCotisationRefuses }`)(), plan) as Copie
+  return avecLePlanEtLaBanqueDuRole(new Function(`${js}\nreturn { COTISATIONS_A_LA_VALIDATION_PREVUES, montantDeLEcheance, csgDeLEcriture, refusRapprochementCotisation, ecritureDeLaCotisation, cotisationsAEcrire, rapprochementsCotisationRefuses }`)(), plan) as Copie
 }
 
 
@@ -152,7 +155,7 @@ const ECHEANCES: CotisationDeclaree[] = [
 describe.each(PLANS_DES_GARDES)('agent-comptable / bloc COTISATION (copie déployée), sous le %s', (_plan, plan) => {
   // Sous chaque plan : la copie extraite sous lui, et ses entrées comme celles de src/lib portées sous lui (`entreesSous`).
   const deployee = entreesSous(extraire(sourceDeployee(), plan), plan)
-  const { cotisationsAEcrire, csgDeLEcriture, ecritureDeLaCotisation, montantDeLEcheance, rapprochementsCotisationRefuses, refusRapprochementCotisation } = entreesSous(lib_cotisationRapprochee, plan)
+  const { cotisationsAEcrire, cotisationsAEcrireSelon, csgDeLEcriture, ecritureDeLaCotisation, montantDeLEcheance, rapprochementsCotisationRefuses, refusRapprochementCotisation } = entreesSous(lib_cotisationRapprochee, plan)
   it('n’est pas la fonction de src/lib elle-même', () => {
     expect(deployee.refusRapprochementCotisation).not.toBe(refusRapprochementCotisation)
     expect(deployee.cotisationsAEcrire).not.toBe(cotisationsAEcrire)
@@ -250,7 +253,7 @@ describe.each(PLANS_DES_GARDES)('agent-comptable / bloc COTISATION (copie déplo
       // et la fin de leur exercice.
       for (const f of FRONTIERES) {
         expect(paires(deployee.cotisationsAEcrire(ecritures, lignes, cotisations, mode, f)), `${mode}, frontière ${f}`)
-          .toEqual(paires(cotisationsAEcrire(ecritures, lignes, cotisations, mode, f, plan, banquesDuDossier({ etat: 'sans_objet' }, plan))))
+          .toEqual(paires(cotisationsAEcrireSelon(deployee.COTISATIONS_A_LA_VALIDATION_PREVUES, ecritures, lignes, cotisations, mode, f, plan, banquesDuDossier({ etat: 'sans_objet' }, plan))))
         expect(paires(deployee.rapprochementsCotisationRefuses(lignes, cotisations, mode, f)), `${mode}, frontière ${f}`)
           .toEqual(paires(rapprochementsCotisationRefuses(lignes, cotisations, mode, f)))
       }
@@ -277,6 +280,143 @@ describe.each(PLANS_DES_GARDES)('agent-comptable / bloc COTISATION (copie déplo
   })
 })
 
+// LE JUGEMENT DE LA BASE À LA VALIDATION (VALID-COTIS-Q1, la migration n° 59 `cotisations_a_la_validation`, en production depuis
+// le 19/12/2026, 329). `garder_cotisations_a_la_validation` juge l'écriture d'une échéance rapprochée sur les seules lignes PROPRES
+// au mouvement (ni pièce, ni facture, ni encaissement), au centime EXACT ; le jugement d'hier, à deux centimes près, comptait
+// toute ligne sans pièce. Les cas fixes plus haut ne touchent pas l'écart — une copie restée au jugement d'hier y passait, et
+// l'assistant disait « à jour » une échéance que la base refuse à un centime près (19/12/2026). La batterie ci-dessous est tirée
+// pour mordre sur lui : un centime, deux, trois, un millième, la ligne d'une facture ou d'un encaissement ajoutée ou mise à la
+// place d'une ligne propre, celle d'une pièce, une date, une ligne ôtée. La copie déployée se confronte à `cotisationsAEcrireSelon`
+// sous l'état de sa jumelle, levée (la production), et l'état d'avant, la jumelle baissée, reste éprouvé tant que son code existe.
+const JUMELLE = 'const COTISATIONS_A_LA_VALIDATION_PREVUES = true\n'
+const ALTERATIONS = [
+  'juste', 'centime-plus', 'centime-moins', 'deux-centimes', 'trois-centimes', 'millieme', 'facture-ajoutee', 'encaissement-ajoute',
+  'piece-ajoutee', 'encaissement-a-la-place', 'facture-a-la-place', 'autre-date', 'ligne-otee', 'absente',
+] as const
+interface CasTire { nom: string; ecritures: EcritureBrouillon[]; lignes: LigneBancaire[]; cotisations: CotisationDeclaree[]; mode: ModeComptable }
+
+// Une graine fixe : la batterie est la même à chaque passage (src/test/tirage.test.ts).
+function batterieTiree(graine: number, n: number): CasTire[] {
+  const suivant = tirage(graine)
+  const entier = (k: number) => entierTire(suivant, k)
+  const cas: CasTire[] = []
+  for (let k = 0; k < n; k++) {
+    const alteration = ALTERATIONS[k % ALTERATIONS.length]
+    const mode = MODES[entier(MODES.length)]
+    const remboursement = entier(5) === 0
+    const centimesDuMouvement = 100 + entier(300_000)
+    const montant = (remboursement ? centimesDuMouvement : -centimesDuMouvement) / 100
+    const csg = entier(3) === 0 ? null : entier(Math.floor(centimesDuMouvement / 2)) / 100
+    const l = ligne({ id: `l${k}`, cotisation_id: `c${k}`, montant, date: `2026-0${1 + entier(9)}-1${entier(9)}` })
+    const c = cotisation({ id: `c${k}`, montant_appele: -montant, montant_csg_crds: csg })
+    const justes = conforme(l, c, mode)
+    const i = entier(justes.length)
+    const decaler = (delta: number) => justes.map((e, j) => (j === i ? { ...e, montant: e.montant + delta } : e))
+    const etrangere = (o: Partial<EcritureBrouillon>) => ecriture({ id: `${l.id}-x`, ligne_bancaire_id: l.id, date: l.date, compte: '411000', sens: 'debit', montant: 10 + entier(1000) / 100, ...o })
+    const ecritures: EcritureBrouillon[] = {
+      'juste': justes,
+      'centime-plus': decaler(0.01),
+      'centime-moins': decaler(-0.01),
+      'deux-centimes': decaler(entier(2) === 0 ? 0.02 : -0.02),
+      'trois-centimes': decaler(0.03),
+      'millieme': decaler(0.004),
+      'facture-ajoutee': [...justes, etrangere({ facture_id: 'f1' })],
+      'encaissement-ajoute': [...justes, etrangere({ encaissement_id: 'enc1' })],
+      'piece-ajoutee': [...justes, etrangere({ piece_id: 'p1' })],
+      'encaissement-a-la-place': justes.map((e, j) => (j === i ? { ...e, encaissement_id: 'enc1' } : e)),
+      'facture-a-la-place': justes.map((e, j) => (j === i ? { ...e, facture_id: 'f1' } : e)),
+      'autre-date': justes.map((e, j) => (j === i ? { ...e, date: '2026-12-31' } : e)),
+      'ligne-otee': justes.filter((_, j) => j !== i),
+      'absente': [],
+    }[alteration]
+    cas.push({ nom: `${k} ${alteration} / ${mode} / ${montant} / csg ${csg}`, ecritures, lignes: [l], cotisations: [c], mode })
+  }
+  return cas
+}
+const BATTERIE = batterieTiree(20261219, 700)
+
+describe.each(PLANS_DES_GARDES)('agent-comptable / bloc COTISATION juge comme la base à la validation (n° 59), sous le %s', (_plan, plan) => {
+  const { cotisationsAEcrireSelon } = entreesSous(lib_cotisationRapprochee, plan)
+  const banques = banquesDuDossier({ etat: 'sans_objet' }, plan)
+  const selon = (etat: boolean, c: CasTire) => paires(cotisationsAEcrireSelon(etat, c.ecritures, c.lignes, c.cotisations, c.mode, null, plan, banques))
+  let deployee: Copie
+  let baissee: Copie
+  // Les deux extractions (une transpilation chacune) se paient une fois.
+  beforeAll(() => {
+    const source = sourceDeployee()
+    expect(source.split(JUMELLE).length - 1, 'la jumelle du bloc COTISATION introuvable — garde-fou à remettre à jour').toBe(1)
+    deployee = entreesSous(extraire(source, plan), plan)
+    baissee = entreesSous(extraire(source.replace(JUMELLE, 'const COTISATIONS_A_LA_VALIDATION_PREVUES = false\n'), plan), plan)
+  })
+
+  it('a sa jumelle levée : la migration n° 59 est en production, et src/lib ne juge jamais plus strictement qu’elle', () => {
+    expect(deployee.COTISATIONS_A_LA_VALIDATION_PREVUES).toBe(true)
+    if (lib_cotisationRapprochee.COTISATIONS_A_LA_VALIDATION_PREVUES) expect(deployee.COTISATIONS_A_LA_VALIDATION_PREVUES).toBe(true)
+    expect(baissee.COTISATIONS_A_LA_VALIDATION_PREVUES).toBe(false)
+  })
+
+  it('rend, levée, les échéances que la base retient à la validation — au centime, sur les seules lignes propres', () => {
+    for (const c of BATTERIE) expect(paires(deployee.cotisationsAEcrire(c.ecritures, c.lignes, c.cotisations, c.mode, null)), c.nom).toEqual(selon(true, c))
+  })
+
+  it('rend, baissée, le jugement d’hier, à l’échéance près', () => {
+    for (const c of BATTERIE) expect(paires(baissee.cotisationsAEcrire(c.ecritures, c.lignes, c.cotisations, c.mode, null)), c.nom).toEqual(selon(false, c))
+  })
+
+  it('la batterie mord sur l’écart, dans les deux sens', () => {
+    // « À jour » hier, retenue par la base (un centime, un millième, une ligne propre devenue celle d'un encaissement)…
+    const retenuesSeulementParLaBase = BATTERIE.filter((c) => selon(true, c).length > selon(false, c).length)
+    // … et « à écrire » hier, que la base accepte (la ligne d'une facture ou d'un encaissement ajoutée au mouvement).
+    const reclameesSeulementHier = BATTERIE.filter((c) => selon(true, c).length < selon(false, c).length)
+    expect(retenuesSeulementParLaBase.length).toBeGreaterThan(50)
+    expect(reclameesSeulementHier.length).toBeGreaterThan(50)
+    // Et chaque altération qui sépare les deux jugements s'y trouve.
+    const noms = (l: CasTire[]) => new Set(l.map((c) => c.nom.split(' ')[1]))
+    for (const a of ['centime-plus', 'centime-moins', 'deux-centimes', 'millieme', 'encaissement-a-la-place', 'facture-a-la-place']) expect(noms(retenuesSeulementParLaBase), a).toContain(a)
+    for (const a of ['facture-ajoutee', 'encaissement-ajoute']) expect(noms(reclameesSeulementHier), a).toContain(a)
+    // Ce qui ne les sépare pas reste jugé pareil : juste, trois centimes, une pièce, une date, une ligne ôtée, l'écriture absente.
+    for (const c of BATTERIE.filter((x) => /^\d+ (juste|trois-centimes|piece-ajoutee|autre-date|ligne-otee|absente) /.test(x.nom))) {
+      expect(selon(true, c), c.nom).toEqual(selon(false, c))
+    }
+  })
+
+  // Les dérives plantées dans la vraie source : chacune doit faire échouer une assertion de la batterie.
+  const planter = (avant: string, apres: string) => {
+    const source = sourceDeployee()
+    expect(source.split(avant).length - 1, `motif à planter introuvable ou ambigu : ${avant}`).toBe(1)
+    return entreesSous(extraire(source.replace(avant, apres), plan), plan)
+  }
+  const echoue = (f: () => void) => {
+    let erreur: unknown = null
+    try { f() } catch (e) { erreur = e }
+    expect((erreur as Error | null)?.name, `la dérive n'a pas fait échouer une assertion : ${String(erreur)}`).toBe('AssertionError')
+  }
+  const commeLaBase = (copie: Copie) => () => {
+    for (const c of BATTERIE) expect(paires(copie.cotisationsAEcrire(c.ecritures, c.lignes, c.cotisations, c.mode, null)), c.nom).toEqual(selon(true, c))
+  }
+
+  it('attrape une jumelle baissée — le jugement d’hier, que la base ne tient plus', () => {
+    const derivee = planter(JUMELLE, 'const COTISATIONS_A_LA_VALIDATION_PREVUES = false\n')
+    echoue(commeLaBase(derivee))
+  })
+
+  it('attrape un jugement au centime qui tolère de nouveau deux centimes', () => {
+    const derivee = planter('&& auCentimeCotisation(e.montant) && centimesCotisation(e.montant) === centimesCotisation(a.montant))',
+      '&& Math.abs(e.montant - a.montant) <= 0.02)')
+    echoue(commeLaBase(derivee))
+  })
+
+  it('attrape les lignes d’un encaissement comptées parmi les lignes propres', () => {
+    const derivee = planter('e.piece_id || e.facture_id || e.encaissement_id) continue', 'e.piece_id || e.facture_id) continue')
+    echoue(commeLaBase(derivee))
+  })
+
+  it('attrape les lignes d’une facture comptées parmi les lignes propres', () => {
+    const derivee = planter('e.piece_id || e.facture_id || e.encaissement_id) continue', 'e.piece_id || e.encaissement_id) continue')
+    echoue(commeLaBase(derivee))
+  })
+})
+
 describe('agent-comptable / points_a_traiter lit les échéances de cotisation', () => {
   const source = sourceDeployee()
   const corps = source.slice(source.indexOf('if (nom === "points_a_traiter")'), source.indexOf('return { erreur: `Outil inconnu'))
@@ -288,6 +428,12 @@ describe('agent-comptable / points_a_traiter lit les échéances de cotisation',
     // Le relevé entier porte ce qui décide d'un refus : le lien, et tout autre classement du mouvement.
     expect(corps).toMatch(/from\("lignes_bancaires"\)\.select\("id, date, montant, statut, piece_id, reglement_groupe, cotisation_id, categorie_id, compte_bilan, prelevement_personnel, emprunt_id, [^"]*ventilee\b[^"]*"[^)]*\)\.eq\("dossier_id", dossierId\)\.order\("id"\)/)
     expect(corps).toMatch(/rReleve, rParts, rReglements, rCotisations[^\]]*\]\s*\.filter\(\(r\) => !r\.complete\)/)
+  })
+
+  it('lit la facture et l’encaissement de chaque écriture : leurs lignes ne sont pas propres au mouvement', () => {
+    // Sans eux, la ligne d'un encaissement passerait pour propre au mouvement (son `encaissement_id` absent), et l'assistant,
+    // la jumelle levée, jugerait autrement que la base.
+    expect(corps).toMatch(/from\("ecritures_brouillon"\)\.select\("date, compte, libelle, sens, montant, piece_id, ligne_bancaire_id, [^"]*\bfacture_id, encaissement_id\b[^"]*"/)
   })
 
   it('rend les deux points de la Checklist, selon le modèle du dossier', () => {
