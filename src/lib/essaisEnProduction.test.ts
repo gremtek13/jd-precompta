@@ -432,8 +432,10 @@ describe('les essais de la base, rejoués en production', () => {
     // Un de plus le même jour (P3-INTEG, option A1, la préparée 63 `piece_citee_par_une_ecriture_libre_figee`) :
     // pieceCiteeParUneEcritureLibreFigee sème deux dossiers, leurs pièces et leurs écritures libres et valide un exercice, retire
     // des lignes de `storage.objects` comme l'API du stockage, supprime un dossier (la cascade, puis sous
-    // `session_replication_role`), et remplace, le temps d'une mutation, la garde ou suspend son déclencheur ; sans la migration,
-    // sa ligne 0 rejoue le défaut et dit « EN ATTENTE » ; il annule sa transaction.
+    // `session_replication_role`), et remplace, le temps d'une mutation, la garde ou suspend son déclencheur ; la préparée 64 en
+    // base, il suspend sa tenue de la date de dépôt le temps de juger la garde seule, et, le temps d'une mutation, la remplace ou
+    // renomme son déclencheur (la relecture adverse du 20/12/2026) ; sans la migration, sa ligne 0 rejoue le défaut et dit
+    // « EN ATTENTE » ; il annule sa transaction.
     // Un de plus le même jour (P4-DATE, la préparée 64 `date_de_depot_tenue_par_la_base`) : dateDeDepotTenueParLaBase sème un
     // dossier jetable, ses pièces, ses documents, ses commentaires et leurs fichiers dans `storage.objects`, pose le client
     // d'essai en chef de cabinet, en membre affecté et en accès « Dossier » le temps de chaque étape, fige une pièce par une ligne

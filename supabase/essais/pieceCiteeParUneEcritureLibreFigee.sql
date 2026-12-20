@@ -1,8 +1,9 @@
 -- LA PIÈCE QU'UNE ÉCRITURE LIBRE FIGÉE CITE GARDE SON FICHIER ET SON IDENTITÉ (fiche P3-INTEG, option A1 ; la préparée n° 63
 -- `piece_citee_par_une_ecriture_libre_figee`, préparée le 19/12/2026, pas appliquée : supabase/preparees/) — SUR UNE RÉPLIQUE
 -- SEULEMENT : il retire des lignes de `storage.objects` comme l'API du stockage, supprime un dossier sous
--- `session_replication_role`, suspend des déclencheurs et mute la garde, qu'on ne joue pas sur la base du cabinet. Joué ENTIER,
--- en une transaction qui s'annule (`begin` … `rollback`), par psql, sans `-1`, sous le super-utilisateur de la réplique :
+-- `session_replication_role`, suspend et renomme des déclencheurs, mute la garde et la tenue de la date de dépôt, qu'on ne
+-- joue pas sur la base du cabinet. Joué ENTIER, en une transaction qui s'annule (`begin` … `rollback`), par psql, sans `-1`,
+-- sous le super-utilisateur de la réplique :
 --   psql -v ON_ERROR_STOP=1 -f supabase/essais/pieceCiteeParUneEcritureLibreFigee.sql
 -- Sans la migration (la garde absente du catalogue), sa ligne 0 rejoue le défaut du 19/12/2026 — le chemin de la pièce qu'une
 -- écriture libre figée cite change, puis l'original se retire du stockage (la 254 contournée en deux temps) — et dit EN ATTENTE.
@@ -15,7 +16,9 @@
 --   PF-0. le jeu ; PF-1. le catalogue (security definer, son chemin, son empreinte, aucun rôle de l'API ; le déclencheur, son rang) ;
 --   PF-2, PF-3. le chef (super-administrateur, sous la RLS), puis un membre assigné : chacune des sept colonnes de PF refusée en
 --          23514 sous les mots de l'écran (le fichier pour le chemin, l'empreinte et la version lisible ; le reste de l'identité
---          pour le nom, la date de dépôt et le déposant) ; le dossier, sous les mots de la 260, qui tire avant ; la suppression ;
+--          pour le nom, la date de dépôt et le déposant) ; le dossier, sous les mots de la 260, qui tire avant ; la suppression.
+--          La garde seule : la tenue de la date de dépôt (la préparée n° 64), quand elle est en base, tire avant elle et lui
+--          cacherait la date changée ; elle se suspend le temps des deux balayages et de M-8 (PF-12 juge les deux ensemble) ;
 --   PF-3b. le dossier jugé par la garde seule, la 260 suspendue ;
 --   PF-4. les mots au pluriel, dans l'ordre des exercices puis des numéros (PM, PX) ;
 --   PF-5. ce qui passe sur PF : le tiers, la date, les montants, la validation « à valider » → « validée », l'enregistrement de la
@@ -26,11 +29,15 @@
 --   PF-8. le client du dossier n'atteint pas la garde (la RLS : zéro ligne) ;
 --   PF-9. le second bras de la règle : une ligne du brouillon validée fige l'écriture de DB, sans exercice validé ;
 --   PF-10. l'insertion n'est pas jugée (la restauration) ;
---   PF-11. la cascade d'un dossier qu'on supprime passe ; la sortie de la garde, le dossier déjà parti : la clé juge seule (23503).
+--   PF-11. la cascade d'un dossier qu'on supprime passe ; la sortie de la garde, le dossier déjà parti : la clé juge seule (23503) ;
+--   PF-12. avec la préparée n° 64 (`date_de_depot_tenue_par_la_base`), quand elle est en base (sinon EN ATTENTE) : sa tenue tire
+--          avant la garde, son nom passant devant ; la date de dépôt de PF changée seule, par le chef puis le membre, se garde
+--          sans refus ; changée avec le nom, la garde refuse sous les mots de l'identité (la relecture adverse du 20/12/2026).
 -- MUTATIONS, chacune doit MORDRE : M-0, la garde suspendue (l'état d'aujourd'hui : le contournement passe) ; M-1, le bras de la
 -- date retiré ; M-2, celui de la ligne validée ; M-3, la sortie du dossier parti ; M-4 à M-10, chaque colonne retirée de la
--- comparaison ; M-11, la branche de la suppression ; M-12, celle du fichier ; M-13, l'ordre des références. Chacune altère la
--- fonction réelle (sa définition lue au catalogue, un fragment remplacé ; un fragment introuvable arrête l'essai) ou suspend son
+-- comparaison ; M-11, la branche de la suppression ; M-12, celle du fichier ; M-13, l'ordre des références ; avec la n° 64, M-14,
+-- la tenue sans sa branche de la mise à jour, et M-15, la tenue renommée pour tirer après la garde. Chacune altère la fonction
+-- réelle (sa définition lue au catalogue, un fragment remplacé ; un fragment introuvable arrête l'essai), suspend ou renomme un
 -- déclencheur, dans une sous-transaction annulée. Le verrou partagé de la validation ne se juge pas à une session : le texte le
 -- garde (src/lib/pieceCiteeParUneEcritureLibreFigee.test.ts).
 
@@ -122,6 +129,41 @@ create function pg_temp.saisie(p_dossier uuid, p_date text, p_piece uuid) return
                                   jsonb_build_object('compte', '606300', 'sens', 'credit', 'centimes', 12000)))))
 $$;
 
+-- Les écritures d'une colonne tentées une à une sous une identité, la GARDE SEULE : la tenue de la date de dépôt (la préparée
+-- n° 64), quand elle est en base, tire avant la garde et remet à toute mise à jour la date d'avant ; elle se suspend le temps
+-- du balayage, dans une sous-transaction annulée (PF-2, PF-3).
+create function pg_temp.balayage(p_uid uuid, p_piece uuid, p_ensembles text[]) returns text language plpgsql as $$
+declare
+  v_texte text;
+begin
+  begin
+    if exists (select 1 from pg_trigger t where t.tgrelid = 'public.pieces'::regclass and t.tgname = '_date_de_depot_tenue_par_la_base') then
+      alter table public.pieces disable trigger _date_de_depot_tenue_par_la_base;
+    end if;
+    select string_agg(pg_temp.tente(p_uid, pg_temp.maj(p_piece, x.e)), ' ¦ ' order by x.n) into v_texte
+      from unnest(p_ensembles) with ordinality as x(e, n);
+    raise exception 'ANNULATION_BALAYAGE';
+  exception when others then
+    if sqlerrm <> 'ANNULATION_BALAYAGE' then raise; end if;
+  end;
+  return v_texte;
+end
+$$;
+
+-- La date de dépôt d'une pièce changée seule par deux comptes, qui GARDENT ce qu'ils écrivent, la date relue, puis changée avec
+-- le nom (annulée) : ce que PF-12 et ses mutations observent.
+create function pg_temp.date_de_depot(p_chef uuid, p_membre uuid, p_piece uuid) returns text language plpgsql as $$
+declare
+  v_avant timestamptz := (select created_at from public.pieces where id = p_piece);
+begin
+  return concat_ws(' | ',
+    pg_temp.fait(p_chef, pg_temp.maj(p_piece, 'created_at = created_at - interval ''1 day''')),
+    pg_temp.fait(p_membre, pg_temp.maj(p_piece, 'created_at = created_at - interval ''1 day''')),
+    'date gardée ' || ((select created_at from public.pieces where id = p_piece) = v_avant)::text,
+    pg_temp.tente(p_chef, pg_temp.maj(p_piece, 'created_at = created_at - interval ''1 day'', nom_fichier = ''autre-nom.pdf''')));
+end
+$$;
+
 create function pg_temp.verdict(p_controle text, p_observe text, p_ok boolean) returns void language sql as $$
   insert into pf_verdict (controle, observe, ok) values (p_controle, p_observe, coalesce(p_ok, false))
 $$;
@@ -148,6 +190,10 @@ declare
   eb uuid;
   issue text; texte text; bon text; colonne text; rang integer;
   appliquee constant boolean := to_regprocedure('public.garder_piece_citee_par_une_ecriture_libre_figee()') is not null;
+  -- La tenue de la date de dépôt (la préparée n° 64), quand elle est en base : sa fonction, que M-14 mute (PF-12).
+  tenir constant regprocedure := (select t.tgfoid::regprocedure from pg_trigger t
+                                   where t.tgrelid = 'public.pieces'::regclass and t.tgname = '_date_de_depot_tenue_par_la_base');
+  date_gardee text;
   -- Les mots de l'écran (src/lib/pieceCiteeParUneEcritureLibre.ts), que src/lib/pieceCiteeParUneEcritureLibreFigee.test.ts
   -- recalcule par le module et compare à ces constantes.
   suppression_pf constant text := 'Cette pièce est citée par l’écriture libre EL2024-0001 : elle ne se supprime plus, sauf avec son dossier. L’écriture EL2024-0001 est d’un exercice validé : sa citation ne se retire plus, et la pièce reste au dossier.';
@@ -174,6 +220,8 @@ begin
   end if;
   attendus := array['23514 ' || fichier_pf, '23514 ' || fichier_pf, '23514 ' || fichier_pf, '23514 ' || fichier_pf,
                     '23514 ' || identite_pf, '23514 ' || identite_pf, '23514 ' || identite_pf, '23514 ' || dossier_pf];
+  -- PF-12 : la date changée seule se garde sans refus (deux fois), elle reste ; changée avec le nom, les mots de l'identité.
+  date_gardee := 'OK 1 | OK 1 | date gardée true | 23514 ' || identite_pf;
 
   -- ── Le jeu : deux dossiers, sept pièces et leurs fichiers, neuf écritures libres par leur fonction, puis 2024 validé ──
   insert into dossiers (id, nom, cabinet_id, mode_comptable, statut_tva) values
@@ -236,13 +284,14 @@ begin
     texte, texte ~ '^_acces_avant_les_gardes,(.*,)?pieces_citees_par_une_ecriture_libre,pieces_citees_par_une_ecriture_libre_figee,(.*,)?pieces_figees_par_la_validation,(.*,)?pieces_vers_un_autre_dossier$');
 
   -- ══ PF-2, PF-3. Le chef, puis le membre assigné : chacune des sept colonnes de PF, puis la suppression ══
-  select string_agg(pg_temp.tente(chef, pg_temp.maj(pf, x.e)), ' ¦ ' order by x.n) into texte from unnest(ensembles) with ordinality as x(e, n);
-  perform pg_temp.verdict('PF-2. le chef (super-administrateur, sous la RLS) : le chemin, l''empreinte, la version lisible (changée, retirée) refusés sous les mots du fichier ; le nom, la date de dépôt, le déposant sous ceux de l''identité ; le dossier sous ceux de la 260',
+  -- (La garde seule : la tenue de la n° 64, quand elle est en base, se suspend le temps de chaque balayage ; PF-12.)
+  texte := pg_temp.balayage(chef, pf, ensembles);
+  perform pg_temp.verdict('PF-2. le chef (super-administrateur, sous la RLS) : le chemin, l''empreinte, la version lisible (changée, retirée) refusés sous les mots du fichier ; le nom, la date de dépôt, le déposant sous ceux de l''identité ; le dossier sous ceux de la 260 (la garde seule, la tenue de la n° 64 suspendue)',
     texte, texte = array_to_string(attendus, ' ¦ '));
   issue := pg_temp.tente(chef, pg_temp.retire_piece(pf));
   perform pg_temp.verdict('PF-2b. le chef ne supprime pas PF : 23514, les mots de l''écran (et non plus l''anglais de la clé)', issue, issue = '23514 ' || suppression_pf);
-  select string_agg(pg_temp.tente(membre, pg_temp.maj(pf, x.e)), ' ¦ ' order by x.n) into texte from unnest(ensembles) with ordinality as x(e, n);
-  perform pg_temp.verdict('PF-3. un membre assigné aux deux dossiers : les mêmes refus, colonne par colonne', texte, texte = array_to_string(attendus, ' ¦ '));
+  texte := pg_temp.balayage(membre, pf, ensembles);
+  perform pg_temp.verdict('PF-3. un membre assigné aux deux dossiers : les mêmes refus, colonne par colonne (la garde seule)', texte, texte = array_to_string(attendus, ' ¦ '));
   issue := pg_temp.tente(membre, pg_temp.retire_piece(pf));
   perform pg_temp.verdict('PF-3a. le membre ne supprime pas PF', issue, issue = '23514 ' || suppression_pf);
   begin
@@ -336,6 +385,22 @@ begin
   perform pg_temp.verdict('PF-11. le chef supprime DA, et ses pièces avec, figées comprises ; le dossier parti d''abord, la garde rend la main et la clé juge seule (23503)',
     issue || ' | ' || texte, issue = 'OK 1' and texte = '23503');
 
+  -- ══ PF-12. Avec la tenue de la date de dépôt (la préparée n° 64), quand elle est en base ══
+  -- Son déclencheur (`_date_de_depot_tenue_par_la_base`) passe devant la garde : à une mise à jour, la date d'avant est remise
+  -- avant que la garde la lise. Une date changée seule se garde donc sans refus ; une identité changée avec elle reste refusée.
+  if tenir is null then
+    perform pg_temp.verdict('PF-12. EN ATTENTE de la préparée n° 64 `date_de_depot_tenue_par_la_base` : sans sa tenue, la garde seule juge la date de dépôt (PF-2, PF-3)', '∅', true);
+  else
+    begin
+      texte := pg_temp.date_de_depot(chef, membre, pf);
+      raise exception 'ANNULATION_ETAPE';
+    exception when others then
+      if sqlerrm <> 'ANNULATION_ETAPE' then raise; end if;
+    end;
+    perform pg_temp.verdict('PF-12. avec la n° 64, sa tenue tire avant la garde : la date de dépôt de PF changée seule (chef, membre) se garde, sans refus ; changée avec le nom, la garde refuse sous les mots de l''identité',
+      texte, texte = date_gardee);
+  end if;
+
   -- ══ MUTATIONS ══
   -- M-0. La garde suspendue : l'état d'aujourd'hui. Le contournement en deux temps passe.
   begin
@@ -382,13 +447,17 @@ begin
   perform pg_temp.mutation('M-3 — la sortie du dossier parti retirée : la garde refuse à la place de la clé, PF-11 tombe', texte, texte <> '23503');
   -- M-4 à M-10. Chaque colonne retirée de la comparaison (`new.<colonne>` lu `old.<colonne>` dans le constructeur de l'étape 0) :
   -- son écriture seule passe la garde. Le dossier se juge la 260 suspendue (PF-3b) : la dernière garde le refuse alors sous ses
-  -- propres mots, et non plus la garde sous les siens.
+  -- propres mots, et non plus la garde sous les siens. La date de dépôt, la tenue de la n° 64 suspendue quand elle est en base
+  -- (PF-2) : sinon elle remettrait la date d'avant, et la mutation mordrait sans que la garde ait rien lu.
   for colonne, rang in select x.c, x.n from unnest(array['storage_path', 'storage_hash', 'lisible_path', 'nom_fichier', 'created_at',
                                                          'uploaded_by', 'dossier_id']) with ordinality as x(c, n) loop
     begin
       perform pg_temp.muter(fn, constructeur, replace(constructeur, 'new.' || colonne, 'old.' || colonne));
       if colonne = 'dossier_id' then
         alter table public.pieces disable trigger pieces_citees_par_une_ecriture_libre;
+      end if;
+      if colonne = 'created_at' and tenir is not null then
+        alter table public.pieces disable trigger _date_de_depot_tenue_par_la_base;
       end if;
       -- L'écriture de cette colonne dans `ensembles` (la version lisible y a deux écritures : changée, retirée).
       texte := pg_temp.tente(chef, pg_temp.maj(pf, ensembles[rang + case when rang >= 4 then 1 else 0 end]));
@@ -424,6 +493,24 @@ begin
     if sqlerrm <> 'ANNULATION_MUTATION' then raise; end if;
   end;
   perform pg_temp.mutation('M-13 — l''ordre des références renversé : PF-4 tombe', texte, texte <> '23514 ' || suppression_pm);
+  if tenir is not null then
+    begin
+      perform pg_temp.muter(tenir, 'new.created_at := old.created_at;', 'null;');
+      texte := pg_temp.date_de_depot(chef, membre, pf);
+      raise exception 'ANNULATION_MUTATION';
+    exception when others then
+      if sqlerrm <> 'ANNULATION_MUTATION' then raise; end if;
+    end;
+    perform pg_temp.mutation('M-14 — la tenue de la n° 64 sans sa branche de la mise à jour : la date changée seule atteint la garde, qui la refuse ; PF-12 tombe', texte, texte <> date_gardee);
+    begin
+      alter trigger _date_de_depot_tenue_par_la_base on public.pieces rename to zz_date_de_depot_tenue_par_la_base;
+      texte := pg_temp.date_de_depot(chef, membre, pf);
+      raise exception 'ANNULATION_MUTATION';
+    exception when others then
+      if sqlerrm <> 'ANNULATION_MUTATION' then raise; end if;
+    end;
+    perform pg_temp.mutation('M-15 — la tenue de la n° 64 renommée pour tirer après la garde : la garde lit la date changée et la refuse ; PF-12 tombe', texte, texte <> date_gardee);
+  end if;
 end
 $essai$;
 
