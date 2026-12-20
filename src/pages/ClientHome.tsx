@@ -120,6 +120,9 @@ export default function ClientHome() {
   const banqueOuverte = routeDuClientOuverte('/ma-banque', ouverts) && maBanqueOuverte(COUVERTURE_EXPORTEE, droits.banque)
   // « Ma caisse » (ligne 26.6, étape C12a) : sa tuile, sous la même garde que son entrée.
   const caisseOuverte = routeDuClientOuverte('/ma-caisse', ouverts) && maCaisseOuverte(CAISSE_DU_CLIENT_EXPORTEE, droits.caisse)
+  // « Ma simulation » (SIM-Q1 (A)) : sa tuile et le squelette de la grille lisent la même garde, écrite une fois
+  // (droitsAcces.test.ts : deux gardes seulement lisent « Banque »).
+  const simulationOuverteIci = routeDuClientOuverte('/ma-simulation', ouverts) && simulationOuverte(COUVERTURE_EXPORTEE, droits.banque)
   // MOB-Q1 (A) : « Mes ventes », « Mes comptes » et « Mon analyse » ont leur tuile, sous la même garde que leur entrée de la
   // coque — sur téléphone, la barre du bas ne porte plus que quatre entrées (lib/barreDuBasDuClient.ts).
   const comptesOuverts = routeDuClientOuverte('/mes-comptes', ouverts) && mesComptesOuverts(SITUATIONS_PUBLIEES_EXPORTEES, droits.comptes)
@@ -432,7 +435,7 @@ export default function ClientHome() {
     ventesOuvertes, banqueOuverte, tresorerieOuverte, caisseOuverte, documentsOuverts, lettresOuvertes,
     routeDuClientOuverte('/mes-demandes', ouverts) && mesDemandesOuvertes(DOCUMENTS_ET_DEMANDES_PREVUS), achatsOuverts, notesDeFraisOuvertes,
     comptesOuverts, analyseOuverte, true, true,
-    routeDuClientOuverte('/ma-simulation', ouverts) && simulationOuverte(COUVERTURE_EXPORTEE, droits.banque),
+    simulationOuverteIci,
   ].filter(Boolean).length
 
   return (
@@ -581,7 +584,7 @@ export default function ClientHome() {
           </Link>
         )}
         {/* SIM-Q1 (A) : sans « Banque », la tuile s'efface comme l'entrée du menu ; la route garde son explication. */}
-        {routeDuClientOuverte('/ma-simulation', ouverts) && simulationOuverte(COUVERTURE_EXPORTEE, droits.banque) && (
+        {simulationOuverteIci && (
           <Link to="/ma-simulation" className="tuile">
             <span className="tuile-icone"><IconEstimation width={24} height={24} /></span>
             <span className="tuile-libelle">Ma simulation</span>
