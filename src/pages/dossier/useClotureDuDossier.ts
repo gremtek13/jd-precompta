@@ -58,7 +58,8 @@ import { sortiesDeLaValidation } from '../../lib/sortiesDeLaValidation'
 import { ECRITURES_DES_SORTIES_PREVUES } from '../../lib/rolesDeLaSortie'
 import { ecrituresLibresPourLesMoteurs, motifDesEcrituresLibres, type LectureDesEcrituresLibres } from '../../lib/ecrituresLibresVue'
 import { ECRITURES_LIBRES_ABSENTES, type EcritureLibreDesExports } from '../../lib/ecrituresLibresDesExports'
-import { PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES } from '../../lib/partProfessionnelleDesBiens'
+import { lireLesPartsProfessionnelles, type LectureDesPartsProfessionnelles } from '../../lib/partProfessionnelleDesBiensLecture'
+import { motifDesPartsProfessionnelles, partsProfessionnellesPourLesMoteurs } from '../../lib/partProfessionnelleDesBiensDesMoteurs'
 import { avecDesEcrituresLibresEnPlus, type La2035DeLaContrePassation } from '../../lib/caseNegativeDeLaContrePassation'
 import { lireLesNotesDeFraisDesControles } from '../../lib/notesDeFraisLecture'
 import { lireLesDejaPayeesDesControles } from '../../lib/dejaPayeesSansEncaissementLecture'
@@ -274,6 +275,9 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
   const [lectureSorties, setLectureSorties] = useState<LectureDesSorties | null>(null)
   // Les véhicules aux frais réels (conception 65) : ne rejette jamais ; le drapeau `VEHICULES_AU_REEL_PREVUS` baissé, sans un appel.
   const [lectureVehiculesAuReel, setLectureVehiculesAuReel] = useState<LectureDesVehiculesAuReel | null>(null)
+  // Les parts professionnelles des biens (conception 71, MIXTE3) : ne rejette jamais ; le drapeau `PART_PROFESSIONNELLE_DES_BIENS_PREVUE`
+  // baissé, sans un appel.
+  const [lecturePartsDesBiens, setLecturePartsDesBiens] = useState<LectureDesPartsProfessionnelles | null>(null)
   // CE QUE LE FEC D'UN BNC EN TRÉSORERIE LIT DE PLUS (lot FEC22c2 ; lib/champsBncLecture.ts), la lecture même de l'onglet
   // Écritures : la validation reçoit les MÊMES entrées que l'export. Le drapeau baissé, rien n'est lu.
   const [lectureChampsBnc, setLectureChampsBnc] = useState<LectureDesChampsBnc | null>(null)
@@ -474,7 +478,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     // Ils reçoivent la lecture des sorties de cette relecture, jamais une seconde (SORTIE7) : la 2035, les dotations et les véhicules
     // jugent sur un seul état des sorties.
     const lectureDesSortiesEnCours = lireLesSortiesDImmobilisations(dossierId)
-    const [releves, doublons, comptes, notesLues, sortiesLues, vehiculesAuReelLus, dejaPayeesLues] = await Promise.all([
+    const [releves, doublons, comptes, notesLues, sortiesLues, vehiculesAuReelLus, dejaPayeesLues, partsDesBiensLues] = await Promise.all([
       (partagees !== null ? copieDe(partagees.controlesReleves) : chargerControlesReleves(dossierId)).catch((err) => { console.error(err); return null }),
       (partagees !== null ? copieDe(partagees.doublonsTexte) : chargerDoublonsDeTexte(dossierId)).catch((err) => { console.error(err); return null }),
       lireLesComptesDuDossier(dossierId),
@@ -483,6 +487,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
       lireLesVehiculesAuReelAvecLesSorties(dossierId, lectureDesSortiesEnCours),
       // Et les factures déjà payées (MANQ2Q1-Q5 (A)) : ne rejette jamais ; le drapeau `FACTURE_DEJA_PAYEE_PREVUE` baissé, sans un appel.
       partagees !== null ? copieDe(partagees.facturesDejaPayees) : lireLesDejaPayeesDesControles(dossierId),
+      lireLesPartsProfessionnelles(dossierId),
     ])
     if (demande !== derniereLecture.current) return
     setLectureVentes(lectureVentesFacturees)
@@ -491,6 +496,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     setLectureLibres(lectureDesLibres)
     setLectureSorties(sortiesLues)
     setLectureVehiculesAuReel(vehiculesAuReelLus)
+    setLecturePartsDesBiens(partsDesBiensLues)
     setLectureChampsBnc(lectureDesChampsBnc)
     setNotesDeFrais({ dossierId, lues: notesLues })
     setFacturesDejaPayees({ dossierId, lues: dejaPayeesLues })
@@ -681,23 +687,24 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     // Ni sans les véhicules aux frais réels (conception 65) : lus en partie, la dotation d'une berline au-delà du plafond serait
     // déduite. Le drapeau baissé, leur absence, avant même le retour de la lecture : la 2035 d'hier.
     const vehiculesAuReel = vehiculesAuReelPourLesMoteurs(lectureVehiculesAuReel, dossierId)
-    // Les parts professionnelles des biens du registre (conception 71) : leur ABSENCE, en dur, tant que `PART_PROFESSIONNELLE_DES_BIENS_PREVUE`
-    // est baissé — la table est celle de la préparée 65, pas appliquée, et aucune lecture n'existe ; la 2035 d'hier. Deux exceptions
-    // comptées par partProfessionnelleDesBiensAppelants.test.ts : le lot qui lève le drapeau passe ici la lecture du dossier.
+    // Ni sans les parts professionnelles des biens du registre (conception 71, MIXTE3) : lues en partie, la part personnelle de la
+    // dotation d'un bien mixte serait déduite. Le drapeau `PART_PROFESSIONNELLE_DES_BIENS_PREVUE` baissé, leur absence, avant même le
+    // retour de la lecture : la 2035 d'hier.
+    const partsDesBiens = partsProfessionnellesPourLesMoteurs(lecturePartsDesBiens, dossierId)
     const declarations = ventesFacturees === null || ecrituresDesVentes === null || recettesDeCaisse === null || ecrituresLibres === null
-      || sorties === null || partsPersonnelles === null || vehiculesAuReel === null
+      || sorties === null || partsPersonnelles === null || vehiculesAuReel === null || partsDesBiens === null
       ? [] : exercices.map((a) =>
-        calculerDeclaration2035(a, piecesValidees, categories, immobilisations, comptees, vehicules, assujettiTva, paiements, parts, declarationsTva, modele.plan, ventesFacturees, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, partsPersonnelles, sorties, vehiculesAuReel, PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES),
+        calculerDeclaration2035(a, piecesValidees, categories, immobilisations, comptees, vehicules, assujettiTva, paiements, parts, declarationsTva, modele.plan, ventesFacturees, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, partsPersonnelles, sorties, vehiculesAuReel, partsDesBiens),
       )
     // LA 2035 D'UN EXERCICE AVEC DES ÉCRITURES LIBRES EN PLUS (REPBASE2-Q1 (A), lib/caseNegativeDeLaContrePassation.ts) : le même
     // moteur, sur les mêmes lectures, pour dire avant le clic la case qu'une contre-passation rendrait négative ; nulle quand la 2035
     // ne se calcule pas (les mêmes conditions que `declarations`).
     const declarationAvecDesEcrituresLibres = ventesFacturees === null || ecrituresDesVentes === null || recettesDeCaisse === null
-      || ecrituresLibres === null || sorties === null || partsPersonnelles === null || vehiculesAuReel === null ? null
+      || ecrituresLibres === null || sorties === null || partsPersonnelles === null || vehiculesAuReel === null || partsDesBiens === null ? null
       : (annee: number, enPlus: readonly EcritureLibreDesExports[]) => calculerDeclaration2035(annee, piecesValidees, categories,
         immobilisations, comptees, vehicules, assujettiTva, paiements, parts, declarationsTva, modele.plan, ventesFacturees,
         ecrituresDesVentes, recettesDeCaisse, avecDesEcrituresLibresEnPlus(ecrituresLibres, enPlus), partsPersonnelles, sorties, vehiculesAuReel,
-        PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)
+        partsDesBiens)
 
     // Chaque exercice est rendu dans la forme du formulaire officiel — une case par encadré, dans
     // l'ordre imprimé. Une 2035 est annuelle : plutôt que de cumuler des cases de plusieurs exercices
@@ -888,6 +895,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
       ?? motifDesSorties(lectureSorties)
       ?? (partsPersonnellesPourLesMoteurs(piecesValidees) === null ? MOTIF_DES_PARTS_PERSONNELLES : null)
       ?? motifDesVehiculesAuReel(lectureVehiculesAuReel)
+      ?? motifDesPartsProfessionnelles(lecturePartsDesBiens)
       ?? champsBncIncomplets
       ?? inventaireIncomplet
       ?? conservationIncomplete
@@ -961,7 +969,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     categories, piecesValidees, piecesAValider, immobilisations, cotisations, vehicules, toutesLesLignes, lignesBancaires,
     ventilations, reglements, declarationsTva, emprunts, natures, ecritures, aNouveaux, soldesReportes, ouverture,
     exercicesValides, controlesReleves, lectureDesComptes, banques, doublonsTexte, facturesEmises, transmissions, lectureVentes,
-    lectureSourcesVentes, lectureCaisse, lectureLibres, lectureSorties, lectureVehiculesAuReel, lectureChampsBnc, notesDeFrais, facturesDejaPayees, lectureDesSaisies, lectureDeLInventaire,
+    lectureSourcesVentes, lectureCaisse, lectureLibres, lectureSorties, lectureVehiculesAuReel, lecturePartsDesBiens, lectureChampsBnc, notesDeFrais, facturesDejaPayees, lectureDesSaisies, lectureDeLInventaire,
     dossier, lectureIncomplete, ecrituresIncompletes, naturesIncompletes, empruntsIncomplets, validationIncomplete,
     reportesIncomplets, saisiesIncompletes, inventaireIncomplet, conservationDuDossier, conservationIncomplete,
   ])
@@ -980,6 +988,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     ?? motifDesSorties(lectureSorties)
     ?? (partsPersonnellesPourLesMoteurs(piecesValidees) === null ? MOTIF_DES_PARTS_PERSONNELLES : null)
     ?? motifDesVehiculesAuReel(lectureVehiculesAuReel)
+    ?? motifDesPartsProfessionnelles(lecturePartsDesBiens)
   const la2035DeLaContrePassation: La2035DeLaContrePassation = loading ? { etat: 'en_cours' }
     : motifDeLa2035 !== null ? { etat: 'illisible', motif: motifDeLa2035 }
       : declarationAvecDesEcrituresLibres === null ? { etat: 'en_cours' } : { etat: 'lue', declarationDe: declarationAvecDesEcrituresLibres }

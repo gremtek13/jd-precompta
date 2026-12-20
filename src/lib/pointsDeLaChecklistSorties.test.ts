@@ -1,3 +1,4 @@
+import { PARTS_DES_BIENS_DES_CONTROLES_ABSENTES } from './partProfessionnelleDesBiensDesMoteurs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SORTIES_ABSENTES, type SortiesDuRegistre } from './sortieDImmobilisation'
 import { CONDITIONS_DES_SORTIES_SANS_OBJET } from './sortiesDeLaValidation'
@@ -36,7 +37,7 @@ const LUES: SortiesDuRegistre = { etat: 'lues', sorties: [sortie] }
 function donnees(sorties: SortiesDuRegistre | null): DonneesDeLaChecklist {
   return {
     notesDeFrais: { etat: 'sans_objet' }, facturesDejaPayees: { etat: 'sans_objet' }, bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, fichesHorsDeFrance: null,
-    ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS,
+    ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, partsDesBiens: PARTS_DES_BIENS_DES_CONTROLES_ABSENTES,
     // Les conditions de 151 septies, lues avec les sorties : aucune exonération gardée ici, rien à reprendre.
     conditionsDesSorties: sorties === null ? null : CONDITIONS_DES_SORTIES_SANS_OBJET,
     piecesValidees: [], piecesAValider: [], cotisations: [], lignes: [], relevesIncoherents: [], controlesReleves: [],

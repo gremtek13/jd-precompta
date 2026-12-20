@@ -12,8 +12,13 @@ import {
   dejaPayeesSansEncaissement, detailDesDejaPayeesSansEncaissement, LIBELLE_DEJA_PAYEES_SANS_ENCAISSEMENT, type DejaPayeesDesControles,
 } from './dejaPayeesSansEncaissement'
 import {
-  detailDesVehiculesAReprendre, MESSAGE_DES_VEHICULES_A_REPRENDRE, vehiculesAReprendreDuDossier, type VehiculesAuReelDesControles,
+  detailDesVehiculesAReprendre, MESSAGE_DES_VEHICULES_A_REPRENDRE, vehiculesAReprendreDuDossier, vehiculesAuReelDeLaRevue,
+  type VehiculesAuReelDesControles,
 } from './vehiculesAuReelDesMoteurs'
+import {
+  detailDesPartsDesBiensAReprendre, MESSAGE_DES_PARTS_DES_BIENS_A_REPRENDRE, partsDesBiensAReprendreDuDossier, partsDesBiensDeLaRevue,
+  type PartsDesBiensDesControles,
+} from './partProfessionnelleDesBiensDesMoteurs'
 import { comptesSurPlusieursPostes, detailDesComptesSurPlusieursPostes, LIBELLE_COMPTES_SUR_PLUSIEURS_POSTES } from './unCompteUnPoste'
 import type { ModeleComptable } from './engagement'
 import { DETAIL_PDF_NON_LUS_RECUS_PAR_EMAIL, LIBELLE_PDF_NON_LUS_RECUS_PAR_EMAIL, pdfNonLusRecusParEmail } from './pdfNonLusRecusParEmail'
@@ -359,6 +364,11 @@ export interface DonneesDeLaChecklist {
   // aucun point de plus à l'écran), lus en entier avec les sorties que la 2035 lit, ou illisibles — le point le dit, en attention,
   // et la revue ne calcule pas. Sans valeur par défaut.
   vehiculesAuReel: VehiculesAuReelDesControles
+  // LES PARTS PROFESSIONNELLES DES BIENS (conception 71, MIXTE3 ; lib/partProfessionnelleDesBiensDesMoteurs.ts), pour le point
+  // `parts-des-biens-a-reprendre` et la 2035 de la revue analytique : absentes (le drapeau `PART_PROFESSIONNELLE_DES_BIENS_PREVUE`
+  // baissé — aucun point de plus à l'écran), lues en entier, ou illisibles — le point le dit, en attention, et la revue ne calcule
+  // pas. Sans valeur par défaut.
+  partsDesBiens: PartsDesBiensDesControles
   // LES SORTIES DU REGISTRE (conception 63, SORTIE6 ; lib/sortiesDImmobilisationsLecture.ts, `sortiesPourLesMoteurs`) : absentes le
   // drapeau `SORTIE_D_IMMOBILISATION_PREVUE` baissé (sans un appel), lues en entier, ou NULLES — illisibles : `lectureIncomplete` le
   // dit, et le point des dotations se tait. Les dotations les reçoivent sous le drapeau de la migration n° 30
@@ -780,12 +790,16 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
   // Les véhicules aux frais réels que la 2035 d'un exercice non validé ne sait pas calculer, ou dont une part reste à saisir :
   // par le calcul même de la 2035, sur le registre et le cadre 7 lus ici ; nuls sur des véhicules illisibles.
   const vehiculesARevoir = vehiculesAReprendreDuDossier(d.vehiculesAuReel, immobilisations, vehicules, anneesValidees)
+  // Les parts professionnelles des biens qu'un exercice non validé ne sait pas compter (conception 71) : par le calcul même de la
+  // 2035, sur le registre, les sorties et les véhicules lus ici ; nulles sur des parts, des sorties ou des véhicules illisibles.
+  const partsDesBiensARevoir = d.sorties === null ? null
+    : partsDesBiensAReprendreDuDossier(d.partsDesBiens, immobilisations, d.sorties, vehiculesAuReelDeLaRevue(d.vehiculesAuReel), anneesValidees)
   // Les sorties du registre qu'un exercice non validé ne sait pas calculer, ou dont l'exonération gardée n'est plus proposée : par
   // le calcul même de la 2035 (`plusEtMoinsValuesPourLa2035`) ; nulles sur des sorties ou des conditions illisibles.
-  const sortiesARevoir = sortiesAReprendreDuDossier(d.sorties, d.conditionsDesSorties, immobilisations, anneesValidees)
+  const sortiesARevoir = sortiesAReprendreDuDossier(d.sorties, d.conditionsDesSorties, immobilisations, anneesValidees, partsDesBiensDeLaRevue(d.partsDesBiens))
   // L'exonération de l'article 151 septies proposée mais qu'aucune sortie ne retient (SORTIE2Q1-Q2 (A)) : le même calcul que l'écran
   // de la sortie ; nulle sur des sorties ou des conditions illisibles.
-  const exonerationsARevoir = exonerationsNonRetenuesDuDossier(d.sorties, d.conditionsDesSorties, immobilisations, anneesValidees)
+  const exonerationsARevoir = exonerationsNonRetenuesDuDossier(d.sorties, d.conditionsDesSorties, immobilisations, anneesValidees, partsDesBiensDeLaRevue(d.partsDesBiens))
   const sansTva = piecesSansTva(validesQuiComptent, assujettiTva)
   const sansCategorie = piecesValideesSansCategorie(piecesValidees, pieceIdsImmobilisees, facturesSources)
   // Une pièce datée après son dépôt n'est pas « en attente » : elle est dans un autre exercice, donc
@@ -1422,6 +1436,15 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
         // chaque véhicule est dans le détail.
         nb: vehiculesARevoir?.length ?? 0, cible: 'informations', severite: 'erreur', detail: detailDesVehiculesAReprendre(vehiculesARevoir ?? []),
       },
+    // Une part professionnelle d'un bien que la 2035 refuse tait la réintégration entière des biens mixtes dans CC : le même calcul
+    // que le préalable `parts-des-biens-a-reprendre` de la validation. Illisibles, les parts se disent ici, sans compte. Absentes
+    // (le drapeau baissé), aucun point : la liste d'avant, à l'octet (l'empreinte `checklist` de chargeEmpreintes.test.ts).
+    ...(d.partsDesBiens.etat === 'absentes' ? [] : [d.partsDesBiens.etat === 'illisibles'
+      ? { id: 'parts-des-biens-a-reprendre', label: d.partsDesBiens.motif, action: 'Voir le registre', nb: 1, sansNombre: true, cible: 'immobilisations', severite: 'attention' } satisfies PointATraiter
+      : {
+        id: 'parts-des-biens-a-reprendre', label: MESSAGE_DES_PARTS_DES_BIENS_A_REPRENDRE, action: 'Reprendre ces parts',
+        nb: partsDesBiensARevoir?.length ?? 0, cible: 'immobilisations', severite: 'erreur', detail: detailDesPartsDesBiensAReprendre(partsDesBiensARevoir ?? []),
+      } satisfies PointATraiter]),
     // Une sortie que la 2035 refuse, ou dont l'exonération gardée n'est plus proposée (conception 63, § 10) : le même calcul que le
     // préalable `sorties-a-reprendre` de la validation. Illisibles, les sorties se taisent ici (`lectureIncomplete` le dit).
     {

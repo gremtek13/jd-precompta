@@ -67,6 +67,7 @@ import { SORTIES_ABSENTES } from '../../src/lib/sortieDImmobilisation'
 import { PARTS_PERSONNELLES_ABSENTES } from '../../src/lib/partsPersonnellesDesMoteurs'
 import { VEHICULES_AU_REEL_ABSENTS } from '../../src/lib/vehiculesAuReelDeLa2035'
 import { VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS } from '../../src/lib/vehiculesAuReelDesMoteurs'
+import { PARTS_DES_BIENS_DES_CONTROLES_ABSENTES } from '../../src/lib/partProfessionnelleDesBiensDesMoteurs'
 
 // ── La mesure ────────────────────────────────────────────────────────────────────────────────────────────────────────
 function mediane<R>(passes: number, f: () => R): { ms: number; rendu: R } {
@@ -267,6 +268,7 @@ function mesurer(k: number): Map<string, number | string> {
     const facturesEmises = a.factures.map((f) => ({ ...f, emetteur_siret: null, superpdp_invoice_id: null }))
     t('points de la Checklist (Vue d\'ensemble)', () => pointsDeLaChecklist({
       notesDeFrais: { etat: 'sans_objet' as const }, facturesDejaPayees: { etat: 'sans_objet' as const },
+      partsDesBiens: PARTS_DES_BIENS_DES_CONTROLES_ABSENTES,
       piecesValidees: a.pieces, piecesAValider: [], cotisations: a.cotisations, lignes: a.lignes, relevesIncoherents: [], controlesReleves: a.controles,
       comptesBancaires: LECTURE_DES_COMPTES, doublonsTexte: [],
       immobilisations: a.immobilisations, natures: [], categories: CATEGORIES, ecritures: brouillon, emprunts: [], ventilations: [],

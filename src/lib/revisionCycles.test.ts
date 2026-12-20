@@ -381,6 +381,8 @@ describe('le rangement des contrôles existants', () => {
       'prix-de-cession-encaisses', 'prix-de-cession-au-dela',
       // Conception 65 (04/12/2026) : un véhicule aux frais réels refusé ou à saisir.
       'vehicules-au-reel-a-reprendre',
+      // Conception 71 (20/12/2026) : une part professionnelle d'un bien mixte que la 2035 refuse.
+      'parts-des-biens-a-reprendre',
     ],
     emprunts: ['echeances-emprunt-perimees', 'echeances-emprunt-non-rapprochees'],
     social: [

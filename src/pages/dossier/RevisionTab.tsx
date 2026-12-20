@@ -29,6 +29,7 @@ import {
 } from '../../lib/revueAnalytique'
 import { donneesDeLaRevueAnalytique, identifiantDeLaLigne, memeCleDeLigne } from '../../lib/revueAnalytiqueEcran'
 import { vehiculesAuReelDeLaRevue } from '../../lib/vehiculesAuReelDesMoteurs'
+import { partsDesBiensDeLaRevue } from '../../lib/partProfessionnelleDesBiensDesMoteurs'
 import { MOTIF_DES_PARTS_PERSONNELLES, partsPersonnellesPourLesMoteurs } from '../../lib/partsPersonnellesDesMoteurs'
 import { lectureDuDossier, type LectureVentesFacturees } from '../../lib/ventesFactureesLecture'
 import type { LectureDeLaCaisse } from '../../lib/caisseLecture'
@@ -967,6 +968,8 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
     // Les véhicules aux frais réels illisibles (conception 65) : la revue n'a pas de 2035, et le dit ; le reste de la révision demeure.
     ...(lecture.checklist.vehiculesAuReel.etat === 'illisibles'
       ? [{ quoi: 'Les véhicules aux frais réels du dossier', accord: 'lus' as const, motif: lecture.checklist.vehiculesAuReel.motif }] : []),
+    ...(lecture.checklist.partsDesBiens.etat === 'illisibles'
+      ? [{ quoi: 'Les parts professionnelles des biens du dossier', accord: 'lues' as const, motif: lecture.checklist.partsDesBiens.motif }] : []),
     // La part personnelle des pièces (conception 64) : sans sa colonne, la revue n'a pas de 2035, et le dit.
     ...(partsPersonnellesPourLesMoteurs(lecture.checklist.piecesValidees) === null
       ? [{ quoi: 'La part personnelle des pièces', accord: 'lue' as const, motif: MOTIF_DES_PARTS_PERSONNELLES }] : []),
@@ -982,6 +985,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
     paiementsParLaCaisse: paiementsParLaCaisseDuDossier(lecture.caisse, dossierId),
     ecrituresLibres: libresDeLaRevision,
     vehiculesAuReel: vehiculesAuReelDeLaRevue(lecture.checklist.vehiculesAuReel),
+    partsDesBiens: partsDesBiensDeLaRevue(lecture.checklist.partsDesBiens),
   })
   const lectureDeLaRevueIncomplete = motifsDeLaRevue.length > 0
     ? motifsDeLaRevue.map((m) => `${m.quoi} : ${m.motif}`).join(' ; ')
