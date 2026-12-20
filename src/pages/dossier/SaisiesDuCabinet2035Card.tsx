@@ -12,6 +12,8 @@ import type { CodeSaisie2035, LectureDesSaisies2035, Saisie2035, ValeurSaisie } 
 import { supabase } from '../../lib/supabase'
 import type { ReintegrationsDesVehicules } from '../../lib/vehiculesAuReelDeLa2035'
 import VehiculesDeLaCaseCC from './VehiculesDeLaCaseCC'
+import BiensMixtesDeLaCaseCC from './BiensMixtesDeLaCaseCC'
+import type { ReintegrationsDesBiensMixtes } from '../../lib/partProfessionnelleDesBiens'
 
 // LA CARTE « SAISIES DU CABINET » DE CLÔTURE (étapes 2035S3 à S5), derrière `SAISIES_2035_EXPORTEES` : les cases de la 2035
 // que la comptabilité ne donne pas — CC, CL et ses douze « dont », DE, le reste de DB —, un champ par case, chacun sous la
@@ -32,7 +34,7 @@ function champsDe(lues: readonly Saisie2035[]): Record<string, Champ> {
 
 const enMots = (v: ValeurSaisie) => `${formatMoney(v.centimes / 100)}${v.noteAnnexe ? ` (« ${v.noteAnnexe} »)` : ''}`
 
-export default function SaisiesDuCabinet2035Card({ dossierId, annee, lecture, fige, onRelire, vehiculesDeCC }: {
+export default function SaisiesDuCabinet2035Card({ dossierId, annee, lecture, fige, onRelire, vehiculesDeCC, biensMixtesDeCC }: {
   dossierId: string
   annee: number
   lecture: LectureDesSaisies2035 | null
@@ -43,6 +45,8 @@ export default function SaisiesDuCabinet2035Card({ dossierId, annee, lecture, fi
   // Ce que les véhicules aux frais réels de l'exercice ajoutent à CC (VEH2035-Q3 (A)), dit sous sa saisie : à ne pas y ressaisir.
   // Sans valeur par défaut : `undefined` quand la 2035 n'en calcule aucun (le drapeau baissé, ou un exercice validé).
   vehiculesDeCC: ReintegrationsDesVehicules | undefined
+  // Ce que les biens mixtes du registre y ajoutent (conception 71, MIXTE3), de même : `undefined` le drapeau baissé ou validé.
+  biensMixtesDeCC: ReintegrationsDesBiensMixtes | undefined
 }) {
   const lues = saisiesDeLExercice(lecture, annee)
   const [champs, setChamps] = useState<Record<string, Champ>>(() => champsDe(lues ?? []))
@@ -106,6 +110,7 @@ export default function SaisiesDuCabinet2035Card({ dossierId, annee, lecture, fi
               onChange={(e) => setChamps({ ...champs, [c.code]: { ...champs[c.code], montant: e.target.value } })} />
           )}
           {c.code === 'CC' && <VehiculesDeLaCaseCC reintegrations={vehiculesDeCC} enCarte={false} />}
+          {c.code === 'CC' && <BiensMixtesDeLaCaseCC reintegrations={biensMixtesDeCC} enCarte={false} />}
           {c.noteAnnexe && !fige && (
             <textarea aria-label={`Note annexe de ${c.code}`} value={champs[c.code]?.note ?? ''} rows={2} maxLength={2000}
               onChange={(e) => setChamps({ ...champs, [c.code]: { ...champs[c.code], note: e.target.value } })} />

@@ -66,6 +66,7 @@ import SaisiesDuCabinet2035Card from './SaisiesDuCabinet2035Card'
 import DeductionsDuMedecin from './DeductionsDuMedecin'
 import { DEDUCTIONS_DU_MEDECIN_PREVUES } from '../../lib/deductionsDuMedecinEnBase'
 import VehiculesDeLaCaseCC from './VehiculesDeLaCaseCC'
+import BiensMixtesDeLaCaseCC from './BiensMixtesDeLaCaseCC'
 import AffectationDuResultatCard from './AffectationDuResultatCard'
 import { AFFECTATION_EXPORTEE } from '../../lib/affectationDuResultat'
 import {
@@ -1562,11 +1563,16 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
                   key={`${annee}:${JSON.stringify(saisiesDeLExercice(lectureDesSaisies, annee))}`}
                   dossierId={dossierId} annee={annee} lecture={lectureDesSaisies}
                   fige={exerciceQuiFige(annee, anneesValidees) !== null} onRelire={relireLesSaisies}
-                  vehiculesDeCC={validation.valide ? undefined : f.declaration.reintegrationsDesVehicules} />
+                  vehiculesDeCC={validation.valide ? undefined : f.declaration.reintegrationsDesVehicules}
+                  biensMixtesDeCC={validation.valide ? undefined : f.declaration.reintegrationsDesBiensMixtes} />
               ) : !validation.valide && (
                 // La carte des saisies pas offerte : ce que les véhicules aux frais réels ajoutent à CC se dit sous la 2035 de
                 // l'exercice (VEH2035-Q3 (A)) ; rien le drapeau `VEHICULES_AU_REEL_PREVUS` baissé. Un exercice validé : l'instantané.
-                <VehiculesDeLaCaseCC reintegrations={f.declaration.reintegrationsDesVehicules} enCarte />
+                <>
+                  <VehiculesDeLaCaseCC reintegrations={f.declaration.reintegrationsDesVehicules} enCarte />
+                  {/* Et ce que les biens mixtes du registre y ajoutent (conception 71, MIXTE3) ; rien le drapeau baissé. */}
+                  <BiensMixtesDeLaCaseCC reintegrations={f.declaration.reintegrationsDesBiensMixtes} enCarte />
+                </>
               )}
               {/* Les déductions du médecin conventionné (conception 67), sous leur drapeau : baissé, la section ne lit ni ne rend rien. */}
               <DeductionsDuMedecin dossierId={dossierId} annee={annee} prevues={DEDUCTIONS_DU_MEDECIN_PREVUES} />
