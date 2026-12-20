@@ -140,6 +140,8 @@ Lecture d'une entrée : **Quoi** ; **Où** (le fichier et la constante ; une lig
 - **Parution :** le taux d'un semestre se lit le jour où il commence : 2027-S1 à partir du 1er janvier 2027, 2027-S2 à partir du
   1er juillet 2027.
 - **État au 19/12/2026 :** **2027-S1 et 2027-S2 manquants** (pas encore en vigueur).
+  Relevé le 20/12/2026 sur la page de la BCE : 2,90 % à compter du 23/12/2026 ; à relire et à saisir le 1er janvier 2027,
+  s'il vaut encore ce jour-là.
 
 ### 12. Les déductions du médecin conventionné de secteur I (groupe III, 2 %, 3 %)
 

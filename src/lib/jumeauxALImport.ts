@@ -5,7 +5,8 @@ import { apparierLesPlusProches } from './libellesDesJumeaux'
 import { accorderLeGroupe, formeDuGroupe, nombreEcrit } from './pluriel'
 
 // LE MÊME MOIS IMPORTÉ SOUS DEUX FORMATS, RECONNU À L'IMPORT (lot du 19/12/2026, préparé derrière `JUMEAUX_A_L_IMPORT_PREVUS`,
-// BAISSÉ — baissé, l'import est celui d'hier, à l'octet : `partagerParMultiplicite` seul, l'avertissement du recouvrement).
+// LEVÉ le 20/12/2026 sur JUMEAUX-Q1 (A) : un jumeau probable « décoché et listé, recochable ligne par ligne » ; baissé, l'import
+// serait celui d'hier, à l'octet : `partagerParMultiplicite` seul, l'avertissement du recouvrement).
 //
 // LE DÉFAUT. Le dédoublonnage de l'import (`partagerParMultiplicite`, lib/importReleve.ts) ne reconnaît que les mêmes date,
 // libellé et montant. Le même mois entré sous deux formats — douze CSV puis l'export annuel en OFX, dont `NAME` est tronqué à
@@ -43,8 +44,8 @@ import { accorderLeGroupe, formeDuGroupe, nombreEcrit } from './pluriel'
 // premier aussi ; un jumeau coché « importer quand même » les défait tous deux, de son montant, et la carte « Un relevé ne
 // tient plus depuis son import » le dit.
 
-/** Préparé, BAISSÉ : baissé, l'import d'hier (le dédoublonnage exact seul). */
-export const JUMEAUX_A_L_IMPORT_PREVUS: boolean = false
+/** Levé le 20/12/2026 (JUMEAUX-Q1 (A)) ; baissé, l'import d'hier (le dédoublonnage exact seul), que les tests jouent encore. */
+export const JUMEAUX_A_L_IMPORT_PREVUS: boolean = true
 
 // La comparaison des libellés et l'appariement au plus proche vivent dans lib/libellesDesJumeaux.ts, que le remède d'un relevé qui
 // ne tient plus partage ; ils se redonnent d'ici, où leurs tests les cherchent.

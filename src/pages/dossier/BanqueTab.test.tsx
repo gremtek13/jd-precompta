@@ -197,9 +197,9 @@ vi.mock('../../lib/remedeDuReleve', async (original) => {
   const module = await original<typeof import('../../lib/remedeDuReleve')>()
   return { ...module, get REMEDE_DU_RELEVE_PREVU() { return drapeauDuRemede.leve } }
 })
-// LES JUMEAUX À L'IMPORT (lib/jumeauxALImport.ts) : le drapeau `JUMEAUX_A_L_IMPORT_PREVUS` joué de même — baissé par défaut,
-// l'import d'hier ; levé par les cas des jumeaux (en fin de fichier), qui le rebaissent.
-const drapeauDesJumeaux = vi.hoisted(() => ({ leve: false }))
+// LES JUMEAUX À L'IMPORT (lib/jumeauxALImport.ts) : le drapeau `JUMEAUX_A_L_IMPORT_PREVUS` joué de même — LEVÉ par défaut, comme le
+// vrai depuis le 20/12/2026 (JUMEAUX-Q1 (A)) ; baissé par le cas de l'import d'hier (en fin de fichier), qui le relève.
+const drapeauDesJumeaux = vi.hoisted(() => ({ leve: true }))
 vi.mock('../../lib/jumeauxALImport', async (original) => {
   const module = await original<typeof import('../../lib/jumeauxALImport')>()
   return { ...module, get JUMEAUX_A_L_IMPORT_PREVUS() { return drapeauDesJumeaux.leve } }
@@ -8851,7 +8851,7 @@ describe('BanqueTab — le mode strict de l’application', () => {
   })
 })
 
-// LE MÊME MOIS SOUS DEUX FORMATS (lib/jumeauxALImport.ts, `JUMEAUX_A_L_IMPORT_PREVUS`, baissé). Juin est au relevé, importé en CSV et
+// LE MÊME MOIS SOUS DEUX FORMATS (lib/jumeauxALImport.ts, `JUMEAUX_A_L_IMPORT_PREVUS`, levé le 20/12/2026). Juin est au relevé, importé en CSV et
 // contrôlé (il tient : −900,00 − 12,50 = −912,50) ; le fichier redéposé porte le prélèvement de l'Urssaf sous un NAME d'OFX tronqué
 // (un jumeau probable), un paiement d'un AUTRE tiers au jour et au montant d'un mouvement de juin (un jumeau possible), et un
 // virement neuf.
@@ -8865,7 +8865,7 @@ describe('BanqueTab — import : les jumeaux d’un mouvement entré sous un aut
     vi.spyOn(window, 'confirm').mockImplementation((m?: string) => { confirmations.push(String(m)); return true })
   })
   afterEach(() => {
-    drapeauDesJumeaux.leve = false
+    drapeauDesJumeaux.leve = true
     drapeauDeLaCouverture.leve = false
   })
   const JUIN: ControleReleveBancaire = {
@@ -8897,10 +8897,13 @@ describe('BanqueTab — import : les jumeaux d’un mouvement entré sous un aut
   it('baissé : l’import d’hier — aucun jumeau dit, les trois opérations entrent', async () => {
     enBase()
     drapeauDeLaCouverture.leve = true
+    drapeauDesJumeaux.leve = false
     rendre()
     const bouton = await deposer(CSV, 'Importer 3 lignes')
     expect(screen.queryByText(/probablement déjà au relevé/)).toBeNull()
     expect(screen.queryByRole('checkbox', { name: /Importer/ })).toBeNull()
+    // Le recouvrement de juin, sous la phrase d'hier : ses mouvements entreraient deux fois.
+    expect(screen.getByText(/ses mouvements entreraient deux fois : le dédoublonnage ne reconnaît que les mêmes date, libellé et montant/)).toBeTruthy()
     await act(async () => { bouton.click() })
     expect(inserees()).toEqual(['PRLV SEPA URSSAF FICTIVE COTISAT', 'CB PHARMACIE FICTIVE', 'VIR CLIENT DUPONT'])
   })
@@ -8916,6 +8919,9 @@ describe('BanqueTab — import : les jumeaux d’un mouvement entré sous un aut
     const probable = screen.getByRole('checkbox', { name: /Importer quand même — 05\/06\/2025 — « PRLV SEPA URSSAF FICTIVE COTISAT »/ }) as HTMLInputElement
     const possible = screen.getByRole('checkbox', { name: /^Importer — 12\/06\/2025 — « CB PHARMACIE FICTIVE ».*« CB BOULANGERIE FICTIVE » \(« releve-juin\.csv »\) — libellés différents$/ }) as HTMLInputElement
     expect([probable.checked, possible.checked]).toEqual([false, true])
+    // Le recouvrement de juin le dit aussi : la liste sous une case, et ce qui entrerait encore deux fois.
+    expect(screen.getByText(/une opération au jour et au montant d’un mouvement déjà au relevé, sous un autre libellé, est listée sous une case/)).toBeTruthy()
+    expect(screen.queryByText(/ses mouvements entreraient deux fois/)).toBeNull()
     expect(screen.getByText('Ne s’importeront pas : 1 déjà au relevé sous un autre libellé (non cochée ci-dessus). 2 lignes entreront.')).toBeTruthy()
     await act(async () => { bouton.click() })
     expect(inserees()).toEqual(['CB PHARMACIE FICTIVE', 'VIR CLIENT DUPONT'])

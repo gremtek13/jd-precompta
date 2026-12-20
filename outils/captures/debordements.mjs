@@ -1323,8 +1323,11 @@ const VISITES_DE_L_OFX = [
         await champ.fill('6900,00')
         await carte.getByText(/il boucle, et ses jours compteront comme couverts/).waitFor({ timeout: 5000 })
         if (!(await carte.getByRole('button', { name: BOUTON_IMPORTER }).isEnabled())) throw new Error('le bouton reste désactivé après un solde lisible')
+        // Le solde comptable de l'OFX est daté du 30/11, dernier jour de sa liste, sans `DTSERVER` qui le dise clos : le contrôle s'arrête
+        // à la veille au soir (`clotureDuControle`, ofxAuTrenteEtUn.test.ts), et la phrase nomme ce solde-là (la visite attendait « le
+        // solde comptable du 30/11/2026 indique », écrit avant cette règle, et ne se jouait plus : délai de 5 s, 20/12/2026).
         await champ.fill('6800,00')
-        await carte.getByText(/alors que le solde comptable du 30\/11\/2026 indique/).waitFor({ timeout: 5000 })
+        await carte.getByText(/alors que le solde du soir du 29\/11\/2026 \(le solde comptable du 30\/11\/2026, moins les opérations du fichier datées de ce jour\) indique/).waitFor({ timeout: 5000 })
         await champ.fill('abc')
         await champ.blur()
         await carte.getByText(/^Le solde d’ouverture saisi ne se lit pas comme un montant/).waitFor({ timeout: 5000 })
@@ -1366,13 +1369,13 @@ const VISITES_DE_L_OFX = [
       }
     },
   })),
-  // LES JUMEAUX À L'IMPORT (lib/jumeauxALImport.ts, `JUMEAUX_A_L_IMPORT_PREVUS`, baissé : « non jouée » sans `BANC_DRAPEAUX`), sous le
+  // LES JUMEAUX À L'IMPORT (lib/jumeauxALImport.ts, `JUMEAUX_A_L_IMPORT_PREVUS`, levé le 20/12/2026 sur JUMEAUX-Q1 (A) : servies nues), sous le
   // levier `banc-convention` (août contrôlé, et il tient) : août redonné en OFX (relevesOfx.mjs, `RELEVES_D_AOUT_EN_OFX`), rien importé.
   // `concordant` : quatre jumeaux probables, leur case décochée (« Importer quand même »), un possible aux libellés différents, coché ;
   // une case recochée, puis le possible décoché, « N lignes entreront » suivant chaque fois. `date-autrement` : le fichier ne porte plus
   // les opérations du relevé d'août jour pour jour — les trois autres deviennent possibles (`releve_different`), cochés, aucun probable.
   ...[['concordant', 'concordant'], ['date-autrement', 'dateAutrement']].map(([cas, cle]) => ({
-    dossier: 'd1', onglet: 'banque', nom: `jumeaux/import-${cas}`, drapeau: 'JUMEAUX_A_L_IMPORT_PREVUS',
+    dossier: 'd1', onglet: 'banque', nom: `jumeaux/import-${cas}`,
     apres: async (page) => {
       await avecLevier(page, 'banc-convention', '1')
       try {

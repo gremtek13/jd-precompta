@@ -683,7 +683,7 @@ describe('recouvrements', () => {
   it('trouve le même mois importé sous un autre nom', () => {
     const r = recouvrements(['2025-03-03', '2025-03-28'], [...fevrier, ...mars])
     expect(r).toEqual([{ source: 'mars.pdf', du: '2025-03-03', au: '2025-03-28', mouvements: 2 }])
-    expect(phraseDesRecouvrements(r)).toMatch(/« mars\.pdf » — 2 mouvements du 03\/03\/2025 au 28\/03\/2025\. Si c’est le même relevé/)
+    expect(phraseDesRecouvrements(r, true)).toMatch(/« mars\.pdf » — 2 mouvements du 03\/03\/2025 au 28\/03\/2025\. Si c’est le même relevé/)
   })
   it('signale un seul jour partagé en bordure : janvier en PDF, puis un CSV du 31 janvier au 28 février', () => {
     const janvier = [ligne('2025-01-02', 'janvier.pdf'), ligne('2025-01-31', 'janvier.pdf')]
@@ -699,11 +699,12 @@ describe('recouvrements', () => {
   })
   it('nomme les mouvements sans fichier d’origine (connexion bancaire)', () => {
     const r = recouvrements(['2025-03-03', '2025-03-28'], [ligne('2025-03-02', null), ligne('2025-03-30', null)])
-    expect(phraseDesRecouvrements(r)).toMatch(/des mouvements sans fichier d’origine \(connexion bancaire, import ancien\)/)
+    expect(phraseDesRecouvrements(r, true)).toMatch(/des mouvements sans fichier d’origine \(connexion bancaire, import ancien\)/)
   })
   it('se tait sans rien à importer, ou sans recouvrement', () => {
     expect(recouvrements([], mars)).toEqual([])
-    expect(phraseDesRecouvrements([])).toBeNull()
+    expect(phraseDesRecouvrements([], true)).toBeNull()
+    expect(phraseDesRecouvrements([], false)).toBeNull()
   })
 })
 

@@ -632,18 +632,27 @@ export function recouvrements(
     .sort((a, b) => a.du.localeCompare(b.du) || (a.source ?? '').localeCompare(b.source ?? ''))
 }
 
-export function phraseDesRecouvrements(liste: readonly Recouvrement[]): string | null {
+// `jumeaux` : les jumeaux à l'import (lib/jumeauxALImport.ts, `JUMEAUX_A_L_IMPORT_PREVUS`, levé le 20/12/2026 sur JUMEAUX-Q1 (A)),
+// que l'appelant passe — un paramètre sans défaut plutôt qu'une lecture du drapeau ici : lib/jumeauxALImport.ts lit ce module, et
+// le lire d'ici ferait un cycle. Levés, l'aperçu liste sous une case l'opération au jour et au montant d'un mouvement déjà au
+// relevé sous un autre libellé : « ses mouvements entreraient deux fois » ne vaut plus que pour ce qui n'y est pas (un autre format
+// qui date autrement, une case cochée). Baissés, la phrase d'hier, à l'octet.
+export function phraseDesRecouvrements(liste: readonly Recouvrement[], jumeaux: boolean): string | null {
   if (liste.length === 0) return null
   const noms = liste.map((r) => `${r.source === null ? 'des mouvements sans fichier d’origine (connexion bancaire, import ancien)' : `« ${r.source} »`}`
     + ` — ${accorder(r.mouvements, 'mouvement')} du ${formatDate(r.du)} au ${formatDate(r.au)}`)
   return `La période de ce relevé recouvre celle d’un relevé déjà importé : ${noms.join(' ; ')}. Si c’est le même relevé sous un `
-    + 'autre format (PDF puis CSV, par exemple), ses mouvements entreraient deux fois : le dédoublonnage ne reconnaît que les '
+    + (jumeaux
+      ? 'autre format (PDF puis CSV, par exemple), le dédoublonnage n’écarte que les mêmes date, libellé et montant ; une opération au '
+        + 'jour et au montant d’un mouvement déjà au relevé, sous un autre libellé, est listée sous une case ; toute autre — datée '
+        + 'autrement par ce format — entrerait deux fois, '
+      : 'autre format (PDF puis CSV, par exemple), ses mouvements entreraient deux fois : le dédoublonnage ne reconnaît que les '
+        + 'mêmes date, libellé et montant, ')
     // REL-BQ1-Q10 (A), pas encore tranchée (lib/remedeDuReleve.ts) : levé, un mouvement entré deux fois se retire, mais seulement
     // depuis la carte d'un relevé contrôlé qui ne tient plus. Baissé, la phrase d'hier, à l'octet.
     + (REMEDE_DU_RELEVE_PREVU
-      ? 'mêmes date, libellé et montant, et un mouvement entré deux fois ne se retire ensuite que depuis la carte d’un relevé contrôlé '
-        + 'qui ne tient plus.'
-      : 'mêmes date, libellé et montant, et aucun écran ne retire un mouvement importé.')
+      ? 'et un mouvement entré deux fois ne se retire ensuite que depuis la carte d’un relevé contrôlé qui ne tient plus.'
+      : 'et aucun écran ne retire un mouvement importé.')
 }
 
 // ── La dernière ligne peut-être tronquée (IMPREL-Q2 (A), 02/12/2026) ─────────────────────────────────────────────────────

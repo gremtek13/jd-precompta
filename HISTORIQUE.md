@@ -61095,3 +61095,11 @@ partout ; fiche P4-DATE, préparée 64 en cours d'écriture).
 
 **À ne pas refaire.** Un `npm install` lancé dans un worktree aux `node_modules` faits de liens a vidé en partie les dépendances
 partagées ; réparées par une installation en place avec les manifestes de la branche.
+
+### 20/12/2026 — JUMEAUX-Q1 (A) : LES JUMEAUX À L'IMPORT OUVERTS
+
+`JUMEAUX_A_L_IMPORT_PREVUS` levé sur la décision du cabinet : un jumeau probable décoché et listé, recochable ligne par ligne, un possible coché avec sa raison, le double exact hors de la liste, le bouton comptant ce qui entrera ; le module et l'aperçu relus contre elle, sans écart. Le client n'importe aucun relevé : ses mots ne sont pas en cause.
+`phraseDesRecouvrements` prend les jumeaux en paramètre sans défaut (lib/jumeauxALImport.ts lit lib/importReleve.ts : le lire d'ici ferait un cycle) : levés, elle dit la liste sous une case et ce qui entrerait encore deux fois ; baissés, la phrase d'hier à l'octet, ses quatre états confrontés en entier (`importReleve.recouvrementsDuRemede.test.ts`).
+BanqueTab.test.tsx joue le drapeau levé par défaut, le cas d'hier le baisse ; `repetitionDUneAnnee2.test.ts` rejoue encore le dédoublonnage d'hier, la phrase d'hier avec lui.
+Banc : les visites `jumeaux/*` jouées nues ; `ofx/solde-saisi` ne se jouait plus parce que la VISITE était périmée — elle attendait « le solde comptable du 30/11/2026 indique », écrit avant l'arrêt du contrôle à la veille (`clotureDuControle`), l'écran disant juste « le solde du soir du 29/11/2026 (…) indique » ; corrigée.
+`jumeaux/*`, `import/releve-csv` et `ofx/*` à 1440 et 390 px : 0 débordement (les `ofx/*` aussi sans `BANC_DRAPEAUX`, `ofx/solde-saisi` alors non jouée).
