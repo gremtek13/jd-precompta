@@ -40,6 +40,8 @@ import { etatDeLaSortieEcrite, type EtatDeLaSortieEcrite } from '../../lib/etatD
 import { compteDeLaNature } from '../../lib/ecrituresDeLaSortie'
 import { dotationDeLExerciceAvecSortie, planAmortissementAvecSortie, SORTIES_ABSENTES } from '../../lib/sortieDImmobilisation'
 import SortieDUnBien from './SortieDUnBien'
+import PartsProfessionnellesDesBiens from './PartsProfessionnellesDesBiens'
+import { PART_PROFESSIONNELLE_DES_BIENS_PREVUE } from '../../lib/partProfessionnelleDesBiens'
 import { avisDuBienReprisEnDouble } from '../../lib/bienReprisDejaAuRegistre'
 import { refusDuBienSorti } from '../../lib/sortieDImmobilisationVue'
 import { MOTIF_D_UNE_CANDIDATE_A_PART_PERSONNELLE } from '../../lib/registreSansPartPersonnelle'
@@ -1391,6 +1393,11 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
           </div>
         )}
       </div>
+
+      {/* La part professionnelle des biens à usage mixte (conception 71, MIXTE3), sous son drapeau : baissé, la section ne lit ni ne
+          rend rien. L'exercice de l'onglet, jamais un autre ; sous « Toutes », elle demande d'en choisir un. */}
+      <PartsProfessionnellesDesBiens dossierId={dossierId} annee={typeof anneeFilter === 'number' ? anneeFilter : null}
+        prevues={PART_PROFESSIONNELLE_DES_BIENS_PREVUE} />
 
       <div className="card" style={{ marginTop: 20 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
