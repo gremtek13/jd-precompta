@@ -133,14 +133,15 @@ describe('ClientHome — l’avis du dernier changement du RIB, « Ventes »', (
     expect(bloc.textContent).not.toMatch(/IBAN|BIC|titulaire/)
   })
 
-  it('elle est sous la salutation et AVANT les tuiles, et ne remplace aucune d’elles', async () => {
+  it('elle est sous la salutation et SOUS les tuiles (la place d’une lecture tardive), et ne remplace aucune d’elles', async () => {
     faux.changements['dossier-a'] = { data: valeurRendue(PROPOSE), error: null }
     await monter()
     const bloc = await screen.findByRole('region', { name: NOM_DE_L_AVIS_DU_CLIENT })
     const salutation = document.querySelector('.client-hero') as Element
     const tuiles = document.querySelector('.tuiles') as Element
     expect(salutation.compareDocumentPosition(bloc) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(bloc.compareDocumentPosition(tuiles) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Arrivée après coup, elle ne pousse plus les tuiles déjà affichées (20/12/2026).
+    expect(bloc.compareDocumentPosition(tuiles) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
     // « Ma simulation » n'y est pas : cet accès n'a pas « Banque » (SIM-Q1 (A), sa tuile plus bas).
     for (const libelle of ['Prendre une photo', 'Mes pièces', 'Mes informations']) expect(screen.getByText(libelle)).toBeTruthy()
   })

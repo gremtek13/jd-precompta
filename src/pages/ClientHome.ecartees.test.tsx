@@ -131,13 +131,14 @@ describe('ClientHome — drapeau levé : la ligne des pièces jointes écartées
     expect(ligne.textContent).toContain('1 pièce jointe reçue par e-mail n’a pas été déposée')
   })
 
-  it('elle est placée AVANT les tuiles et ne remplace aucune d’elles', async () => {
+  it('elle est placée SOUS les tuiles (la place d’une lecture tardive) et ne remplace aucune d’elles', async () => {
     faux.ecartees['dossier-a'] = { data: [{ jour: '2026-10-12', raison: 'format', octets: 4120 }], error: null }
     await monter()
     const ligne = await screen.findByRole('region', { name: LIGNE })
     const tuiles = document.querySelector('.tuiles')
     expect(tuiles).not.toBeNull()
-    expect(ligne.compareDocumentPosition(tuiles as Element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Sous les tuiles, jamais au-dessus : arrivée après coup, elle ne pousse plus ce qui est déjà affiché (20/12/2026).
+    expect(ligne.compareDocumentPosition(tuiles as Element) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
     // « Mes demandes » s'y joint pour tout accès (B2, en production le 03/12/2026) : sa tuile tient lieu de son entrée de la barre du bas.
     // Sans « Banque », pas de « Ma simulation » (SIM-Q1 (A), ClientHome.avisRib.test.tsx).
     for (const libelle of ['Prendre une photo', 'Mes pièces', 'Mes demandes', 'Mon échéancier', 'Mes informations']) {
