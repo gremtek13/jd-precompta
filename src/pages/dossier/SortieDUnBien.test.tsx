@@ -4,6 +4,10 @@ import SortieDUnBien from './SortieDUnBien'
 import type { SortieEnBase } from '../../lib/sortieDImmobilisationEnBase'
 import type { Immobilisation } from '../../lib/types'
 import type { EtatDeLaSortieEcrite } from '../../lib/etatDeLaSortieEcrite'
+import { PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES, type PartsProfessionnellesDesBiens } from '../../lib/partProfessionnelleDesBiens'
+import { MOTIF_DES_PARTS_PROFESSIONNELLES } from '../../lib/partProfessionnelleDesBiensDesMoteurs'
+import { REFUS_DE_DEUX_PARTS_D_UNE_ANNEE } from '../../lib/sortieDImmobilisation'
+import { exerciceAvecLaSaisie, jugerLaSaisie, lignesDuCalcul, phraseDuReport, SAISIE_DE_SORTIE_VIDE } from '../../lib/sortieDImmobilisationVue'
 
 // LA SORTIE D'UN BIEN, À L'ÉCRAN (conception 63, SORTIE2) — l'état LEVÉ du drapeau : l'onglet ne monte ce composant que sous
 // `SORTIE_D_IMMOBILISATION_PREVUE` (l'état baissé : ImmobilisationsTabSortie.test.tsx). Ce que garde ce test : le calcul et les
@@ -70,12 +74,14 @@ type Conditions = { debutActivite: string | null; recettes: Map<number, number>;
 const monter = (o: {
   sortie?: SortieEnBase | null; anneesValidees?: number[]; gestesRetenus?: string | null; ecriture?: EtatDeLaSortieEcrite | null
   conditions?: Conditions; autres?: { bien: Immobilisation; sortie: SortieEnBase }[]
+  partsDesBiens?: PartsProfessionnellesDesBiens | null
 } = {}) => render(
   <SortieDUnBien dossierId="d1" bien={VEHICULE} sortie={o.sortie ?? null}
     sorties={[...(o.sortie ? [o.sortie] : []), ...(o.autres ?? []).map((a) => a.sortie)]}
     immobilisations={[VEHICULE, ...(o.autres ?? []).map((a) => a.bien)]}
     conditions={o.conditions ?? { debutActivite: null, recettes: new Map(), motif: null }} anneesValidees={o.anneesValidees ?? []}
-    gestesRetenus={o.gestesRetenus ?? null} relire={relire} direDansLOnglet={direDansLOnglet} fermer={fermer} ecriture={o.ecriture ?? null} ecritureIllisible={null} />,
+    gestesRetenus={o.gestesRetenus ?? null} relire={relire} direDansLOnglet={direDansLOnglet} fermer={fermer} ecriture={o.ecriture ?? null} ecritureIllisible={null}
+    partsDesBiens={'partsDesBiens' in o ? o.partsDesBiens ?? null : PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES} />,
 )
 const saisir = (libelle: RegExp, valeur: string) => fireEvent.change(screen.getByLabelText(libelle), { target: { value: valeur } })
 const saisirLeBofip = () => {
@@ -270,6 +276,64 @@ describe('SortieDUnBien — l’exonération de l’article 151 septies (SORTIE2
     cocher()
     expect(document.querySelector('[data-avis-de-l-exoneration]')).toBeNull()
     expect(bouton('Sortir du registre').disabled).toBe(false)
+  })
+})
+
+// LES PARTS PROFESSIONNELLES DES BIENS (conception 71, R6 ; MIXTE4) : l'onglet passe celles que la 2035 lit. Absentes — le drapeau
+// `PART_PROFESSIONNELLE_DES_BIENS_PREVUE` baissé —, le calcul d'hier (les tests plus haut) ; lues, les amortissements déduits à la
+// part de chaque année, avant le clic comme dans l'exercice ; nulles (non lues en entier), rien ne se calcule ni ne part.
+describe('SortieDUnBien — les parts professionnelles des biens (MIXTE4)', () => {
+  const part = (annee: number, n: number, d: number) => ({
+    id: `p-${annee}`, dossier_id: 'd1', immobilisation_id: 'v-1', annee, part_pro_numerateur: n, part_pro_denominateur: d,
+    cree_par: null, cree_le: '2024-01-01T00:00:00Z', modifiee_le: '2024-01-01T00:00:00Z',
+  })
+  // Un dixième d'usage professionnel chaque année : les amortissements déduits tombent sous la plus-value, et le partage change.
+  const LUES: PartsProfessionnellesDesBiens = { etat: 'lues', parts: [2020, 2021, 2022, 2023].map((a) => part(a, 1, 10)) }
+  const bouton = (nom: string) => screen.getByRole('button', { name: nom }) as HTMLButtonElement
+  const BOFIP = { ...SAISIE_DE_SORTIE_VIDE, date: '2023-06-01', prix: '18000', baseDeductible: '9900' }
+  const lignesAffichees = () => [...screen.getByRole('table', { name: 'Calcul de la sortie de Véhicule' }).querySelectorAll('tr')]
+    .map((tr) => [tr.querySelector('th')?.textContent, tr.querySelector('td')?.textContent])
+
+  it('lues : le calcul affiché est celui du module avec les parts, et l’exercice les compte', () => {
+    const avec = jugerLaSaisie(VEHICULE, BOFIP, [], LUES)
+    const sans = jugerLaSaisie(VEHICULE, BOFIP, [], PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)
+    if (!avec.sortie || !sans.sortie) throw new Error('la saisie du BOFiP se juge')
+    // Le jeu d'essai mord : les parts changent bien le calcul.
+    expect(avec.calcul).not.toEqual(sans.calcul)
+    monter({ partsDesBiens: LUES })
+    saisirLeBofip()
+    expect(lignesAffichees()).toEqual(lignesDuCalcul(avec.calcul, avec.sortie.quotePart).map((l) => [l.libelle, l.valeur]))
+    const exercice = exerciceAvecLaSaisie([VEHICULE], [], 'v-1', 'd1', avec.sortie, null, LUES)
+    expect(phraseDuReport(exercice)).not.toBe(phraseDuReport(exerciceAvecLaSaisie([VEHICULE], [], 'v-1', 'd1', sans.sortie, null, PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)))
+    // Le texte entier, espaces fines comprises (le normaliseur de Testing Library les ramène à des espaces dans le DOM seul).
+    expect([...document.querySelectorAll('p')].some((p) => p.textContent === phraseDuReport(exercice))).toBe(true)
+    expect(bouton('Sortir du registre').disabled).toBe(false)
+  })
+
+  it('absentes : le calcul d’hier, au centime', () => {
+    const sans = jugerLaSaisie(VEHICULE, BOFIP, [], PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)
+    if (!sans.sortie) throw new Error('la saisie du BOFiP se juge')
+    monter()
+    saisirLeBofip()
+    expect(lignesAffichees()).toEqual(lignesDuCalcul(sans.calcul, sans.sortie.quotePart).map((l) => [l.libelle, l.valeur]))
+  })
+
+  it('deux parts d’une même année : la sortie se refuse avant le clic', () => {
+    monter({ partsDesBiens: { etat: 'lues', parts: [part(2021, 1, 2), { ...part(2021, 3, 4), id: 'p-bis' }] } })
+    saisirLeBofip()
+    expect(document.querySelector('[data-refus-de-la-sortie]')?.textContent).toBe(REFUS_DE_DEUX_PARTS_D_UNE_ANNEE)
+    expect(bouton('Sortir du registre').disabled).toBe(true)
+  })
+
+  it('nulles (non lues en entier) : aucun calcul, le motif dit, rien ne part', () => {
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    monter({ partsDesBiens: null })
+    saisirLeBofip()
+    expect(screen.queryByRole('table', { name: 'Calcul de la sortie de Véhicule' })).toBeNull()
+    expect(document.querySelector('[data-refus-de-la-sortie]')?.textContent).toBe(MOTIF_DES_PARTS_PROFESSIONNELLES)
+    fireEvent.submit(screen.getByRole('form', { name: 'Sortie du registre de Véhicule' }))
+    expect(confirmer).not.toHaveBeenCalled()
+    expect(faux.ecrites).toEqual([])
   })
 })
 

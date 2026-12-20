@@ -2,13 +2,12 @@ import type { BienAmortissable } from './amortissements'
 import { anneeDe, formatDate, formatMoney } from './format'
 import { lireLesCentimes, MONTANT_POSITIF } from './saisieDecimale'
 import {
-  LIBELLES_DES_SORTIES, memeTaux, plusEtMoinsValuesPourLa2035, propositionDe151Septies, sortieDUnBien,
-  tauxRetenuDeLaSortie, type ConditionsDe151Septies,
-  type Fraction, type NatureDeLaSortie, type PlusEtMoinsValuesDeLa2035, type PropositionDe151Septies, type SortieAJuger,
-  type SortieDUnBien,
+  LIBELLES_DES_SORTIES, memeTaux, partsDesAnneesDuBien, plusEtMoinsValuesPourLa2035, propositionDe151Septies,
+  REFUS_DE_DEUX_PARTS_D_UNE_ANNEE, sortieDUnBienAvecSesParts, tauxRetenuDeLaSortie, type ConditionsDe151Septies,
+  type Fraction, type NatureDeLaSortie, type PartsDesAnneesDesBiens, type PlusEtMoinsValuesDeLa2035, type PropositionDe151Septies,
+  type SortieAJuger, type SortieDUnBien,
 } from './sortieDImmobilisation'
 import { REFUS_DE_LA_GARDE_DES_SORTIES, type SortieEnBase } from './sortieDImmobilisationEnBase'
-import { PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES } from './partProfessionnelleDesBiens'
 import type { LectureDesRecettesDAvantLaReprise } from './recettesDAvantLaReprise'
 import type { Immobilisation } from './types'
 import { dateFigee } from './validationExercice'
@@ -143,9 +142,12 @@ export type JugementDeLaSaisie =
 const refuse = (refus: string): JugementDeLaSaisie => ({ sortie: null, calcul: null, refus })
 
 /** La saisie jugée telle qu'elle partira : le bien sans nature d'abord (la garde le refuse, aux mêmes mots : rien d'autre ne se
- *  saisit utilement avant), sa lecture, le module, puis la garde. */
+ *  saisit utilement avant), sa lecture, le module, puis la garde. `partsDesBiens` (conception 71, R6 ; MIXTE4), OBLIGATOIRE : les
+ *  parts professionnelles du dossier lues en entier, ou leur absence, dite — le drapeau `PART_PROFESSIONNELLE_DES_BIENS_PREVUE`
+ *  baissé, le jugement d'hier au centime près (sans part, `sortieDUnBienAvecSesParts` est `sortieDUnBien`). */
 export function jugerLaSaisie(
-  bien: BienAmortissable & Pick<Immobilisation, 'nature_id'>, saisie: SaisieDeLaSortie, anneesValidees: readonly number[],
+  bien: BienAmortissable & Pick<Immobilisation, 'nature_id'> & { id: string }, saisie: SaisieDeLaSortie, anneesValidees: readonly number[],
+  partsDesBiens: PartsDesAnneesDesBiens,
 ): JugementDeLaSaisie {
   if (!bien.nature_id) return refuse(REFUS_DE_LA_GARDE_DES_SORTIES.sansNature)
   const prix = centimesSaisis(saisie.prix)
@@ -163,10 +165,10 @@ export function jugerLaSaisie(
     bien, nature: saisie.nature, date: saisie.date, prixCentimes: prix, quotePart, baseDeductibleCentimes: base,
     anneesSousBareme: annees, deduitsDuCumulReprisCentimes: deduits,
   }
-  // Sans les parts professionnelles des biens (conception 71, R6) : le drapeau `PART_PROFESSIONNELLE_DES_BIENS_PREVUE` baissé, aucune
-  // n'est lue, et le jugement est celui d'hier ; une exception comptée par partProfessionnelleDesBiensAppelants.test.ts — le lot qui
-  // lève le drapeau juge ici par `sortieDUnBienAvecSesParts`.
-  const jugement = sortieDUnBien(sortie)
+  // Les parts de chaque année du bien, comme la 2035 les lit (`plusEtMoinsValuesPourLa2035`) : deux parts d'une année se refusent.
+  const partsDuBien = partsDesAnneesDuBien(partsDesBiens, bien.id)
+  if (partsDuBien === null) return refuse(REFUS_DE_DEUX_PARTS_D_UNE_ANNEE)
+  const jugement = sortieDUnBienAvecSesParts(sortie, partsDuBien)
   if (jugement.refus !== null) return refuse(jugement.refus)
   const garde = refusDeLaGardeAvantLeClic(sortie, anneesValidees)
   if (garde) return refuse(garde)
@@ -185,17 +187,16 @@ export function colonnesDeLaSortie(s: SortieAJuger, exoneration: Fraction | null
   }
 }
 
-/** Les plus et moins-values de l'exercice de la sortie saisie, les autres sorties du dossier comprises (elle remplace la sienne). */
+/** Les plus et moins-values de l'exercice de la sortie saisie, les autres sorties du dossier comprises (elle remplace la sienne) ;
+ *  sous les parts professionnelles des biens que la 2035 lit (`partsDesBiens`, obligatoire : leur absence, le drapeau baissé). */
 export function exerciceAvecLaSaisie(
   immobilisations: readonly (BienAmortissable & { id: string; libelle: string })[],
   sorties: readonly SortieEnBase[], bienId: string, dossierId: string, s: SortieAJuger, exoneration: Fraction | null,
+  partsDesBiens: PartsDesAnneesDesBiens,
 ): PlusEtMoinsValuesDeLa2035 {
   const saisie: SortieEnBase = { id: 'saisie', dossier_id: dossierId, immobilisation_id: bienId, ...colonnesDeLaSortie(s, exoneration), modifiee_le: '' }
-  // Les parts professionnelles des biens (conception 71, R6) : leur absence, en dur, le drapeau `PART_PROFESSIONNELLE_DES_BIENS_PREVUE`
-  // baissé (une exception comptée par partProfessionnelleDesBiensAppelants.test.ts, comme `sortieDUnBien` plus haut) ; le lot qui le
-  // lève les reçoit de l'onglet Immobilisations.
   return plusEtMoinsValuesPourLa2035(anneeDe(s.date), immobilisations, [...sorties.filter((l) => l.immobilisation_id !== bienId), saisie],
-    PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)
+    partsDesBiens)
 }
 
 /** SORTIE-Q6 (A), SORTIE-Q7 (A) : le début d'activité de Cotisations, la case AD des deux 2035 validées qui précèdent. */
@@ -234,17 +235,17 @@ export const avisDesExonerationsEnDesaccord = (annee: number) =>
  *  `sorties-a-reprendre` retient la validation (lib/sortiesDeLaValidation.ts). */
 export function exerciceEtProposition(
   immobilisations: readonly (BienAmortissable & { id: string; libelle: string })[], sorties: readonly SortieEnBase[], bienId: string,
-  dossierId: string, s: SortieAJuger, choisie: boolean | null, conditions: ConditionsLues,
+  dossierId: string, s: SortieAJuger, choisie: boolean | null, conditions: ConditionsLues, partsDesBiens: PartsDesAnneesDesBiens,
 ): {
   exercice: PlusEtMoinsValuesDeLa2035; proposition: PropositionDe151Septies | null; retenue: boolean; taux: Fraction | null
   refusDuTaux: string | null; avisDuTaux: string | null
 } {
   const sansChoix = sorties.map((l) => ({ ...l, exoneration_numerateur: null, exoneration_denominateur: null }))
-  const pourProposer = exerciceAvecLaSaisie(immobilisations, sansChoix, bienId, dossierId, s, null)
+  const pourProposer = exerciceAvecLaSaisie(immobilisations, sansChoix, bienId, dossierId, s, null, partsDesBiens)
   const proposition = pourProposer.refus.length === 0 ? propositionDeLExercice(pourProposer, conditions) : null
   const retenue = choisie ?? proposition?.proposee === true
   const taux = retenue && proposition?.proposee ? proposition.taux : null
-  const exercice = exerciceAvecLaSaisie(immobilisations, sorties, bienId, dossierId, s, taux)
+  const exercice = exerciceAvecLaSaisie(immobilisations, sorties, bienId, dossierId, s, taux, partsDesBiens)
   const autres = sorties.filter((l) => l.immobilisation_id !== bienId && anneeDe(l.date_sortie) === exercice.annee)
   const refusDuTaux = retenue && !proposition?.proposee ? REFUS_DE_L_EXONERATION_NON_PROPOSEE : null
   const avisDuTaux = refusDuTaux === null && autres.some((l) => !memeTaux(tauxRetenuDeLaSortie(l), taux))

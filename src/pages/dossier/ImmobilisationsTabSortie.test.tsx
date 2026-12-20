@@ -17,6 +17,8 @@ const faux = vi.hoisted(() => ({
   sortiesEnErreur: false,
   leve: false,
   ecrituresLevees: false,
+  partsLevees: false,
+  partsEnErreur: false,
 }))
 
 vi.mock('../../lib/sortieDImmobilisationEnBase', async (original) => {
@@ -27,6 +29,12 @@ vi.mock('../../lib/sortieDImmobilisationEnBase', async (original) => {
 vi.mock('../../lib/rolesDeLaSortie', async (original) => {
   const reel = await original<typeof import('../../lib/rolesDeLaSortie')>()
   return { ...reel, get ECRITURES_DES_SORTIES_PREVUES() { return faux.ecrituresLevees } }
+})
+
+// Le drapeau des parts professionnelles des biens (conception 71, MIXTE4) : levé, l'onglet lit les parts et les passe à la fiche.
+vi.mock('../../lib/partProfessionnelleDesBiens', async (original) => {
+  const reel = await original<typeof import('../../lib/partProfessionnelleDesBiens')>()
+  return { ...reel, get PART_PROFESSIONNELLE_DES_BIENS_PREVUE() { return faux.partsLevees } }
 })
 
 vi.mock('../../lib/supabase', () => {
@@ -41,7 +49,8 @@ vi.mock('../../lib/supabase', () => {
     // Une mise à jour ou un retrait de la sortie : aucune ligne rendue, la version lue a changé (le jeu d'essai la change avant le clic).
     c.maybeSingle = () => Promise.resolve({ data: null, error: null })
     c.single = () => Promise.resolve({ data: null, error: null })
-    c.then = (ok?: (v: unknown) => unknown, ko?: (e: unknown) => unknown) => table === 'sorties_d_immobilisations' && faux.sortiesEnErreur
+    c.then = (ok?: (v: unknown) => unknown, ko?: (e: unknown) => unknown) => (table === 'sorties_d_immobilisations' && faux.sortiesEnErreur)
+      || (table === 'parts_professionnelles_des_biens' && faux.partsEnErreur)
       ? Promise.resolve({ data: null, error: { message: 'refusée' }, count: null }).then(ok, ko)
       : Promise.resolve({ data: lignes().slice(debut, fin + 1), error: null, count: lignes().length }).then(ok, ko)
     return c
@@ -87,6 +96,8 @@ beforeEach(() => {
   faux.sortiesEnErreur = false
   faux.leve = false
   faux.ecrituresLevees = false
+  faux.partsLevees = false
+  faux.partsEnErreur = false
 })
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
 
@@ -217,5 +228,41 @@ describe('ImmobilisationsTab — une sortie changée depuis sa lecture', () => {
     fireEvent.click(within(fiche).getByRole('button', { name: 'Retirer la sortie' }))
     await screen.findByRole('heading', { name: 'Sortir ce bien du registre' })
     await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/rien n’est retiré/))
+  })
+})
+
+// LES PARTS PROFESSIONNELLES DES BIENS PASSÉES À LA FICHE DE LA SORTIE (conception 71, R6 ; MIXTE4), les deux états du drapeau.
+describe('ImmobilisationsTab — la fiche de la sortie reçoit les parts professionnelles des biens (MIXTE4)', () => {
+  const ouvrir = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Sortir ce bien' }))
+    return within(screen.getByRole('form', { name: 'Sortie du registre de Ordinateur' }))
+  }
+
+  it('drapeau baissé : la table des parts n’est pas lue, la fiche d’hier offre « Sortir du registre »', async () => {
+    faux.leve = true
+    monter()
+    const fiche = await ouvrir()
+    expect(faux.tables).not.toContain('parts_professionnelles_des_biens')
+    expect(fiche.getByRole('button', { name: 'Sortir du registre' })).toBeTruthy()
+    expect(fiche.queryByText(/parts professionnelles des biens/)).toBeNull()
+  })
+
+  it('drapeau levé, les parts lues en entier : la table lue, la fiche offre son geste', async () => {
+    faux.leve = true
+    faux.partsLevees = true
+    monter()
+    const fiche = await ouvrir()
+    expect(faux.tables).toContain('parts_professionnelles_des_biens')
+    expect(fiche.getByRole('button', { name: 'Sortir du registre' })).toBeTruthy()
+  })
+
+  it('drapeau levé, les parts illisibles : rien ne se calcule, aucun geste, le motif dit', async () => {
+    faux.leve = true
+    faux.partsLevees = true
+    faux.partsEnErreur = true
+    monter()
+    const fiche = await ouvrir()
+    expect(fiche.queryByRole('button', { name: 'Sortir du registre' })).toBeNull()
+    expect(fiche.getByText(/^Les parts professionnelles des biens n’ont pas été lues en entier .*aucun geste de sortie/)).toBeTruthy()
   })
 })

@@ -42,6 +42,8 @@ import { dotationDeLExerciceAvecSortie, planAmortissementAvecSortie, SORTIES_ABS
 import SortieDUnBien from './SortieDUnBien'
 import PartsProfessionnellesDesBiens from './PartsProfessionnellesDesBiens'
 import { PART_PROFESSIONNELLE_DES_BIENS_PREVUE } from '../../lib/partProfessionnelleDesBiens'
+import { lireLesPartsProfessionnelles, type LectureDesPartsProfessionnelles } from '../../lib/partProfessionnelleDesBiensLecture'
+import { partsProfessionnellesPourLesMoteurs } from '../../lib/partProfessionnelleDesBiensDesMoteurs'
 import RecettesDAvantLaReprise from './RecettesDAvantLaReprise'
 import { RECETTES_D_AVANT_LA_REPRISE_PREVUES } from '../../lib/recettesDAvantLaReprise'
 import { avisDuBienReprisEnDouble } from '../../lib/bienReprisDejaAuRegistre'
@@ -163,6 +165,9 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
   const [lectureSorties, setLectureSorties] = useState<LectureDesSorties | null>(null)
   // Les écritures des sorties au brouillon (SORTIE3) : le drapeau `ECRITURES_DES_SORTIES_PREVUES` baissé, `absentes`, sans appel.
   const [lectureEcrituresSorties, setLectureEcrituresSorties] = useState<LectureDesEcrituresDesSorties | null>(null)
+  // Les parts professionnelles des biens que la sortie lit (conception 71, R6 ; MIXTE4), la lecture des moteurs : le drapeau
+  // `PART_PROFESSIONNELLE_DES_BIENS_PREVUE` baissé, leur absence, sans un appel.
+  const [lecturePartsDesBiens, setLecturePartsDesBiens] = useState<LectureDesPartsProfessionnelles | null>(null)
   const [sortieOuverte, setSortieOuverte] = useState<string | null>(null)
   // Le message d'un geste de sortie suivi d'une relecture (une sortie changée depuis sa lecture, une réponse perdue) : porté ici, au-dessus
   // de la fiche, qui se remonte sur la version relue (sa clé suit la version de la sortie) et l'aurait perdu.
@@ -216,13 +221,14 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
           .or(`dossier_id.eq.${dossierId},dossier_id.is.null`).order('id').range(debut, fin),
       ),
     ])
-    // Ne rejette jamais ; le drapeau baissé, sans un appel.
-    const sortiesLues = await lireLesSortiesDImmobilisations(dossierId)
+    // Ne rejettent jamais ; leur drapeau baissé, sans un appel.
+    const [sortiesLues, partsDesBiensLues] = await Promise.all([lireLesSortiesDImmobilisations(dossierId), lireLesPartsProfessionnelles(dossierId)])
     if (!courante()) return
     const ecrituresSortiesLues = await lireLesEcrituresDesSorties(dossierId)
     if (!courante()) return
     setLectureSorties(sortiesLues)
     setLectureEcrituresSorties(ecrituresSortiesLues)
+    setLecturePartsDesBiens(partsDesBiensLues)
     setPiecesValidees(lecturePieces.lignes)
     setCategories(lectureCategories.lignes)
     setImmobilisations(lectureImmobilisations.lignes)
@@ -333,6 +339,12 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
     ? `Les sorties du registre n’ont pas été lues en entier (${lectureSorties.motif}) : aucun geste. Rechargez la page.`
     : lectureIncomplete ?? dotationsIncompletes ?? figesIncomplets
       ? 'Une lecture est partielle (voir plus haut) : aucun geste de sortie. Rechargez la page.' : null
+  // Les parts professionnelles des biens, comme Clôture les passe à la 2035 : l'absence le drapeau baissé (la fiche d'hier) ; levé, les
+  // lignes de CE dossier lues en entier, sinon nulles — la fiche ne calcule rien et n'offre aucun geste (son motif s'y dit).
+  const partsDesBiens = partsProfessionnellesPourLesMoteurs(lecturePartsDesBiens, dossierId)
+  const gestesDeLaFicheRetenus = gestesDeSortieRetenus
+    ?? (partsDesBiens === null ? `Les parts professionnelles des biens n’ont pas été lues en entier${lecturePartsDesBiens?.etat === 'illisibles'
+      ? ` (${lecturePartsDesBiens.motif})` : ''} : aucun geste de sortie. Rechargez la page.` : null)
   // L'écriture de la sortie d'un bien (SORTIE3) : son état, le drapeau de la migration n° 30 levé et tout ce qui la juge lu en
   // entier — sinon nul, et l'écran ne dit ni n'offre rien de l'écriture (une lecture partielle retient déjà tout geste de sortie).
   const ecrituresSortiesLues = lectureEcrituresSorties?.etat === 'lues' && lectureEcrituresSorties.dossierId === dossierId
@@ -1327,7 +1339,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
                               key={`${i.id}-${sortieDuBien(i.id)?.modifiee_le ?? 'nouvelle'}`}
                               dossierId={dossierId} bien={i} sortie={sortieDuBien(i.id)} sorties={sortiesLues.sorties}
                               immobilisations={immobilisations} conditions={sortiesLues.conditions} anneesValidees={anneesValidees}
-                              gestesRetenus={gestesDeSortieRetenus} relire={load}
+                              gestesRetenus={gestesDeLaFicheRetenus} relire={load} partsDesBiens={partsDesBiens}
                               direDansLOnglet={(texte) => setMessageDeLaSortie(texte === null ? null : { bienId: i.id, texte })}
                               fermer={() => { setMessageDeLaSortie(null); setSortieOuverte(null) }}
                               ecriture={ecritureDeLaSortieDuBien(i)} ecritureIllisible={ecrituresDesSortiesIllisibles}

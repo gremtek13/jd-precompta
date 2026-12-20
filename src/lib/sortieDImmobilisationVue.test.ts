@@ -8,7 +8,10 @@ import { PLAN_PAR_DEFAUT } from './planComptable'
 import { CAISSE_ABSENTE } from './recettesDeCaisse'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
 import { ventesFactureesVides } from '../test/ventesFacturees'
-import { ENTIER, plusEtMoinsValuesPourLa2035, refusDesExonerationsEnDesaccord, SORTIES_ABSENTES, type SortieAJuger } from './sortieDImmobilisation'
+import {
+  ENTIER, plusEtMoinsValuesPourLa2035, REFUS_DE_DEUX_PARTS_D_UNE_ANNEE, refusDesExonerationsEnDesaccord, sortieDUnBien, sortieDUnBienAvecSesParts,
+  SORTIES_ABSENTES, type SortieAJuger,
+} from './sortieDImmobilisation'
 import { PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES } from './partProfessionnelleDesBiens'
 import { REFUS_DE_LA_GARDE_DES_SORTIES, type SortieEnBase } from './sortieDImmobilisationEnBase'
 import {
@@ -18,6 +21,8 @@ import {
 } from './sortieDImmobilisationVue'
 import type { Immobilisation } from './types'
 import { VEHICULES_AU_REEL_ABSENTS } from './vehiculesAuReelDeLa2035'
+
+const ABSENTES = PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES
 
 // LA SORTIE D'UN BIEN, CE QUE L'ÉCRAN JUGE AVANT LE CLIC, ET LA 2035 QUI EN SORT (conception 63, SORTIE2). L'exemple est celui du
 // BOFiP (BOI-BNC-BASE-30-20, § 90) que garde déjà sortieDImmobilisation.test.ts : un véhicule de 30 000 €, mis en service le
@@ -61,7 +66,7 @@ describe('la saisie d’une sortie, lue telle qu’elle part', () => {
 
 describe('le calcul dit avant le clic — l’exemple du BOFiP, § 90', () => {
   it('la saisie jugée rend le calcul du module, au centime', () => {
-    const j = jugerLaSaisie(VEHICULE, saisie(), [])
+    const j = jugerLaSaisie(VEHICULE, saisie(), [], ABSENTES)
     if (j.refus !== null) throw new Error(j.refus)
     expect(j.calcul.amortissementsPratiques).toBe(1_483_333)
     expect(j.calcul.valeurNette).toBe(1_516_667)
@@ -72,7 +77,7 @@ describe('le calcul dit avant le clic — l’exemple du BOFiP, § 90', () => {
   })
 
   it('les colonnes écrites sont celles de la saisie, en euros', () => {
-    const j = jugerLaSaisie(VEHICULE, saisie(), [])
+    const j = jugerLaSaisie(VEHICULE, saisie(), [], ABSENTES)
     if (j.refus !== null) throw new Error(j.refus)
     expect(colonnesDeLaSortie(j.sortie, null)).toEqual({
       nature: 'cession', date_sortie: '2023-06-01', prix: 18_000, quote_part_numerateur: 1, quote_part_denominateur: 1,
@@ -81,19 +86,19 @@ describe('le calcul dit avant le clic — l’exemple du BOFiP, § 90', () => {
   })
 
   it('l’exercice compensé reporte la plus-value en CB, et le dit', () => {
-    const j = jugerLaSaisie(VEHICULE, saisie(), [])
+    const j = jugerLaSaisie(VEHICULE, saisie(), [], ABSENTES)
     if (j.refus !== null) throw new Error(j.refus)
-    const e = exerciceAvecLaSaisie([VEHICULE], [], 'v-1', 'd1', j.sortie, null)
+    const e = exerciceAvecLaSaisie([VEHICULE], [], 'v-1', 'd1', j.sortie, null, ABSENTES)
     expect(e.refus).toEqual([])
     expect(e.report2035B).toEqual({ case: 'CB', montant: 283_333 })
     expect(phraseDuReport(e)).toContain('en CB (ligne 35)')
   })
 
   it('la saisie remplace la sortie gardée du même bien, jamais ne s’y ajoute', () => {
-    const j = jugerLaSaisie(VEHICULE, saisie({ prix: '15000' }), [])
+    const j = jugerLaSaisie(VEHICULE, saisie({ prix: '15000' }), [], ABSENTES)
     if (j.refus !== null) throw new Error(j.refus)
     // 15 000 − 15 166,67 : une moins-value de 166,67 €, en CK ; la sortie gardée à 18 000 € ne compte plus.
-    expect(exerciceAvecLaSaisie([VEHICULE], [SORTIE_DU_BOFIP], 'v-1', 'd1', j.sortie, null).report2035B).toEqual({ case: 'CK', montant: 16_667 })
+    expect(exerciceAvecLaSaisie([VEHICULE], [SORTIE_DU_BOFIP], 'v-1', 'd1', j.sortie, null, ABSENTES).report2035B).toEqual({ case: 'CK', montant: 16_667 })
   })
 })
 
@@ -105,7 +110,7 @@ describe('les refus dits avant le clic, aux mots de la garde', () => {
 
   it('une sortie datée d’un exercice validé', () => {
     expect(refusDeLaGardeAvantLeClic(aJuger(), [2023])).toMatch(/sort plus du registre/)
-    expect(jugerLaSaisie(VEHICULE, saisie(), [2023]).refus).toMatch(/sort plus du registre/)
+    expect(jugerLaSaisie(VEHICULE, saisie(), [2023], ABSENTES).refus).toMatch(/sort plus du registre/)
     expect(refusDeLaGardeAvantLeClic(aJuger(), [2022])).toBeNull()
   })
 
@@ -116,7 +121,7 @@ describe('les refus dits avant le clic, aux mots de la garde', () => {
   })
 
   it('une saisie illisible se refuse avant le module', () => {
-    expect(jugerLaSaisie(VEHICULE, saisie({ prix: 'beaucoup' }), []).refus).toBe('Le prix se saisit en euros, deux décimales au plus.')
+    expect(jugerLaSaisie(VEHICULE, saisie({ prix: 'beaucoup' }), [], ABSENTES).refus).toBe('Le prix se saisit en euros, deux décimales au plus.')
   })
 
   it('un bien sans nature se refuse avant tout, aux mots de la garde de la préparée n° 26 (que biens_sortis_figes fige ensuite)', () => {
@@ -127,9 +132,9 @@ describe('les refus dits avant le clic, aux mots de la garde', () => {
     const migration = readFileSync(resolve(process.cwd(), chemin), 'utf8')
     expect(migration).toContain(`raise exception '${REFUS_DE_LA_GARDE_DES_SORTIES.sansNature.replace(/'/g, "''")}' using errcode = '23514';`)
     for (const s of [saisie(), saisie({ prix: 'beaucoup' })]) {
-      expect(jugerLaSaisie({ ...VEHICULE, nature_id: null }, s, [2023]).refus).toBe(REFUS_DE_LA_GARDE_DES_SORTIES.sansNature)
+      expect(jugerLaSaisie({ ...VEHICULE, nature_id: null }, s, [2023], ABSENTES).refus).toBe(REFUS_DE_LA_GARDE_DES_SORTIES.sansNature)
     }
-    expect(jugerLaSaisie(VEHICULE, saisie(), []).refus).toBeNull()
+    expect(jugerLaSaisie(VEHICULE, saisie(), [], ABSENTES).refus).toBeNull()
   })
 
   it('une sortie gardée ne se corrige ni ne se retire une fois son exercice validé', () => {
@@ -190,7 +195,7 @@ describe('l’exonération retenue avec la sortie (SORTIE2-Q1 (B))', () => {
   )
 
   it('le taux gardé part avec les colonnes de la sortie', () => {
-    const j = jugerLaSaisie(VEHICULE, saisie(), [])
+    const j = jugerLaSaisie(VEHICULE, saisie(), [], ABSENTES)
     if (j.refus !== null) throw new Error(j.refus)
     expect(colonnesDeLaSortie(j.sortie, { numerateur: 13, denominateur: 18 })).toMatchObject({ exoneration_numerateur: 13, exoneration_denominateur: 18 })
   })
@@ -221,25 +226,25 @@ describe('l’exonération retenue avec la sortie (SORTIE2-Q1 (B))', () => {
   })
 
   it('avant le clic : cochée sans proposition, elle se refuse ; autre que celle des autres sorties de l’exercice, elle se dit', () => {
-    const j = jugerLaSaisie(VEHICULE, saisie(), [])
+    const j = jugerLaSaisie(VEHICULE, saisie(), [], ABSENTES)
     if (j.refus !== null) throw new Error(j.refus)
     const sansConditions = { debutActivite: null, recettes: new Map<number, number | null>(), motif: null }
-    expect(exerciceEtProposition([VEHICULE], [], 'v-1', 'd1', j.sortie, true, sansConditions).refusDuTaux).toBe(REFUS_DE_L_EXONERATION_NON_PROPOSEE)
-    expect(exerciceEtProposition([VEHICULE], [], 'v-1', 'd1', j.sortie, false, sansConditions)).toMatchObject({ taux: null, refusDuTaux: null })
+    expect(exerciceEtProposition([VEHICULE], [], 'v-1', 'd1', j.sortie, true, sansConditions, ABSENTES).refusDuTaux).toBe(REFUS_DE_L_EXONERATION_NON_PROPOSEE)
+    expect(exerciceEtProposition([VEHICULE], [], 'v-1', 'd1', j.sortie, false, sansConditions, ABSENTES)).toMatchObject({ taux: null, refusDuTaux: null })
     const conditions = { debutActivite: '2010-01-01', recettes: new Map<number, number | null>([[2021, 5_000_000], [2022, 5_000_000]]), motif: null }
     const autreBien: Immobilisation = { ...VEHICULE, id: 'v-2', libelle: 'Ordinateur' }
     const autre: SortieEnBase = { ...SORTIE_DU_BOFIP, id: 's-2', immobilisation_id: 'v-2' }
-    const choix = exerciceEtProposition([VEHICULE, autreBien], [autre], 'v-1', 'd1', j.sortie, true, conditions)
+    const choix = exerciceEtProposition([VEHICULE, autreBien], [autre], 'v-1', 'd1', j.sortie, true, conditions, ABSENTES)
     expect(choix.taux).toEqual({ numerateur: 1, denominateur: 1 })
     // Le désaccord ne se refuse plus : il enfermait deux sorties de l'exercice dans leur choix. Il se dit, et la 2035 les refuse.
     expect(choix.refusDuTaux).toBeNull()
     expect(choix.avisDuTaux).toBe(avisDesExonerationsEnDesaccord(2023))
     expect(choix.exercice.refus.map((r) => r.refus)).toEqual([refusDesExonerationsEnDesaccord(2023), refusDesExonerationsEnDesaccord(2023)])
     // Les deux sorties qui suivent le même choix : ni refus ni avis.
-    const memeChoix = exerciceEtProposition([VEHICULE, autreBien], [{ ...autre, exoneration_numerateur: 1, exoneration_denominateur: 1 }], 'v-1', 'd1', j.sortie, true, conditions)
+    const memeChoix = exerciceEtProposition([VEHICULE, autreBien], [{ ...autre, exoneration_numerateur: 1, exoneration_denominateur: 1 }], 'v-1', 'd1', j.sortie, true, conditions, ABSENTES)
     expect(memeChoix).toMatchObject({ refusDuTaux: null, avisDuTaux: null })
     // Cochée sans proposition : le refus seul, l'avis se tait.
-    expect(exerciceEtProposition([VEHICULE, autreBien], [autre], 'v-1', 'd1', j.sortie, true, sansConditions)).toMatchObject({
+    expect(exerciceEtProposition([VEHICULE, autreBien], [autre], 'v-1', 'd1', j.sortie, true, sansConditions, ABSENTES)).toMatchObject({
       refusDuTaux: REFUS_DE_L_EXONERATION_NON_PROPOSEE, avisDuTaux: null,
     })
   })
@@ -247,16 +252,16 @@ describe('l’exonération retenue avec la sortie (SORTIE2-Q1 (B))', () => {
   // SORTIE2Q1-Q2 (A), 08/12/2026 : de plein droit, la case suit la proposition tant que le cabinet ne l'a pas touchée — cochée
   // d'emblée au taux proposé, décochable ; sans proposition, décochée, sans refus.
   it('la case non touchée suit la proposition : cochée au taux proposé, décochée sans proposition ; un choix du cabinet l’emporte', () => {
-    const j = jugerLaSaisie(VEHICULE, saisie(), [])
+    const j = jugerLaSaisie(VEHICULE, saisie(), [], ABSENTES)
     if (j.refus !== null) throw new Error(j.refus)
     expect(SAISIE_DE_SORTIE_VIDE.exonerationRetenue).toBeNull()
     const conditions = { debutActivite: '2010-01-01', recettes: new Map<number, number | null>([[2021, 5_000_000], [2022, 5_000_000]]), motif: null }
     const sansConditions = { debutActivite: null, recettes: new Map<number, number | null>(), motif: null }
-    expect(exerciceEtProposition([VEHICULE], [], 'v-1', 'd1', j.sortie, null, conditions))
+    expect(exerciceEtProposition([VEHICULE], [], 'v-1', 'd1', j.sortie, null, conditions, ABSENTES))
       .toMatchObject({ retenue: true, taux: { numerateur: 1, denominateur: 1 }, refusDuTaux: null })
-    expect(exerciceEtProposition([VEHICULE], [], 'v-1', 'd1', j.sortie, null, sansConditions))
+    expect(exerciceEtProposition([VEHICULE], [], 'v-1', 'd1', j.sortie, null, sansConditions, ABSENTES))
       .toMatchObject({ retenue: false, taux: null, refusDuTaux: null })
-    expect(exerciceEtProposition([VEHICULE], [], 'v-1', 'd1', j.sortie, false, conditions)).toMatchObject({ retenue: false, taux: null })
+    expect(exerciceEtProposition([VEHICULE], [], 'v-1', 'd1', j.sortie, false, conditions, ABSENTES)).toMatchObject({ retenue: false, taux: null })
     // Une sortie gardée sans exonération se rouvre décochée : le choix gardé, pas la proposition.
     expect(saisieDeLaSortieEnBase(SORTIE_DU_BOFIP).exonerationRetenue).toBe(false)
   })
@@ -274,5 +279,46 @@ describe('la proposition de l’article 151 septies, une minuscule après les de
     expect(phraseDeLaProposition(p, null)).toBe('Article 151 septies : aucune plus-value nette : rien à exonérer.')
     expect(phraseDeLaProposition(p, 'les exercices validés : lecture incomplète'))
       .toBe('Article 151 septies : aucune plus-value nette : rien à exonérer. (à la lecture : les exercices validés : lecture incomplète.)')
+  })
+})
+
+// LES PARTS PROFESSIONNELLES DES BIENS (conception 71, R6 ; MIXTE4) : l'écran juge la saisie et son exercice sous les parts que la
+// 2035 lit, en paramètre obligatoire. Absentes, le jugement d'hier (`sortieDUnBien`) au centime ; lues, celui du module avec les
+// parts de chaque année du bien (`sortieDUnBienAvecSesParts`), et l'exercice les compte comme la 2035.
+describe('le jugement de la saisie sous les parts professionnelles des biens (MIXTE4)', () => {
+  const part = (annee: number, n: number, d: number, bien = 'v-1') => ({
+    id: `p-${bien}-${annee}-${n}`, dossier_id: 'd1', immobilisation_id: bien, annee, part_pro_numerateur: n, part_pro_denominateur: d,
+    cree_par: null, cree_le: '2024-01-01T00:00:00Z', modifiee_le: '2024-01-01T00:00:00Z',
+  })
+  const lues = (...parts: ReturnType<typeof part>[]) => ({ etat: 'lues' as const, parts })
+
+  it('absentes : le jugement d’hier, au centime', () => {
+    const j = jugerLaSaisie(VEHICULE, saisie(), [], ABSENTES)
+    if (!j.sortie) throw new Error('la saisie se juge')
+    expect(j.calcul).toEqual(sortieDUnBien(j.sortie).sortie)
+  })
+
+  it('lues : les parts du bien, et elles seules, entrent dans le calcul et dans l’exercice', () => {
+    // Un usage professionnel d'un dixième chaque année : les amortissements déduits tombent sous la plus-value, que le partage
+    // range alors pour partie à long terme — l'exercice change avec eux.
+    const parts = lues(...[2020, 2021, 2022, 2023].map((a) => part(a, 1, 10)), part(2021, 1, 4, 'autre'))
+    const j = jugerLaSaisie(VEHICULE, saisie(), [], parts)
+    const hier = jugerLaSaisie(VEHICULE, saisie(), [], ABSENTES)
+    if (!j.sortie || !hier.sortie) throw new Error('la saisie se juge')
+    const attendu = sortieDUnBienAvecSesParts(j.sortie, new Map([2020, 2021, 2022, 2023].map((a) => [a, { numerateur: 1, denominateur: 10 }])))
+    expect(j.calcul).toEqual(attendu.sortie)
+    expect(j.calcul).not.toEqual(hier.calcul)
+    // Les parts d'un autre bien seules : le calcul d'hier.
+    expect(jugerLaSaisie(VEHICULE, saisie(), [], lues(part(2021, 1, 4, 'autre'))).calcul).toEqual(hier.calcul)
+    // L'exercice de la saisie : la 2035 sous les mêmes parts.
+    const ligne = { ...SORTIE_DU_BOFIP, ...colonnesDeLaSortie(j.sortie, null), id: 'saisie', modifiee_le: '' }
+    expect(exerciceAvecLaSaisie([VEHICULE], [], 'v-1', 'd1', j.sortie, null, parts))
+      .toEqual(plusEtMoinsValuesPourLa2035(2023, [VEHICULE], [ligne], parts))
+    expect(exerciceAvecLaSaisie([VEHICULE], [], 'v-1', 'd1', j.sortie, null, parts))
+      .not.toEqual(exerciceAvecLaSaisie([VEHICULE], [], 'v-1', 'd1', j.sortie, null, ABSENTES))
+  })
+
+  it('deux parts d’une même année du bien : refusée avant le clic, comme la 2035 la refuse', () => {
+    expect(jugerLaSaisie(VEHICULE, saisie(), [], lues(part(2021, 1, 2), part(2021, 3, 4))).refus).toBe(REFUS_DE_DEUX_PARTS_D_UNE_ANNEE)
   })
 })

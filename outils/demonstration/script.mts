@@ -50,6 +50,8 @@ import { GRAINE_2025, GRAINE_2026, R, anneeDe2025, annee2026, CFE, COTISATIONS_P
 import { mentionsLegalesParDefaut } from '../../src/lib/factures'
 import { jugerLUsageMixte, type PieceEtSaPart } from '../../src/lib/partNonDeductibleVue'
 import { SAISIE_DE_SORTIE_VIDE, colonnesDeLaSortie, exerciceEtProposition, jugerLaSaisie } from '../../src/lib/sortieDImmobilisationVue'
+// Aucune part professionnelle de bien dans la démonstration (la table de la préparée 65 n'est pas en base) : leur absence, dite.
+import { PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES } from '../../src/lib/partProfessionnelleDesBiens'
 import { ecrituresAEnvoyer, etatDeLaSortieEcrite } from '../../src/lib/etatDeLaSortieEcrite'
 import { totauxRemises } from '../../src/lib/remiseParLigne'
 
@@ -658,9 +660,9 @@ const DEBUT_D_ACTIVITE = '2019-03-01'
   const lu = lire()
   const bien = lu.immobilisations.find((i) => i.id === S.bien)
   if (!bien || bien.libelle !== S.libelle) throw new Error('Le bien à sortir n’est pas celui attendu.')
-  const jugement = jugerLaSaisie(bien, { ...SAISIE_DE_SORTIE_VIDE, nature: S.nature, date: S.date, prix: '0' }, [ANNEE])
+  const jugement = jugerLaSaisie(bien, { ...SAISIE_DE_SORTIE_VIDE, nature: S.nature, date: S.date, prix: '0' }, [ANNEE], PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)
   if (!jugement.sortie) throw new Error(`La sortie se refuse : ${JSON.stringify(jugement).slice(0, 300)}`)
-  const choix = exerciceEtProposition(lu.immobilisations, lu.sorties, bien.id, DOSSIER, jugement.sortie, null, conditionsDuDossier(lu))
+  const choix = exerciceEtProposition(lu.immobilisations, lu.sorties, bien.id, DOSSIER, jugement.sortie, null, conditionsDuDossier(lu), PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)
   if (choix.refusDuTaux || choix.taux !== null) throw new Error(`La sortie appelle une exonération : ${JSON.stringify(choix.proposition)}`)
   const ligne = { id: S.id, dossier_id: DOSSIER, immobilisation_id: bien.id, ...colonnesDeLaSortie(jugement.sortie, choix.taux) }
   jouer('4o. la mise au rebut d’un bien du registre', [

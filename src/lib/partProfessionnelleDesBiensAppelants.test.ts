@@ -26,12 +26,10 @@ const ABSENTES = /^(PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES|\{\s*etat:\s*'abse
 
 // Depuis MIXTE3 (20/12/2026), Clôture (ses deux 2035), la revue analytique (la 2035 que Clôture montre) et la validation des
 // sorties (deux préalables de la Vue d'ensemble) passent la lecture du dossier — l'absence tant que le drapeau est baissé, par
-// `partsProfessionnellesPourLesMoteurs` et `partsDesBiensDeLaRevue`, jamais en dur. Reste l'écran de la sortie (le jugement avant le
-// clic et l'exercice avec la saisie) : il ne lit pas encore les parts, et le drapeau ne se lève pas avant lui.
-const EXCEPTIONS: Record<string, number> = {
-  'lib/sortieDImmobilisationVue.ts plusEtMoinsValuesPourLa2035': 1,
-  'lib/sortieDImmobilisationVue.ts sortieDUnBien': 1,
-}
+// `partsProfessionnellesPourLesMoteurs` et `partsDesBiensDeLaRevue`, jamais en dur. Depuis MIXTE4 (20/12/2026), l'écran de la sortie
+// aussi : l'onglet Immobilisations passe la même lecture, que le jugement avant le clic (`sortieDUnBienAvecSesParts`) et l'exercice
+// avec la saisie reçoivent en paramètre obligatoire. Plus aucune exception : le drapeau peut se lever sans qu'un appelant les taise.
+const EXCEPTIONS: Record<string, number> = {}
 
 function sources(dossier: string): string[] {
   return readdirSync(dossier).flatMap((nom) => {
@@ -86,15 +84,16 @@ describe('les parts professionnelles des biens passées par chaque appelant (con
 
   it('le scanner voit Clôture, la revue, la validation des sorties, l’écran de la sortie et la 2035 elle-même', () => {
     // Le plancher : sans lui, « zéro faute » serait « aveugle ».
-    expect(tous.length).toBeGreaterThanOrEqual(8)
+    expect(tous.length).toBeGreaterThanOrEqual(7)
     expect(tous.filter((a) => a.fichier === 'pages/dossier/useClotureDuDossier.ts').map((a) => [a.moteur, a.parts])).toEqual([
       ['calculerDeclaration2035', 'partsDesBiens'], ['calculerDeclaration2035', 'partsDesBiens'],
     ])
     expect(tous.filter((a) => a.fichier === 'lib/revueAnalytiqueEcran.ts').map((a) => [a.moteur, a.parts])).toEqual([['calculerDeclaration2035', 'partsDesBiens']])
     expect(tous.filter((a) => a.fichier === 'lib/sortiesDeLaValidation.ts').map((a) => [a.moteur, a.parts]))
       .toEqual([['plusEtMoinsValuesPourLa2035', 'partsDesBiens'], ['plusEtMoinsValuesPourLa2035', 'partsDesBiens']])
-    expect(tous.filter((a) => a.fichier === 'lib/sortieDImmobilisationVue.ts').map((a) => a.moteur).sort())
-      .toEqual(['plusEtMoinsValuesPourLa2035', 'sortieDUnBien'])
+    // L'écran de la sortie : l'exercice avec la saisie sous les parts reçues, et plus aucun jugement sans elles.
+    expect(tous.filter((a) => a.fichier === 'lib/sortieDImmobilisationVue.ts').map((a) => [a.moteur, a.parts]))
+      .toEqual([['plusEtMoinsValuesPourLa2035', 'partsDesBiens']])
     // La 2035 passe aux plus-values les parts qu'elle reçoit, jamais l'absence en dur.
     expect(tous.filter((a) => a.fichier === 'lib/declaration2035.ts').map((a) => [a.moteur, a.parts]))
       .toEqual([['plusEtMoinsValuesPourLa2035', 'partsDesBiens']])

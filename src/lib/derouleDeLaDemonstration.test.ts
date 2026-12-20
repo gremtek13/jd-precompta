@@ -11,6 +11,8 @@ import { dotationDeLExercice } from './amortissements'
 import { totauxRemises } from './remiseParLigne'
 import { jugerLUsageMixte, type PieceEtSaPart } from './partNonDeductibleVue'
 import { SAISIE_DE_SORTIE_VIDE, colonnesDeLaSortie, jugerLaSaisie } from './sortieDImmobilisationVue'
+// Aucune part professionnelle de bien dans la démonstration (la table de la préparée 65 n'est pas en base) : leur absence, dite.
+import { PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES } from './partProfessionnelleDesBiens'
 import { etatDeLaSortieEcrite } from './etatDeLaSortieEcrite'
 import { ROLES_DE_LA_SORTIE } from './rolesDeLaSortie'
 import { doublonsProbables } from './doublonsProbables'
@@ -321,7 +323,7 @@ describe('les trois fonctions du 07 au 10/12/2026 dans le dossier (6.8)', () => 
   it('la mise au rebut de la table reprise : l’écriture de sa sortie', () => {
     const S = SORTIE_DE_2026
     const bien = anneeDe2025().immobilisations.find((b) => R(b.id) === S.bien)!
-    const jugement = jugerLaSaisie(bien, { ...SAISIE_DE_SORTIE_VIDE, nature: S.nature, date: S.date, prix: '0' }, [2025])
+    const jugement = jugerLaSaisie(bien, { ...SAISIE_DE_SORTIE_VIDE, nature: S.nature, date: S.date, prix: '0' }, [2025], PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)
     if (!jugement.sortie) throw new Error('la sortie se refuse')
     const sortie = { id: S.id, dossier_id: 'd', immobilisation_id: bien.id, modifiee_le: '2026-12-10T00:00:00Z', ...colonnesDeLaSortie(jugement.sortie, null) }
     const plan = { ...PLAN, ...Object.fromEntries(ROLES_DE_LA_SORTIE.map((r) => [r.role, r.compteDefaut])) }

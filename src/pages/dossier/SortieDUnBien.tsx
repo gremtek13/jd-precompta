@@ -9,9 +9,12 @@ import type { SortieEnBase } from '../../lib/sortieDImmobilisationEnBase'
 import {
   colonnesDeLaSortie, confirmationDeLaSortie, confirmationDuRetrait, exerciceEtProposition, jugerLaSaisie, lignesDuCalcul,
   PHRASE_DE_L_ETALEMENT, PHRASE_DES_ECRITURES, PHRASE_DU_PRIX_ENCAISSE, phraseDeLaProposition, phraseDuReport,
-  refusDeLaSortieGardee, REGLES_D_UN_MONTANT_DE_SORTIE, SAISIE_DE_SORTIE_VIDE, saisieDeLaSortieEnBase, type ConditionsLues, type SaisieDeLaSortie,
+  refusDeLaSortieGardee, REGLES_D_UN_MONTANT_DE_SORTIE, SAISIE_DE_SORTIE_VIDE, saisieDeLaSortieEnBase, type ConditionsLues, type JugementDeLaSaisie,
+  type SaisieDeLaSortie,
 } from '../../lib/sortieDImmobilisationVue'
 import type { Immobilisation } from '../../lib/types'
+import type { PartsProfessionnellesDesBiens } from '../../lib/partProfessionnelleDesBiens'
+import { MOTIF_DES_PARTS_PROFESSIONNELLES } from '../../lib/partProfessionnelleDesBiensDesMoteurs'
 import { ECRITURES_DES_SORTIES_PREVUES } from '../../lib/rolesDeLaSortie'
 import {
   confirmationDeLaSortieEcrite, ecrituresAEnvoyer, libelleDuGesteDeLaSortie, phraseDeLaSortieEcrite, type EtatDeLaSortieEcrite,
@@ -31,6 +34,10 @@ import {
 // se disait dans la fiche avec « Relisez l'onglet », sans que rien relise ; et la fiche, clée par la version de la sortie, se
 // remonte à la relecture et aurait perdu son message. L'onglet le porte au-dessus d'elle (`direDansLOnglet`), et relit sous le verrou :
 // la fiche se remonte sur la version relue, le message encore dit. Les autres refus restent dans la fiche, qui ne se remonte pas.
+// LES PARTS PROFESSIONNELLES DES BIENS (conception 71, R6 ; MIXTE4) : l'onglet passe celles que la 2035 lit
+// (`partsProfessionnellesPourLesMoteurs`) — leur absence le drapeau `PART_PROFESSIONNELLE_DES_BIENS_PREVUE` baissé, la fiche d'hier
+// à l'octet ; levé, les lignes du dossier lues en entier. Nulles (une lecture partielle ou pas revenue), rien ne se calcule, et
+// l'onglet retient les gestes (`gestesRetenus`) : un calcul sans elles déduirait la part personnelle d'une année.
 
 interface Props {
   dossierId: string
@@ -54,24 +61,28 @@ interface Props {
   ecriture: EtatDeLaSortieEcrite | null
   /** Pourquoi les écritures des sorties n'ont pas été lues en entier, sinon nul. */
   ecritureIllisible: string | null
+  /** Les parts professionnelles des biens, comme la 2035 les reçoit ; nulles, non lues en entier : aucun calcul. */
+  partsDesBiens: PartsProfessionnellesDesBiens | null
 }
 
 const NATURES: readonly NatureDeLaSortie[] = ['cession', 'mise_au_rebut', 'retrait']
 const PHRASE_DE_LA_RELECTURE = 'L’onglet est relu : la fiche montre la sortie telle qu’elle est maintenant.'
 
-export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobilisations, conditions, anneesValidees, gestesRetenus, relire, direDansLOnglet, fermer, ecriture, ecritureIllisible }: Props) {
+export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobilisations, conditions, anneesValidees, gestesRetenus, relire, direDansLOnglet, fermer, ecriture, ecritureIllisible, partsDesBiens }: Props) {
   const [saisie, setSaisie] = useState<SaisieDeLaSortie>(sortie ? saisieDeLaSortieEnBase(sortie) : SAISIE_DE_SORTIE_VIDE)
   const [message, setMessage] = useState<string | null>(null)
   const sortieEnCours = useRef(false)
   const ecritureEnCours = useRef(false)
   const [enCours, setEnCours] = useState(false)
 
-  const jugement = jugerLaSaisie(bien, saisie, anneesValidees)
+  const jugement: JugementDeLaSaisie = partsDesBiens === null
+    ? { sortie: null, calcul: null, refus: MOTIF_DES_PARTS_PROFESSIONNELLES }
+    : jugerLaSaisie(bien, saisie, anneesValidees, partsDesBiens)
   // SORTIE2-Q1 (B) : l'exonération retenue part avec la sortie ; son refus se dit avant le clic, un choix autre que celui des autres
   // sorties de l'exercice aussi, sans refuser (`avisDuTaux`). La case suit la proposition tant que le cabinet ne l'a pas touchée
   // (SORTIE2Q1-Q2 (A) : cochée d'emblée au taux proposé, décochable).
-  const choix = jugement.sortie
-    ? exerciceEtProposition(immobilisations, sorties, bien.id, dossierId, jugement.sortie, saisie.exonerationRetenue, conditions) : null
+  const choix = jugement.sortie && partsDesBiens
+    ? exerciceEtProposition(immobilisations, sorties, bien.id, dossierId, jugement.sortie, saisie.exonerationRetenue, conditions, partsDesBiens) : null
   const exercice = choix?.exercice ?? null
   const gardee = sortie ? refusDeLaSortieGardee(sortie, anneesValidees) : { corriger: null, retirer: null }
   const changer = (champ: keyof SaisieDeLaSortie) => (valeur: string) => setSaisie({ ...saisie, [champ]: valeur })

@@ -61218,3 +61218,13 @@ trois jeux ne sont pas rejoués à ce rangement (aucune écriture en production 
 `receive-email` v38 (la photo HEIC, les lectures sous délai et borne, l'échec passager rendu 503) et `agent-comptable` v79 (la
 copie de `cotisationsAEcrire`, alignée sur la 59) redéployées au commit `3bb83223`. Les règles de fusion de CLAUDE.md reçoivent une ligne : GitHub refuse
 un « Rebase and merge » de plus de cent commits, la demande de fusion s'ouvre avant quatre-vingt-dix.
+
+### 20/12/2026 — MIXTE4 : L'ÉCRAN DE LA SORTIE LIT LES PARTS (DRAPEAU BAISSÉ)
+
+(Agent ; rien en production, rien déployé, la préparée 65 toujours à appliquer.) Le dernier appelant des parts professionnelles des biens branché :
+`jugerLaSaisie`, `exerciceAvecLaSaisie` et `exerciceEtProposition` (lib/sortieDImmobilisationVue.ts) prennent les parts en paramètre OBLIGATOIRE et jugent par
+`sortieDUnBienAvecSesParts` (deux parts d'une année refusées, comme la 2035) ; sans part, c'est `sortieDUnBien` au centime. L'onglet Immobilisations lit les parts
+par la lecture des moteurs (`lireLesPartsProfessionnelles`, dans le `Promise.all` des sorties) et les passe à `SortieDUnBien` par `partsProfessionnellesPourLesMoteurs`,
+comme Clôture : baissé, l'absence, sans un appel, la fiche d'hier ; levé et illisibles, aucun calcul, aucun geste, le motif dit. Le scanner des appelants n'a plus
+d'exception (plancher ramené à 7 appels : le jugement sans les parts n'est plus appelé). Les deux états joués par accesseur dans ImmobilisationsTabSortie.test.tsx ;
+la démonstration (script et son test) passe l'absence, dite. Reste avant le drapeau : la préparée 65, `types.ts`, l'export et le drapeau levé dans un même commit.
