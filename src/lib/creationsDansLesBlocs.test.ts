@@ -322,13 +322,15 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // MOUV-DATE-Q1, la préparée 61), relue par sa garde de fin.
     // Quarante et un le même jour : la garde de la suppression d'un mouvement lié (`mouvement_lie_ne_se_supprime_pas`,
     // MOUV-SUPPR-Q1, la préparée 62), relue par sa garde de fin.
+    // Quarante-deux le même jour : la garde de la pièce qu'une écriture libre figée cite
+    // (`piece_citee_par_une_ecriture_libre_figee`, P3-INTEG, option A1, la préparée 63), relue par sa garde de fin.
     // Cinquante-neuf restrictives le 14/12/2026 : celle du compteur des envois d'e-mails (`envois_du_jour`, MAIL-PLAFOND-Q1 (A), la
     // préparée 51), sous sa condition, sur la table qu'elle crée.
     // Soixante le même jour : celle du compteur des pages lues à la réception (`pages_du_jour`, EXTRACT-PAGES-Q1 (B), la préparée
     // 53), sous sa condition, sur la table qu'elle crée.
     const tout = releve([...SCHEMA, ...PREPAREES])
     expect(tout.cas).toEqual({ restrictive: 60, paire: 26, balayage: 1, porteDesPreparees: 10 })
-    expect(tout.verifications).toBe(41)
+    expect(tout.verifications).toBe(42)
     expect(tout.blocs).toBeGreaterThanOrEqual(220)
     // 37 blocs dans les préparées le 27/11/2026, trois préparées rangées dans l'export (255 à 257) : le plancher à 35 ; puis
     // 32, les cinq blocs de MCB5g (258 : sa garde, la paire de ses sœurs, sa garde de fin ; 259 : sa garde et sa garde de fin)

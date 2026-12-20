@@ -860,6 +860,11 @@ begin
       -- le 19/12/2026 : `lignes_bancaires_liees_ne_se_suppriment_pas`, de la forme `dossier` — un mouvement classé ou écrit ne
       -- part qu'avec son dossier, ce que sa garde admet, mouvementLieNeSeSupprimePas.sql, MS-C6 et MS-C7), comptée quand sa
       -- fonction existe.
+      -- Et la garde de la pièce qu'une écriture libre figée cite (fiche P3-INTEG, option A1, la préparée 63,
+      -- `piece_citee_par_une_ecriture_libre_figee`, le 19/12/2026 : `pieces_citees_par_une_ecriture_libre_figee`, de la forme
+      -- `dossier` — une pièce figée part avec son dossier, ce que sa garde admet : le dossier n'existe plus,
+      -- pieceCiteeParUneEcritureLibreFigee.sql, PF-11), comptée quand sa fonction existe — relevée le même jour sur une copie de la
+      -- réplique à 329 munie de la préparée, où ce contrôle était faux (108 gardes observées, 107 attendues).
       (select case when to_regclass('public.operations_inventaire') is null and to_regclass('public.inventaires_declares') is null and to_regclass('public.provisions') is null and to_regclass('public.stocks_de_cloture') is null and to_regclass('public.affectations_du_resultat') is null and to_regclass('public.exercices') is null and to_regclass('public.previsions_publiees') is null and to_regclass('public.ecritures_libres') is null and to_regclass('public.hausses_vues_avec_le_client') is null and to_regclass('public.auteurs_des_ouvertures') is null and to_regclass('public.paiements_assurance_maladie') is null and to_regclass('public.paiements_assurance_maladie_mouvements') is null and to_regclass('public.factures_assurance_maladie') is null and to_regclass('public.lectures_directes_d_extract_piece') is null and to_regclass('public.receptions_reservees') is null and to_regclass('public.sorties_d_immobilisations') is null and to_regclass('public.vehicules_au_reel') is null and to_regclass('public.exports_vers_un_logiciel') is null and to_regclass('public.deductions_du_medecin') is null and to_regprocedure('public.garder_bien_sorti_valide()') is null and to_regprocedure('public.garder_bien_sorti()') is null and to_regprocedure('public.garder_lignes_de_la_sortie()') is null and to_regprocedure('public.garder_suppression_d_un_mouvement_lie()') is null and to_regclass('public.consommations_de_l_assistant') is null then iv
          else (select count(*) || ' ' || string_agg(g, ',' order by g collate "C")
                  from unnest(string_to_array(substr(iv, strpos(iv, ' ') + 1), ',')
@@ -890,7 +895,8 @@ begin
            || case when to_regprocedure('public.garder_bien_sorti_valide()') is null then array[]::text[] else array['immobilisations.immobilisations_sortie_figee_par_la_validation:garder_bien_sorti_valide:dossier:O'] end
            || case when to_regprocedure('public.garder_bien_sorti()') is null then array[]::text[] else array['immobilisations.immobilisations_tient_sa_sortie:garder_bien_sorti:dossier:O'] end
            || case when to_regprocedure('public.garder_lignes_de_la_sortie()') is null then array[]::text[] else array['ecritures_brouillon.ecritures_brouillon_sortie_lignes_retrait:garder_lignes_de_la_sortie:dossier:O'] end
-           || case when to_regprocedure('public.garder_suppression_d_un_mouvement_lie()') is null then array[]::text[] else array['lignes_bancaires.lignes_bancaires_liees_ne_se_suppriment_pas:garder_suppression_d_un_mouvement_lie:dossier:O'] end) as u(g)) end
+           || case when to_regprocedure('public.garder_suppression_d_un_mouvement_lie()') is null then array[]::text[] else array['lignes_bancaires.lignes_bancaires_liees_ne_se_suppriment_pas:garder_suppression_d_un_mouvement_lie:dossier:O'] end
+           || case when to_regprocedure('public.garder_piece_citee_par_une_ecriture_libre_figee()') is null then array[]::text[] else array['pieces.pieces_citees_par_une_ecriture_libre_figee:garder_piece_citee_par_une_ecriture_libre_figee:dossier:O'] end) as u(g)) end
        from (values ((select case when to_regprocedure('public.garder_categorie_du_dossier()') is null then pa
          else (split_part(pa, ' ', 1)::int + 1)::text || substr(replace(pa,
            ',adresses_reception.adresses_reception_gardes:garder_adresse_reception:dossier:O,',
