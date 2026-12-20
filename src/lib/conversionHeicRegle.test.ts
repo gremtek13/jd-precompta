@@ -14,8 +14,8 @@ const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0, 0, 0, 0, 0])
 
 describe('le drapeau', () => {
-  it('est baissé : la photo HEIC se refuse comme hier, tant que le cabinet ne l’a pas levé', () => {
-    expect(CONVERSION_HEIC_PREVUE).toBe(false)
+  it('est levé (HEIC-Q2, 19/12/2026) : la photo HEIC se convertit ; l’état d’avant reste éprouvé par les tests qui le forcent', () => {
+    expect(CONVERSION_HEIC_PREVUE).toBe(true)
   })
 })
 

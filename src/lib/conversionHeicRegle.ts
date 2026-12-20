@@ -9,13 +9,17 @@
 // Ce module est PUR : la décision (quelle photo se convertit), les dimensions et la qualité de l'encodage, le nom converti et
 // les mots qui le disent. Il n'importe ni le client Supabase ni rien qui touche au canevas.
 //
-// DRAPEAU BAISSÉ, RIEN NE CHANGE À L'OCTET : aucun octet n'est lu de plus, la photo HEIC se refuse avec son remède, comme hier.
+// DRAPEAU LEVÉ LE 20/12/2026 (HEIC-Q2 du 19/12/2026, « L'ouvrir tout de suite ») : une photo HEIC se convertit en JPEG avant
+// le dépôt, le JPEG seul gardé (HEIC-Q1) ; un échec de la conversion rend le refus d'hier. Baissé, rien ne changerait à l'octet :
+// aucun octet n'est lu de plus, la photo HEIC se refuse avec son remède. Cet état d'avant reste éprouvé par les tests qui
+// forcent le drapeau (un accesseur `get CONVERSION_HEIC_PREVUE()` sous `vi.mock`), tant que son code existe. `receive-email`
+// n'est pas concernée : une photo HEIC reçue par e-mail reste écartée avec son explication.
 
 import { photoHeicRefusee } from './bornesStockage'
 import { accorderLeGroupe } from './pluriel'
 
-/** La conversion d'une photo HEIC en JPEG avant le dépôt est-elle offerte ? Baissé : le refus d'hier, à l'octet. */
-export const CONVERSION_HEIC_PREVUE: boolean = false
+/** La conversion d'une photo HEIC en JPEG avant le dépôt est-elle offerte ? Levé (HEIC-Q2) ; baissé : le refus d'hier, à l'octet. */
+export const CONVERSION_HEIC_PREVUE: boolean = true
 
 /**
  * La photo à convertir : celle que le dépôt refuse aujourd'hui comme une photo HEIC — son extension (`.heic`, `.heif`, `.hif`)
