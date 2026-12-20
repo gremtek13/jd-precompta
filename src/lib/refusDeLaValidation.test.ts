@@ -260,6 +260,7 @@ const ECRAN_SEUL: Readonly<Record<string, string>> = {
   'frais-vehicule-en-double': 'La base ne recalcule pas la 2035.',
   'vehicules-au-reel-a-reprendre': 'La base ne recalcule pas la 2035 (le plafond de l’art. 39, 4 d’un véhicule aux frais réels).',
   'sorties-a-reprendre': 'La base ne recalcule pas la 2035 (la plus ou moins-value d’un bien sorti, l’exonération de l’art. 151 septies).',
+  'parts-des-biens-a-reprendre': 'La base ne recalcule pas la 2035 (la part personnelle de la dotation d’un bien mixte, conception 71).',
   'ecritures-a-generer': 'La base ne recompose pas les écritures des pièces.',
   'desynchronisees': 'La base ne recompose pas les écritures des pièces.',
   'ecritures-sans-objet': 'La base ne recompose pas les écritures des pièces.',
