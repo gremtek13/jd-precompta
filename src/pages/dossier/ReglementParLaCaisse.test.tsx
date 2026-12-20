@@ -155,6 +155,24 @@ describe('Payée en espèces — ce qui ne s’offre pas', () => {
   })
 })
 
+// FICHE-CAISSE-Q1 (A), 20/12/2026 : sur une pièce que le relevé règle en entier, le geste ne s'offre plus, la raison se dit.
+describe('Régler par la caisse — la pièce que le relevé règle déjà', () => {
+  it('réglée par le relevé : ni champ ni bouton, la raison à leur place ; payée en partie, le geste reste', () => {
+    const paiements = new Map([['p1', [{ id: 'l1', date: '2026-03-05', montant: -120, origine: 'rapprochement' as const }]]]) as PaiementsDesPieces
+    const { unmount } = monter(piece(), { paiements })
+    expect(screen.queryByRole('button', { name: 'Régler par la caisse' })).toBeNull()
+    expect(screen.queryByLabelText(/Jour du paiement/)).toBeNull()
+    expect(sansInsecable(screen.getByText(/Le relevé règle déjà toute cette pièce/).textContent ?? ''))
+      .toBe('Le relevé règle déjà toute cette pièce (120,00 €) : elle ne se règle pas aussi par la caisse. Pour la payer en espèces, '
+        + 'annulez d’abord son rapprochement dans Banque.')
+    unmount()
+    const enPartie = new Map([['p1', [{ id: 'l1', date: '2026-03-05', montant: -20, origine: 'rapprochement' as const }]]]) as PaiementsDesPieces
+    monter(piece(), { paiements: enPartie })
+    expect(bouton()).toBeTruthy()
+    expect(screen.queryByText(/Le relevé règle déjà toute cette pièce/)).toBeNull()
+  })
+})
+
 describe('Régler par la caisse', () => {
   // Sur des paiements lus en partie, le reste est inconnu ; depuis la relecture du 01/11/2026, la base juge aussi le reste au
   // centime sur les paiements du relevé : la fiche ne règle rien qu'elle ne puisse juger, et le dit — aucun champ, aucun geste.

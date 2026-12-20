@@ -192,6 +192,23 @@ export function verdictDuReglement(
 }
 
 /**
+ * La pièce que le RELEVÉ règle déjà en entier (FICHE-CAISSE-Q1 (A), 20/12/2026) : « Régler par la caisse » ne s'offre plus, et la
+ * fiche dit pourquoi — la base refuserait un paiement qui dépasse la pièce, et un paiement en double se glissait là. Réglée : le
+ * reste après les paiements du relevé dans l'écart d'alignement de la pièce (la banque fait foi sous min(2 %, 5 €),
+ * lib/alignementBanque.ts), comme le trop-payé que l'avertissement dit. Payée en partie, sans montant lu ou en devise : null, le
+ * bouton reste (un acompte en banque et un solde en espèces se font).
+ */
+export function regleeParLeReleve(piece: Pick<PieceDuPaiement, 'montant_ttc' | 'devise' | 'paiementsDuReleve'>): string | null {
+  if (piece.montant_ttc == null || (piece.devise != null && piece.devise !== DEVISE_PIVOT)) return null
+  if (piece.paiementsDuReleve.length === 0) return null
+  const releve = paiementNet(piece.paiementsDuReleve).centimes
+  const pieceCentimes = Math.abs(Math.round(piece.montant_ttc * 100))
+  if (pieceCentimes === 0 || pieceCentimes - releve > Math.round(seuilAlignement(piece.montant_ttc) * 100)) return null
+  return `Le relevé règle déjà toute cette pièce (${euros(releve)}) : elle ne se règle pas aussi par la caisse. Pour la payer en `
+    + 'espèces, annulez d’abord son rapprochement dans Banque.'
+}
+
+/**
  * L'AVERTISSEMENT AVANT LE CLIC (relecture du 01/11/2026) : payer en espèces une pièce que la BANQUE paie déjà, en tout ou en
  * partie — un paiement en double se glisse là —, ou au-delà de ce qui reste. Dit sur le reste de TOUS ses paiements (`paiementNet`,
  * le relevé et la caisse mêlés, comme `partsDesPaiements` les compte) : ce que le relevé et la caisse ont déjà payé, ce qu'il

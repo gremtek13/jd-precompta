@@ -3,7 +3,7 @@ import { jugerLeReglementSelon, MOTS_DU_PAIEMENT } from './paiementParLaCaisse'
 import {
   avertissementDuReglement, confirmationDuReglement, confirmationDuRetraitDuPaiement, especesEntrent, etatDeLaCaisseDeLaFiche,
   montantPropose, paiementNomme, paiementsDeLaLecture, paiementsDeLaPiece, pieceDuPaiement, piecesPayeesEnEspeces,
-  refusDeLaDesignationParLaCaisse, refusDeSuppressionParLaCaisse, refusDuRetraitDuPaiement, refusDuTypeDeLaPiece, resteARegler,
+  refusDeLaDesignationParLaCaisse, refusDeSuppressionParLaCaisse, regleeParLeReleve, refusDuRetraitDuPaiement, refusDuTypeDeLaPiece, resteARegler,
   saisieDuReglement, SUPPRESSION_CITEE_PAR_LA_CAISSE, SUPPRESSION_PAYEE_PAR_LA_CAISSE, suppressionRetenueParLaCaisse,
   verdictDuReglement, type LectureDeLaCaisseDeLaPiece,
 } from './paiementParLaCaisseEcran'
@@ -295,5 +295,29 @@ describe('la pièce qu’un paiement cite', () => {
     expect(suppressionRetenueParLaCaisse('p1', ops)).toMatch(/^Cette pièce est payée par la caisse : retire d’abord son paiement\. Elle ne se supprime pas pour autant/)
     expect(suppressionRetenueParLaCaisse('p1', [{ ...PAYE, retire_le: '2026-03-06T00:00:00Z' }])).toMatch(/^Un paiement de la caisse, retiré, cite cette pièce/)
     expect(suppressionRetenueParLaCaisse('p9', ops)).toBeNull()
+  })
+})
+
+// FICHE-CAISSE-Q1 (A), 20/12/2026 : « Régler par la caisse » ne s'offre plus sur une pièce que le relevé règle en entier, et la
+// fiche dit pourquoi ; payée en partie, le geste reste (un acompte en banque, un solde en espèces).
+describe('la pièce que le relevé règle déjà en entier', () => {
+  const piece = (paiementsDuReleve: { montant: number }[], o: Partial<{ montant_ttc: number | null; devise: string }> = {}) =>
+    ({ montant_ttc: 120 as number | null, devise: 'EUR', paiementsDuReleve, ...o })
+  const dit = (t: string | null) => (t === null ? null : t.split(String.fromCharCode(0xa0)).join(' ').split(String.fromCharCode(0x202f)).join(' '))
+  it('réglée par le relevé, au centime ou dans l’écart d’alignement : dit, avec ce que le relevé a payé', () => {
+    expect(dit(regleeParLeReleve(piece([{ montant: -120 }]))))
+      .toBe('Le relevé règle déjà toute cette pièce (120,00 €) : elle ne se règle pas aussi par la caisse. Pour la payer en espèces, '
+        + 'annulez d’abord son rapprochement dans Banque.')
+    expect(regleeParLeReleve(piece([{ montant: -100 }, { montant: -20 }]))).not.toBeNull()
+    // L'écart d'alignement de 120 € : 2,40 €. 117,60 € réglés, la pièce l'est ; 117,59 €, non.
+    expect(regleeParLeReleve(piece([{ montant: -117.6 }]))).not.toBeNull()
+    expect(regleeParLeReleve(piece([{ montant: -117.59 }]))).toBeNull()
+  })
+  it('payée en partie, sans paiement du relevé, sans montant ou en devise : le geste reste', () => {
+    expect(regleeParLeReleve(piece([{ montant: -20 }]))).toBeNull()
+    expect(regleeParLeReleve(piece([]))).toBeNull()
+    expect(regleeParLeReleve(piece([{ montant: -120 }], { montant_ttc: null }))).toBeNull()
+    expect(regleeParLeReleve(piece([{ montant: -120 }], { devise: 'USD' }))).toBeNull()
+    expect(regleeParLeReleve(piece([{ montant: -120 }], { montant_ttc: 0 }))).toBeNull()
   })
 })
