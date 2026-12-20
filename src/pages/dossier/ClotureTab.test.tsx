@@ -612,6 +612,8 @@ describe('ClotureTab — une échéance de cotisation compte à son prélèvemen
     monter(2025)
     const carte = within((await screen.findByText('Cotisations comptées à leur échéance (1)')).closest('.card')!)
     carte.getByText('05/12/2025 (prévisionnelle)')
+    // Replié en fiches sur téléphone : chaque cellule dit sa colonne.
+    expect([...carte.getByText('05/12/2025 (prévisionnelle)').closest('tr')!.querySelectorAll('td')].map((c) => c.getAttribute('data-libelle'))).toEqual(['Exercice', 'Échéance', 'Montant compté'])
     expect(carte.queryByText(/05\/06\/2024/)).toBeNull()
   })
 

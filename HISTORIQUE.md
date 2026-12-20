@@ -61103,3 +61103,39 @@ partagées ; réparées par une installation en place avec les manifestes de la 
 BanqueTab.test.tsx joue le drapeau levé par défaut, le cas d'hier le baisse ; `repetitionDUneAnnee2.test.ts` rejoue encore le dédoublonnage d'hier, la phrase d'hier avec lui.
 Banc : les visites `jumeaux/*` jouées nues ; `ofx/solde-saisi` ne se jouait plus parce que la VISITE était périmée — elle attendait « le solde comptable du 30/11/2026 indique », écrit avant l'arrêt du contrôle à la veille (`clotureDuControle`), l'écran disant juste « le solde du soir du 29/11/2026 (…) indique » ; corrigée.
 `jumeaux/*`, `import/releve-csv` et `ofx/*` à 1440 et 390 px : 0 débordement (les `ofx/*` aussi sans `BANC_DRAPEAUX`, `ofx/solde-saisi` alors non jouée).
+
+### 20/12/2026 — LES PRÉPARÉES 63 ET 64 ET LES DERNIERS COMMITS DE LA BRANCHE
+
+(Agents ; rien en production, rien déployé. Ce que l'« ONZIÈME VAGUE » et « 20/12/2026 — JUMEAUX-Q1 (A) » disent n'est pas redit.)
+
+**La préparée 63** `piece_citee_par_une_ecriture_libre_figee` (P3-INTEG, option A1, recommandée, pas tranchée ; fiche PIECECITEE-migration) :
+une pièce que cite une écriture libre figée ne se supprime plus et garde chemin, empreinte, version lisible, nom, date de dépôt, déposant
+et dossier, pour tout auteur, en 23514 sous les mots de l'écran (`lib/pieceCiteeParUneEcritureLibre.ts`) ; ses montants, sa date, son tiers,
+sa catégorie et son statut restent libres. Une fonction neuve à côté de la 260, sous le verrou partagé de la validation, déclencheur
+BEFORE DELETE OR UPDATE ; la cascade du dossier passe. Essai de réplique `pieceCiteeParUneEcritureLibreFigee.sql` : 18 vérifications,
+14 mutations qui mordent. L'état d'avant, vérifié le 19/12/2026 sur une copie égale à la production (329 migrations) : le cabinet changeait le fichier, puis
+retirait l'original, sans que l'empreinte de l'exercice le voie.
+
+**La préparée 64** `date_de_depot_tenue_par_la_base` (P4-DATE, option A, pas tranchée ; fiche DATEDEPOT-migration) : `tenir_la_date_de_creation()`,
+trois déclencheurs `_date_de_depot_tenue_par_la_base` ; à l'insertion sous la RLS, hors du super-administrateur (la restauration), l'instant de la
+transaction ; à la mise à jour, la date d'hier. Essai de réplique : 29 étapes, 9 mutations sur 9 qui mordent ; banc seule et en chaîne devant C7 justes.
+Aucun calcul fiscal ne lit cette date, sauf en repli pour une pièce sans date, qu'un préalable de la validation retient. Les 62, 63 et 64 sont au tableau avant C7.
+
+**La photo HEIC** : `CONVERSION_HEIC_PREVUE` levé sur HEIC-Q2 (19/12/2026) : une photo HEIC se convertit en JPEG dans le navigateur avant le dépôt,
+dans les quatre chemins, le JPEG seul gardé, libheif en fichier servi chargé à la première photo non décodable ; un échec rend le refus d'hier ;
+`receive-email` n'est pas touchée. HEIC-Q4 : la page « Licences des composants » (`/licences-des-composants`, lue de `public/licences/COMPOSANTS.txt`,
+aucun appel réseau) dans le menu du compte des deux espaces ; LICENCE-Q1 (A) : `docs/licences-des-composants.md`, les huit fichiers que le cabinet garde
+et sept points laissés à un juriste.
+
+**Le relevé.** Le bouton d'import compte ce qui entrera (`partDuPartage`), comme la phrase, au lieu des opérations du fichier ; « Aucune ligne à importer »
+grisé quand rien n'entre. Le préalable de banque nomme « Ne pas comptabiliser » (`lib/motsDuGesteIgnorer.ts`) et dit l'autre cause de l'écart.
+
+**Le client et le cabinet.** L'accueil du praticien ne tire plus la logique métier (245 Ko gzip au lieu de 470) : sept feuilles sans import de plus, les
+ventes de l'accueil en morceau paresseux ; `accueilSansModuleLourd.test.ts`, suivi des imports dans `src/test/importsStatiques.ts`. Rejoués en janvier 2027 :
+la carte « état du dossier » dit « Aucun mois de 2027 n'est encore fini » (JANV-Q4), le jour s'écrit « 1er » (`jourEnLettresAParis`), la variation de
+trésorerie nomme son mois (`variationDuDernierMois`). Deux tableaux de plus repliés en fiches à 390 px (Clôture, Véhicules).
+
+**L'assistant.** Sa copie de `cotisationsAEcrire` jugeait encore à deux centimes, toute ligne sans pièce comptée ; alignée sur la n° 59 (au centime, lignes propres
+au mouvement ; jumelle `COTISATIONS_A_LA_VALIDATION_PREVUES` levée), `agentComptableCotisation.test.ts` en batterie tirée. À redéployer après la fusion, avec `receive-email`.
+
+**Documentation.** `docs/valeurs-a-guetter.md` : le taux de la BCE relevé le 20/12/2026, à saisir le 1er janvier.

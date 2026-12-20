@@ -787,6 +787,8 @@ describe('le forfait kilométrique de chaque ligne du cadre 7', () => {
     monter(2024)
     const table = await screen.findByRole('table', { name: 'Forfaits à écrire' })
     expect(table.textContent).toContain('Le barème kilométrique 2024 n’est pas renseigné dans l’application.')
+    // Replié en fiches sur téléphone : chaque cellule dit sa colonne.
+    expect([...table.querySelectorAll('tbody td')].map((c) => c.getAttribute('data-libelle'))).toEqual(['Véhicule', 'Exercice', 'Forfait', 'État'])
     // Et sur la ligne du cadre 7 elle-même, là où l'on saisit ce qui le débloquerait.
     expect(colonneForfait('Peugeot 308')).toBe('À écrireLe barème kilométrique 2024 n’est pas renseigné dans l’application.')
     expect(screen.queryByRole('button', { name: /Écrire/ })).toBeNull()

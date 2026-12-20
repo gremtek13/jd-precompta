@@ -928,15 +928,15 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
           </p>
           <details>
             <summary>Voir les échéances</summary>
-            <div className="table-scroll">
-              <table>
+            <div className="table-scroll tableau-adaptable">
+              <table className="table-empilable-etroite table-empilable-sans-jeu">
                 <thead><tr><th>Exercice</th><th>Échéance</th><th style={{ textAlign: 'right' }}>Montant compté</th></tr></thead>
                 <tbody>
                   {echeancesSansPaiement.map((c) => (
                     <tr key={c.cotisation.id}>
-                      <td>{anneeDe(c.date)}</td>
-                      <td>{formatDate(c.date)}{c.cotisation.previsionnel ? ' (prévisionnelle)' : ''}</td>
-                      <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{formatMoney(c.montant)}</td>
+                      <td data-libelle="Exercice">{anneeDe(c.date)}</td>
+                      <td data-libelle="Échéance">{formatDate(c.date)}{c.cotisation.previsionnel ? ' (prévisionnelle)' : ''}</td>
+                      <td data-libelle="Montant compté" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{formatMoney(c.montant)}</td>
                     </tr>
                   ))}
                 </tbody>
