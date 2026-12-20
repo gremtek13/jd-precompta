@@ -3,7 +3,7 @@ import { controleDeLOfx, ouvertureDeLOfx, type OfxAControler } from './controleD
 import type { ConventionDuSolde } from './couvertureRelue'
 import { partagerParMultiplicite, recouvrements } from './importReleve'
 import { relevesQuiNeTiennentPlus } from './relevesQuiNeTiennentPlus'
-import { mouvementsEnTrop, type AutreReleveDuRemede, type CitationsDesMouvements, type MouvementDuRemede } from './remedeDuReleve'
+import { confirmationDuRetrait, mouvementsEnTrop, type AutreReleveDuRemede, type CitationsDesMouvements, type MouvementDuRemede } from './remedeDuReleve'
 import { controlerSolde } from './soldeReleve'
 
 // LA RÉPÉTITION DU 19/12/2026, REJOUÉE EN MODULE (relecture adverse de REL-BQ1-Q10 et d'OFX-COUV-Q1, drapeaux levés : ces fonctions
@@ -18,7 +18,7 @@ type Controle = AutreReleveDuRemede & { solde_initial: number; solde_final: numb
 interface Operation { date: string; libelle: string; montant: number }
 
 const AUCUNE: CitationsDesMouvements = {
-  encaissements: new Set(), ecritures: new Set(), precisions: new Set(), justificatifs: new Set(), assuranceMaladie: new Set(),
+  encaissements: new Set(), ecritures: new Set(), precisions: new Set(), justificatifs: new Set(), assuranceMaladie: new Set(), ventilations: new Set(), reglementsGroupes: new Set(),
 }
 const jour = (mois: number, j: number) => `2026-${String(mois).padStart(2, '0')}-${String(j).padStart(2, '0')}`
 const centimes = (n: number) => Math.round(n * 100)
@@ -202,14 +202,30 @@ describe('la répétition du 19/12/2026 : avril en CSV puis en OFX, réparé par
     })
   }
 
-  it('(c) l’OFX sans contrôle importé le premier : seuls les doubles aux libellés compatibles s’offrent, rien de perdu', () => {
+  it('(c) l’OFX sans contrôle importé le premier : seuls les doubles aux libellés compatibles ont une preuve, et REMEDE-Q2 les retient, rien de perdu', () => {
     const d = inversee('sans_controle')
     const [csv] = d.remedes()
     // Les deux remboursements « CB VIR CPAM » retrouvent « VIR CPAM » ; « CB OP 3 » et « OP 3 » ne se rapprochent pas (`compatibilite`).
-    expect(csv.mouvements.filter((m) => m.refus === null).map((m) => m.ligne.libelle)).toEqual(['CB VIR CPAM', 'CB VIR CPAM'])
+    const cpam = csv.mouvements.filter((m) => m.jumeau !== null && m.libelleCompatible)
+    expect(cpam.map((m) => m.ligne.libelle)).toEqual(['CB VIR CPAM', 'CB VIR CPAM'])
     expect(csv.mouvements.filter((m) => m.jumeau !== null && !m.libelleCompatible)).toHaveLength(12)
-    expect(reparer(d, 'alterner')).toBe(2)
+    // REMEDE-Q2 (A), tranchée le 20/12/2026 : deux crédits en double, quand les douze autres doublons (sans preuve) creusent l'écart
+    // vers le bas — les retirer seuls l'éloigneraient de zéro, et ils ne s'offrent pas. Le relevé ne se répare pas d'ici.
+    expect(csv.releve.ecartCentimes).toBeLessThan(0)
+    expect(cpam.every((m) => m.refus?.startsWith('Le retirer ne rapprocherait pas de zéro l’écart du relevé'))).toBe(true)
+    expect(reparer(d, 'alterner')).toBe(0)
     expect(rienDePerdu(d)).toBe(true)
     expect(d.cartes().map((r) => r.controle.source_fichier)).toEqual(['avril.csv'])
+  })
+
+  it('REMEDE-Q2 (A) : les quatorze doublons des deux sens s’offrent ensemble — seuls, les crédits éloigneraient l’écart que leur ensemble ramène à zéro', () => {
+    const { d } = repetition()
+    const [csv] = d.remedes()
+    const offerts = csv.mouvements.filter((m) => m.refus === null)
+    expect(offerts).toHaveLength(14)
+    // Des doublons des deux sens : certains, seuls, éloigneraient l'écart, et la confirmation le dit.
+    const seulsIlsEloignent = offerts.filter((m) => m.avecLesAutresDesignes)
+    expect(seulsIlsEloignent.length).toBeGreaterThan(0)
+    expect(confirmationDuRetrait(seulsIlsEloignent[0], csv.releve)).toMatch(/Seul, le retirer éloigne de zéro l’écart du relevé « avril\.csv » .*avec les autres mouvements désignés de ce relevé, leur retrait l’annule exactement : retirez-les tous\./)
   })
 })

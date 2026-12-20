@@ -56,10 +56,11 @@ describe('VALID-RELEVE-Q1 : la répétition a2 (avril réimporté en OFX) sans b
     expect(p).toMatchObject({ bloquant: true, cible: 'banque' })
     expect(p!.nb).toBeGreaterThanOrEqual(1)
     expect(p!.detail).toMatch(/Le relevé du 01\/04\/2025 au 30\/04\/2025 \(« [^»]+ »\) ne tient plus depuis son import : les mouvements de sa période font /)
-    // Le remède dit d'aujourd'hui : un doublon ne se retire d'aucun écran, et l'ignorer ne fait pas tenir le relevé.
-    expect(p!.detail).toContain('ne se retire aujourd’hui d’aucun écran.')
+    // Le remède de REL-BQ1-Q10 (A), levé le 20/12/2026 : le geste de la carte, et l'ignorer ne fait pas tenir le relevé (l'état
+    // d'avant, aucun écran qui retire, se joue plus bas par l'accesseur).
+    expect(p!.detail).toContain('« Retirer ce mouvement » retire celui qu’une preuve désigne et dont le retrait rapproche l’écart de zéro.')
     expect(p!.detail).toContain('Ignorer un doublon le sort du compte de banque, pas du relevé')
-    expect(p!.detail).not.toContain('Retirer ce mouvement')
+    expect(p!.detail).not.toContain('ne se retire aujourd’hui d’aucun écran.')
     // Le 512 retenu aussi (VALID-BANQUE-Q1) : les deux préalables coexistent, chacun sa cause.
     expect(prealable('a2-true', 'banque-au-releve-retenue')).toMatchObject({ bloquant: true })
     expect(compositions.get('a2-true')!.validation.validable).toBe(false)
@@ -79,7 +80,7 @@ describe('VALID-RELEVE-Q1 : la répétition a2 (avril réimporté en OFX) sans b
   it('levé, le remède de REL-BQ1-Q10 levé aussi : la phrase renvoie au geste de la carte', () => {
     const releves = relevesQuiNeTiennentPlus([{ nom: null, controles: [k('avril', '2025-04-01', '2025-04-30', 0, 10)], lignes: [m('2025-04-02', 10), m('2025-04-02', 10)] }])!
     drapeau.remede = true
-    expect(detailDuPrealable(releves)).toContain('« Retirer ce mouvement » retire celui qu’une preuve désigne.')
+    expect(detailDuPrealable(releves)).toContain('« Retirer ce mouvement » retire celui qu’une preuve désigne et dont le retrait rapproche l’écart de zéro.')
     drapeau.remede = false
     expect(detailDuPrealable(releves)).not.toContain('Retirer ce mouvement')
     expect(ceQueRetientLeReleve(true)).toBe('Tant qu’il ne tient pas de nouveau, il retient la validation de l’exercice qu’il couvre.')

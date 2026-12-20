@@ -2,15 +2,17 @@ import { lireTout } from './lectureComplete'
 import type { CitationsDesMouvements, MouvementDuRemede } from './remedeDuReleve'
 import { supabase } from './supabase'
 
-// LA LECTURE ET LE GESTE DU REMÈDE D'UN RELEVÉ QUI NE TIENT PLUS (REL-BQ1-Q10 (A), pas encore tranchée ; lib/remedeDuReleve.ts),
-// sous `REMEDE_DU_RELEVE_PREVU`, que seul l'écran lit : baissé, rien ici n'est appelé.
+// LA LECTURE ET LE GESTE DU REMÈDE D'UN RELEVÉ QUI NE TIENT PLUS (REL-BQ1-Q10 (A), tranchée le 20/12/2026 ; lib/remedeDuReleve.ts),
+// sous `REMEDE_DU_RELEVE_PREVU`, levé, que seul l'écran lit : baissé, rien ici n'est appelé.
 
 // Ce qui cite un mouvement ailleurs que sur sa ligne (relevé du catalogue le 18/12/2026, sur une réplique : les sept clés
 // étrangères vers `lignes_bancaires`) : l'encaissement d'une facture (sans action : la base refuse le retrait), les écritures du
 // brouillon (`SET NULL` : elles perdraient leur lien), le fil des précisions, la pièce proposée par le client et l'association à
 // un paiement de l'assurance maladie (`CASCADE` : retirées avec lui). Les deux dernières clés, les parts d'une ventilation et d'un
-// règlement groupé, ne vivent que sur un mouvement rapproché, que le remède refuse sur sa ligne même. Chaque table est nommée en
-// toutes lettres dans sa lecture, pour que les gardes de lecture du dépôt la voient.
+// règlement groupé, ne vivent que sur un mouvement rapproché, que le remède refuse sur sa ligne même — et se lisent aussi, depuis
+// le 20/12/2026 : la garde de la préparée 62 (`mouvement_lie_ne_se_supprime_pas`) juge ces deux tables, pas le drapeau de la
+// ligne, et l'écran n'est jamais moins strict qu'elle (`remedeDuReleveDevantLa62.test.ts` le confronte à son texte). Chaque table
+// est nommée en toutes lettres dans sa lecture, pour que les gardes de lecture du dépôt la voient.
 type Citation = { ligne_bancaire_id: string | null }
 
 const citesPar = (lignes: readonly Citation[]): Set<string> =>
@@ -22,11 +24,14 @@ const citesPar = (lignes: readonly Citation[]): Set<string> =>
  */
 export async function lireLesCitations(dossierId: string, ids: readonly string[]): Promise<CitationsDesMouvements | null> {
   if (ids.length === 0) {
-    return { encaissements: new Set(), ecritures: new Set(), precisions: new Set(), justificatifs: new Set(), assuranceMaladie: new Set() }
+    return {
+      encaissements: new Set(), ecritures: new Set(), precisions: new Set(), justificatifs: new Set(), assuranceMaladie: new Set(),
+      ventilations: new Set(), reglementsGroupes: new Set(),
+    }
   }
   const liste = [...ids]
   try {
-    const [encaissements, ecritures, precisions, justificatifs, assuranceMaladie] = await Promise.all([
+    const [encaissements, ecritures, precisions, justificatifs, assuranceMaladie, ventilations, reglementsGroupes] = await Promise.all([
       lireTout<Citation>((debut, fin) => supabase.from('encaissements_factures').select('ligne_bancaire_id', { count: 'exact' })
         .eq('dossier_id', dossierId).in('ligne_bancaire_id', liste).order('id').range(debut, fin)),
       lireTout<Citation>((debut, fin) => supabase.from('ecritures_brouillon').select('ligne_bancaire_id', { count: 'exact' })
@@ -38,14 +43,20 @@ export async function lireLesCitations(dossierId: string, ids: readonly string[]
       lireTout<Citation>((debut, fin) => supabase.from('paiements_assurance_maladie_mouvements')
         .select('ligne_bancaire_id', { count: 'exact' })
         .eq('dossier_id', dossierId).in('ligne_bancaire_id', liste).order('id').range(debut, fin)),
+      lireTout<Citation>((debut, fin) => supabase.from('ventilations_bancaires').select('ligne_bancaire_id', { count: 'exact' })
+        .eq('dossier_id', dossierId).in('ligne_bancaire_id', liste).order('id').range(debut, fin)),
+      lireTout<Citation>((debut, fin) => supabase.from('reglements_groupes').select('ligne_bancaire_id', { count: 'exact' })
+        .eq('dossier_id', dossierId).in('ligne_bancaire_id', liste).order('id').range(debut, fin)),
     ])
-    if ([encaissements, ecritures, precisions, justificatifs, assuranceMaladie].some((l) => !l.complete)) return null
+    if ([encaissements, ecritures, precisions, justificatifs, assuranceMaladie, ventilations, reglementsGroupes].some((l) => !l.complete)) return null
     return {
       encaissements: citesPar(encaissements.lignes),
       ecritures: citesPar(ecritures.lignes),
       precisions: citesPar(precisions.lignes),
       justificatifs: citesPar(justificatifs.lignes),
       assuranceMaladie: citesPar(assuranceMaladie.lignes),
+      ventilations: citesPar(ventilations.lignes),
+      reglementsGroupes: citesPar(reglementsGroupes.lignes),
     }
   } catch {
     return null

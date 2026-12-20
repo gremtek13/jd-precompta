@@ -144,7 +144,7 @@ export function remedeDeLaRetenue(
   const nommes = detailDesRelevesQuiNeTiennentPlus(deLExercice)
   return 'Chercher d’abord un mois entré deux fois : un relevé réimporté sous un autre format (un OFX après un CSV, des libellés '
     + 'tronqués) ajoute ses mouvements une seconde fois, sans que l’import les reconnaisse — '
-    // Le geste de retrait n'existe qu'avec le remède de REL-BQ1-Q10 (`REMEDE_DU_RELEVE_PREVU`, baissé) : baissé, la phrase ne nomme
+    // Le geste de retrait n'existe qu'avec le remède de REL-BQ1-Q10 (`REMEDE_DU_RELEVE_PREVU`, levé le 20/12/2026) : baissé, la phrase ne nomme
     // que le geste de l'onglet Banque, qui sort le doublon du compte de banque ; levé, elle nomme aussi le bouton de la carte du relevé.
     // Un vrai mouvement passé par ce même geste n'écrit rien non plus : le 512 s'écarte alors du relevé (il n'est pas non plus compté
     // parmi les mouvements à traiter de `retenueDeLaBanque`).

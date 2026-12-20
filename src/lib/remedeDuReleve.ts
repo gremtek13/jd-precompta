@@ -4,9 +4,9 @@ import { apparierLesPlusProches } from './libellesDesJumeaux'
 import type { ReleveQuiNeTientPlus } from './relevesQuiNeTiennentPlus'
 import type { ControleReleveBancaire, LigneBancaire } from './types'
 
-// RÉPARER UN RELEVÉ QUI NE TIENT PLUS (REL-BQ1-Q10, recommandation (A), posée au cabinet le 18/12/2026, PAS ENCORE TRANCHÉE ;
-// préparé derrière `REMEDE_DU_RELEVE_PREVU`, BAISSÉ — baissé, la carte « Un relevé ne tient plus depuis son import » est celle
-// d'hier, sans aucun geste).
+// RÉPARER UN RELEVÉ QUI NE TIENT PLUS (REL-BQ1-Q10 (A), tranchée par le cabinet le 20/12/2026, avec REMEDE-Q2 (A) ;
+// `REMEDE_DU_RELEVE_PREVU` LEVÉ le 20/12/2026 — baissé, la carte « Un relevé ne tient plus depuis son import » est celle d'hier,
+// sans aucun geste : l'état que les tests gardent par un accesseur tant que son code existe).
 //
 // LE DÉFAUT. Un relevé contrôlé « ne tient plus » quand la somme des mouvements de sa période n'est plus celle de son fichier
 // (lib/couvertureRelue.ts, `relireLesControles`) — le plus souvent un mouvement entré DEUX FOIS sous deux libellés par deux
@@ -59,6 +59,18 @@ import type { ControleReleveBancaire, LigneBancaire } from './types'
 //     près — un autre achat par carte, passé au compte le lendemain, le trahit.
 // « Importé après » reste une preuve sans condition : le relevé bouclait à son import.
 //
+// LE RETRAIT RAPPROCHE L'ÉCART DE ZÉRO (REMEDE-Q2 (A), tranchée le 20/12/2026). Deux opérations réelles du même jour et du même
+// montant (deux stationnements) peuvent passer pour un doublon : en retirer une perdrait un mouvement réel. Une preuve ne suffit
+// donc pas : le retrait ne s'offre que si l'écart du relevé, sans ce mouvement, est plus près de zéro qu'avec lui (|écart − montant|
+// < |écart|, en centimes) — un mouvement du mauvais sens, ou plus grand que deux fois l'écart, ne se retire pas d'ici, et la raison
+// se dit (`rapprocheLEcart`). Le relevé relu après chaque retrait, l'écart se rejuge sur ce qui reste.
+//
+// LA GARDE DE LA BASE À VENIR (la préparée 62, `mouvement_lie_ne_se_supprime_pas`, MOUV-SUPPR-Q1) refusera la suppression d'un
+// mouvement « lié » : rapproché, personnel, écrit au brouillon, cité par un encaissement, une ventilation, un règlement groupé ou une
+// association à l'assurance maladie. L'écran est au moins aussi strict : la ligne (`estRapprocheOuClasse`, et les filtres du retrait)
+// et les sept tables qui citent un mouvement, lues en entier (`CitationsDesMouvements`, les ventilations et les règlements groupés
+// compris le 20/12/2026 : jusque-là, leur drapeau sur la ligne seul les disait).
+//
 // LES REFUS, DITS AVANT LE CLIC (vérifiés sur une réplique le 18/12/2026, la n° 55 appliquée) : la base refuse elle-même la
 // suppression d'un mouvement d'un exercice validé (`garder_mouvement_valide`, 23514), d'un mouvement qu'un encaissement de
 // facture cite (clé étrangère sans action) et toute suppression par un accès client (la RLS n'ouvre au client « Banque » que la
@@ -74,8 +86,8 @@ import type { ControleReleveBancaire, LigneBancaire } from './types'
 // l'écran refuse tout cela avant la base, et ne dépend donc pas de la 62. Un mouvement de la connexion bancaire (`id_externe`)
 // reviendrait à la prochaine récupération : refusé aussi.
 
-/** REL-BQ1-Q10 (A), pas encore tranchée : baissé, aucun geste dans la carte. */
-export const REMEDE_DU_RELEVE_PREVU = false
+/** REL-BQ1-Q10 (A), tranchée le 20/12/2026 : levé. Baissé, aucun geste dans la carte. */
+export const REMEDE_DU_RELEVE_PREVU = true
 
 /** Les colonnes d'un mouvement que le remède lit. */
 export type MouvementDuRemede = Pick<LigneBancaire,
@@ -90,6 +102,9 @@ export interface CitationsDesMouvements {
   precisions: ReadonlySet<string>
   justificatifs: ReadonlySet<string>
   assuranceMaladie: ReadonlySet<string>
+  /** Les parts d'une ventilation et d'un règlement groupé : la garde de la préparée 62 les juge par leur table, l'écran aussi. */
+  ventilations: ReadonlySet<string>
+  reglementsGroupes: ReadonlySet<string>
 }
 
 export type ControleDuRemede = Pick<ControleReleveBancaire, 'id' | 'compte_bancaire_id' | 'source_fichier' | 'periode_debut' | 'periode_fin' | 'created_at'>
@@ -112,6 +127,10 @@ export interface MouvementEnTrop<M extends MouvementDuRemede = MouvementDuRemede
   importeApres: boolean | null
   /** Le retirer seul fait tenir le relevé : son montant est l'écart. */
   feraitTenir: boolean
+  /** Le retirer rapproche l'écart du relevé de zéro (REMEDE-Q2 (A)), seul ou avec les autres désignés : sinon il ne se retire pas d'ici. */
+  rapprocheLEcart: boolean
+  /** Seul, son retrait éloigne l'écart de zéro ; avec tous les autres mouvements désignés, il le ramène exactement à zéro. */
+  avecLesAutresDesignes: boolean
   /** Ce qui retient le retrait, dit avant le clic ; nul : le retrait s'offre. */
   refus: string | null
 }
@@ -269,7 +288,7 @@ export function mouvementsEnTrop<M extends MouvementDuRemede, C extends Controle
     if (!concordances.has(fichier)) concordances.set(fichier, dateCommeLeReleve(fichier, controle.compte_bancaire_id, lignes, duReleve, periode))
     return concordances.get(fichier) as boolean
   }
-  const mouvements = autres.map((ligne, i): MouvementEnTrop<M> => {
+  const designes = autres.map((ligne, i) => {
     const { jumeau, libelleCompatible } = jumeaux[i]
     const fichierConcorde = concorde(ligne.source_fichier)
     const importe = instant(ligne.created_at)
@@ -281,7 +300,37 @@ export function mouvementsEnTrop<M extends MouvementDuRemede, C extends Controle
         autreReleveDe(ligne, controle, controles), controle),
     }
   })
+  // REMEDE-Q2 (A) : parmi ceux qu'une preuve désigne et que rien ne retient, le retrait ne s'offre que s'il rapproche l'écart de
+  // zéro — seul, ou comme l'un des mouvements désignés dont le retrait ENSEMBLE ramène l'écart exactement à zéro (un mois
+  // réimporté entre deux formats porte des doublons des deux sens : un crédit en double éloigne seul l'écart qu'un débit en double
+  // a creusé, et le remède restait bloqué à mi-chemin, mesuré par la répétition du 19/12/2026).
+  const offerts = designes.filter((m) => m.refus === null)
+  const ensemble = offerts.length > 1 && offerts.reduce((t, m) => t + centimes(m.ligne.montant), 0) === releve.ecartCentimes
+  const mouvements = designes.map((m): MouvementEnTrop<M> => {
+    const seul = rapprocheLEcart(m.ligne.montant, releve.ecartCentimes)
+    const rapproche = seul || (ensemble && m.refus === null)
+    return {
+      ...m, rapprocheLEcart: rapproche, avecLesAutresDesignes: !seul && rapproche,
+      refus: m.refus ?? (rapproche ? null : refusQuiNeRapprochePas(m.ligne, releve.ecartCentimes)),
+    }
+  })
   return { releve, mouvements }
+}
+
+/** Le refus de REMEDE-Q2 (A) : l'écart, et ce qu'il deviendrait sans ce mouvement. */
+function refusQuiNeRapprochePas(ligne: MouvementDuRemede, ecartCentimes: number): string {
+  return `Le retirer ne rapprocherait pas de zéro l’écart du relevé (${formatMoney(ecartCentimes / 100)} ; sans lui, `
+    + `${formatMoney((ecartCentimes - centimes(ligne.montant)) / 100)}) : ce peut être une opération réelle du même jour et du même `
+    + 'montant, et il ne se retire pas d’ici.'
+}
+
+/**
+ * Le retrait d'un mouvement de `montant` rapproche-t-il de zéro l'écart du relevé (la somme en base moins celle du fichier, en
+ * centimes) ? Strictement : un écart nul ne se rapproche de rien, et un retrait qui le laisserait aussi loin, de l'autre côté, non
+ * plus (REMEDE-Q2 (A)).
+ */
+export function rapprocheLEcart(montant: number, ecartCentimes: number): boolean {
+  return Math.abs(ecartCentimes - centimes(montant)) < Math.abs(ecartCentimes)
 }
 
 function refusDuRetrait(
@@ -330,6 +379,8 @@ export function refusDesCitations(id: string, citations: CitationsDesMouvements 
   if (citations.precisions.has(id)) return 'Un échange de précisions concerne ce mouvement : le retirer l’effacerait.'
   if (citations.justificatifs.has(id)) return 'Le client a proposé une pièce pour ce mouvement : écartez d’abord la proposition.'
   if (citations.assuranceMaladie.has(id)) return 'Ce mouvement est associé à un paiement de l’assurance maladie : retirez d’abord l’association.'
+  if (citations.ventilations.has(id)) return 'Ce mouvement est ventilé : annulez d’abord sa ventilation.'
+  if (citations.reglementsGroupes.has(id)) return 'Ce mouvement règle plusieurs pièces : annulez d’abord ce règlement groupé.'
   return null
 }
 
@@ -372,6 +423,11 @@ export function confirmationDuRetrait(m: MouvementEnTrop, releve: ReleveQuiNeTie
     + (m.jumeau ? `Le relevé ${nomDuReleve} porte un mouvement du même jour et du même montant${
       m.libelleCompatible ? '' : ', sous un autre libellé'} : « ${m.jumeau.libelle} ».\n` : '')
     + (m.feraitTenir ? `Le retirer fait tenir le relevé ${nomDuReleve} : les mouvements de sa période retrouvent la somme de son fichier.\n`
-      : `Le retirer ne suffit pas à faire tenir le relevé ${nomDuReleve} : l’écart restant se dira.\n`)
+      : m.avecLesAutresDesignes
+        ? `Seul, le retirer éloigne de zéro l’écart du relevé ${nomDuReleve} (${formatMoney(releve.ecartCentimes / 100)} ; sans lui, `
+          + `${formatMoney((releve.ecartCentimes - centimes(m.ligne.montant)) / 100)}) ; avec les autres mouvements désignés de ce relevé, `
+          + 'leur retrait l’annule exactement : retirez-les tous.\n'
+        : `Le retirer rapproche l’écart du relevé ${nomDuReleve} de zéro sans le combler (${formatMoney(releve.ecartCentimes / 100)} ; `
+          + `sans lui, ${formatMoney((releve.ecartCentimes - centimes(m.ligne.montant)) / 100)}) : l’écart restant se dira.\n`)
     + '\nLe mouvement disparaît du relevé du dossier ; cela ne se défait pas.'
 }

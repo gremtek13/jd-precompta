@@ -10,9 +10,10 @@ import {
 } from '../../lib/remedeDuReleve'
 import { lireLesCitations, retirerLeMouvement } from '../../lib/remedeDuReleveLecture'
 import type { ControleReleveBancaire, LigneBancaire } from '../../lib/types'
+import { typo } from '../../lib/typographie'
 import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
 
-// LE REMÈDE D'UN RELEVÉ QUI NE TIENT PLUS (REL-BQ1-Q10, recommandation (A), pas encore tranchée ; lib/remedeDuReleve.ts) : dans la
+// LE REMÈDE D'UN RELEVÉ QUI NE TIENT PLUS (REL-BQ1-Q10 (A) et REMEDE-Q2 (A), tranchées le 20/12/2026 ; lib/remedeDuReleve.ts) : dans la
 // carte « Un relevé ne tient plus depuis son import », les mouvements de sa période que son import n'a pas écrits, ce qui les
 // désigne, et « Retirer ce mouvement » sur ceux qu'une preuve désigne et que rien ne retient. Le cabinet seul (la RLS n'ouvre au
 // client aucune suppression ; l'onglet Banque est celui du cabinet).
@@ -24,7 +25,7 @@ import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
 // mouvement, relit juste avant ce qui le cite (la cascade emporterait ce qui l'a cité depuis), ne retire que s'il est resté tel que
 // lu, lit la ligne retirée, puis relit le relevé et la couverture (`onRelire`) avant de relâcher le verrou.
 //
-// DERRIÈRE `REMEDE_DU_RELEVE_PREVU`, que l'onglet Banque lit : baissé, ce composant n'est pas monté.
+// DERRIÈRE `REMEDE_DU_RELEVE_PREVU`, levé le 20/12/2026, que l'onglet Banque lit : baissé, ce composant n'est pas monté.
 
 export function RemedeDuReleve({ dossierId, releves, controles, lignes, frontiere, enRelecture, onRelire }: {
   dossierId: string
@@ -108,15 +109,16 @@ export function RemedeDuReleve({ dossierId, releves, controles, lignes, frontier
       {message && <p className="muted" role="status" data-focus-apres-geste>{message}</p>}
       {remedes.map((r) => (r.mouvements.length === 0
         // Aucun mouvement d'un autre fichier dans sa période : la phrase le dit, jamais une section vide.
-        ? <p key={r.releve.controle.id} className="muted">{phraseSansMouvementEnTrop(r.releve)}</p>
+        ? <p key={r.releve.controle.id} className="muted">{typo(phraseSansMouvementEnTrop(r.releve))}</p>
         : (
         <ul key={r.releve.controle.id} style={{ margin: '0 0 8px', paddingLeft: 20 }}
           aria-label={`Mouvements en trop du relevé « ${r.releve.controle.source_fichier ?? ''} »`}>
           {r.mouvements.map((m) => (
             <li key={m.ligne.id} style={{ marginBottom: 6 }}>
-              {phraseDuMouvementEnTrop(m, r.releve)}
+              {/* Les espaces insécables de la typographie (lib/typographie.ts) : un « : » ou un guillemet ne passe pas seul à la ligne. */}
+              {typo(phraseDuMouvementEnTrop(m, r.releve))}
               {m.refus !== null
-                ? <span className="muted"> {m.refus}</span>
+                ? <span className="muted"> {typo(m.refus)}</span>
                 : (
                   <>
                     {' '}

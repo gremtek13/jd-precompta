@@ -5,7 +5,7 @@ import type { ReleveQuiNeTientPlus } from '../../lib/relevesQuiNeTiennentPlus'
 import type { ControleReleveBancaire, LigneBancaire } from '../../lib/types'
 import { RemedeDuReleve } from './RemedeDuReleve'
 
-// REL-BQ1-Q10 (A), pas encore tranchée (lib/remedeDuReleve.ts) : le remède d'un relevé qui ne tient plus, dans la carte de l'onglet
+// REL-BQ1-Q10 (A) et REMEDE-Q2 (A), tranchées le 20/12/2026 (lib/remedeDuReleve.ts) : le remède d'un relevé qui ne tient plus, dans la carte de l'onglet
 // Banque. Ce que l'écran garde et qu'aucun calcul pur ne voit : rien avant que les citations reviennent, aucun geste sur une lecture
 // partielle, la confirmation qui nomme, le verrou (deux clics dans le même `act`), la relecture des citations juste avant, la ligne
 // retirée lue, la relecture du relevé après. Données FICTIVES.
@@ -113,6 +113,28 @@ describe('RemedeDuReleve — les mouvements que l’import du relevé n’a pas 
     faux.tronquees.add('precisions_mouvements')
     rendre()
     expect(await screen.findAllByText(/Ce qui cite ce mouvement n’a pas pu être lu en entier/)).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: 'Retirer ce mouvement' })).toBeNull()
+  })
+
+  // REMEDE-Q2 (A), tranchée le 20/12/2026 : un mouvement désigné (importé après le relevé) dont le retrait éloignerait l'écart de zéro
+  // se montre, sa raison dite, sans geste ; le jumeau qui fait tenir le relevé garde le sien.
+  it('un mouvement dont le retrait n’approcherait pas l’écart de zéro se montre sans geste, la raison dite', async () => {
+    const credit = ligne('credit', { libelle: 'VIR FICTIF', montant: 20, source_fichier: 'export.ofx', created_at: '2026-07-05T09:00:01Z' })
+    render(<RemedeDuReleve dossierId="dossier-1" releves={RELEVES} controles={[CONTROLE]} lignes={[...LIGNES, credit]} frontiere={null} enRelecture={false} onRelire={vi.fn()} />)
+    const liste = await screen.findByRole('list', { name: 'Mouvements en trop du relevé « releve-juin.csv »' })
+    const items = within(liste).getAllByRole('listitem')
+    const duCredit = items.find((li) => li.textContent?.includes('VIR FICTIF')) as HTMLElement
+    expect(duCredit.textContent?.replace(/[\u00a0\u202f]/g, ' ')).toMatch(/Le retirer ne rapprocherait pas de zéro l’écart du relevé \(-42,50 € ; sans lui, -62,50 €\)/)
+    expect(within(duCredit).queryByRole('button')).toBeNull()
+    const deLEdf = items.find((li) => li.textContent?.startsWith('10/06/2026 — EDF')) as HTMLElement
+    expect(within(deLEdf).getByRole('button', { name: 'Retirer ce mouvement' })).toBeTruthy()
+  })
+
+  // La garde de la préparée 62 juge les parts d'une ventilation et d'un règlement groupé par leur table : l'écran les lit aussi.
+  it('une part de ventilation ou de règlement groupé qui cite le mouvement retient son retrait, dit avant le clic', async () => {
+    faux.citations = { ventilations_bancaires: [{ ligne_bancaire_id: 'edf-ofx' }] }
+    rendre()
+    expect(await screen.findByText(/Ce mouvement est ventilé : annulez d’abord sa ventilation\./)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Retirer ce mouvement' })).toBeNull()
   })
 

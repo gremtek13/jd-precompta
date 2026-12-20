@@ -648,7 +648,7 @@ export function phraseDesRecouvrements(liste: readonly Recouvrement[], jumeaux: 
         + 'autrement par ce format — entrerait deux fois, '
       : 'autre format (PDF puis CSV, par exemple), ses mouvements entreraient deux fois : le dédoublonnage ne reconnaît que les '
         + 'mêmes date, libellé et montant, ')
-    // REL-BQ1-Q10 (A), pas encore tranchée (lib/remedeDuReleve.ts) : levé, un mouvement entré deux fois se retire, mais seulement
+    // REL-BQ1-Q10 (A), tranchée le 20/12/2026, drapeau levé (lib/remedeDuReleve.ts) : levé, un mouvement entré deux fois se retire, mais seulement
     // depuis la carte d'un relevé contrôlé qui ne tient plus. Baissé, la phrase d'hier, à l'octet.
     + (REMEDE_DU_RELEVE_PREVU
       ? 'et un mouvement entré deux fois ne se retire ensuite que depuis la carte d’un relevé contrôlé qui ne tient plus.'

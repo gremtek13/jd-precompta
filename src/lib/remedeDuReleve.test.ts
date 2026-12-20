@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { signatureMouvement } from './importReleve'
 import type { ReleveQuiNeTientPlus } from './relevesQuiNeTiennentPlus'
 import {
-  confirmationDuRetrait, identifiantsACiter, mouvementsEnTrop, phraseDuMouvementEnTrop, phraseSansMouvementEnTrop, REMEDE_DU_RELEVE_PREVU,
-  refusDesCitations, signatureDuDedoublonnage,
+  confirmationDuRetrait, identifiantsACiter, mouvementsEnTrop, phraseDuMouvementEnTrop, phraseSansMouvementEnTrop, rapprocheLEcart,
+  REMEDE_DU_RELEVE_PREVU, refusDesCitations, signatureDuDedoublonnage,
   type AutreReleveDuRemede, type CitationsDesMouvements, type ControleDuRemede, type MouvementDuRemede,
 } from './remedeDuReleve'
 
-// REL-BQ1-Q10 (A), pas encore tranchée : les mouvements qu'un relevé qui ne tient plus n'a pas importés, et leur retrait. Données
+// REL-BQ1-Q10 (A) et REMEDE-Q2 (A), tranchées le 20/12/2026 : les mouvements qu'un relevé qui ne tient plus n'a pas importés, et leur retrait. Données
 // FICTIVES : juin 2026, le relevé « releve-juin.csv » (importé le 02/07) ; « EDF » entré une seconde fois par « export.ofx » le 05/07.
 const ligne = (id: string, valeurs: Partial<MouvementDuRemede> = {}): MouvementDuRemede => ({
   id, compte_bancaire_id: 'cb-1', date: '2026-06-10', libelle: 'PRLV SEPA EDF', montant: -42.5, statut: 'non_rapprochee',
@@ -22,14 +22,15 @@ const JUIN: ReleveQuiNeTientPlus<ControleDuRemede> = {
 }
 const AUCUNE: CitationsDesMouvements = {
   encaissements: new Set(), ecritures: new Set(), precisions: new Set(), justificatifs: new Set(), assuranceMaladie: new Set(),
+  ventilations: new Set(), reglementsGroupes: new Set(),
 }
 const EDF_DU_RELEVE = ligne('edf-releve')
 const EDF_EN_TROP = ligne('edf-ofx', { libelle: 'EDF', source_fichier: 'export.ofx', created_at: '2026-07-05T09:00:00Z' })
 const lisible = (t: string) => t.replace(/[\u00a0\u202f]/g, ' ')
 
 describe('mouvementsEnTrop — ce que l’import du relevé n’a pas écrit', () => {
-  it('le drapeau reste baissé tant que le cabinet n’a pas tranché', () => {
-    expect(REMEDE_DU_RELEVE_PREVU).toBe(false)
+  it('le drapeau est levé : REL-BQ1-Q10 (A), tranchée le 20/12/2026 (la carte d’hier, sans geste, se joue par un accesseur dans BanqueTab.test.tsx)', () => {
+    expect(REMEDE_DU_RELEVE_PREVU).toBe(true)
   })
 
   it('le jumeau d’un autre fichier, importé après : désigné, il fait tenir le relevé, son retrait s’offre', () => {
@@ -111,10 +112,52 @@ describe('mouvementsEnTrop — ce que l’import du relevé n’a pas écrit', (
 
   it('« fait tenir » : son montant est l’écart, au centime ; sinon la confirmation dit que l’écart restant se dira', () => {
     const autre = ligne('autre', { libelle: 'CB', montant: -10, source_fichier: 'x.ofx', created_at: '2026-07-05T00:00:00Z' })
-    const [m] = mouvementsEnTrop({ ...JUIN, ecartCentimes: -5250 }, [EDF_DU_RELEVE, autre], AUCUNE, null, []).mouvements
+    const ecart = { ...JUIN, ecartCentimes: -5250 }
+    const [m] = mouvementsEnTrop(ecart, [EDF_DU_RELEVE, autre], AUCUNE, null, []).mouvements
     expect(m.feraitTenir).toBe(false)
-    expect(confirmationDuRetrait(m, JUIN)).toMatch(/Le retirer ne suffit pas à faire tenir le relevé « releve-juin\.csv » : l’écart restant se dira\./)
+    expect(lisible(confirmationDuRetrait(m, ecart))).toMatch(/Le retirer rapproche l’écart du relevé « releve-juin\.csv » de zéro sans le combler \(-52,50 € ; sans lui, -42,50 €\) : l’écart restant se dira\./)
     expect(mouvementsEnTrop({ ...JUIN, ecartCentimes: -1000 }, [autre], AUCUNE, null, []).mouvements[0].feraitTenir).toBe(true)
+  })
+
+  // REMEDE-Q2 (A), tranchée le 20/12/2026 : deux opérations réelles du même jour et du même montant (deux stationnements) peuvent
+  // passer pour un doublon ; le retrait ne s'offre que s'il rapproche l'écart de zéro.
+  it('REMEDE-Q2 : le retrait ne s’offre que s’il rapproche l’écart de zéro, la raison dite sinon', () => {
+    expect(rapprocheLEcart(-42.5, -4250)).toBe(true)
+    expect(rapprocheLEcart(-10, -4250)).toBe(true)
+    expect(rapprocheLEcart(-85, -4250)).toBe(false)
+    expect(rapprocheLEcart(-90, -4250)).toBe(false)
+    expect(rapprocheLEcart(42.5, -4250)).toBe(false)
+    expect(rapprocheLEcart(1, 0)).toBe(false)
+    // Désigné par son import après le relevé, mais du mauvais sens : retenu, l'écart dit.
+    const credit = ligne('credit', { libelle: 'VIR', montant: 30, source_fichier: 'x.ofx', created_at: '2026-07-05T00:00:00Z' })
+    const [m] = mouvementsEnTrop(JUIN, [EDF_DU_RELEVE, credit], AUCUNE, null, []).mouvements
+    expect(m).toMatchObject({ importeApres: true, rapprocheLEcart: false, avecLesAutresDesignes: false })
+    expect(lisible(m.refus ?? '')).toBe('Le retirer ne rapprocherait pas de zéro l’écart du relevé (-42,50 € ; sans lui, -72,50 €) : ce '
+      + 'peut être une opération réelle du même jour et du même montant, et il ne se retire pas d’ici.')
+    // Deux stationnements réels du même jour et du même montant, un seul doublon : chacun rapproche (à zéro) ; retiré l'un, le relevé
+    // relu tient, et la carte part.
+    const p1 = ligne('p1', { libelle: 'PARKING', montant: -5, source_fichier: 'x.ofx', created_at: '2026-07-05T00:00:00Z' })
+    const p2 = ligne('p2', { libelle: 'PARKING', montant: -5, source_fichier: 'x.ofx', created_at: '2026-07-05T00:00:01Z' })
+    expect(mouvementsEnTrop({ ...JUIN, ecartCentimes: -500 }, [EDF_DU_RELEVE, p1, p2], AUCUNE, null, []).mouvements.map((x) => x.refus)).toEqual([null, null])
+    // Un doublon d'un stationnement plus grand que deux fois l'écart : retenu.
+    expect(mouvementsEnTrop({ ...JUIN, ecartCentimes: -200 }, [EDF_DU_RELEVE, p1], AUCUNE, null, []).mouvements[0].refus).toMatch(/^Le retirer ne rapprocherait pas de zéro/)
+  })
+
+  it('REMEDE-Q2 : des désignés dont le retrait ensemble ramène l’écart exactement à zéro s’offrent tous, même ceux qui seuls l’éloigneraient', () => {
+    const debit = ligne('debit', { libelle: 'CB', montant: -100, source_fichier: 'x.ofx', created_at: '2026-07-05T00:00:00Z' })
+    const credit = ligne('credit', { libelle: 'VIR', montant: 30, source_fichier: 'x.ofx', created_at: '2026-07-05T00:00:01Z' })
+    const ecart = { ...JUIN, ecartCentimes: -7000 }
+    const r = mouvementsEnTrop(ecart, [EDF_DU_RELEVE, debit, credit], AUCUNE, null, []).mouvements
+    expect(r.map((m) => [m.ligne.id, m.refus, m.avecLesAutresDesignes])).toEqual([['debit', null, false], ['credit', null, true]])
+    expect(lisible(confirmationDuRetrait(r[1], ecart))).toMatch(/Seul, le retirer éloigne de zéro l’écart du relevé « releve-juin\.csv » \(-70,00 € ; sans lui, -100,00 €\) ; avec les autres mouvements désignés de ce relevé, leur retrait l’annule exactement : retirez-les tous\./)
+    // L'ensemble ne ramène pas exactement à zéro : le crédit, seul, l'éloigne, et se retient.
+    const r2 = mouvementsEnTrop({ ...JUIN, ecartCentimes: -7500 }, [EDF_DU_RELEVE, debit, credit], AUCUNE, null, []).mouvements
+    expect(r2.map((m) => m.refus === null)).toEqual([true, false])
+    // Un mouvement sans preuve n'entre pas dans l'ensemble : sa raison reste la sienne.
+    const sansPreuve = ligne('vieux', { libelle: 'AUTRE', montant: 30, source_fichier: 'x.ofx', created_at: '2026-06-20T00:00:00Z' })
+    const r3 = mouvementsEnTrop({ ...JUIN, ecartCentimes: -7000 }, [EDF_DU_RELEVE, debit, sansPreuve], AUCUNE, null, []).mouvements
+    expect(r3.find((m) => m.ligne.id === 'vieux')?.refus).toMatch(/^Rien ne montre que ce mouvement soit en trop/)
+    expect(r3.find((m) => m.ligne.id === 'debit')?.refus).toBeNull()
   })
 
   it('les identifiants à citer : ceux de tous les mouvements montrés, une fois chacun, triés', () => {
