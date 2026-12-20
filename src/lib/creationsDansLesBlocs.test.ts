@@ -331,8 +331,10 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // Soixante et une le 20/12/2026 : celle des parts professionnelles des biens (`parts_professionnelles_des_biens`, MIXTE-Q1 (A),
     // conception 71, la préparée 65), sous sa condition, sur la table qu'elle crée. Et quarante-cinq rendus comparés : les trois
     // déclencheurs qu'elle pose (la porte et la garde de sa table, la garde inverse sur `vehicules_au_reel`), relus par sa garde de fin.
+    // Soixante-deux le même jour : celle des recettes d'avant la reprise (`recettes_d_avant_la_reprise`, SORTIE151-Q1 (A), la
+    // préparée 68), sous sa condition, sur la table qu'elle crée.
     const tout = releve([...SCHEMA, ...PREPAREES])
-    expect(tout.cas).toEqual({ restrictive: 61, paire: 26, balayage: 1, porteDesPreparees: 10 })
+    expect(tout.cas).toEqual({ restrictive: 62, paire: 26, balayage: 1, porteDesPreparees: 10 })
     expect(tout.verifications).toBe(45)
     expect(tout.blocs).toBeGreaterThanOrEqual(220)
     // 37 blocs dans les préparées le 27/11/2026, trois préparées rangées dans l'export (255 à 257) : le plancher à 35 ; puis
@@ -633,7 +635,8 @@ ${pose}`
     // de recette, TVA4-Q1 (A), TVA3-Q1 (A), la préparée 39 ; le 14/12/2026, cinquante-neuf : le compteur des envois d'e-mails,
     // MAIL-PLAFOND-Q1 (A), la préparée 51 ; soixante : le compteur des pages lues à la réception, EXTRACT-PAGES-Q1 (B), la préparée 53 ;
     // le 20/12/2026, soixante et une : les parts professionnelles des biens, MIXTE-Q1 (A), conception 71, la préparée 65).
-    expect(total([...SCHEMA, ...PREPAREES])).toEqual({ balayage: 1, sous_condition: 61, retrait: 0 })
+    // Soixante-deux le même jour : les recettes d'avant la reprise, SORTIE151-Q1 (A), la préparée 68.
+    expect(total([...SCHEMA, ...PREPAREES])).toEqual({ balayage: 1, sous_condition: 62, retrait: 0 })
     expect(RETOURS.filter((f) => formes[abs(f.chemin)].retrait > 0).map((f) => f.chemin)).toEqual([RETOUR_DF?.chemin])
     expect(total(RETOURS)).toEqual({ balayage: 0, sous_condition: 0, retrait: 1 })
   })

@@ -9,6 +9,7 @@ import {
 } from './sortieDImmobilisation'
 import { REFUS_DE_LA_GARDE_DES_SORTIES, type SortieEnBase } from './sortieDImmobilisationEnBase'
 import { PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES } from './partProfessionnelleDesBiens'
+import type { LectureDesRecettesDAvantLaReprise } from './recettesDAvantLaReprise'
 import type { Immobilisation } from './types'
 import { dateFigee } from './validationExercice'
 
@@ -31,10 +32,14 @@ import { dateFigee } from './validationExercice'
 /** Ce que l'exonération de 151 septies lit du dossier (lib/sortiesDImmobilisationsLecture.ts). */
 export interface ConditionsLues {
   debutActivite: string | null
-  /** Les recettes (AD) de chaque exercice validé, en centimes ; un exercice sans instantané lisible y vaut nul. */
+  /** Les recettes (AD) de chaque exercice validé, en centimes ; un exercice sans instantané lisible y vaut nul. Le drapeau
+   *  `RECETTES_D_AVANT_LA_REPRISE_PREVUES` levé, complétées des recettes saisies des deux années qui précèdent la première année
+   *  tenue (SORTIE151-Q1 (A), lib/recettesDAvantLaReprise.ts, `recettesAvecCellesDAvantLaReprise`). */
   recettes: ReadonlyMap<number, number | null>
   /** Pourquoi une condition manque à la lecture (et non au dossier), sinon nul. */
   motif: string | null
+  /** La lecture des recettes d'avant la reprise, d'où l'écran les offre ; absente le drapeau baissé (rien n'est lu). */
+  avantLaReprise?: LectureDesRecettesDAvantLaReprise
 }
 
 /** La saisie, telle que le formulaire la tient : du texte, jugé au clic comme avant. */

@@ -803,6 +803,10 @@ const SANS_LECTURE_AU_MONTAGE: Record<string, string> = {
   'pages/dossier/SortieDUnBien.tsx': 'drapeau `SORTIE_D_IMMOBILISATION_PREVUE` baissé : ImmobilisationsTab ne la monte pas ; levé, elle '
     + 'reçoit de l’onglet le bien, sa sortie et toutes celles du dossier, lues en entier, et ne lit rien ; aucun geste sur une lecture '
     + 'partielle (son propre test, SortieDUnBien.test.tsx) ; n’écrit que sur « Sortir du registre », « Corriger » et « Retirer la sortie »',
+  'pages/dossier/RecettesDAvantLaReprise.tsx': 'drapeau `RECETTES_D_AVANT_LA_REPRISE_PREVUES` baissé : ImmobilisationsTab ne la monte '
+    + 'pas ; levé, elle reçoit de l’onglet les recettes lues avec les conditions de la sortie, en entier, et ne lit rien ; aucun geste '
+    + 'sur une lecture partielle ou illisible (son propre test, RecettesDAvantLaReprise.test.tsx) ; n’écrit que sur « Enregistrer », '
+    + '« Corriger » et « Retirer »',
   'pages/dossier/PartNonDeductibleDeLaPiece.tsx': 'FichePiece la monte sous le drapeau `PART_NON_DEDUCTIBLE_PREVUE` (levé avec sa '
     + 'migration ; baissé, elle ne rend ni ne lit rien) ; son propre test (PartNonDeductibleDeLaPiece.test.tsx) éprouve « Chargement… » avant la '
     + 'lecture, aucun geste sur une lecture ratée, un seul envoi pour deux clics ; n’écrit que sur « Poser la part », « Remplacer la '

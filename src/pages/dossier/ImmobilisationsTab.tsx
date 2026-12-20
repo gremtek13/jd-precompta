@@ -42,6 +42,8 @@ import { dotationDeLExerciceAvecSortie, planAmortissementAvecSortie, SORTIES_ABS
 import SortieDUnBien from './SortieDUnBien'
 import PartsProfessionnellesDesBiens from './PartsProfessionnellesDesBiens'
 import { PART_PROFESSIONNELLE_DES_BIENS_PREVUE } from '../../lib/partProfessionnelleDesBiens'
+import RecettesDAvantLaReprise from './RecettesDAvantLaReprise'
+import { RECETTES_D_AVANT_LA_REPRISE_PREVUES } from '../../lib/recettesDAvantLaReprise'
 import { avisDuBienReprisEnDouble } from '../../lib/bienReprisDejaAuRegistre'
 import { refusDuBienSorti } from '../../lib/sortieDImmobilisationVue'
 import { MOTIF_D_UNE_CANDIDATE_A_PART_PERSONNELLE } from '../../lib/registreSansPartPersonnelle'
@@ -1329,6 +1331,15 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
                               direDansLOnglet={(texte) => setMessageDeLaSortie(texte === null ? null : { bienId: i.id, texte })}
                               fermer={() => { setMessageDeLaSortie(null); setSortieOuverte(null) }}
                               ecriture={ecritureDeLaSortieDuBien(i)} ecritureIllisible={ecrituresDesSortiesIllisibles}
+                            />
+                          )}
+                          {/* Les recettes d'avant la reprise (SORTIE151-Q1 (A)), hors du formulaire de la sortie : sous leur drapeau, lues
+                              avec les conditions de l'exonération ; baissé, `avantLaReprise` n'existe pas et rien ne se monte. */}
+                          {RECETTES_D_AVANT_LA_REPRISE_PREVUES && sortiesLues?.conditions.avantLaReprise
+                            && sortiesLues.conditions.avantLaReprise.etat !== 'absentes' && (
+                            <RecettesDAvantLaReprise
+                              dossierId={dossierId} lecture={sortiesLues.conditions.avantLaReprise} anneesValidees={anneesValidees}
+                              gestesRetenus={gestesDeSortieRetenus} relire={load}
                             />
                           )}
                         </td>

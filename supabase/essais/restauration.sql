@@ -1565,6 +1565,26 @@ begin
   end if;
 end $$;
 
+-- ══ Les recettes d'avant la reprise (SORTIE151-Q1 (A)) ══ Au plan du code quand `RECETTES_D_AVANT_LA_REPRISE_PREVUES` est levé —
+-- c'est-à-dire quand leur migration (`recettes_d_avant_la_reprise`, la préparée 68) est en base : le script met leur table juste
+-- AVANT `debuts_d_activite` (ORDRE_RESTAURATION_PREVU : après le dossier, avant les exercices validés), cette table et celles qui la
+-- suivent reculant d'un rang ; son chemin (`direct`) ; aucune vague. Son ancre est posée par le bloc des paramètres des cotisations,
+-- joué plus haut (la table est en base depuis le 07/11/2026), et aucun autre bloc ne s'insère devant elle : sa place ne dépend pas
+-- de l'ordre de jeu des blocs qui suivent. Absente de la base, rien n'entre : le plan est celui d'hier. restaurationEssai.test.ts
+-- confronte ce bloc au plan prévu du code.
+do $$
+declare v_rang int;
+begin
+  if to_regclass('public.recettes_d_avant_la_reprise') is not null then
+    select o.rang into v_rang from essai_restauration._ordre o where o.table_nom = 'debuts_d_activite';
+    update essai_restauration._ordre set rang = -(rang + 1) where rang >= v_rang;
+    update essai_restauration._ordre set rang = -rang where rang < 0;
+    insert into essai_restauration._ordre (rang, table_nom) values (v_rang, 'recettes_d_avant_la_reprise');
+    insert into essai_restauration._chemins (table_nom, acces, parent, colonne) values
+     ('recettes_d_avant_la_reprise','direct',null,null);
+  end if;
+end $$;
+
 -- ══ La case « profession à seuils propres » et les natures de recette (TVA4-Q1, préparée 39) ══ Au plan du code quand
 -- `NATURES_ET_SEUILS_PROPRES_PREVUS` est levé — c'est-à-dire quand leur migration (`natures_de_recette_et_seuils_propres`, la
 -- préparée 39) est en base : le script met leurs deux tables juste AVANT `sous_dossiers` (ORDRE_RESTAURATION_PREVU : après le
