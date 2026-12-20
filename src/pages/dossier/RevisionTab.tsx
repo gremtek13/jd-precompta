@@ -74,6 +74,7 @@ import { filtreDeBanqueDuDetail, type FiltreDeBanque } from '../../lib/filtreDeB
 import { typo, typoOuRien } from '../../lib/typographie'
 import { sortiesDesDotationsHorsDeLaValidation } from '../../lib/sortiesDeLaValidation'
 import { ECRITURES_DES_SORTIES_PREVUES } from '../../lib/rolesDeLaSortie'
+import { caisseDesPreuves } from '../../lib/caisseDesPreuves'
 
 /** Aller à un onglet ; vers Banque, sur le filtre que le contrôle désigne (VUE-Q3 (A), comme la Vue d'ensemble). */
 type AllerA = (tab: DossierTab, fiche?: FicheDemandee, filtre?: FiltreDeBanque) => void
@@ -906,6 +907,9 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
     // Les écritures libres (EL6), lues en entier : illisibles ou pas encore revenues, l'écran s'est arrêté plus haut.
     ecrituresLibres: libresDeLaRevision,
     sorties: sortiesDeLaRevision,
+    // La caisse (REV-CAISSE-Q1) : celle de la Vue d'ensemble, rejouée sur la reprise et le relevé lus en entier, et les espèces des
+    // factures sources d'un dossier basculé ; lue en partie, la preuve du compte de la caisse ne propose rien.
+    caisse: caisseDesPreuves(lecture.caisse, lecture.sourcesDesVentes, modele.plan.caisse, lecture.reprise, lecture.checklist.lignes),
   }
   const revision = revisionDeLExercice(donnees, controlesPourLaRevision(points, annee))
   // Ce qu'il faut pour dire les refus de `justifier_solde` : l'accès est celui de la session — cet onglet ne s'ouvre que

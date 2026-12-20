@@ -551,6 +551,30 @@ describe('RevisionTab — décider d’un solde', () => {
     expect(faux.appels).toEqual([])
   })
 
+  // REV-CAISSE-Q1 (A) : le compte de la caisse se prouve par la caisse tenue dans l'application, sans valoir un comptage ; lue en
+  // partie, la preuve ne propose rien.
+  it('la caisse : son solde au 31 décembre proposé, sans valoir un comptage ; lue en partie, rien de proposé', async () => {
+    dossier2025()
+    faux.tables.ecritures_brouillon.push(...ecritureEquilibree('c1', '2025-05-02', '530000', '706000', 50))
+    faux.tables.operations_caisse = [{
+      id: 'oc1', dossier_id: DOSSIER, genre: 'recette', date: '2025-05-02', montant: 50, categorie_id: null, taux_tva: null,
+      encaissements_du_jour: [], piece_id: null, origine: 'cabinet', remplace_id: null, cree_le: '2025-05-02T10:00:00Z', cree_par: null,
+      retire_le: null, retire_par: null,
+    }]
+    const { unmount } = rendre()
+    await ouvrir('530000')
+    expect(within(volet()).getByText(textesDesPreuves(PLAN_PAR_DEFAUT, false).caisse.netablitPas)).toBeDefined()
+    expect(texte(volet())).toContain('Caisse au 31/12/2025 : 50,00 € au débit, comme le compte.')
+    unmount()
+
+    faux.refusees.add('operations_caisse')
+    rendre()
+    await ouvrir('530000')
+    expect(texte(volet())).toContain('Caisse au 31/12/2025 : la caisse n’est pas lue en entier : rien ne se propose.')
+    expect(texte(volet())).not.toContain('50,00 € au débit, comme le compte')
+    expect(faux.appels).toEqual([])
+  })
+
   it('« Accepter sur motif » écrit par justifier_solde seule, avec les onze arguments, puis relit : l’état et l’historique le disent', async () => {
     dossier2025()
     rendre()

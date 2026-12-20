@@ -123,7 +123,7 @@ export function donnees(o: Partial<DonneesDeLaRevision>): DonneesDeLaRevision {
     periodiciteTva: 'trimestrielle', ecritures: [], reprise: [], reportes: [], exercicesValides: [], verificationPrecedent: null,
     lignes: [], controlesReleves: [], comptesBancaires: { etat: 'sans_objet' }, pieces: [], documents: [], immobilisations: [], natures: [], emprunts: [],
     declarationsTva: [], lectureIncomplete: null, categories: [], decisions: [], preuves: [], inventaire: { etat: 'sans_objet' },
-    ecrituresLibres: { etat: 'absentes' }, sorties: SORTIES_ABSENTES, ...o,
+    ecrituresLibres: { etat: 'absentes' }, sorties: SORTIES_ABSENTES, caisse: { etat: 'sans_objet' }, ...o,
   }
 }
 
