@@ -1,6 +1,7 @@
 import type { ReponseDeLaBase } from './couvertureReleve'
 import { MISSIONS, type Mission } from './lettresDeMission'
-import { COLONNES_SANS_MONTANT, type LettreSansMontant } from './lettresDeMissionVue'
+import type { LettreSansMontant } from './lettresDeMissionVue'
+import { COLONNES_SANS_MONTANT } from './colonnesSansMontant'
 import { messageErreur } from './messageErreur'
 
 // LES MISSIONS D'UN CLIENT, SANS SES HONORAIRES (ligne 47, LM5-Q2 ; HISTORIQUE.md, « LM5-Q2 : LES MISSIONS D'UN CLIENT

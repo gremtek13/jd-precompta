@@ -5,6 +5,7 @@ import {
 } from './encaissementsDesReprises'
 import { TAUX_ADMIS } from './factureCii'
 import { montantsNetsDuDocument } from './montantsNetsDuDocument'
+import { remplirModele } from './remplirModele'
 import { FACTURES_IMPORTEES_PREVUES } from './facturesImportees'
 import {
   encaisseAvantLaRepriseCentimes, recuARepartirEntreLesTaux, recuParLaPieceCiteePrevu, REFUS_ENCAISSEMENT_DE_LA_PIECE_CITEE,
@@ -617,14 +618,9 @@ export interface RefusEncaissement<C extends string> {
   message: string
 }
 
-// La mise en forme de RAISE en PL/pgSQL : chaque « % » reçoit la valeur suivante, « %% » s'écrit « % ». Un compte de
-// valeurs qui ne tombe pas juste est une faute de ce module, que la base aurait refusée à la création de la fonction.
-export function remplirModele(modele: string, valeurs: readonly string[]): string {
-  let i = 0
-  const texte = modele.replace(/%%|%/g, (m) => (m === '%%' ? '%' : valeurs[i++] ?? ''))
-  if (i !== valeurs.length) throw new Error(`${valeurs.length} valeur(s) pour ${i} « % » : ${modele}`)
-  return texte
-}
+// La mise en forme de RAISE en PL/pgSQL vit dans une feuille (lib/remplirModele.ts), que l'adresse de réception lit sans tirer
+// les encaissements (tableauDeBordSansModuleLourd.test.ts) ; réexportée ici sous le même nom.
+export { remplirModele } from './remplirModele'
 
 function refus(cle: CleRefusEnregistrement, ...valeurs: string[]): RefusEncaissement<CleRefusEnregistrement> {
   // Les refus d'hier, ceux d'une reprise, celui de la pièce citée et celui de l'écran : la liste complète, quels que soient

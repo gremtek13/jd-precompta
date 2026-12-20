@@ -5,7 +5,6 @@ import { useModulesOuverts } from '../context/ModulesOuverts'
 import { TITRE_MON_CABINET } from '../lib/dossierDuCabinet'
 import { useDerniereLecture } from '../lib/derniereLecture'
 import { lireLEtatDuDossier, type LectureDeLEtat, type LectureRevenue } from '../lib/etatFactureElectroniqueLecture'
-import { telechargerTexte } from '../lib/fec'
 import { aujourdHuiAParis } from '../lib/format'
 import { estOuvert } from '../lib/modulesDuCabinet'
 import {
@@ -15,6 +14,7 @@ import {
   phraseDesIllisibles, phraseDuProchainLot, prochainLot, type DossierDeLaReception,
 } from '../lib/receptionDesDossiers'
 import { creerReservoir } from '../lib/reservoir'
+import { telechargerLeTexte } from '../lib/telechargement'
 
 // « FACTURE ÉLECTRONIQUE : OÙ EN SONT VOS DOSSIERS », LA CARTE DU TABLEAU DE BORD DU CABINET (FE-013 ; le jugement et les mots
 // dans lib/receptionDesDossiers.ts). Elle reçoit du tableau de bord la liste des dossiers que le cabinet ouvre au compte — la
@@ -119,7 +119,7 @@ export default function ReceptionDesDossiers({ dossiers, dossiersDuCabinet, cle,
       action={(
         <button
           type="button" className="btn btn-outline btn-sm" disabled={occupe}
-          onClick={() => telechargerTexte(nomDuFichierDeLaReception(aujourdhui), csvDeLaReception(lignes))}
+          onClick={() => telechargerLeTexte(nomDuFichierDeLaReception(aujourdhui), csvDeLaReception(lignes))}
         >
           {BOUTON_EXPORTER}
         </button>

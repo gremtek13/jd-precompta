@@ -1,5 +1,5 @@
 import { useFocusDeLaFenetre } from '../lib/focusApresGeste'
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { useModulesOuverts } from '../context/ModulesOuverts'
 import { estOuvert } from '../lib/modulesDuCabinet'
 import DossiersSansLettreDuCabinet from '../components/DossiersSansLettreDuCabinet'
@@ -28,7 +28,7 @@ import { useAuth } from '../context/AuthContext'
 import { useDossiersAuRibAConfirmer } from '../lib/dossiersAuRibAConfirmerLecture'
 import { garderLesDossiersOuverts, lireLesAccesDuCompte } from '../lib/dossiersOuvertsLecture'
 import RibsAConfirmer from '../components/RibsAConfirmer'
-import HaussesDuChiffreDAffaires from '../components/HaussesDuChiffreDAffaires'
+import LimiteDuChargement from '../components/LimiteDuChargement'
 import CopieDesFichiers from '../components/CopieDesFichiers'
 import ReceptionDesDossiers from '../components/ReceptionDesDossiers'
 import { TITRE_MON_CABINET, separerLeDossierDuCabinet } from '../lib/dossierDuCabinet'
@@ -46,6 +46,13 @@ import {
   PREMIERE_ANNEE_MAXIMALE, PREMIERE_ANNEE_MINIMALE, PREMIERE_ANNEE_TENUE_PREVUE, lireLaSaisieDeLaPremiereAnnee, premiereAnneeALaCreation,
   premiereAnneeTenueDe,
 } from '../lib/premiereAnneeTenue'
+
+// L'alerte du chiffre d'affaires se charge à part (`lazy`) : elle tire le jugement de la Vue d'ensemble — l'estimation, la revue
+// analytique, la révision, l'inventaire, la caisse —, plus lourd à lui seul que le reste du tableau de bord, pour une carte qui ne
+// rend rien avant le retour de ses propres lectures. Son morceau est demandé au premier rendu de la page, en parallèle de la liste
+// des dossiers ; d'ici son arrivée, rien ne se rend, comme elle-même avant ses lectures (tableauDeBordSansModuleLourd.test.ts).
+const chargerLesHausses = () => import('../components/HaussesDuChiffreDAffaires')
+const HaussesDuChiffreDAffaires = lazy(chargerLesHausses)
 
 interface DossierRow extends Dossier {
   nbAValider: number
@@ -445,10 +452,14 @@ export default function DossiersList() {
           15/11/2026 ; ses réponses du 16/11/2026) : hors de la grille aussi, sous le drapeau de sa migration ; lue une fois la
           liste revenue, ses dossiers seuls — ceux du client et le dossier du cabinet. Sa lecture est la sienne : sa panne ne tait
           qu'elle. */}
-      <HaussesDuChiffreDAffaires
-        dossiers={[...dossiers, ...duCabinet]} dossiersDuCabinet={designes}
-        cle={loading || erreurChargement !== null ? null : compte} className="ribs-a-confirmer-tete"
-      />
+      <LimiteDuChargement>
+        <Suspense fallback={null}>
+          <HaussesDuChiffreDAffaires
+            dossiers={[...dossiers, ...duCabinet]} dossiersDuCabinet={designes}
+            cle={loading || erreurChargement !== null ? null : compte} className="ribs-a-confirmer-tete"
+          />
+        </Suspense>
+      </LimiteDuChargement>
 
       {/* Les dossiers sans lettre de mission en vigueur (OEC9-Q3 (A)) : hors de la grille aussi, sous le module des honoraires,
           lus une fois la liste revenue, par la lecture de l'écran des lettres. */}
