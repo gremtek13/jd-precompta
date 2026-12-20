@@ -747,6 +747,13 @@ const ECRANS: Ecran[] = [
 // Les fichiers qui parlent à la base sans RIEN lire au montage : ils lisent ou écrivent sur un geste, ou reçoivent leurs
 // données de l'écran qui les ouvre (et qui, lui, est monté ici). Chacun avec sa raison.
 const SANS_LECTURE_AU_MONTAGE: Record<string, string> = {
+  'pages/dossier/BiensMixtesDeLaCaseCC.tsx': 'ne lit rien : reçoit de Clôture (montée ici) la réintégration des biens mixtes que sa 2035 '
+    + 'a calculée, et n’en dit que des phrases ; le relevé la voit par `partProfessionnelleDesBiensDesMoteurs`, qui n’importe de la lecture '
+    + 'que son TYPE ; rien rendu sans part de l’exercice, donc rien le drapeau baissé (partProfessionnelleDesBiensDesMoteurs.test.ts)',
+  'pages/dossier/PartsProfessionnellesDesBiens.tsx': 'ImmobilisationsTab la monte avec le drapeau `PART_PROFESSIONNELLE_DES_BIENS_PREVUE` '
+    + '(baissé, la préparée 65 pas appliquée : elle ne rend ni ne lit rien) ; son propre test (PartsProfessionnellesDesBiens.test.tsx) éprouve '
+    + '« Chargement… » avant la lecture, aucun geste sur une lecture ratée, une année figée ou un bien suivi comme véhicule, un seul envoi '
+    + 'pour deux clics ; n’écrit que sur « Enregistrer la part », « Enregistrer les changements » et « Retirer »',
   'pages/dossier/VehiculesDeLaCaseCC.tsx': 'ne lit rien : reçoit de Clôture (montée ici) la réintégration des véhicules que sa 2035 a '
     + 'calculée, et n’en dit que des phrases ; le relevé la voit par `vehiculesAuReelDesMoteurs`, qui n’importe de la lecture que '
     + 'son TYPE (effacé à la compilation) ; rien rendu sans véhicule de l’exercice, donc rien le drapeau baissé (vehiculesAuReelDesMoteurs.test.ts)',
