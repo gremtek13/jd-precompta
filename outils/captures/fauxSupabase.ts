@@ -2667,7 +2667,7 @@ function conventionDuBanc(table: string): Ligne[] | null {
   ]
 }
 
-// LE REMÈDE D'UN RELEVÉ QUI NE TIENT PLUS (REL-BQ1-Q10, `REMEDE_DU_RELEVE_PREVU`), joué par le levier `banc-remede` AVEC
+// LE REMÈDE D'UN RELEVÉ QUI NE TIENT PLUS (REL-BQ1-Q10, `REMEDE_DU_RELEVE_PREVU` levé le 20/12/2026), joué par le levier `banc-remede` AVEC
 // `banc-convention` : les mouvements servis de septembre du cabinet infirmier y sont CEUX du relevé contrôlé (son fichier,
 // « releve-fictif-septembre-2026.csv »), et cinq mouvements de plus, chacun pour une règle de la carte (relecture adverse du
 // 19/12/2026 : le jumeau d'un mouvement importé avant ne prouve qu'au libellé compatible et au fichier daté comme le relevé) :

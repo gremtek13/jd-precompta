@@ -1196,13 +1196,13 @@ const VISITES_DE_LA_CONVENTION = [
       }
     },
   })),
-  // LE REMÈDE DU RELEVÉ (REL-BQ1-Q10, `REMEDE_DU_RELEVE_PREVU`, baissé : « non jouée » sans `BANC_DRAPEAUX`), sous les leviers
+  // LE REMÈDE DU RELEVÉ (REL-BQ1-Q10 (A), `REMEDE_DU_RELEVE_PREVU`, levé le 20/12/2026 : servie nue), sous les leviers
   // `banc-convention` et `banc-remede` : la section « Les mouvements que leur import n’a pas écrits » de la carte — les deux mouvements
   // de l'OFX importé après le relevé offerts, l'un sous un libellé compatible avec son jumeau, l'autre « sous un autre libellé » ; les
   // trois importés avant refusés, chacun pour sa raison (le libellé, le fichier daté autrement, aucun jumeau), écrite sur sa ligne avant
   // tout clic ; puis la confirmation du second, qui nomme son jumeau « sous un autre libellé », refusée : rien n'est retiré.
   {
-    dossier: 'd1', onglet: 'banque', nom: 'convention/remede-du-releve', drapeau: 'REMEDE_DU_RELEVE_PREVU',
+    dossier: 'd1', onglet: 'banque', nom: 'convention/remede-du-releve',
     apres: async (page) => {
       await avecLevier(page, 'banc-convention', '1')
       await avecLevier(page, 'banc-remede', '1')
@@ -1265,11 +1265,12 @@ const VISITES_DE_LA_CONVENTION = [
 
 // LES RELEVÉS OFX ET QIF, DONNÉS À L'IMPORT (19/12/2026) : le chemin que le premier praticien réel prendra sans doute, jamais vu dans un
 // navigateur avant ce passage (le banc n'importait que du CSV et du PDF). Contenu FICTIF construit ici, sous le levier `banc-convention` du
-// faux (septembre 2026 se clôt le 30/09 sur 5 000,00 € au compte du cabinet infirmier, d1). Deux états, que la balise `banc-drapeaux` dit :
-// `CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU` baissé (l'import d'hier : aucune phrase d'ouverture, aucune question, le relevé s'importe
-// sans contrôle) ou levé par `BANC_DRAPEAUX` (l'OFX d'octobre, qui s'ouvre sur la clôture de septembre, se dit contrôlé ; celui de novembre,
-// qui ne s'enchaîne à rien, demande le solde du matin, et le solde saisi dit avant le clic s'il boucle). Le QIF ne porte aucun solde : il
-// n'est jamais contrôlé, dans les deux états. La même visite se rejoue sous chaque état ; `ofx/solde-saisi` n'existe que drapeau levé.
+// faux (septembre 2026 se clôt le 30/09 sur 5 000,00 € au compte du cabinet infirmier, d1). `CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU`
+// est levé dans l'application depuis le 20/12/2026 (OFX-COUV-Q1 (A), OFXV-Q1 (A), OFXV-Q3 (B)) : les visites sont servies nues (le banc ne
+// baisse aucun drapeau ; l'import d'hier, drapeau baissé, reste éprouvé par BanqueTab.test.tsx). L'OFX d'octobre, qui s'ouvre sur la clôture
+// de septembre, se dit contrôlé ; celui qui commence le 30/09, jour où septembre se clôt le soir, s'enchaîne « veille au soir » et n'importe
+// pas son opération de ce jour, dit avant le clic ; celui de novembre, qui ne s'enchaîne à rien, demande le solde du matin, et le solde
+// saisi dit avant le clic s'il boucle — l'import retenu tant qu'il ne boucle pas. Le QIF ne porte aucun solde : il n'est jamais contrôlé.
 async function deposerUnReleveOfx(page, cas) {
   const carte = CARTE_DE_L_IMPORT(page)
   const { name, mimeType, texte } = RELEVES_OFX[cas]
@@ -1278,42 +1279,47 @@ async function deposerUnReleveOfx(page, cas) {
   await carte.getByText('Ce que l’import lira').waitFor({ timeout: 10000 })
   return carte
 }
-const drapeauDeLOfxLeve = async (page) => ((await page.locator('meta[name="banc-drapeaux"]').getAttribute('content', { timeout: 3000 }).catch(() => null)) ?? '')
-  .split(',').includes('CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU')
 const PHRASE_D_ENCHAINEMENT = /^Le solde d’ouverture de ce relevé est celui du relevé précédent de ce compte/
 const QUESTION_DE_L_OFX = /^Le solde d’ouverture de ce relevé OFX, au matin du /
 const BOUTON_IMPORTER = /^(?:Importer \d+ lignes?|Aucune ligne à importer)$/
-// Ce que l'aperçu doit montrer, par cas et par état du drapeau ; une faute lève, la visite se dit « non jouée » avec sa raison.
-async function ofxALEcran(carte, cas, leve) {
+// Ce que l'aperçu doit montrer, par cas ; une faute lève, la visite se dit « non jouée » avec sa raison.
+const PHRASE_DE_LA_JONCTION = /^1 opération du fichier datée du 30\/09\/2026 ne s’importe pas : le relevé précédent « releve-fictif-septembre-2026\.csv », clos le soir de ce jour, la compte déjà/
+async function ofxALEcran(carte, cas) {
   const phrase = await carte.getByText(PHRASE_D_ENCHAINEMENT).count()
   const question = await carte.getByRole('group', { name: QUESTION_DE_L_OFX }).count()
   const refus = await carte.getByText(/^Le solde d’ouverture de ce relevé est demandé ci-dessus/).count()
+  const jonction = await carte.getByText(PHRASE_DE_LA_JONCTION).count()
   const actif = await carte.getByRole('button', { name: BOUTON_IMPORTER }).isEnabled()
-  const attendu = !leve || cas === 'qif' ? { phrase: 0, question: 0, refus: 0, actif: true }
-    : cas === 'enchaine' ? { phrase: 1, question: 0, refus: 0, actif: true } : { phrase: 0, question: 1, refus: 1, actif: false }
-  const vu = { phrase, question, refus, actif }
-  if (JSON.stringify(vu) !== JSON.stringify(attendu)) throw new Error(`${cas}, drapeau ${leve ? 'levé' : 'baissé'} : attendu ${JSON.stringify(attendu)}, vu ${JSON.stringify(vu)}`)
+  const attendu = cas === 'qif' ? { phrase: 0, question: 0, refus: 0, jonction: 0, actif: true }
+    : cas === 'enchaine' ? { phrase: 1, question: 0, refus: 0, jonction: 0, actif: true }
+      : cas === 'jonction' ? { phrase: 1, question: 0, refus: 0, jonction: 1, actif: true }
+        : { phrase: 0, question: 1, refus: 1, jonction: 0, actif: false }
+  const vu = { phrase, question, refus, jonction, actif }
+  if (JSON.stringify(vu) !== JSON.stringify(attendu)) throw new Error(`${cas} : attendu ${JSON.stringify(attendu)}, vu ${JSON.stringify(vu)}`)
+  // OFXV-Q1 (A) : l'opération du jour de jonction hors du lot, le bouton le compte.
+  if (cas === 'jonction' && !(await carte.getByRole('button', { name: 'Importer 2 lignes' }).count())) throw new Error('jonction : le bouton ne compte pas 2 lignes')
   // L'aperçu signé : le crédit en positif, le débit en négatif, avant tout clic.
   const apercu = ((await carte.textContent()) ?? '').replace(/[\u202f\u00a0]/g, ' ')
   for (const signe of RELEVES_OFX[cas].signes) if (!apercu.includes(signe)) throw new Error(`${cas} : le montant signé « ${signe} » manque à l’aperçu`)
 }
 const VISITES_DE_L_OFX = [
-  ...['enchaine', 'demande', 'qif'].map((cas) => ({
+  ...['enchaine', 'jonction', 'demande', 'qif'].map((cas) => ({
     dossier: 'd1', onglet: 'banque', nom: `ofx/apercu-${cas}`,
     apres: async (page) => {
       await avecLevier(page, 'banc-convention', '1')
       try {
         const carte = await deposerUnReleveOfx(page, cas)
-        await ofxALEcran(carte, cas, await drapeauDeLOfxLeve(page))
+        await ofxALEcran(carte, cas)
         await (carte.getByRole('group', { name: QUESTION_DE_L_OFX }).or(carte.getByRole('button', { name: BOUTON_IMPORTER }))).first().scrollIntoViewIfNeeded()
       } finally {
         await sansLevier(page, 'banc-convention')
       }
     },
   })),
-  // L'OFX qui n'enchaîne pas, drapeau levé : le solde saisi dit avant le clic s'il boucle (juste, puis faux, puis illisible), le bouton rendu par la réponse.
+  // L'OFX qui n'enchaîne pas : le solde saisi dit avant le clic s'il boucle (juste, puis faux, puis illisible), le bouton rendu par la
+  // réponse — un solde qui ne boucle pas le retient (OFXV-Q3 (B)), « Je n’ai pas ce solde » le rend.
   {
-    dossier: 'd1', onglet: 'banque', nom: 'ofx/solde-saisi', drapeau: 'CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU',
+    dossier: 'd1', onglet: 'banque', nom: 'ofx/solde-saisi',
     apres: async (page) => {
       await avecLevier(page, 'banc-convention', '1')
       try {
@@ -1328,6 +1334,8 @@ const VISITES_DE_L_OFX = [
         // solde comptable du 30/11/2026 indique », écrit avant cette règle, et ne se jouait plus : délai de 5 s, 20/12/2026).
         await champ.fill('6800,00')
         await carte.getByText(/alors que le solde du soir du 29\/11\/2026 \(le solde comptable du 30\/11\/2026, moins les opérations du fichier datées de ce jour\) indique/).waitFor({ timeout: 5000 })
+        await carte.getByText(/^Avec le solde d’ouverture saisi, le relevé ne boucle pas \(écart de /).waitFor({ timeout: 5000 })
+        if (await carte.getByRole('button', { name: BOUTON_IMPORTER }).isEnabled()) throw new Error('un solde qui ne boucle pas laisse le bouton actif (OFXV-Q3)')
         await champ.fill('abc')
         await champ.blur()
         await carte.getByText(/^Le solde d’ouverture saisi ne se lit pas comme un montant/).waitFor({ timeout: 5000 })
@@ -1346,9 +1354,8 @@ const VISITES_DE_L_OFX = [
       await avecLevier(page, 'banc-convention', '1')
       await avecLevier(page, 'banc-ecritures', '1')
       try {
-        const leve = await drapeauDeLOfxLeve(page)
         const carte = await deposerUnReleveOfx(page, cas)
-        if (cas === 'demande' && leve) {
+        if (cas === 'demande') {
           await carte.getByRole('radio', { name: /^Je saisis le solde du matin du 01\/11\/2026/ }).check()
           await carte.getByLabel(/^Solde au matin du 01\/11\/2026, en euros/).fill('6900,00')
         }
@@ -1358,11 +1365,9 @@ const VISITES_DE_L_OFX = [
         await carte.getByRole('button', { name: BOUTON_IMPORTER }).waitFor({ state: 'detached', timeout: 15000 })
         await page.waitForTimeout(500)
         const dite = alerte ?? '(aucune alerte)'
-        console.log(`  ofx/import-${cas} (drapeau ${leve ? 'levé' : 'baissé'}) : ${dite.replace(/\n+/g, ' / ')}`)
-        // Contrôlé (enchaîné ou saisi), l'import ne dit jamais « sans vérification » ; sinon, il le dit (le QIF n'a aucun solde à dire).
-        const controle = leve && cas !== 'qif'
-        if (controle && /sans vérification/i.test(dite)) throw new Error(`l’import contrôlé se dit sans vérification : ${dite.slice(0, 120)}`)
-        if (!controle && cas !== 'qif' && !/sans vérification/i.test(dite)) throw new Error(`l’import sans contrôle ne le dit pas : ${dite.slice(0, 120)}`)
+        console.log(`  ofx/import-${cas} : ${dite.replace(/\n+/g, ' / ')}`)
+        // Contrôlé (enchaîné ou saisi), l'import ne dit jamais « sans vérification » (le QIF n'a aucun solde à dire).
+        if (cas !== 'qif' && /sans vérification/i.test(dite)) throw new Error(`l’import contrôlé se dit sans vérification : ${dite.slice(0, 120)}`)
       } finally {
         await sansLevier(page, 'banc-ecritures')
         await sansLevier(page, 'banc-convention')

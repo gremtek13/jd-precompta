@@ -1,7 +1,7 @@
 // LES RELEVÉS OFX ET QIF FICTIFS du banc (19/12/2026) : le contenu est construit ici, aucun nom réel, aucun fichier du dépôt. `debordements.mjs`
 // (visites `ofx/*`) et `parcoursDuCabinet.mjs` (l'iPhone émulé) les donnent à l'import de l'onglet Banque. Septembre 2026 se clôt le
-// 30/09 sur 5 000,00 € au compte du cabinet infirmier sous le levier `banc-convention` : l'OFX d'octobre s'enchaîne à lui, celui de novembre
-// ne s'enchaîne à rien. Le QIF ne porte aucun solde ; ses dates ont un jour au-delà de 12, sinon l'ordre jour/mois n'est pas prouvé et l'import refuse.
+// 30/09 sur 5 000,00 € au compte du cabinet infirmier sous le levier `banc-convention` : l'OFX d'octobre s'enchaîne à lui (au matin du 1er,
+// ou, commencé le 30/09, au soir de ce jour), celui de novembre ne s'enchaîne à rien. Le QIF ne porte aucun solde ; ses dates ont un jour au-delà de 12, sinon l'ordre jour/mois n'est pas prouvé et l'import refuse.
 const OFX_FICTIF = (operations, { debut, fin, solde, au }) => [
   'OFXHEADER:100', 'DATA:OFXSGML', 'VERSION:102', 'SECURITY:NONE', 'ENCODING:USASCII', 'CHARSET:1252', 'COMPRESSION:NONE', 'OLDFILEUID:NONE', 'NEWFILEUID:NONE', '',
   '<OFX>', '<BANKMSGSRSV1>', '<STMTTRNRS>', '<TRNUID>0', '<STMTRS>', '<CURDEF>EUR',
@@ -16,6 +16,13 @@ export const RELEVES_OFX = {
     name: 'releve-fictif-octobre-2026.ofx', mimeType: 'application/x-ofx', signes: ['1 250,40', '-45,90'],
     texte: OFX_FICTIF([['20261003', 1250.4, 'VIR CPAM TIERS PAYANT OCTOBRE'], ['20261006', -45.9, 'CB PHARMACIE CENTRALE']],
       { debut: '20261001', fin: '20261031', solde: 6204.5, au: '20261031' }),
+  },
+  // OFXV-Q1 (A) : octobre qui commence le 30/09, jour où septembre se clôt le soir — enchaîné « veille au soir », son opération du
+  // 30/09, que septembre compte déjà, ne s'importe pas (deux lignes entrent sur trois).
+  jonction: {
+    name: 'releve-fictif-octobre-2026-depuis-le-30.ofx', mimeType: 'application/x-ofx', signes: ['1 250,40', '-45,90', '-20,00'],
+    texte: OFX_FICTIF([['20260930', -20, 'CB BOULANGERIE FICTIVE'], ['20261003', 1250.4, 'VIR CPAM TIERS PAYANT OCTOBRE'],
+      ['20261006', -45.9, 'CB PHARMACIE CENTRALE']], { debut: '20260930', fin: '20261031', solde: 6204.5, au: '20261031' }),
   },
   demande: {
     name: 'releve-fictif-novembre-2026.ofx', mimeType: 'application/x-ofx', signes: ['980,00', '-312,00'],
