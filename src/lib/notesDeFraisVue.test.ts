@@ -331,7 +331,7 @@ describe('au nom de qui est le justificatif (MANQ2-Q2 (A), FE-109)', () => {
   })
 })
 
-// KM2027-Q1 (la préparée n° 60, `BAREME_DU_DERNIER_MILLESIME_PREVU` baissé jusqu'à elle) : les deux états joués. Baissé, une note
+// KM2027-Q1 (la n° 60, `BAREME_DU_DERNIER_MILLESIME_PREVU` levé depuis son rangement) : les deux états joués. Baissé, une note
 // datée après le dernier millésime du barème se refuse comme hier, sous l'année ; levé, elle se calcule au dernier, le formulaire
 // le dit, et la note le garde — que son détail dit, à l'un et l'autre espace.
 describe('une note de kilomètres datée après le dernier millésime du barème (KM2027-Q1)', () => {

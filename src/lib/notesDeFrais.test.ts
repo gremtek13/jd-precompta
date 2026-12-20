@@ -334,7 +334,7 @@ describe('MANQ2-Q2 (A) : au nom de qui est le justificatif (préparée n° 41, 3
 // KM2027-Q1 — LA N° 60 (`bareme_du_dernier_millesime_publie`, préparée le 19/12/2026, collée le 20/12/2026, 331) : une note de
 // kilomètres datée après le dernier millésime du barème que la base tient prend ce dernier, et le garde (`millesime_du_bareme`).
 // Les trois corps qu'elle remplace sont ceux de production aux seuls remplacements nommés ci-dessous (scratchpad : composer.py),
-// que ce test défait ; son retour les rend à l'octet. `BAREME_DU_DERNIER_MILLESIME_PREVU` reste baissé jusqu'à son rangement.
+// que ce test défait ; son retour les rend à l'octet. `BAREME_DU_DERNIER_MILLESIME_PREVU` levé au commit qui suit son rangement.
 const NOM_60 = 'bareme_du_dernier_millesime_publie'
 const RANGEE_60 = readdirSync(SCHEMA).find((n) => /^\d{14}_/.test(n) && n.slice(15) === `${NOM_60}.sql`)
 const PREPAREE_60 = readFileSync(RANGEE_60 ? new URL(RANGEE_60, SCHEMA) : new URL(`20261219160000_${NOM_60}.sql`, PREPAREES), 'utf8')
@@ -391,11 +391,11 @@ describe('KM2027-Q1 : la note de kilomètres au dernier millésime du barème (p
   const PRODUCTION = ['d4cbde011d0ee3057438f39ef39be72c', '84428a945ce624530052020e75270d79', '6c9be621e18b8b81efc94f9a11a46ffe']
 
   // Collée par le cabinet le 20/12/2026 (331) : rangée dans l'export sous 20261220130000, son retour resté dans retour/.
-  it('la migration rangée dans l’export, son retour à côté ; le drapeau, baissé, se lève au commit qui suit', () => {
-    expect(migrationRangee(NOM_60)).toBe(true)
+  it('le drapeau suit l’export : levé, la migration rangée, son retour à côté', () => {
+    expect(BAREME_DU_DERNIER_MILLESIME_PREVU).toBe(migrationRangee(NOM_60))
+    expect(BAREME_DU_DERNIER_MILLESIME_PREVU).toBe(true)
     expect(RANGEE_60).toBe(`20261220130000_${NOM_60}.sql`)
     expect(readdirSync(PREPAREES)).not.toContain(`20261219160000_${NOM_60}.sql`)
-    expect(BAREME_DU_DERNIER_MILLESIME_PREVU).toBe(false)
     expect(definitionsDans(PREPAREE_60, 'enregistrer_note_de_frais')).toHaveLength(2)
     expect(definitionsDans(PREPAREE_60, 'soumettre_note_de_frais')).toHaveLength(1)
     expect(definitionsDans(PREPAREE_60, 'millesime_du_bareme_des_notes')).toHaveLength(1)

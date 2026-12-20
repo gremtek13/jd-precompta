@@ -48,7 +48,7 @@ import DecisionDeLaNoteDeFrais, { type DecisionSaisie } from '../components/Deci
 // rien ne se refuse, et « Non précisé » reste offert. Baissé, ni le choix ni sa ligne, et l'enregistrement part à quatorze
 // paramètres, comme hier.
 //
-// KM2027-Q1 (la préparée n° 60, pas appliquée), sous `BAREME_DU_DERNIER_MILLESIME_PREVU`, baissé : des kilomètres datés après le
+// KM2027-Q1 (la n° 60, en production depuis le 20/12/2026), sous `BAREME_DU_DERNIER_MILLESIME_PREVU`, levé : des kilomètres datés après le
 // dernier millésime du barème se calculent à ce dernier, que le formulaire dit sous le montant (`avisDuBaremeDeLaNote`) et que
 // la note garde (`detailDesKilometres` le lit) ; baissé, la saisie d'une année sans barème se refuse avant le clic, comme hier.
 
