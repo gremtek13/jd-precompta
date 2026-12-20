@@ -1080,6 +1080,13 @@ describe('l’instantané d’une preuve, gardé avec la décision', () => {
       modele: { ...donnees({}).modele, mode: 'engagement' },
       inventaire: { etat: 'lu', operations: [], provisions: [], declarations: [{ id: 'i1', exercice: 2025, retire_le: null }] },
     }),
+    // REV-CAISSE-Q1 : le compte de la caisse, la caisse lue en entier (une ouverture seule).
+    preuve('530000', 5000, {
+      caisse: { etat: 'lue', caisse: {
+        compteCaisse: '530000', ouvertures: [{ date: '2025-01-01', compte: '530000', sens: 'debit', montant: 50 }],
+        operations: [], mouvements: [], encaissements: [], factures: [],
+      } },
+    }),
   ]
 
   it('se relit tel qu’il a été gardé, pour chaque preuve', () => {

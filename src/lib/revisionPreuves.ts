@@ -25,6 +25,7 @@ import {
 } from './inventaireDesControles'
 import { LIBELLES_DES_NATURES } from './inventaireEcran'
 import { indexDesEcrituresLibres, referenceDeLEcritureLibre, type EcrituresLibresDesExports } from './ecrituresLibresDesExports'
+import { fluxAvantLOuverture, fluxDeLaCaisse, type EtatDeLaCaisse, type SourceDuFlux } from './caisse'
 
 // LES PREUVES QUE L'APPLICATION PROPOSE POUR UN SOLDE DE BILAN (ligne 41, étape R2 ; conception du 09/10/2026,
 // HISTORIQUE.md, « LA RÉVISION DES COMPTES : LA CONCEPTION », § 3.6). Un module PUR : il ne lit rien en base, n'appelle
@@ -96,7 +97,18 @@ export interface DonneesDesPreuves {
   // plus tard le 31 décembre n'est plus attendu, ni au compte du bien, ni à son amortissement. Sans défaut : la lecture de la Vue
   // d'ensemble les porte, et une lecture illisible arrête la révision entière.
   sorties: SortiesDuRegistre
+  // LA CAISSE DU DOSSIER (REV-CAISSE-Q1 (A) ; lib/caisseDesPreuves.ts) : `sans_objet` tant que la caisse n'est pas en base — le
+  // compte de la caisse reste sans preuve, au caractère près —, `incomplete` lue en partie (la preuve ne propose rien), ou
+  // lue en entier : son solde au 31 décembre se propose, sans valoir un comptage. Sans défaut : la Révision la tire de la
+  // lecture de la Vue d'ensemble.
+  caisse: CaisseDesPreuves
 }
+
+/** La caisse que la Révision passe aux preuves (REV-CAISSE-Q1 ; composée par lib/caisseDesPreuves.ts). */
+export type CaisseDesPreuves =
+  | { etat: 'sans_objet' }
+  | { etat: 'incomplete' }
+  | { etat: 'lue'; caisse: EtatDeLaCaisse }
 
 // ── Ce qu'une preuve rend ─────────────────────────────────────────────────────────────────────────────────────────
 
@@ -104,7 +116,7 @@ export interface DonneesDesPreuves {
 // une valeur ajoutée au type sans l'être à la liste ferait refuser un instantané juste.
 export const TYPES_DE_PREUVE = [
   'releve', 'virements-internes', 'registre-valeurs', 'registre-amortissements', 'echeancier', 'declarations-tva',
-  'ouverture', 'decomposition-exploitant', 'inventaire', 'aucune',
+  'ouverture', 'decomposition-exploitant', 'inventaire', 'caisse', 'aucune',
 ] as const
 export type TypeDePreuve = (typeof TYPES_DE_PREUVE)[number]
 
@@ -140,6 +152,8 @@ export const CLES_DE_FAITS = [
   'inventaire-non-declare', 'regularisations-a-recomposer',
   // Les écritures libres de l'expert-comptable (EL6), sur tout compte.
   'ecritures-libres',
+  // La caisse (REV-CAISSE-Q1).
+  'caisse-lue-en-partie', 'caisse-negative', 'caisse-avant-l-ouverture',
 ] as const
 export type CleDeFait = (typeof CLES_DE_FAITS)[number]
 
@@ -263,6 +277,12 @@ export function textesDesPreuves(
       netablitPas: 'La régularisation elle-même : elle est saisie par le cabinet, et la pièce citée ne prouve ni le prorata ni '
         + 'l’évaluation d’un risque ; une régularisation oubliée.',
     },
+    caisse: {
+      etablit: `Le solde de la caisse tenue dans l’application au 31 décembre — l’ouverture, les opérations saisies, les `
+        + `mouvements du relevé classés au ${plan.caisse} et les espèces des factures sans mouvement —, comparé au compte.`,
+      netablitPas: 'Les espèces réellement présentes : ce solde se calcule opération par opération, il ne vaut pas un comptage '
+        + '— le procès-verbal du comptage au 31 décembre se cite — ; une recette ou une dépense en espèces jamais saisie.',
+    },
     aucune: {
       etablit: 'Rien : l’application ne tient aucune preuve de ce solde.',
       netablitPas: 'Le solde lui-même : un contrat, un acte, un relevé de compte courant se cite.',
@@ -281,6 +301,7 @@ function titreDe(type: TypeDePreuve, annee: number): string {
     case 'ouverture': return 'Ouverture de l’exercice'
     case 'decomposition-exploitant': return 'Composition du compte de l’exploitant'
     case 'inventaire': return `Inventaire ${annee}`
+    case 'caisse': return `Caisse au 31/12/${annee}`
     case 'aucune': return 'Aucune preuve de l’application'
   }
 }
@@ -1156,6 +1177,67 @@ function preuveDeLInventaire(compte: string, soldeCentimes: number, d: DonneesDe
   return conclure('inventaire', compte, d, soldeCentimes, attendu.attenduCentimes, verdictForce, raison, faits, detail, sources)
 }
 
+// ── La caisse (53…) ───────────────────────────────────────────────────────────────────────────────────────────────────
+
+const LIBELLES_DES_FLUX: Readonly<Record<SourceDuFlux, string>> = {
+  ouverture: 'Ouverture de la caisse',
+  operation: 'Opérations saisies',
+  mouvement: 'Mouvements du relevé classés sur la caisse',
+  encaissement: 'Espèces des factures, sans mouvement',
+}
+
+// LE SOLDE DE LA CAISSE TENUE DANS L'APPLICATION AU 31 DÉCEMBRE (REV-CAISSE-Q1 (A), 20/12/2026) : la caisse rejouée jour par jour
+// comme la base la rejoue (lib/caisse.ts, `fluxDeLaCaisse` : depuis le premier jour qu'elle compte), jusqu'au 31 décembre de
+// l'exercice, comparée au solde du compte. Elle NE VAUT PAS UN COMPTAGE, et le dit (`netablitPas`) : le procès-verbal du
+// comptage se cite. Lue en partie, elle ne propose rien. Une caisse négative un jour de l'exercice ne conclut pas — une recette
+// ou un apport manque peut-être —, et des flux d'avant l'ouverture comptés alors que la reprise ne porte pas la caisse se disent :
+// ils sont dans les comptes repris. Le détail compte par source, sans libellé ni nom : rien de saisi n'entre dans le texte.
+function preuveDeLaCaisse(compte: string, soldeCentimes: number, d: DonneesDesPreuves): PreuveProposee {
+  if (d.caisse.etat !== 'lue') {
+    return conclure('caisse', compte, d, soldeCentimes, null, 'incomplete', 'la caisse n’est pas lue en entier : rien ne se propose.',
+      [fait('caisse-lue-en-partie', 'La caisse n’est pas lue en entier : la preuve ne propose aucun solde.', null, null)], [], [])
+  }
+  const caisse = d.caisse.caisse
+  const debut = `${d.annee}-01-01`
+  const fin = `${d.annee}-12-31`
+  const flux = fluxDeLaCaisse(caisse).filter((f) => f.jour <= fin)
+  const attendu = flux.reduce((s, f) => s + f.centimes, 0)
+  const parSource = new Map<SourceDuFlux, { nombre: number; centimes: number }>()
+  for (const f of flux) {
+    const p = parSource.get(f.source) ?? { nombre: 0, centimes: 0 }
+    parSource.set(f.source, { nombre: p.nombre + 1, centimes: p.centimes + f.centimes })
+  }
+  const detail: LigneDeDetail[] = (Object.keys(LIBELLES_DES_FLUX) as SourceDuFlux[]).flatMap((s) => {
+    const p = parSource.get(s)
+    return p === undefined ? [] : [{ libelle: `${LIBELLES_DES_FLUX[s]} (${p.nombre})`, montantCentimes: p.centimes, reference: null }]
+  })
+  const faits: FaitDeLaPreuve[] = []
+  // Le premier jour de l'exercice où la caisse finit négative : les soldes de fin de jour, cumulés depuis son premier jour.
+  let solde = 0
+  let negatif: { jour: string; centimes: number } | null = null
+  const parJour = new Map<string, number>()
+  for (const f of flux) parJour.set(f.jour, (parJour.get(f.jour) ?? 0) + f.centimes)
+  for (const jour of [...parJour.keys()].sort()) {
+    solde += parJour.get(jour) as number
+    if (negatif === null && jour >= debut && solde < 0) negatif = { jour, centimes: solde }
+  }
+  if (negatif !== null) {
+    faits.push(fait('caisse-negative', `La caisse est négative le ${formatDate(negatif.jour)} (${soldeEnMots(negatif.centimes)}) : `
+      + 'une recette ou un apport en espèces manque peut-être.', negatif.centimes, null))
+  }
+  const avant = fluxAvantLOuverture(caisse).filter((f) => f.compte)
+  if (avant.length > 0) {
+    const total = avant.reduce((s, f) => s + f.centimes, 0)
+    faits.push(fait('caisse-avant-l-ouverture', `${pluriel(avant.length, 'flux daté d’avant l’ouverture du dossier compte', 'flux datés '
+      + 'd’avant l’ouverture du dossier comptent')} dans la caisse (${soldeEnMots(total)}) alors que la reprise ne la porte pas : `
+      + 'ils sont dans les comptes repris.', total, avant.length))
+  }
+  // Négative, elle ne conclut pas même tombée juste ; un écart se dit comme tel.
+  const verdictForce: VerdictDePreuve | null = negatif !== null && soldeCentimes === attendu ? 'incomplete' : null
+  return conclure('caisse', compte, d, soldeCentimes, attendu, verdictForce,
+    negatif !== null ? `la caisse est négative le ${formatDate(negatif.jour)}.` : null, faits, detail, [])
+}
+
 // ── Les écritures libres de l'expert-comptable (EL6) ───────────────────────────────────────────────────────────────
 
 // UNE ÉCRITURE LIBRE EST UNE PREUVE PROPOSÉE DES COMPTES QU'ELLE TOUCHE, QUI DIT UNE DÉCISION, PAS UN FAIT EXTÉRIEUR (conception 54,
@@ -1224,7 +1306,11 @@ function preuveDuCompteSeul(compte: string, soldeCentimes: number, d: DonneesDes
   // Un compte que l'inventaire écrit se prouve par lui, l'inventaire offert à un dossier en engagement (INV6) ; sinon, la
   // preuve d'hier (aucune pour ces comptes).
   const parLInventaire = inventaireDesControles(d.inventaire, d.modele.mode).etat === 'lu' && compteProuveParLInventaire(compte)
-  switch (tenuParUnCompteBancaire ? 'releve' : parLInventaire ? 'inventaire' : typeDePreuveDuCompte(compte, d.modele.plan)) {
+  // Le compte de la caisse du plan se prouve par la caisse tenue dans l'application, dès qu'elle est en base (REV-CAISSE-Q1) ;
+  // absente, la preuve d'hier (aucune).
+  const parLaCaisse = d.caisse.etat !== 'sans_objet' && compte === d.modele.plan.caisse
+  switch (tenuParUnCompteBancaire ? 'releve' : parLInventaire ? 'inventaire' : parLaCaisse ? 'caisse'
+    : typeDePreuveDuCompte(compte, d.modele.plan)) {
     case 'releve': return preuveDuReleve(compte, soldeCentimes, d)
     case 'virements-internes': return preuveDesVirementsInternes(compte, soldeCentimes, d)
     case 'registre-valeurs': return preuveDuRegistreValeurs(compte, soldeCentimes, d)
@@ -1234,6 +1320,7 @@ function preuveDuCompteSeul(compte: string, soldeCentimes: number, d: DonneesDes
     case 'ouverture': return preuveDeLOuverture(compte, soldeCentimes, d)
     case 'decomposition-exploitant': return compositionDeLExploitant(compte, soldeCentimes, d)
     case 'inventaire': return preuveDeLInventaire(compte, soldeCentimes, d)
+    case 'caisse': return preuveDeLaCaisse(compte, soldeCentimes, d)
     case 'aucune': return conclure('aucune', compte, d, soldeCentimes, null, 'sans-preuve', null, [], [], [])
   }
 }
