@@ -56,6 +56,7 @@ import {
   colonneDeLaDateDeValeurDuReleve, decoderReleve, lireReleveOfxQif, NOM_DU_FORMAT, phraseDesSensDouteux, phraseDuSoldeAnnonce,
   REGLAGE_OFX_QIF, type EncodageDuReleve, type ReleveOfxQifLu,
 } from '../../lib/releveOfxQif'
+import { releveAImporterDepuisLesDocuments } from '../../lib/releveOfxQifDuPraticien'
 import { chargerControlesReleves, enregistrerControleReleve } from '../../lib/controlesReleves'
 import {
   COUVERTURE_RELUE_PREVUE, conventionAGarder, conventionALImport, REFUS_SANS_CONVENTION, type ConventionALImport,
@@ -3849,8 +3850,9 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
 
   // Une même catégorie "relevé bancaire" peut désormais contenir des CSV et des PDF (classification
   // automatique par extension pour les CSV, voir DocumentsTab/ImportDossierModal) — chaque sous-onglet
-  // ne doit proposer que les fichiers qu'il sait effectivement traiter.
-  const documentsReleveCsv = documentsReleve.filter((d) => d.nom_fichier.toLowerCase().endsWith('.csv'))
+  // ne doit proposer que les fichiers qu'il sait effectivement traiter. Celui du CSV lit aussi un OFX ou un QIF, que le praticien
+  // dépose depuis « Mes pièces » (PRAT-OFX-Q1 (A), `releveAImporterDepuisLesDocuments`) : il les propose avec les CSV.
+  const documentsReleveCsv = documentsReleve.filter((d) => releveAImporterDepuisLesDocuments(d.nom_fichier))
   const documentsRelevePdf = documentsReleve.filter((d) => d.nom_fichier.toLowerCase().endsWith('.pdf'))
 
   function updatePdfRow(index: number, patch: Partial<LignePdfCorrigee>) {

@@ -98,9 +98,11 @@ describe('chaque préparateur d’un fichier choisi passe par le refus des borde
 
   it('aucune faute, au-dessus d’un plancher', () => {
     expect(fautesDesPreparateurs(liste)).toEqual([])
-    // Le plancher : les quatre préparateurs d'un fichier choisi (pièce, document du cabinet, original d'import, procès-verbal).
+    // Le plancher : les cinq préparateurs d'un fichier choisi (pièce, dépôt du praticien, document du cabinet, original d'import,
+    // procès-verbal). Le dépôt du praticien depuis le 20/12/2026 (PRAT-OFX-Q1 (A)) : un relevé OFX ou QIF borné sous le refus,
+    // tout autre fichier par `preparerPiece`.
     expect(liste.filter((p) => !(p.nom in EXCEPTIONS)).map((p) => p.nom).sort())
-      .toEqual(['preparerDocumentDuCabinet', 'preparerOriginalDImport', 'preparerPiece', 'preparerProcesVerbal'])
+      .toEqual(['preparerDepotDuPraticien', 'preparerDocumentDuCabinet', 'preparerOriginalDImport', 'preparerPiece', 'preparerProcesVerbal'])
     expect(Object.keys(EXCEPTIONS)).toHaveLength(3)
   })
 

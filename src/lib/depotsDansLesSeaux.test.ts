@@ -4,7 +4,7 @@ import ts from 'typescript'
 import { beforeAll, describe, expect, it } from 'vitest'
 import {
   TYPES_DES_DOCUMENTS_DU_CABINET, TYPES_DES_FICHIERS_DE_PIECE, TYPES_DES_LOGOS, TYPES_DES_LOGOS_DE_FACTURE,
-  TYPES_DES_ORIGINAUX_D_IMPORT, typeSansParametres,
+  TYPES_DES_ORIGINAUX_D_IMPORT, TYPES_DU_DEPOT_DU_PRATICIEN, typeSansParametres,
 } from './bornesStockage'
 import {
   bornesDeLaMigration, fichierDeLaMigrationDuLogo, seauDeLaMigrationDuLogo, texteDeLaMigration, type BornesLues,
@@ -77,6 +77,8 @@ export interface Analyse { depots: Depot[]; fautes: string[]; lus: number }
 
 const PREPARATEURS_A_SEAU_FIXE: Record<string, { seau: string; types: readonly string[] }> = {
   preparerPiece: { seau: 'pieces', types: TYPES_DES_FICHIERS_DE_PIECE },
+  // Le dépôt du praticien (PRAT-OFX-Q1 (A)) : les types d'une pièce, et le texte brut d'un relevé OFX ou QIF, que le seau admet déjà.
+  preparerDepotDuPraticien: { seau: 'pieces', types: TYPES_DU_DEPOT_DU_PRATICIEN },
   preparerLogo: { seau: 'cabinet-logos', types: TYPES_DES_LOGOS },
   // Le logo des factures (étape A5c1) : le seau privé des ventes.
   preparerLogoDeFacture: { seau: 'ventes', types: TYPES_DES_LOGOS_DE_FACTURE },

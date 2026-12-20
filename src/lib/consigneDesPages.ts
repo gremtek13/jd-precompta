@@ -23,8 +23,8 @@ export const LIGNE_DES_PAGES_SOUS_LA_PHOTO = `La photo ne prend qu’une page : 
 /**
  * Ce que la zone de dépôt de « Mes pièces » accepte, accordé à la consigne : plusieurs PIÈCES à la fois — jamais « plusieurs fichiers »,
  * qu'on lisait aussi comme les pages d'une même facture —, chacune en un fichier. `poidsMax` : le plafond d'un fichier, déjà écrit
- * (`poids(TAILLE_MAX_PIECE)`).
+ * (`poids(TAILLE_MAX_PIECE)`). Un relevé bancaire aussi en OFX ou en QIF (PRAT-OFX-Q1 (A), lib/releveOfxQifDuPraticien.ts).
  */
 export function ceQueLaZoneAccepte(poidsMax: string): string {
-  return `Factures, reçus, notes de frais, relevés bancaires (CSV), appels de cotisation — plusieurs pièces à la fois, un fichier par pièce, ${poidsMax} au plus chacun.`
+  return `Factures, reçus, notes de frais, relevés bancaires (CSV, OFX ou QIF), appels de cotisation — plusieurs pièces à la fois, un fichier par pièce, ${poidsMax} au plus chacun.`
 }

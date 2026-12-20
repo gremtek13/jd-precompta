@@ -22,6 +22,8 @@ describe('la consigne des pages', () => {
 
   it('la zone de dépôt dit plusieurs PIÈCES à la fois, jamais « plusieurs fichiers », qui contredirait la consigne', () => {
     const phrase = ceQueLaZoneAccepte('20 Mo')
+    // Un relevé bancaire aussi en OFX ou en QIF (PRAT-OFX-Q1 (A), 20/12/2026).
+    expect(phrase).toContain('relevés bancaires (CSV, OFX ou QIF)')
     expect(phrase).toContain('plusieurs pièces à la fois, un fichier par pièce, 20 Mo au plus chacun.')
     expect(phrase).not.toContain('plusieurs fichiers')
   })

@@ -5,6 +5,7 @@ import { decoderUtf8OuWindows1252, decoderWindows1252, type EncodageLu } from '.
 import { formatDate, formatMoney } from './format'
 import type { ReglageDeLImport } from './importReleve'
 import { natureDuLibelle } from './soldeReleve'
+import { formatOfxQif, type FormatOfxQif } from './formatOfxQif'
 
 // LE RELEVÉ IMPORTÉ EN OFX OU EN QIF : un recours quand le CSV d'une banque se lit mal. Presque toutes les banques
 // françaises proposent l'OFX (« Money », 1.x en SGML, 2.x en XML) et le QIF (« Quicken ») : des formats normalisés, où la
@@ -21,7 +22,9 @@ import { natureDuLibelle } from './soldeReleve'
 // relevé de banque montre déjà, pour confronter le fichier au compte choisi (`lib/importParCompte.ts`) — jamais le numéro
 // entier, jamais dans une ligne ni un message.
 
-export type FormatOfxQif = 'ofx-sgml' | 'ofx-xml' | 'qif'
+// Le format et sa reconnaissance vivent dans une feuille (lib/formatOfxQif.ts), que le dépôt du praticien lit aussi sans tirer ce
+// module (PRAT-OFX-Q1 (A)) ; réexportés ici sous le même nom.
+export { formatOfxQif, type FormatOfxQif } from './formatOfxQif'
 
 export const NOM_DU_FORMAT: Record<FormatOfxQif, string> = {
   'ofx-sgml': 'OFX 1.x (SGML, « Money »)',
@@ -83,14 +86,8 @@ export type LectureOfxQif =
 export type ReleveOfxQifLu = Extract<LectureOfxQif, { refus: null }>
 
 // ── La reconnaissance, au CONTENU ────────────────────────────────────────────────────────────────────────────────────────
-// Jamais à l'extension : un « .ofx » qui est un CSV, ou un export sans extension, se lisent pour ce qu'ils sont.
-export function formatOfxQif(texte: string): FormatOfxQif | null {
-  const t = texte.replace(/^﻿/, '').trimStart()
-  if (/^OFXHEADER\s*:\s*100\b/i.test(t)) return 'ofx-sgml'
-  if (/^(<\?xml[^>]*\?>\s*)?(<!--[\s\S]*?-->\s*)*<\?OFX\b/i.test(t)) return 'ofx-xml'
-  if (/^!(Type|Account|Option|Clear)\b/i.test(t)) return 'qif'
-  return null
-}
+// `formatOfxQif` (lib/formatOfxQif.ts) : jamais à l'extension — un « .ofx » qui est un CSV, ou un export sans extension, se lisent
+// pour ce qu'ils sont.
 
 // ── L'encodage ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 // L'OFX 1.x dit le sien dans son en-tête (`ENCODING:UTF-8`, ou `CHARSET:1252` / `ISO-8859-1`), l'OFX 2.x dans sa déclaration
