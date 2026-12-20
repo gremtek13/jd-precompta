@@ -220,6 +220,18 @@ export function pagesLuesBaissees(source: string): string {
   return muter(source, [[PAGES_LUES_LEVEES, PAGES_LUES_BAISSEES]])
 }
 
+/** La constante d'extract-piece qui rend la réservation d'une lecture que Textract refuse d'emblée (PAGES-Q3 (B), la préparée 67),
+ *  baissée : la source servie tant que la migration n'est pas en base, et celle de son retour. */
+export const PAGES_RENDUES_BAISSEES = 'const PAGES_RENDUES_AU_REFUS_D_EMBLEE_EN_BASE = false'
+/** La même, levée : la source d'extract-piece une fois la migration rangée dans l'export. */
+export const PAGES_RENDUES_LEVEES = 'const PAGES_RENDUES_AU_REFUS_D_EMBLEE_EN_BASE = true'
+
+/** La source d'extract-piece telle qu'elle se servira, la préparée 67 en base : la constante levée, rien d'autre de changé. Une
+ *  occurrence exactement de la constante baissée, sinon `muter` lève. */
+export function pagesRenduesLevees(source: string): string {
+  return muter(source, [[PAGES_RENDUES_BAISSEES, PAGES_RENDUES_LEVEES]])
+}
+
 /** L'adresse en vigueur des versions des paramètres d'un dossier, au sens de la préparée 66 (une version sans l'état de son adresse
  *  n'est pas proposée : la base d'aujourd'hui, la version courante). */
 function adresseEnVigueurDuFaux(monde: Monde, dossierId: string): unknown {
@@ -458,6 +470,11 @@ export interface Monde {
    * Vide par défaut.
    */
   pagesDuJour: Record<string, number>
+  /**
+   * Les pages rendues du même compteur (PAGES-Q3 (B), la préparée 67 `pages_rendues_au_refus_d_emblee`), par dossier, le jour du
+   * scénario : ce que `rendre_des_pages` ajoute quand il retire une réservation du compte, sous le plafond qu'on lui dit. Vide par défaut.
+   */
+  pagesRenduesDuJour: Record<string, number>
 }
 
 /** Ce qu'une fonction SQL qui rend un tableau (`returns text[]`) rend : UNE valeur, que PostgREST ne pagine ni ne tronque
@@ -490,6 +507,7 @@ export function nouveauMonde(): Monde {
     receptionsReservees: {},
     envoisDuJour: {},
     pagesDuJour: {},
+    pagesRenduesDuJour: {},
     hotes: {},
     textract: null,
     s3: null,
@@ -894,6 +912,28 @@ const FONCTIONS_SQL: Record<string, (monde: Monde, appelant: Appelant, args: Rec
     const pages = monde.pagesDuJour[args.p_dossier]
     if (pages === undefined) return false
     monde.pagesDuJour[args.p_dossier] = Math.max(pages - Number(args.p_reserve) + Number(args.p_lues), 0)
+    return true
+  },
+  // `rendre_des_pages(p_dossier, p_jour, p_reserve, p_plafond)` (la préparée 67, `pages_rendues_au_refus_d_emblee`, PAGES-Q3 (B)) :
+  // exécutable par le service seul, 42501 sinon ; 22023 hors des bornes ; tant que les pages rendues du dossier, plus le réservé,
+  // restent sous le plafond, le réservé quitte le compte (jamais sous zéro) et s'ajoute aux pages rendues : vrai ; sinon faux, rien
+  // ne change. Faux aussi sans compte du dossier.
+  rendre_des_pages: (monde, { role }, args) => {
+    if (Object.keys(args).sort().join() !== 'p_dossier,p_jour,p_plafond,p_reserve' || typeof args.p_jour !== 'string') {
+      throw new Error(`Faux PostgREST : rendre_des_pages(${JSON.stringify(args)}) n'est pas modélisé`)
+    }
+    if (role !== 'service') {
+      throw new ErreurPostgrest({ code: '42501', message: 'permission denied for function rendre_des_pages', status: 403 })
+    }
+    const entier = (v: unknown, min: number, max: number) => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max
+    if (typeof args.p_dossier !== 'string' || !entier(args.p_reserve, 1, 3_000) || !entier(args.p_plafond, 1, 1_000_000)) {
+      throw new ErreurPostgrest({ code: '22023', message: 'Une réservation se rend de 1 à 3000 pages.', status: 400 })
+    }
+    const pages = monde.pagesDuJour[args.p_dossier]
+    const rendues = monde.pagesRenduesDuJour[args.p_dossier] ?? 0
+    if (pages === undefined || rendues + Number(args.p_reserve) > Number(args.p_plafond)) return false
+    monde.pagesDuJour[args.p_dossier] = Math.max(pages - Number(args.p_reserve), 0)
+    monde.pagesRenduesDuJour[args.p_dossier] = rendues + Number(args.p_reserve)
     return true
   },
   // `adresse_de_reponse_du_dossier(p_dossier)` (migration `adresse_de_reponse`, en production, 323, MAIL-REPONSE-Q1) :
