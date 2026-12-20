@@ -9,7 +9,7 @@ import type { LectureComplete } from '../../lib/lectureComplete'
 import {
   avertissementDeLaCorrection, avertissementDuReglement, confirmationDeLaCorrection, confirmationDuReglement,
   confirmationDuRetraitDuPaiement, correctionDeLaFiche, correctionEnregistree, etatDeLaCaisseDeLaFiche, formulaireDeLaCorrection,
-  montantPropose, paiementNomme, paiementsDeLaPiece, pieceDuPaiement, refusDuRetraitDuPaiement, verdictDeLaCorrection,
+  montantPropose, paiementNomme, paiementsDeLaPiece, pieceDuPaiement, refusDuRetraitDuPaiement, regleeParLeReleve, verdictDeLaCorrection,
   verdictDuReglement, type FactureDuPaiement, type FormulaireDeLaCorrection, type LectureDeLaCaisseDeLaPiece,
 } from '../../lib/paiementParLaCaisseEcran'
 import type { PaiementsDesPieces } from '../../lib/rattachement'
@@ -119,6 +119,8 @@ export default function ReglementParLaCaisse({ dossierId, piece, factures, caiss
   const proposition = montantPropose(piece, sesPaiements)
   const montant = montantTape ?? proposition
   const verdict = 'piece' in laPiece ? verdictDuReglement({ date, montant }, ctx, donnees, laPiece.piece) : null
+  // Le relevé règle déjà toute la pièce (FICHE-CAISSE-Q1 (A)) : le geste ne s'offre plus, la raison se dit à sa place.
+  const dejaRegleeParLeReleve = 'piece' in laPiece ? regleeParLeReleve(laPiece.piece) : null
   // La pièce déjà payée par la banque, ou payée en trop : dit avant le clic, et repris par la confirmation (rien ne se refuse).
   const avertissement = verdict?.etat === 'permis' && 'piece' in laPiece
     ? avertissementDuReglement(laPiece.piece, donnees, Math.round(verdict.operation.montant * 100))
@@ -152,7 +154,7 @@ export default function ReglementParLaCaisse({ dossierId, piece, factures, caiss
   }
 
   async function regler() {
-    if (ecritureEnCours.current || verdict === null || verdict.etat !== 'permis') return
+    if (ecritureEnCours.current || dejaRegleeParLeReleve !== null || verdict === null || verdict.etat !== 'permis') return
     if (!window.confirm(confirmationDuReglement(piece.nom_fichier, verdict, caisse.modele.plan.caisse, avertissement))) return
     const { saisie } = verdict
     await agir(async () => {
@@ -297,7 +299,9 @@ export default function ReglementParLaCaisse({ dossierId, piece, factures, caiss
             Cette pièce ne se règle pas par la caisse d’ici : {laPiece.illisible}. Rechargez la page.
           </p>
         )
-        : (
+        : dejaRegleeParLeReleve !== null
+          ? <p className="muted" data-reglee-par-le-releve="">{dejaRegleeParLeReleve}</p>
+          : (
           <>
             <div className="field-row aligne-bas caisse-saisie">
               <div className="field">
