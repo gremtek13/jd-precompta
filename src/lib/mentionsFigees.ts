@@ -26,11 +26,8 @@ import type { ArticleExoneration, Dossier, FactureEmise, ParametresFacturation, 
 // src/lib/mentionsFigees.test.ts confronte chaque refus au texte de la fonction dans l'export et à l'essai
 // supabase/essais/mentionsFigees.sql, le numéro de TVA et la mention de l'entrepreneur individuel aux cas de l'essai.
 
-// LA MIGRATION EST EN BASE depuis le 29/10/2026 : `mentions_figees`, collée par le cabinet (version 20261029214359),
-// puis `iban_hors_des_parametres`, par l'outil (version 20261029214732). Le drapeau est levé ; l'étape A7b s'y range : le
-// formulaire d'une facture et la fenêtre d'un avoir envoient les clés neuves et disent ces refus avant le clic, l'aperçu
-// imprime ce que la facture a figé (lib/mentionsFigeesVue.ts). Chaque fonction de ce module se juge sans lui.
-export const MENTIONS_FIGEES_EXPORTEES: boolean = true
+// Réexporté de lib/mentionsFigeesDrapeau.ts, une feuille que lit l'accueil du client (accueilSansModuleLourd.test.ts).
+export { MENTIONS_FIGEES_EXPORTEES } from './mentionsFigeesDrapeau'
 
 // ── Les listes de la base, celles des articles (supabase/schema, migration `articles`) ──────────────────────────────
 // Une ligne de facture prend l'unité, la référence et la nature d'un article : leurs formes sont les siennes, et le test le

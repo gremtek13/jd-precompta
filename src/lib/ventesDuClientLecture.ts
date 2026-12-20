@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { motifDeLaLecture } from './motifAuClient'
-import { lireLesDroitsVentes } from './espaceVentes'
+import { lireLesDroitsVentes } from './droitsVentesDeLaBase'
 import { messageErreur } from './messageErreur'
 import { supabase } from './supabase'
 import type { ListesDesVentes } from './tuilesVentes'

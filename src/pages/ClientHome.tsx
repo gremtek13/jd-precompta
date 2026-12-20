@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
@@ -11,8 +11,8 @@ import {
 } from '../lib/resteAEnvoyer'
 import { PREMIERE_ANNEE_TENUE_PREVUE, premiereAnneeTenueDe } from '../lib/premiereAnneeTenue'
 import { IconBanque, IconBilan, IconCaisse, IconCamera, IconChecklist, IconDocuments, IconEcheancier, IconEcritures, IconEstimation, IconFactures, IconStatistiques, IconTresorerie, IconInformations, IconVirements } from '../components/icons'
-import { monAnalyseOuverte } from '../lib/analyseClient'
-import { mesComptesOuverts, SITUATIONS_PUBLIEES_EXPORTEES } from '../lib/situationsPubliees'
+import { monAnalyseOuverte } from '../lib/analyseClientDrapeau'
+import { mesComptesOuverts, SITUATIONS_PUBLIEES_EXPORTEES } from '../lib/situationsPublieesDrapeau'
 import EcheancierAccueil from './EcheancierAccueil'
 import KpiTile from '../components/widgets/KpiTile'
 import Widget from '../components/widgets/Widget'
@@ -25,20 +25,21 @@ import { COUVERTURE_EXPORTEE, lireLaCouverture, simulationOuverte, type MoisCouv
 import { useDroitsAffiches } from '../context/OptionsDuCabinetContext'
 import { useModulesOuverts } from '../context/ModulesOuverts'
 import { routeDuClientOuverte } from '../lib/modulesDuCabinet'
-import { mesVentesOuvertes } from '../lib/espaceVentes'
-import { VENTES_DU_CLIENT_EXPORTEES } from '../lib/encaissementsFactures'
-import AccueilVentesClient from './AccueilVentesClient'
+import { mesVentesOuvertes } from '../lib/espaceVentesDrapeau'
+import { VENTES_DU_CLIENT_EXPORTEES } from '../lib/encaissementsFacturesDrapeau'
+import LimiteDuChargement from '../components/LimiteDuChargement'
+import SqueletteDesVentesDeLAccueil from './SqueletteDesVentesDeLAccueil'
 import SoldeAccueil from './SoldeAccueil'
-import { maBanqueOuverte } from '../lib/banqueClient'
-import { CAISSE_DU_CLIENT_EXPORTEE, maCaisseOuverte } from '../lib/caisseClient'
-import { maTresorerieOuverte, TRESORERIE_A_90_JOURS_OFFERTE } from '../lib/tresorerieClient'
+import { maBanqueOuverte } from '../lib/banqueClientDrapeau'
+import { CAISSE_DU_CLIENT_EXPORTEE, maCaisseOuverte } from '../lib/caisseClientDrapeau'
+import { maTresorerieOuverte, TRESORERIE_A_90_JOURS_OFFERTE } from '../lib/tresorerieClientDrapeau'
 import { DOCUMENTS_ET_DEMANDES_PREVUS } from '../lib/documentsEtDemandes'
-import { mesDemandesOuvertes, mesDocumentsOuverts } from '../lib/documentsEtDemandesVue'
-import { lettresDuClientOuvertes, lettresDuClientPrevues } from '../lib/lettresDuClient'
+import { mesDemandesOuvertes, mesDocumentsOuverts } from '../lib/documentsEtDemandesVueDrapeau'
+import { lettresDuClientOuvertes, lettresDuClientPrevues } from '../lib/lettresDuClientDrapeau'
 import { ACHATS_DU_CLIENT_PREVUS } from '../lib/achatsClient'
-import { mesAchatsOuverts } from '../lib/achatsClientVue'
-import { NOTES_DE_FRAIS_PREVUES } from '../lib/notesDeFrais'
-import { mesNotesDeFraisOuvertes } from '../lib/notesDeFraisVue'
+import { mesAchatsOuverts } from '../lib/achatsClientVueDrapeau'
+import { NOTES_DE_FRAIS_PREVUES } from '../lib/notesDeFraisDrapeau'
+import { mesNotesDeFraisOuvertes } from '../lib/notesDeFraisVueDrapeau'
 import { useEcarteesDuClient } from '../lib/piecesJointesEcarteesClientLecture'
 import PiecesJointesEcarteesAccueil from './PiecesJointesEcarteesAccueil'
 import AvisChangementDeRib from '../components/AvisChangementDeRib'
@@ -55,6 +56,13 @@ import { forme } from '../lib/pluriel'
 import { LECTURES_DU_CLIENT_RESSERREES } from '../lib/caseDossier'
 import { filtreDeSesDepots, PHRASE_DE_TES_DEPOTS, phraseDeLaPorteeIllisible, TITRE_DE_TES_DEPOTS } from '../lib/lecturesDuClient'
 import { usePorteeDesLectures } from '../lib/lecturesDuClientLecture'
+
+// LES VENTES DE L'ACCUEIL, CHARGÉES À PART (19/12/2026). Leurs tuiles et l'encart « Facture électronique » ne se montrent qu'avec la
+// case « Ventes » de la société affichée, et tiraient dans le premier écran de TOUT client le registre des encaissements, la facture
+// électronique et l'e-reporting. Leur morceau se demande dès que la case est lue (l'effet plus bas), en même temps que les lectures
+// de l'accueil ; d'ici son arrivée, le squelette même qu'elles montrent avant leur lecture (SqueletteDesVentesDeLAccueil.tsx).
+const chargerLesVentesDeLAccueil = () => import('./AccueilVentesClient')
+const AccueilVentesClient = lazy(chargerLesVentesDeLAccueil)
 
 /** Le mot au singulier pour un seul, au pluriel sinon (0 compris : « 0 point »). */
 const accordeAuNombre = (n: number, un: string, plusieurs: string) => (n > 1 ? plusieurs : un)
@@ -127,6 +135,11 @@ export default function ClientHome() {
   // ou avec « Banque ») ou « Banque » seul, d'après les mêmes cases que ses tuiles. Sans l'une ni l'autre, le crochet reçoit `null`
   // et AUCUN appel ne part (la base refuserait). Lue à part, gardée avec la société : sa panne ne tait que sa ligne.
   const destinataireDuRib = destinataireDuClient(ventesOuvertes, banqueOuverte)
+  // Le morceau des ventes demandé dès que la case est lue, sans l'attendre : il arrive pendant les lectures de l'accueil, pas après.
+  // Un échec se tait ici ; la limite du chargement le dira au rendu, quand le `lazy` refera le même import.
+  useEffect(() => {
+    if (ventesOuvertes) chargerLesVentesDeLAccueil().catch(() => undefined)
+  }, [ventesOuvertes])
   const changementDuRib = useDernierChangementDeRib(destinataireDuRib === null ? null : dossierId)
   const [dossier, setDossier] = useState<Dossier | null>(null)
   const [pieces, setPieces] = useState<Piece[]>([])
@@ -639,7 +652,13 @@ export default function ClientHome() {
           </>)}
           {/* « À encaisser » et « À déclarer » (étape P4b) et l'encart « Facture électronique » (étape A6b2), d'après UNE lecture
               des ventes : seulement si « Mes ventes » est ouvert sur la société affichée. */}
-          {ventesOuvertes && <AccueilVentesClient key={`ventes-${dossierId}`} dossierId={dossierId} />}
+          {ventesOuvertes && (
+            <LimiteDuChargement key={`ventes-${dossierId}`}>
+              <Suspense fallback={<SqueletteDesVentesDeLAccueil />}>
+                <AccueilVentesClient dossierId={dossierId} />
+              </Suspense>
+            </LimiteDuChargement>
+          )}
 
           {dossierEntier && (
           <Widget

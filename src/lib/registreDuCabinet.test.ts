@@ -90,6 +90,7 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   ['src/pages/EcheancierAccueil.tsx', 2, PAGE_CLIENT],
   ['src/pages/PaiementParMaCaisse.tsx', 16, PAGE_CLIENT],
   ['src/pages/SoldeAccueil.tsx', 2, PAGE_CLIENT],
+  ['src/pages/SqueletteDesVentesDeLAccueil.tsx', 3, PAGE_CLIENT], // 19/12/2026 : le squelette des ventes de l'accueil, chargées à part
   ['src/pages/TuilesVentesClient.tsx', 6, PAGE_CLIENT],
   ['src/pages/dossier/ConnexionsClient.tsx', 29, PAGE_CLIENT],
   ['src/components/CarteEtatDuDossier.tsx', 1, PAGE_CLIENT],

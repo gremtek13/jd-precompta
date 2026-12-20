@@ -1,5 +1,6 @@
 import { arrondiFiscalALEuro } from './arrondiFiscal'
 import { POSTE_INDEMNITES_KM } from './declaration2035'
+import { SEUIL_ANNEXE_2035E, SEUIL_CVAE_A_PAYER } from './declaration2035ESeuils'
 
 // L'ANNEXE 2035-E : la valeur ajoutée produite au cours de l'exercice, qui sert à la CVAE (ligne 48 de la feuille de
 // route). Tirée de la 2035 elle-même, case par case, sans revenir aux pièces : c'est la 2035 déposée qui la porte, et un
@@ -16,15 +17,8 @@ import { POSTE_INDEMNITES_KM } from './declaration2035'
 // **Ce module ne calcule aucun impôt.** Il dit si l'annexe est due, ce qu'elle porte, et si une CVAE peut être due ; le
 // montant de la CVAE se liquide sur la 1329-DEF, qui n'est pas de son ressort.
 
-// « Les informations de l'annexe n° 2035-E-SD doivent être remplies lorsque le chiffre d'affaires réalisé par l'entreprise
-// au cours de la période de référence [...] est supérieur à 152 500 € hors taxes » [N, p. 11] — le seuil d'assujettissement
-// à la CVAE (CGI, art. 1586 ter). Strictement supérieur : à 152 500 € pile, l'annexe n'est pas due.
-export const SEUIL_ANNEXE_2035E = 152_500
-
-// En dessous, le taux de la CVAE est nul : l'entreprise est « assujettie non redevable », elle déclare et ne paie rien
-// (BOI-CVAE-LIQ-10 § 60, barème 2025 à 2029 ; brochure Impôts locaux 2026, aide-mémoire CVAE). À 500 000 € pile, la
-// formule du barème rend encore zéro.
-export const SEUIL_CVAE_A_PAYER = 500_000
+// Réexporté de lib/declaration2035ESeuils.ts, une feuille que lit l'accueil du client (accueilSansModuleLourd.test.ts).
+export { SEUIL_ANNEXE_2035E, SEUIL_CVAE_A_PAYER } from './declaration2035ESeuils'
 
 // Le plafonnement de la valeur ajoutée : 80 % du chiffre d'affaires jusqu'à 7,6 millions d'euros, 85 % au-delà [B, § 360].
 export const SEUIL_PLAFONNEMENT_85 = 7_600_000

@@ -2,6 +2,7 @@ import { remplirModele } from './encaissementsFactures'
 import { sirenDuDossier } from './factureElectronique'
 import { dateAParis, formatDate } from './format'
 import type { AdresseReception, FormeAdresseReception, VerificationAdresseReception } from './types'
+import { estUnJourCivil } from './jourCivil'
 
 // L'ADRESSE DE RÉCEPTION DES FACTURES ÉLECTRONIQUES D'UN DOSSIER (espace client, étape A6a ; conception : HISTORIQUE.md,
 // « L'ESPACE CLIENT, LOGICIEL DE GESTION DU CLIENT : LE PREMIER GROUPE, LA PARITÉ, ET AU-DELÀ », §A.6 ; MEG1-Q16, tranchée
@@ -189,15 +190,8 @@ export interface SaisieAdresseReception {
   remplace_id: string | null
 }
 
-const JOUR_CIVIL = /^(\d{4})-(\d{2})-(\d{2})$/
-
-/** Une date civile AAAA-MM-JJ qui existe au calendrier (ni un 31 juin, ni un mois 13). */
-export function estUnJourCivil(valeur: string): boolean {
-  const m = JOUR_CIVIL.exec(valeur)
-  if (!m) return false
-  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])))
-  return d.getUTCFullYear() === Number(m[1]) && d.getUTCMonth() === Number(m[2]) - 1 && d.getUTCDate() === Number(m[3])
-}
+// Réexporté de lib/jourCivil.ts, une feuille que lit l'accueil du client (accueilSansModuleLourd.test.ts).
+export { estUnJourCivil } from './jourCivil'
 
 // Une date que le champ ne donne pas n'est pas une saisie : PostgREST la refuserait avant la fonction, sous ses propres
 // mots. Le module ne la juge pas — il lève, comme sur un jour d'aujourd'hui qui n'en est pas un.

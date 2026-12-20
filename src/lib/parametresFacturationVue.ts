@@ -13,6 +13,7 @@ import {
 } from './parametresFacturation'
 import type { MoyenEncaissement, ParametresFacturation } from './types'
 import { MENTIONS_FIGEES_EXPORTEES } from './mentionsFigees'
+import { CONSEIL_VERIFICATION_RIB } from './conseilVerificationRib'
 
 // « PARAMÈTRES », À L'ÉCRAN (espace client, étape A5b1 ; MEG1-Q12, MEG1-Q13, A5-Q4 à A5-Q6, décisions du cabinet du
 // 16/10/2026). Un module PUR : il ne lit rien en base, n'appelle personne, ne lit pas l'horloge. Il dit ce que la vue
@@ -393,11 +394,8 @@ export function ceQueDeviendraLeRib(
 }
 
 // ── La confirmation d'un RIB (le cabinet seul) ───────────────────────────────────────────────────────────────────────
-// Le conseil que dit toute confirmation d'un RIB proposé, par « Confirmer le RIB » comme par un enregistrement qui en garde
-// l'IBAN (`ceQueDeviendraLeRib`) : une seule phrase, pour qu'aucun des deux chemins ne le taise.
-export const CONSEIL_VERIFICATION_RIB = 'Avant de le confirmer, vérifiez-le auprès du client par un autre moyen que '
-  + 'l’application — à un numéro de téléphone que vous connaissez déjà, par exemple : un accès « Ventes » peut être un '
-  + 'compte volé, et un faux RIB détourne les paiements de tous ses clients.'
+// Réexporté de lib/conseilVerificationRib.ts, une feuille que lit l'accueil du client (accueilSansModuleLourd.test.ts).
+export { CONSEIL_VERIFICATION_RIB } from './conseilVerificationRib'
 
 export interface ConfirmationDuRib {
   rib: ChampAffiche[]
