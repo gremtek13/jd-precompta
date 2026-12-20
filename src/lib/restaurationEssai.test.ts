@@ -48,6 +48,7 @@ import { CONSOMMATION_TENUE_PAR_LA_FONCTION, TABLES_DES_CONSOMMATIONS } from './
 import { SAUVEGARDES_TELECHARGEES_PREVUES, TABLES_DES_SAUVEGARDES_TELECHARGEES } from './sauvegardesTelechargees'
 import { SORTIE_D_IMMOBILISATION_PREVUE, TABLES_DES_SORTIES_D_IMMOBILISATIONS } from './sortieDImmobilisationEnBase'
 import { TABLES_DES_VEHICULES_AU_REEL, VEHICULES_AU_REEL_PREVUS } from './vehiculesAuReelEnBase'
+import { PART_PROFESSIONNELLE_DES_BIENS_PREVUE, TABLES_DES_PARTS_PROFESSIONNELLES } from './partProfessionnelleDesBiens'
 import { DEDUCTIONS_DU_MEDECIN_PREVUES, TABLES_DES_DEDUCTIONS_DU_MEDECIN } from './deductionsDuMedecinEnBase'
 import { CATEGORIES_COUVERTES_PREVUES, TABLES_DES_CATEGORIES_COUVERTES } from './categoriesCouvertesEnBase'
 import { NATURES_ET_SEUILS_PROPRES_PREVUS, TABLES_DES_NATURES_ET_SEUILS_PROPRES } from './franchiseParNature'
@@ -1588,9 +1589,30 @@ function blocDesNaturesDeRecette(texte: string): BlocDesVehiculesAuReel {
   }
 }
 
-const avecLesBlocs = (texte: string): PlanDeLEssai => avecLesVehiculesAuReel(avecLesVehiculesAuReel(avecLesVehiculesAuReel(
+// LES PARTS PROFESSIONNELLES DES BIENS (conception 71, la préparée 65) : un bloc à part, du même gabarit, met leur table juste AVANT
+// `vehicules_au_reel`, la table du bloc des véhicules : il s'applique APRÈS lui (sa migration exige celle des véhicules, l'ancre est
+// là dès que la table l'est) ; son chemin direct ; aucune vague.
+const MARQUE_DES_PARTS_PROFESSIONNELLES = '-- ══ Les parts professionnelles des biens (conception 71) ══'
+
+function blocDesPartsProfessionnelles(texte: string): BlocDesVehiculesAuReel {
+  const debut = texte.indexOf(MARQUE_DES_PARTS_PROFESSIONNELLES)
+  const corps = debut < 0 ? '' : texte.slice(debut, texte.indexOf('end $$;', debut))
+  const chemins: PlanDeLEssai['chemins'] = {}
+  for (const m of corps.matchAll(/\('(\w+)','(\w+)',(?:null|'(\w+)'),(?:null|'(\w+)')\)/g)) {
+    chemins[m[1]] = { acces: m[2], parent: m[3] ?? null, colonne: m[4] ?? null }
+  }
+  return {
+    avant: /where o\.table_nom = '(\w+)';/.exec(corps)?.[1] ?? null,
+    tables: [...corps.matchAll(/values \(v_rang, '(\w+)'\)/g)].map((m) => m[1]),
+    chemins,
+    recule: corps.includes('set rang = -(rang + 1) where rang >= v_rang;') && corps.includes('set rang = -rang where rang < 0;'),
+    conditionne: corps.includes("if to_regclass('public.parts_professionnelles_des_biens') is not null then"),
+  }
+}
+
+const avecLesBlocs = (texte: string): PlanDeLEssai => avecLesVehiculesAuReel(avecLesVehiculesAuReel(avecLesVehiculesAuReel(avecLesVehiculesAuReel(
   avecLesVehiculesAuReel(avecLesBlocsSansLesVehicules(texte), blocDesVehiculesAuReel(texte)), blocDesDeductionsDuMedecin(texte)),
-blocDesCategoriesCouvertes(texte)), blocDesNaturesDeRecette(texte))
+blocDesCategoriesCouvertes(texte)), blocDesNaturesDeRecette(texte)), blocDesPartsProfessionnelles(texte))
 
 /** Chaque écart entre ce que le script recopie et ce que le code exécute, dit en une phrase. */
 function ecartsAuCode(
@@ -1777,8 +1799,39 @@ describe('l’essai de restauration rejoue le plan du code', () => {
   const courantSansLesNaturesDeRecette = CATEGORIES_COUVERTES_PREVUES
     ? avecLesVehiculesAuReel(courantSansLesCategoriesCouvertes, categoriesCouvertes) : courantSansLesCategoriesCouvertes
   const naturesDeRecette = blocDesNaturesDeRecette(texteDeLEssai)
-  const courant = NATURES_ET_SEUILS_PROPRES_PREVUS
+  const courantSansLesParts = NATURES_ET_SEUILS_PROPRES_PREVUS
     ? avecLesVehiculesAuReel(courantSansLesNaturesDeRecette, naturesDeRecette) : courantSansLesNaturesDeRecette
+  const partsProfessionnelles = blocDesPartsProfessionnelles(texteDeLEssai)
+  // Les parts suivent le bloc des véhicules, dont elles prennent la table pour ancre : sans les véhicules au plan, rien n'entre.
+  const courant = PART_PROFESSIONNELLE_DES_BIENS_PREVUE
+    ? avecLesVehiculesAuReel(courantSansLesParts, partsProfessionnelles) : courantSansLesParts
+
+  it('le bloc des parts professionnelles des biens : sa table, avant `vehicules_au_reel`, conditionné, son chemin (conception 71)', () => {
+    expect(partsProfessionnelles).toEqual({
+      avant: 'vehicules_au_reel', tables: [...TABLES_DES_PARTS_PROFESSIONNELLES], recule: true, conditionne: true,
+      chemins: { parts_professionnelles_des_biens: { acces: 'direct', parent: null, colonne: null } },
+    })
+    const rang = ORDRE_RESTAURATION_PREVU.indexOf('vehicules_au_reel')
+    expect(ORDRE_RESTAURATION_PREVU[rang - 1]).toBe('parts_professionnelles_des_biens')
+    // Après le bloc des véhicules, qui pose son ancre ; avant la copie des tables.
+    expect(texteDeLEssai.indexOf(MARQUE_DES_PARTS_PROFESSIONNELLES)).toBeGreaterThan(texteDeLEssai.indexOf(MARQUE_DES_VEHICULES_AU_REEL))
+    expect(texteDeLEssai.indexOf(MARQUE_DES_PARTS_PROFESSIONNELLES)).toBeLessThan(texteDeLEssai.indexOf(MARQUE_DES_OPTIONS_DES_CABINETS))
+    expect(texteDeLEssai.indexOf(MARQUE_DES_PARTS_PROFESSIONNELLES))
+      .toBeLessThan(indiceSql(texteDeLEssai, "execute format('create table essai_restauration.%I (like public.%I"))
+    expect(courant.ordre.some((o) => o.table === 'parts_professionnelles_des_biens')).toBe(PART_PROFESSIONNELLE_DES_BIENS_PREVUE)
+    // Le plan prévu que le script joue, ses blocs tous pris, est celui du code.
+    expect(ecartsAuCode(avecLesBlocs(texteDeLEssai), ORDRE_RESTAURATION_PREVU, CHEMINS_DOSSIER_PREVUS,
+      TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES).join('\n')).not.toMatch(/parts_professionnelles_des_biens/)
+    // Des défauts plantés se voient : le bloc sans sa condition, sans son recul, ou ailleurs.
+    expect(blocDesPartsProfessionnelles(texteDeLEssai.replace("if to_regclass('public.parts_professionnelles_des_biens') is not null then",
+      'if false then')).conditionne).toBe(false)
+    const debut = texteDeLEssai.indexOf(MARQUE_DES_PARTS_PROFESSIONNELLES)
+    const ailleurs = texteDeLEssai.slice(0, debut) + texteDeLEssai.slice(debut).replace("where o.table_nom = 'vehicules_au_reel';",
+      "where o.table_nom = 'lignes_bancaires';")
+    expect(blocDesPartsProfessionnelles(ailleurs).avant).toBe('lignes_bancaires')
+    expect(ecartsAuCode(avecLesBlocs(ailleurs), ORDRE_RESTAURATION_PREVU, CHEMINS_DOSSIER_PREVUS,
+      TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES).join('\n')).toMatch(/_ordre diffère d'ORDRE_RESTAURATION/)
+  })
 
   it('le bloc des natures de recette : ses deux tables, avant `sous_dossiers`, la case d’abord, conditionné, leurs chemins (TVA4-Q1)', () => {
     expect(naturesDeRecette).toEqual({
@@ -2641,6 +2694,7 @@ describe('l’essai de restauration rejoue le plan du code', () => {
       && !(TABLES_DES_SORTIES_D_IMMOBILISATIONS as readonly string[]).includes(t)
       && !(TABLES_DU_JOURNAL_DES_EXPORTS as readonly string[]).includes(t)
       && !(TABLES_DES_VEHICULES_AU_REEL as readonly string[]).includes(t)
+      && !(TABLES_DES_PARTS_PROFESSIONNELLES as readonly string[]).includes(t)
       && !(TABLES_DES_DEDUCTIONS_DU_MEDECIN as readonly string[]).includes(t)
       && !(TABLES_DES_CATEGORIES_COUVERTES as readonly string[]).includes(t)
       && !(TABLES_DES_NATURES_ET_SEUILS_PROPRES as readonly string[]).includes(t)

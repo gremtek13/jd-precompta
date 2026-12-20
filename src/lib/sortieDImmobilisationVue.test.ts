@@ -9,6 +9,7 @@ import { CAISSE_ABSENTE } from './recettesDeCaisse'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
 import { ventesFactureesVides } from '../test/ventesFacturees'
 import { ENTIER, plusEtMoinsValuesPourLa2035, refusDesExonerationsEnDesaccord, SORTIES_ABSENTES, type SortieAJuger } from './sortieDImmobilisation'
+import { PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES } from './partProfessionnelleDesBiens'
 import { REFUS_DE_LA_GARDE_DES_SORTIES, type SortieEnBase } from './sortieDImmobilisationEnBase'
 import {
   centimesSaisis, colonnesDeLaSortie, phraseDeLaProposition, exerciceAvecLaSaisie, avisDesExonerationsEnDesaccord, exerciceEtProposition, jugerLaSaisie, phraseDuReport, quotePartSaisie,
@@ -205,18 +206,18 @@ describe('l’exonération retenue avec la sortie (SORTIE2-Q1 (B))', () => {
   })
 
   it('partielle : le taux gardé, à l’arrondi de la proposition', () => {
-    const e = plusEtMoinsValuesPourLa2035(2023, [VEHICULE], [avec(1, 3)])
+    const e = plusEtMoinsValuesPourLa2035(2023, [VEHICULE], [avec(1, 3)], PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)
     expect(e.exoneration?.courtTermeExonere).toBe(94_444)
   })
 
   it('deux sorties de l’exercice qui ne gardent pas le même choix : chacune refusée, CB et CK se taisent', () => {
     const autreBien: Immobilisation = { ...VEHICULE, id: 'v-2', libelle: 'Ordinateur' }
     const autre: SortieEnBase = { ...SORTIE_DU_BOFIP, id: 's-2', immobilisation_id: 'v-2' }
-    const e = plusEtMoinsValuesPourLa2035(2023, [VEHICULE, autreBien], [avec(1, 1), autre])
+    const e = plusEtMoinsValuesPourLa2035(2023, [VEHICULE, autreBien], [avec(1, 1), autre], PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)
     expect(e.exoneration).toBeNull()
     expect(e.refus.map((r) => r.refus)).toEqual([refusDesExonerationsEnDesaccord(2023), refusDesExonerationsEnDesaccord(2023)])
     // 2/2 et 1/1 sont le même taux : aucun refus.
-    expect(plusEtMoinsValuesPourLa2035(2023, [VEHICULE, autreBien], [avec(1, 1), { ...autre, exoneration_numerateur: 2, exoneration_denominateur: 2 }]).refus).toEqual([])
+    expect(plusEtMoinsValuesPourLa2035(2023, [VEHICULE, autreBien], [avec(1, 1), { ...autre, exoneration_numerateur: 2, exoneration_denominateur: 2 }], PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES).refus).toEqual([])
   })
 
   it('avant le clic : cochée sans proposition, elle se refuse ; autre que celle des autres sorties de l’exercice, elle se dit', () => {

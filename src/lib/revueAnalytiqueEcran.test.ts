@@ -149,7 +149,9 @@ describe('declarationPourLaRevue — la 2035 de Clôture, et nulle part ailleurs
       // sortiesDImmobilisationsAppelants.test.ts, qui retient la levée de `SORTIE_D_IMMOBILISATION_PREVUE` tant qu'elle demeure.
       // Les véhicules aux frais réels (conception 65) : Clôture passe sa lecture, la revue celle de la Vue d'ensemble, par la même
       // règle (lib/vehiculesAuReelDesMoteurs.ts ; vehiculesAuReelAppelants.test.ts).
-      'calculerDeclaration2035(a, piecesValidees, categories, immobilisations, comptees, vehicules, assujettiTva, paiements, parts, declarationsTva, modele.plan, ventesFacturees, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, partsPersonnelles, sorties, vehiculesAuReel)',
+      // Les parts professionnelles des biens (conception 71) : leur absence, des deux côtés, tant que leur drapeau est baissé — les
+      // exceptions que compte partProfessionnelleDesBiensAppelants.test.ts.
+      'calculerDeclaration2035(a, piecesValidees, categories, immobilisations, comptees, vehicules, assujettiTva, paiements, parts, declarationsTva, modele.plan, ventesFacturees, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, partsPersonnelles, sorties, vehiculesAuReel, PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)',
       'const vehiculesAuReel = vehiculesAuReelPourLesMoteurs(lectureVehiculesAuReel, dossierId)',
     ]) expect(source, expression).toContain(expression)
   })

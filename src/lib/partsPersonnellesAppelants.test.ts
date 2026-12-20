@@ -16,8 +16,9 @@ const RACINE = join(__dirname, '..')
 const EXCEPTIONS: Record<string, number> = {}
 // La position de la part dans chaque moteur, et le nombre d'arguments de la forme qui la porte.
 const MOTEURS: Record<string, { position: number; arguments: number }> = {
-  // Dix-huit arguments : les véhicules aux frais réels ferment la forme qui porte la part (conception 65).
-  calculerDeclaration2035: { position: 15, arguments: 18 },
+  // Dix-neuf arguments : les véhicules aux frais réels (conception 65), puis les parts professionnelles des biens (conception 71),
+  // ferment la forme qui porte la part.
+  calculerDeclaration2035: { position: 15, arguments: 19 },
   calculerSituationIntermediaire: { position: 15, arguments: 16 },
   chargesParPostePourAnnee: { position: 10, arguments: 11 },
   // Les écritures d'une pièce (§ 8, point 3) : la génération, l'analyse du brouillon, la composition, la charge seule (qui garde

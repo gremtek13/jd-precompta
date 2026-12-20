@@ -9,6 +9,7 @@ import {
 } from './sortieDImmobilisation'
 import { conditionsDe151Septies, type ConditionsLues } from './sortieDImmobilisationVue'
 import type { SortieEnBase } from './sortieDImmobilisationEnBase'
+import { PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES } from './partProfessionnelleDesBiens'
 import type { EcritureBrouillon, Immobilisation, ModeComptable, NatureImmobilisation } from './types'
 
 // LES SORTIES DU REGISTRE DEVANT LA VALIDATION D'UN EXERCICE (conception 63, § 8 et § 10 ; SORTIE4, la demande de validation). Pur.
@@ -203,7 +204,9 @@ export function sortiesAReprendreDuDossier(
   if (sorties === null || conditions === null) return null
   if (sorties.etat === 'absentes') return []
   const annees = [...new Set(sorties.sorties.map((s) => anneeDe(s.date_sortie)))].filter((a) => !anneesValidees.includes(a)).sort((a, b) => a - b)
-  return annees.flatMap((a) => sortiesAReprendre(plusEtMoinsValuesPourLa2035(a, immobilisations, sorties.sorties), conditions))
+  // Les parts professionnelles des biens (conception 71, R6) : leur absence, en dur, le drapeau `PART_PROFESSIONNELLE_DES_BIENS_PREVUE`
+  // baissé (une exception comptée par partProfessionnelleDesBiensAppelants.test.ts) ; le lot qui le lève les reçoit de la Vue d'ensemble.
+  return annees.flatMap((a) => sortiesAReprendre(plusEtMoinsValuesPourLa2035(a, immobilisations, sorties.sorties, PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES), conditions))
 }
 
 /** Le message du préalable et du point (gabarit accordé par son nombre, lib/pluriel.ts). */
@@ -247,7 +250,8 @@ export function exonerationsNonRetenuesDuDossier(
   if (sorties === null || conditions === null) return null
   if (sorties.etat === 'absentes') return []
   const annees = [...new Set(sorties.sorties.map((s) => anneeDe(s.date_sortie)))].filter((a) => !anneesValidees.includes(a)).sort((a, b) => a - b)
-  return annees.flatMap((a) => exonerationsNonRetenues(plusEtMoinsValuesPourLa2035(a, immobilisations, sorties.sorties), conditions))
+  // Les parts des biens absentes, de même (une exception comptée).
+  return annees.flatMap((a) => exonerationsNonRetenues(plusEtMoinsValuesPourLa2035(a, immobilisations, sorties.sorties, PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES), conditions))
 }
 
 /** Le message de l'attention et de l'avertissement (gabarit accordé par son nombre, lib/pluriel.ts) : des mots neutres, la règle et

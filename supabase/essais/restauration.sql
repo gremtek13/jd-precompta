@@ -1508,6 +1508,25 @@ begin
   end if;
 end $$;
 
+-- ══ Les parts professionnelles des biens (conception 71) ══ Au plan du code quand `PART_PROFESSIONNELLE_DES_BIENS_PREVUE` est levé —
+-- c'est-à-dire quand leur migration (`part_professionnelle_des_biens`, la préparée 65) est en base : le script met leur table juste
+-- AVANT `vehicules_au_reel` (ORDRE_RESTAURATION_PREVU : après le bien du registre qu'elle cite et sa sortie, avant les exercices
+-- validés), cette table et celles qui la suivent reculant d'un rang ; son chemin (`direct`) ; aucune vague. Son ancre est la table du
+-- bloc des véhicules, qui le précède : la migration exige celle des véhicules, l'ancre est donc là dès que la table l'est. Absente de
+-- la base, rien n'entre : le plan est celui d'hier. restaurationEssai.test.ts confronte ce bloc au plan prévu du code.
+do $$
+declare v_rang int;
+begin
+  if to_regclass('public.parts_professionnelles_des_biens') is not null then
+    select o.rang into v_rang from essai_restauration._ordre o where o.table_nom = 'vehicules_au_reel';
+    update essai_restauration._ordre set rang = -(rang + 1) where rang >= v_rang;
+    update essai_restauration._ordre set rang = -rang where rang < 0;
+    insert into essai_restauration._ordre (rang, table_nom) values (v_rang, 'parts_professionnelles_des_biens');
+    insert into essai_restauration._chemins (table_nom, acces, parent, colonne) values
+     ('parts_professionnelles_des_biens','direct',null,null);
+  end if;
+end $$;
+
 -- ══ Les déductions du médecin conventionné (conception 67) ══ Au plan du code quand `DEDUCTIONS_DU_MEDECIN_PREVUES` est levé —
 -- c'est-à-dire quand leur migration (`deductions_du_medecin`, la préparée 31) est en base : le script met leur table juste AVANT
 -- `volet_social_pamc` (ORDRE_RESTAURATION_PREVU : après le dossier, avant les exercices validés), cette table et celles qui la

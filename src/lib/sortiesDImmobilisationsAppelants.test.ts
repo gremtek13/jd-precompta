@@ -33,8 +33,9 @@ function appels(): { fichier: string; ligne: number; dernier: string }[] {
     const visiter = (noeud: ts.Node) => {
       if (ts.isCallExpression(noeud) && ts.isIdentifier(noeud.expression) && noeud.expression.text === 'calculerDeclaration2035') {
         // L'avant-dernier : les véhicules aux frais réels ferment les deux formes de l'appel (conception 65,
-        // vehiculesAuReelAppelants.test.ts).
-        const dernier = noeud.arguments[noeud.arguments.length - 2]
+        // vehiculesAuReelAppelants.test.ts) ; le dix-septième de la forme à dix-neuf, que les parts professionnelles des biens
+        // ferment après eux (conception 71, partProfessionnelleDesBiensAppelants.test.ts).
+        const dernier = noeud.arguments.length === 19 ? noeud.arguments[16] : noeud.arguments[noeud.arguments.length - 2]
         trouves.push({
           fichier: relative(RACINE, chemin), ligne: f.getLineAndCharacterOfPosition(noeud.getStart()).line + 1,
           dernier: dernier ? dernier.getText(f) : '',

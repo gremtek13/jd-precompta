@@ -3,6 +3,7 @@ import { ecritureDeLaSortie } from './ecrituresDeLaSortie'
 import { PLAN_PAR_DEFAUT, type PlanComptable } from './planComptable'
 import { formeDuGroupe } from './pluriel'
 import { plusEtMoinsValuesPourLa2035, refusDesExonerationsEnDesaccord, sortieAJugerDeLaLigne, SORTIES_ABSENTES } from './sortieDImmobilisation'
+import { PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES } from './partProfessionnelleDesBiens'
 import type { SortieEnBase } from './sortieDImmobilisationEnBase'
 import {
   CONDITIONS_DES_SORTIES_SANS_OBJET, detailDesSortiesAReprendre, detailDesSortiesARetenir, exonerationsNonRetenues,
@@ -122,7 +123,7 @@ describe('les sorties à reprendre', () => {
   }
   const gardee = (numerateur: number, denominateur: number, o: Partial<SortieEnBase> = {}): SortieEnBase =>
     ({ ...SORTIE, exoneration_numerateur: numerateur, exoneration_denominateur: denominateur, ...o })
-  const pmv = (sorties: readonly SortieEnBase[], biens: readonly Immobilisation[] = [BIEN]) => plusEtMoinsValuesPourLa2035(2026, biens, sorties)
+  const pmv = (sorties: readonly SortieEnBase[], biens: readonly Immobilisation[] = [BIEN]) => plusEtMoinsValuesPourLa2035(2026, biens, sorties, PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)
   const AUTRE_BIEN = { ...BIEN, id: 'b-2', libelle: 'Fauteuil' } as Immobilisation
   const AUTRE = { ...SORTIE, id: 's-2', immobilisation_id: 'b-2' }
 
@@ -196,7 +197,7 @@ describe('l’exonération proposée mais non retenue', () => {
   }
   const gardee = (numerateur: number, denominateur: number, o: Partial<SortieEnBase> = {}): SortieEnBase =>
     ({ ...SORTIE, exoneration_numerateur: numerateur, exoneration_denominateur: denominateur, ...o })
-  const pmv = (sorties: readonly SortieEnBase[], biens: readonly Immobilisation[] = [BIEN]) => plusEtMoinsValuesPourLa2035(2026, biens, sorties)
+  const pmv = (sorties: readonly SortieEnBase[], biens: readonly Immobilisation[] = [BIEN]) => plusEtMoinsValuesPourLa2035(2026, biens, sorties, PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)
   const AUTRE_BIEN = { ...BIEN, id: 'b-2', libelle: 'Fauteuil' } as Immobilisation
 
   it('proposée et décochée : chaque sortie de l’exercice, le taux dit', () => {

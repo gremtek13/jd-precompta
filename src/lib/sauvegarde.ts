@@ -40,6 +40,7 @@ import { STOCKS_PREVUS, TABLES_DES_STOCKS } from './stocks'
 import { SORTIE_D_IMMOBILISATION_PREVUE, TABLES_DES_SORTIES_D_IMMOBILISATIONS } from './sortieDImmobilisationEnBase'
 import { ECRITURES_DES_SORTIES_PREVUES } from './rolesDeLaSortie'
 import { TABLES_DES_VEHICULES_AU_REEL, VEHICULES_AU_REEL_PREVUS } from './vehiculesAuReelEnBase'
+import { PART_PROFESSIONNELLE_DES_BIENS_PREVUE, TABLES_DES_PARTS_PROFESSIONNELLES } from './partProfessionnelleDesBiens'
 import { DEDUCTIONS_DU_MEDECIN_PREVUES, TABLES_DES_DEDUCTIONS_DU_MEDECIN } from './deductionsDuMedecinEnBase'
 import { CATEGORIES_COUVERTES_PREVUES, TABLES_DES_CATEGORIES_COUVERTES } from './categoriesCouvertesEnBase'
 import { NATURES_ET_SEUILS_PROPRES_PREVUS, TABLES_DES_NATURES_ET_SEUILS_PROPRES } from './franchiseParNature'
@@ -765,6 +766,21 @@ export function auPlanDesVehiculesAuReel(table: string, prevus: boolean): boolea
   return prevus || !(TABLES_DES_VEHICULES_AU_REEL as readonly string[]).includes(table)
 }
 
+// LES PARTS PROFESSIONNELLES DES BIENS (conception 71, § 5 ; migration `part_professionnelle_des_biens`, la préparée 65, PRÉPARÉE le
+// 20/12/2026) : une ligne par bien et par année. Sous le drapeau de la migration (`PART_PROFESSIONNELLE_DES_BIENS_PREVUE`,
+// src/lib/partProfessionnelleDesBiens.ts), baissé : la production n'a pas la table, et la lire ferait échouer toute sauvegarde. Ses
+// relations : le dossier et le bien du registre, en cascade. Son rang : après le bien qu'elle cite et sa sortie, juste avant
+// `vehicules_au_reel` (sa migration exige celle des véhicules : l'ancre est toujours là quand elle l'est), donc avant les
+// exercices validés — réinsérée après eux, sa garde la refuserait (« la part professionnelle d'un bien ne s'y pose plus »). Les
+// deux tables se restaurent sans heurt dans l'un ou l'autre ordre : une sauvegarde ne porte jamais un même bien des deux côtés (les
+// deux gardes l'ont refusé). Son chemin, direct ; sa clé, la commune ; aucune vague. sauvegardePartsProfessionnellesDesBiens.test.ts
+// éprouve le plan prévu et le plan du jour.
+
+/** Une table au plan, côté parts professionnelles des biens : toutes, sauf la sienne tant que sa migration n'est pas en base. */
+export function auPlanDesPartsProfessionnelles(table: string, prevues: boolean): boolean {
+  return prevues || !(TABLES_DES_PARTS_PROFESSIONNELLES as readonly string[]).includes(table)
+}
+
 // LES DONNÉES DES DÉDUCTIONS DU MÉDECIN CONVENTIONNÉ (conception 67, § 6 et § 8 ; migration `deductions_du_medecin`, la
 // préparée 31, PRÉPARÉE le 04/12/2026) : une ligne par dossier et par exercice. Sous le drapeau de la migration
 // (`DEDUCTIONS_DU_MEDECIN_PREVUES`, src/lib/deductionsDuMedecinEnBase.ts), baissé : la production n'a pas la table, et la lire
@@ -999,6 +1015,7 @@ export function auPlanAujourdHui(table: string): boolean {
     && auPlanDesStocks(table, STOCKS_PREVUS)
     && auPlanDesSortiesDImmobilisations(table, SORTIE_D_IMMOBILISATION_PREVUE)
     && auPlanDesVehiculesAuReel(table, VEHICULES_AU_REEL_PREVUS)
+    && auPlanDesPartsProfessionnelles(table, PART_PROFESSIONNELLE_DES_BIENS_PREVUE)
     && auPlanDesDeductionsDuMedecin(table, DEDUCTIONS_DU_MEDECIN_PREVUES)
     && auPlanDesCategoriesCouvertes(table, CATEGORIES_COUVERTES_PREVUES)
     && auPlanDesNaturesDeRecette(table, NATURES_ET_SEUILS_PROPRES_PREVUS)
@@ -1410,6 +1427,10 @@ export const RELATIONS_PREVUES: readonly Relation[] = [
   // Les véhicules aux frais réels (conception 65 ; migration `vehicules_au_reel`, préparée) : le dossier et le bien, en cascade.
   { enfant: 'vehicules_au_reel', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
   { enfant: 'vehicules_au_reel', parent: 'immobilisations', colonne: 'immobilisation_id', aLaSuppression: 'cascade' },
+  // Les parts professionnelles des biens (conception 71 ; migration `part_professionnelle_des_biens`, préparée) : le dossier et le
+  // bien, en cascade.
+  { enfant: 'parts_professionnelles_des_biens', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
+  { enfant: 'parts_professionnelles_des_biens', parent: 'immobilisations', colonne: 'immobilisation_id', aLaSuppression: 'cascade' },
   // Les déductions du médecin conventionné (conception 67 ; migration `deductions_du_medecin`, préparée) : le dossier, en cascade.
   { enfant: 'deductions_du_medecin', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
   // Les catégories couvertes par les 2 % (conception 67, MEDS3 ; migration `categories_couvertes_par_les_2_pourcent`, préparée) :
@@ -1758,6 +1779,10 @@ export const ORDRE_RESTAURATION_PREVU: readonly string[] = [
   // La sortie d'un bien (conception 63, préparée) : juste après le bien qu'elle cite, avant les exercices validés dont le gel la
   // refuserait.
   'sorties_d_immobilisations',
+  // La part professionnelle d'un bien (conception 71, préparée) : après le bien qu'elle cite et sa sortie, juste avant
+  // `vehicules_au_reel` — la table du bloc des véhicules, toujours là quand la sienne l'est —, avant les exercices validés dont le
+  // gel la refuserait.
+  'parts_professionnelles_des_biens',
   // Le véhicule aux frais réels (conception 65, préparée) : après le bien qu'il cite et sa sortie, juste avant `lignes_bancaires` —
   // une ancre qu'aucun autre bloc de l'essai de restauration ne déplace —, avant les exercices validés dont le gel le refuserait.
   'vehicules_au_reel',
@@ -2374,6 +2399,7 @@ export const CHEMINS_DOSSIER_PREVUS: Readonly<Record<string, CheminDossier>> = {
   stocks_de_cloture: { acces: 'direct' },
   sorties_d_immobilisations: { acces: 'direct' },
   vehicules_au_reel: { acces: 'direct' },
+  parts_professionnelles_des_biens: { acces: 'direct' },
   deductions_du_medecin: { acces: 'direct' },
   categories_couvertes_par_les_2_pourcent: { acces: 'direct' },
   professions_a_seuils_propres: { acces: 'direct' },

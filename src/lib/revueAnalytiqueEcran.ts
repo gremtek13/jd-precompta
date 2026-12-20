@@ -20,6 +20,7 @@ import type { EcrituresLibresDesExports } from './ecrituresLibresDesExports'
 import type { SortiesDuRegistre } from './sortieDImmobilisation'
 import { partsPersonnellesPourLesMoteurs } from './partsPersonnellesDesMoteurs'
 import type { VehiculesAuReel } from './vehiculesAuReelDeLa2035'
+import { PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES } from './partProfessionnelleDesBiens'
 
 // CE QUE L'ÉCRAN DE LA REVUE ANALYTIQUE (ligne 41, étape R5, phase C) DONNE AU MODULE ET CE QU'IL EN MONTRE. Le calcul, les
 // états et les refus sont ceux de `lib/revueAnalytique.ts` : rien ici ne les réécrit. Ce fichier est PUR (il ne lit rien
@@ -123,6 +124,9 @@ export function declarationPourLaRevue(
   return calculerDeclaration2035(
     annee, d.piecesValidees, d.categories, d.immobilisations, comptees, d.vehicules, assujettiTva, paiements, parts, d.declarationsTva,
     modele.plan, ventesFacturees, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, partsPersonnelles, d.sorties, vehiculesAuReel,
+    // Les parts professionnelles des biens (conception 71) : leur absence, en dur, le drapeau `PART_PROFESSIONNELLE_DES_BIENS_PREVUE`
+    // baissé (une exception comptée par partProfessionnelleDesBiensAppelants.test.ts) ; le lot qui le lève les reçoit de Clôture.
+    PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES,
   )
 }
 
