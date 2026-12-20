@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   PREMIERE_ANNEE_MAXIMALE, PREMIERE_ANNEE_MINIMALE, PREMIERE_ANNEE_TENUE_PREVUE,
-  exerciceReclame, lireLaPremiereAnneeTenue, lireLaSaisieDeLaPremiereAnnee, premiereAnneeALaCreation, premiereAnneeTenueDe,
+  exerciceProposeALaReprise, exercicesProposesALaReprise, exerciceReclame, lireLaPremiereAnneeTenue, lireLaSaisieDeLaPremiereAnnee, premiereAnneeALaCreation, premiereAnneeTenueDe,
 } from './premiereAnneeTenue'
 
 // NEUF3-Q3 (A) : LA PREMIÈRE ANNÉE TENUE D'UN DOSSIER. La règle (nulle, tout se réclame ; sinon, un exercice antérieur ne se
@@ -245,5 +245,20 @@ describe('la migration premiere_annee_tenue', () => {
 
   it('le drapeau suit l’export : baissé tant que la migration n’y est pas, levé le jour où elle y entre', () => {
     expect(PREMIERE_ANNEE_TENUE_PREVUE).toBe(EXPORTEE)
+  })
+})
+
+// BAL-EXERCICE-Q1 (A), 20/12/2026 : la carte de la balance reprise propose la première année tenue, sinon l'année en cours.
+describe('l’exercice proposé par la balance reprise', () => {
+  it('la première année tenue quand elle est dite ; nulle ou pas lue, l’année en cours', () => {
+    expect(exerciceProposeALaReprise(2026, 2025)).toBe(2025)
+    expect(exerciceProposeALaReprise(2026, 2027)).toBe(2027)
+    expect(exerciceProposeALaReprise(2026, null)).toBe(2026)
+    expect(exerciceProposeALaReprise(2026, undefined)).toBe(2026)
+  })
+  it('l’exercice proposé est toujours au choix, hors de la fenêtre compris', () => {
+    expect(exercicesProposesALaReprise(2026, 2025)).toEqual([2023, 2024, 2025, 2026, 2027])
+    expect(exercicesProposesALaReprise(2026, null)).toEqual([2023, 2024, 2025, 2026, 2027])
+    expect(exercicesProposesALaReprise(2026, 2020)).toEqual([2020, 2023, 2024, 2025, 2026, 2027])
   })
 })

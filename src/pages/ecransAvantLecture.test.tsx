@@ -431,11 +431,11 @@ const ECRANS: Ecran[] = [
   // La carte d'hier (le drapeau de PC6 baissé), éprouvée tant que son code existe.
   { nom: 'BalanceCard (la reprise d’hier)', fichier: 'pages/dossier/BalanceCard.tsx', rendre: () => {
     planDepuisLaBalanceGarde.leve = false
-    return <Dossier1><BalanceCard dossierId="d1" planLu={TRESORERIE} onPlanRelu={rien} /></Dossier1>
+    return <Dossier1><BalanceCard dossierId="d1" planLu={TRESORERIE} onPlanRelu={rien} premiereAnneeTenue={null} /></Dossier1>
   } },
   // La reprise qui propose le plan (PC6, levé le 04/12/2026) : les catégories du dossier et les rôles hors de la lecture du
   // plan lus en entier avant toute proposition, donc tout geste.
-  { nom: 'BalanceCard', fichier: 'pages/dossier/BalanceCard.tsx', rendre: () => <Dossier1><BalanceCard dossierId="d1" planLu={TRESORERIE} onPlanRelu={rien} /></Dossier1> },
+  { nom: 'BalanceCard', fichier: 'pages/dossier/BalanceCard.tsx', rendre: () => <Dossier1><BalanceCard dossierId="d1" planLu={TRESORERIE} onPlanRelu={rien} premiereAnneeTenue={null} /></Dossier1> },
   // L'onglet Caisse (étape C4), la caisse en base : sa lecture entière (les opérations, la reprise, les mouvements classés, les
   // catégories) est retenue, il attend, et n'offre ni formulaire, ni total, ni geste ; revenue vide ou refusée, l'attente se lève.
   { nom: 'CaisseTab', fichier: 'pages/dossier/CaisseTab.tsx', rendre: () => {

@@ -148,8 +148,8 @@ const AVANT_CLOTURE = [
 const ANNEE = new Date().getFullYear()
 
 // Les exercices validés que la page du dossier fournit (DossierDetail) : aucun par défaut.
-async function monter(valides: readonly number[] = []) {
-  render(<AvecExercicesValides annees={valides}><BalanceCard dossierId="dossier-de-test" planLu={PLAN_LU_PAR_DEFAUT} onPlanRelu={() => {}} /></AvecExercicesValides>)
+async function monter(valides: readonly number[] = [], premiereAnneeTenue: number | null = null) {
+  render(<AvecExercicesValides annees={valides}><BalanceCard dossierId="dossier-de-test" planLu={PLAN_LU_PAR_DEFAUT} onPlanRelu={() => {}} premiereAnneeTenue={premiereAnneeTenue} /></AvecExercicesValides>)
   // L'ouverture existante est lue au montage : l'enregistrement l'attend.
   await screen.findByText(/Aucun à-nouveau enregistré|Ouverture enregistrée|Les à-nouveaux du dossier n'ont pas pu/)
 }
@@ -323,6 +323,22 @@ describe('BalanceCard — en faire les à-nouveaux du dossier', () => {
       expect((document.querySelector('#an-exercice') as HTMLSelectElement).value).toBe('2026')
       await act(async () => { screen.getByRole('button', { name: 'Enregistrer les à-nouveaux' }).click() })
       expect(faux.appelsRpc[0]).toMatchObject({ nom: 'enregistrer_a_nouveaux', p_date: '2026-01-01' })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  // BAL-EXERCICE-Q1 (A), 20/12/2026 : la balance de fin 2024 du premier dossier réel ouvre 2025, sa première année tenue ; un
+  // clic distrait ouvrait l'année en cours.
+  it('la première année tenue dite : c’est elle que la carte propose, et elle qui part', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2026-12-20T10:00:00Z'))
+      await monter([], 2025)
+      await deposer(fichier(octetsUtf8(AVANT_CLOTURE)))
+      expect((document.querySelector('#an-exercice') as HTMLSelectElement).value).toBe('2025')
+      await act(async () => { screen.getByRole('button', { name: 'Enregistrer les à-nouveaux' }).click() })
+      expect(faux.appelsRpc[0]).toMatchObject({ nom: 'enregistrer_a_nouveaux', p_date: '2025-01-01' })
     } finally {
       vi.useRealTimers()
     }
@@ -604,7 +620,7 @@ describe('BalanceCard — une ouverture figée par un exercice validé', () => {
 // résultat d'avant sur ses comptes ; la carte nomme ces comptes-là, et aucun compte par défaut.
 describe('BalanceCard — sous le plan du dossier', () => {
   it('range la banque sur celle du plan, et le dit', async () => {
-    render(<AvecExercicesValides annees={[]}><BalanceCard dossierId="dossier-de-test" planLu={PLAN_LU_DECALE} onPlanRelu={() => {}} /></AvecExercicesValides>)
+    render(<AvecExercicesValides annees={[]}><BalanceCard dossierId="dossier-de-test" planLu={PLAN_LU_DECALE} onPlanRelu={() => {}} premiereAnneeTenue={null} /></AvecExercicesValides>)
     await screen.findByText(/Aucun à-nouveau enregistré|Ouverture enregistrée|Les à-nouveaux du dossier n'ont pas pu/)
     await deposer(fichier(octetsUtf8(AVANT_CLOTURE)))
 

@@ -136,7 +136,7 @@ const plansRelus: [string, LectureDuPlan][] = []
 async function monter() {
   render(
     <AvecExercicesValides annees={[]}>
-      <BalanceCard dossierId="dossier-de-test" planLu={PLAN_LU_PAR_DEFAUT} onPlanRelu={(id, lecture) => { plansRelus.push([id, lecture]) }} />
+      <BalanceCard dossierId="dossier-de-test" planLu={PLAN_LU_PAR_DEFAUT} onPlanRelu={(id, lecture) => { plansRelus.push([id, lecture]) }} premiereAnneeTenue={null} />
     </AvecExercicesValides>,
   )
   await screen.findByText(/Aucun à-nouveau enregistré/)

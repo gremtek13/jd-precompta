@@ -93,3 +93,18 @@ export function lireLaSaisieDeLaPremiereAnnee(saisie: string): LectureDeLaPremie
   }
   return { etat: 'dite', annee }
 }
+
+/** L'exercice que la carte de la balance reprise propose d'emblée (BAL-EXERCICE-Q1 (A), 20/12/2026) : la première année tenue du
+ *  dossier quand elle est dite — la balance de fin 2024 du premier dossier réel ouvre 2025, et un clic distrait ouvrait 2026 —,
+ *  sinon l'année en cours. Non lue (`undefined`) ou nulle, l'année en cours, comme hier. Le cabinet en choisit toujours une autre. */
+export function exerciceProposeALaReprise(anneeCourante: number, premiereAnneeTenue: number | null | undefined): number {
+  return typeof premiereAnneeTenue === 'number' && Number.isInteger(premiereAnneeTenue) ? premiereAnneeTenue : anneeCourante
+}
+
+/** Les exercices que la carte offre : trois ans avant l'année en cours jusqu'à l'année suivante, et la première année tenue quand
+ *  elle tombe hors de cette fenêtre — l'exercice proposé est toujours l'un de ceux qu'on peut choisir. Triés. */
+export function exercicesProposesALaReprise(anneeCourante: number, premiereAnneeTenue: number | null | undefined): number[] {
+  const annees = [anneeCourante - 3, anneeCourante - 2, anneeCourante - 1, anneeCourante, anneeCourante + 1]
+  const proposee = exerciceProposeALaReprise(anneeCourante, premiereAnneeTenue)
+  return annees.includes(proposee) ? annees : [...annees, proposee].sort((a, b) => a - b)
+}

@@ -690,7 +690,7 @@ export default function InformationsTab({
     {/* Le modèle de plan du cabinet, copié dans le plan de ce dossier (ligne 43, PC5b), derrière MODELE_DU_CABINET_PREVU. */}
     <ModeleDuCabinetDossierCarte key={dossierId} dossierId={dossierId} cabinetId={dossierCabinetId} planLu={modele} onPlanRelu={onPlanRelu} />
 
-    <BalanceCard dossierId={dossierId} planLu={modele} onPlanRelu={onPlanRelu} />
+    <BalanceCard dossierId={dossierId} planLu={modele} onPlanRelu={onPlanRelu} premiereAnneeTenue={PREMIERE_ANNEE_TENUE_PREVUE ? dossierPremiereAnneeTenue : undefined} />
 
     {/* Les catégories propres au dossier (ligne 43, PC7), derrière CATEGORIES_DU_DOSSIER_PREVUES. */}
     <CategoriesDuDossierCard dossierId={dossierId} plan={modele.plan} />
