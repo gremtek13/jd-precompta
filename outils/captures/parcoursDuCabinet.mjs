@@ -411,8 +411,9 @@ await etape('retour-depuis-un-onglet', async () => {
   await page.waitForURL(/\/dossiers\/d1\/acces/, { timeout: 10000 })
 })
 
-// UN RELEVÉ OFX ET UN QIF (19/12/2026), à l'import : le chemin que le premier praticien réel prendra sans doute. Drapeau de l'OFX baissé, le
-// relevé s'importe sans contrôle ; levé (`BANC_DRAPEAUX`), le solde d'ouverture se demande (rien ne s'enchaîne à novembre) et se saisit au doigt.
+// UN RELEVÉ OFX ET UN QIF (19/12/2026), à l'import : le chemin que le premier praticien réel prendra sans doute. Le contrôle de l'OFX levé le
+// 20/12/2026 (OFX-COUV-Q1 (A)) : l'aperçu dit l'enchaînement au relevé précédent (ici octobre, un relevé qui ne boucle pas, importé
+// comme tel), sinon le solde d'ouverture se demande et se saisit au doigt ; l'un ou l'autre est exigé.
 await etape('banque-importer-un-ofx', async () => {
   await onglet('Banque', 'Banque', 'banque')
   const carte = page.locator('.card', { hasText: 'Importer un relevé bancaire' }).first()
@@ -424,6 +425,10 @@ await etape('banque-importer-un-ofx', async () => {
   }
   await deposer('demande')
   const question = carte.getByRole('group', { name: /^Le solde d’ouverture de ce relevé OFX, au matin du 01\/11\/2026/ })
+  const enchaine = carte.getByText(/^Le solde d’ouverture de ce relevé est celui du relevé précédent de ce compte/)
+  await question.or(enchaine).first().waitFor({ timeout: 5000 }).catch(() => {
+    throw new Error('l’aperçu de l’OFX ne dit ni l’enchaînement au relevé précédent ni la question du solde d’ouverture')
+  })
   if (await question.count()) {
     await question.getByRole('radio', { name: /^Je saisis le solde du matin/ }).tap()
     await question.getByLabel(/^Solde au matin du 01\/11\/2026, en euros/).fill('6900,00')
