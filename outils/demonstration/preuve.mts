@@ -92,6 +92,13 @@ if (colle.code !== 0) throw new Error(`Le collage a échoué (${duree} ms) : ${c
 console.log(`1. le collage : accepté en ${(duree / 1000).toFixed(1)} s ; ${/NOTICE: {2}(Démonstration[^\n]*)/.exec(colle.erreurs)?.[1] ?? '(aucun compte rendu)'}`)
 const second = psql('', '-1', '-f', fichier)
 console.log(`  un second collage : ${second.code !== 0 ? /Démonstration : [^\n]*/.exec(second.erreurs)?.[0] : 'ACCEPTÉ (faute)'}`)
+// La date de dépôt des pièces : le script les insère sous le chef qu'il nomme, chacune à sa date ; sur une base qui tient la date
+// de dépôt (la préparée 64), un chef qui n'est pas super-administrateur (celui de cette preuve) les voit toutes à l'instant du
+// collage (une transaction, un seul instant). Aucun chiffre vérifié ici ne la lit : la ligne dit ce que la base a gardé.
+{
+  const [pieces, dates] = requete(`select count(*) || '|' || count(distinct created_at) from pieces where dossier_id = '${DOSSIER}'`).split('|')
+  console.log(`  dates de dépôt des pièces : ${pieces} pièce(s), ${dates} date(s) distincte(s)${Number(pieces) > 1 && dates === '1' ? ' — toutes à l’instant du collage (la base tient la date de dépôt, le chef n’est pas super-administrateur)' : ''}`)
+}
 // L'identité de l'émetteur (DEMO10) : chaque facture validée du dossier a figé l'adresse, le SIRET et la dénomination « … EI » du
 // dossier ; et ce que son papier imprime (`ceQueLaFactureImprime`, l'aperçu et le PDF) ne dit l'indemnité de 40 € qu'une fois.
 {

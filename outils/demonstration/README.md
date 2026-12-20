@@ -16,7 +16,9 @@ les factures. Tiré de la répétition (`src/test/repetitionTiree.ts`, graines 2
 1. Ouvrir `demonstration.sql` (sur GitHub, « Raw ») et tout copier ; dans Supabase, projet jd-precompta, « SQL Editor »,
    « New query », coller.
 2. À la ligne `-- PARAMÈTRE`, remplacer `ADRESSE DU CHEF DU CABINET` par l'adresse de connexion du chef du cabinet qui
-   recevra le dossier (entre les apostrophes). Rien d'autre ne se modifie.
+   recevra le dossier (entre les apostrophes). Rien d'autre ne se modifie. Depuis que la base tient la date de dépôt
+   (préparée 64), seul un chef qui est aussi super-administrateur garde la date de dépôt des pièces du script ; pour un autre,
+   les 122 pièces se disent toutes déposées au jour du collage (aucun chiffre n'en dépend).
 3. « Run ». Moins d'une minute. Le message final dit le nombre de pièces, de mouvements, de factures et d'écritures.
    Un refus (adresse non remplacée ou inconnue, dossier déjà là, catégories communes absentes) n'écrit rien.
 4. Le jour de la démonstration : les fichiers de `fichiers/` sur l'ordinateur (relevé de décembre en CSV et en OFX, celui de

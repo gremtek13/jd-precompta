@@ -339,6 +339,15 @@ bilan('2b. les pièces, les biens, le véhicule, les échéances, l’emprunt', 
   ...annee.cotisations.map((k) => ({ tag: `échéance ${k.echeance} ${k.organisme} ${k.id.slice(-4)}`, corps: `insert into cotisations_declarees (id, dossier_id, echeance, montant_appele, montant_verse, montant_csg_crds, previsionnel, organisme, annee_payee, nature) values ('${k.id}', '${DOSSIER}', '${k.echeance}', ${k.montant_appele}, ${k.montant_verse}, ${k.montant_csg_crds}, ${k.previsionnel}, ${lit(k.organisme ?? null)}, ${k.annee_payee}, ${lit(k.nature ?? null)})` })),
   ...annee.emprunts.map((e) => ({ tag: `emprunt ${e.id.slice(-6)}`, corps: `insert into emprunts (id, dossier_id, nom, organisme_preteur, capital_initial, taux_annuel, date_debut, duree_mois) values ('${e.id}', '${DOSSIER}', ${lit(e.nom)}, null, ${e.capital_initial}, ${e.taux_annuel}, '${e.date_debut}', ${e.duree_mois})` })),
 ]))
+// La date de dépôt de chaque pièce : sur une base qui tient la date de dépôt (la préparée 64, `date_de_depot_tenue_par_la_base`),
+// une pièce insérée sous le chef prend l'instant de l'exécution à la place de celle que l'année tirée fournit ; seule la
+// restauration (le super-administrateur, 13b) la garde. Aucun calcul de l'outil ne la lit (chaque pièce tirée porte sa date) :
+// la ligne dit laquelle des deux la base a gardée, pour qu'une passe ne le taise pas.
+{
+  const fournies = piecesInserees.map((p) => ({ id: p.id, created_at: p.created_at }))
+  const [gardees, total] = requete(R(`select count(*) filter (where p.created_at = f.created_at) || '|' || count(*) from pieces p join jsonb_to_recordset(${js(fournies)}) as f(id uuid, created_at timestamptz) on f.id = p.id`)).split('|')
+  console.log(`  dates de dépôt des pièces : ${gardees} gardée(s) sur ${total} fournie(s)${gardees === total ? '' : ' (la base tient la date de dépôt : l’instant de l’exécution)'}`)
+}
 
 // ── 3. Les factures, validées dans l'ordre de leurs dates (la garde refuse une date d'avant la plus récente de la série) ─
 const mention = mentionTva('exonere', 'cgi_261_4_1')
