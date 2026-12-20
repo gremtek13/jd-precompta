@@ -2450,10 +2450,10 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
               <li key={r.controle.id} style={{ marginBottom: 4 }}>{typo(phraseDuReleveQuiNeTientPlus(r))}</li>
             ))}
           </ul>
-          {/* REL-BQ1-Q10 (A), pas encore tranchée (lib/remedeDuReleve.ts) : les mouvements que l'import du relevé n'a pas écrits, et
+          {/* REL-BQ1-Q10 (A), tranchée le 20/12/2026 (lib/remedeDuReleve.ts) : les mouvements que l'import du relevé n'a pas écrits, et
               leur retrait. La carte ne se montre que sur un relevé et des contrôles lus en entier ; pendant une relecture, aucun
               geste, mais le remède reste monté : la phrase qui dit l'issue d'un retrait survit à la relecture qui le suit.
-              Drapeau baissé, la carte d'hier. */}
+              Drapeau baissé (son état d'avant, gardé par les tests), la carte d'hier. */}
           {REMEDE_DU_RELEVE_PREVU && (
             <RemedeDuReleve dossierId={dossierId} releves={relevesQuiNeTiennentPlusDuReleve} controles={controlesReleves ?? AUCUN_CONTROLE_DU_REMEDE}
               lignes={lignes} frontiere={frontiere}
@@ -3487,7 +3487,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   // REL-BQ1-Q3 (A) : la réponse du cabinet à la date du solde d'ouverture, pour la question qu'elle a reçue (sa clé) — un autre
   // fichier, ou le même aux soldes changés, la repose.
   const [reponseDeLaConvention, setReponseDeLaConvention] = useState<{ cle: string; reponse: ReponseDeLaConvention } | null>(null)
-  // OFX-COUV-Q1 (A), pas encore tranchée : le solde d'ouverture d'un OFX saisi par le cabinet, pour la question qu'il a reçue (sa
+  // OFX-COUV-Q1 (A), tranchée le 20/12/2026 : le solde d'ouverture d'un OFX saisi par le cabinet, pour la question qu'il a reçue (sa
   // clé) — un autre fichier, ou le même aux opérations changées, la repose. Drapeau baissé, jamais posée.
   const [reponseDeLOuverture, setReponseDeLOuverture] = useState<{ cle: string; reponse: ReponseDeLOuverture } | null>(null)
   // PLUSIEURS COMPTES BANCAIRES (MCB2, `lib/importParCompte.ts`) : le relevé entre sous un compte, jamais deviné quand le
