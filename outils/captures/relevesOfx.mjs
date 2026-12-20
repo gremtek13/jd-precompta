@@ -28,7 +28,7 @@ export const RELEVES_OFX = {
   },
 }
 
-// AOÛT 2026 IMPORTÉ UNE SECONDE FOIS, EN OFX (les jumeaux à l'import, lib/jumeauxALImport.ts, `JUMEAUX_A_L_IMPORT_PREVUS`) : août est
+// AOÛT 2026 IMPORTÉ UNE SECONDE FOIS, EN OFX (les jumeaux à l'import, lib/jumeauxALImport.ts, `JUMEAUX_A_L_IMPORT_PREVUS`, levé le 20/12/2026) : août est
 // déjà au relevé du cabinet infirmier sous le levier `banc-convention`, contrôlé, et il TIENT (sa somme est celle des mouvements
 // servis). Ses six opérations reviennent sous les libellés tronqués d'un OFX : une à l'identique (le dédoublonnage d'hier), quatre
 // sous un libellé compatible, une sous un tout autre libellé. `concordant` les date toutes comme le relevé : les quatre sont des

@@ -671,10 +671,10 @@ describe('Une année entière, mois par mois, puis l’année d’un seul fichie
     expect(nouvelles).toHaveLength(24)
     const chevauche = recouvrements(nouvelles.map((n) => n.date), enBase)
     expect(chevauche.map((c) => c.source)).toEqual(Array.from({ length: 12 }, (_, i) => `releve-2025-${i + 1}.csv`))
-    expect(phraseDesRecouvrements(chevauche)).toMatch(/^La période de ce relevé recouvre celle d’un relevé déjà importé : « releve-2025-1\.csv »/)
+    expect(phraseDesRecouvrements(chevauche, false)).toMatch(/^La période de ce relevé recouvre celle d’un relevé déjà importé : « releve-2025-1\.csv »/)
   })
 
-  // LES JUMEAUX À L'IMPORT (lib/jumeauxALImport.ts, `JUMEAUX_A_L_IMPORT_PREVUS`, baissé) : la même année, chaque mois contrôlé par
+  // LES JUMEAUX À L'IMPORT (lib/jumeauxALImport.ts, `JUMEAUX_A_L_IMPORT_PREVUS`, levé le 20/12/2026) : la même année, chaque mois contrôlé par
   // son solde courant ; l'OFX de l'année ne fait plus entrer ses 24 libellés longs, et chaque relevé mensuel tient encore.
   it('levé, l’année en OFX : les 24 libellés longs sont des jumeaux probables, rien n’entre deux fois, chaque mois tient', () => {
     const enBase: EnBase[] = []

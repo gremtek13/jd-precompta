@@ -191,7 +191,8 @@ class Banque {
     if (aInserer.length === 0) {
       return { ...vide, doublons, erreur: doublons > 0 ? 'Ce relevé semble déjà importé (mêmes date, libellé et montant).' : 'Aucune ligne exploitable — vérifie le mapping des colonnes.' }
     }
-    const recouvrement = phraseDesRecouvrements(recouvrements(aInserer.map((l) => l.date), this.lignes))
+    // Le dédoublonnage d'hier (`partagerParMultiplicite`), sans les jumeaux à l'import : la phrase qui va avec.
+    const recouvrement = phraseDesRecouvrements(recouvrements(aInserer.map((l) => l.date), this.lignes), false)
     if (recouvrement !== null && !confirmer(recouvrement)) return { ...vide, doublons, recouvrement }
     this.lignes.push(...aInserer)
     const controle = controlerSolde(soldesDuControle, toInsert)

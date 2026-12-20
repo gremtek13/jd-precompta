@@ -16,8 +16,8 @@ const JUIN: PeriodeCouverte[] = [{ debut: '2025-06-01', fin: '2025-06-30' }]
 const AUCUN = new Set<number>()
 
 describe('JUMEAUX_A_L_IMPORT_PREVUS', () => {
-  it('est baissé : l’import est celui d’hier', () => {
-    expect(JUMEAUX_A_L_IMPORT_PREVUS).toBe(false)
+  it('est levé (JUMEAUX-Q1 (A), 20/12/2026) : un jumeau probable décoché et listé, recochable ligne par ligne', () => {
+    expect(JUMEAUX_A_L_IMPORT_PREVUS).toBe(true)
   })
 })
 

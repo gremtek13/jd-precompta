@@ -204,7 +204,7 @@ const montantPourLaCorrection = (montant: number) => String(montant).replace('.'
 // répondre ensuite « Ce relevé semble déjà importé ». Le MÊME partage que l'import (`partagerParMultiplicite`, puis la frontière),
 // sur le relevé du compte : ce que l'écran dit est ce que le clic fera.
 // `jumeaux` : les opérations probablement déjà au relevé sous un autre libellé, qui ne s'importeront pas (lib/jumeauxALImport.ts,
-// `JUMEAUX_A_L_IMPORT_PREVUS`, baissé : toujours zéro, et l'écran d'hier).
+// `JUMEAUX_A_L_IMPORT_PREVUS`, levé le 20/12/2026 sur JUMEAUX-Q1 (A) ; baissé : toujours zéro, et l'écran d'hier).
 type PartDeLImport = { entrent: number; doublons: number; figees: number; jumeaux: number }
 function partDuPartage(partage: Pick<PartageAvecLesJumeaux<{ date: string }, unknown>, 'nouvelles' | 'dejaPresentes' | 'retenus'>,
   frontiere: string | null): PartDeLImport {
@@ -212,7 +212,7 @@ function partDuPartage(partage: Pick<PartageAvecLesJumeaux<{ date: string }, unk
   return { entrent, doublons: partage.dejaPresentes, figees: partage.nouvelles.length - entrent, jumeaux: partage.retenus }
 }
 // LE PARTAGE D'UN FICHIER CONTRE LE RELEVÉ DU COMPTE, celui de l'aperçu et celui de l'import. Drapeau `JUMEAUX_A_L_IMPORT_PREVUS`
-// baissé : le dédoublonnage d'hier (`partagerParMultiplicite`), sans aucun jumeau. Levé : les jumeaux d'un même mouvement entré
+// (levé le 20/12/2026) baissé : le dédoublonnage d'hier (`partagerParMultiplicite`), sans aucun jumeau. Levé : les jumeaux d'un même mouvement entré
 // sous un autre format (lib/jumeauxALImport.ts), les probables retenus sauf ceux que le cabinet coche, les possibles importés
 // sauf ceux qu'il décoche — `changees` garde son choix par l'objet de l'opération de l'APERÇU (`apercu`), dont `fichier` suit
 // l'ordre (l'import CSV en recopie chaque opération dans une ligne à insérer, au même rang).
@@ -3236,7 +3236,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
 // Un relevé dont la période recouvre celle d'un relevé déjà importé se confirme avant d'écrire (`lib/importReleve.ts`,
 // `recouvrements`) : le même mois en PDF puis en CSV n'a pas les mêmes libellés, et le dédoublonnage ne le reconnaît pas.
 function confirmerRecouvrement(liste: readonly Recouvrement[]): boolean {
-  const phrase = phraseDesRecouvrements(liste)
+  const phrase = phraseDesRecouvrements(liste, JUMEAUX_A_L_IMPORT_PREVUS)
   return phrase === null || window.confirm(`${phrase}\n\nImporter quand même ?`)
 }
 
@@ -3503,7 +3503,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   // La part du relevé et des contrôles du compte : ce contre quoi le fichier se juge.
   const lignesDuCompte = useMemo(() => partDuCompte(lignesExistantes, compteImport), [lignesExistantes, compteImport])
   const controlesDuCompte = useMemo(() => (controlesReleves ? partDuCompte(controlesReleves, compteImport) : null), [controlesReleves, compteImport])
-  // LES JUMEAUX À L'IMPORT (lib/jumeauxALImport.ts, `JUMEAUX_A_L_IMPORT_PREVUS`, baissé) : les jours que les relevés contrôlés du
+  // LES JUMEAUX À L'IMPORT (lib/jumeauxALImport.ts, `JUMEAUX_A_L_IMPORT_PREVUS`, levé le 20/12/2026) : les jours que les relevés contrôlés du
   // compte couvrent encore, relevé par relevé (relus, lib/couvertureRelue.ts ; la concordance du fichier se juge sur chacun) — sans
   // eux, aucun jumeau n'est probable ; et les opérations dont le
   // cabinet a changé le défaut, par l'objet de l'aperçu (un autre fichier, un autre réglage refont les objets : le défaut revient).
@@ -4285,7 +4285,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
                 .filter((p): p is string => p !== null).join(' ') || null}
               doute={[douteDuSens(reglage, interpretation.operations), douteDeLaDerniereLigne(dataRows, reglage, interpretation, finSansRetour && !ofxQif)]
                 .filter((d): d is string => d !== null).join(' ') || null}
-              recouvrement={phraseDesRecouvrements(recouvrementsCsv)}
+              recouvrement={phraseDesRecouvrements(recouvrementsCsv, JUMEAUX_A_L_IMPORT_PREVUS)}
               suite={suiteCsv}
               retirees={retirees}
               enteteReconnu={ligneEnTete !== null}
@@ -4373,7 +4373,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
                     .join(' ; ') + '.'}
                 </p>
               )}
-              {recouvrementsPdf.length > 0 && <p style={AVERTISSEMENT}>{phraseDesRecouvrements(recouvrementsPdf)}</p>}
+              {recouvrementsPdf.length > 0 && <p style={AVERTISSEMENT}>{phraseDesRecouvrements(recouvrementsPdf, JUMEAUX_A_L_IMPORT_PREVUS)}</p>}
               {partagePdf && <JumeauxDuFichier jumeaux={partagePdf.jumeaux} onBasculer={basculerUnJumeau} />}
               {/* Repliée en fiches sous 860 pixels de cadre (08/10/2026) : le libellé (180 pixels au moins), le montant et « Retirer »
                   passaient derrière un défilement latéral, et la ligne qu'on corrige n'était jamais entière à l'écran — sur téléphone,
