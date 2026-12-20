@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import AssistantDossier, { BoutonAssistant } from './AssistantDossier'
 import { EmplacementPanneauDroit, FournisseurPanneauDroit } from '../../components/PanneauDroit'
 import { FERMETURE_RETENUE_PENDANT_LA_REPONSE } from '../../lib/assistantDuNavigateur'
+import { DELAI_DU_RETOUR_DE_LA_BULLE_MS } from '../../lib/bulleAuDefilement'
 
 // L'assistant dans le panneau de droite (voir AssistantDossier, AssistantTab). Ce qui le ferait
 // mentir : un bouton qui s'enfonce sans que rien ne s'ouvre, une bulle mobile qui n'ouvre pas le même
@@ -185,6 +186,26 @@ describe('Assistant — dans le panneau de droite', () => {
     const bulle = screen.getByRole('button', { name: "Fermer l'assistant" })
     expect(bulle.getAttribute('aria-expanded')).toBe('true')
     expect(boutonEntete().getAttribute('aria-pressed')).toBe('true')
+  })
+
+  // ASSIST-BULLE-Q1 (B), 20/12/2026 : la bulle s'efface pendant un défilement — de la page ou d'un conteneur — et revient à
+  // l'arrêt ; l'assistant ouvert, elle reste, c'est elle qui le ferme.
+  it('la bulle s’efface pendant le défilement et revient à l’arrêt ; ouverte, elle reste', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      render(<Page dossierId="dA" dossierNom="Dossier A" />)
+      const bulle = () => screen.getByRole('button', { name: /l'assistant$/ })
+      expect(bulle().classList.contains('masquee')).toBe(false)
+      act(() => { fireEvent.scroll(document.body) })
+      expect(bulle().classList.contains('masquee')).toBe(true)
+      act(() => { vi.advanceTimersByTime(DELAI_DU_RETOUR_DE_LA_BULLE_MS) })
+      expect(bulle().classList.contains('masquee')).toBe(false)
+      await act(async () => { fireEvent.click(bulle()) })
+      act(() => { fireEvent.scroll(window) })
+      expect(screen.getByRole('button', { name: "Fermer l'assistant" }).classList.contains('masquee')).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('d’un dossier à l’autre, volet ouvert : le fil le plus récent du NOUVEAU dossier, rien de l’ancien', async () => {

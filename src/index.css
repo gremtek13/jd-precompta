@@ -1483,9 +1483,12 @@ tr.ligne-ouverte, tr.ligne-ouverte:hover { background: var(--tint-primary-strong
   display: flex; align-items: center; justify-content: center;
   cursor: pointer;
   box-shadow: 0 2px 4px rgba(16, 24, 20, 0.1), 0 12px 28px -8px var(--glow-primary);
-  transition: transform var(--duree) var(--ease), box-shadow var(--duree) var(--ease);
+  transition: transform var(--duree) var(--ease), box-shadow var(--duree) var(--ease), opacity var(--duree) var(--ease);
 }
 .assistant-bouton:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(16, 24, 20, 0.1), 0 16px 32px -8px var(--glow-primary); }
+/* Effacée pendant un défilement, elle revient à l'arrêt (ASSIST-BULLE-Q1 (B), lib/bulleAuDefilement.ts) : elle ne passe plus
+   au-dessus des montants et des boutons de droite qu'on fait défiler. Hors d'atteinte du doigt le temps qu'elle est effacée. */
+.assistant-bouton.masquee { opacity: 0; pointer-events: none; }
 
 .checklist-item {
   display: flex; align-items: center; gap: 12px; padding: 14px 20px;
