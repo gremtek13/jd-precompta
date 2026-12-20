@@ -8591,7 +8591,11 @@ describe('REL-BQ1 — la date du solde d’ouverture à l’import, et le relev�
     rendre()
     const titre = await screen.findByText('Un relevé ne tient plus depuis son import')
     const carte = titre.closest('.card') as HTMLElement
-    const lignes = within(carte).getAllByRole('listitem').map((li) => li.textContent ?? '')
+    // La liste des relevés seule, enfant direct de la carte : le remède (REL-BQ1-Q10, levé le 20/12/2026) monte dans la même carte
+    // sa propre liste, après la lecture de ses citations — compter tous les `listitem` de la carte rendait le test dépendant de
+    // l'instant où cette lecture revient (un sur trois rouge, le fichier entier joué).
+    const listeDesReleves = carte.querySelector(':scope > ul') as HTMLElement
+    const lignes = within(listeDesReleves).getAllByRole('listitem').map((li) => li.textContent ?? '')
     expect(lignes.map((l) => l.replace(/[\u00a0\u202f]/g, ' '))).toEqual([PHRASE_DE_JUIN.replace(/[\u00a0\u202f]/g, ' ')])
     // Le nom du fichier ne se détache jamais de ses guillemets en fin de ligne (le banc : ponctuation orpheline à 390 px).
     expect(lignes[0]).toContain('(«\u00a0releve-juin.csv\u00a0»)')
