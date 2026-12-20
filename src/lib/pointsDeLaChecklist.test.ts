@@ -1,3 +1,4 @@
+import { PARTS_DES_BIENS_DES_CONTROLES_ABSENTES } from './partProfessionnelleDesBiensDesMoteurs'
 import { CONDITIONS_DES_SORTIES_SANS_OBJET } from './sortiesDeLaValidation'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
 import { VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS } from './vehiculesAuReelDesMoteurs'
@@ -70,7 +71,7 @@ afterEach(() => { drapeau.leve = null; drapeauDesNatures.leve = null; drapeauTax
 function donnees(o: Partial<DonneesDeLaChecklist>): DonneesDeLaChecklist {
   return {
       notesDeFrais: { etat: 'sans_objet' as const }, facturesDejaPayees: { etat: 'sans_objet' as const },
-      bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, fichesHorsDeFrance: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: SORTIES_ABSENTES, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET,
+      bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, fichesHorsDeFrance: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, partsDesBiens: PARTS_DES_BIENS_DES_CONTROLES_ABSENTES, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: SORTIES_ABSENTES, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET,
     piecesValidees: [], piecesAValider: [], cotisations: [], lignes: [], relevesIncoherents: [], controlesReleves: [], comptesBancaires: { etat: 'sans_objet' }, doublonsTexte: [], immobilisations: [],
     natures: [], categories: [], ecritures: [], emprunts: [], ventilations: [], ventilationsPartielles: false, reglements: [],
     reglementsPartiels: false, paiementsPartiels: false, lettragesManuels: [], vehicules: [], declarationsTva: [],
@@ -2337,5 +2338,34 @@ describe('pointsDuParametrageDUnDossierNeuf', () => {
     for (const comptesBancaires of [{ etat: 'sans_objet' as const }, { etat: 'en_cours' as const }]) {
       expect(ids({ parametresDesCotisations: null, premiereAnneeTenueLue: undefined, comptesBancaires })).toEqual([])
     }
+  })
+})
+
+// LES PARTS PROFESSIONNELLES DES BIENS (conception 71, MIXTE3) : le même calcul que le préalable de la validation ; absentes (le
+// drapeau baissé), aucun point — la liste d'avant ; illisibles, il le dit sans compte ; une part d'un bien hors du registre
+// se compte ; un exercice validé ne se réclame plus.
+describe('pointsDeLaChecklist — les parts professionnelles des biens à reprendre (conception 71)', () => {
+  const pointDe = (d: DonneesDeLaChecklist, c: ContexteDeLaChecklist = CONTEXTE) =>
+    pointsDeLaChecklist(d, c).tousLesPointsATraiter.find((p) => p.id === 'parts-des-biens-a-reprendre')
+  const partDUnBienAbsent = {
+    id: 'p1', dossier_id: 'd1', immobilisation_id: 'b-absent', annee: 2025, part_pro_numerateur: 2, part_pro_denominateur: 3,
+    cree_par: null, cree_le: '2025-02-01T10:00:00Z', modifiee_le: '2025-02-01T10:00:00Z',
+  }
+
+  it('absentes : aucun point, rien à l’écran', () => {
+    expect(pointDe(donnees({}))).toBeUndefined()
+    expect(pointsDeLaChecklist(donnees({}), CONTEXTE).pointsATraiter.map((p) => p.id)).not.toContain('parts-des-biens-a-reprendre')
+  })
+
+  it('une part d’un bien hors du registre se compte, nommée ; un exercice validé ne se réclame plus', () => {
+    const d = donnees({ partsDesBiens: { etat: 'lues', parts: [partDUnBienAbsent] } })
+    expect(pointDe(d)).toMatchObject({ nb: 1, severite: 'erreur' })
+    expect(pointDe(d)?.detail).toContain('(2025) : Le bien de cette part n’est plus au registre.')
+    expect(pointDe(d, { ...CONTEXTE, anneesValidees: [2025] })?.nb).toBe(0)
+  })
+
+  it('illisibles : dit, sans compte, en attention', () => {
+    expect(pointDe(donnees({ partsDesBiens: { etat: 'illisibles', motif: 'Les parts n’ont pas été lues.' } })))
+      .toMatchObject({ label: 'Les parts n’ont pas été lues.', sansNombre: true, severite: 'attention' })
   })
 })

@@ -345,6 +345,8 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   'vehicule-amorti-sous-bareme': 'immobilisations',
   // Un véhicule aux frais réels refusé ou à saisir (conception 65) : le plafond de l'art. 39, 4 de la dotation d'un bien du registre.
   'vehicules-au-reel-a-reprendre': 'immobilisations',
+  // Une part professionnelle d'un bien mixte que la 2035 refuse (conception 71) : CC ne reçoit plus rien des biens mixtes.
+  'parts-des-biens-a-reprendre': 'immobilisations',
   // La balance reprise confrontée au registre (IMMO-Q1).
   'amortissements-repris-en-ecart': 'immobilisations',
   'amortissements-repris-sous-un-autre-numero': 'immobilisations',

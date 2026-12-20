@@ -1,3 +1,4 @@
+import { PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES } from './partProfessionnelleDesBiens'
 import { AUCUNE_SAISIE_2035 } from './saisies2035'
 import { describe, expect, it } from 'vitest'
 import { ecritureDeLOperation } from './caisse'
@@ -382,12 +383,12 @@ describe('la situation, l’estimation, le plan de trésorerie, la revue', () =>
       piecesValidees: [], categories: CATEGORIES, immobilisations: [], cotisations: [], vehicules: [], lignes: [], ventilations: [],
       reglements: [], declarationsTva: [], ecritures: [], sorties: SORTIES_ABSENTES,
     }
-    const avec = declarationPourLaRevue(2025, MODELE, false, lectures, ventesFactureesVides(DOSSIER), { etat: 'sans_bascule' }, [], caisse, [], ECRITURES_LIBRES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)
+    const avec = declarationPourLaRevue(2025, MODELE, false, lectures, ventesFactureesVides(DOSSIER), { etat: 'sans_bascule' }, [], caisse, [], ECRITURES_LIBRES_ABSENTES, VEHICULES_AU_REEL_ABSENTS, PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)
     expect(avec?.totalRecettes).toBe(70)
     const sources = {
       dossier: lectures, reprise: [], reportes: [], exercicesValides: [], reperes: { annuels: [], postes: [] }, seuils: [], explications: [],
       ventesFacturees: ventesFactureesVides(DOSSIER), encaissees: [], ecrituresDesVentes: { etat: 'sans_bascule' as const }, paiementsParLaCaisse: [],
-      ecrituresLibres: ECRITURES_LIBRES_ABSENTES, vehiculesAuReel: VEHICULES_AU_REEL_ABSENTS,
+      ecrituresLibres: ECRITURES_LIBRES_ABSENTES, vehiculesAuReel: VEHICULES_AU_REEL_ABSENTS, partsDesBiens: PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES,
     }
     expect(donneesDeLaRevueAnalytique(2025, 2026, MODELE, false, { ...sources, recettesDeCaisse: caisse }).declaration).toEqual(avec)
     expect(donneesDeLaRevueAnalytique(2025, 2026, MODELE, false, { ...sources, recettesDeCaisse: null }).declaration).toBeNull()

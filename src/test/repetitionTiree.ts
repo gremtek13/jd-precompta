@@ -1,3 +1,4 @@
+import { PARTS_DES_BIENS_DES_CONTROLES_ABSENTES } from '../lib/partProfessionnelleDesBiensDesMoteurs'
 import { VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS } from '../lib/vehiculesAuReelDesMoteurs'
 // LA RÉPÉTITION TIRÉE D'UNE ANNÉE (MVP-D6, troisième passe) — l'année 2025 FICTIVE d'un praticien de santé BNC en trésorerie,
 // exonéré de TVA, dossier basculé « ventes par les factures », TIRÉE d'une graine fixe (`tirage`) au lieu d'être écrite à la
@@ -667,7 +668,7 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
     facturesSources: ventes.sources, info: null, infoInconnue: null, anneesCloturees: [], ouverture: ouvertureBanque(a.aNouveaux, new Set([PLAN.banque])), ouvertureIncomplete: null,
     aNouveaux: a.aNouveaux, soldesReportes: [], entreesDeLOuvertureIncompletes: null, ventesFacturees: lectureDesSources, caisse: caisseLue,
     entreesDeLaCaisseIncompletes: null, entreesDeLaDas2Incompletes: null, entreesDesRapprochementsIncompletes: null, entreesDeLaRepriseDesBiensIncompletes: null, inventaire: { etat: 'sans_objet' },
-    assuranceMaladie: { lu: luAm, releveComplet: true }, bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, fichesHorsDeFrance: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: SORTIES_ABSENTES, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET,
+    assuranceMaladie: { lu: luAm, releveComplet: true }, bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, fichesHorsDeFrance: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, partsDesBiens: PARTS_DES_BIENS_DES_CONTROLES_ABSENTES, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: SORTIES_ABSENTES, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET,
   }, {
     assujettiTva: ASSUJETTI, periodiciteTva: 'mensuelle', statutTva: 'exonere', modele: MODELE, frontiere: null, anneesValidees: [],
     aujourdHui: FIN, anneeCourante: ANNEE, moisEcoules: 12, premierJourDuMois: `${ANNEE}-12-01`, premiereAnneeTenue: null, offreAssuranceMaladie: offre,

@@ -20,7 +20,7 @@ import type { EcrituresLibresDesExports } from './ecrituresLibresDesExports'
 import type { SortiesDuRegistre } from './sortieDImmobilisation'
 import { partsPersonnellesPourLesMoteurs } from './partsPersonnellesDesMoteurs'
 import type { VehiculesAuReel } from './vehiculesAuReelDeLa2035'
-import { PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES } from './partProfessionnelleDesBiens'
+import type { PartsProfessionnellesDesBiens } from './partProfessionnelleDesBiens'
 
 // CE QUE L'ÉCRAN DE LA REVUE ANALYTIQUE (ligne 41, étape R5, phase C) DONNE AU MODULE ET CE QU'IL EN MONTRE. Le calcul, les
 // états et les refus sont ceux de `lib/revueAnalytique.ts` : rien ici ne les réécrit. Ce fichier est PUR (il ne lit rien
@@ -85,6 +85,10 @@ export interface SourcesDeLaRevueAnalytique {
   // CC : NULS tant que leur lecture n'est pas entière — la 2035 ne se calcule pas, et l'onglet le dit parmi les lectures de la revue.
   // Absents le drapeau baissé : la 2035 d'hier.
   vehiculesAuReel: VehiculesAuReel | null
+  // Les parts professionnelles des biens (conception 71, MIXTE3 ; `partsDesBiensDeLaRevue`), que la 2035 réintègre en CC : NULLES tant
+  // que leur lecture n'est pas entière — la 2035 ne se calcule pas, et l'onglet le dit parmi les lectures de la revue. Absentes le
+  // drapeau baissé : la 2035 d'hier.
+  partsDesBiens: PartsProfessionnellesDesBiens | null
 }
 
 /**
@@ -110,6 +114,8 @@ export function declarationPourLaRevue(
   ecrituresLibres: EcrituresLibresDesExports,
   // Les véhicules aux frais réels (conception 65) : obligatoires, comme dans le moteur, et ceux que Clôture passe.
   vehiculesAuReel: VehiculesAuReel,
+  // Les parts professionnelles des biens (conception 71) : obligatoires, comme dans le moteur, et celles que Clôture passe.
+  partsDesBiens: PartsProfessionnellesDesBiens,
 ): Declaration2035 | null {
   if (modele.mode === 'engagement' || d.sorties === null) return null
   // La part personnelle des pièces (conception 64), lue sur les pièces mêmes que Clôture passe : sans la colonne (le drapeau
@@ -124,9 +130,7 @@ export function declarationPourLaRevue(
   return calculerDeclaration2035(
     annee, d.piecesValidees, d.categories, d.immobilisations, comptees, d.vehicules, assujettiTva, paiements, parts, d.declarationsTva,
     modele.plan, ventesFacturees, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, partsPersonnelles, d.sorties, vehiculesAuReel,
-    // Les parts professionnelles des biens (conception 71) : leur absence, en dur, le drapeau `PART_PROFESSIONNELLE_DES_BIENS_PREVUE`
-    // baissé (une exception comptée par partProfessionnelleDesBiensAppelants.test.ts) ; le lot qui le lève les reçoit de Clôture.
-    PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES,
+    partsDesBiens,
   )
 }
 
@@ -146,9 +150,9 @@ export function donneesDeLaRevueAnalytique(
     reprise: s.reprise,
     reportes: s.reportes,
     declaration: s.ventesFacturees === null || s.ecrituresDesVentes === null || s.recettesDeCaisse === null
-      || s.paiementsParLaCaisse === null || s.ecrituresLibres === null || s.vehiculesAuReel === null ? null
+      || s.paiementsParLaCaisse === null || s.ecrituresLibres === null || s.vehiculesAuReel === null || s.partsDesBiens === null ? null
       : declarationPourLaRevue(annee, modele, assujettiTva, s.dossier, s.ventesFacturees, s.ecrituresDesVentes, s.encaissees,
-        s.recettesDeCaisse, s.paiementsParLaCaisse, s.ecrituresLibres, s.vehiculesAuReel),
+        s.recettesDeCaisse, s.paiementsParLaCaisse, s.ecrituresLibres, s.vehiculesAuReel, s.partsDesBiens),
     exercicesValides: s.exercicesValides,
     reperes: s.reperes,
     partsDuReleve: partsDuReleve(rapprochees, s.dossier.categories, s.dossier.ventilations, assujettiTva),

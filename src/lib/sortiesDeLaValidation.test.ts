@@ -171,12 +171,12 @@ describe('les sorties à reprendre', () => {
   })
 
   it('du dossier : chaque exercice non validé qui porte une sortie ; nul sur une lecture qui n’est pas revenue', () => {
-    expect(sortiesAReprendreDuDossier(null, SOUTENUE, [BIEN], [])).toBeNull()
-    expect(sortiesAReprendreDuDossier(LUES([gardee(1, 2)]), null, [BIEN], [])).toBeNull()
-    expect(sortiesAReprendreDuDossier(SORTIES_ABSENTES, SOUTENUE, [BIEN], [])).toEqual([])
-    expect(sortiesAReprendreDuDossier(LUES([gardee(1, 2)]), SOUTENUE, [BIEN], [])).toHaveLength(1)
-    expect(sortiesAReprendreDuDossier(LUES([gardee(1, 2)]), SOUTENUE, [BIEN], [2026])).toEqual([])
-    const enDeuxAns = sortiesAReprendreDuDossier(LUES([gardee(1, 2), { ...SORTIE, id: 's-3', immobilisation_id: 'b-3', date_sortie: '2027-02-01' }]), SOUTENUE, [BIEN], [])
+    expect(sortiesAReprendreDuDossier(null, SOUTENUE, [BIEN], [], PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)).toBeNull()
+    expect(sortiesAReprendreDuDossier(LUES([gardee(1, 2)]), null, [BIEN], [], PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)).toBeNull()
+    expect(sortiesAReprendreDuDossier(SORTIES_ABSENTES, SOUTENUE, [BIEN], [], PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)).toEqual([])
+    expect(sortiesAReprendreDuDossier(LUES([gardee(1, 2)]), SOUTENUE, [BIEN], [], PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)).toHaveLength(1)
+    expect(sortiesAReprendreDuDossier(LUES([gardee(1, 2)]), SOUTENUE, [BIEN], [2026], PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)).toEqual([])
+    const enDeuxAns = sortiesAReprendreDuDossier(LUES([gardee(1, 2), { ...SORTIE, id: 's-3', immobilisation_id: 'b-3', date_sortie: '2027-02-01' }]), SOUTENUE, [BIEN], [], PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)
     expect(enDeuxAns?.map((s) => [s.annee, s.libelle])).toEqual([[2026, '« Échographe »'], [2027, 'un bien que le registre ne porte plus']])
   })
 
@@ -229,11 +229,11 @@ describe('l’exonération proposée mais non retenue', () => {
   })
 
   it('du dossier : les exercices non validés ; nul sur une lecture qui n’est pas revenue', () => {
-    expect(exonerationsNonRetenuesDuDossier(null, SOUTENUE, [BIEN], [])).toBeNull()
-    expect(exonerationsNonRetenuesDuDossier(LUES(), null, [BIEN], [])).toBeNull()
-    expect(exonerationsNonRetenuesDuDossier(SORTIES_ABSENTES, SOUTENUE, [BIEN], [])).toEqual([])
-    expect(exonerationsNonRetenuesDuDossier(LUES(), SOUTENUE, [BIEN], [])).toHaveLength(1)
-    expect(exonerationsNonRetenuesDuDossier(LUES(), SOUTENUE, [BIEN], [2026])).toEqual([])
+    expect(exonerationsNonRetenuesDuDossier(null, SOUTENUE, [BIEN], [], PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)).toBeNull()
+    expect(exonerationsNonRetenuesDuDossier(LUES(), null, [BIEN], [], PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)).toBeNull()
+    expect(exonerationsNonRetenuesDuDossier(SORTIES_ABSENTES, SOUTENUE, [BIEN], [], PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)).toEqual([])
+    expect(exonerationsNonRetenuesDuDossier(LUES(), SOUTENUE, [BIEN], [], PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)).toHaveLength(1)
+    expect(exonerationsNonRetenuesDuDossier(LUES(), SOUTENUE, [BIEN], [2026], PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)).toEqual([])
   })
 
   it('le message : la règle et le geste, jamais un refus ni un soupçon', () => {

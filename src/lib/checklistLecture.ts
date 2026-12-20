@@ -26,6 +26,8 @@ import { lireLesEcrituresLibres } from './ecrituresLibresLecture'
 import { ecrituresLibresPourLesMoteurs } from './ecrituresLibresVue'
 import { lireLesVehiculesAuReelAvecLesSorties } from './vehiculesAuReelLecture'
 import { vehiculesAuReelDesControles } from './vehiculesAuReelDesMoteurs'
+import { lireLesPartsProfessionnelles } from './partProfessionnelleDesBiensLecture'
+import { partsDesBiensDesControles } from './partProfessionnelleDesBiensDesMoteurs'
 import { conditionsDesSorties, lireLesSortiesDImmobilisations, motifDesSorties, sortiesPourLesMoteurs } from './sortiesDImmobilisationsLecture'
 import { copieDe, dansLOrdreDesId, partageesDu, type LecturesPartagees } from './lecturesPartageesDuDossier'
 import type {
@@ -241,8 +243,9 @@ export async function lireLaChecklist(
   // Les véhicules aux frais réels (conception 65) : ne rejette jamais ; le drapeau `VEHICULES_AU_REEL_PREVUS` baissé, absents sans un
   // appel. Leur point et la 2035 de la revue analytique s'en tirent ; illisibles, ils le disent, sans suspendre le reste. Ils
   // reçoivent la lecture des sorties ci-dessus, jamais une seconde (SORTIE7) : un seul état des sorties pour toute la liste.
-  const [lectureDesSorties, lectureDesVehicules] = await Promise.all([
-    sortiesLues, lireLesVehiculesAuReelAvecLesSorties(dossierId, sortiesLues),
+  // Et les parts professionnelles des biens (conception 71, MIXTE3) : ne rejette jamais ; le drapeau baissé, absentes sans un appel.
+  const [lectureDesSorties, lectureDesVehicules, lectureDesParts] = await Promise.all([
+    sortiesLues, lireLesVehiculesAuReelAvecLesSorties(dossierId, sortiesLues), lireLesPartsProfessionnelles(dossierId),
   ])
   const vehiculesAuReel = vehiculesAuReelDesControles(lectureDesVehicules)
   return {
@@ -250,6 +253,8 @@ export async function lireLaChecklist(
     facturesDejaPayees,
     ecrituresLibres,
     vehiculesAuReel,
+    partsDesBiens: lectureDesParts.dossierId === dossierId ? partsDesBiensDesControles(lectureDesParts)
+      : { etat: 'illisibles', motif: 'les parts professionnelles des biens d’un autre dossier' },
     sorties: sortiesPourLesMoteurs(lectureDesSorties, dossierId),
     conditionsDesSorties: conditionsDesSorties(lectureDesSorties, dossierId),
     // Les bordereaux déjà déposés (BOR6T-Q2 (A)) ne se cherchent qu'au clic du cabinet, dans la Vue d'ensemble : jamais ici.

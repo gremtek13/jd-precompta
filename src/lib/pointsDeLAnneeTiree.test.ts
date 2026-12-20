@@ -1,3 +1,4 @@
+import { PARTS_DES_BIENS_DES_CONTROLES_ABSENTES } from './partProfessionnelleDesBiensDesMoteurs'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { pointsDeLaChecklist, type ContexteDeLaChecklist, type DonneesDeLaChecklist, type PointATraiter } from './pointsDeLaChecklist'
 import { POINTS_DE_LA_CHECKLIST_ECARTES, prealablesDeValidation, type EtatDeValidation } from './prealablesValidation'
@@ -101,7 +102,7 @@ function entrees(k: Composition, absents: readonly LigneBancaire[] = []) {
   const sources = ventesFactureesVides(D).sources
   const donnees: DonneesDeLaChecklist = {
     notesDeFrais: { etat: 'sans_objet' }, facturesDejaPayees: { etat: 'sans_objet' }, bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, fichesHorsDeFrance: null,
-    ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: k.sorties, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS,
+    ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: k.sorties, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, partsDesBiens: PARTS_DES_BIENS_DES_CONTROLES_ABSENTES,
     conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET,
     piecesValidees: validees, piecesAValider: aValider, cotisations: k.cotisations, lignes, relevesIncoherents: [], controlesReleves,
     comptesBancaires: { etat: 'sans_objet' }, doublonsTexte: [], immobilisations: k.immobilisations, natures: [NATURE], categories: k.categories,
