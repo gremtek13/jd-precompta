@@ -61184,3 +61184,21 @@ La conception 71 écrite derrière `PART_PROFESSIONNELLE_DES_BIENS_PREVUE`, qui 
 - La carte de CC (`BiensMixtesDeLaCaseCC.tsx`) dit ce que les biens mixtes y ajoutent, « à ne pas ressaisir », ou rien tant qu'une part est refusée.
 - La restauration range déjà la table après `immobilisations` (`sauvegarde.ts`, `sauvegardePartsProfessionnellesDesBiens.test.ts`, `restauration.sql`) : rien à changer.
 Restent : l'écran de la sortie (ses deux exceptions), puis la préparée 65, `types.ts`, l'export et le drapeau levé dans un même commit.
+
+### 20/12/2026 — QUATRE RÉPONSES DU CABINET (PRAT-OFX-Q1, MAIL-REPONSE-Q2, PAGES-Q3 ET SORTIE151-Q1) : LES PRÉPARÉES 66 À 68
+
+(Agent ; rien en production, rien déployé.) **PRAT-OFX-Q1 (A)**, sans migration : la fiche supposait le seau `pieces` fermé au texte, la production
+l'admet (`text/plain`). « Mes pièces » accepte un relevé OFX ou QIF reconnu à son extension ET à son contenu (`formatOfxQif`, la règle de l'onglet Banque),
+déposé en texte brut (jamais un type XML, qui pourrait porter du script), rangé en relevé bancaire sans lecture, proposé par l'onglet Banque sous « Déjà dans
+Documents » ; l'import du cabinet et `receive-email` inchangés (PRATOFX-Q2). **MAIL-REPONSE-Q2 (C)**, la préparée 66 : l'adresse de réponse suit la règle du
+RIB — posée par le cabinet, confirmée ; par un client, proposée, pour les seuls envois de ce compte (`adresse_de_reponse_de_l_envoi`, MAIL-REPONSE-Q3) jusqu'à
+`confirmer_adresse_de_reponse` ; `adresse_de_reponse_du_dossier` rend l'adresse en vigueur dès l'application. **PAGES-Q3 (B)**, contre la recommandation, la
+préparée 67 : `extract-piece` note le refus du DOCUMENT par l'appel qui ouvre la lecture (les trois erreurs que la référence de l'API Textract y attache) par
+un `.catch` posé à côté de l'attente, jamais relevé (erreursSupabase.test.ts refusait le `throw err` d'une première forme), et rend la réservation dans son
+`catch` par `rendre_des_pages`, sous 10 000 pages rendues par dossier et par jour de Paris : le risque de la fiche (aucune page d'AWS ne dit si un refus se
+facture) borné et compté (PAGESQ3-Q1). **SORTIE151-Q1 (A)**, la préparée 68 : la case AD des deux années d'avant la première année tenue (CGI, art. 151
+septies, II ; BOI-BIC-PVMV-40-10-10-30, § 70), au cabinet seul, une 2035 validée l'emportant, gelée quand ses deux lecteurs sont validés, l'auteur et les
+dates tenus par la base, la restauration au super-administrateur ; écran, lecture et plan de sauvegarde derrière `RECETTES_D_AVANT_LA_REPRISE_PREVUES` baissé.
+Éprouvées sur une copie de la réplique mère : chacune appliquée, son essai juste, ses mutations qui mordent (9, 9, 18), son retour rendant la signature
+d'avant ; pour la 68, rls.sql, accesAvantLesGardes.sql, validationExercice.sql (le contrôle 141 connaît sa garde) et restauration.sql (129 tables
+IDENTIQUES) sans faute. Le banc des préparées en chaîne n'est pas rejoué (`a_repeter`).
