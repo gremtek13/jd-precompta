@@ -30,13 +30,14 @@ export const REFUS_LIBERE_LE_JUSTIFICATIF_PREVU: boolean = true
 export const JUSTIFICATIF_AU_NOM_DE_PREVU: boolean = true
 
 /** Une note de kilomètres datée après le dernier millésime du barème que la base tient prend-elle ce dernier, en le disant
- *  (KM2027-Q1, tranchée par le cabinet le 19/12/2026 ; la préparée n° 60,
- *  supabase/preparees/20261219160000_bareme_du_dernier_millesime_publie.sql : `millesime_du_bareme_des_notes` et la colonne
- *  `millesime_du_bareme`) ? Pas encore : la migration n'est pas appliquée, le drapeau reste baissé jusqu'au commit qui range son
- *  fichier dans l'export (notesDeFrais.test.ts le tient à l'export). Baissé, tout est comme hier, à l'octet : la saisie d'une
- *  année sans barème se refuse avant le clic, et aucune lecture ne nomme la colonne. Les fonctions qui en dépendent le
- *  reçoivent en paramètre, sans défaut (`dernierMillesime`). */
-export const BAREME_DU_DERNIER_MILLESIME_PREVU: boolean = false
+ *  (KM2027-Q1, tranchée par le cabinet le 19/12/2026 ; la n° 60,
+ *  supabase/schema/20261220130000_bareme_du_dernier_millesime_publie.sql : `millesime_du_bareme_des_notes` et la colonne
+ *  `millesime_du_bareme`) ? Oui : en production depuis le 20/12/2026 (331, collée par le cabinet), le drapeau levé au commit qui
+ *  suit le rangement de son fichier (notesDeFrais.test.ts le tient à l'export). Baissé, tout était comme hier, à l'octet : la
+ *  saisie d'une année sans barème se refusait avant le clic, et aucune lecture ne nommait la colonne — l'état d'avant, que les
+ *  tests des écrans et de la lecture gardent éprouvé par leur accesseur. Les fonctions qui en dépendent le reçoivent en
+ *  paramètre, sans défaut (`dernierMillesime`). */
+export const BAREME_DU_DERNIER_MILLESIME_PREVU: boolean = true
 
 /** Au nom de qui est le justificatif d'une note : la liste fermée de la contrainte `notes_de_frais_justificatif_au_nom_de` —
  *  « entreprise », une facture au nom de l'entreprise (une facture électronique que la plateforme de réception du client

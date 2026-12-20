@@ -69,9 +69,8 @@ Lecture d'une entrée : **Quoi** ; **Où** (le fichier et la constante ; une lig
   y entre par une migration)
 - **Où :** `src/lib/notesDeFrais.ts` — `BAREME_DU_DERNIER_MILLESIME_PREVU` (KM2027-Q1 ; la n° 60, en production depuis le 20/12/2026 :
   `supabase/schema/20261220130000_bareme_du_dernier_millesime_publie.sql`)
-- **Sans elle :** le forfait du cadre 7 ne se calcule pas (aucun emprunt). Pour une note de frais, aujourd'hui (drapeau baissé), la
-  saisie d'une année sans barème se refuse avant le clic ; le drapeau levé avec sa migration, la note datée après le dernier millésime
-  prendra ce dernier, en le disant (KM2027-Q1). Le barème des revenus 2026 est celui de 2025, non revalorisé, sur la confirmation du
+- **Sans elle :** le forfait du cadre 7 ne se calcule pas (aucun emprunt). Pour une note de frais, depuis le 20/12/2026 (la n° 60 en
+  production, le drapeau levé), la note datée après le dernier millésime prend ce dernier, en le disant (KM2027-Q1). Le barème des revenus 2026 est celui de 2025, non revalorisé, sur la confirmation du
   cabinet : la carte Véhicules le dit (`avisDuBaremeAConfirmer`).
 - **Source :** impots.gouv.fr, le barème kilométrique applicable aux revenus de l'année.
 - **Parution :** le barème des revenus 2026 est attendu au printemps 2027 (`BAREMES_A_CONFIRMER`) ; celui des revenus 2027, au printemps

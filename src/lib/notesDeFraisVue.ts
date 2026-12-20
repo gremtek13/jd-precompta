@@ -85,8 +85,8 @@ export interface NoteDeFrais {
   /** Au nom de qui est le justificatif (MANQ2-Q2 (A), la préparée n° 41) : lue sous `JUSTIFICATIF_AU_NOM_DE_PREVU` seulement ;
    *  absente le drapeau baissé (la colonne n'existe pas), nulle quand la note n'en dit rien. */
   justificatif_au_nom_de?: JustificatifAuNomDe | null
-  /** Le millésime du barème appliqué à une note de kilomètres (KM2027-Q1, la préparée n° 60) : lu sous
-   *  `BAREME_DU_DERNIER_MILLESIME_PREVU` seulement ; absent le drapeau baissé (la colonne n'existe pas), nul pour une autre note
+  /** Le millésime du barème appliqué à une note de kilomètres (KM2027-Q1, la n° 60, en production depuis le 20/12/2026) : lu
+   *  sous `BAREME_DU_DERNIER_MILLESIME_PREVU` seulement ; absent le drapeau baissé (l'état d'avant), nul pour une autre note
    *  et pour une note d'avant la migration — le barème de son année. */
   millesime_du_bareme?: number | null
 }

@@ -35,7 +35,7 @@ chiffre ci-dessous se reprend par son bloc. « À vérifier » marque ce qui n'a
   - **n° 57** `verrou_de_la_piece_reglee` (VERROU57-migration (A)) : **à coller par le cabinet** (le bloc est donné dans la
     conversation, avec sa ligne d'historique) ; ferme la course rare entre un règlement par le relevé et le changement du type de la pièce ;
   - **n° 61, 60 et 62** : **en production depuis le 20/12/2026** (330, 331, 332, collées par le cabinet) ;
-    `BAREME_DU_DERNIER_MILLESIME_PREVU` reste à lever (`src/lib/notesDeFrais.ts`), ce qui active l'affichage ;
+    `BAREME_DU_DERNIER_MILLESIME_PREVU` levé (`src/lib/notesDeFrais.ts`) : l'affichage est actif ;
   - **n° 63** `piece_citee_par_une_ecriture_libre_figee` (P3-INTEG (A), fiche PIECECITEE-migration) et **n° 64**
     `date_de_depot_tenue_par_la_base` (P4-DATE (A), fiche DATEDEPOT-migration) : **fiches en attente** du cabinet.
   Preuve : le bloc A rend 332 plus le nombre de migrations appliquées, puis les trois contrôles de l'export. Si on l'oublie : rien
@@ -85,7 +85,7 @@ from cabinet_admins c where c.user_id <> '3e3b0000-0000-4000-8000-000000000001';
     d'emblée se rend) et SORTIE151-Q1 (A) (les recettes d'avant la reprise saisies, pour l'art. 151 septies) : décidés, **en cours de
     préparation** ;
   - `DU_CONTRE_PAYE_PREVU` (ce que l'assurance maladie doit) : DU-Q1, après un premier import réel des deux côtés ;
-  - `BAREME_DU_DERNIER_MILLESIME_PREVU` : la n° 60 en production (331), le drapeau à lever ; `COTISATIONS_A_LA_VALIDATION_PREVUES` est levé.
+  - `BAREME_DU_DERNIER_MILLESIME_PREVU` et `COTISATIONS_A_LA_VALIDATION_PREVUES` sont levés.
 
 ## 2. MVP-D8 : le dossier fictif en trop se supprime, les autres restent
 
