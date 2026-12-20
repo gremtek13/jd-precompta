@@ -3,13 +3,13 @@ import { formatDate } from '../../lib/format'
 import { MONTANT_SIGNE } from '../../lib/saisieDecimale'
 import type { ReponseDeLOuverture } from '../../lib/controleDeLOfxParLEnchainement'
 
-// LE SOLDE D'OUVERTURE D'UN RELEVÉ OFX, DEMANDÉ À L'IMPORT (OFX-COUV-Q1, recommandation (A), pas encore tranchée ;
+// LE SOLDE D'OUVERTURE D'UN RELEVÉ OFX, DEMANDÉ À L'IMPORT (OFX-COUV-Q1 (A) et OFXV-Q3 (B), tranchées le 20/12/2026 ;
 // lib/controleDeLOfxParLEnchainement.ts). Un OFX ne donne que son solde de clôture : quand aucun relevé précédent du compte ne
 // donne le solde du matin de son premier jour, le cabinet le saisit, lu sur le relevé de la banque — ou dit qu'il ne l'a pas, et le
 // relevé s'importe sans contrôle, comme hier. Aucun choix d'emblée, aucun montant proposé : l'import attend une réponse, et le dit
-// avant le clic (`refusDeLOuverture`).
+// avant le clic (`refusDeLOuverture`) ; un solde saisi qui ne fait pas boucler le relevé le retient aussi (OFXV-Q3 (B)).
 //
-// DERRIÈRE `CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU`, que l'écran d'import lit : baissé, la question ne se pose jamais.
+// DERRIÈRE `CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU`, levé le 20/12/2026, que l'écran d'import lit : baissé, la question ne se pose jamais.
 // Le cadre de la charte, sans style en ligne (la règle de QuestionDeLaConvention.tsx, banc du 18/12/2026).
 
 export function QuestionDeLOuvertureDeLOfx({ jour, raison, reponse, onRepondre }: {

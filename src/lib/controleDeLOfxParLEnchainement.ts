@@ -1,11 +1,12 @@
 import type { ConventionDuSolde } from './couvertureRelue'
 import { formatDate, formatMoney } from './format'
+import { accorderLeGroupe, formeDuGroupe } from './pluriel'
 import { MONTANT_SIGNE, lireLaSaisie } from './saisieDecimale'
 import { controlerSolde, type ControleSolde } from './soldeReleve'
 
-// LE CONTRÔLE D'UN RELEVÉ OFX PAR L'ENCHAÎNEMENT (OFX-COUV-Q1, recommandation (A), posée au cabinet le 18/12/2026, PAS ENCORE
-// TRANCHÉE ; préparé derrière `CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU`, BAISSÉ — baissé, rien ne se calcule ni ne s'affiche,
-// et l'import d'un OFX est celui d'hier, à l'octet).
+// LE CONTRÔLE D'UN RELEVÉ OFX PAR L'ENCHAÎNEMENT (OFX-COUV-Q1 (A), tranchée par le cabinet le 20/12/2026, avec OFXV-Q1 (A) et
+// OFXV-Q3 (B) ; `CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU` LEVÉ le 20/12/2026 — baissé, rien ne se calcule ni ne s'affiche, et
+// l'import d'un OFX est celui d'hier, à l'octet : l'état que les tests gardent par un accesseur tant que son code existe).
 //
 // LE DÉFAUT. Un OFX ne donne qu'UN solde : LEDGERBAL, le solde comptable à sa date (OFX 2.2, § 11.4.2.2 : « <LEDGERBAL> Ledger
 // balance aggregate », « <BALAMT> Ledger balance amount », « <DTASOF> Balance date »). Le contrôle d'un relevé en demande deux
@@ -48,11 +49,19 @@ import { controlerSolde, type ControleSolde } from './soldeReleve'
 // contrôlé jusqu'au 30 avril, comme hier. DTSERVER absent ou illisible (il est obligatoire) : le doute, la veille. Dans le
 // doute, l'avertissement : jamais la preuve.
 //
-// CE QUE LE CABINET TRANCHE ENCORE (OFX-COUV-Q1 et sa suite) : un enchaînement qui ne boucle pas se garde comme tout relevé qui ne
-// boucle pas, et retient donc la validation de l'exercice (`releve-incoherent`) — c'est la règle d'un CSV, que ce module suit.
+// CE QUE LE CABINET A TRANCHÉ LE 20/12/2026 :
+//   - OFX-COUV-Q1 (A) : l'enchaînement quand il existe, sinon le solde d'ouverture demandé. Un enchaînement qui ne boucle pas se
+//     garde comme tout relevé qui ne boucle pas, et retient donc la validation de l'exercice (`releve-incoherent`) — la règle d'un
+//     CSV : le cabinet n'y a rien saisi, l'écart vient des fichiers.
+//   - OFXV-Q1 (A) : enchaîné « veille au soir », les opérations du fichier datées du jour de jonction, que le relevé précédent compte
+//     déjà, NE S'IMPORTENT PAS (`sansLesOperationsDeLaJonction`), et l'aperçu le dit avant le clic — entre un CSV et un OFX, les
+//     libellés diffèrent, le dédoublonnage les laissait passer en double, et le relevé précédent ne tenait plus.
+//   - OFXV-Q3 (B) : un solde d'ouverture SAISI qui ne fait pas boucler le relevé retient l'import (`refusDeLOuverture`), dit avant le
+//     clic avec l'écart ; « je n'ai pas ce solde » reste offert (le relevé s'importe alors sans contrôle). Une faute de frappe ne
+//     s'importe plus en relevé qui ne boucle pas, dont aucun écran ne corrige ensuite le contrôle.
 
-/** OFX-COUV-Q1 (A), pas encore tranchée : baissé, l'import d'un OFX est celui d'hier. */
-export const CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU = false
+/** OFX-COUV-Q1 (A), tranchée le 20/12/2026 : levé. Baissé, l'import d'un OFX est celui d'hier. */
+export const CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU = true
 
 /** Ce que le fichier OFX dit de lui-même (lib/releveOfxQif.ts) et ce que l'import en écrirait. */
 export interface OfxAControler {
@@ -198,12 +207,27 @@ function montantSaisi(reponse: ReponseDeLOuverture | null): number | null {
   return lu.etat === 'lu' ? lu.valeur : null
 }
 
-/** Ce qui retient l'import avant le clic : une question sans réponse, ou un solde saisi illisible ; sinon nul. */
-export function refusDeLOuverture(ouverture: OuvertureDeLOfx | null, reponse: ReponseDeLOuverture | null): string | null {
+/**
+ * Ce qui retient l'import avant le clic : une question sans réponse, un solde saisi illisible, ou un solde saisi qui ne fait pas
+ * boucler le relevé (OFXV-Q3 (B), tranchée le 20/12/2026 : l'import attend un solde qui boucle, ou « je n'ai pas ce solde ») ;
+ * sinon nul. L'enchaînement qui ne boucle pas ne retient rien ici : le cabinet n'a rien saisi, le relevé se garde « qui ne boucle
+ * pas » (OFX-COUV-Q1 (A), la règle d'un CSV).
+ */
+export function refusDeLOuverture(ouverture: OuvertureDeLOfx | null, ofx: OfxAControler, reponse: ReponseDeLOuverture | null): string | null {
   if (ouverture?.etat !== 'a_demander') return null
   if (reponse === null) return REFUS_SANS_OUVERTURE
-  if (reponse.choix === 'saisi' && montantSaisi(reponse) === null) return REFUS_OUVERTURE_ILLISIBLE
-  return null
+  if (reponse.choix !== 'saisi') return null
+  if (montantSaisi(reponse) === null) return REFUS_OUVERTURE_ILLISIBLE
+  const lu = controleDeLOfx(ouverture, ofx, reponse)
+  if (lu === null || lu.controle.coherent) return null
+  return refusDuSoldeQuiNeBouclePas(lu.controle)
+}
+
+/** Le refus d'un solde saisi qui ne fait pas boucler le relevé (OFXV-Q3 (B)) : l'écart, et les deux réponses qui rendent l'import. */
+export function refusDuSoldeQuiNeBouclePas(controle: ControleSolde): string {
+  return `Avec le solde d’ouverture saisi, le relevé ne boucle pas (écart de ${formatMoney(Math.abs(controle.ecart))}) : l’import `
+    + 'l’attend. Vérifiez le solde saisi sur le relevé de la banque, ou répondez « Je n’ai pas ce solde » pour importer le relevé sans '
+    + 'contrôle.'
 }
 
 /**
@@ -240,9 +264,9 @@ export function phraseDuSoldeSaisi(ouverture: OuvertureDeLOfx | null, ofx: OfxAC
       + 'il boucle, et ses jours compteront comme couverts.'
     : `Avec le solde saisi (${formatMoney(controle.soldeInitial)}) et les opérations du fichier, le relevé donne `
       + `${formatMoney(controle.attendu)}, alors que ${solde} indique `
-      + `${formatMoney(controle.soldeFinal)} : écart de ${formatMoney(Math.abs(controle.ecart))}. Vérifiez le solde saisi : le relevé `
-      + 's’importerait comme un relevé qui ne boucle pas, et retiendrait la validation de l’exercice ; son contrôle ne se corrige plus '
-      + 'ensuite depuis l’import.') + phraseDuJourNonClos(controle, ouverture.jourNonClos)
+      + `${formatMoney(controle.soldeFinal)} : écart de ${formatMoney(Math.abs(controle.ecart))}. Vérifiez le solde saisi : tant `
+      + 'que le relevé ne boucle pas, l’import est retenu (un relevé importé ainsi retiendrait la validation de l’exercice, et son '
+      + 'contrôle ne se corrigerait plus ensuite depuis l’import).') + phraseDuJourNonClos(controle, ouverture.jourNonClos)
 }
 
 /** Le solde final du contrôle, nommé : le solde comptable du fichier, ou, arrêté à la veille, ce qu'il en reste à ce soir-là. */
@@ -268,7 +292,8 @@ export function phraseDeLOuverture(ouverture: OuvertureDeLOfx): string | null {
   const { precedent, controle, convention, jourNonClos } = ouverture
   const nom = precedent.fichier ? ` (« ${precedent.fichier} »)` : ''
   const jourMeme = convention === 'veille_au_soir'
-    ? ` ; les opérations du fichier datées du ${formatDate(precedent.jour)} y sont déjà comptées, et ne se comptent pas une seconde fois` : ''
+    ? ` ; les opérations du fichier datées du ${formatDate(precedent.jour)} y sont déjà comptées : elles ne se comptent pas une seconde `
+      + 'fois, et ne s’importent pas' : ''
   const debut = `Le solde d’ouverture de ce relevé est celui du relevé précédent de ce compte${nom}, clos le ${formatDate(precedent.jour)} `
     + `sur ${formatMoney(precedent.solde)}${jourMeme}.`
   const solde = soldeDit(controle, jourNonClos)
@@ -278,4 +303,31 @@ export function phraseDeLOuverture(ouverture: OuvertureDeLOfx): string | null {
     : `${debut} Avec les opérations du fichier, il donne ${formatMoney(controle.attendu)}, alors que `
       + `${solde} indique ${formatMoney(controle.soldeFinal)} : écart de ${formatMoney(Math.abs(controle.ecart))}. `
       + 'Le relevé s’importera comme un relevé qui ne boucle pas, et retiendra la validation de l’exercice.') + phraseDuJourNonClos(controle, jourNonClos)
+}
+
+/**
+ * Le jour dont les opérations du fichier ne s'importent pas (OFXV-Q1 (A), tranchée le 20/12/2026) : le jour de jonction d'un OFX
+ * enchaîné « veille au soir » — le relevé précédent se termine ce jour-là, son solde est celui du soir, et ses opérations de ce
+ * jour y sont déjà ; nul sinon (enchaîné au matin, solde saisi, rien à contrôler : tout s'importe, comme hier).
+ */
+export function jourDeLaJonction(ouverture: OuvertureDeLOfx | null): string | null {
+  return ouverture?.etat === 'par_l_enchainement' && ouverture.convention === 'veille_au_soir' ? ouverture.precedent.jour : null
+}
+
+/** Les opérations que l'import écrit : celles du fichier, moins celles du jour de jonction (`jourDeLaJonction`), dans leur ordre. */
+export function sansLesOperationsDeLaJonction<O extends { date: string }>(operations: readonly O[], ouverture: OuvertureDeLOfx | null): O[] {
+  const jour = jourDeLaJonction(ouverture)
+  return jour === null ? [...operations] : operations.filter((o) => o.date !== jour)
+}
+
+/** Ce que l'aperçu dit, avant le clic, des opérations du jour de jonction écartées de l'import ; nul quand aucune ne l'est. */
+export function phraseDesOperationsDeLaJonction(operations: readonly { date: string }[], ouverture: OuvertureDeLOfx | null): string | null {
+  const jour = jourDeLaJonction(ouverture)
+  if (jour === null) return null
+  const n = operations.filter((o) => o.date === jour).length
+  if (n === 0) return null
+  const fichier = ouverture?.etat === 'par_l_enchainement' && ouverture.precedent.fichier ? ` « ${ouverture.precedent.fichier} »` : ''
+  return `${accorderLeGroupe(n, 'opération[s] du fichier datée[s]')} du ${formatDate(jour)} ${formeDuGroupe(n, 'ne [s’importe|s’importent] pas')} : `
+    + `le relevé précédent${fichier}, clos le soir de ce jour, ${formeDuGroupe(n, '[la|les]')} compte déjà (sous un autre libellé, le `
+    + `dédoublonnage ne ${formeDuGroupe(n, '[la|les]')} reconnaîtrait pas, et ce relevé ne tiendrait plus).`
 }

@@ -184,15 +184,16 @@ vi.mock('../../lib/couvertureRelue', async (original) => {
   const module = await original<typeof import('../../lib/couvertureRelue')>()
   return { ...module, get COUVERTURE_RELUE_PREVUE() { return drapeauDeLaCouverture.leve } }
 })
-// OFX-COUV-Q1 (A), pas encore tranchée : le drapeau `CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU` joué par un accesseur — baissé
-// par défaut, comme le vrai : l'import d'un OFX d'hier ; levé par les cas de l'enchaînement (en fin de fichier), qui le rebaissent.
-const drapeauDeLOfx = vi.hoisted(() => ({ leve: false }))
+// OFX-COUV-Q1 (A), tranchée le 20/12/2026 : le drapeau `CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU` joué par un accesseur — LEVÉ
+// par défaut, comme le vrai ; baissé par le cas qui garde l'import d'un OFX d'hier (en fin de fichier), qui le relève.
+const drapeauDeLOfx = vi.hoisted(() => ({ leve: true }))
 vi.mock('../../lib/controleDeLOfxParLEnchainement', async (original) => {
   const module = await original<typeof import('../../lib/controleDeLOfxParLEnchainement')>()
   return { ...module, get CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU() { return drapeauDeLOfx.leve } }
 })
-// REL-BQ1-Q10 (A), pas encore tranchée : le drapeau `REMEDE_DU_RELEVE_PREVU` joué de même — baissé par défaut, la carte d'hier.
-const drapeauDuRemede = vi.hoisted(() => ({ leve: false }))
+// REL-BQ1-Q10 (A), tranchée le 20/12/2026 : le drapeau `REMEDE_DU_RELEVE_PREVU` joué de même — LEVÉ par défaut, comme le vrai ;
+// baissé par le cas qui garde la carte d'hier.
+const drapeauDuRemede = vi.hoisted(() => ({ leve: true }))
 vi.mock('../../lib/remedeDuReleve', async (original) => {
   const module = await original<typeof import('../../lib/remedeDuReleve')>()
   return { ...module, get REMEDE_DU_RELEVE_PREVU() { return drapeauDuRemede.leve } }
@@ -8571,7 +8572,7 @@ describe('REL-BQ1 — la date du solde d’ouverture à l’import, et le relev�
   })
 })
 
-// OFX-COUV-Q1 (A), pas encore tranchée (lib/controleDeLOfxParLEnchainement.ts) : un OFX ne donne que son solde de clôture ; son solde
+// OFX-COUV-Q1 (A), OFXV-Q1 (A) et OFXV-Q3 (B), tranchées le 20/12/2026 (lib/controleDeLOfxParLEnchainement.ts) : un OFX ne donne que son solde de clôture ; son solde
 // d'ouverture se tire du relevé précédent du compte, sinon se demande avant le clic. Le drapeau dans ses deux états : baissé, l'import
 // d'un OFX d'hier, à l'octet (aucune phrase, aucune question, aucun contrôle). Données FICTIVES.
 describe('OFX-COUV-Q1 — le relevé OFX contrôlé par l’enchaînement, ou par le solde d’ouverture saisi', () => {
@@ -8580,7 +8581,7 @@ describe('OFX-COUV-Q1 — le relevé OFX contrôlé par l’enchaînement, ou pa
     alertes.length = 0
     vi.spyOn(window, 'alert').mockImplementation((m?: unknown) => { alertes.push(String(m)) })
   })
-  afterEach(() => { drapeauDeLOfx.leve = false; drapeauDeLaCouverture.leve = false })
+  afterEach(() => { drapeauDeLOfx.leve = true; drapeauDeLaCouverture.leve = false })
   const controles = () => faux.upserts.filter((u) => u.table === 'controles_releves_bancaires').map((u) => u.valeur as unknown as Record<string, unknown>)
   const lot = () => faux.insertions.filter((i) => i.table === 'lignes_bancaires')
   // Novembre 2026 : deux opérations (-45,20 € et +250,00 €), le solde comptable du 30/11 à 1 204,80 €.
@@ -8605,6 +8606,7 @@ describe('OFX-COUV-Q1 — le relevé OFX contrôlé par l’enchaînement, ou pa
 
   it('baissé : l’import d’hier — ni phrase, ni question, ni contrôle gardé', async () => {
     reinitialiser()
+    drapeauDeLOfx.leve = false
     drapeauDeLaCouverture.leve = true
     faux.controlesReleves = [OCTOBRE]
     rendre()
@@ -8670,8 +8672,45 @@ describe('OFX-COUV-Q1 — le relevé OFX contrôlé par l’enchaînement, ou pa
     await act(async () => { fireEvent.click(within(question).getByLabelText(/^Je saisis le solde du matin du 01\/11\/2026/)) })
     await act(async () => { fireEvent.change(screen.getByLabelText('Solde au matin du 01/11/2026, en euros'), { target: { value: '900' } }) })
     expect(screen.getByText(/^Avec le solde saisi \(900,00\s€\) et les opérations du fichier, le relevé donne 1\s104,80\s€/)).toBeTruthy()
+    // OFXV-Q3 (B), tranchée le 20/12/2026 : tant que le solde saisi ne fait pas boucler le relevé, l'import est retenu, dit avant le clic.
+    const bouton = screen.getByRole('button', { name: /Importer 2 lignes/ }) as HTMLButtonElement
+    expect(screen.getByText(/^Avec le solde d’ouverture saisi, le relevé ne boucle pas \(écart de 100,00\s€\) : l’import l’attend\./)).toBeTruthy()
+    expect(bouton.disabled).toBe(true)
     await act(async () => { fireEvent.change(screen.getByLabelText('Solde au matin du 01/11/2026, en euros'), { target: { value: '1 000' } }) })
     expect(screen.getByText(/^Avec le solde saisi et les opérations du fichier, le relevé retrouve le solde comptable du 30\/11\/2026/)).toBeTruthy()
+    expect(screen.queryByText(/le relevé ne boucle pas \(écart de/)).toBeNull()
+    expect(bouton.disabled).toBe(false)
+    // « Je n'ai pas ce solde » reste offert, sous un solde qui ne boucle pas : il rend l'import, sans contrôle.
+    await act(async () => { fireEvent.change(screen.getByLabelText('Solde au matin du 01/11/2026, en euros'), { target: { value: '900' } }) })
+    expect(bouton.disabled).toBe(true)
+    await act(async () => { fireEvent.click(screen.getByLabelText(/^Je n’ai pas ce solde : importer le relevé sans contrôle/)) })
+    expect(bouton.disabled).toBe(false)
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(lot()).toHaveLength(1))
+    expect(controles()).toHaveLength(0)
+  })
+
+  // OFXV-Q1 (A), tranchée le 20/12/2026 : enchaîné au relevé précédent clos le soir du premier jour du fichier, les opérations de ce
+  // jour, déjà comptées par lui, ne s'importent pas — dit avant le clic, absentes du lot, comptées après.
+  it('levé : enchaîné « veille au soir », les opérations du jour de jonction ne s’importent pas, dit avant le clic', async () => {
+    reinitialiser()
+    drapeauDeLaCouverture.leve = true
+    // Un relevé CSV d'octobre au 1er novembre au soir, sur 1 000,00 € : la pharmacie du 1er (-45,20 €) y est déjà, sous un autre libellé.
+    faux.controlesReleves = [{ ...OCTOBRE, source_fichier: 'releve-au-01-11.csv', periode_fin: '2026-11-01' }]
+    const jonction = OFX.replace('<DTPOSTED>20261103', '<DTPOSTED>20261101').replace('<BALAMT>1204.80', '<BALAMT>1250.00')
+    rendre()
+    const champ = document.querySelector('input[type=file][accept^=".csv,text/csv"]') as HTMLInputElement
+    await act(async () => { fireEvent.change(champ, { target: { files: [new File([jonction], 'releve-novembre.ofx')] } }) })
+    const bouton = await screen.findByRole('button', { name: /Importer 1 ligne/ }) as HTMLButtonElement
+    expect(screen.getByText(/^1 opération du fichier datée du 01\/11\/2026 ne s’importe pas : le relevé précédent « releve-au-01-11\.csv », clos le soir de ce jour, la compte déjà/)).toBeTruthy()
+    expect(screen.getByText(/clos le 01\/11\/2026 sur 1\s000,00\s€ ; les opérations du fichier datées du 01\/11\/2026 y sont déjà comptées : elles ne se comptent pas une seconde fois, et ne s’importent pas\./)).toBeTruthy()
+    expect(bouton.disabled).toBe(false)
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(lot()).toHaveLength(1))
+    expect((lot()[0].valeur as unknown as { libelle: string }[]).map((l) => l.libelle)).toEqual(['VIR PATIENT FICTIF'])
+    await waitFor(() => expect(controles()).toHaveLength(1))
+    expect(controles()[0]).toMatchObject({ solde_initial: 1000, solde_final: 1250, coherent: true, convention_du_solde: 'veille_au_soir' })
+    expect(alertes.join('\n')).toMatch(/1 opération du jour de jonction, déjà comptée par le relevé précédent, non importée/)
   })
 
   // Relecture adverse du 18/12/2026 : deux comptes et aucun choisi, l'écran jugeait l'enchaînement contre AUCUN relevé et disait
@@ -8733,11 +8772,11 @@ describe('OFX-COUV-Q1 — le relevé OFX contrôlé par l’enchaînement, ou pa
   })
 })
 
-// REL-BQ1-Q10 (A), pas encore tranchée (lib/remedeDuReleve.ts, RemedeDuReleve.tsx) : dans la carte « Un relevé ne tient plus depuis
+// REL-BQ1-Q10 (A) et REMEDE-Q2 (A), tranchées le 20/12/2026 (lib/remedeDuReleve.ts, RemedeDuReleve.tsx) : dans la carte « Un relevé ne tient plus depuis
 // son import », les mouvements que l'import du relevé n'a pas écrits et leur retrait. Le drapeau dans ses deux états : baissé, la
 // carte d'hier, sans aucun geste. Données FICTIVES : juin 2025, « EDF » entré une seconde fois par un autre fichier.
 describe('REL-BQ1-Q10 — le remède d’un relevé qui ne tient plus', () => {
-  afterEach(() => { drapeauDuRemede.leve = false; drapeauDeLaCouverture.leve = false })
+  afterEach(() => { drapeauDuRemede.leve = true; drapeauDeLaCouverture.leve = false })
   const JUIN: ControleReleveBancaire = {
     id: 'controle-juin', dossier_id: 'dossier-de-test', compte_bancaire_id: 'cb-essai', source_fichier: 'releve-juin.csv', solde_initial: 1000,
     solde_final: 950, somme_mouvements: -50, ecart: 0, coherent: true, periode_debut: '2025-06-01', periode_fin: '2025-06-30',
@@ -8750,6 +8789,7 @@ describe('REL-BQ1-Q10 — le remède d’un relevé qui ne tient plus', () => {
 
   it('baissé : la carte d’hier, sans les mouvements en trop ni aucun geste', async () => {
     reinitialiser()
+    drapeauDuRemede.leve = false
     drapeauDeLaCouverture.leve = true
     faux.controlesReleves = [JUIN]
     faux.lignes = DEUX_FOIS
@@ -8816,7 +8856,7 @@ describe('REL-BQ1-Q10 — le remède d’un relevé qui ne tient plus', () => {
     expect(await within(duCsv).findByRole('button', { name: 'Retirer ce mouvement' })).toBeTruthy()
     const deLOfx = within(carte).getByRole('list', { name: 'Mouvements en trop du relevé « export.ofx »' })
     expect(within(deLOfx).queryByRole('button')).toBeNull()
-    expect(deLOfx.textContent).toMatch(/Il fait partie du relevé contrôlé « releve-juin\.csv », importé avant celui-ci/)
+    expect(deLOfx.textContent).toMatch(/Il fait partie du relevé contrôlé «\sreleve-juin\.csv\s», importé avant celui-ci/)
   })
 })
 
