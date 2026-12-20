@@ -224,7 +224,8 @@ const ETAPES = [
       // La fiche dit ce que la lecture a rendu : le tiers, la date, le TTC ; le cabinet choisit la catégorie.
       await fiche.locator('#tiers').waitFor({ timeout: 10000 })
       const lus = [await fiche.locator('#tiers').inputValue(), await fiche.locator('#date').inputValue(), await fiche.locator('#ttc').inputValue()]
-      if (lus.join('|') !== 'Fournitures Fictives Soins|2026-11-02|84') throw new Error(`la fiche ne dit pas la lecture : ${lus.join(' | ')}`)
+      // Le champ se réaffiche à la virgule (`nombreEnSaisie`, ChampNombre, 18/12/2026) : « 84,00 », plus « 84 ».
+      if (lus.join('|') !== 'Fournitures Fictives Soins|2026-11-02|84,00') throw new Error(`la fiche ne dit pas la lecture : ${lus.join(' | ')}`)
       const valeur = await fiche.locator('#categorie option').evaluateAll((os) => os.find((o) => /fourniture|petit/i.test(o.textContent ?? ''))?.value ?? os.find((o) => o.value !== '')?.value)
       await fiche.locator('#categorie').selectOption(valeur)
       await doubleClic(fiche.getByRole('button', { name: 'Valider', exact: true }).first())
@@ -607,6 +608,12 @@ async function pageDe(espace) {
     } catch { /* un cadre sans stockage */ }
   }, espace.leviers)
   const page = await contexte.newPage()
+  // Les pièces et le relevé du parcours sont de novembre 2026. Depuis JANV-Q1 (19/12/2026) un dossier s'ouvre sur l'exercice que le
+  // cabinet clôt encore, le précédent tant qu'il n'est ni clos ni validé : à la date du jour (décembre 2026) c'est 2025, et la Vue
+  // d'ensemble comptait « Relevés 2025 ». Le parcours se joue donc en janvier 2027, quand 2026 est l'exercice qu'on clôt (`PARCOURS_DATE`
+  // en change, comme pour parcoursDuCabinet.mjs).
+  // Le praticien garde la date du jour : en janvier, « Mes pièces » compte l'exercice qui s'ouvre (JANV-Q4), le parcours en attend un autre.
+  if (espace.nom === 'cabinet') await page.clock.setFixedTime(new Date(process.env.PARCOURS_DATE ?? '2027-01-15T10:00:00+01:00'))
   const etat = { page, contexte, fautes: [], remarques: [], alertes: [], premiereVisite: true, memo: {} }
   page.on('console', (m) => {
     if (m.type() === 'error' || (m.type() === 'warning' && /React|Warning:/.test(m.text()))) etat.fautes.push(`console (${m.type()}) : ${m.text().split('\n')[0].slice(0, 200)}`)
