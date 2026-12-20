@@ -56,6 +56,10 @@ export function filtreDeSesDepots(moi: string | null | undefined): { pieces: ['u
 
 export const TITRE_DE_TES_DEPOTS = 'Tes dépôts'
 
+/** Sous « Mes derniers envois » d'un accès « Dossier » : la liste montre les pièces du dossier, pas seulement celles que
+ *  l'accès a déposées (une pièce déposée par le cabinet y paraît aussi) ; la phrase le dit (DEMO-ENVOIS-Q1 (B), 20/12/2026). */
+export const PHRASE_DES_DERNIERS_ENVOIS_DU_DOSSIER = 'Les dernières pièces de ton dossier arrivent ici'
+
 /** Sous « Tes dépôts » : ce que l'accès voit, et ce qu'il ne voit pas (B6-Q5 : un envoi par e-mail n'a pas d'auteur). */
 export const PHRASE_DE_TES_DEPOTS = 'Tu ne vois ici que ce que tu as déposé toi-même depuis cet espace. Les pièces des autres '
   + 'personnes du dossier, et ce qui arrive par e-mail, restent chez ton cabinet.'

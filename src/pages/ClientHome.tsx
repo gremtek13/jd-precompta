@@ -54,7 +54,7 @@ import { typo } from '../lib/typographie'
 import { LIGNE_DES_PAGES_SOUS_LA_PHOTO } from '../lib/consigneDesPages'
 import { forme } from '../lib/pluriel'
 import { LECTURES_DU_CLIENT_RESSERREES } from '../lib/caseDossier'
-import { filtreDeSesDepots, PHRASE_DE_TES_DEPOTS, phraseDeLaPorteeIllisible, TITRE_DE_TES_DEPOTS } from '../lib/lecturesDuClient'
+import { filtreDeSesDepots, PHRASE_DE_TES_DEPOTS, PHRASE_DES_DERNIERS_ENVOIS_DU_DOSSIER, phraseDeLaPorteeIllisible, TITRE_DE_TES_DEPOTS } from '../lib/lecturesDuClient'
 import { usePorteeDesLectures } from '../lib/lecturesDuClientLecture'
 
 // LES VENTES DE L'ACCUEIL, CHARGÉES À PART (19/12/2026). Leurs tuiles et l'encart « Facture électronique » ne se montrent qu'avec la
@@ -772,7 +772,7 @@ export default function ClientHome() {
           <Widget
             className={dossierEntier ? 'span-5' : 'span-12'}
             titre={dossierEntier ? 'Mes derniers envois' : TITRE_DE_TES_DEPOTS}
-            sousTitre={dossierEntier ? 'Tout ce que tu as déposé arrive ici' : typo(PHRASE_DE_TES_DEPOTS)}
+            sousTitre={dossierEntier ? PHRASE_DES_DERNIERS_ENVOIS_DU_DOSSIER : typo(PHRASE_DE_TES_DEPOTS)}
             action={<Link to="/mes-pieces" className="btn btn-outline btn-sm">Tout voir</Link>}
             plein
           >

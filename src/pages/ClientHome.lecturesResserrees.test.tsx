@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ClientHome from './ClientHome'
-import { PHRASE_DE_TES_DEPOTS } from '../lib/lecturesDuClient'
+import { PHRASE_DE_TES_DEPOTS, PHRASE_DES_DERNIERS_ENVOIS_DU_DOSSIER } from '../lib/lecturesDuClient'
 import { typo } from '../lib/typographie'
 
 // L'ACCUEIL DU CLIENT DEVANT LE RESSERREMENT DES LECTURES (B6b, seconde partie ; conception 61, § 6.6). Les deux états du
@@ -106,6 +106,9 @@ describe('ClientHome — le drapeau levé', () => {
     expect(faux.rpcs).toContain('droits_sur_le_dossier')
     expect(lu('pieces')[0].filtres).toEqual([['dossier_id', 'dossier-de-test']])
     expect(screen.getByText('Mon échéancier')).toBeTruthy()
+    // DEMO-ENVOIS-Q1 (B) : la liste montre les pièces du dossier, la phrase le dit, plus « tout ce que tu as déposé ».
+    expect(screen.getByText(PHRASE_DES_DERNIERS_ENVOIS_DU_DOSSIER)).toBeTruthy()
+    expect(screen.queryByText('Tout ce que tu as déposé arrive ici')).toBeNull()
   })
 
   it('sans la case : « Tes dépôts » seuls, par leur auteur ; rien de ce que B6c ferme n’est lu ni offert', async () => {
