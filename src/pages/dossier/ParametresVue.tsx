@@ -7,12 +7,15 @@ import { deposerLeLogo } from '../../lib/logoDesFacturesEcriture'
 import { logoDeLaVersion, type LogoPret } from '../../lib/logoDesFactures'
 import { ADRESSE_DE_REPONSE_PREVUE, LIBELLE_DE_L_ADRESSE_DE_REPONSE, adresseDeLaVersion } from '../../lib/adresseDeReponse'
 import {
+  ADRESSE_DE_REPONSE_CONFIRMEE_PREVUE, CONFIRMATION_DE_L_ADRESSE, pastilleDeLAdresse, phraseDeLAdresseProposee, refusDeConfirmerLAdresse,
+} from '../../lib/adresseDeReponseConfirmee'
+import {
   confirmationDuRetraitDuLogo, messageDuLogoPose, messageDuLogoRetire, messageDuRedepot, messageFichierDeposeSansVersion,
   parametresAvecLogo, parametresSansLogo, refusDuNouveauLogo, refusDuRetraitDuLogo,
 } from '../../lib/logoDesFacturesVue'
 import { jourEtHeureAParis, type SaisieParametresFacturation } from '../../lib/parametresFacturation'
 import { lireLesParametresFacturation, type LectureDesParametres } from '../../lib/parametresFacturationLecture'
-import { confirmerRib, enregistrerParametresFacturation } from '../../lib/parametresFacturationEcriture'
+import { confirmerAdresseDeReponse, confirmerRib, enregistrerParametresFacturation } from '../../lib/parametresFacturationEcriture'
 import {
   TEXTE_ROMPUE, conditionsDeLaVersion, confirmationDuRib, etatDuRibDit, historiqueDesParametres, mentionVersionParLeClient,
   parametresEnvoyes, pastilleDuRib, phraseDEnTete, refusDeLaConfirmation, refusDeLaSaisieParametres, resumeDesParametres, ribDeLaVersion,
@@ -70,6 +73,8 @@ export default function ParametresVue(props: Props) {
   const [fenetre, setFenetre] = useState<Fenetre | null>(null)
   // La confirmation ouverte : la version telle que la vue l'a lue à l'ouverture, que la confirmation nomme.
   const [aConfirmer, setAConfirmer] = useState<ParametresFacturation | null>(null)
+  // L'adresse de réponse proposée à confirmer (MAIL-REPONSE-Q2 (C), sous `ADRESSE_DE_REPONSE_CONFIRMEE_PREVUE`) : la version lue.
+  const [adresseAConfirmer, setAdresseAConfirmer] = useState<ParametresFacturation | null>(null)
   // Le retrait du logo à confirmer : la version telle que la vue l'a lue à l'ouverture, que la nouvelle version remplacera.
   const [aRetirer, setARetirer] = useState<ParametresFacturation | null>(null)
   // Le dernier geste est-il un geste du logo ? Son erreur et son message se disent alors DANS le bloc du logo, sous le bouton.
@@ -161,6 +166,19 @@ export default function ParametresVue(props: Props) {
     if (fait) setAConfirmer(null)
   }
 
+  async function confirmerLAdresse(version: ParametresFacturation) {
+    const refus = refusDeConfirmerLAdresse(dossierId, version.id, versions)
+    if (refus) {
+      setErreur(refus === 'rompue' ? TEXTE_ROMPUE : refus.message)
+      return
+    }
+    const fait = await sousVerrou('L’adresse de réponse n’a pas pu être confirmée.', async () => {
+      await confirmerAdresseDeReponse(dossierId, version.id)
+      return 'Adresse de réponse confirmée.'
+    })
+    if (fait) setAdresseAConfirmer(null)
+  }
+
   // Poser ou changer le logo : le fichier d'abord (`deposerLeLogo`, qui le rejuge et reconnaît un fichier déjà là), puis UNE
   // version nouvelle qui ne change que le logo — tous les autres champs de la courante, tels qu'elle les porte. Un dépôt
   // réussi dont la version est refusée laisse le fichier dans le seau (A5C-Q3) : la vue le dit.
@@ -234,9 +252,17 @@ export default function ParametresVue(props: Props) {
     setAConfirmer(version)
   }
 
+  function proposerLaConfirmationDeLAdresse(version: ParametresFacturation) {
+    setDuLogo(false)
+    setErreur(null)
+    setMessage(null)
+    setAdresseAConfirmer(version)
+  }
+
   const historique = historiqueDesParametres(versions, dossierId, espace, acces)
   const confirmation = aConfirmer ? confirmationDuRib(versions, dossierId, aConfirmer, acces) : null
   const refusConfirmation = aConfirmer ? refusDeLaConfirmation(dossierId, aConfirmer.id, versions) : null
+  const refusDeLAdresse = adresseAConfirmer ? refusDeConfirmerLAdresse(dossierId, adresseAConfirmer.id, versions) : null
   const retrait = aRetirer ? confirmationDuRetraitDuLogo() : null
   const refusRetrait = aRetirer ? refusDuRetraitDuLogo(dossierId, aRetirer, versions) : null
   // Le bloc du logo dit l'erreur et le message d'un geste du logo, sauf quand la confirmation du retrait, ouverte, les dit.
@@ -262,7 +288,7 @@ export default function ParametresVue(props: Props) {
       {/* L'erreur et le message d'un geste se disent là où ils sont posés : dans la fenêtre, la confirmation ou le bloc du logo
           (qui ne se montrent que sur une lecture entière, `peutEcrire`). Relue en partie après le geste, aucune ne se montre plus : ils
           se disent alors ici, sinon un « peut-être enregistré » ou un « logo posé » disparaîtrait avec elles (13/12/2026). */}
-      {(!peutEcrire || (!fenetre && !aConfirmer && !aRetirer && !duLogo)) && erreur && <p className="error-text" role="alert">{erreur}</p>}
+      {(!peutEcrire || (!fenetre && !aConfirmer && !adresseAConfirmer && !aRetirer && !duLogo)) && erreur && <p className="error-text" role="alert">{erreur}</p>}
       {(!peutEcrire || !duLogo) && message && <p role="status">{message}</p>}
 
       {resume.etat === 'aucune' && (
@@ -299,9 +325,18 @@ export default function ParametresVue(props: Props) {
               <dl className="plateforme-resume" aria-label={LIBELLE_DE_L_ADRESSE_DE_REPONSE}>
                 <dt>{LIBELLE_DE_L_ADRESSE_DE_REPONSE}</dt>
                 {v.adresse_de_reponse
-                  ? <dd className="courriel">{v.adresse_de_reponse}</dd>
+                  ? <dd className="courriel">
+                      {v.adresse_de_reponse}
+                      {/* MAIL-REPONSE-Q2 (C) : la préparée 66 en base, une adresse posée par un client n'est que proposée. */}
+                      {ADRESSE_DE_REPONSE_CONFIRMEE_PREVUE && pastilleDeLAdresse(v) && (
+                        <> <span className="badge badge-warning badge-une-ligne">{pastilleDeLAdresse(v)}</span></>
+                      )}
+                    </dd>
                   : <dd className="muted">Aucune</dd>}
               </dl>
+            )}
+            {ADRESSE_DE_REPONSE_PREVUE && ADRESSE_DE_REPONSE_CONFIRMEE_PREVUE && phraseDeLAdresseProposee(versions, dossierId, v) && (
+              <p style={{ margin: '0 0 8px' }}>{phraseDeLAdresseProposee(versions, dossierId, v)}</p>
             )}
 
             <h3 style={{ margin: '14px 0 6px', fontSize: '1rem' }}>
@@ -325,6 +360,11 @@ export default function ParametresVue(props: Props) {
               {!client && v.iban !== null && v.rib_etat === 'propose' && (
                 <button type="button" className="btn btn-outline btn-sm" disabled={occupe} onClick={() => proposerLaConfirmation(v)}>
                   Confirmer le RIB
+                </button>
+              )}
+              {!client && ADRESSE_DE_REPONSE_PREVUE && ADRESSE_DE_REPONSE_CONFIRMEE_PREVUE && pastilleDeLAdresse(v) && (
+                <button type="button" className="btn btn-outline btn-sm" disabled={occupe} onClick={() => proposerLaConfirmationDeLAdresse(v)}>
+                  {CONFIRMATION_DE_L_ADRESSE.bouton}
                 </button>
               )}
             </div>
@@ -412,6 +452,22 @@ export default function ParametresVue(props: Props) {
               <p className="note-info">{confirmation.conseil}</p>
             </>
           )}
+        </ConfirmationArticle>
+      )}
+
+      {adresseAConfirmer && !client && peutEcrire && ADRESSE_DE_REPONSE_CONFIRMEE_PREVUE && (
+        <ConfirmationArticle
+          titre={CONFIRMATION_DE_L_ADRESSE.titre}
+          boutonLabel={CONFIRMATION_DE_L_ADRESSE.bouton}
+          occupe={occupe}
+          refus={refusDeLAdresse === 'rompue' ? TEXTE_ROMPUE : refusDeLAdresse?.message ?? null}
+          erreur={erreur}
+          onConfirmer={() => confirmerLAdresse(adresseAConfirmer)}
+          onAnnuler={() => setAdresseAConfirmer(null)}
+        >
+          <p className="courriel">{adresseAConfirmer.adresse_de_reponse}</p>
+          <p>{CONFIRMATION_DE_L_ADRESSE.fait}</p>
+          <p className="note-info">{CONFIRMATION_DE_L_ADRESSE.conseil}</p>
         </ConfirmationArticle>
       )}
     </>

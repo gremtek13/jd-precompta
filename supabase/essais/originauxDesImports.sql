@@ -143,15 +143,19 @@ begin
               and (coalesce(pg_get_expr(p.polqual, p.polrelid), '') || coalesce(pg_get_expr(p.polwithcheck, p.polrelid), '')) !~ 'bucket_id = ''(pieces|packs|cabinet-logos)''::text'$q$,
         'OK', '0', null),
       -- La préparée 52 (`adresse_de_reponse`) ajoute à la fonction ses lignes de l'adresse de réponse, que adresseDeReponse.sql
-      -- juge : retirées avant l'empreinte, comme les trois de la borne, elles laissent juger le reste à l'octet près, avant
-      -- comme après elle.
-      ('0f', 'valeur', 'la fonction des paramètres : la version d''avant à l''octet près, plus les trois lignes de la borne du logo (et celles de l''adresse de réponse, avec la préparée 52)', 'proprietaire', null,
-        $q$select md5(replace(replace(replace(regexp_replace(regexp_replace(replace(pg_get_functiondef('public.enregistrer_parametres_facturation(uuid, uuid, jsonb)'::regprocedure),
+      -- juge, et la préparée 66 (`adresse_de_reponse_confirmee`) celles de son état, qu'adresseDeReponseConfirmee.sql juge :
+      -- retirées avant l'empreinte, comme les trois de la borne, elles laissent juger le reste à l'octet près, avant comme après
+      -- elles.
+      ('0f', 'valeur', 'la fonction des paramètres : la version d''avant à l''octet près, plus les trois lignes de la borne du logo (et celles de l''adresse de réponse, avec les préparées 52 et 66)', 'proprietaire', null,
+        $q$select md5(replace(replace(replace(replace(replace(regexp_replace(regexp_replace(regexp_replace(replace(pg_get_functiondef('public.enregistrer_parametres_facturation(uuid, uuid, jsonb)'::regprocedure),
              E'      -- A8d2a (migration originaux_des_imports) : le seau des ventes porte aussi les originaux des factures reprises,\n      -- jusqu''à 20 Mio ; un logo reste sous 500 Kio, la plus petite des deux bornes (celle du seau, si on l''abaisse).\n      v_borne := least(v_borne, 512000);\n', ''),
              '  -- 10\. L''adresse de réponse des e-mails du dossier .*?\n    v_adresse := p_parametres->>''adresse_de_reponse'';\n  end if;\n\n', ''),
-             'logo_chemin, logo_sha256,\n +adresse_de_reponse\)', 'logo_chemin, logo_sha256)'),
+             '\n  -- L''état de l''adresse de réponse \(MAIL-REPONSE-Q2 \(C\).*?\n    v_etat_adresse := ''proposee'';\n    v_adresse_posee_par := auth\.uid\(\);\n  end if;\n', ''),
+             'logo_chemin, logo_sha256,\n +adresse_de_reponse(, adresse_de_reponse_etat, adresse_de_reponse_posee_par,\n +adresse_de_reponse_confirmee_par, adresse_de_reponse_confirmee_le)?\)', 'logo_chemin, logo_sha256)'),
+             E'\n  v_adresse text;\n  v_etat_adresse text;\n  v_adresse_posee_par uuid;\n  v_adresse_confirmee_par uuid;\n  v_adresse_confirmee_le timestamptz;\n', E'\n  v_adresse text;\n'),
              E'\n  v_adresse text;\n', E'\n'),
              '''logo_chemin'', ''logo_sha256'', ''adresse_de_reponse'')', '''logo_chemin'', ''logo_sha256'')'),
+             E'v_logo_chemin, v_logo_sha256, v_adresse, v_etat_adresse,\n          v_adresse_posee_par, v_adresse_confirmee_par, v_adresse_confirmee_le)', 'v_logo_chemin, v_logo_sha256, v_adresse)'),
              'v_logo_chemin, v_logo_sha256, v_adresse)', 'v_logo_chemin, v_logo_sha256)'))
              || ' ' || (strpos(pg_get_functiondef('public.enregistrer_parametres_facturation(uuid, uuid, jsonb)'::regprocedure), 'v_borne := least(v_borne, 512000);') > 0)$q$,
         'OK', '5d18ba49cb0db04a237c904d1b65d4d5 true', null),

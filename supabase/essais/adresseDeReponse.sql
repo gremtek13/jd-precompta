@@ -108,8 +108,14 @@ begin
       ('17', 'fait', 'le client la change pour la sienne', 'client',
         $q$select p.id::text from public.enregistrer_parametres_facturation('{DP}', '{V2}', '{"pied_de_page":"ESSAI ADRESSE P3","adresse_de_reponse":"praticien.essai@example.test"}'::jsonb) p$q$,
         'OK', null, 'V3'),
-      ('18', 'controle', 'la lecture suit la version courante', 'service',
-        $q$select public.adresse_de_reponse_du_dossier('{DP}')$q$, 'OK', 'praticien.essai@example.test', null),
+      -- La préparée 66 (`adresse_de_reponse_confirmee`, MAIL-REPONSE-Q2 (C)) en base, l'adresse que le client vient de poser n'est
+      -- que proposée : la lecture rend celle qui reste en vigueur, la dernière que le cabinet a posée (son essai :
+      -- adresseDeReponseConfirmee.sql). Sans elle, celle de la version courante, comme 323 l'a posée.
+      ('18', 'controle', 'la lecture suit la version courante (la préparée 66 en base : l''adresse en vigueur, que le cabinet a posée)', 'service',
+        $q$select public.adresse_de_reponse_du_dossier('{DP}')$q$, 'OK',
+        (select case when exists (select 1 from pg_attribute a where a.attrelid = 'public.parametres_facturation'::regclass
+                                   and a.attname = 'adresse_de_reponse_etat' and not a.attisdropped)
+                     then 'Cabinet.Essai+factures@example.test' else 'praticien.essai@example.test' end), null),
       ('19', 'fait', 'le cabinet la retire par une adresse nulle', 'chef',
         $q$select p.id::text from public.enregistrer_parametres_facturation('{DP}', '{V3}', '{"pied_de_page":"ESSAI ADRESSE P4","adresse_de_reponse":null}'::jsonb) p$q$,
         'OK', null, 'V4'),

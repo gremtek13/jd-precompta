@@ -315,14 +315,23 @@ async function issueInconnueNotee(admin: ReturnType<typeof createClient>, ligne:
 // pièces et celle d'une demande, qui partent au praticien, répondent toujours à qui les envoie. edgeAdresseDeReponse.test.ts joue
 // la fonction, la constante baissée et levée.
 const ADRESSE_DE_REPONSE_EN_BASE = true
+// MAIL-REPONSE-Q2 (C) (la préparée 66, `adresse_de_reponse_confirmee`, PAS APPLIQUÉE ; son jumeau : src/lib/adresseDeReponseConfirmee.ts,
+// que adresseDeReponseConfirmee.test.ts confronte) : une adresse posée par un client « Ventes » n'est que PROPOSÉE, et ne vaut que
+// pour les e-mails que son compte envoie, tant que le cabinet ne l'a pas confirmée. BAISSÉE, l'adresse se lit comme hier par
+// `adresse_de_reponse_du_dossier` — dont la migration change le sens : l'adresse EN VIGUEUR, une proposée n'y vaut plus pour
+// personne. LEVÉE avec le rangement de la migration dans l'export, elle se lit par `adresse_de_reponse_de_l_envoi`, qui rend en
+// plus au compte qui l'a posée l'adresse qu'il a proposée. edgeAdresseDeReponse.test.ts joue la constante baissée et levée.
+const ADRESSE_DE_REPONSE_CONFIRMEE_EN_BASE = false
 const TYPES_A_L_ADRESSE_DU_DOSSIER: readonly string[] = ["facture", "devis", "relance_facture"]
 const FORME_DE_L_ADRESSE_DE_REPONSE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+([.][A-Za-z0-9-]+)*[.][A-Za-z]{2,}$/
 
 async function adresseDeReponse(
-  admin: ReturnType<typeof createClient>, dossierId: string, type: string, adresseDeLAppelant: string | null,
+  admin: ReturnType<typeof createClient>, dossierId: string, type: string, adresseDeLAppelant: string | null, expediteur: string,
 ): Promise<{ adresse: string | undefined } | { refus: Response }> {
   if (!ADRESSE_DE_REPONSE_EN_BASE || !TYPES_A_L_ADRESSE_DU_DOSSIER.includes(type)) return { adresse: adresseDeLAppelant ?? undefined }
-  const { data, error } = await admin.rpc("adresse_de_reponse_du_dossier", { p_dossier: dossierId })
+  const { data, error } = ADRESSE_DE_REPONSE_CONFIRMEE_EN_BASE
+    ? await admin.rpc("adresse_de_reponse_de_l_envoi", { p_dossier: dossierId, p_expediteur: expediteur })
+    : await admin.rpc("adresse_de_reponse_du_dossier", { p_dossier: dossierId })
   if (error || (data !== null && (typeof data !== "string" || data.length > 254 || !FORME_DE_L_ADRESSE_DE_REPONSE.test(data)))) {
     console.error(`[send-email] adresse de réponse du dossier illisible (${error ? genreDeLErreur(error) : "forme"})`)
     return {
@@ -1476,7 +1485,7 @@ Deno.serve(async (req: Request) => {
   // qu'en soit le type : les devis comme les factures et les relances. La relance d'une demande y entre aussi, envoyée par le
   // cabinet (B3BR-Q1 (A)) : ses refus le vouvoient, et ne lui proposent pas de l'envoyer lui-même.
   // MAIL-REPONSE-Q1 (constante levée) : l'adresse de réponse du dossier, lue avant le plafond, qui reste le dernier contrôle.
-  const reponse = await adresseDeReponse(admin, dossierId, type, callerData.user.email ?? null)
+  const reponse = await adresseDeReponse(admin, dossierId, type, callerData.user.email ?? null, callerData.user.id)
   if ("refus" in reponse) return reponse.refus
   // MAIL-PLAFOND-Q1 : levée, la réservation tient lieu du compte (bloc DES ENVOIS RÉSERVÉS EN BASE) ; son jour sert à la rendre.
   const reservation: ReservationDeLEnvoi = { jour: null }
