@@ -425,7 +425,7 @@ const GESTES = [
       })
       await carte.getByText('Ce que l’import lira').waitFor({ timeout: 10000 })
       // La question de la date du solde d'ouverture, que l'import attend : son bouton désactivé avant la réponse.
-      const bouton = carte.getByRole('button', { name: /^Importer \d+ lignes?$/ })
+      const bouton = carte.getByRole('button', { name: /^(?:Importer \d+ lignes?|Aucune ligne à importer)$/ })
       if (await bouton.isEnabled()) throw new Error('l’import est offert avant la réponse à la question du solde d’ouverture')
       await repondreALaConvention(carte, /^Le matin du 01\/10\/2026/)
       await doubleClic(bouton)
@@ -446,7 +446,7 @@ const GESTES = [
       await carte.getByText('Ce que l’import lira').waitFor({ timeout: 10000 })
       await carte.getByText('Ce relevé semble déjà importé (mêmes date, libellé et montant).').waitFor({ timeout: 10000 })
       if (await carte.getByRole('group', { name: /^Le solde d’ouverture de ce relevé/ }).count()) throw new Error('la question du solde d’ouverture se pose sur un relevé déjà importé')
-      if (await carte.getByRole('button', { name: /^Importer \d+ lignes?$/ }).isEnabled()) throw new Error('l’import d’un relevé déjà importé reste offert')
+      if (await carte.getByRole('button', { name: /^(?:Importer \d+ lignes?|Aucune ligne à importer)$/ }).isEnabled()) throw new Error('l’import d’un relevé déjà importé reste offert')
       if ((await journal(page)).length !== n) throw new Error('le relevé redéposé a écrit quelque chose')
     },
   },
@@ -458,7 +458,7 @@ const GESTES = [
         name: 'releve-fictif-octobre-incomplet.csv', mimeType: 'text/csv', buffer: Buffer.from(RELEVE('2 104,50')),
       })
       await carte.getByText('Ce que l’import lira').waitFor({ timeout: 10000 })
-      await carte.getByRole('button', { name: /^Importer \d+ lignes?$/ }).click()
+      await carte.getByRole('button', { name: /^(?:Importer \d+ lignes?|Aucune ligne à importer)$/ }).click()
       await page.getByText('Un relevé ne boucle pas').first().waitFor({ timeout: 10000 })
       if (!alertes.some((a) => a.includes('Ce relevé ne boucle pas'))) throw new Error('l’import n’a pas dit que le relevé ne boucle pas')
     },
@@ -479,7 +479,7 @@ const GESTES = [
       await carte.locator('input[type=file]').first().setInputFiles({ name: fichier, mimeType: 'text/csv', buffer: Buffer.from(texte) })
       await carte.getByText('Ce que l’import lira').waitFor({ timeout: 10000 })
       if (await carte.getByRole('group', { name: /^Le solde d’ouverture de ce relevé/ }).count()) throw new Error('la question se pose sur un relevé dont la convention est prouvée')
-      await carte.getByRole('button', { name: /^Importer \d+ lignes?$/ }).click()
+      await carte.getByRole('button', { name: /^(?:Importer \d+ lignes?|Aucune ligne à importer)$/ }).click()
       await page.locator('tr.clickable', { hasText: 'CB PHARMACIE CENTRALE' }).first().waitFor({ timeout: 10000 })
       if (!alertes.some((a) => /2 lignes importées/.test(a))) throw new Error(`l’import n’a pas dit « 2 lignes importées » (${alertes.join(' | ') || 'aucune alerte'})`)
       const gardee = await conventionGardee(page, fichier)
@@ -498,7 +498,7 @@ const GESTES = [
         '01/11/2026   SOLDE CREDITEUR AU 01/11/2026   6 900,00', '04/11/2026   VIR CPAM TIERS PAYANT NOVEMBRE   980,00',
         '12/11/2026   CB PHARMACIE CENTRALE   -312,00', '30/11/2026   SOLDE CREDITEUR AU 30/11/2026   7 568,00',
       ]) })
-      const bouton = carte.getByRole('button', { name: /^Importer \d+ lignes?$/ })
+      const bouton = carte.getByRole('button', { name: /^(?:Importer \d+ lignes?|Aucune ligne à importer)$/ })
       await bouton.waitFor({ timeout: 15000 })
       if (await bouton.isEnabled()) throw new Error('l’import du PDF est offert avant la réponse à la question du solde d’ouverture')
       await repondreALaConvention(carte, /^Le soir du 01\/11\/2026/)
@@ -1508,7 +1508,7 @@ const GESTES = [
       })
       await carte.getByText('Ce que l’import lira').waitFor({ timeout: 10000 })
       await repondreALaConvention(carte, /^Le soir du 01\/10\/2026/)
-      const bouton = carte.getByRole('button', { name: /^Importer \d+ lignes?$/ })
+      const bouton = carte.getByRole('button', { name: /^(?:Importer \d+ lignes?|Aucune ligne à importer)$/ })
       await bouton.click()
       await refusDit(page, alertes)
       await reclicable(bouton)

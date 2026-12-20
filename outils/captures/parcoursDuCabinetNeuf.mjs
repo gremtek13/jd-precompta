@@ -268,7 +268,7 @@ for (const config of configurations) {
     await carte.getByText('Ce que l’import lira').waitFor({ timeout: 10000 })
     const question = carte.getByRole('group', { name: /^Le solde d’ouverture de ce relevé/ })
     if (await question.count()) await question.getByRole('radio', { name: /^Le matin du 01\/11\/2026/ }).check()
-    const bouton = carte.getByRole('button', { name: /^Importer \d+ lignes?$/ })
+    const bouton = carte.getByRole('button', { name: /^(?:Importer \d+ lignes?|Aucune ligne à importer)$/ })
     await bouton.scrollIntoViewIfNeeded()
     await tap(bouton)
     await page.locator('tr', { hasText: 'PRLV LOYER CABINET' }).first().waitFor({ timeout: 10000 })

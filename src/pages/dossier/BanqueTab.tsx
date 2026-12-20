@@ -245,6 +245,15 @@ function phraseDeLaPart(part: PartDeLImport, frontiere: string | null): string |
   ]
   return `Ne s’importeront pas : ${parties.join(', ')}. ${accorderLeGroupe(part.entrent, 'ligne[s] [entrera|entreront]')}.`
 }
+// LE BOUTON DIT CE QUI ENTRERA (banc du 19/12/2026) : il comptait les opérations du FICHIER — « Importer 6 lignes » sous « 1 ligne
+// entrera » —, les doubles exacts et les lignes d'un exercice validé comprises, et, jumeaux à l'import levés, les cases ne le
+// changeaient pas. Le même `entrent` que la phrase (`partDuPartage`, le partage de l'import). Rien n'entre : l'import se refuse
+// avant toute écriture (ni ligne, ni contrôle de solde, ni fin d'identifiant d'un OFX : `refusDeLaPart`, au début du clic) ; le
+// bouton, grisé, le dit, la raison écrite au-dessus.
+function libelleDuBoutonDImport(part: PartDeLImport | null): string {
+  const entrent = part?.entrent ?? 0
+  return entrent > 0 ? `Importer ${accorder(entrent, 'ligne')}` : 'Aucune ligne à importer'
+}
 // UNE CONNEXION COUPÉE PENDANT L'IMPORT (même relecture) : l'écran recopiait « TypeError: Failed to fetch » sous « L'import a
 // échoué », et l'aperçu restait, le bouton actif, devant un relevé que la base avait peut-être écrit — un second clic le
 // dédoublonnait contre la liste d'AVANT, et le doublait. L'écran relit le relevé, et le dit.
@@ -4294,7 +4303,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
           {refusOuvertureOfx && <p className="error-text">{refusOuvertureOfx}</p>}
 
           <button className="btn btn-primary" onClick={handleImport} disabled={importing || lectureIncomplete !== null || lectureEnCours || refusReglage !== null || refusPartCsv !== null || refusCompte !== null || refusConventionCsv !== null || refusOuvertureOfx !== null}>
-            {importing ? 'Import…' : `Importer ${accorder(interpretation?.operations.length ?? 0, 'ligne')}`}
+            {importing ? 'Import…' : libelleDuBoutonDImport(partCsv)}
           </button>
         </>
       )}
@@ -4407,7 +4416,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
                 onClick={handleImportPdfRows}
                 disabled={importing || lectureIncomplete !== null || lectureEnCours || refusCompte !== null || refusDesMontantsPdf !== null || refusPartPdf !== null || refusConventionPdf !== null}
               >
-                {importing ? 'Import…' : `Importer ${accorder(lecturePdf?.operations.length ?? 0, 'ligne')}`}
+                {importing ? 'Import…' : libelleDuBoutonDImport(partPdf)}
               </button>
             </>
           )}

@@ -219,7 +219,7 @@ async function jouerLeCabinet() {
   await carte.locator('input[type=file]').first().setInputFiles(fichier('releve-2026-12.csv', 'text/csv'))
   await carte.getByText('CB MEDIFOURNI FICTIF').first().waitFor({ timeout: 15000 })
   if (/Le solde d’ouverture de ce relevé, au/.test(await carte.innerText())) throw new Error('l’import de décembre demande la date du solde d’ouverture')
-  await carte.getByRole('button', { name: /^Importer \d+ lignes?$/ }).click()
+  await carte.getByRole('button', { name: /^(?:Importer \d+ lignes?|Aucune ligne à importer)$/ }).click()
   await page.waitForTimeout(2500)
   // 2.3 : les paiements de décembre, puis le facturé (deux bordereaux fictifs).
   await page.getByRole('button', { name: 'Importer un fichier de paiements', exact: true }).click()

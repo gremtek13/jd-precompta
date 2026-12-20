@@ -297,7 +297,7 @@ await etape('banque-importer-un-releve', async () => {
   await carte.getByText('Ce que l’import lira').waitFor({ timeout: 10000 })
   const question = carte.getByRole('group', { name: /^Le solde d’ouverture de ce relevé/ })
   if (await question.count()) await question.getByRole('radio', { name: /^Le matin du 01\/10\/2026/ }).check()
-  const bouton = carte.getByRole('button', { name: /^Importer \d+ lignes?$/ })
+  const bouton = carte.getByRole('button', { name: /^(?:Importer \d+ lignes?|Aucune ligne à importer)$/ })
   await bouton.scrollIntoViewIfNeeded()
   await bouton.tap()
   await page.locator('tr.clickable', { hasText: 'CB PHARMACIE CENTRALE' }).first().waitFor({ timeout: 10000 })
@@ -429,7 +429,7 @@ await etape('banque-importer-un-ofx', async () => {
     await question.getByLabel(/^Solde au matin du 01\/11\/2026, en euros/).fill('6900,00')
     await carte.getByText(/il boucle, et ses jours compteront comme couverts/).waitFor({ timeout: 5000 })
   }
-  const bouton = carte.getByRole('button', { name: /^Importer \d+ lignes?$/ })
+  const bouton = carte.getByRole('button', { name: /^(?:Importer \d+ lignes?|Aucune ligne à importer)$/ })
   await bouton.scrollIntoViewIfNeeded()
   await bouton.tap()
   await bouton.waitFor({ state: 'detached', timeout: 10000 })
@@ -440,7 +440,7 @@ await etape('banque-importer-un-qif', async () => {
   const { name, mimeType, texte } = RELEVES_OFX.qif
   await carte.locator('input[type=file]').first().setInputFiles({ name, mimeType, buffer: Buffer.from(texte, 'utf8') })
   await carte.getByText(/^Fichier lu : QIF/).waitFor({ timeout: 10000 })
-  const bouton = carte.getByRole('button', { name: /^Importer \d+ lignes?$/ })
+  const bouton = carte.getByRole('button', { name: /^(?:Importer \d+ lignes?|Aucune ligne à importer)$/ })
   await bouton.scrollIntoViewIfNeeded()
   await bouton.tap()
   await bouton.waitFor({ state: 'detached', timeout: 10000 })

@@ -1135,14 +1135,14 @@ async function deposerLeReleveDeLaConventionEnPdf(page, cas) {
   await carte.getByRole('button', { name: 'PDF', exact: true }).click()
   const { name, texte } = RELEVE_DE_LA_CONVENTION[cas]
   await carte.locator('input[type=file][accept^=".pdf"]').setInputFiles({ name: name.replace(/\.csv$/, '.pdf'), mimeType: 'application/pdf', buffer: await releveEnPdf(texte) })
-  await carte.getByRole('button', { name: /^Importer \d+ lignes?$/ }).waitFor({ timeout: 15000 })
+  await carte.getByRole('button', { name: /^(?:Importer \d+ lignes?|Aucune ligne à importer)$/ }).waitFor({ timeout: 15000 })
   return carte
 }
 // Ce que chaque cas doit montrer : la question et le refus sous le bouton, ou aucun des deux et le bouton actif.
 async function conventionALEcran(carte, { question }) {
   const vue = await carte.getByText(/^Le solde d’ouverture de ce relevé, au /).count()
   const refus = await carte.getByText('Dites d’abord la date du solde d’ouverture de ce relevé (ci-dessus) : l’import l’attend.').count()
-  const actif = await carte.getByRole('button', { name: /^Importer \d+ lignes?$/ }).isEnabled()
+  const actif = await carte.getByRole('button', { name: /^(?:Importer \d+ lignes?|Aucune ligne à importer)$/ }).isEnabled()
   if (question && (vue !== 1 || refus !== 1 || actif)) throw new Error(`la question attendue manque (question ${vue}, refus ${refus}, bouton ${actif ? 'actif' : 'désactivé'})`)
   if (!question && (vue !== 0 || refus !== 0 || !actif)) throw new Error(`une question inattendue (question ${vue}, refus ${refus}, bouton ${actif ? 'actif' : 'désactivé'})`)
 }
@@ -1169,7 +1169,7 @@ const VISITES_DE_LA_CONVENTION = [
         await conventionALEcran(carte, { question: cas === 'question' })
         // La question (son titre en tête) ou, sans elle, le bouton qu'elle aurait retenu.
         await (cas === 'question' ? carte.getByRole('group', { name: /^Le solde d’ouverture de ce relevé/ })
-          : carte.getByRole('button', { name: /^Importer \d+ lignes?$/ })).scrollIntoViewIfNeeded()
+          : carte.getByRole('button', { name: /^(?:Importer \d+ lignes?|Aucune ligne à importer)$/ })).scrollIntoViewIfNeeded()
       } finally {
         await sansLevier(page, 'banc-convention')
       }
@@ -1187,9 +1187,9 @@ const VISITES_DE_LA_CONVENTION = [
           await question.scrollIntoViewIfNeeded()
           // La réponse rend le bouton ; la capture garde la question répondue.
           await question.getByRole('radio', { name: /Je ne sais pas/ }).check()
-          if (!(await carte.getByRole('button', { name: /^Importer \d+ lignes?$/ }).isEnabled())) throw new Error('le bouton reste désactivé après la réponse (PDF)')
+          if (!(await carte.getByRole('button', { name: /^(?:Importer \d+ lignes?|Aucune ligne à importer)$/ }).isEnabled())) throw new Error('le bouton reste désactivé après la réponse (PDF)')
         } else {
-          await carte.getByRole('button', { name: /^Importer \d+ lignes?$/ }).scrollIntoViewIfNeeded()
+          await carte.getByRole('button', { name: /^(?:Importer \d+ lignes?|Aucune ligne à importer)$/ }).scrollIntoViewIfNeeded()
         }
       } finally {
         await sansLevier(page, 'banc-convention')
@@ -1253,7 +1253,7 @@ const VISITES_DE_LA_CONVENTION = [
         const carte = await deposerLeReleveDeLaConvention(page, 'question')
         await carte.getByRole('radio', { name: /Le soir du 01\/11\/2026/ }).check()
         if (await carte.getByText(/^Dites d’abord la date du solde d’ouverture/).count()) throw new Error('le refus reste après la réponse')
-        const bouton = carte.getByRole('button', { name: /^Importer \d+ lignes?$/ })
+        const bouton = carte.getByRole('button', { name: /^(?:Importer \d+ lignes?|Aucune ligne à importer)$/ })
         if (!(await bouton.isEnabled())) throw new Error('le bouton reste désactivé après la réponse')
         await bouton.scrollIntoViewIfNeeded()
       } finally {
@@ -1282,7 +1282,7 @@ const drapeauDeLOfxLeve = async (page) => ((await page.locator('meta[name="banc-
   .split(',').includes('CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU')
 const PHRASE_D_ENCHAINEMENT = /^Le solde d’ouverture de ce relevé est celui du relevé précédent de ce compte/
 const QUESTION_DE_L_OFX = /^Le solde d’ouverture de ce relevé OFX, au matin du /
-const BOUTON_IMPORTER = /^Importer \d+ lignes?$/
+const BOUTON_IMPORTER = /^(?:Importer \d+ lignes?|Aucune ligne à importer)$/
 // Ce que l'aperçu doit montrer, par cas et par état du drapeau ; une faute lève, la visite se dit « non jouée » avec sa raison.
 async function ofxALEcran(carte, cas, leve) {
   const phrase = await carte.getByText(PHRASE_D_ENCHAINEMENT).count()
@@ -1387,8 +1387,14 @@ const VISITES_DE_L_OFX = [
           const t = ((await li.textContent()) ?? '').replace(/\s+/g, ' ')
           return { coche: await li.getByRole('checkbox').isChecked(), probable: t.includes('Importer quand même'), texte: t }
         }
-        // Ce qui entrera, que la phrase sous l'aperçu dit (le bouton, lui, compte les opérations du fichier, doubles compris).
-        const nombreAImporter = async () => Number(((await carte.textContent()) ?? '').replace(/\s+/g, ' ').match(/(\d+) lignes? (?:entrera|entreront)\./)?.[1] ?? NaN)
+        // Ce qui entrera, que la phrase sous l'aperçu dit — et le bouton le même nombre, par le même calcul (banc du 19/12/2026 : il
+        // comptait les opérations du fichier, doubles compris, et ne suivait pas les cases).
+        const nombreAImporter = async () => {
+          const n = Number(((await carte.textContent()) ?? '').replace(/\s+/g, ' ').match(/(\d+) lignes? (?:entrera|entreront)\./)?.[1] ?? NaN)
+          const dit = ((await carte.getByRole('button', { name: BOUTON_IMPORTER }).textContent()) ?? '').trim()
+          if (dit !== `Importer ${n} ligne${n > 1 ? 's' : ''}`) throw new Error(`${cas} : le bouton dit « ${dit} », la phrase ${n} ligne(s)`)
+          return n
+        }
         const phrase = ((await carte.textContent()) ?? '').replace(/\s+/g, ' ')
         if (!/Chacune ne retrouve qu’un mouvement/.test(phrase)) throw new Error(`${cas} : la phrase des jumeaux manque`)
         const compatibles = ['PRLV URSSAF COTISATIO', 'CB PAPETERIE MODER', 'VERSEMENT ESPECES', 'PRLV ECHEANCE PRET VEH']
