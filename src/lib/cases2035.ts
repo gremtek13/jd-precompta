@@ -6,6 +6,7 @@ import type { MouvementBancaire } from './affectationBanque'
 import type { Categorie, VentilationBancaire } from './types'
 import { partsDesVentilations } from './ventilationBanque'
 import { reintegrationDeCC } from './vehiculesAuReelDeLa2035'
+import { reintegrationDesBiensMixtesDeCC } from './partProfessionnelleDesBiens'
 import { CODES_SAISISSABLES_2035, DONT_DE_CL_RENDUS_AU_REVENU_BRUT_SOCIAL, SAISIES_2035_EXPORTEES } from './saisies2035'
 import { SORTIE_D_IMMOBILISATION_PREVUE } from './sortieDImmobilisationEnBase'
 import type { Saisie2035 } from './saisies2035'
@@ -711,6 +712,11 @@ export function valeursDesCases(declaration: Declaration2035, saisies: readonly 
   // haut ; VEH2035-Q2). Les véhicules absents (le drapeau baissé) : rien, la 2035 d'hier.
   const reintegration = reintegrationDeCC(declaration.reintegrationsDesVehicules)
   if (reintegration !== 0) valeurs.set('CC', (Math.round((valeurs.get('CC') ?? 0) * 100) + reintegration) / 100)
+  // LES BIENS DU REGISTRE À USAGE MIXTE (conception 71, R2 et R3) : la part personnelle de la dotation de l'année, AJOUTÉE à CC de
+  // même — CH garde la dotation entière. Une part refusée les tait toutes (la règle des véhicules). Les parts absentes (le drapeau
+  // baissé) : rien, la 2035 d'hier.
+  const biensMixtes = reintegrationDesBiensMixtesDeCC(declaration.reintegrationsDesBiensMixtes)
+  if (biensMixtes !== 0) valeurs.set('CC', (Math.round((valeurs.get('CC') ?? 0) * 100) + biensMixtes) / 100)
 
   calculerLesCasesCalculees(valeurs, declaration.annee)
 

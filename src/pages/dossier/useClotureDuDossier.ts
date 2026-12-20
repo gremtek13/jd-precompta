@@ -58,6 +58,7 @@ import { sortiesDeLaValidation } from '../../lib/sortiesDeLaValidation'
 import { ECRITURES_DES_SORTIES_PREVUES } from '../../lib/rolesDeLaSortie'
 import { ecrituresLibresPourLesMoteurs, motifDesEcrituresLibres, type LectureDesEcrituresLibres } from '../../lib/ecrituresLibresVue'
 import { ECRITURES_LIBRES_ABSENTES, type EcritureLibreDesExports } from '../../lib/ecrituresLibresDesExports'
+import { PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES } from '../../lib/partProfessionnelleDesBiens'
 import { avecDesEcrituresLibresEnPlus, type La2035DeLaContrePassation } from '../../lib/caseNegativeDeLaContrePassation'
 import { lireLesNotesDeFraisDesControles } from '../../lib/notesDeFraisLecture'
 import { lireLesDejaPayeesDesControles } from '../../lib/dejaPayeesSansEncaissementLecture'
@@ -680,10 +681,13 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     // Ni sans les véhicules aux frais réels (conception 65) : lus en partie, la dotation d'une berline au-delà du plafond serait
     // déduite. Le drapeau baissé, leur absence, avant même le retour de la lecture : la 2035 d'hier.
     const vehiculesAuReel = vehiculesAuReelPourLesMoteurs(lectureVehiculesAuReel, dossierId)
+    // Les parts professionnelles des biens du registre (conception 71) : leur ABSENCE, en dur, tant que `PART_PROFESSIONNELLE_DES_BIENS_PREVUE`
+    // est baissé — la table est celle de la préparée 65, pas appliquée, et aucune lecture n'existe ; la 2035 d'hier. Deux exceptions
+    // comptées par partProfessionnelleDesBiensAppelants.test.ts : le lot qui lève le drapeau passe ici la lecture du dossier.
     const declarations = ventesFacturees === null || ecrituresDesVentes === null || recettesDeCaisse === null || ecrituresLibres === null
       || sorties === null || partsPersonnelles === null || vehiculesAuReel === null
       ? [] : exercices.map((a) =>
-        calculerDeclaration2035(a, piecesValidees, categories, immobilisations, comptees, vehicules, assujettiTva, paiements, parts, declarationsTva, modele.plan, ventesFacturees, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, partsPersonnelles, sorties, vehiculesAuReel),
+        calculerDeclaration2035(a, piecesValidees, categories, immobilisations, comptees, vehicules, assujettiTva, paiements, parts, declarationsTva, modele.plan, ventesFacturees, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, partsPersonnelles, sorties, vehiculesAuReel, PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES),
       )
     // LA 2035 D'UN EXERCICE AVEC DES ÉCRITURES LIBRES EN PLUS (REPBASE2-Q1 (A), lib/caseNegativeDeLaContrePassation.ts) : le même
     // moteur, sur les mêmes lectures, pour dire avant le clic la case qu'une contre-passation rendrait négative ; nulle quand la 2035
@@ -692,7 +696,8 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
       || ecrituresLibres === null || sorties === null || partsPersonnelles === null || vehiculesAuReel === null ? null
       : (annee: number, enPlus: readonly EcritureLibreDesExports[]) => calculerDeclaration2035(annee, piecesValidees, categories,
         immobilisations, comptees, vehicules, assujettiTva, paiements, parts, declarationsTva, modele.plan, ventesFacturees,
-        ecrituresDesVentes, recettesDeCaisse, avecDesEcrituresLibresEnPlus(ecrituresLibres, enPlus), partsPersonnelles, sorties, vehiculesAuReel)
+        ecrituresDesVentes, recettesDeCaisse, avecDesEcrituresLibresEnPlus(ecrituresLibres, enPlus), partsPersonnelles, sorties, vehiculesAuReel,
+        PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)
 
     // Chaque exercice est rendu dans la forme du formulaire officiel — une case par encadré, dans
     // l'ordre imprimé. Une 2035 est annuelle : plutôt que de cumuler des cases de plusieurs exercices

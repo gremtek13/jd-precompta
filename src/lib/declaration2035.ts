@@ -6,6 +6,10 @@ import {
 import {
   reintegrationsDesVehiculesPourLa2035, type ReintegrationsDesVehicules, type VehiculesAuReel,
 } from './vehiculesAuReelDeLa2035'
+import {
+  PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES, reintegrationsDesBiensMixtesPourLa2035, type PartsProfessionnellesDesBiens,
+  type ReintegrationsDesBiensMixtes,
+} from './partProfessionnelleDesBiens'
 import { rattachementsQuiComptent, resteRegleParSaReprise } from './facturesSources'
 import { anneeDe } from './format'
 import { piecesDuPrixDeCession, prixDeCessionEncaisses, type PrixDeCessionEncaisses } from './prixDeCessionEncaisse'
@@ -299,6 +303,11 @@ export interface Declaration2035 {
   // véhicule est refusé ou à saisir). ABSENT quand les véhicules le sont (`VEHICULES_AU_REEL_ABSENTS`, le drapeau baissé) : la
   // déclaration d'hier, à la clé près.
   reintegrationsDesVehicules?: ReintegrationsDesVehicules
+  // Ce que les parts professionnelles des biens du registre réintègrent (conception 71, R2 et R3) : la part personnelle de la
+  // dotation de l'année de chaque bien à usage mixte, AJOUTÉE à CC (`valeursDesCases`, rien tant qu'une part est refusée), CH gardant
+  // la dotation entière ; le détail bien par bien, pour la note annexe (renvoi 17). ABSENT quand les parts le sont
+  // (`PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES`, le drapeau baissé) : la déclaration d'hier, à la clé près.
+  reintegrationsDesBiensMixtes?: ReintegrationsDesBiensMixtes
   // LE PRIX D'UNE CESSION ENCAISSÉ AU RELEVÉ, RANGÉ À PART (CONC-SORTIE-Q1 (A) ; lib/prixDeCessionEncaisse.ts) : les parts du relevé
   // de l'exercice classées au compte des prix de cession sans poste, contre le total des prix des cessions de l'exercice. Acceptées,
   // elles ne sont ni des recettes ni des exclusions (`mouvementsSansPoste`) ; au-delà, elles y restent. ABSENT sans classement (les
@@ -444,6 +453,31 @@ function partCsgDesCotisations(deLAnnee: readonly CotisationComptee[]): PartCsgN
 // Elle est la DERNIÈRE : `Parameters<typeof calculerDeclaration2035>` lit celle-là, comme hier.
 // Les véhicules aux frais réels (conception 65) ferment l'une et l'autre : dix-huit arguments pour la première, dix-sept pour la
 // seconde ; c'est leur position qui départage les deux formes (`vehiculesApresLesSorties`).
+// LA FORME À DIX-NEUF (conception 71, § 6), EN TÊTE : les parts professionnelles des biens du registre à usage mixte, en DERNIER,
+// après les véhicules. C'est désormais celle de l'application — partProfessionnelleDesBiensAppelants.test.ts exige que chaque
+// appelant de l'application la prenne, et ecrituresLibresAppelants.test.ts, dix-neuf arguments —, la forme à dix-huit restant la
+// 2035 aux parts des biens ABSENTES, celle d'hier au centime, pour les tests et les outils qui l'appellent.
+export function calculerDeclaration2035(
+  annee: number,
+  pieces: Piece[],
+  categories: Categorie[],
+  immobilisations: Immobilisation[],
+  cotisations: readonly CotisationComptee[],
+  vehicules: VehiculeDossier[],
+  assujettiTva: boolean,
+  paiements: PaiementsDesPieces,
+  partsDuReleve: readonly PartDuReleve[],
+  declarationsTva: readonly DeclarationTva[],
+  plan: PlanComptable,
+  ventesFacturees: VentesFacturees,
+  ecrituresDesVentes: EcrituresDesVentesDeLa2035,
+  recettesDeCaisse: RecettesDeCaisse,
+  ecrituresLibres: EcrituresLibresDesExports,
+  partsPersonnelles: PartsPersonnelles,
+  sorties: SortiesDuRegistre,
+  vehiculesAuReel: VehiculesAuReel,
+  partsProfessionnellesDesBiens: PartsProfessionnellesDesBiens,
+): Declaration2035
 export function calculerDeclaration2035(
   annee: number,
   pieces: Piece[],
@@ -561,9 +595,17 @@ export function calculerDeclaration2035(
   // plafond ; une absence se DIT (`VEHICULES_AU_REEL_ABSENTS`, l'état du drapeau baissé `VEHICULES_AU_REEL_PREVUS` : la 2035
   // d'hier, à la clé près).
   vehiculesApresLesSorties?: VehiculesAuReel,
+  // Les parts professionnelles des biens du registre (conception 71, la préparée 65 ; lib/partProfessionnelleDesBiens.ts), LUES EN
+  // ENTIER, ou absentes : la part personnelle de la dotation de l'année de chaque bien à usage mixte, réintégrée en CC
+  // (`valeursDesCases`), CH gardant la dotation entière ; la sortie d'un bien compte ses amortissements déduits à la part de chaque
+  // année (R6). Le DERNIER paramètre de la forme à dix-neuf, sans valeur par défaut : un appelant qui les oublierait déduirait la part
+  // personnelle d'un ordinateur du domicile ; une absence se DIT (`PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES`, l'état du drapeau
+  // baissé `PART_PROFESSIONNELLE_DES_BIENS_PREVUE` : la 2035 d'hier, à la clé près).
+  partsDesBiensApres?: PartsProfessionnellesDesBiens,
 ): Declaration2035 {
   // La forme se lit au nombre d'arguments, jamais au contenu : les parts absentes et les sorties absentes ont la même forme. Les
-  // véhicules sont toujours le dernier : dix-huit arguments, la forme qui porte la part ; dix-sept, celle d'hier.
+  // véhicules sont le dernier de la forme à dix-huit et de celle à dix-sept (celle d'hier) ; la forme à dix-neuf les fait suivre
+  // des parts des biens.
   const formeDHier = vehiculesApresLesSorties === undefined
   const partsPersonnelles: PartsPersonnelles = formeDHier ? PARTS_PERSONNELLES_ABSENTES : partsOuSorties as PartsPersonnelles
   const sorties: SortiesDuRegistre = formeDHier ? partsOuSorties as SortiesDuRegistre : sortiesOuVehicules as SortiesDuRegistre
@@ -572,6 +614,13 @@ export function calculerDeclaration2035(
   // absents : il lève, plutôt que de rendre une 2035 qui tairait ce qu'on ne lui a pas dit.
   if (vehiculesAuReel?.etat !== 'absents' && vehiculesAuReel?.etat !== 'lus') {
     throw new Error('calculerDeclaration2035 : les véhicules aux frais réels manquent (le dernier paramètre).')
+  }
+  // Les formes à dix-sept et à dix-huit : les parts des biens absentes, la 2035 d'hier. La forme à dix-neuf : un dernier argument qui
+  // n'en a pas la forme (des véhicules passés deux fois, une liste brute) lève, pour la même raison.
+  const partsDesBiens: PartsProfessionnellesDesBiens = formeDHier || partsDesBiensApres === undefined
+    ? PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES : partsDesBiensApres
+  if (partsDesBiens?.etat !== 'absentes' && partsDesBiens?.etat !== 'lues') {
+    throw new Error('calculerDeclaration2035 : les parts professionnelles des biens n’ont pas leur forme (le dernier paramètre).')
   }
   const categorieById = (id: string | null) => categories.find((c) => c.id === id) ?? null
 
@@ -998,9 +1047,14 @@ export function calculerDeclaration2035(
     indemnitesKilometriques,
     contributions,
     ventesFactureesEnExcedent: [...ventesFacturees.excedents],
-    ...(sorties.etat === 'lues' ? { plusEtMoinsValues: plusEtMoinsValuesPourLa2035(annee, immobilisations, sorties.sorties) } : {}),
+    // Les sorties de l'exercice comptent leurs amortissements déduits à la part de chaque année qui en porte une (conception 71,
+    // R6) : les parts des biens telles quelles, leur absence comprise (la sortie d'hier).
+    ...(sorties.etat === 'lues' ? { plusEtMoinsValues: plusEtMoinsValuesPourLa2035(annee, immobilisations, sorties.sorties, partsDesBiens) } : {}),
     ...(vehiculesAuReel.etat === 'lus'
       ? { reintegrationsDesVehicules: reintegrationsDesVehiculesPourLa2035(annee, vehiculesAuReel.vehicules, immobilisations, vehicules, sorties) }
+      : {}),
+    ...(partsDesBiens.etat === 'lues'
+      ? { reintegrationsDesBiensMixtes: reintegrationsDesBiensMixtesPourLa2035(annee, partsDesBiens.parts, immobilisations, sorties, vehiculesAuReel) }
       : {}),
     ...(prixDeCession !== null ? { prixDeCessionEncaisses: prixDeCession } : {}),
   }

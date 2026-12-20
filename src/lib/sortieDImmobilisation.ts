@@ -54,6 +54,22 @@ export interface Fraction {
 
 export const ENTIER: Fraction = { numerateur: 1, denominateur: 1 }
 
+/** La part professionnelle d'un bien pour une année (conception 71, la préparée 65 : `parts_professionnelles_des_biens`), ce que
+ *  la sortie en lit. */
+export interface PartDUneAnneeDUnBien {
+  immobilisation_id: string
+  annee: number
+  part_pro_numerateur: number
+  part_pro_denominateur: number
+}
+
+/** Les parts des biens, année par année, en DERNIER paramètre OBLIGATOIRE de `plusEtMoinsValuesPourLa2035` : lues en entier, ou
+ *  leur absence, qui se DIT (l'état du drapeau baissé `PART_PROFESSIONNELLE_DES_BIENS_PREVUE`, lib/partProfessionnelleDesBiens.ts :
+ *  la sortie d'hier, au centime près). Les parts du module la satisfont telles quelles. */
+export type PartsDesAnneesDesBiens =
+  | { etat: 'absentes' }
+  | { etat: 'lues'; parts: readonly PartDUneAnneeDUnBien[] }
+
 // CE QUE LA SORTIE DEMANDE. Aucun champ n'a de défaut : un appelant qui oublie le plafond d'un véhicule ou sa quote-part ferait une
 // plus-value fausse sans rien dire.
 export interface SortieAJuger {
@@ -162,11 +178,23 @@ export function refusDeLaSortie(s: SortieAJuger): string | null {
   return null
 }
 
+// `a / b` au centime le plus proche, la moitié exacte vers le BAS, pour des entiers positifs : le déductible d'une année que la part
+// du bien partage (conception 71, R2 — `partsSelonLaFraction`, lib/plafondDuVehicule.ts, la même règle : on ne déduit jamais un
+// demi-centime que la règle ne donne pas).
+function auCentimeLaMoitieVersLeBas(a: bigint, b: bigint): bigint {
+  const q = a / b
+  return 2n * (a % b) > b ? q + 1n : q
+}
+
 // LES AMORTISSEMENTS DÉDUITS jusqu'à la veille de la sortie. Année par année, la dotation pratiquée × la part admise (la base plafonnée sur la
 // valeur, sauf une année sous le barème — H3) × la quote-part, arrondie au centime : l'exemple du BOFiP (§ 90) les compte ainsi, 110 + 1 980
 // + 1 980 + 825 = 4 895 €. Les années d'un cumul repris : sa part déduite dite, sinon le cumul lui-même quand rien ne le réduit (H4), sinon
 // rien ne se sait (nul).
-function amortissementsDeduits(s: SortieAJuger): bigint | null {
+// Une année qui porte sa PART PROFESSIONNELLE (conception 71, R6) la prend au lieu de la quote-part de la sortie, au centime de la 2035
+// de cette année (la moitié vers le bas) : les déduits sont alors exactement ce que ses 2035 ont déduit. Une part d'usage mixte d'une
+// année couverte par le cumul repris ne s'y applique pas : sans la part déduite de ce cumul dite, rien ne se sait (nul), le refus d'hier
+// d'un cumul repris mixte. Sans parts (`sortieDUnBien`), le calcul d'hier, au centime près.
+function amortissementsDeduits(s: SortieAJuger, partsDesAnnees: ReadonlyMap<number, Fraction>): bigint | null {
   const { bien } = s
   const valeur = BigInt(Math.round(bien.valeur * 100))
   const plafonne = s.baseDeductibleCentimes != null && BigInt(s.baseDeductibleCentimes) < valeur
@@ -176,8 +204,9 @@ function amortissementsDeduits(s: SortieAJuger): bigint | null {
   let total = 0n
   let premiere = anneeDe(miseEnService(bien))
   if (repris) {
+    const mixteSousLaReprise = [...partsDesAnnees].some(([a, f]) => a <= anneeDe(repris.au) && f.numerateur !== f.denominateur)
     if (s.deduitsDuCumulReprisCentimes != null) total = BigInt(s.deduitsDuCumulReprisCentimes)
-    else if (!plafonne && num === den && !s.anneesSousBareme.some((a) => a <= anneeDe(repris.au))) total = repris.centimes
+    else if (!plafonne && num === den && !mixteSousLaReprise && !s.anneesSousBareme.some((a) => a <= anneeDe(repris.au))) total = repris.centimes
     else return null
     premiere = Math.max(premiere, anneeDe(repris.au) + 1)
   }
@@ -188,13 +217,51 @@ function amortissementsDeduits(s: SortieAJuger): bigint | null {
     const dotation = apres - avant
     if (dotation <= 0n) continue
     const admise = plafonne && !s.anneesSousBareme.includes(annee) ? BigInt(s.baseDeductibleCentimes!) : valeur
-    total += arrondi(dotation * admise * num, valeur * den)
+    const part = partsDesAnnees.get(annee)
+    total += part === undefined
+      ? arrondi(dotation * admise * num, valeur * den)
+      : auCentimeLaMoitieVersLeBas(dotation * admise * BigInt(part.numerateur), valeur * BigInt(part.denominateur))
   }
   return total
 }
 
 /** La sortie d'un bien : ce qu'elle amortit encore, sa valeur nette, sa plus ou moins-value et son partage — ou pourquoi elle ne se juge pas. */
 export function sortieDUnBien(s: SortieAJuger): JugementDeLaSortie {
+  return jugerLaSortie(s, AUCUNE_PART)
+}
+
+const AUCUNE_PART: ReadonlyMap<number, Fraction> = new Map()
+
+/** Le refus d'une part d'année mal dite (la contrainte de la préparée 65 la tient en base : défensif). */
+export const REFUS_D_UNE_PART_DE_L_ANNEE = 'La part professionnelle d’une année du bien n’est pas une fraction de l’usage, plus que rien et au plus le tout.'
+
+/** La sortie d'un bien dont des années portent leur part professionnelle (conception 71, R6) : ses amortissements déduits se
+ *  comptent à la part de chaque année qui en porte une ; le résultat reste à la quote-part de la sortie (MIXTE2-Q3 (A)). Sans
+ *  part, `sortieDUnBien` au centime près. */
+export function sortieDUnBienAvecSesParts(s: SortieAJuger, partsDesAnnees: ReadonlyMap<number, Fraction>): JugementDeLaSortie {
+  for (const f of partsDesAnnees.values()) {
+    if (!Number.isSafeInteger(f.numerateur) || !Number.isSafeInteger(f.denominateur) || f.numerateur <= 0 || f.denominateur <= 0
+      || f.numerateur > f.denominateur) return { sortie: null, refus: REFUS_D_UNE_PART_DE_L_ANNEE }
+  }
+  return jugerLaSortie(s, partsDesAnnees)
+}
+
+/** Les parts d'un bien, par année ; nulle quand une année en porte deux (la contrainte d'unicité la tient en base : défensif). */
+export function partsDesAnneesDuBien(parts: PartsDesAnneesDesBiens, immobilisationId: string): ReadonlyMap<number, Fraction> | null {
+  const m = new Map<number, Fraction>()
+  if (parts.etat === 'absentes') return m
+  for (const p of parts.parts) {
+    if (p.immobilisation_id !== immobilisationId) continue
+    if (m.has(p.annee)) return null
+    m.set(p.annee, { numerateur: p.part_pro_numerateur, denominateur: p.part_pro_denominateur })
+  }
+  return m
+}
+
+/** Le refus d'un bien qui porte deux parts la même année. */
+export const REFUS_DE_DEUX_PARTS_D_UNE_ANNEE = 'Ce bien porte deux parts professionnelles pour la même année : relire le registre avant de déclarer.'
+
+function jugerLaSortie(s: SortieAJuger, partsDesAnnees: ReadonlyMap<number, Fraction>): JugementDeLaSortie {
   const refus = refusDeLaSortie(s)
   if (refus) return { sortie: null, refus }
   const { bien } = s
@@ -212,7 +279,7 @@ export function sortieDUnBien(s: SortieAJuger): JugementDeLaSortie {
   let courtTerme = resultat
   let longTerme = 0n
   if (resultat > 0n && deuxAns) {
-    deduits = amortissementsDeduits(s)
+    deduits = amortissementsDeduits(s, partsDesAnnees)
     if (deduits == null) {
       return {
         sortie: null,
@@ -223,7 +290,7 @@ export function sortieDUnBien(s: SortieAJuger): JugementDeLaSortie {
     courtTerme = resultat < deduits ? resultat : deduits
     longTerme = resultat - courtTerme
   } else {
-    deduits = amortissementsDeduits(s)
+    deduits = amortissementsDeduits(s, partsDesAnnees)
   }
   return {
     refus: null,
@@ -472,11 +539,14 @@ const exonereAuTaux = (pv: number, t: Fraction) =>
 // (B), le 07/12/2026, qui remplace SORTIE-Q8 (B) : la case CQ des saisies, dont l'écran reste fermé).
 const CONDITIONS_TAIRES: ConditionsDe151Septies = { debutActivite: null, recettesDesDeuxAnnees: [null, null] }
 
-/** Les plus et moins-values d'un exercice, depuis les sorties lues et le registre. */
+/** Les plus et moins-values d'un exercice, depuis les sorties lues et le registre. `partsDesBiens` (conception 71) : les parts
+ *  professionnelles des biens, lues en entier, ou leur absence, dite (`PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES`) — la sortie
+ *  d'hier. */
 export function plusEtMoinsValuesPourLa2035(
   annee: number,
   immobilisations: readonly (BienAmortissable & { id: string; libelle: string })[],
   sorties: readonly SortieEnBase[],
+  partsDesBiens: PartsDesAnneesDesBiens,
 ): PlusEtMoinsValuesDeLa2035 {
   const jugees: { libelle: string; dateAcquisition: string; sortie: SortieDUnBien }[] = []
   const refus: PlusEtMoinsValuesDeLa2035['refus'] = []
@@ -487,7 +557,10 @@ export function plusEtMoinsValuesPourLa2035(
       refus.push({ immobilisationId: l.immobilisation_id, libelle: '—', refus: 'Le bien de cette sortie n’est plus au registre.' })
       continue
     }
-    const jugement = sortieDUnBien(sortieAJugerDeLaLigne(bien, l))
+    const partsDuBien = partsDesAnneesDuBien(partsDesBiens, bien.id)
+    const jugement: JugementDeLaSortie = partsDuBien === null ? { sortie: null, refus: REFUS_DE_DEUX_PARTS_D_UNE_ANNEE }
+      : partsDesBiens.etat === 'absentes' ? sortieDUnBien(sortieAJugerDeLaLigne(bien, l))
+        : sortieDUnBienAvecSesParts(sortieAJugerDeLaLigne(bien, l), partsDuBien)
     if (jugement.refus !== null) refus.push({ immobilisationId: bien.id, libelle: bien.libelle, refus: jugement.refus })
     else jugees.push({ libelle: bien.libelle, dateAcquisition: bien.date_acquisition, sortie: jugement.sortie })
   }

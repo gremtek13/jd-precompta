@@ -8,6 +8,7 @@ import {
   type SortieDUnBien,
 } from './sortieDImmobilisation'
 import { REFUS_DE_LA_GARDE_DES_SORTIES, type SortieEnBase } from './sortieDImmobilisationEnBase'
+import { PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES } from './partProfessionnelleDesBiens'
 import type { Immobilisation } from './types'
 import { dateFigee } from './validationExercice'
 
@@ -157,6 +158,9 @@ export function jugerLaSaisie(
     bien, nature: saisie.nature, date: saisie.date, prixCentimes: prix, quotePart, baseDeductibleCentimes: base,
     anneesSousBareme: annees, deduitsDuCumulReprisCentimes: deduits,
   }
+  // Sans les parts professionnelles des biens (conception 71, R6) : le drapeau `PART_PROFESSIONNELLE_DES_BIENS_PREVUE` baissé, aucune
+  // n'est lue, et le jugement est celui d'hier ; une exception comptée par partProfessionnelleDesBiensAppelants.test.ts — le lot qui
+  // lève le drapeau juge ici par `sortieDUnBienAvecSesParts`.
   const jugement = sortieDUnBien(sortie)
   if (jugement.refus !== null) return refuse(jugement.refus)
   const garde = refusDeLaGardeAvantLeClic(sortie, anneesValidees)
@@ -182,7 +186,11 @@ export function exerciceAvecLaSaisie(
   sorties: readonly SortieEnBase[], bienId: string, dossierId: string, s: SortieAJuger, exoneration: Fraction | null,
 ): PlusEtMoinsValuesDeLa2035 {
   const saisie: SortieEnBase = { id: 'saisie', dossier_id: dossierId, immobilisation_id: bienId, ...colonnesDeLaSortie(s, exoneration), modifiee_le: '' }
-  return plusEtMoinsValuesPourLa2035(anneeDe(s.date), immobilisations, [...sorties.filter((l) => l.immobilisation_id !== bienId), saisie])
+  // Les parts professionnelles des biens (conception 71, R6) : leur absence, en dur, le drapeau `PART_PROFESSIONNELLE_DES_BIENS_PREVUE`
+  // baissé (une exception comptée par partProfessionnelleDesBiensAppelants.test.ts, comme `sortieDUnBien` plus haut) ; le lot qui le
+  // lève les reçoit de l'onglet Immobilisations.
+  return plusEtMoinsValuesPourLa2035(anneeDe(s.date), immobilisations, [...sorties.filter((l) => l.immobilisation_id !== bienId), saisie],
+    PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)
 }
 
 /** SORTIE-Q6 (A), SORTIE-Q7 (A) : le début d'activité de Cotisations, la case AD des deux 2035 validées qui précèdent. */
