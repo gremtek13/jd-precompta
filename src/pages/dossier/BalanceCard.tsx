@@ -34,6 +34,7 @@ import type { ANouveau } from '../../lib/types'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { useExercicesValides } from '../../context/ExercicesValidesContext'
 import { useRelectureDesAnnees } from '../../context/AnneeContext'
+import { exerciceProposeALaReprise, exercicesProposesALaReprise } from '../../lib/premiereAnneeTenue'
 
 // La reprise d'un dossier venu d'un autre logiciel. Deux temps, et c'est ce qui la rend sûre :
 //
@@ -95,10 +96,13 @@ const OUVERTURE_A_RELIRE = 'l’ouverture enregistrée'
 // `planLu` : le plan comptable du dossier (lib/planComptable.ts), ses libellés et ses préfixes — la reprise y range la
 // banque et la TVA (PC6 levé : tout compte de rôle), et y ouvre le résultat d'avant. `onPlanRelu` : le plan relu après
 // « Régler le plan », pour la page, qui le donne à tous les onglets.
-export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
+// `premiereAnneeTenue` : la première année tenue du dossier telle que la page l'a lue (nulle : non dite ; `undefined` : pas lue),
+// l'exercice que la carte propose d'emblée (BAL-EXERCICE-Q1 (A)). Sans valeur par défaut.
+export default function BalanceCard({ dossierId, planLu, onPlanRelu, premiereAnneeTenue }: {
   dossierId: string
   planLu: PlanLu
   onPlanRelu: (dossierId: string, lecture: LectureDuPlan) => void
+  premiereAnneeTenue: number | null | undefined
 }) {
   const [nomFichier, setNomFichier] = useState<string | null>(null)
   const [empreinte, setEmpreinte] = useState<string | null>(null)
@@ -123,7 +127,8 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
   // adverse du 19/12/2026) : un aperçu préparé le 31 décembre ne passe pas seul à l'autre exercice au retour en janvier.
   const jourDeParis = useJourDeParis()
   const [exerciceChoisi, setExercice] = useState<number | null>(null)
-  const exercice = exerciceChoisi ?? anneeDe(jourDeParis)
+  // La première année tenue, quand elle est dite, plutôt que l'année en cours (BAL-EXERCICE-Q1 (A), lib/premiereAnneeTenue.ts).
+  const exercice = exerciceChoisi ?? exerciceProposeALaReprise(anneeDe(jourDeParis), premiereAnneeTenue)
   const [enregistrement, setEnregistrement] = useState(false)
   // Verrou d'exécution : `enregistrement` est un état React, qui ne prend effet qu'au rendu suivant —
   // deux clics du même rendu passeraient tous deux.
@@ -214,7 +219,7 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
     e.target.value = ''
     if (!fichier) return
     // L'exercice ne suit plus le jour : celui que montre l'aperçu est celui qui part au clic, quel que soit le jour du clic.
-    setExercice((avant) => avant ?? anneeDe(aujourdHuiAParis()))
+    setExercice((avant) => avant ?? exerciceProposeALaReprise(anneeDe(aujourdHuiAParis()), premiereAnneeTenue))
 
     setEnCours(true)
     try {
@@ -242,7 +247,7 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
   const planPret = !PLAN_DEPUIS_LA_BALANCE_PREVU || etatDuPlan?.etat === 'a_jour'
   const preparation = balanceEquilibree && planPret ? preparerANouveaux(balanceEquilibree, exercice, plan, horsDuDossier) : null
   const anneeCourante = anneeDe(jourDeParis)
-  const exercicesProposes = [anneeCourante - 3, anneeCourante - 2, anneeCourante - 1, anneeCourante, anneeCourante + 1]
+  const exercicesProposes = exercicesProposesALaReprise(anneeCourante, premiereAnneeTenue)
 
   async function reglerLePlan() {
     if (etatDuPlan?.etat !== 'a_regler') return
