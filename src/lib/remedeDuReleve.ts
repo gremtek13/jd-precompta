@@ -62,10 +62,17 @@ import type { ControleReleveBancaire, LigneBancaire } from './types'
 // LES REFUS, DITS AVANT LE CLIC (vérifiés sur une réplique le 18/12/2026, la n° 55 appliquée) : la base refuse elle-même la
 // suppression d'un mouvement d'un exercice validé (`garder_mouvement_valide`, 23514), d'un mouvement qu'un encaissement de
 // facture cite (clé étrangère sans action) et toute suppression par un accès client (la RLS n'ouvre au client « Banque » que la
-// lecture : zéro ligne, sans erreur). Elle ACCEPTE de supprimer un mouvement rapproché (ses écritures du brouillon perdraient leur
-// lien, `ON DELETE SET NULL`), et emporte en cascade le fil des précisions, la pièce que le client a proposée et l'association à un
-// paiement de l'assurance maladie : l'écran refuse tout cela avant la base. Un mouvement de la connexion bancaire
-// (`id_externe`) reviendrait à la prochaine récupération : refusé aussi.
+// lecture : zéro ligne, sans erreur). Le reste dépend de la préparée n° 62 (`mouvement_lie_ne_se_supprime_pas`, MOUV-SUPPR-Q1,
+// préparée, pas appliquée) :
+//   - sans elle, la base ACCEPTE de supprimer un mouvement rapproché ou classé (ses écritures du brouillon perdraient leur lien,
+//     `ON DELETE SET NULL` ; ses parts de ventilation et de règlement groupé et son association à un paiement de l'assurance
+//     maladie partiraient en cascade) ;
+//   - avec elle, la base refuse (23514) la suppression d'un mouvement que quelque chose écrit ou classe (le statut « rapprochee »,
+//     un virement personnel, une ligne du brouillon, une ventilation, un règlement groupé, une association à un paiement de
+//     l'assurance maladie), sauf avec son dossier.
+// Dans les deux états, elle emporte en cascade le fil des précisions et la pièce que le client a proposée, qui ne classent rien :
+// l'écran refuse tout cela avant la base, et ne dépend donc pas de la 62. Un mouvement de la connexion bancaire (`id_externe`)
+// reviendrait à la prochaine récupération : refusé aussi.
 
 /** REL-BQ1-Q10 (A), pas encore tranchée : baissé, aucun geste dans la carte. */
 export const REMEDE_DU_RELEVE_PREVU = false
