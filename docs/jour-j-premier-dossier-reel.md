@@ -9,14 +9,15 @@ chiffre ci-dessous se reprend par son bloc. « À vérifier » marque ce qui n'a
 
 ## 0. L'état de la production au 19/12/2026
 
-- **Migrations : 329**, la dernière `20261219160713` (la n° 59 `cotisations_a_la_validation`). Dans le dépôt (20/12/2026) : son
-  fichier est rangé dans `supabase/schema/`, les trois contrôles de l'export sont rendus, `COTISATIONS_A_LA_VALIDATION_PREVUES` est levé.
-- **Edge Functions** (versions lues par `list_edge_functions`) : `agent-comptable` v78, `extract-piece` v60, `receive-email` v37,
+- **Migrations : 332** (20/12/2026), la dernière `20261220133000` : la n° 61 `mouvement_ecrit_garde_sa_date` (330), la n° 60
+  `bareme_du_dernier_millesime_publie` (331) et la n° 62 `mouvement_lie_ne_se_supprime_pas` (332), collées par le cabinet le
+  20/12/2026, rangées dans `supabase/schema/`, les trois contrôles de l'export rendus ; la n° 59 avant elles (329).
+- **Edge Functions** (versions lues par `list_edge_functions`) : `agent-comptable` v79, `extract-piece` v60, `receive-email` v38,
   `send-email` v24, `create-client-access` v25, `create-team-member` v17, `plateforme-agreee` v23, `superpdp-emit` v25,
   `superpdp-sync` v17, `superpdp-credentials` v9, `delete-cabinet` v9, `create-cabinet` v11, `proposer-categorie` v7,
   `banque-connexion` v7, `taux-change-bce` v7, `evaluer-extraction` v12 ; `bright-task` (hors du dépôt, à supprimer quand un outil le
-  permettra). Dans le dépôt, `receive-email` (étape 1.2) et `agent-comptable` (sa copie de `cotisationsAEcrire`, alignée sur la n° 59) ont changé
-  depuis leur déploiement ; les autres, rien relevé — à confirmer par `allerretour.py` avant d'y toucher.
+  permettra). `receive-email` (v38) et `agent-comptable` (v79) redéployées le 20/12/2026 au commit `3bb83223` (étape 1.2) ; les autres,
+  rien relevé — à confirmer par `allerretour.py` avant d'y toucher.
 - **Six dossiers, tous fictifs** : `test` (`001c7ed7`) ; « DARNIS » (`ac538d93`), que vingt-trois essais citent ; « 2023 »
   (`6f4f7ac3`) ; « deltasoins 10 » (`fa9d4123`), sans accès ni citation ; « Dossier fictif de démonstration » (`de305000…0001`, le
   fichier de sauvegarde de `src/test/dossierDeDemonstration.ts` restauré le 16/11/2026) ; « Démonstration » (`de300000…3025`, collé
@@ -29,24 +30,19 @@ chiffre ci-dessous se reprend par son bloc. « À vérifier » marque ce qui n'a
 
 ## 1. La veille : ce qui doit être fermé avant que les données arrivent
 
-- **1.1 Six migrations préparées, relues et prêtes, PAS appliquées** (`outils/preparees/tableau.json`, chaîne `12` à `18`, `29`, `57`,
-  `60` à `64`, `20`). Réponses du cabinet des 19 et 20/12/2026 :
+- **1.1 Les migrations préparées** (`outils/preparees/tableau.json`, chaîne `12` à `18`, `29`, `57`, `63` à `65`, `20`). Réponses du
+  cabinet des 19 et 20/12/2026 :
   - **n° 57** `verrou_de_la_piece_reglee` (VERROU57-migration (A)) : **à coller par le cabinet** (le bloc est donné dans la
     conversation, avec sa ligne d'historique) ; ferme la course rare entre un règlement par le relevé et le changement du type de la pièce ;
-  - **n° 60** `bareme_du_dernier_millesime_publie` (KM2027-migration (A)) : la session l'applique par l'outil, **avant le 01/01/2027**,
-    puis lève `BAREME_DU_DERNIER_MILLESIME_PREVU` (`src/lib/notesDeFrais.ts`, baissé) dans le même commit, ce qui active l'affichage ;
-    sans elle, aucune note de kilomètres de 2027 ne s'enregistre avant l'entrée du barème de 2027 ;
-  - **n° 61** `mouvement_ecrit_garde_sa_date` (MOUV-DATE-Q1 (A)) : par l'outil, après les essais restants ; un mouvement déjà classé ou
-    écrit ne change plus de date ni de montant ;
-  - **n° 62** `mouvement_lie_ne_se_supprime_pas` (MOUVSUPPR-migration (A)) : par l'outil, après la 61 ;
+  - **n° 61, 60 et 62** : **en production depuis le 20/12/2026** (330, 331, 332, collées par le cabinet) ;
+    `BAREME_DU_DERNIER_MILLESIME_PREVU` reste à lever (`src/lib/notesDeFrais.ts`), ce qui active l'affichage ;
   - **n° 63** `piece_citee_par_une_ecriture_libre_figee` (P3-INTEG (A), fiche PIECECITEE-migration) et **n° 64**
     `date_de_depot_tenue_par_la_base` (P4-DATE (A), fiche DATEDEPOT-migration) : **fiches en attente** du cabinet.
-  Preuve : le bloc A rend 329 plus le nombre de migrations appliquées, puis les trois contrôles de l'export. Si on l'oublie : rien
-  ne casse pour la 57, la 61 et la 62 (un défaut rare reste ouvert) ; pour la 60, le praticien ne saisit pas ses kilomètres de 2027 ;
-  les 63 et 64 gardent ouvertes deux fenêtres dites à la rencontre de janvier. Toute migration posée après l'étape 3 coûte un bouton
+  Preuve : le bloc A rend 332 plus le nombre de migrations appliquées, puis les trois contrôles de l'export. Si on l'oublie : rien
+  ne casse pour la 57 (un défaut rare reste ouvert) ; les 63 et 64 gardent ouvertes deux fenêtres dites à la rencontre de janvier. Toute migration posée après l'étape 3 coûte un bouton
   par essai rejoué : tout se pose avant. Ne concernent pas ce dossier : la n° 29 (étape 4.6 seulement), la n° 20 (double
   authentification exigée en base, après le MVP, SEC2-Q1), les préparées des sociétés (12 à 18) et e7a.
-- **1.2 `receive-email` à redéployer** (la session, sur l'accord du cabinet). Des commits des 19 et 20/12/2026 que la v37 n'a pas : une
+- **1.2 `receive-email` redéployée** (v38, avec `agent-comptable` v79, le 20/12/2026, au commit `3bb83223` : FAIT). Ce que la v37 n'avait pas : une
   photo HEIC sous un nom d'image s'écarte sous la raison « format » ; la pièce jointe lue sous la borne d'une pièce, chaque appel
   sous un délai et une borne ; un échec passager de Resend, du stockage ou de la base rend 503 pour que Resend rejoue, la dernière
   tentative (au-delà de 22 h) consignée en dépôt échoué ; le SDK de Resend épinglé ; une seconde relecture (401 et 403 passagers de Resend, un `created_at` à plus d'une heure dans le
@@ -64,7 +60,7 @@ chiffre ci-dessous se reprend par son bloc. « À vérifier » marque ce qui n'a
   19/12). Si on l'oublie : un mot de passe volé suffit à lire un dossier réel.
 
 ```sql
--- A. Les migrations en production (329 le 19/12/2026, la dernière 20261219160713).
+-- A. Les migrations en production (332 le 20/12/2026, la dernière 20261220133000).
 select count(*) as migrations, max(version) as derniere from supabase_migrations.schema_migrations;
 -- B. L'accès du compte client d'essai au dossier test (attendu : 0).
 select count(*) as acces_d_essai_a_test from memberships
@@ -89,7 +85,7 @@ from cabinet_admins c where c.user_id <> '3e3b0000-0000-4000-8000-000000000001';
     d'emblée se rend) et SORTIE151-Q1 (A) (les recettes d'avant la reprise saisies, pour l'art. 151 septies) : décidés, **en cours de
     préparation** ;
   - `DU_CONTRE_PAYE_PREVU` (ce que l'assurance maladie doit) : DU-Q1, après un premier import réel des deux côtés ;
-  - `BAREME_DU_DERNIER_MILLESIME_PREVU` : la n° 60 (1.1) ; `COTISATIONS_A_LA_VALIDATION_PREVUES` est levé.
+  - `BAREME_DU_DERNIER_MILLESIME_PREVU` : la n° 60 en production (331), le drapeau à lever ; `COTISATIONS_A_LA_VALIDATION_PREVUES` est levé.
 
 ## 2. MVP-D8 : le dossier fictif en trop se supprime, les autres restent
 
@@ -181,10 +177,9 @@ Aucun n'a encore eu lieu en production :
 ## 6. Les gestes que seul le cabinet fait, dans l'ordre
 
 1. Trancher les fiches de migration en attente : PIECECITEE-migration (n° 63) et DATEDEPOT-migration (n° 64), puis celles des migrations
-   en préparation (PRAT-OFX-Q1, SORTIE151-Q1…). La session applique par l'outil les n° 60, 61 et 62 (réponses données) ; la 60 avant le
-   01/01/2027.
+   en préparation (PRAT-OFX-Q1, SORTIE151-Q1…). Les n° 60, 61 et 62 sont en production (20/12/2026).
 2. Coller la n° 57 dans l'éditeur SQL, avec sa ligne d'historique (bloc donné dans la conversation).
-3. Accorder le redéploiement de `receive-email` et d'`agent-comptable` (1.2).
+3. ~~Accorder le redéploiement de `receive-email` et d'`agent-comptable` (1.2)~~ : fait le 20/12/2026.
 4. Onglet Accès de `test` : retirer l'accès du compte client d'essai (1.3).
 5. Menu du compte, « Sécurité du compte » : inscrire son application d'authentification (1.4).
 6. Le sort des dossiers d'essai : sauvegarde, copie des fichiers attestée, « Zone dangereuse » pour `fa9d4123` et `de305000` (§ 2).

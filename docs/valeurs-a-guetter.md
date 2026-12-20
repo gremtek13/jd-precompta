@@ -67,8 +67,8 @@ Lecture d'une entrée : **Quoi** ; **Où** (le fichier et la constante ; une lig
 - **Où :** `supabase/functions/agent-comptable/index.ts` — `BAREMES_KM`
 - **Où :** `supabase/schema/20261003212500_bareme_kilometrique.sql` — `bareme_kilometrique` (la fonction de la base ; une nouvelle année
   y entre par une migration)
-- **Où :** `src/lib/notesDeFrais.ts` — `BAREME_DU_DERNIER_MILLESIME_PREVU` (KM2027-Q1 ; la préparée
-  `supabase/preparees/20261219160000_bareme_du_dernier_millesime_publie.sql`, pas appliquée)
+- **Où :** `src/lib/notesDeFrais.ts` — `BAREME_DU_DERNIER_MILLESIME_PREVU` (KM2027-Q1 ; la n° 60, en production depuis le 20/12/2026 :
+  `supabase/schema/20261220130000_bareme_du_dernier_millesime_publie.sql`)
 - **Sans elle :** le forfait du cadre 7 ne se calcule pas (aucun emprunt). Pour une note de frais, aujourd'hui (drapeau baissé), la
   saisie d'une année sans barème se refuse avant le clic ; le drapeau levé avec sa migration, la note datée après le dernier millésime
   prendra ce dernier, en le disant (KM2027-Q1). Le barème des revenus 2026 est celui de 2025, non revalorisé, sur la confirmation du

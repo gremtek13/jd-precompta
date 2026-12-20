@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 // LA GARDE DE LA SUPPRESSION D'UN MOUVEMENT LIÉ (MOUV-SUPPR-Q1, la n° 62 `mouvement_lie_ne_se_supprime_pas`, préparée le
-// 19/12/2026, pas appliquée). Ce que la base fait, l'essai le joue sur une réplique (supabase/essais/mouvementLieNeSeSupprimePas.sql) ;
+// 19/12/2026, collée le 20/12/2026, 332). Ce que la base fait, l'essai le joue sur une réplique (supabase/essais/mouvementLieNeSeSupprimePas.sql) ;
 // ici, le texte : son jugement est celui de la préparée 61 (MOUV-DATE-Q1) à la lettre — deux fonctions à part, que le cabinet peut
 // accepter l'une sans l'autre, et qui disent la même chose d'un mouvement —, la cascade du dossier passe sous la forme que le
 // contrôle 141 de validationExercice.sql reconnaît, le refus de la base est celui que l'essai attend, son rang tient par son nom,

@@ -61202,3 +61202,19 @@ dates tenus par la base, la restauration au super-administrateur ; écran, lectu
 Éprouvées sur une copie de la réplique mère : chacune appliquée, son essai juste, ses mutations qui mordent (9, 9, 18), son retour rendant la signature
 d'avant ; pour la 68, rls.sql, accesAvantLesGardes.sql, validationExercice.sql (le contrôle 141 connaît sa garde) et restauration.sql (129 tables
 IDENTIQUES) sans faute. Le banc des préparées en chaîne n'est pas rejoué (`a_repeter`).
+
+### 20/12/2026 — TROIS MIGRATIONS EN PRODUCTION (330 À 332) ET DEUX FONCTIONS REDÉPLOYÉES
+Le cabinet a collé dans l'éditeur SQL, sur ses réponses (MOUV-DATE-Q1 (A), KM2027-migration (A), MOUVSUPPR-migration (A)), la
+préparée 61 `mouvement_ecrit_garde_sa_date` (330, `20261220123000`), la 60 `bareme_du_dernier_millesime_publie` (331, `20261220130000`)
+et la 62 `mouvement_lie_ne_se_supprime_pas` (332, `20261220133000`). Le texte collé est chaque fichier sans son dernier saut de ligne,
+arrivé en `\r\n` : ramené à `\n`, ses empreintes sont celles attendues (`8ae552bf…`, `2ea9f5fe…`, `1ff1f2e9…`), et les fichiers se
+rangent dans `supabase/schema/` à l'octet. Contrôles en production, en lecture seule, égaux au dépôt : dérive 332 `726ada64…`, socle 87
+`df62e2e9…` (inchangé), inventaire 4 296 `9cbebfb0…` (+7 : trois fonctions, deux déclencheurs de `lignes_bancaires`, une colonne et
+sa contrainte). Les trois sortent du tableau du banc et de la chaîne ; avec la 61, le semis des sept essais qui modifient un mouvement
+de `test` quitte le tableau (le jeu de départ reste). La 57 `verrou_de_la_piece_reglee` reste préparée, à coller. Rangées, les deux gardes entrent sous
+`lignesPropresAuMouvement.test.ts`, qui ne lit que l'export : elles jugent toute ligne qui cite le mouvement, vente facturée
+comprise, sans rien toucher — deux exceptions nommées et comptées. Les essais des
+trois jeux ne sont pas rejoués à ce rangement (aucune écriture en production depuis la session de rangement). Le même jour,
+`receive-email` v38 (la photo HEIC, les lectures sous délai et borne, l'échec passager rendu 503) et `agent-comptable` v79 (la
+copie de `cotisationsAEcrire`, alignée sur la 59) redéployées au commit `3bb83223`. Les règles de fusion de CLAUDE.md reçoivent une ligne : GitHub refuse
+un « Rebase and merge » de plus de cent commits, la demande de fusion s'ouvre avant quatre-vingt-dix.

@@ -1,5 +1,5 @@
--- ESSAI DE LA GARDE DE LA SUPPRESSION D'UN MOUVEMENT LIÉ (MOUV-SUPPR-Q1 ; la migration préparée n° 62
--- `mouvement_lie_ne_se_supprime_pas`, supabase/preparees/20261219180000_mouvement_lie_ne_se_supprime_pas.sql). Le défaut, montré sur
+-- ESSAI DE LA GARDE DE LA SUPPRESSION D'UN MOUVEMENT LIÉ (MOUV-SUPPR-Q1 ; la n° 62 `mouvement_lie_ne_se_supprime_pas`,
+-- collée par le cabinet le 20/12/2026, en production depuis (332) : supabase/schema/20261220133000_mouvement_lie_ne_se_supprime_pas.sql). Le défaut, montré sur
 -- une réplique le 19/12/2026 : sur un exercice ouvert, un mouvement affecté à une catégorie se supprimait par l'API, et ses
 -- écritures du brouillon restaient sans source (la validation les refusait ensuite, sans plus dire d'où elles venaient).
 -- SUR UNE RÉPLIQUE SEULEMENT : il crée un dossier, des mouvements, des écritures et un exercice validé fictifs, en supprime, et

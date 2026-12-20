@@ -1,4 +1,6 @@
--- RETOUR DE LA PRÉPARÉE N° 60 (bareme_du_dernier_millesime_publie, KM2027-Q1) : il rend les deux formes
+-- RETOUR DE LA N° 60 (bareme_du_dernier_millesime_publie, KM2027-Q1 ; en production depuis le 20/12/2026, collée par le cabinet,
+-- 331 : supabase/schema/20261220130000_bareme_du_dernier_millesime_publie.sql ; le drapeau se rebaisse d'abord, l'application en
+-- ligne) : il rend les deux formes
 -- d'`enregistrer_note_de_frais` et `soumettre_note_de_frais` à leurs corps de production (d4cbde01…, 84428a94…, 6c9be621…) et à
 -- leurs commentaires, puis retire la fonction `millesime_du_bareme_des_notes` et la colonne `notes_de_frais.millesime_du_bareme`
 -- avec sa contrainte.

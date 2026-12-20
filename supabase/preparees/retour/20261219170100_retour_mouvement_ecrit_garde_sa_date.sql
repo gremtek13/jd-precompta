@@ -1,4 +1,5 @@
--- LE RETOUR DE LA MIGRATION n° 61, `mouvement_ecrit_garde_sa_date` (supabase/preparees/20261219170000_mouvement_ecrit_garde_sa_date.sql).
+-- LE RETOUR DE LA MIGRATION n° 61, `mouvement_ecrit_garde_sa_date` (en production depuis le 20/12/2026, collée par le
+-- cabinet, 330 : supabase/schema/20261220123000_mouvement_ecrit_garde_sa_date.sql).
 -- À COLLER, sur l'accord du cabinet (le mot qui retire retient l'outil) : il retire la garde de la date et du montant d'un
 -- mouvement écrit et sa fonction, rien d'autre — ni table, ni colonne, ni donnée. Ce qu'il rend : la base d'avant, où la date et
 -- le montant d'un mouvement classé d'un exercice ouvert se changent par l'API (aucun écran ne le fait). Aucun mouvement ne change :
