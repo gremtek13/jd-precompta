@@ -1542,6 +1542,8 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   `lib/checklistLecture.ts`, un point écrit `{ id: '…', …, severite: '…' }` (lu comme texte par deux tests) → « L'ÉCRAN
   DE LA RÉVISION ».
 
+- **Sept réponses du cabinet du 20/12/2026, écrites** : la bulle de l'assistant s'efface pendant le défilement (`lib/bulleAuDefilement.ts`, ASSIST-BULLE-Q1 (B)) ; la balance reprise propose la première année tenue (`exerciceProposeALaReprise`, BAL-EXERCICE-Q1 (A)) ; « Mes derniers envois » d'un accès « Dossier » dit « les dernières pièces de ton dossier » (DEMO-ENVOIS-Q1 (B)) ; « Régler par la caisse » ne s'offre plus sur une pièce que le relevé règle (`regleeParLeReleve`, FICHE-CAISSE-Q1 (A)) ; la part non déductible s'ouvre sur « — choisir — » (`jugerLaPart`, PND-RAISON-Q1 (A)) ; le crédit reporté et le remboursement de la CA3 positifs (TVA-SIGNE-Q1 (A)) ; les amortissements à réintégrer d'un véhicule sous `ChampNombre` (VEH-AMORT-Q1 (A), plus aucun analyseur de module) ; VUE-SEV-Q1, REV-CAISSE-Q1 et VERROU57-Q2 restent → « 20/12/2026 — SEPT RÉPONSES DU CABINET ÉCRITES ».
+
 ### Comptabilité
 
 - **Trois portes vers l'écriture** : `categorie_id`, `compte_comptable`, `poste_2035`, à diagnostiquer ensemble ; une

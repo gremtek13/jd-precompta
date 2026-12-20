@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import ChampNombre from '../../components/ChampNombre'
-import { ENTIER_POSITIF, lireLaSaisie } from '../../lib/saisieDecimale'
+import { ENTIER_POSITIF, lireLaSaisie, MONTANT_POSITIF, nombreEnSaisie } from '../../lib/saisieDecimale'
 import { supabase } from '../../lib/supabase'
 import { lireTout } from '../../lib/lectureComplete'
 import { anneeDe, aujourdHuiAParis, formatMoney } from '../../lib/format'
@@ -622,19 +622,23 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
                     </td>
                     <td data-libelle="Amort. à réintégrer">
                       {/* Écrit à la sortie du champ, pas à chaque touche : « 12, » se lirait 12 et la virgule se perdrait. La clé
-                          suit la valeur en base : relu après l'écriture, le champ montre ce que la base garde. */}
-                      <input
+                          suit la valeur en base : relu après l'écriture, le champ montre ce que la base garde. Lu par la règle
+                          commune (VEH-AMORT-Q1 (A)) : une saisie refusée (une troisième décimale, un signe) se dit sous le champ
+                          et rien ne s'écrit. */}
+                      <ChampNombre
                         key={`${v.id}-${v.amortissements_a_reintegrer ?? ''}`}
-                        inputMode="decimal"
+                        regles={MONTANT_POSITIF}
                         aria-label={`Amortissements à réintégrer de ${nomDuVehicule(v)}`}
-                        defaultValue={v.amortissements_a_reintegrer === null ? '' : String(v.amortissements_a_reintegrer).replace('.', ',')}
+                        defaultValue={v.amortissements_a_reintegrer === null ? '' : nombreEnSaisie(v.amortissements_a_reintegrer)}
                         placeholder={v.inscrit_immobilisations ? 'à saisir' : ''}
                         disabled={enCours || !!exerciceFige || !v.inscrit_immobilisations}
                         title={v.inscrit_immobilisations ? undefined : 'Sans objet : le véhicule n’est pas inscrit au registre'}
                         onBlur={(e) => {
+                          // Refusée par la règle commune : le champ le dit sous lui, rien ne s'écrit.
+                          if (lireLaSaisie(e.target.value, MONTANT_POSITIF).etat === 'refusee') return
                           const montant = amortissementsSaisis(e.target.value)
                           if (montant === undefined) {
-                            setErreur(`Montant à réintégrer illisible pour « ${nomDuVehicule(v)} » : des euros, positifs (par exemple 1 200,50).`)
+                            setErreur(`Montant à réintégrer trop grand pour « ${nomDuVehicule(v)} ».`)
                             return
                           }
                           if (montant !== v.amortissements_a_reintegrer) modifier(v.id, { amortissements_a_reintegrer: montant })
