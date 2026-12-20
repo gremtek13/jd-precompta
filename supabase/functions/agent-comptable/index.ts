@@ -143,6 +143,11 @@ interface EcritureRow {
   // caisse (`estContrepartieCaisse`). Facultative : une lecture qui ne la demande pas — un bloc qui ne juge pas les pièces —
   // ne voit aucune contrepartie de caisse.
   operation_caisse_id?: string | null
+  // La facture ou l'encaissement qu'une ligne d'une vente facturée cite (VF4b) : elle n'est pas PROPRE à son mouvement (bloc
+  // COTISATION, `lignesPropresParMouvement`). Facultatifs : `points_a_traiter` les lit ; une lecture qui ne les demande pas ne voit
+  // aucune ligne d'une vente facturée.
+  facture_id?: string | null
+  encaissement_id?: string | null
 }
 interface PieceRow {
   id: string; date_piece: string | null; tiers: string | null; nom_fichier: string
@@ -2836,6 +2841,16 @@ function mouvementsVentilesDesynchronises(
 // rôle ne s'exige pas du plan (bloc PLAN DU DOSSIER, qui la lit aussi) — l'écriture d'hier. Déclarée ici, en tête du bloc que
 // les gardes extraient.
 const AUTRES_IMPOTS_DES_COTISATIONS_PREVUS = true
+//
+// LE JUGEMENT DE LA BASE À LA VALIDATION (VALID-COTIS-Q1, la migration n° 59 `cotisations_a_la_validation`, en production depuis le
+// 19/12/2026, 329). `garder_cotisations_a_la_validation` refuse de valider un exercice dont une échéance rapprochée n'a pas son
+// écriture, jugée sur les seules lignes PROPRES au mouvement (ni pièce, ni facture, ni encaissement : celles que
+// `rapprocher_cotisation` remplace), chaque montant au centime EXACT. Levée, l'assistant juge comme elle (`cotisationsAEcrire`,
+// copiée de `cotisationsAEcrireSelon`) : il ne dit plus « à jour » une échéance que la base refuse à un centime près, ni « à
+// écrire » celle dont le mouvement porte aussi les lignes d'un encaissement. Baissée, le jugement d'hier, à deux centimes près,
+// toute ligne sans pièce comptée, et la lecture des écritures d'hier. La jumelle de `COTISATIONS_A_LA_VALIDATION_PREVUES`
+// (src/lib/cotisationRapprochee.ts), levée la migration en production ; ses deux états joués par agentComptableCotisation.test.ts.
+const COTISATIONS_A_LA_VALIDATION_PREVUES = true
 interface CotisationRow {
   id: string; echeance: string; montant_appele: number; montant_verse: number | null; montant_csg_crds: number | null
   montant_autres_impots?: number | null
@@ -2924,22 +2939,53 @@ function rapprochementsDeCotisation(
   return rapprochements
 }
 
+// Les lignes PROPRES à chaque mouvement (`ligne_bancaire_id` posé, ni `piece_id`, ni `facture_id`, ni `encaissement_id`) : celles
+// que `rapprocher_cotisation` retire et réécrit, et les seules que le filet de la base juge.
+function lignesPropresParMouvement(ecritures: readonly EcritureRow[]): Map<string, EcritureRow[]> {
+  const parLigne = new Map<string, EcritureRow[]>()
+  for (const e of ecritures) {
+    if (!e.ligne_bancaire_id || e.piece_id || e.facture_id || e.encaissement_id) continue
+    const groupe = parLigne.get(e.ligne_bancaire_id)
+    if (groupe) groupe.push(e)
+    else parLigne.set(e.ligne_bancaire_id, [e])
+  }
+  return parLigne
+}
+
+// L'écriture présente est-elle EXACTEMENT celle attendue — les mêmes lignes en multiensemble (compte, sens, montant au centime),
+// toutes à la date du mouvement ? Le jugement du filet de la base, en centimes entiers : un centime d'écart suffit.
+function ecritureExacte(
+  presentes: readonly EcritureRow[], attendues: readonly { compte: string; sens: string; montant: number }[], date: string,
+): boolean {
+  if (presentes.length !== attendues.length) return false
+  const restantes = [...presentes]
+  for (const a of attendues) {
+    const i = restantes.findIndex((e) => e.compte === a.compte && e.sens === a.sens && e.date === date
+      && auCentimeCotisation(e.montant) && centimesCotisation(e.montant) === centimesCotisation(a.montant))
+    if (i < 0) return false
+    restantes.splice(i, 1)
+  }
+  return true
+}
+
 // Les échéances payées dont l'écriture n'est pas celle que le rapprochement produirait aujourd'hui —
 // absente, le cas réel, ou périmée par une CSG-CRDS saisie depuis. Un rapprochement qui ne peut pas
 // s'écrire n'y est pas : il est compté à part. Ni un paiement d'un exercice validé : la base n'y écrit plus — une
 // échéance compte à la date du mouvement qui la paie, et c'est elle qui dit l'exercice.
 // `banques` (MCB5, bloc BANQUES DU DOSSIER) : l'écriture attendue d'un mouvement se recompose au 512 de SON compte bancaire ;
-// drapeau baissé, le plan lui-même. Un mouvement dont la banque ne se sait pas n'est pas jugé.
+// drapeau baissé, le plan lui-même. Un mouvement dont la banque ne se sait pas n'est pas jugé. Le jugement, celui de la base à
+// la validation, la constante `COTISATIONS_A_LA_VALIDATION_PREVUES` levée ; baissée, celui d'hier.
 function cotisationsAEcrire(
   ecritures: readonly EcritureRow[], lignes: readonly MouvementCotisationRow[], cotisations: readonly CotisationRow[], mode: ModeComptable,
   frontiere: string | null, plan: PlanComptable,
   banques: BanquesDuDossier,
 ): { ligne: MouvementCotisationRow; cotisation: CotisationRow }[] {
-  const parLigne = ecrituresSansPieceParMouvement(ecritures)
+  const parLigne = COTISATIONS_A_LA_VALIDATION_PREVUES ? lignesPropresParMouvement(ecritures) : ecrituresSansPieceParMouvement(ecritures)
+  const conforme = COTISATIONS_A_LA_VALIDATION_PREVUES ? ecritureExacte : ecritureConforme
   // L'écriture sous le plan DU mouvement ; une banque qui ne se sait pas : le mouvement n'est pas jugé.
   const nonConforme = (ligne: MouvementCotisationRow, cotisation: CotisationRow): boolean => {
     const duMouvement = planPourJuger(plan, ligne, banques)
-    return !!duMouvement && !ecritureConforme(parLigne.get(ligne.id) ?? [], ecritureDeLaCotisation(ligne, cotisation, mode, duMouvement), ligne.date)
+    return !!duMouvement && !conforme(parLigne.get(ligne.id) ?? [], ecritureDeLaCotisation(ligne, cotisation, mode, duMouvement), ligne.date)
   }
   return rapprochementsDeCotisation(lignes, cotisations).filter(({ ligne, cotisation }) =>
     !estFigee(ligne.date, frontiere)
@@ -5987,9 +6033,11 @@ async function executerOutil(ctx: OutilContexte, nom: string, input: Record<stri
       // cadre 7. Et `declaration_tva_id` : la LIQUIDATION d'une déclaration de TVA (bloc LIQUIDATION TVA) est une
       // écriture sans pièce ni mouvement qui désigne sa déclaration.
       // Et `operation_caisse_id` (étape C13) : avec sa pièce, la ligne est la contrepartie d'un paiement de cette pièce par la
-      // caisse — une contrepartie, comme la banque, que ses paiements par la caisse doivent suivre.
+      // caisse — une contrepartie, comme la banque, que ses paiements par la caisse doivent suivre. Et `facture_id` et `encaissement_id`
+      // (bloc COTISATION) : la ligne d'une vente facturée n'est pas propre à son mouvement — deux colonnes là depuis VF4b, que seul le
+      // jugement de la base à la validation lit (`COTISATIONS_A_LA_VALIDATION_PREVUES` levée) ; baissée, rien ne les lit.
       lireTout<EcritureRow & EcritureDotationRow & EcritureForfaitRow & EcritureLiquidationRow>((d, f) =>
-        admin.from("ecritures_brouillon").select("date, compte, libelle, sens, montant, piece_id, ligne_bancaire_id, statut, immobilisation_id, vehicule_id, operation_caisse_id, declaration_tva_id", { count: "exact" }).eq("dossier_id", dossierId).order("id").range(d, f)),
+        admin.from("ecritures_brouillon").select("date, compte, libelle, sens, montant, piece_id, ligne_bancaire_id, statut, immobilisation_id, vehicule_id, operation_caisse_id, facture_id, encaissement_id, declaration_tva_id", { count: "exact" }).eq("dossier_id", dossierId).order("id").range(d, f)),
       // Le REGISTRE (bloc AMORTISSEMENT) : chaque bien, de quoi calculer sa dotation de chaque exercice. Et
       // `piece_id` : la facture d'un bien s'écrit sur le compte de sa nature, pas sur sa catégorie. Et, `CUMUL_REPRIS_PREVU`
       // levé (bloc AMORTISSEMENT), le cumul repris d'un bien et son 31 décembre : le plan continue depuis eux ; baissé, les
