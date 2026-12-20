@@ -3028,6 +3028,8 @@ export const VISITES = [
   },
   // « SÉCURITÉ DU COMPTE » (ligne 51.5, étape C7), depuis le menu du compte : les appareils (un confirmé, un inachevé), la
   // confirmation d'un retrait qui nomme l'appareil, puis l'ajout ouvert — le code QR, la clé par groupes, le code refusé.
+  // « LICENCES DES COMPOSANTS » (HEIC-Q4), depuis le menu du compte : le composant lu de COMPOSANTS.txt et les quatre liens.
+  { chemin: '#/licences-des-composants', nom: 'licences/composants', sansAssistant: true, apres: (page) => page.getByRole('link', { name: 'DEPENDANCES.md' }).waitFor() },
   { chemin: '#/securite', nom: 'securite/appareils', sansAssistant: true, apres: (page) => page.getByText('Téléphone de Jérémy').waitFor() },
   {
     chemin: '#/securite', nom: 'securite/retrait', sansAssistant: true,
@@ -3191,6 +3193,11 @@ export const VISITES_CLIENT = [
       await page.locator('section.encart-fe .encart-fe-titre', { hasText: /^E-reporting$/ }).waitFor({ state: 'attached', timeout: 10000 })
       await page.locator('section.encart-fe .encart-fe-titre', { hasText: /^Statuts des factures$/ }).waitFor({ state: 'attached', timeout: 10000 })
     },
+  },
+  // « Licences des composants » (HEIC-Q4) : la même page qu'au cabinet, tutoyée.
+  {
+    chemin: '#/licences-des-composants', nom: 'client/licences-des-composants', nav: true,
+    apres: (page) => page.getByText(/^Tu trouveras ci-dessous/).waitFor(),
   },
   // « Sécurité du compte » (ligne 51.5, étape C7) : la même page qu'au cabinet, tutoyée, l'ajout ouvert.
   {

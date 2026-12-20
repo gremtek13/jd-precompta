@@ -38,6 +38,7 @@ import { CHARGEURS_DES_PAGES, cheminDuFragment, prechargerLaPage } from './pages
 // « Chargement… » de la coque (Layout.tsx) ; l'entrée ne porte plus que les portes (connexion, code, mot de passe) et la coque.
 // Leurs imports vivent dans pages/chargeursDesPages.ts, que le préchargement de la première page appelle aussi (19/12/2026).
 const SecuriteDuCompte = lazy(CHARGEURS_DES_PAGES.SecuriteDuCompte)
+const LicencesDesComposants = lazy(CHARGEURS_DES_PAGES.LicencesDesComposants)
 const DossiersList = lazy(CHARGEURS_DES_PAGES.DossiersList)
 // Son onglet part en même temps qu'elle : `PrechargementDeLOnglet`, autour de ses deux routes (plus bas).
 const DossierDetail = lazy(CHARGEURS_DES_PAGES.DossierDetail)
@@ -218,6 +219,7 @@ function Gate() {
                   y recopie les paramètres que la banque a mis dans l'adresse. */}
               {routeDuCabinetOuverte('/retour-banque', modules.ouverts) && <Route path="/retour-banque" element={<RetourBanque />} />}
               <Route path="/securite" element={<SecuriteDuCompte espace="cabinet" />} />
+              <Route path="/licences-des-composants" element={<LicencesDesComposants espace="cabinet" />} />
               <Route path="*" element={<Navigate to="/dossiers" replace />} />
             </>
           )}
@@ -253,6 +255,7 @@ function Gate() {
               {/* « Ma trésorerie » (ligne 51.5, étape C8) : derrière son drapeau, quand « Ma banque » s'offre sur la société AFFICHÉE. */}
               {ouverte('/ma-tresorerie') && maTresorerieOuverte(TRESORERIE_A_90_JOURS_OFFERTE, maBanqueOuverte(COUVERTURE_EXPORTEE, droits.banque)) && <Route path="/ma-tresorerie" element={<ClientTresorerie />} />}
               <Route path="/securite" element={<SecuriteDuCompte espace="client" />} />
+              <Route path="/licences-des-composants" element={<LicencesDesComposants espace="client" />} />
               <Route path="*" element={<Navigate to="/accueil" replace />} />
             </>
           )}

@@ -136,6 +136,24 @@ describe('les mentions des composants de tiers', () => {
     expect(MENTIONS).toContain('NON MODIFIÉE')
   })
 
+  it('la page « Licences des composants » lit ce fichier même (`?raw`), et ne recopie ni un nom de composant ni une version', () => {
+    // Le code, sans ses commentaires (qui peuvent nommer le composant pour dire le pourquoi) : ce que la page affiche ou calcule.
+    const sansCommentaires = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
+    const page = sansCommentaires(lire('src/pages/LicencesDesComposants.tsx'))
+    expect(page).toContain("from '../../public/licences/COMPOSANTS.txt?raw'")
+    const vue = sansCommentaires(lire('src/lib/licencesDesComposants.ts'))
+    expect(vue).toContain('export function composantsDesMentions')
+    for (const [nom] of Object.entries(COMPOSANTS_MENTIONNES)) {
+      const version = verrouillage()[`node_modules/${nom}`].version!
+      for (const source of [page, vue]) {
+        expect(source).not.toContain(version)
+        expect(source).not.toContain(nom)
+      }
+    }
+    // Ni la version de ce qu'il embarque (libheif, libde265).
+    for (const source of [page, vue]) expect(source).not.toMatch(/\b\d+\.\d+\.\d+\b/)
+  })
+
   it('la construction écrit les licences des autres bibliothèques dans dist/licences/DEPENDANCES.md', () => {
     expect(lire('vite.config.ts')).toMatch(/build:\s*\{\s*license:\s*\{\s*fileName:\s*'licences\/DEPENDANCES\.md'\s*\}\s*\}/)
   })

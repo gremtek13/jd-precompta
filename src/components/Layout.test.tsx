@@ -592,7 +592,7 @@ describe('Barre latérale — la navigation du client', () => {
       const menu = barre().querySelector('.sidebar-actions-mobile .options-menu') as HTMLElement
       const auMenu = within(menu).getAllByRole('link').map((l) => l.textContent)
       // Les entrées du client que la barre du bas ne porte pas, puis celles du compte.
-      expect(auMenu).toEqual([...toutes.filter((t) => !['Accueil', 'Mes pièces', 'Mes ventes', 'Ma banque'].includes(t ?? '')), 'Sécurité du compte'])
+      expect(auMenu).toEqual([...toutes.filter((t) => !['Accueil', 'Mes pièces', 'Mes ventes', 'Ma banque'].includes(t ?? '')), 'Sécurité du compte', 'Licences des composants'])
       expect(auMenu).toEqual(expect.arrayContaining(['Ma caisse', 'Mes comptes', 'Mon échéancier', 'Mes informations', 'Ma simulation']))
       // Toujours une seule `<nav>` dans la barre : le menu n'en est pas une.
       expect(barre().querySelectorAll('nav')).toHaveLength(1)
@@ -763,6 +763,19 @@ describe('Barre latérale — le menu du compte', () => {
     expect(menu.firstElementChild).toBe(identite)
     expect(identite.querySelector('.courriel')?.textContent).toBe('chef@cabinet-de-test.fr')
     expect(identite.textContent).toContain('Chef de cabinet')
+  })
+
+  it('porte « Licences des composants » (HEIC-Q4), au chef comme au membre de l’équipe, dans le menu du compte et dans le menu « … »', async () => {
+    for (const chef of [true, false]) {
+      compte.estChef = chef
+      await afficher('/dossiers')
+      ouvrirLeCompte()
+      expect(screen.getByRole('link', { name: 'Licences des composants' }).getAttribute('href')).toBe('/licences-des-composants')
+      fireEvent.click(screen.getByRole('button', { name: 'Compte de chef@cabinet-de-test.fr' }))
+      ouvrirLeMenuMobile()
+      screen.getByRole('link', { name: 'Licences des composants' })
+      cleanup()
+    }
   })
 
   it('réserve l’apparence au chef de cabinet, comme sa page', async () => {

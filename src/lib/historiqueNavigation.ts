@@ -110,6 +110,7 @@ const NOMS_DES_ECRANS: Readonly<Record<string, string>> = {
   '/comptes-master': 'Comptes master',
   '/apparence': 'Apparence',
   '/securite': 'Sécurité du compte',
+  '/licences-des-composants': 'Licences des composants',
   '/accueil': 'Accueil',
   '/mes-pieces': 'Mes pièces',
   '/mes-ventes': 'Mes ventes',
