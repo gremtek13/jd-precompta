@@ -1,4 +1,4 @@
-import { soldeAuReleve, type SoldeLu } from './banqueClient'
+import { soldeAuReleve, type SoldeLu } from './soldeAuReleve'
 import { finDuNumero, partageDesComptes, type CompteDuClient, type ComptesDuClient } from './banqueClientParCompte'
 import { formatDate } from './format'
 import type { LectureComplete } from './lectureComplete'

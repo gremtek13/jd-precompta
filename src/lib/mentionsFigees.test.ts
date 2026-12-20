@@ -33,6 +33,9 @@ const MIGRATIONS = fichiersDuSchema().filter((f) => /\/\d{14}_mentions_figees\.s
 const MIGRATION = MIGRATIONS.length === 1 ? MIGRATIONS[0] : { chemin: '', texte: '' }
 const ESSAI = readFileSync(new URL('../../supabase/essais/mentionsFigees.sql', import.meta.url), 'utf8')
 const MODULE = readFileSync(new URL('./mentionsFigees.ts', import.meta.url), 'utf8')
+// Le drapeau et son commentaire vivent dans une feuille que l'accueil du client lit sans tirer ce module (19/12/2026,
+// accueilSansModuleLourd.test.ts) ; lib/mentionsFigees.ts la réexporte.
+const FEUILLE_DU_DRAPEAU = readFileSync(new URL('./mentionsFigeesDrapeau.ts', import.meta.url), 'utf8')
 
 // La définition d'une fonction dans le dernier fichier de l'export qui la pose AVANT la migration : celle que la
 // production porte aujourd'hui, et que la garde de tête suppose.
@@ -97,7 +100,8 @@ describe('le drapeau et la migration', () => {
   it('le drapeau est levé : la migration est en base depuis le 29/10/2026, sous sa version, et son commentaire le dit', () => {
     // Levé, l'étape A7b envoie les clés neuves et lit les colonnes figées, que la base porte désormais.
     expect(MENTIONS_FIGEES_EXPORTEES).toBe(true)
-    const commentaire = entre(MODULE, '// LA MIGRATION EST EN BASE depuis le 29/10/2026', 'export const MENTIONS_FIGEES_EXPORTEES')
+    const commentaire = entre(FEUILLE_DU_DRAPEAU, '// LA MIGRATION EST EN BASE depuis le 29/10/2026', 'export const MENTIONS_FIGEES_EXPORTEES')
+    expect(MODULE).toContain("export { MENTIONS_FIGEES_EXPORTEES } from './mentionsFigeesDrapeau'")
     expect(commentaire).toContain('`mentions_figees`, collée par le cabinet (version 20261029214359)')
     expect(MIGRATION.chemin).toMatch(/\/20261029214359_mentions_figees\.sql$/)
   })

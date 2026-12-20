@@ -10,6 +10,7 @@ import { REFUS_REGLE_EN_GROUPE } from './reglementGroupe'
 import { REFUS_MOUVEMENT_IGNORE, SENS_DES_REGLES_IGNOREES_EXPORTE } from './sensDesReglesIgnorees'
 import type { CotisationDeclaree, EcritureBrouillon, ModeComptable } from './types'
 import { estFigee } from './validationExercice'
+import { montantDeLEcheance } from './montantDeLEcheance'
 
 // UNE ÉCHÉANCE DE COTISATION RAPPROCHÉE D'UN MOUVEMENT S'ÉCRIT (ligne 26.6 de la feuille de route,
 // étape b).
@@ -49,10 +50,8 @@ const auCentime = (n: number) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6
 // confronte à son rangement.
 export const COTISATIONS_A_LA_VALIDATION_PREVUES: boolean = true
 
-/** Le montant d'une échéance : le versement saisi, sinon l'appel. Son SIGNE dit ce qu'elle est. */
-export function montantDeLEcheance(c: Pick<CotisationDeclaree, 'montant_verse' | 'montant_appele'>): number {
-  return c.montant_verse ?? c.montant_appele
-}
+// Réexporté de lib/montantDeLEcheance.ts, une feuille que lit l'accueil du client (accueilSansModuleLourd.test.ts).
+export { montantDeLEcheance } from './montantDeLEcheance'
 
 // La CSG-CRDS que l'écriture porte au 108000, en valeur absolue : celle de l'échéance en trésorerie, quand
 // elle est saisie ; rien en engagement.

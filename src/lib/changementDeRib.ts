@@ -1,7 +1,7 @@
-import { estUnJourCivil } from './adressesReception'
+import { estUnJourCivil } from './jourCivil'
 import { ajouterJours, formatDate } from './format'
-import { CONSEIL_VERIFICATION_RIB } from './parametresFacturationVue'
-import { MENTIONS_FIGEES_EXPORTEES } from './mentionsFigees'
+import { CONSEIL_VERIFICATION_RIB } from './conseilVerificationRib'
+import { MENTIONS_FIGEES_EXPORTEES } from './mentionsFigeesDrapeau'
 
 // LE DERNIER CHANGEMENT DU RIB DES FACTURES D'UN DOSSIER (espace client, étape A5b3a ; conception : HISTORIQUE.md, « LA
 // FRAUDE AU FAUX RIB » ; décision du cabinet du 16/10/2026, A5-Q2). Un module PUR — il ne lit rien en base, n'appelle

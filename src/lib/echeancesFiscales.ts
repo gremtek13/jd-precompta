@@ -1,5 +1,5 @@
 import type { ModeComptable } from './types'
-import { SEUIL_ANNEXE_2035E, SEUIL_CVAE_A_PAYER } from './declaration2035E'
+import { SEUIL_ANNEXE_2035E, SEUIL_CVAE_A_PAYER } from './declaration2035ESeuils'
 import { ajouterJours, ajouterMois } from './format'
 import {
   PREMIERE_CLOTURE_A_CONFIRMER, acomptesDeLExercice, calculerImpotSurLesSocietes, echeanceDuSolde, type EntreesImpot,

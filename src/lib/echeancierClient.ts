@@ -1,9 +1,9 @@
-import { SEUIL_ANNEXE_2035E, SEUIL_CVAE_A_PAYER } from './declaration2035E'
+import { SEUIL_ANNEXE_2035E, SEUIL_CVAE_A_PAYER } from './declaration2035ESeuils'
 import {
   CALENDRIER_IS_EXPORTE, DELAI_TELEDECLARATION_JOURS, SEUIL_ACOMPTE_CFE, SEUIL_ACOMPTES_CVAE, echeanceDuModeComptable, estEcheanceDeLImpot, euros,
   prochainesEcheancesDuDossier, type EcheanceDeLImpot, type EcheanceFiscale, type ImpotDuDossier,
 } from './echeancesFiscales'
-import { montantDeLEcheance } from './cotisationRapprochee'
+import { montantDeLEcheance } from './montantDeLEcheance'
 import { ajouterJours } from './format'
 import { PREMIERE_CLOTURE_A_CONFIRMER } from './impotSurLesSocietes'
 import type { CotisationDeclaree, ModeComptable, PeriodiciteTva, StatutTva } from './types'

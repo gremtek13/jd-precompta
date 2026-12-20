@@ -1,4 +1,4 @@
-import { soldeAuReleve, type SoldeLu } from './banqueClient'
+import { soldeAuReleve, type SoldeLu } from './soldeAuReleve'
 import type { CompteBancaire } from './comptesBancaires'
 import type { LectureComplete } from './lectureComplete'
 import { compteAttenduLeMois } from './releveParCompte'

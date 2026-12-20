@@ -49,9 +49,10 @@ import {
 import { dateAParis } from './format'
 import type { LectureComplete } from './lectureComplete'
 import type {
-  CompteBancaireSiDemande, ControleReleveBancaire, JustificatifPropose, LigneBancaire, Piece, PrecisionMouvement, ReglementGroupe,
+  CompteBancaireSiDemande, JustificatifPropose, LigneBancaire, Piece, PrecisionMouvement, ReglementGroupe,
 } from './types'
 import { forme } from './pluriel'
+import { chronologique } from './soldeAuReleve'
 
 // ── Qui voit « Ma banque » ────────────────────────────────────────────────────────────────────────────────────────
 // Réexporté de lib/banqueClientDrapeau.ts, une feuille que le démarrage lit sans tirer ce module (coqueSansModuleLourd.test.ts).
@@ -260,12 +261,6 @@ export type SituationsDuReleve =
   // de `parMouvement` —, et ce motif ; nul quand aucun ne se tait.
   | { lues: true; parMouvement: Map<string, SituationDuMouvement>; tus: { ids: ReadonlySet<string>; motif: string } | null }
 
-// L'ordre d'écriture : l'instant, puis l'identifiant pour départager deux lignes du même instant.
-function chronologique<T extends { created_at: string; id: string }>(a: T, b: T): number {
-  if (a.created_at !== b.created_at) return a.created_at < b.created_at ? -1 : 1
-  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
-}
-
 /**
  * La situation de chaque mouvement lu. MUETTE si les mouvements, les propositions ou le fil n'ont pas été lus en
  * entier ; les parts des virements groupés lues en partie ne taisent que les pièces de ces virements ; le registre des
@@ -349,30 +344,8 @@ export function anneesDuReleve(mouvements: readonly Pick<MouvementDuClient, 'dat
 }
 
 // ── Le solde, LU au relevé ────────────────────────────────────────────────────────────────────────────────────────
-export type SoldeLu =
-  | { etat: 'muet'; motif: string }
-  | { etat: 'aucun_releve' }
-  | { etat: 'aucun_solde_sur'; releves: number }
-  | { etat: 'lu'; solde: number; au: string }
-
-/**
- * Le solde final du relevé le plus récent dont le contrôle de solde est COHÉRENT et la période datée (la fin de période
- * la plus tardive ; à égalité, le contrôle enregistré le dernier). Un relevé incohérent ou sans date ne donne pas de solde :
- * on ne date pas un solde qu'on ne sait pas dater, et on ne montre pas un solde que le relevé lui-même contredit.
- */
-export function soldeAuReleve(controles: LectureComplete<Pick<ControleReleveBancaire,
-  'id' | 'solde_final' | 'coherent' | 'periode_fin' | 'created_at'>>): SoldeLu {
-  if (!controles.complete) return { etat: 'muet', motif: controles.motif ?? 'les relevés contrôlés n’ont pas été lus en entier' }
-  if (controles.lignes.length === 0) return { etat: 'aucun_releve' }
-  let retenu: (typeof controles.lignes)[number] | null = null
-  for (const c of controles.lignes) {
-    if (!c.coherent || !c.periode_fin) continue
-    if (retenu === null || c.periode_fin > (retenu.periode_fin as string)
-      || (c.periode_fin === retenu.periode_fin && chronologique(c, retenu) > 0)) retenu = c
-  }
-  if (retenu === null) return { etat: 'aucun_solde_sur', releves: controles.lignes.length }
-  return { etat: 'lu', solde: retenu.solde_final, au: retenu.periode_fin as string }
-}
+// Réexportés de lib/soldeAuReleve.ts, une feuille que lit l'accueil du client (accueilSansModuleLourd.test.ts).
+export { soldeAuReleve, type SoldeLu } from './soldeAuReleve'
 
 // ── Les mois que le relevé couvre ─────────────────────────────────────────────────────────────────────────────────
 const NOMS_DES_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre',

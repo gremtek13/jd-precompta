@@ -1,7 +1,7 @@
-import { existsSync, readFileSync, statSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { fautes, fermeture, importsStatiques, lireLeDepot, RACINE, type Lecteur } from '../test/importsStatiques'
 
 // LE MORCEAU D'ENTRÉE NE TIRE AUCUN MODULE LOURD (19/12/2026). Le premier écran d'un iPhone attendait le morceau d'entrée et ce
 // qu'index.html précharge : 417 Ko gzip, dont plus de la moitié de logique métier que la coque ne lisait que pour un drapeau ou un
@@ -14,8 +14,6 @@ import { describe, expect, it } from 'vitest'
 // Ce garde part de `src/main.tsx` et suit TOUS les imports statiques — `import type` et `export type` exceptés, qui s'effacent ;
 // un `import()` dynamique non plus, c'est un morceau à part — et refuse qu'un module lourd y entre, par quelque chemin que ce
 // soit : la faute nomme le chemin. `import { type X }` compte : sous `verbatimModuleSyntax`, il reste un import du module.
-
-const RACINE = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
 /** Les modules qu'aucun fichier du démarrage ne doit tirer : chacun, ou ce qu'il importe, pèse des dizaines de kilo-octets. */
 const MODULES_LOURDS = [
@@ -36,65 +34,6 @@ const FEUILLES = [
   'src/lib/notesDeFraisDrapeau.ts', 'src/lib/analyseClientDrapeau.ts', 'src/lib/tresorerieClientDrapeau.ts',
   'src/lib/caisseDrapeau.ts', 'src/lib/inventaireDrapeau.ts', 'src/lib/droitsAccesParDossier.ts',
 ] as const
-
-// Une déclaration d'import ou de réexport : sa clause ne porte que des noms, des accolades, des virgules, `*` et des espaces —
-// jamais `=`, une parenthèse ni un guillemet, ce qui empêche une déclaration `export type X = …` d'avaler l'import qui la suit.
-const DECLARATION = /^[ \t]*(import|export)[ \t]+(type[ \t]+)?([\w\s{},*$]+?)[ \t\n]+from[ \t]+['"]([^'"]+)['"]|^[ \t]*import[ \t]+['"]([^'"]+)['"]/gm
-
-/** Les modules que tire un texte source : `[spécificateur]`, sans les imports de type. */
-function importsStatiques(source: string): string[] {
-  const specs: string[] = []
-  for (const m of source.matchAll(DECLARATION)) {
-    if (m[5] !== undefined) { specs.push(m[5]); continue }
-    if (m[2] !== undefined) continue
-    specs.push(m[4])
-  }
-  return specs
-}
-
-type Lecteur = (chemin: string) => string | null
-
-function resoudre(de: string, spec: string, lire: Lecteur): string | null {
-  if (!spec.startsWith('.')) return null
-  const base = join(dirname(de), spec)
-  for (const c of [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`]) {
-    if (/\.tsx?$/.test(c) && lire(c) !== null) return c
-  }
-  return null
-}
-
-/** La fermeture des imports statiques depuis `depart`, chaque module avec celui qui l'a tiré (`null` pour le départ). */
-function fermeture(depart: string, lire: Lecteur): Map<string, string | null> {
-  const parent = new Map<string, string | null>([[depart, null]])
-  const file = [depart]
-  while (file.length > 0) {
-    const courant = file.shift()!
-    const source = lire(courant)
-    if (source === null) continue
-    for (const spec of importsStatiques(source)) {
-      const cible = resoudre(courant, spec, lire)
-      if (cible !== null && !parent.has(cible)) { parent.set(cible, courant); file.push(cible) }
-    }
-  }
-  return parent
-}
-
-/** Le chemin de `depart` à `cible`, tel que la fermeture l'a trouvé. */
-function chemin(parent: Map<string, string | null>, cible: string): string[] {
-  const etapes: string[] = []
-  for (let c: string | null | undefined = cible; c != null; c = parent.get(c)) etapes.unshift(c)
-  return etapes
-}
-
-/** Les modules lourds que tire le démarrage, chacun avec son chemin. */
-function fautes(parent: Map<string, string | null>, lourds: readonly string[], exceptions: Readonly<Record<string, string>>): string[] {
-  return lourds.filter((m) => parent.has(m) && !(m in exceptions)).map((m) => chemin(parent, m).join(' → '))
-}
-
-const lireLeDepot: Lecteur = (chemin) => {
-  const absolu = resolve(RACINE, chemin)
-  return existsSync(absolu) && statSync(absolu).isFile() ? readFileSync(absolu, 'utf8') : null
-}
 
 describe('le morceau d’entrée ne tire aucun module lourd', () => {
   const parent = fermeture('src/main.tsx', lireLeDepot)
