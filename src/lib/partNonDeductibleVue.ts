@@ -204,10 +204,11 @@ export function partDite(piece: PieceEtSaPart): PartDite | null {
 // ─── Les confirmations, qui nomment ce qui part ───
 
 /** La saisie que « Remplacer la part » propose : le genre de la part en place et ses valeurs, pour la corriger sans la retaper.
- *  Sans part, les repas et des champs vides, comme hier. Une fraction d'usage mixte qui ne s'écrit pas en pourcentage entier (la
+ *  Sans part, aucune raison et des champs vides (PND-RAISON-Q1 (A) : plus « Repas » d'emblée). Une fraction d'usage mixte qui ne s'écrit pas en pourcentage entier (la
  *  saisie n'en connaît pas d'autre) laisse le champ vide : jamais un pourcentage arrondi qui poserait une autre part. */
 export interface SaisieDeLaPart {
-  readonly raison: RaisonPartNonDeductible
+  /** null : aucune raison choisie (« — choisir — ») ; rien ne se pose tant qu'elle ne l'est pas (PND-RAISON-Q1 (A)). */
+  readonly raison: RaisonPartNonDeductible | null
   readonly nombreDeRepas: string
   readonly pourcentage: string
 }
@@ -222,7 +223,19 @@ export function saisieDeLaPartEnPlace(piece: PieceEtSaPart): SaisieDeLaPart {
   if (piece.part_personnelle_raison === 'repas') {
     return { raison: 'repas', nombreDeRepas: piece.repas_nombre === null ? '' : String(piece.repas_nombre), pourcentage: '' }
   }
-  return { raison: 'repas', nombreDeRepas: '', pourcentage: '' }
+  return { raison: null, nombreDeRepas: '', pourcentage: '' }
+}
+
+/** Le refus d'une saisie dont la raison n'est pas choisie : une invite, pas une faute. */
+export const INVITE_DE_LA_RAISON = 'Choisissez la raison de la part : un repas ou un usage mixte.'
+
+/** La saisie jugée telle qu'elle part : sans raison choisie, rien ne se pose (PND-RAISON-Q1 (A), 20/12/2026 — « Repas » proposé
+ *  d'emblée posait le barème des repas sur une facture de téléphone au premier clic distrait). */
+export function jugerLaPart(
+  piece: PieceEtSaPart, raison: RaisonPartNonDeductible | null, nombreDeRepas: string, pourcentage: string,
+): PartJugee {
+  if (raison === null) return refus(INVITE_DE_LA_RAISON, true)
+  return raison === 'repas' ? jugerLesRepas(piece, nombreDeRepas) : jugerLUsageMixte(piece, pourcentage)
 }
 
 export const PHRASE_DE_LA_PART =

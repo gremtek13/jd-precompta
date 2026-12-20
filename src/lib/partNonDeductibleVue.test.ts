@@ -4,7 +4,7 @@ import { PART_NON_DEDUCTIBLE_PREVUE, partAuCentime, partDUsageMixte } from './pa
 import {
   COLONNES_DE_LA_PART, confirmationDeLaPose, confirmationDuRetraitDeLaPart, gestesDeLaPart, jugerLesRepas, jugerLUsageMixte,
   partDite, REFUS_DE_LA_GARDE_SOUS_LA_PART, SELECTION_DE_LA_PART, REFUS_DES_FONCTIONS_DE_LA_PART, type PartJugee, type PieceEtSaPart,
-  saisieDeLaPartEnPlace,
+  saisieDeLaPartEnPlace, jugerLaPart, INVITE_DE_LA_RAISON,
 } from './partNonDeductibleVue'
 
 // LA PART NON DÉDUCTIBLE D'UNE PIÈCE, À L'ÉCRAN (conception 64, § 8, point 4) : le drapeau levé avec la migration, les refus de la base
@@ -184,7 +184,7 @@ describe('la part non déductible à l’écran : la part posée et les confirma
 
 describe('la part non déductible à l’écran : la saisie que « Remplacer la part » propose', () => {
   it('le genre de la part en place et ses valeurs ; sans part, les repas et des champs vides', () => {
-    expect(saisieDeLaPartEnPlace(piece())).toEqual({ raison: 'repas', nombreDeRepas: '', pourcentage: '' })
+    expect(saisieDeLaPartEnPlace(piece())).toEqual({ raison: null, nombreDeRepas: '', pourcentage: '' })
     expect(saisieDeLaPartEnPlace(piece({ part_personnelle_raison: 'repas', part_personnelle_centimes: 1650, repas_nombre: 3 })))
       .toEqual({ raison: 'repas', nombreDeRepas: '3', pourcentage: '' })
     const mixte = { part_personnelle_raison: 'usage_mixte', part_personnelle_centimes: 1200 } as const
@@ -194,5 +194,16 @@ describe('la part non déductible à l’écran : la saisie que « Remplacer la 
     // Une fraction qui ne s'écrit pas en pourcentage entier : le champ reste vide, jamais un arrondi.
     expect(saisieDeLaPartEnPlace(piece({ ...mixte, usage_pro_numerateur: 2, usage_pro_denominateur: 3 })))
       .toEqual({ raison: 'usage_mixte', nombreDeRepas: '', pourcentage: '' })
+  })
+})
+
+// PND-RAISON-Q1 (A), 20/12/2026 : « — choisir — » par défaut ; sans raison choisie, rien ne se pose, quels que soient les champs.
+describe('jugerLaPart : la raison d’abord', () => {
+  it('sans raison : une invite, jamais une part, même avec un nombre de repas saisi', () => {
+    expect(jugerLaPart(piece(), null, '3', '70')).toEqual({ ok: false, refus: INVITE_DE_LA_RAISON, vide: true })
+  })
+  it('la raison choisie : le jugement de son genre, à l’identique', () => {
+    expect(jugerLaPart(piece(), 'repas', '3', '')).toEqual(jugerLesRepas(piece(), '3'))
+    expect(jugerLaPart(piece(), 'usage_mixte', '', '70')).toEqual(jugerLUsageMixte(piece(), '70'))
   })
 })

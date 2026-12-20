@@ -527,6 +527,40 @@ describe('l’onglet TVA', () => {
     expect(faux.rpcs[0].args).toMatchObject({ p_credit_anterieur: 200 })
   })
 
+  // TVA-SIGNE-Q1 (A), 20/12/2026 : le crédit reporté et le remboursement demandé ne sont jamais négatifs ; un signe moins se refuse
+  // dès le champ, le pavé décimal du téléphone s'ouvre, et un montant positif part comme hier.
+  it('refuse un crédit reporté négatif sous le champ, et n’enregistre rien ; 1 234,56 part arrondi à l’euro en ligne 22', async () => {
+    await afficher()
+    const credit = screen.getByLabelText(/Crédit reporté/) as HTMLInputElement
+    expect(credit.getAttribute('inputmode')).toBe('decimal')
+    const bouton = () => screen.getByRole('button', { name: 'Enregistrer comme déposée' }) as HTMLButtonElement
+    fireEvent.change(credit, { target: { value: '-80' } })
+    expect(screen.getByText('Crédit reporté : « -80 » : un nombre positif.')).toBeTruthy()
+    expect(bouton().disabled).toBe(true)
+    await act(async () => { bouton().click() })
+    expect(faux.rpcs).toEqual([])
+    fireEvent.change(credit, { target: { value: '1 234,56' } })
+    expect(screen.queryByText(/Crédit reporté :/)).toBeNull()
+    await act(async () => { bouton().click() })
+    expect(faux.rpcs).toHaveLength(1)
+    expect(faux.rpcs[0].args).toMatchObject({ p_credit_anterieur: 1235 })
+  })
+
+  it('refuse un remboursement demandé négatif sous le champ ; 800 part tel quel', async () => {
+    faux.tables.declarations_tva = [declaration({ tva_declaree: -1000 })]
+    await afficher()
+    const champ = screen.getByLabelText('Remboursement demandé (ligne 26)') as HTMLInputElement
+    expect(champ.getAttribute('inputmode')).toBe('decimal')
+    const bouton = () => screen.getByRole('button', { name: 'Enregistrer comme déposée' }) as HTMLButtonElement
+    fireEvent.change(champ, { target: { value: '-800' } })
+    expect(screen.getByText('Remboursement demandé : « -800 » : un nombre positif.')).toBeTruthy()
+    expect(bouton().disabled).toBe(true)
+    fireEvent.change(champ, { target: { value: '800' } })
+    expect(screen.queryByText(/Remboursement demandé :/)).toBeNull()
+    await act(async () => { bouton().click() })
+    expect(faux.rpcs[0].args).toMatchObject({ p_remboursement_demande: 800, p_credit_anterieur: 1000 })
+  })
+
   // LA BASE ENREGISTRE LA DÉCLARATION ET SA LIQUIDATION ENSEMBLE (`enregistrer_declaration_tva`) : la TVA nette de la
   // période et le crédit reçu, pas le montant payé, ses cases, la TVA exacte des comptes, et l'écriture qui la solde.
   it('enregistre par la base la TVA nette de la période, le crédit reçu, et l’écriture qui la liquide', async () => {

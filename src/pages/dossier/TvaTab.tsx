@@ -1,6 +1,6 @@
 import { useBanquesDuDossier } from '../../lib/useBanquesDuDossier'
 import ChampNombre from '../../components/ChampNombre'
-import { MONTANT_SIGNE, nombreAffichable, nombreEnSaisie, refusDesSaisies } from '../../lib/saisieDecimale'
+import { MONTANT_POSITIF, MONTANT_SIGNE, nombreAffichable, nombreEnSaisie, refusDesSaisies, type ReglesDeSaisie } from '../../lib/saisieDecimale'
 import { useModulesOuverts } from '../../context/ModulesOuverts'
 import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { estOuvert } from '../../lib/modulesDuCabinet'
@@ -253,9 +253,14 @@ async function lireDonnees(dossierId: string): Promise<Lu> {
 
 // Un montant saisi, lu par la règle de tout champ de nombre (lib/saisieDecimale.ts) ; nul quand le champ est vide ou
 // illisible — et l'illisible retient l'enregistrement sous sa raison (`refusDesChampsTva`), jamais compté pour zéro.
-function montantSaisi(texte: string): number | null {
-  return nombreAffichable(texte, MONTANT_SIGNE)
+function montantSaisi(texte: string, regles: ReglesDeSaisie): number | null {
+  return nombreAffichable(texte, regles)
 }
+
+// Le crédit reporté (ligne 22) et le remboursement demandé (ligne 26) ne sont jamais négatifs (TVA-SIGNE-Q1 (A), 20/12/2026) :
+// un signe moins se refuse dès le champ, sous lui, et le téléphone ouvre le pavé décimal. Seule la TVA nette d'une période
+// saisie à la main reste signée (un crédit s'y écrit en négatif).
+const REGLES_DU_CREDIT_ET_DU_REMBOURSEMENT = MONTANT_POSITIF
 
 // Ce que la déclaration fait payer et ce que le relevé en porte (`suiviDesDeclarations`), en une phrase.
 // Les pastilles de l'historique : le texte vient du module, qui le partage avec la fiche d'un mouvement ; le ton est d'ici.
@@ -590,10 +595,10 @@ export default function TvaTab({
   // 200.20000000000002, que la règle du champ refusait (« 2 décimales au plus ») et qui retenait l'enregistrement d'un champ qu'on
   // n'a pas touché. Dix décimales gardent tout ce que la base porte ; au-delà du centime, le champ le dit encore.
   const creditTexte = saisieCredit[periode.debut] ?? nombreEnSaisie(Number(creditPropose.toFixed(10)))
-  const creditLu = montantSaisi(creditTexte)
+  const creditLu = montantSaisi(creditTexte, REGLES_DU_CREDIT_ET_DU_REMBOURSEMENT)
   const creditValide = creditLu !== null && creditLu >= 0
   const remboursementTexte = saisieRemboursement[periode.debut] ?? '0'
-  const remboursementLu = montantSaisi(remboursementTexte)
+  const remboursementLu = montantSaisi(remboursementTexte, REGLES_DU_CREDIT_ET_DU_REMBOURSEMENT)
   const ca3 = donnees === null ? null : calculerCa3(
     donnees, periode, surDebits, creditValide ? creditLu : 0, remboursementLu !== null && remboursementLu > 0 ? remboursementLu : 0,
   )
@@ -610,7 +615,7 @@ export default function TvaTab({
   // antérieure ne compte plus.
   // Rien à enregistrer tant que les ventes facturées ne sont pas revenues entières : ni CA3, ni saisie à la main.
   const demande: DemandeDeDeclaration | null = ca3 === null ? null : aLaMain
-    ? { periode, ca3: null, remboursement: remboursementLu, tvaDeclaree: montantSaisi(montantTexte), credit: creditValide ? creditLu : null }
+    ? { periode, ca3: null, remboursement: remboursementLu, tvaDeclaree: montantSaisi(montantTexte, MONTANT_SIGNE), credit: creditValide ? creditLu : null }
     : { periode, ca3, remboursement: ca3.cases.l25 > 0 ? remboursementLu : 0, tvaDeclaree: null, credit: null }
   // LES ÉCRITURES DES VENTES FACTURÉES, telles que la liquidation les attend (étape VF4c3) : pour un dossier qui a basculé,
   // l'état de chaque source, calculé sur les lectures de CE dossier, revenues en entier ; sinon ce qui manque, que le refus
@@ -630,8 +635,8 @@ export default function TvaTab({
   // proposé et ce qu'il gardait ne compte plus — une saisie illisible qu'il gardait retenait l'enregistrement sous un champ absent.
   const remboursementMontre = aLaMain || (ca3 !== null && ca3.cases.l25 > 0)
   const refusDesChampsTva = refusDesSaisies([
-    ['Crédit reporté', creditTexte, MONTANT_SIGNE],
-    ...(remboursementMontre ? [['Remboursement demandé', remboursementTexte, MONTANT_SIGNE] as const] : []),
+    ['Crédit reporté', creditTexte, REGLES_DU_CREDIT_ET_DU_REMBOURSEMENT],
+    ...(remboursementMontre ? [['Remboursement demandé', remboursementTexte, REGLES_DU_CREDIT_ET_DU_REMBOURSEMENT] as const] : []),
     ...(aLaMain ? [['TVA nette de la période', montantTexte, MONTANT_SIGNE] as const] : []),
   ])
   const refus = demande === null ? null : refusEnregistrement(demande, {
@@ -725,7 +730,7 @@ export default function TvaTab({
       <label htmlFor="tva-credit">Crédit reporté de la déclaration précédente (ligne 22)</label>
       <ChampNombre
         id="tva-credit"
-        regles={MONTANT_SIGNE}
+        regles={REGLES_DU_CREDIT_ET_DU_REMBOURSEMENT}
         value={creditTexte}
         onChange={(e) => setSaisieCredit((s) => ({ ...s, [periode.debut]: e.target.value }))}
         style={{ width: 140 }}
@@ -749,7 +754,7 @@ export default function TvaTab({
       <label htmlFor="tva-remboursement">Remboursement demandé (ligne 26)</label>
       <ChampNombre
         id="tva-remboursement"
-        regles={MONTANT_SIGNE}
+        regles={REGLES_DU_CREDIT_ET_DU_REMBOURSEMENT}
         value={remboursementTexte}
         onChange={(e) => setSaisieRemboursement((s) => ({ ...s, [periode.debut]: e.target.value }))}
         style={{ width: 140 }}
