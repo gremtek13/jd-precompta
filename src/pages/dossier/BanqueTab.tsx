@@ -164,6 +164,7 @@ import {
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
 import type { FiltreDeBanqueDemande } from '../../lib/filtreDeBanqueDemande'
+import { GESTE_NE_PAS_COMPTABILISER } from '../../lib/motsDuGesteIgnorer'
 
 // Le remède ne se monte que sur des contrôles lus (la carte se tait sinon) : une liste vide stable, pour ses mémos.
 const AUCUN_CONTROLE_DU_REMEDE: readonly ControleReleveBancaire[] = []
@@ -1753,7 +1754,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       // les mouvements déjà importés qu'elle reconnaît, eux, n'ont pas été ignorés. Le geste ne se refait pas (la même règle se
       // refuse) et rien ne les reprend (une règle ne joue qu'à l'import) : l'écran le dit, avec le remède.
       const coupure = gesteDuCabinetCoupe(error, aMettreAJour.length === 0 ? 'la règle est peut-être enregistrée'
-        : `la règle est peut-être enregistrée, mais ${accorderLeGroupe(aMettreAJour.length, 'mouvement[s] déjà importé[s] qu’elle reconnaît n’[a|ont] pas été ignoré[s] — [s’il reste|s’ils restent] à traiter, « Ne pas comptabiliser » [l’ignore|les ignore un à un]')}`)
+        : `la règle est peut-être enregistrée, mais ${accorderLeGroupe(aMettreAJour.length, 'mouvement[s] déjà importé[s] qu’elle reconnaît n’[a|ont] pas été ignoré[s] — [s’il reste|s’ils restent] à traiter, « ' + GESTE_NE_PAS_COMPTABILISER + ' » [l’ignore|les ignore un à un]')}`)
       window.alert(coupure ?? echecDuGeste(`La règle n'a pas pu être enregistrée`, error))
       return true
     }

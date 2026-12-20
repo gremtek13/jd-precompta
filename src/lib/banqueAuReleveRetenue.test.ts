@@ -160,13 +160,14 @@ describe('retenueDeLaBanque', () => {
     expect(juge(groupe([connu(controle())]), 11_000, { figee: true, ouverture: 8_000, veille, aTraiter: 2_000 })).toEqual({ retenue: false })
   })
 
-  // Le remède ne nomme que ce qu'un écran offre : « ignorer » seul tant que `REMEDE_DU_RELEVE_PREVU` est baissé ; levé, aussi le bouton.
+  // Le remède ne nomme que ce qu'un écran offre : le geste « Ne pas comptabiliser » seul tant que `REMEDE_DU_RELEVE_PREVU` est baissé ; levé, aussi le bouton.
   it('le remède de la retenue ne promet un retrait que drapeau du remède levé', () => {
     for (const leve of [false, true]) {
       drapeau.remede = leve
       const phrase = remedeDeLaRetenue([], 2025)
-      expect(phrase).toContain('ignorer chaque doublon (il sort du compte de banque)')
-      expect(phrase).not.toContain('ignorer ou retirer')
+      expect(phrase).toContain('« Ne pas comptabiliser » pour chaque doublon (il sort du compte de banque)')
+      expect(phrase).toContain('Un vrai mouvement passé par « Ne pas comptabiliser » n’écrit rien non plus')
+      expect(phrase).not.toContain('ignorer')
       expect(phrase.includes('Retirer ce mouvement')).toBe(leve)
       expect(phrase.includes('retirer chaque')).toBe(false)
     }

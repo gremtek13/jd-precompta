@@ -65,6 +65,7 @@ import FormulaireVentilation from './FormulaireVentilation'
 import { FilDuMouvement, PropositionsDuClient, RapprochementProposeVue } from './EnvoisDuClient'
 import type { AccesDuReleve, ContexteDeLaProposition, EnvoisDuClient } from '../../lib/banqueCabinet'
 import { exemplaireDUneSource } from '../../lib/facturesSources'
+import { GESTE_NE_PAS_COMPTABILISER } from '../../lib/motsDuGesteIgnorer'
 import type { ExemplairesDesSources } from '../../lib/lotsDeLaJumelleInversee'
 import {
   carteDeVente, PASTILLE_CLASSE, pastilleDeVente, rapprochementProposeParLEncaissement, TITRE_CLASSER, TITRE_CLASSER_DEBIT, TITRE_CONTRE_PASSER, TITRE_ENREGISTRER,
@@ -1394,7 +1395,7 @@ export default function FicheMouvement({
         disabled={occupe}
         onClick={recurrent.action === 'virement_personnel' ? onVirementPersonnel : onIgnorer}
       >
-        {recurrent.action === 'virement_personnel' ? 'Mouvement personnel' : 'Ne pas comptabiliser'}, comme les {recurrent.occurrences} précédents
+        {recurrent.action === 'virement_personnel' ? 'Mouvement personnel' : GESTE_NE_PAS_COMPTABILISER}, comme les {recurrent.occurrences} précédents
       </button>
     )
   } else if (rapprocheEmprunt) {
@@ -2118,7 +2119,7 @@ export default function FicheMouvement({
             {choixDeCategorie('Affecter')}
             <div className="fiche-mouvement-boutons">
               <button type="button" className="btn btn-outline btn-sm" disabled={occupe} onClick={onVirementPersonnel}>Mouvement personnel</button>
-              <button type="button" className="btn btn-outline btn-sm" disabled={occupe} onClick={onIgnorer}>Ne pas comptabiliser</button>
+              <button type="button" className="btn btn-outline btn-sm" disabled={occupe} onClick={onIgnorer}>{GESTE_NE_PAS_COMPTABILISER}</button>
               <button type="button" className="btn btn-outline btn-sm" disabled={occupe} onClick={onToujoursIgnorer}>Ne jamais comptabiliser ce libellé…</button>
             </div>
             <p className="fiche-mouvement-note">
@@ -2126,7 +2127,7 @@ export default function FicheMouvement({
               {compteDirigeant} ({libelleCompteDirigeant}), face à la banque — ni charge ni recette.
             </p>
             <p className="fiche-mouvement-note">
-              « Ne pas comptabiliser » n’écrit rien, ni au brouillon ni au FEC : il convient à un doublon, ou à un mouvement antérieur aux
+              « {GESTE_NE_PAS_COMPTABILISER} » n’écrit rien, ni au brouillon ni au FEC : il convient à un doublon, ou à un mouvement antérieur aux
               à-nouveaux d’un dossier repris. Un vrai mouvement ignoré manque au FEC, et la Vue d’ensemble le compte.
             </p>
           </section>
