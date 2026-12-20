@@ -75,8 +75,10 @@ const CONSOMMATEURS: Record<string, { nombre: number; raison: string }> = {
     // 22 depuis MEDS3 (04/12/2026, `DeductionsDuMedecin.tsx`, derrière `DEDUCTIONS_DU_MEDECIN_PREVUES`) : la modification et le
     // retrait des données des déductions du médecin aussi ; 23 depuis la relecture du 12/12/2026 (`CodeNafCard.tsx`) : le code NAF
     // saisi par le cabinet retient la version du dossier ; 25 depuis la relecture adverse des comptes et suppléments
-    // (12/12/2026, `SupplementsTab.tsx`) : la fiche d'une prestation et celle d'un compte courant d'associé.
-    nombre: 25,
+    // (12/12/2026, `SupplementsTab.tsx`) : la fiche d'une prestation et celle d'un compte courant d'associé ; 27 depuis MIXTE3
+    // (20/12/2026, `PartsProfessionnellesDesBiens.tsx`, derrière `PART_PROFESSIONNELLE_DES_BIENS_PREVUE`) : la modification et le
+    // retrait de la part professionnelle d'un bien retiennent `modifiee_le`.
+    nombre: 27,
     raison:
       '`lib/versionLue.ts` ne fait qu’ajouter à la mise à jour les filtres de la version lue (`.eq`, `.is`) et rend la MÊME ' +
       'requête : chaque appelant la poursuit par `.select(…).maybeSingle()` et lit `{ data, error }` — gardé par ' +
