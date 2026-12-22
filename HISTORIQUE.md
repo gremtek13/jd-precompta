@@ -61256,11 +61256,11 @@ porte que l'identifiant. Six scénarios HTTP (OFX 2.x, QIF, nom seul, contenu se
 
 ### 22/12/2026 — MIXTE5 : LA PART D'UNE ANNÉE QUI SUIT LA SORTIE REFUSÉE EN BASE, LA QUOTE-PART DITE AVANT LE CLIC
 
-(Agent ; rien en production, rien déployé, la 65 toujours à appliquer, le drapeau baissé.) **MIXTE3-Q2 (A)** dans la 65 : la garde des parts refuse une année qui suit l'année de la sortie
-(sa date dite), une seconde garde inverse sur `sorties_d_immobilisations` une sortie datée d'une année qui précède une part (la première nommée), sous le verrou du bien que les trois gardes
-prennent ; l'année même de la sortie garde sa part. Le retour de la 65 la retire, celui de la n° 26 se refuse tant qu'elle est en base. L'essai des parts, rangs 41 à 50, six mutations qui
-mordent, la course des deux côtés sérialisée en deux sessions ; le banc `seules 65` JUSTE (huit essais dont ceux des sorties, les communs, rls.sql 0 en faute et 227 mutations sur 227, la
-signature rendue). **MIXTE3-Q1 (A)** : l'écran de la sortie dit les déduits année par année (`deduitsAnneeParAnnee`, le calcul même), la quote-part de la sortie et les parts lues, un avis
-sous l'usage entier, et refuse avant le clic une sortie d'avant une part. **MIXTE-migration (A)**, simulée (la 65 rangée par `git mv`, hors du banc, le drapeau levé) : 4 fichiers rouges sur
-1 427, tous attendus (le test du drapeau, RGPD.md qui doit nommer la table, la lecture de la préparée par le test de la vue, rendue indifférente à l'endroit, et un `mv` sans `git mv`) ; tsc
-et lint verts ; la levée entière simulée, verte (le type de la ligne entière reste à ranger dans `types.ts`, par convention).
+(Agent ; rien en production, rien déployé, la 65 à appliquer, le drapeau baissé.) **MIXTE3-Q2 (A)** dans la 65 : la garde des parts refuse une année qui suit l'année de la sortie (sa date
+dite), une seconde garde inverse sur `sorties_d_immobilisations` une sortie datée d'une année qui précède une part (la première nommée), sous le verrou du bien des trois gardes ; l'année
+même de la sortie garde sa part. Le retour de la 65 la retire, celui de la n° 26 se refuse tant qu'elle est en base. L'essai des parts, rangs 41 à 50, six mutations qui mordent, la course
+des deux côtés sérialisée en deux sessions ; le banc `seules 65` JUSTE (huit essais dont ceux des sorties, les communs, rls.sql 0 en faute, 227 mutations sur 227, la signature rendue) ; les
+trois essais changés SÛRS au banc du leurre (la 65 entrée dans la famille « apres »). **MIXTE3-Q1 (A)** : l'écran de la sortie dit les déduits année par année (`deduitsAnneeParAnnee`, le
+calcul même), la quote-part de la sortie et les parts lues, un avis sous l'usage entier, et refuse avant le clic une sortie d'avant une part. **MIXTE-migration (A)**, simulée (la 65 rangée
+par `git mv`, hors du banc, le drapeau levé) : 4 fichiers rouges sur 1 427, tous attendus (le test du drapeau, RGPD.md qui doit nommer la table, la lecture de la préparée par le test de la
+vue, rendue indifférente à l'endroit, un `mv` sans `git mv`) ; tsc et lint verts ; la levée entière simulée, verte (le type de la ligne entière à ranger dans `types.ts`, par convention).
