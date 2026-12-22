@@ -103,6 +103,9 @@ describe('le plan prévu, comptes bancaires compris', () => {
       'controles_releves_bancaires.compte_bancaire_id → comptes_bancaires (bloque)',
       // MCB5g : la source d'une écriture qui éclate l'ouverture (migration `ouverture_eclatee_par_compte`).
       'ecritures_brouillon.ouverture_compte_bancaire_id → comptes_bancaires (bloque)',
+      // BANQUE-NEUF-Q1 : la source du solde d'ouverture d'un compte ajouté (la préparée 69), au graphe prévu, au graphe du jour sous
+      // `SOLDE_D_OUVERTURE_PREVU` seulement (sauvegardeSoldeDOuverture.test.ts).
+      'ecritures_brouillon.compte_bancaire_ajoute_id → comptes_bancaires (bloque)',
       'lignes_bancaires.compte_bancaire_id → comptes_bancaires (bloque)',
     ])
     // Chacune est une clé que les migrations déclarent vers cette table — celle de l'ouverture éclatée (MCB5g), rangée dans

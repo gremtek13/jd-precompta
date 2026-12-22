@@ -39,6 +39,7 @@ import { INVENTAIRE_PREVU, TABLES_DE_L_INVENTAIRE } from './inventaire'
 import { STOCKS_PREVUS, TABLES_DES_STOCKS } from './stocks'
 import { SORTIE_D_IMMOBILISATION_PREVUE, TABLES_DES_SORTIES_D_IMMOBILISATIONS } from './sortieDImmobilisationEnBase'
 import { ECRITURES_DES_SORTIES_PREVUES } from './rolesDeLaSortie'
+import { SOLDE_D_OUVERTURE_PREVU } from './soldeDOuvertureDrapeau'
 import { TABLES_DES_VEHICULES_AU_REEL, VEHICULES_AU_REEL_PREVUS } from './vehiculesAuReelEnBase'
 import { PART_PROFESSIONNELLE_DES_BIENS_PREVUE, TABLES_DES_PARTS_PROFESSIONNELLES } from './partProfessionnelleDesBiens'
 import { DEDUCTIONS_DU_MEDECIN_PREVUES, TABLES_DES_DEDUCTIONS_DU_MEDECIN } from './deductionsDuMedecinEnBase'
@@ -752,6 +753,24 @@ export function auGrapheDesEcrituresDesSorties(relation: Pick<Relation, 'enfant'
     || !RELATIONS_DES_ECRITURES_DES_SORTIES.some((r) => r.enfant === relation.enfant && r.colonne === relation.colonne)
 }
 
+// LE SOLDE D'OUVERTURE D'UN COMPTE BANCAIRE AJOUTÉ (BANQUE-NEUF-Q1 (A), conception 72 ; la préparée n° 69, PRÉPARÉE le 22/12/2026) :
+// la colonne `ecritures_brouillon.compte_bancaire_ajoute_id`, vers le compte dont la ligne est le solde d'ouverture, sans action à la
+// suppression — un compte qui la porte ne se retire pas —, comme l'ouverture éclatée. Sous le drapeau de la migration
+// (`SOLDE_D_OUVERTURE_PREVU`, src/lib/soldeDOuvertureDrapeau.ts), baissé : la colonne n'est pas en base. La sauvegarde
+// recopie des lignes entières (`select('*')`) : une ligne se réinsère avec sa colonne, après les comptes bancaires (qui précèdent
+// déjà le brouillon), par le super-administrateur avant les exercices validés, ce que la garde de la ligne admet.
+// sauvegardeSoldeDOuverture.test.ts éprouve le graphe prévu et celui du jour, sous chaque état du drapeau.
+export const RELATIONS_DU_SOLDE_D_OUVERTURE: readonly Pick<Relation, 'enfant' | 'colonne'>[] = [
+  { enfant: 'ecritures_brouillon', colonne: 'compte_bancaire_ajoute_id' },
+]
+
+/** Une relation au graphe, côté solde d'ouverture d'un compte ajouté : toutes, sauf sa source tant que sa migration (la n° 69)
+ *  n'est pas en base. */
+export function auGrapheDuSoldeDOuverture(relation: Pick<Relation, 'enfant' | 'colonne'>, soldePrevu: boolean): boolean {
+  return soldePrevu
+    || !RELATIONS_DU_SOLDE_D_OUVERTURE.some((r) => r.enfant === relation.enfant && r.colonne === relation.colonne)
+}
+
 // LES VÉHICULES AUX FRAIS RÉELS (conception 65, § 7 ; migration `vehicules_au_reel`, la préparée 28, PRÉPARÉE le 04/12/2026) : une
 // ligne par véhicule et par année. Sous le drapeau de la migration (`VEHICULES_AU_REEL_PREVUS`, src/lib/vehiculesAuReelEnBase.ts),
 // baissé : la production n'a pas la table, et la lire ferait échouer toute sauvegarde. Ses relations : le dossier et le bien du
@@ -1171,6 +1190,9 @@ export const RELATIONS_PREVUES: readonly Relation[] = [
   // avec la migration de l'ouverture éclatée — la table des comptes, elle, est au plan depuis le 12/11/2026
   // (`COMPTES_BANCAIRES_EN_BASE`). Les comptes précèdent déjà le brouillon dans l'ordre de restauration.
   { enfant: 'ecritures_brouillon', parent: 'comptes_bancaires', colonne: 'ouverture_compte_bancaire_id', aLaSuppression: 'bloque' },
+  // Le solde d'ouverture d'un compte ajouté (BANQUE-NEUF-Q1 (A), la préparée n° 69) : le compte dont la ligne ouvre la banque,
+  // sans action à la suppression, au graphe du jour sous `SOLDE_D_OUVERTURE_PREVU` seulement (`auGrapheDuSoldeDOuverture`).
+  { enfant: 'ecritures_brouillon', parent: 'comptes_bancaires', colonne: 'compte_bancaire_ajoute_id', aLaSuppression: 'bloque' },
   { enfant: 'ecritures_brouillon', parent: 'cotisations_declarees', colonne: 'cotisation_id', aLaSuppression: 'cascade' },
   { enfant: 'ecritures_brouillon', parent: 'declarations_tva', colonne: 'declaration_tva_id', aLaSuppression: 'bloque' },
   { enfant: 'ecritures_brouillon', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
@@ -1490,7 +1512,8 @@ export const RELATIONS: readonly Relation[] = RELATIONS_PREVUES
     && auGrapheDeLAffectation(r, AFFECTATION_PREVUE)
     && auGrapheDesEcrituresLibres(r, ECRITURES_LIBRES_PREVUES)
     && auGrapheDeLaContrePassation(r, CONTRE_PASSATION_DES_ECRITURES_LIBRES_PREVUE)
-    && auGrapheDesEcrituresDesSorties(r, ECRITURES_DES_SORTIES_PREVUES))
+    && auGrapheDesEcrituresDesSorties(r, ECRITURES_DES_SORTIES_PREVUES)
+    && auGrapheDuSoldeDOuverture(r, SOLDE_D_OUVERTURE_PREVU))
 
 // Les liens qu'une GARDE tient, et non une clé étrangère (ligne 41, étape R1, migration revision_des_soldes). Une preuve
 // de la révision cite une pièce ou un document de son dossier : la garde `garder_revision_preuve` le vérifie à

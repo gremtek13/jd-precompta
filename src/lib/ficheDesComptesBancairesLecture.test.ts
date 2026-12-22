@@ -7,7 +7,7 @@ import type { Predicat } from '../test/filtresPostgrest'
 // base porte sous chacun, lus en entier, sinon illisibles ; les exercices validés à part, illisibles sans retenir le reste ;
 // un retrait qui dit ce que la base n'a pas rendu. Données FICTIVES.
 
-const etat = vi.hoisted(() => ({ prevue: true }))
+const etat = vi.hoisted(() => ({ prevue: true, solde: false }))
 const faux = vi.hoisted(() => ({
   tables: {} as Record<string, Record<string, unknown>[]>,
   // Le compte annoncé d'une table, plus grand que ce qu'elle rend : une lecture partielle.
@@ -22,6 +22,9 @@ vi.mock('./comptesBancaires', async (original) => {
   const reel = await original<typeof import('./comptesBancaires')>()
   return { ...reel, get COMPTES_BANCAIRES_PREVUS() { return etat.prevue } }
 })
+
+// BANQUE-NEUF-Q1 (la préparée 69) : le drapeau du solde d'ouverture d'un compte ajouté, baissé, joué levé aussi.
+vi.mock('./soldeDOuvertureDrapeau', () => ({ get SOLDE_D_OUVERTURE_PREVU() { return etat.solde } }))
 
 vi.mock('./supabase', async () => {
   const { filtrer, predicatEq, predicatNot } = await import('../test/filtresPostgrest')
@@ -71,6 +74,7 @@ const compte = (id: string, dossier: string, principal: boolean) => ({
 
 beforeEach(() => {
   etat.prevue = true
+  etat.solde = false
   faux.tables = {
     comptes_bancaires: [compte('cb-p', 'd1', true), compte('cb-2', 'd1', false), compte('cb-x', 'd2', true)],
     lignes_bancaires: [
@@ -117,6 +121,28 @@ describe('lireLaFiche', () => {
     faux.erreurs.exercices_valides = { message: 'permission denied for table exercices_valides', code: '42501' }
     const refusee = await lireLaFiche('d1')
     expect(refusee.etat === 'lue' && refusee.exercices).toEqual({ etat: 'illisibles', motif: expect.stringMatching(/code 42501/) })
+  })
+
+  it('le solde d’ouverture d’un compte ajouté : baissé, rien ne se lit et l’usage n’en compte aucun ; levé, lu et compté, lu en partie illisible', async () => {
+    faux.tables.ecritures_brouillon = faux.tables.ecritures_brouillon.map((e) => ({ ...e, compte_bancaire_ajoute_id: null }))
+    faux.tables.ecritures_brouillon.push(
+      { id: 'e4', dossier_id: 'd1', ouverture_compte_bancaire_id: null, compte_bancaire_ajoute_id: 'cb-2' },
+      { id: 'e5', dossier_id: 'd2', ouverture_compte_bancaire_id: null, compte_bancaire_ajoute_id: 'cb-2' },
+    )
+    const baisse = await lireLaFiche('d1')
+    if (baisse.etat !== 'lue') throw new Error(baisse.motif)
+    expect(faux.appels.filter((t) => t === 'ecritures_brouillon')).toHaveLength(1)
+    expect(baisse.usages.get('cb-2')).toMatchObject({ ouvertures: 1, soldesDOuverture: 0 })
+    etat.solde = true
+    faux.appels = []
+    const leve = await lireLaFiche('d1')
+    if (leve.etat !== 'lue') throw new Error(leve.motif)
+    expect(faux.appels.filter((t) => t === 'ecritures_brouillon')).toHaveLength(2)
+    // La ligne de l'autre dossier ne compte pas.
+    expect(leve.usages.get('cb-2')).toMatchObject({ ouvertures: 1, soldesDOuverture: 1 })
+    faux.annonces.ecritures_brouillon = 9
+    const partielle = await lireLaFiche('d1')
+    expect(partielle.etat === 'illisible' && partielle.motif).toMatch(/^les écritures d’ouverture éclatée|^les soldes d’ouverture/)
   })
 
   it('les écritures d’ouverture éclatée lues en partie : toute la fiche est illisible, aucun geste', async () => {

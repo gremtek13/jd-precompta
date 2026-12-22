@@ -1130,24 +1130,32 @@ function analyserSelection(s: Schema, table: string, texte: string, profondeur =
   for (const entree of entreesDeSelection(texte)) {
     if (entree === '*') { tout = true; continue }
     if (/^\w+$/.test(entree)) { colonnes.push(entree); continue }
-    const jointure = /^(\w+)(!inner)?\(([\s\S]*)\)$/.exec(entree)
+    const jointure = /^(\w+)((?:!\w+)*)\(([\s\S]*)\)$/.exec(entree)
     if (jointure) {
       // Une ressource embarquée se rattache par LA clé étrangère entre les deux tables — lue dans le schéma, jamais
       // supposée —, dans un sens ou dans l'autre ; deux clés rendraient l'embarquement ambigu, ce que PostgREST refuse
-      // (PGRST201) : pas modélisé.
-      const versLeParent = s.relations.filter((r) => r.enfant === table && r.parent === jointure[1])
-      const versLesEnfants = s.relations.filter((r) => r.enfant === jointure[1] && r.parent === table)
+      // (PGRST201), sauf sous un INDICE (`relation!indice(…)`, 22/12/2026 : la préparée 69 pose une seconde clé entre le
+      // brouillon et les comptes bancaires) : le nom de la clé, ou sa colonne, comme PostgREST. `!inner` à part ; tout autre
+      // modificateur, ou deux indices, n'est pas modélisé.
+      const modificateurs = jointure[2].split('!').filter((m) => m !== '')
+      const indices = modificateurs.filter((m) => m !== 'inner')
+      if (indices.length > 1 || indices.includes('left')) throw new Error(`Faux PostgREST : « ${entree} », ses modificateurs ne sont pas modélisés`)
+      const indice = indices[0]
+      const vise = (r: RelationDuSchema) => indice === undefined || r.nom === indice || r.colonne === indice
+      const versLeParent = s.relations.filter((r) => r.enfant === table && r.parent === jointure[1] && vise(r))
+      const versLesEnfants = s.relations.filter((r) => r.enfant === jointure[1] && r.parent === table && vise(r))
       if (versLeParent.length + versLesEnfants.length === 0) {
-        throw new Error(`Faux PostgREST : aucune clé entre « ${table} » et « ${jointure[1]} » dans le schéma exporté`)
+        throw new Error(`Faux PostgREST : aucune clé entre « ${table} » et « ${jointure[1]} »${indice ? ` sous l'indice « ${indice} »` : ''} dans le schéma exporté`)
       }
       if (versLeParent.length + versLesEnfants.length > 1) {
         throw new Error(`Faux PostgREST : plusieurs clés entre « ${table} » et « ${jointure[1]} » — un embarquement ambigu, pas modélisé`)
       }
-      if (jointure[2] === '!inner' && profondeur > 0) throw new Error(`Faux PostgREST : « ${entree} », une jointure interne imbriquée, n'est pas modélisée`)
+      const interne = modificateurs.includes('inner')
+      if (interne && profondeur > 0) throw new Error(`Faux PostgREST : « ${entree} », une jointure interne imbriquée, n'est pas modélisée`)
       const [cle, sens] = versLeParent.length === 1 ? [versLeParent[0], 'parent' as const] : [versLesEnfants[0], 'enfants' as const]
       jointures.push({
         relation: jointure[1], selection: analyserSelection(s, jointure[1], jointure[3], profondeur + 1), sens, colonne: cle.colonne,
-        interne: jointure[2] === '!inner',
+        interne,
       })
       continue
     }

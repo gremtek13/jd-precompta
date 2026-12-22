@@ -253,6 +253,7 @@ const EXCEPTIONS: Readonly<Record<string, { nombre: number; raison: string }>> =
   'src/lib/profilQuadra.ts': { nombre: 1, raison: `${AUTRE_SOURCE} : l’EcritureLib du FEC réglementaire, déjà sous la règle, recopiée coupée à trente caractères dans l’enregistrement M de Quadra (EXP3)` },
   'src/lib/profilTra.ts': { nombre: 1, raison: `${AUTRE_SOURCE} : l’EcritureLib du FEC réglementaire, déjà sous la règle, recopiée coupée à trente-cinq caractères dans l’écriture du fichier TRA (EXP4)` },
   'src/lib/stocks.ts': { nombre: 1, raison: `${AUTRE_SOURCE} : l’écriture d’un stock de clôture déjà composée (« Stock final au 31/12/AAAA (compte) »), relayée à \`enregistrer_stock_de_cloture\`` },
+  'src/lib/soldeDOuvertureDUnCompteAjoute.ts': { nombre: 1, raison: `${AUTRE_SOURCE} : l’écriture du solde d’ouverture d’un compte ajouté déjà composée (« Solde d’ouverture du 512xxx au JJ/MM/AAAA », jamais le libellé du relevé ni celui du compte), relayée à \`ecrire_solde_d_ouverture\` (BANQUE-NEUF-Q1, la préparée 69)` },
 }
 
 describe('aucun libellé de la banque hors de la règle, dans une écriture composée', () => {

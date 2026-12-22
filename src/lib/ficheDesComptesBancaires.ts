@@ -38,24 +38,28 @@ import { ROLES_COMPTABLES, type PlanComptable } from './planComptable'
 /** Le premier exercice où un compte autre que le principal tient son propre 512 (MCB-Q7). */
 export const PREMIERE_ANNEE_DU_COMPTE_PROPRE = 2026
 
-/** Ce que la base porte sous un compte : ses mouvements (leur nombre, la première et la dernière date), ses relevés, et les
- *  lignes d'écriture qui éclatent l'ouverture vers lui (MCB5g : leur clé retient le compte à la suppression). */
+/** Ce que la base porte sous un compte : ses mouvements (leur nombre, la première et la dernière date), ses relevés, les
+ *  lignes d'écriture qui éclatent l'ouverture vers lui (MCB5g) et celles de son solde d'ouverture (BANQUE-NEUF-Q1, la préparée
+ *  69) — leurs clés, sans cascade, retiennent le compte à la suppression. */
 export interface UsageDUnCompte {
   mouvements: number
   releves: number
   ouvertures: number
+  soldesDOuverture: number
   premiere: string | null
   derniere: string | null
 }
 
-const SANS_USAGE: UsageDUnCompte = { mouvements: 0, releves: 0, ouvertures: 0, premiere: null, derniere: null }
+const SANS_USAGE: UsageDUnCompte = { mouvements: 0, releves: 0, ouvertures: 0, soldesDOuverture: 0, premiere: null, derniere: null }
 
-/** L'usage de chaque compte, tiré des mouvements, des contrôles et des lignes d'ouverture éclatée du dossier lus EN ENTIER
- *  (la lecture le garantit). */
+/** L'usage de chaque compte, tiré des mouvements, des contrôles, des lignes d'ouverture éclatée et de celles des soldes
+ *  d'ouverture du dossier lus EN ENTIER (la lecture le garantit ; sans la préparée 69, aucune ligne ne porte un solde
+ *  d'ouverture, et la lecture n'en rend aucune). */
 export function usageDesComptes(
   lignes: readonly { compte_bancaire_id: string | null; date: string }[],
   controles: readonly { compte_bancaire_id: string | null }[],
   ouvertures: readonly { ouverture_compte_bancaire_id: string | null }[],
+  soldesDOuverture: readonly { compte_bancaire_ajoute_id: string | null }[],
 ): ReadonlyMap<string, UsageDUnCompte> {
   const usages = new Map<string, UsageDUnCompte>()
   const de = (id: string) => usages.get(id) ?? { ...SANS_USAGE }
@@ -77,6 +81,11 @@ export function usageDesComptes(
     if (o.ouverture_compte_bancaire_id === null) continue
     const u = de(o.ouverture_compte_bancaire_id)
     usages.set(o.ouverture_compte_bancaire_id, { ...u, ouvertures: u.ouvertures + 1 })
+  }
+  for (const s of soldesDOuverture) {
+    if (s.compte_bancaire_ajoute_id === null) continue
+    const u = de(s.compte_bancaire_ajoute_id)
+    usages.set(s.compte_bancaire_ajoute_id, { ...u, soldesDOuverture: u.soldesDOuverture + 1 })
   }
   return usages
 }
@@ -341,11 +350,17 @@ export const RAISON_OUVERTURE_ECLATEE = (libelle: string) =>
   `L’écriture qui éclate l’ouverture d’un exercice vers le compte « ${libelle} » le cite : il ne se retire pas tant qu’elle `
   + 'le porte (elle se recompose dans l’onglet Écritures).'
 
+/** La clé du solde d'ouverture d'un compte ajouté (la préparée 69) de même : sans action, elle refuse en 23503. */
+export const RAISON_SOLDE_D_OUVERTURE = (libelle: string) =>
+  `Le solde d’ouverture du compte « ${libelle} » est écrit et le cite : il ne se retire pas tant qu’il le porte (ce solde se retire `
+  + 'd’abord, tant que son exercice n’est pas validé).'
+
 const REFUS_PORTE_DES_MOUVEMENTS = REFUS_DE_LA_GARDE.find((r) => r.cle === 'porte_des_mouvements') as (typeof REFUS_DE_LA_GARDE)[number]
 
 export function retraitDuCompte(c: CompteDuReleve, comptes: readonly CompteDuReleve[], usage: UsageDUnCompte): RetraitDUnCompte {
   if (porte(usage)) return { offert: false, raison: formuler(REFUS_PORTE_DES_MOUVEMENTS, c.libelle).message }
   if (usage.ouvertures > 0) return { offert: false, raison: RAISON_OUVERTURE_ECLATEE(c.libelle) }
+  if (usage.soldesDOuverture > 0) return { offert: false, raison: RAISON_SOLDE_D_OUVERTURE(c.libelle) }
   if (c.principal && comptes.some((a) => a.id !== c.id)) return { offert: false, raison: formuler(REFUS_PRINCIPAL_ABSENT).message }
   const suite = c.principal
     ? ' Le dossier ne tiendra plus aucun compte : le premier relevé importé recréera un compte principal.'

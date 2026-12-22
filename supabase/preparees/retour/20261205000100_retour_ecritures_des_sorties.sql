@@ -5,7 +5,8 @@
 -- (elle perdrait sa source) ou qu'un plan de dossier ou le modèle d'un cabinet règle un des trois rôles : retirer d'abord ces
 -- écritures (la liste vide de la fonction) et ces réglages. Il se refuse aussi tant que `sorties_a_la_validation` (n° 33) est en
 -- base (06/12/2026) : son filet lit `ecritures_brouillon.sortie_id` et appelle la composition de cette fonction, et lèverait à
--- toute validation ; son retour se joue d'abord. Aucune barre oblique inverse. Le drapeau `ECRITURES_DES_SORTIES_PREVUES` se
+-- toute validation ; son retour se joue d'abord. De même tant que `solde_d_ouverture_d_un_compte_ajoute` (n° 69, préparée le
+-- 22/12/2026) l'est : sa paire avec les sorties, posée en clair, lit `ecritures_brouillon.sortie_id`. Aucune barre oblique inverse. Le drapeau `ECRITURES_DES_SORTIES_PREVUES` se
 -- baisse AVANT de le coller.
 
 do $garde$
@@ -17,6 +18,11 @@ begin
   end if;
   if to_regprocedure('public.garder_sorties_a_la_validation()') is not null then
     raise exception 'La migration sorties_a_la_validation (n° 33) est encore en base : son filet lit les écritures des sorties ; jouer d''abord son retour.';
+  end if;
+  if to_regprocedure('public.solde_d_ouverture_attendu(uuid, uuid)') is not null
+     or to_regprocedure('public.ecrire_solde_d_ouverture(uuid, uuid, jsonb)') is not null
+     or to_regprocedure('public.garder_ecriture_solde_d_ouverture()') is not null then
+    raise exception 'La migration solde_d_ouverture_d_un_compte_ajoute (n° 69) est encore en base : sa paire avec les sorties lit ecritures_brouillon.sortie_id ; jouer d''abord son retour.';
   end if;
   if (select md5(replace(p.prosrc, chr(13), '')) from pg_catalog.pg_proc p
        where p.oid = to_regprocedure('public.ecrire_dotation_amortissement(uuid, integer, jsonb)')) is distinct from '8e0d58fa720e1c4981fef82586c59295' then

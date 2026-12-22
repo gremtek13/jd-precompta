@@ -45,6 +45,7 @@ import { OPTIONS_DES_CABINETS_EN_BASE } from './modulesDuCabinet'
 import { ECRITURES_LIBRES_PREVUES } from './ecritureLibre'
 import { CONTRE_PASSATION_DES_ECRITURES_LIBRES_PREVUE } from './contrePassationDesEcrituresLibres'
 import { ECRITURES_DES_SORTIES_PREVUES } from './rolesDeLaSortie'
+import { SOLDE_D_OUVERTURE_PREVU } from './soldeDOuvertureDrapeau'
 import { REGLAGES_D_EXPORT_PREVUS } from './reglagesDExport'
 import { JOURNAL_DES_EXPORTS_PREVU } from './journalDesExports'
 import { CODES_DES_CLIENTS_PREVUS } from './codesDesClients'
@@ -58,6 +59,7 @@ import {
   auGrapheDeLaCaisse,
   auGrapheDeLaContrePassation,
   auGrapheDesEcrituresDesSorties,
+  auGrapheDuSoldeDOuverture,
   auGrapheDeLEnvoiDesDevis,
   auGrapheDesAcomptes,
   auGrapheDesExemplaires,
@@ -229,7 +231,9 @@ describe('le filtre du plan', () => {
         && auGrapheDeLAffectation(r, AFFECTATION_PREVUE)
         && auGrapheDesEcrituresLibres(r, ECRITURES_LIBRES_PREVUES)
         && auGrapheDeLaContrePassation(r, CONTRE_PASSATION_DES_ECRITURES_LIBRES_PREVUE)
-        && auGrapheDesEcrituresDesSorties(r, ECRITURES_DES_SORTIES_PREVUES)))
+        && auGrapheDesEcrituresDesSorties(r, ECRITURES_DES_SORTIES_PREVUES)
+        // Depuis BANQUE-NEUF-Q1 (22/12/2026), la source du solde d'ouverture d'un compte ajouté (sauvegardeSoldeDOuverture.test.ts).
+        && auGrapheDuSoldeDOuverture(r, SOLDE_D_OUVERTURE_PREVU)))
     expect(ORDRE_RESTAURATION).toEqual(ORDRE_RESTAURATION_PREVU.filter((t) => auPlanAujourdHui(t)))
     expect(Object.keys(CHEMINS_DOSSIER)).toEqual(Object.keys(CHEMINS_DOSSIER_PREVUS).filter((t) => auPlanAujourdHui(t)))
     expect(Object.keys(CLES_PRIMAIRES)).toEqual(Object.keys(CLES_PRIMAIRES_PREVUES).filter((t) => auPlanAujourdHui(t)))

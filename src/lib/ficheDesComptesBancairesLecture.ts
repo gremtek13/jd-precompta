@@ -1,10 +1,11 @@
 import { supabase } from './supabase'
-import { lireTout } from './lectureComplete'
+import { lireTout, type LectureComplete } from './lectureComplete'
 import { messageErreur } from './messageErreur'
 import { lireLesComptesDuDossier } from './comptesBancairesLecture'
 import { COMPTES_BANCAIRES_PREVUS } from './comptesBancaires'
 import { usageDesComptes, type ExercicesValidesLus, type LigneDeLaFiche, type UsageDUnCompte } from './ficheDesComptesBancaires'
 import type { CompteDuReleve } from './importParCompte'
+import { SOLDE_D_OUVERTURE_PREVU } from './soldeDOuvertureDrapeau'
 
 // La lecture et les écritures de la fiche des comptes bancaires (ligne 26.6, MCB6 ; pages/dossier/ComptesBancairesCard.tsx).
 // La lecture ne rejette jamais : les comptes (lib/comptesBancairesLecture.ts, la lecture écrite une fois), puis ce que la base
@@ -42,7 +43,7 @@ export async function lireLaFiche(dossierId: string): Promise<LectureDeLaFiche> 
   // Drapeau baissé, la table et la colonne n'existent pas : rien ne se lit (la carte ne se monte pas non plus).
   if (!COMPTES_BANCAIRES_PREVUS) return { dossierId, etat: 'illisible', motif: 'les comptes bancaires ne sont pas encore en base' }
   try {
-    const [comptes, lignes, controles, ouvertures, exercices] = await Promise.all([
+    const [comptes, lignes, controles, ouvertures, soldes, exercices] = await Promise.all([
       lireLesComptesDuDossier(dossierId),
       lireTout<{ compte_bancaire_id: string | null; date: string }>((debut, fin) =>
         supabase.from('lignes_bancaires').select('compte_bancaire_id, date', { count: 'exact' })
@@ -54,6 +55,13 @@ export async function lireLaFiche(dossierId: string): Promise<LectureDeLaFiche> 
       lireTout<{ ouverture_compte_bancaire_id: string | null }>((debut, fin) =>
         supabase.from('ecritures_brouillon').select('id, ouverture_compte_bancaire_id', { count: 'exact' })
           .eq('dossier_id', dossierId).not('ouverture_compte_bancaire_id', 'is', null).order('id').range(debut, fin)),
+      // BANQUE-NEUF-Q1 (la préparée 69) : une ligne du solde d'ouverture d'un compte ajouté le retient de même (sa clé, sans
+      // cascade). Drapeau baissé, la colonne n'est pas en base et aucune ligne ne la porte : rien ne se lit, l'usage n'en compte aucune.
+      SOLDE_D_OUVERTURE_PREVU
+        ? lireTout<{ compte_bancaire_ajoute_id: string | null }>((debut, fin) =>
+          supabase.from('ecritures_brouillon').select('id, compte_bancaire_ajoute_id', { count: 'exact' })
+            .eq('dossier_id', dossierId).not('compte_bancaire_ajoute_id', 'is', null).order('id').range(debut, fin))
+        : Promise.resolve<LectureComplete<{ compte_bancaire_ajoute_id: string | null }>>({ lignes: [], complete: true, motif: null }),
       lireLesExercicesValides(dossierId),
     ])
     if (comptes.etat === 'sans_objet' || comptes.etat === 'en_cours') return { dossierId, etat: 'illisible', motif: 'les comptes bancaires ne sont pas lus' }
@@ -63,9 +71,12 @@ export async function lireLaFiche(dossierId: string): Promise<LectureDeLaFiche> 
     if (!ouvertures.complete) {
       return { dossierId, etat: 'illisible', motif: `les écritures d’ouverture éclatée : ${ouvertures.motif ?? 'lecture incomplète'}` }
     }
+    if (!soldes.complete) {
+      return { dossierId, etat: 'illisible', motif: `les soldes d’ouverture des comptes ajoutés : ${soldes.motif ?? 'lecture incomplète'}` }
+    }
     return {
       dossierId, etat: 'lue', comptes: comptes.comptes, exercices,
-      usages: usageDesComptes(lignes.lignes, controles.lignes, ouvertures.lignes),
+      usages: usageDesComptes(lignes.lignes, controles.lignes, ouvertures.lignes, soldes.lignes),
     }
   } catch (erreur) {
     return { dossierId, etat: 'illisible', motif: messageErreur(erreur, 'lecture impossible') }

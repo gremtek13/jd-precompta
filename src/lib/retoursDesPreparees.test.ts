@@ -169,7 +169,9 @@ describe('les retours des préparées se jouent à rebours : chaque dépendance 
     for (const r of RANGEES) expect(r.fichiers, r.no).toHaveLength(1)
     for (const s of LES_SORTIES) expect(TABLEAU.preparees.some((p) => p.no === s.no || p.fichier.endsWith(`_${s.nom}.sql`)), s.no).toBe(false)
     const trouvees = RELEVE_DES_SORTIES.map(cle)
-    for (const c of ['26←30', '26←33', '26←34', '30←33', '26←50', '30←50', '33←50']) expect(trouvees, c).toContain(c)
+    // Et 30←69 (22/12/2026) : la préparée 69 (le solde d'ouverture d'un compte ajouté) pose en clair sa paire avec `sortie_id`, et
+    // le retour de la 30 se refuse tant qu'une de ses trois fonctions est en base.
+    for (const c of ['26←30', '26←33', '26←34', '30←33', '26←50', '30←50', '33←50', '30←69']) expect(trouvees, c).toContain(c)
     expect(fautes(RELEVE_DES_SORTIES)).toEqual({})
     // « Après » de chacune dit exactement les dépendances relevées entre elles : l'ordre de leur application, et de leurs retours à rebours.
     for (const s of SORTIES_RANGEES) {

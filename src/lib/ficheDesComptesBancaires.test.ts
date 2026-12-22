@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   avertissementDuSoldeHorsDesComptes, ceQuiResteModifiable, changements, comptesDesRolesDuPlan, confirmationDeLaCreation, confirmationDeLaModification, jugerLaCreation,
-  jugerLaModification, PREMIERE_ANNEE_DU_COMPTE_PROPRE, premiereAnneeOuverte, RAISON_OUVERTURE_ECLATEE, REFUS_ANNEE_DU_COMPTE_PROPRE,
+  jugerLaModification, PREMIERE_ANNEE_DU_COMPTE_PROPRE, premiereAnneeOuverte, RAISON_OUVERTURE_ECLATEE, RAISON_SOLDE_D_OUVERTURE, REFUS_ANNEE_DU_COMPTE_PROPRE,
   REFUS_ANNEE_VALIDEE, REFUS_EXERCICES_ILLISIBLES, REFUS_FIN_D_IDENTIFIANT, REFUS_OUVERTURE_A_LA_CREATION, REFUS_OUVERTURE_EFFACEE,
   regleDuComptePropreDite, retraitDuCompte, saisieDuCompte, saisieNeuve, usageDesComptes, type ExercicesValidesLus, type SaisieDeLaFiche, type UsageDUnCompte,
 } from './ficheDesComptesBancaires'
@@ -17,8 +17,8 @@ import type { CompteDuReleve } from './importParCompte'
 const ROLES = comptesDesRolesDuPlan(PLAN_PAR_DEFAUT)
 const PRINCIPAL: CompteDuReleve = { id: 'cb-p', libelle: 'Compte principal', principal: true, fin_d_identifiant: null, compte: null, compte_propre_depuis: null, ouvert_le: null, clos_le: null }
 const SECOND: CompteDuReleve = { id: 'cb-2', libelle: 'Compte pro 2', principal: false, fin_d_identifiant: '4567', compte: '512100', compte_propre_depuis: '2026-01-01', ouvert_le: '2025-03-01', clos_le: null }
-const VIDE: UsageDUnCompte = { mouvements: 0, releves: 0, ouvertures: 0, premiere: null, derniere: null }
-const PORTE: UsageDUnCompte = { mouvements: 3, releves: 1, ouvertures: 0, premiere: '2025-03-04', derniere: '2026-02-10' }
+const VIDE: UsageDUnCompte = { mouvements: 0, releves: 0, ouvertures: 0, soldesDOuverture: 0, premiere: null, derniere: null }
+const PORTE: UsageDUnCompte = { mouvements: 3, releves: 1, ouvertures: 0, soldesDOuverture: 0, premiere: '2025-03-04', derniere: '2026-02-10' }
 // Aucun exercice validé, lus en entier : l'état de tous les jugements d'avant MCB6-Q2.
 const AUCUN: ExercicesValidesLus = { etat: 'lus', annees: [] }
 const saisie = (o: Partial<SaisieDeLaFiche>): SaisieDeLaFiche => ({ libelle: 'Compte pro 3', compte: '512200', depuis: '2026', ouvertLe: '2026-02-01', closLe: '', finDIdentifiant: '', ...o })
@@ -29,10 +29,12 @@ describe('ce que la base porte sous chaque compte', () => {
       [{ compte_bancaire_id: 'a', date: '2025-05-02' }, { compte_bancaire_id: 'a', date: '2025-01-03' }, { compte_bancaire_id: 'b', date: '2026-01-01' }, { compte_bancaire_id: null, date: '2024-01-01' }],
       [{ compte_bancaire_id: 'a' }, { compte_bancaire_id: 'c' }],
       [{ ouverture_compte_bancaire_id: 'e' }, { ouverture_compte_bancaire_id: 'e' }, { ouverture_compte_bancaire_id: null }],
+      [{ compte_bancaire_ajoute_id: 'f' }, { compte_bancaire_ajoute_id: 'f' }, { compte_bancaire_ajoute_id: 'c' }, { compte_bancaire_ajoute_id: null }],
     )
-    expect(u.get('a')).toEqual({ mouvements: 2, releves: 1, ouvertures: 0, premiere: '2025-01-03', derniere: '2025-05-02' })
-    expect(u.get('c')).toEqual({ mouvements: 0, releves: 1, ouvertures: 0, premiere: null, derniere: null })
-    expect(u.get('e')).toEqual({ mouvements: 0, releves: 0, ouvertures: 2, premiere: null, derniere: null })
+    expect(u.get('a')).toEqual({ mouvements: 2, releves: 1, ouvertures: 0, soldesDOuverture: 0, premiere: '2025-01-03', derniere: '2025-05-02' })
+    expect(u.get('c')).toEqual({ mouvements: 0, releves: 1, ouvertures: 0, soldesDOuverture: 1, premiere: null, derniere: null })
+    expect(u.get('e')).toEqual({ mouvements: 0, releves: 0, ouvertures: 2, soldesDOuverture: 0, premiere: null, derniere: null })
+    expect(u.get('f')).toEqual({ mouvements: 0, releves: 0, ouvertures: 0, soldesDOuverture: 2, premiere: null, derniere: null })
     expect(u.has('d')).toBe(false)
   })
 })
@@ -239,13 +241,25 @@ describe('MCB6-Q1 : retirer un compte créé par erreur, seulement quand la base
       .sort()
     expect(relations).toEqual([
       'controles_releves_bancaires.compte_bancaire_id bloque', // usage.releves
+      'ecritures_brouillon.compte_bancaire_ajoute_id bloque', // usage.soldesDOuverture (BANQUE-NEUF-Q1, la préparée 69, 22/12/2026)
       'ecritures_brouillon.ouverture_compte_bancaire_id bloque', // usage.ouvertures (MCB5g, en production depuis le 27/11/2026)
       'lignes_bancaires.compte_bancaire_id bloque', // usage.mouvements
     ])
-    // Chacune des trois retient le retrait, à elle seule.
-    for (const u of [{ mouvements: 1 }, { releves: 1 }, { ouvertures: 1 }]) {
+    // Chacune des quatre retient le retrait, à elle seule.
+    for (const u of [{ mouvements: 1 }, { releves: 1 }, { ouvertures: 1 }, { soldesDOuverture: 1 }]) {
       expect(retraitDuCompte(SECOND, [PRINCIPAL, SECOND], { ...VIDE, ...u }).offert, JSON.stringify(u)).toBe(false)
     }
+  })
+
+  it('le solde d’ouverture d’un compte ajouté le retient (la préparée 69) : sa clé, sans cascade, et la sauvegarde la dit bloquante', () => {
+    expect(retraitDuCompte(SECOND, [PRINCIPAL, SECOND], { ...VIDE, soldesDOuverture: 2 })).toEqual({ offert: false, raison: RAISON_SOLDE_D_OUVERTURE('Compte pro 2') })
+    // Après l'ouverture éclatée, dans l'ordre où la base juge (les deux clés, à la fin de l'instruction) ; avant le principal présent.
+    expect(retraitDuCompte(SECOND, [PRINCIPAL, SECOND], { ...VIDE, ouvertures: 1, soldesDOuverture: 1 })).toEqual({ offert: false, raison: RAISON_OUVERTURE_ECLATEE('Compte pro 2') })
+    expect(retraitDuCompte(PRINCIPAL, [PRINCIPAL, SECOND], { ...VIDE, soldesDOuverture: 1 })).toEqual({ offert: false, raison: RAISON_SOLDE_D_OUVERTURE('Compte principal') })
+    const p69 = readFileSync('supabase/preparees/20261222100000_solde_d_ouverture_d_un_compte_ajoute.sql', 'utf8')
+    expect(p69).toContain('constraint ecritures_brouillon_compte_bancaire_ajoute references public.comptes_bancaires (id);')
+    expect(readFileSync('src/lib/sauvegarde.ts', 'utf8'))
+      .toContain("{ enfant: 'ecritures_brouillon', parent: 'comptes_bancaires', colonne: 'compte_bancaire_ajoute_id', aLaSuppression: 'bloque' }")
   })
 
   it('une écriture qui éclate l’ouverture vers lui le retient : sa clé, sans cascade, et la sauvegarde la dit bloquante', () => {
