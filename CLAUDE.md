@@ -1754,8 +1754,8 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
 - **Rapprochement** : valider automatiquement demande TROIS signaux ; un lot n'écrit que ce qui n'a qu'un candidat dans
   les DEUX sens ; la banque fait foi sous `min(2 %, 5 €)` ; un mouvement n'a qu'un lien
   (`lignes_bancaires_un_seul_rapprochement`) ; une pièce et une échéance candidates du même mouvement le laissent hors du lot (RAPP-Q1), l'échéance cherchée à sept jours, rapprochée à cinq seulement (RAPP3-Q1 (A)) → « LA BANQUE FAIT FOI, MAIS SOUS UN SEUIL ». « Associer » relit la pièce sous sa version lue (`updated_at`) avant
-  d'écrire et refuse une pièce changée depuis, puis relit (`lib/versionDeLaPieceAssociee.ts`, VERROU57-Q2 (A)) ; ni « Tout rapprocher »
-  ni le règlement groupé, ni la base (VERROU57-Q3, Q4 ouvertes) → « 20/12/2026 — REV-CAISSE-Q1 ET VERROU57-Q2 ». **Un exercice validé se
+  d'écrire et refuse une pièce changée depuis, puis relit (`lib/versionDeLaPieceAssociee.ts`, VERROU57-Q2 (A)) ; « Tout rapprocher » écarte
+  la pièce changée, « N sur M », le règlement groupé ne part pas (VERROU57-Q4 (A)) ; rien en base (VERROU57-Q3 (B)) → « 22/12/2026 — VERROU57-Q4 ET Q3 ». **Un exercice validé se
   fige** par DÉCLENCHEURS, frontière au 31 décembre, deux sorties seulement (suppression du dossier, restauration) ; une
   échéance de cotisation se fige à la date qui la compte ; préalables dits avant le clic (`prealablesValidation.ts`), chaque
   refus de `valider_exercice` et des déclencheurs de ses tables rangé dans `refusDeLaValidation.test.ts`, qui part de l'export

@@ -61228,3 +61228,11 @@ par la lecture des moteurs (`lireLesPartsProfessionnelles`, dans le `Promise.all
 comme Clôture : baissé, l'absence, sans un appel, la fiche d'hier ; levé et illisibles, aucun calcul, aucun geste, le motif dit. Le scanner des appelants n'a plus
 d'exception (plancher ramené à 7 appels : le jugement sans les parts n'est plus appelé). Les deux états joués par accesseur dans ImmobilisationsTabSortie.test.tsx ;
 la démonstration (script et son test) passe l'absence, dite. Reste avant le drapeau : la préparée 65, `types.ts`, l'export et le drapeau levé dans un même commit.
+
+
+### 22/12/2026 — VERROU57-Q4 ET Q3
+
+Les deux réponses du cabinet du 21/12/2026, sans migration :
+- VERROU57-Q4 (A) : « Tout rapprocher » relit chaque pièce du lot sous sa version lue (`relireLaPiece`, la relecture d'« Associer » mise en commun), avant toute écriture ; une pièce changée ou dont la relecture est refusée s'écarte, comptée et dite (`phraseDesPiecesEcarteesDuLot`, « N rapprochement[s] sur M »), les autres s'écrivent, l'écran se relit ; une relecture coupée arrête le lot avant toute écriture (`phraseDeLaCoupureDuLot`, « 0 sur M »). Le règlement groupé relit ses pièces de même : ses parts faisant ensemble le mouvement, une seule pièce changée, illisible ou une coupure retient tout le règlement (`refusDuReglementGroupeRelu`, « N pièce[s] sur M »), aucune écriture partie. Le jugement dans `lib/versionDeLaPieceAssociee.ts` (`jugerLesRelectures`), pur et testé.
+- VERROU57-Q3 (B) : rien en base ; la fenêtre de quelques millisecondes entre la relecture et la mise à jour du mouvement reste, dite dans le module.
+- Les faux clients de trois tests de Banque (candidats, exemplaires, lotsDesVentes) appliquent désormais les filtres de cette relecture ; trois tests d'écran (pièce changée puis relue, coupure puis refus, règlement groupé retenu), que la relecture neutralisée fait rougir.
