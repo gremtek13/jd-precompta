@@ -743,7 +743,10 @@ describe('les essais de la base, rejoués en production', () => {
     // `couvertureDuReleveParCompte` (14), `banqueClient` (86), `caseDossier` (80), `lecturesDuClientResserrees` (100) et
     // `comptesBancaires` (38) aussi, sans EN ATTENTE. Restent « apres » : `factureInternationale` (e7a),
     // `identifiantDuFichierEreporting` et `verrouDeLaPieceReglee` (57), préparées, pas appliquées.
-    expect(cas.length).toBe(20)
+    // Vingt et un le 22/12/2026 : `partProfessionnelleDesBiens` (MIXTE-Q1 (A) et MIXTE3-Q2 (A), `part_professionnelle_des_biens`,
+    // préparée 65) entré dans la famille « apres », après sa migration préparée ; 51 lignes justes sur une copie de la réplique à
+    // 332 munie d'elle (les deux côtés de la sortie et du véhicule, six mutations qui mordent), sa ligne « EN ATTENTE » seule sans elle.
+    expect(cas.length).toBe(21)
     for (const [essai, c] of cas) {
       expect(CLASSEMENT.production, essai).toContain(essai)
       expect(c.raison.length, essai).toBeGreaterThan(20)
