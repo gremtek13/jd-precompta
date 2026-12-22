@@ -4,10 +4,14 @@ import SortieDUnBien from './SortieDUnBien'
 import type { SortieEnBase } from '../../lib/sortieDImmobilisationEnBase'
 import type { Immobilisation } from '../../lib/types'
 import type { EtatDeLaSortieEcrite } from '../../lib/etatDeLaSortieEcrite'
-import { PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES, type PartsProfessionnellesDesBiens } from '../../lib/partProfessionnelleDesBiens'
+import {
+  PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES, REFUS_DE_LA_GARDE_DES_PARTS_PROFESSIONNELLES, type PartsProfessionnellesDesBiens,
+} from '../../lib/partProfessionnelleDesBiens'
 import { MOTIF_DES_PARTS_PROFESSIONNELLES } from '../../lib/partProfessionnelleDesBiensDesMoteurs'
 import { REFUS_DE_DEUX_PARTS_D_UNE_ANNEE } from '../../lib/sortieDImmobilisation'
-import { exerciceAvecLaSaisie, jugerLaSaisie, lignesDuCalcul, phraseDuReport, SAISIE_DE_SORTIE_VIDE } from '../../lib/sortieDImmobilisationVue'
+import {
+  calculAvecLesParts, exerciceAvecLaSaisie, jugerLaSaisie, lignesDuCalcul, phraseDuReport, SAISIE_DE_SORTIE_VIDE,
+} from '../../lib/sortieDImmobilisationVue'
 
 // LA SORTIE D'UN BIEN, À L'ÉCRAN (conception 63, SORTIE2) — l'état LEVÉ du drapeau : l'onglet ne monte ce composant que sous
 // `SORTIE_D_IMMOBILISATION_PREVUE` (l'état baissé : ImmobilisationsTabSortie.test.tsx). Ce que garde ce test : le calcul et les
@@ -316,6 +320,36 @@ describe('SortieDUnBien — les parts professionnelles des biens (MIXTE4)', () =
     monter()
     saisirLeBofip()
     expect(lignesAffichees()).toEqual(lignesDuCalcul(sans.calcul, sans.sortie.quotePart).map((l) => [l.libelle, l.valeur]))
+    // Rien de la quote-part des parts (MIXTE3-Q1 (A)) : ni table année par année, ni phrase, ni avis.
+    expect(screen.queryByRole('table', { name: 'Amortissements déduits de Véhicule, année par année' })).toBeNull()
+    expect(document.querySelector('[data-quote-part-de-la-sortie]')).toBeNull()
+    expect(document.querySelector('[data-avis-de-la-quote-part]')).toBeNull()
+  })
+
+  it('lues : la quote-part et son calcul se disent avant le clic, les déduits année par année, et l’avis (MIXTE3-Q1 (A))', () => {
+    const avec = jugerLaSaisie(VEHICULE, BOFIP, [], LUES)
+    if (!avec.sortie) throw new Error('la saisie du BOFiP se juge')
+    const dit = calculAvecLesParts('v-1', avec.sortie, LUES)
+    if (!dit) throw new Error('le bien porte ses parts')
+    monter({ partsDesBiens: LUES })
+    saisirLeBofip()
+    const table = screen.getByRole('table', { name: 'Amortissements déduits de Véhicule, année par année' })
+    expect([...table.querySelectorAll('tr')].map((tr) => [tr.querySelector('th')?.textContent, tr.querySelector('td')?.textContent]))
+      .toEqual(dit.lignes.map((l) => [l.libelle, l.valeur]))
+    expect(dit.lignes).toHaveLength(4)
+    expect(document.querySelector('[data-quote-part-de-la-sortie]')?.textContent).toBe(dit.phrase)
+    // L'usage entier sous des parts d'un dixième : l'avis, et le geste reste offert.
+    expect(document.querySelector('[data-avis-de-la-quote-part]')?.textContent).toBe(dit.avis)
+    expect(dit.avis).not.toBeNull()
+    expect(bouton('Sortir du registre').disabled).toBe(false)
+  })
+
+  it('une part d’une année qui suit la sortie : refusée avant le clic, aux mots de la garde inverse (MIXTE3-Q2 (A))', () => {
+    monter({ partsDesBiens: { etat: 'lues', parts: [part(2021, 1, 2), part(2024, 1, 2)] } })
+    saisirLeBofip()
+    expect(document.querySelector('[data-refus-de-la-sortie]')?.textContent)
+      .toBe(REFUS_DE_LA_GARDE_DES_PARTS_PROFESSIONNELLES.sortieAvantUnePart.replace('%', '2024'))
+    expect(bouton('Sortir du registre').disabled).toBe(true)
   })
 
   it('deux parts d’une même année : la sortie se refuse avant le clic', () => {

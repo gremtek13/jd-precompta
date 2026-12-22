@@ -7,7 +7,9 @@
 -- Il se refuse aussi tant qu'une préparée qui s'appuie sur la table est en base (06/12/2026) : `ecritures_des_sorties` (n° 30),
 -- `sorties_a_la_validation` (n° 33) et `biens_sortis_figes` (n° 34) lisent `sorties_d_immobilisations` dans le corps de leurs
 -- fonctions, que la table retirée laisserait en place, chacune levant à son premier appel (la garde des biens à toute écriture
--- d'un bien, le filet à toute validation). Leurs retours se jouent d'abord, à rebours de la chaîne : 34, 33, puis 30.
+-- d'un bien, le filet à toute validation). Leurs retours se jouent d'abord, à rebours de la chaîne : 34, 33, puis 30. Et la
+-- préparée 65 (`part_professionnelle_des_biens`, conception 71) les lit dans sa garde et pose sur elles sa garde inverse
+-- (MIXTE3-Q2 (A), 22/12/2026) : son retour d'abord, avant tous (65, 34, 33, puis 30).
 
 do $garde$
 declare
@@ -24,10 +26,13 @@ begin
       ('sorties_a_la_validation', 'public.garder_sorties_a_la_validation()'),
       ('ecritures_des_sorties', 'public.ecrire_sortie_d_immobilisation(uuid, jsonb)'),
       ('ecritures_des_sorties', 'public.garder_sortie_citee_par_une_ecriture()'),
-      ('ecritures_des_sorties', 'public.garder_lignes_de_la_sortie()')) as x(migration, fonction)
+      ('ecritures_des_sorties', 'public.garder_lignes_de_la_sortie()'),
+      ('part_professionnelle_des_biens', 'public.garder_parts_professionnelles_des_biens()'),
+      ('part_professionnelle_des_biens', 'public.garder_vehicules_au_reel_hors_des_parts_des_biens()'),
+      ('part_professionnelle_des_biens', 'public.garder_sorties_d_immobilisations_hors_des_parts_des_biens()')) as x(migration, fonction)
    where to_regprocedure(x.fonction) is not null;
   if v_reste is not null then
-    raise exception 'retour_sorties_d_immobilisations : une migration qui lit les sorties est encore en base (%) ; jouer d''abord son retour, à rebours de la chaîne (34, 33, puis 30).', v_reste;
+    raise exception 'retour_sorties_d_immobilisations : une migration qui lit les sorties est encore en base (%) ; jouer d''abord son retour, à rebours de la chaîne (65, 34, 33, puis 30).', v_reste;
   end if;
   if exists (select 1 from public.sorties_d_immobilisations) then
     raise exception 'retour_sorties_d_immobilisations : des sorties existent ; les relever et les retirer d''abord.';

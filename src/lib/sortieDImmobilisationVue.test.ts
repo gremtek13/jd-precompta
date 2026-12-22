@@ -12,10 +12,10 @@ import {
   ENTIER, plusEtMoinsValuesPourLa2035, REFUS_DE_DEUX_PARTS_D_UNE_ANNEE, refusDesExonerationsEnDesaccord, sortieDUnBien, sortieDUnBienAvecSesParts,
   SORTIES_ABSENTES, type SortieAJuger,
 } from './sortieDImmobilisation'
-import { PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES } from './partProfessionnelleDesBiens'
+import { PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES, REFUS_DE_LA_GARDE_DES_PARTS_PROFESSIONNELLES } from './partProfessionnelleDesBiens'
 import { REFUS_DE_LA_GARDE_DES_SORTIES, type SortieEnBase } from './sortieDImmobilisationEnBase'
 import {
-  centimesSaisis, colonnesDeLaSortie, phraseDeLaProposition, exerciceAvecLaSaisie, avisDesExonerationsEnDesaccord, exerciceEtProposition, jugerLaSaisie, phraseDuReport, quotePartSaisie,
+  calculAvecLesParts, centimesSaisis, colonnesDeLaSortie, phraseDeLaProposition, exerciceAvecLaSaisie, avisDesExonerationsEnDesaccord, exerciceEtProposition, jugerLaSaisie, phraseDuReport, quotePartSaisie,
   PHRASE_DU_CHOIX_DE_L_EXONERATION, REFUS_DE_L_EXONERATION_NON_PROPOSEE, saisieDeLaSortieEnBase,
   refusDeLaGardeAvantLeClic, refusDeLaSortieGardee, SAISIE_DE_SORTIE_VIDE, type SaisieDeLaSortie,
 } from './sortieDImmobilisationVue'
@@ -320,5 +320,87 @@ describe('le jugement de la saisie sous les parts professionnelles des biens (MI
 
   it('deux parts d’une même année du bien : refusée avant le clic, comme la 2035 la refuse', () => {
     expect(jugerLaSaisie(VEHICULE, saisie(), [], lues(part(2021, 1, 2), part(2021, 3, 4))).refus).toBe(REFUS_DE_DEUX_PARTS_D_UNE_ANNEE)
+  })
+
+  it('une sortie datée d’une année qui précède une part du bien : refusée avant le clic, aux mots de la garde inverse (MIXTE3-Q2 (A))', () => {
+    const refus = jugerLaSaisie(VEHICULE, saisie(), [], lues(part(2022, 1, 2), part(2025, 1, 2), part(2024, 1, 2))).refus
+    expect(refus).toBe(REFUS_DE_LA_GARDE_DES_PARTS_PROFESSIONNELLES.sortieAvantUnePart.replace('%', '2024'))
+    expect(refus).toBe('Ce bien porte une part professionnelle en 2024, une année qui suit cette sortie : retirez les parts des années d\'après la sortie avant de l\'enregistrer.')
+    // L'année de la sortie garde sa part ; les parts d'un autre bien n'y touchent pas ; la garde des sorties parle d'abord.
+    expect(jugerLaSaisie(VEHICULE, saisie(), [], lues(part(2023, 1, 2), part(2024, 1, 2, 'autre'))).refus).toBeNull()
+    expect(jugerLaSaisie(VEHICULE, saisie(), [2023], lues(part(2024, 1, 2))).refus).toBe(refusDeLaGardeAvantLeClic(
+      jugerLaSaisie(VEHICULE, saisie(), [], ABSENTES).sortie!, [2023]))
+  })
+})
+
+// LA QUOTE-PART ET SON CALCUL DITS AVANT LE CLIC (MIXTE3-Q1 (A), tranchée par le cabinet le 21/12/2026) : pour un bien qui porte des
+// parts professionnelles, les amortissements déduits année par année, la quote-part du résultat (celle de la sortie, MIXTE2-Q3 (A)) et
+// les parts lues ; sans part, rien de plus (l'écran d'hier).
+describe('la quote-part et son calcul, avant le clic (MIXTE3-Q1 (A))', () => {
+  // L'ordinateur de la conception 71 : 3 000 €, acquis le 01/01/2025, trois ans, cédé 4 000 € le 01/01/2027.
+  const ORDINATEUR: Immobilisation = {
+    id: 'b1', dossier_id: 'd1', piece_id: null, nature_id: 'n-info', libelle: 'Ordinateur', valeur: 3000, date_acquisition: '2025-01-01',
+    date_mise_en_service: null, duree_annees: 3, created_at: '2025-01-02T10:00:00Z',
+  }
+  const part = (annee: number, n: number, d: number, bien = 'b1') => ({
+    id: `p-${bien}-${annee}`, dossier_id: 'd1', immobilisation_id: bien, annee, part_pro_numerateur: n, part_pro_denominateur: d,
+    cree_par: null, cree_le: '2025-01-01T00:00:00Z', modifiee_le: '2025-01-01T00:00:00Z',
+  })
+  const lues = (...parts: ReturnType<typeof part>[]) => ({ etat: 'lues' as const, parts })
+  const cession = (o: Partial<SaisieDeLaSortie> = {}) => ({ ...SAISIE_DE_SORTIE_VIDE, nature: 'cession' as const, date: '2027-01-01', prix: '4000', ...o })
+  const espaces = (s: string) => s.replace(/\s/g, ' ')
+  const dire = (s: SaisieDeLaSortie, parts: ReturnType<typeof lues>) => {
+    const j = jugerLaSaisie(ORDINATEUR, s, [], parts)
+    if (!j.sortie) throw new Error(j.refus ?? 'la saisie se juge')
+    return { j, dit: calculAvecLesParts('b1', j.sortie, parts) }
+  }
+
+  it('la moitié en 2025, rien en 2026 : chaque année à sa part, sinon à la quote-part de la sortie, leur somme les déduits', () => {
+    const { j, dit } = dire(cession({ quotePart: '2/3' }), lues(part(2025, 1, 2)))
+    expect(dit?.lignes.map((l) => [espaces(l.libelle), espaces(l.valeur)])).toEqual([
+      ['Déduits de 2025 : 1 000,00 € de dotation × 1/2, la part professionnelle de l’année', '500,00 €'],
+      ['Déduits de 2026 : 1 000,00 € de dotation × 2/3, la quote-part de la sortie (l’année ne porte pas de part)', '666,67 €'],
+    ])
+    expect(j.calcul?.amortissementsDeduits).toBe(50000 + 66667)
+    expect(dit?.phrase).toBe('La quote-part du résultat est celle de la sortie, 2/3 : l’usage professionnel qui a été fait du bien, que vous '
+      + 'dites (BOI-BNC-BASE-30-20, § 10). Les parts professionnelles des années (2025 : 1/2) ne la remplacent pas : elles comptent les '
+      + 'amortissements déduits, année par année, ci-dessus.')
+    expect(dit?.avis).toBeNull()
+  })
+
+  it('la sortie à l’usage entier quand les parts disent un usage en partie privé : un avis, jamais un refus', () => {
+    const { j, dit } = dire(cession(), lues(part(2025, 1, 2), part(2026, 3, 4)))
+    expect(j.refus).toBeNull()
+    expect(dit?.phrase).toContain('celle de la sortie, l’usage entier (champ vide)')
+    expect(dit?.phrase).toContain('(2025 : 1/2 ; 2026 : 3/4)')
+    expect(dit?.avis).toMatch(/^Les parts des années disent un usage en partie privé/)
+    // Des parts toutes professionnelles : aucun avis.
+    expect(dire(cession(), lues(part(2025, 1, 1), part(2026, 1, 1))).dit?.avis).toBeNull()
+  })
+
+  it('un cumul repris : sa part déduite dite, sur sa ligne ; la base admise d’un véhicule, sur l’année qu’elle limite', () => {
+    const repris = { ...ORDINATEUR, cumul_repris: 1000, cumul_repris_au: '2025-12-31' }
+    const j = jugerLaSaisie(repris, cession({ quotePart: '2/3', deduitsDuCumulRepris: '500' }), [], lues(part(2025, 1, 2), part(2026, 3, 4)))
+    if (!j.sortie) throw new Error(j.refus ?? 'la saisie se juge')
+    const dit = calculAvecLesParts('b1', j.sortie, lues(part(2025, 1, 2), part(2026, 3, 4)))
+    expect(dit?.lignes.map((l) => espaces(l.libelle))).toEqual([
+      'Déduits du cumul repris, arrêté au 31/12/2025 (la part que vous dites)',
+      'Déduits de 2026 : 1 000,00 € de dotation × 3/4, la part professionnelle de l’année',
+    ])
+    expect(dit?.lignes.map((l) => espaces(l.valeur))).toEqual(['500,00 €', '750,00 €'])
+    // Le véhicule du BOFiP, un dixième en 2021 : la base admise de 9 900 € sur 30 000 € se dit année par année.
+    const v = jugerLaSaisie(VEHICULE, saisie(), [], { etat: 'lues', parts: [{ ...part(2021, 1, 10, 'v-1') }] })
+    if (!v.sortie) throw new Error(v.refus ?? 'la saisie se juge')
+    const lignes = calculAvecLesParts('v-1', v.sortie, { etat: 'lues', parts: [{ ...part(2021, 1, 10, 'v-1') }] })?.lignes.map((l) => espaces(l.libelle))
+    expect(lignes?.[1]).toBe('Déduits de 2021 : 6 000,00 € de dotation × 9 900,00 € admis sur 30 000,00 € × 1/10, la part professionnelle de l’année')
+    expect(lignes).toHaveLength(4)
+  })
+
+  it('sans part du bien — absentes, aucune, celles d’un autre bien — rien de plus : l’écran d’hier', () => {
+    const j = jugerLaSaisie(ORDINATEUR, cession(), [], ABSENTES)
+    if (!j.sortie) throw new Error(j.refus ?? 'la saisie se juge')
+    expect(calculAvecLesParts('b1', j.sortie, ABSENTES)).toBeNull()
+    expect(calculAvecLesParts('b1', j.sortie, lues())).toBeNull()
+    expect(calculAvecLesParts('b1', j.sortie, lues(part(2025, 1, 2, 'autre')))).toBeNull()
   })
 })

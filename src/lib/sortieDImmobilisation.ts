@@ -194,20 +194,30 @@ function auCentimeLaMoitieVersLeBas(a: bigint, b: bigint): bigint {
 // de cette année (la moitié vers le bas) : les déduits sont alors exactement ce que ses 2035 ont déduit. Une part d'usage mixte d'une
 // année couverte par le cumul repris ne s'y applique pas : sans la part déduite de ce cumul dite, rien ne se sait (nul), le refus d'hier
 // d'un cumul repris mixte. Sans parts (`sortieDUnBien`), le calcul d'hier, au centime près.
-function amortissementsDeduits(s: SortieAJuger, partsDesAnnees: ReadonlyMap<number, Fraction>): bigint | null {
+// Le détail année par année (MIXTE3-Q1 (A), tranchée par le cabinet le 21/12/2026 : la quote-part et son calcul se disent avant le
+// clic) est ce calcul même : `amortissementsDeduits` en est le total, `deduitsAnneeParAnnee` le rend à l'écran.
+interface DetailEnCentimes {
+  repris: { centimes: bigint; au: string; dite: boolean } | null
+  annees: { annee: number; dotation: bigint; baseAdmise: bigint | null; part: Fraction; source: 'annee' | 'sortie'; deduits: bigint }[]
+  total: bigint
+}
+
+function detailDesDeduits(s: SortieAJuger, partsDesAnnees: ReadonlyMap<number, Fraction>): DetailEnCentimes | null {
   const { bien } = s
   const valeur = BigInt(Math.round(bien.valeur * 100))
   const plafonne = s.baseDeductibleCentimes != null && BigInt(s.baseDeductibleCentimes) < valeur
   const num = BigInt(s.quotePart.numerateur)
   const den = BigInt(s.quotePart.denominateur)
   const repris = cumulRepris(bien)
-  let total = 0n
+  const detail: DetailEnCentimes = { repris: null, annees: [], total: 0n }
   let premiere = anneeDe(miseEnService(bien))
   if (repris) {
     const mixteSousLaReprise = [...partsDesAnnees].some(([a, f]) => a <= anneeDe(repris.au) && f.numerateur !== f.denominateur)
-    if (s.deduitsDuCumulReprisCentimes != null) total = BigInt(s.deduitsDuCumulReprisCentimes)
-    else if (!plafonne && num === den && !mixteSousLaReprise && !s.anneesSousBareme.some((a) => a <= anneeDe(repris.au))) total = repris.centimes
-    else return null
+    if (s.deduitsDuCumulReprisCentimes != null) detail.repris = { centimes: BigInt(s.deduitsDuCumulReprisCentimes), au: repris.au, dite: true }
+    else if (!plafonne && num === den && !mixteSousLaReprise && !s.anneesSousBareme.some((a) => a <= anneeDe(repris.au))) {
+      detail.repris = { centimes: repris.centimes, au: repris.au, dite: false }
+    } else return null
+    detail.total = detail.repris.centimes
     premiere = Math.max(premiere, anneeDe(repris.au) + 1)
   }
   const fin = rangDeLaVeille(s.date)
@@ -216,13 +226,53 @@ function amortissementsDeduits(s: SortieAJuger, partsDesAnnees: ReadonlyMap<numb
     const apres = amortissementCumuleCentimes(bien, Math.min(rang360(`${annee}-12-31`), fin))
     const dotation = apres - avant
     if (dotation <= 0n) continue
-    const admise = plafonne && !s.anneesSousBareme.includes(annee) ? BigInt(s.baseDeductibleCentimes!) : valeur
+    const limitee = plafonne && !s.anneesSousBareme.includes(annee)
+    const admise = limitee ? BigInt(s.baseDeductibleCentimes!) : valeur
     const part = partsDesAnnees.get(annee)
-    total += part === undefined
+    const deduits = part === undefined
       ? arrondi(dotation * admise * num, valeur * den)
       : auCentimeLaMoitieVersLeBas(dotation * admise * BigInt(part.numerateur), valeur * BigInt(part.denominateur))
+    detail.annees.push({ annee, dotation, baseAdmise: limitee ? admise : null, part: part ?? s.quotePart, source: part === undefined ? 'sortie' : 'annee', deduits })
+    detail.total += deduits
   }
-  return total
+  return detail
+}
+
+function amortissementsDeduits(s: SortieAJuger, partsDesAnnees: ReadonlyMap<number, Fraction>): bigint | null {
+  return detailDesDeduits(s, partsDesAnnees)?.total ?? null
+}
+
+/** Une année des amortissements déduits d'une sortie, telle que le calcul la compte : la dotation pratiquée (jusqu'à la veille de la
+ *  sortie, l'année de la sortie), la base admise d'un véhicule quand elle limite l'année (sinon nulle), la part qui la partage — la
+ *  part professionnelle de l'année (`annee`), sinon la quote-part de la sortie (`sortie`, MIXTE2-Q2 (A)) — et ce qui s'en déduit. */
+export interface AnneeDesDeduits {
+  annee: number
+  dotation: number
+  baseAdmise: number | null
+  part: Fraction
+  source: 'annee' | 'sortie'
+  deduits: number
+}
+
+/** Les amortissements déduits d'une sortie, année par année, en centimes : `total` est `amortissementsDeduits` du jugement. */
+export interface DetailDesDeduits {
+  /** La part déduite d'un cumul repris : dite par le cabinet, sinon le cumul lui-même ; nulle sans cumul repris. */
+  repris: { centimes: number; au: string; dite: boolean } | null
+  annees: AnneeDesDeduits[]
+  total: number
+}
+
+/** Le détail des amortissements déduits d'une sortie que `sortieDUnBienAvecSesParts` juge (MIXTE3-Q1 (A)) ; nul quand ils ne se
+ *  savent pas (un cumul repris limité, mixte ou sous le barème, sans sa part déduite dite) ou que la sortie ne se juge pas. */
+export function deduitsAnneeParAnnee(s: SortieAJuger, partsDesAnnees: ReadonlyMap<number, Fraction>): DetailDesDeduits | null {
+  if (sortieDUnBienAvecSesParts(s, partsDesAnnees).refus !== null) return null
+  const d = detailDesDeduits(s, partsDesAnnees)
+  if (d === null) return null
+  return {
+    repris: d.repris && { centimes: Number(d.repris.centimes), au: d.repris.au, dite: d.repris.dite },
+    annees: d.annees.map((a) => ({ ...a, dotation: Number(a.dotation), baseAdmise: a.baseAdmise === null ? null : Number(a.baseAdmise), deduits: Number(a.deduits) })),
+    total: Number(d.total),
+  }
 }
 
 /** La sortie d'un bien : ce qu'elle amortit encore, sa valeur nette, sa plus ou moins-value et son partage — ou pourquoi elle ne se juge pas. */

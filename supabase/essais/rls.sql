@@ -265,7 +265,8 @@
 --      MIXTE-Q1 (A), conception 71, la préparée 65, PRÉPARÉE) : le chef pose et lit la part d'un bien pour une année, un membre
 --      de l'équipe assigné la lit et la change (contrôles positifs) ; le client du dossier, un membre non assigné et l'anonyme
 --      n'en lisent rien ; ni le client ni le membre non assigné ne la posent, ne la changent ni ne la retirent ; le catalogue,
---      les deux gardes comprises. Deux mutations ; avant la migration, une ligne « EN ATTENTE ».
+--      les trois gardes comprises (la sienne et ses deux gardes inverses, sur `vehicules_au_reel` et `sorties_d_immobilisations`).
+--      Deux mutations ; avant la migration, une ligne « EN ATTENTE ».
 --
 -- Les écritures d'essai sont annulées par le mécanisme de sous-transaction de PL/pgSQL : un bloc
 -- `BEGIN ... EXCEPTION` est un point de reprise implicite, donc lever volontairement une exception à
@@ -15596,7 +15597,7 @@ begin
    where p.schemaname = 'public' and p.tablename = 'parts_professionnelles_des_biens' and p.roles = array['authenticated']::name[]
      and p.permissive = 'PERMISSIVE' and p.policyname = 'parts_professionnelles_des_biens_cabinet' and p.cmd = 'ALL'
      and p.qual = 'admin_du_dossier(dossier_id)' and p.with_check = 'admin_du_dossier(dossier_id)';
-  verdicts := verdicts || jsonb_build_object('controle', 'PB3. la RLS active ; une policy à authenticated, celle du cabinet du dossier ; les deux gardes de la migration à aucun des trois rôles (lecture du catalogue)',
+  verdicts := verdicts || jsonb_build_object('controle', 'PB3. la RLS active ; une policy à authenticated, celle du cabinet du dossier ; les trois gardes de la migration à aucun des trois rôles (lecture du catalogue)',
     'cible', 'parts_professionnelles_des_biens',
     'observe', n || ' sur 1, ' || (select count(*) from pg_policies p where p.schemaname = 'public' and p.tablename = 'parts_professionnelles_des_biens' and not (p.policyname = 'deux_facteurs' and p.permissive = 'RESTRICTIVE')) || ' en tout, RLS '
       || (select c.relrowsecurity::text from pg_class c where c.oid = 'public.parts_professionnelles_des_biens'::regclass)
@@ -15604,14 +15605,16 @@ begin
            || has_function_privilege('anon', p.oid, 'execute')::text || '/'
            || exists (select 1 from aclexplode(p.proacl) a where a.grantee = 0)::text, ' ' order by p.proname)
          from pg_proc p where p.oid in (to_regprocedure('public.garder_parts_professionnelles_des_biens()'),
-           to_regprocedure('public.garder_vehicules_au_reel_hors_des_parts_des_biens()'))), 'absentes'),
+           to_regprocedure('public.garder_vehicules_au_reel_hors_des_parts_des_biens()'),
+           to_regprocedure('public.garder_sorties_d_immobilisations_hors_des_parts_des_biens()'))), 'absentes'),
     'ok', n = 1 and (select count(*) from pg_policies p where p.schemaname = 'public' and p.tablename = 'parts_professionnelles_des_biens' and not (p.policyname = 'deux_facteurs' and p.permissive = 'RESTRICTIVE')) = 1
       and (select c.relrowsecurity from pg_class c where c.oid = 'public.parts_professionnelles_des_biens'::regclass)
       and (select count(*) from pg_proc p
             where p.oid in (to_regprocedure('public.garder_parts_professionnelles_des_biens()'),
-                            to_regprocedure('public.garder_vehicules_au_reel_hors_des_parts_des_biens()'))
+                            to_regprocedure('public.garder_vehicules_au_reel_hors_des_parts_des_biens()'),
+                            to_regprocedure('public.garder_sorties_d_immobilisations_hors_des_parts_des_biens()'))
               and not has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute')
-              and not exists (select 1 from aclexplode(p.proacl) a where a.grantee = 0)) = 2);
+              and not exists (select 1 from aclexplode(p.proacl) a where a.grantee = 0)) = 3);
   verdicts := verdicts || jsonb_build_object('controle', 'PB. le jeu d''essai des parts professionnelles des biens s''est construit, et rien n''en reste', 'cible', 'un dossier en trésorerie du cabinet du dossier du client',
     'observe', case when construit and erreur is null then 'construit' else coalesce(erreur, 'non construit') end
       || ' | resté : ' || (exists (select 1 from dossiers where id = dossier))::text,

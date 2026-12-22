@@ -7,7 +7,7 @@ import { formatDate } from '../../lib/format'
 import { LIBELLES_DES_SORTIES, type NatureDeLaSortie } from '../../lib/sortieDImmobilisation'
 import type { SortieEnBase } from '../../lib/sortieDImmobilisationEnBase'
 import {
-  colonnesDeLaSortie, confirmationDeLaSortie, confirmationDuRetrait, exerciceEtProposition, jugerLaSaisie, lignesDuCalcul,
+  calculAvecLesParts, colonnesDeLaSortie, confirmationDeLaSortie, confirmationDuRetrait, exerciceEtProposition, jugerLaSaisie, lignesDuCalcul,
   PHRASE_DE_L_ETALEMENT, PHRASE_DES_ECRITURES, PHRASE_DU_PRIX_ENCAISSE, phraseDeLaProposition, phraseDuReport,
   refusDeLaSortieGardee, REGLES_D_UN_MONTANT_DE_SORTIE, SAISIE_DE_SORTIE_VIDE, saisieDeLaSortieEnBase, type ConditionsLues, type JugementDeLaSaisie,
   type SaisieDeLaSortie,
@@ -37,7 +37,9 @@ import {
 // LES PARTS PROFESSIONNELLES DES BIENS (conception 71, R6 ; MIXTE4) : l'onglet passe celles que la 2035 lit
 // (`partsProfessionnellesPourLesMoteurs`) — leur absence le drapeau `PART_PROFESSIONNELLE_DES_BIENS_PREVUE` baissé, la fiche d'hier
 // à l'octet ; levé, les lignes du dossier lues en entier. Nulles (une lecture partielle ou pas revenue), rien ne se calcule, et
-// l'onglet retient les gestes (`gestesRetenus`) : un calcul sans elles déduirait la part personnelle d'une année.
+// l'onglet retient les gestes (`gestesRetenus`) : un calcul sans elles déduirait la part personnelle d'une année. Pour un bien qui
+// en porte (MIXTE3-Q1 (A), tranchée par le cabinet le 21/12/2026), la quote-part et son calcul se disent avant le clic : les
+// amortissements déduits année par année, la quote-part du résultat et un avis (`calculAvecLesParts`) ; sans part, rien de plus.
 
 interface Props {
   dossierId: string
@@ -84,6 +86,7 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
   const choix = jugement.sortie && partsDesBiens
     ? exerciceEtProposition(immobilisations, sorties, bien.id, dossierId, jugement.sortie, saisie.exonerationRetenue, conditions, partsDesBiens) : null
   const exercice = choix?.exercice ?? null
+  const avecLesParts = jugement.sortie && partsDesBiens ? calculAvecLesParts(bien.id, jugement.sortie, partsDesBiens) : null
   const gardee = sortie ? refusDeLaSortieGardee(sortie, anneesValidees) : { corriger: null, retirer: null }
   const changer = (champ: keyof SaisieDeLaSortie) => (valeur: string) => setSaisie({ ...saisie, [champ]: valeur })
 
@@ -242,6 +245,22 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
               </tbody>
             </table>
           </div>
+          {avecLesParts && avecLesParts.lignes.length > 0 && (
+            <div className="table-scroll">
+              <table aria-label={`Amortissements déduits de ${bien.libelle}, année par année`}>
+                <tbody>
+                  {avecLesParts.lignes.map((l) => (
+                    <tr key={l.libelle}>
+                      <th scope="row" style={{ textAlign: 'left', fontWeight: 'normal', textTransform: 'none', letterSpacing: 'normal', fontSize: 'inherit', color: 'inherit' }}>{l.libelle}</th>
+                      <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{l.valeur}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {avecLesParts && <p className="muted" data-quote-part-de-la-sortie>{avecLesParts.phrase}</p>}
+          {avecLesParts?.avis && <p className="muted" data-avis-de-la-quote-part>{avecLesParts.avis}</p>}
           {exercice && exercice.refus.length > 0 && (
             <p className="muted">
               Une autre sortie de l’exercice ne se calcule pas ({exercice.refus.map((r) => `« ${r.libelle} » : ${r.refus}`).join(' ; ')}) :

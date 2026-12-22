@@ -2,12 +2,13 @@ import type { BienAmortissable } from './amortissements'
 import { anneeDe, formatDate, formatMoney } from './format'
 import { lireLesCentimes, MONTANT_POSITIF } from './saisieDecimale'
 import {
-  LIBELLES_DES_SORTIES, memeTaux, partsDesAnneesDuBien, plusEtMoinsValuesPourLa2035, propositionDe151Septies,
+  deduitsAnneeParAnnee, LIBELLES_DES_SORTIES, memeTaux, partsDesAnneesDuBien, plusEtMoinsValuesPourLa2035, propositionDe151Septies,
   REFUS_DE_DEUX_PARTS_D_UNE_ANNEE, sortieDUnBienAvecSesParts, tauxRetenuDeLaSortie, type ConditionsDe151Septies,
   type Fraction, type NatureDeLaSortie, type PartsDesAnneesDesBiens, type PlusEtMoinsValuesDeLa2035, type PropositionDe151Septies,
   type SortieAJuger, type SortieDUnBien,
 } from './sortieDImmobilisation'
 import { REFUS_DE_LA_GARDE_DES_SORTIES, type SortieEnBase } from './sortieDImmobilisationEnBase'
+import { REFUS_DE_LA_GARDE_DES_PARTS_PROFESSIONNELLES } from './partProfessionnelleDesBiens'
 import type { LectureDesRecettesDAvantLaReprise } from './recettesDAvantLaReprise'
 import type { Immobilisation } from './types'
 import { dateFigee } from './validationExercice'
@@ -26,7 +27,11 @@ import { dateFigee } from './validationExercice'
 //   plein droit (CGI, art. 151 septies, II), la case est cochée d'emblée au taux proposé, décochable (`exerciceEtProposition`), et
 //   une exonération proposée mais non retenue se dit en attention (lib/sortiesDeLaValidation.ts, `exonerationsNonRetenues`) ;
 // - SORTIE-Q9 (A), les écritures au FEC sous des rôles neufs, attendent leur migration : `PHRASE_DES_ECRITURES` ;
-// - SORTIE-Q10 (A), l'étalement non traité : `PHRASE_DE_L_ETALEMENT`.
+// - SORTIE-Q10 (A), l'étalement non traité : `PHRASE_DE_L_ETALEMENT` ;
+// - les biens à usage mixte (conception 71, tranchées par le cabinet le 21/12/2026) : MIXTE2-Q2 (A) et Q3 (A), une année sans part
+//   à la quote-part de la sortie, le résultat à la quote-part que la sortie garde (`sortieDUnBienAvecSesParts`) ; MIXTE3-Q1 (A), la
+//   quote-part et son calcul dits avant le clic (`calculAvecLesParts`) ; MIXTE3-Q2 (A), une sortie datée d'une année qui précède une
+//   part se refuse, aux mots de la garde inverse de la préparée 65 (`jugerLaSaisie`).
 
 /** Ce que l'exonération de 151 septies lit du dossier (lib/sortiesDImmobilisationsLecture.ts). */
 export interface ConditionsLues {
@@ -172,6 +177,10 @@ export function jugerLaSaisie(
   if (jugement.refus !== null) return refuse(jugement.refus)
   const garde = refusDeLaGardeAvantLeClic(sortie, anneesValidees)
   if (garde) return refuse(garde)
+  // MIXTE3-Q2 (A) : la garde inverse de la préparée 65, qui suit celle des sorties, refuse une sortie datée d'une année qui précède
+  // une part du bien, la première année en cause nommée ; ses mots, avant le clic.
+  const apres = [...partsDuBien.keys()].filter((a) => a > anneeDe(sortie.date))
+  if (apres.length > 0) return refuse(REFUS_DE_LA_GARDE_DES_PARTS_PROFESSIONNELLES.sortieAvantUnePart.replace('%', String(Math.min(...apres))))
   return { sortie, calcul: jugement.sortie, refus: null }
 }
 
@@ -293,6 +302,57 @@ export function lignesDuCalcul(s: SortieDUnBien, quotePart: Fraction): { libelle
     { libelle: 'Court terme (colonne 5)', valeur: euros(s.courtTerme) },
     { libelle: 'Long terme (colonne 6)', valeur: euros(s.longTerme) },
   ]
+}
+
+/** Ce que l'écran dit, avant le clic, de la sortie d'un bien qui porte des parts professionnelles (MIXTE3-Q1 (A)). */
+export interface CalculAvecLesParts {
+  /** Les amortissements déduits, année par année : chacune à sa part, sinon à la quote-part de la sortie ; leur somme est la ligne
+   *  « Amortissements déduits » du calcul. Vides quand ils ne se savent pas (un cumul repris sans sa part déduite dite). */
+  lignes: { libelle: string; valeur: string }[]
+  /** La quote-part du résultat, celle que la sortie garde, et les parts lues des années. */
+  phrase: string
+  /** Un usage mixte que les parts disent, la sortie à l'usage entier : un avis, jamais un refus. */
+  avis: string | null
+}
+
+const partEcrite = (f: Fraction) => `${f.numerateur}/${f.denominateur}`
+
+/** MIXTE3-Q1 (A), tranchée par le cabinet le 21/12/2026 : la quote-part et son calcul se disent avant le clic, pour un bien dont des
+ *  années portent leur part professionnelle (les parts que la 2035 lit) ; nul pour un bien sans part — l'écran d'hier, à l'octet, le
+ *  drapeau baissé comme levé. La quote-part n'est pas tirée des parts : MIXTE2-Q3 (A) la laisse à la sortie, saisie par le cabinet
+ *  (BOI-BNC-BASE-30-20, § 10 : « l'usage professionnel qui a été fait de l'élément ») ; les parts ne comptent que les déduits. */
+export function calculAvecLesParts(
+  bienId: string, sortie: SortieAJuger, partsDesBiens: PartsDesAnneesDesBiens,
+): CalculAvecLesParts | null {
+  const parts = partsDesAnneesDuBien(partsDesBiens, bienId)
+  if (parts === null) return null
+  const dites = [...parts].filter(([a]) => a <= anneeDe(sortie.date)).sort(([a], [b]) => a - b)
+  if (dites.length === 0) return null
+  const detail = deduitsAnneeParAnnee(sortie, parts)
+  const valeur = Math.round(sortie.bien.valeur * 100)
+  const lignes = detail === null ? [] : [
+    ...(detail.repris ? [{
+      libelle: `Déduits du cumul repris, arrêté au ${formatDate(detail.repris.au)}${detail.repris.dite ? ' (la part que vous dites)' : ''}`,
+      valeur: euros(detail.repris.centimes),
+    }] : []),
+    ...detail.annees.map((a) => ({
+      libelle: `Déduits de ${a.annee} : ${euros(a.dotation)} de dotation`
+        + (a.baseAdmise === null ? '' : ` × ${euros(a.baseAdmise)} admis sur ${euros(valeur)}`)
+        + ` × ${partEcrite(a.part)}, ${a.source === 'annee' ? 'la part professionnelle de l’année' : 'la quote-part de la sortie (l’année ne porte pas de part)'}`,
+      valeur: euros(a.deduits),
+    })),
+  ]
+  const q = sortie.quotePart
+  const entiere = q.numerateur === q.denominateur
+  const phrase = `La quote-part du résultat est celle de la sortie, ${entiere ? 'l’usage entier (champ vide)' : partEcrite(q)} : l’usage `
+    + 'professionnel qui a été fait du bien, que vous dites (BOI-BNC-BASE-30-20, § 10). Les parts professionnelles des années '
+    + `(${dites.map(([a, f]) => `${a} : ${partEcrite(f)}`).join(' ; ')}) ne la remplacent pas : elles comptent les amortissements `
+    + 'déduits, année par année, ci-dessus.'
+  const avis = entiere && dites.some(([, f]) => f.numerateur !== f.denominateur)
+    ? 'Les parts des années disent un usage en partie privé, et la quote-part de la sortie est l’usage entier : tout le résultat est '
+      + 'professionnel. Saisissez la quote-part de l’usage professionnel qui a été fait du bien, si elle est moindre.'
+    : null
+  return { lignes, phrase, avis }
 }
 
 /** Le report de l'exercice à la 2035-B, toutes ses sorties compensées. */

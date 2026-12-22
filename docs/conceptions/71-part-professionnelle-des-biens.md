@@ -59,7 +59,9 @@ préparée) ». Lot du 20/12/2026 : cette conception, le module pur (`src/lib/pa
   (sa part y est déjà, avec le plafond de l'art. 39, 4) ; la base refuse des deux côtés, sous un même verrou par bien ; la 2035 refuse
   aussi une ligne d'un bien que les véhicules lus portent (défensif : les deux lectures arrivent ensemble).
 - **R5 — Le gel** : la ligne d'un exercice validé ne s'insère, ne change ni ne se retire plus (la 2035 validée la porte en CC). Une
-  année avant l'acquisition se refuse. Une année après la sortie ne réintègre rien (la dotation y est nulle).
+  année avant l'acquisition se refuse. Une année qui suit l'année de la sortie n'a pas de dotation : sa part se refuse, et une sortie
+  datée d'une année qui précède une part aussi — la base refuse des deux côtés, sous le verrou du bien (MIXTE3-Q2 (A), tranchée le
+  21/12/2026, écrite dans la 65 le 22/12/2026) ; l'année même de la sortie garde sa part (la dotation y court jusqu'à la veille).
 - **R6 — La sortie** : ses amortissements déduits se comptent année par année ; une année qui porte une ligne y prend le déductible
   de R2 (exactement ce que la 2035 de cette année a déduit) ; une année sans ligne garde la règle d'hier, la quote-part de la sortie
   (MIXTE2-Q2 (A)). Le résultat du bien reste multiplié par la quote-part que la sortie garde (MIXTE2-Q3 (A)). Une ligne qui dit un
@@ -106,15 +108,23 @@ le module des parts satisfait, sans import en retour).
 - **La garde inverse** `garder_vehicules_au_reel_hors_des_parts_des_biens`, sur `vehicules_au_reel` (avant insertion et mise à jour,
   après sa garde par l'ordre des noms) : un bien qui porte une part ici ne se suit pas aux frais réels comme véhicule ; même verrou.
   La porte de `vehicules_au_reel` (305) est exigée par la garde de tête.
-- **La garde de tête** : la table absente, les tables et colonnes citées présentes, les deux portes, l'empreinte des fonctions appelées
+- **La seconde garde inverse** `garder_sorties_d_immobilisations_hors_des_parts_des_biens`, sur `sorties_d_immobilisations` (avant
+  insertion et mise à jour, après `sorties_d_immobilisations_garde` par l'ordre des noms ; MIXTE3-Q2 (A), 22/12/2026) : une sortie ne
+  se date pas d'une année qui précède une part du bien, la première année en cause nommée ; même verrou. Du côté de la part, la garde
+  des parts refuse une année qui suit l'année de la sortie, la date de la sortie dite. La porte de `sorties_d_immobilisations` (301)
+  est exigée par la garde de tête.
+- **La garde de tête** : la table absente, les tables et colonnes citées présentes, les trois portes, l'empreinte des fonctions appelées
   (`admin_du_dossier`, `cle_validation`, `frontiere_validation`, `exercice_fige`, `retour_declencheur`, `acces_avant_les_gardes`,
-  `is_super_admin`, `garder_vehicules_au_reel`) et aucun conflit déjà là ; **la garde de fin** relit ce qui est posé (policies, gardes,
-  porte en tête, droits).
-- **Le retour** (`retour/20261220100100_retour_part_professionnelle_des_biens.sql`) : un `drop` de la table et des deux fonctions,
-  refusé tant qu'une ligne existe — destructif, il se colle sur l'accord du cabinet.
+  `is_super_admin`, `garder_vehicules_au_reel`, `garder_sorties_d_immobilisations`) et aucun conflit déjà là ; **la garde de fin** relit
+  ce qui est posé (policies, gardes, porte en tête, droits).
+- **Le retour** (`retour/20261220100100_retour_part_professionnelle_des_biens.sql`) : un `drop` de la table et des trois fonctions,
+  refusé tant qu'une ligne existe — destructif, il se colle sur l'accord du cabinet ; le retour de la n° 26 (les sorties) se refuse tant
+  que la 65 est en base.
 - **L'essai** `supabase/essais/partProfessionnelleDesBiens.sql` (EN ATTENTE sans la table) : le chef écrit, change et retire ; le client
   et un membre non assigné ne lisent ni n'écrivent rien ; les bornes ; un bien d'un autre dossier ; l'année avant l'acquisition ; le
-  dossier et le bien qui ne changent pas ; les deux côtés du véhicule ; l'exercice figé ; l'auteur tenu ; rien n'est resté.
+  dossier et le bien qui ne changent pas ; les deux côtés du véhicule ; les deux côtés de la sortie et leur verrou (rangs 41 à 50) ;
+  l'exercice figé ; l'auteur tenu ; rien n'est resté. `sortiesDImmobilisations.sql` compte la seconde garde inverse au catalogue de sa
+  table quand elle est posée.
 - **Qui voit quoi** : le bloc PB de `rls.sql` (EN ATTENTE sans la table) — le chef pose et lit la part, un membre assigné la lit et la
   change, le client du dossier, un membre non assigné et l'anonyme n'en lisent ni n'en écrivent rien, le catalogue et les deux gardes ;
   deux mutations (la policy élargie au client, la policy fermée).
@@ -144,7 +154,10 @@ le module des parts satisfait, sans import en retour).
   lecture partielle.
 - **Clôture et la revue** passent les parts lues ; un préalable `parts-des-biens-a-reprendre` retient la validation sur un refus (CC
   tue) ; la carte de CC dit la part des biens mixtes à ne pas ressaisir (comme `VehiculesDeLaCaseCC`) ; la note annexe.
-- **La validation des sorties** et **l'écran de la sortie** passent les parts lues ; l'écran propose la quote-part d'après les parts.
+- **La validation des sorties** et **l'écran de la sortie** passent les parts lues (MIXTE4) ; l'écran dit avant le clic la quote-part
+  et son calcul (MIXTE3-Q1 (A), 22/12/2026) : les amortissements déduits année par année, chacune à sa part ou à la quote-part de la
+  sortie, la quote-part du résultat (celle de la sortie, MIXTE2-Q3 (A), jamais tirée des parts) et les parts lues, un avis quand la
+  sortie est à l'usage entier sous des parts mixtes ; il refuse avant le clic une sortie datée d'une année qui précède une part.
 - **L'assistant** : rien à recopier aujourd'hui — il écrit les dotations entières, que les parts ne changent pas (R3), et ne calcule
   pas CC (pas même la réintégration des véhicules) ; le jour où il dira la 2035, il lira les parts comme elle.
 - **Le drapeau** ne se lève qu'avec le préalable `parts-des-biens-a-reprendre` (une part refusée tait CC entière : sans lui, une 2035
@@ -155,16 +168,20 @@ le module des parts satisfait, sans import en retour).
 
 ## 8. Les questions au cabinet
 
-- **MIXTE2-Q1 — L'exclusion du véhicule, par bien ou par année ?** (A, recommandée) par bien : un bien suivi aux frais réels comme
+Toutes tranchées (A) par le cabinet le 21/12/2026, à la recommandation (MIXTE2-Q4 pour plus tard) ; MIXTE3-Q1 (A), la quote-part et
+son calcul dits avant le clic, et MIXTE3-Q2 (A), le refus en base d'une part d'une année qui suit la sortie, le même jour ; et
+MIXTE-migration (A) : la 65 s'applique le jour où l'écran est prêt, le drapeau levé dans le même commit.
+
+- **MIXTE2-Q1 — L'exclusion du véhicule, par bien ou par année ?** (A, retenue) par bien : un bien suivi aux frais réels comme
   véhicule une année ne porte de part ici aucune année, une seule source de vérité ; (B) par année : plus souple (un bien qui change
   de nature), mais deux registres de parts pour un même bien.
-- **MIXTE2-Q2 — Une année sans ligne d'un bien dont la sortie est mixte** : (A, recommandée) la quote-part de la sortie, la règle
+- **MIXTE2-Q2 — Une année sans ligne d'un bien dont la sortie est mixte** : (A, retenue) la quote-part de la sortie, la règle
   d'hier ; (B) l'année toute professionnelle (la dotation entière déduite, ce que la 2035 a fait) ; (C) la sortie refusée tant que
   chaque année n'a pas sa ligne.
-- **MIXTE2-Q3 — La quote-part du résultat d'un bien dont l'usage a varié** : (A, recommandée) celle que la sortie garde, saisie par le
+- **MIXTE2-Q3 — La quote-part du résultat d'un bien dont l'usage a varié** : (A, retenue) celle que la sortie garde, saisie par le
   cabinet (BOI-BNC-BASE-30-20, § 10 : « l'usage professionnel qui a été fait de l'élément ») ; (B) la part de l'année de la sortie ;
   (C) une moyenne pondérée par les dotations, par analogie avec le prorata des durées d'utilisation des BIC (BOI-BIC-PVMV-10-20-30-20).
-- **MIXTE2-Q4 — La situation intermédiaire et l'estimation** : (A, recommandée) un lot commun plus tard, qui y porte les
+- **MIXTE2-Q4 — La situation intermédiaire et l'estimation** : (A, retenue) un lot commun plus tard, qui y porte les
   réintégrations de CC des véhicules et des biens mixtes ensemble ; (B) les biens mixtes dès MIXTE3, sans les véhicules.
-- **MIXTE2-Q5 — Une année toute professionnelle se dit-elle ?** (A, recommandée) une ligne `n = d` est admise et l'écran la propose
+- **MIXTE2-Q5 — Une année toute professionnelle se dit-elle ?** (A, retenue) une ligne `n = d` est admise et l'écran la propose
   pour clore une suite d'années mixtes ; (B) refusée (l'absence de ligne suffit).

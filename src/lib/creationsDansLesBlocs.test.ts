@@ -333,9 +333,11 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // déclencheurs qu'elle pose (la porte et la garde de sa table, la garde inverse sur `vehicules_au_reel`), relus par sa garde de fin.
     // Soixante-deux le même jour : celle des recettes d'avant la reprise (`recettes_d_avant_la_reprise`, SORTIE151-Q1 (A), la
     // préparée 68), sous sa condition, sur la table qu'elle crée.
+    // Quarante-six rendus comparés le 22/12/2026 : le quatrième déclencheur de la préparée 65, sa seconde garde inverse sur
+    // `sorties_d_immobilisations` (MIXTE3-Q2 (A)), relu par sa garde de fin.
     const tout = releve([...SCHEMA, ...PREPAREES])
     expect(tout.cas).toEqual({ restrictive: 62, paire: 26, balayage: 1, porteDesPreparees: 10 })
-    expect(tout.verifications).toBe(45)
+    expect(tout.verifications).toBe(46)
     expect(tout.blocs).toBeGreaterThanOrEqual(220)
     // 37 blocs dans les préparées le 27/11/2026, trois préparées rangées dans l'export (255 à 257) : le plancher à 35 ; puis
     // 32, les cinq blocs de MCB5g (258 : sa garde, la paire de ses sœurs, sa garde de fin ; 259 : sa garde et sa garde de fin)
