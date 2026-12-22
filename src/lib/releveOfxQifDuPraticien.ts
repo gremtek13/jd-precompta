@@ -7,8 +7,9 @@ import { formatOfxQif } from './formatOfxQif'
 //
 // AU PÉRIMÈTRE DE LA RÉPONSE, PAS PLUS. Le dépôt du praticien seul (lib/depot.ts, `deposerFichier`, par
 // `preparerDepotDuPraticien` de lib/bornesStockage.ts) : l'import du cabinet (« Ajouter des documents », l'import d'un dossier,
-// la fiche d'une pièce, Cotisations) garde `preparerPiece` et ses quatre formats — il importe un OFX dans l'onglet Banque —, et
-// la réception par e-mail (receive-email) ne change pas : une question à part (PRATOFX-Q2).
+// la fiche d'une pièce, Cotisations) garde `preparerPiece` et ses quatre formats — il importe un OFX dans l'onglet Banque. La
+// réception par e-mail (receive-email) suit la même règle depuis PRATOFX-Q2 (A), décision du cabinet du 21/12/2026 : le bloc
+// releveOfxQif ci-dessous et le bloc formatOfxQif (lib/formatOfxQif.ts) y sont copiés.
 //
 // CE QUI FAIT UN RELEVÉ : son extension (`.ofx` ou `.qif`, ce que la réponse nomme) ET le début de son contenu, reconnu par la
 // règle de l'import de l'onglet Banque (`formatOfxQif`, lib/formatOfxQif.ts) — l'en-tête d'un OFX 1.x, la déclaration d'un
@@ -26,6 +27,10 @@ import { formatOfxQif } from './formatOfxQif'
 //
 // Un module PUR : ni base, ni stockage, ni horloge.
 
+// ── DÉBUT COPIE releveOfxQif ─────────────────────────────────────────────────────────────────────────────────────────
+// Ce qui fait un relevé OFX ou QIF, son extension ET le début de son contenu, et le type sous lequel il se dépose : copié À
+// L'IDENTIQUE dans receive-email (PRATOFX-Q2 (A), décision du cabinet du 21/12/2026), avec le bloc formatOfxQif ;
+// releveOfxQifALaReceptionCopie.test.ts compare la copie au caractère près et l'exécute contre ce module.
 /** Le type sous lequel un relevé OFX ou QIF part au seau des pièces. */
 export const TYPE_D_UN_RELEVE_OFX_QIF = 'text/plain'
 
@@ -66,6 +71,8 @@ export function texteDuDebut(debut: Uint8Array): string {
 export function aLaFormeDUnReleveOfxQif(debut: Uint8Array): boolean {
   return formatOfxQif(texteDuDebut(debut)) !== null
 }
+
+// ── FIN COPIE releveOfxQif ───────────────────────────────────────────────────────────────────────────────────────────
 
 /** Les formats du dépôt du praticien, dits dans son refus : ceux d'une pièce, et le relevé en plus. */
 export const FORMATS_DU_DEPOT_DU_PRATICIEN = 'une pièce se dépose en PDF, JPEG, PNG ou CSV, un relevé bancaire aussi en OFX ou en QIF'

@@ -499,15 +499,90 @@ export function typeDUnePiece(nom: string, debut: Uint8Array): string | null {
 }
 // ── FIN COPIE bornesDesPieces ────────────────────────────────────────────────────────────────────────────────────────
 
+// ── DÉBUT COPIE formatOfxQif ─────────────────────────────────────────────────────────────────────────────────────────
+// Copié À L'IDENTIQUE dans receive-email (PRATOFX-Q2 (A), décision du cabinet du 21/12/2026 : un relevé reçu par e-mail se
+// reconnaît par la même règle) ; releveOfxQifALaReceptionCopie.test.ts compare la copie au caractère près et l'exécute.
+export type FormatOfxQif = 'ofx-sgml' | 'ofx-xml' | 'qif'
+
+/**
+ * Le format d'un relevé d'après le début de son texte : l'en-tête d'un OFX 1.x (`OFXHEADER:100`), la déclaration d'un OFX 2.x
+ * (`<?OFX`, après une éventuelle déclaration XML et des commentaires), la première ligne d'un QIF (`!Type`, `!Account`,
+ * `!Option`, `!Clear`) — sinon null.
+ */
+export function formatOfxQif(texte: string): FormatOfxQif | null {
+  const t = texte.replace(/^\uFEFF/, '').trimStart()
+  if (/^OFXHEADER\s*:\s*100\b/i.test(t)) return 'ofx-sgml'
+  if (/^(<\?xml[^>]*\?>\s*)?(<!--[\s\S]*?-->\s*)*<\?OFX\b/i.test(t)) return 'ofx-xml'
+  if (/^!(Type|Account|Option|Clear)\b/i.test(t)) return 'qif'
+  return null
+}
+// ── FIN COPIE formatOfxQif ───────────────────────────────────────────────────────────────────────────────────────────
+
+// ── DÉBUT COPIE releveOfxQif ─────────────────────────────────────────────────────────────────────────────────────────
+// Ce qui fait un relevé OFX ou QIF, son extension ET le début de son contenu, et le type sous lequel il se dépose : copié À
+// L'IDENTIQUE dans receive-email (PRATOFX-Q2 (A), décision du cabinet du 21/12/2026), avec le bloc formatOfxQif ;
+// releveOfxQifALaReceptionCopie.test.ts compare la copie au caractère près et l'exécute contre ce module.
+/** Le type sous lequel un relevé OFX ou QIF part au seau des pièces. */
+export const TYPE_D_UN_RELEVE_OFX_QIF = 'text/plain'
+
+/** Les extensions d'un relevé OFX ou QIF, celles que la réponse du cabinet nomme. */
+const EXTENSIONS_D_UN_RELEVE_OFX_QIF: ReadonlySet<string> = new Set(['ofx', 'qif'])
+
+/**
+ * Ce que l'on lit d'un fichier pour reconnaître son format : 16 Kio. L'en-tête d'un OFX 1.x et la première ligne d'un QIF
+ * tiennent dans les premiers octets ; un OFX 2.x peut faire précéder sa déclaration d'une déclaration XML et de commentaires,
+ * que l'import lit en entier (`formatOfxQif`) — au-delà de 16 Kio de commentaires, le fichier n'est pas reconnu ici, et son
+ * refus le dit.
+ */
+export const OCTETS_LUS_POUR_LE_FORMAT = 16 * 1024
+
+function extensionDe(nom: string): string | null {
+  const point = nom.lastIndexOf('.')
+  return point < 0 ? null : nom.slice(point + 1).toLowerCase()
+}
+
+/** Le nom d'un fichier porte-t-il l'extension d'un relevé OFX ou QIF ? */
+export function porteLExtensionDUnReleveOfxQif(nom: string): boolean {
+  const extension = extensionDe(nom)
+  return extension !== null && EXTENSIONS_D_UN_RELEVE_OFX_QIF.has(extension)
+}
+
+/**
+ * Le début d'un fichier en texte, pour sa reconnaissance : l'UTF-16 annoncé par sa marque d'ordre, sinon l'UTF-8 indulgent (sa
+ * marque retirée) — les en-têtes que la règle reconnaît sont en ASCII, qu'un octet d'un autre encodage plus loin ne trouble pas.
+ * La lecture du relevé, elle, se fait à l'import, par `decoderReleve`, qui en juge l'encodage entier.
+ */
+export function texteDuDebut(debut: Uint8Array): string {
+  if (debut[0] === 0xff && debut[1] === 0xfe) return new TextDecoder('utf-16le').decode(debut.subarray(2))
+  if (debut[0] === 0xfe && debut[1] === 0xff) return new TextDecoder('utf-16be').decode(debut.subarray(2))
+  return new TextDecoder('utf-8').decode(debut)
+}
+
+/** Le début d'un fichier a-t-il la forme d'un relevé OFX ou QIF, par la règle de l'import de l'onglet Banque ? */
+export function aLaFormeDUnReleveOfxQif(debut: Uint8Array): boolean {
+  return formatOfxQif(texteDuDebut(debut)) !== null
+}
+
+// ── FIN COPIE releveOfxQif ───────────────────────────────────────────────────────────────────────────────────────────
+
 /**
  * Le type sous lequel une pièce jointe REÇUE PAR E-MAIL se dépose (RECEP2-Q1a (C), décision du cabinet du 14/12/2026) : le
  * type de l'application (`typeDUnePiece`, la copie), sauf quand ses premiers octets sont ceux d'un PDF — un PDF renommé
  * « .csv » ou « .jpg » se dépose alors sous son vrai type, passe en lecture (dans la limite des lectures du jour) et peut être
  * reconnu comme bordereau de télétransmission par extract-piece, au lieu d'entrer en relevé bancaire sans avoir été lu. Hors
  * de la copie, que bornesDesPiecesCopie.test.ts compare au caractère près : la règle ne vaut que pour la réception par e-mail.
+ *
+ * UN RELEVÉ OFX OU QIF (PRATOFX-Q2 (A), décision du cabinet du 21/12/2026 : « par la même règle (extension et contenu) » que le
+ * dépôt du praticien, PRAT-OFX-Q1) : son extension (`.ofx`, `.qif`) ET le début de son contenu (`aLaFormeDUnReleveOfxQif`, les
+ * deux blocs copiés ci-dessus) en font un relevé, déposé en texte brut — jamais un type XML, qui pourrait porter du script —, un
+ * type que le seau des pièces admet (la migration `bornes_du_stockage`). L'extension seule, ou le contenu seul, ne suffisent
+ * pas : la pièce jointe suit la règle d'hier, et s'écarte sous `format`. Après le PDF : un PDF ainsi nommé reste un PDF, lu.
+ * `debut` : les premiers octets, `OCTETS_LUS_POUR_LE_FORMAT` au plus (16 Kio, ce que juge le dépôt du praticien).
  */
 export function typeDeLaPieceJointe(nom: string, debut: Uint8Array): string | null {
-  return typeParSignature(debut) === "application/pdf" ? "application/pdf" : typeDUnePiece(nom, debut)
+  if (typeParSignature(debut) === "application/pdf") return "application/pdf"
+  if (porteLExtensionDUnReleveOfxQif(nom) && aLaFormeDUnReleveOfxQif(debut)) return TYPE_D_UN_RELEVE_OFX_QIF
+  return typeDUnePiece(nom, debut)
 }
 
 // ── DÉBUT COPIE dateDeduite ──────────────────────────────────────────────────────────────────────────────────────────
@@ -2351,9 +2426,9 @@ Deno.serve(async (req: Request) => {
       // —, et une pièce jointe hors des bornes est écartée avant tout envoi, journalisée sans son nom, et consignée pour
       // le cabinet (ligne 22.7). Le poids s'est jugé au téléchargement (plus haut) : `bytes` tient sous la borne.
       const nomFichier = fichier.filename || `piece-${fichier.id}`
-      const type = typeDeLaPieceJointe(nomFichier, bytes.subarray(0, 16))
+      const type = typeDeLaPieceJointe(nomFichier, bytes.subarray(0, OCTETS_LUS_POUR_LE_FORMAT))
       if (type === null) {
-        console.warn(`Pièce jointe écartée, format non pris en charge (PDF, JPEG, PNG ou CSV) : ${fichier.id}`)
+        console.warn(`Pièce jointe écartée, format non pris en charge (PDF, JPEG, PNG, CSV, ou relevé OFX ou QIF) : ${fichier.id}`)
         await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "format", bytes.byteLength)
         continue
       }
@@ -2408,14 +2483,16 @@ Deno.serve(async (req: Request) => {
 
       // LA LECTURE AVANT LE STOCKAGE (BOR6, troisième partie, 27/11/2026) : un bordereau que seule la lecture reconnaît (une
       // photo, un PDF numérisé) s'écarte sans avoir été déposé. Un CSV n'est jamais envoyé à Textract (relevés/factures en PDF
-      // ou image uniquement) — classé directement en relevé bancaire sur son extension, comme les autres points d'entrée. Les
-      // autres formats passent par la même extraction/classification que l'import manuel ou en masse.
-      // Le type décidé ci-dessus, jamais le nom (RECEP2-Q1a (C)) : un PDF nommé « .csv » est lu comme un PDF.
-      const estCsv = type === "text/csv"
+      // ou image uniquement) — classé directement en relevé bancaire sur son extension, comme les autres points d'entrée. Un
+      // relevé OFX ou QIF non plus (PRATOFX-Q2 (A)), que Textract ne lit pas : rangé en relevé bancaire sans lecture, comme le
+      // dépôt du praticien — ni lecture comptée au plafond du jour, ni page réservée. Les autres formats passent par la même
+      // extraction/classification que l'import manuel ou en masse.
+      // Le type décidé ci-dessus, jamais le nom (RECEP2-Q1a (C)) : un PDF nommé « .csv » ou « .ofx » est lu comme un PDF.
+      const releveSansLecture = type === "text/csv" || type === TYPE_D_UN_RELEVE_OFX_QIF
       // LE PLAFOND DES LECTURES (RECEP-Q1) : jugé avant l'appel, sur le compte lu une fois pour l'e-mail. Au-delà, ou sur un
       // compte illisible, la pièce jointe part comme une lecture ratée, sans rien envoyer à extract-piece.
       let lecture: LectureDUnePieceJointe | null = null
-      if (!estCsv) {
+      if (!releveSansLecture) {
         if (lectures === undefined) lectures = await lecturesDuJour(supabase, dossier.id)
         if (lectures === null || lectures >= PLAFOND_DES_LECTURES_PAR_JOUR) {
           nbSansLecture++
@@ -2465,7 +2542,7 @@ Deno.serve(async (req: Request) => {
       // l'insertion (le `catch` plus bas) le laisse en place, et le journal le compte (DEPOT-EDGE-Q1).
       fichierSansLigne = true
 
-      const classification = estCsv ? "releve_bancaire" : (extraction?.classification ?? "facture")
+      const classification = releveSansLecture ? "releve_bancaire" : (extraction?.classification ?? "facture")
       const orientation = orientationDe(classification)
       // UNE PIÈCE ÉCRITE DANS UNE AUTRE DEVISE (relecture du 28/11/2026) : les montants d'une pièce sont TOUJOURS en euros
       // (src/lib/devises.ts) ; ce chemin-ci écrivait ceux que la lecture rend, dans la monnaie du document — des dollars dans

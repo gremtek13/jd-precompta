@@ -78,8 +78,9 @@ describe('receive-email : le PDF renommé « .csv » (RECEP2-Q1a), les défauts 
     return s
   }
   it.each([
-    ['le type du nom', '  return typeParSignature(debut) === "application/pdf" ? "application/pdf" : typeDUnePiece(nom, debut)\n', '  return typeDUnePiece(nom, debut)\n'],
-    ['la lecture décidée par le nom', '      const estCsv = type === "text/csv"\n', '      const estCsv = nomFichier.toLowerCase().endsWith(".csv")\n'],
+    ['le type du nom', '  if (typeParSignature(debut) === "application/pdf") return "application/pdf"\n', ''],
+    ['la lecture décidée par le nom', '      const releveSansLecture = type === "text/csv" || type === TYPE_D_UN_RELEVE_OFX_QIF\n',
+      '      const releveSansLecture = nomFichier.toLowerCase().endsWith(".csv")\n'],
   ])('%s : les deux scénarios tombent', async (_q, avant, apres) => {
     const mutee = muter(servie(), [[avant, apres]])
     expect(mutee).not.toBe(servie())

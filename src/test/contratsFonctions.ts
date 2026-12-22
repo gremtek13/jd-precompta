@@ -1022,6 +1022,40 @@ const DOCX = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x14, 0, 0x06, 0])
 const NOM_HEIC_EN_JPG = 'Quelvandrine-Ostapol.jpg'
 const HEIC_EN_JPG = new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63, 0, 0, 0, 0, 0x6d, 0x69, 0x66, 0x31])
 const JPEG_EN_JPG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1])
+// Un relevé OFX ou QIF (PRATOFX-Q2 (A), 22/12/2026) : un nom inventé, qu'aucun journal ni aucune trace ne doit porter, et le début
+// d'un OFX 2.x et d'un QIF fictifs, reconnus par la règle de l'import de l'onglet Banque (lib/formatOfxQif.ts) — l'OFX 2.x fait
+// précéder sa déclaration d'une déclaration XML et d'un commentaire, au-delà des 16 premiers octets qui suffisent à une pièce.
+const NOM_DU_RELEVE = 'Travendor-Oslaquine'
+const RELEVE_OFX = new TextEncoder().encode(
+  '<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n<!-- export fictif -->\n<?OFX OFXHEADER="200" VERSION="220" SECURITY="NONE"?>\n<OFX></OFX>\n')
+const RELEVE_QIF = new TextEncoder().encode('!Type:Bank\nD05/11/2026\nT-12,50\nPCARTE FICTIVE\n^\n')
+const TEXTE_QUELCONQUE = new TextEncoder().encode('Date;Libelle;Montant\n05/11/2026;Carte fictive;-12,50\n')
+// Un relevé rangé sans lecture : téléchargé, déposé, son document posé — ni extract-piece, ni texte lu.
+const RELEVE_RANGE = ['Resend piece-jointe', `réseau GET ${HOTE_PIECES_JOINTES}/pj-0`, 'stockage upload pieces', 'écriture insert documents_divers']
+
+/**
+ * Un relevé OFX ou QIF rangé par la réception : un seul document du dossier, en relevé bancaire, sous le nom de la pièce jointe ;
+ * le fichier au seau des pièces sous une clé `.txt`, en texte brut (jamais un type XML) ; ni pièce, ni lecture, ni texte, ni
+ * trace d'un écart ; le nom hors du journal.
+ */
+function releveRangeSansLecture(m: Monde, nom: string): string[] {
+  const fautes: string[] = []
+  // Ce que la fonction a écrit : sans `created_at` dans le faux PostgREST (les lectures du jour posées d'avance en portent un).
+  const documents = lignes(m, 'documents_divers').filter((d) => d.created_at === undefined)
+  if (documents.length !== 1 || documents[0].categorie !== 'releve_bancaire' || documents[0].dossier_id !== D || documents[0].nom_fichier !== nom) {
+    fautes.push(`documents posés : ${JSON.stringify(documents.map((d) => ({ categorie: d.categorie, duDossier: d.dossier_id === D, sonNom: d.nom_fichier === nom })))}`)
+  }
+  if (lignes(m, 'pieces').some((p) => p.created_at === undefined)) fautes.push('une pièce posée pour un relevé')
+  if (((m.notes.appelsExtractPiece ?? []) as unknown[]).length !== 0) fautes.push('extract-piece appelée pour un relevé')
+  if (lignes(m, 'piece_textes_ocr').length !== 0) fautes.push('un texte lu gardé pour un relevé')
+  if (lignes(m, 'pieces_jointes_ecartees').length !== 0) fautes.push('le relevé consigné comme écarté')
+  const cles = [...m.fichiers.keys()]
+  if (cles.length !== 1 || !new RegExp(`^pieces/${D}/\\d+-[0-9a-f]{32}\\.txt$`).test(cles[0])) fautes.push(`${cles.length} fichier(s) au stockage, pas sous une clé .txt du dossier`)
+  const types = [...m.fichiers.values()].map((f) => (f as { type?: unknown }).type)
+  if (types.length !== 1 || types[0] !== 'text/plain') fautes.push(`déposé au type ${JSON.stringify(types)}, et non en texte brut`)
+  fautes.push(...rienDeLEmailAuJournal(m, [NOM_DU_RELEVE]))
+  return fautes
+}
 // Une pièce jointe écartée : lue chez Resend, téléchargée, puis CONSIGNÉE pour le cabinet (ligne 22.7) — rien au stockage.
 const ecartee = (pj: string) => ['Resend piece-jointe', `réseau GET ${HOTE_PIECES_JOINTES}/${pj}`, 'écriture upsert pieces_jointes_ecartees']
 // Une pièce jointe lue chez Resend, téléchargée, lue par extract-piece, déposée au stockage, son insertion tentée.
@@ -1198,6 +1232,13 @@ export const PIECE_JOINTE_AU_FLUX = 'une pièce jointe plus lourde que la borne 
 export const PIECE_JOINTE_ANNONCEE = 'une pièce jointe dont le Content-Length annonce 64 Mo : écartée sans rien en tirer, au poids annoncé'
 export const PIECE_JOINTE_AU_POIDS_MENTEUR = 'une pièce jointe de 64 Mo sous un Content-Length de 1 000 octets : la lecture s’arrête à la borne'
 export const PIECE_JOINTE_A_LA_BORNE = 'une pièce jointe de 20 Mio exactement, la borne : téléchargée entière et déposée'
+// UN RELEVÉ OFX OU QIF REÇU PAR E-MAIL (PRATOFX-Q2 (A), 22/12/2026) : les noms des scénarios, que les défauts plantés désignent.
+export const RELEVE_OFX_RECU = 'un relevé OFX reçu par e-mail : rangé en relevé bancaire, en texte brut sous une clé .txt, sans lecture, son nom hors du journal'
+export const RELEVE_QIF_RECU = 'un relevé QIF reçu par e-mail : rangé en relevé bancaire comme l’OFX'
+export const RELEVE_SOUS_SON_NOM_SEUL = 'un texte quelconque nommé « .ofx » : écarté sous `format`, comme hier, rien au stockage'
+export const RELEVE_SANS_SON_EXTENSION = 'le contenu d’un relevé OFX sous un nom « .txt » : écarté sous `format`, comme hier, rien au stockage'
+export const RELEVE_AU_PLAFOND_DES_LECTURES = 'cent lectures ce jour, puis un relevé OFX : rangé comme les autres, sans rien compter au plafond'
+export const RELEVE_TROP_LOURD = 'un relevé OFX plus lourd que la borne d’une pièce : écarté sous `taille` avant tout dépôt'
 export const RESEND_SANS_REPONSE = 'Resend ne répond pas à la demande d’une pièce jointe : abandonnée à son délai, un échec passager — rien de consigné, la réservation à reprendre, 503'
 export const LECTURE_RENDUE_DEMESUREE = 'extract-piece rend une lecture démesurée : lue jusqu’à sa borne, la pièce jointe déposée sans lecture'
 export const PIECE_JOINTE_PAR_MORCEAUX_A_LA_BORNE = 'une pièce jointe de 20 Mio servie par morceaux, sans Content-Length : téléchargée entière et déposée'
@@ -1777,7 +1818,7 @@ const RECEIVE_EMAIL: ContratFonction = {
       attendu: {
         statut: 200, depenses: ecartee('pj-0'),
         verifier: (_r, m) => [
-          ...journalise(m, /Pièce jointe écartée, format non pris en charge \(PDF, JPEG, PNG ou CSV\) : pj-0/, 'l’écart du format'),
+          ...journalise(m, /Pièce jointe écartée, format non pris en charge \(PDF, JPEG, PNG, CSV, ou relevé OFX ou QIF\) : pj-0/, 'l’écart du format'),
           ...ecartsConsignes(m, [{ raison: 'format', octets: DOCX.byteLength }], [NOM_HORS_FORMAT, 'docx']),
         ],
       },
@@ -1792,7 +1833,7 @@ const RECEIVE_EMAIL: ContratFonction = {
       attendu: {
         statut: 200, depenses: ecartee('pj-0'),
         verifier: (_r, m) => [
-          ...journalise(m, /Pièce jointe écartée, format non pris en charge \(PDF, JPEG, PNG ou CSV\) : pj-0/, 'l’écart du format'),
+          ...journalise(m, /Pièce jointe écartée, format non pris en charge \(PDF, JPEG, PNG, CSV, ou relevé OFX ou QIF\) : pj-0/, 'l’écart du format'),
           ...ecartsConsignes(m, [{ raison: 'format', octets: HEIC_EN_JPG.byteLength }], [NOM_HEIC_EN_JPG, 'Quelvandrine']),
           ...rienDeLEmailAuJournal(m, [NOM_HEIC_EN_JPG]),
           ...(m.fichiers.size === 0 ? [] : ['un fichier est arrivé au stockage']),
@@ -1811,6 +1852,81 @@ const RECEIVE_EMAIL: ContratFonction = {
           ...ecartsConsignes(m, [], [NOM_HEIC_EN_JPG]),
           ...(lignes(m, 'pieces').length === 1 ? [] : [`${lignes(m, 'pieces').length} pièce(s) déposée(s) au lieu d’une`]),
           ...(m.fichiers.size === 1 ? [] : ['le JPEG n’est pas arrivé au stockage']),
+        ],
+      },
+    },
+    // UN RELEVÉ OFX OU QIF REÇU PAR E-MAIL (PRATOFX-Q2 (A), décision du cabinet du 21/12/2026) : par la même règle que le dépôt du
+    // praticien (PRAT-OFX-Q1), son extension ET le début de son contenu ; rangé en relevé bancaire, en texte brut, sans lecture —
+    // ni extract-piece, ni lecture comptée au plafond du jour. L'extension seule, ou le contenu seul : écarté sous `format`, comme hier.
+    {
+      nom: RELEVE_OFX_RECU,
+      preparer: (m, voisine) => { boiteAuxLettres(m, voisine, { octets: RELEVE_OFX }); m.sensibles.push(NOM_DU_RELEVE) },
+      requete: requeteWebhook(evenementRecu({ fichier: { nom: `${NOM_DU_RELEVE}.ofx`, type: 'application/x-ofx' } })),
+      attendu: { statut: 200, depenses: RELEVE_RANGE, verifier: (_r, m) => releveRangeSansLecture(m, `${NOM_DU_RELEVE}.ofx`) },
+    },
+    {
+      nom: RELEVE_QIF_RECU,
+      preparer: (m, voisine) => { boiteAuxLettres(m, voisine, { octets: RELEVE_QIF }); m.sensibles.push(NOM_DU_RELEVE) },
+      requete: requeteWebhook(evenementRecu({ fichier: { nom: `${NOM_DU_RELEVE}.QIF`, type: 'application/octet-stream' } })),
+      attendu: { statut: 200, depenses: RELEVE_RANGE, verifier: (_r, m) => releveRangeSansLecture(m, `${NOM_DU_RELEVE}.QIF`) },
+    },
+    {
+      nom: RELEVE_SOUS_SON_NOM_SEUL,
+      preparer: (m, voisine) => { boiteAuxLettres(m, voisine, { octets: TEXTE_QUELCONQUE }); m.sensibles.push(NOM_DU_RELEVE) },
+      requete: requeteWebhook(evenementRecu({ fichier: { nom: `${NOM_DU_RELEVE}.ofx`, type: 'application/x-ofx' } })),
+      attendu: {
+        statut: 200, depenses: ecartee('pj-0'),
+        verifier: (_r, m) => [
+          ...journalise(m, /^Pièce jointe écartée, format non pris en charge \(PDF, JPEG, PNG, CSV, ou relevé OFX ou QIF\) : pj-0$/, 'l’écart du format'),
+          ...ecartsConsignes(m, [{ raison: 'format', octets: TEXTE_QUELCONQUE.byteLength }], [NOM_DU_RELEVE, 'ofx']),
+          ...rienDeLEmailAuJournal(m, [NOM_DU_RELEVE]),
+          ...(m.fichiers.size === 0 ? [] : ['un fichier est arrivé au stockage']),
+          ...(lignes(m, 'documents_divers').length + lignes(m, 'pieces').length === 0 ? [] : ['une ligne posée']),
+        ],
+      },
+    },
+    {
+      nom: RELEVE_SANS_SON_EXTENSION,
+      preparer: (m, voisine) => { boiteAuxLettres(m, voisine, { octets: RELEVE_OFX }); m.sensibles.push(NOM_DU_RELEVE) },
+      requete: requeteWebhook(evenementRecu({ fichier: { nom: `${NOM_DU_RELEVE}.txt`, type: 'text/plain' } })),
+      attendu: {
+        statut: 200, depenses: ecartee('pj-0'),
+        verifier: (_r, m) => [
+          ...journalise(m, /^Pièce jointe écartée, format non pris en charge \(PDF, JPEG, PNG, CSV, ou relevé OFX ou QIF\) : pj-0$/, 'l’écart du format'),
+          ...ecartsConsignes(m, [{ raison: 'format', octets: RELEVE_OFX.byteLength }], [NOM_DU_RELEVE, 'txt', 'OFXHEADER']),
+          ...rienDeLEmailAuJournal(m, [NOM_DU_RELEVE]),
+          ...(m.fichiers.size === 0 ? [] : ['un fichier est arrivé au stockage']),
+          ...(lignes(m, 'documents_divers').length + lignes(m, 'pieces').length === 0 ? [] : ['une ligne posée']),
+        ],
+      },
+    },
+    {
+      nom: RELEVE_AU_PLAFOND_DES_LECTURES,
+      preparer: (m, voisine) => { boiteAuxLettres(m, voisine, { octets: RELEVE_OFX }); lecturesDuJourEnBase(m, { pieces: 100 }); m.sensibles.push(NOM_DU_RELEVE) },
+      requete: requeteWebhook(evenementRecu({ fichier: { nom: `${NOM_DU_RELEVE}.ofx`, type: 'application/x-ofx' } })),
+      attendu: {
+        statut: 200, depenses: RELEVE_RANGE,
+        verifier: (_r, m) => [
+          ...releveRangeSansLecture(m, `${NOM_DU_RELEVE}.ofx`),
+          ...(m.journaux.some((j) => j.texte.startsWith('[receive-email] lecture automatique non faite')) ? ['le relevé compté parmi les lectures retenues par le plafond'] : []),
+        ],
+      },
+    },
+    {
+      nom: RELEVE_TROP_LOURD,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.hotes[HOTE_PIECES_JOINTES] = () => pieceJointeAuFlux(PIECE_DEMESUREE)
+        m.sensibles.push(NOM_DU_RELEVE)
+      },
+      requete: requeteWebhook(evenementRecu({ fichier: { nom: `${NOM_DU_RELEVE}.ofx`, type: 'application/x-ofx' } })),
+      attendu: {
+        statut: 200, depenses: ecartee('pj-0'),
+        verifier: (_r, m) => [
+          ...journalise(m, /^Pièce jointe écartée, plus de 20971520 octets \(lecture arrêtée à la borne\) : pj-0$/, 'l’écart du poids'),
+          ...ecartsConsignes(m, [{ raison: 'taille', octets: LOURDE }], [NOM_DU_RELEVE, 'ofx']),
+          ...rienDeLEmailAuJournal(m, [NOM_DU_RELEVE]),
+          ...(m.fichiers.size === 0 ? [] : ['un fichier est arrivé au stockage']),
         ],
       },
     },
