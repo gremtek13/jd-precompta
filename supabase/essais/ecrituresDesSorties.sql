@@ -95,7 +95,9 @@ begin
         'OK', concat_ws(',',
           case when exists (select 1 from pg_attribute a where a.attrelid = 'public.ecritures_brouillon'::regclass and a.attname = 'affectation_id' and not a.attisdropped) then 'ecritures_brouillon_affectation_hors_des_sorties=c' end,
           case when exists (select 1 from pg_attribute a where a.attrelid = 'public.ecritures_brouillon'::regclass and a.attname = 'operation_inventaire_id' and not a.attisdropped) then 'ecritures_brouillon_inventaire_hors_des_sorties=c' end,
-          'ecritures_brouillon_libre_hors_des_sorties=c,ecritures_brouillon_sortie=fc,ecritures_brouillon_sortie_hors_de_l_ouverture=c,ecritures_brouillon_sortie_sans_autre_source=c',
+          'ecritures_brouillon_libre_hors_des_sorties=c,ecritures_brouillon_sortie=fc,ecritures_brouillon_sortie_hors_de_l_ouverture=c',
+          case when exists (select 1 from pg_attribute a where a.attrelid = 'public.ecritures_brouillon'::regclass and a.attname = 'compte_bancaire_ajoute_id' and not a.attisdropped) then 'ecritures_brouillon_sortie_hors_du_solde_d_ouverture=c' end,
+          'ecritures_brouillon_sortie_sans_autre_source=c',
           case when exists (select 1 from pg_attribute a where a.attrelid = 'public.ecritures_brouillon'::regclass and a.attname = 'stock_de_cloture_id' and not a.attisdropped) then 'ecritures_brouillon_stock_hors_des_sorties=c' end)
         || ' | _acces_avant_les_gardes,ecritures_brouillon_sortie_lignes,ecritures_brouillon_sortie_lignes_modification,ecritures_brouillon_sortie_lignes_retrait,ecritures_brouillon_tient_sa_citation_sortie'
         || ' | true search_path=public true false false false true search_path=public | valeur_des_immobilisations_cedees 657000 700,produits_des_cessions 757000 710,creances_sur_cessions 462000 720'),
