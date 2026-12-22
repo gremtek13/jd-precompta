@@ -37,6 +37,8 @@ alter table public.ecritures_brouillon drop constraint if exists ecritures_broui
 alter table public.ecritures_brouillon drop constraint if exists ecritures_brouillon_stock_hors_de_l_affectation;
 alter table public.ecritures_brouillon drop constraint if exists ecritures_brouillon_libre_hors_des_stocks;
 alter table public.ecritures_brouillon drop constraint if exists ecritures_brouillon_stock_hors_des_sorties;
+-- La paire avec le solde d'ouverture d'un compte ajouté (BANQUE-NEUF-Q1 (A), la préparée 69), si elle est en base.
+alter table public.ecritures_brouillon drop constraint if exists ecritures_brouillon_stock_hors_du_solde_d_ouverture;
 alter table public.ecritures_brouillon drop constraint ecritures_brouillon_stock_au_31_decembre;
 alter table public.ecritures_brouillon drop constraint ecritures_brouillon_stock_sans_autre_source;
 drop index public.ecritures_brouillon_stock_de_cloture;

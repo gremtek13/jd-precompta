@@ -166,6 +166,12 @@ const EN_ATTENTE_DE_L_ASSISTANT: readonly (readonly [colonne: string, parent: st
   ['sortie_id', 'sorties_d_immobilisations',
     'l’écriture de la sortie d’un bien (conception 63, SORTIE3) : rattachée à rien pour l’assistant, sans libellé ni source, '
     + 'jusqu’à l’étape qui la nommera (son libellé porte celui du bien)'],
+  // Depuis le 22/12/2026, déclarée d'avance : `compte_bancaire_ajoute_id` (la préparée 69, BANQUE-NEUF-Q1), qui entrera dans
+  // l'export à son collage sans que ce test tombe ni que l'assistant change ; sa ligne ne cite qu'elle
+  // (`ecritures_brouillon_solde_d_ouverture_sans_autre_source`).
+  ['compte_bancaire_ajoute_id', 'comptes_bancaires',
+    'le solde d’ouverture d’un compte bancaire ajouté (conception 72, la préparée 69) : rattaché à rien pour l’assistant, sans '
+    + 'libellé ni source, jusqu’au lot qui le nommera (lot 3)'],
 ]
 
 // ── LE BLOC : CE QU'IL REND, CAS PAR CAS ────────────────────────────────────────────────────────────────────────────────
@@ -776,8 +782,16 @@ describe('agent-comptable / bloc PIÈCES DE VENTE (le seul passage vers le modè
     expect(deployee.RATTACHEMENT_DE_L_OUVERTURE).toBe('ouverture_compte_bancaire_id')
     expect(declarees.some((r) => r.colonne === deployee.RATTACHEMENT_DE_L_OUVERTURE && r.parent === 'comptes_bancaires')).toBe(true)
     expect(deployee.RATTACHEMENTS_D_UNE_LIGNE).not.toContain(deployee.RATTACHEMENT_DE_L_OUVERTURE)
-    // Une seule clé du brouillon vers les comptes bancaires : `comptes_bancaires(compte)` ne s'embarque que par elle.
-    expect(declarees.filter((r) => r.parent === 'comptes_bancaires').map((r) => r.colonne)).toEqual([deployee.RATTACHEMENT_DE_L_OUVERTURE])
+    // Une seule clé du brouillon vers les comptes bancaires DANS L'EXPORT : `comptes_bancaires(compte)` ne s'embarque que par elle.
+    // La préparée 69 (BANQUE-NEUF-Q1, le solde d'ouverture d'un compte ajouté, 22/12/2026) en pose une seconde : AVANT son collage,
+    // l'embarquement nomme sa relation (`comptes_bancaires!ecritures_brouillon_ouverture_compte_bancaire(compte)`, le faux PostgREST
+    // appris à lire l'indice) et l'assistant est redéployé — sinon PostgREST refuse sa lecture (PGRST201) dès la migration en base.
+    // Ce contrôle tombe le jour où elle entre dans l'export, comme le faux PostgREST (src/test/fonctionsEdge.ts) : un rappel.
+    const versLesComptes = (fichiers: Parameters<typeof relationsDuSchema>[0]) => relationsDuSchema(fichiers)
+      .filter((r) => r.enfant === 'ecritures_brouillon' && r.parent === 'comptes_bancaires').map((r) => r.colonne).sort()
+    expect(versLesComptes(fichiersDuSchema())).toEqual([deployee.RATTACHEMENT_DE_L_OUVERTURE])
+    expect(declarees.filter((r) => r.parent === 'comptes_bancaires').map((r) => r.colonne).sort())
+      .toEqual(['compte_bancaire_ajoute_id', deployee.RATTACHEMENT_DE_L_OUVERTURE])
   })
 
   // EL6 : le numéro d'une écriture libre est celui que l'application imprime au FEC et sur l'état (src/lib).
@@ -1093,7 +1107,7 @@ const OPERATION_EMBARQUEE = 'operations_caisse(genre, date, montant)'
 const ECRITURE_LIBRE_EMBARQUEE = 'ecritures_libres(exercice, numero, date)'
 const EMBARQUES = ['pieces(type_piece, date_piece, montant_ttc)', MOUVEMENT_EMBARQUE, OPERATION_EMBARQUEE, ECRITURE_LIBRE_EMBARQUEE]
 /** MCB5g : la source de l'ouverture éclatée et le 512 de son compte bancaire, à gauche et rien d'autre, le drapeau levé seulement. */
-const OUVERTURE_EMBARQUEE = ['ouverture_compte_bancaire_id', 'comptes_bancaires(compte)'] as const
+const OUVERTURE_EMBARQUEE = ['ouverture_compte_bancaire_id', 'comptes_bancaires!ecritures_brouillon_ouverture_compte_bancaire(compte)'] as const
 /** L'appel du passage, tel que l'outil le fait sur ses lignes lues : une fois, et lui seul. */
 const APPEL_DU_PASSAGE: Readonly<Record<Passage, string>> = {
   // ASSIST3-Q1 (A) : la pièce marquée d'abord, par le bloc, dans un dossier de santé ; l'identifiant d'une pièce ne part pas.
@@ -1178,10 +1192,23 @@ function entrees(texte: string): string[] {
 function colonnesDe(table: string, selection: string): string[] {
   return entrees(selection).flatMap((e) => {
     if (/^\w+$/.test(e)) return [`${table}.${e}`]
-    const embarquee = /^(\w+)(?:!inner)?\((.*)\)$/s.exec(e)
-    if (embarquee) return colonnesDe(embarquee[1], embarquee[2])
+    const embarquee = /^(\w+)(?:!(\w+))?(?:!inner)?\((.*)\)$/s.exec(e)
+    if (embarquee && (embarquee[2] === undefined || embarquee[2] === 'inner' || indiceLu(table, embarquee[1], embarquee[2]))) {
+      return colonnesDe(embarquee[1], embarquee[3])
+    }
     throw new Error(`une sélection que le scanner ne sait pas lire : « ${e} »`)
   })
+}
+
+/** Un indice d'embarquement (`relation!indice(…)`) que le scanner lit : le NOM d'une clé étrangère entre les deux tables, telle que
+ *  l'export ou une préparée la déclare (22/12/2026 : la préparée 69 pose une seconde clé entre le brouillon et les comptes
+ *  bancaires, et `lister_ecritures` nomme celle de l'ouverture éclatée). Une colonne ou un autre mot en indice reste une forme
+ *  qu'il ne sait pas lire. */
+let clesDuSchema: ReturnType<typeof relationsDuSchema> | null = null
+function indiceLu(table: string, embarquee: string, indice: string): boolean {
+  clesDuSchema ??= relationsDuSchema([...fichiersDuSchema(), ...fichiersPrepares()])
+  return clesDuSchema.some((r) => r.nom === indice
+    && ((r.enfant === table && r.parent === embarquee) || (r.enfant === embarquee && r.parent === table)))
 }
 
 /** Les branches des outils dans le code, et la faute d'un outil inconnu ou introuvable. */
@@ -1376,7 +1403,7 @@ describe('agent-comptable : tout ce qui peut nommer le client d’une vente pass
     if (morceaux.length - 1 !== 2) throw new Error(`ancre trouvée ${morceaux.length - 1} fois : ${avant.slice(0, 80)}`)
     return [0, 1].map((i) => morceaux.slice(0, i + 1).join(avant) + apres + morceaux.slice(i + 1).join(avant))
   }
-  const LEVEE = 'encaissement_id)), ouverture_compte_bancaire_id, comptes_bancaires(compte)" : "'
+  const LEVEE = 'encaissement_id)), ouverture_compte_bancaire_id, comptes_bancaires!ecritures_brouillon_ouverture_compte_bancaire(compte)" : "'
   const DEFAUTS: readonly (readonly [quoi: string, mutee: () => string | string[]])[] = [
     ['une lecture de plus du tiers, dans resume_dossier', () => chacune(source, [[
       'admin.from("pieces").select("id", { count: "exact", head: true }).eq("dossier_id", dossierId).eq("statut", "a_valider"),',
@@ -1485,11 +1512,13 @@ describe('agent-comptable : tout ce qui peut nommer le client d’une vente pass
     ['le compte bancaire de l’ouverture lu avec son libellé', () => muter(source, [[LEVEE, LEVEE.replace('(compte)', '(compte, libelle)')]])],
     ['le compte bancaire de l’ouverture lu avec la fin de son identifiant', () => muter(source, [[LEVEE, LEVEE.replace('(compte)', '(compte, fin_d_identifiant)')]])],
     ['le compte bancaire de l’ouverture lu en entier (*)', () => muter(source, [[LEVEE, LEVEE.replace('(compte)', '(*)')]])],
-    ['la source de l’ouverture non lue, le drapeau levé', () => chacune(source, [[LEVEE, 'encaissement_id)), comptes_bancaires(compte)" : "']])],
+    ['la source de l’ouverture non lue, le drapeau levé', () => chacune(source, [[LEVEE, 'encaissement_id)), comptes_bancaires!ecritures_brouillon_ouverture_compte_bancaire(compte)" : "']])],
     ['le compte de l’ouverture non lu, le drapeau levé', () => chacune(source, [[LEVEE, 'encaissement_id)), ouverture_compte_bancaire_id" : "']])],
-    ['le compte de l’ouverture en jointure interne : une ligne sans compte disparaîtrait', () => muter(source, [[LEVEE, LEVEE.replace('comptes_bancaires(', 'comptes_bancaires!inner(')]])],
+    ['le compte de l’ouverture en jointure interne : une ligne sans compte disparaîtrait', () => muter(source, [[LEVEE, LEVEE.replace('_compte_bancaire(compte)', '_compte_bancaire!inner(compte)')]])],
+    // La relation qui ne se nomme plus : PostgREST la refuserait dès la préparée 69 en base (PGRST201).
+    ['le compte de l’ouverture embarqué sans nommer sa relation', () => muter(source, [[LEVEE, LEVEE.replace('comptes_bancaires!ecritures_brouillon_ouverture_compte_bancaire(', 'comptes_bancaires(')]])],
     ['la source de l’ouverture lue le drapeau baissé : la colonne n’existe pas avant la migration', () => chacune(source, [[
-      'encaissement_id))", { count: "exact" }).eq("dossier_id", dossierId)', 'encaissement_id)), ouverture_compte_bancaire_id, comptes_bancaires(compte)", { count: "exact" }).eq("dossier_id", dossierId)']])],
+      'encaissement_id))", { count: "exact" }).eq("dossier_id", dossierId)', 'encaissement_id)), ouverture_compte_bancaire_id, comptes_bancaires!ecritures_brouillon_ouverture_compte_bancaire(compte)", { count: "exact" }).eq("dossier_id", dossierId)']])],
   ]
   for (const [quoi, mutee] of DEFAUTS) {
     it(`voit ${quoi}`, () => {

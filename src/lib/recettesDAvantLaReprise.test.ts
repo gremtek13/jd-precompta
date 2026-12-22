@@ -62,7 +62,11 @@ describe('la préparée n° 68 et le drapeau', () => {
     expect(entree?.fichier).toBe(NOM)
     expect(entree?.retour).toBe('20261220161800_retour_recettes_d_avant_la_reprise.sql')
     expect(entree?.essais).toContain('recettesDAvantLaReprise')
-    expect(TABLEAU.ordre_de_la_chaine.slice(-2)).toEqual(['68', '20'])
+    // Avant le talon (C7, toujours le dernier) ; la 69 (22/12/2026) se joue entre elles.
+    const chaine = TABLEAU.ordre_de_la_chaine
+    expect(chaine.at(-1)).toBe('20')
+    expect(chaine.indexOf('68')).toBeGreaterThan(-1)
+    expect(chaine.indexOf('68')).toBeLessThan(chaine.indexOf('20'))
   })
 
   it('la garde de fin et le retour vérifient l’empreinte du corps que la migration pose', () => {

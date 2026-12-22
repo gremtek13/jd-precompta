@@ -61264,3 +61264,21 @@ trois essais changés SÛRS au banc du leurre (la 65 entrée dans la famille « 
 calcul même), la quote-part de la sortie et les parts lues, un avis sous l'usage entier, et refuse avant le clic une sortie d'avant une part. **MIXTE-migration (A)**, simulée (la 65 rangée
 par `git mv`, hors du banc, le drapeau levé) : 4 fichiers rouges sur 1 427, tous attendus (le test du drapeau, RGPD.md qui doit nommer la table, la lecture de la préparée par le test de la
 vue, rendue indifférente à l'endroit, un `mv` sans `git mv`) ; tsc et lint verts ; la levée entière simulée, verte (le type de la ligne entière à ranger dans `types.ts`, par convention).
+
+### 22/12/2026 — BANQUE-NEUF-Q1 : LE SOLDE D'OUVERTURE D'UN COMPTE BANCAIRE AJOUTÉ (PRÉPARÉE 69, DRAPEAU BAISSÉ)
+
+(Agent ; rien en production, rien déployé.) Sur la réponse (A) du cabinet du 21/12/2026, le geste conçu et préparé
+(`docs/conceptions/72-solde-d-ouverture-d-un-compte-ajoute.md`) : un compte qui entre au dossier après la validation d'une année, son
+premier relevé parti d'un solde, ouvrait son 512 à zéro, et `banque-au-releve-retenue` retenait la validation sans remède. Le geste
+écrit, au jour de `ouvert_le`, le solde initial du relevé contrôlé qui boucle et commence ce jour, au 512 où sa banque s'écrit ce jour
+(celui du rôle avant `compte_propre_depuis`, ce qui fait passer le filet 264), face au compte de l'exploitant (PCG, art. 1211-10).
+La préparée 69 `solde_d_ouverture_d_un_compte_ajoute` (`20261222100000`) : la septième source neuve du brouillon,
+`compte_bancaire_ajoute_id`, ses paires en clair envers EL2, MCB5g et la sortie, sous condition envers INV2, LIA2 et AFF2 (amendées
+avec leurs retours ; celui de la 30 se refuse tant qu'elle est en base) ; la recomposition en entiers, ses huit refus dans l'ordre ; le
+clic qui compare en multiensemble ; la garde. Le module `lib/soldeDOuvertureDUnCompteAjoute.ts` redit ses refus et ses lignes, l'état
+du brouillon et le préalable à venir ; `SOLDE_D_OUVERTURE_PREVU` baissé (une feuille), la sauvegarde et « Retirer ce compte » (la clé
+neuve comptée, lue sous le drapeau) derrière lui. Trouvé en route : sa clé est la SECONDE entre le brouillon et les comptes
+bancaires, et l'embarquement `comptes_bancaires(compte)` de l'assistant tomberait en PGRST201 dès le collage ; il nomme désormais
+`!ecritures_brouillon_ouverture_compte_bancaire` (le faux PostgREST lit l'indice), à redéployer AVANT la séance. Banc : `seules 69`
+JUSTE (essai 47/47, six mutations qui mordent, rls sans faute, retour et signature rendue), chaînes 13-14-15-69 et 69-13-14-15
+JUSTES, le même inventaire au bout. Restent le collage (il supprime) et le lot 3 ; BANQUENEUF-Q1 à Q5 au cabinet.

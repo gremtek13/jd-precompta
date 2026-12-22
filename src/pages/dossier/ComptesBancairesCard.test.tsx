@@ -34,8 +34,8 @@ function lue(comptes: CompteDuReleve[], dossierId = 'd1', exercices: Extract<Lec
   return {
     dossierId, etat: 'lue', comptes, exercices,
     usages: new Map([
-      ['cb-p', { mouvements: 12, releves: 2, ouvertures: 0, premiere: '2025-01-02', derniere: '2026-03-01' }],
-      ['cb-2', { mouvements: 3, releves: 1, ouvertures: 0, premiere: '2025-03-04', derniere: '2026-02-10' }],
+      ['cb-p', { mouvements: 12, releves: 2, ouvertures: 0, soldesDOuverture: 0, premiere: '2025-01-02', derniere: '2026-03-01' }],
+      ['cb-2', { mouvements: 3, releves: 1, ouvertures: 0, soldesDOuverture: 0, premiere: '2025-03-04', derniere: '2026-02-10' }],
     ]),
   }
 }

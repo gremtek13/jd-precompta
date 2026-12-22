@@ -335,9 +335,13 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // préparée 68), sous sa condition, sur la table qu'elle crée.
     // Quarante-six rendus comparés le 22/12/2026 : le quatrième déclencheur de la préparée 65, sa seconde garde inverse sur
     // `sorties_d_immobilisations` (MIXTE3-Q2 (A)), relu par sa garde de fin.
+    // Trente-deux contraintes de paire le 22/12/2026 : la préparée 69 (le solde d'ouverture d'un compte ajouté, BANQUE-NEUF-Q1 (A),
+    // `compte_bancaire_ajoute_id`) pose sous condition ses trois paires envers INV2, LIA2 et AFF2, et chacune d'elles la sienne envers
+    // la 69 quand celle-ci la précède en base, au même nom et au même texte. Et quarante-neuf rendus comparés : les trois déclencheurs
+    // de sa garde, relus par sa garde de fin.
     const tout = releve([...SCHEMA, ...PREPAREES])
-    expect(tout.cas).toEqual({ restrictive: 62, paire: 26, balayage: 1, porteDesPreparees: 10 })
-    expect(tout.verifications).toBe(46)
+    expect(tout.cas).toEqual({ restrictive: 62, paire: 32, balayage: 1, porteDesPreparees: 10 })
+    expect(tout.verifications).toBe(49)
     expect(tout.blocs).toBeGreaterThanOrEqual(220)
     // 37 blocs dans les préparées le 27/11/2026, trois préparées rangées dans l'export (255 à 257) : le plancher à 35 ; puis
     // 32, les cinq blocs de MCB5g (258 : sa garde, la paire de ses sœurs, sa garde de fin ; 259 : sa garde et sa garde de fin)

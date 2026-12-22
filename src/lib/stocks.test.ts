@@ -230,6 +230,8 @@ describe('les sources neuves du brouillon, dans n’importe quel ordre', () => {
   const rangee = exportes.find((f) => /^\d{14}_ecritures_libres\.sql$/.test(f))
   // La sortie (SORTIE3, la n° 30) de même, le jour où elle sera rangée sous la version que la production lui donnera.
   const sortieRangee = exportes.find((f) => /^\d{14}_ecritures_des_sorties\.sql$/.test(f))
+  // Le solde d'ouverture d'un compte ajouté (BANQUE-NEUF-Q1 (A), la n° 69, préparée le 22/12/2026) de même.
+  const soldeRange = exportes.find((f) => /^\d{14}_solde_d_ouverture_d_un_compte_ajoute\.sql$/.test(f))
   const MIGRATIONS = {
     operation_inventaire_id: lire('supabase/preparees/20261112190000_operations_d_inventaire.sql'),
     stock_de_cloture_id: MIGRATION,
@@ -238,6 +240,7 @@ describe('les sources neuves du brouillon, dans n’importe quel ordre', () => {
     affectation_id: lire('supabase/preparees/20261112233000_affectation_du_resultat.sql'),
     ecriture_libre_id: lire(rangee ? `supabase/schema/${rangee}` : 'supabase/preparees/20261117120000_ecritures_libres.sql'),
     sortie_id: lire(sortieRangee ? `supabase/schema/${sortieRangee}` : 'supabase/preparees/20261205000000_ecritures_des_sorties.sql'),
+    compte_bancaire_ajoute_id: lire(soldeRange ? `supabase/schema/${soldeRange}` : 'supabase/preparees/20261222100000_solde_d_ouverture_d_un_compte_ajoute.sql'),
   }
   const RETOURS = {
     operation_inventaire_id: lire('supabase/preparees/retour/20261112190100_retour_operations_d_inventaire.sql'),
@@ -246,10 +249,19 @@ describe('les sources neuves du brouillon, dans n’importe quel ordre', () => {
     affectation_id: lire('supabase/preparees/retour/20261112233100_retour_affectation_du_resultat.sql'),
     ecriture_libre_id: lire('supabase/preparees/retour/20261117120100_retour_ecritures_libres.sql'),
     sortie_id: lire('supabase/preparees/retour/20261205000100_retour_ecritures_des_sorties.sql'),
+    compte_bancaire_ajoute_id: lire('supabase/preparees/retour/20261222100100_retour_solde_d_ouverture_d_un_compte_ajoute.sql'),
   }
   // EL2 et MCB5g étaient en production quand la sortie a été écrite (04/12/2026) : leur texte ne change plus, leur garde de tête,
   // jouée à leur application, ne la nomme pas, et la sortie pose seule, EN CLAIR, la paire qu'elle forme avec chacune.
   const AVANT_LA_SORTIE: ReadonlySet<string> = new Set(['ecriture_libre_id', 'ouverture_compte_bancaire_id'])
+  // EL2, MCB5g et la sortie (en production depuis le 10/12/2026, 312) l'étaient quand le solde d'ouverture d'un compte ajouté a été
+  // écrit (22/12/2026) : il pose seul, EN CLAIR, sa paire avec chacune, et leur garde de tête ne le nomme pas.
+  const AVANT_LE_SOLDE: ReadonlySet<string> = new Set(['ecriture_libre_id', 'ouverture_compte_bancaire_id', 'sortie_id'])
+  const PAIRES_EN_CLAIR_DU_SOLDE = [
+    ['ecritures_brouillon_libre_hors_du_solde_d_ouverture', 'ecriture_libre_id', 'compte_bancaire_ajoute_id'],
+    ['ecritures_brouillon_ouverture_hors_du_solde_d_ouverture', 'ouverture_compte_bancaire_id', 'compte_bancaire_ajoute_id'],
+    ['ecritures_brouillon_sortie_hors_du_solde_d_ouverture', 'sortie_id', 'compte_bancaire_ajoute_id'],
+  ] as const
   const PAIRES_EN_CLAIR = [
     ['ecritures_brouillon_libre_hors_des_sorties', 'ecriture_libre_id', 'sortie_id'],
     ['ecritures_brouillon_sortie_hors_de_l_ouverture', 'sortie_id', 'ouverture_compte_bancaire_id'],
@@ -269,6 +281,10 @@ describe('les sources neuves du brouillon, dans n’importe quel ordre', () => {
     ['ecritures_brouillon_inventaire_hors_des_sorties', 'operation_inventaire_id', 'sortie_id'],
     ['ecritures_brouillon_stock_hors_des_sorties', 'stock_de_cloture_id', 'sortie_id'],
     ['ecritures_brouillon_affectation_hors_des_sorties', 'affectation_id', 'sortie_id'],
+    // Le solde d'ouverture d'un compte ajouté avant ou après INV2, LIA2 et AFF2 (22/12/2026).
+    ['ecritures_brouillon_inventaire_hors_du_solde_d_ouverture', 'operation_inventaire_id', 'compte_bancaire_ajoute_id'],
+    ['ecritures_brouillon_stock_hors_du_solde_d_ouverture', 'stock_de_cloture_id', 'compte_bancaire_ajoute_id'],
+    ['ecritures_brouillon_affectation_hors_du_solde_d_ouverture', 'affectation_id', 'compte_bancaire_ajoute_id'],
   ] as const
   const SOURCES_D_HIER =
     'cotisation_id,declaration_tva_id,dossier_id,encaissement_id,facture_id,immobilisation_id,ligne_bancaire_id,operation_caisse_id,piece_id,vehicule_id'
@@ -287,9 +303,10 @@ describe('les sources neuves du brouillon, dans n’importe quel ordre', () => {
     }
     // Aucune autre contrainte d'exclusion entre elles posée sous condition : treize paires (AFF2, la quatrième source, depuis le
     // 12/11/2026 ; EL2, la cinquième, depuis le 17/11/2026 ; la sortie, la sixième, avec les trois préparées, depuis le
-    // 07/12/2026), vingt-six poses ; les deux paires en clair de la sortie, à part.
+    // 07/12/2026), vingt-six poses ; seize paires et trente-deux poses depuis le solde d'ouverture d'un compte ajouté, la septième,
+    // avec les trois mêmes (22/12/2026) ; les paires en clair de la sortie et du solde, à part.
     const poses = Object.values(MIGRATIONS).join('\n').match(/add constraint ecritures_brouillon_\w+_hors_d\w+ '/g)
-    expect(poses).toHaveLength(26)
+    expect(poses).toHaveLength(32)
   })
 
   it('la sortie pose EN CLAIR sa paire avec chaque source sœur déjà en production, que son retour nomme', () => {
@@ -305,13 +322,26 @@ describe('les sources neuves du brouillon, dans n’importe quel ordre', () => {
     }
     // Une paire de plus posée en clair entre ces sources se verrait ici.
     const enClair = Object.values(MIGRATIONS).join('\n').match(/^alter table public\.ecritures_brouillon add constraint ecritures_brouillon_\w+_hors_d\w+$/gim)
-    expect(enClair).toHaveLength(PAIRES_EN_CLAIR.length)
+    expect(enClair).toHaveLength(PAIRES_EN_CLAIR.length + PAIRES_EN_CLAIR_DU_SOLDE.length)
+  })
+
+  it('le solde d’ouverture d’un compte ajouté pose EN CLAIR sa paire avec chaque source sœur en production, que son retour nomme', () => {
+    expect(sortieRangee, 'la sortie est en production (312)').toBeDefined()
+    for (const [nom, a, b] of PAIRES_EN_CLAIR_DU_SOLDE) {
+      const pose = `alter table public.ecritures_brouillon add constraint ${nom}\n  check (${a} is null or ${b} is null);`
+      expect(MIGRATIONS.compte_bancaire_ajoute_id.split(pose).length - 1, nom).toBe(1)
+      expect(AVANT_LE_SOLDE.has(a), a).toBe(true)
+      expect(MIGRATIONS[a], `${nom} : la migration de ${a}, en production, ne la connaît pas`).not.toContain(nom)
+      expect(RETOURS.compte_bancaire_ajoute_id, `${nom} au retour du solde`)
+        .toContain(`alter table public.ecritures_brouillon drop constraint if exists ${nom};`)
+    }
   })
 
   it('chaque garde de tête accepte les autres colonnes, présentes ou non, et exige les sources d’hier, rien de plus', () => {
     for (const [colonne, texte] of Object.entries(MIGRATIONS)) {
       const autres = Object.keys(MIGRATIONS)
-        .filter((c) => c !== colonne && !(AVANT_LA_SORTIE.has(colonne) && c === 'sortie_id'))
+        .filter((c) => c !== colonne && !(AVANT_LA_SORTIE.has(colonne) && c === 'sortie_id')
+          && !(AVANT_LE_SOLDE.has(colonne) && c === 'compte_bancaire_ajoute_id'))
       const liste = [...autres].sort().map((c) => `'${c}'`).join(', ')
       expect(texte, colonne).toMatch(new RegExp(`c\\.contype = 'f'\\n\\s+and a\\.attname not in \\(${liste}\\);`))
       expect(texte, colonne).toContain(`if v_sources is distinct from\n     '${SOURCES_D_HIER}' then`)
