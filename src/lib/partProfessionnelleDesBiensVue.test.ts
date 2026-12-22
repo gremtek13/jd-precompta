@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { REFUS_DE_LA_GARDE_DES_PARTS_PROFESSIONNELLES as REFUS, type PartProfessionnelleEnBase } from './partProfessionnelleDesBiens'
@@ -11,7 +11,11 @@ import type { BienDuRegistre } from './vehiculesAuReelVue'
 // LA RÈGLE DE LA SECTION DES PARTS PROFESSIONNELLES (MIXTE3) : la fraction exacte de la saisie, ce que la part change à CC en euros
 // avant le clic (l'exemple de la conception 71, § 3), et les refus de la garde redits mot pour mot, confrontés à la préparée 65.
 
-const PREPAREE = readFileSync(join(__dirname, '..', '..', 'supabase', 'preparees', '20261220100000_part_professionnelle_des_biens.sql'), 'utf8')
+// La préparée 65, là où elle est : dans supabase/preparees tant qu'elle n'est pas appliquée, dans l'export ensuite (rien à changer ici
+// le jour de son rangement ; partProfessionnelleDesBiens.test.ts exige qu'elle soit à un seul endroit).
+const PREPAREE = ['schema', 'preparees'].flatMap((d) => readdirSync(join(__dirname, '..', '..', 'supabase', d))
+  .filter((n) => /^\d{14}_part_professionnelle_des_biens\.sql$/.test(n))
+  .map((n) => readFileSync(join(__dirname, '..', '..', 'supabase', d, n), 'utf8')))[0] ?? ''
 const enSql = (mot: string) => mot.replace(/'/g, "''")
 
 const ordinateur: BienDuRegistre = { id: 'b1', libelle: 'Ordinateur', valeur: 3000, date_acquisition: '2025-01-01', date_mise_en_service: null,
@@ -76,6 +80,7 @@ describe('ce que la part change à CC, avant le clic (R2, conception 71, § 3)',
 
 describe('les refus de la garde, redits avant le clic et confrontés à la préparée 65', () => {
   it('chaque mot redit est celui de la préparée', () => {
+    expect(PREPAREE.length).toBeGreaterThan(10000)
     for (const mot of [REFUS.poseeFigee, REFUS.changeeFigee, REFUS.retireeFigee, REFUS.avantLAcquisition, REFUS.bienAuReel, REFUS.apresLaSortie]) {
       expect(PREPAREE).toContain(`'${enSql(mot)}'`)
     }
