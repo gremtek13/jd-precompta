@@ -11,6 +11,7 @@ import {
   LECTURES_ILLISIBLES, LECTURE_DU_DOSSIER_TOMBEE, RECEPTION_AU_BUDGET, LECTURE_ABANDONNEE, LECTURE_TROP_TARD, PRISE_NON_ACHEVEE, PRISE_ACHEVEE,
   ETAT_DE_LA_RESERVATION_ILLISIBLE, type ContratFonction, type Contexte,
   PIECE_JOINTE_AU_FLUX, PIECE_JOINTE_ANNONCEE, PIECE_JOINTE_AU_POIDS_MENTEUR, PIECE_JOINTE_A_LA_BORNE, RESEND_SANS_REPONSE,
+  RELEVE_OFX_RECU, RELEVE_QIF_RECU, RELEVE_SOUS_SON_NOM_SEUL, RELEVE_SANS_SON_EXTENSION, RELEVE_AU_PLAFOND_DES_LECTURES,
   PASSAGER_PUIS_REJEU, RESEND_404, PASSAGER_A_LA_DERNIERE_TENTATIVE, PASSAGER_SANS_INSTANT, PASSAGER_AVANT_LA_DERNIERE,
   STOCKAGE_PASSAGER, RESERVATION_ILLISIBLE, PIECE_JOINTE_AU_FLUX_COUPE,
   BUDGET_A_LA_DERNIERE, PRISE_A_LA_DERNIERE, RESEND_401, TELECHARGEMENT_403, INSTANT_A_VENIR, DEPOT_SANS_REPONSE, DEPOT_SANS_REPONSE_NON_RETIRE,
@@ -690,6 +691,28 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
     remplacements: [["  return texte.startsWith('ftyp') && MARQUES_HEIC.has(texte.slice(4))\n", '  return texte.length >= 0\n']],
     scenario: 'un vrai JPEG nommé « .jpg », témoin de la photo HEIC : lu puis déposé comme hier',
   },
+  // UN RELEVÉ OFX OU QIF REÇU PAR E-MAIL (PRATOFX-Q2 (A), 22/12/2026) : reconnu à sa seule extension, ou à son seul contenu ; lu
+  // sur 16 octets au lieu de 16 Kio ; envoyé à la lecture (et compté au plafond) ; déposé sous un type XML.
+  ...((): DefautPlante[] => {
+    const reconnu = '  if (porteLExtensionDUnReleveOfxQif(nom) && aLaFormeDUnReleveOfxQif(debut)) return TYPE_D_UN_RELEVE_OFX_QIF\n'
+    const sansLecture = '      const releveSansLecture = type === "text/csv" || type === TYPE_D_UN_RELEVE_OFX_QIF\n'
+    const releveLu: [string, string] = [sansLecture, '      const releveSansLecture = type === "text/csv"\n']
+    return [
+      { slug: 'receive-email', quoi: 'le relevé reconnu à sa seule extension', scenario: RELEVE_SOUS_SON_NOM_SEUL,
+        remplacements: [[reconnu, '  if (porteLExtensionDUnReleveOfxQif(nom)) return TYPE_D_UN_RELEVE_OFX_QIF\n']] },
+      { slug: 'receive-email', quoi: 'le relevé reconnu à son seul contenu', scenario: RELEVE_SANS_SON_EXTENSION,
+        remplacements: [[reconnu, '  if (aLaFormeDUnReleveOfxQif(debut)) return TYPE_D_UN_RELEVE_OFX_QIF\n']] },
+      { slug: 'receive-email', quoi: 'le relevé jugé sur ses 16 premiers octets', scenario: RELEVE_OFX_RECU,
+        remplacements: [['typeDeLaPieceJointe(nomFichier, bytes.subarray(0, OCTETS_LUS_POUR_LE_FORMAT))', 'typeDeLaPieceJointe(nomFichier, bytes.subarray(0, 16))']] },
+      { slug: 'receive-email', quoi: 'le relevé OFX envoyé à la lecture', scenario: RELEVE_OFX_RECU, remplacements: [releveLu] },
+      { slug: 'receive-email', quoi: 'le relevé QIF envoyé à la lecture', scenario: RELEVE_QIF_RECU, remplacements: [releveLu] },
+      { slug: 'receive-email', quoi: 'le relevé compté au plafond des lectures', scenario: RELEVE_AU_PLAFOND_DES_LECTURES, remplacements: [releveLu] },
+      { slug: 'receive-email', quoi: 'le relevé déposé sous un type XML', scenario: RELEVE_OFX_RECU,
+        remplacements: [[reconnu, '  if (porteLExtensionDUnReleveOfxQif(nom) && aLaFormeDUnReleveOfxQif(debut)) return "application/xml"\n']] },
+      { slug: 'receive-email', quoi: 'la trace d’un relevé sans sa forme jetée', scenario: RELEVE_SOUS_SON_NOM_SEUL,
+        remplacements: [['        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "format", bytes.byteLength)\n', '']] },
+    ]
+  })(),
   {
     slug: 'receive-email', quoi: 'la trace d’un poids refusé jetée',
     remplacements: [['        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "taille", octets)\n', '']],

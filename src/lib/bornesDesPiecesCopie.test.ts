@@ -113,7 +113,7 @@ describe('la copie du bloc bornesDesPieces dans receive-email', () => {
 
   it('receive-email s’en sert : le type décidé et la borne, avant le dépôt — et plus rien de l’ancien', () => {
     const horsBloc = FONCTION.replace(ORIGINE, '')
-    expect(horsBloc).toMatch(/const type = typeDeLaPieceJointe\(nomFichier, bytes\.subarray\(0, 16\)\)/)
+    expect(horsBloc).toMatch(/const type = typeDeLaPieceJointe\(nomFichier, bytes\.subarray\(0, OCTETS_LUS_POUR_LE_FORMAT\)\)/)
     expect(horsBloc).toMatch(/if \(type === null\) \{/)
     // La borne se juge pendant le téléchargement (relecture de sécurité du 19/12/2026) : le corps lu sous elle, jamais en entier.
     expect(horsBloc).toMatch(/return await reponseSousSaBorne\(res, TAILLE_MAX_PIECE\)/)
@@ -130,7 +130,8 @@ describe('la copie du bloc bornesDesPieces dans receive-email', () => {
     // RECEP2-Q1a (C) : par `typeDeLaPieceJointe`, hors du bloc, qui appelle la copie (un PDF à ses octets garde son vrai type).
     expect(horsBloc.indexOf('typeDeLaPieceJointe(nomFichier')).toBeGreaterThan(-1)
     expect(horsBloc.indexOf('typeDeLaPieceJointe(nomFichier')).toBeLessThan(depot)
-    expect(horsBloc).toMatch(/function typeDeLaPieceJointe\([^)]*\)[^{]*\{\n  return typeParSignature\(debut\) === "application\/pdf" \? "application\/pdf" : typeDUnePiece\(nom, debut\)\n\}/)
+    // PRATOFX-Q2 (A) : le relevé OFX ou QIF, à son extension ET à son contenu (releveOfxQifALaReceptionCopie.test.ts), après le PDF.
+    expect(horsBloc).toMatch(/function typeDeLaPieceJointe\([^)]*\)[^{]*\{\n  if \(typeParSignature\(debut\) === "application\/pdf"\) return "application\/pdf"\n  if \(porteLExtensionDUnReleveOfxQif\(nom\) && aLaFormeDUnReleveOfxQif\(debut\)\) return TYPE_D_UN_RELEVE_OFX_QIF\n  return typeDUnePiece\(nom, debut\)\n\}/)
     expect(horsBloc.indexOf('reponseSousSaBorne(res, TAILLE_MAX_PIECE)')).toBeLessThan(depot)
   })
 
@@ -152,8 +153,8 @@ describe('la copie du bloc bornesDesPieces dans receive-email', () => {
   })
 
   it('le garde du type déclaré mord : lu pour un dépôt, ou le compte tiré hors du journal, se voit', () => {
-    const pourLeDepot = FONCTION.replace('const type = typeDeLaPieceJointe(nomFichier, bytes.subarray(0, 16))',
-      'const type = fichier.content_type ?? typeDeLaPieceJointe(nomFichier, bytes.subarray(0, 16))')
+    const pourLeDepot = FONCTION.replace('const type = typeDeLaPieceJointe(nomFichier, bytes.subarray(0, OCTETS_LUS_POUR_LE_FORMAT))',
+      'const type = fichier.content_type ?? typeDeLaPieceJointe(nomFichier, bytes.subarray(0, OCTETS_LUS_POUR_LE_FORMAT))')
     expect(pourLeDepot).not.toBe(FONCTION)
     expect(typeDeclareHorsDuCompte(pourLeDepot)).toEqual(['le type déclaré lu hors du compte'])
     const horsDuJournal = FONCTION.replace(APPEL_DU_COMPTE, 'const compte = compteDesElementsIntegres(attachments ?? [])')

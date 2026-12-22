@@ -6,6 +6,9 @@
 //
 // Jamais à l'extension : un « .ofx » qui est un CSV, ou un export sans extension, se lisent pour ce qu'ils sont.
 
+// ── DÉBUT COPIE formatOfxQif ─────────────────────────────────────────────────────────────────────────────────────────
+// Copié À L'IDENTIQUE dans receive-email (PRATOFX-Q2 (A), décision du cabinet du 21/12/2026 : un relevé reçu par e-mail se
+// reconnaît par la même règle) ; releveOfxQifALaReceptionCopie.test.ts compare la copie au caractère près et l'exécute.
 export type FormatOfxQif = 'ofx-sgml' | 'ofx-xml' | 'qif'
 
 /**
@@ -20,3 +23,4 @@ export function formatOfxQif(texte: string): FormatOfxQif | null {
   if (/^!(Type|Account|Option|Clear)\b/i.test(t)) return 'qif'
   return null
 }
+// ── FIN COPIE formatOfxQif ───────────────────────────────────────────────────────────────────────────────────────────

@@ -190,10 +190,14 @@ function analyserDepot(appel: ts.CallExpression, seau: string, cote: Cote): Omit
       const d = declarationDe(valeur.text, valeur)
       const init = d?.initializer ? deballer(d.initializer) : null
       // RECEP2-Q1a (C), 14/12/2026 : receive-email dépose sous `typeDeLaPieceJointe`, qui rend « application/pdf » (un type des
-      // pièces) ou `typeDUnePiece` — son corps tenu au caractère près par bornesDesPiecesCopie.test.ts.
+      // pièces), le texte brut d'un relevé OFX ou QIF (PRATOFX-Q2 (A), 22/12/2026 : les types du dépôt du praticien) ou
+      // `typeDUnePiece` — son corps tenu au caractère près par bornesDesPiecesCopie.test.ts.
       if (init && ts.isCallExpression(init) && ts.isIdentifier(init.expression) && ['typeDUnePiece', 'typeDeLaPieceJointe'].includes(init.expression.text)) {
         if (seau !== 'pieces') return { faute: `le type d’une pièce déposé dans « ${seau} »` }
-        return { forme: 'copie des pièces', types: [...TYPES_DES_FICHIERS_DE_PIECE] }
+        return {
+          forme: 'copie des pièces',
+          types: init.expression.text === 'typeDeLaPieceJointe' ? [...TYPES_DU_DEPOT_DU_PRATICIEN] : [...TYPES_DES_FICHIERS_DE_PIECE],
+        }
       }
     }
     return { faute: 'un Blob dont le type ne vient ni d’un littéral ni de typeDUnePiece' }
