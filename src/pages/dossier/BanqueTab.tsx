@@ -165,7 +165,10 @@ import {
 } from '../../lib/virementsInternes'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
-import { refusDeLaPieceRelue, VERSION_DE_LA_PIECE_ASSOCIEE } from '../../lib/versionDeLaPieceAssociee'
+import {
+  jugerLesRelectures, phraseDeLaCoupureDuLot, phraseDesPiecesEcarteesDuLot, refusDeLaPieceRelue, refusDuReglementGroupeRelu,
+  VERSION_DE_LA_PIECE_ASSOCIEE, type RelectureDUnePiece,
+} from '../../lib/versionDeLaPieceAssociee'
 import type { FiltreDeBanqueDemande } from '../../lib/filtreDeBanqueDemande'
 import { GESTE_NE_PAS_COMPTABILISER } from '../../lib/motsDuGesteIgnorer'
 
@@ -1217,6 +1220,16 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   // ligne porte une écriture que seule la base retire (`retirer_rapprochement_cotisation`). Si un autre
   // onglet l'a rapprochée entre-temps, la contrainte `lignes_bancaires_un_seul_rapprochement` refuse
   // cette mise à jour, au lieu d'en défaire le lien en silence et de laisser son écriture derrière.
+  // La relecture d'une pièce sous la version que l'écran a lue (VERROU57-Q2, Q4 ; lib/versionDeLaPieceAssociee.ts) : une ligne au plus.
+  // Une pièce que l'écran n'a pas (ou plus) se rend sans ligne : elle s'écarte comme une pièce changée.
+  async function relireLaPiece(pieceId: string): Promise<RelectureDUnePiece> {
+    const lue = pieces.find((p) => p.id === pieceId)
+    if (!lue) return { pieceId, erreur: null, ligne: null }
+    const { data, error } = await supabase.from('pieces').select('id')
+      .eq('id', lue.id).eq('dossier_id', dossierId).eq(VERSION_DE_LA_PIECE_ASSOCIEE, lue.updated_at).maybeSingle()
+    return { pieceId, erreur: error, ligne: data }
+  }
+
   async function rapprocher(ligneId: string, pieceId: string): Promise<boolean> {
     const ligne = lignes.find((l) => l.id === ligneId)
     const pieceAvant = pieces.find((p) => p.id === pieceId)
@@ -1245,9 +1258,8 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     // sur elle, et une pièce changée depuis dans un autre onglet ou une autre session ne s'associe pas — la phrase le dit, l'écran se
     // relit. Une relecture refusée ou coupée retient le geste de même.
     if (pieceAvant) {
-      const { data: relue, error: erreurDeRelecture } = await supabase.from('pieces').select('id')
-        .eq('id', pieceAvant.id).eq('dossier_id', dossierId).eq(VERSION_DE_LA_PIECE_ASSOCIEE, pieceAvant.updated_at).maybeSingle()
-      const refusDeVersion = refusDeLaPieceRelue(erreurDeRelecture, relue, pieceAvant.id)
+      const relue = await relireLaPiece(pieceAvant.id)
+      const refusDeVersion = refusDeLaPieceRelue(relue.erreur, relue.ligne, pieceAvant.id)
       if (refusDeVersion) { window.alert(refusDeVersion); return true }
     }
     // Sur un mouvement encore « à traiter » seulement, comme « Tout rapprocher » : ignoré ou classé depuis un autre onglet,
@@ -1589,6 +1601,12 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       ?? parts.map((part) => exemplairesDesSources.raisons.get(part.piece_id)).find((r) => r !== undefined)
       ?? parts.map((part) => refusNoteDeFraisAuReleve(pieces.find((p) => p.id === part.piece_id), modele.mode)).find((r) => r !== null)
     if (refus) { window.alert(refus); return false }
+    // Chaque pièce encore telle que l'écran l'a lue (VERROU57-Q4 (A)) : ses écritures se composent sur elle, et les parts font
+    // ensemble le mouvement — une seule pièce changée (ou illisible) retient tout le règlement ; la phrase dit combien, l'écran se
+    // relit. Une relecture coupée l'arrête de même, rien n'étant encore écrit.
+    const relectures = await Promise.all(parts.map((part) => relireLaPiece(part.piece_id)))
+    const refusDeVersion = refusDuReglementGroupeRelu(jugerLesRelectures(relectures), parts.length)
+    if (refusDeVersion) { window.alert(refusDeVersion); return true }
     const avant = reglements.flatMap((r) => (r.ligne_bancaire_id === ligne.id && r.piece_id ? [r.piece_id] : []))
     const { error } = await supabase.rpc('regler_pieces_par_mouvement', {
       p_ligne_bancaire_id: ligne.id,
@@ -2141,8 +2159,17 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       // elle ne vise plus qu'un mouvement encore « à traiter », et rend la ligne qu'elle a écrite (une au plus : l'identifiant). Rien d'écrit : il est compté
       // à part (`plusATraiter`), sans contrepartie, et l'écran le dit.
       // `coupe` : la réponse perdue (connexion coupée) — l'écriture a pu se faire ; jamais comptée parmi les refus.
+      // CHAQUE PIÈCE DU LOT EST RELUE SOUS SA VERSION D'ABORD (VERROU57-Q4 (A), comme « Associer ») : l'écriture de banque se
+      // compose sur la pièce lue ; changée depuis (un autre onglet, une autre session) ou illisible, elle s'écarte, comptée et
+      // dite « N sur M », les autres s'écrivent, et l'écran se relit. Une relecture coupée arrête le lot avant toute écriture.
+      const relectures = await Promise.all(maj.flatMap((m) => (m.cotisationId || !m.pieceId ? [] : [relireLaPiece(m.pieceId)])))
+      const relues = jugerLesRelectures(relectures)
+      if (relues.coupe) { window.alert(phraseDeLaCoupureDuLot(maj.length)); return true }
+      const ecartees = phraseDesPiecesEcarteesDuLot(relues, maj.length)
+      if (ecartees) window.alert(ecartees)
+      const aEcrire = maj.filter((m) => m.cotisationId || (m.pieceId !== undefined && relues.telles.has(m.pieceId)))
       const resultats: { error: { message: string } | null; plusATraiter?: boolean; coupe?: boolean }[] = await Promise.all(
-        maj.map(async (m) => {
+        aEcrire.map(async (m) => {
           if (m.cotisationId) {
             const ligne = lignes.find((l) => l.id === m.ligneId)
             const cotisation = cotisations.find((c) => c.id === m.cotisationId)
@@ -2176,7 +2203,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       // ils se disent à part des refus, et le relevé se relit.
       const coupes = resultats.filter((r) => r.error && r.coupe)
       const echecs = resultats.filter((r) => r.error && !r.coupe)
-      const reussies = maj.filter((_, i) => !resultats[i].error && !resultats[i].plusATraiter)
+      const reussies = aEcrire.filter((_, i) => !resultats[i].error && !resultats[i].plusATraiter)
       if (echecs.length > 0) {
         window.alert(
           `${echecs.length} rapprochement${echecs.length > 1 ? 's' : ''} sur ${maj.length} n'${echecs.length > 1 ? 'ont' : 'a'} pas pu être enregistré${echecs.length > 1 ? 's' : ''} (${echecs[0].error!.message}) — les autres ont bien été appliqués.`,

@@ -16,7 +16,7 @@ import { NON_VALIDEE } from '../../test/ecritures'
 import { PLAN_DECALE, PLAN_PAR_DEFAUT, PREFIXES_DECALES } from '../../lib/planComptable'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../../test/modeles'
 import { formatMoney } from '../../lib/format'
-import { PHRASE_DE_LA_PIECE_CHANGEE } from '../../lib/versionDeLaPieceAssociee'
+import { PHRASE_DE_LA_PIECE_CHANGEE, phraseDeLaCoupureDuLot } from '../../lib/versionDeLaPieceAssociee'
 import { REFUS_SANS_CONVENTION } from '../../lib/couvertureRelue'
 import { REFUS_OUVERTURE_ILLISIBLE, REFUS_SANS_OUVERTURE } from '../../lib/controleDeLOfxParLEnchainement'
 
@@ -38,6 +38,8 @@ const faux = vi.hoisted(() => ({
   resoudreUpdateLigne: null as null | (() => void),
   // La lecture des relevés déjà classés dans Documents, refusée à la demande.
   erreurReleves: null as string | null,
+  // La relecture d'une pièce sous sa version (VERROU57-Q2, Q4), refusée ou coupée à la demande.
+  erreurRelecturePiece: null as { message: string } | null,
   // Mises à jour de ligne appliquées tout de suite, pour les tests qui ne regardent pas la fenêtre
   // d'attente — ou refusées, pour ceux qui regardent ce que l'écran fait d'un échec.
   majImmediate: false,
@@ -474,6 +476,7 @@ vi.mock('../../lib/supabase', async () => {
           // n'était pas celle qu'ils annonçaient. C'est le coût récurrent de `lireTout`, et il se
           // paie une fois par faux client.
           // La relecture d'« Associer » (VERROU57-Q2) : la pièce sous sa version lue, filtres appliqués, une ligne au plus.
+          if (unique && operation === 'select' && faux.erreurRelecturePiece) return Promise.resolve({ data: null, error: faux.erreurRelecturePiece }).then(suite)
           if (unique && operation === 'select') return Promise.resolve({ data: filtrer(faux.pieces, predicats)[0] ?? null, error: null }).then(suite)
           return Promise.resolve({ data: faux.pieces, error: null, count: faux.pieces.length }).then(suite)
         }
@@ -629,6 +632,7 @@ function reinitialiser() {
   faux.updatesLignes = []
   faux.resoudreUpdateLigne = null
   faux.erreurReleves = null
+  faux.erreurRelecturePiece = null
   faux.majImmediate = false
   faux.compteMuet = false
   faux.erreurMajLigne = null
@@ -755,6 +759,44 @@ describe('BanqueTab — Tout rapprocher automatiquement', () => {
     await screen.findByText(/plusieurs pièces ou échéances possibles/)
     expect(screen.queryByRole('button', { name: /Tout rapprocher automatiquement/ })).toBeNull()
     expect(faux.updatesLignes).toHaveLength(0)
+  })
+
+  // VERROU57-Q4 (A) : chaque pièce du lot est relue sous la version lue ; changée depuis (un autre onglet, une autre session),
+  // elle s'écarte, comptée « N sur M », rien ne s'y écrit, et l'écran se relit — puis la pièce relue se rapproche.
+  it('écarte la pièce changée depuis sa lecture, le dit « N sur M », relit, puis rapproche la pièce relue (VERROU57-Q4)', async () => {
+    reinitialiser()
+    faux.majImmediate = true
+    rendre()
+    const bouton = await screen.findByRole('button', { name: /Tout rapprocher automatiquement \(1\)/ })
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    faux.pieces = [pieceDeTest({ updated_at: '2025-06-02T08:00:00Z' })]
+    await act(async () => { bouton.click(); bouton.click() })
+    await waitFor(() => expect(alerte).toHaveBeenCalledWith(expect.stringMatching(/^1 rapprochement sur 1 a été écarté : 1 pièce a changé depuis que l’écran l’a lue/)))
+    expect(alerte).toHaveBeenCalledTimes(1)
+    expect(faux.updatesLignes).toEqual([])
+    // La relecture de l'écran a repris la version d'aujourd'hui : le lot relu rapproche la pièce.
+    await waitFor(() => expect(screen.getByRole('button', { name: /Tout rapprocher automatiquement \(1\)/ }).hasAttribute('disabled')).toBe(false))
+    await act(async () => { screen.getByRole('button', { name: /Tout rapprocher automatiquement \(1\)/ }).click() })
+    await waitFor(() => expect(faux.updatesLignes).toEqual([expect.objectContaining({ statut: 'rapprochee', piece_id: 'piece-1' })]))
+    expect(alerte).toHaveBeenCalledTimes(1)
+  })
+
+  it('une relecture coupée arrête le lot avant toute écriture et le dit « 0 sur M » ; refusée, la pièce s’écarte', async () => {
+    reinitialiser()
+    faux.majImmediate = true
+    rendre()
+    const bouton = await screen.findByRole('button', { name: /Tout rapprocher automatiquement \(1\)/ })
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    faux.erreurRelecturePiece = { message: 'TypeError: Failed to fetch' }
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(alerte).toHaveBeenCalledWith(phraseDeLaCoupureDuLot(1)))
+    expect(faux.updatesLignes).toEqual([])
+    faux.erreurRelecturePiece = { message: 'permission denied' }
+    await waitFor(() => expect(screen.getByRole('button', { name: /Tout rapprocher automatiquement \(1\)/ }).hasAttribute('disabled')).toBe(false))
+    await act(async () => { screen.getByRole('button', { name: /Tout rapprocher automatiquement \(1\)/ }).click() })
+    await waitFor(() => expect(alerte).toHaveBeenCalledWith(expect.stringMatching(/^1 rapprochement sur 1 a été écarté : 1 pièce n’a pas pu être relue/)))
+    expect(faux.updatesLignes).toEqual([])
+    expect(alerte).toHaveBeenCalledTimes(2)
   })
 
   // GARDE SYMÉTRIQUE, et elle porte tout : sans elle, « l'écran refuse l'ambiguïté » serait satisfait
@@ -4550,6 +4592,26 @@ describe('BanqueTab — un virement qui règle plusieurs pièces', () => {
     expect(parts?.textContent).toMatch(/Alpha — 20\/05\/2025 \(facture de 300,00.*\)300,00.*Beta — 25\/05\/2025 \(facture de 200,00.*\)200,00/)
     expect(bouton('Annuler le règlement groupé')).toBeTruthy()
     expect(within(volet()).queryByText('Rapproché avec')).toBeNull()
+  })
+
+  // VERROU57-Q4 (A) : les parts font ensemble le mouvement — une seule pièce changée depuis sa lecture retient tout le règlement,
+  // la phrase dit combien sur combien, rien ne part, et l'écran se relit.
+  it('ne règle rien quand une pièce a changé depuis sa lecture, et le dit (VERROU57-Q4)', async () => {
+    preparer()
+    rendre()
+    await ouvrir('VIR FOURNISSEURS')
+    await deplier()
+    choisir(1, 'piece-a')
+    choisir(2, 'piece-b')
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    // Un autre onglet a changé Beta : la base a tenu sa version.
+    faux.pieces = [ALPHA, { ...BETA, updated_at: '2025-06-02T08:00:00Z' }, AVOIR_BETA, GAMMA]
+    await act(async () => { bouton().click(); bouton().click() })
+    await waitFor(() => expect(alerte).toHaveBeenCalledWith(expect.stringMatching(
+      /^Le règlement groupé n’a pas été enregistré \(1 pièce sur 2\) : 1 pièce a changé depuis que l’écran l’a lue/)))
+    expect(alerte).toHaveBeenCalledTimes(1)
+    expect(reglementsRpc()).toEqual([])
+    expect(faux.insertions.filter((i) => i.table === 'ecritures_brouillon')).toEqual([])
   })
 
   it('levé : les mêmes parts, chaque pièce datée au paiement, la ligne d’une opération de caisse écartée', async () => {

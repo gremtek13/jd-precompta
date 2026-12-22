@@ -93,6 +93,8 @@ vi.mock('../../lib/supabase', async () => {
           }
           return Promise.resolve({ data: null, error: null, ...(compteDemande ? { count: ids.length } : {}) }).then(suite, echec)
         }
+        // La relecture de « Tout rapprocher » (VERROU57-Q4) : la pièce sous sa version lue, filtres appliqués, une ligne au plus.
+        if (unique && table === 'pieces') return Promise.resolve({ data: filtrer(faux.parTable[table] ?? [], predicats)[0] ?? null, error: null }).then(suite, echec)
         if (unique) return Promise.resolve({ data: null, error: null }).then(suite, echec)
         const cle = `${table}|${colonnes}`
         const toutes = filtrer(faux.parTable[table] ?? [], predicats)
