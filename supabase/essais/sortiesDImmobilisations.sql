@@ -6,8 +6,8 @@
 --
 -- Ce qui se prouve ici, et ne se relit pas :
 --   1. LE CATALOGUE : les colonnes (type, nullité, défaut), les contraintes, la policy du cabinet (`to authenticated`), les
---      déclencheurs — la porte d'abord, la garde security definer sur toute écriture —, la garde qu'aucun rôle de session
---      n'exécute ;
+--      déclencheurs — la porte d'abord, la garde security definer sur toute écriture, et, quand la préparée 65 est en base, sa
+--      garde inverse après elles (MIXTE3-Q2 (A)) —, la garde qu'aucun rôle de session n'exécute ;
 --   2. LE CABINET pose, change et retire une sortie ; `modifiee_le` tenue par la base ; le client ne la pose pas (la porte, 42501),
 --      ne la voit ni ne la change ;
 --   3. LES REFUS : un bien d'un autre dossier, un bien sans nature (06/12/2026 : la n° 34 fige ensuite la nature, et l'écriture de
@@ -40,6 +40,9 @@ declare
   ns constant text := 'c0e60000-0000-4000-8000-0000000000a2';
   cabinet uuid := (select cabinet_id from dossiers where id = '001c7ed7-c23b-4590-901e-693489f8af24');
   appliquee constant boolean := to_regclass('public.sorties_d_immobilisations') is not null;
+  -- La préparée 65 (`part_professionnelle_des_biens`, conception 71, MIXTE3-Q2 (A)) pose sur cette table sa garde inverse : un
+  -- déclencheur de plus (partProfessionnelleDesBiens.sql l'éprouve).
+  parts_des_biens constant boolean := to_regprocedure('public.garder_sorties_d_immobilisations_hors_des_parts_des_biens()') is not null;
   valide_2025 constant text := $q$insert into exercices_valides (dossier_id, annee, valide_le, valide_par, mode_comptable, nb_lignes,
     nb_ecritures, total_debit, total_credit, empreinte, declaration) values ('{DA}', 2025, now(), '{CHEF}', 'tresorerie', 0, 0, 0, 0,
     repeat('0', 64), '{}'::jsonb);$q$;
@@ -99,6 +102,7 @@ begin
           || 'sorties_d_immobilisations_quote_part,sorties_d_immobilisations_un_bien'
           || ' | sorties_d_immobilisations_cabinet * true admin_du_dossier(dossier_id) authenticated'
           || ' | _acces_avant_les_gardes 23 acces_avant_les_gardes false ; sorties_d_immobilisations_garde 31 garder_sorties_d_immobilisations true'
+          || case when parts_des_biens then ' ; sorties_d_immobilisations_hors_des_parts_des_biens 23 garder_sorties_d_immobilisations_hors_des_parts_des_biens true' else '' end
           || ' | false'),
       (2, '2. le chef pose la cession de BR au 1er juin 2026 : acceptée, à son prix',
         null, 'chef', replace(replace(replace(replace(replace(inserer, '{BIEN}', quote_literal(br)), '{DATE}', '''2026-06-01'''), '{QP}', '2, 3'), '{BAREME}', '''{2024,2025}'''), '{DEDUITS}', 'null'),

@@ -76,7 +76,7 @@ describe('ce que la part change à CC, avant le clic (R2, conception 71, § 3)',
 
 describe('les refus de la garde, redits avant le clic et confrontés à la préparée 65', () => {
   it('chaque mot redit est celui de la préparée', () => {
-    for (const mot of [REFUS.poseeFigee, REFUS.changeeFigee, REFUS.retireeFigee, REFUS.avantLAcquisition, REFUS.bienAuReel]) {
+    for (const mot of [REFUS.poseeFigee, REFUS.changeeFigee, REFUS.retireeFigee, REFUS.avantLAcquisition, REFUS.bienAuReel, REFUS.apresLaSortie]) {
       expect(PREPAREE).toContain(`'${enSql(mot)}'`)
     }
   })
@@ -96,9 +96,15 @@ describe('les refus de la garde, redits avant le clic et confrontés à la prép
     expect(jugerLaPart(fraction('2', '3'), contexte({ vehiculesAuReel: [{ immobilisation_id: 'b1', annee: 2025 }] })).ok).toBe(false)
   })
 
-  it('l’année avant l’acquisition, et l’année d’après la sortie', () => {
+  it('l’année avant l’acquisition, et l’année d’après la sortie (MIXTE3-Q2 (A) : aux mots de la garde, la date comme `to_char`)', () => {
     expect(refusDuBien(ordinateur, 2024, null, [])).toBe(REFUS.avantLAcquisition)
-    expect(refusDuBien(ordinateur, 2028, '2027-01-01', [])).toContain('rien à réintégrer')
+    const apres = 'Le bien est sorti du registre le 01/01/2027 : une année qui suit sa sortie n’a aucune dotation, sa part ne se dit pas.'
+    expect(refusDuBien(ordinateur, 2028, '2027-01-01', [])?.replace(/'/g, '’')).toBe(apres)
+    expect(refusDuBien(ordinateur, 2028, '2027-01-01', [])).toBe(REFUS.apresLaSortie.replace('%', '01/01/2027'))
+    expect(jugerLaPart(fraction('2', '3'), contexte({ annee: 2028, dateDeSortie: '2027-01-01' })))
+      .toEqual({ ok: false, vide: false, refus: REFUS.apresLaSortie.replace('%', '01/01/2027') })
+    // L'année même de la sortie garde sa part : la base l'accepte (l'essai, rang 45).
     expect(refusDuBien(ordinateur, 2027, '2027-01-01', [])).toBeNull()
+    expect(refusDuBien(ordinateur, 2027, '2027-12-31', [])).toBeNull()
   })
 })

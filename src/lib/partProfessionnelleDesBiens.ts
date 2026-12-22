@@ -18,7 +18,9 @@ import type { VehiculesAuReel } from './vehiculesAuReelDeLa2035'
 //     personnelle, le reste — `partsSelonLaFraction`, la règle du véhicule (conception 65, H3) ;
 //   - R3 : la part personnelle va en CC SEULEMENT : CH garde la dotation entière, le FEC et les écritures aussi (rien ne s'écrit,
 //     comme le véhicule) ;
-//   - R4 : un bien que `vehicules_au_reel` suit ne porte pas de part ici (la base refuse des deux côtés ; la 2035 le refuse aussi).
+//   - R4 : un bien que `vehicules_au_reel` suit ne porte pas de part ici (la base refuse des deux côtés ; la 2035 le refuse aussi) ;
+//   - R5 : une année qui suit l'année de la sortie du bien n'a pas de dotation, et sa part ne se dit pas (MIXTE3-Q2 (A), tranchée le
+//     21/12/2026 : la base refuse des deux côtés, la part et la sortie, sous le même verrou du bien ; la 2035 n'en tirerait rien).
 //
 // Un module PUR : ni la base, ni le réseau, ni l'horloge. La 2035 le reçoit en DERNIER paramètre OBLIGATOIRE de sa forme à
 // dix-neuf paramètres (`calculerDeclaration2035`) : les parts LUES EN ENTIER, ou leur absence, qui se DIT
@@ -37,8 +39,9 @@ export const PART_PROFESSIONNELLE_DES_BIENS_PREVUE = false
 /** La table de la migration : au plan de sauvegarde le drapeau levé seulement. */
 export const TABLES_DES_PARTS_PROFESSIONNELLES = ['parts_professionnelles_des_biens'] as const
 
-/** Les refus de la garde `garder_parts_professionnelles_des_biens` et de la garde inverse (23514), mot pour mot ; `%` y tient la
- *  place de l'exercice figé (`exercice_fige`). partProfessionnelleDesBiens.test.ts confronte chaque mot à la préparée. */
+/** Les refus de la garde `garder_parts_professionnelles_des_biens` et des deux gardes inverses (23514), mot pour mot ; `%` y tient la
+ *  place de l'exercice figé (`exercice_fige`), de la date de la sortie (`apresLaSortie`, JJ/MM/AAAA) ou de la première année en
+ *  cause (`sortieAvantUnePart`). partProfessionnelleDesBiens.test.ts confronte chaque mot à la préparée. */
 export const REFUS_DE_LA_GARDE_DES_PARTS_PROFESSIONNELLES = {
   retireeFigee: '% : la part professionnelle de ce bien pour cette année ne se retire plus.',
   changeeFigee: '% : la part professionnelle de ce bien pour cette année ne change plus.',
@@ -47,7 +50,11 @@ export const REFUS_DE_LA_GARDE_DES_PARTS_PROFESSIONNELLES = {
   bienDAilleurs: "Ce bien n'est pas au registre de ce dossier.",
   avantLAcquisition: "L'année précède l'acquisition du bien.",
   bienAuReel: 'Ce bien est suivi aux frais réels comme véhicule, où sa part professionnelle se dit année par année : elle ne se dit pas ici.',
+  /** MIXTE3-Q2 (A) : une année qui suit l'année de la sortie du bien, refusée par la garde des parts. */
+  apresLaSortie: "Le bien est sorti du registre le % : une année qui suit sa sortie n'a aucune dotation, sa part ne se dit pas.",
   vehiculeAvecUnePart: 'Ce bien porte sa part professionnelle au registre, année par année : retirez-la avant de le suivre aux frais réels comme véhicule.',
+  /** MIXTE3-Q2 (A), l'autre côté : la garde inverse sur `sorties_d_immobilisations`, une sortie datée d'une année qui précède une part. */
+  sortieAvantUnePart: "Ce bien porte une part professionnelle en %, une année qui suit cette sortie : retirez les parts des années d'après la sortie avant de l'enregistrer.",
 } as const
 
 /** Les contraintes de ligne de la table, que l'écran nommera avant le clic (chacune éprouvée par l'essai sous son nom). */

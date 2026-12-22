@@ -13,8 +13,8 @@ import { valeursDesCases } from './cases2035'
 import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
 import { DENOMINATEUR_MAXIMUM } from './plafondDuVehicule'
 import {
-  partsDesAnneesDuBien, plusEtMoinsValuesPourLa2035, REFUS_D_UNE_PART_DE_L_ANNEE, REFUS_DE_DEUX_PARTS_D_UNE_ANNEE, SORTIES_ABSENTES,
-  sortieDUnBien, sortieDUnBienAvecSesParts, type SortieAJuger, type SortiesDuRegistre,
+  deduitsAnneeParAnnee, partsDesAnneesDuBien, plusEtMoinsValuesPourLa2035, REFUS_D_UNE_PART_DE_L_ANNEE, REFUS_DE_DEUX_PARTS_D_UNE_ANNEE,
+  SORTIES_ABSENTES, sortieDUnBien, sortieDUnBienAvecSesParts, type SortieAJuger, type SortiesDuRegistre,
 } from './sortieDImmobilisation'
 import type { SortieEnBase } from './sortieDImmobilisationEnBase'
 import { VEHICULES_AU_REEL_ABSENTS, type VehiculesAuReel } from './vehiculesAuReelDeLa2035'
@@ -55,6 +55,8 @@ describe('la part professionnelle des biens, en base : le drapeau et le module',
     expect(RETOUR).toMatch(/drop table public\.parts_professionnelles_des_biens;/i)
     expect(RETOUR).toMatch(/drop function public\.garder_parts_professionnelles_des_biens\(\);/i)
     expect(RETOUR).toMatch(/drop function public\.garder_vehicules_au_reel_hors_des_parts_des_biens\(\);/i)
+    expect(RETOUR).toMatch(/drop trigger sorties_d_immobilisations_hors_des_parts_des_biens on public\.sorties_d_immobilisations;/i)
+    expect(RETOUR).toMatch(/drop function public\.garder_sorties_d_immobilisations_hors_des_parts_des_biens\(\);/i)
     expect(existsSync(resolve(RACINE, 'supabase/essais/partProfessionnelleDesBiens.sql'))).toBe(true)
     expect(TABLES_DES_PARTS_PROFESSIONNELLES).toEqual(['parts_professionnelles_des_biens'])
   })
@@ -73,24 +75,35 @@ describe('la part professionnelle des biens, en base : les mots des gardes', () 
   const garde = MIGRATION.slice(debut, MIGRATION.search(/create trigger parts_professionnelles_des_biens_garde/i))
   const inverse = MIGRATION.slice(MIGRATION.search(/create function public\.garder_vehicules_au_reel_hors_des_parts_des_biens\(\)/i),
     MIGRATION.search(/create trigger vehicules_au_reel_hors_des_parts_des_biens/i))
+  // La seconde garde inverse, sur les sorties du registre (MIXTE3-Q2 (A), 22/12/2026).
+  const inverseDesSorties = MIGRATION.slice(MIGRATION.search(/create function public\.garder_sorties_d_immobilisations_hors_des_parts_des_biens\(\)/i),
+    MIGRATION.search(/create trigger sorties_d_immobilisations_hors_des_parts_des_biens/i))
   const refus = (texte: string) => [...texte.matchAll(/raise exception '((?:[^']|'')*)'/g)].map((m) => m[1])
+  const DES_GARDES_INVERSES = ['vehiculeAvecUnePart', 'sortieAvantUnePart']
 
-  it('chaque refus des deux gardes est redit mot pour mot, et rien d’autre', () => {
+  it('chaque refus des trois gardes est redit mot pour mot, et rien d’autre', () => {
     expect(debut).toBeGreaterThan(0)
     expect(garde.length).toBeGreaterThan(1000)
-    expect(refus(garde).length).toBe(7)
+    expect(inverseDesSorties.length).toBeGreaterThan(300)
+    expect(refus(garde).length).toBe(8)
     expect(refus(inverse)).toEqual([enSql(REFUS_DE_LA_GARDE_DES_PARTS_PROFESSIONNELLES.vehiculeAvecUnePart)])
-    const deLaGarde = Object.entries(REFUS_DE_LA_GARDE_DES_PARTS_PROFESSIONNELLES).filter(([cle]) => cle !== 'vehiculeAvecUnePart').map(([, mot]) => mot)
+    expect(refus(inverseDesSorties)).toEqual([enSql(REFUS_DE_LA_GARDE_DES_PARTS_PROFESSIONNELLES.sortieAvantUnePart)])
+    const deLaGarde = Object.entries(REFUS_DE_LA_GARDE_DES_PARTS_PROFESSIONNELLES).filter(([cle]) => !DES_GARDES_INVERSES.includes(cle)).map(([, mot]) => mot)
     expect([...refus(garde)].sort()).toEqual(deLaGarde.map(enSql).sort())
     // Tous sous le code 23514, comme les autres gardes de la base.
-    for (const m of [...garde.matchAll(/raise exception '(?:[^']|'')*'([^;]*);/g), ...inverse.matchAll(/raise exception '(?:[^']|'')*'([^;]*);/g)]) {
-      expect(m[1]).toMatch(/errcode = '23514'/)
-    }
+    const codes = [garde, inverse, inverseDesSorties].flatMap((t) => [...t.matchAll(/raise exception '(?:[^']|'')*'([^;]*);/g)])
+    expect(codes).toHaveLength(10)
+    for (const m of codes) expect(m[1]).toMatch(/errcode = '23514'/)
+    // La date de la sortie se dit en JJ/MM/AAAA, comme `formatDate` à l'écran ; la première année en cause, la plus petite.
+    expect(garde).toContain("to_char(v_sortie, 'DD/MM/YYYY') using errcode = '23514'")
+    expect(inverseDesSorties).toContain('select min(p.annee) into v_annee')
   })
 
+  // Ce que l'essai met à la place de `%` : l'exercice figé, la date de la sortie de BD (le 1er juin 2026), la première année en cause.
+  const VALEURS_DE_L_ESSAI: Record<string, string> = { apresLaSortie: '01/06/2026', sortieAvantUnePart: '2027' }
   it('chaque refus est éprouvé par l’essai, sous ses mots (l’exercice figé lu sous « L’exercice 2025 est validé »)', () => {
-    for (const mot of Object.values(REFUS_DE_LA_GARDE_DES_PARTS_PROFESSIONNELLES)) {
-      expect(ESSAI.includes(enSql(mot).replace('%', "L''exercice 2025 est validé")), mot).toBe(true)
+    for (const [cle, mot] of Object.entries(REFUS_DE_LA_GARDE_DES_PARTS_PROFESSIONNELLES)) {
+      expect(ESSAI.includes(enSql(mot).replace('%', VALEURS_DE_L_ESSAI[cle] ?? "L''exercice 2025 est validé")), mot).toBe(true)
     }
   })
 })
@@ -309,6 +322,42 @@ describe('R6 : la sortie compte ses amortissements déduits à la part de chaque
     expect(sortieDUnBienAvecSesParts(s, partsDeLOrdinateur(lues(part(2025, 1, 1)))).refus).toBeNull()
     // Dite, la part déduite du cumul repris l'emporte sur la ligne de l'année reprise.
     expect(sortieDUnBienAvecSesParts({ ...s, deduitsDuCumulReprisCentimes: 50000 }, partsDeLOrdinateur(lues(part(2025, 1, 2)))).refus).toBeNull()
+  })
+
+  it('le détail année par année (MIXTE3-Q1 (A)) est le calcul même : chaque année à sa part, sinon à la quote-part de la sortie', () => {
+    const parts = partsDeLOrdinateur(lues(part(2025, 1, 2)))
+    const s = aJuger(400000)
+    expect(deduitsAnneeParAnnee(s, parts)).toEqual({
+      repris: null,
+      annees: [
+        { annee: 2025, dotation: 100000, baseAdmise: null, part: { numerateur: 1, denominateur: 2 }, source: 'annee', deduits: 50000 },
+        { annee: 2026, dotation: 100000, baseAdmise: null, part: { numerateur: 2, denominateur: 3 }, source: 'sortie', deduits: 66667 },
+      ],
+      total: 116667,
+    })
+    // Son total est celui du jugement, sous toutes les formes : sans part, avec, la sortie en cours d'année, un véhicule limité, un
+    // cumul repris (dit, ou le cumul lui-même) ; une sortie que le jugement refuse n'a pas de détail.
+    const repris = ordinateur({ cumul_repris: 1000, cumul_repris_au: '2025-12-31' })
+    const cas: [SortieAJuger, ReadonlyMap<number, { numerateur: number; denominateur: number }>][] = [
+      [s, new Map()], [s, parts], [aJuger(150000, { date: '2026-07-01' }), parts],
+      [aJuger(400000, { baseDeductibleCentimes: 180000, anneesSousBareme: [2026] }), partsDeLOrdinateur(lues(part(2025, 3, 4), part(2026, 1, 2)))],
+      [aJuger(400000, { bien: repris, quotePart: { numerateur: 1, denominateur: 1 } }), partsDeLOrdinateur(lues(part(2025, 1, 1), part(2026, 1, 2)))],
+      [aJuger(400000, { bien: repris, deduitsDuCumulReprisCentimes: 50000 }), partsDeLOrdinateur(lues(part(2025, 1, 2), part(2026, 3, 4)))],
+    ]
+    for (const [sortie, p] of cas) {
+      const jugement = sortieDUnBienAvecSesParts(sortie, p)
+      expect(jugement.refus).toBeNull()
+      const detail = deduitsAnneeParAnnee(sortie, p)
+      expect(detail?.total).toBe(jugement.sortie?.amortissementsDeduits)
+      expect((detail?.repris?.centimes ?? 0) + (detail?.annees.reduce((x, a) => x + a.deduits, 0) ?? 0)).toBe(detail?.total)
+    }
+    // Le véhicule limité : la base admise se dit sur l'année qu'elle limite, pas sur celle du barème.
+    const vehicule = deduitsAnneeParAnnee(cas[3][0], cas[3][1])
+    expect(vehicule?.annees.map((a) => [a.annee, a.baseAdmise, a.source])).toEqual([[2025, 180000, 'annee'], [2026, null, 'annee']])
+    expect(deduitsAnneeParAnnee(cas[5][0], cas[5][1])?.repris).toEqual({ centimes: 50000, au: '2025-12-31', dite: true })
+    expect(deduitsAnneeParAnnee(cas[4][0], cas[4][1])?.repris).toEqual({ centimes: 100000, au: '2025-12-31', dite: false })
+    expect(deduitsAnneeParAnnee(aJuger(400000, { bien: repris, quotePart: { numerateur: 1, denominateur: 1 } }), partsDeLOrdinateur(lues(part(2025, 1, 2))))).toBeNull()
+    expect(deduitsAnneeParAnnee(aJuger(400000, { date: '2024-06-01' }), parts)).toBeNull()
   })
 
   it('une part mal dite, ou deux parts d’une année, refusent la sortie', () => {

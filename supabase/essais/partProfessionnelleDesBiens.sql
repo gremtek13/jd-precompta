@@ -1,8 +1,8 @@
 -- LA PART PROFESSIONNELLE D'UN BIEN DU REGISTRE À USAGE MIXTE, EN BASE (conception 71 ; la préparée 65,
 -- supabase/preparees/20261220100000_part_professionnelle_des_biens.sql, préparée le 20/12/2026, pas appliquée). À rejouer après
--- toute migration qui touche `parts_professionnelles_des_biens`, sa garde, la garde inverse sur `vehicules_au_reel`,
--- `immobilisations`, `vehicules_au_reel`, `frontiere_validation`, `exercice_fige` ou la porte d'accès. SANS LA MIGRATION (la table
--- absente du catalogue), il se dit EN ATTENTE.
+-- toute migration qui touche `parts_professionnelles_des_biens`, sa garde, les gardes inverses sur `vehicules_au_reel` et
+-- `sorties_d_immobilisations`, `immobilisations`, `vehicules_au_reel`, `sorties_d_immobilisations`, `frontiere_validation`,
+-- `exercice_fige` ou la porte d'accès. SANS LA MIGRATION (la table absente du catalogue), il se dit EN ATTENTE.
 --
 -- Ce qui se prouve ici, et ne se relit pas :
 --   1. LE CATALOGUE : les colonnes (type, nullité, défaut), les contraintes, la policy du cabinet (`to authenticated`), les
@@ -21,10 +21,16 @@
 --      suppression du dossier emporte tout ;
 --   7. MEDS2-Q4 (B) : l'auteur, la création et `modifiee_le` tenus par la base — le membre d'équipe des essais (outils/membre-d-essai/,
 --      assigné à DA dans la transaction) les dit, la base les remplace ; le chef, super-administrateur (la restauration), les redit à
---      l'insertion, gardés ; une modification ne déplace ni l'auteur ni la création.
+--      l'insertion, gardés ; une modification ne déplace ni l'auteur ni la création ;
+--   8. LA SORTIE DES DEUX CÔTÉS (MIXTE3-Q2 (A), 22/12/2026) : la garde inverse au catalogue de `sorties_d_immobilisations`, après la
+--      porte et la garde des sorties ; une part d'une année qui suit l'année de la sortie se refuse, à la pose comme par une mise à
+--      jour, au chef comme au propriétaire hors de la RLS, l'année même de la sortie passant ; une sortie datée d'une année qui précède
+--      une part se refuse, la première année en cause nommée, à l'insertion comme par une mise à jour qui l'avance, au chef comme au
+--      propriétaire ; une sortie de l'année de la dernière part se pose ; le même verrou exclusif du bien, relu dans `pg_locks`.
 --
 -- Deux dossiers jetables du cabinet du dossier `test` (préfixe `c0e71000-0000-4000-8000`) : DA, ses biens BA (un ordinateur de
--- 3 000 € acquis le 1er janvier 2025), BB (acquis le 1er février 2026) et BC (acquis le 1er juin 2024) ; DS, son bien BS. Chaque
+-- 3 000 € acquis le 1er janvier 2025), BB (acquis le 1er février 2026), BC (acquis le 1er juin 2024) et BD (le même que BA, de sa
+-- nature NA : un bien qui peut sortir du registre) ; DS, son bien BS. Chaque
 -- étape se joue dans sa sous-transaction et s'y ANNULE ; le jeu s'annule à la fin, et « rien n'est resté » le relit. Les verdicts
 -- voyagent dans un réglage LOCAL à la transaction (`essai.parts_des_biens`) : le fichier se joue d'un seul appel, ne crée ni table
 -- ni fonction, ne contient aucune instruction de suppression hors des gestes éprouvés (annulés), et ne rend rien qui dépende d'une
@@ -41,6 +47,8 @@ declare
   bb constant text := 'c0e71000-0000-4000-8000-0000000000b2';
   bc constant text := 'c0e71000-0000-4000-8000-0000000000b3';
   bs constant text := 'c0e71000-0000-4000-8000-0000000000b4';
+  bd constant text := 'c0e71000-0000-4000-8000-0000000000b5';
+  na constant text := 'c0e71000-0000-4000-8000-0000000000a1';
   cabinet uuid := (select cabinet_id from dossiers where id = '001c7ed7-c23b-4590-901e-693489f8af24');
   appliquee constant boolean := to_regclass('public.parts_professionnelles_des_biens') is not null;
   valide_2025 constant text := $q$insert into exercices_valides (dossier_id, annee, valide_le, valide_par, mode_comptable, nb_lignes,
@@ -56,6 +64,9 @@ declare
   vehicule constant text := $q$insert into vehicules_au_reel (dossier_id, annee, immobilisation_id, genre, norme_co2, co2,
     premiere_mise_en_circulation, part_pro_numerateur, part_pro_denominateur) values ('{DA}', {A}, '{B}', 'voiture_particuliere',
     'wltp', 120, '2024-03-01', 12000, 20000);$q$;
+  -- La sortie du bien BD, une cession du 1er juin de l'année {A} (la forme de sortiesDImmobilisations.sql).
+  sortie constant text := $q$insert into sorties_d_immobilisations (dossier_id, immobilisation_id, nature, date_sortie, prix,
+    quote_part_numerateur, quote_part_denominateur, annees_sous_bareme) values ('{DA}', '{BD}', 'cession', '{A}-06-01', 1000, 1, 1, '{}');$q$;
   -- Une location de 2026, sans bien.
   location constant text := $q$insert into vehicules_au_reel (dossier_id, annee, libelle, genre, part_pro_numerateur,
     part_pro_denominateur, location_debut) values ('{DA}', 2026, 'ESSAI LLD', 'voiture_particuliere', 7, 10, '2026-01-01');$q$;
@@ -69,7 +80,7 @@ declare
   -- Les traces relues : l'auteur {P} et la création du 3 février 2001 gardés, la modification à l'instant.
   traces_gardees constant text := $q$(select (cree_par = '{P}')::text || ' ' || (cree_le = '2001-02-03 04:05:06+00')::text || ' '
     || (modifiee_le = now())::text from parts_professionnelles_des_biens where immobilisation_id = '{BA}')$q$;
-  -- Le verrou exclusif du bien BA, pris dans cette transaction (la clé à deux entiers des deux gardes).
+  -- Le verrou exclusif du bien BA, pris dans cette transaction (la clé à deux entiers des trois gardes).
   verrou constant text := $q$(select count(*)::text from pg_locks l where l.locktype = 'advisory' and l.pid = pg_backend_pid()
     and l.mode = 'ExclusiveLock' and l.objsubid = 2
     and l.classid = (hashtext('parts_des_biens_et_vehicules_au_reel')::bigint & 4294967295)::oid
@@ -85,6 +96,10 @@ declare
     || 'année : elle ne se dit pas ici.';
   refus_inverse constant text := 'Ce bien porte sa part professionnelle au registre, année par année : retirez-la avant de le suivre '
     || 'aux frais réels comme véhicule.';
+  refus_apres_la_sortie constant text := 'Le bien est sorti du registre le 01/06/2026 : une année qui suit sa sortie n''a aucune '
+    || 'dotation, sa part ne se dit pas.';
+  refus_sortie_avant constant text := 'Ce bien porte une part professionnelle en 2027, une année qui suit cette sortie : retirez les '
+    || 'parts des années d''après la sortie avant de l''enregistrer.';
   e record; v_code text; v_msg text; v_obs text; v_textes text[];
   verdicts jsonb := '[]'::jsonb;
 begin
@@ -103,6 +118,10 @@ begin
       (bb::uuid, da::uuid, 'ESSAI PART DES BIENS BB', 1200, '2026-02-01', 3),
       (bc::uuid, da::uuid, 'ESSAI PART DES BIENS BC', 1800, '2024-06-01', 3),
       (bs::uuid, ds::uuid, 'ESSAI PART DES BIENS BS', 3000, '2025-01-01', 3);
+    insert into natures_immobilisation (id, dossier_id, libelle, duree_annees_defaut, compte_immobilisation) values
+      (na::uuid, da::uuid, 'ESSAI PART DES BIENS NA', 3, '218300');
+    insert into immobilisations (id, dossier_id, libelle, valeur, date_acquisition, duree_annees, nature_id) values
+      (bd::uuid, da::uuid, 'ESSAI PART DES BIENS BD', 3000, '2025-01-01', 3, na::uuid);
     insert into dossier_assignations (dossier_id, user_id) values (da::uuid, membre::uuid);
 
     -- Une étape : {rang, étape, ce que le PROPRIÉTAIRE pose d'abord, qui fait le geste (`chef`, `client` ou `membre` sous la RLS,
@@ -269,7 +288,45 @@ begin
         restauree, 'membre',
         $q$update parts_professionnelles_des_biens set cree_par = '{CHEF}', cree_le = '2000-01-01', modifiee_le = '2000-01-01', part_pro_numerateur = 1
            where immobilisation_id = '{BA}';$q$,
-        replace(traces_gardees, '{P}', '{MEMBRE}'), 'OK', 'true true true')
+        replace(traces_gardees, '{P}', '{MEMBRE}'), 'OK', 'true true true'),
+      (41, '8. la garde inverse sur sorties_d_immobilisations : après la porte et sa garde, qu''aucun rôle de session n''exécute',
+        null, 'proprio', null,
+        $q$(select string_agg(t.tgname || ' ' || t.tgtype::text || ' ' || p.proname || ' ' || p.prosecdef::text, ' ; ' order by t.tgname collate "C")
+             from pg_trigger t join pg_proc p on p.oid = t.tgfoid
+            where t.tgrelid = 'public.sorties_d_immobilisations'::regclass and not t.tgisinternal)
+           || ' | ' || (has_function_privilege('authenticated', 'public.garder_sorties_d_immobilisations_hors_des_parts_des_biens()', 'execute')
+                        or has_function_privilege('anon', 'public.garder_sorties_d_immobilisations_hors_des_parts_des_biens()', 'execute'))::text$q$,
+        'OK', '_acces_avant_les_gardes 23 acces_avant_les_gardes false ; sorties_d_immobilisations_garde 31 garder_sorties_d_immobilisations true'
+          || ' ; sorties_d_immobilisations_hors_des_parts_des_biens 23 garder_sorties_d_immobilisations_hors_des_parts_des_biens true | false'),
+      (42, '8b. une part d''une année qui suit l''année de la sortie du bien : refusée (MIXTE3-Q2 (A))',
+        replace(sortie, '{A}', '2026'), 'chef', replace(replace(part, '{A}', '2027'), '{BA}', '{BD}'),
+        null, '23514', refus_apres_la_sortie),
+      (43, '8c. … ni hors de la RLS (le propriétaire)',
+        replace(sortie, '{A}', '2026'), 'proprio', replace(replace(part, '{A}', '2027'), '{BA}', '{BD}'),
+        null, '23514', refus_apres_la_sortie),
+      (44, '8d. … ni par une mise à jour qui la porte à l''année d''après',
+        replace(sortie, '{A}', '2026') || replace(replace(part, '{A}', '2026'), '{BA}', '{BD}'), 'chef',
+        $q$update parts_professionnelles_des_biens set annee = 2027 where immobilisation_id = '{BD}';$q$,
+        null, '23514', refus_apres_la_sortie),
+      (45, '8e. la part de l''année même de la sortie se dit',
+        replace(sortie, '{A}', '2026'), 'chef', replace(replace(part, '{A}', '2026'), '{BA}', '{BD}'),
+        $q$(select part_pro_numerateur || '/' || part_pro_denominateur from parts_professionnelles_des_biens where immobilisation_id = '{BD}')$q$, 'OK', '2/3'),
+      (46, '8f. une sortie datée d''une année qui précède des parts : refusée, la première année en cause nommée',
+        replace(replace(part, '{A}', '2027'), '{BA}', '{BD}') || replace(replace(part, '{A}', '2028'), '{BA}', '{BD}'), 'chef',
+        replace(sortie, '{A}', '2026'),
+        null, '23514', refus_sortie_avant),
+      (47, '8g. … ni hors de la RLS (le propriétaire)',
+        replace(replace(part, '{A}', '2027'), '{BA}', '{BD}'), 'proprio', replace(sortie, '{A}', '2026'),
+        null, '23514', refus_sortie_avant),
+      (48, '8h. … ni par une mise à jour qui l''avance',
+        replace(replace(part, '{A}', '2027'), '{BA}', '{BD}') || replace(sortie, '{A}', '2027'), 'chef',
+        $q$update sorties_d_immobilisations set date_sortie = '2026-06-01' where immobilisation_id = '{BD}';$q$,
+        null, '23514', refus_sortie_avant),
+      (49, '8i. une sortie de l''année de la dernière part se pose',
+        replace(replace(part, '{A}', '2027'), '{BA}', '{BD}'), 'chef', replace(sortie, '{A}', '2027'),
+        $q$(select count(*)::text from sorties_d_immobilisations where immobilisation_id = '{BD}')$q$, 'OK', '1'),
+      (50, '8j. le verrou exclusif du bien, pris par la garde inverse des sorties',
+        null, 'chef', replace(sortie, '{A}', '2026'), replace(verrou, '{BA}', '{BD}'), 'OK', '1')
     ) as v(rang, etape, pose, qui, geste, relu, code, attendu) order by rang
     loop
       v_code := 'OK';
@@ -281,6 +338,7 @@ begin
           if v_textes[i] is null then continue; end if;
           v_textes[i] := replace(replace(replace(replace(v_textes[i], '{DA}', da), '{DS}', ds), '{BA}', ba), '{BB}', bb);
           v_textes[i] := replace(replace(replace(replace(v_textes[i], '{BC}', bc), '{BS}', bs), '{CHEF}', chef), '{MEMBRE}', membre);
+          v_textes[i] := replace(v_textes[i], '{BD}', bd);
         end loop;
         if v_textes[1] is not null then
           execute v_textes[1];
@@ -327,10 +385,12 @@ begin
     end if;
   end;
 
-  verdicts := verdicts || jsonb_build_object('rang', 99, 'etape', '99. rien n''est resté : ni les dossiers jetables, ni leurs biens, leurs parts, leurs véhicules ou leurs exercices validés',
+  verdicts := verdicts || jsonb_build_object('rang', 99, 'etape', '99. rien n''est resté : ni les dossiers jetables, ni leurs biens, leur nature, leurs parts, leurs sorties, leurs véhicules ou leurs exercices validés',
     'ok', not exists (select 1 from dossiers where id in (da::uuid, ds::uuid))
-      and not exists (select 1 from immobilisations where id in (ba::uuid, bb::uuid, bc::uuid, bs::uuid) or libelle like 'ESSAI PART DES BIENS%')
+      and not exists (select 1 from immobilisations where id in (ba::uuid, bb::uuid, bc::uuid, bs::uuid, bd::uuid) or libelle like 'ESSAI PART DES BIENS%')
+      and not exists (select 1 from natures_immobilisation where id = na::uuid or libelle like 'ESSAI PART DES BIENS%')
       and not exists (select 1 from parts_professionnelles_des_biens where dossier_id in (da::uuid, ds::uuid))
+      and not exists (select 1 from sorties_d_immobilisations where dossier_id in (da::uuid, ds::uuid))
       and not exists (select 1 from vehicules_au_reel where dossier_id in (da::uuid, ds::uuid))
       and not exists (select 1 from exercices_valides where dossier_id in (da::uuid, ds::uuid))
       and not exists (select 1 from dossier_assignations where dossier_id in (da::uuid, ds::uuid)),

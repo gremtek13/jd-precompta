@@ -14,16 +14,18 @@ import type { BienDuRegistre, VehiculeAuReelEnBase } from './vehiculesAuReelVue'
 // par `partageDeLaDotation`), les refus de la garde `garder_parts_professionnelles_des_biens` redits avant le clic, mot pour mot
 // (`REFUS_DE_LA_GARDE_DES_PARTS_PROFESSIONNELLES`, confrontés à la préparée 65 par partProfessionnelleDesBiensVue.test.ts).
 
-// ── Les réponses du cabinet aux questions MIXTE2 (conception 71, § 8), chacune à UN endroit ────────────────────────────────
-// Q1 et Q5 se tiennent ici ; une autre réponse se change en une ligne. Q2 et Q3 (la sortie d'un bien mixte) vivent dans
-// `sortieDUnBienAvecSesParts` (lib/sortieDImmobilisation.ts, R6), Q4 (la situation et l'estimation) n'a rien à écrire (R7).
+// ── Les réponses du cabinet aux questions MIXTE2 (conception 71, § 8 ; toutes tranchées (A) par le cabinet le 21/12/2026, MIXTE2-Q4
+// pour plus tard), chacune à UN endroit ───────────────────────────────────────────────────────────────────────────────────────
+// Q1 et Q5 se tiennent ici ; une autre réponse se changerait en une ligne. Q2 et Q3 (la sortie d'un bien mixte) vivent dans
+// `sortieDUnBienAvecSesParts` (lib/sortieDImmobilisation.ts, R6), Q4 (la situation et l'estimation) n'a rien à écrire (R7 : un lot
+// commun plus tard, qui y portera les réintégrations de CC des véhicules et des biens mixtes ensemble).
 export const CHOIX_DU_CABINET_SUR_LES_PARTS = {
-  // MIXTE2-Q1 (A, recommandée, en attente du cabinet) : un bien suivi aux frais réels comme véhicule UNE année ne porte de part ici
-  // AUCUNE année — la base le refuse aussi bien par bien (la garde, sous le verrou du bien), et la 2035 de même. (B) serait
-  // `par_annee` : la seule année du véhicule exclue (la base et la 2035 seraient à changer avec).
+  // MIXTE2-Q1 (A), tranchée par le cabinet le 21/12/2026 : un bien suivi aux frais réels comme véhicule UNE année ne porte de part
+  // ici AUCUNE année — la base le refuse aussi bien par bien (la garde, sous le verrou du bien), et la 2035 de même. (B), écartée,
+  // aurait été `par_annee` : la seule année du véhicule exclue (la base et la 2035 changeaient avec).
   exclusionDuVehicule: 'par_bien' as 'par_bien' | 'par_annee',
-  // MIXTE2-Q5 (A, recommandée, en attente du cabinet) : une année toute professionnelle (n = d) se dit, pour clore une suite
-  // d'années mixtes. (B) : `false`, refusée à l'écran (l'absence de ligne suffit).
+  // MIXTE2-Q5 (A), tranchée par le cabinet le 21/12/2026 : une année toute professionnelle (n = d) se dit, pour clore une suite
+  // d'années mixtes. (B), écartée : `false`, refusée à l'écran (l'absence de ligne suffisait).
   anneeToutepro: true as boolean,
 } as const
 
@@ -115,10 +117,9 @@ export function refusDuBien(
   const g = REFUS_DE_LA_GARDE_DES_PARTS_PROFESSIONNELLES
   if (suiviCommeVehicule(bien.id, annee, vehiculesAuReel)) return `${g.bienAuReel} Voir la carte Véhicules de l’onglet Informations.`
   if (annee < anneeDe(bien.date_acquisition)) return g.avantLAcquisition
-  // R5 : la base ne le refuse pas, mais une année d'après la sortie n'a pas de dotation, donc rien à réintégrer.
-  if (dateDeSortie !== null && annee > anneeDe(dateDeSortie)) {
-    return `Le bien est sorti du registre le ${formatDate(dateDeSortie)} : aucune dotation en ${annee}, rien à réintégrer.`
-  }
+  // R5, MIXTE3-Q2 (A) : une année qui suit l'année de la sortie n'a pas de dotation ; la base la refuse, aux mêmes mots (la date au
+  // format de `to_char(…, 'DD/MM/YYYY')`, celui de `formatDate`). L'année même de la sortie garde sa part.
+  if (dateDeSortie !== null && annee > anneeDe(dateDeSortie)) return g.apresLaSortie.replace('%', formatDate(dateDeSortie))
   return null
 }
 
