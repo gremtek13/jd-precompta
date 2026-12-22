@@ -120,6 +120,12 @@ const faux = vi.hoisted(() => ({
   lues: [] as string[],
 }))
 
+// Sous un exercice choisi (<AnneeProvider>), la Vue d'ensemble monte le crochet de Clôture (VUE-SEV-Q2 (A)), qui lit le compte.
+vi.mock('../../context/AuthContext', async (original) => {
+  const vrai = await original<typeof import('../../context/AuthContext')>()
+  return { ...vrai, useAuth: () => ({ session: null, estChef: true, isSuperAdmin: false }) }
+})
+
 vi.mock('../../lib/supabase', async () => {
   // Chargé DANS la fabrique : `vi.mock` est remonté en tête du fichier, avant tout import du test.
   const { filtrer, predicatEq, predicatOr } = await import('../../test/filtresPostgrest')
@@ -3386,8 +3392,12 @@ describe('ChecklistTab — l’ouverture de l’exercice qui suit le dernier val
     expect(ligne.querySelector('.check-ligne-detail')!.textContent.replace(/[\u00a0\u202f]/g, ' ')).toContain("est dans l'onglet Bilan de l'exercice 2025, à la ligne « Ouverture ».")
     fireEvent.click(within(ligne).getByRole('button', { name: 'Voir l’ouverture dans le bilan' }))
     expect(onNavigate).toHaveBeenCalledWith('bilan')
-    // Une erreur bloquante de plus : la tuile des anomalies la compte.
-    expect(screen.getByText(/points? qui (bloque|bloquent) la validation/)).toBeTruthy()
+    // Rendue hors d'un exercice choisi, la tuile ne compte aucun préalable (VUE-SEV-Q1 (A)) : elle dit « à traiter », jamais
+    // « bloque la validation » — ce sont les préalables de Clôture qui le disent, sous un exercice (le cas plus bas).
+    const tuileDesAnomalies = screen.getByText('Anomalies').closest('.kpi') as HTMLElement
+    expect(tuileDesAnomalies.textContent).toMatch(/à traiter/)
+    expect(tuileDesAnomalies.textContent).not.toMatch(/bloque/)
+    expect(tuileDesAnomalies.className).not.toContain('kpi-danger')
   })
 
   it('se tait quand l’ouverture reprend la clôture', async () => {

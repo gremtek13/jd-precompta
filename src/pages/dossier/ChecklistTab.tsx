@@ -59,7 +59,11 @@ import {
   PRESENTATION_DE_LA_RECHERCHE_HORS_PLATEFORME, TITRE_DE_LA_CARTE_HORS_PLATEFORME, type RechercheHorsPlateforme,
 } from '../../lib/facturesRecuesHorsPlateforme'
 import { useDerniereLecture } from '../../lib/derniereLecture'
-import { useAnneeSiPresente } from '../../context/AnneeContext'
+import { useAnnee, useAnneeSiPresente } from '../../context/AnneeContext'
+import { useClotureDuDossier } from './useClotureDuDossier'
+import { lireLesLecturesPartagees, type LecturesPartagees } from '../../lib/lecturesPartageesDuDossier'
+import type { PrealablesDeLaRevision } from '../../lib/prealablesDeLaRevision'
+import { tuileDesAnomalies } from '../../lib/tuileDesAnomalies'
 import { filtreDeBanqueDuDetail, type FiltreDeBanque } from '../../lib/filtreDeBanqueDemande'
 
 const NB_MOIS_TRESORERIE = 12
@@ -93,9 +97,7 @@ type ItemChecklist = DocumentAttendu & { onToggle?: () => void }
 export const COCHE_CHANGEE_DEPUIS =
   'Ce justificatif n’a pas été marqué : il a changé depuis la lecture de la Vue d’ensemble, ou la base ne l’a pas laissé écrire. La Vue d’ensemble est relue.'
 
-export default function ChecklistTab({
-  dossierId, assujettiTva, periodiciteTva, statutTva, modele, ventesParLesFactures, codeNaf, premiereAnneeTenue, premiereAnneeTenueLue, onNavigate,
-}: {
+type ProprietesDeLaVueDEnsemble = {
   dossierId: string
   codeNaf: string | null | undefined
   premiereAnneeTenue: number | null
@@ -108,6 +110,39 @@ export default function ChecklistTab({
   // `fiche` : la fiche à ouvrir dans l'onglet visé (BOR6T-Q2 (A), lib/ficheDemandee.ts) — un bordereau déjà déposé.
   // `filtre` : le filtre de Banque que le point désigne (VUE-Q3 (A), lib/filtreDeBanqueDemande.ts).
   onNavigate: (tab: DossierTab, fiche?: FicheDemandee, filtre?: FiltreDeBanque) => void
+}
+
+// LES PRÉALABLES DE LA VALIDATION DANS LA TUILE « ANOMALIES » (VUE-SEV-Q1 (A), VUE-SEV-Q2 (A), 21/12/2026) : la Vue d'ensemble
+// monte la lecture et les calculs mêmes de Clôture (useClotureDuDossier), comme l'onglet Révision, et la tuile compte les préalables
+// bloquants de l'exercice affiché (lib/tuileDesAnomalies.ts) — jamais une règle recopiée. Les lectures que les deux comptent (les
+// pièces, le relevé, le brouillon…) partent une fois (lib/lecturesPartageesDuDossier.ts) : la Vue d'ensemble les prend et les passe
+// au crochet (`chargerAvec`), qui ne lit rien d'autre de lui-même que ce qu'elle ne lit pas.
+// Hors d'un exercice choisi (l'écran rendu seul, sans <AnneeProvider>), le crochet ne se monte pas — il suit l'exercice de
+// l'en-tête — et la tuile ne dit d'aucun préalable qu'il retient la validation.
+export default function ChecklistTab(proprietes: ProprietesDeLaVueDEnsemble) {
+  return useAnneeSiPresente() === null
+    ? <VueDEnsemble {...proprietes} cloture={null} />
+    : <VueDEnsembleAvecLaCloture {...proprietes} />
+}
+
+function VueDEnsembleAvecLaCloture(proprietes: ProprietesDeLaVueDEnsemble) {
+  const { dossierId, assujettiTva, periodiciteTva, modele, ventesParLesFactures } = proprietes
+  const cloture = useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, modele, ventesParLesFactures, lectures: 'de_l_appelant' })
+  const { annee } = useAnnee()
+  const exercice = typeof annee === 'number' ? { annee, prealables: cloture.prealablesDeLExercice(annee) } : null
+  return <VueDEnsemble {...proprietes} cloture={{ chargerAvec: cloture.chargerAvec, exercice }} />
+}
+
+// `cloture` : nulle hors d'un exercice choisi ; sinon, de quoi charger le crochet de Clôture avec les lectures prises ici, et les
+// préalables de l'exercice affiché (nul sous « Toutes »).
+function VueDEnsemble({
+  dossierId, assujettiTva, periodiciteTva, statutTva, modele, ventesParLesFactures, codeNaf, premiereAnneeTenue, premiereAnneeTenueLue, onNavigate,
+  cloture,
+}: ProprietesDeLaVueDEnsemble & {
+  cloture: {
+    chargerAvec: (lectures: LecturesPartagees) => Promise<void>
+    exercice: { annee: number; prealables: PrealablesDeLaRevision } | null
+  } | null
 }) {
   const { ouverts: modulesOuverts } = useModulesOuverts()
   // L'exercice de l'en-tête, que le bouton d'un point règle sur celui de ses éléments AVANT d'ouvrir l'onglet (relecture adverse
@@ -185,6 +220,10 @@ export default function ChecklistTab({
   async function load(relecture = false) {
     const courante = commencerLecture()
     if (!relecture) setLoading(true)
+    // Les lectures que la Vue d'ensemble et Clôture comptent, prises une fois et passées aux deux ; hors d'un exercice choisi (pas
+    // de crochet de Clôture), la Vue d'ensemble lit les siennes comme hier. Le crochet numérote ses propres relectures.
+    const partagees = cloture === null ? null : lireLesLecturesPartagees(dossierId)
+    if (cloture !== null && partagees !== null) void cloture.chargerAvec(partagees)
     // Les recettes d'un dossier en franchise en base, confrontées aux seuils de l'art. 293 B du CGI (lib/seuilsDeLaFranchise.ts) :
     // lues avec le reste, pour ce dossier seul ; un autre statut ne lit rien de plus. En franchise, le dossier n'est pas assujetti
     // (`assujetti_tva` est déduit du statut en base) : ses recettes se comptent sans TVA. Seul le passage en franchise ou hors d'elle
@@ -192,7 +231,7 @@ export default function ChecklistTab({
     // Le drapeau `NATURES_ET_SEUILS_PROPRES_PREVUS` levé (TVA4-Q1 (A)), les recettes avant leur réduction et la case et les natures
     // du dossier, jugées par nature de recette ; baissé, la lecture d'hier, seule.
     const [lue, franchise, fiches, parametres] = await Promise.all([
-      lireLaChecklist(dossierId, ventesParLesFactures, modele.plan, null),
+      lireLaChecklist(dossierId, ventesParLesFactures, modele.plan, partagees),
       !luePourLaFranchise ? Promise.resolve(null)
         : NATURES_ET_SEUILS_PROPRES_PREVUS ? lireLaFranchiseParNature(dossierId, false)
           : lireLesSourcesDeLaFranchise(dossierId, false, modele.mode),
@@ -344,7 +383,6 @@ export default function ChecklistTab({
   const evolutionMensuelle = banqueDuDossier === null || ecrituresIncompletes !== null ? [] : calculerEvolutionMensuelle(ecritures, NB_MOIS_COLONNES, banqueDuDossier)
   // La tuile « Trésorerie » se tait sur une ouverture ou un brouillon lus en partie : ni montant, ni couleur.
   const tresorerieMuette = ouvertureIncomplete !== null || ecrituresIncompletes !== null
-  const nbErreurs = pointsTravail.filter((p) => p.severite === 'erreur').length
   // Une lecture partielle tait des points : le vide ne s'affirme alors plus (« rien à signaler »), il se dit de ce qui a été lu
   // (relecture adverse du 12/12/2026 ; le bandeau d'au-dessus dit quoi).
   // Les deux lectures BEST-EFFORT (les contrôles des relevés, les doublons de contenu) se lisent vides quand elles échouent ; leur
@@ -536,12 +574,13 @@ export default function ChecklistTab({
           />
         </div>
         <div className="span-3">
-          <KpiTile
-            libelle="Anomalies"
-            valeur={pointsTravail.reduce((s, p) => s + p.nb, 0)}
-            statut={nbErreurs > 0 ? 'danger' : pointsTravail.length > 0 ? 'warning' : lecturePartielle ? 'neutral' : 'ok'}
-            detail={nbErreurs > 0 ? accorderLeGroupe(nbErreurs, 'point[s] qui [bloque|bloquent] la validation') : pointsTravail.length > 0 ? 'à traiter' : lecturePartielle ? 'lecture partielle' : 'rien à signaler'}
-          />
+          {/* Les préalables bloquants de l'exercice affiché, comme Clôture les compte (VUE-SEV-Q1 (A)) ; « … » tant qu'ils ne sont
+              pas revenus. La valeur résume la liste « Travail à effectuer ». */}
+          <KpiTile libelle="Anomalies" {...tuileDesAnomalies({
+            anomalies: { total: pointsTravail.reduce((s, p) => s + p.nb, 0), points: pointsTravail.length },
+            lecturePartielle,
+            exercice: cloture === null ? null : cloture.exercice,
+          })} />
         </div>
 
         <Widget

@@ -7,6 +7,8 @@ import { ECRITURES_LIBRES_ABSENTES } from '../../lib/ecrituresLibresDesExports'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import ChecklistTab from './ChecklistTab'
 import { ExercicesValidesProvider } from '../../context/ExercicesValidesContext'
+import { AnneeProvider, useAnnee } from '../../context/AnneeContext'
+import type { PrealableDeValidation } from '../../lib/prealablesValidation'
 import type { LectureDeLaChecklist } from '../../lib/checklistLecture'
 import type { ModeleComptable } from '../../lib/engagement'
 import { PLAN_PAR_DEFAUT } from '../../lib/planComptable'
@@ -34,8 +36,26 @@ vi.mock('../../lib/franchiseDesRecettesTaxables', async (original) => {
   return { ...vrai, get NATURE_TAXABLE_PREVUE() { return drapeauTaxable.leve } }
 })
 vi.mock('../../lib/checklistLecture', () => ({
-  lireLaChecklist: () => { etat.lectures++; return Promise.resolve(etat.lecture) },
+  lireLaChecklist: (...args: unknown[]) => { etat.lectures++; cloture.lecturesDeLaChecklist.push(args); return Promise.resolve(etat.lecture) },
 }))
+// LE CROCHET DE CLÔTURE DANS LA VUE D'ENSEMBLE (VUE-SEV-Q2 (A)) : monté sous un exercice choisi seulement ; ses préalables posés par
+// le cas, exercice par exercice (« en cours » sinon), et les lectures qu'on lui passe gardées — ce sont celles de la Vue d'ensemble.
+const cloture = vi.hoisted(() => ({
+  prealables: new Map<number, unknown>(), chargees: [] as unknown[], lecturesDeLaChecklist: [] as unknown[][], montages: 0, partagees: 0,
+}))
+vi.mock('./useClotureDuDossier', () => ({
+  useClotureDuDossier: () => {
+    cloture.montages++
+    return {
+      chargerAvec: (lectures: unknown) => { cloture.chargees.push(lectures); return Promise.resolve() },
+      prealablesDeLExercice: (annee: number) => cloture.prealables.get(annee) ?? { etat: 'en_cours' },
+    }
+  },
+}))
+vi.mock('../../lib/lecturesPartageesDuDossier', async (original) => {
+  const vrai = await original<typeof import('../../lib/lecturesPartageesDuDossier')>()
+  return { ...vrai, lireLesLecturesPartagees: (dossierId: string) => ({ dossierId, numero: ++cloture.partagees }) }
+})
 // Les recettes d'un dossier en franchise (TVA-179 à TVA-182) : 42 000 € encaissés le 03/08/2026, au-delà du seuil de 41 250 €.
 vi.mock('../../lib/seuilsDeLaFranchiseLecture', () => ({
   lireLesSourcesDeLaFranchise: (...args: unknown[]) => {
@@ -117,7 +137,7 @@ vi.mock('../../lib/supabase', () => ({
     }),
   },
 }))
-afterEach(() => { cleanup(); drapeauTaxable.leve = true; etat.lecture = null; etat.lectures = 0; etat.calculs = 0; etat.majs = []; etat.infoEnBase = null; etat.recettes = []; etat.fiches = []; etat.lectureDesFiches = null })
+afterEach(() => { cleanup(); cloture.prealables.clear(); cloture.chargees = []; cloture.lecturesDeLaChecklist = []; cloture.montages = 0; cloture.partagees = 0; drapeauTaxable.leve = true; etat.lecture = null; etat.lectures = 0; etat.calculs = 0; etat.majs = []; etat.infoEnBase = null; etat.recettes = []; etat.fiches = []; etat.lectureDesFiches = null })
 
 function piece(o: Partial<Piece> & Pick<Piece, 'id'>): Piece {
   return {
@@ -284,5 +304,83 @@ describe('ChecklistTab — les points suivent leurs données, et seulement elles
     expect(etat.recettes).toEqual([NATURES_ET_SEUILS_PROPRES_PREVUS ? [D, false] : [D, false, 'tresorerie']])
     expect(etat.fiches).toEqual([[D], [D]])
     expect(etat.lectures).toBe(2)
+  })
+})
+
+// VUE-SEV-Q1 (A), VUE-SEV-Q2 (A) : sous un exercice choisi, la tuile « Anomalies » compte les préalables bloquants de cet exercice tels
+// que Clôture les juge (le crochet de Clôture, ici doublé), et les lectures que les deux comptent partent une fois.
+describe('ChecklistTab — la tuile « Anomalies » compte les préalables de l’exercice affiché', () => {
+  const bloquant = (id: string) => ({ id, bloquant: true, message: id }) as unknown as PrealableDeValidation
+  function ChoixDeLExercice() {
+    const { setAnnee } = useAnnee()
+    return (
+      <>
+        <button type="button" onClick={() => setAnnee(2026)}>2026</button>
+        <button type="button" onClick={() => setAnnee('toutes')}>Toutes</button>
+      </>
+    )
+  }
+  function sousUnExercice() {
+    return (
+      <ExercicesValidesProvider exercices={AUCUN_EXERCICE_VALIDE} relire={relire}>
+        <AnneeProvider defaut={2025}>
+          <ChoixDeLExercice />
+          {arbre().props.children}
+        </AnneeProvider>
+      </ExercicesValidesProvider>
+    )
+  }
+  const tuile = () => screen.getByText('Anomalies').closest('.kpi') as HTMLElement
+
+  it('cinq préalables bloquants pour 2025 : la tuile les dit, au rouge ; 2026 validé, puis « Toutes », elle suit l’en-tête', async () => {
+    etat.lecture = lecture({})
+    cloture.prealables.set(2025, { etat: 'lus', bloquants: ['a', 'b', 'c', 'd', 'e'].map(bloquant), attentions: [] })
+    cloture.prealables.set(2026, { etat: 'valide' })
+    render(sousUnExercice())
+    await screen.findByText(/Paramétrage/)
+    expect(tuile().textContent).toMatch(/5 points qui bloquent la validation de 2025/)
+    expect(tuile().className).toContain('kpi-danger')
+
+    // Une lecture que deux écrans comptent part une fois : celles que la Vue d'ensemble lit sont celles qu'elle passe à Clôture.
+    expect(cloture.partagees).toBe(1)
+    expect(cloture.chargees).toHaveLength(1)
+    expect(cloture.lecturesDeLaChecklist[0][3]).toBe(cloture.chargees[0])
+
+    await act(async () => { screen.getByRole('button', { name: '2026' }).click() })
+    expect(tuile().textContent).toMatch(/l’exercice 2026 est validé/)
+    expect(tuile().textContent).not.toMatch(/bloque/)
+
+    await act(async () => { screen.getByRole('button', { name: 'Toutes' }).click() })
+    expect(tuile().textContent).not.toMatch(/bloque/)
+    expect(tuile().className).not.toContain('kpi-danger')
+    // Changer d'exercice ne relit rien : les préalables de chaque exercice viennent de la même lecture.
+    expect(cloture.partagees).toBe(1)
+  })
+
+  it('les préalables pas encore revenus : « … », ni rouge ni vert, même sans anomalie', async () => {
+    etat.lecture = lecture({})
+    render(sousUnExercice())
+    await screen.findByText(/Paramétrage/)
+    expect(tuile().querySelector('.kpi-detail')?.textContent).toBe('…')
+    expect(tuile().className).not.toContain('kpi-ok')
+    expect(tuile().className).not.toContain('kpi-danger')
+  })
+
+  it('lus en partie : la tuile le dit, sans compte', async () => {
+    etat.lecture = lecture({})
+    cloture.prealables.set(2025, { etat: 'incomplete', motif: 'les pièces : lecture incomplète' })
+    render(sousUnExercice())
+    await screen.findByText(/Paramétrage/)
+    expect(tuile().textContent).toMatch(/préalables de 2025 lus en partie/)
+    expect(tuile().className).toContain('kpi-neutral')
+  })
+
+  it('hors d’un exercice choisi, le crochet de Clôture ne se monte pas et la Vue d’ensemble lit les siennes', async () => {
+    etat.lecture = lecture({})
+    render(arbre())
+    await screen.findByText(/Paramétrage/)
+    expect(cloture.montages).toBe(0)
+    expect(cloture.partagees).toBe(0)
+    expect(cloture.lecturesDeLaChecklist[0][3]).toBeNull()
   })
 })
