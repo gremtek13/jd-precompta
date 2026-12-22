@@ -61282,3 +61282,12 @@ bancaires, et l'embarquement `comptes_bancaires(compte)` de l'assistant tomberai
 `!ecritures_brouillon_ouverture_compte_bancaire` (le faux PostgREST lit l'indice), à redéployer AVANT la séance. Banc : `seules 69`
 JUSTE (essai 47/47, six mutations qui mordent, rls sans faute, retour et signature rendue), chaînes 13-14-15-69 et 69-13-14-15
 JUSTES, le même inventaire au bout. Restent le collage (il supprime) et le lot 3 ; BANQUENEUF-Q1 à Q5 au cabinet.
+
+### 22/12/2026 — LE BANC EN CHAÎNE APRÈS MIXTE5 ET LA 69 : UN ESSAI EN RETARD
+
+Le banc rejoué par la session sur une copie à 332, dans l'ordre prévu (63, 64, 66, 67, 68, 57, 65, 69, puis 12 à 18, 29, 20) : une faute,
+le contrôle 1 d'`ecrituresDesSorties.sql`, qui ne connaissait pas la paire `ecritures_brouillon_sortie_hors_du_solde_d_ouverture` que la
+69 pose. L'essai l'attend désormais quand `compte_bancaire_ajoute_id` est en base ; l'entrée 69 du tableau joue aussi les essais des
+sources sœurs (`ecrituresDesSorties`, `sortiesDImmobilisations`, `ecrituresLibres`), que « seules 69 » ne jouait pas. Rejoué : la 69
+seule juste, la chaîne juste, 0 en faute. `apply_migration` refusé par le garde-fou du mode automatique le même jour : les 63, 64, 67
+et 68 données à coller (versions 20261220140000, 20261220143000, 20261222143000, 20261222150000), la 66 et la 57 ensuite.
