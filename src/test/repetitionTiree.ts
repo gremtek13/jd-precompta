@@ -72,7 +72,12 @@ import type { SortieEnBase } from '../lib/sortieDImmobilisationEnBase'
 import { ecrituresAEnvoyer, etatDeLaSortieEcrite } from '../lib/etatDeLaSortieEcrite'
 import { ROLES_DE_LA_SORTIE } from '../lib/rolesDeLaSortie'
 import { VEHICULES_AU_REEL_ABSENTS } from '../lib/vehiculesAuReelDeLa2035'
-import { PARTS_PERSONNELLES_ABSENTES } from '../lib/partsPersonnellesDesMoteurs'
+import { PARTS_PERSONNELLES_ABSENTES, type PartsPersonnelles } from '../lib/partsPersonnellesDesMoteurs'
+import type { EcritureLibreDesExports, EcrituresLibresDesExports } from '../lib/ecrituresLibresDesExports'
+import type { VehiculesAuReel } from '../lib/vehiculesAuReelDeLa2035'
+import type { VentilationBancaire, VehiculeAuReel } from '../lib/types'
+import { ecritureDeLaVentilation } from '../lib/ventilationBanque'
+import { dateDeLExtourne } from '../lib/ecrituresLibresDeLa2035'
 
 export const D = '00000000-0000-4000-8000-000000003025'
 export const ANNEE = 2025
@@ -111,6 +116,9 @@ export type Classement =
   | { type: 'caisse' }
   | { type: 'personnel' }
   | { type: 'emprunt'; echeance: LigneEcheancier; assurance: number }
+  /** Un mouvement VENTILÉ (lib/ventilationBanque.ts) : une part par catégorie, ou la part personnelle (`categorie` nulle), signées
+   *  comme le mouvement ; leur somme fait le mouvement. */
+  | { type: 'ventile'; parts: readonly { categorie: Categorie | null; montant: number }[] }
 
 export interface MouvementTire { date: string; libelle: string; montant: number; classement: Classement }
 export interface FactureTiree { facture: FactureDesEcritures; ligne: LigneDeFacture; paiement: { moyen: 'virement' | 'especes'; date: string } | null }
@@ -465,6 +473,15 @@ export interface Options {
    *  sorti perd sa dotation du 31 décembre, l'écriture de sa sortie la porte jusqu'à la veille (comme outils/repetition/enBase.mts,
    *  12e) ; la 2035 et la concordance reçoivent les sorties lues. Absentes, l'année d'hier à l'octet. */
   sorties?: readonly SortieEnBase[]
+  /** LES DERNIERS LOTS plantés dans l'année (le contre-calcul de la 2035, 24/12/2026) ; absents, l'année d'hier à l'octet.
+   *  La part personnelle de pièces (PARTND, par pièce, en centimes TTC signés comme la pièce) : la génération la porte au compte
+   *  de l'exploitant, la 2035 et la piste la lisent. */
+  partsPersonnelles?: ReadonlyMap<string, number>
+  /** Des écritures libres de l'expert (EL2) : leurs lignes au brouillon comme la base les pose (la constatation à sa date,
+   *  l'extourne au 1er janvier suivant), la 2035, le FEC et la piste les lisent. */
+  ecrituresLibres?: readonly EcritureLibreDesExports[]
+  /** Des véhicules aux frais réels de l'année (la préparée 28) : la 2035 les lit (CC). */
+  vehiculesAuReel?: readonly VehiculeAuReel[]
 }
 /** Le plan de l'année tirée et les rôles de la sortie (657, 757, 462), que l'écran lit du catalogue. */
 export const PLAN_DES_SORTIES = { ...PLAN, ...Object.fromEntries(ROLES_DE_LA_SORTIE.map((r) => [r.role, r.compteDefaut])) } as typeof PLAN
@@ -507,11 +524,22 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
       categorie_id: k?.type === 'categorie' ? k.categorie.id : null, taux_tva: null, prelevement_personnel: k?.type === 'personnel' && !noteRapprochee,
       emprunt_id: k?.type === 'emprunt' ? a.emprunts[0].id : null, emprunt_echeance: k?.type === 'emprunt' ? k.echeance.numero : null,
       emprunt_interets: k?.type === 'emprunt' ? k.echeance.interets : null, emprunt_assurance: k?.type === 'emprunt' ? k.assurance : null,
-      ventilee: false, reglement_groupe: false, compte_bilan: k?.type === 'caisse' ? PLAN.caisse : null, declaration_tva_id: null,
+      ventilee: k?.type === 'ventile', reglement_groupe: false, compte_bilan: k?.type === 'caisse' ? PLAN.caisse : null, declaration_tva_id: null,
       id_externe: null, source_fichier: l.source_fichier, libelle_brut: l.libelle_brut, created_at: `${ANNEE + 1}-01-05T10:00:00Z`,
       encaissements_de_factures: k?.type === 'encaissements',
     }
   })
+  const ventilations: VentilationBancaire[] = lignes.flatMap((l) => {
+    const x = mouvementDeLaLigne.get(l.id)?.classement
+    if (x?.type !== 'ventile') return []
+    return x.parts.map((part, i) => ({
+      id: uuid(20, lignes.indexOf(l) * 10 + i), dossier_id: D, ligne_bancaire_id: l.id, categorie_id: part.categorie?.id ?? null,
+      part_personnelle: part.categorie === null, montant: part.montant, taux_tva: null, created_at: `${ANNEE + 1}-01-05T10:00:00Z`,
+    }))
+  })
+  const partsPersonnelles: PartsPersonnelles = o.partsPersonnelles === undefined ? PARTS_PERSONNELLES_ABSENTES : { etat: 'lues', parPiece: o.partsPersonnelles }
+  const ecrituresLibres: EcrituresLibresDesExports = o.ecrituresLibres === undefined ? ECRITURES_LIBRES_ABSENTES : { etat: 'lues', ecritures: o.ecrituresLibres, auteurs: new Map() }
+  const vehiculesAuReel: VehiculesAuReel = o.vehiculesAuReel === undefined ? VEHICULES_AU_REEL_ABSENTS : { etat: 'lus', vehicules: o.vehiculesAuReel }
   const doublonsDAvril = !o.avrilReimporte ? [] : lignes.filter((l) => l.date.startsWith(`${ANNEE}-04`)).map((l, i) => {
     const categorie = l.categorie_id === null ? null : categoriesDeLAnnee.find((k) => k.id === l.categorie_id) ?? null
     const ligne: LigneBancaire = {
@@ -554,7 +582,7 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
   const paiementsDeLaCaisse = paiementsParLaCaisseDuDossier(caisseLue, D)
   if (recettesDeCaisse === null || operationsDeCaisse === null || paiementsDeLaCaisse === null) throw new Error('La caisse ne se lit pas.')
   const paiements = paiementsDesPieces(lignesMelangees, [], [], paiementsDeLaCaisse)
-  const partsReleve = partsDuReleve(lignesMelangees, categoriesDeLAnnee, [], ASSUJETTI)
+  const partsReleve = partsDuReleve(lignesMelangees, categoriesDeLAnnee, mel(ventilations), ASSUJETTI)
   const cotisations = mel(a.cotisations)
   const comptees = cotisationsComptees(cotisations, lignesMelangees, MODELE.mode)
   const ventes = ventesFacturees({ piecesCitees: AUCUNE_PIECE_CITEE, dossierId: D, factures, lignes: lignesDeFacture, encaissements: mel(encaissements), parts: mel(parts), acomptes: SANS_ACOMPTE })
@@ -580,7 +608,7 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
   })
   const immobilisations = mel(a.immobilisations)
   const acquisitions = acquisitionsDesBiens(immobilisations, [NATURE_MATERIEL], OUVERTURE)
-  const generation = ecrituresAGenerer(D, piecesAComptabiliser(piecesValidees, categoriesDeLAnnee, acquisitions, ventes.sources), [], ASSUJETTI, paiements, MODELE, null, BANQUES, PARTS_PERSONNELLES_ABSENTES)
+  const generation = ecrituresAGenerer(D, piecesAComptabiliser(piecesValidees, categoriesDeLAnnee, acquisitions, ventes.sources), [], ASSUJETTI, paiements, MODELE, null, BANQUES, partsPersonnelles)
   const brouillon: EcritureBrouillon[] = generation.lignes.map((l) => ecriture(l))
   for (const l of lignes) {
     const tire = mouvementDeLaLigne.get(l.id)
@@ -591,7 +619,8 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
         : x.type === 'personnel' ? (l.piece_id ? [] : ecritureDuVirementPersonnel(l, MODELE))
           : x.type === 'caisse' ? ecritureDuCompteDeBilan(l, PLAN.caisse, PLAN)
             : x.type === 'emprunt' ? ecritureDeLEcheance(l, { echeance: x.echeance.numero, interets: x.echeance.interets, assurance: x.assurance }, PLAN)
-              : []
+              : x.type === 'ventile' ? ecritureDeLaVentilation(l, ventilations.filter((v) => v.ligne_bancaire_id === l.id), categoriesDeLAnnee, MODELE, ASSUJETTI) ?? []
+                : []
     for (const k of composees) brouillon.push(ecriture({ date: l.date, ...k, ligne_bancaire_id: l.id }))
   }
   // Les doublons d'avril classés comme leur original : l'écriture d'`affecter_mouvement_bancaire`, que la variante a2 passe.
@@ -630,9 +659,20 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
   }
   const sortiesLues: SortiesDuRegistre = o.sorties === undefined ? SORTIES_ABSENTES : { etat: 'lues', sorties: o.sorties }
   for (const v of a.vehicules) for (const k of ecritureDuForfait(v, MODELE, null) ?? []) brouillon.push(ecriture({ date: FIN, ...k, vehicule_id: v.id }))
+  // Les écritures libres, comme `enregistrer_ecriture_libre` les pose : la constatation à sa date, l'extourne au lendemain du 31/12.
+  for (const el of o.ecrituresLibres ?? []) {
+    const dates: [string, boolean][] = [[el.date, false], ...(el.avec_extourne ? [[dateDeLExtourne(el.date), true] as [string, boolean]] : [])]
+    for (const [date, inverse] of dates) {
+      if (date > FIN) continue // l'extourne appartient à l'exercice suivant, hors du FEC de l'année
+      for (const l of el.lignes) {
+        const sens = inverse ? (l.sens === 'debit' ? 'credit' : 'debit') : l.sens
+        brouillon.push(ecriture({ date, compte: l.compte, sens, montant: l.centimes / 100, libelle: inverse ? `Extourne — ${el.libelle}` : el.libelle, ecriture_libre_id: el.id }))
+      }
+    }
+  }
   const brouillonMelange = mel(brouillon)
 
-  const declaration = calculerDeclaration2035(ANNEE, piecesValidees, categoriesDeLAnnee, immobilisations, comptees, a.vehicules, ASSUJETTI, paiements, partsReleve, [], PLAN, ventes, pourLa2035.ecritures, recettesDeCaisse, ECRITURES_LIBRES_ABSENTES, sortiesLues, VEHICULES_AU_REEL_ABSENTS)
+  const declaration = calculerDeclaration2035(ANNEE, piecesValidees, categoriesDeLAnnee, immobilisations, comptees, a.vehicules, ASSUJETTI, paiements, partsReleve, [], PLAN, ventes, pourLa2035.ecritures, recettesDeCaisse, ecrituresLibres, partsPersonnelles, sortiesLues, vehiculesAuReel)
   const contexteConcordance = {
     piecesValidees: new Set(piecesValidees.map((x) => x.id)), piecesImmobilisees: new Set(a.immobilisations.map((i) => i.piece_id ?? '')),
     mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(lignesMelangees),
@@ -662,13 +702,13 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
   const checklist = pointsDeLaChecklist({
     notesDeFrais: { etat: 'sans_objet' as const }, facturesDejaPayees: { etat: 'sans_objet' as const },
     piecesValidees, piecesAValider, cotisations, lignes: lignesMelangees, relevesIncoherents: controlesReleves.filter((k) => !k.coherent), controlesReleves, comptesBancaires: { etat: 'sans_objet' }, doublonsTexte: [],
-    immobilisations, natures: [NATURE_MATERIEL], categories: categoriesDeLAnnee, ecritures: brouillonMelange, emprunts: a.emprunts, ventilations: [],
+    immobilisations, natures: [NATURE_MATERIEL], categories: categoriesDeLAnnee, ecritures: brouillonMelange, emprunts: a.emprunts, ventilations,
     ventilationsPartielles: false, reglements: [], reglementsPartiels: false, paiementsPartiels: false, lettragesManuels: [], vehicules: a.vehicules,
     declarationsTva: [], declarationsPartielles: false, facturesEmises, transmissions: [], jumellesPartielles: false,
     facturesSources: ventes.sources, info: null, infoInconnue: null, anneesCloturees: [], ouverture: ouvertureBanque(a.aNouveaux, new Set([PLAN.banque])), ouvertureIncomplete: null,
     aNouveaux: a.aNouveaux, soldesReportes: [], entreesDeLOuvertureIncompletes: null, ventesFacturees: lectureDesSources, caisse: caisseLue,
     entreesDeLaCaisseIncompletes: null, entreesDeLaDas2Incompletes: null, entreesDesRapprochementsIncompletes: null, entreesDeLaRepriseDesBiensIncompletes: null, inventaire: { etat: 'sans_objet' },
-    assuranceMaladie: { lu: luAm, releveComplet: true }, bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, fichesHorsDeFrance: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, partsDesBiens: PARTS_DES_BIENS_DES_CONTROLES_ABSENTES, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: SORTIES_ABSENTES, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET,
+    assuranceMaladie: { lu: luAm, releveComplet: true }, bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, fichesHorsDeFrance: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, partsDesBiens: PARTS_DES_BIENS_DES_CONTROLES_ABSENTES, ecrituresLibres, sorties: SORTIES_ABSENTES, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET,
   }, {
     assujettiTva: ASSUJETTI, periodiciteTva: 'mensuelle', statutTva: 'exonere', modele: MODELE, frontiere: null, anneesValidees: [],
     aujourdHui: FIN, anneeCourante: ANNEE, moisEcoules: 12, premierJourDuMois: `${ANNEE}-12-01`, premiereAnneeTenue: null, offreAssuranceMaladie: offre,
@@ -677,8 +717,8 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
   const validation = prealablesDeValidation({
     notesDeFrais: { etat: 'sans_objet' as const }, facturesDejaPayees: { etat: 'sans_objet' as const },
     annee: ANNEE, anneeCourante: ANNEE + 1, aujourdHui: `${ANNEE + 1}-01-20`, modele: MODELE, assujettiTva: ASSUJETTI, anneesValidees: [],
-    lectureIncomplete: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, piecesValidees, piecesAValider, categories: categoriesDeLAnnee, immobilisations,
-    natures: [NATURE_MATERIEL], ecritures: brouillonMelange, lignes: lignesMelangees, ventilations: [], reglements: [], encaissees: [], cotisations,
+    lectureIncomplete: null, ecrituresLibres, piecesValidees, piecesAValider, categories: categoriesDeLAnnee, immobilisations,
+    natures: [NATURE_MATERIEL], ecritures: brouillonMelange, lignes: lignesMelangees, ventilations, reglements: [], encaissees: [], cotisations,
     vehicules: a.vehicules, emprunts: a.emprunts, aNouveaux: a.aNouveaux, soldesReportes: [], declarationsTva: [], periodiciteTva: 'mensuelle',
     comptesBancaires: { etat: 'sans_objet' }, controlesReleves, doublonsTexte: [], facturesEmises, transmissions: [], facturesSources: ventes.sources, piecesCitees: ventes.piecesCitees,
     etatsDesVentes: etatsDesVentesFacturees({ sources: sourcesEcritures, brouillon: brouillonMelange, mode: MODELE.mode, plan: PLAN, banques: BANQUES, anneesValidees: [], ventesParLesFactures: true }),
@@ -686,14 +726,14 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
     declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, sorties: SORTIES_SANS_OBJET, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET, concordance,
   })
 
-  const numerotation = numeroterFec(brouillonMelange, piecesValidees, categoriesDeLAnnee, a.aNouveaux, MODELE, lignesMelangees, composition.ecritures, operationsDeCaisse, CHAMPS_BNC_NON_EXPORTES, ECRITURES_LIBRES_ABSENTES)
+  const numerotation = numeroterFec(brouillonMelange, piecesValidees, categoriesDeLAnnee, a.aNouveaux, MODELE, lignesMelangees, composition.ecritures, operationsDeCaisse, CHAMPS_BNC_NON_EXPORTES, ecrituresLibres)
   const fec = formaterFec(numerotation, new Map(), MODELE.mode)
   const piste = pisteAudit(brouillonMelange, piecesValidees, lignesMelangees, a.aNouveaux, {
         ouverture: OUVERTURE,
     immobilisations, factures: piecesValidees, vehicules: a.vehicules, caisse: operationsDeCaisse, plan: PLAN, banques: BANQUES,
     ventes: { ecritures: composition.ecritures, factures, encaissements, exemplaires: [], transmissions: [], piecesCitees: AUCUNE_PIECE_CITEE },
-    ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
-  }, PARTS_PERSONNELLES_ABSENTES)
+    ecrituresLibres,
+  }, partsPersonnelles)
   return {
     releve, lignes, mouvementDeLaLigne, brouillon, numerotation, declaration, cases: valeursDesCases(declaration, AUCUNE_SAISIE_2035).valeurs, concordance,
     checklist, validation, fec, piste, balance: calculerBalance(brouillon, categoriesDeLAnnee, a.aNouveaux),

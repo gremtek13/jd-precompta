@@ -326,6 +326,7 @@ export function contreCalculer2035(octets, faits) {
     const d = detail.get(k) ?? new Map(); d.set(compte, (d.get(compte) ?? 0) + c); detail.set(k, d)
   }
   const lignesDesComptes = faits.lignesDesComptes ?? {}
+  const piecesHorsDeLa2035 = new Set(faits.piecesHorsDeLa2035 ?? [])
   const compteDuBareme = faits.bareme?.compte ?? null
   let forfaitDuFec = 0, dotationsDuFec = 0, lignesDeBV = 0, valeursCedeesDuFec = 0, prixDesCessionsDuFec = 0
   const iso = (d) => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`
@@ -360,6 +361,9 @@ export function contreCalculer2035(octets, faits) {
     const natOp = fec.vingtDeux ? l.champs[COLONNE_NATOP] : null
     const parNatOp = natOp ? codeDeLaNatOp(natOp) : null
     if (natOp && parNatOp && RENVOI_PAR_LIBELLE.has(cle(natOp.slice(natOp.indexOf(' — ') + 3)))) ecartsDeclares.add('orthographes-natop')
+    // Une écriture que le cabinet dit hors de la 2035, par sa pièce (une écriture libre de l'expert sans poste, une pénalité) :
+    // le classement par compte ne suffit pas quand le compte sert aussi aux charges de l'année (le 606100 d'un achat).
+    if (piecesHorsDeLa2035.has(l.pieceRef)) { remarques.push(`ligne ${l.numero} : ${l.compte} hors de la 2035 par sa pièce ${l.pieceRef}`); continue }
     const parFaits = lignesDesComptes[l.compte] ?? null
     if (parFaits && parNatOp && parFaits !== parNatOp && !(parFaits === 'hors')) {
       anomalies.push(`ligne ${l.numero} : le compte ${l.compte} est rangé en ${parFaits} par les faits et en ${parNatOp} par sa NatOp (« ${natOp} »)`)

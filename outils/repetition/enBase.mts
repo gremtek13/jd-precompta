@@ -406,6 +406,8 @@ function gesteDuMouvement(l: LigneBancaire, x: MouvementTire): Geste | null {
       const d = { echeance: k.echeance.numero, interets: k.echeance.interets, assurance: k.assurance }
       return { tag, corps: `perform rapprocher_echeance_emprunt('${l.id}', '${empruntDuMouvement(x).id}', ${d.echeance}, ${d.interets}, ${d.assurance}, ${js(ecritureDeLEcheance(l, d, PLAN))})` }
     }
+    // L'année tirée n'en plante que pour le contre-calcul de la 2035, hors de la base (src/lib/contreCalcul2035.test.ts).
+    case 'ventile': throw new Error('Un mouvement ventilé ne se rejoue pas ici.')
     case 'encaissements': return { tag, corps: `perform classer_mouvement_par_encaissements('${DOSSIER}', '${l.id}')` }
   }
 }
@@ -876,7 +878,8 @@ function faitsDuContreCalcul(lu: Lu, an = ANNEE) {
   const payeeLe = new Map<string, string>()
   for (const l of lu.lignes) if (l.statut === 'rapprochee' && l.cotisation_id) payeeLe.set(l.cotisation_id, l.date)
   const csg = lu.cotisations.filter((k) => (k.paiement_personnel_le ?? payeeLe.get(k.id))?.startsWith(String(an)))
-    .reduce((s, k) => s + Math.round((k.montant_csg_crds ?? 0) * 100), 0)
+    // Une échéance remboursée rend sa CSG-CRDS (le sens de l'échéance, `csgDansLeSensDe`) : elle se retranche (24/12/2026).
+    .reduce((s, k) => s + ((k.montant_verse ?? k.montant_appele) < 0 ? -1 : 1) * Math.round((k.montant_csg_crds ?? 0) * 100), 0)
   // Les écritures libres de l'exercice laissées hors de la 2035 (leurs lignes de charge ou de produit sans poste) : le 658900 de 10L
   // en 2025, et en 2026 la contre-passation de 12L, que l'écran propose hors de la 2035 (`saisieProposeeDeLaContrePassation`).
   // Un compte que les autres sources de l'année emploient (le 606100 de la charge rattachée) garde sa ligne : il passe après.
