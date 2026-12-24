@@ -799,6 +799,25 @@ describe('BanqueTab — Tout rapprocher automatiquement', () => {
     expect(alerte).toHaveBeenCalledTimes(2)
   })
 
+  // RELECTURE ADVERSE DU 24/12/2026 : une pièce écartée et un rapprochement refusé — « les autres ont bien été appliqués » était faux,
+  // aucun ne l'ayant été ; l'écran dit combien sont confirmés.
+  it('un écart et un refus dans le même lot : l’écran dit les rapprochements confirmés, jamais « les autres appliqués »', async () => {
+    reinitialiser()
+    faux.majImmediate = true
+    const papeterie = { id: 'piece-2', tiers: 'Papeterie', nom_fichier: 'papeterie.pdf', montant_ttc: 42, date_piece: '2025-06-20' }
+    faux.pieces = [pieceDeTest(), pieceDeTest(papeterie)]
+    faux.lignes = [ligneDeTest(), ligneDeTest({ id: 'ligne-2', libelle: 'CB PAPETERIE', montant: -42, date: '2025-06-21' })]
+    rendre()
+    const bouton = await screen.findByRole('button', { name: /Tout rapprocher automatiquement \(2\)/ })
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    faux.pieces = [pieceDeTest(), pieceDeTest({ ...papeterie, updated_at: '2025-06-22T08:00:00Z' })]
+    faux.erreurMajLigne = 'refus simulé'
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(alerte).toHaveBeenCalledTimes(2))
+    expect(alerte.mock.calls[0][0]).toMatch(/^1 rapprochement sur 2 a été écarté : 1 pièce a changé/)
+    expect(alerte.mock.calls[1][0]).toBe('1 rapprochement sur 2 n\'a pas pu être enregistré (refus simulé) — 0 rapprochement confirmé sur 2.')
+  })
+
   // GARDE SYMÉTRIQUE, et elle porte tout : sans elle, « l'écran refuse l'ambiguïté » serait satisfait
   // par un écran qui n'affiche JAMAIS le bouton et crie à l'ambiguïté sur un relevé ordinaire.
   it('ne crie pas à l’ambiguïté quand une seule pièce convient', async () => {

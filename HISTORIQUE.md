@@ -61303,3 +61303,15 @@ dérive 333 `9bcfb771…`, socle 87 `df62e2e9…` (inchangé), inventaire 4 301 
 333 (`c181_333`) : son essai (24 justes) et les neuf de son entrée, avec les communs, justes ; la chaîne des seize préparées restantes
 juste, `rls.sql` 0 en faute, 252 mutations sur 252, la signature rendue au bout des retours. Les trois exceptions de tutoiement et
 celle du libellé renommé de `registreDesRefusDesPreparees.test.ts` tombent avec elle ; l'essai quitte la famille « apres » du leurre.
+
+### 24/12/2026 — RELECTURE ADVERSE DU LOT DU 22/12
+
+Trois changements relus en adversaire, le code lu. `receive-email` (PRATOFX-Q2, v39) : rien d'établi — l'extension ET le contenu
+font le relevé, le PDF jugé avant (un bordereau nommé « .ofx » reste un PDF, lu et écarté), une photo HEIC sous « .ofx » s'écarte, les
+20 Mio jugés au téléchargement, la réservation (EDGE-Q2) avant lui, ni lecture ni page comptée, `text/plain` sous `.txt` admis par le
+seau des pièces, le journal sans nom ; un texte qui ne fait que COMMENCER comme un OFX se range en texte brut, servi comme tel (plus
+strict que le CSV d'hier). « Tout rapprocher » (VERROU57-Q4) : deux phrases fausses, corrigées avec leur test qui échouait avant —
+tout le lot écarté disait « les autres suivent leur cours », et un refus disait « les autres ont bien été appliqués » quand une pièce
+écartée, un mouvement plus à traiter ou une réponse perdue n'en faisaient pas partie (il dit le compte des confirmés). Doute non établi :
+`rendreAuxDatesDeFacture` du règlement groupé redate les pièces qu'il réglait AVANT sans les relire. Tuile « Anomalies » : rien d'établi
+(squelette avant la lecture, « … » tant que les préalables ne reviennent pas ; un exercice sans 2035 reste à « … », sans rien affirmer).

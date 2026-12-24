@@ -51,6 +51,10 @@ describe('« Tout rapprocher » et le règlement groupé relisent chaque pièce 
     expect(deux).toMatch(/^3 rapprochements sur 4 ont été écartés : 2 pièces ont changé depuis que l’écran les a lues/)
     expect(deux).toContain(' ; 1 pièce n’a pas pu être relue avant d’écrire (')
     expect(deux).toContain('vérifiez ces pièces')
+    // Tout le lot écarté (relecture adverse du 24/12/2026) : « les autres suivent leur cours » était faux, il n'en reste aucun.
+    const tous = phraseDesPiecesEcarteesDuLot(jugerLesRelectures([changee('a')]), 1)!
+    expect(tous).toBe('1 rapprochement sur 1 a été écarté : 1 pièce a changé depuis que l’écran l’a lue (dans un autre onglet ou une '
+      + 'autre session). Rien n’y a été écrit ; l’écran se relit : vérifiez cette pièce, puis rapprochez de nouveau.')
   })
 
   it('une coupure arrête le lot avant toute écriture, et le dit « 0 sur M »', () => {
