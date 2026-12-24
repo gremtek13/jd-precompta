@@ -6,15 +6,19 @@
 -- peut passer après une de ses parts. Il se joue AVANT le retour de la 65, qui se refuse tant que celle-ci est en base ; sa garde se
 -- refuse si une migration d'après a repris l'une des deux gardes (leurs corps, ceux que la 73 pose). Le drapeau
 -- `PART_PROFESSIONNELLE_DES_BIENS_PREVUE` levé, l'écran dirait encore le refus avant le clic : sans conséquence (le refus d'un geste
--- que la base accepterait), à baisser avec le retour de la 65.
+-- que la base accepterait), à baisser avec le retour de la 65. Le retrait du déclencheur prend `immobilisations` en ACCESS EXCLUSIVE
+-- (mesuré sur une copie, relecture adverse du 24/12/2026) : toute lecture du registre (l'onglet, Clôture, la 2035) attendrait
+-- derrière lui. Sa garde pose d'abord un délai d'attente de trois secondes par verrou (`lock_timeout`, la règle des n° 58 et 60) :
+-- sous un verrou qu'on ne lui cède pas, il échoue entier et se recolle à un moment calme.
 
 do $garde$
 begin
+  perform set_config('lock_timeout', '3s', true);
   if to_regprocedure('public.garder_acquisition_avant_les_parts_des_biens()') is null then
     raise exception 'retour_acquisition_avant_les_parts_des_biens : la migration acquisition_avant_les_parts_des_biens n''est pas en base.';
   end if;
   if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p where p.oid = 'public.garder_acquisition_avant_les_parts_des_biens()'::regprocedure)
-       is distinct from '6919f8dc2e628e94e34ba5285b8d80fa'
+       is distinct from 'f08d1ac2fbbfe4eb8b88d38aa2ab0172'
      or (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p where p.oid = to_regprocedure('public.garder_parts_professionnelles_des_biens()'))
        is distinct from '4c7163c1166f21ba92324c5fd3f8d3e8' then
     raise exception 'retour_acquisition_avant_les_parts_des_biens : une des deux gardes n''est plus celle que la migration a posée (une migration d''après l''a reprise) : jouer d''abord son retour.';

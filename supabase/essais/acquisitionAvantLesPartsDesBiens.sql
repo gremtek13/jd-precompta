@@ -12,7 +12,8 @@
 --   3. CE QUI N'EST PAS JUGÉ : une date avancée, un bien sans part, les parts d'un autre bien, le libellé et la mise en service, une
 --      date redite ; le client, qui ne lit pas ce dossier, ne change rien ;
 --   4. LE VERROU exclusif du bien, relu dans `pg_locks` ; la part refusée sur la date changée dans la même transaction ;
---   5. L'ORDRE : un exercice validé — la date portée dans son année se refuse d'abord pour l'exercice figé.
+--   5. L'ORDRE : un exercice validé — la date portée dans son année se refuse d'abord pour l'exercice figé ; un bien sorti du
+--      registre — la garde de la sortie parle, avec son remède, et celle-ci se tait (relecture adverse du 24/12/2026).
 -- La course entre deux sessions (une part dite pendant que la date change, des deux côtés) ne se joue pas dans une transaction : elle
 -- s'éprouve sur une réplique, en deux sessions (HISTORIQUE.md, « 24/12/2026 — MIXTE5-Q1 (A) »).
 --
@@ -33,6 +34,8 @@ declare
   ba constant text := 'c0e73000-0000-4000-8000-0000000000b1';
   bb constant text := 'c0e73000-0000-4000-8000-0000000000b2';
   bc constant text := 'c0e73000-0000-4000-8000-0000000000b3';
+  -- La nature du dossier DA, qu'une sortie demande (elle donne les comptes de son écriture).
+  na constant text := 'c0e73000-0000-4000-8000-0000000000a1';
   cabinet uuid := (select cabinet_id from dossiers where id = '001c7ed7-c23b-4590-901e-693489f8af24');
   appliquee constant boolean := to_regprocedure('public.garder_acquisition_avant_les_parts_des_biens()') is not null;
   valide_2025 constant text := $q$insert into exercices_valides (dossier_id, annee, valide_le, valide_par, mode_comptable, nb_lignes,
@@ -44,6 +47,12 @@ declare
   -- La date d'acquisition du bien {B} portée au {J}.
   date_ constant text := $q$update immobilisations set date_acquisition = '{J}' where id = '{B}';$q$;
   relue constant text := $q$(select date_acquisition::text from immobilisations where id = '{B}')$q$;
+  -- Le bien {B} sorti du registre le 30/06/2026 (cédé), sous la nature {NA} du dossier.
+  sortie constant text := $q$insert into natures_immobilisation (id, dossier_id, libelle, duree_annees_defaut, compte_immobilisation)
+    values ('{NA}', '{DA}', 'ESSAI ACQUISITION DES BIENS NA', 3, '218300');
+    update immobilisations set nature_id = '{NA}' where id = '{B}';
+    insert into sorties_d_immobilisations (dossier_id, immobilisation_id, nature, date_sortie, prix, quote_part_numerateur,
+      quote_part_denominateur, annees_sous_bareme) values ('{DA}', '{B}', 'cession', '2026-06-30', 100, 1, 1, '{}');$q$;
   -- Le verrou exclusif du bien BA, pris dans cette transaction (la clé à deux entiers des gardes de la 65).
   verrou constant text := $q$(select count(*)::text from pg_locks l where l.locktype = 'advisory' and l.pid = pg_backend_pid()
     and l.mode = 'ExclusiveLock' and l.objsubid = 2
@@ -151,7 +160,10 @@ begin
         null, '23514', '%la date d''acquisition d''un bien ne s''y porte plus%'),
       (20, '20. … la date portée en 2026, au-delà de l''exercice figé : refusée pour la part de 2024',
         replace(part, '{A}', '2024') || valide_2025, 'chef', replace(date_, '{J}', '2026-03-01'),
-        null, '23514', replace(refus, '{A}', '2024'))
+        null, '23514', replace(refus, '{A}', '2024')),
+      (21, '21. un bien sorti du registre, sa date portée au-delà de sa part : la garde de la sortie parle, avec son remède (retirer la sortie) ; celle-ci se tait (retirer la part ne lèverait rien)',
+        replace(part, '{A}', '2024') || replace(sortie, '{NA}', na), 'chef', replace(date_, '{J}', '2026-01-01'),
+        null, '23514', 'Ce bien est sorti du registre le 30/06/2026 : %')
     ) as v(rang, etape, pose, qui, geste, relu, code, attendu) order by rang
     loop
       v_code := 'OK';
@@ -209,10 +221,12 @@ begin
     end if;
   end;
 
-  verdicts := verdicts || jsonb_build_object('rang', 99, 'etape', '99. rien n''est resté : ni le dossier jetable, ni ses biens, leurs parts, ses exercices validés ou son assignation',
+  verdicts := verdicts || jsonb_build_object('rang', 99, 'etape', '99. rien n''est resté : ni le dossier jetable, ni ses biens, leurs parts, leur sortie, sa nature, ses exercices validés ou son assignation',
     'ok', not exists (select 1 from dossiers where id = da::uuid)
       and not exists (select 1 from immobilisations where id in (ba::uuid, bb::uuid, bc::uuid) or libelle like 'ESSAI ACQUISITION DES BIENS%')
       and not exists (select 1 from parts_professionnelles_des_biens where dossier_id = da::uuid)
+      and not exists (select 1 from sorties_d_immobilisations where dossier_id = da::uuid)
+      and not exists (select 1 from natures_immobilisation where id = na::uuid or dossier_id = da::uuid)
       and not exists (select 1 from exercices_valides where dossier_id = da::uuid)
       and not exists (select 1 from dossier_assignations where dossier_id = da::uuid),
     'observe', 'relu');
