@@ -4333,6 +4333,22 @@ describe('EcrituresTab — le tiers d’une pièce « autre » d’un dossier de
     expect(faux.tablesDemandees.filter((t) => IMPORTS.includes(t)).sort()).toEqual(IMPORTS)
   })
 
+  // Les deux commits du 24/12/2026 réunis (relecture adverse) : la relecture juge les pièces lues, l'insertion écrit les pièces
+  // préparées. Ce sont les mêmes pièces — la règle ne change que le tiers, que la sélection ne lit pas — : une pièce préparée
+  // qu'un autre onglet a écrite depuis la lecture ne s'écrit pas une seconde fois, le drapeau levé comme baissé.
+  it('levé : une pièce « autre » qu’un autre onglet a écrite depuis la lecture ne s’écrit pas une seconde fois', async () => {
+    drapeauTiers.leve = true
+    poser({ pieces: [autre()], lignes_bancaires: [paiement()] })
+    monterEnSante()
+    const bouton = await screen.findByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
+    await waitFor(() => expect(bouton.hasAttribute('disabled')).toBe(false))
+    faux.parTable.ecritures_brouillon = [...(faux.parTable.ecritures_brouillon ?? []),
+      ecriture({ id: 'autre-onglet', libelle: 'Pièce du 10/03/2025' })]
+    await act(async () => { bouton.click() })
+    expect(faux.insertions).toHaveLength(0)
+    expect(await screen.findByText(/1 pièce que la génération allait écrire a reçu son écriture depuis la lecture de cet écran/)).toBeTruthy()
+  })
+
   it('levé : tant que les imports ne sont pas comptés, « Générer » attend et le dit ; rien ne s’écrit', async () => {
     drapeauTiers.leve = true
     let relacher = () => {}
