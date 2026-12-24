@@ -62072,3 +62072,11 @@ modèle exact des bordereaux (BOR6T-Q2) : un clic du cabinet, la lecture des bor
 praticien : Cotisations lit chaque avis avant le stockage (`lireAvantLeStockage`) et en tire l'échéancier ; qu'un avis de l'Urssaf ou d'une caisse porte le NIR n'est pas vérifié (la CARPIMKO
 écrit son numéro d'affilié à sept chiffres en tête de ses courriers) ; une attestation d'IJ ou un bulletin, probable, non vérifié. PATIENT-DOC-Q2 au cabinet : (d) recommandée jusqu'à un avis
 réel lu ; (b) écartée (un NIR haché se retrouve en quelques heures, et le garder reste un traitement du NIR, décret n° 2019-341) ; (a) et (c) demandent extract-piece, rien préparé.
+
+### 24/12/2026 — L'HORLOGE DE LA MACHINE DANS LES TESTS, GARDÉE PAR UN SCANNER
+
+`horlogeDeLaMachineDansLesTests.test.ts` lit tous les tests de `src/` et les fabriques de `src/test/` (un lexeur retire commentaires et texte des
+chaînes, garde le code des `${…}`, chaque fin de ligne vérifiée) : `new Date()` ou `new Date(Date.now() …)` lu par un accesseur local, une troncature
+de `toISOString`, ou `toLocale…String` sans `timeZone`, directement ou par un nom. Deux fautes corrigées par `anneeEtMoisEcoules()` (ChecklistTab, la
+tuile « Relevés » ; DossiersList.ribsAConfirmer), vertes sous `faketime` au 01/01/2027 0 h 30 à Paris, au 31/12/2026 23 h 30 en UTC et au jour réel ;
+six lectures innocentes comptées dans trois fichiers (format, tauxChange sous `vi.setSystemTime`, extractPieceDate en UTC de bout en bout).

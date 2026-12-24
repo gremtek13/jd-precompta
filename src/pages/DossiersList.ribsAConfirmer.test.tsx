@@ -5,6 +5,7 @@ import DossiersList from './DossiersList'
 import { LIBELLE_ALLER_AUX_FACTURES, avisDuChangement } from '../lib/changementDeRib'
 import { AUCUN_RIB_A_CONFIRMER, LECTURE_MANQUEE_DE_LA_LISTE, MENTION_DOSSIER_ARCHIVE, phraseDuCompte, lireLesDossiersAuRibAConfirmer } from '../lib/dossiersAuRibAConfirmer'
 import { CONSEIL_VERIFICATION_RIB } from '../lib/parametresFacturationVue'
+import { anneeEtMoisEcoules } from '../lib/format'
 import { elementRendu, idDuDossierFictif, listeRendue } from '../test/dossiersAuRibAConfirmer'
 
 // LE TABLEAU DE BORD DU CABINET ET LES RIB PROPOSÉS QUI ATTENDENT SA CONFIRMATION (espace client, étape A5b3d) : ce que la page fait de la
@@ -67,7 +68,8 @@ vi.mock('../lib/supabase', () => ({
   },
 }))
 
-const ANNEE = new Date().getFullYear()
+// L'année du jour de Paris, celle que l'écran compte, jamais celle de l'horloge de la machine dans son fuseau.
+const { annee: ANNEE } = anneeEtMoisEcoules()
 function dossier(id: string, nom: string) {
   return {
     id, nom, cabinet_id: 'cabinet-de-test', siret: null, contact_nom: null, contact_email: null,
