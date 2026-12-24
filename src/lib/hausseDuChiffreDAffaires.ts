@@ -11,6 +11,7 @@ import { paiementsDesPieces, type PartEncaissee } from './rattachement'
 import { variationEnDixiemes } from './revueAnalytique'
 import { parQui } from './revueAnalytiqueEcran'
 import type { CompteDuReleve, LectureDesComptes } from './importParCompte'
+import type { ComptesDuClient } from './banqueClientParCompte'
 import { compteAttenduLeMois } from './releveParCompte'
 import type { Categorie, LigneBancaire, ModeComptable, Piece, ReglementGroupe, StatutLigneBancaire, VentilationBancaire } from './types'
 import type { VentesFacturees } from './ventesFacturees'
@@ -137,7 +138,9 @@ export interface CompteCouvert {
  *  comptes illisibles, une ligne d'un compte que la lecture n'a pas rendu ; le drapeau `COUVERTURE_RELUE_PREVUE` levé, une
  *  somme, un solde ou un montant non lu) — elle se tait alors, comme sur une lecture partielle. */
 export function comptesCouverts(
-  comptes: LectureDesComptes,
+  // Les comptes du cabinet (`lireLesComptesDuDossier`), ou ceux que le client « Banque » lit (`lireLesComptesDuClient`, sans leur
+  // compte du plan) : la règle n'en lit que l'identifiant, le principal, l'ouverture et la clôture.
+  comptes: LectureDesComptes | ComptesDuClient,
   lignes: readonly (MouvementCouvert & { compte_bancaire_id?: string | null })[],
   controles: readonly (ControleAnalyse & { compte_bancaire_id?: string | null })[],
 ): { ok: true; comptes: CompteCouvert[] } | { ok: false; motif: string } {

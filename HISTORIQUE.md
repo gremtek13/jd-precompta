@@ -62173,3 +62173,13 @@ la 69 met en faute le 142 de `reglerLePlanDuDossier` et le 151 d'`ecrituresVente
 ### 24/12/2026 — LA 69 ATTENDUE PAR LES CONTRÔLES 142 ET 151
 
 (Agent architecte ; copie de réplique à 334 seule.) La 69 mettait en faute le 142 de `reglerLePlanDuDossier` et le 151 d'`ecrituresVentesFacturees`, listes fermées des déclencheurs du brouillon : ses trois gardes `ecritures_brouillon_solde_d_ouverture*` y entrent sous condition de `garder_ecriture_solde_d_ouverture()`, comme celles des sorties (312) ; justes sans et avec elle (106/106, 209/209). Les deux essais manquaient à sa ligne du tableau, qui ne citait que ses essais propres : ils y sont. Les 68 essais qui lisent `ecritures_brouillon`, rejoués sans la 69, avec elle, puis après la chaîne : aucun autre écart (onze ne se jouent pas sur la réplique, faute du jeu de la production, de même sans elle). Banc : seule 69 juste ; chaîne de 19 juste, `rls.sql` 0 en faute (252 mutations sur 252), retours rendant la signature.
+
+### 24/12/2026 — SIM-COUV-Q1 ET OFXJOUR-Q1 RELUES EN ADVERSAIRE ET REGARDÉES AU BANC, DRAPEAUX BAISSÉS
+
+SIM-COUV-Q1 (A) lue seule faisait taire TOUTE L'ANNÉE la projection d'un dossier en trésorerie sans relevé contrôlé (tenu par ses pièces, ou des CSV sans solde : le
+principal attend chaque mois) et, l'année d'un début d'activité, dès février (janvier attendu, jamais couvert). Précision écrite derrière le même drapeau : la projection n'attend
+qu'à partir du premier relevé contrôlé cohérent du dossier (`premierJourControle`, son mois s'il commence le 1er, sinon le suivant), et sans aucun, elle se calcule comme hier
+sous une phrase qui le dit (`sans_releve`) ; le faux zéro reste fermé dès qu'un relevé est contrôlé. Côté client, les comptes se lisent par les colonnes de « Ma banque »
+(`lireLesMoisRecusDuReleve(…, 'client')`), plus `compte` ni `compte_propre_depuis`. Reste, dans la règle partagée `moisRecusDuReleve` (alerte du chiffre d'affaires, export
+par période, et « Mon année » de même) : le mois d'une ouverture ou d'une clôture saisie en cours de mois n'est jamais reçu. OFXJOUR-Q1 (B) : bords sains (DTSERVER, chevauchement,
+deux comptes, passage d'année ; un week-end non couvert est un vrai trou pour la règle). Banc à 1 440 et 390 px, les deux drapeaux levés par `BANC_DRAPEAUX`.

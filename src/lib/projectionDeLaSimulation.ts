@@ -35,3 +35,7 @@ export function phraseDeLAttenteAuClient(attente: Extract<AttenteDuReleve, { eta
   return `Ta simulation attend le relevé ${duMois(attente.mois, false)} : tant que ce mois n’est pas couvert par un relevé contrôlé, `
     + `tes recettes à ce jour seraient comptées trop bas, et ta projection avec elles. ${phraseDuDernierCouvert(attente.dernierCouvert)}`
 }
+
+/** SIM-COUV-Q1 (A), la précision du 24/12/2026 : le dossier n'a aucun relevé contrôlé — la projection se calcule, et le dit. */
+export const SIMULATION_SANS_RELEVE_CONTROLE = 'Ton dossier n’a encore aucun relevé contrôlé : ta simulation compte ce qui est '
+  + 'saisi, sans attendre le relevé, et compterait trop bas les recettes d’un relevé pas encore importé.'

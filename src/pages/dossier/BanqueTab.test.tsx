@@ -9013,8 +9013,8 @@ describe('OFXJOUR-Q1 (B) — le jour qu’un OFX laisse ouvert, dit avant le cli
     await act(async () => { fireEvent.change(champ, { target: { files: [new File([contenu], 'releve-novembre.ofx')] } }) })
     return screen.findByRole('button', { name: /Importer 2 lignes/ }) as Promise<HTMLButtonElement>
   }
-  const JOUR_OUVERT = 'Contrôlé jusqu’au 29/11/2026, le 30/11/2026 reste ouvert : le prochain fichier de ce compte doit commencer ce '
-    + 'jour-là. S’il commence plus tard, le 30/11/2026 ne sera couvert par aucun relevé, et novembre 2026 ne comptera jamais comme couvert.'
+  const JOUR_OUVERT = 'Le prochain fichier de ce compte doit commencer le 30/11/2026 : s’il commence plus tard, ce jour ne sera couvert '
+    + 'par aucun relevé, et novembre 2026 ne comptera jamais comme couvert.'
 
   it('baissé : ni l’une ni l’autre attention, l’aperçu d’hier', async () => {
     reinitialiser()

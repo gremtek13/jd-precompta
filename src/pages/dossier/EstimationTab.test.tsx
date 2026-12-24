@@ -7,6 +7,7 @@ import type {
 } from '../../lib/types'
 import type { Predicat } from '../../test/filtresPostgrest'
 import { anneeEtMoisEcoules } from '../../lib/format'
+import { PROJECTION_SANS_RELEVE_CONTROLE } from '../../lib/projectionAttendLeReleve'
 // L'année des essais se lit au jour de Paris, comme l'écran (`anneeEtMoisEcoules`), jamais par `getFullYear` : l'horloge de la
 // machine disait encore 2026 sous TZ=UTC le 31/12/2026 à 23 h 30, quand l'écran compte déjà 2027 (rejoué sous faketime le 24/12/2026).
 
@@ -111,14 +112,16 @@ const faux = vi.hoisted(() => ({
 // relevé (la règle de « Mon année », gardée par ses propres tests), doublée : ce qu'elle rend, et ses appels.
 const couverture = vi.hoisted(() => ({
   leve: false,
-  rendu: { ok: true, recu: (_mois: string) => true } as { ok: true; recu: (mois: string) => boolean } | { ok: false; motif: string },
+  rendu: { ok: true, recu: (_mois: string) => true, premierJourControle: '2024-01-01' } as
+    { ok: true; recu: (mois: string) => boolean; premierJourControle: string | null } | { ok: false; motif: string },
+  lecteur: null as string | null,
   appels: 0,
 }))
 vi.mock('../../lib/projectionAttendLeReleveDrapeau', () => ({ get PROJECTION_ATTEND_LE_RELEVE_PREVUE() { return couverture.leve } }))
 vi.mock('../../lib/exportParPeriodeLecture', () => ({
-  lireLesMoisRecusDuReleve: () => { couverture.appels += 1; return Promise.resolve(couverture.rendu) },
+  lireLesMoisRecusDuReleve: (_dossier: string, lecteur: string) => { couverture.appels += 1; couverture.lecteur = lecteur; return Promise.resolve(couverture.rendu) },
 }))
-afterEach(() => { couverture.leve = false; couverture.rendu = { ok: true, recu: () => true }; couverture.appels = 0 })
+afterEach(() => { couverture.leve = false; couverture.rendu = { ok: true, recu: () => true, premierJourControle: '2024-01-01' }; couverture.appels = 0; couverture.lecteur = null })
 
 vi.mock('../../lib/extraction', () => ({
   extractPiece: async () => {
@@ -1299,10 +1302,11 @@ describe('EstimationTab — la projection attend le relevé (SIM-COUV-Q1 (A))', 
   afterEach(() => { vi.useRealTimers() })
   const PHRASE = 'La projection attend le relevé de janvier 2027 : tant que ce mois n’est pas couvert par un relevé contrôlé, sur '
     + 'chaque compte bancaire qui l’attend, les recettes à ce jour seraient comptées trop bas, et la projection avec elles. '
-    + 'Dernier mois couvert : décembre 2026. Importez le relevé de ce mois dans l’onglet Banque.'
+    + 'Dernier mois couvert : décembre 2026. Importez le relevé de ce mois dans l’onglet Banque ; s’il y est déjà, la carte '
+      + '« Un relevé ne tient plus depuis son import » dit pourquoi il ne compte pas.'
 
   it('baissé : le zéro d’hier, et rien n’est demandé', async () => {
-    couverture.rendu = { ok: true, recu: (m) => m <= '2026-12' }
+    couverture.rendu = { ok: true, recu: (m) => m <= '2026-12', premierJourControle: '2024-01-01' }
     await rendre()
     expect(valeur('CA encaissé à date')).toBe('0,00 €')
     expect(screen.queryByTestId('projection-attend-le-releve')).toBeNull()
@@ -1311,7 +1315,7 @@ describe('EstimationTab — la projection attend le relevé (SIM-COUV-Q1 (A))', 
 
   it('levé : janvier non couvert, les quatre chiffres se taisent, le mois attendu et le dernier couvert se disent', async () => {
     couverture.leve = true
-    couverture.rendu = { ok: true, recu: (m) => m <= '2026-12' }
+    couverture.rendu = { ok: true, recu: (m) => m <= '2026-12', premierJourControle: '2024-01-01' }
     await rendre()
     await waitFor(() => expect(screen.getByTestId('projection-attend-le-releve').textContent).toBe(PHRASE))
     screen.getByRole('heading', { name: 'Projection 2027' })
@@ -1319,13 +1323,23 @@ describe('EstimationTab — la projection attend le relevé (SIM-COUV-Q1 (A))', 
       expect(screen.queryByText(libelle), libelle).toBeNull()
     }
     expect(couverture.appels).toBe(1)
+    expect(couverture.lecteur).toBe('cabinet')
   })
 
   it('levé : janvier couvert, la projection parle comme hier', async () => {
     couverture.leve = true
-    couverture.rendu = { ok: true, recu: (m) => m <= '2027-01' }
+    couverture.rendu = { ok: true, recu: (m) => m <= '2027-01', premierJourControle: '2024-01-01' }
     await rendre()
     expect(await screen.findByText('CA encaissé à date')).toBeTruthy()
+    expect(screen.queryByTestId('projection-attend-le-releve')).toBeNull()
+  })
+
+  it('levé : aucun relevé contrôlé au dossier, la projection se calcule comme hier et le dit', async () => {
+    couverture.leve = true
+    couverture.rendu = { ok: true, recu: () => false, premierJourControle: null }
+    await rendre()
+    expect(await screen.findByText('CA encaissé à date')).toBeTruthy()
+    expect(screen.getByTestId('projection-sans-releve-controle').textContent).toBe(PROJECTION_SANS_RELEVE_CONTROLE)
     expect(screen.queryByTestId('projection-attend-le-releve')).toBeNull()
   })
 
