@@ -322,7 +322,7 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
     // Une lecture, pas une écriture : deux choix rapprochés liraient deux fois, sans rien écrire — aucun verrou.
     if (choix.sorte === 'exercice' || couverture !== null) return
     setCouverture({ etat: 'en_cours' })
-    void lireLesMoisRecusDuReleve(dossierId).then(setCouverture)
+    void lireLesMoisRecusDuReleve(dossierId, 'cabinet').then(setCouverture)
   }
 
   const lus = lecture !== null && lecture.etat === 'lus' ? lecture : null
@@ -1362,7 +1362,7 @@ function ExportVersDelimite({ dossierId, nomDuFec, instantane, fec, pieces, choi
     // Une lecture, pas une écriture : deux choix rapprochés liraient deux fois, sans rien écrire — aucun verrou.
     if (choix.sorte === 'exercice' || couverture !== null) return
     setCouverture({ etat: 'en_cours' })
-    void lireLesMoisRecusDuReleve(dossierId).then(setCouverture)
+    void lireLesMoisRecusDuReleve(dossierId, 'cabinet').then(setCouverture)
   }
 
   async function cocherLesJustificatifs(coche: boolean) {

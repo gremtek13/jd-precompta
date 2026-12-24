@@ -97,9 +97,23 @@ const MOIS = ['2026-01', '2026-02', '2026-03']
 
 describe('les mois reçus de l’export par période (lib/exportParPeriodeLecture.ts)', () => {
   const recus = async () => {
-    const r = await lireLesMoisRecusDuReleve(D)
+    const r = await lireLesMoisRecusDuReleve(D, 'cabinet')
     return r.ok ? MOIS.map(r.recu) : r.motif
   }
+
+  it('au client « Banque » (« Ma simulation ») : les comptes par les colonnes que « Ma banque » montre, jamais leur compte du plan', async () => {
+    const r = await lireLesMoisRecusDuReleve(D, 'client')
+    expect(r.ok ? MOIS.map(r.recu) : r.motif).toEqual([true, true, true])
+    expect([...faux.demandes].sort()).toEqual(['comptes_bancaires : id, libelle, principal, fin_d_identifiant, ouvert_le, clos_le', HIER.controles, HIER.lignes])
+  })
+
+  it('le premier jour qu’un relevé contrôlé cohérent couvre, tous comptes ; nul sans aucun (SIM-COUV-Q1, la précision du 24/12/2026)', async () => {
+    const r = await lireLesMoisRecusDuReleve(D, 'cabinet')
+    expect(r.ok ? r.premierJourControle : r.motif).toBe([...CONTROLES].map((c) => c.periode_debut).sort()[0])
+    faux.tables.controles_releves_bancaires = nues(CONTROLES.map((c) => ({ ...c, coherent: false })))
+    const sans = await lireLesMoisRecusDuReleve(D, 'cabinet')
+    expect(sans.ok ? sans.premierJourControle : sans.motif).toBeNull()
+  })
 
   it('baissé : les colonnes d’hier, à l’octet ; un mouvement retiré après le contrôle laisse son mois reçu, comme hier', async () => {
     faux.tables.lignes_bancaires = nues(SANS_L3)

@@ -30,9 +30,8 @@ describe('le jour laissé ouvert, au premier fichier', () => {
     expect(ouverture).toMatchObject({ etat: 'par_l_enchainement', jourNonClos: '2027-01-31' })
     const controle = controleDeLOfx(ouverture, JANVIER, null)?.controle ?? null
     expect(controle?.coherent).toBe(true)
-    expect(phraseDuJourLaisseOuvert(ouverture, controle)).toBe('Contrôlé jusqu’au 30/01/2027, le 31/01/2027 reste ouvert : le prochain '
-      + 'fichier de ce compte doit commencer ce jour-là. S’il commence plus tard, le 31/01/2027 ne sera couvert par aucun relevé, et '
-      + 'janvier 2027 ne comptera jamais comme couvert.')
+    expect(phraseDuJourLaisseOuvert(ouverture, controle)).toBe('Le prochain fichier de ce compte doit commencer le 31/01/2027 : s’il '
+      + 'commence plus tard, ce jour ne sera couvert par aucun relevé, et janvier 2027 ne comptera jamais comme couvert.')
   })
 
   it('rien ne se dit quand la banque a répondu après le solde (le jour est clos), ni sans contrôle, ni sur un relevé qui ne boucle pas', () => {
@@ -50,7 +49,7 @@ describe('le jour laissé ouvert, au premier fichier', () => {
     const ouverture = ouvertureDeLOfx(JANVIER, [], 'janvier.ofx')
     expect(ouverture.etat).toBe('a_demander')
     const controle = controleDeLOfx(ouverture, JANVIER, { choix: 'saisi', texte: '1 000' })?.controle ?? null
-    expect(phraseDuJourLaisseOuvert(ouverture, controle)).toMatch(/^Contrôlé jusqu’au 30\/01\/2027, le 31\/01\/2027 reste ouvert/)
+    expect(phraseDuJourLaisseOuvert(ouverture, controle)).toMatch(/^Le prochain fichier de ce compte doit commencer le 31\/01\/2027 :/)
   })
 })
 

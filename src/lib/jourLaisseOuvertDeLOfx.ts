@@ -26,9 +26,10 @@ export function phraseDuJourLaisseOuvert(ouverture: OuvertureDeLOfx | null, cont
   if (ouverture === null || ouverture.etat === 'sans_objet' || ouverture.jourNonClos === null) return null
   if (controle === null || !controle.coherent) return null
   const jour = ouverture.jourNonClos
-  return `Contrôlé jusqu’au ${formatDate(controle.dateFinale)}, le ${formatDate(jour)} reste ouvert : le prochain fichier de ce `
-    + 'compte doit commencer ce jour-là. S’il commence plus tard, le '
-    + `${formatDate(jour)} ne sera couvert par aucun relevé, et ${libelleDuMois(jour.slice(0, 7))} ne comptera jamais comme couvert.`
+  // L'aperçu vient de dire pourquoi le contrôle s'arrête à la veille (`phraseDuJourNonClos`) : l'attention ne le redit pas, elle dit
+  // ce que le prochain fichier doit faire, et ce qu'il en coûte sinon (relecture au banc du 24/12/2026, à 390 px).
+  return `Le prochain fichier de ce compte doit commencer le ${formatDate(jour)} : s’il commence plus tard, ce jour ne sera couvert `
+    + `par aucun relevé, et ${libelleDuMois(jour.slice(0, 7))} ne comptera jamais comme couvert.`
 }
 
 /** Les jours, du premier au dernier, qu'aucun relevé contrôlé du compte ne couvre avant le fichier ; nul s'il n'y en a pas. */
