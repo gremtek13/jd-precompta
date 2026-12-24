@@ -116,11 +116,11 @@ import {
   composerLaContrePassation, contrePassationPourLaBase, refusDeLaContrePassation, saisieProposeeDeLaContrePassation,
 } from '../../src/lib/contrePassationDesEcrituresLibres'
 import { CHAMPS_BNC_NON_EXPORTES, formaterFec, numeroterFec, numerotationValidee, type ChampsBncDuFec } from '../../src/lib/fec'
-import { demandeDeValidation, instantane2035, lireInstantane2035 } from '../../src/lib/validationExercice'
+import { demandeDeValidation, frontiereDeValidation, instantane2035, lireInstantane2035 } from '../../src/lib/validationExercice'
 import { ouvertureDeLExercice } from '../../src/lib/reportDesSoldes'
 import { periodesCouvertes, relireLesControles } from '../../src/lib/couvertureRelue'
 import { moisRecusDuReleve } from '../../src/lib/hausseDuChiffreDAffaires'
-import { relevesQuiNeTiennentPlus } from '../../src/lib/relevesQuiNeTiennentPlus'
+import { RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU, relevesQuiNeTiennentPlus } from '../../src/lib/relevesQuiNeTiennentPlus'
 import { enregistrerControleReleve } from '../../src/lib/controlesReleves'
 import { confronterA2035, controlerLeFec } from '../fec/controleur.mjs'
 import { aujourdHuiAParis } from '../../src/lib/format'
@@ -159,7 +159,8 @@ import type { PaiementEnBase } from '../../src/lib/paiementsAssuranceMaladie'
 import { rapprocherLesPaiements, type AssociationDuRapprochement, type PaiementDuRapprochement } from '../../src/lib/rapprochementAssuranceMaladie'
 import { controlesDeLAssuranceMaladie, nombresDesControles, type MouvementControle } from '../../src/lib/controlesAssuranceMaladie'
 import { identifiantsACiter, mouvementsEnTrop, refusDesCitations } from '../../src/lib/remedeDuReleve'
-import { lireLesCitations, retirerLeMouvement } from '../../src/lib/remedeDuReleveLecture'
+import { lireLesCitations, lireLesCitationsDeLaValidation, retirerLeMouvement } from '../../src/lib/remedeDuReleveLecture'
+import type { CitationsDesMouvements } from '../../src/lib/remedeDuReleve'
 
 // ── Les arguments ────────────────────────────────────────────────────────────────────────────────────────────────────
 const args = process.argv.slice(2)
@@ -803,8 +804,15 @@ function champsDuFec(lu: Lu, m: ReturnType<typeof moteurs>): ChampsBncDuFec {
   const c = champsDeLaValidation(lu)
   return c.etat === 'non_exportes' ? CHAMPS_BNC_NON_EXPORTES : { etat: 'exportes', entrees: { ...c.entrees, paiements: m.paiements } }
 }
+/** Ce qui cite les mouvements en trop, comme le crochet de Clôture le lit (VALID-RELEVE-Q2 (A), useClotureDuDossier.ts) : sous
+ *  `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU` seul, par la même fonction, sur le dossier lu ; baissé, nul (pas lu), sans requête. */
+async function citationsDe(lu: Lu, anneesValidees: number[]): Promise<CitationsDesMouvements | null> {
+  return !RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU ? null
+    : lireLesCitationsDeLaValidation(DOSSIER, { etat: 'lus', comptes: lu.comptes }, lu.lignes, lu.controles, frontiereDeValidation(anneesValidees))
+}
+
 /** Ce que la carte de validation de Clôture calcule pour un exercice, sur le dossier lu en entier (useClotureDuDossier.ts). */
-function ecranDeValidation(an: number, anneesValidees: number[], lu: Lu) {
+function ecranDeValidation(an: number, anneesValidees: number[], lu: Lu, citationsDuRemede: CitationsDesMouvements | null) {
   const m = moteurs(lu)
   // La forme de l'application (dix-huit arguments) : les parts personnelles lues et les sorties relues de la base, comme la Clôture
   // les passe (useClotureDuDossier.ts). La répétition appelait la forme d'hier (les parts absentes) et des sorties tenues à la main
@@ -828,11 +836,12 @@ function ecranDeValidation(an: number, anneesValidees: number[], lu: Lu) {
     etatsDesVentes: etatsDesVentesFacturees({ sources: m.sourcesEcritures, brouillon: lu.brouillon, mode: MODELE.mode, plan: PLAN, banques: m.banques, anneesValidees, ventesParLesFactures: true }),
     ventesDeLaChecklist: ventesDeLaChecklist(lectureDesSources, null), operationsDeCaisse: m.operationsDeCaisse, champsBnc: champsDeLaValidation(lu),
     declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, sorties: sortiesDeLaValidation(sortiesLues, ECRITURES_DES_SORTIES_PREVUES), conditionsDesSorties: CONDITIONS_DES_SORTIES, concordance,
+    citationsDuRemede,
   })
   return { m, declaration, valeurs, etat, concordance }
 }
 const avant = lire()
-const ecranSansLibres = ecranDeValidation(ANNEE, [], avant)
+const ecranSansLibres = ecranDeValidation(ANNEE, [], avant, await citationsDe(avant, []))
 {
   const ma = ecranSansLibres.m
   const numerotationAvant = numeroterFec(avant.brouillon, ma.validees, avant.categories, avant.aNouveaux, MODELE, avant.lignes, ma.composition.ecritures, ma.operationsDeCaisse, CHAMPS_BNC_NON_EXPORTES, ECRITURES_LIBRES_ABSENTES)
@@ -896,7 +905,7 @@ if (AVEC_LIBRES) {
 }
 
 const lu10 = lire()
-const { m: ma, declaration, valeurs, etat } = ecranDeValidation(ANNEE, [], lu10)
+const { m: ma, declaration, valeurs, etat } = ecranDeValidation(ANNEE, [], lu10, await citationsDe(lu10, []))
 console.log(`10. les préalables de l'écran : ${etat.validable ? 'validable' : 'NON validable'} ; ${etat.prealables.length} préalable(s)`
   + `${etat.prealables.length ? ` — ${etat.prealables.map((p) => `${p.bloquant ? "[bloquant] " : ""}${p.id} : ${p.message}`).join(' | ')}` : ''}`)
 // Les écritures DE L'EXERCICE, comme les préalables et l'onglet Écritures les numérotent : l'extourne d'une écriture libre du
@@ -1131,10 +1140,10 @@ if (valide.ok) {
 // ── 12c. Ce que l'écran dit de 2026 ouvert par les soldes reportés (au 20 janvier 2027, l'exercice clos) ────────────────
 if (valide.ok) {
   const lu = lire()
-  const { etat: e, valeurs: v } = ecranDeValidation(ANNEE + 1, [ANNEE], lu)
+  const { etat: e, valeurs: v } = ecranDeValidation(ANNEE + 1, [ANNEE], lu, await citationsDe(lu, [ANNEE]))
   console.log(`12c. l'écran de ${ANNEE + 1} : ${e.validable ? 'validable' : 'NON validable'} ; ${e.prealables.map((p) => `${p.bloquant ? '[bloquant] ' : ''}${p.id} : ${p.message}`).join(' | ') || 'aucun préalable'}`)
   if (AVEC_LIBRES) {
-    const sans = ecranDeValidation(ANNEE + 1, [ANNEE], { ...lu, ecrituresLibres: ECRITURES_LIBRES_ABSENTES }).valeurs
+    const sans = ecranDeValidation(ANNEE + 1, [ANNEE], { ...lu, ecrituresLibres: ECRITURES_LIBRES_ABSENTES }, await citationsDe(lu, [ANNEE])).valeurs
     const diff = [...new Set([...v.keys(), ...sans.keys()])].filter((k) => (v.get(k) ?? 0) !== (sans.get(k) ?? 0))
     console.log(`  la 2035 de ${ANNEE + 1} et la contre-passation : ${diff.map((k) => `${k} ${sans.get(k) ?? 0} → ${v.get(k) ?? 0}`).join(', ') || 'aucune case ne change'}`)
   }
@@ -1279,7 +1288,7 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
   }
 
   const lu0 = lire()
-  const e26Avant = ecranDeValidation(an, [ANNEE], lu0)
+  const e26Avant = ecranDeValidation(an, [ANNEE], lu0, await citationsDe(lu0, [ANNEE]))
   const relusDe2025 = relireLesControles(duCompte(lu0.controles).map(numeriques), montants(duCompte(lu0.lignes)))
   console.log(`12r. avant les relevés de ${an} : ${relusDe2025.filter((r) => r.tient).length}/${relusDe2025.length} relevé(s) tiennent${relusDe2025.some((r) => !r.tient) ? ` (${relusDe2025.filter((r) => !r.tient).map((r) => `${r.controle.source_fichier} : ${r.raison}`).join(', ')})` : ''}`)
   const dernier = duCompte(lu0.controles).map(numeriques).sort((a, b) => (a.periode_fin ?? '').localeCompare(b.periode_fin ?? '')).at(-1)!
@@ -1826,7 +1835,8 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
     const juinIncomplet = juin.filter((o) => o.libelle !== 'CB FOURNITURES BUREAU')
     await importerOfx(nomDe(`${an}-06`), ofxSgml({ du: `${an}-06-01`, au: `${an}-06-30`, serveur: `${an}-07-01`, acctid: ACCT, soldeFin: fJuin.fin / 100, operations: fJuin.operations.filter((o) => o.libelle !== 'CB FOURNITURES BUREAU') }),
       { entrent: juinIncomplet, controle: { du: `${an}-06-01`, au: `${an}-06-30`, coherent: false, convention: 'matin' } })
-    const ecranJuin = ecranDeValidation(an, [ANNEE], lire())
+    const luJuin = lire()
+    const ecranJuin = ecranDeValidation(an, [ANNEE], luJuin, await citationsDe(luJuin, [ANNEE]))
     const incoherent = ecranJuin.etat.prealables.find((p) => p.id === 'releve-incoherent')
     console.log(`  12o. la Clôture de ${an} sous juin incomplet : ${incoherent ? `« ${incoherent.message} » (${incoherent.bloquant ? 'bloquant' : 'non bloquant'})` : 'aucun relevé incohérent dit'}`)
     if (!incoherent?.bloquant) constat('12o. juin incomplet : la Clôture ne retient pas la validation')
@@ -1895,7 +1905,7 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
 
   // La Clôture de 2026 : la 2035 compte la part professionnelle seule et la CFP en BS, la concordance avec les écritures tient.
   const lu8 = lire()
-  const e26 = ecranDeValidation(an, [ANNEE], lu8)
+  const e26 = ecranDeValidation(an, [ANNEE], lu8, await citationsDe(lu8, [ANNEE]))
   const ecartsDe = (c: typeof e26.concordance) => c.ecarts.map((e) => `${e.libelle} ${e.date ?? ''} (${e.motif} : 2035 ${e.declaration}, écritures ${e.ecritures})`)
   const cases = (ks: string[]) => ks.map((k) => `${k} ${e26.valeurs.get(k) ?? 0}`).join(', ')
   console.log(`12r. la Clôture de ${an} : ${cases(['BJ', 'BK', 'BS', 'BT', 'BM', 'BR', 'CP', 'CR'])} ; ${e26.etat.validable ? 'validable' : 'NON validable'} ; `
@@ -1912,7 +1922,7 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
   else {
     const fin26 = `${an}-12-31`
     const l9 = lire()
-    const e9 = ecranDeValidation(an, [ANNEE], l9)
+    const e9 = ecranDeValidation(an, [ANNEE], l9, await citationsDe(l9, [ANNEE]))
     const ouverture26 = ouvertureDeLExercice(l9.aNouveaux, l9.soldesReportes as unknown as SoldeReporte[], an)
     const numerotation26 = e9.etat.numerotation
       ?? numeroterFec(l9.brouillon.filter((e) => e.date >= `${an}-01-01` && e.date <= fin26), e9.m.validees, l9.categories, ouverture26, MODELE, l9.lignes, e9.m.composition.ecritures, e9.m.operationsDeCaisse, champsDuFec(l9, e9.m), l9.ecrituresLibres)
@@ -1956,7 +1966,8 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
       console.log(`12v. l’ouverture de ${an + 1} : ${ouverture27.size} compte(s) reporté(s) ; 512 clôture ${(cloture.get(PLAN.banque) ?? 0) / 100} / ouverture ${(ouverture27.get(PLAN.banque) ?? 0) / 100} ; `
         + `écarts : ${ecarts.length ? ecarts.map((c) => `${c} ${(gc.get(c) ?? 0) / 100} → ${(go.get(c) ?? 0) / 100}`).join(', ') : 'aucun'}`)
       if (ecarts.length > 0) constat(`12v. l’ouverture de ${an + 1} n’est pas la clôture de ${an} : ${ecarts.join(', ')}`)
-      const e27 = ecranDeValidation(an + 1, [ANNEE, an], lire())
+      const lu27 = lire()
+      const e27 = ecranDeValidation(an + 1, [ANNEE, an], lu27, await citationsDe(lu27, [ANNEE, an]))
       console.log(`  l’écran de ${an + 1} (rien n’y est encore écrit) : ${e27.etat.prealables.filter((p) => p.bloquant).map((p) => `${p.id} (${p.message.slice(0, 160)})`).join(' | ') || 'aucun bloquant'} ; écarts de la concordance : ${ecartsDe(e27.concordance).join(' | ') || 'aucun'}`)
     }
   }

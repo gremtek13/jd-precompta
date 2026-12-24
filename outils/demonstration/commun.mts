@@ -32,6 +32,7 @@ import { CHAMPS_BNC_NON_EXPORTES, type ChampsBncDuFec } from '../../src/lib/fec'
 import { CHAMPS_BNC_EXPORTES } from '../../src/lib/champsBncExportes'
 import type { ChampsBncDeLaValidation } from '../../src/lib/prealablesValidation'
 import { frontiereDeValidation, lireInstantane2035 } from '../../src/lib/validationExercice'
+import { citationsSansLecture } from '../../src/lib/relevesRetenusParLeRemede'
 import type { SortiesDuRegistre } from '../../src/lib/sortieDImmobilisation'
 import { sortieDeLaLigne, type SortieEnBase } from '../../src/lib/sortieDImmobilisationEnBase'
 import { ECRITURES_DES_SORTIES_PREVUES, ROLES_DE_LA_SORTIE } from '../../src/lib/rolesDeLaSortie'
@@ -188,6 +189,8 @@ export function ecranDeValidation(an: number, anneesValidees: number[], lu: Lu, 
     ventesDeLaChecklist: ventesDeLaChecklist({ dossierId: DOSSIER, etat: 'lue' as const, sources: m.sourcesEcritures }, null), operationsDeCaisse: m.operationsDeCaisse, champsBnc: champsDeLaValidation(lu),
     declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, sorties: sortiesDeLaValidation(sortiesDuDossier(lu), ECRITURES_DES_SORTIES_PREVUES),
     conditionsDesSorties: { etat: 'lues', conditions: conditionsDuDossier(lu) } satisfies ConditionsDesSorties, concordance,
+    // Ce qui cite les mouvements en trop (VALID-RELEVE-Q2 (A)) : l'outil ne lit pas la base ; aucune quand rien n'est à citer, sinon nul (pas lu).
+    citationsDuRemede: citationsSansLecture({ etat: 'lus', comptes: lu.comptes }, lu.lignes, lu.controles, frontiereDeValidation(anneesValidees)),
   })
   return { m, declaration, valeurs, etat, concordance }
 }

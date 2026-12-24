@@ -301,11 +301,11 @@ export interface DonneesDeValidation {
   conditionsDesSorties: ConditionsDesSorties | null
   // CE QUI CITE LES MOUVEMENTS EN TROP D'UN RELEVÉ QUI NE TIENT PLUS (VALID-RELEVE-Q2 (A), préparée le 24/12/2026 ;
   // lib/relevesRetenusParLeRemede.ts) : la lecture de la carte de Banque (`lireLesCitations`, sur `identifiantsACiterPourLaValidation`),
-  // pour juger par son calcul si elle offre un retrait. Lu seulement sous `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU`, BAISSÉ : absent ou
-  // nul (pas lu en entier), un relevé dont un retrait n'attend que ces citations retient, du côté fermé. FACULTATIF le temps que le
-  // drapeau reste baissé (useClotureDuDossier.ts ne le lit pas encore) : relevesQuiNeTiennentPlusRetenus.test.ts refuse le drapeau
-  // levé tant que le crochet de Clôture ne le passe pas.
-  citationsDuRemede?: CitationsDesMouvements | null
+  // pour juger par son calcul si elle offre un retrait. Lu seulement sous `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU`, BAISSÉ : NUL = pas
+  // lu (le drapeau baissé, ou lu en partie, ou refusé), et un relevé dont un retrait n'attend que ces citations retient, du côté
+  // fermé. Sans valeur par défaut : useClotureDuDossier.ts les lit dans la relecture du relevé (`lireLesCitationsDeLaValidation`),
+  // drapeau levé seulement.
+  citationsDuRemede: CitationsDesMouvements | null
 }
 
 /** Ce que la validation reçoit pour les quatre champs d'un BNC en trésorerie : rien, ou les entrées de l'export sans les paiements. */
@@ -1423,7 +1423,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     const quiNeTiennentPlus = !RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU || !COUVERTURE_RELUE_PREVUE ? []
       : relevesQuiRetiennentLaValidation(partsDuReleve.map((p) => ({ nom: p.nom, lignes: p.lignes, controles: p.controles })), d.annee) ?? []
     const jugements = quiNeTiennentPlus.length === 0 ? [] : jugerParLeRemede(quiNeTiennentPlus, {
-      lignes: d.lignes, controles: d.controlesReleves, frontiere: frontiereDeValidation(d.anneesValidees), citations: d.citationsDuRemede ?? null,
+      lignes: d.lignes, controles: d.controlesReleves, frontiere: frontiereDeValidation(d.anneesValidees), citations: d.citationsDuRemede,
     })
     const retenus = jugements.filter((j) => j.etat !== 'sans_geste')
     const sansGeste = jugements.filter((j) => j.etat === 'sans_geste')

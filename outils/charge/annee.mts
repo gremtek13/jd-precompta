@@ -64,6 +64,7 @@ import { ventesDeLaChecklist } from '../../src/lib/ventesDeLaChecklist'
 import { virementsInternes, virementsInternesHorsDesLots } from '../../src/lib/virementsInternes'
 import { ANNEE, BANQUES, CATEGORIES, COMPTE_PRINCIPAL, D, genererAnnee, LECTURE_DES_COMPTES, MODELE, PLAN, type AnneeDeCharge } from '../../src/test/anneeDeCharge'
 import { relevesQuiNeTiennentPlus } from '../../src/lib/relevesQuiNeTiennentPlus'
+import { citationsSansLecture } from '../../src/lib/relevesRetenusParLeRemede'
 import { partagerAvecLesJumeaux, periodesDesRelevesQuiTiennent } from '../../src/lib/jumeauxALImport'
 import { SORTIES_ABSENTES } from '../../src/lib/sortieDImmobilisation'
 import { PARTS_PERSONNELLES_ABSENTES } from '../../src/lib/partsPersonnellesDesMoteurs'
@@ -348,6 +349,8 @@ function mesurer(k: number | '2ans'): Map<string, number | string> {
       etatsDesVentes: etatsCalcules, // un calcul à part de l’écran (mesuré plus haut)
       ventesDeLaChecklist: ventesDeLaChecklist(lectureDuReleve, null), operationsDeCaisse, champsBnc: CHAMPS_BNC_NON_EXPORTES,
       declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, sorties: SORTIES_SANS_OBJET, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET, concordance,
+      // Ce qui cite les mouvements en trop (VALID-RELEVE-Q2 (A)) : l'outil ne lit pas la base ; aucune quand rien n'est à citer, sinon nul (pas lu).
+      citationsDuRemede: citationsSansLecture(LECTURE_DES_COMPTES, a.lignes, a.controles, null),
     }), (r) => r.prealables.map((x) => x.id).join(', '))
 
     // ── La caisse ──────────────────────────────────────────────────────────────────────────────────────────────────────

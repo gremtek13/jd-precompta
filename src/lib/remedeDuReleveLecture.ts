@@ -1,6 +1,9 @@
+import type { LectureDesComptes } from './importParCompte'
 import { lireTout } from './lectureComplete'
 import type { CitationsDesMouvements, MouvementDuRemede } from './remedeDuReleve'
+import { AUCUNE_CITATION, identifiantsACiterDuDossier } from './relevesRetenusParLeRemede'
 import { supabase } from './supabase'
+import type { ControleReleveBancaire, LigneBancaire } from './types'
 
 // LA LECTURE ET LE GESTE DU REMÈDE D'UN RELEVÉ QUI NE TIENT PLUS (REL-BQ1-Q10 (A), tranchée le 20/12/2026 ; lib/remedeDuReleve.ts),
 // sous `REMEDE_DU_RELEVE_PREVU`, levé, que seul l'écran lit : baissé, rien ici n'est appelé.
@@ -23,12 +26,7 @@ const citesPar = (lignes: readonly Citation[]): Set<string> =>
  * (ne rejette jamais) : le remède retient alors chaque retrait. Aucun identifiant : rien à lire, aucune citation.
  */
 export async function lireLesCitations(dossierId: string, ids: readonly string[]): Promise<CitationsDesMouvements | null> {
-  if (ids.length === 0) {
-    return {
-      encaissements: new Set(), ecritures: new Set(), precisions: new Set(), justificatifs: new Set(), assuranceMaladie: new Set(),
-      ventilations: new Set(), reglementsGroupes: new Set(),
-    }
-  }
+  if (ids.length === 0) return AUCUNE_CITATION
   const liste = [...ids]
   try {
     const [encaissements, ecritures, precisions, justificatifs, assuranceMaladie, ventilations, reglementsGroupes] = await Promise.all([
@@ -61,6 +59,21 @@ export async function lireLesCitations(dossierId: string, ids: readonly string[]
   } catch {
     return null
   }
+}
+
+/**
+ * CE QUE LA VALIDATION LIT DES CITATIONS (VALID-RELEVE-Q2 (A), useClotureDuDossier.ts, dans la même relecture que le relevé) : celles
+ * des mouvements que la carte montrerait sous chaque relevé du dossier qui ne tient plus (`identifiantsACiterDuDossier`). Le relevé
+ * ou ses contrôles pas lus en entier (nuls) : rien n'est lu, et nul — la validation s'est déjà suspendue sur eux. Aucun relevé qui
+ * ne tient plus : aucune requête, aucune citation. Une lecture refusée, coupée ou partielle : nul, et le relevé retient, du côté
+ * fermé (`citations_illisibles`). Ne rejette jamais.
+ */
+export async function lireLesCitationsDeLaValidation(
+  dossierId: string, comptes: LectureDesComptes, lignes: readonly LigneBancaire[] | null, controles: readonly ControleReleveBancaire[] | null,
+  frontiere: string | null,
+): Promise<CitationsDesMouvements | null> {
+  if (lignes === null || controles === null) return null
+  return lireLesCitations(dossierId, identifiantsACiterDuDossier(comptes, lignes, controles, frontiere))
 }
 
 /**

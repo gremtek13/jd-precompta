@@ -20,13 +20,15 @@
 // Module PUR. L'écart de la banque au relevé du 31/12 (`banque-au-releve-retenue`) n'est pas ici, et ne change pas.
 
 import type { ControleARelire } from './couvertureRelue'
+import type { LectureDesComptes } from './importParCompte'
 import { accorder } from './pluriel'
+import { releveParCompte } from './releveParCompte'
 import {
   mouvementsEnTrop, phraseDuMouvementEnTrop, phraseSansMouvementEnTrop, refusDesCitations,
   type AutreReleveDuRemede, type CitationsDesMouvements, type ControleDuRemede, type MouvementDuRemede, type MouvementEnTrop,
   type RemedeDUnReleve,
 } from './remedeDuReleve'
-import { phraseDuReleveQuiNeTientPlus, type ReleveQuiNeTientPlus } from './relevesQuiNeTiennentPlus'
+import { phraseDuReleveQuiNeTientPlus, relevesQuiNeTiennentPlus, type ReleveQuiNeTientPlus } from './relevesQuiNeTiennentPlus'
 
 /** Le retrait de ce mouvement s'offre dans la carte (son bouton « Retirer ce mouvement »). */
 export const retraitOffert = (m: MouvementEnTrop): boolean => m.refus === null
@@ -69,6 +71,39 @@ export function identifiantsACiterPourLaValidation<M extends MouvementDuRemede, 
   releves: readonly ReleveQuiNeTientPlus<C>[], e: Omit<EntreesDuRemede<M>, 'citations'>,
 ): string[] {
   return [...new Set(releves.flatMap((r) => mouvementsEnTrop(r, e.lignes, null, e.frontiere, e.controles).mouvements.map((m) => m.ligne.id)))].sort()
+}
+
+/**
+ * Les mouvements dont la validation doit lire les citations, pour TOUT le dossier (useClotureDuDossier.ts, une lecture pour tous
+ * les exercices qu'elle juge) : ceux que la carte montrerait sous chaque relevé qui ne tient plus, quel que soit l'exercice — un
+ * sur-ensemble de ce que chaque exercice lit, jamais moins. Aucun relevé qui ne tient plus, ou un relevé qu'on ne sait pas relire
+ * (les comptes pas lus en entier, un contrôle sans période : le préalable se tait ou s'est déjà suspendu, `releveParCompte`) :
+ * aucun identifiant, donc aucune requête (`lireLesCitations` sur une liste vide ne lit rien).
+ */
+export function identifiantsACiterDuDossier<M extends MouvementDuRemede, C extends AutreReleveDuRemede & ControleARelire>(
+  comptes: LectureDesComptes, lignes: readonly M[], controles: readonly C[], frontiere: string | null,
+): string[] {
+  const releve = releveParCompte(comptes, lignes, controles)
+  if (releve.etat !== 'parts') return []
+  const releves = relevesQuiNeTiennentPlus(releve.parts.map((p) => ({ nom: p.nom, lignes: p.lignes, controles: p.controles })))
+  return releves === null || releves.length === 0 ? [] : identifiantsACiterPourLaValidation(releves, { lignes, controles, frontiere })
+}
+
+/** Aucune citation : ce que `lireLesCitations` rend, sans requête, pour une liste vide. */
+export const AUCUNE_CITATION: CitationsDesMouvements = {
+  encaissements: new Set(), ecritures: new Set(), precisions: new Set(), justificatifs: new Set(), assuranceMaladie: new Set(),
+  ventilations: new Set(), reglementsGroupes: new Set(),
+}
+
+/**
+ * Pour un appelant qui ne lit pas la base (les outils de outils/charge/ et de outils/demonstration/, qui jugent une année tirée) :
+ * ce que le crochet de Clôture recevrait sans lecture — aucune citation quand aucun mouvement n'est à citer (la lecture d'une liste
+ * vide), sinon NUL, « pas lu » : un relevé dont un retrait n'attend que ses citations retient, du côté fermé.
+ */
+export function citationsSansLecture<M extends MouvementDuRemede, C extends AutreReleveDuRemede & ControleARelire>(
+  comptes: LectureDesComptes, lignes: readonly M[], controles: readonly C[], frontiere: string | null,
+): CitationsDesMouvements | null {
+  return identifiantsACiterDuDossier(comptes, lignes, controles, frontiere).length === 0 ? AUCUNE_CITATION : null
 }
 
 /** Le complément du détail du préalable pour un relevé qui retient : les mouvements que la carte offre de retirer, ou la relecture. */

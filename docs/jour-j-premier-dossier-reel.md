@@ -94,7 +94,7 @@ from cabinet_admins c where c.user_id <> '3e3b0000-0000-4000-8000-000000000001';
     `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU` reste **baissé** (24/12/2026) : le remède levé laisse des relevés qui ne tiennent plus
     sans aucun geste (un doublon d'un fichier du même nom, un mouvement importé avant sans jumeau prouvé, la connexion bancaire) ;
     levé tel quel, l'exercice serait invalidable — VALID-RELEVE-Q2 au cabinet, sa réponse (A) préparée derrière le même drapeau
-    (seul retient le relevé que la carte répare ; lever exige aussi que `useClotureDuDossier.ts` passe `citationsDuRemede`). Baissé, l'attention et la carte de Banque restent, et
+    (seul retient le relevé que la carte répare ; `useClotureDuDossier.ts` lit déjà, drapeau levé, ce qui cite les mouvements et le passe en `citationsDuRemede` : le jour du oui ne lève que la constante). Baissé, l'attention et la carte de Banque restent, et
     l'écart du 512 au 31/12 retient toujours (VALID-BANQUE-Q1) ;
   - **levés** (le dépôt, 20/12/2026) : `JUMEAUX_A_L_IMPORT_PREVUS` (JUMEAUX-Q1 (A) : le même mois importé sous deux formats ne
     s'importe plus en double) et `CONVERSION_HEIC_PREVUE` (HEIC-Q2 : la photo HEIC se convertit en JPEG dans le navigateur) ; un essai
