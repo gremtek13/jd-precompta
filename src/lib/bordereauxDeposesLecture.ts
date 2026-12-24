@@ -3,7 +3,7 @@ import { lireTout } from './lectureComplete'
 import { messageErreur } from './messageErreur'
 import {
   ciblesDesBordereaux, compterSansTexteLu, ordonnerLesBordereaux, PREFILTRE_DES_BORDEREAUX, type BordereauDepose, type RechercheDesBordereaux,
-  type TexteLuDUnDepot,
+  type SansTexteLu, type TexteLuDUnDepot,
 } from './bordereauxDeposes'
 
 // LA RECHERCHE DES BORDEREAUX DE TÉLÉTRANSMISSION DÉJÀ DÉPOSÉS (BOR6T-Q2 (A) ; la règle et la mesure : lib/bordereauxDeposes.ts),
@@ -73,16 +73,34 @@ async function sansTexteLu(dossierId: string): Promise<{ pieces: number; documen
   return compterSansTexteLu(pieces.lignes.map((l) => l.id), documents.lignes.map((l) => l.id), liens.lignes)
 }
 
-export async function chercherLesBordereauxDeposes(dossierId: string): Promise<RechercheDesBordereaux> {
+/**
+ * Le tri que la BASE fait avant d'envoyer un texte : les termes d'un `or` (les bordereaux), ou une expression rationnelle POSIX
+ * (`match`, les numéros de sécurité sociale, lib/numerosDeSecuriteSocialeDeposes.ts). Toujours un SUR-ensemble de ce que le
+ * jugement du navigateur reconnaît : le tri n'écarte que ce que le jugement écarterait.
+ */
+export type TriDesTextes = { readonly or: string } | { readonly match: string }
+
+/** Ce que rend une recherche par le texte lu : les dépôts reconnus, ou rien de conclu. */
+export type RechercheParLeTexte =
+  | { readonly etat: 'trouves'; readonly dossierId: string; readonly depots: readonly BordereauDepose[]; readonly sansTexte: SansTexteLu }
+  | { readonly etat: 'incomplete'; readonly dossierId: string; readonly motif: string }
+
+/**
+ * LA RECHERCHE, COMMUNE aux bordereaux (BOR6T-Q2 (A)) et aux numéros de sécurité sociale (PATIENT-DOC-Q2) : les textes que le tri
+ * retient, jugés ici par `juger`, puis la date de dépôt des seuls reconnus et ce qui n'a pas pu être examiné. Ne rejette jamais.
+ */
+export async function chercherParLeTexte(
+  dossierId: string, tri: TriDesTextes,
+  juger: (textes: readonly TexteLuDUnDepot[]) => { pieces: string[]; documents: string[] },
+): Promise<RechercheParLeTexte> {
   try {
-    const textes = await lireTout<TexteLuDUnDepot>((debut, fin) =>
-      supabase.from('piece_textes_ocr').select('id, piece_id, document_id, texte', { count: 'exact' })
+    const textes = await lireTout<TexteLuDUnDepot>((debut, fin) => {
+      const requete = supabase.from('piece_textes_ocr').select('id, piece_id, document_id, texte', { count: 'exact' })
         .eq('dossier_id', dossierId)
-        .or(PREFILTRE_DES_BORDEREAUX)
-        .order('id').range(debut, fin),
-    )
+      return ('or' in tri ? requete.or(tri.or) : requete.filter('texte', 'match', tri.match)).order('id').range(debut, fin)
+    })
     if (!textes.complete) return { etat: 'incomplete', dossierId, motif: `les textes lus : ${textes.motif ?? 'lecture incomplète'}` }
-    const { pieces, documents } = ciblesDesBordereaux(textes.lignes)
+    const { pieces, documents } = juger(textes.lignes)
     const [lesPieces, lesDocuments, nonExamines] = await Promise.all([
       datesDesPieces(dossierId, pieces),
       datesDesDocuments(dossierId, documents),
@@ -92,12 +110,17 @@ export async function chercherLesBordereauxDeposes(dossierId: string): Promise<R
     if (lesDocuments.motif !== null) return { etat: 'incomplete', dossierId, motif: `les documents : ${lesDocuments.motif}` }
     if ('motif' in nonExamines) return { etat: 'incomplete', dossierId, motif: nonExamines.motif }
     // Une pièce reconnue que la seconde lecture ne rend plus est partie entre-temps : elle n'est plus au dossier.
-    const bordereaux: BordereauDepose[] = [
+    const depots: BordereauDepose[] = [
       ...lesPieces.lignes.map((l) => ({ type: 'piece' as const, id: l.id, deposeLe: l.created_at })),
       ...lesDocuments.lignes.map((l) => ({ type: 'document' as const, id: l.id, deposeLe: l.created_at })),
     ]
-    return { etat: 'trouves', dossierId, bordereaux: ordonnerLesBordereaux(bordereaux), sansTexte: nonExamines }
+    return { etat: 'trouves', dossierId, depots: ordonnerLesBordereaux(depots), sansTexte: nonExamines }
   } catch (err) {
     return { etat: 'incomplete', dossierId, motif: messageErreur(err, 'lecture impossible') }
   }
+}
+
+export async function chercherLesBordereauxDeposes(dossierId: string): Promise<RechercheDesBordereaux> {
+  const r = await chercherParLeTexte(dossierId, { or: PREFILTRE_DES_BORDEREAUX }, ciblesDesBordereaux)
+  return r.etat === 'trouves' ? { etat: 'trouves', dossierId, bordereaux: r.depots, sansTexte: r.sansTexte } : r
 }

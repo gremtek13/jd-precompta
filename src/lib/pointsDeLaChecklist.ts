@@ -112,6 +112,11 @@ import {
   type RechercheDesBordereaux,
 } from './bordereauxDeposes'
 import {
+  cibleDesNumerosDeSecuriteSociale, DETAIL_DES_NUMEROS_DE_SECURITE_SOCIALE_DEPOSES, LIBELLE_NUMEROS_DE_SECURITE_SOCIALE_DEPOSES,
+  nombreDeNumerosDeSecuriteSocialeDeposes, type RechercheDesNumerosDeSecuriteSociale,
+} from './numerosDeSecuriteSocialeDeposes'
+import { REFUS_DES_NUMEROS_DE_SECURITE_SOCIALE } from './numerosDeSecuriteSocialeDrapeau'
+import {
   datesDesFacturesHorsPlateforme, DETAIL_DES_FACTURES_HORS_PLATEFORME, LIBELLE_FACTURES_HORS_PLATEFORME, nombreDeFacturesHorsPlateforme,
   type RechercheHorsPlateforme,
 } from './facturesRecuesHorsPlateforme'
@@ -342,6 +347,10 @@ export interface DonneesDeLaChecklist {
   // d'un clic dans la Vue d'ensemble, pour CE dossier — nulle tant qu'elle n'est pas faite (la lecture de la Vue d'ensemble et
   // la révision ne la font pas : aucun point de plus), muette lue en partie. Sans valeur par défaut.
   bordereauxDeposes: RechercheDesBordereaux | null
+  // LES NUMÉROS DE SÉCURITÉ SOCIALE DÉJÀ DÉPOSÉS (PATIENT-DOC-Q1 (A) ; lib/numerosDeSecuriteSocialeDeposes.ts) : la recherche du
+  // cabinet, d'un clic dans la Vue d'ensemble, comme celle des bordereaux — nulle tant qu'elle n'est pas faite, muette lue en partie.
+  // Le point n'existe que le drapeau levé (lib/numerosDeSecuriteSocialeDrapeau.ts, lu à l'appel). Sans valeur par défaut.
+  numerosDeSecuriteSociale: RechercheDesNumerosDeSecuriteSociale | null
   // LES FACTURES D'ACHAT REÇUES HORS DE LA PLATEFORME DEPUIS LE 01/09/2026 (FE-007 ; lib/facturesRecuesHorsPlateforme.ts) : la
   // recherche du cabinet, faite d'un clic dans la Vue d'ensemble, comme celle des bordereaux — nulle tant qu'elle n'est pas faite,
   // muette lue en partie. Sans valeur par défaut.
@@ -1618,6 +1627,13 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
       nb: nombreDeBordereauxDeposes(d.bordereauxDeposes), cible: cibleDesBordereaux(d.bordereauxDeposes), severite: 'attention',
       detail: DETAIL_DES_BORDEREAUX_DEPOSES,
     },
+    // LES NUMÉROS DE SÉCURITÉ SOCIALE DÉJÀ DÉPOSÉS (PATIENT-DOC-Q1 (A)) : une attention, jamais un préalable, sur le modèle des
+    // bordereaux ; le drapeau baissé, le point n'entre pas dans la liste (rien ne change à l'octet).
+    ...(REFUS_DES_NUMEROS_DE_SECURITE_SOCIALE ? [{
+      id: 'numeros-de-securite-sociale-deposes', label: LIBELLE_NUMEROS_DE_SECURITE_SOCIALE_DEPOSES, action: 'Voir les pièces',
+      nb: nombreDeNumerosDeSecuriteSocialeDeposes(d.numerosDeSecuriteSociale), cible: cibleDesNumerosDeSecuriteSociale(d.numerosDeSecuriteSociale), severite: 'attention',
+      detail: DETAIL_DES_NUMEROS_DE_SECURITE_SOCIALE_DEPOSES,
+    } as const] : []),
     // FE-007 : une attention, jamais un préalable — la taille du fournisseur n'est pas connue, et une PME envoie encore
     // légitimement un PDF jusqu'au 01/09/2027. Zéro tant que la recherche n'est pas faite ou qu'elle n'a pas tout lu.
     {

@@ -71,6 +71,22 @@ vi.mock('../../lib/bordereauxDeposesLecture', () => ({
 }))
 afterEach(() => { bordereauxDuTest.appels = 0; bordereauxDuTest.reponse = null; bordereauxDuTest.liberer = null })
 
+// PATIENT-DOC-Q1 (A) : la recherche des numéros de sécurité sociale déjà déposés, remplacée et comptée ; son drapeau joué par un
+// accesseur (baissé par défaut, comme le vrai).
+const numerosDuTest = vi.hoisted(() => ({ appels: 0, reponse: null as unknown, liberer: null as null | (() => void), leve: false }))
+vi.mock('../../lib/numerosDeSecuriteSocialeDeposesLecture', () => ({
+  chercherLesNumerosDeSecuriteSocialeDeposes: (dossierId: string) => {
+    numerosDuTest.appels++
+    return new Promise((resoudre) => {
+      numerosDuTest.liberer = () => resoudre({ ...(numerosDuTest.reponse as object), dossierId })
+    })
+  },
+}))
+vi.mock('../../lib/numerosDeSecuriteSocialeDrapeau', () => ({
+  get REFUS_DES_NUMEROS_DE_SECURITE_SOCIALE() { return numerosDuTest.leve },
+}))
+afterEach(() => { numerosDuTest.appels = 0; numerosDuTest.reponse = null; numerosDuTest.liberer = null; numerosDuTest.leve = false })
+
 // FE-007 : la recherche des factures reçues hors de la plateforme, remplacée et comptée — elle ne part qu'au clic.
 const horsPlateformeDuTest = vi.hoisted(() => ({ appels: 0, reponse: null as unknown, liberer: null as null | (() => void) }))
 vi.mock('../../lib/facturesRecuesHorsPlateformeLecture', () => ({
@@ -3773,6 +3789,51 @@ describe('ChecklistTab — les bordereaux de télétransmission déjà déposés
     await act(async () => { bordereauxDuTest.liberer?.() })
     expect(await screen.findByText(/^Aucune pièce ni aucun document/)).toBeDefined()
     expect(screen.queryByText(/sans texte lu/)).toBeNull()
+  })
+})
+
+describe('ChecklistTab — les numéros de sécurité sociale déjà déposés (PATIENT-DOC-Q1)', () => {
+  const BOUTON = 'Chercher les numéros de sécurité sociale déjà déposés'
+
+  it('le drapeau baissé, ni carte ni bouton', async () => {
+    poser({})
+    monter()
+    await screen.findByRole('button', { name: 'Chercher les bordereaux déjà déposés' })
+    expect(screen.queryByRole('button', { name: BOUTON })).toBeNull()
+    expect(screen.queryByText('Numéros de sécurité sociale déjà déposés')).toBeNull()
+  })
+
+  it('levé : rien à l’ouverture, une seule recherche sous deux clics, nommée par la date, jamais le numéro, et la fiche ouverte', async () => {
+    numerosDuTest.leve = true
+    poser({})
+    const onNavigate = vi.fn()
+    monter(false, TRESORERIE, [], 'trimestrielle', 'exonere', onNavigate)
+    const bouton = await screen.findByRole('button', { name: BOUTON })
+    expect(numerosDuTest.appels).toBe(0)
+    numerosDuTest.reponse = {
+      etat: 'trouves', depots: [{ type: 'piece', id: 'p9', deposeLe: '2026-03-02' }], sansTexte: { pieces: 0, documents: 1 },
+    }
+    act(() => { fireEvent.click(bouton); fireEvent.click(bouton) })
+    expect(numerosDuTest.appels).toBe(1)
+    await act(async () => { numerosDuTest.liberer?.() })
+    expect(await screen.findByText('Pièce déposée le 02/03/2026')).toBeDefined()
+    expect(screen.getByText(/^Celui-ci porte un numéro de sécurité sociale/)).toBeDefined()
+    expect(screen.getByText('1 document sans texte lu n’a pas pu être examiné.')).toBeDefined()
+    expect(screen.getByText(/^1 pièce ou document déjà au dossier dont le texte lu porte un numéro/)).toBeDefined()
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir sa fiche' }))
+    expect(onNavigate).toHaveBeenCalledWith('pieces', { dossierId: 'dossier-de-test', type: 'piece', id: 'p9' })
+  })
+
+  it('levé : une recherche qui n’a pas tout lu ne dit ni « aucun » ni un point', async () => {
+    numerosDuTest.leve = true
+    poser({})
+    monter()
+    numerosDuTest.reponse = { etat: 'incomplete', motif: 'les textes lus : coupée' }
+    fireEvent.click(await screen.findByRole('button', { name: BOUTON }))
+    await act(async () => { numerosDuTest.liberer?.() })
+    expect(await screen.findByText(/^La recherche n’a pas pu tout lire.*tels documents/)).toBeDefined()
+    expect(screen.queryByRole('button', { name: 'Ouvrir sa fiche' })).toBeNull()
+    expect(screen.queryByText(/dont le texte lu porte un numéro/)).toBeNull()
   })
 })
 
