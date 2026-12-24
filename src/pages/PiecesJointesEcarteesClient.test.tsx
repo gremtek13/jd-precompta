@@ -55,9 +55,9 @@ describe('la carte du client : l’attente, la lecture partielle, le vide, la li
       'le 30/09/2026 — arrivée vide (0 octet)',
     ])
     expect(texte()).toContain('Reçues à l’adresse de collecte de ton dossier ces 90 derniers jours ; ton cabinet les voit aussi.')
-    expect(texte()).toContain('Celle dont le dépôt a échoué : ce n’est pas de ton fait, renvoie-la telle quelle.')
-    expect(texte()).toContain('Celle arrivée vide : vérifie ton fichier (qu’il s’ouvre et ne soit pas vide) avant de le renvoyer.')
-    expect(texte()).toContain('Cette liste ne sait pas si tu les as renvoyées depuis : si c’est fait, tu n’as rien à faire.')
+    expect(texte()).toContain(typo('Celle dont le dépôt a échoué : ce n’est pas de ton fait, renvoie-la telle quelle.'))
+    expect(texte()).toContain(typo('Celle arrivée vide : vérifie ton fichier (qu’il s’ouvre et ne soit pas vide) avant de le renvoyer.'))
+    expect(texte()).toContain(typo('Cette liste ne sait pas si tu les as renvoyées depuis : si c’est fait, tu n’as rien à faire.'))
     // Rien à cocher ni à marquer : son geste est de renvoyer, plus bas.
     expect(document.querySelectorAll('button, input, select, textarea, a')).toHaveLength(0)
     expect(motsDuCabinet(texte())).toEqual([])
@@ -69,8 +69,8 @@ describe('la carte du client : l’attente, la lecture partielle, le vide, la li
     expect(screen.getByRole('heading').textContent).toBe('1 pièce jointe reçue par e-mail n’a pas été déposée')
     expect(screen.getAllByRole('listitem').map((li) => li.textContent)[0])
       .toMatch(/^le 12\/10\/2026 — a la forme d’un bordereau de télétransmission, qui porte des noms de patients : il ne se dépose pas/)
-    expect(texte()).toContain('ne la renvoie pas par e-mail, elle porte des noms de patients. Pour en importer les totaux, ouvre « Ma banque », '
-      + 'section « Facturé à l’assurance maladie »')
+    expect(texte()).toContain(typo('ne la renvoie pas par e-mail, elle porte des noms de patients. Pour en importer les totaux, ouvre « Ma banque », '
+      + 'section « Facturé à l’assurance maladie »'))
     expect(texte()).not.toMatch(/renvoie-la|Déposer des fichiers|Cette liste ne sait pas/)
     expect(document.querySelectorAll('button, input, select, textarea, a')).toHaveLength(0)
     expect(motsDuCabinet(texte())).toEqual([])
@@ -82,9 +82,9 @@ describe('la carte du client : l’attente, la lecture partielle, le vide, la li
     expect(screen.getByRole('heading').textContent).toBe('1 pièce jointe reçue par e-mail n’a pas été déposée')
     expect(texte()).toContain('Reçue à l’adresse de collecte de ton dossier ces 90 derniers jours ; ton cabinet la voit aussi.')
     expect(texte()).toContain('le 12/10/2026 — au-delà des 20 Mo qu’une pièce peut peser (25,7 Mo)')
-    expect(texte()).toContain('Pour qu’elle arrive, renvoie-la en PDF, JPEG, PNG ou CSV, un relevé bancaire aussi en OFX ou en QIF, et sous 20 Mo — dans « Déposer des fichiers », '
-      + 'ci-dessus, ou par e-mail, à la même adresse.')
-    expect(texte()).toContain('Cette liste ne sait pas si tu l’as renvoyée depuis : si c’est fait, tu n’as rien à faire.')
+    expect(texte()).toContain(typo('Pour qu’elle arrive, renvoie-la en PDF, JPEG, PNG ou CSV, un relevé bancaire aussi en OFX ou en QIF, et sous 20 Mo — dans « Déposer des fichiers », '
+      + 'ci-dessus, ou par e-mail, à la même adresse.'))
+    expect(texte()).toContain(typo('Cette liste ne sait pas si tu l’as renvoyée depuis : si c’est fait, tu n’as rien à faire.'))
   })
 
   it('deux pièces jointes d’un même jour, d’une même raison et d’un même poids restent deux lignes', () => {

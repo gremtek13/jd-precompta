@@ -4,6 +4,7 @@ import {
   ceQueTuPeuxFaire, dOuEllesViennent, ECARTEES_EN_LECTURE, phraseDeLaRaison, quandPourLeClient, SI_LA_LECTURE_MANQUE,
   titreDuSignalement,
 } from '../lib/piecesJointesEcarteesClient'
+import { typo } from '../lib/typographie'
 import type { PieceJointeEcarteeDuClient } from '../lib/types'
 
 // LES PIÈCES JOINTES ÉCARTÉES, DANS « MES PIÈCES », SOUS LE DÉPÔT ET REPLIÉES (ligne 22.9). L'écran du client les LIT (ClientUpload, par
@@ -50,7 +51,7 @@ export default function PiecesJointesEcarteesClient({ lecture, adresse }: {
             </li>
           ))}
         </ul>
-        {ceQueTuPeuxFaire(lecture.lignes, adresse).map((phrase) => <p key={phrase}>{phrase}</p>)}
+        {ceQueTuPeuxFaire(lecture.lignes, adresse).map((phrase) => <p key={phrase}>{typo(phrase)}</p>)}
       </details>
     </section>
   )

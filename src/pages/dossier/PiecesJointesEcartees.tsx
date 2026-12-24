@@ -8,6 +8,7 @@ import {
 } from '../../lib/piecesJointesEcartees'
 import { lirePiecesJointesEcartees } from '../../lib/piecesJointesEcarteesLecture'
 import { supabase } from '../../lib/supabase'
+import { typo } from '../../lib/typographie'
 import type { PieceJointeEcartee } from '../../lib/types'
 import { typo } from '../../lib/typographie'
 
