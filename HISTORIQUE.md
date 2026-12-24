@@ -61497,3 +61497,16 @@ retirent puis réinsèrent des lignes du brouillon : toutes verrouillent la lign
 exposée. La préparée 70 `verrou_de_l_ouverture_eclatee` : le corps de production à l'identique, plus un verrou consultatif exclusif propre à
 l'éclatement du dossier, après le verrou partagé (la forme de `jd.caisse:`) ; à coller (le corps retire). Son essai à deux sessions (dblink,
 réplique seule) : deux lignes, B attendant A ; trois mutations qui mordent ; le banc « seules 70 » et la chaîne JUSTES.
+
+### 24/12/2026 — RELECTURE ADVERSE : AUCUNE DONNÉE DE PATIENT SOUS L'ACCÈS DU PREMIER PRATICIEN
+
+(Agent architecte, à la lecture, sans code.) Sous un accès « Dossier », « Banque » et « Caisse », sans « Ventes ». Sains : NOEMIE et le facturé (le corps
+part composé à l'appel, agrégats et numéros de lot seuls, ceux-ci réduits en HMAC par la base ; les refus de la base et des modules citent un rang,
+une page, une date, jamais une cellule ; le nom du fichier ne quitte pas l'écran ; aucun `console`) ; BOR6 aux six préparateurs du dépôt et dans
+`receive-email` ; la caisse (aucune colonne de texte, le libellé composé de la date et de la catégorie) ; les précisions (ni export, ni modèle, ni
+e-mail ; le journal ne lit que l'auteur et la date) ; le nom du fichier (clé opaque, tu au modèle en santé, hors FEC et piste) ; les e-mails (aucun
+libellé du relevé). Non corrigés, questions au cabinet : PATIENT-DOC-Q1, une feuille de soins, une ordonnance, un état des paiements ou un décompte
+de mutuelle déposés passent Textract, le modèle de citation et `piece_textes_ocr`, la consigne ne nommant que le bordereau (un refus sur un NIR à
+clé valide, après Textract et avant le modèle, recommandé) ; PATIENT-FEC-Q1, le tiers lu d'une pièce « autre » ou « achat » d'un dossier de santé
+part en EcritureLib et CompAuxLib (`libelleDUnePiece`, `tiersAuFec`), que PATIENT-Q3 tait au seul assistant ; en liste : `proposer-categorie` sur une
+pièce « autre » en santé, le pack (tiers et nom du fichier d'une pièce de vente), un débit vers un patient classé hors des classes 7 et 41.
