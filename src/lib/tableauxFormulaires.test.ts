@@ -119,6 +119,22 @@ describe('les tableaux qui se replient en fiches', () => {
     expect(vehicules?.texte).toContain('<table className="table-formulaire table-empilable table-empilable-large">')
   })
 
+  // CLÔTURE SUR TÉLÉPHONE (24/12/2026) : le parcours du cabinet (outils/captures/parcoursDuCabinet.mjs) relevait quatre tableaux
+  // de l'onglet qui défilaient de côté au lieu de se replier. Ils se replient, avec leurs semblables de l'onglet ; un seul reste
+  // défilant : le récapitulatif d'une 2035 validée (cinq ou six colonnes de nombres, sous un `<details>` fermé), qui se lit mieux
+  // en colonnes alignées qu'en fiches. Le décompte se tient au nombre près : un tableau neuf de l'onglet se replie, ou se compte ici.
+  it('l’onglet Clôture et ses cartes ne gardent qu’un tableau défilant', () => {
+    const defilants = (fin: string) => {
+      const texte = tous.find(({ chemin }) => chemin.endsWith(fin))?.texte ?? ''
+      return [...texte.matchAll(/<table(?:\s[^>]*)?>/g)].filter((m) => !/\btable-empilable/.test(m[0])).length
+    }
+    expect(defilants('pages/dossier/ClotureTab.tsx')).toBe(1)
+    expect(defilants('pages/dossier/Annexe2035ECard.tsx')).toBe(0)
+    // Les trois autres tableaux de la carte du volet social n'ont ni en-tête ni plus de deux colonnes (un libellé, un montant) :
+    // ils tiennent dans la largeur d'un téléphone sans défiler.
+    expect(defilants('pages/dossier/VoletSocialCard.tsx')).toBe(3)
+  })
+
   it('attrapent un tableau posé hors de l’enveloppe, et pas celui qui y est', () => {
     const fautif = '<div className="card">\n  <div className="table-scroll">\n    <table className="table-empilable">'
     const juste = '<div className="card">\n  <div className="table-scroll tableau-adaptable">\n    {/* un commentaire */}\n    <table className="table-formulaire table-empilable">'

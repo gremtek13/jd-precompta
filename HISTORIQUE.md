@@ -61510,3 +61510,11 @@ de mutuelle déposés passent Textract, le modèle de citation et `piece_textes_
 clé valide, après Textract et avant le modèle, recommandé) ; PATIENT-FEC-Q1, le tiers lu d'une pièce « autre » ou « achat » d'un dossier de santé
 part en EcritureLib et CompAuxLib (`libelleDUnePiece`, `tiersAuFec`), que PATIENT-Q3 tait au seul assistant ; en liste : `proposer-categorie` sur une
 pièce « autre » en santé, le pack (tiers et nom du fichier d'une pièce de vente), un débit vers un patient classé hors des classes 7 et 41.
+
+### 24/12/2026 — CLÔTURE SUR TÉLÉPHONE : LES TABLEAUX DÉFILANTS REPLIÉS EN FICHES
+
+(Agent ; sans base.) Le parcours du cabinet relevait quatre tableaux de Clôture non repliés à 390 px (« Poste », « Exercice », « Case » qui défilait,
+« Rubrique » du volet social). Repliés sur téléphone seulement (`table-empilable-etroite table-empilable-sans-jeu`, `data-libelle`), avec leurs semblables :
+pièces absentes du récapitulatif, pièces à contresens, les deux tableaux des véhicules, les cases de la 2035 et les lignes de l'annexe 2035-E. Premier essai :
+« Excéde|nt » coupé — le libellé et sa précision, deux éléments de la rangée souple de la fiche, s'écrasaient ; un seul bloc les tient. Reste défilant le
+récapitulatif d'une 2035 validée (cinq ou six colonnes de nombres, sous un `<details>`) ; `tableauxFormulaires.test.ts` compte l'onglet au nombre près.
