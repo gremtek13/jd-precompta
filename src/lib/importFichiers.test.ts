@@ -471,7 +471,7 @@ describe('importerFichierDossier', () => {
   it('une empreinte qu’on ne peut pas relire n’importe rien : le fichier est en erreur, « non envoyé », rejouable', async () => {
     etat.documents = { data: [], error: { message: 'permission denied for table documents_divers', code: '42501' } }
     const resultat = await importer('facture.pdf')
-    expect(resultat).toEqual({ statut: 'erreur', message: 'Non envoyé : Vérification des doublons impossible : la base n’a pas répondu, code 42501' })
+    expect(resultat).toEqual({ statut: 'erreur', message: 'Non envoyé : Vérification des doublons impossible : la base a refusé la lecture, code 42501' })
     expect(journal.filter((j) => j.action === 'upload' || j.action.startsWith('insert'))).toEqual([])
   })
 
