@@ -129,13 +129,13 @@ describe('ce que le client peut faire : chaque raison garde sa consigne', () => 
   const resteN = 'Cette liste ne sait pas si tu les as renvoyées depuis : si c’est fait, tu n’as rien à faire.'
   const pasUnePiece = 'Une pièce jointe qui n’était pas une pièce — une signature électronique, une invitation… — n’a pas à être renvoyée.'
 
-  it('refusées à leur format ou à leur poids : autrement, en PDF, JPEG, PNG ou CSV, et sous la borne', () => {
+  it('refusées à leur format ou à leur poids : autrement, en PDF, JPEG, PNG ou CSV, un relevé bancaire aussi en OFX ou en QIF, et sous la borne', () => {
     expect(peutFaire([ligne({ raison: 'taille' })])).toEqual([
-      `Pour qu’elle arrive, renvoie-la en PDF, JPEG, PNG ou CSV, et sous ${BORNE} — ${OU}.`, reste1,
+      `Pour qu’elle arrive, renvoie-la en PDF, JPEG, PNG ou CSV, un relevé bancaire aussi en OFX ou en QIF, et sous ${BORNE} — ${OU}.`, reste1,
     ])
     // Un format refusé peut n'avoir jamais été une pièce : il n'a rien à faire.
     expect(peutFaire([ligne(), ligne({ raison: 'taille' })])).toEqual([
-      `Pour qu’elles arrivent, renvoie-les en PDF, JPEG, PNG ou CSV, et sous ${BORNE} chacune — ${OU}.`, PHOTO_HEIC_AU_CLIENT, pasUnePiece, resteN,
+      `Pour qu’elles arrivent, renvoie-les en PDF, JPEG, PNG ou CSV, un relevé bancaire aussi en OFX ou en QIF, et sous ${BORNE} chacune — ${OU}.`, PHOTO_HEIC_AU_CLIENT, pasUnePiece, resteN,
     ])
     expect(BORNE).toBe('20 Mo')
   })
@@ -161,7 +161,7 @@ describe('ce que le client peut faire : chaque raison garde sa consigne', () => 
 
   it('mêlées : chacune sa consigne, puis où les renvoyer', () => {
     expect(peutFaire([ligne(), ligne({ raison: 'depot', octets: null }), ligne({ raison: 'vide', octets: 0 })])).toEqual([
-      `Celle refusée à son format ou à son poids : renvoie-la en PDF, JPEG, PNG ou CSV, et sous ${BORNE}.`,
+      `Celle refusée à son format ou à son poids : renvoie-la en PDF, JPEG, PNG ou CSV, un relevé bancaire aussi en OFX ou en QIF, et sous ${BORNE}.`,
       'Celle dont le dépôt a échoué : ce n’est pas de ton fait, renvoie-la telle quelle.',
       'Celle arrivée vide : vérifie ton fichier (qu’il s’ouvre et ne soit pas vide) avant de le renvoyer.',
       `Renvoie-les ${OU}.`,
@@ -173,7 +173,7 @@ describe('ce que le client peut faire : chaque raison garde sa consigne', () => 
       ligne({ raison: 'taille' }), ligne({ raison: 'taille' }), ligne({ raison: 'depot' }), ligne({ raison: 'depot' }),
       ligne({ raison: 'vide', octets: 0 }), ligne({ raison: 'vide', octets: 0 }),
     ])).toEqual([
-      `Celles refusées à leur format ou à leur poids : renvoie-les en PDF, JPEG, PNG ou CSV, et sous ${BORNE} chacune.`,
+      `Celles refusées à leur format ou à leur poids : renvoie-les en PDF, JPEG, PNG ou CSV, un relevé bancaire aussi en OFX ou en QIF, et sous ${BORNE} chacune.`,
       'Celles dont le dépôt a échoué : ce n’est pas de ton fait, renvoie-les telles quelles.',
       'Celles arrivées vides : vérifie tes fichiers (qu’ils s’ouvrent et ne soient pas vides) avant de les renvoyer.',
       `Renvoie-les ${OU}.`,
@@ -194,7 +194,7 @@ describe('ce que le client peut faire : chaque raison garde sa consigne', () => 
     expect(ouRenvoyer(ADRESSE)).toBe(ou)
     expect(ouRenvoyer(null)).toBe(OU)
     expect(ceQueTuPeuxFaire([ligne({ raison: 'taille' })], ADRESSE)).toEqual([
-      `Pour qu’elle arrive, renvoie-la en PDF, JPEG, PNG ou CSV, et sous ${BORNE} — ${ou}.`, reste1,
+      `Pour qu’elle arrive, renvoie-la en PDF, JPEG, PNG ou CSV, un relevé bancaire aussi en OFX ou en QIF, et sous ${BORNE} — ${ou}.`, reste1,
     ])
     expect(ceQueTuPeuxFaire([ligne({ raison: 'depot', octets: null }), ligne({ raison: 'depot' })], ADRESSE)).toEqual([
       `Ce n’est pas de ton fait : renvoie-les telles quelles — ${ou}.`, resteN,
@@ -279,7 +279,7 @@ describe('l’accueil du client (ligne 22.94) : une ligne qui signale et renvoie
 })
 
 describe('la phrase de l’onglet Accès sur la collecte (S229-Q5) : ce que la base ouvre, aux deux états du drapeau', () => {
-  const arrivent = `Les pièces jointes reçues — en PDF, JPEG, PNG ou CSV, de ${BORNE} au plus chacune — arrivent directement en pièces à valider.`
+  const arrivent = `Les pièces jointes reçues — en PDF, JPEG, PNG ou CSV, un relevé bancaire aussi en OFX ou en QIF, de ${BORNE} au plus chacune — arrivent directement en pièces à valider.`
   const ecartees = 'Celle qui n’est pas déposée — d’un autre format, plus lourde, arrivée vide, dont le dépôt a échoué, ou qui a la forme d’un bordereau de télétransmission, qui porte des noms de patients — se dit dans l’onglet Justificatifs, sans son nom'
 
   it('drapeau baissé : les cinq raisons et l’onglet Justificatifs, et rien du client', () => {

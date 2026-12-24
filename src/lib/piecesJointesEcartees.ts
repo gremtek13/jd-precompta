@@ -137,8 +137,8 @@ function consigneSansLaPhoto(lignes: readonly Pick<PieceJointeEcartee, 'raison'>
   const ou = 'à l’adresse de collecte du dossier ou dans « Mes pièces »'
   if (echouees === 0 && vides === 0) {
     return refusees === 1
-      ? `Le client croit l’avoir envoyée : demandez-lui de la renvoyer en PDF, JPEG, PNG ou CSV, et sous ${borne} — ${ou}.`
-      : `Le client croit les avoir envoyées : demandez-lui de les renvoyer en PDF, JPEG, PNG ou CSV, et sous ${borne} chacune — ${ou}.`
+      ? `Le client croit l’avoir envoyée : demandez-lui de la renvoyer en PDF, JPEG, PNG ou CSV, un relevé bancaire aussi en OFX ou en QIF, et sous ${borne} — ${ou}.`
+      : `Le client croit les avoir envoyées : demandez-lui de les renvoyer en PDF, JPEG, PNG ou CSV, un relevé bancaire aussi en OFX ou en QIF, et sous ${borne} chacune — ${ou}.`
   }
   if (refusees === 0 && vides === 0) {
     return echouees === 1
@@ -152,8 +152,8 @@ function consigneSansLaPhoto(lignes: readonly Pick<PieceJointeEcartee, 'raison'>
   }
   // Mêlées : chacune sa consigne, dans une seule phrase — celles à renvoyer d'abord, puis celles à vérifier.
   const autrement = refusees === 0 ? null : refusees === 1
-    ? `celle refusée à son format ou à son poids en PDF, JPEG, PNG ou CSV, et sous ${borne}`
-    : `celles refusées à leur format ou à leur poids en PDF, JPEG, PNG ou CSV, et sous ${borne} chacune`
+    ? `celle refusée à son format ou à son poids en PDF, JPEG, PNG ou CSV, un relevé bancaire aussi en OFX ou en QIF, et sous ${borne}`
+    : `celles refusées à leur format ou à leur poids en PDF, JPEG, PNG ou CSV, un relevé bancaire aussi en OFX ou en QIF, et sous ${borne} chacune`
   const telleQuelle = echouees === 0 ? null : echouees === 1
     ? 'telle quelle celle dont le dépôt a échoué (ce n’est pas de son fait)'
     : 'telles quelles celles dont le dépôt a échoué (ce n’est pas de son fait)'

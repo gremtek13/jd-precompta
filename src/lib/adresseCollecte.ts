@@ -108,5 +108,5 @@ const NOM_DES_FORMATS: Record<(typeof TYPES_DES_FICHIERS_DE_PIECE)[number], stri
 export function ceQueAccepteLAdresse(): string {
   const noms = TYPES_DES_FICHIERS_DE_PIECE.map((type) => NOM_DES_FORMATS[type])
   const formats = `${noms.slice(0, -1).join(', ')} ou ${noms[noms.length - 1]}`
-  return `Elle accepte les pièces jointes en ${formats}, de ${poids(TAILLE_MAX_PIECE)} au plus chacune.`
+  return `Elle accepte les pièces jointes en ${formats}, un relevé bancaire aussi en OFX ou en QIF, de ${poids(TAILLE_MAX_PIECE)} au plus chacune.`
 }

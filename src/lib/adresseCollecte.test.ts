@@ -123,13 +123,13 @@ describe('la lecture du client : l’adresse lue, ou rien et pourquoi — jamais
 describe('ce que l’adresse accepte : tiré de la borne d’une pièce, confronté à son refus de format', () => {
   it('dit les formats et le poids d’une pièce, sans les recopier', async () => {
     const phrase = ceQueAccepteLAdresse()
-    expect(phrase).toBe(`Elle accepte les pièces jointes en PDF, JPEG, PNG ou CSV, de ${poids(TAILLE_MAX_PIECE)} au plus chacune.`)
+    expect(phrase).toBe(`Elle accepte les pièces jointes en PDF, JPEG, PNG ou CSV, un relevé bancaire aussi en OFX ou en QIF, de ${poids(TAILLE_MAX_PIECE)} au plus chacune.`)
     // (« 20 Mo » tient son unité par une espace insécable : `\s` la prend.)
     expect(phrase).toMatch(/de 20\sMo au plus/)
     // Le refus d'un format, tel que le client le lit au dépôt, nomme les mêmes formats : une référence extérieure à la phrase.
     const refus = await refusDUnePiece(new File(['x'], 'image.gif'))
     expect(refus?.message).toContain('PDF, JPEG, PNG ou CSV')
-    expect(phrase).toContain('PDF, JPEG, PNG ou CSV')
+    expect(phrase).toContain('PDF, JPEG, PNG ou CSV, un relevé bancaire aussi en OFX ou en QIF')
   })
 
   it('chaque format dit est un format que le dépôt accepte, et un autre ne l’est pas', () => {
