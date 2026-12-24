@@ -1,6 +1,6 @@
 // LE PARCOURS DU PRATICIEN À 390 PX (18/12/2026) — le premier dossier réel vu par le praticien, sur un iPhone émulé (Chromium sous
 // `devices['iPhone 13']`, jamais WebKit) : la connexion refusée puis ouverte, le mot de passe oublié, le dépôt d'une photo depuis
-// l'accueil et d'un PDF dans « Mes pièces », le refus d'un bordereau de télétransmission et d'un relevé OFX, l'ouverture d'un envoi,
+// l'accueil et d'un PDF dans « Mes pièces », le refus d'un bordereau de télétransmission, le dépôt d'un relevé OFX, l'ouverture d'un envoi,
 // « Ma banque » et « Mon année », la fenêtre des paiements de l'assurance maladie, une recette en espèces du jour dans « Ma caisse »
 // (son issue à la vue, entre la barre du haut et celle du bas), la correction d'un paiement en espèces, « Mon échéancier » et
 // « Sécurité du compte ». Le client d'essai porte « Dossier », « Banque » et « Caisse », sans « Ventes » (le levier
@@ -147,10 +147,16 @@ await etape('bordereau-refuse', async () => {
   await page.locator('input[type=file][multiple]').setInputFiles({ name: 'bordereau-octobre.pdf', mimeType: 'application/pdf', buffer: bordereau })
   await page.locator('.error-text[role=alert]', { hasText: /bordereau/i }).first().waitFor({ timeout: 15000 })
 })
-await etape('ofx-refuse', async () => {
-  // Le relevé OFX ne se dépose pas aujourd'hui (le seau `pieces` ne le prend pas) : le refus doit le dire, en clair.
+await etape('ofx-depose', async () => {
+  // Depuis PRAT-OFX-Q1 (A) (20/12/2026), un relevé OFX ou QIF se dépose dans « Mes pièces » : reconnu à son extension et à son
+  // contenu, rangé en relevé bancaire sans lecture. Avant, le banc attendait un refus (« format non pris en charge ») qui n'arrive plus.
   await page.locator('input[type=file][multiple]').setInputFiles({ name: 'releve-decembre.ofx', mimeType: 'application/x-ofx', buffer: Buffer.from('OFXHEADER:100\nDATA:OFXSGML\n<OFX></OFX>') })
-  await page.locator('.error-text[role=alert]', { hasText: /format non pris en charge/ }).first().waitFor({ timeout: 10000 })
+  const nom = page.getByText('releve-decembre.ofx', { exact: true }).first()
+  await nom.waitFor({ timeout: 15000 })
+  const ligne = nom.locator('xpath=ancestor::*[contains(., "Relevé bancaire")][1]')
+  if ((await ligne.count()) === 0) throw new Error('le relevé OFX déposé ne se range pas en « Relevé bancaire »')
+  const refus = await page.locator('.error-text[role=alert]', { hasText: /releve-decembre\.ofx|format non pris en charge/ }).count()
+  if (refus > 0) throw new Error('le relevé OFX déposé est refusé')
 })
 await etape('voir-un-envoi', async () => {
   const voir = page.locator('button:visible', { hasText: /^Voir$/ }).first()
