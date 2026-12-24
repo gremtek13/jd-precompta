@@ -1122,6 +1122,28 @@ describe('CotisationsTab — le verrou du dépôt d’un avis d’appel', () => 
     await liberer()
   })
 
+  // LE VERROU TENU PENDANT LA RELECTURE (relecture du 25/12/2026) : le dépôt réussi relançait la liste sans l'attendre, et le
+  // verrou se relâchait avant elle — un second avis, déposé pendant la relecture, partait sur une liste d'avant.
+  it('un second dépôt pendant la relecture qui suit le premier n’envoie rien', async () => {
+    monter()
+    await screen.findByText(/Ajouter une échéance/)
+    // La relecture qui suit l'insertion du document reste sans réponse tant que le test ne la relâche pas.
+    faux.surInsertion = () => { faux.retenue = new Promise<void>((r) => { faux.relacher = r }) }
+
+    await act(async () => { fireEvent.change(champDeDepot(), { target: { files: [avis()] } }) })
+    expect(faux.insertions.filter((i) => i.table === 'documents_divers')).toHaveLength(1)
+    await act(async () => { fireEvent.change(champDeDepot(), { target: { files: [avis()] } }) })
+    expect(faux.envois).toHaveLength(1)
+
+    faux.surInsertion = null
+    const relacher = faux.relacher
+    faux.retenue = null
+    await act(async () => { relacher?.() })
+    // La relecture revenue, le verrou se relâche : un nouveau dépôt part.
+    await act(async () => { fireEvent.change(champDeDepot(), { target: { files: [avis()] } }) })
+    await waitFor(() => expect(faux.envois).toHaveLength(2))
+  })
+
   it('relâche le verrou sur un envoi refusé, pour laisser déposer de nouveau', async () => {
     faux.erreurEnvoi = { message: 'stockage indisponible' }
     monter()

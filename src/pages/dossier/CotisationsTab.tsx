@@ -825,7 +825,8 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
           const doublon = estLeDoublonDeLEmpreinte(insertError, EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE)
           if (bilan.restes.length === 0 && doublon) {
             setError('Ce fichier est déjà présent dans ce dossier (Pièces ou Documents) — pas réajouté.')
-            load()
+            // La relecture attendue AVANT que le verrou se relâche (relecture du 25/12/2026).
+            await load()
             return
           }
           if (bilan.restes.length === 0) throw insertError
@@ -834,7 +835,6 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
         }
         throw new Error(avecLeFichierLaisse(messageErreur(insertError), fichierLaisseAuCabinet('incertain', 1)))
       }
-      load()
       if (convertie !== null) setAvisDuFichierConverti(avisDeConversion([convertie.nomOriginal]))
       const extraction = lecture.etat === 'lue' ? lecture.extraction : null
       setEcheancesProposees(extraction?.lecture_cotisation.echeances ?? [])
@@ -843,6 +843,10 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
       // ses échéances (ex. l'année suivante) alors que le reste a bien été trouvé — invisible
       // autrement.
       setDiagCotisation(extraction?.lecture_cotisation._diag_cotisation)
+      // La relecture ATTENDUE avant que le verrou se relâche (relecture du 25/12/2026) : non attendue, un second avis déposé
+      // pendant elle partait sur la liste d'avant. Lancée après les propositions, qui s'affichent dès maintenant, sous
+      // « en cours de lecture » tant qu'elle n'est pas revenue (la création l'attend, `loading`).
+      await load()
     } catch (err) {
       setError(messageErreur(err))
     } finally {
