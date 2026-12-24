@@ -3,7 +3,7 @@ import { supabase } from './supabase'
 import { lireTout } from './lectureComplete'
 import { cleDuFichierDepose } from './cleDuFichier'
 import {
-  ACHAT_PAR_DEFAUT, hashFichier, LABEL_CLASSIFICATION, orientationDe, pdfTropLourdPourEtreLu, textractPeutLire,
+  ACHAT_PAR_DEFAUT, fichierDejaPresent, hashFichier, LABEL_CLASSIFICATION, orientationDe, pdfTropLourdPourEtreLu, textractPeutLire,
   type ExtractionResult,
 } from './extraction'
 import { ceQuiManque, LECTURE_RATEE_CABINET, lectureIncompleteCabinet, PDF_NON_LU_CABINET, SI_C_EST_UNE_FACTURE } from './lectureDesPieces'
@@ -161,6 +161,18 @@ async function importerLeFichier(params: ParametresDeLImport): Promise<ResultatI
   const montants = orientation !== null && orientation.destination !== 'documents'
     ? await montantsPourPiece(extraction ?? {}, extraction?.date_piece ?? null)
     : null
+
+  // L'EMPREINTE RELUE EN BASE JUSTE AVANT L'ENVOI (24/12/2026, le balayage des insertions du navigateur ; la règle de
+  // lib/relectureAvantDEcrire.ts) : `hashsConnus` est lu UNE fois, au départ du lot, et un lot de cent fichiers lus un à un dure
+  // des minutes. Rien en base n'est unique sur (dossier_id, storage_hash) : le même dossier importé de deux onglets, ou un
+  // fichier déposé entre-temps par le client ou reçu par e-mail, entrait deux fois — deux pièces que la 2035 compte chacune
+  // une fois validées. Relue ici, après la lecture (le plus long) et avant l'envoi, l'empreinte déjà au dossier écarte le
+  // fichier comme un doublon ; une vérification illisible LÈVE (`fichierDejaPresent`) : le fichier est en erreur, rejouable,
+  // jamais importé sur une réponse qu'on n'a pas lue. Reste la fenêtre de l'envoi lui-même, que seule la base fermerait.
+  if (await fichierDejaPresent(dossierId, hash)) {
+    hashsConnus.add(hash)
+    return { statut: 'doublon', message: 'Déjà présent dans ce dossier — ignoré' }
+  }
 
   onProgress?.('upload')
   // La clé sans le nom du fichier (PATIENT-Q2 (A)) : le nom reste dans la ligne.

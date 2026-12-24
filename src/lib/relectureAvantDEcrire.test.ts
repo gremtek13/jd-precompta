@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ECRITURES_DE_LA_PIECE_CHANGEES, RELEVE_CHANGE_DEPUIS_L_APERCU, memesLignes, phraseDeLaRelectureIncomplete,
+  ECHEANCES_CHANGEES_DEPUIS_LA_LECTURE, ECRITURES_DE_LA_PIECE_CHANGEES, RELEVE_CHANGE_DEPUIS_L_APERCU, memesEcheances, memesLignes, phraseDeLaRelectureIncomplete,
   phraseDesPiecesEcritesDepuisLaLecture, piecesEcritesDepuisLaLecture,
 } from './relectureAvantDEcrire'
 
@@ -47,5 +47,29 @@ describe('les phrases', () => {
     expect(ECRITURES_DE_LA_PIECE_CHANGEES).toContain('Rien n’est retiré ni écrit')
     expect(ECRITURES_DE_LA_PIECE_CHANGEES).toContain('relancez « Régénérer »')
     expect(RELEVE_CHANGE_DEPUIS_L_APERCU).toContain('Rien n’est importé, pour n’importer aucun mouvement deux fois')
+  })
+})
+
+// La création d'un échéancier lu sur un avis (onglet Cotisations) : le sort de chaque échéance de l'avis se juge sur la date,
+// l'organisme, le montant appelé et le marqueur des échéances lues.
+describe('memesEcheances', () => {
+  const e = (o: Partial<{ id: string; echeance: string; organisme: string | null; montant_appele: number; previsionnel: boolean }> = {}) =>
+    ({ id: 'c1', echeance: '2026-03-05', organisme: 'urssaf', montant_appele: 420, previsionnel: false, ...o })
+  it('les mêmes échéances, dans un autre ordre, un organisme absent égal à nul : la lecture tient', () => {
+    expect(memesEcheances([e(), e({ id: 'c2' })], [e({ id: 'c2' }), e()])).toBe(true)
+    expect(memesEcheances([e({ organisme: undefined })], [e({ organisme: null })])).toBe(true)
+    expect(memesEcheances([], [])).toBe(true)
+  })
+  it('une échéance ajoutée, retirée, ou changée de date, d’organisme, de montant ou de marqueur : elle ne tient plus', () => {
+    expect(memesEcheances([], [e()])).toBe(false)
+    expect(memesEcheances([e(), e({ id: 'c2' })], [e()])).toBe(false)
+    expect(memesEcheances([e()], [e({ echeance: '2026-04-05' })])).toBe(false)
+    expect(memesEcheances([e()], [e({ organisme: 'carmf' })])).toBe(false)
+    expect(memesEcheances([e()], [e({ montant_appele: 420.01 })])).toBe(false)
+    expect(memesEcheances([e()], [e({ previsionnel: true })])).toBe(false)
+  })
+  it('dit ce qui n’est pas créé', () => {
+    expect(ECHEANCES_CHANGEES_DEPUIS_LA_LECTURE).toContain('Rien n’est créé, pour ne compter aucune cotisation deux fois dans la 2035')
+    expect(phraseDeLaRelectureIncomplete('creer-echeances', 'coupure')).toContain('(coupure) : rien n’est créé')
   })
 })

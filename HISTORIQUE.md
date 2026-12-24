@@ -61573,3 +61573,12 @@ Immobilisations (le nom d'un bien inscrit) et Clôture (la demande de validation
 (`lib/regleDuTiersDesPiecesLecture.ts`) : le code NAF de la page, et les imports comptés comme l'assistant les compte, plus ceux que lit la section de Banque.
 Baissé : la règle d'hier, aucune requête (testé). Levé : tant que la règle n'est pas lue, le côté fermé et aucun geste qui écrit, dit (`phraseDuTiersNonLu`).
 Les affichages et le lettrage gardent les pièces lues. Le scanner finit sans exception ; chaque écran a son test des deux états, mutations vérifiées.
+
+### 24/12/2026 — LES INSERTIONS DU NAVIGATEUR BALAYÉES : L'ÉCHÉANCIER D'UN AVIS ET L'IMPORT EN LOT RELISENT AVANT D'ÉCRIRE
+
+Balayage de tous les `.insert(` et `.upsert(` de `src/` (index uniques et déclencheurs relus en production). Deux formes de plus, sans rien en base : la
+création de l'échéancier lu sur un avis (Cotisations), jugée sur la liste de l'onglet, créait de nouveau tout l'échéancier d'un second onglet — chaque
+cotisation deux fois en BT et BK, sans aucun signal ; l'import en lot (Importer un dossier, Ajouter des documents) lisait les empreintes une fois au départ
+d'un lot de plusieurs minutes, et le même fichier importé depuis d'ailleurs entrait deux fois. Remède : les échéances relues juste avant de créer
+(`memesEcheances`), l'empreinte relue par fichier juste avant l'envoi (`fichierDejaPresent`), tests et mutations mordantes. Protégés en base : le bien
+d'une pièce, la connexion, la réception, sous-dossiers, catégories, règles, clôture, restauration ; le rapprochement et les dépôts relisent déjà juste avant.
