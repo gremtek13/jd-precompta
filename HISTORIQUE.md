@@ -61621,3 +61621,14 @@ levé, un dossier hors santé sans vente à l'octet (packGenerator.test.ts). CAT
 sectionAssuranceMaladie, au jeton de l'appelant, 422 avant le texte et toute dépense) et sa jumelle (lib/propositionDeCategorieOfferte.ts, la règle en 3e paramètre, que
 PiecesTab tient par `useRegleDeSante` : le code NAF de la page, les imports comptés drapeau levé seulement) ; edgeRefusDesPiecesAutresEnSante.test.ts joue les deux états.
 Limite : comme l'assistant, un dossier sans code NAF lisible est tenu pour un dossier de santé (ses pièces « autre » sans proposition, leur tiers tu au pack).
+
+### 24/12/2026 — LA SUITE REJOUÉE SOUS L'HORLOGE DE 2027
+
+Toute la suite rejouée sous `faketime`, par lots de cent fichiers, `TZ=Europe/Paris`, aux 01/01/2027 à 0 h 30, 05/01 à 10 h, 01/02 à 9 h et
+15/03 à 10 h : les 1 095 fichiers de « logique » (24 512 tests) verts aux quatre dates, et en UTC au 31/12/2026 à 23 h 30 ; les 338 fichiers
+d'écran (8 040 tests) verts aux 01/01, 01/02 et 15/03 (le 05/01 l'avait été par l'entrée d'avant). Aucun défaut de l'application, aucune valeur
+de 2027 qui lève. Rouges en UTC seulement, au 31/12/2026 à 23 h 30 (le 01/01/2027 à Paris, l'heure où la CI en deux fuseaux tourne encore sous
+2026) : 39 cas de six fichiers d'écran (DossiersList, son `.ouverture`, BalanceCard, EstimationTab, FinancementTab, PremiereAnneeTenueCard),
+qui tiraient l'année de l'horloge de la machine (`new Date().getFullYear()`) quand l'écran compte au jour de Paris ; leur année se lit
+désormais par `anneeEtMoisEcoules()`, comme l'écran : les 338 fichiers d'écran rejoués en UTC à cette heure-là, verts, et les six aux quatre
+dates et au jour réel. Pas joués : les écrans en UTC aux trois autres dates.
