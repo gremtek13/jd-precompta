@@ -9,6 +9,10 @@ import { ORIGINAUX_DES_IMPORTS_PREVUS, poidsFaceALaBorne, preparerContenu, TAILL
 import { retirerEtVerifier } from './stockage'
 import { messageErreur } from './messageErreur'
 import { CONNEXION_COUPEE, estUneCoupureDuReseau } from './coupureDuReseau'
+import { PACK_SANS_NOM_DE_PATIENT_PREVU } from './packSansNomDePatientDrapeau'
+import { tiersDuPack, tiersTuDansLePack } from './tiersDuPack'
+import { regleDeSante, TIERS_DES_PIECES_COMME_HIER, type TiersDesPiecesEnSante } from './tiersDesPiecesEnSante'
+import { lireLaSanteDuDossier } from './santeDuDossierLecture'
 
 const FOLDER_BY_TYPE: Record<string, string> = {
   achat: '01_Achats',
@@ -29,9 +33,10 @@ const FOLDER_BY_TYPE: Record<string, string> = {
 const EXTENSION = /\.([A-Za-z0-9]{1,5})$/
 const LONGUEUR_DU_TIERS = 60
 
-function pieceFileName(p: Piece): { racine: string; extension: string } {
+function pieceFileName(p: Piece, regle: TiersDesPiecesEnSante): { racine: string; extension: string } {
   const ext = (EXTENSION.exec(p.nom_fichier)?.[1] ?? EXTENSION.exec(p.storage_path)?.[1] ?? 'pdf').toLowerCase()
-  const tiers = slugify(p.tiers ?? '').slice(0, LONGUEUR_DU_TIERS).replace(/_$/, '') || 'Inconnu'
+  // Le tiers que le pack écrit (PATIENT-PACK-Q1, lib/tiersDuPack.ts) : le tiers lu, sauf, le drapeau levé, celui que le FEC tait.
+  const tiers = slugify(tiersDuPack(p, regle) ?? '').slice(0, LONGUEUR_DU_TIERS).replace(/_$/, '') || 'Inconnu'
   const montant = p.montant_ttc != null ? `${p.montant_ttc.toFixed(2)}€` : 'montant_inconnu'
   const date = p.date_piece ?? 'sans_date'
   return { racine: `${date}_${tiers}_${montant}`, extension: `.${ext}` }
@@ -53,10 +58,11 @@ function pieceFileName(p: Piece): { racine: string; extension: string } {
 // LISIBLE, que le comptable ouvre là où il ne lirait pas le XML : sous le nom de l'original suivi de
 // « _lisible », décidé dans la même passe et sur le même ensemble, pour qu'elle n'écrase rien et que rien
 // ne l'écrase.
-function nommerPieces(pieces: Piece[]): Map<string, { original: string; lisible: string | null }> {
-  const utilises = new Set<string>()
+function nommerPieces(
+  pieces: Piece[], regle: TiersDesPiecesEnSante, utilises: Set<string>,
+): Map<string, { original: string; lisible: string | null }> {
   return new Map(pieces.map((p) => {
-    const { racine, extension } = pieceFileName(p)
+    const { racine, extension } = pieceFileName(p, regle)
     const original = nomUnique(racine, extension, utilises)
     const lisible = p.lisible_path
       ? nomUnique(`${original.slice(0, original.length - extension.length)}_lisible`, '.pdf', utilises)
@@ -236,13 +242,23 @@ async function remplirZipDossier(
 
   const originaux = ORIGINAUX_DES_IMPORTS_PREVUS ? await lireLesOriginaux(dossierId, periodeDebut, periodeFin) : []
 
+  // LE PACK SANS NOM DE PATIENT (PATIENT-PACK-Q1 (A), lib/tiersDuPack.ts) : le drapeau levé, le code NAF et les imports de
+  // l'assurance maladie du dossier se lisent (une lecture ratée tient le dossier pour un dossier de santé, le côté fermé) ; baissé,
+  // rien ne se lit, et la règle d'hier écrit le pack à l'octet.
+  const regle: TiersDesPiecesEnSante = PACK_SANS_NOM_DE_PATIENT_PREVU
+    ? await lireLaSanteDuDossier(dossierId).then(({ codeNaf, imports }) => regleDeSante(codeNaf, imports))
+    : TIERS_DES_PIECES_COMME_HIER
+
   const allPieces = lecturePieces.lignes
   const included = allPieces.filter((p) => p.statut === 'validee')
   const pending = allPieces.filter((p) => p.statut === 'a_valider')
 
   // --- ZIP : pièces classées par type ---
   const piecesFolder = destination.folder('Pieces')!
-  const nomDeLaPiece = nommerPieces(included)
+  // Un seul ensemble de noms pour tout le pack : ceux de l'archive d'abord, comme hier, puis les noms bâtis des pièces hors de
+  // l'archive dont le pack tait le nom déposé — aucun ne désigne un fichier de l'archive qu'il n'est pas.
+  const nomsUtilises = new Set<string>()
+  const nomDeLaPiece = nommerPieces(included, regle, nomsUtilises)
   const manquantes: string[] = []
   // La raison de chaque manque, que la feuille « Pièces manquantes » écrit : un chemin hors du dossier n'est pas un fichier
   // introuvable, et le comptable ne doit pas chercher un fichier perdu là où il faut corriger un chemin.
@@ -301,7 +317,7 @@ async function remplirZipDossier(
   const avecLisible = included.some((p) => nomDeLaPiece.get(p.id)!.lisible !== null)
   const recapRows: { Date: string; Tiers: string; Type: string; Catégorie: string; 'Montant HT': number | string; TVA: number | string; 'Montant TTC': number | string; Fichier: string; 'Version lisible'?: string }[] = included.map((p) => ({
     Date: p.date_piece ?? '',
-    Tiers: p.tiers ?? '',
+    Tiers: tiersDuPack(p, regle) ?? '',
     Type: p.type_piece,
     Catégorie: categorieLabel(p.categorie_id),
     'Montant HT': p.montant_ht ?? '',
@@ -325,12 +341,19 @@ async function remplirZipDossier(
   }
   const resumeRows = [...parCategorie.entries()].map(([categorie, total]) => ({ Catégorie: categorie, 'Total TTC': total / 100 }))
 
+  // Hors de l'archive, le nom DÉPOSÉ d'une pièce dont le pack tait le tiers laisse la place au nom bâti, sur la règle de l'archive
+  // (la date, le mot, le montant ; unique et triable) ; toute autre garde le sien, comme hier.
+  const nomHorsDeLArchive = (() => {
+    const bati = nommerPieces([...pending, ...sansDate].filter((p) => tiersTuDansLePack(p, regle)), regle, nomsUtilises)
+    return (p: Piece) => bati.get(p.id)?.original ?? p.nom_fichier
+  })()
+
   const wb = new ExcelJS.Workbook()
   ajouterFeuille(wb, 'Récap', recapRows)
   ajouterFeuille(wb, 'Résumé par catégorie', resumeRows)
   if (pending.length > 0) {
     const pendingRows = pending.map((p) => ({
-      Date: p.date_piece ?? '', Tiers: p.tiers ?? '', Fichier: p.nom_fichier,
+      Date: p.date_piece ?? '', Tiers: tiersDuPack(p, regle) ?? '', Fichier: nomHorsDeLArchive(p),
       Statut: 'À valider — non inclus dans ce pack',
     }))
     ajouterFeuille(wb, 'Pièces à valider', pendingRows)
@@ -354,7 +377,7 @@ async function remplirZipDossier(
   // Ces pièces-là ne manquent pas à cette période en particulier, elles manquent à toutes.
   if (sansDate.length > 0) {
     ajouterFeuille(wb, 'Pièces sans date', sansDate.map((p) => ({
-      Tiers: p.tiers ?? '', Fichier: p.nom_fichier, 'Montant TTC': p.montant_ttc ?? '',
+      Tiers: tiersDuPack(p, regle) ?? '', Fichier: nomHorsDeLArchive(p), 'Montant TTC': p.montant_ttc ?? '',
       Statut: "Validée mais sans date : rattachable à aucune période, donc absente de ce pack comme de tous les autres. Lui donner une date pour qu'elle y entre.",
     })))
   }
@@ -368,7 +391,7 @@ async function remplirZipDossier(
 
   return {
     nbPieces: included.length, totalTtc, excelBlob, manquantes: [...manquantes, ...originauxManquants],
-    sansDate: sansDate.map((p) => `${p.tiers ?? 'Tiers inconnu'} — ${p.nom_fichier}`),
+    sansDate: sansDate.map((p) => `${tiersDuPack(p, regle) ?? 'Tiers inconnu'} — ${nomHorsDeLArchive(p)}`),
   }
 }
 

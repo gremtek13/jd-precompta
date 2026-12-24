@@ -8,6 +8,7 @@ import { REFUS_GARDE_JUMELLE, REFUS_VALIDATION_D_UNE_VENTE } from '../../lib/exe
 import { remplirModele } from '../../lib/encaissementsFactures'
 import type { Piece } from '../../lib/types'
 import { ECARTS_ET_DECLARATIONS_VIDES } from '../../test/ereportingDeLaPiece'
+import { TIERS_DES_PIECES_COMME_HIER } from '../../lib/tiersDesPiecesEnSante'
 
 // CE QUE CETTE PIÈCE EST, DANS LA FICHE D'UNE PIÈCE (ligne 28.6 : étapes VF1b et VF6c) : ce que la fiche fait de ce que l'écran
 // qui l'ouvre lui donne, et de ce qu'elle lit elle-même — le geste est offert sur une pièce de vente quand l'écran a lu les
@@ -117,7 +118,7 @@ function piece(o: Partial<Piece> = {}): Piece {
 
 function monter(p: Piece | null, exemplaire?: DonneesExemplaire | null, venteEmise?: React.ComponentProps<typeof FichePiece>['venteEmise']) {
   return render(
-    <FichePiece
+    <FichePiece santeDuDossier={TIERS_DES_PIECES_COMME_HIER}
       dossierId={D} categories={[]} sousDossiers={[]} tiersCategories={[]} tiersCategoriesCabinet={[]} tiersConnus={[]}
       piece={p} commentaires={[]} onClose={() => {}} onSaved={() => {}} onCommentaireAjoute={() => {}} onCommentaireSupprime={() => {}}
       horsDeFrance={HORS_DE_FRANCE} exemplaire={exemplaire} venteEmise={venteEmise}

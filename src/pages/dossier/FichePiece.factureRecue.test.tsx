@@ -6,6 +6,7 @@ import type { DonneesHorsDeFrance } from './FicheHorsDeFrance'
 import { ECARTS_ET_DECLARATIONS_VIDES } from '../../test/ereportingDeLaPiece'
 import { factureRecueCii, octetsDe, SIREN_DU_DOSSIER } from '../../test/factureRecue'
 import type { OriginalRecu } from '../../lib/factureRecueLecture'
+import { TIERS_DES_PIECES_COMME_HIER } from '../../lib/tiersDesPiecesEnSante'
 
 // « LIRE LA FACTURE ÉLECTRONIQUE » (B4R-Q1, tranchée le 12/11/2026 : « (A) Un bouton du cabinet dans la fiche »). La facture
 // d'achat reçue par l'accès « Achats » arrive « à valider », sans montants ; le cabinet la relit d'un clic par le lecteur du
@@ -86,7 +87,7 @@ function pieceRecue(o: Partial<Piece> = {}): Piece {
 
 function monter(piece: Piece = pieceRecue(), figeePar: string | null = null) {
   render(
-    <FichePiece
+    <FichePiece santeDuDossier={TIERS_DES_PIECES_COMME_HIER}
       dossierId="d1" categories={[]} sousDossiers={[]} tiersCategories={[]} tiersCategoriesCabinet={[]} tiersConnus={[]}
       piece={piece} commentaires={[]} onClose={() => {}} onSaved={() => {}} horsDeFrance={HORS_DE_FRANCE}
       onCommentaireAjoute={() => {}} onCommentaireSupprime={() => {}} figeePar={figeePar}

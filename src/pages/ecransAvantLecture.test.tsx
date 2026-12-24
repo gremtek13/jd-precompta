@@ -114,6 +114,7 @@ import { ECARTS_ET_DECLARATIONS_VIDES } from '../test/ereportingDeLaPiece'
 import { PLAN_PAR_DEFAUT } from '../lib/planComptable'
 import { ROLES_DE_LA_BASE } from '../test/rolesDeLaBase'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT, modeleDeTest } from '../test/modeles'
+import { TIERS_DES_PIECES_COMME_HIER } from '../lib/tiersDesPiecesEnSante'
 
 // LE VIDE EST UNE AFFIRMATION, ET AUCUN ÉCRAN NE LA FAIT AVANT D'AVOIR LU (CLAUDE.md, « Lectures et écritures »).
 //
@@ -555,7 +556,7 @@ const ECRANS: Ecran[] = [
   ) },
   { nom: 'FichePiece', fichier: 'pages/dossier/FichePiece.tsx', rendre: () => (
     <Dossier1>
-      <FichePiece
+      <FichePiece santeDuDossier={TIERS_DES_PIECES_COMME_HIER}
         dossierId="d1" categories={[]} sousDossiers={[]} tiersCategories={[]} tiersCategoriesCabinet={[]} tiersConnus={[]}
         piece={piece()} commentaires={[]} onClose={rien} onSaved={rien} onCommentaireAjoute={rien} onCommentaireSupprime={rien}
         horsDeFrance={FICHES_RECUES}
@@ -568,7 +569,7 @@ const ECRANS: Ecran[] = [
   // l'écran appelant les rende : ce cas est joué par ExemplaireDeLaFacture.test.tsx, la lecture n'étant pas la sienne.
   { nom: 'FichePiece (exemplaire : factures lues en partie)', fichier: 'pages/dossier/FichePiece.tsx', rendre: () => (
     <Dossier1>
-      <FichePiece
+      <FichePiece santeDuDossier={TIERS_DES_PIECES_COMME_HIER}
         dossierId="d1" categories={[]} sousDossiers={[]} tiersCategories={[]} tiersCategoriesCabinet={[]} tiersConnus={[]}
         piece={piece({ type_piece: 'vente' })} commentaires={[]} onClose={rien} onSaved={rien}
         onCommentaireAjoute={rien} onCommentaireSupprime={rien} horsDeFrance={FICHES_RECUES}
@@ -585,7 +586,7 @@ const ECRANS: Ecran[] = [
   // (`designer_exemplaire_facture`, `declarer_vente_hors_des_factures`…).
   { nom: 'FichePiece (ce que la pièce est : factures lues)', fichier: 'pages/dossier/FichePiece.tsx', rendre: () => (
     <Dossier1>
-      <FichePiece
+      <FichePiece santeDuDossier={TIERS_DES_PIECES_COMME_HIER}
         dossierId="d1" categories={[]} sousDossiers={[]} tiersCategories={[]} tiersCategoriesCabinet={[]} tiersConnus={[]}
         piece={piece({ type_piece: 'vente' })} commentaires={[]} onClose={rien} onSaved={rien}
         onCommentaireAjoute={rien} onCommentaireSupprime={rien} horsDeFrance={FICHES_RECUES}
@@ -613,7 +614,7 @@ const ECRANS: Ecran[] = [
     <Dossier1><PurgeDesEmpreintesAssuranceMaladie dossierId="d1" /><PurgeDesConversationsDeLAssistant dossierId="d1" /></Dossier1>
   ) },
   { nom: 'PacksTab', fichier: 'pages/dossier/PacksTab.tsx', rendre: () => <Dossier1><PacksTab dossierId="d1" dossierNom="Dossier fictif" /></Dossier1> },
-  { nom: 'PiecesTab', fichier: 'pages/dossier/PiecesTab.tsx', rendre: () => <Dossier1><PiecesTab dossierId="d1" ventesParLesFactures={false} /></Dossier1> },
+  { nom: 'PiecesTab', fichier: 'pages/dossier/PiecesTab.tsx', rendre: () => <Dossier1><PiecesTab codeNaf={undefined} dossierId="d1" ventesParLesFactures={false} /></Dossier1> },
   { nom: 'PlateformeClientModal', fichier: 'pages/dossier/PlateformeClientModal.tsx', rendre: () => (
     <Dossier1><PlateformeClientModal espace="cabinet" dossierId="d1" dossierSiret="12345678901234" ventesParLesFactures={false} onClose={rien} onImported={rien} /></Dossier1>
   ) },

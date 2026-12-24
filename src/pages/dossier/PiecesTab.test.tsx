@@ -373,7 +373,7 @@ function monter(annee: number | 'toutes', ventesParLesFactures = false) {
   return render(
     <FournisseurPanneauDroit>
       <AnneeProvider defaut={annee}>
-        <PiecesTab dossierId="dossier-de-test" ventesParLesFactures={ventesParLesFactures} />
+        <PiecesTab codeNaf={undefined} dossierId="dossier-de-test" ventesParLesFactures={ventesParLesFactures} />
       </AnneeProvider>
       <EmplacementPanneauDroit />
     </FournisseurPanneauDroit>,
@@ -537,7 +537,7 @@ describe('PiecesTab — les factures reçues de la plateforme du client', () => 
     render(
       <FournisseurPanneauDroit>
         <AnneeProvider defaut="toutes">
-          <PiecesTab dossierId="dossier-de-test" dossierSiret="12345678200010" ventesParLesFactures={false} />
+          <PiecesTab codeNaf={undefined} dossierId="dossier-de-test" dossierSiret="12345678200010" ventesParLesFactures={false} />
         </AnneeProvider>
         <EmplacementPanneauDroit />
       </FournisseurPanneauDroit>,
@@ -571,7 +571,7 @@ describe('PiecesTab — les factures reçues de la plateforme du client', () => 
       <ModulesFournis etat={{ etat: 'lus', ouverts }}>
         <FournisseurPanneauDroit>
           <AnneeProvider defaut="toutes">
-            <PiecesTab dossierId="dossier-de-test" dossierSiret="12345678200010" ventesParLesFactures={false} />
+            <PiecesTab codeNaf={undefined} dossierId="dossier-de-test" dossierSiret="12345678200010" ventesParLesFactures={false} />
           </AnneeProvider>
           <EmplacementPanneauDroit />
         </FournisseurPanneauDroit>
@@ -2613,7 +2613,7 @@ describe('PiecesTab — une pièce payée en espèces', () => {
     <AvecExercicesValides>
       <FournisseurPanneauDroit>
         <AnneeProvider defaut="toutes">
-          <PiecesTab dossierId="dossier-de-test" ventesParLesFactures={false} modele={modele} assujettiTva={false} />
+          <PiecesTab codeNaf={undefined} dossierId="dossier-de-test" ventesParLesFactures={false} modele={modele} assujettiTva={false} />
         </AnneeProvider>
         <EmplacementPanneauDroit />
       </FournisseurPanneauDroit>
@@ -2753,7 +2753,7 @@ describe('relecture C9b — supprimer une sélection qui porte une pièce payée
     <AvecExercicesValides>
       <FournisseurPanneauDroit>
         <AnneeProvider defaut="toutes">
-          <PiecesTab dossierId="dossier-de-test" ventesParLesFactures={false} modele={TRESORERIE} assujettiTva={false} />
+          <PiecesTab codeNaf={undefined} dossierId="dossier-de-test" ventesParLesFactures={false} modele={TRESORERIE} assujettiTva={false} />
         </AnneeProvider>
         <EmplacementPanneauDroit />
       </FournisseurPanneauDroit>
@@ -2918,7 +2918,7 @@ describe('PiecesTab — la fiche demandée par la Vue d’ensemble', () => {
     return render(
       <FournisseurPanneauDroit>
         <AnneeProvider defaut={2025}>
-          <PiecesTab dossierId="dossier-de-test" ventesParLesFactures={false} ficheDemandee={demande} onFicheDemandeePrise={prise} />
+          <PiecesTab codeNaf={undefined} dossierId="dossier-de-test" ventesParLesFactures={false} ficheDemandee={demande} onFicheDemandeePrise={prise} />
         </AnneeProvider>
         <EmplacementPanneauDroit />
       </FournisseurPanneauDroit>,

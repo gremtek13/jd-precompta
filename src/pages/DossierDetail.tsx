@@ -597,6 +597,7 @@ function PageDuDossier() {
                     // Le modèle et le statut, pour la fiche d'une pièce qui se règle par la caisse (ligne 26.6, étape C9b).
                     modele={modele} assujettiTva={dossier?.assujetti_tva ?? false}
                     ficheDemandee={ficheDemandee} onFicheDemandeePrise={() => setFicheDemandee(null)}
+                    codeNaf={dossier ? dossier.code_naf : undefined}
                   />
                 )}
                 {tab === 'factures' && modele && (

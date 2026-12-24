@@ -48,6 +48,12 @@ export const TIERS_DES_PIECES_COMME_HIER: TiersDesPiecesEnSante = { etat: 'comme
  *  sans défaut : la règle de la section, du côté fermé (`dossierDeSanteAuModele`). Le drapeau baissé, la règle d'hier. */
 export function regleDuTiersDesPieces(codeNaf: string | null | undefined, imports: ImportsDeLaSection): TiersDesPiecesEnSante {
   if (!TIERS_TU_DES_PIECES_AUTRES_EN_SANTE_PREVU) return TIERS_DES_PIECES_COMME_HIER
+  return regleDeSante(codeNaf, imports)
+}
+
+/** La même règle, sans le drapeau du FEC : pour un appelant qui a le sien (le pack, PATIENT-PACK-Q1 ; « Proposer une catégorie »,
+ *  PATIENT-CAT-Q1), et qui ne l'appelle que son drapeau levé. Le côté fermé de `dossierDeSanteAuModele`, sans défaut. */
+export function regleDeSante(codeNaf: string | null | undefined, imports: ImportsDeLaSection): TiersDesPiecesEnSante {
   return { etat: 'regle', sante: dossierDeSanteAuModele(codeNaf, imports) }
 }
 

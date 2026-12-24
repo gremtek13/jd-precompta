@@ -147,7 +147,7 @@ function rendre(ventesParLesFactures: boolean) {
   return render(
     <FournisseurPanneauDroit>
       <AnneeProvider defaut="toutes">
-        <PiecesTab dossierId={D} ventesParLesFactures={ventesParLesFactures} />
+        <PiecesTab codeNaf={undefined} dossierId={D} ventesParLesFactures={ventesParLesFactures} />
       </AnneeProvider>
       <EmplacementPanneauDroit />
     </FournisseurPanneauDroit>,

@@ -6,6 +6,7 @@ import type { Piece } from '../../lib/types'
 import type { PiecesRelues } from '../../lib/suppressionCoupee'
 import type { DonneesHorsDeFrance } from './FicheHorsDeFrance'
 import { ECARTS_ET_DECLARATIONS_VIDES } from '../../test/ereportingDeLaPiece'
+import { TIERS_DES_PIECES_COMME_HIER } from '../../lib/tiersDesPiecesEnSante'
 
 const HORS_DE_FRANCE: DonneesHorsDeFrance = {
   lecture: { fiches: [], taux: [], motif: null }, relire: async () => {}, anneeFigeante: null, gelIncomplet: null, pieces: [],
@@ -110,7 +111,7 @@ async function supprimer(rendu: typeof faux.rendu, relue?: PiecesRelues | null, 
   faux.retraits = []
   const surEnregistree = relue === undefined ? vi.fn() : vi.fn(async () => relue)
   render(
-    <FichePiece
+    <FichePiece santeDuDossier={TIERS_DES_PIECES_COMME_HIER}
       dossierId="d1" categories={[]} sousDossiers={[]} tiersCategories={[]} tiersCategoriesCabinet={[]} tiersConnus={[]}
       piece={pieceDeTest()} commentaires={[]} onClose={surFermee} onSaved={surEnregistree} horsDeFrance={HORS_DE_FRANCE}
       onCommentaireAjoute={() => {}} onCommentaireSupprime={() => {}}

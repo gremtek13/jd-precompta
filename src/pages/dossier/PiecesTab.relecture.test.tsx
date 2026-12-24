@@ -107,7 +107,7 @@ function rendre(defaut: 'toutes' | number = 'toutes') {
   return render(
     <FournisseurPanneauDroit>
       <AnneeProvider defaut={defaut}>
-        <PiecesTab dossierId={D} ventesParLesFactures={false} />
+        <PiecesTab codeNaf={undefined} dossierId={D} ventesParLesFactures={false} />
       </AnneeProvider>
       <EmplacementPanneauDroit />
     </FournisseurPanneauDroit>,

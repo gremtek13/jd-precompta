@@ -39,6 +39,7 @@ import { ouvrirJustificatif } from '../../lib/depot'
 import { libelleIssue, type PropositionCategorie } from '../../lib/categorisationIa'
 import { proposerCategorie } from '../../lib/propositionCategorie'
 import { propositionDeCategorieOfferte } from '../../lib/propositionDeCategorieOfferte'
+import type { TiersDesPiecesEnSante } from '../../lib/tiersDesPiecesEnSante'
 import { AUCUNE_PIECE_SUPPRIMEE, messageBilanSuppressionPieces } from '../../lib/bilanSuppression'
 import { PASTILLE_DE_LA_MARQUE, type MarqueDeLaPiece } from '../../lib/ventesJumelles'
 import { enregistrerNoteInterne, lireNoteInterne, noteModifiee, type LectureNoteInterne } from '../../lib/notesInternes'
@@ -153,6 +154,10 @@ interface Props {
   // montant, du même fournisseur, à sept jours au plus — chacune des deux fiches nomme l'autre —, ou rien. En attention, jamais
   // un refus : deux achats identiques existent, et le geste reste « Supprimer », sur la pièce en trop.
   doublonProbable?: string | null
+  // LA RÈGLE DE SANTÉ DU DOSSIER (PATIENT-CAT-Q1, lib/propositionDeCategorieOfferte.ts) : « Proposer une catégorie » ne s'offre pas
+  // sur une pièce « autre » d'un dossier de santé, `REFUS_DES_PIECES_AUTRES_EN_SANTE` levé. OBLIGATOIRE : l'onglet la tient
+  // (`useRegleDeSante`), `comme_hier` le drapeau baissé, sans une lecture de plus.
+  santeDuDossier: TiersDesPiecesEnSante
 }
 
 /**
@@ -178,7 +183,7 @@ function memeMontant(saisie: string, montant: number | null | undefined): boolea
   return montant !== null && montant !== undefined && nombreAffichable(saisie, MONTANT_SIGNE) === montant
 }
 
-export default function FichePiece({ dossierId, categories, sousDossiers, tiersCategories, tiersCategoriesCabinet, tiersConnus, piece, commentaires: commentairesInitiaux, onClose, onSaved, onCommentaireAjoute, onCommentaireSupprime, navigation, rapprochee = false, onValidee, onModifiee, sansTexteLu = false, figeePar = null, citeePar = null, remplacementRetenu = null, venteEmise = null, horsDeFrance, exemplaire = null, caisse = null, doublonProbable = null }: Props) {
+export default function FichePiece({ dossierId, categories, sousDossiers, tiersCategories, tiersCategoriesCabinet, tiersConnus, piece, commentaires: commentairesInitiaux, onClose, onSaved, onCommentaireAjoute, onCommentaireSupprime, navigation, rapprochee = false, onValidee, onModifiee, sansTexteLu = false, figeePar = null, citeePar = null, remplacementRetenu = null, venteEmise = null, horsDeFrance, exemplaire = null, caisse = null, doublonProbable = null, santeDuDossier }: Props) {
   const fige = piece !== null && figeePar !== null
   // « Proposer une catégorie » appartient à l'assistant (conception 56, OPT3) ; la règle apprise reste au socle.
   const { ouverts: modulesOuverts } = useModulesOuverts()
@@ -1343,7 +1348,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
               </button>
             </div>
           ) : !regle && !sansTexteLu && estOuvert('assistant', modulesOuverts)
-            && propositionDeCategorieOfferte(typePiece, piece?.type_piece ?? null) && (
+            && propositionDeCategorieOfferte(typePiece, piece?.type_piece ?? null, santeDuDossier) && (
             <div className="proposition-categorie">
               {categorieProposee && propositionAffichee ? (
                 <>

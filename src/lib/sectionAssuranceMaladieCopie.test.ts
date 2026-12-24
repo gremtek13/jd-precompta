@@ -118,3 +118,33 @@ describe('la copie du bloc sectionAssuranceMaladie dans agent-comptable', () => 
     expect(lire(executerModule<Copie>(refusCompte))).not.toEqual(lire(module))
   })
 })
+
+// LA MÊME COPIE DANS proposer-categorie (PATIENT-CAT-Q1 (A), préparée le 24/12/2026 derrière `REFUS_DES_PIECES_AUTRES_EN_SANTE`,
+// baissée) : la fonction juge par elle qu'une pièce « autre » est d'un dossier de santé, au côté fermé de l'assistant. Les mêmes
+// questions : au caractère près, exécutée seule contre le module, et servie par la fonction sans rien redéfinir hors du bloc (le
+// refus lui-même se joue en HTTP, edgeRefusDesPiecesAutresEnSante.test.ts).
+describe('la copie du bloc sectionAssuranceMaladie dans proposer-categorie', () => {
+  const PROPOSER = readFileSync(new URL('../../supabase/functions/proposer-categorie/index.ts', import.meta.url), 'utf8')
+
+  it('au caractère près le bloc de src/lib/sectionAssuranceMaladie.ts', () => {
+    expect(blocDe(PROPOSER, 'proposer-categorie')).toBe(ORIGINE)
+  })
+
+  it('exécutée seule, la copie rend ce que rend le module, sur toute la grille ; un côté fermé retiré se voit', () => {
+    const copie = blocDe(PROPOSER, 'proposer-categorie')
+    expect(lire(executerModule<Copie>(copie))).toEqual(lire(module))
+    const ouvert = copie.replace(".offerte || imports === 'inconnu'", '.offerte')
+    expect(ouvert).not.toBe(copie)
+    expect(lire(executerModule<Copie>(ouvert))).not.toEqual(lire(module))
+  })
+
+  it('proposer-categorie s’en sert, sans rien redéfinir hors du bloc : le code NAF et les deux imports au jeton de l’appelant', () => {
+    const horsBloc = PROPOSER.replace(ORIGINE, '')
+    for (const nom of ['sectionAssuranceMaladie', 'codeNafLu', 'importsDesComptes', 'dossierDeSanteAuModele', 'regleDuCode']) {
+      expect(horsBloc, nom).not.toMatch(new RegExp(`(?:function|const|let|var) ${nom}\\b`))
+    }
+    expect(horsBloc).toContain('supabaseAsCaller.from("imports_assurance_maladie").select("id", { count: "exact", head: true }).eq("dossier_id", piece.dossier_id)')
+    expect(horsBloc).toContain('supabaseAsCaller.from("imports_factures_assurance_maladie").select("id", { count: "exact", head: true }).eq("dossier_id", piece.dossier_id)')
+    expect(horsBloc.split('dossierDeSanteAuModele(codeNaf, importsDesComptes(comptesDesImports))').length - 1).toBe(1)
+  })
+})

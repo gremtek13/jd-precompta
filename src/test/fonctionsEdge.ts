@@ -717,6 +717,13 @@ const POLITIQUES_LECTURE: Record<string, Politique> = {
   // `ECRITURES_DES_SORTIES_PREVUES` est levée (07/12/2026) : `sorties_d_immobilisations_cabinet` (`admin_du_dossier`), le cabinet
   // du dossier seul — aucune branche client.
   sorties_d_immobilisations: (l, u, m) => adminDuDossier(m, u, l.dossier_id),
+  // LA SANTÉ DU DOSSIER, que `proposer-categorie` lit au jeton de l'appelant sa constante `REFUS_DES_PIECES_AUTRES_EN_SANTE` levée
+  // (PATIENT-CAT-Q1) : `dossiers_select` (le cabinet du dossier, ou un accès client par `memberships`), et
+  // `imports_assurance_maladie_lecture` et `imports_factures_assurance_maladie_lecture` (`admin_du_dossier`), avec leur branche
+  // `_lecture_banque` (`client_du_dossier(dossier_id, 'banque')`).
+  dossiers: (l, u, m) => adminDuDossier(m, u, l.id) || membreDuDossier(m, u, l.id),
+  imports_assurance_maladie: (l, u, m) => adminDuDossier(m, u, l.dossier_id) || clientDuDossier(m, u, l.dossier_id, 'banque'),
+  imports_factures_assurance_maladie: (l, u, m) => adminDuDossier(m, u, l.dossier_id) || clientDuDossier(m, u, l.dossier_id, 'banque'),
 }
 
 /** Qui appelle une fonction SQL : le compte de la session (nul sous une clé seule), et le rôle sous lequel PostgREST la sert. */
