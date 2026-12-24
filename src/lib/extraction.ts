@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { COUPURE_D_UNE_LECTURE, estUneCoupureDuReseau } from './coupureDuReseau'
 import { codeDeLErreurFonction, extraireErreurFonction } from './invokeErreur'
 import type { CategorieDocument, TypePiece } from './types'
 
@@ -254,12 +255,23 @@ export async function hashFichier(source: Blob): Promise<string> {
 // indiscernable d'un « aucun doublon trouvé » : une lecture refusée faisait donc répondre « ce
 // fichier est nouveau » avec assurance, et créait précisément la ligne en double que cette fonction
 // existe pour empêcher. Même piège que la lecture préalable de `contrepartieBanque`.
+const FORME_D_UN_CODE = /^[A-Za-z0-9_]{1,40}$/
+
+function causeDeLaVerification(erreur: { code?: unknown }): string {
+  // La phrase d'une lecture coupée, que `estUneCoupureDuReseau` reconnaît encore : le dépôt du client la dit comme hier.
+  if (estUneCoupureDuReseau(erreur)) return COUPURE_D_UNE_LECTURE
+  const code = typeof erreur.code === 'string' && FORME_D_UN_CODE.test(erreur.code) ? `code ${erreur.code}` : 'code inconnu'
+  return `la base n’a pas répondu, ${code}`
+}
+
 export async function fichierDejaPresent(dossierId: string, hash: string): Promise<boolean> {
   const [pieces, documents] = await Promise.all([
     supabase.from('pieces').select('id', { count: 'exact', head: true }).eq('dossier_id', dossierId).eq('storage_hash', hash),
     supabase.from('documents_divers').select('id', { count: 'exact', head: true }).eq('dossier_id', dossierId).eq('storage_hash', hash),
   ])
   const erreur = pieces.error ?? documents.error
-  if (erreur) throw new Error(`Vérification des doublons impossible : ${erreur.message}`)
+  // LE MOTIF NE PORTE QUE LE CODE (24/12/2026, la règle de `lireTout`, lot 6) : le message de la base (« permission denied for
+  // table pieces ») mettait de l'anglais et le nom d'une table à l'écran ; une coupure se dit par la phrase de l'application.
+  if (erreur) throw new Error(`Vérification des doublons impossible : ${causeDeLaVerification(erreur)}`)
   return (pieces.count ?? 0) > 0 || (documents.count ?? 0) > 0
 }

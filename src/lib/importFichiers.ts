@@ -174,7 +174,19 @@ async function importerLeFichier(params: ParametresDeLImport): Promise<ResultatI
   // une fois validées. Relue ici, après la lecture (le plus long) et avant l'envoi, l'empreinte déjà au dossier écarte le
   // fichier comme un doublon ; une vérification illisible LÈVE (`fichierDejaPresent`) : le fichier est en erreur, rejouable,
   // jamais importé sur une réponse qu'on n'a pas lue. Reste la fenêtre de l'envoi lui-même, que seule la base fermerait.
-  if (await fichierDejaPresent(dossierId, hash)) {
+  // RENDUE, JAMAIS LEVÉE (24/12/2026) : rien n'est parti. Levée, une coupure portait « Failed to fetch », qu'`estUnImportCoupe`
+  // prenait pour un envoi resté sans réponse (« Peut-être envoyé », le lot arrêté) ; une erreur d'avant l'envoi, comme la lecture
+  // ratée : « non envoyé », rejouable, et le lot continue.
+  let dejaPresent: boolean
+  try {
+    dejaPresent = await fichierDejaPresent(dossierId, hash)
+  } catch (erreur) {
+    const cause = estUneCoupureDuReseau(erreur)
+      ? `${CONNEXION_COUPEE} pendant la vérification des doublons, rien n’est parti`
+      : messageErreur(erreur, 'Vérification des doublons impossible')
+    return { statut: 'erreur', message: `Non envoyé : ${cause}` }
+  }
+  if (dejaPresent) {
     hashsConnus.add(hash)
     return { statut: 'doublon', message: 'Déjà présent dans ce dossier — ignoré' }
   }

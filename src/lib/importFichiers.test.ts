@@ -5,8 +5,8 @@ import { REFUS_D_UN_NUMERO_DE_SECURITE_SOCIALE_LU } from './refusDesNumerosDeSec
 // Client Supabase et extraction simulés (même motif que packGenerator.test.ts) : ce module est fait
 // d'appels à la base, au stockage et à l'Edge Function d'extraction.
 const etat = {
-  pieces: { data: [] as { storage_hash: string | null }[], error: null as { message: string } | null },
-  documents: { data: [] as { storage_hash: string | null }[], error: null as { message: string } | null },
+  pieces: { data: [] as { storage_hash: string | null }[], error: null as { message: string; code?: string } | null },
+  documents: { data: [] as { storage_hash: string | null }[], error: null as { message: string; code?: string } | null },
   uploadError: null as { message: string } | null,
   insertError: null as { message: string; code?: string } | null,
   // Le retrait de compensation échoue lui aussi : le fichier reste en place, et il faut que ça
@@ -459,9 +459,22 @@ describe('importerFichierDossier', () => {
     expect(hashs.has('hash-de-facture.pdf')).toBe(true)
   })
 
-  it('une empreinte qu’on ne peut pas relire n’importe rien : le fichier est en erreur, rejouable', async () => {
-    etat.documents = { data: [], error: { message: 'coupure du réseau' } }
-    await expect(importer('facture.pdf')).rejects.toThrow(/Vérification des doublons impossible/)
+  it('une empreinte qu’on ne peut pas relire n’importe rien : le fichier est en erreur, « non envoyé », rejouable', async () => {
+    etat.documents = { data: [], error: { message: 'permission denied for table documents_divers', code: '42501' } }
+    const resultat = await importer('facture.pdf')
+    expect(resultat).toEqual({ statut: 'erreur', message: 'Non envoyé : Vérification des doublons impossible : la base n’a pas répondu, code 42501' })
+    expect(journal.filter((j) => j.action === 'upload' || j.action.startsWith('insert'))).toEqual([])
+  })
+
+  // UNE LECTURE COUPÉE N'EST PAS UN ENVOI COUPÉ (24/12/2026) : rien n'est parti. Levée, l'erreur portait « Failed to fetch », que
+  // `estUnImportCoupe` prenait pour un envoi resté sans réponse — « Peut-être envoyé », et le lot arrêté. Rendue comme le calcul
+  // d'empreinte ou une lecture ratée d'avant l'envoi : une erreur rejouable, dite « non envoyé », et le lot continue.
+  it('une relecture de l’empreinte coupée par le réseau : « non envoyé », rejouable, jamais une coupure d’envoi', async () => {
+    etat.pieces = { data: [], error: { message: 'TypeError: Failed to fetch' } }
+    const resultat = await importer('facture.pdf')
+    expect(resultat.statut).toBe('erreur')
+    expect(resultat.definitif).toBeUndefined()
+    expect(resultat.message).toBe('Non envoyé : la connexion à internet s’est coupée pendant la vérification des doublons, rien n’est parti')
     expect(journal.filter((j) => j.action === 'upload' || j.action.startsWith('insert'))).toEqual([])
   })
 })

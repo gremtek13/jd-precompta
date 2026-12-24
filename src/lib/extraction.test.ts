@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Client Supabase simulé (même motif que contrepartieBanque.test.ts) : cette fonction n'est qu'une
 // paire de lectures, il n'y a pas de calcul pur à extraire.
-const reponses: Record<string, { count: number | null; error: { message: string } | null }> = {
+const reponses: Record<string, { count: number | null; error: { message: string; code?: string } | null }> = {
   pieces: { count: 0, error: null },
   documents_divers: { count: 0, error: null },
 }
@@ -51,7 +51,21 @@ describe('fichierDejaPresent', () => {
 
     reponses.pieces = { count: 0, error: null }
     reponses.documents_divers = { count: null, error: { message: 'réseau indisponible' } }
-    await expect(fichierDejaPresent('d1', 'abc')).rejects.toThrow('réseau indisponible')
+    await expect(fichierDejaPresent('d1', 'abc')).rejects.toThrow('Vérification des doublons impossible')
+  })
+
+  // LE MOTIF NE PORTE QUE LE CODE (24/12/2026, la règle de `lireTout`, lot 6) : jamais le message de la base, anglais, qui nomme
+  // une table ; une coupure dite par la phrase de l'application, jamais « Failed to fetch ».
+  it('dit le code de l’erreur, jamais son message ; une coupure, en français', async () => {
+    reponses.pieces = { count: null, error: { message: 'permission denied for table pieces', code: '42501' } }
+    const refus = await fichierDejaPresent('d1', 'abc').catch((e: Error) => e.message)
+    expect(refus).toBe('Vérification des doublons impossible : la base n’a pas répondu, code 42501')
+
+    reponses.pieces = { count: null, error: { message: 'boom', code: 'pas un code !' } }
+    expect(await fichierDejaPresent('d1', 'abc').catch((e: Error) => e.message)).toBe('Vérification des doublons impossible : la base n’a pas répondu, code inconnu')
+
+    reponses.pieces = { count: null, error: { message: 'TypeError: Failed to fetch', code: '' } }
+    expect(await fichierDejaPresent('d1', 'abc').catch((e: Error) => e.message)).toBe('Vérification des doublons impossible : la connexion à internet s’est coupée pendant la lecture : il suffit de relire, ou de recharger la page')
   })
 })
 
