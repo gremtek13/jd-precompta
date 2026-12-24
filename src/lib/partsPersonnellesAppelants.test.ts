@@ -91,9 +91,11 @@ describe('la part personnelle passée par chaque appelant des moteurs (conceptio
       expect([fichier, tous.some((a) => a.fichier === fichier)]).toEqual([fichier, true])
     }
     // Les écritures (§ 8, point 3) : l'onglet Écritures (la génération, l'analyse, la piste d'audit, « Régénérer »), les préalables, la Vue
-    // d'ensemble ; lib/ecritures.ts lui-même passe les parts qu'il reçoit.
+    // d'ensemble ; lib/ecritures.ts lui-même passe les parts qu'il reçoit. La génération deux fois (PATIENT-FEC-Q1, 24/12/2026) : celle que
+    // l'onglet dit, sur les pièces lues, et celle que « Générer » écrit, sur les mêmes pièces préparées par `pieceAuxEcritures` (leur
+    // tiers tu en santé) — chacune avec les mêmes parts.
     expect(tous.filter((a) => a.fichier === 'pages/dossier/EcrituresTab.tsx').map((a) => [a.moteur, a.parts]))
-      .toEqual([['ecrituresAGenerer', 'parts'], ['analyserEcritures', 'parts'], ['pisteAudit', 'partsDesPieces'], ['lignesPourPiece', 'parts']])
+      .toEqual([['ecrituresAGenerer', 'parts'], ['ecrituresAGenerer', 'parts'], ['analyserEcritures', 'parts'], ['pisteAudit', 'partsDesPieces'], ['lignesPourPiece', 'parts']])
     expect(tous.filter((a) => a.fichier === 'lib/prealablesValidation.ts').map((a) => [a.moteur, a.parts]))
       .toEqual([['analyserEcritures', 'partsDesPieces']])
     expect(tous.filter((a) => a.fichier === 'lib/pointsDeLaChecklist.ts').map((a) => a.moteur)).toEqual(['analyserEcritures'])
