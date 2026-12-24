@@ -1,0 +1,39 @@
+# Les valeurs à guetter : ce qui est paru au 24/12/2026
+
+Relecture de `docs/valeurs-a-guetter.md` (MILL2027-Q1), faite le 24/12/2026. **Rien n'est saisi ici** : une valeur parue se saisit
+dans un lot à part, sa source citée dans le code. « Parue » ne se dit que sur une source officielle LUE ce jour ; un article de presse
+ou un éditeur juridique ne suffit pas, et se dit « non vérifié ». Deux sites étaient en maintenance ce jour (impots.gouv.fr : la page
+du formulaire 2035-SD et le calendrier fiscal de mai 2027 ne rendaient qu'un avis de maintenance) : ce qui en dépend reste « non vérifié ».
+
+| N° | Valeur attendue | Parue au 24/12/2026 ? | Valeur et source lue | Ce que porte le dépôt | Parution habituelle |
+|---|---|---|---|---|---|
+| 1 | PASS 2027 | Oui (déjà) | 48 900 €, arrêté du 18/11/2026, JO du 28/11/2026 (relevé le 19/12/2026) | `voletSocialPamc.ts`, `PLAFONDS_SECURITE_SOCIALE` : 2027 = 48 900, **égal** | — |
+| 2 | Taux des cotisations de l'Urssaf 2027 | Non | Aucune page urssaf.fr des taux 2027 trouvée ; la LFSS 2027 n'est pas promulguée (n° 22) | `ANNEES_DES_TAUX_DE_L_URSSAF` = [2025, 2026], **2027 absent** | après la LFSS promulguée (fin décembre), puis le moteur public de l'Urssaf en janvier |
+| 3 | Barèmes CARMF, CARPIMKO, CARCDSF, CIPAV 2027 | Non (non vérifié sur chaque caisse) | Aucun barème 2027 trouvé sur carmf.fr, carpimko.com, carcdsf.fr ni lacipav.fr ; la hausse de 1,87 % du complémentaire de la CARCDSF n'est lue que dans la presse : non vérifiée | `retraiteDesLiberaux.ts`, `BAREMES_RETRAITE` : 2025 et 2026, **2027 absent** | janvier (la lettre de la CARMF de 2026 est de janvier 2026) |
+| 3 bis | SMIC horaire au 1er janvier 2027 (plancher de la base) | Non (le décret de janvier non trouvé) | Paru : 12,51 € au 1er décembre 2026, décret n° 2026-1082 du 25/11/2026 (service-public, actualité A17008 du 26/11/2026, lue). Le décret de revalorisation du 1er janvier 2027 n'est pas trouvé : la valeur « début d'année » de 2027 reste à lire | `BAREMES_RETRAITE[*].smicHoraire` : 2025 = 11,88, 2026 = 12,02, **2027 absent** | décret de fin décembre, au JO avant le 1er janvier |
+| 4 | Montants des repas 2027 (BOI-BNC-BASE-40-60-60) | Non | BOFiP lu : version en vigueur BOI-BNC-BASE-40-60-60-20260722, dernier millésime 2026 (5,50 € et 21,40 € TTC), aucun 2027 | `partNonDeductible.ts`, `MONTANTS_DES_REPAS` : 2025, 2026 (**égaux** au BOFiP), **2027 absent** | février (la version de 2026 est du 18/02/2026) |
+| 5 | Barème kilométrique des revenus 2026 (et 2027) | Non | Aucune publication du barème des revenus 2026 ; celui de 2026 (revenus 2025) a paru le 09/04/2026 | `baremeKilometrique.ts`, `BAREMES` : 2025, 2026 (2026 repris de 2025, `BAREMES_A_CONFIRMER`) ; **2027 absent** ; les deux autres endroits inchangés | avril 2027 (revenus 2026), avril 2028 (revenus 2027) |
+| 6 | Liasse 2035 millésime 2027 (revenus 2026), dont 2035-E | Non vérifié | La page impots.gouv.fr du formulaire était en maintenance ; la recherche ne rend que le millésime 2026 (cerfa 11176*28, `formulaires/2035-sd/2026/`) | `modeles2035.ts`, `MODELES_2035` : 2026 seul, **2027 absent** | au premier trimestre (souvent janvier à mars) |
+| 7 | Déclaration principale 2035-SD millésime 2027 | Non vérifié | Même cause (maintenance) | `modeles2035SD.ts`, `MODELES_2035_SD` : 2026 seul, **2027 absent** | même calendrier que la liasse |
+| 8 | Liasse 2033 millésime 2027 | Non vérifié | Même cause ; sans effet pour le premier dossier réel | `modeles2033.ts`, `MODELES_2033` : millésime 2027 absent | premier trimestre |
+| 9 | Seuil de la date du relevé (art. 99) 2027 | Non | BOFiP lu : BOI-BAREME-000036-20260701, § 10 : seuils de 2023-2025 et de 2026 (286 000 €) seulement | `toleranceDuReleve.ts`, `SEUILS_DE_LA_DATE_DU_RELEVE` : 2026 = 286 000, **égal** ; 2027 absent | à l'actualisation triennale suivante ; à relire à la loi de finances |
+| 10 | Seuil et date de la DAS2 (versements 2026, 2027) | Non | BOFiP lu : BOI-BIC-DECLA-30-70-20-20250212 : 2 400 € par bénéficiaire, dépôt « dans le courant du mois de janvier » (§ 400) ; aucune valeur propre à 2026 ou 2027 ; formulaire DAS2-T-SD non lu (maintenance) | `etatDas2.ts`, `MILLESIMES_DAS2` : 2026 = 2 400, **égal** au BOFiP ; 2027 absent (utile en 2028) | formulaire en janvier |
+| 11 | Taux de la BCE au 1er janvier 2027 (2027-S1) | Pas encore en vigueur | Page de la BCE lue : 2,90 % à compter du 23/12/2026 (2,65 % du 16/09/2026, 2,40 % du 17/06/2026). Aucune réunion annoncée avant le 1er janvier : ce taux devrait être celui du 1er janvier, à confirmer ce jour-là | `relances.ts`, `TAUX_REFINANCEMENT_BCE` : jusqu'à 2026-S2 = 240, **égal** ; **2027-S1 absent** (à saisir à 290 le 01/01/2027 s'il vaut encore) | le 1er janvier ; 2027-S2 le 1er juillet |
+| 11 bis | Taux de l'intérêt légal, 1er semestre 2027 (hors du dépôt) | Non | Aucun arrêté trouvé ; celui du 2nd semestre 2026 (arrêté du 26/06/2026) n'est lu que par des pages secondaires | le dépôt ne porte pas ce taux (les pénalités suivent la BCE) | arrêté de fin décembre |
+| 12 | Déductions du médecin de secteur I (groupe III, 2 %, 3 %) | Non | BOFiP lu : BOI-BAREME-000025, version du 05/08/2015, aucun millésime 2026 ni 2027 ; la loi de finances pour 2027 n'est pas promulguée | `deductionsDuMedecinConventionne.ts` : `DERNIERE_ANNEE_JUGEE` = 2026 ; 2027 absent | à la loi de finances |
+| 13 | Seuil du micro-BNC | Rien de neuf | La loi de finances pour 2027 n'est pas promulguée (n° 22 bis) | `regimeSpecialBnc.ts` : 2026 à 2028 = 83 600 € | actualisation pour 2029 |
+| 14, 15 | Seuils de la franchise et du I bis 2027 | Rien de neuf | Même cause | `seuilsDeLaFranchise.ts`, `franchiseParNature.ts` : 2027 saisi aux seuils de 2026 (recodification à droit constant) | à relire à la loi de finances pour 2027 |
+| 16 | Plafonds Madelin (art. 154 bis, II) | Rien à faire | Fractions inchangées hors loi ; le PASS 2027 est saisi | `plafondDesFacultatives.ts` : calculé sur le PASS 2027 | — |
+| 17, 18, 19, 20 | Plafond du véhicule, seuils 2035-E et CVAE, taux de la CSG-CRDS, barème de l'IS | Non | Lois de finances et de financement pour 2027 non promulguées | inchangés | à leur promulgation |
+| 21, 23 | Calendrier fiscal 2027 (2035, CFE, CVAE, 2042, DSFU, DSI) | Non vérifié | La page impots.gouv.fr du calendrier de mai 2027 était en maintenance ; service-public dit seulement la campagne en avril 2027 | `echeancesFiscales.ts` : dates calculées | calendrier publié au printemps (avril) |
+| 22 | LFSS pour 2027 | Non | Adoptée définitivement le 18/12/2026, le Conseil constitutionnel saisi le 21/12/2026 : ni décision ni promulgation trouvées (sources non officielles : éditeurs juridiques ; à confirmer sur Légifrance et conseil-constitutionnel.fr) | rien à saisir d'avance | décision du Conseil avant le 31/12, JO vers le 31/12 |
+| 22 bis | Loi de finances pour 2027 | Non | En nouvelle lecture à l'Assemblée le 15/12/2026 (assemblee-nationale.fr), le numéro et la date de la loi en blanc : non promulguée | rien à saisir d'avance | fin décembre, ou plus tard (celle pour 2026 : 19/02/2026) |
+
+## Sources lues ce jour
+
+- BCE, « Key ECB interest rates » : https://www.ecb.europa.eu/stats/policy_and_exchange_rates/key_ecb_interest_rates/html/index.en.html
+- BOFiP : https://bofip.impots.gouv.fr/doctrine/BOI-BNC-BASE-40-60-60 ; https://bofip.impots.gouv.fr/doctrine/BOI-BAREME-000036 ;
+  https://bofip.impots.gouv.fr/doctrine/BOI-BAREME-000025 ; https://bofip.impots.gouv.fr/doctrine/BOI-BIC-DECLA-30-70-20
+- Service-public, actualité A17008 (SMIC au 1er décembre 2026) : https://entreprendre.service-public.gouv.fr/actualites/A17008
+- Assemblée nationale, projet de loi de finances pour 2027 en nouvelle lecture (document du 15/12/2026), par recherche.
+- impots.gouv.fr (formulaire 2035-SD, calendrier fiscal de mai 2027) : en maintenance ce jour, rien lu.
