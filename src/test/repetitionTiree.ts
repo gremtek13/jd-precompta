@@ -47,7 +47,10 @@ import { ecritureDuCompteDeBilan } from '../lib/compteDeBilan'
 import { ecritureDuForfait } from '../lib/forfaitKilometrique'
 import { ecritureDeLEcheance } from '../lib/echeanceEmprunt'
 import { ecritureDeLOperation } from '../lib/caisse'
-import { CHAMPS_BNC_NON_EXPORTES, formaterFec, numeroterFec, type NumerotationFec } from '../lib/fec'
+import { CHAMPS_BNC_NON_EXPORTES, formaterFec, numeroterFec, type ChampsBncDuFec, type NumerotationFec } from '../lib/fec'
+import { CHAMPS_BNC_EXPORTES } from '../lib/champsBncExportes'
+import type { FactureDuClient } from '../lib/champsBncDuFec'
+import type { ModeDUnMouvement } from '../lib/modeDeReglement'
 import { partsDuReleve } from '../lib/partsDuReleve'
 import { pisteAudit, type LignePisteAudit } from '../lib/pisteAudit'
 import { pointsDeLaChecklist, type PointATraiter } from '../lib/pointsDeLaChecklist'
@@ -443,6 +446,10 @@ export interface Composition {
   fec: string
   piste: LignePisteAudit[]
   balance: LigneBalance[]
+  /** LE FEC À VINGT-DEUX CHAMPS d'un BNC en trésorerie (`CHAMPS_BNC_EXPORTES` levé, ses entrées comme l'onglet Écritures les passe :
+   *  les paiements des pièces, le registre des encaissements, les factures sans fiche, les cotisations, les ventilations, les
+   *  acquisitions), sur le même brouillon que `fec` ; calculé à la demande (le FEC de l'expert-comptable, 24/12/2026). */
+  vingtDeux: () => { numerotation: NumerotationFec; fec: string; paiements: ReturnType<typeof paiementsDesPieces> }
   /** Les entrées que les moteurs ont reçues, telles quelles : de quoi rejouer un autre écran ou une autre année sur la même
    *  année tirée (la quatrième passe, src/lib/repetitionDUneAnnee4.test.ts). */
   entrees: EntreesDeLaComposition
@@ -482,6 +489,8 @@ export interface Options {
   ecrituresLibres?: readonly EcritureLibreDesExports[]
   /** Des véhicules aux frais réels de l'année (la préparée 28) : la 2035 les lit (CC). */
   vehiculesAuReel?: readonly VehiculeAuReel[]
+  /** Le mode de règlement que le cabinet pose sur un mouvement (EXP58-Q1, `lignes_bancaires.mode_reglement`) ; absent, aucun. */
+  modeDeReglement?: (x: MouvementTire) => ModeDUnMouvement | null
 }
 /** Le plan de l'année tirée et les rôles de la sortie (657, 757, 462), que l'écran lit du catalogue. */
 export const PLAN_DES_SORTIES = { ...PLAN, ...Object.fromEntries(ROLES_DE_LA_SORTIE.map((r) => [r.role, r.compteDefaut])) } as typeof PLAN
@@ -527,6 +536,7 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
       ventilee: k?.type === 'ventile', reglement_groupe: false, compte_bilan: k?.type === 'caisse' ? PLAN.caisse : null, declaration_tva_id: null,
       id_externe: null, source_fichier: l.source_fichier, libelle_brut: l.libelle_brut, created_at: `${ANNEE + 1}-01-05T10:00:00Z`,
       encaissements_de_factures: k?.type === 'encaissements',
+      ...(o.modeDeReglement ? { mode_reglement: o.modeDeReglement(x) } : {}),
     }
   })
   const ventilations: VentilationBancaire[] = lignes.flatMap((l) => {
@@ -728,6 +738,18 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
 
   const numerotation = numeroterFec(brouillonMelange, piecesValidees, categoriesDeLAnnee, a.aNouveaux, MODELE, lignesMelangees, composition.ecritures, operationsDeCaisse, CHAMPS_BNC_NON_EXPORTES, ecrituresLibres)
   const fec = formaterFec(numerotation, new Map(), MODELE.mode)
+  const vingtDeux = () => {
+    // Aucune fiche de client dans l'année tirée (EXP58-Q2) : chaque facture garde l'identification d'hier.
+    const facturesDuClient: FactureDuClient[] = factures.map((f) => ({
+      id: f.id, numero: f.numero, statut: f.statut, tiers_siret: f.tiers_siret, source_de_la_vente: f.source_de_la_vente, codeDuClient: null,
+    }))
+    if (CHAMPS_BNC_EXPORTES === null) throw new Error('Le drapeau des quatre champs est baissé.')
+    const champs: ChampsBncDuFec = { etat: 'exportes', entrees: {
+      choix: CHAMPS_BNC_EXPORTES, paiements, registre: encaissements, factures: facturesDuClient, cotisations, ventilations, acquisitions, plan: PLAN,
+    } }
+    const n = numeroterFec(brouillonMelange, piecesValidees, categoriesDeLAnnee, a.aNouveaux, MODELE, lignesMelangees, composition.ecritures, operationsDeCaisse, champs, ecrituresLibres)
+    return { numerotation: n, fec: formaterFec(n, new Map(), MODELE.mode), paiements }
+  }
   const piste = pisteAudit(brouillonMelange, piecesValidees, lignesMelangees, a.aNouveaux, {
         ouverture: OUVERTURE,
     immobilisations, factures: piecesValidees, vehicules: a.vehicules, caisse: operationsDeCaisse, plan: PLAN, banques: BANQUES,
@@ -736,7 +758,7 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
   }, partsPersonnelles)
   return {
     releve, lignes, mouvementDeLaLigne, brouillon, numerotation, declaration, cases: valeursDesCases(declaration, AUCUNE_SAISIE_2035).valeurs, concordance,
-    checklist, validation, fec, piste, balance: calculerBalance(brouillon, categoriesDeLAnnee, a.aNouveaux),
+    checklist, validation, fec, vingtDeux, piste, balance: calculerBalance(brouillon, categoriesDeLAnnee, a.aNouveaux),
     entrees: {
       encaissements, parts, sourcesEcritures, caisseLue, paiementsDeLaCaisse, recettesDeCaisse, associations, ventes,
       ecrituresDesVentes: pourLa2035.ecritures, piecesValidees,
