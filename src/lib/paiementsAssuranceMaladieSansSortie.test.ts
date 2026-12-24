@@ -137,6 +137,7 @@ const LECTEURS_PERMIS: Readonly<Record<string, string>> = {
   'src/lib/regleDuTiersDesPiecesLecture.ts': 'la règle du tiers des pièces en santé des quatre écrans (PATIENT-FEC-Q1) : les imports '
     + 'comptés en `head`, aucune ligne ni montant lu',
   'src/lib/regleDuTiersDesPiecesLecture.test.tsx': 'les essais de cette lecture, qui exigent les deux comptes `head` du dossier',
+  'src/pages/dossier/useClotureDuDossier.citations.test.tsx': 'le faux client de ce test d’écran nomme la table parmi celles que le crochet de Clôture lit',
   'src/pages/dossier/BanqueTab.test.tsx': 'les essais de l’onglet Banque sous la règle du tiers, qui exigent les deux comptes d’en-tête',
   'src/pages/dossier/ClotureTab.test.tsx': 'les essais de Clôture sous la règle du tiers, qui retiennent puis relâchent un compte d’en-tête',
   'src/pages/dossier/EcrituresTab.test.tsx': 'les essais de l’onglet Écritures sous la règle du tiers, dont le faux client compte les imports',
