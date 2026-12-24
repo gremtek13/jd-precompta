@@ -127,7 +127,9 @@ describe('la copie du bloc retraitDuDepot dans receive-email, plateforme-agreee 
     // le fichier que le stockage a peut-être écrit — le retrait ne laisse aucune pièce sans fichier.
     expect(horsBloc['receive-email']).toMatch(/if \(echecPassagerDuStockage\(uploadError\)\) \{\n(?:\s+\/\/[^\n]*\n)+\s+const resultat = await retirerLeFichierDepose\(supabase, path\)/)
     expect(horsBloc['receive-email'].indexOf('retirerLeFichierDepose(supabase, path)')).toBeLessThan(horsBloc['receive-email'].indexOf('.from("pieces").insert('))
-    expect(horsBloc['receive-email'].match(/retirerLeFichierDepose\(/g)?.length).toBe(3)
+    // Et sous le doublon que la base a vu (COURSES-BASE-Q1 (A), la préparée 72) : un 23505 à son nom, un refus rendu par définition.
+    expect(horsBloc['receive-email']).toMatch(/if \(estLeDoublonDeLEmpreinte\(insertError, EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE\)\) \{\n\s+const resultat = await retirerLeFichierDepose\(supabase, path\)/)
+    expect(horsBloc['receive-email'].match(/retirerLeFichierDepose\(/g)?.length).toBe(4)
     expect(horsBloc['receive-email']).not.toMatch(/error: erreurRetrait/)
     // plateforme-agreee : sans réponse de la base, la réponse part avant tout retrait.
     const apresLInsertion = horsBloc['plateforme-agreee'].slice(horsBloc['plateforme-agreee'].indexOf('if (erreurPiece || !piece) {'))

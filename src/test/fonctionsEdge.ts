@@ -358,8 +358,12 @@ export interface Compte {
 export interface Monde {
   /** Les tables de `public`, ligne par ligne. Une table que le schéma exporté ne connaît pas lève à la première demande. */
   base: Record<string, Ligne[]>
-  /** Les contraintes d'unicité au-delà de la clé primaire, que le schéma exporté ne porte pas sous une forme lue ici. */
-  uniques: Record<string, string[][]>
+  /**
+   * Les contraintes d'unicité au-delà de la clé primaire, que le schéma exporté ne porte pas sous une forme lue ici. Une contrainte
+   * NOMMÉE (celles d'une migration préparée, la 72 : `pieces_empreinte_unique_au_dossier`) se refuse sous son nom, son `details`
+   * portant les valeurs comme Postgres les cite ; une liste de colonnes seule, sous un nom tiré d'elles.
+   */
+  uniques: Record<string, (string[] | { nom: string; colonnes: string[] })[]>
   /** Ce que la base remplit elle-même à l'insertion (une valeur par défaut, un déclencheur). */
   defauts: Record<string, (ligne: Ligne) => Ligne>
   /** `auth.users`. */
@@ -1469,8 +1473,19 @@ class RequeteFactice {
 
   private doublon(ligne: Ligne, existantes: Ligne[]): ErreurFactice | null {
     const contraintes = [this.cle(), ...(this.contexte.monde.uniques[this.table] ?? [])]
-    for (const colonnes of contraintes) {
+    for (const contrainte of contraintes) {
+      const colonnes = Array.isArray(contrainte) ? contrainte : contrainte.colonnes
       if (existantes.some((e) => e !== ligne && this.memeCle(e, ligne, colonnes))) {
+        if (!Array.isArray(contrainte)) {
+          // Ce que PostgREST rend d'un 23505 (409, le message et le détail de Postgres tels quels), relevé sur une réplique le
+          // 24/12/2026 : le nom de la contrainte dans `message`, les valeurs de la clé dans `details`.
+          return {
+            code: '23505',
+            message: `duplicate key value violates unique constraint "${contrainte.nom}"`,
+            details: `Key (${colonnes.join(', ')})=(${colonnes.map((c) => String(ligne[c])).join(', ')}) already exists.`,
+            status: 409,
+          }
+        }
         return {
           code: '23505',
           message: `duplicate key value violates unique constraint "${this.table}_${colonnes.join('_')}_key"`,

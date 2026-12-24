@@ -658,6 +658,39 @@ export function cheminsRetires(demandes: readonly string[], rendus: readonly str
 }
 // ── FIN COPIE retraitDuDepot ─────────────────────────────────────────────────────────────────────────────────────────
 
+// L'EMPREINTE UNIQUE AU DOSSIER (COURSES-BASE-Q1 (A)) : la migration PRÉPARÉE n° 72 (`empreinte_unique_au_dossier`) pose une
+// contrainte unique sur (dossier_id, storage_hash) de `pieces` et de `documents_divers`. Une pièce jointe dont le même fichier est
+// arrivé au dossier entre la relecture de l'empreinte et l'insertion (un autre e-mail qui le porte, le dépôt du client, l'import du
+// cabinet, au même instant) y reçoit 23505 au nom de l'une des deux contraintes, que PostgREST rend en 409 sous son `message`
+// (« duplicate key value violates unique constraint "…" » ; `details` recopie le dossier et l'empreinte, jamais journalisé).
+// Levée, ce refus se traite comme le doublon que la relecture aurait vu : le fichier qu'on vient de déposer se retire (le retrait
+// vérifié, un reste compté), rien ne se consigne pour le cabinet, la réservation s'achève, le journal compte un doublon ; tout
+// autre 23505 (`pieces_flux_unique`, une clé primaire) garde son sort d'hier. Baissée, la réception d'hier, à l'octet : le refus
+// se consigne en dépôt échoué. Jumelle d'EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE (src/lib/empreinteUniqueAuDossier.ts), que
+// receiveEmailEmpreinteUnique.test.ts lui lie : levée dans le même commit que l'application, après la migration.
+const EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE = false
+
+// ── DÉBUT COPIE empreinteUniqueAuDossier ─────────────────────────────────────────────────────────────────────────────────
+// Copié À L'IDENTIQUE dans receive-email, auto-portée (la reconnaissance du refus de la préparée 72 à la réception par e-mail) ;
+// empreinteUniqueAuDossierCopie.test.ts compare la copie à ce bloc, la compile seule et l'exécute contre ce module.
+/** Les deux contraintes de la migration, au nom que la base cite dans son refus. */
+export const CONTRAINTE_DES_PIECES = 'pieces_empreinte_unique_au_dossier'
+export const CONTRAINTE_DES_DOCUMENTS = 'documents_divers_empreinte_unique_au_dossier'
+
+const AU_NOM_D_UNE_CONTRAINTE = new RegExp(`"(${CONTRAINTE_DES_PIECES}|${CONTRAINTE_DES_DOCUMENTS})"`)
+
+/**
+ * Le refus que rend la base quand une insertion, ou une mise à jour, heurte l'une des deux contraintes : le code 23505 ET le nom
+ * de la contrainte dans son message (« duplicate key value violates unique constraint "…" »), jamais le code seul — une autre
+ * clé unique (`pieces_flux_unique`, la clé primaire) dit autre chose. Faux, le drapeau baissé : la base ne le rend pas.
+ */
+export function estLeDoublonDeLEmpreinte(erreur: unknown, migrationEnBase: boolean): boolean {
+  if (!migrationEnBase || erreur === null || typeof erreur !== 'object') return false
+  const { code, message } = erreur as { code?: unknown; message?: unknown }
+  return code === '23505' && typeof message === 'string' && AU_NOM_D_UNE_CONTRAINTE.test(message)
+}
+// ── FIN COPIE empreinteUniqueAuDossier ───────────────────────────────────────────────────────────────────────────────────
+
 // ── DÉBUT COPIE deviseDuTexte ────────────────────────────────────────────────────────────────────────────────────────
 // LA DEVISE LUE SUR LE TEXTE D'UNE PIÈCE. L'original vit ici ; il est copié À L'IDENTIQUE dans receive-email, auto-portée (la
 // pièce jointe reçue par e-mail, qui écrivait en euros les montants d'une facture en dollars : relecture du 28/11/2026), et
@@ -2322,6 +2355,8 @@ Deno.serve(async (req: Request) => {
   // même e-mail avait déjà prises : sautées, comptées au journal.
   const reservees: { empreinte: string; pieceJointe: string }[] = []
   let nbDejaPrises = 0
+  // Les pièces jointes que la base a vues au dossier à l'insertion (COURSES-BASE-Q1 (A), la constante levée) : des doublons, comptés.
+  let nbDejaAuDossierParLaBase = 0
   // Parmi elles, celles qu'une autre réception tient sans les avoir achevées : la réception rend 503, Resend rejouera.
   let nbPrisesNonAchevees = 0
   // LE BUDGET DE TEMPS (voir `ENGAGEMENT_MAX_MS`) : les pièces jointes laissées à un rejeu, et les lectures que le temps a
@@ -2617,6 +2652,18 @@ Deno.serve(async (req: Request) => {
           }).select("id").single()
 
       if (insertError) {
+        // LE MÊME FICHIER ARRIVÉ AU DOSSIER PENDANT LA LECTURE (COURSES-BASE-Q1 (A), la constante levée) : le doublon que la relecture
+        // aurait vu — ni perte ni consignation, la réservation achevée. Le refus est rendu par la base : le fichier déposé repart.
+        if (estLeDoublonDeLEmpreinte(insertError, EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE)) {
+          const resultat = await retirerLeFichierDepose(supabase, path)
+          if (resultat !== "retire") {
+            console.error(`[receive-email] 1 fichier laissé dans le stockage sans pièce qui le désigne, la pièce jointe déjà au dossier (retrait ${resultat}) : ${fichier.id}`)
+          }
+          fichierSansLigne = false
+          nbDejaAuDossierParLaBase++
+          console.log(`Pièce jointe déjà présente (la base a vu son empreinte au dossier), ignorée: ${fichier.id}`)
+          continue
+        }
         // Le code de PostgREST, jamais son détail, qui recopie la ligne refusée — le nom du fichier, le tiers et les montants
         // lus —, ni son message, qui cite la valeur refusée (22P02).
         console.error(`Insertion échouée: ${fichier.id} (${genreDeLErreur(insertError)})`)
@@ -2689,6 +2736,10 @@ Deno.serve(async (req: Request) => {
   }
   if (nbPassagersConsignes > 0) {
     console.warn(`[receive-email] dernière tentative de Resend pour l'e-mail ${email_id} : ${nbPassagersConsignes} échec(s) passager(s) consigné(s) en dépôt échoué`)
+  }
+  if (nbDejaAuDossierParLaBase > 0) {
+    // Un compte, jamais une empreinte ni un nom : le même fichier déjà au dossier, que la relecture n'avait pas encore vu.
+    console.log(`[receive-email] ${nbDejaAuDossierParLaBase} pièce(s) jointe(s) de l'e-mail ${email_id} déjà au dossier, vue(s) par la base à l'insertion`)
   }
   if (nbDejaPrises > 0) {
     // Un rejeu de Resend, ou deux réceptions du même e-mail ensemble : un compte, jamais une pièce jointe.

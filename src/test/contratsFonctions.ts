@@ -1262,9 +1262,57 @@ export const TELECHARGEMENT_403 = 'le lien de téléchargement refusé (403, exp
 export const INSTANT_A_VENIR = 'Resend ne répond pas, l’évènement daté de deux heures plus tard : un instant illisible, la tentative tenue pour la dernière — consignée, 200'
 export const DEPOT_SANS_REPONSE_NON_RETIRE = 'le stockage écrit le fichier puis ne répond pas, et refuse son retrait : le fichier compté au journal, sans son chemin ni son nom — 503'
 export const DEPOT_SANS_REPONSE = 'le stockage écrit le fichier puis ne répond pas : un échec passager, le fichier retiré avant le rejeu (aucune ligne ne le désigne) — 503'
+// L'EMPREINTE UNIQUE AU DOSSIER (COURSES-BASE-Q1 (A), la préparée 72) : les noms des scénarios, que receiveEmailEmpreinteUnique.test.ts
+// rejoue la constante de receive-email levée (le contrat les joue baissée, la réception d'hier).
+export const EMPREINTE_EN_COURSE_PIECE = 'le même fichier arrivé au dossier pendant la lecture (la contrainte de la préparée 72, la constante baissée) : la règle d’hier — le fichier retiré, le dépôt échoué consigné, 200'
+export const EMPREINTE_EN_COURSE_DOCUMENT = 'un relevé dont le même fichier arrive au dossier avant son insertion (la préparée 72, la constante baissée) : la règle d’hier — le fichier retiré, le dépôt échoué consigné, 200'
+export const EMPREINTE_AUTRE_UNIQUE = 'l’insertion heurte une autre contrainte unique (`pieces_flux_unique`) : le dépôt échoué se consigne, quelle que soit la constante de la préparée 72'
+export const EMPREINTE_DEUX_IDENTIQUES = 'deux pièces jointes identiques dans le même e-mail : la première déposée, la seconde vue au dossier par la relecture — une lecture, une pièce, rien de consigné'
 export const LECTURES_ILLISIBLES = 'le compte des lectures du jour illisible : la pièce jointe se dépose sans lecture, le côté fermé'
 // Une autre image que PNG, pour qu'une seconde pièce jointe ne soit pas le doublon de la première.
 const PNG_DIFFERENTE = new Uint8Array([...PNG, 0])
+
+/** L'empreinte SHA-256 d'un fichier, celle que receive-email relit et insère (`storage_hash`). */
+const empreinteDuFichier = (octets: Uint8Array) => createHash('sha256').update(octets).digest('hex')
+
+/**
+ * LA COURSE QUE FERME LA PRÉPARÉE 72 (COURSES-BASE-Q1 (A)) : la contrainte unique de `pieces`, à son nom, et le même fichier qui
+ * arrive au dossier PENDANT la lecture (Textract, entre la relecture de l'empreinte et l'insertion) — un autre e-mail qui le porte,
+ * le dépôt du client, l'import du cabinet. L'empreinte et le dossier, que le `details` du refus recopie, sont des valeurs
+ * qu'aucun journal ne doit porter.
+ */
+export function courseDeLEmpreinte(m: Monde, octets: Uint8Array = PNG): void {
+  const empreinte = empreinteDuFichier(octets)
+  m.uniques.pieces = [{ nom: 'pieces_empreinte_unique_au_dossier', colonnes: ['dossier_id', 'storage_hash'] }]
+  m.sensibles.push(empreinte)
+  const lire = m.textract
+  let arrivee = false
+  m.textract = (commande, entree) => {
+    if (!arrivee) {
+      arrivee = true
+      ;(m.base.pieces ??= []).push({ id: identifiantGenere(), dossier_id: D, source: 'client', storage_hash: empreinte, created_at: new Date().toISOString() })
+    }
+    return lire?.(commande, entree)
+  }
+}
+
+/** Le refus que PostgREST rend d'une contrainte unique heurtée (409), relevé sur une réplique le 24/12/2026 : le nom au message. */
+export function refusDUneUnique(m: Monde, nom: string, octets: Uint8Array): { code: string; status: number; message: string; details: string } {
+  const empreinte = empreinteDuFichier(octets)
+  m.sensibles.push(empreinte)
+  return {
+    code: '23505', status: 409, message: `duplicate key value violates unique constraint "${nom}"`,
+    details: `Key (dossier_id, storage_hash)=(${D}, ${empreinte}) already exists.`,
+  }
+}
+
+/** Les réservations de ces pièces jointes de l'e-mail du harnais, achevées (`true`) ou laissées à reprendre (`false`). */
+export function reservationsAchevees(m: Monde, attendues: Record<string, boolean>): string[] {
+  return Object.entries(attendues).flatMap(([pj, achevee]) => {
+    const r = m.receptionsReservees[empreinteDeLaPieceJointe(pj)]
+    return r !== undefined && (r.acheveeLe !== null) === achevee ? [] : [`la réservation de ${pj} : ${JSON.stringify(r ?? null)} au lieu de ${achevee ? 'achevée' : 'à reprendre'}`]
+  })
+}
 
 /** Ce que la base garde déjà de la réception du jour pour le dossier du harnais : des lignes datées de maintenant. */
 function lecturesDuJourEnBase(m: Monde, n: { pieces?: number; documents?: number; bordereaux?: number }) {
@@ -1717,6 +1765,78 @@ const RECEIVE_EMAIL: ContratFonction = {
           ...ecartsConsignes(m, [{ raison: 'depot', octets: PNG.byteLength }], ['facture-0']),
           ...(m.fichiers.size === 0 ? [] : ['le fichier déposé est resté au stockage']),
           ...(m.journaux.some((j) => j.texte.includes('fichier laissé')) ? ['un fichier dit laissé alors qu’il est parti'] : []),
+        ],
+      },
+    },
+    // LA PRÉPARÉE 72 (COURSES-BASE-Q1 (A)), la constante de receive-email BAISSÉE : un 23505 au nom de l'une de ses deux contraintes
+    // suit la règle d'hier, à l'octet — la réception d'aujourd'hui. Levée, receiveEmailEmpreinteUnique.test.ts.
+    {
+      nom: EMPREINTE_EN_COURSE_PIECE,
+      preparer: (m, voisine) => { boiteAuxLettres(m, voisine); courseDeLEmpreinte(m) },
+      requete: requeteWebhook(evenementRecu()),
+      attendu: {
+        statut: 200,
+        depenses: [...insertionTentee('pj-0'), 'stockage remove pieces', 'écriture upsert pieces_jointes_ecartees'],
+        verifier: (_r, m) => [
+          ...journalise(m, /^Insertion échouée: pj-0 \(23505 409\)$/, 'le refus de l’insertion'),
+          ...ecartsConsignes(m, [{ raison: 'depot', octets: PNG.byteLength }], ['facture-0']),
+          ...(lignes(m, 'pieces').length === 1 ? [] : [`${lignes(m, 'pieces').length} pièce(s) au lieu de celle arrivée pendant la lecture`]),
+          ...(m.fichiers.size === 0 ? [] : ['le fichier déposé est resté au stockage']),
+          ...reservationsAchevees(m, { 'pj-0': false }),
+        ],
+      },
+    },
+    {
+      nom: EMPREINTE_EN_COURSE_DOCUMENT,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine, { octets: RELEVE_OFX })
+        m.sensibles.push(NOM_DU_RELEVE)
+        m.pannes.push({ table: 'documents_divers', operation: 'insert', erreur: refusDUneUnique(m, 'documents_divers_empreinte_unique_au_dossier', RELEVE_OFX) })
+      },
+      requete: requeteWebhook(evenementRecu({ fichier: { nom: `${NOM_DU_RELEVE}.ofx`, type: 'application/x-ofx' } })),
+      attendu: {
+        statut: 200,
+        depenses: [...RELEVE_RANGE, 'stockage remove pieces', 'écriture upsert pieces_jointes_ecartees'],
+        verifier: (_r, m) => [
+          ...ecartsConsignes(m, [{ raison: 'depot', octets: RELEVE_OFX.byteLength }], [NOM_DU_RELEVE]),
+          ...(lignes(m, 'documents_divers').length === 0 ? [] : ['un document posé']),
+          ...(m.fichiers.size === 0 ? [] : ['le fichier déposé est resté au stockage']),
+          ...reservationsAchevees(m, { 'pj-0': false }),
+        ],
+      },
+    },
+    {
+      nom: EMPREINTE_AUTRE_UNIQUE,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.pannes.push({ table: 'pieces', operation: 'insert', erreur: refusDUneUnique(m, 'pieces_flux_unique', PNG) })
+      },
+      requete: requeteWebhook(evenementRecu()),
+      attendu: {
+        statut: 200,
+        depenses: [...insertionTentee('pj-0'), 'stockage remove pieces', 'écriture upsert pieces_jointes_ecartees'],
+        verifier: (_r, m) => [
+          ...journalise(m, /^Insertion échouée: pj-0 \(23505 409\)$/, 'le refus de l’insertion'),
+          ...ecartsConsignes(m, [{ raison: 'depot', octets: PNG.byteLength }], ['facture-0']),
+          ...(m.journaux.some((j) => j.texte.includes('vue(s) par la base')) ? ['un doublon compté pour une autre contrainte'] : []),
+          ...reservationsAchevees(m, { 'pj-0': false }),
+        ],
+      },
+    },
+    {
+      nom: EMPREINTE_DEUX_IDENTIQUES,
+      preparer: (m, voisine) => boiteAuxLettres(m, voisine),
+      requete: requeteWebhook(evenementRecu({ pieces: 2 })),
+      attendu: {
+        statut: 200,
+        depenses: [...deposee('pj-0'), 'Resend piece-jointe', `réseau GET ${HOTE_PIECES_JOINTES}/pj-1`],
+        verifier: (_r, m) => [
+          ...ecartsConsignes(m, [], []),
+          ...journalise(m, /^Pièce jointe déjà présente \(hash identique\), ignorée: pj-1$/, 'la seconde, vue au dossier'),
+          ...(((m.notes.appelsExtractPiece ?? []) as unknown[]).length === 1 ? [] : ['la seconde relue par extract-piece']),
+          ...(lignes(m, 'pieces').length === 1 ? [] : [`${lignes(m, 'pieces').length} pièce(s) au lieu d’une`]),
+          ...bilanAuJournal(m, 1, 2),
+          ...reservationsAchevees(m, { 'pj-0': true, 'pj-1': true }),
         ],
       },
     },

@@ -62123,3 +62123,11 @@ VERROU57Q4-Q1 (A) : gardé, une pièce changée retient tout le règlement group
 
 (Agent, sans base.) VALID-RELEVE-Q2 (A) : levé, `releves-qui-ne-tiennent-plus-retenus` ne retient qu'un relevé dont la carte offre un « Retirer ce mouvement » — `jugerParLeRemede` (lib/relevesRetenusParLeRemede.ts) rejoue `mouvementsEnTrop` sur les entrées de la carte, `offreUnRetrait` sert aussi son bouton ; les impasses deviennent l'avertissement `releves-qui-ne-tiennent-plus-sans-geste`, la raison de la carte citée ; des citations illisibles retiennent, du côté fermé. Le point de la Vue d'ensemble reste une attention (il ne lit pas les citations). La validation reçoit `citationsDuRemede`, FACULTATIF tant que `useClotureDuDossier.ts` ne le lit pas : un test refuse le drapeau levé sans lui. Six cas (trois impasses, citations, exercice validé, le retrait qui libère) et a2 (avril retient, son mouvement offert nommé).
 PREMIERE-ANNEE-JANV-Q1 (B) : `PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE` (baissé) ; levé, « Nouveau dossier » propose en janvier l'année précédente (`premiereAnneeProposeeLe`), qui suit `useJourDeParis` tant que rien n'est tapé, la phrase disant l'autre choix ; éprouvé le 31/12 à 22 h 59 et 23 h 30 UTC, le 31/01 et le 1er février, sous une horloge fixée.
+
+### 24/12/2026 — COURSES-BASE-Q1 : `RECEIVE-EMAIL` REPRISE DEVANT LA PRÉPARÉE 72
+
+(Agent architecte ; réplique seule.) Baissée, un 23505 de la 72 se consignait « écartée, dépôt » : une pièce jointe dite perdue, déjà au dossier. Relevé sur une copie
+de réplique, la 72 appliquée : `message` = « duplicate key value violates unique constraint "pieces_empreinte_unique_au_dossier" » (ou `documents_divers_…`), `details`
+les valeurs (dossier, empreinte), PostgREST en 409, le corps tel quel (doc Supabase). Jumelle `EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE` baissée et copie du bloc (`empreinteUniqueAuDossierCopie.test.ts`) ;
+levée, ce 23505 au NOM (jamais au code seul) : le fichier retiré, vérifié, rien de consigné, la réservation achevée, un doublon compté, le rejeu à 200 sans rien refaire.
+Quatre scénarios au contrat (baissée, la règle d'hier), `receiveEmailEmpreinteUnique.test.ts` (levée, le reste du contrat identique, le code seul planté et vu) ; le faux PostgREST tient une unique nommée.
