@@ -1,6 +1,8 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
+  confirmationDuSoldeDOuverture, dateDOuvertureFigee, etatDitDuSoldeDOuverture, gesteDuSoldeDOuverture, retenuesDesSoldesDOuverture,
+  soldesDOuvertureDesComptes,
   REFUS_DE_LA_GARDE_DU_SOLDE, REFUS_DU_CLIC, REFUS_DU_SOLDE_D_OUVERTURE, SOLDE_D_OUVERTURE_PREVU, argumentsDuSoldeDOuverture,
   etatDuSoldeDOuverture, libelleDuSoldeDOuverture, ouvertureDuComptePorteeParLeGeste, retenueALaValidation, soldeDOuvertureAttendu,
   type CompteDuSoldeDOuverture, type EntreesDuSoldeDOuverture, type LigneEcriteDuSoldeDOuverture, type ReleveDuSoldeDOuverture,
@@ -189,5 +191,62 @@ describe('l’état du brouillon et la validation', () => {
     })
     expect(argumentsDuSoldeDOuverture('d', 's', null).p_ecritures).toEqual([])
     expect(argumentsDuSoldeDOuverture('d', 's', { etat: 'rien' }).p_ecritures).toEqual([])
+  })
+})
+
+describe('le lot 3 : les comptes du dossier, la validation et la carte', () => {
+  const P: CompteDuSoldeDOuverture = { id: 'p', libelle: 'Principal', principal: true, compte: null, compte_propre_depuis: null, ouvert_le: '2025-01-01' }
+  const ECRITES: LigneEcriteDuSoldeDOuverture[] = [
+    { date: '2026-03-15', compte: '512200', sens: 'debit', montant: 1250, libelle: LIB, compte_bancaire_ajoute_id: 's' },
+    { date: '2026-03-15', compte: '108000', sens: 'credit', montant: 1250, libelle: LIB, compte_bancaire_ajoute_id: 's' },
+  ]
+  const tous = (o: { brouillon?: LigneEcriteDuSoldeDOuverture[]; releves?: ReleveDuSoldeDOuverture[]; anneesValidees?: number[] } = {}) => {
+    const { compte: _c, ...e } = entrees({ ...(o.releves ? { releves: o.releves } : {}), ...(o.anneesValidees ? { anneesValidees: o.anneesValidees } : {}) })
+    return soldesDOuvertureDesComptes({ ...e, comptes: [P, S], brouillon: o.brouillon ?? [] })
+  }
+
+  it('chaque compte : le principal sans objet, le compte ajouté à écrire puis à jour', () => {
+    const [p, s] = tous()
+    expect(p.etat.etat).toBe('sans_objet')
+    expect(etatDitDuSoldeDOuverture(p)).toBeNull()
+    expect(gesteDuSoldeDOuverture(p)).toBeNull()
+    expect(s.etat.etat).toBe('a_ecrire')
+    expect(gesteDuSoldeDOuverture(s)).toEqual({ libelle: 'Écrire le solde d’ouverture de « ESSAI BANQUENEUF SECOND »', compose: 'attendu' })
+    expect(etatDitDuSoldeDOuverture(s)).toContain('entre au dossier le 15/03/2026')
+    const confirmation = confirmationDuSoldeDOuverture(s) as string
+    for (const mot of ['15/03/2026', '512200', '108000', 'au débit', "un apport de l'exploitant", 'un virement interne']) expect(confirmation).toContain(mot)
+    expect(tous({ brouillon: ECRITES })[1].etat.etat).toBe('a_jour')
+    expect(gesteDuSoldeDOuverture(tous({ brouillon: ECRITES })[1])).toBeNull()
+  })
+
+  it('un découvert : la banque au crédit, et la confirmation le dit', () => {
+    const [, s] = tous({ releves: [{ ...RELEVE, solde_initial: -80 }] })
+    expect(confirmationDuSoldeDOuverture(s)).toContain('au crédit du 512200')
+    expect(confirmationDuSoldeDOuverture(s)).toContain('un découvert')
+  })
+
+  it('à retirer : la composition vide ; retenu : le refus de la base dit, sans geste', () => {
+    const [, aRetirer] = tous({ releves: [], brouillon: ECRITES })
+    expect(gesteDuSoldeDOuverture(aRetirer)?.compose).toBe('vide')
+    expect(confirmationDuSoldeDOuverture(aRetirer)).toContain('Retirer le solde d\'ouverture')
+    const [, retenu] = tous({ releves: [] })
+    expect(retenu.etat.etat).toBe('retenu')
+    expect(gesteDuSoldeDOuverture(retenu)).toBeNull()
+    expect(confirmationDuSoldeDOuverture(retenu)).toBeNull()
+    expect(etatDitDuSoldeDOuverture(retenu)).toContain('Aucun relevé contrôlé')
+  })
+
+  it('la validation : une retenue par compte, celle du module ; rien sur l’exercice d’un autre jour', () => {
+    expect(retenuesDesSoldesDOuverture(tous(), [], 2026)).toHaveLength(1)
+    expect(retenuesDesSoldesDOuverture(tous(), [], 2027)).toEqual([])
+    expect(retenuesDesSoldesDOuverture(tous({ brouillon: ECRITES }), ECRITES, 2026)).toEqual([])
+  })
+
+  it('BANQUENEUF-Q5 (A) : la date d’ouverture se fige avec un solde écrit dans un exercice validé', () => {
+    const [, s] = tous({ brouillon: ECRITES, anneesValidees: [2026] })
+    expect(s.etat.etat).toBe('fige')
+    expect(dateDOuvertureFigee(s)).toContain('ne se change plus')
+    expect(dateDOuvertureFigee(tous({ brouillon: ECRITES })[1])).toBeNull()
+    expect(dateDOuvertureFigee(undefined)).toBeNull()
   })
 })

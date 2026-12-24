@@ -601,6 +601,11 @@ export interface EcritureBrouillon {
   // des deux côtés de la migration : avant elle, `select('*')` ne rend pas la colonne ; après, il la rend, nulle sur toute
   // autre écriture. Une écriture qui ne la porte pas se lit comme hier, au caractère près.
   ouverture_compte_bancaire_id?: string | null
+  // LE COMPTE BANCAIRE AJOUTÉ DONT CETTE ÉCRITURE EST LE SOLDE D'OUVERTURE, au jour de sa date d'ouverture, d'après le relevé
+  // qui commence ce jour (BANQUE-NEUF-Q1 (A), conception 72 ; préparée n° 69 `solde_d_ouverture_d_un_compte_ajoute`, pas appliquée —
+  // lib/soldeDOuvertureDUnCompteAjoute.ts, `SOLDE_D_OUVERTURE_PREVU` baissé) : écrite par `ecrire_solde_d_ouverture` seule, sans
+  // autre source. FACULTATIVE, comme l'ouverture éclatée : avant la migration, `select('*')` ne rend pas la colonne.
+  compte_bancaire_ajoute_id?: string | null
   // LA RÉGULARISATION D'INVENTAIRE dont cette écriture est la constatation (31 décembre) ou l'extourne (1er janvier suivant)
   // (ligne 35, INV2 ; migration `operations_d_inventaire`, préparée, pas appliquée — lib/inventaire.ts, `INVENTAIRE_PREVU`) :
   // écrite par `enregistrer_operation_inventaire` seule, sans autre source (`ecritures_brouillon_inventaire_sans_autre_source`).

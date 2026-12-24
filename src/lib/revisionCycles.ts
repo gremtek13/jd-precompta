@@ -190,6 +190,8 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   'ouverture-sans-reprise': 'tresorerie',
   // L'ouverture de la banque éclatée entre les comptes bancaires (MCB5, sixième partie) : la trésorerie de chaque compte.
   'ouverture-a-eclater': 'tresorerie',
+  // Le solde d'ouverture d'un compte bancaire ajouté (BANQUE-NEUF-Q1 (A), conception 72) : la banque de ce compte, face à son relevé.
+  'soldes-d-ouverture-a-reprendre': 'tresorerie',
   // Et celle de l'exercice suivant, que la validation figerait sans remède (MCBR-Q2 (A)) : le relevé du 31 décembre de chaque compte.
   'ouverture-suivante-retenue': 'tresorerie',
   // Et le 512 du principal partagé au 31 décembre avec un second compte (MCBR2-Q2 (A)) : les relevés de ce jour, face à ce 512.

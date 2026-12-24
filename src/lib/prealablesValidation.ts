@@ -20,6 +20,10 @@ import { refusDesChampsBnc, type LigneAJuger } from './champsBncFiges'
 import { liquidationsDesynchronisees, paiementsTvaDesynchronises, periodesNonDeclarees } from './liquidationTva'
 import { confronterLOuverture, ouvertureEnEcart } from './ouvertureConfrontee'
 import {
+  DETAIL_DES_SOLDES_D_OUVERTURE_A_REPRENDRE, MESSAGE_DES_SOLDES_D_OUVERTURE_A_REPRENDRE, ouvertureDuComptePorteeParLeGeste,
+  retenuesDesSoldesDOuverture, soldesDOuvertureDesComptes, SOLDE_D_OUVERTURE_PREVU, type SoldeDOuvertureDUnCompte,
+} from './soldeDOuvertureDUnCompteAjoute'
+import {
   detailDeLaBanquePartagee, detailDeLOuvertureSuivante, eclatementDeLExercice, refusALaValidation, refusDeLaBanquePartagee, refusDeLOuvertureSuivante,
 } from './ouvertureEclatee'
 import { MODELES_DE_LA_VALIDATION, prealablesDeLInventaire, type InventaireDeLaValidation } from './inventaireDeLaValidation'
@@ -938,9 +942,24 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   // disent plus bas (`releves-inconnus`).
   // COMPTE PAR COMPTE (MCB4) : le premier relevé de chaque compte bancaire, nommé dès deux comptes ; drapeau baissé ou à un
   // compte, le premier relevé du dossier, comme hier au caractère près.
+  // LE SOLDE D'OUVERTURE D'UN COMPTE BANCAIRE AJOUTÉ (BANQUE-NEUF-Q1 (A), conception 72, § 4 ; lot 3), le drapeau de la préparée 69
+  // levé : chaque compte ajouté, recomposé sur les entrées de la validation elles-mêmes (le brouillon `select('*')` rend la
+  // colonne avec la migration). Drapeau baissé, ou les comptes non lus : rien, la validation d'hier au caractère près.
+  const soldesDOuverture: readonly SoldeDOuvertureDUnCompte[] = SOLDE_D_OUVERTURE_PREVU && d.comptesBancaires.etat === 'lus' && d.controlesReleves !== null
+    ? soldesDOuvertureDesComptes({
+      comptes: d.comptesBancaires.comptes, modeComptable: d.modele.mode, anneesValidees: d.anneesValidees,
+      datesDeLaReprise: d.aNouveaux.map((a) => a.date), releves: d.controlesReleves, compteDeLaBanque: d.modele.plan.banque,
+      compteDeLExploitant: d.modele.plan.exploitant, brouillon: d.ecritures,
+    })
+    : []
   if (d.controlesReleves !== null && d.aNouveaux.length === 0 && d.anneesValidees.length === 0) {
+    // Un compte dont le geste porte l'ouverture, au jour même où son premier relevé commence, n'est plus nommé ici : son solde
+    // d'ouverture le remédie, et `soldes-d-ouverture-a-reprendre` le retient tant qu'il n'est pas écrit (conception 72, § 4).
+    const porteParLeGeste = (compteId: string | undefined, debut: string | null) => soldesDOuverture.some((s) =>
+      s.compte.id === compteId && s.compte.ouvert_le === debut && ouvertureDuComptePorteeParLeGeste(s.etat))
     const premiers = premiersRelevesParCompte(partsDuReleve, null)
       .filter(({ premier }) => (premier.periode_debut as string) <= fin && Math.round(premier.solde_initial * 100) !== 0)
+      .filter(({ part, premier }) => !porteParLeGeste(part.compte?.id, premier.periode_debut))
     if (premiers.length > 0) {
       const dits = premiers.map(({ part, premier }, i) =>
         `${i > 0 ? 'celui' : part.nom === null ? 'son premier relevé' : 'le premier relevé'}${duCompte(part.nom)}, du `
@@ -955,6 +974,17 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
           + 'à la date de l’ouverture — la caisse, les biens et leurs amortissements, l’emprunt — et leur contrepartie au capital.',
       })
     }
+  }
+
+  // ── Le solde d'ouverture d'un compte bancaire ajouté (BANQUE-NEUF-Q1 (A), conception 72, § 4). ──────────────────────────
+  // À écrire, à réécrire ou à retirer dans l'exercice : bloquant, une règle d'ÉCRAN (BANQUENEUF-Q4, recommandation (B) suivie :
+  // aucun filet en base). Un refus sans ligne écrite (`retenu`) ne retient rien de plus : la couverture et le 31 décembre le disent.
+  const retenuesDesSoldes = retenuesDesSoldesDOuverture(soldesDOuverture, d.ecritures, d.annee)
+  if (retenuesDesSoldes.length > 0) {
+    bloque({
+      id: 'soldes-d-ouverture-a-reprendre', nb: retenuesDesSoldes.length, cible: 'informations',
+      message: MESSAGE_DES_SOLDES_D_OUVERTURE_A_REPRENDRE, detail: `${retenuesDesSoldes.join(' ')} ${DETAIL_DES_SOLDES_D_OUVERTURE_A_REPRENDRE}`,
+    })
   }
 
   // ── L'ouverture de l'exercice, confrontée à la clôture du précédent (O33-Q1). ─────────────────────────────────
