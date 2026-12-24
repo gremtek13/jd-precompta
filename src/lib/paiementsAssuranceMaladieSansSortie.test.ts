@@ -91,6 +91,7 @@ const LECTEURS_PERMIS: Readonly<Record<string, string>> = {
   'src/lib/registreDesRefusDeLaBase.test.ts': 'le registre des refus de la base, qui nomme les fonctions dont un refus tutoie, sans rien lire',
   'src/lib/restaurationEssai.test.ts': 'la garde de l’essai de restauration',
   'src/lib/types.ts': 'le type des deux tables',
+  'src/lib/paiementsAssuranceMaladieSansSortie.test.ts': 'ce relevé, dont la garde des lectures de la santé nomme les tables qu’elles comptent',
   'src/lib/paiementsAssuranceMaladieLecture.ts': 'la lecture de l’écran d’import (NOE4), qui montre et ne calcule rien',
   'src/lib/paiementsAssuranceMaladieLecture.test.ts': 'les essais de cette lecture',
   'src/components/PaiementsAssuranceMaladie.tsx': 'l’écran d’import (NOE4), qui appelle la fonction d’import et celle du retrait',
@@ -127,6 +128,24 @@ const LECTEURS_PERMIS: Readonly<Record<string, string>> = {
   'src/lib/seuilsDeLaFranchiseLecture.ts': 'la lecture du point de la franchise en base (TVA-186, en partie), qui lit les seuls '
     + 'identifiants des mouvements associés pour les RETIRER du cumul — des soins exonérés —, jamais un montant de paiement compté',
   // REL-BQ1-Q10 (A), pas encore tranchée : le retrait d'un mouvement en trop emporterait son association, en cascade.
+  // LA SANTÉ DU DOSSIER (PATIENT-FEC-Q1, PATIENT-PACK-Q1, PATIENT-CAT-Q1, 24/12/2026, derrière leurs drapeaux baissés) : les imports
+  // COMPTÉS sans une ligne (`head`), comme l'assistant les compte, pour décider si un dossier est de santé — la règle d'un affichage
+  // ou d'un refus, jamais une recette ; aucun montant, aucune ligne lue (« les lectures de la santé ne font que compter », plus bas).
+  'src/lib/santeDuDossierLecture.ts': 'la règle de santé du pack et de « Proposer une catégorie » (PATIENT-PACK-Q1, PATIENT-CAT-Q1) : '
+    + 'les imports comptés en `head`, aucune ligne ni montant lu',
+  'src/lib/santeDuDossierLecture.test.tsx': 'les essais de cette lecture, dont le faux client rend les deux comptes',
+  'src/lib/regleDuTiersDesPiecesLecture.ts': 'la règle du tiers des pièces en santé des quatre écrans (PATIENT-FEC-Q1) : les imports '
+    + 'comptés en `head`, aucune ligne ni montant lu',
+  'src/lib/regleDuTiersDesPiecesLecture.test.tsx': 'les essais de cette lecture, qui exigent les deux comptes `head` du dossier',
+  'src/pages/dossier/BanqueTab.test.tsx': 'les essais de l’onglet Banque sous la règle du tiers, qui exigent les deux comptes d’en-tête',
+  'src/pages/dossier/ClotureTab.test.tsx': 'les essais de Clôture sous la règle du tiers, qui retiennent puis relâchent un compte d’en-tête',
+  'src/pages/dossier/EcrituresTab.test.tsx': 'les essais de l’onglet Écritures sous la règle du tiers, dont le faux client compte les imports',
+  'src/pages/dossier/ImmobilisationsTab.test.tsx': 'les essais des Immobilisations sous la règle du tiers, dont le faux client compte les imports',
+  'src/lib/edgeRefusDesPiecesAutresEnSante.test.ts': 'les essais de `proposer-categorie` levée (PATIENT-CAT-Q1), dont le monde factice '
+    + 'pose ou refuse un import ; la fonction compte au jeton de l’appelant, rien d’autre',
+  'src/test/fonctionsEdge.ts': 'le monde factice des Edge Functions, qui redit les policies de lecture des deux tables d’imports',
+  'src/test/contratsFonctions.ts': 'le contrat de `proposer-categorie` (PATIENT-CAT-Q1), dont le monde pose un import pour faire '
+    + 'du dossier un dossier de santé ; aucun montant compté',
   'src/lib/remedeDuReleveDevantLa62.test.ts': 'le test qui confronte la lecture du remède au jugement de la préparée 62, dont il nomme les tables, sans rien lire',
   'src/lib/remedeDuReleveLecture.ts': 'la lecture du remède d’un relevé qui ne tient plus (REL-BQ1-Q10, derrière son drapeau), qui '
     + 'lit les seuls identifiants des mouvements associés pour REFUSER leur retrait ; aucun paiement lu, rien de compté',
@@ -175,6 +194,22 @@ const LECTEURS_DU_FACTURE_PERMIS: Readonly<Record<string, string>> = {
     + 'du retrait d’un import (`jd.factures_assurance_maladie`) ; le module, lui, n’appelle que ses fonctions',
   'src/lib/sectionAssuranceMaladieCopie.test.ts': 'la garde de la copie de la règle de la section dans agent-comptable (PATIENT-Q3), '
     + 'qui exige le compte `head` des imports du facturé ; aucune ligne lue',
+  // LA SANTÉ DU DOSSIER (PATIENT-FEC-Q1, PATIENT-PACK-Q1, PATIENT-CAT-Q1, 24/12/2026, derrière leurs drapeaux baissés) : les imports
+  // COMPTÉS sans une ligne (`head`), comme l'assistant les compte, pour décider si un dossier est de santé — la règle d'un affichage
+  // ou d'un refus, jamais une recette ; aucun montant, aucune ligne lue (« les lectures de la santé ne font que compter », plus bas).
+  'src/lib/santeDuDossierLecture.ts': 'la règle de santé du pack et de « Proposer une catégorie » (PATIENT-PACK-Q1, PATIENT-CAT-Q1) : '
+    + 'les imports comptés en `head`, aucune ligne ni montant lu',
+  'src/lib/santeDuDossierLecture.test.tsx': 'les essais de cette lecture, dont le faux client rend les deux comptes',
+  'src/lib/regleDuTiersDesPiecesLecture.ts': 'la règle du tiers des pièces en santé des quatre écrans (PATIENT-FEC-Q1) : les imports '
+    + 'comptés en `head`, aucune ligne ni montant lu',
+  'src/lib/regleDuTiersDesPiecesLecture.test.tsx': 'les essais de cette lecture, qui exigent les deux comptes `head` du dossier',
+  'src/pages/dossier/BanqueTab.test.tsx': 'les essais de l’onglet Banque sous la règle du tiers, qui exigent les deux comptes d’en-tête',
+  'src/pages/dossier/ClotureTab.test.tsx': 'les essais de Clôture sous la règle du tiers, qui retiennent puis relâchent un compte d’en-tête',
+  'src/pages/dossier/EcrituresTab.test.tsx': 'les essais de l’onglet Écritures sous la règle du tiers, dont le faux client compte les imports',
+  'src/pages/dossier/ImmobilisationsTab.test.tsx': 'les essais des Immobilisations sous la règle du tiers, dont le faux client compte les imports',
+  'src/lib/edgeRefusDesPiecesAutresEnSante.test.ts': 'les essais de `proposer-categorie` levée (PATIENT-CAT-Q1), dont le monde factice '
+    + 'pose ou refuse un import ; la fonction compte au jeton de l’appelant, rien d’autre',
+  'src/test/fonctionsEdge.ts': 'le monde factice des Edge Functions, qui redit les policies de lecture des deux tables d’imports',
 }
 
 describe('aucun moteur ne lit les tables du facturé à l’assurance maladie', () => {
@@ -190,5 +225,25 @@ describe('aucun moteur ne lit les tables du facturé à l’assurance maladie', 
 
   it('le plancher : chaque fichier de la liste existe et nomme une des tables', () => {
     expect(nommant).toEqual(Object.keys(LECTEURS_DU_FACTURE_PERMIS).sort())
+  })
+})
+
+// LES LECTURES DE LA SANTÉ NE FONT QUE COMPTER : chaque requête qu'elles adressent à une table d'imports est un compte d'en-tête
+// (`head: true`), qui ne rend aucune ligne. Une lecture qui rendrait une ligne, un montant, ferait de la règle un moteur.
+describe('les lectures de la santé ne font que compter', () => {
+  const COMPTE = /\.select\('id', \{ count: 'exact', head: true \}\)/
+  it('santeDuDossierLecture : les deux tables nommées, chacune comptée en en-tête', () => {
+    const texte = readFileSync(resolve(process.cwd(), 'src/lib/santeDuDossierLecture.ts'), 'utf8')
+    const requetes = [...texte.matchAll(/\.from\('(imports_[a-z_]+)'\)([^\n]*)/g)]
+    expect(requetes.map((m) => m[1])).toEqual(['imports_assurance_maladie', 'imports_factures_assurance_maladie'])
+    for (const m of requetes) expect(m[2]).toMatch(COMPTE)
+  })
+  it('regleDuTiersDesPiecesLecture : les deux tables par sa constante, comptées en en-tête, et nulle part ailleurs', () => {
+    const texte = readFileSync(resolve(process.cwd(), 'src/lib/regleDuTiersDesPiecesLecture.ts'), 'utf8')
+    expect(texte).toContain("const TABLES_DES_IMPORTS = ['imports_assurance_maladie', 'imports_factures_assurance_maladie'] as const")
+    const requetes = [...texte.matchAll(/\.from\(([^)]*)\)([^\n]*)/g)]
+    expect(requetes.map((m) => m[1])).toEqual(['table'])
+    expect(requetes[0][2]).toMatch(COMPTE)
+    expect(texte).toMatch(/TABLES_DES_IMPORTS\.map\(\(table\) =>\n\s*supabase\.from\(table\)/)
   })
 })

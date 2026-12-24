@@ -77,7 +77,8 @@ function emploisDuBrouillon(texte: string): string[] {
 
 // L'INVENTAIRE : chaque emploi, son nombre, et ce qu'il fait des lignes d'une vente facturée.
 const INVENTAIRE: Record<string, { nombre: number; raison: string }> = {
-  'appel:ecrituresAGenerer': { nombre: 1, raison: 'les pièces déjà écrites, par `piece_id` : une ligne sans pièce n’y entre pas' },
+  'appel:ecrituresAGenerer': { nombre: 2, raison: 'les pièces déjà écrites, par `piece_id` : une ligne sans pièce n’y entre pas ; deux fois depuis PATIENT-FEC-Q1 (24/12/2026) — la génération que l’onglet dit, sur les pièces lues, et celle que « Générer » écrit (`lignesAGenerer`), sur les mêmes pièces préparées par `pieceAuxEcritures`, qui ne change que leur tiers' },
+  'appel:memesLignes (filtré)': { nombre: 1, raison: 'les courses du 24/12/2026 : « Régénérer » compare les lignes lues de SA pièce (`piece_id === piece.id`) à celles qu’il relit avant de les retirer ; une ligne d’une vente facturée, sans pièce, n’y entre pas' },
   'appel:analyserEcritures': { nombre: 1, raison: 'sans contrepartie, déséquilibrées, à régénérer : par pièce, les lignes sans pièce écartées' },
   'appel:ecrituresSansObjet': { nombre: 1, raison: 'part de l’écriture d’une PIÈCE (`piece_id` nul écarté)' },
   'appel:etatsDesLettragesManuels': { nombre: 1, raison: 'le lettrage à la main, par pièce ; une facture source se lettre par ses encaissements, jamais à la main' },
@@ -146,8 +147,17 @@ describe('le relevé : chaque emploi du brouillon dans l’onglet Écritures, et
     const suppressions = [...TEXTE_ONGLET.matchAll(/from\('ecritures_brouillon'\)\.delete\(\)([^\n]*)/g)].map((m) => m[1])
     expect(suppressions).toHaveLength(4)
     for (const s of suppressions) expect(s).toMatch(/^\.eq\('piece_id', piece\.id\)/)
-    // Les insertions du brouillon : les lignes d'une pièce (la génération, « Régénérer »).
-    expect([...TEXTE_ONGLET.matchAll(/from\('ecritures_brouillon'\)\.insert\(([^)]*)\)/g)].map((m) => m[1])).toEqual(['generation.lignes', 'lignes'])
+    // Les insertions du brouillon : les lignes d'une pièce (la génération, « Régénérer »). Ce que « Générer » insère, `lignesAGenerer`
+    // (PATIENT-FEC-Q1, 24/12/2026), n'est que la génération : celle de l'onglet, ou la même sur les pièces préparées — jamais rien d'autre.
+    expect([...TEXTE_ONGLET.matchAll(/from\('ecritures_brouillon'\)\.insert\(([^)]*)\)/g)].map((m) => m[1])).toEqual(['lignesAGenerer', 'lignes'])
+    const definitions = [...TEXTE_ONGLET.matchAll(/const lignesAGenerer = ([^\n]*)\n([^\n]*)\n/g)].map((m) => `${m[1]}\n${m[2]}`)
+    expect(definitions).toEqual([
+      'aComptabiliserAuxEcritures.every((a, i) => a === aComptabiliser[i]) ? generation.lignes\n'
+        + '    : ecrituresAGenerer(dossierId, aComptabiliserAuxEcritures, ecritures, assujettiTva, paiements, modele, frontiere, banques, parts).lignes',
+    ])
+    expect(TEXTE_ONGLET.match(/\blignesAGenerer\s*=/g)).toHaveLength(1)
+    // Et ses pièces, celles de l'onglet, dont `pieceAuxEcritures` ne change que le tiers (lib/tiersDesPiecesEnSante.ts).
+    expect(TEXTE_ONGLET).toContain('const aComptabiliserAuxEcritures = aComptabiliser.map((a) => {\n    const piece = pieceAuxEcritures(a.piece, tiersDesPieces.regle)\n    return piece === a.piece ? a : { ...a, piece }\n  })')
     // Les fonctions SQL d'hier : chacune sur un mouvement classé autrement (une catégorie, une ventilation, un compte de
     // bilan, une déclaration de TVA), que G1 interdit à un mouvement classé par ses encaissements.
     expect([...TEXTE_ONGLET.matchAll(/\.rpc\('([a-z_]+)'/g)].map((m) => m[1])).toEqual([
