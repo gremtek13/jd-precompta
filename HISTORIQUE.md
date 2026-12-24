@@ -61594,3 +61594,11 @@ bordereau et avant le modèle, rien rendu ; le dépôt du navigateur, la fiche, 
 la raison de la préparée 71 (la contrainte élargie, à coller ; « seules 71 » et la chaîne JUSTES, cinq mutations qui mordent), sans trace sa constante baissée.
 Baissé, rien ne change à l'octet (`edgeNumerosDeSecuriteSociale.test.ts`). Au cabinet : le NIR du praticien lui-même (IJ, attestations, appels de cotisations)
 se refuse aussi ; les pièces déjà déposées ; Textract payé avant le refus.
+
+
+### 24/12/2026 — LA VÉRIFICATION VISUELLE DES 22 ET 24/12 : UN GUILLEMET ORPHELIN
+
+Bancs rejoués après la tuile « Anomalies », « Tout rapprocher » en « N sur M », la sortie d'un bien et les phrases de la réception allongées :
+`debordements.mjs` à 0 aux quatre largeurs, à 720 px, aux volets extrêmes et dans les passes du client ; `fenetres.mjs` 0 faute sur 71 fenêtres, `saisies.mjs` 0 sur 84 saisies (fr-FR, en-US).
+À l'œil, à 390 px, la consigne des pièces jointes écartées (cabinet et « Mes pièces ») laissait « »). » seul en début de ligne : les deux
+paragraphes passent `typo()` (`lib/typographie.ts`), comme le reste de l'écran ; `PiecesJointesEcartees.test.tsx` garde l'insécable, mutation tuée.
