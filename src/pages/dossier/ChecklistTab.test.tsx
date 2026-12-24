@@ -14,6 +14,7 @@ import { AvecExercicesValides } from '../../test/exercicesValides'
 import { COMPTE_BANCAIRE_D_ESSAI, compteBancaireDEssai } from '../../test/compteBancaireDEssai'
 import type { FacturePourJumelle } from '../../lib/ventesJumelles'
 import { PLAN_PAR_DEFAUT } from '../../lib/planComptable'
+import { anneeEtMoisEcoules } from '../../lib/format'
 import { ETAT_FICTIF, ETAT_NEUF, adresseFictive, etatFictif } from '../../test/etatFactureElectronique'
 import {
   CONSEIL_D_UN_RETRAIT, LECTURE_MANQUEE_AU_CABINET, LIBELLE_ALLER_AUX_FACTURES, NOM_DE_L_AVIS_DU_CABINET, avisDuChangement,
@@ -4070,7 +4071,8 @@ describe('ChecklistTab — relecture adverse du 12/12/2026', () => {
   })
 
   it('la tuile « Relevés » de l’année ouvre Banque sur cette année', async () => {
-    const annee = new Date().getFullYear()
+    // L'année du jour de Paris, celle que la tuile porte, jamais celle de l'horloge de la machine dans son fuseau.
+    const { annee } = anneeEtMoisEcoules()
     // L'exercice précédent clos : la tuile porte l'année en cours (JANV-Q2, sinon l'exercice encore réclamé).
     poser({ clotures: [{ annee: annee - 1 }] })
     const onNavigate = vi.fn()
