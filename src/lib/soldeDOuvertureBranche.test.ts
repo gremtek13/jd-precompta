@@ -85,7 +85,7 @@ describe('le FEC et la piste d’audit : la sorte « solde-d-ouverture »', () =
     expect(absenceFec(brouillon(), new Set()).nb).toBe(0)
     expect(rupturesPisteAudit(brouillon(), new Set(), PLAN_PAR_DEFAUT, ROLE)).toEqual([])
     const piste = pisteAudit(brouillon(), [], [], [], registre, PARTS_PERSONNELLES_ABSENTES)
-    expect(piste.every((l) => l.manque.length === 0 && l.pieceFichier.startsWith('Relevé au 15/03/2026'))).toBe(true)
+    expect(piste.every((l) => l.manque.length === 0 && (l.pieceFichier ?? '').startsWith('Relevé au 15/03/2026'))).toBe(true)
   })
 
   it('levé, aux vingt-deux champs : sans règlement, aucun poste, une opération de bilan', () => {
