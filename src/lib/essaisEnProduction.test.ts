@@ -448,6 +448,12 @@ describe('les essais de la base, rejoués en production', () => {
     // contrôlés, des exercices validés et une affectation du membre d'équipe des essais, valide un exercice, supprime un dossier (la
     // cascade), et remplace, le temps d'une mutation, la garde et les deux fonctions de la migration ou retire une de ses
     // contraintes ; sans la migration, sa seule ligne dit « EN ATTENTE » ; chaque étape s'annule dans sa sous-transaction.
+    // Un de plus le 24/12/2026 (la préparée 70 `verrou_de_l_ouverture_eclatee`, la course de l'ouverture éclatée) :
+    // verrouDeLOuvertureEclatee crée l'extension dblink dans un schéma à lui, ouvre trois sessions de plus, y sème et VALIDE des
+    // dossiers jetables dans le cabinet de `test`, y fait cliquer le chef de cabinet sous la RLS dans deux transactions
+    // concurrentes, copie un corps muté dans une fonction temporaire de chacune, puis retire les dossiers (la cascade), même sur
+    // une partie interrompue ; sans la migration, sa ligne EN ATTENTE joue la course sur le corps d'hier ; il refuse de se jouer
+    // sans le rôle `proprietaire` et annule sa propre transaction (ni l'extension ni le schéma ne restent).
     expect(Object.entries(CLASSEMENT.replique).map(([e, q]) => `${e} (${q})`)).toEqual([
       'adresseDesAccesRetiresSuppression (son en-tête)', 'affectationDuResultat (son en-tête)', 'associationPaiementsAssuranceMaladieSuppression (son en-tête)', 'banquePartageeALaValidation (son en-tête)', 'biensSortisFiges (son en-tête)', 'cabinetNeuf (son en-tête)', 'caisseSuppression (son en-tête)', 'cheminsDansLeurDossier (son en-tête)', 'citationsDansLeurDossier (son en-tête)', 'citationsEntreDossiers (son en-tête)', 'comptePropreHorsDesExercicesValides (son en-tête)', 'comptesBancairesSuppression (son en-tête)', 'consommationsDeLAssistantSuppression (son en-tête)', 'contrePassationDesEcrituresLibres (son en-tête)', 'cotisationsALaValidation (son en-tête)', 'dateDeDepotTenueParLaBase (son en-tête)', 'departDuClient (son en-tête)', 'depotDesHonoraires (son en-tête)', 'depotOrphelinDuClient (son en-tête)', 'deuxFacteurs (son en-tête)',
       'devisSuppression (son en-tête)', 'documentsCabinetSuppression (son en-tête)', 'dossierDuCabinet (son en-tête)', 'droitsHorsRls (son en-tête)', 'ecrituresLibres (son en-tête)', 'exercicesDuDossier (son en-tête)', 'exportsVersUnLogiciel (son en-tête)', 'facturesAssuranceMaladieSuppression (son en-tête)', 'fichesLieesAuxDossiers (son en-tête)', 'fichierCiteParUneEcritureLibre (son en-tête)', 'fonctionsDuDossierParDAutres (son en-tête)',
@@ -456,7 +462,8 @@ describe('les essais de la base, rejoués en production', () => {
       'profilsAdversesDesMigrationsRecentes (son en-tête)', 'provisions (son en-tête)', 'purgesDeMinimisationSuppression (son en-tête)',
       'recompositionDesVentes (son en-tête)', 'reglagesDExport (son en-tête)', 'remplacementDesJourneesAssuranceMaladieSuppression (son en-tête)', 'restauration (une méta-commande de psql)', 'saisies2035e (son en-tête)', 'sauvegardesTelechargees (son en-tête)',
       'situationsPublieesMutations (une méta-commande de psql)', 'soldeDOuvertureDUnCompteAjoute (son en-tête)', 'sortiesALaValidation (son en-tête)', 'stocks (son en-tête)', 'traceDesDroitsSuppression (son en-tête)',
-      'validationDeLInventaire (son en-tête)', 'versionDesReperes (son en-tête)', 'versionTenueParLaBase (son en-tête)',
+      'validationDeLInventaire (son en-tête)', 'verrouDeLOuvertureEclatee (son en-tête)', 'versionDesReperes (son en-tête)',
+      'versionTenueParLaBase (son en-tête)',
     ])
     // Les outils ne se rejouent pas ; un outil de plus se lit avant d'entrer (l'audit du 29/10/2026 a lu ces cinq-là ; le
     // sixième, batterieDesLignes.mjs, est entré le 31/10/2026 avec la correction de la facture : il ne lit qu'une fonction

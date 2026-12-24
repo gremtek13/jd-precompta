@@ -61485,3 +61485,15 @@ tirés (36 000 mouvements : tiers courts, vides, accentués, préfixes de cinq l
 vente, `mouvementsCites` rendu inopérant sur 3 000 dossiers basculés (encaissements détachés, contre-passés, retirés, d'avant la bascule). Aucune
 différence ; quatre mutations (cinq lettres → six, l'écart de l'index à zéro, les cités sans contre-passations, le sens du tiers) mordent ; la
 cinquième (la date retirée du filtre des libres) est équivalente. Gain au même instant : 584 / 2 520 → 39 / 71 ms ; hors des lots 24 / 37 → 2,5 / 8.
+
+### 24/12/2026 — LE VERROU DE L'OUVERTURE ÉCLATÉE
+
+La course que la relecture de BANQUE-NEUF voyait à la lecture dans `ecrire_ouverture_eclatee` (258), ÉTABLIE sur une copie de réplique à 334 : deux
+sessions psql, le chef du cabinet sous la RLS, un dossier fictif à deux comptes ; le clic ne prend que le verrou PARTAGÉ de la validation, puis
+retire et réinsère — au premier clic des deux sessions, la seconde n'attend rien ; à la réécriture, elle attend la première sur les lignes
+d'avant, puis ne voit pas les neuves : QUATRE lignes les deux fois (le 512 du second compte débité deux fois, celui du principal crédité deux
+fois). La carte dit « à réécrire », le filet de 259 refuse la validation, et un clic répare. Balayage à la lecture des autres fonctions qui
+retirent puis réinsèrent des lignes du brouillon : toutes verrouillent la ligne de leur source ou un verrou exclusif du dossier ; aucune autre
+exposée. La préparée 70 `verrou_de_l_ouverture_eclatee` : le corps de production à l'identique, plus un verrou consultatif exclusif propre à
+l'éclatement du dossier, après le verrou partagé (la forme de `jd.caisse:`) ; à coller (le corps retire). Son essai à deux sessions (dblink,
+réplique seule) : deux lignes, B attendant A ; trois mutations qui mordent ; le banc « seules 70 » et la chaîne JUSTES.
