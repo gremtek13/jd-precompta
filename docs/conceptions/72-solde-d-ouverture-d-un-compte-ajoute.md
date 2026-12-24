@@ -119,11 +119,12 @@ l'activité, et dire ce jour dans sa fiche ».
    et AFF2 amendées, avec leurs retours et celui de la 30 ; le drapeau baissé (une feuille, `lib/soldeDOuvertureDrapeau.ts`) ; la
    relation au graphe de la sauvegarde derrière lui ; « Retirer ce compte » qui compte la clé neuve (lue sous le drapeau) ;
    l'embarquement nommé de l'assistant.
-2. L'assistant redéployé (sa relation nommée) ; puis la préparée collée par le cabinet (fiche BANQUENEUF-migration), rangée
-   dans l'export, les trois contrôles (la colonne est déclarée d'avance en attente de l'assistant, `EN_ATTENTE_DE_L_ASSISTANT` :
-   une ligne qui ne cite qu'elle se tait jusqu'au lot 3).
+2. L'assistant redéployé, sa jumelle `SOLDE_D_OUVERTURE_PREVU` BAISSÉE (sa relation nommée : sans elle, la seconde clé de la 69
+   rend son embarquement ambigu, PGRST201) ; puis la préparée collée par le cabinet (fiche BANQUENEUF-migration), rangée dans
+   l'export, les trois contrôles (la colonne est jugée à part par le bloc PIÈCES DE VENTE, comme l'ouverture éclatée).
 3. Sous le drapeau : la lecture (la colonne demandée avec le brouillon), le FEC et la numérotation (sans eux, une ligne de la source
-   reste hors de la numérotation et `valider_exercice` refuse), la piste d'audit, le préalable, la carte, l'assistant (sa copie) ;
+   reste hors de la numérotation et `valider_exercice` refuse), la piste d'audit, le préalable, la carte (faits le 24/12/2026), l'assistant (sa copie, faite le 24/12/2026 : levée,
+   `lister_ecritures` lit la colonne et nomme la ligne par sa date et son montant) ;
    « Retirer ce compte » (MCB6-Q1) dit avant le clic qu'un compte dont le solde d'ouverture est écrit ne se retire pas (la clé, sans
    action, le refuse en 23503) : retirer d'abord ce solde (une composition vide), s'il n'est pas validé.
 4. Le drapeau levé dans le commit qui range la migration, l'assistant redéployé.

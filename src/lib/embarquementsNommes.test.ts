@@ -111,6 +111,25 @@ describe('un embarquement entre deux tables que deux clés relient nomme sa rela
     expect(SOURCES.flatMap(({ chemin, texte }) => embarquementsAmbigus(chemin, texte, PAIRES, CONSTANTES))).toEqual([])
   })
 
+  // LE JOUR OÙ UNE PRÉPARÉE SE COLLE (24/12/2026, BANQUE-NEUF) : une clé qu'elle pose peut faire une paire ambiguë avec une clé de
+  // l'export — la n° 69 pose la seconde entre le brouillon et les comptes bancaires —, et PostgREST refuserait dès le collage
+  // (PGRST201) un embarquement que rien ne nomme encore. Les paires se tirent donc aussi de l'export ET des préparées (pas leurs
+  // retours) ; lues ainsi, elles sont celles du catalogue d'une réplique à 334 où la 69 est appliquée (relevé le 24/12/2026 :
+  // les trois de l'export, plus `comptes_bancaires ecritures_brouillon`). Le plancher : cette paire, tant que la 69 est préparée
+  // ou rangée.
+  it('n’en laisse aucun qu’une préparée rendrait ambigu le jour de son collage', () => {
+    const preparees = readdirSync('supabase/preparees').filter((n) => n.endsWith('.sql'))
+      .map((n) => readFileSync(join('supabase/preparees', n), 'utf8'))
+    const paires = pairesAmbigues([SCHEMA, ...preparees].join(';\n'))
+    expect(paires.has('comptes_bancaires ecritures_brouillon')).toBe(true)
+    expect(SOURCES.flatMap(({ chemin, texte }) => embarquementsAmbigus(chemin, texte, paires, CONSTANTES))).toEqual([])
+    // Le défaut planté : l'embarquement de l'ouverture éclatée, dans l'assistant, sans le nom de sa relation.
+    const assistant = SOURCES.find((s) => s.chemin.endsWith(join('agent-comptable', 'index.ts')))!.texte
+    const plante = assistant.replaceAll(', comptes_bancaires!ecritures_brouillon_ouverture_compte_bancaire(compte)', ', comptes_bancaires(compte)')
+    expect(plante).not.toBe(assistant)
+    expect(embarquementsAmbigus('plante.ts', plante, paires, CONSTANTES).length).toBeGreaterThan(0)
+  })
+
   it('voit le défaut planté sous ses formes : repliée, espacée, sens inverse, constante, et se tait sur la forme nommée', () => {
     const paires = new Set(['facture_lignes factures_emises'])
     const juger = (texte: string) => embarquementsAmbigus('plante.ts', texte, paires, constantesDe([texte]))

@@ -61452,3 +61452,17 @@ remplacé sous son nom. Après chaque import, la base a reçu ce que l'écran an
 validation de 2026 acceptée, 0 refus. Aucun écart de l'application. Reste au cabinet (OFXJOUR-Q1) : un OFX téléchargé le dernier jour du mois suivi d'un fichier qui part du
 1er laisse ce jour hors de tout contrôle, et le même mois retéléchargé plus tard se refuse (« rien n'entre ») : « Mon année » et l'alerte du chiffre d'affaires ne reçoivent
 jamais ce mois, que la base dit couvert.
+
+
+### 24/12/2026 — BANQUE-NEUF : LA COPIE DE L'ASSISTANT
+
+`agent-comptable` connaît la septième source du brouillon derrière `SOLDE_D_OUVERTURE_PREVU`, sa jumelle BAISSÉE (`agentComptableSoldeDOuverture.test.ts`).
+Baissée, `lister_ecritures` ne demande pas `compte_bancaire_ajoute_id` : chaque scénario du contrat HTTP rend, sur un monde qui porte un solde
+d'ouverture, ce que rend la source d'hier, au caractère près. Levée, la colonne lue, le bloc PIÈCES DE VENTE nomme la ligne « Solde d'ouverture d'un
+compte bancaire ajouté du JJ/MM/AAAA, X,XX € » (sa date et son montant seuls, jamais le libellé ni le nom du compte, qu'aucun embarquement n'apporte),
+source `solde_d_ouverture` ; la consigne et la description le disent ; `points_a_traiter` et `lister_comptes` inchangés (aucune pièce, aucun mouvement :
+ni rupture ni déséquilibre). La clé jugée à part, hors de `RATTACHEMENTS_D_UNE_LIGNE`, sortie d'`EN_ATTENTE_DE_L_ASSISTANT` ; le scanner lit une chaîne
+de choix. La 69 crée la seule paire nouvelle à deux clés (`comptes_bancaires`, `ecritures_brouillon`), relevée sur une copie de la réplique à 334, la 69
+appliquée : le seul embarquement entre elles est celui, nommé, de l'assistant (`embarquementsNommes.test.ts` juge désormais l'export et les préparées).
+Ordre : l'assistant redéployé baissé AVANT le collage (la v79 embarque sans nom : PGRST201 dès la seconde clé), puis la 69, puis le drapeau levé des deux
+côtés dans le commit qui la range, puis l'assistant redéployé (levé avant la migration, la colonne absente ferait échouer chaque lecture).
