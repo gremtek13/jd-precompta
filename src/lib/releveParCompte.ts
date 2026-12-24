@@ -87,6 +87,11 @@ export function jonctionsParCompte<L extends MouvementDuReleve & AvecCompte, C e
 // ── Les mois que le relevé couvre ──────────────────────────────────────────────────────────────────────────────────
 
 const moisDe = (date: string) => date.slice(0, 7)
+/** Le dernier jour du mois AAAA-MM, au calendrier civil (le jour 0 du mois suivant). */
+const dernierJourDuMois = (mois: string) => {
+  const jour = new Date(Date.UTC(Number(mois.slice(0, 4)), Number(mois.slice(5, 7)), 0)).getUTCDate()
+  return `${mois}-${String(jour).padStart(2, '0')}`
+}
 
 /**
  * Le compte attend-il un relevé du mois `mois` (AAAA-MM) ? La règle de `couverture_du_releve` (supabase/preparees/,
@@ -107,6 +112,35 @@ export function compteAttenduLeMois(
   const depuis = c.ouvert_le ?? (c.principal ? null : premier)
   if (depuis === null) return c.principal
   return moisDe(depuis) <= mois
+}
+
+/**
+ * Les jours du mois `mois` (AAAA-MM) qu'un compte qui l'attend (`compteAttenduLeMois`) doit voir couverts par ses relevés
+ * contrôlés (25/12/2026) : le mois entier, sauf celui de son OUVERTURE saisie, attendu de `ouvert_le`, et celui de sa CLÔTURE,
+ * attendu jusqu'à `clos_le` — aucun relevé ne peut couvrir les jours où le compte n'existe pas, et l'exiger laissait ce mois « non
+ * reçu » pour toujours. Un mouvement du compte daté avant `ouvert_le` (ou après `clos_le`) dans ce mois prouve que le compte
+ * vivait déjà (ou encore) : les bornes s'élargissent jusqu'à lui, jamais un jour où il a bougé n'est dispensé. Sans date saisie
+ * (le principal né avec le dossier, un compte qui ne dit que son premier mouvement), le mois entier, comme hier : un premier
+ * mouvement ne prouve pas une ouverture.
+ */
+export function joursAttendusDuMois(
+  part: { compte: Pick<CompteDuReleve, 'ouvert_le' | 'clos_le'> | null; lignes: readonly Pick<LigneBancaire, 'date'>[] },
+  mois: string,
+): { du: string; au: string } {
+  const premier = `${mois}-01`
+  const dernier = dernierJourDuMois(mois)
+  const c = part.compte
+  let du = premier
+  let au = dernier
+  if (c !== null && c.ouvert_le !== null && moisDe(c.ouvert_le) === mois) {
+    du = part.lignes.reduce((m, l) => (l.date < m ? l.date : m), c.ouvert_le)
+    if (du < premier) du = premier
+  }
+  if (c !== null && c.clos_le !== null && moisDe(c.clos_le) === mois) {
+    au = part.lignes.reduce((m, l) => (l.date > m ? l.date : m), c.clos_le)
+    if (au > dernier) au = dernier
+  }
+  return { du, au }
 }
 
 /** Les mois manquants d'un exercice, et, dès deux comptes, ceux de chaque compte nommé. */

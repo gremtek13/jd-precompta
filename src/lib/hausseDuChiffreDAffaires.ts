@@ -1,4 +1,4 @@
-import { dernierJourDuMois, finDeCouverture, intervallesCouverts, type ControleAnalyse, type Intervalle } from './analyseDeMaBanque'
+import { finDeCouverture, intervallesCouverts, type ControleAnalyse, type Intervalle } from './analyseDeMaBanque'
 import { COUVERTURE_RELUE_PREVUE, lectureIncomplete, periodesCouvertes } from './couvertureRelue'
 import { chiffreDAffairesDeLaPeriode, recettesFactureesDuDossier } from './estimation'
 import type { EcrituresLibresDesExports } from './ecrituresLibresDesExports'
@@ -12,7 +12,7 @@ import { variationEnDixiemes } from './revueAnalytique'
 import { parQui } from './revueAnalytiqueEcran'
 import type { CompteDuReleve, LectureDesComptes } from './importParCompte'
 import type { ComptesDuClient } from './banqueClientParCompte'
-import { compteAttenduLeMois } from './releveParCompte'
+import { compteAttenduLeMois, joursAttendusDuMois } from './releveParCompte'
 import type { Categorie, LigneBancaire, ModeComptable, Piece, ReglementGroupe, StatutLigneBancaire, VentilationBancaire } from './types'
 import type { VentesFacturees } from './ventesFacturees'
 
@@ -165,7 +165,10 @@ export function comptesCouverts(
 
 /** Les mois reçus : un mois l'est quand au moins un compte l'attend et que CHAQUE compte qui l'attend le couvre, du 1er à son
  *  dernier jour, par des relevés contrôlés cohérents (la règle de « Mon année ») ; le drapeau `COUVERTURE_RELUE_PREVUE` levé,
- *  dont le contrôle tient encore sur SES mouvements (REL-BQ1 (A)), chaque contrôle relu une fois, à la construction. */
+ *  dont le contrôle tient encore sur SES mouvements (REL-BQ1 (A)), chaque contrôle relu une fois, à la construction. Le mois de
+ *  l'ouverture saisie d'un compte ne s'attend que de `ouvert_le`, celui de sa clôture que jusqu'à `clos_le`, un mouvement du
+ *  compte hors de ces bornes les élargissant (`joursAttendusDuMois`, 25/12/2026) : un compte ajouté le 15 laissait son mois
+ *  « non reçu » pour toujours. */
 export function moisRecusDuReleve(comptes: readonly CompteCouvert[]): (mois: string) => boolean {
   const parts = comptes.map((c) => ({
     ...c,
@@ -174,10 +177,10 @@ export function moisRecusDuReleve(comptes: readonly CompteCouvert[]): (mois: str
   return (mois) => {
     const attendus = parts.filter((p) => compteAttenduLeMois(p, mois))
     if (attendus.length === 0) return false
-    const dernier = dernierJourDuMois(mois)
     return attendus.every((p) => {
-      const fin = finDeCouverture(p.intervalles, `${mois}-01`)
-      return fin !== null && fin >= dernier
+      const { du, au } = joursAttendusDuMois(p, mois)
+      const fin = finDeCouverture(p.intervalles, du)
+      return fin !== null && fin >= au
     })
   }
 }

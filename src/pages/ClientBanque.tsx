@@ -35,7 +35,7 @@ import {
 import { lireLesComptesDuClient, lireLesControlesDuClient, type ControleDuClient } from '../lib/banqueClientLecture'
 import {
   A_VENIR, APRES_LA_CLOTURE, AVANT_L_OUVERTURE, analyseDeMaBanque, EN_COURS, ANALYSE_SANS_RELEVE, ANALYSE_SANS_TOTAL_DES_COMPTES, anneeDeMaBanque, INTRODUCTION_DE_L_ANALYSE,
-  libelleDeLaCouverture, motsDeLAnnee, NON_COUVERT, TITRE_DE_L_ANALYSE, variationEnPourcent,
+  joursDuMoisEnPartie, libelleDeLaCouverture, motsDeLAnnee, NON_COUVERT, TITRE_DE_L_ANALYSE, variationEnPourcent,
   anneesCocheesParDefaut, AUCUN_MOIS_COUVERT, AUCUNE_ANNEE_COCHEE, courbesDesAnnees, echelleDesCourbes, LEGENDE_DU_MOIS_EN_PARTIE,
   LEGENDE_DU_TROU, MESURES_DES_COURBES, TITRE_DES_COURBES,
   type AnneeDeMaBanque, type CourbeDUneAnnee, type EtatDuMois, type MesureDesCourbes, type SourceDUnCompte, type Totaux,
@@ -1100,7 +1100,7 @@ function ComparerLesAnnees({ source, aujourdHui }: { source: Extract<SourceDUnCo
                         return (
                           <td key={c.annee} data-libelle={String(c.annee)} style={{ whiteSpace: 'nowrap' }}>
                             {p.etat === 'couvert' && euros(p.valeur)}
-                            {p.etat === 'en_partie' && <>{euros(p.valeur)} <span className="muted">(jusqu’au {formatDate(p.jusquAu)})</span></>}
+                            {p.etat === 'en_partie' && <>{euros(p.valeur)} <span className="muted">({joursDuMoisEnPartie(p)})</span></>}
                             {p.etat === 'non_couvert' && '—'}
                             {p.etat === 'en_cours' && <span className="muted">{typo(EN_COURS)}</span>}
                             {p.etat === 'a_venir' && <span className="muted">{typo(A_VENIR)}</span>}
@@ -1171,7 +1171,7 @@ function GrapheDesCourbes({ courbes, style, ident, libelleDeLaMesure }: {
           {c.points.map((p, i) => (p.etat === 'couvert' || p.etat === 'en_partie') && (
             <circle key={p.mois} className={`${style(c.annee)} ${p.etat === 'couvert' ? 'annee-banque-point' : 'annee-banque-point-creux'}`}
               cx={x(i)} cy={y(p.valeur)} r={p.etat === 'couvert' ? 3 : 3.5}>
-              <title>{`${libelleDuMois(p.mois)}${p.etat === 'en_partie' ? ` (jusqu’au ${formatDate(p.jusquAu)})` : ''} : ${euros(p.valeur)}`}</title>
+              <title>{`${libelleDuMois(p.mois)}${p.etat === 'en_partie' ? ` (${joursDuMoisEnPartie(p)})` : ''} : ${euros(p.valeur)}`}</title>
             </circle>
           ))}
         </g>

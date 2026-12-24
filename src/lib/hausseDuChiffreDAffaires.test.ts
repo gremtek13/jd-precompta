@@ -446,7 +446,10 @@ describe('COTISR-Q2 — le mois reçu de l’alerte, couvert jusqu’à sa fin p
         }
         joursCouverts.set(c, jours)
       }
-      for (let j = jourDe(`${mois}-01`); j <= jourDe(dernierJourDuMois(mois)); j += 1) if (!jours.has(j)) return false
+      // Le mois de l'ouverture s'attend de `ouvert_le`, celui de la clôture jusqu'à `clos_le` (25/12/2026).
+      const du = c.ouvert_le !== null && c.ouvert_le.slice(0, 7) === mois ? c.ouvert_le : `${mois}-01`
+      const au = c.clos_le !== null && c.clos_le.slice(0, 7) === mois ? c.clos_le : dernierJourDuMois(mois)
+      for (let j = jourDe(du); j <= jourDe(au); j += 1) if (!jours.has(j)) return false
       return true
     }
     const attendu = (c: Cpt, mois: string) =>
@@ -459,19 +462,27 @@ describe('COTISR-Q2 — le mois reçu de l’alerte, couvert jusqu’à sa fin p
     let comparees = 0
     let alertes = 0
     let enAttente = 0
+    // Les périodes comparées, ou retenues, qui contiennent le mois d'ouverture d'un compte ouvert le 15 : le balayage les voit.
+    let ouverturesComparees = 0
     for (let n = 0; n < 600; n += 1) {
       const nb = 1 + entierTire(suivant, 3)
       const cpts: Cpt[] = Array.from({ length: nb }, (_, i) => {
-        const debut = i === 0 && entierTire(suivant, 2) === 0 ? null : tousLesMois[entierTire(suivant, 30)]
+        // Un second compte s'ouvre plus tard (2024 à mi-2026), dans les périodes que l'alerte compare.
+        const debut = i === 0 && entierTire(suivant, 2) === 0 ? null : tousLesMois[(i === 0 ? 0 : 12) + entierTire(suivant, 30)]
         const fin = tousLesMois[30 + entierTire(suivant, tousLesMois.length - 30)]
         const clos = i > 0 && entierTire(suivant, 5) === 0 ? `${tousLesMois[24 + entierTire(suivant, 30)]}-20` : null
+        // Un compte sur deux s'ouvre le 15, son premier relevé partant de ce jour, ou du 16 (un jour troué), ou du 1er.
+        const ouvertLe15 = debut !== null && entierTire(suivant, 2) === 0
+        const premierJour = ['15', '16', '01'][entierTire(suivant, 3)]
         const controles: ControleAnalyse[] = moisDeLaPeriode(`${debut ?? '2023-01'}-01`, `${fin}-01`).flatMap((m) => {
           const t = entierTire(suivant, 100)
           if (t < 3) return []
           const coupe = m === fin && entierTire(suivant, 3) === 0
-          return [{ id: `${i}-${m}`, coherent: t >= 6, periode_debut: `${m}-01`, periode_fin: coupe ? `${m}-15` : dernierJourDuMois(m) }]
+          const depart = ouvertLe15 && m === debut ? `${m}-${premierJour}` : `${m}-01`
+          return [{ id: `${i}-${m}`, coherent: t >= 6, periode_debut: depart, periode_fin: coupe ? `${m}-15` : dernierJourDuMois(m) }]
         })
-        return { id: `cb-${i}`, principal: i === 0, ouvert_le: debut === null ? null : `${debut}-01`, clos_le: clos, controles }
+        const ouvert = debut === null ? null : `${debut}-${ouvertLe15 ? '15' : '01'}`
+        return { id: `cb-${i}`, principal: i === 0, ouvert_le: ouvert, clos_le: clos, controles }
       })
       const parMois = Object.fromEntries(tousLesMois.map((m) => [m, 500_000 + entierTire(suivant, 1_000_000)]))
       const jour = String(1 + entierTire(suivant, 28)).padStart(2, '0')
@@ -483,6 +494,7 @@ describe('COTISR-Q2 — le mois reçu de l’alerte, couvert jusqu’à sa fin p
       if (h.etat === 'en_attente') {
         enAttente += 1
         if (h.mois.some((m) => recuParLOracle(cpts, m))) throw new Error(`tirage ${n} : ${h.mois.join(', ')} dits manquants, couverts`)
+        if (cpts.some((k) => k.ouvert_le?.endsWith('-15') && h.mois.includes(k.ouvert_le.slice(0, 7)))) ouverturesComparees += 1
       }
       if (h.etat !== 'jugee') continue
       for (const c of [h.duTrimestre, h.duCumul, h.surDouzeMois]) {
@@ -491,6 +503,7 @@ describe('COTISR-Q2 — le mois reçu de l’alerte, couvert jusqu’à sa fin p
         if (c.comparaison.franchit !== null) alertes += 1
         const { debut, fin, debutPrecedent, finPrecedent } = c.comparaison
         const mois = [...moisDeLaPeriode(debut, fin), ...moisDeLaPeriode(debutPrecedent, finPrecedent)]
+        if (cpts.some((k) => k.ouvert_le?.endsWith('-15') && mois.includes(k.ouvert_le.slice(0, 7)))) ouverturesComparees += 1
         const malCouverts = mois.filter((m) => !recuParLOracle(cpts, m))
         if (malCouverts.length > 0) throw new Error(`tirage ${n} : ${malCouverts.join(', ')} comparés sans être couverts`)
       }
@@ -499,6 +512,7 @@ describe('COTISR-Q2 — le mois reçu de l’alerte, couvert jusqu’à sa fin p
     expect(comparees).toBeGreaterThan(100)
     expect(alertes).toBeGreaterThan(80)
     expect(enAttente).toBeGreaterThan(200)
+    expect(ouverturesComparees).toBeGreaterThan(5)
   })
 })
 
