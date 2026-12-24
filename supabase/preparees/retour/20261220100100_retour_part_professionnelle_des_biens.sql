@@ -5,10 +5,15 @@
 -- professionnelle. Il se refuse tant qu'une ligne existe : les relever
 -- (un SELECT ; la sauvegarde d'un dossier les porte), les retirer par l'écran (la ligne d'une année validée ne se retire pas : ce
 -- retour ne se joue alors pas), puis le coller. Baisser d'abord `PART_PROFESSIONNELLE_DES_BIENS_PREVUE`
--- (src/lib/partProfessionnelleDesBiens.ts) : la 2035 ne lit plus les parts, et la table sort du plan de sauvegarde.
+-- (src/lib/partProfessionnelleDesBiens.ts) : la 2035 ne lit plus les parts, et la table sort du plan de sauvegarde. La préparée 73
+-- (`acquisition_avant_les_parts_des_biens`, MIXTE5-Q1 (A)) lit cette table et reprend la garde des parts : tant qu'elle est en base,
+-- ce retour se refuse — jouer le sien d'abord.
 
 do $garde$
 begin
+  if to_regprocedure('public.garder_acquisition_avant_les_parts_des_biens()') is not null then
+    raise exception 'retour_part_professionnelle_des_biens : la migration acquisition_avant_les_parts_des_biens (la préparée 73) est en base, qui lit cette table : jouer d''abord son retour.';
+  end if;
   if to_regclass('public.parts_professionnelles_des_biens') is null then
     raise exception 'retour_part_professionnelle_des_biens : la migration part_professionnelle_des_biens n''est pas en base.';
   end if;

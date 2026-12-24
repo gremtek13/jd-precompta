@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { sansCommentaires } from '../test/blocsSql'
+import { lireLeTableau } from '../test/retoursDesPreparees'
 import { definitionsSql, fichiersDuSchema, fichiersPrepares } from '../test/schema'
 
 // UNE MIGRATION PRÉPARÉE QUI REMPLACE UNE FONCTION PART DU CORPS EN PRODUCTION LE JOUR DE SON COLLAGE (CLAUDE.md, « Cinq
@@ -13,6 +14,10 @@ import { definitionsSql, fichiersDuSchema, fichiersPrepares } from '../test/sche
 // avait cru absent ; une mutation d'un caractère de ce corps la fait refuser sur une copie de la réplique. Le 25/11/2026,
 // `codes_des_clients` (EXP58-Q2) a remplacé ce corps en production (65df5e35…) : INV3 s'est reprise dessus ; le 26/11/2026,
 // `fichier_cite_par_une_ecriture_libre` (254) a remplacé celui de `fichier_fige` (5e7016c0…) : INV3 aussi, sa condition gardée.
+//
+// Une fonction que l'export n'a pas encore, posée par une préparée que la remplaçante suppose (son « Après », au tableau du banc,
+// outils/preparees/tableau.json) : sa garde nomme le corps que pose celle-là (24/12/2026 : la 73, MIXTE5-Q1 (A), reprend la garde
+// des parts de la 65 ; le jour où la 65 entre dans l'export, ce corps devient celui de production, et la règle d'hier reprend).
 //
 // Le scanner part de TOUTES les préparées (supabase/preparees) ; une exception porte sa raison et se compte ; un plancher
 // distingue « zéro faute » d'« aveugle » ; des défauts plantés prouvent qu'il voit (une garde sans l'empreinte, l'empreinte
@@ -37,20 +42,35 @@ interface Remplacement {
   fonction: string
   /** L'empreinte du corps en production : la dernière définition de l'export ; nulle pour une fonction que l'export n'a pas. */
   production: string | null
+  /** Pour une fonction que l'export n'a pas : l'empreinte du corps que pose la dernière des préparées supposées qui la définit. */
+  supposee: string | null
   /** Vrai quand la garde de tête nomme cette empreinte. */
   verifiee: boolean
 }
 
-function remplacements(preparees: Fichier[], schema: Fichier[]): Remplacement[] {
+/** Les préparées qu'une préparée suppose : son « Après » au tableau du banc, dans l'ordre de leurs noms ; aucune hors du tableau. */
+function prepareesSupposees(p: Fichier, preparees: Fichier[]): Fichier[] {
+  const tableau = lireLeTableau().preparees
+  const apres = tableau.find((x) => p.chemin.endsWith(`/${x.fichier}`))?.apres ?? []
+  const fichiers = apres.map((no) => tableau.find((x) => x.no === no)?.fichier)
+  return preparees.filter((f) => fichiers.some((n) => n !== undefined && f.chemin.endsWith(`/${n}`)))
+}
+
+function remplacements(preparees: Fichier[], schema: Fichier[],
+  supposees: (p: Fichier) => Fichier[] = (p) => prepareesSupposees(p, preparees)): Remplacement[] {
   return preparees.flatMap((p) => {
     const noms = [...new Set([...sansCommentaires(p.texte).matchAll(/create\s+or\s+replace\s+function\s+public\.(\w+)\s*\(/gi)].map((m) => m[1].toLowerCase()))]
     const g = garde(p.texte)
     return noms.map((fonction) => {
       const definitions = definitionsSql(fonction, schema)
       const production = definitions.length === 0 ? null : md5(corps(definitions[definitions.length - 1].definition))
+      // Absente de l'export seulement : le corps que pose la dernière des préparées qu'elle suppose (jamais à la place de la production).
+      const deSesSupposees = production === null ? definitionsSql(fonction, supposees(p)) : []
+      const supposee = deSesSupposees.length === 0 ? null : md5(corps(deSesSupposees[deSesSupposees.length - 1].definition))
+      const attendue = production ?? supposee
       const migration = p.chemin.replace(/^.*\/\d{14}_/, '').replace(/\.sql$/, '')
       // L'empreinte comme un mot entier du texte de la garde : seule (`'<md5>'`) ou dans une liste (`'f=<md5>,'`).
-      return { migration, fonction, production, verifiee: production !== null && new RegExp(`\\b${production}\\b`).test(g) }
+      return { migration, fonction, production, supposee, verifiee: attendue !== null && new RegExp(`\\b${attendue}\\b`).test(g) }
     })
   })
 }
@@ -97,8 +117,12 @@ describe('une migration préparée qui remplace une fonction en vérifie le corp
     // lequel INV3 a été reprise le même jour ; avant, celui de `piece_figee_dans_le_stockage` (INAL1, 5372f8d2…).
     expect(liste.find((r) => r.migration === 'validation_de_l_inventaire' && r.fonction === 'fichier_fige')?.production)
       .toBe('5e7016c08bcdda1190d6e56202661113')
-    // Aucune préparée ne remplace une fonction que l'export n'a pas : un `create or replace` d'une fonction neuve se lirait ici.
-    expect(liste.filter((r) => r.production === null)).toEqual([])
+    // Aucune préparée ne remplace une fonction que ni l'export ni une préparée qu'elle suppose n'a : un `create or replace` d'une
+    // fonction neuve se lirait ici. La seule hors de l'export, le 24/12/2026 : la garde des parts de la 65, que la 73 reprend (son
+    // « Après » : la 65), au corps que la 65 pose (94f65129…), que sa garde nomme.
+    expect(liste.filter((r) => r.production === null && r.supposee === null)).toEqual([])
+    expect(liste.filter((r) => r.production === null).map((r) => `${r.migration}:${r.fonction}:${r.supposee}:${r.verifiee}`))
+      .toEqual(['acquisition_avant_les_parts_des_biens:garder_parts_professionnelles_des_biens:94f651290bee1cb429961e23c7a4d3c6:true'])
     // `continuation_des_forfaits` (LM7RR-Q1, préparée le 30/11/2026, en production depuis le 01/12/2026, 274) : rangée dans
     // l'export, ses deux remplacements (la garde des liens au corps de 268, 55c6c5f7…, et la forme des honoraires au corps de
     // LM4, 01934c5a…) sortent de la liste, et aucune préparée ne remplace plus ces deux fonctions, dont les corps de
@@ -141,5 +165,21 @@ describe('une migration préparée qui remplace une fonction en vérifie le corp
     // L'empreinte hors de la garde de tête (dans la garde de fin) ne compte pas.
     const ailleurs: Fichier = { ...preparee('  perform 1;'), texte: `${preparee('  perform 1;').texte}\ndo $fin$ begin perform '${aujourdhui}'; end $fin$;` }
     expect(remplacements([ailleurs], schema)[0].verifiee).toBe(false)
+    // Une fonction que l'export n'a pas, posée par une préparée supposée : la garde nomme son corps à elle ; sans elle, rien ne se
+    // vérifie (une fonction neuve, que le plancher refuse).
+    const posee: Fichier = { chemin: 'supabase/preparees/20260102000000_g.sql', texte: 'create function public.g() returns int language sql as $$ select 4 $$;' }
+    const reprise = (g: string): Fichier => ({
+      chemin: 'supabase/preparees/20260103000000_reprise.sql',
+      texte: `do $garde$\nbegin\n${g}\nend\n$garde$;\ncreate or replace function public.g() returns int language sql as $$ select 5 $$;`,
+    })
+    const deLaPosee = `  if md5(x) is distinct from '${md5(' select 4 ')}' then raise exception 'non'; end if;`
+    const sur = (g: string, avec: Fichier[]) => remplacements([reprise(g)], schema, () => avec)[0]
+    expect(sur(deLaPosee, [posee])).toMatchObject({ production: null, supposee: md5(' select 4 '), verifiee: true })
+    expect(sur('  perform 1;', [posee]).verifiee).toBe(false)
+    expect(sur(deLaPosee, [])).toMatchObject({ production: null, supposee: null, verifiee: false })
+    // Une fonction de l'export garde la règle d'hier : la production, même quand une préparée supposée la redéfinit.
+    const autre: Fichier = { chemin: 'supabase/preparees/20260102000000_f3.sql', texte: 'create or replace function public.f() returns int language sql as $$ select 9 $$;' }
+    expect(remplacements([preparee(`  if md5(x) is distinct from '${aujourdhui}' then raise exception 'non'; end if;`)], schema, () => [autre])[0])
+      .toMatchObject({ production: aujourdhui, supposee: null, verifiee: true })
   })
 })

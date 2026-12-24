@@ -9,7 +9,9 @@
 -- fonctions, que la table retirée laisserait en place, chacune levant à son premier appel (la garde des biens à toute écriture
 -- d'un bien, le filet à toute validation). Leurs retours se jouent d'abord, à rebours de la chaîne : 34, 33, puis 30. Et la
 -- préparée 65 (`part_professionnelle_des_biens`, conception 71) les lit dans sa garde et pose sur elles sa garde inverse
--- (MIXTE3-Q2 (A), 22/12/2026) : son retour d'abord, avant tous (65, 34, 33, puis 30).
+-- (MIXTE3-Q2 (A), 22/12/2026) : son retour d'abord, avant tous (65, 34, 33, puis 30). Et la préparée 73
+-- (`acquisition_avant_les_parts_des_biens`, MIXTE5-Q1 (A), 24/12/2026), qui reprend cette garde : son retour avant celui de la 65
+-- (73, 65, 34, 33, puis 30).
 
 do $garde$
 declare
@@ -29,10 +31,11 @@ begin
       ('ecritures_des_sorties', 'public.garder_lignes_de_la_sortie()'),
       ('part_professionnelle_des_biens', 'public.garder_parts_professionnelles_des_biens()'),
       ('part_professionnelle_des_biens', 'public.garder_vehicules_au_reel_hors_des_parts_des_biens()'),
-      ('part_professionnelle_des_biens', 'public.garder_sorties_d_immobilisations_hors_des_parts_des_biens()')) as x(migration, fonction)
+      ('part_professionnelle_des_biens', 'public.garder_sorties_d_immobilisations_hors_des_parts_des_biens()'),
+      ('acquisition_avant_les_parts_des_biens', 'public.garder_acquisition_avant_les_parts_des_biens()')) as x(migration, fonction)
    where to_regprocedure(x.fonction) is not null;
   if v_reste is not null then
-    raise exception 'retour_sorties_d_immobilisations : une migration qui lit les sorties est encore en base (%) ; jouer d''abord son retour, à rebours de la chaîne (65, 34, 33, puis 30).', v_reste;
+    raise exception 'retour_sorties_d_immobilisations : une migration qui lit les sorties est encore en base (%) ; jouer d''abord son retour, à rebours de la chaîne (73, 65, 34, 33, puis 30).', v_reste;
   end if;
   if exists (select 1 from public.sorties_d_immobilisations) then
     raise exception 'retour_sorties_d_immobilisations : des sorties existent ; les relever et les retirer d''abord.';
