@@ -46,6 +46,7 @@ import PartsProfessionnellesDesBiens from './PartsProfessionnellesDesBiens'
 import { PART_PROFESSIONNELLE_DES_BIENS_PREVUE } from '../../lib/partProfessionnelleDesBiens'
 import { lireLesPartsProfessionnelles, type LectureDesPartsProfessionnelles } from '../../lib/partProfessionnelleDesBiensLecture'
 import { partsProfessionnellesPourLesMoteurs } from '../../lib/partProfessionnelleDesBiensDesMoteurs'
+import { refusDeLaDateDAcquisition } from '../../lib/acquisitionAvantLesPartsDesBiens'
 import RecettesDAvantLaReprise from './RecettesDAvantLaReprise'
 import { RECETTES_D_AVANT_LA_REPRISE_PREVUES } from '../../lib/recettesDAvantLaReprise'
 import { avisDuBienReprisEnDouble } from '../../lib/bienReprisDejaAuRegistre'
@@ -584,7 +585,9 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
     if (ouverture && bienReprisSansPiece(origine, ouverture) && dateAcquisition >= ouverture) {
       return `Ce bien repris n’a pas de pièce : sa date d’acquisition reste avant l’ouverture du dossier, le ${formatDate(ouverture)}.`
     }
-    return null
+    // La préparée 73 (MIXTE5-Q1 (A)) : une date qui passerait après une part professionnelle du bien, aux mots de la base, sous le
+    // drapeau de la 65 (`partsDesBiens`, leur absence le drapeau baissé ; nulles, non lues en entier : la date ne change pas).
+    return refusDeLaDateDAcquisition(id, origine.date_acquisition, dateAcquisition, partsDesBiens)
   }
 
   // CE QUE LA BASE REFUSERAIT D'UN BIEN REPRIS, au-delà de `refusBienRepris` : un bien acquis dans un exercice validé ne

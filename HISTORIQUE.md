@@ -62148,3 +62148,13 @@ l'avertissement du pack « Pièce — … », les refus du numéro de sécurité
 tiers pas encore lue « lecture incomplète… Rechargez la page » (elle « attend » désormais, `phraseDuTiersNonLu`), Clôture et la validation de même (`prealablesValidation.ts`) ; trois
 accords (le décompte de la concordance, `GABARITS_DES_MOTIFS` ; « sera recensée » et « Lui donner une date » de Packs, le « …. » d'une liste coupée) ; la phrase du rejeu nomme le
 numéro de sécurité sociale parmi les refus définitifs, drapeau levé. Cinq visites `drapeaux/*` et `client/numero-de-securite-sociale-au-depot`, « non jouées » drapeaux baissés.
+
+### 24/12/2026 — MIXTE5-Q1 (A) : LA DATE D'ACQUISITION D'UN BIEN TENUE DEVANT SES PARTS (LA PRÉPARÉE 73)
+
+(Agent architecte ; production non touchée, une copie de réplique à 334.) La 65 refuse une part d'une année d'avant l'acquisition, mais rien ne jugeait la date changée
+ensuite, et sa garde lit la date AVANT le verrou du bien : deux sessions (la part de 2024 posée, la date portée en 2025) laissaient la part avant l'acquisition, rejoué.
+La 73 `acquisition_avant_les_parts_des_biens` (après la 65, par l'outil ; son retour se colle) : BEFORE UPDATE OF date_acquisition, sous le WHEN de la date changée, pour
+tout auteur (la restauration n'insère que), sous le verrou de la 65, refuse (23514) une date dont l'année suit une part, la plus ancienne nommée ; la garde des parts reprise
+(son corps, 94f65129…, vérifié) relit la date sous le verrou. La mise en service n'est pas jugée : la 65 ne la lit pas. Essai 21/21, douze mutations sur douze, la course
+fermée dans les deux sens ; banc seule (la 65 d'abord, « Après »), à rebours et chaîne justes, rls.sql sans faute. La fiche d'un bien le dit avant le clic, sous le drapeau
+de la 65 baissé (`refusDeLaDateDAcquisition`) ; deux scanners lisent le corps d'une fonction que pose une préparée supposée (remplacements, retours).

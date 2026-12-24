@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { instructions, type Morceau, morceaux } from '../test/blocsSql'
-import { lireLaGarde, typesDEntree } from '../test/retoursDesPreparees'
+import { lireLaGarde, lireLeTableau, typesDEntree } from '../test/retoursDesPreparees'
 import { fichiersDuSchema } from '../test/schema'
 
 // UN RETOUR QUI REMPLACE UNE FONCTION EN VÉRIFIE LE CORPS (18/12/2026). Le retour d'une migration rend chaque fonction qu'elle
@@ -25,7 +25,9 @@ import { fichiersDuSchema } from '../test/schema'
 //
 // La migration d'un retour `<version>_retour_<nom>.sql` est `<version>_<nom>.sql`, dans l'export (en production) ou dans
 // supabase/preparees (préparée) ; ce que la base porte aujourd'hui, l'export rejoué dans son ordre (confronté fonction par
-// fonction à une copie de la réplique égale à la production le 18/12/2026 : 536 fonctions, 536 empreintes égales).
+// fonction à une copie de la réplique égale à la production le 18/12/2026 : 536 fonctions, 536 empreintes égales). Pour une
+// fonction que l'export n'a pas encore, posée par une préparée que celle du retour suppose (son « Après », au tableau du banc),
+// le corps d'avant est celui que pose celle-là (24/12/2026 : le retour de la 73, MIXTE5-Q1 (A), rend la garde des parts de la 65).
 //
 // Le scanner part de TOUS les retours (supabase/preparees/retour) ; une exception porte sa raison et se compte ; un plancher
 // distingue « zéro faute » d'« aveugle » ; des défauts plantés prouvent qu'il voit.
@@ -168,13 +170,24 @@ interface Remplacement {
   production: string | null
   /** Le corps que le retour rend. */
   rendu: string
-  /** Le corps d'avant la migration : l'export rejoué jusqu'à elle ; pour une préparée, celui d'aujourd'hui. */
+  /** Le corps d'avant la migration : l'export rejoué jusqu'à elle ; pour une préparée, celui d'aujourd'hui, et pour une fonction
+   *  que l'export n'a pas, celui des préparées qu'elle suppose (« Après »), rejouées dans l'ordre de leurs noms. */
   avant: string | null
   /** La garde de tête se refuse dès que la base ne porte plus ce que la migration a posé. */
   verifiee: boolean
 }
 
-function releve(retours: Fichier[], preparees: Fichier[], exporte: Fichier[]): Remplacement[] {
+/** Les préparées qu'une préparée suppose : son « Après » au tableau du banc, dans l'ordre de leurs noms ; aucune hors du tableau. */
+function prepareesSupposees(p: Fichier | undefined, preparees: Fichier[]): Fichier[] {
+  if (!p) return []
+  const tableau = lireLeTableau().preparees
+  const apres = tableau.find((x) => p.chemin.endsWith(`/${x.fichier}`))?.apres ?? []
+  const fichiers = apres.map((no) => tableau.find((x) => x.no === no)?.fichier)
+  return preparees.filter((f) => fichiers.some((n) => n !== undefined && f.chemin.endsWith(`/${n}`)))
+}
+
+function releve(retours: Fichier[], preparees: Fichier[], exporte: Fichier[],
+  supposees: (p: Fichier | undefined) => Fichier[] = (p) => prepareesSupposees(p, preparees)): Remplacement[] {
   const aujourdhui = corpsApres(exporte)
   return retours.flatMap((r) => {
     const fichier = r.chemin.replace(/^.*\//, '')
@@ -186,6 +199,8 @@ function releve(retours: Fichier[], preparees: Fichier[], exporte: Fichier[]): R
     const migration = rang >= 0 ? exporte[rang] : preparee
     const gestesDeLAller = migration ? gestes(migration.texte) : []
     const avantLAller = rang >= 0 ? corpsApres(exporte.slice(0, rang)) : aujourdhui
+    // Une préparée : ce que posent les préparées qu'elle suppose, pour les seules fonctions que l'export n'a pas.
+    const deSesSupposees = rang >= 0 ? new Map<string, string>() : corpsApres(supposees(preparee))
     const garde = texteDeLaGarde(r.texte)
     const marqueurs = garde === null ? new Set<string>() : lireLaGarde(r.texte).marqueurs
     return gestes(r.texte).flatMap((g) => {
@@ -198,7 +213,8 @@ function releve(retours: Fichier[], preparees: Fichier[], exporte: Fichier[]): R
         : /\bprosrc\b/i.test(garde) && new RegExp(`\\b${pose}\\b`).test(garde))
       return [{
         cle: `${nom}:${g.identite}`, retour: fichier, identite: g.identite, aller: rang >= 0 ? 'production' : preparee ? 'preparee' : null,
-        pose, production: aujourdhui.get(g.identite) ?? null, rendu: g.empreinte, avant: avantLAller.get(g.identite) ?? null, verifiee,
+        pose, production: aujourdhui.get(g.identite) ?? null, rendu: g.empreinte,
+        avant: avantLAller.get(g.identite) ?? deSesSupposees.get(g.identite) ?? null, verifiee,
       } satisfies Remplacement]
     })
   })
@@ -268,6 +284,11 @@ describe('un retour qui remplace une fonction en vérifie le corps : celui que s
     expect(liste.find((r) => r.cle === 'verrou_de_la_piece_reglee:public.regler_pieces_par_mouvement(uuid,jsonb)'))
       .toMatchObject({ pose: '321cc58c4280cfd53e1e644185e1eb36', rendu: 'fd756733e5a0a65ee90c8a68ede0ca49',
         avant: 'fd756733e5a0a65ee90c8a68ede0ca49', verifiee: true })
+    // La 73 (`acquisition_avant_les_parts_des_biens`, MIXTE5-Q1 (A), préparée le 24/12/2026) : son retour rend la garde des parts
+    // au corps que pose la 65 (94f65129…), que l'export n'a pas encore, gardé par le corps qu'elle pose (4c7163c1…).
+    expect(liste.find((r) => r.cle === 'acquisition_avant_les_parts_des_biens:public.garder_parts_professionnelles_des_biens()'))
+      .toMatchObject({ aller: 'preparee', pose: '4c7163c1166f21ba92324c5fd3f8d3e8', production: null,
+        rendu: '94f651290bee1cb429961e23c7a4d3c6', avant: '94f651290bee1cb429961e23c7a4d3c6', verifiee: true })
     // Le corps d'hier de `generate_code_email` (objets_d_hier) : le retour de CODEMAIL le rend.
     expect(liste.find((r) => r.cle === 'adresse_de_collecte_sans_accents:public.generate_code_email()'))
       .toMatchObject({ rendu: '990ac43ef6ed06d4516fcb67eecc512d', avant: '990ac43ef6ed06d4516fcb67eecc512d', verifiee: true })
@@ -315,5 +336,19 @@ describe('un retour qui remplace une fonction en vérifie le corps : celui que s
     // Une migration introuvable : rien ne dit ce qu'elle a posé.
     expect(releve([{ chemin: 'supabase/preparees/retour/20260105000100_retour_inconnue.sql', texte: si(pose) + corps }], [], exporte)[0])
       .toMatchObject({ aller: null, pose: null, verifiee: false })
+    // Une préparée qui reprend une fonction que l'export n'a pas, posée par une préparée qu'elle suppose : le corps d'avant est
+    // celui de celle-là ; sans elle, nul (et le retour se met en faute) ; une fonction de l'export garde la production pour avant.
+    const posee: Fichier = { chemin: 'supabase/preparees/20260106000000_posee.sql', texte: 'create function public.g() returns int language sql as $$ select 4 $$;' }
+    const reprise: Fichier = { chemin: 'supabase/preparees/20260107000000_reprise.sql', texte: 'create or replace function public.g() returns int language sql as $$ select 5 $$;' }
+    const siG = si(md5(' select 5 ')).replace("'public.f(uuid)'", "'public.g()'")
+    const rendG = 'create or replace function public.g() returns int language sql as $$ select 4 $$;'
+    const retourDeLaReprise = (texte: string): Fichier => ({ chemin: 'supabase/preparees/retour/20260107000100_retour_reprise.sql', texte })
+    expect(releve([retourDeLaReprise(siG + rendG)], [posee, reprise], exporte, () => [posee])[0])
+      .toMatchObject({ aller: 'preparee', pose: md5(' select 5 '), production: null, rendu: md5(' select 4 '), avant: md5(' select 4 '), verifiee: true })
+    expect(releve([retourDeLaReprise(siG + rendG)], [posee, reprise], exporte, () => [])[0]).toMatchObject({ avant: null })
+    const repriseDeF: Fichier = { chemin: 'supabase/preparees/20260107000000_reprise.sql', texte: corps.replace('select 1', 'select 7') }
+    const autreF: Fichier = { chemin: 'supabase/preparees/20260106000000_posee.sql', texte: corps.replace('select 1', 'select 6') }
+    expect(releve([retourDeLaReprise(si(md5(' select 7 ')) + corps.replace('select 1', 'select 3'))], [autreF, repriseDeF], exporte, () => [autreF])[0])
+      .toMatchObject({ production: apres, avant: apres, rendu: apres })
   })
 })

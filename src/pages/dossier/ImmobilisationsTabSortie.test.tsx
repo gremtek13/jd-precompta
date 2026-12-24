@@ -14,6 +14,7 @@ const faux = vi.hoisted(() => ({
   immobilisations: [] as unknown[],
   natures: [] as unknown[],
   sorties: [] as unknown[],
+  parts: [] as unknown[],
   sortiesEnErreur: false,
   leve: false,
   ecrituresLevees: false,
@@ -42,7 +43,7 @@ vi.mock('../../lib/supabase', () => {
     let debut = 0
     let fin = 999
     const lignes = () => (table === 'immobilisations' ? faux.immobilisations : table === 'natures_immobilisation' ? faux.natures
-      : table === 'sorties_d_immobilisations' ? faux.sorties : [])
+      : table === 'sorties_d_immobilisations' ? faux.sorties : table === 'parts_professionnelles_des_biens' ? faux.parts : [])
     const c: Record<string, unknown> = {}
     for (const m of ['select', 'insert', 'update', 'delete', 'eq', 'neq', 'is', 'not', 'or', 'in', 'order', 'gte', 'lte', 'gt', 'lt', 'limit', 'filter', 'match']) c[m] = () => c
     c.range = (d: number, f: number) => { debut = d; fin = f; return c }
@@ -93,6 +94,7 @@ beforeEach(() => {
   faux.immobilisations = [BIEN]
   faux.natures = [NATURE]
   faux.sorties = []
+  faux.parts = []
   faux.sortiesEnErreur = false
   faux.leve = false
   faux.ecrituresLevees = false
@@ -264,5 +266,58 @@ describe('ImmobilisationsTab — la fiche de la sortie reçoit les parts profess
     const fiche = await ouvrir()
     expect(fiche.queryByRole('button', { name: 'Sortir du registre' })).toBeNull()
     expect(fiche.getByText(/^Les parts professionnelles des biens n’ont pas été lues en entier .*aucun geste de sortie/)).toBeTruthy()
+  })
+})
+
+describe('ImmobilisationsTab — la date d’acquisition ne passe pas après une part professionnelle (MIXTE5-Q1 (A), la préparée 73)', () => {
+  // La part de 2025 du bien acquis le 01/07/2025 : la forme exacte que la base écrit (`partDeLaLigne`).
+  const PART = {
+    id: 'p-1', dossier_id: 'dossier-de-test', immobilisation_id: 'i-1', annee: 2025, part_pro_numerateur: 2, part_pro_denominateur: 3,
+    cree_par: null, cree_le: '2026-02-01T10:00:00Z', modifiee_le: '2026-02-01T10:00:00Z',
+  }
+  const REFUS = /^Ce bien porte une part professionnelle en 2025, une année qui précède cette date d'acquisition : retirez les parts/
+  const modifier = async (date: string) => {
+    fireEvent.click(within(await waitFor(() => ligneDuBien('Ordinateur'))).getByRole('button', { name: 'Modifier' }))
+    const fiche = within(screen.getByRole('form', { name: 'Modifier Ordinateur' }))
+    fireEvent.change(fiche.getByLabelText('Acquisition'), { target: { value: date } })
+    return fiche
+  }
+
+  it('drapeau levé, les parts lues : une date en 2026 dit le refus de la base avant le clic, et « Enregistrer » se retient', async () => {
+    faux.partsLevees = true
+    faux.parts = [PART]
+    monter()
+    const fiche = await modifier('2026-01-15')
+    expect(fiche.getByText(REFUS)).toBeTruthy()
+    expect((fiche.getByRole('button', { name: 'Enregistrer' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('… l’année même de la part, ou une date avancée : rien n’est dit', async () => {
+    faux.partsLevees = true
+    faux.parts = [PART]
+    monter()
+    const fiche = await modifier('2025-12-31')
+    expect(fiche.queryByText(REFUS)).toBeNull()
+    expect((fiche.getByRole('button', { name: 'Enregistrer' }) as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.change(fiche.getByLabelText('Acquisition'), { target: { value: '2024-03-01' } })
+    expect(fiche.queryByText(REFUS)).toBeNull()
+  })
+
+  it('drapeau levé, les parts illisibles : la date ne change pas, le motif dit', async () => {
+    faux.partsLevees = true
+    faux.partsEnErreur = true
+    monter()
+    const fiche = await modifier('2025-09-01')
+    expect(fiche.getByText(/^Les parts professionnelles des biens n’ont pas été lues en entier : la date d’acquisition de ce bien ne se change pas/)).toBeTruthy()
+    expect((fiche.getByRole('button', { name: 'Enregistrer' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('drapeau baissé : la table des parts n’est pas lue, la fiche d’hier', async () => {
+    faux.parts = [PART]
+    monter()
+    const fiche = await modifier('2026-01-15')
+    expect(faux.tables).not.toContain('parts_professionnelles_des_biens')
+    expect(fiche.queryByText(REFUS)).toBeNull()
+    expect((fiche.getByRole('button', { name: 'Enregistrer' }) as HTMLButtonElement).disabled).toBe(false)
   })
 })
