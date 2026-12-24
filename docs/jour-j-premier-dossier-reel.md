@@ -91,8 +91,10 @@ from cabinet_admins c where c.user_id <> '3e3b0000-0000-4000-8000-000000000001';
     (CD, CM, CG, BE) : la même, puis la migration n° 29 (CASES66-migration (B)) — étape 4.6 ;
   - **levés le 20/12/2026** : `CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU` (OFX-COUV-Q1 (A), OFXV-Q1 (A), OFXV-Q3 (B)) et
     `REMEDE_DU_RELEVE_PREVU` (retirer un mouvement entré deux fois ; REL-BQ1-Q10 (A), REMEDE-Q2 (A)) ;
-    `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU` reste **baissé** alors que sa condition (le remède) est remplie et VALID-RELEVE-Q1
-    tranchée (« Bloquer la validation ») : à lever par la session avant la validation de 2025 ;
+    `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU` reste **baissé** (24/12/2026) : le remède levé laisse des relevés qui ne tiennent plus
+    sans aucun geste (un doublon d'un fichier du même nom, un mouvement importé avant sans jumeau prouvé, la connexion bancaire) ;
+    levé tel quel, l'exercice serait invalidable — VALID-RELEVE-Q2 au cabinet. Baissé, l'attention et la carte de Banque restent, et
+    l'écart du 512 au 31/12 retient toujours (VALID-BANQUE-Q1) ;
   - **levés** (le dépôt, 20/12/2026) : `JUMEAUX_A_L_IMPORT_PREVUS` (JUMEAUX-Q1 (A) : le même mois importé sous deux formats ne
     s'importe plus en double) et `CONVERSION_HEIC_PREVUE` (HEIC-Q2 : la photo HEIC se convertit en JPEG dans le navigateur) ; un essai
     sur un vrai iPhone reste à faire (étape 5) ;
@@ -246,7 +248,7 @@ where dossier_id = '<identifiant du dossier réel>' and recue_le > now() - inter
   paiements de l'assurance maladie) ; 2035S3-Q3 et la migration n° 29 (la 2035 de 2025 déposée) ; BANQUENEUF-Q1 à Q5 (la 69).
   Tranchées depuis le 20/12/2026 : CC2035-Q1 et COT-DEBUT-Q2 (A) ; DEMO-SORT-Q1 (« Démonstration » gardé tant que le cabinet présente
   l'application). HEIC-Q2 est levée dans le dépôt, son essai d'iPhone reste à faire.
-- **Décidé, à appliquer par la session** : les n° 63, 66, 67 et 68 (1.1), la 65 avec l'écran de MIXTE3, et
-  `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU` à lever (1.5). Levés le 20/12/2026 : OFX-COUV-Q1, OFXV-Q1, OFXV-Q3, REL-BQ1-Q10, REMEDE-Q2 ;
+- **Décidé, à appliquer par la session** : les n° 63, 66, 67 et 68 (1.1), la 65 avec l'écran de MIXTE3 ;
+  `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU` attend VALID-RELEVE-Q2 (1.5). Levés le 20/12/2026 : OFX-COUV-Q1, OFXV-Q1, OFXV-Q3, REL-BQ1-Q10, REMEDE-Q2 ;
   PRAT-OFX-Q1 fait, PRATOFX-Q2 déployé (v39).
 - Pour un médecin de secteur I, MEDS4 attend la loi de finances pour 2026 promulguée.

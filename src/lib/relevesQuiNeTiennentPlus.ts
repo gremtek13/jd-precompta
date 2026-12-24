@@ -21,11 +21,20 @@
 // exercices, celui de janvier ouvert « la veille au soir » du 31 décembre le seul exercice de janvier ; un exercice validé, jamais
 // (la validation d'un exercice validé se refuse déjà, et rien ne se rouvre). Règle d'ÉCRAN : la base ne relit pas les contrôles.
 //
-// DERRIÈRE `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU`, BAISSÉ : aujourd'hui, aucun écran ne retire un mouvement importé
-// (lib/importReleve.ts, `phraseDesRecouvrements` ; le retrait de REL-BQ1-Q10 derrière `REMEDE_DU_RELEVE_PREVU`, levé le 20/12/2026), et
-// ignorer un mouvement ne le retire pas du relevé (la relecture compte tout mouvement de la période, quel que soit son statut). Le
-// cas le plus courant — la même opération entrée deux fois par deux fichiers, un OFX après un CSV — laisserait l'exercice
-// invalidable sans AUCUN geste à l'écran. Seul un mouvement qui MANQUE se répare aujourd'hui (le fichier réimporté sous son nom).
+// DERRIÈRE `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU`, BAISSÉ. La condition d'origine (un écran qui retire un mouvement en trop) est
+// remplie depuis le 20/12/2026 (REL-BQ1-Q10 (A), `REMEDE_DU_RELEVE_PREVU` levé), mais la relecture adverse du 24/12/2026 a établi
+// que le remède ne couvre pas tout relevé qui ne tient plus : il ne retire qu'un mouvement qu'une PREUVE désigne et dont le retrait
+// rapproche l'écart de zéro (REMEDE-Q2 (A)). Levé tel quel, le préalable retiendrait sans AUCUN geste à l'écran (une impasse) :
+//   - un mouvement entré deux fois par un fichier du MÊME nom (`phraseSansMouvementEnTrop` : « rien ne se retire d'ici ») ;
+//   - un mouvement importé AVANT le relevé sans jumeau prouvé — aucun mouvement du relevé au même jour et au même montant, un tout
+//     autre libellé, ou un fichier qui ne date pas ses opérations comme le relevé (REMEDE2-Q1, ouverte : un OFX sans contrôle
+//     importé d'abord) ;
+//   - un mouvement de la connexion bancaire (`id_externe`), ou qu'une écriture ou un échange de précisions cite ;
+//   - un relevé à cheval dont le mouvement en trop est daté d'un exercice déjà validé (il ne se retire plus ; l'exercice suivant
+//     resterait retenu à jamais) ; aucun écran ne retire non plus un contrôle de relevé.
+// Gardés par relevesQuiNeTiennentPlusRetenus.test.ts (« les impasses »). Lever attend VALID-RELEVE-Q2 (le cabinet : retenir seulement
+// là où la carte offre un retrait, ou un geste de sortie). Ignorer un mouvement ne le retire pas du relevé (la relecture compte tout
+// mouvement de la période, quel que soit son statut) ; un mouvement qui MANQUE se répare (le fichier réimporté sous son nom).
 // Baissé : rien ne change, au caractère près — l'attention de la Vue d'ensemble et la carte de Banque d'hier.
 
 import { relireLesControles, type ControleARelire, type ConventionDuSolde, lectureIncomplete, type MouvementARelire } from './couvertureRelue'
@@ -33,8 +42,8 @@ import { formatDate, formatMoney } from './format'
 import { accorder } from './pluriel'
 import { REMEDE_DU_RELEVE_PREVU } from './remedeDuReleve'
 
-/** VALID-RELEVE-Q1, tranchée le 19/12/2026 (« Bloquer la validation ») : BAISSÉ tant qu'aucun écran ne retire un mouvement en
- *  trop (REL-BQ1-Q10, `REMEDE_DU_RELEVE_PREVU`). Levé, un relevé de l'exercice qui ne tient plus en retient la validation ;
+/** VALID-RELEVE-Q1, tranchée le 19/12/2026 (« Bloquer la validation ») : BAISSÉ tant que VALID-RELEVE-Q2 n'est pas tranchée — le
+ *  remède de REL-BQ1-Q10, levé, laisse des relevés qui ne tiennent plus sans aucun geste (voir plus haut). Levé, un relevé de l'exercice qui ne tient plus en retient la validation ;
  *  baissé, l'état d'hier, que relevesQuiNeTiennentPlusRetenus.test.ts joue aussi par un accesseur. */
 export const RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU: boolean = false
 

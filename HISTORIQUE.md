@@ -61380,3 +61380,16 @@ aucune ligne d'où partir, et son premier « Caisse le soir » se lisait sans le
 du JJ/MM/AAAA : … », par `soldeDeLaVeilleDuMois` (`lib/caisseClient.ts`), tiré de la caisse rejouée que l'écran calcule déjà ; muet
 quand elle ne se recompose pas (RACLI-Q2) et quand aucun jour lu ne précède le mois. L'onglet Caisse du cabinet n'a pas de vue par mois
 (un journal de l'exercice, son solde de fin) : rien à y changer.
+
+
+### 24/12/2026 — VALID-RELEVE-Q1 PAS LEVÉE : POURQUOI
+
+(Agent ; sans migration, rien en production.) La condition écrite au drapeau `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU` (« tant qu'aucun
+écran ne retire un mouvement en trop ») est remplie depuis REL-BQ1-Q10 (A), mais la relecture adverse établit que le remède ne couvre
+pas tout relevé qui ne tient plus : il ne retire qu'un mouvement qu'une preuve désigne et dont le retrait rapproche l'écart de zéro.
+Levé tel quel, le préalable retiendrait sans aucun geste : un doublon d'un fichier du même nom (rien de montré), un mouvement importé
+avant le relevé sans jumeau prouvé (REMEDE2-Q1), un mouvement de la connexion bancaire, ou que des écritures ou un échange de
+précisions citent, et le relevé à cheval dont le doublon est daté d'un exercice validé ; aucun écran ne retire un contrôle. Trois
+impasses gardées par `relevesQuiNeTiennentPlusRetenus.test.ts` (VALID-RELEVE-Q2). Non impasses : la lecture partielle (le préalable
+se tait, `lecture-partielle` retient), la convention inconnue (hors `mouvements_changes`), l'exercice précédent validé hors de la
+période couverte. Le drapeau reste baissé ; VALID-RELEVE-Q2 au cabinet ; `docs/jour-j-premier-dossier-reel.md` et les commentaires le disent.
