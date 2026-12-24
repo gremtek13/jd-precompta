@@ -4,8 +4,8 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { definitionsSql, fichiersDuSchema, migrationRangee } from '../test/schema'
 
-// LA PIÈCE RÉGLÉE SOUS LE VERROU PARTAGÉ DE SA LIGNE (la n° 57 `verrou_de_la_piece_reglee`, préparée le 18/12/2026, pas
-// appliquée) : la course entre le règlement d'une pièce par le relevé et le changement de son type, que la garde de la n° 54
+// LA PIÈCE RÉGLÉE SOUS LE VERROU PARTAGÉ DE SA LIGNE (la n° 57 `verrou_de_la_piece_reglee`, préparée le 18/12/2026, collée par
+// le cabinet le 24/12/2026, 333, rangée dans l'export sous 20261220120000) : la course entre le règlement d'une pièce par le relevé et le changement de son type, que la garde de la n° 54
 // (`type_d_une_piece_reglee`, 325) ne fermait pas seule. La course se rejoue à deux sessions sur une copie de réplique (l'en-tête
 // de la migration) ; ce que la base fait, l'essai le joue (supabase/essais/verrouDeLaPieceReglee.sql) ; ici, le texte : le verrou
 // est PARTAGÉ (un `for key share` ne heurterait pas la mise à jour du type), le virement groupé est celui de la production à une

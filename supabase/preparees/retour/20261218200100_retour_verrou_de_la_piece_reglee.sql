@@ -1,5 +1,5 @@
--- LE RETOUR DE LA MIGRATION n° 57, `verrou_de_la_piece_reglee` (préparée sous `20261218200000`, PAS APPLIQUÉE : le jour où elle
--- l'est, son fichier passe dans supabase/schema/ sous la version de sa ligne d'historique, et ce retour reste ici). À COLLER, dans une
+-- LE RETOUR DE LA MIGRATION n° 57, `verrou_de_la_piece_reglee` (préparée sous `20261218200000` ; en production depuis le
+-- 24/12/2026, collée par le cabinet, 333 : supabase/schema/20261220120000_verrou_de_la_piece_reglee.sql). À COLLER, dans une
 -- transaction, sur l'accord du cabinet (le mot qui retire retient l'outil) : il retire la fonction du verrou et ses quatre déclencheurs,
 -- et rend à `regler_pieces_par_mouvement` son corps de production d'avant elle (fd756733…, à l'octet) — ni table, ni colonne, ni
 -- donnée, ni policy. C'est un RELÂCHEMENT : la course de la n° 54 se rouvre côté relevé (un règlement et un changement de type engagés

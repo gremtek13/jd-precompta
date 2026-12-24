@@ -751,7 +751,11 @@ describe('les essais de la base, rejoués en production', () => {
     // Vingt et un le 22/12/2026 : `partProfessionnelleDesBiens` (MIXTE-Q1 (A) et MIXTE3-Q2 (A), `part_professionnelle_des_biens`,
     // préparée 65) entré dans la famille « apres », après sa migration préparée ; 51 lignes justes sur une copie de la réplique à
     // 332 munie d'elle (les deux côtés de la sortie et du véhicule, six mutations qui mordent), sa ligne « EN ATTENTE » seule sans elle.
-    expect(cas.length).toBe(21)
+    // Vingt le 24/12/2026 : `verrouDeLaPieceReglee` sorti, sa migration en production (la 57, 333, collée par le cabinet) ; il ne
+    // cherche ni un semis ni le super-utilisateur, et se joue comme un essai de la production (son dossier jetable, tout annulé) :
+    // sur une copie de la réplique portée à 333, ses lignes justes sans EN ATTENTE. Restent « apres » : `factureInternationale`
+    // (e7a), `identifiantDuFichierEreporting` et `partProfessionnelleDesBiens` (65), préparées, pas appliquées.
+    expect(cas.length).toBe(20)
     for (const [essai, c] of cas) {
       expect(CLASSEMENT.production, essai).toContain(essai)
       expect(c.raison.length, essai).toBeGreaterThan(20)

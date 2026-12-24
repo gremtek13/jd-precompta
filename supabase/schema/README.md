@@ -2120,3 +2120,23 @@ un mouvement de `test` avec la 61. Leurs retours restent dans `supabase/preparee
 qui retire retient l'outil) ; celui de la 60, `BAREME_DU_DERNIER_MILLESIME_PREVU` rebaissé d'abord et l'application en ligne. Aucune
 Edge Function à redéployer pour elles ; rien au plan de sauvegarde (la colonne de la 60 est sur `notes_de_frais`, déjà au plan, que
 la sauvegarde recopie par `select('*')`).
+
+**Collée par le cabinet, `20261220120000_verrou_de_la_piece_reglee` (333, la préparée 57).** Collée le 24/12/2026 dans l'éditeur
+SQL, sur l'accord du cabinet (VERROU57-migration (A)), sous la ligne d'historique donnée avec elle : le fichier, préparé sous
+`20261218200000`, se renomme à cette version, texte inchangé à l'octet (ses commentaires « PRÉPARÉE, PAS APPLIQUÉE » font partie du
+texte appliqué). Son empreinte (`md5(replace(statements[1], chr(13), ''))`) est celle du fichier sans son dernier saut de ligne,
+`eb7c7952e2835e9ca3436e609077df35` (22 136 octets). **Sa version précède celles des 61, 60 et 62 (330 à 332), appliquées avant elle** :
+la dérive range les deux côtés par version, et le rejeu de l'export (`reprise/rejouer.py`, par nom) comme l'inventaire jouent la 57
+avant la 61 ; ses objets ne croisent pas les leurs (sa garde de tête ne lit que la garde de la n° 54 et le corps de
+`regler_pieces_par_mouvement`, qu'aucune des trois ne touche ; ses déclencheurs sont AFTER, les leurs BEFORE), et l'ordre ne change
+rien. Ce qu'elle pose : `verrouiller_la_piece_reglee()` (corps `993019af…`, `security definer`, exécution retirée aux quatre rôles),
+ses quatre déclencheurs AFTER par ligne sur `lignes_bancaires` et `reglements_groupes`, et `regler_pieces_par_mouvement(uuid, jsonb)`
+remplacée (corps `321cc58c…` au lieu de `fd756733…`, une instruction ajoutée : le verrou partagé des pièces de ses parts). Ni table,
+ni policy, ni droit ouvert, aucune donnée. Relevés en production le 24/12/2026, en lecture seule, et égaux au dépôt : la dérive, 333
+fichiers et 333 migrations, `9bcfb7711d4d72367dc7e64f590d2064` ; le socle, 87 instructions, `df62e2e9c650f1f3bc533c54db492255`,
+inchangé ; l'inventaire, 4 301 objets, `b59bf340441193293d7bf1c7750deed8` (4 296 à 332 : une fonction, quatre déclencheurs). Sur une
+copie de la réplique portée à 333 (`c181_333`), son essai et ceux de son entrée du tableau sont justes, et le banc des préparées
+restantes en chaîne aussi. Elle sort du tableau des préparées et de l'ordre de la chaîne (restent les seize de la chaîne et e7a), son
+essai de la famille « apres » du banc du leurre. Son retour reste dans `supabase/preparees/retour/`, à coller sur l'accord du cabinet
+(le mot qui retire retient l'outil) ; c'est un relâchement : la course de la n° 54 se rouvre côté relevé. Aucune Edge Function à
+redéployer, rien au plan de sauvegarde.
