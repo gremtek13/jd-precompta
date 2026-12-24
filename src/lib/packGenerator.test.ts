@@ -633,3 +633,31 @@ describe('PATIENT-FEC-Q1 : le tiers lu d’une pièce ressort dans le pack, quel
     }
   })
 })
+
+// PATIENT-PACK-Q1 (24/12/2026), L'ÉTAT D'AUJOURD'HUI, ÉTABLI COLONNE PAR COLONNE : ce que le FEC et la piste d'audit taisent d'une
+// pièce de vente, le pack le dit encore. Le FEC écrit une pièce de vente « Recette du JJ/MM/AAAA » (`libelleDUnePiece`), sans compte
+// auxiliaire (`tiersAuFec`) ; la piste d'audit tait son tiers et ne nomme aucun fichier (JJ1Q1-Q1 et Q2 : la date de dépôt et
+// l'empreinte). Le pack, lui, porte le tiers lu dans le NOM du fichier de l'archive et dans la colonne « Tiers » du récapitulatif
+// (cas précédent), et le nom DONNÉ AU DÉPÔT (`nom_fichier`, tel que le praticien l'a nommé) dans « Pièces à valider », « Pièces sans
+// date » et la liste rendue à l'écran. Les fichiers eux-mêmes y sont par nature : ce sont les justificatifs.
+describe('PATIENT-PACK-Q1 : le pack dit le tiers et le nom déposé d’une pièce de vente, que le FEC et la piste taisent', () => {
+  it('le FEC tait le tiers d’une pièce de vente ; le pack le porte, et le nom déposé, dans trois feuilles et la liste de l’écran', async () => {
+    const { libelleDUnePiece, tiersAuFec } = await import('./libellesDesVentes')
+    const vente = piece({ id: 'v', storage_path: 'd1/v.pdf', type_piece: 'vente', tiers: 'Mme PATIENTE DUPONT', nom_fichier: 'Note_Mme_PATIENTE_DUPONT.pdf' })
+    expect(libelleDUnePiece(vente)).toBe('Recette du 10/03/2026')
+    expect(tiersAuFec(vente)).toEqual({ tiers: null })
+
+    etat.pieces.data = [vente, { ...vente, id: 'va', storage_path: 'd1/va.pdf', statut: 'a_valider' } as Piece]
+    etat.sansDate.data = [{ ...vente, id: 'vs', storage_path: 'd1/vs.pdf', date_piece: null } as Piece]
+    const zip = new JSZip()
+    const resultat = await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31', null)
+    const f = await feuilles(resultat.excelBlob)
+    // Le nom du fichier dans l'archive, et le récapitulatif : le tiers lu.
+    expect(cheminsDuZip(zip).some((c) => c.includes('Pieces/') && c.includes('PATIENTE'))).toBe(true)
+    expect(JSON.stringify(f.Récap)).toContain('Mme PATIENTE DUPONT')
+    // Le nom donné au dépôt, tel quel, dans les deux feuilles des pièces hors du pack, et dans la liste que l'écran affiche.
+    expect(JSON.stringify(f['Pièces à valider'])).toContain('Note_Mme_PATIENTE_DUPONT.pdf')
+    expect(JSON.stringify(f['Pièces sans date'])).toContain('Note_Mme_PATIENTE_DUPONT.pdf')
+    expect(resultat.sansDate).toEqual(['Mme PATIENTE DUPONT — Note_Mme_PATIENTE_DUPONT.pdf'])
+  })
+})

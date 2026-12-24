@@ -61555,3 +61555,13 @@ contacts, écritures libres), compteurs du jour, « une seule active », caisse 
 désignation de l'exemplaire contre rapprochement et écriture (refus après attente), import de la connexion (clé `id_externe`). Remède d'écran, sans migration
 (`lib/relectureAvantDEcrire.ts`) : « Générer », « Régénérer » et l'import CSV, OFX, QIF et PDF relisent en entier juste avant d'écrire et n'écrivent rien
 si la lecture a changé, l'écran relu et dit ; mutations mordantes. Reste la fenêtre de deux clics à quelques centièmes de seconde (en base : décision).
+
+### 24/12/2026 — LES TROIS RESTES DE LA RELECTURE DU PRATICIEN, ÉTABLIS PAR DES TESTS : TROIS QUESTIONS
+
+(Agent architecte ; sans base.) Établis tous trois, l'état d'aujourd'hui décrit, rien de changé. PATIENT-CAT-Q1 : `proposer-categorie` ne lit ni code NAF
+ni imports ; sur une pièce « autre » d'un dossier de santé, la fiche offre le bouton et la fonction envoie au modèle le texte lu entier, nom du patient compris
+(contratsFonctions.ts, FichePiece.test.tsx) — le même texte qu'`extract-piece` a déjà cité, même modèle, même région. PATIENT-PACK-Q1 : le FEC et la piste taisent
+le tiers d'une pièce de vente et tout nom de fichier ; le pack porte le tiers lu dans le nom de l'archive et le récapitulatif, et le nom donné au dépôt dans
+« Pièces à valider », « Pièces sans date » et la liste de l'écran (packGenerator.test.ts). PATIENT-DEBIT-Q1 : le remboursement d'un patient classé en 628, 622,
+658, 671, en virement personnel ou en 467 et 471 garde le libellé de la banque (`debitVersUnPatientHorsDesClasses7Et41.test.ts`) ; rien ne distingue un patient
+d'un fournisseur personne physique. Aucune correction préparée : chacune retire un usage ; trois fiches au cabinet.
