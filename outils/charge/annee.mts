@@ -339,6 +339,9 @@ function mesurer(k: number | '2ans'): Map<string, number | string> {
       assujettiTva: assujetti, periodiciteTva: 'mensuelle', statutTva: null, modele: MODELE, frontiere: null, anneesValidees: [],
       aujourdHui: `${ANNEE}-12-31`, anneeCourante: ANNEE, moisEcoules: 11, premierJourDuMois: `${ANNEE}-12-01`, premiereAnneeTenue: null, offreAssuranceMaladie: offre,
     }), (r) => `${r.tousLesPointsATraiter.filter((x) => (x.nb ?? 0) > 0).map((x) => x.id).join(', ')}`)
+    // Ce qui cite les mouvements en trop (VALID-RELEVE-Q2 (A)) : l'outil ne lit pas la base ; aucune quand rien n'est à citer, sinon
+    // nul (pas lu). Préparé HORS du chronométrage (relecture du 25/12/2026) : le banc mesure les calculs de l'écran, pas les siens.
+    const citationsDuRemede = citationsSansLecture(LECTURE_DES_COMPTES, a.lignes, a.controles, null)
     t('préalables de la validation', () => prealablesDeValidation({
       notesDeFrais: { etat: 'sans_objet' as const }, facturesDejaPayees: { etat: 'sans_objet' as const },
       annee: ANNEE, anneeCourante: ANNEE + 1, aujourdHui: `${ANNEE + 1}-01-15`, modele: MODELE, assujettiTva: assujetti, anneesValidees: [],
@@ -349,8 +352,7 @@ function mesurer(k: number | '2ans'): Map<string, number | string> {
       etatsDesVentes: etatsCalcules, // un calcul à part de l’écran (mesuré plus haut)
       ventesDeLaChecklist: ventesDeLaChecklist(lectureDuReleve, null), operationsDeCaisse, champsBnc: CHAMPS_BNC_NON_EXPORTES,
       declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, sorties: SORTIES_SANS_OBJET, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET, concordance,
-      // Ce qui cite les mouvements en trop (VALID-RELEVE-Q2 (A)) : l'outil ne lit pas la base ; aucune quand rien n'est à citer, sinon nul (pas lu).
-      citationsDuRemede: citationsSansLecture(LECTURE_DES_COMPTES, a.lignes, a.controles, null),
+      citationsDuRemede,
     }), (r) => r.prealables.map((x) => x.id).join(', '))
 
     // ── La caisse ──────────────────────────────────────────────────────────────────────────────────────────────────────
