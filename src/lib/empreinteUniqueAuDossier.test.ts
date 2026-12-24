@@ -97,8 +97,19 @@ describe('le module confronté à la migration, à son retour, à son essai et �
     expect(garde < verrou && verrou < compte && compte < pose).toBe(true)
   })
 
+  // La relecture adverse du 24/12/2026 (la règle des n° 58 et 60) : sous un verrou qu'on ne lui cède pas, la pose ACCESS EXCLUSIVE
+  // des deux tables que lisent tous les écrans d'un dossier les faisait attendre derrière elle jusqu'aux 8 s de PostgREST.
+  it('la pose et le retour posent un délai d’attente de trois secondes par verrou, avant le premier verrou des deux tables', () => {
+    const delai = "perform set_config('lock_timeout', '3s', true);"
+    expect(MIGRATION.indexOf(delai)).toBeGreaterThan(MIGRATION.indexOf('do $garde$'))
+    expect(MIGRATION.indexOf(delai)).toBeLessThan(MIGRATION.indexOf('lock table public.pieces, public.documents_divers in access exclusive mode;'))
+    expect(RETOUR.indexOf(delai)).toBeGreaterThan(RETOUR.indexOf('do $garde$'))
+    expect(RETOUR.indexOf(delai)).toBeLessThan(RETOUR.search(/alter\s+table\s+public\.pieces\s+drop\s+constraint/i))
+  })
+
+  // Le drapeau « i » (src/test/motifsSqlSensiblesALaCasse.test.ts) : sans lui, ce motif mettait ce contrôle en faute.
   it('le retour retire les deux contraintes, et rien d’autre', () => {
-    expect(RETOUR.match(/drop constraint (\w+)/g)).toEqual([`drop constraint ${CONTRAINTE_DES_PIECES}`, `drop constraint ${CONTRAINTE_DES_DOCUMENTS}`])
+    expect(RETOUR.match(/drop constraint (\w+)/gi)).toEqual([`drop constraint ${CONTRAINTE_DES_PIECES}`, `drop constraint ${CONTRAINTE_DES_DOCUMENTS}`])
     expect(RETOUR).not.toMatch(/drop (table|column|index|function|policy)/i)
   })
 

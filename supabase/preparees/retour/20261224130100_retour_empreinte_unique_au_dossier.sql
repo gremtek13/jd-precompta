@@ -8,10 +8,14 @@
 -- (src/lib/empreinteUniqueAuDossier.ts) et sa jumelle de `plateforme-agreee` ; levés sans la contrainte, ils ne changent rien
 -- (aucun 23505 ne porte plus son nom), sauf la restauration, qui refuserait encore une sauvegarde portant un doublon que la base
 -- accepterait.
--- Il se refuse si la migration n'est pas en base, ou pas entière : aucune préparée ne cite ces deux contraintes.
+-- Il se refuse si la migration n'est pas en base, ou pas entière : aucune préparée ne cite ces deux contraintes. Le retrait des
+-- deux contraintes prend les deux tables en ACCESS EXCLUSIVE, comme la pose : sa garde pose d'abord le même délai d'attente de
+-- trois secondes par verrou (`lock_timeout`, la règle des n° 58 et 60) ; sous un verrou qu'on ne lui cède pas, il échoue entier
+-- au lieu de faire attendre les écrans derrière lui, et se recolle à un moment calme.
 
 do $garde$
 begin
+  perform set_config('lock_timeout', '3s', true);
   if (select count(*) from pg_constraint c
        where (c.conrelid = 'public.pieces'::regclass and c.conname = 'pieces_empreinte_unique_au_dossier')
           or (c.conrelid = 'public.documents_divers'::regclass and c.conname = 'documents_divers_empreinte_unique_au_dossier')) <> 2 then

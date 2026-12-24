@@ -62158,3 +62158,14 @@ tout auteur (la restauration n'insère que), sous le verrou de la 65, refuse (23
 (son corps, 94f65129…, vérifié) relit la date sous le verrou. La mise en service n'est pas jugée : la 65 ne la lit pas. Essai 21/21, douze mutations sur douze, la course
 fermée dans les deux sens ; banc seule (la 65 d'abord, « Après »), à rebours et chaîne justes, rls.sql sans faute. La fiche d'un bien le dit avant le clic, sous le drapeau
 de la 65 baissé (`refusDeLaDateDAcquisition`) ; deux scanners lisent le corps d'une fonction que pose une préparée supposée (remplacements, retours).
+
+### 24/12/2026 — RELECTURE ADVERSE DES PRÉPARÉES 70, 71 ET 72
+
+(Agent architecte ; production lue, copie de réplique seule.) 70 : le corps de la production plus une instruction, droits, propriétaire et commentaire gardés,
+le retour rend 9d9a87ab… ; quatre sessions (deux clics, une validation, un troisième clic) se suivent sans interblocage, deux lignes. 71 : une insertion d'une
+autre session attend la pose puis passe ; le retour refuse sous une ligne de la raison, sinon rend la contrainte et les commentaires de la production. 72 : les
+71 essais qui écrivent une pièce ou un document rejoués sans et avec elle sur la réplique, puis 103 après la chaîne du tableau, aucun écart ; aucun chemin
+d'écriture ne la heurte hors d'une course. Un défaut corrigé : sa pose ACCESS EXCLUSIVE (une vingtaine de millisecondes) n'avait aucun délai d'attente — une
+lecture de l'application a attendu 3,1 s derrière elle, sous une lecture tenue 4 s, et attendrait jusqu'aux 8 s de PostgREST ; `lock_timeout` 3 s en tête de la
+pose et de son retour (la règle des n° 58 et 60), rejoué : elle renonce, rien n'est posé, la lecture passe ; un test de plus, sa mutation mord. Vu en passant :
+la 69 met en faute le 142 de `reglerLePlanDuDossier` et le 151 d'`ecrituresVentesFacturees` (ses trois déclencheurs absents de leurs listes attendues).

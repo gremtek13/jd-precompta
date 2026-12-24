@@ -39,9 +39,16 @@
 --
 -- CE QUE LA POSE VERROUILLE : les deux tables, en ACCESS EXCLUSIVE (le mode que prend l'ajout d'une contrainte unique, mesuré
 -- sur la réplique), pris d'un coup au début, dans un ordre fixe, jusqu'à la fin de la transaction — ni une lecture ni une
--- écriture ne passent pendant la construction des deux index (quelques millisecondes sur 227 lignes), et aucune insertion ne se
--- glisse entre le compte des doublons et la pose. Une transaction qui tient déjà l'une des tables fait attendre la pose ; un
--- interblocage, que Postgres tranche, annule la pose entière, qui se rejoue.
+-- écriture ne passent pendant la construction des deux index, et aucune insertion ne se glisse entre le compte des doublons et
+-- la pose. Mesuré le 24/12/2026 sur une copie de réplique de 164 pièces et 70 documents : 4 et 7 ms pour les deux index, une
+-- vingtaine de millisecondes de verrou en tout. Mais une transaction qui tient déjà l'une des tables (une lecture longue, un
+-- éditeur SQL resté ouvert) fait attendre la pose, et chaque requête de l'application sur ces deux tables, lectures comprises,
+-- attend derrière elle jusqu'à son propre délai, que PostgREST abandonne à 8 s (relecture adverse du 24/12/2026, trois sessions
+-- sur la copie : une lecture de l'application a attendu 3,1 s derrière la pose, qui attendait une lecture tenue 4 s). D'où le
+-- délai d'attente de trois secondes par verrou que la garde de tête pose d'abord (`lock_timeout`, la règle des n° 58 et 60) :
+-- au-delà, la pose échoue entière, rien n'est posé, les requêtes qui attendaient passent, et elle se rejoue à un moment calme.
+-- Un interblocage (une transaction qui tient `documents_divers` et demande `pieces`), Postgres le tranche au bout d'une seconde
+-- en annulant l'une des deux : la pose, qui se rejoue, ou la requête de l'application, qui se refait.
 --
 -- CE QUE CHAQUE CHEMIN EN FAIT, le drapeau EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE levé (src/lib/empreinteUniqueAuDossier.ts) : le
 -- dépôt du client et l'import du cabinet disent « Déjà présent » (le fichier qu'ils venaient de déposer retiré, le retrait
@@ -63,6 +70,10 @@ declare
   groupes_documents integer;
   lignes_documents integer;
 begin
+  -- LE DÉLAI D'ATTENTE D'UN VERROU, POSÉ EN PREMIER (relecture adverse du 24/12/2026, la règle des n° 58 et 60) : trois secondes
+  -- au plus par verrou attendu, le temps de la transaction (`true`) ; au-delà, la pose échoue entière au lieu de faire attendre
+  -- les écrans derrière elle, et se rejoue à un moment calme.
+  perform set_config('lock_timeout', '3s', true);
   if to_regclass('public.pieces') is null or to_regclass('public.documents_divers') is null then
     raise exception 'empreinte_unique_au_dossier : une table dont elle dépend manque (pieces, documents_divers).';
   end if;
