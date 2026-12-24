@@ -1691,7 +1691,7 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   `lib/partProfessionnelleDesBiensVue.ts`, MIXTE2-Q1 à Q5 tranchées (A) le 21/12/2026, `CHOIX_DU_CABINET_SUR_LES_PARTS`), Clôture, la revue
   et la Vue d'ensemble, le préalable `parts-des-biens-a-reprendre`, la carte de CC (« à ne pas ressaisir ») ; MIXTE5 : la 65 refuse des deux
   côtés une part d'une année qui suit la sortie (MIXTE3-Q2 (A)), l'écran de la sortie dit la quote-part et les déduits année par année
-  (MIXTE3-Q1 (A)) ; la 65 à appliquer le jour du drapeau levé, simulé vert (MIXTE-migration (A)) → « MIXTE3 », « MIXTE5 ».
+  (MIXTE3-Q1 (A)) ; la 65 à appliquer le jour du drapeau levé, simulé vert (MIXTE-migration (A)) ; MIXTE5-Q1 (A) : la préparée 73 `acquisition_avant_les_parts_des_biens` (après la 65, par l'outil, son retour collé, fiche MIXTE5-migration) refuse une date d'acquisition changée qui laisserait une part d'une année d'avant elle, sous le verrou de la 65, dont elle reprend la garde ; la fiche d'un bien le dit avant le clic (`lib/acquisitionAvantLesPartsDesBiens.ts`) → « MIXTE3 », « MIXTE5 », « MIXTE5-Q1 (A) : LA DATE D'ACQUISITION ».
 - **Barème kilométrique** saisi par millésime, à TROIS endroits → « Le barème kilométrique est saisi ». **Cotisations
   Urssaf** testées contre le moteur de l'Urssaf → « L'ESTIMATION DES COTISATIONS URSSAF ». **Dotations** : le cumul
   s'arrondit, pas l'annuité ; le compte d'amortissement est 28 + le compte du bien sans son 2 ni ses zéros de fin, à six
