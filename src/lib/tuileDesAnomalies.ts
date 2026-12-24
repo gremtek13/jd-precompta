@@ -10,12 +10,17 @@ import type { PrealablesDeLaRevision } from './prealablesDeLaRevision'
 // Rien ne s'affirme d'une lecture pas revenue ni d'une lecture partielle : ni « bloque », ni « rien à signaler », ni le vert. Sous
 // « Toutes », ou rendue hors d'un exercice choisi, aucun exercice n'a de préalables à compter : la tuile dit « à traiter » sans
 // prétendre que quoi que ce soit retient une validation — et ne passe jamais au rouge, que seuls des préalables bloquants lus
-// justifient. Un module PUR.
+// justifient. Sur une lecture partielle, la valeur ne se chiffre pas (« — », comme « Pièces à valider » et « Relevés ») : un compte
+// tiré d'une partie des entrées, « 0 » surtout, affirmerait ce que la lecture ne prouve pas (relecture adverse du 24/12/2026). Un
+// module PUR.
 
 export type StatutDeLaTuile = 'ok' | 'warning' | 'danger' | 'neutral'
 
+/** La valeur d'une tuile dont la lecture est partielle : aucun chiffre. */
+export const VALEUR_SUR_UNE_LECTURE_PARTIELLE = '—'
+
 export interface TuileDesAnomalies {
-  valeur: number
+  valeur: number | typeof VALEUR_SUR_UNE_LECTURE_PARTIELLE
   statut: StatutDeLaTuile
   detail: string
 }
@@ -31,7 +36,7 @@ export function tuileDesAnomalies({ anomalies, lecturePartielle, exercice }: {
   // L'exercice affiché et ses préalables ; nul sous « Toutes » ou hors d'un exercice choisi.
   exercice: { annee: number; prealables: PrealablesDeLaRevision } | null
 }): TuileDesAnomalies {
-  const valeur = anomalies.total
+  const valeur = lecturePartielle ? VALEUR_SUR_UNE_LECTURE_PARTIELLE : anomalies.total
   const sansPreuve = (detailVide: string): TuileDesAnomalies => ({
     valeur,
     statut: anomalies.points > 0 ? 'warning' : 'neutral',

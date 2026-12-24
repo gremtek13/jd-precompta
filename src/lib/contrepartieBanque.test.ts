@@ -549,6 +549,16 @@ describe('rendreAuxDatesDeFacture', () => {
     expect(misesAJour).toEqual([{ valeurs: { date: '2026-01-10' }, filtres: ['piece_id=p1', 'operation_caisse_id is null'] }])
   })
 
+  // RELECTURE ADVERSE DU 24/12/2026 (le règlement groupé, VERROU57-Q4) : la date écrite est celle de la pièce que l'APPELANT passe —
+  // l'état lu par l'écran —, sans version ni relecture de la pièce ; seul le compte des lignes est relu. Établi, pas corrigé : la
+  // question est au cabinet (lire la date en base au moment d'écrire, ou relire chaque pièce sous sa version avant le règlement).
+  it('établi : la date écrite est celle que l’appelant passe, filtrée sur la pièce seule', async () => {
+    comptesSuccessifs = [0]
+    await rendreAuxDatesDeFacture([piece({ id: 'p1', date_piece: '2026-01-10', updated_at: '2026-01-11T09:00:00Z' })], TRESORERIE,
+      banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
+    expect(misesAJour).toEqual([{ valeurs: { date: '2026-01-10' }, filtres: ['piece_id=p1'] }])
+  })
+
   it('ne redate rien en engagement : la facture n’a jamais quitté sa date', async () => {
     await rendreAuxDatesDeFacture([piece()], ENGAGEMENT, banquesDuDossier({ etat: 'sans_objet' }, ENGAGEMENT.plan))
     expect(filtresComptes).toEqual([])
