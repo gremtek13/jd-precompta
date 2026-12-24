@@ -29,6 +29,7 @@ import { CONDITIONS_DES_SORTIES_SANS_OBJET, SORTIES_SANS_OBJET } from './sorties
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
 import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
 import { VEHICULES_AU_REEL_ABSENTS } from './vehiculesAuReelDeLa2035'
+import { AUCUNE_CITATION } from './relevesRetenusParLeRemede'
 
 // UN DOSSIER QUI A BASCULÉ, DE BOUT EN BOUT (chantier EC-Q3, étape VF4c3) : les lignes de la base (src/test/dossierBascule.ts
 // — trois factures de services, un avoir, un virement du même jour, un chèque remis la veille de son crédit), la composition
@@ -235,6 +236,7 @@ describe.each(PLANS)('composer, écrire, numéroter : la demande de validation d
       anneesValidees: [], lectureIncomplete: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, piecesValidees: [], piecesAValider: [], categories: [], immobilisations: [], natures: [],
       ecritures: brouillon, lignes, ventilations: [], reglements: [], encaissees: [], cotisations: [], vehicules: [], emprunts: [],
       aNouveaux: [], soldesReportes: [], declarationsTva: [], periodiciteTva: 'trimestrielle', comptesBancaires: { etat: 'sans_objet' }, controlesReleves: [], doublonsTexte: [],
+      citationsDuRemede: AUCUNE_CITATION,
       facturesEmises: [], transmissions: [], facturesSources: ventes.sources, piecesCitees: ventes.piecesCitees,
       etatsDesVentes: etatsDesVentesFacturees({ sources, brouillon, mode, plan, banques: { cas: 'role', compte: plan.banque, connus: null }, anneesValidees: [], ventesParLesFactures: true }),
       ventesDeLaChecklist: ventesDeLaChecklist({ dossierId: sources.dossierId, etat: 'lue', sources }, frontiereDeValidation([])),

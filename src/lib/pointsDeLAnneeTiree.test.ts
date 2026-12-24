@@ -22,6 +22,7 @@ import { categories } from '../test/anneeBncTiree'
 import { A_NOUVEAU_NON_VALIDE } from '../test/ecritures'
 import { ANNEE, CAT, D, type AnneeTiree } from '../test/anneeBncTiree'
 import { MODELE, NATURE, PLAN, c, composer, contexte, type Composition } from '../test/ecrituresDeLAnneeTiree'
+import { citationsSansLecture } from './relevesRetenusParLeRemede'
 
 // LES POINTS DE LA VUE D'ENSEMBLE ET LES PRÉALABLES DE LA VALIDATION, JOUÉS SUR UNE ANNÉE TIRÉE (relecture adverse du 12/12/2026,
 // la suite de src/lib/ecrituresDeLAnneeTiree.test.ts). L'année fictive d'un BNC de santé exonéré en trésorerie (src/test/
@@ -130,6 +131,7 @@ function juger(k: Composition, absents: readonly LigneBancaire[] = []): { points
     categories: k.categories, immobilisations: k.immobilisations, natures: [NATURE], ecritures: brouillon, lignes, ventilations: [],
     reglements: [], encaissees: [], cotisations: k.cotisations, vehicules: k.a.vehicules, emprunts: [], aNouveaux, soldesReportes: [],
     declarationsTva: [], periodiciteTva: 'trimestrielle', comptesBancaires: { etat: 'sans_objet' }, controlesReleves, doublonsTexte: [],
+    citationsDuRemede: citationsSansLecture({ etat: 'sans_objet' }, lignes, controlesReleves, null),
     facturesEmises: [], transmissions: [], facturesSources: sources, piecesCitees: AUCUNE_PIECE_CITEE, etatsDesVentes: { etat: 'sans_objet' },
     ventesDeLaChecklist: { etat: 'sans_objet' }, operationsDeCaisse: OPERATIONS_DE_CAISSE_ABSENTES, champsBnc: CHAMPS_BNC_NON_EXPORTES,
     declaration: k.declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION,

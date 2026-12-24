@@ -29,6 +29,7 @@ import { A_NOUVEAU_NON_VALIDE, NON_VALIDEE } from '../test/ecritures'
 import { piece as pieceFictive } from '../test/compositionsAuPlan'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../test/modeles'
 import { SANS_FACTURE_SOURCE, ventesFactureesVides } from '../test/ventesFacturees'
+import { citationsSansLecture } from './relevesRetenusParLeRemede'
 
 // LE PRIX DE CESSION ENCAISSÉ PAR LE RELEVÉ, DANS UN DOSSIER BNC EN TRÉSORERIE (conception 63, § 8 : SORTIE3-Q3 ; la relecture
 // adverse de la sortie, 10/12/2026). De bout en bout, au niveau des modules, par les VRAIS moteurs : le compositeur de l'écriture
@@ -146,6 +147,7 @@ function dossier(prix: LigneBancaire | readonly LigneBancaire[], compteDuCredit:
     piecesValidees: [], piecesAValider: [], categories: CATEGORIES, immobilisations: [ORDINATEUR], natures: [NATURE], ecritures, lignes: [...lignes],
     ventilations: [], reglements: [], encaissees: [], cotisations: [], vehicules: [], emprunts: [], aNouveaux: REPRISE, soldesReportes: [],
     declarationsTva: [], periodiciteTva: 'trimestrielle', comptesBancaires: { etat: 'sans_objet' }, controlesReleves: [releve(lignes)],
+    citationsDuRemede: citationsSansLecture({ etat: 'sans_objet' }, lignes, [releve(lignes)], null),
     doublonsTexte: [], facturesEmises: [], transmissions: [], facturesSources: SANS_FACTURE_SOURCE, piecesCitees: AUCUNE_PIECE_CITEE,
     etatsDesVentes: { etat: 'sans_objet' }, ventesDeLaChecklist: { etat: 'sans_objet' }, operationsDeCaisse: OPERATIONS_DE_CAISSE_ABSENTES,
     champsBnc: { etat: 'non_exportes' }, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION,

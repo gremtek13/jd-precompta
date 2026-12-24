@@ -15,7 +15,7 @@ import {
   mouvementsEnTrop, type CitationsDesMouvements, type MouvementDuRemede,
 } from './remedeDuReleve'
 import {
-  ceQueRetientCeReleve, detailDesRelevesSansGeste, identifiantsACiterPourLaValidation, jugerParLeRemede, offreUnRetrait,
+  ceQueRetientCeReleve, detailDesRelevesSansGeste, identifiantsACiterDuDossier, identifiantsACiterPourLaValidation, jugerParLeRemede, offreUnRetrait,
 } from './relevesRetenusParLeRemede'
 import {
   ceQueRetientLeReleve, detailDuPrealable, joursQuIlCouvrirait, RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU, relevesQuiNeTiennentPlus,
@@ -238,15 +238,29 @@ describe('VALID-RELEVE-Q2 (A) : seul retient le relevé que la carte répare', (
     expect(etats(juger(lignes, null))).toEqual(['citations_illisibles'])
     const r = relevesQuiRetiennentLaValidation([{ nom: null, controles: [juin], lignes }], 2026)!
     expect(identifiantsACiterPourLaValidation(r, { lignes, controles: [juin], frontiere: null })).toEqual(['edf-ofx'])
+    // Pour tout le dossier (le crochet de Clôture) : les mêmes, compte par compte ; un relevé qui tient, aucun.
+    expect(identifiantsACiterDuDossier({ etat: 'sans_objet' }, lignes, [juin], null)).toEqual(['edf-ofx'])
+    expect(identifiantsACiterDuDossier({ etat: 'sans_objet' }, [ligne('edf')], [juin], null)).toEqual([])
   })
 })
 
-// Le jour du oui : levé, le crochet de Clôture (et donc la Révision et la Vue d'ensemble, qui le lisent) passe à la validation ce
-// qui cite les mouvements — sinon chaque relevé dont un retrait n'attend qu'elles retiendrait du côté fermé, sans geste.
-describe('VALID-RELEVE-Q2 (A) : le drapeau ne se lève qu’avec la lecture des citations', () => {
-  it('levé ⇒ useClotureDuDossier.ts passe `citationsDuRemede`', async () => {
-    const vrai = await vi.importActual<typeof import('./relevesQuiNeTiennentPlus')>('./relevesQuiNeTiennentPlus')
+// Le jour du oui n'est plus que la levée de la constante : le crochet de Clôture (et donc la Révision et la Vue d'ensemble, qui le
+// montent) lit déjà, drapeau levé, ce qui cite les mouvements dans la relecture du relevé, et le passe à la validation, où le
+// paramètre est obligatoire (`citationsDuRemede`, nul = pas lu). Ses deux états à l'écran : useClotureDuDossier.citations.test.tsx.
+describe('VALID-RELEVE-Q2 (A) : la lecture des citations est branchée', () => {
+  it('useClotureDuDossier.ts lit les citations sous le drapeau et les passe aux préalables', () => {
     const crochet = readFileSync(new URL('../pages/dossier/useClotureDuDossier.ts', import.meta.url), 'utf8')
-    expect(!vrai.RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU || /\bcitationsDuRemede\b/.test(crochet)).toBe(true)
+    expect(crochet).toMatch(/!RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU \|\| !COUVERTURE_RELUE_PREVUE \? null\s*: await lireLesCitationsDeLaValidation\(/)
+    const appel = crochet.slice(crochet.indexOf('prealablesDeValidation({'))
+    expect(appel.slice(0, appel.indexOf('})\n'))).toMatch(/citationsDuRemede: citationsDuRemede !== null && citationsDuRemede\.dossierId === dossierId/)
+  })
+})
+
+describe('identifiantsACiterDuDossier : les mouvements à citer pour tout le dossier', () => {
+  it('aucun relevé qui ne tient plus : aucun identifiant (donc aucune requête)', () => {
+    expect(identifiantsACiterDuDossier({ etat: 'sans_objet' }, [], [], null)).toEqual([])
+  })
+  it('les comptes pas lus en entier : aucun identifiant, la validation s’est déjà suspendue', () => {
+    expect(identifiantsACiterDuDossier({ etat: 'en_cours' }, [], [], null)).toEqual([])
   })
 })

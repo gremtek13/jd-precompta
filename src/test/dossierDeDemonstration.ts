@@ -75,6 +75,7 @@ import { ACHATS, AUTRE, FRAIS_BANCAIRES, LOYER, RECETTES } from './repetitionDUn
 import { SORTIES_ABSENTES } from '../lib/sortieDImmobilisation'
 import { VEHICULES_AU_REEL_ABSENTS } from '../lib/vehiculesAuReelDeLa2035'
 import { PARTS_PERSONNELLES_ABSENTES } from '../lib/partsPersonnellesDesMoteurs'
+import { citationsSansLecture } from '../lib/relevesRetenusParLeRemede'
 
 // ── L'identité du dossier ────────────────────────────────────────────────────────────────────────────────────────────
 export const DOSSIER_DE_DEMONSTRATION = 'de305000-0000-4000-8000-000000000001'
@@ -532,6 +533,7 @@ export function controlesDuDossier(contenu: Record<string, Ligne[]>, categories:
     lectureIncomplete: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, piecesValidees, piecesAValider, categories: cats, immobilisations, natures: [...natures], ecritures, lignes,
     ventilations: [], reglements, encaissees: [], cotisations, vehicules, emprunts: [], aNouveaux, soldesReportes: [], declarationsTva: [],
     periodiciteTva: 'trimestrielle', comptesBancaires: { etat: 'sans_objet' }, controlesReleves: controles, doublonsTexte: [], facturesEmises: [],
+    citationsDuRemede: citationsSansLecture({ etat: 'sans_objet' }, lignes, controles, null),
     transmissions: [], facturesSources: ventes.sources, piecesCitees: ventes.piecesCitees,
     // Un dossier non basculé : sans objet, comme l'onglet Clôture le pose (ClotureTab, `etatsDesVentes`).
     etatsDesVentes: { etat: 'sans_objet' },

@@ -101,6 +101,10 @@ import { MOTIF_DES_PARTS_PERSONNELLES, partsPersonnellesPourLesMoteurs } from '.
 import { lireLesVehiculesAuReelAvecLesSorties, type LectureDesVehiculesAuReel } from '../../lib/vehiculesAuReelLecture'
 import { motifDesVehiculesAuReel, vehiculesAuReelPourLesMoteurs } from '../../lib/vehiculesAuReelDesMoteurs'
 import { copieDe, partageesDu, type LecturesPartagees } from '../../lib/lecturesPartageesDuDossier'
+import { COUVERTURE_RELUE_PREVUE } from '../../lib/couvertureRelue'
+import { RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU } from '../../lib/relevesQuiNeTiennentPlus'
+import type { CitationsDesMouvements } from '../../lib/remedeDuReleve'
+import { lireLesCitationsDeLaValidation } from '../../lib/remedeDuReleveLecture'
 import { piecesAuxEcritures, type RegleDuTiersLue } from '../../lib/tiersDesPiecesEnSante'
 
 // LA LECTURE ET LES CALCULS DE CLÔTURE, ÉCRITS UNE FOIS (ligne 41) : la 2035 de chaque exercice, ses contrôles et les
@@ -255,6 +259,11 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
   // composition des ventes sur l'autre.
   const banques = useMemo(() => banquesDuDossier(lectureDesComptes, modele.plan), [lectureDesComptes, modele.plan])
   const [doublonsTexte, setDoublonsTexte] = useState<DoublonDeTexte[] | null>(null)
+  // CE QUI CITE LES MOUVEMENTS EN TROP D'UN RELEVÉ QUI NE TIENT PLUS (VALID-RELEVE-Q2 (A) ; lib/relevesRetenusParLeRemede.ts) : la
+  // lecture même de la carte de Banque, faite dans la relecture du relevé, gardée AVEC le dossier qui l'a demandée. Sous
+  // `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU` seul : baissé, jamais lue ni posée — nulle, « pas lue », et la validation d'hier, sans
+  // une requête. Levé, rien n'est lu sans un relevé qui ne tient plus ; nulle (lue en partie, refusée), le relevé retient, du côté fermé.
+  const [citationsDuRemede, setCitationsDuRemede] = useState<{ dossierId: string; citations: CitationsDesMouvements | null } | null>(null)
   // Les factures émises validées et leurs transmissions (ligne 28.6, lib/ventesJumelles.ts) : la validation refuse une
   // vente que plusieurs pièces portent. Lues en partie, elles suspendent la validation, pas la 2035, qui ne les lit pas.
   const [facturesEmises, setFacturesEmises] = useState<FacturePourJumelle[]>([])
@@ -495,7 +504,13 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
       partagees !== null ? copieDe(partagees.facturesDejaPayees) : lireLesDejaPayeesDesControles(dossierId),
       lireLesPartsProfessionnelles(dossierId),
     ])
+    // Les citations du remède (VALID-RELEVE-Q2 (A)), sur le relevé, ses contrôles et les comptes de CETTE relecture, jamais d'une
+    // autre. Le drapeau baissé : aucune attente de plus, le chargement d'hier au même pas.
+    const citationsLues = !RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU || !COUVERTURE_RELUE_PREVUE ? null
+      : await lireLesCitationsDeLaValidation(dossierId, comptes, lectureLignes.complete && lectureValides.complete ? lectureLignes.lignes : null,
+        releves, frontiereDeValidation(lectureValides.lignes.map((e) => e.annee)))
     if (demande !== derniereLecture.current) return
+    if (RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU && COUVERTURE_RELUE_PREVUE) setCitationsDuRemede({ dossierId, citations: citationsLues })
     setLectureVentes(lectureVentesFacturees)
     setLectureSourcesVentes(lectureSourcesDesVentes)
     setLectureCaisse(lectureDeLaCaisse)
@@ -938,7 +953,9 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
         // passée qu'alors, et ne numérote rien de plus.
         ecrituresLibres: ecrituresLibres ?? ECRITURES_LIBRES_ABSENTES,
         notesDeFrais: notesDeFrais !== null && notesDeFrais.dossierId === dossierId ? notesDeFrais.lues : NOTES_DE_FRAIS_SANS_OBJET,
-        facturesDejaPayees: facturesDejaPayees !== null && facturesDejaPayees.dossierId === dossierId ? facturesDejaPayees.lues : DEJA_PAYEES_SANS_OBJET })
+        facturesDejaPayees: facturesDejaPayees !== null && facturesDejaPayees.dossierId === dossierId ? facturesDejaPayees.lues : DEJA_PAYEES_SANS_OBJET,
+        // Ce qui cite les mouvements en trop (VALID-RELEVE-Q2 (A)) : de CE dossier, sinon nul — pas lu, le relevé retient, par prudence.
+        citationsDuRemede: citationsDuRemede !== null && citationsDuRemede.dossierId === dossierId ? citationsDuRemede.citations : null })
       const demande = etat.validable && etat.numerotation
         ? demandeDeValidation(etat.numerotation, formulaire
           ? instantane2035(formulaire.declaration, formulaire.valeurs, arrondirPourFormulaire(formulaire.valeurs, annee), entete)
@@ -976,7 +993,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     categories, piecesValidees, piecesAValider, immobilisations, cotisations, vehicules, toutesLesLignes, lignesBancaires,
     ventilations, reglements, declarationsTva, emprunts, natures, ecritures, aNouveaux, soldesReportes, ouverture,
     exercicesValides, controlesReleves, lectureDesComptes, banques, doublonsTexte, facturesEmises, transmissions, lectureVentes,
-    lectureSourcesVentes, lectureCaisse, lectureLibres, lectureSorties, lectureVehiculesAuReel, lecturePartsDesBiens, lectureChampsBnc, notesDeFrais, facturesDejaPayees, lectureDesSaisies, lectureDeLInventaire,
+    lectureSourcesVentes, lectureCaisse, lectureLibres, lectureSorties, lectureVehiculesAuReel, lecturePartsDesBiens, lectureChampsBnc, notesDeFrais, facturesDejaPayees, citationsDuRemede, lectureDesSaisies, lectureDeLInventaire,
     dossier, lectureIncomplete, ecrituresIncompletes, naturesIncompletes, empruntsIncomplets, validationIncomplete,
     reportesIncomplets, saisiesIncompletes, inventaireIncomplet, conservationDuDossier, conservationIncomplete,
     // La règle du tiers des pièces, que la demande de validation lit.

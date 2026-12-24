@@ -58,6 +58,7 @@ import { ECRITURES_LIBRES_ABSENTES } from '../../src/lib/ecrituresLibresDesExpor
 import { formaterFec, numerotationValidee } from '../../src/lib/fec'
 import { CHAMPS_BNC_EXPORTES } from '../../src/lib/champsBncExportes'
 import { demandeDeValidation, instantane2035 } from '../../src/lib/validationExercice'
+import { citationsSansLecture } from '../../src/lib/relevesRetenusParLeRemede'
 import { aujourdHuiAParis } from '../../src/lib/format'
 import { comptesDesRolesDuPlan, jugerLaCreation, saisieNeuve, type ExercicesValidesLus } from '../../src/lib/ficheDesComptesBancaires'
 import { ecritureDuVirementInterne, virementsInternes } from '../../src/lib/virementsInternes'
@@ -444,6 +445,8 @@ const etat = prealablesDeValidation({
     etat: 'exportes', entrees: { choix: CHAMPS_BNC_EXPORTES, registre: [], factures: [], cotisations: [], ventilations: [], acquisitions: new Map(), plan: PLAN },
   },
   declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, sorties: SORTIES_SANS_OBJET, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET, concordance,
+  // Ce qui cite les mouvements en trop (VALID-RELEVE-Q2 (A)) : l'outil ne lit pas la base ; aucune quand rien n'est à citer, sinon nul (pas lu).
+  citationsDuRemede: citationsSansLecture({ etat: 'lus', comptes: lu.comptes as never }, lu.lignes, lu.controles, null),
 })
 console.log(`9. les préalables de l'écran : ${etat.validable ? 'validable' : 'NON validable'} ; ${etat.prealables.map((p) => `${p.bloquant ? '[bloquant] ' : ''}${p.id} : ${p.message}`).join(' | ') || 'aucun préalable'}`)
 if (!etat.numerotation) throw new Error('Les préalables ne rendent pas la numérotation du FEC.')
