@@ -64,6 +64,8 @@ import {
 } from '../../lib/couvertureRelue'
 import { ceQueRetientLeReleve, phraseDuReleveQuiNeTientPlus, RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU, relevesQuiNeTiennentPlus } from '../../lib/relevesQuiNeTiennentPlus'
 import { QuestionDeLaConvention } from './QuestionDeLaConvention'
+import { JOUR_LAISSE_OUVERT_DIT_PREVU } from '../../lib/jourLaisseOuvertDrapeau'
+import { joursSansReleve, phraseDesJoursSansReleve, phraseDuJourLaisseOuvert } from '../../lib/jourLaisseOuvertDeLOfx'
 import {
   CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU, controleDeLOfx, ouvertureDeLOfx, phraseDeLOuverture, phraseDesOperationsDeLaJonction, phraseDuSoldeSaisi,
   refusDeLOuverture, sansLesOperationsDeLaJonction,
@@ -3833,6 +3835,12 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   const ouvertureOfxDite = refusReglage === null && refusPartCsv === null ? ouvertureOfx : null
   const refusOuvertureOfx = ofxAControler ? refusDeLOuverture(ouvertureOfxDite, ofxAControler, reponseOuverture) : null
   const controleOfx = ofxAControler ? controleDeLOfx(ouvertureOfx, ofxAControler, reponseOuverture) : null
+  // OFXJOUR-Q1 (B), préparée le 24/12/2026 (lib/jourLaisseOuvertDeLOfx.ts) : le jour que le contrôle laisse ouvert, puis, au fichier
+  // suivant, les jours qu'aucun relevé contrôlé du compte ne couvre — deux attentions avant le clic, jamais un refus. Le drapeau
+  // `JOUR_LAISSE_OUVERT_DIT_PREVU` baissé, rien ne se calcule : l'aperçu d'hier.
+  const phraseDuJourOuvert = JOUR_LAISSE_OUVERT_DIT_PREVU ? phraseDuJourLaisseOuvert(ouvertureOfxDite, controleOfx?.controle ?? null) : null
+  const joursSansReleveDuFichier = JOUR_LAISSE_OUVERT_DIT_PREVU && ofxAControler
+    ? joursSansReleve(ofxAControler, ouvertureOfxDite, controlesDuCompte, sourceFileName) : null
   // Les lignes peuvent avoir des longueurs différentes selon les banques (ex. ligne de solde plus
   // courte que les lignes d'opérations) — on prend le plus grand nombre de colonnes observé.
   const nbColonnes = rows ? rows.reduce((max, r) => Math.max(max, r.length), 0) : 0
@@ -4262,6 +4270,10 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
               clic — même sous un autre refus (tout le fichier écarté le dirait sinon « aucune ligne exploitable » sans raison). */}
           {interpretation !== null && phraseDesOperationsDeLaJonction(interpretation.operations, ouvertureOfx) !== null && (
             <p className="muted">{phraseDesOperationsDeLaJonction(interpretation.operations, ouvertureOfx)}</p>
+          )}
+          {phraseDuJourOuvert !== null && <p style={AVERTISSEMENT} data-jour-laisse-ouvert>{phraseDuJourOuvert}</p>}
+          {joursSansReleveDuFichier !== null && (
+            <p style={AVERTISSEMENT} data-jours-sans-releve>{phraseDesJoursSansReleve(joursSansReleveDuFichier)}</p>
           )}
           {ouvertureOfxDite?.etat === 'a_demander' && cleDeLOuverture !== null && (
             <QuestionDeLOuvertureDeLOfx jour={ouvertureOfxDite.jour} raison={ouvertureOfxDite.raison} reponse={reponseOuverture}

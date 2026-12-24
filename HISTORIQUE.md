@@ -62091,3 +62091,13 @@ empreinte), 68 documents (30), aucun doublon ; ni la démonstration ni la répé
 A annulé B écrit, le client 23505 et non 42501, quatre mutations qui mordent ; 31 essais rejoués sans et avec : aucun écart ; banc seule et chaîne
 justes. `EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE` baissé (jumelle dans `plateforme-agreee`) : le 23505 se dit « déjà au dossier » aux six chemins, la
 restauration refuse d'avance une sauvegarde à doublon ; `receive-email` le noterait « écartée, dépôt » : à reprendre avant la levée.
+
+### 24/12/2026 — SIM-COUV-Q1 (A) ET OFXJOUR-Q1 (B), PRÉPARÉES DERRIÈRE LEURS DRAPEAUX BAISSÉS
+
+SIM-COUV-Q1 (A), `PROJECTION_ATTEND_LE_RELEVE_PREVUE` (lib/projectionAttendLeReleveDrapeau.ts) : au 1er février sans le relevé de janvier, « Ma simulation » et l'onglet
+Estimation projetaient 0,00 € (rejoué sous l'horloge de 2027). Levé, en trésorerie, les quatre chiffres se taisent tant qu'un mois écoulé de l'année n'est pas reçu (`attenteDuReleve`,
+lib/projectionAttendLeReleve.ts, sur `moisRecusDuReleve` lu par `lireLesMoisRecusDuReleve`, la règle de « Mon année » réutilisée) et disent le mois attendu et le dernier couvert ;
+illisible, la projection muette (client) ou suspendue (cabinet) ; baissé, aucune lecture de plus. OFXJOUR-Q1 (B), `JOUR_LAISSE_OUVERT_DIT_PREVU` (lib/jourLaisseOuvertDrapeau.ts) :
+la règle d'import gardée, l'aperçu de l'onglet Banque dit le jour qu'un OFX laisse ouvert (`phraseDuJourLaisseOuvert`), puis, au fichier suivant, les jours qu'aucun relevé contrôlé
+du compte ne couvre (`joursSansReleve`), deux attentions, jamais un refus (lib/jourLaisseOuvertDeLOfx.ts). « Ma banque » n'importe aucun relevé : rien à y dire. Les deux états
+éprouvés par `vi.mock` (ClientSimulation, EstimationTab, BanqueTab).

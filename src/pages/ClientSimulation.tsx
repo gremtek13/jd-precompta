@@ -21,13 +21,16 @@ import type {
 import { lireTout } from '../lib/lectureComplete'
 import BandeauLecturePartielle from '../components/BandeauLecturePartielle'
 import {
-  CONSEQUENCE_DE_LA_PROJECTION_MUETTE, CONSEQUENCE_DES_REPERES_PARTIELS, PROJECTION_MUETTE, motifDeLaProjectionMuette,
+  CONSEQUENCE_DE_LA_PROJECTION_MUETTE, phraseDeLAttenteAuClient, CONSEQUENCE_DES_REPERES_PARTIELS, PROJECTION_MUETTE, motifDeLaProjectionMuette,
 } from '../lib/projectionDeLaSimulation'
 import { messageErreur } from '../lib/messageErreur'
 import { useDroitsAffiches } from '../context/OptionsDuCabinetContext'
 import {
   COUVERTURE_EXPORTEE, SIMULATION_BANQUE_INVERIFIABLE, SIMULATION_SANS_BANQUE, lireLeDroitBanque, simulationOuverte,
 } from '../lib/couvertureReleve'
+import { PROJECTION_ATTEND_LE_RELEVE_PREVUE } from '../lib/projectionAttendLeReleveDrapeau'
+import { attenteDuReleve } from '../lib/projectionAttendLeReleve'
+import { lireLesMoisRecusDuReleve, type MoisRecus } from '../lib/exportParPeriodeLecture'
 
 // Vue client, lecture seule, de l'estimation indicative que le cabinet tient dans EstimationTab —
 // mêmes chiffres, mêmes règles de calcul (lib/estimation.ts, un seul endroit si elles changent), mais
@@ -94,6 +97,9 @@ export default function ClientSimulation() {
   // de l'année et les factures et avoirs sources (lib/simulationVentesFacturees.ts), dans la même vague de lectures. La
   // lecture porte le dossier et l'année qu'elle a lus : elle ne vaut que pour eux (`lectureDeLaSimulation`).
   const [lectureVentes, setLectureVentes] = useState<LectureDeLaSimulation | null>(null)
+  // LES MOIS REÇUS DU RELEVÉ (SIM-COUV-Q1 (A), lib/projectionAttendLeReleve.ts) : la règle de « Mon année », lue avec le reste, le
+  // drapeau `PROJECTION_ATTEND_LE_RELEVE_PREVUE` levé ; baissé, rien n'est demandé, et la projection est celle d'hier.
+  const [moisRecus, setMoisRecus] = useState<MoisRecus | null>(null)
   const [loading, setLoading] = useState(true)
   // Relue à chaque rendu, d'UNE date du jour : l'année et les mois écoulés de la projection viennent du même instant, et
   // l'année des ventes facturées lues aussi — l'écran resté ouvert au passage d'une année relit les siennes. Le jour de PARIS,
@@ -112,6 +118,7 @@ export default function ClientSimulation() {
       const [
         lectureCotisations, lectureRecettes, lectureReferences, lectureReferencesPostes, lectureDossier, lecturePaiements,
         lectureCategories, lectureVentilations, lectureReglements, droitDeLaBase, lectureDesVentes, lectureDesPiecesCitees,
+        lectureDesMoisRecus,
       ] = await Promise.all([
         lireTout<CotisationDeclaree>((debut, fin) =>
           supabase.from('cotisations_declarees').select('*', { count: 'exact' })
@@ -166,6 +173,9 @@ export default function ClientSimulation() {
         SIMULATION_VENTES_FACTUREES_EXPORTEE && reprisesAuClientPrevues()
           ? lireLesPiecesCiteesDeLaSimulation(supabase.rpc('pieces_citees_de_la_simulation', { p_dossier_id: dossierLu }))
           : Promise.resolve(null),
+        // Les mois qu'un relevé contrôlé couvre (SIM-COUV-Q1 (A)), sous la même case : les comptes, les mouvements et les relevés
+        // contrôlés du dossier, par la lecture de l'export par période. Ne rejette jamais. Baissé, rien n'est demandé.
+        PROJECTION_ATTEND_LE_RELEVE_PREVUE ? lireLesMoisRecusDuReleve(dossierLu) : Promise.resolve(null),
       ])
       if (annule) return
       if (!droitDeLaBase.banque) {
@@ -188,6 +198,7 @@ export default function ClientSimulation() {
       setModeComptable(lectureDossier.data?.mode_comptable ?? 'tresorerie')
       setVentesParLesFactures(lectureDossier.data?.ventes_par_les_factures ?? null)
       setLectureVentes(lectureDesVentes === null ? null : avecLesPiecesCitees(lectureDesVentes, lectureDesPiecesCitees))
+      setMoisRecus(lectureDesMoisRecus)
       // Jumelle d'`EstimationTab` : tronquées, ces lectures rendent une simulation plausible et BASSE.
       // Le statut TVA non lu la rend incertaine aussi — il décide du montant de chaque recette — et
       // le dire vaut mieux que de supposer : le repli « exonéré » est le cas de la plupart des
@@ -200,6 +211,10 @@ export default function ClientSimulation() {
         [
           lectureCotisations.motif, lectureRecettes.motif, lecturePaiements.motif, lectureCategories.motif, lectureVentilations.motif,
           lectureReglements.motif,
+          // Les mois reçus illisibles, en trésorerie : rien ne dit qu'un mois manque, ni qu'il ne manque pas — la projection se
+          // tait. En engagement, rien n'attend le relevé.
+          lectureDesMoisRecus !== null && !lectureDesMoisRecus.ok && (lectureDossier.data?.mode_comptable ?? 'tresorerie') === 'tresorerie'
+            ? lectureDesMoisRecus.motif : null,
         ],
         motifDossier,
       )
@@ -260,6 +275,10 @@ export default function ClientSimulation() {
     ECRITURES_LIBRES_DU_CLIENT,
   )
   const referenceN1 = references.find((r) => r.annee === annee - 1) ?? null
+  // Un mois écoulé de l'année sans relevé contrôlé (SIM-COUV-Q1 (A)) : les quatre chiffres se taisent, la phrase dit le mois
+  // attendu et le dernier couvert. Baissé (`moisRecus` nul), rien n'attend.
+  const attente = moisRecus?.ok ? attenteDuReleve(dateDuJour, modeComptable, moisRecus.recu) : null
+  const attendLeReleve = attente?.etat === 'attend' ? attente : null
 
   return (
     <>
@@ -288,7 +307,10 @@ export default function ClientSimulation() {
       <div className="card" style={{ marginBottom: 20 }}>
         <h3 style={{ marginTop: 0 }}>Projection {annee}</h3>
         {projectionMuette !== null && <p className="muted" data-testid="projection-muette" style={{ marginBottom: 0 }}>{PROJECTION_MUETTE}</p>}
-        {projection && projectionMuette === null && (
+        {projection && projectionMuette === null && attendLeReleve !== null && (
+          <p className="muted" data-testid="projection-attend-le-releve" style={{ marginBottom: 0 }}>{phraseDeLAttenteAuClient(attendLeReleve)}</p>
+        )}
+        {projection && projectionMuette === null && attendLeReleve === null && (
           <>
             <p className="muted" style={{ marginTop: -8 }}>
               {projection.caProjete === null

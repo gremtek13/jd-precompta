@@ -50,6 +50,19 @@ vi.mock('../lib/caisse', async (original) => {
 })
 afterEach(() => { drapeauCaisse.leve = false })
 
+// SIM-COUV-Q1 (A), préparée le 24/12/2026 : le drapeau, baissé comme dans ce lot sauf dans le bloc qui le lève, et la lecture des
+// mois reçus du relevé (la règle de « Mon année », gardée par ses propres tests), doublée : ce qu'elle rend, et ses appels.
+const couverture = vi.hoisted(() => ({
+  leve: false,
+  rendu: { ok: true, recu: (_mois: string) => true } as { ok: true; recu: (mois: string) => boolean } | { ok: false; motif: string },
+  appels: 0,
+}))
+vi.mock('../lib/projectionAttendLeReleveDrapeau', () => ({ get PROJECTION_ATTEND_LE_RELEVE_PREVUE() { return couverture.leve } }))
+vi.mock('../lib/exportParPeriodeLecture', () => ({
+  lireLesMoisRecusDuReleve: () => { couverture.appels += 1; return Promise.resolve(couverture.rendu) },
+}))
+afterEach(() => { couverture.leve = false; couverture.rendu = { ok: true, recu: () => true }; couverture.appels = 0 })
+
 vi.mock('../lib/simulationVentesFacturees', async (original) => {
   const vrai = await original<typeof import('../lib/simulationVentesFacturees')>()
   return { ...vrai, get SIMULATION_VENTES_FACTUREES_EXPORTEE() { return faux.drapeau } }
@@ -859,5 +872,68 @@ describe('ClientSimulation — la caisse, le drapeau levé', () => {
     poser({ recettes: [recette()], modeComptable: 'engagement' })
     await monter()
     expect(screen.queryByText(PHRASE)).toBeNull()
+  })
+})
+
+// SIM-COUV-Q1 (A), préparée le 24/12/2026 : au 1er février, sans le relevé de janvier, la simulation disait 0,00 € encaissés et
+// 0,00 € projetés — un faux zéro. Levé, elle attend le relevé du mois écoulé non couvert (la règle de « Mon année ») ; baissé,
+// la projection d'hier, sans aucune lecture de plus.
+describe('ClientSimulation — la projection attend le relevé (SIM-COUV-Q1 (A))', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-02-01T10:00:00Z'))
+  })
+  const PHRASE = 'Ta simulation attend le relevé de janvier : tant que ce mois n’est pas couvert par un relevé contrôlé, tes recettes à '
+    + 'ce jour seraient comptées trop bas, et ta projection avec elles. Dernier mois couvert : décembre 2026.'
+
+  it('baissé : le faux zéro d’hier, et rien n’est demandé', async () => {
+    poser()
+    couverture.rendu = { ok: true, recu: (m) => m <= '2026-12' }
+    await monter()
+    expect(valeur('Recettes encaissées à ce jour')).toBe('0,00 €')
+    expect(screen.queryByTestId('projection-attend-le-releve')).toBeNull()
+    expect(couverture.appels).toBe(0)
+  })
+
+  it('levé : janvier non couvert, les quatre chiffres se taisent, le mois attendu et le dernier couvert se disent', async () => {
+    poser({ reperes: [repere({ annee: 2026 })] })
+    couverture.leve = true
+    couverture.rendu = { ok: true, recu: (m) => m <= '2026-12' }
+    await monter()
+    expect(screen.getByTestId('projection-attend-le-releve').textContent).toBe(PHRASE)
+    for (const libelle of ['Recettes encaissées à ce jour', 'Recettes projetées sur l’année', 'Cotisations appelées à date', 'Cotisations projetées sur l’année']) {
+      expect(screen.queryByText(libelle), libelle).toBeNull()
+    }
+    expect(couverture.appels).toBe(1)
+    // Les repères restent : le cabinet les a saisis.
+    expect(screen.getByRole('cell', { name: '2026' })).toBeTruthy()
+  })
+
+  it('levé : janvier couvert, la projection parle comme hier', async () => {
+    poser({ recettes: [recette({ date_piece: '2027-01-12' })] })
+    couverture.leve = true
+    couverture.rendu = { ok: true, recu: (m) => m <= '2027-01' }
+    await monter()
+    expect(screen.queryByTestId('projection-attend-le-releve')).toBeNull()
+    expect(valeur('Recettes encaissées à ce jour')).toBe('600,00 €')
+  })
+
+  it('levé : les mois reçus illisibles, la projection muette et le bandeau', async () => {
+    poser()
+    couverture.leve = true
+    couverture.rendu = { ok: false, motif: 'lecture incomplète des relevés contrôlés' }
+    await monter()
+    expect(screen.getByTestId('projection-muette').textContent).toBe(PROJECTION_MUETTE)
+    expect(screen.queryByTestId('projection-attend-le-releve')).toBeNull()
+  })
+
+  it('levé, en engagement : rien n’attend le relevé, même illisible', async () => {
+    poser({ modeComptable: 'engagement' })
+    couverture.leve = true
+    couverture.rendu = { ok: false, motif: 'lecture incomplète des relevés contrôlés' }
+    await monter()
+    expect(screen.queryByTestId('projection-muette')).toBeNull()
+    expect(screen.queryByTestId('projection-attend-le-releve')).toBeNull()
+    expect(screen.getByText('Facturé à ce jour')).toBeTruthy()
   })
 })
