@@ -61429,3 +61429,14 @@ registre des encaissements pour chaque mouvement — « hors des lots avec les c
 40a0989d (`chargeEmpreintes.test.ts`, deux empreintes neuves sur des variantes). Restent linéaires et les plus lents : la Checklist et les préalables
 (120 à 230 ms à N, × 1,5 à 2N ; l'analyse du brouillon), le FEC et la piste d'audit (40 / 100 ms). Deux années : la caisse rejouée et le bilan se taisent
 sur 2025 non validée, ce que le banc ne simule pas.
+
+### 24/12/2026 — LE PARCOURS DU CABINET ET LA DÉMONSTRATION EN JANVIER 2027
+
+Rejoués au banc les 05 et 20/01/2027 : `parcoursDuCabinet.mjs`, 0 faute aux deux dates ; `parcoursDuCabinetNeuf.mjs` (qui reçoit `PARCOURS_DATE`),
+1 puis 0 — un « Chargement… » de Documents au-delà de vingt secondes sous une charge de 6, rejoué deux fois sans faute ; `demonstration.mjs` à
+1 440 et 390 px et `demonstrationClient.mjs`, 0. Vu sur les captures : sous « Première année tenue », le conseil disait le 05/01/2027
+« choisissez 2028 » et une année passée « 0 mois fini de 2027 » ; en janvier il nomme l'exercice qui vient de finir, l'année en cours
+restant proposée (CABNEUF-Q4). DEROULE.md (1.2) annonçait « Factures / pièces 2027 », que janvier ne réclame plus (JANV-Q5). Trouvé en
+route sous `faketime` : douze cas de DossiersList, ChecklistTab, EstimationTab et FinancementTab lisaient l'heure de la machine et
+échouaient dès janvier 2027 (la CI de chaque demande de fusion comprise) ; leur jour est fixé. Rejoués ensuite au 05/01/2027 : les 307
+fichiers d'écran (`src/pages`, `src/components`) et les 26 de `src/lib` qui lisent l'heure, verts ; le reste de `src/lib` ne l'a pas été.
