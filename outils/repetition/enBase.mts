@@ -1486,7 +1486,7 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
   // « un second temps ») : une recherche d'opérations exportée du site de la banque (LCL, sans soldes) reprend le prélèvement de
   // l'Urssaf du 12/01 sous un autre libellé ; le dédoublonnage par signature ne le reconnaît pas, il entre deux fois, et janvier ne
   // tient plus. Puis les gestes possibles : réimporter le relevé de janvier (l'écran ne laisse rien partir), « Ignorer » le doublon
-  // (le geste de la fiche), le supprimer (aucun écran ne l'offre ; joué dans un bloc annulé, comme PostgREST l'enverrait).
+  // (le geste de la fiche), le supprimer (le retrait de la carte « Un relevé ne tient plus », REMEDE_DU_RELEVE_PREVU levé le 20/12/2026 ; joué dans un bloc annulé, comme PostgREST l'enverrait).
   {
     const etat = () => {
       const l = lire()
@@ -1508,22 +1508,22 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
       choisi: null, regles: [], frontiere: `${ANNEE}-12-31`, aujourdhui: aujourdHuiAParis(),
     })
     console.log(`  remède 1, réimporter le relevé de janvier : ${rejeu.refus !== null ? `refusé (« ${rejeu.refus} »)` : `${rejeu.aInserer.length} ligne(s) à insérer, ${rejeu.doublons} déjà présente(s) — ${rejeu.aInserer.length === 0 ? 'le bouton ne part pas (« Aucune ligne exploitable »), le contrôle n’est pas réécrit : rien ne se répare' : 'des lignes partiraient'}`}`)
-    // Remède 2 : la suppression du doublon, dans un bloc annulé (aucun écran ne l'offre).
+    // Remède 2 : la suppression du doublon, dans un bloc annulé (le retrait que la carte « Un relevé ne tient plus » offre depuis le 20/12/2026).
     const doublon = e1.lu.lignes.find((l) => l.source_fichier === `recherche-${an}-01-12.txt`)!
     const suppression = jouer([{
       tag: 'suppression', corps: `begin delete from lignes_bancaires where id = '${doublon.id}' returning id into r; if r is null then raise exception 'aucune ligne retirée'; end if; `
         + `r := (select couverture_du_releve('${DOSSIER}'))::text; raise exception using errcode = 'P0003', message = r; exception when sqlstate 'P0003' then r := sqlerrm; end`,
     }]).get('suppression')!
-    console.log(`  remède 2, supprimer le doublon (sous le chef, aucun écran ne l’offre ; annulé) : ${suppression.ok ? `la base l’accepte ; couverture ensuite : ${mois(suppression).join(', ')}` : `REFUSÉ (« ${suppression.refus} »)`}`)
+    console.log(`  remède 2, supprimer le doublon (sous le chef, le retrait de la carte « Un relevé ne tient plus » ; annulé) : ${suppression.ok ? `la base l’accepte ; couverture ensuite : ${mois(suppression).join(', ')}` : `REFUSÉ (« ${suppression.refus} »)`}`)
     // Remède 3 : « Ignorer » le doublon, le geste de la fiche d'un mouvement (sur un mouvement encore à traiter).
     brancherLaPoche(adresse!, CHEF)
     const { data: ignore, error: eIgn } = await poche.from('lignes_bancaires').update({ statut: 'ignoree', piece_id: null }).eq('id', doublon.id).eq('statut', 'non_rapprochee').select('id').maybeSingle()
     const e3 = etat()
     console.log(`  remède 3, « Ignorer » le doublon : ${eIgn ? `REFUSÉ (${eIgn.code} ${eIgn.message})` : ignore ? 'ignoré' : 'rien écrit'} ; en base ${e3.mois.join(', ') || 'aucun mois'} ; à l’écran ne tiennent plus : ${e3.neTiennentPlus.join(', ') || 'aucun'}`)
     if (!e3.mois.includes(`${an}-01-01`)) {
-      constat(`12d. aucun geste de l’écran ne rend janvier : « Ignorer » laisse le doublon dans la somme relue, réimporter ne réécrit rien ; seule la suppression directe (${suppression.ok ? 'que la base accepte, sans écran' : 'refusée'}) le rendrait`)
+      constat(`12d. ni « Ignorer » (le doublon reste dans la somme relue) ni le réimport (rien n’est réécrit) ne rendent janvier ; seul le retrait du doublon (${suppression.ok ? 'que la base accepte, offert par la carte « Un relevé ne tient plus »' : 'refusé'}) le rendrait`)
       // Le doublon retiré pour de bon (la voie de la base), que la validation de 2026 ne bute pas sur un mouvement en double.
-      bilan('12d. le doublon retiré (la voie de la base, sans écran)', jouer([{ tag: 'retrait', corps: `delete from lignes_bancaires where id = '${doublon.id}' returning id into r; if r is null then raise exception 'aucune ligne retirée'; end if` }]))
+      bilan('12d. le doublon retiré (le retrait de la carte, sous le chef)', jouer([{ tag: 'retrait', corps: `delete from lignes_bancaires where id = '${doublon.id}' returning id into r; if r is null then raise exception 'aucune ligne retirée'; end if` }]))
       const e4 = etat()
       console.log(`  après le retrait : en base ${e4.mois.join(', ') || 'aucun mois'} ; à l’écran ne tiennent plus : ${e4.neTiennentPlus.join(', ') || 'aucun'}`)
     }

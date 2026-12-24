@@ -1,5 +1,6 @@
 import type { LectureDesCopies } from './copieDesFichiers'
 import { dateAParis, formatDate } from './format'
+import { accorder, accorderLeGroupe } from './pluriel'
 import { phraseDeLaDerniereSauvegarde, type DerniereSauvegarde } from './sauvegardesTelechargees'
 
 // CE QUE LA ZONE DANGEREUSE D'UN DOSSIER RENVOIE AVANT SA SUPPRESSION (SAUV-Q1 (A), réponse du cabinet du 28/11/2026). Le geste
@@ -75,6 +76,16 @@ export function rappelDeLaCopieAvantLaSuppression(lecture: LectureDesCopies | nu
   if (lecture === null) return 'Copie des fichiers : sa date n’est pas encore lue.'
   if (!lecture.lue) return `Copie des fichiers : la date de la dernière copie attestée n’a pas pu être lue (${lecture.motif}).`
   if (lecture.derniereComplete === null) {
+    // Une copie ATTESTÉE mais incomplète existe : les fichiers ont une copie, à ses écarts et ses manquants près, qui peuvent
+    // être ceux d'un AUTRE dossier du cabinet (la copie et ses comptes sont du cabinet entier : le dossier « Démonstration »
+    // en porte 47 par construction, des pièces sans fichier). Dire « aucune copie » serait faux (répétition du jour J,
+    // 24/12/2026).
+    const d = lecture.derniere
+    if (d !== null && d.rangee_le !== null) {
+      return `Copie des fichiers : la dernière copie attestée, du ${formatDate(dateAParis(d.faite_le))}, n’est pas complète `
+        + `(${accorder(d.nb_ecarts, 'écart')}, ${accorderLeGroupe(d.nb_manquants, 'fichier[s] manquant[s]')}, dans ce dossier `
+        + 'ou un autre du cabinet : son MANIFESTE.txt dit lesquels) ; aucune copie complète n’a encore été faite.'
+    }
     return 'Copie des fichiers : aucune copie complète et attestée n’a encore été faite — les fichiers de ce dossier n’ont aucune '
       + 'copie hors de l’application.'
   }
