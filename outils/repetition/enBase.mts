@@ -40,7 +40,9 @@
 // février, un CSV de LCL (au solde de la veille au soir) ; mars, un OFX (un seul solde : contrôlé par l'enchaînement avec
 // février, OFX-COUV-Q1 (A), jusqu'au 30, le 31 n'étant pas clos au téléchargement) ;
 // les mouvements et le contrôle reçus en base confrontés au fichier ; une échéance de cotisation rapprochée avec sa part
-// « autres impôts » ; une pièce à part personnelle réglée puis générée. (12n) L'export des paiements de l'assurance maladie de
+// « autres impôts » ; une pièce à part personnelle réglée puis générée ; (12g) son rapprochement annulé comme l'écran l'annule, son
+// écriture retirée (GEN-Q3), puis rétablie. « Générer » et l'import d'un fichier relisent avant d'écrire, comme l'écran depuis le
+// 24/12/2026 (lib/relectureAvantDEcrire.ts), et la relecture est éprouvée sur la lecture d'avant (un second onglet). (12n) L'export des paiements de l'assurance maladie de
 // mars lu comme NOE4, importé, le lot « Associer les concordances », les cinq contrôles. (12t) Les bordereaux des mêmes factures
 // en PDF lus comme BOR4, importés, « ce que l'assurance maladie doit ». La couverture relue confrontée à `couverture_du_releve`,
 // aussi sous un mouvement ajouté hors du relevé (annulé) ; (12d) un prélèvement repris par un second fichier : le relevé qui ne
@@ -137,6 +139,12 @@ import { COMPTE_AU_PLAN_GENERAL_EN_BASE_PREVU, refusDesComptesALaRestauration } 
 import { REGISTRE_SANS_PART_EN_BASE_PREVU, refusDesPairesALaRestauration } from '../../src/lib/registreSansPartPersonnelle'
 import { refusDesNaturesTaxablesALaRestauration } from '../../src/lib/franchiseDesRecettesTaxables'
 import { brancherLaPoche, supabase as poche } from './postgrestDePoche.mts'
+import { lireTout, type TrancheLue } from '../../src/lib/lectureComplete'
+import {
+  RELEVE_CHANGE_DEPUIS_L_APERCU, memesLignes, phraseDeLaRelectureIncomplete, phraseDesPiecesEcritesDepuisLaLecture, piecesEcritesDepuisLaLecture,
+} from '../../src/lib/relectureAvantDEcrire'
+import { retirerContrepartieBanque } from '../../src/lib/contrepartieBanque'
+import { retenirLaVersionLue } from '../../src/lib/versionLue'
 import { corpsDeLImportDuFacture } from '../../src/lib/importDuFactureAssuranceMaladie'
 import { lireLeFactureAssuranceMaladie } from '../../src/lib/factureAssuranceMaladieLecture'
 import { lireLesPaiementsAssuranceMaladie } from '../../src/lib/paiementsAssuranceMaladieLecture'
@@ -671,11 +679,41 @@ if (REMEDE) {
   for (const k of lire().controles) CREES_AVANT_LA_RESTAURATION.set(`controle ${k.id}`, String(k.created_at))
 }
 
-// ── 7. La génération des écritures des pièces (l'insertion directe d'« Générer ») ────────────────────────────────────
+// LA RELECTURE AVANT D'ÉCRIRE (lib/relectureAvantDEcrire.ts, 24/12/2026) : « Générer » et l'import d'un relevé relisent, juste avant
+// d'écrire, ce que leur décision a lu — l'outil passe par le même chemin que l'écran (EcrituresTab, BanqueTab), sous le chef, par le
+// PostgREST de poche : les lignes du brouillon qui citent une pièce, ou les mouvements du dossier. Une session seule ne change rien
+// entre les deux : un changement dit est un constat.
+async function raisonDeLaGenerationRelue(pieces: readonly { id: string }[]): Promise<string | null> {
+  brancherLaPoche(adresse!, CHEF)
+  const relue = await lireTout<{ id: string; piece_id: string | null }>((debut, fin) =>
+    poche.from('ecritures_brouillon').select('id, piece_id', { count: 'exact' }).eq('dossier_id', DOSSIER).not('piece_id', 'is', null).order('id').range(debut, fin) as unknown as PromiseLike<TrancheLue<{ id: string; piece_id: string | null }>>)
+  if (!relue.complete) return phraseDeLaRelectureIncomplete('generer', relue.motif ?? '')
+  const depuis = piecesEcritesDepuisLaLecture(pieces, relue.lignes)
+  return depuis.length > 0 ? phraseDesPiecesEcritesDepuisLaLecture(depuis.length) : null
+}
+async function raisonDuReleveRelu(lues: readonly { id: string }[]): Promise<string | null> {
+  brancherLaPoche(adresse!, CHEF)
+  const relu = await lireTout<{ id: string }>((debut, fin) =>
+    poche.from('lignes_bancaires').select('id', { count: 'exact' }).eq('dossier_id', DOSSIER).order('id').range(debut, fin) as unknown as PromiseLike<TrancheLue<{ id: string }>>)
+  if (!relu.complete) return phraseDeLaRelectureIncomplete('importer', relu.motif ?? '')
+  return memesLignes(lues, relu.lignes) ? null : RELEVE_CHANGE_DEPUIS_L_APERCU
+}
+async function generationRelueAvantDEcrire(etape: string, pieces: readonly { id: string }[]): Promise<boolean> {
+  const raison = await raisonDeLaGenerationRelue(pieces)
+  if (raison !== null) constat(`${etape} : ${raison}`)
+  return raison === null
+}
+async function releveReluAvantLImport(etape: string, lues: readonly { id: string }[]): Promise<boolean> {
+  const raison = await raisonDuReleveRelu(lues)
+  if (raison !== null) constat(`${etape} : ${raison}`)
+  return raison === null
+}
+
+// ── 7. La génération des écritures des pièces (« Générer », relu avant d'écrire comme l'écran) ─────────────────────────
 {
   const m = moteurs(lire())
   const pieceRetiree = SANS.has('piece-sans-ecriture') ? m.generation.lignes.find((l) => l.piece_id && l.date.startsWith(`${ANNEE}-07`))?.piece_id ?? null : null
-  bilan('7. « Générer les écritures » des pièces', jouer(chunk(m.generation.lignes.filter((l) => l.piece_id !== pieceRetiree || pieceRetiree === null), 200).map((lot, i) => ({
+  if (await generationRelueAvantDEcrire('7. « Générer »', m.generation.pieces)) bilan('7. « Générer les écritures » des pièces', jouer(chunk(m.generation.lignes.filter((l) => l.piece_id !== pieceRetiree || pieceRetiree === null), 200).map((lot, i) => ({
     tag: `lot ${i}`, corps: `insert into ecritures_brouillon (${colonnes(lot)}) select ${colonnes(lot)} from json_populate_recordset(null::ecritures_brouillon, ${js(lot)}::json)`,
   }))))
 }
@@ -1202,9 +1240,12 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
       return { convention: null, k: undefined }
     }
     const { aInserer, controle, convention, conventionGardee, doublons } = lecture
+    if (aInserer.length > 0 && !await releveReluAvantLImport(`12r. « ${fichier} »`, lu.lignes)) return { convention: null, k: undefined }
     brancherLaPoche(adresse!, CHEF)
     const { error } = aInserer.length === 0 ? { error: { code: 'écran', message: 'Aucune ligne exploitable (le bouton ne part pas)' } } : await poche.from('lignes_bancaires').insert(aInserer)
     const refusDuControle = error ? null : controle ? await enregistrerControleReleve(DOSSIER, fichier, controle, lecture.compteEcrit, conventionGardee) : null
+    // La contre-épreuve de la relecture : le même import, rejoué sur l'aperçu d'avant (un second onglet), est retenu.
+    if (!error && await raisonDuReleveRelu(lu.lignes) === null) constat(`12r. « ${fichier} » : la relecture avant l’import ne voit pas les mouvements entrés depuis l’aperçu`)
     if (!error && lecture.finAPoser !== null && lecture.compteEcrit !== null) {
       const { data, error: e2 } = await poche.from('comptes_bancaires').update({ fin_d_identifiant: lecture.finAPoser }).eq('id', lecture.compteEcrit).is('fin_d_identifiant', null).select('id').maybeSingle()
       if (e2 || !data) constat(`12r. « ${fichier} » : la fin d’identifiant ${lecture.finAPoser} non posée (${e2 ? `${e2.code} ${e2.message}` : 'aucune ligne'})`)
@@ -1320,10 +1361,12 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
   const m2 = moteurs(lu2)
   const aEcrire = m2.generation.lignes.filter((l) => l.piece_id === PIECE_A_PART)
   const autres = m2.generation.lignes.filter((l) => l.piece_id !== PIECE_A_PART)
-  bilan('12r. « Générer » la pièce à part (parts lues)', jouer(aEcrire.length === 0 ? [] : [{
+  if (await generationRelueAvantDEcrire('12r. « Générer »', m2.generation.pieces)) bilan('12r. « Générer » la pièce à part (parts lues)', jouer(aEcrire.length === 0 ? [] : [{
     tag: 'génération', corps: `insert into ecritures_brouillon (${colonnes(aEcrire)}) select ${colonnes(aEcrire)} from json_populate_recordset(null::ecritures_brouillon, ${js(aEcrire)}::json)`,
   }]))
   if (aEcrire.length === 0) constat('12r. « Générer » n’écrit rien pour la pièce à part rapprochée')
+  // La contre-épreuve de la relecture : la même génération, rejouée sur la lecture d'avant (un second onglet resté ouvert), est retenue.
+  if (aEcrire.length > 0 && await raisonDeLaGenerationRelue(m2.generation.pieces) === null) constat('12r. la relecture avant « Générer » ne voit pas la pièce à part écrite depuis la lecture')
   if (autres.length > 0) constat(`12r. « Générer » attend aussi ${autres.length} ligne(s) d’autres pièces`)
   const lu3 = lire()
   const lignesDe = (filtre: (e: EcritureBrouillon) => boolean) => lu3.brouillon.filter(filtre).map((e) => `${e.compte} ${e.sens === 'debit' ? 'D' : 'C'} ${Number(e.montant).toFixed(2)}`).sort().join(', ')
@@ -1336,6 +1379,37 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
   const ecriturePart = lu3.brouillon.filter((e) => e.piece_id === PIECE_A_PART)
   const auCompteDeLExploitant = ecriturePart.filter((e) => e.compte === PLAN.exploitant && e.sens === 'debit').reduce((s, e) => s + centimes(Number(e.montant)), 0)
   if (auCompteDeLExploitant !== partEnBase) constat(`12r. la part personnelle (${partEnBase / 100}) n’est pas au débit du ${PLAN.exploitant} (${auCompteDeLExploitant / 100})`)
+
+  // 12g. GEN-Q3 (A), le chemin de l'écran (BanqueTab, « Annuler le rapprochement ») : le mouvement remis à traiter sous sa version
+  // lue, puis `retirerContrepartieBanque` sur la pièce telle que l'écran la lit. L'achat à part personnelle que plus aucun paiement ne
+  // règle PERD son écriture (sa part au compte de l'exploitant ne le fait plus passer pour une note de frais, 24/12/2026) ; puis le
+  // rapprochement rétabli et « Générer » relu avant d'écrire, ses lignes revenues à l'identique pour la suite.
+  {
+    const avantGen = lignesDe((e) => e.piece_id === PIECE_A_PART)
+    brancherLaPoche(adresse!, CHEF)
+    const { data: remis, error: eRemis } = await retenirLaVersionLue(
+      poche.from('lignes_bancaires').update({ statut: 'non_rapprochee', piece_id: null, prelevement_personnel: false }).eq('id', achat.id),
+      { statut: 'rapprochee', piece_id: PIECE_A_PART }, ['statut', 'piece_id'],
+    ).select('id').maybeSingle()
+    if (eRemis || !remis) constat(`12g. l’annulation du rapprochement de la pièce à part : ${eRemis ? `${eRemis.code} ${eRemis.message}` : 'aucune ligne'}`)
+    else {
+      const piece = lu3.pieces.find((p) => p.id === PIECE_A_PART) ?? null
+      try { await retirerContrepartieBanque(achat.id, PIECE_A_PART, piece, MODELE, m2.banques) } catch (err) { constat(`12g. retirerContrepartieBanque : ${JSON.stringify(err).slice(0, 200)}`) }
+      const restent = lire().brouillon.filter((e) => e.piece_id === PIECE_A_PART).length
+      console.log(`  12g. l’achat à part dont le rapprochement est annulé : ${restent} ligne(s) au brouillon (GEN-Q3 : 0 attendue)`)
+      if (restent !== 0) constat(`12g. GEN-Q3 : l’achat à part que plus aucun paiement ne règle garde ${restent} ligne(s) au brouillon`)
+      const retabli = jouer([{ tag: 'rapprochement rétabli', corps: `update lignes_bancaires set statut = 'rapprochee', piece_id = '${PIECE_A_PART}' where id = '${achat.id}' and statut = 'non_rapprochee' returning id into r; if r is null then raise exception 'aucune ligne rapprochée'; end if` }])
+      bilan('12g. le rapprochement de la pièce à part rétabli', retabli)
+      const m4 = moteurs(lire())
+      const deNouveau = m4.generation.lignes.filter((l) => l.piece_id === PIECE_A_PART)
+      if (await generationRelueAvantDEcrire('12g. « Générer »', m4.generation.pieces)) bilan('12g. « Générer » de nouveau la pièce à part', jouer(deNouveau.length === 0 ? [] : [{
+        tag: 'génération', corps: `insert into ecritures_brouillon (${colonnes(deNouveau)}) select ${colonnes(deNouveau)} from json_populate_recordset(null::ecritures_brouillon, ${js(deNouveau)}::json)`,
+      }]))
+      const lu5 = lire()
+      const apresGen = lu5.brouillon.filter((e) => e.piece_id === PIECE_A_PART).map((e) => `${e.compte} ${e.sens === 'debit' ? 'D' : 'C'} ${Number(e.montant).toFixed(2)}`).sort().join(', ')
+      if (apresGen !== avantGen) constat(`12g. la pièce à part régénérée ne retrouve pas ses lignes (${apresGen} au lieu de ${avantGen})`)
+    }
+  }
 
   // 12n. L'export des paiements de l'assurance maladie de mars, lu comme la section NOE4 le lit (fichiersDuPraticien.mts), importé
   // par `importer_paiements_assurance_maladie` sous le chef ; le lot « Associer les concordances » de l'onglet Banque
@@ -1638,6 +1712,7 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
       fichiers++
       const avant = new Map<string, number>()
       for (const l of duCompte(lu.lignes).filter((x) => x.source_fichier === nom)) avant.set(sig(l), (avant.get(sig(l)) ?? 0) + 1)
+      if (!await releveReluAvantLImport(`12o. « ${nom} »`, lu.lignes)) return null
       brancherLaPoche(adresse!, CHEF)
       const { error } = await poche.from('lignes_bancaires').insert(lecture.aInserer)
       const refusDuControle = error || lecture.controle === null ? null

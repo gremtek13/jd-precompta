@@ -42,6 +42,7 @@ import { SANS_ACOMPTE, ventesFacturees } from '../../src/lib/ventesFacturees'
 import { AUCUNE_PIECE_CITEE } from '../../src/lib/facturesSources'
 import { ecrituresDesVentesPourLa2035, etatsDesVentesFacturees, mouvementsClassesParEncaissements } from '../../src/lib/ecrituresVentesFactureesEcran'
 import { ecrituresAGenerer, piecesAComptabiliser } from '../../src/lib/ecritures'
+import { phraseDesPiecesEcritesDepuisLaLecture, piecesEcritesDepuisLaLecture } from '../../src/lib/relectureAvantDEcrire'
 import { calculerCa3, creditReporte, declarationPrecedente, periodesDeLAnnee } from '../../src/lib/declarationTva'
 import { aPayerDe, ecritureDuPaiementTva, parametresEnregistrement, refusEnregistrement, refusPaiementTva } from '../../src/lib/liquidationTva'
 import { calculerDeclaration2035 } from '../../src/lib/declaration2035'
@@ -332,7 +333,11 @@ jouerLeLot('3c. le lot des règles')
   const m = moteurs(lu)
   const generation = ecrituresAGenerer(DOSSIER, piecesAComptabiliser(lu.pieces.filter((p) => p.statut === 'validee'), lu.categories, new Map(), m.ventes.sources), lu.brouillon, true, m.paiements, MODELE, null, m.banques, PARTS_PERSONNELLES_ABSENTES)
   const cols = (lot: readonly object[]) => [...new Set(lot.flatMap((l) => Object.keys(l)))].join(', ')
+  // Relu juste avant d'écrire, comme l'onglet Écritures depuis le 24/12/2026 (lib/relectureAvantDEcrire.ts) : une pièce à écrire
+  // qui porte déjà une ligne du brouillon, rien ne part.
+  const ecritesDepuis = piecesEcritesDepuisLaLecture(generation.pieces, lire().brouillon)
   if (generation.lignes.length === 0) constat('« Générer » ne compose aucune ligne')
+  else if (ecritesDepuis.length > 0) constat(`6. « Générer » : ${phraseDesPiecesEcritesDepuisLaLecture(ecritesDepuis.length)}`)
   else bilan('6. « Générer les écritures »', jouer([{ tag: 'générer', corps: `insert into ecritures_brouillon (${cols(generation.lignes)}) select ${cols(generation.lignes)} from json_populate_recordset(null::ecritures_brouillon, ${js(generation.lignes)}::json)` }]))
 }
 

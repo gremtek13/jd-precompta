@@ -61634,6 +61634,15 @@ désormais par `anneeEtMoisEcoules()`, comme l'écran : les 338 fichiers d'écra
 dates et au jour réel. Pas joués : les écrans en UTC aux trois autres dates.
 
 
+### 24/12/2026 — LA RÉPÉTITION D'UNE ANNÉE REJOUÉE SUR LA TÊTE DU SOIR
+
+(Agent architecte ; une copie de `c182_334`, supprimée ; tout sous une horloge au 20/01/2027.) `enBase.mts`, graines 20251 et 7, `--sortie-validee`, `--assujetti` : 0 refus, 0 constat ;
+12o, 2026 validée, l'ouverture de 2027, la restauration des deux exercices à l'octet ; le contrôleur du FEC 0 faute, `contreCalcul2035.mjs` d'accord case par case (2025 et 2026, deux graines).
+Le FEC de la graine 20251 égal à l'octet (l'identifiant d'exécution mis à part) à celui de l'outil d'avant sur la même tête ; aucune référence de ce matin gardée. L'outil
+contournait la relecture avant d'écrire : « Générer » (7, 12r, l'assujetti) et l'import d'un fichier (12r, 12o) la passent désormais, éprouvée sur la lecture d'avant ; 12g joue
+GEN-Q3 par le chemin de l'écran (`retirerContrepartieBanque`), l'achat à part perd son écriture puis la retrouve, la mutation (la note redatée toujours) mord. Aucun défaut de
+l'application. Non couverts par l'outil : l'échéancier d'un avis et l'import en lot (l'outil n'en lit ni n'en dépose).
+
 ## 24/12/2026 — CLAUDE.MD CONDENSÉ : LES PASSAGES D'AVANT
 
 CLAUDE.md pesait 284 862 octets ; ramené sous 272 000 en condensant des mises en production passées (drapeaux levés), les listes de renvois redondantes et les récits d'étapes. Le texte d'avant de chaque passage, tel quel, dans l'ordre du fichier (le numéro de ligne est celui de CLAUDE.md avant condensation) :
