@@ -382,47 +382,50 @@ export default function VoletSocialCard({ dossierId, annee, valeurs, formulaireV
           ) : (
             <>
               {!cipav && <>
-              <div className="table-scroll" style={{ marginTop: 12 }}>
-                <table>
+              <div className="table-scroll tableau-adaptable" style={{ marginTop: 12 }}>
+                <table className="table-empilable-etroite table-empilable-sans-jeu">
                   <thead>
                     <tr><th>Rubrique</th><th>Libellé</th><th style={{ textAlign: 'right' }}>À déclarer</th></tr>
                   </thead>
                   <tbody>
                     <tr>
-                      <td style={{ fontFamily: 'monospace' }}>DSCS</td>
-                      <td>
-                        Recettes brutes totales
-                        <span className="muted" style={{ marginLeft: 8, fontSize: '0.85em' }}>
-                          {recettes.proposees ? 'proposées : ligne 4 de la 2035-A' : 'saisies'}
+                      <td data-libelle="Rubrique" style={{ fontFamily: 'monospace' }}>DSCS</td>
+                      {/* Un seul bloc : replié en fiche, le libellé et sa précision côte à côte s'écrasaient jusqu'à couper leurs mots. */}
+                      <td data-libelle="Libellé">
+                        <span>
+                          Recettes brutes totales
+                          <span className="muted" style={{ marginLeft: 8, fontSize: '0.85em' }}>
+                            {recettes.proposees ? 'proposées : ligne 4 de la 2035-A' : 'saisies'}
+                          </span>
                         </span>
                       </td>
-                      <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{euros(recettes.montant)}</td>
+                      <td data-libelle="À déclarer" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{euros(recettes.montant)}</td>
                     </tr>
                     <tr>
-                      <td style={{ fontFamily: 'monospace' }}>DSAV</td>
-                      <td>Recettes tirées d'actes conventionnés</td>
-                      <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                      <td data-libelle="Rubrique" style={{ fontFamily: 'monospace' }}>DSAV</td>
+                      <td data-libelle="Libellé">Recettes tirées d'actes conventionnés</td>
+                      <td data-libelle="À déclarer" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                         {nombre(saisis.honoraires) == null ? <span className="muted">à saisir</span> : euros(nombre(saisis.honoraires)!)}
                       </td>
                     </tr>
                     <tr>
-                      <td style={{ fontFamily: 'monospace' }}>DSAW</td>
-                      <td>Dépassements d'honoraires</td>
-                      <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                      <td data-libelle="Rubrique" style={{ fontFamily: 'monospace' }}>DSAW</td>
+                      <td data-libelle="Libellé">Dépassements d'honoraires</td>
+                      <td data-libelle="À déclarer" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                         {nombre(saisis.depassements) == null ? <span className="muted">à saisir (0 s'il n'y en a pas)</span> : euros(nombre(saisis.depassements)!)}
                       </td>
                     </tr>
                     <tr>
-                      <td style={{ fontFamily: 'monospace' }}>DSAU</td>
-                      <td>Ratio conventionné</td>
-                      <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                      <td data-libelle="Rubrique" style={{ fontFamily: 'monospace' }}>DSAU</td>
+                      <td data-libelle="Libellé">Ratio conventionné</td>
+                      <td data-libelle="À déclarer" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                         {ratio.ratio === null ? <span className="muted">—</span> : ratio.ratio.toFixed(2).replace('.', ',')}
                       </td>
                     </tr>
                     <tr>
-                      <td style={{ fontFamily: 'monospace' }}>DSAT</td>
-                      <td>Recettes en structures de soins</td>
-                      <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                      <td data-libelle="Rubrique" style={{ fontFamily: 'monospace' }}>DSAT</td>
+                      <td data-libelle="Libellé">Recettes en structures de soins</td>
+                      <td data-libelle="À déclarer" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                         {nombre(saisis.structures) == null ? <span className="muted">—</span> : euros(nombre(saisis.structures)!)}
                       </td>
                     </tr>

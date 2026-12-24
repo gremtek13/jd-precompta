@@ -685,15 +685,15 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
             Ces pièces sont validées mais n'entrent dans aucun total : leur montant manquera dans la
             déclaration tant que la cause n'est pas levée.
           </p>
-          <div className="table-scroll">
-            <table>
+          <div className="table-scroll tableau-adaptable">
+            <table className="table-empilable-etroite table-empilable-sans-jeu">
               <thead><tr><th>Pièce</th><th>Motif</th><th style={{ textAlign: 'right' }}>Montant</th></tr></thead>
               <tbody>
                 {piecesExclues.map(({ piece: p, raison }) => (
                   <tr key={p.id}>
-                    <td className="nom-fichier">{p.tiers ?? p.nom_fichier}</td>
-                    <td className="muted">{typo(raison)}</td>
-                    <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                    <td data-libelle="Pièce" className="nom-fichier">{p.tiers ?? p.nom_fichier}</td>
+                    <td data-libelle="Motif" className="muted">{typo(raison)}</td>
+                    <td data-libelle="Montant" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                       {formatMoney(montantRetenu(p, assujettiTva))}
                     </td>
                   </tr>
@@ -956,19 +956,19 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
             valide pas tant que c'est le cas. Donnez à leur catégorie un poste du formulaire : la liste
             propose ses libellés.
           </p>
-          <div className="table-scroll">
-            <table>
+          <div className="table-scroll tableau-adaptable">
+            <table className="table-empilable-etroite table-empilable-sans-jeu">
               <thead><tr><th>Poste</th><th>Motif</th><th style={{ textAlign: 'right' }}>Montant</th></tr></thead>
               <tbody>
                 {postesSansCase.map((p) => (
                   <tr key={`${p.ligne.nature}:${p.ligne.poste}`}>
-                    <td>{libelleDuPosteSansCase(p.ligne.poste)}</td>
-                    <td className="muted">
+                    <td data-libelle="Poste">{libelleDuPosteSansCase(p.ligne.poste)}</td>
+                    <td data-libelle="Motif" className="muted">
                       {p.raison === 'case du mauvais sens'
                         ? `case ${p.codeRefuse} incompatible avec une ${p.ligne.nature}`
                         : p.raison}
                     </td>
-                    <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                    <td data-libelle="Montant" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                       {formatMoney(p.ligne.montant)}
                     </td>
                   </tr>
@@ -1028,16 +1028,16 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
                 recette : c'est la pièce qui change de catégorie, dans les justificatifs. Renommer la catégorie ferait
                 perdre leur case à ses autres pièces.
               </p>
-              <div className="table-scroll">
-                <table>
+              <div className="table-scroll tableau-adaptable">
+                <table className="table-empilable-etroite table-empilable-sans-jeu">
                   <thead><tr><th>Pièce</th><th>Type</th><th>Catégorie</th><th style={{ textAlign: 'right' }}>Montant</th></tr></thead>
                   <tbody>
                     {[...piecesAContresens.values()].map((p) => (
                       <tr key={p.id}>
-                        <td className="nom-fichier">{p.tiers ?? p.nom_fichier}</td>
-                        <td className="muted">{p.type_piece === 'vente' ? 'Vente' : 'Achat'}</td>
-                        <td>{categories.find((c) => c.id === p.categorie_id)?.libelle ?? '—'}</td>
-                        <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                        <td data-libelle="Pièce" className="nom-fichier">{p.tiers ?? p.nom_fichier}</td>
+                        <td data-libelle="Type" className="muted">{p.type_piece === 'vente' ? 'Vente' : 'Achat'}</td>
+                        <td data-libelle="Catégorie">{categories.find((c) => c.id === p.categorie_id)?.libelle ?? '—'}</td>
+                        <td data-libelle="Montant" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                           {formatMoney(montantRetenu(p, assujettiTva))}
                         </td>
                       </tr>
@@ -1235,8 +1235,8 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
             dotation de ce matériel de transport : réintégrez-la sur la déclaration, ou retirez le bien du registre s’il
             n’est pas le véhicule du cadre 7. L’application ne le fait pas à votre place.
           </p>
-          <div className="table-scroll">
-            <table>
+          <div className="table-scroll tableau-adaptable">
+            <table className="table-empilable-etroite table-empilable-sans-jeu">
               <thead>
                 <tr>
                   <th>Exercice</th><th>Bien</th><th style={{ textAlign: 'right' }}>Dotation comptée en CH</th>
@@ -1245,9 +1245,9 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
               <tbody>
                 {amortissementsVehicules.map(({ annee, immobilisation, dotation }) => (
                   <tr key={`${annee}-${immobilisation.id}`}>
-                    <td>{annee}</td>
-                    <td>{immobilisation.libelle}</td>
-                    <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: 'var(--color-danger)' }}>
+                    <td data-libelle="Exercice">{annee}</td>
+                    <td data-libelle="Bien">{immobilisation.libelle}</td>
+                    <td data-libelle="Dotation comptée en CH" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: 'var(--color-danger)' }}>
                       {formatMoney(dotation)}
                     </td>
                   </tr>
@@ -1265,8 +1265,8 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
             Ces véhicules sont déclarés et leurs kilomètres saisis, mais l'indemnité n'a pas pu être
             calculée : leur déduction manque ligne 23 du formulaire, et rien sur le PDF ne le dirait.
           </p>
-          <div className="table-scroll">
-            <table>
+          <div className="table-scroll tableau-adaptable">
+            <table className="table-empilable-etroite table-empilable-sans-jeu">
               <thead>
                 <tr>
                   <th>Exercice</th><th>Véhicule</th><th style={{ textAlign: 'right' }}>Km pro</th><th>Motif</th>
@@ -1275,16 +1275,16 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
               <tbody>
                 {vehiculesNonCalcules.map((n, i) => (
                   <tr key={`${n.annee}-${i}`}>
-                    <td>{n.annee}</td>
-                    <td>
+                    <td data-libelle="Exercice">{n.annee}</td>
+                    <td data-libelle="Véhicule">
                       {n.vehicule.type}
                       {n.vehicule.type !== 'cyclomoteur' && ` ${n.vehicule.puissanceFiscale} CV`}
                       {n.vehicule.electrique && ' électrique'}
                     </td>
-                    <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                    <td data-libelle="Km pro" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                       {n.vehicule.kmProfessionnel.toLocaleString('fr-FR')}
                     </td>
-                    <td className="muted">{typo(n.motif)}</td>
+                    <td data-libelle="Motif" className="muted">{typo(n.motif)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1788,8 +1788,10 @@ function FormulaireAnnuel({
           <RecapitulatifValide postes={validee.postes} version={validee.version} />
         </div>
       )}
-      <div className="table-scroll">
-      <table>
+      {/* Les cases de la 2035 : repliées en fiches sur téléphone seulement, où la colonne du libellé faisait défiler le tableau
+          de côté ; à l'ordinateur et à l'impression, le tableau d'hier. */}
+      <div className="table-scroll tableau-adaptable">
+      <table className="table-empilable-etroite table-empilable-sans-jeu">
         <thead>
           <tr>
             <th style={{ width: 60 }}>Case</th>
@@ -1801,15 +1803,19 @@ function FormulaireAnnuel({
         <tbody>
           {visibles.map((c) => (
             <tr key={c.code} style={c.calculee ? { fontWeight: 600 } : undefined}>
-              <td style={{ fontFamily: 'monospace' }}>{c.code}</td>
-              <td className="muted ligne-du-formulaire">{c.ligne}</td>
-              <td>
-                {c.libelle}
-                <span className="muted" style={{ marginLeft: 8, fontSize: '0.85em' }}>
-                  <span className="nom-du-formulaire">{c.formulaire}</span>{c.calculee ? ` — ${c.calculee}` : ''}
+              <td data-libelle="Case" style={{ fontFamily: 'monospace' }}>{c.code}</td>
+              <td data-libelle="Ligne" className="muted ligne-du-formulaire">{c.ligne}</td>
+              {/* Un seul bloc dans la cellule : repliée en fiche, la cellule est une rangée souple, et le libellé et sa précision,
+                  deux éléments côte à côte, s'y écrasaient jusqu'à couper leurs mots (« Excéde|nt »). */}
+              <td data-libelle="Libellé">
+                <span>
+                  {c.libelle}
+                  <span className="muted" style={{ marginLeft: 8, fontSize: '0.85em' }}>
+                    <span className="nom-du-formulaire">{c.formulaire}</span>{c.calculee ? ` — ${c.calculee}` : ''}
+                  </span>
                 </span>
               </td>
-              <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+              <td data-libelle="Montant" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                 {formatMoney(valeurs.get(c.code) ?? 0)}
               </td>
             </tr>

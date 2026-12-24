@@ -73,8 +73,8 @@ export default function Annexe2035ECard({ annexe, saisie, lectureIncomplete }: {
             formulaire officiel » la porte en page 3. Montants à l’euro, tirés des cases de la 2035 telles que le formulaire
             les imprime.
           </p>
-          <div className="table-scroll">
-            <table>
+          <div className="table-scroll tableau-adaptable">
+            <table className="table-empilable-etroite table-empilable-sans-jeu">
               <thead>
                 <tr>
                   <th style={{ width: 60 }}>Ligne</th>
@@ -85,12 +85,15 @@ export default function Annexe2035ECard({ annexe, saisie, lectureIncomplete }: {
               <tbody>
                 {visibles.map((l) => (
                   <tr key={l.code} style={l.calculee ? { fontWeight: 600 } : undefined}>
-                    <td style={{ fontFamily: 'monospace' }}>{l.code}</td>
-                    <td>
-                      {l.libelle}
-                      <span className="muted" style={{ marginLeft: 8, fontSize: '0.85em' }}>{l.origine}</span>
+                    <td data-libelle="Ligne" style={{ fontFamily: 'monospace' }}>{l.code}</td>
+                    {/* Un seul bloc : replié en fiche, le libellé et son origine côte à côte s'écrasaient jusqu'à couper leurs mots. */}
+                    <td data-libelle="Libellé">
+                      <span>
+                        {l.libelle}
+                        <span className="muted" style={{ marginLeft: 8, fontSize: '0.85em' }}>{l.origine}</span>
+                      </span>
                     </td>
-                    <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                    <td data-libelle="Montant" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                       {valeur(l.code) === null ? <span className="muted">à saisir</span> : euros(valeur(l.code) ?? 0)}
                     </td>
                   </tr>

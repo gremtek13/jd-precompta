@@ -2575,6 +2575,23 @@ describe('ClotureTab — les cases « dont » BT et la part de BK sans nature', 
     expect(codes.indexOf('BT')).toBe(codes.indexOf('BK') + 1)
   })
 
+  // 24/12/2026 : à 390 pixels, la colonne du libellé faisait défiler le tableau des cases de côté (parcoursDuCabinet.mjs). Il se
+  // replie en fiches sur téléphone seulement (`table-empilable-etroite`), chaque cellule portant le libellé de sa colonne ; le
+  // libellé et sa précision forment un seul bloc, sans quoi la rangée souple de la fiche les écrasait jusqu'à couper leurs mots.
+  it('le tableau des cases se replie en fiches sur téléphone, chaque cellule portant le libellé de sa colonne', async () => {
+    poser()
+    faux.parTable.categories = [CATEGORIE, GENERIQUE]
+    faux.parTable.pieces = [PIECE, PREVOYANCE]
+    monter(2025, false)
+    await screen.findByText('Charges sociales personnelles sans nature dite (1)')
+    const table = screen.getAllByText('BK').map((e) => e.closest('table')).find((t) => t?.querySelector('th')?.textContent === 'Case')!
+    expect(table.className.split(/\s+/)).toContain('table-empilable-etroite')
+    expect(table.parentElement!.className.split(/\s+/)).toContain('tableau-adaptable')
+    const ligne = screen.getAllByText('BK').map((e) => e.closest('tr')).find((t) => t?.closest('table') === table)!
+    expect([...ligne.querySelectorAll('td')].map((td) => td.getAttribute('data-libelle'))).toEqual(['Case', 'Ligne', 'Libellé', 'Montant'])
+    expect(ligne.querySelectorAll('td')[2].children).toHaveLength(1)
+  })
+
   // REL2035-Q2 (A), 28/11/2026 : une écriture libre de l'expert-comptable sous un poste générique de BK n'a pas de catégorie à
   // ranger ; la carte le dit.
   it('dit qu’une écriture libre sous un poste générique de BK y reste sans nature', async () => {
