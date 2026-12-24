@@ -108,6 +108,8 @@ import {
   type FacturesSources,
 } from '../../lib/facturesSources'
 import { useDerniereLecture } from '../../lib/derniereLecture'
+import { useRegleDuTiersDesPieces } from '../../lib/regleDuTiersDesPiecesLecture'
+import { phraseDuTiersNonLu, pieceAuxEcritures, piecesAuxEcritures } from '../../lib/tiersDesPiecesEnSante'
 import { typo } from '../../lib/typographie'
 import { accorder, forme } from '../../lib/pluriel'
 import { MOTIF_DES_PARTS_PERSONNELLES, PARTS_PERSONNELLES_ABSENTES, partsPersonnellesPourLesMoteurs } from '../../lib/partsPersonnellesDesMoteurs'
@@ -200,7 +202,7 @@ const COLONNES_DES_ECRITURES: ColonneTriable<EcritureBrouillon>[] = [
 ]
 
 export default function EcrituresTab({
-  dossierId, dossierNom, dossierSiret, assujettiTva, periodiciteTva, modele, ventesParLesFactures, onModeleUpdated, versionDuDossier, onDossierARelire,
+  dossierId, dossierNom, dossierSiret, assujettiTva, periodiciteTva, modele, ventesParLesFactures, onModeleUpdated, versionDuDossier, onDossierARelire, codeNaf,
 }: {
   dossierId: string
   dossierNom: string
@@ -220,6 +222,9 @@ export default function EcrituresTab({
   versionDuDossier: string | null
   // Relit la ligne du dossier, quand le réglage n'a rien écrit : changée depuis, ou refusée.
   onDossierARelire: () => void
+  // `dossiers.code_naf` tel que la page l'a lu (`undefined` : pas encore lu), sans défaut : la règle du tiers d'une pièce « autre »
+  // d'un dossier de santé (PATIENT-FEC-Q1) le lit, le drapeau levé seulement.
+  codeNaf: string | null | undefined
 }) {
   // Le module des paiements de l'assurance maladie (NOE6) : ouvert, la piste d'audit cite le paiement associé à un crédit.
   const { ouverts: modulesOuverts } = useModulesOuverts()
@@ -230,6 +235,13 @@ export default function EcrituresTab({
   // la pièce citée quel que soit son statut.
   const [piecesDuDossier, setPiecesDuDossier] = useState<Piece[]>([])
   const piecesValidees = useMemo(() => piecesDuDossier.filter((p) => p.statut === 'validee'), [piecesDuDossier])
+  // LE TIERS D'UNE PIÈCE « AUTRE » D'UN DOSSIER DE SANTÉ (PATIENT-FEC-Q1, lib/tiersDesPiecesEnSante.ts) : ce qui COMPOSE ou EXPORTE
+  // les écritures d'une pièce — la génération, « Régénérer », le FEC, son lettrage, la piste d'audit et l'export vers un logiciel —
+  // lit les pièces préparées (`piecesValideesAuxEcritures`) ; ce que l'onglet MONTRE au cabinet, les pièces lues. Le drapeau
+  // baissé, la règle d'hier : la même liste, rien de lu de plus. Levé et pas encore lue (`tiersNonLu`), rien ne se compose.
+  const tiersDesPieces = useRegleDuTiersDesPieces(dossierId, codeNaf, null)
+  const tiersNonLu = tiersDesPieces.nonLue
+  const piecesValideesAuxEcritures = useMemo(() => piecesAuxEcritures(piecesValidees, tiersDesPieces.regle), [piecesValidees, tiersDesPieces.regle])
   // Le motif d'une lecture des pièces partielle ou refusée, nul lue en entier : la section des écritures libres n'offre
   // alors aucune pièce à citer (EL-Q8 (A)).
   const [piecesIncompletes, setPiecesIncompletes] = useState<string | null>(null)
@@ -610,6 +622,14 @@ export default function EcrituresTab({
   const partsNonLues = partsDesPieces === null ? MOTIF_DES_PARTS_PERSONNELLES : null
   const parts = partsDesPieces ?? PARTS_PERSONNELLES_ABSENTES
   const generation = ecrituresAGenerer(dossierId, aComptabiliser, ecritures, assujettiTva, paiements, modele, frontiere, banques, parts)
+  // Ce que « Générer » ÉCRIT : la même génération sur les pièces préparées — elle-même quand aucune ne change (le drapeau baissé :
+  // à l'octet comme hier) ; le bilan et les listes de l'onglet disent `generation`, sur les pièces lues.
+  const aComptabiliserAuxEcritures = aComptabiliser.map((a) => {
+    const piece = pieceAuxEcritures(a.piece, tiersDesPieces.regle)
+    return piece === a.piece ? a : { ...a, piece }
+  })
+  const lignesAGenerer = aComptabiliserAuxEcritures.every((a, i) => a === aComptabiliser[i]) ? generation.lignes
+    : ecrituresAGenerer(dossierId, aComptabiliserAuxEcritures, ecritures, assujettiTva, paiements, modele, frontiere, banques, parts).lignes
   const enAttente = generation.pieces
   // LES PIÈCES QUI ATTENDENT LEUR PAIEMENT (DEMO2-Q4), dites AVANT le clic : « Générer » ne les écrit pas. Tues sur une lecture
   // partielle — du brouillon, des ventes facturées ou de la caisse —, où une pièce déjà écrite, ou payée par un virement mixte
@@ -626,7 +646,7 @@ export default function EcrituresTab({
   // Le bouton grisé parce que tout est écrit le dit à côté de lui : seule la cause « aucune pièce en attente » se dit ici, les
   // autres refus (lecture incomplète…) gardent leur phrase dans le title du bouton. Rien à dire pendant le chargement.
   const rienAGenerer = !loading && !generating && !changementModele && enAttente.length === 0 && brouillonIncomplet === null
-    && sourcesNonLues === null && caisseNonLue === null && partsNonLues === null && !biensSansOuverture
+    && sourcesNonLues === null && caisseNonLue === null && partsNonLues === null && tiersNonLu === null && !biensSansOuverture
 
   // UNE LECTURE PARTIELLE NE COMMANDE PAS D'ÉCRITURE. `enAttente`, ce sont les pièces à
   // comptabiliser MOINS celles dont on a LU l'écriture : sur un brouillon lu à moitié, il porte des
@@ -635,7 +655,7 @@ export default function EcrituresTab({
   // moitié feraient pire : une charge pour un bien qui s'amortit déjà. `brouillonIncomplet` couvre
   // les cinq lectures dont dépend la génération, les mêmes que celles des deux exports.
   async function genererEcritures() {
-    if (enAttente.length === 0 || brouillonIncomplet !== null || sourcesNonLues !== null || caisseNonLue !== null || partsNonLues !== null || biensSansOuverture || generationEnCours.current || changementModeleEnCours.current) return
+    if (enAttente.length === 0 || brouillonIncomplet !== null || sourcesNonLues !== null || caisseNonLue !== null || partsNonLues !== null || tiersNonLu !== null || biensSansOuverture || generationEnCours.current || changementModeleEnCours.current) return
     generationEnCours.current = true
     setGenerating(true)
     setError(null)
@@ -670,7 +690,7 @@ export default function EcrituresTab({
         await load()
         return
       }
-      const { error: insertError } = await supabase.from('ecritures_brouillon').insert(generation.lignes)
+      const { error: insertError } = await supabase.from('ecritures_brouillon').insert(lignesAGenerer)
       if (insertError) throw insertError
       // Relu AVANT de relâcher le verrou : relâché plus tôt, `enAttente` porterait encore les pièces
       // qu'on vient de comptabiliser le temps que la relecture revienne, et un clic à ce moment-là
@@ -834,7 +854,7 @@ export default function EcrituresTab({
   const numerotationBrute: NumerotationFec | null =
     typeof anneeFilter !== 'number' || ventesDesExports === null || operationsDuFec === null || ecrituresLibresDesExports === null ? null
       : fecValide ?? (champsDuFec === null ? null : numeroterFec(
-        ecrituresFiltrees, piecesValidees, categories, aNouveauxExercice, modele, lignesBancaires,
+        ecrituresFiltrees, piecesValideesAuxEcritures, categories, aNouveauxExercice, modele, lignesBancaires,
         ventesDesExports.ecritures, operationsDuFec, champsDuFec, ecrituresLibresDesExports,
       ))
   const numerotationDuFec = (): { contenu: string; numerotation: NumerotationFec } | null => {
@@ -859,6 +879,8 @@ export default function EcrituresTab({
   // prennent leur place quand ils tiennent encore, revérifiés sur les pièces que le FEC lit : celles qui sont validées.
   // Le 411 d'une vente facturée s'y lettre par facture (étape VF4c2) ; et ce qui ne se lettre pas se dit dans la section des
   // ventes facturées, facture par facture.
+  // Sur les pièces LUES : un lettrage fait à la main ne s'applique qu'entre pièces d'un même tiers, il n'en écrit aucun (la règle
+  // du tiers en santé ne change que ce qui s'imprime, PATIENT-FEC-Q1).
   const lettrage = lettrages(ecritures, piecesValidees, lettragesManuels, modele, ventesDesExports ?? SANS_VENTE_FACTUREE)
   const lettrageDesFactures = new Map([...lettragesDesFactures(ecritures, ventesDesExports ?? SANS_VENTE_FACTUREE, modele, lettrage)]
     .map(([id, l]) => [id, phraseDuLettrage(l)]))
@@ -869,7 +891,7 @@ export default function EcrituresTab({
   const fecImpossible = typeof anneeFilter !== 'number' || (ecrituresFiltrees.length === 0 && aNouveauxExercice.length === 0)
     || brouillonIncomplet !== null || aNouveauxIncomplets !== null || reportesIncomplets !== null
     || lettragesManquants !== null || ventesIndisponibles !== null || caisseIndisponible !== null
-    || (champsBncIndisponibles !== null && fecValide === null) || libresIndisponibles !== null
+    || (champsBncIndisponibles !== null && fecValide === null) || libresIndisponibles !== null || tiersNonLu !== null
   // La raison de ce refus, dite avant le clic sur « Exporter FEC » et « FEC et sa description » : la première qui retient.
   const raisonDuFecRetenu: string | null =
     brouillonIncomplet
@@ -888,6 +910,8 @@ export default function EcrituresTab({
       ? `Les champs d’un BNC en trésorerie ne peuvent pas se calculer (${champsBncIndisponibles}) — une valeur manquerait au FEC sans qu’il puisse le dire.`
       : libresIndisponibles
       ? `Les écritures de l’expert-comptable ne sont pas lues en entier (${libresIndisponibles}) — elles sortiraient du FEC sans qu’il puisse le dire.`
+      : tiersNonLu
+      ? phraseDuTiersNonLu(tiersNonLu)
       : typeof anneeFilter !== 'number' ? "Sélectionnez une année ci-dessus — le FEC est un fichier par exercice."
       : ecrituresFiltrees.length === 0 && aNouveauxExercice.length === 0
       ? `Aucune écriture ni ouverture dans l’exercice ${anneeFilter} : le FEC serait vide.`
@@ -982,7 +1006,9 @@ export default function EcrituresTab({
     // En engagement, celui de sa facture, où son écriture de facture est datée.
     // Une pièce que rien ne date n'appartient à aucun exercice : elle est jointe à chacun, et la
     // colonne « Ce qui manque » le dit (voir lib/pisteAudit.ts) plutôt que de la taire.
-    const piecesExercice = piecesValidees.filter((p) => {
+    // La règle du tiers des pièces pas encore lue (le drapeau levé) : la piste nommerait peut-être le tiers d'une pièce « autre ».
+    if (tiersNonLu !== null) throw new Error(phraseDuTiersNonLu(tiersNonLu))
+    const piecesExercice = piecesValideesAuxEcritures.filter((p) => {
       const parts = rattachements(p, paiements.get(p.id) ?? [], modele.mode)
       return parts.some((r) => r.date === null) || anneesDesRattachements(parts).includes(annee)
     })
@@ -1039,8 +1065,8 @@ export default function EcrituresTab({
       {
         ouverture: aNouveauxIncomplets !== null ? null : ouverture,
         // La pièce citée d'une écriture libre, quel que soit son statut (ELQ8-Q1 (B)) : jointe aux validées, où la piste la cherche.
-        immobilisations, factures: [...piecesValidees, ...piecesCiteesParDesEcrituresLibres(
-          piecesDuDossier.filter((p) => p.statut !== 'validee'),
+        immobilisations, factures: [...piecesValideesAuxEcritures, ...piecesCiteesParDesEcrituresLibres(
+          piecesAuxEcritures(piecesDuDossier.filter((p) => p.statut !== 'validee'), tiersDesPieces.regle),
           ecrituresLibresDesExports.etat === 'lues' ? ecrituresLibresDesExports.ecritures : [],
         )], vehicules: vehicules.lignes,
         ventes: { ...ventes, exemplaires: preuves.exemplaires, transmissions: preuves.transmissions, piecesCitees },
@@ -1094,7 +1120,7 @@ export default function EcrituresTab({
   // pièce immobilisée après coup.
   async function regenererEcriture(piece: Piece) {
     const cible = aComptabiliser.find((a) => a.piece.id === piece.id)
-    if (!cible || brouillonIncomplet !== null || sourcesNonLues !== null || caisseNonLue !== null || partsNonLues !== null || regenerationsEnCours.current.has(piece.id)) return
+    if (!cible || brouillonIncomplet !== null || sourcesNonLues !== null || caisseNonLue !== null || partsNonLues !== null || tiersNonLu !== null || regenerationsEnCours.current.has(piece.id)) return
     // Le bien d'une ouverture lue en partie : on ne sait pas s'il est repris (voir `biensSansOuverture`).
     if (cible.immobilisation && aNouveauxIncomplets !== null) return
     // La banque d'un paiement qui ne se sait pas (MCB5, quatrième partie) : rien ne se retire ni ne s'écrit — la contrepartie
@@ -1146,7 +1172,7 @@ export default function EcrituresTab({
       // GEN-Q3 (A) : une pièce qui ATTEND SON PAIEMENT (`attendSonPaiement`, DEMO2-Q4) ne s'écrit pas — « Régénérer » retire
       // l'écriture qu'un paiement défait lui a laissée, sans rien réécrire : la génération qui suivra son paiement l'écrira.
       const lignes = attendSonPaiement(piece, cible, paiements.get(piece.id) ?? [], modele) ? [] : lignesOuvertes(lignesPourPiece(
-        dossierId, piece, { compte: cible.compte, immobilisation: cible.immobilisation }, assujettiTva, paiements.get(piece.id) ?? [], modele,
+        dossierId, pieceAuxEcritures(piece, tiersDesPieces.regle), { compte: cible.compte, immobilisation: cible.immobilisation }, assujettiTva, paiements.get(piece.id) ?? [], modele,
         banques, parts,
       ), frontiere)
       // Une pièce dont tout tombe désormais dans un exercice validé n'a plus rien à écrire : la génération la nomme.
@@ -1590,7 +1616,7 @@ export default function EcrituresTab({
           piecesIncompletes={piecesIncompletes}
           relecture={loading}
           relire={load}
-          reglagesDeLa2035={{ assujettiTva, periodiciteTva, modele, ventesParLesFactures }}
+          reglagesDeLa2035={{ assujettiTva, periodiciteTva, modele, ventesParLesFactures, tiersDesPieces }}
           compteDeLExploitant={compteDuDirigeant(modele)}
         />
       ) : ECRITURES_LIBRES_PREVUES && (
@@ -1788,7 +1814,7 @@ export default function EcrituresTab({
                     <td className="td-boutons">
                       <button
                         className="btn btn-outline btn-sm"
-                        disabled={regenerating === p.id || brouillonIncomplet !== null || sourcesNonLues !== null || caisseNonLue !== null || partsNonLues !== null || (aNouveauxIncomplets !== null && pieceIdsImmobilisees.has(p.id))}
+                        disabled={regenerating === p.id || brouillonIncomplet !== null || sourcesNonLues !== null || caisseNonLue !== null || partsNonLues !== null || tiersNonLu !== null || (aNouveauxIncomplets !== null && pieceIdsImmobilisees.has(p.id))}
                         title={brouillonIncomplet
                           ? `Lecture incomplète (${brouillonIncomplet}) — régénérer maintenant pourrait mal dater l’écriture, ou retirer des règlements.`
                           : sourcesNonLues
@@ -1797,6 +1823,8 @@ export default function EcrituresTab({
                           ? `Caisse du dossier non lue en entier (${caisseNonLue}) — régénérer maintenant pourrait mal dater une pièce payée en espèces, ou retirer sa contrepartie de caisse.`
                           : partsNonLues
                           ? partsNonLues
+                          : tiersNonLu
+                          ? phraseDuTiersNonLu(tiersNonLu)
                           : aNouveauxIncomplets !== null && pieceIdsImmobilisees.has(p.id)
                           ? `À-nouveaux lus incomplètement (${aNouveauxIncomplets}) — on ne sait pas si la balance reprise porte déjà ce bien.`
                           : undefined}
@@ -2235,7 +2263,7 @@ export default function EcrituresTab({
         </p>
         <button
           className="btn btn-primary btn-sm"
-          disabled={generating || changementModele || enAttente.length === 0 || brouillonIncomplet !== null || sourcesNonLues !== null || caisseNonLue !== null || partsNonLues !== null || biensSansOuverture}
+          disabled={generating || changementModele || enAttente.length === 0 || brouillonIncomplet !== null || sourcesNonLues !== null || caisseNonLue !== null || partsNonLues !== null || tiersNonLu !== null || biensSansOuverture}
           title={
             brouillonIncomplet
               ? `Lecture incomplète (${brouillonIncomplet}) — générer maintenant pourrait doubler des écritures déjà passées.`
@@ -2245,6 +2273,8 @@ export default function EcrituresTab({
               ? `Caisse du dossier non lue en entier (${caisseNonLue}) — générer maintenant pourrait dater à sa facture une pièce payée en espèces, sans sa contrepartie de caisse.`
               : partsNonLues
               ? partsNonLues
+              : tiersNonLu
+              ? phraseDuTiersNonLu(tiersNonLu)
               : biensSansOuverture
               ? `À-nouveaux lus incomplètement (${aNouveauxIncomplets}) — on ne sait pas quels biens la balance reprise porte déjà : leur acquisition s’écrirait une seconde fois.`
               : rienAGenerer
@@ -2448,7 +2478,7 @@ export default function EcrituresTab({
           // presque vide, et qui a l'air complet.
           disabled={
             loading || typeof anneeFilter !== 'number' || exportPiste || brouillonIncomplet !== null || aNouveauxIncomplets !== null
-            || reportesIncomplets !== null || ventesIndisponibles !== null || libresIndisponibles !== null
+            || reportesIncomplets !== null || ventesIndisponibles !== null || libresIndisponibles !== null || tiersNonLu !== null
           }
           title={
             brouillonIncomplet
@@ -2461,6 +2491,8 @@ export default function EcrituresTab({
               ? `Ventes facturées non lues en entier (${ventesIndisponibles}) — une piste d'audit partielle est pire qu'absente.`
               : libresIndisponibles
               ? `Les écritures de l’expert-comptable ne sont pas lues en entier (${libresIndisponibles}) — une piste d'audit partielle est pire qu'absente.`
+              : tiersNonLu
+              ? phraseDuTiersNonLu(tiersNonLu)
               : typeof anneeFilter !== 'number'
               ? "Sélectionnez une année ci-dessus — une piste d'audit se produit par exercice."
               : "Chaque écriture avec son justificatif (tiers, date, montant, fichier, empreinte SHA-256) et l'opération bancaire réelle, plus les justificatifs validés que rien ne comptabilise."
@@ -2481,12 +2513,13 @@ export default function EcrituresTab({
             nomDuFec={nomFichierFec(dossierSiret, anneeFilter)}
             exercice={exerciceCivil(anneeFilter)}
             fec={numerotationDuFec}
-            pieces={piecesValidees}
+            pieces={piecesValideesAuxEcritures}
             exerciceValide={typeof anneeFilter === 'number' && frontiere !== null && `${anneeFilter}-12-31` <= frontiere}
             indisponible={
               brouillonIncomplet ?? aNouveauxIncomplets ?? reportesIncomplets ?? lettragesManquants ?? ventesIndisponibles
               ?? caisseIndisponible ?? (champsBncIndisponibles !== null && fecValide === null ? champsBncIndisponibles : null)
               ?? (libresIndisponibles !== null ? `les écritures de l’expert-comptable : ${libresIndisponibles}` : null)
+              ?? tiersNonLu
               ?? (ventesDesExports === null || operationsDuFec === null ? 'les ventes facturées ou la caisse ne sont pas encore lues' : null)
               ?? (ecrituresFiltrees.length === 0 && aNouveauxExercice.length === 0 ? 'aucune écriture dans cet exercice' : null)
             }

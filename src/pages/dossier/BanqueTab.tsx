@@ -131,6 +131,8 @@ import {
   assuranceMaladieDeLaFiche, associesPourLesVentes, rapprochementDeLOnglet, type AssuranceMaladieDeLaFiche,
 } from '../../lib/associationsAssuranceMaladieVue'
 import { importsDeLaLecture, sectionAssuranceMaladie } from '../../lib/sectionAssuranceMaladie'
+import { useRegleDuTiersDesPieces } from '../../lib/regleDuTiersDesPiecesLecture'
+import { phraseDuTiersNonLu, pieceAuxEcritures } from '../../lib/tiersDesPiecesEnSante'
 import { categorieHabituelleDuCredit } from '../../lib/categorieHabituelleAssuranceMaladie'
 import PanneauDroit, { EntetePanneau } from '../../components/PanneauDroit'
 import ConnexionBancaireCard from './ConnexionBancaireCard'
@@ -754,8 +756,14 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   // associé reste hors des candidats d'une vente.
   // L'association d'un crédit dans sa fiche suit la section : sous le module de l'assurance maladie seul (OPT3), comme la
   // section de l'onglet ; fermé, la fiche n'en dit rien (sectionsDesModules.test.ts, l'exception AssociationDansLaFiche).
+  const importsDeLaSection = importsDeLaLecture(paiementsAssuranceMaladie.lu, dossierId)
   const associationOfferte = estOuvert('assurance_maladie', modulesOuverts)
-    && sectionAssuranceMaladie(codeNaf, importsDeLaLecture(paiementsAssuranceMaladie.lu, dossierId)).offerte
+    && sectionAssuranceMaladie(codeNaf, importsDeLaSection).offerte
+  // LE TIERS D'UNE PIÈCE « AUTRE » D'UN DOSSIER DE SANTÉ (PATIENT-FEC-Q1, lib/tiersDesPiecesEnSante.ts) : la contrepartie qu'un
+  // rapprochement écrit se compose sur la pièce préparée (`pieceAuxEcritures`). La règle reçoit le code NAF de la page et ce que
+  // la section a lu des imports (un import fait ici le prouve) ; le drapeau baissé, la règle d'hier, rien de lu de plus. Levée et
+  // pas encore lue, aucun rapprochement ne part (les deux lots retenus, « Associer » et le règlement groupé refusés au clic).
+  const tiersDesPieces = useRegleDuTiersDesPieces(dossierId, codeNaf, importsDeLaSection)
   const associesAssuranceMaladie = useMemo(
     () => associesPourLesVentes(ASSOCIATIONS_ASSURANCE_MALADIE_PREVUES, paiementsAssuranceMaladie.lu),
     [paiementsAssuranceMaladie.lu],
@@ -1232,6 +1240,8 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   }
 
   async function rapprocher(ligneId: string, pieceId: string): Promise<boolean> {
+    // La règle du tiers des pièces pas encore lue (le drapeau levé) : la contrepartie se composerait sur une provision.
+    if (tiersDesPieces.nonLue !== null) { window.alert(phraseDuTiersNonLu(tiersDesPieces.nonLue)); return false }
     const ligne = lignes.find((l) => l.id === ligneId)
     const pieceAvant = pieces.find((p) => p.id === pieceId)
     // Le second paiement d'une pièce déjà payée en partie : ce que la fiche refuse avant le clic se refuse ici aussi —
@@ -1279,7 +1289,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     // annuler ce qui a réussi — la contrepartie se recréera au prochain passage, elle est idempotente.
     if (ligne && piece) {
       try {
-        await synchroniserContrepartieBanque(dossierId, piece, ligne, modele, banquesDesMouvements)
+        await synchroniserContrepartieBanque(dossierId, pieceAuxEcritures(piece, tiersDesPieces.regle), ligne, modele, banquesDesMouvements)
       } catch (err) {
         window.alert(gesteDuCabinetCoupe(err, `le rapprochement est enregistré, ${ecritureDeBanque} peut-être créée`)
           ?? `Le rapprochement est enregistré, mais ${ecritureDeBanque} n'a pas pu être créée : ${messageErreur(err, 'raison inconnue')}`)
@@ -1594,6 +1604,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   // Suspendu sur une lecture partielle des parts : une pièce payée par une part non lue paraîtrait à régler,
   // et le refus d'un second paiement ne la verrait pas.
   async function reglerEnGroupe(ligne: LigneBancaire, parts: PartReglement[]): Promise<boolean> {
+    if (tiersDesPieces.nonLue !== null) { window.alert(phraseDuTiersNonLu(tiersDesPieces.nonLue)); return false }
     if (reglementsIncomplets) {
       window.alert(`Les parts des règlements groupés n'ont pas pu être lues en entier (${reglementsIncomplets}) : rechargez la page avant de régler plusieurs pièces.`)
       return false
@@ -1638,7 +1649,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         // ailleurs, la part n'en est qu'une fraction, et l'aligner sur elle seule fausserait la pièce (voir
         // lib/reglementBanque.ts). Une pièce en devise quitte ainsi son cours provisoire.
         const piece = await reglerSiLibre(pieceAvant, ligne.id, part.montant)
-        await synchroniserContrepartieBanque(dossierId, piece, { id: ligne.id, date: ligne.date, montant: part.montant, compte_bancaire_id: ligne.compte_bancaire_id }, modele, banquesDesMouvements)
+        await synchroniserContrepartieBanque(dossierId, pieceAuxEcritures(piece, tiersDesPieces.regle), { id: ligne.id, date: ligne.date, montant: part.montant, compte_bancaire_id: ligne.compte_bancaire_id }, modele, banquesDesMouvements)
       } catch (err) {
         const coupee = coupure(err)
         if (coupee !== null) { window.alert(coupee); return true }
@@ -1954,9 +1965,10 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   // facture paraît à rapprocher, et la base refuserait le lot entier (G2).
   const lotAutomatiqueSuspendu = lignesIncompletes ?? piecesIncompletes ?? referencesIncompletes ?? reglementsIncomplets
     ?? (modele.mode === 'tresorerie' ? piecesFigees.motif : null) ?? ventesRetenues ?? paiementsDeLaCaisseIncomplets
+    ?? tiersDesPieces.nonLue
   // Les échéances de cotisation aussi : une échéance non lue laisserait certaine une paire que son mouvement lui dispute.
   const lotCertainSuspendu = lignesIncompletes ?? piecesIncompletes ?? referencesIncompletes ?? reglementsIncomplets ?? ventesRetenues
-    ?? paiementsDeLaCaisseIncomplets
+    ?? paiementsDeLaCaisseIncomplets ?? tiersDesPieces.nonLue
   // ET UNE LECTURE PAS ENCORE REVENUE NON PLUS. Pendant une relecture — celle qui suit l'import d'un relevé, le retrait
   // d'une règle —, les deux lots restent à l'écran sur le plan d'AVANT : un mouvement tout juste importé, jumeau de
   // celui que le plan rapproche, n'y est pas encore, et la pièce y paraît seule candidate. Ils attendent la fin de la
@@ -2121,7 +2133,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
 
         try {
           const piece = await reglerSiLibre(a.piece, a.ligne.id, a.ligne.montant)
-          await synchroniserContrepartieBanque(dossierId, piece, a.ligne, modele, banquesDesMouvements)
+          await synchroniserContrepartieBanque(dossierId, pieceAuxEcritures(piece, tiersDesPieces.regle), a.ligne, modele, banquesDesMouvements)
         } catch (err) {
           // La pièce est validée et le mouvement rapproché ; seule la contrepartie comptable manque.
           // On le dit plutôt que de laisser croire que tout est passé.
@@ -2233,7 +2245,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
             const pieceAvant = pieces.find((p) => p.id === m.pieceId)
             if (!ligne || !pieceAvant) return
             const piece = await reglerSiLibre(pieceAvant, ligne.id, ligne.montant)
-            await synchroniserContrepartieBanque(dossierId, piece, ligne, modele, banquesDesMouvements)
+            await synchroniserContrepartieBanque(dossierId, pieceAuxEcritures(piece, tiersDesPieces.regle), ligne, modele, banquesDesMouvements)
           }),
       )
       const contrepartiesEnEchec = contreparties.filter((r) => r.status === 'rejected')

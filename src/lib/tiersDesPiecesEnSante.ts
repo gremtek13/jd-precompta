@@ -68,3 +68,41 @@ export function piecesAuxEcritures<P extends Pick<Piece, 'type_piece' | 'tiers'>
   const preparees = pieces.map((p) => pieceAuxEcritures(p, regle))
   return preparees.every((p, i) => p === pieces[i]) ? (pieces as P[]) : preparees
 }
+
+/** La règle telle qu'un écran la tient (`useRegleDuTiersDesPieces`, lib/regleDuTiersDesPiecesLecture.ts) : la règle que reçoit la
+ *  préparation de ses pièces, et ce qui manque pour la connaître. `nonLue` nul : connue — le drapeau baissé (la règle d'hier), ou
+ *  ses lectures revenues. Non nul : rien de ce qui compose ou exporte les écritures d'une pièce ne part — la règle du côté fermé
+ *  (le dossier tenu pour de santé) n'est qu'une provision, que le code NAF ou les imports, une fois lus, peuvent retourner. */
+export interface RegleDuTiersLue {
+  readonly regle: TiersDesPiecesEnSante
+  readonly nonLue: string | null
+}
+
+/** Le drapeau baissé : la règle d'hier, connue, sans rien lire. */
+export const REGLE_DU_TIERS_D_HIER: RegleDuTiersLue = { regle: TIERS_DES_PIECES_COMME_HIER, nonLue: null }
+
+/** Ce qui retient une écriture tant que la règle n'est pas lue : un motif, comme ceux des lectures incomplètes, que l'écran
+ *  place dans sa phrase (le cabinet seul compose). */
+export const MOTIF_DU_TIERS_NON_LU = 'le code NAF du dossier ou ses imports de l’assurance maladie ne sont pas encore lus'
+
+/** La phrase d'un geste retenu par ce motif. */
+export function phraseDuTiersNonLu(motif: string): string {
+  return `La règle du nom porté par une pièce « autre » d’un dossier de santé n’est pas encore connue (${motif}) : ses écritures attendent, elles pourraient porter ce nom.`
+}
+
+/**
+ * La règle d'un écran, d'après le code NAF que la page a lu (`undefined` pas encore lu), ce que la lecture des imports a compté
+ * (`importsDesComptes` ; `null`, pas encore revenue) et ce que l'écran sait déjà de ses propres imports (l'onglet Banque, par la
+ * lecture de sa section, `importsDeLaLecture` ; `null` sinon), sans défaut. Un import que l'écran a lu, même après le compte (un
+ * import fait depuis), prouve un import. Une lecture refusée ou partielle rend `inconnu` : le côté fermé, de santé. Le drapeau
+ * baissé, la règle d'hier, rien d'attendu.
+ */
+export function regleDuTiersLue(
+  codeNaf: string | null | undefined, importsComptes: ImportsDeLaSection | null, importsDeLEcran: ImportsDeLaSection | null,
+): RegleDuTiersLue {
+  if (!TIERS_TU_DES_PIECES_AUTRES_EN_SANTE_PREVU) return REGLE_DU_TIERS_D_HIER
+  const prouve = importsComptes === 'au-moins-un' || importsDeLEcran === 'au-moins-un'
+  const imports: ImportsDeLaSection = prouve ? 'au-moins-un' : importsComptes ?? 'inconnu'
+  const lue = codeNaf !== undefined && (importsComptes !== null || prouve)
+  return { regle: regleDuTiersDesPieces(codeNaf, imports), nonLue: lue ? null : MOTIF_DU_TIERS_NON_LU }
+}

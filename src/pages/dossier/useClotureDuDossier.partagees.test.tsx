@@ -6,6 +6,7 @@ import { ExercicesValidesProvider } from '../../context/ExercicesValidesContext'
 import { modeleDeTest } from '../../test/modeles'
 import { lireLesLecturesPartagees } from '../../lib/lecturesPartageesDuDossier'
 import { useClotureDuDossier } from './useClotureDuDossier'
+import { REGLE_DU_TIERS_D_HIER } from '../../lib/tiersDesPiecesEnSante'
 
 // CLÔTURE DANS L'ONGLET RÉVISION : SES LECTURES, C'EST L'ONGLET QUI LES LUI PASSE (04/12/2026, lib/lecturesPartageesDuDossier.ts).
 // En « de_l_appelant », le crochet ne lit rien de lui-même ; `chargerAvec` lui donne les lectures que l'onglet prend une fois pour la
@@ -47,7 +48,7 @@ function monter(lectures: 'propres' | 'de_l_appelant') {
   )
   return renderHook(() => useClotureDuDossier({
     dossierId: 'd1', assujettiTva: false, periodiciteTva: 'trimestrielle', modele: modeleDeTest('tresorerie'), ventesParLesFactures: false,
-    lectures,
+    lectures, tiersDesPieces: REGLE_DU_TIERS_D_HIER,
   }), { wrapper: enveloppe })
 }
 

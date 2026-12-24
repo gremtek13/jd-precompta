@@ -26,16 +26,12 @@ const MODULES_DES_ENTREES = new Set([
 ])
 const PREPARATION = /\bpieces?AuxEcritures\(/
 
-// Les fichiers qui composent ou exportent encore sans la règle (24/12/2026, la règle préparée, le drapeau baissé) : chacun lit les
-// pièces du dossier et doit recevoir le code NAF et les imports de l'assurance maladie (`regleDuTiersDesPieces`) avant que le drapeau
-// se lève — l'onglet Écritures (la génération, « Régénérer », le FEC, la piste et le paquet d'archive qu'elle nourrit), Banque (la
-// contrepartie d'un rapprochement), Immobilisations (l'acquisition d'un bien) et Clôture (les colonnes du FEC que la validation fige).
-const EXCEPTIONS: Record<string, number> = {
-  'pages/dossier/EcrituresTab.tsx': 1,
-  'pages/dossier/BanqueTab.tsx': 1,
-  'pages/dossier/ImmobilisationsTab.tsx': 1,
-  'pages/dossier/useClotureDuDossier.ts': 1,
-}
+// Les fichiers qui composent ou exportent encore sans la règle : AUCUN depuis le 24/12/2026 — l'onglet Écritures (la génération,
+// « Régénérer », le FEC, la piste et le paquet d'archive qu'elle nourrit, l'export vers un logiciel), Banque (la contrepartie d'un
+// rapprochement), Immobilisations (l'inscription d'un bien depuis sa facture) et la lecture de Clôture (les colonnes du FEC que la
+// validation fige) préparent leurs pièces (`useRegleDuTiersDesPieces`, lib/regleDuTiersDesPiecesLecture.ts). Un appelant neuf qui
+// composerait sans elle rouvre la liste, et retient le drapeau.
+const EXCEPTIONS: Record<string, number> = {}
 
 function sources(dossier: string): string[] {
   return readdirSync(dossier).flatMap((nom) => {
@@ -95,7 +91,8 @@ describe('PATIENT-FEC-Q1 : les appelants des compositions et des exports d’une
   })
 
   it('le drapeau ne se lève pas tant qu’un appelant compose sans la règle', () => {
-    if (TIERS_TU_DES_PIECES_AUTRES_EN_SANTE_PREVU) expect(EXCEPTIONS).toEqual({})
-    else expect(Object.keys(EXCEPTIONS).length).toBeGreaterThan(0)
+    // Plus aucun ne le retient : seule la réponse du cabinet le lève (PATIENT-FEC-Q1). Levé, aucune exception n'est admise.
+    if (TIERS_TU_DES_PIECES_AUTRES_EN_SANTE_PREVU) expect(releve).toEqual({})
+    expect(EXCEPTIONS).toEqual({})
   })
 })

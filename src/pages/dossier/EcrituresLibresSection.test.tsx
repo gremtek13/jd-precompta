@@ -15,6 +15,7 @@ import { modeleDeTest } from '../../test/modeles'
 import { ventesFactureesVides } from '../../test/ventesFacturees'
 import { SORTIES_ABSENTES } from '../../lib/sortieDImmobilisation'
 import { VEHICULES_AU_REEL_ABSENTS } from '../../lib/vehiculesAuReelDeLa2035'
+import { REGLE_DU_TIERS_D_HIER } from '../../lib/tiersDesPiecesEnSante'
 
 // LA SECTION « ÉCRITURES DE L'EXPERT-COMPTABLE » (EL5) : ce qu'aucun calcul pur ne voit — une lecture partielle n'offre AUCUN
 // geste ; le refus du module se dit avant le clic et retient le bouton ; deux clics dans le même `act` ne font qu'UN appel ; la
@@ -96,7 +97,7 @@ const PIECES: Piece[] = [
 ]
 
 const relire = vi.fn(async () => {})
-const REGLAGES = { assujettiTva: false, periodiciteTva: 'trimestrielle' as const, modele: modeleDeTest('tresorerie'), ventesParLesFactures: false }
+const REGLAGES = { assujettiTva: false, periodiciteTva: 'trimestrielle' as const, modele: modeleDeTest('tresorerie'), ventesParLesFactures: false, tiersDesPieces: REGLE_DU_TIERS_D_HIER }
 function monter(
   lecture: LectureDesEcrituresLibres | null,
   o: { ouverture?: string | null | undefined; pieces?: Piece[]; piecesIncompletes?: string | null } = {},

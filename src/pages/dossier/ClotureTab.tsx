@@ -44,6 +44,7 @@ import type {
 import BrouillonBanner from '../../components/BrouillonBanner'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { useClotureDuDossier } from './useClotureDuDossier'
+import { useRegleDuTiersDesPieces } from '../../lib/regleDuTiersDesPiecesLecture'
 import { messageErreur } from '../../lib/messageErreur'
 import { CATEGORIE_NON_MODIFIEE, categorieCommuneNonReglable, categorieReglableIci } from '../../lib/categoriesCommunes'
 import VoletSocialCard from './VoletSocialCard'
@@ -94,8 +95,11 @@ import type { FicheDemandee } from '../../lib/ficheDemandee'
 // par exercice dit ce qui l'empêche, valide, puis montre l'exercice validé (ValidationExerciceCard). Un
 // exercice validé en trésorerie montre la 2035 TELLE QU'ELLE A ÉTÉ VALIDÉE — l'instantané gardé par la
 // base —, pas un calcul d'aujourd'hui, et dit les cases où un nouveau calcul ne la retrouverait plus.
-export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodiciteTva, modele, ventesParLesFactures, onNavigate }: {
+export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodiciteTva, modele, ventesParLesFactures, codeNaf, onNavigate }: {
   dossierId: string
+  // `dossiers.code_naf` tel que la page l'a lu (`undefined` : pas encore lu), sans défaut : la règle du tiers d'une pièce « autre »
+  // d'un dossier de santé (PATIENT-FEC-Q1) le lit, le drapeau levé seulement — la demande de validation porte les colonnes du FEC.
+  codeNaf: string | null | undefined
   assujettiTva: boolean
   // Le statut de TVA du dossier (`dossiers.statut_tva`) : la case CV ou AT du cadre 1 de la 2035-A, déduite (lib/casesDeduites2035.ts).
   // Sans valeur par défaut : un appelant qui l'oublierait laisserait la case vide sans le savoir.
@@ -109,6 +113,7 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
   // `filtre` : le filtre de Banque qui montre ce qu'une phrase compte (VUE-Q3 (A), lib/filtreDeBanqueDemande.ts).
   onNavigate?: (tab: DossierTab, fiche?: FicheDemandee, filtre?: FiltreDeBanque) => void
 }) {
+  const tiersDesPieces = useRegleDuTiersDesPieces(dossierId, codeNaf, null)
   const {
     modeComptable, estChef, isSuperAdmin, categories, piecesValidees,
     lectureIncomplete, lectureDesSaisies, saisiesIncompletes,
@@ -135,7 +140,7 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
     csgSansVentilation, amortissementsSansJustificatif, echeancesManquantes, interetsManquants,
     amortissementsVehicules, vehiculesNonCalcules, concordances,
     negatives, motifDeLa2035, ventesDeLaVueDEnsemble,
-    entete, validationDe } = useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, modele, ventesParLesFactures, lectures: 'propres' })
+    entete, validationDe } = useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, modele, ventesParLesFactures, lectures: 'propres', tiersDesPieces })
   const { ouverts: modulesOuverts } = useModulesOuverts()
   // CE QUE DIT UN PDF, SOUS LE BOUTON QUI L'A DEMANDÉ (relecture adverse du 12/12/2026) : une case non placée, la case AJ ou le
   // code du praticien « à saisir », le cadre 7, un début d'activité illisible accompagnent un PDF PRODUIT — une attention, pas une

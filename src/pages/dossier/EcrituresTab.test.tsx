@@ -16,6 +16,7 @@ import { ECRITURES_LIBRES_PREVUES } from '../../lib/ecritureLibre'
 import { ModulesFournis } from '../../context/ModulesOuverts'
 import { phraseDuModuleFerme } from '../../lib/moduleFerme'
 import { typo } from '../../lib/typographie'
+import { MOTIF_DU_TIERS_NON_LU, phraseDuTiersNonLu } from '../../lib/tiersDesPiecesEnSante'
 
 // L'ONGLET QUI PRODUIT LES DEUX FICHIERS OFFICIELS du projet — le FEC et la piste d'audit. Un défaut
 // ici ne reste pas à l'écran : il part chez un vérificateur. Ce test vise donc les trois choses
@@ -62,6 +63,9 @@ const faux = vi.hoisted(() => ({
   // Retient les LECTURES qui suivent une insertion jusqu'à ce que le test relâche : c'est la fenêtre
   // de la relecture, pendant laquelle un second clic ne doit rien renvoyer.
   retenirApresInsertion: false,
+  // Le compte des imports de l'assurance maladie retenu (la règle du tiers en santé, PATIENT-FEC-Q1) : la fenêtre où la règle
+  // n'est pas encore connue.
+  comptesRetenus: null as Promise<void> | null,
   retenue: null as Promise<void> | null,
   relacher: null as (() => void) | null,
   // Les mises à jour envoyées, dans l'ordre — celle du modèle comptable sur `dossiers` comprise.
@@ -243,6 +247,7 @@ vi.mock('../../lib/supabase', async () => {
               ? toutes.slice(debut, debut + taille)
               : toutes.slice(debut, Math.min(debut + taille, muet))
             const reponse = { data: rendu, error: null, count: toutes.length }
+            if (faux.comptesRetenus && table.startsWith('imports_')) return faux.comptesRetenus.then(() => reponse).then(suite)
             return (faux.retenue ?? Promise.resolve()).then(() => reponse).then(suite)
           },
           // Une mise à jour LUE AVEC SA LIGNE (`.select('id').maybeSingle()`) : la base rend la ligne modifiée, ou rien —
@@ -288,6 +293,11 @@ vi.mock('../../lib/profilsDExport', async (original) => {
   return { ...vrai, get EXPORT_VERS_UN_LOGICIEL_OFFERT() { return drapeauExport.leve ?? false } }
 })
 afterEach(() => { drapeauExport.leve = undefined })
+// LE TIERS D'UNE PIÈCE « AUTRE » D'UN DOSSIER DE SANTÉ (PATIENT-FEC-Q1) : le drapeau joué par un accesseur, baissé comme le vrai
+// tant qu'un cas ne le lève pas.
+const drapeauTiers = vi.hoisted(() => ({ leve: false }))
+vi.mock('../../lib/tiersDesPiecesEnSanteDrapeau', () => ({ get TIERS_TU_DES_PIECES_AUTRES_EN_SANTE_PREVU() { return drapeauTiers.leve } }))
+afterEach(() => { drapeauTiers.leve = false; faux.comptesRetenus = null })
 // Les réglages gardés de l'export (EXP-Q4, `REGLAGES_D_EXPORT_PREVUS`) : BAISSÉS ici, quel que soit le vrai — l'export que l'onglet
 // monte se joue avec les réglages proposés d'hier ; les réglages gardés sont éprouvés par ExportVersUnLogiciel.test.tsx.
 vi.mock('../../lib/reglagesDExport', async (original) => {
@@ -413,12 +423,14 @@ function ChoixDeLExercice({ annee }: { annee: ValeurAnnee }) {
   return <button type="button" onClick={() => setAnnee(annee)}>Choisir l’exercice {String(annee)} (test)</button>
 }
 
-function Onglet({ assujettiTva, modeleInitial, annee, valides, autreExercice, dossierId = 'dossier-de-test', dossierSiret = '12345678901234' }: {
+function Onglet({ assujettiTva, modeleInitial, annee, valides, autreExercice, dossierId = 'dossier-de-test', dossierSiret = '12345678901234', codeNaf = null }: {
   assujettiTva: boolean; modeleInitial: ModeleComptable; annee: ValeurAnnee; valides: readonly number[]; autreExercice?: ValeurAnnee
   // Un autre dossier sous le même onglet monté, comme la page du dossier le fait d'un dossier à l'autre.
   dossierId?: string
   // Le SIRET du dossier, que le nom du FEC porte (article A47 A-1).
   dossierSiret?: string | null
+  // Le code NAF lu par la page (PATIENT-FEC-Q1) : nul d'ordinaire.
+  codeNaf?: string | null
 }) {
   const [modele, setModele] = useState(modeleInitial)
   // La version du dossier lu, comme la page la tient (VERS-Q2) : celle de la ligne en base au montage, puis celle que chaque
@@ -428,7 +440,7 @@ function Onglet({ assujettiTva, modeleInitial, annee, valides, autreExercice, do
   return (
     <ContexteDossier annee={annee} valides={valides}>
       {autreExercice !== undefined && <ChoixDeLExercice annee={autreExercice} />}
-      <EcrituresTab periodiciteTva="trimestrielle"
+      <EcrituresTab codeNaf={codeNaf} periodiciteTva="trimestrielle"
         dossierId={dossierId} dossierNom="Dossier de test" dossierSiret={dossierSiret} assujettiTva={assujettiTva}
         modele={modele}
         ventesParLesFactures={false}
@@ -4287,5 +4299,73 @@ describe('EcrituresTab — relues avant d’écrire, contre un autre onglet', ()
     expect(await screen.findByText(/Les écritures de cette pièce ont changé depuis la lecture de cet écran/)).toBeTruthy()
     // Relu : la note, écrite avec sa contrepartie par l'autre onglet, ne se dit plus « à régénérer ».
     await waitFor(() => expect(screen.queryByText('1 à régénérer')).toBeNull())
+  })
+})
+
+// PATIENT-FEC-Q1 : « Générer » et « Régénérer » écrivent une pièce « autre » d'un dossier de santé « Pièce du JJ/MM/AAAA », le
+// drapeau levé ; baissé, sous le nom qu'elle porte, comme hier, et aucune lecture de plus ne part.
+describe('EcrituresTab — le tiers d’une pièce « autre » d’un dossier de santé', () => {
+  const IMPORTS = ['imports_assurance_maladie', 'imports_factures_assurance_maladie']
+  const autre = (o: Record<string, unknown> = {}) => piece({ type_piece: 'autre', tiers: 'Mme PATIENTE FICTIVE', ...o })
+  const libelles = () => faux.insertions.flatMap((i) => i.lignes.map((l) => l.libelle))
+  const monterEnSante = () => render(<Onglet assujettiTva={false} modeleInitial={TRESORERIE} annee={2025} valides={[]} codeNaf="86.90D" />)
+
+  it('baissé : « Générer » écrit le nom porté, et les imports ne se comptent pas', async () => {
+    poser({ pieces: [autre()], lignes_bancaires: [paiement()] })
+    faux.tablesDemandees = []
+    monterEnSante()
+    const bouton = await screen.findByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
+    await act(async () => { bouton.click() })
+    expect(new Set(libelles())).toEqual(new Set(['Mme PATIENTE FICTIVE']))
+    expect(faux.tablesDemandees.filter((t) => IMPORTS.includes(t))).toEqual([])
+  })
+
+  it('levé : « Générer » écrit « Pièce du 10/03/2025 », après le compte des imports', async () => {
+    drapeauTiers.leve = true
+    poser({ pieces: [autre()], lignes_bancaires: [paiement()] })
+    faux.tablesDemandees = []
+    monterEnSante()
+    const bouton = await screen.findByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
+    await waitFor(() => expect(bouton.hasAttribute('disabled')).toBe(false))
+    await act(async () => { bouton.click() })
+    expect(libelles().length).toBeGreaterThan(0)
+    expect(new Set(libelles())).toEqual(new Set(['Pièce du 10/03/2025']))
+    expect(faux.tablesDemandees.filter((t) => IMPORTS.includes(t)).sort()).toEqual(IMPORTS)
+  })
+
+  it('levé : tant que les imports ne sont pas comptés, « Générer » attend et le dit ; rien ne s’écrit', async () => {
+    drapeauTiers.leve = true
+    let relacher = () => {}
+    faux.comptesRetenus = new Promise<void>((r) => { relacher = r })
+    poser({ pieces: [autre()], lignes_bancaires: [paiement()] })
+    monterEnSante()
+    const bouton = await screen.findByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
+    expect(bouton.hasAttribute('disabled')).toBe(true)
+    expect(bouton.getAttribute('title')).toBe(phraseDuTiersNonLu(MOTIF_DU_TIERS_NON_LU))
+    await act(async () => { bouton.click() })
+    expect(faux.insertions).toEqual([])
+    await act(async () => { relacher() })
+    await waitFor(() => expect(bouton.hasAttribute('disabled')).toBe(false))
+  })
+
+  it('levé : « Régénérer » réécrit « Pièce du 10/03/2025 » ; la liste de l’onglet montre encore le nom porté', async () => {
+    drapeauTiers.leve = true
+    poser({ pieces: [autre({ montant_ttc: 150 })], lignes_bancaires: [paiement({ montant: -150 })], ecritures_brouillon: [ecriture({ libelle: 'Mme PATIENTE FICTIVE' })] })
+    monterEnSante()
+    const regenerer = await screen.findByRole('button', { name: 'Régénérer' })
+    expect(screen.getAllByText('Mme PATIENTE FICTIVE').length).toBeGreaterThan(0)
+    await waitFor(() => expect(regenerer.hasAttribute('disabled')).toBe(false))
+    await act(async () => { regenerer.click() })
+    await waitFor(() => expect(faux.insertions).toHaveLength(1))
+    expect(new Set(libelles())).toEqual(new Set(['Pièce du 10/03/2025']))
+  })
+
+  it('baissé : « Régénérer » réécrit le nom porté, comme hier', async () => {
+    poser({ pieces: [autre({ montant_ttc: 150 })], lignes_bancaires: [paiement({ montant: -150 })], ecritures_brouillon: [ecriture({ libelle: 'Mme PATIENTE FICTIVE' })] })
+    monterEnSante()
+    const regenerer = await screen.findByRole('button', { name: 'Régénérer' })
+    await act(async () => { regenerer.click() })
+    await waitFor(() => expect(faux.insertions).toHaveLength(1))
+    expect(new Set(libelles())).toEqual(new Set(['Mme PATIENTE FICTIVE']))
   })
 })

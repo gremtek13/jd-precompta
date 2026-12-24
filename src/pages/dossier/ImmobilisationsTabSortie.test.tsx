@@ -83,7 +83,7 @@ const exercicesDeLaCarte = () => {
 }
 
 const monter = () => render(
-  <AvecExercicesValides annees={[]}><ImmobilisationsTab dossierId="dossier-de-test" assujettiTva={false} plan={PLAN_PAR_DEFAUT} mode="tresorerie" /></AvecExercicesValides>,
+  <AvecExercicesValides annees={[]}><ImmobilisationsTab codeNaf={null} dossierId="dossier-de-test" assujettiTva={false} plan={PLAN_PAR_DEFAUT} mode="tresorerie" /></AvecExercicesValides>,
 )
 
 beforeEach(() => {
