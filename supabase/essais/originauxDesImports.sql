@@ -145,9 +145,10 @@ begin
       -- La préparée 52 (`adresse_de_reponse`) ajoute à la fonction ses lignes de l'adresse de réponse, que adresseDeReponse.sql
       -- juge, et la préparée 66 (`adresse_de_reponse_confirmee`) celles de son état, qu'adresseDeReponseConfirmee.sql juge :
       -- retirées avant l'empreinte, comme les trois de la borne, elles laissent juger le reste à l'octet près, avant comme après
-      -- elles.
+      -- elles. Le corps se lit ses fins de ligne `\r\n` ramenées à `\n` : la 66 collée dans l'éditeur SQL de Supabase les y laisse
+      -- (l'épreuve du collage en CRLF du 24/12/2026 l'a vu, la seule empreinte d'un essai qui ne les ramenait pas).
       ('0f', 'valeur', 'la fonction des paramètres : la version d''avant à l''octet près, plus les trois lignes de la borne du logo (et celles de l''adresse de réponse, avec les préparées 52 et 66)', 'proprietaire', null,
-        $q$select md5(replace(replace(replace(replace(replace(regexp_replace(regexp_replace(regexp_replace(replace(pg_get_functiondef('public.enregistrer_parametres_facturation(uuid, uuid, jsonb)'::regprocedure),
+        $q$select md5(replace(replace(replace(replace(replace(regexp_replace(regexp_replace(regexp_replace(replace(replace(pg_get_functiondef('public.enregistrer_parametres_facturation(uuid, uuid, jsonb)'::regprocedure), chr(13), ''),
              E'      -- A8d2a (migration originaux_des_imports) : le seau des ventes porte aussi les originaux des factures reprises,\n      -- jusqu''à 20 Mio ; un logo reste sous 500 Kio, la plus petite des deux bornes (celle du seau, si on l''abaisse).\n      v_borne := least(v_borne, 512000);\n', ''),
              '  -- 10\. L''adresse de réponse des e-mails du dossier .*?\n    v_adresse := p_parametres->>''adresse_de_reponse'';\n  end if;\n\n', ''),
              '\n  -- L''état de l''adresse de réponse \(MAIL-REPONSE-Q2 \(C\).*?\n    v_etat_adresse := ''proposee'';\n    v_adresse_posee_par := auth\.uid\(\);\n  end if;\n', ''),
