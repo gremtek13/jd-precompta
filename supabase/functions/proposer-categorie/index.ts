@@ -381,6 +381,103 @@ async function refusDuModule(
 }
 // ── FIN OPTION DU CABINET ────────────────────────────────────────────────────────────────────────────────────────────
 
+// UNE PIÈCE « AUTRE » D'UN DOSSIER DE SANTÉ NE PART PAS AU MODÈLE (PATIENT-CAT-Q1, réponse (A) recommandée, préparée le 24/12/2026
+// derrière cette constante BAISSÉE, pas tranchée). Son texte lu peut nommer un patient (une feuille de soins, un décompte), que
+// l'assistant tait déjà dans un dossier de santé (PATIENT-Q3). Levée, la fonction la refuse en 422, comme une pièce de vente
+// (PATIENT-Q1) : sur son type ENREGISTRÉ comme sur celui que la fiche affiche, après l'appelant et le module, avant toute lecture du
+// texte et toute dépense. « Dossier de santé » : la règle de la section de l'assurance maladie, au côté fermé, par le bloc COPIE
+// sectionAssuranceMaladie ci-dessous (celui de l'assistant, au caractère près) — le code NAF et les deux imports comptés, lus AU
+// JETON DE L'APPELANT ; une lecture refusée ou illisible tient le dossier pour un dossier de santé, comme l'assistant. Baissée,
+// rien ne se lit de plus : la réponse d'hier, à l'octet. Sa jumelle de l'application : `REFUS_DES_PIECES_AUTRES_EN_SANTE`
+// (src/lib/propositionDeCategorieOfferte.ts), qui retire le bouton de la fiche dans les mêmes cas.
+const REFUS_DES_PIECES_AUTRES_EN_SANTE = false
+const REFUS_D_UNE_PIECE_AUTRE_EN_SANTE = "Une pièce « autre » d’un dossier de santé ne reçoit pas de proposition de catégorie : son texte peut nommer un patient au modèle. Choisissez sa catégorie à la main."
+
+// ── DÉBUT COPIE sectionAssuranceMaladie ──────────────────────────────────────────────────────────────────────────────
+// LA RÈGLE DE LA SECTION, COPIÉE DANS L'ASSISTANT (PATIENT-Q3 (A), 02/12/2026). L'original vit ici ; il est copié À L'IDENTIQUE
+// dans agent-comptable, auto-portée, qui en tire le dossier de SANTÉ où une pièce « autre » et l'écriture d'un crédit qui cite
+// une pièce ne nomment plus personne au modèle (`dossierDeSanteAuModele`) ; sectionAssuranceMaladieCopie.test.ts compare la
+// copie au caractère près et l'exécute contre l'original.
+
+/** Pourquoi le CODE offre la section ou non : `sante` (la division 86) et `liste` (la liste fermée), les seules qui l'offrent ; `non-lu`, le dossier (ou sa colonne) pas encore lu ;
+ *  `absent`, aucun code au dossier ; `illisible`, un code qui n'a pas la forme d'un code NAF ; `hors-sante`, un code NAF
+ *  lisible hors de la division 86 et de la liste fermée. */
+export type RaisonDuCode = 'sante' | 'liste' | 'non-lu' | 'absent' | 'illisible' | 'hors-sante'
+
+/** Pourquoi la section s'offre ou non : la raison du code, ou `imports` — offerte par des imports déjà en base alors que le
+ *  code ne l'offrirait pas (NOE4Q1-Q2 (A)). */
+export type RaisonDeLaSection = RaisonDuCode | 'imports'
+
+/** Ce que l'écran sait des imports du dossier : `au-moins-un`, une ligne lue ; `aucun`, la liste lue EN ENTIER et vide ;
+ *  `inconnu`, rien de sûr (pas revenue, refusée, partielle sans ligne, drapeau baissé). Seul `au-moins-un` change la règle. */
+export type ImportsDeLaSection = 'au-moins-un' | 'aucun' | 'inconnu'
+
+export interface SectionAssuranceMaladie {
+  readonly offerte: boolean
+  readonly raison: RaisonDeLaSection
+  /** Ce que le code seul décide, que les imports l'emportent ou non : la phrase du cabinet le dit avec eux. */
+  readonly raisonDuCode: RaisonDuCode
+  /** Le code lu, sous la forme « 86.90D », quand il a la forme d'un code NAF ; nul sinon. */
+  readonly code: string | null
+}
+
+/** La division de la santé humaine (NAF rév. 2, section Q). */
+export const DIVISION_DE_LA_SANTE = '86'
+
+/** Les codes hors de la division 86 qui offrent aussi la section (NOE4Q1-Q1 (B)), sous la forme de SIRENE ; liste FERMÉE. */
+export const CODES_HORS_DE_LA_DIVISION: readonly string[] = ['47.73Z', '47.74Z', '47.78A', '49.32Z']
+
+const FORME_DU_CODE = /^(\d{2})\.?(\d{2})([A-Z])$/
+
+/** Le code NAF sous la forme « 86.90D », ou nul s'il n'en a pas la forme (les espaces de bord retirés, la lettre en
+ *  majuscule ; rien d'autre n'est corrigé). */
+export function codeNafLu(code: string): string | null {
+  const m = FORME_DU_CODE.exec(code.trim().toUpperCase())
+  return m ? `${m[1]}.${m[2]}${m[3]}` : null
+}
+
+/** Ce que le code NAF seul décide (NOE4-Q1 (C), NOE4Q1-Q1 (B)), et le code lu. */
+function regleDuCode(codeNaf: string | null | undefined): { raison: RaisonDuCode; code: string | null } {
+  if (codeNaf === undefined) return { raison: 'non-lu', code: null }
+  if (codeNaf === null || codeNaf.trim() === '') return { raison: 'absent', code: null }
+  const code = codeNafLu(codeNaf)
+  if (code === null) return { raison: 'illisible', code: null }
+  if (code.startsWith(`${DIVISION_DE_LA_SANTE}.`)) return { raison: 'sante', code }
+  if (CODES_HORS_DE_LA_DIVISION.includes(code)) return { raison: 'liste', code }
+  return { raison: 'hors-sante', code }
+}
+
+/** La règle de NOE4-Q1 (C), de NOE4Q1-Q1 (B) et de NOE4Q1-Q2 (A). `codeNaf` : la colonne `dossiers.code_naf` telle que
+ *  l'écran l'a lue — `undefined` tant que le dossier (ou cette colonne) n'est pas lu, `null` quand il n'en a pas. `imports` :
+ *  ce que l'écran sait des imports du dossier (`importsDeLaLecture`), sans valeur par défaut. */
+export function sectionAssuranceMaladie(codeNaf: string | null | undefined, imports: ImportsDeLaSection): SectionAssuranceMaladie {
+  const { raison, code } = regleDuCode(codeNaf)
+  if (raison === 'sante' || raison === 'liste') return { offerte: true, raison, raisonDuCode: raison, code }
+  if (imports === 'au-moins-un') return { offerte: true, raison: 'imports', raisonDuCode: raison, code }
+  return { offerte: false, raison, raisonDuCode: raison, code }
+}
+
+/** Ce que deux comptes des imports du dossier (`count` lu avec `head`, les paiements et le facturé) disent de leur existence :
+ *  un compte positif en prouve un ; `aucun` seulement si chaque compte est lu, sans erreur, et nul ; tout le reste `inconnu`. */
+export function importsDesComptes(comptes: readonly { count: number | null; error: unknown }[]): ImportsDeLaSection {
+  if (comptes.some((c) => c.error == null && typeof c.count === 'number' && c.count > 0)) return 'au-moins-un'
+  return comptes.length > 0 && comptes.every((c) => c.error == null && c.count === 0) ? 'aucun' : 'inconnu'
+}
+
+/** Les raisons du code qui ne disent pas un dossier hors de la santé (ASSIST3-Q2 (A), 14/12/2026) : aucun code, un code
+ *  illisible, ou pas encore lu. */
+const CODES_QUI_NE_DISENT_RIEN: readonly RaisonDuCode[] = ['absent', 'illisible', 'non-lu']
+
+/** Le dossier est-il de SANTÉ pour ce qui part au modèle de l'assistant (PATIENT-Q3 (A)) : la règle de la section, et le côté
+ *  fermé de la vie privée — des imports qu'on n'a pas pu compter, ou un code NAF qu'on ne lit pas (absent, illisible, pas
+ *  encore lu ; ASSIST3-Q2 (A)), le font tenir pour un dossier de santé. Seul un code NAF LISIBLE hors de la santé, sans import
+ *  compté, ne l'est pas. */
+export function dossierDeSanteAuModele(codeNaf: string | null | undefined, imports: ImportsDeLaSection): boolean {
+  const section = sectionAssuranceMaladie(codeNaf, imports)
+  return section.offerte || imports === 'inconnu' || CODES_QUI_NE_DISENT_RIEN.includes(section.raisonDuCode)
+}
+// ── FIN COPIE sectionAssuranceMaladie ────────────────────────────────────────────────────────────────────────────────
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders })
@@ -460,6 +557,19 @@ Deno.serve(async (req: Request) => {
     // Une pièce de vente mal typée « achat » n'est pas couverte (PATIENT-Q3) : c'est le type qui décide.
     if (piece.type_piece === "vente" || payload.typePiece === "vente") {
       return json({ error: "Une pièce de vente ne reçoit pas de proposition de catégorie : son texte nommerait le client au modèle. Choisissez sa catégorie à la main." }, 422)
+    }
+    // Une pièce « autre » d'un dossier de santé (PATIENT-CAT-Q1, constante baissée) : rien ne se lit tant qu'elle l'est.
+    if (REFUS_DES_PIECES_AUTRES_EN_SANTE && (piece.type_piece === "autre" || payload.typePiece === "autre")) {
+      const [lectureDuDossier, ...comptesDesImports] = await Promise.all([
+        supabaseAsCaller.from("dossiers").select("code_naf").eq("id", piece.dossier_id).maybeSingle(),
+        supabaseAsCaller.from("imports_assurance_maladie").select("id", { count: "exact", head: true }).eq("dossier_id", piece.dossier_id),
+        supabaseAsCaller.from("imports_factures_assurance_maladie").select("id", { count: "exact", head: true }).eq("dossier_id", piece.dossier_id),
+      ])
+      // Un dossier qui ne se lit pas : son code « pas lu », que la règle tient pour un dossier de santé.
+      const codeNaf = lectureDuDossier.error || !lectureDuDossier.data ? undefined : (lectureDuDossier.data as { code_naf: string | null }).code_naf
+      if (dossierDeSanteAuModele(codeNaf, importsDesComptes(comptesDesImports))) {
+        return json({ error: REFUS_D_UNE_PIECE_AUTRE_EN_SANTE }, 422)
+      }
     }
 
     const [lecture, lues] = await Promise.all([

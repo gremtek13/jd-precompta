@@ -64,6 +64,7 @@ vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ monCabinetId: nu
 import {
   TYPE_D_UNE_PIECE_CAISSE_ILLISIBLE, TYPE_D_UNE_PIECE_PAYEE_PAR_LA_CAISSE, TYPE_D_UNE_PIECE_RAPPROCHEE,
 } from '../../lib/typeDUnePieceReglee'
+import { TIERS_DES_PIECES_COMME_HIER } from '../../lib/tiersDesPiecesEnSante'
 const D = 'd1'
 const MODELE: ModeleComptable = { mode: 'tresorerie', compteNotesDeFrais: '455000', plan: PLAN_PAR_DEFAUT, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT }
 const HORS_DE_FRANCE: DonneesHorsDeFrance = {
@@ -98,7 +99,7 @@ const PAYE = operation({ id: 'pa', genre: 'paiement', date: '2026-03-05', montan
 function monter(c: CaisseDeLaPiece | null, p: Piece = piece(), rapprochee = false) {
   return render(
     <AvecExercicesValides>
-      <FichePiece
+      <FichePiece santeDuDossier={TIERS_DES_PIECES_COMME_HIER}
         dossierId={D} categories={[]} sousDossiers={[]} tiersCategories={[]} tiersCategoriesCabinet={[]} tiersConnus={[]}
         piece={p} commentaires={[]} onClose={() => {}} onSaved={() => {}} onCommentaireAjoute={() => {}} onCommentaireSupprime={() => {}}
         horsDeFrance={HORS_DE_FRANCE} caisse={c} rapprochee={rapprochee}

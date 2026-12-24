@@ -43,6 +43,25 @@ vi.mock('./bornesStockage', async (importOriginal) => {
   }
 })
 
+// PATIENT-PACK-Q1 (A) : le drapeau du pack sans nom de patient, joué dans ses deux états (baissé par défaut, l'état réel), et la
+// lecture de la santé du dossier, simulée : le faux client ci-dessous ne la sert pas, et un appel baissé serait une faute.
+const santeDuPack = {
+  leve: false,
+  lu: { codeNaf: '69.20Z' as string | null | undefined, imports: 'aucun' as 'aucun' | 'au-moins-un' | 'inconnu' },
+  lectures: 0,
+}
+vi.mock('./packSansNomDePatientDrapeau', () => ({
+  get PACK_SANS_NOM_DE_PATIENT_PREVU() {
+    return santeDuPack.leve
+  },
+}))
+vi.mock('./santeDuDossierLecture', () => ({
+  lireLaSanteDuDossier: async () => {
+    santeDuPack.lectures += 1
+    return santeDuPack.lu
+  },
+}))
+
 vi.mock('./supabase', () => {
   type Table = 'pieces' | 'categories' | 'imports_factures' | 'factures_importees' | 'factures_emises'
   const requete = (table: Table) => {
@@ -133,6 +152,7 @@ async function feuilles(excelBlob: Blob): Promise<Record<string, unknown[][]>> {
 const cheminsDuZip = (zip: JSZip) => Object.keys(zip.files).filter((f) => !zip.files[f].dir)
 
 beforeEach(() => {
+  santeDuPack.leve = false
   etat.pieces = { data: [], error: null }
   etat.sansDate = { data: [], error: null }
   etat.categories = { data: CATEGORIES, error: null }
@@ -659,5 +679,91 @@ describe('PATIENT-PACK-Q1 : le pack dit le tiers et le nom déposé d’une piè
     expect(JSON.stringify(f['Pièces à valider'])).toContain('Note_Mme_PATIENTE_DUPONT.pdf')
     expect(JSON.stringify(f['Pièces sans date'])).toContain('Note_Mme_PATIENTE_DUPONT.pdf')
     expect(resultat.sansDate).toEqual(['Mme PATIENTE DUPONT — Note_Mme_PATIENTE_DUPONT.pdf'])
+  })
+})
+
+// PATIENT-PACK-Q1 (A), PRÉPARÉE LE 24/12/2026 DERRIÈRE `PACK_SANS_NOM_DE_PATIENT_PREVU` (BAISSÉ) : le pack tait le tiers d'une pièce
+// de vente, de tout dossier, et celui d'une pièce « autre » d'un dossier de santé — ceux que le FEC tait (lib/tiersDuPack.ts) —, dans
+// le nom du fichier de l'archive et dans les feuilles, et leur nom déposé hors de l'archive. Baissé : le cas ci-dessus, tel quel, et
+// aucune lecture de plus. Levé, sur un dossier hors santé sans vente : à l'octet.
+describe('PATIENT-PACK-Q1 (A) : le pack sans nom de patient, derrière son drapeau', () => {
+  const vente = piece({ id: 'v', storage_path: 'd1/v.pdf', type_piece: 'vente', tiers: 'Mme PATIENTE DUPONT', nom_fichier: 'Note_Mme_PATIENTE_DUPONT.pdf' })
+  const autre = piece({ id: 'o', storage_path: 'd1/o.pdf', type_piece: 'autre', tiers: 'M. PATIENT MARTIN', nom_fichier: 'Decompte_MARTIN.pdf', montant_ttc: 35 })
+  const achat = piece({ id: 'a', storage_path: 'd1/a.pdf', type_piece: 'achat', tiers: 'EDF', nom_fichier: 'Facture EDF.pdf' })
+
+  /** Le pack entier, tel qu'il se lit : les chemins de l'archive, les feuilles, ce que l'écran reçoit. */
+  async function pack(leve: boolean, lu: typeof santeDuPack.lu) {
+    santeDuPack.leve = leve
+    santeDuPack.lu = lu
+    santeDuPack.lectures = 0
+    const zip = new JSZip()
+    const resultat = await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31', null)
+    return { chemins: cheminsDuZip(zip), f: await feuilles(resultat.excelBlob), sansDate: resultat.sansDate, manquantes: resultat.manquantes, lectures: santeDuPack.lectures }
+  }
+  const HORS_SANTE = { codeNaf: '69.20Z', imports: 'aucun' } as const
+  const SANTE = { codeNaf: '86.90E', imports: 'aucun' } as const
+
+  it('l’état réel du drapeau est baissé : la réponse du cabinet n’est pas tranchée', async () => {
+    const { PACK_SANS_NOM_DE_PATIENT_PREVU } = await vi.importActual<typeof import('./packSansNomDePatientDrapeau')>('./packSansNomDePatientDrapeau')
+    expect(PACK_SANS_NOM_DE_PATIENT_PREVU).toBe(false)
+  })
+
+  it('baissé : aucune lecture de la santé du dossier, et le tiers et le nom déposé comme hier', async () => {
+    etat.pieces.data = [vente, autre, { ...vente, id: 'va', storage_path: 'd1/va.pdf', statut: 'a_valider' } as Piece]
+    etat.sansDate.data = [{ ...autre, id: 'os', storage_path: 'd1/os.pdf', date_piece: null } as Piece]
+    const baisse = await pack(false, SANTE)
+    expect(baisse.lectures).toBe(0)
+    expect(baisse.chemins.some((c) => c.includes('PATIENTE'))).toBe(true)
+    expect(JSON.stringify(baisse.f['Pièces à valider'])).toContain('Note_Mme_PATIENTE_DUPONT.pdf')
+    expect(baisse.sansDate).toEqual(['M. PATIENT MARTIN — Decompte_MARTIN.pdf'])
+  })
+
+  it('levé, un dossier hors santé sans vente : le pack à l’octet, la santé lue une fois', async () => {
+    etat.pieces.data = [achat, autre, { ...achat, id: 'aa', storage_path: 'd1/aa.pdf', statut: 'a_valider' } as Piece]
+    etat.sansDate.data = [{ ...autre, id: 'os', storage_path: 'd1/os.pdf', date_piece: null } as Piece]
+    const hier = await pack(false, HORS_SANTE)
+    const leve = await pack(true, HORS_SANTE)
+    expect(leve.lectures).toBe(1)
+    expect({ ...leve, lectures: 0 }).toEqual({ ...hier, lectures: 0 })
+  })
+
+  it('levé, une pièce de vente de tout dossier : « Recette » dans le nom de l’archive et les feuilles, un nom bâti hors de l’archive, unique', async () => {
+    etat.pieces.data = [vente, achat, { ...vente, id: 'va', storage_path: 'd1/va.pdf', statut: 'a_valider' } as Piece]
+    etat.sansDate.data = [{ ...vente, id: 'vs', storage_path: 'd1/vs.pdf', date_piece: null } as Piece]
+    const leve = await pack(true, HORS_SANTE)
+    const tout = JSON.stringify([leve.chemins, leve.f, leve.sansDate])
+    expect(tout).not.toContain('PATIENTE')
+    expect(tout).not.toContain('Note_Mme')
+    expect(leve.chemins).toContain('Pieces/02_Ventes/2026-03-10_Recette_120.00€.pdf')
+    expect(leve.chemins).toContain('Pieces/01_Achats/2026-03-10_EDF_120.00€.pdf')
+    expect(leve.f.Récap[1]).toEqual(['2026-03-10', 'Recette', 'vente', 'Achats fournisseurs', 100, 20, 120, '2026-03-10_Recette_120.00€.pdf'])
+    expect(leve.f.Récap[2][1]).toBe('EDF')
+    // Hors de l'archive : la date, le mot et le montant, unique dans tout le pack (la pièce validée du même jour garde le sien).
+    expect(leve.f['Pièces à valider'][1]).toEqual(['2026-03-10', 'Recette', '2026-03-10_Recette_120.00€_2.pdf', 'À valider — non inclus dans ce pack'])
+    expect(leve.f['Pièces sans date'][1].slice(0, 3)).toEqual(['Recette', 'sans_date_Recette_120.00€.pdf', 120])
+    expect(leve.sansDate).toEqual(['Recette — sans_date_Recette_120.00€.pdf'])
+  })
+
+  it('levé, une pièce « autre » d’un dossier de santé : « Pièce », l’achat gardant son fournisseur ; hors santé, son tiers reste', async () => {
+    etat.pieces.data = [autre, achat, { ...autre, id: 'oa', storage_path: 'd1/oa.pdf', statut: 'a_valider' } as Piece]
+    etat.sansDate.data = [{ ...autre, id: 'os', storage_path: 'd1/os.pdf', date_piece: null } as Piece]
+    const sante = await pack(true, SANTE)
+    expect(JSON.stringify([sante.chemins, sante.f, sante.sansDate])).not.toMatch(/MARTIN/)
+    expect(sante.chemins).toContain('Pieces/04_Autres/2026-03-10_Piece_35.00€.pdf')
+    expect(sante.chemins).toContain('Pieces/01_Achats/2026-03-10_EDF_120.00€.pdf')
+    expect(sante.f.Récap[1][1]).toBe('Pièce')
+    expect(sante.f['Pièces à valider'][1].slice(1, 3)).toEqual(['Pièce', '2026-03-10_Piece_35.00€_2.pdf'])
+    expect(sante.sansDate).toEqual(['Pièce — sans_date_Piece_35.00€.pdf'])
+    const horsSante = await pack(true, HORS_SANTE)
+    expect(horsSante.sansDate).toEqual(['M. PATIENT MARTIN — Decompte_MARTIN.pdf'])
+    expect(horsSante.chemins.some((c) => c.includes('MARTIN'))).toBe(true)
+  })
+
+  it('levé, une santé qui ne se lit pas (code pas lu, imports inconnus) : le côté fermé, le tiers tu', async () => {
+    etat.pieces.data = [autre]
+    const illisible = await pack(true, { codeNaf: undefined, imports: 'inconnu' })
+    expect(illisible.chemins.some((c) => c.includes('MARTIN'))).toBe(false)
+    const parLesImports = await pack(true, { codeNaf: '69.20Z', imports: 'au-moins-un' })
+    expect(parLesImports.chemins.some((c) => c.includes('MARTIN'))).toBe(false)
   })
 })

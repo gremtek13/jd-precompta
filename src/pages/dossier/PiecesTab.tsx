@@ -1,5 +1,7 @@
 import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { useRegleDeSante } from '../../lib/santeDuDossierLecture'
+import { REFUS_DES_PIECES_AUTRES_EN_SANTE } from '../../lib/propositionDeCategorieOfferte'
 import { useFocusRenduDansLOnglet } from '../../lib/focusApresGeste'
 import { anneeDe, formatDate, formatMoney } from '../../lib/format'
 import { accorder, accorderLeGroupe } from '../../lib/pluriel'
@@ -100,13 +102,19 @@ export function phraseDesPiecesNonValidees(nonEcrites: number, demandees: number
 
 export default function PiecesTab({
   dossierId, dossierSiret = null, ventesParLesFactures, modele = null, assujettiTva = false, ficheDemandee = null, onFicheDemandeePrise,
+  codeNaf,
 }: {
   dossierId: string; dossierSiret?: string | null; ventesParLesFactures: boolean
+  // `dossiers.code_naf` tel que la page l'a lu (`undefined` : pas encore lu), pour la règle de santé de la fiche (PATIENT-CAT-Q1).
+  codeNaf: string | null | undefined
   modele?: ModeleComptable | null; assujettiTva?: boolean
   ficheDemandee?: FicheDemandee | null; onFicheDemandeePrise?: () => void
 }) {
   // Le focus perdu après un geste — la fiche fermée ou remontée, un bouton de lot — se rend dans l'onglet (GESTES-Q1 (A)).
   const focusDeLOnglet = useFocusRenduDansLOnglet<HTMLDivElement>()
+  // La règle de santé du dossier pour « Proposer une catégorie » (PATIENT-CAT-Q1) : `REFUS_DES_PIECES_AUTRES_EN_SANTE` baissé, la
+  // règle d'hier, sans lecture ; levé, le code NAF de la page et les imports comptés une fois.
+  const santeDuDossier = useRegleDeSante(dossierId, codeNaf, REFUS_DES_PIECES_AUTRES_EN_SANTE)
   const [pieces, setPieces] = useState<Piece[]>([])
   const [categories, setCategories] = useState<Categorie[]>([])
   const [sousDossiers, setSousDossiers] = useState<SousDossier[]>([])
@@ -1483,6 +1491,7 @@ export default function PiecesTab({
             rapprochee={piecesRapprochees.has(editing.id)}
             caisse={caisseDeLaFiche}
             doublonProbable={phraseDesDoublons(editing.id)}
+            santeDuDossier={santeDuDossier}
             onClose={fermerFiche}
             onSaved={relireLesPieces}
             onValidee={apresValidation}

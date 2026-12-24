@@ -8,6 +8,7 @@ import type { Categorie, DeclarationEreportingHorsApplication, Piece, SourceDecl
 import type { DonneesHorsDeFrance } from './FicheHorsDeFrance'
 import { ECARTS_ET_DECLARATIONS_VIDES } from '../../test/ereportingDeLaPiece'
 import { espionnerLesOnglets } from '../../test/ongletsOuverts'
+import { TIERS_DES_PIECES_COMME_HIER, type TiersDesPiecesEnSante } from '../../lib/tiersDesPiecesEnSante'
 
 // La fiche « hors de France » d'un dossier qui n'en a aucune, lue en entier : ce fichier ne la regarde pas
 // (FicheHorsDeFrance.test.tsx le fait), il lui faut seulement de quoi monter la fiche de la pièce.
@@ -268,7 +269,7 @@ function monter(surEnregistree: () => void = () => {}) {
   faux.typesDeposes = []
   faux.resoudreInsert = null
   render(
-    <FichePiece
+    <FichePiece santeDuDossier={TIERS_DES_PIECES_COMME_HIER}
       dossierId="d1"
       horsDeFrance={HORS_DE_FRANCE}
       categories={[]}
@@ -516,7 +517,7 @@ function monterSurPieceExistante() {
   faux.uploads = []
   faux.suppressions = []
   render(
-    <FichePiece
+    <FichePiece santeDuDossier={TIERS_DES_PIECES_COMME_HIER}
       dossierId="d1"
       horsDeFrance={HORS_DE_FRANCE}
       categories={[]}
@@ -588,7 +589,7 @@ function monterAvec(piece: Piece) {
   faux.retraits = []
   faux.suppressions = []
   render(
-    <FichePiece
+    <FichePiece santeDuDossier={TIERS_DES_PIECES_COMME_HIER}
       dossierId="d1"
       horsDeFrance={HORS_DE_FRANCE}
       categories={[]}
@@ -683,13 +684,13 @@ const CATEGORIES: Categorie[] = [
 
 const RETENUE = { data: { issue: 'retenue', categorieId: 'cat-fournitures', indice: 'FOUR MICRO-ONDES' }, error: null }
 
-function monterPourProposer(o: { piece?: Partial<Piece>; regles?: TiersCategorie[]; sansTexteLu?: boolean } = {}) {
+function monterPourProposer(o: { piece?: Partial<Piece>; regles?: TiersCategorie[]; sansTexteLu?: boolean; sante?: TiersDesPiecesEnSante } = {}) {
   faux.inserts = []
   faux.updates = []
   faux.invocations = []
   faux.resoudreFonction = null
   render(
-    <FichePiece
+    <FichePiece santeDuDossier={o.sante ?? TIERS_DES_PIECES_COMME_HIER}
       dossierId="d1"
       horsDeFrance={HORS_DE_FRANCE}
       categories={CATEGORIES}
@@ -896,6 +897,22 @@ describe('FichePiece — proposer une catégorie', () => {
     await act(async () => { boutonProposer()!.click() })
     expect(faux.invocations).toEqual([{ nom: 'proposer-categorie', corps: { pieceId: 'piece-1', typePiece: 'autre' } }])
   })
+
+  // PATIENT-CAT-Q1 (A), préparée derrière `REFUS_DES_PIECES_AUTRES_EN_SANTE` (baissée) : la fiche reçoit la règle de santé du
+  // dossier de l'onglet (`useRegleDeSante`) ; drapeau levé, une pièce « autre » d'un dossier de santé — affichée ou enregistrée — n'a
+  // pas le bouton, comme une pièce de vente ; un achat le garde ; un dossier hors santé, comme hier. Baissé : `comme_hier`, ci-dessus.
+  it('sous la règle de santé : absent sur une pièce « autre », présent sur un achat et hors santé (PATIENT-CAT-Q1 (A))', () => {
+    const SANTE: TiersDesPiecesEnSante = { etat: 'regle', sante: true }
+    monterPourProposer({ piece: { type_piece: 'autre' }, sante: SANTE })
+    expect(boutonProposer()).toBeNull()
+    cleanup()
+    monterPourProposer({ piece: { type_piece: 'achat' }, sante: SANTE })
+    expect(boutonProposer()).not.toBeNull()
+    cleanup()
+    monterPourProposer({ piece: { type_piece: 'autre' }, sante: { etat: 'regle', sante: false } })
+    expect(boutonProposer()).not.toBeNull()
+    expect(faux.invocations).toEqual([])
+  })
 })
 
 // UNE PIÈCE QU'UN EXERCICE VALIDÉ A FIGÉE (lib/validationExercice.ts, `piecesFigees`). La base refuse d'en changer la
@@ -910,7 +927,7 @@ describe('FichePiece — une pièce figée par un exercice validé', () => {
     const fermee = vi.fn()
     const enregistree = vi.fn()
     render(
-      <FichePiece
+      <FichePiece santeDuDossier={TIERS_DES_PIECES_COMME_HIER}
         dossierId="d1"
         horsDeFrance={HORS_DE_FRANCE}
         categories={CATEGORIES}
@@ -1047,7 +1064,7 @@ describe('FichePiece — la note interne, hors de portée du client', () => {
     const fermee = vi.fn()
     const enregistree = vi.fn()
     render(
-      <FichePiece
+      <FichePiece santeDuDossier={TIERS_DES_PIECES_COMME_HIER}
         dossierId="d1"
         horsDeFrance={HORS_DE_FRANCE}
         categories={CATEGORIES}
@@ -1204,8 +1221,8 @@ describe('FichePiece — la note interne, hors de portée du client', () => {
       horsDeFrance: HORS_DE_FRANCE, commentaires: [], onClose: () => {}, onSaved: () => {}, onCommentaireAjoute: () => {}, onCommentaireSupprime: () => {},
     }
     faux.noteLue = null
-    const { rerender } = render(<FichePiece {...props} piece={pieceDeTest({ id: 'piece-A', statut: 'a_valider' })} />)
-    rerender(<FichePiece {...props} piece={pieceDeTest({ id: 'piece-B', statut: 'a_valider' })} />)
+    const { rerender } = render(<FichePiece santeDuDossier={TIERS_DES_PIECES_COMME_HIER} {...props} piece={pieceDeTest({ id: 'piece-A', statut: 'a_valider' })} />)
+    rerender(<FichePiece santeDuDossier={TIERS_DES_PIECES_COMME_HIER} {...props} piece={pieceDeTest({ id: 'piece-B', statut: 'a_valider' })} />)
     expect(faux.lecturesNote).toEqual([['texte', 'piece_id', 'piece-A'], ['texte', 'piece_id', 'piece-B']])
     const [repondreA, repondreB] = faux.lecturesEnAttente
     // B répond d'abord, puis A, en retard.
@@ -1218,8 +1235,8 @@ describe('FichePiece — la note interne, hors de portée du client', () => {
 
     cleanup()
     faux.lecturesEnAttente = []
-    const second = render(<FichePiece {...props} piece={pieceDeTest({ id: 'piece-A', statut: 'a_valider' })} />)
-    second.rerender(<FichePiece {...props} piece={pieceDeTest({ id: 'piece-B', statut: 'a_valider' })} />)
+    const second = render(<FichePiece santeDuDossier={TIERS_DES_PIECES_COMME_HIER} {...props} piece={pieceDeTest({ id: 'piece-A', statut: 'a_valider' })} />)
+    second.rerender(<FichePiece santeDuDossier={TIERS_DES_PIECES_COMME_HIER} {...props} piece={pieceDeTest({ id: 'piece-B', statut: 'a_valider' })} />)
     const [tardiveA, lectureB] = faux.lecturesEnAttente
     // A répond pendant que B se lit encore : rien ne s'offre, et la note de A ne s'affiche pas sous B.
     await act(async () => { tardiveA({ data: { texte: 'Note de A' }, error: null }) })
@@ -1231,10 +1248,10 @@ describe('FichePiece — la note interne, hors de portée du client', () => {
     cleanup()
     faux.lecturesEnAttente = []
     // A est lue, puis la fiche passe à B : tant que B se lit, la note de A ne s'offre pas — ni ne s'écrirait sur B.
-    const troisieme = render(<FichePiece {...props} piece={pieceDeTest({ id: 'piece-A', statut: 'a_valider' })} />)
+    const troisieme = render(<FichePiece santeDuDossier={TIERS_DES_PIECES_COMME_HIER} {...props} piece={pieceDeTest({ id: 'piece-A', statut: 'a_valider' })} />)
     await act(async () => { faux.lecturesEnAttente[0]({ data: { texte: 'Note de A' }, error: null }) })
     expect(champNote()!.value).toBe('Note de A')
-    troisieme.rerender(<FichePiece {...props} piece={pieceDeTest({ id: 'piece-B', statut: 'a_valider' })} />)
+    troisieme.rerender(<FichePiece santeDuDossier={TIERS_DES_PIECES_COMME_HIER} {...props} piece={pieceDeTest({ id: 'piece-B', statut: 'a_valider' })} />)
     expect(champNote()!.disabled).toBe(true)
     expect(champNote()!.value).toBe('')
     await act(async () => { enregistrer().click() })
@@ -1268,7 +1285,7 @@ describe('FichePiece — la fiche « hors de France » de la pièce', () => {
   function monterAvecFiche(horsDeFrance: DonneesHorsDeFrance, onModifiee?: (m: boolean) => void) {
     faux.suppressions = []
     render(
-      <FichePiece
+      <FichePiece santeDuDossier={TIERS_DES_PIECES_COMME_HIER}
         dossierId="d1" horsDeFrance={horsDeFrance} categories={[]} sousDossiers={[]} tiersCategories={[]}
         tiersCategoriesCabinet={[]} tiersConnus={[]} piece={pieceDeTest({ statut: 'a_valider' })} commentaires={[]}
         onClose={() => {}} onSaved={() => {}} onCommentaireAjoute={() => {}} onCommentaireSupprime={() => {}} onModifiee={onModifiee}
@@ -1347,7 +1364,7 @@ describe('FichePiece — la pièce dont la fiche est déclarée à l’e-reporti
   function monter(horsDeFrance: DonneesHorsDeFrance) {
     faux.suppressions = []
     render(
-      <FichePiece
+      <FichePiece santeDuDossier={TIERS_DES_PIECES_COMME_HIER}
         dossierId="d1" horsDeFrance={horsDeFrance} categories={[]} sousDossiers={[]} tiersCategories={[]}
         tiersCategoriesCabinet={[]} tiersConnus={[]} piece={pieceDeTest({ statut: 'a_valider' })} commentaires={[]}
         onClose={() => {}} onSaved={() => {}} onCommentaireAjoute={() => {}} onCommentaireSupprime={() => {}}
@@ -1450,7 +1467,7 @@ describe('FichePiece — les bornes du seau', () => {
 describe('FichePiece — la date déduite (D2) et le doublon probable (D1)', () => {
   function monterAvecProps(o: { doublonProbable?: string | null } = {}) {
     render(
-      <FichePiece
+      <FichePiece santeDuDossier={TIERS_DES_PIECES_COMME_HIER}
         dossierId="d1"
         horsDeFrance={HORS_DE_FRANCE}
         categories={[]}

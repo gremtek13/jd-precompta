@@ -61611,3 +61611,13 @@ onglet ne s'écrit pas deux fois), mutation mordante. Baissé : `pieceAuxEcritur
 rien, `codeNaf` nul ou non lu ne retient rien ; tous les appelants le passent (`tsc -b`). Levé : un compte refusé ou en échec rend `inconnu` (le côté fermé), jamais
 un blocage ; seule une requête suspendue sans fin retiendrait. L'import d'un relevé compare les IDENTIFIANTS des mouvements : un classement d'un collègue ne l'arrête
 pas (test ajouté, mutation « id + statut » mordante) ; seul un import ou un retrait ailleurs l'arrête, du côté sûr. Coût : 10 000 lignes du brouillon, 20 tranches.
+
+### 24/12/2026 — PATIENT-PACK-Q1 (A) ET PATIENT-CAT-Q1 (A), PRÉPARÉES DERRIÈRE LEURS DRAPEAUX BAISSÉS
+
+(Agent architecte ; sans base, sans déploiement.) PACK : `PACK_SANS_NOM_DE_PATIENT_PREVU` (lib/packSansNomDePatientDrapeau.ts) ; levé, le pack lit le code NAF et les
+imports (`lireLaSanteDuDossier`, côté fermé) et tait le tiers que le FEC tait — `tiersAuFec` après `pieceAuxEcritures`, interrogées sur un tiers témoin (lib/tiersDuPack.ts) —
+« Recette » ou « Pièce » dans le nom bâti et les feuilles, le nom déposé remplacé hors de l'archive par le nom bâti, unique dans tout le pack. Baissé : aucune lecture, à l'octet ;
+levé, un dossier hors santé sans vente à l'octet (packGenerator.test.ts). CAT : `REFUS_DES_PIECES_AUTRES_EN_SANTE` baissée dans `proposer-categorie` (le bloc COPIE
+sectionAssuranceMaladie, au jeton de l'appelant, 422 avant le texte et toute dépense) et sa jumelle (lib/propositionDeCategorieOfferte.ts, la règle en 3e paramètre, que
+PiecesTab tient par `useRegleDeSante` : le code NAF de la page, les imports comptés drapeau levé seulement) ; edgeRefusDesPiecesAutresEnSante.test.ts joue les deux états.
+Limite : comme l'assistant, un dossier sans code NAF lisible est tenu pour un dossier de santé (ses pièces « autre » sans proposition, leur tiers tu au pack).
