@@ -60,6 +60,8 @@ const faux = vi.hoisted(() => ({
   // Les insertions réellement envoyées, dans l'ordre. Elles MORDENT sur la table du faux, comme la
   // suppression : la relecture qui suit voit les écritures créées.
   insertions: [] as { table: string; lignes: Record<string, unknown>[] }[],
+  // Chaque requête qui part, dans l'ordre (« lecture:table », « insertion:table »…) : le compte des tranches d'une relecture.
+  evenements: [] as string[],
   // Retient les LECTURES qui suivent une insertion jusqu'à ce que le test relâche : c'est la fenêtre
   // de la relecture, pendant laquelle un second clic ne doit rien renvoyer.
   retenirApresInsertion: false,
@@ -96,7 +98,7 @@ const faux = vi.hoisted(() => ({
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ isSuperAdmin: faux.superAdmin }) }))
 
 vi.mock('../../lib/supabase', async () => {
-  const { filtrer, predicatEq, predicatNot, predicatOr } = await import('../../test/filtresPostgrest')
+  const { filtrer, predicatEq, predicatIn, predicatNot, predicatOr } = await import('../../test/filtresPostgrest')
   // Un filtre d'écriture : `!colonne` pour `.neq`, `>colonne` pour `.gt` (des dates AAAA-MM-JJ, comparées en chaînes).
   const correspond = (ligne: Record<string, unknown>, colonne: string, valeur: unknown) =>
     colonne.startsWith('!') ? ligne[colonne.slice(1)] !== valeur
@@ -180,10 +182,13 @@ vi.mock('../../lib/supabase', async () => {
           gt: (colonne: string, valeur: unknown) => { filtres.push([`>${colonne}`, valeur]); return chaine },
           is: () => chaine,
           not: (colonne: string, operateur: string, valeur: unknown) => { predicats.push(predicatNot(colonne, operateur, valeur)); return chaine },
+          // La relecture d'avant « Générer », resserrée aux pièces à écrire (24/12/2026) : `.in('piece_id', paquet)` APPLIQUÉ.
+          in: (colonne: string, valeurs: readonly unknown[]) => { predicats.push(predicatIn(colonne, valeurs)); return chaine },
           or: (expression: string) => { predicats.push(predicatOr(expression)); return chaine },
           order: () => chaine,
           range: (d: number, f: number) => { debut = d; fin = f; return chaine },
           then: (suite: (r: { data: unknown[] | null; error: unknown; count: number }) => unknown) => {
+            faux.evenements.push(`${insertion ? 'insertion' : miseAJour ? 'mise-a-jour' : suppression ? 'suppression' : 'lecture'}:${table}`)
             if (insertion) {
               if (faux.refusInsertion) {
                 return Promise.resolve({ data: null, error: { message: faux.refusInsertion }, count: 0 }).then(suite)
@@ -305,6 +310,14 @@ vi.mock('../../lib/reglagesDExport', async (original) => {
   return { ...vrai, get REGLAGES_D_EXPORT_PREVUS() { return false } }
 })
 
+// LA TAILLE DES PAQUETS DE LA RELECTURE (24/12/2026) : la vraie, sauf dans un cas qui la réduit pour jouer plusieurs paquets.
+const paquets = vi.hoisted(() => ({ taille: null as number | null }))
+vi.mock('../../lib/relectureAvantDEcrire', async (original) => {
+  const vrai = await original<typeof import('../../lib/relectureAvantDEcrire')>()
+  return { ...vrai, get PIECES_PAR_PAQUET() { return paquets.taille ?? vrai.PIECES_PAR_PAQUET } }
+})
+afterEach(() => { paquets.taille = null })
+
 // LA CAISSE (ligne 26.6, étape C3b) : sa lecture est celle du module (le drapeau baissé, la caisse absente, sans appel au
 // réseau) tant qu'un cas n'en pose pas une autre — lue en entier, lue en partie —, pour jouer l'écran le drapeau levé.
 const caisseDuTest = vi.hoisted(() => ({ lecture: null as null | ((dossierId: string) => unknown) }))
@@ -389,6 +402,7 @@ function poser(tables: Partial<Record<string, unknown[]>>) {
   faux.muetParTable = {}
   faux.couperLaProchaineLecture = null
   faux.insertions = []
+  faux.evenements = []
   faux.retenirApresInsertion = false
   faux.retenue = null
   faux.relacher = null
@@ -4269,7 +4283,10 @@ describe('EcrituresTab — relues avant d’écrire, contre un autre onglet', ()
     poser({ pieces: [note(), note({ id: 'p-note-b', nom_fichier: 'note-b.pdf' })], ecritures_brouillon: ecritureDeLaNote('ecrite', 'p-note-b') })
     monter()
     const bouton = await screen.findByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
-    // Le serveur cesse de rendre le brouillon après la lecture de l'écran : la relecture revient sans ses deux lignes.
+    // Le serveur cesse de rendre le brouillon après la lecture de l'écran : la relecture revient sans les deux lignes qu'un autre
+    // onglet a écrites sous la note. Resserrée aux pièces à écrire (24/12/2026), elle ne lit plus celles de la note b : les
+    // lignes tues sont celles d'une pièce que ce clic écrit (le cas d'hier, que la relecture ne voit plus, a son essai plus bas).
+    faux.parTable.ecritures_brouillon = [...(faux.parTable.ecritures_brouillon ?? []), ...ecritureDeLaNote('autre-onglet')]
     faux.muetParTable = { ecritures_brouillon: 0 }
     await act(async () => { bouton.click() })
     expect(faux.insertions).toHaveLength(0)
@@ -4285,6 +4302,63 @@ describe('EcrituresTab — relues avant d’écrire, contre un autre onglet', ()
     expect(faux.insertions).toHaveLength(0)
     expect(await screen.findByText(/Les écritures du dossier n’ont pas pu être relues avant d’écrire/)).toBeTruthy()
     expect(screen.queryByText(/peut-être/)).toBeNull()
+  })
+
+  // RESSERRÉE AUX PIÈCES À ÉCRIRE (24/12/2026) : la relecture ne lit plus que les lignes des pièces que ce clic écrit,
+  // `.in('piece_id', paquet)`, chaque paquet en entier. Mesuré sur le faux client : un brouillon de 10 000 lignes et trente
+  // pièces à écrire, vingt tranches de 500 avant, une requête après.
+  it('la relecture ne lit que les lignes des pièces à écrire : une requête pour trente pièces, sur 10 000 lignes au brouillon', async () => {
+    const anciennes = Array.from({ length: 10_000 }, (_, i) => ecriture({
+      id: `e-ancienne-${String(i).padStart(5, '0')}`, piece_id: `p-ancienne-${Math.floor(i / 2)}`, montant: 10,
+    }))
+    poser({ pieces: Array.from({ length: 30 }, (_, i) => note({ id: `p-note-${i}`, nom_fichier: `note-${i}.pdf` })), ecritures_brouillon: anciennes })
+    monter()
+    const bouton = await screen.findByRole('button', { name: /Générer les écritures manquantes \(30\)/ })
+    faux.evenements = []
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(faux.insertions).toHaveLength(1))
+    const avantLInsertion = faux.evenements.slice(0, faux.evenements.indexOf('insertion:ecritures_brouillon'))
+    expect(avantLInsertion.filter((e) => e === 'lecture:ecritures_brouillon')).toHaveLength(1)
+    expect(faux.insertions[0].lignes.filter((l) => String(l.piece_id).startsWith('p-note-'))).toHaveLength(60)
+  }, 30_000)
+
+  it('« Générer » n’écrit rien quand la pièce écrite d’un autre onglet est dans le second paquet, et le dit', async () => {
+    paquets.taille = 1
+    poser({ pieces: [note({ id: 'p-note-a', nom_fichier: 'note-a.pdf' }), note({ id: 'p-note-b', nom_fichier: 'note-b.pdf' })] })
+    monter()
+    const bouton = await screen.findByRole('button', { name: /Générer les écritures manquantes \(2\)/ })
+    faux.parTable.ecritures_brouillon = [...(faux.parTable.ecritures_brouillon ?? []), ...ecritureDeLaNote('autre-onglet', 'p-note-b')]
+    faux.evenements = []
+    await act(async () => { bouton.click() })
+    expect(faux.insertions).toHaveLength(0)
+    // Deux paquets lus, un par pièce : le doublon est dans le second.
+    expect(faux.evenements.slice(0, 2)).toEqual(['lecture:ecritures_brouillon', 'lecture:ecritures_brouillon'])
+    expect(await screen.findByText(/1 pièce que la génération allait écrire a reçu son écriture depuis la lecture de cet écran/)).toBeTruthy()
+  })
+
+  it('un second paquet qui revient partiel n’écrit rien, et le dit — jamais « peut-être »', async () => {
+    paquets.taille = 1
+    poser({ pieces: [note({ id: 'p-note-a', nom_fichier: 'note-a.pdf' }), note({ id: 'p-note-b', nom_fichier: 'note-b.pdf' })] })
+    monter()
+    const bouton = await screen.findByRole('button', { name: /Générer les écritures manquantes \(2\)/ })
+    // Le premier paquet (la note a) revient en entier, vide ; le second annonce les deux lignes de la note b et n'en rend aucune.
+    faux.parTable.ecritures_brouillon = [...(faux.parTable.ecritures_brouillon ?? []), ...ecritureDeLaNote('autre-onglet', 'p-note-b')]
+    faux.muetParTable = { ecritures_brouillon: 0 }
+    await act(async () => { bouton.click() })
+    expect(faux.insertions).toHaveLength(0)
+    expect(await screen.findByText(/Les écritures du dossier n’ont pas pu être relues avant d’écrire/)).toBeTruthy()
+    expect(screen.queryByText(/peut-être/)).toBeNull()
+  })
+
+  it('les lignes d’une pièce que ce clic n’écrit pas, lues en partie, n’arrêtent plus la génération', async () => {
+    poser({ pieces: [note(), note({ id: 'p-note-b', nom_fichier: 'note-b.pdf' })], ecritures_brouillon: ecritureDeLaNote('ecrite', 'p-note-b') })
+    monter()
+    const bouton = await screen.findByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
+    // Le serveur cesse de rendre le brouillon : seules les lignes de la note b, déjà écrite, ne reviendraient pas.
+    faux.muetParTable = { ecritures_brouillon: 0 }
+    await act(async () => { bouton.click() })
+    expect(faux.insertions).toHaveLength(1)
+    expect(new Set(faux.insertions[0].lignes.map((l) => l.piece_id))).toEqual(new Set(['p-note']))
   })
 
   it('« Régénérer » ne retire ni n’écrit rien quand un autre onglet a repris la pièce depuis la lecture, et le dit', async () => {

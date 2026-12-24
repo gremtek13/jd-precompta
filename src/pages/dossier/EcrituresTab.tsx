@@ -39,8 +39,8 @@ import { estFigee } from '../../lib/validationExercice'
 import { refusDeLaNoteRembourseeAvecSaPart } from '../../lib/noteDeFraisEnTresorerie'
 import { lireTout } from '../../lib/lectureComplete'
 import {
-  ECRITURES_DE_LA_PIECE_CHANGEES, memesLignes, phraseDeLaRelectureIncomplete, phraseDesPiecesEcritesDepuisLaLecture,
-  piecesEcritesDepuisLaLecture,
+  ECRITURES_DE_LA_PIECE_CHANGEES, PIECES_PAR_PAQUET, enPaquets, memesLignes, phraseDeLaRelectureIncomplete,
+  phraseDesPiecesEcritesDepuisLaLecture, piecesEcritesDepuisLaLecture,
 } from '../../lib/relectureAvantDEcrire'
 import { lireLesSoldesReportes } from '../../lib/soldesReportesLecture'
 import { absenceFec, genererPisteAuditCsv, nomFichierPisteAudit, pisteAudit, rupturesPisteAudit, type RuptureAudit } from '../../lib/pisteAudit'
@@ -674,17 +674,25 @@ export default function EcrituresTab({
       // RELUES JUSTE AVANT D'ÉCRIRE (les courses du 24/12/2026, lib/relectureAvantDEcrire.ts) : rien en base n'empêche une
       // pièce de recevoir deux fois son écriture, et le verrou ci-dessus ne tient que cet onglet. Un autre onglet, ou un autre
       // membre du cabinet, a pu écrire l'une de ces pièces depuis la lecture de l'écran : elle s'écrirait une seconde fois. Les
-      // lignes du brouillon qui citent une pièce se relisent donc en entier ; l'une d'elles sous une pièce à écrire, rien ne part.
-      const relue = await lireTout<{ id: string; piece_id: string | null }>((debut, fin) =>
-        supabase.from('ecritures_brouillon').select('id, piece_id', { count: 'exact' })
-          .eq('dossier_id', dossierId).not('piece_id', 'is', null).order('id').range(debut, fin),
-      )
+      // lignes du brouillon des pièces que ce clic écrit — elles seules : resserré le 24/12/2026, vingt tranches de moins sur un
+      // brouillon de 10 000 lignes — se relisent donc en entier, paquet par paquet (`.in`, l'adresse reste courte) ; l'une
+      // d'elles relue, rien ne part. Un paquet partiel ou refusé arrête tout, comme la relecture entière d'hier.
+      const relues: { id: string; piece_id: string | null }[] = []
+      let motifDeLaRelecture: string | null = null
+      for (const paquet of enPaquets(generation.pieces.map((p) => p.id), PIECES_PAR_PAQUET)) {
+        const relue = await lireTout<{ id: string; piece_id: string | null }>((debut, fin) =>
+          supabase.from('ecritures_brouillon').select('id, piece_id', { count: 'exact' })
+            .eq('dossier_id', dossierId).in('piece_id', paquet).order('id').range(debut, fin),
+        )
+        if (!relue.complete) { motifDeLaRelecture = relue.motif ?? ''; break }
+        relues.push(...relue.lignes)
+      }
       // Dite, jamais levée : sa phrase peut porter les mots d'une connexion coupée, que le `catch` lirait « peut-être écrites ».
-      if (!relue.complete) {
-        setError(phraseDeLaRelectureIncomplete('generer', relue.motif ?? ''))
+      if (motifDeLaRelecture !== null) {
+        setError(phraseDeLaRelectureIncomplete('generer', motifDeLaRelecture))
         return
       }
-      const ecritesDepuis = piecesEcritesDepuisLaLecture(generation.pieces, relue.lignes)
+      const ecritesDepuis = piecesEcritesDepuisLaLecture(generation.pieces, relues)
       if (ecritesDepuis.length > 0) {
         setError(phraseDesPiecesEcritesDepuisLaLecture(ecritesDepuis.length))
         await load()

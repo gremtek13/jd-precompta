@@ -20,6 +20,12 @@
 // (onglet Cotisations) insère les échéances que SA lecture dit nouvelles ; `cotisations_declarees` n'a d'unique que son
 // identifiant, et deux onglets qui créent le même avis comptaient chaque cotisation deux fois en BT et BK de la 2035.
 //
+// RESSERRÉE AUX PIÈCES À ÉCRIRE (24/12/2026) : « Générer » relisait toutes les lignes du brouillon qui citent une pièce, vingt
+// tranches de plus par clic sur un brouillon de 10 000 lignes. Seules comptent celles des pièces que CE clic écrit : elles se
+// relisent par `.in('piece_id', …)`, en paquets de `PIECES_PAR_PAQUET`, chaque paquet en entier ; un paquet partiel ou refusé
+// arrête tout, comme la relecture entière d'hier. La décision est la même : `piecesEcritesDepuisLaLecture` ne regardait déjà
+// que les lignes de ces pièces. « Régénérer » relisait déjà la seule pièce reprise.
+//
 // Module pur : la lecture vit dans l'écran (`lireTout`, dont le drapeau de complétude se lit là, `lecturesSignalees.test.ts`),
 // ce module dit si elle a changé et avec quels mots.
 
@@ -33,6 +39,19 @@ export function memesLignes(lues: readonly { id: string }[], relues: readonly { 
   if (ids.size !== reIds.size) return false
   for (const id of reIds) if (!ids.has(id)) return false
   return true
+}
+
+/** Au plus, les pièces d'une relecture `.in('piece_id', …)` : l'adresse de PostgREST reste courte (cent identifiants de
+ *  trente-six caractères, comme lib/bordereauxDeposesLecture.ts et lib/facturesRecuesHorsPlateformeLecture.ts). */
+export const PIECES_PAR_PAQUET = 100
+
+/** Les valeurs en paquets de `taille` au plus, dans leur ordre ; aucun paquet vide. La taille se passe toujours : un écran
+ *  la prend de `PIECES_PAR_PAQUET`, un test la réduit pour jouer plusieurs paquets sur peu de pièces. */
+export function enPaquets<T>(valeurs: readonly T[], taille: number): T[][] {
+  if (!Number.isInteger(taille) || taille < 1) throw new Error(`Taille de paquet invalide : ${taille}.`)
+  const paquets: T[][] = []
+  for (let i = 0; i < valeurs.length; i += taille) paquets.push(valeurs.slice(i, i + taille))
+  return paquets
 }
 
 /** Les pièces que « Générer » allait écrire et qui portent déjà, en base, une ligne du brouillon : la génération n'écrit que

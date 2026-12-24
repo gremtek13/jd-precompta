@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { recouvrements } from './importReleve'
 import {
-  ECHEANCES_CHANGEES_DEPUIS_LA_LECTURE, ECRITURES_DE_LA_PIECE_CHANGEES, RELEVE_CHANGE_DEPUIS_L_APERCU, memesEcheances, memesLignes, phraseDeLaRelectureIncomplete,
+  ECHEANCES_CHANGEES_DEPUIS_LA_LECTURE, ECRITURES_DE_LA_PIECE_CHANGEES, PIECES_PAR_PAQUET, RELEVE_CHANGE_DEPUIS_L_APERCU, enPaquets, memesEcheances, memesLignes, phraseDeLaRelectureIncomplete,
   phraseDesPiecesEcritesDepuisLaLecture, piecesEcritesDepuisLaLecture,
 } from './relectureAvantDEcrire'
 
@@ -71,5 +72,40 @@ describe('memesEcheances', () => {
   it('dit ce qui n’est pas créé', () => {
     expect(ECHEANCES_CHANGEES_DEPUIS_LA_LECTURE).toContain('Rien n’est créé, pour ne compter aucune cotisation deux fois dans la 2035')
     expect(phraseDeLaRelectureIncomplete('creer-echeances', 'coupure')).toContain('(coupure) : rien n’est créé')
+  })
+})
+
+// RESSERRÉE AUX PIÈCES À ÉCRIRE (24/12/2026) : la relecture de « Générer » part en paquets `.in('piece_id', …)`.
+describe('enPaquets', () => {
+  it('découpe dans l’ordre, le dernier paquet plus court, aucun paquet vide', () => {
+    expect(enPaquets(['a', 'b', 'c', 'd', 'e'], 2)).toEqual([['a', 'b'], ['c', 'd'], ['e']])
+    expect(enPaquets(['a', 'b'], 2)).toEqual([['a', 'b']])
+    expect(enPaquets([], 2)).toEqual([])
+  })
+  it('à la taille de l’écran : cent pièces par paquet, trente pièces en un seul', () => {
+    expect(PIECES_PAR_PAQUET).toBe(100)
+    const ids = Array.from({ length: 201 }, (_, i) => `p-${i}`)
+    expect(enPaquets(ids, PIECES_PAR_PAQUET).map((p) => p.length)).toEqual([100, 100, 1])
+    expect(enPaquets(ids.slice(0, 30), PIECES_PAR_PAQUET)).toHaveLength(1)
+    expect(enPaquets(ids, PIECES_PAR_PAQUET).flat()).toEqual(ids)
+  })
+  it('refuse une taille qui ne découpe rien', () => {
+    for (const taille of [0, -1, 1.5, Number.NaN]) expect(() => enPaquets(['a'], taille)).toThrow(/Taille de paquet invalide/)
+  })
+})
+
+// POURQUOI LA RELECTURE DE L'IMPORT NE SE RESSERRE PAS À LA PÉRIODE DU FICHIER (24/12/2026) : le recouvrement se juge sur toute
+// l'étendue de chaque relevé déjà importé du compte, pas sur ses seuls mouvements datés dans la période du fichier. Un relevé
+// importé d'un autre onglet, dont aucun mouvement ne tombe dans la période, recouvre pourtant le fichier : une relecture bornée
+// à cette période ne le verrait pas, et l'import partirait sans la question du mois en double.
+describe('le recouvrement voit un relevé dont aucun mouvement ne tombe dans la période du fichier', () => {
+  it('le trimestre importé ailleurs, mouvements au 2 janvier et au 30 mars, recouvre un fichier de février', () => {
+    const trimestre = [
+      { date: '2025-01-02', source_fichier: 'trimestre.csv' },
+      { date: '2025-03-30', source_fichier: 'trimestre.csv' },
+    ]
+    const fevrier = ['2025-02-03', '2025-02-27']
+    expect(trimestre.filter((l) => l.date >= '2025-02-03' && l.date <= '2025-02-27')).toEqual([])
+    expect(recouvrements(fevrier, trimestre)).toEqual([{ source: 'trimestre.csv', du: '2025-01-02', au: '2025-03-30', mouvements: 2 }])
   })
 })
