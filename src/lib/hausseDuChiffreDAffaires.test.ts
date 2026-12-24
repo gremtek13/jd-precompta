@@ -464,22 +464,36 @@ describe('COTISR-Q2 — le mois reçu de l’alerte, couvert jusqu’à sa fin p
     let enAttente = 0
     // Les périodes comparées, ou retenues, qui contiennent le mois d'ouverture d'un compte ouvert le 15 : le balayage les voit.
     let ouverturesComparees = 0
+    // De même, celles qui contiennent le mois de la clôture d'un compte.
+    let cloturesComparees = 0
+    // Les mois d'ouverture au 15 et de clôture au 20 que la règle reçoit : là où l'ancienne règle disait « non reçu ».
+    let ouverturesRecues = 0
+    let cloturesRecues = 0
     for (let n = 0; n < 600; n += 1) {
       const nb = 1 + entierTire(suivant, 3)
       const cpts: Cpt[] = Array.from({ length: nb }, (_, i) => {
         // Un second compte s'ouvre plus tard (2024 à mi-2026), dans les périodes que l'alerte compare.
         const debut = i === 0 && entierTire(suivant, 2) === 0 ? null : tousLesMois[(i === 0 ? 0 : 12) + entierTire(suivant, 30)]
         const fin = tousLesMois[30 + entierTire(suivant, tousLesMois.length - 30)]
-        const clos = i > 0 && entierTire(suivant, 5) === 0 ? `${tousLesMois[24 + entierTire(suivant, 30)]}-20` : null
+        const closTire = i > 0 && entierTire(suivant, 5) === 0 ? `${tousLesMois[24 + entierTire(suivant, 30)]}-20` : null
+        // Un compte ne se clôt pas avant son ouverture (la base le refuse, `comptes_bancaires_periode`).
+        const clos = closTire !== null && debut !== null && closTire.slice(0, 7) < debut ? null : closTire
         // Un compte sur deux s'ouvre le 15, son premier relevé partant de ce jour, ou du 16 (un jour troué), ou du 1er.
         const ouvertLe15 = debut !== null && entierTire(suivant, 2) === 0
         const premierJour = ['15', '16', '01'][entierTire(suivant, 3)]
-        const controles: ControleAnalyse[] = moisDeLaPeriode(`${debut ?? '2023-01'}-01`, `${fin}-01`).flatMap((m) => {
+        // Un compte clos le 20 : ses relevés s'arrêtent avec lui (relecture adverse du 25/12/2026 — ils couraient au-delà, et le
+        // mois de la clôture, toujours couvert en entier, ne départageait pas l'ancienne règle) ; le dernier finit le 20, le 19
+        // (un jour troué) ou le dernier jour du mois.
+        const moisDeCloture = clos === null ? null : clos.slice(0, 7)
+        const dernierJour = ['20', '19', 'fin'][entierTire(suivant, 3)]
+        const finDesReleves = moisDeCloture !== null && moisDeCloture < fin ? moisDeCloture : fin
+        const controles: ControleAnalyse[] = moisDeLaPeriode(`${debut ?? '2023-01'}-01`, `${finDesReleves}-01`).flatMap((m) => {
           const t = entierTire(suivant, 100)
           if (t < 3) return []
           const coupe = m === fin && entierTire(suivant, 3) === 0
           const depart = ouvertLe15 && m === debut ? `${m}-${premierJour}` : `${m}-01`
-          return [{ id: `${i}-${m}`, coherent: t >= 6, periode_debut: depart, periode_fin: coupe ? `${m}-15` : dernierJourDuMois(m) }]
+          const arrivee = m === moisDeCloture && dernierJour !== 'fin' ? `${m}-${dernierJour}` : coupe ? `${m}-15` : dernierJourDuMois(m)
+          return [{ id: `${i}-${m}`, coherent: t >= 6, periode_debut: depart, periode_fin: arrivee }]
         })
         const ouvert = debut === null ? null : `${debut}-${ouvertLe15 ? '15' : '01'}`
         return { id: `cb-${i}`, principal: i === 0, ouvert_le: ouvert, clos_le: clos, controles }
@@ -488,6 +502,15 @@ describe('COTISR-Q2 — le mois reçu de l’alerte, couvert jusqu’à sa fin p
       const jour = String(1 + entierTire(suivant, 28)).padStart(2, '0')
       const aujourdHui = `${tousLesMois[36 + entierTire(suivant, 36)]}-${jour}`
       const comptes: CompteCouvert[] = cpts.map((c) => ({ compte: c, lignes: [], controles: c.controles }))
+      // La règle des mois reçus confrontée à l'oracle MOIS PAR MOIS, à la source (relecture adverse du 25/12/2026) : par la seule
+      // alerte, un mois d'ouverture mal jugé ne se voyait que s'il tombait dans le trimestre retenu — une fois en 600 tirages.
+      const recu = moisRecusDuReleve(comptes)
+      for (const m of tousLesMois) {
+        const oracle = recuParLOracle(cpts, m)
+        if (recu(m) !== oracle) throw new Error(`tirage ${n} : ${m} dit ${oracle ? 'non reçu' : 'reçu'} par la règle, ${oracle ? 'reçu' : 'non reçu'} par l’oracle`)
+        if (oracle && cpts.some((k) => k.ouvert_le?.endsWith('-15') && k.ouvert_le.slice(0, 7) === m)) ouverturesRecues += 1
+        if (oracle && cpts.some((k) => k.clos_le !== null && k.clos_le.slice(0, 7) === m)) cloturesRecues += 1
+      }
       const h = jugerLaHausse({
         seuils: { hausse: 5, baisse: 5 }, aujourdHui, releve: [], comptes, chiffreDAffaires: chiffreParMois(parMois), vues: [],
       })
@@ -495,6 +518,7 @@ describe('COTISR-Q2 — le mois reçu de l’alerte, couvert jusqu’à sa fin p
         enAttente += 1
         if (h.mois.some((m) => recuParLOracle(cpts, m))) throw new Error(`tirage ${n} : ${h.mois.join(', ')} dits manquants, couverts`)
         if (cpts.some((k) => k.ouvert_le?.endsWith('-15') && h.mois.includes(k.ouvert_le.slice(0, 7)))) ouverturesComparees += 1
+        if (cpts.some((k) => k.clos_le !== null && h.mois.includes(k.clos_le.slice(0, 7)))) cloturesComparees += 1
       }
       if (h.etat !== 'jugee') continue
       for (const c of [h.duTrimestre, h.duCumul, h.surDouzeMois]) {
@@ -504,6 +528,7 @@ describe('COTISR-Q2 — le mois reçu de l’alerte, couvert jusqu’à sa fin p
         const { debut, fin, debutPrecedent, finPrecedent } = c.comparaison
         const mois = [...moisDeLaPeriode(debut, fin), ...moisDeLaPeriode(debutPrecedent, finPrecedent)]
         if (cpts.some((k) => k.ouvert_le?.endsWith('-15') && mois.includes(k.ouvert_le.slice(0, 7)))) ouverturesComparees += 1
+        if (cpts.some((k) => k.clos_le !== null && mois.includes(k.clos_le.slice(0, 7)))) cloturesComparees += 1
         const malCouverts = mois.filter((m) => !recuParLOracle(cpts, m))
         if (malCouverts.length > 0) throw new Error(`tirage ${n} : ${malCouverts.join(', ')} comparés sans être couverts`)
       }
@@ -513,6 +538,9 @@ describe('COTISR-Q2 — le mois reçu de l’alerte, couvert jusqu’à sa fin p
     expect(alertes).toBeGreaterThan(80)
     expect(enAttente).toBeGreaterThan(200)
     expect(ouverturesComparees).toBeGreaterThan(5)
+    expect(cloturesComparees).toBeGreaterThan(5)
+    expect(ouverturesRecues).toBeGreaterThan(50)
+    expect(cloturesRecues).toBeGreaterThan(20)
   })
 })
 

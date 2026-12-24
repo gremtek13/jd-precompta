@@ -7,6 +7,7 @@ import type { CompteDuClient } from './banqueClientParCompte'
 import { moisNonCouverts } from './exportParPeriode'
 import { comptesCouverts, jugerLaHausse, moisDeLaPeriode, moisRecusDuReleve } from './hausseDuChiffreDAffaires'
 import { attenteDuReleve } from './projectionAttendLeReleve'
+import { joursAttendusDuMois } from './releveParCompte'
 import { jugerLeRegimeSpecial } from './regimeSpecialBnc'
 
 // LE MOIS OÙ UN COMPTE BANCAIRE S'OUVRE OU SE CLÔT (25/12/2026). Un compte n'ATTEND un mois que sur les jours où il existe : le
@@ -196,5 +197,23 @@ describe('« Mon année » du compte ouvert le 15 juin', () => {
     // La courbe : un point creux, non relié.
     const courbe = courbesDesAnnees(source, [2026], 'entrees', '2026-12-20')[0]
     expect(courbe.points[5]).toMatchObject({ etat: 'en_partie' })
+  })
+})
+
+// Les bornes elles-mêmes (relecture adverse du 25/12/2026). En base, un mouvement hors de [`ouvert_le`, `clos_le`] est refusé
+// (`comptes_bancaires`, 23514, à l'insertion d'un mouvement comme au changement des dates) : l'élargissement ne joue que sur une
+// lecture qui le contredirait. Un mouvement d'un AUTRE mois ramène la borne au mois, jamais au-delà.
+describe('joursAttendusDuMois', () => {
+  const compte = (ouvert_le: string | null, clos_le: string | null) => ({ ouvert_le, clos_le })
+  it('le mois entier, sans date du compte dans le mois', () => {
+    expect(joursAttendusDuMois({ compte: null, lignes: [] }, '2024-02')).toEqual({ du: '2024-02-01', au: '2024-02-29' })
+    expect(joursAttendusDuMois({ compte: compte('2026-05-15', '2026-07-15'), lignes: [] }, '2026-06')).toEqual({ du: '2026-06-01', au: '2026-06-30' })
+  })
+  it('de l’ouverture, jusqu’à la clôture, élargies par un mouvement et bornées au mois', () => {
+    expect(joursAttendusDuMois({ compte: compte('2026-06-15', '2026-06-20'), lignes: [] }, '2026-06')).toEqual({ du: '2026-06-15', au: '2026-06-20' })
+    expect(joursAttendusDuMois({ compte: compte('2026-06-15', '2026-06-20'), lignes: [{ date: '2026-06-12' }, { date: '2026-06-24' }] }, '2026-06'))
+      .toEqual({ du: '2026-06-12', au: '2026-06-24' })
+    expect(joursAttendusDuMois({ compte: compte('2026-06-15', '2026-06-20'), lignes: [{ date: '2026-05-30' }, { date: '2026-07-03' }] }, '2026-06'))
+      .toEqual({ du: '2026-06-01', au: '2026-06-30' })
   })
 })
