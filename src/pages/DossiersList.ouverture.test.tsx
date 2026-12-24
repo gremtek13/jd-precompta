@@ -64,8 +64,9 @@ vi.mock('../lib/supabase', async () => {
   }
 })
 
-const ANNEE = new Date().getFullYear()
-const MOIS_ECOULES = anneeEtMoisEcoules().moisEcoules
+// L'année au jour de Paris, comme l'écran : lue de l'horloge de la machine (`getFullYear`), elle disait encore 2026 sous TZ=UTC
+// le 31/12/2026 à 23 h 30, quand l'écran compte déjà 2027 (rejoué sous faketime le 24/12/2026).
+const { annee: ANNEE, moisEcoules: MOIS_ECOULES } = anneeEtMoisEcoules()
 
 function dossier(id: string, nom: string) {
   return {

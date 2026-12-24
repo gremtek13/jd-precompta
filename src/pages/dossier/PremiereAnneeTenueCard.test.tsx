@@ -2,6 +2,9 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import PremiereAnneeTenueCard from './PremiereAnneeTenueCard'
+import { anneeEtMoisEcoules } from '../../lib/format'
+// L'année des essais se lit au jour de Paris, comme l'écran (`anneeEtMoisEcoules`), jamais par `getFullYear` : l'horloge de la
+// machine disait encore 2026 sous TZ=UTC le 31/12/2026 à 23 h 30, quand l'écran compte déjà 2027 (rejoué sous faketime le 24/12/2026).
 
 // NEUF3-Q3 (A) : LA PREMIÈRE ANNÉE TENUE D'UN DOSSIER SE DIT ICI (onglet Informations, au cabinet seul). Ce que ce test garde, et
 // qu'aucun test de src/lib ne peut voir : que rien ne s'écrive avant le clic, qu'une saisie hors de la borne se refuse AVANT le clic
@@ -305,7 +308,7 @@ describe('PremiereAnneeTenueCard — ce que le choix réclame (CABNEUF-Q4)', () 
     monter(null)
     fireEvent.click(bouton('Dire la première année tenue'))
     expect(document.getElementById('premiere-annee-reclamee')).toBeNull()
-    const annee = new Date().getFullYear()
+    const annee = anneeEtMoisEcoules().annee
     saisir(String(annee))
     expect(document.getElementById('premiere-annee-reclamee')?.textContent).toMatch(/chaque mois fini|Aucun mois/)
     saisir('26')

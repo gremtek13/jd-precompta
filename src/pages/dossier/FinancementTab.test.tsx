@@ -6,7 +6,9 @@ import { phraseDesInteretsDUnLocalEnConstruction } from '../../lib/interetsDUnLo
 import type { Categorie, CotisationDeclaree, Immobilisation, LigneBancaire, Piece } from '../../lib/types'
 import type { Emprunt } from '../../lib/emprunts'
 import type { Predicat } from '../../test/filtresPostgrest'
-import { ajouterMois, premierJourDuMoisCourant } from '../../lib/format'
+import { ajouterMois, anneeEtMoisEcoules, premierJourDuMoisCourant } from '../../lib/format'
+// L'année des essais se lit au jour de Paris, comme l'écran (`anneeEtMoisEcoules`), jamais par `getFullYear` : l'horloge de la
+// machine disait encore 2026 sous TZ=UTC le 31/12/2026 à 23 h 30, quand l'écran compte déjà 2027 (rejoué sous faketime le 24/12/2026).
 
 // LE CALCUL EST DANS `lib/situationIntermediaire.ts`, TESTÉ — CE QUI SE JOUE ICI EST LA PÉRIODE.
 //
@@ -731,7 +733,7 @@ describe('FinancementTab — des recettes encaissées par un virement groupé', 
 // sur le document qu'on montre à une banque, et la fenêtre recouvre le bandeau qui dirait que la
 // lecture est incomplète. Sur une lecture partielle, il se suspend.
 describe('FinancementTab — préremplir le prévisionnel', () => {
-  const ANNEE_REFERENCE = new Date().getFullYear() - 1
+  const ANNEE_REFERENCE = anneeEtMoisEcoules().annee - 1
 
   async function ouvrirLePrevisionnel(modeComptable: 'tresorerie' | 'engagement' = 'tresorerie') {
     render(<FinancementTab plan={PLAN_PAR_DEFAUT} ventesParLesFactures={false} dossierId="d" assujettiTva modeComptable={modeComptable} />)
@@ -920,7 +922,7 @@ describe('FinancementTab — un dossier exonéré compte TVA comprise', () => {
   })
 
   it('le prévisionnel se préremplit des recettes TTC', async () => {
-    const annee = new Date().getFullYear() - 1
+    const annee = anneeEtMoisEcoules().annee - 1
     faux.pieces = [recetteAvecTva({ date_piece: `${annee}-03-10` })]
     faux.categories = [CATEGORIE]
     faux.immobilisations = []
@@ -995,7 +997,7 @@ describe('FinancementTab — les mouvements affectés sans justificatif', () => 
   })
 
   it('préremplit le prévisionnel des encaissements affectés de l’année de référence', async () => {
-    const annee = new Date().getFullYear() - 1
+    const annee = anneeEtMoisEcoules().annee - 1
     faux.pieces = []
     faux.categories = [CATEGORIE]
     faux.immobilisations = []
@@ -1365,7 +1367,7 @@ describe('FinancementTab — les mouvements ventilés sur plusieurs comptes', ()
   })
 
   it('préremplit le prévisionnel de la part de recettes de l’année de référence', async () => {
-    const annee = new Date().getFullYear() - 1
+    const annee = anneeEtMoisEcoules().annee - 1
     poser()
     faux.paiements = [mouvement({ date: `${annee}-03-10`, montant: 11940 })]
     faux.ventilations = [part('v1', 'cat-recettes', 12000), part('v2', 'cat-frais', -60)]

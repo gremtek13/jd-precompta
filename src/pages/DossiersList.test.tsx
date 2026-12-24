@@ -98,10 +98,11 @@ vi.mock('../lib/supabase', () => ({
   },
 }))
 
-const ANNEE = new Date().getFullYear()
 // Le même appel que l'écran, et non une constante : « à jour » veut dire « un relevé par mois
-// écoulé », donc un nombre qui dépend du jour où le test tourne.
-const MOIS_ECOULES = anneeEtMoisEcoules().moisEcoules
+// écoulé », donc un nombre qui dépend du jour où le test tourne. L'année AUSSI vient de là, au jour de Paris : lue de l'horloge
+// de la machine (`getFullYear`), elle disait encore 2026 sous TZ=UTC le 31/12/2026 à 23 h 30, quand l'écran compte déjà 2027
+// (rejoué sous faketime le 24/12/2026 : neuf cas rouges, la CI en deux fuseaux comprise).
+const { annee: ANNEE, moisEcoules: MOIS_ECOULES } = anneeEtMoisEcoules()
 
 function dossier(id: string, nom: string) {
   return {
