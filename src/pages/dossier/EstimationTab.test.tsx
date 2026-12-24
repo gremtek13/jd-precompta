@@ -6,6 +6,9 @@ import type {
   Categorie, CotisationDeclaree, ModeComptable, Piece, ReferenceAnnuelle, ReferencePosteAnnuel,
 } from '../../lib/types'
 import type { Predicat } from '../../test/filtresPostgrest'
+import { anneeEtMoisEcoules } from '../../lib/format'
+// L'année des essais se lit au jour de Paris, comme l'écran (`anneeEtMoisEcoules`), jamais par `getFullYear` : l'horloge de la
+// machine disait encore 2026 sous TZ=UTC le 31/12/2026 à 23 h 30, quand l'écran compte déjà 2027 (rejoué sous faketime le 24/12/2026).
 
 // LE CALCUL EST DANS `lib/estimation.ts`, TESTÉ — CE QUI SE JOUE ICI EST LE CÂBLAGE.
 //
@@ -345,7 +348,7 @@ describe('EstimationTab — les repères ne se calculent pas sur une lecture par
     await act(async () => { screen.getByRole('button', { name: 'Calculer CA + cotisations' }).click() })
     // L'année proposée est celle d'avant l'année en cours : lue ici comme l'écran la lit, pour que ce
     // test ne dépende pas du jour où il tourne.
-    expect(faux.upsertsAnnuels).toEqual([expect.objectContaining({ annee: new Date().getFullYear() - 1, source: 'calculee' })])
+    expect(faux.upsertsAnnuels).toEqual([expect.objectContaining({ annee: anneeEtMoisEcoules().annee - 1, source: 'calculee' })])
   })
 })
 
@@ -535,7 +538,7 @@ describe('EstimationTab — un dossier exonéré compte TVA comprise', () => {
   })
 
   it('le repère annuel enregistre le chiffre d’affaires TTC', async () => {
-    const annee = new Date().getFullYear() - 1
+    const annee = anneeEtMoisEcoules().annee - 1
     faux.pieces = [pieceDeTest({ ...avecTva, type_piece: 'vente', categorie_id: null, date_piece: `${annee}-06-01` })]
     await rendre(false)
     await act(async () => { screen.getByRole('button', { name: 'Calculer CA + cotisations' }).click() })
@@ -555,7 +558,7 @@ describe('EstimationTab — un dossier exonéré compte TVA comprise', () => {
 // l'estimation (lib/rattachement.ts). Le calcul est testé à part ; ici c'est le CÂBLAGE — que l'écran
 // lise les paiements et les passe aux deux calculs qui ENREGISTRENT un repère, et à la projection.
 describe('EstimationTab — une pièce compte à la date de son paiement', () => {
-  const annee = new Date().getFullYear() - 1
+  const annee = anneeEtMoisEcoules().annee - 1
   const paiement = (pieceId: string, date: string, montant: number) => ({
     id: `l-${pieceId}`, dossier_id: 'dossier-de-test', date, libelle: 'VIR', montant, statut: 'rapprochee',
     piece_id: pieceId, cotisation_id: null, prelevement_personnel: false, source_fichier: null,
@@ -665,7 +668,7 @@ describe('EstimationTab — une pièce compte à la date de son paiement', () =>
 // Le virement ne porte aucune pièce — elles sont dans ses parts, que l'écran doit lire : sans elles, les
 // pièces retomberaient sur leur date de facture, dans l'exercice d'avant.
 describe('EstimationTab — une pièce réglée par un virement groupé', () => {
-  const annee = new Date().getFullYear() - 1
+  const annee = anneeEtMoisEcoules().annee - 1
   const groupe = (date: string, montant: number) => ({
     id: 'g', dossier_id: 'dossier-de-test', date, libelle: 'VIR GROUPE', montant, statut: 'rapprochee',
     piece_id: null, cotisation_id: null, reglement_groupe: true, prelevement_personnel: false, source_fichier: null,
@@ -722,7 +725,7 @@ describe('EstimationTab — une pièce réglée par un virement groupé', () => 
 // le CÂBLAGE : que l'écran lise les mouvements affectés (sa lecture ne prenait que ceux d'une pièce)
 // et les passe aux trois calculs.
 describe('EstimationTab — les mouvements affectés sans justificatif', () => {
-  const annee = new Date().getFullYear() - 1
+  const annee = anneeEtMoisEcoules().annee - 1
   const RECETTES = categorieDeTest({ id: 'cat-recettes', code: 'ventes_prestations', libelle: 'Ventes / prestations', compte_comptable: '706000', poste_2035: 'Recettes' })
   const FRAIS = categorieDeTest({ id: 'cat-frais', code: 'frais_bancaires', libelle: 'Frais bancaires', compte_comptable: '627000', poste_2035: 'Frais financiers' })
   const mouvement = (id: string, categorieId: string, date: string, montant: number) => ({
@@ -800,7 +803,7 @@ describe('EstimationTab — les mouvements affectés sans justificatif', () => {
 // leur propre table : ce qui se joue ici est que l'écran la LISE, la passe aux trois calculs, et qu'une
 // lecture partielle des parts suspende les repères comme celle des pièces.
 describe('EstimationTab — les mouvements ventilés sur plusieurs comptes', () => {
-  const annee = new Date().getFullYear() - 1
+  const annee = anneeEtMoisEcoules().annee - 1
   const RECETTES = categorieDeTest({ id: 'cat-recettes', code: 'ventes_prestations', libelle: 'Ventes / prestations', compte_comptable: '706000', poste_2035: 'Recettes' })
   const FRAIS = categorieDeTest({ id: 'cat-frais', code: 'frais_bancaires', libelle: 'Frais bancaires', compte_comptable: '627000', poste_2035: 'Frais financiers' })
   const mouvement = (date: string, montant: number) => ({
@@ -1031,7 +1034,7 @@ const OPERATION_ESTIMATION = { id: 'o', dossier_id: 'dossier-de-test', genre: 'r
 // d'affaires d'un repère calculé ; lue en partie, ce calcul est suspendu, et l'écran le dit.
 describe('EstimationTab — les recettes de caisse', () => {
   const HONORAIRES = categorieDeTest({ id: 'cat-hono', code: 'honoraires', libelle: 'Honoraires', compte_comptable: '706000', poste_2035: 'Recettes' })
-  const annee = () => new Date().getFullYear() - 1
+  const annee = () => anneeEtMoisEcoules().annee - 1
   function poser() {
     faux.pieces = [pieceDeTest()]
     faux.categories = [categorieDeTest(), HONORAIRES]
@@ -1101,7 +1104,7 @@ describe('EstimationTab — les recettes de caisse', () => {
 // remplaçait la ligne sans la regarder. Le drapeau baissé, l'upsert d'hier part, à l'identique. Les deux états ici ; un même
 // verrou garde les quatre gestes (deux envois du même rendu : un seul part), rouge sur le code d'avant.
 describe('EstimationTab — RETVERS-Q1 : les repères retiennent la ligne lue', () => {
-  const annee = () => new Date().getFullYear() - 1
+  const annee = () => anneeEtMoisEcoules().annee - 1
   // La ligne telle que la base la rendra, la migration appliquée : sa version en plus.
   function repereLuDeTest(o: Partial<ReferenceAnnuelle & { updated_at: string }> = {}): ReferenceAnnuelle & { updated_at: string } {
     return {

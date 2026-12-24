@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import BalanceCard from './BalanceCard'
+import { anneeEtMoisEcoules } from '../../lib/format'
 import { AvecExercicesValides } from '../../test/exercicesValides'
 import { PLAN_LU_DECALE, PLAN_LU_PAR_DEFAUT } from '../../test/modeles'
 
@@ -145,7 +146,9 @@ const AVANT_CLOTURE = [
   '706000;Honoraires;0,00;20 000,00',
 ].join('\n')
 
-const ANNEE = new Date().getFullYear()
+// L'exercice que la carte propose est l'année au jour de Paris : lue de l'horloge de la machine (`getFullYear`), elle disait encore
+// 2026 sous TZ=UTC le 31/12/2026 à 23 h 30, quand la carte propose déjà 2027 (rejoué sous faketime le 24/12/2026).
+const ANNEE = anneeEtMoisEcoules().annee
 
 // Les exercices validés que la page du dossier fournit (DossierDetail) : aucun par défaut.
 async function monter(valides: readonly number[] = [], premiereAnneeTenue: number | null = null) {
