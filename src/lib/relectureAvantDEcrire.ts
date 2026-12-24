@@ -1,0 +1,76 @@
+// LA RELECTURE AVANT D'ÉCRIRE : TROIS GESTES QUI ÉCRIVENT DEPUIS LE NAVIGATEUR CE QU'UNE LECTURE A DÉCIDÉ (24/12/2026).
+//
+// « Générer les écritures manquantes », « Régénérer » (onglet Écritures) et l'import d'un relevé par fichier (onglet Banque)
+// envoient des insertions que l'écran a composées sur SA lecture du brouillon ou du relevé. Aucune contrainte ni aucun
+// déclencheur de `ecritures_brouillon` n'empêche une pièce de recevoir deux fois son écriture, et `lignes_bancaires` n'a, à
+// dessein, aucune clé sur la date, le libellé et le montant (deux passages à la pharmacie le même jour s'importent tous deux) :
+// le verrou de l'écran (`useRef`) ne tient qu'un onglet. Établi à deux sessions sur une réplique, sous la RLS du chef
+// (24/12/2026) : deux « Générer » de la même pièce, ou un second clic d'un onglet resté ouvert sur sa lecture d'avant, écrivent
+// la charge et la banque deux fois, puis trois ; deux « Régénérer » entrelacés laissent quatre lignes au lieu de deux ; le même
+// relevé importé de deux onglets entre deux fois. La 2035 se calcule depuis les sources et ne double rien, mais la Balance, le
+// Bilan et le FEC portent l'écriture deux fois jusqu'à « Régénérer », et un mouvement entré deux fois puis classé compte deux
+// fois en recette ou en dépense, jusqu'à son retrait depuis la carte « Un relevé ne tient plus ».
+//
+// LE REMÈDE DE L'ÉCRAN : relire, juste avant d'écrire, ce que la décision a lu, et ne rien écrire si cela a changé — l'écran se
+// relit et le dit. L'onglet resté ouvert (le cas courant : deux collaborateurs, ou le cabinet et un second onglet) est ainsi
+// fermé ; la fenêtre qui reste est celle de deux clics à quelques centièmes de seconde, entre la relecture et l'insertion. La
+// fermer demanderait d'écrire en base, sous un verrou du dossier, ce que l'écran compose — une décision du cabinet.
+//
+// Module pur : la lecture vit dans l'écran (`lireTout`, dont le drapeau de complétude se lit là, `lecturesSignalees.test.ts`),
+// ce module dit si elle a changé et avec quels mots.
+
+import { accorderLeGroupe } from './pluriel'
+
+/** Deux lectures portent-elles exactement les mêmes lignes (leurs identifiants, chacun une fois) ? Une ligne ajoutée, retirée
+ *  ou remplacée depuis la première fait dire non. */
+export function memesLignes(lues: readonly { id: string }[], relues: readonly { id: string }[]): boolean {
+  const ids = new Set(lues.map((l) => l.id))
+  const reIds = new Set(relues.map((l) => l.id))
+  if (ids.size !== reIds.size) return false
+  for (const id of reIds) if (!ids.has(id)) return false
+  return true
+}
+
+/** Les pièces que « Générer » allait écrire et qui portent déjà, en base, une ligne du brouillon : la génération n'écrit que
+ *  des pièces sans écriture (`ecrituresAGenerer`), toute ligne relue sous l'une d'elles a donc été écrite depuis la lecture. */
+export function piecesEcritesDepuisLaLecture(
+  aEcrire: readonly { id: string }[], relues: readonly { piece_id: string | null }[],
+): string[] {
+  const ecrites = new Set(relues.map((l) => l.piece_id).filter((id): id is string => id !== null))
+  return aEcrire.filter((p) => ecrites.has(p.id)).map((p) => p.id)
+}
+
+/** Ce que « Générer » dit quand des pièces qu'il allait écrire ont reçu leur écriture depuis la lecture : rien n'est écrit. */
+export function phraseDesPiecesEcritesDepuisLaLecture(nombre: number): string {
+  return `${accorderLeGroupe(nombre, 'pièce[s] que la génération allait écrire [a|ont] reçu [son|leur] écriture')} `
+    + 'depuis la lecture de cet écran, d’un autre onglet ou d’un autre membre du cabinet. Rien n’est écrit, pour n’écrire '
+    + 'aucune pièce deux fois, et l’écran est relu : relancez « Générer les écritures manquantes » s’il reste des pièces à écrire.'
+}
+
+/** Ce que « Régénérer » dit quand les écritures de la pièce ont changé depuis la lecture : rien n'est retiré ni écrit. */
+export const ECRITURES_DE_LA_PIECE_CHANGEES =
+  'Les écritures de cette pièce ont changé depuis la lecture de cet écran, d’un autre onglet ou d’un autre membre du cabinet. '
+  + 'Rien n’est retiré ni écrit, et l’écran est relu : relancez « Régénérer » si la pièce le propose encore.'
+
+/** Ce que l'import dit quand le relevé du dossier a changé depuis l'aperçu : rien n'est importé. */
+export const RELEVE_CHANGE_DEPUIS_L_APERCU =
+  'Le relevé de ce dossier a changé depuis l’aperçu : des mouvements y ont été importés ou retirés, d’un autre onglet ou '
+  + 'par un autre membre du cabinet. Rien n’est importé, pour n’importer aucun mouvement deux fois, et l’écran est relu : '
+  + 'relancez l’import, l’aperçu dira ce qui reste à importer.'
+
+export type GesteRelu = 'generer' | 'regenerer' | 'importer'
+
+/** Une relecture qui n'est pas revenue en entier (`lireTout`, son motif) ne prouve rien : le geste n'écrit rien, et le dit. */
+export function phraseDeLaRelectureIncomplete(geste: GesteRelu, motif: string): string {
+  if (geste === 'generer') {
+    return `Les écritures du dossier n’ont pas pu être relues avant d’écrire (${motif}) : rien n’est écrit, pour n’écrire `
+      + 'aucune pièce deux fois. Relancez « Générer les écritures manquantes ».'
+  }
+  if (geste === 'regenerer') {
+    return `Les écritures de cette pièce n’ont pas pu être relues avant de les reprendre (${motif}) : rien n’est retiré `
+      + 'ni écrit. Relancez « Régénérer ».'
+  }
+  return `Le relevé du dossier n’a pas pu être relu avant l’import (${motif}) : rien n’est importé, pour n’importer aucun `
+    + 'mouvement deux fois. Relancez l’import.'
+}
+

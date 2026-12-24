@@ -113,6 +113,7 @@ import { ecritureDeLaVentilation, partsDesVentilations, recettesVentileesSansTau
 import { libelleTaux } from '../../lib/tvaDuReleve'
 import { ecritureDeLaCotisation, rapprochementsCotisationRefuses, refusRapprochementCotisation } from '../../lib/cotisationRapprochee'
 import { lireTout } from '../../lib/lectureComplete'
+import { RELEVE_CHANGE_DEPUIS_L_APERCU, memesLignes, phraseDeLaRelectureIncomplete } from '../../lib/relectureAvantDEcrire'
 import { libellePeriode } from '../../lib/declarationTva'
 import {
   ecritureDuPaiementTva, paiementTvaPlausible, raisonPaiementTvaPlausible, refusPaiementTva, suiviDesDeclarations,
@@ -3903,6 +3904,23 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
     if (pdfLignes) setPdfRows(parseLignesFromPdf(pdfLignes, format, 'tous'))
   }
 
+  // LE RELEVÉ RELU JUSTE AVANT D'IMPORTER (les courses du 24/12/2026, lib/relectureAvantDEcrire.ts). Le dédoublonnage compare le
+  // fichier aux mouvements que l'onglet a LUS, et `lignes_bancaires` n'a, à dessein, aucune clé qui refuserait un mouvement
+  // entré deux fois : le même relevé importé d'un autre onglet, ou par un autre membre du cabinet, depuis cette lecture entrait
+  // une seconde fois — établi à deux sessions sur une réplique. Les mouvements du dossier se relisent donc en entier et se
+  // comparent à ceux de l'aperçu : changés depuis, rien n'est importé, et l'onglet se relit (l'aperçu, refait sur le relevé
+  // relu, dit alors ce qui reste à importer). Nul quand l'import peut partir ; sinon la phrase à dire.
+  async function releveReluAvantLImport(): Promise<string | null> {
+    const relu = await lireTout<{ id: string }>((debut, fin) =>
+      supabase.from('lignes_bancaires').select('id', { count: 'exact' })
+        .eq('dossier_id', dossierId).order('id').range(debut, fin),
+    )
+    if (!relu.complete) return phraseDeLaRelectureIncomplete('importer', relu.motif ?? '')
+    if (memesLignes(lignesExistantes, relu.lignes)) return null
+    onImported()
+    return RELEVE_CHANGE_DEPUIS_L_APERCU
+  }
+
   async function handleImportPdfRows() {
     if (!pdfRows || pdfRows.length === 0 || importEnCours.current) return
     if (lectureIncomplete || lectureEnCours || refusCompte) return
@@ -3933,6 +3951,9 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
         throw new Error(refusDeLaPart({ entrent: 0, doublons, figees, jumeaux: jumeauxRetenus }, frontiere, 'Aucune opération à importer : leurs montants sont nuls ou leurs dates vides.') ?? '')
       }
       if (!confirmerRecouvrement(recouvrements(aInserer.map((r) => r.date), lignesDuCompte))) return
+      // Le relevé relu juste avant d'importer, comme un CSV (`releveReluAvantLImport`, plus haut).
+      const changement = await releveReluAvantLImport()
+      if (changement !== null) { setError(changement); return }
 
       const { error } = await supabase.from('lignes_bancaires').insert(
         aInserer.map((r) => ({
@@ -4045,6 +4066,10 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
         throw new Error(refusDeLaPart({ entrent: 0, doublons, figees, jumeaux: jumeauxRetenus }, frontiere, 'Aucune ligne exploitable — vérifiez le réglage des colonnes.') ?? '')
       }
       if (!confirmerRecouvrement(recouvrements(aInserer.map((l) => l.date), lignesDuCompte))) return
+      // Dite, jamais levée : la phrase d'une relecture coupée porte les mots d'une connexion coupée, que le `catch` lirait
+      // « l'import est peut-être fait » — rien n'est importé.
+      const changement = await releveReluAvantLImport()
+      if (changement !== null) { setError(changement); return }
 
       const { error } = await supabase.from('lignes_bancaires').insert(aInserer)
       if (error) throw error

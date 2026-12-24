@@ -54,6 +54,8 @@ const faux = vi.hoisted(() => ({
   // Même panne que `muetApres`, sur UNE table seulement : c'est ce qui sépare « le brouillon a
   // manqué » de « tout a manqué », et la génération ne se trompe que dans le premier cas.
   muetParTable: {} as Record<string, number>,
+  // La prochaine LECTURE de cette table coupée par le réseau (une seule) : la relecture d'avant l'écriture (24/12/2026).
+  couperLaProchaineLecture: null as string | null,
   // Les insertions réellement envoyées, dans l'ordre. Elles MORDENT sur la table du faux, comme la
   // suppression : la relecture qui suit voit les écritures créées.
   insertions: [] as { table: string; lignes: Record<string, unknown>[] }[],
@@ -226,6 +228,10 @@ vi.mock('../../lib/supabase', async () => {
             // une lecture qui ne demanderait que celles du dossier les perdrait toutes — avec elles le compte
             // de chaque bien, dont l'acquisition ne s'écrirait plus. Le cadrage ignoré, ce test restait vert
             // avec cette lecture-là.
+            if (faux.couperLaProchaineLecture === table) {
+              faux.couperLaProchaineLecture = null
+              return Promise.resolve({ data: null, error: { message: 'TypeError: Failed to fetch', details: '', hint: '', code: '' }, count: 0 }).then(suite)
+            }
             const egalites = filtres
               .filter(([colonne]) => (colonne !== 'dossier_id' || table === 'natures_immobilisation') && !/^[!>]/.test(colonne))
               .map(([colonne, valeur]) => predicatEq(colonne, valeur))
@@ -371,6 +377,7 @@ function poser(tables: Partial<Record<string, unknown[]>>) {
   faux.refusInsertion = null
   faux.coupureApresInsertion = false
   faux.muetParTable = {}
+  faux.couperLaProchaineLecture = null
   faux.insertions = []
   faux.retenirApresInsertion = false
   faux.retenue = null
@@ -4209,5 +4216,76 @@ describe('EcrituresTab — le choix du modèle comptable d’un brouillon vide',
     const tresorerie = await screen.findByRole('button', { name: 'Comptabilité de trésorerie (recettes encaissées, dépenses payées)' })
     const engagement = screen.getByRole('button', { name: 'Comptabilité d’engagement (créances et dettes)' })
     for (const bouton of [tresorerie, engagement]) expect(bouton.classList.contains('btn-qui-passe-a-la-ligne')).toBe(true)
+  })
+})
+
+// LES COURSES DU 24/12/2026 (lib/relectureAvantDEcrire.ts) : rien en base n'empêche une pièce de recevoir deux fois son écriture,
+// et le verrou de l'écran ne tient qu'un onglet. Établi à deux sessions sur une réplique : un second onglet resté ouvert sur sa
+// lecture d'avant écrivait la même pièce une seconde fois. Le brouillon se relit donc juste avant d'écrire ; ici, « l'autre
+// onglet » est le faux serveur, changé entre la lecture de l'écran et le clic.
+describe('EcrituresTab — relues avant d’écrire, contre un autre onglet', () => {
+  const note = (o: Record<string, unknown> = {}) => piece({ id: 'p-note', type_piece: 'note_frais', montant_ttc: 40, tiers: 'RESTAURANT', ...o })
+  const ecritureDeLaNote = (id: string, pieceId = 'p-note') => [
+    ecriture({ id: `${id}-d`, piece_id: pieceId, montant: 40, libelle: 'RESTAURANT' }),
+    ecriture({ id: `${id}-c`, piece_id: pieceId, compte: '108000', sens: 'credit', montant: 40, libelle: 'RESTAURANT' }),
+  ]
+
+  it('« Générer » n’écrit pas une pièce qu’un autre onglet a écrite depuis la lecture, le dit et relit l’écran', async () => {
+    poser({ pieces: [note()] })
+    monter()
+    const bouton = await screen.findByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
+    // L'autre onglet écrit la note entre la lecture de cet écran et le clic.
+    faux.parTable.ecritures_brouillon = [...(faux.parTable.ecritures_brouillon ?? []), ...ecritureDeLaNote('autre-onglet')]
+    await act(async () => { bouton.click() })
+    expect(faux.insertions).toHaveLength(0)
+    expect(await screen.findByText(/1 pièce que la génération allait écrire a reçu son écriture depuis la lecture de cet écran/)).toBeTruthy()
+    expect(screen.getByText(/Rien n’est écrit, pour n’écrire aucune pièce deux fois/)).toBeTruthy()
+    // Relu : la note porte son écriture, il ne reste rien à générer.
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Générer les écritures manquantes \(1\)/ })).toBeNull())
+  })
+
+  it('« Générer » écrit comme hier quand rien n’a changé depuis la lecture', async () => {
+    poser({ pieces: [note()] })
+    monter()
+    const bouton = await screen.findByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(faux.insertions).toHaveLength(1))
+    expect(screen.queryByText(/a reçu son écriture depuis la lecture/)).toBeNull()
+  })
+
+  it('une relecture qui ne revient pas en entier n’écrit rien, et le dit', async () => {
+    poser({ pieces: [note(), note({ id: 'p-note-b', nom_fichier: 'note-b.pdf' })], ecritures_brouillon: ecritureDeLaNote('ecrite', 'p-note-b') })
+    monter()
+    const bouton = await screen.findByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
+    // Le serveur cesse de rendre le brouillon après la lecture de l'écran : la relecture revient sans ses deux lignes.
+    faux.muetParTable = { ecritures_brouillon: 0 }
+    await act(async () => { bouton.click() })
+    expect(faux.insertions).toHaveLength(0)
+    expect(await screen.findByText(/Les écritures du dossier n’ont pas pu être relues avant d’écrire/)).toBeTruthy()
+  })
+
+  it('une relecture coupée par le réseau n’écrit rien, et ne dit pas les écritures « peut-être » générées', async () => {
+    poser({ pieces: [note()] })
+    monter()
+    const bouton = await screen.findByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
+    faux.couperLaProchaineLecture = 'ecritures_brouillon'
+    await act(async () => { bouton.click() })
+    expect(faux.insertions).toHaveLength(0)
+    expect(await screen.findByText(/Les écritures du dossier n’ont pas pu être relues avant d’écrire/)).toBeTruthy()
+    expect(screen.queryByText(/peut-être/)).toBeNull()
+  })
+
+  it('« Régénérer » ne retire ni n’écrit rien quand un autre onglet a repris la pièce depuis la lecture, et le dit', async () => {
+    poser({ pieces: [note()], ecritures_brouillon: [ecriture({ piece_id: 'p-note', montant: 40, libelle: 'RESTAURANT' })] })
+    monter()
+    await screen.findByText('1 à régénérer')
+    // L'autre onglet a régénéré la note : ses lignes d'hier sont retirées, deux neuves écrites.
+    faux.parTable.ecritures_brouillon = ecritureDeLaNote('regeneree')
+    await act(async () => { screen.getByRole('button', { name: 'Régénérer' }).click() })
+    expect(faux.suppressions).toHaveLength(0)
+    expect(faux.insertions).toHaveLength(0)
+    expect(await screen.findByText(/Les écritures de cette pièce ont changé depuis la lecture de cet écran/)).toBeTruthy()
+    // Relu : la note, écrite avec sa contrepartie par l'autre onglet, ne se dit plus « à régénérer ».
+    await waitFor(() => expect(screen.queryByText('1 à régénérer')).toBeNull())
   })
 })
