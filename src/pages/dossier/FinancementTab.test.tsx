@@ -1017,6 +1017,13 @@ describe('FinancementTab — les mouvements affectés sans justificatif', () => 
 // le déblocage, compté dans le solde, n'entre pas dans la moyenne des encaissements qu'on montre à une
 // banque.
 describe('FinancementTab — les emprunts et le relevé', () => {
+  // Le jour est FIXÉ (24/12/2026) : l'emprunt d'essai court du 05/01/2025 sur 24 mois ; à l'heure de la machine, il était remboursé
+  // dès janvier 2027, et le taux d'endettement tombait à 0 %.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-15T11:00:00Z'))
+  })
+  afterEach(() => { vi.useRealTimers() })
   const EMPRUNT: Emprunt = {
     id: 'emp-1', dossier_id: 'd', nom: 'Prêt matériel', organisme_preteur: 'Banque du Midi',
     capital_initial: 12000, taux_annuel: 3.6, date_debut: '2025-01-05', duree_mois: 24, created_at: '2025-01-05T10:00:00Z', updated_at: '2025-01-05T10:00:00Z',

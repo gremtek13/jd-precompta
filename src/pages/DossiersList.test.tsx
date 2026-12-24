@@ -934,19 +934,33 @@ describe('DossiersList — 501 dossiers : lus en entier, comptés en entier', ()
   })
 })
 
+// Les deux blocs qui suivent jouent au 15/12/2026 (24/12/2026, le parcours du cabinet rejoué en janvier 2027) : à l'heure de la
+// machine, ils échouaient chaque mois de janvier, où ni les cotisations ni les relevés de l'année qui commence ne se réclament encore
+// (JANV-Q5, COTIS-1ERJANV-Q1) — Bravo, sans cotisations, ne menait plus à Cotisations. Leur année et leurs relevés suivent ce jour.
+const ANNEE_DU_TRI = 2026
+function relevesDuTri(dossierId: string) {
+  return Array.from({ length: 11 }, (_, i) => ({ dossier_id: dossierId, date: `${ANNEE_DU_TRI}-${String(i + 1).padStart(2, '0')}-05` }))
+}
+
 // LE TABLEAU « TOUS LES DOSSIERS » SE TRIE PAR UN CLIC SUR L'EN-TÊTE (la relecture du 12/12/2026, lib/triDesTableaux.ts) : l'ordre
 // habituel d'abord (en alerte, puis par nom), puis chaque colonne dans les deux sens, les vides en fin ; un tri n'ordonne que les
 // lignes, jamais une tuile ; une colonne non lue ne se trie pas comme un zéro.
 describe('DossiersList — le tableau des dossiers se trie par un clic sur l’en-tête', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-15T10:00:00Z'))
+  })
+  afterEach(() => { vi.useRealTimers() })
+
   async function afficherQuatre() {
     faux.parTable.dossiers = [dossier('alpha', 'Alpha Santé'), dossier('bravo', 'Bravo Cabinet'), dossier('charlie', 'Charlie Soins'), dossier('delta', 'Delta Kiné')]
     faux.parTable.pieces = [
-      ...Array.from({ length: 3 }, () => ({ dossier_id: 'charlie', nom_fichier: 'c.pdf', created_at: `${ANNEE}-01-03T08:00:00Z`, statut: 'a_valider' })),
-      { dossier_id: 'bravo', nom_fichier: 'b.pdf', created_at: `${ANNEE}-01-03T08:00:00Z`, statut: 'a_valider' },
+      ...Array.from({ length: 3 }, () => ({ dossier_id: 'charlie', nom_fichier: 'c.pdf', created_at: `${ANNEE_DU_TRI}-01-03T08:00:00Z`, statut: 'a_valider' })),
+      { dossier_id: 'bravo', nom_fichier: 'b.pdf', created_at: `${ANNEE_DU_TRI}-01-03T08:00:00Z`, statut: 'a_valider' },
     ]
-    faux.parTable.lignes_bancaires = ['alpha', 'bravo', 'charlie', 'delta'].flatMap((d) => relevesComplets(d))
-    faux.parTable.cotisations_declarees = ['alpha', 'bravo', 'charlie', 'delta'].map((d) => ({ dossier_id: d, echeance: `${ANNEE}-12-05` }))
-    faux.parTable.exercices_clotures = ['alpha', 'bravo', 'charlie', 'delta'].map((d) => ({ dossier_id: d, annee: ANNEE - 1 }))
+    faux.parTable.lignes_bancaires = ['alpha', 'bravo', 'charlie', 'delta'].flatMap((d) => relevesDuTri(d))
+    faux.parTable.cotisations_declarees = ['alpha', 'bravo', 'charlie', 'delta'].map((d) => ({ dossier_id: d, echeance: `${ANNEE_DU_TRI}-12-05` }))
+    faux.parTable.exercices_clotures = ['alpha', 'bravo', 'charlie', 'delta'].map((d) => ({ dossier_id: d, annee: ANNEE_DU_TRI - 1 }))
     faux.parTable.exercices_valides = []
     await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
   }
@@ -986,9 +1000,9 @@ describe('DossiersList — le tableau des dossiers se trie par un clic sur l’e
   it('les cotisations : « aucune » d’abord en croissant ; la recherche se trie aussi', async () => {
     await afficherQuatre()
     cleanup()
-    faux.parTable.cotisations_declarees = [{ dossier_id: 'alpha', echeance: `${ANNEE}-12-05` }, { dossier_id: 'charlie', echeance: `${ANNEE}-12-05` }]
+    faux.parTable.cotisations_declarees = [{ dossier_id: 'alpha', echeance: `${ANNEE_DU_TRI}-12-05` }, { dossier_id: 'charlie', echeance: `${ANNEE_DU_TRI}-12-05` }]
     await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
-    await act(async () => { fireEvent.click(enTete(`Cotisations ${ANNEE}`)) })
+    await act(async () => { fireEvent.click(enTete(`Cotisations ${ANNEE_DU_TRI}`)) })
     expect(nomsDeLaListe()).toEqual(['Bravo Cabinet', 'Delta Kiné', 'Charlie Soins', 'Alpha Santé'])
     await act(async () => { fireEvent.change(screen.getByPlaceholderText(/Rechercher un dossier/), { target: { value: 'a' } }) })
     expect(nomsDeLaListe()[0]).toBe('Bravo Cabinet')
@@ -998,17 +1012,23 @@ describe('DossiersList — le tableau des dossiers se trie par un clic sur l’e
 // OÙ MÈNE UNE LIGNE DES PRIORITÉS (la relecture du 12/12/2026) : là où sa phrase se règle. « N pièces à valider » menait à la Vue
 // d'ensemble ; une seule raison mène à son onglet, plusieurs à la Vue d'ensemble, qui les dit toutes.
 describe('DossiersList — une ligne des priorités mène là où sa phrase se règle', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-15T10:00:00Z'))
+  })
+  afterEach(() => { vi.useRealTimers() })
+
   it('pièces seules → Justificatifs ; cotisations seules → Cotisations ; relevés → Vue d’ensemble ; plusieurs → Vue d’ensemble', async () => {
     faux.parTable.dossiers = [dossier('alpha', 'Alpha Santé'), dossier('bravo', 'Bravo Cabinet'), dossier('charlie', 'Charlie Soins'), dossier('delta', 'Delta Kiné')]
     faux.parTable.pieces = [
-      { dossier_id: 'alpha', nom_fichier: 'a.pdf', created_at: `${ANNEE}-01-03T08:00:00Z`, statut: 'a_valider' },
-      { dossier_id: 'delta', nom_fichier: 'd.pdf', created_at: `${ANNEE}-01-03T08:00:00Z`, statut: 'a_valider' },
+      { dossier_id: 'alpha', nom_fichier: 'a.pdf', created_at: `${ANNEE_DU_TRI}-01-03T08:00:00Z`, statut: 'a_valider' },
+      { dossier_id: 'delta', nom_fichier: 'd.pdf', created_at: `${ANNEE_DU_TRI}-01-03T08:00:00Z`, statut: 'a_valider' },
     ]
     // Charlie : un relevé de l'an dernier seulement (l'exercice précédent, non clos, réclamé) ; les autres complets.
-    faux.parTable.lignes_bancaires = [...relevesComplets('alpha'), ...relevesComplets('bravo'), ...relevesComplets('charlie'), ...relevesComplets('delta')]
+    faux.parTable.lignes_bancaires = [...relevesDuTri('alpha'), ...relevesDuTri('bravo'), ...relevesDuTri('charlie'), ...relevesDuTri('delta')]
     // Bravo et Delta sans cotisations.
-    faux.parTable.cotisations_declarees = [{ dossier_id: 'alpha', echeance: `${ANNEE}-12-05` }, { dossier_id: 'charlie', echeance: `${ANNEE}-12-05` }]
-    faux.parTable.exercices_clotures = ['alpha', 'bravo', 'delta'].map((d) => ({ dossier_id: d, annee: ANNEE - 1 }))
+    faux.parTable.cotisations_declarees = [{ dossier_id: 'alpha', echeance: `${ANNEE_DU_TRI}-12-05` }, { dossier_id: 'charlie', echeance: `${ANNEE_DU_TRI}-12-05` }]
+    faux.parTable.exercices_clotures = ['alpha', 'bravo', 'delta'].map((d) => ({ dossier_id: d, annee: ANNEE_DU_TRI - 1 }))
     faux.parTable.exercices_valides = []
     await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
     const cible = (nom: string) => [...document.querySelectorAll('.ligne-priorite')]
