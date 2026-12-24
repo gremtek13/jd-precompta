@@ -61602,3 +61602,12 @@ Bancs rejoués après la tuile « Anomalies », « Tout rapprocher » en « N su
 `debordements.mjs` à 0 aux quatre largeurs, à 720 px, aux volets extrêmes et dans les passes du client ; `fenetres.mjs` 0 faute sur 71 fenêtres, `saisies.mjs` 0 sur 84 saisies (fr-FR, en-US).
 À l'œil, à 390 px, la consigne des pièces jointes écartées (cabinet et « Mes pièces ») laissait « »). » seul en début de ligne : les deux
 paragraphes passent `typo()` (`lib/typographie.ts`), comme le reste de l'écran ; `PiecesJointesEcartees.test.tsx` garde l'insécable, mutation tuée.
+
+### 24/12/2026 — RELECTURE ADVERSE DES TROIS COMMITS DU JOUR RÉUNIS (LA RELECTURE AVANT D'ÉCRIRE, PATIENT-FEC-Q1, LES INSERTIONS)
+
+« Générer » relit sous `generation.pieces` (pièces lues) et insère `lignesAGenerer` (pièces préparées) : les mêmes pièces dans le même ordre, la sélection
+d'`ecrituresAGenerer` (brouillon, banques, parts, frontière, paiement attendu) ne lisant jamais le tiers ; test levé ajouté (une pièce « autre » écrite d'un autre
+onglet ne s'écrit pas deux fois), mutation mordante. Baissé : `pieceAuxEcritures` rend le même objet, `lignesAGenerer` est `generation.lignes`, le crochet ne lit
+rien, `codeNaf` nul ou non lu ne retient rien ; tous les appelants le passent (`tsc -b`). Levé : un compte refusé ou en échec rend `inconnu` (le côté fermé), jamais
+un blocage ; seule une requête suspendue sans fin retiendrait. L'import d'un relevé compare les IDENTIFIANTS des mouvements : un classement d'un collègue ne l'arrête
+pas (test ajouté, mutation « id + statut » mordante) ; seul un import ou un retrait ailleurs l'arrête, du côté sûr. Coût : 10 000 lignes du brouillon, 20 tranches.

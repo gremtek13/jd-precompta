@@ -6807,6 +6807,17 @@ describe('BanqueTab — le relevé relu avant d’importer, contre un autre ongl
     expect(screen.queryByText(/a changé depuis l’aperçu/)).toBeNull()
   })
 
+  // La relecture juge les IDENTITÉS des mouvements, jamais leur état (relecture adverse du 24/12/2026) : un collègue qui classe,
+  // rapproche ou ignore un mouvement pendant l'aperçu ne fait aucun doublon, et l'import n'a pas à s'arrêter pour lui.
+  it('un CSV : un mouvement classé d’un autre onglet depuis l’aperçu n’arrête pas l’import', async () => {
+    rendre()
+    const bouton = await deposerLeCsv()
+    faux.lignes = faux.lignes.map((l) => ({ ...l, statut: 'ignoree' as const, categorie_id: 'cat-classee' }))
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(lot()).toHaveLength(1))
+    expect(screen.queryByText(/a changé depuis l’aperçu/)).toBeNull()
+  })
+
   it('un CSV : une relecture qui ne revient pas en entier n’importe rien, et le dit', async () => {
     rendre()
     const bouton = await deposerLeCsv()
