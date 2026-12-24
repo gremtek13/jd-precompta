@@ -61466,3 +61466,14 @@ de choix. La 69 crée la seule paire nouvelle à deux clés (`comptes_bancaires`
 appliquée : le seul embarquement entre elles est celui, nommé, de l'assistant (`embarquementsNommes.test.ts` juge désormais l'export et les préparées).
 Ordre : l'assistant redéployé baissé AVANT le collage (la v79 embarque sans nom : PGRST201 dès la seconde clé), puis la 69, puis le drapeau levé des deux
 côtés dans le commit qui la range, puis l'assistant redéployé (levé avant la migration, la colonne absente ferait échouer chaque lecture).
+
+### 24/12/2026 — LE CONTRE-CALCUL DE LA 2035 ÉPROUVÉ SUR LES DERNIERS LOTS
+
+Huit cas plantés dans l'année tirée (graines 1 et 2), composés par les vrais moteurs (`composer` reçoit des options neuves, absentes l'année
+d'hier à l'octet : `partsPersonnelles`, `ecrituresLibres`, `vehiculesAuReel`, et le classement `ventile`) : PARTND (achat, caisse, note de
+frais), un rejet puis sa reprise, la CFP et la CURPS en BS, les « dont » BY BW BZ BU DB et AB AC, un mouvement ventilé, quatre écritures
+libres dont une contre-passée, une voiture plafonnée aux frais réels (CC vérifiée à la main : 4 345 + 838,75 €), une régularisation
+remboursée. Tous concordent à l'euro avec la 2035 de l'application ; aucun défaut du moteur ni du FEC. Deux défauts du CONTRE-CALCUL et de ses
+faits, corrigés : une écriture libre hors de la 2035 sur un compte des achats (606100) comptait en BA — le fait `piecesHorsDeLa2035` (par
+PieceRef) la dit ; la CSG-CRDS d'une échéance remboursée s'ajoutait à la CSG payée (`faitsDeLAnneeTiree` et `outils/repetition/enBase.mts`) au
+lieu de s'en retrancher (BV de deux fois sa part). Le virement entre deux 512 ne touche aucune case. CC reste hors du champ de l'outil.

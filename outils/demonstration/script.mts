@@ -359,6 +359,8 @@ function gesteDuMouvement(l: LigneBancaire, x: MouvementTire, cotisations: reado
       const d = { echeance: k.echeance.numero, interets: k.echeance.interets, assurance: k.assurance }
       return { tag, sql: `select rapprocher_echeance_emprunt('${l.id}', '${empruntId}', ${d.echeance}, ${d.interets}, ${d.assurance}, ${js(ecritureDeLEcheance(l, d, PLAN))})` }
     }
+    // L'année tirée n'en plante que pour le contre-calcul de la 2035, hors de la base (src/lib/contreCalcul2035.test.ts).
+    case 'ventile': throw new Error('Un mouvement ventilé ne se rejoue pas ici.')
     case 'encaissements': return { tag, sql: `select classer_mouvement_par_encaissements('${DOSSIER}', '${l.id}')` }
   }
 }

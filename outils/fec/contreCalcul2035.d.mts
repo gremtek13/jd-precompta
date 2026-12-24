@@ -33,7 +33,11 @@ export interface FaitsHorsDuFec {
   exercice: number; debut?: string; fin?: string
   /** Obligatoire pour un FEC à dix-huit champs ; à vingt-deux, la NatOp suffit et les faits la contredisent au besoin. */
   lignesDesComptes?: Record<string, CodeDeLigne>
-  /** La CSG-CRDS payée dans l'année (l'avis de l'Urssaf), paiements depuis le compte personnel compris. */
+  /** Les pièces (PieceRef) dont les lignes de charge ou de produit sont hors de la 2035 — une écriture libre sans poste sur un
+   *  compte que d'autres lignes de l'année emploient : le classement par compte ne la dit pas. */
+  piecesHorsDeLa2035?: string[]
+  /** La CSG-CRDS payée dans l'année (l'avis de l'Urssaf), paiements depuis le compte personnel compris, NETTE de celle des
+   *  échéances remboursées (une régularisation en faveur du praticien la rend). */
   csgCrdsPayee?: number
   bkSansNature?: number
   cfpCurpsEnBS?: boolean
