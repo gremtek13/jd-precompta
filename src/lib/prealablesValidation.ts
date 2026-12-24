@@ -1403,8 +1403,8 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     // ET CELUI QUI A CESSÉ DE BOUCLER DEPUIS SON IMPORT (VALID-RELEVE-Q1, tranchée le 19/12/2026 : « Bloquer la validation, comme un
     // relevé qui ne boucle pas à l'import » ; lib/relevesQuiNeTiennentPlus.ts) : un relevé contrôlé dont un mouvement de sa période a
     // été ajouté, retiré ou changé, et dont un jour qu'il couvrirait est de l'exercice. Derrière `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU`,
-    // BAISSÉ tant qu'aucun écran ne retire un mouvement en trop (REL-BQ1-Q10) : baissé, rien ne change. Muet sur une part qu'il manque de
-    // quoi relire ; une lecture partielle a déjà retenu plus haut. Rien en base : règle d'écran (refusDeLaValidation.test.ts).
+    // BAISSÉ tant que VALID-RELEVE-Q2 n'est pas tranchée (le remède de REL-BQ1-Q10 laisse des impasses, lib/relevesQuiNeTiennentPlus.ts) :
+    // baissé, rien ne change. Muet sur une part qu'il manque de quoi relire ; une lecture partielle a déjà retenu plus haut. Rien en base : règle d'écran (refusDeLaValidation.test.ts).
     const quiNeTiennentPlus = !RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU || !COUVERTURE_RELUE_PREVUE ? []
       : relevesQuiRetiennentLaValidation(partsDuReleve.map((p) => ({ nom: p.nom, lignes: p.lignes, controles: p.controles })), d.annee) ?? []
     bloque({
