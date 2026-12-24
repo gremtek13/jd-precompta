@@ -1,6 +1,7 @@
 import type { ControleVoisin, OfxAControler, OuvertureDeLOfx } from './controleDeLOfxParLEnchainement'
 import { ajouterJours, formatDate } from './format'
-import { libelleDuMois } from './hausseDuChiffreDAffaires'
+import { libelleDuMois, moisDeLaPeriode } from './hausseDuChiffreDAffaires'
+import { enumererAuPlus, formeDuGroupe } from './pluriel'
 import type { ControleSolde } from './soldeReleve'
 
 // LE JOUR QU'UN OFX LAISSE OUVERT, DIT AVANT LE CLIC (OFXJOUR-Q1 (B), préparée le 24/12/2026 derrière `JOUR_LAISSE_OUVERT_DIT_PREVU`
@@ -64,7 +65,9 @@ export function phraseDesJoursSansReleve(jours: JoursSansReleve): string {
       + `veille, et ce fichier commence le lendemain. Retéléchargez le relevé à partir de ce jour (le ${formatDate(jours.debut)}) : `
       + `sinon, ${libelleDuMois(jours.debut.slice(0, 7))} ne comptera jamais comme couvert. L’import de ce fichier reste possible.`
   }
+  // Les mois nommés, jamais « les mois de ces jours » (relecture au banc du 24/12/2026) ; quatre au plus, puis « et N autres ».
+  const mois = moisDeLaPeriode(jours.debut, jours.fin)
   return `Du ${formatDate(jours.debut)} au ${formatDate(jours.fin)}, aucun jour n’est couvert par un relevé contrôlé de ce compte. `
-    + `Retéléchargez le relevé à partir du ${formatDate(jours.debut)} : sinon, les mois de ces jours ne compteront jamais comme `
-    + 'couverts. L’import de ce fichier reste possible.'
+    + `Retéléchargez le relevé à partir du ${formatDate(jours.debut)} : sinon, ${enumererAuPlus(mois.map(libelleDuMois), 4)} `
+    + `${formeDuGroupe(mois.length, 'ne compter[a|ont] jamais comme couvert[s]')}. L’import de ce fichier reste possible.`
 }

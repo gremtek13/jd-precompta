@@ -69,7 +69,10 @@ describe('les jours sans relevé, au fichier suivant', () => {
     const ouverture = ouvertureDeLOfx(FEVRIER, [tot], 'fevrier.ofx')
     const jours = joursSansReleve(FEVRIER, ouverture, [tot], 'fevrier.ofx')
     expect(jours).toEqual({ debut: '2027-01-21', fin: '2027-01-31' })
-    expect(phraseDesJoursSansReleve(jours!)).toMatch(/^Du 21\/01\/2027 au 31\/01\/2027, aucun jour n’est couvert .* Retéléchargez le relevé à partir du 21\/01\/2027/)
+    expect(phraseDesJoursSansReleve(jours!)).toMatch(/^Du 21\/01\/2027 au 31\/01\/2027, aucun jour n’est couvert .* Retéléchargez le relevé à partir du 21\/01\/2027 : sinon, janvier 2027 ne comptera jamais comme couvert\. /)
+    // Plusieurs mois : nommés, accordés ; au passage d'année aussi.
+    expect(phraseDesJoursSansReleve({ debut: '2026-12-20', fin: '2027-01-04' }))
+      .toMatch(/sinon, décembre 2026 et janvier 2027 ne compteront jamais comme couverts\. L’import/)
   })
 
   it('rien ne se dit : un fichier enchaîné, des relevés non lus, aucun relevé avant, un relevé qui ne boucle pas, le même fichier, un relevé qui couvre déjà', () => {
