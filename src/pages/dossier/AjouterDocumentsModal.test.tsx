@@ -353,6 +353,23 @@ describe('AjouterDocumentsModal — une connexion coupée', () => {
     }
   })
 
+  // LA VÉRIFICATION DES DOUBLONS COUPÉE AVANT L'ENVOI (24/12/2026, lib/importFichiers.ts) : rien n'est parti ; le fichier se dit
+  // « non envoyé », rejouable, et le lot continue — jamais « Peut-être envoyé » ni le lot arrêté.
+  it('une vérification des doublons coupée avant l’envoi : « non envoyé », rejouable, le lot continue', async () => {
+    const message = 'Non envoyé : la connexion à internet s’est coupée pendant la vérification des doublons, rien n’est parti'
+    faux.issues = [{ statut: 'erreur', message }, { statut: 'ok', message: 'Importé' }, { statut: 'ok', message: 'Importé' }, { statut: 'ok', message: 'Importé' }]
+    try {
+      await importerTrois()
+      expect(faux.importer).toHaveBeenCalledTimes(4)
+      expect(screen.getByText(message)).toBeDefined()
+      expect(screen.queryByText(/Peut-être envoyé/)).toBeNull()
+      expect(screen.queryByText(/pendant l’import, qui s’est arrêté/)).toBeNull()
+      expect(screen.getByRole('button', { name: 'Réessayer le fichier en erreur (1)' })).toBeDefined()
+    } finally {
+      faux.issues = []
+    }
+  })
+
   it('l’enregistrement coupé (l’issue incertaine) arrête aussi le lot ; un refus rendu, non', async () => {
     faux.issues = [
       { rejet: new DepotSansSaLigne('permission denied ; le fichier envoyé n’a pas pu être retiré', 'reste') },
