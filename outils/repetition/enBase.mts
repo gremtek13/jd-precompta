@@ -37,13 +37,17 @@
 // 2035 validée, l'écart devant égaler les écritures libres hors de la 2035 (non jugé quand CB à CM portent quelque chose).
 // (12r, sauf `--sans-vie`) Les premiers mois de 2026 comme le praticien les vivra, par de VRAIS FICHIERS lus comme l'onglet
 // Banque les lit (fichiersDuPraticien.mts) : janvier, un CSV de la Caisse d'Épargne à préambule (enchaîné, convention prouvée) ;
-// février, un CSV de LCL (au solde de la veille au soir) ; mars, un OFX (un seul solde : aucun contrôle, aucun mois couvert) ;
+// février, un CSV de LCL (au solde de la veille au soir) ; mars, un OFX (un seul solde : contrôlé par l'enchaînement avec
+// février, OFX-COUV-Q1 (A), jusqu'au 30, le 31 n'étant pas clos au téléchargement) ;
 // les mouvements et le contrôle reçus en base confrontés au fichier ; une échéance de cotisation rapprochée avec sa part
 // « autres impôts » ; une pièce à part personnelle réglée puis générée. (12n) L'export des paiements de l'assurance maladie de
 // mars lu comme NOE4, importé, le lot « Associer les concordances », les cinq contrôles. (12t) Les bordereaux des mêmes factures
 // en PDF lus comme BOR4, importés, « ce que l'assurance maladie doit ». La couverture relue confrontée à `couverture_du_releve`,
 // aussi sous un mouvement ajouté hors du relevé (annulé) ; (12d) un prélèvement repris par un second fichier : le relevé qui ne
-// tient plus, et ce que chaque remède de l'écran y fait. La Clôture de 2026. (12v) La validation de 2026, son FEC relu et
+// tient plus, et ce que chaque remède de l'écran y fait. (12o, sauf `--sans-ofx`, sous une horloge d'après le 16/01/2027)
+// D'avril à janvier 2027, onze OFX de plus, enchaînés (au matin, la veille au soir, un solde demandé), un mois repris en CSV
+// par-dessus son OFX (les jumeaux, puis le remède), un relevé qui ne boucle pas puis remplacé, la couverture relue après
+// chacun. La Clôture de 2026. (12v) La validation de 2026, son FEC relu et
 // jugé, l'ouverture de 2027 contre sa clôture : la base refuse un exercice qui n'est pas clos, l'étape se joue sous une horloge
 // de 2027, le serveur de la réplique ET le lanceur sous libfaketime (paquet `faketime`), par exemple :
 //     pg_ctl … stop, puis env LD_PRELOAD=/usr/lib/x86_64-linux-gnu/faketime/libfaketimeMT.so.1 FAKETIME="@2027-01-20 10:00:00" pg_ctl … start,
@@ -113,6 +117,7 @@ import { CHAMPS_BNC_NON_EXPORTES, formaterFec, numeroterFec, numerotationValidee
 import { demandeDeValidation, instantane2035, lireInstantane2035 } from '../../src/lib/validationExercice'
 import { ouvertureDeLExercice } from '../../src/lib/reportDesSoldes'
 import { periodesCouvertes, relireLesControles } from '../../src/lib/couvertureRelue'
+import { moisRecusDuReleve } from '../../src/lib/hausseDuChiffreDAffaires'
 import { relevesQuiNeTiennentPlus } from '../../src/lib/relevesQuiNeTiennentPlus'
 import { enregistrerControleReleve } from '../../src/lib/controlesReleves'
 import { confronterA2035, controlerLeFec } from '../fec/controleur.mjs'
@@ -1282,9 +1287,14 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
     { date: `${an}-03-31`, libelle: 'FRAIS TENUE DE COMPTE', montant: -12.5 },
   ]
   const s3 = s2 + mars.reduce((s, o) => s + centimes(o.montant), 0)
-  const imM = await importer(`releve-${an}-03-repetition.ofx`, ofxSgml({ du: `${an}-03-01`, au: `${an}-03-31`, soldeFin: s3 / 100, acctid: '00012345678', operations: mars }), { operations: mars, soldes: null })
-  if (imM.lecture && imM.lecture.refus === null && imM.lecture.controle === null) {
-    console.log(`  12r. mars en OFX : aucun contrôle (un seul solde, LEDGERBAL), donc aucun mois couvert par lui — la consigne au praticien admet l’OFX`)
+  // Mars, téléchargé le 31 (DTSERVER = DTASOF = DTEND) : son solde d'ouverture tiré de février par l'enchaînement (OFX-COUV-Q1 (A)),
+  // au matin du 1er ; le 31 n'est pas tenu pour clos, le contrôle s'arrête au 30 (le solde comptable moins les frais du 31).
+  const fraisDu31 = mars.filter((o) => o.date === `${an}-03-31`).reduce((t, o) => t + centimes(o.montant), 0)
+  const imM = await importer(`releve-${an}-03-repetition.ofx`, ofxSgml({ du: `${an}-03-01`, au: `${an}-03-31`, soldeFin: s3 / 100, acctid: '00012345678', operations: mars }),
+    { operations: mars, soldes: { du: `${an}-03-01`, au: `${an}-03-30`, debut: s2 / 100, fin: (s3 - fraisDu31) / 100 } })
+  if (imM.lecture && imM.lecture.refus === null) {
+    console.log(`  12r. mars en OFX : ${imM.lecture.ouverture?.etat === 'par_l_enchainement' ? `contrôlé par l’enchaînement avec « ${imM.lecture.ouverture.precedent.fichier} » (${imM.lecture.ouverture.convention}), jusqu’au ${imM.lecture.controle?.dateFinale}` : `NON enchaîné (${imM.lecture.ouverture?.etat ?? 'aucune ouverture'})`}`)
+    if (imM.k?.convention_du_solde !== 'matin') constat(`12r. mars : la convention gardée est ${imM.k?.convention_du_solde ?? 'nulle'}, attendue « matin » (l’enchaînement avec février)`)
   }
 
   // Les gestes sur les mouvements importés : l'échéance à part « autres impôts » rapprochée, les frais affectés, la pièce à part.
@@ -1552,6 +1562,257 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
       const e4 = etat()
       console.log(`  après le retrait : en base ${e4.mois.join(', ') || 'aucun mois'} ; à l’écran ne tiennent plus : ${e4.neTiennentPlus.join(', ') || 'aucun'}`)
     }
+  }
+
+  // 12o. L'ANNÉE EN OFX ENCHAÎNÉS, ET LES JUMEAUX (24/12/2026). La suite de mars (12r) jusqu'au passage de l'année, onze fichiers OFX
+  // de plus que l'outil compose — douze avec mars —, chacun lu, partagé, contrôlé et écrit comme l'onglet Banque le fait (BanqueTab.tsx,
+  // `ofxAControler`, `ouvertureDeLOfx`, `sansLesOperationsDeLaJonction`, `partageDuFichier`, `refusDeLOuverture`, `controleDeLOfx` ;
+  // fichiersDuPraticien.mts, `lireLeReleveCommeLOnglet`) :
+  //   - avril part du 31/03, que mars (téléchargé le 31) n'a pas clos : enchaîné au matin, l'opération du 31/03 un double exact ;
+  //   - mai, puis le même mois en CSV de la Caisse d'Épargne par-dessus (les libellés longs que l'OFX tronque à 32 caractères, un
+  //     autre au libellé incompatible) : les jumeaux probables retenus, le possible importé ; mai ne tient plus, la carte le dit,
+  //     le remède (lib/remedeDuReleve.ts) le désigne seul et `retirerLeMouvement` le retire ;
+  //   - juin, d'abord sans une opération (le solde comptable la compte) : un relevé qui ne boucle pas, gardé et dit ; puis le fichier
+  //     complet, sous le même nom, remplace son contrôle ;
+  //   - septembre part du 31/08, qu'août a clos (téléchargé le 01/09) : enchaîné la veille au soir, l'opération du 31/08 sous un autre
+  //     libellé ne s'importe pas (OFXV-Q1 (A)) ;
+  //   - octobre téléchargé le 31 : novembre, qui part du 1er, ne s'enchaîne pas ; la question du solde d'ouverture, sans réponse, puis
+  //     une faute de frappe (OFXV-Q3 (B) : l'import retenu), puis le bon solde ;
+  //   - décembre en deux fichiers, puis janvier 2027 enchaîné sur le 31/12.
+  // Après chaque import : la base a reçu ce que l'écran annonçait, le contrôle et sa convention, la couverture relue des deux côtés
+  // (`couverture_du_releve`, lib/couvertureRelue.ts), et « Un relevé ne tient plus » muet quand tout enchaîne. Puis chaque mouvement
+  // de 2026 affecté, pour que la Clôture et la validation qui suivent (12v) jugent la banque au relevé du 31/12 (VALID-BANQUE-Q1).
+  // Sous une horloge d'après le 16/01/2027 seulement (le fichier de janvier est daté du 15) ; sauf `--sans-ofx`.
+  if (args.includes('--sans-ofx')) console.log('12o. l’année en OFX enchaînés : non jouée (--sans-ofx)')
+  else if (aujourdHuiAParis() < `${an + 1}-01-16`) console.log(`12o. l’année en OFX enchaînés : non jouée (le jour de Paris est le ${aujourdHuiAParis()} ; le fichier de janvier ${an + 1} est daté du 15)`)
+  else {
+    const ACCT = '00012345678'
+    const frontiere = `${ANNEE}-12-31`
+    const finDuMois = (a: number, m: number) => new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10)
+    const sig = (o: { date: string; libelle: string; montant: number | string }) => `${o.date}|${o.libelle}|${Number(o.montant).toFixed(2)}`
+    const enFrancais = (c: number) => (c / 100).toFixed(2).replace('.', ',')
+    // Ce que la base porte déjà de la période sur le compte (12e et 12r en ont écrit) : le fichier de la banque le porte aussi.
+    const dejaDans = (du: string, au: string) => duCompte(lire().lignes).filter((l) => l.date >= du && l.date <= au)
+      .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id)).map((l) => ({ date: l.date, libelle: l.libelle, montant: Number(l.montant) }))
+    const soldeAu = (jour: string) => {
+      // Le solde du soir de `jour` : le solde d'ouverture de 2026 (le dernier relevé contrôlé de 2025) et les mouvements du compte.
+      const k25 = duCompte(lu0.controles).map(numeriques).sort((a, b) => (a.periode_fin ?? '').localeCompare(b.periode_fin ?? '')).at(-1)!
+      return centimes(k25.solde_final) + duCompte(lire().lignes).filter((l) => l.date > k25.periode_fin! && l.date <= jour).reduce((t, l) => t + centimes(Number(l.montant)), 0)
+    }
+    const couvertureDeLaBase = () => {
+      const c = jouer([{ tag: 'couverture', corps: `r := (select couverture_du_releve('${DOSSIER}'))::text` }]).get('couverture')!
+      return c.ok ? c.retour.replace(/[{}]/g, '').split(',').filter((d) => d >= `${an}-01-01`) : [`REFUS ${c.refus}`]
+    }
+    const ecranDuCompte = () => {
+      const l = lire()
+      const ks = duCompte(l.controles).map(numeriques)
+      const ls = montants(duCompte(l.lignes))
+      return { l, ks, ls, neTiennentPlus: relevesQuiNeTiennentPlus([{ nom: null, lignes: ls, controles: ks }]) }
+    }
+    /** Les mois de 2026 et 2027 qui portent un mouvement du compte : ce que la base dit couvert quand rien n'est perdu. */
+    const moisAvecMouvements = () => [...new Set(duCompte(lire().lignes).filter((l) => l.date >= `${an}-01-01`).map((l) => `${l.date.slice(0, 7)}-01`))].sort()
+    let fichiers = 0
+    // Un import comme le bouton « Importer » : la lecture, puis l'insertion, le contrôle et la fin d'identifiant par le PostgREST de
+    // poche, sous le chef ; puis ce que la base a reçu, confronté à ce que l'écran annonçait (`entrent`, le contrôle, sa convention).
+    const importerOfx = async (nom: string, octets: Uint8Array, attendu: {
+      entrent: OperationDuFichier[]; doublons?: number; jonction?: number; jumeauxRetenus?: number
+      controle: { du: string; au: string; coherent: boolean; convention: 'matin' | 'veille_au_soir' } | null
+      refus?: RegExp; reponse?: { choix: 'saisi'; texte: string } | { choix: 'sans_controle' } | null
+      neTiennentPlus?: string[]
+    }) => {
+      const lu = lire()
+      const regles = JSON.parse(requete(`select coalesce(json_agg(r), '[]') from regles_affectation_bancaire r where dossier_id = '${DOSSIER}'`)) as RegleDeSens[]
+      const lecture = lireLeReleveCommeLOnglet(octets, {
+        dossierId: DOSSIER, nom, lignes: lu.lignes, controles: lu.controles.map(numeriques), comptes: { etat: 'lus', comptes: lu.comptes },
+        choisi: null, regles, frontiere, aujourdhui: aujourdHuiAParis(), reponseOuverture: attendu.reponse ?? null,
+      })
+      if (lecture.refus !== null) {
+        console.log(`  12o. « ${nom} » : l’écran retient l’import (« ${lecture.refus.slice(0, 220)} »)`)
+        if (!attendu.refus || !attendu.refus.test(lecture.refus)) constat(`12o. « ${nom} » : l’écran le retient, sans que ce soit attendu (« ${lecture.refus.slice(0, 160)} »)`)
+        return null
+      }
+      if (attendu.refus) constat(`12o. « ${nom} » : l’écran l’importe, un refus était attendu (${attendu.refus})`)
+      fichiers++
+      const avant = new Map<string, number>()
+      for (const l of duCompte(lu.lignes).filter((x) => x.source_fichier === nom)) avant.set(sig(l), (avant.get(sig(l)) ?? 0) + 1)
+      brancherLaPoche(adresse!, CHEF)
+      const { error } = await poche.from('lignes_bancaires').insert(lecture.aInserer)
+      const refusDuControle = error || lecture.controle === null ? null
+        : await enregistrerControleReleve(DOSSIER, nom, lecture.controle, lecture.compteEcrit, lecture.conventionGardee)
+      if (!error && lecture.finAPoser !== null && lecture.compteEcrit !== null) {
+        await poche.from('comptes_bancaires').update({ fin_d_identifiant: lecture.finAPoser }).eq('id', lecture.compteEcrit).is('fin_d_identifiant', null).select('id').maybeSingle()
+      }
+      const e = ecranDuCompte()
+      const recues = duCompte(e.l.lignes).filter((x) => x.source_fichier === nom).map(sig).filter((s) => { const n = avant.get(s) ?? 0; if (n > 0) { avant.set(s, n - 1); return false } return true }).sort()
+      const annoncees = lecture.aInserer.map(sig).sort()
+      const prevues = attendu.entrent.map(sig).sort()
+      const k = e.ks.find((x) => x.source_fichier === nom)
+      const ouv = lecture.ouverture
+      const dit = ouv === null ? 'pas un OFX' : ouv.etat === 'par_l_enchainement' ? `enchaîné sur « ${ouv.precedent.fichier} » (${ouv.convention})` : ouv.etat
+      console.log(`  12o. « ${nom} » (${lecture.format}) : ${dit} ; ${lecture.aInserer.length} entrent, ${lecture.doublons} double(s) exact(s), ${lecture.deLaJonction} du jour de jonction, `
+        + `${lecture.jumeaux.length} jumeau(x) (${lecture.jumeaux.map((j) => `${j.nature}${j.importee ? ' importé' : ' retenu'}`).join(', ') || '—'})${error ? ` — REFUSÉES (${error.code} ${error.message})` : ''} ; `
+        + `contrôle ${lecture.controle === null ? 'aucun' : `${lecture.controle.dateInitiale} → ${lecture.controle.dateFinale} ${lecture.controle.coherent ? 'cohérent' : `QUI NE BOUCLE PAS (écart ${lecture.controle.ecart})`}`}${refusDuControle ? ` REFUSÉ (${refusDuControle})` : ''} ; `
+        + `en base : ${k ? `${k.periode_debut} → ${k.periode_fin}, ${k.coherent ? 'cohérent' : 'incohérent'}, ${k.convention_du_solde ?? 'sans convention'}` : 'aucun contrôle'}`)
+      if (error) constat(`12o. « ${nom} » : les lignes refusées (${error.code} ${error.message})`)
+      if (refusDuControle) constat(`12o. « ${nom} » : le contrôle refusé (${refusDuControle})`)
+      if (JSON.stringify(recues) !== JSON.stringify(annoncees)) constat(`12o. « ${nom} » : la base n’a pas reçu ce que l’écran annonçait (reçues ${recues.join(', ')} ; annoncées ${annoncees.join(', ')})`)
+      if (JSON.stringify(annoncees) !== JSON.stringify(prevues)) constat(`12o. « ${nom} » : l’écran n’annonce pas ce que le fichier doit faire entrer (annoncées ${annoncees.join(', ')} ; prévues ${prevues.join(', ')})`)
+      if (attendu.doublons !== undefined && lecture.doublons !== attendu.doublons) constat(`12o. « ${nom} » : ${lecture.doublons} double(s) exact(s), ${attendu.doublons} attendu(s)`)
+      if ((attendu.jonction ?? 0) !== lecture.deLaJonction) constat(`12o. « ${nom} » : ${lecture.deLaJonction} opération(s) du jour de jonction écartée(s), ${attendu.jonction ?? 0} attendue(s)`)
+      if ((attendu.jumeauxRetenus ?? 0) !== lecture.jumeauxRetenus) constat(`12o. « ${nom} » : ${lecture.jumeauxRetenus} jumeau(x) retenu(s), ${attendu.jumeauxRetenus ?? 0} attendu(s)`)
+      const a = attendu.controle
+      if (a === null ? k !== undefined : !k || k.periode_debut !== a.du || k.periode_fin !== a.au || k.coherent !== a.coherent || k.convention_du_solde !== a.convention) {
+        constat(`12o. « ${nom} » : le contrôle en base (${k ? `${k.periode_debut} → ${k.periode_fin}, ${k.coherent}, ${k.convention_du_solde}` : 'aucun'}) n’est pas celui attendu (${a ? `${a.du} → ${a.au}, ${a.coherent}, ${a.convention}` : 'aucun'})`)
+      }
+      // La couverture, des deux côtés : l'écran ne dit plus tenir que les relevés attendus ; la base ne retire que leurs mois.
+      const dits = e.neTiennentPlus === null ? ['(muet : lecture partielle)'] : e.neTiennentPlus.map((r) => r.controle.source_fichier ?? r.controle.id)
+      const attendus = attendu.neTiennentPlus ?? []
+      const base = couvertureDeLaBase()
+      const perdus = moisAvecMouvements().filter((m) => !base.includes(m))
+      console.log(`        ne tiennent plus : ${dits.join(', ') || 'aucun'} ; la base retire de la couverture : ${perdus.join(', ') || 'aucun mois'}`)
+      if (JSON.stringify([...dits].sort()) !== JSON.stringify([...attendus].sort())) constat(`12o. après « ${nom} » : l’écran dit ne plus tenir ${dits.join(', ') || 'aucun'}, attendu ${attendus.join(', ') || 'aucun'}`)
+      if (attendus.length === 0 && perdus.length > 0) constat(`12o. après « ${nom} » : tout tient, et la base retire ${perdus.join(', ')} de la couverture`)
+      if (attendus.length > 0 && perdus.length === 0) constat(`12o. après « ${nom} » : un relevé ne tient plus, et la base ne retire aucun mois`)
+      return lecture
+    }
+    const nomDe = (m: string) => `releve-${m}-ofx-enchaine.ofx`
+    const mensuel = (a: number, m: number, plus: OperationDuFichier[] = []): OperationDuFichier[] => {
+      const mm = String(m).padStart(2, '0')
+      return [
+        { date: `${a}-${mm}-06`, libelle: `REMISE CHEQUES ${a % 100}${mm}06`, montant: 900 + m * 10.25 },
+        { date: `${a}-${mm}-09`, libelle: 'PRLV LOYER CABINET', montant: -700 },
+        { date: `${a}-${mm}-14`, libelle: `VIR SEPA HONORAIRES ${mm}`, montant: 312.4 + m },
+        ...plus,
+        { date: finDuMois(a, m), libelle: 'FRAIS TENUE DE COMPTE', montant: -12.5 },
+      ]
+    }
+    const fichier = (du: string, au: string, serveur: string, nouvelles: OperationDuFichier[], soldeFin?: number) => {
+      const operations = [...dejaDans(du, au), ...nouvelles].sort((x, y) => x.date.localeCompare(y.date))
+      const fin = soldeFin ?? soldeAu(du) - dejaDans(du, du).reduce((t, o) => t + centimes(o.montant), 0) + operations.reduce((t, o) => t + centimes(o.montant), 0)
+      return { octets: ofxSgml({ du, au, serveur, acctid: ACCT, soldeFin: fin / 100, operations }), operations, fin }
+    }
+    const mars31 = `${an}-03-31`
+    // Avril, du 31/03 au 30/04, téléchargé le 02/05 : le 31/03 rejoué (mars l'a déjà, à l'octet), le 30/04 clos.
+    const avril = mensuel(an, 4)
+    const fAvril = fichier(mars31, `${an}-04-30`, `${an}-05-02`, avril)
+    await importerOfx(nomDe(`${an}-04`), fAvril.octets, { entrent: avril, doublons: dejaDans(mars31, mars31).length + dejaDans(`${an}-04-01`, `${an}-04-30`).length, controle: { du: mars31, au: `${an}-04-30`, coherent: true, convention: 'matin' } })
+    // Mai, en OFX (les libellés tronqués à 32 caractères, comme NAME), puis le même mois en CSV de la Caisse d'Épargne.
+    const longs = { logiciel: 'PRLV SEPA ABONNEMENT LOGICIEL MEDICAL MENSUEL', cheques: `REMISE CHEQUES ${an % 100}0520` }
+    const maiOfx = mensuel(an, 5, [
+      { date: `${an}-05-12`, libelle: longs.logiciel.slice(0, 32), montant: -59.9 },
+      { date: `${an}-05-18`, libelle: 'CB PHARMACIE DU CENTRE', montant: -23.4 },
+      { date: `${an}-05-20`, libelle: longs.cheques, montant: 640 },
+    ])
+    const fMai = fichier(`${an}-05-01`, `${an}-05-31`, `${an}-06-01`, maiOfx)
+    await importerOfx(nomDe(`${an}-05`), fMai.octets, { entrent: maiOfx, controle: { du: `${an}-05-01`, au: `${an}-05-31`, coherent: true, convention: 'matin' } })
+    const maiCsv = fMai.operations.map((o) => (o.libelle === longs.logiciel.slice(0, 32) ? { ...o, libelle: longs.logiciel }
+      : o.libelle === longs.cheques ? { ...o, libelle: `${longs.cheques} AGENCE 0042` }
+        : o.libelle === 'CB PHARMACIE DU CENTRE' ? { ...o, libelle: 'PAIEMENT CB 1805 PHARMA' } : o))
+    const pharmaCsv = maiCsv.find((o) => o.libelle === 'PAIEMENT CB 1805 PHARMA')!
+    const nomCsvMai = `releve-${an}-05-caisse-epargne.csv`
+    const reMai = await importerOfx(nomCsvMai, csvCaisseEpargne({ du: `${an}-05-01`, au: `${an}-05-31`, soldeDebut: soldeAu(`${an}-04-30`) / 100, soldeFin: fMai.fin / 100, operations: maiCsv }), {
+      entrent: [pharmaCsv], jumeauxRetenus: 2, controle: { du: `${an}-05-01`, au: `${an}-05-31`, coherent: true, convention: 'matin' },
+      neTiennentPlus: [nomDe(`${an}-05`), nomCsvMai],
+    })
+    if (reMai) {
+      const probables = reMai.jumeaux.filter((j) => j.nature === 'probable' && !j.importee).map((j) => j.operation.libelle).sort()
+      const possibles = reMai.jumeaux.filter((j) => j.nature === 'possible' && j.importee).map((j) => `${j.operation.libelle} (${j.raison})`)
+      console.log(`  12o. les jumeaux du CSV de mai : probables retenus ${probables.join(' | ') || 'aucun'} ; possibles importés ${possibles.join(' | ') || 'aucun'}`)
+      if (JSON.stringify(probables) !== JSON.stringify([longs.logiciel, `${longs.cheques} AGENCE 0042`].sort())) constat('12o. le CSV de mai : les deux libellés longs ne sont pas retenus comme jumeaux probables')
+    }
+    // Le remède de la carte « Un relevé ne tient plus » (REL-BQ1-Q10 (A), REMEDE-Q2 (A)) : les mouvements que le module désigne et dont
+    // il offre le retrait, sur les citations lues ; le retrait par la requête de l'écran, les citations relues juste avant.
+    {
+      const e = ecranDuCompte()
+      const releves = e.neTiennentPlus ?? []
+      const sans = releves.map((r) => mouvementsEnTrop(r, e.ls, null, frontiere, e.ks))
+      const citations = await lireLesCitations(DOSSIER, identifiantsACiter(sans))
+      const designes = releves.map((r) => mouvementsEnTrop(r, e.ls, citations, frontiere, e.ks)).flatMap((r) => r.mouvements.map((m) => ({ r, m })))
+      const offerts = designes.filter((x) => x.m.refus === null)
+      console.log(`  12o. la carte « Un relevé ne tient plus » : ${designes.length} mouvement(s) désigné(s), ${offerts.length} offert(s) (${offerts.map((x) => `${x.m.ligne.date} ${x.m.ligne.libelle} ${x.m.ligne.montant} de « ${x.m.ligne.source_fichier} », depuis « ${x.r.releve.controle.source_fichier} »${x.m.jumeau ? `, jumeau « ${x.m.jumeau.libelle} »` : ''}`).join(' ; ') || '—'})`)
+      if (offerts.length !== 1 || offerts[0].m.ligne.libelle !== pharmaCsv.libelle) constat('12o. le remède n’offre pas le seul doublon du CSV de mai')
+      for (const { m } of offerts.slice(0, 1)) {
+        const refus = refusDesCitations(m.ligne.id, await lireLesCitations(DOSSIER, [m.ligne.id]))
+        brancherLaPoche(adresse!, CHEF)
+        const { data, error } = refus === null ? await retirerLeMouvement(DOSSIER, m.ligne) : { data: null, error: null }
+        const apres = ecranDuCompte()
+        const perdus = moisAvecMouvements().filter((x) => !couvertureDeLaBase().includes(x))
+        console.log(`  12o. le retrait : ${refus ?? (error ? `REFUSÉ (${error.code} ${error.message})` : data ? 'accepté' : 'aucune ligne retirée')} ; ne tiennent plus : ${(apres.neTiennentPlus ?? []).map((r) => r.controle.source_fichier).join(', ') || 'aucun'} ; la base retire : ${perdus.join(', ') || 'aucun mois'}`)
+        if (!data || (apres.neTiennentPlus ?? ['?']).length > 0 || perdus.length > 0) constat('12o. le retrait du doublon de mai ne fait pas tenir mai')
+      }
+    }
+    // Juin, d'abord sans l'achat du 18 (le solde comptable le compte) : le relevé ne boucle pas, gardé comme tel ; puis le fichier
+    // complet, sous le même nom, que l'écran juge sans lui-même (`ouvertureDeLOfx` écarte le contrôle du même fichier).
+    const juin = mensuel(an, 6, [{ date: `${an}-06-18`, libelle: 'CB FOURNITURES BUREAU', montant: -45.9 }])
+    const fJuin = fichier(`${an}-06-01`, `${an}-06-30`, `${an}-07-01`, juin)
+    const juinIncomplet = juin.filter((o) => o.libelle !== 'CB FOURNITURES BUREAU')
+    await importerOfx(nomDe(`${an}-06`), ofxSgml({ du: `${an}-06-01`, au: `${an}-06-30`, serveur: `${an}-07-01`, acctid: ACCT, soldeFin: fJuin.fin / 100, operations: fJuin.operations.filter((o) => o.libelle !== 'CB FOURNITURES BUREAU') }),
+      { entrent: juinIncomplet, controle: { du: `${an}-06-01`, au: `${an}-06-30`, coherent: false, convention: 'matin' } })
+    const ecranJuin = ecranDeValidation(an, [ANNEE], lire())
+    const incoherent = ecranJuin.etat.prealables.find((p) => p.id === 'releve-incoherent')
+    console.log(`  12o. la Clôture de ${an} sous juin incomplet : ${incoherent ? `« ${incoherent.message} » (${incoherent.bloquant ? 'bloquant' : 'non bloquant'})` : 'aucun relevé incohérent dit'}`)
+    if (!incoherent?.bloquant) constat('12o. juin incomplet : la Clôture ne retient pas la validation')
+    await importerOfx(nomDe(`${an}-06`), fJuin.octets, { entrent: juin.filter((o) => o.libelle === 'CB FOURNITURES BUREAU'), controle: { du: `${an}-06-01`, au: `${an}-06-30`, coherent: true, convention: 'matin' } })
+    // Juillet et août, téléchargés après la fin du mois : clos.
+    for (const [m, serveur] of [[7, `${an}-08-03`], [8, `${an}-09-01`]] as const) {
+      const ops = mensuel(an, m, m === 8 ? [{ date: `${an}-08-31`, libelle: 'CB PARKING GARE SNCF PARIS NORD', montant: -6 }] : [])
+      const mm = String(m).padStart(2, '0')
+      await importerOfx(nomDe(`${an}-${mm}`), fichier(`${an}-${mm}-01`, finDuMois(an, m), serveur, ops).octets, { entrent: ops, controle: { du: `${an}-${mm}-01`, au: finDuMois(an, m), coherent: true, convention: 'matin' } })
+    }
+    // Septembre part du 31/08, qu'août a clos : la veille au soir ; le parking du 31/08 sous un autre libellé (une autre banque, un
+    // autre export) n'entre pas, et août tient encore.
+    const septembre = mensuel(an, 9)
+    const aout31 = `${an}-08-31`
+    const fSept = fichier(aout31, `${an}-09-30`, `${an}-10-01`, septembre)
+    const octetsSept = ofxSgml({ du: aout31, au: `${an}-09-30`, serveur: `${an}-10-01`, acctid: ACCT, soldeFin: fSept.fin / 100,
+      operations: fSept.operations.map((o) => (o.date === aout31 && o.libelle === 'CB PARKING GARE SNCF PARIS NORD' ? { ...o, libelle: 'CARTE 3108 PARKING GARE' } : o)) })
+    await importerOfx(nomDe(`${an}-09`), octetsSept, { entrent: septembre, jonction: dejaDans(aout31, aout31).length, controle: { du: aout31, au: `${an}-09-30`, coherent: true, convention: 'veille_au_soir' } })
+    // Octobre, téléchargé le 31 : son contrôle s'arrête au 30 ; novembre, qui part du 1er, ne s'enchaîne sur rien.
+    const octobre = mensuel(an, 10)
+    const fOct = fichier(`${an}-10-01`, `${an}-10-31`, `${an}-10-31`, octobre)
+    await importerOfx(nomDe(`${an}-10`), fOct.octets, { entrent: octobre, controle: { du: `${an}-10-01`, au: `${an}-10-30`, coherent: true, convention: 'matin' } })
+    const novembre = mensuel(an, 11)
+    const fNov = fichier(`${an}-11-01`, `${an}-11-30`, `${an}-12-01`, novembre)
+    await importerOfx(nomDe(`${an}-11`), fNov.octets, { entrent: novembre, controle: null, refus: /saisissez-le, ou importez le relevé sans contrôle/ })
+    await importerOfx(nomDe(`${an}-11`), fNov.octets, { entrent: novembre, controle: null, refus: /ne boucle pas \(écart de 100,00/, reponse: { choix: 'saisi', texte: enFrancais(fOct.fin + 10000) } })
+    await importerOfx(nomDe(`${an}-11`), fNov.octets, { entrent: novembre, controle: { du: `${an}-11-01`, au: `${an}-11-30`, coherent: true, convention: 'matin' }, reponse: { choix: 'saisi', texte: enFrancais(fOct.fin) } })
+    // Le 31/10 reste hors de tout contrôle : octobre, téléchargé de nouveau le 02/11 (tout y est déjà), se refuse avant toute écriture
+    // — un fichier où rien n'entre ne garde pas de contrôle (`refusDeLaPart`), même quand il couvrirait le jour qui manque.
+    await importerOfx(`releve-${an}-10-retelecharge.ofx`, fichier(`${an}-10-01`, `${an}-10-31`, `${an}-11-02`, []).octets, { entrent: [], controle: null, refus: /rien n’entre/ })
+    // Décembre en deux fichiers (le 15 téléchargé le 16, puis la fin du mois le 2 janvier), puis janvier, téléchargé le 16.
+    const dec1 = [{ date: `${an}-12-04`, libelle: 'REMISE CHEQUES 261204', montant: 455.5 }, { date: `${an}-12-09`, libelle: 'PRLV LOYER CABINET', montant: -700 }]
+    await importerOfx(`releve-${an}-12-a-ofx-enchaine.ofx`, fichier(`${an}-12-01`, `${an}-12-15`, `${an}-12-16`, dec1).octets, { entrent: dec1, controle: { du: `${an}-12-01`, au: `${an}-12-15`, coherent: true, convention: 'matin' } })
+    const dec2 = [{ date: `${an}-12-22`, libelle: 'VIR SEPA HONORAIRES 12', montant: 324.4 }, { date: `${an}-12-31`, libelle: 'FRAIS TENUE DE COMPTE', montant: -12.5 }]
+    await importerOfx(`releve-${an}-12-b-ofx-enchaine.ofx`, fichier(`${an}-12-16`, `${an}-12-31`, `${an + 1}-01-02`, dec2).octets, { entrent: dec2, controle: { du: `${an}-12-16`, au: `${an}-12-31`, coherent: true, convention: 'matin' } })
+    const janvier27 = [{ date: `${an + 1}-01-06`, libelle: 'REMISE CHEQUES 270106', montant: 512 }, { date: `${an + 1}-01-09`, libelle: 'PRLV LOYER CABINET', montant: -700 }]
+    await importerOfx(nomDe(`${an + 1}-01`), fichier(`${an + 1}-01-01`, `${an + 1}-01-15`, `${an + 1}-01-16`, janvier27).octets, { entrent: janvier27, controle: { du: `${an + 1}-01-01`, au: `${an + 1}-01-15`, coherent: true, convention: 'matin' } })
+    // Le relevé de l'année, de bout en bout : les jours couverts par des relevés qui tiennent, du 01/01 au 15/01 de l'année suivante.
+    const fin = ecranDuCompte()
+    const jours = periodesCouvertes(fin.ks, fin.ls).filter((p) => p.fin >= `${an}-01-01`).map((p) => `${p.debut}..${p.fin}`)
+    const solde31 = soldeAu(`${an}-12-31`)
+    const k31 = fin.ks.find((k) => k.periode_fin === `${an}-12-31`)
+    console.log(`12o. ${fichiers} fichier(s) importé(s) ; à l’écran, jours couverts : ${jours.join(', ')} ; le solde du 31/12 : relevé ${k31 ? k31.solde_final : 'aucun'}, mouvements ${solde31 / 100}`)
+    if (!k31 || centimes(k31.solde_final) !== solde31) constat('12o. le relevé contrôlé du 31/12 ne retrouve pas les mouvements du compte')
+    if (jours.length !== 2 || !jours[0].endsWith(`${an}-10-30`) || jours[1] !== `${an}-11-01..${an + 1}-01-15`) constat(`12o. les jours couverts ne sont pas ceux attendus (seul le 31/10 manque) : ${jours.join(', ')}`)
+    // Ce que « Mon année » et l'alerte du chiffre d'affaires en font (`moisRecusDuReleve`, un mois couvert jusqu'à sa fin) : octobre,
+    // téléchargé le 31 et suivi d'un fichier qui part du 1er, ne l'est jamais — la base, qui ne juge que la présence des mouvements,
+    // le dit couvert (OFXJOUR-Q1, au cabinet).
+    const recu = moisRecusDuReleve([{ compte: fin.l.comptes.find((c) => c.id === COMPTE_BANCAIRE) ?? null, lignes: fin.ls, controles: fin.ks }])
+    const nonRecus = Array.from({ length: 12 }, (_, i) => `${an}-${String(i + 1).padStart(2, '0')}`).filter((m) => !recu(m))
+    const dansLaBase = couvertureDeLaBase()
+    console.log(`12o. les mois de ${an} non reçus par « Mon année » et l’alerte du chiffre d’affaires : ${nonRecus.join(', ') || 'aucun'} ; la base dit couverts : ${dansLaBase.filter((m) => nonRecus.includes(m.slice(0, 7))).join(', ') || 'aucun d’eux'}`)
+    if (JSON.stringify(nonRecus) !== JSON.stringify([`${an}-10`])) constat(`12o. les mois non reçus ne sont pas octobre seul : ${nonRecus.join(', ') || 'aucun'}`)
+    // Chaque mouvement de 2026 venu de ces fichiers, affecté comme la fiche d'un mouvement l'affecte : la recette, le loyer, les frais.
+    const l12 = lire()
+    const recette = l12.categories.find((c) => c.id === RECETTES.id)!
+    const loyer = l12.categories.find((k) => k.code === 'loyer')!
+    const frais = l12.categories.find((c) => c.dossier_id === null && c.code === 'frais_bancaires')!
+    const aAffecter = duCompte(l12.lignes).filter((l) => l.date >= `${an}-03-31` && l.date <= `${an}-12-31` && l.statut === 'non_rapprochee' && l.categorie_id === null && l.piece_id === null && /ofx-enchaine|caisse-epargne/.test(l.source_fichier ?? ''))
+    bilan('12o. les mouvements de l’année en OFX affectés', jouer(aAffecter.map((l) => {
+      const ligne = { ...l, montant: Number(l.montant) }
+      const cat = ligne.montant > 0 ? recette : ligne.libelle === 'PRLV LOYER CABINET' ? loyer : frais
+      return { tag: `${l.date} ${l.libelle} ${l.montant}`, corps: `perform affecter_mouvement_bancaire('${l.id}', '${cat.id}', ${js(ecritureDuMouvement(ligne, cat.compte_comptable!, null, PLAN))}, null)` }
+    })))
   }
 
   // La Clôture de 2026 : la 2035 compte la part professionnelle seule et la CFP en BS, la concordance avec les écritures tient.

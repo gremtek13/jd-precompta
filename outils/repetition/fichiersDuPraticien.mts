@@ -28,7 +28,12 @@ import {
 import { colonneDeLaDateDeValeurDuReleve, decoderReleve, lireReleveOfxQif, NOM_DU_FORMAT, REGLAGE_OFX_QIF } from '../../src/lib/releveOfxQif'
 import { DATE_DE_VALEUR_PREVUE } from '../../src/lib/dateDeValeur'
 import { controlerSolde, type ControleSolde } from '../../src/lib/soldeReleve'
-import { conventionAGarder, conventionALImport, type ConventionALImport, type ConventionDuSolde } from '../../src/lib/couvertureRelue'
+import { conventionAGarder, conventionALImport, COUVERTURE_RELUE_PREVUE, type ConventionALImport, type ConventionDuSolde } from '../../src/lib/couvertureRelue'
+import {
+  CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU, controleDeLOfx, ouvertureDeLOfx, refusDeLOuverture, sansLesOperationsDeLaJonction,
+  type OfxAControler, type OuvertureDeLOfx, type ReponseDeLOuverture,
+} from '../../src/lib/controleDeLOfxParLEnchainement'
+import { JUMEAUX_A_L_IMPORT_PREVUS, partagerAvecLesJumeaux, periodesDesRelevesQuiTiennent, type JumeauALImport } from '../../src/lib/jumeauxALImport'
 import {
   compteAEcrire, compteDeLImport, finAPoser, partDuCompte, refusDeLIdentifiant, refusDuCompte, refusDuNomDuFichier, type LectureDesComptes,
 } from '../../src/lib/importParCompte'
@@ -102,8 +107,9 @@ export function csvLcl(p: { du: string; au: string; soldeDebut: number; soldeFin
 }
 
 /** Un OFX 1.x (SGML, « Money ») d'un compte courant : l'en-tête qui dit CHARSET:1252, le solde comptable (LEDGERBAL) au dernier
- *  jour, la date de valeur (DTAVAIL) quand l'opération en porte une. */
-export function ofxSgml(p: { du: string; au: string; soldeFin: number; acctid: string; operations: readonly OperationDuFichier[] }): Uint8Array {
+ *  jour, la date de valeur (DTAVAIL) quand l'opération en porte une. `serveur` : le jour de la réponse de la banque (DTSERVER), par
+ *  défaut le dernier jour (téléchargé ce jour-là : ce jour n'est pas tenu pour clos) ; un jour d'après le tient pour clos. */
+export function ofxSgml(p: { du: string; au: string; soldeFin: number; acctid: string; operations: readonly OperationDuFichier[]; serveur?: string }): Uint8Array {
   const d = (iso: string) => iso.replaceAll('-', '')
   const entete = ['OFXHEADER:100', 'DATA:OFXSGML', 'VERSION:102', 'SECURITY:NONE', 'ENCODING:USASCII', 'CHARSET:1252', 'COMPRESSION:NONE',
     'OLDFILEUID:NONE', 'NEWFILEUID:NONE', ''].join('\r\n')
@@ -120,7 +126,7 @@ export function ofxSgml(p: { du: string; au: string; soldeFin: number; acctid: s
     '<LEDGERBAL>', `<BALAMT>${p.soldeFin.toFixed(2)}`, `<DTASOF>${d(p.au)}`, '</LEDGERBAL>',
     '</STMTRS>',
   ].join('\r\n')
-  return enWindows1252(`${entete}\r\n<OFX>\r\n<SIGNONMSGSRSV1><SONRS><STATUS><CODE>0<SEVERITY>INFO</STATUS><DTSERVER>${d(p.au)}<LANGUAGE>FRA</SONRS></SIGNONMSGSRSV1>\r\n`
+  return enWindows1252(`${entete}\r\n<OFX>\r\n<SIGNONMSGSRSV1><SONRS><STATUS><CODE>0<SEVERITY>INFO</STATUS><DTSERVER>${d(p.serveur ?? p.au)}<LANGUAGE>FRA</SONRS></SIGNONMSGSRSV1>\r\n`
     + `<BANKMSGSRSV1>\r\n<STMTTRNRS><TRNUID>0<STATUS><CODE>0<SEVERITY>INFO</STATUS>\r\n${stmtrs}\r\n</STMTTRNRS>\r\n</BANKMSGSRSV1>\r\n</OFX>\r\n`)
 }
 
@@ -156,6 +162,10 @@ export interface ContexteDeLImport {
   /** La frontière de validation (le 31/12 du dernier exercice validé), ou nulle. */
   frontiere: string | null
   aujourdhui: string
+  /** La réponse du cabinet à la question du solde d'ouverture d'un OFX (OFX-COUV-Q1 (A)) : nulle tant qu'il n'a rien répondu. */
+  reponseOuverture?: ReponseDeLOuverture | null
+  /** Les rangs, dans les opérations de l'aperçu, des jumeaux dont le cabinet a changé le défaut (coché, décoché). */
+  jumeauxChanges?: ReadonlySet<number>
 }
 
 export type LigneAInserer = {
@@ -169,6 +179,12 @@ export type ReleveLu =
     refus: null; format: string; interpretation: ReleveInterprete; aInserer: LigneAInserer[]; doublons: number; figees: number
     controle: ControleSolde | null; convention: ConventionALImport; conventionGardee: ConventionDuSolde | null
     compteEcrit: string | null; finAPoser: string | null; phraseEcartees: string | null
+    /** Ce que l'écran a jugé du solde d'ouverture d'un OFX (nul hors d'un OFX, ou drapeau baissé). */
+    ouverture: OuvertureDeLOfx | null
+    /** Les opérations du jour de jonction écartées de l'import (OFXV-Q1 (A)). */
+    deLaJonction: number
+    /** Les jumeaux à l'import, et ceux qui ne s'importent pas. */
+    jumeaux: JumeauALImport<LigneAInserer, ContexteDeLImport['lignes'][number]>[]; jumeauxRetenus: number
   }
 
 /** De l'octet à ce que le bouton « Importer » enverrait (BanqueTab.tsx, `handleFile` puis l'import du CSV). */
@@ -207,6 +223,7 @@ export function lireLeReleveCommeLOnglet(octets: Uint8Array, c: ContexteDeLImpor
   const refus = (normalise ? null : refusDesTableauxSuivants(donnees) ?? refusDeLaDevise(rows, donnees))
     ?? refusDuReglage(reglage) ?? refusDesLignesATrancher(interpretation.aTrancher)
   if (refus) return { refus, format }
+  const ofxQif = normalise
 
   const compteImport = compteDeLImport(c.comptes, c.choisi)
   const refusCompte = refusDuCompte(compteImport)
@@ -217,23 +234,49 @@ export function lireLeReleveCommeLOnglet(octets: Uint8Array, c: ContexteDeLImpor
   const lignesDuCompte = partDuCompte(c.lignes, compteImport).map((l) => ({ ...l, montant: Number(l.montant) }))
   const controlesDuCompte = partDuCompte(c.controles, compteImport)
 
-  const { operations, soldesDuControle, ecartees } = interpretation
+  // OFX-COUV-Q1 (A) et OFXV-Q1 (A), comme BanqueTab.tsx (`ofxAControler`, `ouvertureOfx`, `operationsDuFichier`) : le solde d'ouverture
+  // d'un OFX tiré du relevé précédent du compte, sinon demandé ; enchaîné « veille au soir », les opérations du jour de jonction
+  // n'entrent pas.
+  const ofx: OfxAControler | null = CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU && ofxQif && ofxQif.format !== 'qif' ? {
+    debut: ofxQif.periodeDeLaListe?.debut ?? null, fin: ofxQif.periodeDeLaListe?.fin ?? null, serveur: ofxQif.periodeDeLaListe?.serveur ?? null,
+    solde: ofxQif.soldeAnnonce?.nature === 'comptable' ? { date: ofxQif.soldeAnnonce.date, montant: ofxQif.soldeAnnonce.montant } : null,
+    operations: interpretation.operations,
+  } : null
+  const ouverture = ofx ? ouvertureDeLOfx(ofx, controlesDuCompte.map((k) => ({ ...k, solde_final: Number(k.solde_final) })), c.nom) : null
+  const { soldesDuControle, ecartees } = interpretation
+  const operations = sansLesOperationsDeLaJonction(interpretation.operations, ouverture)
   const toInsert: LigneAInserer[] = operations.map((o) => ({
     dossier_id: c.dossierId, date: o.date, libelle: o.libelle, montant: o.montant, statut: statutPourMouvement(o, c.regles),
     source_fichier: c.nom, libelle_brut: o.brut,
     ...(compteEcrit === null ? {} : { compte_bancaire_id: compteEcrit }),
     ...(o.dateValeur === undefined ? {} : { date_valeur: o.dateValeur }),
   }))
-  const { nouvelles, dejaPresentes: doublons } = partagerParMultiplicite(toInsert, lignesDuCompte)
+  // Les jumeaux à l'import (`partageDuFichier` de l'écran) : contre les jours que couvre encore chaque relevé contrôlé du compte qui
+  // tient ; drapeau baissé, le dédoublonnage exact d'hier.
+  const couvertes = JUMEAUX_A_L_IMPORT_PREVUS && COUVERTURE_RELUE_PREVUE
+    ? periodesDesRelevesQuiTiennent(controlesDuCompte.map((k) => ({ ...k, solde_initial: Number(k.solde_initial), solde_final: Number(k.solde_final), somme_mouvements: Number(k.somme_mouvements) })), lignesDuCompte) : []
+  const partage = JUMEAUX_A_L_IMPORT_PREVUS ? partagerAvecLesJumeaux(toInsert, lignesDuCompte, couvertes, c.jumeauxChanges ?? new Set())
+    : { ...partagerParMultiplicite(toInsert, lignesDuCompte), jumeaux: [], retenus: 0 }
+  const { nouvelles, dejaPresentes: doublons } = partage
   const aInserer = nouvelles.filter((l) => !estFigee(l.date, c.frontiere))
-  const controle = controlerSolde(soldesDuControle, toInsert)
-  const convention: ConventionALImport = controle === null ? { etat: 'sans_objet' }
-    : conventionALImport(controle, operations, { controles: controlesDuCompte, fichier: c.nom })
+  // L'ordre de l'écran au clic : rien n'entre (`refusDeLaPart`), puis la question du solde d'ouverture sans réponse ou un solde saisi
+  // qui ne boucle pas (`refusDeLOuverture`, OFXV-Q3 (B)) ; rien ne s'écrit alors, ni ligne ni contrôle.
+  if (aInserer.length === 0) {
+    return { refus: `rien n’entre (${doublons} déjà au relevé, ${partage.retenus} jumeau(x) retenu(s), ${nouvelles.length - aInserer.length} d’un exercice validé)`, format }
+  }
+  const refusOuverture = ofx ? refusDeLOuverture(ouverture, ofx, c.reponseOuverture ?? null) : null
+  if (refusOuverture) return { refus: refusOuverture, format }
+  const controleOfx = ofx ? controleDeLOfx(ouverture, ofx, c.reponseOuverture ?? null) : null
+  const controleDuCsv = controlerSolde(soldesDuControle, toInsert)
+  const convention: ConventionALImport = controleDuCsv === null ? { etat: 'sans_objet' }
+    : conventionALImport(controleDuCsv, operations, { controles: controlesDuCompte, fichier: c.nom })
   if (convention.etat === 'a_demander') return { refus: `la question de la convention (le jour ${convention.jour}) : l’import l’attend`, format }
   return {
-    refus: null, format, interpretation, aInserer, doublons, figees: nouvelles.length - aInserer.length, controle, convention,
-    conventionGardee: conventionAGarder(convention, null), compteEcrit, finAPoser: finAPoser(finDuFichier, compteImport),
-    phraseEcartees: phraseDesEcartees(ecartees),
+    refus: null, format, interpretation, aInserer, doublons, figees: nouvelles.length - aInserer.length,
+    controle: controleOfx ? controleOfx.controle : controleDuCsv, convention,
+    conventionGardee: controleOfx ? controleOfx.convention : conventionAGarder(convention, null), compteEcrit, finAPoser: finAPoser(finDuFichier, compteImport),
+    phraseEcartees: phraseDesEcartees(ecartees), ouverture, deLaJonction: interpretation.operations.length - operations.length,
+    jumeaux: partage.jumeaux, jumeauxRetenus: partage.retenus,
   }
 }
 
