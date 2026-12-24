@@ -61326,3 +61326,14 @@ son essai (38 justes, aucun EN ATTENTE), les treize de son entrée et les commun
 la 63 seule après elle juste (sa garde de rang admet `_date_de_depot_tenue_par_la_base`, PF-12 joué), la chaîne des quinze préparées
 restantes juste, `rls.sql` 252 sur 252, la signature rendue au bout des retours. Le même jour, `receive-email` v39 au commit `72b1ab79`,
 par sa ligne d'import, `verify_jwt` false (PRATOFX-Q2 (A) : un relevé OFX ou QIF reçu rangé en relevé bancaire, sans lecture).
+
+### 24/12/2026 — LE PARCOURS DU PRATICIEN EN JANVIER 2027
+
+`outils/captures/parcoursDuPraticien.mjs` rejoué sur un iPhone émulé au 2, au 15 et au 31 janvier 2027, puis au 1er février 2027 :
+une faute à chaque date, la même — l'étape `ofx-refuse` attendait « format non pris en charge », que PRAT-OFX-Q1 (A) (20/12/2026)
+a retiré : le relevé OFX se dépose et se range en « Relevé bancaire ». L'étape devient `ofx-depose` (le fichier listé sous ce genre,
+aucun refus) ; 0 faute aux quatre dates. Les captures, relues en pleine page (et dix écrans hors du parcours : « Mon analyse », « Ma
+simulation », « Mes informations », « Mes demandes »…), ne montrent rien de faux au passage d'année : l'exercice 2026 proposé, « rien à
+envoyer avant février » jusqu'au 31, janvier réclamé le 1er février, aucun vouvoiement, aucun débordement. Reste une question au
+cabinet, SIM-COUV-Q1 : le 1er février, « Ma simulation » affirme 0,00 € encaissé et projette 0,00 € sur l'année quand le relevé de
+janvier n'est pas encore là (la projection ne lit pas la couverture du relevé, que « Mon année » exige).
