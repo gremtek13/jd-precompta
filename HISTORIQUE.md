@@ -62101,3 +62101,11 @@ illisible, la projection muette (client) ou suspendue (cabinet) ; baissé, aucun
 la règle d'import gardée, l'aperçu de l'onglet Banque dit le jour qu'un OFX laisse ouvert (`phraseDuJourLaisseOuvert`), puis, au fichier suivant, les jours qu'aucun relevé contrôlé
 du compte ne couvre (`joursSansReleve`), deux attentions, jamais un refus (lib/jourLaisseOuvertDeLOfx.ts). « Ma banque » n'importe aucun relevé : rien à y dire. Les deux états
 éprouvés par `vi.mock` (ClientSimulation, EstimationTab, BanqueTab).
+
+### 24/12/2026 — QUATRE RÉPONSES DU CABINET : MIXTE5-Q1, PRATOFX-DÉPLOIEMENT, VERROU57Q4-Q1, VUESEVQ2-Q1
+
+Relues dans la collection des réponses le 24/12/2026 au soir (posées à 17 h 17 UTC). MIXTE5-Q1 (A) : le changement de la date
+d'acquisition d'un bien qui laisserait une part professionnelle avant elle se refuse en base, par une migration à part après la 65
+(à préparer). PRATOFX-deploiement (A) : `receive-email` redéployée depuis le commit fusionné — déjà fait, v39 au commit `72b1ab79`.
+VERROU57Q4-Q1 (A) : gardé, une pièce changée retient tout le règlement groupé. VUESEVQ2-Q1 (A) : gardé, la valeur de la tuile
+« Anomalies » reste le total de la liste, la phrase compte les bloquants. Rien à écrire pour les deux dernières.
