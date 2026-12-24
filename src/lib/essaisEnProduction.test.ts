@@ -436,7 +436,8 @@ describe('les essais de la base, rejoués en production', () => {
     // base, il suspend sa tenue de la date de dépôt le temps de juger la garde seule, et, le temps d'une mutation, la remplace ou
     // renomme son déclencheur (la relecture adverse du 20/12/2026) ; sans la migration, sa ligne 0 rejoue le défaut et dit
     // « EN ATTENTE » ; il annule sa transaction.
-    // Un de plus le même jour (P4-DATE, la préparée 64 `date_de_depot_tenue_par_la_base`) : dateDeDepotTenueParLaBase sème un
+    // Un de plus le même jour (P4-DATE, la 64 `date_de_depot_tenue_par_la_base`, préparée, puis collée le 24/12/2026, 334 ; il reste
+    // de réplique) : dateDeDepotTenueParLaBase sème un
     // dossier jetable, ses pièces, ses documents, ses commentaires et leurs fichiers dans `storage.objects`, pose le client
     // d'essai en chef de cabinet, en membre affecté et en accès « Dossier » le temps de chaque étape, fige une pièce par une ligne
     // validée du brouillon (ses déclencheurs écartés le temps de l'insérer), et remplace, le temps d'une mutation, la tenue, un

@@ -1,4 +1,5 @@
--- LE RETOUR DE LA MIGRATION n° 64, `date_de_depot_tenue_par_la_base` (supabase/preparees/20261219200000_date_de_depot_tenue_par_la_base.sql).
+-- LE RETOUR DE LA MIGRATION n° 64, `date_de_depot_tenue_par_la_base` (préparée sous `20261219200000` ; en production depuis le
+-- 24/12/2026, collée par le cabinet, 334 : supabase/schema/20261220143000_date_de_depot_tenue_par_la_base.sql).
 -- À COLLER, sur l'accord du cabinet (le mot qui retire retient l'outil) : il retire les trois déclencheurs de la tenue de la date
 -- de dépôt et leur fonction, rien d'autre — ni table, ni colonne, ni donnée. Ce qu'il rend : la base d'avant, où une date de dépôt
 -- fournie à l'insertion se garde telle quelle, et où le cabinet la change par une mise à jour tant que la pièce n'est pas figée.

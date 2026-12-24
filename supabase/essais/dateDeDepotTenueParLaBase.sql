@@ -1,5 +1,6 @@
--- LA DATE DE DÉPÔT TENUE PAR LA BASE (P4-DATE ; la migration préparée n° 64 `date_de_depot_tenue_par_la_base`,
--- supabase/preparees/20261219200000_date_de_depot_tenue_par_la_base.sql). Le récit : HISTORIQUE.md, « 19/12/2026 — P4-DATE ».
+-- LA DATE DE DÉPÔT TENUE PAR LA BASE (P4-DATE ; la migration n° 64 `date_de_depot_tenue_par_la_base`, préparée le 19/12/2026,
+-- collée par le cabinet le 24/12/2026, en production depuis (334) : supabase/schema/20261220143000_date_de_depot_tenue_par_la_base.sql ;
+-- son retour : supabase/preparees/retour/). Le récit : HISTORIQUE.md, « 19/12/2026 — P4-DATE ».
 -- SUR UNE RÉPLIQUE SEULEMENT : pour figer une pièce, il insère une ligne validée du brouillon, les déclencheurs de
 -- `ecritures_brouillon` écartés le temps de l'insérer ; ses mutations réécrivent la tenue et `is_super_admin()`. À rejouer en UNE
 -- transaction (`psql -1`), sous le propriétaire de la réplique, après toute migration qui touche `tenir_la_date_de_creation`,

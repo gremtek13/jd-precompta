@@ -2140,3 +2140,21 @@ restantes en chaîne aussi. Elle sort du tableau des préparées et de l'ordre d
 essai de la famille « apres » du banc du leurre. Son retour reste dans `supabase/preparees/retour/`, à coller sur l'accord du cabinet
 (le mot qui retire retient l'outil) ; c'est un relâchement : la course de la n° 54 se rouvre côté relevé. Aucune Edge Function à
 redéployer, rien au plan de sauvegarde.
+
+**Collée par le cabinet, `20261220143000_date_de_depot_tenue_par_la_base` (334, la préparée 64).** Collée le 24/12/2026 dans l'éditeur
+SQL, sur l'accord du cabinet (DATEDEPOT-migration (A)), sous la ligne d'historique donnée avec elle : le fichier, préparé sous
+`20261219200000`, se renomme à cette version, texte inchangé à l'octet (ses commentaires « PRÉPARÉE, PAS APPLIQUÉE » font partie du
+texte appliqué). Son empreinte (`md5(replace(statements[1], chr(13), ''))`) est celle du fichier sans son dernier saut de ligne,
+`111d272c71cc90029a5df87a183ff567` (14 154 octets). Sa version suit toutes les autres : elle est la dernière de l'export. Ce qu'elle
+pose : `tenir_la_date_de_creation()` (`security invoker`, son chemin vide, exécution retirée aux quatre rôles) et ses trois déclencheurs
+`_date_de_depot_tenue_par_la_base`, BEFORE par ligne, à l'insertion et à la mise à jour de `pieces` et `documents_divers`, à l'insertion
+seule de `piece_commentaires` : une date de dépôt fournie sous la RLS devient l'instant de la transaction, l'insertion du
+super-administrateur (la restauration) garde la sienne. Ni table, ni colonne, ni policy, ni droit ouvert, aucune donnée réécrite.
+Relevés en production le 24/12/2026, en lecture seule, et égaux au dépôt : la dérive, 334 fichiers et 334 migrations,
+`ed6260d8ba66b27f6d530935c585bff1` ; le socle, 87 instructions, `df62e2e9c650f1f3bc533c54db492255`, inchangé ; l'inventaire, 4 305
+objets, `26edb1bb78b31cb0e78a455864b6225f` (4 301 à 333 : une fonction, trois déclencheurs). Sur une copie de la réplique portée à 334
+(`c182_334`), son essai et ceux de son entrée du tableau sont justes ; la 63, qui supposait l'ordre « 63 puis 64 », s'applique après
+elle (sa garde de fin admet `_date_de_depot_tenue_par_la_base` avant ses gardes), et la chaîne des préparées restantes est juste. Elle
+sort du tableau des préparées et de l'ordre de la chaîne (restent les quinze de la chaîne et e7a). Son retour reste dans
+`supabase/preparees/retour/`, à coller sur l'accord du cabinet (le mot qui retire retient l'outil) ; aucune date ne change à son
+retour. Aucune Edge Function à redéployer, rien au plan de sauvegarde.

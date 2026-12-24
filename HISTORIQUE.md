@@ -61315,3 +61315,14 @@ tout le lot écarté disait « les autres suivent leur cours », et un refus dis
 écartée, un mouvement plus à traiter ou une réponse perdue n'en faisaient pas partie (il dit le compte des confirmés). Doute non établi :
 `rendreAuxDatesDeFacture` du règlement groupé redate les pièces qu'il réglait AVANT sans les relire. Tuile « Anomalies » : rien d'établi
 (squelette avant la lecture, « … » tant que les préalables ne reviennent pas ; un exercice sans 2035 reste à « … », sans rien affirmer).
+### 24/12/2026 — LA 64 EN PRODUCTION (334) ET RECEIVE-EMAIL V39
+
+La n° 64 `date_de_depot_tenue_par_la_base` (P4-DATE (A), DATEDEPOT-migration (A)), collée par le cabinet le 24/12/2026 sous la ligne
+d'historique `20261220143000` (empreinte `111d272c…`, le fichier sans son dernier saut de ligne) : le fichier préparé sous `20261219200000`
+se renomme sous supabase/schema/, texte inchangé à l'octet ; son retour reste dans supabase/preparees/retour/. Le défaut P4-DATE est
+fermé ; P3-INTEG reste ouvert (la 63, à coller). Production, en lecture seule, égale au dépôt : dérive 334 `ed6260d8…`, socle 87
+`df62e2e9…` (inchangé), inventaire 4 305 `26edb1bb…` (une fonction, trois déclencheurs). Copie de la réplique portée à 334 (`c182_334`) :
+son essai (38 justes, aucun EN ATTENTE), les treize de son entrée et les communs justes, `rls.sql` 0 en faute, 225 mutations sur 225 ;
+la 63 seule après elle juste (sa garde de rang admet `_date_de_depot_tenue_par_la_base`, PF-12 joué), la chaîne des quinze préparées
+restantes juste, `rls.sql` 252 sur 252, la signature rendue au bout des retours. Le même jour, `receive-email` v39 au commit `72b1ab79`,
+par sa ligne d'import, `verify_jwt` false (PRATOFX-Q2 (A) : un relevé OFX ou QIF reçu rangé en relevé bancaire, sans lecture).

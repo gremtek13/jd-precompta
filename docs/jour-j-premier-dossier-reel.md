@@ -10,10 +10,10 @@ marque ce qui n'a pas pu être établi.
 
 ## 0. L'état de la production au 24/12/2026
 
-- **Migrations : 334**, la dernière `20261220143000` : la n° 57 `verrou_de_la_piece_reglee` (333, `20261220120000`) et la n° 64
-  `date_de_depot_tenue_par_la_base` (334, `20261220143000`, le fichier préparé sans son dernier saut de ligne, md5 `111d272c…`),
-  collées par le cabinet le 24/12/2026 ; avant elles la n° 61, la n° 60 et la n° 62 (330 à 332, le 20/12/2026). La 64 est encore à
-  ranger dans `supabase/schema/` (son fichier sous `supabase/preparees/`, sa ligne au tableau du banc), puis les trois contrôles.
+- **Migrations : 334** (24/12/2026), la dernière `20261220143000` : la n° 64 `date_de_depot_tenue_par_la_base` (334) et la n° 57
+  `verrou_de_la_piece_reglee` (333), collées par le cabinet le 24/12/2026 ; avant elles la n° 61 `mouvement_ecrit_garde_sa_date`
+  (330), la n° 60 `bareme_du_dernier_millesime_publie` (331) et la n° 62 `mouvement_lie_ne_se_supprime_pas` (332), collées le
+  20/12/2026 ; toutes rangées dans `supabase/schema/`, les trois contrôles de l'export rendus.
 - **Edge Functions** (versions lues par `list_edge_functions`) : `agent-comptable` v79, `extract-piece` v60, `receive-email` v39,
   `send-email` v24, `create-client-access` v25, `create-team-member` v17, `plateforme-agreee` v23, `superpdp-emit` v25,
   `superpdp-sync` v17, `superpdp-credentials` v9, `delete-cabinet` v9, `create-cabinet` v11, `proposer-categorie` v7,
@@ -38,8 +38,7 @@ marque ce qui n'a pas pu être établi.
 
 ## 1. La veille : ce qui doit être fermé avant que les données arrivent
 
-- **1.1 Les migrations préparées** (`outils/preparees/tableau.json`, chaîne `12` à `18`, `29`, `63`, `65` à `69`, `20`, et e7a ; la 64
-  y reste jusqu'à son rangement). Réponses du cabinet des 19 au 24/12/2026 :
+- **1.1 Les migrations préparées** (`outils/preparees/tableau.json`, chaîne `12` à `18`, `29`, `63`, `65` à `69`, `20`, et e7a). Réponses du cabinet des 19 au 24/12/2026 :
   - **n° 57** `verrou_de_la_piece_reglee` (VERROU57-migration (A)) : **en production depuis le 24/12/2026** (333, collée par le
     cabinet) ; ferme la course rare entre un règlement par le relevé et le changement du type de la pièce ;
   - **n° 61, 60 et 62** : **en production depuis le 20/12/2026** (330, 331, 332, collées par le cabinet) ;

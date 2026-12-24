@@ -71,14 +71,14 @@ sur un support du cabinet, chacun avec un manifeste des empreintes SHA-256. Le c
 un tiers pour le premier dossier (INAL-Q2 : un prestataire qualifié, sur devis, plus tard).
 **Ce qu'elle ne garantit pas.** Rien ne prouve, face à un tiers, la date à laquelle une pièce ou un exercice existait sous cette forme :
 qui administre la base pourrait réécrire une date. Et une date de dépôt fournie par une écriture directe dans la base, hors de
-l'application, est aujourd'hui gardée telle quelle (vérifié le 20/12/2026 sur une réplique égale à la production) : par le client, sur
-ses propres dépôts (pièces, documents, commentaires), et par le cabinet partout, qui peut aussi la changer ensuite tant que la pièce
-n'est pas figée par un exercice validé. Aucun calcul fiscal n'en dépend, sauf en repli pour une pièce sans date (le jour de son dépôt
+l'application, était gardée telle quelle jusqu'au 24/12/2026 (vérifié le 20/12/2026 sur une réplique égale à la production) : par le
+client, sur ses propres dépôts (pièces, documents, commentaires), et par le cabinet partout, qui pouvait aussi la changer ensuite tant
+que la pièce n'était pas figée par un exercice validé. Aucun calcul fiscal n'en dépend, sauf en repli pour une pièce sans date (le jour de son dépôt
 tient alors lieu de date dans le FEC, la TVA et les écritures), qu'un préalable de la validation retient ; elle sert aussi de borne au
 contrôle des dates impossibles, et la piste d'audit la cite (« déposée le »). Une tenue de cette date par la base (l'instant de
-l'écriture, la restauration par le super-administrateur exceptée, et plus aucune mise à jour) est préparée, pas appliquée
-(`supabase/preparees/20261219200000_date_de_depot_tenue_par_la_base.sql` ; le cabinet a choisi cette tenue, P4-DATE (A), sur les trois
-tables où le client écrit, et la fiche DATEDEPOT-migration, qui demande de l'appliquer, attend sa réponse). L'horodatage par un tiers n'est imposé par aucun texte à
+l'écriture, la restauration par le super-administrateur exceptée, et plus aucune mise à jour) est en production depuis le
+24/12/2026 (`supabase/schema/20261220143000_date_de_depot_tenue_par_la_base.sql`, 334, collée par le cabinet ; P4-DATE (A), sur les trois
+tables où le client écrit, DATEDEPOT-migration (A)). L'horodatage par un tiers n'est imposé par aucun texte à
 une comptabilité ; il ne vaut que comme preuve renforcée.
 **La question.** Pour les dossiers que vous suivrez, la copie gardée par le cabinet suffit-elle comme témoin, ou souhaitez-vous un
 horodatage par un prestataire qualifié, et à quel moment (à chaque validation, ou au dépôt de chaque pièce) ?

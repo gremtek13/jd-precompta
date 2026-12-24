@@ -111,8 +111,8 @@ describe('DOCF-Q1-B — la migration, son retour et le module', () => {
       for (const autre of autres) {
         // La porte, puis, sur `pieces`, la version tenue par la base (VERS-Q1, en production depuis le 30/11/2026, 271) : elle ne
         // pose que `updated_at`, et son nom la place exprès juste après la porte, avant toute garde. De même la date de dépôt
-        // tenue par la base (P4-DATE, la préparée n° 64, sur les deux tables) : elle ne pose que `created_at` ; tant qu'elle
-        // n'est pas appliquée, l'export ne la porte pas.
+        // tenue par la base (P4-DATE, la n° 64, sur les deux tables, en production depuis le 24/12/2026, 334) : elle ne pose que
+        // `created_at`, et son nom la place de même avant toute garde.
         const tenues = ['_acces_avant_les_gardes', '_version_tenue_par_la_base', '_date_de_depot_tenue_par_la_base']
         if (tenues.includes(autre)) expect(avant(autre, nom), autre).toBe(true)
         else expect(avant(nom, autre), `${nom} avant ${autre}`).toBe(true)
