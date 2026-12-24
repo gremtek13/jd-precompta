@@ -142,6 +142,8 @@ describe('ce qui se dit : combien, quand, pourquoi, quoi faire — sans nom', ()
       'le 11/10/2026 à 10 h 00 — au-delà des 20\u00a0Mo qu’une pièce peut peser (25,7\u00a0Mo)',
     ])
     expect(texte(vue)).toContain('Le client croit les avoir envoyées : demandez-lui de les renvoyer en PDF, JPEG, PNG ou CSV, un relevé bancaire aussi en OFX ou en QIF')
+    // Le guillemet fermant ne reste pas seul en début de ligne (relecture à 390 px du 24/12/2026 : « »). » y passait seul).
+    expect(section.textContent).toContain('«\u00a0Le plus compatible\u00a0»).')
     expect((screen.getByRole('button', { name: 'Marquer comme vues' }) as HTMLButtonElement).disabled).toBe(false)
     const historique = section.querySelector('details')
     expect(historique?.querySelector('summary')?.textContent).toBe('1 pièce jointe écartée déjà vue')
