@@ -552,6 +552,9 @@ begin
                  || 'ecritures_brouillon_paiement_personnel,'
                  || 'ecritures_brouillon_piece_d_une_facture_reprise,'
                  || 'ecritures_brouillon_sans_exemplaire_d_une_source,'
+                 -- Les gardes de l'écriture du solde d'ouverture d'un compte ajouté (la préparée 69,
+                 -- `solde_d_ouverture_d_un_compte_ajoute`) : insertion, modification, retrait.
+                 || case when to_regprocedure('public.garder_ecriture_solde_d_ouverture()') is not null then 'ecritures_brouillon_solde_d_ouverture,ecritures_brouillon_solde_d_ouverture_modification,ecritures_brouillon_solde_d_ouverture_retrait,' else '' end
                  -- Les gardes des lignes d'une sortie (`ecritures_des_sorties`, 312) : insertion, modification, retrait.
                  || case when to_regprocedure('public.garder_lignes_de_la_sortie()') is not null then 'ecritures_brouillon_sortie_lignes,ecritures_brouillon_sortie_lignes_modification,ecritures_brouillon_sortie_lignes_retrait,' else '' end
                  || case when to_regprocedure('public.garder_ecriture_de_stock()') is not null then 'ecritures_brouillon_stock,' else '' end
