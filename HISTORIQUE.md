@@ -62169,3 +62169,7 @@ d'écriture ne la heurte hors d'une course. Un défaut corrigé : sa pose ACCESS
 lecture de l'application a attendu 3,1 s derrière elle, sous une lecture tenue 4 s, et attendrait jusqu'aux 8 s de PostgREST ; `lock_timeout` 3 s en tête de la
 pose et de son retour (la règle des n° 58 et 60), rejoué : elle renonce, rien n'est posé, la lecture passe ; un test de plus, sa mutation mord. Vu en passant :
 la 69 met en faute le 142 de `reglerLePlanDuDossier` et le 151 d'`ecrituresVentesFacturees` (ses trois déclencheurs absents de leurs listes attendues).
+
+### 24/12/2026 — LA 69 ATTENDUE PAR LES CONTRÔLES 142 ET 151
+
+(Agent architecte ; copie de réplique à 334 seule.) La 69 mettait en faute le 142 de `reglerLePlanDuDossier` et le 151 d'`ecrituresVentesFacturees`, listes fermées des déclencheurs du brouillon : ses trois gardes `ecritures_brouillon_solde_d_ouverture*` y entrent sous condition de `garder_ecriture_solde_d_ouverture()`, comme celles des sorties (312) ; justes sans et avec elle (106/106, 209/209). Les deux essais manquaient à sa ligne du tableau, qui ne citait que ses essais propres : ils y sont. Les 68 essais qui lisent `ecritures_brouillon`, rejoués sans la 69, avec elle, puis après la chaîne : aucun autre écart (onze ne se jouent pas sur la réplique, faute du jeu de la production, de même sans elle). Banc : seule 69 juste ; chaîne de 19 juste, `rls.sql` 0 en faute (252 mutations sur 252), retours rendant la signature.
