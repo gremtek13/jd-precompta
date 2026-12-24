@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { compterLesImportsDuDossier, useRegleDuTiersDesPieces } from './regleDuTiersDesPiecesLecture'
+import { useRegleDuTiersDesPieces } from './regleDuTiersDesPiecesLecture'
+import { compterLesImportsDuDossier } from './santeDuDossierLecture'
 import { MOTIF_DU_TIERS_NON_LU, REGLE_DU_TIERS_D_HIER, regleDuTiersLue } from './tiersDesPiecesEnSante'
 
 // LA RÈGLE DU TIERS DES PIÈCES EN SANTÉ, TELLE QU'UN ÉCRAN LA TIENT (PATIENT-FEC-Q1, lib/regleDuTiersDesPiecesLecture.ts) : le
@@ -56,7 +57,7 @@ describe('regleDuTiersLue', () => {
   })
 })
 
-describe('compterLesImportsDuDossier', () => {
+describe('compterLesImportsDuDossier, la seule lecture des imports, que ce crochet appelle', () => {
   it('compte les paiements et le facturé du dossier, une ligne d’en-tête chacun, et ne rejette jamais', async () => {
     expect(await compterLesImportsDuDossier('d1')).toBe('aucun')
     expect(base.appels.map((a) => [a.table, a.options, a.filtres])).toEqual([

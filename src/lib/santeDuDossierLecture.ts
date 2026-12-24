@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useDerniereLecture } from './derniereLecture'
 import { supabase } from './supabase'
 import { importsDesComptes, type ImportsDeLaSection } from './sectionAssuranceMaladie'
 import { regleDeSante, TIERS_DES_PIECES_COMME_HIER, type TiersDesPiecesEnSante } from './tiersDesPiecesEnSante'
@@ -8,15 +9,20 @@ import { regleDeSante, TIERS_DES_PIECES_COMME_HIER, type TiersDesPiecesEnSante }
 // une ligne (`head`), comme l'assistant les compte. Aucune de ces lectures ne lève : un compte refusé laisse les imports
 // « inconnus », un dossier illisible son code « pas lu », et la règle de la section les tient pour un dossier de santé (le côté
 // fermé, `dossierDeSanteAuModele`). Un appelant ne lit rien tant que son drapeau est baissé.
+//
+// UNE SEULE LECTURE DES IMPORTS (25/12/2026) : `compterLesImportsDuDossier` est le seul compte des imports de l'application ; les
+// deux crochets — `useRegleDeSante` ici (l'onglet Justificatifs) et `useRegleDuTiersDesPieces` (lib/regleDuTiersDesPiecesLecture.ts,
+// les onglets qui composent ou exportent les écritures) — l'appellent, et aucun écran ne monte les deux. Pas de cache partagé.
 
-/** Les imports de l'assurance maladie du dossier, d'après leurs deux comptes (`importsDesComptes`) ; `inconnu` sur une erreur. */
-export async function importsDeLaSante(dossierId: string): Promise<ImportsDeLaSection> {
+/** Les imports de l'assurance maladie du dossier, d'après leurs deux comptes d'en-tête (`importsDesComptes`) ; `inconnu` sur toute
+ *  erreur, lue ou levée. Ne rejette jamais. */
+export async function compterLesImportsDuDossier(dossierId: string): Promise<ImportsDeLaSection> {
   try {
     const comptes = await Promise.all([
       supabase.from('imports_assurance_maladie').select('id', { count: 'exact', head: true }).eq('dossier_id', dossierId),
       supabase.from('imports_factures_assurance_maladie').select('id', { count: 'exact', head: true }).eq('dossier_id', dossierId),
     ])
-    return importsDesComptes(comptes)
+    return importsDesComptes(comptes.map((c) => ({ count: c.count, error: c.error })))
   } catch {
     return 'inconnu'
   }
@@ -34,7 +40,7 @@ export async function lireLaSanteDuDossier(dossierId: string): Promise<{ codeNaf
         return undefined
       }
     })(),
-    importsDeLaSante(dossierId),
+    compterLesImportsDuDossier(dossierId),
   ])
   return { codeNaf, imports }
 }
@@ -46,14 +52,14 @@ export async function lireLaSanteDuDossier(dossierId: string): Promise<{ codeNaf
  */
 export function useRegleDeSante(dossierId: string, codeNaf: string | null | undefined, actif: boolean): TiersDesPiecesEnSante {
   const [lu, setLu] = useState<{ pour: string; imports: ImportsDeLaSection } | null>(null)
+  const commencer = useDerniereLecture()
   useEffect(() => {
     if (!actif) return
-    let annule = false
-    void importsDeLaSante(dossierId).then((imports) => {
-      if (!annule) setLu({ pour: dossierId, imports })
+    const courante = commencer()
+    void compterLesImportsDuDossier(dossierId).then((imports) => {
+      if (courante()) setLu({ pour: dossierId, imports })
     })
-    return () => { annule = true }
-  }, [dossierId, actif])
+  }, [dossierId, actif, commencer])
   if (!actif) return TIERS_DES_PIECES_COMME_HIER
   return regleDeSante(codeNaf, lu !== null && lu.pour === dossierId ? lu.imports : 'inconnu')
 }
