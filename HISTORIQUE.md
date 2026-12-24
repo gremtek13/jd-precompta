@@ -62051,3 +62051,8 @@ CLAUDE.md pesait 284 862 octets ; ramené sous 272 000 en condensant des mises e
 , « JJ1Q1-Q2 : LE LIBELLÉ D'UNE
   PIÈCE SANS FOURNISSEUR NE REPREND PLUS LE NOM DU FICHIER »
 ```
+
+### 24/12/2026 — LA RELECTURE DE « GÉNÉRER » RESSERRÉE AUX PIÈCES À ÉCRIRE
+
+« Générer » ne relit plus que les lignes du brouillon des pièces que le clic écrit : `.in('piece_id', paquet)`, paquets de `PIECES_PAR_PAQUET` (100, `enPaquets`), chacun par `lireTout` ; un paquet partiel ou refusé arrête tout, sans « peut-être ». Mesuré sur le faux client (10 000 lignes, trente pièces) : 20 tranches avant, 1 requête après. La décision ne change pas (`piecesEcritesDepuisLaLecture` ne regardait que ces pièces) ; seules des lignes d'AUTRES pièces lues en partie n'arrêtent plus la génération, et l'essai de la relecture incomplète tait désormais des lignes de la pièce à écrire.
+« Régénérer » relisait déjà sa seule pièce. Non resserrées : les échéances de Cotisations (une tranche jusqu'à 500 échéances, rien à gagner) et l'import d'un relevé — la période du fichier ne suffit pas, le recouvrement se jugeant sur toute l'étendue de chaque relevé du compte (essai dans `relectureAvantDEcrire.test.ts`) ; le compte seul suffirait avec une seconde lecture du nom du fichier sous les autres comptes (MCB-Q6), sans rien gagner sur un dossier à un compte : l'arrêt par un import sur un autre compte reste, du côté sûr.

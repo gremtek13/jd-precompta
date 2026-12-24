@@ -43,7 +43,7 @@ vi.mock('../../lib/fec', async (vrai) => ({
 }))
 
 vi.mock('../../lib/supabase', async () => {
-  const { filtrer, predicatEq, predicatNot, predicatOr } = await import('../../test/filtresPostgrest')
+  const { filtrer, predicatEq, predicatIn, predicatNot, predicatOr } = await import('../../test/filtresPostgrest')
   function chaine(table: string) {
     faux.tables.push(table)
     const predicats: Predicat[] = []
@@ -75,6 +75,8 @@ vi.mock('../../lib/supabase', async () => {
       },
       or: (expression: string) => { predicats.push(predicatOr(expression)); return c },
       not: (colonne: string, operateur: string, valeur: unknown) => { predicats.push(predicatNot(colonne, operateur, valeur)); return c },
+      // La relecture d'avant « Générer », resserrée aux pièces à écrire (24/12/2026) : `.in('piece_id', paquet)`.
+      in: (colonne: string, valeurs: readonly unknown[]) => { predicats.push(predicatIn(colonne, valeurs)); return c },
       range: (d: number, f: number) => { debut = d; fin = f; return c },
       then: (suite: (r: unknown) => unknown) => (faux.attente ?? Promise.resolve()).then(reponse).then(suite),
       insert: (lignes: Record<string, unknown>[]) => {
