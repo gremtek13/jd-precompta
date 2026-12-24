@@ -615,3 +615,21 @@ describe('les originaux des factures reprises (A8d2c)', () => {
     expect(ORIGINAUX_REEL).toBe(true)
   })
 })
+
+// PATIENT-FEC-Q1 (24/12/2026), ÉTABLI ET HORS DE LA RÉPONSE (A) : le pack ne lit pas le FEC. Il nomme le fichier de chaque pièce et
+// remplit la colonne « Tiers » de son récapitulatif du tiers lu, pour tout type — une pièce « autre » ou une note d'honoraires
+// rangée en achat d'un dossier de santé, comme une pièce de vente. La règle préparée (lib/tiersDesPiecesEnSante.ts) ne le touche
+// pas : ce cas dit ce qui ressort aujourd'hui, et changera s'il fait l'objet d'une décision du cabinet.
+describe('PATIENT-FEC-Q1 : le tiers lu d’une pièce ressort dans le pack, quel que soit son type', () => {
+  it('dans le nom du fichier et dans la colonne « Tiers » du récapitulatif, « autre », « achat » et « vente »', async () => {
+    etat.pieces.data = (['autre', 'achat', 'vente'] as const).map((type) =>
+      piece({ id: type, storage_path: `d1/${type}.pdf`, type_piece: type, tiers: `Mme PATIENTE${type.toUpperCase()}` }))
+    const zip = new JSZip()
+    const resultat = await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31', null)
+    const recap = (await feuilles(resultat.excelBlob)).Récapitulatif ?? Object.values(await feuilles(resultat.excelBlob))[0]
+    for (const type of ['AUTRE', 'ACHAT', 'VENTE']) {
+      expect(cheminsDuZip(zip).some((c) => c.includes(`PATIENTE${type}`))).toBe(true)
+      expect(recap.some((l) => l.includes(`Mme PATIENTE${type}`))).toBe(true)
+    }
+  })
+})

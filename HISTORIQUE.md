@@ -61527,3 +61527,13 @@ rend aussi le FEC à vingt-deux (`vingtDeux`, comme l'onglet Écritures). `fecVi
 NatOp de chaque ligne 6 ou 7 égale à la case où la 2035 compte sa source (`contributions`), la somme par NatOp égale à chaque case à l'euro ; DateRglt
 et ModeRglt du paiement de l'écriture ; ni patient ni libellé de crédit, IdClient le numéro ; le contre-calcul identique sur les deux fichiers.
 Aucun défaut. Seul écart aux dix-huit colonnes : la scission par règlement (`scinderParMode`, voulue), qui renumérote la suite du journal.
+
+### 24/12/2026 — PATIENT-FEC-Q1 : LE TIERS D'UNE PIÈCE « AUTRE » EN SANTÉ, ÉTABLI PAR UN TEST, LA RÉPONSE (A) PRÉPARÉE
+
+(Agent architecte ; sans base.) Établi sur l'année tirée des derniers lots (`tiersDesPiecesEnSante.test.ts`, deux patients plantés) : le tiers lu d'une pièce
+« autre » ou « achat » ressort en EcritureLib (FEC à 18 et 22 champs, chaque ligne de la pièce), au libellé et à `pieceTiers` de la piste et de son CSV, dans
+ACD, Quadra, TRA et le délimité ; en engagement seulement, en CompAuxNum et CompAuxLib (aucun 401 en trésorerie) ; jamais dans l'état des écritures libres ;
+dans le pack, nom du fichier et colonne « Tiers », pour tout type, vente comprise (`packGenerator.test.ts`, hors de (A)). Une note d'honoraires rangée en achat
+est une erreur de classement que rien ne devine : son tiers reste. Préparée derrière `TIERS_TU_DES_PIECES_AUTRES_EN_SANTE_PREVU` baissé : la pièce préparée
+(`pieceAuxEcritures`, la règle `regleDuTiersDesPieces` en paramètre obligatoire) s'écrit « Pièce du JJ/MM/AAAA », au compte « divers » ; aucune fonction SQL ne
+recompose libellé ni auxiliaire, aucune migration. Quatre écrans à brancher, comptés par `tiersDesPiecesEnSanteAppelants.test.ts`, qui retient le drapeau.
