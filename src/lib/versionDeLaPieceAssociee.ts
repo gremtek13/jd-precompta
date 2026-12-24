@@ -93,8 +93,9 @@ export function phraseDeLaCoupureDuLot(total: number): string {
 export function phraseDesPiecesEcarteesDuLot(lot: RelecturesDuLot, total: number): string | null {
   const n = lot.changees.length + lot.refusees.length
   if (n === 0) return null
-  return `${accorderLeGroupe(n, 'rapprochement[s]')} sur ${nombreEcrit(total)} ${formeDuGroupe(n, '[a été écarté|ont été écartés]')} : ${raisonsDesEcarts(lot)}. Rien n’y a été écrit, `
-    + `les autres suivent leur cours ; l’écran se relit : ${formeDuGroupe(n, '[vérifiez cette pièce|vérifiez ces pièces]')}, `
+  // « Les autres suivent leur cours » seulement s'il en reste (relecture adverse du 24/12/2026 : tout le lot écarté, la phrase mentait).
+  return `${accorderLeGroupe(n, 'rapprochement[s]')} sur ${nombreEcrit(total)} ${formeDuGroupe(n, '[a été écarté|ont été écartés]')} : ${raisonsDesEcarts(lot)}. Rien n’y a été écrit`
+    + `${n < total ? ', les autres suivent leur cours' : ''} ; l’écran se relit : ${formeDuGroupe(n, '[vérifiez cette pièce|vérifiez ces pièces]')}, `
     + 'puis rapprochez de nouveau.'
 }
 

@@ -2204,9 +2204,11 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       const coupes = resultats.filter((r) => r.error && r.coupe)
       const echecs = resultats.filter((r) => r.error && !r.coupe)
       const reussies = aEcrire.filter((_, i) => !resultats[i].error && !resultats[i].plusATraiter)
+      // Le compte des confirmés, jamais « les autres ont bien été appliqués » (relecture adverse du 24/12/2026) : une pièce écartée
+      // par sa relecture, un mouvement plus à traiter ou une réponse perdue n'en font pas partie.
       if (echecs.length > 0) {
         window.alert(
-          `${echecs.length} rapprochement${echecs.length > 1 ? 's' : ''} sur ${maj.length} n'${echecs.length > 1 ? 'ont' : 'a'} pas pu être enregistré${echecs.length > 1 ? 's' : ''} (${echecs[0].error!.message}) — les autres ont bien été appliqués.`,
+          `${echecs.length} rapprochement${echecs.length > 1 ? 's' : ''} sur ${maj.length} n'${echecs.length > 1 ? 'ont' : 'a'} pas pu être enregistré${echecs.length > 1 ? 's' : ''} (${echecs[0].error!.message}) — ${accorderLeGroupe(reussies.length, 'rapprochement[s] confirmé[s]')} sur ${maj.length}.`,
         )
       }
       if (coupes.length > 0) {
