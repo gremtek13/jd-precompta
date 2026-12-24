@@ -61632,3 +61632,422 @@ de 2027 qui lève. Rouges en UTC seulement, au 31/12/2026 à 23 h 30 (le 01/01/2
 qui tiraient l'année de l'horloge de la machine (`new Date().getFullYear()`) quand l'écran compte au jour de Paris ; leur année se lit
 désormais par `anneeEtMoisEcoules()`, comme l'écran : les 338 fichiers d'écran rejoués en UTC à cette heure-là, verts, et les six aux quatre
 dates et au jour réel. Pas joués : les écrans en UTC aux trois autres dates.
+
+
+## 24/12/2026 — CLAUDE.MD CONDENSÉ : LES PASSAGES D'AVANT
+
+CLAUDE.md pesait 284 862 octets ; ramené sous 272 000 en condensant des mises en production passées (drapeaux levés), les listes de renvois redondantes et les récits d'étapes. Le texte d'avant de chaque passage, tel quel, dans l'ordre du fichier (le numéro de ligne est celui de CLAUDE.md avant condensation) :
+
+### Passage d'avant, ligne 601
+
+```text
+- **En production le 14/12/2026 (316, 317, collées)** : la n° 45 `date_d_emission_exigee` (une facture ne se valide pas sans sa date
+  d'émission, sans drapeau) puis la n° 44 `facture_deja_payee`, ses drapeaux baissés jusqu'à l'essai sur le bac à sable de Super PDP
+  (MANQ2Q1-Q6) ; → « LA 45 ET LA 44 EN PRODUCTION (316, 317) ».
+```
+
+### Passage d'avant, ligne 604
+
+```text
+- **En production le 14/12/2026 (320, par l'outil)** : la n° 47 `version_lue_des_articles_et_des_contacts` (VERSART-Q1 (A) : la base refuse un article
+  ou un client changé depuis sa lecture, `VERSION_LUE_DES_FICHES_PREVUE` levé, l'écran donne `version_lue` et relit sur le refus) → « LA 47 EN PRODUCTION (320) ».
+```
+
+### Passage d'avant, ligne 606
+
+```text
+- **En production le 14/12/2026 (318, 319, par l'outil)** : la n° 49 `numero_de_la_facture_tu_au_client` (CAISSE-NUM : le refus de payer
+  par la caisse l'exemplaire d'une facture source tait son numéro au client sans « Ventes ») et la n° 50 `remede_de_la_sortie_reportee`
+  (SORTIE-MSG), `NUMERO_TU_AU_CLIENT_SANS_VENTES_PREVU` et `REMEDE_DE_LA_SORTIE_REPORTEE_PREVU` levés → « LA 49 ET LA 50 EN PRODUCTION (318, 319) ».
+```
+
+### Passage d'avant, ligne 625
+
+```text
+- **En production le 15/12/2026 (324, collée)** : la n° 48 `acces_client_retires_a_l_entree_dans_l_equipe` (ACCEQ-Q1 (A), renverse 23Q2Q2-Q1 :
+  l'entrée d'un compte dans une équipe retire ses accès client, dit dans la confirmation), `ACCES_RETIRES_A_L_ENTREE_PREVU` et
+  `ACCES_RETIRES_A_L_ENTREE_EN_BASE` levés → « LA 48 EN PRODUCTION (324) ».
+```
+
+### Passage d'avant, ligne 632
+
+```text
+- **La répétition générale des migrations préparées**, refaite à 284 le 03/12/2026 (puis cinq du tableau en production le même jour, 285 à 289 : B1, B2, B4, B7, LM6, puis B3b et INAL5 le 04/12/2026, 290 et 291, et PC6, 294, NDFREF, 295, B6a, 296, collée, B6c, 297, par l'outil ; le journal des exports, 32, PARTND, 27, et MEDS2, 31, rangés le 07/12/2026, 298 à 300, puis 36, 37 et 38, le 08/12/2026, 302 à 304, 28, 35 et 39, 305 à 307, puis 40 et 41, le 09/12/2026, 308 et 309, puis 43 et 42, le 10/12/2026, 310 et 311, collées, et 30, 33 et 34, le même jour, 312 à 314, la 26 rangée avec elles ; restaient au tableau dix, les neuf de la chaîne et e7a, la 54 du 17/12/2026 appliquée le jour même, 325, la 55 puis la 56 le 18/12/2026, 326 et 327 ; la 57 préparée, la 58 puis la 59 appliquées le 19/12/2026, 328 et 329, la 61, la 60 et la 62 collées le 20/12/2026, 330 à 332, la 57 puis la 64 collées le 24/12/2026, 333 et 334 ; au tableau, quinze de la chaîne et e7a) : les seize d'alors s'appliquaient seules et en
+  chaîne (300, la double authentification en dernier), leurs essais justes, `rls.sql` sans faute, chaque retour rend la signature
+  d'avant (EXD2 garde `btree_gist`) ; e7a refuse (REPET-Q1), son candidat hors du dépôt s'applique encore ; toute garde de suppression
+  a sa ligne au contrôle 141 de `validationExercice.sql` ; tableau et ordre de collage : `docs/conceptions/60-…` → « LA RÉPÉTITION
+  DES MIGRATIONS PRÉPARÉES REFAITE À 284 », « CINQ MIGRATIONS EN PRODUCTION (285 À 289) ».
+```
+
+### Passage d'avant, ligne 647
+
+```text
+- **Préparées le 29/11/2026** : `version_tenue_par_la_base` (VERS-Q1 (A) : `updated_at` tenue par la base sur cinq tables,
+  `lib/versionTenueParLaBase.ts`), en production depuis le 30/11/2026 (271, par l'outil), `VERSION_TENUE_PAR_LA_BASE_PREVUE` levé : retenue par
+  la fiche d'une pièce, Financement, Banque et le formulaire des informations du dossier (une mise à jour, une insertion sans ligne lue,
+  VERS-Q3), et les gestes d'un champ sur `dossiers` et `vehicules`, la version rendue gardée (`LIGNE_ECRITE_ET_SA_VERSION`, VERS-Q2), la nature des recettes de l'onglet Accès comprise (VERS2-Q1 (A)) ; étendue aux
+  repères de l'Estimation et au prévisionnel (RETVERS-Q1 (A)), en production depuis le 30/11/2026 (273, par l'outil), `VERSION_DES_REPERES_PREVUE` levé, le code d'hier gardé pour le retour → « RETVERS-Q1 », « RETVERS-Q1 EN PRODUCTION (273) » ; `sauvegardes_telechargees`
+  (SAUVQ1-Q1 (A), `lib/sauvegardesTelechargees.ts`), en production depuis le 29/11/2026 (269, par l'outil), `SAUVEGARDES_TELECHARGEES_PREVUES`
+  levé : la carte de la sauvegarde atteste chaque téléchargement restaurable et complet, une autre dit pourquoi (SAUVQ1-R1 (A)), la confirmation d'une suppression rappelle la dernière gardée en base,
+  la table hors de la sauvegarde d'un dossier ; `purges_de_minimisation` (RGPD5-Q1 et Q2 (A), `lib/purgesDeMinimisation.ts`), en
+  production depuis le 29/11/2026 (270, collée), `PURGES_DE_MINIMISATION_PREVUES` levé : deux sections de l'onglet Informations
+  (`pages/dossier/PurgesDeMinimisation.tsx`), chacune sous son module, les empreintes sous la règle de la section de l'assurance maladie ou dès qu'un import du facturé est lu (PURGE-Q1 (A)) ;
+  `message_de_l_import_apres_la_purge` (RGPD5Q1-Q1 (A)), en production depuis le 30/11/2026 (272, par l'outil) : le refus d'un lot sous un
+  import sans registre dit la restauration et la purge, `MESSAGE_DE_L_IMPORT_APRES_LA_PURGE_EN_BASE` levé (le retrait d'un import purgé
+  reste ouvert, RGPD5Q1Q1-Q1 (A)) ;
+  RGPD5-Q3 à Q5 et PIECE-Q2 au §5 de RGPD.md ; PIECE-Q1 (A), `receive-email` garde le texte lu (déployée
+  le 29/11/2026, v30, au commit `e51fa5c5`) → « VERS-Q1, SAUVQ1-Q1, RGPD5 ET PIECE-Q1 », « RGPD5Q1-Q1 : LE MESSAGE DE L'IMPORT DU FACTURÉ »,
+  « RGPD5, VERS-Q1 ET RGPD5Q1-Q1 EN PRODUCTION (270 À 272) ».
+```
+
+### Passage d'avant, ligne 663
+
+```text
+- **En production le 15/11/2026, neuf migrations (218 → 227)**, leurs drapeaux levés : le 468 sur le relevé (PC4Q2-Q1), une
+  reprise retient la trésorerie (A8B-Q3), le registre d'une facture reprise part de ce que sa pièce citée a reçu
+  (A8Q5Q3-Q2), l'auteur d'une connexion de plateforme (B4RS-Q1 ; `plateforme-agreee` déployée, v14), le
+  cumul et la dispense d'un médecin (RET-Q2), la classe d'une catégorie commune (PC7Q2-Q1), SECU3-Q1 et Q2, la porte
+  devant les gardes (GARDES-Q1) → « NEUF MIGRATIONS EN PRODUCTION ». Puis, collée le même jour (228) :
+  `arrivee_et_depart_des_acces` (P1T-Q2), la trace nomme l'accès ouvert ou retiré même sans case
+  (`ACCES_DANS_LA_TRACE_PREVU` et `ARRIVEE_ET_DEPART_DES_ACCES_EXPORTEE` levés) → « P1T-Q2 EN PRODUCTION ». Sans migration, derrière les drapeaux
+  des achats et des notes de frais : B8-Q1, B4RS-Q2, B4R-Q1 → « B4R-Q1, B4RS-Q2 ET B8-Q1 ».
+```
+
+### Passage d'avant, ligne 685
+
+```text
+- **En production le 16/11/2026 au soir (231 à 234), par l'outil, leurs drapeaux levés** : la pièce d'un mouvement ou d'une
+  part de virement groupé tenue dans son dossier (`piece_d_un_paiement_dans_son_dossier`, A8Q5-Q4) ; le plancher du registre
+  d'une facture reprise, la pièce entière à l'écart d'alignement près (`plancher_a_l_ecart_d_alignement`, A8Q5Q3Q2-Q3) ; le
+  client ne paie plus en espèces l'original d'une facture reprise, « Mes pièces » le disant avant le clic
+  (`especes_du_client_hors_des_reprises`, A8Q5Q3Q2Q2-Q1, la lecture au client « Caisse » comprise) ; qui a ouvert un accès
+  client, attesté sous la session du cabinet (`auteur_des_ouvertures_d_acces`, P1TQ2-Q1 ; `create-client-access`
+  déployée le 02/12/2026, v22, sa constante `OUVERTURES_ATTESTEES_EN_BASE` levée). L'onglet Accès nomme aussi, sans migration, le compte qui
+  a coché, décoché ou retiré (P1TQ2Q1-Q1 (A)) : l'adresse lue de `cabinet_admins` sous la session de qui regarde, sinon « Le
+  cabinet » → « QUATRE MIGRATIONS EN PRODUCTION (231 À 234) », « A8Q5-Q4, A8Q5Q3Q2-Q3 ET A8Q5Q3Q2Q2-Q1 : TROIS MIGRATIONS
+  PRÉPARÉES », « P1TQ2-Q1 : QUI A OUVERT UN ACCÈS CLIENT, ATTESTÉ PAR LE CABINET ». `outils/membre-d-essai/` : le membre
+  d'équipe d'essai que trois essais de production supposent (ESSAIS-Q1), `creer.sql` à coller par le cabinet,
+  `verifier.sql` pour la session, `retirer.sql` ; sans mot de passe, banni, affecté à `test` seul, il part avec `test`
+  → « ESSAIS-Q1 : LE MEMBRE D'ÉQUIPE D'ESSAI ».
+```
+
+### Passage d'avant, ligne 755
+
+```text
+- **L'import NOEMIE et les paiements de l'assurance maladie** (demande et décision du cabinet du 16/11/2026 : les chiffres
+  seuls, aucune donnée de patient ; au MVP, en entier, NOE-Q5) : conçus (`docs/conceptions/53-import-noemie-et-remboursements.md`,
+  les réponses au §10) — le fichier lu dans le navigateur de celui qui importe (le praticien sous « Banque », ou le cabinet,
+  NOE-Q1), des agrégats par journée comptable, organisme et part, aucune colonne de texte en base, ni numéro de facture ou de
+  lot ; le paiement justifie et contrôle le crédit du relevé, il ne compte dans aucun moteur ; rien d'associé sans clic.
+  NOE1-NOE2 en module (`lib/paiementsAssuranceMaladie.ts`, sans sortie : `paiementsAssuranceMaladieSansSortie.test.ts`) :
+  l'export CSV par un réglage des colonnes ; le fichier brut 576/580 ARRÊTÉ (le cahier public n'en cède aucun droit,
+  NOE2-Q1). **NOE3, NOE5 et BOR3 en production depuis le 20/11/2026 (246 à 248, collées ; BOR3-migration (A), BOR3RGPD-Q1 (C)),
+  `PAIEMENTS_ASSURANCE_MALADIE_PREVUS` et `ASSOCIATIONS_ASSURANCE_MALADIE_PREVUES` levés (les écrans NOE4 et NOE5b ouverts), le
+  facturé au plan de sauvegarde seul (`FACTURES_ASSURANCE_MALADIE_EN_BASE` levé, l'écran BOR4 ouvert le même jour, `FACTURES_ASSURANCE_MALADIE_PREVUES`
+  levé) ; l'écran des modules dit avant le clic le refus de fermer « Paiements de l'assurance maladie » qu'un paiement associé retient ; restent
+  BOR7, NOE7 (attend la forme de l'export et de l'état, NOE7-Q1), de NOE8 les essais et `rls.sql` rejoués en production, le gabarit
+  du PDF des paiements (attend une page, BOR6-Q2), un premier import réel** → « NOE3, NOE5 ET BOR3 EN PRODUCTION ». Le rangement de
+  l'état des paiements (27/11/2026, `lib/etatDesPaiementsAssuranceMaladie.ts`, pur, sans appelant) : un état par journée et par
+  organisme, rangé ou écarté ENTIER (total imprimé confronté ; aide en `forfait`, indu en régularisation ; versement sans facture
+  d'une complémentaire écarté), sa sortie admise par `refusDeLImport` → « LE RANGEMENT DE L'ÉTAT DES PAIEMENTS ». La période d'un import sur ses
+  seuls paiements insérés, les rejets ceux du fichier, en production depuis le 28/11/2026 (262, NOE4R-Q1 (A), par l'outil) ; préparé le 27/11/2026,
+  le remplacement d'une journée non associée et sa trace (`remplacements_assurance_maladie`), après elle, en production depuis le 29/11/2026
+  (266, collée ; NOE4R-Q2 (B), `REMPLACEMENT_DES_JOURNEES_PREVU` levé, NOE4RQ2-Q1 à Q4) → « NOE4R-Q1 ET NOE4R-Q2 », « TROIS MIGRATIONS EN
+  PRODUCTION (262 À 264) », « NOE4R-Q2 EN PRODUCTION (266) » ; l'identique d'une année validée passé, en production depuis
+  le 01/12/2026 (275, collée ; NOEAM-Q1 (A), `paiements_identiques_dans_un_exercice_valide`) → « NOEAM-Q1 », « LM7RR-Q1 ET NOEAM-Q1 EN PRODUCTION (274, 275) ». NOE3 (`paiements_assurance_maladie`) ; NOE4, l'écran (17/11/2026 ; `components/PaiementsAssuranceMaladie.tsx`,
+  section de l'onglet Banque et de « Ma banque » : en-têtes et genres seuls, réglage vide, agrégats avant le clic, la phrase de
+  NOE3-Q1 ; offerte, avec l'association de NOE5b, sur un code NAF de la division 86 ou de la liste fermée
+  (47.73Z, 47.74Z, 47.78A, 49.32Z ; NOE4Q1-Q1 (B)), et, gestes compris, dès qu'un import du dossier est lu, quel que soit
+  le code (NOE4Q1-Q2 (A) ; une lecture partielle sans ligne ne prouve rien), l'onglet Informations disant pourquoi au cabinet,
+  `lib/sectionAssuranceMaladie.ts`, NOE4-Q1 (C)) ; l'association au relevé, NOE5 (module et migration) puis NOE5b, l'écran (17/11/2026 :
+  la fiche d'un crédit, la section NOEMIE et son lot, un crédit associé hors des
+  candidats d'une vente, `lib/associationsAssuranceMaladieVue.ts` ; la fiche d'un crédit associé propose la catégorie la plus fréquente des autres crédits associés, choisie au clic, écrite par « Affecter » seul, `lib/categorieHabituelleAssuranceMaladie.ts`, NOE5B-Q1 (B)) → « NOE5 : L'ASSOCIATION DES PAIEMENTS DE L'ASSURANCE MALADIE AUX CRÉDITS DU RELEVÉ », « NOE5B : L'ÉCRAN DE L'ASSOCIATION », « L'IMPORT DES RETOURS NOEMIE ET LE RAPPROCHEMENT DES PAIEMENTS
+  DE L'ASSURANCE MALADIE : LA CONCEPTION », « NOE1 ET NOE3 : LA LECTURE DES PAIEMENTS DE L'ASSURANCE MALADIE ET LEUR TABLE »,
+  « NOE4 : L'ÉCRAN D'IMPORT DES PAIEMENTS DE L'ASSURANCE MALADIE ». Le facturé (BOR, 17/11/2026), recherché (BOR1 à BOR6 écrits depuis)
+  (`docs/conceptions/59-facture-a-l-assurance-maladie-bordereaux.md`) : Télévitale ne documente que des PDF et nomme « bordereau » deux
+  états (le facturé par lot, le payé par journée comptable) ; le reste dû se lit, par organisme et par part, jamais par lot ; BOR0
+  (une page rendue anonyme, qui sert aussi NOE1) à BOR7, BOR-Q1 à Q9 → « BOR : CE QUI EST FACTURÉ À L'ASSURANCE MALADIE ».
+  BOR1 (18/11/2026, sur une page réelle montrée, hors du dépôt) : `lib/bordereauDeTeletransmission.ts`, pur, rend l'en-tête du lot et
+  ses quatre totaux, chaque ligne comptée et additionnée, jamais rendue ; tout doute refusé ; BOR1-Q1 à Q5 → « BOR0 ET BOR1 ».
+  Le 18/11/2026 (conception 59, § 13) : le destinataire du règlement accepté, jamais rendu ; les régimes de l'ANS (`lib/regimesAssuranceMaladie.ts`,
+  sinon « à choisir ») ; l'outil local `outils/bordereau/lire.mjs` ; le numéro du lot dans un registre à part, BOR1Q1-Q1, BORQ5-Q1, BORQ8-Q1
+  → « BOR : LES RÉPONSES DU CABINET, LES RÉGIMES, L'OUTIL LOCAL » ; BOR2 (19/11/2026), `lib/factureAssuranceMaladie.ts`, pur et sans sortie :
+  des bordereaux lus aux agrégats (jour de création, régime lu ou choisi, caisse, part obligatoire, mutuelle « non dit »), « Assuré »
+  oublié, le numéro du lot rendu par une seule fonction pour l'import, jamais sérialisé, aucune empreinte ici → « BOR2 : LE FACTURÉ EN AGRÉGATS ».
+  BOR3 (19/11/2026, `factures_assurance_maladie`) : quatre tables
+  sans texte, le numéro d'un lot jamais gardé — son empreinte HMAC sous une clé du dossier qu'aucun rôle de l'API ne lit, hors de la
+  sauvegarde ; NOE3 amendée avant collage (`organisme_complementaire`) ; BOR3-Q1 et Q2 (A), BOR3-RGPD (B) tranchées le 19/11/2026 → « BOR3 : LE FACTURÉ À
+  L'ASSURANCE MALADIE, EN BASE ». BOR4 (20/11/2026), l'écran, `FACTURES_ASSURANCE_MALADIE_PREVUES` levé
+  (`components/FactureAssuranceMaladie.tsx`, à côté de NOE4, même règle et même module) ; un lot de l'envoi au même jour, organisme,
+  part et montant qu'un lot des totaux lus en entier se dit « probablement déjà importé », une attention, la base tranchant
+  (`lib/lotsProbablementDejaImportes.ts`, SANTE-Q1 (A)) → « BOR4 : L'ÉCRAN D'IMPORT DU FACTURÉ », « SANTE-Q1 ».
+  BOR5 (20/11/2026), le dû contre le payé, estimé, en compte courant par organisme (`lib/duContrePaye.ts`, pur ; la section du cabinet sous
+  `DU_CONTRE_PAYE_PREVU` baissé jusqu'à un premier import réel (DUR-Q1 (A)), et, pour le client « Banque », dans « Ma banque », DU-Q3 ; le payé des sept premiers jours du compte,
+  qui peut régler des lots d'avant l'origine, ne s'impute à aucun lot et se dit à part sous le reste, DUCP-Q1 (A)) → « BOR5 : CE QUE
+  L'ASSURANCE MALADIE DOIT », « DUCP-Q1 ».
+  NOE6 (20/11/2026), sans migration, `CONTROLES_ASSURANCE_MALADIE_PREVUS` levé le 24/11/2026 après sa relecture adverse (leur silence
+  dit à part, jamais dans « les données du dossier ») (`lib/controlesAssuranceMaladie.ts`, pur) :
+  cinq attentions de la Vue d'ensemble et de la Révision (cycle recettes), jamais préalables, sous la règle de la section et le module ;
+  le contrôle de l'exercice à la date du CRÉDIT ; le SNIR jamais comparé (NOE-E1) ; la piste d'audit cite le paiement associé
+  (journée, factures ; lue en partie, l'export se refuse), le FEC inchangé → « NOE6 : LES CONTRÔLES DES PAIEMENTS DE L'ASSURANCE MALADIE », « NOE6 RELU ET SON DRAPEAU LEVÉ ».
+  BOR6, première partie (20/11/2026, BOR-Q9 (A)), `REFUS_DES_BORDEREAUX_PREVU` levé, éprouvé dans un navigateur : un PDF qui a la forme d'un
+  bordereau de télétransmission (`porteLaFormeDUnBordereau`, BOR1) se refuse dans les quatre préparateurs d'un fichier choisi
+  (`sansBordereau`, `refusDesBordereauxAuDepot.test.ts`), avant tout envoi ; restent `receive-email`, l'état des paiements, une
+  image → « BOR6 : LE REFUS D'UN BORDEREAU DE TÉLÉTRANSMISSION AU DÉPÔT » ; seconde partie (21/11/2026) : `receive-email` l'écarte
+  avant tout dépôt, sans pdf.js (`lib/texteDUnPdf.ts`, copié), `BORDEREAUX_ECARTES_A_LA_RECEPTION` levée le 22/11/2026 après l'essai
+  d'un vrai bordereau (BOR6R-Q1), la raison `bordereau` en production (249) et dite aux écrans ; `receive-email` déployée le 22/11/2026 (v26, au commit `54c3a62f`) ; reste un premier bordereau réel reçu par e-mail → « BOR6, SECONDE PARTIE », « BOR6R » ; troisième partie (27/11/2026) : une photo ou un PDF
+  numérisé, reconnu par `extract-piece` sur sa lecture (bloc copié, 422 `bordereau`, rien au modèle ni rendu), le dépôt du navigateur et
+  `receive-email` lisant AVANT le stockage (`lib/lectureAuDepot.ts`) ; déployées le 02/12/2026 (v55, v33) → « BOR6, TROISIÈME PARTIE » (conception 59, § 17).
+  Le 27/11/2026 (BOR6T-Q1, Q2 (A)) : la fiche d'une pièce et Cotisations lisent aussi avant le stockage (`lireAvantLeStockage`) ; la consigne
+  « ne se photographie pas » dite au client ; les bordereaux déjà déposés cherchés d'un clic dans la Vue d'ensemble (`lib/bordereauxDeposes.ts`, une attention, par la date de dépôt, la fiche ouverte par `lib/ficheDemandee.ts`) → « BOR6T-Q1 ET BOR6T-Q2 ».
+  BOR6TQ1-Q1 (A) : « Mes pièces » porte la consigne en une ligne permanente sous la zone de dépôt, sur les seuls dossiers de santé de la société affichée (la règle de la section ; `lib/consigneDuBordereau.ts`), muette tant que rien ne la décide ; le renvoi à « Ma banque » sous le module et la case « Banque » relue (BOR6TQ1Q1-Q1) ; le refus d'un bordereau au dépôt suit la même règle (BOR6TQ1Q1-Q2, `refusDUnBordereauAuClient`) → « BOR6TQ1-Q1, FACT-Q4 ET MCBR2-Q1 ».
+```
+
+### Passage d'avant, ligne 853
+
+```text
+- **L'écriture libre de l'expert-comptable** (16/11/2026), conçue (`docs/conceptions/54-ecriture-libre-de-l-expert-comptable.md`) :
+  une OD source du brouillon ; en trésorerie, chaque ligne de résultat sous un poste de la 2035 ou « hors de la 2035 », une charge
+  ou un produit rattaché hors de la 2035 seulement (`rattacheeComptee`, EXP58-Q3 (A) : la désignation « contre la règle »
+  retirée, la préparée récrite) ; EL-Q1 à
+  Q12 tranchées le 17/11/2026 — tout compte du cabinet qui suit le dossier l'écrit (EL-Q1, `admin_du_dossier`, l'auteur posé par
+  la base), un dégel du dernier exercice validé par le chef, conçu, pas codé (EL-Q10 (B), EL10-Q1 à Q7 tranchées le 17/11/2026, le dégel après le MVP, lot EL9). EL1 en
+  module (`lib/ecritureLibre.ts`) ; EL5 (22/11/2026), la lecture (`lib/ecrituresLibresLecture.ts`, nulle = aucun calcul) passée à
+  chaque moteur (`ecrituresLibresAppelants.test.ts`) et la section de l'onglet Écritures, derrière le même drapeau ; « Ma simulation »
+  ne les compte pas et le dit (EL5-Q1) ; le libellé d'un compte saisi dit qu'il part au FEC (ELRA-Q2 (A)) → « EL5 : LA LECTURE DES ÉCRITURES LIBRES » ; EL2 EN PRODUCTION depuis le 23/11/2026 (250, collée ; `ecritures_libres`, `ECRITURES_LIBRES_PREVUES` levé ; les quatre
+  sources neuves sœurs la tolèrent, `stocks.test.ts`) → « EL2 EN PRODUCTION » ; éprouvée au banc (`ecritures-libres/*`), la pièce citée
+  choisie parmi toutes les pièces du dossier lues en entier, « à valider » comprises, comme l'inventaire, l'état et la piste d'audit la
+  désignant quel que soit son statut (ELQ8-Q1 (B), 25/11/2026), et la suppression d'une pièce citée dite avant le clic, sous la
+  référence de l'écriture, dans la fiche et la sélection (`lib/pieceCiteeParUneEcritureLibre.ts`, ELQ8Q1-Q1 (A)), toutes les citations
+  d'une pièce dites à la suite (ELQ8Q1-Q2 (A)), et son fichier ne se remplace plus à l'écran, la phrase le disant, côté fermé tant
+  que les citations ne sont pas lues en entier (`remplacementDuFichierRetenu`, RA253-Q3 (A)) ; la pièce citée est une pièce du
+  dossier de l'écriture pour tout auteur, et une pièce citée ne change plus de dossier, en base (`piece_d_une_ecriture_libre_dans_son_dossier`,
+  SECU4-Q1, en production depuis le 27/11/2026, 260) → « L'ÉCRITURE LIBRE
+  ÉPROUVÉE DANS UN NAVIGATEUR », « ELQ8Q1-Q1 : LA PIÈCE CITÉE PAR UNE ÉCRITURE LIBRE DITE AVANT LE CLIC », « RA253-Q3, ELQ8Q1-Q2 ET L3-Q3 »,
+  « SECU4-Q1 ET MCBR-Q2 EN PRODUCTION (260, 261) » ; EL6 (24/11/2026) : le détail de la Balance et du Bilan marque « écriture libre n° EL… » (`lib/ecrituresLibresDuDetail.ts`), la preuve d'un compte dit leur part et propose leur pièce citée, l'ensemble propose leur relecture, l'assistant nomme leurs lignes par leur numéro et les décrit (`lister_ecritures_libres`, au jeton de l'appelant), jamais libellé, motif ni `compte_lib` ; `agent-comptable` redéployée le 24/11/2026 (v63, au commit `c9912ce3`) → « EL6 : L'ÉCRITURE LIBRE DANS LE DÉTAIL DES COMPTES » ; EL8 (22/11/2026) : la table au plan de sauvegarde, dans `restauration.sql`
+  et `rls.sql` (LI), derrière le drapeau ; la porte posée en clair (md5 `55ffe78c…`), le tout prouvé sur une réplique égale à la
+  production → « EL8 :
+  L'ÉCRITURE LIBRE PRÊTE À COLLER » ; EL3 (22/11/2026) en module,
+  sans lecture : la sorte `libre` du FEC (OD, « EL<année>-<numéro> », sans règlement, NatOp le poste saisi), la piste d'audit et
+  `absenceFec`, l'état des écritures libres en CSV et PDF, retenu sur des pièces lues en partie (ELRA-Q1 (A)) (`lib/ecrituresLibresDesExports.ts`, `lib/etatDesEcrituresLibres.ts`),
+  le FEC fictif inchangé à l'octet ; les écritures libres lues à passer par EL5 ; EL4 (22/11/2026, `lib/ecrituresLibresDeLa2035.ts`) :
+  la 2035, la situation et l'estimation (le chiffre d'affaires) comptent chaque ligne sous un poste, à sa date, signée, l'extourne
+  inverse, par un dernier paramètre OBLIGATOIRE depuis EL8 (une absence se dit) ; les cotisations de l'estimation aussi, sous les
+  deux postes génériques de BK (REL2035-Q2 (A) ; EL4-Q1, contre la recommandation : la somme de la période, jamais l'échéancier par organisme ni la
+  régularisation ; `cotisDontEcrituresLibres`, rendu non nul seulement, dit à l'écran) ; une ligne hors de la 2035, un écart
+  déclaré (`ecartsDeclares`, hors de `ecarts` et de `concorde`), dit en attention à la validation ; la CA3 aveugle
+  (`ecrituresLibresHorsDeLaCa3.test.ts`) → « L'ÉCRITURE LIBRE DE
+  L'EXPERT-COMPTABLE : LA CONCEPTION », « EL1 ET EL2 : L'ÉCRITURE LIBRE, LE MODULE ET LA MIGRATION », « EXP58-Q3 ET NOE4-Q1 »,
+  « EL3 : L'ÉCRITURE LIBRE DANS LE FEC », « EL4 : L'ÉCRITURE LIBRE DANS LA 2035 », « EL4-Q1 : LES COTISATIONS DE L'ESTIMATION ».
+  EL7 (24/11/2026), la contre-passation d'une écriture figée (`contre_passe_id`, `contre_passer_ecriture_libre` et sa garde), en production
+  depuis le 25/11/2026 (251, par l'outil), `CONTRE_PASSATION_DES_ECRITURES_LIBRES_PREVUE` levé (l'écran et la sauvegarde) ; l'état
+  nomme l'écriture contre-passée d'après le lien, RA253-Q1 (A) ; sous les postes d'origine, la case qu'elle
+  rendrait négative dans la 2035 de l'exercice ouvert se dit avant le clic, jamais refusée, sur la 2035 de Clôture (`lib/caseNegativeDeLaContrePassation.ts`,
+  REPBASE2-Q1 (A)) → « EL7 : LA CONTRE-PASSATION D'UNE ÉCRITURE LIBRE VALIDÉE », « TROIS
+  MIGRATIONS EN PRODUCTION (251 À 253) », « RA253-Q1 ».
+```
+
+### Passage d'avant, ligne 892
+
+```text
+- **Les options par cabinet** (demande du 17/11/2026), conçues (`docs/conceptions/56-options-par-cabinet.md`), hors MVP : le socle
+  (la précomptabilité) et huit modules que le super-administrateur ouvre seul (`options_des_cabinets`), refusés à l'écran et dans
+  les Edge Functions, en base la seule frontière de la tenue (le cabinet non inscrit) ; OPT1 à OPT7, OPT-Q1 à Q7 → « LES OPTIONS PAR CABINET : LA CONCEPTION ».
+  OPT2 en module (`lib/modulesDuCabinet.ts`, le scanner `modulesDeclares.test.ts` part de tout) ; OPT1 (`options_des_cabinets` : un
+  cabinet neuf n'a que le socle, les existants tout ouvert ; et la garde des plafonds de l'assistant, OPT-Q7) EN PRODUCTION depuis
+  le 19/11/2026 (244, par l'outil), ses deux drapeaux levés (`OPTIONS_DES_CABINETS_EN_BASE`, `OPTIONS_DES_CABINETS_PREVUES`) ;
+  OPT1-Q1 et Q2 (A), OPT1-Q3 (B) → « OPT1 ET OPT2 : LES OPTIONS PAR CABINET », « OPT1 EN PRODUCTION ». OPT3 branché
+  (`context/ModulesOuverts.tsx`, `OptionsDuCabinetContext.tsx`, `lib/optionsDuCabinetLecture.ts` : illisible = le socle seul ; le
+  super-administrateur sans cabinet, hors d'un dossier, tout ouvert ; dans un dossier, les modules de SON cabinet,
+  `context/ModulesDuDossier.tsx`, OPT3-Q1 (A) ; l'obligation de facture électronique au socle, OPT3-Q2 (A) ; un écran rendu seul
+  par son test voit tout ouvert, `src/test/ecrans.ts`) → « OPT3 : LES MODULES BRANCHÉS DANS LES ÉCRANS », « OPT3-Q1 ET OPT3-Q2 ».
+  OPT4, l'écran du super-administrateur, dans sa page (`pages/OptionsDesCabinets.tsx`, `lib/optionsDuCabinetVue.ts` : huit cases par
+  cabinet lues en entier, les refus de la base dits avant le clic, la confirmation qui nomme ; OPT4-Q1 et OPT4-Q2 (A) : la phrase de
+  rappel reste, rien à la création d'un cabinet) → « OPT4 : L'ÉCRAN DES MODULES DES CABINETS ». OPT1-Q3 (B) : les plafonds de l'assistant fermés au client —
+  aucune lecture de `cabinets` d'un connecté ne demande plus `*` ni un plafond (`lecturesDesCabinets.test.ts`, sans exception
+  pour l'écran du super-administrateur), la migration `plafonds_hors_du_client` (droits par colonne, `plafonds_de_l_assistant()`
+  à toute l'équipe du cabinet et au super-administrateur, OPT1Q3-Q1 (A)) en production depuis le 20/11/2026 (245, par l'outil),
+  `PLAFONDS_HORS_DU_CLIENT_PREVUS` levé : l'écran des cabinets lit les plafonds par la fonction seule, un cabinet qu'elle ne rend
+  pas « Illisibles » sans « Plafond IA » → « OPT1-Q3 : LES PLAFONDS DE L'ASSISTANT HORS DE LA LECTURE DU CLIENT », « OPT1-Q3 EN
+  PRODUCTION ». OPT5 écrit (20/11/2026, sans migration, le bloc OPTION DU CABINET : 403 module fermé, 503 illisible, après
+  l'appelant), les huit fonctions déployées le 20/11/2026 au commit `6cb1f936` (`agent-comptable`, `proposer-categorie`,
+  `banque-connexion`, `plateforme-agreee`, `superpdp-credentials`, `superpdp-emit`, `superpdp-sync`, `send-email`) → « OPT5 : LES EDGE FUNCTIONS REFUSENT ».
+  OPT6 en production depuis le 27/11/2026 (255, par l'outil), `FRONTIERE_DE_LA_TENUE_PREVUE` levé (`frontiere_de_la_tenue` ; OPT6-Q1 et Q2 (A)) : sans la tenue, la base refuse
+  (P0001) la validation, la publication d'une situation et l'écriture libre, par des déclencheurs AFTER ROW (la RLS juge avant ; ni porte
+  ni heurt avec INAL5) ; une section d'un module ne se monte que sous `estOuvert` (`MODULE_DE_LA_SECTION`, `sectionsDesModules.test.ts`)
+  → « OPT6 : LA FRONTIÈRE DE LA TENUE, EN BASE », « OPT6 EN PRODUCTION (255) » (avec 256 et 257).
+  Un onglet ou une section fermés par leur module le disent par `components/AvisDuModuleFerme.tsx` seul — le module nommé, « seul
+  l'éditeur de l'application l'ouvre », jamais « fermé » d'une lecture ratée (`lib/moduleFerme.ts`) — ; le chef lit ses huit modules
+  dans « Apparence du cabinet », en lecture seule, sur l'état de la coque (`ModulesDeVotreCabinet`, NEUF-Q2 (A)) → « NEUF-Q2 ».
+```
+
+### Passage d'avant, ligne 986
+
+```text
+- **FEC** (lignes 26.5 et 26.6, étape (e) ; MVP-D5) : les vingt-deux champs d'un BNC en trésorerie et les montants en
+  devise, CONÇUS le 31/10/2026 — quatre valeurs lues, jamais devinées, jamais un nom de patient, NatOp sous le
+  libellé imprimé de la ligne de la 2035 (`posteDuFormulaire`, 13/11/2026, FEC22F-Q2) ; six lots, FEC22a à
+  FEC22f, dont une migration (FEC22b), préalable à toute validation d'un exercice en trésorerie ; six questions au
+  cabinet, tranchées le 31/10/2026 — Q1 selon le logiciel de l'expert-comptable (FEC22-E2), ModeRglt « Banque » pour le
+  relevé, NatOp la nature et le poste de la 2035 (« Dépense — Achats »), IdClient le SIREN d'une entreprise, sinon le
+  numéro de la facture, Q5 et Q6 à la recommandation —, et quatorze pour l'expert-comptable (FEC22-E1 à E14), à son
+  rendez-vous ; FEC22a en module le 31/10/2026 (`lib/champsBncDuFec.ts`) ; FEC22c1, le fichier à vingt-deux colonnes, et
+  FEC22c2 (01/11/2026 : la demande de validation porte les cinq clés, une ligne de charge et une de TVA par règlement
+  d'une même date, le FEC d'un exercice validé relu des colonnes figées), `CHAMPS_BNC_EXPORTES` LEVÉ le 04/12/2026
+  (`vides` : FEC22-Q1 (C), FEC22-E2 « oui » du 17/11/2026), avec `ECRITURE_PAR_REGLEMENT` de l'assistant (FEC22c3, à redéployer) → « FEC22 : LE DRAPEAU DES QUATRE CHAMPS LEVÉ » ; FEC22b, la migration
+  (`champs_bnc_du_fec`), en production depuis le 02/11/2026, `types.ts` basculé ; le 01/11/2026, les quatre postes neufs de la 2035 (2035S1) entrent dans ses listes fermées et
+  dans la copie du filet, leurs empreintes et leurs retours suivant en chaîne, éprouvés sur la réplique de FEC22b, et leur
+  NatOp porte la nature et le poste ; FEC22C2-Q1 (figer ce choix avec l'exercice validé), tranchée le 02/11/2026 : non ;
+  FEC22-Q7, écrite le 02/11/2026 : le libellé d'une vente porte le nom d'une entreprise (le prédicat d'IdClient), sinon le
+  numéro de la facture, une pièce de vente « Recette » et sa date, son 411 au compte « Clients divers » ; la règle dans
+  `lib/libellesDesVentes.ts`, que garde un relevé de toute la source ; ce qui est déjà au brouillon garde son libellé,
+  et rien ne le signale (FEC22Q7-Q1, le 03/11/2026) ; EXP58-Q2 (A) : IdClient le code de la fiche du client (C et cinq chiffres posés par la base, `codes_des_clients`, en production depuis le 25/11/2026 (253, par l'outil), `CODES_DES_CLIENTS_PREVUS` levé), sans fiche la règle d'hier → « EXP58-Q2 : UN CODE OPAQUE PAR FICHE CLIENT », « TROIS MIGRATIONS EN PRODUCTION (251 À 253) », « FEC22F : LE FEC FICTIF DE L'ÉPREUVE DU FICHIER » (FEC22f, première partie, 13/11/2026 : `outils/fec/`, `fecFictif.test.ts` ;
+  FEC22F-Q1), « FEC22-Q7 : LE NOM DU CLIENT HORS DES LIBELLÉS D'UNE VENTE »,
+  « UNE RÉPONSE DU CABINET : FEC22Q7-Q1 », « LE FEC D'UN BNC EN TRÉSORERIE : LES VINGT-DEUX CHAMPS, LA CONCEPTION », « HUIT RÉPONSES DU
+  CABINET : C6-Q1, FEC22-Q1 À Q6 ET FEC22-E », « LES QUATRE CHAMPS DU FEC D'UN BNC EN TRÉSORERIE, EN MODULE (FEC22A) »,
+  « LE FEC D'UN BNC EN TRÉSORERIE À VINGT-DEUX CHAMPS, DERRIÈRE SON DRAPEAU (FEC22C1, LIGNE 26.6, ÉTAPE E) », « LES
+  QUATRE CHAMPS DU FEC D'UN BNC, EN BASE (FEC22B) (PRÉPARÉE, PAS APPLIQUÉE) », « LE FEC D'UN BNC : LES QUATRE POSTES
+  NEUFS DE LA 2035 DANS LES LISTES FERMÉES (FEC22B ET LE FILET) », « LE FEC D'UN BNC : LA DEMANDE DE VALIDATION PORTE
+  SES CLÉS (FEC22C2, DERRIÈRE SON DRAPEAU) », « LA CAISSE ET LE FEC D'UN BNC EN PRODUCTION : LES QUATRE MIGRATIONS DU
+  02/11/2026 », « VINGT ET UNE RÉPONSES DU CABINET (PAGE DES ARBITRAGES, RELUE LE 02/11/2026) ».
+```
+
+### Passage d'avant, ligne 1050
+
+```text
+- **Mot de passe oublié** : le premier essai réel du cabinet (iPhone), et celui du lien envoyé depuis l'onglet Accès ; au
+  tableau de bord, le modèle d'e-mail en français (la longueur minimale à 10, posée par le cabinet le 12/11/2026). Un compte dont le dernier
+  accès au cabinet a été retiré se rattache de nouveau après une confirmation (23-Q2, écrit le 23/10/2026 ; 23Q2-Q1 et
+  23Q2-Q2, écrites sur la recommandation, confirmées par le cabinet le 26/10/2026, avec 23Q2Q2-Q2 ; 23Q2Q2-Q1, écrit le
+  26/10/2026 : le client d'un dossier du cabinet n'entre dans l'équipe qu'après une confirmation qui nomme l'adresse, le
+  rôle et l'espace client perdu, `create-team-member` déployée le 27/10/2026 (v13), après la page ; 23Q2Q2Q1-Q1, écrit
+  le 27/10/2026 sur la recommandation, confirmé par le cabinet le 28/10/2026 ; 23Q2Q2-Q3 — l'équipe ne se modifie que
+  par son rôle : la migration `equipe_par_son_role`, appliquée le 27/10/2026 sur l'accord du cabinet) → « UN COMPTE QUE
+  LE CABINET NE CONNAÎT PAS SE RATTACHE APRÈS UNE CONFIRMATION », « L'ÉQUIPE N'ACCUEILLE PAS LE CLIENT D'UN AUTRE
+  CABINET », « LE CLIENT D'UN DOSSIER DU CABINET N'ENTRE DANS L'ÉQUIPE QU'APRÈS UNE CONFIRMATION », « L'ÉQUIPE NE CHANGE
+  QUE PAR SON RÔLE », « LES DEUX MIGRATIONS DE 23Q2Q2-Q3 ET VF8F EN PRODUCTION ».
+```
+
+### Passage d'avant, ligne 1161
+
+```text
+  - P1-trace : garder qui a changé les droits d'un accès, et quand — en production depuis le 07/11/2026
+    (`TRACE_DES_DROITS_PREVUE` levé, la table au plan de sauvegarde), à l'écran depuis le 10/11/2026 ; l'adresse d'un accès
+    retiré (P1T-E2), en production depuis le 11/11/2026 (`ADRESSES_DES_ACCES_RETIRES_PREVUES` levé) → « P1T-E2 : L'ADRESSE D'UN ACCÈS RETIRÉ » ;
+  - P4, la mention du mandataire : imprimée sous l'identité de l'émetteur et nommée à la confirmation depuis le
+    06/11/2026, le nom du cabinet lu comme la base le lit → « LE MANDAT DE FACTURATION IMPRIMÉ ET NOMMÉ À LA
+    CONFIRMATION (P4, LIGNE 51.5) » ;
+  - P8 : la connexion bancaire du client ;
+  - P5, les devis : EN PRODUCTION depuis le 05/11/2026 (trois migrations, dans l'export) et l'acompte depuis le
+    06/11/2026 (`acomptes_des_devis`, collée ; elle remplace `enregistrer_facture`), tous leurs drapeaux levés : la vue
+    « Devis » des deux espaces, la réponse, la facture tirée, l'aperçu, l'impression et l'envoi par e-mail
+    (`send-email`), la case « Ventes » qui les nomme ; l'émetteur posé du dossier et aucun IBAN imprimé, comme la
+    facture (A7) ; un mois de validité proposé, modifiable ; aucun modèle par métier ; une acceptation après la
+    validité, sur une confirmation explicite ; un devis refusé ou expiré gardé trois ans, puis proposé à l'effacement,
+    jamais effacé seul ; les devis de soins hors de l'application. L'acompte (P5b) — une facture d'acompte, puis une
+    finale qui le reprend, la prop `acompte` obligatoire — ne couvre jamais tout le devis ni ne laisse de TVA négative
+    (P5B-Q5) ; celui d'un devis de biens ou mixte se refuse, en base comme à l'écran (P5B3-Q1), un versement à venir
+    aussi (P5B2-Q1) ; la CA3 date l'acompte de biens à son encaissement, sa part impayée à la livraison de la finale ;
+    le CII porte l'acompte en 386, la finale en 380 sous le cadre 4 et un seul BG-3, l'avoir d'un acompte en 503 → « LES
+    DEVIS, EN BASE », « LES DEVIS EN PRODUCTION : LA SECONDE MIGRATION COLLÉE ET LES DRAPEAUX LEVÉS », « L'ACOMPTE D'UN
+    DEVIS : LA CONCEPTION (P5B) », « L'ACOMPTE D'UN DEVIS EN PRODUCTION : LA MIGRATION COLLÉE ET LES DRAPEAUX LEVÉS »,
+    et les entrées « L'ACOMPTE D'UN DEVIS » de P5b2 à P5b5.
+```
+
+### Passage d'avant, ligne 1188
+
+```text
+  - « Aller plus loin », le 06/11/2026 : C1, « Mon échéancier » (à tout accès client, les montants sous « Banque » : le versé, sinon l'appelé, MONECH-Q1),
+    sans migration ; C2 en production depuis le 07/11/2026 (`phase_des_exercices`, `ETAT_DU_DOSSIER_EXPORTE` levé, C2-Q1
+    à Q4) ; C7, son premier temps (Contraintes de sécurité) → « « MON ÉCHÉANCIER » : L'ÉCHÉANCIER FISCAL ET SOCIAL DU
+    CLIENT », « L'ÉTAT DU DOSSIER CHEZ LE CABINET, MONTRÉ AU CLIENT ». Préparées le même soir, en production depuis le
+    07/11/2026 : C5, les relances d'une facture en retard (pénalités calculées et montrées, jamais facturées ;
+    `send-email` v11 et `RELANCES_EXPORTEES` levés le 08/11/2026 ; C5-Q1 à Q3) ; C4a, les
+    situations publiées et la case « Comptes » (`changer_droits_acces` à cinq paramètres ; C4A-Q1 et Q2 ; reprise le
+    07/11/2026 par B1, elle exige P1-trace, dont la contrainte connaît d'avance les sept cases ;
+    `situation_publiee_en_cours` ne répond qu'au cabinet et à l'accès « Comptes » du dossier), et ses écrans, C4b
+    (« Publier au client » sous la situation intermédiaire, « Mes comptes » côté client, sous
+    `SITUATIONS_PUBLIEES_EXPORTEES`, levé ; C4B-Q1) ; C3, la facture électronique et l'e-reporting en un coup d'œil (la
+    fonction de l'état rend l'e-reporting en phases, rien du cabinet au-delà ; en production depuis le 07/11/2026,
+    `APERCU_EREPORTING_EXPORTE` levé ; C3-Q1 à Q4) → « RELANCER SES CLIENTS (C5) », « LES SITUATIONS PUBLIÉES, EN BASE
+    (C4A) », « LA RELECTURE DE SÉCURITÉ DE C4A ET C5 », « LES SITUATIONS PUBLIÉES, À L'ÉCRAN », « C3, LA FACTURE
+    ÉLECTRONIQUE ET L'E-REPORTING EN UN COUP D'ŒIL », « C2 ET C3 EN PRODUCTION », « P1-TRACE, C4A, C5 ET DEVC EN
+    PRODUCTION (LIGNE 51.5) ». Sans migration : B9a, « Mon analyse »
+    (`/mon-analyse`, avec « Ventes » ou « Banque », l'analyse n'ayant pas de case à elle ; un chiffre muet sur une
+    lecture partielle, jamais 0 ; B9A-Q1) ; B9b, le journal de l'espace client reconstitué des colonnes d'auteur, jamais
+    un nom (`lib/journalDeLEspaceClient.ts`), et la carte « ce qui a bougé » du cabinet (B9B-Q1 et Q2) ; B9c, sa section
+    dans « Mon analyse », chaque évènement sous la case de son domaine relue à la base, « par ton cabinet » là seulement
+    où la base garde l'origine (B9C-Q1 et Q2) → « « MON ANALYSE » : LES INDICATEURS ET LES ÉTATS DU CLIENT (B9A) »,
+    « « ESPACE CLIENT : CE QUI A BOUGÉ » », « « MON ANALYSE » : CE QUI A BOUGÉ, CÔTÉ CLIENT (B9C) » ; C8, « Ma trésorerie à
+    90 jours », sans migration, sous « Banque », ouverte le 15/11/2026 (`TRESORERIE_A_90_JOURS_OFFERTE` levé, C8-Q1 ; sur téléphone, hors de la barre du bas, une tuile de l'accueil y mène) → « « MA TRÉSORERIE
+    À 90 JOURS » (C8), DERRIÈRE SON DRAPEAU ». Le 07/11/2026 : C6,
+    le rapprochement proposé par l'encaissement, sans migration (la carte d'un mouvement réservé dit « proposé par le
+    client le … » ; l'encaissement d'une facture d'avant la bascule enregistré avec son crédit propose en tête
+    l'exemplaire de la facture, `rapprochementProposeParLEncaissement`, associé au clic du cabinet, et ce crédit sort
+    des lots ; C6R-Q1 et Q2) ; B1 en production depuis le 03/12/2026 (285, `trois_cases_de_l_acces` : `droit_achats`,
+    `droit_frais`, `droit_documents`, `changer_droits_acces` à huit paramètres ;
+    `TROIS_CASES_EXPORTEES` levé ; B1-Q1 et Q2) ; B2 en production depuis le 03/12/2026 (286, `documents_et_demandes` : cinq tables, le seau
+    `documents-cabinet`, `DOCUMENTS_ET_DEMANDES_PREVUS` levé ; B2-Q1 à Q4), ses écrans sous le même
+    drapeau (B3a : deux sections de l'onglet Documents administratifs, « Mes documents » et « Mes demandes » ; B3b, la
+    relance par e-mail, en production depuis le 04/12/2026 (290, collée), drapeaux levés ; `send-email` déployée le 04/12/2026, v16, au commit `947815b8`, le plafond commun aux relances, B3BR-Q1) → « B2 : LES DOCUMENTS ET LES DEMANDES DU CABINET, EN BASE », « B3A : LES DOCUMENTS ET LES
+    DEMANDES, À L'ÉCRAN » ; B4 en production depuis le 03/12/2026 (287, `achats_du_client`, `ACHATS_DU_CLIENT_PREVUS` levé ; la réception par « Achats » faite le 12/11/2026 dans `plateforme-agreee`, la pièce écrite par le serveur,
+    déjà déployée, ouverte par la case → « B4R : LA RÉCEPTION PAR L'ACCÈS « ACHATS » »), ses écrans sous le même drapeau (B5 : « Mes achats », la section de
+    la fiche d'une pièce d'achat) → « B5 : LES ACHATS DU CLIENT, À L'ÉCRAN » ; B7 en production depuis le 03/12/2026 (288, `notes_de_frais`,
+    le rôle `personnel` au 421000, `NOTES_DE_FRAIS_PREVUES` levé ; B7-Q1 à Q4 ; le refus d'une note libère son justificatif, en production depuis
+    le 04/12/2026, 295, par l'outil, `refus_libere_le_justificatif`, `REFUS_LIBERE_LE_JUSTIFICATIF_PREVU` levé, NDFREF-Q1 (A) → « NDFREF EN PRODUCTION (295) »), ses écrans (B8) sous le même drapeau, la case
+    dite par l'onglet Accès → « B7 : LES NOTES DE FRAIS, EN BASE », « CINQ MIGRATIONS EN PRODUCTION (285 À 289) » ; la note dit si son justificatif est une facture au nom de l'entreprise ou un ticket au nom
+    du bénéficiaire, au choix de son auteur, et le cabinet en lit une attention, rien refusé (MANQ2-Q2 (A), FE-109 : `notes_de_frais.justificatif_au_nom_de` et une seconde forme d'`enregistrer_note_de_frais` à quinze paramètres, celle à quatorze restant, en production depuis le 09/12/2026, 309, par l'outil, `JUSTIFICATIF_AU_NOM_DE_PREVU` levé) → « 08/12/2026 — MANQ2-Q2 (A) », « DEUX MIGRATIONS EN PRODUCTION (308, 309) » ;
+    « LE RAPPROCHEMENT PROPOSÉ PAR L'ENCAISSEMENT (C6, LIGNE 51.5) »,
+    « TROIS CASES DE PLUS : « ACHATS », « NOTES DE FRAIS », « DOCUMENTS » (B1, LIGNE 51.5) ».
+```
+
+### Passage d'avant, ligne 1230
+
+```text
+  - Du premier groupe, faits : A1 à A6 (sauf ce qui suit). Restent, dans l'ordre recommandé : A4B3-Q6 (la ligne
+    d'en-tête et les noms des colonnes du fichier de l'ancien logiciel, ouverte) ; puis A7, la facture fige ses mentions
+    : A7a, la base, EN PRODUCTION le 29/10/2026 sur A7-Q1 à Q3 et A7Q-Q1, tranchées à la recommandation (l'émetteur
+    d'une facture validée par un accès « Ventes » est celui du dossier ; aucun texte libre que la facture imprime ne
+    porte un IBAN valide ; sans dénomination, un accès « Ventes » ne valide pas) — `mentions_figees` collée par le
+    cabinet, puis `iban_hors_des_parametres` par l'outil —, A7b l'écran (le formulaire et l'avoir disent ses refus avant
+    le clic et nomment ce qui se fige, l'aperçu n'imprime que ce qui est figé ; `lib/mentionsFigeesVue.ts`), en ligne le
+    30/10/2026 ; A7B-Q1 et Q2 le même jour (rien sous le nom d'un entrepreneur individuel ; la mention légale proposée
+    ne garde que la TVA quand le dossier a ses paramètres, et toujours pour un particulier, FACT-Q1 ; l'avoir d'un particulier, la mention de sa facture sans la phrase des pénalités, `mentionDeLAvoirProposee`, FACT-Q4) ; A7B-Q3, le bon de commande d'une entreprise, offert sur la
+    facture seule le 06/11/2026 (`DocumentDeVente`, sans défaut) → « LE BON DE COMMANDE D'UNE ENTREPRISE, OFFERT DANS LA
+    FACTURE », « LA FACTURE FIGE SES MENTIONS, EN BASE », « LA FACTURE FIGE SES MENTIONS, À L'ÉCRAN — ESPACE CLIENT, A7B
+    (LIGNE 51.5) », « LA FACTURE FIGE SES MENTIONS : L'ÉMETTEUR DU DOSSIER ET L'IBAN HORS DES TEXTES LIBRES », « DEUX
+    RÉPONSES DU CABINET : A7Q-Q1 ET VF9CQ1B2-Q1 », « A7Q-Q1 : UNE SOCIÉTÉ SANS DÉNOMINATION NE SE FACTURE PAS DEPUIS
+    L'ESPACE CLIENT, DANS LA MIGRATION », « LES DEUX MIGRATIONS D'A7 EN PRODUCTION », « QUATRE RÉPONSES DU CABINET : LA
+    MIGRATION DE C6 ET A7B-Q1 À Q3 » ; la liste des clients sans activité depuis trois ans et le devis qui cite son
+    contact, en production depuis le 07/11/2026 (`DEVIS_CITENT_UN_CONTACT` levé ; DEVC-Q1) ; la suite du premier
+    groupe, dont A8, les factures reprises, et A9, la numérotation (MEG1-Q5 : deux séries par dossier, celle du client
+    et celle du mandataire, choisie selon qui valide, et la série de l'ancien logiciel qui continue), reconçues le
+    06/11/2026, A8-Q1 à Q6 tranchées ; leur base — A8a, A9a, A8b, A8-Q5 — en production depuis le 10/11/2026, les
+    lecteurs et le plan de sauvegarde ouverts (`FACTURES_IMPORTEES_PREVUES`, `NUMEROTATION_CONTINUE_PREVUE`,
+    `PIECE_D_UNE_FACTURE_REPRISE_PREVUE` levés), la carte de la numérotation (A9b) offerte depuis
+    le 11/11/2026 (`CARTE_DE_LA_NUMEROTATION_OFFERTE` levé, A9B-Q0) ; l'encaissement d'une reprise par le client
+    « Ventes » (A8C-Q1) et ses pièces citées dans « Ma simulation » (A8Q5-Q2), en production depuis le 11/11/2026 (`reprises_au_client`,
+    deux lectures `security definer` ; `REPRISES_AU_CLIENT_PREVUES` levé) ; l'écran d'import
+    (A8d2b) et les originaux dans le seau des ventes (A8d2a, `originaux_des_imports`) en production depuis le 11/11/2026
+    (`ORIGINAUX_DES_IMPORTS_PREVUS` et `IMPORT_DES_FACTURES_OFFERT` levés, A8D2B-Q3), l'original retenu par son import
+    (A8D2A-Q1, `originaux_retenus_par_leur_import`) depuis le 12/11/2026 (`ORIGINAUX_RETENUS_PREVUS` levé) ; reste la suite → « A8D2A : LES
+    ORIGINAUX DES FACTURES REPRISES DANS LE SEAU DES VENTES, EN BASE », « A8D2B : L'ÉCRAN D'IMPORT DES FACTURES
+    REPRISES », « LE JOUR J DU 11/11/2026 », « A8C-Q1 ET A8Q5-Q2 : LES FACTURES REPRISES, AU CLIENT (PRÉPARÉE, PAS APPLIQUÉE) », « A8
+    ET A9, LES FACTURES REPRISES ET LA NUMÉROTATION QUI CONTINUE », « A8A : LES FACTURES REPRISES, EN BASE
+    (PRÉPARÉE, PAS APPLIQUÉE) », « A8-Q5 : LA PIÈCE D'UNE FACTURE REPRISE, EN BASE (PRÉPARÉE, PAS APPLIQUÉE) », « LE JOUR J DU 10/11/2026 : SEPT MIGRATIONS EN PRODUCTION (INAL1, INAL2, PC4, A8A, A9A, A8B, A8-Q5) ».
+```
+
+### Renvois retirés de la puce « Ligne 26.6 » (les titres restent dans HISTORIQUE.md)
+
+```text
+, « LA JAMBE DE BANQUE PAR COMPTE
+  BANCAIRE : LES GESTES HORS DE BANQUE ET LES DÉTECTEURS (MCB5, SECONDE PARTIE) »
+, « LES ÉCRANS
+  DU CABINET POUR PLUSIEURS COMPTES BANCAIRES (MCB6) »
+, « LA SUITE DES SOLDES, LE 31
+  DÉCEMBRE, LA COUVERTURE ET LA VALIDATION PAR COMPTE BANCAIRE (MCB4) »
+, « L'IMPORT D'UN RELEVÉ PAR COMPTE BANCAIRE (MCB2) »
+, « JJ1Q1-Q1 : LA PISTE D'AUDIT NE NOMME PLUS UN PATIENT »
+, « JJ1Q1-Q2 : LE LIBELLÉ D'UNE
+  PIÈCE SANS FOURNISSEUR NE REPREND PLUS LE NOM DU FICHIER »
+```
