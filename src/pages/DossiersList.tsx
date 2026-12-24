@@ -11,6 +11,7 @@ import { correspondALaRecherche } from '../lib/recherche'
 import { anneeEtMoisEcoules, aujourdHuiAParis, dateRelative, jourEnLettresAParis, moisDe } from '../lib/format'
 import { useJourDeParis } from '../lib/jourDeParis'
 import { phraseDeLaPremiereAnnee } from '../lib/phraseDeLaPremiereAnnee'
+import { PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE } from '../lib/premiereAnneeEnJanvierDrapeau'
 import { INTRODUCTION_DES_PREMIERS_PAS, TITRE_DES_PREMIERS_PAS, premiersPasDuCabinet } from '../lib/premiersPasDuCabinet'
 import { accorder, accorderLeGroupe } from '../lib/pluriel'
 import type { Dossier } from '../lib/types'
@@ -44,7 +45,7 @@ import {
 } from '../lib/exercicePrecedentDuTableauDeBord'
 import {
   PREMIERE_ANNEE_MAXIMALE, PREMIERE_ANNEE_MINIMALE, PREMIERE_ANNEE_TENUE_PREVUE, lireLaSaisieDeLaPremiereAnnee, premiereAnneeALaCreation,
-  premiereAnneeTenueDe,
+  premiereAnneeProposeeLe, premiereAnneeTenueDe,
 } from '../lib/premiereAnneeTenue'
 
 // L'alerte du chiffre d'affaires se charge à part (`lazy`) : elle tire le jugement de la Vue d'ensemble — l'estimation, la revue
@@ -800,8 +801,14 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
   // lue à l'ouverture de la fenêtre, jamais au chargement du module). Jugée par le module de la carte « Changer l'année »
   // (`lireLaSaisieDeLaPremiereAnnee`) : mêmes bornes, mêmes mots, aucune règle recopiée ; vidée, elle part « non dite » (nulle).
   // L'année proposée, gardée telle qu'elle a été lue : la saisie qui s'en écarte est une saisie à perdre (Échap la demande).
-  const [premiereAnneeProposee] = useState(() => String(premiereAnneeALaCreation()))
-  const [premiereAnneeSaisie, setPremiereAnneeSaisie] = useState(premiereAnneeProposee)
+  // PREMIERE-ANNEE-JANV-Q1 (B), derrière `PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE` (baissé) : en janvier, au jour de Paris, l'année
+  // PRÉCÉDENTE (`premiereAnneeProposeeLe`), et la proposition suit le jour (la fenêtre restée ouverte du 31 janvier au 1er février)
+  // tant que le cabinet n'a rien tapé, comme une date proposée (`useDateDuJourProposee`). Baissé : l'année lue à l'ouverture, d'hier.
+  const jourDeParis = useJourDeParis()
+  const [premiereAnneeALOuverture] = useState(() => String(premiereAnneeALaCreation()))
+  const premiereAnneeProposee = PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE ? String(premiereAnneeProposeeLe(jourDeParis)) : premiereAnneeALOuverture
+  const [premiereAnneeTapee, setPremiereAnneeSaisie] = useState<string | null>(null)
+  const premiereAnneeSaisie = premiereAnneeTapee ?? premiereAnneeProposee
   const lectureDeLAnnee = lireLaSaisieDeLaPremiereAnnee(premiereAnneeSaisie)
   const refusDeLAnnee = PREMIERE_ANNEE_TENUE_PREVUE && lectureDeLAnnee.etat === 'refusee' ? lectureDeLAnnee.motif : null
   const [saving, setSaving] = useState(false)
@@ -1011,7 +1018,7 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
               />
               <span id="premiere-annee-nouveau-dossier-aide" className={refusDeLAnnee ? 'error-text' : 'muted'} style={{ fontSize: '0.82rem' }}>
                 {refusDeLAnnee ?? (lectureDeLAnnee.etat === 'dite'
-                  ? phraseDeLaPremiereAnnee(lectureDeLAnnee.annee, aujourdHuiAParis())
+                  ? phraseDeLaPremiereAnnee(lectureDeLAnnee.annee, aujourdHuiAParis(), PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE)
                   : 'Vide, la première année reste « non dite » et tout se réclame comme avant.')}
               </span>
             </div>

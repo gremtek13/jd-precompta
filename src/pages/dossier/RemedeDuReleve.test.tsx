@@ -52,6 +52,13 @@ vi.mock('../../lib/supabase', () => {
   return { supabase: { from: (table: string) => chaine(table) } }
 })
 
+// VALID-RELEVE-Q2 (A), préparée sous `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU` baissé : ses deux états par l'accesseur.
+const drapeauDuReleve = vi.hoisted(() => ({ leve: null as boolean | null }))
+vi.mock('../../lib/relevesQuiNeTiennentPlus', async (original) => {
+  const vrai = await original<typeof import('../../lib/relevesQuiNeTiennentPlus')>()
+  return { ...vrai, get RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU() { return drapeauDuReleve.leve ?? vrai.RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU } }
+})
+
 const ligne = (id: string, valeurs: Partial<LigneBancaire> = {}): LigneBancaire => ({
   id, dossier_id: 'dossier-1', compte_bancaire_id: 'cb-1', date: '2026-06-10', libelle: 'PRLV SEPA EDF', montant: -42.5,
   statut: 'non_rapprochee', piece_id: null, cotisation_id: null, categorie_id: null, taux_tva: null, emprunt_id: null,
@@ -85,7 +92,7 @@ beforeEach(() => {
   faux.retire = true
   faux.lectures = 0
 })
-afterEach(() => { vi.restoreAllMocks() })
+afterEach(() => { vi.restoreAllMocks(); drapeauDuReleve.leve = null })
 
 describe('RemedeDuReleve — les mouvements que l’import du relevé n’a pas écrits', () => {
   it('rien n’est offert avant que les citations reviennent', async () => {
@@ -203,5 +210,28 @@ describe('RemedeDuReleve — « Retirer ce mouvement »', () => {
     expect(screen.queryByRole('list')).toBeNull()
     expect(screen.queryByRole('button')).toBeNull()
     expect(faux.lectures).toBe(0)
+  })
+})
+
+describe('RemedeDuReleve — ce que chaque relevé retient (VALID-RELEVE-Q2 (A))', () => {
+  const RETIENT = 'Tant qu’il ne tient pas de nouveau, ce relevé retient la validation de l’exercice qu’il couvre.'
+  const NE_RETIENT_PAS = 'Aucun mouvement ne s’en retire d’ici : ce relevé ne retient pas la validation, il reste une attention.'
+  const texte = () => document.body.textContent?.replace(/[\u00a0\u202f]/g, ' ') ?? ''
+
+  it('baissé : rien de plus, la carte d’hier', async () => {
+    rendre()
+    await screen.findByRole('button', { name: 'Retirer ce mouvement' })
+    expect(texte()).not.toContain(RETIENT)
+    expect(texte()).not.toContain(NE_RETIENT_PAS)
+  })
+
+  it('levé : un relevé qui offre un retrait le dit retenu ; sans retrait offert, une attention', async () => {
+    drapeauDuReleve.leve = true
+    rendre()
+    await screen.findByRole('button', { name: 'Retirer ce mouvement' })
+    expect(texte()).toContain(RETIENT)
+    drapeauDuReleve.leve = true
+    render(<RemedeDuReleve dossierId="dossier-1" releves={RELEVES} controles={[CONTROLE]} lignes={[LIGNES[0]]} frontiere={null} enRelecture={false} onRelire={vi.fn()} />)
+    expect(await screen.findByText(NE_RETIENT_PAS)).toBeTruthy()
   })
 })

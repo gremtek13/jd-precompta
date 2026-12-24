@@ -33,7 +33,9 @@
 //   - un relevé à cheval dont le mouvement en trop est daté d'un exercice déjà validé (il ne se retire plus ; l'exercice suivant
 //     resterait retenu à jamais) ; aucun écran ne retire non plus un contrôle de relevé.
 // Gardés par relevesQuiNeTiennentPlusRetenus.test.ts (« les impasses »). Lever attend VALID-RELEVE-Q2 (le cabinet : retenir seulement
-// là où la carte offre un retrait, ou un geste de sortie). Ignorer un mouvement ne le retire pas du relevé (la relecture compte tout
+// là où la carte offre un retrait, ou un geste de sortie). La réponse (A), recommandée, est PRÉPARÉE derrière ce même drapeau
+// (24/12/2026, lib/relevesRetenusParLeRemede.ts) : levé, seul retient un relevé dont la carte offre un « Retirer ce mouvement », par le
+// calcul de la carte ; les impasses deviennent un avertissement de la validation qui dit pourquoi aucun geste ne s'offre. Ignorer un mouvement ne le retire pas du relevé (la relecture compte tout
 // mouvement de la période, quel que soit son statut) ; un mouvement qui MANQUE se répare (le fichier réimporté sous son nom).
 // Baissé : rien ne change, au caractère près — l'attention de la Vue d'ensemble et la carte de Banque d'hier.
 
@@ -151,7 +153,9 @@ export const MESSAGE_DES_RELEVES_QUI_NE_TIENNENT_PLUS = 'relevé[s] bancaire[s] 
  * LE SIGNE DE L'ÉCART NE DIT PAS LA CAUSE (la répétition a2 : avril réimporté en OFX, ses doublons surtout des débits, fait « 1 826,11 €
  * de moins qu'à l'import » — des mouvements EN TROP) : les deux remèdes se disent toujours, jamais choisis d'après le signe.
  */
-export function detailDuPrealable(releves: readonly ReleveQuiNeTientPlus<ControleNomme>[]): string {
+export function detailDuPrealable<R extends ReleveQuiNeTientPlus<ControleNomme>>(
+  releves: readonly R[], complement: (r: R) => string = () => '',
+): string {
   const retrait = REMEDE_DU_RELEVE_PREVU
     ? ' Un mouvement en trop — le plus souvent la même opération entrée deux fois par deux fichiers, un OFX après un CSV — se montre '
       + 'dans Banque, sous la carte « Un relevé ne tient plus depuis son import », et « Retirer ce mouvement » retire celui qu’une preuve '
@@ -160,13 +164,15 @@ export function detailDuPrealable(releves: readonly ReleveQuiNeTientPlus<Control
       + 'aujourd’hui d’aucun écran. Ignorer un doublon le sort du compte de banque, pas du relevé : le relevé n’en tiendrait pas davantage.'
   const reimport = ' Un mouvement qui manque revient en réimportant le fichier du relevé sous le même nom : seul ce qui manque s’importe, et le '
     + 'contrôle refait remplace l’ancien.'
-  return releves.map((r) => phraseDuReleveQuiNeTientPlus(r)).join(' ') + retrait + reimport
+  return releves.map((r) => phraseDuReleveQuiNeTientPlus(r) + complement(r)).join(' ') + retrait + reimport
 }
 
 /** La phrase de la carte de Banque sur ce que le relevé retient, selon `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU` que l'appelant
- *  lit (un accesseur forcé par un test l'atteint ainsi) : rien hier ; levé, la validation de son exercice. */
+ *  lit (un accesseur forcé par un test l'atteint ainsi) : rien hier ; levé, la validation de son exercice là seulement où un
+ *  mouvement en trop s'en retire d'ici (VALID-RELEVE-Q2 (A), lib/relevesRetenusParLeRemede.ts, la ligne de chaque relevé le dit). */
 export function ceQueRetientLeReleve(bloquant: boolean): string {
   return bloquant
-    ? 'Tant qu’il ne tient pas de nouveau, il retient la validation de l’exercice qu’il couvre.'
+    ? 'Tant qu’il ne tient pas de nouveau, il retient la validation de l’exercice qu’il couvre si un mouvement en trop s’en retire '
+      + 'd’ici ; sinon il reste une attention, et la ligne sous lui le dit.'
     : 'Rien n’est bloqué.'
 }

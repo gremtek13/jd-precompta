@@ -92,6 +92,10 @@ import { COUVERTURE_RELUE_PREVUE } from './couvertureRelue'
 import {
   detailDuPrealable, MESSAGE_DES_RELEVES_QUI_NE_TIENNENT_PLUS, RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU, relevesQuiRetiennentLaValidation,
 } from './relevesQuiNeTiennentPlus'
+import type { CitationsDesMouvements } from './remedeDuReleve'
+import {
+  complementDuReleveRetenu, detailDesRelevesSansGeste, jugerParLeRemede, MESSAGE_DES_RELEVES_SANS_GESTE,
+} from './relevesRetenusParLeRemede'
 import { soldeEnMots } from './revisionPreuves'
 import type { VentesDeLaChecklist } from './ventesDeLaChecklist'
 import {
@@ -295,6 +299,13 @@ export interface DonneesDeValidation {
   // LECTURE se dit dans leur motif) : une exonération gardée que l'exercice ne propose plus retient la validation. NULLES tant
   // qu'elles ne sont pas revenues : la validation se suspend. Sans valeur par défaut.
   conditionsDesSorties: ConditionsDesSorties | null
+  // CE QUI CITE LES MOUVEMENTS EN TROP D'UN RELEVÉ QUI NE TIENT PLUS (VALID-RELEVE-Q2 (A), préparée le 24/12/2026 ;
+  // lib/relevesRetenusParLeRemede.ts) : la lecture de la carte de Banque (`lireLesCitations`, sur `identifiantsACiterPourLaValidation`),
+  // pour juger par son calcul si elle offre un retrait. Lu seulement sous `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU`, BAISSÉ : absent ou
+  // nul (pas lu en entier), un relevé dont un retrait n'attend que ces citations retient, du côté fermé. FACULTATIF le temps que le
+  // drapeau reste baissé (useClotureDuDossier.ts ne le lit pas encore) : relevesQuiNeTiennentPlusRetenus.test.ts refuse le drapeau
+  // levé tant que le crochet de Clôture ne le passe pas.
+  citationsDuRemede?: CitationsDesMouvements | null
 }
 
 /** Ce que la validation reçoit pour les quatre champs d'un BNC en trésorerie : rien, ou les entrées de l'export sans les paiements. */
@@ -1405,13 +1416,30 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     // été ajouté, retiré ou changé, et dont un jour qu'il couvrirait est de l'exercice. Derrière `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU`,
     // BAISSÉ tant que VALID-RELEVE-Q2 n'est pas tranchée (le remède de REL-BQ1-Q10 laisse des impasses, lib/relevesQuiNeTiennentPlus.ts) :
     // baissé, rien ne change. Muet sur une part qu'il manque de quoi relire ; une lecture partielle a déjà retenu plus haut. Rien en base : règle d'écran (refusDeLaValidation.test.ts).
+    // VALID-RELEVE-Q2 (A), préparée le 24/12/2026 sous le même drapeau (lib/relevesRetenusParLeRemede.ts) : ne retient que le relevé
+    // dont la carte « Un relevé ne tient plus depuis son import » offre un retrait, par le calcul de la carte (`mouvementsEnTrop`) sur
+    // les mêmes entrées — le relevé du dossier, ses contrôles, la frontière, ce qui cite les mouvements ; les autres se disent en
+    // avertissement, avec la raison de la carte.
     const quiNeTiennentPlus = !RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU || !COUVERTURE_RELUE_PREVUE ? []
       : relevesQuiRetiennentLaValidation(partsDuReleve.map((p) => ({ nom: p.nom, lignes: p.lignes, controles: p.controles })), d.annee) ?? []
-    bloque({
-      id: 'releves-qui-ne-tiennent-plus-retenus', cible: 'banque', nb: quiNeTiennentPlus.length,
-      message: MESSAGE_DES_RELEVES_QUI_NE_TIENNENT_PLUS,
-      detail: quiNeTiennentPlus.length > 0 ? detailDuPrealable(quiNeTiennentPlus) : undefined,
+    const jugements = quiNeTiennentPlus.length === 0 ? [] : jugerParLeRemede(quiNeTiennentPlus, {
+      lignes: d.lignes, controles: d.controlesReleves, frontiere: frontiereDeValidation(d.anneesValidees), citations: d.citationsDuRemede ?? null,
     })
+    const retenus = jugements.filter((j) => j.etat !== 'sans_geste')
+    const sansGeste = jugements.filter((j) => j.etat === 'sans_geste')
+    bloque({
+      id: 'releves-qui-ne-tiennent-plus-retenus', cible: 'banque', nb: retenus.length,
+      message: MESSAGE_DES_RELEVES_QUI_NE_TIENNENT_PLUS,
+      detail: retenus.length > 0
+        ? detailDuPrealable(retenus.map((j) => ({ ...j.remede.releve, jugement: j })), (r) => complementDuReleveRetenu(r.jugement))
+        : undefined,
+    })
+    if (sansGeste.length > 0) {
+      prealables.push({
+        id: 'releves-qui-ne-tiennent-plus-sans-geste', nb: sansGeste.length, cible: 'banque', bloquant: false,
+        message: MESSAGE_DES_RELEVES_SANS_GESTE, detail: detailDesRelevesSansGeste(sansGeste),
+      })
+    }
   }
 
   const affectes = mouvementsAffectes(d.lignes, d.categories, d.assujettiTva)

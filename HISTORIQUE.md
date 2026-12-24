@@ -62118,3 +62118,8 @@ d'acquisition d'un bien qui laisserait une part professionnelle avant elle se re
 (à préparer). PRATOFX-deploiement (A) : `receive-email` redéployée depuis le commit fusionné — déjà fait, v39 au commit `72b1ab79`.
 VERROU57Q4-Q1 (A) : gardé, une pièce changée retient tout le règlement groupé. VUESEVQ2-Q1 (A) : gardé, la valeur de la tuile
 « Anomalies » reste le total de la liste, la phrase compte les bloquants. Rien à écrire pour les deux dernières.
+
+### 24/12/2026 — VALID-RELEVE-Q2 (A) ET PREMIERE-ANNEE-JANV-Q1 (B), PRÉPARÉES DERRIÈRE LEURS DRAPEAUX BAISSÉS
+
+(Agent, sans base.) VALID-RELEVE-Q2 (A) : levé, `releves-qui-ne-tiennent-plus-retenus` ne retient qu'un relevé dont la carte offre un « Retirer ce mouvement » — `jugerParLeRemede` (lib/relevesRetenusParLeRemede.ts) rejoue `mouvementsEnTrop` sur les entrées de la carte, `offreUnRetrait` sert aussi son bouton ; les impasses deviennent l'avertissement `releves-qui-ne-tiennent-plus-sans-geste`, la raison de la carte citée ; des citations illisibles retiennent, du côté fermé. Le point de la Vue d'ensemble reste une attention (il ne lit pas les citations). La validation reçoit `citationsDuRemede`, FACULTATIF tant que `useClotureDuDossier.ts` ne le lit pas : un test refuse le drapeau levé sans lui. Six cas (trois impasses, citations, exercice validé, le retrait qui libère) et a2 (avril retient, son mouvement offert nommé).
+PREMIERE-ANNEE-JANV-Q1 (B) : `PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE` (baissé) ; levé, « Nouveau dossier » propose en janvier l'année précédente (`premiereAnneeProposeeLe`), qui suit `useJourDeParis` tant que rien n'est tapé, la phrase disant l'autre choix ; éprouvé le 31/12 à 22 h 59 et 23 h 30 UTC, le 31/01 et le 1er février, sous une horloge fixée.

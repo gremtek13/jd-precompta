@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { messageErreur } from '../../lib/messageErreur'
 import { aujourdHuiAParis } from '../../lib/format'
 import { phraseDeLaPremiereAnnee } from '../../lib/phraseDeLaPremiereAnnee'
+import { PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE } from '../../lib/premiereAnneeEnJanvierDrapeau'
 import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { retenirLaVersionLue } from '../../lib/versionLue'
 import { COLONNE_DE_VERSION, colonnesRetenues, versionRendue } from '../../lib/versionTenueParLaBase'
@@ -140,7 +141,7 @@ export default function PremiereAnneeTenueCard({
               aria-invalid={refus !== null}
             />
           </div>
-          {lecture.etat === 'dite' && <p className="muted" id="premiere-annee-reclamee" style={{ fontSize: '0.82rem' }}>{phraseDeLaPremiereAnnee(lecture.annee, aujourdHuiAParis())}</p>}
+          {lecture.etat === 'dite' && <p className="muted" id="premiere-annee-reclamee" style={{ fontSize: '0.82rem' }}>{phraseDeLaPremiereAnnee(lecture.annee, aujourdHuiAParis(), PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE)}</p>}
           {refus && <p className="error-text">{refus}</p>}
           {erreur && <p className="error-text">{erreur}</p>}
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>

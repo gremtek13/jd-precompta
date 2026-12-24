@@ -13,8 +13,10 @@ export function moisFinisDeLAnnee(aujourdHui: string): number {
   return Number(aujourdHui.slice(5, 7)) - 1
 }
 
-/** La phrase sous le champ pour l'année saisie (un entier jugé par `lireLaSaisieDeLaPremiereAnnee`), au jour donné (AAAA-MM-JJ). */
-export function phraseDeLaPremiereAnnee(annee: number, aujourdHui: string): string {
+/** La phrase sous le champ pour l'année saisie (un entier jugé par `lireLaSaisieDeLaPremiereAnnee`), au jour donné (AAAA-MM-JJ).
+ *  `precedenteEnJanvier` : `PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE` (lib/premiereAnneeEnJanvierDrapeau.ts), que l'appelant lit —
+ *  levé, l'année précédente proposée en janvier dit aussi l'autre choix ; baissé, la phrase d'hier au caractère près. */
+export function phraseDeLaPremiereAnnee(annee: number, aujourdHui: string, precedenteEnJanvier: boolean): string {
   const courante = Number(aujourdHui.slice(0, 4))
   const finis = moisFinisDeLAnnee(aujourdHui)
   const suivante = courante + 1
@@ -29,8 +31,12 @@ export function phraseDeLaPremiereAnnee(annee: number, aujourdHui: string): stri
     return `Rien ne sera réclamé avant janvier ${annee} : ni les relevés, ni les appels de cotisation, ni les pièces de ${courante}.`
   }
   if (annee < courante) {
+    // PREMIERE-ANNEE-JANV-Q1 (B) : en janvier, l'année précédente est celle que « Nouveau dossier » propose ; la phrase dit aussi
+    // l'autre choix, comme celle de l'année en cours dit le sien.
+    const autreChoix = precedenteEnJanvier && annee === precedente
+      ? ` Si la tenue ne commence qu’avec ${courante}, choisissez ${courante} : rien de ${precedente} ne sera réclamé.` : ''
     return finis === 0
-      ? `Les relevés des 12 mois de ${precedente} seront réclamés ; aucun mois de ${courante} n’est encore fini.`
+      ? `Les relevés des 12 mois de ${precedente} seront réclamés ; aucun mois de ${courante} n’est encore fini.${autreChoix}`
       : `Les relevés de chaque mois fini seront réclamés : les 12 mois de ${precedente} et ${accorderLeGroupe(finis, 'mois fini[s]')} de ${courante} à ce jour.`
   }
   const reclames = finis === 0

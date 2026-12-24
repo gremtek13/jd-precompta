@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   PREMIERE_ANNEE_MAXIMALE, PREMIERE_ANNEE_MINIMALE, PREMIERE_ANNEE_TENUE_PREVUE,
-  exerciceProposeALaReprise, exercicesProposesALaReprise, exerciceReclame, lireLaPremiereAnneeTenue, lireLaSaisieDeLaPremiereAnnee, premiereAnneeALaCreation, premiereAnneeTenueDe,
+  exerciceProposeALaReprise, exercicesProposesALaReprise, exerciceReclame, lireLaPremiereAnneeTenue, lireLaSaisieDeLaPremiereAnnee, premiereAnneeALaCreation, premiereAnneeProposeeLe, premiereAnneeTenueDe,
 } from './premiereAnneeTenue'
 
 // NEUF3-Q3 (A) : LA PREMIÈRE ANNÉE TENUE D'UN DOSSIER. La règle (nulle, tout se réclame ; sinon, un exercice antérieur ne se
@@ -106,6 +106,17 @@ describe('lireLaSaisieDeLaPremiereAnnee', () => {
       expect(lecture.etat, saisie).toBe('refusee')
       if (lecture.etat === 'refusee') expect(lecture.motif, saisie).toContain('quatre chiffres')
     }
+  })
+})
+
+// PREMIERE-ANNEE-JANV-Q1 (B), préparée derrière son drapeau baissé : le jour de Paris DONNÉ, jamais lu ici.
+describe('premiereAnneeProposeeLe', () => {
+  it('en janvier, l’année précédente ; du 1er février au 31 décembre, l’année en cours', () => {
+    expect(premiereAnneeProposeeLe('2027-01-01')).toBe(2026)
+    expect(premiereAnneeProposeeLe('2027-01-31')).toBe(2026)
+    expect(premiereAnneeProposeeLe('2027-02-01')).toBe(2027)
+    expect(premiereAnneeProposeeLe('2026-12-31')).toBe(2026)
+    expect(premiereAnneeProposeeLe('2027-06-15')).toBe(2027)
   })
 })
 
