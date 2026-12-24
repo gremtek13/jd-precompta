@@ -7,6 +7,7 @@ import { HONORAIRES_RESTAURES_AVANT_LA_DESIGNATION_PREVUS, refusDesHonorairesALa
 import { COMPTE_AU_PLAN_GENERAL_EN_BASE_PREVU, refusDesComptesALaRestauration } from './compteAuPlanGeneral'
 import { REGISTRE_SANS_PART_EN_BASE_PREVU, refusDesPairesALaRestauration } from './registreSansPartPersonnelle'
 import { NATURE_TAXABLE_PREVUE, refusDesNaturesTaxablesALaRestauration } from './franchiseDesRecettesTaxables'
+import { EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE, refusDesEmpreintesALaRestauration } from './empreinteUniqueAuDossier'
 import {
   categoriesCommunesDeLaSauvegarde, refusDesCategoriesCommunes, type LectureDesCategoriesCommunes,
 } from './categoriesCommunesALaRestauration'
@@ -537,6 +538,10 @@ export async function restaurerSauvegarde(
   // `nature_taxable_des_recettes` (la préparée 43, en production depuis 310, son drapeau levé) : refusées ici, avant toute écriture, plutôt qu'à la
   // contrainte de la table, le dossier à moitié écrit. La migration en base, rien.
   refus.push(...refusDesNaturesTaxablesALaRestauration(contenu, NATURE_TAXABLE_PREVUE))
+  // Deux pièces, ou deux documents, d'une même empreinte dans le dossier (COURSES-BASE-Q1, la préparée n° 72) : une sauvegarde
+  // prise avant `empreinte_unique_au_dossier` peut en porter, et la base d'arrivée refuserait le second au milieu du dossier —
+  // refusés ici, avant toute écriture. La migration pas en base, rien.
+  refus.push(...refusDesEmpreintesALaRestauration(contenu, EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE))
 
   // Le refus qui compte le plus. Un lien perdu sur une colonne nullable peut être « corrigé » en y
   // mettant NULL, et la restauration aboutit — en ayant défait le rapprochement bancaire ou orphelin

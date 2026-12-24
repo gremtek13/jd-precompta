@@ -142,6 +142,14 @@ const COLONNES_LUES = AUTEUR_DES_CONNEXIONS_EN_BASE ? COLONNES + COLONNES_DE_L_A
 // fonction redéployée, AVANT tout retour de la migration (elle lirait une colonne absente).
 const FACTURE_DEJA_PAYEE_EN_BASE = false
 
+// L'EMPREINTE UNIQUE AU DOSSIER (COURSES-BASE-Q1 (A)) : la migration PRÉPARÉE n° 72 (`empreinte_unique_au_dossier`) pose une
+// contrainte unique sur (dossier_id, storage_hash) de `pieces`. Une facture d'achat dont le fichier est arrivé au dossier entre la
+// relecture des empreintes de `recevoir_achat` et son insertion (le même fichier déposé au même instant) y reçoit 23505 au nom de
+// la contrainte : la constante levée, la réponse est « doublon », comme la relecture l'aurait dit, ses fichiers retirés ;
+// baissée, l'erreur d'hier. Jumelle d'EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE (src/lib/empreinteUniqueAuDossier.ts), que
+// empreinteUniqueAuDossier.test.ts lui lie : levée dans le même commit que la migration, la fonction redéployée avec elle.
+const EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE = false
+
 // Une facture à transmettre, telle que le générateur la lit, avec l'émetteur qu'elle a figé et la facture qu'un avoir
 // corrige.
 const COLONNES_FACTURE = "id, numero, statut, type, facture_origine_id, date_emission, date_echeance, tiers_nom, tiers_adresse, " +
@@ -4214,6 +4222,10 @@ async function recevoirUnAchat(
     const restes = await retirerDeposes(c.admin, fichiers)
     if (erreurPiece?.code === "23505" && /pieces_flux_unique/.test(erreurPiece.message ?? "")) {
       return json({ hote, flowId, issue: "deja_recue", ...(restes > 0 ? { fichiers_laisses: restes } : {}) })
+    }
+    if (EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE && restes === 0 && erreurPiece?.code === "23505"
+      && /"pieces_empreinte_unique_au_dossier"/.test(erreurPiece.message ?? "")) {
+      return json({ hote, flowId, issue: "doublon" })
     }
     const laisses = restes === 0 ? "" : restes === 1
       ? " Le fichier envoyé n'a pas pu être retiré : il reste dans le dossier, sans pièce qui le désigne."

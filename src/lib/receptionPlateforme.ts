@@ -26,6 +26,7 @@ import type { CodeStatutRecu, EcartStatutRecu } from './cdarRecu'
 import type { Piece } from './types'
 import type { AppelsDeLaReleve, ListeDesAchats, ReponseReception } from './receptionParLeClient'
 import { preparerContenu } from './bornesStockage'
+import { EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE, FICHIER_DEJA_AU_DOSSIER, estLeDoublonDeLEmpreinte } from './empreinteUniqueAuDossier'
 
 // LA RÉCEPTION DES FACTURES PAR LA PLATEFORME AGRÉÉE DU CLIENT, CÔTÉ APPLICATION (ligne 28.5 de la feuille de route,
 // étape b). La fonction serveur `plateforme-agreee` parle à la plateforme et REND ce qu'elle lit — la liste des
@@ -631,9 +632,15 @@ export async function importerFlux(ctx: ContexteImport, flux: FluxVu): Promise<I
     if (code === '23505' && /pieces_flux_unique/.test(messageErreur(error, ''))) {
       return laisse === null ? { statut: 'deja_importee', flux } : { statut: 'deja_importee', flux, fichiersLaisses: laisse }
     }
+    // Le même fichier, déjà au dossier sous un autre flux ou déposé par une autre session entre le chargement des empreintes et
+    // l'insertion (COURSES-BASE-Q1, la préparée n° 72) : un doublon, comme la relecture l'aurait dit, ses fichiers retirés ; un
+    // fichier resté se dit, et la recherche suivante, qui relit les empreintes, le reconnaîtra.
+    const doublon = estLeDoublonDeLEmpreinte(error, EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE)
+    if (doublon) ctx.hashsConnus.add(hash)
+    if (doublon && laisse === null) return { statut: 'doublon', flux }
     return {
       statut: 'echec', flux, definitif: false,
-      message: avecLeFichierLaisse(messageErreur(error, 'La pièce n’a pas pu être enregistrée.'), laisse),
+      message: avecLeFichierLaisse(doublon ? FICHIER_DEJA_AU_DOSSIER : messageErreur(error, 'La pièce n’a pas pu être enregistrée.'), laisse),
     }
   }
   const pieceId = data.id as string

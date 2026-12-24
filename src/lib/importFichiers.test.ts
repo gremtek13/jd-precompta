@@ -144,6 +144,14 @@ vi.mock('./conversionHeic', async (importOriginal) => {
   }
 })
 
+// L'EMPREINTE UNIQUE AU DOSSIER (COURSES-BASE-Q1, la préparée n° 72) : le drapeau joué dans ses deux états par un accesseur,
+// baissé par défaut.
+const empreinte = { enBase: false }
+vi.mock('./empreinteUniqueAuDossier', async (importOriginal) => {
+  const reel = await importOriginal<typeof import('./empreinteUniqueAuDossier')>()
+  return { ...reel, get EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE() { return empreinte.enBase } }
+})
+
 const { chargerHashsExistants, importerFichierDossier, extensionDe } = await import('./importFichiers')
 const { fichierLaisseDe } = await import('./orphelinDuDepot')
 
@@ -154,6 +162,7 @@ const importer = (nom: string, hashsConnus = new Set<string>()) =>
   importerFichierDossier({ dossierId: 'd1', file: fichier(nom), sousDossierId: null, hashsConnus, userId: 'u1' })
 
 beforeEach(() => {
+  empreinte.enBase = false
   conversion.prevue = false
   conversion.echoue = false
   conversion.nonChargee = false
@@ -538,5 +547,50 @@ describe('importerFichierDossier — la photo HEIC convertie en JPEG', () => {
     const { CONVERSION_TROP_GRANDE } = await import('./pieceADeposer')
     expect(await importerHeic()).toEqual({ statut: 'erreur', message: `Non importé : ${CONVERSION_TROP_GRANDE}`, definitif: true })
     expect(journal).toEqual([])
+  })
+})
+
+describe('importerFichierDossier — le même fichier déposé par une autre session entre la relecture et l’insertion (COURSES-BASE-Q1)', () => {
+  const refusDe = (contrainte: string) => ({ message: `duplicate key value violates unique constraint "${contrainte}"`, code: '23505' })
+
+  it('le drapeau baissé : rien ne change — le refus de la base, le fichier retiré', async () => {
+    etat.insertError = refusDe('pieces_empreinte_unique_au_dossier')
+    await expect(importer('facture.pdf')).rejects.toMatchObject({ code: '23505' })
+    expect(journal.map((j) => j.action)).toEqual(['upload', 'insert:pieces', 'remove'])
+  })
+
+  it('levé : « Déjà présent dans ce dossier — ignoré », le fichier de cet import retiré, l’empreinte connue du lot', async () => {
+    empreinte.enBase = true
+    etat.insertError = refusDe('pieces_empreinte_unique_au_dossier')
+    const connus = new Set<string>()
+    expect(await importer('facture.pdf', connus)).toEqual({ statut: 'doublon', message: 'Déjà présent dans ce dossier — ignoré' })
+    expect(journal.map((j) => j.action)).toEqual(['upload', 'insert:pieces', 'remove'])
+    expect(connus.size).toBe(1)
+  })
+
+  it('levé : un document qui heurte la contrainte des documents, de même', async () => {
+    empreinte.enBase = true
+    etat.extraction = { classification: 'releve_bancaire' }
+    etat.insertError = refusDe('documents_divers_empreinte_unique_au_dossier')
+    expect(await importer('releve.pdf')).toEqual({ statut: 'doublon', message: 'Déjà présent dans ce dossier — ignoré' })
+    expect(journal.map((j) => j.action)).toEqual(['upload', 'insert:documents_divers', 'remove'])
+  })
+
+  it('levé, le fichier resté au stockage : une erreur, sous la phrase du doublon, qui dit le fichier resté', async () => {
+    empreinte.enBase = true
+    etat.insertError = refusDe('pieces_empreinte_unique_au_dossier')
+    etat.removeMuet = true
+    const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      await expect(importer('facture.pdf')).rejects.toMatchObject({ message: expect.stringMatching(/^ce fichier est déjà au dossier ; /) })
+    } finally {
+      console_.mockRestore()
+    }
+  })
+
+  it('levé : un autre refus 23505 reste le refus de la base', async () => {
+    empreinte.enBase = true
+    etat.insertError = refusDe('pieces_flux_unique')
+    await expect(importer('facture.pdf')).rejects.toMatchObject({ code: '23505' })
   })
 })

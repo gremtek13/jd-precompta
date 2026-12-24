@@ -62080,3 +62080,14 @@ chaînes, garde le code des `${…}`, chaque fin de ligne vérifiée) : `new Dat
 de `toISOString`, ou `toLocale…String` sans `timeZone`, directement ou par un nom. Deux fautes corrigées par `anneeEtMoisEcoules()` (ChecklistTab, la
 tuile « Relevés » ; DossiersList.ribsAConfirmer), vertes sous `faketime` au 01/01/2027 0 h 30 à Paris, au 31/12/2026 23 h 30 en UTC et au jour réel ;
 six lectures innocentes comptées dans trois fichiers (format, tauxChange sous `vi.setSystemTime`, extractPieceDate en UTC de bout en bout).
+
+### 24/12/2026 — COURSES-BASE-Q1 : L'EMPREINTE UNIQUE AU DOSSIER
+
+(Agent architecte ; production lue, réplique seule.) Deux onglets qui déposent le même fichier au même instant font deux pièces : chaque chemin relit
+l'empreinte, rien ne tient entre la relecture et l'insertion. La préparée 72 `empreinte_unique_au_dossier` (par l'outil, pas appliquée) pose deux
+contraintes uniques TOTALES (dossier_id, storage_hash) sur `pieces` et `documents_divers`, `nulls distinct`, immédiates, sous un verrou ACCESS EXCLUSIVE
+des deux tables pris par sa garde, qui refuse en les comptant les doublons d'une base ; son retour se colle. En production : 159 pièces (33 sans
+empreinte), 68 documents (30), aucun doublon ; ni la démonstration ni la répétition n'en portent. Son essai (dblink, réplique) : B attend A puis 23505,
+A annulé B écrit, le client 23505 et non 42501, quatre mutations qui mordent ; 31 essais rejoués sans et avec : aucun écart ; banc seule et chaîne
+justes. `EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE` baissé (jumelle dans `plateforme-agreee`) : le 23505 se dit « déjà au dossier » aux six chemins, la
+restauration refuse d'avance une sauvegarde à doublon ; `receive-email` le noterait « écartée, dépôt » : à reprendre avant la levée.
