@@ -10710,6 +10710,35 @@ const PROPOSER_CATEGORIE: ContratFonction = {
       requete: (s) => requeteDe(s, { personne: 'chefAutreCabinet', corps: { pieceId: PIECE } }),
       attendu: { statut: 404, refusEnFrancais: true, aucuneDepense: true },
     },
+    // PATIENT-CAT-Q1 (24/12/2026), L'ÉTAT D'AUJOURD'HUI, ÉTABLI : une pièce « autre » d'un dossier de santé (code NAF 86.90E) n'est
+    // pas refusée comme une pièce de vente. Son texte lu part au modèle EN ENTIER, le nom d'un patient compris ; rien ne le dit au
+    // journal ni dans la réponse (le marqueur est sensible : le juge le cherche partout ailleurs). La fonction ne lit ni le code NAF
+    // ni les imports de l'assurance maladie : elle ne sait pas qu'un dossier est de santé. Ce cas changera avec la réponse du cabinet.
+    {
+      nom: 'une pièce « autre » d’un dossier de santé : son texte lu part au modèle en entier, le nom d’un patient compris (PATIENT-CAT-Q1, aujourd’hui)',
+      preparer: (m) => {
+        pieceACategoriser(m, { type: 'autre', texte: `DECOMPTE ${MARQUEUR_TEXTE_OCR} Mme PATIENTE DUPONT ${INDICE}` })
+        for (const dossier of m.base.dossiers ?? []) if (dossier.id === D) dossier.code_naf = '86.90E'
+        m.base.imports_assurance_maladie = [{ id: identifiantGenere(), dossier_id: D }]
+        m.modele = (demande) => {
+          ;(m.notes.demandes ??= []).push(JSON.stringify(demande))
+          return reponseModele(JSON.stringify({ categorie: 'logiciels-0', indice: INDICE }))
+        }
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { pieceId: PIECE, typePiece: 'autre' } }),
+      attendu: {
+        statut: 200, depenses: ['modèle'],
+        verifier: (_r, m) => {
+          const demandes = (m.notes.demandes ?? []).map(String)
+          const recu = demandes.length === 1 && demandes[0].includes('Mme PATIENTE DUPONT') && demandes[0].includes(MARQUEUR_TEXTE_OCR)
+          const sante = (m.base.dossiers ?? []).some((d) => d.id === D && d.code_naf === '86.90E')
+          return [
+            ...(recu ? [] : [`le modèle n’a pas reçu le texte entier (${demandes.length} appel)`]),
+            ...(sante ? [] : ['le dossier n’est pas de santé']),
+          ]
+        },
+      },
+    },
     {
       nom: 'une pièce sans texte lu : 422, le modèle n’est pas appelé',
       preparer: (m) => pieceACategoriser(m, { texte: '   ' }),

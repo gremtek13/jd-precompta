@@ -887,6 +887,15 @@ describe('FichePiece — proposer une catégorie', () => {
     expect(boutonProposer()).toBeNull()
     expect(faux.invocations).toEqual([])
   })
+
+  // PATIENT-CAT-Q1 (24/12/2026), L'ÉTAT D'AUJOURD'HUI, ÉTABLI : la fiche ne reçoit ni le code NAF ni les imports de l'assurance
+  // maladie du dossier (`propositionDeCategorieOfferte` ne lit que les deux types) ; sur une pièce « autre », le bouton s'offre
+  // dans tout dossier, de santé compris, et le clic l'envoie. La fonction la sert (contratsFonctions.ts, le même identifiant).
+  it('s’offre sur une pièce « autre », dans tout dossier, et le clic l’envoie (PATIENT-CAT-Q1, aujourd’hui)', async () => {
+    monterPourProposer({ piece: { type_piece: 'autre', tiers: 'Mme PATIENTE DUPONT' } })
+    await act(async () => { boutonProposer()!.click() })
+    expect(faux.invocations).toEqual([{ nom: 'proposer-categorie', corps: { pieceId: 'piece-1', typePiece: 'autre' } }])
+  })
 })
 
 // UNE PIÈCE QU'UN EXERCICE VALIDÉ A FIGÉE (lib/validationExercice.ts, `piecesFigees`). La base refuse d'en changer la
