@@ -1,6 +1,7 @@
 import { variation } from './analyseClient'
 import { libelleDuMois } from './banqueClient'
 import { partageDesComptes, type CompteDuClient, type ComptesDuClient } from './banqueClientParCompte'
+import { joursAttendusDuMois } from './releveParCompte'
 import { COUVERTURE_RELUE_PREVUE, estUnReleveControle, lectureIncomplete, periodesCouvertes } from './couvertureRelue'
 import { formatDate } from './format'
 import type { LectureComplete } from './lectureComplete'
@@ -63,7 +64,8 @@ export interface Totaux {
 
 export type EtatDuMois =
   | ({ mois: string; etat: 'couvert' } & Totaux)
-  | ({ mois: string; etat: 'en_partie'; jusquAu: string } & Totaux)
+  // `depuis` : le mois de l'ouverture du compte, couvert de `ouvert_le` (25/12/2026) ; absent, couvert depuis le 1er.
+  | ({ mois: string; etat: 'en_partie'; jusquAu: string; depuis?: string } & Totaux)
   | { mois: string; etat: 'non_couvert' }
   | { mois: string; etat: 'en_cours' }
   | { mois: string; etat: 'a_venir' }
@@ -254,7 +256,17 @@ function etatDuMois(source: Extract<SourceDUnCompte, { etat: 'lue' }>, mois: str
   const premier = `${mois}-01`
   // Un relevé contrôlé qui couvre le mois l'emporte toujours : ce qui est lu se compte.
   const fin = premier > aujourdHui ? null : finDeCouverture(source.intervalles, premier)
+  // Le mois de l'ouverture saisie du compte ne s'attend que de `ouvert_le` (`joursAttendusDuMois`, la règle des mois reçus,
+  // 25/12/2026) : couvert de là, il se compte EN PARTIE — un point creux, jamais un mois entier contre un mois entier —, au lieu
+  // de se dire « non couvert » et de réclamer un relevé des jours où le compte n'existait pas. Le mois de la clôture se disait
+  // déjà en partie jusqu'à elle : il ne change pas.
   if (fin === null) {
+    const { du } = joursAttendusDuMois({ compte: source.vie, lignes: source.mouvements }, mois)
+    const depuis = du > premier && du <= aujourdHui ? finDeCouverture(source.intervalles, du) : null
+    if (depuis !== null) {
+      const jusquAu = depuis < dernierJourDuMois(mois) ? depuis : dernierJourDuMois(mois)
+      return { mois, etat: 'en_partie', depuis: du, jusquAu, ...totaux(source.mouvements, du, jusquAu) }
+    }
     const hors = horsDuCompte(source.vie, mois)
     if (hors !== null) return { mois, etat: 'hors_du_compte', raison: hors }
     if (premier > aujourdHui) return { mois, etat: 'a_venir' }
@@ -320,7 +332,7 @@ export const MESURES_DES_COURBES: readonly { valeur: MesureDesCourbes; libelle: 
 
 export type PointDeLaCourbe =
   | { mois: string; etat: 'couvert'; valeur: number }
-  | { mois: string; etat: 'en_partie'; valeur: number; jusquAu: string }
+  | { mois: string; etat: 'en_partie'; valeur: number; jusquAu: string; depuis?: string }
   | { mois: string; etat: 'non_couvert' }
   | { mois: string; etat: 'en_cours' }
   | { mois: string; etat: 'a_venir' }
@@ -342,7 +354,7 @@ function courbeDUneAnnee(a: AnneeDeMaBanque, mesure: MesureDesCourbes): CourbeDU
   const points: PointDeLaCourbe[] = a.mois.map((m) => {
     switch (m.etat) {
       case 'couvert': return { mois: m.mois, etat: 'couvert', valeur: m[mesure] }
-      case 'en_partie': return { mois: m.mois, etat: 'en_partie', valeur: m[mesure], jusquAu: m.jusquAu }
+      case 'en_partie': return { mois: m.mois, etat: 'en_partie', valeur: m[mesure], jusquAu: m.jusquAu, ...(m.depuis === undefined ? {} : { depuis: m.depuis }) }
       case 'non_couvert': return { mois: m.mois, etat: 'non_couvert' }
       case 'en_cours': return { mois: m.mois, etat: 'en_cours' }
       case 'a_venir': return { mois: m.mois, etat: 'a_venir' }
@@ -437,11 +449,17 @@ export function comparaisonSansDebut(annee: number): string {
 export function comparaisonSansAnneeDAvant(annee: number, jusquAu: string): string {
   return `Pas de comparaison avec ${annee} : ton relevé n’y est pas couvert sans interruption du 01/01/${annee} au ${formatDate(jusquAu)}.`
 }
-/** « couvert », « jusqu'au 10/11/2026 », « non couvert », « en cours », « à venir ». */
+/** Les jours d'un mois couvert en partie : « jusqu'au 10/11/2026 » ; le mois de l'ouverture du compte, « depuis le 15/06/2026 »,
+ *  ou « du 15/06/2026 au 25/06/2026 ». */
+export function joursDuMoisEnPartie(m: { mois: string; jusquAu: string; depuis?: string }): string {
+  if (m.depuis === undefined) return `jusqu’au ${formatDate(m.jusquAu)}`
+  return m.jusquAu === dernierJourDuMois(m.mois) ? `depuis le ${formatDate(m.depuis)}` : `du ${formatDate(m.depuis)} au ${formatDate(m.jusquAu)}`
+}
+/** « couvert », « jusqu'au 10/11/2026 », « depuis le 15/06/2026 », « non couvert », « en cours », « à venir ». */
 export function libelleDeLaCouverture(m: EtatDuMois): string {
   switch (m.etat) {
     case 'couvert': return 'couvert'
-    case 'en_partie': return `jusqu’au ${formatDate(m.jusquAu)}`
+    case 'en_partie': return joursDuMoisEnPartie(m)
     case 'non_couvert': return NON_COUVERT
     case 'en_cours': return EN_COURS
     case 'a_venir': return A_VENIR
