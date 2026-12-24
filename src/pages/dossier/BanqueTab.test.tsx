@@ -146,6 +146,8 @@ const faux = vi.hoisted(() => ({
   // Les tables COMPTÉES par une ligne d'en-tête (`select(…, { head: true })`) : la règle du tiers en santé (PATIENT-FEC-Q1) compte
   // ainsi les imports de l'assurance maladie, le drapeau levé seulement.
   comptesEnTete: [] as string[],
+  // Ces comptes restent sans réponse (la règle du tiers pas encore lue, le drapeau levé) : ce que l'écran dit pendant ce temps.
+  comptesEnAttente: false,
 }))
 
 // BanqueTab importe aussi lib/pdfText (import de relevé PDF), qui charge pdf.js — celui-ci touche au
@@ -252,11 +254,12 @@ vi.mock('../../lib/supabase', async () => {
     // Une lecture du brouillon restreinte à des COMPTES : celle des lettrages faits à la main, servie par `faux.brouillon`.
     let surDesComptes = false
     let unique = false
+    let enTete = false
     let debut = 0
     let fin = Number.MAX_SAFE_INTEGER
     const c: Record<string, unknown> = {}
     Object.assign(c, {
-      select: (_colonnes?: string, options?: { head?: boolean }) => { if (options?.head) faux.comptesEnTete.push(table); return c },
+      select: (_colonnes?: string, options?: { head?: boolean }) => { if (options?.head) { faux.comptesEnTete.push(table); enTete = true } return c },
       // `.select('id').maybeSingle()` après une mise à jour : la ligne écrite, ou rien.
       maybeSingle: () => { unique = true; return c },
       eq: (colonne: string, valeur: unknown) => {
@@ -302,6 +305,7 @@ vi.mock('../../lib/supabase', async () => {
       },
       range: (d: number, f: number) => { debut = d; fin = f; return c },
       then: (suite: (r: unknown) => unknown) => {
+        if (enTete && faux.comptesEnAttente) return new Promise<never>(() => {})
         const muet = faux.muet[table]
         if (operation === 'select' && muet != null) {
           const toutes = table === 'lignes_bancaires' ? faux.lignes : table === 'pieces' ? faux.pieces
@@ -698,6 +702,7 @@ function reinitialiser() {
   faux.operationsCaisse = []
   faux.controlesReleves = []
   faux.comptesEnTete = []
+  faux.comptesEnAttente = false
   drapeauTiers.leve = false
 }
 
@@ -9330,6 +9335,31 @@ describe('BanqueTab — le tiers d’une pièce « autre » d’un dossier de sa
     reinitialiser()
     expect(await associer()).toEqual(['Mme PATIENTE FICTIVE'])
     expect(faux.comptesEnTete).toEqual([])
+  })
+
+  it('levé, les imports pas encore comptés : les deux lots attendent et le disent, sans « Rechargez la page »', async () => {
+    reinitialiser()
+    drapeauTiers.leve = true
+    faux.comptesEnAttente = true
+    faux.pieces = [pieceDeTest({ id: 'piece-1' })]
+    rendre()
+    const tout = await screen.findByRole('button', { name: /Tout rapprocher automatiquement \(1\)/ })
+    expect(tout.hasAttribute('disabled')).toBe(true)
+    expect(screen.getByText(/^Le rapprochement automatique attend : La règle du nom porté par une pièce « autre »/)).toBeTruthy()
+    expect(screen.queryByText(/Rapprochement automatique suspendu/)).toBeNull()
+    expect(screen.queryByText(/Rechargez/)).toBeNull()
+  })
+
+  it('levé, les imports pas encore comptés : la validation en lot attend et le dit', async () => {
+    reinitialiser()
+    drapeauTiers.leve = true
+    faux.comptesEnAttente = true
+    faux.pieces = [pieceDeTest({ id: 'piece-1', statut: 'a_valider' })]
+    rendre()
+    const bouton = await screen.findByRole('button', { name: 'Valider et rapprocher cette pièce' })
+    expect(bouton.hasAttribute('disabled')).toBe(true)
+    expect(screen.getByText(/^La validation en lot attend : La règle du nom porté par une pièce « autre »/)).toBeTruthy()
+    expect(screen.queryByText(/Validation en lot suspendue/)).toBeNull()
   })
 
   it('levé : la contrepartie porte « Pièce du 01/06/2025 », les imports comptés d’abord', async () => {

@@ -62139,3 +62139,12 @@ Mesuré (useClotureDuDossier.citations.test.tsx, faux client) : baissé, autant 
 
 24/12/2026 — `fichierDejaPresent` (lib/extraction.ts) disait d'un refus rendu (42501) « la base n’a pas répondu, code 42501 » : faux, elle avait répondu. Le motif dit « la base a refusé la lecture, code 42501 », ou « … sans en donner le code » sans code de la forme admise ; jamais le message de la base.
 Aucune des deux phrases n'est une forme de `estUneCoupureDuReseau` (gardé dans extraction.test.ts) ; importFichiers.test.ts suit ; depot.ts, FichePiece et CotisationsTab recopient la phrase levée, sans la composer.
+
+### 24/12/2026 — LES QUATRE DRAPEAUX DU 24/12 VUS AU BANC, LEVÉS PAR `BANC_DRAPEAUX` (AUCUN LEVÉ DANS `src/`)
+
+(Agent dev.) Le cabinet infirmier (86.90D) reçoit au faux, sous chaque drapeau, des pièces « autres » qui nomment un patient, deux pièces du pack, et la balise `BANC-REFUS` (le 422
+codé d'`extract-piece`) ; le seau `packs` accepte le dépôt sous `banc-ecritures`. Vu juste : « Pièce du 14/09/2026 » aux écritures, la fiche « autre » sans « Proposer une catégorie »,
+l'avertissement du pack « Pièce — … », les refus du numéro de sécurité sociale (cabinet vouvoyé, client tutoyé) et la consigne de « Mes pièces ». Corrigé : Banque disait la règle du
+tiers pas encore lue « lecture incomplète… Rechargez la page » (elle « attend » désormais, `phraseDuTiersNonLu`), Clôture et la validation de même (`prealablesValidation.ts`) ; trois
+accords (le décompte de la concordance, `GABARITS_DES_MOTIFS` ; « sera recensée » et « Lui donner une date » de Packs, le « …. » d'une liste coupée) ; la phrase du rejeu nomme le
+numéro de sécurité sociale parmi les refus définitifs, drapeau levé. Cinq visites `drapeaux/*` et `client/numero-de-securite-sociale-au-depot`, « non jouées » drapeaux baissés.

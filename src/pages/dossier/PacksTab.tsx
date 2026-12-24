@@ -190,10 +190,10 @@ export default function PacksTab({ dossierId, dossierNom }: { dossierId: string;
       if (manquantes.length > 0) {
         // Un fichier manque pour plus d'une raison (introuvable, chemin hors du dossier, original d'une facture reprise) : la
         // raison de chacun est dans le récapitulatif, jamais « introuvable » de tous (relecture adverse du 12/12/2026).
-        avertissements.push(`${accorderLeGroupe(manquantes.length, 'fichier[s] [n’a|n’ont] pas pu être ajouté[s] à l’archive')} : ${manquantes.slice(0, 3).join(', ')}${manquantes.length > 3 ? '…' : ''}. La raison de chacun est dans le récapitulatif, feuilles « Pièces manquantes » et « Factures reprises ».`)
+        avertissements.push(`${accorderLeGroupe(manquantes.length, 'fichier[s] [n’a|n’ont] pas pu être ajouté[s] à l’archive')} : ${manquantes.slice(0, 3).join(', ')}${manquantes.length > 3 ? '…' : '.'} La raison de chacun est dans le récapitulatif, feuilles « Pièces manquantes » et « Factures reprises ».`)
       }
       if (sansDate.length > 0) {
-        avertissements.push(`${accorderLeGroupe(sansDate.length, 'pièce[s] validée[s] de ce dossier [n\'a|n\'ont] pas de date')} : ${forme(sansDate.length, 'elle ne figure', 'elles ne figurent')} dans aucun pack, quelle que soit la période — ${sansDate.slice(0, 3).join(', ')}${sansDate.length > 3 ? '…' : ''}. Leur donner une date pour ${forme(sansDate.length, 'qu\'elle y entre', 'qu\'elles y entrent')}. Voir l'onglet « Pièces sans date ».`)
+        avertissements.push(`${accorderLeGroupe(sansDate.length, 'pièce[s] validée[s] de ce dossier [n\'a|n\'ont] pas de date')} : ${forme(sansDate.length, 'elle ne figure', 'elles ne figurent')} dans aucun pack, quelle que soit la période — ${sansDate.slice(0, 3).join(', ')}${sansDate.length > 3 ? '…' : '.'} ${forme(sansDate.length, 'Lui', 'Leur')} donner une date pour ${forme(sansDate.length, 'qu\'elle y entre', 'qu\'elles y entrent')}. Voir l'onglet « Pièces sans date ».`)
       }
       if (avertissements.length > 0) setError(`Pack généré, mais : ${avertissements.join(' ')}`)
       await loadPacks()
@@ -245,7 +245,7 @@ export default function PacksTab({ dossierId, dossierNom }: { dossierId: string;
             {apercu.sansDate > 0 && (
               <span style={{ color: 'var(--color-warning)' }}>
                 {' '}· {accorderLeGroupe(apercu.sansDate, 'pièce[s] validée[s]')} sans date — {forme(apercu.sansDate, 'elle n’entre', 'elles n’entrent')} dans AUCUNE
-                période et seront recensées à part dans le récapitulatif
+                période et {forme(apercu.sansDate, 'sera recensée', 'seront recensées')} à part dans le récapitulatif
               </span>
             )}
           </p>

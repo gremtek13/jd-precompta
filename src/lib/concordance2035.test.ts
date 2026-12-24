@@ -2,7 +2,8 @@ import { AUCUNE_PIECE_CITEE } from './facturesSources'
 import { describe, expect, it } from 'vitest'
 import { ecritureDuMouvement } from './affectationBanque'
 import { ecritureDeLaDotation } from './amortissements'
-import { comptesPartagesEntreCases, concordance2035, ouAgir, phraseDeLEcart, type EcartDeSource, SORTIES_ABSENTES_DE_LA_CONCORDANCE } from './concordance2035'
+import { accorderLeGroupe, formeDuGroupe } from './pluriel'
+import { comptesPartagesEntreCases, concordance2035, GABARITS_DES_MOTIFS, LIBELLES_MOTIFS, ouAgir, phraseDeLEcart, type EcartDeSource, SORTIES_ABSENTES_DE_LA_CONCORDANCE } from './concordance2035'
 import { ecritureDuPaiementPersonnel } from './cotisationPersonnelle'
 import { cotisationsComptees, ecritureDeLaCotisation } from './cotisationRapprochee'
 import { calculerDeclaration2035, type EcrituresDesVentesDeLa2035 } from './declaration2035'
@@ -909,5 +910,19 @@ describe('concordance2035 — la part d’une vente facturée, rapprochée des �
     const declaration = calculerDeclaration2035(2025, [], categories, [], [], [], false, paiementsDesPieces([], [], [], []), [], [], PLAN_PAR_DEFAUT, ventesDe(sources()), { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)
     expect(declaration.contributions.map((c) => c.compte)).toEqual(['706000', '706000'])
     expect(comptesPartagesEntreCases(declaration)).toEqual([])
+  })
+})
+
+// Le décompte des motifs accordé à son nombre (banc du 24/12/2026 : « 4 recette de caisse à reprendre ») : au singulier, chaque
+// gabarit redit le nom court du motif, et au pluriel, il change dès qu'il porte une partie variable.
+describe('les gabarits des motifs', () => {
+  it('redisent au singulier le nom court de chaque motif, et s’accordent au pluriel', () => {
+    for (const [motif, libelle] of Object.entries(LIBELLES_MOTIFS)) {
+      expect(formeDuGroupe(1, GABARITS_DES_MOTIFS[motif as keyof typeof GABARITS_DES_MOTIFS])).toBe(libelle)
+    }
+    expect(accorderLeGroupe(4, GABARITS_DES_MOTIFS.caisse_a_reprendre)).toBe('4 recettes de caisse à reprendre')
+    expect(accorderLeGroupe(2, GABARITS_DES_MOTIFS.piece_sans_paiement)).toBe('2 pièces qui attendent leur paiement')
+    expect(accorderLeGroupe(3, GABARITS_DES_MOTIFS.sortie_a_ecrire)).toBe('3 sorties de biens à écrire')
+    expect(accorderLeGroupe(7, GABARITS_DES_MOTIFS.sans_ecriture)).toBe('7 sans écriture')
   })
 })

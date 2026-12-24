@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { erreurRejouable, libelleDuRejeu, phraseDesErreurs, rangsARejouer } from './rejeuDuLot'
 import { DepotSansSaLigne } from './orphelinDuDepot'
+
+const drapeauDesNumeros = vi.hoisted(() => ({ leve: false }))
+vi.mock('./numerosDeSecuriteSocialeDrapeau', () => ({ get REFUS_DES_NUMEROS_DE_SECURITE_SOCIALE() { return drapeauDesNumeros.leve } }))
 
 // IMPORTLOT-REJEU-Q1 (A) : quels fichiers en erreur d'un lot du cabinet un nouvel essai peut faire passer.
 describe('erreurRejouable', () => {
@@ -67,5 +70,20 @@ describe('les mots du rejeu', () => {
     expect(phraseDesErreurs(2, 0)).toBe('2 fichiers en erreur ont un refus qu’un nouvel essai ne changerait pas (format, poids, '
       + 'bordereau de télétransmission, ou refus rendu par la base) : rien n’est à réessayer.')
     expect(phraseDesErreurs(4, 1)).toContain('; 3 autres ont un refus')
+  })
+})
+
+// PATIENT-DOC-Q1, le drapeau levé : le refus d'un document qui porte un numéro de sécurité sociale ne se réessaie pas (banc du
+// 24/12/2026 : la phrase ne le nommait pas parmi les refus qu'un nouvel essai ne change pas).
+describe('phraseDesErreurs, le refus des numéros de sécurité sociale levé', () => {
+  it('le nomme parmi les refus qu’un nouvel essai ne change pas ; baissé, la phrase d’hier', () => {
+    try {
+      drapeauDesNumeros.leve = true
+      expect(phraseDesErreurs(1, 0)).toBe('1 fichier en erreur a un refus qu’un nouvel essai ne changerait pas (format, poids, '
+        + 'bordereau de télétransmission, numéro de sécurité sociale, ou refus rendu par la base) : rien n’est à réessayer.')
+    } finally {
+      drapeauDesNumeros.leve = false
+    }
+    expect(phraseDesErreurs(1, 0)).not.toContain('sécurité sociale')
   })
 })

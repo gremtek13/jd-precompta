@@ -4,6 +4,7 @@ import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
 import type { CompteDuReleve, LectureDesComptes } from './importParCompte'
 import { AUCUNE_PIECE_CITEE } from './facturesSources'
 import { AUCUNE_SAISIE_2035 } from './saisies2035'
+import { MOTIF_DU_TIERS_NON_LU, phraseDuTiersNonLu } from './tiersDesPiecesEnSante'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -229,6 +230,15 @@ describe('prealablesDeValidation — un exercice tenu', () => {
     expect(etat.prealables.map((p) => [p.id, p.bloquant])).toEqual([['lecture-partielle', true]])
     expect(etat.prealables[0].message).toContain('1 000 lues sur 1 200')
     expect(etat.numerotation).toBeNull()
+    expect(etat.validable).toBe(false)
+  })
+
+  // PATIENT-FEC-Q1, le drapeau levé : la règle du tiers des pièces pas encore lue retient la validation, mais ce n'est pas une
+  // lecture restée partielle — elle se lève seule au retour des comptes : ni « restée partielle », ni « Recharger la page ».
+  it('dit la règle du tiers des pièces pas encore lue comme une attente, sans « Recharger la page »', () => {
+    const etat = prealablesDeValidation(donnees({ lectureIncomplete: MOTIF_DU_TIERS_NON_LU }))
+    expect(etat.prealables.map((p) => [p.id, p.bloquant])).toEqual([['lecture-partielle', true]])
+    expect(etat.prealables[0].message).toBe(`La validation attend : ${phraseDuTiersNonLu(MOTIF_DU_TIERS_NON_LU)}`)
     expect(etat.validable).toBe(false)
   })
 })
