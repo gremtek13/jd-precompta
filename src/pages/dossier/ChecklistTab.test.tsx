@@ -457,7 +457,14 @@ describe('ChecklistTab — une pièce SANS date n’est sous aucun exercice, et 
 // doivent simplement plus se dire dans les mêmes mots ; et le commentaire du composant affirmait
 // « toutes les pièces REÇUES cette année », soit exactement l'autre.
 describe('ChecklistTab — le point « factures » dit ce qu’il compte', () => {
-  const ANNEE = new Date().getFullYear()
+  // Le jour est FIXÉ (24/12/2026) : en janvier, les pièces de l'année qui commence ne se réclament pas encore (JANV-Q5), et le point
+  // ne se disait plus — ces cas échouaient chaque mois de janvier.
+  const ANNEE = 2026
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-06-15T10:00:00Z'))
+  })
+  afterEach(() => { vi.useRealTimers() })
 
   it('annonce des pièces DATÉES de l’année, jamais « déposées »', async () => {
     poser({ validees: [piece({ id: 'a', statut: 'validee', date_piece: `${ANNEE}-03-04` })] })

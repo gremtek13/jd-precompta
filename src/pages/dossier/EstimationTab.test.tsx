@@ -239,6 +239,14 @@ async function rendre(assujettiTva = true, modeComptable: ModeComptable = 'treso
 }
 
 describe('EstimationTab — détail par poste', () => {
+  // Le jour est FIXÉ (24/12/2026) : le détail par poste s'écrit pour l'exercice précédent, et les pièces d'essai sont de 2025 — à
+  // l'heure de la machine, ces cas échouaient dès le 1er janvier 2027.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-03-20T10:00:00Z'))
+  })
+  afterEach(() => { vi.useRealTimers() })
+
   it('enregistre des montants POSITIFS pour une charge', async () => {
     faux.pieces = [pieceDeTest()]
     faux.categories = [categorieDeTest()]
@@ -517,6 +525,9 @@ describe('EstimationTab — un dossier exonéré compte TVA comprise', () => {
   })
 
   it('le détail par poste enregistre la charge TTC', async () => {
+    // Le jour fixé, comme au « détail par poste » : la pièce d'essai est de 2025, l'exercice précédent du 20/03/2026.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-03-20T10:00:00Z'))
     faux.pieces = [pieceDeTest(avecTva)]
     const bouton = await rendre(false)
     await act(async () => { bouton.click() })
