@@ -45,7 +45,7 @@ export function ecritureRedateeSansPaiement(
   return estNoteDeLExploitant(piece, mode) && lignesALExploitant !== 0
 }
 
-export const REFUS_NOTE_DE_FRAIS_AU_RELEVE ='En trésorerie, une note de frais de l’exploitant ne se rapproche d’aucun mouvement : '
+export const REFUS_NOTE_DE_FRAIS_AU_RELEVE = 'En trésorerie, une note de frais de l’exploitant ne se rapproche d’aucun mouvement : '
   + 'elle compte à sa date, face au compte de l’exploitant, et le virement qui la rembourse se classe en mouvement personnel.'
 
 /** Le refus d'associer cette pièce à un mouvement du relevé, ou rien. Une pièce non lue ne se refuse pas ici. */
