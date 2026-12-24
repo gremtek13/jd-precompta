@@ -1255,6 +1255,10 @@ interface JugeDesCandidats {
   mouvementsParId: ReadonlyMap<string, MouvementClasse>
   facturesParId: ReadonlyMap<string, FactureDesGestes>
   motsDesClients: ReadonlyMap<string, readonly string[]>
+  /** Les mouvements qu'au moins un encaissement cite (`ligne_bancaire_id`), quel qu'il soit : un mouvement hors de cet ensemble
+   *  n'a ni encaissement de facture source ni encaissement d'avant la bascule (le banc de charge du 24/12/2026 : chaque mouvement
+   *  filtrait le registre entier, deux fois). */
+  mouvementsCites: ReadonlySet<string>
   /** Les crédits associés à un paiement de l'assurance maladie (NOE5b) ; nul : les associations illisibles. */
   associesAssuranceMaladie: ReadonlySet<string> | null
 }
@@ -1309,6 +1313,7 @@ export function candidatsDeLaVente(
       mouvementsParId: new Map(s.mouvements.filter((m) => m.dossier_id === dossierId).map((m) => [m.id, m])),
       facturesParId: new Map(s.factures.map((f) => [f.id, f])),
       motsDesClients: new Map(s.factures.filter((f) => sources.has(f.id)).map((f) => [f.id, motsIdentifiants(f.tiers_nom)])),
+      mouvementsCites: new Set(s.encaissements.flatMap((e) => (e.ligne_bancaire_id == null ? [] : [e.ligne_bancaire_id]))),
       associesAssuranceMaladie,
     },
   }
@@ -1395,7 +1400,8 @@ function candidatsBrutsDuMouvement(c: CandidatsDeLaVente, ligne: LigneDesGestes)
   if (j === null || ligne.dossier_id !== j.dossierId) return []
   const { dossierId, sources: s, vente } = j
   const m = j.mouvementsParId.get(ligne.id)
-  if (!m || m.montant === 0 || !mouvementLibre(m) || encaissementsDuMouvement(m.id, s.encaissements, vente).length > 0) return []
+  if (!m || m.montant === 0 || !mouvementLibre(m)
+    || (j.mouvementsCites.has(m.id) && encaissementsDuMouvement(m.id, s.encaissements, vente).length > 0)) return []
   if (dateFigee(m.date, j.anneesValidees) !== null) return []
   const credit = m.montant > 0
   const motsBanque = motsDuLibelle(libelleExploitable(ligne))
@@ -1570,6 +1576,8 @@ export function rapprochementProposeParLEncaissement(
   if (j === null || ligne.dossier_id !== j.dossierId) return null
   const m = j.mouvementsParId.get(ligne.id)
   if (!m || m.montant <= 0 || m.encaissements_de_factures) return null
+  // Aucun encaissement ne le cite : les deux filtres qui suivent ne rendraient rien (`mouvementsCites`).
+  if (!j.mouvementsCites.has(m.id)) return null
   if (encaissementsDuMouvement(m.id, j.sources.encaissements, j.vente).length > 0) return null
   if (dateFigee(m.date, j.anneesValidees) !== null) return null
   const citent = encaissementsDAvantDuMouvement(m.id, j.sources.encaissements, j.vente)

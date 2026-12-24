@@ -61416,3 +61416,16 @@ retiré, quatre. L'essai passe à 48 (le n° 5 exige le verrou avant le retrait)
 l'ouverture éclatée et les soldes reportés (hors de `a_nouveaux`), la 2035 et la concordance (classes 6 et 7) aveugles, aucune
 impasse du préalable, la réponse perdue dite « peut-être » et relue sous le verrou (un test de la carte de plus). `ecrire_ouverture_eclatee`, en
 production, porte à la lecture la même course (non rejouée).
+
+### 24/12/2026 — LE BANC DE CHARGE REJOUÉ À LA TAILLE D'UN PRATICIEN
+
+(Agent dev, sans base.) `outils/charge/annee.mts` rejoué tel quel (il compilait), puis porté à ce qu'ouvrent Banque, la Vue d'ensemble et Clôture : une
+troisième colonne, deux années de suite (2025 recopiée un an plus tôt devant 2026 : 3 000 pièces, 6 000 mouvements, 10 432 lignes au brouillon), la
+couverture relue (relevés qui ne tiennent plus, jours couverts) et les jumeaux d'un relevé de 300 lignes à l'import. Deux calculs croissaient au carré :
+`justificatifPossible` (le signal du lot des règles) jugeait toutes les pièces pour chaque mouvement et normalisait libellé et tiers pour chaque paire —
+448 / 2 744 ms (N / 2N) → 21 / 55, préparé une fois pour le relevé (`signalDuJustificatifPossible`, `piecesEnFaceDuReleve` : index par montant, tiers
+rangés sous leurs cinq premières lettres), BanqueTab l'appelle ainsi ; `rapprochementProposeParLEncaissement` et les candidats d'un mouvement filtraient le
+registre des encaissements pour chaque mouvement — « hors des lots avec les candidats » 11 / 38 → 3 / 5 (`mouvementsCites`). Rendus égaux à ceux de
+40a0989d (`chargeEmpreintes.test.ts`, deux empreintes neuves sur des variantes). Restent linéaires et les plus lents : la Checklist et les préalables
+(120 à 230 ms à N, × 1,5 à 2N ; l'analyse du brouillon), le FEC et la piste d'audit (40 / 100 ms). Deux années : la caisse rejouée et le bilan se taisent
+sur 2025 non validée, ce que le banc ne simule pas.

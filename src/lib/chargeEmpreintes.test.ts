@@ -2,7 +2,9 @@ import { PARTS_DES_BIENS_DES_CONTROLES_ABSENTES } from './partProfessionnelleDes
 import { VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS } from './vehiculesAuReelDesMoteurs'
 import { createHash } from 'node:crypto'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
-import { candidatsPieces, candidatsPiecesDesMouvements, planRapprochementAutomatique } from './appariementBanque'
+import { candidatsPieces, candidatsPiecesDesMouvements, piecesDuMemeMontant, piecesEnDeviseEnFace, piecesEnFaceDuReleve, planRapprochementAutomatique } from './appariementBanque'
+import { justificatifPossible, signalDuJustificatifPossible } from './reglesAffectation'
+import { horsDesNotesDeLExploitant } from './noteDeFraisEnTresorerie'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { recettesDeCaisseDuDossier, recettesPourLesMoteurs } from './recettesDeCaisse'
 import { concordance2035, SORTIES_ABSENTES_DE_LA_CONCORDANCE } from './concordance2035'
@@ -33,7 +35,7 @@ import { entierTire, tirage } from '../test/encaissementsBatterie'
 import { ACCES_SANS_OBJET } from './auteursVentes'
 import { bilanDeLExercice } from './bilan'
 import { INVENTAIRE_DES_CONTROLES_SANS_OBJET } from './inventaireDesControles'
-import { ventesDuReleve } from './mouvementsDesVentes'
+import { candidatsDeLaVente, candidatsDuMouvement, horsDesLotsAvecLesCandidats, ventesDuReleve } from './mouvementsDesVentes'
 import { defautsDeNumerotation } from './validationExercice'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
 import { VEHICULES_AU_REEL_ABSENTS } from './vehiculesAuReelDeLa2035'
@@ -426,5 +428,79 @@ describe('le lot de CHARGE-Q2 rend, sur des jeux tirés, le rendu d\'avant', () 
       return v.etat === 'lue' && [...v.mouvements.values()].some((m) => m.etat === 'classe')
     })).toBe(true)
     expect(relevees).toEqual(ATTENDUES_DU_TIRAGE)
+  })
+})
+
+// LE BANC DE CHARGE REJOUÉ À LA TAILLE D'UN PRATICIEN (24/12/2026) : le signal d'un justificatif possible (`justificatifPossible`,
+// lib/reglesAffectation.ts), posé à chaque mouvement du relevé, jugeait toutes les pièces pour chaque mouvement et normalisait le
+// libellé du mouvement ET le tiers de chaque pièce pour chaque paire (`tiersConfirmeParBanque`). Préparé une fois pour le relevé
+// (`signalDuJustificatifPossible` : un index par montant, `piecesEnFaceDuReleve`, et les tiers des pièces libres rangés sous leurs
+// cinq premières lettres), son rendu sur chaque mouvement de l'année et sur quatre variantes (une pièce sur dix en devise, des
+// restes à régler, un tiers sur trois en minuscules, le type d'une pièce sur quatre inversé) est comparé à l'empreinte relevée sur le code d'avant (40a0989d).
+const ATTENDUE_DU_JUSTIFICATIF = 'c5651a70a2e5bb717e5eb1a1f34b4bf9581b10092415a9fc45194375802944fd'
+
+describe('le signal d\'un justificatif possible rend, préparé pour le relevé, le rendu d\'avant', () => {
+  it('sur chaque mouvement de l\'année, et quatre variantes', () => {
+    const paiements = paiementsDesPieces(a.lignes, [], [], paiementsParLaCaisseDuDossier(a.caisseLue, D)!)
+    const ventes = ventesFacturees({ dossierId: D, factures: a.factures, lignes: a.lignesDeFacture, encaissements: a.encaissements, parts: a.parts, acomptes: SANS_ACOMPTE, piecesCitees: AUCUNE_PIECE_CITEE })
+    const lecture = { dossierId: D, etat: 'lue' as const, sources: { ...a.sourcesEcritures, mouvements: a.lignes } }
+    const candidats = candidatsDeLaVente(ventesDuReleve(true, D, lecture, ACCES_SANS_OBJET), lecture, [], new Set(a.associationsAm.map((x) => x.ligne_bancaire_id)))
+    const piecesRapprochees = piecesPayees(paiements)
+    const base = {
+      pieces: horsDesNotesDeLExploitant(a.pieces.filter((p) => p.statut === 'validee'), MODELE.mode), piecesRapprochees,
+      restesARegler: new Map<string, number>(), paiements, cotisations: a.cotisations,
+      cotisationsRapprochees: new Set(a.lignes.map((l) => l.cotisation_id).filter((id): id is string => id != null)), ventes: candidats, facturesSources: ventes.sources,
+    }
+    const enDevise = base.pieces.map((p, i) => (i % 10 !== 0 ? p : {
+      ...p, devise: 'USD', montant_devise: p.montant_ttc, taux_change: i % 20 === 0 ? null : 1, montant_ttc: i % 20 === 0 ? null : p.montant_ttc,
+    }))
+    const restes = new Map([...piecesRapprochees].slice(0, 150).map((id, i) => [id, 10 + i]))
+    const minuscules = base.pieces.map((p, i) => (i % 3 === 0 ? { ...p, tiers: p.tiers?.toLowerCase() ?? null } : p))
+    const inverses = base.pieces.map((p, i) => (i % 4 === 0 ? { ...p, type_piece: p.type_piece === 'vente' ? 'achat' as const : 'vente' as const } : p))
+    const variantes = [base, { ...base, pieces: enDevise }, { ...base, restesARegler: restes }, { ...base, pieces: minuscules }, { ...base, pieces: inverses }]
+    const rendus = variantes.map((j) => a.lignes.map(signalDuJustificatifPossible(j)))
+    // Chaque chemin est atteint : sinon l'empreinte ne garderait que le montant.
+    const phrases = new Set(rendus.flat())
+    for (const debut of ['Une pièce du même montant attend', 'Une pièce du même montant, de sens contraire', 'Une pièce en devise, d’un montant compatible',
+      'Une pièce en devise, datée', 'Un justificatif de ce tiers', 'Une pièce payée en partie']) {
+      expect([...phrases].some((x) => x?.startsWith(debut)), debut).toBe(true)
+    }
+    expect(empreinte(rendus)).toBe(ATTENDUE_DU_JUSTIFICATIF)
+    // Posé seul, mouvement par mouvement (la fiche d'un mouvement), le même rendu.
+    const echantillon = a.lignes.filter((_, i) => i % 15 === 0)
+    expect(echantillon.map((l) => justificatifPossible(l, variantes[1]))).toEqual(echantillon.map(signalDuJustificatifPossible(variantes[1])))
+    // L'index des pièces en face rend, dans le même ordre, ce que rendent les deux questions posées sur toutes les pièces.
+    const index = piecesEnFaceDuReleve(enDevise, piecesRapprochees, ventes.sources)
+    for (const l of a.lignes) {
+      expect(index.memeMontant(l)).toEqual(piecesDuMemeMontant(l, enDevise, piecesRapprochees, ventes.sources))
+      expect(index.enDevise(l)).toEqual(piecesEnDeviseEnFace(l, enDevise, piecesRapprochees, ventes.sources))
+    }
+  })
+})
+
+// Et le même jour : `rapprochementProposeParLEncaissement` et les candidats d'un mouvement filtraient le registre entier des
+// encaissements pour chaque mouvement ; un mouvement qu'aucun encaissement ne cite les saute (`mouvementsCites`). Le rendu des
+// candidats de chaque mouvement et des mouvements hors des lots, sur l'année et sur l'année dont un encaissement sur cinq perd son
+// mouvement (des encaissements sans mouvement, candidats des crédits) et un sur sept passe à une facture d'avant la bascule, comparé
+// à l'empreinte relevée sur le code d'avant (40a0989d).
+const ATTENDUE_DES_CANDIDATS = '1d574ae69c88deb50c2369439065e69663bee44419c78f87e1e0f0b8ee20a232'
+
+describe('les candidats de la vente rendent, sans filtrer le registre pour chaque mouvement, le rendu d\'avant', () => {
+  it('sur l\'année, et des encaissements détachés de leur mouvement', () => {
+    const detaches = new Set(a.encaissements.filter((_, i) => i % 5 === 0).map((e) => e.id))
+    const avant = new Set(a.factures.filter((_, i) => i % 7 === 3).map((f) => f.id))
+    const variantes = [a.sourcesEcritures, {
+      ...a.sourcesEcritures,
+      encaissements: a.sourcesEcritures.encaissements.map((e) => (detaches.has(e.id) ? { ...e, ligne_bancaire_id: null } : e)),
+      factures: a.sourcesEcritures.factures.map((f) => (avant.has(f.id) ? { ...f, source_de_la_vente: false } : f)),
+    }]
+    const rendus = variantes.map((sources) => {
+      const lecture = { dossierId: D, etat: 'lue' as const, sources: { ...sources, mouvements: a.lignes } }
+      const ventes = ventesDuReleve(true, D, lecture, ACCES_SANS_OBJET)
+      const candidats = candidatsDeLaVente(ventes, lecture, [], new Set(a.associationsAm.map((x) => x.ligne_bancaire_id)))
+      return [a.lignes.map((l) => candidatsDuMouvement(candidats, l)), horsDesLotsAvecLesCandidats(new Map(), candidats, a.lignes)]
+    })
+    expect((rendus[1][0] as unknown[][]).some((x) => x.length > 0)).toBe(true)
+    expect(empreinte(rendus)).toBe(ATTENDUE_DES_CANDIDATS)
   })
 })

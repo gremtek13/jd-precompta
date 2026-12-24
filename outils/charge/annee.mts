@@ -3,8 +3,8 @@
 //
 // Mode d'emploi, depuis la racine du dépôt (`tsx` n'est pas une dépendance : le lanceur passe par Vite, déjà installé) :
 //
-//     node outils/charge/lancer.mjs            # l'année N, puis 2N
-//     node outils/charge/lancer.mjs 1 2 4      # d'autres facteurs de volume
+//     node outils/charge/lancer.mjs            # l'année N, puis 2N, puis deux années N de suite (2025 et 2026)
+//     node outils/charge/lancer.mjs 1 2 4      # d'autres facteurs de volume (« 2ans » : les deux années de suite)
 //     node --cpu-prof --cpu-prof-dir=<dossier> outils/charge/lancer.mjs 1 --seul=piste   # une mesure, pour un profil
 //
 // (`npx tsx outils/charge/annee.mts` marche aussi là où `tsx` est installé.) Le banc n'entre pas dans `npm test` : un temps
@@ -53,7 +53,7 @@ import { prealablesDeValidation } from '../../src/lib/prealablesValidation'
 import { paiementsDesPieces, piecesPayees } from '../../src/lib/rattachement'
 import { concurrentesDuLot } from '../../src/lib/concurrentesDuLot'
 import { recettesDeCaisseDuDossier, recettesPourLesMoteurs } from '../../src/lib/recettesDeCaisse'
-import { justificatifPossible, planAffectationParRegles } from '../../src/lib/reglesAffectation'
+import { planAffectationParRegles, signalDuJustificatifPossible } from '../../src/lib/reglesAffectation'
 import { jonctionsParCompte, releveParCompte } from '../../src/lib/releveParCompte'
 import { AUCUNE_SAISIE_2035 } from '../../src/lib/saisies2035'
 import { calculerSituationIntermediaire } from '../../src/lib/situationIntermediaire'
@@ -62,7 +62,9 @@ import type { OperationCaisse } from '../../src/lib/types'
 import { SANS_ACOMPTE, ventesFacturees } from '../../src/lib/ventesFacturees'
 import { ventesDeLaChecklist } from '../../src/lib/ventesDeLaChecklist'
 import { virementsInternes, virementsInternesHorsDesLots } from '../../src/lib/virementsInternes'
-import { ANNEE, BANQUES, CATEGORIES, D, genererAnnee, LECTURE_DES_COMPTES, MODELE, PLAN } from '../../src/test/anneeDeCharge'
+import { ANNEE, BANQUES, CATEGORIES, COMPTE_PRINCIPAL, D, genererAnnee, LECTURE_DES_COMPTES, MODELE, PLAN, type AnneeDeCharge } from '../../src/test/anneeDeCharge'
+import { relevesQuiNeTiennentPlus } from '../../src/lib/relevesQuiNeTiennentPlus'
+import { partagerAvecLesJumeaux, periodesDesRelevesQuiTiennent } from '../../src/lib/jumeauxALImport'
 import { SORTIES_ABSENTES } from '../../src/lib/sortieDImmobilisation'
 import { PARTS_PERSONNELLES_ABSENTES } from '../../src/lib/partsPersonnellesDesMoteurs'
 import { VEHICULES_AU_REEL_ABSENTS } from '../../src/lib/vehiculesAuReelDeLa2035'
@@ -91,7 +93,47 @@ function resumer(r: unknown): string {
   return `${JSON.stringify(r)?.length ?? 0} octets`
 }
 
-function mesurer(k: number): Map<string, number | string> {
+// DEUX ANNÉES DE SUITE (24/12/2026) : le premier dossier réel entre avec 2025 entière, puis 2026 — les écrans lisent alors tout
+// le relevé, toutes les pièces et tout le brouillon du dossier, et l'exercice 2026 ne s'en tire qu'une part. L'année du banc,
+// recopiée un an plus tôt (dates, identifiants et numéros décalés), précède celle de 2026 dans chaque liste.
+function versLAnneePrecedente<T>(x: T): T {
+  return JSON.parse(JSON.stringify(x).replaceAll(`"${ANNEE}-`, `"${ANNEE - 1}-`).replaceAll('00000000-0000-4000-8', '00000000-0000-4000-9')
+    .replaceAll(`F${ANNEE}-`, `F${ANNEE - 1}-`)) as T
+}
+
+function deuxAnneesDeSuite(assujetti: boolean): AnneeDeCharge {
+  const n = genererAnnee(1, assujetti)
+  const avant = <T,>(liste: readonly T[]) => [...versLAnneePrecedente(liste), ...liste]
+  const ecrituresLibres = [...versLAnneePrecedente(n.ecrituresLibres).map((e) => ({ ...e, exercice: ANNEE - 1 })), ...n.ecrituresLibres]
+  return {
+    ...n,
+    pieces: avant(n.pieces), lignes: avant(n.lignes), controles: avant(n.controles), cotisations: avant(n.cotisations),
+    immobilisations: avant(n.immobilisations), operations: avant(n.operations), factures: avant(n.factures), lignesDeFacture: avant(n.lignesDeFacture),
+    encaissements: avant(n.encaissements), parts: avant(n.parts), paiementsAm: avant(n.paiementsAm), associationsAm: avant(n.associationsAm),
+    facturesAm: avant(n.facturesAm), importsAm: avant(n.importsAm), importsFactureAm: avant(n.importsFactureAm), ecrituresLibres,
+    brouillon: avant(n.brouillon), caisseLue: { ...n.caisseLue, lignes: avant(n.operations) },
+    sourcesEcritures: {
+      ...n.sourcesEcritures, factures: avant(n.sourcesEcritures.factures), lignes: avant(n.sourcesEcritures.lignes),
+      encaissements: avant(n.sourcesEcritures.encaissements), parts: avant(n.sourcesEcritures.parts), mouvements: avant(n.sourcesEcritures.mouvements),
+    },
+    compositionDesVentes: avant(n.compositionDesVentes), libres: { etat: 'lues', ecritures: ecrituresLibres, auteurs: new Map() },
+  }
+}
+
+// UN RELEVÉ DE 300 LIGNES À IMPORTER (les jumeaux à l'import, lib/jumeauxALImport.ts) : trois cents opérations du compte principal
+// qui se suivent, au milieu de l'année — un tiers déjà au relevé à l'identique, un tiers sous un autre libellé du même mouvement
+// (le même mois sous un autre format), un tiers nouvelles (un montant que le relevé n'a pas).
+function fichierDe300Lignes(a: AnneeDeCharge): { date: string; libelle: string; montant: number }[] {
+  const duCompte = a.lignes.filter((l) => l.compte_bancaire_id === COMPTE_PRINCIPAL && l.date >= `${ANNEE}-01-01`).sort((x, y) => x.date.localeCompare(y.date))
+  const debut = Math.max(0, Math.floor(duCompte.length / 2) - 150)
+  return duCompte.slice(debut, debut + 300).map((l, i) => ({
+    date: l.date,
+    libelle: i % 3 === 1 ? `${l.libelle} REF ${i}` : l.libelle,
+    montant: i % 3 === 2 ? l.montant + 0.37 : l.montant,
+  }))
+}
+
+function mesurer(k: number | '2ans'): Map<string, number | string> {
   const resultats = new Map<string, number | string>()
   const t = <R,>(nom: string, f: () => R, resume: (r: R) => string = resumer) => {
     if (SEUL !== null && !nom.includes(SEUL)) return
@@ -101,7 +143,7 @@ function mesurer(k: number): Map<string, number | string> {
   }
 
   for (const assujetti of [false, true]) {
-    const a = genererAnnee(k, assujetti)
+    const a = k === '2ans' ? deuxAnneesDeSuite(assujetti) : genererAnnee(k, assujetti)
     resultats.set(`volumes (${assujetti ? 'assujetti' : 'exonéré'})`, `${a.pieces.length} pièces, ${a.lignes.length} mouvements, ${a.brouillon.length} lignes au brouillon, `
       + `${a.factures.length} factures, ${a.paiementsAm.length} paiements AM`)
     const brouillon = a.brouillon
@@ -149,6 +191,19 @@ function mesurer(k: number): Map<string, number | string> {
       const releve = releveParCompte(LECTURE_DES_COMPTES, a.lignes, a.controles)
       return releve.etat === 'parts' ? rupturesDesReleves(jonctionsParCompte(releve.parts)) : []
     })
+    // LA COUVERTURE RELUE (lib/couvertureRelue.ts) : les relevés qui ne tiennent plus, compte par compte (la carte de l'onglet
+    // Banque et l'attention de la Vue d'ensemble), puis les jours que couvrent ceux du compte principal (l'aperçu d'un import).
+    t('Banque — relevés qui ne tiennent plus (couverture relue)', () => {
+      const releve = releveParCompte(LECTURE_DES_COMPTES, a.lignes, a.controles)
+      return releve.etat === 'parts' ? relevesQuiNeTiennentPlus(releve.parts) : releve.etat
+    }, (r) => (Array.isArray(r) ? `${r.length} relevés qui ne tiennent plus` : String(r)))
+    const lignesDuPrincipal = a.lignes.filter((l) => l.compte_bancaire_id === COMPTE_PRINCIPAL)
+    const controlesDuPrincipal = a.controles.filter((c) => c.compte_bancaire_id === COMPTE_PRINCIPAL)
+    t('Import — jours couverts par les relevés qui tiennent (compte principal)', () => periodesDesRelevesQuiTiennent(controlesDuPrincipal, lignesDuPrincipal))
+    const couvertes = periodesDesRelevesQuiTiennent(controlesDuPrincipal, lignesDuPrincipal)
+    const fichier = fichierDe300Lignes(a)
+    t('Import — jumeaux d\'un relevé de 300 lignes', () => partagerAvecLesJumeaux(fichier, lignesDuPrincipal, couvertes, new Set()),
+      (r) => `${r.nouvelles.length} nouvelles, ${r.dejaPresentes} déjà présentes, ${r.jumeaux.length} jumeaux dont ${r.retenus} retenus`)
     const luAm = {
       etat: 'lus' as const,
       paiements: { lignes: a.paiementsAm, complete: true, motif: null },
@@ -188,8 +243,9 @@ function mesurer(k: number): Map<string, number | string> {
         pieces: justificatifs, piecesRapprochees, restesARegler: new Map<string, number>(), paiements, cotisations: a.cotisations,
         cotisationsRapprochees, ventes: candidats, facturesSources: ventes.sources,
       }
+      const signal = signalDuJustificatifPossible(j)
       return planAffectationParRegles(a.lignes, a.regles, CATEGORIES, assujetti, (l) => {
-        const justificatif = justificatifPossible(l, j)
+        const justificatif = signal(l)
         if (justificatif) return justificatif
         if (notesRembourseesPeutEtre(l, a.pieces, piecesRapprochees, ventes.sources, MODELE.mode).length > 0) return RAISON_REMBOURSEMENT_D_UNE_NOTE
         return null
@@ -202,12 +258,12 @@ function mesurer(k: number): Map<string, number | string> {
       pieces: justificatifs, piecesRapprochees, restesARegler: new Map<string, number>(), paiements, cotisations: a.cotisations,
       cotisationsRapprochees, ventes: candidats, facturesSources: ventes.sources,
     }
-    t('Banque — justificatif possible de chaque mouvement', () => a.lignes.map((l) => justificatifPossible(l, justificatifsDuSignal)),
+    t('Banque — justificatif possible de chaque mouvement', () => a.lignes.map(signalDuJustificatifPossible(justificatifsDuSignal)),
       (r) => `${r.filter((x) => x !== null).length} signalés sur ${r.length}`)
     const piecesEnDevise = justificatifs.map((p, i) => (i % 10 !== 0 ? p : {
       ...p, devise: 'USD', montant_devise: p.montant_ttc, taux_change: i % 20 === 0 ? null : 1, montant_ttc: i % 20 === 0 ? null : p.montant_ttc,
     }))
-    t('Banque — justificatif possible de chaque mouvement, une pièce sur dix en devise', () => a.lignes.map((l) => justificatifPossible(l, {
+    t('Banque — justificatif possible de chaque mouvement, une pièce sur dix en devise', () => a.lignes.map(signalDuJustificatifPossible({
       ...justificatifsDuSignal, pieces: piecesEnDevise,
     })), (r) => `${r.filter((x) => x !== null).length} signalés sur ${r.length}`)
 
@@ -326,9 +382,10 @@ declare const process: { argv: string[]; version: string; platform: string; arch
 
 // `--seul=<motif>` : les seules mesures dont le nom le contient, trente passes chacune — pour un profil (`node --cpu-prof`).
 const SEUL = process.argv.find((x) => x.startsWith('--seul='))?.slice('--seul='.length) ?? null
-const facteurs = process.argv.slice(2).map(Number).filter((x) => x > 0)
-const liste = facteurs.length > 0 ? facteurs : [1, 2]
+const facteurs: (number | '2ans')[] = process.argv.slice(2).filter((x) => !x.startsWith('--'))
+  .flatMap((x): (number | '2ans')[] => (x === '2ans' ? ['2ans'] : Number(x) > 0 ? [Number(x)] : []))
+const liste: (number | '2ans')[] = facteurs.length > 0 ? facteurs : [1, 2, '2ans']
 const colonnes = liste.map((k) => ({ k, r: mesurer(k) }))
 console.log(`Node ${process.version}, ${process.platform}/${process.arch} — médiane de 5 passes, en ms`)
-console.log(['mesure', ...colonnes.map((c) => `${c.k}N`)].join(' | '))
+console.log(['mesure', ...colonnes.map((c) => (c.k === '2ans' ? '2 années' : `${c.k}N`))].join(' | '))
 for (const nom of colonnes[0].r.keys()) console.log([nom, ...colonnes.map((c) => String(c.r.get(nom)))].join(' | '))

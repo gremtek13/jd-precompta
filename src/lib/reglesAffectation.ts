@@ -1,6 +1,6 @@
 import { planDuMouvement, type BanquesDuDossier } from './banqueDuMouvement'
 import {
-  echeancesEnFace, JOURS_TOLERANCE, libelleExploitable, piecesDuMemeMontant, piecesEnDeviseEnFace, sensCoherent, tiersConfirmeParBanque,
+  echeancesEnFace, JOURS_TOLERANCE, libelleExploitable, motsDuLibelle, motsIdentifiants, motsSeConfirment, piecesEnFaceDuReleve, sensCoherent,
   type CotisationRapprochable,
 } from './appariementBanque'
 import { ecritureDuMouvement, natureDuCompte, refusAffectation, type LigneEcritureMouvement } from './affectationBanque'
@@ -242,57 +242,112 @@ export const PHRASE_DEVISE_SANS_TAUX_SENS_CONTRAIRE = `Une pièce en devise, dat
 // comptait à côté de lui. Et le montant se cherche DANS LES DEUX SENS (`piecesDuMemeMontant`) : une pièce de sens
 // contraire n'est jamais proposée au rapprochement, mais le mouvement en est peut-être le remboursement.
 export function justificatifPossible(ligne: LigneBancaire, justificatifs: JustificatifsDuDossier): string | null {
+  return signalDuJustificatifPossible(justificatifs)(ligne)
+}
+
+// LE SIGNAL POUR TOUT UN RELEVÉ (le banc de charge du 24/12/2026) : `justificatifPossible`, préparé UNE fois sur les justificatifs
+// du dossier puis posé à chaque mouvement — le lot des règles le pose à chaque mouvement qu'une règle prend, jusqu'au relevé
+// entier. Chaque question jugeait toutes les pièces pour chaque mouvement, et normalisait le tiers de chaque pièce et le libellé
+// du mouvement pour chaque paire : un produit mouvements × pièces. Les pièces en face se cherchent dans un index par montant
+// (`piecesEnFaceDuReleve`) ; les tiers des pièces libres se normalisent une fois, réunis par tiers (le sens qu'une de ses pièces
+// attend), et se rangent sous les cinq premières lettres de chacun de leurs mots : un mot du tiers et un mot du libellé qui se
+// confirment (`motsSeConfirment`, l'un commence par l'autre, cinq lettres au moins chacun) partagent ces cinq lettres. Les mêmes
+// questions, dans le même ordre, le même rendu (chargeEmpreintes.test.ts). Les justificatifs ne doivent pas changer après l'appel.
+const LETTRES_DE_L_INDEX_DES_TIERS = 5
+
+interface TiersDesPiecesLibres {
+  mots: readonly string[]
+  // Une pièce de ce tiers attend-elle un crédit (`positif`), un débit (`negatif`) : le prédicat de `sensCoherent`.
+  positif: boolean
+  negatif: boolean
+}
+
+function attendUnCredit(p: Piece): boolean {
+  return (p.type_piece === 'vente') !== ((p.montant_ttc ?? 0) < 0)
+}
+
+export function signalDuJustificatifPossible(justificatifs: JustificatifsDuDossier): (ligne: LigneBancaire) => string | null {
   const sources = justificatifs.facturesSources
-  const memeMontant = piecesDuMemeMontant(ligne, justificatifs.pieces, justificatifs.piecesRapprochees, sources)
-  if (memeMontant.some((p) => sensCoherent(p, ligne))) {
-    return 'Une pièce du même montant attend un rapprochement.'
+  const enFace = piecesEnFaceDuReleve(justificatifs.pieces, justificatifs.piecesRapprochees, sources)
+  const parTiers = new Map<string, TiersDesPiecesLibres>()
+  const tiersParLettres = new Map<string, TiersDesPiecesLibres[]>()
+  for (const p of justificatifs.pieces) {
+    if (!p.tiers || justificatifs.piecesRapprochees.has(p.id) || exemplaireDUneSource(p, sources)) continue
+    let t = parTiers.get(p.tiers)
+    if (t === undefined) {
+      t = { mots: motsIdentifiants(p.tiers), positif: false, negatif: false }
+      parTiers.set(p.tiers, t)
+      for (const lettres of new Set(t.mots.map((m) => m.slice(0, LETTRES_DE_L_INDEX_DES_TIERS)))) {
+        const groupe = tiersParLettres.get(lettres)
+        if (groupe) groupe.push(t)
+        else tiersParLettres.set(lettres, [t])
+      }
+    }
+    if (attendUnCredit(p)) t.positif = true
+    else t.negatif = true
   }
-  if (memeMontant.length > 0) {
-    return 'Une pièce du même montant, de sens contraire, n’est rapprochée d’aucun mouvement : ce mouvement en est peut-être le remboursement.'
+  const avecUnReste = justificatifs.pieces.filter((p) => justificatifs.restesARegler.get(p.id) != null && !exemplaireDUneSource(p, sources))
+  const motsDuTiers = new Map<string, readonly string[]>()
+  const motsDe = (tiers: string | null): readonly string[] => {
+    if (!tiers) return []
+    let mots = motsDuTiers.get(tiers)
+    if (mots === undefined) motsDuTiers.set(tiers, mots = motsIdentifiants(tiers))
+    return mots
   }
-  // Une pièce EN DEVISE, à la fourchette de change près (RAPP2-Q3 (A)) : l'égalité au centime ne la voit jamais.
-  const { auChangePres, sansTaux } = piecesEnDeviseEnFace(ligne, justificatifs.pieces, justificatifs.piecesRapprochees, sources)
-  if (auChangePres.some((p) => sensCoherent(p, ligne))) {
-    return 'Une pièce en devise, d’un montant compatible au change près, attend un rapprochement.'
+
+  return (ligne) => {
+    const memeMontant = enFace.memeMontant(ligne)
+    if (memeMontant.some((p) => sensCoherent(p, ligne))) {
+      return 'Une pièce du même montant attend un rapprochement.'
+    }
+    if (memeMontant.length > 0) {
+      return 'Une pièce du même montant, de sens contraire, n’est rapprochée d’aucun mouvement : ce mouvement en est peut-être le remboursement.'
+    }
+    // Une pièce EN DEVISE, à la fourchette de change près (RAPP2-Q3 (A)) : l'égalité au centime ne la voit jamais.
+    const { auChangePres, sansTaux } = enFace.enDevise(ligne)
+    if (auChangePres.some((p) => sensCoherent(p, ligne))) {
+      return 'Une pièce en devise, d’un montant compatible au change près, attend un rapprochement.'
+    }
+    if (auChangePres.length > 0) {
+      return 'Une pièce en devise, d’un montant compatible au change près, de sens contraire, n’est rapprochée d’aucun mouvement : '
+        + 'ce mouvement en est peut-être le remboursement.'
+    }
+    // UNE PIÈCE EN DEVISE DONT LE TAUX MANQUE (RAPP2-Q3 (A)) : sans montant en euros, la fourchette n'a rien à comparer ; le
+    // signal tombe du côté prudent, quel que soit le montant, et dit ce qui manque. Son sens se lit à son montant d'origine.
+    if (sansTaux.some((p) => sensCoherent({ ...p, montant_ttc: p.montant_devise }, ligne))) {
+      return PHRASE_DEVISE_SANS_TAUX
+    }
+    if (sansTaux.length > 0) return PHRASE_DEVISE_SANS_TAUX_SENS_CONTRAIRE
+    if (echeancesEnFace(ligne, justificatifs.cotisations, justificatifs.cotisationsRapprochees).length > 0) {
+      return 'Une échéance de cotisation du même montant attend un rapprochement.'
+    }
+    // Une pièce libre de ce tiers, dans le sens du mouvement (`sensCoherent`, `tiersConfirmeParBanque`), cherchée par l'index.
+    const motsBanque = motsDuLibelle(libelleExploitable(ligne))
+    const sens = ligne.montant > 0 ? 'positif' : ligne.montant < 0 ? 'negatif' : null
+    if (sens !== null && motsBanque.some((b) => (tiersParLettres.get(b.slice(0, LETTRES_DE_L_INDEX_DES_TIERS)) ?? [])
+      .some((t) => t[sens] && motsSeConfirment(t.mots, motsBanque)))) {
+      return 'Un justificatif de ce tiers n’est rapproché d’aucun mouvement.'
+    }
+    // UNE PIÈCE PAYÉE EN PARTIE ATTEND SON SOLDE : rapprochée de son acompte, elle échappait aux deux questions
+    // précédentes, et le solde affecté en lot aurait compté la dépense une seconde fois — la 2035 compte déjà la pièce
+    // entière, son reste à la date de la facture. Le même tiers, ou le montant du reste, suffit à la soupçonner.
+    if (avecUnReste.some((p) => {
+      const reste = justificatifs.restesARegler.get(p.id) as number
+      return sensCoherent(p, ligne)
+        && (motsSeConfirment(motsDe(p.tiers), motsBanque) || Math.round(Math.abs(ligne.montant) * 100) === Math.round(reste * 100))
+    })) {
+      return 'Une pièce payée en partie attend son solde : ce mouvement le règle peut-être.'
+    }
+    // LE REJET D'UN PAIEMENT (REJET-Q1) : un paiement du même montant, de l'autre sens, rapproché d'une pièce peu avant ce
+    // mouvement. Affecté en lot à une catégorie, le crédit d'un prélèvement rejeté compterait comme une recette pendant que la
+    // pièce resterait payée ; il se rapproche d'elle, comme son rejet, depuis sa fiche.
+    if (rejetPossible(ligne, justificatifs.pieces, justificatifs.paiements)) {
+      return 'Un paiement du même montant, de l’autre sens, est rapproché d’une pièce : ce mouvement en est peut-être le rejet.'
+    }
+    // UNE VENTE FACTURÉE ATTEND SON ENCAISSEMENT (étape VF5e) : affecté à une recette, ce crédit compterait à côté de
+    // l'encaissement de la facture qu'il règle — la même vente deux fois. De même d'un débit qu'une contre-passation attend.
+    return justificatifDeLaVente(justificatifs.ventes, ligne)
   }
-  if (auChangePres.length > 0) {
-    return 'Une pièce en devise, d’un montant compatible au change près, de sens contraire, n’est rapprochée d’aucun mouvement : '
-      + 'ce mouvement en est peut-être le remboursement.'
-  }
-  // UNE PIÈCE EN DEVISE DONT LE TAUX MANQUE (RAPP2-Q3 (A)) : sans montant en euros, la fourchette n'a rien à comparer ; le
-  // signal tombe du côté prudent, quel que soit le montant, et dit ce qui manque. Son sens se lit à son montant d'origine.
-  if (sansTaux.some((p) => sensCoherent({ ...p, montant_ttc: p.montant_devise }, ligne))) {
-    return PHRASE_DEVISE_SANS_TAUX
-  }
-  if (sansTaux.length > 0) return PHRASE_DEVISE_SANS_TAUX_SENS_CONTRAIRE
-  if (echeancesEnFace(ligne, justificatifs.cotisations, justificatifs.cotisationsRapprochees).length > 0) {
-    return 'Une échéance de cotisation du même montant attend un rapprochement.'
-  }
-  const libelle = libelleExploitable(ligne)
-  if (justificatifs.pieces.some((p) =>
-    !justificatifs.piecesRapprochees.has(p.id) && !exemplaireDUneSource(p, sources) && sensCoherent(p, ligne)
-    && tiersConfirmeParBanque(p.tiers, libelle))) {
-    return 'Un justificatif de ce tiers n’est rapproché d’aucun mouvement.'
-  }
-  // UNE PIÈCE PAYÉE EN PARTIE ATTEND SON SOLDE : rapprochée de son acompte, elle échappait aux deux questions
-  // précédentes, et le solde affecté en lot aurait compté la dépense une seconde fois — la 2035 compte déjà la pièce
-  // entière, son reste à la date de la facture. Le même tiers, ou le montant du reste, suffit à la soupçonner.
-  if (justificatifs.pieces.some((p) => {
-    const reste = justificatifs.restesARegler.get(p.id)
-    return reste != null && !exemplaireDUneSource(p, sources) && sensCoherent(p, ligne)
-      && (tiersConfirmeParBanque(p.tiers, libelle) || Math.round(Math.abs(ligne.montant) * 100) === Math.round(reste * 100))
-  })) {
-    return 'Une pièce payée en partie attend son solde : ce mouvement le règle peut-être.'
-  }
-  // LE REJET D'UN PAIEMENT (REJET-Q1) : un paiement du même montant, de l'autre sens, rapproché d'une pièce peu avant ce
-  // mouvement. Affecté en lot à une catégorie, le crédit d'un prélèvement rejeté compterait comme une recette pendant que la
-  // pièce resterait payée ; il se rapproche d'elle, comme son rejet, depuis sa fiche.
-  if (rejetPossible(ligne, justificatifs.pieces, justificatifs.paiements)) {
-    return 'Un paiement du même montant, de l’autre sens, est rapproché d’une pièce : ce mouvement en est peut-être le rejet.'
-  }
-  // UNE VENTE FACTURÉE ATTEND SON ENCAISSEMENT (étape VF5e) : affecté à une recette, ce crédit compterait à côté de
-  // l'encaissement de la facture qu'il règle — la même vente deux fois. De même d'un débit qu'une contre-passation attend.
-  return justificatifDeLaVente(justificatifs.ventes, ligne)
 }
 
 export interface PropositionRegle {
