@@ -188,7 +188,7 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   ['src/lib/paiementsAssuranceMaladieLecture.ts', 5, VOIX_CLIENT],
   ['src/lib/paiementsAssuranceMaladieVue.ts', 24, VOIX_CLIENT],
   ['src/lib/parametresFacturationVue.ts', 20, VOIX_CLIENT],
-  ['src/lib/piecesJointesEcarteesClient.ts', 21, VOIX_CLIENT],
+  ['src/lib/piecesJointesEcarteesClient.ts', 24, VOIX_CLIENT], // 24 depuis PATIENT-DOC-Q1 (A) : la consigne du numéro de sécurité sociale lu
   ['src/lib/previsionsPubliees.ts', 21, VOIX_CLIENT],
   ['src/lib/previsionsPublieesLecture.ts', 5, VOIX_CLIENT],
   ['src/lib/projectionDeLaSimulation.ts', 4, VOIX_CLIENT],
@@ -196,6 +196,7 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   ['src/lib/receptionPlateforme.ts', 1, VOIX_CLIENT],
   ['src/lib/recettesDeCaisse.ts', 2, VOIX_CLIENT],
   ['src/lib/refusDesBordereaux.ts', 4, VOIX_CLIENT],
+  ['src/lib/refusDesNumerosDeSecuriteSociale.ts', 3, VOIX_CLIENT],
   ['src/lib/reglements.ts', 1, VOIX_CLIENT],
   ['src/lib/remplacementDesJourneesAssuranceMaladie.ts', 8, VOIX_CLIENT],
   ['src/lib/resteAEnvoyer.ts', 2, VOIX_CLIENT],

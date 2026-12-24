@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { REFUS_D_UN_BORDEREAU_LU } from './refusDesBordereaux'
+import { REFUS_D_UN_NUMERO_DE_SECURITE_SOCIALE_LU } from './refusDesNumerosDeSecuriteSociale'
 
 // Client Supabase et extraction simulés (même motif que packGenerator.test.ts) : ce module est fait
 // d'appels à la base, au stockage et à l'Edge Function d'extraction.
@@ -16,6 +17,7 @@ const etat = {
   extraction: null as Record<string, unknown> | null,
   extractionLeve: false,
   extractionBordereau: false,
+  extractionNumero: false,
   // Plafond du serveur (« Max rows » de PostgREST, qui ne se signale pas) et total annoncé quand le
   // test veut le faire mentir.
   plafond: null as number | null,
@@ -117,6 +119,7 @@ vi.mock('./extraction', async (importOriginal) => {
     extractPiece: async () => {
       if (etat.extractionLeve) throw new Error('Textract indisponible')
       if (etat.extractionBordereau) throw Object.assign(new Error('Ce document a la forme d’un bordereau'), { code: 'bordereau' })
+      if (etat.extractionNumero) throw Object.assign(new Error('Ce document porte un numéro de sécurité sociale.'), { code: 'numero_de_securite_sociale' })
       return etat.extraction
     },
   }
@@ -166,6 +169,7 @@ beforeEach(() => {
   etat.extraction = { classification: 'facture', date_piece: '2026-03-10', tiers: 'EDF', montant_ttc: 120, confiance: 'haute' }
   etat.extractionLeve = false
   etat.extractionBordereau = false
+  etat.extractionNumero = false
   journal.length = 0
   corpsDeposes.length = 0
 })
@@ -218,6 +222,22 @@ describe('importerFichierDossier — un bordereau reconnu à la lecture', () => 
       dossierId: 'd1', file: new File(['photo'], 'photo.jpg', { type: 'image/jpeg' }), sousDossierId: null, hashsConnus: hashs, userId: 'u1',
     })
     expect(issue).toEqual({ statut: 'erreur', message: `Non importé : ${REFUS_D_UN_BORDEREAU_LU}`, definitif: true })
+    expect(hashs.size).toBe(0)
+    expect(journal).toEqual([])
+    expect(corpsDeposes).toEqual([])
+  })
+})
+
+// UN DOCUMENT QUI PORTE UN NUMÉRO DE SÉCURITÉ SOCIALE (PATIENT-DOC-Q1 (A), préparé le 24/12/2026) : reconnu à la lecture, avant
+// l'envoi ; un refus définitif, que le lot ne rejoue pas (lib/rejeuDuLot.ts).
+describe('importerFichierDossier — un numéro de sécurité sociale reconnu à la lecture', () => {
+  it('n’envoie rien au stockage, ne retient pas l’empreinte, et dit le refus au cabinet', async () => {
+    etat.extractionNumero = true
+    const hashs = new Set<string>()
+    const issue = await importerFichierDossier({
+      dossierId: 'd1', file: new File(['photo'], 'ordonnance.jpg', { type: 'image/jpeg' }), sousDossierId: null, hashsConnus: hashs, userId: 'u1',
+    })
+    expect(issue).toEqual({ statut: 'erreur', message: `Non importé : ${REFUS_D_UN_NUMERO_DE_SECURITE_SOCIALE_LU}`, definitif: true })
     expect(hashs.size).toBe(0)
     expect(journal).toEqual([])
     expect(corpsDeposes).toEqual([])

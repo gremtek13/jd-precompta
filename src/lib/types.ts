@@ -2376,8 +2376,10 @@ export interface PieceJointeEcartee {
   // `depot` (ligne 22.8, migration `pieces_jointes_ecartees_depot`) : le dépôt a échoué ; `vide` (ligne 22.91, migration
   // `pieces_jointes_ecartees_vide`) : arrivée vide ; `bordereau` (BOR6, migration `pieces_jointes_ecartees_bordereau`, en
   // production depuis le 21/11/2026) : un PDF qui a la forme d'un bordereau de télétransmission (des noms de patients),
-  // écarté avant tout dépôt par receive-email depuis le 22/11/2026.
-  raison: 'format' | 'taille' | 'depot' | 'vide' | 'bordereau'
+  // écarté avant tout dépôt par receive-email depuis le 22/11/2026 ; `numero_de_securite_sociale` (PATIENT-DOC-Q1 (A), la préparée 71
+  // `pieces_jointes_ecartees_numero_de_securite_sociale`, PAS ENCORE EN BASE) : une pièce jointe dont la lecture d'extract-piece porte
+  // un numéro de sécurité sociale, que receive-email n'écrit que sa constante levée — aucune ligne ne la porte avant la migration.
+  raison: 'format' | 'taille' | 'depot' | 'vide' | 'bordereau' | 'numero_de_securite_sociale'
   // Le poids de la pièce jointe, en octets : zéro pour une pièce jointe arrivée vide, et pour elle seule ; plus de zéro
   // pour toute autre (`pieces_jointes_ecartees_octets`) ; inconnu (null) pour un dépôt échoué avant toute lecture, et pour
   // lui seul (`pieces_jointes_ecartees_poids_connu`).

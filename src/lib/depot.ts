@@ -20,6 +20,7 @@ import { TYPE_D_UN_RELEVE_OFX_QIF } from './releveOfxQifDuPraticien'
 import { fichierADeposer } from './pieceADeposer'
 import { REFUS_D_UN_BORDEREAU_AU_CLIENT, REFUS_D_UN_BORDEREAU_LU_AU_CLIENT, type SorteDuRefusDUnBordereau } from './refusDesBordereaux'
 import { lireAuDepot } from './lectureAuDepot'
+import { REFUS_D_UN_NUMERO_DE_SECURITE_SOCIALE_LU_AU_CLIENT } from './refusDesNumerosDeSecuriteSociale'
 import { REMEDE_D_UNE_PHOTO_HEIC_AU_CLIENT } from './retourDuDepot'
 import { confianceDeLExtraction } from './dateDeduite'
 import { auteurDuDepot, CASE_DOSSIER_PREVUE, REFUS_VERIFICATION_DU_COMPTE_ECHOUEE, demandeDuDoublonAuDepot, doublonDuRendu } from './caseDossier'
@@ -167,6 +168,8 @@ export async function deposerFichier(dossierId: string, fichierChoisi: File, has
     if (!estUnReleve && textractPeutLire(file.name) && !pdfTropLourdPourEtreLu({ name: file.name, size: file.size, type: pret.type })) {
       const lecture = await lireAuDepot(file, file.name)
       if (lecture.etat === 'bordereau') return { statut: 'erreur', message: REFUS_D_UN_BORDEREAU_LU_AU_CLIENT, bordereau: 'lecture' }
+      // Un numéro de sécurité sociale lu (PATIENT-DOC-Q1 (A)) : extract-piece n'a rien cité ni rendu, et rien ne part au stockage.
+      if (lecture.etat === 'numero_de_securite_sociale') return { statut: 'erreur', message: REFUS_D_UN_NUMERO_DE_SECURITE_SOCIALE_LU_AU_CLIENT }
       extraction = lecture.etat === 'lue' ? lecture.extraction : null // best-effort : à compléter par le cabinet si ratée
     }
 

@@ -88,6 +88,7 @@ describe('le tableau du banc des migrations préparées', () => {
     // Puis 66, 67, 68 (20/12/2026) et 69 (22/12/2026) préparées, avant C7 : dix-sept et e7a. Puis 57 collée par le cabinet le
     // 24/12/2026 (333, sous 20261220120000), retirée du tableau et de la chaîne : restent les seize de la chaîne et e7a. Puis 64
     // collée par le cabinet le même jour (334, sous 20261220143000), retirée de même : restent les quinze de la chaîne et e7a.
+    // Puis 71 (PATIENT-DOC-Q1 (A), `pieces_jointes_ecartees_numero_de_securite_sociale`) préparée le même jour, avant C7 : seize et e7a.
     expect(fichiersPrepares.length).toBeGreaterThanOrEqual(11)
     const nommes = tableau.preparees.map((p) => p.fichier).sort()
     expect(nommes).toEqual(fichiersPrepares)

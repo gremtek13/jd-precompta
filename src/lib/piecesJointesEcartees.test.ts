@@ -34,6 +34,8 @@ if (NOMS_DU_VIDE.length !== 1) {
 }
 const MIGRATION_VIDE = readFileSync(new URL(NOMS_DU_VIDE[0], SCHEMA), 'utf8')
 const MIGRATION_BORDEREAU = readFileSync(new URL('../../supabase/schema/20261121195200_pieces_jointes_ecartees_bordereau.sql', import.meta.url), 'utf8')
+// La sixième raison (PATIENT-DOC-Q1 (A)), préparée, pas appliquée : la préparée 71.
+const MIGRATION_NUMEROS = readFileSync(new URL('../../supabase/preparees/20261224120000_pieces_jointes_ecartees_numero_de_securite_sociale.sql', import.meta.url), 'utf8')
 const RECEIVE_EMAIL = readFileSync(new URL('../../supabase/functions/receive-email/index.ts', import.meta.url), 'utf8')
 
 const D = 'd1'
@@ -242,18 +244,33 @@ describe('la table, la fonction qui l’écrit et l’écran disent la même cho
     const enVigueur = /add constraint pieces_jointes_ecartees_raison check \(raison in \(([^)]*)\)\)/.exec(MIGRATION_BORDEREAU)
     const raisonsDeLaBase = [...(enVigueur?.[1] ?? '').matchAll(/'(\w+)'/g)].map((m) => m[1])
     expect(raisonsDeLaBase).toEqual(['format', 'taille', 'depot', 'vide', 'bordereau'])
+    // La sixième (PATIENT-DOC-Q1 (A)), préparée : la préparée 71 remplace la contrainte par les cinq et elle, et rien d'autre.
+    expect(MIGRATION_NUMEROS).toMatch(/drop constraint pieces_jointes_ecartees_raison;/i)
+    const preparee = /add constraint pieces_jointes_ecartees_raison check \(raison in \(([^)]*)\)\)/.exec(MIGRATION_NUMEROS)
+    const raisonsPreparees = [...(preparee?.[1] ?? '').matchAll(/'(\w+)'/g)].map((m) => m[1])
+    expect(raisonsPreparees).toEqual([...raisonsDeLaBase, 'numero_de_securite_sociale'])
+    expect(MIGRATION_NUMEROS).not.toMatch(/(drop|add) constraint pieces_jointes_ecartees_(octets|poids_connu)\b/i)
     const appels = [...RECEIVE_EMAIL.matchAll(/noterLaPieceJointeEcartee\(supabase, dossier\.id, email_id, fichier\.id, "(\w+)", ([\w.]+)\)/g)]
-    // La fonction en écrit exactement autant, `bordereau` sous sa constante, levée le 22/11/2026 (BOR6R-Q1).
-    expect([...new Set(appels.map((m) => m[1]))].sort()).toEqual([...raisonsDeLaBase].sort())
+    // La fonction en écrit exactement autant, `bordereau` sous sa constante, levée le 22/11/2026 (BOR6R-Q1), et la sixième sous la
+    // sienne, BAISSÉE tant que la préparée 71 n'est pas en base : écrite plus tôt, la base la refuserait (23514) et la pièce jointe
+    // passerait pour un dépôt échoué.
+    expect([...new Set(appels.map((m) => m[1]))].sort()).toEqual([...raisonsPreparees].sort())
     expect(RECEIVE_EMAIL).toContain('const BORDEREAUX_ECARTES_A_LA_RECEPTION = true')
-    // Chaque raison de la base a sa phrase, et une consigne à elle (format et taille partagent la leur, le format y ajoutant la
-    // photo d'iPhone en HEIC, 19/12/2026).
-    for (const r of raisonsDeLaBase) {
+    expect(RECEIVE_EMAIL.split('const NUMEROS_DE_SECURITE_SOCIALE_ECARTES_A_LA_RECEPTION = false').length).toBe(2)
+    const sixieme = appels.filter((m) => m[1] === 'numero_de_securite_sociale')
+    expect(sixieme).toHaveLength(1)
+    const sousLaConstante = RECEIVE_EMAIL.indexOf('        if (NUMEROS_DE_SECURITE_SOCIALE_ECARTES_A_LA_RECEPTION) {\n')
+    expect(sousLaConstante).toBeGreaterThan(0)
+    expect(sixieme[0].index).toBeGreaterThan(sousLaConstante)
+    expect(sixieme[0].index).toBeLessThan(RECEIVE_EMAIL.indexOf('        } else {\n          nbNumerosEcartesSansTrace++\n', sousLaConstante))
+    // Chaque raison a sa phrase, et une consigne à elle (format et taille partagent la leur, le format y ajoutant la photo
+    // d'iPhone en HEIC, 19/12/2026).
+    for (const r of raisonsPreparees) {
       expect(phraseDeLaRaison({ raison: r as PieceJointeEcartee['raison'], octets: r === 'vide' ? 0 : TAILLE_MAX_PIECE + 1024 })).not.toBe('')
     }
-    const consignes = raisonsDeLaBase.map((r) => ceQueLeCabinetPeutFaire([{ raison: r as PieceJointeEcartee['raison'] }]))
+    const consignes = raisonsPreparees.map((r) => ceQueLeCabinetPeutFaire([{ raison: r as PieceJointeEcartee['raison'] }]))
     expect(consignes[0]).toBe(`${consignes[1]} ${PHOTO_HEIC_AU_CABINET}`)
-    expect(new Set(consignes.slice(1)).size).toBe(4)
+    expect(new Set(consignes.slice(1)).size).toBe(5)
   })
 
   it('le poids : lu pour le format et la taille ; pour un dépôt échoué, inconnu AVANT la lecture, le poids lu après ; zéro pour la vide', () => {
@@ -272,7 +289,7 @@ describe('la table, la fonction qui l’écrit et l’écran disent la même cho
     // poids zéro, sitôt téléchargée ; le format et la taille, au poids téléchargé ; quatre pertes après la lecture, au
     // poids lu (l'exception aussi : inconnu si elle est venue avant). Le bordereau deux fois, au poids téléchargé : sa couche de
     // texte (un PDF), puis, après le doublon, la lecture d'extract-piece (une photo, un PDF numérisé : BOR6, troisième partie),
-    // avant le stockage.
+    // avant le stockage. Le numéro de sécurité sociale (PATIENT-DOC-Q1 (A)), juste après, au poids téléchargé, sous sa constante.
     // Depuis le 19/12/2026, un échec PASSAGER (`echecPassager`) ne se consigne qu'à la dernière tentative de Resend, sous le
     // poids qu'il reçoit : il compte ici sous `passager`, à la même règle du poids qu'un dépôt échoué.
     const appels = [...RECEIVE_EMAIL.matchAll(
@@ -283,8 +300,8 @@ describe('la table, la fonction qui l’écrit et l’écran disent la même cho
     expect(appels.map((m) => `${m[1]}:${m[3]}`)).toEqual([
       'passager:null', 'depot:null', 'passager:null', 'passager:null', 'depot:null',
       'taille:octets', 'vide:0', 'format:bytes.byteLength', 'bordereau:bytes.byteLength',
-      'passager:octets', 'bordereau:bytes.byteLength', 'passager:octets', 'depot:octets', 'passager:octets', 'depot:octets',
-      'passager:octets',
+      'passager:octets', 'bordereau:bytes.byteLength', 'numero_de_securite_sociale:bytes.byteLength', 'passager:octets',
+      'depot:octets', 'passager:octets', 'depot:octets', 'passager:octets',
     ])
     expect(RECEIVE_EMAIL).toContain('await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, pieceJointeId, "depot", poids)')
     const lu = RECEIVE_EMAIL.indexOf('      octets = bytes.byteLength\n')
@@ -340,5 +357,43 @@ describe('le bordereau de télétransmission (BOR6) : dit sans nom, et la consig
     const { aSignaler } = rangerLesEcarts(D, [BORDEREAU(), ecart({ id: 'x8', recue_le: '2026-10-11T08:00:00+00:00' })])
     expect(aSignaler.map((l) => l.id)).toEqual(['x7', 'x8'])
     expect(refusDeMarquerVues({ dossierId: D, lecture: lue([BORDEREAU()]), ids: ['x7'] })).toBeNull()
+  })
+})
+
+describe('le numéro de sécurité sociale lu (PATIENT-DOC-Q1 (A)) : dit sans le numéro, et rien à renvoyer', () => {
+  const NUMERO = () => ecart({ id: 'x9', raison: 'numero_de_securite_sociale', octets: 4120 })
+  const BORDEREAU = () => ecart({ id: 'x7', raison: 'bordereau', octets: 4120 })
+
+  it('sa phrase : reconnu à sa lecture, les données de santé, son poids — sans poids, que la base refuse, rien d’inventé', () => {
+    expect(phraseDeLaRaison(NUMERO())).toBe(
+      `porte un numéro de sécurité sociale, reconnu à sa lecture : un document qui peut porter des données de santé ne se dépose pas (${poids(4120)})`)
+    expect(phraseDeLaRaison({ raison: 'numero_de_securite_sociale', octets: null })).not.toMatch(/\d|octet|Ko|Mo/)
+    expect(phraseDeLaLigneVue({ ...NUMERO(), vue_le: '2026-10-13T09:00:00+00:00' })).toContain('numéro de sécurité sociale')
+  })
+
+  it('seule : ne pas demander de la renvoyer, et ce qui reste chez le praticien ou se remet de la main à la main', () => {
+    const une = ceQueLeCabinetPeutFaire([NUMERO()])
+    expect(une).toBe('Elle porte un numéro de sécurité sociale, reconnu à sa lecture : ne demandez pas au client de la renvoyer, elle '
+      + 'peut porter des données de santé. Une feuille de soins, une ordonnance ou un décompte d’un patient reste chez le praticien ; '
+      + 'un document à son nom (indemnités journalières, attestation) se remet de la main à la main, jamais par e-mail.')
+    expect(une).not.toMatch(/PDF, JPEG|telle quelle|adresse de collecte|Mes pièces|onglet Banque/)
+    expect(ceQueLeCabinetPeutFaire([NUMERO(), NUMERO()])).toMatch(/^Elles portent .* de les renvoyer, elles peuvent porter /)
+  })
+
+  it('avec un bordereau et d’autres : leur consigne d’abord, inchangée, puis celle du bordereau, puis la sienne', () => {
+    const autres = [ecart(), ecart({ raison: 'vide', octets: 0 })]
+    const melee = ceQueLeCabinetPeutFaire([NUMERO(), BORDEREAU(), ...autres])
+    const debut = `${ceQueLeCabinetPeutFaire(autres)} Celle qui a la forme d’un bordereau de télétransmission`
+    expect(melee.startsWith(debut)).toBe(true)
+    expect(melee.indexOf('Celle qui porte un numéro de sécurité sociale')).toBeGreaterThan(debut.length)
+    // Le bordereau seul reste à l'octet près celui d'hier, même mêlé au numéro : « Celle qui » dès qu'une autre l'accompagne.
+    expect(ceQueLeCabinetPeutFaire([BORDEREAU(), NUMERO()]))
+      .toMatch(/^Celle qui a la forme d’un bordereau .* Celle qui porte un numéro de sécurité sociale/)
+  })
+
+  it('comptée dans le titre et rangée comme les autres ; la marque la prend', () => {
+    const { aSignaler } = rangerLesEcarts(D, [NUMERO(), ecart({ id: 'x8', recue_le: '2026-10-11T08:00:00+00:00' })])
+    expect(aSignaler.map((l) => l.id)).toEqual(['x9', 'x8'])
+    expect(refusDeMarquerVues({ dossierId: D, lecture: lue([NUMERO()]), ids: ['x9'] })).toBeNull()
   })
 })

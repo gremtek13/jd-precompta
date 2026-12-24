@@ -253,8 +253,14 @@ function enTetesDeLaLecture(cleSecrete: string, dossierId: string): Record<strin
 // avant `MARGE_APRES_LA_LECTURE_MS`, voir le budget plus bas) : la pièce jointe se dépose alors SANS lecture, comme au-delà du
 // plafond (RECEP-Q1) — elle ne se perd pas, et la relecture groupée du cabinet la lit. La minuterie passe par `setTimeout`, que
 // le harnais des contrats sait rendre immédiate.
+//
+// LE NUMÉRO DE SÉCURITÉ SOCIALE LU (PATIENT-DOC-Q1 (A), préparé le 24/12/2026) : extract-piece, sa constante levée, refuse en 422
+// `numero_de_securite_sociale` le document dont la lecture porte un numéro à clé juste. Le code se reconnaît ici quelle que soit
+// la constante de cette fonction (`NUMEROS_DE_SECURITE_SOCIALE_ECARTES_A_LA_RECEPTION`) : tant qu'extract-piece est baissée, il
+// n'arrive jamais.
 type LectureDUnePieceJointe =
-  | { etat: "lue"; extraction: ExtractionPiece } | { etat: "bordereau" } | { etat: "ratee" } | { etat: "abandonnee" }
+  | { etat: "lue"; extraction: ExtractionPiece } | { etat: "bordereau" } | { etat: "numero_de_securite_sociale" } | { etat: "ratee" }
+  | { etat: "abandonnee" }
 
 async function classifierEtExtraire(
   bytes: Uint8Array, supabaseUrl: string, cleSecrete: string, delaiMs: number, dossierId: string,
@@ -271,7 +277,9 @@ async function classifierEtExtraire(
     if (!res.ok) {
       if (res.status === 422) {
         const corps = await jsonSousSaBorne(res, BORNE_D_UN_REFUS_DE_LA_LECTURE)
-        if (corps !== null && typeof corps === "object" && (corps as { code?: unknown }).code === "bordereau") return { etat: "bordereau" }
+        const code = corps !== null && typeof corps === "object" ? (corps as { code?: unknown }).code : undefined
+        if (code === "bordereau") return { etat: "bordereau" }
+        if (code === "numero_de_securite_sociale") return { etat: "numero_de_securite_sociale" }
       }
       console.error(`[receive-email] extract-piece a répondu ${res.status} : pièce jointe déposée sans lecture`)
       // Le corps d'un autre refus ne se lit pas : il s'annule (déjà lu sous sa borne, un 422 ne s'annule plus, sans effet).
@@ -351,7 +359,7 @@ async function retirerLeFichierDepose(
 // dépôts échoués de CETTE réception (EDGE-Q2 ; SECU5, relecture de sécurité du 02/12/2026).
 async function consignerLaPieceJointeEcartee(
   supabase: ReturnType<typeof createClient>, dossierId: string, emailId: string, pieceJointeId: string,
-  raison: "format" | "taille" | "depot" | "vide" | "bordereau", octets: number | null,
+  raison: "format" | "taille" | "depot" | "vide" | "bordereau" | "numero_de_securite_sociale", octets: number | null,
 ): Promise<void> {
   let erreur: string | null
   try {
@@ -1842,6 +1850,17 @@ export async function lireLeTexteDUnPdf(
 // AVANT tout retour de la migration (supabase/preparees/retour/…_retour_pieces_jointes_ecartees_bordereau.sql).
 const BORDEREAUX_ECARTES_A_LA_RECEPTION = true
 
+// LE DOCUMENT QUI PORTE UN NUMÉRO DE SÉCURITÉ SOCIALE, ÉCARTÉ À LA RÉCEPTION (PATIENT-DOC-Q1 (A), préparé le 24/12/2026) : une
+// feuille de soins, une ordonnance, un décompte reçus par e-mail, qu'extract-piece levée refuse sur sa lecture (422
+// `numero_de_securite_sociale`), ne se déposent jamais. LEVÉE, la pièce jointe se consigne écartée sous la raison du même nom —
+// que la préparée 71 (`pieces_jointes_ecartees_numero_de_securite_sociale`, à coller) ajoute à la contrainte —, et compte au
+// plafond des lectures du jour (sa lecture a eu lieu). BAISSÉE, la base ne connaît pas la raison : la pièce jointe ainsi refusée
+// s'écarte SANS trace (le côté fermé : ni déposée, ni consignée), et le journal la compte — ce qui n'arrive que d'extract-piece
+// levée avant cette fonction, l'ordre que le jour du oui interdit (cette fonction d'abord, puis extract-piece ; le retour à
+// rebours). Levée dès que le drapeau de l'application l'est (`REFUS_DES_NUMEROS_DE_SECURITE_SOCIALE`,
+// src/lib/numerosDeSecuriteSocialeDrapeau.ts, le jumeau de la constante d'extract-piece) : edgeNumerosDeSecuriteSociale.test.ts le veut.
+const NUMEROS_DE_SECURITE_SOCIALE_ECARTES_A_LA_RECEPTION = false
+
 // LES BORNES DE LA LECTURE. Une Edge Function a 2 s de calcul par requête : la lecture de TOUS les PDF d'un e-mail tient dans
 // une même seconde de durée (mesurée par l'horloge, qui ne compte pas moins que le calcul), et chaque PDF dans 48 Mio d'octets
 // décompressés (la mémoire est de 256 Mo, la pièce jointe en prend jusqu'à 20). Mesuré le 21/11/2026 : un bordereau de
@@ -2041,13 +2060,17 @@ function jourDeParis(ms: number): { debut: string; fin: string } {
 async function lecturesDuJour(supabase: ReturnType<typeof createClient>, dossierId: string): Promise<number | null> {
   try {
     const { debut, fin } = jourDeParis(Date.now())
+    // Les écartées après une lecture : le bordereau, et, la constante levée, le numéro de sécurité sociale (PATIENT-DOC-Q1 (A)) ;
+    // baissée, la requête d'hier, à l'octet.
+    const ecartees = supabase.from("pieces_jointes_ecartees").select("id", { count: "exact", head: true }).eq("dossier_id", dossierId)
     const [pieces, documents, bordereaux] = await Promise.all([
       supabase.from("pieces").select("id", { count: "exact", head: true })
         .eq("dossier_id", dossierId).eq("source", "email").gte("created_at", debut).lt("created_at", fin),
       supabase.from("documents_divers").select("id", { count: "exact", head: true })
         .eq("dossier_id", dossierId).gte("created_at", debut).lt("created_at", fin),
-      supabase.from("pieces_jointes_ecartees").select("id", { count: "exact", head: true })
-        .eq("dossier_id", dossierId).eq("raison", "bordereau").gte("recue_le", debut).lt("recue_le", fin),
+      (NUMEROS_DE_SECURITE_SOCIALE_ECARTES_A_LA_RECEPTION
+        ? ecartees.in("raison", ["bordereau", "numero_de_securite_sociale"])
+        : ecartees.eq("raison", "bordereau")).gte("recue_le", debut).lt("recue_le", fin),
     ])
     const erreur = pieces.error ?? documents.error ?? bordereaux.error
     if (erreur) {
@@ -2305,6 +2328,9 @@ Deno.serve(async (req: Request) => {
   // retenues ou abandonnées (pièces déposées sans lecture).
   let nbLaisseesAuRejeu = 0
   let nbSansLectureFauteDeTemps = 0
+  // PATIENT-DOC-Q1 (A) : les pièces jointes refusées par extract-piece pour un numéro de sécurité sociale lu, écartées sans trace
+  // tant que la constante de cette fonction est baissée (voir `NUMEROS_DE_SECURITE_SOCIALE_ECARTES_A_LA_RECEPTION`).
+  let nbNumerosEcartesSansTrace = 0
   const echeanceDesLecturesMs = debutMs + MUR_DE_LA_PLATEFORME_MS - MARGE_APRES_LA_LECTURE_MS
   // Les pièces jointes dont le dépôt a échoué À CETTE RÉCEPTION : leur réservation ne s'achève pas, un rejeu après quatre minutes
   // la reprend. Un ensemble à elle, jamais au module (SECU5, 02/12/2026) : l'isolat sert plusieurs requêtes à la fois, et le
@@ -2514,6 +2540,17 @@ Deno.serve(async (req: Request) => {
         await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "bordereau", bytes.byteLength)
         continue
       }
+      // Un numéro de sécurité sociale lu (PATIENT-DOC-Q1 (A)) : jamais déposé ; consigné sous sa raison la constante levée, sinon
+      // écarté sans trace et compté au journal.
+      if (lecture?.etat === "numero_de_securite_sociale") {
+        if (NUMEROS_DE_SECURITE_SOCIALE_ECARTES_A_LA_RECEPTION) {
+          console.warn(`Pièce jointe écartée, lecture d'un numéro de sécurité sociale : ${fichier.id}`)
+          await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "numero_de_securite_sociale", bytes.byteLength)
+        } else {
+          nbNumerosEcartesSansTrace++
+        }
+        continue
+      }
       const extraction = lecture?.etat === "lue" ? lecture.extraction : null
 
       const path = cleDuFichierDepose(dossier.id, Date.now(), type)
@@ -2661,6 +2698,9 @@ Deno.serve(async (req: Request) => {
     // Un compte et sa raison, jamais le compte lu ni une pièce jointe : le cabinet voit les pièces « à valider » non lues.
     const raison = lectures === null ? "compte des lectures du jour illisible" : `plafond de ${PLAFOND_DES_LECTURES_PAR_JOUR} lectures par jour atteint`
     console.warn(`[receive-email] lecture automatique non faite : ${nbSansLecture} pièce(s) jointe(s) de l'e-mail ${email_id} (${raison})`)
+  }
+  if (nbNumerosEcartesSansTrace > 0) {
+    console.warn(`[receive-email] numéro de sécurité sociale lu, pièces jointes de l'e-mail ${email_id} écartées sans trace (la raison n'est pas en base) : ${nbNumerosEcartesSansTrace}`)
   }
   if (nbSansLectureFauteDeTemps > 0) {
     console.warn(`[receive-email] temps de lecture épuisé : ${nbSansLectureFauteDeTemps} pièce(s) jointe(s) de l'e-mail ${email_id}, déposée(s) sans lecture`)

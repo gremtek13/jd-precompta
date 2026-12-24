@@ -338,8 +338,9 @@ describe('receive-email — le seul appelant sans session', () => {
   it('journalise un refus au lieu de déposer la pièce jointe sans rien dire', () => {
     // Un changement de contrat entre les deux fonctions — celui-ci en est un — rendrait chaque pièce
     // jointe sans lecture ; le journal est le seul endroit où cela se verrait.
-    // Seul le refus CODÉ d'un bordereau (422, `bordereau` : BOR6, troisième partie) passe avant, et il n'est pas une lecture ratée.
+    // Seuls les refus CODÉS d'un bordereau (422, `bordereau` : BOR6, troisième partie) et d'un numéro de sécurité sociale lu (422,
+    // `numero_de_securite_sociale` : PATIENT-DOC-Q1 (A)) passent avant, et ils ne sont pas une lecture ratée.
     expect(appel).toMatch(
-      /if \(!res\.ok\) \{\s*if \(res\.status === 422\) \{[\s\S]*?return \{ etat: "bordereau" \}\s*\}\s*console\.error\(`\[receive-email\] extract-piece a répondu \$\{res\.status\}/)
+      /if \(!res\.ok\) \{\s*if \(res\.status === 422\) \{[\s\S]*?return \{ etat: "bordereau" \}\s*if \(code === "numero_de_securite_sociale"\) return \{ etat: "numero_de_securite_sociale" \}\s*\}\s*console\.error\(`\[receive-email\] extract-piece a répondu \$\{res\.status\}/)
   })
 })

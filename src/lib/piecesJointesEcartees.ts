@@ -58,6 +58,12 @@ export function phraseDeLaRaison(e: Pick<PieceJointeEcartee, 'raison' | 'octets'
     const forme = 'a la forme d’un bordereau de télétransmission, qui porte des noms de patients : il ne se dépose pas'
     return e.octets === null ? forme : `${forme} (${poids(e.octets)})`
   }
+  // Le numéro de sécurité sociale lu (PATIENT-DOC-Q1 (A)) : son poids est connu (lu, puis refusé à la lecture) ; des mots neutres,
+  // comme ceux du bordereau.
+  if (e.raison === 'numero_de_securite_sociale') {
+    const lu = 'porte un numéro de sécurité sociale, reconnu à sa lecture : un document qui peut porter des données de santé ne se dépose pas'
+    return e.octets === null ? lu : `${lu} (${poids(e.octets)})`
+  }
   if (e.raison === 'depot') {
     return e.octets === null
       ? 'le dépôt a échoué avant toute lecture de la pièce jointe (poids inconnu)'
@@ -100,17 +106,33 @@ export function ceQueLeCabinetPeutFaire(lignes: readonly Pick<PieceJointeEcartee
   // Le bordereau de télétransmission (BOR6) ne se renvoie pas : il porte des noms de patients, et le dossier n'est pas
   // hébergé pour des données de santé. Ses totaux s'importent dans la section de l'onglet Banque, le fichier lu sur place
   // (celui du cabinet, ou du praticien), remis de la main à la main, jamais par e-mail (RGPD.md § 8.7, BOR3-RGPD (B)).
+  // Le numéro de sécurité sociale lu (PATIENT-DOC-Q1 (A)) ne se renvoie pas non plus : sa phrase vient après celle du bordereau.
   const bordereaux = lignes.filter((l) => l.raison === 'bordereau').length
-  const autres = lignes.filter((l) => l.raison !== 'bordereau')
-  if (bordereaux === 0) return consigneDesAutres(autres)
-  const sujet = bordereaux === 1
-    ? (autres.length === 0 ? 'Elle a la forme' : 'Celle qui a la forme') + ' d’un bordereau de télétransmission : ne demandez pas au client de la renvoyer, '
-      + 'elle porte des noms de patients'
-    : (autres.length === 0 ? 'Elles ont la forme' : 'Celles qui ont la forme') + ' d’un bordereau de télétransmission : ne demandez pas au client de les renvoyer, '
-      + 'elles portent des noms de patients'
-  const bordereau = `${sujet}. ${bordereaux === 1 ? 'Ses' : 'Leurs'} totaux s’importent dans la section « Facturé à l’assurance maladie » de l’onglet Banque, `
-    + 'où le fichier est lu sur place sans être envoyé — remis de la main à la main, jamais par e-mail.'
-  return autres.length === 0 ? bordereau : `${consigneDesAutres(autres)} ${bordereau}`
+  const numeros = lignes.filter((l) => l.raison === 'numero_de_securite_sociale').length
+  const autres = lignes.filter((l) => l.raison !== 'bordereau' && l.raison !== 'numero_de_securite_sociale')
+  if (bordereaux === 0 && numeros === 0) return consigneDesAutres(autres)
+  // « Elle » quand elle est seule de son espèce, « Celle qui » quand d'autres sont signalées avec elle.
+  const seules = (n: number) => autres.length === 0 && bordereaux + numeros === n
+  const phrases = autres.length === 0 ? [] : [consigneDesAutres(autres)]
+  if (bordereaux > 0) {
+    const sujet = bordereaux === 1
+      ? (seules(bordereaux) ? 'Elle a la forme' : 'Celle qui a la forme') + ' d’un bordereau de télétransmission : ne demandez pas au client de la renvoyer, '
+        + 'elle porte des noms de patients'
+      : (seules(bordereaux) ? 'Elles ont la forme' : 'Celles qui ont la forme') + ' d’un bordereau de télétransmission : ne demandez pas au client de les renvoyer, '
+        + 'elles portent des noms de patients'
+    phrases.push(`${sujet}. ${bordereaux === 1 ? 'Ses' : 'Leurs'} totaux s’importent dans la section « Facturé à l’assurance maladie » de l’onglet Banque, `
+      + 'où le fichier est lu sur place sans être envoyé — remis de la main à la main, jamais par e-mail.')
+  }
+  if (numeros > 0) {
+    const sujet = numeros === 1
+      ? (seules(numeros) ? 'Elle porte' : 'Celle qui porte') + ' un numéro de sécurité sociale, reconnu à sa lecture : ne demandez pas au client de la renvoyer, '
+        + 'elle peut porter des données de santé'
+      : (seules(numeros) ? 'Elles portent' : 'Celles qui portent') + ' un numéro de sécurité sociale, reconnu à sa lecture : ne demandez pas au client de les renvoyer, '
+        + 'elles peuvent porter des données de santé'
+    phrases.push(`${sujet}. Une feuille de soins, une ordonnance ou un décompte d’un patient reste chez le praticien ; un document à son nom `
+      + '(indemnités journalières, attestation) se remet de la main à la main, jamais par e-mail.')
+  }
+  return phrases.join(' ')
 }
 
 /**

@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
 import { poids, TAILLE_MAX_PIECE } from './bornesStockage'
 import type { ReponseDeLaBase } from './couvertureReleve'
+import { REFUS_DES_NUMEROS_DE_SECURITE_SOCIALE } from './numerosDeSecuriteSocialeDrapeau'
 import { motsDuCabinet } from './espaceVentes'
 import * as cabinet from './piecesJointesEcartees'
 import {
@@ -189,6 +190,30 @@ describe('ce que le client peut faire : chaque raison garde sa consigne', () => 
     expect(peutFaire([])).toEqual([])
   })
 
+  // PATIENT-DOC-Q1 (A) : une pièce jointe dont la lecture porte un numéro de sécurité sociale ne se renvoie pas ; lue d'avance, la
+  // raison ne fait pas rejeter la lecture, et sa phrase vient après celle du bordereau.
+  it('un numéro de sécurité sociale lu : ne pas la renvoyer, et ce qui reste à faire d’un document à son nom', () => {
+    const fin = 'Une feuille de soins, une ordonnance ou un décompte de tes patients ne s’envoie jamais ici ; s’il est à ton nom '
+      + '(indemnités journalières, attestation), remets-le à ton cabinet de la main à la main.'
+    expect(peutFaire([ligne({ raison: 'numero_de_securite_sociale' })])).toEqual([
+      `Elle porte un numéro de sécurité sociale : ne la renvoie pas, elle peut porter des données de santé. ${fin}`,
+    ])
+    expect(peutFaire([ligne({ raison: 'numero_de_securite_sociale' }), ligne({ raison: 'numero_de_securite_sociale' })])).toEqual([
+      `Elles portent un numéro de sécurité sociale : ne les renvoie pas, elles peuvent porter des données de santé. ${fin}`,
+    ])
+    const avecUnBordereau = peutFaire([ligne({ raison: 'bordereau' }), ligne({ raison: 'numero_de_securite_sociale' })])
+    expect(avecUnBordereau).toHaveLength(2)
+    expect(avecUnBordereau[0]).toMatch(/^Celle qui a la forme d’un bordereau/)
+    expect(avecUnBordereau[1]).toBe(`Celle qui porte un numéro de sécurité sociale : ne la renvoie pas, elle peut porter des données de santé. ${fin}`)
+    // Avec une pièce jointe à renvoyer : sa consigne d'abord, sans compter celle qui porte le numéro.
+    const avecUneAutre = peutFaire([ligne({ raison: 'depot' }), ligne({ raison: 'numero_de_securite_sociale' })])
+    expect(avecUneAutre[0]).toBe(`Ce n’est pas de ton fait : renvoie-la telle quelle — ${OU}.`)
+    expect(avecUneAutre[1]).toMatch(/^Celle qui porte un numéro de sécurité sociale/)
+    expect(avecUneAutre.at(-1)).toBe(reste1)
+    expect(lignesDuClient([{ jour: '2026-12-24', raison: 'numero_de_securite_sociale', octets: 4120 }]))
+      .toEqual([{ jour: '2026-12-24', raison: 'numero_de_securite_sociale', octets: 4120 }])
+  })
+
   it('l’adresse lue est NOMMÉE à la place de « la même adresse », dans chaque phrase qui dit où renvoyer — et nulle part ailleurs', () => {
     const ou = `dans « Déposer des fichiers », ci-dessus, ou par e-mail, à ${ADRESSE}`
     expect(ouRenvoyer(ADRESSE)).toBe(ou)
@@ -215,14 +240,15 @@ describe('ce que le client peut faire : chaque raison garde sa consigne', () => 
   })
 
   it('aucun texte montré au client ne parle comme le cabinet : ni onglet, ni « le client », ni vouvoiement', () => {
-    const raisons: PieceJointeEcarteeDuClient['raison'][] = ['format', 'taille', 'depot', 'vide', 'bordereau']
+    const raisons: PieceJointeEcarteeDuClient['raison'][] = ['format', 'taille', 'depot', 'vide', 'bordereau', 'numero_de_securite_sociale']
     const textes = [ECARTEES_EN_LECTURE, SI_LA_LECTURE_MANQUE, dOuEllesViennent(1), dOuEllesViennent(2), quandPourLeClient('2026-10-12'),
       titreDuSignalement(1), titreDuSignalement(2),
       ...raisons.flatMap((r) => [phraseDeLaRaison({ raison: r, octets: r === 'vide' ? 0 : 4120 }), phraseDeLaRaison({ raison: r, octets: null })])]
     // Toutes les combinaisons de zéro, une ou deux lignes de chaque raison.
-    for (const n of [0, 1, 2]) for (const t of [0, 1, 2]) for (const d of [0, 1, 2]) for (const v of [0, 1, 2]) for (const b of [0, 1, 2]) {
+    for (const n of [0, 1, 2]) for (const t of [0, 1, 2]) for (const d of [0, 1, 2]) for (const v of [0, 1, 2]) for (const b of [0, 1, 2]) for (const s of [0, 1, 2]) {
       const lignes = [
         ...Array.from({ length: b }, () => ligne({ raison: 'bordereau' })),
+        ...Array.from({ length: s }, () => ligne({ raison: 'numero_de_securite_sociale' })),
         ...Array.from({ length: n }, () => ligne()), ...Array.from({ length: t }, () => ligne({ raison: 'taille' })),
         ...Array.from({ length: d }, () => ligne({ raison: 'depot', octets: null })),
         ...Array.from({ length: v }, () => ligne({ raison: 'vide', octets: 0 })),
@@ -235,7 +261,7 @@ describe('ce que le client peut faire : chaque raison garde sa consigne', () => 
     for (const texte of textes) expect(texte, texte).not.toMatch(/\bclients?\b/i)
     // Et les deux règles voient ce qu'elles gardent : la phrase de l'onglet Accès nomme un onglet, celle de l'onglet
     // Justificatifs nomme « le client ».
-    expect(motsDuCabinet(ceQueDitLaCollecte(false)).length).toBeGreaterThan(0)
+    expect(motsDuCabinet(ceQueDitLaCollecte(false, false)).length).toBeGreaterThan(0)
     expect(cabinet.ceQueLeCabinetPeutFaire([{ raison: 'format' }])).toMatch(/\bclients?\b/i)
   })
 })
@@ -283,17 +309,30 @@ describe('la phrase de l’onglet Accès sur la collecte (S229-Q5) : ce que la b
   const ecartees = 'Celle qui n’est pas déposée — d’un autre format, plus lourde, arrivée vide, dont le dépôt a échoué, ou qui a la forme d’un bordereau de télétransmission, qui porte des noms de patients — se dit dans l’onglet Justificatifs, sans son nom'
 
   it('drapeau baissé : les cinq raisons et l’onglet Justificatifs, et rien du client', () => {
-    expect(ceQueDitLaCollecte(false)).toBe(`${arrivent} ${ecartees}.`)
-    expect(ceQueDitLaCollecte(false)).not.toMatch(/Mes pièces/)
+    expect(ceQueDitLaCollecte(false, false)).toBe(`${arrivent} ${ecartees}.`)
+    expect(ceQueDitLaCollecte(false, false)).not.toMatch(/Mes pièces/)
   })
 
   it('drapeau levé : et ce que l’accès « Dossier » lit dans « Mes pièces », sur quelle durée, sans nom (B6c, 297)', () => {
-    expect(ceQueDitLaCollecte(true)).toBe(`${arrivent} ${ecartees} ; tout accès client qui porte « Dossier » la voit aussi dans `
+    expect(ceQueDitLaCollecte(true, false)).toBe(`${arrivent} ${ecartees} ; tout accès client qui porte « Dossier » la voit aussi dans `
+      + '« Mes pièces » pendant 90 jours : le jour, la raison et le poids, jamais le nom.')
+  })
+
+  // PATIENT-DOC-Q1 (A) : le drapeau du refus d'un numéro de sécurité sociale lu, levé, nomme la sixième raison ; baissé, la phrase
+  // d'hier, au caractère près (les deux tests ci-dessus).
+  it('le refus d’un numéro de sécurité sociale levé : la sixième raison nommée, dans les deux états de la lecture du client', () => {
+    const avecLeNumero = ecartees.replace(' — se dit dans', ', ou dont la lecture porte un numéro de sécurité sociale — se dit dans')
+    expect(avecLeNumero).not.toBe(ecartees)
+    expect(ceQueDitLaCollecte(false, true)).toBe(`${arrivent} ${avecLeNumero}.`)
+    expect(ceQueDitLaCollecte(true, true)).toBe(`${arrivent} ${avecLeNumero} ; tout accès client qui porte « Dossier » la voit aussi dans `
       + '« Mes pièces » pendant 90 jours : le jour, la raison et le poids, jamais le nom.')
   })
 
   it('la phrase de l’onglet est celle de l’état d’aujourd’hui', () => {
-    expect(CE_QUE_DIT_LA_COLLECTE).toBe(ceQueDitLaCollecte(ECARTEES_DU_CLIENT_EXPORTEES))
+    expect(CE_QUE_DIT_LA_COLLECTE).toBe(ceQueDitLaCollecte(ECARTEES_DU_CLIENT_EXPORTEES, REFUS_DES_NUMEROS_DE_SECURITE_SOCIALE))
+    // Baissé, la phrase d'hier : le drapeau ne change rien tant qu'il l'est.
+    expect(REFUS_DES_NUMEROS_DE_SECURITE_SOCIALE).toBe(false)
+    expect(CE_QUE_DIT_LA_COLLECTE).toBe(ceQueDitLaCollecte(ECARTEES_DU_CLIENT_EXPORTEES, false))
   })
 })
 

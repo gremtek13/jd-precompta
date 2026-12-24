@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { REFUS_D_UN_BORDEREAU_LU_AU_CLIENT } from './refusDesBordereaux'
+import { REFUS_D_UN_NUMERO_DE_SECURITE_SOCIALE_LU_AU_CLIENT } from './refusDesNumerosDeSecuriteSociale'
 
 // Client Supabase et extraction simulés (même motif que importFichiers.test.ts, dont ce module est le
 // jumeau côté client). Le faux client journalise ce qui part vraiment vers la base et le stockage :
@@ -25,6 +26,7 @@ const etat = {
   extraction: null as Record<string, unknown> | null,
   extractionLeve: false,
   extractionBordereau: false,
+  extractionNumero: false,
   utilisateur: 'u1' as string | null,
   // Le cache des taux de change ne se lit pas (une coupure) : `montantsPourPiece` lève pour une pièce en devise.
   tauxIllisible: false,
@@ -125,6 +127,7 @@ vi.mock('./extraction', async (importOriginal) => {
       etat.lectures += 1
       if (etat.extractionLeve) throw new Error('Textract indisponible')
       if (etat.extractionBordereau) throw Object.assign(new Error('Ce document a la forme d’un bordereau'), { code: 'bordereau' })
+      if (etat.extractionNumero) throw Object.assign(new Error('Ce document porte un numéro de sécurité sociale.'), { code: 'numero_de_securite_sociale' })
       return etat.extraction
     },
   }
@@ -188,6 +191,7 @@ beforeEach(() => {
   etat.tauxMessage = 'coupure du réseau'
   etat.lectures = 0
   etat.extractionBordereau = false
+  etat.extractionNumero = false
   etat.utilisateur = 'u1'
   journal.length = 0
   corpsDeposes.length = 0
@@ -285,6 +289,20 @@ describe('deposerFichier — un bordereau reconnu à la lecture', () => {
     const issue = await deposerFichier('d1', new File(['photo'], 'photo.jpg', { type: 'image/jpeg' }), new Set())
     expect(issue.statut).toBe('ok')
     expect(journal.map((j) => j.action)).toEqual(['upload', 'insert:pieces'])
+  })
+})
+
+// UN DOCUMENT QUI PORTE UN NUMÉRO DE SÉCURITÉ SOCIALE (PATIENT-DOC-Q1 (A), préparé le 24/12/2026) : extract-piece levée le refuse
+// (422, `numero_de_securite_sociale`) ; lu AVANT l'envoi, il ne part pas au stockage, et le refus est dit au client.
+describe('deposerFichier — un numéro de sécurité sociale reconnu à la lecture', () => {
+  it('ne dépose rien, ne réserve rien de plus, et dit le refus au client — sans sorte de bordereau', async () => {
+    etat.extractionNumero = true
+    const lot = new Set<string>()
+    const issue = await deposerFichier('d1', new File(['photo'], 'feuille.jpg', { type: 'image/jpeg' }), lot)
+    expect(issue).toEqual({ statut: 'erreur', message: REFUS_D_UN_NUMERO_DE_SECURITE_SOCIALE_LU_AU_CLIENT })
+    expect(journal).toEqual([])
+    expect(corpsDeposes).toEqual([])
+    expect(lot.size).toBe(0)
   })
 })
 

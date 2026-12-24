@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   importsDesLecturesDExistence, LIGNE_DU_BORDEREAU_DANS_MES_PIECES, LIGNE_DU_BORDEREAU_SANS_MA_BANQUE, ligneDuBordereau,
   moduleDuFactureOuvert, PREMIERE_PHRASE_DU_BORDEREAU, renvoiAMaBanque,
@@ -6,6 +6,13 @@ import {
 import { MODULES_OPTIONNELS } from './modulesDuCabinet'
 import { motsDuCabinet } from './espaceVentes'
 import { CONSIGNE_DU_BORDEREAU_AU_CLIENT } from './refusDesBordereaux'
+import { CONSIGNE_DES_NUMEROS_DE_SECURITE_SOCIALE_AU_CLIENT } from './refusDesNumerosDeSecuriteSociale'
+
+// Le drapeau du refus d'un numéro de sécurité sociale (PATIENT-DOC-Q1 (A)) joué dans ses deux états par un accesseur, baissé par
+// défaut : tous les tests d'avant le jouent ainsi.
+const drapeau = vi.hoisted(() => ({ leve: false }))
+vi.mock('./numerosDeSecuriteSocialeDrapeau', () => ({ get REFUS_DES_NUMEROS_DE_SECURITE_SOCIALE() { return drapeau.leve } }))
+afterEach(() => { drapeau.leve = false })
 
 // LA LIGNE DU BORDEREAU DANS « MES PIÈCES » (BOR6TQ1-Q1 (A)) : sur les seuls dossiers de santé, par la règle de la section de
 // l'assurance maladie ; muette tant que rien ne la décide ; aux mots du client. Données FICTIVES.
@@ -66,5 +73,23 @@ describe('la ligne du bordereau dans « Mes pièces »', () => {
       expect(moduleDuFactureOuvert(MODULES_OPTIONNELS.filter((m) => m !== 'assurance_maladie'))).toBe(false)
       expect(moduleDuFactureOuvert([])).toBe(false)
     })
+  })
+})
+
+describe('la consigne du numéro de sécurité sociale (PATIENT-DOC-Q1 (A)), derrière son drapeau', () => {
+  it('baissé : la ligne d’hier, au caractère près, avec ou sans renvoi', () => {
+    expect(ligneDuBordereau('86.90D', 'inconnu', true)).toBe(LIGNE_DU_BORDEREAU_DANS_MES_PIECES)
+    expect(ligneDuBordereau('86.90D', 'inconnu', false)).toBe(LIGNE_DU_BORDEREAU_SANS_MA_BANQUE)
+  })
+
+  it('levé : la consigne nomme ce qui ne se dépose pas, après le bordereau, sous la même règle de la section', () => {
+    drapeau.leve = true
+    expect(ligneDuBordereau('86.90D', 'inconnu', true)).toBe(`${LIGNE_DU_BORDEREAU_DANS_MES_PIECES} ${CONSIGNE_DES_NUMEROS_DE_SECURITE_SOCIALE_AU_CLIENT}`)
+    expect(ligneDuBordereau('86.90D', 'inconnu', false)).toBe(`${LIGNE_DU_BORDEREAU_SANS_MA_BANQUE} ${CONSIGNE_DES_NUMEROS_DE_SECURITE_SOCIALE_AU_CLIENT}`)
+    expect(CONSIGNE_DES_NUMEROS_DE_SECURITE_SOCIALE_AU_CLIENT).toMatch(/feuille de soins, une ordonnance, un décompte de mutuelle/)
+    expect(motsDuCabinet(CONSIGNE_DES_NUMEROS_DE_SECURITE_SOCIALE_AU_CLIENT)).toEqual([])
+    // Hors de la santé, ou tant que rien ne la décide : rien, levé ou non.
+    expect(ligneDuBordereau('62.01Z', importsDesLecturesDExistence(false, false), true)).toBeNull()
+    expect(ligneDuBordereau(undefined, 'inconnu', true)).toBeNull()
   })
 })

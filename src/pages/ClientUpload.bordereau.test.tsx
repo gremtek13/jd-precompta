@@ -10,6 +10,7 @@ import { LIEN_DEPUIS_MES_PIECES, arriveeDemandee } from '../lib/assuranceMaladie
 import { MODULES_OPTIONNELS } from '../lib/modulesDuCabinet'
 import { REFUS_D_UN_BORDEREAU_AU_CLIENT, REFUS_D_UN_BORDEREAU_AU_CLIENT_AVEC_MA_BANQUE } from '../lib/refusDesBordereaux'
 import { typo } from '../lib/typographie'
+import { CONSIGNE_DES_NUMEROS_DE_SECURITE_SOCIALE_AU_CLIENT } from '../lib/refusDesNumerosDeSecuriteSociale'
 
 // « MES PIÈCES » ET LA CONSIGNE DU BORDEREAU (BOR6TQ1-Q1 (A)) : ce que la page fait des trois lectures de la société affichée —
 // la ligne sous la zone de dépôt sur un dossier de santé (code NAF, ou un import déjà lu), rien ailleurs, rien tant que la
@@ -25,6 +26,12 @@ const faux = vi.hoisted(() => ({
   lus: [] as string[],
   // La case « Banque » que `droits_sur_le_dossier` rend, par dossier ; absente, une erreur de la base.
   droitsBase: {} as Record<string, { ventes: boolean; banque: boolean } | undefined>,
+}))
+
+// Le drapeau du refus d'un numéro de sécurité sociale lu (PATIENT-DOC-Q1 (A)), joué dans ses deux états par un accesseur.
+const drapeauDesNumeros = vi.hoisted(() => ({ leve: false }))
+vi.mock('../lib/numerosDeSecuriteSocialeDrapeau', () => ({
+  get REFUS_DES_NUMEROS_DE_SECURITE_SOCIALE() { return drapeauDesNumeros.leve },
 }))
 
 vi.mock('../lib/codeNafDuDossierLecture', () => ({
@@ -96,6 +103,7 @@ async function monter() {
 }
 
 beforeEach(() => {
+  drapeauDesNumeros.leve = false
   Object.assign(faux, {
     dossier: 'dossier-a', codes: {}, paiements: {}, facture: {}, portes: {}, lus: [],
     droitsBase: { 'dossier-a': { ventes: false, banque: true }, 'dossier-b': { ventes: false, banque: true } },
@@ -111,6 +119,27 @@ describe('ClientUpload — la consigne du bordereau, sur les seuls dossiers de s
     expect(ligne()).toBeNull()
     await act(async () => { ouvrir() })
     await waitFor(() => expect(ligne()?.textContent).toBe(typo(LIGNE_DU_BORDEREAU_DANS_MES_PIECES)))
+  })
+
+  it('le refus d’un numéro de sécurité sociale lu (PATIENT-DOC-Q1 (A)) : levé, la ligne le dit à la suite ; baissé, celle d’hier', async () => {
+    faux.codes['dossier-a'] = '86.90E'
+    drapeauDesNumeros.leve = true
+    const rendu = await monter()
+    await waitFor(() => expect(ligne()?.textContent)
+      .toBe(typo(`${LIGNE_DU_BORDEREAU_DANS_MES_PIECES} ${CONSIGNE_DES_NUMEROS_DE_SECURITE_SOCIALE_AU_CLIENT}`)))
+    rendu.unmount()
+    drapeauDesNumeros.leve = false
+    await monter()
+    await waitFor(() => expect(ligne()?.textContent).toBe(typo(LIGNE_DU_BORDEREAU_DANS_MES_PIECES)))
+  })
+
+  it('levé, hors de la santé, sans import lu : rien non plus', async () => {
+    faux.codes['dossier-a'] = '62.01Z'
+    drapeauDesNumeros.leve = true
+    await monter()
+    await waitFor(() => expect(faux.lus).toEqual(['dossier-a']))
+    await act(async () => { await Promise.resolve() })
+    expect(ligne()).toBeNull()
   })
 
   it('hors de la santé, sans import lu : rien', async () => {

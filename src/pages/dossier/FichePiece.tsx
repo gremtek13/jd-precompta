@@ -8,8 +8,9 @@ import { estOuvert } from '../../lib/modulesDuCabinet'
 import { supabase } from '../../lib/supabase'
 import { cleFournisseur, normalizeTiers } from '../../lib/format'
 import { extractPiece, fichierDejaPresent, hashFichier } from '../../lib/extraction'
-import { estUnBordereauLu, lireAvantLeStockage } from '../../lib/lectureAuDepot'
+import { estUnBordereauLu, estUnNumeroDeSecuriteSocialeLu, lireAvantLeStockage } from '../../lib/lectureAuDepot'
 import { BORDEREAU_DEJA_AU_DOSSIER, REFUS_D_UN_BORDEREAU_LU } from '../../lib/refusDesBordereaux'
+import { NUMERO_DE_SECURITE_SOCIALE_DEJA_AU_DOSSIER, REFUS_D_UN_NUMERO_DE_SECURITE_SOCIALE_LU } from '../../lib/refusDesNumerosDeSecuriteSociale'
 import { suggererCategorie } from '../../lib/tiersCategories'
 import { AVERTISSEMENT_PAIEMENT_DEFAIT, LIBELLE_MOTIF_TVA, piecesTvaImpossible } from '../../lib/controles'
 import { convertirMontants, deviseDuTexte, DEVISE_PIVOT, libelleConversion, montantEnDevise } from '../../lib/devises'
@@ -200,6 +201,8 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
   // LE BORDEREAU RECONNU À LA LECTURE (BOR6, troisième partie, ce qui restait, 27/11/2026) : le fichier choisi qu'« Extraire » a
   // lu sans y reconnaître un bordereau ne se relit pas à l'enregistrement ; tout autre fichier choisi se lit avant son envoi au
   // stockage (`lireAvantLeStockage`), comme aux deux chemins du dépôt. Reconnu, il est retiré du champ et le refus se dit dessous.
+  // Un numéro de sécurité sociale lu (PATIENT-DOC-Q1 (A), extract-piece levée) se retient de même : une lecture rendue n'en porte
+  // aucun.
   const fichierLuSansBordereau = useRef<File | null>(null)
   const champDuFichier = useRef<HTMLInputElement>(null)
   const [refusFichier, setRefusFichier] = useState<string | null>(null)
@@ -475,14 +478,15 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
     }
   }
 
-  // Le fichier choisi reconnu comme un bordereau : il ne part pas, le champ se vide, et le refus se dit sous lui.
-  function retenirLeBordereau(choisi: File) {
+  // Le fichier choisi reconnu à sa lecture (un bordereau, un numéro de sécurité sociale) : il ne part pas, le champ se vide, et
+  // le refus se dit sous lui.
+  function retenirLeFichierLu(choisi: File, refus: string) {
     if (choixDuFichier.current !== choisi) return
     choixDuFichier.current = null
     setFile(null)
     if (champDuFichier.current) champDuFichier.current.value = ''
     setAvisDuFichierConverti(null)
-    setRefusFichier(`Ce fichier n’est pas pris : ${REFUS_D_UN_BORDEREAU_LU}.`)
+    setRefusFichier(`Ce fichier n’est pas pris : ${refus}.`)
   }
 
   async function handleExtract() {
@@ -574,8 +578,13 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
       // Un bordereau reconnu à la lecture (le code d'extract-piece, BOR6) : le fichier choisi ne part pas ; celui déjà attaché se
       // dit, avec le geste qui le retire.
       if (estUnBordereauLu(err)) {
-        if (choisiLu) retenirLeBordereau(choisiLu)
+        if (choisiLu) retenirLeFichierLu(choisiLu, REFUS_D_UN_BORDEREAU_LU)
         else setExtractionError(BORDEREAU_DEJA_AU_DOSSIER)
+        return
+      }
+      if (estUnNumeroDeSecuriteSocialeLu(err)) {
+        if (choisiLu) retenirLeFichierLu(choisiLu, REFUS_D_UN_NUMERO_DE_SECURITE_SOCIALE_LU)
+        else setExtractionError(NUMERO_DE_SECURITE_SOCIALE_DEJA_AU_DOSSIER)
         return
       }
       setExtractionError(messageErreur(err, "L'extraction automatique a échoué — remplissez le formulaire à la main."))
@@ -697,10 +706,16 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
     if (!file) return piece?.storage_path ?? null
     const pret = await preparerPiece(file)
     if ('refus' in pret) throw new Error(`Ce fichier n’est pas pris : ${pret.refus.message}.`)
-    // La lecture AVANT le stockage (BOR6, troisième partie) : une photo d'un bordereau ne se reconnaît qu'ici.
-    if (fichierLuSansBordereau.current !== file && (await lireAvantLeStockage(file)).etat === 'bordereau') {
-      retenirLeBordereau(file)
-      throw new Error(`Ce fichier n’est pas pris : ${REFUS_D_UN_BORDEREAU_LU}.`)
+    // La lecture AVANT le stockage (BOR6, troisième partie) : une photo d'un bordereau ne se reconnaît qu'ici, ni un numéro de
+    // sécurité sociale (PATIENT-DOC-Q1 (A)).
+    if (fichierLuSansBordereau.current !== file) {
+      const lecture = await lireAvantLeStockage(file)
+      const refus = lecture.etat === 'bordereau' ? REFUS_D_UN_BORDEREAU_LU
+        : lecture.etat === 'numero_de_securite_sociale' ? REFUS_D_UN_NUMERO_DE_SECURITE_SOCIALE_LU : null
+      if (refus !== null) {
+        retenirLeFichierLu(file, refus)
+        throw new Error(`Ce fichier n’est pas pris : ${refus}.`)
+      }
     }
     // La clé sans le nom du fichier (PATIENT-Q2 (A)) : le nom reste dans la ligne.
     const path = cleDuFichierDepose(dossierId, Date.now(), pret.type)

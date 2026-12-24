@@ -17,6 +17,7 @@ import { fichierADeposer } from './pieceADeposer'
 import { mentionDuFichierConverti } from './conversionHeicRegle'
 import { lireAuDepot } from './lectureAuDepot'
 import { REFUS_D_UN_BORDEREAU_LU } from './refusDesBordereaux'
+import { REFUS_D_UN_NUMERO_DE_SECURITE_SOCIALE_LU } from './refusDesNumerosDeSecuriteSociale'
 import { confianceDeLExtraction, dateDeduite, DATE_DEDUITE_A_VERIFIER } from './dateDeduite'
 import { libelleDeLOnglet } from './ongletsDossier'
 
@@ -151,6 +152,10 @@ async function importerLeFichier(params: ParametresDeLImport): Promise<ResultatI
     onProgress?.('extraction')
     const lecture = await lireAuDepot(file, file.name)
     if (lecture.etat === 'bordereau') return { statut: 'erreur', message: `Non importé : ${REFUS_D_UN_BORDEREAU_LU}`, definitif: true }
+    // PATIENT-DOC-Q1 (A) : un numéro de sécurité sociale lu, rien ne part au stockage ; un refus définitif, que le lot ne rejoue pas.
+    if (lecture.etat === 'numero_de_securite_sociale') {
+      return { statut: 'erreur', message: `Non importé : ${REFUS_D_UN_NUMERO_DE_SECURITE_SOCIALE_LU}`, definitif: true }
+    }
     extraction = lecture.etat === 'lue' ? lecture.extraction : null
   }
 

@@ -63,6 +63,7 @@ const faux = vi.hoisted(() => ({
   extractions: 0,
   // La lecture de l'avis reconnaît un bordereau de télétransmission (BOR6, troisième partie) : rien ne se dépose.
   bordereau: false,
+  numero: false,
   // Les avis d'appel de l'archive (`documents_divers`), et le refus que rend la mise à jour de leur rattachement.
   documents: [] as DocumentDivers[],
   erreurMajDocument: null as { message: string } | null,
@@ -214,6 +215,7 @@ vi.mock('../../lib/extraction', () => ({
   extractPiece: () => {
     faux.extractions += 1
     if (faux.bordereau) return Promise.reject(Object.assign(new Error('a la forme d’un bordereau'), { code: 'bordereau' }))
+    if (faux.numero) return Promise.reject(Object.assign(new Error('porte un numéro de sécurité sociale'), { code: 'numero_de_securite_sociale' }))
     return Promise.resolve({ lecture_cotisation: { echeances: faux.echeancesLues } })
   },
   fichierDejaPresent: () => Promise.resolve(false),
@@ -295,6 +297,7 @@ beforeEach(() => {
   faux.erreurEnvoi = null
   faux.extractions = 0
   faux.bordereau = false
+  faux.numero = false
   faux.documents = []
   faux.erreurMajDocument = null
   faux.surInsertion = null
@@ -1229,6 +1232,21 @@ describe('CotisationsTab — un bordereau reconnu à la lecture ne se dépose pa
     expect(faux.extractions).toBe(1)
     expect(faux.typesEnvoyes).toEqual([])
     expect(await screen.findByText(/Ce fichier n’est pas déposé : ce document a la forme d’un bordereau/)).toBeDefined()
+  })
+})
+
+// PATIENT-DOC-Q1 (A), préparé le 24/12/2026 : extract-piece levée refuse le document dont la lecture porte un numéro de sécurité
+// sociale ; l'avis lu avant l'envoi ne part pas, et le refus se dit.
+describe('CotisationsTab — un numéro de sécurité sociale reconnu à la lecture ne se dépose pas', () => {
+  const champDeDepot = () => document.querySelector('input[type=file][accept=".pdf,.jpg,.jpeg,.png"]') as HTMLInputElement
+  it('lit avant l’envoi, n’envoie rien, et dit le refus', async () => {
+    faux.numero = true
+    monter()
+    await screen.findByText(/Ajouter une échéance/)
+    await act(async () => { fireEvent.change(champDeDepot(), { target: { files: [new File(['jpeg'], 'attestation.jpg', { type: '' })] } }) })
+    expect(faux.extractions).toBe(1)
+    expect(faux.typesEnvoyes).toEqual([])
+    expect(await screen.findByText(/Ce fichier n’est pas déposé : ce document porte un numéro de sécurité sociale/)).toBeDefined()
   })
 })
 
