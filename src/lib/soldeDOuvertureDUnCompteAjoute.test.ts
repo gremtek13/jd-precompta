@@ -98,7 +98,7 @@ describe('le solde d’ouverture, au texte de la préparée 69', () => {
     const entree = tableau.preparees.find((p) => p.no === '69')
     if (DANS_LE_SCHEMA) { expect(entree).toBeUndefined(); return }
     expect(entree).toMatchObject({ fichier: NOM, retour: '20261222100100_retour_solde_d_ouverture_d_un_compte_ajoute.sql', apres: [] })
-    expect(entree?.essais).toEqual(['soldeDOuvertureDUnCompteAjoute', 'accesAvantLesGardes', 'ecrituresDesSorties', 'sortiesDImmobilisations', 'ecrituresLibres'])
+    expect(entree?.essais).toEqual(['soldeDOuvertureDUnCompteAjoute', 'accesAvantLesGardes', 'ecrituresDesSorties', 'sortiesDImmobilisations', 'ecrituresLibres', 'reglerLePlanDuDossier', 'ecrituresVentesFacturees'])
     const chaine = tableau.ordre_de_la_chaine
     expect(chaine.at(-1)).toBe('20')
     expect(chaine.indexOf('69')).toBeGreaterThan(-1)

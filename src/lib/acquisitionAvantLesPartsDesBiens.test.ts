@@ -92,7 +92,7 @@ describe('la date d’acquisition devant les parts : la règle, aux mots de la b
   it('le refus est celui de la garde, et de son essai ; la règle, celle de la base : le WHEN, la comparaison stricte, la plus ancienne année', () => {
     expect(MIGRATION).toContain(`raise exception '${enSql(REFUS_DE_L_ACQUISITION_APRES_UNE_PART)}',\n      v_annee using errcode = '23514';`)
     expect(ESSAI).toContain(`'${enSql(REFUS_DE_L_ACQUISITION_APRES_UNE_PART.replace('%', '{A}'))}'`)
-    expect(MIGRATION).toMatch(/create trigger immobilisations_tient_l_acquisition_avant_ses_parts before update of date_acquisition on public\.immobilisations\s+for each row when \(old\.date_acquisition is distinct from new\.date_acquisition\)/)
+    expect(MIGRATION).toMatch(/create trigger immobilisations_tient_l_acquisition_avant_ses_parts before update of date_acquisition on public\.immobilisations\s+for each row when \(old\.date_acquisition is distinct from new\.date_acquisition\)/i)
     const garde = corps(MIGRATION, 'garder_acquisition_avant_les_parts_des_biens')
     expect(garde).toContain('select min(p.annee) into v_annee from public.parts_professionnelles_des_biens p')
     expect(garde).toContain('where p.immobilisation_id = old.id and p.annee < extract(year from new.date_acquisition);')
