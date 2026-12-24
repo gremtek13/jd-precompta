@@ -9,7 +9,7 @@ Le tableau (ordre, dépendances, essais, statut de chaque préparée) vit dans t
                 d'avant elle (signature.sql et signature_etendue.sql), aux « ecarts_voulus » près ; elle se réapplique.
                 Une préparée « refusee » doit refuser de s'appliquer sous les mots de « refus_attendu ».
   chaine [no…]  toutes, dans « ordre_de_la_chaine » (ou l'ordre donné), chacune sous sa ligne d'historique ; rls.sql ; les
-                essais de chacune et les communs ; les trois contrôles de la base (dérive, socle, inventaire) ; puis les
+                essais de chacune, les communs et ceux de « communs_de_la_chaine » (joués là seulement, une fois) ; les trois contrôles de la base (dérive, socle, inventaire) ; puis les
                 retours à rebours, chacun sous sa ligne d'historique : la signature étendue de départ rendue, rls.sql juste.
   rebours [no…] chaque dépendance déclarée (A dans « apres » de B ; celles qui touchent les numéros donnés), sur une base
                 neuve : A, B et ce que B suppose en base, le retour de A se refuse par sa garde de tête (P0001) ; puis les
@@ -346,7 +346,8 @@ class Banc:
                     return res
             res['bout'] = self.controles(base)
             res['rls'] = self.rls(base, 'chaine')
-            essais = dedoublonner([e for no in ordre for e in PAR_NO[no]['essais']] + TABLEAU['communs'])
+            essais = dedoublonner([e for no in ordre for e in PAR_NO[no]['essais']] + TABLEAU['communs']
+                                  + TABLEAU.get('communs_de_la_chaine', []))
             res['essais'] = {e: self.essai(base, e, 'chaine') for e in essais}
             res['retours'] = []
             for no in reversed(ordre):

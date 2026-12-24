@@ -121,7 +121,12 @@ declare
   logos_hier boolean; logos_migree boolean; attend_logos text; etat_logos text; compte_avant uuid; client_avant uuid;
   logos_avant bigint; liste_du_cabinet constant text := $q$select count(*)::text from storage.objects where bucket_id = 'cabinet-logos' and name like %L$q$;
 begin
-  select id into avant from cabinets where id <> neuf order by created_at, id limit 1;
+  -- Le cabinet d'avant : le plus ancien qui tient un dossier. La réplique semée porte, avant le cabinet de ses dossiers, la
+  -- ligne que pose la migration multi-cabinets (20260907164843), sans dossier : « le plus ancien » seul l'y prenait, et l'essai
+  -- s'arrêtait sur « aucun cabinet avec un dossier » (25/12/2026).
+  select c.id into avant from cabinets c
+   where c.id <> neuf and exists (select 1 from dossiers d where d.cabinet_id = c.id)
+   order by c.created_at, c.id limit 1;
   select d.id into dossier_avant from dossiers d where d.cabinet_id = avant
    order by (select count(*) from pieces p where p.dossier_id = d.id) desc, d.id limit 1;
   select user_id into comptable_avant from cabinet_admins where cabinet_id = avant and role = 'comptable' order by user_id limit 1;

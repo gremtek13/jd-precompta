@@ -25,6 +25,7 @@ interface Tableau {
   communs: string[]
   en_une_transaction: string[]
   semis?: Record<string, string>
+  communs_de_la_chaine?: string[]
   ordre_de_la_chaine: string[]
   preparees: Preparee[]
 }
@@ -149,32 +150,51 @@ describe('le tableau du banc des migrations préparées', () => {
     const essais = [
       ...tableau.communs,
       ...tableau.en_une_transaction,
+      ...(tableau.communs_de_la_chaine ?? []),
       ...tableau.preparees.flatMap((p) => p.essais),
     ]
     for (const e of essais) expect(existsSync(new URL(`supabase/essais/${e}.sql`, RACINE)), e).toBe(true)
   })
 
   it('ne sème, pour un essai, qu’un fichier qui existe, et seulement pour un essai du tableau', () => {
-    // Le second accès du client d'essai (14/12/2026) : la réplique n'en porte qu'un, la production deux ; droitsAcces exige
-    // les deux, et se jouait sur une copie de la base munie du semis de la famille du banc du leurre. Le 15/12/2026, la 48
-    // rangée dans l'export (324) : plus aucune préparée ne nomme droitsAcces, et son semis quitte le tableau ; le banc garde
-    // sa lecture pour la prochaine. Le 19/12/2026, la 61 (mouvement_ecrit_garde_sa_date) nomme les sept essais qui modifient un
-    // mouvement du dossier `test` que la réplique ne porte pas : le jeu de départ du banc du leurre le sème, fictif, et ils se
-    // jouent en une transaction (leur table de verdicts tombe au commit). Le 20/12/2026, la 61 rangée dans l'export (330) : plus
-    // aucune préparée ne nomme ces sept essais, et leur semis quitte le tableau ; le banc garde sa lecture, et le jeu de départ
-    // reste pour la prochaine.
+    // Le second accès du client d'essai (14/12/2026), puis le jeu de départ (19/12/2026) : un essai qui suppose ce que la
+    // production porte et la réplique non se joue sur une copie de la base munie du semis de sa famille du banc du leurre. Le
+    // semis quittait le tableau avec la dernière préparée qui nommait l'essai. Le 25/12/2026, les douze essais de ces familles
+    // entrent dans « communs_de_la_chaine », joués après toute la chaîne (une préparée qui les casse, comme la 69 deux essais
+    // du brouillon, se voit au banc) : le semis de chacun est celui que regles.json lui donne, ni plus, ni moins.
     const semis = tableau.semis ?? {}
+    const regles = JSON.parse(lire('outils/leurre/regles.json')) as { particuliers: Record<string, { famille?: string }> }
+    const familles = ['jeu_de_depart', 'second_acces', 'notes']
+    const attendus = Object.fromEntries(
+      Object.entries(regles.particuliers)
+        .filter(([, c]) => familles.includes(c.famille ?? ''))
+        .map(([e, c]) => [e, `outils/leurre/semis/${c.famille}.sql`]),
+    )
+    expect(Object.keys(attendus).length).toBe(12)
+    expect(semis).toEqual(attendus)
     const sept = ['affectation', 'compteBilan', 'cotisationRapprochee', 'echeanceEmprunt', 'reglementGroupe', 'ventilation',
       'virementPersonnel']
-    expect(semis).toEqual({})
-    expect(existsSync(new URL('outils/leurre/semis/jeu_de_depart.sql', RACINE))).toBe(true)
-    for (const e of sept) expect(tableau.en_une_transaction, e).toContain(e)
-    const nommes = new Set([...tableau.communs, ...tableau.preparees.flatMap((p) => p.essais)])
+    for (const e of [...sept, 'dotations', 'reglesAffectation', 'connexionBancaire']) {
+      expect(tableau.en_une_transaction, e).toContain(e)
+    }
+    const nommes = new Set([
+      ...tableau.communs,
+      ...(tableau.communs_de_la_chaine ?? []),
+      ...tableau.preparees.flatMap((p) => p.essais),
+    ])
     for (const [essai, fichier] of Object.entries(semis)) {
       expect(nommes.has(essai), essai).toBe(true)
       expect(existsSync(new URL(fichier, RACINE)), fichier).toBe(true)
     }
     expect(lire('outils/preparees/banc.py')).toContain("TABLEAU.get('semis', {})")
+  })
+
+  it('joue les communs de la chaîne dans la passe « chaine », une fois, hors des communs de chaque préparée', () => {
+    const chaine = tableau.communs_de_la_chaine ?? []
+    expect(chaine.length).toBeGreaterThanOrEqual(15)
+    expect(new Set(chaine).size).toBe(chaine.length)
+    for (const e of chaine) expect(tableau.communs, e).not.toContain(e)
+    expect(lire('outils/preparees/banc.py')).toContain("TABLEAU.get('communs_de_la_chaine', [])")
   })
 
   it('coupe un retour en deux temps là où il le dit, et pose le talon pour C7 seule', () => {

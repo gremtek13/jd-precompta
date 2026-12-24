@@ -24,7 +24,12 @@ identifiant : la réplique les porte, le banc ne les lit qu'à travers les essai
   que la production porte et la réplique non (`droitsAcces`) — se joue sur une copie de la base de la passe, munie de son
   semis (`outils/leurre/semis/second_acces.sql`, celui de la famille du banc du leurre), puis jetée : les essais qui
   suivent trouvent la base telle que la réplique la porte. Sans emploi depuis le 15/12/2026 : la 48, seule à nommer
-  `droitsAcces`, est rangée dans l'export (324) ; le tableau ne sème plus rien, et le banc garde la lecture du semis.
+  `droitsAcces`, est rangée dans l'export (324) ; le tableau n'a plus rien semé jusqu'au 25/12/2026.
+- Les « communs de la chaîne » (25/12/2026) : quinze essais que le banc ne jouait sur aucune base — douze faute du jeu que la
+  production porte (les dix du jeu de départ, `droitsAcces`, `notesInternes`), chacun sous le semis de sa famille du banc du
+  leurre (« semis », le même que `regles.json`), `cabinetNeuf` (le cabinet d'avant), `connexionBancaire` (une transaction),
+  et `saisies2035`, que la 29 touchait sans le nommer — se jouent une fois, dans la passe « chaine », après toutes les
+  préparées. Un essai qu'une préparée nomme reçoit son semis aussi dans la passe « seules ».
 - Le verdict d'une ligne (`verdict`, `ligne_en_faute`) : un champ qui commence par « EN FAUTE » est une faute, sauf sur la
   ligne d'une mutation (« …|EN FAUTE (membre)|EN FAUTE|la mutation mord »), où c'est l'attendu ; une ligne sans « | »
   qui finit par « : t » ou « : f » porte son verdict ; « le contrôle mord », « la mutation mord » ne sont pas des fautes.
