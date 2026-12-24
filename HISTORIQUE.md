@@ -62183,3 +62183,12 @@ sous une phrase qui le dit (`sans_releve`) ; le faux zéro reste fermé dès qu'
 (`lireLesMoisRecusDuReleve(…, 'client')`), plus `compte` ni `compte_propre_depuis`. Reste, dans la règle partagée `moisRecusDuReleve` (alerte du chiffre d'affaires, export
 par période, et « Mon année » de même) : le mois d'une ouverture ou d'une clôture saisie en cours de mois n'est jamais reçu. OFXJOUR-Q1 (B) : bords sains (DTSERVER, chevauchement,
 deux comptes, passage d'année ; un week-end non couvert est un vrai trou pour la règle). Banc à 1 440 et 390 px, les deux drapeaux levés par `BANC_DRAPEAUX`.
+
+### 24/12/2026 — RELECTURE ADVERSE DE LA PRÉPARÉE 73
+
+(Agent architecte ; copie de réplique à 334, la 65 puis la 73.) Justes : la garde de la 65 reprise à sept lignes près, son retour à l'octet (94f65129…), la course
+fermée dans les deux sens à deux sessions (ouverte sous la 65 seule, rouverte par la reprise sans la relecture), la 73 refusée sur une 65 retouchée. Corrigés : un
+bien sorti entendait « retirez les parts », remède sans effet — la garde se tait sous le verrou, celle de la sortie parle (étape 21, f08d1ac2…) ; `lock_timeout`
+3 s en tête de la pose (SHARE ROW EXCLUSIVE) et du retour (ACCESS EXCLUSIVE), rejoué ; le motif sans « i » du test, qui mettait `motifsSqlSensiblesALaCasse` en
+faute. Établis, laissés : deux interblocages (40P01) qu'aucun chemin n'ouvre — une transaction qui tient le verrou du bien puis le met à jour, une date changée
+avec `piece_id`. Essais justes, rls.sql 359/227, banc « seules » et « rebours » 73 justes.

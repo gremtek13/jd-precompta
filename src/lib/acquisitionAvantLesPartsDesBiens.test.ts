@@ -79,6 +79,41 @@ describe('la date d’acquisition devant les parts : la préparée 73, son retou
     expect(avant + VERROU + apres.slice(ajout.length)).toBe(de65)
     expect(ajout).toMatch(/if new\.annee < \(select extract\(year from i\.date_acquisition\) from public\.immobilisations i where i\.id = new\.immobilisation_id\) then\s+raise exception 'L''année précède l''acquisition du bien\.' using errcode = '23514';\s+end if;\n$/)
   })
+
+  // La relecture adverse du 24/12/2026 (la règle des n° 58 et 60) : la pose du déclencheur prend `immobilisations` en SHARE ROW
+  // EXCLUSIVE, son retrait en ACCESS EXCLUSIVE (mesurés sur une copie) ; sous un verrou qu'on ne leur cède pas, l'une et l'autre
+  // échouent entières au bout de trois secondes au lieu de faire attendre le registre derrière elles.
+  it('la pose et le retour posent d’abord un délai d’attente de trois secondes par verrou, avant le déclencheur', () => {
+    const delai = "perform set_config('lock_timeout', '3s', true);"
+    const cas: [string, RegExp][] = [
+      [MIGRATION, /create trigger immobilisations_tient_l_acquisition_avant_ses_parts /i],
+      [RETOUR, /drop trigger immobilisations_tient_l_acquisition_avant_ses_parts /i],
+    ]
+    for (const [texte, declencheur] of cas) {
+      const garde = texte.slice(texte.indexOf('do $garde$'))
+      const corpsDeLaGarde = garde.slice(garde.indexOf('\nbegin\n') + '\nbegin\n'.length)
+      expect(corpsDeLaGarde.split('\n').map((l) => l.trim()).find(Boolean)).toBe(delai)
+      expect(texte.split(delai)).toHaveLength(2)
+      expect(texte.indexOf(delai)).toBeLessThan(texte.search(declencheur))
+    }
+  })
+
+  // La relecture adverse du 24/12/2026 : un bien sorti dont la date passait au-delà d'une part entendait d'abord « retirez les
+  // parts », un remède sans effet — la garde de la sortie, qui tire après, refuse toute date d'un bien sorti, pour tout auteur.
+  it('un bien sorti ne se juge pas ici, sous le même verrou : la garde de la sortie parle, avec son remède', () => {
+    const garde = corps(MIGRATION, 'garder_acquisition_avant_les_parts_des_biens')
+    const verrou = garde.indexOf("pg_advisory_xact_lock(hashtext('parts_des_biens_et_vehicules_au_reel'), hashtext(old.id::text))")
+    const sorti = garde.indexOf('if exists (select 1 from public.sorties_d_immobilisations s where s.immobilisation_id = old.id) then\n    return new;\n  end if;')
+    expect(verrou).toBeGreaterThan(0)
+    expect(sorti).toBeGreaterThan(verrou)
+    expect(sorti).toBeLessThan(garde.indexOf('from public.parts_professionnelles_des_biens'))
+    expect(MIGRATION).toContain("('sorties_d_immobilisations', 'immobilisation_id')")
+    const export314 = readFileSync(resolve(RACINE, 'supabase/schema/20261210150542_biens_sortis_figes.sql'), 'utf8')
+    const gardeDeLaSortie = corps(export314, 'garder_bien_sorti')
+    expect(gardeDeLaSortie).toContain("raise exception 'Ce bien est sorti du registre le % : sa valeur, ses dates, sa durée, sa nature et son cumul repris ne changent plus.")
+    expect(gardeDeLaSortie).not.toMatch(/is_super_admin|current_user|session_user/i)
+    expect(ESSAI).toContain("null, '23514', 'Ce bien est sorti du registre le 30/06/2026 : %')")
+  })
 })
 
 describe('la date d’acquisition devant les parts : la règle, aux mots de la base', () => {
