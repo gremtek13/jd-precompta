@@ -3,6 +3,7 @@ import { COUVERTURE_EXPORTEE } from './couvertureReleve'
 import { FACTURES_ASSURANCE_MALADIE_PREVUES } from './importDuFactureAssuranceMaladie'
 import { estOuvert, type ModuleOptionnel } from './modulesDuCabinet'
 import { CONSIGNE_DU_BORDEREAU_AU_CLIENT } from './refusDesBordereaux'
+import { consigneDesNumerosDeSecuriteSociale } from './refusDesNumerosDeSecuriteSociale'
 import { sectionAssuranceMaladie, type ImportsDeLaSection } from './sectionAssuranceMaladie'
 
 // LA CONSIGNE DU BORDEREAU, UNE LIGNE PERMANENTE DE « MES PIÈCES » (BOR6TQ1-Q1 (A), réponse du cabinet du 27/11/2026 ; la suite
@@ -14,6 +15,10 @@ import { sectionAssuranceMaladie, type ImportsDeLaSection } from './sectionAssur
 // lit jamais cette ligne, et tant que ce qui la décide n'est pas lu, elle se tait — elle ne s'affiche jamais à tort, et son
 // absence n'affirme rien. Aux mots du client (le tutoiement, `MOTS_DU_CABINET`, consigneDuBordereau.test.ts). Sa première
 // phrase se dit partout ; le renvoi à « Ma banque », seulement à qui y voit la section (BOR6TQ1Q1-Q1 (B), `renvoiAMaBanque`).
+//
+// LE NUMÉRO DE SÉCURITÉ SOCIALE (PATIENT-DOC-Q1 (A), préparé le 24/12/2026) : son drapeau levé
+// (lib/numerosDeSecuriteSocialeDrapeau.ts), la ligne nomme aussi, après le bordereau, ce que le refus d'un numéro lu écarte — une
+// feuille de soins, une ordonnance, un décompte ; baissé, elle reste celle d'hier, au caractère près.
 //
 // Un module PUR : ni base, ni horloge.
 
@@ -58,5 +63,7 @@ export function renvoiAMaBanque(moduleOuvert: boolean, banqueRelue: boolean | nu
  */
 export function ligneDuBordereau(codeNaf: string | null | undefined, imports: ImportsDeLaSection, renvoi: boolean): string | null {
   if (!sectionAssuranceMaladie(codeNaf, imports).offerte) return null
-  return renvoi ? LIGNE_DU_BORDEREAU_DANS_MES_PIECES : LIGNE_DU_BORDEREAU_SANS_MA_BANQUE
+  const ligne = renvoi ? LIGNE_DU_BORDEREAU_DANS_MES_PIECES : LIGNE_DU_BORDEREAU_SANS_MA_BANQUE
+  const numeros = consigneDesNumerosDeSecuriteSociale()
+  return numeros === null ? ligne : `${ligne} ${numeros}`
 }

@@ -1,4 +1,5 @@
 import { CODE_D_UN_BORDEREAU_LU, extractPiece, pdfTropLourdPourEtreLu, textractPeutLire, type ExtractionResult } from './extraction'
+import { CODE_D_UN_NUMERO_DE_SECURITE_SOCIALE_LU } from './refusDesNumerosDeSecuriteSociale'
 
 // LA LECTURE AU DÉPÔT, QUI RECONNAÎT UN BORDEREAU LU PAR TEXTRACT (conception 59, BOR6, troisième partie, 27/11/2026 ;
 // BOR-Q9 (A)). Une photo d'un bordereau de télétransmission, ou un PDF numérisé sans couche de texte, échappe au refus du
@@ -12,12 +13,19 @@ import { CODE_D_UN_BORDEREAU_LU, extractPiece, pdfTropLourdPourEtreLu, textractP
 // Textract (AWS, dans l'Union européenne, comme toute pièce lue) ; une photo que Textract lit mal ne se reconnaît pas.
 //
 // Un module à part d'`extraction.ts` : il appelle `extractPiece` par son import, que les tests des deux chemins simulent.
+//
+// LE NUMÉRO DE SÉCURITÉ SOCIALE (PATIENT-DOC-Q1 (A), préparé le 24/12/2026) : `extract-piece`, sa constante levée, refuse de même
+// (422, `numero_de_securite_sociale`) le document dont la lecture porte un numéro à clé juste — une feuille de soins, une
+// ordonnance, un décompte (lib/refusDesNumerosDeSecuriteSociale.ts). Le code se reconnaît ici quel que soit le drapeau : tant
+// qu'extract-piece est baissée, il n'arrive jamais ; levée avant l'écran, il tombe du côté fermé, rien de déposé.
 
 /** Ce que la lecture rend aux deux chemins du dépôt. */
 export type LectureAuDepot =
   | { etat: 'lue'; extraction: ExtractionResult }
   /** La lecture a la forme d'un bordereau de télétransmission : rien ne se dépose, rien n'a été cité ni rendu. */
   | { etat: 'bordereau' }
+  /** La lecture porte un numéro de sécurité sociale à clé juste : rien ne se dépose, rien n'a été cité ni rendu. */
+  | { etat: 'numero_de_securite_sociale' }
   /** La lecture a échoué (Textract, réseau, format) : le dépôt continue sans rien de lu, comme hier. */
   | { etat: 'ratee' }
 
@@ -27,12 +35,19 @@ export function estUnBordereauLu(erreur: unknown): boolean {
   return code === CODE_D_UN_BORDEREAU_LU
 }
 
+/** Vrai si l'erreur levée par `extractPiece` est le refus d'un numéro de sécurité sociale reconnu à sa lecture (le code seul). */
+export function estUnNumeroDeSecuriteSocialeLu(erreur: unknown): boolean {
+  const code = erreur !== null && typeof erreur === 'object' ? (erreur as { code?: unknown }).code : undefined
+  return code === CODE_D_UN_NUMERO_DE_SECURITE_SOCIALE_LU
+}
+
 /** Lit le fichier par `extract-piece`. Ne rejette jamais. */
 export async function lireAuDepot(source: Blob, nom: string): Promise<LectureAuDepot> {
   try {
     return { etat: 'lue', extraction: await extractPiece(source, nom) }
   } catch (erreur) {
-    return estUnBordereauLu(erreur) ? { etat: 'bordereau' } : { etat: 'ratee' }
+    if (estUnBordereauLu(erreur)) return { etat: 'bordereau' }
+    return estUnNumeroDeSecuriteSocialeLu(erreur) ? { etat: 'numero_de_securite_sociale' } : { etat: 'ratee' }
   }
 }
 

@@ -3,6 +3,7 @@ import type { ReponseDeLaBase } from './couvertureReleve'
 import { formatDate } from './format'
 import type { LectureComplete } from './lectureComplete'
 import { messageErreur } from './messageErreur'
+import { REFUS_DES_NUMEROS_DE_SECURITE_SOCIALE } from './numerosDeSecuriteSocialeDrapeau'
 import type { PieceJointeEcarteeDuClient } from './types'
 
 // LES PIÈCES JOINTES ÉCARTÉES, DITES AU CLIENT DANS « MES PIÈCES » (ligne 22.9 ; décision du cabinet du 13/10/2026,
@@ -44,7 +45,9 @@ export const JOURS_DE_LA_LECTURE_DU_CLIENT = 90
 
 // `bordereau` (BOR6) : une ligne de cette raison faisait rejeter toute la lecture ; elle se lit et se dit. La base l'admet
 // depuis le 21/11/2026 (`pieces_jointes_ecartees_bordereau`), et receive-email l'écrit depuis le 22/11/2026.
-const RAISONS = new Set<string>(['format', 'taille', 'depot', 'vide', 'bordereau'])
+// `numero_de_securite_sociale` (PATIENT-DOC-Q1 (A)) : lue d'avance, comme `bordereau` l'a été — la base ne l'admet qu'après la
+// préparée 71, et receive-email ne l'écrit que sa constante levée ; une ligne de cette raison ne fait pas rejeter la lecture.
+const RAISONS = new Set<string>(['format', 'taille', 'depot', 'vide', 'bordereau', 'numero_de_securite_sociale'])
 
 /** Une date civile AAAA-MM-JJ qui existe au calendrier (ni un 31 juin, ni un mois 13). */
 function estUnJourCivil(valeur: unknown): valeur is string {
@@ -150,7 +153,9 @@ export function ceQueTuPeuxFaire(toutes: readonly Pick<PieceJointeEcarteeDuClien
   // Le bordereau de télétransmission (BOR6) ne se renvoie pas : il porte des noms de patients. Sa phrase vient après celles
   // des pièces jointes à renvoyer, qui ne le comptent pas.
   const bordereaux = toutes.filter((l) => l.raison === 'bordereau').length
-  const lignes = toutes.filter((l) => l.raison !== 'bordereau')
+  // Le numéro de sécurité sociale lu (PATIENT-DOC-Q1 (A)) ne se renvoie pas non plus : sa phrase vient après celle du bordereau.
+  const numeros = toutes.filter((l) => l.raison === 'numero_de_securite_sociale').length
+  const lignes = toutes.filter((l) => l.raison !== 'bordereau' && l.raison !== 'numero_de_securite_sociale')
   const OU = ouRenvoyer(adresse)
   const formats = lignes.filter((l) => l.raison === 'format').length
   const refusees = formats + lignes.filter((l) => l.raison === 'taille').length
@@ -176,7 +181,7 @@ export function ceQueTuPeuxFaire(toutes: readonly Pick<PieceJointeEcarteeDuClien
     phrases.push(`Renvoie-les ${OU}.`)
   }
   if (bordereaux > 0) {
-    const debut = lignes.length === 0
+    const debut = lignes.length === 0 && numeros === 0
       ? (bordereaux === 1 ? 'Elle a la forme d’un bordereau de télétransmission' : 'Elles ont la forme d’un bordereau de télétransmission')
       : (bordereaux === 1 ? 'Celle qui a la forme d’un bordereau de télétransmission' : 'Celles qui ont la forme d’un bordereau de télétransmission')
     const ne = bordereaux === 1 ? 'ne la renvoie pas par e-mail, elle porte' : 'ne les renvoie pas par e-mail, elles portent'
@@ -184,6 +189,14 @@ export function ceQueTuPeuxFaire(toutes: readonly Pick<PieceJointeEcarteeDuClien
       + 'l’assurance maladie » : le fichier y est lu sur ton appareil sans être envoyé ; ou remets-le à ton cabinet de la main à la main. '
       // La consigne aux clients (BOR6T-Q1 (A)) : une photo passerait par la lecture avant d'être refusée.
       + 'Un bordereau ne se photographie pas : enregistre-le en PDF depuis ton logiciel de télétransmission.')
+  }
+  if (numeros > 0) {
+    const debut = lignes.length === 0 && bordereaux === 0
+      ? (numeros === 1 ? 'Elle porte un numéro de sécurité sociale' : 'Elles portent un numéro de sécurité sociale')
+      : (numeros === 1 ? 'Celle qui porte un numéro de sécurité sociale' : 'Celles qui portent un numéro de sécurité sociale')
+    const ne = numeros === 1 ? 'ne la renvoie pas, elle peut porter' : 'ne les renvoie pas, elles peuvent porter'
+    phrases.push(`${debut} : ${ne} des données de santé. Une feuille de soins, une ordonnance ou un décompte de tes patients ne `
+      + 's’envoie jamais ici ; s’il est à ton nom (indemnités journalières, attestation), remets-le à ton cabinet de la main à la main.')
   }
   if (formats > 0) {
     // Une photo d'iPhone (19/12/2026) : en HEIC, même nommée « .jpg », receive-email l'écarte à ses octets sous `format` ; le
@@ -217,13 +230,15 @@ export const ACCUEIL_VERIFICATION_IMPOSSIBLE =
  * onglet : il dit ce que la base ouvre, écran ou non). Les cinq raisons d'une pièce jointe écartée y sont nommées, le
  * bordereau de télétransmission aux mots neutres de `phraseDeLaRaison` (BOR6, la réception l'écarte depuis le 22/11/2026).
  */
-export function ceQueDitLaCollecte(ecarteesDuClientExportees: boolean): string {
+// `numerosEcartes` (PATIENT-DOC-Q1 (A)) : le drapeau du refus d'un numéro de sécurité sociale lu ; levé, la sixième raison se nomme.
+export function ceQueDitLaCollecte(ecarteesDuClientExportees: boolean, numerosEcartes: boolean): string {
   const arrivent = `Les pièces jointes reçues — en PDF, JPEG, PNG ou CSV, un relevé bancaire aussi en OFX ou en QIF, de ${poids(TAILLE_MAX_PIECE)} au plus chacune — arrivent directement en pièces à valider.`
-  const ecartees = 'Celle qui n’est pas déposée — d’un autre format, plus lourde, arrivée vide, dont le dépôt a échoué, ou qui a la forme d’un bordereau de télétransmission, qui porte des noms de patients — se dit dans l’onglet Justificatifs, sans son nom'
+  const nommees = 'd’un autre format, plus lourde, arrivée vide, dont le dépôt a échoué, ou qui a la forme d’un bordereau de télétransmission, qui porte des noms de patients'
+  const ecartees = `Celle qui n’est pas déposée — ${nommees}${numerosEcartes ? ', ou dont la lecture porte un numéro de sécurité sociale' : ''} — se dit dans l’onglet Justificatifs, sans son nom`
   return ecarteesDuClientExportees
     ? `${arrivent} ${ecartees} ; tout accès client qui porte « Dossier » la voit aussi dans « Mes pièces » pendant ${JOURS_DE_LA_LECTURE_DU_CLIENT} jours : le jour, la raison et le poids, jamais le nom.`
     : `${arrivent} ${ecartees}.`
 }
 
 /** La phrase de l'onglet Accès, telle que l'export la rend vraie aujourd'hui. */
-export const CE_QUE_DIT_LA_COLLECTE = ceQueDitLaCollecte(ECARTEES_DU_CLIENT_EXPORTEES)
+export const CE_QUE_DIT_LA_COLLECTE = ceQueDitLaCollecte(ECARTEES_DU_CLIENT_EXPORTEES, REFUS_DES_NUMEROS_DE_SECURITE_SOCIALE)

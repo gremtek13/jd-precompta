@@ -1547,6 +1547,35 @@ describe('FichePiece — un bordereau reconnu à la lecture ne se dépose pas', 
   })
 })
 
+// PATIENT-DOC-Q1 (A), préparé le 24/12/2026 : extract-piece levée refuse (422, `numero_de_securite_sociale`) le document dont la
+// lecture porte un numéro de sécurité sociale ; la fiche le retient comme un bordereau, après « Extraire » et sans lui. Le code
+// seul compte ; le fichier est FICTIF.
+describe('FichePiece — un numéro de sécurité sociale reconnu à la lecture ne se dépose pas', () => {
+  const numero = () => Object.assign(new Error('porte un numéro de sécurité sociale'), { code: 'numero_de_securite_sociale' })
+
+  it('après « Extraire » : le champ se vide, le refus se dit, et l’enregistrement ne dépose rien', async () => {
+    const valider = monter()
+    faux.erreurExtraction = numero()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '✨ Extraire automatiquement' })) })
+    expect(await screen.findByText(/Ce fichier n’est pas pris : ce document porte un numéro de sécurité sociale/)).toBeTruthy()
+    expect((document.querySelector('#file') as HTMLInputElement).value).toBe('')
+    await act(async () => { fireEvent.click(valider) })
+    expect(faux.uploads).toEqual([])
+    expect(faux.inserts).toEqual([])
+  })
+
+  it('sans « Extraire » : l’enregistrement lit d’abord, et ne dépose ni n’écrit le document', async () => {
+    const valider = monter()
+    faux.textractLit = true
+    faux.erreurExtraction = numero()
+    await act(async () => { fireEvent.click(valider) })
+    expect(faux.extractions).toBe(1)
+    expect(faux.uploads).toEqual([])
+    expect(faux.inserts).toEqual([])
+    expect((await screen.findAllByText(/n’est pas pris : ce document porte un numéro de sécurité sociale/)).length).toBeGreaterThan(0)
+  })
+})
+
 // LA CONVERSION EN COURS RETIENT LES GESTES (relecture adverse de la conversion HEIC, 19/12/2026) : tant qu'elle tourne, le fichier
 // retenu est encore la photo HEIC ; « Extraire » l'envoyait à la lecture, « Valider » la faisait refuser comme un format non pris
 // en charge, ou partait sur le fichier d'avant. Les deux attendent, la raison se dit, puis le JPEG part.

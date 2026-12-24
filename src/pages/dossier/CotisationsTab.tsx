@@ -11,6 +11,7 @@ import { anneeDe, aujourdHuiAParis, formatDate, formatMoney } from '../../lib/fo
 import { fichierDejaPresent, hashFichier } from '../../lib/extraction'
 import { lireAvantLeStockage } from '../../lib/lectureAuDepot'
 import { REFUS_D_UN_BORDEREAU_LU } from '../../lib/refusDesBordereaux'
+import { REFUS_D_UN_NUMERO_DE_SECURITE_SOCIALE_LU } from '../../lib/refusDesNumerosDeSecuriteSociale'
 import type { ANouveau, CotisationDeclaree, DocumentDivers, EcritureBrouillon, LigneBancaire, OrganismeCotisation } from '../../lib/types'
 import BrouillonBanner from '../../components/BrouillonBanner'
 import AnneeTabs, { type ValeurAnnee } from '../../components/AnneeTabs'
@@ -784,6 +785,11 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
       const lecture = await lireAvantLeStockage(file).finally(() => setAnalyseEnCours(false))
       if (lecture.etat === 'bordereau') {
         setError(`Ce fichier n’est pas déposé : ${REFUS_D_UN_BORDEREAU_LU}.`)
+        return
+      }
+      // PATIENT-DOC-Q1 (A) : un numéro de sécurité sociale lu (extract-piece levée) ne part pas non plus.
+      if (lecture.etat === 'numero_de_securite_sociale') {
+        setError(`Ce fichier n’est pas déposé : ${REFUS_D_UN_NUMERO_DE_SECURITE_SOCIALE_LU}.`)
         return
       }
       // La clé sans le nom du fichier (PATIENT-Q2 (A)) : le nom reste dans la ligne.

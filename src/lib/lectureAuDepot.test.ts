@@ -19,7 +19,8 @@ vi.mock('./supabase', () => ({
   },
 }))
 
-const { lireAuDepot } = await import('./lectureAuDepot')
+const { estUnNumeroDeSecuriteSocialeLu, lireAuDepot } = await import('./lectureAuDepot')
+const { CODE_D_UN_NUMERO_DE_SECURITE_SOCIALE_LU } = await import('./refusDesNumerosDeSecuriteSociale')
 const { extractPiece, CODE_D_UN_BORDEREAU_LU } = await import('./extraction')
 
 const PHRASE = "Ce document a la forme d'un bordereau de télétransmission : il porte des noms de patients."
@@ -46,6 +47,21 @@ describe('lireAuDepot', () => {
     expect(await lireAuDepot(pdf(), 'scan.pdf')).toEqual({ etat: 'bordereau' })
     etat.reponse = Response.json({ error: PHRASE, code: 'bordereau' }, { status: 422 })
     await expect(extractPiece(pdf(), 'scan.pdf')).rejects.toMatchObject({ message: PHRASE, code: 'bordereau' })
+  })
+
+  // PATIENT-DOC-Q1 (A) : le code d'un document qui porte un numéro de sécurité sociale, reconnu quel que soit le drapeau (le refus
+  // n'arrive que d'une extract-piece levée) ; la phrase reste celle de la fonction pour les autres appelants.
+  it('un 422 qui porte le code `numero_de_securite_sociale` : rien de déposé, et ni « bordereau » ni « ratee »', async () => {
+    const phrase = 'Ce document porte un numéro de sécurité sociale.'
+    expect(CODE_D_UN_NUMERO_DE_SECURITE_SOCIALE_LU).toBe('numero_de_securite_sociale')
+    etat.reponse = Response.json({ error: phrase, code: CODE_D_UN_NUMERO_DE_SECURITE_SOCIALE_LU }, { status: 422 })
+    expect(await lireAuDepot(pdf(), 'scan.pdf')).toEqual({ etat: 'numero_de_securite_sociale' })
+    etat.reponse = Response.json({ error: phrase, code: CODE_D_UN_NUMERO_DE_SECURITE_SOCIALE_LU }, { status: 422 })
+    await expect(extractPiece(pdf(), 'scan.pdf')).rejects.toMatchObject({ message: phrase, code: CODE_D_UN_NUMERO_DE_SECURITE_SOCIALE_LU })
+    expect(estUnNumeroDeSecuriteSocialeLu({ code: 'numero_de_securite_sociale' })).toBe(true)
+    for (const autre of [{ code: 'bordereau' }, { code: 'NUMERO_DE_SECURITE_SOCIALE' }, null, 'numero_de_securite_sociale', {}]) {
+      expect(estUnNumeroDeSecuriteSocialeLu(autre), JSON.stringify(autre)).toBe(false)
+    }
   })
 
   it('tout autre refus, un corps sans code, un corps illisible ou une panne : « ratee », jamais « bordereau »', async () => {

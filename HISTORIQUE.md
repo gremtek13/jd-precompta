@@ -61582,3 +61582,15 @@ cotisation deux fois en BT et BK, sans aucun signal ; l'import en lot (Importer 
 d'un lot de plusieurs minutes, et le même fichier importé depuis d'ailleurs entrait deux fois. Remède : les échéances relues juste avant de créer
 (`memesEcheances`), l'empreinte relue par fichier juste avant l'envoi (`fichierDejaPresent`), tests et mutations mordantes. Protégés en base : le bien
 d'une pièce, la connexion, la réception, sous-dossiers, catégories, règles, clôture, restauration ; le rapprochement et les dépôts relisent déjà juste avant.
+
+### 24/12/2026 — PATIENT-DOC-Q1 (A) : LE DOCUMENT QUI PORTE UN NUMÉRO DE SÉCURITÉ SOCIALE, REFUSÉ À SA LECTURE (PRÉPARÉ, DRAPEAUX BAISSÉS)
+
+(Agent architecte.) `lib/numeroDeSecuriteSociale.ts`, pur, rend un booléen et un compte, jamais le numéro : le NIR de la DSN (cahier technique 2022.1,
+S21.G00.30.001 : sexe 1, 2, 7 ou 8, mois 01 à 12, 20, 30 à 42, 50 à 99 ; la Corse 2A et 2B, 19 et 18 pour la clé, sans source officielle), sa clé
+97 − (n mod 97), en bloc, 13 + 2, en sept groupes ou en cases, isolé. Mesuré sur 200 000 suites de quinze chiffres (graine 20261224) : 1,01 % à la clé seule,
+0,31 % à la forme de la DSN, 0,026 % au sexe 1 ou 2 et au mois réel ; 0 sur les 1 129 415 lignes du dépôt. Copié dans extract-piece sous
+`REFUS_DES_NUMEROS_DE_SECURITE_SOCIALE` (baissée, jumelle de `lib/numerosDeSecuriteSocialeDrapeau.ts`) : levée, 422 `numero_de_securite_sociale` après le
+bordereau et avant le modèle, rien rendu ; le dépôt du navigateur, la fiche, Cotisations et l'import le lisent avant le stockage ; receive-email l'écarte sous
+la raison de la préparée 71 (la contrainte élargie, à coller ; « seules 71 » et la chaîne JUSTES, cinq mutations qui mordent), sans trace sa constante baissée.
+Baissé, rien ne change à l'octet (`edgeNumerosDeSecuriteSociale.test.ts`). Au cabinet : le NIR du praticien lui-même (IJ, attestations, appels de cotisations)
+se refuse aussi ; les pièces déjà déposées ; Textract payé avant le refus.
