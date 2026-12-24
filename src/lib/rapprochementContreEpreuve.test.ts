@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import {
   candidatsPieces, ecartEnJours, echeancesEnFace, JOURS_TOLERANCE, JOURS_TOLERANCE_RAPPROCHEMENT, libelleExploitable, piecesDuMemeMontant,
   piecesEnDeviseEnFace, piecesEnFaceDuReleve, sensCoherent, tiersConfirmeParBanque,
@@ -177,10 +177,23 @@ function dossierTire(graine: number): { justificatifs: JustificatifsDuDossier; l
 
 const DOSSIERS_DU_JUSTIFICATIF = 3000
 
+// Les deux confrontations coûtent une à deux secondes seules, au-delà des 5 000 ms d'un test sous la charge de la suite entière :
+// elles se paient dans un `beforeAll`, sous un délai à lui (CLAUDE.md, « Tests » : jamais en relevant le délai d'un test). Leurs
+// assertions y restent, mot pour mot ; la première qui tombe est gardée et le test la relève, puis lit les comptes.
+const DELAI_DES_CONFRONTATIONS = 120_000
+
 describe('le signal d’un justificatif possible, préparé pour le relevé, rend ce que rendait l’implémentation d’avant', () => {
-  it(`sur ${DOSSIERS_DU_JUSTIFICATIF} dossiers tirés de douze mouvements chacun, et chaque chemin atteint`, () => {
-    const phrases = new Map<string | null, number>()
-    let cas = 0
+  const phrases = new Map<string | null, number>()
+  let cas = 0
+  let echec: unknown = null
+  beforeAll(() => {
+    try {
+      confronterLesJustificatifs()
+    } catch (e) {
+      echec = e
+    }
+  }, DELAI_DES_CONFRONTATIONS)
+  function confronterLesJustificatifs(): void {
     for (let g = 1; g <= DOSSIERS_DU_JUSTIFICATIF; g++) {
       const { justificatifs: j, lignes } = dossierTire(g)
       const signal = signalDuJustificatifPossible(j)
@@ -201,6 +214,10 @@ describe('le signal d’un justificatif possible, préparé pour le relevé, ren
         cas++
       }
     }
+  }
+
+  it(`sur ${DOSSIERS_DU_JUSTIFICATIF} dossiers tirés de douze mouvements chacun, et chaque chemin atteint`, () => {
+    if (echec !== null) throw echec
     expect(cas).toBe(DOSSIERS_DU_JUSTIFICATIF * 12)
     // Chaque phrase sort assez souvent pour que la comparaison porte sur elle, celle du tiers d'abord (l'index des cinq lettres).
     const debuts = ['Une pièce du même montant attend', 'Une pièce du même montant, de sens contraire', 'Une pièce en devise, d’un montant compatible au change près, attend',
@@ -298,10 +315,18 @@ function ventesTirees(graine: number) {
 const DOSSIERS_DES_VENTES = 3000
 
 describe('les candidats de la vente, sans filtrer le registre pour un mouvement qu’aucun encaissement ne cite, rendent le rendu d’avant', () => {
-  it(`sur ${DOSSIERS_DES_VENTES} dossiers basculés tirés`, () => {
-    let cas = 0
-    let proposes = 0
-    let avecCandidats = 0
+  let cas = 0
+  let proposes = 0
+  let avecCandidats = 0
+  let echec: unknown = null
+  beforeAll(() => {
+    try {
+      confronterLesVentes()
+    } catch (e) {
+      echec = e
+    }
+  }, DELAI_DES_CONFRONTATIONS)
+  function confronterLesVentes(): void {
     for (let g = 1; g <= DOSSIERS_DES_VENTES; g++) {
       const { mouvements, candidats } = ventesTirees(100_000 + g)
       const avant = sansLeRaccourci(candidats, mouvements)
@@ -318,6 +343,10 @@ describe('les candidats de la vente, sans filtrer le registre pour un mouvement 
       expect(horsDesLotsAvecLesCandidats(AUCUN_HORS_DES_LOTS, candidats, mouvements))
         .toEqual(horsDesLotsAvecLesCandidats(AUCUN_HORS_DES_LOTS, avant, mouvements))
     }
+  }
+
+  it(`sur ${DOSSIERS_DES_VENTES} dossiers basculés tirés`, () => {
+    if (echec !== null) throw echec
     expect(cas).toBeGreaterThan(DOSSIERS_DES_VENTES * 4)
     // Les deux chemins portent : des propositions par l'encaissement et des candidats.
     expect(proposes).toBeGreaterThanOrEqual(300)

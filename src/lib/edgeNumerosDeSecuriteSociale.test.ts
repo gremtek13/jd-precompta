@@ -222,16 +222,27 @@ describe('receive-email devant extract-piece levée', () => {
   const lignesDe = (m: Monde, table: string) => (m.base[table] ?? []) as Record<string, unknown>[]
   const LECTURE = ['Resend piece-jointe', 'réseau GET pieces-jointes.resend.invalid/pj-0', `réseau POST ${HOTE_PROJET}/functions/v1/extract-piece`]
 
-  it('chaque réception du contrat rend son statut et ses dépenses de la servie, les deux constantes levées', async () => {
-    const ecarts: string[] = []
+  // Chaque scénario du contrat de receive-email joué deux fois (une centaine, dont deux pièces jointes de 20 Mio) : plus d'une
+  // seconde seul, au risque des 5 000 ms d'un test sous la charge de la suite entière. Le calcul se paie ici, sous un délai à lui ;
+  // le test ne fait que lire les écarts (CLAUDE.md, « Tests » : jamais en relevant le délai d'un test).
+  let ecarts: string[] | null = null
+  let scenariosJoues = 0
+  beforeAll(async () => {
+    const trouves: string[] = []
     for (const s of RECEPTION.scenarios) {
       const hier = await recevoir(s, servie(), receptionServie())
       const apres = await recevoir(s, levee(), receptionLevee())
-      if (apres.r.statut !== hier.r.statut) ecarts.push(`${s.nom} — statut ${apres.r.statut} au lieu de ${hier.r.statut}`)
+      if (apres.r.statut !== hier.r.statut) trouves.push(`${s.nom} — statut ${apres.r.statut} au lieu de ${hier.r.statut}`)
       const avant = JSON.stringify(depensesDe(hier.monde.journal).map(decrire))
       const maintenant = JSON.stringify(depensesDe(apres.monde.journal).map(decrire))
-      if (maintenant !== avant) ecarts.push(`${s.nom} — dépenses ${maintenant} au lieu de ${avant}`)
+      if (maintenant !== avant) trouves.push(`${s.nom} — dépenses ${maintenant} au lieu de ${avant}`)
+      scenariosJoues++
     }
+    ecarts = trouves
+  }, 120_000)
+
+  it('chaque réception du contrat rend son statut et ses dépenses de la servie, les deux constantes levées', () => {
+    expect(scenariosJoues).toBe(RECEPTION.scenarios.length)
     expect(ecarts).toEqual([])
   })
 
