@@ -61518,3 +61518,12 @@ pièce « autre » en santé, le pack (tiers et nom du fichier d'une pièce de v
 pièces absentes du récapitulatif, pièces à contresens, les deux tableaux des véhicules, les cases de la 2035 et les lignes de l'annexe 2035-E. Premier essai :
 « Excéde|nt » coupé — le libellé et sa précision, deux éléments de la rangée souple de la fiche, s'écrasaient ; un seul bloc les tient. Reste défilant le
 récapitulatif d'une 2035 validée (cinq ou six colonnes de nombres, sous un `<details>`) ; `tableauxFormulaires.test.ts` compte l'onglet au nombre près.
+
+### 24/12/2026 — LE FEC À VINGT-DEUX CHAMPS DES DERNIERS LOTS, JUGÉ EN ADVERSAIRE
+
+L'année tirée (graines 1 et 2) porte ensemble les huit cas des derniers lots (`src/test/derniersLotsPlantes.ts`, partagé avec le contre-calcul), une
+sortie, des modes posés, une pièce réglée le même jour par la carte et la caisse, des noms de patients dans les factures et les crédits ; `composer`
+rend aussi le FEC à vingt-deux (`vingtDeux`, comme l'onglet Écritures). `fecVingtDeuxChampsDesDerniersLots.test.ts` : le contrôleur sans faute ;
+NatOp de chaque ligne 6 ou 7 égale à la case où la 2035 compte sa source (`contributions`), la somme par NatOp égale à chaque case à l'euro ; DateRglt
+et ModeRglt du paiement de l'écriture ; ni patient ni libellé de crédit, IdClient le numéro ; le contre-calcul identique sur les deux fichiers.
+Aucun défaut. Seul écart aux dix-huit colonnes : la scission par règlement (`scinderParMode`, voulue), qui renumérote la suite du journal.
