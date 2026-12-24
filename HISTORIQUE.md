@@ -61440,3 +61440,15 @@ restant proposée (CABNEUF-Q4). DEROULE.md (1.2) annonçait « Factures / pièce
 route sous `faketime` : douze cas de DossiersList, ChecklistTab, EstimationTab et FinancementTab lisaient l'heure de la machine et
 échouaient dès janvier 2027 (la CI de chaque demande de fusion comprise) ; leur jour est fixé. Rejoués ensuite au 05/01/2027 : les 307
 fichiers d'écran (`src/pages`, `src/components`) et les 26 de `src/lib` qui lisent l'heure, verts ; le reste de `src/lib` ne l'a pas été.
+
+### 24/12/2026 — LA RÉPÉTITION PASSE PAR L'OFX ENCHAÎNÉ ET LES JUMEAUX
+
+`outils/repetition/fichiersDuPraticien.mts` lisait encore un OFX comme avant OFX-COUV-Q1 (A) : ni enchaînement, ni jour de jonction, ni jumeaux, et le mars de
+12r passait « sans contrôle » là où l'écran le contrôle — un défaut de l'OUTIL, corrigé (l'ordre de `BanqueTab.tsx` : `ouvertureDeLOfx`, `sansLesOperationsDeLaJonction`,
+`partagerAvecLesJumeaux`, « rien n'entre », `refusDeLOuverture`, `controleDeLOfx`). L'étape 12o (`enBase.mts`, sous une horloge de 2027) importe d'avril 2026 à janvier
+2027 des OFX que l'outil compose, enchaînés au matin, la veille au soir (le 31/08 rejoué sous un autre libellé, écarté) et sur un solde demandé (sans réponse, puis faux, puis
+juste) ; mai repris en CSV (deux jumeaux probables retenus, un possible importé, la carte puis le remède qui le retire seul) ; juin qui ne boucle pas (dit bloquant) puis
+remplacé sous son nom. Après chaque import, la base a reçu ce que l'écran annonçait, et `couverture_du_releve` et « Un relevé ne tient plus » disent la même chose ; la
+validation de 2026 acceptée, 0 refus. Aucun écart de l'application. Reste au cabinet (OFXJOUR-Q1) : un OFX téléchargé le dernier jour du mois suivi d'un fichier qui part du
+1er laisse ce jour hors de tout contrôle, et le même mois retéléchargé plus tard se refuse (« rien n'entre ») : « Mon année » et l'alerte du chiffre d'affaires ne reçoivent
+jamais ce mois, que la base dit couvert.
