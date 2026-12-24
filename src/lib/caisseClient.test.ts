@@ -11,7 +11,7 @@ import {
   anneeFigee, auteurPourLeClient, caisseRejouee, confirmationDeLaCorrection, confirmationDeLaSaisie, confirmationDuRetrait,
   corrigeableParLeClient, devenirDeLaRetiree, dossierDuClient, GENRES_DU_CLIENT, horsDeLAnnee, jourLu, joursDuMois,
   libelleDeLaLigne, maCaisseOuverte, nomPourLeClient, PLAN_QUE_LE_CLIENT_NE_LIT_PAS, RAPPEL_DU_BROUILLARD, SOLDE_NON_EXPLIQUE,
-  refusDuRetraitDuClient, retireesDuMois, saisieDuClient, saisieDuFormulaire, soldeLuAu, verdictDuFormulaire,
+  refusDuRetraitDuClient, retireesDuMois, saisieDuClient, saisieDuFormulaire, soldeDeLaVeilleDuMois, soldeLuAu, verdictDuFormulaire,
   confirmationDuMois, operationDuMois, verdictDuMoisDuClient,
   type DossierDuClient, type JourDeLaCaisseDuClient, type NatureDesRecettesLue, type OperationDuClient,
   MONTANT_ILLISIBLE_DU_CLIENT,
@@ -233,6 +233,31 @@ describe('la caisse rejouée sur ce que le client lit', () => {
     expect(caisseRejouee(faux, ops, 2026).motif).toBe('le solde du 25/03/2026 ne se recompose pas')
     // Une opération retirée ne compte pas.
     expect(caisseRejouee(jours, ops.map((o) => (o.id === 'o4' ? { ...o, retire_le: null } : o)), 2026).motif).not.toBeNull()
+  })
+
+  // Relecture d'écran du 24/12/2026 : le premier « Caisse le soir » d'un mois se lisait sans le solde d'où il part.
+  it('dit le solde de la veille du mois, tiré de la caisse rejouée, et se tait au mois de l’ouverture ou sans recomposition', () => {
+    const jours = [
+      jour({ jour: '2026-01-01', report: 50, solde: 50 }),
+      jour({ jour: '2026-03-12', operations: 100, solde: 150 }),
+      jour({ jour: '2026-05-04', operations: -30, solde: 120 }),
+    ]
+    const ops = [operation({ id: 'a' }), operation({ id: 'b', genre: 'prelevement', date: '2026-05-04', montant: 30, categorie_id: null })]
+    const r = caisseRejouee(jours, ops, 2026)
+    expect(r.motif).toBeNull()
+    expect(soldeDeLaVeilleDuMois(r.etat, jours, '2026-03')).toEqual({ veille: '2026-02-28', centimes: 5000 })
+    expect(soldeDeLaVeilleDuMois(r.etat, jours, '2026-05')).toEqual({ veille: '2026-04-30', centimes: 15000 })
+    expect(soldeDeLaVeilleDuMois(r.etat, jours, '2026-12')).toEqual({ veille: '2026-11-30', centimes: 12000 })
+    expect(soldeDeLaVeilleDuMois(r.etat, jours, '2028-03')).toEqual({ veille: '2028-02-29', centimes: 12000 })
+    // Janvier : la ligne du report dit déjà d'où part la caisse ; rien de lu ne le précède.
+    expect(soldeDeLaVeilleDuMois(r.etat, jours, '2026-01')).toBeNull()
+    // Le mois de l'ouverture : la ligne de l'ouverture le dit, rien ne la précède.
+    const ouverte = [jour({ jour: '2026-06-15', ouverture: 80, solde: 80 })]
+    const r2 = caisseRejouee(ouverte, [], 2026)
+    expect(soldeDeLaVeilleDuMois(r2.etat, ouverte, '2026-06')).toBeNull()
+    expect(soldeDeLaVeilleDuMois(r2.etat, ouverte, '2026-07')).toEqual({ veille: '2026-06-30', centimes: 8000 })
+    // Une caisse qui ne se recompose pas : rien.
+    expect(soldeDeLaVeilleDuMois(null, jours, '2026-05')).toBeNull()
   })
 
   it('dit l’année figée d’après les jours lus, ou ne dit rien', () => {

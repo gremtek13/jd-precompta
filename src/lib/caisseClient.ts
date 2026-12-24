@@ -499,6 +499,26 @@ export function soldeLuAu(jours: readonly JourDeLaCaisseDuClient[], jour: string
   return solde
 }
 
+/**
+ * Le solde de la caisse au soir de la veille du premier jour d'un mois (`mois` : AAAA-MM), pour la tête du mois : le premier
+ * « Caisse le soir » d'un mois se lisait sans le solde d'où il part. Tiré de la caisse REJOUÉE (`etat`), confrontée jour par
+ * jour au solde de la base : nul quand elle ne se recompose pas (RACLI-Q2 (A) — la phrase de l'écran le dit déjà), et nul
+ * quand aucun jour lu ne précède le mois — le mois de l'ouverture, ou janvier, dont la ligne de l'ouverture ou du report dit
+ * déjà d'où part la caisse.
+ */
+export function soldeDeLaVeilleDuMois(
+  etat: EtatDeLaCaisse | null, jours: readonly JourDeLaCaisseDuClient[], mois: string,
+): { veille: string; centimes: number } | null {
+  if (etat === null) return null
+  const debut = `${mois}-01`
+  if (!jours.some((j) => j.jour < debut)) return null
+  const [a, m] = mois.split('-').map(Number)
+  const veille = m === 1
+    ? `${a - 1}-12-31`
+    : `${mois.slice(0, 5)}${String(m - 1).padStart(2, '0')}-${String(new Date(Date.UTC(a, m - 1, 0)).getUTCDate()).padStart(2, '0')}`
+  return { veille, centimes: soldeAuJour(etat, veille) }
+}
+
 /** Les opérations retirées ou remplacées d'un mois, de la plus récemment retirée à la plus ancienne. */
 export function retireesDuMois(operations: readonly OperationDuClient[], mois: string): OperationDuClient[] {
   return operations.filter((o) => o.retire_le != null && o.date.startsWith(mois))

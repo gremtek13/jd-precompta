@@ -61372,3 +61372,11 @@ la lecture des ventes du crochet levait, et la tuile disait ses préalables « l
 partielle » : ÉTABLI, corrigé (`VALEUR_SUR_UNE_LECTURE_PARTIELLE`, « — » comme « Pièces à valider »). Le règlement groupé : ÉTABLI, non corrigé —
 `rendreAuxDatesDeFacture` écrit la date de la pièce que l'écran a lue, filtrée sur la pièce seule, quand une ligne à l'exploitant la retient ; la
 question au cabinet (lire la date en base au moment d'écrire, ou relire chaque pièce d'avant sous sa version).
+
+### 24/12/2026 — « MA CAISSE » DIT LE SOLDE DE LA VEILLE DU MOIS
+
+Établi à la relecture d'un écran : dans « Ma caisse », un mois autre que celui de l'ouverture (ou janvier, que le report ouvre) n'avait
+aucune ligne d'où partir, et son premier « Caisse le soir » se lisait sans le solde de la veille. Sous le titre du mois, « Caisse au soir
+du JJ/MM/AAAA : … », par `soldeDeLaVeilleDuMois` (`lib/caisseClient.ts`), tiré de la caisse rejouée que l'écran calcule déjà ; muet
+quand elle ne se recompose pas (RACLI-Q2) et quand aucun jour lu ne précède le mois. L'onglet Caisse du cabinet n'a pas de vue par mois
+(un journal de l'exercice, son solde de fin) : rien à y changer.
