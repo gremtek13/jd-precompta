@@ -19,6 +19,12 @@ vi.mock('../../lib/comptesBancaires', async (original) => {
   const reel = await original<typeof import('../../lib/comptesBancaires')>()
   return { ...reel, get COMPTES_BANCAIRES_PREVUS() { return etat.prevue } }
 })
+// Le solde d'ouverture d'un compte ajouté (la préparée 69), drapeau baissé : `sans_objet`, la carte d'hier (son test à part,
+// ComptesBancairesCardSoldeDOuverture.test.tsx).
+vi.mock('../../lib/soldeDOuvertureLecture', () => ({
+  lireLesSoldesDOuverture: (dossierId: string) => Promise.resolve({ dossierId, etat: 'sans_objet' }),
+  ecrireLeSoldeDOuverture: () => Promise.resolve({ ok: false, message: 'drapeau baissé' }),
+}))
 vi.mock('../../lib/ficheDesComptesBancairesLecture', () => ({
   lireLaFiche: appels.lire, creerLeCompte: appels.creer, corrigerLeCompte: appels.corriger, retirerLeCompte: appels.retirer,
 }))
@@ -40,7 +46,7 @@ function lue(comptes: CompteDuReleve[], dossierId = 'd1', exercices: Extract<Lec
   }
 }
 
-const monter = (dossierId = 'd1') => render(<ComptesBancairesCard dossierId={dossierId} plan={PLAN_PAR_DEFAUT} />)
+const monter = (dossierId = 'd1') => render(<ComptesBancairesCard dossierId={dossierId} plan={PLAN_PAR_DEFAUT} mode="tresorerie" />)
 const carte = () => screen.getByTestId('comptes-bancaires')
 const bouton = (nom: string | RegExp) => within(carte()).getByRole('button', { name: nom }) as HTMLButtonElement
 

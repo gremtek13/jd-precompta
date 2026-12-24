@@ -61349,3 +61349,15 @@ nue, alors que la carte « Un relevé ne tient plus » l'offre depuis REL-BQ1-Q1
 janvier rendu ; la variante c1 comptait en refus celui de la 59 (329), qui est l'issue attendue, la base retenant comme l'écran. Aucun
 défaut de l'application. `valider_exercice` : 98 à 167 ms pour ~420 lignes, 636 ms pour 4 162. Observé, connu : la variante a2 (l'écran
 seul retient) laisse ses deux constats d'après validation (512 au relevé, un relevé qui ne tient pas).
+
+### 24/12/2026 — BANQUE-NEUF, LOT 3
+
+Le lot 3 de la conception 72, derrière `SOLDE_D_OUVERTURE_PREVU` BAISSÉ (la préparée 69 pas en base) : la lecture de la carte
+(`lib/soldeDOuvertureLecture.ts` : relevés, reprise, lignes du brouillon qui citent un compte ajouté, chacune par `lireTout` ; baissé,
+aucune requête), le geste « Écrire / Réécrire / Retirer le solde d'ouverture » sur la ligne d'un compte de la carte « Comptes
+bancaires » (la confirmation nomme le jour, le montant, le 512 et le compte de l'exploitant, et le virement interne qu'elle n'établit
+pas ; lu en partie, aucun geste), le préalable bloquant `soldes-d-ouverture-a-reprendre` recomposé sur les entrées de la validation
+(le brouillon `select('*')` portera la colonne), `ouverture-sans-reprise` qui ne nomme plus un compte que le geste couvre, la sorte
+`solde-d-ouverture` du FEC (OD, « Relevé au JJ/MM/AAAA », sans règlement) et la piste d'audit sans rupture (`lib/soldeDOuvertureDesExports.ts`).
+BANQUENEUF-Q1 à Q5 suivies à la recommandation, non tranchées (Q5 (A) en règle d'écran : la date d'ouverture d'un solde figé grisée).
+Restent la copie de l'assistant (`lister_ecritures` ne connaît pas la source) et le lot 4 (le drapeau levé avec la migration).
