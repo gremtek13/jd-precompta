@@ -61337,3 +61337,15 @@ simulation », « Mes informations », « Mes demandes »…), ne montrent rien 
 envoyer avant février » jusqu'au 31, janvier réclamé le 1er février, aucun vouvoiement, aucun débordement. Reste une question au
 cabinet, SIM-COUV-Q1 : le 1er février, « Ma simulation » affirme 0,00 € encaissé et projette 0,00 € sur l'année quand le relevé de
 janvier n'est pas encore là (la projection ne lit pas la couverture du relevé, que « Mon année » exige).
+
+### 24/12/2026 — LA RÉPÉTITION D'UNE ANNÉE REJOUÉE À 333
+
+(Agent architecte ; une copie de `c181_333`, supprimée ; rien en production.) `enBase.mts` passe de bout en bout à 333 : graines 20251
+et 7, `--sortie-validee`, `--fois=10`, `--assujetti`, les cinq variantes, et 2026 validée sous une horloge au 20/01/2027 (12v), 0 refus
+inattendu ; puis la même chose avec la préparée 64 appliquée sur la copie : la base date les pièces du chef de l'instant (0 sur 23 gardées,
+attendu), la restauration par le super-administrateur garde chaque date de dépôt (24 sur 24, ×10 : 259 sur 259), ligne à ligne IDENTIQUE.
+L'outil était périmé à deux endroits : 12d disait « aucun geste de l'écran ne rend janvier » et retirait le doublon par une suppression
+nue, alors que la carte « Un relevé ne tient plus » l'offre depuis REL-BQ1-Q10 (A) — il le retire maintenant par `retirerLeMouvement`,
+janvier rendu ; la variante c1 comptait en refus celui de la 59 (329), qui est l'issue attendue, la base retenant comme l'écran. Aucun
+défaut de l'application. `valider_exercice` : 98 à 167 ms pour ~420 lignes, 636 ms pour 4 162. Observé, connu : la variante a2 (l'écran
+seul retient) laisse ses deux constats d'après validation (512 au relevé, un relevé qui ne tient pas).

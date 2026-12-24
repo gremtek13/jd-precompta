@@ -542,7 +542,8 @@ function moteurs(lu: Lu) {
 //      son original (une catégorie), « Ignorer » les autres — l'écran retient (`banque-au-releve-retenue`), la base valide,
 //      un écart attendu (étape 10) ; b : un achat validé du 26/12 payé par un chèque passé au relevé
 //      le 02/01 de l'année suivante ; c1 : une échéance rapprochée modifiée (+40 € de versé, tous de CSG-CRDS) sans que son
-//      écriture soit réécrite (le second temps de « Modifier » perdu) ; c2 : la même, réécrite par `rapprocher_cotisation`.
+//      écriture soit réécrite (le second temps de « Modifier » perdu ; la base la retient depuis la 59, 329, l'issue attendue,
+//      étape 10) ; c2 : la même, réécrite par `rapprocher_cotisation`.
 const VARIANTE = args.find((a) => a.startsWith('--variante='))?.slice(11) ?? null
 const SORTIES = args.find((a) => a.startsWith('--sorties='))?.slice(10) ?? null
 if (SORTIES) mkdirSync(SORTIES, { recursive: true })
@@ -916,6 +917,15 @@ const issueValidation = jouer([{
 }])
 bilan('10. valider_exercice', issueValidation)
 const valide = issueValidation.get('valider_exercice')!
+// La variante c1 (une échéance rapprochée modifiée, son écriture laissée) : depuis la 59 (`cotisations_a_la_validation`, 329,
+// VALID-COTIS-Q1), la base la retient comme l'écran ; ce refus est l'issue attendue, pas un défaut de la répétition.
+if (VARIANTE === 'c1') {
+  const attendu = !valide.ok && !etat.validable && /^23514§L'écriture de l'échéance de cotisation .* n'est plus à jour/.test(valide.refus)
+  if (attendu) {
+    refus.splice(refus.findIndex((r) => r.etape === '10. valider_exercice'), 1)
+    console.log('  refus attendu (la 59, 329) : la base retient l’échéance dont l’écriture n’est plus à jour, comme l’écran')
+  } else constat(`10. (c1) l’échéance dont l’écriture n’est plus à jour : l’écran dit ${etat.validable ? 'validable' : 'non validable'}, la base ${valide.ok ? 'VALIDE (la 59 manque ?)' : `refuse autrement (« ${valide.refus} »)`}`)
+}
 if (valide.ok) console.log(`  durée de valider_exercice : ${valide.retour} ms (${demande.p_lignes.length} lignes demandées)`)
 // Les préalables que l'écran seul tient, sans garde en base : la base valide quand l'écran ne retient que pour eux, et ce n'est
 // pas une discordance. `banque-au-releve-retenue` (lib/banqueAuReleveRetenue.ts, VALID-BANQUE-Q1, le drapeau levé le
@@ -1486,7 +1496,9 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
   // « un second temps ») : une recherche d'opérations exportée du site de la banque (LCL, sans soldes) reprend le prélèvement de
   // l'Urssaf du 12/01 sous un autre libellé ; le dédoublonnage par signature ne le reconnaît pas, il entre deux fois, et janvier ne
   // tient plus. Puis les gestes possibles : réimporter le relevé de janvier (l'écran ne laisse rien partir), « Ignorer » le doublon
-  // (le geste de la fiche), le supprimer (le retrait de la carte « Un relevé ne tient plus », REMEDE_DU_RELEVE_PREVU levé le 20/12/2026 ; joué dans un bloc annulé, comme PostgREST l'enverrait).
+  // (le geste de la fiche), puis le retrait que la carte « Un relevé ne tient plus » offre depuis le 20/12/2026 (REL-BQ1-Q10 (A),
+  // `mouvementsEnTrop` sur les citations lues, puis `retirerLeMouvement`, la requête de l'écran, sous le chef). La voie de la base
+  // (une suppression nue) ne se joue plus que si la carte n'offre rien.
   {
     const etat = () => {
       const l = lire()
@@ -1508,20 +1520,33 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
       choisi: null, regles: [], frontiere: `${ANNEE}-12-31`, aujourdhui: aujourdHuiAParis(),
     })
     console.log(`  remède 1, réimporter le relevé de janvier : ${rejeu.refus !== null ? `refusé (« ${rejeu.refus} »)` : `${rejeu.aInserer.length} ligne(s) à insérer, ${rejeu.doublons} déjà présente(s) — ${rejeu.aInserer.length === 0 ? 'le bouton ne part pas (« Aucune ligne exploitable »), le contrôle n’est pas réécrit : rien ne se répare' : 'des lignes partiraient'}`}`)
-    // Remède 2 : la suppression du doublon, dans un bloc annulé (le retrait que la carte « Un relevé ne tient plus » offre depuis le 20/12/2026).
     const doublon = e1.lu.lignes.find((l) => l.source_fichier === `recherche-${an}-01-12.txt`)!
-    const suppression = jouer([{
-      tag: 'suppression', corps: `begin delete from lignes_bancaires where id = '${doublon.id}' returning id into r; if r is null then raise exception 'aucune ligne retirée'; end if; `
-        + `r := (select couverture_du_releve('${DOSSIER}'))::text; raise exception using errcode = 'P0003', message = r; exception when sqlstate 'P0003' then r := sqlerrm; end`,
-    }]).get('suppression')!
-    console.log(`  remède 2, supprimer le doublon (sous le chef, le retrait de la carte « Un relevé ne tient plus » ; annulé) : ${suppression.ok ? `la base l’accepte ; couverture ensuite : ${mois(suppression).join(', ')}` : `REFUSÉ (« ${suppression.refus} »)`}`)
-    // Remède 3 : « Ignorer » le doublon, le geste de la fiche d'un mouvement (sur un mouvement encore à traiter).
+    // Remède 2 : « Ignorer » le doublon, le geste de la fiche d'un mouvement (sur un mouvement encore à traiter).
     brancherLaPoche(adresse!, CHEF)
     const { data: ignore, error: eIgn } = await poche.from('lignes_bancaires').update({ statut: 'ignoree', piece_id: null }).eq('id', doublon.id).eq('statut', 'non_rapprochee').select('id').maybeSingle()
     const e3 = etat()
-    console.log(`  remède 3, « Ignorer » le doublon : ${eIgn ? `REFUSÉ (${eIgn.code} ${eIgn.message})` : ignore ? 'ignoré' : 'rien écrit'} ; en base ${e3.mois.join(', ') || 'aucun mois'} ; à l’écran ne tiennent plus : ${e3.neTiennentPlus.join(', ') || 'aucun'}`)
-    if (!e3.mois.includes(`${an}-01-01`)) {
-      constat(`12d. ni « Ignorer » (le doublon reste dans la somme relue) ni le réimport (rien n’est réécrit) ne rendent janvier ; seul le retrait du doublon (${suppression.ok ? 'que la base accepte, offert par la carte « Un relevé ne tient plus »' : 'refusé'}) le rendrait`)
+    console.log(`  remède 2, « Ignorer » le doublon : ${eIgn ? `REFUSÉ (${eIgn.code} ${eIgn.message})` : ignore ? 'ignoré' : 'rien écrit'} ; en base ${e3.mois.join(', ') || 'aucun mois'} ; à l’écran ne tiennent plus : ${e3.neTiennentPlus.join(', ') || 'aucun'}`)
+    // Remède 3 : la carte « Un relevé ne tient plus » (REL-BQ1-Q10 (A)) : le doublon offert, puis retiré par la requête de l'écran.
+    const ks3 = duCompte(e3.lu.controles).map(numeriques)
+    const ls3 = montants(duCompte(e3.lu.lignes))
+    const releves3 = relevesQuiNeTiennentPlus([{ nom: null, lignes: ls3, controles: ks3 }]) ?? []
+    const frontiere3 = `${ANNEE}-12-31`
+    const sans3 = releves3.map((r) => mouvementsEnTrop(r, ls3, null, frontiere3, ks3))
+    const citations3 = await lireLesCitations(DOSSIER, identifiantsACiter(sans3))
+    const designe = releves3.map((r) => mouvementsEnTrop(r, ls3, citations3, frontiere3, ks3)).flatMap((r) => r.mouvements).find((m) => m.ligne.id === doublon.id)
+    let rendu = false
+    if (!designe) console.log('  remède 3, la carte « Un relevé ne tient plus » : le doublon n’y est pas désigné')
+    else if (designe.refus !== null) console.log(`  remède 3, la carte « Un relevé ne tient plus » : le doublon désigné, retrait retenu (« ${designe.refus.slice(0, 160)} »)`)
+    else {
+      const refusRelu = refusDesCitations(doublon.id, await lireLesCitations(DOSSIER, [doublon.id]))
+      brancherLaPoche(adresse!, CHEF)
+      const { data, error } = refusRelu === null ? await retirerLeMouvement(DOSSIER, designe.ligne) : { data: null, error: null }
+      const e4 = etat()
+      rendu = e4.mois.includes(`${an}-01-01`)
+      console.log(`  remède 3, la carte « Un relevé ne tient plus » : le doublon offert${designe.jumeau ? ' (jumeau désigné)' : ''} ; retrait ${refusRelu !== null ? `retenu à la relecture (« ${refusRelu.slice(0, 120)} »)` : error ? `REFUSÉ (${error.code} ${error.message})` : data ? 'accepté (requête de l’écran)' : 'aucune ligne retirée'} ; en base ${e4.mois.join(', ') || 'aucun mois'} ; à l’écran ne tiennent plus : ${e4.neTiennentPlus.join(', ') || 'aucun'}`)
+    }
+    if (!rendu) {
+      constat('12d. la carte « Un relevé ne tient plus » ne rend pas janvier : le doublon reste (voir le remède 3)')
       // Le doublon retiré pour de bon (la voie de la base), que la validation de 2026 ne bute pas sur un mouvement en double.
       bilan('12d. le doublon retiré (le retrait de la carte, sous le chef)', jouer([{ tag: 'retrait', corps: `delete from lignes_bancaires where id = '${doublon.id}' returning id into r; if r is null then raise exception 'aucune ligne retirée'; end if` }]))
       const e4 = etat()
@@ -1864,6 +1889,15 @@ if (valide.ok && !args.includes('--sans-restauration')) {
     for (const [id, ligne] of apres) if (!avant.has(id) && !estLignePartagee(table, ligne)) ecartsRelus.push(`${table} ${id} : en trop`)
   }
   console.log(`  le dossier restauré relu contre la sauvegarde : ${ecartsRelus.length === 0 ? 'IDENTIQUE, ligne à ligne' : `${ecartsRelus.length} écart(s)\n    ${ecartsRelus.slice(0, 20).join('\n    ')}`}`)
+  // La date de dépôt d'une pièce (P4-DATE, la 64) : la base la tient pour qui insère sous la RLS, sauf le super-administrateur, que
+  // la restauration est ; la colonne est déjà confrontée ci-dessus, la ligne la dit à part.
+  {
+    const avantP = (contenu.pieces ?? []) as Record<string, unknown>[]
+    const relusP = new Map((relu.pieces ?? []).map((x) => [String(x.id), x]))
+    const gardees = avantP.filter((x) => relusP.get(String(x.id))?.created_at === x.created_at).length
+    console.log(`  dates de dépôt des pièces après la restauration : ${gardees} gardée(s) sur ${avantP.length}`)
+    if (gardees !== avantP.length) constat(`13b. la restauration ne garde pas la date de dépôt de ${avantP.length - gardees} pièce(s)`)
+  }
   // 6r, suite : l'instant d'import d'un mouvement et d'un contrôle, dont « importé avant / après » du remède dépend, après la restauration.
   if (REMEDE) {
     const restaures = new Map<string, string>([
