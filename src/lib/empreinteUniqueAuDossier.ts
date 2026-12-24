@@ -11,22 +11,27 @@
 // elle peut en porter, et la base l'arrêterait au milieu du dossier.
 //
 // Le drapeau baissé, rien ne change : aucun chemin ne lit le 23505 à ce nom (la base ne le rend pas), et la restauration ne
-// refuse rien de plus. Il se lève dans le même commit que la migration, `plateforme-agreee` redéployée avec sa jumelle.
+// refuse rien de plus. Il se lève dans le même commit que la migration, avec ses deux jumelles, `plateforme-agreee` et `receive-email`
+// (qui porte une COPIE du bloc ci-dessous ; levée, un 23505 à ce nom y est le doublon que la relecture aurait vu : ni perte ni
+// consignation, la réservation achevée), les deux fonctions redéployées.
 
 import { accorder, enumererAuPlus, forme } from './pluriel'
 
-/** La préparée n° 72 en base : baissé tant qu'elle n'est pas appliquée (jumelle : `plateforme-agreee`, même nom). */
+/** La préparée n° 72 en base : baissé tant qu'elle n'est pas appliquée (jumelles : `plateforme-agreee` et `receive-email`, même nom). */
 export const EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE = false
-
-/** Les deux contraintes de la migration, au nom que la base cite dans son refus. */
-export const CONTRAINTE_DES_PIECES = 'pieces_empreinte_unique_au_dossier'
-export const CONTRAINTE_DES_DOCUMENTS = 'documents_divers_empreinte_unique_au_dossier'
 
 /**
  * Ce que dit un chemin qui n'a pas de phrase à lui pour ce refus (le dépôt du client quand son fichier n'a pas pu être retiré) :
  * la base a vu le même fichier déjà au dossier, que l'écran n'avait pas encore vu.
  */
 export const FICHIER_DEJA_AU_DOSSIER = 'ce fichier est déjà au dossier'
+
+// ── DÉBUT COPIE empreinteUniqueAuDossier ─────────────────────────────────────────────────────────────────────────────────
+// Copié À L'IDENTIQUE dans receive-email, auto-portée (la reconnaissance du refus de la préparée 72 à la réception par e-mail) ;
+// empreinteUniqueAuDossierCopie.test.ts compare la copie à ce bloc, la compile seule et l'exécute contre ce module.
+/** Les deux contraintes de la migration, au nom que la base cite dans son refus. */
+export const CONTRAINTE_DES_PIECES = 'pieces_empreinte_unique_au_dossier'
+export const CONTRAINTE_DES_DOCUMENTS = 'documents_divers_empreinte_unique_au_dossier'
 
 const AU_NOM_D_UNE_CONTRAINTE = new RegExp(`"(${CONTRAINTE_DES_PIECES}|${CONTRAINTE_DES_DOCUMENTS})"`)
 
@@ -40,6 +45,7 @@ export function estLeDoublonDeLEmpreinte(erreur: unknown, migrationEnBase: boole
   const { code, message } = erreur as { code?: unknown; message?: unknown }
   return code === '23505' && typeof message === 'string' && AU_NOM_D_UNE_CONTRAINTE.test(message)
 }
+// ── FIN COPIE empreinteUniqueAuDossier ───────────────────────────────────────────────────────────────────────────────────
 
 type Contenu = Readonly<Record<string, readonly unknown[] | undefined>>
 
