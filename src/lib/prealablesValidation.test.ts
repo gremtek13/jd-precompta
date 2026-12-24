@@ -1115,6 +1115,8 @@ describe('prealablesDeValidation — chaque contrôle repris, ramené à l’exe
         // Un préalable de VALID-RELEVE-Q1, RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU baissé : il ne se dit que drapeau levé. Ses cas
         // sont dans relevesQuiNeTiennentPlusRetenus.test.ts, sous le drapeau forcé dans ses deux états.
         'releves-qui-ne-tiennent-plus-retenus',
+        // Et son avertissement de VALID-RELEVE-Q2 (A), sous le même drapeau : ses cas sont dans le même fichier.
+        'releves-qui-ne-tiennent-plus-sans-geste',
       ].includes(id))
     expect(repris.length).toBeGreaterThanOrEqual(20)
     expect(repris.filter((id) => !cas.some(([c]) => c === id))).toEqual([])

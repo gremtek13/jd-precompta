@@ -91,6 +91,8 @@ export const PLAN = MODELE.plan
 const ASSUJETTI = false
 const BANQUES = banquesDuDossier({ etat: 'sans_objet' }, PLAN)
 const deux = (n: number) => String(n).padStart(2, '0')
+const idsCites = (lignes: readonly { ligne_bancaire_id: string | null }[]): Set<string> =>
+  new Set(lignes.map((l) => l.ligne_bancaire_id).filter((id): id is string => id !== null))
 const uuid = (genre: number, n: number) => `00000000-0000-4000-8${String(genre).padStart(3, '0')}-${String(n).padStart(12, '0')}`
 const jour = (m: number, j: number) => `${ANNEE}-${deux(m)}-${deux(j)}`
 const dernierJour = (m: number) => new Date(Date.UTC(ANNEE, m, 0)).getUTCDate()
@@ -734,6 +736,12 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
     etatsDesVentes: etatsDesVentesFacturees({ sources: sourcesEcritures, brouillon: brouillonMelange, mode: MODELE.mode, plan: PLAN, banques: BANQUES, anneesValidees: [], ventesParLesFactures: true }),
     ventesDeLaChecklist: ventesDeLaChecklist(lectureDesSources, null), operationsDeCaisse, champsBnc: CHAMPS_BNC_NON_EXPORTES,
     declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, sorties: SORTIES_SANS_OBJET, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET, concordance,
+    // Ce qui cite les mouvements (VALID-RELEVE-Q2 (A)) : ce que l'année tirée porte — les écritures, les encaissements et les
+    // ventilations ; ni précision, ni pièce proposée, ni association à l'assurance maladie, ni règlement groupé.
+    citationsDuRemede: {
+      encaissements: idsCites(encaissements), ecritures: idsCites(brouillonMelange), precisions: new Set(), justificatifs: new Set(),
+      assuranceMaladie: new Set(), ventilations: idsCites(ventilations), reglementsGroupes: new Set(),
+    },
   })
 
   const numerotation = numeroterFec(brouillonMelange, piecesValidees, categoriesDeLAnnee, a.aNouveaux, MODELE, lignesMelangees, composition.ecritures, operationsDeCaisse, CHAMPS_BNC_NON_EXPORTES, ecrituresLibres)

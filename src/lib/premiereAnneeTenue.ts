@@ -72,6 +72,14 @@ export function premiereAnneeALaCreation(): number {
   return anneeDe(aujourdHuiAParis())
 }
 
+/** PREMIERE-ANNEE-JANV-Q1 (B), derrière `PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE` (baissé) : l'année que « Nouveau dossier »
+ *  propose au jour de Paris DONNÉ (AAAA-MM-JJ, jamais lu ici) — en janvier, l'année précédente, l'exercice qui vient de finir ;
+ *  de février à décembre, l'année en cours. */
+export function premiereAnneeProposeeLe(aujourdHui: string): number {
+  const annee = anneeDe(aujourdHui)
+  return aujourdHui.slice(5, 7) === '01' ? annee - 1 : annee
+}
+
 /** Ce que la saisie du cabinet dit : rien (« non dite » : le champ vidé remet la colonne à nul), une année, ou un refus aux mots
  *  qui disent pourquoi. */
 export type LectureDeLaPremiereAnnee =

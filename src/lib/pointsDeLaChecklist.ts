@@ -71,7 +71,7 @@ import {
 } from './franchiseDesRecettesTaxables'
 import { detailDesRuptures, rupturesDesReleves } from './suiteDesReleves'
 import { COUVERTURE_RELUE_PREVUE } from './couvertureRelue'
-import { detailDesRelevesQuiNeTiennentPlus, RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU, relevesQuiNeTiennentPlus } from './relevesQuiNeTiennentPlus'
+import { detailDesRelevesQuiNeTiennentPlus, relevesQuiNeTiennentPlus } from './relevesQuiNeTiennentPlus'
 import type { LectureDesComptes } from './importParCompte'
 import type { LectureDesParametres } from './parametresDesCotisations'
 import { jonctionsParCompte, moisManquantsParCompte, releveParCompte, type MoisManquantsDuReleve } from './releveParCompte'
@@ -1116,11 +1116,13 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     // Banque montre chaque rupture. Muet sur une lecture partielle des contrôles ou du relevé (`controlesReleves` nul).
     { id: 'releves-en-rupture', label: 'paire[s] de relevés bancaires qui ne se [suit|suivent] pas — le solde de clôture de l’un n’est pas l’ouverture du suivant', action: 'Voir ces relevés', nb: rupturesDuReleve.length, cible: 'banque', severite: 'attention', detail: detailDesRuptures(rupturesDuReleve) },
     // REL-BQ1-Q4 (A), décision du cabinet du 17/12/2026 : un relevé contrôlé dont un mouvement de sa période a changé depuis son
-    // import ; l'onglet Banque montre chacun, avec son écart. « Attention » tant que `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU` est
-    // baissé ; levé (VALID-RELEVE-Q1, 19/12/2026 : il retient la validation de son exercice, `releves-qui-ne-tiennent-plus-retenus`),
-    // « erreur », comme le relevé qui ne boucle pas. Le drapeau `COUVERTURE_RELUE_PREVUE` baissé, le point n'existe pas : la liste
+    // import ; l'onglet Banque montre chacun, avec son écart. « Attention », sous les deux états de `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU` :
+    // levé, la validation n'est retenue que par le relevé dont la carte de Banque offre un retrait (VALID-RELEVE-Q2 (A), préparée le
+    // 24/12/2026, `releves-qui-ne-tiennent-plus-retenus`, lib/relevesRetenusParLeRemede.ts), un calcul qui lit ce qui cite les
+    // mouvements, que la Vue d'ensemble ne lit pas — le préalable dit lesquels, la tuile « Anomalies » les compte ; une « erreur » ici
+    // aurait dit bloquant un relevé qui ne retient rien. Le drapeau `COUVERTURE_RELUE_PREVUE` baissé, le point n'existe pas : la liste
     // d'hier, à l'octet.
-    ...(COUVERTURE_RELUE_PREVUE ? [{ id: 'releves-qui-ne-tiennent-plus', label: 'relevé[s] bancaire[s] qui ne [tient|tiennent] plus depuis [son|leur] import — un mouvement de [sa|leur] période a changé', action: 'Voir ces relevés', nb: quiNeTiennentPlus.length, cible: 'banque', severite: RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU ? 'erreur' : 'attention', detail: detailDesRelevesQuiNeTiennentPlus(quiNeTiennentPlus) } satisfies PointATraiter] : []),
+    ...(COUVERTURE_RELUE_PREVUE ? [{ id: 'releves-qui-ne-tiennent-plus', label: 'relevé[s] bancaire[s] qui ne [tient|tiennent] plus depuis [son|leur] import — un mouvement de [sa|leur] période a changé', action: 'Voir ces relevés', nb: quiNeTiennentPlus.length, cible: 'banque', severite: 'attention', detail: detailDesRelevesQuiNeTiennentPlus(quiNeTiennentPlus) } satisfies PointATraiter] : []),
     // Un montant qui n'apparaît nulle part dans le relevé, à aucune date : relevé incomplet ou montant
     // faux, deux causes qu'aucune règle interne au document ne peut départager (voir CLAUDE.md,
     // « Fiabilité de l'extraction OCR sur les montants »).

@@ -286,6 +286,8 @@ describe('le rangement des contrôles existants', () => {
       'releves-qui-ne-tiennent-plus',
       // VALID-RELEVE-Q1 (drapeau baissé) : le même relevé, retenu à la validation de son exercice.
       'releves-qui-ne-tiennent-plus-retenus',
+      // VALID-RELEVE-Q2 (A) (drapeau baissé) : le relevé que rien ne répare d'ici, en avertissement.
+      'releves-qui-ne-tiennent-plus-sans-geste',
       // Conception 58, § 2.1 (17/11/2026) : la note de frais de l'exploitant rapprochée de son remboursement.
       'notes-de-frais-rapprochees',
       'rapproches-sans-objet', 'rapproches-sans-contrepartie', 'ventilations-incoherentes', 'reglements-groupes-incoherents', 'affectes-perimes',

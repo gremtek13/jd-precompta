@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { formatDate, formatMoney } from '../../lib/format'
 import { messageErreur } from '../../lib/messageErreur'
-import type { ReleveQuiNeTientPlus } from '../../lib/relevesQuiNeTiennentPlus'
+import { RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU, type ReleveQuiNeTientPlus } from '../../lib/relevesQuiNeTiennentPlus'
+import { ceQueRetientCeReleve, retraitOffert } from '../../lib/relevesRetenusParLeRemede'
 import {
   confirmationDuRetrait, identifiantsACiter, mouvementsEnTrop, phraseDuMouvementEnTrop, phraseSansMouvementEnTrop, refusDesCitations,
   type AutreReleveDuRemede, type CitationsDesMouvements, type MouvementEnTrop, type RemedeDUnReleve,
@@ -107,18 +108,20 @@ export function RemedeDuReleve({ dossierId, releves, controles, lignes, frontier
       </p>
       {lues === undefined && <p className="muted">Lecture de ce qui cite ces mouvements…</p>}
       {message && <p className="muted" role="status" data-focus-apres-geste>{message}</p>}
-      {remedes.map((r) => (r.mouvements.length === 0
+      {remedes.map((r) => (
+        <Fragment key={r.releve.controle.id}>
+        {r.mouvements.length === 0
         // Aucun mouvement d'un autre fichier dans sa période : la phrase le dit, jamais une section vide.
-        ? <p key={r.releve.controle.id} className="muted">{typo(phraseSansMouvementEnTrop(r.releve))}</p>
+        ? <p className="muted">{typo(phraseSansMouvementEnTrop(r.releve))}</p>
         : (
-        <ul key={r.releve.controle.id} style={{ margin: '0 0 8px', paddingLeft: 20 }}
+        <ul style={{ margin: '0 0 8px', paddingLeft: 20 }}
           aria-label={`Mouvements en trop du relevé « ${r.releve.controle.source_fichier ?? ''} »`}>
           {r.mouvements.map((m) => (
             <li key={m.ligne.id} style={{ marginBottom: 6 }}>
               {/* Les espaces insécables de la typographie (lib/typographie.ts) : un « : » ou un guillemet ne passe pas seul à la ligne. */}
               {typo(phraseDuMouvementEnTrop(m, r.releve))}
-              {m.refus !== null
-                ? <span className="muted"> {typo(m.refus)}</span>
+              {!retraitOffert(m)
+                ? <span className="muted"> {typo(m.refus ?? '')}</span>
                 : (
                   <>
                     {' '}
@@ -130,7 +133,12 @@ export function RemedeDuReleve({ dossierId, releves, controles, lignes, frontier
             </li>
           ))}
         </ul>
-      )))}
+      )}
+        {/* VALID-RELEVE-Q2 (A), préparée sous le drapeau baissé : ce que ce relevé retient, par le calcul du bouton
+            (lib/relevesRetenusParLeRemede.ts) ; baissé, rien, la carte d'hier. */}
+        {RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU && <p className="muted" style={{ margin: '0 0 8px' }}>{typo(ceQueRetientCeReleve(r))}</p>}
+        </Fragment>
+      ))}
     </div>
   )
 }

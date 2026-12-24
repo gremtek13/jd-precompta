@@ -1,9 +1,12 @@
 // VALID-RELEVE-Q1 (décision du cabinet du 19/12/2026, « Bloquer la validation, comme un relevé qui ne boucle pas à l'import », qui
 // renverse REL-BQ1-Q4 (A) pour la validation) : un relevé contrôlé de l'exercice qui ne tient plus depuis son import en retient la
 // validation (`releves-qui-ne-tiennent-plus-retenus`), derrière `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU`, BAISSÉ tant que
-// VALID-RELEVE-Q2 n'est pas tranchée : le remède de REL-BQ1-Q10, levé, laisse des impasses (le dernier bloc les garde). Les deux états se jouent par l'accesseur, sur l'année tirée de la troisième passe
+// VALID-RELEVE-Q2 n'est pas tranchée : le remède de REL-BQ1-Q10, levé, laisse des impasses (le dernier bloc les garde). La réponse (A),
+// recommandée, est préparée sous le même drapeau (lib/relevesRetenusParLeRemede.ts) : levé, ne retient qu'un relevé dont la carte
+// offre un retrait ; les impasses se disent en avertissement. Les deux états se jouent par l'accesseur, sur l'année tirée de la troisième passe
 // (src/test/repetitionTiree.ts) — la variante a2, avril réimporté en OFX — et sur des relevés écrits à la main. Données FICTIVES.
 
+import { readFileSync } from 'node:fs'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { composer, tirerLAnnee, type Composition } from '../test/repetitionTiree'
 import type { ControleARelire, MouvementARelire } from './couvertureRelue'
@@ -11,6 +14,9 @@ import { formatMoney } from './format'
 import {
   mouvementsEnTrop, type CitationsDesMouvements, type MouvementDuRemede,
 } from './remedeDuReleve'
+import {
+  ceQueRetientCeReleve, detailDesRelevesSansGeste, identifiantsACiterPourLaValidation, jugerParLeRemede, offreUnRetrait,
+} from './relevesRetenusParLeRemede'
 import {
   ceQueRetientLeReleve, detailDuPrealable, joursQuIlCouvrirait, RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU, relevesQuiNeTiennentPlus,
   relevesQuiRetiennentLaValidation,
@@ -70,7 +76,11 @@ describe('VALID-RELEVE-Q1 : la répétition a2 (avril réimporté en OFX) sans b
     // Rien d'autre ne change.
     const avant = compositions.get('a2-false')!.validation.prealables.map((x) => x.id)
     expect(compositions.get('a2-true')!.validation.prealables.map((x) => x.id).sort()).toEqual([...avant, ID].sort())
-    expect(compositions.get('a2-true')!.checklist.find((x) => x.id === 'releves-qui-ne-tiennent-plus')).toMatchObject({ severite: 'erreur' })
+    // VALID-RELEVE-Q2 (A) : avril retient parce que sa carte offre un retrait — le détail nomme, aux mots de la carte, ce qui s'en retire.
+    expect(p!.detail).toContain('Dans Banque, « Retirer ce mouvement » s’offre sur ')
+    expect(p!.detail).toMatch(/importé par « releve-2025-04\.ofx »/)
+    // La Vue d'ensemble ne lit pas ce qui cite les mouvements : son point reste une attention, le préalable dit ce qui bloque.
+    expect(compositions.get('a2-true')!.checklist.find((x) => x.id === 'releves-qui-ne-tiennent-plus')).toMatchObject({ severite: 'attention' })
   })
 
   it('l’année faite ne retient rien, sous les deux états', () => {
@@ -86,7 +96,8 @@ describe('VALID-RELEVE-Q1 : la répétition a2 (avril réimporté en OFX) sans b
     expect(detailDuPrealable(releves)).toContain('« Retirer ce mouvement » retire celui qu’une preuve désigne et dont le retrait rapproche l’écart de zéro.')
     drapeau.remede = false
     expect(detailDuPrealable(releves)).not.toContain('Retirer ce mouvement')
-    expect(ceQueRetientLeReleve(true)).toBe('Tant qu’il ne tient pas de nouveau, il retient la validation de l’exercice qu’il couvre.')
+    expect(ceQueRetientLeReleve(true)).toBe('Tant qu’il ne tient pas de nouveau, il retient la validation de l’exercice qu’il couvre si '
+      + 'un mouvement en trop s’en retire d’ici ; sinon il reste une attention, et la ligne sous lui le dit.')
   })
 })
 
@@ -133,10 +144,11 @@ describe('`relevesQuiRetiennentLaValidation` : quel exercice un relevé retient'
   })
 })
 
-// LES IMPASSES (relecture adverse du 24/12/2026, avant la levée) : des relevés que le préalable retiendrait, levé, et dont la carte
-// « Un relevé ne tient plus depuis son import » n'offre AUCUN retrait (lib/remedeDuReleve.ts, `mouvementsEnTrop`). Tant qu'un de ces
-// cas existe, lever le drapeau laisserait l'exercice invalidable sans geste à l'écran : VALID-RELEVE-Q2, au cabinet.
-describe('VALID-RELEVE-Q2 : les relevés retenus que rien ne répare à l’écran', () => {
+// LES IMPASSES (relecture adverse du 24/12/2026, avant la levée) : des relevés que le préalable d'hier aurait retenus, levé, et dont
+// la carte « Un relevé ne tient plus depuis son import » n'offre AUCUN retrait (lib/remedeDuReleve.ts, `mouvementsEnTrop`).
+// VALID-RELEVE-Q2 (A), préparée le 24/12/2026 (lib/relevesRetenusParLeRemede.ts) : levé, ces relevés ne retiennent PAS, ils se disent
+// en avertissement avec la raison de la carte ; seul retient un relevé dont la carte offre un retrait, par le même calcul.
+describe('VALID-RELEVE-Q2 (A) : seul retient le relevé que la carte répare', () => {
   const AUCUNE: CitationsDesMouvements = {
     encaissements: new Set(), ecritures: new Set(), precisions: new Set(), justificatifs: new Set(), assuranceMaladie: new Set(),
     ventilations: new Set(), reglementsGroupes: new Set(),
@@ -149,24 +161,92 @@ describe('VALID-RELEVE-Q2 : les relevés retenus que rien ne répare à l’écr
   })
   const juin = { ...k('juin', '2026-06-01', '2026-06-30', 0, -42.5), periode_debut: '2026-06-01', compte_bancaire_id: 'cb-1',
     created_at: '2026-07-02T10:00:00Z' }
-  const retenuSansRemede = (lignes: MouvementDuRemede[], frontiere: string | null = null) => {
-    const retenus = relevesQuiRetiennentLaValidation([{ nom: null, controles: [juin], lignes }], 2026)!
-    expect(retenus.map((r) => r.controle.id)).toEqual(['juin'])
-    const remede = mouvementsEnTrop(retenus[0], lignes, AUCUNE, frontiere, [juin])
-    return { montres: remede.mouvements.length, offerts: remede.mouvements.filter((m) => m.refus === null) }
+  // Le calcul du préalable (lib/prealablesValidation.ts) : les relevés de l'exercice, puis le remède de la carte sur chacun.
+  const juger = (lignes: MouvementDuRemede[], citations: CitationsDesMouvements | null = AUCUNE, frontiere: string | null = null, annee = 2026) => {
+    const retenus = relevesQuiRetiennentLaValidation([{ nom: null, controles: [juin], lignes }], annee)!
+    return jugerParLeRemede(retenus, { lignes, controles: [juin], frontiere, citations })
+  }
+  const etats = (j: ReturnType<typeof juger>) => j.map((x) => x.etat)
+  // Le remède de la carte, sur les mêmes entrées : ce que l'écran offre.
+  const carte = (lignes: MouvementDuRemede[], frontiere: string | null = null) => {
+    const r = relevesQuiNeTiennentPlus([{ nom: null, controles: [juin], lignes }])!
+    return mouvementsEnTrop(r[0], lignes, AUCUNE, frontiere, [juin])
   }
 
-  it('un mouvement entré deux fois par un fichier du même nom : retenu, aucun mouvement montré', () => {
-    expect(retenuSansRemede([ligne('edf'), ligne('edf-bis', { libelle: 'EDF', created_at: '2026-07-05T09:00:00Z' })])).toEqual({ montres: 0, offerts: [] })
+  it('un mouvement entré deux fois par un fichier du même nom : levé, ne retient pas — dit en attention, « rien ne se retire d’ici »', () => {
+    const lignes = [ligne('edf'), ligne('edf-bis', { libelle: 'EDF', created_at: '2026-07-05T09:00:00Z' })]
+    const j = juger(lignes)
+    expect(etats(j)).toEqual(['sans_geste'])
+    expect(carte(lignes).mouvements).toEqual([])
+    expect(detailDesRelevesSansGeste(j)).toContain('« juin.csv » : aucun mouvement de sa période ne vient d’un autre fichier. Un mouvement entré '
+      + 'deux fois par un fichier du même nom ne se distingue pas de ceux du relevé : rien ne se retire d’ici.')
+    expect(ceQueRetientCeReleve(j[0].remede)).toBe('Aucun mouvement ne s’en retire d’ici : ce relevé ne retient pas la validation, il reste une attention.')
   })
 
-  it('un mouvement importé avant le relevé, sans jumeau au même jour : retenu, montré sans geste', () => {
-    expect(retenuSansRemede([ligne('edf'), ligne('parking', { date: '2026-06-12', libelle: 'CB PARKING', source_fichier: 'ancien.csv',
-      created_at: '2026-06-15T09:00:00Z' })])).toEqual({ montres: 1, offerts: [] })
+  it('un mouvement importé avant le relevé, sans jumeau au même jour : levé, ne retient pas — sa raison, celle de la carte', () => {
+    const lignes = [ligne('edf'), ligne('parking', { date: '2026-06-12', libelle: 'CB PARKING', source_fichier: 'ancien.csv',
+      created_at: '2026-06-15T09:00:00Z' })]
+    const j = juger(lignes)
+    expect(etats(j)).toEqual(['sans_geste'])
+    const refus = carte(lignes).mouvements[0].refus!
+    expect(refus).toMatch(/^Rien ne montre que ce mouvement soit en trop/)
+    expect(detailDesRelevesSansGeste(j)).toContain(`Aucun mouvement de sa période ne se retire d’ici. 12/06/2026 — CB PARKING`)
+    expect(detailDesRelevesSansGeste(j)).toContain(refus)
   })
 
-  it('un mouvement de la connexion bancaire : retenu, montré sans geste', () => {
-    expect(retenuSansRemede([ligne('edf'), ligne('edf-api', { libelle: 'EDF', source_fichier: 'connexion', id_externe: 'x-1',
-      created_at: '2026-07-05T09:00:00Z' })])).toEqual({ montres: 1, offerts: [] })
+  it('un mouvement de la connexion bancaire : levé, ne retient pas — même sans ce qui le cite, son refus vient avant', () => {
+    const lignes = [ligne('edf'), ligne('edf-api', { libelle: 'EDF', source_fichier: 'connexion', id_externe: 'x-1',
+      created_at: '2026-07-05T09:00:00Z' })]
+    expect(etats(juger(lignes))).toEqual(['sans_geste'])
+    expect(etats(juger(lignes, null))).toEqual(['sans_geste'])
+    expect(detailDesRelevesSansGeste(juger(lignes))).toContain('Ce mouvement vient de la connexion bancaire : la prochaine récupération le réimporterait.')
+  })
+
+  it('un doublon que des écritures citent, ou daté d’un exercice validé : levé, ne retient pas', () => {
+    const doublon = ligne('edf-ofx', { libelle: 'PRLV SEPA EDF OFX', source_fichier: 'juin.ofx', created_at: '2026-07-05T09:00:00Z' })
+    const lignes = [ligne('edf'), doublon]
+    expect(etats(juger(lignes, { ...AUCUNE, ecritures: new Set(['edf-ofx']) }))).toEqual(['sans_geste'])
+    expect(detailDesRelevesSansGeste(juger(lignes, { ...AUCUNE, ecritures: new Set(['edf-ofx']) })))
+      .toContain('Des écritures citent ce mouvement : il ne se retire pas tant qu’elles restent.')
+    // Un relevé à cheval : le doublon de décembre 2025, validé ; janvier 2026 resterait retenu à jamais.
+    const cheval = { ...k('cheval', '2025-12-15', '2026-01-15', 0, -42.5), periode_debut: '2025-12-15', compte_bancaire_id: 'cb-1',
+      created_at: '2026-01-20T10:00:00Z' }
+    const lignesDuCheval = [ligne('dec', { date: '2025-12-20', source_fichier: 'cheval.csv' }),
+      ligne('dec-ofx', { date: '2025-12-20', libelle: 'PRLV SEPA EDF OFX', source_fichier: 'dec.ofx', created_at: '2026-01-25T09:00:00Z' })]
+    const r = relevesQuiRetiennentLaValidation([{ nom: null, controles: [cheval], lignes: lignesDuCheval }], 2026)!
+    const j = jugerParLeRemede(r, { lignes: lignesDuCheval, controles: [cheval], frontiere: '2025-12-31', citations: AUCUNE })
+    expect(etats(j)).toEqual(['sans_geste'])
+    expect(detailDesRelevesSansGeste(j)).toContain('L’exercice 2025 est validé : ce mouvement ne se retire plus.')
+  })
+
+  it('un relevé que la carte répare : levé, il retient ; le doublon retiré, il tient et ne retient plus', () => {
+    const doublon = ligne('edf-ofx', { libelle: 'PRLV SEPA EDF OFX', source_fichier: 'juin.ofx', created_at: '2026-07-05T09:00:00Z' })
+    const lignes = [ligne('edf'), doublon]
+    const j = juger(lignes)
+    expect(etats(j)).toEqual(['retenu'])
+    // Le même calcul que la carte : le mouvement offert est celui de son bouton.
+    expect(offreUnRetrait(carte(lignes))).toBe(true)
+    expect(j[0].remede.mouvements.filter((m) => m.refus === null).map((m) => m.ligne.id)).toEqual(['edf-ofx'])
+    expect(ceQueRetientCeReleve(j[0].remede)).toBe('Tant qu’il ne tient pas de nouveau, ce relevé retient la validation de l’exercice qu’il couvre.')
+    // Après le retrait, le relevé tient : il n'est plus parmi ceux qui ne tiennent plus.
+    expect(juger([ligne('edf')])).toEqual([])
+  })
+
+  it('ce qui cite les mouvements, illisible : retient du côté fermé, la phrase dit la relecture ; les identifiants à lire sont ceux de la carte', () => {
+    const doublon = ligne('edf-ofx', { libelle: 'PRLV SEPA EDF OFX', source_fichier: 'juin.ofx', created_at: '2026-07-05T09:00:00Z' })
+    const lignes = [ligne('edf'), doublon]
+    expect(etats(juger(lignes, null))).toEqual(['citations_illisibles'])
+    const r = relevesQuiRetiennentLaValidation([{ nom: null, controles: [juin], lignes }], 2026)!
+    expect(identifiantsACiterPourLaValidation(r, { lignes, controles: [juin], frontiere: null })).toEqual(['edf-ofx'])
+  })
+})
+
+// Le jour du oui : levé, le crochet de Clôture (et donc la Révision et la Vue d'ensemble, qui le lisent) passe à la validation ce
+// qui cite les mouvements — sinon chaque relevé dont un retrait n'attend qu'elles retiendrait du côté fermé, sans geste.
+describe('VALID-RELEVE-Q2 (A) : le drapeau ne se lève qu’avec la lecture des citations', () => {
+  it('levé ⇒ useClotureDuDossier.ts passe `citationsDuRemede`', async () => {
+    const vrai = await vi.importActual<typeof import('./relevesQuiNeTiennentPlus')>('./relevesQuiNeTiennentPlus')
+    const crochet = readFileSync(new URL('../pages/dossier/useClotureDuDossier.ts', import.meta.url), 'utf8')
+    expect(!vrai.RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU || /\bcitationsDuRemede\b/.test(crochet)).toBe(true)
   })
 })

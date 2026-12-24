@@ -23,6 +23,8 @@ const faux = vi.hoisted(() => ({
   // Le drapeau de la première année tenue (NEUF3-Q3 (A)), joué dans ses deux états par un accesseur : baissé partout dans ce fichier
   // sauf sous « la première année tenue », qui le lève.
   premiereAnneeTenuePrevue: false,
+  // PREMIERE-ANNEE-JANV-Q1 (B), préparée sous son drapeau baissé : l'année précédente proposée en janvier.
+  precedenteEnJanvier: false,
   parTable: {} as Record<string, unknown[]>,
   signaux: 0,
   // Les lignes envoyées à `insert`, dans l'ordre : UNE entrée = UN dossier créé en base, que rien ne dédoublonne.
@@ -57,7 +59,10 @@ vi.mock('../lib/premiereAnneeTenue', async (original) => ({
   ...(await original<typeof import('../lib/premiereAnneeTenue')>()),
   get PREMIERE_ANNEE_TENUE_PREVUE() { return faux.premiereAnneeTenuePrevue },
 }))
-beforeEach(() => { faux.premiereAnneeTenuePrevue = false; faux.refus = {}; faux.compteEnPlus = {} })
+vi.mock('../lib/premiereAnneeEnJanvierDrapeau', () => ({
+  get PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE() { return faux.precedenteEnJanvier },
+}))
+beforeEach(() => { faux.premiereAnneeTenuePrevue = false; faux.precedenteEnJanvier = false; faux.refus = {}; faux.compteEnPlus = {} })
 
 vi.mock('../lib/supabase', () => ({
   supabase: {
@@ -741,6 +746,61 @@ describe('DossiersList — « Nouveau dossier » pose la première année tenue'
   it('baissé : aucun champ, la fenêtre est celle d’hier', async () => {
     await act(async () => { render(<MemoryRouter initialEntries={['/dossiers?nouveau=1']}><DossiersList /></MemoryRouter>) })
     expect(screen.queryByLabelText('Première année tenue')).toBeNull()
+  })
+
+  // PREMIERE-ANNEE-JANV-Q1 (B), la réponse recommandée, préparée derrière `PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE` (baissé) : en
+  // janvier, au jour de Paris, l'année précédente proposée ; hors janvier, l'année en cours. Le jour fixé par le test, jamais l'horloge.
+  async function ouvrirLe(instant: string) {
+    faux.premiereAnneeTenuePrevue = true
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(instant))
+    await act(async () => { render(<MemoryRouter initialEntries={['/dossiers?nouveau=1']}><DossiersList /></MemoryRouter>) })
+    await act(async () => { fireEvent.change(screen.getByLabelText('Nom du client'), { target: { value: 'Cabinet Martin' } }) })
+  }
+  const aide = () => document.getElementById('premiere-annee-nouveau-dossier-aide')?.textContent ?? ''
+
+  it('baissé, le 31/12 à 23 h 30 UTC (le 1er janvier à Paris) : l’année en cours, la phrase d’hier', async () => {
+    await ouvrirLe('2026-12-31T23:30:00Z')
+    expect(champDeLAnnee().value).toBe('2027')
+    expect(aide()).toBe('Aucun mois de 2027 n’est encore fini : rien n’est réclamé avant la fin de janvier. Si la tenue commence avec 2026, '
+      + 'l’exercice qui vient de finir, choisissez 2026.')
+  })
+
+  it('levé, le 31/12 à 23 h 30 UTC (le 1er janvier à Paris) : l’année précédente proposée, ce qu’elle réclame dit, et elle part', async () => {
+    faux.precedenteEnJanvier = true
+    await ouvrirLe('2026-12-31T23:30:00Z')
+    expect(champDeLAnnee().value).toBe('2026')
+    expect(aide()).toBe('Les relevés des 12 mois de 2026 seront réclamés ; aucun mois de 2027 n’est encore fini. Si la tenue ne commence '
+      + 'qu’avec 2027, choisissez 2027 : rien de 2026 ne sera réclamé.')
+    await act(async () => { screen.getByRole('button', { name: 'Créer' }).click() })
+    expect(faux.creations).toEqual([{ ...LIGNE_D_HIER, premiere_annee_tenue: 2026 }])
+  })
+
+  it('levé, le 31/12 à 22 h 59 UTC (23 h 59 à Paris) : encore décembre, l’année en cours', async () => {
+    faux.precedenteEnJanvier = true
+    await ouvrirLe('2026-12-31T22:59:00Z')
+    expect(champDeLAnnee().value).toBe('2026')
+    expect(aide()).toContain('Les relevés de chaque mois fini de 2026 seront réclamés : 11 mois à ce jour.')
+  })
+
+  it('levé, le 1er février : l’année en cours, comme hier', async () => {
+    faux.precedenteEnJanvier = true
+    await ouvrirLe('2027-02-01T10:00:00Z')
+    expect(champDeLAnnee().value).toBe('2027')
+    expect(aide()).toBe('Les relevés de chaque mois fini de 2027 seront réclamés : 1 mois à ce jour. Si la tenue commence en janvier 2028, choisissez 2028.')
+  })
+
+  it('levé, la fenêtre restée ouverte du 31 janvier au 1er février : la proposition suit le jour, une saisie tapée reste', async () => {
+    faux.precedenteEnJanvier = true
+    await ouvrirLe('2027-01-31T22:30:00Z')
+    expect(champDeLAnnee().value).toBe('2026')
+    vi.setSystemTime(new Date('2027-01-31T23:30:00Z'))
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    expect(champDeLAnnee().value).toBe('2027')
+    await act(async () => { fireEvent.change(champDeLAnnee(), { target: { value: '2026' } }) })
+    vi.setSystemTime(new Date('2027-02-02T10:00:00Z'))
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    expect(champDeLAnnee().value).toBe('2026')
   })
 })
 
