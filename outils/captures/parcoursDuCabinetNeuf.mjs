@@ -11,6 +11,7 @@
 //   npx vite --config outils/captures/vite.config.ts              # sert l'application (voir vitrine.mjs)
 //   node outils/captures/parcoursDuCabinetNeuf.mjs [filtre]       # filtre : socle, tous, 1440, iphone (BANC_PORT pour une autre copie)
 //   PARCOURS_CLICHES=/un/dossier node outils/captures/parcoursDuCabinetNeuf.mjs   # garde une image et le texte de chaque étape
+//   PARCOURS_DATE=2027-01-05T10:00:00+01:00 node …          # l'heure de la page figée (le passage d'année), comme parcoursDuCabinet.mjs
 //
 // Une faute se compte (le script échoue) : une étape dont l'attente expire ; un écran blanc ; une erreur de la console ; un texte
 // « undefined », « NaN » ou « null », ou un message technique ou anglais ; un « Chargement… » qui dure encore vingt secondes après
@@ -80,6 +81,9 @@ for (const config of configurations) {
     return r.abort()
   })
   const page = await ctx.newPage()
+  // `PARCOURS_DATE` (24/12/2026) : l'heure de la page figée, seule (les minuteries tournent), pour rejouer le premier quart d'heure en
+  // janvier 2027, quand le cabinet le montre. Sans elle, l'heure de la machine, comme avant.
+  if (process.env.PARCOURS_DATE) await page.clock.setFixedTime(new Date(process.env.PARCOURS_DATE))
   page.setDefaultTimeout(8000)
   const dossier = CLICHES ? `${CLICHES}/${config.nom}` : null
   if (dossier) mkdirSync(dossier, { recursive: true })
