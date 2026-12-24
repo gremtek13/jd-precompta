@@ -102,7 +102,7 @@ import {
 } from '../../lib/echeanceEmprunt'
 import type { Emprunt } from '../../lib/emprunts'
 import {
-  envoisDuLot, justificatifPossible, motifPropose, normaliserPourRegle, planAffectationParRegles, refusMotif, sensDuMouvement, totauxParCategorie,
+  envoisDuLot, motifPropose, normaliserPourRegle, planAffectationParRegles, refusMotif, sensDuMouvement, signalDuJustificatifPossible, totauxParCategorie,
 } from '../../lib/reglesAffectation'
 import { reglerPieceSurBanque } from '../../lib/reglementBanque'
 import { sansLesEcartsDeChange, seRegleSansReecriture } from '../../lib/ecartsDeReglement'
@@ -1978,8 +1978,10 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       pieces: horsDesNotesDeLExploitant(pieces, modele.mode), piecesRapprochees: piecesHorsRapprochement, restesARegler, paiements, cotisations, cotisationsRapprochees, ventes: candidats,
       facturesSources,
     }
+    // Le signal préparé une fois pour tout le relevé (`signalDuJustificatifPossible`), puis posé à chaque mouvement que le lot prend.
+    const signal = signalDuJustificatifPossible(justificatifs)
     return planAffectationParRegles(lignes, reglesAffectation, categories, assujettiTva, (l) => {
-      const justificatif = justificatifPossible(l, justificatifs)
+      const justificatif = signal(l)
       if (justificatif) return justificatif
       // La question large (`notesRembourseesPeutEtre`, les quatre-vingt-douze jours qui suivent la note, NDF-Q1) : un remboursement
       // POSSIBLE retient le lot.

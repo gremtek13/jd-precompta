@@ -405,12 +405,15 @@ function piecesEnFace(
   sources: FacturesSources,
   joursTolerance: number,
 ): Piece[] {
+  // Les signaux bon marché d'abord (le montant, puis la date du mouvement lue une fois) : une conjonction pure, le même rendu
+  // dans le même ordre ; le banc de charge pose cette question à chaque mouvement du relevé.
+  const jour = jourDe(ligne.date)
   return pieces.filter((p) =>
-    !dejaRapprochees.has(p.id)
-    && !exemplaireDUneSource(p, sources)
+    montantEgal(p.montant_ttc, ligne.montant)
     && p.date_piece != null
-    && montantEgal(p.montant_ttc, ligne.montant)
-    && Math.abs(jourDe(p.date_piece) - jourDe(ligne.date)) <= joursTolerance)
+    && Math.abs(jourDe(p.date_piece) - jour) <= joursTolerance
+    && !dejaRapprochees.has(p.id)
+    && !exemplaireDUneSource(p, sources))
 }
 
 /** Une fenêtre ORIENTÉE autour d'un mouvement : la pièce datée au plus `avantLeMouvement` jours avant lui, au plus `apresLeMouvement` après. */
@@ -570,6 +573,43 @@ export function piecesEnDeviseEnFace(
     else enFace.auChangePres.push(p)
   }
   return enFace
+}
+
+/**
+ * LES DEUX QUESTIONS DU SIGNAL, POUR TOUT UN RELEVÉ (le banc de charge du 24/12/2026). `piecesDuMemeMontant` et
+ * `piecesEnDeviseEnFace` parcourent toutes les pièces pour chaque mouvement : posées aux 3 000 mouvements d'une année, un produit
+ * mouvements × pièces, le premier coût du signal d'un justificatif possible. L'index écarte UNE fois les pièces déjà rapprochées
+ * et les exemplaires des sources, range les autres sous leur montant absolu au centime arrondi (les cinq centimes voisins, comme
+ * l'index du lot automatique, `ECART_DES_CENTIMES_VOISINS`) et garde à part celles en devise ; chaque mouvement est ensuite jugé
+ * par les MÊMES prédicats, dans l'ordre de la liste d'origine : le même rendu que les deux fonctions (chargeEmpreintes.test.ts).
+ * Les listes reçues ne doivent pas changer après l'appel.
+ */
+export interface PiecesEnFaceDuReleve {
+  memeMontant: (ligne: LigneBancaire) => Piece[]
+  enDevise: (ligne: LigneBancaire) => PiecesEnDeviseEnFace
+}
+
+export function piecesEnFaceDuReleve(
+  pieces: readonly Piece[],
+  dejaRapprochees: ReadonlySet<string>,
+  sources: FacturesSources,
+): PiecesEnFaceDuReleve {
+  const libres = pieces.filter((p) => p.date_piece != null && !dejaRapprochees.has(p.id) && !exemplaireDUneSource(p, sources))
+  const index = piecesParMontant(libres)
+  const enDeviseLibres = libres.filter(enDeviseEtrangere)
+  return {
+    memeMontant(ligne) {
+      const centre = Math.round(Math.abs(ligne.montant) * 100)
+      const rangs: number[] = []
+      for (let ecart = -ECART_DES_CENTIMES_VOISINS; ecart <= ECART_DES_CENTIMES_VOISINS; ecart++) {
+        for (const rang of index.rangsParCentimes.get(centre + ecart) ?? []) rangs.push(rang)
+      }
+      if (rangs.length === 0) return []
+      rangs.sort((x, y) => x - y)
+      return piecesEnFace(ligne, rangs.map((r) => libres[r]), dejaRapprochees, sources, JOURS_TOLERANCE)
+    },
+    enDevise: (ligne) => piecesEnDeviseEnFace(ligne, enDeviseLibres, dejaRapprochees, sources),
+  }
 }
 
 // Une devise ÉTRANGÈRE EXPLICITE : une pièce sans devise, ou en euros, reste à l'égalité des montants.
