@@ -12,7 +12,7 @@
 --      `documents_divers` et `pieces`, la première garde BEFORE après la porte d'accès (`_version_tenue_par_la_base`, en
 --      production depuis le 30/11/2026, 271, tire avant elle sur `pieces` et n'est pas une garde : elle ne refuse rien, elle
 --      pose `updated_at` ; le rang se lit donc sans elle, comme sans la porte ; de même `_date_de_depot_tenue_par_la_base`, la
---      tenue de `created_at` de la préparée n° 64, sur les deux tables, absente du catalogue tant qu'elle n'est pas appliquée) ;
+--      tenue de `created_at` de la n° 64, sur les deux tables, en production depuis le 24/12/2026, 334) ;
 --   2. LE DOCUMENT : rangé dans le sous-dossier d'un autre dossier, ou d'un identifiant inconnu, il se refuse sous les mêmes
 --      mots (la garde tire avant la clé étrangère), au chef comme au propriétaire hors de la RLS, à l'insertion comme à la mise
 --      à jour ; il ne change pas de dossier avec son sous-dossier, il en change avec un sous-dossier de l'autre dossier ou sans
