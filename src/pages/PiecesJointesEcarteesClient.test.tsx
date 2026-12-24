@@ -82,7 +82,7 @@ describe('la carte du client : l’attente, la lecture partielle, le vide, la li
     expect(screen.getByRole('heading').textContent).toBe('1 pièce jointe reçue par e-mail n’a pas été déposée')
     expect(texte()).toContain('Reçue à l’adresse de collecte de ton dossier ces 90 derniers jours ; ton cabinet la voit aussi.')
     expect(texte()).toContain('le 12/10/2026 — au-delà des 20 Mo qu’une pièce peut peser (25,7 Mo)')
-    expect(texte()).toContain('Pour qu’elle arrive, renvoie-la en PDF, JPEG, PNG ou CSV, et sous 20 Mo — dans « Déposer des fichiers », '
+    expect(texte()).toContain('Pour qu’elle arrive, renvoie-la en PDF, JPEG, PNG ou CSV, un relevé bancaire aussi en OFX ou en QIF, et sous 20 Mo — dans « Déposer des fichiers », '
       + 'ci-dessus, ou par e-mail, à la même adresse.')
     expect(texte()).toContain('Cette liste ne sait pas si tu l’as renvoyée depuis : si c’est fait, tu n’as rien à faire.')
   })

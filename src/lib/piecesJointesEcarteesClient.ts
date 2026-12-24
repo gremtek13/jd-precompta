@@ -160,15 +160,15 @@ export function ceQueTuPeuxFaire(toutes: readonly Pick<PieceJointeEcarteeDuClien
   const groupes = [refusees, echouees, vides].filter((n) => n > 0).length
   const phrases: string[] = []
   if (groupes === 1) {
-    if (refusees === 1) phrases.push(`Pour qu’elle arrive, renvoie-la en PDF, JPEG, PNG ou CSV, et sous ${borne} — ${OU}.`)
-    if (refusees > 1) phrases.push(`Pour qu’elles arrivent, renvoie-les en PDF, JPEG, PNG ou CSV, et sous ${borne} chacune — ${OU}.`)
+    if (refusees === 1) phrases.push(`Pour qu’elle arrive, renvoie-la en PDF, JPEG, PNG ou CSV, un relevé bancaire aussi en OFX ou en QIF, et sous ${borne} — ${OU}.`)
+    if (refusees > 1) phrases.push(`Pour qu’elles arrivent, renvoie-les en PDF, JPEG, PNG ou CSV, un relevé bancaire aussi en OFX ou en QIF, et sous ${borne} chacune — ${OU}.`)
     if (echouees === 1) phrases.push(`Ce n’est pas de ton fait : renvoie-la telle quelle — ${OU}.`)
     if (echouees > 1) phrases.push(`Ce n’est pas de ton fait : renvoie-les telles quelles — ${OU}.`)
     if (vides === 1) phrases.push(`Vérifie ton fichier (qu’il s’ouvre et ne soit pas vide), puis renvoie-le — ${OU}.`)
     if (vides > 1) phrases.push(`Vérifie tes fichiers (qu’ils s’ouvrent et ne soient pas vides), puis renvoie-les — ${OU}.`)
   } else if (groupes > 1) {
-    if (refusees === 1) phrases.push(`Celle refusée à son format ou à son poids : renvoie-la en PDF, JPEG, PNG ou CSV, et sous ${borne}.`)
-    if (refusees > 1) phrases.push(`Celles refusées à leur format ou à leur poids : renvoie-les en PDF, JPEG, PNG ou CSV, et sous ${borne} chacune.`)
+    if (refusees === 1) phrases.push(`Celle refusée à son format ou à son poids : renvoie-la en PDF, JPEG, PNG ou CSV, un relevé bancaire aussi en OFX ou en QIF, et sous ${borne}.`)
+    if (refusees > 1) phrases.push(`Celles refusées à leur format ou à leur poids : renvoie-les en PDF, JPEG, PNG ou CSV, un relevé bancaire aussi en OFX ou en QIF, et sous ${borne} chacune.`)
     if (echouees === 1) phrases.push('Celle dont le dépôt a échoué : ce n’est pas de ton fait, renvoie-la telle quelle.')
     if (echouees > 1) phrases.push('Celles dont le dépôt a échoué : ce n’est pas de ton fait, renvoie-les telles quelles.')
     if (vides === 1) phrases.push('Celle arrivée vide : vérifie ton fichier (qu’il s’ouvre et ne soit pas vide) avant de le renvoyer.')
@@ -218,7 +218,7 @@ export const ACCUEIL_VERIFICATION_IMPOSSIBLE =
  * bordereau de télétransmission aux mots neutres de `phraseDeLaRaison` (BOR6, la réception l'écarte depuis le 22/11/2026).
  */
 export function ceQueDitLaCollecte(ecarteesDuClientExportees: boolean): string {
-  const arrivent = `Les pièces jointes reçues — en PDF, JPEG, PNG ou CSV, de ${poids(TAILLE_MAX_PIECE)} au plus chacune — arrivent directement en pièces à valider.`
+  const arrivent = `Les pièces jointes reçues — en PDF, JPEG, PNG ou CSV, un relevé bancaire aussi en OFX ou en QIF, de ${poids(TAILLE_MAX_PIECE)} au plus chacune — arrivent directement en pièces à valider.`
   const ecartees = 'Celle qui n’est pas déposée — d’un autre format, plus lourde, arrivée vide, dont le dépôt a échoué, ou qui a la forme d’un bordereau de télétransmission, qui porte des noms de patients — se dit dans l’onglet Justificatifs, sans son nom'
   return ecarteesDuClientExportees
     ? `${arrivent} ${ecartees} ; tout accès client qui porte « Dossier » la voit aussi dans « Mes pièces » pendant ${JOURS_DE_LA_LECTURE_DU_CLIENT} jours : le jour, la raison et le poids, jamais le nom.`
