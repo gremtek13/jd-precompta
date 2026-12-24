@@ -572,7 +572,7 @@ export default function InformationsTab({
 
     {/* Les comptes bancaires du dossier (ligne 26.6, MCB6), derrière `COMPTES_BANCAIRES_PREVUS` : baissé, la carte ne rend rien.
         Elle lit et écrit seule (ComptesBancairesCard.tsx). */}
-    <ComptesBancairesCard dossierId={dossierId} plan={modele.plan} />
+    <ComptesBancairesCard dossierId={dossierId} plan={modele.plan} mode={modele.mode} />
 
     {/* Les paiements de l'assurance maladie (NOE4-Q1 (C)) : la section de l'onglet Banque ne s'offre que sur un code NAF de
         santé (86…) ; ici, au cabinet seul, la phrase qui dit pourquoi elle s'offre ou non — jamais le silence. Sous le drapeau

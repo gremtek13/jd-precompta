@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { typo } from '../../lib/typographie'
+import { useDerniereLecture } from '../../lib/derniereLecture'
 import { echecDuGeste } from '../../lib/messageErreur'
 import { COMPTES_BANCAIRES_PREVUS, dateDite } from '../../lib/comptesBancaires'
 import {
@@ -11,6 +12,12 @@ import {
 } from '../../lib/ficheDesComptesBancairesLecture'
 import { LIBELLE_NOM_COMPTE_BANCAIRE } from '../../lib/droitsAcces'
 import type { PlanComptable } from '../../lib/planComptable'
+import type { ModeComptable } from '../../lib/types'
+import {
+  argumentsDuSoldeDOuverture, confirmationDuSoldeDOuverture, dateDOuvertureFigee, etatDitDuSoldeDOuverture, gesteDuSoldeDOuverture,
+  soldesDOuvertureDesComptes, type SoldeDOuvertureDUnCompte,
+} from '../../lib/soldeDOuvertureDUnCompteAjoute'
+import { ecrireLeSoldeDOuverture, lireLesSoldesDOuverture, type LectureDesSoldesDOuverture } from '../../lib/soldeDOuvertureLecture'
 
 // LA CARTE « COMPTES BANCAIRES » DE L'ONGLET INFORMATIONS (ligne 26.6, lot MCB6 ; HISTORIQUE.md, « 11/11/2026 — LES ÉCRANS DU
 // CABINET POUR PLUSIEURS COMPTES BANCAIRES (MCB6) »), derrière `COMPTES_BANCAIRES_PREVUS` (la migration `comptes_bancaires`,
@@ -25,16 +32,21 @@ import type { PlanComptable } from '../../lib/planComptable'
 // qu'elle part), ce qu'elle lit et écrit de lib/ficheDesComptesBancairesLecture.ts (qui ne rejette jamais) ; lue en partie,
 // refusée ou rompue, elle le dit et n'offre AUCUN geste ; rien ne s'affirme avant le retour de la lecture. Chaque confirmation
 // nomme ce qui change et ce qui se figera ; chaque geste passe sous un verrou relâché après la relecture.
+// LE SOLDE D'OUVERTURE D'UN COMPTE AJOUTÉ (BANQUE-NEUF-Q1 (A), conception 72, § 6 ; lot 3), derrière `SOLDE_D_OUVERTURE_PREVU`
+// baissé : la ligne d'un compte autre que le principal dit son état (lib/soldeDOuvertureDUnCompteAjoute.ts, aux mots de la base)
+// et offre de l'écrire, le réécrire ou le retirer ; lu en partie, rien ne s'offre. Drapeau baissé, rien ne se lit ni ne se dit :
+// la carte d'hier.
 
-export default function ComptesBancairesCard({ dossierId, plan }: { dossierId: string; plan: PlanComptable }) {
+export default function ComptesBancairesCard({ dossierId, plan, mode }: { dossierId: string; plan: PlanComptable; mode: ModeComptable }) {
   if (!COMPTES_BANCAIRES_PREVUS) return null
-  return <CarteDesComptes dossierId={dossierId} plan={plan} />
+  return <CarteDesComptes dossierId={dossierId} plan={plan} mode={mode} />
 }
 
 type Edition = { mode: 'creation' } | { mode: 'correction'; id: string }
 
-function CarteDesComptes({ dossierId, plan }: { dossierId: string; plan: PlanComptable }) {
+function CarteDesComptes({ dossierId, plan, mode }: { dossierId: string; plan: PlanComptable; mode: ModeComptable }) {
   const [lu, setLu] = useState<LectureDeLaFiche | null>(null)
+  const [soldesLus, setSoldesLus] = useState<LectureDesSoldesDOuverture | null>(null)
   const [edition, setEdition] = useState<Edition | null>(null)
   const [saisie, setSaisie] = useState<SaisieDeLaFiche | null>(null)
   const [enCours, setEnCours] = useState(false)
@@ -49,13 +61,36 @@ function CarteDesComptes({ dossierId, plan }: { dossierId: string; plan: PlanCom
     affiche.current = dossierId
     let annule = false
     void lireLaFiche(dossierId).then((lecture) => { if (!annule) setLu(lecture) })
+    void lireLesSoldesDOuverture(dossierId).then((lecture) => { if (!annule) setSoldesLus(lecture) })
     return () => { annule = true }
   }, [dossierId])
+
+  // Relue après chaque geste, quoi qu'il arrive : la fiche et les soldes d'ouverture tels que la base les tient maintenant.
+  // Une relecture partie avant une autre n'écrit pas par-dessus elle (`useDerniereLecture`, COURSES-Q1).
+  const commencer = useDerniereLecture()
+  async function relire(dossierEcrit: string) {
+    const courante = commencer()
+    const [relue, soldesRelus] = await Promise.all([lireLaFiche(dossierEcrit), lireLesSoldesDOuverture(dossierEcrit)])
+    if (!courante()) return
+    if (affiche.current !== dossierEcrit) return
+    setLu(relue)
+    setSoldesLus(soldesRelus)
+  }
 
   const lecture = lu?.dossierId === dossierId ? lu : null
   const comptes = lecture?.etat === 'lue' ? lecture.comptes : null
   const usages = lecture?.etat === 'lue' ? lecture.usages : null
   const exercices = lecture?.etat === 'lue' ? lecture.exercices : null
+  const lectureDesSoldes = soldesLus?.dossierId === dossierId ? soldesLus : null
+  // Les soldes d'ouverture, recomposés sur la fiche et leurs lectures, toutes revenues EN ENTIER ; sinon aucun (et aucun geste).
+  const soldes: readonly SoldeDOuvertureDUnCompte[] | null = comptes !== null && exercices?.etat === 'lus' && lectureDesSoldes?.etat === 'lue'
+    ? soldesDOuvertureDesComptes({
+      comptes, modeComptable: mode, anneesValidees: exercices.annees, datesDeLaReprise: lectureDesSoldes.datesDeLaReprise,
+      releves: lectureDesSoldes.releves, compteDeLaBanque: plan.banque, compteDeLExploitant: plan.exploitant, brouillon: lectureDesSoldes.brouillon,
+    })
+    : null
+  const soldesIllisibles = lectureDesSoldes?.etat === 'illisible' ? lectureDesSoldes.motif
+    : lectureDesSoldes?.etat === 'lue' && exercices?.etat === 'illisibles' ? `les exercices validés : ${exercices.motif}` : null
   const erreur = avis?.dossierId === dossierId ? avis.erreur : null
   const fait = avis?.dossierId === dossierId ? avis.fait : null
   const roles = comptesDesRolesDuPlan(plan)
@@ -71,6 +106,8 @@ function CarteDesComptes({ dossierId, plan }: { dossierId: string; plan: PlanCom
   const avertissement = jugement?.ligne != null && exercices !== null ? avertissementDuSoldeHorsDesComptes(jugement.ligne, exercices) : null
   const principalAEcrire = edition?.mode === 'creation' ? comptes?.length === 0 : avant?.principal === true
   const fige = avant !== null && usageAvant !== null && !avant.principal && (usageAvant.mouvements > 0 || usageAvant.releves > 0)
+  // BANQUENEUF-Q5 (A), règle d'écran : la date d'ouverture qui porte un solde d'ouverture figé ne se change plus.
+  const dateFigee = avant !== null ? dateDOuvertureFigee(soldes?.find((x) => x.compte.id === avant.id)) : null
 
   function ouvrir(e: Edition) {
     if (comptes === null || exercices === null) return
@@ -108,8 +145,7 @@ function CarteDesComptes({ dossierId, plan }: { dossierId: string; plan: PlanCom
         setAvis({ dossierId: dossierEcrit, erreur: echecDuGeste('Rien n’a changé', issue.message), fait: null })
       }
       // Relue, quoi qu'il arrive : les comptes tels que la base les tient maintenant.
-      const relue = await lireLaFiche(dossierEcrit)
-      if (affiche.current === dossierEcrit) setLu(relue)
+      await relire(dossierEcrit)
     } finally {
       gesteEnCours.current = false
       setEnCours(false)
@@ -136,8 +172,35 @@ function CarteDesComptes({ dossierId, plan }: { dossierId: string; plan: PlanCom
         ? { dossierId: dossierEcrit, erreur: null, fait: `Le compte « ${compte.libelle} » est retiré ✓` }
         : { dossierId: dossierEcrit, erreur: echecDuGeste('Rien n’a changé', issue.message), fait: null })
       // Relue, quoi qu'il arrive : les comptes tels que la base les tient maintenant.
-      const relue = await lireLaFiche(dossierEcrit)
-      if (affiche.current === dossierEcrit) setLu(relue)
+      await relire(dossierEcrit)
+    } finally {
+      gesteEnCours.current = false
+      setEnCours(false)
+    }
+  }
+
+  // Le solde d'ouverture d'un compte ajouté (conception 72, § 6) : écrit, réécrit ou retiré par `ecrire_solde_d_ouverture` seule,
+  // sur la composition que la carte vient de recomposer — la base la recompose à son tour et refuse un écart. Le même verrou que
+  // les autres gestes de la carte, posé avant le `try` ; la confirmation nomme le jour, le montant, le 512 et le compte de
+  // l'exploitant, et ce qu'elle n'établit pas.
+  async function ecrireLeSolde(id: string) {
+    if (gesteEnCours.current || soldes === null || edition !== null) return
+    const solde = soldes.find((x) => x.compte.id === id)
+    if (solde === undefined) return
+    const geste = gesteDuSoldeDOuverture(solde)
+    const confirmation = confirmationDuSoldeDOuverture(solde)
+    if (geste === null || confirmation === null) return
+    gesteEnCours.current = true
+    const dossierEcrit = dossierId
+    try {
+      if (!window.confirm(confirmation)) return
+      setEnCours(true)
+      setAvis(null)
+      const issue = await ecrireLeSoldeDOuverture(argumentsDuSoldeDOuverture(dossierEcrit, id, geste.compose === 'attendu' ? solde.attendu : null))
+      setAvis(issue.ok
+        ? { dossierId: dossierEcrit, erreur: null, fait: geste.compose === 'vide' ? `Le solde d’ouverture de « ${solde.compte.libelle} » est retiré ✓` : `Le solde d’ouverture de « ${solde.compte.libelle} » est écrit ✓` }
+        : { dossierId: dossierEcrit, erreur: echecDuGeste('Rien n’a changé', issue.message), fait: null })
+      await relire(dossierEcrit)
     } finally {
       gesteEnCours.current = false
       setEnCours(false)
@@ -159,6 +222,11 @@ function CarteDesComptes({ dossierId, plan }: { dossierId: string; plan: PlanCom
           Les comptes bancaires n’ont pas pu être lus en entier — {lecture.motif}. Aucun geste n’est offert tant qu’ils ne le sont pas.
         </p>
       )}
+      {soldesIllisibles !== null && (
+        <p className="error-text" role="alert" data-testid="soldes-d-ouverture-illisibles">
+          Les soldes d’ouverture des comptes ajoutés n’ont pas pu être lus en entier — {soldesIllisibles}. Aucun ne s’écrit tant qu’ils ne le sont pas.
+        </p>
+      )}
       {comptes !== null && usages !== null && (
         <>
           {comptes.length === 0 && (
@@ -171,6 +239,9 @@ function CarteDesComptes({ dossierId, plan }: { dossierId: string; plan: PlanCom
             {comptes.map((c) => {
               const u = usageDe(usages, c.id)
               const retrait = retraitDuCompte(c, comptes, u)
+              const solde = soldes?.find((x) => x.compte.id === c.id)
+              const soldeDit = solde ? etatDitDuSoldeDOuverture(solde) : null
+              const gesteDuSolde = solde ? gesteDuSoldeDOuverture(solde) : null
               return (
                 <li key={c.id} style={{ marginBottom: 12 }} data-testid={`compte-bancaire-${c.id}`}>
                   <strong>{c.libelle}</strong>{c.principal && <span className="muted"> — compte principal</span>}
@@ -183,11 +254,18 @@ function CarteDesComptes({ dossierId, plan }: { dossierId: string; plan: PlanCom
                   </div>
                   <div className="muted">{ceQuiResteModifiable(c, u)}</div>
                   {!retrait.offert && <div className="muted" data-testid={`retrait-refuse-${c.id}`}>{retrait.raison}</div>}
+                  {soldeDit !== null && <div className="muted" data-testid={`solde-d-ouverture-${c.id}`}>{typo(soldeDit)}</div>}
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                     <button type="button" className="btn btn-secondary btn-sm btn-qui-passe-a-la-ligne" disabled={enCours || edition !== null}
                       onClick={() => ouvrir({ mode: 'correction', id: c.id })}>
                       Corriger « {c.libelle} »
                     </button>
+                    {gesteDuSolde !== null && (
+                      <button type="button" className="btn btn-secondary btn-sm btn-qui-passe-a-la-ligne" disabled={enCours || edition !== null}
+                        onClick={() => { void ecrireLeSolde(c.id) }}>
+                        {gesteDuSolde.libelle}
+                      </button>
+                    )}
                     {retrait.offert && (
                       <button type="button" className="btn btn-danger btn-sm btn-qui-passe-a-la-ligne" disabled={enCours || edition !== null}
                         onClick={() => { void retirer(c.id) }}>
@@ -232,7 +310,8 @@ function CarteDesComptes({ dossierId, plan }: { dossierId: string; plan: PlanCom
               <div className="field-row" style={{ flexWrap: 'wrap', gap: 8 }}>
                 <div className="field">
                   <label htmlFor="compte-bancaire-ouvert">Ouvert le</label>
-                  <input id="compte-bancaire-ouvert" type="date" value={saisie.ouvertLe} disabled={enCours} onChange={(e) => champ('ouvertLe')(e.target.value)} />
+                  <input id="compte-bancaire-ouvert" type="date" value={saisie.ouvertLe} disabled={enCours || dateFigee !== null} onChange={(e) => champ('ouvertLe')(e.target.value)} />
+                  {dateFigee !== null && <p className="muted">{dateFigee}</p>}
                 </div>
                 <div className="field">
                   <label htmlFor="compte-bancaire-clos">Clos le (facultatif)</label>
