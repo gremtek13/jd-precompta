@@ -22,7 +22,7 @@ vi.mock('./supabase', () => ({
     },
   },
 }))
-const { lireLaSanteDuDossier, useRegleDeSante } = await import('./santeDuDossierLecture')
+const { compterLesImportsDuDossier, lireLaSanteDuDossier, useRegleDeSante } = await import('./santeDuDossierLecture')
 
 beforeEach(() => {
   faux.lus = []
@@ -31,10 +31,18 @@ beforeEach(() => {
 })
 
 describe('useRegleDeSante', () => {
-  it('inactive : la règle d’hier, sans une lecture', () => {
+  it('inactive : la règle d’hier, sans une lecture, même après l’effet', async () => {
     const { result } = renderHook(() => useRegleDeSante('d1', '86.90E', false))
     expect(result.current).toEqual({ etat: 'comme_hier' })
+    await new Promise((r) => setTimeout(r, 0))
     expect(faux.lus).toEqual([])
+  })
+
+  it('active : la réponse d’un dossier quitté ne s’écrit pas pour le suivant (la dernière lecture seule écrit)', async () => {
+    const { result, rerender } = renderHook(({ id }) => useRegleDeSante(id, '69.20Z', true), { initialProps: { id: 'd1' } })
+    rerender({ id: 'd2' })
+    await waitFor(() => expect(result.current).toEqual({ etat: 'regle', sante: false }))
+    expect(faux.lus).toHaveLength(4)
   })
 
   it('active : le côté fermé tant que les imports ne sont pas revenus, puis la règle du code et des imports', async () => {
@@ -59,5 +67,14 @@ describe('lireLaSanteDuDossier', () => {
     faux.dossier = { data: null, error: { message: 'refusé' } }
     faux.comptes.imports_assurance_maladie = { count: 2, error: null }
     expect(await lireLaSanteDuDossier('d1')).toEqual({ codeNaf: undefined, imports: 'au-moins-un' })
+  })
+})
+
+describe('compterLesImportsDuDossier', () => {
+  it('une erreur lue ou levée tombe du côté fermé, sans rejeter', async () => {
+    faux.comptes.imports_assurance_maladie = { count: null, error: { code: '42501' } }
+    expect(await compterLesImportsDuDossier('d1')).toBe('inconnu')
+    faux.comptes = {}
+    expect(await compterLesImportsDuDossier('d1')).toBe('inconnu')
   })
 })

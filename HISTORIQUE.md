@@ -62192,3 +62192,6 @@ bien sorti entendait « retirez les parts », remède sans effet — la garde se
 3 s en tête de la pose (SHARE ROW EXCLUSIVE) et du retour (ACCESS EXCLUSIVE), rejoué ; le motif sans « i » du test, qui mettait `motifsSqlSensiblesALaCasse` en
 faute. Établis, laissés : deux interblocages (40P01) qu'aucun chemin n'ouvre — une transaction qui tient le verrou du bien puis le met à jour, une date changée
 avec `piece_id`. Essais justes, rls.sql 359/227, banc « seules » et « rebours » 73 justes.
+
+**25/12/2026 — LES IMPORTS DE LA SANTÉ COMPTÉS PAR UNE SEULE LECTURE.** `compterLesImportsDuDossier` (lib/santeDuDossierLecture.ts) est le seul compte des imports de l'assurance maladie : `useRegleDeSante` (Justificatifs) et `useRegleDuTiersDesPieces` (lib/regleDuTiersDesPiecesLecture.ts, qui ne nomme plus les tables ni n'importe le client) l'appellent, chacun sous `useDerniereLecture`, l'erreur lue et le côté fermé gardés ; aucun écran ne monte les deux crochets, donc ni double paire de requêtes ni cache partagé.
+Drapeaux baissés, aucune requête ne part (les deux tests le prouvent après l'effet) ; `paiementsAssuranceMaladieSansSortie.test.ts` retire l'entrée du module du tiers de ses deux inventaires et exige qu'un seul fichier hors des tests compte ces tables en `head`.

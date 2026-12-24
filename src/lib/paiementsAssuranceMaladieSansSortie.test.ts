@@ -131,11 +131,10 @@ const LECTEURS_PERMIS: Readonly<Record<string, string>> = {
   // LA SANTÉ DU DOSSIER (PATIENT-FEC-Q1, PATIENT-PACK-Q1, PATIENT-CAT-Q1, 24/12/2026, derrière leurs drapeaux baissés) : les imports
   // COMPTÉS sans une ligne (`head`), comme l'assistant les compte, pour décider si un dossier est de santé — la règle d'un affichage
   // ou d'un refus, jamais une recette ; aucun montant, aucune ligne lue (« les lectures de la santé ne font que compter », plus bas).
-  'src/lib/santeDuDossierLecture.ts': 'la règle de santé du pack et de « Proposer une catégorie » (PATIENT-PACK-Q1, PATIENT-CAT-Q1) : '
-    + 'les imports comptés en `head`, aucune ligne ni montant lu',
+  'src/lib/santeDuDossierLecture.ts': 'la seule lecture des imports de la santé (`compterLesImportsDuDossier`), que le pack, '
+    + '« Proposer une catégorie » (PATIENT-PACK-Q1, PATIENT-CAT-Q1) et la règle du tiers des pièces (PATIENT-FEC-Q1, '
+    + 'lib/regleDuTiersDesPiecesLecture.ts, qui ne nomme plus les tables) appellent : les imports comptés en `head`, aucune ligne ni montant lu',
   'src/lib/santeDuDossierLecture.test.tsx': 'les essais de cette lecture, dont le faux client rend les deux comptes',
-  'src/lib/regleDuTiersDesPiecesLecture.ts': 'la règle du tiers des pièces en santé des quatre écrans (PATIENT-FEC-Q1) : les imports '
-    + 'comptés en `head`, aucune ligne ni montant lu',
   'src/lib/regleDuTiersDesPiecesLecture.test.tsx': 'les essais de cette lecture, qui exigent les deux comptes `head` du dossier',
   'src/pages/dossier/useClotureDuDossier.citations.test.tsx': 'le faux client de ce test d’écran nomme la table parmi celles que le crochet de Clôture lit',
   'src/pages/dossier/BanqueTab.test.tsx': 'les essais de l’onglet Banque sous la règle du tiers, qui exigent les deux comptes d’en-tête',
@@ -198,11 +197,10 @@ const LECTEURS_DU_FACTURE_PERMIS: Readonly<Record<string, string>> = {
   // LA SANTÉ DU DOSSIER (PATIENT-FEC-Q1, PATIENT-PACK-Q1, PATIENT-CAT-Q1, 24/12/2026, derrière leurs drapeaux baissés) : les imports
   // COMPTÉS sans une ligne (`head`), comme l'assistant les compte, pour décider si un dossier est de santé — la règle d'un affichage
   // ou d'un refus, jamais une recette ; aucun montant, aucune ligne lue (« les lectures de la santé ne font que compter », plus bas).
-  'src/lib/santeDuDossierLecture.ts': 'la règle de santé du pack et de « Proposer une catégorie » (PATIENT-PACK-Q1, PATIENT-CAT-Q1) : '
-    + 'les imports comptés en `head`, aucune ligne ni montant lu',
+  'src/lib/santeDuDossierLecture.ts': 'la seule lecture des imports de la santé (`compterLesImportsDuDossier`), que le pack, '
+    + '« Proposer une catégorie » (PATIENT-PACK-Q1, PATIENT-CAT-Q1) et la règle du tiers des pièces (PATIENT-FEC-Q1, '
+    + 'lib/regleDuTiersDesPiecesLecture.ts, qui ne nomme plus les tables) appellent : les imports comptés en `head`, aucune ligne ni montant lu',
   'src/lib/santeDuDossierLecture.test.tsx': 'les essais de cette lecture, dont le faux client rend les deux comptes',
-  'src/lib/regleDuTiersDesPiecesLecture.ts': 'la règle du tiers des pièces en santé des quatre écrans (PATIENT-FEC-Q1) : les imports '
-    + 'comptés en `head`, aucune ligne ni montant lu',
   'src/lib/regleDuTiersDesPiecesLecture.test.tsx': 'les essais de cette lecture, qui exigent les deux comptes `head` du dossier',
   'src/pages/dossier/BanqueTab.test.tsx': 'les essais de l’onglet Banque sous la règle du tiers, qui exigent les deux comptes d’en-tête',
   'src/pages/dossier/ClotureTab.test.tsx': 'les essais de Clôture sous la règle du tiers, qui retiennent puis relâchent un compte d’en-tête',
@@ -239,12 +237,18 @@ describe('les lectures de la santé ne font que compter', () => {
     expect(requetes.map((m) => m[1])).toEqual(['imports_assurance_maladie', 'imports_factures_assurance_maladie'])
     for (const m of requetes) expect(m[2]).toMatch(COMPTE)
   })
-  it('regleDuTiersDesPiecesLecture : les deux tables par sa constante, comptées en en-tête, et nulle part ailleurs', () => {
+  it('regleDuTiersDesPiecesLecture : aucune requête à elle, la seule lecture des imports appelée', () => {
     const texte = readFileSync(resolve(process.cwd(), 'src/lib/regleDuTiersDesPiecesLecture.ts'), 'utf8')
-    expect(texte).toContain("const TABLES_DES_IMPORTS = ['imports_assurance_maladie', 'imports_factures_assurance_maladie'] as const")
-    const requetes = [...texte.matchAll(/\.from\(([^)]*)\)([^\n]*)/g)]
-    expect(requetes.map((m) => m[1])).toEqual(['table'])
-    expect(requetes[0][2]).toMatch(COMPTE)
-    expect(texte).toMatch(/TABLES_DES_IMPORTS\.map\(\(table\) =>\n\s*supabase\.from\(table\)/)
+    expect(texte).not.toMatch(/\.from\(|from '\.\/supabase'/)
+    expect(texte).toContain("import { compterLesImportsDuDossier } from './santeDuDossierLecture'")
+    expect(texte).toMatch(/compterLesImportsDuDossier\(dossierId\)/)
+  })
+  it('un seul module compte les imports de la santé : aucun autre compte d’en-tête de ces tables dans src/', () => {
+    const racine = process.cwd()
+    const comptant = fichiers(resolve(racine, 'src'))
+      .filter((f) => !/\.test\.tsx?$/.test(f))
+      .filter((f) => /\.from\('imports_(factures_)?assurance_maladie'\)[^\n]*head: true/.test(readFileSync(f, 'utf8')))
+      .map((f) => relative(racine, f).split('\\').join('/'))
+    expect(comptant).toEqual(['src/lib/santeDuDossierLecture.ts'])
   })
 })
