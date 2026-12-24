@@ -1,5 +1,6 @@
--- LA PIÈCE RÉGLÉE SOUS LE VERROU PARTAGÉ DE SA LIGNE (la n° 57 `verrou_de_la_piece_reglee`, préparée le 18/12/2026, PAS APPLIQUÉE :
--- supabase/preparees/20261218200000_verrou_de_la_piece_reglee.sql ; son retour : supabase/preparees/retour/). À rejouer après toute
+-- LA PIÈCE RÉGLÉE SOUS LE VERROU PARTAGÉ DE SA LIGNE (la n° 57 `verrou_de_la_piece_reglee`, préparée le 18/12/2026, collée par le
+-- cabinet le 24/12/2026, en production depuis (333) : supabase/schema/20261220120000_verrou_de_la_piece_reglee.sql ; son retour :
+-- supabase/preparees/retour/). À rejouer après toute
 -- migration qui touche `verrouiller_la_piece_reglee`, ses quatre déclencheurs, `regler_pieces_par_mouvement` ou la garde de la n° 54
 -- (`garder_type_d_une_piece_reglee`). SANS LA MIGRATION (la fonction du verrou absente du catalogue), il se dit EN ATTENTE.
 --

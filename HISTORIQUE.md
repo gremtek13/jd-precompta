@@ -61291,3 +61291,15 @@ le contrôle 1 d'`ecrituresDesSorties.sql`, qui ne connaissait pas la paire `ecr
 sources sœurs (`ecrituresDesSorties`, `sortiesDImmobilisations`, `ecrituresLibres`), que « seules 69 » ne jouait pas. Rejoué : la 69
 seule juste, la chaîne juste, 0 en faute. `apply_migration` refusé par le garde-fou du mode automatique le même jour : les 63, 64, 67
 et 68 données à coller (versions 20261220140000, 20261220143000, 20261222143000, 20261222150000), la 66 et la 57 ensuite.
+
+### 24/12/2026 — LA 57 EN PRODUCTION (333)
+
+La n° 57 `verrou_de_la_piece_reglee` (VERROU57-migration (A)), collée par le cabinet le 24/12/2026 dans l'éditeur SQL, sous la ligne
+d'historique `20261220120000` (empreinte `eb7c7952…`, le fichier sans son dernier saut de ligne) : le fichier préparé sous
+`20261218200000` se renomme sous supabase/schema/, texte inchangé à l'octet ; son retour reste dans supabase/preparees/retour/. Sa
+version précède celles des 61, 60 et 62, collées avant elle : la dérive range par version des deux côtés, le rejeu et l'inventaire
+jouent la 57 avant la 61, et rien n'en dépend (objets disjoints, déclencheurs AFTER contre BEFORE). Production, en lecture seule :
+dérive 333 `9bcfb771…`, socle 87 `df62e2e9…` (inchangé), inventaire 4 301 `b59bf340…`, égaux au dépôt. Copie de la réplique portée à
+333 (`c181_333`) : son essai (24 justes) et les neuf de son entrée, avec les communs, justes ; la chaîne des seize préparées restantes
+juste, `rls.sql` 0 en faute, 252 mutations sur 252, la signature rendue au bout des retours. Les trois exceptions de tutoiement et
+celle du libellé renommé de `registreDesRefusDesPreparees.test.ts` tombent avec elle ; l'essai quitte la famille « apres » du leurre.

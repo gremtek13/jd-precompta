@@ -30,16 +30,16 @@ chiffre ci-dessous se reprend par son bloc. « À vérifier » marque ce qui n'a
 
 ## 1. La veille : ce qui doit être fermé avant que les données arrivent
 
-- **1.1 Les migrations préparées** (`outils/preparees/tableau.json`, chaîne `12` à `18`, `29`, `57`, `63` à `65`, `20`). Réponses du
+- **1.1 Les migrations préparées** (`outils/preparees/tableau.json`, chaîne `12` à `18`, `29`, `63` à `69`, `20`). Réponses du
   cabinet des 19 et 20/12/2026 :
-  - **n° 57** `verrou_de_la_piece_reglee` (VERROU57-migration (A)) : **à coller par le cabinet** (le bloc est donné dans la
-    conversation, avec sa ligne d'historique) ; ferme la course rare entre un règlement par le relevé et le changement du type de la pièce ;
+  - **n° 57** `verrou_de_la_piece_reglee` (VERROU57-migration (A)) : **en production depuis le 24/12/2026** (333, collée par le
+    cabinet) ; ferme la course rare entre un règlement par le relevé et le changement du type de la pièce ;
   - **n° 61, 60 et 62** : **en production depuis le 20/12/2026** (330, 331, 332, collées par le cabinet) ;
     `BAREME_DU_DERNIER_MILLESIME_PREVU` levé (`src/lib/notesDeFrais.ts`) : l'affichage est actif ;
   - **n° 63** `piece_citee_par_une_ecriture_libre_figee` (P3-INTEG (A), fiche PIECECITEE-migration) et **n° 64**
     `date_de_depot_tenue_par_la_base` (P4-DATE (A), fiche DATEDEPOT-migration) : **fiches en attente** du cabinet.
-  Preuve : le bloc A rend 332 plus le nombre de migrations appliquées, puis les trois contrôles de l'export. Si on l'oublie : rien
-  ne casse pour la 57 (un défaut rare reste ouvert) ; les 63 et 64 gardent ouvertes deux fenêtres dites à la rencontre de janvier. Toute migration posée après l'étape 3 coûte un bouton
+  Preuve : le bloc A rend 333 plus le nombre de migrations appliquées, puis les trois contrôles de l'export. Si on l'oublie : rien
+  ne casse : les 63 et 64 gardent ouvertes deux fenêtres dites à la rencontre de janvier. Toute migration posée après l'étape 3 coûte un bouton
   par essai rejoué : tout se pose avant. Ne concernent pas ce dossier : la n° 29 (étape 4.6 seulement), la n° 20 (double
   authentification exigée en base, après le MVP, SEC2-Q1), les préparées des sociétés (12 à 18) et e7a.
 - **1.2 `receive-email` redéployée** (v38, avec `agent-comptable` v79, le 20/12/2026, au commit `3bb83223` : FAIT). Ce que la v37 n'avait pas : une
@@ -178,7 +178,7 @@ Aucun n'a encore eu lieu en production :
 
 1. Trancher les fiches de migration en attente : PIECECITEE-migration (n° 63) et DATEDEPOT-migration (n° 64), puis celles des migrations
    en préparation (PRAT-OFX-Q1, SORTIE151-Q1…). Les n° 60, 61 et 62 sont en production (20/12/2026).
-2. Coller la n° 57 dans l'éditeur SQL, avec sa ligne d'historique (bloc donné dans la conversation).
+2. ~~Coller la n° 57 dans l'éditeur SQL~~ : fait le 24/12/2026 (333).
 3. ~~Accorder le redéploiement de `receive-email` et d'`agent-comptable` (1.2)~~ : fait le 20/12/2026.
 4. Onglet Accès de `test` : retirer l'accès du compte client d'essai (1.3).
 5. Menu du compte, « Sécurité du compte » : inscrire son application d'authentification (1.4).
