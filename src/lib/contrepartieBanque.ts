@@ -6,6 +6,7 @@ import { autresPaiementsDesReglements, reglementDuMouvementAvecEcart } from './e
 import { ECARTS_DE_REGLEMENT_PREVUS } from './rolesDuChange'
 import { dateLocaleDe } from './format'
 import { PAIEMENT_PAR_LA_CAISSE_EXPORTE } from './paiementParLaCaisse'
+import { ecritureRedateeSansPaiement, estNoteDeLExploitant } from './noteDeFraisEnTresorerie'
 import type { PlanComptable } from './planComptable'
 import { partsDesPaiements, type PaiementParLeReleve } from './rattachement'
 import type { Piece } from './types'
@@ -186,7 +187,7 @@ export async function synchroniserContrepartieBanque(
 // le règlement de la pièce resterait au brouillon. En trésorerie, le filtre de la pièce suffit : aucune ligne d'une vente
 // facturée ne porte de pièce (`ecrire_vente_facturee` les écrit sans pièce, et G5 refuse qu'une autre écriture les change).
 export async function retirerContrepartieBanque(
-  ligneId: string, pieceId: string, piece: Pick<Piece, 'date_piece' | 'created_at'> | null, modele: ModeleComptable,
+  ligneId: string, pieceId: string, piece: Pick<Piece, 'date_piece' | 'created_at' | 'type_piece'> | null, modele: ModeleComptable,
   banques: BanquesDuDossier,
 ) {
   if (modele.mode === 'engagement') {
@@ -218,7 +219,7 @@ export async function retirerContrepartieBanque(
 // UNE CONTREPARTIE SUR L'UN DES 512 DU DOSSIER (MCB5, quatrième partie) date encore la pièce : un paiement du livret aussi.
 // `banques` sans défaut ; un seul 512, le filtre d'hier.
 export async function rendreAuxDatesDeFacture(
-  pieces: readonly Pick<Piece, 'id' | 'date_piece' | 'created_at'>[], modele: ModeleComptable, banques: BanquesDuDossier,
+  pieces: readonly Pick<Piece, 'id' | 'date_piece' | 'created_at' | 'type_piece'>[], modele: ModeleComptable, banques: BanquesDuDossier,
 ) {
   if (modele.mode === 'engagement') return
   const comptesDeBanque = comptesDeBanqueDuDossier(modele.plan, banques)
@@ -239,13 +240,19 @@ export async function rendreAuxDatesDeFacture(
     }
     // GEN-Q3 (A), 03/12/2026 : une pièce que plus aucun paiement ne règle ATTEND SON PAIEMENT (`attendSonPaiement`,
     // lib/ecritures.ts, DEMO2-Q4) — rien ne s'écrit pour elle, donc son écriture se RETIRE au lieu de retourner à la date de
-    // sa facture, où elle compterait une charge que la 2035 ne compte pas. SAUF la note de frais écrite face à l'exploitant
-    // (une ligne à son compte) : elle n'attend aucun paiement et garde son écriture, rendue à sa date comme hier. Un compte
-    // que la base n'a pas rendu ne dit pas « aucune ligne à l'exploitant » : côté prudent, on redate.
-    const { count: faceALExploitant, error: exploitantError } = await supabase.from('ecritures_brouillon')
-      .select('id', { count: 'exact', head: true }).eq('piece_id', piece.id).eq('compte', modele.plan.exploitant)
-    if (exploitantError) throw exploitantError
-    if (faceALExploitant === 0) {
+    // sa facture, où elle compterait une charge que la 2035 ne compte pas. SAUF la note de frais de l'exploitant écrite face à
+    // lui (une ligne à son compte) : elle n'attend aucun paiement et garde son écriture, rendue à sa date comme hier. Le type
+    // d'abord (`ecritureRedateeSansPaiement`, lib/noteDeFraisEnTresorerie.ts) : la part personnelle d'un achat est aussi au
+    // compte de l'exploitant (PARTND), et l'achat ne lit pas ce compte. Un compte que la base n'a pas rendu ne dit pas « aucune
+    // ligne à l'exploitant » : côté prudent, la note est redatée.
+    let faceALExploitant: number | null = null
+    if (estNoteDeLExploitant(piece, modele.mode)) {
+      const { count, error: exploitantError } = await supabase.from('ecritures_brouillon')
+        .select('id', { count: 'exact', head: true }).eq('piece_id', piece.id).eq('compte', modele.plan.exploitant)
+      if (exploitantError) throw exploitantError
+      faceALExploitant = count
+    }
+    if (!ecritureRedateeSansPaiement(piece, modele.mode, faceALExploitant)) {
       const { error: retraitError } = await supabase.from('ecritures_brouillon').delete().eq('piece_id', piece.id)
       if (retraitError) throw retraitError
       continue

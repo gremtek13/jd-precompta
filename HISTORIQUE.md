@@ -61393,3 +61393,13 @@ précisions citent, et le relevé à cheval dont le doublon est daté d'un exerc
 impasses gardées par `relevesQuiNeTiennentPlusRetenus.test.ts` (VALID-RELEVE-Q2). Non impasses : la lecture partielle (le préalable
 se tait, `lecture-partielle` retient), la convention inconnue (hors `mouvements_changes`), l'exercice précédent validé hors de la
 période couverte. Le drapeau reste baissé ; VALID-RELEVE-Q2 au cabinet ; `docs/jour-j-premier-dossier-reel.md` et les commentaires le disent.
+
+### 24/12/2026 — GEN-Q3 : L'ACHAT À PART PERSONNELLE NE PASSE PLUS POUR UNE NOTE DE FRAIS
+
+Doute d'une relecture, ÉTABLI par un test rouge (`contrepartieBanque.test.ts`) : en trésorerie, `rendreAuxDatesDeFacture` redatait toute pièce
+qui garde une ligne au compte de l'exploitant ; depuis PARTND (299) la part personnelle d'un ACHAT y est aussi, et l'achat dont le seul paiement
+était annulé (rapprochement, règlement groupé retiré ou refait) gardait sa charge et sa part à la date de sa facture, sans banque, au lieu de
+la perdre (GEN-Q3, `attendSonPaiement`). Corrigé : le type d'abord (`ecritureRedateeSansPaiement`, lib/noteDeFraisEnTresorerie.ts), l'exploitant
+n'est lu que pour une note de frais, redatée comme hier ; six essais de `BanqueTab.test.tsx` bâtis sur un achat redaté suivent. En engagement,
+rien ne change (le règlement du mouvement part seul). Laissés tels quels : la note rangée sous le compte de l'exploitant, encore redatée alors
+que `attendSonPaiement` la dit en attente ; « Régénérer » et les détecteurs jugeaient déjà par le type.

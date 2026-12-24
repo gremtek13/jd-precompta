@@ -1590,9 +1590,11 @@ describe('BanqueTab — l’écriture suit le paiement', () => {
     expect(faux.insertions).toContainEqual({ table: 'ecritures_brouillon', valeur: expect.objectContaining({ compte: '512000', date: '2025-06-02' }) })
   })
 
-  it('annuler le rapprochement rend l’écriture à la date de sa facture', async () => {
+  // GEN-Q3 : seule la note de frais de l'exploitant, une ligne à son compte restée (`faux.faceALExploitant`), est redatée.
+  it('annuler le rapprochement rend l’écriture d’une note de frais de l’exploitant à la date de sa facture', async () => {
     reinitialiser()
     faux.majImmediate = true
+    faux.pieces = [pieceDeTest({ type_piece: 'note_frais' })]
     faux.lignes = [ligneDeTest({ statut: 'rapprochee', piece_id: 'piece-1' })]
     rendre()
     await act(async () => { (await screen.findByRole('button', { name: 'Rapprochés' })).click() })
@@ -1603,11 +1605,11 @@ describe('BanqueTab — l’écriture suit le paiement', () => {
     expect(faux.updatesEcritures).toEqual([{ valeur: { date: '2025-06-01' }, filtres: ['piece_id=piece-1'] }])
   })
 
-  // GEN-Q3 (A) : la pièce que plus aucun paiement ne règle, sans ligne face à l'exploitant, perd son écriture — rien n'est redaté.
-  it('GEN-Q3 : annuler le rapprochement retire l’écriture d’une pièce que plus aucun paiement ne règle, et la fiche l’a dit avant le clic', async () => {
+  // GEN-Q3 (A) : l'achat que plus aucun paiement ne règle perd son écriture — rien n'est redaté —, même quand une ligne à
+  // l'exploitant lui reste (`faux.faceALExploitant` à 1 : sa part personnelle, PARTND ; relecture du 24/12/2026).
+  it('GEN-Q3 : annuler le rapprochement retire l’écriture d’un achat que plus aucun paiement ne règle, et la fiche l’a dit avant le clic', async () => {
     reinitialiser()
     faux.majImmediate = true
-    faux.faceALExploitant = 0
     faux.lignes = [ligneDeTest({ statut: 'rapprochee', piece_id: 'piece-1' })]
     rendre()
     await act(async () => { (await screen.findByRole('button', { name: 'Rapprochés' })).click() })
@@ -1651,10 +1653,11 @@ describe('BanqueTab — l’écriture suit le paiement', () => {
     expect(faux.insertions).toContainEqual({ table: 'ecritures_brouillon', valeur: expect.objectContaining({ compte: '512000', date: '2025-06-02' }) })
   })
 
-  it('levé : annuler rend la pièce à sa facture, la ligne d’une opération de caisse écartée', async () => {
+  it('levé : annuler rend la note de frais à sa facture, la ligne d’une opération de caisse écartée', async () => {
     reinitialiser()
     drapeauDuPaiement.leve = true
     faux.majImmediate = true
+    faux.pieces = [pieceDeTest({ type_piece: 'note_frais' })]
     faux.lignes = [ligneDeTest({ statut: 'rapprochee', piece_id: 'piece-1' })]
     rendre()
     await act(async () => { (await screen.findByRole('button', { name: 'Rapprochés' })).click() })
@@ -4813,7 +4816,8 @@ describe('BanqueTab — un virement qui règle plusieurs pièces', () => {
     expect(within(volet()).queryAllByText('Rapproché', { selector: '.badge' })).toHaveLength(0)
   })
 
-  it('annulez le règlement par la base, et ses pièces retournent à la date de leur facture', async () => {
+  // GEN-Q3 : deux achats que plus aucun paiement ne règle perdent leur écriture, une ligne à l'exploitant restée ou non.
+  it('annulez le règlement par la base, et ses achats perdent leur écriture', async () => {
     preparer(REGLE, PARTS)
     rendre()
     await voirLesRapproches()
@@ -4822,13 +4826,11 @@ describe('BanqueTab — un virement qui règle plusieurs pièces', () => {
     await waitFor(() => expect(within(volet()).getByText('Non rapproché')).toBeTruthy())
     expect(faux.rpcs).toEqual([{ nom: 'retirer_reglement_groupe', args: { p_ligne_bancaire_id: 'ligne-1' } }])
     expect(faux.updatesLignes).toEqual([])
-    expect(faux.updatesEcritures.map((u) => [u.valeur, u.filtres])).toEqual([
-      [{ date: '2025-05-20' }, ['piece_id=piece-a']],
-      [{ date: '2025-05-25' }, ['piece_id=piece-b']],
-    ])
+    expect(faux.updatesEcritures).toEqual([])
+    expect(faux.suppressionsEcritures).toEqual([['piece_id=piece-a'], ['piece_id=piece-b']])
   })
 
-  it('levé : l’annulation rend ses pièces à leur facture, la ligne d’une opération de caisse écartée', async () => {
+  it('levé : l’annulation retire de même l’écriture de ses achats, la caisse lue d’abord', async () => {
     preparer(REGLE, PARTS)
     drapeauDuPaiement.leve = true
     rendre()
@@ -4838,10 +4840,8 @@ describe('BanqueTab — un virement qui règle plusieurs pièces', () => {
     await waitFor(() => expect(within(volet()).getByText('Non rapproché')).toBeTruthy())
     expect(faux.rpcs).toEqual([{ nom: 'retirer_reglement_groupe', args: { p_ligne_bancaire_id: 'ligne-1' } }])
     expect(faux.updatesLignes).toEqual([])
-    expect(faux.updatesEcritures.map((u) => [u.valeur, u.filtres])).toEqual([
-      [{ date: '2025-05-20' }, ['piece_id=piece-a', 'operation_caisse_id is null']],
-      [{ date: '2025-05-25' }, ['piece_id=piece-b', 'operation_caisse_id is null']],
-    ])
+    expect(faux.updatesEcritures).toEqual([])
+    expect(faux.suppressionsEcritures).toEqual([['piece_id=piece-a'], ['piece_id=piece-b']])
   })
 
   it('dit une annulation que la base refuse, et le mouvement reste réglé', async () => {
@@ -4857,7 +4857,7 @@ describe('BanqueTab — un virement qui règle plusieurs pièces', () => {
     expect(faux.updatesEcritures).toEqual([])
   })
 
-  it('modifie un règlement en repartant de ses parts, et la pièce qui en sort retourne à sa date de facture', async () => {
+  it('modifie un règlement en repartant de ses parts, et l’achat qui en sort perd son écriture', async () => {
     preparer(REGLE, PARTS)
     rendre()
     await voirLesRapproches()
@@ -4869,11 +4869,11 @@ describe('BanqueTab — un virement qui règle plusieurs pièces', () => {
     await act(async () => { bouton('Enregistrer le règlement').click() })
     await waitFor(() => expect(reglementsRpc()).toHaveLength(1))
     expect(reglementsRpc()[0].args.p_parts).toEqual([{ piece_id: 'piece-a', montant: -300 }, { piece_id: 'piece-c', montant: -200 }])
-    await waitFor(() => expect(faux.updatesEcritures.map((u) => u.filtres)).toContainEqual(['piece_id=piece-b']))
-    expect(faux.updatesEcritures.find((u) => u.filtres[0] === 'piece_id=piece-b')?.valeur).toEqual({ date: '2025-05-25' })
+    await waitFor(() => expect(faux.suppressionsEcritures).toContainEqual(['piece_id=piece-b']))
+    expect(faux.updatesEcritures.filter((u) => u.filtres[0] === 'piece_id=piece-b')).toEqual([])
   })
 
-  it('levé : la pièce qui sort du règlement modifié retourne à sa facture, la ligne d’une opération de caisse écartée', async () => {
+  it('levé : l’achat qui sort du règlement modifié perd de même son écriture', async () => {
     preparer(REGLE, PARTS)
     drapeauDuPaiement.leve = true
     rendre()
@@ -4884,8 +4884,8 @@ describe('BanqueTab — un virement qui règle plusieurs pièces', () => {
     await act(async () => { bouton('Enregistrer le règlement').click() })
     await waitFor(() => expect(reglementsRpc()).toHaveLength(1))
     expect(reglementsRpc()[0].args.p_parts).toEqual([{ piece_id: 'piece-a', montant: -300 }, { piece_id: 'piece-c', montant: -200 }])
-    await waitFor(() => expect(faux.updatesEcritures.map((u) => u.filtres)).toContainEqual(['piece_id=piece-b', 'operation_caisse_id is null']))
-    expect(faux.updatesEcritures.find((u) => u.filtres[0] === 'piece_id=piece-b')?.valeur).toEqual({ date: '2025-05-25' })
+    await waitFor(() => expect(faux.suppressionsEcritures).toContainEqual(['piece_id=piece-b']))
+    expect(faux.updatesEcritures.filter((u) => u.filtres[0] === 'piece_id=piece-b')).toEqual([])
   })
 
   it('dit une part dont la pièce a été supprimée depuis', async () => {

@@ -32,7 +32,20 @@ export function horsDesNotesDeLExploitant<P extends Pick<Piece, 'type_piece'>>(p
   return pieces.filter((p) => !estNoteDeLExploitant(p, mode))
 }
 
-export const REFUS_NOTE_DE_FRAIS_AU_RELEVE = 'En trésorerie, une note de frais de l’exploitant ne se rapproche d’aucun mouvement : '
+// LA PIÈCE QUE PLUS AUCUN PAIEMENT NE RÈGLE, EN TRÉSORERIE (GEN-Q3 (A) ; `rendreAuxDatesDeFacture`, lib/contrepartieBanque.ts) :
+// son écriture se RETIRE — elle attend son paiement (`attendSonPaiement`, lib/ecritures.ts) —, sauf la note de frais de
+// l'exploitant qui garde une ligne à son compte, écrite face à lui : elle est rendue à sa date. Le TYPE de la pièce décide
+// d'abord, et la ligne à l'exploitant ensuite : depuis PARTND (299), la part personnelle d'un ACHAT s'écrit elle aussi au compte de
+// l'exploitant, et la seule ligne à ce compte faisait passer l'achat pour une note de frais (relecture du 24/12/2026).
+// `lignesALExploitant` : le compte que la base a rendu des lignes de la pièce à ce compte — lu pour une note de frais seule ;
+// nul (non rendu), la note est redatée, du côté prudent d'hier.
+export function ecritureRedateeSansPaiement(
+  piece: Pick<Piece, 'type_piece'>, mode: ModeComptable, lignesALExploitant: number | null,
+): boolean {
+  return estNoteDeLExploitant(piece, mode) && lignesALExploitant !== 0
+}
+
+export const REFUS_NOTE_DE_FRAIS_AU_RELEVE ='En trésorerie, une note de frais de l’exploitant ne se rapproche d’aucun mouvement : '
   + 'elle compte à sa date, face au compte de l’exploitant, et le virement qui la rembourse se classe en mouvement personnel.'
 
 /** Le refus d'associer cette pièce à un mouvement du relevé, ou rien. Une pièce non lue ne se refuse pas ici. */

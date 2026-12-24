@@ -117,6 +117,10 @@ const piece = (o: Partial<Piece> = {}): Piece => ({
   date_piece: '2026-03-10', montant_ttc: 120, tiers: 'EDF', ...o,
 } as Piece)
 
+// La note de frais de l'exploitant (GEN-Q3) : la seule pièce que plus aucun paiement ne règle et qui GARDE son écriture, rendue à
+// sa date, quand une ligne à l'exploitant lui reste (`reponses.exploitant`, 1 par défaut). Un achat, lui, la perd toujours.
+const note = (o: Partial<Piece> = {}): Piece => piece({ type_piece: 'note_frais', ...o })
+
 const ligne = (montant: number, o: Partial<LigneBancaire> = {}): LigneBancaire =>
   ({ id: 'l1', dossier_id: 'd1', date: '2026-03-12', libelle: 'PRLV EDF', montant, ...o } as LigneBancaire)
 
@@ -313,7 +317,7 @@ describe('retirerContrepartieBanque', () => {
   it('supprime la contrepartie de CE mouvement, et elle seule', async () => {
     // Elle retirait toutes celles de la pièce : annuler l'un de ses deux paiements effaçait aussi
     // la contrepartie de l'autre.
-    await retirerContrepartieBanque('l1', 'p1', piece(), TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
+    await retirerContrepartieBanque('l1', 'p1', note(), TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
     expect(supprime).toBe(true)
     expect(filtresSuppression).toEqual(['piece_id=p1', 'ligne_bancaire_id=l1'])
   })
@@ -346,24 +350,24 @@ describe('retirerContrepartieBanque', () => {
   })
 
   it("rend l'écriture à la date de sa facture : plus rien ne la date au paiement", async () => {
-    await retirerContrepartieBanque('l1', 'p1', piece({ date_piece: '2026-03-10' }), TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
+    await retirerContrepartieBanque('l1', 'p1', note({ date_piece: '2026-03-10' }), TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
     expect(misesAJour).toEqual([{ valeurs: { date: '2026-03-10' }, filtres: ['piece_id=p1'] }])
   })
 
   it('levé : rendue à sa facture de même, la ligne d’une opération de caisse écartée', async () => {
     drapeau.leve = true
-    await retirerContrepartieBanque('l1', 'p1', piece({ date_piece: '2026-03-10' }), TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
+    await retirerContrepartieBanque('l1', 'p1', note({ date_piece: '2026-03-10' }), TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
     expect(misesAJour).toEqual([{ valeurs: { date: '2026-03-10' }, filtres: ['piece_id=p1', 'operation_caisse_id is null'] }])
   })
 
   it('à la date de dépôt pour une pièce sans date, comme la génération', async () => {
-    await retirerContrepartieBanque('l1', 'p1', piece({ date_piece: null, created_at: '2026-03-01T10:00:00Z' }), TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
+    await retirerContrepartieBanque('l1', 'p1', note({ date_piece: null, created_at: '2026-03-01T10:00:00Z' }), TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
     expect(misesAJour[0].valeurs).toEqual({ date: '2026-03-01' })
   })
 
   it('GEN-Q3 : une pièce que plus aucun paiement ne règle, sans ligne face à l’exploitant, perd son écriture au lieu d’être redatée', async () => {
     reponses.exploitant = { count: 0, error: null }
-    await retirerContrepartieBanque('l1', 'p1', piece({ date_piece: '2026-03-10' }), TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
+    await retirerContrepartieBanque('l1', 'p1', note({ date_piece: '2026-03-10' }), TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
     expect(filtresExploitant).toEqual([['piece_id=p1', `compte=${PLAN_PAR_DEFAUT.exploitant}`]])
     expect(ordre.filter((o) => o === 'delete')).toHaveLength(2)
     expect(filtresSuppression).toEqual(['piece_id=p1'])
@@ -372,11 +376,39 @@ describe('retirerContrepartieBanque', () => {
 
   it('GEN-Q3 : un compte face à l’exploitant que la base ne rend pas ne retire rien — la pièce est redatée, comme hier ; refusé, il lève', async () => {
     reponses.exploitant = { count: null, error: null }
-    await retirerContrepartieBanque('l1', 'p1', piece({ date_piece: '2026-03-10' }), TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
+    await retirerContrepartieBanque('l1', 'p1', note({ date_piece: '2026-03-10' }), TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
     expect(filtresSuppression).toEqual(['piece_id=p1', 'ligne_bancaire_id=l1'])
     expect(misesAJour).toHaveLength(1)
     reponses.exploitant = { count: null, error: { message: 'permission denied' } }
-    await expect(retirerContrepartieBanque('l1', 'p1', piece(), TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))).rejects.toMatchObject({ message: 'permission denied' })
+    await expect(retirerContrepartieBanque('l1', 'p1', note(), TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))).rejects.toMatchObject({ message: 'permission denied' })
+  })
+
+  // RELECTURE DU 24/12/2026 (PARTND, 299) : la part personnelle d'un ACHAT s'écrit au compte de l'exploitant
+  // (`lignesPourPiece`, lib/ecritures.ts). Son seul paiement annulé, la ligne de sa part restait au brouillon et la pièce était
+  // REDATÉE comme une note de frais — une charge et sa part à la date de la facture, sans banque en face, que `attendSonPaiement`
+  // veut retirée (GEN-Q3). Seule une note de frais de l'exploitant garde son écriture ; l'achat ne lit même pas l'exploitant.
+  it('GEN-Q3 : un achat à part personnelle que plus aucun paiement ne règle perd son écriture, sa ligne à l’exploitant comprise', async () => {
+    reponses.exploitant = { count: 1, error: null }
+    await retirerContrepartieBanque('l1', 'p1', piece({ type_piece: 'achat', date_piece: '2026-03-10' }), TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
+    expect(filtresExploitant).toEqual([])
+    expect(ordre.filter((o) => o === 'delete')).toHaveLength(2)
+    expect(filtresSuppression).toEqual(['piece_id=p1'])
+    expect(misesAJour).toEqual([])
+  })
+
+  it('GEN-Q3 : la note de frais de l’exploitant qui garde une ligne à son compte est redatée, comme hier', async () => {
+    reponses.exploitant = { count: 1, error: null }
+    await retirerContrepartieBanque('l1', 'p1', piece({ type_piece: 'note_frais', date_piece: '2026-03-10' }), TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
+    expect(filtresExploitant).toEqual([['piece_id=p1', `compte=${PLAN_PAR_DEFAUT.exploitant}`]])
+    expect(filtresSuppression).toEqual(['piece_id=p1', 'ligne_bancaire_id=l1'])
+    expect(misesAJour).toEqual([{ valeurs: { date: '2026-03-10' }, filtres: ['piece_id=p1'] }])
+  })
+
+  it('en engagement, l’achat à part personnelle garde son écriture : seul le règlement du mouvement part', async () => {
+    await retirerContrepartieBanque('l1', 'p1', piece({ type_piece: 'achat' }), ENGAGEMENT, banquesDuDossier({ etat: 'sans_objet' }, ENGAGEMENT.plan))
+    expect(filtresExploitant).toEqual([])
+    expect(ordre).toEqual(['delete'])
+    expect(misesAJour).toEqual([])
   })
 
   it('GEN-Q3 : une pièce qu’un autre paiement date encore garde son écriture — l’exploitant n’est pas même lu', async () => {
@@ -395,7 +427,7 @@ describe('retirerContrepartieBanque', () => {
 
   it('lève quand la date ne peut pas être rendue', async () => {
     reponses.update = { error: { message: 'permission denied' } }
-    await expect(retirerContrepartieBanque('l1', 'p1', piece(), TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))).rejects.toMatchObject({ message: 'permission denied' })
+    await expect(retirerContrepartieBanque('l1', 'p1', note(), TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))).rejects.toMatchObject({ message: 'permission denied' })
   })
 })
 
@@ -513,7 +545,7 @@ describe('retirerContrepartieBanque — en engagement', () => {
   })
 
   it('retire en trésorerie la contrepartie de ce mouvement pour la pièce', async () => {
-    await retirerContrepartieBanque('l1', 'p1', piece(), TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
+    await retirerContrepartieBanque('l1', 'p1', note(), TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
     expect(filtresSuppression).toEqual(['piece_id=p1', 'ligne_bancaire_id=l1'])
   })
 
@@ -529,8 +561,8 @@ describe('rendreAuxDatesDeFacture', () => {
   it('ramène à sa facture chaque pièce sans contrepartie restante, et elle seule', async () => {
     comptesSuccessifs = [0, 2]
     await rendreAuxDatesDeFacture([
-      piece({ id: 'p1', date_piece: '2026-01-10' }),
-      piece({ id: 'p2', date_piece: '2026-01-11' }),
+      note({ id: 'p1', date_piece: '2026-01-10' }),
+      note({ id: 'p2', date_piece: '2026-01-11' }),
     ], TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
     expect(filtresComptes).toEqual([['piece_id=p1', `compte=${COMPTE_BANQUE}`], ['piece_id=p2', `compte=${COMPTE_BANQUE}`]])
     expect(misesAJour).toEqual([{ valeurs: { date: '2026-01-10' }, filtres: ['piece_id=p1'] }])
@@ -540,8 +572,8 @@ describe('rendreAuxDatesDeFacture', () => {
     drapeau.leve = true
     comptesSuccessifs = [0, 0, 2]
     await rendreAuxDatesDeFacture([
-      piece({ id: 'p1', date_piece: '2026-01-10' }),
-      piece({ id: 'p2', date_piece: '2026-01-11' }),
+      note({ id: 'p1', date_piece: '2026-01-10' }),
+      note({ id: 'p2', date_piece: '2026-01-11' }),
     ], TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
     expect(filtresComptes).toEqual([
       ['piece_id=p1', `compte=${COMPTE_BANQUE}`], ['piece_id=p1', 'operation_caisse_id not is null'], ['piece_id=p2', `compte=${COMPTE_BANQUE}`],
@@ -554,9 +586,20 @@ describe('rendreAuxDatesDeFacture', () => {
   // question est au cabinet (lire la date en base au moment d'écrire, ou relire chaque pièce sous sa version avant le règlement).
   it('établi : la date écrite est celle que l’appelant passe, filtrée sur la pièce seule', async () => {
     comptesSuccessifs = [0]
-    await rendreAuxDatesDeFacture([piece({ id: 'p1', date_piece: '2026-01-10', updated_at: '2026-01-11T09:00:00Z' })], TRESORERIE,
+    await rendreAuxDatesDeFacture([note({ id: 'p1', date_piece: '2026-01-10', updated_at: '2026-01-11T09:00:00Z' })], TRESORERIE,
       banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
     expect(misesAJour).toEqual([{ valeurs: { date: '2026-01-10' }, filtres: ['piece_id=p1'] }])
+  })
+
+  it('GEN-Q3 : un règlement groupé défait, l’achat à part personnelle perd son écriture ; la note de frais est redatée', async () => {
+    comptesSuccessifs = [0, 0]
+    await rendreAuxDatesDeFacture([
+      piece({ id: 'p1', type_piece: 'achat', date_piece: '2026-01-10' }),
+      note({ id: 'p2', date_piece: '2026-01-11' }),
+    ], TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
+    expect(filtresExploitant).toEqual([['piece_id=p2', `compte=${PLAN_PAR_DEFAUT.exploitant}`]])
+    expect(ordre).toEqual(['delete', 'update'])
+    expect(misesAJour).toEqual([{ valeurs: { date: '2026-01-11' }, filtres: ['piece_id=p2'] }])
   })
 
   it('ne redate rien en engagement : la facture n’a jamais quitté sa date', async () => {
@@ -649,7 +692,7 @@ describe('le paiement par la caisse, le drapeau levé', () => {
   it('rendre à sa facture : pas une pièce que la caisse date encore ; et jamais la ligne de la caisse', async () => {
     drapeau.leve = true
     comptesSuccessifs = [0, 1, 0, 0]
-    await rendreAuxDatesDeFacture([piece({ id: 'p1', date_piece: '2026-01-10' }), piece({ id: 'p2', date_piece: '2026-01-11' })], TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
+    await rendreAuxDatesDeFacture([note({ id: 'p1', date_piece: '2026-01-10' }), note({ id: 'p2', date_piece: '2026-01-11' })], TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
     expect(filtresComptes).toEqual([
       ['piece_id=p1', `compte=${COMPTE_BANQUE}`], ['piece_id=p1', 'operation_caisse_id not is null'],
       ['piece_id=p2', `compte=${COMPTE_BANQUE}`], ['piece_id=p2', 'operation_caisse_id not is null'],
