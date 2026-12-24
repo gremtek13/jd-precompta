@@ -66,12 +66,19 @@ vi.mock('./couvertureRelue', async (original) => {
   const module = await original<typeof import('./couvertureRelue')>()
   return { ...module, get COUVERTURE_RELUE_PREVUE() { return drapeauDeLaCouverture.leve ?? module.COUVERTURE_RELUE_PREVUE } }
 })
-afterEach(() => { drapeau.leve = null; drapeauDesNatures.leve = null; drapeauTaxable.leve = null; drapeauDeLaCouverture.leve = null })
+// Le drapeau du refus des numéros de sécurité sociale (PATIENT-DOC-Q1 (A)), joué de même : baissé, comme le vrai, le point n'est
+// pas dans la liste ; levé, la recherche des documents déjà déposés.
+const drapeauDesNumeros = vi.hoisted(() => ({ leve: null as boolean | null }))
+vi.mock('./numerosDeSecuriteSocialeDrapeau', async (original) => {
+  const module = await original<typeof import('./numerosDeSecuriteSocialeDrapeau')>()
+  return { get REFUS_DES_NUMEROS_DE_SECURITE_SOCIALE() { return drapeauDesNumeros.leve ?? module.REFUS_DES_NUMEROS_DE_SECURITE_SOCIALE } }
+})
+afterEach(() => { drapeau.leve = null; drapeauDesNatures.leve = null; drapeauTaxable.leve = null; drapeauDeLaCouverture.leve = null; drapeauDesNumeros.leve = null })
 
 function donnees(o: Partial<DonneesDeLaChecklist>): DonneesDeLaChecklist {
   return {
       notesDeFrais: { etat: 'sans_objet' as const }, facturesDejaPayees: { etat: 'sans_objet' as const },
-      bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, fichesHorsDeFrance: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, partsDesBiens: PARTS_DES_BIENS_DES_CONTROLES_ABSENTES, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: SORTIES_ABSENTES, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET,
+      bordereauxDeposes: null, numerosDeSecuriteSociale: null, facturesHorsPlateforme: null, franchise: null, fichesHorsDeFrance: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, partsDesBiens: PARTS_DES_BIENS_DES_CONTROLES_ABSENTES, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: SORTIES_ABSENTES, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET,
     piecesValidees: [], piecesAValider: [], cotisations: [], lignes: [], relevesIncoherents: [], controlesReleves: [], comptesBancaires: { etat: 'sans_objet' }, doublonsTexte: [], immobilisations: [],
     natures: [], categories: [], ecritures: [], emprunts: [], ventilations: [], ventilationsPartielles: false, reglements: [],
     reglementsPartiels: false, paiementsPartiels: false, lettragesManuels: [], vehicules: [], declarationsTva: [],
@@ -1487,6 +1494,33 @@ describe('pointsDeLaChecklist — la facture déjà payée sans son paiement au 
 
   it('se tait sur une facture datée du dernier exercice validé', () => {
     expect(point(donnees({ facturesDejaPayees: facturesDejaPayees(null) }), { ...CONTEXTE, anneesValidees: [2026] })?.nb).toBe(0)
+  })
+})
+
+// PATIENT-DOC-Q1 (A) : les numéros de sécurité sociale déjà déposés, sur le modèle des bordereaux ; le point n'existe que le
+// drapeau levé.
+describe('pointsDeLaChecklist — les numéros de sécurité sociale déjà déposés (PATIENT-DOC-Q1)', () => {
+  const point = (d: DonneesDeLaChecklist) =>
+    pointsDeLaChecklist(d, CONTEXTE).tousLesPointsATraiter.find((p) => p.id === 'numeros-de-securite-sociale-deposes')
+  const trouves = (types: ('piece' | 'document')[]) => ({
+    etat: 'trouves' as const, dossierId: 'd',
+    depots: types.map((type, i) => ({ type, id: `n${i}`, deposeLe: '2026-01-05T10:00:00Z' })),
+    sansTexte: { pieces: 0, documents: 0 },
+  })
+
+  it('le drapeau baissé (le vrai), le point n’est pas dans la liste, même d’une recherche faite', () => {
+    expect(point(donnees({ numerosDeSecuriteSociale: trouves(['piece']) }))).toBeUndefined()
+  })
+
+  it('levé : une recherche finie compte, en attention, vers la pièce ou le document ; muet sinon', () => {
+    drapeauDesNumeros.leve = true
+    expect(point(donnees({ numerosDeSecuriteSociale: trouves(['document', 'piece']) }))).toMatchObject({ nb: 2, severite: 'attention', cible: 'pieces' })
+    expect(point(donnees({ numerosDeSecuriteSociale: trouves(['document']) }))).toMatchObject({ nb: 1, cible: 'documents' })
+    expect(point(donnees({}))?.nb).toBe(0)
+    expect(point(donnees({ numerosDeSecuriteSociale: { etat: 'incomplete', dossierId: 'd', motif: 'coupée' } }))?.nb).toBe(0)
+    // Une attention, jamais un préalable de la validation.
+    const r = pointsDeLaChecklist(donnees({ numerosDeSecuriteSociale: trouves(['piece']) }), CONTEXTE)
+    expect(r.tousLesPointsATraiter.filter((p) => p.severite === 'erreur').map((p) => p.id)).not.toContain('numeros-de-securite-sociale-deposes')
   })
 })
 

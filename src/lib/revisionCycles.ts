@@ -441,6 +441,9 @@ export const CONTROLES_HORS_CYCLE: Readonly<Record<string, string>> = {
   // BOR6T-Q2 (A) : la Vue d'ensemble seule le cherche, d'un clic ; la révision ne le fait pas et n'en compte jamais.
   'bordereaux-deposes': 'la présence au dossier d’un document qui n’a pas à y être (un bordereau de télétransmission), pas le '
     + 'contrôle d’un compte : la recherche se fait d’un clic dans la Vue d’ensemble, jamais dans la révision',
+  // PATIENT-DOC-Q1 (A) : comme les bordereaux, la Vue d'ensemble seule le cherche, d'un clic, le drapeau levé.
+  'numeros-de-securite-sociale-deposes': 'la présence au dossier d’un document qui n’a pas à y être (il porte un numéro de sécurité '
+    + 'sociale), pas le contrôle d’un compte : la recherche se fait d’un clic dans la Vue d’ensemble, jamais dans la révision',
   // TVA-179 à TVA-182 : la Vue d'ensemble seule lit les recettes d'un dossier en franchise pour les confronter aux seuils.
   'franchise-en-base-depassee': 'le statut de TVA du dossier face aux seuils de la franchise en base, pas le contrôle d’un '
     + 'compte : la Vue d’ensemble seule le juge, sur les recettes de l’onglet Estimation ; le statut se change dans l’onglet TVA',

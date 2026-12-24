@@ -52,6 +52,12 @@ import {
   BOUTON_CHERCHER_LES_BORDEREAUX, nomDuBordereau, phraseDeCeQuiNAPasEteExamine, phraseDeLaRecherche, PRESENTATION_DE_LA_RECHERCHE,
   TITRE_DE_LA_CARTE_DES_BORDEREAUX, type RechercheDesBordereaux,
 } from '../../lib/bordereauxDeposes'
+import { chercherLesNumerosDeSecuriteSocialeDeposes } from '../../lib/numerosDeSecuriteSocialeDeposesLecture'
+import {
+  BOUTON_CHERCHER_LES_NUMEROS, phraseDeLaRechercheDesNumeros, PRESENTATION_DE_LA_RECHERCHE_DES_NUMEROS, TITRE_DE_LA_CARTE_DES_NUMEROS,
+  type RechercheDesNumerosDeSecuriteSociale,
+} from '../../lib/numerosDeSecuriteSocialeDeposes'
+import { REFUS_DES_NUMEROS_DE_SECURITE_SOCIALE } from '../../lib/numerosDeSecuriteSocialeDrapeau'
 import type { FicheDemandee } from '../../lib/ficheDemandee'
 import { chercherLesFacturesHorsPlateforme } from '../../lib/facturesRecuesHorsPlateformeLecture'
 import {
@@ -198,6 +204,23 @@ function VueDEnsemble({
     }
   }
   const rechercheDesBordereaux = bordereaux !== null && bordereaux !== 'en_cours' && bordereaux.dossierId === dossierId ? bordereaux : null
+  // LES NUMÉROS DE SÉCURITÉ SOCIALE DÉJÀ DÉPOSÉS (PATIENT-DOC-Q1 (A) ; lib/numerosDeSecuriteSocialeDeposes.ts) : la même règle que
+  // les bordereaux — un clic, jamais l'ouverture ; gardée avec le dossier lu ; un verrou contre deux clics —, offerte le drapeau
+  // levé seulement (lib/numerosDeSecuriteSocialeDrapeau.ts, lu au rendu).
+  const [numeros, setNumeros] = useState<RechercheDesNumerosDeSecuriteSociale | 'en_cours' | null>(null)
+  const rechercheDesNumerosEnCours = useRef(false)
+  async function chercherLesNumeros() {
+    if (rechercheDesNumerosEnCours.current) return
+    rechercheDesNumerosEnCours.current = true
+    setNumeros('en_cours')
+    try {
+      setNumeros(await chercherLesNumerosDeSecuriteSocialeDeposes(dossierId))
+    } finally {
+      rechercheDesNumerosEnCours.current = false
+    }
+  }
+  const rechercheDesNumeros = REFUS_DES_NUMEROS_DE_SECURITE_SOCIALE && numeros !== null && numeros !== 'en_cours' && numeros.dossierId === dossierId
+    ? numeros : null
   // LES FACTURES D'ACHAT REÇUES HORS DE LA PLATEFORME (FE-007 ; lib/facturesRecuesHorsPlateforme.ts) : cherchées d'un clic, comme
   // les bordereaux — la recherche lit des textes. Gardée avec le dossier lu ; un verrou contre deux clics.
   const [horsPlateforme, setHorsPlateforme] = useState<RechercheHorsPlateforme | 'en_cours' | null>(null)
@@ -292,7 +315,7 @@ function VueDEnsemble({
   const points = useMemo(() => (lecture === null ? null : pointsDeLaChecklist(
     {
       ...lecture, relevesIncoherents: lecture.relevesIncoherents ?? [], doublonsTexte: lecture.doublonsTexte ?? [],
-      bordereauxDeposes: rechercheDesBordereaux, facturesHorsPlateforme: rechercheHorsPlateforme,
+      bordereauxDeposes: rechercheDesBordereaux, numerosDeSecuriteSociale: rechercheDesNumeros, facturesHorsPlateforme: rechercheHorsPlateforme,
     },
     {
       assujettiTva, periodiciteTva, statutTva, modele, frontiere, anneesValidees, aujourdHui: aujourdHuiFiscal, anneeCourante, moisEcoules,
@@ -300,7 +323,7 @@ function VueDEnsemble({
       offreAssuranceMaladie: { codeNaf, moduleOuvert: moduleAssuranceMaladieOuvert },
     },
   )), [
-    lecture, rechercheDesBordereaux, rechercheHorsPlateforme, assujettiTva, periodiciteTva, statutTva, modele, frontiere, anneesValidees, aujourdHuiFiscal,
+    lecture, rechercheDesBordereaux, rechercheDesNumeros, rechercheHorsPlateforme, assujettiTva, periodiciteTva, statutTva, modele, frontiere, anneesValidees, aujourdHuiFiscal,
     anneeCourante, moisEcoules, premierJourDuMois, premiereAnneeTenue, codeNaf, moduleAssuranceMaladieOuvert,
   ])
 
@@ -684,6 +707,39 @@ function VueDEnsemble({
             {bordereaux === 'en_cours' ? 'Recherche…' : rechercheDesBordereaux !== null ? 'Chercher de nouveau' : BOUTON_CHERCHER_LES_BORDEREAUX}
           </button>
         </Widget>
+
+        {/* LES NUMÉROS DE SÉCURITÉ SOCIALE DÉJÀ DÉPOSÉS (PATIENT-DOC-Q1 (A)) : la carte des bordereaux, à l'identique — chaque
+            pièce ou document nommé par sa date de dépôt, jamais le numéro ni un extrait, le bouton qui ouvre sa fiche ; muette sur
+            une recherche qui n'a pas tout lu. Le drapeau baissé, la carte n'existe pas. */}
+        {REFUS_DES_NUMEROS_DE_SECURITE_SOCIALE && (
+          <Widget className="span-12" titre={TITRE_DE_LA_CARTE_DES_NUMEROS} sousTitre={PRESENTATION_DE_LA_RECHERCHE_DES_NUMEROS}>
+            {rechercheDesNumeros !== null && (
+              <p className={rechercheDesNumeros.etat === 'incomplete' ? 'error-text' : 'muted'} role="status">
+                {phraseDeLaRechercheDesNumeros(rechercheDesNumeros)}
+              </p>
+            )}
+            {rechercheDesNumeros?.etat === 'trouves' && rechercheDesNumeros.depots.map((d) => (
+              <div key={`${d.type}-${d.id}`} className="check-ligne">
+                <span className="check-dot check-attention" aria-hidden="true" />
+                <div className="check-ligne-corps">
+                  <div className="check-ligne-libelle">{nomDuBordereau(d)}</div>
+                </div>
+                <button
+                  type="button" className="btn btn-outline btn-sm"
+                  onClick={() => onNavigate(d.type === 'piece' ? 'pieces' : 'documents', { dossierId, type: d.type, id: d.id })}
+                >
+                  Ouvrir sa fiche
+                </button>
+              </div>
+            ))}
+            {phraseDeCeQuiNAPasEteExamine(rechercheDesNumeros) !== null && (
+              <p className="muted">{phraseDeCeQuiNAPasEteExamine(rechercheDesNumeros)}</p>
+            )}
+            <button type="button" className="btn btn-outline btn-sm" disabled={numeros === 'en_cours'} onClick={() => { void chercherLesNumeros() }}>
+              {numeros === 'en_cours' ? 'Recherche…' : rechercheDesNumeros !== null ? 'Chercher de nouveau' : BOUTON_CHERCHER_LES_NUMEROS}
+            </button>
+          </Widget>
+        )}
 
         {/* LES FACTURES D'ACHAT REÇUES HORS DE LA PLATEFORME (FE-007) : au clic, chaque pièce nommée par sa date et le signal lu —
             jamais le fournisseur —, et le bouton qui ouvre sa fiche. Muette sur une recherche qui n'a pas tout lu. */}

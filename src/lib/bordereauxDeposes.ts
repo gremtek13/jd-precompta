@@ -139,9 +139,12 @@ export const BOUTON_CHERCHER_LES_BORDEREAUX = 'Chercher les bordereaux déjà d�
 /**
  * Ce que la recherche n'a pas vu, dit APRÈS elle, avec son résultat, et seulement s'il y en a : elle ne juge que des textes
  * lus. Rien avant le clic (la réserve d'une recherche qui n'a pas eu lieu n'apprend rien), rien sur une recherche incomplète
- * (sa phrase dit déjà que rien ne se conclut).
+ * (sa phrase dit déjà que rien ne se conclut). Commune à la recherche des numéros de sécurité sociale
+ * (lib/numerosDeSecuriteSocialeDeposes.ts).
  */
-export function phraseDeCeQuiNAPasEteExamine(recherche: RechercheDesBordereaux | null): string | null {
+export function phraseDeCeQuiNAPasEteExamine<
+  R extends { readonly etat: 'trouves'; readonly sansTexte: SansTexteLu } | { readonly etat: 'incomplete' },
+>(recherche: R | null): string | null {
   if (recherche?.etat !== 'trouves') return null
   const { pieces, documents } = recherche.sansTexte
   const phrases: string[] = []

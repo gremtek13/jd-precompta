@@ -62061,3 +62061,14 @@ CLAUDE.md pesait 284 862 octets ; ramené sous 272 000 en condensant des mises e
 La relecture neuve de l'empreinte dans l'import en lot (`lib/importFichiers.ts`) levait sous une coupure « Failed to fetch », qu'`estUnImportCoupe` prenait pour un envoi sans réponse : « Peut-être envoyé », le lot arrêté, alors que rien n'était parti. Elle est rendue, jamais levée : « Non envoyé : … rien n'est parti », rejouable, le lot continue, comme la lecture ratée d'avant l'envoi.
 `fichierDejaPresent` (`lib/extraction.ts`) recopiait le message de la base ; son motif ne porte plus que le code (« la base n'a pas répondu, code 42501 »), une coupure sous `COUPURE_D_UNE_LECTURE`, que `estUneCoupureDuReseau` reconnaît encore : le dépôt du client, la fiche d'une pièce et Cotisations disent la coupure comme hier.
 Gardé par `extraction.test.ts`, `importFichiers.test.ts` et `AjouterDocumentsModal.test.tsx`, rouges avant la correction.
+
+
+### 24/12/2026 — PATIENT-DOC-Q1 (A), SUITE : LES DOCUMENTS DÉJÀ DÉPOSÉS CHERCHÉS, ET LE NUMÉRO DU PRATICIEN (PATIENT-DOC-Q2)
+
+(Agent architecte.) Derrière le même drapeau baissé : la carte « Numéros de sécurité sociale déjà déposés » de la Vue d'ensemble et l'attention `numeros-de-securite-sociale-deposes`, sur le
+modèle exact des bordereaux (BOR6T-Q2) : un clic du cabinet, la lecture des bordereaux devenue commune (`chercherParLeTexte`), triée en base par une expression POSIX
+(`PREFILTRE_DES_NUMEROS_DE_SECURITE_SOCIALE`, un sur-ensemble éprouvé sur plus de 40 000 dispositions tirées, trois mutations tuées), jugée dans le navigateur par
+`porteUnNumeroDeSecuriteSociale` ; nommées par la date de dépôt, jamais le numéro ni un extrait ; lecture partielle, rien ; baissé, ni carte ni point (la liste à l'octet). Le numéro du
+praticien : Cotisations lit chaque avis avant le stockage (`lireAvantLeStockage`) et en tire l'échéancier ; qu'un avis de l'Urssaf ou d'une caisse porte le NIR n'est pas vérifié (la CARPIMKO
+écrit son numéro d'affilié à sept chiffres en tête de ses courriers) ; une attestation d'IJ ou un bulletin, probable, non vérifié. PATIENT-DOC-Q2 au cabinet : (d) recommandée jusqu'à un avis
+réel lu ; (b) écartée (un NIR haché se retrouve en quelques heures, et le garder reste un traitement du NIR, décret n° 2019-341) ; (a) et (c) demandent extract-piece, rien préparé.
