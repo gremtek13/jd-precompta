@@ -147,7 +147,8 @@ de page). Des attentions neuves de la Vue d'ensemble, ce dossier montre l'amende
    repère, rien de plus, OEC9Q2-Q1, entré le 08/12/2026), enfin la contribution à la formation professionnelle restée
    probablement en BK (les deux échéances de l'Urssaf de novembre 2026, et celle de décembre, sans part « autres impôts » : à saisir dans Cotisations,
    SOC-043) — et « Documents attendus » : en janvier 2027, « Relevés bancaires 2026 » (le relevé de décembre manquant ; il
-   disparaît après l'étape 4), « Factures / pièces 2027 » (aucune pièce de 2027) et « Informations complémentaires du client »
+   disparaît après l'étape 4), « Relevés bancaires 2027 » (« Aucun mois encore révolu cette année » : ni pièces ni appels de 2027
+   ne se réclament avant la fin de janvier, JANV-Q5, rejoué au banc les 05 et 20/01/2027) et « Informations complémentaires du client »
    (la fiche des véhicules, tickets restaurant et chèques vacances, que le script ne remplit pas). Le cadre « Paramétrage à
    compléter » est vide (voir « La veille »). La facture en retard ne s'y dit PAS : elle se
    montre en 2.1. Dire : « l'application ne valide rien seule ; elle dit ce qui manque ».

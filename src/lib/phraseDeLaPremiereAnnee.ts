@@ -18,12 +18,20 @@ export function phraseDeLaPremiereAnnee(annee: number, aujourdHui: string): stri
   const courante = Number(aujourdHui.slice(0, 4))
   const finis = moisFinisDeLAnnee(aujourdHui)
   const suivante = courante + 1
-  const conseil = `Si la tenue commence en janvier ${suivante}, choisissez ${suivante}.`
+  const precedente = courante - 1
+  // En janvier (24/12/2026, le parcours du cabinet rejoué en janvier 2027), le conseil de l'année suivante n'a plus d'objet : un
+  // dossier ouvert ce mois-là l'est le plus souvent pour l'exercice qui vient de finir, dont la 2035 reste à faire. L'année en cours
+  // reste proposée (CABNEUF-Q4) ; seul le conseil change de sens, et aucun « 0 mois fini » ne s'écrit.
+  const conseil = finis === 0
+    ? `Si la tenue commence avec ${precedente}, l’exercice qui vient de finir, choisissez ${precedente}.`
+    : `Si la tenue commence en janvier ${suivante}, choisissez ${suivante}.`
   if (annee > courante) {
     return `Rien ne sera réclamé avant janvier ${annee} : ni les relevés, ni les appels de cotisation, ni les pièces de ${courante}.`
   }
   if (annee < courante) {
-    return `Les relevés de chaque mois fini seront réclamés : les 12 mois de ${courante - 1} et ${accorderLeGroupe(finis, 'mois fini[s]')} de ${courante} à ce jour.`
+    return finis === 0
+      ? `Les relevés des 12 mois de ${precedente} seront réclamés ; aucun mois de ${courante} n’est encore fini.`
+      : `Les relevés de chaque mois fini seront réclamés : les 12 mois de ${precedente} et ${accorderLeGroupe(finis, 'mois fini[s]')} de ${courante} à ce jour.`
   }
   const reclames = finis === 0
     ? `Aucun mois de ${courante} n’est encore fini : rien n’est réclamé avant la fin de janvier.`

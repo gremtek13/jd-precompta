@@ -1134,8 +1134,29 @@ describe('DossiersList — « Premiers pas » d’un cabinet sans dossier', () =
 })
 
 // CABNEUF-Q4 (19/12/2026) : sous le champ « première année tenue » de la création, ce que le choix réclame.
+// Le jour est FIXÉ (24/12/2026) : lu à l'heure de la machine, le cas d'hier échouait chaque mois de janvier — aucun mois fini, donc
+// ni « chaque mois fini de » ni « choisissez l'année suivante » (le parcours du cabinet rejoué en janvier 2027).
 describe('DossiersList — la phrase sous « Première année tenue » à la création', () => {
-  beforeEach(() => { faux.parTable = { dossiers: [] }; faux.premiereAnneeTenuePrevue = true })
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-19T10:00:00Z'))
+    faux.parTable = { dossiers: [] }
+    faux.premiereAnneeTenuePrevue = true
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('en janvier : 2027 proposée, la phrase dit qu’aucun mois n’est fini et nomme 2026, l’exercice qui vient de finir', async () => {
+    vi.setSystemTime(new Date('2027-01-05T09:00:00Z'))
+    await act(async () => { render(<MemoryRouter initialEntries={['/dossiers?nouveau=1']}><DossiersList /></MemoryRouter>) })
+    const champ = screen.getByLabelText('Première année tenue') as HTMLInputElement
+    expect(champ.value).toBe('2027')
+    const aide = () => document.getElementById('premiere-annee-nouveau-dossier-aide')!.textContent!
+    expect(aide()).toContain('Aucun mois de 2027 n’est encore fini')
+    expect(aide()).toContain('choisissez 2026')
+    expect(aide()).not.toContain('2028')
+    fireEvent.change(champ, { target: { value: '2026' } })
+    expect(aide()).toBe('Les relevés des 12 mois de 2026 seront réclamés ; aucun mois de 2027 n’est encore fini.')
+  })
 
   it('l’année en cours proposée d’emblée, et la phrase dit les mois finis réclamés, accordés, suivant la saisie', async () => {
     await act(async () => { render(<MemoryRouter initialEntries={['/dossiers?nouveau=1']}><DossiersList /></MemoryRouter>) })
