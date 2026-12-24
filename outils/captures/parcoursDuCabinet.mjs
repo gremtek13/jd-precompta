@@ -18,7 +18,7 @@
 // le cabinet (la règle de registreDuCabinet.test.ts), porte un message technique ou un message du moteur en anglais ; une erreur de
 // la console ; ce que mesures.mjs juge (débordement du panneau central, mot ou montant coupé, bouton d'une fenêtre que rien ne
 // dégage) ; un bouton du panneau central ou de la fiche flottante que la barre du bas couvre encore, la page défilée jusqu'au bout.
-// Se dit sans se compter (une remarque) : un tableau qui ne se replie pas en fiches (`table-empilable`) et défile de côté.
+// Se dit sans se compter (une remarque) : un tableau qui ne se replie pas en fiches (`table-empilable`) ET défile de côté.
 // Le navigateur part en français (`--lang=fr-FR`) : sinon les champs natifs parlent anglais, ce qu'un iPhone français ne fait pas.
 // CE QUE LE BANC NE PROUVE PAS : Safari (la roue des dates, `window.confirm` d'iOS, le défilement élastique sous la barre du bas),
 // le vrai clavier tactile qui mange la moitié de l'écran, ni la base (le faux Supabase n'a ni RLS ni refus ; la validation d'un
@@ -187,7 +187,8 @@ function ponctuationOrpheline() {
   })
 }
 
-// UN TABLEAU QUI NE SE REPLIE PAS EN FICHES : à 390 px, il défile de côté dans son `.table-scroll` — admis, mais à dire.
+// UN TABLEAU QUI NE SE REPLIE PAS EN FICHES ET DÉFILE DE CÔTÉ : à 390 px, dans son `.table-scroll` — admis, mais à dire. Celui qui
+// tient dans l'écran sans se replier (la liste des dossiers : deux colonnes, les autres `hide-mobile`) n'a rien à dire (24/12/2026).
 function tableauxComprimes() {
   return page.evaluate(() => [...document.querySelectorAll('.main table, .panneau-droit table')]
     .filter((t) => t.getBoundingClientRect().width > 0 && ![...t.classList].some((c) => c.startsWith('table-empilable')))
@@ -195,8 +196,9 @@ function tableauxComprimes() {
       const titre = (t.querySelector('caption, th')?.innerText ?? '').trim().replace(/\s+/g, ' ').slice(0, 40)
       const boite = t.closest('.table-scroll')
       const defile = boite ? boite.scrollWidth > boite.clientWidth + 1 : false
-      return `tableau non replié en fiches (« ${titre} »${defile ? ', défile de côté' : ''}) dans l’onglet ${location.hash}`
-    }))
+      return defile ? `tableau non replié en fiches (« ${titre} », défile de côté) dans l’onglet ${location.hash}` : null
+    })
+    .filter((m) => m !== null))
 }
 
 // La fiche flottante du téléphone : ouverte, puis fermée par sa croix.

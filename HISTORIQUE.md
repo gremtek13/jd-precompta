@@ -61537,3 +61537,10 @@ dans le pack, nom du fichier et colonne « Tiers », pour tout type, vente compr
 est une erreur de classement que rien ne devine : son tiers reste. Préparée derrière `TIERS_TU_DES_PIECES_AUTRES_EN_SANTE_PREVU` baissé : la pièce préparée
 (`pieceAuxEcritures`, la règle `regleDuTiersDesPieces` en paramètre obligatoire) s'écrit « Pièce du JJ/MM/AAAA », au compte « divers » ; aucune fonction SQL ne
 recompose libellé ni auxiliaire, aucune migration. Quatre écrans à brancher, comptés par `tiersDesPiecesEnSanteAppelants.test.ts`, qui retient le drapeau.
+
+## 24/12/2026 — LE PARCOURS DU CABINET À 390 PX : QUATRE PONCTUATIONS ORPHELINES ET UNE REMARQUE À TORT
+Le parcours relevait quatre fois (une par étape de Justificatifs) un « » » seul en début de ligne : le remède de la photo HEIC
+(`PHOTO_HEIC_AU_CABINET`, « … « Le plus compatible »). ») que `PiecesJointesEcartees.tsx` rendait sans `typo`. Corrigé à l'écran seul,
+`typo(ceQueLeCabinetPeutFaire(…))` ; le texte du module reste tel quel, ses tests le comparant mot pour mot.
+La remarque « DOSSIER » sur `#/dossiers` était la règle du banc fautive : la liste garde deux colonnes sous 860 px (les autres `hide-mobile`) et
+ne défile pas de côté ; le banc ne dit plus qu'un tableau non replié qui défile. Parcours : 4 fautes et 1 remarque avant, 0 après.

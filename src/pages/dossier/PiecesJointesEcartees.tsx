@@ -9,6 +9,7 @@ import {
 import { lirePiecesJointesEcartees } from '../../lib/piecesJointesEcarteesLecture'
 import { supabase } from '../../lib/supabase'
 import type { PieceJointeEcartee } from '../../lib/types'
+import { typo } from '../../lib/typographie'
 
 // LES PIÈCES JOINTES ÉCARTÉES À LA RÉCEPTION PAR E-MAIL, DANS L'ONGLET JUSTIFICATIFS (ligne 22.7). C'est là que le cabinet
 // travaille les pièces reçues — celles de l'adresse de collecte y arrivent « à valider » — : c'est donc là qu'il voit
@@ -97,7 +98,7 @@ export default function PiecesJointesEcartees({ dossierId }: { dossierId: string
           <li key={e.id}><span className="pieces-jointes-ecartees-quand">{quandRecue(e.recue_le)}</span> — {phraseDeLaRaison(e)}</li>
         ))}
       </ul>
-      <p>{ceQueLeCabinetPeutFaire(aSignaler)}</p>
+      <p>{typo(ceQueLeCabinetPeutFaire(aSignaler))}</p>
       {erreur && <p className="error-text" role="alert">{erreur}</p>}
       <div className="pieces-jointes-ecartees-actions">
         <button type="button" className="btn btn-outline btn-sm" disabled={enCours || refus !== null} onClick={marquerVues}>
