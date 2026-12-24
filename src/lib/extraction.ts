@@ -260,8 +260,9 @@ const FORME_D_UN_CODE = /^[A-Za-z0-9_]{1,40}$/
 function causeDeLaVerification(erreur: { code?: unknown }): string {
   // La phrase d'une lecture coupée, que `estUneCoupureDuReseau` reconnaît encore : le dépôt du client la dit comme hier.
   if (estUneCoupureDuReseau(erreur)) return COUPURE_D_UNE_LECTURE
-  const code = typeof erreur.code === 'string' && FORME_D_UN_CODE.test(erreur.code) ? `code ${erreur.code}` : 'code inconnu'
-  return `la base n’a pas répondu, ${code}`
+  // Un refus RENDU (la base a répondu) : la phrase de `lireTout`, jamais « n’a pas répondu », qui dit une réponse perdue.
+  if (typeof erreur.code === 'string' && FORME_D_UN_CODE.test(erreur.code)) return `la base a refusé la lecture, code ${erreur.code}`
+  return 'la base a refusé la lecture sans en donner le code'
 }
 
 export async function fichierDejaPresent(dossierId: string, hash: string): Promise<boolean> {

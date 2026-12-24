@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { estUneCoupureDuReseau } from './coupureDuReseau'
 
 // Client Supabase simulé (même motif que contrepartieBanque.test.ts) : cette fonction n'est qu'une
 // paire de lectures, il n'y a pas de calcul pur à extraire.
@@ -59,10 +60,14 @@ describe('fichierDejaPresent', () => {
   it('dit le code de l’erreur, jamais son message ; une coupure, en français', async () => {
     reponses.pieces = { count: null, error: { message: 'permission denied for table pieces', code: '42501' } }
     const refus = await fichierDejaPresent('d1', 'abc').catch((e: Error) => e.message)
-    expect(refus).toBe('Vérification des doublons impossible : la base n’a pas répondu, code 42501')
+    expect(refus).toBe('Vérification des doublons impossible : la base a refusé la lecture, code 42501')
 
     reponses.pieces = { count: null, error: { message: 'boom', code: 'pas un code !' } }
-    expect(await fichierDejaPresent('d1', 'abc').catch((e: Error) => e.message)).toBe('Vérification des doublons impossible : la base n’a pas répondu, code inconnu')
+    expect(await fichierDejaPresent('d1', 'abc').catch((e: Error) => e.message)).toBe('Vérification des doublons impossible : la base a refusé la lecture sans en donner le code')
+
+    // Un refus rendu n'est pas une coupure : ni l'un ni l'autre de ces motifs ne se lit comme une réponse perdue.
+    expect(estUneCoupureDuReseau(new Error(String(refus)))).toBe(false)
+    expect(estUneCoupureDuReseau(new Error('Vérification des doublons impossible : la base a refusé la lecture sans en donner le code'))).toBe(false)
 
     reponses.pieces = { count: null, error: { message: 'TypeError: Failed to fetch', code: '' } }
     expect(await fichierDejaPresent('d1', 'abc').catch((e: Error) => e.message)).toBe('Vérification des doublons impossible : la connexion à internet s’est coupée pendant la lecture : il suffit de relire, ou de recharger la page')
