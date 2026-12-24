@@ -50,6 +50,11 @@ const faux = vi.hoisted(() => ({
   // encore l'état d'avant, et que le verrou doit couvrir.
   retenirLectureLignes: false,
   resoudreLectureLignes: null as null | (() => void),
+  // Ce que le faux serveur fait d'un import (`insert` sur `lignes_bancaires`) AU MOMENT où il l'écrit : y poser les mouvements
+  // écrits, ou retenir la relecture qui suit. Nul, l'insertion n'est que comptée. Posé à l'insertion, et non avant le clic :
+  // depuis les courses du 24/12/2026, l'import relit le relevé juste avant d'écrire, et un mouvement posé avant le clic s'y
+  // lirait comme l'import d'un autre onglet.
+  aLInsertionDesLignes: null as null | (() => void),
   updatesPieces: [] as Record<string, unknown>[],
   insertions: [] as { table: string; valeur: Record<string, unknown> }[],
   // Le serveur qui cesse de rendre au-delà de N lignes d'une table tout en annonçant le vrai total :
@@ -277,6 +282,7 @@ vi.mock('../../lib/supabase', async () => {
       insert: (valeur: Record<string, unknown>) => {
         operation = 'insert'
         faux.insertions.push({ table, valeur })
+        if (table === 'lignes_bancaires') faux.aLInsertionDesLignes?.()
         return c
       },
       upsert: (valeur: Record<string, unknown>, options: unknown) => {
@@ -638,6 +644,7 @@ function reinitialiser() {
   faux.erreurMajLigne = null
   faux.retenirLectureLignes = false
   faux.resoudreLectureLignes = null
+  faux.aLInsertionDesLignes = null
   faux.updatesPieces = []
   faux.insertions = []
   faux.comptesBancaires = []
@@ -6669,8 +6676,11 @@ describe('BanqueTab — l’import attend la fin de la lecture du relevé', () =
     const premier = await deposer()
     await waitFor(() => expect(premier.disabled).toBe(false))
     // Le serveur écrit le mouvement ; la relecture qui suit est retenue.
-    faux.lignes = [...faux.lignes, ligneDeTest({ id: 'importee', date: '2025-06-10', libelle: 'PRLV SEPA ASSURANCE FICTIVE', montant: -50 })]
-    faux.retenirLectureLignes = true
+    faux.aLInsertionDesLignes = () => {
+      faux.lignes = [...faux.lignes, ligneDeTest({ id: 'importee', date: '2025-06-10', libelle: 'PRLV SEPA ASSURANCE FICTIVE', montant: -50 })]
+      faux.retenirLectureLignes = true
+      faux.aLInsertionDesLignes = null
+    }
     await act(async () => { premier.click() })
     expect(lot()).toHaveLength(1)
 
@@ -6745,6 +6755,72 @@ describe('BanqueTab — l’import attend la fin de la lecture du relevé', () =
     const importe = faux.upserts.filter((u) => u.table === 'lignes_bancaires')
     expect(importe).toHaveLength(1)
     expect(importe[0].valeur).toEqual([expect.objectContaining({ id_externe: 'eb:r:assurance', statut: 'ignoree' })])
+  })
+})
+
+// LES COURSES DU 24/12/2026 (lib/relectureAvantDEcrire.ts) : le dédoublonnage compare le fichier aux mouvements que l'onglet a
+// lus, et rien en base ne refuse un mouvement entré deux fois. Établi à deux sessions sur une réplique : le même relevé importé
+// de deux onglets entrait deux fois. Le relevé se relit donc juste avant d'importer ; ici, « l'autre onglet » est le faux
+// serveur, qui reçoit le mouvement entre la lecture de l'écran et le clic.
+describe('BanqueTab — le relevé relu avant d’importer, contre un autre onglet', () => {
+  const lot = () => faux.insertions.filter((i) => i.table === 'lignes_bancaires')
+  const importeAilleurs = () => ligneDeTest({ id: 'autre-onglet', date: '2025-06-10', libelle: 'PRLV SEPA ASSURANCE FICTIVE', montant: -50 })
+
+  beforeEach(() => {
+    reinitialiser()
+    vi.spyOn(window, 'alert').mockImplementation(() => {})
+  })
+
+  async function deposerLeCsv() {
+    const champ = document.querySelector('input[type=file][accept^=".csv,text/csv"]') as HTMLInputElement
+    const csv = 'Date;Libellé;Montant\n10/06/2025;PRLV SEPA ASSURANCE FICTIVE;-50,00\n'
+    await act(async () => { fireEvent.change(champ, { target: { files: [new File([csv], 'releve.csv', { type: 'text/csv' })] } }) })
+    const bouton = await screen.findByRole('button', { name: 'Importer 1 ligne' }) as HTMLButtonElement
+    await waitFor(() => expect(bouton.disabled).toBe(false))
+    return bouton
+  }
+
+  it('un CSV : le mouvement importé d’un autre onglet depuis l’aperçu n’entre pas une seconde fois', async () => {
+    rendre()
+    const bouton = await deposerLeCsv()
+    faux.lignes = [...faux.lignes, importeAilleurs()]
+    await act(async () => { bouton.click() })
+    expect(lot()).toEqual([])
+    expect(await screen.findByText(/Le relevé de ce dossier a changé depuis l’aperçu/)).toBeTruthy()
+    // Relu : l'aperçu, refait sur le relevé relu, ne compte plus rien à importer.
+    expect(await screen.findByRole('button', { name: 'Aucune ligne à importer' })).toBeTruthy()
+  })
+
+  it('un CSV : rien n’a changé depuis l’aperçu, l’import part comme hier', async () => {
+    rendre()
+    const bouton = await deposerLeCsv()
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(lot()).toHaveLength(1))
+    expect(screen.queryByText(/a changé depuis l’aperçu/)).toBeNull()
+  })
+
+  it('un CSV : une relecture qui ne revient pas en entier n’importe rien, et le dit', async () => {
+    rendre()
+    const bouton = await deposerLeCsv()
+    faux.muet = { ...faux.muet, lignes_bancaires: 0 }
+    await act(async () => { bouton.click() })
+    expect(lot()).toEqual([])
+    expect(await screen.findByText(/Le relevé du dossier n’a pas pu être relu avant l’import/)).toBeTruthy()
+  })
+
+  it('un relevé PDF : de même', async () => {
+    faux.lignesPdf = [{ texte: '10/06/2025 PRLV SEPA ASSURANCE FICTIVE -50,00', xFin: 0 }]
+    rendre()
+    const pdf = await screen.findByRole('button', { name: 'PDF' })
+    await act(async () => { pdf.click() })
+    const champ = document.querySelector('input[type=file][accept=".pdf,application/pdf"]') as HTMLInputElement
+    await act(async () => { fireEvent.change(champ, { target: { files: [new File(['%PDF'], 'releve.pdf', { type: 'application/pdf' })] } }) })
+    const bouton = await screen.findByRole('button', { name: 'Importer 1 ligne' }) as HTMLButtonElement
+    await waitFor(() => expect(bouton.disabled).toBe(false))
+    faux.lignes = [...faux.lignes, importeAilleurs()]
+    await act(async () => { bouton.click() })
+    expect(lot()).toEqual([])
+    expect(await screen.findByText(/Le relevé de ce dossier a changé depuis l’aperçu/)).toBeTruthy()
   })
 })
 

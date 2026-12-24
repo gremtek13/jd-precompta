@@ -61544,3 +61544,14 @@ Le parcours relevait quatre fois (une par étape de Justificatifs) un « » » s
 `typo(ceQueLeCabinetPeutFaire(…))` ; le texte du module reste tel quel, ses tests le comparant mot pour mot.
 La remarque « DOSSIER » sur `#/dossiers` était la règle du banc fautive : la liste garde deux colonnes sous 860 px (les autres `hide-mobile`) et
 ne défile pas de côté ; le banc ne dit plus qu'un tableau non replié qui défile. Parcours : 4 fautes et 1 remarque avant, 0 après.
+
+### 24/12/2026 — LES COURSES D'UN DOSSIER : CE QUE LE NAVIGATEUR ÉCRIT SUR SA LECTURE
+
+Chassées à la lecture puis ÉTABLIES à deux sessions (dblink, sous la RLS du chef, copie de réplique à 334, supprimée) : rien en base n'empêche une pièce de
+recevoir deux fois son écriture ni un mouvement d'entrer deux fois — deux « Générer » (4 lignes au lieu de 2, puis 6 d'un onglet resté ouvert), deux
+« Régénérer » entrelacés (4), le même relevé importé de deux onglets (6 mouvements au lieu de 3, B attendant A puis insérant) ; le paiement par la caisse et le
+rapprochement de la même pièce passent ensemble (deux verrous partagés), signalés par `pieces-payees-en-trop`. RÉFUTÉES : numérotations (factures, devis,
+contacts, écritures libres), compteurs du jour, « une seule active », caisse jamais négative, plafonds des encaissements, validation contre classement et pièce,
+désignation de l'exemplaire contre rapprochement et écriture (refus après attente), import de la connexion (clé `id_externe`). Remède d'écran, sans migration
+(`lib/relectureAvantDEcrire.ts`) : « Générer », « Régénérer » et l'import CSV, OFX, QIF et PDF relisent en entier juste avant d'écrire et n'écrivent rien
+si la lecture a changé, l'écran relu et dit ; mutations mordantes. Reste la fenêtre de deux clics à quelques centièmes de seconde (en base : décision).

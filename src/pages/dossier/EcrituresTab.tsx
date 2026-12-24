@@ -38,6 +38,10 @@ import { etatsDesLettragesManuels, lettrages, lettragesDesFactures, phraseDuLett
 import { estFigee } from '../../lib/validationExercice'
 import { refusDeLaNoteRembourseeAvecSaPart } from '../../lib/noteDeFraisEnTresorerie'
 import { lireTout } from '../../lib/lectureComplete'
+import {
+  ECRITURES_DE_LA_PIECE_CHANGEES, memesLignes, phraseDeLaRelectureIncomplete, phraseDesPiecesEcritesDepuisLaLecture,
+  piecesEcritesDepuisLaLecture,
+} from '../../lib/relectureAvantDEcrire'
 import { lireLesSoldesReportes } from '../../lib/soldesReportesLecture'
 import { absenceFec, genererPisteAuditCsv, nomFichierPisteAudit, pisteAudit, rupturesPisteAudit, type RuptureAudit } from '../../lib/pisteAudit'
 import { anneesDesRattachements, paiementsDesPieces, rattachements } from '../../lib/rattachement'
@@ -646,6 +650,26 @@ export default function EcrituresTab({
       // déjà rapprochée — ou réglée en partie par un virement groupé — reçoit sa banque tout de suite. Et
       // seulement ce qui tombe après la frontière de validation (`ecrituresAGenerer`). Une pièce qui attend son
       // paiement n'y est pas (DEMO2-Q4) : le bilan la compte.
+      //
+      // RELUES JUSTE AVANT D'ÉCRIRE (les courses du 24/12/2026, lib/relectureAvantDEcrire.ts) : rien en base n'empêche une
+      // pièce de recevoir deux fois son écriture, et le verrou ci-dessus ne tient que cet onglet. Un autre onglet, ou un autre
+      // membre du cabinet, a pu écrire l'une de ces pièces depuis la lecture de l'écran : elle s'écrirait une seconde fois. Les
+      // lignes du brouillon qui citent une pièce se relisent donc en entier ; l'une d'elles sous une pièce à écrire, rien ne part.
+      const relue = await lireTout<{ id: string; piece_id: string | null }>((debut, fin) =>
+        supabase.from('ecritures_brouillon').select('id, piece_id', { count: 'exact' })
+          .eq('dossier_id', dossierId).not('piece_id', 'is', null).order('id').range(debut, fin),
+      )
+      // Dite, jamais levée : sa phrase peut porter les mots d'une connexion coupée, que le `catch` lirait « peut-être écrites ».
+      if (!relue.complete) {
+        setError(phraseDeLaRelectureIncomplete('generer', relue.motif ?? ''))
+        return
+      }
+      const ecritesDepuis = piecesEcritesDepuisLaLecture(generation.pieces, relue.lignes)
+      if (ecritesDepuis.length > 0) {
+        setError(phraseDesPiecesEcritesDepuisLaLecture(ecritesDepuis.length))
+        await load()
+        return
+      }
       const { error: insertError } = await supabase.from('ecritures_brouillon').insert(generation.lignes)
       if (insertError) throw insertError
       // Relu AVANT de relâcher le verrou : relâché plus tôt, `enAttente` porterait encore les pièces
@@ -1095,6 +1119,23 @@ export default function EcrituresTab({
     // l'écran se relit, plutôt que de la montrer encore « à régénérer » (relecture du 12/12/2026).
     let retiree = false
     try {
+      // RELUES JUSTE AVANT DE LES REPRENDRE (les courses du 24/12/2026, lib/relectureAvantDEcrire.ts) : retirer puis écrire sont
+      // deux requêtes, et deux « Régénérer » de la même pièce, de deux onglets, entrelacés, laissent ses lignes deux fois. Celles
+      // que la base porte se relisent et se comparent à celles que l'écran a lues : changées depuis, rien n'est retiré ni écrit.
+      const relues = await lireTout<{ id: string }>((debut, fin) =>
+        supabase.from('ecritures_brouillon').select('id', { count: 'exact' })
+          .eq('dossier_id', dossierId).eq('piece_id', piece.id).order('id').range(debut, fin),
+      )
+      // Dite, jamais levée : rien n'est retiré, et le `catch` dirait d'une connexion coupée l'écriture « peut-être retirée ».
+      if (!relues.complete) {
+        setError(phraseDeLaRelectureIncomplete('regenerer', relues.motif ?? ''))
+        return
+      }
+      if (!memesLignes(ecritures.filter((e) => e.piece_id === piece.id), relues.lignes)) {
+        setError(ECRITURES_DE_LA_PIECE_CHANGEES)
+        await load()
+        return
+      }
       // La part d'un exercice validé ne se retire ni ne se réécrit — la base le refuse (lib/validationExercice.ts) :
       // seule la part datée après la frontière se reprend, et c'est exactement ce que le contrôle compare.
       const { error: deleteError } = frontiere === null
