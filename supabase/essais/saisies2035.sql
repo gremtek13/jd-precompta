@@ -46,7 +46,13 @@ begin
   from pg_attribute a where a.attrelid = 'public.saisies_2035'::regclass and a.attnum > 0 and not a.attisdropped$q$,
         'OK', 'id:uuid:true,dossier_id:uuid:true,annee:integer:true,code:text:true,centimes:bigint:true,note_annexe:text:false,created_at:timestamp with time zone:true,updated_at:timestamp with time zone:true'),
       (2, 'proprietaire', '1b. … ses contraintes, au texte près (la clé, le dossier en cascade, cinq contraintes, l''unicité TOTALE)', $q$select count(*) || ' ' || md5(string_agg(c.conname || ' ' || pg_get_constraintdef(c.oid), ' ; ' order by c.conname collate "C"))
-  from pg_constraint c where c.conrelid = 'public.saisies_2035'::regclass$q$, 'OK', '8 5f02bdbddf6bc97e874d1bad9ed08c50'),
+  from pg_constraint c where c.conrelid = 'public.saisies_2035'::regclass$q$, 'OK',
+        -- Sous la préparée 29 (`cases_scm_et_etablissement`, CASES66), la liste des codes s'élargit de CD, CG, BE et CM : son
+        -- empreinte, choisie sur le seul texte de `saisies_2035_code`, les sept autres restant tenues au texte près (25/12/2026,
+        -- la chaîne du banc des préparées).
+        case when (select pg_get_constraintdef(c.oid) from pg_constraint c where c.conrelid = 'public.saisies_2035'::regclass
+                    and c.conname = 'saisies_2035_code') like '%''CD''::text%'
+             then '8 f8e15c779a7af92d7417e0c7720a1b01' else '8 5f02bdbddf6bc97e874d1bad9ed08c50' end),
       (3, 'proprietaire', '1c. … la RLS active et sa seule policy, le cabinet du dossier, à authenticated', $q$select (select c.relrowsecurity::text from pg_class c where c.oid = 'public.saisies_2035'::regclass) || ' ' || string_agg(p.policyname || ':' || p.cmd || ':'
   || p.roles::text || ':' || coalesce(p.qual, '-') || ':' || coalesce(p.with_check, '-'), ' ; ' order by p.policyname)
   from pg_policies p where p.schemaname = 'public' and p.tablename = 'saisies_2035' and not (p.policyname = 'deux_facteurs' and p.permissive = 'RESTRICTIVE')$q$,
