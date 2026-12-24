@@ -128,7 +128,7 @@ vi.mock('../../context/AuthContext', async (original) => {
 
 vi.mock('../../lib/supabase', async () => {
   // Chargé DANS la fabrique : `vi.mock` est remonté en tête du fichier, avant tout import du test.
-  const { filtrer, predicatEq, predicatOr } = await import('../../test/filtresPostgrest')
+  const { filtrer, predicatEq, predicatIn, predicatOr } = await import('../../test/filtresPostgrest')
   // Les tables dont le faux APPLIQUE les filtres : les natures du cabinet n'appartiennent à aucun dossier,
   // et une lecture qui ne demanderait que celles du dossier les perdrait toutes — avec elles le compte 28
   // de chaque dotation, qui paraîtrait alors à réécrire.
@@ -174,6 +174,9 @@ vi.mock('../../lib/supabase', async () => {
           },
           is: () => chaine,
           not: () => chaine,
+          // La lecture des ventes du crochet de Clôture (sous un exercice choisi) filtre par liste : sans `in`, elle levait, et la
+          // tuile « Anomalies » d'un dossier tout lu disait ses préalables « lus en partie » (relecture adverse du 24/12/2026).
+          in: (colonne: string, valeurs: readonly unknown[]) => { if (filtrees.has(table)) predicats.push(predicatIn(colonne, valeurs)); return chaine },
           or: (expression: string) => { if (filtrees.has(table)) predicats.push(predicatOr(expression)); return chaine },
           order: () => chaine,
           range: (d: number, f: number) => { debut = d; fin = f; return chaine },
@@ -4104,5 +4107,52 @@ describe('ChecklistTab — relecture adverse du 12/12/2026', () => {
     expect(alerte).not.toHaveBeenCalled()
     expect((faux.parTable.informations_dossier[0] as InformationsDossier).justificatif_tickets_restaurant_recu).toBe(true)
     alerte.mockRestore()
+  })
+})
+
+// LA TUILE « ANOMALIES » SANS 2035 ET SUR UNE LECTURE PARTIELLE (relecture adverse du 24/12/2026) : par la vraie lecture et le vrai
+// crochet de Clôture. Un dossier neuf, tout lu, sous un exercice choisi : la 2035 de l'exercice choisi se calcule même vide
+// (`exercices`, l'exercice de l'en-tête), et la tuile ne reste pas à « … » — le doute est réfuté, ce test le garde ; une lecture
+// partielle : aucun chiffre, comme les autres tuiles de l'écran (établi, corrigé). Données FICTIVES.
+describe('ChecklistTab — la tuile « Anomalies » sans 2035 et sur une lecture partielle', () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-06-15T12:00:00Z')) })
+  afterEach(() => { vi.useRealTimers() })
+  const tuile = () => screen.getByText('Anomalies').closest('.kpi') as HTMLElement
+  function monterSous(defaut: number, modele: ModeleComptable = TRESORERIE, ventesParLesFactures = false) {
+    return render(
+      <AvecExercicesValides annees={[]}>
+        <AnneeProvider defaut={defaut}>
+          <ChecklistTab premiereAnneeTenueLue={undefined} premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={ventesParLesFactures} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={modele} onNavigate={() => {}} />
+        </AnneeProvider>
+      </AvecExercicesValides>,
+    )
+  }
+
+  for (const [nom, modele, ventes] of [['trésorerie', TRESORERIE, false], ['engagement', ENGAGEMENT, false], ['trésorerie, basculé', TRESORERIE, true]] as const) {
+    it(`un dossier neuf, tout lu, sous un exercice (${nom}) : la tuile finit par dire ce que Clôture dit, jamais « … » pour toujours`, async () => {
+      poser({})
+      monterSous(2026, modele, ventes)
+      await screen.findByText(/^Relevés \d{4}$/)
+      await waitFor(() => expect(tuile().textContent).not.toContain('…'))
+      // Ce que Clôture dit de 2026 en cours (le préalable `exercice-en-cours`), jamais « lus en partie » d'un dossier tout lu.
+      expect(tuile().textContent).toContain('1 point qui bloque la validation de 2026')
+      expect(tuile().className).toContain('kpi-danger')
+    })
+  }
+
+  it('une lecture partielle : aucun chiffre, « — », comme « Pièces à valider »', async () => {
+    poser({ tronquees: ['pieces:a_valider'] })
+    monter()
+    await screen.findByText(/n'ont pas pu être lues en entier/)
+    expect(tuile().querySelector('.kpi-valeur')?.textContent).toBe('—')
+    expect(tuile().className).toContain('kpi-neutral')
+  })
+
+  it('une lecture partielle sous un exercice : aucun chiffre non plus', async () => {
+    poser({ tronquees: ['pieces:a_valider'] })
+    monterSous(2026)
+    await screen.findByText(/n'ont pas pu être lues en entier/)
+    expect(tuile().querySelector('.kpi-valeur')?.textContent).toBe('—')
+    expect(tuile().className).not.toContain('kpi-danger')
   })
 })

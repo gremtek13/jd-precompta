@@ -61361,3 +61361,14 @@ pas ; lu en partie, aucun geste), le préalable bloquant `soldes-d-ouverture-a-r
 `solde-d-ouverture` du FEC (OD, « Relevé au JJ/MM/AAAA », sans règlement) et la piste d'audit sans rupture (`lib/soldeDOuvertureDesExports.ts`).
 BANQUENEUF-Q1 à Q5 suivies à la recommandation, non tranchées (Q5 (A) en règle d'écran : la date d'ouverture d'un solde figé grisée).
 Restent la copie de l'assistant (`lister_ecritures` ne connaît pas la source) et le lot 4 (le drapeau levé avec la migration).
+
+
+### 24/12/2026 — LA TUILE « ANOMALIES » SANS 2035 ET SUR UNE LECTURE PARTIELLE
+
+Trois doutes de la relecture du lot du 22/12, chacun par un test. Un exercice sans 2035 à « … » pour toujours : RÉFUTÉ — sous un exercice
+choisi, `exercices` est l'exercice de l'en-tête, sa 2035 se calcule même vide, et la tuile d'un dossier neuf dit le préalable de Clôture
+(`exercice-en-cours`) ; « … » ne reste que tant qu'une lecture n'est pas revenue. Le faux client de `ChecklistTab.test.tsx` n'avait pas `.in` :
+la lecture des ventes du crochet levait, et la tuile disait ses préalables « lus en partie » d'un dossier tout lu, ajouté. « 0 » sous « lecture
+partielle » : ÉTABLI, corrigé (`VALEUR_SUR_UNE_LECTURE_PARTIELLE`, « — » comme « Pièces à valider »). Le règlement groupé : ÉTABLI, non corrigé —
+`rendreAuxDatesDeFacture` écrit la date de la pièce que l'écran a lue, filtrée sur la pièce seule, quand une ligne à l'exploitant la retient ; la
+question au cabinet (lire la date en base au moment d'écrire, ou relire chaque pièce d'avant sous sa version).
