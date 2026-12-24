@@ -10,7 +10,6 @@ import { lirePiecesJointesEcartees } from '../../lib/piecesJointesEcarteesLectur
 import { supabase } from '../../lib/supabase'
 import { typo } from '../../lib/typographie'
 import type { PieceJointeEcartee } from '../../lib/types'
-import { typo } from '../../lib/typographie'
 
 // LES PIÈCES JOINTES ÉCARTÉES À LA RÉCEPTION PAR E-MAIL, DANS L'ONGLET JUSTIFICATIFS (ligne 22.7). C'est là que le cabinet
 // travaille les pièces reçues — celles de l'adresse de collecte y arrivent « à valider » — : c'est donc là qu'il voit
