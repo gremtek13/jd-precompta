@@ -56,6 +56,13 @@ describe('avant la suppression d’un dossier', () => {
     expect(rappelDeLaCopieAvantLaSuppression({ lue: false, motif: 'refusé' })).toContain('n’a pas pu être lue (refusé)')
     expect(rappelDeLaCopieAvantLaSuppression({ lue: true, derniere: copie({ rangee_le: null }), derniereComplete: null }))
       .toMatch(/aucune copie complète et attestée/)
+    // Une copie attestée mais incomplète (les comptes sont du cabinet entier) n'est pas « aucune copie ».
+    const incomplete = rappelDeLaCopieAvantLaSuppression({ lue: true, derniere: copie({ nb_manquants: 47 }), derniereComplete: null })
+    expect(incomplete).toBe('Copie des fichiers : la dernière copie attestée, du 20/11/2026, n’est pas complète (0 écart, 47 fichiers '
+      + 'manquants, dans ce dossier ou un autre du cabinet : son MANIFESTE.txt dit lesquels) ; aucune copie complète n’a encore été faite.')
+    expect(rappelDeLaCopieAvantLaSuppression({ lue: true, derniere: copie({ nb_ecarts: 1, nb_manquants: 1 }), derniereComplete: null }))
+      .toContain('(1 écart, 1 fichier manquant,')
+    expect(rappelDeLaCopieAvantLaSuppression({ lue: true, derniere: null, derniereComplete: null })).toMatch(/aucune copie complète et attestée/)
     expect(rappelDeLaCopieAvantLaSuppression({ lue: true, derniere: copie(), derniereComplete: copie() }))
       .toBe('Copie des fichiers : la dernière complète et attestée date du 20/11/2026 ; les fichiers déposés depuis n’y sont pas.')
     // Le jour de Paris : 23 h 30 en UTC le 20 est déjà le 21 à Paris.
