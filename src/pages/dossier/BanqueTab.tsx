@@ -2578,7 +2578,14 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
             mouvement qui paraît n'avoir qu'une pièce possible peut en avoir une seconde tout juste importée.
           </p>
         )}
-        {suggestionsAutomatiques.length > 0 && lotAutomatiqueSuspendu && (
+        {/* La règle du tiers des pièces pas encore lue (PATIENT-FEC-Q1, le drapeau levé) n'est pas une lecture incomplète : elle se lève
+            d'elle-même au retour des comptes, sans rien recharger. Sa phrase dit ce qui attend, jamais « Rechargez la page ». */}
+        {suggestionsAutomatiques.length > 0 && lotAutomatiqueSuspendu && lotAutomatiqueSuspendu === tiersDesPieces.nonLue && (
+          <p className="muted" style={{ marginTop: 8, marginBottom: 0 }}>
+            Le rapprochement automatique attend : {phraseDuTiersNonLu(lotAutomatiqueSuspendu)}
+          </p>
+        )}
+        {suggestionsAutomatiques.length > 0 && lotAutomatiqueSuspendu && lotAutomatiqueSuspendu !== tiersDesPieces.nonLue && (
           <p className="error-text" style={{ marginTop: 8, marginBottom: 0 }}>
             Rapprochement automatique suspendu : une lecture est incomplète ({lotAutomatiqueSuspendu}).
             Un mouvement qui paraît n'avoir qu'une pièce possible peut en avoir une seconde qu'on n'a
@@ -2670,7 +2677,12 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
               rapprochement possible » ne se juge que sur tout le relevé, mouvements tout juste importés compris.
             </p>
           )}
-          {lotCertainSuspendu && (
+          {lotCertainSuspendu && lotCertainSuspendu === tiersDesPieces.nonLue && (
+            <p className="muted" style={{ marginTop: 8, marginBottom: 0 }}>
+              La validation en lot attend : {phraseDuTiersNonLu(lotCertainSuspendu)}
+            </p>
+          )}
+          {lotCertainSuspendu && lotCertainSuspendu !== tiersDesPieces.nonLue && (
             <p className="error-text" style={{ marginTop: 8, marginBottom: 0 }}>
               Validation en lot suspendue : une lecture est incomplète ({lotCertainSuspendu}). « Un seul
               rapprochement possible » ne se juge que sur tout le relevé et toutes les pièces. Rechargez

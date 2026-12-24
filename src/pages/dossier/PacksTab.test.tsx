@@ -25,6 +25,8 @@ const faux = vi.hoisted(() => ({
   // quel ordre elles arrivent. Rien ne se résout tout seul.
   enAttente: [] as { periode: string; repondre: (r: Reponse) => void }[],
   periodesDemandees: [] as string[],
+  // Le nombre de pièces validées sans date, que la lecture à part rend tout de suite.
+  sansDate: 0,
   // Les packs déjà générés, que l'écran liste avec leurs deux boutons de téléchargement.
   packs: [] as unknown[],
   // La lecture de l'historique des packs, refusée à la demande.
@@ -51,6 +53,8 @@ const faux = vi.hoisted(() => ({
   refusGeneration: null as Error | null,
   // Les fichiers absents de l'archive que la génération rend : introuvables, hors du dossier, ou originaux de factures reprises.
   manquantes: [] as string[],
+  // Les pièces sans date que rend la génération, sous le nom que le pack leur donne.
+  sansDateDuPack: [] as string[],
   // La session expirée : `getUser` ne rend aucun compte.
   sansSession: false,
 }))
@@ -60,7 +64,7 @@ vi.mock('../../lib/packGenerator', () => ({
     faux.generations += 1
     await faux.porteGeneration
     if (faux.refusGeneration) throw faux.refusGeneration
-    return { nbPieces: 4, totalTtc: 400, storagePathZip: 'd1/p/nouveau.zip', storagePathExcel: 'd1/p/nouveau.xlsx', manquantes: faux.manquantes, sansDate: [] }
+    return { nbPieces: 4, totalTtc: 400, storagePathZip: 'd1/p/nouveau.zip', storagePathExcel: 'd1/p/nouveau.xlsx', manquantes: faux.manquantes, sansDate: faux.sansDateDuPack }
   },
 }))
 
@@ -104,7 +108,7 @@ vi.mock('../../lib/supabase', () => {
       }
       // Les pièces sans date ne dépendent d'aucune période : elles répondent tout de suite, pour
       // que le test n'ait à ordonner QUE les deux lectures qui courent l'une contre l'autre.
-      if (etat.estSansDate) return resolve({ data: [], count: 0, error: null })
+      if (etat.estSansDate) return resolve({ data: Array.from({ length: faux.sansDate }, (_, i) => ({ id: `sd${i}` })), count: faux.sansDate, error: null })
       const periode = `${etat.debut}→${etat.fin}`
       faux.periodesDemandees.push(periode)
       faux.enAttente.push({ periode, repondre: resolve })
@@ -171,9 +175,11 @@ beforeEach(() => {
   faux.retraitRendu = true
   faux.refusGeneration = null
   faux.manquantes = []
+  faux.sansDateDuPack = []
   faux.sansSession = false
   faux.enAttente = []
   faux.periodesDemandees = []
+  faux.sansDate = 0
   faux.packs = []
   faux.erreurPacks = null
   faux.apercu = { ok: true }
@@ -237,6 +243,20 @@ describe('PacksTab — l’aperçu suit la période affichée, pas la lecture la
 // `download` LISAIT son erreur puis faisait `return` : le clic ne produisait ni onglet, ni message,
 // sur le livrable qu'on envoie au comptable. C'est mot pour mot le défaut corrigé la veille sur
 // l'export d'`InformationsTab`, resté entier sur l'autre chemin de téléchargement du MÊME fichier.
+// L'aperçu accorde ce qu'il dit des pièces sans date (banc du 24/12/2026 : « 1 pièce validée sans date — elle n’entre dans AUCUNE
+// période et seront recensées »).
+describe('PacksTab — les pièces sans date de l’aperçu', () => {
+  it.each([[1, 'elle n’entre dans AUCUNE période et sera recensée à part'], [2, 'elles n’entrent dans AUCUNE période et seront recensées à part']])(
+    'sans date : %i, le verbe s’accorde', async (n, phrase) => {
+      faux.sansDate = n
+      await act(async () => { render(<PacksTab dossierId="d1" dossierNom="Dossier test" />) })
+      changerPeriode('2026-07-01', '2026-07-31')
+      await act(async () => {})
+      await repondre('2026-07-01→2026-07-31', 3)
+      expect(screen.getByText((_, el) => el?.tagName === 'SPAN' && (el.textContent ?? '').replace(/\s+/g, ' ').includes(phrase))).toBeTruthy()
+    })
+})
+
 describe('PacksTab — le téléchargement d’un pack', () => {
   function poserUnPack() {
     faux.packs = [{
@@ -473,6 +493,19 @@ describe('PacksTab — le verrou de la génération d’un pack', () => {
     expect(dit).toContain('2 fichiers n’ont pas pu être ajoutés à l’archive')
     expect(dit).not.toContain('introuvable')
     expect(dit).toContain('« Pièces manquantes » et « Factures reprises »')
+  })
+
+  // Une pièce sans date se disait « Leur donner une date pour qu'elle y entre », et une liste courte finissait par « …. » sous
+  // une longue (banc du 24/12/2026).
+  it('accorde ce qu’il dit d’une seule pièce sans date, et ne double pas le point après une liste coupée', async () => {
+    faux.manquantes = ['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf']
+    faux.sansDateDuPack = ['Pièce — sans_date_Piece_25.00€.pdf']
+    const bouton = await pretAGenerer()
+    await act(async () => { bouton.click() })
+    const dit = screen.getByText(/Pack généré, mais/).textContent ?? ''
+    expect(dit).toContain('a.pdf, b.pdf, c.pdf… La raison')
+    expect(dit).toContain('Pièce — sans_date_Piece_25.00€.pdf. Lui donner une date pour qu\'elle y entre.')
+    expect(dit).not.toContain('….')
   })
 
   // Le compte se lisait APRÈS la génération : une session expirée laissait l'archive et le récapitulatif déposés, que rien

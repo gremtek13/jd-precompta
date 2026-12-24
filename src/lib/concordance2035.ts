@@ -905,6 +905,45 @@ export const LIBELLES_MOTIFS: Readonly<Record<MotifEcart, string>> = {
   sans_justificatif: 'écriture sans justificatif',
 }
 
+// Le même nom, accordé à son nombre (`accorderLeGroupe`, lib/pluriel.ts) : le décompte disait « 4 recette de caisse à reprendre »,
+// « 2 pièce qui attend son paiement » (banc du 24/12/2026). Au singulier, chaque gabarit redit `LIBELLES_MOTIFS` (concordance2035.test.ts).
+export const GABARITS_DES_MOTIFS: Readonly<Record<MotifEcart, string>> = {
+  sans_ecriture: 'sans écriture',
+  ecriture_autre_exercice: 'écrite[s] dans un autre exercice',
+  sans_compte: 'catégorie[s] sans compte',
+  piece_sans_paiement: 'pièce[s] qui [attend son|attendent leur] paiement',
+  echeance_sans_paiement: 'échéance[s] sans prélèvement rapproché',
+  rapprochement_refuse: 'rapprochement[s] qui ne [s’écrit|s’écrivent] pas',
+  paiement_personnel_refuse: 'paiement[s] personnel[s] qui ne [s’écrit|s’écrivent] pas',
+  bien_sans_nature: 'bien[s] sans nature',
+  vente_facturee_non_ecrite: 'vente[s] facturée[s] à écrire',
+  vente_facturee_a_reecrire: 'vente[s] facturée[s] à réécrire',
+  vente_facturee_a_retirer: '[écriture d’une vente facturée|écritures de ventes facturées] à retirer',
+  frais_sans_poste: 'frais d’encaissements sans poste',
+  caisse_a_reprendre: 'recette[s] de caisse à reprendre',
+  ecriture_libre_hors_2035: 'écriture[s] libre[s] hors de la 2035',
+  part_personnelle_a_regenerer: 'part[s] personnelle[s] à régénérer',
+  part_personnelle_non_partagee: 'part[s] personnelle[s] qui ne se [partage|partagent] pas',
+  sortie_a_ecrire: '[sortie d’un bien|sorties de biens] à écrire',
+  sortie_a_reecrire: '[sortie d’un bien|sorties de biens] à réécrire',
+  sortie_refusee: '[sortie d’un bien|sorties de biens] qui ne [s’écrit|s’écrivent] pas',
+  dotation_apres_la_sortie: '[dotation d’un bien sorti|dotations de biens sortis]',
+  prix_de_cession_encaisse: 'prix de cession encaissé[s] sans sortie de l’exercice',
+  prix_de_cession_au_dela: 'prix de cession encaissé[s] au-delà des prix de l’exercice',
+  prix_de_cession_en_recette: 'prix de cession compté[s] en recette',
+  montant_different: 'montant[s] différent[s]',
+  compte_different: 'compte[s] différent[s]',
+  piece_non_validee: 'pièce[s] non validée[s]',
+  piece_immobilisee: '[facture d’un bien|factures de biens] du registre',
+  piece_sans_date: 'pièce[s] sans date',
+  sans_poste: 'catégorie[s] sans poste',
+  sans_montant: 'pièce[s] sans montant',
+  hors_resultat: 'compte[s] hors résultat',
+  compte_autre_exercice: 'comptée[s] dans un autre exercice',
+  non_comptee: 'que la 2035 ne compte pas',
+  sans_justificatif: 'écriture[s] sans justificatif',
+}
+
 // La phrase d'un écart, telle que l'écran la dit : ce qui diffère, et ce qui le corrige.
 export function phraseDeLEcart(e: EcartDeSource): string {
   const comptes = (cs: readonly (string | null)[]) => cs.map((c) => c ?? 'aucun compte').join(', ')

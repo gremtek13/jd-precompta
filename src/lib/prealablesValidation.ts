@@ -108,6 +108,7 @@ import type {
   LigneBancaire, NatureImmobilisation, PeriodiciteTva, Piece, ReglementGroupe, SoldeReporte, VehiculeDossier, VentilationBancaire,
 } from './types'
 import { MOTIF_DES_PARTS_PERSONNELLES, partsPersonnellesPourLesMoteurs } from './partsPersonnellesDesMoteurs'
+import { MOTIF_DU_TIERS_NON_LU, phraseDuTiersNonLu } from './tiersDesPiecesEnSante'
 
 // CE QUI EMPÊCHE DE VALIDER UN EXERCICE, DIT AVANT LE CLIC (ligne 26.6, étape d). Une validation ne se défait
 // pas : ce qu'elle fige d'incomplet ou de faux le reste. Deux familles de préalables, et un principe pour chacune.
@@ -656,7 +657,11 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     || releve.etat === 'retenu') {
     prealables.push({
       id: 'lecture-partielle', nb: null, cible: 'cloture', bloquant: true,
-      message: `La lecture du dossier est restée partielle (${lectureIncomplete}) : une validation ne se fait que sur tout le dossier. Recharger la page.`,
+      // La règle du tiers des pièces pas encore lue (PATIENT-FEC-Q1, le drapeau levé) n'est pas une lecture restée partielle : elle se
+      // lève d'elle-même au retour des comptes des imports, sans rien recharger (lib/tiersDesPiecesEnSante.ts).
+      message: lectureIncomplete === MOTIF_DU_TIERS_NON_LU
+        ? `La validation attend : ${phraseDuTiersNonLu(MOTIF_DU_TIERS_NON_LU)}`
+        : `La lecture du dossier est restée partielle (${lectureIncomplete}) : une validation ne se fait que sur tout le dossier. Recharger la page.`,
     })
     return { prealables, numerotation: null, report: null, validable: false, fecSansChampsBnc: false }
   }

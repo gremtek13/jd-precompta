@@ -892,7 +892,105 @@ const VISITES_DES_DRAPEAUX_DU_4_DECEMBRE = [
     dossier: 'd1', onglet: 'ecritures', nom: 'drapeaux/journal-des-exports',
     apres: async (page) => { await (await exportOuvert(page)).getByText(/^Déjà exportée le /).scrollIntoViewIfNeeded() },
   },
+  // LES PIÈCES « AUTRES » D'UN DOSSIER DE SANTÉ ET LES NUMÉROS DE SÉCURITÉ SOCIALE (PATIENT-Q, préparés le 24/12/2026, leurs constantes
+  // baissées : « non jouée » sans `BANC_DRAPEAUX`). Le faux sert au cabinet infirmier (86.90D) deux pièces « autres » validées qui
+  // nomment un patient (le 14/09, rapprochée ; le 20/09), une « autre » à valider (le 24/09) et deux pièces du pack (une vente au fichier
+  // hors du dossier, une « autre » sans date). « Générer » écrit la première sous « Pièce du 14/09/2026 », jamais sous le nom lu.
+  {
+    dossier: 'd1', onglet: 'ecritures', nom: 'drapeaux/tiers-tu-des-ecritures', drapeau: 'TIERS_TU_DES_PIECES_AUTRES_EN_SANTE_PREVU',
+    apres: async (page) => {
+      await avecLevier(page, 'banc-ecritures', '1')
+      try {
+        await page.getByRole('button', { name: /^Générer les écritures manquantes/ }).click()
+        const ligne = page.getByText('Pièce du 14/09/2026').first()
+        await ligne.waitFor({ timeout: 20000 })
+        if (await page.locator('.main').getByText('Mme Lucie Garnier').count()) throw new Error('le nom du patient est passé aux écritures')
+        await ligne.scrollIntoViewIfNeeded()
+      } finally {
+        await sansLevier(page, 'banc-ecritures')
+      }
+    },
+  },
+  // La fiche de la pièce « autre » à valider : ni « Proposer une catégorie » (la jumelle `REFUS_DES_PIECES_AUTRES_EN_SANTE`), ni rien
+  // qui déborde ; le bouton reste sur une facture du même dossier (LogiSoins), ce que la visite n'exige pas.
+  {
+    dossier: 'd1', onglet: 'pieces', nom: 'drapeaux/fiche-autre-sans-proposition', drapeau: 'REFUS_DES_PIECES_AUTRES_EN_SANTE',
+    apres: async (page) => {
+      await panneauFerme(page)
+      await page.locator('tr', { hasText: 'Mme Anaïs Robin' }).first().click()
+      await page.getByText('Justificatif 22 sur 22').waitFor({ timeout: 20000 })
+      if (await page.getByRole('button', { name: /Proposer une catégorie/ }).count()) throw new Error('« Proposer une catégorie » offert sur une pièce « autre »')
+    },
+  },
+  // Le pack de septembre, généré sous `banc-ecritures` (le seau `packs` accepte alors le dépôt) : l'avertissement nomme la pièce sans
+  // date « Pièce — … », jamais le patient lu.
+  {
+    dossier: 'd1', onglet: 'packs', nom: 'drapeaux/pack-sans-nom-de-patient', drapeau: 'PACK_SANS_NOM_DE_PATIENT_PREVU',
+    apres: async (page) => {
+      await avecLevier(page, 'banc-ecritures', '1')
+      try {
+        await page.locator('#debut').fill('2026-09-01')
+        await page.locator('#fin').fill('2026-09-30')
+        await page.getByRole('button', { name: 'Générer le pack' }).click()
+        const avis = page.getByText(/^Pack généré, mais/).first()
+        await avis.waitFor({ timeout: 30000 })
+        const texte = await avis.textContent() ?? ''
+        if (/Paul Patient|Jeanne Patiente/.test(texte)) throw new Error('le nom d’un patient est passé à l’avertissement du pack')
+        await avis.scrollIntoViewIfNeeded()
+      } finally {
+        await sansLevier(page, 'banc-ecritures')
+      }
+    },
+  },
+  // Le dépôt du cabinet d'un document que la lecture dit porteur d'un numéro de sécurité sociale (« BANC-REFUS: … », le 422 codé
+  // d'`extract-piece`) : « Non importé : … », rien déposé, et la phrase du rejeu qui le range parmi les refus définitifs.
+  {
+    dossier: 'd1', onglet: 'pieces', nom: 'drapeaux/numero-de-securite-sociale-au-depot', drapeau: 'REFUS_DES_NUMEROS_DE_SECURITE_SOCIALE',
+    fenetre: '[aria-labelledby="fenetre-ajouter-documents"]',
+    apres: async (page) => {
+      await fermerLesFenetres(page)
+      // La lecture fictive d'`extract-piece` ne répond que sous `banc-ecritures` ; rien ne s'écrit, le refus vient avant le stockage.
+      await avecLevier(page, 'banc-ecritures', '1')
+      try {
+        await page.getByRole('button', { name: '+ Ajouter des documents', exact: true }).click()
+        const fenetre = page.locator('[aria-labelledby="fenetre-ajouter-documents"]')
+        await fenetre.waitFor({ timeout: 10000 })
+        await fenetre.locator('input[type=file][multiple]').setInputFiles(DOCUMENT_AU_NUMERO_DE_SECURITE_SOCIALE)
+        await fenetre.getByRole('button', { name: /^Importer 1 fichier/ }).click()
+        await fenetre.getByText(/^Non importé : ce document porte un numéro de sécurité sociale/).waitFor({ timeout: 20000 })
+      } finally {
+        await sansLevier(page, 'banc-ecritures')
+      }
+    },
+  },
 ]
+
+// UN DOCUMENT FICTIF QUE LA LECTURE DU BANC DIT PORTEUR D'UN NUMÉRO DE SÉCURITÉ SOCIALE (aucun numéro n'y est écrit) : la balise
+// « BANC-REFUS » rend le 422 codé d'`extract-piece` (`lectureFictiveDuBanc`, fauxSupabase.ts). Écrit à la main, le texte en clair (pdf-lib
+// l'écrirait en hexadécimal, que la lecture fictive ne lit pas), les décalages comptés pour que pdf.js l'ouvre au dépôt (`sansBordereau`).
+// Le nom long éprouve le retour à la ligne.
+function documentAuNumeroEnPdf() {
+  const lignes = ['FEUILLE DE SOINS FICTIVE DU BANC', 'BANC-REFUS: numero_de_securite_sociale']
+  const flux = `BT /F1 12 Tf 72 760 Td 14 TL ${lignes.map((l) => `(${l}) Tj T*`).join(' ')} ET`
+  const objets = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    `<< /Length ${flux.length} >>\nstream\n${flux}\nendstream`,
+  ]
+  let texte = '%PDF-1.4\n'
+  const decalages = []
+  objets.forEach((o, i) => { decalages.push(texte.length); texte += `${i + 1} 0 obj\n${o}\nendobj\n` })
+  const xref = texte.length
+  texte += `xref\n0 ${objets.length + 1}\n0000000000 65535 f \n${decalages.map((d) => `${String(d).padStart(10, '0')} 00000 n \n`).join('')}`
+  texte += `trailer\n<< /Size ${objets.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
+  return Buffer.from(texte, 'latin1')
+}
+export const DOCUMENT_AU_NUMERO_DE_SECURITE_SOCIALE = {
+  name: 'feuille-de-soins-fictive-au-nom-volontairement-long-pour-le-retour-a-la-ligne.pdf', mimeType: 'application/pdf',
+  buffer: documentAuNumeroEnPdf(),
+}
 
 // DEUX BOUTONS QUE LE BANC NE MONTRAIT PAS (06/12/2026), chacun sous un levier du faux Supabase (`semisDuBanc`, fauxSupabase.ts) qui sème
 // des données pour cette visite seule et se retire ensuite : Clôture avec un exercice déjà clôturé (« ↻ Effacer les textes lus devenus
@@ -3608,6 +3706,24 @@ export const VISITES_DOCUMENTS_CLIENT = [
   { chemin: '#/mes-achats', nom: 'client/mes-achats', nav: 'sans-ventes', apres: (page) => page.locator('li.card').first().waitFor({ timeout: 10000 }) },
   { chemin: '#/mes-notes-de-frais', nom: 'client/mes-notes-de-frais', nav: 'sans-ventes', apres: (page) => page.getByText(/Taxi pour rejoindre le cabinet/).first().waitFor({ timeout: 10000 }) },
   { chemin: '#/mes-lettres-de-mission', nom: 'client/mes-lettres-de-mission', nav: 'sans-ventes', apres: (page) => page.getByRole('heading', { name: /^Lettre proposée le/ }).first().waitFor({ timeout: 10000 }) },
+  // PATIENT-DOC-Q1 (`REFUS_DES_NUMEROS_DE_SECURITE_SOCIALE` baissé : « non jouée » sans `BANC_DRAPEAUX`) : la consigne du dossier de santé
+  // nomme ce qui porte le numéro d'un patient, puis un document que la lecture dit en porter un se refuse, tutoyé, sans rien déposer.
+  {
+    chemin: '#/mes-pieces', nom: 'client/numero-de-securite-sociale-au-depot', nav: 'sans-ventes', drapeau: 'REFUS_DES_NUMEROS_DE_SECURITE_SOCIALE',
+    apres: async (page) => {
+      // La lecture fictive d'`extract-piece` ne répond que sous `banc-ecritures` ; le refus vient avant le stockage, rien ne s'écrit.
+      await avecLevier(page, 'banc-ecritures', '1')
+      try {
+        await page.getByText(/numéro de sécurité sociale d’un patient ne se dépose pas ici non plus/).first().waitFor({ timeout: 10000 })
+        await page.locator('input[type=file][multiple]').first().setInputFiles(DOCUMENT_AU_NUMERO_DE_SECURITE_SOCIALE)
+        const refus = page.getByText(/il peut porter des données de santé, il ne se dépose donc pas ici/).first()
+        await refus.waitFor({ timeout: 20000 })
+        await refus.scrollIntoViewIfNeeded()
+      } finally {
+        await sansLevier(page, 'banc-ecritures')
+      }
+    },
+  },
   // KM2027-Q1 (la préparée n° 60, `BAREME_DU_DERNIER_MILLESIME_PREVU` baissé : « non jouée » sans `BANC_DRAPEAUX`) : le 15/01/2027,
   // une note de kilomètres saisie, dont l'avis dit le barème de 2026. La DERNIÈRE de la passe : elle fige l'horloge de la page.
   {

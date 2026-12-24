@@ -1,6 +1,7 @@
 import { fichierLaisseDe } from './orphelinDuDepot'
 import { refusRenduParLaBase } from './retraitDuDepot'
 import { accorderLeGroupe, formeDuGroupe } from './pluriel'
+import { REFUS_DES_NUMEROS_DE_SECURITE_SOCIALE } from './numerosDeSecuriteSocialeDrapeau'
 
 // RÉESSAYER LES FICHIERS EN ERREUR D'UN LOT DU CABINET (IMPORTLOT-REJEU-Q1 (A), 14/12/2026 : « Oui, un bouton qui ne renvoie que
 // les fichiers en erreur »). Pour rejouer les erreurs d'un import, il fallait refermer la fenêtre et rechoisir le dossier : chaque
@@ -65,19 +66,23 @@ export function libelleDuRejeu(n: number): string {
   return `Réessayer ${formeDuGroupe(n, '[le|les] fichier[s] en erreur')} (${n})`
 }
 
-/** Ce qui ne se réessaie pas, nommé. */
-const REFUS_QUI_NE_CHANGENT_PAS = 'format, poids, bordereau de télétransmission, ou refus rendu par la base'
+/** Ce qui ne se réessaie pas, nommé ; le numéro de sécurité sociale lu (PATIENT-DOC-Q1) le drapeau levé seulement, lu à l'appel. */
+function refusQuiNeChangentPas(): string {
+  return REFUS_DES_NUMEROS_DE_SECURITE_SOCIALE
+    ? 'format, poids, bordereau de télétransmission, numéro de sécurité sociale, ou refus rendu par la base'
+    : 'format, poids, bordereau de télétransmission, ou refus rendu par la base'
+}
 
 /** La phrase qui suit le bilan d'un lot fini : combien de fichiers en erreur se réessaient, et pourquoi les autres non. Vide sans erreur. */
 export function phraseDesErreurs(enErreur: number, rejouables: number): string {
   if (enErreur <= 0) return ''
   const autres = enErreur - rejouables
   if (rejouables <= 0) {
-    return `${accorderLeGroupe(enErreur, 'fichier[s] en erreur [a|ont]')} un refus qu’un nouvel essai ne changerait pas (${REFUS_QUI_NE_CHANGENT_PAS}) : `
+    return `${accorderLeGroupe(enErreur, 'fichier[s] en erreur [a|ont]')} un refus qu’un nouvel essai ne changerait pas (${refusQuiNeChangentPas()}) : `
       + 'rien n’est à réessayer.'
   }
   const sauf = autres <= 0 ? ''
-    : ` ; ${accorderLeGroupe(autres, 'autre[s] [a|ont]')} un refus qu’un nouvel essai ne changerait pas (${REFUS_QUI_NE_CHANGENT_PAS})`
+    : ` ; ${accorderLeGroupe(autres, 'autre[s] [a|ont]')} un refus qu’un nouvel essai ne changerait pas (${refusQuiNeChangentPas()})`
   return `${accorderLeGroupe(rejouables, 'fichier[s] en erreur peu[t|vent] être réessayé[s]')}${sauf}. « Réessayer » ne renvoie `
     + `${formeDuGroupe(rejouables, '[que lui|qu’eux]')}, par le même chemin que le premier envoi ; un fichier arrivé malgré son erreur `
     + 'se reconnaît à son empreinte et n’est pas doublé.'

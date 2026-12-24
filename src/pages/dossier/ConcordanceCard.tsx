@@ -1,7 +1,8 @@
 import type { PlanComptable } from '../../lib/planComptable'
 import { formatDate, formatMoney } from '../../lib/format'
+import { accorderLeGroupe } from '../../lib/pluriel'
 import {
-  LIBELLES_MOTIFS, phraseDesPrixDitsAPart, ouAgir, phraseDeLEcart, type ComptePartage, type Concordance2035, type MotifEcart,
+  GABARITS_DES_MOTIFS, phraseDesPrixDitsAPart, ouAgir, phraseDeLEcart, type ComptePartage, type Concordance2035, type MotifEcart,
 } from '../../lib/concordance2035'
 
 // LA 2035 SE RETROUVE-T-ELLE DANS LES ÉCRITURES ? (ligne 26.6, étape c — lib/concordance2035.ts)
@@ -168,7 +169,7 @@ function Ecarts({ concordance: c }: { concordance: Concordance2035 }) {
   return (
     <>
       <p style={{ marginBottom: 8 }}>
-        {[...parMotif.entries()].map(([motif, n]) => `${n} ${LIBELLES_MOTIFS[motif]}`).join(' · ')}
+        {[...parMotif.entries()].map(([motif, n]) => accorderLeGroupe(n, GABARITS_DES_MOTIFS[motif])).join(' · ')}
       </p>
       <details open={c.ecarts.length <= 10}>
         <summary>Voir les écarts ({c.ecarts.length})</summary>

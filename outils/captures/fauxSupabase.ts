@@ -41,6 +41,9 @@ import { ECRITURES_DES_SORTIES_PREVUES, ROLES_DE_LA_SORTIE } from '../../src/lib
 import { PART_NON_DEDUCTIBLE_PREVUE } from '../../src/lib/partNonDeductible'
 import { DEDUCTIONS_DU_MEDECIN_PREVUES } from '../../src/lib/deductionsDuMedecinEnBase'
 import { CASES_SCM_ET_ETABLISSEMENT_PREVUES } from '../../src/lib/saisies2035'
+import { TIERS_TU_DES_PIECES_AUTRES_EN_SANTE_PREVU } from '../../src/lib/tiersDesPiecesEnSanteDrapeau'
+import { REFUS_DES_PIECES_AUTRES_EN_SANTE } from '../../src/lib/propositionDeCategorieOfferte'
+import { PACK_SANS_NOM_DE_PATIENT_PREVU } from '../../src/lib/packSansNomDePatientDrapeau'
 import { ROLE_AUTRES_IMPOTS } from '../../src/lib/autresImpotsDesCotisations'
 import { mouvementsDeCloture, soldesAReporter } from '../../src/lib/reportDesSoldes'
 import { mentionTva } from '../../src/lib/statutTva'
@@ -3407,6 +3410,34 @@ const TABLES: Record<string, Ligne[]> = {
 // La pièce validée de la généraliste (d13), sous le même drapeau que son dossier : sa Clôture a une 2035 de 2026.
 if (DEDUCTIONS_DU_MEDECIN_PREVUES) TABLES.pieces.push(pieceDe('d13', 'm1', '2026-03-04', 'Fournitures Médicales Rhône', 180, 'c2'))
 
+// LES PIÈCES « AUTRE » DU CABINET INFIRMIER (86.90D, un dossier de santé), sous les drapeaux qu'elles éprouvent (24/12/2026) : un nom
+// de patient FICTIF porté en tiers, que l'écran ne doit plus écrire. Sous `TIERS_TU_DES_PIECES_AUTRES_EN_SANTE_PREVU`, une pièce payée
+// par le relevé (« Générer » l'écrit « Pièce du 14/09/2026 ») et une autre que son mouvement attend (« Associer » dans Banque) ; sous
+// `REFUS_DES_PIECES_AUTRES_EN_SANTE`, une pièce à valider sans catégorie, dont la fiche n'offre plus « Proposer une catégorie ».
+// Baissés, rien de plus : les autres visites mesurent le banc d'hier.
+if (TIERS_TU_DES_PIECES_AUTRES_EN_SANTE_PREVU) {
+  TABLES.pieces.push(
+    { ...piece('pa1', '2026-09-14', 'Mme Lucie Garnier', 45, 0, 'c2', 'validee'), type_piece: 'autre', nom_fichier: 'remboursement-lucie-garnier.pdf' },
+    { ...piece('pa2', '2026-09-20', 'M. Hugo Lefèvre', 30, 0, 'c2', 'validee'), type_piece: 'autre', nom_fichier: 'avoir-hugo-lefevre.pdf' },
+  )
+  TABLES.lignes_bancaires.push(
+    ligne('la1', '2026-09-15', 'VIR REMBOURSEMENT PATIENT', -45, 'rapprochee', 'pa1'),
+    ligne('la2', '2026-09-21', 'VIR AVOIR PATIENT', -30, 'non_rapprochee', null),
+  )
+}
+// Sous `PACK_SANS_NOM_DE_PATIENT_PREVU`, une vente validée de septembre dont le chemin sort du dossier (le pack la dit manquante,
+// sous le nom qu'il bâtit) et une pièce « autre » validée sans date (le pack la cite parmi les pièces sans date) : l'onglet Packs
+// les nomme à l'écran, « Recette » et « Pièce », jamais le patient ni le nom du fichier déposé.
+if (PACK_SANS_NOM_DE_PATIENT_PREVU) {
+  TABLES.pieces.push(
+    { ...piece('pk1', '2026-09-16', 'Mme Jeanne Patiente', 64, 0, 'c9', 'validee'), type_piece: 'vente', storage_path: 'd7/pk1.pdf', nom_fichier: 'facture-jeanne-patiente.pdf' },
+    { ...piece('pk2', '2026-09-16', 'M. Paul Patient', 25, 0, 'c2', 'validee'), type_piece: 'autre', date_piece: null, nom_fichier: 'note-paul-patient.pdf' },
+  )
+}
+if (REFUS_DES_PIECES_AUTRES_EN_SANTE) {
+  TABLES.pieces.push({ ...piece('pa3', '2026-09-24', 'Mme Anaïs Robin', 18, 0, null, 'a_valider'), type_piece: 'autre', nom_fichier: 'attestation-anais-robin.pdf' })
+}
+
 // L'année de charge, chargée sous son seul levier : sans lui, le module n'est pas même importé.
 if (CHARGE_DU_BANC) {
   const charge = await import('./chargeDuBanc')
@@ -4960,6 +4991,14 @@ async function lectureFictiveDuBanc(corps: unknown): Promise<{ data: unknown; er
       error: null,
     }
   }
+  // UN REFUS CODÉ D'EXTRACT-PIECE (24/12/2026) : « BANC-REFUS: numero_de_securite_sociale » rend le 422 qu'`extract-piece` rend, sa
+  // constante levée, sur un document qui porte un numéro de sécurité sociale (PATIENT-DOC-Q1) — le code et une phrase, rien de lu.
+  // L'écran du dépôt (cabinet, « Mes pièces ») dit alors son refus, sans rien déposer.
+  const refus = balise('REFUS')
+  if (refus !== null) {
+    const reponse = new Response(JSON.stringify({ error: 'Document refusé (essai du banc).', code: refus }), { status: 422, headers: { 'Content-Type': 'application/json' } })
+    return { data: null, error: { name: 'FunctionsHttpError', message: 'Edge Function returned a non-2xx status code', context: reponse } }
+  }
   const tiers = balise('TIERS')
   const ttc = balise('TTC')
   if (tiers === null || ttc === null) {
@@ -5176,6 +5215,12 @@ export const supabase = {
           if (SEAU_DOCUMENTS.has(chemin)) return Promise.resolve({ data: null, error: erreurDuStockage(409, '409', 'The resource already exists') })
           SEAU_DOCUMENTS.set(chemin, corps)
           JOURNAL_DES_ECRITURES.push({ genre: 'upload', table: 'documents-cabinet', lignes: 1, filtresNonTenus: [] })
+          return Promise.resolve({ data: { path: chemin }, error: null })
+        }
+        // Le seau `packs` sous le même levier (24/12/2026) : un pack généré s'y dépose, et l'onglet Packs dit ensuite ce que le pack
+        // porte à part — les pièces manquantes et les pièces sans date, sous les noms qu'il leur bâtit (PATIENT-PACK-Q1).
+        if (seau === 'packs' && ecrituresTenues()) {
+          JOURNAL_DES_ECRITURES.push({ genre: 'upload', table: 'packs', lignes: 1, filtresNonTenus: [] })
           return Promise.resolve({ data: { path: chemin }, error: null })
         }
         if (seau !== 'ventes') {
