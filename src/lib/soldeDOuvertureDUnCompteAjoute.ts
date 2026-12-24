@@ -213,3 +213,102 @@ export function argumentsDuSoldeDOuverture(dossierId: string, compteId: string, 
       : [],
   }
 }
+
+// ── Le lot 3 : les comptes du dossier, la validation, la carte (conception 72, § 4 et § 6) ──────────────────────────────────
+// Les questions BANQUENEUF-Q1 à Q5 ne sont pas encore tranchées : ce lot suit la RECOMMANDATION de la conception sur chacune —
+// Q1 (A), le principal hors du geste (`principal`, sans objet) ; Q2 (A), l'engagement refusé (`engagement`, sans objet) ; Q3 (A),
+// le jour d'entrée est la date d'ouverture déclarée et un relevé qui commence ce jour ; Q4 (B), aucun filet en base, la retenue
+// d'écran seule (`soldes-d-ouverture-a-reprendre`) ; Q5 (A), la date d'ouverture d'un compte dont le solde est figé ne se change
+// plus à l'écran (`dateDOuvertureFigee`), la base ne le refusant pas encore.
+
+/** Ce que les soldes d'ouverture de tous les comptes du dossier lisent, chaque liste lue en entier. */
+export interface EntreesDesSoldesDOuverture extends Omit<EntreesDuSoldeDOuverture, 'compte'> {
+  comptes: readonly CompteDuSoldeDOuverture[]
+  /** Les lignes du brouillon (toutes, ou celles qui citent un compte ajouté : l'état ne lit qu'elles). */
+  brouillon: readonly LigneEcriteDuSoldeDOuverture[]
+}
+
+export interface SoldeDOuvertureDUnCompte {
+  compte: CompteDuSoldeDOuverture
+  attendu: SoldeDOuvertureAttendu
+  etat: EtatDuSoldeDOuverture
+}
+
+/** Le solde d'ouverture de chaque compte du dossier : ce que son relevé commande, et ce que le brouillon en porte. */
+export function soldesDOuvertureDesComptes(e: EntreesDesSoldesDOuverture): SoldeDOuvertureDUnCompte[] {
+  return e.comptes.map((compte) => {
+    const attendu = soldeDOuvertureAttendu({ ...e, compte })
+    return { compte, attendu, etat: etatDuSoldeDOuverture(attendu, e.brouillon, compte.id, e.anneesValidees) }
+  })
+}
+
+/** Les mots du préalable `soldes-d-ouverture-a-reprendre` pour l'exercice `annee`, un par compte qui le retient. */
+export function retenuesDesSoldesDOuverture(
+  soldes: readonly SoldeDOuvertureDUnCompte[], brouillon: readonly LigneEcriteDuSoldeDOuverture[], annee: number,
+): string[] {
+  return soldes.flatMap((s) => {
+    const r = retenueALaValidation(s.etat, s.compte, brouillon, s.compte.id, annee)
+    return r === null ? [] : [r]
+  })
+}
+
+/** Le message du préalable (bloquant) : la validation ne fige pas une banque dont un compte ajouté ouvre à zéro. */
+export const MESSAGE_DES_SOLDES_D_OUVERTURE_A_REPRENDRE =
+  "Le solde d'ouverture d'un compte bancaire ajouté n'est pas à jour : sans lui, le 512 de ce compte part de zéro et s'écarte de son relevé."
+export const DETAIL_DES_SOLDES_D_OUVERTURE_A_REPRENDRE =
+  "Dans Informations du dossier, la carte « Comptes bancaires » l'écrit, le réécrit ou le retire d'un clic, sur la ligne du compte."
+
+const montantSigne = (lignes: readonly LigneDuSoldeDOuverture[]) =>
+  (lignes[0].sens === 'debit' ? lignes[0].centimes : -lignes[0].centimes) / 100
+
+/** Le geste que la carte offre sur la ligne d'un compte, ou rien : écrire, réécrire, retirer (une composition vide). */
+export type GesteDuSoldeDOuverture = { libelle: string; compose: 'attendu' | 'vide' } | null
+
+export function gesteDuSoldeDOuverture(s: SoldeDOuvertureDUnCompte): GesteDuSoldeDOuverture {
+  switch (s.etat.etat) {
+    case 'a_ecrire': return { libelle: `Écrire le solde d’ouverture de « ${s.compte.libelle} »`, compose: 'attendu' }
+    case 'a_reecrire': return { libelle: `Réécrire le solde d’ouverture de « ${s.compte.libelle} »`, compose: 'attendu' }
+    case 'a_retirer': return { libelle: `Retirer le solde d’ouverture de « ${s.compte.libelle} »`, compose: 'vide' }
+    default: return null
+  }
+}
+
+/** Ce que la ligne d'un compte dit de son solde d'ouverture, avant tout clic ; rien pour un compte que le geste ne concerne pas. */
+export function etatDitDuSoldeDOuverture(s: SoldeDOuvertureDUnCompte): string | null {
+  const e = s.etat
+  switch (e.etat) {
+    case 'sans_objet': return null
+    case 'fige': return "Son solde d'ouverture est écrit dans un exercice validé : il ne change plus."
+    case 'retenu': return `Son solde d'ouverture ne s'écrit pas : ${e.refus.message}`
+    case 'a_retirer': return `Un solde d'ouverture est écrit pour ce compte, que son relevé ne commande plus${e.refus ? ` : ${e.refus.message}` : ' (le relevé du jour part de zéro)'}. Le retirer.`
+    case 'a_jour': return `Son solde d'ouverture est écrit au ${dateDite(e.date)} : ${formatMoney(montantSigne(e.lignes))}, à jour.`
+    case 'a_reecrire': return `Son solde d'ouverture écrit n'est plus celui que son relevé du ${dateDite(e.date)} commande (${formatMoney(montantSigne(e.lignes))}) : le réécrire.`
+    case 'a_ecrire': return `Il entre au dossier le ${dateDite(e.date)} avec un solde de ${formatMoney(montantSigne(e.lignes))} à son relevé : son solde d'ouverture n'est pas écrit.`
+  }
+}
+
+/** La confirmation du geste : le jour, le relevé, le montant, le 512 et le compte de l'exploitant, et ce qu'elle n'établit pas. */
+export function confirmationDuSoldeDOuverture(s: SoldeDOuvertureDUnCompte): string | null {
+  const e = s.etat
+  if (e.etat === 'a_retirer') {
+    return `Retirer le solde d'ouverture écrit pour le compte « ${s.compte.libelle} » ? Ses deux lignes quittent le brouillon ; `
+      + 'le 512 de ce compte repartira de zéro.'
+  }
+  if (e.etat !== 'a_ecrire' && e.etat !== 'a_reecrire') return null
+  const [banque, exploitant] = e.lignes
+  const solde = montantSigne(e.lignes)
+  return `${e.etat === 'a_reecrire' ? 'Réécrire' : 'Écrire'} le solde d'ouverture du compte « ${s.compte.libelle} » au ${dateDite(e.date)}, `
+    + `jour de son ouverture : le relevé contrôlé qui commence ce jour part d'un solde de ${formatMoney(solde)}. `
+    + `${formatMoney(banque.centimes / 100)} au ${banque.sens === 'debit' ? 'débit' : 'crédit'} du ${banque.compte}, face au `
+    + `${exploitant.compte} (compte de l'exploitant) : ${solde > 0 ? "un apport de l'exploitant" : "un découvert repris par l'exploitant"}, `
+    + `ni recette ni dépense.${e.etat === 'a_reecrire' ? ' Il remplace celui qui est écrit.' : ''} `
+    + "Si cet argent vient d'un autre compte du dossier (un virement interne), ou si le compte servait l'activité avant ce jour, "
+    + "ne pas l'écrire : importer ses relevés depuis le jour où il sert l'activité, et dire ce jour dans sa fiche."
+}
+
+/** BANQUENEUF-Q5 (A), règle d'écran : la date d'ouverture d'un compte dont le solde d'ouverture est figé ne se change plus. */
+export function dateDOuvertureFigee(s: SoldeDOuvertureDUnCompte | undefined): string | null {
+  return s?.etat.etat === 'fige'
+    ? "Sa date d'ouverture porte son solde d'ouverture, écrit dans un exercice validé : elle ne se change plus."
+    : null
+}

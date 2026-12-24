@@ -16,7 +16,7 @@ import { porteUneSourceDeVente, rattachementDesVentes } from './ventesFactureesD
 import { journalDeLOperation, operationsDe, referenceDeLaCaisse, type OperationsDeCaisse } from './controlesDeLaCaisse'
 import type { AcquisitionDuBien } from './amortissements'
 import {
-  champsDeLaTvaDUneFacture, champsDeLOuvertureEclatee, champsDesANouveaux, champsDUneEcritureLibre, champsDUneRegularisation, champsDUneSortie, champsDUneDotation, champsDUneLiquidation, champsDUneOperationDeCaisse,
+  champsDeLaTvaDUneFacture, champsDeLOuvertureEclatee, champsDuSoldeDOuverture, champsDesANouveaux, champsDUneEcritureLibre, champsDUneRegularisation, champsDUneSortie, champsDUneDotation, champsDUneLiquidation, champsDUneOperationDeCaisse,
   champsDUnEncaissement, champsDUnePiece, champsDUneSourceNonLue, champsDUnForfait, champsDUnMouvementDesEncaissements,
   champsDUnMouvementDuReleve, champsDUnPaiementPersonnel, partsDesReglementsALaDate, type ChampsBnc, type ChoixChampsBnc,
   type EncaissementDuRegistre, type FactureDuClient, type LigneACaracteriser, type ModeRglt, type NatureOperation,
@@ -29,6 +29,7 @@ import {
   type EcritureLibreDesExports, type EcrituresLibresDesExports,
 } from './ecrituresLibresDesExports'
 import { estUneLigneDeSortie, referenceDeLaSortie } from './sortiesDesExports'
+import { estUneLigneDuSoldeDOuverture, referenceDuSoldeDOuverture } from './soldeDOuvertureDesExports'
 import {
   categorieDesFraisBancaires, POSTE_AMORTISSEMENTS, POSTE_ARRONDIS_TVA_CHARGE, POSTE_ARRONDIS_TVA_PRODUIT, POSTE_AUTRES_IMPOTS,
   POSTE_COTISATIONS, POSTE_INDEMNITES_KM, POSTE_VENTES_FACTUREES,
@@ -538,6 +539,7 @@ function posteDeLaLigne(
     case 'paiement-personnel': return posteDUneEcheance(l.compte, plan)
     case 'facture': return AUCUN_POSTE
     case 'ouverture-eclatee': return AUCUN_POSTE
+    case 'solde-d-ouverture': return AUCUN_POSTE
     case 'inventaire': return AUCUN_POSTE
     // Le complément de dotation de l'année, jusqu'à la veille de la sortie : CH, comme une dotation ; le 657, le 757 et les comptes
     // de bilan, aucun poste — la plus ou moins-value se déclare en CB ou CK (lib/sortieDImmobilisation.ts), jamais par une ligne.
@@ -604,6 +606,7 @@ function champsDeLEcriture(e: EcritureANumeroter, x: ContexteDesChamps): ChampsB
     case 'forfait': return champsDUnForfait(date, lignes, choix)
     case 'liquidation': return champsDUneLiquidation(date, lignes, choix)
     case 'ouverture-eclatee': return champsDeLOuvertureEclatee(date, lignes, choix)
+    case 'solde-d-ouverture': return champsDuSoldeDOuverture(date, lignes, choix)
     case 'inventaire': return champsDUneRegularisation(date, lignes, choix)
     case 'libre': return champsDUneEcritureLibre(date, lignes, choix)
     case 'sortie': return champsDUneSortie(date, lignes, choix)
@@ -809,6 +812,11 @@ export function numeroterFec(
       // L'éclatement de l'ouverture de la banque (MCB5, sixième partie) : une écriture par 1er janvier, toutes ses paires —
       // la base n'en écrit que là, sans autre source (`ecritures_brouillon_ouverture_eclatee`).
       cle = `ouverture-eclatee|${e.date}`
+    } else if (estUneLigneDuSoldeDOuverture(e)) {
+      // Le solde d'ouverture d'un compte bancaire ajouté (BANQUE-NEUF-Q1 (A), conception 72), le drapeau de la préparée 69 levé : une
+      // écriture par compte et par date — la base n'en écrit qu'une, au jour d'ouverture du compte, sans autre source
+      // (`ecritures_brouillon_solde_d_ouverture_sans_autre_source`). Drapeau baissé, aucune ligne ne la porte.
+      cle = `solde-d-ouverture|${e.compte_bancaire_ajoute_id}|${e.date}`
     } else if (e.operation_inventaire_id) {
       // Une régularisation d'inventaire (ligne 35, INV3) : une écriture par régularisation et par date — sa constatation au
       // 31 décembre, son extourne au 1er janvier suivant ; la base n'en écrit que là, sans autre source
@@ -881,6 +889,12 @@ export function numeroterFec(
         // Au journal des opérations diverses (MCB5G-Q1) ; sa pièce, les relevés du 31 décembre, à leur date.
         return { cle, sorte: 'ouverture-eclatee', pieceId: null, rows, ordre, journal: 'OD' as const,
           pieceDate: `${Number(rows[0].date.slice(0, 4)) - 1}-12-31`, pieceRef: referenceDeLOuvertureEclatee(rows[0].date), reglement: null }
+      }
+      if (!pieceId && estUneLigneDuSoldeDOuverture(rows[0])) {
+        // Au journal des opérations diverses (la numérotation de `valider_exercice` n'accepte pas AN pour le brouillon, MCB5G-Q1) ;
+        // sa pièce, le relevé qui commence au jour d'ouverture du compte, à cette date (conception 72, § 2).
+        return { cle, sorte: 'solde-d-ouverture', pieceId: null, rows, ordre, journal: 'OD' as const, pieceDate: rows[0].date,
+          pieceRef: referenceDuSoldeDOuverture(rows[0].date), reglement: null }
       }
       if (!pieceId && rows[0].operation_inventaire_id) {
         // Au journal des opérations diverses ; sa pièce, l'état d'inventaire de l'exercice de la régularisation, au 31

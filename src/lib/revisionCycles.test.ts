@@ -306,6 +306,8 @@ describe('le rangement des contrôles existants', () => {
       'ouverture-suivante-retenue',
       // MCBR2-Q2 (A) : le 512 du principal partagé au 31 décembre avec un second compte.
       'banque-partagee-retenue',
+      // BANQUE-NEUF-Q1 (A), conception 72 : le solde d'ouverture d'un compte bancaire ajouté, à écrire, à réécrire ou à retirer.
+      'soldes-d-ouverture-a-reprendre',
       // BNC-027 et BNC-136 (04/12/2026) : les chèques du relevé passés dans les premiers jours de janvier.
       'cheques-du-passage-d-annee',
       // OEC9Q2-Q1 (A) (08/12/2026) : un mouvement du relevé au montant peu courant pour le dossier.

@@ -1,5 +1,6 @@
 import { libelleEcritureANouveau } from './aNouveaux'
 import { estUneLigneDeSortie, referenceDeLaSortie } from './sortiesDesExports'
+import { estUneLigneDuSoldeDOuverture, referenceDuSoldeDOuverture } from './soldeDOuvertureDesExports'
 import { estUneBanque, type BanquesDuDossier } from './banqueDuMouvement'
 import { resteRegleParSaReprise, type PiecesCitees } from './facturesSources'
 import { mouvementJustifieParLeReleve, referenceDuReleve } from './affectationBanque'
@@ -111,6 +112,10 @@ export interface RuptureAudit {
 // caisse (EL-Q4 (A)).
 // NI L'ÉCRITURE DE LA SORTIE D'UNE IMMOBILISATION (SORTIE3), le drapeau de la migration n° 30 levé : son justificatif est la
 // sortie du registre à son jour, et sa clé vers la sortie part en cascade avec elle — `sortie_id` ne tombe jamais à nul.
+// NI LE SOLDE D'OUVERTURE D'UN COMPTE BANCAIRE AJOUTÉ (BANQUE-NEUF-Q1 (A), conception 72), le drapeau de la préparée 69 levé :
+// son justificatif est le relevé qui commence au jour d'ouverture du compte, et sa clé vers le compte est sans action — la base ne
+// l'écrit, ne la change ni ne la retire que par `ecrire_solde_d_ouverture`. Sa ligne de banque n'a pas de mouvement par nature
+// (comme l'éclatement) : elle ne rompt pas la piste.
 export function rupturesPisteAudit(
   ecritures: EcritureBrouillon[],
   idsJustifies: ReadonlySet<string>,
@@ -122,11 +127,12 @@ export function rupturesPisteAudit(
     if (!ecriture.piece_id && !ecritureDuReleve(ecriture, idsJustifies) && !ecriture.immobilisation_id && !ecriture.vehicule_id
       && !ecriture.declaration_tva_id && !ecriture.cotisation_id && !ecriture.operation_caisse_id
       && !ecriture.ouverture_compte_bancaire_id && !ecriture.operation_inventaire_id && !ecriture.ecriture_libre_id
-      && !estUneLigneDeSortie(ecriture)) {
+      && !estUneLigneDeSortie(ecriture) && !estUneLigneDuSoldeDOuverture(ecriture)) {
       ruptures.push({ ecriture, motif: 'sans_justificatif' })
     }
     // L'éclatement de l'ouverture n'a de mouvement par nature : il reporte des soldes de relevés, pas une opération.
-    if (estUneBanque(ecriture.compte, plan, banques) === true && !ecriture.ligne_bancaire_id && !ecriture.ouverture_compte_bancaire_id) {
+    if (estUneBanque(ecriture.compte, plan, banques) === true && !ecriture.ligne_bancaire_id && !ecriture.ouverture_compte_bancaire_id
+      && !estUneLigneDuSoldeDOuverture(ecriture)) {
       ruptures.push({ ecriture, motif: 'sans_mouvement' })
     }
   }
@@ -177,7 +183,7 @@ export function absenceFec(ecritures: EcritureBrouillon[], idsJustifies: Readonl
   const horsFec = ecritures.filter((e) =>
     !e.piece_id && !ecritureDuReleve(e, idsJustifies) && !e.immobilisation_id && !e.vehicule_id && !e.declaration_tva_id
     && !e.cotisation_id && !e.operation_caisse_id && !e.ouverture_compte_bancaire_id && !e.operation_inventaire_id
-    && !e.ecriture_libre_id && !estUneLigneDeSortie(e))
+    && !e.ecriture_libre_id && !estUneLigneDeSortie(e) && !estUneLigneDuSoldeDOuverture(e))
   return {
     nb: horsFec.length,
     debit: horsFec.filter((e) => e.sens === 'debit').reduce((somme, e) => somme + e.montant, 0),
@@ -439,6 +445,7 @@ export function pisteAudit(
       return ligneDUneEcritureLibre(e, libre, citee, auteurs)
     }
     if (!e.piece_id && !e.ligne_bancaire_id && estUneLigneDeSortie(e)) return ligneDeLaSortie(e)
+    if (!e.piece_id && !e.ligne_bancaire_id && estUneLigneDuSoldeDOuverture(e)) return ligneDuSoldeDOuverture(e)
     if (!e.piece_id && !e.ligne_bancaire_id && e.ouverture_compte_bancaire_id) {
       return ligneDeLOuvertureEclatee(e, comptesDesOuvertures.get(`${e.date}|${e.ouverture_compte_bancaire_id}`) ?? null)
     }
@@ -643,6 +650,18 @@ function ligneDUneVenteFacturee(
 // levé : pour justificatif, la sortie du registre à son jour — la pièce du FEC —, l'acte de cession ou l'attestation de retrait que
 // le cabinet garde à côté. Tout se tire de la ligne : ni le bien, ni l'acquéreur (jamais gardé). Rien du relevé : en trésorerie, le
 // prix entre par le crédit du relevé classé au 757, qui a sa propre ligne.
+// La ligne du solde d'ouverture d'un compte ajouté : le relevé qui commence au jour d'ouverture du compte pour justificatif (sa
+// période, son solde initial et l'empreinte de son fichier se lisent dans l'onglet Banque, sous ce compte).
+function ligneDuSoldeDOuverture(e: EcritureBrouillon): LignePisteAudit {
+  return {
+    ecritureId: e.id, date: e.date, compte: e.compte, libelle: e.libelle,
+    debit: e.sens === 'debit' ? e.montant : 0, credit: e.sens === 'credit' ? e.montant : 0,
+    pieceId: null, pieceTiers: null, pieceDate: e.date, pieceMontantTtc: null,
+    pieceFichier: `${referenceDuSoldeDOuverture(e.date)} du compte bancaire ajouté (son solde initial)`, pieceEmpreinte: null,
+    mouvementDate: null, mouvementLibelle: null, mouvementMontant: null, manque: [],
+  }
+}
+
 function ligneDeLaSortie(e: EcritureBrouillon): LignePisteAudit {
   return {
     ecritureId: e.id, date: e.date, compte: e.compte, libelle: e.libelle,

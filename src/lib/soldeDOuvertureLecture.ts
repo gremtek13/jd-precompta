@@ -1,0 +1,68 @@
+import { supabase } from './supabase'
+import { lireTout } from './lectureComplete'
+import { messageErreur } from './messageErreur'
+import { SOLDE_D_OUVERTURE_PREVU } from './soldeDOuvertureDrapeau'
+import type { LigneEcriteDuSoldeDOuverture, ReleveDuSoldeDOuverture } from './soldeDOuvertureDUnCompteAjoute'
+import type { Issue } from './ficheDesComptesBancairesLecture'
+
+// LA LECTURE ET LE GESTE DU SOLDE D'OUVERTURE D'UN COMPTE BANCAIRE AJOUTÉ (BANQUE-NEUF-Q1 (A), conception 72, lot 3 ; la carte
+// « Comptes bancaires », pages/dossier/ComptesBancairesCard.tsx). Ce que la recomposition lit en plus de la fiche des comptes
+// (lib/ficheDesComptesBancairesLecture.ts, qui rend les comptes et les exercices validés) : les relevés contrôlés (leur solde
+// initial, leur premier jour, leur cohérence), les dates de la balance reprise, et les lignes du brouillon qui citent un compte
+// ajouté — chacun lu EN ENTIER par `lireTout`, sinon `illisible`, et la carte n'offre aucun geste. Ne rejette jamais.
+//
+// DRAPEAU BAISSÉ (`SOLDE_D_OUVERTURE_PREVU`) : `sans_objet`, sans aucune requête — la colonne `compte_bancaire_ajoute_id` n'est
+// pas en base, et la demander ferait échouer la lecture. Le geste passe la fonction de la préparée 69 seule
+// (`ecrire_solde_d_ouverture`, `security definer`, le cabinet du dossier) ; drapeau baissé, il ne part pas.
+
+export type LectureDesSoldesDOuverture =
+  | { dossierId: string; etat: 'sans_objet' }
+  | {
+    dossierId: string; etat: 'lue'; releves: readonly ReleveDuSoldeDOuverture[]; datesDeLaReprise: readonly string[]
+    brouillon: readonly LigneEcriteDuSoldeDOuverture[]
+  }
+  | { dossierId: string; etat: 'illisible'; motif: string }
+
+const estNombre = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n)
+
+export async function lireLesSoldesDOuverture(dossierId: string): Promise<LectureDesSoldesDOuverture> {
+  if (!SOLDE_D_OUVERTURE_PREVU) return { dossierId, etat: 'sans_objet' }
+  try {
+    const [releves, reprise, brouillon] = await Promise.all([
+      lireTout<ReleveDuSoldeDOuverture>((debut, fin) =>
+        supabase.from('controles_releves_bancaires').select('id, compte_bancaire_id, solde_initial, periode_debut, coherent', { count: 'exact' })
+          .eq('dossier_id', dossierId).order('id').range(debut, fin)),
+      lireTout<{ date: string }>((debut, fin) =>
+        supabase.from('a_nouveaux').select('id, date', { count: 'exact' })
+          .eq('dossier_id', dossierId).order('id').range(debut, fin)),
+      lireTout<LigneEcriteDuSoldeDOuverture>((debut, fin) =>
+        supabase.from('ecritures_brouillon').select('id, date, compte, sens, montant, libelle, compte_bancaire_ajoute_id', { count: 'exact' })
+          .eq('dossier_id', dossierId).not('compte_bancaire_ajoute_id', 'is', null).order('id').range(debut, fin)),
+    ])
+    if (!releves.complete) return { dossierId, etat: 'illisible', motif: `les relevés contrôlés : ${releves.motif ?? 'lecture incomplète'}` }
+    if (!reprise.complete) return { dossierId, etat: 'illisible', motif: `la balance reprise : ${reprise.motif ?? 'lecture incomplète'}` }
+    if (!brouillon.complete) return { dossierId, etat: 'illisible', motif: `les soldes d’ouverture écrits : ${brouillon.motif ?? 'lecture incomplète'}` }
+    // Un solde ou un montant illisible ne se devine pas : rien ne se recompose sur lui.
+    if (releves.lignes.some((r) => !estNombre(r.solde_initial))) return { dossierId, etat: 'illisible', motif: 'un solde initial illisible' }
+    if (brouillon.lignes.some((l) => !estNombre(l.montant))) return { dossierId, etat: 'illisible', motif: 'un montant du brouillon illisible' }
+    return {
+      dossierId, etat: 'lue', releves: releves.lignes, datesDeLaReprise: reprise.lignes.map((a) => a.date), brouillon: brouillon.lignes,
+    }
+  } catch (erreur) {
+    return { dossierId, etat: 'illisible', motif: messageErreur(erreur, 'lecture impossible') }
+  }
+}
+
+/** Le clic : la composition de l'application, que la base recompose et vérifie (une composition vide retire). */
+export async function ecrireLeSoldeDOuverture(
+  args: { p_dossier_id: string; p_compte_bancaire_id: string; p_ecritures: readonly unknown[] },
+): Promise<Issue> {
+  if (!SOLDE_D_OUVERTURE_PREVU) return { ok: false, message: 'le solde d’ouverture d’un compte ajouté n’est pas encore en base' }
+  try {
+    const { error } = await supabase.rpc('ecrire_solde_d_ouverture', args)
+    if (error) return { ok: false, message: messageErreur(error, 'l’écriture a échoué') }
+    return { ok: true }
+  } catch (erreur) {
+    return { ok: false, message: messageErreur(erreur, 'l’écriture a échoué') }
+  }
+}

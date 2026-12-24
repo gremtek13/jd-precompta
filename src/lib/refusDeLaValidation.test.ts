@@ -250,6 +250,7 @@ const ECRAN_SEUL: Readonly<Record<string, string>> = {
   'date-impossible': 'La base ne lit pas les pièces.',
   'inventaire-mal-numerote': 'Le refus d’INV3, préparée, pas en production.',
   'ouverture-sans-reprise': 'MVPD7-Q2 : la base ne confronte pas le relevé à la banque.',
+  'soldes-d-ouverture-a-reprendre': 'BANQUE-NEUF-Q1 (A), conception 72 : BANQUENEUF-Q4 (recommandation (B), pas maintenant) — aucun filet en base à la validation, la retenue est d’écran ; la base garantit l’écriture elle-même (sa composition au clic, sa garde).',
   'banque-au-releve-retenue': 'VALID-BANQUE-Q1 (BANQUE_AU_RELEVE_BLOQUANTE_PREVUE levé le 19/12/2026) : une règle d’écran, la base ne confronte pas le relevé à la banque.',
   'ouverture-en-ecart': 'O33-Q1 : la confrontation de l’ouverture au bilan précédent se calcule dans l’application (lib/ouvertureConfrontee.ts).',
   'concordance': 'La base ne recalcule pas la 2035.',

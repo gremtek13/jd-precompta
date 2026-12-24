@@ -2767,6 +2767,31 @@ describe('prealablesDeValidation — la banque par compte bancaire (MCB4)', () =
         + "la balance d'ouverture du dossier, la banque au solde de ces relevés, avant la validation.")
   })
 
+  // BANQUE-NEUF-Q1 (A), conception 72, lot 3 : le compte ajouté dont le premier relevé commence à sa date d'ouverture. Drapeau
+  // baissé, la règle d'hier au caractère près ; levé, `ouverture-sans-reprise` ne le nomme plus, et son solde d'ouverture à
+  // écrire retient la validation (`soldes-d-ouverture-a-reprendre`), jusqu'à ce que ses deux lignes soient au brouillon.
+  it('le solde d’ouverture d’un compte ajouté : drapeau baissé, rien ne change ; levé, le compte sort de l’ouverture sans reprise', () => {
+    const ajoute: LectureDesComptes = { etat: 'lus', comptes: [compteLu('P'), compteLu('B', { ouvert_le: '2025-03-01' })] }
+    const premierP = au31('P', 5000, { id: 'r-jan', periode_debut: '2025-01-01', periode_fin: '2025-01-31', solde_initial: 5000 })
+    const premierB = au31('B', 200, { id: 'r-mars', periode_debut: '2025-03-01', periode_fin: '2025-03-31', solde_initial: 200 })
+    const d = parCompte(ajoute, [premierP, premierB, au31('P', 4880), au31('B', 200)])
+    expect(prealable(d, 'ouverture-sans-reprise')?.message).toContain('Livret pro')
+    expect(prealable(d, 'soldes-d-ouverture-a-reprendre')).toBeUndefined()
+    drapeauDuSolde.leve = true
+    expect(prealable(d, 'ouverture-sans-reprise')?.message).not.toContain('Livret pro')
+    expect(prealable(d, 'soldes-d-ouverture-a-reprendre')).toMatchObject({ bloquant: true, cible: 'informations', nb: 1 })
+    expect(prealable(d, 'soldes-d-ouverture-a-reprendre')?.detail).toContain('« Livret pro » entre au dossier le 01/03/2025')
+    const libelle = "Solde d'ouverture du 512100 au 01/03/2025"
+    const ecrites = [
+      ecriture('so-1', { date: '2025-03-01', compte: PLAN_PAR_DEFAUT.banque, sens: 'debit', montant: 200, libelle, piece_id: null, compte_bancaire_ajoute_id: 'B' }),
+      ecriture('so-2', { date: '2025-03-01', compte: PLAN_PAR_DEFAUT.exploitant, sens: 'credit', montant: 200, libelle, piece_id: null, compte_bancaire_ajoute_id: 'B' }),
+    ]
+    expect(prealable({ ...d, ecritures: [...d.ecritures, ...ecrites] }, 'soldes-d-ouverture-a-reprendre')).toBeUndefined()
+    // Un montant qui ne se recompose plus : à réécrire.
+    const fausses = ecrites.map((e) => ({ ...e, montant: 150 }))
+    expect(prealable({ ...d, ecritures: [...d.ecritures, ...fausses] }, 'soldes-d-ouverture-a-reprendre')?.detail).toContain('le réécrire')
+  })
+
   it('les comptes en cours de lecture ou illisibles suspendent la validation', () => {
     for (const lecture of [{ etat: 'en_cours' }, { etat: 'illisible', motif: 'refus' }] as LectureDesComptes[]) {
       const etat = prealablesDeValidation({ ...donnees(), comptesBancaires: lecture })
@@ -3361,3 +3386,8 @@ describe('prealablesDeValidation — les sorties du registre', () => {
     expect(ids(avecLesSorties({ sorties: SORTIES_SANS_OBJET }))).toContain('dotations-a-ecrire')
   })
 })
+
+// BANQUE-NEUF-Q1 (A) : le drapeau du solde d'ouverture d'un compte ajouté, baissé, joué levé par un accesseur.
+const drapeauDuSolde = vi.hoisted(() => ({ leve: false }))
+vi.mock('./soldeDOuvertureDrapeau', () => ({ get SOLDE_D_OUVERTURE_PREVU() { return drapeauDuSolde.leve } }))
+afterEach(() => { drapeauDuSolde.leve = false })

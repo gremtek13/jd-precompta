@@ -287,6 +287,7 @@ export const REGLES_DES_SORTES = {
   inventaire: 'champsDUneRegularisation',
   libre: 'champsDUneEcritureLibre',
   sortie: 'champsDUneSortie',
+  'solde-d-ouverture': 'champsDuSoldeDOuverture',
 } as const
 
 // ── Une pièce ──
@@ -609,6 +610,15 @@ export function champsDUneEcritureLibre(dateDeLEcriture: string, lignes: readonl
  */
 export function champsDUneSortie(dateDeLEcriture: string, lignes: readonly LigneACaracteriser[], choix: ChoixChampsBnc): ChampsBnc {
   return sansReglementDe(natureDesLignes(lignes), dateDeLEcriture, lignes, choix)
+}
+
+/**
+ * Le solde d'ouverture d'un compte bancaire ajouté (clé `solde-d-ouverture|compte|date`, au jour d'ouverture du compte ; BANQUE-NEUF-Q1
+ * (A), conception 72, lib/soldeDOuvertureDesExports.ts) : un apport de l'exploitant, ou l'inverse d'un découvert, rien n'est payé
+ * ce jour-là — sans règlement, une opération de bilan comme l'éclatement de l'ouverture. Le drapeau baissé, aucune ligne ne la porte.
+ */
+export function champsDuSoldeDOuverture(dateDeLEcriture: string, lignes: readonly LigneACaracteriser[], choix: ChoixChampsBnc): ChampsBnc {
+  return sansReglementDe('Opération de bilan', dateDeLEcriture, lignes, choix)
 }
 
 /**
