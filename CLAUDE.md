@@ -708,7 +708,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   DE HAUSSE DU CHIFFRE D'AFFAIRES (MVP) », « L'ALERTE DU CHIFFRE D'AFFAIRES REPRISE », « L'ALERTE DU CHIFFRE D'AFFAIRES EN
   PRODUCTION ».
   Un mois n'y est reçu que couvert jusqu'à sa fin par un relevé contrôlé cohérent, sur chaque compte qui l'attend (la règle de
-  « Mon année », `moisRecusDuReleve`, COTISR-Q2 (A), 02/12/2026) → « COTISR-Q2 ET COTISR-Q1 ».
+  « Mon année », `moisRecusDuReleve`, COTISR-Q2 (A), 02/12/2026) ; le mois de l'ouverture saisie d'un compte n'est attendu que de `ouvert_le`, celui de sa clôture que jusqu'à `clos_le`, un mouvement hors de ces bornes les élargissant (`joursAttendusDuMois`), « Mon année » comptant le mois d'ouverture en partie (« depuis le … ») → « 25/12/2026 — LE MOIS D'OUVERTURE OU DE CLÔTURE D'UN COMPTE, REÇU SUR SES SEULS JOURS » → « COTISR-Q2 ET COTISR-Q1 ».
 - **Le bouton d'import d'un relevé dit ce qui part** (« Importer N lignes » d'après le même décompte que la phrase, « Aucune ligne à importer » grisé sinon ; `BanqueTab.test.tsx`).
 - **Le seuil du micro-BNC** (BNC-138, 04/12/2026) : un avis de la Vue d'ensemble, hors des anomalies, sans branche client (`lib/regimeSpecialBnc.ts`, une table des seuils par
   millésime) : N-1, sinon N-2, sous le seuil, « relèverait du micro-BNC », les deux au-dessus, de la déclaration contrôlée ; muet en partie, sur une année non couverte, en engagement → « FE-007 ET BNC-138 ».
