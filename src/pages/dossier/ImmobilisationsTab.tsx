@@ -26,6 +26,8 @@ import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { accorderLeGroupe } from '../../lib/pluriel'
 import { montantRetenu } from '../../lib/montantRetenu'
 import { libelleDUnePiece } from '../../lib/libellesDesVentes'
+import { useRegleDuTiersDesPieces } from '../../lib/regleDuTiersDesPiecesLecture'
+import { phraseDuTiersNonLu, pieceAuxEcritures } from '../../lib/tiersDesPiecesEnSante'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { useExercicesValides } from '../../context/ExercicesValidesContext'
 import { biensFiges, dateFigee } from '../../lib/validationExercice'
@@ -111,7 +113,16 @@ const BIEN_REPRIS_VIDE: BienEnEdition = {
 // La suspension d'une inscription — d'une candidate comme d'un bien repris — sur une lecture partielle : une seule phrase.
 const PHRASE_DE_L_INSCRIPTION_SUSPENDUE = 'Inscription suspendue : une lecture est partielle (voir plus haut). Rechargez la page.'
 
-export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode }: { dossierId: string; assujettiTva: boolean; plan: PlanComptable; mode: ModeComptable }) {
+export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode, codeNaf }: {
+  dossierId: string; assujettiTva: boolean; plan: PlanComptable; mode: ModeComptable
+  /** `dossiers.code_naf` tel que la page l'a lu (`undefined` : pas encore lu), sans défaut : la règle du tiers d'une pièce « autre »
+   *  d'un dossier de santé (PATIENT-FEC-Q1) le lit, le drapeau levé seulement. */
+  codeNaf: string | null | undefined
+}) {
+  // LE NOM DU BIEN INSCRIT DEPUIS SA FACTURE se compose sur la pièce préparée (`pieceAuxEcritures`, PATIENT-FEC-Q1) : sa dotation
+  // le recopie dans son libellé, donc au FEC. Le drapeau baissé, la règle d'hier, rien de lu ; levé et pas encore lue, l'inscription
+  // depuis une pièce attend.
+  const tiersDesPieces = useRegleDuTiersDesPieces(dossierId, codeNaf, null)
   const [piecesValidees, setPiecesValidees] = useState<Piece[]>([])
   // Les catégories du dossier et les communes : le poste d'une pièce dit si elle peut être un bien (lib/candidatesImmobilisation.ts).
   const [categories, setCategories] = useState<Categorie[]>([])
@@ -373,6 +384,8 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
   // candidate une pièce déjà immobilisée ou rangée sous un poste qui n'est pas un bien — et le geste partait. Une suspension, la même
   // phrase, pas un bandeau seul (CLAUDE.md, « une lecture partielle ne commande aucune écriture »).
   const inscriptionSuspendue = dotationsIncompletes !== null || lectureIncomplete !== null
+  // L'inscription DEPUIS UNE PIÈCE attend aussi la règle du tiers (le bien repris ne lit aucune pièce).
+  const inscriptionDepuisUnePieceSuspendue = inscriptionSuspendue || tiersDesPieces.nonLue !== null
   const dotationsDuBien = (id: string) => dotations.filter((d) => d.immobilisation.id === id)
 
   // La valeur d'un bien qui ne suit plus sa FACTURE : l'acquisition s'écrit au montant de la facture, les
@@ -451,7 +464,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
   // « déjà enregistrée » d'une inscription qui venait de réussir ; et le bouton revenait avant la relecture.
   async function enregistrer(piece: Piece) {
     // Seconde ceinture : le bouton est grisé, la suspension dite dans la carte.
-    if (inscriptionEnCours.current || inscriptionSuspendue) return
+    if (inscriptionEnCours.current || inscriptionDepuisUnePieceSuspendue) return
     // Seconde ceinture : le bouton d'une saisie refusée est grisé, sa raison dite sur la ligne.
     const refusSaisie = refusDeLaCandidate(piece)
     if (refusSaisie) {
@@ -474,7 +487,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
         nature_id: naturesChoisies[piece.id],
         // Le nom du bien, que sa dotation recopie dans son libellé, donc au FEC : le fournisseur lu, sinon « Pièce du
         // JJ/MM/AAAA », jamais le nom du fichier (JJ1Q1-Q2). Le cabinet le renomme dans le registre.
-        libelle: libelleDUnePiece(piece),
+        libelle: libelleDUnePiece(pieceAuxEcritures(piece, tiersDesPieces.regle)),
         valeur: montantRetenu(piece, assujettiTva),
         date_acquisition: dateDAcquisition(piece),
         duree_annees: dureeSaisie(piece),
@@ -890,6 +903,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
               en trésorerie (BOI-BNC-BASE-40-60-30 ; lib/localEtMaterielProfessionnels.ts). */}
           {phraseDuLocalEtDuMateriel(mode) && <p className="muted">{phraseDuLocalEtDuMateriel(mode)}</p>}
           {inscriptionSuspendue && <p className="error-text">{PHRASE_DE_L_INSCRIPTION_SUSPENDUE}</p>}
+          {!inscriptionSuspendue && tiersDesPieces.nonLue !== null && <p className="muted">{phraseDuTiersNonLu(tiersDesPieces.nonLue)}</p>}
           {/* Dans un conteneur qui défile, comme les autres tableaux : avec le panneau de droite ouvert,
               la colonne du bouton débordait du panneau central et passait sous le volet. Et
               `table-formulaire` : une ligne se REMPLIT, donc dans une carte étroite — téléphone, volet
@@ -940,7 +954,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
                         <span className="muted" style={{ fontSize: '0.85em' }}>{refusCandidate(p)}</span>
                       ) : (
                         <>
-                          <button className="btn btn-outline btn-sm" disabled={saving !== null || inscriptionSuspendue || refusDeLaCandidate(p) !== null} onClick={() => enregistrer(p)}>
+                          <button className="btn btn-outline btn-sm" disabled={saving !== null || inscriptionDepuisUnePieceSuspendue || refusDeLaCandidate(p) !== null} onClick={() => enregistrer(p)}>
                             {saving === p.id ? 'Enregistrement…' : 'Enregistrer comme immobilisation'}
                           </button>
                           {refusDeLaCandidate(p) && (

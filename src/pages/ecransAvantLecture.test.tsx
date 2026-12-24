@@ -471,11 +471,11 @@ const ECRANS: Ecran[] = [
     <Dossier1><ChecklistTab premiereAnneeTenueLue={undefined} premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures dossierId="d1" assujettiTva={false} periodiciteTva="trimestrielle" statutTva={null} modele={TRESORERIE} onNavigate={rien} /></Dossier1>
   ) },
   { nom: 'ClotureTab', fichier: 'pages/dossier/ClotureTab.tsx', rendre: () => (
-    <Dossier1><ClotureTab statutTva={null} dossierId="d1" assujettiTva={false} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} onNavigate={rien} /></Dossier1>
+    <Dossier1><ClotureTab codeNaf={null} statutTva={null} dossierId="d1" assujettiTva={false} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} onNavigate={rien} /></Dossier1>
   ) },
   // Étape VF7c : basculé, Clôture compose les ventes facturées pour la validation — ni préalable ni geste avant leur retour.
   { nom: 'ClotureTab (basculé)', fichier: 'pages/dossier/ClotureTab.tsx', rendre: () => (
-    <Dossier1><ClotureTab statutTva={null} dossierId="d1" assujettiTva={false} periodiciteTva="trimestrielle" ventesParLesFactures modele={TRESORERIE} onNavigate={rien} /></Dossier1>
+    <Dossier1><ClotureTab codeNaf={null} statutTva={null} dossierId="d1" assujettiTva={false} periodiciteTva="trimestrielle" ventesParLesFactures modele={TRESORERIE} onNavigate={rien} /></Dossier1>
   ) },
   { nom: 'ConnexionBancaireCard', fichier: 'pages/dossier/ConnexionBancaireCard.tsx', rendre: () => (
     <Dossier1><ConnexionBancaireCard dossierId="d1" lignes={[]} regles={[]} suspension={null} lectureEnCours={false} frontiere={null} lectureDesComptes={{ etat: 'lus', comptes: [] }} onImported={rien} /></Dossier1>
@@ -483,12 +483,12 @@ const ECRANS: Ecran[] = [
   { nom: 'CotisationsTab', fichier: 'pages/dossier/CotisationsTab.tsx', rendre: () => <Dossier1><CotisationsTab dossierId="d1" modele={{ mode: 'tresorerie', compteNotesDeFrais: '455000', plan: PLAN_PAR_DEFAUT, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT }} exerciceReclame={2026} /></Dossier1> },
   { nom: 'DocumentsTab', fichier: 'pages/dossier/DocumentsTab.tsx', rendre: () => <Dossier1><DocumentsTab dossierId="d1" /></Dossier1> },
   { nom: 'EcrituresTab', fichier: 'pages/dossier/EcrituresTab.tsx', rendre: () => (
-    <Dossier1><EcrituresTab periodiciteTva="trimestrielle" dossierId="d1" dossierNom="Dossier fictif" dossierSiret={null} assujettiTva={false} modele={TRESORERIE} ventesParLesFactures={false} onModeleUpdated={rien} versionDuDossier="2026-11-29T08:00:00Z" onDossierARelire={rien} /></Dossier1>
+    <Dossier1><EcrituresTab codeNaf={null} periodiciteTva="trimestrielle" dossierId="d1" dossierNom="Dossier fictif" dossierSiret={null} assujettiTva={false} modele={TRESORERIE} ventesParLesFactures={false} onModeleUpdated={rien} versionDuDossier="2026-11-29T08:00:00Z" onDossierARelire={rien} /></Dossier1>
   ) },
   // Un dossier qui a BASCULÉ (étape VF4c1) : l'onglet lit aussi ses ventes facturées, et la section qui les écrit n'offre
   // aucun geste avant que le brouillon et elles soient revenus en entier.
   { nom: 'EcrituresTab (ventes facturées)', fichier: 'pages/dossier/EcrituresTab.tsx', rendre: () => (
-    <Dossier1><EcrituresTab periodiciteTva="trimestrielle" dossierId="d1" dossierNom="Dossier fictif" dossierSiret={null} assujettiTva={false} modele={TRESORERIE} ventesParLesFactures onModeleUpdated={rien} versionDuDossier="2026-11-29T08:00:00Z" onDossierARelire={rien} /></Dossier1>
+    <Dossier1><EcrituresTab codeNaf={null} periodiciteTva="trimestrielle" dossierId="d1" dossierNom="Dossier fictif" dossierSiret={null} assujettiTva={false} modele={TRESORERIE} ventesParLesFactures onModeleUpdated={rien} versionDuDossier="2026-11-29T08:00:00Z" onDossierARelire={rien} /></Dossier1>
   ) },
   { nom: 'EncaissementsFactureModal', fichier: 'pages/dossier/EncaissementsFactureModal.tsx', rendre: () => (
     <Dossier1><EncaissementsFactureModal espace="cabinet" acces={ACCES_EN_COURS} compteCaisse="530000" dossierId="d1" facture={facture()} mouvementImpose={null} contrePassationImposee={null} statutTva="redevable" onClose={rien} onUpdated={rien} /></Dossier1>
@@ -603,7 +603,7 @@ const ECRANS: Ecran[] = [
   // Basculé (ligne 28.65) : il lit aussi les sources des écritures de ses ventes facturées, d'où la situation tire les frais
   // d'un mouvement d'encaissements — retenues avec le reste, elles ne laissent rien affirmer ni écrire.
   { nom: 'FinancementTab (basculé)', fichier: 'pages/dossier/FinancementTab.tsx', rendre: () => <Dossier1><FinancementTab plan={PLAN_PAR_DEFAUT} ventesParLesFactures={true} dossierId="d1" assujettiTva={false} modeComptable="tresorerie" /></Dossier1> },
-  { nom: 'ImmobilisationsTab', fichier: 'pages/dossier/ImmobilisationsTab.tsx', rendre: () => <Dossier1><ImmobilisationsTab dossierId="d1" assujettiTva={false} plan={PLAN_PAR_DEFAUT} mode="tresorerie" /></Dossier1> },
+  { nom: 'ImmobilisationsTab', fichier: 'pages/dossier/ImmobilisationsTab.tsx', rendre: () => <Dossier1><ImmobilisationsTab codeNaf={null} dossierId="d1" assujettiTva={false} plan={PLAN_PAR_DEFAUT} mode="tresorerie" /></Dossier1> },
   { nom: 'InformationsTab', fichier: 'pages/dossier/InformationsTab.tsx', rendre: () => (
     <Dossier1><InformationsTab dossierId="d1" dossierNom="Dossier fictif" dossierSiret={null} dossierAdresse={null} dossierCabinetId={null} dossierDenomination={null} dossierRcsVille={null} dossierFormeJuridique={null} dossierCapital={null} dossierCodeNaf={null} onCodeNafUpdated={rien} modele={TRESORERIE} onIdentiteUpdated={rien} versionDuDossier="2026-11-29T08:00:00Z" onDossierARelire={rien} onReglageUpdated={rien} onPlanRelu={rien} onDepartEcrit={rien} dossierPremiereAnneeTenue={undefined} onPremiereAnneeTenueUpdated={rien} /></Dossier1>
   ) },

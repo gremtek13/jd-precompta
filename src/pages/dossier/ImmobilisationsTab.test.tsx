@@ -9,6 +9,7 @@ import type { Categorie, EcritureBrouillon, Immobilisation, NatureImmobilisation
 import { PLAN_DECALE, PLAN_PAR_DEFAUT } from '../../lib/planComptable'
 import { NON_VALIDEE } from '../../test/ecritures'
 import { AvecExercicesValides } from '../../test/exercicesValides'
+import { MOTIF_DU_TIERS_NON_LU, phraseDuTiersNonLu } from '../../lib/tiersDesPiecesEnSante'
 
 // LE REGISTRE DES IMMOBILISATIONS, ET LES DOTATIONS QUI S'EN ÉCRIVENT (ligne 26.6, étape b).
 //
@@ -51,6 +52,10 @@ const faux = vi.hoisted(() => ({
   retenirLectures: false,
   relacher: null as (() => void) | null,
   retenue: null as Promise<void> | null,
+  // Les tables COMPTÉES par une ligne d'en-tête (`select(…, { head: true })`) : la règle du tiers en santé (PATIENT-FEC-Q1) compte
+  // ainsi les imports de l'assurance maladie, le drapeau levé seulement ; leur réponse retenue à la demande.
+  comptesEnTete: [] as string[],
+  comptesRetenus: null as Promise<void> | null,
 }))
 
 vi.mock('../../lib/supabase', async () => {
@@ -96,8 +101,12 @@ vi.mock('../../lib/supabase', async () => {
         let statutDemande: unknown = undefined
         // `.select('id').maybeSingle()` après une mise à jour : la ligne écrite, ou rien quand la version a changé.
         let unSeul = false
+        let enTete = false
         Object.assign(c, {
-          select: () => c,
+          select: (_colonnes?: string, options?: { head?: boolean }) => {
+            if (options?.head) { enTete = true; faux.comptesEnTete.push(table) }
+            return c
+          },
           insert: (v: Record<string, unknown>) => { operation = 'insert'; valeur = v; faux.inserees.push({ table, valeur: v }); return c },
           update: (v: Record<string, unknown>) => { operation = 'update'; valeur = v; faux.modifiees.push({ table, valeur: v }); return c },
           eq: (colonne: string, v: unknown) => {
@@ -112,6 +121,7 @@ vi.mock('../../lib/supabase', async () => {
           order: () => c,
           range: (d: number, f: number) => { debut = d; fin = f; return c },
           then: (suite: (r: { data: unknown[] | null; error: unknown; count: number }) => unknown) => {
+            if (enTete) return (faux.comptesRetenus ?? Promise.resolve()).then(() => ({ data: null, error: null, count: 0 })).then(suite)
             if (operation === 'insert') {
               if (!faux.refusInsertion) {
                 if (table === 'natures_immobilisation') faux.natures.push({ id: `n-${faux.natures.length}`, ordre: 0, ...valeur } as NatureImmobilisation)
@@ -166,6 +176,10 @@ vi.mock('../../lib/cumulRepris', async (original) => {
   return { ...module, get CUMUL_REPRIS_PREVU() { return drapeauCumul.leve } }
 })
 
+// LE TIERS D'UNE PIÈCE « AUTRE » D'UN DOSSIER DE SANTÉ (PATIENT-FEC-Q1) : un accesseur, BAISSÉ comme le vrai (`poser`).
+const drapeauTiers = vi.hoisted(() => ({ leve: false }))
+vi.mock('../../lib/tiersDesPiecesEnSanteDrapeau', () => ({ get TIERS_TU_DES_PIECES_AUTRES_EN_SANTE_PREVU() { return drapeauTiers.leve } }))
+
 // Typés sans `as` : le compilateur confronte chaque champ du jeu d'essai à la table.
 //
 // LE DÉFAUT DU BIEN DÉSIGNE SA PIÈCE ET SA NATURE, comme tout bien que cet écran crée depuis le 01/10/2026 :
@@ -218,12 +232,15 @@ function poser(immos: Immobilisation[], o: { pieces?: Piece[]; ecritures?: Ecrit
   faux.retenirLectures = false
   faux.relacher = null
   faux.retenue = null
+  faux.comptesEnTete = []
+  faux.comptesRetenus = null
   drapeauCumul.leve = false
+  drapeauTiers.leve = false
 }
 
 // Les exercices validés que la page du dossier fournit (DossierDetail) : aucun par défaut.
-const monter = (assujettiTva = false, valides: readonly number[] = []) => render(
-  <AvecExercicesValides annees={valides}><ImmobilisationsTab dossierId="dossier-de-test" assujettiTva={assujettiTva} plan={PLAN_PAR_DEFAUT} mode="tresorerie" /></AvecExercicesValides>,
+const monter = (assujettiTva = false, valides: readonly number[] = [], codeNaf: string | null = null) => render(
+  <AvecExercicesValides annees={valides}><ImmobilisationsTab codeNaf={codeNaf} dossierId="dossier-de-test" assujettiTva={assujettiTva} plan={PLAN_PAR_DEFAUT} mode="tresorerie" /></AvecExercicesValides>,
 )
 
 // L'HORLOGE EST FIXÉE au 1er octobre 2026 : l'exercice en cours décide de ce qui s'écrit, et de ce que la
@@ -850,7 +867,7 @@ describe('ImmobilisationsTab — enregistrer une candidate', () => {
 
   it('tait la subvention d’équipement en engagement', async () => {
     poser([], { pieces: [candidate] })
-    render(<AvecExercicesValides annees={[]}><ImmobilisationsTab dossierId="dossier-de-test" assujettiTva={false} plan={PLAN_PAR_DEFAUT} mode="engagement" /></AvecExercicesValides>)
+    render(<AvecExercicesValides annees={[]}><ImmobilisationsTab codeNaf={null} dossierId="dossier-de-test" assujettiTva={false} plan={PLAN_PAR_DEFAUT} mode="engagement" /></AvecExercicesValides>)
     await screen.findByText(PHRASE_DE_L_INSCRIPTION_AU_REGISTRE)
     expect(screen.queryByText(/Une subvention d’équipement/)).toBeNull()
   })
@@ -866,7 +883,7 @@ describe('ImmobilisationsTab — enregistrer une candidate', () => {
 
   it('tait le local et le matériel en engagement', async () => {
     poser([], { pieces: [candidate] })
-    render(<AvecExercicesValides annees={[]}><ImmobilisationsTab dossierId="dossier-de-test" assujettiTva={false} plan={PLAN_PAR_DEFAUT} mode="engagement" /></AvecExercicesValides>)
+    render(<AvecExercicesValides annees={[]}><ImmobilisationsTab codeNaf={null} dossierId="dossier-de-test" assujettiTva={false} plan={PLAN_PAR_DEFAUT} mode="engagement" /></AvecExercicesValides>)
     await screen.findByText(PHRASE_DE_L_INSCRIPTION_AU_REGISTRE)
     expect(screen.queryByText(/Un local professionnel dont le praticien est propriétaire/)).toBeNull()
   })
@@ -1218,7 +1235,7 @@ describe('ImmobilisationsTab — les natures attendent leur lecture', () => {
 describe('ImmobilisationsTab — sous le plan du dossier', () => {
   it('compose chaque dotation au compte du plan, et la carte le nomme', async () => {
     poser([immobilisation()])
-    render(<AvecExercicesValides annees={[]}><ImmobilisationsTab dossierId="dossier-de-test" assujettiTva={false} plan={PLAN_DECALE} mode="tresorerie" /></AvecExercicesValides>)
+    render(<AvecExercicesValides annees={[]}><ImmobilisationsTab codeNaf={null} dossierId="dossier-de-test" assujettiTva={false} plan={PLAN_DECALE} mode="tresorerie" /></AvecExercicesValides>)
 
     await screen.findByText('Dotations aux amortissements à écrire (2)')
     expect(screen.getByText(/le compte 681110 au débit/)).toBeTruthy()
@@ -1710,5 +1727,53 @@ describe('ImmobilisationsTab — une réponse perdue (connexion coupée)', () =>
     const message = await screen.findByText(/^Dotations écrites : 0 sur 3 avant la coupure\./)
     expect(message.textContent).toMatch(/Avant elle, 1 refus : Véhicule \(2026\) : Accès refusé à ce bien\.$/)
     expect(faux.rpcs.map((r) => r.args.p_immobilisation_id)).toEqual(['a', 'b'])
+  })
+})
+
+// PATIENT-FEC-Q1 : le nom d'un bien inscrit depuis sa pièce passe par la règle du tiers en santé. Une candidate n'est qu'un achat,
+// que la règle ne touche pas : ce qui se garde ici, c'est qu'aucun compte ne part le drapeau baissé, et que levé, l'inscription
+// attend la règle, dite, puis inscrit sous le nom d'hier.
+describe('ImmobilisationsTab — la règle du tiers d’une pièce d’un dossier de santé', () => {
+  const candidate: Piece = {
+    id: 'piece-2', dossier_id: 'dossier-de-test', uploaded_by: null, source: 'upload',
+    storage_path: 'dossier-de-test/facture.pdf', nom_fichier: 'facture.pdf', storage_hash: null,
+    date_piece: '2025-04-02', tiers: 'MATÉRIEL MÉDICAL', montant_ht: 1500, montant_tva: 300,
+    montant_ttc: 1800, devise: 'EUR', montant_devise: null, taux_change: null,
+    conversion_source: null, categorie_id: null, sous_dossier_id: null, type_piece: 'achat',
+    statut: 'validee', confiance: null, superpdp_invoice_id: null, flux_hote: null, flux_id: null, lisible_path: null,
+    identite_numero: null, identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, vente_hors_des_factures: false,
+    created_at: '2025-04-02T09:00:00Z', updated_at: '2025-04-02T09:00:00Z',
+  }
+  const IMPORTS = ['imports_assurance_maladie', 'imports_factures_assurance_maladie']
+
+  it('baissé : aucun compte des imports, l’inscription sous le nom lu', async () => {
+    poser([], { pieces: [candidate] })
+    monter(false, [], '86.90D')
+    fireEvent.change(await screen.findByLabelText('Nature de MATÉRIEL MÉDICAL'), { target: { value: 'n-propre' } })
+    await act(async () => { screen.getByRole('button', { name: 'Enregistrer comme immobilisation' }).click() })
+    await waitFor(() => expect(faux.inserees).toHaveLength(1))
+    expect(faux.inserees[0].valeur.libelle).toBe('MATÉRIEL MÉDICAL')
+    expect(faux.comptesEnTete).toEqual([])
+  })
+
+  it('levé : l’inscription attend la règle et le dit, puis inscrit l’achat sous son nom', async () => {
+    poser([], { pieces: [candidate] })
+    drapeauTiers.leve = true
+    let relacher = () => {}
+    faux.comptesRetenus = new Promise<void>((r) => { relacher = r })
+    monter(false, [], '86.90D')
+    fireEvent.change(await screen.findByLabelText('Nature de MATÉRIEL MÉDICAL'), { target: { value: 'n-propre' } })
+    const bouton = screen.getByRole('button', { name: 'Enregistrer comme immobilisation' })
+    expect(bouton.hasAttribute('disabled')).toBe(true)
+    expect(screen.getByText(phraseDuTiersNonLu(MOTIF_DU_TIERS_NON_LU))).toBeTruthy()
+    await act(async () => { bouton.click() })
+    expect(faux.inserees).toHaveLength(0)
+
+    await act(async () => { relacher(); await faux.comptesRetenus })
+    await waitFor(() => expect(bouton.hasAttribute('disabled')).toBe(false))
+    expect([...faux.comptesEnTete].sort()).toEqual(IMPORTS)
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(faux.inserees).toHaveLength(1))
+    expect(faux.inserees[0].valeur.libelle).toBe('MATÉRIEL MÉDICAL')
   })
 })

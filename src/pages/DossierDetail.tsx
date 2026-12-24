@@ -654,6 +654,7 @@ function PageDuDossier() {
                     onModeleUpdated={(modification) => modifierDossier(id, modification)}
                     versionDuDossier={dossier?.updated_at ?? null}
                     onDossierARelire={relireLeDossier}
+                    codeNaf={dossier ? dossier.code_naf : undefined}
                   />
                 )}
                 {tab === 'statistiques' && modele && <StatistiquesTab dossierId={id} onNavigate={allerA} modele={modele} />}
@@ -692,7 +693,7 @@ function PageDuDossier() {
                   />
                 )}
                 {tab === 'immobilisations' && modele && (
-                  <ImmobilisationsTab dossierId={id} assujettiTva={dossier?.assujetti_tva ?? false} plan={modele.plan} mode={modele.mode} />
+                  <ImmobilisationsTab dossierId={id} assujettiTva={dossier?.assujetti_tva ?? false} plan={modele.plan} mode={modele.mode} codeNaf={dossier ? dossier.code_naf : undefined} />
                 )}
                 {tab === 'cotisations' && modele && <CotisationsTab dossierId={id} modele={modele} exerciceReclame={exerciceReclame ?? anneeCourante} />}
                 {/* L'onglet Inventaire (ligne 35, INV5) : routable le drapeau levé seulement, monté en ENGAGEMENT seulement — un dossier
@@ -718,6 +719,7 @@ function PageDuDossier() {
                     periodiciteTva={dossier.tva_periodicite}
                     modele={modele}
                     ventesParLesFactures={dossier.ventes_par_les_factures === true}
+                    codeNaf={dossier.code_naf}
                     onNavigate={allerA}
                   />
                 )}

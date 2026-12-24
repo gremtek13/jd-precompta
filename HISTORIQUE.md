@@ -61565,3 +61565,11 @@ le tiers d'une pièce de vente et tout nom de fichier ; le pack porte le tiers l
 « Pièces à valider », « Pièces sans date » et la liste de l'écran (packGenerator.test.ts). PATIENT-DEBIT-Q1 : le remboursement d'un patient classé en 628, 622,
 658, 671, en virement personnel ou en 467 et 471 garde le libellé de la banque (`debitVersUnPatientHorsDesClasses7Et41.test.ts`) ; rien ne distingue un patient
 d'un fournisseur personne physique. Aucune correction préparée : chacune retire un usage ; trois fiches au cabinet.
+
+### 24/12/2026 — PATIENT-FEC-Q1 : LES QUATRE ÉCRANS BRANCHÉS, LE DRAPEAU BAISSÉ
+
+(Agent dev ; sans base.) Écritures (Générer, Régénérer, FEC, piste, export, 2035 de la contre-passation), Banque (la contrepartie d'« Associer » et des lots),
+Immobilisations (le nom d'un bien inscrit) et Clôture (la demande de validation) préparent leurs pièces par `pieceAuxEcritures` sous `useRegleDuTiersDesPieces`
+(`lib/regleDuTiersDesPiecesLecture.ts`) : le code NAF de la page, et les imports comptés comme l'assistant les compte, plus ceux que lit la section de Banque.
+Baissé : la règle d'hier, aucune requête (testé). Levé : tant que la règle n'est pas lue, le côté fermé et aucun geste qui écrit, dit (`phraseDuTiersNonLu`).
+Les affichages et le lettrage gardent les pièces lues. Le scanner finit sans exception ; chaque écran a son test des deux états, mutations vérifiées.

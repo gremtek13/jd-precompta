@@ -101,6 +101,7 @@ import { MOTIF_DES_PARTS_PERSONNELLES, partsPersonnellesPourLesMoteurs } from '.
 import { lireLesVehiculesAuReelAvecLesSorties, type LectureDesVehiculesAuReel } from '../../lib/vehiculesAuReelLecture'
 import { motifDesVehiculesAuReel, vehiculesAuReelPourLesMoteurs } from '../../lib/vehiculesAuReelDesMoteurs'
 import { copieDe, partageesDu, type LecturesPartagees } from '../../lib/lecturesPartageesDuDossier'
+import { piecesAuxEcritures, type RegleDuTiersLue } from '../../lib/tiersDesPiecesEnSante'
 
 // LA LECTURE ET LES CALCULS DE CLÔTURE, ÉCRITS UNE FOIS (ligne 41) : la 2035 de chaque exercice, ses contrôles et les
 // préalables de sa validation (lib/prealablesValidation.ts), tirés des mêmes lectures. Clôture les montre et y agit ; la
@@ -110,13 +111,18 @@ import { copieDe, partageesDu, type LecturesPartagees } from '../../lib/lectures
 // `lectures`, sans valeur par défaut : « propres », le crochet lit le dossier au montage et à chaque changement de dossier, comme
 // Clôture l'a toujours fait ; « de_l_appelant », il ne lit rien de lui-même, et l'appelant — l'onglet Révision — lui passe, par
 // `chargerAvec`, les lectures qu'il prend une fois pour la Vue d'ensemble et pour lui (lib/lecturesPartageesDuDossier.ts).
-export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, modele, ventesParLesFactures, lectures }: {
+export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, modele, ventesParLesFactures, lectures, tiersDesPieces }: {
   dossierId: string
   assujettiTva: boolean
   periodiciteTva: PeriodiciteTva
   modele: ModeleComptable
   ventesParLesFactures: boolean
   lectures: 'propres' | 'de_l_appelant'
+  // LA RÈGLE DU TIERS D'UNE PIÈCE « AUTRE » D'UN DOSSIER DE SANTÉ (PATIENT-FEC-Q1, lib/tiersDesPiecesEnSante.ts), tenue par
+  // l'appelant (`useRegleDuTiersDesPieces`, qui seul lit, le drapeau levé) et sans défaut : la demande de validation porte les
+  // colonnes du FEC que la validation fige (`prealablesDeValidation`), composées sur les pièces préparées ; pas encore lue, la
+  // validation attend (`motifValidation`). Le drapeau baissé, la règle d'hier.
+  tiersDesPieces: RegleDuTiersLue
 }) {
   const commencerRelireLesSaisies = useDerniereLecture()
   const modeComptable = modele.mode
@@ -899,6 +905,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
       ?? champsBncIncomplets
       ?? inventaireIncomplet
       ?? conservationIncomplete
+      ?? tiersDesPieces.nonLue
     const entete = { nom: dossier?.nom ?? null, activite: dossier?.libelle_naf ?? null, siret: dossier?.siret ?? null }
     const validationCalculee = (annee: number, formulaire?: { declaration: Declaration2035; valeurs: Map<string, number> }) => {
       const valide = exercicesValides.find((e) => e.annee === annee) ?? null
@@ -910,7 +917,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
       }
       const etat = prealablesDeValidation({
         annee, anneeCourante, aujourdHui: jourAParis, modele, assujettiTva, anneesValidees,
-        lectureIncomplete: motifValidation, piecesValidees, piecesAValider, categories, immobilisations, natures, ecritures,
+        lectureIncomplete: motifValidation, piecesValidees: piecesAuxEcritures(piecesValidees, tiersDesPieces.regle), piecesAValider, categories, immobilisations, natures, ecritures,
         lignes: toutesLesLignes, ventilations, reglements, encaissees, cotisations, vehicules, emprunts, aNouveaux, soldesReportes, declarationsTva,
         periodiciteTva, controlesReleves, comptesBancaires: lectureDesComptes, doublonsTexte, facturesEmises, transmissions,
         // Les factures sources lues en entier pour CE dossier, ou rien : la validation se suspend alors (étape VF6a).
@@ -972,6 +979,8 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     lectureSourcesVentes, lectureCaisse, lectureLibres, lectureSorties, lectureVehiculesAuReel, lecturePartsDesBiens, lectureChampsBnc, notesDeFrais, facturesDejaPayees, lectureDesSaisies, lectureDeLInventaire,
     dossier, lectureIncomplete, ecrituresIncompletes, naturesIncompletes, empruntsIncomplets, validationIncomplete,
     reportesIncomplets, saisiesIncompletes, inventaireIncomplet, conservationDuDossier, conservationIncomplete,
+    // La règle du tiers des pièces, que la demande de validation lit.
+    tiersDesPieces,
   ])
   const {
     piecesSansCategorie, categoriesSansPosteDesSources, ventesFacturees, ventesIncompletes, recettesDeCaisse, caisseIncomplete,

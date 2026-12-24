@@ -56,6 +56,7 @@ import { useGardePanneau, usePanneauDroit } from '../../lib/panneauDroit'
 import PanneauDroit from '../../components/PanneauDroit'
 import BandeauLecturePartielle, { type AccordLecture } from '../../components/BandeauLecturePartielle'
 import { useClotureDuDossier } from './useClotureDuDossier'
+import { useRegleDuTiersDesPieces } from '../../lib/regleDuTiersDesPiecesLecture'
 import { lireLesLecturesPartagees, type LecturesPartagees } from '../../lib/lecturesPartageesDuDossier'
 import { ListePrealables } from './ValidationExerciceCard'
 import type { PrealablesDeLaRevision } from '../../lib/prealablesDeLaRevision'
@@ -359,7 +360,9 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
   // LES PRÉALABLES DE LA VALIDATION (ligne 41) : la lecture et les calculs mêmes de Clôture (useClotureDuDossier), jamais une
   // seconde lecture ni une règle recopiée — la section « Avant de valider l'exercice » dit ce que la carte de Clôture juge.
   // Ses lectures, c'est l'onglet qui les lui passe au montage : celles qu'il prend une fois pour la Vue d'ensemble et pour elle.
-  const cloture = useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, modele, ventesParLesFactures, lectures: 'de_l_appelant' })
+  // La règle du tiers des pièces en santé (PATIENT-FEC-Q1), que les préalables lisent comme Clôture : le drapeau baissé, rien de lu.
+  const tiersDesPieces = useRegleDuTiersDesPieces(dossierId, codeNaf, null)
+  const cloture = useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, modele, ventesParLesFactures, lectures: 'de_l_appelant', tiersDesPieces })
   // Les écritures libres de l'expert-comptable (EL5), que la 2035 de la revue compte : le drapeau baissé, l'absence sans requête.
   const { lu: lectureDesLibres } = useEcrituresLibres(dossierId)
   const { exercices, frontiere } = useExercicesValides()

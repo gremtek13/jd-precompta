@@ -61,6 +61,7 @@ import {
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { useAnnee, useAnneeSiPresente } from '../../context/AnneeContext'
 import { useClotureDuDossier } from './useClotureDuDossier'
+import { useRegleDuTiersDesPieces } from '../../lib/regleDuTiersDesPiecesLecture'
 import { lireLesLecturesPartagees, type LecturesPartagees } from '../../lib/lecturesPartageesDuDossier'
 import type { PrealablesDeLaRevision } from '../../lib/prealablesDeLaRevision'
 import { tuileDesAnomalies } from '../../lib/tuileDesAnomalies'
@@ -126,8 +127,11 @@ export default function ChecklistTab(proprietes: ProprietesDeLaVueDEnsemble) {
 }
 
 function VueDEnsembleAvecLaCloture(proprietes: ProprietesDeLaVueDEnsemble) {
-  const { dossierId, assujettiTva, periodiciteTva, modele, ventesParLesFactures } = proprietes
-  const cloture = useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, modele, ventesParLesFactures, lectures: 'de_l_appelant' })
+  const { dossierId, assujettiTva, periodiciteTva, modele, ventesParLesFactures, codeNaf } = proprietes
+  // La règle du tiers des pièces en santé (PATIENT-FEC-Q1), que les préalables de la validation lisent comme Clôture : le drapeau
+  // baissé, la règle d'hier, rien de lu.
+  const tiersDesPieces = useRegleDuTiersDesPieces(dossierId, codeNaf, null)
+  const cloture = useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, modele, ventesParLesFactures, lectures: 'de_l_appelant', tiersDesPieces })
   const { annee } = useAnnee()
   const exercice = typeof annee === 'number' ? { annee, prealables: cloture.prealablesDeLExercice(annee) } : null
   return <VueDEnsemble {...proprietes} cloture={{ chargerAvec: cloture.chargerAvec, exercice }} />

@@ -5,6 +5,7 @@ import { AnneeProvider } from '../../context/AnneeContext'
 import { ExercicesValidesProvider } from '../../context/ExercicesValidesContext'
 import { modeleDeTest } from '../../test/modeles'
 import { useClotureDuDossier } from './useClotureDuDossier'
+import { REGLE_DU_TIERS_D_HIER } from '../../lib/tiersDesPiecesEnSante'
 
 // UNE SEULE LECTURE DES SORTIES PAR RELECTURE DE CLÔTURE ET DE LA RÉVISION (SORTIE7, 04/12/2026 ; la Révision monte ce même
 // crochet). La 2035, les dotations et les véhicules aux frais réels jugent sur la même lecture des sorties : les véhicules la
@@ -58,6 +59,7 @@ function monter() {
   )
   return renderHook(() => useClotureDuDossier({
     dossierId: 'd1', assujettiTva: false, periodiciteTva: 'trimestrielle', modele: modeleDeTest('tresorerie'), ventesParLesFactures: false, lectures: 'propres',
+    tiersDesPieces: REGLE_DU_TIERS_D_HIER,
   }), { wrapper: enveloppe })
 }
 

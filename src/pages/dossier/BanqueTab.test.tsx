@@ -143,6 +143,9 @@ const faux = vi.hoisted(() => ({
   // base ne rend aucune ligne et le mouvement reste.
   retraitsDeLignes: [] as unknown[],
   retraitDeLigneRefuse: false,
+  // Les tables COMPTÉES par une ligne d'en-tête (`select(…, { head: true })`) : la règle du tiers en santé (PATIENT-FEC-Q1) compte
+  // ainsi les imports de l'assurance maladie, le drapeau levé seulement.
+  comptesEnTete: [] as string[],
 }))
 
 // BanqueTab importe aussi lib/pdfText (import de relevé PDF), qui charge pdf.js — celui-ci touche au
@@ -150,6 +153,9 @@ const faux = vi.hoisted(() => ({
 // jsdom faute de `DOMMatrix`. Aucune fonctionnalité PDF n'est exercée par ce test : le module est
 // donc remplacé, exactement comme `lib/supabase` l'est ci-dessous pour ce qui parle à la base.
 vi.mock('../../lib/pdfText', () => ({ extractPdfLignes: async () => faux.lignesPdf }))
+// LE TIERS D'UNE PIÈCE « AUTRE » D'UN DOSSIER DE SANTÉ (PATIENT-FEC-Q1) : un accesseur, BAISSÉ comme le vrai (`reinitialiser`).
+const drapeauTiers = vi.hoisted(() => ({ leve: false }))
+vi.mock('../../lib/tiersDesPiecesEnSanteDrapeau', () => ({ get TIERS_TU_DES_PIECES_AUTRES_EN_SANTE_PREVU() { return drapeauTiers.leve } }))
 // LE DRAPEAU DU PAIEMENT PAR LA CAISSE (ligne 26.6, étape C9a), ÉCRIT : un accesseur, BAISSÉ par défaut (`reinitialiser`) —
 // l'état d'aujourd'hui, quelle que soit la valeur du module, que la migration lèvera. Levé, la redate d'une pièce écarte la
 // ligne d'une opération de caisse (lib/contrepartieBanque.ts) : les cas « levé » le disent filtre pour filtre.
@@ -247,7 +253,7 @@ vi.mock('../../lib/supabase', async () => {
     let fin = Number.MAX_SAFE_INTEGER
     const c: Record<string, unknown> = {}
     Object.assign(c, {
-      select: () => c,
+      select: (_colonnes?: string, options?: { head?: boolean }) => { if (options?.head) faux.comptesEnTete.push(table); return c },
       // `.select('id').maybeSingle()` après une mise à jour : la ligne écrite, ou rien.
       maybeSingle: () => { unique = true; return c },
       eq: (colonne: string, valeur: unknown) => {
@@ -688,6 +694,8 @@ function reinitialiser() {
   faux.declarations = []
   faux.operationsCaisse = []
   faux.controlesReleves = []
+  faux.comptesEnTete = []
+  drapeauTiers.leve = false
 }
 
 // L'onglet dans la coque du panneau de droite, comme dans l'application : sans elle,
@@ -9209,5 +9217,36 @@ describe('BanqueTab — import : les jumeaux d’un mouvement entré sous un aut
     expect((screen.getByRole('checkbox', { name: /^Importer — 05\/06\/2025.*jour qu’aucun relevé contrôlé ne couvre$/ }) as HTMLInputElement).checked).toBe(true)
     await act(async () => { bouton.click() })
     expect(inserees()).toEqual(['PRLV SEPA URSSAF FICTIVE COTISAT', 'CB PHARMACIE FICTIVE', 'VIR CLIENT DUPONT'])
+  })
+})
+
+// PATIENT-FEC-Q1 : la contrepartie qu'« Associer » écrit pour une pièce « autre » d'un dossier de santé (le code NAF 86.90D de
+// `rendre`) porte « Pièce du JJ/MM/AAAA », le drapeau levé ; baissé, le nom que la pièce porte, comme hier, et aucun compte des
+// imports ne part.
+describe('BanqueTab — le tiers d’une pièce « autre » d’un dossier de santé', () => {
+  const associer = async () => {
+    faux.majImmediate = true
+    faux.pieces = [pieceDeTest({ type_piece: 'autre', tiers: 'Mme PATIENTE FICTIVE' })]
+    faux.ecritures = [{ id: 'e1', compte: '606100' }]
+    rendre()
+    await ouvrir()
+    const bouton = within(volet()).getByRole('button', { name: 'Associer cette pièce' })
+    await waitFor(() => expect(bouton.hasAttribute('disabled')).toBe(false))
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(within(volet()).getByText('Rapproché avec')).toBeTruthy())
+    return faux.insertions.filter((i) => i.table === 'ecritures_brouillon').map((i) => i.valeur.libelle)
+  }
+
+  it('baissé : la contrepartie porte le nom de la pièce, et les imports ne se comptent pas', async () => {
+    reinitialiser()
+    expect(await associer()).toEqual(['Mme PATIENTE FICTIVE'])
+    expect(faux.comptesEnTete).toEqual([])
+  })
+
+  it('levé : la contrepartie porte « Pièce du 01/06/2025 », les imports comptés d’abord', async () => {
+    reinitialiser()
+    drapeauTiers.leve = true
+    expect(await associer()).toEqual(['Pièce du 01/06/2025'])
+    expect([...faux.comptesEnTete].sort()).toEqual(['imports_assurance_maladie', 'imports_factures_assurance_maladie'])
   })
 })

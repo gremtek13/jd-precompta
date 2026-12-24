@@ -1,6 +1,7 @@
 import { avertissementDeLaContrePassation } from '../../lib/caseNegativeDeLaContrePassation'
 import type { EcritureContrePassable, SaisieDeContrePassation } from '../../lib/contrePassationDesEcrituresLibres'
 import type { ModeleComptable } from '../../lib/engagement'
+import type { RegleDuTiersLue } from '../../lib/tiersDesPiecesEnSante'
 import type { PeriodiciteTva } from '../../lib/types'
 import { useClotureDuDossier } from './useClotureDuDossier'
 
@@ -10,6 +11,8 @@ export interface ReglagesDeLa2035 {
   periodiciteTva: PeriodiciteTva
   modele: ModeleComptable
   ventesParLesFactures: boolean
+  /** La règle du tiers des pièces que l'onglet tient (PATIENT-FEC-Q1) : la lecture de Clôture la reçoit sans défaut. */
+  tiersDesPieces: RegleDuTiersLue
 }
 
 // LA CASE QUE LA CONTRE-PASSATION RENDRAIT NÉGATIVE, DITE AVANT LE CLIC (REPBASE2-Q1 (A) ; lib/caseNegativeDeLaContrePassation.ts).
