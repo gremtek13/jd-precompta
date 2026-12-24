@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  detailDesNotesRapprochees, estNoteDeLExploitant, horsDesNotesDeLExploitant, JOURS_DU_REMBOURSEMENT_APRES_LA_NOTE,
+  detailDesNotesRapprochees, ecritureRedateeSansPaiement, estNoteDeLExploitant, horsDesNotesDeLExploitant, JOURS_DU_REMBOURSEMENT_APRES_LA_NOTE,
   JOURS_DU_REMBOURSEMENT_AVANT_LA_NOTE, notesDeFraisRapprochees, notesRembourseesPeutEtre, refusNoteDeFraisAuReleve,
 } from './noteDeFraisEnTresorerie'
 import { JOURS_TOLERANCE, piecesDuMemeMontant } from './appariementBanque'
@@ -114,5 +114,25 @@ describe('la note de frais de l’exploitant en trésorerie (conception 58, § 2
     expect(notesDeFraisRapprochees([note], new Map([['n1', [parCaisse]]]), 'tresorerie', [])).toEqual([])
     expect(notesDeFraisRapprochees([note], new Map(), 'tresorerie', [])).toEqual([])
     expect(detailDesNotesRapprochees([])).toBeUndefined()
+  })
+})
+
+// GEN-Q3 (A), relu le 24/12/2026 : la ligne à l'exploitant ne fait pas une note de frais — la part personnelle d'un achat y est aussi.
+describe('l’écriture d’une pièce que plus aucun paiement ne règle (GEN-Q3)', () => {
+  it('redatée pour la note de frais de l’exploitant qui garde une ligne à son compte, ou dont le compte n’est pas rendu', () => {
+    expect(ecritureRedateeSansPaiement(piece(), 'tresorerie', 1)).toBe(true)
+    expect(ecritureRedateeSansPaiement(piece(), 'tresorerie', null)).toBe(true)
+    expect(ecritureRedateeSansPaiement(piece(), 'tresorerie', 0)).toBe(false)
+  })
+
+  it('retirée pour un achat, même avec une ligne à l’exploitant (sa part personnelle), et pour toute autre pièce', () => {
+    for (const type_piece of ['achat', 'vente', 'autre'] as const) {
+      expect(ecritureRedateeSansPaiement(piece({ type_piece }), 'tresorerie', 1)).toBe(false)
+      expect(ecritureRedateeSansPaiement(piece({ type_piece }), 'tresorerie', null)).toBe(false)
+    }
+  })
+
+  it('jamais en engagement, où l’appelant ne retire ni ne redate rien', () => {
+    expect(ecritureRedateeSansPaiement(piece(), 'engagement', 1)).toBe(false)
   })
 })
