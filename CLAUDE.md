@@ -1557,6 +1557,7 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
 
 ### Comptabilité
 
+- **Le tiers d'une pièce « autre » d'un dossier de santé part au FEC** (EcritureLib ; CompAuxLib en engagement ; piste, ACD, Quadra, TRA, délimité) — établi (`tiersDesPiecesEnSante.test.ts`) ; (A) préparée derrière `TIERS_TU_DES_PIECES_AUTRES_EN_SANTE_PREVU` baissé (`lib/tiersDesPiecesEnSante.ts`, `pieceAuxEcritures`), quatre écrans à brancher (`tiersDesPiecesEnSanteAppelants.test.ts`), sans migration ; un achat garde son tiers, le pack le porte pour tout type (PATIENT-FEC-Q1 ouverte) → « PATIENT-FEC-Q1 : LE TIERS D'UNE PIÈCE « AUTRE » EN SANTÉ ».
 - **Trois portes vers l'écriture** : `categorie_id`, `compte_comptable`, `poste_2035`, à diagnostiquer ensemble ; une
   valeur par défaut connue s'applique d'elle-même.
 - **Chaque mouvement du relevé s'écrit par une fonction SQL qui VÉRIFIE l'écriture composée par l'application**, d'un
