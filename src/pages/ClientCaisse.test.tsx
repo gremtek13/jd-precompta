@@ -261,6 +261,7 @@ describe('la caisse lue en entier', () => {
     render(<MemoryRouter><ClientCaisse /></MemoryRouter>)
     await screen.findByText(/Tes opérations de caisse n'ont pas pu être affichées en entier/)
     expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.queryByTestId('caisse-veille-du-mois')).toBeNull()
     sansBouton('Enregistrer')
     sansBouton('Retirer')
   })
@@ -283,6 +284,22 @@ describe('la caisse lue en entier', () => {
     expect(screen.getByTestId('solde-non-explique').textContent).toBe(SOLDE_NON_EXPLIQUE)
     expect(screen.getByText('Ta caisse')).toBeTruthy()
     expect(screen.queryByRole('table')).not.toBeNull()
+    // Le solde de la veille du mois vient de la caisse rejouée : elle ne se recompose pas, il se tait.
+    expect(screen.queryByTestId('caisse-veille-du-mois')).toBeNull()
+  })
+
+  // Relecture d'écran du 24/12/2026 : le premier « Caisse le soir » d'un mois se lisait sans le solde d'où il part.
+  it('en tête d’un mois qui suit l’ouverture, dit la caisse au soir de la veille', async () => {
+    await monter()
+    expect(screen.getByTestId('caisse-veille-du-mois').textContent).toMatch(/^Caisse au soir du 31\/10\/2026 : 50,00\s€$/)
+    expect(motsDuCabinet(document.body.textContent ?? '')).toEqual([])
+  })
+
+  it('le mois de l’ouverture : la ligne de l’ouverture le dit, pas de solde de la veille', async () => {
+    faux.jours = { 2026: [jour({ jour: '2026-11-01', ouverture: 50, operations: 70, especes_des_factures: 20, encaissements_du_jour: ['e1'], solde: 190 })] }
+    await monter()
+    expect(screen.getByText('Ouverture de ta caisse (reprise par ton cabinet)')).toBeTruthy()
+    expect(screen.queryByTestId('caisse-veille-du-mois')).toBeNull()
   })
 
   it('une caisse qui se recompose : pas de phrase sous le solde (RACLI-Q2 (A))', async () => {

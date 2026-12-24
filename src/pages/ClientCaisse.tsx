@@ -15,7 +15,7 @@ import {
   issueDeLaCoupureDeCaisse, issueDuGesteRefuse, type GesteDeCaisseCoupe, joursDuMois,
   libelleDeLaLigne, ligneVideDuClient, MOIS_DE_L_ANNEE, nomPourLeClient, RAPPEL_DU_BROUILLARD, refusDuGesteDeCaisse, refusDuRetraitDuClient,
   SOLDE_NON_EXPLIQUE,
-  retireesDuMois, saisieDuClient, soldeLuAu, verdictDuFormulaire, verdictDuMoisDuClient,
+  retireesDuMois, saisieDuClient, soldeDeLaVeilleDuMois, soldeLuAu, verdictDuFormulaire, verdictDuMoisDuClient,
   type FormulaireDuClient, type GenreDuClient, type OperationDuClient,
 } from '../lib/caisseClient'
 import { lireLaCaisseDuClient, lireLesDepotsDesPieces, type DepotsDesPieces, type LectureDeLaCaisseDuClient } from '../lib/caisseClientLecture'
@@ -435,6 +435,7 @@ export default function ClientCaisse() {
               enCours={enCours}
               raisonFermee={ouverture && !ouverture.ouverte ? ouverture.raison : null}
               nonRecomposee={rejouee !== null && rejouee.etat === null}
+              etatRejoue={rejouee?.etat ?? null}
               figee={figee === true}
               dossierRejoue={dossier}
               onCorriger={preparerLaCorrection}
@@ -612,6 +613,8 @@ interface ProprietesCaisse {
   figee: boolean
   /** La caisse ne se recompose pas sur ce qui a été lu (RACLI-Q2 (A)) : le solde reste, la phrase le dit. */
   nonRecomposee: boolean
+  /** La caisse rejouée et confrontée au solde de la base ; nulle quand elle ne se recompose pas. */
+  etatRejoue: NonNullable<ReturnType<typeof caisseRejouee>['etat']> | null
   dossierRejoue: ReturnType<typeof dossierDuClient> | null
   onCorriger: (o: OperationDuClient) => void
   onRetirer: (o: OperationDuClient) => void
@@ -625,6 +628,7 @@ function Caisse(p: ProprietesCaisse) {
   const operations = p.lecture.operations.lignes
   const duMois = joursDuMois(jours, operations, p.prefixeDuMois)
   const retirees = retireesDuMois(operations, p.prefixeDuMois)
+  const veilleDuMois = soldeDeLaVeilleDuMois(p.etatRejoue, jours, p.prefixeDuMois)
   const jourDuSolde = p.annee === p.anneeEnCours ? p.aujourdhui : `${p.annee}-12-31`
   const nomDuMois = `${MOIS_DE_L_ANNEE[p.moisAffiche - 1]} ${p.annee}`
   // « d’août », « d’avril », « d’octobre » : la préposition élidée devant une voyelle (« à la fin de août » se lisait à 390 px).
@@ -648,6 +652,11 @@ function Caisse(p: ProprietesCaisse) {
       </div>
 
       <h3>{nomDuMois.charAt(0).toUpperCase() + nomDuMois.slice(1)}</h3>
+      {veilleDuMois && (
+        <p data-testid="caisse-veille-du-mois" style={{ marginTop: 0 }}>
+          Caisse au soir du {jourDit(veilleDuMois.veille)} : <strong>{euros(veilleDuMois.centimes)}</strong>
+        </p>
+      )}
       <div className="card table-scroll" style={{ padding: 0 }}>
         {duMois.length === 0 ? (
           <div className="empty-state">Ta caisse n’a bougé aucun jour {deMois}.</div>
