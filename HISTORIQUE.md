@@ -61477,3 +61477,11 @@ remboursée. Tous concordent à l'euro avec la 2035 de l'application ; aucun dé
 faits, corrigés : une écriture libre hors de la 2035 sur un compte des achats (606100) comptait en BA — le fait `piecesHorsDeLa2035` (par
 PieceRef) la dit ; la CSG-CRDS d'une échéance remboursée s'ajoutait à la CSG payée (`faitsDeLAnneeTiree` et `outils/repetition/enBase.mts`) au
 lieu de s'en retrancher (BV de deux fois sa part). Le virement entre deux 512 ne touche aucune case. CC reste hors du champ de l'outil.
+
+### 24/12/2026 — RELECTURE ADVERSE DES DEUX ACCÉLÉRATIONS DU RAPPROCHEMENT
+
+Contre-épreuve (`rapprochementContreEpreuve.test.ts`) : l'implémentation d'avant (d33a63d4~1) recopiée en oracle naïf, confrontée sur 3 000 dossiers
+tirés (36 000 mouvements : tiers courts, vides, accentués, préfixes de cinq lettres partagés, montants au centime, devises, restes, rejets) et, pour la
+vente, `mouvementsCites` rendu inopérant sur 3 000 dossiers basculés (encaissements détachés, contre-passés, retirés, d'avant la bascule). Aucune
+différence ; quatre mutations (cinq lettres → six, l'écart de l'index à zéro, les cités sans contre-passations, le sens du tiers) mordent ; la
+cinquième (la date retirée du filtre des libres) est équivalente. Gain au même instant : 584 / 2 520 → 39 / 71 ms ; hors des lots 24 / 37 → 2,5 / 8.
