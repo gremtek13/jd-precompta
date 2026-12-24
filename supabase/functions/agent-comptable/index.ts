@@ -601,6 +601,17 @@ function phraseDesBanquesInconnues(banques: BanquesDuDossier, sansBanque: number
 }
 // ── FIN BANQUES DU DOSSIER ───────────────────────────────────────────────────────────────────────
 
+// LE DRAPEAU DU SOLDE D'OUVERTURE D'UN COMPTE BANCAIRE AJOUTÉ (BANQUE-NEUF-Q1 (A), conception 72). L'assistant n'importe rien de
+// src/lib : `SOLDE_D_OUVERTURE_PREVU` redit ici celui de src/lib/soldeDOuvertureDrapeau.ts (agentComptableSoldeDOuverture.test.ts
+// rougit s'ils divergent), et se lève avec lui, dans le commit qui range la préparée n° 69, l'assistant redéployé. Baissé,
+// `lister_ecritures` ne demande pas la colonne `compte_bancaire_ajoute_id` — elle n'existe pas avant la migration, et la demander
+// ferait échouer chaque lecture —, la description de l'outil et la consigne restent celles d'hier : l'assistant d'hier, à l'octet
+// près. Levé, la colonne lue, la ligne se nomme au modèle par le bloc PIÈCES DE VENTE (`nomDuSoldeDOuverture`), et la description
+// et la consigne disent ce qu'elle est. Aucun contrôle de `points_a_traiter` ne la lit : elle n'a ni pièce, ni mouvement, ni aucune
+// des sources qu'ils regroupent, et ne fait ni « sans contrepartie », ni « déséquilibrée », ni « à régénérer » — comme src/lib, où
+// elle ne compte que dans la balance, le FEC (OD) et la piste d'audit, jamais comme une rupture.
+const SOLDE_D_OUVERTURE_PREVU = false
+
 // ── DÉBUT FACTURES SOURCES ───────────────────────────────────────────────────────────────────────
 // L'EXEMPLAIRE D'UNE FACTURE SOURCE NE COMPTE NULLE PART — copié de src/lib/facturesSources.ts (chantier EC-Q3, étape
 // VF6a ; repris par l'assistant à l'étape VF9b, ligne 28.65). Désignée exemplaire d'une facture ou d'un avoir SOURCE de sa
@@ -4725,7 +4736,9 @@ const TOOLS: Anthropic.Tool[] = [
       + (INVENTAIRE_EXPORTE ? " Une ligne d'une écriture d'inventaire (journal OD, une régularisation du 31 décembre ou son extourne du 1er janvier suivant) part aussi sans libellé : il porte l'objet saisi par le cabinet, qui n'est pas transmis — ce n'est pas l'écriture restée d'une pièce supprimée ; lister_inventaire la décrit par sa nature, ses comptes et son montant." : "")
       // EL6 : la ligne d'une écriture libre de l'expert-comptable, nommée par son numéro, jamais par ce qu'il a saisi.
       + " Celui d'une ligne d'une écriture libre de l'expert-comptable (source « ecriture_libre », journal OD) se recompose de son numéro et de sa date (« Écriture libre EL2026-0003 du 31/12/2026 », « Extourne de l'écriture libre EL2026-0003 au 01/01/2027 ») : le libellé et le motif saisis par l'expert ne sont pas transmis ; lister_ecritures_libres la décrit."
-      + (COMPTES_BANCAIRES_PREVUS ? " Celui d'une ligne qui éclate au 1er janvier l'ouverture de la banque entre les comptes bancaires se recompose du 512 du compte qu'elle ouvre et du jour du relevé (« Ouverture du 512100 au relevé du 31/12/AAAA ») : le nom du compte bancaire n'est pas transmis." : ""),
+      + (COMPTES_BANCAIRES_PREVUS ? " Celui d'une ligne qui éclate au 1er janvier l'ouverture de la banque entre les comptes bancaires se recompose du 512 du compte qu'elle ouvre et du jour du relevé (« Ouverture du 512100 au relevé du 31/12/AAAA ») : le nom du compte bancaire n'est pas transmis." : "")
+      // BANQUE-NEUF : la ligne du solde d'ouverture d'un compte bancaire ajouté, le drapeau levé seulement ; baissé, la description d'hier.
+      + (SOLDE_D_OUVERTURE_PREVU ? " Celui d'une ligne du solde d'ouverture d'un compte bancaire ajouté (au 512 où sa banque s'écrit ce jour-là, ou au compte de l'exploitant) se recompose de sa date et de son montant (« Solde d'ouverture d'un compte bancaire ajouté du JJ/MM/AAAA, 0,00 € ») : le nom du compte bancaire n'est pas transmis ; ce n'est pas une ligne rattachée à rien." : ""),
     input_schema: {
       type: "object",
       properties: {
@@ -5193,6 +5206,19 @@ export function dossierDeSanteAuModele(codeNaf: string | null | undefined, impor
 // la ligne lue, qui se juge comme hier — une telle ligne, si la restauration en écrivait une, serait rattachée à rien, et se
 // tairait. C'est pourquoi elle n'est pas parmi les RATTACHEMENTS, que toute ligne doit porter.
 //
+// LE SOLDE D'OUVERTURE D'UN COMPTE BANCAIRE AJOUTÉ NE NOMME NI SON COMPTE NI SA BANQUE (BANQUE-NEUF-Q1 (A), conception 72 ; la
+// préparée n° 69). L'écriture de deux lignes qui porte, au jour où un compte entre au dossier, le solde initial de son relevé au 512
+// où sa banque s'écrit ce jour, face au compte de l'exploitant (`ecrire_solde_d_ouverture`), a une source à elle :
+// `compte_bancaire_ajoute_id`, sans aucune autre (`ecritures_brouillon_solde_d_ouverture_sans_autre_source`). La base compose son
+// libellé du 512 du compte et de sa date, mais une ligne restaurée porte celui qu'on lui a donné, et le libellé du compte est un texte
+// libre que le client « Banque » lit : rien de cela ne part. La ligne se nomme par son GENRE, sa DATE et son MONTANT (« Solde
+// d'ouverture d'un compte bancaire ajouté du 15/03/2027, 1250,00 € »), tirés d'elle seule — aucun embarquement : la clé neuve est la
+// seconde entre le brouillon et les comptes bancaires, et un embarquement de plus devrait nommer sa relation —, et sa source est
+// `solde_d_ouverture`. Ce n'est pas une ligne rattachée à rien. Le côté fermé : une date qui ne se lit pas, ou un montant qui ne dit
+// rien (absent, nul, négatif, ou qui n'est pas un nombre : la base l'écrit en valeur absolue), aucun libellé. LE DRAPEAU : la colonne
+// n'existe pas avant la migration, et `lister_ecritures` ne la lit que `SOLDE_D_OUVERTURE_PREVU` levé ; baissé, la clé est absente de
+// la ligne lue, qui se juge comme hier (rattachée à rien). Comme l'ouverture éclatée, elle n'est pas parmi les RATTACHEMENTS.
+//
 // L'ÉCRITURE LIBRE DE L'EXPERT-COMPTABLE NE DIT NI SON LIBELLÉ NI SON MOTIF (EL6 ; conception 54, § 5.9 ; la règle de VF9CQ1).
 // Une écriture libre (journal OD, ligne 26.9) porte un libellé et un motif que l'expert a saisis, des textes libres du cabinet qui
 // peuvent nommer un client — chez un praticien, un patient —, et ses lignes au brouillon reprennent le libellé. Aucun ne part au
@@ -5231,7 +5257,8 @@ export function dossierDeSanteAuModele(codeNaf: string | null | undefined, impor
 // LA SOURCE D'UNE LIGNE se lit dans ses RATTACHEMENTS (`RATTACHEMENTS_D_UNE_LIGNE` : chaque clé étrangère de
 // `ecritures_brouillon` vers ce qui l'a produite, le dossier excepté), dans l'ordre de VF9c : la facture ou l'avoir,
 // l'encaissement, la pièce, le mouvement (une ligne de pièce ou de vente facturée ne recopie jamais le libellé de la banque),
-// l'opération de caisse (étape C5), l'ouverture éclatée (MCB5g), l'écriture libre (EL6), puis une écriture que l'application compose sans eux (une dotation, un forfait
+// l'opération de caisse (étape C5), l'ouverture éclatée (MCB5g), le solde d'ouverture d'un compte ajouté (BANQUE-NEUF), l'écriture
+// libre (EL6), puis une écriture que l'application compose sans eux (une dotation, un forfait
 // kilométrique, une liquidation de TVA, une cotisation payée depuis le compte personnel), qui garde le sien. Le côté fermé : une ligne lue sans l'un de ses
 // rattachements, ou sans sa pièce, son mouvement et son opération de caisse embarqués, n'a aucun libellé ; un mouvement que la lecture n'a pas rendu,
 // ou dont le montant ne dit pas le sens, n'en donne aucun ; ni la ligne d'une vente facturée d'un dossier qui ne lit pas ses
@@ -5284,6 +5311,9 @@ const RATTACHEMENTS_D_UNE_LIGNE: readonly string[] = [
 
 // La source d'une écriture qui éclate l'ouverture de la banque (MCB5g) : lue le drapeau des comptes bancaires levé seulement.
 const RATTACHEMENT_DE_L_OUVERTURE = "ouverture_compte_bancaire_id"
+
+// La source du solde d'ouverture d'un compte bancaire ajouté (BANQUE-NEUF-Q1 (A)) : lue `SOLDE_D_OUVERTURE_PREVU` levé seulement.
+const RATTACHEMENT_DU_SOLDE_D_OUVERTURE = "compte_bancaire_ajoute_id"
 
 // Les mots d'une opération de caisse, par son genre — ceux de la contrainte `operations_caisse_genre` (étape C5). Un genre que
 // la base gagnerait n'a pas de mots : sa ligne se tait jusqu'à ce qu'on l'ait jugé. Une table, pas un objet : un genre
@@ -5381,6 +5411,15 @@ function nomDeLOuvertureEclatee(compte: unknown, date: unknown): string | null {
   if (typeof compte !== "string" || !/^512\d{3}$/.test(compte)) return null
   if (typeof date !== "string" || !/^\d{4}-01-01$/.test(date)) return null
   return `Ouverture du ${compte} au relevé du 31/12/${String(Number(date.slice(0, 4)) - 1).padStart(4, "0")}`
+}
+
+// Le nom d'une ligne du SOLDE D'OUVERTURE d'un compte bancaire ajouté (BANQUE-NEUF-Q1 (A)) : son genre, sa date — le jour où le
+// compte entre au dossier — et son montant sans signe, le sens étant celui de la ligne. Aucun d'une date qui ne se lit pas, ni d'un
+// montant absent, nul, négatif ou qui n'est pas un nombre (la base écrit la valeur absolue du solde).
+function nomDuSoldeDOuverture(date: unknown, montant: unknown): string | null {
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null
+  if (typeof montant !== "number" || montant <= 0 || !Number.isFinite(montant)) return null
+  return `Solde d'ouverture d'un compte bancaire ajouté du ${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}, ${montant.toFixed(2).replace(".", ",")} €`
 }
 
 // Le numéro d'une écriture libre (EL6) : « EL<exercice>-<rang sur quatre chiffres> », un rang au-delà de 9999 gardant tous ses
@@ -5540,8 +5579,8 @@ function libelleDUneLigneLibre(ligne: Record<string, unknown>): string | null {
 // Le libellé et la SOURCE d'une ligne, dans l'ordre de ses rattachements (VF9c) : la facture ou l'avoir, l'encaissement — leur
 // libellé se RECOMPOSE de leur numéro, comme l'application l'écrit moins son client, et ne se dit pas quand la lecture ne les
 // a pas rendus, ou d'un dossier qui ne lit pas ses ventes —, la pièce, le mouvement — ses encaissements le classent, ou non —,
-// l'opération de caisse (étape C5), l'ouverture éclatée (MCB5g), une écriture que l'application compose sans pièce ni
-// mouvement ; puis rien : une ligne
+// l'opération de caisse (étape C5), l'ouverture éclatée (MCB5g), le solde d'ouverture d'un compte ajouté (BANQUE-NEUF), une
+// écriture que l'application compose sans pièce ni mouvement ; puis rien : une ligne
 // rattachée à rien (VF9CQ1-Q2).
 function libelleEtSource(ligne: Record<string, unknown>, ventes: VentesNommees | null, sante: boolean): { libelle: string | null; source: string | null } {
   if (!RATTACHEMENTS_D_UNE_LIGNE.every((c) => c in ligne) || !("pieces" in ligne) || !("lignes_bancaires" in ligne)
@@ -5566,6 +5605,7 @@ function libelleEtSource(ligne: Record<string, unknown>, ventes: VentesNommees |
   }
   if (ligne.operation_caisse_id != null) return { libelle: libelleDUneLigneDeCaisse(ligne), source: "caisse" }
   if (ligne[RATTACHEMENT_DE_L_OUVERTURE] != null) return { libelle: libelleDUneLigneDOuverture(ligne), source: "ouverture_eclatee" }
+  if (ligne[RATTACHEMENT_DU_SOLDE_D_OUVERTURE] != null) return { libelle: nomDuSoldeDOuverture(ligne.date, ligne.montant), source: "solde_d_ouverture" }
   if (ligne.ecriture_libre_id != null) return { libelle: libelleDUneLigneLibre(ligne), source: "ecriture_libre" }
   if (ligne.immobilisation_id != null || ligne.vehicule_id != null || ligne.declaration_tva_id != null || ligne.cotisation_id != null) {
     return { libelle: libelleDuBrouillon(ligne), source: null }
@@ -5576,7 +5616,7 @@ function libelleEtSource(ligne: Record<string, unknown>, ventes: VentesNommees |
 // Ce que le modèle reçoit d'une ligne du brouillon, ÉCRIT ici : ses colonnes d'hier — la date, le compte, le libellé, le sens,
 // le montant, la pièce — et, d'un dossier qui lit ses ventes facturées (`ventes`, VF9c), sa source : la pièce, la facture,
 // l'avoir, l'encaissement, le mouvement que ses encaissements classent, l'opération de caisse (étape C5), l'ouverture éclatée
-// (MCB5g), l'écriture libre (EL6), ou rien (`null`)
+// (MCB5g), le solde d'ouverture d'un compte ajouté (BANQUE-NEUF), l'écriture libre (EL6), ou rien (`null`)
 // pour une autre écriture sans pièce que la consigne décrit. La source d'une écriture libre se dit aussi d'un dossier qui ne lit
 // pas ses ventes : elle seule ; ses autres lignes partent comme hier. Rien de ce qui n'a été lu que pour décider ne part : ni la
 // pièce, ni le mouvement, ni l'opération de caisse, ni le compte bancaire, ni l'écriture libre embarqués, ni les rattachements.
@@ -5812,7 +5852,10 @@ async function executerOutil(ctx: OutilContexte, nom: string, input: Record<stri
     // source d'une écriture qui éclate l'ouverture de la banque, avec le 512 de son compte bancaire, par la clé étrangère de
     // `ouverture_compte_bancaire_id` : rien d'autre du compte, ni son libellé ni la fin de son identifiant. Baissé, la
     // sélection d'hier, à l'octet près.
-    let q = admin.from("ecritures_brouillon").select(COMPTES_BANCAIRES_PREVUS ? "date, compte, libelle, sens, montant, piece_id, ligne_bancaire_id, facture_id, encaissement_id, immobilisation_id, vehicule_id, declaration_tva_id, cotisation_id, operation_caisse_id, ecriture_libre_id, ecritures_libres(exercice, numero, date), operations_caisse(genre, date, montant), pieces(type_piece, date_piece, montant_ttc), lignes_bancaires(date, montant, encaissements_de_factures, ecritures_brouillon(compte, facture_id, encaissement_id)), ouverture_compte_bancaire_id, comptes_bancaires!ecritures_brouillon_ouverture_compte_bancaire(compte)" : "date, compte, libelle, sens, montant, piece_id, ligne_bancaire_id, facture_id, encaissement_id, immobilisation_id, vehicule_id, declaration_tva_id, cotisation_id, operation_caisse_id, ecriture_libre_id, ecritures_libres(exercice, numero, date), operations_caisse(genre, date, montant), pieces(type_piece, date_piece, montant_ttc), lignes_bancaires(date, montant, encaissements_de_factures, ecritures_brouillon(compte, facture_id, encaissement_id))", { count: "exact" }).eq("dossier_id", dossierId)
+    // BANQUE-NEUF : et, `SOLDE_D_OUVERTURE_PREVU` levé seulement — la colonne n'existe pas avant la préparée n° 69 —, la source du
+    // solde d'ouverture d'un compte bancaire ajouté, sa seule colonne, rien d'embarqué (le bloc PIÈCES DE VENTE nomme la ligne de sa
+    // date et de son montant). Baissé, la sélection des comptes bancaires, à l'octet près.
+    let q = admin.from("ecritures_brouillon").select(SOLDE_D_OUVERTURE_PREVU ? "date, compte, libelle, sens, montant, piece_id, ligne_bancaire_id, facture_id, encaissement_id, immobilisation_id, vehicule_id, declaration_tva_id, cotisation_id, operation_caisse_id, ecriture_libre_id, ecritures_libres(exercice, numero, date), operations_caisse(genre, date, montant), pieces(type_piece, date_piece, montant_ttc), lignes_bancaires(date, montant, encaissements_de_factures, ecritures_brouillon(compte, facture_id, encaissement_id)), ouverture_compte_bancaire_id, comptes_bancaires!ecritures_brouillon_ouverture_compte_bancaire(compte), compte_bancaire_ajoute_id" : COMPTES_BANCAIRES_PREVUS ? "date, compte, libelle, sens, montant, piece_id, ligne_bancaire_id, facture_id, encaissement_id, immobilisation_id, vehicule_id, declaration_tva_id, cotisation_id, operation_caisse_id, ecriture_libre_id, ecritures_libres(exercice, numero, date), operations_caisse(genre, date, montant), pieces(type_piece, date_piece, montant_ttc), lignes_bancaires(date, montant, encaissements_de_factures, ecritures_brouillon(compte, facture_id, encaissement_id)), ouverture_compte_bancaire_id, comptes_bancaires!ecritures_brouillon_ouverture_compte_bancaire(compte)" : "date, compte, libelle, sens, montant, piece_id, ligne_bancaire_id, facture_id, encaissement_id, immobilisation_id, vehicule_id, declaration_tva_id, cotisation_id, operation_caisse_id, ecriture_libre_id, ecritures_libres(exercice, numero, date), operations_caisse(genre, date, montant), pieces(type_piece, date_piece, montant_ttc), lignes_bancaires(date, montant, encaissements_de_factures, ecritures_brouillon(compte, facture_id, encaissement_id))", { count: "exact" }).eq("dossier_id", dossierId)
     if (typeof input.compte === "string" && input.compte) q = q.eq("compte", input.compte)
     if (date_debut) q = q.gte("date", date_debut).lte("date", date_fin!)
     const { data, error, count } = await q.order("date", { ascending: false }).limit(limite)
@@ -6725,7 +6768,8 @@ Règles impératives :
 - Une DOTATION AUX AMORTISSEMENTS s'écrit au 31 décembre de son exercice, sans pièce ni mouvement : le ${plan.dotations_amortissements} au débit, le compte d'amortissement du bien (28…) au crédit, au journal des opérations diverses, avec le tableau d'amortissement du bien pour justificatif. Elle compte prorata temporis depuis la mise en service du bien, en case CH de la 2035.${CUMUL_REPRIS_PREVU ? " Celle d'un bien repris qui porte le cumul de son ancien tableau d'amortissement continue depuis lui : la valeur nette restante répartie sur la durée qui reste du plan." : ""}${ECRITURES_DES_SORTIES_PREVUES ? " Un bien sorti du registre (cédé, mis au rebut, repris par l'exploitant) n'a plus de dotation au 31 décembre l'année de sa sortie ni après : l'écriture de sa sortie porte la dotation de cette année, jusqu'à la veille." : ""} Ce n'est pas une anomalie.
 - Le FORFAIT KILOMÉTRIQUE d'un véhicule du cadre 7 s'écrit au 31 décembre de son exercice, sans pièce ni mouvement : l'indemnité du barème au débit du ${plan.indemnites_kilometriques}, au crédit du compte du dirigeant — ${dossierRow.mode_comptable === "engagement" ? dossierRow.compte_notes_de_frais : `${plan.exploitant} Compte de l'exploitant`} —, au journal des opérations diverses, avec le barème kilométrique de l'année pour justificatif. Il compte en case BJ de la 2035, et les frais de ce véhicule ne figurent alors à aucun autre poste. Ce n'est pas une anomalie.
 - Une DÉCLARATION DE TVA enregistrée s'écrit au dernier jour de sa période, sans pièce ni mouvement, au journal des opérations diverses : sa LIQUIDATION retire la TVA collectée (${plan.tva_collectee}) et déductible (${plan.tva_deductible}, ${plan.tva_immobilisations}) de la période, porte la TVA à payer au ${plan.tva_a_decaisser} TVA à décaisser — un crédit reporté au ${plan.credit_tva_a_reporter}, un remboursement demandé au ${plan.remboursement_tva_demande} — et l'arrondi à l'euro de la CA3 au ${plan.arrondi_charge} ou au ${plan.arrondi_produit}. Son PRÉLÈVEMENT, rapproché de la déclaration, débite le ${plan.tva_a_decaisser} face au ${plan.banque} ; le REMBOURSEMENT d'un crédit par le Trésor crédite le ${plan.remboursement_tva_demande} : ni charge ni recette, et rien de cela n'est une anomalie. Une période terminée dont la déclaration n'est pas enregistrée garde sa TVA aux comptes 4457 et 4456 : c'est un point à traiter.
-- Une ÉCRITURE LIBRE DE L'EXPERT-COMPTABLE (onglet Écritures, journal des opérations diverses, numérotée « EL<exercice>-<rang> ») est une décision qu'il passe lui-même, sans pièce ni mouvement du relevé : son justificatif est l'état des écritures libres de l'exercice et, quand elle en cite une, sa pièce — ce n'est pas une anomalie, ni une écriture rattachée à rien. Ses lignes sont dans la balance comme toutes les autres${dossierRow.mode_comptable === "engagement" ? "" : " ; une ligne de charge ou de produit compte dans la 2035 sous le poste que l'expert a choisi, à sa date, ou reste hors de la 2035 s'il l'en a sortie"}. Son libellé et son motif, saisis par l'expert, ne te sont pas transmis : ne les demande pas, ne les devine pas, nomme-la par son numéro (lister_ecritures_libres la décrit). Tu n'en écris jamais une : propose-la, l'expert la passe.
+- Une ÉCRITURE LIBRE DE L'EXPERT-COMPTABLE (onglet Écritures, journal des opérations diverses, numérotée « EL<exercice>-<rang> ») est une décision qu'il passe lui-même, sans pièce ni mouvement du relevé : son justificatif est l'état des écritures libres de l'exercice et, quand elle en cite une, sa pièce — ce n'est pas une anomalie, ni une écriture rattachée à rien. Ses lignes sont dans la balance comme toutes les autres${dossierRow.mode_comptable === "engagement" ? "" : " ; une ligne de charge ou de produit compte dans la 2035 sous le poste que l'expert a choisi, à sa date, ou reste hors de la 2035 s'il l'en a sortie"}. Son libellé et son motif, saisis par l'expert, ne te sont pas transmis : ne les demande pas, ne les devine pas, nomme-la par son numéro (lister_ecritures_libres la décrit). Tu n'en écris jamais une : propose-la, l'expert la passe.${SOLDE_D_OUVERTURE_PREVU ? `
+- Le SOLDE D'OUVERTURE D'UN COMPTE BANCAIRE AJOUTÉ (un compte entré au dossier après la validation d'une année, dont le premier relevé part d'un solde) s'écrit au jour où le compte entre au dossier, sans pièce ni mouvement, au journal des opérations diverses : le solde initial du relevé qui commence ce jour, au 512 où la banque de ce compte s'écrit ce jour-là, face au ${plan.exploitant} Compte de l'exploitant — un apport de l'exploitant, ou l'inverse pour un découvert. Ni recette ni dépense, il ne compte pas dans la 2035 ; ce n'est pas une anomalie, ni une écriture rattachée à rien. Il ne s'écrit que par le geste du cabinet, dans la carte « Comptes bancaires » de l'onglet Informations.` : ""}
 - Une ÉCHÉANCE DE COTISATION rapprochée d'un mouvement s'écrit face au ${plan.banque}, sans pièce : la cotisation au ${plan.cotisations_exploitant} (cotisations sociales personnelles de l'exploitant)${dossierRow.mode_comptable === "engagement" ? "" : ` et sa CSG-CRDS, quand elle est saisie, au ${plan.exploitant} Compte de l'exploitant ; elle compte dans la 2035 à la date et au montant du prélèvement, et une échéance que rien ne paie compte à son échéance`}${AUTRES_IMPOTS_DES_COTISATIONS_PREVUS ? ` ; sa part « autres impôts » — la contribution à la formation professionnelle et la CURPS que l'Urssaf appelle avec elle —, quand elle est saisie, va au ${plan.autres_impots ?? ""} (autres impôts), en BS sur la 2035 et non en BK, en trésorerie comme en engagement, et de même quand l'échéance est payée depuis le compte personnel` : ""}. Ce n'est pas une anomalie.
 - Une ÉCHÉANCE DE COTISATION PAYÉE DEPUIS LE COMPTE PERSONNEL de l'exploitant (un apport) s'écrit au jour de ce paiement, sans pièce ni mouvement, au journal des opérations diverses : la cotisation au ${plan.cotisations_exploitant} face au compte du dirigeant — ${dossierRow.mode_comptable === "engagement" ? dossierRow.compte_notes_de_frais + ", toute l'échéance" : `${plan.exploitant} Compte de l'exploitant, pour l'échéance hors CSG-CRDS : sa CSG-CRDS, qui irait au ${plan.exploitant}, s'y compense avec l'apport`}${dossierRow.mode_comptable === "engagement" ? "" : " ; elle compte dans la 2035 à la date du paiement"}. Une échéance ne se paie que d'une façon : par un mouvement rapproché ou par le compte personnel. Ce n'est pas une anomalie.${dossierRow.mode_comptable === "engagement" ? "\n- Des pièces d'un même tiers peuvent être LETTRÉES À LA MAIN (une facture et l'avoir qui la solde, sans mouvement bancaire) : elles n'attendent aucun règlement, ce n'est pas une anomalie. Un lettrage fait à la main qui ne se solde plus (points_a_traiter) n'est pas porté au FEC, et la facture qu'il soldait reparaît ouverte : la liste « Lettrages faits à la main », sous les comptes de tiers de la Balance des comptes, dit pourquoi et le défait." : ""}
 - La VALIDATION d'un exercice écrit l'OUVERTURE de l'exercice suivant — ses SOLDES REPORTÉS, au 1er janvier, journal AN, pièce « Exercice AAAA validé » : chaque compte de bilan y reprend son solde ; ${dossierRow.mode_comptable === "engagement" && dossierRow.compte_notes_de_frais !== plan.exploitant ? `le résultat y attend son affectation, au ${plan.resultat_benefice} pour un bénéfice et au ${plan.resultat_perte} pour une perte` : `le compte de l'exploitant et le résultat passent au ${plan.capital_individuel} Capital individuel, et l'exercice repart d'un compte de l'exploitant vide`}. Ce ne sont pas des écritures du brouillon (lister_ecritures ne les montre pas) ; lister_comptes les compte dans l'exercice qu'ils ouvrent. Tant qu'un exercice n'est pas validé, le suivant n'a pas d'ouverture : ses comptes de bilan partent de zéro, et lister_comptes le dit.

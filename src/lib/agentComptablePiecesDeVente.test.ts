@@ -103,6 +103,8 @@ interface BlocLie {
   RATTACHEMENT_DE_L_OUVERTURE: string
   nomDeLOuvertureEclatee: (compte: unknown, date: unknown) => string | null
   libelleDUneLigneDOuverture: (ligne: Record<string, unknown>) => string | null
+  RATTACHEMENT_DU_SOLDE_D_OUVERTURE: string
+  nomDuSoldeDOuverture: (date: unknown, montant: unknown) => string | null
   referenceDUneLigneLibre: (exercice: number, numero: number) => string
   nomDUneLigneLibre: (ecriture: Record<string, unknown>, date: unknown) => string | null
   libelleDUneLigneLibre: (ligne: Record<string, unknown>) => string | null
@@ -135,6 +137,7 @@ const NOMS = [
   'RACINES_DES_COMPTES_D_UN_CLIENT', 'nomDUnDebitDuReleve', 'debitQuiRendLArgentDUnClient',
   'MOTS_D_UNE_OPERATION_DE_CAISSE', 'nomDUneOperationDeCaisse', 'libelleDUneLigneDeCaisse',
   'RATTACHEMENT_DE_L_OUVERTURE', 'nomDeLOuvertureEclatee', 'libelleDUneLigneDOuverture',
+  'RATTACHEMENT_DU_SOLDE_D_OUVERTURE', 'nomDuSoldeDOuverture',
   'referenceDUneLigneLibre', 'nomDUneLigneLibre', 'libelleDUneLigneLibre',
   'nomDUnePieceAutre', 'tiersQuiSeDit', 'nomParLeMouvement', 'DEBIT_LIBRE',
   'typesDeLaRechercheParTiers', 'RECHERCHE_PAR_TIERS_EN_SANTE', 'motifDeLaRechercheParTiers',
@@ -166,12 +169,8 @@ const EN_ATTENTE_DE_L_ASSISTANT: readonly (readonly [colonne: string, parent: st
   ['sortie_id', 'sorties_d_immobilisations',
     'l’écriture de la sortie d’un bien (conception 63, SORTIE3) : rattachée à rien pour l’assistant, sans libellé ni source, '
     + 'jusqu’à l’étape qui la nommera (son libellé porte celui du bien)'],
-  // Depuis le 22/12/2026, déclarée d'avance : `compte_bancaire_ajoute_id` (la préparée 69, BANQUE-NEUF-Q1), qui entrera dans
-  // l'export à son collage sans que ce test tombe ni que l'assistant change ; sa ligne ne cite qu'elle
-  // (`ecritures_brouillon_solde_d_ouverture_sans_autre_source`).
-  ['compte_bancaire_ajoute_id', 'comptes_bancaires',
-    'le solde d’ouverture d’un compte bancaire ajouté (conception 72, la préparée 69) : rattaché à rien pour l’assistant, sans '
-    + 'libellé ni source, jusqu’au lot qui le nommera (lot 3)'],
+  // `compte_bancaire_ajoute_id` (la préparée 69, BANQUE-NEUF-Q1), déclarée d'avance ici le 22/12/2026, en est sortie le 24/12/2026 :
+  // le bloc la nomme (`RATTACHEMENT_DU_SOLDE_D_OUVERTURE`), jugée à part comme l'ouverture éclatée — lue le drapeau levé seulement.
 ]
 
 // ── LE BLOC : CE QU'IL REND, CAS PAR CAS ────────────────────────────────────────────────────────────────────────────────
@@ -341,6 +340,39 @@ const CAS_DE_L_OUVERTURE: readonly (readonly [nom: string, rendu: (b: Bloc) => u
     vue(dOuverture({}), null, null)],
   ['une ligne d’une autre source, la clé de l’ouverture nulle : jugée comme hier',
     (b) => b.ecritureVueParLeModele({ ...dotation(), ouverture_compte_bancaire_id: null, comptes_bancaires: null }, null), vue(dotation(), 'Dotation 2026 — Bien fictif')],
+]
+
+/**
+ * La ligne du solde d'ouverture d'un compte bancaire ajouté (BANQUE-NEUF-Q1 (A)), lue `SOLDE_D_OUVERTURE_PREVU` levé : sa source, sa
+ * seule colonne, rien d'embarqué, sous un libellé qu'une ligne restaurée pourrait porter, qui nomme le compte (un texte libre).
+ */
+const duSolde = (o: Record<string, unknown> = {}) => sansPiece({
+  compte_bancaire_ajoute_id: 'cb2', date: '2027-03-15', compte: '512000', sens: 'debit', montant: 1250,
+  libelle: 'Solde d’ouverture du livret de Patient fictif Orvelan', ...o,
+})
+const NOM_DU_SOLDE = 'Solde d\'ouverture d\'un compte bancaire ajouté du 15/03/2027, 1250,00 €'
+const CAS_DU_SOLDE_D_OUVERTURE: readonly (readonly [nom: string, rendu: (b: Bloc) => unknown, attendu: unknown])[] = [
+  ['la ligne de banque : son genre, sa date et son montant, jamais le libellé du brouillon',
+    (b) => b.ecritureVueParLeModele(duSolde(), null), vue(duSolde(), NOM_DU_SOLDE)],
+  ['la contrepartie au compte de l’exploitant : le même nom',
+    (b) => b.ecritureVueParLeModele(duSolde({ compte: '108000', sens: 'credit' }), null), vue(duSolde({ compte: '108000', sens: 'credit' }), NOM_DU_SOLDE)],
+  ['un découvert : le montant sans signe, le sens est celui de la ligne',
+    (b) => b.ecritureVueParLeModele(duSolde({ sens: 'credit', montant: 80.5 }), null),
+    vue(duSolde({ sens: 'credit', montant: 80.5 }), 'Solde d\'ouverture d\'un compte bancaire ajouté du 15/03/2027, 80,50 €')],
+  ['d’un dossier qui lit ses ventes : sa source', (b) => b.ecritureVueParLeModele(duSolde(), VENTES), vue(duSolde(), NOM_DU_SOLDE, 'solde_d_ouverture')],
+  ['dans un dossier de santé : le même nom', (b) => b.enSante.ecritureVueParLeModele(duSolde(), VENTES), vue(duSolde(), NOM_DU_SOLDE, 'solde_d_ouverture')],
+  // Le côté fermé : aucun libellé, sa source dite.
+  ...([
+    ['une date d’un instant', { date: '2027-03-15T00:00:00Z' }], ['une date vide', { date: '' }], ['une date nombre', { date: 20270315 }],
+    ['un montant nul', { montant: 0 }], ['un montant négatif', { montant: -1250 }], ['un montant en texte', { montant: '1250' }],
+    ['un montant absent', { montant: null }], ['un montant infini', { montant: Number.POSITIVE_INFINITY }],
+  ] as const).map(([quoi, o]) => [`la ligne du solde d’ouverture, ${quoi} : aucun libellé`,
+    (b: Bloc) => b.ecritureVueParLeModele(duSolde(o), VENTES), vue(duSolde(o), null, 'solde_d_ouverture')] as const),
+  // Le drapeau baissé : la clé n'est pas lue, la ligne est rattachée à rien, et se tait — sans source.
+  ['le drapeau baissé : la ligne lue sans sa source, rattachée à rien',
+    (b) => b.ecritureVueParLeModele(sans(duSolde(), 'compte_bancaire_ajoute_id'), VENTES), vue(duSolde(), null, null)],
+  ['une ligne d’une autre source, la clé du solde nulle : jugée comme hier',
+    (b) => b.ecritureVueParLeModele({ ...dotation(), compte_bancaire_ajoute_id: null }, null), vue(dotation(), 'Dotation 2026 — Bien fictif')],
 ]
 
 /**
@@ -697,6 +729,7 @@ const CAS: readonly (readonly [nom: string, rendu: (b: Bloc) => unknown, attendu
     (b) => b.debitQuiRendLArgentDUnClient(surLesLignes(...lignesDuMouvement('607000', '401700', '104100', '512000'))), false],
   ['la reconnaissance, seule : une ligne propre sur un produit suffit, quel que soit son rang', (b) => b.debitQuiRendLArgentDUnClient(surLesLignes(...lignesDuMouvement('512000', '627000', '708000'))), true],
   ...CAS_DE_L_OUVERTURE,
+  ...CAS_DU_SOLDE_D_OUVERTURE,
   ...CAS_DE_L_ECRITURE_LIBRE,
   ...CAS_DE_LA_SANTE,
   ...CAS_DE_LA_RECHERCHE,
@@ -771,6 +804,8 @@ describe('agent-comptable / bloc PIÈCES DE VENTE (le seul passage vers le modè
     const enAttente = EN_ATTENTE_DE_L_ASSISTANT.map(([colonne]) => colonne).filter((c) => cles.includes(c))
     // MCB5g : la clé de l'ouverture éclatée, quand sa migration entrera dans l'export, est jugée à part (le drapeau).
     const ouverture = cles.includes(deployee.RATTACHEMENT_DE_L_OUVERTURE) ? [deployee.RATTACHEMENT_DE_L_OUVERTURE] : []
+    // BANQUE-NEUF : de même celle du solde d'ouverture d'un compte ajouté, le jour où la préparée 69 entrera dans l'export.
+    if (cles.includes(deployee.RATTACHEMENT_DU_SOLDE_D_OUVERTURE)) ouverture.push(deployee.RATTACHEMENT_DU_SOLDE_D_OUVERTURE)
     expect([...deployee.RATTACHEMENTS_D_UNE_LIGNE, ...ouverture, ...enAttente].sort()).toEqual(cles)
     expect(new Set(deployee.RATTACHEMENTS_D_UNE_LIGNE).size).toBe(deployee.RATTACHEMENTS_D_UNE_LIGNE.length)
   })
@@ -792,6 +827,16 @@ describe('agent-comptable / bloc PIÈCES DE VENTE (le seul passage vers le modè
     expect(versLesComptes(fichiersDuSchema())).toEqual([deployee.RATTACHEMENT_DE_L_OUVERTURE])
     expect(declarees.filter((r) => r.parent === 'comptes_bancaires').map((r) => r.colonne).sort())
       .toEqual(['compte_bancaire_ajoute_id', deployee.RATTACHEMENT_DE_L_OUVERTURE])
+  })
+
+  // BANQUE-NEUF : la clé du solde d'ouverture d'un compte ajouté, déclarée par la préparée 69 vers les comptes bancaires ; jugée par
+  // le bloc, hors des rattachements que toute ligne doit porter — elle n'est lue que `SOLDE_D_OUVERTURE_PREVU` levé.
+  it('la clé du solde d’ouverture d’un compte ajouté : déclarée par une migration vers comptes_bancaires, hors des rattachements', () => {
+    const declarees = relationsDuSchema([...fichiersDuSchema(), ...fichiersPrepares()]).filter((r) => r.enfant === 'ecritures_brouillon')
+    expect(deployee.RATTACHEMENT_DU_SOLDE_D_OUVERTURE).toBe('compte_bancaire_ajoute_id')
+    expect(declarees.some((r) => r.colonne === deployee.RATTACHEMENT_DU_SOLDE_D_OUVERTURE && r.parent === 'comptes_bancaires')).toBe(true)
+    expect(deployee.RATTACHEMENTS_D_UNE_LIGNE).not.toContain(deployee.RATTACHEMENT_DU_SOLDE_D_OUVERTURE)
+    expect(EN_ATTENTE_DE_L_ASSISTANT.map(([colonne]) => colonne)).not.toContain(deployee.RATTACHEMENT_DU_SOLDE_D_OUVERTURE)
   })
 
   // EL6 : le numéro d'une écriture libre est celui que l'application imprime au FEC et sur l'état (src/lib).
@@ -1019,6 +1064,18 @@ describe('le bloc PIÈCES DE VENTE sait encore échouer', () => {
     ['libelleEtSource : l’ouverture parmi les rattachements que toute ligne doit porter (le drapeau baissé tairait tout)',
       '!RATTACHEMENTS_D_UNE_LIGNE.every((c) => c in ligne)', '![...RATTACHEMENTS_D_UNE_LIGNE, RATTACHEMENT_DE_L_OUVERTURE].every((c) => c in ligne)'],
     ['libelleEtSource : l’ouverture jugée sur la présence de sa clé, nulle comprise', '  if (ligne[RATTACHEMENT_DE_L_OUVERTURE] != null) return', '  if (RATTACHEMENT_DE_L_OUVERTURE in ligne) return'],
+    // BANQUE-NEUF : le solde d'ouverture d'un compte bancaire ajouté.
+    ['RATTACHEMENT_DU_SOLDE_D_OUVERTURE : une autre clé', 'const RATTACHEMENT_DU_SOLDE_D_OUVERTURE = "compte_bancaire_ajoute_id"', 'const RATTACHEMENT_DU_SOLDE_D_OUVERTURE = "compte_bancaire_id"'],
+    ['nomDuSoldeDOuverture : toute date acceptée', '  if (typeof date !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) return null\n  if (typeof montant', '  if (typeof date !== "string") return null\n  if (typeof montant'],
+    ['nomDuSoldeDOuverture : un montant négatif accepté', '|| montant <= 0 || !Number.isFinite(montant)) return null\n  return `Solde', '|| montant === 0 || !Number.isFinite(montant)) return null\n  return `Solde'],
+    ['nomDuSoldeDOuverture : un montant nul accepté', '|| montant <= 0 || !Number.isFinite(montant)) return null\n  return `Solde', '|| montant < 0 || !Number.isFinite(montant)) return null\n  return `Solde'],
+    ['nomDuSoldeDOuverture : le montant oublié', ', ${montant.toFixed(2).replace(".", ",")} €`\n}\n\n// Le numéro', '`\n}\n\n// Le numéro'],
+    ['libelleEtSource : le solde sous le libellé du brouillon', '{ libelle: nomDuSoldeDOuverture(ligne.date, ligne.montant), source: "solde_d_ouverture" }', '{ libelle: libelleDuBrouillon(ligne), source: "solde_d_ouverture" }'],
+    ['libelleEtSource : la source du solde perdue', '{ libelle: nomDuSoldeDOuverture(ligne.date, ligne.montant), source: "solde_d_ouverture" }', '{ libelle: nomDuSoldeDOuverture(ligne.date, ligne.montant), source: null }'],
+    ['libelleEtSource : le solde tu, comme une ligne rattachée à rien', '  if (ligne[RATTACHEMENT_DU_SOLDE_D_OUVERTURE] != null) return { libelle: nomDuSoldeDOuverture(ligne.date, ligne.montant), source: "solde_d_ouverture" }\n', ''],
+    ['libelleEtSource : le solde parmi les rattachements que toute ligne doit porter (le drapeau baissé tairait tout)',
+      '!RATTACHEMENTS_D_UNE_LIGNE.every((c) => c in ligne)', '![...RATTACHEMENTS_D_UNE_LIGNE, RATTACHEMENT_DU_SOLDE_D_OUVERTURE].every((c) => c in ligne)'],
+    ['libelleEtSource : le solde jugé sur la présence de sa clé, nulle comprise', '  if (ligne[RATTACHEMENT_DU_SOLDE_D_OUVERTURE] != null) return', '  if (RATTACHEMENT_DU_SOLDE_D_OUVERTURE in ligne) return'],
   ]
   for (const [quoi, avant, apres] of DERIVES) {
     it(`attrape ${quoi}`, () => {
@@ -1108,6 +1165,8 @@ const ECRITURE_LIBRE_EMBARQUEE = 'ecritures_libres(exercice, numero, date)'
 const EMBARQUES = ['pieces(type_piece, date_piece, montant_ttc)', MOUVEMENT_EMBARQUE, OPERATION_EMBARQUEE, ECRITURE_LIBRE_EMBARQUEE]
 /** MCB5g : la source de l'ouverture éclatée et le 512 de son compte bancaire, à gauche et rien d'autre, le drapeau levé seulement. */
 const OUVERTURE_EMBARQUEE = ['ouverture_compte_bancaire_id', 'comptes_bancaires!ecritures_brouillon_ouverture_compte_bancaire(compte)'] as const
+/** BANQUE-NEUF : la source du solde d'ouverture d'un compte bancaire ajouté, sa seule colonne, `SOLDE_D_OUVERTURE_PREVU` levé seulement. */
+const SOLDE_LU = 'compte_bancaire_ajoute_id'
 /** L'appel du passage, tel que l'outil le fait sur ses lignes lues : une fois, et lui seul. */
 const APPEL_DU_PASSAGE: Readonly<Record<Passage, string>> = {
   // ASSIST3-Q1 (A) : la pièce marquée d'abord, par le bloc, dans un dossier de santé ; l'identifiant d'une pièce ne part pas.
@@ -1169,7 +1228,25 @@ const ECRITURES_DECLAREES: readonly { table: string; nombre: number; raison: str
     + 'écrits sous la clé du service après chaque appel au modèle',
 }]
 
-interface Lecture { zone: string; table: string; selections: string[]; drapeau: string | null; nomme: string[]; lues: string[]; position: number }
+interface Lecture { zone: string; table: string; selections: string[]; drapeaux: string[]; nomme: string[]; lues: string[]; position: number }
+
+/**
+ * La sélection d'une lecture : un texte, ou une CHAÎNE de choix entre des textes, chacun sous son drapeau (`A ? "…" : B ? "…" : "…"`,
+ * depuis BANQUE-NEUF, 24/12/2026 : le solde d'ouverture d'un compte ajouté, sous `SOLDE_D_OUVERTURE_PREVU`, devant les comptes
+ * bancaires) ; toute autre forme, nulle.
+ */
+function selectionsDe(argument: string): { selections: string[]; drapeaux: string[] } | null {
+  const selections: string[] = []
+  const drapeaux: string[] = []
+  let reste = argument
+  for (let choix = /^\s*([\w.]+)\s*\?\s*"([^"\\]*)"\s*:/.exec(reste); choix; choix = /^\s*([\w.]+)\s*\?\s*"([^"\\]*)"\s*:/.exec(reste)) {
+    drapeaux.push(choix[1])
+    selections.push(choix[2])
+    reste = reste.slice(choix[0].length)
+  }
+  const dernier = /^\s*"([^"\\]*)"\s*[,)]/.exec(reste)
+  return dernier ? { selections: [...selections, dernier[1]], drapeaux } : null
+}
 
 /** Découpe sur les virgules de premier niveau : `pieces(type_piece, date_piece)` est UNE entrée. */
 function entrees(texte: string): string[] {
@@ -1251,10 +1328,9 @@ function lecturesDe(source: string): { lectures: Lecture[]; fautes: string[] } {
     }
     if (s < 0) { fautes.push(`${ou} : ${table} sans sélection — une écriture, ou une forme que le scanner ne sait pas lire`); continue }
     const argument = chaine.slice(s + '.select('.length)
-    const litteral = /^\s*"([^"\\]*)"\s*[,)]/.exec(argument)
-    const choix = /^\s*([\w.]+)\s*\?\s*"([^"\\]*)"\s*:\s*"([^"\\]*)"\s*[,)]/.exec(argument)
-    const selections = litteral ? [litteral[1]] : choix ? [choix[2], choix[3]] : null
-    if (!selections) { fautes.push(`${ou} : la sélection de ${table} n’est ni un texte ni le choix entre deux textes`); continue }
+    const lue = selectionsDe(argument)
+    if (!lue) { fautes.push(`${ou} : la sélection de ${table} n’est ni un texte ni le choix entre des textes`); continue }
+    const { selections, drapeaux } = lue
     if (selections.some((t) => entrees(t).includes('*'))) { fautes.push(`${ou} : ${table} lue en entier (*)`); continue }
     let lues: string[]
     try {
@@ -1267,7 +1343,7 @@ function lecturesDe(source: string): { lectures: Lecture[]; fautes: string[] } {
       const [t, colonne] = c.split('.')
       return (QUI_NOMMENT[t] ?? []).includes(colonne)
     })
-    lectures.push({ zone, table, selections, drapeau: choix ? choix[1] : null, nomme, lues, position: depart.position })
+    lectures.push({ zone, table, selections, drapeaux, nomme, lues, position: depart.position })
   }
   for (const e of ECRITURES_DECLAREES) {
     const n = ecritures.get(e.table) ?? 0
@@ -1308,16 +1384,24 @@ function fautesDe(source: string): string[] {
       }
       // MCB5g : les lignes se lisent sous le drapeau des comptes bancaires — levé, la source de l'ouverture éclatée et le 512
       // de son compte, à gauche, rien d'autre du compte ; baissé, ni l'une ni l'autre : la colonne n'existe pas avant la migration.
+      // BANQUE-NEUF (24/12/2026) : et, devant lui, sous le drapeau du solde d'ouverture d'un compte ajouté — levé, la sélection des
+      // comptes bancaires et la seule colonne de sa source, rien d'embarqué de plus ; ni l'une ni l'autre sélection d'après ne la lit.
       if (d.passage === 'ecritureVueParLeModele') {
-        const [levee, baissee] = l.selections
-        if (l.drapeau !== 'COMPTES_BANCAIRES_PREVUS' || l.selections.length !== 2) {
-          fautes.push(`${d.zone} : les lignes ne se lisent pas sous le drapeau des comptes bancaires`)
+        const [soldeLeve, levee, baissee] = l.selections
+        if (JSON.stringify(l.drapeaux) !== JSON.stringify(['SOLDE_D_OUVERTURE_PREVU', 'COMPTES_BANCAIRES_PREVUS']) || l.selections.length !== 3) {
+          fautes.push(`${d.zone} : les lignes ne se lisent pas sous le drapeau du solde d’ouverture, puis celui des comptes bancaires`)
         } else {
           for (const forme of OUVERTURE_EMBARQUEE) {
             if (!entrees(levee).includes(forme)) fautes.push(`${d.zone} : le drapeau levé, la sélection ne porte pas ${forme}`)
           }
           if (entrees(baissee).some((e) => e === OUVERTURE_EMBARQUEE[0] || e.startsWith('comptes_bancaires'))) {
             fautes.push(`${d.zone} : le drapeau baissé, la sélection lit l’ouverture éclatée, que la base n’a pas encore`)
+          }
+          if (JSON.stringify(entrees(soldeLeve)) !== JSON.stringify([...entrees(levee), SOLDE_LU])) {
+            fautes.push(`${d.zone} : le solde d’ouverture levé, la sélection n’est pas celle des comptes bancaires et ${SOLDE_LU}`)
+          }
+          if ([levee, baissee].some((t) => entrees(t).includes(SOLDE_LU))) {
+            fautes.push(`${d.zone} : le solde d’ouverture baissé, la sélection lit ${SOLDE_LU}, que la base n’a pas encore`)
           }
         }
       }
@@ -1400,10 +1484,13 @@ describe('agent-comptable : tout ce qui peut nommer le client d’une vente pass
   const chacune = (texte: string, [[avant, apres]]: readonly (readonly [string, string])[]): string[] => {
     const morceaux = texte.split(avant)
     if (morceaux.length - 1 === 1) return [muter(texte, [[avant, apres]])]
-    if (morceaux.length - 1 !== 2) throw new Error(`ancre trouvée ${morceaux.length - 1} fois : ${avant.slice(0, 80)}`)
-    return [0, 1].map((i) => morceaux.slice(0, i + 1).join(avant) + apres + morceaux.slice(i + 1).join(avant))
+    // Trois depuis BANQUE-NEUF (la sélection du solde d'ouverture devant les deux d'hier).
+    if (morceaux.length - 1 < 2 || morceaux.length - 1 > 3) throw new Error(`ancre trouvée ${morceaux.length - 1} fois : ${avant.slice(0, 80)}`)
+    return morceaux.slice(1).map((_, i) => morceaux.slice(0, i + 1).join(avant) + apres + morceaux.slice(i + 1).join(avant))
   }
   const LEVEE = 'encaissement_id)), ouverture_compte_bancaire_id, comptes_bancaires!ecritures_brouillon_ouverture_compte_bancaire(compte)" : "'
+  const SOLDE_LEVE = 'encaissement_id)), ouverture_compte_bancaire_id, comptes_bancaires!ecritures_brouillon_ouverture_compte_bancaire(compte), compte_bancaire_ajoute_id"'
+  const SOLDE_LEVE_ENTIER = source.slice(source.indexOf('SOLDE_D_OUVERTURE_PREVU ? "date, compte,'), source.indexOf('COMPTES_BANCAIRES_PREVUS ? "date, compte, libelle, sens, montant, piece_id, ligne_bancaire_id, facture_id'))
   const DEFAUTS: readonly (readonly [quoi: string, mutee: () => string | string[]])[] = [
     ['une lecture de plus du tiers, dans resume_dossier', () => chacune(source, [[
       'admin.from("pieces").select("id", { count: "exact", head: true }).eq("dossier_id", dossierId).eq("statut", "a_valider"),',
@@ -1517,6 +1604,15 @@ describe('agent-comptable : tout ce qui peut nommer le client d’une vente pass
     ['le compte de l’ouverture en jointure interne : une ligne sans compte disparaîtrait', () => muter(source, [[LEVEE, LEVEE.replace('_compte_bancaire(compte)', '_compte_bancaire!inner(compte)')]])],
     // La relation qui ne se nomme plus : PostgREST la refuserait dès la préparée 69 en base (PGRST201).
     ['le compte de l’ouverture embarqué sans nommer sa relation', () => muter(source, [[LEVEE, LEVEE.replace('comptes_bancaires!ecritures_brouillon_ouverture_compte_bancaire(', 'comptes_bancaires(')]])],
+    // BANQUE-NEUF : la sélection du solde d'ouverture levé — celle des comptes bancaires et la seule colonne de sa source.
+    ['la source du solde d’ouverture non lue, son drapeau levé', () => muter(source, [[SOLDE_LEVE, SOLDE_LEVE.replace(', compte_bancaire_ajoute_id"', '"')]])],
+    ['le compte bancaire du solde d’ouverture embarqué', () => muter(source, [[SOLDE_LEVE, SOLDE_LEVE.replace(', compte_bancaire_ajoute_id"', ', compte_bancaire_ajoute_id, comptes_bancaires!ecritures_brouillon_compte_bancaire_ajoute(libelle)"')]])],
+    ['le solde d’ouverture levé, l’ouverture éclatée oubliée', () => muter(source, [[SOLDE_LEVE, SOLDE_LEVE.replace(', ouverture_compte_bancaire_id, comptes_bancaires!ecritures_brouillon_ouverture_compte_bancaire(compte)', '')]])],
+    ['la source du solde d’ouverture lue sous les comptes bancaires seuls : la colonne n’existe pas avant la migration', () => muter(source, [[LEVEE, LEVEE.replace('(compte)" : "', '(compte), compte_bancaire_ajoute_id" : "')]])],
+    ['la source du solde d’ouverture lue le drapeau baissé', () => chacune(source, [[
+      'encaissement_id))", { count: "exact" }).eq("dossier_id", dossierId)', 'encaissement_id)), compte_bancaire_ajoute_id", { count: "exact" }).eq("dossier_id", dossierId)']])],
+    ['les drapeaux de la sélection inversés', () => muter(source, [['select(SOLDE_D_OUVERTURE_PREVU ? "', 'select(COMPTES_BANCAIRES_PREVUS ? "']])],
+    ['la sélection du solde d’ouverture retirée', () => muter(source, [[SOLDE_LEVE_ENTIER, '']])],
     ['la source de l’ouverture lue le drapeau baissé : la colonne n’existe pas avant la migration', () => chacune(source, [[
       'encaissement_id))", { count: "exact" }).eq("dossier_id", dossierId)', 'encaissement_id)), ouverture_compte_bancaire_id, comptes_bancaires!ecritures_brouillon_ouverture_compte_bancaire(compte)", { count: "exact" }).eq("dossier_id", dossierId)']])],
   ]
