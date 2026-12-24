@@ -1,4 +1,4 @@
-// LA RELECTURE AVANT D'ÉCRIRE : TROIS GESTES QUI ÉCRIVENT DEPUIS LE NAVIGATEUR CE QU'UNE LECTURE A DÉCIDÉ (24/12/2026).
+// LA RELECTURE AVANT D'ÉCRIRE : QUATRE GESTES QUI ÉCRIVENT DEPUIS LE NAVIGATEUR CE QU'UNE LECTURE A DÉCIDÉ (24/12/2026).
 //
 // « Générer les écritures manquantes », « Régénérer » (onglet Écritures) et l'import d'un relevé par fichier (onglet Banque)
 // envoient des insertions que l'écran a composées sur SA lecture du brouillon ou du relevé. Aucune contrainte ni aucun
@@ -15,6 +15,10 @@
 // relit et le dit. L'onglet resté ouvert (le cas courant : deux collaborateurs, ou le cabinet et un second onglet) est ainsi
 // fermé ; la fenêtre qui reste est celle de deux clics à quelques centièmes de seconde, entre la relecture et l'insertion. La
 // fermer demanderait d'écrire en base, sous un verrou du dossier, ce que l'écran compose — une décision du cabinet.
+//
+// LE QUATRIÈME (24/12/2026, le balayage des insertions du navigateur) : la création de l'échéancier lu sur un avis d'appel
+// (onglet Cotisations) insère les échéances que SA lecture dit nouvelles ; `cotisations_declarees` n'a d'unique que son
+// identifiant, et deux onglets qui créent le même avis comptaient chaque cotisation deux fois en BT et BK de la 2035.
 //
 // Module pur : la lecture vit dans l'écran (`lireTout`, dont le drapeau de complétude se lit là, `lecturesSignalees.test.ts`),
 // ce module dit si elle a changé et avec quels mots.
@@ -58,7 +62,35 @@ export const RELEVE_CHANGE_DEPUIS_L_APERCU =
   + 'par un autre membre du cabinet. Rien n’est importé, pour n’importer aucun mouvement deux fois, et l’écran est relu : '
   + 'relancez l’import, l’aperçu dira ce qui reste à importer.'
 
-export type GesteRelu = 'generer' | 'regenerer' | 'importer'
+/** Ce que la création d'un échéancier lu sur un avis juge de chaque échéance déjà enregistrée (`sortDeLaProposee`,
+ *  lib/previsionnelles.ts) : sa date, son organisme, son montant appelé et son marqueur prévisionnel. */
+export interface EcheanceRelue {
+  id: string
+  echeance: string
+  organisme?: string | null
+  montant_appele: number
+  previsionnel: boolean
+}
+
+const signatureDeLEcheance = (e: EcheanceRelue) =>
+  `${e.id}|${e.echeance}|${e.organisme ?? ''}|${Math.round(e.montant_appele * 100)}|${e.previsionnel ? 1 : 0}`
+
+/** Les échéances relues sont-elles celles que la création a jugées, une à une, sur ce qu'elle en lit ? Une échéance ajoutée
+ *  (un autre onglet a créé le même échéancier), retirée, ou changée de date, d'organisme, de montant ou de marqueur fait dire
+ *  non : le sort de chaque échéance de l'avis (nouvelle, déjà enregistrée, à confirmer) ne vaut plus. */
+export function memesEcheances(lues: readonly EcheanceRelue[], relues: readonly EcheanceRelue[]): boolean {
+  if (lues.length !== relues.length) return false
+  const signatures = new Set(lues.map(signatureDeLEcheance))
+  return signatures.size === lues.length && relues.every((e) => signatures.has(signatureDeLEcheance(e)))
+}
+
+/** Ce que la création d'un échéancier dit quand les échéances du dossier ont changé depuis la lecture : rien n'est créé. */
+export const ECHEANCES_CHANGEES_DEPUIS_LA_LECTURE =
+  'Les échéances de ce dossier ont changé depuis la lecture de cet écran, d’un autre onglet ou d’un autre membre du cabinet. '
+  + 'Rien n’est créé, pour ne compter aucune cotisation deux fois dans la 2035, et la liste est relue : vérifiez ce que '
+  + 'l’avis propose encore, puis relancez la création.'
+
+export type GesteRelu = 'generer' | 'regenerer' | 'importer' | 'creer-echeances'
 
 /** Une relecture qui n'est pas revenue en entier (`lireTout`, son motif) ne prouve rien : le geste n'écrit rien, et le dit. */
 export function phraseDeLaRelectureIncomplete(geste: GesteRelu, motif: string): string {
@@ -69,6 +101,10 @@ export function phraseDeLaRelectureIncomplete(geste: GesteRelu, motif: string): 
   if (geste === 'regenerer') {
     return `Les écritures de cette pièce n’ont pas pu être relues avant de les reprendre (${motif}) : rien n’est retiré `
       + 'ni écrit. Relancez « Régénérer ».'
+  }
+  if (geste === 'creer-echeances') {
+    return `Les échéances du dossier n’ont pas pu être relues avant de créer celles de l’avis (${motif}) : rien n’est créé, `
+      + 'pour ne compter aucune cotisation deux fois. Relancez la création.'
   }
   return `Le relevé du dossier n’a pas pu être relu avant l’import (${motif}) : rien n’est importé, pour n’importer aucun `
     + 'mouvement deux fois. Relancez l’import.'

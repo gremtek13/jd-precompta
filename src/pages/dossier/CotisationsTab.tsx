@@ -6,6 +6,7 @@ import { useDerniereLecture } from '../../lib/derniereLecture'
 import { planDuMouvement } from '../../lib/banqueDuMouvement'
 import { supabase } from '../../lib/supabase'
 import { lireTout } from '../../lib/lectureComplete'
+import { ECHEANCES_CHANGEES_DEPUIS_LA_LECTURE, memesEcheances, phraseDeLaRelectureIncomplete, type EcheanceRelue } from '../../lib/relectureAvantDEcrire'
 import { anneeDe, aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
 import { fichierDejaPresent, hashFichier } from '../../lib/extraction'
 import { lireAvantLeStockage } from '../../lib/lectureAuDepot'
@@ -889,6 +890,20 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
       const aMettreAJour = aConfirmer.filter((x) => !figeeDe(x.existante) && !x.existante.paiement_personnel_le)
 
       if (aInserer.length > 0) {
+        // LES ÉCHÉANCES RELUES JUSTE AVANT DE CRÉER (24/12/2026, lib/relectureAvantDEcrire.ts) : le sort de chaque échéance de
+        // l'avis se juge sur la liste que l'onglet a lue ; un autre onglet, ou un autre membre du cabinet, qui a créé le même
+        // échéancier depuis, laissait toutes ses échéances « nouvelles » ici, et chaque cotisation entrait deux fois en BT et BK.
+        // Changée depuis, rien n'est créé, la liste se relit et le dit ; relue en partie ou coupée, rien non plus.
+        const relue = await lireTout<EcheanceRelue>((debut, fin) =>
+          supabase.from('cotisations_declarees').select('id, echeance, organisme, montant_appele, previsionnel', { count: 'exact' })
+            .eq('dossier_id', dossierId).order('echeance', { ascending: false }).order('id').range(debut, fin),
+        )
+        if (!relue.complete) { setError(phraseDeLaRelectureIncomplete('creer-echeances', relue.motif ?? '')); return }
+        if (!memesEcheances(cotisations, relue.lignes)) {
+          setError(ECHEANCES_CHANGEES_DEPUIS_LA_LECTURE)
+          await load()
+          return
+        }
         const { error: insertError } = await supabase.from('cotisations_declarees').insert(aInserer)
         if (insertError) throw insertError
         ecrit = true

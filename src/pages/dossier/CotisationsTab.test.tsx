@@ -755,6 +755,39 @@ describe('CotisationsTab — créer l’échéancier lu sur un avis d’appel', 
 
     expect(faux.insertions.filter((i) => i.table === 'cotisations_declarees')).toHaveLength(1)
   })
+
+  // DEUX ONGLETS (24/12/2026, lib/relectureAvantDEcrire.ts) : le même avis déposé dans deux onglets, chacun sur SA lecture. Le
+  // premier crée l'échéancier ; le second, resté sur une liste où rien n'existe, créait de nouveau les deux échéances — chaque
+  // cotisation deux fois en BT et BK. Relue juste avant de créer, la liste a changé : rien ne part, l'écran le dit et se relit, et
+  // l'avis ne propose plus rien de nouveau.
+  it('ne crée rien quand un autre onglet a créé le même échéancier depuis la lecture, le dit, et se relit', async () => {
+    const bouton = await deposerAvis()
+    await waitFor(() => expect(bouton.hasAttribute('disabled')).toBe(false))
+    // L'autre onglet a créé les deux échéances de l'avis depuis la lecture de celui-ci.
+    faux.cotisations = [
+      cotisation({ id: 'cot-a', echeance: '2026-03-05' }),
+      cotisation({ id: 'cot-b', echeance: '2026-04-05' }),
+    ]
+    vi.spyOn(window, 'alert').mockImplementation(() => {})
+    await act(async () => { bouton.click() })
+
+    expect(faux.insertions.filter((i) => i.table === 'cotisations_declarees')).toHaveLength(0)
+    expect(await screen.findByText(/Les échéances de ce dossier ont changé depuis la lecture de cet écran/)).toBeTruthy()
+    // Relue, la liste porte les deux échéances : un second clic n'en crée aucune.
+    await act(async () => { screen.getByRole('button', { name: /Créer ces 2 échéances/ }).click() })
+    expect(faux.insertions.filter((i) => i.table === 'cotisations_declarees')).toHaveLength(0)
+  })
+
+  it('ne crée rien sur une relecture partielle des échéances', async () => {
+    const bouton = await deposerAvis()
+    await waitFor(() => expect(bouton.hasAttribute('disabled')).toBe(false))
+    faux.cotisations = [cotisation({ id: 'cot-a', echeance: '2026-03-05' })]
+    faux.muetApres.cotisations_declarees = 0
+    await act(async () => { bouton.click() })
+
+    expect(faux.insertions.filter((i) => i.table === 'cotisations_declarees')).toHaveLength(0)
+    expect(screen.getByText(/n’ont pas pu être relues avant de créer celles de l’avis/)).toBeTruthy()
+  })
 })
 
 // UN EXERCICE VALIDÉ FIGE SES ÉCHÉANCES (ligne 26.6, étape d). Une échéance compte à la date du mouvement qui la paie,

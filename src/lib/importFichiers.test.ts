@@ -32,15 +32,22 @@ vi.mock('./supabase', () => {
     // double au-delà du plafond de PostgREST.
     let debut = 0
     let fin = Number.MAX_SAFE_INTEGER
+    // L'empreinte que l'import relit juste avant l'envoi (`fichierDejaPresent`) : le filtre APPLIQUÉ, sinon toute empreinte au
+    // dossier ferait dire « déjà présent » à chaque fichier.
+    let empreinte: unknown = undefined
     const chaine = {
       select: () => chaine,
-      eq: () => chaine,
+      eq: (colonne: string, valeur: unknown) => { if (colonne === 'storage_hash') empreinte = valeur; return chaine },
       not: () => chaine,
       order: () => chaine,
       range: (d: number, f: number) => { debut = d; fin = f; return chaine },
       then: (resoudre: (v: unknown) => unknown) => {
         const src = etat[table]
         if (src.error) return Promise.resolve(resoudre({ data: null, error: src.error, count: null }))
+        if (empreinte !== undefined) {
+          const visees = src.data.filter((l) => l.storage_hash === empreinte)
+          return Promise.resolve(resoudre({ data: visees, error: null, count: visees.length }))
+        }
         const demande = fin - debut + 1
         const taille = etat.plafond == null ? demande : Math.min(demande, etat.plafond)
         return Promise.resolve(resoudre({
@@ -419,6 +426,23 @@ describe('importerFichierDossier', () => {
     const hashs = new Set<string>()
     await importer('facture.pdf', hashs)
     expect((await importer('facture.pdf', hashs)).statut).toBe('doublon')
+  })
+
+  // DEUX ONGLETS (24/12/2026, lib/relectureAvantDEcrire.ts) : les empreintes du lot sont lues au départ ; le même fichier importé
+  // depuis par un autre onglet entrait une seconde fois. Relue en base juste avant l'envoi, l'empreinte l'écarte.
+  it('écarte un fichier importé depuis la lecture des empreintes du lot, sans rien envoyer', async () => {
+    const hashs = new Set<string>()
+    etat.pieces = { data: [{ storage_hash: 'hash-de-facture.pdf' }], error: null }
+    const resultat = await importer('facture.pdf', hashs)
+    expect(resultat.statut).toBe('doublon')
+    expect(journal.filter((j) => j.action === 'upload' || j.action.startsWith('insert'))).toEqual([])
+    expect(hashs.has('hash-de-facture.pdf')).toBe(true)
+  })
+
+  it('une empreinte qu’on ne peut pas relire n’importe rien : le fichier est en erreur, rejouable', async () => {
+    etat.documents = { data: [], error: { message: 'coupure du réseau' } }
+    await expect(importer('facture.pdf')).rejects.toThrow(/Vérification des doublons impossible/)
+    expect(journal.filter((j) => j.action === 'upload' || j.action.startsWith('insert'))).toEqual([])
   })
 })
 
