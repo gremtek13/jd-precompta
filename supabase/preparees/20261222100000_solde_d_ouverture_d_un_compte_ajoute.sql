@@ -25,8 +25,8 @@
 --      compte d'un autre dossier, le principal, un dossier en engagement (BANQUENEUF-Q2), une date d'ouverture non dite, un jour
 --      dans un exercice validé, un jour au plus tard celui de la balance reprise, aucun relevé de ce jour, des relevés qui se
 --      contredisent.
---   3. `ecrire_solde_d_ouverture` (le clic) : l'accès, le compte du dossier, la forme, le verrou partagé de la validation, des
---      lignes déjà validées qui ne changent plus ; puis l'écriture composée par l'application VÉRIFIÉE en multiensemble contre
+--   3. `ecrire_solde_d_ouverture` (le clic) : l'accès, le verrou partagé de la validation, le compte du dossier (verrouillé : deux
+--      clics concurrents se suivent), la forme, des lignes déjà validées qui ne changent plus ; puis l'écriture composée par l'application VÉRIFIÉE en multiensemble contre
 --      celle que la base recompose, et écrite d'un tenant à la place de la précédente. Une composition VIDE retire, sans
 --      recomposer : des lignes que la recomposition refuse désormais (une date d'ouverture effacée, un relevé retiré) se retirent
 --      encore.
@@ -236,8 +236,13 @@ begin
   if not public.admin_du_dossier(p_dossier_id) then
     raise exception 'Accès refusé à ce dossier.' using errcode = '42501';
   end if;
+  -- Le verrou partagé du dossier, celui des déclencheurs : une validation en cours finit d'abord, et la frontière lue ici est
+  -- celle qu'ils liront. Puis le compte, verrouillé : deux clics de deux sessions sur le même compte se suivent (sans lui, le
+  -- retrait de la seconde ne voit pas les lignes que la première vient d'insérer, et le solde s'écrit deux fois), et sa date
+  -- d'ouverture ne change pas sous la recomposition.
+  perform pg_advisory_xact_lock_shared(public.cle_validation(p_dossier_id));
   select c.libelle, c.ouvert_le into v_libelle, v_ouvert
-    from public.comptes_bancaires c where c.id = p_compte_bancaire_id and c.dossier_id = p_dossier_id;
+    from public.comptes_bancaires c where c.id = p_compte_bancaire_id and c.dossier_id = p_dossier_id for update;
   if not found then
     raise exception 'Ce compte bancaire n''est pas un compte de ce dossier.' using errcode = '23503';
   end if;
@@ -250,9 +255,6 @@ begin
                     or jsonb_typeof(e.valeur -> 'libelle') is distinct from 'string') then
     raise exception 'Le solde d''ouverture proposé est incomplet.' using errcode = '22023';
   end if;
-  -- Le verrou partagé du dossier, celui des déclencheurs : une validation en cours finit d'abord, et la frontière lue ici est
-  -- celle qu'ils liront.
-  perform pg_advisory_xact_lock_shared(public.cle_validation(p_dossier_id));
   v_frontiere := public.frontiere_validation(p_dossier_id);
   select min(e.date) into v_fige from public.ecritures_brouillon e
    where e.dossier_id = p_dossier_id and e.compte_bancaire_ajoute_id = p_compte_bancaire_id and e.date <= v_frontiere;

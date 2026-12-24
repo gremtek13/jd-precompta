@@ -61403,3 +61403,16 @@ la perdre (GEN-Q3, `attendSonPaiement`). Corrigé : le type d'abord (`ecritureRe
 n'est lu que pour une note de frais, redatée comme hier ; six essais de `BanqueTab.test.tsx` bâtis sur un achat redaté suivent. En engagement,
 rien ne change (le règlement du mouvement part seul). Laissés tels quels : la note rangée sous le compte de l'exploitant, encore redatée alors
 que `attendSonPaiement` la dit en attente ; « Régénérer » et les détecteurs jugeaient déjà par le type.
+
+### 24/12/2026 — RELECTURE ADVERSE DE BANQUE-NEUF
+
+Relecture adverse du solde d'ouverture d'un compte ajouté (préparée 69, son essai, les modules, la carte, le préalable, le FEC).
+Un défaut établi : deux clics de deux sessions sur le même compte (deux onglets, deux membres) écrivaient le solde DEUX fois — le
+retrait de la seconde ne voit pas les lignes que la première vient d'insérer (lecture validée de PostgreSQL) ; deux sessions psql sur
+une réplique, quatre lignes au lieu de deux, à l'écriture comme à la réécriture. Corrigé dans la 69 (son bloc pas encore composé) : le
+verrou partagé de la validation pris d'abord, puis le compte `for update`, comme les écritures des sorties ; deux lignes, et le verrou
+retiré, quatre. L'essai passe à 48 (le n° 5 exige le verrou avant le retrait), l'empreinte du clic au retour (8655be95…), le banc
+« seules 69 » JUSTE. Résultats négatifs : un découvert, un solde nul, la convention « veille au soir », le 1er janvier contre
+l'ouverture éclatée et les soldes reportés (hors de `a_nouveaux`), la 2035 et la concordance (classes 6 et 7) aveugles, aucune
+impasse du préalable, la réponse perdue dite « peut-être » et relue sous le verrou (un test de la carte de plus). `ecrire_ouverture_eclatee`, en
+production, porte à la lecture la même course (non rejouée).

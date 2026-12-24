@@ -67,7 +67,7 @@ propre de C, jamais son libellé (texte libre que le client « Banque » lit). S
 7. `inconnu` (23514) — aucun relevé contrôlé qui boucle ne commence le jour E.
 8. `plusieurs` (23514) — les relevés de ce jour disent des soldes différents.
 
-Le clic (`ecrire_solde_d_ouverture`) : l'accès (42501), le verrou partagé de la validation, la forme (22023), puis, pour une
+Le clic (`ecrire_solde_d_ouverture`) : l'accès (42501), le verrou partagé de la validation, le compte verrouillé (deux clics concurrents se suivent), la forme (22023), puis, pour une
 composition non vide, les refus ci-dessus et la conformité (22023, « le recomposer »). Une composition VIDE retire, sans
 recomposer : un retrait n'écrit rien d'invérifié, et des lignes que la recomposition refuse désormais (une date d'ouverture
 effacée, un relevé retiré) se retirent encore. Une ligne validée ne se retire pas (`garder_ecritures_validees`).

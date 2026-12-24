@@ -16,7 +16,7 @@ begin
   end if;
   -- Les fonctions que la migration a posées, à l'empreinte de leur corps : un corps changé depuis se relit avant de le retirer.
   select string_agg(f.nom, ', ') into v_f from (values
-    ('public.ecrire_solde_d_ouverture(uuid, uuid, jsonb)', '2b60b784a945a444a09f730b62008615'),
+    ('public.ecrire_solde_d_ouverture(uuid, uuid, jsonb)', '8655be9568e37469cfc9f581d435a9f6'),
     ('public.garder_ecriture_solde_d_ouverture()', '3d64f8d20aaa45c274a0186f2d8be7f8'),
     ('public.solde_d_ouverture_attendu(uuid, uuid)', 'fccbb795a029125d002993e9f4d42e92')
   ) as f(nom, empreinte)

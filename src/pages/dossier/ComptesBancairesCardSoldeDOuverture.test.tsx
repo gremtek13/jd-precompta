@@ -5,6 +5,8 @@ import { PLAN_PAR_DEFAUT } from '../../lib/planComptable'
 import type { LectureDeLaFiche } from '../../lib/ficheDesComptesBancairesLecture'
 import type { CompteDuReleve } from '../../lib/importParCompte'
 import type { LectureDesSoldesDOuverture } from '../../lib/soldeDOuvertureLecture'
+import { messageErreur } from '../../lib/messageErreur'
+import { COUPURE_AVANT_LA_REPONSE } from '../../lib/coupureDuReseau'
 
 // LE SOLDE D'OUVERTURE D'UN COMPTE AJOUTÉ DANS LA CARTE « COMPTES BANCAIRES » (BANQUE-NEUF-Q1 (A), conception 72, § 6 ; lot 3) :
 // ce qu'aucun calcul pur ne voit — le drapeau `SOLDE_D_OUVERTURE_PREVU` baissé (la vraie lecture : aucune requête, rien de dit),
@@ -125,6 +127,24 @@ describe('le solde d’ouverture d’un compte ajouté, dans la carte', () => {
     await waitFor(() => expect(gesteDuSolde()?.textContent).toContain('Retirer'))
     await act(async () => { fireEvent.click(gesteDuSolde() as HTMLButtonElement) })
     expect(appels.ecrire.mock.calls[0][0]).toEqual({ p_dossier_id: 'd1', p_compte_bancaire_id: 'cb-2', p_ecritures: [] })
+  })
+
+  it('la réponse perdue : la carte ne dit pas « rien n’a changé », dit l’issue inconnue, et relit avant de relâcher le verrou', async () => {
+    let relache: () => void = () => {}
+    appels.ecrire.mockResolvedValue({ ok: false, message: messageErreur(new TypeError('Failed to fetch'), 'l’écriture a échoué') })
+    monter()
+    await waitFor(() => expect(gesteDuSolde()).not.toBeNull())
+    appels.soldes.mockImplementation(() => new Promise((r) => { relache = () => r(soldesLus({ brouillon: ECRITES })) }))
+    await act(async () => { fireEvent.click(gesteDuSolde() as HTMLButtonElement) })
+    await waitFor(() => expect(appels.soldes).toHaveBeenCalledTimes(2))
+    // La relecture n'est pas revenue : le verrou tient, un second clic ne part pas.
+    await act(async () => { const b = gesteDuSolde(); if (b) fireEvent.click(b) })
+    expect(appels.ecrire).toHaveBeenCalledTimes(1)
+    await act(async () => { relache() })
+    const carte = screen.getByTestId('comptes-bancaires').textContent ?? ''
+    expect(carte).toContain(COUPURE_AVANT_LA_REPONSE)
+    expect(carte).not.toContain('Rien n’a changé')
+    await waitFor(() => expect(screen.getByTestId('solde-d-ouverture-cb-2').textContent).toContain('à jour'))
   })
 
   it('lus en partie : la carte le dit et n’offre aucun geste du solde d’ouverture', async () => {

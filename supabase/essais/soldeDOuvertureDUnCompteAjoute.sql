@@ -8,8 +8,8 @@
 -- Ce qui se prouve ici, dans un dossier JETABLE du cabinet du dossier `test` (un principal, et un second compte au 512200 propre
 -- depuis le 01/01/2026, ouvert le 15/03/2026, dont le relevé contrôlé commence ce jour à 1 250,00 € ; l'exercice 2025 validé), où
 -- le membre d'équipe des essais (ESSAIS-Q1), qui n'est pas super-administrateur, fait les gestes :
---   - LA FORME (1 à 4) : la colonne, sa clé étrangère sans action, ses contraintes et ses paires, la sécurité et les droits des
---     trois fonctions, les trois déclencheurs de la garde ;
+--   - LA FORME (1 à 5) : la colonne, sa clé étrangère sans action, ses contraintes et ses paires, la sécurité et les droits des
+--     trois fonctions, les trois déclencheurs de la garde, le verrou du compte que le clic pose avant son retrait ;
 --   - LE SOLDE ATTENDU (10 à 29) : 1 250,00 € au débit du 512200, face au 108000, datés du 15/03/2026 ; un découvert à l'inverse ;
 --     le 512 du rôle avant le compte propre ; rien pour un solde nul ; un relevé qui ne boucle pas ne compte pas, deux relevés
 --     d'un même solde en font un ; SES REFUS à leurs mots, dans leur ordre : le principal, l'engagement, la date d'ouverture non
@@ -128,6 +128,15 @@ begin
             where tgrelid = 'public.ecritures_brouillon'::regclass and not tgisinternal and tgfoid = 'public.garder_ecriture_solde_d_ouverture()'::regprocedure)
           = 'ecritures_brouillon_solde_d_ouverture:7:true:O,ecritures_brouillon_solde_d_ouverture_modification:19:true:O,ecritures_brouillon_solde_d_ouverture_retrait:11:true:O'
       and '_acces_avant_les_gardes' collate "C" < 'ecritures_brouillon_solde_d_ouverture' collate "C");
+  -- Deux clics de deux sessions sur un même compte : sans le verrou du compte, le retrait de la seconde ne voit pas les lignes que la
+  -- première vient d'insérer, et le solde s'écrit deux fois (relecture adverse du 24/12/2026, deux sessions psql sur une réplique ;
+  -- un essai d'une seule session ne joue pas la course : il exige le verrou, posé avant le retrait).
+  verdicts := verdicts || jsonb_build_object('controle', '5. le clic verrouille le compte (for update) avant son retrait : deux clics concurrents se suivent',
+    'observe', (select position('for update' in prosrc) > 0 from pg_proc where oid = 'public.ecrire_solde_d_ouverture(uuid, uuid, jsonb)'::regprocedure)::text,
+    'ok', (select prosrc ~ 'from public\.comptes_bancaires c where c\.id = p_compte_bancaire_id and c\.dossier_id = p_dossier_id for update;'
+             and position('for update' in prosrc) < position('delete from public.ecritures_brouillon' in prosrc)
+             and position('pg_advisory_xact_lock_shared' in prosrc) < position('for update' in prosrc)
+           from pg_proc where oid = 'public.ecrire_solde_d_ouverture(uuid, uuid, jsonb)'::regprocedure));
 
   -- ══ 10 à 65. Le jeu, et ses variantes ══
   dossier := format($q$insert into dossiers (id, nom, cabinet_id, mode_comptable) values (%1$L, 'ESSAI BANQUENEUF', %2$L, '{MODE}');
