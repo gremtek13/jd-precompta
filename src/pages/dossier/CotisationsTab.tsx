@@ -47,6 +47,7 @@ import { fichierADeposer } from '../../lib/pieceADeposer'
 import { avisDeConversion } from '../../lib/conversionHeicRegle'
 import { refusRenduParLaBase, retirerEtVerifier } from '../../lib/stockage'
 import { avecLeFichierLaisse, fichierLaisseAuCabinet } from '../../lib/orphelinDuDepot'
+import { EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE, estLeDoublonDeLEmpreinte } from '../../lib/empreinteUniqueAuDossier'
 import {
   remplacementsDesPrevisionnelles, sortDeLaProposee, texteDeLAmbiguite, texteDuRemplacement, texteDuSort,
 } from '../../lib/previsionnelles'
@@ -819,8 +820,17 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
         // l'issue incertaine d'une insertion sans réponse (DEPOT-EDGE-Q1, comme lib/importFichiers.ts).
         if (refusRenduParLaBase(insertError)) {
           const bilan = await retirerEtVerifier('pieces', [path], 'CotisationsTab', dossierId)
+          // Le même avis déposé par une autre session entre la relecture et l'insertion (COURSES-BASE-Q1, la préparée n° 72) :
+          // la phrase de la relecture, le fichier de ce dépôt retiré.
+          const doublon = estLeDoublonDeLEmpreinte(insertError, EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE)
+          if (bilan.restes.length === 0 && doublon) {
+            setError('Ce fichier est déjà présent dans ce dossier (Pièces ou Documents) — pas réajouté.')
+            load()
+            return
+          }
           if (bilan.restes.length === 0) throw insertError
-          throw new Error(avecLeFichierLaisse(messageErreur(insertError), fichierLaisseAuCabinet('reste', 1)))
+          throw new Error(avecLeFichierLaisse(doublon ? 'Ce fichier est déjà présent dans ce dossier (Pièces ou Documents)' : messageErreur(insertError),
+            fichierLaisseAuCabinet('reste', 1)))
         }
         throw new Error(avecLeFichierLaisse(messageErreur(insertError), fichierLaisseAuCabinet('incertain', 1)))
       }

@@ -24,6 +24,7 @@ import { REFUS_D_UN_NUMERO_DE_SECURITE_SOCIALE_LU_AU_CLIENT } from './refusDesNu
 import { REMEDE_D_UNE_PHOTO_HEIC_AU_CLIENT } from './retourDuDepot'
 import { confianceDeLExtraction } from './dateDeduite'
 import { auteurDuDepot, CASE_DOSSIER_PREVUE, REFUS_VERIFICATION_DU_COMPTE_ECHOUEE, demandeDuDoublonAuDepot, doublonDuRendu } from './caseDossier'
+import { EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE, FICHIER_DEJA_AU_DOSSIER, estLeDoublonDeLEmpreinte } from './empreinteUniqueAuDossier'
 
 // LE DOUBLON AU DÉPÔT (B6b, conception 61, § 3.2, point 6). Sous la case « Dossier » (`CASE_DOSSIER_PREVUE`), le client ne
 // demande plus le doublon en LISANT les pièces et les documents du dossier — une fois les lectures resserrées (B6c), un accès
@@ -143,8 +144,10 @@ export async function deposerFichier(dossierId: string, fichierChoisi: File, has
   // l'envoi a raté serait sinon annoncé « déjà déposé » et ne repartirait jamais.
   for (const h of reservees) hashsEnVol.add(h)
   // Ce qu'est devenu le fichier déposé quand sa ligne n'a pas été écrite : posé par `enregistrer`, lu par le `catch` (un
-  // objet, que le contrôle de flux du compilateur ne fige pas à sa valeur initiale).
-  const issue: { fichierLaisse: FichierLaisse | null } = { fichierLaisse: null }
+  // objet, que le contrôle de flux du compilateur ne fige pas à sa valeur initiale). `doublonDeLaBase` : la base a refusé la
+  // ligne au nom de l'empreinte unique au dossier (COURSES-BASE-Q1, la préparée n° 72) — un autre onglet a déposé le même
+  // fichier entre la relecture et l'insertion ; le fichier retiré, le dépôt se dit « doublon », comme la relecture l'aurait dit.
+  const issue: { fichierLaisse: FichierLaisse | null; doublonDeLaBase: boolean } = { fichierLaisse: null, doublonDeLaBase: false }
 
   try {
     if (await fichierDejaAuDossier(dossierId, hash)) return { statut: 'doublon' }
@@ -236,6 +239,7 @@ export async function deposerFichier(dossierId: string, fichierChoisi: File, has
         if (refusRenduParLaBase(error)) {
           const bilan = await retirerEtVerifier('pieces', [path], 'depot', dossierId)
           issue.fichierLaisse = bilan.restes.length > 0 ? 'reste' : null
+          issue.doublonDeLaBase = estLeDoublonDeLEmpreinte(error, EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE)
         } else {
           issue.fichierLaisse = 'incertain'
           console.error(`[depot] la base n'a pas rendu de refus : le fichier ${path} n'est pas retiré, sa ligne a peut-être été écrite`)
@@ -289,8 +293,11 @@ export async function deposerFichier(dossierId: string, fichierChoisi: File, has
     // Une connexion coupée se dit en français (lib/coupureDuReseau.ts), jamais par le message du navigateur ; l'incertitude d'une
     // insertion partie sans réponse reste dite, elle, par `ENREGISTREMENT_INCERTAIN_AU_DEPOT`.
     const coupure = estUneCoupureDuReseau(err)
-    const message = coupure ? CONNEXION_COUPEE : messageErreur(err, "l'envoi a échoué")
+    const message = coupure ? CONNEXION_COUPEE : issue.doublonDeLaBase ? FICHIER_DEJA_AU_DOSSIER : messageErreur(err, "l'envoi a échoué")
     const siCoupure = coupure ? { coupure: true as const } : {}
+    // Le même fichier, déposé par une autre session entre la relecture et l'insertion : le fichier de CE dépôt retiré (sa clé est
+    // à lui, celui de l'autre reste), c'est un doublon ; resté, l'erreur le dit, sous la phrase du doublon.
+    if (issue.doublonDeLaBase && issue.fichierLaisse === null) return { statut: 'doublon' }
     if (issue.fichierLaisse === 'reste') {
       return { statut: 'erreur', message: `${message} ; ${FICHIER_RESTE_AU_DEPOT}`, fichierLaisse: 'reste', ...siCoupure }
     }

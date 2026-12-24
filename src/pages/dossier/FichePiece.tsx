@@ -32,6 +32,7 @@ import { NumerosEntiers } from '../../components/NumerosEntiers'
 import { cheminDuDossier, MOTIF_CHEMIN_HORS_DU_DOSSIER } from '../../lib/cheminDuDossier'
 import { refusRenduParLaBase, retirerEtVerifier, retirerFichiers } from '../../lib/stockage'
 import { avecLeFichierLaisse, fichierLaisseAuCabinet } from '../../lib/orphelinDuDepot'
+import { EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE, estLeDoublonDeLEmpreinte } from '../../lib/empreinteUniqueAuDossier'
 import { CONNEXION_COUPEE_EN_TETE, estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { fichiersQuiPeuventPartir } from '../../lib/fichierEncoreDesigneLecture'
 import { fichierAMontrer, fichiersDeLaPiece } from '../../lib/fichiersPiece'
@@ -76,6 +77,9 @@ async function memoriser(quoi: string, requete: PromiseLike<{ error: { message: 
   const { error } = await requete
   if (error) console.warn(`Mémorisation de ${quoi} impossible (sans conséquence sur la pièce) :`, error.message)
 }
+
+/** Le même fichier déjà au dossier : la phrase de la relecture avant l'envoi, et celle du refus de la base (COURSES-BASE-Q1). */
+const FICHIER_DEJA_PRESENT_A_LA_FICHE = 'Ce fichier est déjà présent dans ce dossier (Pièces ou Documents).'
 
 // La fiche d'une pièce, dans le panneau de droite (voir lib/panneauDroit.ts) — elle était une fenêtre
 // modale qui assombrissait tout l'écran, et elle reste un simple contenu : c'est l'écran appelant qui
@@ -843,7 +847,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
       // l'unité (Documents, Cotisations).
       const hash = file ? await hashFichier(file) : null
       if (hash && (await fichierDejaPresent(dossierId, hash))) {
-        throw new Error('Ce fichier est déjà présent dans ce dossier (Pièces ou Documents).')
+        throw new Error(FICHIER_DEJA_PRESENT_A_LA_FICHE)
       }
       const storagePath = await uploadFile()
       if (file && storagePath) deposeSansLigne = storagePath
@@ -948,7 +952,10 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
       // Une écriture partie dont la réponse s'est perdue (relecture adverse du 12/12/2026) : la liste se relit, pour que la pièce
       // telle que la base l'a gardée se voie avant un nouvel essai — la phrase dit déjà l'issue inconnue.
       if (ecritureEnvoyee && !aucuneLigneEcrite && estUneCoupureDuReseau(err)) onSaved()
-      setError(avecLeFichierLaisse(messageErreur(err), laisse))
+      // Le même fichier déposé par une autre session entre la relecture et l'écriture (COURSES-BASE-Q1, la préparée n° 72) : la
+      // phrase de la relecture, jamais l'anglais de la base.
+      const doublon = estLeDoublonDeLEmpreinte(err, EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE)
+      setError(avecLeFichierLaisse(doublon ? FICHIER_DEJA_PRESENT_A_LA_FICHE : messageErreur(err), laisse))
     } finally {
       enregistrementEnCours.current = false
       setSaving(false)

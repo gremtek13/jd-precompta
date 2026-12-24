@@ -157,6 +157,14 @@ vi.mock('./conversionHeic', async (importOriginal) => {
   }
 })
 
+// L'EMPREINTE UNIQUE AU DOSSIER (COURSES-BASE-Q1, la préparée n° 72) : le drapeau joué dans ses deux états par un accesseur,
+// baissé par défaut (tous les tests d'avant le jouent ainsi).
+const empreinte = { enBase: false }
+vi.mock('./empreinteUniqueAuDossier', async (importOriginal) => {
+  const reel = await importOriginal<typeof import('./empreinteUniqueAuDossier')>()
+  return { ...reel, get EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE() { return empreinte.enBase } }
+})
+
 const { deposerFichier } = await import('./depot')
 const {
   ENREGISTREMENT_INCERTAIN_AU_DEPOT, ENVOI_SANS_REPONSE_AU_DEPOT, ENVOI_SANS_REPONSE_RETIRE_AU_DEPOT, FICHIER_RESTE_AU_DEPOT,
@@ -172,6 +180,7 @@ const deposer = (nom: string, contenu?: string, lot = new Set<string>()) =>
   deposerFichier('d1', fichier(nom, contenu), lot)
 
 beforeEach(() => {
+  empreinte.enBase = false
   conversion.prevue = false
   conversion.appels = 0
   conversion.echoue = false
@@ -754,5 +763,56 @@ describe('deposerFichier — la photo HEIC convertie en JPEG', () => {
     conversion.prevue = true
     expect((await deposer('facture.pdf')).statut).toBe('ok')
     expect(conversion.appels).toBe(0)
+  })
+})
+
+describe('deposerFichier — le même fichier déposé par une autre session entre la relecture et l’insertion (COURSES-BASE-Q1)', () => {
+  // La base le refuse sous la préparée n° 72 (23505, au nom de la contrainte) ; une vraie instance d'Error, comme le client la rend.
+  const refusDe = (contrainte: string) =>
+    Object.assign(new Error(`duplicate key value violates unique constraint "${contrainte}"`), { code: '23505' })
+
+  it('le drapeau baissé : rien ne change — le refus se dit comme hier, le fichier de ce dépôt retiré', async () => {
+    etat.insertError = refusDe('pieces_empreinte_unique_au_dossier')
+    expect(await deposer('facture.pdf')).toEqual({
+      statut: 'erreur', message: 'duplicate key value violates unique constraint "pieces_empreinte_unique_au_dossier"',
+    })
+    expect(journal.map((j) => j.action)).toEqual(['upload', 'insert:pieces', 'remove'])
+  })
+
+  it('levé : un doublon, comme la relecture l’aurait dit, le fichier de ce dépôt retiré', async () => {
+    empreinte.enBase = true
+    etat.insertError = refusDe('pieces_empreinte_unique_au_dossier')
+    expect(await deposer('facture.pdf')).toEqual({ statut: 'doublon' })
+    expect(journal.map((j) => j.action)).toEqual(['upload', 'insert:pieces', 'remove'])
+  })
+
+  it('levé : un document qui heurte la contrainte des documents, de même', async () => {
+    empreinte.enBase = true
+    etat.extraction = { classification: 'releve_bancaire' }
+    etat.insertError = refusDe('documents_divers_empreinte_unique_au_dossier')
+    expect(await deposer('releve.pdf')).toEqual({ statut: 'doublon' })
+    expect(journal.map((j) => j.action)).toEqual(['upload', 'insert:documents_divers', 'remove'])
+  })
+
+  it('levé, le fichier resté au stockage : une erreur, sous la phrase du doublon, qui dit le fichier resté', async () => {
+    empreinte.enBase = true
+    etat.insertError = refusDe('pieces_empreinte_unique_au_dossier')
+    etat.removeRendVide = true
+    const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      expect(await deposer('facture.pdf')).toEqual({
+        statut: 'erreur', message: `ce fichier est déjà au dossier ; ${FICHIER_RESTE_AU_DEPOT}`, fichierLaisse: 'reste',
+      })
+    } finally {
+      console_.mockRestore()
+    }
+  })
+
+  it('levé : un autre refus 23505 — une autre clé unique — reste une erreur, jamais un doublon', async () => {
+    empreinte.enBase = true
+    etat.insertError = refusDe('pieces_flux_unique')
+    expect(await deposer('facture.pdf')).toEqual({
+      statut: 'erreur', message: 'duplicate key value violates unique constraint "pieces_flux_unique"',
+    })
   })
 })

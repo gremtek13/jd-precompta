@@ -11,6 +11,7 @@ import { enregistrerTexteOcr } from './texteOcr'
 import { montantsPourPiece } from './tauxChange'
 import { refusRenduParLaBase, retirerEtVerifier } from './stockage'
 import { DepotSansSaLigne, fichierLaisseAuCabinet } from './orphelinDuDepot'
+import { EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE, FICHIER_DEJA_AU_DOSSIER, estLeDoublonDeLEmpreinte } from './empreinteUniqueAuDossier'
 import { messageErreur } from './messageErreur'
 import { preparerPiece } from './bornesStockage'
 import { fichierADeposer } from './pieceADeposer'
@@ -104,6 +105,9 @@ interface ParametresDeLImport {
 // l'empreinte, la lecture, le nom et le fichier au stockage sont ceux du JPEG, et le message du fichier le dit. L'empreinte de
 // l'original se retient aussi dans le lot (après une écriture réussie, comme celle du JPEG) : une seconde copie de la même photo
 // s'y heurte, même si son JPEG différait. Baissé, ou pour tout autre fichier, l'import d'hier, sur le fichier reçu.
+/** Le doublon que la base a vu (COURSES-BASE-Q1) : dit comme celui que la relecture voit avant l'envoi. */
+const DOUBLON_DE_LA_BASE: ResultatImportFichier = { statut: 'doublon', message: 'Déjà présent dans ce dossier — ignoré' }
+
 export async function importerFichierDossier(params: ParametresDeLImport): Promise<ResultatImportFichier> {
   const { fichier, convertie, refus } = await fichierADeposer(params.file)
   // Le décodeur des photos HEIC qui n'a pas pu se charger (la connexion coupée) : dit comme tel, et rejouable — un nouvel essai
@@ -221,14 +225,22 @@ async function importerLeFichier(params: ParametresDeLImport): Promise<ResultatI
   //     dit en plus le fichier resté ou l'issue incertaine (`fichierLaisseAuCabinet`), porté TYPÉ par `DepotSansSaLigne` pour le
   //     bilan du lot.
   // Rend l'identifiant écrit : il sert à rattacher le texte OCR à la pièce (voir lib/texteOcr.ts),
-  // dont la policy exige que la pièce existe déjà.
-  const enregistrer = async (table: 'pieces' | 'documents_divers', ligne: Record<string, unknown>): Promise<string> => {
+  // dont la policy exige que la pièce existe déjà. Rend `null` quand la base a vu le même fichier déjà au dossier
+  // (COURSES-BASE-Q1, la préparée n° 72 : une autre session l'a déposé entre la relecture et l'insertion) et que le fichier
+  // de CET import est retiré : un doublon, que l'appelant dit comme sa relecture.
+  const enregistrer = async (table: 'pieces' | 'documents_divers', ligne: Record<string, unknown>): Promise<string | null> => {
     const { data, error } = await supabase.from(table).insert(ligne).select('id').single()
     if (error || !data) {
       if (refusRenduParLaBase(error)) {
         const bilan = await retirerEtVerifier('pieces', [path], 'importFichiers', dossierId)
+        const doublon = estLeDoublonDeLEmpreinte(error, EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE)
+        if (bilan.restes.length === 0 && doublon) {
+          hashsConnus.add(hash)
+          return null
+        }
         if (bilan.restes.length === 0) throw error
-        throw new DepotSansSaLigne(`${messageErreur(error, 'refus de la base')} ; ${fichierLaisseAuCabinet('reste', 1)}`, 'reste')
+        const raison = doublon ? FICHIER_DEJA_AU_DOSSIER : messageErreur(error, 'refus de la base')
+        throw new DepotSansSaLigne(`${raison} ; ${fichierLaisseAuCabinet('reste', 1)}`, 'reste')
       }
       console.error(`[importFichiers] la base n'a pas rendu de refus : le fichier ${path} n'est pas retiré, sa ligne a peut-être été écrite`)
       // Une coupure : la suite dit déjà l'issue inconnue, la phrase longue de `messageErreur` la redirait.
@@ -243,7 +255,7 @@ async function importerLeFichier(params: ParametresDeLImport): Promise<ResultatI
   // tenter. Dans ce contexte, un CSV est presque toujours un export de relevé bancaire — classé
   // directement sur la foi de l'extension plutôt que laissé de côté comme "format non pris en charge".
   if (orientation === null) {
-    await enregistrer('documents_divers', {
+    const releveId = await enregistrer('documents_divers', {
       dossier_id: dossierId,
       sous_dossier_id: sousDossierId,
       storage_path: path,
@@ -251,6 +263,7 @@ async function importerLeFichier(params: ParametresDeLImport): Promise<ResultatI
       nom_fichier: file.name,
       categorie: 'releve_bancaire',
     })
+    if (releveId === null) return DOUBLON_DE_LA_BASE
     return { statut: 'ok', message: `Classé « ${LABEL_CLASSIFICATION.releve_bancaire} » ${VERS_LES_DOCUMENTS}` }
   }
 
@@ -266,6 +279,7 @@ async function importerLeFichier(params: ParametresDeLImport): Promise<ResultatI
       nom_fichier: file.name,
       categorie: orientation.categorie,
     })
+    if (documentId === null) return DOUBLON_DE_LA_BASE
     // Porté ici comme dans lib/depot.ts, son jumeau côté client — le texte est déjà extrait et déjà
     // facturé, le jeter pour un document n'économise rien et rend l'archive illisible.
     await enregistrerTexteOcr(dossierId, { type: 'document', id: documentId }, extraction?.texte_ocr)
@@ -291,6 +305,7 @@ async function importerLeFichier(params: ParametresDeLImport): Promise<ResultatI
     // Une date DÉDUITE plafonne la confiance à « moyenne », comme au dépôt du client (lib/dateDeduite.ts) ; le message le dit.
     confiance: extraction ? confianceDeLExtraction(extraction) : null,
   })
+  if (pieceId === null) return DOUBLON_DE_LA_BASE
   // Porté ici comme dans lib/depot.ts, son jumeau côté client : une correction apportée à l'un doit
   // l'être à l'autre, et le texte lu n'a aucune raison d'exister d'un seul côté du pipeline.
   await enregistrerTexteOcr(dossierId, { type: 'piece', id: pieceId }, extraction?.texte_ocr)

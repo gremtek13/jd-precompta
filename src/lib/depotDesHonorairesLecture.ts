@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { lireTout } from './lectureComplete'
 import { messageErreur } from './messageErreur'
+import { EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE, estLeDoublonDeLEmpreinte } from './empreinteUniqueAuDossier'
 import { refusRenduParLaBase, retirerEtVerifier } from './stockage'
 import { avecLeFichierLaisse, fichierLaisseAuCabinet } from './orphelinDuDepot'
 import { preparerContenu } from './bornesStockage'
@@ -133,7 +134,11 @@ export async function deposerChezLeClient(p: {
     })
     if (error || typeof data !== 'string') {
       // Une coupure : la suite (`fichierLaisseAuCabinet('incertain')`) dit déjà l'issue inconnue.
-      const message = estUneCoupureDuReseau(error) ? CONNEXION_COUPEE_EN_TETE : messageErreur(error, 'la base n’a pas rendu la pièce déposée')
+      // Le même PDF déposé par une autre session entre le contrôle de la fonction et son insertion (COURSES-BASE-Q1, la préparée
+      // n° 72) : la base le refuse au nom de l'empreinte unique, et l'écran le dit par la phrase de la fonction elle-même.
+      const message = estUneCoupureDuReseau(error) ? CONNEXION_COUPEE_EN_TETE
+        : estLeDoublonDeLEmpreinte(error, EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE) ? 'Ce fichier est déjà une pièce du dossier du client.'
+          : messageErreur(error, 'la base n’a pas rendu la pièce déposée')
       if (!refusRenduParLaBase(error)) {
         console.error(`[dépôt des honoraires] la base n'a pas rendu de refus : le fichier ${chemin} n'est pas retiré, la pièce a peut-être été écrite`)
         return { ok: false, message: avecLeFichierLaisse(message, fichierLaisseAuCabinet('incertain', 1)) }
