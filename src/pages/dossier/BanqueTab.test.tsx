@@ -200,6 +200,9 @@ vi.mock('../../lib/couvertureRelue', async (original) => {
 })
 // OFX-COUV-Q1 (A), tranchée le 20/12/2026 : le drapeau `CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU` joué par un accesseur — LEVÉ
 // par défaut, comme le vrai ; baissé par le cas qui garde l'import d'un OFX d'hier (en fin de fichier), qui le relève.
+// OFXJOUR-Q1 (B), préparée le 24/12/2026 : le drapeau `JOUR_LAISSE_OUVERT_DIT_PREVU`, BAISSÉ comme le vrai, levé par son bloc.
+const drapeauDuJourOuvert = vi.hoisted(() => ({ leve: false }))
+vi.mock('../../lib/jourLaisseOuvertDrapeau', () => ({ get JOUR_LAISSE_OUVERT_DIT_PREVU() { return drapeauDuJourOuvert.leve } }))
 const drapeauDeLOfx = vi.hoisted(() => ({ leve: true }))
 vi.mock('../../lib/controleDeLOfxParLEnchainement', async (original) => {
   const module = await original<typeof import('../../lib/controleDeLOfxParLEnchainement')>()
@@ -8975,6 +8978,81 @@ describe('OFX-COUV-Q1 — le relevé OFX contrôlé par l’enchaînement, ou pa
     await act(async () => { bouton.click() })
     await waitFor(() => expect(lot()).toHaveLength(1))
     expect(controles()).toHaveLength(0)
+  })
+})
+
+// OFXJOUR-Q1 (B), préparée le 24/12/2026 (lib/jourLaisseOuvertDeLOfx.ts) : un OFX téléchargé le dernier jour d'un mois se contrôle
+// jusqu'à la veille ; un fichier suivant qui commence le 1er laissait ce jour hors de tout contrôle, sans que rien ne le dise.
+// Levé, l'aperçu le dit, deux attentions avant le clic ; baissé, l'aperçu d'hier.
+describe('OFXJOUR-Q1 (B) — le jour qu’un OFX laisse ouvert, dit avant le clic', () => {
+  afterEach(() => { drapeauDuJourOuvert.leve = false; drapeauDeLaCouverture.leve = false })
+  const entete = (serveur: string) => 'OFXHEADER:100\r\nDATA:OFXSGML\r\nVERSION:102\r\nENCODING:USASCII\r\nCHARSET:1252\r\n\r\n'
+    + `<OFX><SIGNONMSGSRSV1><SONRS><STATUS><CODE>0<SEVERITY>INFO</STATUS><DTSERVER>${serveur}<LANGUAGE>FRA</SONRS></SIGNONMSGSRSV1>`
+    + '<BANKMSGSRSV1><STMTTRNRS><TRNUID>0<STMTRS><CURDEF>EUR<BANKACCTFROM><BANKID>99999<BRANCHID>00001<ACCTID>00012345678'
+    + '<ACCTTYPE>CHECKING</BANKACCTFROM><BANKTRANLIST><DTSTART>20261101<DTEND>20261130'
+    + '<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261103<TRNAMT>-45.20<FITID>F1<NAME>CB PHARMACIE FICTIVE</STMTTRN>'
+    + '<STMTTRN><TRNTYPE>CREDIT<DTPOSTED>20261105<TRNAMT>250.00<FITID>F2<NAME>VIR PATIENT FICTIF</STMTTRN>'
+    + '</BANKTRANLIST><LEDGERBAL><BALAMT>1204.80<DTASOF>20261130</LEDGERBAL></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>'
+  // Novembre téléchargé le 30 au soir : le solde comptable de ce jour, la banque répondant le même jour.
+  const TELECHARGE_LE_30 = entete('20261130')
+  const TELECHARGE_EN_DECEMBRE = entete('20261205')
+  const OCTOBRE: ControleReleveBancaire = {
+    id: 'controle-octobre', dossier_id: 'dossier-de-test', compte_bancaire_id: 'cb-essai', source_fichier: 'releve-octobre.ofx',
+    solde_initial: 900, solde_final: 1000, somme_mouvements: 100, ecart: 0, coherent: true, periode_debut: '2026-10-01',
+    periode_fin: '2026-10-31', created_at: '2026-11-02T10:00:00Z', convention_du_solde: 'matin',
+  }
+  // Octobre téléchargé le 31 : contrôlé jusqu'au 30, le 31 laissé ouvert.
+  const OCTOBRE_OUVERT: ControleReleveBancaire = { ...OCTOBRE, periode_fin: '2026-10-30' }
+  async function deposer(contenu: string) {
+    const champ = document.querySelector('input[type=file][accept^=".csv,text/csv"]') as HTMLInputElement
+    await act(async () => { fireEvent.change(champ, { target: { files: [new File([contenu], 'releve-novembre.ofx')] } }) })
+    return screen.findByRole('button', { name: /Importer 2 lignes/ }) as Promise<HTMLButtonElement>
+  }
+  const JOUR_OUVERT = 'Contrôlé jusqu’au 29/11/2026, le 30/11/2026 reste ouvert : le prochain fichier de ce compte doit commencer ce '
+    + 'jour-là. S’il commence plus tard, le 30/11/2026 ne sera couvert par aucun relevé, et novembre 2026 ne comptera jamais comme couvert.'
+
+  it('baissé : ni l’une ni l’autre attention, l’aperçu d’hier', async () => {
+    reinitialiser()
+    drapeauDeLaCouverture.leve = true
+    faux.controlesReleves = [OCTOBRE]
+    rendre()
+    await deposer(TELECHARGE_LE_30)
+    expect(document.querySelector('[data-jour-laisse-ouvert]')).toBeNull()
+    cleanup()
+    reinitialiser()
+    drapeauDeLaCouverture.leve = true
+    faux.controlesReleves = [OCTOBRE_OUVERT]
+    rendre()
+    await deposer(TELECHARGE_EN_DECEMBRE)
+    expect(document.querySelector('[data-jours-sans-releve]')).toBeNull()
+  })
+
+  it('levé, au premier fichier : le jour laissé ouvert et ce que le fichier suivant doit faire, sans rien retenir', async () => {
+    reinitialiser()
+    drapeauDuJourOuvert.leve = true
+    drapeauDeLaCouverture.leve = true
+    faux.controlesReleves = [OCTOBRE]
+    rendre()
+    const bouton = await deposer(TELECHARGE_LE_30)
+    expect(document.querySelector('[data-jour-laisse-ouvert]')?.textContent).toBe(JOUR_OUVERT)
+    expect(document.querySelector('[data-jours-sans-releve]')).toBeNull()
+    expect(bouton.disabled).toBe(false)
+  })
+
+  it('levé, au fichier suivant qui commence après le jour laissé ouvert : ce jour n’est couvert par aucun relevé, une attention', async () => {
+    reinitialiser()
+    drapeauDuJourOuvert.leve = true
+    drapeauDeLaCouverture.leve = true
+    faux.controlesReleves = [OCTOBRE_OUVERT]
+    rendre()
+    const bouton = await deposer(TELECHARGE_EN_DECEMBRE)
+    expect(document.querySelector('[data-jours-sans-releve]')?.textContent).toBe('Le 31/10/2026 n’est couvert par aucun relevé contrôlé '
+      + 'de ce compte : le relevé précédent s’arrête la veille, et ce fichier commence le lendemain. Retéléchargez le relevé à partir de '
+      + 'ce jour (le 31/10/2026) : sinon, octobre 2026 ne comptera jamais comme couvert. L’import de ce fichier reste possible.')
+    // Une attention : la question du solde d'ouverture retient seule ; « Je n'ai pas ce solde » rend l'import, l'attention dite.
+    await act(async () => { fireEvent.click(screen.getByLabelText(/^Je n’ai pas ce solde : importer le relevé sans contrôle/)) })
+    expect(bouton.disabled).toBe(false)
+    expect(document.querySelector('[data-jours-sans-releve]')).toBeTruthy()
   })
 })
 

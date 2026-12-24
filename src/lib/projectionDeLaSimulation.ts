@@ -6,6 +6,8 @@
 //
 // Un module PUR : ni base, ni horloge. Aux mots du client (le tutoiement, `MOTS_DU_CABINET`, projectionDeLaSimulation.test.ts).
 
+import { duMois, phraseDuDernierCouvert, type AttenteDuReleve } from './projectionAttendLeReleve'
+
 /**
  * Le motif qui fait taire la projection, ou nul : celui de la première des lectures DONT ELLE SE CALCULE qui n'est pas entière
  * (les recettes, les cotisations, le relevé rapproché, les catégories, les ventilations, les virements groupés), puis celui du
@@ -26,3 +28,10 @@ export const CONSEQUENCE_DE_LA_PROJECTION_MUETTE =
 
 /** La conséquence que dit le bandeau quand seuls les repères manquent : la projection, elle, est entière. */
 export const CONSEQUENCE_DES_REPERES_PARTIELS = 'Recharge la page : il peut manquer des repères ci-dessous.'
+
+/** SIM-COUV-Q1 (A), préparée le 24/12/2026 (lib/projectionAttendLeReleve.ts) : ce que « Ma simulation » dit à la place de ses quatre
+ *  chiffres quand un mois écoulé de l'année n'est pas couvert par un relevé contrôlé. */
+export function phraseDeLAttenteAuClient(attente: Extract<AttenteDuReleve, { etat: 'attend' }>): string {
+  return `Ta simulation attend le relevé ${duMois(attente.mois, false)} : tant que ce mois n’est pas couvert par un relevé contrôlé, `
+    + `tes recettes à ce jour seraient comptées trop bas, et ta projection avec elles. ${phraseDuDernierCouvert(attente.dernierCouvert)}`
+}

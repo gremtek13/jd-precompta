@@ -33,6 +33,11 @@ import {
   VERSION_DES_REPERES_PREVUE, enregistrerPosteAnnuel, enregistrerPostesCalcules, enregistrerRepereAnnuel, phraseDesPostesRefuses, posteLu,
   repereLu,
 } from '../../lib/versionDesReperes'
+import { PROJECTION_ATTEND_LE_RELEVE_PREVUE } from '../../lib/projectionAttendLeReleveDrapeau'
+import {
+  PROJECTION_AVANT_LES_RELEVES, PROJECTION_SANS_RELEVES_LUS, attenteDuReleve, phraseDeLAttenteAuCabinet,
+} from '../../lib/projectionAttendLeReleve'
+import { lireLesMoisRecusDuReleve, type MoisRecus } from '../../lib/exportParPeriodeLecture'
 import { MOTIF_DES_PARTS_PERSONNELLES, partsPersonnellesPourLesMoteurs, phraseDesPartsNonPartagees } from '../../lib/partsPersonnellesDesMoteurs'
 
 // L'exercice qui précède, lu à l'appel : la valeur initiale des formulaires de repère. Une constante
@@ -127,6 +132,10 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
   // LA DERNIÈRE LECTURE DEMANDÉE ÉCRIT SEULE : celle d'un dossier quitté, ou celle d'avant un enregistrement, ne remplace
   // pas en arrivant après celle qui l'a suivie. Le numéro se prend avant la première attente.
   const derniereLecture = useRef(0)
+  // LES MOIS REÇUS DU RELEVÉ (SIM-COUV-Q1 (A), lib/projectionAttendLeReleve.ts), lus avec le reste, gardés avec leur dossier : la
+  // règle de « Mon année ». Le drapeau `PROJECTION_ATTEND_LE_RELEVE_PREVUE` baissé, rien n'est demandé, et la projection est celle
+  // d'hier.
+  const [moisRecus, setMoisRecus] = useState<{ dossierId: string; lecture: MoisRecus } | null>(null)
 
   async function load() {
     const demande = ++derniereLecture.current
@@ -145,6 +154,7 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
       ventesLues,
       sourcesLues,
       caisseLue,
+      moisRecusLus,
     ] = await Promise.all([
       lireTout<CotisationDeclaree>((debut, fin) =>
         supabase.from('cotisations_declarees').select('*', { count: 'exact' })
@@ -202,9 +212,12 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
       ventesParLesFactures ? lireLesSourcesDesEcrituresDeVente(dossierId) : Promise.resolve(null),
       // Ne rejette jamais ; le drapeau baissé, ne touche pas au réseau.
       lireLaCaisse(dossierId),
+      // Ne rejette jamais non plus (SIM-COUV-Q1 (A)) ; le drapeau baissé, rien n'est demandé.
+      PROJECTION_ATTEND_LE_RELEVE_PREVUE ? lireLesMoisRecusDuReleve(dossierId) : Promise.resolve(null),
     ])
     if (demande !== derniereLecture.current) return
     setLectureVentes(ventesLues)
+    setMoisRecus(moisRecusLus === null ? null : { dossierId, lecture: moisRecusLus })
     setLectureCaisse(caisseLue)
     setLectureSourcesVentes(sourcesLues)
     setCotisations(lectureCotisations.lignes)
@@ -277,6 +290,16 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
     ? null
     : projectionAnnuelle(recettesValidees, comptees, aujourdHuiAParis(), assujettiTva, paiements, modeComptable, parts, recettesFacturees, recettesDeCaisse, ecrituresLibres)
   const referenceN1 = projection === null ? null : references.find((r) => r.annee === projection.annee - 1) ?? null
+  // SIM-COUV-Q1 (A) : un mois écoulé de l'année sans relevé contrôlé tait les quatre chiffres (la règle de « Mon année »). Le
+  // drapeau baissé, rien ne se tait ; levé, en trésorerie, des mois reçus pas encore revenus pour ce dossier ou illisibles
+  // suspendent la projection (en engagement, rien n'attend le relevé).
+  const moisRecusDuDossier = moisRecus?.dossierId === dossierId ? moisRecus.lecture : null
+  const suspensionDuReleve = !PROJECTION_ATTEND_LE_RELEVE_PREVUE || modeComptable !== 'tresorerie' ? null
+    : moisRecusDuDossier === null ? PROJECTION_AVANT_LES_RELEVES
+      : !moisRecusDuDossier.ok ? PROJECTION_SANS_RELEVES_LUS
+        : null
+  const attente = moisRecusDuDossier?.ok ? attenteDuReleve(aujourdHuiAParis(), modeComptable, moisRecusDuDossier.recu) : null
+  const attendLeReleve = attente?.etat === 'attend' ? attente : null
   // Le calcul du chiffre d'affaires d'un repère est suspendu sur une lecture partielle, celle des ventes facturées comprise ;
   // le détail par poste ne lit que des charges, et ne suit que les autres.
   const calculDuCaSuspendu = lectureIncomplete ?? ventesIncompletes ?? caisseIncomplete ?? libresIncompletes
@@ -629,6 +652,13 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
                 : libresIncompletes !== null
                   ? `La projection est suspendue : ${finDePhrase(libresIncompletes)}`
                   : 'La projection attend la lecture des écritures de l’expert-comptable.'}
+          </p>
+        </div>
+      ) : suspensionDuReleve !== null || attendLeReleve !== null ? (
+        <div className="card" style={{ marginBottom: 20 }}>
+          <h3 style={{ marginTop: 0 }}>Projection {projection.annee}</h3>
+          <p className="muted" data-testid="projection-attend-le-releve" style={{ marginBottom: 0 }}>
+            {suspensionDuReleve ?? (attendLeReleve === null ? null : phraseDeLAttenteAuCabinet(attendLeReleve))}
           </p>
         </div>
       ) : (
