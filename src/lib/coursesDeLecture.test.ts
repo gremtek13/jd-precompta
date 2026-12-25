@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import ts from 'typescript'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 
 // UNE LECTURE PLUS LENTE ÉCRIT EN DERNIER — LE SCANNER (audit des courses du 28/11/2026, lib/derniereLecture.ts).
 //
@@ -214,7 +214,10 @@ let memo: ReturnType<typeof analyser> | null = null
 const analyseDuDepot = () => (memo ??= analyser(sourcesDeProduction()))
 
 // Deux cents fichiers parcourus par l'analyseur de TypeScript : la première lecture dépasse les cinq secondes sous la charge.
-describe('une lecture plus lente n’écrit pas en dernier : chaque effet et chaque fonction de lecture qu’il appelle est gardé', { timeout: 120_000 }, () => {
+// Elle se paie donc une fois, dans un `beforeAll` au délai large (dans un test, sous un délai relevé pour tout le bloc, elle
+// passait encore 4,6 s le 25/12/2026) ; les attentes restent dans les tests, sous le délai d'un test.
+describe('une lecture plus lente n’écrit pas en dernier : chaque effet et chaque fonction de lecture qu’il appelle est gardé', () => {
+  beforeAll(() => { analyseDuDepot() }, 120_000)
   it('parcourt toute la source de production — plancher : sinon « zéro faute » se confondrait avec « aveugle »', () => {
     const a = analyseDuDepot()
     expect(a.fichiers).toBeGreaterThan(400)
