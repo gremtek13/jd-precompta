@@ -15,14 +15,18 @@ Le tableau (ordre, dépendances, essais, statut de chaque préparée) vit dans t
                 neuve : A, B et ce que B suppose en base, le retour de A se refuse par sa garde de tête (P0001) ; puis les
                 retours à rebours jusqu'à celui de A rendent la signature étendue d'avant A (retoursDesPreparees.test.ts
                 exige la garde du texte seul, ce banc la joue).
-  tout          seules, chaine, puis rebours.
+  tous          tous les essais de supabase/essais, chacun sur une base neuve (trois à la fois au plus, --travailleurs), copiée
+                de la base telle que la réplique porte la production (« avant »), puis de la même, la chaîne entière appliquée
+                (« apres ») ; chaque verdict (juste, en faute, impossible) confronté au nombre près à la liste fermée « tous »
+                du tableau : un essai pas juste hors de la liste, ou une exception qui ne tombe plus, est une faute.
+  tout          seules, chaine, rebours, puis tous (tous, sans numéros seulement).
 Un essai est JUSTE quand psql rend 0, sans ERROR, sans verdict « f », sans « en faute » ni « NE MORD PAS » ; rls.sql quand
 ses vérifications sont toutes justes et que toutes ses mutations mordent. Un bloc EN ATTENTE se compte, il n'est pas une faute.
 
 Usage (en root ou sous l'utilisateur postgres ; PostgreSQL 17, la grappe d'une COPIE de réplique, base modèle `mere`) :
   cp -a <replique> <copie> && rm -f <copie>/postmaster.pid
   python3 -I outils/preparees/banc.py --grappe <copie> --port <port> --sorties <dossier> [--bin /usr/lib/postgresql/17/bin]
-      [--modele mere] [--proprietaire proprietaire] [--garder] seules|chaine|rebours|tout [no …]
+      [--modele mere] [--proprietaire proprietaire] [--garder] [--travailleurs 3] seules|chaine|rebours|tous|tout [no …]
 Le banc démarre la grappe s'il la trouve arrêtée (socket dans un dossier temporaire) et l'arrête alors à la fin ; il ne crée
 et ne supprime que des bases nommées banc_prep_* ; il refuse une grappe nommée replique_* (une réplique mère se copie
 d'abord) et le port 5432. Il rend 0 si tout est juste, 1 sur une faute, 2 s'il ne peut pas conclure.
@@ -35,7 +39,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 RACINE = os.path.dirname(os.path.dirname(ICI))
@@ -73,6 +79,10 @@ class Banc:
         os.makedirs(a.sorties, exist_ok=True)
         self.journal = open(os.path.join(a.sorties, 'journal.jsonl'), 'a', encoding='utf-8')
         self.fautes = 0
+        # La passe « tous » joue ses essais sur plusieurs fils : chacun dépose ses textes dans son dossier, et la création des
+        # copies (create database … template) passe une à une.
+        self.local = threading.local()
+        self.verrou_des_copies = threading.Lock()
 
     # ── La grappe ────────────────────────────────────────────────────────────────────────────────────────────────────
     def pg_ctl(self, *args):
@@ -112,8 +122,9 @@ class Banc:
         return r.returncode, r.stdout, r.stderr
 
     def deposer(self, nom, texte):
-        """psql tourne sous postgres : le texte passe par un fichier qu'il peut lire."""
-        chemin = os.path.join(self.tmp, nom)
+        """psql tourne sous postgres : le texte passe par un fichier qu'il peut lire (dans le dossier du fil qui joue)."""
+        dossier = getattr(self.local, 'dossier', None) or self.tmp
+        chemin = os.path.join(dossier, nom)
         with open(chemin, 'w', encoding='utf-8') as f:
             f.write(texte)
         os.chmod(chemin, 0o644)
@@ -196,7 +207,9 @@ class Banc:
             sortie += o
         return sortie
 
-    def essai(self, base, nom, etiquette):
+    def essai(self, base, nom, etiquette, jetable=False, deja_seme=False):
+        """Joue un essai sur `base` et le juge. `jetable` : la base est déjà une copie que le banc jettera (passe « tous ») — le
+        semis s'y pose directement, sans seconde copie."""
         chemin = os.path.join(ESSAIS, nom + '.sql')
         if not os.path.exists(chemin):
             raise Arret(f"l'essai {nom} n'existe pas")
@@ -207,24 +220,32 @@ class Banc:
         # Un essai qui suppose ce que la réplique ne sème pas (le second accès du client d'essai, que la production porte :
         # droitsAcces) se joue sur une COPIE de la base, munie de son semis, puis jetée : la base de la passe reste telle
         # que la réplique la porte pour les essais qui suivent (la règle des familles du banc du leurre, outils/leurre/).
-        semis = TABLEAU.get('semis', {}).get(nom)
+        semis = None if deja_seme else TABLEAU.get('semis', {}).get(nom)
         cible = base
-        if semis:
+        if semis and not jetable:
             cible = base + '_semis'
             self.psql('postgres', f'drop database if exists {cible} with (force);', tuples=True)
             rc, _, e = self.psql('postgres', f'create database {cible} template {base} owner {self.a.proprietaire};',
                                  tuples=True)
             if rc != 0 or 'ERROR' in e:
                 raise Arret(f'la copie de {base} pour le semis de {nom} : {e.strip()[:300]}')
-            rc, _, e = self.psql(cible, fichier=self.deposer('semis_' + os.path.basename(semis),
-                                                             lire(os.path.join(RACINE, semis))), arret=True, tuples=True)
-            if rc != 0 or 'ERROR' in e:
-                self.supprimer_base(cible)
-                raise Arret(f'le semis {semis} de {nom} ne se pose pas : {e.strip()[:300]}')
         try:
+            if semis:
+                try:
+                    self.semer(cible, nom, semis)
+                except Arret:
+                    if not jetable:
+                        self.supprimer_base(cible)
+                    raise
+            # Un essai qui lit un autre essai à côté de lui (« \ir situationsPubliees.sql », situationsPublieesMutations) le
+            # trouve à côté de lui dans le dossier de dépôt (25/12/2026 : il ne le trouvait pas, et le banc ne le jouait pas).
+            for inclus in sorted(set(re.findall(r'(?m)^\\ir\s+(\S+)\s*$', texte))):
+                if os.sep in inclus or not os.path.exists(os.path.join(ESSAIS, inclus)):
+                    raise Arret(f"l'essai {nom} lit {inclus}, qui n'est pas un essai à côté de lui")
+                self.deposer(inclus, lire(os.path.join(ESSAIS, inclus)))
             rc, o, e = self.psql(cible, fichier=self.deposer(nom + '.sql', texte), une_transaction=une)
         finally:
-            if semis:
+            if semis and not jetable:
                 self.psql('postgres', f'drop database if exists {cible} with (force);', tuples=True)
         self.garder_sortie(f'{etiquette}__{nom}', o, e)
         lignes = o.splitlines()
@@ -236,11 +257,50 @@ class Banc:
              'en_faute': len(fautives),
              'en_attente': sum(1 for l in lignes if 'EN ATTENTE' in l),
              'ne_mord_pas': sum(1 for l in lignes if 'NE MORD PAS' in l),
+             'impossible': 'ESSAI_IMPOSSIBLE' in o or 'ESSAI_IMPOSSIBLE' in e,
              'bilan': bilan(lignes),
              'fautives': [l[:240] for l in fautives + [x for x, v in zip(lignes, verdicts) if v == 'f']][:4],
              'erreurs': [l[:200] for l in e.splitlines() if 'ERROR' in l][:3]}
         r['juste'] = rc == 0 and not r['erreurs'] and r['faux'] == 0 and r['en_faute'] == 0 and r['ne_mord_pas'] == 0
         return r
+
+    def semer(self, base, nom, semis):
+        """Pose le semis d'un essai sur `base`. Un fichier SQL (celui de sa famille du banc du leurre), ou, pour un essai qui
+        suppose un dossier basculé et semé par les fonctions (restauration), « Démonstration » collée comme le cabinet l'a
+        collée en production (outils/leurre/banc.py, monter_demonstration) puis le fichier de son complément."""
+        if isinstance(semis, dict):
+            if semis.get('demonstration'):
+                self.coller_la_demonstration(base)
+            semis = semis['puis']
+        rc, _, e = self.psql(base, fichier=self.deposer('semis_' + nom + '_' + os.path.basename(semis),
+                                                        lire(os.path.join(RACINE, semis))), arret=True, tuples=True)
+        if rc != 0 or 'ERROR' in e:
+            raise Arret(f'le semis {semis} de {nom} ne se pose pas : {e.strip()[:300]}')
+
+    def coller_la_demonstration(self, base):
+        """Le script de « Démonstration » sur `base`, d'un bloc, par le super-utilisateur, l'adresse du chef du cabinet de
+        `test` à la ligne du paramètre ; la nature commune au 215400 qu'il exige posée d'abord si la copie ne la porte pas
+        (une réplique semée avant le 17/12/2026). Les constantes sont celles du banc du leurre, qui le colle de même : ce
+        fichier ne porte ni adresse ni identifiant."""
+        leurre = banc_du_leurre()
+        rc, o, e = self.psql(base, "select u.email from cabinet_admins a join auth.users u on u.id = a.user_id "
+                                   "join dossiers d on d.cabinet_id = a.cabinet_id "
+                                   f"where d.id = '{leurre.DOSSIER_TEST}' and a.role = 'comptable_en_chef' order by 1;",
+                             tuples=True)
+        chefs = [l for l in o.splitlines() if l.strip()]
+        if rc != 0 or len(chefs) != 1:
+            raise Arret(f'{base} : le cabinet de `test` a {len(chefs)} chef(s) ; le collage de « Démonstration » en veut un')
+        texte = lire(leurre.SCRIPT_DEMONSTRATION)
+        if texte.count(leurre.PARAMETRE_DEMONSTRATION) != 1:
+            raise Arret('la ligne du paramètre de « Démonstration » manque, ou paraît plus d\'une fois')
+        nature = ("do $$ begin if not exists (select 1 from natures_immobilisation where dossier_id is null and "
+                  "compte_immobilisation = '215400') then " + leurre.NATURE_215400.rstrip(';').replace("'", "''").join(
+                      ["execute '", "'"]) + "; end if; end $$;\n")
+        texte = nature + texte.replace(leurre.PARAMETRE_DEMONSTRATION, leurre.PARAMETRE_DEMONSTRATION.replace(
+            'ADRESSE DU CHEF DU CABINET', chefs[0].replace("'", "''")))
+        rc, _, e = self.psql(base, fichier=self.deposer('demonstration.sql', texte), arret=True, tuples=True)
+        if rc != 0 or 'ERROR' in e:
+            raise Arret(f'{base} : « Démonstration » ne se colle pas : {e.strip()[-300:]}')
 
     def rls(self, base, etiquette):
         rc, o, e = self.psql(base, fichier=self.deposer('rls.sql', lire(os.path.join(ESSAIS, 'rls.sql'))))
@@ -412,9 +472,137 @@ class Banc:
             self.supprimer_base(base)
 
 
+    # ── La passe « tous » ────────────────────────────────────────────────────────────────────────────────────────────
+    def tous(self, ordre):
+        """Tous les essais de supabase/essais, chacun sur une base neuve, deux fois : copiés de la base telle que la réplique
+        porte la production (« avant »), puis de la même après toute la chaîne (« apres ») — d'où se distinguent un essai en
+        faute à cause d'une préparée et un essai en faute de toute façon. Chaque essai sous son semis (« semis ») et dans sa
+        transaction (« en_une_transaction »), comme ailleurs ; rls.sql sous son juge. Le verdict de chaque essai — juste, en
+        faute, impossible (« ESSAI_IMPOSSIBLE » : le jeu qu'il cherche manque) — se confronte, au nombre près, à la liste
+        fermée « tous » du tableau : un essai pas juste hors de la liste est une faute, une exception qui ne tombe plus (ou
+        tombe autrement) aussi."""
+        attendus = TABLEAU['tous']
+        noms = sorted(f[:-4] for f in os.listdir(ESSAIS) if f.endswith('.sql'))
+        res = {'etiquette': 'tous', 'ordre': ordre, 'nombre_d_essais': len(noms), 'phases': {}}
+        talon = any(PAR_NO[no].get('talon') for no in ordre)
+        for phase, chaine in (('avant', []), ('apres', ordre)):
+            debut = time.time()
+            etat = PREFIXE + 'tous_' + phase
+            self.version = VERSION_DU_BANC
+            self.prets = {}
+            self.creer_base(etat)
+            try:
+                # Les copies des essais semés « avant_la_chaine », une à une, AVANT la chaîne de l'état et avant tout essai :
+                # C7 pose la pré-requête de PostgREST sur le rôle `authenticator`, pour toute la grappe, et sa garde se refuse
+                # quand elle la trouve déjà posée (25/12/2026 : la copie de restauration s'y arrêtait, l'état l'ayant posée).
+                for rang, nom in enumerate(noms):
+                    if semis_avant_la_chaine(nom):
+                        self.pre_requete_a_zero()
+                        self.prets[nom] = self.preparer_avant_la_chaine(phase, rang, nom, chaine, talon)
+                self.pre_requete_a_zero()
+                if talon:
+                    self.talon(etat)
+                for no in chaine:
+                    ok, err = self.appliquer(etat, no)
+                    if not ok:
+                        res['phases'][phase] = {'erreur': f'{no} ne s\'applique pas : {err}'}
+                        return res
+                verdicts = {}
+                with ThreadPoolExecutor(max_workers=self.a.travailleurs) as pool:
+                    for nom, v in zip(noms, pool.map(lambda x: self.essai_sur_copie(etat, phase, *x), enumerate(noms))):
+                        verdicts[nom] = v
+            finally:
+                self.pre_requete_a_zero()
+                self.supprimer_base(etat)
+                for copie, _ in self.prets.values():
+                    if copie:
+                        self.supprimer_base(copie)
+            res['phases'][phase] = juger_les_verdicts(verdicts, attendus[phase])
+            res['phases'][phase]['secondes'] = round(time.time() - debut)
+        res['juste'] = all(p.get('juste') for p in res['phases'].values())
+        return res
+
+    def creer_copie(self, copie, modele):
+        with self.verrou_des_copies:
+            self.psql('postgres', f'drop database if exists {copie} with (force);', tuples=True)
+            rc, _, e = self.psql('postgres', f'create database {copie} template {modele} owner {self.a.proprietaire};',
+                                 tuples=True)
+        return None if rc == 0 and 'ERROR' not in e else f'la copie ne se crée pas : {e.strip()[:200]}'
+
+    def preparer_avant_la_chaine(self, phase, rang, nom, chaine, talon):
+        """Un semis « avant_la_chaine » (« Démonstration », que la production porte depuis le 16/12/2026) se pose comme la
+        production l'a reçu : sur la base d'avant les préparées, qui s'appliquent ensuite sur sa copie (25/12/2026 : collé après
+        la chaîne, le script se refuse, ses lignes du brouillon ne se reconnaissant plus sous les colonnes que 13, 14, 15 et 69
+        leur ajoutent). Rend (la copie, None) ou (None, la raison de son échec)."""
+        copie = f'{PREFIXE}t{phase[0]}_{rang:03d}'
+        erreur = self.creer_copie(copie, self.a.modele)
+        if erreur:
+            return None, erreur
+        try:
+            if talon:
+                self.talon(copie)
+            self.semer(copie, nom, TABLEAU['semis'][nom])
+        except Arret as ex:
+            self.supprimer_base(copie)
+            return None, str(ex)[:300]
+        for no in chaine:
+            ok, err = self.appliquer(copie, no)
+            if not ok:
+                self.supprimer_base(copie)
+                return None, f'{no} ne s\'applique pas après le semis : {err}'[:300]
+        return copie, None
+
+    def essai_sur_copie(self, etat, phase, rang, nom):
+        """Un essai sur sa base neuve, copiée de `etat` (ou préparée avant la chaîne), puis jetée ; « juste », « en faute » ou
+        « impossible », et son détail."""
+        if not hasattr(self.local, 'dossier'):
+            self.local.dossier = tempfile.mkdtemp(prefix='fil_', dir=self.tmp)
+            os.chmod(self.local.dossier, 0o755)
+        deja_seme = nom in self.prets
+        if deja_seme:
+            copie, erreur = self.prets[nom]
+        else:
+            copie = f'{PREFIXE}t{phase[0]}_{rang:03d}'
+            erreur = self.creer_copie(copie, etat)
+        if erreur:
+            return {'verdict': 'en faute', 'detail': erreur}
+        try:
+            if nom == 'rls':
+                r = self.rls(copie, 'tous_' + phase)
+                return {'verdict': 'juste' if r['juste'] else 'en faute',
+                        'detail': f"{r['verifications']} vérifications, {r['en_faute']} en faute, {r['mordent']} mutations "
+                                  f"sur {r['mutations']} qui mordent" + (f", {r['erreurs']}" if r['erreurs'] else '')}
+            try:
+                r = self.essai(copie, nom, 'tous_' + phase, jetable=True, deja_seme=deja_seme)
+            except Arret as ex:
+                return {'verdict': 'en faute', 'detail': str(ex)[:300]}
+            v = 'impossible' if r['impossible'] else 'juste' if r['juste'] else 'en faute'
+            return {'verdict': v, 'detail': '' if v == 'juste' else ' ; '.join(r['fautives'] + r['erreurs'])[:400]}
+        finally:
+            self.supprimer_base(copie)
+            if deja_seme:
+                self.prets[nom] = (None, None)
+
+
 def lire(chemin):
     with open(chemin, encoding='utf-8') as f:
         return f.read()
+
+
+_LEURRE = []
+
+
+def banc_du_leurre():
+    """outils/leurre/banc.py, chargé une fois, pour ses constantes (le dossier `test`, le script de « Démonstration », sa ligne
+    du paramètre, la nature commune au 215400) : ce fichier n'en recopie aucune."""
+    if not _LEURRE:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('banc_du_leurre', os.path.join(RACINE, 'outils', 'leurre', 'banc.py'))
+        module = importlib.util.module_from_spec(spec)
+        sys.dont_write_bytecode = True  # aucun __pycache__ laissé dans outils/leurre
+        spec.loader.exec_module(module)
+        _LEURRE.append(module)
+    return _LEURRE[0]
 
 
 def verdict(ligne):
@@ -483,12 +671,34 @@ def ligne_en_faute(ligne):
     (« M1. …|le rang 12|1 en faute (12)|la mutation mord », situationsPublieesMutations, répétition à 284)."""
     if 'NE MORD PAS' in ligne:
         return True
+    # restauration.sql : son verdict par table (« ECART|… »), son arrêt (« ARRET|sur … ») et la ligne « EN FAUTE|0|0|les clés
+    # étrangères n'ont pas été recopiées… » ont leur mot en PREMIER champ, que verdict ne lit pas (25/12/2026 : ces trois
+    # formes passaient pour justes).
+    if re.match(r'(ECART|ARRET|EN FAUTE)\|', ligne):
+        return True
     if re.search(r'(^|\|)((le contrôle|la mutation) )?mord(\||$)', ligne):
         return False
     m = re.search(r'^BILAN\|[^|]*\|(\d+) / \d+ ; (\d+) / (\d+)', ligne)
     if m:
         return int(m.group(1)) > 0 or int(m.group(2)) < int(m.group(3))
     return bool(re.search(r'\*\*\* EN FAUTE \*\*\*|(^|[^\d])[1-9]\d* en faute', ligne))
+
+
+def semis_avant_la_chaine(nom):
+    semis = TABLEAU.get('semis', {}).get(nom)
+    return isinstance(semis, dict) and bool(semis.get('avant_la_chaine'))
+
+
+def juger_les_verdicts(verdicts, exceptions):
+    """Les verdicts d'une phase de la passe « tous » contre sa liste fermée d'exceptions (essai → verdict attendu, raison) :
+    juste quand les essais qui ne sont pas justes sont exactement les exceptions, chacune sous le verdict qu'elle attend."""
+    compte = {v: sorted(n for n, r in verdicts.items() if r['verdict'] == v) for v in ('juste', 'en faute', 'impossible')}
+    inattendus = {n: r for n, r in verdicts.items() if r['verdict'] != 'juste' and n not in exceptions}
+    tombent_autrement = {n: {'attendu': x['verdict'], 'observe': verdicts[n]['verdict'] if n in verdicts else 'absent'}
+                         for n, x in exceptions.items() if n not in verdicts or verdicts[n]['verdict'] != x['verdict']}
+    return {'justes': len(compte['juste']), 'en_faute': compte['en faute'], 'impossibles': compte['impossible'],
+            'exceptions': len(exceptions), 'inattendus': inattendus, 'exceptions_qui_ne_tombent_plus': tombent_autrement,
+            'juste': not inattendus and not tombent_autrement}
 
 
 def dedoublonner(liste):
@@ -527,6 +737,16 @@ def ecarts_de_signature(avant, apres, voulus):
 
 def resume(res):
     morceaux = []
+    for phase, p in (res.get('phases') or {}).items():
+        if 'erreur' in p:
+            morceaux.append(f"{phase} : {p['erreur']}")
+            continue
+        morceaux.append(f"{phase} ({p['secondes']} s) : {p['justes']} justes, {len(p['en_faute'])} en faute, "
+                        f"{len(p['impossibles'])} impossibles, {p['exceptions']} exceptions attendues"
+                        + ((' ; HORS DE LA LISTE : ' + ', '.join(f'{n} ({r["verdict"]})' for n, r in p['inattendus'].items()))
+                           if p['inattendus'] else '')
+                        + (f" ; NE TOMBENT PLUS COMME ATTENDU : {p['exceptions_qui_ne_tombent_plus']}"
+                           if p['exceptions_qui_ne_tombent_plus'] else ''))
     if 'refus' in res:
         morceaux.append('refusée : ' + res['refus'][:160])
     for e, r in (res.get('essais') or {}).items():
@@ -563,11 +783,18 @@ def main():
     a.add_argument('--modele', default='mere')
     a.add_argument('--proprietaire', default='proprietaire')
     a.add_argument('--garder', action='store_true')
-    a.add_argument('passe', choices=['seules', 'chaine', 'rebours', 'tout'])
+    a.add_argument('--travailleurs', type=int, default=3, help='essais joués à la fois par la passe « tous » (1 à 3)')
+    a.add_argument('passe', choices=['seules', 'chaine', 'rebours', 'tous', 'tout'])
     a.add_argument('numeros', nargs='*')
     a = a.parse_args()
     if os.path.basename(os.path.normpath(a.grappe)).startswith('replique_') or a.port == 5432:
         print('Refusé : une réplique mère se copie d\'abord (cp -a), et le banc ne joue pas sur le port 5432.')
+        return 2
+    if not 1 <= a.travailleurs <= 3:
+        print('--travailleurs : de 1 à 3 (quatre cœurs, la mémoire partagée avec d\'autres bancs).')
+        return 2
+    if a.passe == 'tous' and a.numeros:
+        print('La passe « tous » joue la chaîne entière : elle ne prend pas de numéros.')
         return 2
     inconnus = [n for n in a.numeros if n not in PAR_NO]
     if inconnus:
@@ -585,6 +812,8 @@ def main():
         if a.passe in ('rebours', 'tout'):
             for dep, sup in dependances_declarees(a.numeros):
                 banc.consigner('REBOURS', banc.a_rebours(dep, sup))
+        if a.passe == 'tous' or (a.passe == 'tout' and not a.numeros):
+            banc.consigner('TOUS', banc.tous(TABLEAU['ordre_de_la_chaine']))
     except Arret as ex:
         print('Le banc ne peut pas conclure : ' + str(ex))
         return 2

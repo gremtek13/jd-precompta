@@ -24,8 +24,9 @@ interface Preparee {
 interface Tableau {
   communs: string[]
   en_une_transaction: string[]
-  semis?: Record<string, string>
+  semis?: Record<string, string | { demonstration?: boolean; puis: string; avant_la_chaine?: boolean }>
   communs_de_la_chaine?: string[]
+  tous: Record<'avant' | 'apres', Record<string, { verdict: 'en faute' | 'impossible'; raison: string }>>
   ordre_de_la_chaine: string[]
   preparees: Preparee[]
 }
@@ -171,7 +172,15 @@ describe('le tableau du banc des migrations préparées', () => {
         .map(([e, c]) => [e, `outils/leurre/semis/${c.famille}.sql`]),
     )
     expect(Object.keys(attendus).length).toBe(12)
-    expect(semis).toEqual(attendus)
+    // Le 25/12/2026, un semis de plus, propre au banc (aucune famille du banc du leurre : restauration.sql ne se joue qu'en
+    // réplique) : « Démonstration » collée, basculée, puis son complément, pour que chaque contrôle de l'essai ait de quoi
+    // prouver ; collée sur la base d'avant les préparées, comme la production la porte (collée après la chaîne, elle se
+    // refuse : ses lignes du brouillon ne se reconnaissent plus sous les colonnes que 13, 14, 15 et 69 leur ajoutent).
+    const { restauration, ...desFamilles } = semis
+    expect(desFamilles).toEqual(attendus)
+    expect(restauration).toEqual({ demonstration: true, puis: 'outils/leurre/semis/restauration/complement.sql', avant_la_chaine: true })
+    expect(lire('supabase/essais/restauration.sql')).toContain("current_setting('essai.restauration_dossier', true)")
+    expect(lire('outils/leurre/semis/restauration/complement.sql')).toContain('alter database %I set essai.restauration_dossier')
     const sept = ['affectation', 'compteBilan', 'cotisationRapprochee', 'echeanceEmprunt', 'reglementGroupe', 'ventilation',
       'virementPersonnel']
     for (const e of [...sept, 'dotations', 'reglesAffectation', 'connexionBancaire']) {
@@ -182,8 +191,11 @@ describe('le tableau du banc des migrations préparées', () => {
       ...(tableau.communs_de_la_chaine ?? []),
       ...tableau.preparees.flatMap((p) => p.essais),
     ])
-    for (const [essai, fichier] of Object.entries(semis)) {
-      expect(nommes.has(essai), essai).toBe(true)
+    for (const [essai, s] of Object.entries(semis)) {
+      // Un semis des familles, pour un essai que le tableau nomme ; celui de restauration, que seule la passe « tous » joue.
+      if (typeof s === 'string') expect(nommes.has(essai), essai).toBe(true)
+      expect(existsSync(new URL(`supabase/essais/${essai}.sql`, RACINE)), essai).toBe(true)
+      const fichier = typeof s === 'string' ? s : s.puis
       expect(existsSync(new URL(fichier, RACINE)), fichier).toBe(true)
     }
     expect(lire('outils/preparees/banc.py')).toContain("TABLEAU.get('semis', {})")
@@ -195,6 +207,32 @@ describe('le tableau du banc des migrations préparées', () => {
     expect(new Set(chaine).size).toBe(chaine.length)
     for (const e of chaine) expect(tableau.communs, e).not.toContain(e)
     expect(lire('outils/preparees/banc.py')).toContain("TABLEAU.get('communs_de_la_chaine', [])")
+  })
+
+  it('ferme la liste des essais qui ne sont pas justes dans la passe « tous », chacun sous sa raison', () => {
+    // La passe « tous » (25/12/2026) joue chaque essai de supabase/essais sur une base neuve, avant la chaîne (la base telle
+    // que la réplique porte la production) et après elle. Un essai qui n'y est pas juste se nomme ici, sous le verdict qu'il
+    // doit rendre et sa raison, ou la passe est en faute ; une exception qui ne tombe plus la met en faute aussi (banc.py).
+    // Avant : les essais des préparées qui n'y sont pas encore ; après : ceux d'une préparée refusée seulement.
+    const essais = new Set(readdirSync(new URL('supabase/essais/', RACINE)).filter((f) => f.endsWith('.sql')).map((f) => f.slice(0, -4)))
+    expect(essais.size).toBeGreaterThanOrEqual(240)
+    const deLaChaine = new Set(tableau.preparees.flatMap((p) => p.essais))
+    const desRefusees = new Set(tableau.preparees.filter((p) => p.statut === 'refusee').flatMap((p) => p.essais))
+    expect(Object.keys(tableau.tous).sort()).toEqual(['apres', 'avant'])
+    for (const [phase, liste] of Object.entries(tableau.tous)) {
+      for (const [essai, x] of Object.entries(liste)) {
+        expect(essais.has(essai), `${phase} ${essai}`).toBe(true)
+        expect(['en faute', 'impossible'], `${phase} ${essai}`).toContain(x.verdict)
+        expect(x.raison.trim().length, `${phase} ${essai}`).toBeGreaterThan(20)
+        expect(phase === 'avant' ? deLaChaine.has(essai) : desRefusees.has(essai), `${phase} ${essai}`).toBe(true)
+      }
+    }
+    // Au nombre près : six avant (13, 14, 15, 16, C7, e7a), une après (e7a, refusée).
+    expect(Object.keys(tableau.tous.avant).length).toBe(6)
+    expect(Object.keys(tableau.tous.apres)).toEqual(['factureInternationale'])
+    const banc = lire('outils/preparees/banc.py')
+    expect(banc).toContain("TABLEAU['tous']")
+    expect(banc).toContain("'tous'")
   })
 
   it('coupe un retour en deux temps là où il le dit, et pose le talon pour C7 seule', () => {
