@@ -6,6 +6,8 @@
 -- c'est sa preuve (aucun refus ne change, ni son code, ni son message, ni son rang). À rejouer après toute migration qui
 -- touche ces deux fonctions, leurs déclencheurs, `cle_validation`, `exercice_fige`, `frontiere_validation` ou
 -- `valider_exercice`.
+-- Sur une réplique seulement : il règle `session_replication_role`, que seul le super-utilisateur règle ; l'outil de
+-- la production le refuse (42501, constaté le 25/12/2026 sur gardesDeLaValidation.sql).
 --
 -- Joué par le super-utilisateur de la réplique, en une transaction : la fenêtre de la validation s'y imite — le verrou
 -- exclusif du dossier, puis le réglage `jd.validation_exercice`, comme `valider_exercice` les prend — et chaque étape se

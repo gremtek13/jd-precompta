@@ -243,6 +243,32 @@ const FLECHES_ADMISES: Record<string, { nombre: number; raison: string }> = {
 }
 const fleches = (texte: string) => [...sansCommentairesPleins(texte).matchAll(FLECHE)].length
 
+// ── 5. Un geste que l'outil de la production refuse ─────────────────────────────────────────────────────────────────
+// L'outil d'exécution de la production joue sous un rôle de l'API qui n'est pas super-utilisateur : un essai qui règle
+// `session_replication_role`, désactive TOUS les déclencheurs d'une table (ceux des clés étrangères compris), prend le rôle
+// `postgres` ou `supabase_admin`, crée une extension, ouvre une autre session (dblink), touche au réglage du serveur ou
+// arrête un processus s'y voit refuser (42501), ou ne s'y joue pas. Le 25/12/2026, gardesDeLaValidation.sql y a été refusé :
+// rangé en production, il ne disait pas la phrase de la réplique. Lire un réglage (`current_setting`) reste permis, comme
+// l'impersonation (`set local role authenticated`, `request.jwt.claims`) et un `disable trigger` nommé ou `user`, que le
+// propriétaire des tables peut. Les commentaires ne comptent pas.
+const GESTES_INTERDITS: [string, RegExp][] = [
+  ['session_replication_role réglé', /\bset\s+(?:local\s+|session\s+)?session_replication_role\b|set_config\s*\(\s*'session_replication_role'/gi],
+  ['tous les déclencheurs désactivés', /\bdisable\s+trigger\s+all\b/gi],
+  ['un rôle de super-utilisateur pris', /\bset\s+(?:local\s+|session\s+)?role\s+(?:postgres|supabase_admin)\b|\bsession\s+authorization\b/gi],
+  ['une extension créée', /\bcreate\s+extension\b/gi],
+  ['une autre session ouverte', /\bdblink\w*\s*\(/gi],
+  ['le réglage du serveur', /\balter\s+system\b/gi],
+  ['un programme lancé', /\b(?:from|to)\s+program\b/gi],
+  ['un processus arrêté', /\bpg_(?:terminate|cancel)_backend\s*\(/gi],
+]
+function gestesInterdits(nom: string, texte: string): string[] {
+  const t = sansCommentaires(texte)
+  const fautes: string[] = []
+  for (const [geste, r] of GESTES_INTERDITS)
+    for (const m of t.matchAll(r)) fautes.push(`${nom}:${t.slice(0, m.index).split('\n').length} : ${geste}`)
+  return fautes
+}
+
 describe('les essais de la base, rejoués en production', () => {
   it('chaque fichier se classe par sa forme, la règle que le banc lit aussi', () => {
     expect(CLASSEMENT.inconnus).toEqual([])
@@ -516,15 +542,21 @@ describe('les essais de la base, rejoués en production', () => {
     // RLS chaque refus des six fonctions qu'elle remplace, dont la suppression d'une pièce citée, chaque geste dans sa
     // sous-transaction, et les falsifie pour ses mutations ; sans la migration, il dit « EN ATTENTE » et que le défaut se reproduit ;
     // il annule sa transaction.
+    // Six de plus le 25/12/2026, rangés par leur en-tête sans changer une instruction : gardesDeLaValidation, joué en production
+    // par l'outil, s'y est vu refuser `session_replication_role` (42501) — un réglage que seul le super-utilisateur pose ; les
+    // quatre autres qui le règlent (validationExercice, reportDesSoldes, empreinteDesExercices, identifiantDuFichierEreporting)
+    // ne s'y jouaient pas davantage, et le banc ne les rejouait que comme cas particuliers « super » ; ecartsDeReglement disait
+    // « sur la réplique seulement », une forme que la règle ne lit pas (il retire ce qu'il écrit). Le garde des gestes plus bas
+    // tient la règle d'ici.
     expect(Object.entries(CLASSEMENT.replique).map(([e, q]) => `${e} (${q})`)).toEqual([
       'adresseDesAccesRetiresSuppression (son en-tête)', 'affectationDuResultat (son en-tête)', 'associationPaiementsAssuranceMaladieSuppression (son en-tête)', 'banquePartageeALaValidation (son en-tête)', 'banquePropreDesPieces (son en-tête)', 'biensSortisFiges (son en-tête)', 'cabinetNeuf (son en-tête)', 'caisseHorsDesPiecesRegleesParLeReleve (son en-tête)', 'caisseSuppression (son en-tête)', 'cheminsDansLeurDossier (son en-tête)', 'citationsDansLeurDossier (son en-tête)', 'citationsEntreDossiers (son en-tête)', 'comptePropreHorsDesExercicesValides (son en-tête)', 'comptesBancairesSuppression (son en-tête)', 'consommationsDeLAssistantSuppression (son en-tête)', 'contrePassationDesEcrituresLibres (son en-tête)', 'cotisationsALaValidation (son en-tête)', 'coursesADeuxSessions (son en-tête)', 'coursesADeuxSessionsEtendues (son en-tête)', 'dateDeDepotTenueParLaBase (son en-tête)', 'departDuClient (son en-tête)', 'depotDesHonoraires (son en-tête)', 'depotOrphelinDuClient (son en-tête)', 'deuxFacteurs (son en-tête)',
-      'devisSuppression (son en-tête)', 'documentsCabinetSuppression (son en-tête)', 'dossierDuCabinet (son en-tête)', 'droitsHorsRls (son en-tête)', 'ecrituresLibres (son en-tête)', 'empreinteUniqueAuDossier (son en-tête)', 'exercicesDuDossier (son en-tête)', 'exportsVersUnLogiciel (son en-tête)', 'facturesAssuranceMaladieSuppression (son en-tête)', 'fichesLieesAuxDossiers (son en-tête)', 'fichierCiteParUneEcritureLibre (son en-tête)', 'fonctionsDuDossierParDAutres (son en-tête)',
-      'frontiereDesEncaissements (son en-tête)', 'hausseDuChiffreDAffairesSuppression (son en-tête)', 'honorairesDeLaChaine (son en-tête)', 'honorairesFactures (son en-tête)', 'honorairesRestaures (son en-tête)', 'lettresDeMission (son en-tête)', 'lettresDuClient (son en-tête)', 'lignesDesSorties (son en-tête)',
+      'devisSuppression (son en-tête)', 'documentsCabinetSuppression (son en-tête)', 'dossierDuCabinet (son en-tête)', 'droitsHorsRls (son en-tête)', 'ecartsDeReglement (son en-tête)', 'ecrituresLibres (son en-tête)', 'empreinteDesExercices (son en-tête)', 'empreinteUniqueAuDossier (son en-tête)', 'exercicesDuDossier (son en-tête)', 'exportsVersUnLogiciel (son en-tête)', 'facturesAssuranceMaladieSuppression (son en-tête)', 'fichesLieesAuxDossiers (son en-tête)', 'fichierCiteParUneEcritureLibre (son en-tête)', 'fonctionsDuDossierParDAutres (son en-tête)',
+      'frontiereDesEncaissements (son en-tête)', 'gardesDeLaValidation (son en-tête)', 'hausseDuChiffreDAffairesSuppression (son en-tête)', 'honorairesDeLaChaine (son en-tête)', 'honorairesFactures (son en-tête)', 'honorairesRestaures (son en-tête)', 'identifiantDuFichierEreporting (son en-tête)', 'lettresDeMission (son en-tête)', 'lettresDuClient (son en-tête)', 'lignesDesSorties (son en-tête)',
       'logoDesFacturesSuppression (son en-tête)', 'missionsDuClient (son en-tête)', 'modeleDuCabinetSuppression (son en-tête)', 'mouvementEcritGardeSaDate (son en-tête)', 'mouvementLieNeSeSupprimePas (son en-tête)', 'objetsDAilleurs (son en-tête)', 'operationsDInventaire (son en-tête)', 'optionsDesCabinetsEnCours (son en-tête)', 'originalDUnImport (son en-tête)', 'ouvertureSuivanteALaValidation (son en-tête)', 'paiementDeLaDetteReprise (son en-tête)', 'paiementDeLaDetteRepriseADeuxSessions (son en-tête)', 'pieceCiteeParUneEcritureLibreFigee (son en-tête)', 'pieceFigeeDansLeStockage (son en-tête)',
       'profilsAdversesDesMigrationsRecentes (son en-tête)', 'provisions (son en-tête)', 'purgesDeMinimisationSuppression (son en-tête)',
-      'rapprochementsDesPiecesALaValidation (son en-tête)', 'recompositionDesVentes (son en-tête)', 'refusSansNomDeFichier (son en-tête)', 'refusSansTiers (son en-tête)', 'reglagesDExport (son en-tête)', 'reglesDuCabinetAvecLui (son en-tête)', 'remplacementDesJourneesAssuranceMaladieSuppression (son en-tête)', 'repriseDAcompteDifferee (son en-tête)', 'restauration (une méta-commande de psql)', 'retraitDUnImportDeReleve (son en-tête)', 'saisies2035e (son en-tête)', 'sauvegardesTelechargees (son en-tête)',
+      'rapprochementsDesPiecesALaValidation (son en-tête)', 'recompositionDesVentes (son en-tête)', 'refusSansNomDeFichier (son en-tête)', 'refusSansTiers (son en-tête)', 'reglagesDExport (son en-tête)', 'reglesDuCabinetAvecLui (son en-tête)', 'remplacementDesJourneesAssuranceMaladieSuppression (son en-tête)', 'reportDesSoldes (son en-tête)', 'repriseDAcompteDifferee (son en-tête)', 'restauration (une méta-commande de psql)', 'retraitDUnImportDeReleve (son en-tête)', 'saisies2035e (son en-tête)', 'sauvegardesTelechargees (son en-tête)',
       'situationsPublieesMutations (une méta-commande de psql)', 'soldeDOuvertureDUnCompteAjoute (son en-tête)', 'sortiesALaValidation (son en-tête)', 'stocks (son en-tête)', 'suppressionDUnDossierDansLesDeuxOrdres (son en-tête)', 'traceDesDroitsSuppression (son en-tête)',
-      'validationDeLInventaire (son en-tête)', 'verrouDeLOuvertureEclatee (son en-tête)', 'versionDesReperes (son en-tête)',
+      'validationDeLInventaire (son en-tête)', 'validationExercice (son en-tête)', 'verrouDeLOuvertureEclatee (son en-tête)', 'versionDesReperes (son en-tête)',
       'versionTenueParLaBase (son en-tête)',
     ])
     // Les outils ne se rejouent pas ; un outil de plus se lit avant d'entrer (l'audit du 29/10/2026 a lu ces cinq-là ; le
@@ -537,6 +569,42 @@ describe('les essais de la base, rejoués en production', () => {
       'batterieEncaissements.mjs', 'bordures.py', 'inventaire.py', 'socle.py'])
     // Le plancher : 63 essais joués en production le 29/10/2026 ; sous lui, la règle ne verrait plus les essais.
     expect(CLASSEMENT.production.length).toBeGreaterThanOrEqual(63)
+  })
+
+  it('un essai rangé en production n’emploie aucun geste que l’outil de la production refuse', () => {
+    const fautes: string[] = []
+    for (const e of CLASSEMENT.production) fautes.push(...gestesInterdits(`${e}.sql`, lire(`${DOSSIER}/${e}.sql`)))
+    expect(fautes).toEqual([])
+    // Le plancher : les essais joués en production portent des `disable trigger` de leur propriétaire (permis) — le scanner
+    // les lit sans les compter fautes ; sous ce plancher, il ne lirait plus les essais.
+    const desactivations = CLASSEMENT.production
+      .map((e) => [...sansCommentaires(lire(`${DOSSIER}/${e}.sql`)).matchAll(/\bdisable\s+trigger\b/gi)].length)
+      .reduce((a, b) => a + b, 0)
+    expect(desactivations).toBeGreaterThanOrEqual(40)
+  })
+
+  it('le garde des gestes voit un défaut planté', () => {
+    const n = (texte: string) => gestesInterdits('planté.sql', texte).length
+    expect(n("do $$ begin perform set_config('session_replication_role', 'replica', true); end $$;")).toBe(1)
+    expect(n('set local session_replication_role = replica;')).toBe(1)
+    expect(n('alter table pieces disable trigger all;')).toBe(1)
+    expect(n('set local role postgres;')).toBe(1)
+    expect(n('set role supabase_admin;')).toBe(1)
+    expect(n('set session authorization default;')).toBe(1)
+    expect(n('create extension if not exists dblink schema essai;')).toBe(1)
+    expect(n("select dblink_connect('a', 'dbname=x');")).toBe(1)
+    expect(n("alter system set work_mem = '1MB';")).toBe(1)
+    expect(n("copy t from program 'id';")).toBe(1)
+    expect(n('select pg_terminate_backend(1);')).toBe(1)
+    // Les gestes d'un essai de la production : l'impersonation, un déclencheur de son propriétaire, et un commentaire.
+    expect(n("set local role authenticated; select set_config('request.jwt.claims', '{}', true); reset role;")).toBe(0)
+    expect(n('alter table pieces disable trigger user; alter table pieces enable trigger user;')).toBe(0)
+    expect(n("-- session_replication_role, cité pour l'expliquer\nselect 1;")).toBe(0)
+    expect(n("select current_setting('session_replication_role');")).toBe(0)
+    // Mis dans un fichier rangé en production, le geste se voit : le classement d'abord, le garde ensuite.
+    const c = classer([{ nom: 'a.sql', texte: "-- UN ESSAI.\nselect set_config('session_replication_role', 'replica', true);" }])
+    expect(c.production).toEqual(['a'])
+    expect(gestesInterdits('a.sql', "-- UN ESSAI.\nselect set_config('session_replication_role', 'replica', true);")).toHaveLength(1)
   })
 
   it('la classification voit un défaut planté', () => {
@@ -825,7 +893,10 @@ describe('les essais de la base, rejoués en production', () => {
     // cherche ni un semis ni le super-utilisateur, et se joue comme un essai de la production (son dossier jetable, tout annulé) :
     // sur une copie de la réplique portée à 333, ses lignes justes sans EN ATTENTE. Restent « apres » : `factureInternationale`
     // (e7a), `identifiantDuFichierEreporting` et `partProfessionnelleDesBiens` (65), préparées, pas appliquées.
-    expect(cas.length).toBe(20)
+    // Quinze le 25/12/2026 : `validationExercice`, `reportDesSoldes`, `identifiantDuFichierEreporting`, `gardesDeLaValidation` et
+    // `empreinteDesExercices` sortis — ils règlent `session_replication_role`, que l'outil de la production refuse (42501) : leur
+    // en-tête les dit désormais de réplique seulement, et le banc, qui ne rejoue que les essais de la production, ne les prend plus.
+    expect(cas.length).toBe(15)
     for (const [essai, c] of cas) {
       expect(CLASSEMENT.production, essai).toContain(essai)
       expect(c.raison.length, essai).toBeGreaterThan(20)

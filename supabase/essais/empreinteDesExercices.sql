@@ -3,6 +3,8 @@
 -- `verifier_exercice_valide`, `empreinte_exercice`, `empreinte_exercice_forme_2` ou la table `exercices_valides`. Joué par
 -- le super-utilisateur (`session_replication_role`, comme validationExercice.sql), en UNE transaction (`psql -1`) : le
 -- réglage qui porte les verdicts est local à la transaction. Avant la migration, une seule ligne dit qu'il attend.
+-- Sur une réplique seulement : il règle `session_replication_role`, que seul le super-utilisateur règle ; l'outil de
+-- la production le refuse (42501, constaté le 25/12/2026 sur gardesDeLaValidation.sql).
 --
 -- Tout se joue dans des dossiers JETABLES du cabinet du chef (préfixe `e2f00000`), au sein d'un bloc qui s'annule
 -- entièrement à la fin ; aucune suppression, aucune table créée (deux fonctions temporaires de la session, `pg_temp`).

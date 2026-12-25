@@ -2,6 +2,8 @@
 -- `declarer_ereporting_hors_application`, `garder_declaration_ereporting` ou la table `declarations_ereporting` (ligne 28.5,
 -- étape e6b ; E6-Q8 ; migration `identifiant_du_fichier_ereporting`, PRÉPARÉE). Sans la migration, chaque contrôle se dit
 -- EN ATTENTE et rien d'autre ne se joue.
+-- Sur une réplique seulement : il règle `session_replication_role`, que seul le super-utilisateur règle ; l'outil de
+-- la production le refuse (42501, constaté le 25/12/2026 sur gardesDeLaValidation.sql).
 --
 -- Ce qui se prouve ici :
 --   - LE CATALOGUE : la colonne, un UUID nullable ; sa clé unique sur (dossier, identifiant) ; la fonction à dix

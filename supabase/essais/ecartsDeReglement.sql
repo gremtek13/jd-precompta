@@ -1,7 +1,7 @@
 -- ESSAI DE LA MIGRATION `ecarts_de_reglement` (ligne 31, 31-changeFrais ; 12/11/2026). À rejouer après toute migration
 -- qui touche `roles_comptables`, `plan_comptable_dossier` ou les gardes d'`ecritures_brouillon`. Une transaction annulée
 -- en entier : rien n'est écrit. Sans la ligne d'historique de la migration, chaque contrôle se dit EN ATTENTE.
--- Rend une ligne par contrôle (« contrôle | observé | verdict »), et une ligne TOTAL. Sur la réplique seulement : il
+-- Rend une ligne par contrôle (« contrôle | observé | verdict »), et une ligne TOTAL. Sur une réplique seulement : il
 -- écrit puis retire, sous un point de sauvegarde, une écriture d'essai dans le premier dossier fictif.
 
 begin;
