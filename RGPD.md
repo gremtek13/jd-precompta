@@ -944,6 +944,21 @@ santé), une pièce « autre » part sans tiers ni nom de fichier, et l'écritur
 soit la pièce citée (`agent-comptable` déployée le 02/12/2026, v71) ; reste le tiers d'une pièce « achat » dans `lister_pieces`, un fournisseur
 par sa nature, et un patient seulement si la pièce est mal classée.
 
+**Les réponses du cabinet du 25/12/2026 sur les données de patients.** *Le pack* (PATIENT-PACK-Q1 (A)) : le tiers d'une pièce de
+vente, de tout dossier, et celui d'une pièce « autre » d'un dossier de santé deviennent « Recette » ou « Pièce » dans les noms
+de l'archive et le récapitulatif, et le nom donné au dépôt laisse la place au nom bâti (`src/lib/tiersDuPack.ts`) ; les fichiers
+restent, ce sont les justificatifs. *Le FEC* (PATIENT-FEC-Q1 (A)) : dans un dossier de santé, l'écriture d'une pièce « autre »
+porte « Pièce du JJ/MM/AAAA » et le compte de tiers « divers » (FEC, piste d'audit, profils d'export) ; une pièce d'achat garde
+son fournisseur ; ce qui est déjà au brouillon garde son libellé jusqu'à « Régénérer », et un exercice validé ses colonnes figées.
+*La proposition de catégorie* (PATIENT-CAT-Q1 (A)) : une pièce « autre » d'un dossier de santé est refusée à `proposer-categorie`
+en 422 avant toute dépense, comme une pièce de vente, et le bouton est absent de sa fiche. *Le débit vers un patient*
+(PATIENT-DEBIT-Q1 (A)) : la règle reste celle de JJ1-Q1 et VF9CQ1B — un débit du relevé ne se nomme par sa date et son montant
+que si son écriture touche un compte de produit (classe 7) ou de client (41), le classement juste d'un remboursement de recette en
+trésorerie ; classé ailleurs (628, 622, 658, 671, un virement personnel, un 467 ou un 471), il garde le libellé de la banque, qui
+peut nommer le patient remboursé, au FEC, à la piste et aux exports. Rien dans le mouvement ne distingue un patient d'un
+fournisseur personne physique : c'est à l'expert-comptable de corriger le classement, et le libellé se compose alors
+(`src/lib/debitVersUnPatientHorsDesClasses7Et41.test.ts`).
+
 **Pour mémoire, si un hébergement HDS devenait un jour nécessaire** (recherché le 24/09/2026) :
 411 hébergeurs certifiés en mai 2026, liste tenue par l'Agence du Numérique en Santé ; depuis le
 16/05/2026 seuls comptent les certificats au référentiel v2, qui impose l'Espace économique européen
