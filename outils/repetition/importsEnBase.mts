@@ -318,9 +318,12 @@ console.log('\n2d. Deux relevés de mois différents sous le MÊME nom de fichie
   else console.log(`  2d. février sous le même nom : l’écran retient — « ${b.lecture.refus.slice(0, 200)} »`)
   const ks = lire(d).controles
   const janvierGarde = ks.some((k) => k.periode_debut === '2026-01-01' && k.periode_fin === '2026-01-31')
-  verdict('2d. le contrôle de janvier survit à l’import de février sous le même nom', janvierGarde || b.lecture.refus !== null,
+  verdict('2d. le contrôle de janvier survit à l’import de février sous le même nom', janvierGarde && b.lecture.refus !== null && b.apres.lignes === b.avant.lignes,
     `contrôles en base : ${ks.map((k) => `${k.source_fichier} ${k.periode_debut} → ${k.periode_fin}`).join(' ; ')}`,
     'l’upsert sur le nom du fichier REMPLACE le contrôle de janvier par celui de février, sans un mot : janvier n’est plus prouvé par aucun relevé contrôlé')
+  const renomme = await importer(d, 'telechargement-2026-02.csv', csvCaisseEpargne({ du: '2026-02-01', au: '2026-02-28', soldeDebut: 1300, soldeFin: 1550, operations: fev }))
+  verdictsCommuns('2d. février renommé', renomme, { entrent: 2, coherent: true })
+  verdict('2d. les deux contrôles en base, l’un après l’autre', lire(d).controles.length === 2, `contrôles : ${lire(d).controles.map((k) => `${k.source_fichier} ${k.periode_debut} → ${k.periode_fin}`).join(' ; ')}`, 'il manque un contrôle')
 }
 
 // ══ 3. LE QIF, L'OFX D'UN JOUR NON CLOS, LES OFX REFUSÉS ══════════════════════════════════════════════════════════════
@@ -446,9 +449,9 @@ console.log('\n6. Deux comptes : aucun par défaut, la fin d’identifiant d’u
   verdictsCommuns('6d. après le retrait, le même fichier sous le bon compte', reimport, { refus: /déjà importé sous le compte « Compte épargne »/ })
   // Une date avant l'ouverture du second compte (le 01/06/2026).
   const avant = await importer(d, 'epargne-05.csv', csvCaisseEpargne({ du: '2026-05-01', au: '2026-06-30', soldeDebut: 0, soldeFin: 300, operations: [{ date: '2026-05-01', libelle: 'VIR INITIAL', montant: 100 }, { date: '2026-06-10', libelle: 'VIR EPARGNE', montant: 200 }] }), { choisi: second })
-  console.log(`  6e. l’écran ${avant.lecture.refus === null ? `envoie ${avant.lecture.aInserer.length} ligne(s)` : `retient (« ${avant.lecture.refus} »)`} ; la base : ${avant.erreurLignes ?? 'accepte'}`)
+  console.log(`  6e. l’écran ${avant.lecture.refus === null ? `envoie ${avant.lecture.aInserer.length} ligne(s)` : `retient (« ${avant.lecture.refus} »)`} ; la base : ${avant.lecture.refus !== null ? 'rien reçu' : avant.erreurLignes ?? 'accepte'}`)
   verdict('6e. un mouvement daté avant l’ouverture du compte : le refus dit avant le clic', avant.lecture.refus !== null && avant.apres.lignes === avant.avant.lignes,
-    `écran : ${avant.lecture.refus ?? 'importe'} ; base : ${avant.erreurLignes ?? 'accepte'}, ${avant.apres.lignes - avant.avant.lignes} ligne(s) de plus`, `l’écran ne prévoit pas le refus de la base (${avant.erreurLignes ?? 'aucun'})`)
+    `écran : ${avant.lecture.refus ?? 'importe'} ; base : ${avant.lecture.refus !== null ? 'rien reçu' : avant.erreurLignes ?? 'accepte'}, ${avant.apres.lignes - avant.avant.lignes} ligne(s) de plus`, `l’écran ne prévoit pas le refus de la base (${avant.erreurLignes ?? 'aucun'})`)
 }
 
 // ══ 7. LES RÈGLES AU MOMENT D'UN IMPORT ═══════════════════════════════════════════════════════════════════════════════
@@ -527,11 +530,19 @@ console.log('\n9. Un import de 3 000 lignes : la durée, le lot, le tout ou rien
   const { d: d2, principal } = dossier('Trois mille refusé')
   requete(`update comptes_bancaires set clos_le = '${ops[1500].date}' where id = '${principal}'`)
   const j = await importer(d2, 'releve-3000.csv', csvCaisseEpargne({ du, au, soldeDebut: 1000, soldeFin: fin / 100, operations: ops }))
-  const reste = lire(d2)
-  console.log(`  9b. l’écran ${j.lecture.refus === null ? `envoie ${j.lecture.aInserer.length} lignes` : `retient (« ${j.lecture.refus.slice(0, 120)} »)`} ; la base : ${j.erreurLignes ?? 'accepte'}`)
-  verdict('9b. une ligne refusée au milieu : rien ne reste, ni ligne ni contrôle', reste.lignes.length === 0 && reste.controles.length === 0,
-    `base : ${reste.lignes.length} ligne(s), ${reste.controles.length} contrôle(s) ; refus ${j.erreurLignes ?? j.lecture.refus ?? 'aucun'}`, 'un import partiel est resté')
+  console.log(`  9b. l’écran ${j.lecture.refus === null ? `envoie ${j.lecture.aInserer.length} lignes` : `retient (« ${j.lecture.refus.slice(0, 120)} »)`} ; la base : ${j.lecture.refus !== null ? 'rien reçu' : j.erreurLignes ?? 'accepte'}`)
   verdict('9b. le refus de la période du compte dit AVANT le clic', j.lecture.refus !== null, `écran : ${j.lecture.refus ?? 'importe, la base refuse au clic'}`, `l’écran ne prévoit pas le refus de la base (${j.erreurLignes ?? '?'})`)
+  // Le tout ou rien de la base, sans le refus de l'écran (un écran d'avant, un autre onglet resté ouvert) : le même lot de 3 000 lignes
+  // envoyé tel quel, en une requête, les 1 497 dernières hors de la période du compte (clos le jour de la 1 501e).
+  let refusDuLot: string | null = j.erreurLignes
+  if (j.lecture.refus !== null && i.lecture.refus === null) {
+    brancherLaPoche(adresse!, CHEF)
+    const { error } = await poche.from('lignes_bancaires').insert(i.lecture.aInserer.map((l) => ({ ...l, dossier_id: d2, compte_bancaire_id: principal })))
+    refusDuLot = error ? `${error.code} ${error.message}` : null
+  }
+  const reste = lire(d2)
+  verdict('9b. une ligne refusée au milieu : rien ne reste, ni ligne ni contrôle', refusDuLot !== null && reste.lignes.length === 0 && reste.controles.length === 0,
+    `base : ${reste.lignes.length} ligne(s), ${reste.controles.length} contrôle(s) ; refus ${refusDuLot ?? 'AUCUN'}`, 'un import partiel est resté, ou la base a tout accepté')
 }
 
 // ── Le compte rendu ──────────────────────────────────────────────────────────────────────────────────────────────────

@@ -1,4 +1,6 @@
 import type { CompteBancaire } from './comptesBancaires'
+import { formatDate } from './format'
+import { accorder } from './pluriel'
 
 // L'IMPORT D'UN RELEVÉ PAR COMPTE BANCAIRE (ligne 26.6, lot MCB2 ; MCB-Q1 à Q8, tranchées le 11/11/2026). Le récit :
 // HISTORIQUE.md, « 11/11/2026 — L'IMPORT D'UN RELEVÉ PAR COMPTE BANCAIRE (MCB2) ». Ce module pur décide, avant le clic :
@@ -115,6 +117,46 @@ export function refusDuNomDuFichier(
   return `Le relevé « ${nom} » est déjà importé sous ${libelle === undefined ? 'un autre compte bancaire du dossier' : `le compte « ${libelle} »`} : `
     + `le nom d’un fichier de relevé est unique dans le dossier. S’il est bien l’extrait de « ${c.compte.libelle} », renommez le `
     + 'fichier avant de l’importer ; sinon, choisissez le compte dont il est l’extrait.'
+}
+
+/** Le refus d'un fichier dont le nom est déjà celui d'un AUTRE relevé contrôlé du dossier (la répétition en base, 25/12/2026). Le
+ *  contrôle d'un import s'écrit par un upsert sur (dossier_id, source_fichier) (lib/controlesReleves.ts) : réimporter le même relevé
+ *  remplace son contrôle, et c'est voulu. Mais une banque qui nomme chaque export pareil (« telechargement.csv ») faisait remplacer
+ *  le contrôle de janvier par celui de février, sans un mot : les jours de janvier n'étaient plus prouvés par aucun relevé, « Mon
+ *  année », l'alerte du chiffre d'affaires et la validation les lisaient non couverts. Le remplacement ne passe donc que si le
+ *  contrôle du fichier couvre toute la période de celui qu'il remplace (le même relevé repris, ou plus long) ; sinon le fichier
+ *  se renomme. `periode` : celle du contrôle que l'import écrira, nulle s'il n'en écrit aucun (l'upsert n'a pas lieu). */
+export function refusDuNomDUnAutreReleve(
+  nom: string | null,
+  periode: { du: string; au: string } | null,
+  controles: readonly { source_fichier: string | null; periode_debut: string | null; periode_fin: string | null }[],
+): string | null {
+  if (nom === null || periode === null) return null
+  const du = periode.du.slice(0, 10)
+  const au = periode.au.slice(0, 10)
+  const pris = controles.find((k) => k.source_fichier === nom && k.periode_debut !== null && k.periode_fin !== null
+    && (k.periode_debut.slice(0, 10) < du || k.periode_fin.slice(0, 10) > au))
+  if (!pris) return null
+  return `Un relevé est déjà importé sous le nom « ${nom} », du ${formatDate(pris.periode_debut)} au ${formatDate(pris.periode_fin)} : `
+    + `son contrôle serait remplacé par celui de ce fichier, du ${formatDate(du)} au ${formatDate(au)}, et les jours qu’il prouvait ne `
+    + 'le seraient plus. S’il s’agit d’un autre relevé, renommez le fichier avant de l’importer.'
+}
+
+/** Le refus des opérations d'un fichier datées hors de la période du compte choisi (avant `ouvert_le`, après `clos_le`), dit avant
+ *  le clic (la répétition en base, 25/12/2026) : la base refuse le lot entier (`poser_compte_bancaire`, 23514), rien n'entre, mais
+ *  l'écran ne le disait qu'après. `dates` : celles des lignes que l'import enverra. */
+export function refusDesDatesHorsDuCompte(dates: readonly string[], c: CompteDeLImport): string | null {
+  if (c.cas !== 'compte') return null
+  const { ouvert_le: ouvert, clos_le: clos, libelle } = c.compte
+  if (ouvert === null && clos === null) return null
+  const hors = dates.map((d) => d.slice(0, 10)).filter((d) => (ouvert !== null && d < ouvert) || (clos !== null && d > clos)).sort()
+  if (hors.length === 0) return null
+  const periode = ouvert !== null && clos !== null ? `du ${formatDate(ouvert)} au ${formatDate(clos)}`
+    : ouvert !== null ? `depuis le ${formatDate(ouvert)}` : `jusqu’au ${formatDate(clos)}`
+  const lesquelles = hors.length === 1 ? `le ${formatDate(hors[0])}` : `du ${formatDate(hors[0])} au ${formatDate(hors[hors.length - 1])}`
+  return `Le compte « ${libelle} » est tenu ${periode} : ${accorder(hors.length, 'opération')} de ce fichier `
+    + `${hors.length > 1 ? 'tombent' : 'tombe'} hors de cette période (${lesquelles}), et la base refuserait tout le relevé. Importez-le `
+    + 'sous le compte dont il est l’extrait, ou corrigez les dates du compte dans la carte « Comptes bancaires » de l’onglet Informations.'
 }
 
 /** Le refus d'un OFX dont l'identifiant de compte (ses quatre derniers caractères) contredit le compte choisi : un autre

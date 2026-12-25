@@ -35,7 +35,8 @@ import {
 } from '../../src/lib/controleDeLOfxParLEnchainement'
 import { JUMEAUX_A_L_IMPORT_PREVUS, partagerAvecLesJumeaux, periodesDesRelevesQuiTiennent, type JumeauALImport } from '../../src/lib/jumeauxALImport'
 import {
-  compteAEcrire, compteDeLImport, finAPoser, partDuCompte, refusDeLIdentifiant, refusDuCompte, refusDuNomDuFichier, type LectureDesComptes,
+  compteAEcrire, compteDeLImport, finAPoser, partDuCompte, refusDeLIdentifiant, refusDesDatesHorsDuCompte, refusDuCompte, refusDuNomDuFichier,
+  refusDuNomDUnAutreReleve, type LectureDesComptes,
 } from '../../src/lib/importParCompte'
 import { statutPourMouvement } from '../../src/lib/reglesIgnorees'
 import type { RegleDeSens } from '../../src/lib/sensDesReglesIgnorees'
@@ -275,6 +276,12 @@ export function lireLeReleveCommeLOnglet(octets: Uint8Array, c: ContexteDeLImpor
   // La réponse du cabinet à la question de la convention (l'écran la pose sous l'aperçu, REL-BQ1-Q3) : sans elle, l'import l'attend.
   const reponseConvention = c.reponseConvention ?? null
   if (convention.etat === 'a_demander' && reponseConvention === null) return { refus: `la question de la convention (le jour ${convention.jour}) : l’import l’attend`, format }
+  // Le nom d'un autre relevé du dossier, et une opération hors de la période du compte (la répétition en base, 25/12/2026 ;
+  // BanqueTab.tsx, `refusDuFichierCsv`) : sur le contrôle et les lignes que le clic écrira.
+  const controleEcrit = controleOfx ? controleOfx.controle : controleDuCsv
+  const refusDuFichier = refusDuNomDUnAutreReleve(c.nom, controleEcrit ? { du: controleEcrit.dateInitiale, au: controleEcrit.dateFinale } : null, c.controles)
+    ?? refusDesDatesHorsDuCompte(aInserer.map((l) => l.date), compteImport)
+  if (refusDuFichier) return { refus: refusDuFichier, format }
   return {
     refus: null, format, interpretation, aInserer, doublons, figees: nouvelles.length - aInserer.length,
     controle: controleOfx ? controleOfx.controle : controleDuCsv, convention,

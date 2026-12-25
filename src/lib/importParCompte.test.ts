@@ -2,8 +2,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { COMPTES_BANCAIRES_EN_BASE, COMPTES_BANCAIRES_PREVUS } from './comptesBancaires'
 import {
-  compteAEcrire, compteDeLImport, finAPoser, partDuCompte, refusDeLIdentifiant, refusDuCompte, refusDuNomDuFichier,
-  type CompteDuReleve, type LectureDesComptes,
+  compteAEcrire, compteDeLImport, finAPoser, partDuCompte, refusDeLIdentifiant, refusDesDatesHorsDuCompte, refusDuCompte, refusDuNomDuFichier,
+  refusDuNomDUnAutreReleve, type CompteDuReleve, type LectureDesComptes,
 } from './importParCompte'
 import { partagerParMultiplicite, recouvrements } from './importReleve'
 import { finDeLIdentifiant, lireReleveOfxQif } from './releveOfxQif'
@@ -99,6 +99,54 @@ describe('le nom d’un fichier de relevé, unique dans le dossier (MCB-Q6)', ()
     expect(refusDuNomDuFichier('releve-mai.csv', sousS, lignes, controles, lus(PRINCIPAL, SECOND))).toBeNull()
     expect(refusDuNomDuFichier('releve-mars.csv', { cas: 'tout_le_dossier' }, lignes, controles, { etat: 'sans_objet' })).toBeNull()
     expect(refusDuNomDuFichier(null, sousS, lignes, controles, lus(PRINCIPAL, SECOND))).toBeNull()
+  })
+})
+
+// LA RÉPÉTITION EN BASE (outils/repetition/importsEnBase.mts, 25/12/2026) : deux relevés de mois différents sous le même nom de fichier
+// (« telechargement.csv », l'export que la banque nomme toujours pareil) — l'upsert du contrôle sur (dossier_id, source_fichier)
+// remplaçait celui de janvier par celui de février, sans un mot, et janvier n'était plus prouvé par aucun relevé contrôlé.
+describe('le nom d’un fichier déjà pris par un autre relevé du dossier', () => {
+  const controles = [{ source_fichier: 'telechargement.csv', periode_debut: '2026-01-01', periode_fin: '2026-01-31' }]
+  it('se refuse quand le contrôle de ce fichier ne couvrirait plus toute la période du relevé déjà importé sous ce nom', () => {
+    expect(refusDuNomDUnAutreReleve('telechargement.csv', { du: '2026-02-01', au: '2026-02-28' }, controles))
+      .toBe('Un relevé est déjà importé sous le nom « telechargement.csv », du 01/01/2026 au 31/01/2026 : son contrôle serait remplacé '
+        + 'par celui de ce fichier, du 01/02/2026 au 28/02/2026, et les jours qu’il prouvait ne le seraient plus. S’il s’agit d’un autre '
+        + 'relevé, renommez le fichier avant de l’importer.')
+    expect(refusDuNomDUnAutreReleve('telechargement.csv', { du: '2026-01-15', au: '2026-02-15' }, controles)).toMatch(/^Un relevé est déjà importé/)
+  })
+  it('passe : le même relevé repris, ou plus long ; un autre nom ; aucun contrôle à écrire ; un contrôle d’avant sans période', () => {
+    expect(refusDuNomDUnAutreReleve('telechargement.csv', { du: '2026-01-01', au: '2026-01-31' }, controles)).toBeNull()
+    expect(refusDuNomDUnAutreReleve('telechargement.csv', { du: '2025-12-15', au: '2026-02-15' }, controles)).toBeNull()
+    expect(refusDuNomDUnAutreReleve('releve-02.csv', { du: '2026-02-01', au: '2026-02-28' }, controles)).toBeNull()
+    expect(refusDuNomDUnAutreReleve('telechargement.csv', null, controles)).toBeNull()
+    expect(refusDuNomDUnAutreReleve(null, { du: '2026-02-01', au: '2026-02-28' }, controles)).toBeNull()
+    expect(refusDuNomDUnAutreReleve('telechargement.csv', { du: '2026-02-01', au: '2026-02-28' },
+      [{ source_fichier: 'telechargement.csv', periode_debut: null, periode_fin: null }])).toBeNull()
+  })
+})
+
+// LA RÉPÉTITION EN BASE, de même : un mouvement daté hors de la période du compte (avant `ouvert_le`, après `clos_le`) faisait refuser
+// tout le lot par la base (`poser_compte_bancaire`, 23514), que l'écran ne disait pas avant le clic.
+describe('les dates du fichier hors de la période du compte', () => {
+  const borne = compteDeLImport(lus(PRINCIPAL, compte('s', { libelle: 'Compte épargne pro', ouvert_le: '2026-06-01', clos_le: '2026-11-30' })), 's')
+  it('se refusent avant le clic, comptées, la première et la dernière nommées', () => {
+    expect(refusDesDatesHorsDuCompte(['2026-05-01', '2026-06-10', '2026-05-20'], borne))
+      .toBe('Le compte « Compte épargne pro » est tenu du 01/06/2026 au 30/11/2026 : 2 opérations de ce fichier tombent hors de cette '
+        + 'période (du 01/05/2026 au 20/05/2026), et la base refuserait tout le relevé. Importez-le sous le compte dont il est '
+        + 'l’extrait, ou corrigez les dates du compte dans la carte « Comptes bancaires » de l’onglet Informations.')
+    expect(refusDesDatesHorsDuCompte(['2026-12-01'], borne)).toMatch(/1 opération de ce fichier tombe hors de cette période \(le 01\/12\/2026\)/)
+  })
+  it('passe : dans la période, un compte sans dates, un dossier sans compte encore, rien à importer', () => {
+    expect(refusDesDatesHorsDuCompte(['2026-06-01', '2026-11-30'], borne)).toBeNull()
+    expect(refusDesDatesHorsDuCompte(['1990-01-01'], compteDeLImport(lus(PRINCIPAL), null))).toBeNull()
+    expect(refusDesDatesHorsDuCompte(['1990-01-01'], { cas: 'premier' })).toBeNull()
+    expect(refusDesDatesHorsDuCompte([], borne)).toBeNull()
+  })
+  it('un compte ouvert seulement, ou clos seulement', () => {
+    const ouvert = compteDeLImport(lus(compte('o', { libelle: 'Ouvert', ouvert_le: '2026-03-01' })), null)
+    expect(refusDesDatesHorsDuCompte(['2026-02-28'], ouvert)).toMatch(/^Le compte « Ouvert » est tenu depuis le 01\/03\/2026 : /)
+    const clos = compteDeLImport(lus(compte('c', { libelle: 'Clos', clos_le: '2026-03-01' })), null)
+    expect(refusDesDatesHorsDuCompte(['2026-03-02'], clos)).toMatch(/^Le compte « Clos » est tenu jusqu’au 01\/03\/2026 : /)
   })
 })
 

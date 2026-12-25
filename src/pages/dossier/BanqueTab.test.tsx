@@ -2105,6 +2105,36 @@ describe('BanqueTab — l’import d’un relevé par compte bancaire (MCB2)', (
     expect(screen.getByRole('button', { name: /Importer 2 lignes/ }).hasAttribute('disabled')).toBe(true)
   })
 
+  // LA RÉPÉTITION EN BASE (25/12/2026, outils/repetition/importsEnBase.mts) : le contrôle d'un relevé de mai, remplacé par celui de
+  // juin sous le même nom de fichier, sans un mot ; une opération d'avant l'ouverture du compte, refusée par la base au clic seulement.
+  it('le nom d’un autre relevé du dossier se refuse avant le clic : son contrôle serait remplacé', async () => {
+    avecComptes(PRINCIPAL)
+    faux.controlesReleves = [{
+      id: 'k-mai', dossier_id: 'd1', compte_bancaire_id: 'cb-p', source_fichier: 'releve.csv', solde_initial: 800, solde_final: 1000,
+      somme_mouvements: 200, ecart: 0, coherent: true, periode_debut: '2025-05-01', periode_fin: '2025-05-31', created_at: '2025-06-01T08:00:00Z',
+      convention_du_solde: 'matin',
+    } as ControleReleveBancaire]
+    rendre()
+    const csv = 'Date;Libellé;Débit;Crédit;Solde\n01/06/2025;SOLDE PRECEDENT;;;1 000,00\n03/06/2025;PRLV SEPA ASSURANCE;-100,00;;900,00\n'
+      + '09/06/2025;VIR CLIENT MARTIN;;250,00;1 150,00\n'
+    const bouton = await deposer(csv, 'releve.csv')
+    expect(screen.getByText(/Un relevé est déjà importé sous le nom « releve\.csv », du 01\/05\/2025 au 31\/05\/2025 : son contrôle serait remplacé/)).toBeTruthy()
+    expect(bouton.hasAttribute('disabled')).toBe(true)
+    await act(async () => { bouton.click() })
+    expect(lot()).toHaveLength(0)
+    expect(faux.upserts.some((u) => u.table === 'controles_releves_bancaires')).toBe(false)
+  })
+
+  it('une opération datée hors de la période du compte se refuse avant le clic, et rien ne part', async () => {
+    avecComptes({ ...PRINCIPAL, ouvert_le: '2025-06-06' })
+    rendre()
+    const bouton = await deposer()
+    expect(screen.getByText(/Le compte « Compte principal » est tenu depuis le 06\/06\/2025 : 1 opération de ce fichier tombe hors de cette période \(le 05\/06\/2025\)/)).toBeTruthy()
+    expect(bouton.hasAttribute('disabled')).toBe(true)
+    await act(async () => { bouton.click() })
+    expect(lot()).toHaveLength(0)
+  })
+
   it('un OFX d’un autre compte se refuse ; le premier OFX d’un compte lui donne la fin de son identifiant', async () => {
     avecComptes({ ...PRINCIPAL, fin_d_identifiant: '5678' }, SECOND)
     faux.lignes = []
