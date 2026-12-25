@@ -2,7 +2,7 @@ import { paiementNet, seuilAlignement } from './alignementBanque'
 import { refusEcritSurUnCompteDeBilan, refusPaieUneDeclarationTva } from './classementsDuMouvement'
 import type { MouvementBancaire } from './affectationBanque'
 import { DEVISE_PIVOT } from './devises'
-import { formatMoney } from './format'
+import { formatDate, formatMoney } from './format'
 import type { PaiementParLaCaisse, PaiementParLeReleve, PaiementsDesPieces, PartReglee } from './rattachement'
 import type { LigneBancaire, Piece } from './types'
 
@@ -31,7 +31,7 @@ export interface PartReglement {
   montant: number
 }
 
-type PieceReglable = Pick<Piece, 'id' | 'type_piece' | 'montant_ttc' | 'tiers' | 'nom_fichier' | 'devise' | 'montant_devise'>
+type PieceReglable = Pick<Piece, 'id' | 'type_piece' | 'montant_ttc' | 'tiers' | 'nom_fichier' | 'devise' | 'montant_devise' | 'date_piece'>
 
 const centimes = (euros: number) => Math.round(euros * 100)
 const auCentime = (n: number) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6
@@ -39,6 +39,26 @@ const auCentime = (n: number) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6
 // Le nom d'une pièce dans un message, comme la base l'écrit : son tiers, les blancs réduits, sinon son fichier.
 export function nomDeLaPiece(piece: Pick<Piece, 'tiers' | 'nom_fichier'>): string {
   return piece.tiers?.trim().replace(/\s+/g, ' ') || piece.nom_fichier
+}
+
+// LES DEUX REFUS DU VIREMENT GROUPÉ SANS LE TIERS DE LA PIÈCE (PATIENT-SQL-Q1 (A), la préparée n° 140 `refus_sans_tiers`, PAS
+// APPLIQUÉE). Un refus de `regler_pieces_par_mouvement` part aussi au journal de la base, et le tiers d'une pièce d'un praticien,
+// comme le nom d'un fichier déposé, peut nommer un patient : sous elle, la pièce sans montant lu se nomme par sa date (« du
+// JJ/MM/AAAA », sinon « sans date »), la part à contre-sens par sa date et son montant TTC entre parenthèses. L'écran redit ces
+// deux refus avant le clic par les mêmes mots, ses montants au format de l'application — ceux que `messageErreur` donnerait au
+// refus de la base (lib/montantsDesRefus.ts). Les refus que l'écran seul oppose (le sens inverse, le reste dépassé, le second
+// paiement) gardent le nom de la pièce : ils ne quittent pas le navigateur du cabinet. BAISSÉ tant que la préparée n'est pas
+// dans l'export : les mots d'hier, à l'octet.
+export const REFUS_SANS_TIERS_EN_BASE = false
+
+// La pièce dans les deux refus que la base redit sans son tiers : sa date ; pour la part à contre-sens, son montant TTC aussi.
+function quandDeLaPiece(piece: Pick<Piece, 'date_piece'>): string {
+  return piece.date_piece ? `du ${formatDate(piece.date_piece)}` : 'sans date'
+}
+
+function laPieceSansTiers(piece: Pick<Piece, 'date_piece' | 'montant_ttc'>): string {
+  const ttc = piece.montant_ttc ?? 0
+  return `${quandDeLaPiece(piece)} (${ttc < 0 ? '−' : ''}${formatMoney(Math.abs(ttc))})`
 }
 
 // LE SENS QUI RÈGLE UNE PIÈCE : une entrée pour une facture de vente, une sortie pour une dépense — et
@@ -169,6 +189,17 @@ export function refusReglementGroupe(
   pieces: readonly PieceReglable[],
   paiements: PaiementsDesPieces,
 ): string | null {
+  return refusReglementGroupeSelon(ligne, parts, pieces, paiements, REFUS_SANS_TIERS_EN_BASE)
+}
+
+/** La même, la préparée n° 140 en base ou non : ses deux états, joués par les tests. */
+export function refusReglementGroupeSelon(
+  ligne: MouvementBancaire,
+  parts: readonly PartReglement[],
+  pieces: readonly PieceReglable[],
+  paiements: PaiementsDesPieces,
+  sansTiers: boolean,
+): string | null {
   const surUnCompteDeBilan = refusEcritSurUnCompteDeBilan(ligne)
   if (surUnCompteDeBilan) return surUnCompteDeBilan
   const paieUneDeclaration = refusPaieUneDeclarationTva(ligne)
@@ -192,11 +223,14 @@ export function refusReglementGroupe(
   // La première pièce fautive dans l'ordre des parts, comme la base.
   const sansMontant = parts.map((p) => parId.get(p.piece_id)!).find((piece) => !piece.montant_ttc)
   if (sansMontant) {
-    return `La pièce « ${nomDeLaPiece(sansMontant)} » n’a pas de montant lu : saisis-le avant de la régler avec d’autres.`
+    const laPiece = sansTiers ? quandDeLaPiece(sansMontant) : `« ${nomDeLaPiece(sansMontant)} »`
+    return `La pièce ${laPiece} n’a pas de montant lu : saisis-le avant de la régler avec d’autres.`
   }
   const aContreSens = parts.find((p) => Math.sign(p.montant) !== signeReglant(parId.get(p.piece_id)!))
   if (aContreSens) {
-    return `La part de la pièce « ${nomDeLaPiece(parId.get(aContreSens.piece_id)!)} » va dans le mauvais sens : `
+    const piece = parId.get(aContreSens.piece_id)!
+    const laPiece = sansTiers ? laPieceSansTiers(piece) : `« ${nomDeLaPiece(piece)} »`
+    return `La part de la pièce ${laPiece} va dans le mauvais sens : `
       + 'une dépense se règle par une sortie, une recette par une entrée, un avoir à l’inverse.'
   }
   // Les montants dits dans le sens du mouvement, comme l'écran les fait saisir : « 800,00 € au lieu des

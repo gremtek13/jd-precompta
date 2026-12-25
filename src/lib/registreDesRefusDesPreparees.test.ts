@@ -57,12 +57,21 @@ const EXCEPTIONS_TUTOIEMENT: readonly Exception[] = [
   { fonction: 'regler_piece_par_la_caisse', extrait: 's\'enregistre sur la facture, par ton cabinet.', nombre: 1, raison: MEME_TEXTE },
   { fonction: 'regler_piece_par_la_caisse', extrait: 'Si tu l\'as vraiment réglée en espèces, dis-le à ton cabinet.', nombre: 1, raison: CLIENT_SEUL },
   { fonction: 'regler_piece_par_la_caisse', extrait: 'au-delà de son montant : vérifie le montant de tes espèces, ou demande à ton cabinet.', nombre: 1, raison: CLIENT_SEUL },
+  // Depuis le 25/12/2026, la préparée 140 (REFUSSANSTIERS, `refus_sans_tiers`, PATIENT-SQL-Q1) redit `regler_pieces_par_mouvement`
+  // au mot près, sauf la pièce de deux refus, nommée par sa date et son montant au lieu de son tiers : ses trois refus qui tutoient
+  // le cabinet sont ceux de la production (333, le registre de l'export les garde « à reprendre »), la fin de leurs phrases intacte.
+  // Rangée dans l'export, ses exceptions tombent avec elle.
+  { fonction: 'regler_pieces_par_mouvement', extrait: 'personnel : annule d\'abord ce classement.', nombre: 1, raison: MEME_TEXTE },
+  { fonction: 'regler_pieces_par_mouvement', extrait: 'pièce figure deux fois : réunis ses parts en une.', nombre: 1, raison: MEME_TEXTE },
+  { fonction: 'regler_pieces_par_mouvement', extrait: 'lu : saisis-le avant de la régler avec d\'autres.', nombre: 1, raison: MEME_TEXTE },
 ]
 // Le « ignorer » de `valider_exercice` : la phrase redit celle de la production. Le « (BNC, 2035) » de l'inventaire (INV2, INV4,
 // INV3, six fonctions) n'est plus une exception depuis le 04/12/2026 : ces fonctions ne vivent pas en production, leur refus a
 // reçu les mots de LIB-Q3 dans les trois préparées, leurs essais et `lib/inventaire.ts`, les empreintes reportées.
 const EXCEPTIONS_RENOMMES: readonly Exception[] = [
   { fonction: 'valider_exercice', extrait: 'à traiter : les ignorer avant la validation.', nombre: 1, raison: RENOMME },
+  // La préparée 140 : le « virement personnel » de la production (333), au mot près.
+  { fonction: 'regler_pieces_par_mouvement', extrait: 'personnel : annule d\'abord ce classement.', nombre: 1, raison: RENOMME },
 ]
 
 function lirePrepares(): Definition[] {
@@ -128,9 +137,10 @@ describe('les refus des migrations préparées vouvoient le cabinet', () => {
     expect(litteraux(derniereDefinitionSql('regler_piece_par_la_caisse')).some((c) => c.includes('s\'enregistre sur la facture, par ton cabinet.'))).toBe(true)
   })
 
-  it('`regler_pieces_par_mouvement` a quitté les préparées (la 57 rangée dans l’export, 333), ses refus dans l’export', () => {
+  it('la 57 a quitté les préparées (rangée dans l’export, 333), ses refus dans l’export ; seule la 140 redit `regler_pieces_par_mouvement`', () => {
     expect(fichiersPrepares().some((f) => f.chemin.endsWith('_verrou_de_la_piece_reglee.sql'))).toBe(false)
-    expect(definitions.some((d) => d.fonction === 'regler_pieces_par_mouvement')).toBe(false)
+    expect([...new Set(definitions.filter((d) => d.fonction === 'regler_pieces_par_mouvement').map((d) => d.fichier.replace(/^.*supabase\/preparees\//, '')))])
+      .toEqual(['20261226140000_refus_sans_tiers.sql'])
     expect(litteraux(derniereDefinitionSql('regler_pieces_par_mouvement')).some((c) => c.includes('personnel : annule d\'abord ce classement.'))).toBe(true)
   })
 

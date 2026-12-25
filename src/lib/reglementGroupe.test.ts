@@ -6,7 +6,7 @@ import { refusEcheanceEmprunt } from './echeanceEmprunt'
 import { formatMoney } from './format'
 import { paiementsDesPieces, type PartReglee } from './rattachement'
 import {
-  REFUS_REGLE_EN_GROUPE, nomDeLaPiece, partSaisieDe, partSigneeDe, piecesPayeesEnTrop, refusReglementGroupe,
+  REFUS_REGLE_EN_GROUPE, nomDeLaPiece, partSaisieDe, partSigneeDe, piecesPayeesEnTrop, refusReglementGroupe, refusReglementGroupeSelon,
   refusSecondPaiement, reglementsGroupesIncoherents, resteARegler, resteARepartir, signeReglant, type PartReglement,
 } from './reglementGroupe'
 import type { Categorie, LigneBancaire, Piece } from './types'
@@ -128,11 +128,12 @@ describe('refusReglementGroupe — ce que la base refuserait, dans le même ordr
   })
 
   it('refuse la première pièce sans montant lu, puis la première part à contre-sens', () => {
+    // Les mots d'hier, la préparée n° 140 absente (`refus_sans_tiers`) : ses deux états, src/lib/refusSansTiers.test.ts.
     const pieces = [...PIECES, piece({ id: 'nue', tiers: 'Sans montant', montant_ttc: null })]
-    expect(refusReglementGroupe(mouvement(), [PARTS[0], { piece_id: 'nue', montant: 100 }], pieces, SANS_PAIEMENT))
+    expect(refusReglementGroupeSelon(mouvement(), [PARTS[0], { piece_id: 'nue', montant: 100 }], pieces, SANS_PAIEMENT, false))
       .toBe('La pièce « Sans montant » n’a pas de montant lu : saisis-le avant de la régler avec d’autres.')
     // L'avoir PAYÉ par une sortie : il se déduit, il ne se paie pas.
-    expect(refus({ montant: -1100 }, [PARTS[0], { piece_id: 'av', montant: -100 }]))
+    expect(refusReglementGroupeSelon(mouvement({ montant: -1100 }), [PARTS[0], { piece_id: 'av', montant: -100 }], PIECES, SANS_PAIEMENT, false))
       .toBe('La part de la pièce « Grossiste » va dans le mauvais sens : une dépense se règle par une sortie, une recette par une entrée, un avoir à l’inverse.')
   })
 
