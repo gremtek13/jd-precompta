@@ -86,7 +86,7 @@ describe('les catégories communes de la production, dans une base rebâtie', ()
     expect(iEcarts).toBeGreaterThan(0)
     expect(iCategories).toBeGreaterThan(iEcarts)
     expect(rejouer.indexOf('return provisoires')).toBeGreaterThan(iCategories)
-    for (const outil of ['outils/repetition/enBase.mts', 'outils/repetition/assujettiEnBase.mts']) {
+    for (const outil of ['outils/repetition/enBase.mts', 'outils/repetition/assujettiEnBase.mts', 'outils/repetition/deuxComptesEnBase.mts']) {
       const t = readFileSync(abs(outil), 'utf8')
       expect(t, outil).toContain("supabase/schema/reprise/categories_communes.sql")
       expect(t, outil).not.toMatch(/update categories set compte_comptable/)
