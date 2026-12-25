@@ -108,6 +108,8 @@ declare
   valide_ok constant text := 'OK 1';
   dossier text; piece text; mouvement text; ecriture text; valide text; valider_2025 text; verif_2025 text; inventaire text;
   t text; te text; juste text; j1 text; issue text; source text; bien text; second_compte text;
+  banque_propre constant boolean := exists (select 1 from pg_proc where oid = to_regprocedure('public.garder_comptes_des_pieces()')
+                                            and position('compte_de_banque_du_mouvement' in prosrc) > 0);
   manque constant text := 'L''exercice 2025 porte le mouvement du 05/03/2025 (120,00 €), rapproché d''une pièce, sans la ligne de banque de cette pièce : générer ses écritures, ou les régénérer, avant la validation — ou annuler ce rapprochement.';
   pas_a_jour constant text := 'L''exercice 2025 porte le mouvement du 05/03/2025 (120,00 €), rapproché d''une pièce dont la ligne de banque, au compte du mouvement et à sa date, ne fait pas son montant : régénérer ses écritures avant la validation.';
 begin
@@ -209,11 +211,12 @@ begin
   perform pg_temp.verdict('RP-B6. le mouvement d''un compte au 512 propre, la ligne de banque au 512 du rôle : « ne fait pas son montant »', issue, issue = fin || pas_a_jour);
   issue := pg_temp.joue(pg_temp.avec(dossier, '{MODE}', 'tresorerie') || second_compte || pg_temp.avec(piece, '{STATUT}', 'validee', '{TTC}', '120')
       || pg_temp.avec(mouvement, '{ID}', l, '{COMPTE}', quote_literal(b), '{DATE}', '2025-03-05', '{MONTANT}', '-120', '{STATUT_L}', 'rapprochee', '{PIECE}', quote_literal(p))
-      -- La garde des comptes des pièces (PC4, `garder_comptes_des_pieces`) refuse AUJOURD'HUI une ligne de pièce au 512 d'un compte
-      -- au 512 propre (le 25/12/2026, la question VALID-RAPP-Q3) : posée en passant outre, pour que le filet seul soit jugé.
-      || 'select set_config(''session_replication_role'', ''replica'', true);'
+      -- La garde des comptes des pièces (PC4, `garder_comptes_des_pieces`) refuse une ligne de pièce au 512 d'un compte au 512
+      -- propre tant que la préparée 76 (`banque_propre_des_pieces`, VALID-RAPP-Q3) n'est pas en base : posée alors en passant
+      -- outre, pour que le filet seul soit jugé ; la 76 en base, posée comme l'application l'écrit.
+      || case when banque_propre then '' else 'select set_config(''session_replication_role'', ''replica'', true);' end
       || pg_temp.avec(ecriture, '{LIGNES}', replace(j1, '512000', '512100'))
-      || 'select set_config(''session_replication_role'', ''origin'', true);', valider_2025, 'chef', verif_2025);
+      || case when banque_propre then '' else 'select set_config(''session_replication_role'', ''origin'', true);' end, valider_2025, 'chef', verif_2025);
   perform pg_temp.verdict('RP-B7. le même, la ligne de banque au 512 de son compte : 2025 se valide', issue, issue = valide_ok);
   te := pg_temp.avec(dossier, '{MODE}', 'engagement') || pg_temp.avec(piece, '{STATUT}', 'validee', '{TTC}', '120')
     || pg_temp.avec(mouvement, '{ID}', l, '{COMPTE}', 'null', '{DATE}', '2025-03-05', '{MONTANT}', '-120', '{STATUT_L}', 'rapprochee', '{PIECE}', quote_literal(p))
