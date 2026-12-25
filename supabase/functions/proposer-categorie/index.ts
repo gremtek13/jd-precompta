@@ -400,16 +400,16 @@ async function refusDuModule(
 }
 // ── FIN OPTION DU CABINET ────────────────────────────────────────────────────────────────────────────────────────────
 
-// UNE PIÈCE « AUTRE » D'UN DOSSIER DE SANTÉ NE PART PAS AU MODÈLE (PATIENT-CAT-Q1, réponse (A) recommandée, préparée le 24/12/2026
-// derrière cette constante BAISSÉE, pas tranchée). Son texte lu peut nommer un patient (une feuille de soins, un décompte), que
+// UNE PIÈCE « AUTRE » D'UN DOSSIER DE SANTÉ NE PART PAS AU MODÈLE (PATIENT-CAT-Q1, préparée le 24/12/2026 derrière cette
+// constante, LEVÉE le 25/12/2026 sur la réponse (A) du cabinet). Son texte lu peut nommer un patient (une feuille de soins, un décompte), que
 // l'assistant tait déjà dans un dossier de santé (PATIENT-Q3). Levée, la fonction la refuse en 422, comme une pièce de vente
 // (PATIENT-Q1) : sur son type ENREGISTRÉ comme sur celui que la fiche affiche, après l'appelant et le module, avant toute lecture du
 // texte et toute dépense. « Dossier de santé » : la règle de la section de l'assurance maladie, au côté fermé, par le bloc COPIE
 // sectionAssuranceMaladie ci-dessous (celui de l'assistant, au caractère près) — le code NAF et les deux imports comptés, lus AU
 // JETON DE L'APPELANT ; une lecture refusée ou illisible tient le dossier pour un dossier de santé, comme l'assistant. Baissée,
-// rien ne se lit de plus : la réponse d'hier, à l'octet. Sa jumelle de l'application : `REFUS_DES_PIECES_AUTRES_EN_SANTE`
+// rien ne se lisait de plus : la réponse d'hier, à l'octet (éprouvée par edgeRefusDesPiecesAutresEnSante.test.ts). Sa jumelle de l'application : `REFUS_DES_PIECES_AUTRES_EN_SANTE`
 // (src/lib/propositionDeCategorieOfferte.ts), qui retire le bouton de la fiche dans les mêmes cas.
-const REFUS_DES_PIECES_AUTRES_EN_SANTE = false
+const REFUS_DES_PIECES_AUTRES_EN_SANTE = true
 const REFUS_D_UNE_PIECE_AUTRE_EN_SANTE = "Une pièce « autre » d’un dossier de santé ne reçoit pas de proposition de catégorie : son texte peut nommer un patient au modèle. Choisissez sa catégorie à la main."
 
 // ── DÉBUT COPIE sectionAssuranceMaladie ──────────────────────────────────────────────────────────────────────────────

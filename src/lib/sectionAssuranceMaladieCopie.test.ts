@@ -120,7 +120,7 @@ describe('la copie du bloc sectionAssuranceMaladie dans agent-comptable', () => 
 })
 
 // LA MÊME COPIE DANS proposer-categorie (PATIENT-CAT-Q1 (A), préparée le 24/12/2026 derrière `REFUS_DES_PIECES_AUTRES_EN_SANTE`,
-// baissée) : la fonction juge par elle qu'une pièce « autre » est d'un dossier de santé, au côté fermé de l'assistant. Les mêmes
+// levée le 25/12/2026) : la fonction juge par elle qu'une pièce « autre » est d'un dossier de santé, au côté fermé de l'assistant. Les mêmes
 // questions : au caractère près, exécutée seule contre le module, et servie par la fonction sans rien redéfinir hors du bloc (le
 // refus lui-même se joue en HTTP, edgeRefusDesPiecesAutresEnSante.test.ts).
 describe('la copie du bloc sectionAssuranceMaladie dans proposer-categorie', () => {

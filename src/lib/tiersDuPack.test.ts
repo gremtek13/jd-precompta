@@ -33,8 +33,8 @@ describe('le tiers d’une pièce dans le pack', () => {
 })
 
 describe('« Proposer une catégorie » offert, selon la règle de santé', () => {
-  it('la constante est baissée : la réponse du cabinet n’est pas tranchée', () => {
-    expect(REFUS_DES_PIECES_AUTRES_EN_SANTE).toBe(false)
+  it('la constante est levée : la réponse (A) du cabinet, le 25/12/2026', () => {
+    expect(REFUS_DES_PIECES_AUTRES_EN_SANTE).toBe(true)
   })
 
   it('jamais sur une vente ; sous la règle de santé, ni sur une « autre » affichée ou enregistrée ; sinon comme hier', () => {

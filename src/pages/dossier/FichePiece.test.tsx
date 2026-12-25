@@ -889,16 +889,15 @@ describe('FichePiece — proposer une catégorie', () => {
     expect(faux.invocations).toEqual([])
   })
 
-  // PATIENT-CAT-Q1 (24/12/2026), L'ÉTAT D'AUJOURD'HUI, ÉTABLI : la fiche ne reçoit ni le code NAF ni les imports de l'assurance
-  // maladie du dossier (`propositionDeCategorieOfferte` ne lit que les deux types) ; sur une pièce « autre », le bouton s'offre
-  // dans tout dossier, de santé compris, et le clic l'envoie. La fonction la sert (contratsFonctions.ts, le même identifiant).
-  it('s’offre sur une pièce « autre », dans tout dossier, et le clic l’envoie (PATIENT-CAT-Q1, aujourd’hui)', async () => {
+  // PATIENT-CAT-Q1, L'ÉTAT D'HIER (le drapeau baissé, `comme_hier`), gardé tant que son code existe : sur une pièce « autre », le
+  // bouton s'offre dans tout dossier, de santé compris, et le clic l'envoie.
+  it('s’offre sur une pièce « autre » sous la règle d’hier, et le clic l’envoie (PATIENT-CAT-Q1, drapeau baissé)', async () => {
     monterPourProposer({ piece: { type_piece: 'autre', tiers: 'Mme PATIENTE DUPONT' } })
     await act(async () => { boutonProposer()!.click() })
     expect(faux.invocations).toEqual([{ nom: 'proposer-categorie', corps: { pieceId: 'piece-1', typePiece: 'autre' } }])
   })
 
-  // PATIENT-CAT-Q1 (A), préparée derrière `REFUS_DES_PIECES_AUTRES_EN_SANTE` (baissée) : la fiche reçoit la règle de santé du
+  // PATIENT-CAT-Q1 (A), derrière `REFUS_DES_PIECES_AUTRES_EN_SANTE` (levée le 25/12/2026) : la fiche reçoit la règle de santé du
   // dossier de l'onglet (`useRegleDeSante`) ; drapeau levé, une pièce « autre » d'un dossier de santé — affichée ou enregistrée — n'a
   // pas le bouton, comme une pièce de vente ; un achat le garde ; un dossier hors santé, comme hier. Baissé : `comme_hier`, ci-dessus.
   it('sous la règle de santé : absent sur une pièce « autre », présent sur un achat et hors santé (PATIENT-CAT-Q1 (A))', () => {
