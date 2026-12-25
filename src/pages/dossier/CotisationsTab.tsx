@@ -11,7 +11,7 @@ import { anneeDe, aujourdHuiAParis, formatDate, formatMoney } from '../../lib/fo
 import { fichierDejaPresent, hashFichier, pdfTropLourdPourEtreLu } from '../../lib/extraction'
 import { lireAvantLeStockage } from '../../lib/lectureAuDepot'
 import { REFUS_D_UN_BORDEREAU_LU } from '../../lib/refusDesBordereaux'
-import { REFUS_D_UN_NUMERO_DE_SECURITE_SOCIALE_LU } from '../../lib/refusDesNumerosDeSecuriteSociale'
+import { consigneDesAvisPortantUnNumero, REFUS_D_UN_AVIS_PORTANT_UN_NUMERO_DE_SECURITE_SOCIALE } from '../../lib/refusDesNumerosDeSecuriteSociale'
 import type { ANouveau, CotisationDeclaree, DocumentDivers, EcritureBrouillon, LigneBancaire, OrganismeCotisation } from '../../lib/types'
 import BrouillonBanner from '../../components/BrouillonBanner'
 import AnneeTabs, { type ValeurAnnee } from '../../components/AnneeTabs'
@@ -172,6 +172,9 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
   // `cotisations_declarees` n'a d'unique que son identifiant — une cotisation comptée deux fois en case BK de la 2035.
   const saisieEnCours = useRef(false)
   const [uploading, setUploading] = useState(false)
+  // La consigne du dépôt d'un avis (PATIENT-DOC-Q2 (D)) : un avis qui porte un numéro de sécurité sociale se refuse, levé le
+  // refus d'extract-piece ; le drapeau se lit au rendu, nulle tant qu'il est baissé.
+  const consigneDesAvis = consigneDesAvisPortantUnNumero()
   // Celui du dépôt d'un avis : deux dépôts du même rendu envoyaient deux fichiers, créaient deux documents et payaient
   // deux lectures de l'avis — la vérification de l'empreinte en base ne voit pas un dépôt parti en même temps.
   const depotEnCours = useRef(false)
@@ -828,9 +831,10 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
         setError(`Ce fichier n’est pas déposé : ${REFUS_D_UN_BORDEREAU_LU}.`)
         return
       }
-      // PATIENT-DOC-Q1 (A) : un numéro de sécurité sociale lu (extract-piece levée) ne part pas non plus.
+      // PATIENT-DOC-Q1 (A) : un numéro de sécurité sociale lu (extract-piece levée) ne part pas non plus ; l'avis porte le plus
+      // souvent celui du praticien, et l'échéancier se saisit alors à la main (PATIENT-DOC-Q2 (D)).
       if (lecture.etat === 'numero_de_securite_sociale') {
-        setError(`Ce fichier n’est pas déposé : ${REFUS_D_UN_NUMERO_DE_SECURITE_SOCIALE_LU}.`)
+        setError(`Ce fichier n’est pas déposé : ${REFUS_D_UN_AVIS_PORTANT_UN_NUMERO_DE_SECURITE_SOCIALE}.`)
         return
       }
       // La clé sans le nom du fichier (PATIENT-Q2 (A)) : le nom reste dans la ligne.
@@ -1349,6 +1353,7 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
             <input id="avis-de-cotisation" type="file" accept=".pdf,.jpg,.jpeg,.png" disabled={uploading}
               aria-busy={uploading || undefined} onChange={handleUpload} />
           </div>
+          {consigneDesAvis !== null && <p className="muted" style={{ marginTop: 6, marginBottom: 0 }}>{typo(consigneDesAvis)}</p>}
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
             {uploading && <span className="muted" role="status">Envoi de l’avis…</span>}
             {analyseEnCours && <span className="badge badge-neutral">Analyse du document en cours…</span>}

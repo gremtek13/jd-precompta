@@ -371,11 +371,13 @@ describe('le numéro de sécurité sociale lu (PATIENT-DOC-Q1 (A)) : dit sans le
     expect(phraseDeLaLigneVue({ ...NUMERO(), vue_le: '2026-10-13T09:00:00+00:00' })).toContain('numéro de sécurité sociale')
   })
 
-  it('seule : ne pas demander de la renvoyer, et ce qui reste chez le praticien ou se remet de la main à la main', () => {
+  // PATIENT-DOC-Q2 (D), 25/12/2026 : tout se refuse ; le document du praticien se redépose son numéro masqué, l'échéancier à la main.
+  it('seule : ne pas demander de la renvoyer, ce qui reste chez le praticien, le numéro masqué et l’échéancier à la main', () => {
     const une = ceQueLeCabinetPeutFaire([NUMERO()])
     expect(une).toBe('Elle porte un numéro de sécurité sociale, reconnu à sa lecture : ne demandez pas au client de la renvoyer, elle '
       + 'peut porter des données de santé. Une feuille de soins, une ordonnance ou un décompte d’un patient reste chez le praticien ; '
-      + 'un document à son nom (indemnités journalières, attestation) se remet de la main à la main, jamais par e-mail.')
+      + 'un document à son nom (un avis de cotisations, une attestation) se dépose de nouveau une fois son numéro masqué, et '
+      + 'l’échéancier d’un avis refusé se saisit à la main dans l’onglet Cotisations.')
     expect(une).not.toMatch(/PDF, JPEG|telle quelle|adresse de collecte|Mes pièces|onglet Banque/)
     expect(ceQueLeCabinetPeutFaire([NUMERO(), NUMERO()])).toMatch(/^Elles portent .* de les renvoyer, elles peuvent porter /)
   })

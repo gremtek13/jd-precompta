@@ -195,8 +195,9 @@ export function ceQueTuPeuxFaire(toutes: readonly Pick<PieceJointeEcarteeDuClien
       ? (numeros === 1 ? 'Elle porte un numéro de sécurité sociale' : 'Elles portent un numéro de sécurité sociale')
       : (numeros === 1 ? 'Celle qui porte un numéro de sécurité sociale' : 'Celles qui portent un numéro de sécurité sociale')
     const ne = numeros === 1 ? 'ne la renvoie pas, elle peut porter' : 'ne les renvoie pas, elles peuvent porter'
+    // PATIENT-DOC-Q2 (D), 25/12/2026 : tout se refuse ; un document à son nom se renvoie une fois son numéro masqué.
     phrases.push(`${debut} : ${ne} des données de santé. Une feuille de soins, une ordonnance ou un décompte de tes patients ne `
-      + 's’envoie jamais ici ; s’il est à ton nom (indemnités journalières, attestation), remets-le à ton cabinet de la main à la main.')
+      + 's’envoie jamais ici ; s’il est à ton nom (un avis de cotisations, une attestation), masque ton numéro avant de le renvoyer.')
   }
   if (formats > 0) {
     // Une photo d'iPhone (19/12/2026) : en HEIC, même nommée « .jpg », receive-email l'écarte à ses octets sous `format` ; le
