@@ -21,6 +21,14 @@
 //       « Générer », chaque 512 égal à son relevé au 31/12/2026, la validation de 2026, la sauvegarde et la restauration. Variantes :
 //       l'ordre tardif (le compte créé « depuis 2027 », ses relevés de 2025 importés, puis 2026 demandé à la fiche : refusé par l'écran
 //       et par la base) ; un second compte clos le 30/06/2025.
+//   (D) LE BIEN REPRIS ET SA FACTURE, PAYÉE APRÈS L'OUVERTURE (BIENREPRIS-Q1 (C), la préparée n° 131 ; la relecture adverse du
+//       25/12/2026) : la balance reprise au 01/01/2025 porte un mobilier et sa dette au 404000 ; le mobilier s'inscrit au registre
+//       avec sa facture du 15/12/2024 ; le prélèvement du 20/01/2025 se rapproche d'elle ; la validation de 2025, retenue par l'écran
+//       et par la base sans l'écriture du paiement ; « Écrire le paiement de la dette reprise » (l'écran compose, la base recompose) ;
+//       « Annuler le rapprochement » retire le paiement, que le geste réécrit ; la balance reprise redéposée sous une dette plus basse
+//       que le payé, retenue par l'écran et par la base (la borne rejugée), puis remise ; la validation acceptée des deux côtés, la
+//       2035 la même qu'avant le paiement, le FEC jugé par outils/fec/controleur.mjs (le paiement au journal de banque), le 404000
+//       soldé à l'ouverture de 2026. Il ne se joue que la 131 en base et son drapeau levé (`--lever=PAIEMENT_DE_LA_DETTE_REPRISE_PREVU`).
 //
 // Chaque verdict : PASSE (le geste attendu accepté des deux côtés), REFUSÉ (le refus attendu, l'écran et la base d'accord), DIT (ce que
 // l'écran dit et qui est juste), DÉFAUT (l'écran et la base en désaccord, ou un chiffre faux), QUESTION (un choix qui revient au
@@ -107,6 +115,9 @@ import { lireLesCitationsDuRetrait, retirerLImportDuReleve } from '../../src/lib
 import { relevesQuiNeTiennentPlus } from '../../src/lib/relevesQuiNeTiennentPlus'
 import { retirerLeMouvement } from '../../src/lib/remedeDuReleveLecture'
 import { argumentsDeLaPrecision } from '../../src/lib/banqueClient'
+import { gesteDuPaiementDeLaDetteReprise, PAIEMENT_DE_LA_DETTE_REPRISE_PREVU } from '../../src/lib/paiementDeLaDetteReprise'
+import { lireLaDetteReprise } from '../../src/lib/paiementDeLaDetteRepriseLecture'
+import { retirerContrepartieBanque } from '../../src/lib/contrepartieBanque'
 
 // ── Les arguments, la base, l'horloge ───────────────────────────────────────────────────────────────────────────────────
 const adresse = process.argv.slice(2).find((a) => !a.startsWith('--'))
@@ -661,6 +672,164 @@ const FIN_2026_A = await anneeDuPraticien(A, 2026, PRINCIPAL_A, FIN_2025_A, [{ d
       retenu ? `« ${r.dit} » ; à la validation : immos-sans-justificatif` : `la base l’accepte et rien ne le retient (${dire(e)})`)
   } else confronter('A14. un bien repris sans balance reprise', r.dit, r.i, true)
 }
+}
+
+// ══ D. LE BIEN REPRIS ET SA FACTURE, PAYÉE APRÈS L'OUVERTURE (BIENREPRIS-Q1 (C), LA PRÉPARÉE N° 131) ════════════════════════════
+async function detteReprise() {
+  const d = await nouveauDossier('DETTE REPRISE', '2012-09-01')
+  const nature = nouvelId(3)
+  brancherLaPoche(adresse!, CHEF)
+  {
+    const { error } = await poche.from('natures_immobilisation').insert({ id: nature, dossier_id: d, libelle: 'Mobilier', duree_annees_defaut: 10, ordre: 1, compte_immobilisation: '218400' })
+    if (error) throw new Error(`la nature : ${error.code} ${error.message}`)
+  }
+  // La balance de l'ancien logiciel au 31/12/2024 : le mobilier livré le 15/12/2024, sa facture due au 404000 ; la banque.
+  const balance = (dette: number) => ['Compte;Libellé;Débit;Crédit', '218400;Mobilier;1200,00;', `404000;Fournisseurs d’immobilisations;;${dette},00`,
+    '512000;Banque;8000,00;', `108000;Compte de l’exploitant;;${9200 - dette},00`].join('\n')
+  const DETTE = PLAN.fournisseurs_immobilisations
+  {
+    const i = await reprendreLaBalance(d, balance(1200))
+    attendu(`D1. la balance reprise au 01/01/2025, la facture du mobilier due au ${DETTE} (1 200 €)`, i.ok, i.refus)
+  }
+  const principal = (await ficheCreer(d, { libelle: 'Compte courant', ouvertLe: '2012-09-01' })).id!
+  // La facture, déposée et validée ; le bien inscrit AVEC elle (les colonnes de « Enregistrer » d'Immobilisations), mis en service
+  // le 02/01/2025 (la fiche du bien) : acquis avant l'ouverture, il est repris, et sa facture n'écrit rien.
+  const [facture] = await deposer(d, [{ date: '2024-12-15', tiers: 'Mobilier SA', ttc: 1200, code: 'achats_fournisseurs' }])
+  {
+    const { error } = await poche.from('immobilisations').insert({ id: nouvelId(4), dossier_id: d, piece_id: facture, nature_id: nature, libelle: 'Mobilier SA',
+      valeur: 1200, date_acquisition: '2024-12-15', date_mise_en_service: '2025-01-02', duree_annees: 10 })
+    attendu('D2. le mobilier inscrit au registre avec sa facture du 15/12/2024 (acquis avant l’ouverture : repris)', !error, error ? `${error.code} ${error.message}` : '')
+  }
+  // L'année du praticien (celle du parcours A, ses gestes sous le chef) : une recette, le loyer (sa pièce) et les frais chaque mois, et
+  // le prélèvement du mobilier le 20/01/2025.
+  const ops: OperationDuFichier[] = [{ date: '2025-01-20', libelle: 'PRLV MOBILIER SA', montant: -1200 }]
+  for (let m = 1; m <= 12; m++) {
+    ops.push({ date: `2025-${deux(m)}-05`, libelle: `VIR CPAM HONORAIRES ${deux(m)}`, montant: 3000 })
+    ops.push({ date: `2025-${deux(m)}-10`, libelle: `PRLV LOYER CABINET ${deux(m)}`, montant: -800 })
+    ops.push({ date: `2025-${deux(m)}-28`, libelle: 'FRAIS TENUE DE COMPTE', montant: -8 })
+  }
+  const fin = Math.round((8000 + ops.reduce((t, o) => t + o.montant, 0)) * 100) / 100
+  {
+    const im = await importer(d, `releve-2025-dette-${RUN}.csv`, csvCaisseEpargne({ du: '2025-01-01', au: '2025-12-31', soldeDebut: 8000, soldeFin: fin, operations: ops }), principal)
+    attendu(`D3. le relevé de 2025 importé (CSV, ${ops.length} opérations), contrôlé`, im.erreur === null && im.lecture.refus === null, im.erreur ?? '')
+    const loyers = await deposer(d, Array.from({ length: 12 }, (_, i) => ({ date: `2025-${deux(i + 1)}-01`, tiers: 'SCI Les Tilleuls', ttc: 800, code: 'loyer' })))
+    const lu = lire(d)
+    let refuses = 0
+    for (let m = 1; m <= 12; m++) {
+      const l = lu.lignes.find((x) => x.libelle === `PRLV LOYER CABINET ${deux(m)}`)
+      if (!l || !(await associer(l.id, loyers[m - 1])).ok) refuses++
+    }
+    attendu('D3. « Associer » les douze loyers de 2025', refuses === 0, `${refuses} refus`)
+    attendu('D3. le classement des recettes et des frais de 2025', (await classerLesLibres(d, 'D3')) === 0, 'des refus')
+    const g = await generer(d)
+    attendu('D3. « Générer » les loyers de 2025', g.ok, g.refus, `${g.lignes} ligne(s)`)
+  }
+  const prlv = lire(d).lignes.find((l) => l.libelle === 'PRLV MOBILIER SA')
+  if (!prlv) { verdict('D3. le prélèvement du 20/01/2025', 'DÉFAUT', 'absent du relevé importé'); return }
+  attendu('D3. « Associer » le prélèvement du 20/01/2025 à la facture du mobilier', (await associer(prlv.id, facture)).ok, 'refusé')
+  {
+    const r = await ecrireLesDotations(d, 2025)
+    attendu('D3. « Écrire les dotations » de 2025 (le mobilier, du 02/01/2025)', r.refus.length === 0 && r.ecrites === 1, r.refus.join(' ; '), `${r.ecrites} écrite(s)`)
+  }
+  const nom = `DETTE REPRISE ${RUN}`
+  // La validation sans l'écriture du paiement : retenue par l'écran (le geste s'offre : bloquant) et par le filet de la 131.
+  const avant = await ecran(d, 2025)
+  {
+    const retenu = bloquants(avant).find((p) => p.id === 'biens-repris-payes-apres-l-ouverture-retenus')
+    const { i } = await valider(d, 2025, nom, true)
+    const motsDeLaBase = "L'exercice 2025 porte le mouvement du 20/01/2025 (1200,00 €), rapproché de la facture d'un bien acquis avant l'ouverture du dossier, sans l'écriture du paiement de sa dette reprise"
+    verdict('D4. la validation de 2025 sans l’écriture du paiement de la dette reprise', retenu && !i.ok && i.refus.includes(motsDeLaBase) ? 'REFUSÉ' : 'DÉFAUT',
+      `écran ${retenu ? `« ${retenu.message.slice(0, 120)}… »` : dire(avant)} ; base « ${i.ok ? 'VALIDE' : i.refus.slice(0, 200)} »`)
+  }
+  // « Écrire le paiement de la dette reprise » (FicheMouvement, BanqueTab.tsx) : ce que la fiche lit, compose et dit avant le clic.
+  async function ecrireLePaiement(geste: string): Promise<boolean> {
+    brancherLaPoche(adresse!, CHEF)
+    const lecture = await lireLaDetteReprise(d)
+    const lu = lire(d)
+    const m = lu.lignes.find((l) => l.id === prlv!.id)!
+    const g = gesteDuPaiementDeLaDetteReprise({ lecture, mouvement: m, dette: DETTE, banque: planDe(lu, m).banque })
+    if (g?.etat !== 'offert') { verdict(geste, 'DÉFAUT', `le geste ne s’offre pas : ${JSON.stringify(g).slice(0, 300)}`); return false }
+    const i = await rpc('ecrire_paiement_de_la_dette_reprise', { p_ligne_bancaire_id: m.id, p_ecritures: g.ecriture })
+    confronter(geste, g.refus, i, false)
+    const lignes = lire(d).brouillon.filter((e) => e.ligne_bancaire_id === m.id)
+    const justes = lignes.length === 2 && lignes.every((e) => e.piece_id === facture && e.date === '2025-01-20' && C(e.montant) === 120000)
+      && lignes.some((e) => e.compte === DETTE && e.sens === 'debit') && lignes.some((e) => e.compte === PLAN.banque && e.sens === 'credit')
+    attendu(`${geste} : en base, ${DETTE} D 1 200 face au ${PLAN.banque} C 1 200, sous la facture`, i.ok && justes, lignes.map((e) => `${e.compte} ${e.sens} ${e.montant}`).join(' ; '))
+    return i.ok && justes
+  }
+  if (!(await ecrireLePaiement('D5. « Écrire le paiement de la dette reprise » (1 200 €)'))) return
+  // « Annuler le rapprochement » (BanqueTab.tsx, `remettreATraiter`) : le mouvement remis à traiter, les lignes de la pièce sur ce
+  // mouvement retirées — le paiement de la dette reprise avec elles ; puis « Associer » de nouveau, et le geste le réécrit.
+  {
+    brancherLaPoche(adresse!, CHEF)
+    const { data: remis, error } = await poche.from('lignes_bancaires').update({ statut: 'non_rapprochee', piece_id: null, prelevement_personnel: false })
+      .eq('id', prlv.id).eq('statut', 'rapprochee').eq('piece_id', facture).select('id').maybeSingle()
+    if (error || !remis) { verdict('D6. « Annuler le rapprochement »', 'DÉFAUT', error ? `${error.code} ${error.message}` : 'aucune ligne'); return }
+    const lu = lire(d)
+    await retirerContrepartieBanque(prlv.id, facture, lu.pieces.find((p) => p.id === facture) ?? null, MODELE, banquesDe(lu))
+    const restent = lire(d).brouillon.filter((e) => e.ligne_bancaire_id === prlv.id).length
+    attendu('D6. « Annuler le rapprochement » retire le paiement de la dette reprise avec lui', restent === 0, `${restent} ligne(s) restée(s)`)
+    attendu('D6. « Associer » de nouveau', (await associer(prlv.id, facture)).ok, 'refusé')
+    if (!(await ecrireLePaiement('D6. le paiement réécrit par le geste'))) return
+  }
+  // La balance reprise retirée (la carte de la balance) et redéposée sous une dette de 600 € : le payé (1 200 €) sort de la dette, et
+  // la borne du geste ne le voit plus — la validation, si (la borne rejugée au 31 décembre, l'écran et le filet).
+  async function redeposer(dette: number): Promise<boolean> {
+    brancherLaPoche(adresse!, CHEF)
+    // Le geste de la carte (BalanceCard.tsx, « Retirer la balance ») : ses lignes retirées, comptées par les lignes rendues — la
+    // poche ne rend pas le `count` d'une suppression (son `delete()` ne prend rien), ce que la carte lit en production.
+    const retrait = await poche.from('a_nouveaux').delete().eq('dossier_id', d).select('id')
+    const retirees = ((retrait.data ?? []) as { id: string }[]).length
+    const i = await reprendreLaBalance(d, balance(dette))
+    attendu(`D7. la balance reprise retirée puis redéposée, la dette à ${dette} €`, !retrait.error && retirees > 0 && i.ok,
+      `${retrait.error ? `${retrait.error.code} ${retrait.error.message}` : `${retirees} retirée(s)`} ; ${i.refus}`)
+    return !retrait.error && retirees > 0 && i.ok
+  }
+  if (!(await redeposer(600))) return
+  {
+    const e = await ecran(d, 2025)
+    const retenu = bloquants(e).find((p) => p.id === 'paiements-hors-de-la-dette-reprise')
+    const { i } = await valider(d, 2025, nom, true)
+    const motsDeLaBase = `L'exercice 2025 porte, au 31/12/2025, des paiements de la dette reprise au compte ${DETTE} pour 1200,00 €, hors de la dette que la balance reprise y porte (600,00 €)`
+    // Les mêmes mots : le refus de la base tel que l'écran le dirait (`messageErreur`, ses montants au format de l'écran), contre le
+    // préalable sans les onglets qu'il nomme.
+    const dirait = i.ok ? '' : messageErreur({ code: '23514', message: i.refus.replace(/^23514 /, '') }, '')
+    const memesMots = retenu !== undefined && dirait === retenu.message.replace(' (Informations)', '').replace(' (Banque)', '')
+    verdict('D7. la validation de 2025, le payé (1 200 €) hors de la dette reprise (600 €) : la borne rejugée, aux mêmes mots',
+      retenu && !i.ok && i.refus.includes(motsDeLaBase) && memesMots ? 'REFUSÉ' : 'DÉFAUT',
+      `écran ${retenu ? `« ${retenu.message} »` : dire(e)} ; base « ${i.ok ? 'VALIDE' : dirait} »`)
+  }
+  if (!(await redeposer(1200))) return
+  // La validation de 2025, acceptée des deux côtés ; la 2035 celle d'avant le paiement ; le FEC ; l'ouverture de 2026.
+  {
+    const { e, i } = await valider(d, 2025, nom)
+    if (e.etat.validable !== i.ok) verdict('D8. la validation de 2025', 'DÉFAUT', `l’écran dit ${dire(e)}, la base ${i.ok ? 'valide' : `refuse (« ${i.refus} »)`}`)
+    else attendu('D8. la validation de 2025 (l’écran et la base d’accord)', i.ok, `${dire(e)} ; ${i.refus}`)
+    direLesBloquants(e)
+    const cases = [...new Set([...avant.valeurs.keys(), ...e.valeurs.keys()])].sort()
+    const changees = cases.filter((k) => C(avant.valeurs.get(k) ?? 0) !== C(e.valeurs.get(k) ?? 0))
+    attendu('D8. la 2035 de 2025 la même qu’avant le paiement (aucune case ne bouge)', changees.length === 0, changees.map((k) => `${k} ${avant.valeurs.get(k) ?? 0} → ${e.valeurs.get(k) ?? 0}`).join(', '),
+      `CH ${e.valeurs.get('CH') ?? 0}, ${cases.length} cases`)
+    if (!i.ok) return
+    jugerLeFec('D8. le FEC de 2025 jugé par outils/fec/controleur.mjs', d, 2025)
+    const f = fecDe(d, 2025)
+    const auPaiement = (f?.fec ?? '').split('\r\n').map((l) => l.split('\t')).filter((r) => r[4] === DETTE && r[3] === '20250120')
+    attendu(`D8. au FEC, le paiement au journal de banque, en opération de bilan, réglé le 20/01/2025`,
+      auPaiement.length === 1 && auPaiement[0][0] === 'BQ' && auPaiement[0][18] === '20250120' && auPaiement[0][20] === 'Opération de bilan',
+      auPaiement.map((r) => r.join('|')).join(' ; ').slice(0, 300))
+    const lu = lire(d)
+    const reporte = (compte: string) => lu.soldesReportes.filter((s) => s.compte === compte && s.date === '2026-01-01').reduce((t, s) => t + (s.sens === 'debit' ? 1 : -1) * C(s.montant), 0)
+    attendu(`D8. l’ouverture de 2026 : le ${DETTE} soldé, le ${PLAN.banque} au relevé du 31/12/2025`, reporte(DETTE) === 0 && reporte(PLAN.banque) === C(fin),
+      `${DETTE} ${euros(reporte(DETTE))}, ${PLAN.banque} ${euros(reporte(PLAN.banque))}, relevé ${fin}`)
+  }
+}
+if (joue('D')) {
+  console.log('\n══ D. LE BIEN REPRIS ET SA FACTURE, PAYÉE APRÈS L’OUVERTURE (BIENREPRIS-Q1 (C), LA PRÉPARÉE N° 131)')
+  if (requete(`select to_regprocedure('public.ecrire_paiement_de_la_dette_reprise(uuid, jsonb)') is not null`) !== 't') {
+    verdict('D. le paiement de la dette reprise (la préparée n° 131)', 'DIT', 'la préparée n° 131 n’est pas en base : D ne se joue pas')
+  } else if (!PAIEMENT_DE_LA_DETTE_REPRISE_PREVU) {
+    verdict('D. le paiement de la dette reprise (la préparée n° 131)', 'DIT', 'le drapeau baissé : lancer avec --lever=PAIEMENT_DE_LA_DETTE_REPRISE_PREVU')
+  } else await detteReprise()
 }
 
 // ══ B. DEUX COMPTES BANCAIRES DÈS 2025, AU 512 PARTAGÉ ════════════════════════════════════════════════════════════════════
