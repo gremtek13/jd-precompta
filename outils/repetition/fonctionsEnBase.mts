@@ -25,7 +25,8 @@
 // Jouées : receive-email, extract-piece, send-email, create-client-access, create-team-member, agent-comptable, et depuis le
 // 25/12/2026 plateforme-agreee (la plateforme du client simulée, AFNOR XP Z12-013 non lue : les formes de contratsFonctions.ts),
 // superpdp-credentials, superpdp-emit et superpdp-sync (Super PDP simulée), sur un troisième dossier redevable, basculé,
-// proposer-categorie (le modèle simulé), taux-change-bce (la BCE simulée) et banque-connexion (Enable Banking simulée).
+// proposer-categorie (le modèle simulé), taux-change-bce (la BCE simulée) et banque-connexion (Enable Banking simulée) ; dans
+// send-email, la relance d'une demande et le cabinet au-delà du plafond ; dans l'assistant, ses outils appelés avec leurs paramètres.
 // Le récit : HISTORIQUE.md, « LES EDGE FUNCTIONS EN BASE ».
 import { spawnSync } from 'node:child_process'
 import { createHash, generateKeyPairSync, randomBytes } from 'node:crypto'
@@ -529,6 +530,26 @@ await envoyer('se-client-relance', 'une relance de pièces, par un client sans �
 {
   requete(`set session_replication_role = replica; update envois_du_jour set nombre = 30 where dossier_id = '${D}' and jour = (now() at time zone 'Europe/Paris')::date`)
   await envoyer('se-plafond-client', 'la 31e d’un client « Ventes » dans le jour', 'vendeur', { dossierId: D, type: 'facture', destinataire: DEST, factureId: FACTURE }, { statut: 429 })
+  // Le cabinet n'a pas de plafond (compté sans lui, MAIL-PLAFOND-Q1), sauf pour la relance d'une demande, sous le plafond commun.
+  await envoyer('se-plafond-cabinet', 'la 31e du dossier, une facture par le chef', 'chef', { dossierId: D, type: 'facture', destinataire: DEST, factureId: FACTURE }, { statut: 200, type: 'facture', repondreA: REPONSE, document: { facture_id: FACTURE } })
+}
+// ── La relance d'une demande du cabinet (B3b) : sous le plafond commun, inscrite d'un seul tenant par la fonction du service ───
+const ouverte = sous(COMPTES.chef.id, `select (public.ouvrir_demande('${D}', 'Le relevé de novembre', 'Le relevé de novembre, en PDF.', null, 'fichier')).id`)
+exiger(ouverte.ok && /^[0-9a-f-]{36}$/.test(ouverte.sortie), `la demande ouverte par le chef (${ouverte.ok ? ouverte.sortie : ouverte.refus})`)
+const DEMANDE = ouverte.ok ? ouverte.sortie : ''
+const relancesDe = () => json<{ canal: string; relancee_par: string; email: boolean }[]>(`select coalesce(json_agg(json_build_object('canal', canal, 'relancee_par', relancee_par, 'email', email_id is not null)), '[]') from relances_demandes where demande_id = '${DEMANDE}'`)
+await envoyer('se-relance-demande-plafond', 'la relance d’une demande, le plafond atteint', 'chef', { dossierId: D, type: 'relance_demande', demandeId: DEMANDE, accesId: COMPTES.client.id }, { statut: 429 })
+requete(`set session_replication_role = replica; update envois_du_jour set nombre = 5 where dossier_id = '${D}' and jour = (now() at time zone 'Europe/Paris')::date`)
+{
+  await envoyer('se-relance-demande', 'la relance d’une demande à l’accès « Dossier », par le chef', 'chef', { dossierId: D, type: 'relance_demande', demandeId: DEMANDE, accesId: COMPTES.client.id }, { statut: 200, type: 'relance_demande', repondreA: COMPTES.chef.email })
+  const rl = relancesDe()
+  const dernier = envoyes.at(-1) as { to?: unknown } | undefined
+  juger('se-relance-demande-inscrite', SE, 'la relance inscrite à la demande', [...(rl.length === 1 && rl[0].canal === 'email' && rl[0].relancee_par === COMPTES.chef.id && rl[0].email ? [] : [`relances ${JSON.stringify(rl)}`]), ...(JSON.stringify(dernier?.to ?? '').includes(COMPTES.client.email) ? [] : [`partie à ${JSON.stringify(dernier?.to)}`])], 'une relance « email » citant la ligne du journal, partie à l’adresse de l’accès lue en base')
+  await envoyer('se-relance-demande-vendeur', 'la relance d’une demande, par le client « Ventes »', 'vendeur', { dossierId: D, type: 'relance_demande', demandeId: DEMANDE, accesId: COMPTES.client.id }, { statut: 404 })
+  await envoyer('se-relance-demande-acces', 'la relance d’une demande vers un compte sans accès au dossier', 'chef', { dossierId: D, type: 'relance_demande', demandeId: DEMANDE, accesId: COMPTES.inscrit.id }, { statut: 404 })
+  const close = sous(COMPTES.chef.id, `select public.clore_demande('${DEMANDE}', 'satisfaite')`)
+  exiger(close.ok, `la demande close par le chef (${close.ok ? '' : close.refus})`)
+  await envoyer('se-relance-demande-close', 'la relance d’une demande close', 'chef', { dossierId: D, type: 'relance_demande', demandeId: DEMANDE, accesId: COMPTES.client.id }, { statut: 400 })
 }
 
 // ── 4. create-client-access et create-team-member ─────────────────────────────────────────────────────────────────────────
@@ -1245,6 +1266,52 @@ const fuiteEb = (texte: string) => {
   juger('bc-client', BC, 'le statut, par l’accès client', [...cl.refusDeLaBase, ...(cl.statut === 404 ? [] : [`statut ${cl.statut}`])], '404 : admin_du_dossier faux pour un client', true)
   const rt = await appeler(BC, duNavigateur(BC, 'chef', { action: 'retirer', dossierId: D }))
   juger('bc-retirer', BC, 'retirer la connexion', [...rt.refusDeLaBase, ...(rt.statut === 200 && connexionEb() === null && fermetures.includes(SESSION_EB) ? [] : [`statut ${rt.statut}, ${JSON.stringify(fermetures)}`])], '200, l’accord refermé chez la banque AVANT la ligne retirée')
+}
+
+// ── 11. agent-comptable : les outils appelés avec leurs paramètres, sur le troisième dossier ────────────────────────────────
+{
+  const ANNEE = Number(AUJOURDHUI.slice(0, 4))
+  const demandes: { id: string; name: string; input: Record<string, unknown> }[] = [
+    { id: 'outil-tiers', name: 'lister_pieces', input: { tiers: 'Fournisseur Super PDP', annee: ANNEE, statut: 'a_valider' } },
+    { id: 'outil-tiers-vente', name: 'lister_pieces', input: { tiers: 'Client Super PDP' } },
+    { id: 'outil-etoile', name: 'lister_pieces', input: { tiers: '*' } },
+    { id: 'outil-limite', name: 'lister_pieces', input: { annee: ANNEE, limite: 1 } },
+    { id: 'outil-ecritures', name: 'lister_ecritures', input: { compte: '512000', annee: ANNEE } },
+    { id: 'outil-comptes', name: 'lister_comptes', input: { annee: ANNEE } },
+    { id: 'outil-libres', name: 'lister_ecritures_libres', input: { annee: ANNEE } },
+    { id: 'outil-inventaire', name: 'lister_inventaire', input: { annee: ANNEE } },
+  ]
+  // Un outil que la fonction n'offre pas au modèle (lister_inventaire, derrière INVENTAIRE_EXPORTE baissé) ne se demande pas.
+  let offerts: string[] = []
+  const retours = new Map<string, { contenu: string; erreur: boolean }>()
+  monde.modele = (demande) => {
+    const dernier = (demande.messages as { content: unknown }[]).at(-1)!
+    const lus = Array.isArray(dernier.content) ? (dernier.content as { type: string; tool_use_id?: string; content?: unknown; is_error?: boolean }[]).filter((c) => c.type === 'tool_result') : []
+    if (lus.length > 0) {
+      for (const t of lus) retours.set(String(t.tool_use_id), { contenu: typeof t.content === 'string' ? t.content : JSON.stringify(t.content), erreur: t.is_error === true })
+      return { content: [{ type: 'text', text: 'Réponse fictive.' }], stop_reason: 'end_turn', usage: { input_tokens: 300, output_tokens: 20 } }
+    }
+    offerts = (demande.tools as { name: string }[]).map((t) => t.name)
+    return { content: demandes.filter((d) => offerts.includes(d.name)).map((d) => ({ type: 'tool_use', ...d })), stop_reason: 'tool_use', usage: { input_tokens: 200, output_tokens: 30 } }
+  }
+  requete(`update cabinets set limite_ia_blocage_usd = null where id = '${CABINET}'`)
+  const r = await appeler(AC, duNavigateur(AC, 'chef', { dossierId: D3, message: 'Les pièces du fournisseur ?' }))
+  const lu = (id: string) => retours.get(id) ?? { contenu: '∅', erreur: true }
+  const fautes = [...r.refusDeLaBase, ...(r.statut === 200 ? [] : [`statut ${r.statut} ${r.texte.slice(0, 200)}`])]
+  const tiers = lu('outil-tiers')
+  let pieces: { tiers?: unknown; type?: unknown; type_piece?: unknown }[] = []
+  try { const o = JSON.parse(tiers.contenu) as { pieces?: typeof pieces }; pieces = Array.isArray(o.pieces) ? o.pieces : [] } catch { fautes.push(`lister_pieces (tiers) illisible : ${tiers.contenu.slice(0, 160)}`) }
+  if (tiers.erreur || pieces.length !== 1 || pieces[0].tiers !== 'Fournisseur Super PDP fictif') fautes.push(`lister_pieces (tiers, annee, statut) : ${tiers.contenu.slice(0, 200)}`)
+  for (const [id, t] of retours) if (t.contenu.includes('Client Super PDP fictif')) fautes.push(`${id} rend le client d’une pièce de vente`)
+  if (!lu('outil-etoile').contenu.includes('ne peut pas contenir « * »')) fautes.push(`« * » non refusé : ${lu('outil-etoile').contenu.slice(0, 160)}`)
+  for (const id of ['outil-limite', 'outil-ecritures', 'outil-comptes', 'outil-libres', 'outil-inventaire']) {
+    if (!offerts.includes(demandes.find((d) => d.id === id)!.name)) continue
+    const t = lu(id)
+    if (t.erreur || /indisponible|illisible|erreur|error|n'a pas pu/i.test(t.contenu)) fautes.push(`${id} : ${t.contenu.slice(0, 160)}`)
+  }
+  const demandees = demandes.filter((d) => offerts.includes(d.name))
+  juger('ac-parametres', AC, `${demandees.length} outils appelés avec leurs paramètres (${demandees.map((d) => `${d.name} ${JSON.stringify(d.input)}`).join(' ; ')})`, fautes,
+    `200 : lister_pieces trouve la seule pièce du fournisseur sous ses trois filtres, ne rend jamais le client d’une pièce de vente, refuse « * » ; les autres lisent la base sans refus ; non offerts au modèle : ${demandes.filter((d) => !offerts.includes(d.name)).map((d) => d.name).join(', ') || 'aucun'}`)
 }
 
 // ── Le bilan ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
