@@ -1,4 +1,5 @@
 import { remplirModele } from './encaissementsFactures'
+import { REFUS_SANS_NOM_DE_FICHIER_EN_BASE, laPieceSansNomDeFichier, sansGuillemetsDuFichier } from './pieceSansNomDeFichier'
 import type { FactureEmise, GesteDuJournal, Piece, TypePiece } from './types'
 import type { JumellesDuDossier } from './ventesJumelles'
 
@@ -483,6 +484,10 @@ export const REFUS_VALIDATION_D_UNE_VENTE = [
 
 export type CleRefusValidationDUneVente = (typeof REFUS_VALIDATION_D_UNE_VENTE)[number]['cle']
 
+/** Les refus de G3 sous la préparée n° 141 (`refus_sans_nom_de_fichier`, PATIENTSQL-Q2) : « % », la pièce nommée par sa date
+ *  et son montant TTC (`laPieceSansNomDeFichier`), jamais par son fichier ; même clés, mêmes codes, même ordre. */
+export const REFUS_VALIDATION_D_UNE_VENTE_SANS_NOM_DE_FICHIER = REFUS_VALIDATION_D_UNE_VENTE.map(sansGuillemetsDuFichier)
+
 /** Le refus de G4, `garder_exemplaire_d_une_source`, sur le rapprochement, la part d'un virement groupé, l'écriture et le
  *  lettrage ; « % » : le nom du fichier, puis le numéro de la facture. */
 export const REFUS_EXEMPLAIRE_D_UNE_SOURCE = [
@@ -493,6 +498,9 @@ export const REFUS_EXEMPLAIRE_D_UNE_SOURCE = [
     code: '23514',
   },
 ] as const
+
+/** Le refus de G4 sous la préparée n° 141 : « % », la pièce nommée par sa date et son montant TTC. */
+export const REFUS_EXEMPLAIRE_D_UNE_SOURCE_SANS_NOM_DE_FICHIER = REFUS_EXEMPLAIRE_D_UNE_SOURCE.map(sansGuillemetsDuFichier)
 
 /** Les refus de la garde du journal, `garder_designation_des_pieces`, sous ses mots. */
 export const REFUS_JOURNAL = [
@@ -528,8 +536,9 @@ export const GESTES_DU_JOURNAL = ['designation', 'retrait_designation', 'declara
 // ── Ce que l'écran sait ───────────────────────────────────────────────────────────────────────────────────────────────
 
 /** La pièce, telle que les refus de la jumelle inversée la lisent. `facture_id` et `vente_hors_des_factures` absents : la
- *  colonne n'a pas été lue — ni désignée, ni déclarée. */
-export type PieceMarquable = Pick<Piece, 'id' | 'dossier_id' | 'type_piece' | 'statut' | 'nom_fichier'> & {
+ *  colonne n'a pas été lue — ni désignée, ni déclarée. Sa date et son montant TTC : ce que G3 et G4 disent d'elle sous la
+ *  préparée n° 141, à la place de son fichier. */
+export type PieceMarquable = Pick<Piece, 'id' | 'dossier_id' | 'type_piece' | 'statut' | 'nom_fichier' | 'date_piece' | 'montant_ttc'> & {
   facture_id?: string | null
   vente_hors_des_factures?: boolean
 }
@@ -794,6 +803,16 @@ export function refusDeLaModificationMarquee(
   modification: ModificationDeLaPiece,
   contexte: { factures: readonly FacturePourMarquer[]; basculeDuDossier: boolean; pont: VerdictDuPont },
 ): RefusExemplaire<CleRefusGardeJumelle | CleRefusValidationDUneVente> | null {
+  return refusDeLaModificationMarqueeSelon(piece, modification, contexte, REFUS_SANS_NOM_DE_FICHIER_EN_BASE)
+}
+
+/** La même, la préparée n° 141 en base ou non : ses deux états, joués par les tests. */
+export function refusDeLaModificationMarqueeSelon(
+  piece: PieceMarquable,
+  modification: ModificationDeLaPiece,
+  contexte: { factures: readonly FacturePourMarquer[]; basculeDuDossier: boolean; pont: VerdictDuPont },
+  sansNomDeFichier: boolean,
+): RefusExemplaire<CleRefusGardeJumelle | CleRefusValidationDUneVente> | null {
   const apres = { ...piece, ...modification }
   const changeDeDossier = apres.dossier_id !== piece.dossier_id
   const designee = piece.facture_id ?? null
@@ -806,7 +825,7 @@ export function refusDeLaModificationMarquee(
   if (designee === null && declaree && (changeDeDossier || apres.type_piece !== 'vente')) {
     return dire(REFUS_GARDE_JUMELLE, changeDeDossier ? 'declaree_change_de_dossier' : 'declaree_change_de_nature')
   }
-  return refusDeLaValidationDUneVente(piece, apres, contexte)
+  return refusDeLaValidationDUneVenteSelon(piece, apres, contexte, sansNomDeFichier)
 }
 
 /**
@@ -834,16 +853,31 @@ export function refusDeLaValidationDUneVente(
   apres: PieceMarquable,
   contexte: { factures: readonly FacturePourMarquer[]; basculeDuDossier: boolean; pont: VerdictDuPont },
 ): RefusExemplaire<CleRefusValidationDUneVente> | null {
-  const non = (cle: CleRefusValidationDUneVente, ...valeurs: string[]) => dire(REFUS_VALIDATION_D_UNE_VENTE, cle, ...valeurs)
+  return refusDeLaValidationDUneVenteSelon(avant, apres, contexte, REFUS_SANS_NOM_DE_FICHIER_EN_BASE)
+}
+
+/**
+ * La même, la préparée n° 141 en base ou non : ses deux états, joués par les tests. Sous elle, la pièce se nomme comme G3 la
+ * nomme, telle qu'elle SERAIT (`new`) : la date et le montant TTC de `apres`.
+ */
+export function refusDeLaValidationDUneVenteSelon(
+  avant: PieceMarquable | null,
+  apres: PieceMarquable,
+  contexte: { factures: readonly FacturePourMarquer[]; basculeDuDossier: boolean; pont: VerdictDuPont },
+  sansNomDeFichier: boolean,
+): RefusExemplaire<CleRefusValidationDUneVente> | null {
+  const liste = sansNomDeFichier ? REFUS_VALIDATION_D_UNE_VENTE_SANS_NOM_DE_FICHIER : REFUS_VALIDATION_D_UNE_VENTE
+  const non = (cle: CleRefusValidationDUneVente, ...valeurs: string[]) => dire(liste, cle, ...valeurs)
+  const laPiece = sansNomDeFichier ? laPieceSansNomDeFichier(apres) : apres.nom_fichier
   if (!passageJugeParG3(avant, apres)) return null
   if (!contexte.basculeDuDossier) return null
   if (avant == null) return non('nee_validee')
   if (contexte.pont.genre === 'une' && (apres.facture_id ?? null) !== contexte.pont.factureId) {
-    return non('pont_une_facture', apres.nom_fichier, numeroDe(contexte.factures, contexte.pont.factureId))
+    return non('pont_une_facture', laPiece, numeroDe(contexte.factures, contexte.pont.factureId))
   }
-  if (contexte.pont.genre === 'contraires') return non('preuves_contraires', apres.nom_fichier)
+  if (contexte.pont.genre === 'contraires') return non('preuves_contraires', laPiece)
   if ((apres.facture_id ?? null) === null && !(apres.vente_hors_des_factures ?? false)) {
-    return non('ni_designee_ni_declaree', apres.nom_fichier)
+    return non('ni_designee_ni_declaree', laPiece)
   }
   return null
 }
@@ -857,9 +891,21 @@ export function refusDuLienDeLExemplaire(
   piece: PieceMarquable,
   factures: readonly FacturePourMarquer[],
 ): RefusExemplaire<'exemplaire_d_une_source'> | null {
+  return refusDuLienDeLExemplaireSelon(piece, factures, REFUS_SANS_NOM_DE_FICHIER_EN_BASE)
+}
+
+/** La même, la préparée n° 141 en base ou non : ses deux états, joués par les tests. */
+export function refusDuLienDeLExemplaireSelon(
+  piece: PieceMarquable,
+  factures: readonly FacturePourMarquer[],
+  sansNomDeFichier: boolean,
+): RefusExemplaire<'exemplaire_d_une_source'> | null {
   const facture = factureDe(factures, piece.facture_id)
   if (facture === undefined || !facture.source_de_la_vente) return null
-  return dire(REFUS_EXEMPLAIRE_D_UNE_SOURCE, 'exemplaire_d_une_source', piece.nom_fichier, facture.numero ?? SANS_NUMERO)
+  return sansNomDeFichier
+    ? dire(REFUS_EXEMPLAIRE_D_UNE_SOURCE_SANS_NOM_DE_FICHIER, 'exemplaire_d_une_source', laPieceSansNomDeFichier(piece),
+      facture.numero ?? SANS_NUMERO)
+    : dire(REFUS_EXEMPLAIRE_D_UNE_SOURCE, 'exemplaire_d_une_source', piece.nom_fichier, facture.numero ?? SANS_NUMERO)
 }
 
 // ── Les paramètres des deux fonctions neuves, dans l'ordre de leur signature ───────────────────────────────────────────

@@ -1,5 +1,6 @@
 import type { RefusNeuf } from './encaissementsDesReprises'
-import { REFUS_CITER, remplir, type RefusDeLaBase } from './pieceDUneFactureReprise'
+import { REFUS_CITER, REFUS_CITER_SANS_NOM_DE_FICHIER, laPieceDansLesRefus, remplir, type RefusDeLaBase } from './pieceDUneFactureReprise'
+import { sansGuillemetsDuFichier, type PieceNommee } from './pieceSansNomDeFichier'
 
 // CE QUE LA PIÈCE CITÉE D'UNE FACTURE REPRISE A DÉJÀ REÇU, PLANCHER DE SON REGISTRE (ligne 51.5 ; A8Q5Q3-Q2, « Le plus grand
 // des deux montants », tranchée par le cabinet le 11/11/2026 à la recommandation ; HISTORIQUE.md, « 13/11/2026 — PC4Q2-Q1,
@@ -68,6 +69,20 @@ export const REFUS_CITER_DE_LA_PIECE_RECUE = [
 /** Les refus de `citer_piece_de_facture_reprise` avec la migration, dans l'ordre où la fonction les dit. */
 export const REFUS_CITER_AVEC_LA_PIECE_RECUE: readonly RefusDeLaBase[] = [...REFUS_CITER, ...REFUS_CITER_DE_LA_PIECE_RECUE]
 
+/** Les deux refus neufs sous la préparée n° 141 (`refus_sans_nom_de_fichier`, PATIENTSQL-Q2) : la pièce nommée par sa date et
+ *  son montant TTC, jamais par son fichier. */
+export const REFUS_CITER_DE_LA_PIECE_RECUE_SANS_NOM_DE_FICHIER = REFUS_CITER_DE_LA_PIECE_RECUE.map(sansGuillemetsDuFichier)
+
+/** Les refus de la citation sous la n° 141, dans l'ordre où la fonction les dit. */
+export const REFUS_CITER_AVEC_LA_PIECE_RECUE_SANS_NOM_DE_FICHIER: readonly RefusDeLaBase[] = [
+  ...REFUS_CITER_SANS_NOM_DE_FICHIER, ...REFUS_CITER_DE_LA_PIECE_RECUE_SANS_NOM_DE_FICHIER,
+]
+
+/** Les refus de la citation que la base porte, la migration du reçu en base, selon la n° 141 (sans valeur par défaut). */
+export function refusDeCiterSansNomDeFichierSelon(sansNomDeFichier: boolean): readonly RefusDeLaBase[] {
+  return sansNomDeFichier ? REFUS_CITER_AVEC_LA_PIECE_RECUE_SANS_NOM_DE_FICHIER : REFUS_CITER_AVEC_LA_PIECE_RECUE
+}
+
 /** Les refus de la citation tels que la base les porte, selon l'état (sans valeur par défaut). */
 export function refusDeCiterSelon(prevu: boolean): readonly RefusDeLaBase[] {
   return prevu ? REFUS_CITER_AVEC_LA_PIECE_RECUE : REFUS_CITER
@@ -106,16 +121,47 @@ export function refusDeLaCitationPourLaPieceRecue(c: {
   dejaCentimes: number
   netCentimes: number
   nombreDeTaux: number
-}): { cle: (typeof REFUS_CITER_DE_LA_PIECE_RECUE)[number]['cle']; message: string } | null {
+}): { cle: CleDuRefusDeLaPieceRecue; message: string } | null {
+  return refusDeLaCitationRecue({ ...c, laPiece: c.nomFichier }, REFUS_CITER_DE_LA_PIECE_RECUE)
+}
+
+/**
+ * La même, selon la n° 141 : la pièce (son fichier, sa date, son montant TTC) au lieu de son seul fichier. Sans valeur par
+ * défaut ; sous la n° 141, la pièce se nomme par `laPieceSansNomDeFichier`, comme la fonction la nomme, de sa ligne.
+ */
+export function refusDeLaCitationPourLaPieceRecueSelon(c: {
+  piece: PieceNommee
+  numero: string
+  recuCentimes: number
+  declareCentimes: number
+  dejaCentimes: number
+  netCentimes: number
+  nombreDeTaux: number
+}, sansNomDeFichier: boolean): { cle: CleDuRefusDeLaPieceRecue; message: string } | null {
+  return refusDeLaCitationRecue({ ...c, laPiece: laPieceDansLesRefus(c.piece, sansNomDeFichier) },
+    sansNomDeFichier ? REFUS_CITER_DE_LA_PIECE_RECUE_SANS_NOM_DE_FICHIER : REFUS_CITER_DE_LA_PIECE_RECUE)
+}
+
+type CleDuRefusDeLaPieceRecue = (typeof REFUS_CITER_DE_LA_PIECE_RECUE)[number]['cle']
+
+// Le jugement des deux refus neufs, écrit une fois : `modeles`, ceux d'hier ou ceux de la n° 141, dans l'ordre de la fonction.
+function refusDeLaCitationRecue(c: {
+  laPiece: string
+  numero: string
+  recuCentimes: number
+  declareCentimes: number
+  dejaCentimes: number
+  netCentimes: number
+  nombreDeTaux: number
+}, modeles: readonly { modele: string }[]): { cle: CleDuRefusDeLaPieceRecue; message: string } | null {
   if (!(c.recuCentimes > c.declareCentimes && c.dejaCentimes !== 0)) return null
   if (c.nombreDeTaux > 1) {
-    return { cle: 'recue_plusieurs_taux', message: remplir(REFUS_CITER_DE_LA_PIECE_RECUE[0].modele, c.nomFichier, c.numero) }
+    return { cle: 'recue_plusieurs_taux', message: remplir(modeles[0].modele, c.laPiece, c.numero) }
   }
   if (c.dejaCentimes + c.recuCentimes > c.netCentimes) {
     return {
       cle: 'recue_deja_encaissee',
-      message: remplir(REFUS_CITER_DE_LA_PIECE_RECUE[1].modele, c.nomFichier, euros(c.recuCentimes), c.numero, euros(c.dejaCentimes),
-        euros(c.netCentimes)),
+      message: remplir(modeles[1].modele, c.laPiece, euros(c.recuCentimes), c.numero, euros(c.dejaCentimes), euros(c.netCentimes)),
     }
   }
   return null

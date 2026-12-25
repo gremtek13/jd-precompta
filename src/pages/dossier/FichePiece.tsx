@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import ChampNombre from '../../components/ChampNombre'
 import { MONTANT_SIGNE, nombreAffichable, nombreEnSaisie, nombreSaisi, refusDesSaisies } from '../../lib/saisieDecimale'
+import { montantsOuRien } from '../../lib/montantsDesRefus'
 import { cleDuFichierDepose } from '../../lib/cleDuFichier'
 import { useModulesOuverts } from '../../context/ModulesOuverts'
 import { useFocusApresGeste } from '../../lib/focusApresGeste'
@@ -385,9 +386,11 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
   // validée. « Valider » le dit avant le clic, sous les mots de la base ; tant que la fiche ne sait pas si le dossier a
   // basculé, la validation d'une vente attend (« Enregistrer sans valider » reste offert : G3 ne juge pas une pièce à valider).
   // Sans `exemplaire`, la fiche ne lit rien, et la base juge seule.
+  // Sa date et son montant TTC, ceux de la saisie : la pièce telle qu'elle serait, que G3 nomme ainsi sous la préparée n° 141.
   const pieceValidee: PieceMarquable = {
     id: pieceMarquee?.id ?? '', dossier_id: dossierId, type_piece: typePiece, statut: 'validee',
     nom_fichier: file?.name ?? pieceMarquee?.nom_fichier ?? '',
+    date_piece: datePiece || null, montant_ttc: nombreAffichable(montantTtc, MONTANT_SIGNE),
     facture_id: pieceMarquee?.facture_id ?? null, vente_hors_des_factures: pieceMarquee?.vente_hors_des_factures ?? false,
   }
   const contexteLu = lectureEnVigueur?.contexte.etat === 'lu' ? lectureEnVigueur.contexte.contexte : null
@@ -402,10 +405,11 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
         : contexteLu !== null && contexteLu.dossierBascule && contexteLu.pont.genre === 'une' && facturesLues === null
           ? 'La validation d’une pièce de vente attend les factures émises du dossier, lues en entier.'
           : null
+  // Les mots de G3, leurs montants au format de l'application (la pièce nommée par son montant sous la préparée n° 141).
   const refusDeLaValidation = !g3Juge || contexteLu === null || attenteDeLaValidation !== null ? null
-    : refusDeLaValidationDUneVente(pieceMarquee, pieceValidee, {
+    : montantsOuRien(refusDeLaValidationDUneVente(pieceMarquee, pieceValidee, {
       factures: facturesLues ?? [], basculeDuDossier: contexteLu.dossierBascule, pont: contexteLu.pont,
-    })?.message ?? null
+    })?.message ?? null)
   // La section « Ce que cette pièce est » dit elle-même une lecture incomplète et offre de la refaire ; ailleurs (une pièce
   // en création, ou qui devient une vente), la fiche l'offre ici.
   const sectionMontree = pieceMarquee !== null && exemplaire !== null && (pieceMarquee.type_piece === 'vente'
