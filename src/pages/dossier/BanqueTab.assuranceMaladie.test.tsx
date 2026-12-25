@@ -40,6 +40,9 @@ const faux = vi.hoisted(() => ({
   parTable: {} as Record<string, Record<string, unknown>[]>,
   muet: {} as Record<string, number>,
   tables: [] as string[],
+  // Les comptes d'en-tête (`head: true`) : la règle du tiers d'une pièce en santé (PATIENT-FEC-Q1, levée) compte les imports de
+  // l'assurance maladie du dossier sans en lire aucune ligne ; ce fichier ne juge que les lectures de l'association.
+  entetes: [] as string[],
   rpcs: [] as { nom: string; args: Record<string, unknown> }[],
   // L'erreur que rend le prochain appel d'une fonction de la base (une connexion coupée, pour l'éprouver).
   erreurRpc: null as { message: string; code: string } | null,
@@ -61,7 +64,11 @@ vi.mock('../../lib/supabase', async () => {
     const c: Record<string, unknown> = {}
     const soi = () => c
     Object.assign(c, {
-      select: (lues?: string) => { if (operation === 'select') colonnes = lues ?? '*'; return c },
+      select: (lues?: string, options?: { head?: boolean }) => {
+        if (operation === 'select') colonnes = lues ?? '*'
+        if (options?.head) faux.entetes.push(table)
+        return c
+      },
       order: soi, neq: soi, gte: soi, lte: soi, lt: soi, gt: soi, is: soi, not: soi, or: soi, limit: soi,
       eq: (colonne: string, v: unknown) => {
         if (colonne.startsWith('factures_emises.')) {
@@ -130,6 +137,7 @@ function poser(o: {
 } = {}) {
   faux.muet = {}
   faux.tables = []
+  faux.entetes = []
   faux.rpcs = []
   faux.erreurRpc = null
   faux.parTable = {
@@ -177,7 +185,14 @@ describe('l’association des paiements de l’assurance maladie, dans l’ongle
     drapeaux.associations = false
     rendre()
     await ouvrir('VIR CPAM 0012345678260303')
-    expect(faux.tables.filter((t) => /assurance_maladie/.test(t))).toEqual([])
+    const comptes = [...faux.entetes]
+    const lues = faux.tables.filter((t) => {
+      const i = comptes.indexOf(t)
+      if (i === -1) return true
+      comptes.splice(i, 1)
+      return false
+    })
+    expect(lues.filter((t) => /assurance_maladie/.test(t))).toEqual([])
     expect(screen.queryByRole('heading', { name: /Paiements? de l’assurance maladie/ })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Le rapprochement avec le relevé' })).toBeNull()
   })

@@ -4,8 +4,8 @@ import { TIERS_TU_DES_PIECES_AUTRES_EN_SANTE_PREVU } from './tiersDesPiecesEnSan
 
 export { TIERS_TU_DES_PIECES_AUTRES_EN_SANTE_PREVU }
 
-// LE TIERS D'UNE PIÈCE « AUTRE » NE PART PAS AU FEC D'UN DOSSIER DE SANTÉ (PATIENT-FEC-Q1, réponse (A) recommandée, préparée le
-// 24/12/2026 derrière son drapeau baissé).
+// LE TIERS D'UNE PIÈCE « AUTRE » NE PART PAS AU FEC D'UN DOSSIER DE SANTÉ (PATIENT-FEC-Q1, préparée le 24/12/2026 derrière son
+// drapeau, levé le 25/12/2026 sur la réponse (A) du cabinet).
 //
 // CE QUI EST ÉTABLI (tiersDesPiecesEnSante.test.ts, sur l'année tirée des derniers lots) : le tiers lu d'une pièce, hors d'une pièce
 // de vente, devient le libellé de ses écritures (`libelleDUnePiece`, lib/libellesDesVentes.ts) — donc EcritureLib du FEC, à dix-huit
@@ -23,8 +23,7 @@ export { TIERS_TU_DES_PIECES_AUTRES_EN_SANTE_PREVU }
 // CE QU'ELLE NE FAIT PAS. Une pièce d'ACHAT garde son tiers : c'est son fournisseur, que le FEC doit nommer. Une note d'honoraires
 // au nom d'un patient rangée en achat est une ERREUR DE CLASSEMENT que rien ne devine (le type est celui que la classification ou le
 // cabinet a posé) : son tiers part au FEC, comme celui de tout achat. La pièce de vente se tait déjà (FEC22-Q7, JJ1-Q1). Le pack
-// (lib/packGenerator.ts) ne lit pas le FEC : il nomme chaque fichier et remplit sa colonne « Tiers » du tiers lu, pour tout type —
-// hors de cette règle. L'état des écritures libres ne lit aucun tiers (son type ne le porte pas).
+// (lib/packGenerator.ts, sous son propre drapeau, PATIENT-PACK-Q1) interroge cette règle pour taire le même tiers (lib/tiersDuPack.ts). L'état des écritures libres ne lit aucun tiers (son type ne le porte pas).
 //
 // OÙ ELLE S'APPLIQUE : sur la PIÈCE qui entre dans ce qui compose ou exporte ses écritures (`pieceAuxEcritures`,
 // `piecesAuxEcritures`), jamais dans les écrans qui la montrent au cabinet. Plutôt qu'un paramètre de plus sur les compositions et les
