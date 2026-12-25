@@ -4,7 +4,8 @@ import FichePiece from './FichePiece'
 import type { DonneesExemplaire } from './ExemplaireDeLaFacture'
 import type { DonneesHorsDeFrance } from './FicheHorsDeFrance'
 import type { FactureProposee } from '../../lib/exemplairesDesFacturesLecture'
-import { REFUS_GARDE_JUMELLE, REFUS_VALIDATION_D_UNE_VENTE } from '../../lib/exemplairesDesFactures'
+import { REFUS_GARDE_JUMELLE, REFUS_VALIDATION_D_UNE_VENTE_SANS_NOM_DE_FICHIER } from '../../lib/exemplairesDesFactures'
+import { laPieceALEcran } from '../../test/pieceDansLesRefus'
 import { remplirModele } from '../../lib/encaissementsFactures'
 import type { Piece } from '../../lib/types'
 import { ECARTS_ET_DECLARATIONS_VIDES } from '../../test/ereportingDeLaPiece'
@@ -132,8 +133,12 @@ const choisirLeType = (valeur: string) => act(async () => {
 const valider = () => screen.getByRole('button', { name: 'Valider' }) as HTMLButtonElement
 const brouillon = () => screen.getByRole('button', { name: 'Enregistrer sans valider' }) as HTMLButtonElement
 const basculer = (oui: boolean) => { faux.tables.dossiers = [{ id: D, nom: 'Dossier fictif', ventes_par_les_factures: oui }] }
+// Les mots de G3 tels que la fiche les dit : la pièce par `laPieceALEcran` (son fichier hier ; sous la préparée n° 141, la date
+// et le TTC de la saisie, ceux de la pièce ici), dans le modèle sans nom de fichier, qui rend celui d'hier à l'octet ; ses
+// blancs réduits comme `getByText` réduit ceux de l'écran (un montant au format de l'application porte des insécables).
 const refusG3 = (cle: string, ...valeurs: string[]) =>
-  remplirModele(REFUS_VALIDATION_D_UNE_VENTE.find((r) => r.cle === cle)?.modele ?? `(${cle})`, valeurs)
+  remplirModele(REFUS_VALIDATION_D_UNE_VENTE_SANS_NOM_DE_FICHIER.find((r) => r.cle === cle)?.modele ?? `(${cle})`, valeurs).replace(/\s+/g, ' ')
+const VENTE_0007 = laPieceALEcran('vente-0007.pdf', '14/03/2026', 1200)
 
 beforeEach(() => {
   faux.majPieces = []; faux.insertions = []; faux.rpcs = []; faux.demandes = []; faux.refus = {}
@@ -240,10 +245,10 @@ describe('FichePiece — après un geste, LA pièce relue, sa ligne, ce qu’ell
     expect(secondes.length).toBeGreaterThan(0)
     faux.retenir = false
     await act(async () => { for (const r of secondes) r() })
-    await waitFor(() => expect(screen.getByText(refusG3('ni_designee_ni_declaree', 'vente-0007.pdf'))).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(refusG3('ni_designee_ni_declaree', VENTE_0007))).toBeTruthy())
     await act(async () => { for (const r of premieres) r() })
     await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
-    expect(screen.getByText(refusG3('ni_designee_ni_declaree', 'vente-0007.pdf'))).toBeTruthy()
+    expect(screen.getByText(refusG3('ni_designee_ni_declaree', VENTE_0007))).toBeTruthy()
     expect(valider().disabled).toBe(true)
   })
 
@@ -282,7 +287,7 @@ describe('FichePiece — « Valider » et G3', () => {
   it('basculé, une vente ni désignée ni déclarée : « Valider » retenu sous les mots de G3, la pièce nommée ; le brouillon part', async () => {
     basculer(true)
     await act(async () => { monter(piece(), EXEMPLAIRE) })
-    expect(screen.getByText(refusG3('ni_designee_ni_declaree', 'vente-0007.pdf'))).toBeTruthy()
+    expect(screen.getByText(refusG3('ni_designee_ni_declaree', VENTE_0007))).toBeTruthy()
     expect(valider().disabled).toBe(true)
     await act(async () => { fireEvent.submit(document.querySelector('form')!) })
     expect(faux.majPieces).toEqual([])
@@ -305,7 +310,7 @@ describe('FichePiece — « Valider » et G3', () => {
   it('basculé, le pont qui prouve une facture : la pièce déclarée ne se valide pas, la facture nommée (G3, point 3)', async () => {
     basculer(true)
     await act(async () => { monter(piece({ part_personnelle_centimes: null, vente_hors_des_factures: true, superpdp_invoice_id: 4242 }), EXEMPLAIRE) })
-    expect(screen.getByText(refusG3('pont_une_facture', 'vente-0007.pdf', 'F2026-0007'))).toBeTruthy()
+    expect(screen.getByText(refusG3('pont_une_facture', VENTE_0007, 'F2026-0007'))).toBeTruthy()
     expect(valider().disabled).toBe(true)
   })
 
@@ -331,7 +336,7 @@ describe('FichePiece — « Valider » et G3', () => {
     await act(async () => { monter(piece({ type_piece: 'achat', statut: 'validee' }), EXEMPLAIRE) })
     expect(valider().disabled).toBe(false)
     await choisirLeType('vente')
-    await waitFor(() => expect(screen.getByText(refusG3('ni_designee_ni_declaree', 'vente-0007.pdf'))).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(refusG3('ni_designee_ni_declaree', VENTE_0007))).toBeTruthy())
     expect(valider().disabled).toBe(true)
   })
 
