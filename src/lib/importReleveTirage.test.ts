@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { detectColumnMapping, lignesDeDonnees, parseCsv } from './csv'
 import { AUCUNE_DECISION, interpreterReleve, refusDesTableauxSuivants, refusDuReglage, type ReglageDeLImport } from './importReleve'
 import { entierTire, tirage } from '../test/encaissementsBatterie'
@@ -106,9 +106,12 @@ function importer(texte: string) {
 const FORMES: Forme[] = ['fr-signe', 'us-signe', 'fr-dc', 'fr-dc-solde', 'fr-fin', 'fr-paren', 'fr-sans-entete', 'fr-dc-neg', 'fr-annee2']
 
 describe('fuzz', () => {
-  it('rend ce que le fichier porte, ou le dit — jamais un mouvement faux', () => {
-    const fautes: string[] = []
-    let justes = 0
+  // Les trois mille relevés se tirent, s'écrivent et se lisent une fois, dans un `beforeAll` au délai large : dans le test, ce
+  // calcul passait 2 s sur une machine calme, près du délai d'un test sous la charge de la mise en ligne (25/12/2026). Les
+  // attentes restent dans le test.
+  const fautes: string[] = []
+  let justes = 0
+  beforeAll(() => {
     for (let graine = 1; graine <= 3000; graine++) {
       const t = tirage(graine)
       const forme = FORMES[entierTire(t, FORMES.length)]
@@ -140,6 +143,9 @@ describe('fuzz', () => {
         }
       }
     }
+  }, 120_000)
+
+  it('rend ce que le fichier porte, ou le dit — jamais un mouvement faux', () => {
     expect(fautes.slice(0, 6)).toEqual([])
     // Le plancher : un tirage qui ne rendrait plus rien de juste ne prouverait rien (sur 3 000, 2 400 environ le sont ; le
     // reste porte une ligne de total, un réordonnancement ou une ligne vide que l'aperçu dit).
