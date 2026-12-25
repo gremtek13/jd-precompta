@@ -32,6 +32,7 @@ import {
 } from '../../lib/echeanceEmprunt'
 import { genererEcheancier, type Emprunt } from '../../lib/emprunts'
 import { formatDate, formatMoney } from '../../lib/format'
+import type { GesteDuPaiementDeLaDetteReprise } from '../../lib/paiementDeLaDetteReprise'
 import { accorder } from '../../lib/pluriel'
 import { DATE_DE_VALEUR_PREVUE } from '../../lib/dateDeValeur'
 import { MODE_DE_REGLEMENT_PREVU, modeDeLaFiche, type ModeDUnMouvement } from '../../lib/modeDeReglement'
@@ -299,6 +300,11 @@ interface FicheMouvementProps {
   caisse: CaisseDeLaFiche
   onEcrireCompteBilan: (compte: string) => void
   onRetirerCompteBilan: () => void
+  // LE PAIEMENT DE LA DETTE REPRISE (BIENREPRIS-Q1 (C), lib/paiementDeLaDetteReprise.ts, calculé par l'onglet) : nul pour un mouvement
+  // qui ne paie pas la facture d'un bien acquis avant l'ouverture, et tant que `PAIEMENT_DE_LA_DETTE_REPRISE_PREVU` est baissé — la
+  // fiche d'hier, au caractère près.
+  paiementDeLaDetteReprise: GesteDuPaiementDeLaDetteReprise | null
+  onEcrirePaiementDeLaDetteReprise: () => void
   // PLUSIEURS COMPTES BANCAIRES (lot MCB3 ; lib/virementsInternes.ts, calculé par l'onglet) : le compte de ce mouvement, dit
   // quand le dossier en tient deux ou plus, et les mouvements d'un autre compte qui en font peut-être un virement entre comptes
   // — le proposé en tête quand chacun est le seul de l'autre. `absent` (le drapeau baissé, ou un seul compte) : la fiche d'hier.
@@ -692,6 +698,7 @@ export default function FicheMouvement({
   ventilations, ventilationsIncompletes, onVentiler, onRetirerVentilation,
   reglements, reglementsIncomplets, paiements, onReglerEnGroupe, onRetirerReglementGroupe, restesAPayer, payeesEnTrop,
   restesARegler, paiementsDeLaCaisseIncomplets, caisse, onEcrireCompteBilan, onRetirerCompteBilan, compteBancaire, refusDeLaBanque,
+  paiementDeLaDetteReprise, onEcrirePaiementDeLaDetteReprise,
   onConfirmerVirementInterne,
   suivisTva, declarationsTvaIncompletes, releveIncomplet, onRapprocherDeclarationTva, onRetirerDeclarationTva,
   dossierId, envoisDuClient, accesDuReleve, piecesIncompletes, onDemanderAuClient,
@@ -2530,8 +2537,11 @@ export default function FicheMouvement({
           <section className="fiche-mouvement-section">
             <h3>Rapproché avec</h3>
             {piecePayee && <CartePiece piece={piecePayee} />}
+            {paiementDeLaDetteReprise && (
+              <SectionDeLaDetteReprise geste={paiementDeLaDetteReprise} fige={fige} occupe={occupe} onEcrire={onEcrirePaiementDeLaDetteReprise} />
+            )}
             {/* GEN-Q3 (A) : dit avant le clic — en trésorerie, une pièce que plus aucun paiement ne règle ne s'écrit pas. */}
-            {piecePayee && !fige && modeComptable === 'tresorerie' && (
+            {piecePayee && !fige && modeComptable === 'tresorerie' && !paiementDeLaDetteReprise && (
               <p className="fiche-mouvement-note">
                 « Annuler le rapprochement » retire aussi l’écriture de cette pièce si aucun autre paiement ne la
                 règle (une note de frais écrite face à l’exploitant garde la sienne) : elle reviendra à la
@@ -2972,6 +2982,52 @@ function ComplementDuDebitVue({ complement, occupe, onRattacher, onContrePasser 
             peut aussi se retirer — retirer efface le fait, contre-passer le garde.
           </p>
         </section>
+      )}
+    </>
+  )
+}
+
+// LE PAIEMENT DE LA DETTE REPRISE, DANS « RAPPROCHÉ AVEC » (BIENREPRIS-Q1 (C)) : la facture d'un bien acquis avant l'ouverture
+// n'écrit rien, la balance reprise portant sa dette ; ce que le mouvement paie s'écrit ici, ou se dit pourquoi pas. Le refus que la
+// base opposerait est dit avant le clic, le bouton grisé ; rien ne s'offre sur un mouvement figé.
+function SectionDeLaDetteReprise({ geste, fige, occupe, onEcrire }: {
+  geste: GesteDuPaiementDeLaDetteReprise; fige: boolean; occupe: boolean; onEcrire: () => void
+}) {
+  if (geste.etat === 'illisible') {
+    return <p className="fiche-mouvement-alerte">Le paiement d’une dette reprise ne se propose pas : {geste.motif}.</p>
+  }
+  if (geste.etat === 'sans_dette') {
+    return (
+      <p className="fiche-mouvement-alerte">
+        Cette pièce est la facture d’un bien acquis avant l’ouverture du dossier, mais la balance reprise ne porte aucune dette au
+        compte des fournisseurs d’immobilisations du plan ({geste.dette}) : ce paiement ne s’écrit pas ici, et le 512 s’écarte du
+        relevé de son montant. Si le mouvement paie autre chose, annulez ce rapprochement ; si la date d’acquisition du registre est
+        fausse, corrigez-la (Immobilisations).
+      </p>
+    )
+  }
+  const lignes = geste.ecriture.map((l) => `${formatMoney(l.montant)} au ${l.sens === 'debit' ? 'débit' : 'crédit'} du ${l.compte}`).join(', ')
+  return (
+    <>
+      <p className="fiche-mouvement-note">
+        Cette pièce est la facture d’un bien acquis avant l’ouverture du dossier : elle n’écrit rien, la balance reprise portant sa
+        dette au {geste.dette} ({formatMoney(geste.repriseCentimes / 100)}
+        {geste.payeCentimes !== 0 && `, dont ${formatMoney(geste.payeCentimes / 100)} déjà payés depuis l’ouverture`}).
+        {geste.ecrite === 'ecrit' ? ` Le paiement de cette dette est écrit : ${lignes}.` : ` Son paiement s’écrit : ${lignes}.`}
+        {!fige && ' « Annuler le rapprochement » retire aussi cette écriture.'}
+      </p>
+      {geste.ecrite === 'a_reecrire' && (
+        <p className="fiche-mouvement-alerte">L’écriture de ce paiement ne fait plus le montant du mouvement à sa date : réécrivez-la.</p>
+      )}
+      {!fige && geste.ecrite !== 'ecrit' && (
+        <>
+          {geste.refus && <p className="fiche-mouvement-alerte">{geste.refus}</p>}
+          <div className="fiche-mouvement-boutons">
+            <button type="button" className="btn btn-outline" disabled={occupe || geste.refus !== null} onClick={onEcrire}>
+              {geste.ecrite === 'a_reecrire' ? 'Réécrire le paiement de la dette reprise' : 'Écrire le paiement de la dette reprise'}
+            </button>
+          </div>
+        </>
       )}
     </>
   )

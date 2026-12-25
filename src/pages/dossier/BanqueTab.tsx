@@ -155,6 +155,8 @@ import { lireLesAccesDuReleve, lireLesEnvoisDuClient } from '../../lib/banqueCab
 import { argumentsDeLaPrecision, argumentsDeRetirer } from '../../lib/banqueClient'
 import { lireLesVentesDuReleve, type LectureDesVentesEtDeclarations } from '../../lib/ventesDuReleveLecture'
 import { lireLaCaisse, type LectureDeLaCaisse } from '../../lib/caisseLecture'
+import { gesteDuPaiementDeLaDetteReprise, type DetteRepriseDeLEcran } from '../../lib/paiementDeLaDetteReprise'
+import { lireLaDetteReprise } from '../../lib/paiementDeLaDetteRepriseLecture'
 import { paiementsParLaCaisseDuDossier } from '../../lib/paiementParLaCaisse'
 import { operationsDeCaisseDuDossier, versementsDEspecesHorsDesLots, type EspecesDesFactures } from '../../lib/controlesDeLaCaisse'
 import { caisseDeBanque, caisseDeLaFiche, repriseEtReleveDeBanque } from '../../lib/caisseEcran'
@@ -490,6 +492,9 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   // caisse » et écarterait ces crédits des lots. Le drapeau baissé, rien n'est lu (sans appel au réseau) : la caisse est
   // absente, et les lots sont ceux d'hier.
   const [lectureCaisse, setLectureCaisse] = useState<LectureDeLaCaisse | null>(null)
+  // BIENREPRIS-Q1 (C) : ce que le geste du paiement de la dette reprise lit (lib/paiementDeLaDetteRepriseLecture.ts) ; « sans objet »
+  // tant que `PAIEMENT_DE_LA_DETTE_REPRISE_PREVU` est baissé.
+  const [detteReprise, setDetteReprise] = useState<DetteRepriseDeLEcran>({ etat: 'en_cours' })
   // LA REPRISE DU DOSSIER (étape C4 ; lib/caisseDuDossierLecture.ts) : l'ouverture de la caisse, le 53 des à-nouveaux. Avec la
   // caisse, le relevé entier et les espèces des factures, elle donne à la fiche d'un mouvement le solde de la caisse ce jour-là.
   // Lue avec la caisse, gardée avec le dossier qui l'a demandée ; nulle quand la caisse n'est pas en base (rien n'est lu).
@@ -537,6 +542,10 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     const repriseLue = await lireLaRepriseDeLaCaisse(dossierId, lectureDeLaCaisse.enBase)
     if (!courante()) return
     setRepriseDeLaCaisse(repriseLue)
+    // Ne rejette jamais ; le drapeau baissé, « sans objet » sans toucher au réseau. Posée, elle aussi, avant le relevé lu.
+    const detteLue = await lireLaDetteReprise(dossierId)
+    if (!courante()) return
+    setDetteReprise(detteLue)
 
     // Les pièces encore à valider sont chargées elles aussi : c'est justement sur elles que porte
     // l'appariement certain (voir lib/appariementBanque.ts), qui sert à les valider plutôt qu'à
@@ -1471,6 +1480,30 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       p_ecritures: ecritureDuCompteDeBilan(ligne, compte, duMouvement.plan),
     })
     if (error) { window.alert(echecDuGeste(`Le mouvement n'a pas pu être écrit au compte ${compte}`, error)); return true }
+    return true
+  }
+
+  // « ÉCRIRE LE PAIEMENT DE LA DETTE REPRISE » (BIENREPRIS-Q1 (C), derrière `PAIEMENT_DE_LA_DETTE_REPRISE_PREVU`) : la facture d'un
+  // bien acquis avant l'ouverture, rapprochée d'un mouvement d'après elle, n'écrit rien ; ce geste écrit le paiement de sa dette
+  // reprise (le compte du rôle `fournisseurs_immobilisations` face à la banque du mouvement) par `ecrire_paiement_de_la_dette_reprise`
+  // seule (la préparée n° 131), qui recompose l'écriture et la refuse si elle diffère. Le refus qu'elle opposerait est dit avant le
+  // clic ; un échec est dit, une coupure dite « peut-être fait » (`echecDuGeste`) ; la relecture, sous le verrou, tranche.
+  function gesteDeLaDetteReprise(ligne: LigneBancaire) {
+    const duMouvement = planDuMouvement(modele.plan, ligne, banquesDesMouvements)
+    return gesteDuPaiementDeLaDetteReprise({
+      lecture: detteReprise, mouvement: ligne, dette: modele.plan.fournisseurs_immobilisations,
+      banque: 'refus' in duMouvement ? null : duMouvement.plan.banque,
+    })
+  }
+  async function ecrirePaiementDeLaDetteReprise(ligne: LigneBancaire): Promise<boolean> {
+    const geste = gesteDeLaDetteReprise(ligne)
+    if (geste === null || geste.etat !== 'offert') return false
+    if (geste.refus) { window.alert(geste.refus); return false }
+    const { error } = await supabase.rpc('ecrire_paiement_de_la_dette_reprise', {
+      p_ligne_bancaire_id: ligne.id,
+      p_ecritures: geste.ecriture,
+    })
+    if (error) window.alert(echecDuGeste('Le paiement de la dette reprise n’a pas pu être écrit', error))
     return true
   }
 
@@ -3224,6 +3257,8 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
             paiementsDeLaCaisseIncomplets={paiementsDeLaCaisseIncomplets}
             caisse={caisseDeLaFiche(ligneOuverte, caisseDuRelevePourLaFiche, caisseDuReleve, especesDeLaCaisse, repriseEtReleve)}
             onEcrireCompteBilan={(compte) => agirSurMouvement(() => ecrireCompteBilan(ligneOuverte, compte))}
+            paiementDeLaDetteReprise={gesteDeLaDetteReprise(ligneOuverte)}
+            onEcrirePaiementDeLaDetteReprise={() => agirSurMouvement(() => ecrirePaiementDeLaDetteReprise(ligneOuverte))}
             onRetirerCompteBilan={() => agirSurMouvement(() => retirerCompteBilan(ligneOuverte.id))}
             compteBancaire={compteDeLaFiche(ligneOuverte, lectureDesComptesDuReleve, virements)}
             refusDeLaBanque={refusDeLaBanqueDe(ligneOuverte)}

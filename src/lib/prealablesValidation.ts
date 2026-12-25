@@ -4,7 +4,7 @@ import {
 import { refusDuDossierConserve, type ConservationDeLaValidation } from './departDuClient'
 import { detailDesVehiculesAReprendre, MESSAGE_DES_VEHICULES_A_REPRENDRE, vehiculesAReprendre } from './vehiculesAuReelDesMoteurs'
 import type { Saisie2035 } from './saisies2035'
-import { banquesDuDossier } from './banqueDuMouvement'
+import { banquesDuDossier, planDuMouvement } from './banqueDuMouvement'
 import type { ModeleComptable } from './engagement'
 import type { DossierTab } from './ongletsDossier'
 import { effetDesEcartsDeclares, type Concordance2035 } from './concordance2035'
@@ -37,7 +37,7 @@ import { analyserEcritures, attendSonPaiement, ecrituresSansObjet, piecesACompta
 import {
   immobilisationsSansJustificatif, moisEnDoubleSurAbonnement, montantsDesMouvementsIgnores, mouvementsIgnoresHorsFec,
   mouvementsRapprochesSansObjet, piecesADateImpossible, piecesDeviseNonConvertie, piecesPayeesEnPartie, piecesTvaImpossible,
-  piecesValideesSansCategorie,
+  piecesValideesSansCategorie, piecesValideesSansCompte,
 } from './controles'
 import { mouvementsSurUnCompteDeBilanDesynchronises } from './compteDeBilan'
 import { mouvementsAffectes, mouvementsAffectesDesynchronises, recettesAffecteesSansTaux } from './affectationBanque'
@@ -68,8 +68,10 @@ import { LIBELLE_ETAT_SOURCE, type EtatsDesVentes, type SourceDeVenteEtat } from
 import { MOYENS_ENCAISSEMENT } from './encaissementsFactures'
 import { anneeDe, formatDate, formatMoney } from './format'
 import {
-  biensReprisPayesApresLOuverture, detailDesBiensReprisPayesApresLOuverture, MESSAGE_DES_BIENS_REPRIS_PAYES_APRES_L_OUVERTURE,
+  biensReprisPayesApresLOuverture, detailDesBiensReprisPayesApresLOuverture, jugerLesBiensReprisPayes,
+  MESSAGE_DES_BIENS_REPRIS_PAYES_APRES_L_OUVERTURE, MESSAGE_DES_BIENS_REPRIS_PAYES_RETENUS, messageDesBiensReprisSansDette,
 } from './biensReprisPayesApresLOuverture'
+import { PAIEMENT_DE_LA_DETTE_REPRISE_PREVU } from './paiementDeLaDetteReprise'
 import { montantsAuFormatDeLApplication } from './montantsDesRefus'
 import { exerciceDesDates } from './pointsDeLaChecklist'
 import { accorder, formeDuGroupe } from './pluriel'
@@ -1261,10 +1263,30 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   // (`banque-au-releve` dit l'écart sans sa cause). Un avertissement : le remède dépend du cas, et l'un d'eux attend le cabinet
   // (BIENREPRIS-Q1).
   const biensReprisPayes = biensReprisPayesApresLOuverture({ lignes: d.lignes, immobilisations: d.immobilisations, ouverture: ouvertureDate, annee: d.annee })
-  if (biensReprisPayes.length > 0) {
+  // BIENREPRIS-Q1 (C) : retenu quand le geste qui écrit le paiement de la dette reprise s'offre (drapeau levé, la balance reprise
+  // portant la dette au compte du rôle) et que cette écriture manque ; averti sinon — retenir avant le geste enfermerait le
+  // dossier (lib/biensReprisPayesApresLOuverture.ts, `jugerLesBiensReprisPayes`).
+  const banquesDesBiensRepris = banquesDuDossier(d.comptesBancaires, d.modele.plan)
+  const biensRepris = jugerLesBiensReprisPayes({
+    cas: biensReprisPayes, ecritures: d.ecritures, aNouveaux: d.aNouveaux, dette: d.modele.plan.fournisseurs_immobilisations,
+    banqueDe: (m) => {
+      const duMouvement = planDuMouvement(d.modele.plan, m, banquesDesBiensRepris)
+      return 'refus' in duMouvement ? null : duMouvement.plan.banque
+    },
+    paiementPrevu: PAIEMENT_DE_LA_DETTE_REPRISE_PREVU,
+  })
+  bloque({
+    id: 'biens-repris-payes-apres-l-ouverture-retenus', nb: biensRepris.retenus.length, cible: 'banque',
+    message: MESSAGE_DES_BIENS_REPRIS_PAYES_RETENUS,
+    detail: biensRepris.retenus.length > 0 ? detailDesBiensReprisPayesApresLOuverture(biensRepris.retenus) : undefined,
+  })
+  if (biensRepris.avertis.length > 0) {
     prealables.push({
-      id: 'biens-repris-payes-apres-l-ouverture', nb: biensReprisPayes.length, cible: 'banque', bloquant: false,
-      message: MESSAGE_DES_BIENS_REPRIS_PAYES_APRES_L_OUVERTURE, detail: detailDesBiensReprisPayesApresLOuverture(biensReprisPayes),
+      id: 'biens-repris-payes-apres-l-ouverture', nb: biensRepris.avertis.length, cible: 'banque', bloquant: false,
+      message: PAIEMENT_DE_LA_DETTE_REPRISE_PREVU
+        ? messageDesBiensReprisSansDette(d.modele.plan.fournisseurs_immobilisations)
+        : MESSAGE_DES_BIENS_REPRIS_PAYES_APRES_L_OUVERTURE,
+      detail: detailDesBiensReprisPayesApresLOuverture(biensRepris.avertis),
     })
   }
   const pieceIdsImmobilisees = new Set(acquisitions.keys())
@@ -1330,6 +1352,18 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     id: 'sans-categorie', nb: piecesValideesSansCategorie([...d.piecesValidees], pieceIdsImmobilisees, sources).filter(pieceDeLExercice).length, cible: 'pieces',
     message: "pièce[s] validée[s] de l'exercice sans catégorie — invisible[s] en comptabilité : [la|les] catégoriser.",
   })
+  // VALID-RAPP-Q4 (A), réponse du cabinet du 25/12/2026 : en engagement, la pièce validée de l'exercice dont la catégorie est sans
+  // compte n'écrit pas sa charge — retenue, aux mots du point « comptes-manquants » de la Vue d'ensemble (lib/controles.ts). Une
+  // règle d'écran : la base ne lit pas les catégories des pièces. En trésorerie, rien ne change.
+  if (d.modele.mode === 'engagement') {
+    const sansCompte = piecesValideesSansCompte([...d.piecesValidees], d.categories, pieceIdsImmobilisees, sources).filter(pieceDeLExercice)
+    const libelles = [...new Set(sansCompte.flatMap((p) => d.categories.filter((c) => c.id === p.categorie_id).map((c) => c.libelle)))]
+    bloque({
+      id: 'comptes-manquants-retenus', nb: sansCompte.length, cible: 'ecritures',
+      message: "pièce[s] validée[s] de l'exercice dont la catégorie est sans compte comptable — invisible[s] en comptabilité d'engagement : compléter le compte comptable de [sa|leur] catégorie avant la validation.",
+      detail: sansCompte.length > 0 ? `Catégorie${libelles.length > 1 ? 's' : ''} sans compte : ${libelles.map((n) => `« ${n} »`).join(', ')}.` : undefined,
+    })
+  }
   bloque({
     id: 'devise-non-convertie', nb: piecesDeviseNonConvertie([...d.piecesValidees], sources).filter(pieceDeLExercice).length, cible: 'pieces',
     message: "pièce[s] en devise étrangère non convertie[s] en euros : [la|les] convertir.",

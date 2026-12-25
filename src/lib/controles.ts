@@ -77,6 +77,19 @@ export function piecesValideesSansCategorie(
   return pieces.filter((p) => p.statut === 'validee' && sansCategorieQuiCompte(p, pieceIdsImmobilisees, sources))
 }
 
+// VALID-RAPP-Q4 (A), réponse du cabinet du 25/12/2026 : en engagement, la pièce validée dont la catégorie n'a pas de compte
+// n'écrit pas sa charge — la génération la passe, et le filet de la n° 75 ne juge que la ligne de banque d'un mouvement rapproché.
+// La règle du point « comptes-manquants » de la Vue d'ensemble (`categoriesSansCompte`), lue pièce par pièce : ni un bien du
+// registre (son compte est celui de sa nature), ni l'exemplaire d'une facture source (sa facture compte la vente).
+/** Les pièces validées dont la catégorie, lue, n'a pas de compte comptable. */
+export function piecesValideesSansCompte(
+  pieces: readonly Piece[], categories: readonly Categorie[], pieceIdsImmobilisees: ReadonlySet<string>, sources: FacturesSources,
+): Piece[] {
+  const sansCompte = new Set(categories.filter((c) => !c.compte_comptable).map((c) => c.id))
+  return pieces.filter((p) => p.statut === 'validee' && p.categorie_id != null && sansCompte.has(p.categorie_id)
+    && !pieceIdsImmobilisees.has(p.id) && !exemplaireDUneSource(p, sources))
+}
+
 // LA RÈGLE DE CE POINT, SANS LE STATUT (VALSEL-Q1 (A), 01/12/2026) : « Valider la sélection » la demande d'une pièce encore
 // « à valider », pour la NOMMER dans sa confirmation avant qu'elle devienne ce que le point ci-dessus dit en erreur. Une seule
 // règle pour les deux, ses exceptions comprises : une confirmation qui dirait « elle n'entre nulle part » d'un bien immobilisé

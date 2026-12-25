@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { fichiersDuSchema } from '../test/schema'
+import { fichiersDuSchema, fichiersPrepares } from '../test/schema'
 
 // LES LIGNES D'UN MOUVEMENT QUE LE RELEVÉ TOUCHE SONT SES LIGNES PROPRES (le lot de R1, chantier EC-Q3, ligne 28.6 ;
 // migration `lignes_propres_au_mouvement`). Un mouvement libéré peut porter encore les lignes d'une vente facturée — la
@@ -19,9 +19,9 @@ const RACINE = new URL('../../', import.meta.url)
 
 // La dernière définition de chaque fonction de l'export, quel que soit le délimiteur de son corps (comme celui de
 // planComptable.test.ts) : le corps seul, ce que `pg_proc.prosrc` porte en base.
-function dernieresDefinitions(): Map<string, string> {
+function dernieresDefinitions(fichiers: { texte: string }[] = fichiersDuSchema()): Map<string, string> {
   const corps = new Map<string, string>()
-  for (const { texte } of fichiersDuSchema()) {
+  for (const { texte } of fichiers) {
     for (const m of texte.matchAll(/create (?:or replace )?function public\.(\w+)\(/gi)) {
       const ouverture = /\bas\s+(\$\w*\$)/i.exec(texte.slice(m.index))
       if (!ouverture) throw new Error(`Corps de ${m[1]} introuvable dans le schéma exporté.`)
@@ -68,21 +68,42 @@ const JUGENT_TOUTE_LIGNE_SANS_RIEN_TOUCHER: Readonly<Record<string, number>> = {
 // citent le mouvement : `e.piece_id = v_mouvement.piece_id`, la pièce que le mouvement rapproche (lue par une jointure sur `pieces`).
 // Une égalité n'est jamais vraie sur une pièce nulle, et aucune ligne d'une vente facturée ne porte de pièce (`ecrire_vente_facturee`
 // les écrit sans pièce, G5 refuse toute autre écriture) : la restriction que la règle du navigateur, plus bas, admet de même. Il compte
-// toute l'écriture de cette pièce sur le mouvement, et seulement elle.
+// toute l'écriture de cette pièce sur le mouvement, et seulement elle. Le nombre compte les seules instructions qui demandent
+// l'exception : celles qui écartent la vente facturée suivent la règle — ainsi du second jugement que la préparée 131
+// (`paiement_de_la_dette_reprise`, BIENREPRIS-Q1 (C)) ajoute à ce filet, le premier recopié à l'octet (le dernier `it` la range).
 const JUGENT_LES_LIGNES_D_UNE_PIECE: Readonly<Record<string, number>> = {
   garder_rapprochements_des_pieces_a_la_validation: 1,
 }
 
+type Visee = { nom: string; instruction: string }
+const viseesDe = (definitions: Map<string, string>): Visee[] => [...definitions].flatMap(([nom, corps]) =>
+  instructionsSurLesLignesDUnMouvement(corps).map((instruction) => ({ nom, instruction })))
+const fautesDe = (visees: Visee[]): string[] => visees.filter((v) => !ecarteLaVenteFacturee(v.instruction)
+  && !(v.nom in JUGENT_TOUTE_LIGNE_SANS_RIEN_TOUCHER) && !(v.nom in JUGENT_LES_LIGNES_D_UNE_PIECE))
+  .map((v) => `${v.nom} : ${v.instruction.replace(/\s+/g, ' ').trim().slice(0, 120)}`)
+
+/** Les exceptions des gardes qui jugent les lignes d'une pièce, au nombre près ; aucune de leurs instructions n'écrit. */
+function exceptionsDesPieces(visees: Visee[], definitions: Map<string, string>): void {
+  for (const [nom, nombre] of Object.entries(JUGENT_LES_LIGNES_D_UNE_PIECE)) {
+    const siennes = visees.filter((v) => v.nom === nom)
+    const exceptees = siennes.filter((v) => !ecarteLaVenteFacturee(v.instruction))
+    expect(exceptees, nom).toHaveLength(nombre)
+    for (const v of siennes) expect(v.instruction, nom).not.toMatch(/\b(?:delete|insert|update)\b/i)
+    for (const v of exceptees) {
+      // La pièce, par une égalité, et aucune disjonction qui la contournerait.
+      expect(v.instruction, nom).toMatch(/\be\.piece_id\s*=\s*v_mouvement\.piece_id\b/i)
+      expect(v.instruction, nom).not.toMatch(/\bor\b/i)
+    }
+    expect(definitions.get(nom), nom).toMatch(/\bjoin\s+public\.pieces\s+p\s+on\s+p\.id\s*=\s*l\.piece_id\b/i)
+  }
+}
+
 describe('les fonctions de la base ne touchent que les lignes propres d’un mouvement', () => {
   const definitions = dernieresDefinitions()
-  const visees = [...definitions].flatMap(([nom, corps]) =>
-    instructionsSurLesLignesDUnMouvement(corps).map((instruction) => ({ nom, instruction })))
+  const visees = viseesDe(definitions)
 
   it('chaque instruction qui désigne les lignes d’un mouvement écarte celles d’une vente facturée', () => {
-    const fautes = visees.filter((v) => !ecarteLaVenteFacturee(v.instruction) && !(v.nom in JUGENT_TOUTE_LIGNE_SANS_RIEN_TOUCHER)
-      && !(v.nom in JUGENT_LES_LIGNES_D_UNE_PIECE))
-      .map((v) => `${v.nom} : ${v.instruction.replace(/\s+/g, ' ').trim().slice(0, 120)}`)
-    expect(fautes).toEqual([])
+    expect(fautesDe(visees)).toEqual([])
   })
 
   it('les exceptions, au nombre près : des gardes qui jugent, sans supprimer, écrire ni recopier', () => {
@@ -94,17 +115,31 @@ describe('les fonctions de la base ne touchent que les lignes propres d’un mou
         expect(v.instruction, nom).toMatch(/\bexists\s*\(\s*select\s+1\s+from\s+public\.ecritures_brouillon\b/i)
       }
     }
-    for (const [nom, nombre] of Object.entries(JUGENT_LES_LIGNES_D_UNE_PIECE)) {
-      const siennes = visees.filter((v) => v.nom === nom)
-      expect(siennes, nom).toHaveLength(nombre)
-      for (const v of siennes) {
-        expect(v.instruction, nom).not.toMatch(/\b(?:delete|insert|update)\b/i)
-        // La pièce, par une égalité, et aucune disjonction qui la contournerait.
-        expect(v.instruction, nom).toMatch(/\be\.piece_id\s*=\s*v_mouvement\.piece_id\b/i)
-        expect(v.instruction, nom).not.toMatch(/\bor\b/i)
-      }
-      expect(definitions.get(nom), nom).toMatch(/\bjoin\s+public\.pieces\s+p\s+on\s+p\.id\s*=\s*l\.piece_id\b/i)
-    }
+    exceptionsDesPieces(visees, definitions)
+  })
+
+  it('rangée d’avance, la préparée 131 (le filet repris et le paiement de la dette reprise) ne demande aucune exception de plus', () => {
+    // L'export, plus elle : ce que la base exécutera le jour de son collage. Rangée, le filtre ne rend plus rien, et l'export seul
+    // la porte — le test reste vrai.
+    const simulees = dernieresDefinitions([...fichiersDuSchema(),
+      ...fichiersPrepares().filter((f) => /\/\d{14}_paiement_de_la_dette_reprise\.sql$/.test(f.chemin))])
+    const siennes = viseesDe(simulees)
+    expect(fautesDe(siennes)).toEqual([])
+    exceptionsDesPieces(siennes, simulees)
+    // Le filet repris : le jugement de la 75 (l'exception) et celui de la dette reprise, qui écarte la vente facturée.
+    const filet = siennes.filter((v) => v.nom === 'garder_rapprochements_des_pieces_a_la_validation')
+    expect(filet.map((v) => ecarteLaVenteFacturee(v.instruction))).toEqual([false, true])
+    // La fonction du geste : trois instructions, dont la seule suppression, aux lignes de la pièce qui citent le mouvement.
+    const geste = siennes.filter((v) => v.nom === 'ecrire_paiement_de_la_dette_reprise')
+    expect(geste).toHaveLength(3)
+    expect(geste.filter((v) => /\bdelete\b/i.test(v.instruction))).toHaveLength(1)
+    for (const v of geste) expect(v.instruction).toMatch(/\bpiece_id\s*=\s*v_ligne\.piece_id\b/i)
+    // Le contrôle : sa clause de la vente facturée retirée, sa suppression vire au rouge.
+    const plante = new Map(simulees)
+    plante.set('ecrire_paiement_de_la_dette_reprise', simulees.get('ecrire_paiement_de_la_dette_reprise')!
+      .replace('and piece_id = v_ligne.piece_id and facture_id is null and encaissement_id is null', 'and piece_id = v_ligne.piece_id'))
+    expect(plante.get('ecrire_paiement_de_la_dette_reprise')).not.toBe(simulees.get('ecrire_paiement_de_la_dette_reprise'))
+    expect(fautesDe(viseesDe(plante))).toHaveLength(1)
   })
 
   it('le plancher : les dix-huit du relevé, et les deux de la vente facturée, quarante-six instructions', () => {

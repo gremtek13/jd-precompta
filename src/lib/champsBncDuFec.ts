@@ -435,6 +435,16 @@ export interface EntreesDUnePiece {
 }
 
 /**
+ * Le paiement de la dette reprise d'un bien acquis avant l'ouverture (BIENREPRIS-Q1 (C), lib/paiementDeLaDetteReprise.ts) : l'écriture
+ * de sa facture, que la génération n'écrit pas (le motif `repris`), la dette au compte du rôle face à la banque du mouvement — aucune
+ * charge, aucun produit. Son règlement reste celui du relevé ; sa nature est celle de toute écriture sans compte de charge ni de produit
+ * (`natureDesLignes`), « Opération de bilan », jamais « Dépense » : la 2035 ne la compte pas.
+ */
+export function champsDuPaiementDUneDetteReprise(champs: ChampsBnc, lignes: readonly LigneACaracteriser[]): ChampsBnc {
+  return { ...champs, nature: 'Opération de bilan', natOp: natOps('Opération de bilan', lignes) }
+}
+
+/**
  * Une écriture d'une pièce (clé `pièce|date`). DateRglt et ModeRglt de son règlement — par le relevé, « Banque » ou, depuis
  * EXP58-Q1, le mode que le cabinet a posé sur ses mouvements (`modeRgltDuReleve`) ; NatOp « Recette » pour une pièce
  * de vente, « Dépense » sinon, « Acquisition d'immobilisation » quand sa cible est un bien. IdClient : celui de la

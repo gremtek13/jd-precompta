@@ -239,6 +239,8 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   'rapproches-sans-contrepartie': 'tresorerie',
   // Un mouvement rapproché de la facture d'un bien repris, payé après l'ouverture : rien ne s'en écrit au 512 (relecture de la 75).
   'biens-repris-payes-apres-l-ouverture': 'tresorerie',
+  // Et le même, retenu quand le geste qui écrit le paiement de sa dette reprise s'offre (BIENREPRIS-Q1 (C), drapeau baissé).
+  'biens-repris-payes-apres-l-ouverture-retenus': 'tresorerie',
   'ventilations-incoherentes': 'tresorerie',
   'reglements-groupes-incoherents': 'tresorerie',
   'affectes-perimes': 'tresorerie',
@@ -297,6 +299,8 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   'date-impossible': 'depenses',
   'sans-categorie': 'depenses',
   'comptes-manquants': 'depenses',
+  // VALID-RAPP-Q4 (A) : en engagement, la pièce validée de l'exercice dont la catégorie est sans compte, retenue.
+  'comptes-manquants-retenus': 'depenses',
   'postes-manquants': 'depenses',
   // Un compte de charge ou de produit sur plusieurs lignes de la 2035 (conception 58, § 1.3) : le poste des catégories, comme
   // celui qui manque.
