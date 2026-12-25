@@ -98,8 +98,12 @@ dernier geste) : la première année tenue, 2025 (`dossiers.premiere_annee_tenue
 jour (« Première année tenue non dite ») ; un dossier collé avant la reçoit par la carte « Première année tenue » de l'onglet
 Informations (DEROULE.md, « La veille »). **Un script s'écrit pour un schéma** :
 celui généré sur une base à 311 migrations échouait sur une base à 314 (`demo_retrouver` reconnaît les lignes du brouillon par toutes
-leurs colonnes, et la 312 en ajoute une, `sortie_id`) ; toute colonne neuve d'une table capturée demande de le régénérer avant
-de le coller.
+leurs colonnes, et la 312 en ajoute une, `sortie_id`). Depuis le 25/12/2026, le script NOMME les colonnes du brouillon qu'il
+connaît (le cinquième argument de `demo_retrouver`, relevé dans le catalogue de la réplique) : une colonne posée depuis par une
+migration n'entre dans la clé que remplie (ni nulle, ni à son défaut), une colonne connue absente arrête tout (« la table … n'a
+plus la ou les colonnes … que le script attend »). Il se colle donc après les préparées qui ajoutent une colonne vide au
+brouillon (13, 14, 15, 69 : essayé seule après chacune et après toute la chaîne) ; une colonne neuve REMPLIE sur ses lignes, ou
+une valeur changée, le refusent toujours, et demandent de le régénérer.
 
 **Ce qu'il ne porte pas** : aucun fichier de pièce (le script n'écrit que la base ; « Aperçu indisponible. », dit en séance —
 DEMO-Q1 (A)), aucun accès client, aucune connexion de banque ni de plateforme. **La clé d'un fichier absent** : chaque pièce a

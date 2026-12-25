@@ -40,7 +40,9 @@ identifiant : la réplique les porte, le banc ne les lit qu'à travers les essai
   réplique ne porte pas. Sa copie reçoit « Démonstration », collée comme en production (l'adresse du chef du cabinet de
   `test`, les constantes du banc du leurre, `outils/leurre/banc.py`), puis `outils/leurre/semis/restauration/complement.sql` (ce que
   « Démonstration » ne porte pas, et le réglage `essai.restauration_dossier` de la base, que l'essai lit avant de prendre
-  `test`) : 128 tables IDENTIQUES, ses vingt contrôles justes.
+  `test`) : 128 tables IDENTIQUES, ses vingt contrôles justes. Ce collage précède la chaîne, comme la production l'a reçu ;
+  la phase « apres » de la passe « tous » colle en plus « Démonstration » sur une copie de l'état APRÈS toute la chaîne
+  (`demonstration_apres_la_chaine`, 25/12/2026 : le geste d'un cabinet qui la recollerait), un refus mettant la phase en faute.
 - Le verdict d'une ligne (`verdict`, `ligne_en_faute`) : un champ qui commence par « EN FAUTE » est une faute, sauf sur la
   ligne d'une mutation (« …|EN FAUTE (membre)|EN FAUTE|la mutation mord »), où c'est l'attendu ; une ligne sans « | »
   qui finit par « : t » ou « : f » porte son verdict ; « le contrôle mord », « la mutation mord » ne sont pas des fautes ; une

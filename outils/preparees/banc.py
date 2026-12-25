@@ -507,6 +507,8 @@ class Banc:
                     if not ok:
                         res['phases'][phase] = {'erreur': f'{no} ne s\'applique pas : {err}'}
                         return res
+                if chaine:
+                    demonstration = self.demonstration_apres_la_chaine(etat, phase)
                 verdicts = {}
                 with ThreadPoolExecutor(max_workers=self.a.travailleurs) as pool:
                     for nom, v in zip(noms, pool.map(lambda x: self.essai_sur_copie(etat, phase, *x), enumerate(noms))):
@@ -518,9 +520,29 @@ class Banc:
                     if copie:
                         self.supprimer_base(copie)
             res['phases'][phase] = juger_les_verdicts(verdicts, attendus[phase])
+            if chaine:
+                res['phases'][phase]['demonstration_apres_la_chaine'] = demonstration
+                res['phases'][phase]['juste'] = res['phases'][phase]['juste'] and demonstration['verdict'] == 'juste'
             res['phases'][phase]['secondes'] = round(time.time() - debut)
         res['juste'] = all(p.get('juste') for p in res['phases'].values())
         return res
+
+    def demonstration_apres_la_chaine(self, etat, phase):
+        """« Démonstration » collée APRÈS toute la chaîne, sur une copie de l'état : le geste du cabinet qui la recollerait (après
+        une suppression, ou dans un autre projet) une fois les préparées en production. Jusqu'au 25/12/2026, le script s'y
+        refusait (« 0 ligne(s) de ecritures_brouillon reconnue(s) sur 480 » : la 13, la 14, la 15 et la 69 ajoutent une colonne
+        au brouillon) ; il nomme depuis ses colonnes connues. Juste, ou en faute et sa raison."""
+        copie = f'{PREFIXE}t{phase[0]}_demo'
+        erreur = self.creer_copie(copie, etat)
+        if erreur:
+            return {'verdict': 'en faute', 'detail': erreur}
+        try:
+            self.coller_la_demonstration(copie)
+            return {'verdict': 'juste', 'detail': ''}
+        except Arret as ex:
+            return {'verdict': 'en faute', 'detail': str(ex)[:300]}
+        finally:
+            self.supprimer_base(copie)
 
     def creer_copie(self, copie, modele):
         with self.verrou_des_copies:
@@ -531,9 +553,9 @@ class Banc:
 
     def preparer_avant_la_chaine(self, phase, rang, nom, chaine, talon):
         """Un semis « avant_la_chaine » (« Démonstration », que la production porte depuis le 16/12/2026) se pose comme la
-        production l'a reçu : sur la base d'avant les préparées, qui s'appliquent ensuite sur sa copie (25/12/2026 : collé après
-        la chaîne, le script se refuse, ses lignes du brouillon ne se reconnaissant plus sous les colonnes que 13, 14, 15 et 69
-        leur ajoutent). Rend (la copie, None) ou (None, la raison de son échec)."""
+        production l'a reçu : sur la base d'avant les préparées, qui s'appliquent ensuite sur sa copie. Le collage APRÈS la
+        chaîne, qui se refusait jusqu'au 25/12/2026, se juge à part (`demonstration_apres_la_chaine`). Rend (la copie, None) ou
+        (None, la raison de son échec)."""
         copie = f'{PREFIXE}t{phase[0]}_{rang:03d}'
         erreur = self.creer_copie(copie, self.a.modele)
         if erreur:
@@ -746,7 +768,11 @@ def resume(res):
                         + ((' ; HORS DE LA LISTE : ' + ', '.join(f'{n} ({r["verdict"]})' for n, r in p['inattendus'].items()))
                            if p['inattendus'] else '')
                         + (f" ; NE TOMBENT PLUS COMME ATTENDU : {p['exceptions_qui_ne_tombent_plus']}"
-                           if p['exceptions_qui_ne_tombent_plus'] else ''))
+                           if p['exceptions_qui_ne_tombent_plus'] else '')
+                        + ((' ; « Démonstration » collée après la chaîne : '
+                            + ('juste' if p['demonstration_apres_la_chaine']['verdict'] == 'juste'
+                               else 'EN FAUTE, ' + p['demonstration_apres_la_chaine']['detail']))
+                           if 'demonstration_apres_la_chaine' in p else ''))
     if 'refus' in res:
         morceaux.append('refusée : ' + res['refus'][:160])
     for e, r in (res.get('essais') or {}).items():

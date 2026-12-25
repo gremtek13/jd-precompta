@@ -49,6 +49,21 @@ describe('le script du dossier de démonstration', () => {
     expect(manifeste.dossier.startsWith('de300000-')).toBe(true)
   })
 
+  it('reconnaît une table prise entière par ses colonnes NOMMÉES : une colonne neuve laissée vide ne le casse plus', () => {
+    // 25/12/2026 : collé après la 13, la 14, la 15 ou la 69 (une colonne neuve du brouillon), il se refusait (« 0 ligne(s) de
+    // ecritures_brouillon reconnue(s) sur 480 »). Chaque appel nomme désormais ses colonnes connues (cinquième argument), et
+    // `demo_cles` n'écarte de la clé une colonne inconnue que nulle ou à son défaut ; une colonne connue absente arrête tout.
+    const appels = texte.match(/^select pg_temp\.demo_retrouver\(.*$/gm) ?? []
+    expect(appels.length).toBeGreaterThan(5)
+    for (const a of appels) expect(a, a.slice(0, 80)).toMatch(/\$J\$::jsonb, (null|array\['[a-z_]+'(,'[a-z_]+')*\])\);$/)
+    const entieres = appels.filter((a) => /^select pg_temp\.demo_retrouver\('[a-z_]+', '[0-9a-f-]+', null,/.test(a))
+    expect(entieres.map((a) => a.split("'")[1])).toEqual(['ecritures_brouillon'])
+    const connues = /, array\[([^\]]+)\]\);$/.exec(entieres[0])![1].split(',').map((c) => c.replaceAll("'", ''))
+    for (const c of ['dossier_id', 'compte', 'montant', 'sens', 'libelle', 'piece_id', 'ligne_bancaire_id', 'sortie_id']) expect(connues).toContain(c)
+    expect(texte).toContain("e.value = ''null''::jsonb or e.value = $4 -> e.key")
+    expect(texte).toContain('que le script attend')
+  })
+
   it('ne porte aucune adresse électronique', () => {
     expect(texte.match(/[\w.+-]+@[\w-]+\.[a-z]{2,}/gi) ?? []).toEqual([])
   })
