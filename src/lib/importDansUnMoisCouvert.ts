@@ -1,0 +1,72 @@
+import { relireLesControles, type ControleARelire, type MouvementARelire } from './couvertureRelue'
+import { formatDate } from './format'
+import { accorderLeGroupe, forme, formeDuGroupe } from './pluriel'
+import { duMois } from './projectionAttendLeReleve'
+
+// UNE OPÉRATION IMPORTÉE DANS UN MOIS QU'UN RELEVÉ CONTRÔLÉ COUVRE DÉJÀ (IMPORT-TARDIF-Q1 (A), réponse du cabinet du 25/12/2026 :
+// « Prévenir avant le clic, importer si le cabinet confirme »).
+//
+// LE DÉFAUT. Un relevé de février qui porte une opération datée de décembre s'importait sans un mot ; le relevé de décembre,
+// contrôlé et cohérent, cessait de tenir (sa somme relue n'est plus celle de l'import, lib/couvertureRelue.ts), et seule la carte
+// « Un relevé ne tient plus depuis son import » le disait — après coup, une fois l'opération en base.
+//
+// LA RÈGLE. Les opérations qui PARTIRAIENT — après le dédoublonnage et les jumeaux écartés (`partageDuFichier`, dont l'appelant
+// passe les nouvelles), hors des jours figés — dont la date tombe dans les jours qu'un relevé contrôlé du compte couvre ENCORE
+// (`relireLesControles` : cohérent, daté, sa somme relue juste, sous sa convention), relevé par relevé et mois par mois. Le relevé
+// du fichier lui-même ne compte pas : réimporté sous le même nom, son contrôle refait remplace l'ancien (`enregistrerControleReleve`,
+// un upsert sur le nom du fichier) — c'est le remède d'un mouvement qui manque. Un relevé qui ne tient déjà plus ne se dit pas
+// ici : la carte le montre. Un module PUR, aux mots du cabinet (vouvoyé) ; l'écran confirme avant d'écrire, rien ne part sans le oui.
+
+/** Un relevé contrôlé que l'import ferait cesser de tenir : son fichier, les jours qu'il couvre, et les opérations par mois. */
+export interface ReleveControleAtteint {
+  /** Nul : un contrôle sans nom de fichier. */
+  source: string | null
+  du: string
+  au: string
+  mois: { mois: string; operations: number }[]
+}
+
+/**
+ * Les relevés contrôlés du compte dont un jour couvert recevrait une opération de `dates` (celles qui partiraient), triés par
+ * premier jour couvert. `controles` et `mouvements` : ceux du COMPTE, lus en entier ; `fichier` : le nom sous lequel le fichier
+ * s'importe, dont le contrôle se remplace.
+ */
+export function relevesControlesAtteints<C extends ControleARelire & { source_fichier: string | null }>(
+  dates: readonly string[], controles: readonly C[], mouvements: readonly MouvementARelire[], fichier: string | null,
+): ReleveControleAtteint[] {
+  if (dates.length === 0 || controles.length === 0) return []
+  const atteints: ReleveControleAtteint[] = []
+  for (const relu of relireLesControles(controles, mouvements)) {
+    if (!relu.tient || relu.couvre === null || (fichier !== null && relu.controle.source_fichier === fichier)) continue
+    const { debut, fin } = relu.couvre
+    const parMois = new Map<string, number>()
+    for (const date of dates) {
+      if (date < debut || date > fin) continue
+      const mois = date.slice(0, 7)
+      parMois.set(mois, (parMois.get(mois) ?? 0) + 1)
+    }
+    if (parMois.size === 0) continue
+    atteints.push({
+      source: relu.controle.source_fichier, du: debut, au: fin,
+      mois: [...parMois].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([mois, operations]) => ({ mois, operations })),
+    })
+  }
+  return atteints.sort((a, b) => {
+    const [x, y] = [a.source ?? '', b.source ?? '']
+    return a.du < b.du ? -1 : a.du > b.du ? 1 : x < y ? -1 : x > y ? 1 : 0
+  })
+}
+
+/** L'avis de l'aperçu et de la confirmation, ou nul : combien d'opérations, de quels mois, dans quel relevé, et ce qu'il en coûte. */
+export function phraseDesRelevesControlesAtteints(atteints: readonly ReleveControleAtteint[]): string | null {
+  if (atteints.length === 0) return null
+  const total = atteints.reduce((s, r) => s + r.mois.reduce((t, m) => t + m.operations, 0), 0)
+  const releves = atteints.map((r) => `${r.source === null ? 'un relevé sans nom de fichier' : `« ${r.source} »`} (du ${formatDate(r.du)} au ${formatDate(r.au)}) : `
+    + r.mois.map((m) => `${accorderLeGroupe(m.operations, 'opération[s]')} ${duMois(m.mois, true)}`).join(', '))
+  return `${accorderLeGroupe(total, 'opération[s] de ce fichier [tombe|tombent]')} dans des jours qu’un relevé contrôlé couvre déjà — `
+    + `${releves.join(' ; ')}. ${forme(total, 'Importée', 'Importées')}, `
+    + `${formeDuGroupe(atteints.length, '[ce relevé ne tiendra|ces relevés ne tiendront]')} plus : la carte « Un relevé ne tient plus `
+    + `depuis son import » le dira, et ${formeDuGroupe(atteints.length, '[ses|leurs]')} jours ne compteront plus comme couverts. `
+    + `${formeDuGroupe(total, '[Une telle opération est|De telles opérations sont]')} le plus souvent déjà au relevé sous une autre `
+    + 'date ou un autre libellé : vérifiez avant d’importer.'
+}

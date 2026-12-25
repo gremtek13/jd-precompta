@@ -65,6 +65,7 @@ import {
 import { ceQueRetientLeReleve, phraseDuReleveQuiNeTientPlus, RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU, relevesQuiNeTiennentPlus } from '../../lib/relevesQuiNeTiennentPlus'
 import { QuestionDeLaConvention } from './QuestionDeLaConvention'
 import { JOUR_LAISSE_OUVERT_DIT_PREVU } from '../../lib/jourLaisseOuvertDrapeau'
+import { phraseDesRelevesControlesAtteints, relevesControlesAtteints } from '../../lib/importDansUnMoisCouvert'
 import { joursSansReleve, phraseDesJoursSansReleve, phraseDuJourLaisseOuvert } from '../../lib/jourLaisseOuvertDeLOfx'
 import {
   CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU, controleDeLOfx, ouvertureDeLOfx, phraseDeLOuverture, phraseDesOperationsDeLaJonction, phraseDuSoldeSaisi,
@@ -3313,6 +3314,22 @@ function confirmerRecouvrement(liste: readonly Recouvrement[]): boolean {
   return phrase === null || window.confirm(`${phrase}\n\nImporter quand même ?`)
 }
 
+// IMPORT-TARDIF-Q1 (A), 25/12/2026 (lib/importDansUnMoisCouvert.ts) : une opération qui partirait dans un jour qu'un relevé contrôlé
+// du compte couvre encore le ferait cesser de tenir ; l'aperçu le dit, et l'import se confirme comme un recouvrement, rien d'écrit
+// sans le oui.
+function confirmerDansUnReleveControle(phrase: string | null): boolean {
+  return phrase === null || window.confirm(`${phrase}\n\nImporter quand même ?`)
+}
+
+// L'avis, sur les seules opérations qui partent (après le dédoublonnage et les jumeaux écartés, hors des jours figés), contre les
+// contrôles et le relevé du COMPTE ; les contrôles non lus, ou la couverture relue baissée : rien.
+function avisDansUnReleveControle(
+  dates: readonly string[], controles: readonly ControleReleveBancaire[] | null, lignes: readonly LigneBancaire[], fichier: string | null,
+): string | null {
+  return COUVERTURE_RELUE_PREVUE && controles !== null
+    ? phraseDesRelevesControlesAtteints(relevesControlesAtteints(dates, controles, lignes, fichier)) : null
+}
+
 const AVERTISSEMENT = { color: 'var(--color-warning)', fontSize: '0.875rem' } as const
 
 // L'aperçu des montants INTERPRÉTÉS, signés, des premières lignes, à côté des lignes brutes : ce que l'import écrira, et
@@ -3786,6 +3803,9 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
     if (!partageCsv) return []
     return recouvrements(partageCsv.nouvelles.map((o) => o.date), lignesDuCompte)
   }, [partageCsv, lignesDuCompte])
+  const dansUnReleveControleCsv = useMemo(() => (partageCsv
+    ? avisDansUnReleveControle(partageCsv.nouvelles.filter((o) => !estFigee(o.date, frontiere)).map((o) => o.date), controlesDuCompte, lignesDuCompte, sourceFileName) : null),
+  [partageCsv, controlesDuCompte, lignesDuCompte, sourceFileName, frontiere])
   // La suite des soldes, avant l'import (RELEVE-Q1) : le contrôle du fichier, confronté aux relevés déjà importés, le relevé
   // en base augmenté des opérations du fichier sous son nom (le dédoublonnage n'en écarte que celles déjà en base). Un fichier
   // sans ses deux soldes : la phrase des soldes le dit déjà, rien de plus.
@@ -3811,6 +3831,9 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
     if (!partagePdf) return []
     return recouvrements(partagePdf.nouvelles.map((r) => r.date), lignesDuCompte)
   }, [partagePdf, lignesDuCompte])
+  const dansUnReleveControlePdf = useMemo(() => (partagePdf
+    ? avisDansUnReleveControle(partagePdf.nouvelles.filter((r) => !estFigee(r.date, frontiere)).map((r) => r.date), controlesDuCompte, lignesDuCompte, sourceFileName) : null),
+  [partagePdf, controlesDuCompte, lignesDuCompte, sourceFileName, frontiere])
   const partPdf = useMemo(() => (partagePdf ? partDuPartage(partagePdf, frontiere) : null), [partagePdf, frontiere])
   // Ce que l'aperçu d'un PDF dit des opérations datées à venir et de leur effet sur le contrôle de solde : les deux phrases du
   // CSV, lues sur le même objet (IMPORT-FUTUR-PDF (A)).
@@ -4000,6 +4023,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
         throw new Error(refusDeLaPart({ entrent: 0, doublons, figees, jumeaux: jumeauxRetenus }, frontiere, 'Aucune opération à importer : leurs montants sont nuls ou leurs dates vides.') ?? '')
       }
       if (!confirmerRecouvrement(recouvrements(aInserer.map((r) => r.date), lignesDuCompte))) return
+      if (!confirmerDansUnReleveControle(avisDansUnReleveControle(aInserer.map((r) => r.date), controlesDuCompte, lignesDuCompte, sourceFileName))) return
       // Le relevé relu juste avant d'importer, comme un CSV (`releveReluAvantLImport`, plus haut).
       const changement = await releveReluAvantLImport()
       if (changement !== null) { setError(changement); return }
@@ -4116,6 +4140,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
         throw new Error(refusDeLaPart({ entrent: 0, doublons, figees, jumeaux: jumeauxRetenus }, frontiere, 'Aucune ligne exploitable — vérifiez le réglage des colonnes.') ?? '')
       }
       if (!confirmerRecouvrement(recouvrements(aInserer.map((l) => l.date), lignesDuCompte))) return
+      if (!confirmerDansUnReleveControle(avisDansUnReleveControle(aInserer.map((l) => l.date), controlesDuCompte, lignesDuCompte, sourceFileName))) return
       // Dite, jamais levée : la phrase d'une relecture coupée porte les mots d'une connexion coupée, que le `catch` lirait
       // « l'import est peut-être fait » — rien n'est importé.
       const changement = await releveReluAvantLImport()
@@ -4430,6 +4455,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
             />
           )}
           {!refusReglage && partageCsv && <JumeauxDuFichier jumeaux={partageCsv.jumeaux} onBasculer={basculerUnJumeau} />}
+          {!refusReglage && dansUnReleveControleCsv && <p style={AVERTISSEMENT} data-dans-un-releve-controle>{dansUnReleveControleCsv}</p>}
           {refusReglage && <p className="error-text">{refusReglage}</p>}
           {!refusReglage && refusPartCsv && <p className="error-text">{refusPartCsv}</p>}
           {!refusReglage && partCsv && phraseDeLaPart(partCsv, frontiere) && <p className="muted">{phraseDeLaPart(partCsv, frontiere)}</p>}
@@ -4513,6 +4539,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
               )}
               {recouvrementsPdf.length > 0 && <p style={AVERTISSEMENT}>{phraseDesRecouvrements(recouvrementsPdf, JUMEAUX_A_L_IMPORT_PREVUS)}</p>}
               {partagePdf && <JumeauxDuFichier jumeaux={partagePdf.jumeaux} onBasculer={basculerUnJumeau} />}
+              {dansUnReleveControlePdf && <p style={AVERTISSEMENT} data-dans-un-releve-controle>{dansUnReleveControlePdf}</p>}
               {/* Repliée en fiches sous 860 pixels de cadre (08/10/2026) : le libellé (180 pixels au moins), le montant et « Retirer »
                   passaient derrière un défilement latéral, et la ligne qu'on corrige n'était jamais entière à l'écran — sur téléphone,
                   et volet de droite ouvert dans le panneau central. Le cadre a déjà son trait : les fiches gardent le jeu de 12 pixels

@@ -36,6 +36,7 @@ import type { ControleReleveBancaire, LigneBancaire, RegleAffectationBancaire, C
 import { aujourdHuiAParis } from '../../src/lib/format'
 import { enregistrerControleReleve } from '../../src/lib/controlesReleves'
 import { recouvrements } from '../../src/lib/importReleve'
+import { phraseDesRelevesControlesAtteints, relevesControlesAtteints } from '../../src/lib/importDansUnMoisCouvert'
 import { relevesQuiNeTiennentPlus } from '../../src/lib/relevesQuiNeTiennentPlus'
 import { planAffectationParRegles } from '../../src/lib/reglesAffectation'
 import { AUCUN_HORS_DES_LOTS } from '../../src/lib/mouvementsDesVentes'
@@ -124,13 +125,15 @@ interface Options {
   reponseOuverture?: ReponseDeLOuverture | null
   reponseConvention?: ReponseDeLaConvention | null
   jumeauxChanges?: ReadonlySet<number>
-  /** Le cabinet confirme le recouvrement (la fenêtre de l'écran) : vrai d'emblée. */
+  /** Le cabinet confirme le recouvrement et l'avis d'un relevé contrôlé atteint (les fenêtres de l'écran) : vrai d'emblée. */
   confirme?: boolean
 }
 interface Issue {
   lecture: ReleveLu
   /** Le texte de la confirmation du recouvrement, s'il y en a une. */
   recouvre: string[]
+  /** IMPORT-TARDIF-Q1 (A) : l'avis des opérations qui tombent dans les jours d'un relevé contrôlé qui tient (la confirmation de l'écran). */
+  dansUnReleveControle: string | null
   /** L'erreur de l'insertion des lignes (code message), ou du contrôle. */
   erreurLignes: string | null; erreurControle: string | null
   /** Ce que la base porte du fichier, après. */
@@ -151,11 +154,14 @@ async function importer(d: string, nom: string, octets: Uint8Array, o: Options =
   let erreurLignes: string | null = null
   let erreurControle: string | null = null
   let recouvre: string[] = []
+  let dansUnReleveControle: string | null = null
   const debut = Date.now()
   if (lecture.refus === null) {
     const duCompte = lecture.compteEcrit === null ? lu.lignes : lu.lignes.filter((l) => l.compte_bancaire_id === lecture.compteEcrit)
     recouvre = recouvrements(lecture.aInserer.map((l) => l.date), duCompte).map((r) => `« ${r.source} » ${r.mouvements} mvt ${r.du} → ${r.au}`)
-    if (recouvre.length === 0 || o.confirme !== false) {
+    const controlesDuCompte = lecture.compteEcrit === null ? lu.controles : lu.controles.filter((k) => k.compte_bancaire_id === lecture.compteEcrit)
+    dansUnReleveControle = phraseDesRelevesControlesAtteints(relevesControlesAtteints(lecture.aInserer.map((l) => l.date), controlesDuCompte, duCompte, nom))
+    if ((recouvre.length === 0 && dansUnReleveControle === null) || o.confirme !== false) {
       brancherLaPoche(adresse!, CHEF)
       const { error } = await poche.from('lignes_bancaires').insert(lecture.aInserer)
       if (error) erreurLignes = `${error.code} ${error.message}`
@@ -173,7 +179,7 @@ async function importer(d: string, nom: string, octets: Uint8Array, o: Options =
   for (const c of apres.comptes) parCompte.set(c.id, { lignes: apres.lignes.filter((l) => l.compte_bancaire_id === c.id), controles: apres.controles.filter((k) => k.compte_bancaire_id === c.id) })
   const dits = relevesQuiNeTiennentPlus([...parCompte.values()].map((p) => ({ nom: null, lignes: p.lignes, controles: p.controles })))
   return {
-    lecture, recouvre, erreurLignes, erreurControle, duree,
+    lecture, recouvre, dansUnReleveControle, erreurLignes, erreurControle, duree,
     avant: { lignes: lu.lignes.length, controles: lu.controles.length }, apres: { lignes: apres.lignes.length, controles: apres.controles.length },
     lignes: apres.lignes.filter((l) => l.source_fichier === nom), controle: apres.controles.find((k) => k.source_fichier === nom), controles: apres.controles.length,
     neTiennentPlus: dits === null ? null : dits.map((r) => r.controle.source_fichier ?? r.controle.id), couverture: couverture(d),
@@ -193,7 +199,7 @@ function verdictsCommuns(cas: string, i: Issue, attendu: { refus?: RegExp; entre
   if (attendu.refus) { verdict(cas, false, `écran : ${l.aInserer.length} à importer`, `l’écran importe, un refus était attendu (${attendu.refus})`); return }
   console.log(`  ${cas} : ${l.format}, ${l.aInserer.length} à importer, ${l.doublons} double(s), ${l.jumeaux.length} jumeau(x) dont ${l.jumeauxRetenus} retenu(s), ${l.figees} d’un exercice validé ; `
     + `contrôle ${l.controle ? `${l.controle.dateInitiale} → ${l.controle.dateFinale} ${l.controle.coherent ? 'cohérent' : `écart ${l.controle.ecart}`} (${l.conventionGardee ?? 'sans convention'})` : 'aucun'}`
-    + `${l.phraseEcartees ? ` ; ${l.phraseEcartees.slice(0, 160)}` : ''}${i.recouvre.length ? ` ; RECOUVRE ${i.recouvre.join(' ; ')}` : ''} ; ${i.duree} ms`)
+    + `${l.phraseEcartees ? ` ; ${l.phraseEcartees.slice(0, 160)}` : ''}${i.recouvre.length ? ` ; RECOUVRE ${i.recouvre.join(' ; ')}` : ''}${i.dansUnReleveControle ? ' ; DANS UN RELEVÉ CONTRÔLÉ' : ''} ; ${i.duree} ms`)
   if (i.erreurLignes) { verdict(cas, false, `insertion : ${i.erreurLignes}`, `la base refuse les lignes que l’écran envoie (${i.erreurLignes})`); return }
   const recues = i.lignes.map((x) => `${sig(x)}|${x.statut}|${x.date_valeur ?? ''}`).sort()
   const annoncees = l.aInserer.map((x) => `${sig(x)}|${x.statut}|${x.date_valeur ?? ''}`).sort()
