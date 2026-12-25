@@ -239,7 +239,7 @@ outils/preparees/ banc.py : les migrations préparées rejouées sur une COPIE d
 outils/repetition/ enBase.mts : l'année tirée de la répétition écrite dans une RÉPLIQUE par les fonctions de l'application,
                   validée, ouverte, sauvegardée et restaurée, par l'OFX enchaîné et les jumeaux (12o ; refuse une base `postgres`) → « LA RÉPÉTITION D'UNE ANNÉE, EN BASE ».
                   `lancer.mjs` : `--second-compte` (12p, 12q) et `--deux-comptes` (redevable, engagement, assistant) pour un second compte au 512 propre,
-                  `--tout-le-parcours` (12s, les gestes du cabinet), `--praticien` (les écrans du client sous ses accès), `--espace-client` (chaque case avec et sans elle, deux sociétés d’un même client), `--fonctions` (la vraie
+                  `--tout-le-parcours` (12s, les gestes du cabinet), `--praticien` (les écrans du client sous ses accès), `--espace-client` (chaque case avec et sans elle, deux sociétés d’un même client), `--imports` (l'import d'un relevé, cas par cas), `--facturation` (l'écran contre la base, geste par geste), `--revision` (écritures libres et révision), `--deux-facteurs` (le second temps de la double authentification sur une copie), `--fonctions` (la vraie
                   source des Edge Functions, prestataires simulés) : à rejouer avant une migration qui touche le relevé, les droits du client ou une fonction.
 outils/demonstration/  demonstration.sql : le dossier « Démonstration » (2025 validé, 2026 en cours) à coller par le cabinet,
                   généré sur une réplique par script.mts (des jetons ; l'empreinte SHA-256 d'un fichier absent, aucune
