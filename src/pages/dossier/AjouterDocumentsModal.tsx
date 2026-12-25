@@ -298,7 +298,7 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
             onDrop={handleDrop}
           >
             📎 Déposez des fichiers ici, ou cliquez pour choisir (PDF, JPG, PNG, CSV — {poids(TAILLE_MAX_PIECE)} au plus par fichier)
-            <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.csv" style={{ display: 'none' }} onChange={handleFileInput} />
+            <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.csv" className="champ-de-fichier-masque" onChange={handleFileInput} />
           </label>
         )}
 

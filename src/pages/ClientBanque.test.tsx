@@ -6,6 +6,7 @@ import { motsDuCabinet } from '../lib/espaceVentes'
 import type { EncaissementDuClient, FactureDuClient, MouvementDuClient, PieceDuClient } from '../lib/banqueClient'
 import type { ControleReleveBancaire, JustificatifPropose, PrecisionMouvement, ReglementGroupe } from '../lib/types'
 import { typo } from '../lib/typographie'
+import { champDeFichierAuClavier } from '../test/champDeFichier'
 
 // « MA BANQUE » (espace client, étape P9) : l'écran du client qui porte la case « Banque ». Ce que ces cas gardent :
 //  1. « Chargement… » d'abord, rien d'offert ; la case « Banque » relue à la BASE : absente ou illisible, rien n'est montré ;
@@ -699,6 +700,25 @@ describe('les gestes, par les trois fonctions et sous un verrou', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Retirer' })) })
     expect(faux.rpcs).toEqual([{ nom: 'retirer_proposition', args: { p_dossier_id: 'd1', p_proposition_id: 'j1' } }])
     expect(screen.getByRole('status').textContent).toBe(typo('Ta proposition n’a pas été retirée : Cette proposition est déjà retirée, depuis le 12/09/2026.'))
+  })
+
+  // LE DÉPÔT DEPUIS UN MOUVEMENT AU CLAVIER (25/12/2026) : le champ, caché par `display: none`, ne s'atteignait pas par Tab. Il reste
+  // dans le parcours, nommé par son bouton, et se désactive (le bouton aussi, à la vue) pendant l'envoi et sa relecture.
+  it('le champ du dépôt s’atteint au clavier, nommé par son bouton, et se désactive pendant l’envoi', async () => {
+    await monter()
+    await ouvrir('PRLV FICTIF TELECOM')
+    const champ = champDeFichierAuClavier('Déposer une nouvelle pièce')
+    expect(champ.accept).toBe('.pdf,.jpg,.jpeg,.png')
+    expect(champ.closest('label')?.classList.contains('btn')).toBe(true)
+    faux.depot = { statut: 'ok', cible: { type: 'piece', id: 'p-neuve' } }
+    faux.retenirRpc = true
+    await act(async () => { fireEvent.change(champ, { target: { files: [new File(['%PDF-1.4 fictif'], 'recu.pdf', { type: 'application/pdf' })] } }) })
+    const pendant = screen.getByLabelText('Déposer une nouvelle pièce', { selector: 'input[type="file"]' }) as HTMLInputElement
+    expect(pendant.disabled).toBe(true)
+    expect(pendant.closest('label')?.classList.contains('disabled')).toBe(true)
+    faux.retenirRpc = false
+    await act(async () => { faux.rpcEnAttente.splice(0).forEach((r) => r()) })
+    expect((screen.getByLabelText('Déposer une nouvelle pièce', { selector: 'input[type="file"]' }) as HTMLInputElement).disabled).toBe(false)
   })
 
   it('déposer puis envoyer : la pièce créée est proposée ; un document ou un doublon ne l’est pas, et l’écran le dit', async () => {

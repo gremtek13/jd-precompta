@@ -1392,7 +1392,7 @@ function DetailDuMouvement(p: ProprietesReleve & {
               <input
                 type="file"
                 accept=".pdf,.jpg,.jpeg,.png"
-                style={{ display: 'none' }}
+                className="champ-de-fichier-masque"
                 disabled={!gestes}
                 onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) p.onDeposer(m, f) }}
               />

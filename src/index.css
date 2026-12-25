@@ -117,6 +117,22 @@ h3 { font-size: 1.02rem; }
   outline: none; box-shadow: 0 0 0 3px var(--ring-primary); border-radius: var(--radius-sm);
 }
 
+/* LE CHAMP DE FICHIER SOUS UN LIBELLÉ-BOUTON (25/12/2026) : `display: none` ou `hidden` le sortaient du parcours du clavier —
+   « Mes pièces », la photo de l'accueil, le dépôt depuis un mouvement, « Ajouter des documents », le manifeste de la copie ne
+   s'atteignaient qu'à la souris. Le champ reste dans le parcours, masqué à la vue seulement (un pixel découpé, jamais
+   `visibility: hidden`) : Tab l'atteint, Entrée ou Espace ouvre le sélecteur, le lecteur d'écran le nomme par son libellé.
+   L'anneau de focus se reporte sur le libellé qui le porte, et le libellé prend l'aspect désactivé quand le champ l'est. */
+.champ-de-fichier-masque {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; border: 0;
+  overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; opacity: 0;
+}
+label:has(> .champ-de-fichier-masque:focus-visible) {
+  outline: none; box-shadow: 0 0 0 3px var(--ring-primary);
+}
+.btn:has(> .champ-de-fichier-masque:disabled), .dropzone:has(> .champ-de-fichier-masque:disabled) {
+  opacity: 0.5; cursor: not-allowed;
+}
+
 /* ---------- Boutons ---------- */
 .btn {
   display: inline-flex;

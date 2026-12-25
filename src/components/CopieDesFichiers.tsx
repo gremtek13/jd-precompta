@@ -249,7 +249,7 @@ export default function CopieDesFichiers({ className }: { className?: string }) 
               <div className="field-row">
                 <label className="btn btn-outline btn-sm">
                   {LIBELLE_MANIFESTE}
-                  <input type="file" accept=".txt,text/plain" hidden aria-label={LIBELLE_MANIFESTE}
+                  <input type="file" accept=".txt,text/plain" className="champ-de-fichier-masque"
                     onChange={(e) => void attester(e)} disabled={enCours} />
                 </label>
               </div>

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import AjouterDocumentsModal from './AjouterDocumentsModal'
 import { DepotSansSaLigne } from '../../lib/orphelinDuDepot'
 import { hashFichier } from '../../lib/extraction'
+import { champDeFichierAuClavier } from '../../test/champDeFichier'
 
 // ONZIÈME PORTEUR DU MOTIF, ET LE JUMEAU EXACT DU DÉFAUT D'ORIGINE (voir ImportDossierModal.test).
 //
@@ -223,6 +224,19 @@ describe('AjouterDocumentsModal — les bornes du seau', () => {
     await choisir([new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' })])
     expect(screen.getByText(/Aucun fichier retenu/).textContent).toBe('Aucun fichier retenu — 1 ignoré : 1 au format non pris en charge.')
     expect(screen.queryByRole('button', { name: /Importer/ })).toBeNull()
+  })
+
+  // LE DÉPÔT AU CLAVIER (25/12/2026) : le champ, caché par `display: none`, ne s'atteignait pas par Tab — la fenêtre ne se
+  // remplissait qu'à la souris. Il reste dans le parcours, nommé par sa zone, `multiple` et `accept` gardés ; pendant l'import la zone
+  // se retire, son champ avec elle (rien ne se choisit plus).
+  it('le champ de la zone de dépôt s’atteint au clavier, nommé par elle, et se retire pendant l’import', async () => {
+    const bouton = await monterAvecUnFichier()
+    const champ = champDeFichierAuClavier(/Déposez des fichiers ici/)
+    expect(champ.multiple).toBe(true)
+    expect(champ.closest('label')?.classList.contains('dropzone')).toBe(true)
+    await act(async () => { bouton.click() })
+    expect(document.querySelector('input[type=file]')).toBeNull()
+    await act(async () => { faux.resoudreHashs?.() })
   })
 
   it('la zone de dépôt dit la borne avant le choix, et le champ ne propose que les formats du seau', async () => {

@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ClientUpload from './ClientUpload'
 import type { DocumentDivers, Piece, PieceCommentaire } from '../lib/types'
 import { typo } from '../lib/typographie'
+import { ACCEPTES_PAR_MES_PIECES } from '../lib/releveOfxQifDuPraticien'
+import { champDeFichierAuClavier } from '../test/champDeFichier'
 
 // « MES PIÈCES », l'écran où le client dépose et vérifie ce qu'il a envoyé. Le dépôt lui-même vit
 // dans `lib/depot.ts` et l'arithmétique d'exercice dans `lib/resteAEnvoyer.ts`, tous deux testés ; ce
@@ -364,6 +366,32 @@ describe('ClientUpload — déposer', () => {
       return { statut: 'ok' as const, cible: { type: 'piece' as const, id } }
     }
   }
+
+  // LES DEUX DÉPÔTS AU CLAVIER (25/12/2026) : « Choisir des fichiers » et « Prendre une photo » cachaient leur champ par
+  // `display: none` — Tab ne les atteignait pas. Les deux restent dans le parcours, nommés par leur bouton, `multiple`, `accept` et
+  // `capture` gardés. Ils ne se désactivent pas pendant un envoi : un second lot part à côté du premier, sous le registre
+  // d'empreintes commun à l'écran (le test suivant).
+  it('les deux champs s’atteignent au clavier, nommés par leur bouton, et restent offerts pendant un envoi', async () => {
+    poser()
+    let liberer = () => {}
+    faux.deposer.mockImplementation(async (dossier: string, fichier: File) => {
+      await new Promise<void>((resolve) => { liberer = resolve })
+      return depotReussi('au-clavier')(dossier, fichier)
+    })
+    await monter()
+    const fichiers = champDeFichierAuClavier('Choisir des fichiers')
+    expect(fichiers.multiple).toBe(true)
+    expect(fichiers.accept).toBe(ACCEPTES_PAR_MES_PIECES)
+    const photo = champDeFichierAuClavier(/Prendre une photo/)
+    expect(photo.getAttribute('capture')).toBe('environment')
+    expect(photo.accept).toBe('image/*')
+    await act(async () => { fireEvent.change(fichiers, { target: { files: [new File(['x'], 'a.pdf', { type: 'application/pdf' })] } }) })
+    await screen.findByTestId('envoi-en-cours')
+    expect(champDeFichierAuClavier('Choisir des fichiers').disabled).toBe(false)
+    expect(champDeFichierAuClavier(/Prendre une photo/).disabled).toBe(false)
+    await act(async () => { liberer() })
+    await screen.findByTestId('depot-reussi')
+  })
 
   // LA PHOTO HEIC CONVERTIE EN JPEG (demande du cabinet du 19/12/2026) : le dépôt rend le nom d'origine, l'écran le dit au lot.
   it('dit les photos HEIC converties en JPEG avant l’envoi, sous le succès du lot', async () => {
