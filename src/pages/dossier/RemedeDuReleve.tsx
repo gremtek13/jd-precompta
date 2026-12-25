@@ -6,7 +6,8 @@ import { messageErreur } from '../../lib/messageErreur'
 import { RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU, type ReleveQuiNeTientPlus } from '../../lib/relevesQuiNeTiennentPlus'
 import { ceQueRetientCeReleve, retraitOffert } from '../../lib/relevesRetenusParLeRemede'
 import {
-  confirmationDuRetrait, identifiantsACiter, mouvementsEnTrop, phraseDuMouvementEnTrop, phraseSansMouvementEnTrop, refusDesCitations,
+  confirmationDuRetrait, identifiantsACiter, mouvementsEnTrop, phraseDuMouvementEnTrop, phraseSansMouvementEnTrop,
+  propositionsEcarteesDuMouvement, REFUS_DES_ECARTEES_CHANGEES, refusDesCitations,
   type AutreReleveDuRemede, type CitationsDesMouvements, type MouvementEnTrop, type RemedeDUnReleve,
 } from '../../lib/remedeDuReleve'
 import { lireLesCitations, retirerLeMouvement } from '../../lib/remedeDuReleveLecture'
@@ -68,12 +69,17 @@ export function RemedeDuReleve({ dossierId, releves, controles, lignes, frontier
     if (verrouDuRetrait.current || enRelecture) return
     verrouDuRetrait.current = true
     try {
-      if (!window.confirm(confirmationDuRetrait(m, releve))) return
+      // REMEDE-PROP-Q1 (son drapeau levé seul : baissé, aucun décompte, zéro) : les propositions écartées qui partiront avec lui.
+      const ecarteesDites = propositionsEcarteesDuMouvement(m.ligne.id, lues)
+      if (!window.confirm(confirmationDuRetrait(m, releve, ecarteesDites))) return
       setEnCours(true)
       setMessage(null)
       // Ce qui le cite, relu juste avant : une précision, une pièce proposée ou une association posée depuis la lecture partirait
       // avec lui, en cascade.
-      const refus = refusDesCitations(m.ligne.id, await lireLesCitations(dossierId, [m.ligne.id]))
+      const relues = await lireLesCitations(dossierId, [m.ligne.id])
+      // Une proposition écartée depuis la confirmation partirait sans avoir été dite : le retrait attend une relecture.
+      const refus = refusDesCitations(m.ligne.id, relues)
+        ?? (propositionsEcarteesDuMouvement(m.ligne.id, relues) !== ecarteesDites ? REFUS_DES_ECARTEES_CHANGEES : null)
       if (refus !== null) {
         setMessage(`Le mouvement n’est pas retiré : ${refus}`)
         await onRelire()

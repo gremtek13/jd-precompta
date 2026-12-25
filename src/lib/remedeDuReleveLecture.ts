@@ -1,6 +1,6 @@
 import type { LectureDesComptes } from './importParCompte'
 import { lireTout } from './lectureComplete'
-import type { CitationsDesMouvements, MouvementDuRemede } from './remedeDuReleve'
+import { REMEDE_SANS_LES_PROPOSITIONS_ECARTEES_PREVU, type CitationsDesMouvements, type MouvementDuRemede } from './remedeDuReleve'
 import { AUCUNE_CITATION, identifiantsACiterDuDossier } from './relevesRetenusParLeRemede'
 import { supabase } from './supabase'
 import type { ControleReleveBancaire, LigneBancaire } from './types'
@@ -21,6 +21,19 @@ type Citation = { ligne_bancaire_id: string | null }
 const citesPar = (lignes: readonly Citation[]): Set<string> =>
   new Set(lignes.map((l) => l.ligne_bancaire_id).filter((id): id is string => id !== null))
 
+/** Une pièce proposée, avec la date de son retrait (REMEDE-PROP-Q1, sous son drapeau levé seul). */
+type Proposition = Citation & { retire_le?: string | null }
+
+/** Les propositions écartées (`retire_le` posé), comptées par mouvement : elles ne retiennent rien et partent avec lui. */
+function ecarteesPar(lignes: readonly Proposition[]): Map<string, number> {
+  const parMouvement = new Map<string, number>()
+  for (const l of lignes) {
+    if (l.ligne_bancaire_id === null || l.retire_le == null) continue
+    parMouvement.set(l.ligne_bancaire_id, (parMouvement.get(l.ligne_bancaire_id) ?? 0) + 1)
+  }
+  return parMouvement
+}
+
 /**
  * Ce qui cite les mouvements `ids` du dossier, table par table, LU EN ENTIER ; nul si une lecture est refusée, coupée ou partielle
  * (ne rejette jamais) : le remède retient alors chaque retrait. Aucun identifiant : rien à lire, aucune citation.
@@ -36,8 +49,13 @@ export async function lireLesCitations(dossierId: string, ids: readonly string[]
         .eq('dossier_id', dossierId).in('ligne_bancaire_id', liste).order('id').range(debut, fin)),
       lireTout<Citation>((debut, fin) => supabase.from('precisions_mouvements').select('ligne_bancaire_id', { count: 'exact' })
         .eq('dossier_id', dossierId).in('ligne_bancaire_id', liste).order('id').range(debut, fin)),
-      lireTout<Citation>((debut, fin) => supabase.from('justificatifs_proposes').select('ligne_bancaire_id', { count: 'exact' })
-        .eq('dossier_id', dossierId).in('ligne_bancaire_id', liste).order('id').range(debut, fin)),
+      // REMEDE-PROP-Q1 : levé, la date du retrait se lit avec la proposition, pour séparer celles qui attendent des écartées.
+      REMEDE_SANS_LES_PROPOSITIONS_ECARTEES_PREVU
+        ? lireTout<Proposition>((debut, fin) => supabase.from('justificatifs_proposes')
+          .select('ligne_bancaire_id, retire_le', { count: 'exact' })
+          .eq('dossier_id', dossierId).in('ligne_bancaire_id', liste).order('id').range(debut, fin))
+        : lireTout<Proposition>((debut, fin) => supabase.from('justificatifs_proposes').select('ligne_bancaire_id', { count: 'exact' })
+          .eq('dossier_id', dossierId).in('ligne_bancaire_id', liste).order('id').range(debut, fin)),
       lireTout<Citation>((debut, fin) => supabase.from('paiements_assurance_maladie_mouvements')
         .select('ligne_bancaire_id', { count: 'exact' })
         .eq('dossier_id', dossierId).in('ligne_bancaire_id', liste).order('id').range(debut, fin)),
@@ -51,10 +69,12 @@ export async function lireLesCitations(dossierId: string, ids: readonly string[]
       encaissements: citesPar(encaissements.lignes),
       ecritures: citesPar(ecritures.lignes),
       precisions: citesPar(precisions.lignes),
-      justificatifs: citesPar(justificatifs.lignes),
+      justificatifs: citesPar(REMEDE_SANS_LES_PROPOSITIONS_ECARTEES_PREVU
+        ? justificatifs.lignes.filter((l) => l.retire_le == null) : justificatifs.lignes),
       assuranceMaladie: citesPar(assuranceMaladie.lignes),
       ventilations: citesPar(ventilations.lignes),
       reglementsGroupes: citesPar(reglementsGroupes.lignes),
+      ...(REMEDE_SANS_LES_PROPOSITIONS_ECARTEES_PREVU ? { justificatifsEcartes: ecarteesPar(justificatifs.lignes) } : {}),
     }
   } catch {
     return null
