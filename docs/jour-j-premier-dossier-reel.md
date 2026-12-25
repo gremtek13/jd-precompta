@@ -175,7 +175,9 @@ les lignes retirées.
   s'écrit au 512 du principal, et la validation de 2025 se refuse tant que le solde au 31/12/2025 de CHAQUE compte n'est pas lu sur
   son relevé et que leur somme ne fait pas ce 512 (`banque-partagee-retenue`, MCBR2-Q2, en base depuis 264) : les deux relevés de
   2025 s'importent jusqu'au 31 décembre. Dès 2026, les pièces payées par ce second compte s'écrivent depuis la 76, en base depuis le
-  25/12/2026 (336). Cotisations : la date de début d'activité et la caisse, sans quoi l'estimation se tait. Carte « Source des
+  25/12/2026 (336). Le 512 propre se fixe **à la création du second compte**, avant tout import : dès un mouvement ou un relevé, sa
+  date ne change plus (refusée à l'écran et en base, 23514). Deux comptes dès 2025 et un bien repris (cumul au 31/12/2024, sortie
+  en 2026) rejoués de la reprise à la validation de 2026 le 25/12/2026 (`lancer.mjs --bien-repris-et-deux-comptes`, réplique). Cotisations : la date de début d'activité et la caisse, sans quoi l'estimation se tait. Carte « Source des
   ventes » : ne basculer que si le praticien facturera depuis son espace, irréversible dès la première facture. Preuve : le bloc E.
 - **4.2 L'accès du praticien.** Onglet Accès, « Donner un accès client », son adresse (l'accès naît sans aucune case ; chacune se
   coche ensuite, un geste par case, rejoué le 25/12/2026 par la vraie source de `create-client-access` puis `changer_droits_acces`). Cases proposées : « Dossier » (sans elle, il ne
