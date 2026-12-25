@@ -102,7 +102,10 @@ begin
      and (select a.attname from pg_attribute a where a.attrelid = c.conrelid and a.attnum = c.conkey[1]) = 'dossier_id';
   verdicts := verdicts || jsonb_build_object('rang', 5, 'etape', '5. la clé de la règle du cabinet vers categories en cascade, sous son nom ; l''autre clé de la table et les six autres clés vers categories telles qu''hier, chacune sur une table dont le dossier_id part en cascade',
     'observe', obs || ' | ' || obs2 || ' | ' || n || ' dossier_id en cascade',
-    'ok', obs = 'tiers_categories_cabinet_cabinet_id_fkey=a 85ee801df3fa04589745a3b48fcf3c19,tiers_categories_cabinet_categorie_id_fkey=c 4b363fe5d582b627b60fb7a64d1ad1a6'
+    -- La clé vers `cabinets` telle qu'hier (sans action), ou telle que la préparée n° 101 (`regles_du_cabinet_avec_lui`) la pose (en
+    -- cascade) ; aucun autre état (relecture adverse du 25/12/2026 : sans cela, le jour de la 101, ce contrôle passait en faute).
+    'ok', obs in ('tiers_categories_cabinet_cabinet_id_fkey=a 85ee801df3fa04589745a3b48fcf3c19,tiers_categories_cabinet_categorie_id_fkey=c 4b363fe5d582b627b60fb7a64d1ad1a6',
+                  'tiers_categories_cabinet_cabinet_id_fkey=c d33f0ad87f8231cf63268f65b3a0ee10,tiers_categories_cabinet_categorie_id_fkey=c 4b363fe5d582b627b60fb7a64d1ad1a6')
       -- Deux tables neuves citent une catégorie en cascade, leur dossier_id en cascade aussi : les catégories couvertes par les
       -- 2 % (MEDS3, 304) et la nature d'une recette (TVA4-Q1, 307) ; attendues avec leur table, absentes sinon.
       and obs2 = case when to_regclass('public.categories_couvertes_par_les_2_pourcent') is not null then 'categories_couvertes_par_les_2_pourcent=c,' else '' end

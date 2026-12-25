@@ -8,7 +8,7 @@
 -- finale reprend, par une clé étrangère SANS action, non différable. La migration d'origine le voulait ainsi : « une facture validée ne
 -- se supprime qu'avec son dossier, qui emporte aussi la ligne qui la reprend ». Ce n'est pas vrai : la ligne qui reprend n'a pas de
 -- `dossier_id`, elle part avec SA facture (la cascade de `facture_lignes_facture_id_fkey`), au second rang de la cascade du dossier.
--- Les deux factures partent dans le même ordre `delete` (la cascade de `factures_emises_dossier_id_fkey`), et Postgres joue ensuite,
+-- Les deux factures partent dans la même instruction de retrait (la cascade de `factures_emises_dossier_id_fkey`), et Postgres joue ensuite,
 -- ligne par ligne, les déclencheurs des clés : pour l'acompte, rangé AVANT sa finale, il vérifie la clé sans action pendant que la
 -- ligne de la finale est encore là — 23503, « Key is still referenced from table facture_lignes ». Rejoué : le dossier redevable de
 -- facturationEnBase.mts et celui du praticien (praticienEnBase.mts), qui portent un acompte et sa finale, ne se suppriment ni par
@@ -20,7 +20,11 @@
 -- deferred`) : vérifiée à la fin de la transaction, quand la finale et sa ligne sont parties avec le dossier. Une ligne qui reprend
 -- retient toujours la suppression de l'acompte seul — à la validation de la transaction au lieu de la fin de l'ordre ; aucune fonction
 -- de la base n'attrape ce refus-là (aucune ne nomme `foreign_key_violation` ou 23503 sur `facture_lignes`, relevé le même jour), et une
--- facture validée ne se supprime de toute façon pas (sa garde) : rien ne change pour l'application.
+-- facture validée ne se supprime de toute façon pas (sa garde) : rien ne change pour l'application. Relu au catalogue de la
+-- production à 337 le 25/12/2026 : aucune fonction de `public` n'attrape `foreign_key_violation` ni ne pose `set constraints` (une seule
+-- fonction du schéma `storage` le fait, dans sa transaction à elle) ; aucun écran ne redit un 23503 d'une facture ; une ligne
+-- ne reçoit `reprise_facture_id` que de `facturer_devis` (sous `jd.reprises_facture`), qui la tire des acomptes en vigueur : la
+-- clé différée ne laisse passer, le temps d'une transaction, aucune reprise d'une facture absente qu'une fonction lirait.
 -- ÉCARTÉES : `on delete cascade` (la suppression d'un acompte emporterait la ligne d'une AUTRE facture, celle qui le reprend, sans le
 -- dire) ; `on delete set null` (une ligne négative sans ce qu'elle reprend, ce que la migration d'origine refusait) ; un `dossier_id`
 -- sur `facture_lignes` (une colonne, sa garde, la sauvegarde et la restauration à reprendre pour un ordre de déclencheurs).

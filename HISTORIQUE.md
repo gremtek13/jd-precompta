@@ -62549,3 +62549,15 @@ cabinet. À rejouer en production : `pieceDUneEcritureLibreDansSonDossier`, `niP
 - PREMIERE-ANNEE-JANV-Q1 (B) : `PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE` levé ; le cas « jour de Paris » de `DossiersListModele.test.tsx` passe au 31 janvier 23 h 30 UTC, hors de la règle de janvier.
 - REGLGROUPE-Q1 (A) : `rendreAuxDatesDeFacture` (lib/contrepartieBanque.ts) relit la date et le type de chaque pièce en base juste avant d'écrire — la pièce qu'un règlement refait relâche n'était pas relue par VERROU57-Q4 ; une relecture refusée lève (rien d'écrit, l'appelant le dit) ; une pièce qui n'est plus en base n'a plus de ligne à son identifiant (`on delete set null`). Quatre cas de logique et deux d'écran, vus rouges d'abord.
 - IMPORT-TARDIF-Q1 (A) : `lib/importDansUnMoisCouvert.ts` (pur) nomme les opérations qui partiraient (après dédoublonnage et jumeaux écartés, hors des jours figés) dans les jours d'un relevé contrôlé du compte qui tient encore, relevé par relevé et mois par mois ; le relevé du fichier réimporté sous son nom ne compte pas (son contrôle se remplace). L'aperçu CSV et PDF de Banque le dit (`data-dans-un-releve-controle`), l'import se confirme après le recouvrement, rien d'écrit sans le oui ; le banc `outils/repetition/importsEnBase.mts` le reprend dans sa confirmation. Le cas PDF n'a pas de test d'écran propre.
+
+### 25/12/2026 — LES PRÉPARÉES 101, 119 ET 122 RELUES EN ADVERSAIRE ET PASSÉES AU BANC
+
+Gardes de tête vraies sur la production à 337 (clés et md5 774cb1b8…, ceb06f53… relus). 101 et 119 tiennent : aucune fonction de `public`
+n'attrape 23503 ni ne pose `set constraints`, aucune clé ne cite `tiers_categories_cabinet`, aucune policy n'ouvre la suppression d'un cabinet,
+delete-cabinet ne lit les règles qu'après un refus. 122 tient : l'ordre des verrous d'une validation est unique (`enregistrer_facture`, une
+fois par transaction : la facture, le devis, le compteur, ce verrou, puis le dossier `for share` et `cle_validation`), l'import A8 insère des
+`importee` que le déclencheur ne voit pas, `valider_exercice` ne verrouille rien qu'une validation tienne ; `for share` contre `clore_demande` sans
+cycle. Trouvé : deux essais figeaient la clé d'hier et passaient en faute le jour de la 101 (`restaurationEtSuppressionDUnDossier`, étape 5) et de la
+119 (`acomptesDesDevis`, contrôle 2) — ils acceptent désormais les deux états, et seulement eux ; `coursesADeuxSessionsEtendues` s'interrompait
+depuis la n° 75 (V2 validait un rapprochement sans ligne de banque) — V2 sans mouvement. Mutations de la 122 (verrou après le contrôle, `skip locked`) :
+F4 et D2 en faute. Banc : seules, chaîne (rls 381 · 0 faute, retours à la signature de départ), rebours, tous (avant 249 justes, après 254) : justes.
