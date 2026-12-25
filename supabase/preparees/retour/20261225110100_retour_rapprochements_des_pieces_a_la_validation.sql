@@ -18,6 +18,11 @@ begin
                      and tgname = 'exercices_valides_releves_des_pieces') then
     raise exception 'La migration rapprochements_des_pieces_a_la_validation n''est pas en base : rien à retirer.';
   end if;
+  -- La n° 131 (`paiement_de_la_dette_reprise`, BIENREPRIS-Q1) reprend ce filet et pose la fonction que son second jugement
+  -- suppose : son retour se joue d'abord, qui rend le filet au corps de la 75 et retire la fonction.
+  if to_regprocedure('public.ecrire_paiement_de_la_dette_reprise(uuid, jsonb)') is not null then
+    raise exception 'Le retour de rapprochements_des_pieces_a_la_validation ne se joue pas : la n° 131 (paiement_de_la_dette_reprise) reprend son filet ; jouer son retour d''abord.';
+  end if;
 end
 $garde$;
 

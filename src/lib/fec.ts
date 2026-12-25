@@ -15,9 +15,10 @@ import type { LettrageDeLigne } from './lettrage'
 import { porteUneSourceDeVente, rattachementDesVentes } from './ventesFactureesDesExports'
 import { journalDeLOperation, operationsDe, referenceDeLaCaisse, type OperationsDeCaisse } from './controlesDeLaCaisse'
 import type { AcquisitionDuBien } from './amortissements'
+import { PAIEMENT_DE_LA_DETTE_REPRISE_PREVU } from './paiementDeLaDetteReprise'
 import {
   champsDeLaTvaDUneFacture, champsDeLOuvertureEclatee, champsDuSoldeDOuverture, champsDesANouveaux, champsDUneEcritureLibre, champsDUneRegularisation, champsDUneSortie, champsDUneDotation, champsDUneLiquidation, champsDUneOperationDeCaisse,
-  champsDUnEncaissement, champsDUnePiece, champsDUneSourceNonLue, champsDUnForfait, champsDUnMouvementDesEncaissements,
+  champsDUnEncaissement, champsDUnePiece, champsDuPaiementDUneDetteReprise, champsDUneSourceNonLue, champsDUnForfait, champsDUnMouvementDesEncaissements,
   champsDUnMouvementDuReleve, champsDUnPaiementPersonnel, partsDesReglementsALaDate, type ChampsBnc, type ChoixChampsBnc,
   type EncaissementDuRegistre, type FactureDuClient, type LigneACaracteriser, type ModeRglt, type NatureOperation,
   type PartDUnReglement, type PosteLu, type REGLES_DES_SORTES, type ReglementDUnePiece, cleDuReglement, reglementDUnPaiement,
@@ -586,13 +587,17 @@ function champsDeLEcriture(e: EcritureANumeroter, x: ContexteDesChamps): ChampsB
       // rangement par règlement — et le mode que le cabinet a posé sur chacun (EXP58-Q1) ; un mouvement que la lecture ne
       // rend pas n'en dit aucun.
       const mouvementsDeLEcriture = [...new Set(e.rows.flatMap((l) => (l.ligne_bancaire_id ? [l.ligne_bancaire_id] : [])))]
-      return champsDUnePiece({
+      const champs = champsDUnePiece({
         piece, reglement: e.reglement ?? { par: 'aucun' }, dateDeLEcriture: date,
         cible: { immobilisation: cible?.immobilisation ?? false },
         exemplaireDe: piece.facture_id === null ? null : factures.find((f) => f.id === piece.facture_id) ?? null,
         modesDuReleve: mouvementsDeLEcriture.map((id) => x.mouvementById.get(id)?.mode_reglement),
         lignes, choix,
       })
+      // BIENREPRIS-Q1 (C) : la facture d'un bien repris n'écrit rien ; ses lignes qui citent un mouvement sont le paiement de sa
+      // dette reprise (`ecrire_paiement_de_la_dette_reprise` seule les écrit), une opération de bilan.
+      return detteRepriseDeLaPiece(acquisitions, piece.id, mouvementsDeLEcriture.length > 0)
+        ? champsDuPaiementDUneDetteReprise(champs, lignes) : champs
     }
     case 'caisse': {
       const operation = x.operationById.get(premiere.operation_caisse_id ?? '')
@@ -727,6 +732,12 @@ const champsDeLaLigne = (c: ChampsBnc, id: string): ChampsBncDeLaLigne => ({
 // son écriture (`champsDeLEcriture`), et scinde l'écriture d'une pièce payée le même jour par deux modes
 // (`scinderParMode`). Reçus `non_exportes` — le drapeau baissé —, ou dans un dossier en engagement, elle est celle d'hier au
 // caractère près : ni scission, ni champ de plus.
+// Le paiement de la dette reprise d'un bien acquis avant l'ouverture (BIENREPRIS-Q1 (C)) : les lignes de la facture d'un bien repris qui
+// citent un mouvement — derrière `PAIEMENT_DE_LA_DETTE_REPRISE_PREVU` ; baissé, l'écriture d'hier (aucune ne s'écrit d'ailleurs).
+function detteRepriseDeLaPiece(acquisitions: ReadonlyMap<string, AcquisitionDuBien>, pieceId: string, citeUnMouvement: boolean): boolean {
+  return PAIEMENT_DE_LA_DETTE_REPRISE_PREVU && citeUnMouvement && acquisitions.get(pieceId)?.motif === 'repris'
+}
+
 export function numeroterFec(
   ecritures: readonly EcritureBrouillon[], pieces: readonly Piece[], categories: Categorie[], aNouveaux: readonly ANouveau[],
   // Le modèle comptable du dossier. Sans valeur par défaut : numéroté en trésorerie, le brouillon d'un dossier en
@@ -923,13 +934,16 @@ export function numeroterFec(
       const piece = pieceById.get(pieceId)
       // Un règlement d'engagement : ses lignes désignent leur mouvement, celles de la facture aucun — la clé les sépare.
       const reglement = modele.mode === 'engagement' && Boolean(rows[0].ligne_bancaire_id)
+      // Le paiement de la dette reprise d'un bien acquis avant l'ouverture (BIENREPRIS-Q1 (C)) : au journal de banque, comme un
+      // règlement d'engagement — sa pièce reste la facture.
+      const detteReprise = calcul !== null && detteRepriseDeLaPiece(calcul.acquisitions, pieceId, Boolean(rows[0].ligne_bancaire_id))
       // Date de la pièce (PieceDate) : celle du justificatif lui-même, avec pour repli la plus ancienne de
       // ses lignes. Sa référence : sa date et son empreinte courte (`referenceDUnePiece`), jamais le nom du fichier —
       // jamais vide, la validation refuse une ligne sans pièce. Une pièce que la lecture ne rend pas : le début de son
       // identifiant, comme hier.
       return {
         cle, sorte: 'piece', pieceId, rows, ordre,
-        journal: reglement ? 'BQ' as const : piece?.type_piece === 'vente' ? 'VE' as const : 'AC' as const,
+        journal: reglement || detteReprise ? 'BQ' as const : piece?.type_piece === 'vente' ? 'VE' as const : 'AC' as const,
         pieceDate: piece?.date_piece ?? ordre,
         pieceRef: piece ? referenceDUnePiece(piece) : pieceId.slice(0, 8),
         reglement: null,

@@ -122,6 +122,13 @@ const REFUS_DU_FILET_DES_RAPPROCHEMENTS: Readonly<Record<string, Sort>> = {
   "L'exercice % porte le mouvement du % (% €), rapproché d'une pièce, sans la ligne de banque de cette pièce : générer ses écritures, ou les régénérer, avant la validation — ou annuler ce rapprochement.": { prealables: ['ecritures-a-generer', 'desynchronisees'] },
   "L'exercice % porte le mouvement du % (% €), rapproché d'une pièce dont la ligne de banque, au compte du mouvement et à sa date, ne fait pas son montant : régénérer ses écritures avant la validation.": { prealables: ['desynchronisees'] },
 }
+// BIENREPRIS-Q1 (C) : la n° 131 reprend le filet de la n° 75 et lui ajoute deux refus, ceux du paiement de la dette reprise d'un bien
+// acquis avant l'ouverture, que le préalable retenu dit (lib/biensReprisPayesApresLOuverture.ts). Rangée, le filet les porte.
+const FILET_DE_LA_DETTE_REPRISE_EN_BASE = migrationRangee('paiement_de_la_dette_reprise')
+const REFUS_DE_LA_DETTE_REPRISE: Readonly<Record<string, Sort>> = {
+  "L'exercice % porte le mouvement du % (% €), rapproché de la facture d'un bien acquis avant l'ouverture du dossier, sans l'écriture du paiement de sa dette reprise : l'écrire depuis la fiche du mouvement, ou annuler ce rapprochement, ou corriger la date d'acquisition du bien, avant la validation.": { prealables: ['biens-repris-payes-apres-l-ouverture-retenus'] },
+  "L'exercice % porte le mouvement du % (% €), rapproché de la facture d'un bien acquis avant l'ouverture du dossier, dont l'écriture du paiement de la dette reprise ne fait plus son montant au compte du mouvement et à celui de la dette, à sa date : la réécrire depuis la fiche du mouvement avant la validation.": { prealables: ['biens-repris-payes-apres-l-ouverture-retenus'] },
+}
 const REFUS_DE_LA_SORTIE_REPORTEE = migrationRangee('remede_de_la_sortie_reportee')
   ? "L'écriture de la sortie du registre de « % », reportée au %, est encore datée du % : ramener la sortie à une date passée pour la réécrire, ou la retirer depuis l'onglet Immobilisations puis la ressaisir, avant la validation de l'exercice %."
   : "L'écriture de la sortie du registre de « % », reportée au %, est encore datée du % : retirer la sortie depuis l'onglet Immobilisations, puis la ressaisir, avant la validation de l'exercice %."
@@ -161,7 +168,8 @@ const REFUS_DES_DECLENCHEURS: Readonly<Record<string, Readonly<Record<string, So
   },
   ...(FILET_DES_SORTIES_EN_BASE ? { garder_sorties_a_la_validation: REFUS_DU_FILET_DES_SORTIES } : {}),
   ...(FILET_DES_COTISATIONS_EN_BASE ? { garder_cotisations_a_la_validation: REFUS_DU_FILET_DES_COTISATIONS } : {}),
-  ...(FILET_DES_RAPPROCHEMENTS_EN_BASE ? { garder_rapprochements_des_pieces_a_la_validation: REFUS_DU_FILET_DES_RAPPROCHEMENTS } : {}),
+  ...(FILET_DES_RAPPROCHEMENTS_EN_BASE ? { garder_rapprochements_des_pieces_a_la_validation: {
+    ...REFUS_DU_FILET_DES_RAPPROCHEMENTS, ...(FILET_DE_LA_DETTE_REPRISE_EN_BASE ? REFUS_DE_LA_DETTE_REPRISE : {}) } } : {}),
   // La porte devant les gardes (291, posée sur `exercices_valides` avec la garde du dossier conservé) et cette garde.
   acces_avant_les_gardes: {
     'new row violates row-level security policy for table "%"': { inatteignable: HORS_RLS_DE_LA_VALIDATION },
@@ -303,6 +311,13 @@ const ECRAN_SEUL: Readonly<Record<string, string>> = {
   'ventes-en-double': 'Le pont des ventes se juge dans l’application (lib/pont.ts).',
   'releves-inconnus': 'Garde de lecture de l’écran.',
   'releve-incoherent': 'Le contrôle du solde du relevé se calcule dans l’application.',
+  // BIENREPRIS-Q1 (C), PAIEMENT_DE_LA_DETTE_REPRISE_PREVU baissé : préparée, la n° 131 le tiendra entier (le même mouvement, la même
+  // écriture exacte) ; rangée, il quitte l'écran seul.
+  ...(FILET_DE_LA_DETTE_REPRISE_EN_BASE ? {} : {
+    'biens-repris-payes-apres-l-ouverture-retenus': 'La base ne juge pas encore l’écriture du paiement de la dette reprise d’un bien acquis avant l’ouverture : la préparée n° 131 (`paiement_de_la_dette_reprise`, BIENREPRIS-Q1) la tiendra.',
+  }),
+  // VALID-RAPP-Q4 (A) : la base ne lit pas les catégories des pièces.
+  'comptes-manquants-retenus': 'VALID-RAPP-Q4 (A) : une règle d’écran, la base ne lit pas les catégories des pièces ; en engagement, la pièce dont la catégorie est sans compte n’écrit pas sa charge, et le filet des rapprochements (n° 75) ne juge que la ligne de banque d’un mouvement rapproché.',
   'releves-qui-ne-tiennent-plus-retenus': 'VALID-RELEVE-Q1 et VALID-RELEVE-Q2 (A) (RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU levé le 25/12/2026) : une règle d’écran, la base ne relit pas les contrôles des relevés ni ne juge leur remède.',
   'affectes-perimes': 'La base ne recompose pas les écritures du relevé.',
   'recettes-affectees-assujetti': 'La base ne recompose pas les écritures du relevé.',
@@ -661,3 +676,28 @@ describe('le filet des rapprochements des pièces devant la validation (la n° 7
     for (const id of tenus) expect(ECRAN_SEUL[id]).toBe(piecesALEcranSeul(FILET_DES_RAPPROCHEMENTS_EN_BASE)[id])
   })
 })
+
+// BIENREPRIS-Q1 (C) : la n° 131, confrontée d'avance — le filet qu'elle reprend, ses refus à son texte (les deux de la n° 75 et les
+// deux du paiement de la dette reprise), chacun dit par un préalable bloquant. Rangée dans l'export, l'export seul la porte.
+describe('le filet des rapprochements repris par la n° 131, rangé d’avance', () => {
+  const simulee = [...fichiersDuSchema(), ...fichiersPrepares().filter((f) =>
+    /_rapprochements_des_pieces_a_la_validation\.sql$|_paiement_de_la_dette_reprise\.sql$/.test(f.chemin) && !/\/retour\//.test(f.chemin))]
+  const definitions = definitionsSql('garder_rapprochements_des_pieces_a_la_validation', simulee)
+  const carte = { ...REFUS_DU_FILET_DES_RAPPROCHEMENTS, ...REFUS_DE_LA_DETTE_REPRISE }
+
+  it('chaque refus du filet repris est dit par un préalable bloquant — et la carte ne nomme que ses refus', () => {
+    expect(definitions.length).toBeGreaterThanOrEqual(1)
+    const lus = refusDe(definitions.at(-1)!.definition)
+    expect(lus).toHaveLength(4)
+    expect(nonClasses(lus, carte)).toEqual([])
+    expect(Object.keys(carte).filter((m) => !lus.includes(m))).toEqual([])
+    for (const sort of Object.values(carte)) for (const id of prealablesDe(sort)) expect(PREALABLES.get(id), id).toBe(true)
+  })
+
+  it('préparée, le préalable des biens repris reste à l’écran seul, sous sa raison ; rangée, il en sort', () => {
+    expect(ECRAN_SEUL['biens-repris-payes-apres-l-ouverture-retenus'] === undefined).toBe(FILET_DE_LA_DETTE_REPRISE_EN_BASE)
+    expect(PREALABLES.get('biens-repris-payes-apres-l-ouverture-retenus')).toBe(true)
+    expect(PREALABLES.get('biens-repris-payes-apres-l-ouverture')).toBe(false)
+  })
+})
+

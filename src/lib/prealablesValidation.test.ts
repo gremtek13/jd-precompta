@@ -49,6 +49,7 @@ import { recetteDeCaisse } from './recettesDeCaisse'
 import type { OperationsDeCaisse } from './controlesDeLaCaisse'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../test/modeles'
 import { banquesDuDossier } from './banqueDuMouvement'
+import { MESSAGE_DES_BIENS_REPRIS_PAYES_APRES_L_OUVERTURE } from './biensReprisPayesApresLOuverture'
 import { INVENTAIRE_SANS_OBJET } from './inventaireDeLaValidation'
 import { AUCUNE_CONSERVATION } from './departDuClient'
 import { CONDITIONS_DES_SORTIES_SANS_OBJET, type ConditionsDesSorties, SORTIES_SANS_OBJET } from './sortiesDeLaValidation'
@@ -216,6 +217,12 @@ function donnees(o: Surcharges = {}): DonneesDeValidation {
 const ids = (d: DonneesDeValidation) => prealablesDeValidation(d).prealables.map((p) => p.id)
 const prealable = (d: DonneesDeValidation, id: string) => prealablesDeValidation(d).prealables.find((p) => p.id === id)
 
+const drapeauDeLaDette = vi.hoisted(() => ({ leve: null as boolean | null }))
+vi.mock('./paiementDeLaDetteReprise', async (original) => {
+  const vrai = await original<typeof import('./paiementDeLaDetteReprise')>()
+  return { ...vrai, get PAIEMENT_DE_LA_DETTE_REPRISE_PREVU() { return drapeauDeLaDette.leve ?? vrai.PAIEMENT_DE_LA_DETTE_REPRISE_PREVU } }
+})
+
 // LE BIEN REPRIS PAYÉ APRÈS L'OUVERTURE (relecture adverse de la préparée 75 ; lib/biensReprisPayesApresLOuverture.ts). Un
 // dossier repris au 01/01/2025, un fauteuil acquis le 15/12/2024 (dans la balance reprise), sa facture rapprochée du prélèvement
 // du 20/01/2025 : rien ne s'écrit pour ce mouvement.
@@ -246,6 +253,53 @@ describe('prealablesDeValidation — le bien repris payé après l’ouverture',
     expect(ids(cas({ lignes: [L1] }))).not.toContain('biens-repris-payes-apres-l-ouverture')
     expect(ids(cas({ immobilisations: [bien('i9', { date_acquisition: '2025-01-01' })] }))).not.toContain('biens-repris-payes-apres-l-ouverture')
   })
+
+  // BIENREPRIS-Q1 (C), le drapeau forcé dans ses deux états (`PAIEMENT_DE_LA_DETTE_REPRISE_PREVU`, baissé tant que la 131 n'est pas
+  // en base). Drapeau baissé : l'avertissement d'hier, même quand la balance reprise porte la dette (les cas ci-dessus et celui-ci).
+  // Levé : retenu quand la dette est au compte du rôle et que l'écriture de son paiement manque ou ne tient plus ; plus rien quand
+  // elle tient ; averti, sous une phrase qui dit pourquoi le geste ne s'offre pas, quand la reprise ne porte pas la dette à ce compte.
+  const DETTE = PLAN_PAR_DEFAUT.fournisseurs_immobilisations
+  const AVEC_LA_DETTE: ANouveau[] = [...ouvertureReprise('2025-01-01'),
+    { ...aNouveau('2025-01-01'), id: 'an3', compte: '218300', compte_origine: '2183', libelle: 'Fauteuil', sens: 'debit', montant: 1200 },
+    { ...aNouveau('2025-01-01'), id: 'an4', compte: DETTE, compte_origine: '404', libelle: 'Fournisseurs d’immobilisations', sens: 'credit', montant: 1200 }]
+  const paiement = (montant: number, banque = PLAN_PAR_DEFAUT.banque) => [
+    ecriture('e404', { piece_id: 'p9', ligne_bancaire_id: 'l9', date: '2025-01-20', compte: DETTE, sens: 'debit', montant }),
+    ecriture('e512', { piece_id: 'p9', ligne_bancaire_id: 'l9', date: '2025-01-20', compte: banque, sens: 'credit', montant }),
+  ]
+  const lesBiensRepris = (d: DonneesDeValidation) => prealablesDeValidation(d).prealables
+    .filter((p) => p.id.startsWith('biens-repris-payes-apres-l-ouverture')).map((p) => [p.id, p.bloquant, p.nb])
+  afterEach(() => { drapeauDeLaDette.leve = null })
+
+  it('drapeau baissé, la balance reprise portant la dette : l’avertissement d’hier, à l’octet', () => {
+    drapeauDeLaDette.leve = false
+    const etat = prealablesDeValidation(cas({ aNouveaux: AVEC_LA_DETTE }))
+    expect(lesBiensRepris(cas({ aNouveaux: AVEC_LA_DETTE }))).toEqual([['biens-repris-payes-apres-l-ouverture', false, 1]])
+    // Le gabarit d'hier, accordé au singulier.
+    expect(etat.prealables.find((p) => p.id === 'biens-repris-payes-apres-l-ouverture')?.message)
+      .toBe(MESSAGE_DES_BIENS_REPRIS_PAYES_APRES_L_OUVERTURE.replace('mouvement[s] rapproché[s]', 'mouvement rapproché').replace('[ce mouvement|ces mouvements]', 'ce mouvement'))
+  })
+  it('drapeau levé, la dette au compte du rôle, sans l’écriture du paiement : retenu, ses remèdes nommés, le geste d’abord', () => {
+    drapeauDeLaDette.leve = true
+    const etat = prealablesDeValidation(cas({ aNouveaux: AVEC_LA_DETTE }))
+    expect(lesBiensRepris(cas({ aNouveaux: AVEC_LA_DETTE }))).toEqual([['biens-repris-payes-apres-l-ouverture-retenus', true, 1]])
+    const retenu = etat.prealables.find((p) => p.id === 'biens-repris-payes-apres-l-ouverture-retenus')!
+    expect(retenu.message).toContain('« Écrire le paiement de la dette reprise »')
+    expect(retenu.message).toContain('annuler ce rapprochement')
+    expect(retenu.detail).toContain('le mouvement du 20/01/2025')
+    expect(etat.validable).toBe(false)
+  })
+  it('drapeau levé, l’écriture du paiement exacte : plus rien ne se dit ; fausse, retenu de nouveau', () => {
+    drapeauDeLaDette.leve = true
+    expect(lesBiensRepris(cas({ aNouveaux: AVEC_LA_DETTE, ecritures: paiement(1200) }))).toEqual([])
+    expect(lesBiensRepris(cas({ aNouveaux: AVEC_LA_DETTE, ecritures: paiement(1100) }))).toEqual([['biens-repris-payes-apres-l-ouverture-retenus', true, 1]])
+    expect(lesBiensRepris(cas({ aNouveaux: AVEC_LA_DETTE, ecritures: paiement(1200, '512100') }))).toEqual([['biens-repris-payes-apres-l-ouverture-retenus', true, 1]])
+  })
+  it('drapeau levé, la reprise sans dette au compte du rôle : averti, le compte nommé — retenir enfermerait le dossier', () => {
+    drapeauDeLaDette.leve = true
+    expect(lesBiensRepris(cas())).toEqual([['biens-repris-payes-apres-l-ouverture', false, 1]])
+    expect(prealable(cas(), 'biens-repris-payes-apres-l-ouverture')?.message).toContain(`(${DETTE})`)
+    expect(prealablesDeValidation(cas()).validable).toBe(true)
+  })
 })
 
 // EN ENGAGEMENT, LA PIÈCE D'UNE CATÉGORIE SANS COMPTE (relecture adverse de la préparée 75, son point 2 ; la question
@@ -255,10 +309,20 @@ describe('prealablesDeValidation — le bien repris payé après l’ouverture',
 // contrôlé du 31/12 la retiendrait aussi (`banque-au-releve-retenue`), sans nommer la pièce. Ce test dit l'état d'aujourd'hui.
 describe('prealablesDeValidation — en engagement, la pièce d’une catégorie sans compte', () => {
   const engagement: ModeleComptable = { mode: 'engagement', compteNotesDeFrais: '455000', plan: PLAN_PAR_DEFAUT, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT }
-  it('ne retient pas la validation, que la 75 refuserait', () => {
+  // VALID-RAPP-Q4 (A), réponse du cabinet du 25/12/2026 : retenue, aux mots du point « comptes-manquants » ; en trésorerie, rien.
+  it('la retient (VALID-RAPP-Q4 (A)), la catégorie nommée ; en trésorerie, rien ne change', () => {
     const etat = prealablesDeValidation(donnees({ modele: engagement, categories: [{ ...ACHATS, compte_comptable: null }], ecritures: [] }))
-    expect(etat.prealables.filter((p) => p.bloquant).map((p) => p.id)).toEqual([])
-    expect(etat.validable).toBe(true)
+    expect(etat.prealables.filter((p) => p.bloquant).map((p) => [p.id, p.nb])).toEqual([['comptes-manquants-retenus', 1]])
+    expect(etat.prealables[0].message).toContain('sans compte comptable')
+    expect(etat.prealables[0].detail).toBe('Catégorie sans compte : « Achats ».')
+    expect(etat.validable).toBe(false)
+    expect(ids(donnees({ categories: [{ ...ACHATS, compte_comptable: null }] }))).not.toContain('comptes-manquants-retenus')
+  })
+  it('ne la retient pas pour une catégorie qui a son compte, ni pour la pièce d’un bien du registre', () => {
+    expect(ids(donnees({ modele: engagement }))).not.toContain('comptes-manquants-retenus')
+    const etat = prealablesDeValidation(donnees({ modele: engagement, categories: [{ ...ACHATS, compte_comptable: null }], ecritures: [],
+      immobilisations: [bien('i1', { piece_id: 'p1', date_acquisition: '2025-03-12' })], natures: [MATERIEL] }))
+    expect(etat.prealables.map((p) => p.id)).not.toContain('comptes-manquants-retenus')
   })
 })
 
@@ -1216,6 +1280,11 @@ describe('prealablesDeValidation — chaque contrôle repris, ramené à l’exe
         'releves-qui-ne-tiennent-plus-sans-geste',
         // Un avertissement de la relecture adverse de la préparée 75 : le bien repris payé après l'ouverture. Son cas est plus haut.
         'biens-repris-payes-apres-l-ouverture',
+        // Le même, retenu (BIENREPRIS-Q1 (C), PAIEMENT_DE_LA_DETTE_REPRISE_PREVU baissé) : il ne se dit que drapeau levé. Ses cas
+        // sont dans biensReprisPayesApresLOuverture.test.ts, sous le drapeau forcé dans ses deux états, et plus haut.
+        'biens-repris-payes-apres-l-ouverture-retenus',
+        // Un préalable de VALID-RAPP-Q4 (A), en engagement seulement. Ses cas sont plus haut.
+        'comptes-manquants-retenus',
       ].includes(id))
     expect(repris.length).toBeGreaterThanOrEqual(20)
     expect(repris.filter((id) => !cas.some(([c]) => c === id))).toEqual([])

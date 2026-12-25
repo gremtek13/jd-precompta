@@ -290,7 +290,9 @@ describe('le rangement des contrôles existants', () => {
       'releves-qui-ne-tiennent-plus-sans-geste',
       // Conception 58, § 2.1 (17/11/2026) : la note de frais de l'exploitant rapprochée de son remboursement.
       'notes-de-frais-rapprochees',
-      'rapproches-sans-objet', 'rapproches-sans-contrepartie', 'biens-repris-payes-apres-l-ouverture', 'ventilations-incoherentes', 'reglements-groupes-incoherents', 'affectes-perimes',
+      'rapproches-sans-objet', 'rapproches-sans-contrepartie', 'biens-repris-payes-apres-l-ouverture',
+      // BIENREPRIS-Q1 (C) (drapeau baissé) : le même, retenu quand le geste s'offre.
+      'biens-repris-payes-apres-l-ouverture-retenus', 'ventilations-incoherentes', 'reglements-groupes-incoherents', 'affectes-perimes',
       'ventiles-perimes', 'comptes-de-bilan-perimes', 'montant-suspect', 'banque',
       // Étape VF5f : le mouvement du relevé que des encaissements de factures réservent, à classer.
       'mouvements-reserves',
@@ -341,7 +343,9 @@ describe('le rangement des contrôles existants', () => {
       'justificatifs-de-notes-a-ranger',
       // 2035-REJET-Q1 (A) (14/12/2026) : la pièce dont le paiement a été rejeté sans être repris.
       'paiements-rejetes-non-repris',
-      'pieces-a-valider', 'pieces-sans-date', 'date-impossible', 'sans-categorie', 'comptes-manquants', 'postes-manquants',
+      'pieces-a-valider', 'pieces-sans-date', 'date-impossible', 'sans-categorie', 'comptes-manquants',
+      // VALID-RAPP-Q4 (A) : en engagement, la pièce dont la catégorie est sans compte, retenue.
+      'comptes-manquants-retenus', 'postes-manquants',
       'sans-tva', 'tva-impossible', 'devise-non-convertie', 'confiance-basse', 'mois-en-double', 'doublon-texte',
       'doublons-inconnus', 'ecritures-a-generer', 'pieces-en-attente-de-paiement', 'desynchronisees', 'ecritures-sans-objet', 'pieces-payees-en-partie',
       'pieces-payees-en-trop', 'frais-vehicule-en-double', 'forfaits-a-ecrire', 'postes-sans-case', 'cases-negatives',

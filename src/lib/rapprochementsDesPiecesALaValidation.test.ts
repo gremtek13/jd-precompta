@@ -53,7 +53,7 @@ const MOTIFS: Record<MotifSansObjet, { ecartee: string } | { jugee: string }> = 
   // appel direct.
   sans_categorie: { jugee: 'le préalable `sans-categorie`, bloquant' },
   categorie_sans_compte: {
-    jugee: 'en trésorerie, la concordance ou `exclusions-2035`, bloquants ; en engagement, `comptes-manquants` n’est qu’une attention',
+    jugee: 'en trésorerie, la concordance ou `exclusions-2035`, bloquants ; en engagement, `comptes-manquants-retenus`, bloquant (VALID-RAPP-Q4 (A), 25/12/2026)',
   },
 }
 

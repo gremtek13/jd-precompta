@@ -123,6 +123,13 @@ describe('une migration préparée qui remplace une fonction en vérifie le corp
     expect(liste.filter((r) => r.production === null && r.supposee === null)).toEqual([])
     expect(liste.filter((r) => r.production === null).map((r) => `${r.migration}:${r.fonction}:${r.supposee}:${r.verifiee}`))
       .toEqual(['acquisition_avant_les_parts_des_biens:garder_parts_professionnelles_des_biens:94f651290bee1cb429961e23c7a4d3c6:true'])
+    // La 131 (`paiement_de_la_dette_reprise`, BIENREPRIS-Q1 (C), préparée le 25/12/2026) reprend le filet de la 75, en production
+    // depuis le même jour (337, par l'outil) et rangée dans l'export : sa garde nomme le corps de production (a8eb3128…), pas
+    // celui d'une préparée qu'elle supposerait (son « Après » est vide).
+    expect(liste.filter((r) => r.migration === 'paiement_de_la_dette_reprise')).toEqual([{
+      migration: 'paiement_de_la_dette_reprise', fonction: 'garder_rapprochements_des_pieces_a_la_validation',
+      production: 'a8eb312896266fbab74dbced97cae051', supposee: null, verifiee: true,
+    }])
     // `continuation_des_forfaits` (LM7RR-Q1, préparée le 30/11/2026, en production depuis le 01/12/2026, 274) : rangée dans
     // l'export, ses deux remplacements (la garde des liens au corps de 268, 55c6c5f7…, et la forme des honoraires au corps de
     // LM4, 01934c5a…) sortent de la liste, et aucune préparée ne remplace plus ces deux fonctions, dont les corps de
