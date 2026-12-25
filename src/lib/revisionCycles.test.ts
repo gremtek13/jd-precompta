@@ -290,7 +290,7 @@ describe('le rangement des contrôles existants', () => {
       'releves-qui-ne-tiennent-plus-sans-geste',
       // Conception 58, § 2.1 (17/11/2026) : la note de frais de l'exploitant rapprochée de son remboursement.
       'notes-de-frais-rapprochees',
-      'rapproches-sans-objet', 'rapproches-sans-contrepartie', 'ventilations-incoherentes', 'reglements-groupes-incoherents', 'affectes-perimes',
+      'rapproches-sans-objet', 'rapproches-sans-contrepartie', 'biens-repris-payes-apres-l-ouverture', 'ventilations-incoherentes', 'reglements-groupes-incoherents', 'affectes-perimes',
       'ventiles-perimes', 'comptes-de-bilan-perimes', 'montant-suspect', 'banque',
       // Étape VF5f : le mouvement du relevé que des encaissements de factures réservent, à classer.
       'mouvements-reserves',

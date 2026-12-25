@@ -216,6 +216,52 @@ function donnees(o: Surcharges = {}): DonneesDeValidation {
 const ids = (d: DonneesDeValidation) => prealablesDeValidation(d).prealables.map((p) => p.id)
 const prealable = (d: DonneesDeValidation, id: string) => prealablesDeValidation(d).prealables.find((p) => p.id === id)
 
+// LE BIEN REPRIS PAYÉ APRÈS L'OUVERTURE (relecture adverse de la préparée 75 ; lib/biensReprisPayesApresLOuverture.ts). Un
+// dossier repris au 01/01/2025, un fauteuil acquis le 15/12/2024 (dans la balance reprise), sa facture rapprochée du prélèvement
+// du 20/01/2025 : rien ne s'écrit pour ce mouvement.
+describe('prealablesDeValidation — le bien repris payé après l’ouverture', () => {
+  const FACTURE = piece('p9', { date_piece: '2024-12-15', montant_ttc: 1200, tiers: 'Mobilier' })
+  const PRELEVEMENT = ligne('l9', { date: '2025-01-20', montant: -1200, piece_id: 'p9' })
+  const cas = (o: Surcharges = {}) => donnees({
+    aNouveaux: ouvertureReprise('2025-01-01'), piecesValidees: [P1, FACTURE], lignes: [L1, PRELEVEMENT],
+    // Mis en service en 2026 : 2025 n'a pas de dotation, que le cas ne porte pas (sa dotation s'écrirait à part, `dotations-a-ecrire`).
+    immobilisations: [bien('i9', { date_acquisition: '2024-12-15', date_mise_en_service: '2026-01-05' })], natures: [MATERIEL], ...o,
+  })
+  it('le dit en avertissement, seul, quand le relevé saisi suit le brouillon', () => {
+    const etat = prealablesDeValidation(cas())
+    expect(etat.prealables.map((p) => [p.id, p.bloquant, p.nb])).toEqual([['biens-repris-payes-apres-l-ouverture', false, 1]])
+    expect(etat.validable).toBe(true)
+    expect(etat.prealables[0].detail).toContain('le mouvement du 20/01/2025')
+    expect(etat.prealables[0].detail).toContain('« Fauteuil », acquis le 15/12/2024')
+  })
+  it('à côté de l’écart de la banque, qu’un relevé contrôlé du 31/12 retient sans nommer la pièce', () => {
+    // Le relevé réel : 1 000 à l'ouverture, moins le prélèvement de L1 (120) et celui du fauteuil (1 200).
+    const releve = controle({ id: 'r-annee', periode_debut: '2025-01-01', periode_fin: '2025-12-31', solde_initial: 1000, solde_final: -320 })
+    const etat = prealablesDeValidation(cas({ controlesReleves: [releve] }))
+    expect(etat.prealables.map((p) => p.id)).toEqual(expect.arrayContaining(['biens-repris-payes-apres-l-ouverture', 'banque-au-releve-retenue']))
+    expect(etat.prealables.find((p) => p.id === 'banque-au-releve-retenue')?.message ?? '').not.toContain('Fauteuil')
+    expect(etat.validable).toBe(false)
+  })
+  it('se tait sans le rapprochement, ou pour un bien acquis à l’ouverture', () => {
+    expect(ids(cas({ lignes: [L1] }))).not.toContain('biens-repris-payes-apres-l-ouverture')
+    expect(ids(cas({ immobilisations: [bien('i9', { date_acquisition: '2025-01-01' })] }))).not.toContain('biens-repris-payes-apres-l-ouverture')
+  })
+})
+
+// EN ENGAGEMENT, LA PIÈCE D'UNE CATÉGORIE SANS COMPTE (relecture adverse de la préparée 75, son point 2 ; la question
+// VALID-RAPP-Q4 au cabinet). La génération ne l'écrit pas (`piecesAComptabiliser`), ni sa charge ni son règlement : en trésorerie,
+// la concordance de la 2035 la retient ; en engagement, aucun préalable ne la dit — `comptes-manquants` n'est qu'une attention de
+// la Vue d'ensemble. Payée par un mouvement de l'exercice, la préparée 75 refuserait la validation que l'écran offre ; le relevé
+// contrôlé du 31/12 la retiendrait aussi (`banque-au-releve-retenue`), sans nommer la pièce. Ce test dit l'état d'aujourd'hui.
+describe('prealablesDeValidation — en engagement, la pièce d’une catégorie sans compte', () => {
+  const engagement: ModeleComptable = { mode: 'engagement', compteNotesDeFrais: '455000', plan: PLAN_PAR_DEFAUT, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT }
+  it('ne retient pas la validation, que la 75 refuserait', () => {
+    const etat = prealablesDeValidation(donnees({ modele: engagement, categories: [{ ...ACHATS, compte_comptable: null }], ecritures: [] }))
+    expect(etat.prealables.filter((p) => p.bloquant).map((p) => p.id)).toEqual([])
+    expect(etat.validable).toBe(true)
+  })
+})
+
 describe('prealablesDeValidation — un exercice tenu', () => {
   it('ne trouve rien à redire, et rend la numérotation que la validation enverra', () => {
     const etat = prealablesDeValidation(donnees())
@@ -1159,6 +1205,8 @@ describe('prealablesDeValidation — chaque contrôle repris, ramené à l’exe
         'releves-qui-ne-tiennent-plus-retenus',
         // Et son avertissement de VALID-RELEVE-Q2 (A), sous le même drapeau : ses cas sont dans le même fichier.
         'releves-qui-ne-tiennent-plus-sans-geste',
+        // Un avertissement de la relecture adverse de la préparée 75 : le bien repris payé après l'ouverture. Son cas est plus haut.
+        'biens-repris-payes-apres-l-ouverture',
       ].includes(id))
     expect(repris.length).toBeGreaterThanOrEqual(20)
     expect(repris.filter((id) => !cas.some(([c]) => c === id))).toEqual([])
