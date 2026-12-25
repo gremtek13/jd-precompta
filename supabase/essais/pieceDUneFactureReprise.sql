@@ -30,6 +30,11 @@
 -- appel, ne crée ni table ni fonction, ne contient aucune instruction de suppression, et ne rend rien qui dépende d'une
 -- ligne hors de ses dossiers. Hors de l'outil d'exécution, il se joue en UNE transaction (`psql -1`). Sans la migration, une
 -- ligne dit qu'il attend (EN ATTENTE) et rien ne s'écrit.
+-- ÉTENDU LE 25/12/2026 (PATIENTSQL-Q2, la préparée n° 141 `refus_sans_nom_de_fichier`, PAS APPLIQUÉE) : sous elle — son nom dans le
+-- corps de `citer_piece_de_facture_reprise` —, les refus qui nommaient PV1 et PF par leur fichier les nomment par leur date
+-- (« du JJ/MM/AAAA ») et leur montant TTC entre parenthèses, lus de leur ligne, que ni le jeu ni aucune étape ne changent ;
+-- sans elle, les mots d'hier. Les attendus restent ceux d'hier (pieceDUneFactureReprise.test.ts les confronte au module) : le
+-- nom s'y remplace au moment du verdict. refusSansNomDeFichier.sql éprouve ces mots, en toutes lettres, sur un dossier jetable.
 do $essai$
 declare
   chef constant text := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
@@ -68,6 +73,10 @@ declare
   -- PF et l'écriture validée qui la fige, relues après le jeu (leur ligne entière et son `xmin`) : une citation qui les
   -- réécrirait, même à l'identique, changerait l'un ou l'autre (39).
   pf_avant text; efig_avant text;
+  -- La préparée n° 141 (`refus_sans_nom_de_fichier`, PATIENTSQL-Q2) en base : les six fonctions nomment la pièce sans son fichier.
+  sans_fichier constant boolean := exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.citer_piece_de_facture_reprise(uuid, uuid, uuid)')
+                                           and position('refus_sans_nom_de_fichier' in p.prosrc) > 0);
+  nom_pv1 text; nom_pf text;
   verdicts jsonb := '[]'::jsonb;
 begin
   if to_regclass('public.pieces_des_factures_reprises') is null then
@@ -108,6 +117,13 @@ begin
     perform set_config('request.jwt.claims', '', true);
     pf_avant := (select md5(to_jsonb(p)::text) || ':' || p.xmin::text from pieces p where p.id = pf::uuid);
     efig_avant := (select md5(to_jsonb(x)::text) || ':' || x.xmin::text from ecritures_brouillon x where x.id = efig::uuid);
+    -- PV1 et PF nommés comme la n° 141 les nomme, de leur ligne (la même à chaque étape : aucune ne change leur date ni leur montant).
+    nom_pv1 := (select case when p.date_piece is null then 'sans date' else 'du ' || to_char(p.date_piece, 'DD/MM/YYYY') end
+             || case when coalesce(p.montant_ttc, 0) = 0 then '' else ' (' || case when p.montant_ttc < 0 then '−' else '' end
+             || replace(to_char(abs(p.montant_ttc), 'FM999999999990.00'), '.', ',') || ' €)' end from pieces p where p.id = pv1::uuid);
+    nom_pf := (select case when p.date_piece is null then 'sans date' else 'du ' || to_char(p.date_piece, 'DD/MM/YYYY') end
+             || case when coalesce(p.montant_ttc, 0) = 0 then '' else ' (' || case when p.montant_ttc < 0 then '−' else '' end
+             || replace(to_char(abs(p.montant_ttc), 'FM999999999990.00'), '.', ',') || ' €)' end from pieces p where p.id = pf::uuid);
 
     -- Une étape : {rang, étape, ce que le CHEF pose d'abord (sous sa session), le profil — `chef`, `chef_simple` (un chef du
     -- cabinet qui n'est pas super-administrateur : le compte client rattaché au cabinet le temps de la sous-transaction),
@@ -296,7 +312,9 @@ begin
       reset role;
       perform set_config('request.jwt.claims', '', true);
       verdicts := verdicts || jsonb_build_object('rang', e.rang, 'etape', e.etape,
-        'ok', v_code = e.code and v_msg = e.attendu, 'observe', v_code || ' ' || coalesce(v_msg, '-'));
+        'ok', v_code = e.code and v_msg = case when sans_fichier
+          then replace(replace(e.attendu, '« essai-a8q5-r-pdf-1.pdf »', nom_pv1), '« essai-a8q5-figee.pdf »', nom_pf) else e.attendu end,
+        'observe', v_code || ' ' || coalesce(v_msg, '-'));
     end loop;
 
     -- Le catalogue : la table, sa RLS et ses deux policies (le cabinet lit, la restauration insère, rien d'autre) ; les deux

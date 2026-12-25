@@ -131,6 +131,13 @@
 -- migration `gel_des_designations` (appliquée le 26/10/2026) : 323 lignes de verdict, 21 en faute sans elle, aucune
 -- avec (avant l'extension, 265 lignes : les « 266 justes » ci-dessus comptaient la ligne d'en-tête de psql) ;
 -- HISTORIQUE.md, « LE GEL DES DÉSIGNATIONS ».
+-- ÉTENDU LE 25/12/2026 (PATIENTSQL-Q2, la préparée n° 141 `refus_sans_nom_de_fichier`, PAS APPLIQUÉE) : sous elle — son nom dans
+-- les corps de G3 et de G4 —, les refus 210 à 228 et 240 à 247 attendent la pièce nommée par sa date (« du JJ/MM/AAAA », sinon
+-- « sans date ») et par son montant TTC entre parenthèses quand elle en a un, lus de sa ligne, celle que l'étape ne change pas ;
+-- jamais par son fichier. Sans elle, les mots d'hier. Les attendus restent des littéraux d'hier (le test de l'essai les relit et
+-- les rejoue dans le module) : la pièce nommée s'y remplace au moment de l'étape, parmi les pièces des cinq dossiers jetables
+-- seulement, et une pièce qu'aucune ligne de ces dossiers ne porte, ou deux, est une faute. refusSansNomDeFichier.sql éprouve ces
+-- mots, en toutes lettres, sur un dossier jetable.
 do $essai$
 declare
   chef uuid := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
@@ -155,6 +162,11 @@ declare
   -- B6c, que l'étape juge elle-même (son attendu reste un littéral : le test de l'essai lit ses étapes ainsi).
   b6a constant boolean := exists (select 1 from pg_attribute a where a.attrelid = 'public.memberships'::regclass
                                     and a.attname = 'droit_dossier' and not a.attisdropped);
+  -- La préparée n° 141 (`refus_sans_nom_de_fichier`, PATIENTSQL-Q2) en base : G3 et G4 nomment la pièce sans son fichier.
+  sans_fichier constant boolean := exists (select 1 from pg_proc p where p.oid in (to_regprocedure('public.garder_vente_d_un_dossier_bascule()'),
+                                             to_regprocedure('public.garder_exemplaire_d_une_source()'))
+                                           and position('refus_sans_nom_de_fichier' in p.prosrc) > 0);
+  v_nom text; v_quand text; v_nombre integer;
   verdicts jsonb := '[]'::jsonb;
 begin
   -- La migration d'abord : sans elle, une ligne le dit, en faute seulement si l'historique la porte sans retour arrière.
@@ -1047,6 +1059,22 @@ begin
         s := replace(s, '{' || cle || '}', valeur);
         attendu := replace(attendu, '{' || cle || '}', valeur);
       end loop;
+      -- Sous la n° 141, la pièce nommée par son fichier l'est par sa date et son montant, lus de sa ligne avant l'étape.
+      if sans_fichier and etape[1] in ('controle', 'fait') and etape[5] <> 'OK' then
+        for v_nom in select distinct (regexp_matches(attendu, '« (essai-[a-z0-9-]+[.]pdf) »', 'g'))[1] loop
+          select count(*), min(case when p.date_piece is null then 'sans date' else 'du ' || to_char(p.date_piece, 'DD/MM/YYYY') end
+                    || case when coalesce(p.montant_ttc, 0) = 0 then '' else ' (' || case when p.montant_ttc < 0 then '−' else '' end
+                    || replace(to_char(abs(p.montant_ttc), 'FM999999999990.00'), '.', ',') || ' €)' end)
+            into v_nombre, v_quand
+            from pieces p
+           where p.nom_fichier = v_nom
+             and p.dossier_id in ((ids ->> 'T')::uuid, (ids ->> 'A')::uuid, (ids ->> 'J')::uuid, (ids ->> 'DG')::uuid, (ids ->> 'DN')::uuid);
+          if v_nombre <> 1 then
+            raise exception 'ESSAI_MAL_ECRIT : la pièce « % » de l''étape % est portée par % lignes des dossiers de l''essai', v_nom, etape[2], v_nombre;
+          end if;
+          attendu := replace(attendu, '« ' || v_nom || ' »', v_quand);
+        end loop;
+      end if;
       accepte := false; code_recu := null; message := null; obs := null;
       if etape[1] = 'jeu' then
         begin
