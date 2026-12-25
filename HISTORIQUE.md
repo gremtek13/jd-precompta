@@ -62383,3 +62383,14 @@ Corrigé par `lib/citationDeLErreur.ts` (code, statut, sinon le nom de l'erreur 
 Relus avant redéploiement : les onze fonctions, `refusDeLaReservation` et `REFUS_DU_STATUT_HORS_DE_SA_FACTURE`. Aucun statut changé hors du 409 voulu, aucun champ lu par un écran perdu (`deja`, `incertaine`, `fichiers_laisses`), les 23505 et la raison de `pieces_flux_unique` toujours reconnus ; les 218 rendus de l'assistant (deux mondes) rejoués sous la source de `origin/main` et sous la neuve : 70 diffèrent, toujours d'un texte de panne devenu un code, un statut ou un nom ; `tsconfig.edge.json` rend les mêmes 26 erreurs qu'`origin/main`.
 Trois défauts plantés passaient les deux filets : `JSON.stringify(erreurFacture)` dans une réponse, `cause: factureError` dans `json(…)`, `${erreurRetrait}` au journal (une AuthError est une `Error`, son texte porte le message). Le scanner suit désormais l'erreur d'un résultat attendu (`const { error: x } = await …`) jusqu'à un gabarit, `String`, `JSON.stringify`, `console.*` ou une propriété de l'objet d'une réponse, sans exception (zéro sur les sources) ; le harnais rend une panne `Error: <message>` sous un gabarit (propriété non énumérable) et deux scénarios lisent la facture en panne (`superpdp-emit`, `plateforme-agreee` au dépôt). Chaque plant est vu des deux, chaque extension mord sous mutation.
 Restent, sans correction : les messages du validateur de Super PDP à l'écran (l'exception comptée) et le `status_text` d'un rejet de Super PDP gardé dans `transmissions_factures.detail`, que le scanner ne lit pas.
+
+### 25/12/2026 — ONZE EDGE FUNCTIONS REDÉPLOYÉES
+
+Sur le « oui » du cabinet (ERREURS-deploiement), après la fusion de la demande n° 577 : `agent-comptable` v80, `evaluer-extraction` v13,
+`plateforme-agreee` v24, `proposer-categorie` v8, `send-email` v25, `superpdp-credentials` v10, `superpdp-emit` v26, `superpdp-sync` v18,
+`create-cabinet` v12, `create-client-access` v26, `create-team-member` v18, toutes par une ligne qui importe leur fichier du dépôt public au
+commit `2e8b410c42134fc852cb7532977cef24cb310732`, `verify_jwt` à la valeur de `supabase/config.toml`. Vérifié : le fichier servi à ce commit
+est égal au dépôt pour les onze (SHA-256), et chacune, appelée sans session, répond 401 (elle démarre et refuse). `evaluer-extraction`,
+`create-cabinet` et `superpdp-credentials` passent ainsi à la ligne d'import ; la fenêtre d'`evaluer-extraction` reste fermée
+(25/09/2026), elle ne facture rien. `receive-email` (v39), `extract-piece` (v60), `delete-cabinet`, `banque-connexion` et `taux-change-bce`
+ne sont pas touchées.

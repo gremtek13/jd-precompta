@@ -360,7 +360,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   délai et une borne de lecture → « LOT 4 : LES RELECTURES ADVERSES ÉCRAN PAR ÉCRAN ET FONCTION PAR FONCTION ».
   Tenu par un scanner depuis le 25/12/2026 (`messagesDesErreursDesFonctions.test.ts`, toutes les fonctions, exceptions comptées ; `lib/citationDeLErreur.ts`
   copié : le code, le statut ou le nom) et par le harnais HTTP (`textesDesPannes`) ; un refus définitif connu de la base se rend en 409 sous une phrase de la
-  fonction, reconnu au code ET à sa raison confrontée à l'export (`lib/refusDeLaReservation.ts`) ; onze fonctions à redéployer (ERREURS-deploiement), les
+  fonction, reconnu au code ET à sa raison confrontée à l'export (`lib/refusDeLaReservation.ts`) ; onze fonctions redéployées le 25/12/2026 au commit `2e8b410c`, par leur ligne d'import (`agent-comptable` v80, `evaluer-extraction` v13, `plateforme-agreee` v24, `proposer-categorie` v8, `send-email` v25, `superpdp-credentials` v10, `superpdp-emit` v26, `superpdp-sync` v18, `create-cabinet` v12, `create-client-access` v26, `create-team-member` v18 ; ERREURS-deploiement (A)) → « 25/12/2026 — ONZE EDGE FUNCTIONS REDÉPLOYÉES », les
   règles du validateur de Super PDP gardées à l'écran (VALIDATEUR-Q1 ouverte) → « 25/12/2026 ».
 - **Extraction : le modèle CITE, il ne calcule jamais** (`lib/extractionChamps.ts`) : la chaîne imprimée, vérifiée dans
   le texte source (accents jamais aplatis), puis analysée ; OCR obligatoire, citation best-effort ; jamais les valeurs
