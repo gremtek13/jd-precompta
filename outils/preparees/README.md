@@ -16,7 +16,13 @@ identifiant : la réplique les porte, le banc ne les lit qu'à travers les essai
   **rebours** (06/12/2026) : chaque dépendance déclarée (A dans « apres » de B), sur une base neuve — A, B et ce que B
   suppose en base, le retour de A se refuse par sa garde de tête (P0001), puis les retours à rebours jusqu'à celui de A
   rendent la signature d'avant A ; `src/lib/retoursDesPreparees.test.ts` exige cette garde du texte seul, et que « apres »
-  dise exactement les dépendances qu'il relève. **tout** : les trois.
+  dise exactement les dépendances qu'il relève. **tous** (25/12/2026) : chaque essai de `supabase/essais/` (248), sur une
+  base neuve copiée de l'état de la passe, trois à la fois (`--travailleurs`, 1 à 3) — d'abord la base telle que la réplique
+  porte la production (« avant »), puis la chaîne entière appliquée (« apres ») —, chacun sous son semis et dans sa
+  transaction, `rls.sql` sous son juge ; chaque essai juste, en faute ou impossible (« ESSAI_IMPOSSIBLE »), confronté au
+  nombre près à la liste fermée « tous » du tableau (verdict attendu et raison) : un essai pas juste hors de la liste, ou une
+  exception qui ne tombe plus comme elle le dit, met la passe en faute ; ce qui tombe avant et pas après est à cause d'une
+  préparée absente, ce qui tombe des deux côtés l'est de toute façon. Environ quatre minutes. **tout** : les quatre.
 - Les « communs » (depuis la répétition à 284) : `validationExercice` et les quatre balayages du catalogue —
   `fonctionsDuDossierParDAutres`, `citationsEntreDossiers`, `droitsHorsRls`, `objetsDAilleurs` — qui jugent d'eux-mêmes
   tout objet qu'une préparée crée, là où ses propres essais ne regardent que ce qu'ils nomment.
@@ -30,9 +36,15 @@ identifiant : la réplique les porte, le banc ne les lit qu'à travers les essai
   leurre (« semis », le même que `regles.json`), `cabinetNeuf` (le cabinet d'avant), `connexionBancaire` (une transaction),
   et `saisies2035`, que la 29 touchait sans le nommer — se jouent une fois, dans la passe « chaine », après toutes les
   préparées. Un essai qu'une préparée nomme reçoit son semis aussi dans la passe « seules ».
+- Le semis de `restauration.sql` (25/12/2026) : l'essai veut un dossier basculé et semé par les fonctions, que le semis de la
+  réplique ne porte pas. Sa copie reçoit « Démonstration », collée comme en production (l'adresse du chef du cabinet de
+  `test`, les constantes du banc du leurre, `outils/leurre/banc.py`), puis `outils/leurre/semis/restauration/complement.sql` (ce que
+  « Démonstration » ne porte pas, et le réglage `essai.restauration_dossier` de la base, que l'essai lit avant de prendre
+  `test`) : 128 tables IDENTIQUES, ses vingt contrôles justes.
 - Le verdict d'une ligne (`verdict`, `ligne_en_faute`) : un champ qui commence par « EN FAUTE » est une faute, sauf sur la
   ligne d'une mutation (« …|EN FAUTE (membre)|EN FAUTE|la mutation mord »), où c'est l'attendu ; une ligne sans « | »
-  qui finit par « : t » ou « : f » porte son verdict ; « le contrôle mord », « la mutation mord » ne sont pas des fautes.
+  qui finit par « : t » ou « : f » porte son verdict ; « le contrôle mord », « la mutation mord » ne sont pas des fautes ; une
+  ligne qui commence par « ECART| », « ARRET| » ou « EN FAUTE| » (le verdict de `restauration.sql`) en est une.
   Jusqu'à 284, « seau|EN FAUTE : taille … » et « 4 … : f » passaient pour justes.
 - `signature_etendue.sql` — au-delà des neuf familles de `signature.sql` : le stockage, auth, les réglages des rôles, les
   extensions, les commentaires, les données de public et de storage.
@@ -41,7 +53,7 @@ identifiant : la réplique les porte, le banc ne les lit qu'à travers les essai
 
 ```bash
 cp -a <réplique> <copie> && rm -f <copie>/postmaster.pid
-python3 -I outils/preparees/banc.py --grappe <copie> --port <port> --sorties <dossier> seules   # ou chaine, rebours, tout, [no …]
+python3 -I outils/preparees/banc.py --grappe <copie> --port <port> --sorties <dossier> seules   # ou chaine, rebours, tous, tout, [no …]
 rm -rf <copie>
 ```
 

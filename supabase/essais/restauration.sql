@@ -1679,7 +1679,11 @@ select nombre as cles_etrangeres_recopiees from essai_restauration._cles_recopie
 -- Remplacer l'identifiant ci-dessous par le dossier à éprouver.
 create table essai_restauration._verdict (etape text, detail text);
 create table essai_restauration._cible (dossier uuid primary key);
-insert into essai_restauration._cible values ('001c7ed7-c23b-4590-901e-693489f8af24');
+-- Le dossier `test`, sauf sur une copie qui en désigne un autre par le réglage `essai.restauration_dossier` de sa base : le
+-- banc des migrations préparées (passe « tous ») y colle « Démonstration », basculée, et le complément de son semis
+-- (outils/leurre/semis/restauration/complement.sql), pour que chaque contrôle d'après le verdict ait de quoi prouver (25/12/2026).
+insert into essai_restauration._cible
+  values (coalesce(nullif(current_setting('essai.restauration_dossier', true), '')::uuid, '001c7ed7-c23b-4590-901e-693489f8af24'));
 
 -- Les prérequis que la sauvegarde ne contient pas (voir referencesExternes) : le cabinet du dossier, et le catalogue des
 -- rôles comptables, qu'une migration pose dans toute base d'arrivée (`PARENTS_HORS_PLAN_VOULUS`, ligne 43, PC1).
