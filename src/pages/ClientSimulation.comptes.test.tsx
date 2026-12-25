@@ -10,6 +10,11 @@ import ClientSimulation from './ClientSimulation'
 // catégorie : il ne compte jamais, ni une fois ni deux. Le drapeau ne change rien à la simulation (elle ne lit pas les
 // comptes) : ce fichier garde que deux comptes s'additionnent, et que la paire du virement reste hors du calcul. Données
 // FICTIVES.
+// SIM-COUV-Q1 (A), levé le 25/12/2026 : la projection lit les mois reçus du relevé, que ce faux ne sert pas ; tous reçus ici (ce
+// que la projection attend se joue dans ClientSimulation.test.tsx).
+vi.mock('../lib/exportParPeriodeLecture', () => ({
+  lireLesMoisRecusDuReleve: () => Promise.resolve({ ok: true, recu: () => true, premierJourControle: '2024-01-01' }),
+}))
 vi.mock('../lib/couvertureReleve', async (importOriginal) => ({
   ...await importOriginal<typeof import('../lib/couvertureReleve')>(),
   COUVERTURE_EXPORTEE: true,

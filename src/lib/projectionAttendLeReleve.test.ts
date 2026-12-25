@@ -11,8 +11,8 @@ import { motsDuCabinet } from './espaceVentes'
 const recusJusquA = (dernier: string) => (mois: string) => mois <= dernier
 
 describe('attenteDuReleve', () => {
-  it('le drapeau est baissé jusqu’à la réponse du cabinet', () => {
-    expect(PROJECTION_ATTEND_LE_RELEVE_PREVUE).toBe(false)
+  it('le drapeau est levé depuis la réponse (A) du cabinet du 25/12/2026', () => {
+    expect(PROJECTION_ATTEND_LE_RELEVE_PREVUE).toBe(true)
   })
 
   it('au 1er février, janvier sans relevé : la projection attend janvier, et dit décembre, dernier mois couvert', () => {

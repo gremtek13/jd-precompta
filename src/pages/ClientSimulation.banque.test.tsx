@@ -11,6 +11,11 @@ import type { Piece } from '../lib/types'
 // TAIT en le disant et ne demande rien ; avec elle, il demande aussi la case à la BASE, dans la même vague de lectures,
 // et c'est la base qui décide (une case retirée depuis la connexion ferait calculer sur un relevé rendu vide, sans
 // erreur). Drapeau baissé, espaceClientAvantCouverture.test.tsx garde que rien ne changerait.
+// SIM-COUV-Q1 (A), levé le 25/12/2026 : la projection lit les mois reçus du relevé, que ce faux ne sert pas ; tous reçus ici (ce
+// que la projection attend se joue dans ClientSimulation.test.tsx).
+vi.mock('../lib/exportParPeriodeLecture', () => ({
+  lireLesMoisRecusDuReleve: () => Promise.resolve({ ok: true, recu: () => true, premierJourControle: '2024-01-01' }),
+}))
 vi.mock('../lib/couvertureReleve', async (importOriginal) => ({
   ...await importOriginal<typeof import('../lib/couvertureReleve')>(),
   COUVERTURE_EXPORTEE: true,
