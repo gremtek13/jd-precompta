@@ -149,7 +149,8 @@ import { aujourdHuiAParis } from '../../src/lib/format'
 import { estLignePartagee, identiteLigne, planExportDossier, planReinsertion } from '../../src/lib/sauvegarde'
 import { categoriesCommunesDeLaSauvegarde, refusDesCategoriesCommunes } from '../../src/lib/categoriesCommunesALaRestauration'
 import type { SortiesDuRegistre } from '../../src/lib/sortieDImmobilisation'
-import { VEHICULES_AU_REEL_ABSENTS } from '../../src/lib/vehiculesAuReelDeLa2035'
+import { vehiculesAuReelPourLesMoteurs } from '../../src/lib/vehiculesAuReelDesMoteurs'
+import { vehiculeDeLaLigne, type VehiculeAuReelEnBase } from '../../src/lib/vehiculesAuReelVue'
 import { partsPersonnellesPourLesMoteurs } from '../../src/lib/partsPersonnellesDesMoteurs'
 import { sortieDeLaLigne, type SortieEnBase } from '../../src/lib/sortieDImmobilisationEnBase'
 import { ecrituresAEnvoyer, etatDeLaSortieEcrite } from '../../src/lib/etatDeLaSortieEcrite'
@@ -164,6 +165,7 @@ import { brancherLaPoche, supabase as poche } from './postgrestDePoche.mts'
 import { jouerLesGestesDeJanvier } from './gestesDeJanvier.mts'
 import { jouerLeParcours, type SuiteDuParcours } from './parcoursEnBase.mts'
 import { jouerLesRetraits } from './retraitsEnBase.mts'
+import { jouerLesCotisationsEtBiens, type SuiteDesCotisationsEtBiens } from './cotisationsEtBiensEnBase.mts'
 import { lireTout, type TrancheLue } from '../../src/lib/lectureComplete'
 import {
   RELEVE_CHANGE_DEPUIS_L_APERCU, memesLignes, phraseDeLaRelectureIncomplete, phraseDesPiecesEcritesDepuisLaLecture, piecesEcritesDepuisLaLecture,
@@ -512,6 +514,8 @@ interface Lu {
   libres: EcritureLibreDeLEtat[]; ecrituresLibres: EcrituresLibresDesExports
   /** Les sorties du registre, relues comme lib/sortiesDImmobilisationsLecture.ts les relit (`sortieDeLaLigne`). */
   sorties: SortieEnBase[]
+  /** Les véhicules aux frais réels, relus comme lib/vehiculesAuReelLecture.ts les relit (`vehiculeDeLaLigne`). */
+  vehiculesAuReel: VehiculeAuReelEnBase[]
 }
 function lire(): Lu {
   const t = (table: string, filtre = `dossier_id = '${DOSSIER}'`, ordre = 'id') => `'${table}', (select coalesce(json_agg(x order by ${ordre}), '[]') from ${table} x where ${filtre})`
@@ -521,7 +525,7 @@ function lire(): Lu {
     t('factures_emises'), t('facture_lignes', `facture_id in (select id from factures_emises where dossier_id = '${DOSSIER}')`, 'facture_id, ordre'),
     t('encaissements_factures'), t('encaissements_factures_taux', `encaissement_id in (select id from encaissements_factures where dossier_id = '${DOSSIER}')`, 'encaissement_id, taux'),
     t('emprunts'), t('controles_releves_bancaires'), t('sorties_d_immobilisations', `dossier_id = '${DOSSIER}'`, 'date_sortie, id'), t('comptes_bancaires'), t('exercices_valides', `dossier_id = '${DOSSIER}'`, 'annee'), t('soldes_reportes'),
-    t('ventilations_bancaires'), t('reglements_groupes'),
+    t('ventilations_bancaires'), t('reglements_groupes'), t('vehicules_au_reel', `dossier_id = '${DOSSIER}'`, 'annee, id'),
     `'ecritures_libres', (select coalesce(json_agg(x order by exercice, numero, id), '[]') from (select ${colonnesDesEcrituresLibres(true)} from ecritures_libres where dossier_id = '${DOSSIER}') x)`,
   ].join(', ')})`)
   const o = JSON.parse(json) as Record<string, unknown[]>
@@ -542,6 +546,7 @@ function lire(): Lu {
     exercices: o.exercices_valides as ExerciceValide[], soldesReportes: o.soldes_reportes as Lu['soldesReportes'],
     libres: libres as EcritureLibreDeLEtat[], ecrituresLibres, sorties: sorties as SortieEnBase[],
     ventilations: o.ventilations_bancaires as VentilationBancaire[], reglements: o.reglements_groupes as ReglementGroupe[],
+    vehiculesAuReel: (o.vehicules_au_reel as unknown[]).map((l) => { const v = vehiculeDeLaLigne(l, DOSSIER); if (v === null) throw new Error('Un véhicule aux frais réels n’a pas la forme que la section lit.'); return v }),
   }
 }
 
@@ -847,7 +852,12 @@ function ecranDeValidation(an: number, anneesValidees: number[], lu: Lu, citatio
   // les passe (useClotureDuDossier.ts). La répétition appelait la forme d'hier (les parts absentes) et des sorties tenues à la main
   // (celle de 9s seule) : une pièce à part s'y comptait entière, une sortie de 2026 n'y était pas.
   const sortiesLues: SortiesDuRegistre = { etat: 'lues', sorties: lu.sorties }
-  const declaration = calculerDeclaration2035(an, m.validees, lu.categories, lu.immobilisations, m.comptees, lu.vehicules, false, m.paiements, m.partsReleve, [], PLAN, m.ventes, pourLa2035Pret(m.pourLa2035), m.recettesDeCaisse, lu.ecrituresLibres, m.parts, sortiesLues, VEHICULES_AU_REEL_ABSENTS)
+  // Les véhicules aux frais réels lus comme la Clôture les passe (`vehiculesAuReelPourLesMoteurs`, 25/12/2026, 12k) : la répétition
+  // passait `VEHICULES_AU_REEL_ABSENTS`, et la location aux frais réels de 12e (son loyer non déductible « à saisir ») ne comptait ni
+  // en CC ni au préalable `vehicules-au-reel-a-reprendre`, que l'écran dit bloquant.
+  const vehiculesAuReel = vehiculesAuReelPourLesMoteurs({ dossierId: DOSSIER, etat: 'lus', lignes: lu.vehiculesAuReel, sortiesDuRegistre: sortiesLues }, DOSSIER)
+  if (vehiculesAuReel === null) throw new Error('Les véhicules aux frais réels ne se passent pas aux moteurs.')
+  const declaration = calculerDeclaration2035(an, m.validees, lu.categories, lu.immobilisations, m.comptees, lu.vehicules, false, m.paiements, m.partsReleve, [], PLAN, m.ventes, pourLa2035Pret(m.pourLa2035), m.recettesDeCaisse, lu.ecrituresLibres, m.parts, sortiesLues, vehiculesAuReel)
   const valeurs = valeursDesCases(declaration, AUCUNE_SAISIE_2035).valeurs
   const concordance = concordance2035(declaration, lu.brouillon, {
     piecesValidees: new Set(m.validees.map((x) => x.id)), piecesImmobilisees: new Set(lu.immobilisations.map((i) => i.piece_id ?? '')),
@@ -2270,6 +2280,26 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
     })
   }
 
+  // 12k. LES COTISATIONS ET LES IMMOBILISATIONS (`--cotisations-et-biens`, cotisationsEtBiensEnBase.mts) : l'avis choisi ligne par ligne,
+  // la prévisionnelle remplacée, la réunion, les modifications, les rapprochements, le compte personnel, la régularisation, l'échéance
+  // payée en janvier ; le bien acquis, le bien repris, les dotations, la cession, la mise au rebut, la location aux frais réels ; la
+  // 2035 recalculée à la main ; chaque geste défait puis refait ; et, après 12v, les retraits tentés sur l'exercice figé.
+  let suiteDesBiens: SuiteDesCotisationsEtBiens | null = null
+  if (args.includes('--cotisations-et-biens')) {
+    suiteDesBiens = await jouerLesCotisationsEtBiens({
+      an, dossier: DOSSIER, chef: CHEF, run: RUN, adresse: adresse!, compteBancaire: COMPTE_BANCAIRE, ouverture: OUVERTURE,
+      plan: PLAN_DES_SORTIES, modele: MODELE_DES_SORTIES, lire, banques: (l) => moteurs(l as Lu).banques,
+      ecran: async (l, valides) => ecranDeValidation(an, valides, l as Lu, await citationsDe(l as Lu, valides)),
+      jouer: (g) => jouer(g), bilan, constat, requete,
+      generer: async (etape, pieces) => {
+        const m = moteurs(lire())
+        const lignes = m.generation.lignes.filter((l) => l.piece_id !== null && pieces.includes(l.piece_id))
+        if (!(await generationRelueAvantDEcrire(etape, m.generation.pieces))) return null
+        return jouer(lignes.length === 0 ? [] : [{ tag: 'génération', corps: `insert into ecritures_brouillon (${colonnes(lignes)}) select ${colonnes(lignes)} from json_populate_recordset(null::ecritures_brouillon, ${js(lignes)}::json)` }])
+      },
+    })
+  }
+
   // La Clôture de 2026 : la 2035 compte la part professionnelle seule et la CFP en BS, la concordance avec les écritures tient.
   const lu8 = lire()
   const e26 = ecranDeValidation(an, [ANNEE], lu8, await citationsDe(lu8, [ANNEE]))
@@ -2305,6 +2335,7 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
       const relu = fecValideRelu(an)
       console.log(`  le FEC de ${an} relu des colonnes figées contre le FEC composé avant : ${comparerFec(relu, fec26, true)}`)
       suiteDuParcours?.juger(relu)
+      await suiteDesBiens?.apresLaValidation()
       const controle = controlerLeFec(new TextEncoder().encode(relu), { exercice: an })
       console.log(`  le contrôleur indépendant : ${controle.lignes.length} lignes, ${controle.ecritures} écritures, ${controle.vingtDeux ? '22' : '18'} champs, ${controle.fautes.length} faute(s)${controle.fautes.length ? ` (${controle.fautes.slice(0, 5).join(' | ')})` : ''}`)
       if (controle.fautes.length > 0) constat(`12v. le contrôleur indépendant trouve ${controle.fautes.length} faute(s) au FEC de ${an}`)
