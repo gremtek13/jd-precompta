@@ -360,14 +360,17 @@ describe('le message d’une erreur reçue ne sort d’aucune Edge Function (rè
     for (const e of CHAMPS_RECUS_ADMIS) expect(e.raison.length, e.extrait).toBeGreaterThan(20)
   })
 
+  // Les défauts plantés se jugent en quatre tests (25/12/2026) : réunis en un seul, ses relevés de la source dépassaient le délai
+  // d'un test sur la machine de la mise en ligne, qui a échoué là-dessus. Chaque attente d'avant est gardée, aucune n'est retirée.
+  const planter = (fonction: string, avant: string, apres: string) => liste.map((s) => {
+    if (s.fonction !== fonction) return s
+    expect(s.texte.split(avant).length - 1, `ancre introuvable ou ambiguë : ${avant}`).toBe(1)
+    return { ...s, texte: s.texte.replace(avant, apres) }
+  })
+
   it('n’est pas aveugle : il lit des reconnaissances admises, et voit chaque défaut planté', () => {
     const { lectures } = releve(liste)
     expect(lectures).toBeGreaterThanOrEqual(8)
-    const planter = (fonction: string, avant: string, apres: string) => liste.map((s) => {
-      if (s.fonction !== fonction) return s
-      expect(s.texte.split(avant).length - 1, `ancre introuvable ou ambiguë : ${avant}`).toBe(1)
-      return { ...s, texte: s.texte.replace(avant, apres) }
-    })
     const plantes: [string, string, string][] = [
       ['superpdp-emit', '(${citationDeLErreur(factureError)})', '(${factureError.message})'],
       ['send-email', 'erreurCompte.raison : citationDeLErreur(erreurCompte)', 'erreurCompte.raison : erreurCompte.message'],
@@ -379,6 +382,9 @@ describe('le message d’une erreur reçue ne sort d’aucune Edge Function (rè
       const { sorties } = releve(planter(fonction, avant, apres).filter((x) => x.fonction === fonction))
       expect(juger(sorties, EXCEPTIONS).filter((f) => f.startsWith(`${fonction}:`)), `${fonction} : ${apres}`).toHaveLength(1)
     }
+  })
+
+  it('voit l’erreur d’un résultat attendu passée entière, plantée dans trois fonctions', () => {
     // L'erreur d'un résultat attendu passée entière (relecture du 25/12/2026) : sous JSON.stringify, en propriété d'une réponse,
     // dans un gabarit (une AuthError est une `Error` : son texte porte le message du service).
     const entieres: [string, string, string][] = [
@@ -390,6 +396,9 @@ describe('le message d’une erreur reçue ne sort d’aucune Edge Function (rè
       const { exceptionsNues } = releve(planter(fonction, avant, apres).filter((x) => x.fonction === fonction))
       expect(exceptionsNues.filter((s) => s.fonction === fonction), `${fonction} : ${apres}`).toHaveLength(1)
     }
+  })
+
+  it('voit un champ reçu cité sans filtre de forme, planté dans trois fonctions', () => {
     // Un champ reçu cité sans filtre de forme (relecture adverse du 25/12/2026) : le code rangé dans une variable puis cité
     // (send-email, la forme d'avant), cité en repli d'un `||` (extract-piece), le motif du corps d'une réponse affecté à une
     // variable déclarée plus haut (evaluer-extraction, la forme d'avant).
@@ -402,6 +411,9 @@ describe('le message d’une erreur reçue ne sort d’aucune Edge Function (rè
       const { champsRecus } = releve(planter(fonction, avant, apres).filter((x) => x.fonction === fonction))
       expect(juger(champsRecus, CHAMPS_RECUS_ADMIS).filter((f) => f.startsWith(`${fonction}:`)), `${fonction} : ${apres}`).toHaveLength(1)
     }
+  })
+
+  it('juge les formes une à une, sur des sources d’essai', () => {
     const champs = releve([{ fonction: 'essai', texte: [
       'const corps = await r.json(); log(`${(await r.json()).error}`); json({ error: (await r.json()).msg })',
       'const { code } = erreur; console.error(code)',
