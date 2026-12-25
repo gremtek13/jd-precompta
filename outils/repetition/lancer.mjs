@@ -8,7 +8,9 @@
 // (importsEnBase.mts) ; `--revision`, les écritures libres et la révision des comptes sous la session de chaque compte
 // (revisionEnBase.mts) ; `--facturation`, la facturation, l'écran contre la base, geste par geste (facturationEnBase.mts) ;
 // `--deux-facteurs`, le second temps de la double authentification éprouvé sur une copie (deuxFacteursEnBase.mts) ;
-// `--espace-client`, les domaines de l'espace client case par case, sur deux sociétés (espaceClientEnBase.mts).
+// `--espace-client`, les domaines de l'espace client case par case, sur deux sociétés (espaceClientEnBase.mts) ;
+// `--cotisations-et-biens`, l'étape 12k d'enBase.mts : les cotisations et le registre d'un BNC en trésorerie, la 2035 recalculée à
+// la main (cotisationsEtBiensEnBase.mts), sous une horloge après le 31/12/2026 (faketime, la base et node).
 //
 // Le client de la base (src/lib/supabase.ts, qui lève sans variables d'environnement) est remplacé, à la résolution, par le
 // PostgREST de poche (postgrestDePoche.mts) : la sauvegarde et la restauration de l'application (lib/sauvegardeDonnees.ts)
