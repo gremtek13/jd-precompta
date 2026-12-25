@@ -8,7 +8,7 @@ import { supabase } from '../../lib/supabase'
 import { lireTout } from '../../lib/lectureComplete'
 import { ECHEANCES_CHANGEES_DEPUIS_LA_LECTURE, memesEcheances, phraseDeLaRelectureIncomplete, type EcheanceRelue } from '../../lib/relectureAvantDEcrire'
 import { anneeDe, aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
-import { fichierDejaPresent, hashFichier } from '../../lib/extraction'
+import { fichierDejaPresent, hashFichier, pdfTropLourdPourEtreLu } from '../../lib/extraction'
 import { lireAvantLeStockage } from '../../lib/lectureAuDepot'
 import { REFUS_D_UN_BORDEREAU_LU } from '../../lib/refusDesBordereaux'
 import { REFUS_D_UN_NUMERO_DE_SECURITE_SOCIALE_LU } from '../../lib/refusDesNumerosDeSecuriteSociale'
@@ -105,11 +105,22 @@ import { PHRASE_DES_COTISATIONS_DU_CONJOINT_COLLABORATEUR } from '../../lib/coti
 // `exerciceReclame` : l'exercice que le cabinet clôt encore (JANV-Q3, `exerciceEncoreReclame`, calculé par la page du dossier avec
 // les clôtures, les exercices validés et la première année tenue) — SANS valeur par défaut : la carte des paramètres le prend sous
 // « Toutes », et l'oublier rendrait l'année en cours d'hier au moment où le cabinet clôt la précédente.
-/** La phrase qui suit un avis déposé : ce que la lecture y a trouvé, à vérifier dans la carte qui suit. */
-function issueDUnAvisDepose(lues: number): string {
+/**
+ * La phrase qui suit un avis déposé : ce que la lecture y a trouvé, à vérifier dans la carte qui suit — ou qu'elle n'a pas abouti
+ * (relecture du 25/12/2026 : une lecture RATÉE — extract-piece qui refuse, répond en erreur ou sans réponse, un plafond, un
+ * délai — se disait « Aucune échéance n'y a été reconnue », comme un avis lu et vide ; « une lecture ratée se dit au dépôt »,
+ * lib/lectureDesPieces.ts). `lues` est nul quand la lecture n'a rien rendu ; `pdfTropLourd`, la seule cause connue d'avance.
+ * L'onglet n'offre pas de relecture : le remède est la saisie à la main, ou l'avis attaché à une échéance.
+ */
+function issueDUnAvisDepose(lues: number | null, pdfTropLourd: boolean): string {
+  const remede = 'saisissez-les ci-dessus, ou attachez l’avis à une échéance par la colonne « Pièce jointe » du tableau.'
+  if (lues === null) {
+    return pdfTropLourd
+      ? typo(`L’avis est déposé sans lecture — PDF de plus de 10 Mo : ses échéances n’ont pas été cherchées ; ${remede}`)
+      : typo(`L’avis est déposé, mais la lecture n’a pas abouti : ses échéances n’ont pas pu être cherchées ; ${remede}`)
+  }
   return lues === 0
-    ? typo('L’avis est déposé. Aucune échéance n’y a été reconnue : saisissez-les ci-dessus, ou attachez l’avis à une échéance '
-      + 'par la colonne « Pièce jointe » du tableau.')
+    ? typo(`L’avis est déposé et lu. Aucune échéance n’y a été reconnue : ${remede}`)
     : typo(`L’avis est déposé : ${accorderLeGroupe(lues, 'échéance[s] trouvée[s], à vérifier ci-dessous avant de [la|les] créer')}.`)
 }
 
@@ -855,7 +866,7 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
       const lues = extraction?.lecture_cotisation.echeances ?? []
       setEcheancesProposees(lues)
       setOrganismeDeLAvis('')
-      setIssueDuDepot(issueDUnAvisDepose(lues.length))
+      setIssueDuDepot(issueDUnAvisDepose(extraction ? lues.length : null, pdfTropLourdPourEtreLu(file)))
       // Toujours affiché (pas seulement à zéro résultat) : un document peut manquer une partie de
       // ses échéances (ex. l'année suivante) alors que le reste a bien été trouvé — invisible
       // autrement.
