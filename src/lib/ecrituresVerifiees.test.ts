@@ -148,6 +148,14 @@ const CONSOMMATEURS: Record<string, { nombre: number; raison: string }> = {
       + '`lib/especesDuClientHorsDesReprises.ts` attend la requête et lit son erreur : un refus, une valeur illisible ou une '
       + 'requête qui lève rendent une liste ILLISIBLE, que l’écran dit sans offrir aucun geste de la caisse, jamais un vide deviné',
   },
+  lireLesReglementsDuReleve: {
+    nombre: 1,
+    raison:
+      'ce n’est pas une écriture : `achats_regles_par_le_releve` LIT les factures d’achat que le relevé règle déjà, la lecture de '
+      + '« Mes achats », pour que « Mes pièces » n’offre pas de les payer en espèces (COURSES2-Q1). '
+      + '`lib/especesSurUnePieceRegleeParLeReleve.ts` attend la requête et lit son erreur : un refus, une valeur illisible ou une '
+      + 'requête qui lève rendent une lecture ILLISIBLE, et l’écran n’offre alors aucun geste de la caisse sur un achat',
+  },
   lireLesMissionsParLaFonction: {
     nombre: 1,
     raison:
