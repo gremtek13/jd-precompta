@@ -89,7 +89,7 @@ describe('REMEDE-PROP-Q1 : ce que la base fait d’une proposition à la suppres
 
   it('la proposition part en cascade avec son mouvement, et une écartée reste une ligne datée (`retire_le`)', () => {
     const table = sansCommentaires(lire('supabase/schema/20261010095439_banque_du_client.sql'))
-    const creation = /create table public\.justificatifs_proposes \(([\s\S]*?)\n\);/.exec(table)?.[1] ?? ''
+    const creation = /create table public\.justificatifs_proposes \(([\s\S]*?)\n\);/i.exec(table)?.[1] ?? ''
     expect(creation).toMatch(/ligne_bancaire_id uuid not null references public\.lignes_bancaires \(id\) on delete cascade/)
     expect(creation).toMatch(/\bretire_le timestamptz,/)
   })
@@ -98,7 +98,8 @@ describe('REMEDE-PROP-Q1 : ce que la base fait d’une proposition à la suppres
     const preparee = sansCommentaires(lire('supabase/preparees/20261226120000_retrait_d_un_import_de_releve.sql'))
     expect(preparee).toContain('exists (select 1 from public.justificatifs_proposes c where c.ligne_bancaire_id = m.id and c.retire_le is null)')
     const lecture = lire('src/lib/remedeDuReleveLecture.ts')
-    expect(lecture).toContain(".select('ligne_bancaire_id, retire_le', { count: 'exact' })")
+    expect(lecture).toMatch(/REMEDE_SANS_LES_PROPOSITIONS_ECARTEES_PREVU\s*\? 'ligne_bancaire_id, retire_le' : 'ligne_bancaire_id'\)/)
+    expect(lecture).toContain(".select(colonnesDesPropositions(), { count: 'exact' })")
     expect(lecture).toContain('justificatifs.lignes.filter((l) => l.retire_le == null)')
   })
 })
