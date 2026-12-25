@@ -939,15 +939,25 @@ describe('CotisationsTab — ce qu’un exercice validé a figé', () => {
     const bouton = await screen.findByRole('button', { name: 'Créer 1 échéance' })
     choisirLOrganismeDeLAvis()
     screen.getByText('1 échéance est datée d’un exercice validé : elle ne s’y ajoute plus, et ne sera pas créée.')
-    expect(screen.getByTitle('L\'exercice 2025 est validé : une échéance ne s’y ajoute plus.').textContent).toBe('Exercice validé')
-    let alerte = ''
-    vi.spyOn(window, 'alert').mockImplementation((m?: string) => { alerte = m ?? '' })
+    // La ligne figée : décochée, sa case grisée, sa raison dite sur elle AVANT le clic, hors du total et du bouton.
+    const caseFigee = screen.getByRole('checkbox', { name: /05\/12\/2025/ }) as HTMLInputElement
+    expect(caseFigee.checked).toBe(false)
+    expect(caseFigee.disabled).toBe(true)
+    expect(caseFigee.closest('tr')?.textContent).toContain('L\'exercice 2025 est validé : cette échéance ne se crée plus.')
+    expect(caseFigee.closest('tr')?.textContent).not.toMatch(/Non retenue/)
+    expect(screen.getByText(/Total des lignes cochées/).textContent?.replace(/\s/g, ' ')).toBe('Total des lignes cochées : 420,00 €')
+    // Un clic sur la case grisée ne la coche pas.
+    await act(async () => { fireEvent.click(caseFigee) })
+    expect(caseFigee.checked).toBe(false)
+    expect(screen.getByRole('button', { name: 'Créer 1 échéance' })).toBe(bouton)
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
     await act(async () => { bouton.click() })
 
     const creees = faux.insertions.filter((i) => i.table === 'cotisations_declarees')
     expect(creees).toHaveLength(1)
     expect(creees[0].valeur).toEqual([expect.objectContaining({ echeance: '2026-01-05' })])
-    expect(alerte).toBe('1 échéance prise en compte, 1 d’un exercice validé (ignorée) : une échéance ne s’y ajoute plus.')
+    // La ligne figée, dite avant le clic, n'était pas de la création : l'alerte ne la recompte pas.
+    expect(alerte).not.toHaveBeenCalled()
   })
 
   it('ne crée rien quand toutes les échéances lues sont d’un exercice validé', async () => {
@@ -960,6 +970,10 @@ describe('CotisationsTab — ce qu’un exercice validé a figé', () => {
     const bouton = await screen.findByRole('button', { name: 'Aucune échéance à créer' })
     choisirLOrganismeDeLAvis()
     expect(bouton.hasAttribute('disabled')).toBe(true)
+    const caseFigee = screen.getByRole('checkbox', { name: /05\/12\/2025/ }) as HTMLInputElement
+    expect(caseFigee.checked).toBe(false)
+    expect(caseFigee.disabled).toBe(true)
+    expect(screen.getByText(/Total des lignes cochées/).textContent?.replace(/\s/g, ' ')).toBe('Total des lignes cochées : 0,00 €')
     await act(async () => { bouton.click() })
     expect(faux.insertions.filter((i) => i.table === 'cotisations_declarees')).toHaveLength(0)
   })
