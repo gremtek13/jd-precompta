@@ -24,6 +24,13 @@ const citesPar = (lignes: readonly Citation[]): Set<string> =>
 /** Une pièce proposée, avec la date de son retrait (REMEDE-PROP-Q1, sous son drapeau levé seul). */
 type Proposition = Citation & { retire_le?: string | null }
 
+/** Les colonnes d'une pièce proposée que le remède lit : levé (REMEDE-PROP-Q1), la date de son retrait aussi, pour séparer celles
+ *  qui attendent des écartées ; baissé, celle d'hier. Lue à l'appel, jamais au chargement du module (l'accesseur des tests). */
+// Typée comme la liste levée : le typage des sélections ne lit pas une union, et `retire_le` est facultatif dans `Proposition`
+// (baissé, il n'arrive pas, et rien ne le lit).
+const colonnesDesPropositions = () => (REMEDE_SANS_LES_PROPOSITIONS_ECARTEES_PREVU
+  ? 'ligne_bancaire_id, retire_le' : 'ligne_bancaire_id') as 'ligne_bancaire_id, retire_le'
+
 /** Les propositions écartées (`retire_le` posé), comptées par mouvement : elles ne retiennent rien et partent avec lui. */
 function ecarteesPar(lignes: readonly Proposition[]): Map<string, number> {
   const parMouvement = new Map<string, number>()
@@ -49,13 +56,8 @@ export async function lireLesCitations(dossierId: string, ids: readonly string[]
         .eq('dossier_id', dossierId).in('ligne_bancaire_id', liste).order('id').range(debut, fin)),
       lireTout<Citation>((debut, fin) => supabase.from('precisions_mouvements').select('ligne_bancaire_id', { count: 'exact' })
         .eq('dossier_id', dossierId).in('ligne_bancaire_id', liste).order('id').range(debut, fin)),
-      // REMEDE-PROP-Q1 : levé, la date du retrait se lit avec la proposition, pour séparer celles qui attendent des écartées.
-      REMEDE_SANS_LES_PROPOSITIONS_ECARTEES_PREVU
-        ? lireTout<Proposition>((debut, fin) => supabase.from('justificatifs_proposes')
-          .select('ligne_bancaire_id, retire_le', { count: 'exact' })
-          .eq('dossier_id', dossierId).in('ligne_bancaire_id', liste).order('id').range(debut, fin))
-        : lireTout<Proposition>((debut, fin) => supabase.from('justificatifs_proposes').select('ligne_bancaire_id', { count: 'exact' })
-          .eq('dossier_id', dossierId).in('ligne_bancaire_id', liste).order('id').range(debut, fin)),
+      lireTout<Proposition>((debut, fin) => supabase.from('justificatifs_proposes').select(colonnesDesPropositions(), { count: 'exact' })
+        .eq('dossier_id', dossierId).in('ligne_bancaire_id', liste).order('id').range(debut, fin)),
       lireTout<Citation>((debut, fin) => supabase.from('paiements_assurance_maladie_mouvements')
         .select('ligne_bancaire_id', { count: 'exact' })
         .eq('dossier_id', dossierId).in('ligne_bancaire_id', liste).order('id').range(debut, fin)),
