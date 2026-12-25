@@ -137,7 +137,7 @@ function requete(sql: string): string {
   if (r.code !== 0) throw new Error(`Requête refusée : ${r.erreurs}\n${sql.slice(0, 400)}`)
   return r.sortie.trim()
 }
-const json = <T>(sql: string): T => JSON.parse(requete(sql)) as T
+const json = <T,>(sql: string): T => JSON.parse(requete(sql)) as T
 if (AUJOURDHUI <= '2027-01-31') throw new Error(`L’outil se joue sous une horloge de février 2027 au moins (libfaketime) : aujourd’hui ${AUJOURDHUI}.`)
 if (requete(`select (now() at time zone 'Europe/Paris')::date > '2027-01-31'`) !== 't') throw new Error('Le serveur de la réplique ne tourne pas sous une horloge de février 2027 au moins (libfaketime).')
 
@@ -803,7 +803,8 @@ console.log('\n══ E. LES DROITS : SANS « BANQUE », UN MEMBRE NON AFFECTÉ,
     const lus: string[] = []
     for (const t of tables) {
       const { data, error } = await poche.from(t).select('id').eq('dossier_id', S)
-      if (error || (data ?? []).length > 0) lus.push(`${t} ${error ? error.code : (data ?? []).length}`)
+      const n = Array.isArray(data) ? data.length : 0
+      if (error || n > 0) lus.push(`${t} ${error ? error.code : n}`)
     }
     attendu(`E2. ${qui} : aucune ligne des six tables lue`, lus.length === 0, lus.join(', '))
     if (compte !== CLIENT_SANS_BANQUE) refusDAcces(`E2. ${qui} : importer`, await rpc('importer_paiements_assurance_maladie', { p_dossier_id: S, p_import: unImport }, compte))
