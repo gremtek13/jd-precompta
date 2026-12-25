@@ -13,7 +13,8 @@
 // la main (cotisationsEtBiensEnBase.mts), sous une horloge après le 31/12/2026 (faketime, la base et node) ;
 // `--sauvegarde`, chaque dossier de la base sauvegardé, supprimé, restauré et comparé table par table (sauvegardeEnBase.mts) ;
 // `--ereporting`, l'e-reporting d'un redevable, l'écran contre la base, sous libfaketime au 05/11/2027 (ereportingEnBase.mts) ;
-// `--jour-j`, le document du jour J rejoué étape par étape (jourJEnBase.mts).
+// `--jour-j`, le document du jour J rejoué étape par étape (jourJEnBase.mts) ; `--bien-repris-et-deux-comptes`, le bien repris d'un
+// praticien et deux comptes au 512 partagé dès 2025, de la reprise à la validation de 2026 (bienReprisEtDeuxComptesEnBase.mts).
 //
 // Le client de la base (src/lib/supabase.ts, qui lève sans variables d'environnement) est remplacé, à la résolution, par le
 // PostgREST de poche (postgrestDePoche.mts) : la sauvegarde et la restauration de l'application (lib/sauvegardeDonnees.ts)
@@ -21,7 +22,8 @@
 import { pathToFileURL } from 'node:url'
 import { runnerImport } from 'vite'
 
-const outil = process.argv.includes('--imports') ? './importsEnBase.mts'
+const outil = process.argv.includes('--bien-repris-et-deux-comptes') ? './bienReprisEtDeuxComptesEnBase.mts'
+  : process.argv.includes('--imports') ? './importsEnBase.mts'
   : process.argv.includes('--revision') ? './revisionEnBase.mts'
   : process.argv.includes('--facturation') ? './facturationEnBase.mts'
   : process.argv.includes('--deux-facteurs') ? './deuxFacteursEnBase.mts'
