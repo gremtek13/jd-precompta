@@ -6,6 +6,7 @@ import { COMPTES_BANCAIRES_PREVUS } from './comptesBancaires'
 import { COUVERTURE_RELUE_PREVUE } from './couvertureRelue'
 import { comptesCouverts, moisRecusDuReleve } from './hausseDuChiffreDAffaires'
 import { lireTout } from './lectureComplete'
+import { comptesDeLaProjection, type CompteDeLaProjection } from './projectionAttendLeReleve'
 import { messageErreur } from './messageErreur'
 import type { LigneBancaire } from './types'
 
@@ -22,9 +23,12 @@ import type { LigneBancaire } from './types'
 // en a aucun — la projection (SIM-COUV-Q1 (A), lib/projectionAttendLeReleve.ts) n'attend pas un relevé d'avant lui. `lecteur` : le
 // client « Banque » (« Ma simulation ») lit les comptes par les colonnes que « Ma banque » lui montre (`lireLesComptesDuClient`),
 // jamais leur compte du plan ; le cabinet, par la lecture des comptes du dossier.
+// `parCompte` (SIM-COUV-Q2, préparée le 25/12/2026) : les mêmes comptes, un par un, chacun avec SON premier jour contrôlé et son nom
+// (dès deux comptes, le libellé que « Ma banque » montre) ; calculé des mêmes lectures, sans requête de plus, et lu par la projection
+// le seul drapeau `PROJECTION_ATTEND_PAR_COMPTE_PREVUE` levé.
 
 export type MoisRecus =
-  | { ok: true; recu: (mois: string) => boolean; premierJourControle: string | null }
+  | { ok: true; recu: (mois: string) => boolean; premierJourControle: string | null; parCompte: readonly CompteDeLaProjection[] }
   | { ok: false; motif: string }
 
 export async function lireLesMoisRecusDuReleve(dossierId: string, lecteur: 'cabinet' | 'client'): Promise<MoisRecus> {
@@ -55,7 +59,10 @@ export async function lireLesMoisRecusDuReleve(dossierId: string, lecteur: 'cabi
     if (!couverts.ok) return { ok: false, motif: couverts.motif }
     const debuts = controles.lignes.filter((c) => c.coherent && c.periode_debut !== null && c.periode_fin !== null)
       .map((c) => c.periode_debut as string).sort()
-    return { ok: true, recu: moisRecusDuReleve(couverts.comptes), premierJourControle: debuts[0] ?? null }
+    // `comptesCouverts` rend les comptes lus dans leur ordre : le nom se reprend au même rang, dès deux comptes seulement.
+    const noms = comptes.etat === 'lus' && comptes.comptes.length > 1 ? comptes.comptes.map((c) => c.libelle) : []
+    const parCompte = comptesDeLaProjection(couverts.comptes.map((c, i) => ({ ...c, nom: noms[i] ?? null })))
+    return { ok: true, recu: moisRecusDuReleve(couverts.comptes), premierJourControle: debuts[0] ?? null, parCompte }
   } catch (erreur) {
     return { ok: false, motif: messageErreur(erreur, 'la lecture des relevés contrôlés a échoué') }
   }

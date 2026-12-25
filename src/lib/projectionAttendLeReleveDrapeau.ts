@@ -5,3 +5,12 @@
 
 /** Levé le 25/12/2026 (SIM-COUV-Q1 (A)) ; baissé, les deux écrans d'hier, que leurs tests jouent encore par `vi.mock`. */
 export const PROJECTION_ATTEND_LE_RELEVE_PREVUE: boolean = true
+
+// SIM-COUV-Q2, PRÉPARÉE LE 25/12/2026 SUR LA RECOMMANDATION (A), PAS TRANCHÉE (lib/projectionAttendLeReleve.ts,
+// `attenteDeLaProjection`). Le défaut : le premier jour contrôlé était celui du DOSSIER, si bien qu'un second compte qui a des
+// mouvements mais aucun relevé contrôlé faisait taire la projection toute l'année (« Aucun mois n'est encore couvert »), faux pour
+// le compte principal. Levé, chaque compte n'est attendu qu'à partir de SON premier relevé contrôlé ; un compte qui n'en a aucun
+// n'est pas attendu, et l'écran le nomme. Baissé, la règle du dossier d'hier, à l'octet.
+
+/** Baissé jusqu'à la réponse du cabinet à SIM-COUV-Q2 ; levé, la règle compte par compte (A). */
+export const PROJECTION_ATTEND_PAR_COMPTE_PREVUE: boolean = false

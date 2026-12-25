@@ -35,7 +35,8 @@ import {
 } from '../../lib/versionDesReperes'
 import { PROJECTION_ATTEND_LE_RELEVE_PREVUE } from '../../lib/projectionAttendLeReleveDrapeau'
 import {
-  PROJECTION_AVANT_LES_RELEVES, PROJECTION_SANS_RELEVE_CONTROLE, PROJECTION_SANS_RELEVES_LUS, attenteDuReleve, phraseDeLAttenteAuCabinet,
+  PROJECTION_AVANT_LES_RELEVES, PROJECTION_SANS_RELEVE_CONTROLE, PROJECTION_SANS_RELEVES_LUS, attenteDeLaProjection, phraseDeLAttenteAuCabinet,
+  phraseDesComptesSansReleveAuCabinet,
 } from '../../lib/projectionAttendLeReleve'
 import { lireLesMoisRecusDuReleve, type MoisRecus } from '../../lib/exportParPeriodeLecture'
 import { MOTIF_DES_PARTS_PERSONNELLES, partsPersonnellesPourLesMoteurs, phraseDesPartsNonPartagees } from '../../lib/partsPersonnellesDesMoteurs'
@@ -298,7 +299,8 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
     : moisRecusDuDossier === null ? PROJECTION_AVANT_LES_RELEVES
       : !moisRecusDuDossier.ok ? PROJECTION_SANS_RELEVES_LUS
         : null
-  const attente = moisRecusDuDossier?.ok ? attenteDuReleve(aujourdHuiAParis(), modeComptable, moisRecusDuDossier.recu, moisRecusDuDossier.premierJourControle) : null
+  // SIM-COUV-Q2 (A), derrière `PROJECTION_ATTEND_PAR_COMPTE_PREVUE` : chaque compte attendu depuis SON premier relevé contrôlé.
+  const attente = moisRecusDuDossier?.ok ? attenteDeLaProjection(aujourdHuiAParis(), modeComptable, moisRecusDuDossier) : null
   const attendLeReleve = attente?.etat === 'attend' ? attente : null
   // Aucun relevé contrôlé au dossier (la précision du 24/12/2026) : la projection se calcule, sous une phrase qui le dit.
   const sansReleveControle = attente?.etat === 'sans_releve'
@@ -667,6 +669,9 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
         <div className="card" style={{ marginBottom: 20 }}>
           <h3 style={{ marginTop: 0 }}>Projection {projection.annee}</h3>
           {sansReleveControle && <p className="muted" data-testid="projection-sans-releve-controle">{PROJECTION_SANS_RELEVE_CONTROLE}</p>}
+          {attente !== null && attente.comptesSansReleve.length > 0 && (
+            <p className="muted" data-testid="projection-comptes-sans-releve">{phraseDesComptesSansReleveAuCabinet(attente.comptesSansReleve)}</p>
+          )}
           <p className="muted" style={{ marginTop: -8 }}>
             {projection.caProjete === null
               ? "Moins d'un mois écoulé depuis le 1er janvier : la projection attend la fin janvier — ramener "

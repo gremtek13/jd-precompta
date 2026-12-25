@@ -115,6 +115,21 @@ describe('les mois reçus de l’export par période (lib/exportParPeriodeLectur
     expect(sans.ok ? sans.premierJourControle : sans.motif).toBeNull()
   })
 
+  it('les comptes un par un (SIM-COUV-Q2) : un compte, sans nom ; deux, chacun son libellé et SON premier jour contrôlé, des mêmes lectures', async () => {
+    const un = await lireLesMoisRecusDuReleve(D, 'cabinet')
+    expect(un.ok ? un.parCompte.map((c) => [c.nom, c.premierJourControle]) : un.motif).toEqual([[null, '2026-01-01']])
+    const avant = faux.demandes.length
+    faux.tables.comptes_bancaires = nues([COMPTE, { ...COMPTE, id: 'cb-2', libelle: 'Livret', principal: false }])
+    faux.tables.lignes_bancaires = nues([...LIGNES, ligne({ id: 'l9', compte_bancaire_id: 'cb-2', date: '2026-02-10', montant: 5 })])
+    for (const lecteur of ['cabinet', 'client'] as const) {
+      const deux = await lireLesMoisRecusDuReleve(D, lecteur)
+      expect(deux.ok ? deux.parCompte.map((c) => [c.nom, c.premierJourControle, c.attendu('2026-03'), c.recu('2026-03')]) : deux.motif)
+        .toEqual([['Courant', '2026-01-01', true, true], ['Livret', null, true, false]])
+    }
+    // Rien de plus demandé à la base : trois lectures par appel, comme hier.
+    expect(faux.demandes.length - avant).toBe(6)
+  })
+
   it('baissé : les colonnes d’hier, à l’octet ; un mouvement retiré après le contrôle laisse son mois reçu, comme hier', async () => {
     faux.tables.lignes_bancaires = nues(SANS_L3)
     expect(await recus()).toEqual([true, true, true])

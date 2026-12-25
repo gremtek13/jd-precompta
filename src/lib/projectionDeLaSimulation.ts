@@ -6,7 +6,8 @@
 //
 // Un module PUR : ni base, ni horloge. Aux mots du client (le tutoiement, `MOTS_DU_CABINET`, projectionDeLaSimulation.test.ts).
 
-import { duMois, phraseDuDernierCouvert, type AttenteDuReleve } from './projectionAttendLeReleve'
+import { estAuPluriel } from './pluriel'
+import { desComptesNommes, duMois, lesComptesNommes, phraseDuDernierCouvert, type AttenteDuReleve, type AttenteParCompte } from './projectionAttendLeReleve'
 
 /**
  * Le motif qui fait taire la projection, ou nul : celui de la première des lectures DONT ELLE SE CALCULE qui n'est pas entière
@@ -39,3 +40,19 @@ export function phraseDeLAttenteAuClient(attente: Extract<AttenteDuReleve, { eta
 /** SIM-COUV-Q1 (A), la précision du 24/12/2026 : le dossier n'a aucun relevé contrôlé — la projection se calcule, et le dit. */
 export const SIMULATION_SANS_RELEVE_CONTROLE = 'Ton dossier n’a encore aucun relevé contrôlé : ta simulation compte ce qui est '
   + 'saisi, sans attendre le relevé, et compterait trop bas les recettes d’un relevé pas encore importé.'
+
+/** SIM-COUV-Q2 (A), préparée le 25/12/2026 derrière `PROJECTION_ATTEND_PAR_COMPTE_PREVUE` baissé (lib/projectionAttendLeReleve.ts) :
+ *  la simulation se calcule, et nomme le ou les comptes qu'elle n'attend pas faute d'aucun relevé contrôlé. */
+export function phraseDesComptesSansReleveAuClient(noms: readonly string[]): string {
+  const p = estAuPluriel(noms.length)
+  return `Ta simulation se calcule sans attendre ${lesComptesNommes(noms)}, qui ${p ? 'n’ont' : 'n’a'} encore aucun relevé contrôlé : `
+    + `${p ? 'leurs' : 'ses'} recettes sont celles des mouvements déjà importés, et seraient comptées trop bas s’il en manquait.`
+}
+
+/** SIM-COUV-Q2 (B), SANS APPELANT : la simulation se tait, et nomme le compte qui la retient. */
+export function phraseDeLAttenteNommeeAuClient(attente: Extract<AttenteParCompte, { etat: 'attend' }>): string {
+  const p = estAuPluriel(attente.comptesSansReleve.length)
+  return `Ta simulation attend le relevé ${duMois(attente.mois, false)} ${desComptesNommes(attente.comptesSansReleve)}, qui `
+    + `${p ? 'n’ont' : 'n’a'} encore aucun relevé contrôlé : tant que ce mois n’est pas couvert, tes recettes à ce jour seraient comptées `
+    + `trop bas, et ta projection avec elles. ${phraseDuDernierCouvert(attente.dernierCouvert)}`
+}
