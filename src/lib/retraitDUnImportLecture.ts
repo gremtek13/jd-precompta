@@ -1,0 +1,51 @@
+import { AUCUNE_CITATION } from './relevesRetenusParLeRemede'
+import type { CitationsDesMouvements } from './remedeDuReleve'
+import { lireLesCitations } from './remedeDuReleveLecture'
+import type { ControleDuRetrait } from './retraitDUnImport'
+import { supabase } from './supabase'
+
+// LA LECTURE ET LE GESTE DU RETRAIT D'UN IMPORT DE RELEVÉ (IMPORT-COMPTE-Q1 (A) ; lib/retraitDUnImport.ts), sous
+// `RETRAIT_D_UN_IMPORT_PREVU`, BAISSÉ, que seul l'onglet Banque lit : baissé, rien ici n'est appelé.
+
+/** Les identifiants d'une tranche de lecture : `in.(…)` voyage dans l'adresse de la requête, qu'un relevé de mille mouvements
+ *  dépasserait (trente-sept caractères par identifiant). */
+const TRANCHE = 100
+
+/**
+ * Ce qui cite les mouvements `ids` du dossier (les sept tables de `lireLesCitations`), LU EN ENTIER, tranche par tranche ; nul si
+ * une tranche est refusée, coupée ou partielle (ne rejette jamais) : le retrait attend alors une relecture.
+ */
+export async function lireLesCitationsDuRetrait(dossierId: string, ids: readonly string[]): Promise<CitationsDesMouvements | null> {
+  if (ids.length === 0) return AUCUNE_CITATION
+  const reunies = {
+    encaissements: new Set<string>(), ecritures: new Set<string>(), precisions: new Set<string>(), justificatifs: new Set<string>(),
+    assuranceMaladie: new Set<string>(), ventilations: new Set<string>(), reglementsGroupes: new Set<string>(),
+  }
+  for (let debut = 0; debut < ids.length; debut += TRANCHE) {
+    const lues = await lireLesCitations(dossierId, ids.slice(debut, debut + TRANCHE))
+    if (lues === null) return null
+    for (const cle of Object.keys(reunies) as (keyof typeof reunies)[]) for (const id of lues[cle]) reunies[cle].add(id)
+  }
+  return reunies
+}
+
+/** Ce que `retirer_import_de_releve` rend : la trace écrite et le nombre de mouvements retirés. */
+export interface RetraitFait { retrait: string; mouvements: number }
+
+/**
+ * Retire le contrôle `controle` et ses mouvements, s'il est TOUJOURS tel que l'écran l'a lu (sa période, son nombre de mouvements) :
+ * la fonction le rejuge en entier, sous les verrous du relevé, et refuse (23514) aux mots que l'écran a dits avant le clic. L'erreur
+ * se rend à l'écran, qui la dit (une coupure : peut-être fait) ; une réponse sans trace se rend nulle.
+ */
+export async function retirerLImportDuReleve(dossierId: string, controle: ControleDuRetrait, mouvementsLus: number) {
+  const { data, error } = await supabase.rpc('retirer_import_de_releve', {
+    p_dossier_id: dossierId,
+    p_controle_id: controle.id,
+    p_periode_debut_lue: controle.periode_debut,
+    p_periode_fin_lue: controle.periode_fin,
+    p_mouvements_lus: mouvementsLus,
+  })
+  const fait = data !== null && typeof data === 'object' && typeof (data as { retrait?: unknown }).retrait === 'string'
+    ? data as RetraitFait : null
+  return { data: fait, error }
+}

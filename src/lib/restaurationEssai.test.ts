@@ -53,6 +53,7 @@ import { DEDUCTIONS_DU_MEDECIN_PREVUES, TABLES_DES_DEDUCTIONS_DU_MEDECIN } from 
 import { CATEGORIES_COUVERTES_PREVUES, TABLES_DES_CATEGORIES_COUVERTES } from './categoriesCouvertesEnBase'
 import { NATURES_ET_SEUILS_PROPRES_PREVUS, TABLES_DES_NATURES_ET_SEUILS_PROPRES } from './franchiseParNature'
 import { RECETTES_D_AVANT_LA_REPRISE_PREVUES, TABLES_DES_RECETTES_D_AVANT_LA_REPRISE } from './recettesDAvantLaReprise'
+import { RETRAIT_D_UN_IMPORT_PREVU, TABLES_DU_RETRAIT_D_UN_IMPORT } from './retraitDUnImport'
 import { ENVOIS_RESERVES_EN_BASE, TABLES_DES_ENVOIS_DU_JOUR } from './envoisReserves'
 import { PAGES_LUES_A_LA_RECEPTION_EN_BASE, TABLES_DES_PAGES_DU_JOUR } from './pagesLuesALaReception'
 import {
@@ -1632,9 +1633,31 @@ function blocDesRecettesDAvantLaReprise(texte: string): BlocDesVehiculesAuReel {
   }
 }
 
-const avecLesBlocs = (texte: string): PlanDeLEssai => avecLesVehiculesAuReel(avecLesVehiculesAuReel(avecLesVehiculesAuReel(avecLesVehiculesAuReel(avecLesVehiculesAuReel(
+// LA TRACE DES IMPORTS RETIRÉS (IMPORT-COMPTE-Q1 (A), la préparée 128) : un bloc à part, du même gabarit, met sa table juste AVANT
+// `controles_releves_bancaires` — une table de la liste de départ, devant laquelle aucun autre bloc ne s'insère — ; son chemin
+// direct ; aucune vague. Joué ici avec les blocs autonomes, après celui des parts professionnelles.
+const MARQUE_DU_RETRAIT_D_UN_IMPORT = '-- ══ La trace des imports retirés (IMPORT-COMPTE-Q1 (A)) ══'
+
+function blocDuRetraitDUnImport(texte: string): BlocDesVehiculesAuReel {
+  const debut = texte.indexOf(MARQUE_DU_RETRAIT_D_UN_IMPORT)
+  const corps = debut < 0 ? '' : texte.slice(debut, texte.indexOf('end $$;', debut))
+  const chemins: PlanDeLEssai['chemins'] = {}
+  for (const m of corps.matchAll(/\('(\w+)','(\w+)',(?:null|'(\w+)'),(?:null|'(\w+)')\)/g)) {
+    chemins[m[1]] = { acces: m[2], parent: m[3] ?? null, colonne: m[4] ?? null }
+  }
+  return {
+    avant: /where o\.table_nom = '(\w+)';/.exec(corps)?.[1] ?? null,
+    tables: [...corps.matchAll(/values \(v_rang, '(\w+)'\)/g)].map((m) => m[1]),
+    chemins,
+    recule: corps.includes('set rang = -(rang + 1) where rang >= v_rang;') && corps.includes('set rang = -rang where rang < 0;'),
+    conditionne: corps.includes("if to_regclass('public.retraits_d_imports_de_releve') is not null then"),
+  }
+}
+
+const avecLesBlocs = (texte: string): PlanDeLEssai => avecLesVehiculesAuReel(avecLesVehiculesAuReel(avecLesVehiculesAuReel(avecLesVehiculesAuReel(avecLesVehiculesAuReel(avecLesVehiculesAuReel(
   avecLesVehiculesAuReel(avecLesBlocsSansLesVehicules(texte), blocDesVehiculesAuReel(texte)), blocDesDeductionsDuMedecin(texte)),
-blocDesCategoriesCouvertes(texte)), blocDesRecettesDAvantLaReprise(texte)), blocDesNaturesDeRecette(texte)), blocDesPartsProfessionnelles(texte))
+blocDesCategoriesCouvertes(texte)), blocDesRecettesDAvantLaReprise(texte)), blocDesNaturesDeRecette(texte)), blocDesPartsProfessionnelles(texte)),
+blocDuRetraitDUnImport(texte))
 
 /** Chaque écart entre ce que le script recopie et ce que le code exécute, dit en une phrase. */
 function ecartsAuCode(
@@ -1828,8 +1851,40 @@ describe('l’essai de restauration rejoue le plan du code', () => {
     ? avecLesVehiculesAuReel(courantSansLesNaturesDeRecette, naturesDeRecette) : courantSansLesNaturesDeRecette
   const partsProfessionnelles = blocDesPartsProfessionnelles(texteDeLEssai)
   // Les parts suivent le bloc des véhicules, dont elles prennent la table pour ancre : sans les véhicules au plan, rien n'entre.
-  const courant = PART_PROFESSIONNELLE_DES_BIENS_PREVUE
+  const courantSansLeRetrait = PART_PROFESSIONNELLE_DES_BIENS_PREVUE
     ? avecLesVehiculesAuReel(courantSansLesParts, partsProfessionnelles) : courantSansLesParts
+  const retraitDUnImport = blocDuRetraitDUnImport(texteDeLEssai)
+  const courant = RETRAIT_D_UN_IMPORT_PREVU ? avecLesVehiculesAuReel(courantSansLeRetrait, retraitDUnImport) : courantSansLeRetrait
+
+  it('le bloc de la trace des imports retirés : sa table, avant `controles_releves_bancaires`, conditionné, son chemin (IMPORT-COMPTE-Q1)', () => {
+    expect(retraitDUnImport).toEqual({
+      avant: 'controles_releves_bancaires', tables: [...TABLES_DU_RETRAIT_D_UN_IMPORT], recule: true, conditionne: true,
+      chemins: { retraits_d_imports_de_releve: { acces: 'direct', parent: null, colonne: null } },
+    })
+    const rang = ORDRE_RESTAURATION_PREVU.indexOf('controles_releves_bancaires')
+    expect(ORDRE_RESTAURATION_PREVU[rang - 1]).toBe('retraits_d_imports_de_releve')
+    expect(ORDRE_RESTAURATION_PREVU.indexOf('dossiers')).toBeLessThan(ORDRE_RESTAURATION_PREVU.indexOf('retraits_d_imports_de_releve'))
+    // Avant la copie des tables, et avant les options, comme les autres blocs autonomes.
+    expect(texteDeLEssai.indexOf(MARQUE_DU_RETRAIT_D_UN_IMPORT)).toBeLessThan(texteDeLEssai.indexOf(MARQUE_DES_OPTIONS_DES_CABINETS))
+    expect(texteDeLEssai.indexOf(MARQUE_DU_RETRAIT_D_UN_IMPORT))
+      .toBeLessThan(indiceSql(texteDeLEssai, "execute format('create table essai_restauration.%I (like public.%I"))
+    expect(courant.ordre.some((o) => o.table === 'retraits_d_imports_de_releve')).toBe(RETRAIT_D_UN_IMPORT_PREVU)
+    const sansLeBloc = texteDeLEssai.replace("if to_regclass('public.retraits_d_imports_de_releve') is not null then", 'if false then')
+    expect(blocDuRetraitDUnImport(sansLeBloc).conditionne).toBe(false)
+    const debut = texteDeLEssai.indexOf(MARQUE_DU_RETRAIT_D_UN_IMPORT)
+    const oublie = texteDeLEssai.slice(0, debut) + texteDeLEssai.slice(texteDeLEssai.indexOf('end $$;', debut) + 'end $$;'.length)
+    expect(ecartsAuCode(avecLesBlocs(oublie), ORDRE_RESTAURATION_PREVU, CHEMINS_DOSSIER_PREVUS,
+      TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES).join('\n')).toContain('retraits_d_imports_de_releve')
+    const ailleurs = texteDeLEssai.slice(0, debut)
+      + texteDeLEssai.slice(debut).replace("where o.table_nom = 'controles_releves_bancaires';", "where o.table_nom = 'cotisations_declarees';")
+    expect(blocDuRetraitDUnImport(ailleurs).avant).toBe('cotisations_declarees')
+    expect(ecartsAuCode(avecLesBlocs(ailleurs), ORDRE_RESTAURATION_PREVU, CHEMINS_DOSSIER_PREVUS,
+      TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES).join('\n')).toContain('_ordre diffère')
+    const sansChemin = texteDeLEssai.slice(0, debut)
+      + texteDeLEssai.slice(debut).replace("\n     ('retraits_d_imports_de_releve','direct',null,null);", '\n     (null);')
+    expect(ecartsAuCode(avecLesBlocs(sansChemin), ORDRE_RESTAURATION_PREVU, CHEMINS_DOSSIER_PREVUS,
+      TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES).join('\n')).toContain('_chemins : retraits_d_imports_de_releve manque')
+  })
 
   it('le bloc des parts professionnelles des biens : sa table, avant `vehicules_au_reel`, conditionné, son chemin (conception 71)', () => {
     expect(partsProfessionnelles).toEqual({
@@ -2758,6 +2813,7 @@ describe('l’essai de restauration rejoue le plan du code', () => {
       && !(TABLES_DES_DEDUCTIONS_DU_MEDECIN as readonly string[]).includes(t)
       && !(TABLES_DES_CATEGORIES_COUVERTES as readonly string[]).includes(t)
       && !(TABLES_DES_RECETTES_D_AVANT_LA_REPRISE as readonly string[]).includes(t)
+      && !(TABLES_DU_RETRAIT_D_UN_IMPORT as readonly string[]).includes(t)
       && !(TABLES_DES_NATURES_ET_SEUILS_PROPRES as readonly string[]).includes(t)
     const vaguesSansLesBlocs = TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES.filter((a) => horsDesBlocs(a.table))
     const ordreSansLesBlocs = ORDRE_RESTAURATION_PREVU.filter(horsDesBlocs)

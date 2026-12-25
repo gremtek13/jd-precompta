@@ -45,6 +45,7 @@ import { PART_PROFESSIONNELLE_DES_BIENS_PREVUE, TABLES_DES_PARTS_PROFESSIONNELLE
 import { DEDUCTIONS_DU_MEDECIN_PREVUES, TABLES_DES_DEDUCTIONS_DU_MEDECIN } from './deductionsDuMedecinEnBase'
 import { CATEGORIES_COUVERTES_PREVUES, TABLES_DES_CATEGORIES_COUVERTES } from './categoriesCouvertesEnBase'
 import { RECETTES_D_AVANT_LA_REPRISE_PREVUES, TABLES_DES_RECETTES_D_AVANT_LA_REPRISE } from './recettesDAvantLaReprise'
+import { RETRAIT_D_UN_IMPORT_PREVU, TABLES_DU_RETRAIT_D_UN_IMPORT } from './retraitDUnImport'
 import { NATURES_ET_SEUILS_PROPRES_PREVUS, TABLES_DES_NATURES_ET_SEUILS_PROPRES } from './franchiseParNature'
 import { EXERCICES_DECALES_PREVUS, TABLES_DES_EXERCICES } from './exercices'
 import { AFFECTATION_PREVUE, TABLES_DE_L_AFFECTATION } from './affectationDuResultat'
@@ -844,6 +845,20 @@ export function auPlanDesRecettesDAvantLaReprise(table: string, prevues: boolean
   return prevues || !(TABLES_DES_RECETTES_D_AVANT_LA_REPRISE as readonly string[]).includes(table)
 }
 
+// LA TRACE DES IMPORTS RETIRÉS (IMPORT-COMPTE-Q1 (A) ; migration `retrait_d_un_import_de_releve`, la préparée 128, PRÉPARÉE le
+// 25/12/2026) : une ligne par relevé importé que `retirer_import_de_releve` a retiré — ce que son contrôle disait, le nombre de ses
+// mouvements, leur somme, qui et quand. Sous le drapeau de la migration (`RETRAIT_D_UN_IMPORT_PREVU`, src/lib/retraitDUnImport.ts),
+// baissé : la production n'a pas la table, et la lire ferait échouer toute sauvegarde. Sa seule relation : le dossier, en cascade (le
+// compte n'est pas une clé : un compte se retire, la trace le nomme encore). Son rang : juste avant `controles_releves_bancaires`, une
+// place qu'aucun voisin ne fixe (la trace ne cite rien qu'il faille restaurer avant elle, aucun exercice ne la gèle). Toutes ses
+// colonnes redonnées par la restauration (l'insertion du super-administrateur, que sa garde laisse passer). Son chemin, direct ; sa
+// clé, la commune ; aucune vague. sauvegardeRetraitsDImportsDeReleve.test.ts éprouve le plan prévu et le plan du jour.
+
+/** Une table au plan, côté retrait d'un import de relevé : toutes, sauf la sienne tant que sa migration n'est pas en base. */
+export function auPlanDuRetraitDUnImport(table: string, prevu: boolean): boolean {
+  return prevu || !(TABLES_DU_RETRAIT_D_UN_IMPORT as readonly string[]).includes(table)
+}
+
 // LA CASE « PROFESSION À SEUILS PROPRES » ET LES NATURES DE RECETTE (TVA4-Q1 (A), TVA3-Q1 (A) ; migration
 // `natures_de_recette_et_seuils_propres`, la préparée 39, PAS APPLIQUÉE) : une ligne par dossier qui porte la case (sa clé, le
 // dossier), une ligne par catégorie dont le cabinet dit la nature pour ce dossier. Sous le drapeau de la migration
@@ -1054,6 +1069,7 @@ export function auPlanAujourdHui(table: string): boolean {
     && auPlanDesDeductionsDuMedecin(table, DEDUCTIONS_DU_MEDECIN_PREVUES)
     && auPlanDesCategoriesCouvertes(table, CATEGORIES_COUVERTES_PREVUES)
     && auPlanDesRecettesDAvantLaReprise(table, RECETTES_D_AVANT_LA_REPRISE_PREVUES)
+    && auPlanDuRetraitDUnImport(table, RETRAIT_D_UN_IMPORT_PREVU)
     && auPlanDesNaturesDeRecette(table, NATURES_ET_SEUILS_PROPRES_PREVUS)
     && auPlanDesExercices(table, EXERCICES_DECALES_PREVUS)
     && auPlanDeLAffectation(table, AFFECTATION_PREVUE)
@@ -1478,6 +1494,8 @@ export const RELATIONS_PREVUES: readonly Relation[] = [
   { enfant: 'categories_couvertes_par_les_2_pourcent', parent: 'categories', colonne: 'categorie_id', aLaSuppression: 'cascade' },
   // Les recettes d'avant la reprise (SORTIE151-Q1 (A) ; migration `recettes_d_avant_la_reprise`, préparée) : le dossier, en cascade.
   { enfant: 'recettes_d_avant_la_reprise', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
+  // La trace des imports retirés (IMPORT-COMPTE-Q1 (A) ; migration `retrait_d_un_import_de_releve`, préparée) : le dossier, en cascade.
+  { enfant: 'retraits_d_imports_de_releve', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
   // La case « profession à seuils propres » et les natures de recette (TVA4-Q1 (A), TVA3-Q1 (A) ; migration
   // `natures_de_recette_et_seuils_propres`, préparée) : le dossier, et la catégorie d'une nature, en cascade.
   { enfant: 'professions_a_seuils_propres', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
@@ -1733,6 +1751,9 @@ export const ORDRE_RESTAURATION_PREVU: readonly string[] = [
   // Les sauvegardes téléchargées (SAUVQ1-Q1) : une table du cabinet, après son dossier, à côté de l'autre trace du cabinet ; la
   // restauration d'un dossier la saute.
   'sauvegardes_telechargees',
+  // La trace des imports retirés (IMPORT-COMPTE-Q1 (A), préparée) : après le dossier, sa seule clé ; juste avant les contrôles
+  // des relevés, une place qu'aucun voisin ne fixe — l'essai de restauration l'y met.
+  'retraits_d_imports_de_releve',
   'controles_releves_bancaires',
   // Les paiements de l'assurance maladie (NOE3, en production) : après le dossier, l'import avant ses paiements ; une place
   // qu'aucun voisin ne fixe — l'essai de restauration les met après `controles_releves_bancaires`.
@@ -2448,6 +2469,7 @@ export const CHEMINS_DOSSIER_PREVUS: Readonly<Record<string, CheminDossier>> = {
   deductions_du_medecin: { acces: 'direct' },
   categories_couvertes_par_les_2_pourcent: { acces: 'direct' },
   recettes_d_avant_la_reprise: { acces: 'direct' },
+  retraits_d_imports_de_releve: { acces: 'direct' },
   professions_a_seuils_propres: { acces: 'direct' },
   natures_de_recette_pour_la_franchise: { acces: 'direct' },
   exercices: { acces: 'direct' },

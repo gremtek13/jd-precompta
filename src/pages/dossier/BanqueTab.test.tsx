@@ -187,6 +187,12 @@ vi.mock('../../lib/sensDesReglesIgnorees', async (original) => {
 // Plusieurs comptes bancaires (MCB2) : le drapeau `COMPTES_BANCAIRES_PREVUS` joué dans ses deux états ; baissé (le défaut),
 // l'import ne lit aucun compte et n'en écrit aucun, comme avant MCB ; levé, il lit `faux.comptesBancaires`.
 const drapeauDesComptes = vi.hoisted(() => ({ leve: false }))
+// IMPORT-COMPTE-Q1 (A), préparée le 25/12/2026 : le drapeau `RETRAIT_D_UN_IMPORT_PREVU`, BAISSÉ comme le vrai, levé par son bloc.
+const drapeauDuRetrait = vi.hoisted(() => ({ leve: false }))
+vi.mock('../../lib/retraitDUnImport', async (original) => {
+  const module = await original<typeof import('../../lib/retraitDUnImport')>()
+  return { ...module, get RETRAIT_D_UN_IMPORT_PREVU() { return drapeauDuRetrait.leve } }
+})
 vi.mock('../../lib/comptesBancaires', async (original) => {
   const module = await original<typeof import('../../lib/comptesBancaires')>()
   return { ...module, get COMPTES_BANCAIRES_PREVUS() { return drapeauDesComptes.leve } }
@@ -518,6 +524,15 @@ vi.mock('../../lib/supabase', async () => {
   // relevé ce que la vraie fonction écrit — la catégorie et le statut, l'écriture n'étant pas relue ici.
   function rpc(nom: string, args: Record<string, unknown>) {
     faux.rpcs.push({ nom, args })
+    // IMPORT-COMPTE-Q1 (A), la préparée n° 128 : le contrôle et ses mouvements retirés, la trace rendue.
+    if (nom === 'retirer_import_de_releve') {
+      const k = (faux.controlesReleves ?? []).find((c) => c.id === args.p_controle_id)
+      if (k === undefined) return Promise.resolve({ data: null, error: { code: '23514', message: 'Ce relevé n\'est plus celui que vous avez lu.' } })
+      const retires = faux.lignes.filter((l) => l.compte_bancaire_id === k.compte_bancaire_id && l.source_fichier === k.source_fichier)
+      faux.lignes = faux.lignes.filter((l) => !retires.includes(l))
+      faux.controlesReleves = (faux.controlesReleves ?? []).filter((c) => c.id !== k.id)
+      return Promise.resolve({ data: { retrait: 'trace-1', mouvements: retires.length }, error: null })
+    }
     if (faux.erreurRpc) return Promise.resolve({ data: null, error: { message: faux.erreurRpc } })
     if (faux.erreurRpcAuRang === faux.rpcs.length) return Promise.resolve({ data: null, error: { message: 'refus simulé au rang' } })
     if (nom === 'affecter_mouvements_bancaires') {
@@ -9607,5 +9622,66 @@ describe('IMPORT-TARDIF-Q1 — une opération dans un mois qu’un relevé contr
     await act(async () => { bouton.click() })
     expect(confirmations).toEqual([])
     await waitFor(() => expect(inserees()).toEqual(['PRLV SEPA ORANGE', 'VIR CPAM FICTIVE']))
+  })
+})
+
+// IMPORT-COMPTE-Q1 (A), préparée le 25/12/2026 (lib/retraitDUnImport.ts, la préparée n° 128) : un relevé du compte principal importé
+// sous le second compte (le cas 6d de outils/repetition/importsEnBase.mts). Baissé, la carte « Relevés importés » n'est pas montée et
+// la phrase de l'import dit le seul remède d'aujourd'hui ; levé, la carte, son retrait, puis le même fichier sous le bon compte.
+describe('IMPORT-COMPTE-Q1 — « Relevés importés » et le retrait d’un import sous le mauvais compte', () => {
+  afterEach(() => { drapeauDuRetrait.leve = false })
+  const CSV = 'Date;Libellé;Montant\n02/06/2025;PRLV SEPA FOURNISSEUR;-100,00\n05/06/2025;VIR CLIENT DUPONT;250,00\n'
+  const PRINCIPAL = { id: 'cb-p', libelle: 'Compte principal', principal: true, fin_d_identifiant: null, compte: null, compte_propre_depuis: null, ouvert_le: null, clos_le: null }
+  const SECOND = { id: 'cb-s', libelle: 'Compte pro bis', principal: false, fin_d_identifiant: null, compte: '512100', compte_propre_depuis: '2026-01-01', ouvert_le: null, clos_le: null }
+  const JUIN: ControleReleveBancaire = {
+    id: 'k-juin', dossier_id: 'dossier-de-test', compte_bancaire_id: 'cb-s', source_fichier: 'releve-juin.csv', solde_initial: 1000,
+    solde_final: 1150, somme_mouvements: 150, ecart: 0, coherent: true, periode_debut: '2025-06-02', periode_fin: '2025-06-05',
+    created_at: '2025-07-01T08:00:00Z', convention_du_solde: 'matin',
+  }
+  function sousLeMauvaisCompte() {
+    reinitialiser()
+    drapeauDesComptes.leve = true
+    faux.comptesBancaires = [PRINCIPAL, SECOND]
+    faux.lignes = [
+      ligneDeTest({ id: 'l-1', compte_bancaire_id: 'cb-s', source_fichier: 'releve-juin.csv', created_at: '2025-07-01T08:00:00Z' }),
+      ligneDeTest({ id: 'l-2', compte_bancaire_id: 'cb-s', date: '2025-06-05', montant: 250, libelle: 'VIR CLIENT DUPONT', source_fichier: 'releve-juin.csv', created_at: '2025-07-01T08:00:00Z' }),
+    ]
+    faux.controlesReleves = [JUIN]
+  }
+  async function deposerSousLePrincipal() {
+    const champ = document.querySelector('input[type=file][accept^=".csv,text/csv"]') as HTMLInputElement
+    await act(async () => { fireEvent.change(champ, { target: { files: [new File([CSV], 'releve-juin.csv')] } }) })
+    await screen.findByRole('button', { name: BOUTON_D_IMPORT })
+    const liste = await screen.findByLabelText('Compte bancaire dont ce relevé est l’extrait')
+    await act(async () => { fireEvent.change(liste, { target: { value: 'cb-p' } }) })
+  }
+
+  it('baissé : aucune carte, et la phrase de l’import dit de renommer le fichier', async () => {
+    sousLeMauvaisCompte()
+    rendre()
+    await deposerSousLePrincipal()
+    expect(screen.getByText(/Le relevé « releve-juin\.csv » est déjà importé sous le compte « Compte pro bis » : .* renommez le fichier avant de l’importer ; sinon/)).toBeTruthy()
+    expect(screen.queryByText('Relevés importés (1)')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Retirer cet import' })).toBeNull()
+  })
+
+  it('levé : la carte offre le retrait ; retiré, l’onglet se relit, et le même fichier s’importe sous le bon compte', async () => {
+    sousLeMauvaisCompte()
+    drapeauDuRetrait.leve = true
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    vi.spyOn(window, 'alert').mockImplementation(() => {})
+    rendre()
+    await deposerSousLePrincipal()
+    expect(screen.getByText(/retirez d’abord cet import \(carte « Relevés importés », plus bas\), ou renommez le fichier/)).toBeTruthy()
+    const bouton = await screen.findByRole('button', { name: 'Retirer cet import' })
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(faux.rpcs.filter((r) => r.nom === 'retirer_import_de_releve')).toEqual([{ nom: 'retirer_import_de_releve', args: {
+      p_dossier_id: 'dossier-de-test', p_controle_id: 'k-juin', p_periode_debut_lue: '2025-06-02', p_periode_fin_lue: '2025-06-05', p_mouvements_lus: 2,
+    } }]))
+    expect(await screen.findByText(/^Import retiré : « releve-juin\.csv » et 2 mouvements ne sont plus sous le compte « Compte pro bis »/)).toBeTruthy()
+    // Relu : plus aucun relevé contrôlé, la carte s'efface, et le nom du fichier est libre sous le principal.
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Retirer cet import' })).toBeNull())
+    await waitFor(() => expect(screen.queryByText(/est déjà importé sous le compte « Compte pro bis »/)).toBeNull())
+    expect(screen.getByRole('button', { name: /Importer 2 lignes/ }).hasAttribute('disabled')).toBe(false)
   })
 })

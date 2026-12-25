@@ -748,6 +748,11 @@ const ECRANS: Ecran[] = [
 // Les fichiers qui parlent à la base sans RIEN lire au montage : ils lisent ou écrivent sur un geste, ou reçoivent leurs
 // données de l'écran qui les ouvre (et qui, lui, est monté ici). Chacun avec sa raison.
 const SANS_LECTURE_AU_MONTAGE: Record<string, string> = {
+  'pages/dossier/RetraitDUnImport.tsx': 'BanqueTab (monté ici) la monte avec le drapeau `RETRAIT_D_UN_IMPORT_PREVU` (baissé, la préparée '
+    + '128 pas appliquée : elle ne rend ni ne lit rien) ; elle ne lit rien au montage — les relevés contrôlés, les mouvements et les '
+    + 'comptes viennent de l’onglet, lus en entier par lui, une lecture partielle n’offrant aucun geste —, ne lit ce qui cite les '
+    + 'mouvements d’un relevé qu’au clic, et n’écrit que sur « Retirer cet import », après la confirmation, sous son verrou '
+    + '(RetraitDUnImport.test.tsx, et BanqueTab.test.tsx pour le drapeau dans ses deux états)',
   'pages/dossier/BiensMixtesDeLaCaseCC.tsx': 'ne lit rien : reçoit de Clôture (montée ici) la réintégration des biens mixtes que sa 2035 '
     + 'a calculée, et n’en dit que des phrases ; le relevé la voit par `partProfessionnelleDesBiensDesMoteurs`, qui n’importe de la lecture '
     + 'que son TYPE ; rien rendu sans part de l’exercice, donc rien le drapeau baissé (partProfessionnelleDesBiensDesMoteurs.test.ts)',

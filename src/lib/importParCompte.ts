@@ -1,5 +1,6 @@
 import type { CompteBancaire } from './comptesBancaires'
 import { formatDate } from './format'
+import { RETRAIT_D_UN_IMPORT_PREVU } from './retraitDUnImport'
 import { accorderLeGroupe, formeDuGroupe, nombreEcrit } from './pluriel'
 
 // L'IMPORT D'UN RELEVÉ PAR COMPTE BANCAIRE (ligne 26.6, lot MCB2 ; MCB-Q1 à Q8, tranchées le 11/11/2026). Le récit :
@@ -79,7 +80,10 @@ export function refusDuCompte(c: CompteDeLImport): string | null {
   if (c.cas === 'retenu') return c.raison
   if (c.cas === 'a_choisir') {
     return `Ce dossier tient ${c.comptes.length} comptes bancaires : choisissez celui dont ce relevé est l’extrait avant d’importer — `
-      + 'aucun n’est pris par défaut, et un mouvement importé sous le mauvais compte ne se retire pas.'
+      + (RETRAIT_D_UN_IMPORT_PREVU
+        ? 'aucun n’est pris par défaut, et un relevé importé sous le mauvais compte ne se retire ensuite en entier (carte « Relevés '
+          + 'importés ») que tant qu’aucun de ses mouvements n’est rapproché, classé ou écrit.'
+        : 'aucun n’est pris par défaut, et un mouvement importé sous le mauvais compte ne se retire pas.')
   }
   return null
 }
@@ -123,9 +127,24 @@ export function refusDuNomDuFichier(
     return null
   }
   const libelle = lecture.etat === 'lus' ? lecture.comptes.find((k) => k.id === autre.compte_bancaire_id)?.libelle : undefined
-  return `Le relevé « ${nom} » est déjà importé sous ${libelle === undefined ? 'un autre compte bancaire du dossier' : `le compte « ${libelle} »`} : `
-    + `le nom d’un fichier de relevé est unique dans le dossier. S’il est bien l’extrait de « ${c.compte.libelle} », renommez le `
-    + 'fichier avant de l’importer ; sinon, choisissez le compte dont il est l’extrait.'
+  const sous = libelle === undefined ? 'un autre compte bancaire du dossier' : `le compte « ${libelle} »`
+  // IMPORT-COMPTE-Q1 : le remède. Aujourd'hui, renommer le fichier ; la préparée n° 128 en base (`RETRAIT_D_UN_IMPORT_PREVU`), le
+  // retrait de l'import sous l'autre compte, puis le même fichier.
+  const remede = RETRAIT_D_UN_IMPORT_PREVU
+    ? `S’il est bien l’extrait de « ${c.compte.libelle} », retirez d’abord cet import (carte « Relevés importés », plus bas), ou `
+      + 'renommez le fichier avant de l’importer ; sinon, choisissez le compte dont il est l’extrait.'
+    : `S’il est bien l’extrait de « ${c.compte.libelle} », renommez le fichier avant de l’importer ; sinon, choisissez le compte dont il `
+      + 'est l’extrait.'
+  // Le nom n'est plus tenu que par le contrôle (ses mouvements retirés un à un, ou tous reconnus comme déjà présents à son import) :
+  // l'écran disait « déjà importé », et le cabinet qui venait d'en retirer chaque mouvement ne voyait pas pourquoi (le cas 6d de
+  // outils/repetition/importsEnBase.mts, 25/12/2026).
+  const parSesMouvements = lignes.some((l) => l.source_fichier === nom && l.compte_bancaire_id === autre.compte_bancaire_id)
+  if (!parSesMouvements) {
+    return `Aucun mouvement du relevé « ${nom} » ne reste sous ${sous}, mais son contrôle de solde y est encore : le nom d’un fichier `
+      + `de relevé est unique dans le dossier, et ce contrôle le garde${RETRAIT_D_UN_IMPORT_PREVU ? ''
+        : ' — aucun geste de l’application ne retire aujourd’hui ce contrôle'}. ${remede}`
+  }
+  return `Le relevé « ${nom} » est déjà importé sous ${sous} : le nom d’un fichier de relevé est unique dans le dossier. ${remede}`
 }
 
 /** Le refus d'un fichier dont le nom est déjà celui d'un AUTRE relevé contrôlé du dossier (la répétition en base, 25/12/2026). Le

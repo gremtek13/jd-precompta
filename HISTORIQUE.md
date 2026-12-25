@@ -62584,3 +62584,21 @@ couvert », le premier jour contrôlé étant celui du dossier. `proposer-catego
 - B3, un second compte clos le 30/06/2025 : son solde viré au principal, le virement interne au 580, validation de 2025, le 512 reporté égal à la somme des relevés.
 - Défaut établi et corrigé (module) : un relevé CSV de la Caisse d'Épargne d'un seul jour (du = au) inversait ses soldes de période — la banque écrit la fin avant le début, et le tri par date de `controlerSolde` est stable ; en base, solde initial 1 918, final 1 920, écart −4, incohérent. `interpreterReleve` garde le rang de chaque solde de période et range le début avant la fin ; test vu rouge d'abord (`importReleveBanques.test.ts`).
 - Aucune migration nécessaire.
+
+### 25/12/2026 — IMPORT-COMPTE-Q1 (A) : LE RETRAIT D'UN IMPORT DE RELEVÉ (LA PRÉPARÉE 128, PAS APPLIQUÉE)
+
+(Agent architecte ; une copie de c182_334, supprimée ; la production lue seulement : 337 migrations, 45 contrôles, aucun mouvement hors de la
+période de son contrôle, aucun fichier importé en deux fois.) Le constat du cas 6d de `--imports` : un relevé importé sous le mauvais compte
+d'un dossier à deux comptes ne se répare pas, son contrôle (unique par dossier et nom de fichier) restant sous ce compte, et le même fichier
+se refuse sous le bon (`poser_compte_bancaire`, 23514). La préparée 128 `retrait_d_un_import_de_releve` (à coller : `delete from` ; garde de
+tête sur neuf corps de la production) pose `retirer_import_de_releve(dossier, contrôle, début et fin lus, nombre lu)`, au cabinet du dossier
+seul, tout ou rien, sous le verrou partagé de la validation, puis la ligne du contrôle, puis ses mouvements dans l'ordre de leurs
+identifiants : le contrôle part avec les mouvements de son compte qui portent son nom de fichier, la seule marque d'un import (une colonne de
+lien écartée : l'import n'est pas une fonction, les mouvements d'hier n'en auraient pas), et une trace reste, sans libellé ni montant d'un
+mouvement (`retraits_d_imports_de_releve` : garde `security definer`, porte, restrictive sous condition, au plan derrière son drapeau). Ses
+refus, dans l'ordre, aux mots du module : le relevé changé depuis sa lecture, sans nom, de la connexion bancaire, d'un exercice validé ; un
+mouvement lié (le jugement de la 62 recopié, confronté à son corps par l'essai), une précision ou une proposition (plus strict que la 62,
+comme le remède du relevé) ; un autre relevé du compte qui ne tiendrait plus (la règle de `couverture_du_releve`, relue avant et après).
+Joué : l'essai, 0 en faute sur 34, 13 mutations sur 13 ; deux fois (refusée), son retour (la signature d'avant), `rls.sql` sans faute ; à deux
+sessions, le retrait attend « Associer » puis se refuse, « Associer » attend le retrait puis ne trouve plus rien, un réimport concurrent reste
+entier ; `--imports`, 181 verdicts sans défaut avec elle, 172 sans. Restent IMPORT-COMPTE-Q2 à Q4 et le collage, au cabinet.
