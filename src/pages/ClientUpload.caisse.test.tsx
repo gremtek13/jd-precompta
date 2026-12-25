@@ -26,6 +26,13 @@ const MOI = 'u-client'
 
 const faux = vi.hoisted(() => ({
   avecCaisse: true,
+  // Les cases « Achats » et « Dossier » sur la société affichée : « Mes pièces » lit alors les factures d'achat que le relevé
+  // règle (COURSES2-Q1, `achats_regles_par_le_releve`) ; sans elles, rien ne se lit.
+  avecAchats: false,
+  reglees: [] as unknown,
+  reglementsRefuses: false,
+  retenirReglements: false,
+  reglementsEnAttente: [] as (() => void)[],
   droits: {} as unknown,
   pieces: [] as Record<string, unknown>[],
   operations: [] as Record<string, unknown>[],
@@ -48,7 +55,7 @@ vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({
     dossierActifId: 'd1',
     session: { user: { id: 'u-client' }, access_token: 'jeton-fictif' },
-    droitsParDossier: { d1: { ventes: false, banque: false, caisse: faux.avecCaisse } },
+    droitsParDossier: { d1: { ventes: false, banque: false, caisse: faux.avecCaisse, achats: faux.avecAchats, dossier: faux.avecAchats } },
   }),
 }))
 
@@ -109,6 +116,14 @@ vi.mock('../lib/supabase', async () => {
         // Les pièces que la caisse du client ne règle pas (A8Q5Q3Q2Q2-Q1, en production depuis le 16/11/2026) : une lecture,
         // aucune ici (ClientUpload.especesHorsDesReprises.test.tsx les joue).
         if (nom === 'pieces_hors_de_la_caisse_du_client') return Promise.resolve({ data: [], error: null })
+        // Les factures d'achat que le relevé règle (COURSES2-Q1) : des identifiants, ou le refus de la fonction.
+        if (nom === 'achats_regles_par_le_releve') {
+          faux.lectures.push(nom)
+          const repondre = () => (faux.reglementsRefuses
+            ? { data: null, error: { message: 'Accès refusé à ce dossier.', code: '42501' } } : { data: faux.reglees, error: null })
+          if (faux.retenirReglements) return new Promise((r) => { faux.reglementsEnAttente.push(() => r(repondre())) })
+          return Promise.resolve(repondre())
+        }
         // Les honoraires que le cabinet a déposés (ligne 47, LM8, en production depuis le 12/11/2026) : une lecture, aucun ici
         // (ClientUpload.honoraires.test.tsx les joue).
         if (nom === 'honoraires_deposes_au_dossier') return Promise.resolve({ data: [], error: null, count: 0 })
@@ -145,6 +160,11 @@ const jour = (o: Partial<JourDeLaCaisseDuClient>): Record<string, unknown> => ({
 // Trois pièces : un achat (sans paiement), une vente, une note de frais ; une caisse de 100 € reportés au 1er janvier 2025.
 function poser() {
   faux.avecCaisse = true
+  faux.avecAchats = false
+  faux.reglees = []
+  faux.reglementsRefuses = false
+  faux.retenirReglements = false
+  faux.reglementsEnAttente = []
   faux.droits = { cabinet: false, membre: true, ventes: false, banque: false, caisse: true }
   faux.pieces = [
     piece({}),
@@ -465,5 +485,73 @@ describe('avec la case « Caisse »', () => {
     const phrase = 'Ta caisse est lue ici depuis le 01/01/2025 : pour un paiement plus ancien, demande à ton cabinet.'
     expect(screen.getAllByText(phrase).length).toBeGreaterThan(0)
     expect(document.body.textContent).not.toMatch(/relis ta caisse/)
+  })
+})
+
+// COURSES2-Q1 (25/12/2026, lib/especesSurUnePieceRegleeParLeReleve.ts) : une facture d'achat que le relevé règle déjà ne se paie
+// plus en espèces depuis « Mes pièces », pour l'accès « Achats » et « Dossier » qui lit `achats_regles_par_le_releve`.
+describe('une facture d’achat que le relevé règle déjà', () => {
+  const ACHAT = 'c0c0e740-0000-4000-8200-000000000001'
+  // La phrase, quelle que soit sa typographie (l'espace avant les deux-points, l'apostrophe).
+  const reglee = /^Ton cabinet a déjà enregistré le règlement de cette pièce\s:\sun paiement en espèces la réglerait deux fois\. Si tu l.as vraiment réglée en espèces, dis-le à ton cabinet\.$/
+  beforeEach(() => {
+    faux.avecAchats = true
+    faux.pieces = [piece({ id: ACHAT }), piece({ id: 'p2', nom_fichier: 'note-honoraires.pdf', type_piece: 'vente', created_at: '2026-03-04T09:00:00Z' })]
+  })
+
+  it('sans « Achats » : rien ne se lit, le geste comme hier', async () => {
+    faux.avecAchats = false
+    faux.reglees = [ACHAT]
+    await monter()
+    await within(ligneDe('facture-fournisseur.pdf')).findByRole('button', { name: 'Je l’ai payée en espèces' })
+    expect(faux.lectures).not.toContain('achats_regles_par_le_releve')
+  })
+
+  it('réglée : ni le geste ni le formulaire, la phrase sur sa ligne, sans un mot de la banque ; la vente garde le sien', async () => {
+    faux.reglees = [ACHAT]
+    await monter()
+    await within(ligneDe('note-honoraires.pdf')).findByRole('button', { name: 'Je l’ai encaissée en espèces' })
+    expect(within(ligneDe('facture-fournisseur.pdf')).queryByRole('button', { name: /espèces/ })).toBeNull()
+    expect(within(ligneDe('facture-fournisseur.pdf')).getByText(reglee)).toBeTruthy()
+    expect(within(ligneDe('facture-fournisseur.pdf')).getByText(reglee).closest('tr')?.textContent).not.toMatch(/relevé|rapproch|banque/i)
+    expect(faux.lectures.filter((l) => l === 'achats_regles_par_le_releve')).toHaveLength(1)
+    expect(motsDuCabinet(document.body.textContent ?? '')).toEqual([])
+  })
+
+  it('pas réglée : le geste comme hier', async () => {
+    faux.reglees = []
+    await monter()
+    await within(ligneDe('facture-fournisseur.pdf')).findByRole('button', { name: 'Je l’ai payée en espèces' })
+    expect(screen.queryByText(reglee)).toBeNull()
+  })
+
+  it('la lecture pas encore revenue : aucun geste sur l’achat, aucune phrase d’échec ; puis le geste', async () => {
+    faux.retenirReglements = true
+    await monter()
+    await within(ligneDe('note-honoraires.pdf')).findByRole('button', { name: 'Je l’ai encaissée en espèces' })
+    expect(within(ligneDe('facture-fournisseur.pdf')).queryByRole('button', { name: /espèces/ })).toBeNull()
+    expect(screen.queryByText(/n’a pas pu être lu/)).toBeNull()
+    await act(async () => { for (const r of faux.reglementsEnAttente.splice(0)) r() })
+    await within(ligneDe('facture-fournisseur.pdf')).findByRole('button', { name: 'Je l’ai payée en espèces' })
+  })
+
+  it('la lecture refusée : la phrase, aucun geste sur l’achat — le côté fermé ; la vente garde le sien', async () => {
+    faux.reglementsRefuses = true
+    await monter()
+    await screen.findByText(/^Ce que ton cabinet a déjà réglé de tes factures d.achat n.a pas pu être lu/)
+    expect(within(ligneDe('facture-fournisseur.pdf')).queryByRole('button', { name: /espèces/ })).toBeNull()
+    expect(within(ligneDe('note-honoraires.pdf')).getByRole('button', { name: 'Je l’ai encaissée en espèces' })).toBeTruthy()
+  })
+
+  it('réglée avec un paiement saisi avant : la phrase, ni formulaire ni « Corriger », le retrait reste', async () => {
+    faux.reglees = [ACHAT]
+    faux.operations = [operation({ piece_id: ACHAT })]
+    faux.jours = { 2025: [jour({ report: 100, solde: 100 })], 2026: [jour({ jour: '2026-03-12', operations: -80, solde: 20 })] }
+    await monter()
+    fireEvent.click(await within(ligneDe('facture-fournisseur.pdf')).findByRole('button', { name: 'Espèces de ta caisse' }))
+    expect(screen.getByText(reglee)).toBeTruthy()
+    expect(screen.queryByLabelText('Jour où tu as payé')).toBeNull()
+    sansBouton('Corriger')
+    expect(bouton('Retirer')).toBeTruthy()
   })
 })

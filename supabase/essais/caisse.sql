@@ -229,6 +229,12 @@ declare
   -- « …8 ») attendent ; avec elle, celles qu'elle remplace (genre « …8h ») se taisent.
   c61 boolean := to_regprocedure('public.garder_date_et_montant_d_un_mouvement_ecrit()') is not null;
   en_attente8 integer := 0; remplacees8 integer := 0;
+  -- La préparée 74 (CAISSE74, `caisse_hors_des_pieces_reglees_par_le_releve`) : une pièce que le relevé règle déjà ne se paie plus
+  -- par la caisse (8 bis, 23514). Sans elle, ses étapes (genre « …9 ») attendent ; avec elle, celles qu'elle remplace (« …9h ») se
+  -- taisent. Le reste de la 74 se juge dans supabase/essais/caisseHorsDesPiecesRegleesParLeReleve.sql.
+  c74 boolean := exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.regler_piece_par_la_caisse(uuid, uuid, date, numeric)')
+                          and position('réglerait deux fois' in p.prosrc) > 0);
+  en_attente9 integer := 0; remplacees9 integer := 0;
   genre text; en_attente integer := 0; en_attente3 integer := 0; remplacees integer := 0;
   en_attente4 integer := 0; remplacees4 integer := 0;
   en_attente5 integer := 0; remplacees5 integer := 0;
@@ -2046,10 +2052,14 @@ begin
       '22023', 'Ce paiement laisserait 1,00 € à régler sur cette pièce : sous l''écart où une pièce se dit réglée, son écriture ne s''équilibrerait pas. Le montant exact qui la règle est une sortie de 3000,00 € — ou corrige d''abord le montant de la pièce.'],
     array['controle4', '232o. MUTATION : une pièce en devise ne se juge pas au centime — son montant en euros n''est qu''un provisoire', 'chef', $q$select regler_piece_par_la_caisse('{R9}', '{RE}', '2026-03-03', -39.99)$q$,
       'OK', ''],
-    array['controle4', '232p. la pièce que le relevé règle déjà : 0,50 € de plus la paieraient en trop, dans l''écart', 'chef', $q$select regler_piece_par_la_caisse('{R9}', '{RF}', '2026-03-03', -0.5)$q$,
+    array['controle49h', '232p. la pièce que le relevé règle déjà : 0,50 € de plus la paieraient en trop, dans l''écart', 'chef', $q$select regler_piece_par_la_caisse('{R9}', '{RF}', '2026-03-03', -0.5)$q$,
       '22023', 'Cette pièce est déjà réglée par ses autres paiements : ce paiement la paierait de 0,50 € en trop, sous l''écart où une pièce se dit réglée, et son écriture ne s''équilibrerait pas.'],
-    array['controle4', '232q. MUTATION : 10 € de plus, au-delà de l''écart, ne se refusent pas ici — la Vue d''ensemble dit la pièce payée en trop', 'chef', $q$select regler_piece_par_la_caisse('{R9}', '{RF}', '2026-03-03', -10)$q$,
+    array['controle49h', '232q. MUTATION : 10 € de plus, au-delà de l''écart, ne se refusent pas ici — la Vue d''ensemble dit la pièce payée en trop', 'chef', $q$select regler_piece_par_la_caisse('{R9}', '{RF}', '2026-03-03', -10)$q$,
       'OK', ''],
+    array['controle49', '232p. (la préparée 74) la pièce que le relevé règle déjà ne se paie plus par la caisse, 0,50 € compris', 'chef', $q$select regler_piece_par_la_caisse('{R9}', '{RF}', '2026-03-03', -0.5)$q$,
+      '23514', 'Cette pièce est déjà réglée par le relevé (un mouvement rapproché, la part d''un virement groupé ou d''un virement mixte) : un paiement par la caisse la réglerait deux fois. Si ce rapprochement se trompe, annulez-le d''abord.'],
+    array['controle49', '232q. (la préparée 74) … ni 10 € : le double paiement refusé avant le calcul du reste', 'chef', $q$select regler_piece_par_la_caisse('{R9}', '{RF}', '2026-03-03', -10)$q$,
+      '23514', 'Cette pièce est déjà réglée par le relevé (un mouvement rapproché, la part d''un virement groupé ou d''un virement mixte) : un paiement par la caisse la réglerait deux fois. Si ce rapprochement se trompe, annulez-le d''abord.'],
     array['controle4', '232r. MUTATION : un mouvement remis à traiter ne paie plus : 39,99 € pour RB passent, un acompte', 'chef', $q$update lignes_bancaires set statut = 'non_rapprochee', piece_id = null where id = '{MRB}';
       select regler_piece_par_la_caisse('{R9}', '{RB}', '2026-03-03', -39.99)$q$,
       'OK', ''],
@@ -2539,6 +2549,20 @@ begin
       -- Une étape de l'étape C1b (genre « …2 ») ne se joue qu'avec sa migration ; sans elle, elle attend. Une de l'étape C6
       -- (« …3 ») de même ; une que la migration de l'étape C6 remplace (« …3h ») ne se joue que sans elle.
       genre := etape[1];
+      -- Une étape de la préparée 74 (« …9 ») ne se joue qu'avec elle ; une qu'elle remplace (« …9h »), que sans elle.
+      if genre like '%9h' then
+        if c74 then
+          remplacees9 := remplacees9 + 1;
+          continue;
+        end if;
+        genre := left(genre, -2);
+      elsif genre like '%9' then
+        if not c74 then
+          en_attente9 := en_attente9 + 1;
+          continue;
+        end if;
+        genre := left(genre, -1);
+      end if;
       -- Une étape de C12B-Q1 (« …6 ») ne se joue qu'avec sa migration ; une qu'elle remplace (« …6h »), que sans elle — puis
       -- le suffixe qui reste se juge comme celui de toute étape.
       -- Une étape de la préparée 49 (« …7 ») ne se joue qu'avec elle ; une qu'elle remplace (« …7h »), que sans elle — puis le
@@ -2727,6 +2751,14 @@ begin
     if en_attente7 > 0 then
       verdicts := verdicts || jsonb_build_object('controle', '290. EN ATTENTE de la préparée 49 numero_de_la_facture_tu_au_client (CAISSE-NUM) : '
         || en_attente7 || ' étapes — le numéro de la facture tu au client sans « Ventes »', 'observe', 'absente : elles se jouent dès qu''elle y est', 'ok', true);
+    end if;
+    if en_attente9 > 0 then
+      verdicts := verdicts || jsonb_build_object('controle', '232. EN ATTENTE de la préparée 74 caisse_hors_des_pieces_reglees_par_le_releve (CAISSE74) : '
+        || en_attente9 || ' étapes — la pièce que le relevé règle déjà ne se paie plus par la caisse', 'observe', 'absente : elles se jouent dès qu''elle y est', 'ok', true);
+    end if;
+    if remplacees9 > 0 then
+      verdicts := verdicts || jsonb_build_object('controle', '232. la préparée 74 caisse_hors_des_pieces_reglees_par_le_releve (CAISSE74) en base : '
+        || remplacees9 || ' étapes d''avant elle remplacées par les siennes (232p, 232q)', 'observe', 'remplacée', 'ok', true);
     end if;
     if en_attente8 > 0 then
       verdicts := verdicts || jsonb_build_object('controle', '72. EN ATTENTE de la préparée 61 mouvement_ecrit_garde_sa_date (MOUV-DATE-Q1) : '

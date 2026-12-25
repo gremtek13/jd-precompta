@@ -169,6 +169,7 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   ['src/lib/encartFactureElectronique.ts', 6, VOIX_CLIENT],
   ['src/lib/espaceVentes.ts', 67, VOIX_CLIENT],
   ['src/lib/especesDuClientHorsDesReprises.ts', 4, VOIX_CLIENT],
+  ['src/lib/especesSurUnePieceRegleeParLeReleve.ts', 5, VOIX_CLIENT],
   ['src/lib/estimation.ts', 3, VOIX_CLIENT],
   ['src/lib/etatDuDossier.ts', 9, VOIX_CLIENT],
   ['src/lib/factureAssuranceMaladieLecture.ts', 5, VOIX_CLIENT],
@@ -213,7 +214,7 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   ['src/lib/extractionChamps.ts', 4, PROMPT],
   // SQL (la quatrième depuis le 14/12/2026 : le refus de la n° 49, CAISSE-NUM, en production depuis 318, qui ne se dit qu'au
   // client sans « Ventes »)
-  ['src/lib/paiementParLaCaisse.ts', 4, SQL],
+  ['src/lib/paiementParLaCaisse.ts', 10, SQL], // 10 depuis la préparée 74 (COURSES2-Q1) : ses deux refus neufs au client
 ]
 
 describe('l’espace du cabinet vouvoie', () => {
@@ -424,7 +425,7 @@ const EXCEPTIONS_IMPERATIFS: ReadonlyArray<readonly [string, number, string]> = 
   ['src/lib/situationsPubliees.ts', 1, SQL_IMPERATIF],
   ['src/lib/validationDeLaFacture.ts', 1, SQL_IMPERATIF],
   ['src/lib/ventilationBanque.ts', 3, SQL_IMPERATIF],
-  ['src/lib/paiementParLaCaisse.ts', 6, SQL_IMPERATIF],
+  ['src/lib/paiementParLaCaisse.ts', 8, SQL_IMPERATIF], // 8 depuis la préparée 74 : « dis-le », « vérifie » de ses refus au client
   // DESCRIPTION
   ['src/pages/dossier/CaisseTab.tsx', 1, DESCRIPTION],
   ['src/pages/dossier/DocumentsTab.tsx', 1, DESCRIPTION],
