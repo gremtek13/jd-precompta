@@ -24,10 +24,11 @@
 // ses comptes, trois dossiers et leurs accès client, puis appelle les fonctions comme le navigateur (ou Resend) les appelle.
 // Jouées : receive-email, extract-piece, send-email, create-client-access, create-team-member, agent-comptable, et depuis le
 // 25/12/2026 plateforme-agreee (la plateforme du client simulée, AFNOR XP Z12-013 non lue : les formes de contratsFonctions.ts),
-// superpdp-credentials, superpdp-emit et superpdp-sync (Super PDP simulée), sur un troisième dossier redevable, basculé.
+// superpdp-credentials, superpdp-emit et superpdp-sync (Super PDP simulée), sur un troisième dossier redevable, basculé,
+// proposer-categorie (le modèle simulé), taux-change-bce (la BCE simulée) et banque-connexion (Enable Banking simulée).
 // Le récit : HISTORIQUE.md, « LES EDGE FUNCTIONS EN BASE ».
 import { spawnSync } from 'node:child_process'
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, generateKeyPairSync, randomBytes } from 'node:crypto'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { AuthApiError, AuthWeakPasswordError } from '@supabase/supabase-js'
 import { brancherLaPoche, clientDePoche, journal as journalDeLaPoche, type SessionDePoche } from './postgrestDePoche.mts'
@@ -190,11 +191,15 @@ function createClientEnBase(url: unknown, cleRecue: unknown, options?: unknown) 
 }
 
 const fonctions = new Map<string, FonctionChargee>()
+/** Les secrets propres à une fonction : la clé privée d'Enable Banking, une clé RSA tirée pour la séance, jamais une vraie. */
+const ENV_DES_FONCTIONS: Record<string, Record<string, string>> = {
+  'banque-connexion': { ENABLE_BANKING_CLE_PRIVEE: generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs8', format: 'pem' }) as string },
+}
 function fonction(slug: string): FonctionChargee {
   let f = fonctions.get(slug)
   if (!f) {
     const propres = mutations.filter(([cible]) => cible === slug).map(([, avant, apres]) => [avant, apres] as const)
-    f = chargerFonction(slug, monde, { source: propres.length > 0 ? muter(sourceDe(slug), propres) : sourceDe(slug), createClient: createClientEnBase })
+    f = chargerFonction(slug, monde, { source: propres.length > 0 ? muter(sourceDe(slug), propres) : sourceDe(slug), createClient: createClientEnBase, env: ENV_DES_FONCTIONS[slug] })
     fonctions.set(slug, f)
   }
   return f
@@ -1113,6 +1118,133 @@ const piecesSp = () => json<PieceSp[]>(`select coalesce(json_agg(json_build_obje
   juger('spc-remove', SPC, 'retirer les identifiants (le chef)', [...r.refusDeLaBase, ...(r.statut === 200 && identifiantsSp() === null ? [] : [`statut ${r.statut}`])], '200, la ligne retirée')
   const p = await appeler(PA, enCorps('chef', { action: 'retirer', dossierId: D3 }))
   juger('pa-retirer', PA, 'retirer la connexion à la plateforme (le chef)', [...p.refusDeLaBase, ...(p.statut === 200 && connexionPa() === null && compter(`statuts_factures_recus where dossier_id = '${D3}'`) === 1 ? [] : [`statut ${p.statut}`])], '200, la connexion retirée, les statuts gardés')
+}
+
+// ── 8. proposer-categorie : rien d'écrit, une pièce de vente refusée avant le modèle ──────────────────────────────────────────
+const PC = 'proposer-categorie'
+const PIECE_PC = uuid('009', 1)
+const VENTE_PC = uuid('009', 2)
+requete(`insert into pieces (id, dossier_id, storage_path, nom_fichier, type_piece, statut) values
+  ('${PIECE_PC}', '${D}', '${D}/1766600000000-${'a'.repeat(32)}.pdf', 'abonnement.pdf', 'achat', 'a_valider'),
+  ('${VENTE_PC}', '${D}', '${D}/1766600000001-${'b'.repeat(32)}.pdf', 'note.pdf', 'vente', 'a_valider');
+insert into piece_textes_ocr (dossier_id, piece_id, texte) values
+  ('${D}', '${PIECE_PC}', 'FACTURE abonnement logiciel mensuel ${RUN}'), ('${D}', '${VENTE_PC}', 'NOTE D''HONORAIRES patient fictif ${RUN}')`)
+const empreintePc = () => requete(`select md5(string_agg(to_jsonb(p)::text, '|' order by p.id)) from pieces p where p.id in ('${PIECE_PC}', '${VENTE_PC}')`)
+{
+  const avant = empreintePc()
+  const aws = monde.journal.filter((e) => e.genre === 'modele').length
+  monde.modele = () => ({ content: [{ type: 'text', text: JSON.stringify({ categorie: 'achats_fournisseurs', indice: 'abonnement logiciel' }) }], stop_reason: 'end_turn', usage: { input_tokens: 90, output_tokens: 20 } })
+  const r = await appeler(PC, duNavigateur(PC, 'chef', { pieceId: PIECE_PC }))
+  const fautes = [...r.refusDeLaBase]
+  const corps = r.json as { issue?: unknown; categorie?: { code?: unknown } | null }
+  if (r.statut !== 200 || corps.issue !== 'retenue') fautes.push(`statut ${r.statut} ${r.texte.slice(0, 200)}`)
+  if (monde.journal.filter((e) => e.genre === 'modele').length === aws) fautes.push('le modèle n’a pas été appelé')
+  if (empreintePc() !== avant) fautes.push('la pièce a changé')
+  juger('pc-proposer', PC, 'proposer une catégorie (le chef)', fautes, '200 « retenue » : le texte et les catégories lus en base sous le jeton du chef (RLS), l’indice vérifié dans le texte, la pièce inchangée')
+  const v0 = monde.journal.filter((e) => e.genre === 'modele').length
+  const v = await appeler(PC, duNavigateur(PC, 'chef', { pieceId: VENTE_PC }))
+  juger('pc-vente', PC, 'une pièce de vente', [...v.refusDeLaBase, ...(v.statut === 422 && monde.journal.filter((e) => e.genre === 'modele').length === v0 && empreintePc() === avant ? [] : [`statut ${v.statut} ${v.texte.slice(0, 160)}`])], '422 avant tout appel au modèle, rien écrit', true)
+  const a = await appeler(PC, duNavigateur(PC, 'chef', { pieceId: PIECE_PC, typePiece: 'vente' }))
+  juger('pc-affichee-vente', PC, 'une pièce d’achat que la fiche affiche en vente', [...a.refusDeLaBase, ...(a.statut === 422 ? [] : [`statut ${a.statut}`])], '422, rien appelé', true)
+  const c = await appeler(PC, duNavigateur(PC, 'client', { pieceId: PIECE_PC }))
+  juger('pc-client', PC, 'proposer, par l’accès client du dossier', [...c.refusDeLaBase, ...(c.statut === 403 || c.statut === 404 ? [] : [`statut ${c.statut} ${c.texte.slice(0, 160)}`])], `${c.statut}, l’accès client ne voit pas de catégorie (admin_du_dossier faux), rien appelé`, true)
+  const h = await appeler(PC, duNavigateur(PC, 'inscrit', { pieceId: PIECE_PC }))
+  juger('pc-hors-du-dossier', PC, 'proposer, par un compte rattaché à rien', [...h.refusDeLaBase, ...(h.statut === 404 ? [] : [`statut ${h.statut}`])], '404 : la pièce illisible sous la RLS', true)
+}
+
+// ── 9. taux-change-bce : l'appelant contrôlé, la BCE simulée ──────────────────────────────────────────────────────────────────
+const TC = 'taux-change-bce'
+const DATE_TC = '2026-10-05'
+let appelsBce = 0
+monde.hotes['data-api.ecb.europa.eu'] = () => {
+  appelsBce++
+  return new Response('KEY,FREQ,CURRENCY,CURRENCY_DENOM,EXR_TYPE,EXR_SUFFIX,TIME_PERIOD,OBS_VALUE\n'
+    + 'EXR.D.NOK.EUR.SP00.A,D,NOK,EUR,SP00,A,2026-10-02,11.6481\nEXR.D.NOK.EUR.SP00.A,D,NOK,EUR,SP00,A,2026-10-05,11.6502\n')
+}
+const coursNok = () => requete(`select coalesce(string_agg(date || '=' || taux, ' ' order by date), '') from taux_change_bce where devise = 'NOK' and date in ('2026-10-02', '2026-10-05')`)
+{
+  const s = await appeler(TC, duNavigateur(TC, null, { devise: 'NOK', date: DATE_TC }))
+  juger('tc-sans-session', TC, 'sans session', [...s.refusDeLaBase, ...(s.statut === 401 && appelsBce === 0 ? [] : [`statut ${s.statut}, ${appelsBce} appel(s) à la BCE`])], '401, la BCE non appelée', true)
+  const i = await appeler(TC, duNavigateur(TC, 'inscrit', { devise: 'NOK', date: DATE_TC }))
+  juger('tc-inscrit', TC, 'un compte rattaché à rien', [...i.refusDeLaBase, ...(i.statut === 401 && appelsBce === 0 ? [] : [`statut ${i.statut}, ${appelsBce} appel(s) à la BCE`])], '401, corps non lu : cabinet_admins, memberships et super_admins lus en base sous la clé du service, rien de rattaché', true)
+  const c = await appeler(TC, duNavigateur(TC, 'client', { devise: 'NOK', date: DATE_TC }))
+  const r = await appeler(TC, duNavigateur(TC, 'chef', { devise: 'NOK', date: DATE_TC }))
+  const fautes = [...c.refusDeLaBase, ...r.refusDeLaBase]
+  if (c.statut !== 200) fautes.push(`le client rattaché : statut ${c.statut} ${c.texte.slice(0, 160)}`)
+  if (r.statut !== 200 || (r.json as { taux?: unknown }).taux !== 11.6502) fautes.push(`statut ${r.statut} ${r.texte.slice(0, 200)}`)
+  if (coursNok() !== '2026-10-02=11.6481 2026-10-05=11.6502') fautes.push(`cours en base « ${coursNok()} »`)
+  juger('tc-cours', TC, 'un cours, par l’accès client puis par le chef (deux fois le même upsert)', fautes, '200, les deux cotations écrites par l’upsert sur (date, devise), le second sans doublon, le cours du jour rendu')
+}
+
+// ── 10. banque-connexion : Enable Banking simulée, le secret jamais rendu ──────────────────────────────────────────────────────
+const BC = 'banque-connexion'
+const SESSION_EB = `session-eb-${RUN}`
+const UID_EB = `uid-compte-${RUN}`
+const banquesEb = { aspsps: [{ name: 'Banque fictive', country: 'FR', psu_types: ['business', 'personal'], maximum_consent_validity: 7776000 }] }
+const fermetures: string[] = []
+monde.hotes['api.enablebanking.com'] = async (r) => {
+  const u = new URL(r.url)
+  if (!/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/.test(r.headers.get('Authorization') ?? '')) return Response.json({ message: 'unauthorized' }, { status: 401 })
+  if (u.pathname === '/application') return Response.json({ environment: 'SANDBOX', redirect_urls: ['https://compta.jdarnis.fr/retour-banque.html'] })
+  if (u.pathname === '/aspsps') return Response.json(banquesEb)
+  if (u.pathname === '/auth' && r.method === 'POST') {
+    const d = await r.json() as { state?: string }
+    return Response.json({ url: `https://banque-fictive.example/consentement?state=${d.state}` })
+  }
+  if (u.pathname === '/sessions' && r.method === 'POST') {
+    return Response.json({ session_id: SESSION_EB, access: { valid_until: new Date(Date.now() + 80 * 86_400_000).toISOString() },
+      accounts: [{ uid: UID_EB, identification_hash: `empreinte-${RUN}`, account_id: { iban: 'FR7630006000011234567890189' }, details: 'Compte courant', currency: 'EUR' }] })
+  }
+  if (u.pathname.startsWith('/sessions/') && r.method === 'DELETE') { fermetures.push(decodeURIComponent(u.pathname.slice(10))); return new Response(null, { status: 204 }) }
+  if (u.pathname === `/accounts/${UID_EB}/transactions`) {
+    return Response.json({ transactions: [
+      { status: 'BOOK', entry_reference: `ref-1-${RUN}`, booking_date: '2026-11-03', credit_debit_indicator: 'DBIT', transaction_amount: { amount: '42.10', currency: 'EUR' }, remittance_information: ['PRLV abonnement'] },
+      { status: 'BOOK', entry_reference: `ref-2-${RUN}`, booking_date: '2026-11-05', credit_debit_indicator: 'CRDT', transaction_amount: { amount: '300.00', currency: 'EUR' }, remittance_information: ['VIR honoraires'] },
+      { status: 'PDNG', booking_date: '2026-11-06', credit_debit_indicator: 'DBIT', transaction_amount: { amount: '5.00', currency: 'EUR' } },
+    ] })
+  }
+  return Response.json({ message: 'not found' }, { status: 404 })
+}
+const connexionEb = () => json<{ etat: string; session_id: string | null; jeton_etat: string; compte_uid: string | null; environnement: string; created_by: string | null; derniere: string | null } | null>(
+  `select coalesce((select json_build_object('etat', etat, 'session_id', session_id, 'jeton_etat', jeton_etat, 'compte_uid', compte_uid, 'environnement', environnement, 'created_by', created_by, 'derniere', derniere_recuperation) from connexions_bancaires where dossier_id = '${D}'), 'null')`)
+// L'adresse de la banque porte le jeton de retour (`state`), que la banque renvoie : c'est sa raison d'être. Hors d'elle, ni la
+// session, ni le compte, ni ce jeton ne reviennent au navigateur ni au journal.
+const fuiteEb = (texte: string) => {
+  const c = connexionEb()
+  const secrets = [SESSION_EB, UID_EB, ...(c ? [c.jeton_etat] : [])]
+  let reponse = texte
+  try { const o = JSON.parse(texte) as { url?: unknown }; if (typeof o.url === 'string') reponse = JSON.stringify({ ...o, url: undefined }) } catch { /* pas du JSON */ }
+  return [reponse, ...monde.journaux.map((j) => j.texte)].some((t) => secrets.some((s) => t.includes(s))) ? ['la session, le compte ou le jeton de retour dans une réponse ou un journal'] : []
+}
+{
+  requete(`delete from connexions_bancaires where dossier_id = '${D}'`)
+  const s = await appeler(BC, duNavigateur(BC, 'chef', { action: 'statut', dossierId: D }))
+  juger('bc-statut-vide', BC, 'le statut, aucune connexion', [...s.refusDeLaBase, ...(s.statut === 200 && (s.json as { connexion?: unknown }).connexion === null && (s.json as { configuree?: unknown }).configuree === true ? [] : [`statut ${s.statut} ${s.texte.slice(0, 160)}`])], '200, « configuree » et aucune connexion lue')
+  const b = await appeler(BC, duNavigateur(BC, 'chef', { action: 'banques', dossierId: D, pays: 'FR' }))
+  juger('bc-banques', BC, 'la liste des banques', [...b.refusDeLaBase, ...(b.statut === 200 && /Banque fictive/.test(b.texte) && (b.json as { environnement?: unknown }).environnement === 'SANDBOX' ? [] : [`statut ${b.statut} ${b.texte.slice(0, 160)}`])], '200, le jeton RS256 signé de la clé de l’environnement')
+  const d = await appeler(BC, duNavigateur(BC, 'chef', { action: 'demarrer', dossierId: D, banque: { nom: 'Banque fictive', pays: 'FR' }, type_acces: 'business' }))
+  const c = connexionEb()
+  const urlEb = (d.json as { url?: unknown }).url
+  juger('bc-demarrer', BC, 'démarrer une connexion (le chef)', [...d.refusDeLaBase, ...fuiteEb(d.texte), ...(d.statut === 200 && typeof urlEb === 'string' && c !== null && urlEb.endsWith(`state=${c.jeton_etat}`) && c.etat === 'en_attente' && c.environnement === 'SANDBOX' && c.created_by === COMPTES.chef.id ? [] : [`statut ${d.statut} ${d.texte.slice(0, 200)}, ${JSON.stringify(c)}`])], '200, la demande « en_attente » écrite (les contraintes d’environnement et d’état tenues), son jeton de retour dans la seule adresse de la banque')
+  const etat = c?.jeton_etat ?? ''
+  const h = await appeler(BC, duNavigateur(BC, 'inscrit', { action: 'finaliser', state: etat, code: 'code-fictif' }))
+  juger('bc-finaliser-autre', BC, 'finaliser, par un compte rattaché à rien', [...h.refusDeLaBase, ...(h.statut === 404 && connexionEb()?.etat === 'en_attente' ? [] : [`statut ${h.statut}`])], '404 : le dossier de la demande jugé par admin_du_dossier, rien ouvert', true)
+  const f = await appeler(BC, duNavigateur(BC, 'chef', { action: 'finaliser', state: etat, code: 'code-fictif' }))
+  const c2 = connexionEb()
+  juger('bc-finaliser', BC, 'finaliser au retour de la banque', [...f.refusDeLaBase, ...fuiteEb(f.texte), ...(f.statut === 200 && c2?.etat === 'active' && c2.session_id === SESSION_EB && c2.jeton_etat !== etat ? [] : [`statut ${f.statut} ${f.texte.slice(0, 200)}, ${JSON.stringify(c2?.etat)}`])], '200, « active » sous sa session (la contrainte d’état cohérent tenue), le jeton de retour changé')
+  const encore = await appeler(BC, duNavigateur(BC, 'chef', { action: 'finaliser', state: etat, code: 'code-fictif' }))
+  juger('bc-finaliser-rejeu', BC, 'le même retour, rejoué', [...encore.refusDeLaBase, ...(encore.statut >= 400 && connexionEb()?.session_id === SESSION_EB ? [] : [`statut ${encore.statut}`])], `${encore.statut} : le jeton de retour ne sert qu’une fois`, true)
+  const ch = await appeler(BC, duNavigateur(BC, 'chef', { action: 'choisir_compte', dossierId: D, empreinte: `empreinte-${RUN}` }))
+  juger('bc-choisir', BC, 'choisir le compte', [...ch.refusDeLaBase, ...(ch.statut === 200 && connexionEb()?.compte_uid === UID_EB ? [] : [`statut ${ch.statut} ${ch.texte.slice(0, 160)}`])], '200, le compte retenu en base (la contrainte du compte choisi tenue)')
+  const m = await appeler(BC, duNavigateur(BC, 'chef', { action: 'mouvements', dossierId: D, du: '2026-11-01', au: '2026-11-30' }))
+  const mv = (m.json as { mouvements?: { montant?: number }[]; complete?: unknown }).mouvements ?? []
+  juger('bc-mouvements', BC, 'récupérer les mouvements', [...m.refusDeLaBase, ...fuiteEb(m.texte), ...(m.statut === 200 && mv.length === 2 && (m.json as { complete?: unknown }).complete === true && connexionEb()?.derniere !== null ? [] : [`statut ${m.statut} ${m.texte.slice(0, 240)}`])], '200, deux mouvements rendus (le non comptabilisé écarté), rien écrit au relevé, la date de récupération en base')
+  const st = await appeler(BC, duNavigateur(BC, 'membre', { action: 'statut', dossierId: D }))
+  juger('bc-statut', BC, 'le statut (le membre de l’équipe)', [...st.refusDeLaBase, ...fuiteEb(st.texte), ...(st.statut === 200 && (st.json as { connexion?: { etat?: unknown } }).connexion?.etat === 'active' ? [] : [`statut ${st.statut} ${st.texte.slice(0, 160)}`])], '200, la vue publique sans la session, le compte ni le jeton de retour')
+  const cl = await appeler(BC, duNavigateur(BC, 'client', { action: 'statut', dossierId: D }))
+  juger('bc-client', BC, 'le statut, par l’accès client', [...cl.refusDeLaBase, ...(cl.statut === 404 ? [] : [`statut ${cl.statut}`])], '404 : admin_du_dossier faux pour un client', true)
+  const rt = await appeler(BC, duNavigateur(BC, 'chef', { action: 'retirer', dossierId: D }))
+  juger('bc-retirer', BC, 'retirer la connexion', [...rt.refusDeLaBase, ...(rt.statut === 200 && connexionEb() === null && fermetures.includes(SESSION_EB) ? [] : [`statut ${rt.statut}, ${JSON.stringify(fermetures)}`])], '200, l’accord refermé chez la banque AVANT la ligne retirée')
 }
 
 // ── Le bilan ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
