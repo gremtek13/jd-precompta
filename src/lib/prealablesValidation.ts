@@ -52,6 +52,7 @@ import { amortissementsSousLeBareme, forfaitsDuCadre7, forfaitsEnDefaut } from '
 import { piecesPayeesEnTrop, reglementsGroupesIncoherents } from './reglementGroupe'
 import { sansLesEcartsDeChange } from './ecartsDeReglement'
 import { paiementsDesPieces, rattachementsTresorerie, type PaiementParLeReleve, type PaiementsDesPieces, type PartEncaissee } from './rattachement'
+import { paiementNet } from './alignementBanque'
 import { PAIEMENT_PAR_LA_CAISSE_EXPORTE, paiementsParLaCaisse } from './paiementParLaCaisse'
 import { CORRECTION_DU_PAIEMENT_EXPORTEE, motsDuRemedeSelon } from './correctionDuPaiement'
 import { defautsDeNumerotation, demandeDeValidation, estFigee, frontiereDeValidation } from './validationExercice'
@@ -840,11 +841,13 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   // contredit, et la base ne juge que les pièces validées (le filet de la préparée 75) ; l'exercice validé, sa charge, payée là,
   // ne comptait plus dans aucune 2035. Un rapprochement, la part d'un virement groupé ou d'un virement mixte (`paiementsDesPieces`),
   // dans la période tenue ; une pièce comptée une fois, par son premier paiement de l'exercice. Sans un tel paiement, le
-  // préalable d'hier, au caractère près.
+  // préalable d'hier, au caractère près. Payée puis rejetée dans l'exercice (le rejet d'un prélèvement, `paiementNet`,
+  // 25/12/2026), plus rien ne la paie là : le paiement NET de l'exercice, en centimes entiers, décide, jamais le premier seul.
   const payeesParLeReleve = d.piecesAValider.flatMap((piece) => {
-    const paiement = (paiements.get(piece.id) ?? [])
-      .find((x): x is PaiementParLeReleve => x.origine !== 'caisse' && dansLaPeriodeTenue(x.date))
-    return paiement === undefined || dansLaPeriodeTenue(piece.date_piece) ? [] : [{ piece, paiement }]
+    const deLExercice = (paiements.get(piece.id) ?? [])
+      .filter((x): x is PaiementParLeReleve => x.origine !== 'caisse' && dansLaPeriodeTenue(x.date))
+    const paiement = deLExercice[0]
+    return paiement === undefined || paiementNet(deLExercice).centimes === 0 || dansLaPeriodeTenue(piece.date_piece) ? [] : [{ piece, paiement }]
   })
   const piecesAValiderComptees = new Map([
     ...d.piecesAValider.filter((p) => dansLaPeriodeTenue(p.date_piece)).map((p) => [p.id, p] as const),

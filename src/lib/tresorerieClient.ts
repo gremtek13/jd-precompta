@@ -194,11 +194,13 @@ export type PartDeReglement = Pick<ReglementGroupe, 'ligne_bancaire_id' | 'piece
 export const COLONNES_DES_PARTS = 'id, dossier_id, ligne_bancaire_id, piece_id, montant'
 
 /**
- * Les achats du client : `fermes` quand le drapeau de leur migration est baissé OU quand la case « Achats » ne l'est pas en
- * base (non comptés, dit) ; les listes telles que la lecture les rend sinon, chacune dite entière ou non.
+ * Les achats du client : `fermes` quand le drapeau de leur migration est baissé (non suivis ici, dit) ; `hors_de_l_acces`
+ * quand la case « Achats » ne l'est pas en base (son accès ne les ouvre pas, dit — « pas encore suivies » laissait croire que
+ * le cabinet ne les suivait pas, 25/12/2026) ; les listes telles que la lecture les rend sinon, chacune dite entière ou non.
  */
 export type AchatsDeLaTresorerie =
   | { etat: 'fermes' }
+  | { etat: 'hors_de_l_acces' }
   | { etat: 'illisibles'; motif: string }
   | {
     etat: 'lus'
@@ -501,7 +503,7 @@ export function composerTresorerie(entree: {
   if (achats.etat === 'lus') {
     composerLesAchats({ aujourdHui, fin, au: depart.au, achats, releve: releve.lignes, prevus, nonComptes })
   } else {
-    nonComptes.push({ cle: 'achats', phrase: NON_COMPTE_ACHATS, centimes: null })
+    nonComptes.push({ cle: 'achats', phrase: achats.etat === 'hors_de_l_acces' ? NON_COMPTE_ACHATS_HORS_DE_L_ACCES : NON_COMPTE_ACHATS, centimes: null })
   }
   nonComptes.push({ cle: 'previsionnel-du-cabinet', phrase: NON_COMPTE_PREVISIONNEL_DU_CABINET, centimes: null })
   // Ce que rien ne permet de voir : un paiement que l'application ignore encore. Le deviner par montant et date est interdit ;
@@ -559,6 +561,8 @@ export const TRESORERIE_SANS_MOUVEMENT = 'Ni encaissement attendu ni paiement au
 export const NON_COMPTE_VENTES_FERMEES = 'Ce que tes clients te doivent : ton cabinet n’a pas ouvert « Mes ventes » dans ton espace.'
 export const NON_COMPTE_SANS_MONTANT = 'son montant n’est pas connu ici.'
 export const NON_COMPTE_ACHATS = 'Ce que tu dois à tes fournisseurs : tes factures d’achat ne sont pas encore suivies ici.'
+// Sans la case « Achats » : une phrase vraie, qui ne promet rien et ne dit rien de ce que l'accès ne lit pas.
+export const NON_COMPTE_ACHATS_HORS_DE_L_ACCES = 'Ce que tu dois à tes fournisseurs : ton accès n’ouvre pas tes factures d’achat, elles ne sont pas comptées ici.'
 export const NON_COMPTE_PREVISIONNEL_DU_CABINET = 'Le prévisionnel de ton cabinet : il ne te le montre pas encore ici.'
 // « Rapproché », un mot de comptable, n'atteint plus l'écran du client (parcours téléphone du 04/12/2026) : « relié à sa
 // facture ou à son échéance » dit la même chose dans ses mots.

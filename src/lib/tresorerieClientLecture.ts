@@ -104,7 +104,7 @@ async function lireLesCreances(dossierId: string): Promise<CreancesDeLaTresoreri
 /**
  * Les achats du client. Drapeau de B4 baissé : rien ne se lit, `fermes`. Levé : la case « Achats » se relit à la BASE
  * (`droits_sur_le_dossier`) d'abord — une lecture que la RLS refuse rend ZÉRO ligne sans erreur, et la page dirait « rien à
- * payer » d'un client à qui on a retiré la case ; seul `true` l'accorde, sinon `fermes`, sans autre lecture. Une lecture
+ * payer » d'un client à qui on a retiré la case ; seul `true` l'accorde, sinon `hors_de_l_acces`, sans autre lecture. Une lecture
  * qui échoue ou lève se rend `illisibles`, avec son motif, jamais une liste vide. Ne rejette jamais.
  */
 async function lireLesAchats(dossierId: string): Promise<AchatsDeLaTresorerie> {
@@ -116,7 +116,7 @@ async function lireLesAchats(dossierId: string): Promise<AchatsDeLaTresorerie> {
     if (data === null || typeof data !== 'object' || Array.isArray(data)) {
       return { etat: 'illisibles', motif: 'ton accès à tes achats n’a pas pu être vérifié (droits illisibles)' }
     }
-    if ((data as Record<string, unknown>).achats !== true) return { etat: 'fermes' }
+    if ((data as Record<string, unknown>).achats !== true) return { etat: 'hors_de_l_acces' }
     const [pieces, declarations, parts] = await Promise.all([
       lireTout<PieceDAchatLue & { dossier_id: string }>((debut, fin) =>
         supabase.from('pieces').select(COLONNES_DES_ACHATS_DE_LA_TRESORERIE, { count: 'exact' })

@@ -693,6 +693,15 @@ describe('prealablesDeValidation — ce qui resterait en suspens', () => {
       .not.toContain('pieces-a-valider')
     expect(ids(donnees({ piecesValidees: [], piecesAValider: [REMISE], ecritures: [], lignes: [ligne('l1', { piece_id: 'p1', statut: 'non_rapprochee' })] })))
       .not.toContain('pieces-a-valider')
+    // Payée puis rejetée dans l'exercice (le rejet d'un prélèvement, `paiementNet`, 25/12/2026) : plus rien ne la paie, rien ne
+    // retient ; payée deux fois, une rejetée, le net la paie encore.
+    const PAYE = ligne('l1', { piece_id: 'p1' })
+    const REJET = ligne('l2', { piece_id: 'p1', date: '2025-04-02', libelle: 'REJET PRLV FOURNISSEUR', montant: 120 })
+    expect(ids(donnees({ piecesValidees: [], piecesAValider: [REMISE], ecritures: [], lignes: [PAYE, REJET] }))).not.toContain('pieces-a-valider')
+    const reprise = donnees({ piecesValidees: [], piecesAValider: [REMISE], ecritures: [], lignes: [PAYE, REJET, ligne('l3', { piece_id: 'p1', date: '2025-04-20' })] })
+    expect(prealable(reprise, 'pieces-a-valider')?.nb).toBe(1)
+    // Le rejet en 2026 ne défait pas, dans 2025, le paiement de 2025.
+    expect(prealable(donnees({ piecesValidees: [], piecesAValider: [REMISE], ecritures: [], lignes: [PAYE, { ...REJET, date: '2026-01-20' }] }), 'pieces-a-valider')?.nb).toBe(1)
     // Datée de l'exercice et payée dans l'exercice : comptée une fois, sous la phrase d'hier.
     const datee = donnees({ piecesValidees: [], piecesAValider: [piece('p1', { statut: 'a_valider' })], ecritures: [] })
     expect(prealable(datee, 'pieces-a-valider')?.nb).toBe(1)
