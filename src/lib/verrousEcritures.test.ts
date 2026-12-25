@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { posix } from 'node:path'
 import ts from 'typescript'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 
 // CHAQUE GESTIONNAIRE QUI ÉCRIT PASSE UN VERROU `useRef`, OU DIT POURQUOI IL N'EN A PAS BESOIN.
 //
@@ -982,7 +982,10 @@ const analyseDuDepot = () => (memo ??= analyser(sourcesDeProduction()))
 
 // L'analyse lit TOUTE la source (deux cents fichiers, chacun parcouru par l'analyseur de TypeScript) : sous la charge de
 // la machine, la première lecture dépasse les cinq secondes par défaut — comme le garde du code mort des Edge Functions.
-describe('chaque écriture d’écran passe un verrou, ou dit pourquoi elle n’en a pas besoin', { timeout: 120_000 }, () => {
+// Elle se paie donc une fois, dans un `beforeAll` au délai large (dans un test, sous un délai relevé pour tout le bloc, elle
+// passait 12,5 s le 25/12/2026) ; les attentes restent dans les tests, sous le délai d'un test.
+describe('chaque écriture d’écran passe un verrou, ou dit pourquoi elle n’en a pas besoin', () => {
+  beforeAll(() => { analyseDuDepot() }, 120_000)
   it('parcourt toute la source de production — plancher : sinon « zéro faute » se confondrait avec « aveugle »', () => {
     const a = analyseDuDepot()
     expect(a.fichiers).toBeGreaterThan(180)
