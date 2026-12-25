@@ -227,6 +227,11 @@ vi.mock('../../lib/extraction', () => ({
   hashFichier: () => Promise.resolve('empreinte-de-test'),
 }))
 
+// Le drapeau du refus d'un numéro de sécurité sociale lu (PATIENT-DOC-Q1 (A)), joué dans ses deux états par un accesseur,
+// baissé par défaut (l'état réel) : levé, la consigne du dépôt d'un avis se dit (PATIENT-DOC-Q2 (D)).
+const drapeauDesNumeros = vi.hoisted(() => ({ leve: false }))
+vi.mock('../../lib/numerosDeSecuriteSocialeDrapeau', () => ({ get REFUS_DES_NUMEROS_DE_SECURITE_SOCIALE() { return drapeauDesNumeros.leve } }))
+
 // La carte des paramètres des cotisations (COT-DEBUT-Q1 (A)) se joue dans ParametresDesCotisationsDeLOnglet.test.tsx ; ici, son
 // montage seul : l'exercice qu'elle reçoit et s'il est validé.
 vi.mock('./ParametresDesCotisationsDeLOnglet', () => ({
@@ -1289,7 +1294,26 @@ describe('CotisationsTab — un numéro de sécurité sociale reconnu à la lect
     await act(async () => { fireEvent.change(champDeDepot(), { target: { files: [new File(['jpeg'], 'attestation.jpg', { type: '' })] } }) })
     expect(faux.extractions).toBe(1)
     expect(faux.typesEnvoyes).toEqual([])
-    expect(await screen.findByText(/Ce fichier n’est pas déposé : ce document porte un numéro de sécurité sociale/)).toBeDefined()
+    // PATIENT-DOC-Q2 (D) : le refus dit le remède — l'échéancier à la main, ou l'avis redéposé son numéro masqué.
+    const refus = await screen.findByText(/Ce fichier n’est pas déposé : cet avis porte un numéro de sécurité sociale/)
+    expect(refus.textContent).toMatch(/saisissez son échéancier à la main \(« Ajouter une échéance »\), ou redéposez l’avis une fois le numéro masqué/)
+  })
+
+  it('la consigne du dépôt d’un avis (PATIENT-DOC-Q2 (D)) : baissé, rien ; levé, le numéro masqué ou l’échéancier à la main', async () => {
+    const texte = /Un avis qui porte un numéro de sécurité sociale se refuse à sa lecture : masquez le numéro avant de le déposer, ou saisissez son échéancier à la main\./
+    // La consigne passe `typo()` (des espaces insécables) : jugée sur son texte aux espaces ordinaires.
+    const consigne = (_: string, el: Element | null) => el?.tagName === 'P' && texte.test((el.textContent ?? '').replace(/[\u00a0\u202f]/g, ' '))
+    drapeauDesNumeros.leve = false
+    monter()
+    await screen.findByText(/Ajouter une échéance/)
+    expect(screen.queryByText(consigne)).toBeNull()
+    cleanup()
+    drapeauDesNumeros.leve = true
+    try {
+      monter()
+      await screen.findByText(/Ajouter une échéance/)
+      expect(screen.getByText(consigne)).toBeTruthy()
+    } finally { drapeauDesNumeros.leve = false }
   })
 })
 

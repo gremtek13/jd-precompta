@@ -129,8 +129,10 @@ export function ceQueLeCabinetPeutFaire(lignes: readonly Pick<PieceJointeEcartee
         + 'elle peut porter des données de santé'
       : (seules(numeros) ? 'Elles portent' : 'Celles qui portent') + ' un numéro de sécurité sociale, reconnu à sa lecture : ne demandez pas au client de les renvoyer, '
         + 'elles peuvent porter des données de santé'
+    // PATIENT-DOC-Q2 (D), 25/12/2026 : tout se refuse ; le praticien masque son propre numéro, le cabinet saisit l'échéancier à la main.
     phrases.push(`${sujet}. Une feuille de soins, une ordonnance ou un décompte d’un patient reste chez le praticien ; un document à son nom `
-      + '(indemnités journalières, attestation) se remet de la main à la main, jamais par e-mail.')
+      + '(un avis de cotisations, une attestation) se dépose de nouveau une fois son numéro masqué, et l’échéancier d’un avis refusé se '
+      + 'saisit à la main dans l’onglet Cotisations.')
   }
   return phrases.join(' ')
 }

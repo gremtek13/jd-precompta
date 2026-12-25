@@ -193,8 +193,9 @@ describe('ce que le client peut faire : chaque raison garde sa consigne', () => 
   // PATIENT-DOC-Q1 (A) : une pièce jointe dont la lecture porte un numéro de sécurité sociale ne se renvoie pas ; lue d'avance, la
   // raison ne fait pas rejeter la lecture, et sa phrase vient après celle du bordereau.
   it('un numéro de sécurité sociale lu : ne pas la renvoyer, et ce qui reste à faire d’un document à son nom', () => {
+    // PATIENT-DOC-Q2 (D), 25/12/2026 : un document à son nom se renvoie une fois son numéro masqué.
     const fin = 'Une feuille de soins, une ordonnance ou un décompte de tes patients ne s’envoie jamais ici ; s’il est à ton nom '
-      + '(indemnités journalières, attestation), remets-le à ton cabinet de la main à la main.'
+      + '(un avis de cotisations, une attestation), masque ton numéro avant de le renvoyer.'
     expect(peutFaire([ligne({ raison: 'numero_de_securite_sociale' })])).toEqual([
       `Elle porte un numéro de sécurité sociale : ne la renvoie pas, elle peut porter des données de santé. ${fin}`,
     ])
