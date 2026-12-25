@@ -7,7 +7,7 @@ import type {
 } from '../../lib/types'
 import type { Predicat } from '../../test/filtresPostgrest'
 import { anneeEtMoisEcoules } from '../../lib/format'
-import { PROJECTION_SANS_RELEVE_CONTROLE } from '../../lib/projectionAttendLeReleve'
+import { PROJECTION_SANS_RELEVE_CONTROLE, phraseDesComptesSansReleveAuCabinet, type CompteDeLaProjection } from '../../lib/projectionAttendLeReleve'
 // L'année des essais se lit au jour de Paris, comme l'écran (`anneeEtMoisEcoules`), jamais par `getFullYear` : l'horloge de la
 // machine disait encore 2026 sous TZ=UTC le 31/12/2026 à 23 h 30, quand l'écran compte déjà 2027 (rejoué sous faketime le 24/12/2026).
 
@@ -112,16 +112,21 @@ const faux = vi.hoisted(() => ({
 // relevé (la règle de « Mon année », gardée par ses propres tests), doublée : ce qu'elle rend, et ses appels.
 const couverture = vi.hoisted(() => ({
   leve: false,
+  // SIM-COUV-Q2 (A), préparée le 25/12/2026 : le second drapeau, et les comptes un par un que la lecture rend.
+  parCompte: false,
   rendu: { ok: true, recu: (_mois: string) => true, premierJourControle: '2024-01-01' } as
-    { ok: true; recu: (mois: string) => boolean; premierJourControle: string | null } | { ok: false; motif: string },
+    { ok: true; recu: (mois: string) => boolean; premierJourControle: string | null; parCompte?: readonly CompteDeLaProjection[] } | { ok: false; motif: string },
   lecteur: null as string | null,
   appels: 0,
 }))
-vi.mock('../../lib/projectionAttendLeReleveDrapeau', () => ({ get PROJECTION_ATTEND_LE_RELEVE_PREVUE() { return couverture.leve } }))
+vi.mock('../../lib/projectionAttendLeReleveDrapeau', () => ({
+  get PROJECTION_ATTEND_LE_RELEVE_PREVUE() { return couverture.leve },
+  get PROJECTION_ATTEND_PAR_COMPTE_PREVUE() { return couverture.parCompte },
+}))
 vi.mock('../../lib/exportParPeriodeLecture', () => ({
   lireLesMoisRecusDuReleve: (_dossier: string, lecteur: string) => { couverture.appels += 1; couverture.lecteur = lecteur; return Promise.resolve(couverture.rendu) },
 }))
-afterEach(() => { couverture.leve = false; couverture.rendu = { ok: true, recu: () => true, premierJourControle: '2024-01-01' }; couverture.appels = 0; couverture.lecteur = null })
+afterEach(() => { couverture.leve = false; couverture.parCompte = false; couverture.rendu = { ok: true, recu: () => true, premierJourControle: '2024-01-01' }; couverture.appels = 0; couverture.lecteur = null })
 
 vi.mock('../../lib/extraction', () => ({
   extractPiece: async () => {
@@ -1332,6 +1337,33 @@ describe('EstimationTab — la projection attend le relevé (SIM-COUV-Q1 (A))', 
     await rendre()
     expect(await screen.findByText('CA encaissé à date')).toBeTruthy()
     expect(screen.queryByTestId('projection-attend-le-releve')).toBeNull()
+  })
+
+  // SIM-COUV-Q2 : le principal couvert jusqu'à janvier, un second compte qui a des mouvements mais aucun relevé contrôlé.
+  const DEUX_COMPTES = {
+    ok: true as const, recu: (_mois: string) => false, premierJourControle: '2024-01-01',
+    parCompte: [
+      { nom: 'Courant', premierJourControle: '2024-01-01', attendu: () => true, recu: (m: string) => m <= '2027-01' },
+      { nom: 'Livret', premierJourControle: null, attendu: () => true, recu: () => false },
+    ] satisfies CompteDeLaProjection[],
+  }
+
+  it('SIM-COUV-Q2, le défaut d’aujourd’hui : un second compte sans relevé contrôlé suspend la projection, « aucun mois couvert »', async () => {
+    couverture.leve = true
+    couverture.rendu = DEUX_COMPTES
+    await rendre()
+    await waitFor(() => expect(screen.getByTestId('projection-attend-le-releve').textContent).toMatch(/Aucun mois n’est encore couvert par un relevé contrôlé\./))
+    expect(screen.queryByTestId('projection-comptes-sans-releve')).toBeNull()
+  })
+
+  it('SIM-COUV-Q2 (A) levé : la projection se calcule et nomme le compte qu’elle n’attend pas', async () => {
+    couverture.leve = true
+    couverture.parCompte = true
+    couverture.rendu = DEUX_COMPTES
+    await rendre()
+    expect(await screen.findByText('CA encaissé à date')).toBeTruthy()
+    expect(screen.queryByTestId('projection-attend-le-releve')).toBeNull()
+    expect(screen.getByTestId('projection-comptes-sans-releve').textContent).toBe(phraseDesComptesSansReleveAuCabinet(['Livret']))
   })
 
   it('levé : aucun relevé contrôlé au dossier, la projection se calcule comme hier et le dit', async () => {

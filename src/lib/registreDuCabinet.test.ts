@@ -192,7 +192,7 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   ['src/lib/piecesJointesEcarteesClient.ts', 24, VOIX_CLIENT], // 24 depuis PATIENT-DOC-Q1 (A) : la consigne du numéro de sécurité sociale lu
   ['src/lib/previsionsPubliees.ts', 21, VOIX_CLIENT],
   ['src/lib/previsionsPublieesLecture.ts', 5, VOIX_CLIENT],
-  ['src/lib/projectionDeLaSimulation.ts', 9, VOIX_CLIENT], // trois de plus le 24/12/2026 : la phrase de l'attente du relevé (SIM-COUV-Q1) ; deux de plus, celle du dossier sans relevé contrôlé
+  ['src/lib/projectionDeLaSimulation.ts', 13, VOIX_CLIENT], // quatre de plus le 25/12/2026 : les deux phrases de SIM-COUV-Q2 (A et B) ; trois de plus le 24/12/2026 : la phrase de l'attente du relevé (SIM-COUV-Q1) ; deux de plus, celle du dossier sans relevé contrôlé
   ['src/lib/receptionParLeClient.ts', 26, VOIX_CLIENT],
   ['src/lib/receptionPlateforme.ts', 1, VOIX_CLIENT],
   ['src/lib/recettesDeCaisse.ts', 2, VOIX_CLIENT],
