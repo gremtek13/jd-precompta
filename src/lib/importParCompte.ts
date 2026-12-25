@@ -125,13 +125,19 @@ export function refusDuNomDuFichier(
  *  le contrôle de janvier par celui de février, sans un mot : les jours de janvier n'étaient plus prouvés par aucun relevé, « Mon
  *  année », l'alerte du chiffre d'affaires et la validation les lisaient non couverts. Le remplacement ne passe donc que si le
  *  contrôle du fichier couvre toute la période de celui qu'il remplace (le même relevé repris, ou plus long) ; sinon le fichier
- *  se renomme. `periode` : celle du contrôle que l'import écrira, nulle s'il n'en écrit aucun (l'upsert n'a pas lieu). */
+ *  se renomme. `periode` : celle du contrôle que l'import écrira, nulle s'il n'en écrit aucun (l'upsert n'a pas lieu). `controles` :
+ *  ceux du dossier lus en entier, ou nul — une lecture ratée ne commande aucune écriture (relecture adverse du 25/12/2026 : l'écran
+ *  passait une liste vide, et l'upsert remplaçait le contrôle d'hier sans que rien ne l'ait jugé). */
 export function refusDuNomDUnAutreReleve(
   nom: string | null,
   periode: { du: string; au: string } | null,
-  controles: readonly { source_fichier: string | null; periode_debut: string | null; periode_fin: string | null }[],
+  controles: readonly { source_fichier: string | null; periode_debut: string | null; periode_fin: string | null }[] | null,
 ): string | null {
   if (nom === null || periode === null) return null
+  if (controles === null) {
+    return 'Les relevés déjà importés n’ont pas été lus en entier : l’import ne sait pas si le contrôle de ce fichier remplacerait '
+      + 'celui d’un autre relevé du même nom. Rechargez la page.'
+  }
   const du = periode.du.slice(0, 10)
   const au = periode.au.slice(0, 10)
   const pris = controles.find((k) => k.source_fichier === nom && k.periode_debut !== null && k.periode_fin !== null

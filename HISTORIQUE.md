@@ -62435,3 +62435,14 @@ son rang 16) et la remise sur un acompte (la base refuse d'abord toute retouche 
 le cabinet valide aujourd'hui une facture datée du 30 décembre de l'an dernier (M2025-0001), et son avoir de même ; seule une date à venir
 ou d'avant la plus récente de sa série annuelle se refuse, rien ne dit une date de délivrance passée de plusieurs jours. Non joués : la
 facture reprise (l'import) et la validation de l'exercice, que enBase.mts joue.
+
+### 25/12/2026 — RELECTURE ADVERSE DES QUATRE COMMITS DU JOUR (DELETE-CABINET, LA 101, L'IMPORT D'UN RELEVÉ)
+
+Deux défauts établis, corrigés, chacun vu rouge d'abord. (1) `delete-cabinet` disait « seules des règles de catégorie le retiennent » d'un
+cabinet dont la ligne de `cabinet_admins` le retenait aussi — deux comptables en chef, ou un chef seul sans adresse lisible, qui ne sont
+jamais retirés : `seulesSesReglesLeRetiennent` juge désormais l'équipe contre le chef retiré puis rétabli (vide sans lui), jamais contre
+un rôle (deux scénarios de `contratsFonctions.ts`). (2) `refusDuNomDUnAutreReleve` recevait `controlesReleves ?? []` : les contrôles du
+dossier illisibles, l'upsert remplaçait celui d'un autre relevé du même nom sans que rien l'ait jugé ; il refuse alors du côté fermé
+(`importParCompte.test.ts`, `BanqueTab.test.tsx`, où l'écriture du contrôle refusée se simule à part de sa lecture). La 101 jouée sur une
+copie de réplique : essai 0 en faute sur 6, sa mutation mord ; appliquée deux fois, refusée ; son retour rend la clé d'hier
+(`FOREIGN KEY (cabinet_id) REFERENCES cabinets(id)`, NO ACTION, non différable, sans commentaire), rejoué, refusé.

@@ -6131,6 +6131,39 @@ const DELETE_CABINET: ContratFonction = {
       },
     },
     {
+      // Relecture adverse du 25/12/2026 : deux comptables en chef, et une règle — la ligne de `cabinet_admins` retient le cabinet,
+      // jamais retirée (aucun chef seul à confirmer) ; le refus ne dit pas que seules les règles le retiennent.
+      nom: 'CABNEUF-Q1 : deux comptables en chef et une règle du cabinet — le refus d’hier, jamais « seules les règles »',
+      preparer: (m) => {
+        cabinetNeufAvecSonChef(m)
+        m.base.cabinet_admins.push({ user_id: PERSONNES.inscrit.id, cabinet_id: CABINET_VIDE, role: 'comptable_en_chef', email: PERSONNES.inscrit.email })
+        m.base.tiers_categories_cabinet = [{ id: 'regle-du-cabinet', cabinet_id: CABINET_VIDE, tiers_normalise: 'fournisseur fictif', categorie_id: 'categorie-commune' }]
+      },
+      requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: { cabinetId: CABINET_VIDE, chefConfirme: CHEF_NEUF.email } }),
+      attendu: {
+        statut: 409, refusEnFrancais: true, depenses: ['écriture delete cabinets'],
+        verifier: (r, m) => [
+          ...(String(messageDe(r)).includes('règles de catégorie') ? [`le refus dit que seules les règles le retiennent : ${String(messageDe(r)).slice(0, 200)}`] : []),
+          ...cabinetNeufIntact(m),
+        ],
+      },
+    },
+    {
+      // Même relecture : un chef seul dont l’adresse ne se lit pas n’est pas proposé (sa ligne reste) ; elle retient le cabinet.
+      nom: 'CABNEUF-Q1 : un chef seul sans adresse lisible et une règle du cabinet — le refus d’hier, jamais « seules les règles »',
+      preparer: (m) => {
+        m.base.cabinets.push({ id: CABINET_VIDE, nom: 'Cabinet vide' })
+        m.comptes.push({ ...CHEF_NEUF })
+        m.base.cabinet_admins.push({ user_id: CHEF_NEUF.id, cabinet_id: CABINET_VIDE, role: 'comptable_en_chef', email: null })
+        m.base.tiers_categories_cabinet = [{ id: 'regle-du-cabinet', cabinet_id: CABINET_VIDE, tiers_normalise: 'fournisseur fictif', categorie_id: 'categorie-commune' }]
+      },
+      requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: { cabinetId: CABINET_VIDE } }),
+      attendu: {
+        statut: 409, refusEnFrancais: true, depenses: ['écriture delete cabinets'],
+        verifier: (r) => String(messageDe(r)).includes('règles de catégorie') ? [`le refus dit que seules les règles le retiennent : ${String(messageDe(r)).slice(0, 200)}`] : [],
+      },
+    },
+    {
       nom: 'CABNEUF-Q1 : un cabinet sans dossier dont l’équipe compte un autre membre — refusé comme hier (409), sans marqueur, rien ne part',
       preparer: (m) => {
         cabinetNeufAvecSonChef(m)

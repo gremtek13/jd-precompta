@@ -132,6 +132,8 @@ const faux = vi.hoisted(() => ({
   operationsCaisse: [] as OperationCaisse[],
   // Les contrôles des relevés déjà importés (lib/controlesReleves.ts) : aucun par défaut ; `null` : leur lecture refusée.
   controlesReleves: [] as ControleReleveBancaire[] | null,
+  // L'écriture du contrôle refusée, sa lecture permise (relecture adverse du 25/12/2026 : une lecture refusée retient l'import).
+  ecritureDesControlesRefusee: false,
   comptesBancaires: [] as { id: string; libelle: string; principal: boolean; fin_d_identifiant: string | null; compte: string | null;
     compte_propre_depuis: string | null; ouvert_le: string | null; clos_le: string | null }[],
   // Lecture après lecture, ce que rendent les comptes (le premier rendu, puis le suivant…) ; vide : `comptesBancaires`.
@@ -483,7 +485,9 @@ vi.mock('../../lib/supabase', async () => {
           return Promise.resolve({ data: comptes, error: null, count: comptes.length }).then(suite)
         }
         if (table === 'controles_releves_bancaires') {
-          if (faux.controlesReleves === null) return Promise.resolve({ data: null, error: { message: 'permission denied' }, count: null }).then(suite)
+          if (faux.controlesReleves === null || (operation !== 'select' && faux.ecritureDesControlesRefusee)) {
+            return Promise.resolve({ data: null, error: { message: 'permission denied' }, count: null }).then(suite)
+          }
           return Promise.resolve({ data: faux.controlesReleves, error: null, count: faux.controlesReleves.length }).then(suite)
         }
         if (table === 'operations_caisse') {
@@ -702,6 +706,7 @@ function reinitialiser() {
   faux.declarations = []
   faux.operationsCaisse = []
   faux.controlesReleves = []
+  faux.ecritureDesControlesRefusee = false
   faux.comptesEnTete = []
   faux.comptesEnAttente = false
   drapeauTiers.leve = false
@@ -1955,7 +1960,7 @@ describe('BanqueTab — l’import d’un relevé, relu', () => {
   it('le bilan dit le contrôle de solde que la base n’a pas gardé', async () => {
     reinitialiser()
     faux.lignes = []
-    faux.controlesReleves = null
+    faux.ecritureDesControlesRefusee = true
     const journal = vi.spyOn(console, 'error').mockImplementation(() => {})
     rendre()
     await deposer('Date;Libellé;Montant\n01/06/2025;SOLDE AU 31/05/2025;1 000,00\n05/06/2025;VIR CLIENT MARTIN;250,00\n'
@@ -1965,6 +1970,21 @@ describe('BanqueTab — l’import d’un relevé, relu', () => {
     expect(lot()).toHaveLength(1)
     expect(alertes[0]).toContain('Le contrôle de solde de ce relevé n’a pas pu être gardé (permission denied)')
     journal.mockRestore()
+  })
+
+  // Relecture adverse du 25/12/2026 : les contrôles du dossier illisibles, l'import d'un fichier qui en écrirait un sous son nom
+  // ne part pas — l'upsert remplacerait peut-être celui d'un autre relevé du même nom, que rien n'aurait jugé.
+  it('les contrôles du dossier illisibles : l’import d’un relevé contrôlé ne part pas, et le dit', async () => {
+    reinitialiser()
+    faux.lignes = []
+    faux.controlesReleves = null
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    rendre()
+    await deposer('Date;Libellé;Montant\n01/06/2025;SOLDE AU 31/05/2025;1 000,00\n05/06/2025;VIR CLIENT MARTIN;250,00\n'
+      + '30/06/2025;SOLDE AU 30/06/2025;1 250,00\n', 'releve-juin.csv')
+    const bouton = await screen.findByRole('button', { name: /Importer 1 ligne\b/ })
+    expect(screen.getByText(/^Les relevés déjà importés n’ont pas été lus en entier/)).toBeTruthy()
+    expect(bouton.hasAttribute('disabled')).toBe(true)
   })
 
   it('un relevé déjà importé en entier n’offre pas l’import, et le dit avant le clic', async () => {

@@ -89,14 +89,17 @@ async function chefSeulDUnCabinetSansDossier(admin: ReturnType<typeof createClie
 // Le refus disait « encore des dossiers et/ou des membres d'équipe » d'un cabinet qui n'en a plus : le super-administrateur cherchait
 // ce qui n'existait pas. Lu après le refus seulement : sans dossier, sans autre membre que son chef, et avec au moins une règle, le
 // refus nomme les règles ; sinon, ou sur une lecture en panne, le refus d'hier. La préparée n° 101 (`regles_du_cabinet_avec_lui`)
-// les fait partir avec le cabinet.
+// les fait partir avec le cabinet. L'équipe se juge contre le chef RETIRÉ puis rétabli, jamais contre un rôle (relecture adverse du
+// 25/12/2026) : deux comptables en chef, ou un chef seul sans adresse lisible, ne sont pas retirés — leur ligne retient le cabinet
+// autant que les règles, et le refus d'hier, qui la nomme, reste le bon. Sans chef retiré, l'équipe doit être vide.
 /** Vrai quand seules des règles du cabinet le retiennent encore ; faux sinon, ou quand une lecture échoue. Ne lève jamais. */
-async function seulesSesReglesLeRetiennent(admin: ReturnType<typeof createClient>, cabinetId: string): Promise<boolean> {
+async function seulesSesReglesLeRetiennent(admin: ReturnType<typeof createClient>, cabinetId: string, chefRetire: string | null): Promise<boolean> {
   try {
     const { data: dossiers, error: dossiersError } = await admin.from("dossiers").select("id").eq("cabinet_id", cabinetId).limit(1)
     if (dossiersError || !Array.isArray(dossiers) || dossiers.length > 0) return false
-    const { data: equipe, error: equipeError } = await admin.from("cabinet_admins").select("role").eq("cabinet_id", cabinetId).limit(2)
-    if (equipeError || !Array.isArray(equipe) || equipe.some((m) => (m as { role?: unknown }).role !== "comptable_en_chef")) return false
+    const { data: equipe, error: equipeError } = await admin.from("cabinet_admins").select("user_id").eq("cabinet_id", cabinetId).limit(2)
+    if (equipeError || !Array.isArray(equipe) || equipe.length > (chefRetire === null ? 0 : 1)) return false
+    if (equipe.some((m) => (m as { user_id?: unknown }).user_id !== chefRetire)) return false
     const { data: regles, error: reglesError } = await admin.from("tiers_categories_cabinet").select("id").eq("cabinet_id", cabinetId).limit(1)
     return !reglesError && Array.isArray(regles) && regles.length > 0
   } catch {
@@ -409,9 +412,9 @@ Deno.serve(async (req: Request) => {
     // Code Postgres 23503 = violation de contrainte de clé étrangère (voir l'en-tête) : le cabinet a
     // encore au moins un dossier ou un membre d'équipe.
     if (deleteError.code === "23503") {
-      if (await seulesSesReglesLeRetiennent(admin, cabinetId)) {
+      if (await seulesSesReglesLeRetiennent(admin, cabinetId, chefRetire?.user_id ?? null)) {
         return json({
-          error: "Ce cabinet n'a plus de dossier ni d'autre membre que son comptable en chef, mais des règles de catégorie apprises " +
+          error: "Ce cabinet n'a plus ni dossier ni membre d'équipe qui le retienne, mais des règles de catégorie apprises " +
             "« pour tout le cabinet » le retiennent encore en base, et aucun écran ne les retire : rien n'a été retiré. Elles se " +
             "retirent depuis le tableau de bord de Supabase (table tiers_categories_cabinet, celles de ce cabinet), puis la suppression se recommence.",
         }, 409)

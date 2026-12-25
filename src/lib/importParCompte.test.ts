@@ -114,6 +114,13 @@ describe('le nom d’un fichier déjà pris par un autre relevé du dossier', ()
         + 'relevé, renommez le fichier avant de l’importer.')
     expect(refusDuNomDUnAutreReleve('telechargement.csv', { du: '2026-01-15', au: '2026-02-15' }, controles)).toMatch(/^Un relevé est déjà importé/)
   })
+  it('les contrôles du dossier illisibles : refusé du côté fermé, tant que le fichier écrirait un contrôle sous son nom (relecture adverse du 25/12/2026)', () => {
+    expect(refusDuNomDUnAutreReleve('telechargement.csv', { du: '2026-02-01', au: '2026-02-28' }, null))
+      .toBe('Les relevés déjà importés n’ont pas été lus en entier : l’import ne sait pas si le contrôle de ce fichier remplacerait '
+        + 'celui d’un autre relevé du même nom. Rechargez la page.')
+    expect(refusDuNomDUnAutreReleve('telechargement.csv', null, null)).toBeNull()
+    expect(refusDuNomDUnAutreReleve(null, { du: '2026-02-01', au: '2026-02-28' }, null)).toBeNull()
+  })
   it('passe : le même relevé repris, ou plus long ; un autre nom ; aucun contrôle à écrire ; un contrôle d’avant sans période', () => {
     expect(refusDuNomDUnAutreReleve('telechargement.csv', { du: '2026-01-01', au: '2026-01-31' }, controles)).toBeNull()
     expect(refusDuNomDUnAutreReleve('telechargement.csv', { du: '2025-12-15', au: '2026-02-15' }, controles)).toBeNull()
