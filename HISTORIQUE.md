@@ -62529,3 +62529,13 @@ de nouveau) ou d'une liste des comptes lue avant qu'une autre session change un 
 cabinet. À rejouer en production : `pieceDUneEcritureLibreDansSonDossier`, `niPieceNiDocumentNeChangeDeDossier`,
 `sousDossierDansSonDossier`, `typeDUnePieceReglee`, `registreSansPartPersonnelle`, `identiteFacturesRecues`, `accesAvantLesGardes`,
 `validationDesPaiementsParLaCaisse`, `gardesDeLaValidation`, `reglerLePlanDuDossier`, `ecartsDeReglement`, `validationExercice`.
+
+### 25/12/2026 — LES RÉPONSES DU CABINET SUR LES DONNÉES DE PATIENTS
+
+(Agent architecte, branche `lot-1225-c182-y` ; aucune migration, aucun déploiement.) Les réponses du 25/12/2026, écrites :
+- PATIENT-PACK-Q1 (A) : `PACK_SANS_NOM_DE_PATIENT_PREVU` levé ; l'état baissé reste joué par `vi.mock` (`packGenerator.test.ts`).
+- PATIENT-FEC-Q1 (A) : `TIERS_TU_DES_PIECES_AUTRES_EN_SANTE_PREVU` levé ; les quatre écrans étaient déjà branchés (`EXCEPTIONS` vide). L'assistant n'a pas de jumelle : son `auxiliaireDuTiers` ne sert qu'au lettrage, qui garde les pièces telles que lues, comme l'application. Un exercice validé garde son FEC (colonnes figées) ; non validé, une ligne déjà au brouillon garde son libellé jusqu'à « Régénérer », l'auxiliaire d'engagement se recalcule à l'export. Le test de BanqueTab de NOEMIE compte à part les lectures `head` de la règle du tiers.
+- PATIENT-CAT-Q1 (A) : `REFUS_DES_PIECES_AUTRES_EN_SANTE` levée dans `proposer-categorie` et `lib/propositionDeCategorieOfferte.ts`, un commit ; le contrat HTTP attend 422 sans dépense, l'état baissé rejoué par `muter`. `proposer-categorie` reste à redéployer.
+- PATIENT-DEBIT-Q1 (A) : la règle dans RGPD.md (un débit ne se nomme par sa date et son montant que vers une classe 7 ou 41, sinon le libellé de la banque, l'expert-comptable corrigeant le classement).
+- PATIENT-DOC-Q2 (D) : tout refuser — les textes (cabinet, client, Cotisations, pièces jointes écartées) disent de masquer le numéro et, pour un avis, de saisir l'échéancier à la main ; la consigne de Cotisations ne paraît que le drapeau levé ; rien de levé (la 71 n'est pas en base).
+- BANQUENEUF3-Q1 (A), derrière `SOLDE_D_OUVERTURE_PREVU` baissé : la piste cite la période et le solde initial des relevés contrôlés du compte, cohérents, qui commencent au jour de l'écriture (la règle de la préparée 69), lus en entier sur le clic de l'export (`lireLesRelevesDesSoldesDOuverture`), lus en partie l'export refusé. L'EMPREINTE : vérifiée au catalogue le 25/12/2026, `controles_releves_bancaires` ne garde que `source_fichier`, aucune empreinte, et rien ne relie un contrôle à un fichier déposé ; la piste le dit (« empreinte de son fichier non gardée par la base ») plutôt que de deviner. La garder à l'import demande une colonne neuve : BANQUENEUF4-Q1, au cabinet.
