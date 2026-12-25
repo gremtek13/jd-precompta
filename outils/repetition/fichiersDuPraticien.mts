@@ -28,7 +28,7 @@ import {
 import { colonneDeLaDateDeValeurDuReleve, decoderReleve, lireReleveOfxQif, NOM_DU_FORMAT, REGLAGE_OFX_QIF } from '../../src/lib/releveOfxQif'
 import { DATE_DE_VALEUR_PREVUE } from '../../src/lib/dateDeValeur'
 import { controlerSolde, type ControleSolde } from '../../src/lib/soldeReleve'
-import { conventionAGarder, conventionALImport, COUVERTURE_RELUE_PREVUE, type ConventionALImport, type ConventionDuSolde } from '../../src/lib/couvertureRelue'
+import { conventionAGarder, conventionALImport, COUVERTURE_RELUE_PREVUE, type ConventionALImport, type ConventionDuSolde, type ReponseDeLaConvention } from '../../src/lib/couvertureRelue'
 import {
   CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU, controleDeLOfx, ouvertureDeLOfx, refusDeLOuverture, sansLesOperationsDeLaJonction,
   type OfxAControler, type OuvertureDeLOfx, type ReponseDeLOuverture,
@@ -166,6 +166,8 @@ export interface ContexteDeLImport {
   reponseOuverture?: ReponseDeLOuverture | null
   /** Les rangs, dans les opérations de l'aperçu, des jumeaux dont le cabinet a changé le défaut (coché, décoché). */
   jumeauxChanges?: ReadonlySet<number>
+  /** La réponse du cabinet à la question de la convention du solde d'un CSV (REL-BQ1-Q3) : nulle tant qu'il n'a rien répondu. */
+  reponseConvention?: ReponseDeLaConvention | null
 }
 
 export type LigneAInserer = {
@@ -270,11 +272,13 @@ export function lireLeReleveCommeLOnglet(octets: Uint8Array, c: ContexteDeLImpor
   const controleDuCsv = controlerSolde(soldesDuControle, toInsert)
   const convention: ConventionALImport = controleDuCsv === null ? { etat: 'sans_objet' }
     : conventionALImport(controleDuCsv, operations, { controles: controlesDuCompte, fichier: c.nom })
-  if (convention.etat === 'a_demander') return { refus: `la question de la convention (le jour ${convention.jour}) : l’import l’attend`, format }
+  // La réponse du cabinet à la question de la convention (l'écran la pose sous l'aperçu, REL-BQ1-Q3) : sans elle, l'import l'attend.
+  const reponseConvention = c.reponseConvention ?? null
+  if (convention.etat === 'a_demander' && reponseConvention === null) return { refus: `la question de la convention (le jour ${convention.jour}) : l’import l’attend`, format }
   return {
     refus: null, format, interpretation, aInserer, doublons, figees: nouvelles.length - aInserer.length,
     controle: controleOfx ? controleOfx.controle : controleDuCsv, convention,
-    conventionGardee: controleOfx ? controleOfx.convention : conventionAGarder(convention, null), compteEcrit, finAPoser: finAPoser(finDuFichier, compteImport),
+    conventionGardee: controleOfx ? controleOfx.convention : conventionAGarder(convention, reponseConvention), compteEcrit, finAPoser: finAPoser(finDuFichier, compteImport),
     phraseEcartees: phraseDesEcartees(ecartees), ouverture, deLaJonction: interpretation.operations.length - operations.length,
     jumeaux: partage.jumeaux, jumeauxRetenus: partage.retenus,
   }
