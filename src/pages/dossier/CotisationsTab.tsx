@@ -980,6 +980,8 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
       const dejaEnregistrees = ignorees - differentes - sansOrganisme
       setEcheancesProposees([])
       setOrganismeDeLAvis('')
+      // La phrase du dépôt renvoyait à ces propositions (« à vérifier ci-dessous ») : elle part avec elles.
+      setIssueDuDepot(null)
       // Relue AVANT de relâcher le verrou : un second clic sur une liste d'avant réinsérerait ce qui vient d'être créé.
       await load()
       if (ignorees > 0 || figees > 0 || payeesPersonnellement.length > 0 || nonEcrites > 0) {
@@ -1428,7 +1430,7 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
             >
               {creantEcheances ? 'Création…' : proposeesOuvertes.length === 1 ? 'Créer cette échéance' : `Créer ces ${accorder(proposeesOuvertes.length, 'échéance')}`}
             </button>
-            <button className="btn btn-outline btn-sm" onClick={() => { setEcheancesProposees([]); setOrganismeDeLAvis('') }}>Ignorer</button>
+            <button className="btn btn-outline btn-sm" onClick={() => { setEcheancesProposees([]); setOrganismeDeLAvis(''); setIssueDuDepot(null) }}>Ignorer</button>
           </div>
           {proposeesOuvertes.length < echeancesProposees.length && (
             <p className="muted" style={{ marginTop: 8, marginBottom: 0 }}>

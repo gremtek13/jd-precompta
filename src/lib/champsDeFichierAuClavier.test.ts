@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 // `champ-de-fichier-masque` d'index.css (un pixel découpé), l'anneau de focus et l'aspect désactivé reportés sur le libellé.
 //
 // Le scanner part de TOUT `src/` (hors tests) et lit chaque élément `<input …/>` en entier : un champ de fichier qui porte
-// `hidden`, `display: 'none'` ou `visibility` est une faute, sans exception.
+// `hidden`, `display: 'none'`, `visibility`, un `tabIndex` négatif ou `aria-hidden` est une faute, sans exception.
 
 const racine = (chemin: string) => new URL(`../../${chemin}`, import.meta.url)
 
@@ -28,6 +28,7 @@ function champsDeFichier(): { fichier: string; ligne: number; corps: string }[] 
 /** Ce qui sort un champ du parcours du clavier, lu dans le corps de l'élément. */
 function horsDuClavier(corps: string): boolean {
   return /display:\s*['"]none['"]/.test(corps) || /\shidden(\s|=|$)/.test(corps) || /visibility/.test(corps)
+    || /tabIndex=\{\s*-/.test(corps) || /aria-hidden/.test(corps)
 }
 
 describe('les champs de fichier restent atteignables au clavier', () => {
@@ -72,6 +73,9 @@ describe('les champs de fichier restent atteignables au clavier', () => {
   it('le scanner voit une faute plantée', () => {
     expect(horsDuClavier(' type="file" style={{ display: \'none\' }} ')).toBe(true)
     expect(horsDuClavier(' type="file" hidden aria-label="x" ')).toBe(true)
+    // Relecture adverse du 25/12/2026 : `tabIndex={-1}` et `aria-hidden` sortent aussi le champ du parcours (ou du lecteur d'écran).
+    expect(horsDuClavier(' type="file" className="champ-de-fichier-masque" tabIndex={-1} ')).toBe(true)
+    expect(horsDuClavier(' type="file" className="champ-de-fichier-masque" aria-hidden="true" ')).toBe(true)
     expect(horsDuClavier(' type="file" className="champ-de-fichier-masque" ')).toBe(false)
   })
 })

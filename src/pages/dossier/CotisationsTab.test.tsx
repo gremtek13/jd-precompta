@@ -1919,6 +1919,21 @@ describe('CotisationsTab — le dépôt d’un avis au clavier', () => {
     expect(document.activeElement?.getAttribute('role')).toBe('status')
   })
 
+  // Relecture adverse du 25/12/2026 : « Ignorer » retirait les échéances proposées, et la phrase « à vérifier ci-dessous avant de les
+  // créer » restait, sous une carte qui n'était plus là.
+  it('« Ignorer » retire aussi la phrase qui renvoyait aux échéances proposées', async () => {
+    faux.echeancesLues = [
+      { date: '2026-03-05', montant: 420, previsionnel: false },
+      { date: '2026-04-05', montant: 420, previsionnel: false },
+    ]
+    monter()
+    await screen.findByText(/Ajouter une échéance/)
+    await act(async () => { fireEvent.change(champ(), { target: { files: [new File(['%PDF'], 'avis.pdf', { type: 'application/pdf' })] } }) })
+    await screen.findByText(/2 échéances trouvées, à vérifier ci-dessous/)
+    fireEvent.click(screen.getByRole('button', { name: 'Ignorer' }))
+    expect(screen.queryByText(/échéances trouvées, à vérifier ci-dessous/)).toBeNull()
+  })
+
   it('après un refus, le focus perdu va au refus', async () => {
     faux.erreurEnvoi = { message: 'stockage indisponible' }
     monter()
