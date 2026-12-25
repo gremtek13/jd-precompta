@@ -218,8 +218,14 @@ export async function retirerContrepartieBanque(
 //
 // UNE CONTREPARTIE SUR L'UN DES 512 DU DOSSIER (MCB5, quatrième partie) date encore la pièce : un paiement du livret aussi.
 // `banques` sans défaut ; un seul 512, le filtre d'hier.
+//
+// LA DATE ET LE TYPE SE RELISENT EN BASE AU MOMENT D'ÉCRIRE (REGLGROUPE-Q1 (A), réponse du cabinet du 25/12/2026) : la pièce qu'un
+// règlement refait relâche n'est pas relue sous sa version par l'écran (seules celles qu'il règle le sont, VERROU57-Q4), et sa date
+// a pu changer ailleurs depuis la lecture. `pieces` ne sert plus qu'à nommer les pièces ; une relecture refusée lève avant toute
+// écriture (l'appelant le dit, « Régénérer » remet en place) ; une pièce qui n'est plus en base n'a plus aucune ligne à son
+// identifiant (la clé du brouillon est `on delete set null`) : rien ne s'écrit.
 export async function rendreAuxDatesDeFacture(
-  pieces: readonly Pick<Piece, 'id' | 'date_piece' | 'created_at' | 'type_piece'>[], modele: ModeleComptable, banques: BanquesDuDossier,
+  pieces: readonly Pick<Piece, 'id'>[], modele: ModeleComptable, banques: BanquesDuDossier,
 ) {
   if (modele.mode === 'engagement') return
   const comptesDeBanque = comptesDeBanqueDuDossier(modele.plan, banques)
@@ -238,6 +244,10 @@ export async function rendreAuxDatesDeFacture(
       if (caisseError) throw caisseError
       if (parLaCaisse == null || parLaCaisse > 0) continue
     }
+    const { data: lue, error: relectureError } = await supabase.from('pieces')
+      .select('date_piece, created_at, type_piece').eq('id', piece.id).maybeSingle()
+    if (relectureError) throw relectureError
+    if (!lue) continue
     // GEN-Q3 (A), 03/12/2026 : une pièce que plus aucun paiement ne règle ATTEND SON PAIEMENT (`attendSonPaiement`,
     // lib/ecritures.ts, DEMO2-Q4) — rien ne s'écrit pour elle, donc son écriture se RETIRE au lieu de retourner à la date de
     // sa facture, où elle compterait une charge que la 2035 ne compte pas. SAUF la note de frais de l'exploitant écrite face à
@@ -246,19 +256,19 @@ export async function rendreAuxDatesDeFacture(
     // compte de l'exploitant (PARTND), et l'achat ne lit pas ce compte. Un compte que la base n'a pas rendu ne dit pas « aucune
     // ligne à l'exploitant » : côté prudent, la note est redatée.
     let faceALExploitant: number | null = null
-    if (estNoteDeLExploitant(piece, modele.mode)) {
+    if (estNoteDeLExploitant(lue, modele.mode)) {
       const { count, error: exploitantError } = await supabase.from('ecritures_brouillon')
         .select('id', { count: 'exact', head: true }).eq('piece_id', piece.id).eq('compte', modele.plan.exploitant)
       if (exploitantError) throw exploitantError
       faceALExploitant = count
     }
-    if (!ecritureRedateeSansPaiement(piece, modele.mode, faceALExploitant)) {
+    if (!ecritureRedateeSansPaiement(lue, modele.mode, faceALExploitant)) {
       const { error: retraitError } = await supabase.from('ecritures_brouillon').delete().eq('piece_id', piece.id)
       if (retraitError) throw retraitError
       continue
     }
     const redate = supabase.from('ecritures_brouillon')
-      .update({ date: piece.date_piece ?? dateLocaleDe(piece.created_at) }).eq('piece_id', piece.id)
+      .update({ date: lue.date_piece ?? dateLocaleDe(lue.created_at) }).eq('piece_id', piece.id)
     const { error: dateError } = await (PAIEMENT_PAR_LA_CAISSE_EXPORTE ? redate.is('operation_caisse_id', null) : redate)
     if (dateError) throw dateError
   }
