@@ -12,6 +12,7 @@ import {
   REFUS_DESIGNATION,
   REFUS_DESIGNATION_JUMELLE,
   REFUS_EXEMPLAIRE_D_UNE_SOURCE,
+  REFUS_EXEMPLAIRE_D_UNE_SOURCE_SANS_NOM_DE_FICHIER,
   REFUS_GARDE_EXEMPLAIRE,
   REFUS_GARDE_JUMELLE,
   REFUS_JOURNAL,
@@ -19,6 +20,7 @@ import {
   REFUS_RETRAIT_DESIGNATION,
   REFUS_RETRAIT_DESIGNATION_JUMELLE,
   REFUS_VALIDATION_D_UNE_VENTE,
+  REFUS_VALIDATION_D_UNE_VENTE_SANS_NOM_DE_FICHIER,
   argumentsDeLaDeclaration,
   argumentsDeLaDesignation,
   argumentsDuRetraitDeLaDeclaration,
@@ -29,9 +31,10 @@ import {
   refusDeLaDesignation,
   refusDeLaDesignationMarquee,
   refusDeLaModificationMarquee,
+  refusDeLaModificationMarqueeSelon,
   refusDeLaPieceDesignee,
-  refusDeLaValidationDUneVente, passageJugeParG3,
-  refusDuLienDeLExemplaire,
+  refusDeLaValidationDUneVenteSelon, passageJugeParG3,
+  refusDuLienDeLExemplaireSelon,
   refusDuRetraitDeLaDeclaration,
   refusDuRetraitDeLaDesignation,
   refusDuRetraitMarque,
@@ -48,6 +51,7 @@ import type { Statut, StatutFacture, TypePiece } from './types'
 import { appelsDe, commeLaBase, etapesDe, lignesInserees, valeurSql, type Etape } from '../test/essaiSql'
 import { argumentsSql, codesSql, messagesSql } from '../test/raiseSql'
 import { derniereDefinitionSql, fichiersDuSchema } from '../test/schema'
+import { REFUS_SANS_NOM_DE_FICHIER_EN_BASE } from './pieceSansNomDeFichier'
 
 // L'EXEMPLAIRE D'UNE FACTURE ÉMISE ET LA JUMELLE INVERSÉE (chantier EC-Q3, étapes VF1a et VF6b), confrontés à ce qui fait
 // foi.
@@ -348,6 +352,7 @@ function rejouer(essai: string, surValeur?: (etape: Etape, etat: EtatDuRejeu) =>
         if (statut == null) throw new Error(`Statut de pièce inconnu : ${String(p.statut)}`)
         pieces.set(String(p.id), {
           id: String(p.id), dossier_id: String(p.dossier_id), type_piece: type, statut, nom_fichier: String(p.nom_fichier),
+          date_piece: p.date_piece == null ? null : String(p.date_piece), montant_ttc: p.montant_ttc == null ? null : Number(p.montant_ttc),
           facture_id: null, vente_hors_des_factures: p.vente_hors_des_factures === true, pont: AUCUNE, liens: SANS_LIEN,
         })
       }
@@ -440,7 +445,11 @@ function rejouer(essai: string, surValeur?: (etape: Etape, etat: EtatDuRejeu) =>
       }
       if (Object.values(modification).some((v) => v === undefined)) throw new Error(`Valeur inconnue : ${e.appel}`)
       const arrivee = String(dossier ?? piece.dossier_id)
-      const refus = refusDeLaModificationMarquee(piece, modification, { factures, basculeDuDossier: bascules.has(arrivee), pont: piece.pont })
+      // Les attendus de l'essai sont écrits aux mots d'hier, le fichier de la pièce nommé ; sous la préparée n° 141, l'essai
+      // les récrit lui-même avant de les comparer (son en-tête, PATIENTSQL-Q2) : le rejeu les juge aux mots d'hier, que
+      // refusSansNomDeFichier.test.ts confronte aux mots de la n° 141.
+      const refus = refusDeLaModificationMarqueeSelon(piece, modification,
+        { factures, basculeDuDossier: bascules.has(arrivee), pont: piece.pont }, false)
       dire('écriture directe de la pièce', [...REFUS_GARDE_JUMELLE, ...REFUS_VALIDATION_D_UNE_VENTE], 'OK', refus)
       // Faite et acceptée, elle change la pièce que le rejeu connaît (PG6 validée, étape VF7e).
       if (fait && refus === null) Object.assign(piece, modification)
@@ -453,7 +462,7 @@ function rejouer(essai: string, surValeur?: (etape: Etape, etat: EtatDuRejeu) =>
       const piece = /\bpiece_id = '\{(\w+)\}'/.exec(lien[2])
       const cible = piece == null ? undefined : pieces.get(piece[1])
       if (piece != null && cible === undefined) throw new Error(`Pièce inconnue : ${piece[1]}`)
-      dire(`lien de ${lien[1]}`, REFUS_EXEMPLAIRE_D_UNE_SOURCE, 'OK', cible === undefined ? null : refusDuLienDeLExemplaire(cible, factures))
+      dire(`lien de ${lien[1]}`, REFUS_EXEMPLAIRE_D_UNE_SOURCE, 'OK', cible === undefined ? null : refusDuLienDeLExemplaireSelon(cible, factures, false))
       continue
     }
     const table = TABLES_DE_G4.find((t) => e.appel.startsWith(`insert into ${t} `))
@@ -461,7 +470,7 @@ function rejouer(essai: string, surValeur?: (etape: Etape, etat: EtatDuRejeu) =>
       for (const ligne of lignesInserees(e.appel, table, noms)) {
         const cible = ligne.piece_id == null ? undefined : pieces.get(String(ligne.piece_id))
         if (ligne.piece_id != null && cible === undefined) throw new Error(`Pièce inconnue : ${String(ligne.piece_id)}`)
-        dire(`lien de ${table}`, REFUS_EXEMPLAIRE_D_UNE_SOURCE, 'OK', cible === undefined ? null : refusDuLienDeLExemplaire(cible, factures))
+        dire(`lien de ${table}`, REFUS_EXEMPLAIRE_D_UNE_SOURCE, 'OK', cible === undefined ? null : refusDuLienDeLExemplaireSelon(cible, factures, false))
       }
       continue
     }
@@ -733,8 +742,8 @@ describe('refusDeLaPieceDesignee — ce que la garde refuse d’une pièce dési
 // ── 4 bis. Les refus du bloc de VF6b, cas par cas ─────────────────────────────────────────────────────────────────────
 
 function pieceM(o: Partial<PieceMarquable> = {}): PieceMarquable {
-  return { id: 'p1', dossier_id: D, type_piece: 'vente', statut: 'a_valider', nom_fichier: 'vente-1.pdf', facture_id: null,
-    vente_hors_des_factures: false, ...o }
+  return { id: 'p1', dossier_id: D, type_piece: 'vente', statut: 'a_valider', nom_fichier: 'vente-1.pdf', date_piece: '2026-03-14',
+    montant_ttc: 60, facture_id: null, vente_hors_des_factures: false, ...o }
 }
 function factureM(o: Partial<FacturePourLesGestes> = {}): FacturePourLesGestes {
   return { id: 'f1', dossier_id: D, statut: 'validee', numero: 'F2026-0007', source_de_la_vente: false, date_emission: '2026-03-14', ...o }
@@ -765,7 +774,7 @@ describe('refusDeLaDesignationMarquee — ce que designer_exemplaire_facture (VF
     expect(refusDeLaDesignationMarquee(pieceM({ facture_id: 'f1' }), 'f2', ctxM())).toBeNull()
     expect(refusDeLaDesignationMarquee(pieceM({ vente_hors_des_factures: true }), 'f1', ctxM())).toBeNull()
     // Les colonnes de la marque absentes : ni désignée, ni déclarée.
-    expect(refusDeLaDesignationMarquee({ id: 'p1', dossier_id: D, type_piece: 'vente', statut: 'a_valider', nom_fichier: 'x.pdf' }, 's1',
+    expect(refusDeLaDesignationMarquee({ id: 'p1', dossier_id: D, type_piece: 'vente', statut: 'a_valider', nom_fichier: 'x.pdf', date_piece: null, montant_ttc: null }, 's1',
       ctxM())).toBeNull()
   })
 
@@ -898,7 +907,7 @@ describe('refusDuRetraitDeLaDeclaration — ce que retirer_declaration_hors_des_
   it('2. la pièce ; 3. une pièce déclarée ; 4. validée dans un dossier basculé ; 5. le gel — dans cet ordre', () => {
     expect(cle(refusDuRetraitDeLaDeclaration(null, ctxM()))).toBe('piece_introuvable')
     expect(cle(refusDuRetraitDeLaDeclaration(pieceM(), ctxM()))).toBe('pas_declaree')
-    expect(cle(refusDuRetraitDeLaDeclaration({ id: 'p1', dossier_id: D, type_piece: 'vente', statut: 'a_valider', nom_fichier: 'x.pdf' }, ctxM())))
+    expect(cle(refusDuRetraitDeLaDeclaration({ id: 'p1', dossier_id: D, type_piece: 'vente', statut: 'a_valider', nom_fichier: 'x.pdf', date_piece: null, montant_ttc: null }, ctxM())))
       .toBe('pas_declaree')
     expect(refusDuRetraitDeLaDeclaration(pieceM({ vente_hors_des_factures: true, statut: 'validee' }), ctxM())?.message).toBe(
       'Cette pièce est validée dans un dossier dont les factures sont la source de leurs ventes : elle ne perd pas sa déclaration '
@@ -1008,8 +1017,11 @@ describe('le gel des désignations (VF7e) — l’exercice qui fige une facture 
 })
 
 describe('refusDeLaValidationDUneVente — G3, la pièce de vente validée d’un dossier basculé', () => {
-  const g3 = (avant: PieceMarquable | null, apres: PieceMarquable, o: Partial<{ basculeDuDossier: boolean; pont: VerdictDuPont }> = {}) =>
-    refusDeLaValidationDUneVente(avant, apres, { factures: FACTURES_M, basculeDuDossier: true, pont: AUCUNE, ...o })
+  // Les mots d'hier, épinglés (la préparée n° 141 pas appliquée, ou son retour joué) ; ceux de la n° 141 au cas qui la nomme,
+  // et le chemin par défaut, celui du drapeau, dans refusSansNomDeFichier.test.ts.
+  const g3 = (avant: PieceMarquable | null, apres: PieceMarquable, o: Partial<{ basculeDuDossier: boolean; pont: VerdictDuPont }> = {},
+    sansNomDeFichier = false) =>
+    refusDeLaValidationDUneVenteSelon(avant, apres, { factures: FACTURES_M, basculeDuDossier: true, pont: AUCUNE, ...o }, sansNomDeFichier)
   const validee = (o: Partial<PieceMarquable> = {}) => pieceM({ statut: 'validee', ...o })
 
   it('hors de son champ : une pièce qui n’est pas une vente validée, un dossier qui n’a pas basculé, une pièce validée qui reste ce qu’elle est (EC3-Q1)', () => {
@@ -1035,6 +1047,22 @@ describe('refusDeLaValidationDUneVente — G3, la pièce de vente validée d’u
       + 'de la valider : les factures de ce dossier sont la source de leurs ventes.')
     expect(g3(pieceM(), validee({ facture_id: 'f1' }))).toBeNull()
     expect(g3(pieceM(), validee({ vente_hors_des_factures: true }))).toBeNull()
+  })
+
+  it('sous la préparée n° 141 : la pièce telle qu’elle serait, nommée par sa date et son montant TTC, jamais par son fichier', () => {
+    expect(g3(pieceM(), validee(), { pont: { genre: 'une', factureId: 's1' } }, true)?.message).toBe(
+      "La pièce du 14/03/2026 (60,00 €) est la facture F2026-0009 émise dans l'application, revenue comme pièce : désignez-la "
+      + 'exemplaire de cette facture avant de la valider.')
+    expect(g3(pieceM(), validee({ facture_id: 's1' }), { pont: { genre: 'contraires' } }, true)?.message).toBe(
+      'Les preuves de la pièce du 14/03/2026 (60,00 €) se contredisent — elle porte plusieurs factures émises, ou une autre nature '
+      + 'que la facture que son numéro désigne : vérifiez-la sur la plateforme avant de la valider.')
+    expect(g3(pieceM(), validee({ date_piece: null, montant_ttc: null }), {}, true)?.message).toBe(
+      "Désignez la pièce sans date exemplaire de sa facture, ou déclarez-la vente hors des factures de l'application, avant "
+      + 'de la valider : les factures de ce dossier sont la source de leurs ventes.')
+    // Les mêmes clés, dans le même ordre, et rien de plus refusé ni de moins.
+    expect(cle(g3(null, validee(), {}, true))).toBe('nee_validee')
+    expect(g3(pieceM(), validee({ facture_id: 'f1' }), {}, true)).toBeNull()
+    expect(REFUS_VALIDATION_D_UNE_VENTE_SANS_NOM_DE_FICHIER.map((r) => r.cle)).toEqual(REFUS_VALIDATION_D_UNE_VENTE.map((r) => r.cle))
   })
 
   it('le passage : une pièce validée qui devient une vente, arrive d’un autre dossier, ou dont la marque change, se juge', () => {
@@ -1084,15 +1112,18 @@ describe('refusDeLaModificationMarquee — la garde d’une pièce marquée, pui
 })
 
 describe('refusDuLienDeLExemplaire — G4', () => {
+  // Les mots d'hier épinglés, ceux de la préparée n° 141 joués à côté ; le chemin par défaut dans refusSansNomDeFichier.test.ts.
   it('l’exemplaire d’une facture source ne se lie à rien ; celui d’une facture d’avant, une pièce que rien ne désigne, si', () => {
-    expect(refusDuLienDeLExemplaire(pieceM({ facture_id: 's1' }), FACTURES_M)).toEqual({
-      cle: 'exemplaire_d_une_source',
-      message: "La pièce « vente-1.pdf » est l'exemplaire de la facture F2026-0009, source de sa vente : la vente se règle et s'écrit "
-        + 'par sa facture et ses encaissements.',
-    })
-    expect(refusDuLienDeLExemplaire(pieceM({ facture_id: 'f1' }), FACTURES_M)).toBeNull()
-    expect(refusDuLienDeLExemplaire(pieceM(), FACTURES_M)).toBeNull()
-    expect(refusDuLienDeLExemplaire(pieceM({ vente_hors_des_factures: true }), FACTURES_M)).toBeNull()
+    for (const sansNomDeFichier of [false, true]) {
+      expect(refusDuLienDeLExemplaireSelon(pieceM({ facture_id: 's1' }), FACTURES_M, sansNomDeFichier)).toEqual({
+        cle: 'exemplaire_d_une_source',
+        message: `La pièce ${sansNomDeFichier ? 'du 14/03/2026 (60,00 €)' : '« vente-1.pdf »'} est l'exemplaire de la facture F2026-0009, `
+          + "source de sa vente : la vente se règle et s'écrit par sa facture et ses encaissements.",
+      })
+      expect(refusDuLienDeLExemplaireSelon(pieceM({ facture_id: 'f1' }), FACTURES_M, sansNomDeFichier)).toBeNull()
+      expect(refusDuLienDeLExemplaireSelon(pieceM(), FACTURES_M, sansNomDeFichier)).toBeNull()
+      expect(refusDuLienDeLExemplaireSelon(pieceM({ vente_hors_des_factures: true }), FACTURES_M, sansNomDeFichier)).toBeNull()
+    }
   })
 })
 
@@ -1220,12 +1251,21 @@ describe('les drapeaux, et les deux modules confrontés au texte exporté', () =
     expect(messagesSql(garde)).toEqual(dans(REFUS_GARDE_JUMELLE, ORDRE_DES_REFUS_DE_LA_GARDE_JUMELLE).map((r) => r.modele))
     expect(codesSql(garde)).toEqual(dans(REFUS_GARDE_JUMELLE, ORDRE_DES_REFUS_DE_LA_GARDE_JUMELLE).map((r) => r.code))
     expect(garde).toMatch(/garder_exemplaire_facture\(\) returns trigger\nlanguage plpgsql\nset search_path = public\nas/)
+    // G3 et G4 sous les mots que l'export porte : ceux d'hier, ou ceux de la préparée n° 141 une fois rangée (le drapeau
+    // REFUS_SANS_NOM_DE_FICHIER_EN_BASE la suit ; ses deux états, refusSansNomDeFichier.test.ts).
     const g3 = derniereDefinitionSql('garder_vente_d_un_dossier_bascule')
-    expect(messagesSql(g3)).toEqual(modeles(REFUS_VALIDATION_D_UNE_VENTE))
-    expect(codesSql(g3)).toEqual(REFUS_VALIDATION_D_UNE_VENTE.map((r) => r.code))
-    expect(argumentsSql(g3)).toEqual([[], ['new.nom_fichier', "coalesce(v_numero, '(sans numéro)')"], ['new.nom_fichier'], ['new.nom_fichier']])
+    const listeG3 = REFUS_SANS_NOM_DE_FICHIER_EN_BASE ? REFUS_VALIDATION_D_UNE_VENTE_SANS_NOM_DE_FICHIER : REFUS_VALIDATION_D_UNE_VENTE
+    expect(messagesSql(g3)).toEqual(modeles(listeG3))
+    expect(codesSql(g3)).toEqual(listeG3.map((r) => r.code))
+    const laPiece = REFUS_SANS_NOM_DE_FICHIER_EN_BASE
+      ? "case when new.date_piece is null then 'sans date' else 'du ' || to_char(new.date_piece, 'DD/MM/YYYY') end || case when "
+        + "coalesce(new.montant_ttc, 0) = 0 then '' else ' (' || case when new.montant_ttc < 0 then '−' else '' end || "
+        + "replace(to_char(abs(new.montant_ttc), 'FM999999999990.00'), '.', ',') || ' €)' end"
+      : 'new.nom_fichier'
+    expect(argumentsSql(g3)).toEqual([[], [laPiece, "coalesce(v_numero, '(sans numéro)')"], [laPiece], [laPiece]])
     const g4 = derniereDefinitionSql('garder_exemplaire_d_une_source')
-    expect(messagesSql(g4)).toEqual(modeles(REFUS_EXEMPLAIRE_D_UNE_SOURCE))
+    expect(messagesSql(g4)).toEqual(modeles(REFUS_SANS_NOM_DE_FICHIER_EN_BASE
+      ? REFUS_EXEMPLAIRE_D_UNE_SOURCE_SANS_NOM_DE_FICHIER : REFUS_EXEMPLAIRE_D_UNE_SOURCE))
     expect(argumentsSql(g4)).toEqual([['v_nom', "coalesce(v_numero, '(sans numéro)')"]])
     const journal = derniereDefinitionSql('garder_designation_des_pieces')
     expect(messagesSql(journal)).toEqual(dans(REFUS_JOURNAL, ORDRE_DES_REFUS_DU_JOURNAL).map((r) => r.modele))

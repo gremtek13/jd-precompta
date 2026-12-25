@@ -9,6 +9,13 @@
 // encore. A8Q5-Q1 (le 10/11/2026, « Oui, citer ; retrait refusé ») : une pièce que la validation d'un exercice a figée se cite
 // — rien ne change dans l'exercice validé, le lien ne ferme que ses rapprochements d'après la reprise —, et son lien ne se
 // retire pas : le refus « figée » n'est plus que celui du retrait.
+//
+// SOUS LA PRÉPARÉE N° 141 (`refus_sans_nom_de_fichier`, PATIENTSQL-Q2, PAS APPLIQUÉE) : les refus qui nommaient la pièce par son
+// fichier la nomment par sa date et son montant TTC (`laPieceSansNomDeFichier`) — les listes `…_SANS_NOM_DE_FICHIER`, tirées
+// de celles d'hier et confrontées à la préparée par refusSansNomDeFichier.test.ts ; `refusDeLaPieceSelon` choisit, sans valeur
+// par défaut. Le drapeau `REFUS_SANS_NOM_DE_FICHIER_EN_BASE` (lib/pieceSansNomDeFichier.ts) dit lesquelles la base porte.
+
+import { laPieceSansNomDeFichier, sansGuillemetsDuFichier, type PieceNommee } from './pieceSansNomDeFichier'
 
 /**
  * La migration est-elle en base ? Levé le 10/11/2026, le jour de son application : la table des liens est au plan de
@@ -90,6 +97,31 @@ export const REFUS_DE_LA_PIECE = [
   },
 ] as const satisfies readonly RefusDeLaBase[]
 
+/** Les refus des quatre fonctions sous la préparée n° 141, dans le même ordre, sous les mêmes clés et codes : « % » à la place
+ *  de « « % » », la pièce nommée par sa date et son montant TTC. */
+export const REFUS_CITER_SANS_NOM_DE_FICHIER = REFUS_CITER.map(sansGuillemetsDuFichier)
+export const REFUS_RETIRER_SANS_NOM_DE_FICHIER = REFUS_RETIRER.map(sansGuillemetsDuFichier)
+export const REFUS_DU_REGLEMENT_SANS_NOM_DE_FICHIER = sansGuillemetsDuFichier(REFUS_DU_REGLEMENT)
+export const REFUS_DE_LA_PIECE_SANS_NOM_DE_FICHIER = REFUS_DE_LA_PIECE.map(sansGuillemetsDuFichier)
+
+/** Ce que ces refus mettent à la place de la pièce, selon l'état : son fichier hier, sa date et son montant sous la n° 141. */
+export function laPieceDansLesRefus(piece: PieceNommee, sansNomDeFichier: boolean): string {
+  return sansNomDeFichier ? laPieceSansNomDeFichier(piece) : piece.nom_fichier
+}
+
+/** Les refus d'une des quatre fonctions tels que la base les porte, selon l'état (sans valeur par défaut). */
+export function refusDeLaPieceSelon(
+  fonction: 'citer' | 'retirer' | 'reglement' | 'piece',
+  sansNomDeFichier: boolean,
+): readonly RefusDeLaBase[] {
+  switch (fonction) {
+    case 'citer': return sansNomDeFichier ? REFUS_CITER_SANS_NOM_DE_FICHIER : REFUS_CITER
+    case 'retirer': return sansNomDeFichier ? REFUS_RETIRER_SANS_NOM_DE_FICHIER : REFUS_RETIRER
+    case 'reglement': return [sansNomDeFichier ? REFUS_DU_REGLEMENT_SANS_NOM_DE_FICHIER : REFUS_DU_REGLEMENT]
+    case 'piece': return sansNomDeFichier ? REFUS_DE_LA_PIECE_SANS_NOM_DE_FICHIER : REFUS_DE_LA_PIECE
+  }
+}
+
 /** Un modèle rempli comme `raise exception` le remplit : chaque « % » prend la valeur suivante, « %% » reste « % ». */
 export function remplir(modele: string, ...valeurs: readonly (string | number)[]): string {
   let rang = 0
@@ -113,7 +145,13 @@ export function reglementRefuse(jour: string, repriseLe: string): boolean {
   return jour >= repriseLe
 }
 
-/** Le refus de la garde des règlements, rempli comme la base le remplit. */
+/** Le refus de la garde des règlements, rempli comme la base le remplit (les mots d'hier, le fichier de la pièce). */
 export function refusDuReglement(nomFichier: string, numero: string, repriseLe: string, jour: string): string {
   return remplir(REFUS_DU_REGLEMENT.modele, nomFichier, numero, jourDit(repriseLe), jourDit(jour))
+}
+
+/** Le même, selon l'état : sous la préparée n° 141, la pièce nommée par sa date et son montant TTC. */
+export function refusDeLaGardeDesReglementsSelon(piece: PieceNommee, numero: string, repriseLe: string, jour: string, sansNomDeFichier: boolean): string {
+  return remplir(sansNomDeFichier ? REFUS_DU_REGLEMENT_SANS_NOM_DE_FICHIER.modele : REFUS_DU_REGLEMENT.modele,
+    laPieceDansLesRefus(piece, sansNomDeFichier), numero, jourDit(repriseLe), jourDit(jour))
 }

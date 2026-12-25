@@ -3,6 +3,7 @@ import {
 } from './exemplairesDesFactures'
 import { facturesSourcesDe, type FacturesSources } from './facturesSources'
 import type { LectureComplete } from './lectureComplete'
+import { montantsAuFormatDeLApplication } from './montantsDesRefus'
 import {
   jumellesDuDossier, type FacturePourJumelle, type JumellesDuDossier, type PiecePourJumelle, type TransmissionPourJumelle,
 } from './ventesJumelles'
@@ -94,16 +95,19 @@ export function raisonNonLue(motif: string | null): string {
  */
 export function refusDeValiderEnLot(piece: PieceMarquable, juge: JugeDeLaValidation): string | null {
   const apres: PieceMarquable = { ...piece, statut: 'validee' }
+  // Les mots de G3 deviennent ici une phrase d'écran : leurs montants (la pièce nommée par son montant TTC sous la préparée
+  // n° 141) au format de l'application, comme `messageErreur` met ceux d'un refus rendu.
+  const aLEcran = (refus: { message: string } | null) => (refus === null ? null : montantsAuFormatDeLApplication(refus.message))
   switch (juge.etat) {
     case 'dormante':
-      return refusDeLaValidationDUneVente(piece, apres, { factures: [], basculeDuDossier: false, pont: { genre: 'aucune' } })?.message ?? null
+      return aLEcran(refusDeLaValidationDUneVente(piece, apres, { factures: [], basculeDuDossier: false, pont: { genre: 'aucune' } }))
     case 'non_lue':
       return refusDeLaValidationDUneVente(piece, apres, { factures: [], basculeDuDossier: true, pont: { genre: 'contraires' } }) === null
         ? null : raisonNonLue(juge.motif)
     case 'jugee':
-      return refusDeLaValidationDUneVente(piece, apres, {
+      return aLEcran(refusDeLaValidationDUneVente(piece, apres, {
         factures: juge.factures, basculeDuDossier: true, pont: verdictDuPontDeLaPiece(juge.pont, piece.id),
-      })?.message ?? null
+      }))
   }
 }
 
@@ -182,7 +186,9 @@ export function exemplairesDesSourcesDe(
   const raisons = new Map<string, string>()
   for (const p of pieces) {
     const refus = refusDuLienDeLExemplaire(p, factures)
-    if (refus !== null) raisons.set(p.id, refus.message)
+    // Les mots de G4, phrase d'écran : leurs montants au format de l'application (sous la préparée n° 141, la pièce nommée par
+    // son montant TTC).
+    if (refus !== null) raisons.set(p.id, montantsAuFormatDeLApplication(refus.message))
   }
   return { sources: facturesSourcesDe(factures), raisons }
 }

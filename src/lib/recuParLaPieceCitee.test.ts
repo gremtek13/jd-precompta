@@ -119,8 +119,14 @@ describe('A8Q5Q3-Q2 — la migration, son retour et le module', () => {
     }
     expect(garde(MIGRATION, 'fin')).toBe(attendu)
     expect(garde(RETOUR, 'garde')).toBe(attendu)
+    // Les corps d'avant elle : les fichiers de l'export rangés avant sa version (le socle compris), pas seulement l'export sans
+    // elle — une migration d'après qui remplace l'une de ces fonctions (la n° 141, `refus_sans_nom_de_fichier`, une fois
+    // rangée, remplace la citation) ne se lit pas comme la production d'avant elle.
+    const version = fichiersDuSchema().map((f) => /\/(\d{14})_recu_par_la_piece_citee\.sql$/.exec(f.chemin)?.[1]).find((v) => v !== undefined)
+      ?? '99999999999999'
+    const avantElle = (f: { chemin: string }) => (/\/(\d{14})_[^/]*$/.exec(f.chemin)?.[1] ?? '') < version
     const production = ['citer_piece_de_facture_reprise', 'enregistrer_encaissement', 'reprise_de_la_facture']
-      .map((nom) => `${nom}=${md5(corps(derniereDefinitionSql(nom, (f) => !/recu_par_la_piece_citee/.test(f.chemin))))}`)
+      .map((nom) => `${nom}=${md5(corps(derniereDefinitionSql(nom, avantElle)))}`)
       .join(',')
     expect(garde(MIGRATION, 'garde')).toBe(production)
     expect(garde(RETOUR, 'fin')).toBe(production)
