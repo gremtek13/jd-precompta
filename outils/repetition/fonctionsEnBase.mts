@@ -216,12 +216,26 @@ function duNavigateur(slug: string, qui: Qui | null, corps: unknown, entetes: Re
   if (!brut) h['Content-Type'] = 'application/json'
   return new Request(`${URL_PROJET}/functions/v1/${slug}`, { method: 'POST', headers: h, body: brut ? (corps as Uint8Array).slice() : JSON.stringify(corps) })
 }
+// LA RÈGLE DU LOT 4 CONTRE LA VRAIE BASE (25/12/2026) : le message d'un refus de la réplique ne revient ni dans la réponse ni dans
+// un journal de la fonction — le code ou le statut seul (`citationDeLErreur`). Un message que la source de la fonction porte
+// elle-même au mot près (une raison de garde qu'elle reconnaît et redit, create-client-access) est le sien. Jugé au bilan.
+const fuitesDeLaBase: string[] = []
 async function appeler(slug: string, requeteHttp: Request) {
   const avant = journalDeLaPoche.length
+  const journauxAvant = monde.journaux.length
   const tenue = setInterval(() => {}, 1000)
-  const r = await fonction(slug).appeler(requeteHttp).finally(() => clearInterval(tenue))
+  const f = fonction(slug)
+  const r = await f.appeler(requeteHttp).finally(() => clearInterval(tenue))
   // Ce que la vraie base a refusé pendant l'appel : le premier défaut à regarder, quel que soit ce que la fonction en a dit.
   const refusDeLaBase = journalDeLaPoche.slice(avant).filter((j) => j.code !== null).map((j) => `${j.cible} ${j.code} ${j.message}`)
+  for (const j of journalDeLaPoche.slice(avant)) {
+    const m = j.message
+    if (j.code === null || m === null || m.length < 12 || f.source.includes(m)) continue
+    // La réponse est du JSON : le message s'y cherche aussi sous sa forme échappée (ses guillemets, ses barres obliques).
+    const formes = [m, JSON.stringify(m).slice(1, -1)]
+    if (formes.some((x) => r.texte.includes(x))) fuitesDeLaBase.push(`${slug} : la réponse ${r.statut} recopie « ${m.slice(0, 60)} »`)
+    if (monde.journaux.slice(journauxAvant).some((l) => formes.some((x) => l.texte.includes(x)))) fuitesDeLaBase.push(`${slug} : un journal recopie « ${m.slice(0, 60)} »`)
+  }
   if (r.exception) refusDeLaBase.push(`exception ${String(r.exception)}`)
   return { ...r, refusDeLaBase }
 }
@@ -1331,6 +1345,8 @@ const fuiteEb = (texte: string) => {
 }
 
 // ── Le bilan ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+juger('messages-de-la-base', 'toutes', 'le message d’un refus de la réplique, dans une réponse ou un journal (règle du lot 4)', fuitesDeLaBase,
+  `${journalDeLaPoche.filter((j) => j.code !== null).length} refus de la base pendant la passe, aucun recopié`)
 console.log(`\n${table.length} appels : ${table.filter((t) => t.verdict === 'PASSE').length} passent, ${table.filter((t) => t.verdict === 'REFUSÉ, JUSTE').length} refusés à juste titre, ${table.filter((t) => t.verdict === 'DÉFAUT').length} défaut(s)`)
 for (const t of table.filter((x) => x.verdict === 'DÉFAUT')) console.log(`  DÉFAUT ${t.cle} : ${t.preuve}`)
 if (monde.exceptions.length > 0) console.log(`exceptions des fonctions : ${monde.exceptions.map(String).join(' | ').slice(0, 600)}`)
