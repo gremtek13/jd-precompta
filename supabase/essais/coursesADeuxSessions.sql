@@ -20,6 +20,11 @@
 --       la préparée 74, le paiement attend le rapprochement, puis se refuse (la pièce payée une fois).
 --   b2. … la caisse après le rapprochement déjà validé, sans course : la base l'accepte aussi ; sous la 74, elle le refuse.
 --   b3. … dans l'autre ordre, la caisse d'abord : payée deux fois ; sous la 74, « Associer » attend le paiement, puis passe.
+--   b4. « Générer » (UNE insertion : la ligne de la pièce, puis la contrepartie d'un paiement de caisse), arrêté entre ses deux
+--       lignes sur une porte, pendant le paiement par la caisse de la même pièce : aucun interblocage, sous la 49 comme sous la 74
+--       — le paiement ne heurte pas le `for key share` que la première ligne pose sur la pièce ; « Générer » attend `jd.caisse`,
+--       puis passe. Joué hors de la boucle (A s'arrête au milieu de son instruction). La 74 telle qu'elle était d'abord écrite
+--       (la pièce `for update`) y perdait l'une des deux sessions en 40P01 (relecture adverse du 25/12/2026).
 --   c.  deux saisies de caisse du même mois qui, ensemble, la videraient : B attend A (le verrou `jd.caisse`), puis est refusé.
 --   d.  « Corriger » un paiement en espèces pendant une saisie du mois : B attend A, puis est refusé ; la caisse tient.
 --   e.  le même relevé importé de deux sessions : B attend A au contrôle (l'unique `(dossier_id, source_fichier)`), six
@@ -68,7 +73,7 @@ declare
   dossier_test constant text := '001c7ed7-c23b-4590-901e-693489f8af24';
   cabinet uuid := (select cabinet_id from dossiers where id = '001c7ed7-c23b-4590-901e-693489f8af24');
   -- La préparée 74 (`caisse_hors_des_pieces_reglees_par_le_releve`) en base : b et b2 se disent sous elle — b, le paiement attend
-  -- le rapprochement (le verrou exclusif de la pièce contre le verrou partagé de la n° 57), puis se refuse ; b2 se refuse.
+  -- le rapprochement (le `for no key update` de la pièce contre le verrou partagé de la n° 57), puis se refuse ; b2 se refuse.
   sous_74 constant boolean := exists (select 1 from pg_proc x
     where x.oid = to_regprocedure('public.regler_piece_par_la_caisse(uuid, uuid, date, numeric)')
       and position('réglerait deux fois' in x.prosrc) > 0);
@@ -129,6 +134,22 @@ declare
   verdicts jsonb := '[]'::jsonb;
   nb_mutations integer := 0;
   nb_mordent integer := 0;
+  -- b4 : la session du semis tient la porte ; A s'y arrête entre ses deux lignes.
+  pid_semis integer;
+  porte bigint;
+  a_a_la_porte boolean;
+  fini_a boolean;
+  fini_b boolean;
+  operation_1 uuid;
+  -- « Générer » tel que l'application l'envoie (UNE insertion) : la ligne de la pièce, puis la contrepartie de son premier
+  -- paiement par la caisse ; la seconde ne s'insère qu'une fois la porte ouverte (le `case` garde l'ordre).
+  generer_par_la_caisse constant text := $q$with i as (insert into ecritures_brouillon (dossier_id, date, compte, libelle, montant, sens, piece_id, operation_caisse_id)
+    select v.d::uuid, v.j::date, v.c, v.l, v.m, v.s, v.p::uuid, v.o::uuid
+      from (values (1, '{D}', '2026-03-05', '606400', 'Pièce du 01/03/2026', 30, 'debit', '{P1}', null),
+                   (2, '{D}', '2026-03-05', '530000', 'Pièce du 01/03/2026', 30, 'credit', '{P1}', '{O1}')) v(n, d, j, c, l, m, s, p, o)
+     where case when v.n = 1 then true else pg_advisory_xact_lock_shared({K} + v.n - v.n) is not null end
+    returning 1)
+  select count(*)::text from i$q$;
 begin
   if cabinet is null or not exists (select 1 from auth.users where id = chef::uuid) or not exists (select 1 from auth.users where id = client::uuid) then
     raise exception 'ESSAI_IMPOSSIBLE : le dossier test, son chef de cabinet ou le client d''essai manque à cette réplique : rien n''est écrit.';
@@ -155,7 +176,7 @@ begin
       'b', replace(replace(associer, '{L}', '{L2}'), '{P}', '{P1}'), 'role_b', 'chef',
       'etat', $q$select count(*)::text from lignes_bancaires where piece_id = '{P1}' and statut = 'rapprochee'$q$,
       'bloque', false, 'issue', 'ok:1', 'attendu', '2', 'genre', 'controle'),
-    jsonb_build_object('n', 'b. « Associer » d''une pièce (le cabinet) et son paiement par la caisse (le praticien) : rien n''attend (deux verrous partagés de la pièce), payée deux fois — pieces-payees-en-trop ; sous la préparée 74, B attend A (le verrou exclusif de la pièce), puis est refusé',
+    jsonb_build_object('n', 'b. « Associer » d''une pièce (le cabinet) et son paiement par la caisse (le praticien) : rien n''attend (deux verrous partagés de la pièce), payée deux fois — pieces-payees-en-trop ; sous la préparée 74, B attend A (le for no key update de la pièce), puis est refusé',
       'semis', caisse_100 || replace(replace(replace(piece, '{X}', '{P1}'), '{M}', '40'), '{J}', '2026-03-01')
                || replace(replace(replace(mouvement, '{X}', '{L1}'), '{M}', '-40'), '{J}', '2026-03-05'),
       'a', replace(replace(associer, '{L}', '{L1}'), '{P}', '{P1}'), 'role_a', 'chef',
@@ -172,7 +193,7 @@ begin
       'etat', $q$select (select count(*) from lignes_bancaires where piece_id = '{P1}' and statut = 'rapprochee') || '+' || (select count(*) from operations_caisse where piece_id = '{P1}' and retire_le is null)$q$,
       'bloque', false, 'issue', case when sous_74 then 'refus:Ton cabinet a déjà enregistré le règlement de cette pièce' else 'ok:paiement' end,
       'attendu', case when sous_74 then '1+0' else '1+1' end, 'genre', 'controle'),
-    jsonb_build_object('n', 'b3. … dans l''autre ordre : le paiement par la caisse (le praticien), puis « Associer » (le cabinet) : la pièce payée deux fois — le relevé ne juge pas la caisse, pieces-payees-en-trop ; sous la préparée 74, B attend A (le verrou exclusif de la pièce), puis passe',
+    jsonb_build_object('n', 'b3. … dans l''autre ordre : le paiement par la caisse (le praticien), puis « Associer » (le cabinet) : la pièce payée deux fois — le relevé ne juge pas la caisse, pieces-payees-en-trop ; sous la préparée 74, B attend A (le for no key update de la pièce), puis passe',
       'semis', caisse_100 || replace(replace(replace(piece, '{X}', '{P1}'), '{M}', '40'), '{J}', '2026-03-01')
                || replace(replace(replace(mouvement, '{X}', '{L1}'), '{M}', '-40'), '{J}', '2026-03-05'),
       'a', $q$select (regler_piece_par_la_caisse('{D}', '{P1}', '2026-03-05', -40)).genre$q$, 'role_a', 'client',
@@ -280,6 +301,7 @@ begin
   perform dblink_exec(c, 'set client_min_messages = warning') from unnest(array['crs_semis', 'crs_a', 'crs_b']) c;
   select x.pid into pid_a from dblink('crs_a', 'select pg_backend_pid()') as x(pid integer);
   select x.pid into pid_b from dblink('crs_b', 'select pg_backend_pid()') as x(pid integer);
+  select x.pid into pid_semis from dblink('crs_semis', 'select pg_backend_pid()') as x(pid integer);
   perform dblink_exec('crs_semis', format('delete from dossiers where id = any (%L::uuid[])', jetables));
 
   begin
@@ -376,6 +398,131 @@ begin
           'morsure', case when mord then 'la mutation mord' else 'NE MORD PAS' end);
       end if;
     end loop;
+
+    -- ══ b4. « Générer » arrêté entre ses deux lignes, pendant le paiement par la caisse de sa pièce (hors de la boucle) ══
+    -- A (le chef) envoie « Générer » : la première ligne s'insère — la garde des règlements d'une pièce reprise pose sur la
+    -- pièce un `for key share`, tenu jusqu'à la fin de A — et la seconde attend la porte, que la session du semis tient. B (le
+    -- praticien) paie la même pièce par la caisse : `cle_validation` partagé, `jd.caisse`, puis la pièce. La porte s'ouvre : la
+    -- seconde ligne, la contrepartie d'un paiement de caisse, demande `jd.caisse` (`garder_ecriture_de_caisse`). Établi : A
+    -- s'arrête à la porte en tenant la pièce (un `for update nowait` du semis s'y heurte) ; B n'attend pas A — son verrou de la
+    -- pièce ne heurte pas un verrou de clé —, A attend B, puis passe : deux lignes, deux paiements. Un verrou qui heurterait le
+    -- `for key share` (`for update`) ferait attendre B sur A, puis A sur B : 40P01, l'une des deux perdue.
+    rang := rang + 1;
+    rr := lpad(to_hex(rang), 2, '0');
+    d := jetables[rang];
+    ids := jsonb_build_object('D', d, 'B', 'c0c0e500-0000-4000-8100-0000000000' || rr, 'P1', 'c0c0e500-0000-4000-8200-0000000000' || rr);
+    t := format($s$begin;
+      insert into dossiers (id, nom, cabinet_id, mode_comptable, statut_tva) values ('{D}', 'ESSAI COURSES %s', %L, 'tresorerie', 'exonere');
+      insert into comptes_bancaires (id, dossier_id, libelle, principal) values ('{B}', '{D}', 'Compte principal', true);
+      insert into memberships (user_id, dossier_id, role, email, droit_caisse, droit_dossier) values (%L, '{D}', 'client', 'essai-courses@example.test', true, true);
+      %s
+      %s
+      set local role authenticated;
+      select set_config('request.jwt.claims', '{"sub":"bd6bd047-0ef0-4c9d-a319-1b642aaf2162","role":"authenticated"}', true);
+      select regler_piece_par_la_caisse('{D}', '{P1}', '2026-03-05', -30);
+      reset role;
+      commit;$s$, rr, cabinet, client, caisse_100, replace(replace(replace(piece, '{X}', '{P1}'), '{M}', '60'), '{J}', '2026-03-01'));
+    for k, val in select * from jsonb_each_text(ids) loop
+      t := replace(t, '{' || k || '}', val);
+    end loop;
+    perform dblink_exec('crs_semis', t);
+    select o.id into operation_1 from operations_caisse o where o.dossier_id = d::uuid and o.genre = 'paiement';
+    porte := hashtextextended('essai_courses:porte:' || d, 0);
+    sql_a := replace(replace(replace(replace(generer_par_la_caisse, '{D}', d), '{P1}', ids->>'P1'), '{O1}', operation_1::text), '{K}', porte::text);
+    sql_b := replace(replace($q$select (regler_piece_par_la_caisse('{D}', '{P1}', '2026-03-06', -30)).genre$q$, '{D}', d), '{P1}', ids->>'P1');
+    detail := replace($q$select (select count(*) from ecritures_brouillon where piece_id = '{P1}') || '+' || (select count(*) from operations_caisse where piece_id = '{P1}' and retire_le is null)$q$,
+      '{P1}', ids->>'P1');
+    perform x.v from dblink('crs_semis', format('select pg_advisory_lock(%s)::text', porte)) as x(v text);
+    perform dblink_exec(c, 'begin') from unnest(array['crs_a', 'crs_b']) c;
+    perform dblink_exec('crs_a', 'set local role authenticated');
+    perform x.v from dblink('crs_a', format('select set_config(%L, %L, true)', 'request.jwt.claims',
+      json_build_object('sub', chef, 'role', 'authenticated')::text)) as x(v text);
+    perform dblink_exec('crs_b', 'set local role authenticated');
+    perform x.v from dblink('crs_b', format('select set_config(%L, %L, true)', 'request.jwt.claims',
+      json_build_object('sub', client, 'role', 'authenticated')::text)) as x(v text);
+    -- A, jusqu'à la porte.
+    perform dblink_send_query('crs_a', sql_a);
+    a_a_la_porte := false;
+    for i in 1 .. 200 loop
+      if pid_semis = any (pg_blocking_pids(pid_a)) then
+        a_a_la_porte := true;
+        exit;
+      end if;
+      exit when dblink_is_busy('crs_a') = 0;
+      perform pg_sleep(0.025);
+    end loop;
+    -- La première ligne tient la pièce : un `for update nowait` s'y heurte (55P03).
+    ok := false;
+    begin
+      perform x.v from dblink('crs_semis', format('select 1::text from pieces where id = %L for update nowait', ids->>'P1')) as x(v text);
+    exception when lock_not_available then
+      ok := true;
+    end;
+    -- B, le paiement par la caisse de la même pièce.
+    perform dblink_send_query('crs_b', sql_b);
+    bloque := false;
+    bloqueurs := null;
+    for i in 1 .. 80 loop
+      select string_agg(b::text, ',') into bloqueurs from unnest(pg_blocking_pids(pid_b)) b;
+      if bloqueurs is not null then
+        bloque := true;
+        exit;
+      end if;
+      exit when dblink_is_busy('crs_b') = 0;
+      perform pg_sleep(0.025);
+    end loop;
+    -- La porte s'ouvre ; chacune finit, et se valide dès qu'elle a fini.
+    perform x.v from dblink('crs_semis', format('select pg_advisory_unlock(%s)::text', porte)) as x(v text);
+    res_a := null;
+    erreur_a := null;
+    res_b := null;
+    erreur_b := null;
+    erreur_commit_b := null;
+    fini_a := false;
+    fini_b := false;
+    for i in 1 .. 400 loop
+      if not fini_b and dblink_is_busy('crs_b') = 0 then
+        select x.r into res_b from dblink_get_result('crs_b', false) as x(r text);
+        erreur_b := nullif(dblink_error_message('crs_b'), 'OK');
+        perform x.r from dblink_get_result('crs_b', false) as x(r text);
+        if erreur_b is null then
+          begin
+            perform dblink_exec('crs_b', 'commit');
+          exception when others then
+            get stacked diagnostics erreur_commit_b = message_text;
+            begin perform dblink_exec('crs_b', 'rollback'); exception when others then null; end;
+          end;
+        else
+          perform dblink_exec('crs_b', 'rollback');
+        end if;
+        fini_b := true;
+      end if;
+      if not fini_a and dblink_is_busy('crs_a') = 0 then
+        select x.r into res_a from dblink_get_result('crs_a', false) as x(r text);
+        erreur_a := nullif(dblink_error_message('crs_a'), 'OK');
+        perform x.r from dblink_get_result('crs_a', false) as x(r text);
+        perform dblink_exec('crs_a', case when erreur_a is null then 'commit' else 'rollback' end);
+        fini_a := true;
+      end if;
+      exit when fini_a and fini_b;
+      perform pg_sleep(0.025);
+    end loop;
+    if not (fini_a and fini_b) then
+      raise exception 'b4 : les deux sessions n''ont pas fini en dix secondes';
+    end if;
+    execute detail into etat;
+    issue_b := case when erreur_b is not null then 'refus:' || split_part(regexp_replace(erreur_b, '^ERROR:\s+', ''), chr(10), 1)
+                    when erreur_commit_b is not null then 'refus:' || split_part(regexp_replace(erreur_commit_b, '^ERROR:\s+', ''), chr(10), 1)
+                    else 'ok:' || coalesce(res_b, '') end;
+    detail := format('A %s ; la pièce %s ; B %s ; A %s ; B %s ; état %s',
+      case when a_a_la_porte then 'arrêté à la porte' else 'NE S''EST PAS ARRÊTÉ À LA PORTE' end,
+      case when ok then 'tenue par A' else 'LIBRE' end,
+      case when bloque then 'a attendu A' || case when bloqueurs = pid_a::text then '' else ' (' || bloqueurs || ')' end else 'n''a rien attendu' end,
+      coalesce('ok:' || res_a, 'refus:' || split_part(regexp_replace(erreur_a, '^ERROR:\s+', ''), chr(10), 1)), issue_b, coalesce(etat, '(aucune ligne)'));
+    verdicts := verdicts || jsonb_build_object('controle',
+      'b4. « Générer » (le cabinet, une insertion) arrêté entre la ligne de la pièce et la contrepartie de son paiement de caisse, pendant le paiement par la caisse de la même pièce (le praticien) : aucun interblocage — B n''attend pas A, A attend jd.caisse puis passe ; deux lignes, deux paiements',
+      'ok', a_a_la_porte and ok and not bloque and erreur_a is null and res_a = '2' and issue_b = 'ok:paiement' and etat = '2+2',
+      'observe', detail, 'morsure', '');
   exception when others then
     -- Une partie interrompue : les sessions remises au repos, les dossiers jetables retirés, puis l'erreur redite.
     get stacked diagnostics erreur_b = message_text;
@@ -387,6 +534,16 @@ begin
       perform x.r from dblink_get_result('crs_b', false) as x(r text);
     exception when others then null;
     end;
+    -- A aussi (b4 l'envoie sans l'attendre), puis la porte de b4 ouverte.
+    begin
+      if dblink_is_busy('crs_a') = 1 then
+        perform dblink_cancel_query('crs_a');
+      end if;
+      perform x.r from dblink_get_result('crs_a', false) as x(r text);
+      perform x.r from dblink_get_result('crs_a', false) as x(r text);
+    exception when others then null;
+    end;
+    begin perform x.v from dblink('crs_semis', 'select pg_advisory_unlock_all()::text') as x(v text); exception when others then null; end;
     begin perform dblink_exec('crs_b', 'rollback'); exception when others then null; end;
     begin perform dblink_exec('crs_a', 'rollback'); exception when others then null; end;
     begin perform dblink_exec('crs_semis', 'rollback'); exception when others then null; end;

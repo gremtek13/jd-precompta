@@ -2,7 +2,8 @@
 -- réplique : supabase/essais/coursesADeuxSessions.sql, scénarios b et b2). PRÉPARÉE le 25/12/2026, PAS APPLIQUÉE. Son retour :
 -- supabase/preparees/retour/20261225100100_retour_caisse_hors_des_pieces_reglees_par_le_releve.sql ; son essai :
 -- supabase/essais/caisseHorsDesPiecesRegleesParLeReleve.sql (une réplique, une transaction), puis caisse.sql,
--- validationDesPaiementsParLaCaisse.sql et coursesADeuxSessions.sql, qui en dit les deux scénarios sous elle. L'écran : « Mes
+-- validationDesPaiementsParLaCaisse.sql et coursesADeuxSessions.sql, qui dit sous elle b, b2, b3 et b4 (« Générer » pendant le
+-- paiement : aucun interblocage, la relecture adverse du 25/12/2026). L'écran : « Mes
 -- pièces » taisait déjà le geste sur une facture d'achat que `achats_regles_par_le_releve` dit réglée, à l'accès « Achats » et
 -- « Dossier » (src/lib/especesSurUnePieceRegleeParLeReleve.ts) ; aucun drapeau ne l'attend, ses mots y sont redits et confrontés
 -- au texte de ce fichier (src/lib/especesSurUnePieceRegleeParLeReleve.test.ts).
@@ -15,7 +16,7 @@
 --
 -- CE QU'ELLE POSE, et rien d'autre : `regler_piece_par_la_caisse` remplacée, son corps celui de la n° 49
 -- (`numero_de_la_facture_tu_au_client`, 318, md5 3987a4b2…) au caractère près, sauf trois choses :
---   1. la pièce lue `for update` au lieu de `for share` (section 3), APRÈS le verrou de la caisse, comme aujourd'hui ;
+--   1. la pièce lue `for no key update` au lieu de `for share` (section 3), APRÈS le verrou de la caisse, comme aujourd'hui ;
 --   2. la section 8 bis : une pièce que le relevé règle déjà — ses mouvements rapprochés, les parts des virements groupés
 --      rapprochés et l'encaissement d'un virement mixte qui paie son exemplaire, leur somme signée non nulle, le reste au plus
 --      l'écart d'alignement (la règle de `partsDesPaiements` et de `achats_regles_par_le_releve`) — se refuse (23514), au client
@@ -29,15 +30,20 @@
 -- `pieces-payees-en-trop` reste son filet. Le commentaire de la fonction le dit.
 --
 -- LES VERROUS. L'ordre de la fonction : la validation (partagé), la caisse (`jd.caisse`, exclusif), puis la pièce — celui de
--- `remplacer_paiement_par_la_caisse`, qui tient la caisse et la pièce en partage avant de la rappeler. Le verrou exclusif de la
--- pièce heurte le verrou partagé que la n° 57 prend sur elle quand le relevé la règle : un rapprochement engagé avant le paiement le
--- fait attendre, puis 8 bis lit le rapprochement validé et refuse (le scénario b de coursesADeuxSessions.sql, établi à deux
--- sessions) ; un rapprochement engagé APRÈS attend la fin du paiement, puis passe : le relevé ne juge pas la caisse, et la fiche du
--- mouvement dit « Payée en espèces » — c'est le geste du cabinet, le préalable `pieces-payees-en-trop` reste son filet. Aucun
--- interblocage avec le relevé : aucune écriture du relevé ne prend le verrou de la caisse après celui d'une pièce
--- (`garder_la_caisse` ne le demande, différé, que pour un mouvement porté au compte de la caisse, qui ne règle pas de pièce) ;
--- PostgreSQL détecterait sinon l'interblocage (40P01) et annulerait l'une des deux, rien d'écrit à moitié. Le verrou exclusif fait
--- aussi attendre, le temps du paiement, une écriture qui cite la pièce par une clé étrangère (une ligne du brouillon, une précision).
+-- `remplacer_paiement_par_la_caisse`, qui tient la caisse et la pièce en partage avant de la rappeler. Le verrou de la pièce
+-- (`for no key update`) heurte le verrou partagé que la n° 57 prend sur elle quand le relevé la règle : un rapprochement engagé
+-- avant le paiement le fait attendre, puis 8 bis lit le rapprochement validé et refuse (le scénario b de coursesADeuxSessions.sql,
+-- établi à deux sessions) ; un rapprochement engagé APRÈS attend la fin du paiement, puis passe : le relevé ne juge pas la caisse,
+-- et la fiche du mouvement dit « Payée en espèces » — c'est le geste du cabinet, le préalable `pieces-payees-en-trop` reste son
+-- filet. Aucun interblocage avec le relevé : aucune écriture du relevé ne prend le verrou de la caisse après celui d'une pièce
+-- (`garder_la_caisse` ne le demande, différé, que pour un mouvement porté au compte de la caisse, qui ne règle pas de pièce : la
+-- contrainte `lignes_bancaires_un_seul_rapprochement` interdit d'y passer d'un seul geste). PAS `for update` (relecture adverse du
+-- 25/12/2026) : il heurterait aussi le `for key share` qu'une écriture qui cite la pièce pose — la garde des règlements d'une pièce
+-- reprise, à chaque ligne du brouillon qui la cite, puis la clé étrangère. « Générer » insère d'un seul tenant la ligne d'une pièce,
+-- puis la contrepartie d'un paiement de caisse, qui demande `jd.caisse` : le paiement attendait la première, « Générer » le
+-- paiement, et PostgreSQL en annulait l'un (40P01, le scénario b4 de coursesADeuxSessions.sql, établi à deux sessions). Sous
+-- `for no key update`, une écriture qui cite la pièce n'attend pas le paiement, ni lui elle ; « Générer » attend la caisse, puis
+-- passe.
 --
 -- CE QU'ELLE NE CHANGE PAS : aucune table, aucune colonne, aucune donnée, aucune policy, aucun droit, aucune lecture du client ;
 -- aucun autre refus, ni ses mots ni son ordre ; ce que le relevé accepte.
@@ -79,7 +85,7 @@ begin
 end
 $garde$;
 
--- ══ 1. Le paiement d'une pièce par la caisse : la pièce verrouillée en exclusif, 8 bis et 9 ter ══════════
+-- ══ 1. Le paiement d'une pièce par la caisse : la pièce verrouillée contre le relevé, 8 bis et 9 ter ══════════
 create or replace function public.regler_piece_par_la_caisse(p_dossier_id uuid, p_piece_id uuid, p_date date, p_montant numeric)
 returns public.operations_caisse
 language plpgsql
@@ -123,16 +129,17 @@ begin
     raise exception 'La caisse ne se tient que dans un dossier en comptabilité de trésorerie.' using errcode = '22023';
   end if;
 
-  -- 3. La pièce, de ce dossier, verrouillée EN EXCLUSIF (la préparée 74) : ce verrou heurte le verrou partagé que la n° 57
-  --    (`verrou_de_la_piece_reglee`) prend sur la pièce quand le relevé la règle — un rapprochement, une part de virement
+  -- 3. La pièce, de ce dossier, verrouillée `for no key update` (la préparée 74) : ce verrou heurte le verrou partagé que la
+  --    n° 57 (`verrou_de_la_piece_reglee`) prend sur la pièce quand le relevé la règle — un rapprochement, une part de virement
   --    groupé. Engagé avant le paiement, le paiement l'attend, puis la section 8 bis, d'une requête neuve, lit le règlement
   --    validé et refuse ; engagé après, le règlement attend la fin du paiement. Aucun interblocage avec le relevé : il ne prend
   --    pas le verrou de la caisse après celui de la pièce (`garder_la_caisse` ne le demande que pour un mouvement porté au
-  --    compte de la caisse, qui ne règle pas de pièce).
+  --    compte de la caisse, qui ne règle pas de pièce). Jamais `for update` : il heurterait le `for key share` que pose une
+  --    ligne du brouillon qui cite la pièce, et « Générer », qui demande ensuite la caisse, s'interbloquerait avec lui.
   select p.type_piece, p.statut, p.montant_ttc, p.devise, p.facture_id into v_type, v_statut, v_ttc, v_devise, v_facture
     from public.pieces p
    where p.id = p_piece_id and p.dossier_id = p_dossier_id
-   for update;
+   for no key update;
   if not found then
     raise exception 'Cette pièce n''est pas une pièce de ce dossier : relis ses pièces.' using errcode = 'P0002';
   end if;
@@ -330,7 +337,7 @@ end
 $$;
 
 comment on function public.regler_piece_par_la_caisse(uuid, uuid, date, numeric) is
-  'Le paiement d''une pièce par la caisse (ligne 26.6, étape C8 ; CAISSE-Q4) : une opération de genre paiement qui cite sa pièce, à sa date, d''un montant signé comme le relevé, sans écriture — la contrepartie s''écrit avec celles de la pièce. La pièce verrouillée en exclusif, après la caisse. Ses refus, dans l''ordre : l''accès (42501), la trésorerie, la pièce du dossier (P0002), le type, l''exemplaire d''une facture source (sans son numéro au client sans « Ventes », CAISSE-NUM), la date, le montant, le sens, une pièce que le relevé règle déjà (23514, la préparée 74), le plafond d''une pièce validée, le reste au centime sur tous ses paiements, une pièce validée payée au-delà de son montant avec le relevé (22023 ; la frontière, 23514), la caisse jamais négative (23514).';
+  'Le paiement d''une pièce par la caisse (ligne 26.6, étape C8 ; CAISSE-Q4) : une opération de genre paiement qui cite sa pièce, à sa date, d''un montant signé comme le relevé, sans écriture — la contrepartie s''écrit avec celles de la pièce. La pièce verrouillée contre le relevé (for no key update), après la caisse. Ses refus, dans l''ordre : l''accès (42501), la trésorerie, la pièce du dossier (P0002), le type, l''exemplaire d''une facture source (sans son numéro au client sans « Ventes », CAISSE-NUM), la date, le montant, le sens, une pièce que le relevé règle déjà (23514, la préparée 74), le plafond d''une pièce validée, le reste au centime sur tous ses paiements, une pièce validée payée au-delà de son montant avec le relevé (22023 ; la frontière, 23514), la caisse jamais négative (23514).';
 
 -- ══ La garde de fin ══════════
 do $fin$
@@ -339,7 +346,7 @@ begin
              || has_function_privilege('anon', p.oid, 'execute')::text || '|'
              || has_function_privilege('authenticated', p.oid, 'execute')::text
         from pg_proc p where p.oid = 'public.regler_piece_par_la_caisse(uuid, uuid, date, numeric)'::regprocedure)
-     is distinct from '2ec8ad605ba572b5d6f41534bed5f05f|true|search_path=public|false|true'
+     is distinct from '5b8c02cceccaf3e1c21d8deddee1bd36|true|search_path=public|false|true'
      or exists (select 1 from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
                  where p.oid = 'public.regler_piece_par_la_caisse(uuid, uuid, date, numeric)'::regprocedure
                    and a.grantee = 0 and a.privilege_type = 'EXECUTE') then
