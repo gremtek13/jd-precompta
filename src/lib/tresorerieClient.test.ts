@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as module from './tresorerieClient'
 import {
-  HORIZON_EN_JOURS, NON_COMPTE_ACHATS, NON_COMPTE_PREVISIONNEL_DU_CABINET, NON_COMPTE_VENTES_FERMEES, TRESORERIE_A_90_JOURS_OFFERTE,
+  HORIZON_EN_JOURS, NON_COMPTE_ACHATS, NON_COMPTE_ACHATS_HORS_DE_L_ACCES, NON_COMPTE_PREVISIONNEL_DU_CABINET, NON_COMPTE_VENTES_FERMEES, TRESORERIE_A_90_JOURS_OFFERTE,
   composerTresorerie, departDesSoldes, dernierJourDeLHorizon, echeancesDeLEcheancier, finDeLHorizon, maTresorerieOuverte,
   NON_COMPTE_PAS_ENCORE_ENREGISTRE, NON_COMPTE_PEUT_ETRE_PAYEE, phraseDuCompteClos, reglementDeLaCotisation, soldesDeLaBanque, type CreancesDeLaTresorerie, type Depart,
   type AchatsDeLaTresorerie, type DeclarationDePaiement, type EcheancesDeLaTresorerie, type MouvementDuReleve, type PartDeReglement,
@@ -229,10 +229,19 @@ describe('les achats du client', () => {
     expect(avecAchats({ etat: 'illisibles', motif: 'refus' })).toMatchObject({ etat: 'muette', motif: 'tes achats : refus' })
   })
 
-  it('achats fermés (drapeau baissé ou case absente) : « non comptés », dit à la même place qu’avant', () => {
+  it('achats fermés (drapeau baissé) : « non comptés », dit à la même place qu’avant', () => {
     const t = projetee(avecAchats(FERMES))
     expect(t.nonComptes.map((n) => n.cle)).toEqual(['ventes-fermees', 'achats', 'previsionnel-du-cabinet', 'pas-encore-enregistre'])
     expect(t.nonComptes[1]).toEqual({ cle: 'achats', phrase: NON_COMPTE_ACHATS, centimes: null })
+    expect(t.mouvements).toEqual([])
+  })
+
+  // 25/12/2026 : sans la case « Achats », « pas encore suivies ici » laissait croire que le cabinet ne les suivait pas.
+  it('sans la case « Achats » : l’accès ne les ouvre pas, dit à la même place, jamais « pas encore suivies »', () => {
+    const t = projetee(avecAchats({ etat: 'hors_de_l_acces' }))
+    expect(t.nonComptes.map((n) => n.cle)).toEqual(['ventes-fermees', 'achats', 'previsionnel-du-cabinet', 'pas-encore-enregistre'])
+    expect(t.nonComptes[1]).toEqual({ cle: 'achats', phrase: NON_COMPTE_ACHATS_HORS_DE_L_ACCES, centimes: null })
+    expect(NON_COMPTE_ACHATS_HORS_DE_L_ACCES).not.toMatch(/pas encore|suivi/)
     expect(t.mouvements).toEqual([])
   })
 

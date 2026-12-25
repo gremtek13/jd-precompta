@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ClientTresorerie from './ClientTresorerie'
 import {
-  NON_COMPTE_ACHATS, NON_COMPTE_PAS_ENCORE_ENREGISTRE, NON_COMPTE_VENTES_FERMEES, TRESORERIE_BANQUE_FERMEE, TRESORERIE_DROITS_ILLISIBLES, TRESORERIE_INTRODUCTION, TRESORERIE_INTRODUCTION_SANS_VENTES,
+  NON_COMPTE_ACHATS, NON_COMPTE_ACHATS_HORS_DE_L_ACCES, NON_COMPTE_PAS_ENCORE_ENREGISTRE, NON_COMPTE_VENTES_FERMEES, TRESORERIE_BANQUE_FERMEE, TRESORERIE_DROITS_ILLISIBLES, TRESORERIE_INTRODUCTION, TRESORERIE_INTRODUCTION_SANS_VENTES,
   TRESORERIE_MUETTE, TRESORERIE_PREVISION,
 } from '../lib/tresorerieClient'
 import { formatMoney } from '../lib/format'
@@ -325,14 +325,15 @@ describe('« Ma trésorerie » compte les achats du client (drapeau de B4 levé)
     expect(screen.queryByText(new RegExp(formatMoney(7777).replace(/\s/g, '\\s')))).toBeNull()
   })
 
-  it('sans la case « Achats » en base : rien des achats ne se lit, et « non comptés » se dit comme avant', async () => {
+  it('sans la case « Achats » en base : rien des achats ne se lit, et l’accès qui ne les ouvre pas se dit', async () => {
     poserLesAchats()
     faux.droitsBase = { ventes: true, banque: true, caisse: false, achats: false }
     await rendre()
     expect(faux.demandes).not.toContain('pieces')
     expect(faux.demandes).not.toContain('paiements_declares')
     expect(faux.demandes).not.toContain('reglements_groupes')
-    expect(nonComptes()).toContain(NON_COMPTE_ACHATS)
+    expect(nonComptes()).toContain(NON_COMPTE_ACHATS_HORS_DE_L_ACCES)
+    expect(nonComptes()).not.toContain(NON_COMPTE_ACHATS)
     expect(within(tableau()).queryByText(/Facture FA-1/)).toBeNull()
     // Seul `true` accorde la case.
     faux.demandes = []
@@ -340,7 +341,8 @@ describe('« Ma trésorerie » compte les achats du client (drapeau de B4 levé)
     faux.droitsBase = { ventes: true, banque: true, caisse: false, achats: 'true' }
     await rendre()
     expect(faux.demandes).not.toContain('pieces')
-    expect(nonComptes()).toContain(NON_COMPTE_ACHATS)
+    expect(nonComptes()).toContain(NON_COMPTE_ACHATS_HORS_DE_L_ACCES)
+    expect(nonComptes()).not.toContain(NON_COMPTE_ACHATS)
   })
 
   it('des achats lus en partie : la projection est muette, aucun chiffre', async () => {
