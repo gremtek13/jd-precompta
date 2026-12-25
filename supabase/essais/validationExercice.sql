@@ -1,8 +1,10 @@
--- LA VALIDATION D'UN EXERCICE, ÉPROUVÉE EN BASE — à rejouer par `execute_sql` après toute migration qui
+-- LA VALIDATION D'UN EXERCICE, ÉPROUVÉE EN BASE — à rejouer par psql après toute migration qui
 -- touche `valider_exercice`, `verifier_exercice_valide`, `empreinte_exercice`, `exercice_fige`, l'un des
 -- déclencheurs qui figent un exercice validé (`garder_*`), la table `exercices_valides` ou les contraintes
 -- d'`ecritures_brouillon` (ligne 26.6 de la feuille de route, étape d). Le détail du report des soldes sur
 -- l'exercice suivant (ligne 34) vit dans `reportDesSoldes.sql` ; celui-ci en vérifie le montant sur ses dossiers.
+-- Sur une réplique seulement : il règle `session_replication_role`, que seul le super-utilisateur règle ; l'outil de
+-- la production le refuse (42501, constaté le 25/12/2026 sur gardesDeLaValidation.sql).
 --
 -- Valider un exercice fige ses écritures — numérotées dans leur journal, avec ce que le FEC lit —, enregistre
 -- son empreinte chaînée à celle de l'exercice validé précédent et, en trésorerie, la 2035 telle qu'elle a été

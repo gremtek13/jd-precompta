@@ -1,6 +1,8 @@
--- LE REPORT DES SOLDES D'UN EXERCICE SUR L'AUTRE, ÉPROUVÉ EN BASE — à rejouer par `execute_sql` après toute migration
+-- LE REPORT DES SOLDES D'UN EXERCICE SUR L'AUTRE, ÉPROUVÉ EN BASE — à rejouer par psql après toute migration
 -- qui touche `soldes_reportes`, `soldes_a_reporter`, `garder_soldes_reportes`, `valider_exercice` ou
 -- `empreinte_exercice` (ligne 34 de la feuille de route, décisions du cabinet du 06/10/2026).
+-- Sur une réplique seulement : il règle `session_replication_role`, que seul le super-utilisateur règle ; l'outil de
+-- la production le refuse (42501, constaté le 25/12/2026 sur gardesDeLaValidation.sql).
 --
 -- Valider un exercice écrit, dans le même appel, l'ouverture du suivant : ses soldes de fin, datés du 1er janvier
 -- suivant, chacun portant l'empreinte de l'exercice dont il vient. Ce qui se prouve ici, et ne se relit pas :
