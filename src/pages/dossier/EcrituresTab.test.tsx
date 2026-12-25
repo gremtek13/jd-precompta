@@ -299,11 +299,16 @@ vi.mock('../../lib/profilsDExport', async (original) => {
   return { ...vrai, get EXPORT_VERS_UN_LOGICIEL_OFFERT() { return drapeauExport.leve ?? false } }
 })
 afterEach(() => { drapeauExport.leve = undefined })
-// LE TIERS D'UNE PIÈCE « AUTRE » D'UN DOSSIER DE SANTÉ (PATIENT-FEC-Q1) : le drapeau joué par un accesseur, baissé comme le vrai
-// tant qu'un cas ne le lève pas.
+// LE TIERS D'UNE PIÈCE « AUTRE » D'UN DOSSIER DE SANTÉ (PATIENT-FEC-Q1) : le drapeau joué par un accesseur, baissé (l'état d'hier,
+// le vrai étant levé depuis le 25/12/2026) tant qu'un cas ne le lève pas.
 const drapeauTiers = vi.hoisted(() => ({ leve: false }))
 vi.mock('../../lib/tiersDesPiecesEnSanteDrapeau', () => ({ get TIERS_TU_DES_PIECES_AUTRES_EN_SANTE_PREVU() { return drapeauTiers.leve } }))
 afterEach(() => { drapeauTiers.leve = false; faux.comptesRetenus = null })
+// LE SOLDE D'OUVERTURE D'UN COMPTE BANCAIRE AJOUTÉ (BANQUENEUF3-Q1 (A)) : le drapeau joué par un accesseur, baissé comme le vrai
+// tant qu'un cas ne le lève pas.
+const drapeauSolde = vi.hoisted(() => ({ leve: false }))
+vi.mock('../../lib/soldeDOuvertureDrapeau', () => ({ get SOLDE_D_OUVERTURE_PREVU() { return drapeauSolde.leve } }))
+afterEach(() => { drapeauSolde.leve = false })
 // Les réglages gardés de l'export (EXP-Q4, `REGLAGES_D_EXPORT_PREVUS`) : BAISSÉS ici, quel que soit le vrai — l'export que l'onglet
 // monte se joue avec les réglages proposés d'hier ; les réglages gardés sont éprouvés par ExportVersUnLogiciel.test.tsx.
 vi.mock('../../lib/reglagesDExport', async (original) => {
@@ -1557,6 +1562,47 @@ describe('EcrituresTab — les à-nouveaux ouvrent les exports de leur exercice'
     expect(screen.getByRole('button', { name: /Exporter FEC/ }).hasAttribute('disabled')).toBe(true)
     expect(screen.getByRole('button', { name: /Exporter la piste d'audit/ }).hasAttribute('disabled')).toBe(true)
     expect(screen.getByRole('button', { name: /Générer les écritures manquantes/ }).hasAttribute('disabled')).toBe(false)
+  })
+})
+
+// LE SOLDE D'OUVERTURE D'UN COMPTE BANCAIRE AJOUTÉ DANS LA PISTE D'AUDIT (BANQUENEUF3-Q1 (A), 25/12/2026) : la piste cite la période
+// et le solde initial du relevé dont la base a lu le solde, lus sur le clic ; lus en partie, l'export se refuse. Données FICTIVES.
+describe('EcrituresTab — la piste d’audit cite le relevé du solde d’ouverture d’un compte ajouté (BANQUENEUF3-Q1 (A))', () => {
+  const lignesDuSolde = () => [
+    ecriture({ id: 'so1', piece_id: null, date: '2025-03-15', compte: '512200', sens: 'debit', montant: 1250, libelle: "Solde d'ouverture du 512200 au 15/03/2025", compte_bancaire_ajoute_id: 'cb-2' }),
+    ecriture({ id: 'so2', piece_id: null, date: '2025-03-15', compte: '108000', sens: 'credit', montant: 1250, libelle: "Solde d'ouverture du 512200 au 15/03/2025", compte_bancaire_ajoute_id: 'cb-2' }),
+  ]
+  const releve = { id: 'r1', dossier_id: 'dossier-de-test', compte_bancaire_id: 'cb-2', periode_debut: '2025-03-15', periode_fin: '2025-03-31', solde_initial: 1250, coherent: true }
+
+  it('levé : la colonne du justificatif dit la période, le solde initial et l’empreinte non gardée', async () => {
+    drapeauSolde.leve = true
+    poser({ ecritures_brouillon: lignesDuSolde(), controles_releves_bancaires: [releve] })
+    monter()
+    await screen.findAllByText('512200')
+    await act(async () => { screen.getByRole('button', { name: /Exporter la piste d'audit/ }).click() })
+    const csv = telecharge.fichiers.find((f) => f.nom.startsWith('piste-audit'))?.contenu ?? ''
+    expect(csv).toContain('relevé contrôlé du 15/03/2025 au 31/03/2025, solde initial 1250,00 € ; empreinte de son fichier non gardée par la base')
+    expect(faux.tablesDemandees).toContain('controles_releves_bancaires')
+  })
+
+  it('levé : les relevés lus en partie, l’export de la piste se refuse et le dit', async () => {
+    drapeauSolde.leve = true
+    poser({ ecritures_brouillon: lignesDuSolde(), controles_releves_bancaires: [releve, { ...releve, id: 'r2' }] })
+    faux.muetParTable = { controles_releves_bancaires: 1 }
+    monter()
+    await screen.findAllByText('512200')
+    await act(async () => { screen.getByRole('button', { name: /Exporter la piste d'audit/ }).click() })
+    expect(telecharge.fichiers.some((f) => f.nom.startsWith('piste-audit'))).toBe(false)
+    expect(await screen.findByText(/Les relevés contrôlés n'ont pas pu être lus en entier/)).toBeTruthy()
+  })
+
+  it('baissé : aucune lecture des relevés à l’export', async () => {
+    poser({ ecritures_brouillon: lignesDuSolde(), controles_releves_bancaires: [releve] })
+    monter()
+    await screen.findAllByText('512200')
+    faux.tablesDemandees = []
+    await act(async () => { screen.getByRole('button', { name: /Exporter la piste d'audit/ }).click() })
+    expect(faux.tablesDemandees).not.toContain('controles_releves_bancaires')
   })
 })
 

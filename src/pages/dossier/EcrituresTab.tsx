@@ -4,6 +4,8 @@ import { useBanquesDuDossier } from '../../lib/useBanquesDuDossier'
 import { COMPTES_BANCAIRES_PREVUS } from '../../lib/comptesBancaires'
 import { carteDeLEclatement, type LectureDuReleveDeLOuverture } from '../../lib/ouvertureEclatee'
 import { lireLOuvertureEclatee } from '../../lib/ouvertureEclateeLecture'
+import { estUneLigneDuSoldeDOuverture } from '../../lib/soldeDOuvertureDesExports'
+import { lireLesRelevesDesSoldesDOuverture } from '../../lib/soldeDOuvertureLecture'
 import {
   refusDuPassageEnEngagement, reprisesRetiennentLaTresoreriePrevues, type LectureDesReprisesDuModele,
 } from '../../lib/reprisesRetiennentLaTresorerie'
@@ -1071,6 +1073,17 @@ export default function EcrituresTab({
     // drapeau levé, des pièces lues sans la colonne —, l'export se refuse : la piste tairait d'où vient une ligne au compte de
     // l'exploitant. Absentes le drapeau baissé : la piste d'hier.
     if (partsDesPieces === null) throw new Error(`${MOTIF_DES_PARTS_PERSONNELLES} L'export de la piste d'audit est annulé.`)
+    // LE SOLDE D'OUVERTURE D'UN COMPTE BANCAIRE AJOUTÉ (BANQUENEUF3-Q1 (A)) : la piste cite la période et le solde initial du relevé
+    // dont la base l'a lu, lus sur ce clic quand l'exercice en porte un ; lus en partie, l'export se refuse. Le drapeau baissé, aucune
+    // ligne n'en est un, et rien ne se lit.
+    const lectureDesReleves = ecrituresFiltrees.some(estUneLigneDuSoldeDOuverture)
+      ? await lireLesRelevesDesSoldesDOuverture(dossierId) : { etat: 'sans_objet' as const }
+    if (lectureDesReleves.etat === 'illisible') {
+      throw new Error(
+        `Les relevés contrôlés n'ont pas pu être lus en entier (${lectureDesReleves.motif}). ` +
+        "L'export est annulé : la piste d'audit tairait le relevé qui justifie le solde d'ouverture d'un compte bancaire ajouté.",
+      )
+    }
     return genererPisteAuditCsv(citerLesPaiementsDansLaPiste(pisteAudit(
       ecrituresFiltrees, piecesExercice, mouvements.lignes, aNouveauxExercice,
       {
@@ -1083,6 +1096,7 @@ export default function EcrituresTab({
         ventes: { ...ventes, exemplaires: preuves.exemplaires, transmissions: preuves.transmissions, piecesCitees },
         caisse: operationsDuFec ?? OPERATIONS_DE_CAISSE_ABSENTES,
         plan: modele.plan, banques, ecrituresLibres: ecrituresLibresDesExports,
+        ...(lectureDesReleves.etat === 'lus' ? { relevesDesSoldesDOuverture: lectureDesReleves } : {}),
       },
       partsDesPieces,
     ), ecrituresFiltrees, citations))

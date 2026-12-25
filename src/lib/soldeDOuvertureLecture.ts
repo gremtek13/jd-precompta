@@ -4,6 +4,7 @@ import { messageErreur } from './messageErreur'
 import { SOLDE_D_OUVERTURE_PREVU } from './soldeDOuvertureDrapeau'
 import type { LigneEcriteDuSoldeDOuverture, ReleveDuSoldeDOuverture } from './soldeDOuvertureDUnCompteAjoute'
 import type { Issue } from './ficheDesComptesBancairesLecture'
+import type { ReleveCiteDuSoldeDOuverture, RelevesDesSoldesDOuverture } from './soldeDOuvertureDesExports'
 
 // LA LECTURE ET LE GESTE DU SOLDE D'OUVERTURE D'UN COMPTE BANCAIRE AJOUTÉ (BANQUE-NEUF-Q1 (A), conception 72, lot 3 ; la carte
 // « Comptes bancaires », pages/dossier/ComptesBancairesCard.tsx). Ce que la recomposition lit en plus de la fiche des comptes
@@ -50,6 +51,28 @@ export async function lireLesSoldesDOuverture(dossierId: string): Promise<Lectur
     }
   } catch (erreur) {
     return { dossierId, etat: 'illisible', motif: messageErreur(erreur, 'lecture impossible') }
+  }
+}
+
+/**
+ * Les relevés contrôlés du dossier que la piste d'audit cite pour le solde d'ouverture d'un compte ajouté (BANQUENEUF3-Q1 (A),
+ * lib/soldeDOuvertureDesExports.ts) : leur période et leur solde initial, lus EN ENTIER sur le clic de l'export, sinon `illisible`
+ * (l'export se refuse). Drapeau baissé, `sans_objet`, sans requête. Ne rejette jamais.
+ */
+export async function lireLesRelevesDesSoldesDOuverture(
+  dossierId: string,
+): Promise<RelevesDesSoldesDOuverture | { etat: 'sans_objet' } | { etat: 'illisible'; motif: string }> {
+  if (!SOLDE_D_OUVERTURE_PREVU) return { etat: 'sans_objet' }
+  try {
+    const releves = await lireTout<ReleveCiteDuSoldeDOuverture>((debut, fin) =>
+      supabase.from('controles_releves_bancaires')
+        .select('id, compte_bancaire_id, periode_debut, periode_fin, solde_initial, coherent', { count: 'exact' })
+        .eq('dossier_id', dossierId).order('id').range(debut, fin))
+    if (!releves.complete) return { etat: 'illisible', motif: releves.motif ?? 'lecture incomplète' }
+    if (releves.lignes.some((r) => !estNombre(r.solde_initial))) return { etat: 'illisible', motif: 'un solde initial illisible' }
+    return { etat: 'lus', releves: releves.lignes }
+  } catch (erreur) {
+    return { etat: 'illisible', motif: messageErreur(erreur, 'lecture impossible') }
   }
 }
 
