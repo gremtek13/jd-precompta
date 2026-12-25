@@ -5,6 +5,7 @@ import { LIGNE_DES_PAGES_SOUS_LA_PHOTO } from '../lib/consigneDesPages'
 import ClientHome from './ClientHome'
 import type { ResultatDepot } from '../lib/depot'
 import { typo } from '../lib/typographie'
+import { champDeFichierAuClavier } from '../test/champDeFichier'
 
 // L'ÉCRAN OÙ LA BONNE NOUVELLE FABRIQUÉE COÛTAIT LE PLUS CHER, et le premier écran CLIENT à
 // recevoir un test de rendu.
@@ -264,6 +265,24 @@ describe('ClientHome — le verrou de la prise de photo', () => {
   }
   const champ = () => document.querySelector('input[type=file][accept="image/*"]') as HTMLInputElement
   const photo = () => new File(['jpeg'], 'recu.jpg', { type: 'image/jpeg' })
+
+  // LA PHOTO AU CLAVIER (25/12/2026) : le champ, caché par `display: none`, ne s'atteignait pas par Tab. Il reste dans le parcours,
+  // nommé par sa tuile, l'appareil photo arrière gardé (`capture`), et désactivé pendant l'envoi.
+  it('le champ de la photo s’atteint au clavier, nommé par sa tuile, et se désactive pendant l’envoi', async () => {
+    monter()
+    await screen.findByText('Prendre une photo')
+    const photoAuClavier = champDeFichierAuClavier(/Prendre une photo/)
+    expect(photoAuClavier).toBe(champ())
+    expect(photoAuClavier.getAttribute('capture')).toBe('environment')
+    expect(photoAuClavier.accept).toBe('image/*')
+    expect(photoAuClavier.closest('label')?.classList.contains('tuile')).toBe(true)
+    const liberer = retenirLeDepot()
+    await act(async () => { fireEvent.change(photoAuClavier, { target: { files: [photo()] } }) })
+    expect(champ().disabled).toBe(true)
+    expect(champ().closest('label')?.classList.contains('tuile-desactivee')).toBe(true)
+    await liberer()
+    expect(champ().disabled).toBe(false)
+  })
 
   // DEPOT-PAGES-Q1 (19/12/2026) : sous le bouton, la photo ne prend qu'une page ; la ligne reste visible sur téléphone (hors de la
   // tuile, dont la description s'y cache).

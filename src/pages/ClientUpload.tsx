@@ -707,7 +707,7 @@ export default function ClientUpload() {
               type="file"
               multiple
               accept={ACCEPTES_PAR_MES_PIECES}
-              style={{ display: 'none' }}
+              className="champ-de-fichier-masque"
               onChange={(e) => { if (e.target.files) handleFiles(e.target.files); e.target.value = '' }}
             />
           </label>
@@ -720,7 +720,7 @@ export default function ClientUpload() {
               type="file"
               accept="image/*"
               capture="environment"
-              style={{ display: 'none' }}
+              className="champ-de-fichier-masque"
               onChange={(e) => { if (e.target.files) handleFiles(e.target.files); e.target.value = '' }}
             />
           </label>

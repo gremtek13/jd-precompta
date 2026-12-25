@@ -23,6 +23,7 @@ import CopieDesFichiers, { LIBELLE_COPIER, LIBELLE_MANIFESTE, LIBELLE_MESURER } 
 import { ATTESTATION_COUPEE, ENREGISTREMENT_COUPE, PHRASE_SANS_DOSSIER, PLAFOND_EN_MEMOIRE } from '../lib/copieDesFichiers'
 import { COUPURE_AVANT_LA_REPONSE } from '../lib/coupureDuReseau'
 import { signalerMajDossiers } from '../lib/signalDesDossiers'
+import { champDeFichierAuClavier } from '../test/champDeFichier'
 
 const EN_ATTENTE = {
   id: '0b0b0b0b-0000-4000-8000-0000000000aa', faite_le: '2026-11-10T10:00:00Z', nb_fichiers: 3, empreinte_du_manifeste: 'a'.repeat(64),
@@ -114,6 +115,22 @@ describe('la carte de la copie des fichiers', () => {
     const champ = await screen.findByLabelText(LIBELLE_MANIFESTE)
     await act(async () => { fireEvent.change(champ, { target: { files: [new File(['x'], 'MANIFESTE.txt', { type: 'text/plain' })] } }) })
     expect((await screen.findByRole('alert')).textContent).toBe(ATTESTATION_COUPEE)
+  })
+
+  // LE MANIFESTE AU CLAVIER (25/12/2026) : le champ, caché par `hidden`, ne s'atteignait pas par Tab. Il reste dans le parcours,
+  // nommé par son bouton, et se désactive pendant l'attestation.
+  it('le champ du manifeste s’atteint au clavier, nommé par son bouton, et se désactive pendant l’attestation', async () => {
+    appels.lireLesCopiesDuCabinet.mockResolvedValue({ lue: true, derniere: EN_ATTENTE, derniereComplete: null })
+    let finir: (v: unknown) => void = () => {}
+    appels.attesterLaCopie.mockReturnValue(new Promise((r) => { finir = r }))
+    render(<CopieDesFichiers />)
+    await screen.findByLabelText(LIBELLE_MANIFESTE)
+    const champ = champDeFichierAuClavier(LIBELLE_MANIFESTE)
+    expect(champ.accept).toBe('.txt,text/plain')
+    await act(async () => { fireEvent.change(champ, { target: { files: [new File(['x'], 'MANIFESTE.txt', { type: 'text/plain' })] } }) })
+    expect((screen.getByLabelText(LIBELLE_MANIFESTE) as HTMLInputElement).disabled).toBe(true)
+    await act(async () => { finir({ ok: false, message: 'Ce manifeste est celui d’une autre copie.' }) })
+    expect((await screen.findByRole('alert')).textContent).toContain('d’une autre copie')
   })
 
   it('le manifeste rechargé : attesté sous verrou, le refus dit', async () => {

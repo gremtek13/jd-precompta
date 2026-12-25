@@ -479,7 +479,7 @@ export default function ClientHome() {
             type="file"
             accept="image/*"
             capture="environment"
-            style={{ display: 'none' }}
+            className="champ-de-fichier-masque"
             disabled={capturing}
             onChange={(e) => { handleCapture(e.target.files); e.target.value = '' }}
           />
