@@ -230,7 +230,7 @@ export function lireLeReleveCommeLOnglet(octets: Uint8Array, c: ContexteDeLImpor
 
   const compteImport = compteDeLImport(c.comptes, c.choisi)
   const refusCompte = refusDuCompte(compteImport)
-    ?? refusDuNomDuFichier(c.nom, compteImport, c.lignes, c.controles, c.comptes)
+    ?? refusDuNomDuFichier(c.nom, compteImport, c.lignes, c.controles, c.comptes, true)
     ?? refusDeLIdentifiant(finDuFichier, compteImport, c.comptes)
   if (refusCompte) return { refus: refusCompte, format }
   const compteEcrit = compteAEcrire(compteImport)

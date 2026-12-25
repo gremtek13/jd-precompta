@@ -14,7 +14,7 @@ import type { Piece } from '../lib/types'
 // SIM-COUV-Q1 (A), levé le 25/12/2026 : la projection lit les mois reçus du relevé, que ce faux ne sert pas ; tous reçus ici (ce
 // que la projection attend se joue dans ClientSimulation.test.tsx).
 vi.mock('../lib/exportParPeriodeLecture', () => ({
-  lireLesMoisRecusDuReleve: () => Promise.resolve({ ok: true, recu: () => true, premierJourControle: '2024-01-01' }),
+  lireLesMoisRecusDuReleve: () => Promise.resolve({ ok: true, recu: () => true, premierJourControle: '2024-01-01', parCompte: [] }),
 }))
 vi.mock('../lib/couvertureReleve', async (importOriginal) => ({
   ...await importOriginal<typeof import('../lib/couvertureReleve')>(),

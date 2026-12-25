@@ -89,10 +89,14 @@ describe('SIM-COUV-Q2 : le défaut établi', () => {
     expect(lesDeux(l, '2027-12-20').baisse).toMatchObject({ etat: 'attend', mois: '2027-01', dernierCouvert: null })
   })
 
-  // Le test qui ÉCHOUE sous la règle d'hier, gardé en `it.fails` : il dit ce qui est juste pour le compte principal, contrôlé de
-  // janvier à juin — la projection se calcule. Il passera du rouge au vert le jour où la règle d'hier cessera d'être celle des écrans.
-  it.fails('DÉFAUT SIM-COUV-Q2, drapeau baissé : la projection devrait se calculer pour le principal couvert jusqu’à juin', () => {
-    expect(lesDeux(dossier({})).baisse.etat).toBe('libre')
+  // Le défaut affirmé tel qu'il est, jamais en `it.fails` (relecture adverse du 25/12/2026) : un `it.fails` passe aussi quand le
+  // cas lève pour une autre raison (un jeu d'essai cassé, une lecture qui ne compose plus), et ne verdirait jamais — la branche
+  // baissée garde la règle d'hier tant qu'elle existe. Ce qui est juste pour le principal, contrôlé de janvier à juin, se lit côté
+  // levé : la projection se calcule.
+  it('DÉFAUT SIM-COUV-Q2, drapeau baissé : la projection se tait pour le principal couvert jusqu’à juin ; levée, elle se calcule', () => {
+    const { baisse, leve } = lesDeux(dossier({}))
+    expect(baisse.etat).toBe('attend')
+    expect(leve.etat).toBe('libre')
   })
 
   it('levé (A) : la projection se calcule, et nomme le compte qu’elle n’attend pas', () => {
