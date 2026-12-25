@@ -1237,7 +1237,7 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   {
     slug: 'superpdp-credentials', quoi: 'une base en panne prise pour un accord',
     remplacements: [[
-      '      return { illisible: typeof message === "string" && message !== "" ? message : "erreur de la base" }',
+      '      return { illisible: typeof code === "string" && /^[A-Za-z0-9_]{1,40}$/.test(code) ? `code ${code}` : "erreur de la base" }',
       '      return { droits: { cabinet: true, membre: true, ventes: true, banque: true } }',
     ]],
     scenario: 'le contrôle des droits en panne : 503 qui le dit, rien de lu',
@@ -1478,7 +1478,7 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   },
   {
     slug: 'superpdp-credentials', quoi: 'le refus de la base rendu seul',
-    remplacements: [["json({ error: `Les identifiants Super PDP n'ont pas pu être enregistrés (${error.message}) : rien n'a changé.` }, 500)", 'json({ error: error.message }, 500)']],
+    remplacements: [["json({ error: `Les identifiants Super PDP n'ont pas pu être enregistrés (${citationDeLErreur(error)}) : rien n'a changé.` }, 500)", 'json({ error: error.message }, 500)']],
     scenario: 'save, la base en panne : 500 en français qui le dit',
   },
   {

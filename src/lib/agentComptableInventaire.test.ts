@@ -301,8 +301,8 @@ describe('agent-comptable en HTTP, le drapeau de l’inventaire levé (INV7)', (
   }, 60_000)
 
   it('une table coupée par une panne : « indisponible », jamais un inventaire vide', async () => {
-    const { recu } = await levee('engagement', (m) => { m.pannes.push({ table: 'inventaires_declares', operation: 'select', fois: 10, erreur: { message: 'délai dépassé' } }) })
-    expect((recu.resultats.points as { inventaire: unknown }).inventaire).toMatch(/^indisponible : les déclarations : .*délai dépassé$/)
-    expect(String((recu.resultats.inventaire as { erreur?: string }).erreur)).toMatch(/\(les déclarations : .*délai dépassé\)/)
+    const { recu } = await levee('engagement', (m) => { m.pannes.push({ table: 'inventaires_declares', operation: 'select', fois: 10, erreur: { message: 'délai dépassé', code: '57014' } }) })
+    expect((recu.resultats.points as { inventaire: unknown }).inventaire).toMatch(/^indisponible : les déclarations : .*code 57014$/)
+    expect(String((recu.resultats.inventaire as { erreur?: string }).erreur)).toMatch(/\(les déclarations : .*code 57014\)/)
   }, 60_000)
 })

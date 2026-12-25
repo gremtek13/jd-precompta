@@ -68,6 +68,12 @@ export interface Scenario {
   /** Un défaut constaté et nommé : la clé de `DEFAUTS_CONNUS`. */
   defautConnu?: CleDefaut
   /**
+   * Le texte d'une panne que la fonction a le droit de redire : une raison de la base qu'elle reconnaît au mot près et qu'elle
+   * rend sous une phrase identique (create-client-access). Sans lui, le texte d'une panne dans la réponse ou un journal est une
+   * faute (la règle du lot 4).
+   */
+  panneCitee?: readonly string[]
+  /**
    * La même requête déjà reçue une fois, dans le même monde : un webhook que Resend REJOUE après un échec (ligne 22.7).
    * Le journal des demandes repart à vide avant la requête jugée — les dépenses attendues sont celles du rejeu — ; la
    * base, les fichiers, les journaux et les exceptions de la première restent.
@@ -191,6 +197,13 @@ export async function jugerScenario(
   for (const v of fuitesDans(r.texte, monde, r.statut >= 400)) fautes.push(`la réponse (${r.statut}) porte « ${v.slice(0, 12)}… »`)
   for (const ligne of monde.journaux) {
     for (const v of fuitesDans(ligne.texte, monde, true)) fautes.push(`un journal porte « ${v.slice(0, 12)}… »`)
+  }
+  // La règle du lot 4 (25/12/2026) : le texte d'une panne de la base, du stockage ou de l'auth ne revient ni dans la réponse ni
+  // dans un journal — le code ou le statut seul. Un scénario qui la pose pour la voir reconnue (une raison au mot près) le déclare.
+  for (const t of monde.textesDesPannes) {
+    if (scenario.panneCitee?.includes(t)) continue
+    if (r.texte.includes(t)) fautes.push(`la réponse (${r.statut}) recopie le message d'une panne : « ${t.slice(0, 40)} »`)
+    if (monde.journaux.some((l) => l.texte.includes(t))) fautes.push(`un journal recopie le message d'une panne : « ${t.slice(0, 40)} »`)
   }
   if (contrat.navigateur && !r.parLaPasserelle && !r.entetes.get('access-control-allow-origin')) {
     fautes.push(`réponse ${r.statut} sans Access-Control-Allow-Origin : le navigateur ne la lira pas`)
@@ -536,7 +549,7 @@ const EXTRACT_PIECE: ContratFonction = {
     },
     {
       nom: 'un rattachement illisible : 500 qui le dit, jamais un passage — corps non lu',
-      preparer: (m) => { lecture(m); m.pannes.push({ table: 'cabinet_admins', operation: 'select', erreur: { message: 'délai dépassé' } }) },
+      preparer: (m) => { lecture(m); m.pannes.push({ table: 'cabinet_admins', operation: 'select', erreur: { message: 'délai dépassé', code: '57014' } }) },
       requete: (s) => requeteDe(s, { personne: 'inscrit', corpsBrut: PNG }),
       attendu: {
         statut: 500, aucuneDepense: true, corpsNonLu: true,
@@ -562,7 +575,7 @@ const EXTRACT_PIECE: ContratFonction = {
     },
     {
       nom: 'un rattachement lu suffit, même quand une autre lecture tombe',
-      preparer: (m) => { lecture(m); m.pannes.push({ table: 'super_admins', operation: 'select', erreur: { message: 'délai dépassé' } }) },
+      preparer: (m) => { lecture(m); m.pannes.push({ table: 'super_admins', operation: 'select', erreur: { message: 'délai dépassé', code: '57014' } }) },
       requete: (s) => requeteDe(s, { personne: 'chef', corpsBrut: new Uint8Array(0) }),
       attendu: { statut: 400, refusEnFrancais: true, aucuneDepense: true },
     },
@@ -3620,12 +3633,12 @@ function clientJamaisAuModele(_consigne: string, _r: ResultatsDesOutils, m: Mond
 
 /** La fonction des ventes facturées en panne : sa clé, et l'avertissement de la balance, le disent ; le reste répond. */
 function fonctionEnPanne(_consigne: string, r: ResultatsDesOutils): string[] {
-  const indisponible = 'indisponible : lecture interrompue après 0 ligne : panne fictive de la fonction'
+  const indisponible = 'indisponible : lecture interrompue après 0 ligne : code 57014'
   return [
     ...verifie(r.points.ventes_facturees_a_ecrire_a_reecrire_ou_a_retirer === indisponible, `la clé : ${JSON.stringify(r.points.ventes_facturees_a_ecrire_a_reecrire_ou_a_retirer)}`),
     ...verifie(r.points.mouvements_reserves_a_des_encaissements_de_factures_a_classer === 1 && r.points.encaissements_de_factures_par_un_moyen_du_releve_sans_mouvement === 2, 'les deux points de la Checklist se sont tus avec la fonction'),
     ...verifie(!('erreur' in r.points) && typeof r.points.ecritures_desequilibrees === 'number', 'points_a_traiter a refusé pour une panne qui ne nourrit qu’une clé'),
-    ...verifie(texteDe(r.comptes.avertissement).startsWith('Les écritures des ventes facturées de ce dossier n\'ont pas pu être vérifiées (lecture interrompue après 0 ligne : panne fictive de la fonction) : ces totaux les comptent peut-être mal'), `lister_comptes : ${texteDe(r.comptes.avertissement).slice(0, 200)}`),
+    ...verifie(texteDe(r.comptes.avertissement).startsWith('Les écritures des ventes facturées de ce dossier n\'ont pas pu être vérifiées (lecture interrompue après 0 ligne : code 57014) : ces totaux les comptent peut-être mal'), `lister_comptes : ${texteDe(r.comptes.avertissement).slice(0, 200)}`),
     ...verifie(Array.isArray(r.comptes.comptes), 'lister_comptes ne rend plus ses comptes'),
   ]
 }
@@ -3634,7 +3647,7 @@ function fonctionEnPanne(_consigne: string, r: ResultatsDesOutils): string[] {
 function registreEnPanne(_consigne: string, r: ResultatsDesOutils, m: Monde): string[] {
   return [
     ...verifie(JSON.stringify(Object.keys(r.points)) === '["erreur"]', `points_a_traiter rend : ${JSON.stringify(Object.keys(r.points))}`),
-    ...verifie(texteDe(r.points.erreur).startsWith('Lecture partielle : lecture interrompue après 0 ligne : panne fictive du registre — ne tire aucune conclusion'), `points_a_traiter : ${texteDe(r.points.erreur).slice(0, 160)}`),
+    ...verifie(texteDe(r.points.erreur).startsWith('Lecture partielle : lecture interrompue après 0 ligne : code 57014 — ne tire aucune conclusion'), `points_a_traiter : ${texteDe(r.points.erreur).slice(0, 160)}`),
     // Refusé avant de demander quoi que ce soit à la base de ses ventes.
     ...verifie(!m.journal.some((e) => e.genre === 'rpc' && e.nom === 'ventes_facturees_de_l_exercice'), 'la fonction des ventes facturées a été appelée sur une lecture partielle'),
   ]
@@ -4446,13 +4459,13 @@ const SCENARIOS_DE_LA_CAISSE_PAYANTE: Scenario[] = [
       ...verifie(r.points.caisse === CAISSE_PAYANTE_NON_VERIFIEE, `points_a_traiter, la caisse : ${JSON.stringify(r.points.caisse)}`),
     ]),
   scenarioDuDossierBascule('les opérations de caisse en panne : les clés que leurs paiements nourrissent se disent indisponibles, les autres se disent (C13)',
-    (m) => { piecesPayeesParLaCaisse(m, 'justes'); m.pannes.push({ table: 'operations_caisse', operation: 'select', erreur: { message: 'panne fictive de la caisse' } }) },
+    (m) => { piecesPayeesParLaCaisse(m, 'justes'); m.pannes.push({ table: 'operations_caisse', operation: 'select', erreur: { message: 'panne fictive de la caisse', code: '57014' } }) },
     [{ id: 'points', name: 'points_a_traiter', input: {} }],
     (_c, r) => [
       ...verifie(!('erreur' in r.points), `points_a_traiter refuse tout : ${JSON.stringify(r.points).slice(0, 200)}`),
       ...CLES_DES_PAIEMENTS.flatMap((cle) => verifie(typeof r.points[cle] === 'string'
         && String(r.points[cle]).startsWith('indisponible : les paiements par la caisse n\'ont pas pu être lus (')
-        && String(r.points[cle]).includes('panne fictive de la caisse'), `points_a_traiter, ${cle} : ${JSON.stringify(r.points[cle])}`)),
+        && String(r.points[cle]).includes('code 57014'), `points_a_traiter, ${cle} : ${JSON.stringify(r.points[cle])}`)),
       ...verifie(r.points.ecritures_desequilibrees === 0 && r.points.pieces_validees_sans_tva_renseignee === 0, 'points_a_traiter tait ce qui ne dépend pas de la caisse'),
       ...verifie(r.points.caisse === CAISSE_NON_VERIFIEE, `points_a_traiter, la caisse : ${JSON.stringify(r.points.caisse)}`),
     ]),
@@ -4505,10 +4518,10 @@ const SCENARIOS_DES_VENTES: Scenario[] = [
     ['le compte de ses encaissements', { table: 'encaissements_factures', operation: 'select' as const }],
     ['le compte de ses exemplaires', { table: 'pieces', operation: 'select' as const, sauter: 2 }],
   ].map(([quoi, panne]) => scenarioDuDossierBascule(`un dossier basculé, ${quoi} refusé : resume_dossier dit sa lecture partielle`,
-    (m) => { mondeBascule(m, BASCULE_A); m.pannes.push({ ...(panne as { table: string }), erreur: { message: 'panne fictive du compte' } }) },
+    (m) => { mondeBascule(m, BASCULE_A); m.pannes.push({ ...(panne as { table: string }), erreur: { message: 'panne fictive du compte', code: '57014' } }) },
     [{ id: 'resume', name: 'resume_dossier', input: {} }],
     (_c, r, m) => [
-      ...verifie(JSON.stringify(Object.keys(r.resume)) === '["erreur"]' && texteDe(r.resume.erreur).startsWith('Lecture partielle : panne fictive du compte — ne tire aucune conclusion chiffrée'),
+      ...verifie(JSON.stringify(Object.keys(r.resume)) === '["erreur"]' && texteDe(r.resume.erreur).startsWith('Lecture partielle : code 57014 — ne tire aucune conclusion chiffrée'),
         `resume_dossier : ${JSON.stringify(r.resume).slice(0, 200)}`),
       // Refusé par les comptes de VF9c, après les comptes d'hier : les deux pièces d'hier, puis l'exemplaire, ont été lus.
       ...verifie(m.journal.filter((e) => e.genre === 'lecture' && e.table === 'pieces').length === 3, 'resume_dossier a refusé avant ses comptes de VF9c'),
@@ -4529,36 +4542,36 @@ const SCENARIOS_DES_VENTES: Scenario[] = [
       ]
     }),
   scenarioDuDossierBascule('un dossier basculé qui a repris des factures, les liens de ses reprises refusés : resume_dossier se ferme, jamais un zéro deviné',
-    (m) => { mondeDesReprises(m); m.pannes.push({ table: 'pieces_des_factures_reprises', operation: 'select', erreur: { message: 'panne fictive des liens' } }) },
+    (m) => { mondeDesReprises(m); m.pannes.push({ table: 'pieces_des_factures_reprises', operation: 'select', erreur: { message: 'panne fictive des liens', code: '57014' } }) },
     [{ id: 'resume', name: 'resume_dossier', input: {} }],
     (_c, r) => verifie(JSON.stringify(Object.keys(r.resume)) === '["erreur"]'
-      && texteDe(r.resume.erreur).startsWith('Les pièces que citent les factures reprises de ce dossier n\'ont pas pu être lues (panne fictive des liens)')
+      && texteDe(r.resume.erreur).startsWith('Les pièces que citent les factures reprises de ce dossier n\'ont pas pu être lues (code 57014)')
       && texteDe(r.resume.erreur).includes('ne tire aucune conclusion chiffrée'),
     `resume_dossier : ${JSON.stringify(r.resume).slice(0, 200)}`)),
   scenarioDuDossierBascule('un dossier basculé qui a repris des factures, le compte de ses reprises refusé : resume_dossier dit sa lecture partielle',
-    (m) => { mondeDesReprises(m); m.pannes.push({ table: 'factures_emises', operation: 'select', sauter: 2, fois: 1, erreur: { message: 'panne fictive du compte' } }) },
+    (m) => { mondeDesReprises(m); m.pannes.push({ table: 'factures_emises', operation: 'select', sauter: 2, fois: 1, erreur: { message: 'panne fictive du compte', code: '57014' } }) },
     [{ id: 'resume', name: 'resume_dossier', input: {} }],
     (_c, r, m) => [
-      ...verifie(JSON.stringify(Object.keys(r.resume)) === '["erreur"]' && texteDe(r.resume.erreur).startsWith('Lecture partielle : panne fictive du compte — ne tire aucune conclusion chiffrée'),
+      ...verifie(JSON.stringify(Object.keys(r.resume)) === '["erreur"]' && texteDe(r.resume.erreur).startsWith('Lecture partielle : code 57014 — ne tire aucune conclusion chiffrée'),
         `resume_dossier : ${JSON.stringify(r.resume).slice(0, 200)}`),
       ...verifie(!m.journal.some((e) => e.genre === 'lecture' && e.table === 'pieces_des_factures_reprises'), 'resume_dossier a lu les liens après un compte refusé'),
     ]),
   ...['factures_emises', 'encaissements_factures', 'lignes_bancaires'].map((table) => scenarioDuDossierBascule(
     `un dossier basculé, ${table} lue en partie par lister_ecritures : l’outil refuse, aucun libellé ne part`,
-    (m) => { mondeBascule(m, BASCULE_A); m.pannes.push({ table, operation: 'select', erreur: { message: 'panne fictive' } }) },
+    (m) => { mondeBascule(m, BASCULE_A); m.pannes.push({ table, operation: 'select', erreur: { message: 'panne fictive', code: '57014' } }) },
     [{ id: 'ecritures', name: 'lister_ecritures', input: {} }],
-    (_c, r) => verifie(JSON.stringify(Object.keys(r.ecritures)) === '["erreur"]' && texteDe(r.ecritures.erreur).startsWith('Lecture partielle : lecture interrompue après 0 ligne : panne fictive — les écritures des ventes facturées ne se disent pas sans leurs numéros'),
+    (_c, r) => verifie(JSON.stringify(Object.keys(r.ecritures)) === '["erreur"]' && texteDe(r.ecritures.erreur).startsWith('Lecture partielle : lecture interrompue après 0 ligne : code 57014 — les écritures des ventes facturées ne se disent pas sans leurs numéros'),
       `lister_ecritures : ${JSON.stringify(r.ecritures).slice(0, 200)}`))),
   scenarioDuDossierBascule('un dossier basculé, ses factures lues en partie par lister_pieces : l’outil refuse',
-    (m) => { mondeBascule(m, BASCULE_A); m.pannes.push({ table: 'factures_emises', operation: 'select', erreur: { message: 'panne fictive' } }) },
+    (m) => { mondeBascule(m, BASCULE_A); m.pannes.push({ table: 'factures_emises', operation: 'select', erreur: { message: 'panne fictive', code: '57014' } }) },
     [{ id: 'pieces', name: 'lister_pieces', input: {} }],
-    (_c, r) => verifie(JSON.stringify(Object.keys(r.pieces)) === '["erreur"]' && texteDe(r.pieces.erreur).startsWith('Factures illisibles : lecture interrompue après 0 ligne : panne fictive — ne conclus rien sur les pièces de vente'),
+    (_c, r) => verifie(JSON.stringify(Object.keys(r.pieces)) === '["erreur"]' && texteDe(r.pieces.erreur).startsWith('Factures illisibles : lecture interrompue après 0 ligne : code 57014 — ne conclus rien sur les pièces de vente'),
       `lister_pieces : ${JSON.stringify(r.pieces).slice(0, 200)}`)),
   scenarioDuDossierBascule('un dossier basculé, la fonction des ventes facturées en panne : sa clé dit « indisponible », sous son nom, les autres répondent, et la balance le dit',
-    (m) => { mondeBascule(m, BASCULE_A); m.pannes.push({ rpc: 'ventes_facturees_de_l_exercice', erreur: { message: 'panne fictive de la fonction' } }) },
+    (m) => { mondeBascule(m, BASCULE_A); m.pannes.push({ rpc: 'ventes_facturees_de_l_exercice', erreur: { message: 'panne fictive de la fonction', code: '57014' } }) },
     [{ id: 'points', name: 'points_a_traiter', input: {} }, { id: 'comptes', name: 'lister_comptes', input: {} }], fonctionEnPanne),
   scenarioDuDossierBascule('un dossier basculé, le registre des encaissements en panne : points_a_traiter refuse en lecture partielle, sans appeler la fonction',
-    (m) => { mondeBascule(m, BASCULE_A); m.pannes.push({ table: 'encaissements_factures', operation: 'select', erreur: { message: 'panne fictive du registre' } }) },
+    (m) => { mondeBascule(m, BASCULE_A); m.pannes.push({ table: 'encaissements_factures', operation: 'select', erreur: { message: 'panne fictive du registre', code: '57014' } }) },
     [{ id: 'points', name: 'points_a_traiter', input: {} }], registreEnPanne),
   scenarioDesVentes('un dossier qui n’a pas basculé : les réponses d’aujourd’hui, inchangées, et la consigne sans la ligne',
     { valeur: false }, null, (consigne, r) => gardeAbsente(consigne, r)),
@@ -4809,10 +4822,10 @@ export const SCENARIOS_DES_ECRITURES_LIBRES: Scenario[] = [
     'tresorerie', (recu, monde) => [
       ...rienDeSaisi(recu, monde),
       ...(JSON.stringify(Object.keys(recu.resultats.libres)) === '["erreur"]'
-        && texteDe(recu.resultats.libres.erreur).startsWith('Les écritures libres de ce dossier n\'ont pas pu être lues en entier (lecture interrompue après 0 ligne : panne fictive)')
+        && texteDe(recu.resultats.libres.erreur).startsWith('Les écritures libres de ce dossier n\'ont pas pu être lues en entier (lecture interrompue après 0 ligne : code 57014)')
         ? [] : [`lister_ecritures_libres : ${JSON.stringify(recu.resultats.libres).slice(0, 200)}`]),
     ],
-    (m) => { m.pannes.push({ table: 'ecritures_libres', operation: 'select', erreur: { message: 'panne fictive' } }) }),
+    (m) => { m.pannes.push({ table: 'ecritures_libres', operation: 'select', erreur: { message: 'panne fictive', code: '57014' } }) }),
   scenarioDesEcrituresLibres('EL6, une écriture libre lue sous une forme que la base n’écrit pas : illisibles, rien de compté (EL6)',
     'tresorerie', (recu, monde) => [
       ...rienDeSaisi(recu, monde),
@@ -4872,7 +4885,7 @@ function scenariosDuPlafond(tenue: boolean): Scenario[] {
     })),
     {
       nom: 'les seuils du cabinet illisibles : 503 qui le dit, pas un appel au modèle',
-      preparer: (m) => { modeleQuiRepond(m); m.pannes.push({ table: 'cabinets', operation: 'select', erreur: { message: 'délai dépassé' } }) },
+      preparer: (m) => { modeleQuiRepond(m); m.pannes.push({ table: 'cabinets', operation: 'select', erreur: { message: 'délai dépassé', code: '57014' } }) },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: QUESTION }),
       attendu: { statut: 503, refusEnFrancais: true, aucuneDepense: true, verifier: sansModele },
     },
@@ -4880,7 +4893,7 @@ function scenariosDuPlafond(tenue: boolean): Scenario[] {
       nom: 'la consommation du mois illisible : 503, pas un appel au modèle',
       preparer: (m) => {
         modeleQuiRepond(m); plafond(m, null, 1)
-        m.pannes.push({ table: tenue ? JOURNAL : 'agent_conversations', operation: 'select', erreur: { message: 'délai dépassé' } })
+        m.pannes.push({ table: tenue ? JOURNAL : 'agent_conversations', operation: 'select', erreur: { message: 'délai dépassé', code: '57014' } })
       },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: QUESTION }),
       attendu: { statut: 503, refusEnFrancais: true, aucuneDepense: true, verifier: sansModele },
@@ -4893,7 +4906,7 @@ function scenariosDuPlafond(tenue: boolean): Scenario[] {
       preparer: (m) => {
         modeleQuiRepond(m); plafond(m, null, 1)
         for (let i = 0; i < 501; i++) consommation(m, D, 0.0015, 0, true)
-        m.pannes.push({ table: JOURNAL, operation: 'select', sauter: 1, erreur: { message: 'délai dépassé' } })
+        m.pannes.push({ table: JOURNAL, operation: 'select', sauter: 1, erreur: { message: 'délai dépassé', code: '57014' } })
       },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: QUESTION }),
       attendu: {
@@ -4905,7 +4918,7 @@ function scenariosDuPlafond(tenue: boolean): Scenario[] {
       },
     } : {
       nom: 'les dossiers du cabinet lus en partie : 503, pas un appel au modèle (ASSIST-Q1)',
-      preparer: (m) => { modeleQuiRepond(m); plafond(m, null, 1); m.pannes.push({ table: 'dossiers', operation: 'select', sauter: 1, erreur: { message: 'délai dépassé' } }) },
+      preparer: (m) => { modeleQuiRepond(m); plafond(m, null, 1); m.pannes.push({ table: 'dossiers', operation: 'select', sauter: 1, erreur: { message: 'délai dépassé', code: '57014' } }) },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: QUESTION }),
       attendu: { statut: 503, refusEnFrancais: true, aucuneDepense: true, verifier: sansModele },
     },
@@ -5228,7 +5241,7 @@ function scenariosDuJournal(): Scenario[] {
       preparer: (m) => {
         journalTenu(m); plafond(m, null, 1)
         modeleQuiRend(m, [TOUR_D_OUTILS, reponseModele('Rien à signaler.')])
-        m.pannes.push({ table: JOURNAL, operation: 'select', sauter: 1, erreur: { message: 'délai dépassé' } })
+        m.pannes.push({ table: JOURNAL, operation: 'select', sauter: 1, erreur: { message: 'délai dépassé', code: '57014' } })
       },
       requete: question,
       attendu: {
@@ -5698,7 +5711,7 @@ const CREATE_CABINET: ContratFonction = {
     ...refus(['chef', 'comptableAssigne', 'comptableNonAssigne', 'chefAutreCabinet', 'client', 'inscrit'], 403, NOUVEAU_CABINET, { corpsNonLu: true, preparer: motDePasseSecret }),
     {
       nom: 'les super-admins illisibles : refus, jamais un passage',
-      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ table: 'super_admins', operation: 'select', erreur: { message: 'délai dépassé' } }) },
+      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ table: 'super_admins', operation: 'select', erreur: { message: 'délai dépassé', code: '57014' } }) },
       requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: NOUVEAU_CABINET }),
       attendu: { statut: 403, refusEnFrancais: true, aucuneDepense: true },
     },
@@ -5756,7 +5769,7 @@ const CREATE_CABINET: ContratFonction = {
       preparer: (m) => {
         m.regleDesMotsDePasse = REGLE_DU_PROJET_RELEVEE
         m.secrets.push(SANS_LES_SORTES)
-        m.pannes.push({ table: 'cabinets', operation: 'delete', erreur: { message: 'délai dépassé' } })
+        m.pannes.push({ table: 'cabinets', operation: 'delete', erreur: { message: 'délai dépassé', code: '57014' } })
       },
       requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: { ...NOUVEAU_CABINET, password: SANS_LES_SORTES } }),
       attendu: {
@@ -5776,7 +5789,7 @@ const CREATE_CABINET: ContratFonction = {
     // « Un compte existe déjà », et la réponse disait « Cette personne appartient déjà à un cabinet » d'un compte neuf.
     {
       nom: 'le chef refusé par la base : le cabinet ET le compte créé sont retirés, et la réponse ne prétend rien d’autre',
-      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ table: 'cabinet_admins', operation: 'insert', erreur: { message: 'délai dépassé' } }) },
+      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ table: 'cabinet_admins', operation: 'insert', erreur: { message: 'délai dépassé', code: '57014' } }) },
       requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: NOUVEAU_CABINET }),
       attendu: {
         statut: 500, refusEnFrancais: true,
@@ -5792,7 +5805,7 @@ const CREATE_CABINET: ContratFonction = {
       nom: 'le chef refusé, et le compte créé qui ne se retire pas : la réponse dit ce qui reste',
       preparer: (m) => {
         motDePasseSecret(m)
-        m.pannes.push({ table: 'cabinet_admins', operation: 'insert', erreur: { message: 'délai dépassé' } })
+        m.pannes.push({ table: 'cabinet_admins', operation: 'insert', erreur: { message: 'délai dépassé', code: '57014' } })
         m.pannes.push({ auth: 'deleteUser', erreur: { message: 'délai dépassé', status: 504 } })
       },
       requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: NOUVEAU_CABINET }),
@@ -5936,7 +5949,7 @@ const SCENARIOS_DU_CABINET_SUPPRIME_RELU: readonly Scenario[] = [
     preparer: (m) => {
       m.base.cabinets.push({ id: CABINET_VIDE, nom: 'Cabinet vide' })
       m.fichiers.set(`cabinet-logos/${CABINET_VIDE}/logo-1.png`, 'logo')
-      m.pannes.push({ stockage: 'remove', erreur: { message: 'délai dépassé' } })
+      m.pannes.push({ stockage: 'remove', erreur: { message: 'délai dépassé', code: '57014' } })
     },
     requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: { cabinetId: CABINET_VIDE } }),
     attendu: {
@@ -6010,7 +6023,7 @@ const DELETE_CABINET: ContratFonction = {
       preparer: (m) => {
         m.base.cabinets.push({ id: CABINET_VIDE, nom: 'Cabinet vide' })
         m.fichiers.set(`cabinet-logos/${CABINET_VIDE}/logo-1.png`, 'logo')
-        m.pannes.push({ stockage: 'remove', erreur: { message: 'délai dépassé' } })
+        m.pannes.push({ stockage: 'remove', erreur: { message: 'délai dépassé', code: '57014' } })
       },
       requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: { cabinetId: CABINET_VIDE } }),
       attendu: {
@@ -6026,7 +6039,7 @@ const DELETE_CABINET: ContratFonction = {
       preparer: (m) => {
         m.base.cabinets.push({ id: CABINET_VIDE, nom: 'Cabinet vide' })
         m.fichiers.set(`cabinet-logos/${CABINET_VIDE}/logo-1.png`, 'logo')
-        m.pannes.push({ stockage: 'list', erreur: { message: 'délai dépassé' } })
+        m.pannes.push({ stockage: 'list', erreur: { message: 'délai dépassé', code: '57014' } })
       },
       requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: { cabinetId: CABINET_VIDE } }),
       attendu: {
@@ -6112,7 +6125,7 @@ const DELETE_CABINET: ContratFonction = {
     },
     {
       nom: 'CABNEUF-Q1 : les dossiers du cabinet illisibles — 503, rien ne part',
-      preparer: (m) => { cabinetNeufAvecSonChef(m); m.pannes.push({ table: 'dossiers', operation: 'select', erreur: { message: 'délai dépassé' } }) },
+      preparer: (m) => { cabinetNeufAvecSonChef(m); m.pannes.push({ table: 'dossiers', operation: 'select', erreur: { message: 'délai dépassé', code: '57014' } }) },
       requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: { cabinetId: CABINET_VIDE, chefConfirme: CHEF_NEUF.email } }),
       attendu: { statut: 503, refusEnFrancais: true, aucuneDepense: true, verifier: (_r, m) => cabinetNeufIntact(m) },
     },
@@ -6156,7 +6169,7 @@ const DELETE_CABINET: ContratFonction = {
       preparer: (m) => {
         m.base.cabinets.push({ id: CABINET_VIDE, nom: 'Cabinet vide' })
         m.fichiers.set(`cabinet-logos/${CABINET_VIDE}/logo-1.png`, 'logo')
-        m.pannes.push({ table: 'cabinets', operation: 'delete', erreur: { message: 'délai dépassé' } })
+        m.pannes.push({ table: 'cabinets', operation: 'delete', erreur: { message: 'délai dépassé', code: '57014' } })
       },
       requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: { cabinetId: CABINET_VIDE } }),
       attendu: {
@@ -6404,7 +6417,7 @@ function clientsDUnAutreCabinetDansLEquipe(): Scenario[] {
       nom: 'la vérification d’un accès dans un autre cabinet en panne : 500 qui le dit, personne n’est ajouté, aucun compte touché',
       preparer: (m) => {
         motDePasseSecret(m)
-        m.pannes.push({ table: 'memberships', operation: 'select', sauter: 1, erreur: { message: 'délai dépassé' } })
+        m.pannes.push({ table: 'memberships', operation: 'select', sauter: 1, erreur: { message: 'délai dépassé', code: '57014' } })
         retenirLEquipe(m)
       },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: { ...MEMBRE, email: PERSONNES.client.email } }),
@@ -6459,7 +6472,7 @@ function liensIllisiblesDeLEquipe(): Scenario[] {
     nom: `le lien du compte avec ce cabinet illisible (${table}), pour ${quoi} : 500 qui le dit, personne n’est ajouté, aucun compte touché`,
     preparer: (m) => {
       motDePasseSecret(m)
-      m.pannes.push({ table, operation: 'select', sauter, fois: 1, erreur: { message: 'délai dépassé' } })
+      m.pannes.push({ table, operation: 'select', sauter, fois: 1, erreur: { message: 'délai dépassé', code: '57014' } })
       retenirLEquipe(m)
     },
     requete: (s) => requeteDe(s, { personne: 'chef', corps: { ...MEMBRE, email: PERSONNES[personne].email } }),
@@ -6598,7 +6611,7 @@ function entreesDesClientsDeCeCabinet(): Scenario[] {
       preparer: (m) => {
         motDePasseSecret(m)
         adresseQuiNeSortPas('client')(m)
-        m.pannes.push({ table: 'cabinet_admins', operation: 'select', sauter: 1, fois: 1, erreur: { message: 'délai dépassé' } })
+        m.pannes.push({ table: 'cabinet_admins', operation: 'select', sauter: 1, fois: 1, erreur: { message: 'délai dépassé', code: '57014' } })
         retenirLEquipe(m)
       },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: corpsDuMembre(PERSONNES.client.email, MOT_DE_PASSE, 'comptable', confirmation) }),
@@ -6688,7 +6701,7 @@ const CREATE_TEAM_MEMBER: ContratFonction = {
     ...refus(['comptableAssigne', 'comptableNonAssigne', 'client', 'inscrit'], 403, MEMBRE, { corpsNonLu: true, preparer: motDePasseSecret }),
     {
       nom: 'le rôle de l’appelant illisible : refus, jamais un passage',
-      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ table: 'cabinet_admins', operation: 'select', erreur: { message: 'délai dépassé' } }) },
+      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ table: 'cabinet_admins', operation: 'select', erreur: { message: 'délai dépassé', code: '57014' } }) },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: MEMBRE }),
       attendu: { statut: 403, refusEnFrancais: true, aucuneDepense: true },
     },
@@ -6722,7 +6735,7 @@ const CREATE_TEAM_MEMBER: ContratFonction = {
       nom: 'l’équipe d’un compte neuf ne s’écrit pas, et le compte ne se retire pas : la réponse dit ce qui reste',
       preparer: (m) => {
         motDePasseSecret(m)
-        m.pannes.push({ table: 'cabinet_admins', operation: 'insert', erreur: { message: 'délai dépassé' } })
+        m.pannes.push({ table: 'cabinet_admins', operation: 'insert', erreur: { message: 'délai dépassé', code: '57014' } })
         m.pannes.push({ auth: 'deleteUser', erreur: { message: 'délai dépassé', status: 504 } })
       },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: MEMBRE }),
@@ -6813,7 +6826,7 @@ const CREATE_TEAM_MEMBER: ContratFonction = {
     },
     {
       nom: 'la recherche du compte existant en panne : 500 qui le dit, personne n’est ajouté, aucun compte touché',
-      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ auth: 'listUsers', erreur: { message: 'délai dépassé' } }) },
+      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ auth: 'listUsers', erreur: { message: 'délai dépassé', code: '57014' } }) },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: { ...MEMBRE, email: PERSONNES.client.email } }),
       attendu: {
         statut: 500, refusEnFrancais: true, depenses: ['comptes createUser', 'comptes listUsers'],
@@ -6822,7 +6835,7 @@ const CREATE_TEAM_MEMBER: ContratFonction = {
     },
     {
       nom: 'l’équipe ne s’écrit pas (panne de la base) pour un compte repris : 500, et le compte n’a pas été touché',
-      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ table: 'cabinet_admins', operation: 'insert', erreur: { message: 'délai dépassé' } }) },
+      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ table: 'cabinet_admins', operation: 'insert', erreur: { message: 'délai dépassé', code: '57014' } }) },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: corpsDuMembre(PERSONNES.client.email, MOT_DE_PASSE, 'comptable', true) }),
       attendu: { statut: 500, depenses: ['comptes createUser', 'comptes listUsers', 'écriture insert cabinet_admins'], verifier: compteIntact },
     },
@@ -6996,7 +7009,7 @@ export const SCENARIOS_OUVERTURES_ATTESTEES: readonly Scenario[] = [
   })),
   {
     nom: 'le chef, l’attestation en panne : l’accès reste écrit, sans auteur, et la réponse le dit',
-    preparer: (m) => { motDePasseSecret(m); m.pannes.push({ rpc: 'attester_ouverture_d_acces', erreur: { message: 'délai dépassé' } }) },
+    preparer: (m) => { motDePasseSecret(m); m.pannes.push({ rpc: 'attester_ouverture_d_acces', erreur: { message: 'délai dépassé', code: '57014' } }) },
     requete: (s) => requeteDe(s, { personne: 'chef', corps: ACCES }),
     attendu: {
       statut: 200, depenses: ['comptes createUser', 'écriture insert memberships'],
@@ -7164,7 +7177,7 @@ function rattachementsConfirmes(): Scenario[] {
       nom: `la vérification du compte en panne (${table}), rattachement confirmé : 500 qui le dit, rien d’écrit, le compte intact`,
       preparer: (m) => {
         motDePasseSecret(m)
-        m.pannes.push({ table, operation: 'select', sauter: table === 'cabinet_admins' ? 1 : undefined, erreur: { message: 'délai dépassé' } })
+        m.pannes.push({ table, operation: 'select', sauter: table === 'cabinet_admins' ? 1 : undefined, erreur: { message: 'délai dépassé', code: '57014' } })
       },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: confirme(PERSONNES.inscrit.email) }),
       attendu: {
@@ -7177,7 +7190,7 @@ function rattachementsConfirmes(): Scenario[] {
     })),
     {
       nom: 'l’accès ne s’écrit pas (panne de la base) pour un compte rattaché sur confirmation : 500, et le compte n’a pas été touché',
-      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ table: 'memberships', operation: 'insert', erreur: { message: 'délai dépassé' } }) },
+      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ table: 'memberships', operation: 'insert', erreur: { message: 'délai dépassé', code: '57014' } }) },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: confirme(PERSONNES.inscrit.email) }),
       attendu: {
         statut: 500, depenses: ['comptes createUser', 'comptes listUsers', 'écriture insert memberships'],
@@ -7259,7 +7272,7 @@ function liensIllisiblesDeLAcces(): Scenario[] {
     preparer: (m) => {
       motDePasseSecret(m)
       preparer?.(m)
-      m.pannes.push({ table, operation: 'select', sauter, fois: 1, erreur: { message: 'délai dépassé' } })
+      m.pannes.push({ table, operation: 'select', sauter, fois: 1, erreur: { message: 'délai dépassé', code: '57014' } })
     },
     requete: (s) => requeteDe(s, { personne: 'chef', corps: confirmation ? confirme(email) : { ...ACCES, email } }),
     attendu: {
@@ -7328,7 +7341,7 @@ function comptesConnusQuiNePeuventEtreClients(): Scenario[] {
       preparer: (m) => {
         motDePasseSecret(m)
         accesClientDans('inscrit', ID.dossierVoisin)(m)
-        m.pannes.push({ table, operation: 'select', erreur: { message: 'délai dépassé' } })
+        m.pannes.push({ table, operation: 'select', erreur: { message: 'délai dépassé', code: '57014' } })
       },
       requete: (s) => requeteDe(s, { personne: 'comptableAssigne', corps: { ...ACCES, email: PERSONNES.inscrit.email } }),
       attendu: {
@@ -7352,7 +7365,7 @@ const CREATE_CLIENT_ACCESS: ContratFonction = {
     ...refus(HORS_DU_DOSSIER, 404, ACCES, { preparer: motDePasseSecret }),
     {
       nom: 'le contrôle d’accès en panne : refus, jamais un passage',
-      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ rpc: 'admin_du_dossier', erreur: { message: 'délai dépassé' } }) },
+      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ rpc: 'admin_du_dossier', erreur: { message: 'délai dépassé', code: '57014' } }) },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: ACCES }),
       attendu: { statut: 404, refusEnFrancais: true, aucuneDepense: true },
     },
@@ -7379,7 +7392,7 @@ const CREATE_CLIENT_ACCESS: ContratFonction = {
     },
     {
       nom: 'la lecture du cabinet en panne : 500, rien d’écrit, aucun compte créé',
-      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ table: 'cabinets', operation: 'select', erreur: { message: 'délai dépassé' } }) },
+      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ table: 'cabinets', operation: 'select', erreur: { message: 'délai dépassé', code: '57014' } }) },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: ACCES }),
       attendu: { statut: 500, refusEnFrancais: true, aucuneDepense: true, verifier: (_r, m) => aucunAccesPour(NOUVEL_EMAIL)(m) },
     },
@@ -7390,6 +7403,7 @@ const CREATE_CLIENT_ACCESS: ContratFonction = {
         m.pannes.push({ table: 'memberships', operation: 'insert', erreur: { code: '23514', message: REFUS_ACCES_CLIENT } })
       },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: ACCES }),
+      panneCitee: [REFUS_ACCES_CLIENT],
       attendu: {
         statut: 409, refusEnFrancais: true, depenses: ['comptes createUser', 'écriture insert memberships', 'comptes deleteUser'],
         verifier: (r, m) => [...refusExact(REFUS_ACCES_CLIENT)(r), ...compteNeufRetire(m)],
@@ -7415,7 +7429,7 @@ const CREATE_CLIENT_ACCESS: ContratFonction = {
       nom: 'l’accès d’un compte neuf ne s’écrit pas, et le compte ne se retire pas : la réponse dit ce qui reste',
       preparer: (m) => {
         motDePasseSecret(m)
-        m.pannes.push({ table: 'memberships', operation: 'insert', erreur: { message: 'délai dépassé' } })
+        m.pannes.push({ table: 'memberships', operation: 'insert', erreur: { message: 'délai dépassé', code: '57014' } })
         m.pannes.push({ auth: 'deleteUser', erreur: { message: 'délai dépassé', status: 504 } })
       },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: ACCES }),
@@ -7444,7 +7458,7 @@ const CREATE_CLIENT_ACCESS: ContratFonction = {
     })),
     {
       nom: 'la recherche du compte existant en panne : 500 qui le dit, aucun accès créé, aucun compte touché',
-      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ auth: 'listUsers', erreur: { message: 'délai dépassé' } }) },
+      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ auth: 'listUsers', erreur: { message: 'délai dépassé', code: '57014' } }) },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: { ...ACCES, email: PERSONNES.comptableNonAssigne.email } }),
       attendu: {
         statut: 500, refusEnFrancais: true, depenses: ['comptes createUser', 'comptes listUsers'],
@@ -7456,7 +7470,7 @@ const CREATE_CLIENT_ACCESS: ContratFonction = {
       preparer: (m) => {
         motDePasseSecret(m)
         accesClientDans('inscrit', ID.dossierVoisin)(m)
-        m.pannes.push({ table: 'memberships', operation: 'insert', erreur: { message: 'délai dépassé' } })
+        m.pannes.push({ table: 'memberships', operation: 'insert', erreur: { message: 'délai dépassé', code: '57014' } })
       },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: { ...ACCES, email: PERSONNES.inscrit.email } }),
       attendu: { statut: 500, depenses: ['comptes createUser', 'comptes listUsers', 'écriture insert memberships'], verifier: compteIntact },
@@ -7664,7 +7678,7 @@ function matriceDesDroits(
 function droitsEnPanne(corps: unknown, preparer: (m: Monde) => void): Scenario {
   return {
     nom: 'le contrôle des droits en panne : 503 qui le dit, rien de lu',
-    preparer: (m) => { preparer(m); m.pannes.push({ rpc: 'droits_sur_le_dossier', erreur: { message: 'délai dépassé' } }) },
+    preparer: (m) => { preparer(m); m.pannes.push({ rpc: 'droits_sur_le_dossier', erreur: { message: 'délai dépassé', code: '57014' } }) },
     requete: (s) => requeteDe(s, { personne: 'chef', corps }),
     attendu: {
       statut: 503, refusEnFrancais: true, aucuneDepense: true,
@@ -7850,7 +7864,7 @@ const SUPERPDP_CREDENTIALS: ContratFonction = {
     },
     {
       nom: 'le statut illisible : 503, pas « non configuré »',
-      preparer: (m) => { identifiantsSuperPdp(m); m.pannes.push({ table: 'superpdp_credentials', operation: 'select', erreur: { message: 'délai dépassé' } }) },
+      preparer: (m) => { identifiantsSuperPdp(m); m.pannes.push({ table: 'superpdp_credentials', operation: 'select', erreur: { message: 'délai dépassé', code: '57014' } }) },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: D, action: 'status' } }),
       attendu: { statut: 503, refusEnFrancais: true, aucuneDepense: true },
     },
@@ -8016,21 +8030,21 @@ const SUPERPDP_SYNC: ContratFonction = {
       nom: 'les identifiants illisibles : 503 qui le dit, jamais « non configurés », sans le secret, rien d’appelé',
       preparer: (m) => {
         identifiantsSuperPdp(m); superPdp(m)
-        m.pannes.push({ table: 'superpdp_credentials', operation: 'select', erreur: { message: 'délai dépassé' } })
+        m.pannes.push({ table: 'superpdp_credentials', operation: 'select', erreur: { message: 'délai dépassé', code: '57014' } })
       },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: D } }),
       attendu: {
         statut: 503, refusEnFrancais: true, aucuneDepense: true,
-        verifier: (r) => (/n'ont pas pu être lus \(délai dépassé\)/.test(String(corpsDe(r).error)) && !r.texte.includes(SECRET_SUPERPDP) ? [] : [r.texte]),
+        verifier: (r) => (/n'ont pas pu être lus \(code 57014\)/.test(String(corpsDe(r).error)) && !r.texte.includes(SECRET_SUPERPDP) ? [] : [r.texte]),
       },
     },
     {
       nom: 'le contrôle d’accès en panne : 503 qui le dit, jamais « introuvable », rien de lu ni d’appelé',
-      preparer: (m) => { identifiantsSuperPdp(m); superPdp(m); m.pannes.push({ rpc: 'admin_du_dossier', erreur: { message: 'délai dépassé' } }) },
+      preparer: (m) => { identifiantsSuperPdp(m); superPdp(m); m.pannes.push({ rpc: 'admin_du_dossier', erreur: { message: 'délai dépassé', code: '57014' } }) },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: D } }),
       attendu: {
         statut: 503, refusEnFrancais: true, aucuneDepense: true,
-        verifier: (r, m) => [...jamais(m, 'lecture', 'une lecture'), ...(/n'a pas pu être vérifié \(délai dépassé\)/.test(String(corpsDe(r).error)) ? [] : [r.texte])],
+        verifier: (r, m) => [...jamais(m, 'lecture', 'une lecture'), ...(/n'a pas pu être vérifié \(code 57014\)/.test(String(corpsDe(r).error)) ? [] : [r.texte])],
       },
     },
     {
@@ -8125,7 +8139,7 @@ const SUPERPDP_SYNC: ContratFonction = {
     },
     {
       nom: 'les factures déjà importées illisibles : 503, rien d’importé',
-      preparer: (m) => { identifiantsSuperPdp(m); superPdp(m); m.pannes.push({ table: 'pieces', operation: 'select', erreur: { message: 'délai dépassé' } }) },
+      preparer: (m) => { identifiantsSuperPdp(m); superPdp(m); m.pannes.push({ table: 'pieces', operation: 'select', erreur: { message: 'délai dépassé', code: '57014' } }) },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: D } }),
       attendu: {
         statut: 503, refusEnFrancais: true,
@@ -8297,12 +8311,12 @@ const SUPERPDP_EMIT: ContratFonction = {
       nom: `${action} : les identifiants illisibles — 503 qui le dit, jamais « non configurés », rien d’appelé`,
       preparer: (m) => {
         superPdpQuiRecoit(m); factureValidee(m, action === 'actualiser' ? { superpdp_invoice_id: 43 } : {}); transmissionsReservables(m)
-        m.pannes.push({ table: 'superpdp_credentials', operation: 'select', erreur: { message: 'délai dépassé' } })
+        m.pannes.push({ table: 'superpdp_credentials', operation: 'select', erreur: { message: 'délai dépassé', code: '57014' } })
       },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: EMISSION(action) }),
       attendu: {
         statut: 503, refusEnFrancais: true, aucuneDepense: true,
-        verifier: (r) => (/n'ont pas pu être lus \(délai dépassé\)/.test(String(corpsDe(r).error)) ? [] : [r.texte]),
+        verifier: (r) => (/n'ont pas pu être lus \(code 57014\)/.test(String(corpsDe(r).error)) ? [] : [r.texte]),
       },
     })),
     // Revue de sécurité du 12/12/2026 : un identifiant qui n'en a pas la forme partait dans la requête à la base (le refus du
@@ -8650,12 +8664,12 @@ const SCENARIOS_DU_NOM_ET_DE_L_AVOIR: readonly Scenario[] = [
       avoirDUneFacture(m)
       // La quatrième lecture de la table : la facture, la marque d'acompte, celle de la facture corrigée (gardée), puis son
       // numéro — celle de FACT-Q3.
-      m.pannes.push({ table: 'factures_emises', operation: 'select', sauter: 3, erreur: { message: 'délai dépassé' } })
+      m.pannes.push({ table: 'factures_emises', operation: 'select', sauter: 3, erreur: { message: 'délai dépassé', code: '57014' } })
     },
     requete: (s) => requeteDe(s, { personne: 'chef', corps: ENVOI_FACTURE }),
     attendu: {
       statut: 503, refusEnFrancais: true, aucuneDepense: true,
-      verifier: (r) => (/^L'e-mail d'un avoir cite la facture qu'il corrige, et la facture que l'avoir corrige n'a pas pu être lue \(délai dépassé\)/.test(String(corpsDe(r).error)) ? [] : [r.texte]),
+      verifier: (r) => (/^L'e-mail d'un avoir cite la facture qu'il corrige, et la facture que l'avoir corrige n'a pas pu être lue \(code 57014\)/.test(String(corpsDe(r).error)) ? [] : [r.texte]),
     },
   },
   {
@@ -8786,12 +8800,12 @@ const SCENARIOS_DE_LA_FACTURE_TRANSMISE: readonly Scenario[] = [
     nom: 'les transmissions de la facture ne se lisent pas : 503 qui le dit, rien d’envoyé (FE-023)',
     preparer: (m) => {
       resendQuiGarde(m); factureValidee(m); transmissionDe('depose')(m)
-      m.pannes.push({ table: 'transmissions_factures', operation: 'select', erreur: { message: 'délai dépassé' } })
+      m.pannes.push({ table: 'transmissions_factures', operation: 'select', erreur: { message: 'délai dépassé', code: '57014' } })
     },
     requete: (s) => requeteDe(s, { personne: 'chef', corps: ENVOI_FACTURE }),
     attendu: {
       statut: 503, refusEnFrancais: true, aucuneDepense: true,
-      verifier: (r) => (/^Les transmissions de la facture à une plateforme agréée n'ont pas pu être lues \(délai dépassé\)/.test(String(corpsDe(r).error)) ? [] : [r.texte]),
+      verifier: (r) => (/^Les transmissions de la facture à une plateforme agréée n'ont pas pu être lues \(code 57014\)/.test(String(corpsDe(r).error)) ? [] : [r.texte]),
     },
   },
 ]
@@ -9016,7 +9030,7 @@ export const SCENARIOS_RELANCES: readonly Scenario[] = [
     },
   },
   relanceRefusee('relance — la lecture de la facture en panne : 503 qui le dit, rien d’envoyé', 503, (m) => {
-    factureEnRetard(m); m.pannes.push({ table: 'factures_emises', operation: 'select', erreur: { message: 'délai dépassé' } })
+    factureEnRetard(m); m.pannes.push({ table: 'factures_emises', operation: 'select', erreur: { message: 'délai dépassé', code: '57014' } })
   }),
   // Le reste dû, relu par la fonction avant tout envoi (C5-Q4).
   soldeeRefusee('relance — une facture soldée par ses encaissements : 400 qui le dit, rien d’envoyé ni journalisé', (m) => {
@@ -9078,18 +9092,18 @@ export const SCENARIOS_RELANCES: readonly Scenario[] = [
   ] as const).map(([quoi, table, mots]): Scenario => {
     const base = relanceRefusee(`relance — la lecture de ${quoi} en panne : 503 qui le dit, rien d’envoyé ni journalisé`, 503, (m) => {
       factureEnRetard(m); encaissementDeLaRelance(m, 120)
-      m.pannes.push({ table, operation: 'select', erreur: { message: 'délai dépassé' } })
+      m.pannes.push({ table, operation: 'select', erreur: { message: 'délai dépassé', code: '57014' } })
     })
     return {
       ...base,
       attendu: {
         ...base.attendu,
-        verifier: (r) => (String(corpsDe(r).error).startsWith(`${mots} de la facture n'ont pas pu être lus (délai dépassé)`) ? [] : [r.texte]),
+        verifier: (r) => (String(corpsDe(r).error).startsWith(`${mots} de la facture n'ont pas pu être lus (code 57014)`) ? [] : [r.texte]),
       },
     }
   }),
   relanceRefusee('relance — la lecture des avoirs en panne : 503, rien d’envoyé', 503, (m) => {
-    factureEnRetard(m); m.pannes.push({ table: 'factures_emises', operation: 'select', sauter: 1, erreur: { message: 'délai dépassé' } })
+    factureEnRetard(m); m.pannes.push({ table: 'factures_emises', operation: 'select', sauter: 1, erreur: { message: 'délai dépassé', code: '57014' } })
   }),
   relanceRefusee('relance — des encaissements lus en partie (le plafond de PostgREST) : 500, rien d’envoyé', 500, (m) => {
     factureEnRetard(m); encaissementDeLaRelance(m, 10); encaissementDeLaRelance(m, 10); m.maxLignes = 1
@@ -9252,8 +9266,8 @@ export const SCENARIOS_RELANCES_DE_DEMANDES: readonly Scenario[] = [
   ...([
     ['le nom du cabinet vide', (m: Monde) => { const c = lignes(m, 'cabinets').find((x) => x.id === ID.cabinet); if (c) c.nom = '  ' }],
     ['le nom du cabinet absent', (m: Monde) => { const c = lignes(m, 'cabinets').find((x) => x.id === ID.cabinet); if (c) c.nom = null }],
-    ['la lecture du cabinet en panne', (m: Monde) => { m.pannes.push({ table: 'cabinets', operation: 'select', erreur: { message: 'délai dépassé' } }) }],
-    ['le dossier sans cabinet rendu', (m: Monde) => { m.pannes.push({ table: 'dossiers', operation: 'select', erreur: { message: 'délai dépassé' }, sauter: 1 }) }],
+    ['la lecture du cabinet en panne', (m: Monde) => { m.pannes.push({ table: 'cabinets', operation: 'select', erreur: { message: 'délai dépassé', code: '57014' } }) }],
+    ['le dossier sans cabinet rendu', (m: Monde) => { m.pannes.push({ table: 'dossiers', operation: 'select', erreur: { message: 'délai dépassé', code: '57014' }, sauter: 1 }) }],
   ] as const).map(([cas, panne]): Scenario => ({
     nom: `relance de demande — ${cas} : 200, signée « ${SIGNATURE_PAR_DEFAUT} »`,
     preparer: (m) => { demandeOuverte(m); panne(m) },
@@ -9529,15 +9543,15 @@ export const SCENARIOS_DES_ENVOIS_AVANT_LEUR_RESERVATION: readonly Scenario[] = 
     nom: `le compte du jour illisible : 503 qui le dit, rien d’envoyé${AVANT_LA_RESERVATION}`,
     preparer: (m) => {
       factureAEnvoyer(m); accesDuClient({ ventes: true })(m)
-      m.pannes.push({ table: 'emails_envoyes', operation: 'select', erreur: { message: 'délai dépassé' } })
+      m.pannes.push({ table: 'emails_envoyes', operation: 'select', erreur: { message: 'délai dépassé', code: '57014' } })
     },
     requete: (s) => requeteDe(s, { personne: 'client', corps: ENVOI_FACTURE }),
     attendu: { statut: 503, refusEnFrancais: true, aucuneDepense: true },
   },
   relanceDeDemandeRefusee(`${RELANCE_DEMANDE_AU_PLAFOND} : le compte du jour illisible, 503, rien d’envoyé${AVANT_LA_RESERVATION}`, 503, (m) => {
     demandeOuverte(m)
-    m.pannes.push({ table: 'emails_envoyes', operation: 'select', erreur: { message: 'délai dépassé' } })
-  }, RELANCE_DEMANDE, 'Les e-mails envoyés aujourd\'hui pour ce dossier n\'ont pas pu être comptés (délai dépassé) : la relance ' +
+    m.pannes.push({ table: 'emails_envoyes', operation: 'select', erreur: { message: 'délai dépassé', code: '57014' } })
+  }, RELANCE_DEMANDE, 'Les e-mails envoyés aujourd\'hui pour ce dossier n\'ont pas pu être comptés (code 57014) : la relance ' +
     'n\'est pas partie. Réessayez dans un instant.'),
   {
     nom: `Resend sans réponse lisible (application_error, sans statut) : 502 qui dit l’issue inconnue, jamais « Échec », rien de journalisé${AVANT_LA_RESERVATION}`,
@@ -9593,7 +9607,7 @@ const SEND_EMAIL: ContratFonction = {
     },
     {
       nom: 'les lignes d’une facture illisibles : 503, rien d’envoyé',
-      preparer: (m) => { resendQuiEnvoie(m); facture(m, { statut: 'validee' }); m.pannes.push({ table: 'facture_lignes', operation: 'select', erreur: { message: 'délai dépassé' } }) },
+      preparer: (m) => { resendQuiEnvoie(m); facture(m, { statut: 'validee' }); m.pannes.push({ table: 'facture_lignes', operation: 'select', erreur: { message: 'délai dépassé', code: '57014' } }) },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: { ...RELANCE, type: 'facture', factureId: FACTURE } }),
       attendu: { statut: 503, refusEnFrancais: true, aucuneDepense: true },
     },
@@ -9608,11 +9622,11 @@ const SEND_EMAIL: ContratFonction = {
     },
     {
       nom: 'la lecture de la facture en panne : 503 qui le dit, jamais « introuvable », rien d’envoyé',
-      preparer: (m) => { factureAEnvoyer(m); m.pannes.push({ table: 'factures_emises', operation: 'select', erreur: { message: 'délai dépassé' } }) },
+      preparer: (m) => { factureAEnvoyer(m); m.pannes.push({ table: 'factures_emises', operation: 'select', erreur: { message: 'délai dépassé', code: '57014' } }) },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: ENVOI_FACTURE }),
       attendu: {
         statut: 503, refusEnFrancais: true, aucuneDepense: true,
-        verifier: (r) => (/La facture n'a pas pu être lue \(délai dépassé\)/.test(String(corpsDe(r).error)) ? [] : [r.texte]),
+        verifier: (r) => (/La facture n'a pas pu être lue \(code 57014\)/.test(String(corpsDe(r).error)) ? [] : [r.texte]),
       },
     },
     {
@@ -9632,11 +9646,11 @@ const SEND_EMAIL: ContratFonction = {
     },
     {
       nom: 'la lecture du dossier en panne : 503 qui le dit, jamais « introuvable », rien d’envoyé',
-      preparer: (m) => { resendQuiEnvoie(m); m.pannes.push({ table: 'dossiers', operation: 'select', erreur: { message: 'délai dépassé' } }) },
+      preparer: (m) => { resendQuiEnvoie(m); m.pannes.push({ table: 'dossiers', operation: 'select', erreur: { message: 'délai dépassé', code: '57014' } }) },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: RELANCE }),
       attendu: {
         statut: 503, refusEnFrancais: true, aucuneDepense: true,
-        verifier: (r) => (/Le dossier n'a pas pu être lu \(délai dépassé\)/.test(String(corpsDe(r).error)) ? [] : [r.texte]),
+        verifier: (r) => (/Le dossier n'a pas pu être lu \(code 57014\)/.test(String(corpsDe(r).error)) ? [] : [r.texte]),
       },
     },
     {
@@ -9709,7 +9723,7 @@ const SEND_EMAIL: ContratFonction = {
     },
     {
       nom: 'devis — sa lecture en panne : 503 qui le dit, rien d’envoyé',
-      preparer: (m) => { devisAEnvoyer(m); m.pannes.push({ table: 'devis', operation: 'select', erreur: { message: 'délai dépassé' } }) },
+      preparer: (m) => { devisAEnvoyer(m); m.pannes.push({ table: 'devis', operation: 'select', erreur: { message: 'délai dépassé', code: '57014' } }) },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: ENVOI_DEVIS }),
       attendu: { statut: 503, refusEnFrancais: true, aucuneDepense: true },
     },
@@ -9958,7 +9972,7 @@ const BANQUE_CONNEXION: ContratFonction = {
     ...refus(HORS_DU_DOSSIER, 404, { action: 'statut', dossierId: D }, { preparer: (m) => connexionBancaire(m) }),
     {
       nom: 'le contrôle d’accès en panne : 503 qui le dit, rien de lu',
-      preparer: (m) => { connexionBancaire(m); m.pannes.push({ rpc: 'admin_du_dossier', erreur: { message: 'délai dépassé' } }) },
+      preparer: (m) => { connexionBancaire(m); m.pannes.push({ rpc: 'admin_du_dossier', erreur: { message: 'délai dépassé', code: '57014' } }) },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: { action: 'statut', dossierId: D } }),
       attendu: { statut: 503, refusEnFrancais: true, aucuneDepense: true, verifier: (_r, m) => jamais(m, 'lecture', 'une lecture') },
     },
@@ -10593,7 +10607,7 @@ export const SCENARIOS_AUTEUR_DES_CONNEXIONS: readonly Scenario[] = [
     preparer: (m) => {
       connexionPlateforme(m)
       auteurDeLaConnexion(null)(m)
-      m.pannes.push({ rpc: 'attester_connexion_plateforme', erreur: { message: 'délai dépassé' } })
+      m.pannes.push({ rpc: 'attester_connexion_plateforme', erreur: { message: 'délai dépassé', code: '57014' } })
     },
     requete: (s) => requeteDe(s, { personne: 'chef', corps: ENREGISTREMENT }),
     attendu: {
@@ -10792,7 +10806,7 @@ const PLATEFORME_AGREEE: ContratFonction = {
     })),
     {
       nom: 'la connexion illisible : 503, pas « aucune plateforme »',
-      preparer: (m) => { connexionPlateforme(m); m.pannes.push({ table: 'connexions_plateformes', operation: 'select', erreur: { message: 'délai dépassé' } }) },
+      preparer: (m) => { connexionPlateforme(m); m.pannes.push({ table: 'connexions_plateformes', operation: 'select', erreur: { message: 'délai dépassé', code: '57014' } }) },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: STATUT_PLATEFORME }),
       attendu: { statut: 503, refusEnFrancais: true, aucuneDepense: true },
     },
@@ -10828,6 +10842,11 @@ function pieceACategoriser(m: Monde, options: { texte?: string; categories?: num
   }))
   m.modele = () => reponseModele(JSON.stringify({ categorie: 'logiciels-0', indice: INDICE }))
 }
+
+/** Un message de la base qui cite une valeur (inventée) : ni la réponse ni un journal ne le portent (règle du lot 4). */
+const MESSAGE_DE_LA_BASE_QUI_CITE = 'invalid input syntax for type uuid: "Quarzbuch Zelintor"'
+/** Un message du SDK du modèle qui cite la demande (inventée) : de même. */
+const MESSAGE_DU_MODELE_QUI_CITE = 'messages.0.content: le texte « Quarzbuch Zelintor » dépasse la longueur admise'
 
 const PROPOSER_CATEGORIE: ContratFonction = {
   slug: 'proposer-categorie',
@@ -10938,6 +10957,36 @@ const PROPOSER_CATEGORIE: ContratFonction = {
         verifier: (r, m) => [
           ...(/n’a pas répondu à temps/.test(String(messageDe(r))) ? [] : [`refus « ${String(messageDe(r)).slice(0, 160)} »`]),
           ...journalise(m, /^\[proposer-categorie\] délai de la proposition dépassé \(30 s\)$/, 'l’abandon'),
+        ],
+      },
+    },
+    // LA RÈGLE DU LOT 4 (25/12/2026) : la fonction rendait à l'écran le message de la base (« Lecture de la pièce impossible :
+    // ${erreurPiece.message} ») et celui du SDK du modèle, et journalisait l'exception entière. Le code ou le statut seul.
+    {
+      nom: 'la lecture de la pièce en panne : 500 sous le code de l’erreur, jamais le message de la base, ni à l’écran ni au journal',
+      preparer: (m) => {
+        pieceACategoriser(m)
+        m.pannes.push({ table: 'pieces', operation: 'select', erreur: { message: MESSAGE_DE_LA_BASE_QUI_CITE, code: '57014' } })
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { pieceId: PIECE } }),
+      attendu: {
+        statut: 500, refusEnFrancais: true, aucuneDepense: true,
+        verifier: (r) => (String(messageDe(r)) === 'Lecture de la pièce impossible : code 57014' ? [] : [`refus « ${String(messageDe(r)).slice(0, 160)} »`]),
+      },
+    },
+    {
+      nom: 'le modèle refuse sous un message anglais : 500 sous le statut de l’erreur, jamais son message, ni à l’écran ni au journal',
+      preparer: (m) => {
+        pieceACategoriser(m)
+        m.modele = () => { throw Object.assign(new Error(MESSAGE_DU_MODELE_QUI_CITE), { status: 400, name: 'BadRequestError' }) }
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { pieceId: PIECE } }),
+      attendu: {
+        statut: 500, refusEnFrancais: true, depenses: ['modèle'],
+        verifier: (r, m) => [
+          ...(/^La proposition n'a pas pu être obtenue : le modèle n'a pas répondu \((?:code [A-Za-z0-9_]+, )?statut 400\)\.$/.test(String(messageDe(r))) ? [] : [`refus « ${String(messageDe(r)).slice(0, 160)} »`]),
+          ...(r.texte.includes('Quarzbuch') || m.journaux.some((j) => j.texte.includes('Quarzbuch')) ? ['le message du modèle recopié'] : []),
+          ...journalise(m, /^\[proposer-categorie\] le modèle n'a pas répondu \((?:code [A-Za-z0-9_]+, )?statut 400\)$/, 'le statut de l’erreur'),
         ],
       },
     },
@@ -11127,7 +11176,7 @@ const TAUX_CHANGE_BCE: ContratFonction = {
     },
     {
       nom: 'un rattachement illisible : 500 qui le dit, jamais un passage — corps non lu',
-      preparer: (m) => { bce(m); m.pannes.push({ table: 'cabinet_admins', operation: 'select', erreur: { message: 'délai dépassé' } }) },
+      preparer: (m) => { bce(m); m.pannes.push({ table: 'cabinet_admins', operation: 'select', erreur: { message: 'délai dépassé', code: '57014' } }) },
       requete: (s) => requeteDe(s, { personne: 'inscrit', corps: COURS }),
       attendu: {
         statut: 500, refusEnFrancais: true, aucuneDepense: true, corpsNonLu: true,
@@ -11136,7 +11185,7 @@ const TAUX_CHANGE_BCE: ContratFonction = {
     },
     {
       nom: 'un rattachement lu suffit, même quand une autre lecture tombe',
-      preparer: (m) => { bce(m); m.pannes.push({ table: 'super_admins', operation: 'select', erreur: { message: 'délai dépassé' } }) },
+      preparer: (m) => { bce(m); m.pannes.push({ table: 'super_admins', operation: 'select', erreur: { message: 'délai dépassé', code: '57014' } }) },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: COURS }),
       attendu: { statut: 200, depenses: COURS_ENREGISTRE },
     },
@@ -11298,7 +11347,7 @@ export function ceQuiPart(monde: Monde): unknown[] {
 }
 
 /** Deux reprises ne se lisent qu'à la seconde lecture des lignes : la première est celle du gestionnaire. */
-const reprisesEnPanne = (m: Monde) => { m.pannes.push({ table: 'facture_lignes', operation: 'select', sauter: 1, erreur: { message: 'délai dépassé' } }) }
+const reprisesEnPanne = (m: Monde) => { m.pannes.push({ table: 'facture_lignes', operation: 'select', sauter: 1, erreur: { message: 'délai dépassé', code: '57014' } }) }
 
 const DEPOT = { action: 'deposer', dossierId: D, version: VERSION_PLATEFORME, factureId: FACTURE }
 
@@ -11351,7 +11400,7 @@ function scenariosDeLaTransmission(preparerLeCanal: (m: Monde) => void, corps: u
       requete: (s) => requeteDe(s, { personne: 'chef', corps }),
       attendu: {
         statut: 503, refusEnFrancais: true, aucuneDepense: true,
-        verifier: refusQuiDit(/Les reprises d'acompte de la facture n'ont pas pu être lues \(délai dépassé\)/),
+        verifier: refusQuiDit(/Les reprises d'acompte de la facture n'ont pas pu être lues \(code 57014\)/),
       },
     },
   ]
@@ -11405,10 +11454,10 @@ export const SCENARIOS_ACOMPTES_EN_BASE: Readonly<Record<'superpdp-emit' | 'plat
       nom: 'la marque d’acompte en erreur : 503, rien d’envoyé',
       preparer: (m) => {
         resendQuiGarde(m); factureDAcompte(m)
-        m.pannes.push({ table: 'factures_emises', operation: 'select', sauter: 1, erreur: { message: 'délai dépassé' } })
+        m.pannes.push({ table: 'factures_emises', operation: 'select', sauter: 1, erreur: { message: 'délai dépassé', code: '57014' } })
       },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: ENVOI_FACTURE }),
-      attendu: { statut: 503, refusEnFrancais: true, aucuneDepense: true, verifier: refusQuiDit(/\(délai dépassé\)/) },
+      attendu: { statut: 503, refusEnFrancais: true, aucuneDepense: true, verifier: refusQuiDit(/\(code 57014\)/) },
     },
     {
       nom: 'la facture qu’un avoir corrige non rendue : 503, jamais « Avoir » d’un acompte qu’on n’a pas lu',

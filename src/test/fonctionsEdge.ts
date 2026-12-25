@@ -423,6 +423,11 @@ export interface Monde {
   secrets: string[]
   /** Les valeurs d'une pièce ou d'un document : jamais dans un journal, jamais dans une réponse d'erreur. */
   sensibles: string[]
+  /**
+   * Le texte (`message`, `details`, `hint`) de chaque panne RENDUE à la fonction : jamais dans une réponse ni dans un journal — la
+   * règle du lot 4, le code ou le statut seul (25/12/2026, `citationDeLErreur`). `jugerScenario` le cherche partout.
+   */
+  textesDesPannes: string[]
   /** Ce qu'un scénario relève en chemin (une demande faite au modèle, un appel d'une fonction à une autre). */
   notes: Record<string, unknown[]>
   /**
@@ -527,6 +532,7 @@ export function nouveauMonde(): Monde {
     exceptions: [],
     secrets: [CLE_SECRETE, SECRET_AWS, CLE_RESEND, SECRET_WEBHOOK],
     sensibles: [],
+    textesDesPannes: [],
     notes: {},
     sourcesEnDefaut: [],
     schemaPrepare: false,
@@ -545,6 +551,9 @@ function panneDe(monde: Monde, correspond: (p: Panne) => boolean): ErreurFactice
   if (panne.fois !== undefined) {
     panne.fois -= 1
     if (panne.fois <= 0) monde.pannes.splice(index, 1)
+  }
+  for (const t of [panne.erreur.message, panne.erreur.details, (panne.erreur as { hint?: unknown }).hint]) {
+    if (typeof t === 'string' && t.length >= 8 && !monde.textesDesPannes.includes(t)) monde.textesDesPannes.push(t)
   }
   return panne.erreur
 }

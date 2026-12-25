@@ -257,20 +257,17 @@ function sousUneRacineDuRole(role: CleRoleComptable, compte: string): boolean {
   return definition !== undefined && definition.racines.some((racine) => compte.startsWith(racine))
 }
 
-// Le message d'une erreur de la base, un objet nu (src/lib/messageErreur.ts, sans le refus du stockage : la lecture du
-// plan n'en rend pas).
-function messageDeLaBase(erreur: unknown, repli: string): string {
-  if (typeof erreur === "string") return erreur.trim() ? erreur : repli
-  if (erreur && typeof erreur === "object") {
-    const message = (erreur as { message?: unknown }).message
-    if (typeof message === "string" && message.trim()) return message
-  }
-  return repli
+// Ce que le motif cite d'un refus de la base : son code seul, jamais son message (la règle du lot 4, 25/12/2026 ; le motif part dans
+// la réponse de la fonction). L'écran, lui, dit le message par `messageErreur` (src/lib/planComptable.ts) : c'est le seul écart de
+// cette copie, qu'agentComptablePlan.test.ts confronte au mot près.
+function codeDuRefusDuPlan(erreur: unknown): string {
+  const code = erreur !== null && typeof erreur === "object" ? (erreur as { code?: unknown }).code : undefined
+  return typeof code === "string" && /^[A-Za-z0-9_]{1,40}$/.test(code) ? `code ${code}` : "raison inconnue"
 }
 
 function planDeLaReponse(reponse: { data: unknown; error: unknown }): LectureDuPlan {
   if (reponse.error) {
-    return { plan: null, motif: `plan comptable refusé : ${messageDeLaBase(reponse.error, "raison inconnue")}` }
+    return { plan: null, motif: `plan comptable refusé : ${codeDuRefusDuPlan(reponse.error)}` }
   }
   if (!Array.isArray(reponse.data)) return { plan: null, motif: "plan comptable illisible" }
   const lus = new Map<string, string>()
@@ -4111,6 +4108,14 @@ function accordDe(n: number, mot: string): string {
   return n >= 2 ? `${mot}s` : mot
 }
 
+// La cause d'un refus : son code seul, jamais le message de la base, que le motif porterait au modèle ou au journal (la règle
+// du lot 4, 25/12/2026). src/ dit en plus la coupure du réseau en français (`causeDuRefus`) : seule divergence, que
+// edgeFunctionsPaginees.test.ts tient.
+function codeDuRefusDeLaTranche(error: unknown): string {
+  const code = error !== null && typeof error === "object" ? (error as { code?: unknown }).code : undefined
+  return typeof code === "string" && /^[A-Za-z0-9_]{1,40}$/.test(code) ? `code ${code}` : "erreur sans code"
+}
+
 async function lireTout<T>(
   tranche: (debut: number, fin: number) => PromiseLike<TrancheLue<T>>,
   taille: number = TAILLE_TRANCHE,
@@ -4121,7 +4126,7 @@ async function lireTout<T>(
   for (;;) {
     const { data, error, count } = await tranche(lignes.length, lignes.length + taille - 1)
     if (error) {
-      return { lignes, complete: false, motif: `lecture interrompue après ${lignes.length} ${accordDe(lignes.length, 'ligne')} : ${error.message}` }
+      return { lignes, complete: false, motif: `lecture interrompue après ${lignes.length} ${accordDe(lignes.length, 'ligne')} : ${codeDuRefusDeLaTranche(error)}` }
     }
     if (count != null) annonce = count
     const lot = data ?? []
@@ -4152,7 +4157,7 @@ async function verifierPlafondCabinet(admin: ReturnType<typeof createClient>, ca
   // où ne pas savoir interdit de relancer une lecture Textract facturée. On refuse plutôt que de
   // laisser passer : un refus coûte une question, une lecture refusée coûte un mois de plafond.
   if (erreurCabinet) {
-    return { bloque: true, alerte: false, coutMoisUsd: 0, limiteAlerteUsd: null, limiteBlocageUsd: null, indetermine: erreurCabinet.message }
+    return { bloque: true, alerte: false, coutMoisUsd: 0, limiteAlerteUsd: null, limiteBlocageUsd: null, indetermine: citationDeLErreur(erreurCabinet) }
   }
   const limiteAlerteUsd = (cabinet?.limite_ia_alerte_usd as number | null | undefined) ?? null
   const limiteBlocageUsd = (cabinet?.limite_ia_blocage_usd as number | null | undefined) ?? null
@@ -5697,7 +5702,7 @@ async function executerOutil(ctx: OutilContexte, nom: string, input: Record<stri
     // assurance sur un chiffre faux ("aucune pièce à valider") au lieu de dire qu'il ne sait pas.
     const erreurs = [r1.error, r2.error, r3.error].filter((e): e is NonNullable<typeof e> => !!e)
     if (erreurs.length > 0) {
-      return { erreur: `Lecture partielle : ${erreurs.map((e) => e.message).join(" ; ")} — ne tire aucune conclusion chiffrée de ce résultat, dis à l'utilisateur que ces données sont indisponibles pour l'instant.` }
+      return { erreur: `Lecture partielle : ${erreurs.map((e) => citationDeLErreur(e)).join(" ; ")} — ne tire aucune conclusion chiffrée de ce résultat, dis à l'utilisateur que ces données sont indisponibles pour l'instant.` }
     }
     // Les trois premières ne rapatrient AUCUNE ligne (`head: true`) : leur compte est exact par
     // construction. La quatrième, elle, lit des lignes — tronquée, elle ferait disparaître un
@@ -5753,7 +5758,7 @@ async function executerOutil(ctx: OutilContexte, nom: string, input: Record<stri
       ])
       const nonComptes = [c1, c2, c3, c4, c5, c6].filter((c) => c.error || typeof c.count !== "number")
       if (nonComptes.length > 0) {
-        return { erreur: `Lecture partielle : ${nonComptes.map((c) => c.error?.message ?? "compte non annoncé").join(" ; ")} — ne tire aucune conclusion chiffrée de ce résultat, dis à l'utilisateur que ces données sont indisponibles pour l'instant.` }
+        return { erreur: `Lecture partielle : ${nonComptes.map((c) => c.error ? citationDeLErreur(c.error) : "compte non annoncé").join(" ; ")} — ne tire aucune conclusion chiffrée de ce résultat, dis à l'utilisateur que ces données sont indisponibles pour l'instant.` }
       }
       // A8C5B : à part de pieces_validees, les pièces validées qu'une facture reprise cite pour ORIGINAL par un lien ACTIF
       // (`pieces_des_factures_reprises`, A8-Q5) — en trésorerie, elles ne comptent que leurs paiements d'avant la reprise
@@ -5766,7 +5771,7 @@ async function executerOutil(ctx: OutilContexte, nom: string, input: Record<stri
         const c7 = await ctx.appelant.from("pieces_des_factures_reprises").select("id, pieces!inner(id)", { count: "exact", head: true })
           .eq("dossier_id", dossierId).is("retire_le", null).eq("pieces.dossier_id", dossierId).eq("pieces.statut", "validee")
         if (c7.error || typeof c7.count !== "number") {
-          return { erreur: `Les pièces que citent les factures reprises de ce dossier n'ont pas pu être lues (${c7.error?.message ?? "compte non annoncé"}) : en trésorerie, une pièce citée ne compte que ses paiements d'avant la reprise, et pieces_validees la compte comme une autre. Ce résumé n'est pas disponible pour ce dossier — ne tire aucune conclusion chiffrée de ce résultat, et renvoie l'utilisateur à la Vue d'ensemble.` }
+          return { erreur: `Les pièces que citent les factures reprises de ce dossier n'ont pas pu être lues (${c7.error ? citationDeLErreur(c7.error) : "compte non annoncé"}) : en trésorerie, une pièce citée ne compte que ses paiements d'avant la reprise, et pieces_validees la compte comme une autre. Ce résumé n'est pas disponible pour ce dossier — ne tire aucune conclusion chiffrée de ce résultat, et renvoie l'utilisateur à la Vue d'ensemble.` }
         }
         citees = c7.count
       }
@@ -5859,7 +5864,7 @@ async function executerOutil(ctx: OutilContexte, nom: string, input: Record<stri
     if (typeof input.compte === "string" && input.compte) q = q.eq("compte", input.compte)
     if (date_debut) q = q.gte("date", date_debut).lte("date", date_fin!)
     const { data, error, count } = await q.order("date", { ascending: false }).limit(limite)
-    if (error) return { erreur: error.message }
+    if (error) return { erreur: `Lecture impossible (${citationDeLErreur(error)}).` }
     // Les numéros des factures et des avoirs, la facture de chaque encaissement, et les mouvements que leurs encaissements
     // classent, d'un dossier qui lit ses ventes : lus en entier, ou l'outil refuse — jamais un libellé du brouillon rendu faute
     // de pouvoir le recomposer. Un autre dossier ne lit rien de plus.
@@ -5938,7 +5943,7 @@ async function executerOutil(ctx: OutilContexte, nom: string, input: Record<stri
       typesCherches === null ? resultat : { ...resultat, recherche_par_tiers: RECHERCHE_PAR_TIERS_EN_SANTE }
     if (date_debut) q = q.gte("date_piece", date_debut).lte("date_piece", date_fin!)
     const { data, error, count } = await q.order("date_piece", { ascending: false }).limit(limite)
-    if (error) return { erreur: error.message }
+    if (error) return { erreur: `Lecture impossible (${citationDeLErreur(error)}).` }
     // VF9C-Q1 : chaque pièce passe d'abord par le seul passage vers le modèle (bloc PIÈCES DE VENTE) — une pièce de vente
     // part sans son tiers ni le nom de son fichier, l'exemplaire d'une facture source compris. Le filtre par tiers, lui, a
     // filtré en base : hors santé, il trouve encore une pièce de vente, sous le seul mot que le modèle a écrit.
@@ -6490,6 +6495,25 @@ function historiqueDuClient(brut: unknown): TourHistorique[] {
 }
 // ── FIN HISTORIQUE ───────────────────────────────────────────────────────────────────────────────
 
+// ── DÉBUT COPIE citationDeLErreur ────────────────────────────────────────────────────────────────────────────────────────
+// Copié À L'IDENTIQUE dans les Edge Functions qui citent une erreur reçue ; citationDeLErreurCopie.test.ts compare chaque copie
+// à ce bloc, la compile seule et l'exécute contre ce module.
+/** Le code, le statut ou le nom d'une erreur reçue, jamais son message : ce qu'une réponse ou un journal en dit. */
+export function citationDeLErreur(erreur: unknown): string {
+  if (erreur === null || erreur === undefined) return "aucune erreur rendue"
+  if (typeof erreur !== "object") return "erreur sans code"
+  const { code, status, statusCode, name } = erreur as { code?: unknown; status?: unknown; statusCode?: unknown; name?: unknown }
+  const mot = (v: unknown) => (typeof v === "string" && /^[A-Za-z0-9_]{1,40}$/.test(v) ? v : null)
+  const leCode = mot(code)
+  const leStatut = [status, statusCode].find((v) => typeof v === "number" && Number.isInteger(v) && v >= 100 && v <= 599)
+  const parties = [leCode === null ? null : `code ${leCode}`, leStatut === undefined ? null : `statut ${leStatut}`]
+    .filter((p): p is string => p !== null)
+  if (parties.length > 0) return parties.join(", ")
+  const leNom = mot(name)
+  return leNom !== null && leNom !== "Error" ? `erreur ${leNom}` : "erreur sans code"
+}
+// ── FIN COPIE citationDeLErreur ──────────────────────────────────────────────────────────────────────────────────────────
+
 // ── DÉBUT CLÉS SUPABASE ─────────────────────────────────────────────────────────────────────────
 // Les clés d'API de Supabase, lues dans les variables que la plateforme pose elle-même. Les clés
 // historiques (`anon`, `service_role`) étaient des jetons signés du projet, et Supabase les coupe à la
@@ -6954,9 +6978,9 @@ Règles impératives :
     }
     // Journalisé explicitement (voir logs de la fonction) : confirme que le bloc catch s'exécute
     // bien, distinct d'un blocage qui empêcherait tout code de reprendre la main après l'appel réseau.
-    console.error(`[agent-comptable] erreur attrapée :`, err)
-    // Le statut, le nom et le message de l'erreur restent au journal (ligne ci-dessus) : l'écran ne reçoit qu'une phrase, jamais
-    // un détail interne (le texte d'un service, d'une bibliothèque ou d'une requête, en anglais) — 12/12/2026.
+    console.error(`[agent-comptable] erreur attrapée (${citationDeLErreur(err)})`)
+    // Le code, le statut ou le nom de l'erreur seuls au journal (ligne ci-dessus, la règle du lot 4, 25/12/2026 : son message peut
+    // citer la question ou un document) ; l'écran ne reçoit qu'une phrase, jamais un détail interne — 12/12/2026.
     // Déjà comptée : un appel rendu avant l'erreur, ou celui en vol qui tombe après l'envoi (noté ci-dessus, la constante levée).
     const dejaComptee = appelsRendus > 0 || (appelEnVol !== null && !refuseAvantLeModele(err))
     const suite = dejaComptee ? ` ${CONSOMMATION_DEJA_COMPTEE}` : ""

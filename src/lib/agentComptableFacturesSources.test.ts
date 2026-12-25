@@ -735,10 +735,10 @@ describe('points_a_traiter, les ventes d’un dossier basculé lues (étapes VF9
     // Sous VF9b : « le refus levé, … » sur une copie en mémoire ; depuis VF9c, la vraie source.
     it(`un dossier basculé, ${table} lue en partie : la lecture partielle se dit, aucun contrôle ne se rend`, async () => {
       const monde = mondeDesVentes(true)
-      monde.pannes.push({ table, operation: 'select', erreur: { message: 'panne fictive' } })
+      monde.pannes.push({ table, operation: 'select', erreur: { message: 'panne fictive', code: '57014' } })
       const { points } = await jouer(monde, sourceReelle)
       expect(Object.keys(points)).toEqual(['erreur'])
-      expect(String(points.erreur)).toMatch(/^Lecture partielle : lecture interrompue après 0 ligne : panne fictive — ne tire aucune conclusion/)
+      expect(String(points.erreur)).toMatch(/^Lecture partielle : lecture interrompue après 0 ligne : code 57014 — ne tire aucune conclusion/)
     })
   }
 })
@@ -883,10 +883,10 @@ describe('points_a_traiter devant une facture reprise et la pièce qu’elle cit
 
   it('des liens illisibles ferment les contrôles, comme une source des ventes illisible (VF9a) : jamais un calcul deviné', async () => {
     const monde = mondeDeLaReprise('la-piece-aussi-a-sa-date')
-    monde.pannes.push({ table: 'pieces_des_factures_reprises', operation: 'select', erreur: { message: 'panne fictive' } })
+    monde.pannes.push({ table: 'pieces_des_factures_reprises', operation: 'select', erreur: { message: 'panne fictive', code: '57014' } })
     const { points } = await jouer(monde, sourceReelle)
     expect(Object.keys(points)).toEqual(['erreur'])
-    expect(String(points.erreur)).toMatch(/^Les pièces que citent les factures reprises de ce dossier n'ont pas pu être lues \(.*panne fictive\)/)
+    expect(String(points.erreur)).toMatch(/^Les pièces que citent les factures reprises de ce dossier n'ont pas pu être lues \(.*code 57014\)/)
     expect(String(points.erreur)).toContain('renvoie l\'utilisateur à la Vue d\'ensemble')
   })
 })

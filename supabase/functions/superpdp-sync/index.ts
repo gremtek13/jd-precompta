@@ -104,6 +104,14 @@ function accordDe(n: number, mot: string): string {
   return n >= 2 ? `${mot}s` : mot
 }
 
+// La cause d'un refus : son code seul, jamais le message de la base, que le motif porterait au modèle ou au journal (la règle
+// du lot 4, 25/12/2026). src/ dit en plus la coupure du réseau en français (`causeDuRefus`) : seule divergence, que
+// edgeFunctionsPaginees.test.ts tient.
+function codeDuRefusDeLaTranche(error: unknown): string {
+  const code = error !== null && typeof error === "object" ? (error as { code?: unknown }).code : undefined
+  return typeof code === "string" && /^[A-Za-z0-9_]{1,40}$/.test(code) ? `code ${code}` : "erreur sans code"
+}
+
 async function lireTout<T>(
   tranche: (debut: number, fin: number) => PromiseLike<TrancheLue<T>>,
   taille: number = TAILLE_TRANCHE,
@@ -114,7 +122,7 @@ async function lireTout<T>(
   for (;;) {
     const { data, error, count } = await tranche(lignes.length, lignes.length + taille - 1)
     if (error) {
-      return { lignes, complete: false, motif: `lecture interrompue après ${lignes.length} ${accordDe(lignes.length, 'ligne')} : ${error.message}` }
+      return { lignes, complete: false, motif: `lecture interrompue après ${lignes.length} ${accordDe(lignes.length, 'ligne')} : ${codeDuRefusDeLaTranche(error)}` }
     }
     if (count != null) annonce = count
     const lot = data ?? []
@@ -253,6 +261,25 @@ Ce document est un résumé généré automatiquement à partir des données str
 Super PDP — à vérifier comme toute pièce "à valider", pas un rendu du fichier original.
 `
 }
+
+// ── DÉBUT COPIE citationDeLErreur ────────────────────────────────────────────────────────────────────────────────────────
+// Copié À L'IDENTIQUE dans les Edge Functions qui citent une erreur reçue ; citationDeLErreurCopie.test.ts compare chaque copie
+// à ce bloc, la compile seule et l'exécute contre ce module.
+/** Le code, le statut ou le nom d'une erreur reçue, jamais son message : ce qu'une réponse ou un journal en dit. */
+export function citationDeLErreur(erreur: unknown): string {
+  if (erreur === null || erreur === undefined) return "aucune erreur rendue"
+  if (typeof erreur !== "object") return "erreur sans code"
+  const { code, status, statusCode, name } = erreur as { code?: unknown; status?: unknown; statusCode?: unknown; name?: unknown }
+  const mot = (v: unknown) => (typeof v === "string" && /^[A-Za-z0-9_]{1,40}$/.test(v) ? v : null)
+  const leCode = mot(code)
+  const leStatut = [status, statusCode].find((v) => typeof v === "number" && Number.isInteger(v) && v >= 100 && v <= 599)
+  const parties = [leCode === null ? null : `code ${leCode}`, leStatut === undefined ? null : `statut ${leStatut}`]
+    .filter((p): p is string => p !== null)
+  if (parties.length > 0) return parties.join(", ")
+  const leNom = mot(name)
+  return leNom !== null && leNom !== "Error" ? `erreur ${leNom}` : "erreur sans code"
+}
+// ── FIN COPIE citationDeLErreur ──────────────────────────────────────────────────────────────────────────────────────────
 
 // ── DÉBUT CLÉS SUPABASE ─────────────────────────────────────────────────────────────────────────
 // Les clés d'API de Supabase, lues dans les variables que la plateforme pose elle-même. Les clés
@@ -421,7 +448,7 @@ Deno.serve(async (req: Request) => {
   // 12/12/2026) : 503 qui le dit, comme superpdp-emit, rien de lu ni d'appelé.
   const { data: aAcces, error: erreurAcces } = await supabaseAsCaller.rpc("admin_du_dossier", { p_dossier_id: dossierId })
   if (erreurAcces) {
-    return json({ error: `L'accès à ce dossier n'a pas pu être vérifié (${erreurAcces.message}).` }, 503)
+    return json({ error: `L'accès à ce dossier n'a pas pu être vérifié (${citationDeLErreur(erreurAcces)}).` }, 503)
   }
   if (!aAcces) {
     return json({ error: "Dossier introuvable." }, 404)
@@ -440,7 +467,7 @@ Deno.serve(async (req: Request) => {
     .eq("dossier_id", dossierId)
     .maybeSingle()
   if (erreurCreds) {
-    return json({ error: `Les identifiants Super PDP du dossier n'ont pas pu être lus (${erreurCreds.message}).` }, 503)
+    return json({ error: `Les identifiants Super PDP du dossier n'ont pas pu être lus (${citationDeLErreur(erreurCreds)}).` }, 503)
   }
   if (!creds) {
     return json({ error: "Identifiants Super PDP non configurés pour ce dossier." }, 400)

@@ -275,6 +275,25 @@ export function verifierProposition(
 }
 // ── FIN COPIE categorisationIa ──────────────────────────────────────────────────────────────────
 
+// ── DÉBUT COPIE citationDeLErreur ────────────────────────────────────────────────────────────────────────────────────────
+// Copié À L'IDENTIQUE dans les Edge Functions qui citent une erreur reçue ; citationDeLErreurCopie.test.ts compare chaque copie
+// à ce bloc, la compile seule et l'exécute contre ce module.
+/** Le code, le statut ou le nom d'une erreur reçue, jamais son message : ce qu'une réponse ou un journal en dit. */
+export function citationDeLErreur(erreur: unknown): string {
+  if (erreur === null || erreur === undefined) return "aucune erreur rendue"
+  if (typeof erreur !== "object") return "erreur sans code"
+  const { code, status, statusCode, name } = erreur as { code?: unknown; status?: unknown; statusCode?: unknown; name?: unknown }
+  const mot = (v: unknown) => (typeof v === "string" && /^[A-Za-z0-9_]{1,40}$/.test(v) ? v : null)
+  const leCode = mot(code)
+  const leStatut = [status, statusCode].find((v) => typeof v === "number" && Number.isInteger(v) && v >= 100 && v <= 599)
+  const parties = [leCode === null ? null : `code ${leCode}`, leStatut === undefined ? null : `statut ${leStatut}`]
+    .filter((p): p is string => p !== null)
+  if (parties.length > 0) return parties.join(", ")
+  const leNom = mot(name)
+  return leNom !== null && leNom !== "Error" ? `erreur ${leNom}` : "erreur sans code"
+}
+// ── FIN COPIE citationDeLErreur ──────────────────────────────────────────────────────────────────────────────────────────
+
 // ── DÉBUT CLÉS SUPABASE ─────────────────────────────────────────────────────────────────────────
 // Les clés d'API de Supabase, lues dans les variables que la plateforme pose elle-même. Les clés
 // historiques (`anon`, `service_role`) étaient des jetons signés du projet, et Supabase les coupe à la
@@ -530,7 +549,7 @@ Deno.serve(async (req: Request) => {
       .eq("id", pieceId)
       .maybeSingle()
     if (erreurPiece) {
-      return json({ error: `Lecture de la pièce impossible : ${erreurPiece.message}` }, 500)
+      return json({ error: `Lecture de la pièce impossible : ${citationDeLErreur(erreurPiece)}` }, 500)
     }
     // L'identifiant du dossier finit dans un filtre PostgREST écrit en texte : il doit en être un.
     if (!piece || !UUID.test(piece.dossier_id)) {
@@ -542,7 +561,7 @@ Deno.serve(async (req: Request) => {
     const { data: aAcces, error: erreurAcces } = await supabaseAsCaller
       .rpc("admin_du_dossier", { p_dossier_id: piece.dossier_id })
     if (erreurAcces) {
-      return json({ error: `Contrôle d'accès impossible : ${erreurAcces.message}` }, 500)
+      return json({ error: `Contrôle d'accès impossible : ${citationDeLErreur(erreurAcces)}` }, 500)
     }
     if (!aAcces) {
       return json({ error: "Pièce introuvable." }, 404)
@@ -585,10 +604,10 @@ Deno.serve(async (req: Request) => {
         .order("id"),
     ])
     if (lecture.error) {
-      return json({ error: `Lecture du texte de la pièce impossible : ${lecture.error.message}` }, 500)
+      return json({ error: `Lecture du texte de la pièce impossible : ${citationDeLErreur(lecture.error)}` }, 500)
     }
     if (lues.error) {
-      return json({ error: `Lecture des catégories impossible : ${lues.error.message}` }, 500)
+      return json({ error: `Lecture des catégories impossible : ${citationDeLErreur(lues.error)}` }, 500)
     }
     const texte: string = lecture.data?.texte ?? ""
     // Pas de texte, rien à citer : le modèle n'est pas appelé, donc rien n'est facturé.
@@ -636,9 +655,10 @@ Deno.serve(async (req: Request) => {
         console.error(`[proposer-categorie] délai de la proposition dépassé (${Math.round(DELAI_DE_LA_PROPOSITION_MS / 1000)} s)`)
         return json({ error: REFUS_DU_DELAI }, 504)
       }
-      // Toute autre panne du modèle : la réponse du `catch` de fin, rendue ici (rien de nu ne se relève, erreursSupabase.test.ts).
-      console.error("[proposer-categorie]", err)
-      return json({ error: err instanceof Error ? err.message : "La proposition n'a pas pu être obtenue." }, 500)
+      // Toute autre panne du modèle : rendue ici (rien de nu ne se relève, erreursSupabase.test.ts), sous le nom ou le statut de
+      // l'erreur seul — jamais son message, ni à l'écran ni au journal (la règle du lot 4, 25/12/2026).
+      console.error(`[proposer-categorie] le modèle n'a pas répondu (${citationDeLErreur(err)})`)
+      return json({ error: `La proposition n'a pas pu être obtenue : le modèle n'a pas répondu (${citationDeLErreur(err)}).` }, 500)
     } finally {
       clearTimeout(minuterie)
     }
@@ -659,7 +679,11 @@ Deno.serve(async (req: Request) => {
       indice: retenue ? verifiee.indice : null,
     })
   } catch (err) {
-    console.error("[proposer-categorie]", err)
-    return json({ error: err instanceof Error ? err.message : "La proposition n'a pas pu être obtenue." }, 500)
+    // Nos propres messages seuls (les clés de Supabase illisibles, qui décrivent la FORME de la variable) ; toute autre erreur,
+    // celle du moteur ou d'une bibliothèque, par son nom (la règle du lot 4, 25/12/2026).
+    const message = err instanceof Error ? err.message : ""
+    console.error(`[proposer-categorie] erreur interne (${citationDeLErreur(err)})`)
+    if (/^SUPABASE_(SECRET|PUBLISHABLE)_KEYS /.test(message)) return json({ error: message }, 500)
+    return json({ error: `La proposition n'a pas pu être obtenue (${citationDeLErreur(err)}).` }, 500)
   }
 })
