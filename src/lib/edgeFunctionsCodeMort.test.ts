@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import ts from 'typescript'
 
 // LES EDGE FUNCTIONS NE SONT TYPE-VÉRIFIÉES PAR RIEN — mesuré le 22/09/2026, et c'est structurel :
@@ -184,9 +184,14 @@ export function servir(_requete: Request) { return new Response('ok') }
 
 // Chaque essai COMPILE : le compilateur de TypeScript bâtit un programme entier, et sa durée croît avec les fonctions.
 // Le délai par défaut de Vitest (5 s) garde d'un test asynchrone qui ne rend jamais la main, pas d'un calcul : le balayage
-// des fonctions prenait 3,2 s seul et 5,4 s sous la suite complète le 08/10/2026, et tombait alors sur ce délai-là.
-describe('aucun code mort dans les Edge Functions', { timeout: 60_000 }, () => {
+// des fonctions prenait 3,2 s seul et 5,4 s sous la suite complète le 08/10/2026, et tombait alors sur ce délai-là ; relevé
+// pour tout le bloc, il passait encore 4,2 s dans un test le 25/12/2026. Le balayage se paie donc une fois, dans un
+// `beforeAll` au délai large, qui remplit aussi le cache des fichiers réels pour les essais plantés ; les attentes restent
+// dans les tests, sous le délai d'un test.
+describe('aucun code mort dans les Edge Functions', () => {
   const trouvees = fonctions()
+  let mortsDuDepot: string[] | null = null
+  beforeAll(() => { mortsDuDepot = codeMort() }, 120_000)
 
   it('balaie TOUTES les fonctions du dossier, jamais une liste tenue à la main', () => {
     // Comme `rls.sql` part de `pg_class` : une fonction ajoutée demain est examinée sans que
@@ -202,7 +207,7 @@ describe('aucun code mort dans les Edge Functions', { timeout: 60_000 }, () => {
 
   it('n’en laisse aucun, sur aucune fonction', () => {
     expect(
-      codeMort(),
+      mortsDuDepot,
       'Code mort dans une Edge Function. Une variable calculée qui n’atteint rien est le cas que ' +
         'AUCUN scanner de source ne peut voir — voir l’en-tête de ce fichier.',
     ).toEqual([])
