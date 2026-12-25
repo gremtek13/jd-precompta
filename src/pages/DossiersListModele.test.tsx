@@ -360,8 +360,9 @@ describe('« Nouveau dossier » et le modèle de plan du cabinet', () => {
     it('levé : l’année en cours du jour de Paris, et le modèle s’applique toujours', async () => {
       premiereAnnee.prevue = true
       vi.useFakeTimers({ toFake: ['Date'] })
-      // 23 h 30 UTC le 31 décembre : déjà 2027 à Paris.
-      vi.setSystemTime(new Date('2026-12-31T23:30:00Z'))
+      // 23 h 30 UTC le 31 janvier : déjà février à Paris, l'année en cours proposée (PREMIERE-ANNEE-JANV-Q1 (B), levé le 25/12/2026 :
+      // en janvier, l'année précédente — l'heure de la machine, encore en janvier, proposerait 2026).
+      vi.setSystemTime(new Date('2027-01-31T23:30:00Z'))
       await monterFormulaireRempli()
       await act(async () => { creer()!.click() })
       expect(faux.creations).toEqual([{ ...LIGNE_D_HIER, premiere_annee_tenue: 2027 }])

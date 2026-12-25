@@ -801,7 +801,7 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
   // lue à l'ouverture de la fenêtre, jamais au chargement du module). Jugée par le module de la carte « Changer l'année »
   // (`lireLaSaisieDeLaPremiereAnnee`) : mêmes bornes, mêmes mots, aucune règle recopiée ; vidée, elle part « non dite » (nulle).
   // L'année proposée, gardée telle qu'elle a été lue : la saisie qui s'en écarte est une saisie à perdre (Échap la demande).
-  // PREMIERE-ANNEE-JANV-Q1 (B), derrière `PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE` (baissé) : en janvier, au jour de Paris, l'année
+  // PREMIERE-ANNEE-JANV-Q1 (B), derrière `PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE` (levé le 25/12/2026) : en janvier, au jour de Paris, l'année
   // PRÉCÉDENTE (`premiereAnneeProposeeLe`), et la proposition suit le jour (la fenêtre restée ouverte du 31 janvier au 1er février)
   // tant que le cabinet n'a rien tapé, comme une date proposée (`useDateDuJourProposee`). Baissé : l'année lue à l'ouverture, d'hier.
   const jourDeParis = useJourDeParis()

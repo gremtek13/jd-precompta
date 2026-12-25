@@ -72,7 +72,7 @@ export function premiereAnneeALaCreation(): number {
   return anneeDe(aujourdHuiAParis())
 }
 
-/** PREMIERE-ANNEE-JANV-Q1 (B), derrière `PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE` (baissé) : l'année que « Nouveau dossier »
+/** PREMIERE-ANNEE-JANV-Q1 (B), derrière `PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE` (levé le 25/12/2026) : l'année que « Nouveau dossier »
  *  propose au jour de Paris DONNÉ (AAAA-MM-JJ, jamais lu ici) — en janvier, l'année précédente, l'exercice qui vient de finir ;
  *  de février à décembre, l'année en cours. */
 export function premiereAnneeProposeeLe(aujourdHui: string): number {
