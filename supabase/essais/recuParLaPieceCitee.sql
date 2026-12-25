@@ -30,6 +30,11 @@
 -- transaction (`essai.recu_par_la_piece_citee`) : le fichier se joue d'un seul appel, ne crée ni table ni fonction, ne
 -- contient aucune instruction de suppression, et ne rend rien qui dépende d'une ligne hors de son dossier. Hors de l'outil
 -- d'exécution, il se joue en UNE transaction (`psql -1`).
+-- ÉTENDU LE 25/12/2026 (PATIENTSQL-Q2, la préparée n° 141 `refus_sans_nom_de_fichier`, PAS APPLIQUÉE) : sous elle — son nom dans le
+-- corps de `citer_piece_de_facture_reprise` —, les étapes 11 à 13 attendent P nommée par sa date (« du JJ/MM/AAAA ») et son
+-- montant TTC entre parenthèses, lus de sa ligne, qu'aucune étape ne change ; sans elle, les mots d'hier. Les attendus restent
+-- ceux d'hier (recuParLaPieceCitee.test.ts les confronte au module) : le nom s'y remplace au moment du verdict.
+-- refusSansNomDeFichier.sql éprouve ces mots, en toutes lettres, sur un dossier jetable.
 do $essai$
 declare
   chef constant text := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
@@ -75,6 +80,10 @@ declare
   plafond constant text := 'L''encaissement dépasserait ce que la facture reprise porte encore, nette de ses avoirs et de ce qui en était encaissé avant la reprise : il reste {RESTE} € à encaisser.';
   plusieurs_taux constant text := 'La pièce citée par la facture reprise R-Q2-1 a reçu, avant la reprise, plus que l''import n''en déclare encaissé, et la facture porte plusieurs taux de TVA : l''application ne devine pas sur lesquels ce paiement a porté, et la facture ne reçoit pas d''encaissement : le cabinet reprend d''abord son import, en y déclarant, taux par taux, ce que sa pièce a reçu.';
   e record; v_code text; v_msg text; v_req text; v_pose text; v_super text; v_obs text; v_f record; v_texte text;
+  -- La préparée n° 141 (`refus_sans_nom_de_fichier`, PATIENTSQL-Q2) en base : la citation nomme la pièce sans son fichier.
+  sans_fichier constant boolean := exists (select 1 from pg_proc x where x.oid = to_regprocedure('public.citer_piece_de_facture_reprise(uuid, uuid, uuid)')
+                                           and position('refus_sans_nom_de_fichier' in x.prosrc) > 0);
+  nom_p text;
   verdicts jsonb := '[]'::jsonb;
 begin
   if not appliquee then
@@ -98,6 +107,11 @@ begin
     perform declarer_vente_hors_des_factures(dq::uuid, p::uuid);
     update pieces set statut = 'validee' where id = p::uuid;
     reset role;
+    -- P nommée comme la n° 141 la nomme, de sa ligne.
+    nom_p := (select case when x.date_piece is null then 'sans date' else 'du ' || to_char(x.date_piece, 'DD/MM/YYYY') end
+                     || case when coalesce(x.montant_ttc, 0) = 0 then '' else ' (' || case when x.montant_ttc < 0 then '−' else '' end
+                     || replace(to_char(abs(x.montant_ttc), 'FM999999999990.00'), '.', ',') || ' €)' end
+                from pieces x where x.id = p::uuid);
     perform set_config('request.jwt.claims', '', true);
 
     -- Une étape : {rang, étape, ce que le propriétaire pose d'abord, ce que le chef pose ensuite, la requête, qui la joue —
@@ -241,7 +255,8 @@ begin
       reset role;
       perform set_config('request.jwt.claims', '', true);
       verdicts := verdicts || jsonb_build_object('rang', e.rang, 'etape', e.etape,
-        'ok', v_code = e.code and v_msg = e.attendu, 'observe', v_code || ' ' || coalesce(v_msg, '-'));
+        'ok', v_code = e.code and v_msg = case when sans_fichier then replace(e.attendu, '« essai-q2-p.pdf »', nom_p) else e.attendu end,
+        'observe', v_code || ' ' || coalesce(v_msg, '-'));
     end loop;
     raise exception 'ANNULATION_ESSAI_GLOBALE';
   exception when others then

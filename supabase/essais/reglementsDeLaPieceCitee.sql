@@ -37,6 +37,10 @@
 -- verdicts voyagent dans un réglage LOCAL à la transaction (`essai.reglements_de_la_piece_citee`) : le fichier se joue d'un
 -- seul appel, ne crée ni table ni fonction, ne contient aucune instruction de suppression, et ne rend rien qui dépende d'une
 -- ligne hors de ses dossiers. Hors de l'outil d'exécution, il se joue en UNE transaction (`psql -1`).
+-- ÉTENDU LE 25/12/2026 (PATIENTSQL-Q2, la préparée n° 141 `refus_sans_nom_de_fichier`, PAS APPLIQUÉE) : sous elle — son nom dans le
+-- corps de `garder_reglement_d_une_piece_reprise` —, le refus de la garde de la date attend P nommée par sa date (« du
+-- JJ/MM/AAAA ») et son montant TTC entre parenthèses, lus de sa ligne, qu'aucune étape ne change ; sans elle, les mots d'hier.
+-- L'attendu reste celui d'hier : le nom s'y remplace au moment du verdict. refusSansNomDeFichier.sql éprouve ces mots.
 do $essai$
 declare
   chef constant text := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
@@ -111,6 +115,10 @@ declare
   plusieurs_taux constant text := 'Cette pièce est l''original d''une facture reprise qui porte plusieurs taux de TVA et dont le registre a déjà reçu des encaissements : avec ce paiement, elle aurait reçu avant la reprise plus que l''import n''en déclare encaissé, et le registre ne saurait plus sur lesquels il a porté. Le cabinet retire d''abord ces encaissements, ou reprend l''import en y déclarant, taux par taux, ce que la pièce a reçu.';
   date_de_la_garde constant text := 'La pièce « essai-q2q2-p.pdf » est l''original de la facture reprise R-Q2Q2-1 : ses règlements datés de la reprise des factures (le {RJ}) ou d''après passent par le registre de la facture, et le règlement du {RJ} ne la cite pas.';
   e record; v_code text; v_msg text; v_f record; v_texte text; v_textes text[]; v_obs text;
+  -- La préparée n° 141 (`refus_sans_nom_de_fichier`, PATIENTSQL-Q2) en base : la garde de la date nomme la pièce sans son fichier.
+  sans_fichier constant boolean := exists (select 1 from pg_proc x where x.oid = to_regprocedure('public.garder_reglement_d_une_piece_reprise()')
+                                           and position('refus_sans_nom_de_fichier' in x.prosrc) > 0);
+  nom_p text;
   verdicts jsonb := '[]'::jsonb;
 begin
   if not appliquee then
@@ -137,6 +145,11 @@ begin
     update pieces set statut = 'validee' where id in (p::uuid, q::uuid);
     reset role;
     perform set_config('request.jwt.claims', '', true);
+    -- P nommée comme la n° 141 la nomme, de sa ligne.
+    nom_p := (select case when x.date_piece is null then 'sans date' else 'du ' || to_char(x.date_piece, 'DD/MM/YYYY') end
+                     || case when coalesce(x.montant_ttc, 0) = 0 then '' else ' (' || case when x.montant_ttc < 0 then '−' else '' end
+                     || replace(to_char(abs(x.montant_ttc), 'FM999999999990.00'), '.', ',') || ' €)' end
+                from pieces x where x.id = p::uuid);
 
     -- Une étape : {rang, étape, ce que le propriétaire pose d'abord, ce que le chef pose ensuite, ce que le propriétaire
     -- pose après, le geste du chef, ce qu'on relit après la fin simulée de la transaction, le code attendu (`OK` : accepté)
@@ -347,7 +360,8 @@ begin
       reset role;
       perform set_config('request.jwt.claims', '', true);
       verdicts := verdicts || jsonb_build_object('rang', e.rang, 'etape', e.etape,
-        'ok', v_code = e.code and v_msg = v_textes[6], 'observe', v_code || ' ' || coalesce(v_msg, '-'));
+        'ok', v_code = e.code and v_msg = case when sans_fichier then replace(v_textes[6], '« essai-q2q2-p.pdf »', nom_p) else v_textes[6] end,
+        'observe', v_code || ' ' || coalesce(v_msg, '-'));
     end loop;
     raise exception 'ANNULATION_ESSAI_GLOBALE';
   exception when others then
