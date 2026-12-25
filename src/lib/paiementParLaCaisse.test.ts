@@ -201,6 +201,22 @@ describe('CAISSE-NUM (A) : la n° 49 (318) tait le numéro de la facture au clie
     expect(avec.filter((c) => !neufs.includes(c))).toEqual(ordreDuReglementSelon(true, false))
     expect(ordreDuReglementSelon(false, true).filter((c) => !neufs.includes(c))).toEqual(ordreDuReglementSelon(false, false))
     expect(CAISSE_HORS_DES_PIECES_REGLEES_EN_BASE).toBe(migrationRangee('caisse_hors_des_pieces_reglees_par_le_releve'))
+    // Le client lit ses deux refus tels quels : « Mes pièces » les passe par `refusDuGesteDeCaisse`, donc par les réécritures de son
+    // espace, qui n'y touchent pas ; aucun ne nomme la banque, le relevé ni un rapprochement (relecture adverse du 25/12/2026).
+    for (const cle of ['reglee_par_le_releve_client', 'au_dela_du_releve_client'] as const) {
+      expect(pourLEspace('client', MOTS_DU_PAIEMENT[cle].gabarit), cle).toBe(MOTS_DU_PAIEMENT[cle].gabarit)
+      expect(MOTS_DU_PAIEMENT[cle].gabarit, cle).not.toMatch(/banque|relevé|rapproch|mouvement|virement/i)
+    }
+  })
+
+  it('la préparée 74 : la pièce lue `for no key update`, jamais `for update` — « Générer » pose un `for key share` puis demande la caisse (b4)', () => {
+    // Un `for update` heurterait le `for key share` qu'une ligne du brouillon qui cite la pièce pose (la garde des règlements d'une
+    // pièce reprise) : « Générer », qui insère ensuite la contrepartie d'un paiement de caisse et demande `jd.caisse`, s'interbloquait
+    // avec le paiement (40P01, établi à deux sessions : supabase/essais/coursesADeuxSessions.sql, scénario b4).
+    const texte = MIGRATION_74!.texte
+    const corps = texte.slice(texte.indexOf('as $$'), texte.indexOf('\n$$;'))
+    const verrous = corps.split('\n').filter((l) => /^\s*for (update|no key update|share|key share)\b/.test(l)).map((l) => l.trim())
+    expect(verrous).toEqual(['for no key update;'])
   })
 
   it('l’essai : le client sans « Ventes » sans le numéro (…7), hier sous le numéro (…7h) ; le chef et le client « Ventes » sous le numéro', () => {

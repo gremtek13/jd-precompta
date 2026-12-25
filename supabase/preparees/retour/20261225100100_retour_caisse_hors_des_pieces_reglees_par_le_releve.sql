@@ -10,7 +10,7 @@ do $garde$
 begin
   if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
        where p.oid = to_regprocedure('public.regler_piece_par_la_caisse(uuid, uuid, date, numeric)'))
-     is distinct from '2ec8ad605ba572b5d6f41534bed5f05f' then
+     is distinct from '5b8c02cceccaf3e1c21d8deddee1bd36' then
     raise exception 'Le retour de caisse_hors_des_pieces_reglees_par_le_releve ne se joue pas : regler_piece_par_la_caisse n''est pas celle que la 74 a posée (absente, d''avant elle, ou remplacée depuis).';
   end if;
 end
