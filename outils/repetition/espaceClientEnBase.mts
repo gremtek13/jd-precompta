@@ -67,6 +67,11 @@ const RUN = randomBytes(4).toString('hex')
 const uuid = (genre: string, n: number) => `${RUN}-0000-4000-8${genre}-${String(n).padStart(12, '0')}`
 const AUJOURDHUI = aujourdHuiAParis()
 const AN = Number(AUJOURDHUI.slice(0, 4))
+// Les deux dates du parcours qui ne doivent pas être à venir, tirées du jour de Paris pour que l’outil se rejoue la veille du
+// premier dossier réel (mi-janvier 2027) : la situation publiée s’arrête au 30 novembre, sinon la veille (son exercice, celui de
+// ce jour) ; le paiement déclaré d’une pièce le 20 janvier, sinon ce jour.
+const ARRETEE_DE_LA_SITUATION = AUJOURDHUI > `${AN}-11-30` ? `${AN}-11-30` : ajouterJours(AUJOURDHUI, -1)
+const PAIEMENT_DECLARE = AUJOURDHUI < `${AN}-01-20` ? AUJOURDHUI : `${AN}-01-20`
 const CHEF = uuid('001', 1)
 const CABINET = uuid('002', 1)
 const A = uuid('003', 1) // la première société du client (basculée : « Ventes » s'y porte)
@@ -208,8 +213,8 @@ const DOC_APRES_DU_VOISIN = deposer(COMPTE.dossier, A, 'document')
 brancherLaPoche(adresse, CHEF)
 let SITUATION_A = ''
 {
-  const arretee = `${AN}-11-30`
-  const situation = { periodeDebut: `${AN}-01-01`, periodeFin: arretee, totauxParPoste: new Map([['Recettes', 1233], ['Achats', -112.5]]),
+  const arretee = ARRETEE_DE_LA_SITUATION
+  const situation = { periodeDebut: `${arretee.slice(0, 4)}-01-01`, periodeFin: arretee, totauxParPoste: new Map([['Recettes', 1233], ['Achats', -112.5]]),
     ventesFactureesEcartees: [], fraisSansPoste: [], recettesDeCaisseSansPoste: [] } as unknown as SituationDuMoteur
   const c = composerLaSituation({ arreteeAu: arretee, aujourdHui: AUJOURDHUI, anneesValidees: [], situation, tva: { assujetti: false }, nMoins1: null })
   exiger(c.ok, `composerLaSituation (${c.ok ? '' : c.refus})`)
@@ -263,7 +268,7 @@ exiger('id' in NOTE_FRAIS && 'id' in NOTE_TOUT_BROUILLON && 'id' in NOTE_TOUT_B,
 {
   const r = sous(COMPTE.tout, `select (repondre_a_la_demande('${DEMANDE_A}', 'Voici le relevé', '${PIECE_APRES.tout}', null)).id;
     select (marquer_document_lu('${DOC_A}')).id;
-    select (declarer_paiement_piece('${PIECE_CABINET_A}', '${AN}-01-20', 'carte', 5)).id;`)
+    select (declarer_paiement_piece('${PIECE_CABINET_A}', '${PAIEMENT_DECLARE}', 'carte', 5)).id;`)
   exiger(r.ok, `la réponse, la lecture et le paiement déclaré de « tout » (${dit(r)})`)
   const c = sous(CHEF, `insert into piece_commentaires (dossier_id, piece_id, auteur_id, origine, texte) values ('${A}', '${PIECE_CABINET_A}', '${CHEF}', 'cabinet', 'Précision du cabinet') returning 1;`)
   exiger(c.ok, `la précision du cabinet (${dit(c)})`)
@@ -331,7 +336,7 @@ const ECRITURES: { cle: string; quoi: string; sql: (p: string) => string; attend
   { cle: 'retirer-situation', quoi: 'retirer_situation', sql: () => `select retirer_situation('${SITUATION_A}');`, attendu: () => false },
   { cle: 'retirer-prevision', quoi: 'retirer_prevision', sql: () => `select retirer_prevision('${PREVISION_A}');`, attendu: () => false },
   { cle: 'publier-prevision', quoi: 'publier_prevision', sql: () => `select publier_prevision('${A}', '{}'::jsonb, null);`, attendu: () => false },
-  { cle: 'publier-situation', quoi: 'publier_situation', sql: () => `select publier_situation('${A}', '${AN}-11-30', '{}'::jsonb, null);`, attendu: () => false },
+  { cle: 'publier-situation', quoi: 'publier_situation', sql: () => `select publier_situation('${A}', '${ARRETEE_DE_LA_SITUATION}', '{}'::jsonb, null);`, attendu: () => false },
   { cle: 'objet-documents-cabinet-depot', quoi: 'un objet déposé au seau documents-cabinet', sql: () => `insert into storage.objects (bucket_id, name) values ('documents-cabinet', '${A}/${uuid('009', 1)}/${hex('a')}.pdf') returning 1;`, attendu: () => false },
 ]
 // Une insertion directe : une policy d'INSERT (ou ALL) ouverte au client, hors de la restauration (`is_super_admin()` seul), lue au
@@ -410,12 +415,12 @@ for (const p of PROFILS) {
   E('precision-b-piece-b-sans-dossier', 'une précision de B sur sa pièce de B (sans « Dossier » dans B)', `insert into piece_commentaires (dossier_id, piece_id, auteur_id, origine, texte) values ('${B}', '${PIECE_TOUT_B}', '${X}', 'client', 'x') returning 1;`, true)
   E('piece-a-chemin-b', 'une pièce de A sur un objet de B', `insert into storage.objects (bucket_id, name, owner, owner_id) values ('pieces', '${B}/${Date.now()}-${'f'.repeat(32)}.pdf', '${X}', '${X}');
     insert into pieces (dossier_id, uploaded_by, source, storage_path, nom_fichier, storage_hash, type_piece, statut) values ('${A}', '${X}', 'upload', '${B}/${Date.now()}-${'f'.repeat(32)}.pdf', 'x.pdf', '${hex('f')}', 'achat', 'a_valider') returning 1;`, false)
-  E('declarer-b', 'déclarer un paiement d’une pièce du cabinet de B sans « Achats » dans B', `select (declarer_paiement_piece('${PIECE_CABINET_B}', '${AN}-01-20', 'carte', 5)).id;`, false)
+  E('declarer-b', 'déclarer un paiement d’une pièce du cabinet de B sans « Achats » dans B', `select (declarer_paiement_piece('${PIECE_CABINET_B}', '${PAIEMENT_DECLARE}', 'carte', 5)).id;`, false)
   E('approuver-sa-note-b', 'approuver sa propre note de B sans « Achats » dans B', `select (approuver_note_de_frais('${VERS(NOTE_TOUT_B)}', ${'id' in NOTE_TOUT_B ? NOTE_TOUT_B.version : 0})).id;`, false)
   E('marquer-b', 'marquer lu le document de B sous « Documents » dans B', `select (marquer_document_lu('${DOC_B}')).id;`, true)
   E('marquer-b-par-documents-de-a', 'marquer lu le document de B par l’accès « Documents » de A seul', `select (marquer_document_lu('${DOC_B}')).id;`, false, COMPTE.documents)
   E('voisin-approuve-a', '`voisin` (« Achats » de B) approuve la note de A', `select (approuver_note_de_frais('${VERS(NOTE_FRAIS)}', ${'id' in NOTE_FRAIS ? NOTE_FRAIS.version : 0})).id;`, false, COMPTE.voisin)
-  E('voisin-declare-a', '`voisin` déclare un paiement d’une pièce de A', `select (declarer_paiement_piece('${PIECE_CABINET_A}', '${AN}-01-20', 'carte', 5)).id;`, false, COMPTE.voisin)
+  E('voisin-declare-a', '`voisin` déclare un paiement d’une pièce de A', `select (declarer_paiement_piece('${PIECE_CABINET_A}', '${PAIEMENT_DECLARE}', 'carte', 5)).id;`, false, COMPTE.voisin)
   // Les lectures des écrans de B sous la session de `tout` : ce que l'écran de la société affichée rend.
   brancherLaPoche(adresse, X)
   const docsB = await lireMesDocuments(B)

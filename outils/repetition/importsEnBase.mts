@@ -247,10 +247,14 @@ console.log(`Base « ${nomDeLaBase} », exécution ${RUN}, jour de Paris ${AUJOU
 
 // ══ 1. LES EXPORTS DES BANQUES ═══════════════════════════════════════════════════════════════════════════════════════
 console.log('\n1. Un CSV de chaque forme des exports des banques')
+// Le fichier de la Caisse d’Épargne 2024 porte trois opérations du 28/12/2026 au 02/01/2027 : avant le 28/12/2026, toutes
+// sont à venir et l’écran les écarte (« rien n’entre ») ; à partir de ce jour, elles entrent. L’attendu suit le jour de
+// Paris, pour que l’outil se rejoue la veille du premier dossier réel (mi-janvier 2027) sans faux défaut.
+const CAISSE_EPARGNE_2024: { refus?: RegExp } = AUJOURDHUI < '2026-12-28' ? { refus: /rien n’entre/ } : {}
 const FORMES: [string, Encodage, { refus?: RegExp; coherent?: boolean | null; reponseConvention?: ReponseDeLaConvention }][] = [
   ['banque-populaire.csv', 'windows-1252', {}], ['bnp-paribas.csv', 'windows-1252', {}], ['bnp-professionnel.csv', 'iso-8859-15', {}],
   ['boursobank.csv', 'utf-8', {}], ['boursorama-tabulations.csv', 'windows-1252', {}], ['caisse-epargne-2020.csv', 'windows-1252', { reponseConvention: 'matin' }],
-  ['caisse-epargne-2024.csv', 'windows-1252', { refus: /rien n’entre/ }], ['cic-virgule.csv', 'windows-1252', {}], ['cmso-tabulations.csv', 'iso-8859-15', {}],
+  ['caisse-epargne-2024.csv', 'windows-1252', CAISSE_EPARGNE_2024], ['cic-virgule.csv', 'windows-1252', {}], ['cmso-tabulations.csv', 'iso-8859-15', {}],
   ['credit-agricole-2020.csv', 'iso-8859-15', {}], ['credit-agricole-date-valeur.csv', 'windows-1252', {}],
   ['credit-agricole-deux-comptes.csv', 'windows-1252', { refus: /comptes?|en-tête/i }], ['credit-mutuel.csv', 'utf-8-bom', {}], ['credit-mutuel.csv', 'utf-16le', {}],
   ['fortuneo.csv', 'iso-8859-15', {}], ['la-banque-postale-tabulations.csv', 'windows-1252', {}], ['la-banque-postale.csv', 'windows-1252', {}],
