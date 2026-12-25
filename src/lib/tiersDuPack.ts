@@ -2,8 +2,8 @@ import type { Piece } from './types'
 import { tiersAuFec } from './libellesDesVentes'
 import { pieceAuxEcritures, type TiersDesPiecesEnSante } from './tiersDesPiecesEnSante'
 
-// LE TIERS D'UNE PIÈCE DANS LE PACK (PATIENT-PACK-Q1, réponse (A) recommandée, préparée le 24/12/2026 derrière
-// `PACK_SANS_NOM_DE_PATIENT_PREVU`, baissé). Un module PUR : ni base, ni horloge.
+// LE TIERS D'UNE PIÈCE DANS LE PACK (PATIENT-PACK-Q1, préparée le 24/12/2026 derrière
+// `PACK_SANS_NOM_DE_PATIENT_PREVU`, levé le 25/12/2026 sur la réponse (A) du cabinet). Un module PUR : ni base, ni horloge.
 //
 // CE QUI EST ÉTABLI (packGenerator.test.ts, « PATIENT-PACK-Q1 ») : le FEC et la piste d'audit taisent le tiers d'une pièce de
 // vente et ne nomment aucun fichier ; le pack, lui, porte le tiers lu dans le nom du fichier de l'archive et dans la colonne

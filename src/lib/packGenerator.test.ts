@@ -682,7 +682,7 @@ describe('PATIENT-PACK-Q1 : le pack dit le tiers et le nom déposé d’une piè
   })
 })
 
-// PATIENT-PACK-Q1 (A), PRÉPARÉE LE 24/12/2026 DERRIÈRE `PACK_SANS_NOM_DE_PATIENT_PREVU` (BAISSÉ) : le pack tait le tiers d'une pièce
+// PATIENT-PACK-Q1 (A), PRÉPARÉE LE 24/12/2026 DERRIÈRE `PACK_SANS_NOM_DE_PATIENT_PREVU`, LEVÉ LE 25/12/2026 : le pack tait le tiers d'une pièce
 // de vente, de tout dossier, et celui d'une pièce « autre » d'un dossier de santé — ceux que le FEC tait (lib/tiersDuPack.ts) —, dans
 // le nom du fichier de l'archive et dans les feuilles, et leur nom déposé hors de l'archive. Baissé : le cas ci-dessus, tel quel, et
 // aucune lecture de plus. Levé, sur un dossier hors santé sans vente : à l'octet.
@@ -703,9 +703,9 @@ describe('PATIENT-PACK-Q1 (A) : le pack sans nom de patient, derrière son drape
   const HORS_SANTE = { codeNaf: '69.20Z', imports: 'aucun' } as const
   const SANTE = { codeNaf: '86.90E', imports: 'aucun' } as const
 
-  it('l’état réel du drapeau est baissé : la réponse du cabinet n’est pas tranchée', async () => {
+  it('l’état réel du drapeau est levé : la réponse (A) du cabinet, le 25/12/2026', async () => {
     const { PACK_SANS_NOM_DE_PATIENT_PREVU } = await vi.importActual<typeof import('./packSansNomDePatientDrapeau')>('./packSansNomDePatientDrapeau')
-    expect(PACK_SANS_NOM_DE_PATIENT_PREVU).toBe(false)
+    expect(PACK_SANS_NOM_DE_PATIENT_PREVU).toBe(true)
   })
 
   it('baissé : aucune lecture de la santé du dossier, et le tiers et le nom déposé comme hier', async () => {
