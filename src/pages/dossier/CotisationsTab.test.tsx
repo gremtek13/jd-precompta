@@ -1855,3 +1855,91 @@ describe('CotisationsTab — la carte des paramètres des cotisations', () => {
     expect(screen.queryByTestId('parametres-des-cotisations')).toBeNull()
   })
 })
+
+// LE DÉPÔT D'UN AVIS AU CLAVIER (relevé au banc, 25/12/2026) : le champ de fichier était masqué (`display: none`) sous un libellé en
+// forme de bouton — Tab ne le joignait pas ; pendant l'envoi, rien ne le disait désactivé ; après le dépôt, le focus retombait sur
+// la page entière. Le champ natif sous son libellé (comme l'import des bordereaux), désactivé et occupé pendant l'envoi, et le
+// focus perdu rendu au message de résultat (lib/focusApresGeste.ts). L'ouverture au clavier (Entrée, Espace) est celle du
+// navigateur : le banc la joue (outils/captures/gestes.mjs, « gestes/deposer-un-avis »).
+describe('CotisationsTab — le dépôt d’un avis au clavier', () => {
+  const champ = () => screen.getByLabelText(/déposez un appel de cotisation/) as HTMLInputElement
+  function retenirLEnvoi(): () => Promise<void> {
+    let ouvrir = () => {}
+    faux.porteEnvoi = new Promise<void>((resolve) => { ouvrir = resolve })
+    return async () => {
+      faux.porteEnvoi = null
+      await act(async () => { ouvrir() })
+    }
+  }
+
+  it('le champ est nommé par son libellé et joignable au clavier : ni masqué, ni hors du parcours', async () => {
+    monter()
+    await screen.findByText(/Ajouter une échéance/)
+    const c = champ()
+    expect(c.type).toBe('file')
+    expect(c.hidden).toBe(false)
+    expect(c.tabIndex).toBe(0)
+    expect(c.disabled).toBe(false)
+    for (let e: HTMLElement | null = c; e; e = e.parentElement) {
+      expect(e.style.display).not.toBe('none')
+      expect(e.getAttribute('aria-hidden')).not.toBe('true')
+    }
+    c.focus()
+    expect(document.activeElement).toBe(c)
+  })
+
+  it('pendant l’envoi, le champ est désactivé et occupé, et l’envoi se dit ; après, il se rouvre', async () => {
+    monter()
+    await screen.findByText(/Ajouter une échéance/)
+    const liberer = retenirLEnvoi()
+    await act(async () => { fireEvent.change(champ(), { target: { files: [new File(['%PDF'], 'avis.pdf', { type: 'application/pdf' })] } }) })
+    expect(champ().disabled).toBe(true)
+    expect(champ().getAttribute('aria-busy')).toBe('true')
+    expect(screen.getByRole('status', { name: '' }).textContent).toMatch(/Envoi de l’avis…/)
+    await liberer()
+    await waitFor(() => expect(champ().disabled).toBe(false))
+    expect(champ().hasAttribute('aria-busy')).toBe(false)
+  })
+
+  it('après un dépôt réussi, le focus perdu va au message qui dit les échéances trouvées', async () => {
+    faux.echeancesLues = [
+      { date: '2026-03-05', montant: 420, previsionnel: false },
+      { date: '2026-04-05', montant: 420, previsionnel: false },
+    ]
+    monter()
+    await screen.findByText(/Ajouter une échéance/)
+    const liberer = retenirLEnvoi()
+    // Le navigateur retire le focus d'un champ qu'il désactive, et la page entière le reprend ; jsdom ne le fait pas : le geste
+    // part ici d'un focus déjà perdu.
+    expect(document.activeElement).toBe(document.body)
+    await act(async () => { fireEvent.change(champ(), { target: { files: [new File(['%PDF'], 'avis.pdf', { type: 'application/pdf' })] } }) })
+    await liberer()
+    await waitFor(() => expect(document.activeElement?.textContent)
+      .toMatch(/^L’avis est déposé\s: 2 échéances trouvées, à vérifier ci-dessous avant de les créer\.$/))
+    expect(document.activeElement?.getAttribute('role')).toBe('status')
+  })
+
+  it('après un refus, le focus perdu va au refus', async () => {
+    faux.erreurEnvoi = { message: 'stockage indisponible' }
+    monter()
+    await screen.findByText(/Ajouter une échéance/)
+    expect(document.activeElement).toBe(document.body)
+    await act(async () => { fireEvent.change(champ(), { target: { files: [new File(['%PDF'], 'avis.pdf', { type: 'application/pdf' })] } }) })
+    await waitFor(() => expect(document.activeElement?.textContent).toMatch(/stockage indisponible/))
+    expect(document.activeElement?.className).toBe('error-text')
+  })
+
+  it('un focus encore tenu ne se déplace pas, et deux dépôts dans le même act n’envoient qu’un fichier', async () => {
+    monter()
+    await screen.findByText(/Ajouter une échéance/)
+    const recherche = document.querySelector('input[type=search], input[type=text]') as HTMLInputElement
+    recherche.focus()
+    await act(async () => {
+      fireEvent.change(champ(), { target: { files: [new File(['%PDF'], 'avis.pdf', { type: 'application/pdf' })] } })
+      fireEvent.change(champ(), { target: { files: [new File(['%PDF'], 'avis.pdf', { type: 'application/pdf' })] } })
+    })
+    await waitFor(() => expect(champ().disabled).toBe(false))
+    expect(faux.envois).toHaveLength(1)
+    expect(document.activeElement).toBe(recherche)
+  })
+})
