@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest'
 import {
   analyserAppariements, candidatsPieces, lotDesCertains, planRapprochementAutomatique, type Appariement,
 } from './appariementBanque'
-import { REFUS_EXEMPLAIRE_D_UNE_SOURCE, REFUS_VALIDATION_D_UNE_VENTE, type FacturePourMarquer } from './exemplairesDesFactures'
+import {
+  REFUS_EXEMPLAIRE_D_UNE_SOURCE_SANS_NOM_DE_FICHIER, REFUS_VALIDATION_D_UNE_VENTE, REFUS_VALIDATION_D_UNE_VENTE_SANS_NOM_DE_FICHIER,
+  type FacturePourMarquer,
+} from './exemplairesDesFactures'
+import { laPieceALEcran } from '../test/pieceDansLesRefus'
 import { AUCUNE_FACTURE_SOURCE, facturesSourcesDe } from './facturesSources'
 import {
   AUCUN_EXEMPLAIRE_DE_SOURCE, AUCUN_REFUS_DE_VALIDATION, exemplairesDesSourcesDe, jugeDeLaValidation, pontSansLaDesignation,
@@ -73,8 +77,10 @@ const JUMELLE_AILLEURS = piece({ id: 'jumelle-ailleurs', flux_hote: 'pa.exemple.
 const DEJA_VALIDEE = piece({ id: 'deja-validee', statut: 'validee' })
 const PIECES = [ACHAT, NON_MARQUEE, DECLAREE, EXEMPLAIRE, JUMELLE, JUMELLE_DESIGNEE, JUMELLE_AILLEURS, DEJA_VALIDEE]
 
+// Les mots de G3 tels que l'écran les dit : la pièce par `laPieceALEcran` (son fichier entre guillemets hier, sa date et son
+// montant sous la préparée n° 141), dans le modèle sans nom de fichier, qui rend celui d'hier à l'octet.
 const mots = (cle: (typeof REFUS_VALIDATION_D_UNE_VENTE)[number]['cle'], ...valeurs: string[]) => {
-  let modele: string = REFUS_VALIDATION_D_UNE_VENTE.find((r) => r.cle === cle)?.modele ?? ''
+  let modele: string = REFUS_VALIDATION_D_UNE_VENTE_SANS_NOM_DE_FICHIER.find((r) => r.cle === cle)?.modele ?? ''
   for (const v of valeurs) modele = modele.replace('%', v)
   return modele
 }
@@ -118,13 +124,13 @@ describe('refusDeValiderEnLot et validationEnLot : ce que G3 refuserait, sous se
 
   it('dans un dossier basculé, pièce par pièce', () => {
     expect(refusDeValiderEnLot(ACHAT, JUGEE)).toBeNull()
-    expect(refusDeValiderEnLot(NON_MARQUEE, JUGEE)).toBe(mots('ni_designee_ni_declaree', 'non-marquee.pdf'))
+    expect(refusDeValiderEnLot(NON_MARQUEE, JUGEE)).toBe(mots('ni_designee_ni_declaree', laPieceALEcran('non-marquee.pdf', '02/06/2026', 600)))
     expect(refusDeValiderEnLot(DECLAREE, JUGEE)).toBeNull()
     // L'exemplaire d'une facture source se valide : c'est G4 qui le tient hors du relevé.
     expect(refusDeValiderEnLot(EXEMPLAIRE, JUGEE)).toBeNull()
-    expect(refusDeValiderEnLot(JUMELLE, JUGEE)).toBe(mots('pont_une_facture', 'jumelle.pdf', 'F2026-0021'))
+    expect(refusDeValiderEnLot(JUMELLE, JUGEE)).toBe(mots('pont_une_facture', laPieceALEcran('jumelle.pdf', '02/06/2026', 600), 'F2026-0021'))
     expect(refusDeValiderEnLot(JUMELLE_DESIGNEE, JUGEE)).toBeNull()
-    expect(refusDeValiderEnLot(JUMELLE_AILLEURS, JUGEE)).toBe(mots('pont_une_facture', 'jumelle-ailleurs.pdf', 'F2026-0021'))
+    expect(refusDeValiderEnLot(JUMELLE_AILLEURS, JUGEE)).toBe(mots('pont_une_facture', laPieceALEcran('jumelle-ailleurs.pdf', '02/06/2026', 600), 'F2026-0021'))
     // Une pièce déjà validée ne se rejuge pas (EC3-Q1) : la valider de nouveau n'est pas un passage.
     expect(refusDeValiderEnLot(DEJA_VALIDEE, JUGEE)).toBeNull()
   })
@@ -135,14 +141,14 @@ describe('refusDeValiderEnLot et validationEnLot : ce que G3 refuserait, sous se
     const pont: LectureDuPont = { factures: [FACTURES_DU_PONT[0], superpdp, FACTURES_DU_PONT[2]], transmissions: TRANSMISSIONS, motif: null }
     const contraire = piece({ id: 'contraire', flux_hote: 'pa.exemple.fr', flux_id: 'flux-9', superpdp_invoice_id: 77, facture_id: 'f1' })
     const juge = jugeDeLaValidation(true, lues(FACTURES), pont, [contraire])
-    expect(refusDeValiderEnLot(contraire, juge)).toBe(mots('preuves_contraires', 'contraire.pdf'))
+    expect(refusDeValiderEnLot(contraire, juge)).toBe(mots('preuves_contraires', laPieceALEcran('contraire.pdf', '02/06/2026', 600)))
   })
 
   it('la sélection : ce qui part, ce qui reste — dans son ordre', () => {
     const lot = validationEnLot(PIECES, JUGEE)
     expect(lot.aValider.map((p) => p.id)).toEqual(['achat', 'declaree', 'exemplaire', 'jumelle-designee', 'deja-validee'])
     expect(lot.ecartees.map((e) => e.piece.id)).toEqual(['non-marquee', 'jumelle', 'jumelle-ailleurs'])
-    expect(lot.ecartees[0].raison).toBe(mots('ni_designee_ni_declaree', 'non-marquee.pdf'))
+    expect(lot.ecartees[0].raison).toBe(mots('ni_designee_ni_declaree', laPieceALEcran('non-marquee.pdf', '02/06/2026', 600)))
   })
 
   it('dans un dossier qui n’a pas basculé : rien ne change, tout part', () => {
@@ -194,7 +200,8 @@ describe('exemplairesDesSourcesDe : les factures sources, et les mots de G4 pour
     expect([...SOURCES]).toEqual([...facturesSourcesDe(FACTURES)])
     expect([...SOURCES]).toEqual(['f1', 'f2'])
     expect([...EXEMPLAIRES.raisons.entries()]).toEqual([[
-      'ex-source', REFUS_EXEMPLAIRE_D_UNE_SOURCE[0].modele.replace('%', 'ex-source.pdf').replace('%', 'F2026-0021'),
+      'ex-source', REFUS_EXEMPLAIRE_D_UNE_SOURCE_SANS_NOM_DE_FICHIER[0].modele.replace('%', laPieceALEcran('ex-source.pdf', '02/06/2026', 600))
+        .replace('%', 'F2026-0021'),
     ]])
     expect(AUCUN_EXEMPLAIRE_DE_SOURCE).toEqual({ sources: new Set(), raisons: new Map() })
   })

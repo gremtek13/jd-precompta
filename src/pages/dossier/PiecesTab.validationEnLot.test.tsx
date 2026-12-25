@@ -4,7 +4,8 @@ import { AnneeProvider } from '../../context/AnneeContext'
 import { EmplacementPanneauDroit, FournisseurPanneauDroit } from '../../components/PanneauDroit'
 import PiecesTab, { phraseDesPiecesNonValidees } from './PiecesTab'
 import type { Piece } from '../../lib/types'
-import { REFUS_VALIDATION_D_UNE_VENTE } from '../../lib/exemplairesDesFactures'
+import { REFUS_VALIDATION_D_UNE_VENTE, REFUS_VALIDATION_D_UNE_VENTE_SANS_NOM_DE_FICHIER } from '../../lib/exemplairesDesFactures'
+import { laPieceALEcran } from '../../test/pieceDansLesRefus'
 
 // « VALIDER LA SÉLECTION » DEVANT LA GARDE G3 (ligne 28.65, chantier EC-Q3, étape VF6d ; lib/lotsDeLaJumelleInversee.ts). La
 // sélection part en UNE mise à jour : dans un dossier basculé, une seule pièce de vente que G3 refuserait — ni désignée ni
@@ -155,8 +156,10 @@ function rendre(ventesParLesFactures: boolean) {
 }
 
 const espaces = (s: string) => s.replace(/\s/g, ' ')
+// Les mots de G3 tels que l'écran les dit : la pièce par `laPieceALEcran` (son fichier hier, sa date et son montant sous la
+// préparée n° 141), dans le modèle sans nom de fichier, qui rend celui d'hier à l'octet.
 const mots = (cle: (typeof REFUS_VALIDATION_D_UNE_VENTE)[number]['cle'], ...valeurs: string[]) => {
-  let modele: string = REFUS_VALIDATION_D_UNE_VENTE.find((r) => r.cle === cle)?.modele ?? ''
+  let modele: string = REFUS_VALIDATION_D_UNE_VENTE_SANS_NOM_DE_FICHIER.find((r) => r.cle === cle)?.modele ?? ''
   for (const v of valeurs) modele = modele.replace('%', v)
   return modele
 }
@@ -178,8 +181,8 @@ describe('dans un dossier basculé : la sélection écarte ce que G3 refuserait,
     const details = r.closest('details') as HTMLElement
     const lignes = [...details.querySelectorAll('li')].map((li) => espaces(li.textContent ?? ''))
     expect(lignes).toEqual([
-      `vente-nue.pdf — ${mots('ni_designee_ni_declaree', 'vente-nue.pdf')}`,
-      `jumelle.pdf — ${mots('pont_une_facture', 'jumelle.pdf', 'F2026-0021')}`,
+      espaces(`vente-nue.pdf — ${mots('ni_designee_ni_declaree', laPieceALEcran('vente-nue.pdf', '02/06/2026', 120))}`),
+      espaces(`jumelle.pdf — ${mots('pont_une_facture', laPieceALEcran('jumelle.pdf', '02/06/2026', 120), 'F2026-0021')}`),
     ])
     // Rien n'est parti avant le clic ; deux clics du même rendu n'envoient qu'une fois.
     expect(faux.majs).toEqual([])

@@ -7,7 +7,8 @@ import { EmplacementPanneauDroit, FournisseurPanneauDroit } from '../../componen
 import type { LigneBancaire, Piece } from '../../lib/types'
 import type { ModeleComptable } from '../../lib/engagement'
 import { PLAN_PAR_DEFAUT } from '../../lib/planComptable'
-import { REFUS_EXEMPLAIRE_D_UNE_SOURCE, REFUS_VALIDATION_D_UNE_VENTE } from '../../lib/exemplairesDesFactures'
+import { REFUS_EXEMPLAIRE_D_UNE_SOURCE_SANS_NOM_DE_FICHIER, REFUS_VALIDATION_D_UNE_VENTE_SANS_NOM_DE_FICHIER } from '../../lib/exemplairesDesFactures'
+import { laPieceALEcran } from '../../test/pieceDansLesRefus'
 import { raisonNonLue } from '../../lib/lotsDeLaJumelleInversee'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../../test/modeles'
 
@@ -236,8 +237,13 @@ async function ouvrir(libelle: string) {
 }
 const resumes = (debut: string) => screen.queryAllByText((_, e) => e?.tagName === 'SUMMARY' && texteDe(e).startsWith(debut))
 
-const MOTS_G4 = REFUS_EXEMPLAIRE_D_UNE_SOURCE[0].modele.replace('%', 'p-ex.pdf').replace('%', 'F2026-0021')
-const MOTS_G3 = (REFUS_VALIDATION_D_UNE_VENTE.find((r) => r.cle === 'ni_designee_ni_declaree')?.modele ?? '').replace('%', 'p-g3.pdf')
+// Les mots de G4 et de G3 tels que l'écran les dit : la pièce par `laPieceALEcran` (son fichier hier, sa date et son montant
+// sous la préparée n° 141), dans le modèle sans nom de fichier, qui rend celui d'hier à l'octet ; ses espaces comme `texteDe` lit
+// l'écran (un montant au format de l'application porte des insécables).
+const MOTS_G4 = espaces(REFUS_EXEMPLAIRE_D_UNE_SOURCE_SANS_NOM_DE_FICHIER[0].modele
+  .replace('%', laPieceALEcran('p-ex.pdf', '02/06/2026', 600)).replace('%', 'F2026-0021'))
+const MOTS_G3 = espaces((REFUS_VALIDATION_D_UNE_VENTE_SANS_NOM_DE_FICHIER.find((r) => r.cle === 'ni_designee_ni_declaree')?.modele ?? '')
+  .replace('%', laPieceALEcran('p-g3.pdf', '19/06/2026', 120)))
 
 describe('dans un dossier basculé, aucun lot ne prend l’exemplaire d’une facture source', () => {
   it('le rapprochement automatique : seul le jumeau libre part ; l’exemplaire n’est le candidat de rien, et rien ne s’en dit', async () => {
