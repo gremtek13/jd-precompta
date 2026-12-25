@@ -4145,6 +4145,24 @@ export const VISITES_BANQUE_CLIENT = [
       await sansLevier(page, 'banc-comptes')
     },
   },
+  // UN COMPTE OUVERT EN COURS DE MOIS (25/12/2026), sous `banc-comptes=ouverture` : le compte d'épargne de l'atelier, ouvert le
+  // 12/03/2026, son premier relevé contrôlé commençant ce jour-là. « Mon année » de ce compte, mois dépliés, dit mars « depuis le
+  // 12/03/2026 » ; « Comparer les années » le porte en point creux, et sa ligne du tableau replié porte le même libellé.
+  {
+    chemin: '#/ma-banque', nom: 'client/ma-banque-compte-ouvert-en-cours-de-mois', nav: true,
+    apres: async (page) => {
+      await avecLevier(page, 'banc-comptes', 'ouverture')
+      const choix = page.locator('#banque-annee-compte')
+      await choix.waitFor({ timeout: 10000 })
+      await choix.selectOption('cb-d7-2')
+      const annee = page.locator('#banque-annee-analyse')
+      if ((await annee.inputValue()) !== '2026') await annee.selectOption('2026')
+      await page.getByText('Le détail, mois par mois', { exact: true }).click()
+      await page.getByText('depuis le 12/03/2026', { exact: true }).first().waitFor({ timeout: 10000 })
+      await page.getByTestId('comparer-les-annees').scrollIntoViewIfNeeded()
+      await sansLevier(page, 'banc-comptes')
+    },
+  },
   // Sous `droits_sur_le_dossier` refusée (PRAT2) : chaque écran de la banque, des ventes, des comptes et de l'échéancier se ferme
   // sur sa phrase, le motif en infobulle — AVANT les visites du dossier basculé, qui rechargent la page sur une autre société.
   ...[

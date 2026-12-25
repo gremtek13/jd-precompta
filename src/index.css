@@ -1182,6 +1182,9 @@ tr.ligne-ouverte, tr.ligne-ouverte:hover { background: var(--tint-primary-strong
     font-size: 0.78rem; font-weight: 600; color: var(--color-text-light);
   }
   .table-empilable td:not([data-libelle])::before { content: none; }
+  /* Une valeur suivie de sa précision (« 5 400,00 € (depuis le 12/03/2026) ») reste d'un bloc, en face de son libellé, et passe
+     à la ligne sous elle plutôt que de déborder la fiche (la cellule ne coupe pas ses blancs en vue tableau). */
+  .table-empilable td > .valeur-et-precision { white-space: normal; text-align: right; }
 
   /* La cellule fusionnée qui ne porte que l'intitulé du total fait doublon une fois empilée : le
      montant, juste en dessous, annonce déjà le sien. */

@@ -281,6 +281,39 @@ describe('le drapeau levé', () => {
     expect(espaces(within(bloc).getByText('octobre', { selector: 'td' }).closest('tr')?.textContent)).toBe('octobrecompte clos')
   })
 
+  // Le mois de l'ouverture d'un compte, couvert depuis elle (25/12/2026) : « depuis le … » dans les deux tableaux, un point creux
+  // que la légende nomme ; dans « Comparer les années », le montant et ses jours d'une seule boîte, que la fiche repliée garde
+  // en face de son libellé (banc du 25/12/2026 : la cellule en `space-between` les écartait aux deux bouts de la ligne).
+  it('le mois de l’ouverture d’un compte : « depuis le … », un point creux nommé, le montant et ses jours d’un bloc', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-16T10:00:00Z'))
+    onTestFinished(() => { vi.useRealTimers() })
+    faux.tables.comptes_bancaires = nues([
+      compte({}),
+      compte({ id: 'B', libelle: 'Livret fictif', principal: false, fin_d_identifiant: '4821', compte: '512100', compte_propre_depuis: '2026-07-15', ouvert_le: '2026-07-15' }),
+    ])
+    faux.tables.controles_releves_bancaires = nues([
+      controle({ id: 'c1', solde_final: 1234.56, periode_fin: '2026-08-31' }),
+      controle({ id: 'b1', periode_debut: '2026-07-15', periode_fin: '2026-09-30', solde_initial: 0, somme_mouvements: 512.5, solde_final: 512.5, compte_bancaire_id: 'B' }),
+    ])
+    await monter()
+    const annee = screen.getByRole('heading', { name: 'Mon année' }).closest('section') as HTMLElement
+    const mois = (nom: string) => espaces(within(annee).getByText(nom).closest('tr')?.textContent)
+    await act(async () => { fireEvent.change(within(annee).getByLabelText('Compte analysé'), { target: { value: 'B' } }) })
+    expect(mois('juin 2026')).toBe('juin 2026———compte pas encore ouvert')
+    expect(mois('juillet 2026')).toBe('juillet 202612,50 €0,00 €12,50 €depuis le 15/07/2026')
+    expect(mois('août 2026')).toBe('août 20260,00 €0,00 €0,00 €couvert')
+    const bloc = screen.getByTestId('comparer-les-annees')
+    const juillet = within(bloc).getByText('juillet', { selector: 'td' }).closest('tr') as HTMLElement
+    expect(espaces(juillet.textContent)).toBe('juillet12,50 € (depuis le 15/07/2026)')
+    const valeur = juillet.querySelector('td[data-libelle="2026"]') as HTMLElement
+    expect([...valeur.children].map((e) => e.className)).toEqual(['valeur-et-precision'])
+    expect(bloc.querySelectorAll('circle.annee-banque-point-creux')).toHaveLength(1)
+    expect(espaces(bloc.querySelector('circle.annee-banque-point-creux title')?.textContent)).toBe('juillet 2026 (depuis le 15/07/2026) : 12,50 €')
+    expect(within(bloc).getByText('point creux : mois couvert en partie, non relié')).toBeTruthy()
+    expect(motsDuCabinet(espaces(annee.textContent))).toEqual([])
+  })
+
   // « Comparer les années » (16/11/2026) : la courbe suit le compte analysé, jamais un total ; un autre compte repart des
   // années cochées et de la mesure par défaut.
   it('« Comparer les années » : la courbe du compte analysé ; changer de compte remet les choix à leur défaut', async () => {
