@@ -21,8 +21,8 @@ const TOUTES = readdirSync(RACINE, { withFileTypes: true }).filter((e) => e.isDi
 const SOURCE = Object.fromEntries(TOUTES.map((f) => [f, readFileSync(new URL(`${f}/index.ts`, RACINE), 'utf8')]))
 /** Les fonctions qui s'en servent : celles-ci, et elles seules, portent le bloc. */
 const FONCTIONS = [
-  'agent-comptable', 'evaluer-extraction', 'plateforme-agreee', 'proposer-categorie', 'send-email', 'superpdp-credentials',
-  'superpdp-emit', 'superpdp-sync',
+  'agent-comptable', 'evaluer-extraction', 'extract-piece', 'plateforme-agreee', 'proposer-categorie', 'send-email',
+  'superpdp-credentials', 'superpdp-emit', 'superpdp-sync',
 ] as const
 
 function blocDe(source: string, ou: string): string {

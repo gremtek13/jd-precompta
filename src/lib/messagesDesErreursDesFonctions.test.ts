@@ -20,7 +20,11 @@ import { describe, expect, it } from 'vitest'
 //   2. chaque variable d'un `catch` (une exception, dont le message est celui du moteur ou du SDK) passée telle quelle à
 //      `console.*`, dans un gabarit (`${err}`), à `String(…)` ou à `JSON.stringify(…)` : une faute, sans exception ;
 //   3. de même l'erreur d'un résultat attendu (`const { error: x } = await …`), et, pour les deux, une propriété de l'objet
-//      qu'une réponse sérialise (`json({ error: x })`) : une faute, sans exception (relecture adverse du 25/12/2026).
+//      qu'une réponse sérialise (`json({ error: x })`) : une faute, sans exception (relecture adverse du 25/12/2026) ;
+//   4. un champ REÇU qui peut porter un texte sans être un message — le `code` d'une erreur, l'`error`, le `msg` ou
+//      l'`error_description` du corps JSON d'une réponse reçue — qui sort tel quel, ou par une variable, sans que sa FORME soit
+//      jugée par une expression régulière (le filtre de `citationDeLErreur`) : une faute, sauf exception nommée et comptée
+//      (`CHAMPS_RECUS_ADMIS` ; relecture adverse du 25/12/2026, send-email et evaluer-extraction).
 // Chaque exception porte la fonction, un extrait de l'instruction qui la porte, sa raison et son NOMBRE exact : une occurrence de
 // plus ou de moins se voit, et une exception qui ne sert plus est une faute. Un plancher (le nombre de lectures admises) distingue
 // « zéro faute » d'« aveugle », et un défaut planté dans une copie en mémoire doit être vu.
@@ -102,29 +106,99 @@ function objetDUneReponse(o: ts.Node): boolean {
     || (ts.isPropertyAccessExpression(appel) && ts.isIdentifier(appel.expression) && appel.expression.text === 'Response')
 }
 
+/** Vrai si la valeur que porte `porte` sort telle quelle : un gabarit, String, JSON.stringify, console, une réponse. */
+function sortNu(porte: ts.Node): boolean {
+  const p = porte.parent
+  return ts.isTemplateSpan(p)
+    || (ts.isCallExpression(p) && p.arguments.includes(porte as ts.Expression) && (
+      (ts.isIdentifier(p.expression) && p.expression.text === 'String')
+      || (ts.isPropertyAccessExpression(p.expression) && ts.isIdentifier(p.expression.expression)
+        && ((p.expression.expression.text === 'console') || (p.expression.expression.text === 'JSON' && p.expression.name.text === 'stringify')))))
+    || ((ts.isPropertyAssignment(p) && p.initializer === porte) || ts.isShorthandPropertyAssignment(p) || ts.isSpreadAssignment(p))
+      && objetDUneReponse(p.parent)
+}
+
 /** Chaque emploi de `v` (hors de sa déclaration) qui fait sortir son texte entier : gabarit, String, JSON.stringify, console, réponse. */
 function fouillerLesSortiesNues(v: string, declaration: ts.Node, dans: ts.Node, noter: (m: ts.Node) => void): void {
   const fouiller = (m: ts.Node): void => {
-    if (ts.isIdentifier(m) && m.text === v && m !== declaration) {
-      const porte = porteur(m)
-      const p = porte.parent
-      const nu = ts.isTemplateSpan(p)
-        || (ts.isCallExpression(p) && p.arguments.includes(porte as ts.Expression) && (
-          (ts.isIdentifier(p.expression) && p.expression.text === 'String')
-          || (ts.isPropertyAccessExpression(p.expression) && ts.isIdentifier(p.expression.expression)
-            && ((p.expression.expression.text === 'console') || (p.expression.expression.text === 'JSON' && p.expression.name.text === 'stringify')))))
-        || ((ts.isPropertyAssignment(p) && p.initializer === porte) || ts.isShorthandPropertyAssignment(p) || ts.isSpreadAssignment(p))
-          && objetDUneReponse(p.parent)
-      if (nu) noter(m)
-    }
+    if (ts.isIdentifier(m) && m.text === v && m !== declaration && sortNu(porteur(m))) noter(m)
     ts.forEachChild(m, fouiller)
   }
   fouiller(dans)
 }
 
-function releve(liste: readonly Source[]): { sorties: Sortie[]; lectures: number; exceptionsNues: Sortie[] } {
+/** Le nœud qui porte la valeur, comme `porteur`, et de plus au-delà d'une branche d'un `? :` et d'un `||` (une valeur de repli). */
+function porteurDeValeur(n: ts.Node): ts.Node {
+  let courant = porteur(n)
+  for (;;) {
+    const p = courant.parent
+    if (ts.isConditionalExpression(p) && (p.whenTrue === courant || p.whenFalse === courant)) courant = porteur(p)
+    else if (ts.isBinaryExpression(p) && p.operatorToken.kind === ts.SyntaxKind.BarBarToken) courant = porteur(p)
+    else return courant
+  }
+}
+
+/** La portée où chercher les emplois d'une variable : le bloc (ou le fichier) qui porte sa déclaration. */
+function porteeDe(n: ts.Node): ts.Node {
+  let portee: ts.Node = n
+  while (portee.parent && !ts.isBlock(portee) && !ts.isSourceFile(portee)) portee = portee.parent
+  return portee
+}
+
+/** Vrai si la portée juge la FORME de `v` par une expression régulière (`/…/.test(v)`) : un filtre, celui de `citationDeLErreur`. */
+function formeJugee(v: string, portee: ts.Node): boolean {
+  let vu = false
+  const fouiller = (m: ts.Node): void => {
+    if (ts.isCallExpression(m) && ts.isPropertyAccessExpression(m.expression) && m.expression.name.text === 'test'
+      && ts.isRegularExpressionLiteral(sansParentheses(m.expression.expression))
+      && m.arguments.some((a) => ts.isIdentifier(sansParentheses(a)) && (sansParentheses(a) as ts.Identifier).text === v)) vu = true
+    if (!vu) ts.forEachChild(m, fouiller)
+  }
+  fouiller(portee)
+  return vu
+}
+
+/** Vrai si, entre l'accès `n` et `porte`, une branche « vrai » d'un `? :` est gardée par `/…/.test(<la même expression>)` : le
+ *  filtre de forme écrit sur place (`/^[A-Za-z0-9_]{1,40}$/.test(e.code) ? e.code : "inconnu"`). */
+function formeJugeeSurPlace(n: ts.Node, porte: ts.Node, sf: ts.SourceFile): boolean {
+  const texte = n.getText(sf)
+  let courant: ts.Node = n
+  while (courant !== porte && courant.parent) {
+    const p = courant.parent
+    if (ts.isConditionalExpression(p) && p.whenTrue === courant) {
+      let vu = false
+      const fouiller = (m: ts.Node): void => {
+        if (ts.isCallExpression(m) && ts.isPropertyAccessExpression(m.expression) && m.expression.name.text === 'test'
+          && ts.isRegularExpressionLiteral(sansParentheses(m.expression.expression))
+          && m.arguments.some((a) => sansParentheses(a).getText(sf) === texte)) vu = true
+        if (!vu) ts.forEachChild(m, fouiller)
+      }
+      fouiller(p.condition)
+      if (vu) return true
+    }
+    courant = p
+  }
+  return false
+}
+
+/** Vrai si `n` lit un champ REÇU qui n'est pas un message mais peut en porter un : le `code` d'une erreur (une phrase, une
+ *  valeur, sous un intermédiaire), et l'`error`, le `msg` ou l'`error_description` du corps JSON d'une réponse reçue. */
+function champRecu(n: ts.Node): boolean {
+  const nom = ts.isPropertyAccessExpression(n) ? n.name.text
+    : ts.isElementAccessExpression(n) && ts.isStringLiteralLike(n.argumentExpression) ? n.argumentExpression.text : null
+  if (nom === null) return false
+  if (nom === 'code') return true
+  if (!['error', 'msg', 'error_description'].includes(nom)) return false
+  let objet = sansParentheses((n as ts.PropertyAccessExpression | ts.ElementAccessExpression).expression)
+  if (ts.isAwaitExpression(objet)) objet = sansParentheses(objet.expression)
+  return ts.isCallExpression(objet) && ts.isPropertyAccessExpression(objet.expression) && objet.expression.name.text === 'json'
+    && objet.arguments.length === 0
+}
+
+function releve(liste: readonly Source[]): { sorties: Sortie[]; lectures: number; exceptionsNues: Sortie[]; champsRecus: Sortie[] } {
   const sorties: Sortie[] = []
   const exceptionsNues: Sortie[] = []
+  const champsRecus: Sortie[] = []
   let lectures = 0
   for (const { fonction, texte } of liste) {
     const sf = ts.createSourceFile(`${fonction}.ts`, texte, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
@@ -164,11 +238,46 @@ function releve(liste: readonly Source[]): { sorties: Sortie[]; lectures: number
           fouillerLesSortiesNues(n.name.text, n.name, portee, (m) => noter(exceptionsNues, m))
         }
       }
+      // 4. Un champ REÇU qui n'est pas un message mais peut en porter un (relecture adverse du 25/12/2026 : le `code` d'une
+      //    erreur cité sans filtre par `compteDeLaReservation` de send-email, le motif du corps d'une réponse recopié par
+      //    `sonderCles` d'evaluer-extraction) : il sort tel quel — un gabarit, console, String, JSON.stringify, une réponse,
+      //    au-delà d'un `? :` ou d'un `||` de repli —, ou rangé dans une variable qui sort telle quelle sans que sa portée en
+      //    juge la FORME par une expression régulière (`/…/.test(v)`, le filtre de `citationDeLErreur`). Le `code` destructuré
+      //    (`const { code } = erreur`) de même. Une faute, sauf exception nommée et comptée.
+      const noterLeChamp = (porte: ts.Node, v: ts.Identifier | null, declaration: ts.Node | null) => {
+        if (sortNu(porte)) { noter(champsRecus, n); return }
+        if (v === null || declaration === null) return
+        const portee = ts.isFunctionLike(declaration) || ts.isSourceFile(declaration) ? declaration : porteeDe(declaration)
+        let sort = false
+        fouillerLesSortiesNues(v.text, v, portee, () => { sort = true })
+        if (sort && !formeJugee(v.text, portee)) noter(champsRecus, n)
+      }
+      if (champRecu(n) && !lectureSeule(n)) {
+        const porte = porteurDeValeur(n)
+        const p = porte.parent
+        if (formeJugeeSurPlace(n, porte, sf)) { /* filtré sur place : il ne sort qu'avec la forme d'un mot fermé */ }
+        else if (ts.isVariableDeclaration(p) && p.initializer === porte && ts.isIdentifier(p.name)) noterLeChamp(porte, p.name, p)
+        else if (ts.isBinaryExpression(p) && p.operatorToken.kind === ts.SyntaxKind.EqualsToken && p.right === porte
+          && ts.isIdentifier(p.left)) {
+          // Une affectation (`let motif` déclarée plus haut, affectée dans un `try`) : ses emplois se cherchent dans toute la
+          // fonction qui la porte.
+          let fonctionDe: ts.Node = p
+          while (fonctionDe.parent && !ts.isFunctionLike(fonctionDe) && !ts.isSourceFile(fonctionDe)) fonctionDe = fonctionDe.parent
+          noterLeChamp(porte, p.left, fonctionDe)
+        } else noterLeChamp(porte, null, null)
+      }
+      if (ts.isBindingElement(n) && ts.isObjectBindingPattern(n.parent) && ts.isIdentifier(n.name)
+        && ts.isIdentifier(n.propertyName ?? n.name) && (n.propertyName ?? n.name as ts.Identifier).getText(sf) === 'code') {
+        let sort = false
+        const portee = porteeDe(n.parent.parent)
+        fouillerLesSortiesNues(n.name.text, n.name, portee, () => { sort = true })
+        if (sort && !formeJugee(n.name.text, portee)) noter(champsRecus, n)
+      }
       ts.forEachChild(n, visiter)
     }
     visiter(sf)
   }
-  return { sorties, lectures, exceptionsNues }
+  return { sorties, lectures, exceptionsNues, champsRecus }
 }
 
 const NOS_MESSAGES = 'nos propres messages : l’erreur levée plus haut par la fonction elle-même (une `new Error` en français, la FORME des clés de Supabase), filtrée par son début avant de sortir ; toute autre erreur sort par son nom'
@@ -198,6 +307,12 @@ const EXCEPTIONS: readonly Exception[] = [
   { fonction: 'receive-email', extrait: 'const { code, message } = erreur as', nombre: 1, raison: 'le bloc copié empreinteUniqueAuDossier : le nom de la contrainte reconnu dans le message d’un 23505, jamais rendu' },
   // Le rapport du validateur de Super PDP : la seule raison du refus d'une facture non conforme.
   { fonction: 'superpdp-emit', extrait: 'const messagesBloquants = sousRapports', nombre: 1, raison: 'le rapport du validateur de Super PDP : les règles EN 16931 qu’une facture enfreint, la seule raison que le cabinet peut corriger ; nettoyées (caractères de contrôle), bornées à 300 caractères et à cinq, jamais au journal — à confirmer par le cabinet (le message d’un prestataire, à l’écran)' },
+]
+
+/** Les champs reçus (règle 4) qui sortent sans filtre de forme et qui le peuvent : chacun nommé, sa raison, son nombre. */
+const CHAMPS_RECUS_ADMIS: readonly Exception[] = [
+  { fonction: 'plateforme-agreee', extrait: "raison: lu.objet === 'statut' ? `Un statut ${lu.code}", nombre: 2, raison: 'le code d’un statut de cycle de vie (MDT-105) que `lireStatutRecu` a déjà jugé à trois chiffres, jamais le code d’une erreur' },
+  { fonction: 'plateforme-agreee', extrait: 'raison: `Le statut ${lu.code} n’est pas', nombre: 1, raison: 'le code d’un statut de cycle de vie (MDT-105) que `lireStatutRecu` a déjà jugé à trois chiffres, jamais le code d’une erreur' },
 ]
 
 /** Les raisons que lève la base et qu'une fonction reconnaît au mot près : la constante, et le fichier de l'export qui la lève. */
@@ -239,6 +354,12 @@ describe('le message d’une erreur reçue ne sort d’aucune Edge Function (rè
     expect(exceptionsNues.map((s) => `${s.fonction}:${s.ligne} — ${s.instruction.slice(0, 160)}`)).toEqual([])
   })
 
+  it('aucun code d’erreur ni motif reçu ne sort sans que sa forme soit jugée (la citation commune, ou un filtre de forme)', () => {
+    const { champsRecus } = releve(liste)
+    expect(juger(champsRecus, CHAMPS_RECUS_ADMIS)).toEqual([])
+    for (const e of CHAMPS_RECUS_ADMIS) expect(e.raison.length, e.extrait).toBeGreaterThan(20)
+  })
+
   it('n’est pas aveugle : il lit des reconnaissances admises, et voit chaque défaut planté', () => {
     const { lectures } = releve(liste)
     expect(lectures).toBeGreaterThanOrEqual(8)
@@ -255,7 +376,7 @@ describe('le message d’une erreur reçue ne sort d’aucune Edge Function (rè
       ['create-cabinet', '(code ${codeDe(error)})`)', ': ${error["hint"]}`)'],
     ]
     for (const [fonction, avant, apres] of plantes) {
-      const { sorties } = releve(planter(fonction, avant, apres))
+      const { sorties } = releve(planter(fonction, avant, apres).filter((x) => x.fonction === fonction))
       expect(juger(sorties, EXCEPTIONS).filter((f) => f.startsWith(`${fonction}:`)), `${fonction} : ${apres}`).toHaveLength(1)
     }
     // L'erreur d'un résultat attendu passée entière (relecture du 25/12/2026) : sous JSON.stringify, en propriété d'une réponse,
@@ -266,9 +387,29 @@ describe('le message d’une erreur reçue ne sort d’aucune Edge Function (rè
       ['create-cabinet', '(code ${codeDe(erreurRetrait)})`)', ': ${erreurRetrait}`)'],
     ]
     for (const [fonction, avant, apres] of entieres) {
-      const { exceptionsNues } = releve(planter(fonction, avant, apres))
+      const { exceptionsNues } = releve(planter(fonction, avant, apres).filter((x) => x.fonction === fonction))
       expect(exceptionsNues.filter((s) => s.fonction === fonction), `${fonction} : ${apres}`).toHaveLength(1)
     }
+    // Un champ reçu cité sans filtre de forme (relecture adverse du 25/12/2026) : le code rangé dans une variable puis cité
+    // (send-email, la forme d'avant), cité en repli d'un `||` (extract-piece), le motif du corps d'une réponse affecté à une
+    // variable déclarée plus haut (evaluer-extraction, la forme d'avant).
+    const recus: [string, string, string][] = [
+      ['send-email', 'const cite = citationDeLErreur(error)', 'const cite = typeof (error as { code?: unknown }).code === "string" ? (error as { code: string }).code : "sans code"'],
+      ['extract-piece', 'compteur des lectures directes illisible (${citationDeLErreur(rendu.error)})', 'compteur des lectures directes illisible (${rendu.error.code || "sans code"})'],
+      ['evaluer-extraction', 'const motif = (await reponseLecture.json())?.error\n', 'motifLecture = (await reponseLecture.json())?.error ?? "aucun motif"\n      const motif = motifLecture\n'],
+    ]
+    for (const [fonction, avant, apres] of recus) {
+      const { champsRecus } = releve(planter(fonction, avant, apres).filter((x) => x.fonction === fonction))
+      expect(juger(champsRecus, CHAMPS_RECUS_ADMIS).filter((f) => f.startsWith(`${fonction}:`)), `${fonction} : ${apres}`).toHaveLength(1)
+    }
+    const champs = releve([{ fonction: 'essai', texte: [
+      'const corps = await r.json(); log(`${(await r.json()).error}`); json({ error: (await r.json()).msg })',
+      'const { code } = erreur; console.error(code)',
+      'const c = /^[A-Z0-9]{5}$/.test(e.code) ? e.code : "x"; console.error(`${c}`)',
+      'const d = e.code; if (/^[A-Z0-9]{5}$/.test(d)) console.error(d)',
+      'if (e.code === "23505") f()',
+    ].join('\n') }])
+    expect(champs.champsRecus.map((c) => c.ligne)).toEqual([1, 1, 2])
     const entiere = releve([{ fonction: 'essai', texte: 'const { error } = await f()\nconst { data, error: e2 } = await g()\nconsole.error(error); return json({ error })\nh(e2); json({ ...e2 })\n' }])
     expect(entiere.exceptionsNues).toHaveLength(3)
     // Une destructuration du message, et une exception attrapée recopiée au journal.

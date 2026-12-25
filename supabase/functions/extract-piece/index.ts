@@ -105,6 +105,25 @@ const TAILLE_MAX_LECTURE = 10 * 1024 * 1024
 // 9110, § 15.5.14, « Content Too Large »), en français, avant toute dépense chez AWS.
 const REFUS_TROP_VOLUMINEUX = "Fichier trop volumineux pour l'extraction automatique (max 10 Mo)."
 
+// ── DÉBUT COPIE citationDeLErreur ────────────────────────────────────────────────────────────────────────────────────────
+// Copié À L'IDENTIQUE dans les Edge Functions qui citent une erreur reçue ; citationDeLErreurCopie.test.ts compare chaque copie
+// à ce bloc, la compile seule et l'exécute contre ce module.
+/** Le code, le statut ou le nom d'une erreur reçue, jamais son message : ce qu'une réponse ou un journal en dit. */
+export function citationDeLErreur(erreur: unknown): string {
+  if (erreur === null || erreur === undefined) return "aucune erreur rendue"
+  if (typeof erreur !== "object") return "erreur sans code"
+  const { code, status, statusCode, name } = erreur as { code?: unknown; status?: unknown; statusCode?: unknown; name?: unknown }
+  const mot = (v: unknown) => (typeof v === "string" && /^[A-Za-z0-9_]{1,40}$/.test(v) ? v : null)
+  const leCode = mot(code)
+  const leStatut = [status, statusCode].find((v) => typeof v === "number" && Number.isInteger(v) && v >= 100 && v <= 599)
+  const parties = [leCode === null ? null : `code ${leCode}`, leStatut === undefined ? null : `statut ${leStatut}`]
+    .filter((p): p is string => p !== null)
+  if (parties.length > 0) return parties.join(", ")
+  const leNom = mot(name)
+  return leNom !== null && leNom !== "Error" ? `erreur ${leNom}` : "erreur sans code"
+}
+// ── FIN COPIE citationDeLErreur ──────────────────────────────────────────────────────────────────────────────────────────
+
 // LE PLAFOND DES LECTURES DIRECTES (EDGE-Q1 (A), tranchée par le cabinet sur la recommandation, préparée le 02/12/2026). Tout
 // compte rattaché — chef, membre, client — appelait cette fonction sans limite : une boucle hors de l'écran faisait payer au
 // cabinet autant de lectures (Textract, puis le modèle) qu'elle voulait. Chaque lecture d'un COMPTE se compte désormais en base,
@@ -138,7 +157,7 @@ async function refusDuPlafondDesLectures(
     return json({ error: REFUS_DU_COMPTEUR_DES_LECTURES }, 503)
   }
   if (rendu.error) {
-    console.error(`[extract-piece] compteur des lectures directes illisible (${rendu.error.code || "sans code"})`)
+    console.error(`[extract-piece] compteur des lectures directes illisible (${citationDeLErreur(rendu.error)})`)
     return json({ error: REFUS_DU_COMPTEUR_DES_LECTURES }, 503)
   }
   if (rendu.data === null) {
@@ -203,7 +222,7 @@ async function reserverLesPagesDeLaReception(
     return json({ error: REFUS_DU_COMPTEUR_DES_PAGES }, 503)
   }
   if (rendu.error) {
-    console.error(`[extract-piece] compteur des pages de la réception illisible (${rendu.error.code || "sans code"})`)
+    console.error(`[extract-piece] compteur des pages de la réception illisible (${citationDeLErreur(rendu.error)})`)
     return json({ error: REFUS_DU_COMPTEUR_DES_PAGES }, 503)
   }
   if (rendu.data === null) {
@@ -234,7 +253,7 @@ async function reglerLesPagesDeLaReception(
       p_dossier: reservees.dossier, p_jour: reservees.jour, p_reserve: reservees.pire, p_lues: Math.min(lues, PAGES_AU_PIRE_D_UN_PDF),
     })
     if (error || data !== true) {
-      console.error(`[extract-piece] règlement des pages de la réception refusé (${error?.code || "sans effet"}) : le pire reste compté`)
+      console.error(`[extract-piece] règlement des pages de la réception refusé (${error ? citationDeLErreur(error) : "sans effet"}) : le pire reste compté`)
     }
   } catch {
     console.error("[extract-piece] règlement des pages de la réception injoignable : le pire reste compté")
@@ -283,7 +302,7 @@ async function rendreLesPagesDUnRefusDEmblee(
       p_dossier: reservees.dossier, p_jour: reservees.jour, p_reserve: reservees.pire, p_plafond: PLAFOND_DES_PAGES_RENDUES_PAR_JOUR,
     })
     if (error) {
-      console.error(`[extract-piece] réservation d'un refus d'emblée non rendue (${error.code || "sans code"}) : le pire reste compté`)
+      console.error(`[extract-piece] réservation d'un refus d'emblée non rendue (${citationDeLErreur(error)}) : le pire reste compté`)
     } else if (data !== true) {
       console.warn("[extract-piece] plafond des pages rendues atteint : le pire du refus d'emblée reste compté")
     } else {

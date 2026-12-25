@@ -552,7 +552,11 @@ function panneDe(monde: Monde, correspond: (p: Panne) => boolean): ErreurFactice
     panne.fois -= 1
     if (panne.fois <= 0) monde.pannes.splice(index, 1)
   }
-  for (const t of [panne.erreur.message, panne.erreur.details, (panne.erreur as { hint?: unknown }).hint]) {
+  // Un `code` qui n'a pas la forme d'un mot fermé (la règle de `citationDeLErreur`) est un texte comme un autre : une phrase, une
+  // valeur, qu'aucune fonction ne cite (relecture adverse du 25/12/2026, `compteDeLaReservation` de send-email le recopiait).
+  const codeQuiNEstPasUnMot = typeof panne.erreur.code === 'string' && !/^[A-Za-z0-9_]{1,40}$/.test(panne.erreur.code)
+    ? panne.erreur.code : undefined
+  for (const t of [panne.erreur.message, panne.erreur.details, (panne.erreur as { hint?: unknown }).hint, codeQuiNEstPasUnMot]) {
     if (typeof t === 'string' && t.length >= 8 && !monde.textesDesPannes.includes(t)) monde.textesDesPannes.push(t)
   }
   // Une AuthError, une StorageError sont des `Error` : `${erreur}` ou `String(erreur)` rend leur nom ET leur message. La panne se

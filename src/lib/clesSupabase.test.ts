@@ -362,9 +362,12 @@ describe('evaluer-extraction — la question « cles »', () => {
       .toMatchObject({ secrete_comptes: 'inattendu : statut 401' })
     const refus = { status: 401, corps: JSON.stringify({ error: "La lecture d'un document demande d'être connecté à l'application." }) }
     expect(await sonder({ lecture: refus }).resultat)
-      .toMatchObject({ secrete_lecture: "inattendu : 401 La lecture d'un document demande d'être connecté à l'application." })
+      .toMatchObject({ secrete_lecture: 'inattendu : statut 401, un autre motif, non recopié' })
     expect(await sonder({ lecture: { status: 502, corps: 'Bad Gateway' } }).resultat)
-      .toMatchObject({ secrete_lecture: 'inattendu : 502 réponse illisible' })
+      .toMatchObject({ secrete_lecture: 'inattendu : statut 502, réponse illisible' })
+    // Le motif reçu se reconnaît, il ne se recopie pas (relecture adverse du 25/12/2026) : une passerelle qui citerait une valeur.
+    const cite = { status: 401, corps: JSON.stringify({ error: 'Jeton refusé pour acheteur@exemple.invalid' }) }
+    expect(JSON.stringify(await sonder({ lecture: cite }).resultat)).not.toContain('acheteur@')
   })
 
   it('ne prend pas un compte rendu pour une clé admise — seul « introuvable » le prouve', async () => {
@@ -377,11 +380,11 @@ describe('evaluer-extraction — la question « cles »', () => {
     // Même garde, pour la quatrième question : un 400 peut venir d'ailleurs que du contrôle du corps,
     // et une réponse 200 voudrait dire qu'un document a été lu, donc facturé.
     expect(await sonder({ lecture: { status: 400, corps: JSON.stringify({ error: 'Fichier trop volumineux' }) } }).resultat)
-      .toMatchObject({ secrete_lecture: 'inattendu : 400 Fichier trop volumineux' })
+      .toMatchObject({ secrete_lecture: 'inattendu : statut 400, un autre motif, non recopié' })
     expect(await sonder({ lecture: { status: 200, corps: JSON.stringify({ tiers: null }) } }).resultat)
-      .toMatchObject({ secrete_lecture: 'inattendu : 200 aucun motif' })
+      .toMatchObject({ secrete_lecture: 'inattendu : statut 200, aucun motif' })
     expect(await sonder({ lecture: { status: 401, corps: JSON.stringify({ error: 'Fichier vide.' }) } }).resultat)
-      .toMatchObject({ secrete_lecture: 'inattendu : 401 Fichier vide.' })
+      .toMatchObject({ secrete_lecture: 'inattendu : statut 401, « Fichier vide. »' })
   })
 
   it('lève sur une variable absente, en la nommant — une clé vide ne se sonde pas', async () => {
@@ -416,7 +419,8 @@ describe('extract-piece — ce qui rend la quatrième question gratuite', () => 
   it('la sonde n’envoie aucun corps, et reconnaît le refus exact d’`extract-piece`', () => {
     const appel = SOURCE_MESURE.slice(SOURCE_MESURE.indexOf('const reponseLecture = await fetch('))
     expect(appel).toMatch(/^const reponseLecture = await fetch\(`\$\{url\}\/functions\/v1\/extract-piece`, \{ method: "POST", headers: \{ apikey: secrete \} \}\)\n/)
-    expect(SOURCE_MESURE).toContain('reponseLecture.status === 400 && motifLecture === "Fichier vide."')
+    expect(SOURCE_MESURE).toContain('motif === "Fichier vide." ? "« Fichier vide. »"')
+    expect(SOURCE_MESURE).toContain('reponseLecture.status === 400 && motifLecture === "« Fichier vide. »"')
   })
 })
 

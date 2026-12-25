@@ -512,9 +512,14 @@ async function sonderCles(url) {
   const { error: refusBase } = await admin.from("super_admins").select("user_id", { count: "exact", head: true })
   const { error: reponseComptes } = await admin.auth.admin.getUserById("00000000-0000-0000-0000-000000000000")
   const reponseLecture = await fetch(`${url}/functions/v1/extract-piece`, { method: "POST", headers: { apikey: secrete } })
+  // Le motif que rend la lecture se RECONNAÎT, il ne se recopie pas (relecture adverse du 25/12/2026) : la réponse peut venir de
+  // la passerelle comme de la fonction, et un texte reçu ne sort d'aucune Edge Function. Seul « Fichier vide. », qui prouve la clé
+  // admise, se nomme ; tout autre motif se dit par son existence, le statut HTTP le complétant.
   let motifLecture
   try {
-    motifLecture = (await reponseLecture.json())?.error ?? "aucun motif"
+    const motif = (await reponseLecture.json())?.error
+    motifLecture = motif === "Fichier vide." ? "« Fichier vide. »"
+      : motif === undefined || motif === null ? "aucun motif" : "un autre motif, non recopié"
   } catch {
     motifLecture = "réponse illisible"
   }
@@ -524,9 +529,9 @@ async function sonderCles(url) {
     secrete_comptes: reponseComptes?.status === 404
       ? "acceptée"
       : `inattendu : ${reponseComptes ? citationDeLErreur(reponseComptes) : "un compte a été rendu"}`,
-    secrete_lecture: reponseLecture.status === 400 && motifLecture === "Fichier vide."
+    secrete_lecture: reponseLecture.status === 400 && motifLecture === "« Fichier vide. »"
       ? "acceptée"
-      : `inattendu : ${reponseLecture.status} ${motifLecture}`,
+      : `inattendu : statut ${reponseLecture.status}, ${motifLecture}`,
   }
 }
 

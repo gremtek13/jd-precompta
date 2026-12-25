@@ -9336,7 +9336,7 @@ export const SCENARIOS_RELANCES_DE_DEMANDES: readonly Scenario[] = [
     demandeOuverte(m)
     m.pannes.push({ rpc: 'reserver_un_envoi', erreur: { message: 'délai dépassé', code: '57014' } })
   }, RELANCE_DEMANDE, 'Les e-mails envoyés aujourd\'hui pour ce dossier n\'ont pas pu être comptés (compteur des envois illisible, ' +
-    '57014) : la relance n\'est pas partie. Réessayez dans un instant.'),
+    'code 57014) : la relance n\'est pas partie. Réessayez dans un instant.'),
   {
     nom: 'relance de demande — l’inscription refusée après l’envoi : 200, relanceInscrite à faux, rien de recopié au journal',
     preparer: (m) => {
@@ -9843,7 +9843,7 @@ const SEND_EMAIL: ContratFonction = {
       attendu: {
         statut: 503, refusEnFrancais: true, aucuneDepense: true,
         verifier: (r) => [
-          ...(String(corpsDe(r).error).startsWith('Les e-mails envoyés aujourd\'hui pour ce dossier n\'ont pas pu être comptés (compteur des envois illisible, 57014)')
+          ...(String(corpsDe(r).error).startsWith('Les e-mails envoyés aujourd\'hui pour ce dossier n\'ont pas pu être comptés (compteur des envois illisible, code 57014)')
             ? [] : [`réponse : ${r.texte.slice(0, 160)}`]),
           ...(r.texte.includes(ADRESSE_CITEE_PAR_LA_BASE) ? ['le message de la base à l’écran'] : []),
         ],
