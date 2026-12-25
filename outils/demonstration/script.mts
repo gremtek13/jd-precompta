@@ -15,7 +15,9 @@
 // jouer le geste par l'identifiant tiré EN PRODUCTION. Après chaque étape, `pg_temp.demo_retrouver` reconnaît les lignes
 // nouvelles de ses tables par une CLÉ (la ligne en JSON, sans son identifiant, ses horodatages ni ses colonnes tirées au hasard,
 // les identifiants qu'elle cite ramenés à leurs jetons, et le rang de la ligne parmi ses égales) que l'outil a relevée sur la
-// réplique ; une ligne de trop ou de moins arrête tout. Les identifiants que l'outil pose lui-même (le dossier, ses mouvements,
+// réplique ; une ligne de trop ou de moins arrête tout. Une table prise entière (le brouillon) NOMME ses colonnes connues : une
+// colonne qu'une migration a posée depuis n'entre dans la clé que remplie (ni nulle, ni à son défaut), une colonne connue absente
+// arrête tout (CAPTURES, 25/12/2026). Les identifiants que l'outil pose lui-même (le dossier, ses mouvements,
 // ses pièces…) sont fixes, sous le préfixe `de300000-0000-4000-8` ; les catégories communes sont celles de la production
 // (supabase/schema/reprise/categories_communes.sql), vérifiées en tête du script.
 //
@@ -116,8 +118,8 @@ begin
   end loop;
   return r;
 end $F$;
-create or replace function ${S}.demo_cles(p_table text, p_dossier uuid, p_colonnes text[]) returns table (id uuid, cle text, rang bigint) language plpgsql as $F$
-declare retirer text[];
+create or replace function ${S}.demo_cles(p_table text, p_dossier uuid, p_colonnes text[], p_connues text[]) returns table (id uuid, cle text, rang bigint) language plpgsql as $F$
+declare retirer text[]; inconnues text[] := '{}'; neutres jsonb := '{}'; manquantes text[]; c record; v jsonb;
 begin
   select coalesce(array_agg(a.attname::text), '{}') into retirer
     from pg_attribute a left join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum
@@ -125,23 +127,48 @@ begin
      and (a.attname = 'id' or a.atttypid in ('timestamptz'::regtype, 'timestamp'::regtype)
           or (p_colonnes is not null and not a.attname = any(p_colonnes))
           or coalesce(pg_get_expr(d.adbin, d.adrelid), '') ~* '(gen_random|random|now[(]|auth[.]uid|nextval|clock_timestamp|current_)');
+  -- p_connues : les colonnes de la table sur la réplique qui a écrit le script. Une colonne connue absente arrête tout ; une
+  -- colonne inconnue (posée depuis par une migration) n'entre dans la clé que si sa valeur n'est pas NEUTRE (nulle, ou égale à
+  -- son défaut constant) : une colonne neuve laissée nulle ne change rien, une colonne neuve remplie ou une valeur changée
+  -- changent la clé, et la ligne ne se reconnaît plus.
+  if p_connues is not null then
+    select coalesce(array_agg(k), '{}') into manquantes from unnest(p_connues) k
+     where not exists (select 1 from pg_attribute a where a.attrelid = format('public.%I', p_table)::regclass and a.attname = k and a.attnum > 0 and not a.attisdropped);
+    if cardinality(manquantes) > 0 then
+      raise exception 'Démonstration : la table % n''a plus la ou les colonnes % que le script attend', p_table, manquantes;
+    end if;
+    for c in select a.attname::text as nom, pg_get_expr(d.adbin, d.adrelid) as defaut
+               from pg_attribute a left join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum
+              where a.attrelid = format('public.%I', p_table)::regclass and a.attnum > 0 and not a.attisdropped
+                and not a.attname = any(p_connues) and not a.attname = any(retirer) loop
+      inconnues := inconnues || c.nom;
+      v := 'null'::jsonb;
+      if c.defaut is not null then execute format('select to_jsonb(%s)', c.defaut) into v; end if;
+      neutres := neutres || jsonb_build_object(c.nom, v);
+    end loop;
+  end if;
   return query execute format(
-    'select z.id, z.cle, row_number() over (partition by z.cle order by z.id) from (select t.id, md5(${S}.demo_inv((to_jsonb(t) - $2)::text)) as cle from public.%I t where t.dossier_id = $1 and not exists (select 1 from ${S}.demo_ids i where i.reel = t.id::text)) z',
-    p_table) using p_dossier, retirer;
+    'select z.id, z.cle, row_number() over (partition by z.cle order by z.id) from (select t.id, md5(${S}.demo_inv((to_jsonb(t) - $2 - array(select e.key from jsonb_each(to_jsonb(t)) e where e.key = any($3) and (e.value = ''null''::jsonb or e.value = $4 -> e.key)))::text)) as cle from public.%I t where t.dossier_id = $1 and not exists (select 1 from ${S}.demo_ids i where i.reel = t.id::text)) z',
+    p_table) using p_dossier, retirer, inconnues, neutres;
 end $F$;
-create or replace function ${S}.demo_retrouver(p_table text, p_dossier uuid, p_colonnes text[], p_attendus jsonb) returns integer language plpgsql as $F$
+create or replace function ${S}.demo_retrouver(p_table text, p_dossier uuid, p_colonnes text[], p_attendus jsonb, p_connues text[]) returns integer language plpgsql as $F$
 declare n integer; m integer;
 begin
-  select count(*) into n from ${S}.demo_cles(p_table, p_dossier, p_colonnes);
+  select count(*) into n from ${S}.demo_cles(p_table, p_dossier, p_colonnes, p_connues);
   if n <> jsonb_array_length(p_attendus) then
     raise exception 'Démonstration : % ligne(s) nouvelle(s) de % au lieu de %', n, p_table, jsonb_array_length(p_attendus);
   end if;
   insert into ${S}.demo_ids (jeton, reel)
     select a.j, c.id::text from jsonb_to_recordset(p_attendus) as a(j text, c text, r bigint)
-    join ${S}.demo_cles(p_table, p_dossier, p_colonnes) c on c.cle = a.c and c.rang = a.r
+    join ${S}.demo_cles(p_table, p_dossier, p_colonnes, p_connues) c on c.cle = a.c and c.rang = a.r
     on conflict (jeton) do update set reel = excluded.reel;
   get diagnostics m = row_count;
-  if m <> n then raise exception 'Démonstration : % ligne(s) de % reconnue(s) sur %', m, p_table, n; end if;
+  if m <> n then
+    raise exception 'Démonstration : % ligne(s) de % reconnue(s) sur %', m, p_table, n::text
+      || coalesce((select ' (colonnes que le script ne connaît pas : ' || string_agg(a.attname::text, ', ' order by a.attnum) || ')'
+                     from pg_attribute a where p_connues is not null and a.attrelid = format('public.%I', p_table)::regclass
+                      and a.attnum > 0 and not a.attisdropped and not a.attname = any(p_connues)), '');
+  end if;
   return n;
 end $F$;
 create or replace function ${S}.demo_geste(p_tag text, p_sql text, p_attendu integer) returns void language plpgsql as $F$
@@ -189,7 +216,11 @@ function jouer(etape: string, gestes: readonly Geste[]) {
   script.push(`-- ${etape}`)
   for (const g of gestes) script.push(`select pg_temp.demo_geste(${lit(g.tag)}, ${lit(g.sql)}, ${g.attendu ?? 'null'});`)
 }
-/** Reconnaît les lignes nouvelles de tables que la base a tirées, sur la réplique puis, par le script, en production. */
+/** Reconnaît les lignes nouvelles de tables que la base a tirées, sur la réplique puis, par le script, en production. Une liste :
+ *  les seules colonnes de la clé. `null` : toutes les colonnes de la table (hors identifiant, horodatages et défauts tirés), que
+ *  le script NOMME (`p_connues`, relevées ici dans le catalogue de la réplique) ; en production, une colonne qu'une migration a
+ *  posée depuis n'entre dans la clé que remplie (ni nulle, ni à son défaut) : la ligne entière reste jugée, mais une colonne
+ *  neuve laissée vide ne casse plus le script (25/12/2026 : collé après la 13, la 14, la 15 ou la 69, il se refusait). */
 const CAPTURES: Record<string, string[] | null> = {
   factures_emises: ['numero', 'type', 'date_emission'],
   encaissements_factures: ['facture_id', 'date_encaissement', 'montant', 'moyen', 'ligne_bancaire_id', 'annule_id'],
@@ -203,7 +234,10 @@ function capturer(...tables: (keyof typeof CAPTURES)[]) {
     const cols = CAPTURES[t] === null ? 'null' : `array[${CAPTURES[t]!.map((c) => lit(c)).join(',')}]`
     const attendus = requete(`select demo_gen.demo_jetonner(${lit(t)}, '${DOSSIER}', ${cols})`)
     if (JSON.parse(attendus).length === 0) continue
-    script.push(`select pg_temp.demo_retrouver(${lit(t)}, '${DOSSIER}', ${cols}, $J$${attendus}$J$::jsonb);`)
+    const connues = CAPTURES[t] === null
+      ? `, array[${requete(`select string_agg(quote_literal(attname), ',' order by attnum) from pg_attribute where attrelid = 'public.${t}'::regclass and attnum > 0 and not attisdropped`)}]`
+      : ', null'
+    script.push(`select pg_temp.demo_retrouver(${lit(t)}, '${DOSSIER}', ${cols}, $J$${attendus}$J$::jsonb${connues});`)
   }
 }
 
@@ -225,7 +259,7 @@ create function demo_gen.demo_jetonner(p_table text, p_dossier uuid, p_colonnes 
 declare base integer; r jsonb;
 begin
   select count(*) into base from demo_gen.demo_ids;
-  with c as (select x.*, row_number() over (order by x.cle, x.rang) as k from demo_gen.demo_cles(p_table, p_dossier, p_colonnes) x),
+  with c as (select x.*, row_number() over (order by x.cle, x.rang) as k from demo_gen.demo_cles(p_table, p_dossier, p_colonnes, null) x),
        i as (insert into demo_gen.demo_ids (jeton, reel) select 'dddddddd-dddd-4ddd-addd-' || lpad((base + 100 + c.k)::text, 12, '0'), c.id::text from c returning jeton, reel)
   select coalesce(jsonb_agg(jsonb_build_object('j', i.jeton, 'c', c.cle, 'r', c.rang) order by c.k), '[]') into r from i join c on c.id::text = i.reel;
   return r;
