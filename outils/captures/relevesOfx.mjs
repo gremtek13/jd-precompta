@@ -29,6 +29,13 @@ export const RELEVES_OFX = {
     texte: OFX_FICTIF([['20261104', 980, 'VIR CPAM TIERS PAYANT NOVEMBRE'], ['20261112', -312, 'PRLV ASSURANCE PRO SANTE']],
       { debut: '20261101', fin: '20261130', solde: 7568, au: '20261130' }),
   },
+  // IMPORT-TARDIF-Q1 (A) (25/12/2026) : une opération du 13/08, que le relevé d'août, clos et contrôlé sous `banc-convention` (et qui
+  // tient ; celui de septembre ne tient déjà plus), ne porte pas. L'aperçu la dit « dans des jours qu’un relevé contrôlé couvre
+  // déjà ». Un QIF : ni solde ni contrôle à lui.
+  tardif: {
+    name: 'releve-fictif-aout-oublie.qif', mimeType: 'application/octet-stream', signes: ['-64,20'],
+    texte: '!Type:Bank\r\nD13/08/2026\r\nT-64,20\r\nPCB QUINCAILLERIE TARDIVE\r\n^\r\n',
+  },
   qif: {
     name: 'releve-fictif-octobre-2026.qif', mimeType: 'application/octet-stream', signes: ['1 250,40', '-45,90'],
     texte: '!Type:Bank\r\nD15/10/2026\r\nT1250,40\r\nPVIR CPAM TIERS PAYANT OCTOBRE\r\n^\r\nD20/10/2026\r\nT-45,90\r\nPCB PHARMACIE CENTRALE\r\n^\r\n',

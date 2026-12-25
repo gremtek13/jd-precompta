@@ -397,11 +397,17 @@ const GESTES = [
   {
     nom: 'gestes/deposer-un-avis', chemin: '#/dossiers/d1/cotisations', ecrit: true,
     jouer: async (page) => {
+      // L'écoute du choix de fichier s'arme AVANT la frappe, avec un aller-retour entre les deux : Playwright n'active
+      // l'interception qu'à l'abonnement, et un `Space` parti dans le même instant ouvrait parfois le sélecteur sans que
+      // l'évènement ne revienne (2 fois sur 10, le champ focalisé, actif, et le `click` bien reçu).
+      const choixAttendu = page.waitForEvent('filechooser', { timeout: 15000 })
+      choixAttendu.catch(() => {})
       await page.getByRole('button', { name: 'Ajouter', exact: true }).focus()
       await page.keyboard.press('Tab')
       const atteint = await page.evaluate(() => document.activeElement?.id)
       if (atteint !== 'avis-de-cotisation') throw new Error(`Tab depuis « Ajouter » mène à « ${atteint ?? 'rien'} », pas au dépôt de l’avis`)
-      const [choix] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), page.keyboard.press('Space')])
+      await page.keyboard.press('Space')
+      const choix = await choixAttendu
       await choix.setFiles({ name: 'avis-urssaf.pdf', mimeType: 'application/pdf', buffer: await releveEnPdf(['Avis d’appel fictif du banc']) })
       await page.getByText(/L’avis est déposé/).first().waitFor({ timeout: 15000 })
       await uneSeuleFois(page, 0, 'insert documents_divers')

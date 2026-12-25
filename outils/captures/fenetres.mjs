@@ -127,12 +127,22 @@ let nonJouees = 0
 let sansFenetre = 0
 let jugees = 0
 let rendusAilleurs = 0
-for (const { dossier, onglet, chemin, nom, apres } of visites.filter((v) => v.nom.startsWith(prefixe))) {
+let baissees = 0
+for (const { dossier, onglet, chemin, nom, apres, drapeau } of visites.filter((v) => v.nom.startsWith(prefixe))) {
   if (!apres) continue
   try {
     // Le chargement aussi : un banc engorgé qui n'ouvre pas la page dans les 30 s fait une visite non jouée, pas la fin du passage.
     await page.goto(`${BASE_DU_BANC}${chemin ?? `#/dossiers/${dossier}/${onglet}`}`)
     await attendreLEtat(page)
+    // Une visite derrière un drapeau baissé ne se joue pas, comme dans debordements.mjs : la balise `banc-drapeaux` dit ce qui est levé.
+    if (drapeau) {
+      const leves = (await page.locator('meta[name="banc-drapeaux"]').getAttribute('content', { timeout: 3000 }).catch(() => null)) ?? ''
+      if (!leves.split(',').includes(drapeau)) {
+        baissees += 1
+        console.log(`${nom} : non jouée (drapeau baissé : servir avec BANC_DRAPEAUX=${drapeau})`)
+        continue
+      }
+    }
     await apres(page)
   } catch (e) {
     nonJouees += 1
@@ -197,5 +207,5 @@ await navigateur.close()
 console.log(`\n— Notées (pas des fautes) —\n${notees.join('\n') || 'aucune'}`)
 console.log(`\n— Fautes —\n${fautes.join('\n') || 'aucune'}`)
 console.log(`\nFenêtres atteintes (noms distincts) : ${atteintes.size}\n${[...atteintes.keys()].sort().map((n) => `  · ${n}`).join('\n')}`)
-console.log(`\n${fautes.length} fenêtre(s) en faute sur ${jugees} jugée(s), à ${largeur} px, passe ${passe} ; ${rendusAilleurs} dont l’ouvreur a quitté la page, le focus rendu dans la page ; ${sansFenetre} visite(s) sans fenêtre, ${nonJouees} non jouée(s).`)
+console.log(`\n${fautes.length} fenêtre(s) en faute sur ${jugees} jugée(s), à ${largeur} px, passe ${passe} ; ${rendusAilleurs} dont l’ouvreur a quitté la page, le focus rendu dans la page ; ${sansFenetre} visite(s) sans fenêtre, ${nonJouees} non jouée(s)${baissees ? `, ${baissees} derrière un drapeau baissé` : ''}.`)
 process.exitCode = fautes.length > 0 ? 1 : 0
