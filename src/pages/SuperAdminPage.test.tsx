@@ -43,6 +43,8 @@ const faux = vi.hoisted(() => ({
   ligneRendue: { id: 'c1' } as unknown,
   // La réponse d'une fonction qui réussit, quand le test la pose (l'avertissement de `delete-cabinet`) ; sinon `{ ok: true }`.
   reponse: null as Record<string, unknown> | null,
+  // Le compte des règles apprises « pour tout le cabinet » (`tiers_categories_cabinet`, une lecture `head`) : ce que la base rend.
+  regles: { count: 0, error: null } as { count: number | null; error: { message: string; code: string } | null },
 }))
 
 vi.mock('../lib/consommationDeLAssistant', async (importOriginal) => {
@@ -64,8 +66,9 @@ vi.mock('../lib/supabase', () => ({
         eq: () => chaine,
         order: () => chaine,
         range: () => chaine,
-        then: (suite: (r: { data: unknown[]; error: null; count: number }) => unknown) =>
-          Promise.resolve({ data: lignes, error: null, count: lignes.length }).then(suite),
+        then: (suite: (r: unknown) => unknown) => Promise.resolve(table === 'tiers_categories_cabinet'
+          ? { data: null, error: faux.regles.error, count: faux.regles.count }
+          : { data: lignes, error: null, count: lignes.length }).then(suite),
       })
       return chaine
     },
@@ -117,6 +120,7 @@ beforeEach(() => {
   faux.misesAJour = []
   faux.ligneRendue = { id: 'c1' }
   faux.reponse = null
+  faux.regles = { count: 0, error: null }
 })
 
 // Une porte laissée par un test qui échoue ne doit pas faire échouer les suivants.
@@ -379,6 +383,29 @@ describe('SuperAdminPage — le parcours d’un cabinet neuf, relu', () => {
     await act(async () => { confirmer.click(); confirmer.click() })
     expect(faux.appels.filter((a) => a.nom === 'delete-cabinet')).toHaveLength(1)
     await liberer()
+  })
+
+  // Relecture adverse du 25/12/2026 : la confirmation ne nommait pas les règles apprises « pour tout le cabinet », qui retiennent le
+  // cabinet en base tant que la préparée n° 101 n'est pas collée (lib/suppressionDuCabinet.ts) ; leur compte lu, ou dit illisible.
+  it('la confirmation nomme les règles apprises « pour tout le cabinet » : leur compte, qui retient le cabinet', async () => {
+    faux.cabinets = [UN_CABINET]
+    faux.plafonds = [{ cabinet_id: 'c1', limite_ia_alerte_usd: null, limite_ia_blocage_usd: null }]
+    faux.regles = { count: 3, error: null }
+    await act(async () => { render(<SuperAdminPage />) })
+    await act(async () => { screen.getByRole('button', { name: 'Supprimer' }).click() })
+    expect(await screen.findByText(/3 règles de catégorie apprises « pour tout le cabinet » le retiennent encore en base : tant qu’elles restent, la suppression est refusée/)).toBeTruthy()
+  })
+  it('aucune règle : la confirmation le dit ; le compte refusé : elle dit qu’il n’a pas pu être lu, jamais zéro', async () => {
+    faux.cabinets = [UN_CABINET]
+    faux.plafonds = [{ cabinet_id: 'c1', limite_ia_alerte_usd: null, limite_ia_blocage_usd: null }]
+    await act(async () => { render(<SuperAdminPage />) })
+    await act(async () => { screen.getByRole('button', { name: 'Supprimer' }).click() })
+    expect(await screen.findByText(/Il n’a appris aucune règle de catégorie « pour tout le cabinet »\./)).toBeTruthy()
+    await act(async () => { screen.getByRole('button', { name: 'Annuler' }).click() })
+    faux.regles = { count: null, error: { message: 'permission denied for table tiers_categories_cabinet', code: '42501' } }
+    await act(async () => { screen.getByRole('button', { name: 'Supprimer' }).click() })
+    expect(await screen.findByText(/Ses règles de catégorie apprises « pour tout le cabinet » n’ont pas pu être comptées/)).toBeTruthy()
+    expect(screen.queryByText(/aucune règle de catégorie/)).toBeNull()
   })
 
   // Relecture adverse du 13/12/2026 : sur une réponse perdue, la suppression a pu aboutir. La fenêtre restait ouverte sur un cabinet

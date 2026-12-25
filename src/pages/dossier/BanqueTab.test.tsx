@@ -2125,6 +2125,22 @@ describe('BanqueTab — l’import d’un relevé par compte bancaire (MCB2)', (
     expect(screen.getByRole('button', { name: /Importer 2 lignes/ }).hasAttribute('disabled')).toBe(true)
   })
 
+  // Relecture adverse du 25/12/2026 : l'écran passait `controlesReleves ?? []` à `refusDuNomDuFichier` — les contrôles illisibles, le
+  // nom du fichier n'était jugé que contre les mouvements, et un relevé sans contrôle à écrire restait importable sous un compte.
+  it('les contrôles du dossier illisibles : l’import sous un compte ne part pas, et le dit', async () => {
+    avecComptes(PRINCIPAL, SECOND)
+    faux.controlesReleves = null
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    rendre()
+    await deposer(CSV, 'releve-avril.csv')
+    await choisir('cb-s')
+    expect(screen.getByText(/^Les relevés déjà importés n’ont pas été lus en entier : l’import ne sait pas si le nom de ce fichier/)).toBeTruthy()
+    const bouton = screen.getByRole('button', { name: BOUTON_D_IMPORT })
+    expect(bouton.hasAttribute('disabled')).toBe(true)
+    await act(async () => { bouton.click() })
+    expect(lot()).toHaveLength(0)
+  })
+
   // LA RÉPÉTITION EN BASE (25/12/2026, outils/repetition/importsEnBase.mts) : le contrôle d'un relevé de mai, remplacé par celui de
   // juin sous le même nom de fichier, sans un mot ; une opération d'avant l'ouverture du compte, refusée par la base au clic seulement.
   it('le nom d’un autre relevé du dossier se refuse avant le clic : son contrôle serait remplacé', async () => {

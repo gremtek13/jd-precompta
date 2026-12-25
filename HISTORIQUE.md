@@ -62486,3 +62486,17 @@ Dans `fonctionsEnBase.mts`, le cycle de vie suit le 210 : un 213 sur une cinqui�
 écarté « autre_objet », un 210 d'une facture inconnue écarté « facture_inconnue », rien gardé ; `pa-retirer` compte les statuts gardés. Le seul défaut
 de la passe reste `dc-final` (la règle apprise « pour tout le cabinet », établie le même jour). Non joués : l'identifiant mal formé de `superpdp-sync`
 (sans base : la suite le tient) et la marque de la pièce jumelle.
+
+### 25/12/2026 — QUATRE RESTES DE LA RELECTURE ADVERSE (L'IMPORT SOUS UN COMPTE, L'ESSAI DE LA 101, LA CONFIRMATION D'UN CABINET)
+
+(Agent dev, sans migration, la 101 inchangée, md5 449f0197….) (1) `refusDesDatesHorsDuCompte` disait des opérations des deux côtés « du <la plus
+ancienne> au <la plus récente> », un intervalle qui englobait toute la période du compte, et deux du même jour « du X au X » : chaque groupe
+se dit à part (combien avant l'ouverture, la plus ancienne ; combien après la clôture, la plus récente), un seul jour « le X », l'accord par
+`accorderLeGroupe` et `formeDuGroupe`. (2) `refusDuNomDuFichier` recevait encore `controlesReleves ?? []` : les contrôles illisibles, un
+relevé de l'autre compte connu par son seul contrôle passait ; nul refuse désormais sous un compte, comme `refusDuNomDUnAutreReleve`. (3)
+`reglesDuCabinetAvecLui.sql` ne prouvait que la retenue par un dossier : RC-7 (un cabinet sans dossier qui a un membre reste retenu par
+`cabinet_admins_cabinet_id_fkey`, la contrainte nommée), RC-8 et la mutation M2 (cette clé en cascade) ; joué sur une copie de c182_334, en
+attente sans la 101, puis 0 en faute sur 8, deux mutations sur deux qui mordent ; aucune empreinte de l'essai gardée ailleurs. (4) La
+confirmation de « Supprimer » un cabinet nomme ses règles apprises « pour tout le cabinet », comptées sous la session du super-administrateur
+(`lib/reglesDuCabinetLecture.ts`), illisibles dites, jamais zéro ; `REGLES_PARTENT_AVEC_LE_CABINET_EN_BASE` baissé (elles retiennent le
+cabinet) à lever avec la 101 (elles partent avec lui) ; `delete-cabinet` inchangée. Chaque test vu rouge d'abord.

@@ -100,6 +100,18 @@ describe('le nom d’un fichier de relevé, unique dans le dossier (MCB-Q6)', ()
     expect(refusDuNomDuFichier('releve-mars.csv', { cas: 'tout_le_dossier' }, lignes, controles, { etat: 'sans_objet' })).toBeNull()
     expect(refusDuNomDuFichier(null, sousS, lignes, controles, lus(PRINCIPAL, SECOND))).toBeNull()
   })
+  // Relecture adverse du 25/12/2026 : l'écran passait `controlesReleves ?? []`, et une lecture des contrôles ratée laissait l'import
+  // offert sous un compte — un relevé de l'autre compte connu par son seul contrôle passait. Nul tombe du côté fermé.
+  it('les contrôles du dossier illisibles : refusé sous un compte, du côté fermé', () => {
+    expect(refusDuNomDuFichier('releve-avril.csv', sousS, [], null, lus(PRINCIPAL, SECOND)))
+      .toBe('Les relevés déjà importés n’ont pas été lus en entier : l’import ne sait pas si le nom de ce fichier est déjà celui '
+        + 'd’un relevé d’un autre compte du dossier. Rechargez la page.')
+    // Les mouvements disent déjà l'autre compte : ce refus-là, plus précis, l'emporte.
+    expect(refusDuNomDuFichier('releve-mars.csv', sousS, lignes, null, lus(PRINCIPAL, SECOND))).toMatch(/^Le relevé « releve-mars\.csv »/)
+    // Sans compte à juger, ou sans nom de fichier, rien ne se juge.
+    expect(refusDuNomDuFichier('releve-avril.csv', { cas: 'tout_le_dossier' }, [], null, { etat: 'sans_objet' })).toBeNull()
+    expect(refusDuNomDuFichier(null, sousS, [], null, lus(PRINCIPAL, SECOND))).toBeNull()
+  })
 })
 
 // LA RÉPÉTITION EN BASE (outils/repetition/importsEnBase.mts, 25/12/2026) : deux relevés de mois différents sous le même nom de fichier
@@ -142,6 +154,22 @@ describe('les dates du fichier hors de la période du compte', () => {
         + 'période (du 01/05/2026 au 20/05/2026), et la base refuserait tout le relevé. Importez-le sous le compte dont il est '
         + 'l’extrait, ou corrigez les dates du compte dans la carte « Comptes bancaires » de l’onglet Informations.')
     expect(refusDesDatesHorsDuCompte(['2026-12-01'], borne)).toMatch(/1 opération de ce fichier tombe hors de cette période \(le 01\/12\/2026\)/)
+  })
+  // Relecture adverse du 25/12/2026 : des deux côtés, la phrase disait « du 01/05/2026 au 01/12/2026 », un intervalle qui englobait
+  // toute la période du compte ; deux opérations du même jour, « du X au X ».
+  it('des deux côtés de la période : chaque groupe dit à part, compté, la plus ancienne et la plus récente nommées', () => {
+    expect(refusDesDatesHorsDuCompte(['2026-12-01', '2026-05-01', '2026-06-10', '2026-05-20', '2026-12-15'], borne))
+      .toBe('Le compte « Compte épargne pro » est tenu du 01/06/2026 au 30/11/2026 : 4 opérations de ce fichier tombent hors de cette '
+        + 'période (2 avant son ouverture, la plus ancienne le 01/05/2026 ; 2 après sa clôture, la plus récente le 15/12/2026), et la '
+        + 'base refuserait tout le relevé. Importez-le sous le compte dont il est l’extrait, ou corrigez les dates du compte dans la '
+        + 'carte « Comptes bancaires » de l’onglet Informations.')
+    expect(refusDesDatesHorsDuCompte(['2026-05-01', '2026-12-01'], borne))
+      .toMatch(/2 opérations de ce fichier tombent hors de cette période \(1 avant son ouverture, le 01\/05\/2026 ; 1 après sa clôture, le 01\/12\/2026\)/)
+  })
+  it('deux opérations du même jour : « le X », jamais « du X au X »', () => {
+    expect(refusDesDatesHorsDuCompte(['2026-05-01', '2026-05-01'], borne))
+      .toMatch(/2 opérations de ce fichier tombent hors de cette période \(le 01\/05\/2026\)/)
+    expect(refusDesDatesHorsDuCompte(['2026-12-02', '2026-12-02', '2026-12-02'], borne)).not.toMatch(/du 02\/12\/2026 au 02\/12\/2026/)
   })
   it('passe : dans la période, un compte sans dates, un dossier sans compte encore, rien à importer', () => {
     expect(refusDesDatesHorsDuCompte(['2026-06-01', '2026-11-30'], borne)).toBeNull()

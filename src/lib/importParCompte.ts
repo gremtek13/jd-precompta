@@ -1,6 +1,6 @@
 import type { CompteBancaire } from './comptesBancaires'
 import { formatDate } from './format'
-import { accorder } from './pluriel'
+import { accorderLeGroupe, formeDuGroupe, nombreEcrit } from './pluriel'
 
 // L'IMPORT D'UN RELEVÉ PAR COMPTE BANCAIRE (ligne 26.6, lot MCB2 ; MCB-Q1 à Q8, tranchées le 11/11/2026). Le récit :
 // HISTORIQUE.md, « 11/11/2026 — L'IMPORT D'UN RELEVÉ PAR COMPTE BANCAIRE (MCB2) ». Ce module pur décide, avant le clic :
@@ -101,18 +101,27 @@ export function partDuCompte<T extends { compte_bancaire_id?: string | null }>(l
 
 /** Le refus d'un fichier qui porte le nom d'un relevé d'un AUTRE compte du dossier (MCB-Q6 : un nom est unique dans le
  *  dossier), dit avant le clic ; nul sinon. Le même nom sous le MÊME compte reste un relevé redéposé, que le dédoublonnage
- *  reconnaît. */
+ *  reconnaît. `controles` : ceux du dossier lus en entier, ou nul — une lecture ratée refuse l'import sous un compte. */
 export function refusDuNomDuFichier(
   nom: string | null,
   c: CompteDeLImport,
   lignes: readonly { source_fichier: string | null; compte_bancaire_id?: string | null }[],
-  controles: readonly { source_fichier: string | null; compte_bancaire_id?: string | null }[],
+  controles: readonly { source_fichier: string | null; compte_bancaire_id?: string | null }[] | null,
   lecture: LectureDesComptes,
 ): string | null {
   if (nom === null || c.cas !== 'compte') return null
-  const autre = [...lignes, ...controles].find((l) => l.source_fichier === nom && l.compte_bancaire_id != null
+  const autre = [...lignes, ...(controles ?? [])].find((l) => l.source_fichier === nom && l.compte_bancaire_id != null
     && l.compte_bancaire_id !== c.compte.id)
-  if (!autre) return null
+  if (!autre) {
+    // Les contrôles illisibles (nuls) : le nom n'a été jugé que contre les mouvements, et un relevé de l'autre compte peut n'être
+    // connu que par son contrôle — l'import tombe du côté fermé, comme `refusDuNomDUnAutreReleve` (relecture adverse du 25/12/2026 :
+    // l'écran passait une liste vide, et l'import restait offert).
+    if (controles === null) {
+      return 'Les relevés déjà importés n’ont pas été lus en entier : l’import ne sait pas si le nom de ce fichier est déjà celui '
+        + 'd’un relevé d’un autre compte du dossier. Rechargez la page.'
+    }
+    return null
+  }
   const libelle = lecture.etat === 'lus' ? lecture.comptes.find((k) => k.id === autre.compte_bancaire_id)?.libelle : undefined
   return `Le relevé « ${nom} » est déjà importé sous ${libelle === undefined ? 'un autre compte bancaire du dossier' : `le compte « ${libelle} »`} : `
     + `le nom d’un fichier de relevé est unique dans le dossier. S’il est bien l’extrait de « ${c.compte.libelle} », renommez le `
@@ -155,13 +164,22 @@ export function refusDesDatesHorsDuCompte(dates: readonly string[], c: CompteDeL
   if (c.cas !== 'compte') return null
   const { ouvert_le: ouvert, clos_le: clos, libelle } = c.compte
   if (ouvert === null && clos === null) return null
-  const hors = dates.map((d) => d.slice(0, 10)).filter((d) => (ouvert !== null && d < ouvert) || (clos !== null && d > clos)).sort()
-  if (hors.length === 0) return null
+  const lus = dates.map((d) => d.slice(0, 10))
+  const avant = lus.filter((d) => ouvert !== null && d < ouvert).sort()
+  const apres = lus.filter((d) => clos !== null && d > clos).sort()
+  const nombre = avant.length + apres.length
+  if (nombre === 0) return null
   const periode = ouvert !== null && clos !== null ? `du ${formatDate(ouvert)} au ${formatDate(clos)}`
     : ouvert !== null ? `depuis le ${formatDate(ouvert)}` : `jusqu’au ${formatDate(clos)}`
-  const lesquelles = hors.length === 1 ? `le ${formatDate(hors[0])}` : `du ${formatDate(hors[0])} au ${formatDate(hors[hors.length - 1])}`
-  return `Le compte « ${libelle} » est tenu ${periode} : ${accorder(hors.length, 'opération')} de ce fichier `
-    + `${hors.length > 1 ? 'tombent' : 'tombe'} hors de cette période (${lesquelles}), et la base refuserait tout le relevé. Importez-le `
+  // Relecture adverse du 25/12/2026 : des opérations des deux côtés s'écrivaient « du <la plus ancienne> au <la plus récente> », un
+  // intervalle qui englobait toute la période du compte ; deux opérations du même jour, « du X au X ». Chaque côté se dit à part.
+  const etendue = (ds: readonly string[]) => ds[0] === ds[ds.length - 1] ? `le ${formatDate(ds[0])}` : `du ${formatDate(ds[0])} au ${formatDate(ds[ds.length - 1])}`
+  const lesquelles = avant.length > 0 && apres.length > 0
+    ? `${nombreEcrit(avant.length)} avant son ouverture, ${formeDuGroupe(avant.length, `[|la plus ancienne ]le ${formatDate(avant[0])}`)} ; `
+      + `${nombreEcrit(apres.length)} après sa clôture, ${formeDuGroupe(apres.length, `[|la plus récente ]le ${formatDate(apres[apres.length - 1])}`)}`
+    : etendue(avant.length > 0 ? avant : apres)
+  return `Le compte « ${libelle} » est tenu ${periode} : ${accorderLeGroupe(nombre, 'opération[s] de ce fichier [tombe|tombent]')} `
+    + `hors de cette période (${lesquelles}), et la base refuserait tout le relevé. Importez-le `
     + 'sous le compte dont il est l’extrait, ou corrigez les dates du compte dans la carte « Comptes bancaires » de l’onglet Informations.'
 }
 

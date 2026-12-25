@@ -9,7 +9,11 @@ import ConfirmationSuppression from '../components/ConfirmationSuppression'
 import RestaurationCard from './RestaurationCard'
 import { extraireErreurFonction, MOTS_DES_REFUS_DES_FONCTIONS } from '../lib/invokeErreur'
 import { copieDuRefus } from '../lib/creationDesComptes'
-import { chefAConfirmerDuRefus, corpsDeLaSuppression, descriptionDeLaSuppressionAvecSonChef } from '../lib/suppressionDuCabinet'
+import {
+  chefAConfirmerDuRefus, corpsDeLaSuppression, descriptionDeLaSuppressionAvecSonChef, phraseDesReglesDuCabinet,
+  REGLES_PARTENT_AVEC_LE_CABINET_EN_BASE, type LectureDesReglesDuCabinet,
+} from '../lib/suppressionDuCabinet'
+import { compterLesReglesDuCabinet } from '../lib/reglesDuCabinetLecture'
 import { lireTout } from '../lib/lectureComplete'
 import { formatDate } from '../lib/format'
 import { messageErreur } from '../lib/messageErreur'
@@ -83,6 +87,9 @@ export default function SuperAdminPage() {
   // CABNEUF-Q1 (A) : l'adresse du comptable en chef que `delete-cabinet` demande de confirmer (un cabinet sans dossier, son chef
   // seul membre) ; tapée, elle part au second appel. Nulle tant que la fonction ne l'a pas nommée.
   const [chefAConfirmer, setChefAConfirmer] = useState<string | null>(null)
+  // Les règles apprises « pour tout le cabinet » du cabinet à supprimer, comptées à l'ouverture de la confirmation, gardées AVEC
+  // l'identifiant lu (relecture adverse du 25/12/2026 : la confirmation ne les nommait pas) ; un autre cabinet repart « en cours ».
+  const [reglesDuCabinet, setReglesDuCabinet] = useState<{ cabinetId: string; lecture: LectureDesReglesDuCabinet } | null>(null)
   // Verrou de la suppression, en `useRef` (relecture adverse du 12/12/2026) : `enCours` ne grise le bouton qu'au rendu suivant,
   // et deux clics du même rendu envoyaient deux demandes — la seconde disait l'échec d'une suppression faite.
   const suppressionVerrou = useRef(false)
@@ -238,6 +245,22 @@ export default function SuperAdminPage() {
   }
 
   useEffect(() => { load() }, [])
+
+  const cabinetASupprimer = aSupprimer?.id ?? null
+  useEffect(() => {
+    if (cabinetASupprimer === null) return
+    // Le drapeau d'annulation se pose avant la première écriture : une confirmation refermée ou rouverte sur un autre cabinet
+    // n'écrit plus le compte du premier.
+    let annulee = false
+    compterLesReglesDuCabinet(cabinetASupprimer).then((lecture) => {
+      if (!annulee) setReglesDuCabinet({ cabinetId: cabinetASupprimer, lecture })
+    })
+    return () => { annulee = true }
+  }, [cabinetASupprimer])
+  const phraseDesRegles = phraseDesReglesDuCabinet(
+    reglesDuCabinet !== null && reglesDuCabinet.cabinetId === cabinetASupprimer ? reglesDuCabinet.lecture : { etat: 'en_cours' },
+    REGLES_PARTENT_AVEC_LE_CABINET_EN_BASE,
+  )
 
   // « Annuler », Échap ou la création réussie (relecture adverse du 12/12/2026) : la fenêtre se ferme sur une saisie vidée. Le
   // mot de passe est en clair (le super-administrateur le communique) : gardé, il réapparaissait au prochain « + Nouveau cabinet »,
@@ -601,7 +624,7 @@ export default function SuperAdminPage() {
         <ConfirmationSuppression
           key={`chef-${chefAConfirmer}`}
           titre="Supprimer ce cabinet et son comptable en chef"
-          description={descriptionDeLaSuppressionAvecSonChef(aSupprimer.nom, chefAConfirmer)}
+          description={`${descriptionDeLaSuppressionAvecSonChef(aSupprimer.nom, chefAConfirmer)}\n\n${phraseDesRegles}`}
           nomAttendu={chefAConfirmer}
           boutonLabel="Supprimer le cabinet et son chef"
           enCours={suppressionEnCours}
@@ -613,7 +636,7 @@ export default function SuperAdminPage() {
       {aSupprimer && chefAConfirmer === null && (
         <ConfirmationSuppression
           titre="Supprimer ce cabinet"
-          description={`Cette action supprime définitivement le cabinet « ${aSupprimer.nom} ». Impossible tant qu'il a encore des dossiers ou des membres d'équipe (retirez-les d'abord) ; sans dossier, et son comptable en chef seul dans l'équipe, son adresse vous est demandée ensuite : il part avec le cabinet.\n\nPartent avec lui, sans retour : sa charte et son logo, ses modules ouverts et les plafonds de son assistant, son modèle de plan comptable, le journal de consommation de son assistant et les attestations des copies de ses fichiers.`}
+          description={`Cette action supprime définitivement le cabinet « ${aSupprimer.nom} ». Impossible tant qu'il a encore des dossiers ou des membres d'équipe (retirez-les d'abord) ; sans dossier, et son comptable en chef seul dans l'équipe, son adresse vous est demandée ensuite : il part avec le cabinet.\n\nPartent avec lui, sans retour : sa charte et son logo, ses modules ouverts et les plafonds de son assistant, son modèle de plan comptable, le journal de consommation de son assistant et les attestations des copies de ses fichiers.\n\n${phraseDesRegles}`}
           nomAttendu={aSupprimer.nom}
           boutonLabel="Supprimer définitivement"
           enCours={suppressionEnCours}
