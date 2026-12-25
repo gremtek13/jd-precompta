@@ -48,7 +48,8 @@ const faux = vi.hoisted(() => ({
   // `{ error }`.
   refusSuppression: null as string | null,
   // Une insertion refusée par la base : rien n'est inséré, l'échec se lit dans `{ error }` (relecture du 12/12/2026).
-  refusInsertion: null as string | null,
+  // Une chaîne (le message seul), ou l'erreur entière telle que PostgREST la rend (son code compris : VALID-RAPP-Q3).
+  refusInsertion: null as string | { message: string; code: string } | null,
   // Une insertion que la base APPLIQUE, mais dont la réponse se perd (connexion coupée) : l'écran reçoit l'erreur du navigateur,
   // telle que supabase-js la porte, alors que les lignes sont en base (relecture adverse du 12/12/2026).
   coupureApresInsertion: false,
@@ -191,7 +192,7 @@ vi.mock('../../lib/supabase', async () => {
             faux.evenements.push(`${insertion ? 'insertion' : miseAJour ? 'mise-a-jour' : suppression ? 'suppression' : 'lecture'}:${table}`)
             if (insertion) {
               if (faux.refusInsertion) {
-                return Promise.resolve({ data: null, error: { message: faux.refusInsertion }, count: 0 }).then(suite)
+                return Promise.resolve({ data: null, error: typeof faux.refusInsertion === 'string' ? { message: faux.refusInsertion } : faux.refusInsertion, count: 0 }).then(suite)
               }
               faux.insertions.push({ table, lignes: insertion })
               // La base pose l'identifiant et la date de création de chaque ligne (`default now()`) : le faux aussi, sans
@@ -4457,5 +4458,82 @@ describe('EcrituresTab — le tiers d’une pièce « autre » d’un dossier de
     await act(async () => { regenerer.click() })
     await waitFor(() => expect(faux.insertions).toHaveLength(1))
     expect(new Set(libelles())).toEqual(new Set(['Mme PATIENTE FICTIVE']))
+  })
+})
+
+// LE CAS QUI A RÉVÉLÉ UN DÉFAUT DE PRODUCTION (VALID-RAPP-Q3, 25/12/2026) : un dossier à deux comptes bancaires, le second à son 512
+// propre (512100). « Générer » compose la ligne de banque d'une pièce payée par ce compte au 512 de CE compte (lib/banqueDuMouvement.ts,
+// `useBanquesDuDossier`), et celle d'une pièce payée par le principal au 512 du rôle. La base la refusait (23514, la garde des lignes
+// de pièce de PC4), pour tout l'envoi, tant que la préparée 76 (`banque_propre_des_pieces`) n'est pas appliquée : l'écran le dit en
+// clair (lib/refusDeLaBanquePropre.ts), jamais « le plan de ce dossier tient le rôle « banque » au compte « 512000 » ». Le faux
+// n'applique pas la garde : il rend le refus quand le test le pose, au texte et au code de la base. Comptes et pièces FICTIFS.
+describe('EcrituresTab — une pièce payée par un second compte au 512 propre (VALID-RAPP-Q3)', () => {
+  const COMPTES = [
+    { id: 'cb-p', dossier_id: 'dossier-de-test', libelle: 'Compte principal', principal: true, fin_d_identifiant: null, compte: null, compte_propre_depuis: null, ouvert_le: null, clos_le: null },
+    { id: 'cb-s', dossier_id: 'dossier-de-test', libelle: 'Compte pro bis', principal: false, fin_d_identifiant: null, compte: '512100', compte_propre_depuis: '2025-01-01', ouvert_le: null, clos_le: null },
+  ]
+  const REFUS = {
+    code: '23514',
+    message: 'Une ligne de pièce au compte « 512100 » : sous cette racine, le plan de ce dossier tient le rôle « banque » au compte « 512000 ».',
+  }
+  const deuxPieces = () => ({
+    comptes_bancaires: COMPTES,
+    pieces: [piece({ id: 'p1' }), piece({ id: 'p2', tiers: 'FOURNISSEUR BIS', montant_ttc: 80 })],
+    lignes_bancaires: [
+      paiement({ compte_bancaire_id: 'cb-p' }),
+      paiement({ id: 'l-second', piece_id: 'p2', date: '2025-04-02', montant: -80, compte_bancaire_id: 'cb-s' }),
+    ],
+  })
+  const banqueDe = (pieceId: string) => faux.insertions[0].lignes
+    .filter((l) => l.piece_id === pieceId && String(l.compte).startsWith('512')).map((l) => [l.compte, l.sens, l.montant, l.ligne_bancaire_id])
+
+  it('« Générer » écrit la banque de chaque pièce au 512 du compte de son mouvement : 512000 pour le principal, 512100 pour le second', async () => {
+    poser(deuxPieces())
+    monter()
+    const bouton = await screen.findByRole('button', { name: /Générer les écritures manquantes \(2\)/ })
+    await act(async () => { bouton.click() })
+    expect(faux.insertions).toHaveLength(1)
+    expect(banqueDe('p1')).toEqual([['512000', 'credit', 120, 'l-paiement']])
+    expect(banqueDe('p2')).toEqual([['512100', 'credit', 80, 'l-second']])
+  })
+
+  it('le refus de la base, pour tout l’envoi, se dit en clair : rien d’écrit, les autres pièces retenues, aucun plan à régler', async () => {
+    poser(deuxPieces())
+    faux.refusInsertion = REFUS
+    monter()
+    const bouton = await screen.findByRole('button', { name: /Générer les écritures manquantes \(2\)/ })
+    await act(async () => { bouton.click() })
+    expect(faux.insertions).toHaveLength(0)
+    expect(await screen.findByText(/^Rien n’a été écrit : la base n’accepte pas encore une ligne de banque au compte « 512100 »/)).toBeDefined()
+    expect(screen.getByText(/celles des autres pièces de ce clic sont retenues avec elle\.$/)).toBeDefined()
+    expect(screen.queryByText(/le plan de ce dossier tient le rôle/)).toBeNull()
+  })
+
+  it('le même refus, sans compte bancaire au 512 propre, reste le texte de la base', async () => {
+    poser({ ...deuxPieces(), comptes_bancaires: COMPTES.map((c) => ({ ...c, compte: null, compte_propre_depuis: null })) })
+    faux.refusInsertion = REFUS
+    monter()
+    const bouton = await screen.findByRole('button', { name: /Générer les écritures manquantes \(2\)/ })
+    await act(async () => { bouton.click() })
+    expect(await screen.findByText(REFUS.message)).toBeDefined()
+  })
+
+  it('« Régénérer » d’une pièce du second compte écrite au 512 du rôle : l’écriture d’avant retirée, le refus dit, sans « relancez »', async () => {
+    poser({
+      comptes_bancaires: COMPTES,
+      pieces: [piece({ id: 'p2', tiers: 'FOURNISSEUR BIS', montant_ttc: 80 })],
+      lignes_bancaires: [paiement({ id: 'l-second', piece_id: 'p2', date: '2025-04-02', montant: -80, compte_bancaire_id: 'cb-s' })],
+      ecritures_brouillon: [
+        ecriture({ id: 'e1', piece_id: 'p2', date: '2025-04-02', montant: 80, libelle: 'FOURNISSEUR BIS' }),
+        ecriture({ id: 'e2', piece_id: 'p2', date: '2025-04-02', compte: '512000', sens: 'credit', montant: 80, libelle: 'FOURNISSEUR BIS', ligne_bancaire_id: 'l-second' }),
+      ],
+    })
+    faux.refusInsertion = REFUS
+    monter()
+    const regenerer = await screen.findByRole('button', { name: 'Régénérer' })
+    await act(async () => { regenerer.click() })
+    expect(await screen.findByText(/^L’écriture d’avant de cette pièce est retirée, mais la nouvelle n’a pas pu s’écrire : la base n’accepte pas encore une ligne de banque au compte « 512100 »/)).toBeDefined()
+    expect(screen.queryByText(/relancez « Régénérer »/)).toBeNull()
+    expect(screen.queryByText(/le plan de ce dossier tient le rôle/)).toBeNull()
   })
 })

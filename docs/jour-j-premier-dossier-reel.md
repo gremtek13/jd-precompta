@@ -41,7 +41,7 @@ marque ce qui n'a pas pu être établi.
 
 - **1.1 Les migrations préparées.** En production : la n° 57 (333) et la n° 64 (334), collées le 24/12/2026 ; avant elles les
   n° 61, 60 et 62 (330 à 332). **La n° 63 n'est PAS en base.** Restent, dans l'ordre de la chaîne (`outils/preparees/tableau.json` :
-  12 à 18, 29, 63, 65, 73, 66, 67, 68, 69, 70, 71, 72, 20 ; e7a à part), chacune avec ses gestes :
+  12 à 18, 29, 63, 65, 73, 66, 67, 68, 69, 70, 71, 72, 74, 76, 75, 20 ; e7a à part), chacune avec ses gestes :
   - **63** `piece_citee_par_une_ecriture_libre_figee` (PIECECITEE-migration (A)) : la session, par l'outil ;
   - **65** `part_professionnelle_des_biens` (MIXTE-migration (A)) : la session, par l'outil, le jour où
     `PART_PROFESSIONNELLE_DES_BIENS_PREVUE` se lève (l'écran de MIXTE3 est écrit) ; **73** `acquisition_avant_les_parts_des_biens`
@@ -58,11 +58,20 @@ marque ce qui n'a pas pu être établi.
     même commit, `extract-piece` redéployée ;
   - **72** `empreinte_unique_au_dossier` (COURSES-BASE-Q1) : les trois constantes `EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE` levées
     (l'application, `receive-email`, `plateforme-agreee`), `receive-email` PUIS `plateforme-agreee` redéployées, et seulement ensuite la
-    migration, par l'outil.
+    migration, par l'outil ;
+  - **74** `caisse_hors_des_pieces_reglees_par_le_releve` (COURSES2-Q1, fiche CAISSE74-migration) : par l'outil, puis
+    `CAISSE_HORS_DES_PIECES_REGLEES_EN_BASE` levé dans le commit qui la range ;
+  - **76** `banque_propre_des_pieces` (VALID-RAPP-Q3), **avant la 75** : par l'outil (son retour aussi). Sans elle, dans un dossier à
+    deux comptes dont le second tient son 512 propre, la ligne de banque d'une pièce payée par ce compte est refusée (23514) : « Générer »
+    n'écrit rien pour tout le dossier, « Régénérer » retire l'écriture d'avant sans écrire la nouvelle, « Associer » laisse le
+    rapprochement sans sa ligne de banque — l'écran le dit (`lib/refusDeLaBanquePropre.ts`), sans remède possible avant elle ;
+  - **75** `rapprochements_des_pieces_a_la_validation` (VALID-RAPP-Q1) : par l'outil, son retour à coller ; APRÈS la 76, sans quoi
+    la validation de l'exercice d'un tel dossier se refuse sans que rien ne puisse écrire la ligne qui manque.
   À chaque déploiement qui touche les deux, **toujours `receive-email` avant `extract-piece`**. Preuve : le bloc A rend 334 plus le
   nombre de migrations appliquées, puis les trois contrôles de l'export. Si on l'oublie : rien ne casse — la 63 laisse ouverte la
   fenêtre de P3-INTEG ; sans la 69, un compte ouvert en cours d'année n'a pas son solde d'ouverture écrit ; sans la 72, deux onglets qui
-  déposent le même fichier au même instant font deux pièces. Toute migration posée après l'étape 3 coûte un bouton par essai rejoué :
+  déposent le même fichier au même instant font deux pièces ; sans la 76, un praticien à deux comptes dont le second a son 512 propre
+  ne voit aucune écriture générée dès qu'une pièce de ce compte est payée — c'est la seule qui CASSE ce dossier-là. Toute migration posée après l'étape 3 coûte un bouton par essai rejoué :
   tout se pose avant. Ne concernent pas ce dossier : la n° 29 (étape 4.6 seulement), la n° 20 (double authentification exigée en base,
   après le MVP, SEC2-Q1), les préparées des sociétés (12 à 18) et e7a.
 - **1.2 `receive-email` et `agent-comptable` redéployées : FAIT** (`agent-comptable` v79 le 20/12/2026 au commit `3bb83223` ;
@@ -158,7 +167,8 @@ les lignes retirées.
   code NAF (saisi, ou lu de SIRENE sur un clic), l'identité légale. Onglet TVA, carte « Statut de TVA » : exonéré, « art. 261, 4, 1°
   du CGI » (soins des professions médicales et paramédicales). Le modèle comptable reste en trésorerie. Informations, carte « Comptes
   bancaires » : un compte par compte professionnel, leur nombre vérifié avec le praticien (MVP-BANQUES-Q1) ; dès deux comptes,
-  l'import ne devine pas. Cotisations : la date de début d'activité et la caisse, sans quoi l'estimation se tait. Carte « Source des
+  l'import ne devine pas. **Deux comptes ou plus** : les pièces payées par un second compte qui tient son 512 propre (512100…) ne
+  s'écrivent qu'avec la 76 en base (1.1) : elle s'applique avant le premier import du relevé de ce compte. Cotisations : la date de début d'activité et la caisse, sans quoi l'estimation se tait. Carte « Source des
   ventes » : ne basculer que si le praticien facturera depuis son espace, irréversible dès la première facture. Preuve : le bloc E.
 - **4.2 L'accès du praticien.** Onglet Accès, « Donner un accès client », son adresse. Cases proposées : « Dossier » (sans elle, il ne
   lit que ses propres dépôts), « Banque » (« Ma banque », l'import de ses paiements de l'assurance maladie), « Documents », « Caisse »
@@ -208,7 +218,8 @@ Aucun n'a encore eu lieu en production :
 
 ## 6. Les gestes que seul le cabinet fait, dans l'ordre
 
-1. Accorder les gestes de 1.1, dans l'ordre de la chaîne : la session applique par l'outil les 63, 65 et 73, 66, 67, 68 et 72 et
+1. Accorder les gestes de 1.1, dans l'ordre de la chaîne : la session applique par l'outil les 63, 65 et 73, 66, 67, 68, 72, 74, puis
+   la 76 avant la 75, et
    redéploie les fonctions qui les suivent ; le cabinet colle la 69 (après `agent-comptable` redéployée), la 70 et la 71 ; trancher
    BANQUENEUF-Q1 à Q5. Fait : les n° 57 et 64 collées (333, 334), `receive-email` v39 et `agent-comptable` v79 (1.2).
 2. Accorder, ou non, la levée des drapeaux préparés du 24/12/2026 (1.5) et VALID-RELEVE-Q2.
@@ -259,7 +270,8 @@ where dossier_id = '<identifiant du dossier réel>' and recue_le > now() - inter
   Tranchées depuis le 20/12/2026 : CC2035-Q1 et COT-DEBUT-Q2 (A) ; DEMO-SORT-Q1 (« Démonstration » gardé tant que le cabinet présente
   l'application). HEIC-Q2 est levée dans le dépôt, son essai d'iPhone reste à faire.
 - **À appliquer** (1.1), chacune avec ses gestes : décidées, les n° 63, 65 puis 73, 66, 67, 68 et 69 ; préparées le 24/12/2026, leur
-  accord à demander au cabinet, les n° 70, 71 et 72 ;
+  accord à demander au cabinet, les n° 70, 71 et 72 ; préparées le 25/12/2026, la n° 74, puis la 76 avant la 75 (décisive pour un
+  praticien à deux comptes au 512 propre, 4.1) ;
   `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU` attend le oui de VALID-RELEVE-Q2 ; les drapeaux du 24/12 (1.5), leur levée. Levés le
   20/12/2026 : OFX-COUV-Q1, OFXV-Q1, OFXV-Q3, REL-BQ1-Q10, REMEDE-Q2 ; PRAT-OFX-Q1 fait, PRATOFX-Q2 déployé (v39).
 - Pour un médecin de secteur I, MEDS4 attend la loi de finances pour 2026 promulguée.
