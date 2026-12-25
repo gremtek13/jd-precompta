@@ -2701,7 +2701,7 @@ Deno.serve(async (req: Request) => {
         const colonne = orientation.destination === "pieces" ? "piece_id" : "document_id"
         const { error: erreurTexte } = await supabase.from("piece_textes_ocr")
           .upsert({ dossier_id: dossier.id, [colonne]: ecrite.id, texte: texteLu }, { onConflict: colonne })
-        if (erreurTexte) console.error(`[receive-email] texte lu non enregistré : ${fichier.id} (${erreurTexte.code || "sans code"})`)
+        if (erreurTexte) console.error(`[receive-email] texte lu non enregistré : ${fichier.id} (${genreDeLErreur(erreurTexte)})`)
       }
       nbImportees++
     } catch (err) {

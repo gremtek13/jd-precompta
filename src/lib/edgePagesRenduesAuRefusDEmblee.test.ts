@@ -198,7 +198,7 @@ describe('extract-piece, levée', () => {
     })
     expect(r.statut).toBe(500)
     expect(monde.pagesDuJour).toEqual({ [D]: PAGES_AU_PIRE_D_UN_PDF })
-    expect(journal(monde)).toContain('[extract-piece] réservation d\'un refus d\'emblée non rendue (57014) : le pire reste compté')
+    expect(journal(monde)).toContain('[extract-piece] réservation d\'un refus d\'emblée non rendue (code 57014) : le pire reste compté')
   })
 
   it('un compte ne réserve ni ne rend rien', async () => {

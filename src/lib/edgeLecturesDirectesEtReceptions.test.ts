@@ -140,7 +140,7 @@ describe('extract-piece', () => {
     expect(fonction.source).toContain((r.json as { error: string }).error)
     expect(depensesDe(monde.journal).map(decrire)).toEqual([])
     expect(monde.journal.some((e) => e.genre === 'client-aws')).toBe(false)
-    expect(monde.journaux.map((j) => j.texte)).toContain('[extract-piece] compteur des lectures directes illisible (57014)')
+    expect(monde.journaux.map((j) => j.texte)).toContain('[extract-piece] compteur des lectures directes illisible (code 57014)')
   })
 
   it('levée : la clé secrète de receive-email ne se compte pas ; un corps vide ne se compte pas', async () => {

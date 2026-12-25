@@ -206,7 +206,7 @@ describe('extract-piece', () => {
     expect(fonction.source).toContain((r.json as { error: string }).error)
     expect(depensesDe(monde.journal).map(decrire)).toEqual([])
     expect(monde.journal.some((e) => e.genre === 'client-aws')).toBe(false)
-    expect(monde.journaux.map((j) => j.texte)).toContain('[extract-piece] compteur des pages de la réception illisible (57014)')
+    expect(monde.journaux.map((j) => j.texte)).toContain('[extract-piece] compteur des pages de la réception illisible (code 57014)')
   })
 
   it('levée : par la clé sans dossier, ou sous un dossier mal formé, 400 — ni compteur ni dépense', async () => {
@@ -251,7 +251,7 @@ describe('extract-piece', () => {
     expect(r.statut).toBe(200)
     expect(monde.pagesDuJour).toEqual({ [D]: PAGES_AU_PIRE_D_UN_PDF })
     expect(monde.journaux.map((j) => j.texte))
-      .toContain('[extract-piece] règlement des pages de la réception refusé (57014) : le pire reste compté')
+      .toContain('[extract-piece] règlement des pages de la réception refusé (code 57014) : le pire reste compté')
   })
 
   it('levée : un bordereau lu par la clé — ses pages réglées avant le refus 422', async () => {

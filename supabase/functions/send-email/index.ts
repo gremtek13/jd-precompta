@@ -277,10 +277,12 @@ async function compteDeLaReservation(
 ): Promise<{ count: number | null; error: { raison: string } | null }> {
   const { data, error } = await admin.rpc("reserver_un_envoi", { p_dossier: dossierId, p_plafond: plafond })
   if (error) {
-    const code = typeof (error as { code?: unknown }).code === "string" ? (error as { code: string }).code : "sans code"
-    console.error(`[send-email] compteur des envois illisible (${code})`)
+    // Le code de l'erreur par la citation commune seule : un « code » qui n'a pas la forme d'un mot fermé (une phrase, une valeur)
+    // ne se cite pas (relecture adverse du 25/12/2026 : il se recopiait tel quel, réponse et journal).
+    const cite = citationDeLErreur(error)
+    console.error(`[send-email] compteur des envois illisible (${cite})`)
     // Une raison écrite ici, qui ne cite que le code (`raison`, jamais `message` : l'appelant cite une erreur de la base par son code).
-    return { count: null, error: { raison: `compteur des envois illisible, ${code}` } }
+    return { count: null, error: { raison: `compteur des envois illisible, ${cite}` } }
   }
   if (typeof data !== "string") return { count: plafond, error: null }
   reservation.jour = data

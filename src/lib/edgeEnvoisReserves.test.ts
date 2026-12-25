@@ -188,10 +188,24 @@ describe('levée (servie)', () => {
       source: servie(), apres: (m) => { m.pannes.push({ rpc: 'reserver_un_envoi', erreur: { message: 'délai dépassé pour acheteur@exemple.invalid', code: '57014' } }) },
     })
     expect(r.statut).toBe(503)
-    expect(erreurDe(r)).toContain('(compteur des envois illisible, 57014)')
+    expect(erreurDe(r)).toContain('(compteur des envois illisible, code 57014)')
     expect(erreurDe(r)).not.toContain('acheteur@')
     expect(depensesDe(monde.journal).map(decrire)).toEqual([])
-    expect(monde.journaux.map((j) => j.texte)).toContain('[send-email] compteur des envois illisible (57014)')
+    expect(monde.journaux.map((j) => j.texte)).toContain('[send-email] compteur des envois illisible (code 57014)')
+  })
+
+  it('un compteur dont le « code » est une phrase : ni la réponse ni le journal ne la recopient (la citation commune seule)', async () => {
+    // Relecture adverse du 25/12/2026 : `compteDeLaReservation` citait le code sans en juger la forme ; une valeur sous `code`
+    // (un prestataire, un intermédiaire) sortait telle quelle. Seul un mot fermé se cite, sinon le statut, sinon « erreur sans code ».
+    const phrase = 'délai dépassé pour acheteur@exemple.invalid'
+    const { monde, r } = await jouerScenario(SEND, CLIENT_AU_PLAFOND, contexte, {
+      source: servie(), apres: (m) => { m.pannes.push({ rpc: 'reserver_un_envoi', erreur: { message: 'x', code: phrase } }) },
+    })
+    expect(r.statut).toBe(503)
+    expect(erreurDe(r)).toContain('(compteur des envois illisible, erreur sans code)')
+    expect(r.texte).not.toContain('acheteur@')
+    expect(monde.journaux.map((j) => j.texte)).toContain('[send-email] compteur des envois illisible (erreur sans code)')
+    expect(monde.journaux.some((j) => j.texte.includes('acheteur@'))).toBe(false)
   })
 
   it('le cabinet : compté sans plafond, au-delà de trente ; un compteur qui ne répond pas ne retient pas son envoi', async () => {

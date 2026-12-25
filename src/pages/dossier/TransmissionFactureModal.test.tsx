@@ -692,3 +692,38 @@ describe('TransmissionFactureModal — le « Détail » d’une transmission, au
     expect(screen.queryByText(DETAIL_DE_LA_TRANSMISSION_AU_CLIENT)).toBeNull()
   })
 })
+
+// LE TEXTE D'UN REJET RENDU PAR SUPER PDP, À L'ÉCRAN (relecture adverse des Edge Functions du 25/12/2026 ; VALIDATEUR-Q1 ouverte,
+// le comportement inchangé). Établi par lecture : `status_text` d'un événement passe par `evenementsLus` de superpdp-emit
+// (caractères de contrôle remplacés, espaces réduites, 300 unités UTF-16 au plus) puis s'écrit dans `facture_superpdp_events`
+// (une colonne `text` sans borne en base, écrite aussi par tout compte du cabinet du dossier — `admin_du_dossier`, FOR ALL — et
+// lue par le client « Ventes ») ; le rejet se reporte sur la transmission (`suiteDeLHistorique` : « Super PDP : <code> — <texte> »,
+// sous la contrainte de 2 000 caractères de `transmissions_factures.detail`). L'écran ne borne rien lui-même, et rend l'un et
+// l'autre en TEXTE (un nœud React, et pour le client une infobulle `title`), jamais en HTML : ce test le garde.
+describe('TransmissionFactureModal — le texte d’un rejet de Super PDP s’affiche en texte, jamais en HTML', () => {
+  const BALISE = '<img src="x" onerror="window.__rejet = 1"><b>gras</b>'
+
+  it('l’historique et le détail de la transmission rendent la balise telle quelle, sans élément ni script', async () => {
+    monter({
+      facture: { ...FACTURE, superpdp_invoice_id: 42 }, superpdp: true,
+      transmissions: [transmission({ canal: 'superpdp', hote: 'api.superpdp.tech', etat: 'rejete', flux_id: '42', detail: `Super PDP : fr:213 — ${BALISE}.` })],
+    })
+    faux.evenements = [{ id: 'e1', facture_id: 'f1', superpdp_event_id: 2, status_code: 'fr:213', status_text: BALISE, occurred_at: '2026-10-08T09:00:00+00:00' }]
+    await act(async () => { screen.getByRole('button', { name: 'Actualiser le statut Super PDP' }).click() })
+    await act(async () => { faux.resoudre?.({ data: { ok: true }, error: null }) })
+    expect(await screen.findByText(BALISE)).toBeTruthy()
+    expect(screen.getByText(`Super PDP : fr:213 — ${BALISE}.`)).toBeTruthy()
+    expect(document.querySelector('img')).toBeNull()
+    expect(document.querySelector('td b')).toBeNull()
+    expect((window as { __rejet?: number }).__rejet).toBeUndefined()
+  })
+
+  it('l’écran ne borne pas : un texte plus long que la borne de la fonction s’affiche entier (la borne vit dans superpdp-emit)', async () => {
+    const long = 'x'.repeat(5000)
+    monter({ facture: { ...FACTURE, superpdp_invoice_id: 42 }, superpdp: true })
+    faux.evenements = [{ id: 'e1', facture_id: 'f1', superpdp_event_id: 2, status_code: 'fr:213', status_text: long, occurred_at: '2026-10-08T09:00:00+00:00' }]
+    await act(async () => { (await screen.findByRole('button', { name: 'Actualiser le statut Super PDP' })).click() })
+    await act(async () => { faux.resoudre?.({ data: { ok: true }, error: null }) })
+    expect((await screen.findByText(long)).textContent).toHaveLength(5000)
+  })
+})
