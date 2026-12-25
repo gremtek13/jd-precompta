@@ -65,7 +65,7 @@ import {
 import { ceQueRetientLeReleve, phraseDuReleveQuiNeTientPlus, RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU, relevesQuiNeTiennentPlus } from '../../lib/relevesQuiNeTiennentPlus'
 import { QuestionDeLaConvention } from './QuestionDeLaConvention'
 import { JOUR_LAISSE_OUVERT_DIT_PREVU } from '../../lib/jourLaisseOuvertDrapeau'
-import { phraseDesRelevesControlesAtteints, relevesControlesAtteints } from '../../lib/importDansUnMoisCouvert'
+import { PHRASE_DES_CONTROLES_NON_LUS, phraseDesRelevesControlesAtteints, relevesControlesAtteints } from '../../lib/importDansUnMoisCouvert'
 import { joursSansReleve, phraseDesJoursSansReleve, phraseDuJourLaisseOuvert } from '../../lib/jourLaisseOuvertDeLOfx'
 import {
   CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU, controleDeLOfx, ouvertureDeLOfx, phraseDeLOuverture, phraseDesOperationsDeLaJonction, phraseDuSoldeSaisi,
@@ -3322,12 +3322,14 @@ function confirmerDansUnReleveControle(phrase: string | null): boolean {
 }
 
 // L'avis, sur les seules opérations qui partent (après le dédoublonnage et les jumeaux écartés, hors des jours figés), contre les
-// contrôles et le relevé du COMPTE ; les contrôles non lus, ou la couverture relue baissée : rien.
+// contrôles et le relevé du COMPTE ; la couverture relue baissée : rien. Les contrôles non lus (relecture adverse du 25/12/2026,
+// avant fusion) : l'avis dit qu'il ne sait pas, et l'import se confirme — il partait sans un mot, du côté ouvert.
 function avisDansUnReleveControle(
   dates: readonly string[], controles: readonly ControleReleveBancaire[] | null, lignes: readonly LigneBancaire[], fichier: string | null,
 ): string | null {
-  return COUVERTURE_RELUE_PREVUE && controles !== null
-    ? phraseDesRelevesControlesAtteints(relevesControlesAtteints(dates, controles, lignes, fichier)) : null
+  if (!COUVERTURE_RELUE_PREVUE || dates.length === 0) return null
+  if (controles === null) return PHRASE_DES_CONTROLES_NON_LUS
+  return phraseDesRelevesControlesAtteints(relevesControlesAtteints(dates, controles, lignes, fichier))
 }
 
 const AVERTISSEMENT = { color: 'var(--color-warning)', fontSize: '0.875rem' } as const

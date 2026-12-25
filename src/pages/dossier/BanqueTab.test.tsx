@@ -18,6 +18,7 @@ import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../../test/modeles'
 import { formatMoney } from '../../lib/format'
 import { PHRASE_DE_LA_PIECE_CHANGEE, phraseDeLaCoupureDuLot } from '../../lib/versionDeLaPieceAssociee'
 import { REFUS_SANS_CONVENTION } from '../../lib/couvertureRelue'
+import { PHRASE_DES_CONTROLES_NON_LUS } from '../../lib/importDansUnMoisCouvert'
 import { REFUS_OUVERTURE_ILLISIBLE, REFUS_SANS_OUVERTURE } from '../../lib/controleDeLOfxParLEnchainement'
 
 // « Tout rapprocher automatiquement » n'avait AUCUN verrou en `useRef`, contrairement à son voisin
@@ -9583,6 +9584,19 @@ describe('IMPORT-TARDIF-Q1 — une opération dans un mois qu’un relevé contr
     await act(async () => { bouton.click() })
     expect(confirmations.some((c) => c.includes('qu’un relevé contrôlé couvre déjà'))).toBe(false)
     await waitFor(() => expect(inserees()).toEqual(['PRLV SEPA ORANGE']))
+  })
+
+  // Relecture adverse du 25/12/2026 (avant fusion) : les contrôles du dossier illisibles, un fichier SANS solde (aucun contrôle à
+  // écrire, donc aucun refus du nom) s'importait sans un mot, l'avis tombant du côté ouvert. Il se dit et se confirme.
+  it('les contrôles du dossier illisibles, un fichier sans solde : l’avis dit qu’il ne sait pas, et l’import se confirme', async () => {
+    enBase()
+    faux.controlesReleves = null
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    rendre()
+    const bouton = await deposer(FEVRIER_AVEC_DECEMBRE, 'Importer 2 lignes')
+    expect(avis()).toBe(PHRASE_DES_CONTROLES_NON_LUS)
+    await act(async () => { bouton.click() })
+    expect(confirmations.some((c) => c.startsWith(PHRASE_DES_CONTROLES_NON_LUS) && c.endsWith('Importer quand même ?'))).toBe(true)
   })
 
   it('un fichier de février seul : rien à dire', async () => {

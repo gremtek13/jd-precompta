@@ -57,6 +57,14 @@ export function relevesControlesAtteints<C extends ControleARelire & { source_fi
   })
 }
 
+/** L'avis quand les contrôles des relevés du dossier n'ont pas pu être lus (relecture adverse du 25/12/2026, avant fusion) : l'écran ne
+ *  sait pas si une opération du fichier tombe dans les jours d'un relevé contrôlé ; il le dit et l'import se confirme, du côté fermé
+ *  de la règle (A) — jamais le silence d'un « rien à dire ». Un fichier qui écrit un contrôle est déjà refusé par son nom
+ *  (`refusDuNomDUnAutreReleve`) ; ceci couvre le fichier sans solde. */
+export const PHRASE_DES_CONTROLES_NON_LUS = 'Les relevés contrôlés du dossier n’ont pas pu être lus en entier : l’import ne sait pas si une '
+  + 'opération de ce fichier tombe dans des jours qu’un relevé contrôlé couvre déjà, qu’elle ferait cesser de tenir. Rechargez la page, '
+  + 'ou vérifiez avant d’importer.'
+
 /** L'avis de l'aperçu et de la confirmation, ou nul : combien d'opérations, de quels mois, dans quel relevé, et ce qu'il en coûte. */
 export function phraseDesRelevesControlesAtteints(atteints: readonly ReleveControleAtteint[]): string | null {
   if (atteints.length === 0) return null
