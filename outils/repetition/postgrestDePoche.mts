@@ -375,6 +375,27 @@ class Requete implements PromiseLike<Reponse> {
   }
 }
 
+// LES PARAMÈTRES JSON D'UNE FONCTION (25/12/2026, la révision en base). PostgREST envoie un corps JSON, et Postgres lit chaque
+// argument au type du paramètre : un tableau va en `jsonb` à un paramètre `jsonb`, en `text[]` à un `text[]`. Le faux, qui écrit
+// du SQL, devinait sur la seule valeur — un tableau de scalaires en tableau de Postgres —, et un tableau VIDE, à un paramètre
+// `jsonb`, partait en `'{}'`, un OBJET : `valider_exercice` disait « les libellés proposés des à-nouveaux sont illisibles » d'une
+// demande juste, `conclure_cycle` « le programme de travail est illisible » d'un programme vide. Les paramètres `json` et `jsonb`
+// de la fonction, lus au catalogue une fois par fonction, reçoivent la valeur en JSON, quelle qu'elle soit.
+const parametresJsonLus = new Map<string, Set<string>>()
+function parametresJson(fonction: string): Set<string> {
+  const cle = `${adresse}|${fonction}`
+  const lu = parametresJsonLus.get(cle)
+  if (lu) return lu
+  const r = spawnSync('psql', [adresse!, '-X', '-q', '-At', '-v', 'ON_ERROR_STOP=1', '-c',
+    `select distinct n from pg_proc p cross join lateral unnest(p.proargnames, coalesce(p.proallargtypes, p.proargtypes::oid[])) as a(n, t)
+       where p.pronamespace = 'public'::regnamespace and p.proname = ${litteral(fonction)} and a.t in ('json'::regtype, 'jsonb'::regtype)`],
+  { encoding: 'utf8' })
+  if (r.status !== 0) throw new Error(`postgrestDePoche : les paramètres de ${fonction} ne se lisent pas (${r.stderr})`)
+  const noms = new Set(r.stdout.split('\n').map((x) => x.trim()).filter(Boolean))
+  parametresJsonLus.set(cle, noms)
+  return noms
+}
+
 // `rpc` : la fonction de public appelée par ses arguments nommés ; un ensemble (setof, table) rendu en tableau, filtrable,
 // triable et tranché comme une table ; une valeur rendue en valeur.
 class Appel extends Requete {
@@ -391,7 +412,8 @@ class Appel extends Requete {
   }
   protected source(): string {
     const noms = Object.entries(this.args).filter(([, v]) => v !== undefined)
-    return `public.${ident(this.fonction)}(${noms.map(([k, v]) => `${ident(k)} => ${argument(v)}`).join(', ')})`
+    const enJson = parametresJson(this.fonction)
+    return `public.${ident(this.fonction)}(${noms.map(([k, v]) => `${ident(k)} => ${enJson.has(k) ? dollar(JSON.stringify(v)) : argument(v)}`).join(', ')})`
   }
   protected cible(): string { return `rpc:${this.fonction}` }
   protected sql(): string {
