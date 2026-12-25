@@ -7,7 +7,7 @@ import { derniereDefinitionSql, finDuCorps, motifDeDefinition } from '../test/sc
 import { AUCUNE_CITATION } from './relevesRetenusParLeRemede'
 import type { CitationsDesMouvements } from './remedeDuReleve'
 import {
-  confirmationDuRetraitDeLImport, jugerLeRetrait, montantDuRefus, phraseDUnImport, RAISONS_D_UN_MOUVEMENT_LIE, raisonDuLien,
+  confirmationDuRetraitDeLImport, jugerLeRetrait, montantDuRefus, mouvementsDUnAutreImport, phraseDUnImport, RAISONS_D_UN_MOUVEMENT_LIE, raisonDuLien,
   REFUS_DU_RETRAIT, relevesQuiNeTiendraientPlus, remplir, RETRAIT_D_UN_IMPORT_PREVU,
   type ControleDuRetrait, type MouvementDuRetrait,
 } from './retraitDUnImport'
@@ -137,6 +137,20 @@ describe('le jugement d’avant le clic, sur le jeu de l’essai : les phrases q
     expect(juge({ frontiere: '2025-02-28', lignes: [{ ...A1, date: '2025-02-27' }, A2] }).refus).toMatch(/exercice 2025, validé/)
     expect(juge({ frontiere: '2025-02-28' }).refus).toBeNull()
   })
+  it('un mouvement de son nom entré par un autre import, hors de sa période (RI-B6b) ; redéposé ou du même import, il part (RI-C7, RI-C8)', () => {
+    const fevrier = mouvement('b6', '2025-02-10', -30, { created_at: '2026-03-31T10:00:00Z' })
+    expect(droite(juge({ lignes: [A1, A2, fevrier] }).refus!)).toBe(attenduParLEssai('RI-B6b'))
+    // Deux mouvements d'un autre import : leur nombre, et le premier par date.
+    expect(juge({ lignes: [A1, A2, fevrier, { ...fevrier, id: 'b8', date: '2025-02-20' }] }).refus)
+      .toMatch(/: 2 mouvements qui portent son nom, dont celui du 10\/02\/2025 \(-30,00 €\), sont entrés par un autre import/)
+    // Le même import a un jour dans la période : il est de ce relevé, ses jours d'après compris (RI-C8) ; redéposé (RI-C7), aussi.
+    const redepose = juge({ lignes: [A1, A2, { ...fevrier, date: '2025-03-20' }] })
+    expect([redepose.refus, redepose.imports]).toEqual([null, 2])
+    expect(juge({ lignes: [A1, A2, mouvement('b7', '2025-04-02', -5)] }).refus).toBeNull()
+    // Le gel parle d'abord ; un contrôle sans période ne prouve aucun import.
+    expect(juge({ lignes: [A1, A2, fevrier], frontiere: '2025-02-28' }).refus).toMatch(/exercice 2025, validé/)
+    expect(mouvementsDUnAutreImport({ ...X, periode_debut: null }, [A1, A2]).map((m) => m.id)).toEqual(['a1', 'a2'])
+  })
   it('un mouvement lié (RI-B7 à RI-B11), au jugement de la 62 : la ligne, puis ce qui le cite', () => {
     expect(droite(juge({ lignes: [{ ...A1, statut: 'rapprochee' }, A2] }).refus!)).toBe(attenduParLEssai('RI-B7'))
     expect(droite(juge({ lignes: [{ ...A1, statut: 'rapprochee' }, { ...A2, statut: 'ignoree', prelevement_personnel: true }] }).refus!))
@@ -151,6 +165,7 @@ describe('le jugement d’avant le clic, sur le jeu de l’essai : les phrases q
   })
   it('une précision ou une pièce proposée (RI-B12), après les liens', () => {
     expect(droite(juge({ cites: citations({ precisions: ['a2'] }) }).refus!)).toBe(attenduParLEssai('RI-B12'))
+    expect(droite(juge({ cites: citations({ justificatifs: ['a1'] }) }).refus!)).toBe(attenduParLEssai('RI-B12b'))
     expect(juge({ cites: citations({ precisions: ['a2'], justificatifs: ['a1'] }) }).refus).toMatch(/: 2 de ses mouvements portent/)
     expect(juge({ cites: citations({ precisions: ['a2'], ecritures: ['a1'] }) }).refus).toMatch(/est déjà écrit au brouillon/)
   })

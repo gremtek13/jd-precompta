@@ -20,8 +20,11 @@ import type { ControleReleveBancaire, LigneBancaire } from './types'
 //   2. un relevé reçu de la connexion bancaire ;
 //   3. un relevé dont un jour ou un mouvement tombe dans un exercice validé (le premier jour du contrôle, ou son premier
 //      mouvement, s'il est plus ancien, au plus tard le 31 décembre du dernier exercice validé) ;
+//   3 bis. un mouvement de son nom entré par un AUTRE import (un autre instant d'insertion) dont aucun mouvement ne tombe dans la
+//      période du contrôle : un autre fichier du même nom, que ce contrôle ne prouve pas (relecture adverse du 25/12/2026) ;
 //   4. un mouvement lié, au jugement de la 62 : sa ligne d'abord (rapproché ou classé, personnel), puis ce qui le cite ;
-//   5. un mouvement qui porte une précision ou une pièce proposée (la cascade les effacerait) ;
+//   5. un mouvement qui porte une précision ou une pièce proposée qui attend (la cascade les effacerait ; une proposition écartée
+//      part avec lui, `lireLesCitationsDuRetrait` ne lit que celles qui attendent) ;
 //   6. un AUTRE relevé contrôlé du même compte qui tient et ne tiendrait plus : la règle de « ne tient plus » de l'onglet
 //      (`relireLesControles`, lib/couvertureRelue.ts, la jumelle de `couverture_du_releve`), relue avec et sans ce relevé.
 // Ce qui cite un mouvement (le brouillon, un encaissement, une ventilation, un règlement groupé, l'assurance maladie, une
@@ -60,6 +63,12 @@ export const REFUS_DU_RETRAIT = {
   sansNom: 'Ce relevé n’a pas de nom de fichier : ses mouvements ne se reconnaissent pas, il ne se retire pas d’ici.',
   connexion: 'Le relevé « % » vient de la connexion bancaire : il ne se retire pas d’ici.',
   valide: 'Le relevé « % » couvre des jours de l’exercice %, validé : il ne se retire plus.',
+  unHors: 'Le relevé « % » ne se retire pas : son mouvement du % (% €) est entré par un autre import, sans aucun mouvement dans sa '
+    + 'période (%) — ce contrôle ne le prouve pas, et le retrait l’emporterait. Retirez d’abord ce mouvement, dans l’onglet Banque, ou '
+    + 'renommez le fichier à importer.',
+  plusieursHors: 'Le relevé « % » ne se retire pas : % mouvements qui portent son nom, dont celui du % (% €), sont entrés par un autre '
+    + 'import, sans aucun mouvement dans sa période (%) — ce contrôle ne les prouve pas, et le retrait les emporterait. Retirez d’abord '
+    + 'ces mouvements, dans l’onglet Banque, ou renommez le fichier à importer.',
   unLie: 'Le relevé « % » ne se retire pas : son mouvement du % (% €) est déjà %. Retirez d’abord ce qui le classe, dans l’onglet Banque.',
   plusieursLies: 'Le relevé « % » ne se retire pas : % de ses mouvements sont déjà rapprochés, classés ou écrits, dont celui du % (% €), %. '
     + 'Retirez d’abord ce qui les classe, dans l’onglet Banque.',
@@ -152,6 +161,17 @@ export function relevesQuiNeTiendraientPlus<C extends ControleDuRetrait>(
     .sort((a, b) => compare(a.periode_debut ?? '', b.periode_debut ?? '') || compare(a.periode_fin ?? '', b.periode_fin ?? '') || compare(a.id, b.id))
 }
 
+/** Les mouvements d'un import (un instant d'insertion) dont aucun mouvement ne tombe dans la période du contrôle — aucun, sans
+ *  période —, par date puis identifiant : ils portent son nom, mais ce contrôle ne les prouve pas (la règle de la préparée). */
+export function mouvementsDUnAutreImport<M extends MouvementDuRetrait>(controle: ControleDuRetrait, mouvements: readonly M[]): M[] {
+  const debut = controle.periode_debut
+  const fin = controle.periode_fin
+  const lotsDeLaPeriode = new Set(mouvements
+    .filter((m) => debut !== null && fin !== null && m.date >= debut && m.date <= fin)
+    .map((m) => m.created_at))
+  return mouvements.filter((m) => !lotsDeLaPeriode.has(m.created_at)).sort(parDateEtIdentifiant)
+}
+
 /**
  * Le retrait de l'import d'un contrôle, jugé comme `retirer_import_de_releve` le jugera, dans son ordre et à ses mots. `citations`
  * nulles : pas encore lues — le jugement s'arrête aux lignes des mouvements (`citationsLues` faux).
@@ -176,6 +196,13 @@ export function jugerLeRetrait<C extends ControleDuRetrait, M extends MouvementD
   const jour = jours[0] ?? null
   if (lecture.frontiere !== null && jour !== null && jour <= lecture.frontiere) {
     return refus(remplir(REFUS_DU_RETRAIT.valide, nom, jour.slice(0, 4)))
+  }
+  const hors = mouvementsDUnAutreImport(controle, mouvements)
+  if (hors.length === 1) {
+    return refus(remplir(REFUS_DU_RETRAIT.unHors, nom, formatDate(hors[0].date), montantDuRefus(hors[0].montant), periodeDe(controle)))
+  }
+  if (hors.length > 1) {
+    return refus(remplir(REFUS_DU_RETRAIT.plusieursHors, nom, hors.length, formatDate(hors[0].date), montantDuRefus(hors[0].montant), periodeDe(controle)))
   }
   const lies = mouvements.flatMap((m) => {
     const raison = raisonDuLien(m, citations)
