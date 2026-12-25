@@ -41,6 +41,11 @@ import { REGLE_D_UN_PROJET_NEUF, jugementDuService } from '../../src/test/regleD
 import { mentionTva } from '../../src/lib/statutTva'
 import { REFUS_DE_LA_GARDE_DES_TRANSMISSIONS } from '../../src/lib/refusDeLaReservation'
 import { messageRecu } from '../../src/test/cdarRecu'
+import { readFileSync } from 'node:fs'
+import { supabase as pocheDeLEcran } from './postgrestDePoche.mts'
+import { SUPPRESSION_AU_CHEF, supprimerDossierDefinitivement } from '../../src/lib/suppressionDossier'
+import { conserverLeDossier, enregistrerLePaquetTelecharge, leverLaConservation } from '../../src/lib/departDuClientLecture'
+import { lireLesFacturesQuiPartent } from '../../src/lib/dossierDuCabinetLecture'
 
 const adresse = process.argv.find((a) => a.startsWith('postgresql://'))
 if (!adresse || /\/postgres(\?|$)/.test(adresse)) throw new Error('fonctionsEnBase : une réplique, jamais une base `postgres`')
@@ -1043,7 +1048,9 @@ const SPE = 'superpdp-emit'
 const SPS = 'superpdp-sync'
 const SECRET_SP = `secret-superpdp-${RUN}`
 const jetonSp = `jeton-superpdp-${RUN}`
-const etatSp = { envoyees: [] as { externe: string; xml: string }[], recue202: false, validations: 0 }
+const etatSp = { envoyees: [] as { externe: string; xml: string }[], recue202: false, validations: 0, mode: 'normal' as 'normal' | 'muet' | 'refus' }
+// Le refus de Super PDP (7 bis) : un texte anglais d'un tiers, qui ne doit jamais revenir ni au navigateur ni au journal (lot 4).
+const MESSAGE_ANGLAIS_SP = `Invalid invoice: seller VAT number mismatch ${RUN}`
 monde.hotes['api.superpdp.tech'] = async (r) => {
   const u = new URL(r.url)
   if (u.pathname === '/oauth2/token') {
@@ -1054,8 +1061,11 @@ monde.hotes['api.superpdp.tech'] = async (r) => {
   if (r.method === 'POST' && u.pathname === '/v1.beta/validation_reports') { etatSp.validations++; return Response.json({ data: [{ is_valid: true, subreports: [] }] }) }
   if (r.headers.get('Authorization') !== `Bearer ${jetonSp}`) return Response.json({ error: 'unauthorized' }, { status: 401 })
   if (r.method === 'POST' && u.pathname === '/v1.beta/invoices') {
+    if (etatSp.mode === 'refus') return Response.json({ error: { message: MESSAGE_ANGLAIS_SP } }, { status: 422 })
     etatSp.envoyees.push({ externe: u.searchParams.get('external_id') ?? '', xml: await r.text() })
-    return Response.json({ id: 43 }, { status: 201 })
+    // L'issue inconnue : Super PDP reçoit la facture, puis sa réponse se perd (un 503).
+    if (etatSp.mode === 'muet') return Response.json({ error: 'unavailable' }, { status: 503 })
+    return Response.json({ id: etatSp.envoyees.length === 1 ? 43 : 100 + etatSp.envoyees.length }, { status: 201 })
   }
   if (r.method === 'GET' && u.pathname === '/v1.beta/invoices') return Response.json({ data: [{ id: 7, direction: 'in' }, { id: 8, direction: 'out' }], has_after: false })
   if (u.pathname === '/v1.beta/invoices/43') {
@@ -1164,6 +1174,98 @@ const piecesSp = () => json<PieceSp[]>(`select coalesce(json_agg(json_build_obje
   const v = await appeler(SPS, versSp(SPS, 'vendeur', { dossierId: D3 }))
   juger('sps-vendeur', SPS, 'synchroniser, par le client « Ventes » (au cabinet seul)', [...v.refusDeLaBase, ...(v.statut === 403 || v.statut === 404 ? [] : [`statut ${v.statut}`])], `${v.statut}, rien importé`, true)
 }
+// ── 7 bis. Les avoirs transmis, l'avoir interne, l'issue inconnue et le refus de Super PDP (25/12/2026) ─────────────────────
+// Un avoir de la facture que Super PDP a reçue (« fr:202 ») part en 381 et cite sa facture (BT-25) ; l'avoir de la facture que son
+// acheteur a refusée (210) est un avoir INTERNE, que la garde des transmissions refuse sur les deux canaux ; une facture neuve dont
+// la réponse se perd (503) reste « envoi » et ne repart pas ; une facture que Super PDP refuse (422) passe « echec », et repart.
+function avoirDuTroisieme(origine: { id: string }, n: number): { id: string; numero: string } {
+  const r = sous(COMPTES.chef.id, `select x.facture_id || '|' || x.numero from enregistrer_facture('${D3}', null, ${js({
+    type: 'avoir', facture_origine_id: origine.id, type_client: 'assujetti', tiers_nom: 'Client Démo Industries', tiers_siren: SIREN_ACHETEUR, tiers_adresse: '9 avenue Fictive 69001 Lyon',
+    date_emission: AUJOURDHUI, mentions_legales: 'Pénalités de retard au taux de 10 %, indemnité forfaitaire pour frais de recouvrement de 40 €.',
+    emetteur_nom: 'Atelier fictif SARL', emetteur_siret: SIRET3, emetteur_adresse: '3 rue Fictive 75003 Paris',
+    montant_ht: -100 * n, montant_tva: -20 * n, montant_ttc: -120 * n, contact_id: null, nature_operation: 'services',
+  })}, ${js([{ designation: `Prestation fictive ${n}`, quantite: -n, prix_unitaire_ht: 100, taux_tva: 20 }])}, true) x;`)
+  exiger(r.ok, `l'avoir de la facture ${origine.id} (${r.ok ? '' : r.refus})`)
+  const [id, numero] = (r as { sortie: string }).sortie.split('|')
+  return { id, numero }
+}
+{
+  // Les identifiants Super PDP, enregistrés de nouveau par le chef (le monde de la section 7 les a encore).
+  const s = await appeler(SPC, versSp(SPC, 'chef', { dossierId: D3, action: 'save', client_id: `client-sp-${RUN}`, client_secret: SECRET_SP }))
+  exiger(s.statut === 200, `les identifiants Super PDP réenregistrés (${s.statut})`)
+}
+{
+  const avoir = avoirDuTroisieme(F_SUPERPDP, 4)
+  const envoyees = etatSp.envoyees.length
+  const r = await appeler(SPE, versSp(SPE, 'chef', { dossierId: D3, factureId: avoir.id, action: 'envoyer' }))
+  const t = transmissionsDe(avoir.id)
+  const envoi = etatSp.envoyees.at(-1)
+  const fautes = [...r.refusDeLaBase, ...fuiteSp(r.texte)]
+  if (r.statut !== 200 || etatSp.envoyees.length !== envoyees + 1) fautes.push(`statut ${r.statut} ${r.texte.slice(0, 300)}`)
+  if (!envoi || !envoi.xml.includes('<ram:TypeCode>381</ram:TypeCode>') || !envoi.xml.includes(`<ram:IssuerAssignedID>${F_SUPERPDP.numero}</ram:IssuerAssignedID>`)) fautes.push(`le CII reçu n’est pas un avoir (381) qui cite ${F_SUPERPDP.numero} : ${envoi?.xml.match(/<ram:TypeCode>\d+</)?.[0]}`)
+  if (t.length !== 1 || t[0].etat !== 'depose' || t[0].canal !== 'superpdp' || (envoi && t[0].sha256 !== sha(new TextEncoder().encode(envoi.xml)))) fautes.push(`transmission ${JSON.stringify(t)}`)
+  if (factureSp(avoir.id).superpdp_invoice_id === null) fautes.push('l’avoir ne porte pas son numéro Super PDP')
+  juger('spe-avoir', SPE, 'envoyer l’avoir d’une facture reçue par Super PDP (le chef)', fautes, '200 : un CII 381 qui cite sa facture (BT-25), la transmission « depose » à l’empreinte du CII reçu, l’avoir figé reçoit son numéro')
+}
+{
+  const interne = avoirDuTroisieme(F_DEPOT, 1)
+  const envoyees = etatSp.envoyees.length
+  const nbDepots = depots.size
+  const r = await appeler(SPE, versSp(SPE, 'chef', { dossierId: D3, factureId: interne.id, action: 'envoyer' }))
+  const p = await appeler(PA, enCorps('chef', { action: 'deposer', dossierId: D3, version: connexionPa()?.updated_at, factureId: interne.id }))
+  const reconnu = (x: string) => /^transmissions_factures 23514 Cet avoir annule une facture rejetée ou refusée/.test(x)
+  const fautes = [...r.refusDeLaBase.filter((x) => !reconnu(x)), ...p.refusDeLaBase.filter((x) => !reconnu(x))]
+  for (const [canal, rep] of [['superpdp-emit', r], ['plateforme-agreee', p]] as const) {
+    if (rep.statut !== 409 || !/avoir interne, il ne se transmet pas/.test(String((rep.json as { error?: unknown }).error))) fautes.push(`${canal} : ${rep.statut} ${rep.texte.slice(0, 200)}`)
+  }
+  if (etatSp.envoyees.length !== envoyees || depots.size !== nbDepots || transmissionsDe(interne.id).length !== 0) fautes.push('l’avoir interne est parti, ou une transmission est réservée')
+  juger('avoir-interne', `${SPE}, ${PA}`, 'transmettre l’avoir interne d’une facture refusée (210), sur les deux canaux', fautes,
+    '409 sur les deux canaux : la garde refuse la réservation (23514) et chaque fonction le dit à SES mots ; rien d’envoyé, aucune transmission', true)
+}
+{
+  const avoir = avoirDuTroisieme(F_VENDEUR, 3)
+  const nbDepots = depots.size
+  const r = await appeler(PA, enCorps('vendeur', { action: 'deposer', dossierId: D3, version: connexionPa()?.updated_at, factureId: avoir.id }))
+  const t = transmissionsDe(avoir.id)
+  const recu = t[0] ? depots.get(t[0].id) : undefined
+  const fautes = [...r.refusDeLaBase, ...fuiteDuSecret(r.texte)]
+  if (r.statut !== 200 || depots.size !== nbDepots + 1) fautes.push(`statut ${r.statut} ${r.texte.slice(0, 300)}`)
+  if (t.length !== 1 || t[0].etat !== 'depose' || !recu || t[0].sha256 !== sha(recu.octets)) fautes.push(`transmission ${JSON.stringify(t)}`)
+  else if (!new TextDecoder().decode(recu.octets).includes('<ram:TypeCode>381</ram:TypeCode>')) fautes.push('le CII déposé n’est pas un avoir (381)')
+  juger('pa-avoir', PA, 'déposer l’avoir d’une facture déposée (le client « Ventes »)', fautes, '200 : un CII 381 déposé sous la transmission réservée, son empreinte en base')
+}
+{
+  const f5 = factureDuTroisieme(5)
+  etatSp.mode = 'muet'
+  const envoyees = etatSp.envoyees.length
+  const r = await appeler(SPE, versSp(SPE, 'chef', { dossierId: D3, factureId: f5.id, action: 'envoyer' }))
+  etatSp.mode = 'normal'
+  const t = transmissionsDe(f5.id)
+  const fautes = [...r.refusDeLaBase, ...fuiteSp(r.texte)]
+  if (etatSp.envoyees.length !== envoyees + 1) fautes.push('Super PDP n’a rien reçu')
+  if (t.length !== 1 || t[0].etat !== 'envoi' || t[0].flux_id !== null || !t[0].detail || !/peut-être partie/.test(t[0].detail)) fautes.push(`transmission ${JSON.stringify(t)} ; réponse ${r.statut} ${r.texte.slice(0, 200)}`)
+  if (factureSp(f5.id).superpdp_invoice_id !== null) fautes.push('un numéro Super PDP posé sans réponse')
+  const encore = await appeler(SPE, versSp(SPE, 'chef', { dossierId: D3, factureId: f5.id, action: 'envoyer' }))
+  if (encore.statut !== 409 || etatSp.envoyees.length !== envoyees + 1 || transmissionsDe(f5.id).length !== 1) fautes.push(`le second envoi : ${encore.statut} ${encore.texte.slice(0, 160)}, ${etatSp.envoyees.length - envoyees} reçu(s)`)
+  juger('spe-issue-inconnue', SPE, 'envoyer, la réponse de Super PDP perdue (503), puis renvoyer', [...fautes, ...encore.refusDeLaBase.filter((x) => !/23505/.test(x))],
+    `${r.statut} : la transmission reste « envoi », sans numéro, son détail dit l’issue inconnue ; le renvoi refusé (409), rien de reparti`)
+}
+{
+  const f6 = factureDuTroisieme(6)
+  etatSp.mode = 'refus'
+  const r = await appeler(SPE, versSp(SPE, 'chef', { dossierId: D3, factureId: f6.id, action: 'envoyer' }))
+  etatSp.mode = 'normal'
+  const t = transmissionsDe(f6.id)
+  const fautes = [...r.refusDeLaBase, ...fuiteSp(r.texte)]
+  if (r.texte.includes(MESSAGE_ANGLAIS_SP)) fautes.push('le message de Super PDP recopié dans la réponse')
+  if (monde.journaux.some((j) => j.texte.includes(MESSAGE_ANGLAIS_SP))) fautes.push('le message de Super PDP recopié au journal')
+  if (t.length !== 1 || t[0].etat !== 'echec' || (t[0].detail ?? '').includes(MESSAGE_ANGLAIS_SP) || !/statut 422/.test(t[0].detail ?? '')) fautes.push(`transmission ${JSON.stringify(t)} ; réponse ${r.statut} ${r.texte.slice(0, 200)}`)
+  const encore = await appeler(SPE, versSp(SPE, 'chef', { dossierId: D3, factureId: f6.id, action: 'envoyer' }))
+  const t2 = transmissionsDe(f6.id)
+  if (encore.statut !== 200 || t2.length !== 2 || !t2.some((x) => x.etat === 'depose')) fautes.push(`le renvoi après le refus : ${encore.statut} ${JSON.stringify(t2.map((x) => x.etat))}`)
+  juger('spe-refus-4xx', SPE, 'envoyer une facture que Super PDP refuse (422), puis la renvoyer', [...fautes, ...encore.refusDeLaBase],
+    `${r.statut} : la transmission « echec », son détail en français au seul statut (jamais le message de Super PDP) ; le renvoi réserve une nouvelle transmission et part`)
+}
 {
   const r = await appeler(SPC, versSp(SPC, 'chef', { dossierId: D3, action: 'remove' }))
   juger('spc-remove', SPC, 'retirer les identifiants (le chef)', [...r.refusDeLaBase, ...(r.statut === 200 && identifiantsSp() === null ? [] : [`statut ${r.statut}`])], '200, la ligne retirée')
@@ -1233,6 +1335,7 @@ const SESSION_EB = `session-eb-${RUN}`
 const UID_EB = `uid-compte-${RUN}`
 const banquesEb = { aspsps: [{ name: 'Banque fictive', country: 'FR', psu_types: ['business', 'personal'], maximum_consent_validity: 7776000 }] }
 const fermetures: string[] = []
+let sessionsEb = 0
 monde.hotes['api.enablebanking.com'] = async (r) => {
   const u = new URL(r.url)
   if (!/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/.test(r.headers.get('Authorization') ?? '')) return Response.json({ message: 'unauthorized' }, { status: 401 })
@@ -1243,7 +1346,8 @@ monde.hotes['api.enablebanking.com'] = async (r) => {
     return Response.json({ url: `https://banque-fictive.example/consentement?state=${d.state}` })
   }
   if (u.pathname === '/sessions' && r.method === 'POST') {
-    return Response.json({ session_id: SESSION_EB, access: { valid_until: new Date(Date.now() + 80 * 86_400_000).toISOString() },
+    sessionsEb++
+    return Response.json({ session_id: sessionsEb === 1 ? SESSION_EB : `${SESSION_EB}-${sessionsEb}`, access: { valid_until: new Date(Date.now() + 80 * 86_400_000).toISOString() },
       accounts: [{ uid: UID_EB, identification_hash: `empreinte-${RUN}`, account_id: { iban: 'FR7630006000011234567890189' }, details: 'Compte courant', currency: 'EUR' }] })
   }
   if (u.pathname.startsWith('/sessions/') && r.method === 'DELETE') { fermetures.push(decodeURIComponent(u.pathname.slice(10))); return new Response(null, { status: 204 }) }
@@ -1294,8 +1398,27 @@ const fuiteEb = (texte: string) => {
   juger('bc-statut', BC, 'le statut (le membre de l’équipe)', [...st.refusDeLaBase, ...fuiteEb(st.texte), ...(st.statut === 200 && (st.json as { connexion?: { etat?: unknown } }).connexion?.etat === 'active' ? [] : [`statut ${st.statut} ${st.texte.slice(0, 160)}`])], '200, la vue publique sans la session, le compte ni le jeton de retour')
   const cl = await appeler(BC, duNavigateur(BC, 'client', { action: 'statut', dossierId: D }))
   juger('bc-client', BC, 'le statut, par l’accès client', [...cl.refusDeLaBase, ...(cl.statut === 404 ? [] : [`statut ${cl.statut}`])], '404 : admin_du_dossier faux pour un client', true)
+  // Le renouvellement de l'accord (25/12/2026) : la même banque, la connexion active jusqu'au retour ; au retour, la nouvelle session,
+  // le compte retrouvé à son empreinte, l'ancien accord refermé chez la banque, la récupération remise à nul (l'accord est neuf).
+  const avantRenouvellement = connexionEb()
+  const dr = await appeler(BC, duNavigateur(BC, 'chef', { action: 'demarrer', dossierId: D, renouveler: true }))
+  const cr = connexionEb()
+  const urlR = (dr.json as { url?: unknown }).url
+  juger('bc-renouveler-demarrer', BC, 'renouveler l’accord : la demande (le chef)', [...dr.refusDeLaBase, ...fuiteEb(dr.texte),
+    ...(dr.statut === 200 && typeof urlR === 'string' && cr !== null && urlR.endsWith(`state=${cr.jeton_etat}`) && cr.etat === 'active' && cr.session_id === SESSION_EB
+      && cr.jeton_etat !== avantRenouvellement?.jeton_etat && cr.compte_uid === UID_EB ? [] : [`statut ${dr.statut} ${dr.texte.slice(0, 200)}, ${JSON.stringify(cr && { ...cr, jeton_etat: '…' })}`])],
+    '200 : la connexion reste « active » sous son accord, seul le jeton de retour change (la contrainte d’état tenue), l’adresse de la banque le porte')
+  const fermeesAvant = fermetures.length
+  const fr = await appeler(BC, duNavigateur(BC, 'chef', { action: 'finaliser', state: cr?.jeton_etat ?? '', code: 'code-fictif-2' }))
+  const cf = connexionEb()
+  const corpsFr = fr.json as { renouvellement?: unknown; compte_repris?: unknown; avertissement?: unknown }
+  juger('bc-renouveler-finaliser', BC, 'renouveler l’accord : le retour de la banque', [...fr.refusDeLaBase, ...fuiteEb(fr.texte),
+    ...(fr.statut === 200 && corpsFr.renouvellement === true && corpsFr.compte_repris === true && corpsFr.avertissement === null
+      && cf?.etat === 'active' && cf.session_id === `${SESSION_EB}-2` && cf.compte_uid === UID_EB && cf.derniere === null
+      && fermetures.length === fermeesAvant + 1 && fermetures.at(-1) === SESSION_EB ? [] : [`statut ${fr.statut} ${fr.texte.slice(0, 200)}, ${JSON.stringify(cf && { ...cf, jeton_etat: '…' })}, fermées ${JSON.stringify(fermetures.slice(fermeesAvant))}`])],
+    '200 « renouvellement », le compte repris à son empreinte : la nouvelle session écrite, l’ancien accord refermé chez la banque, la récupération remise à nul')
   const rt = await appeler(BC, duNavigateur(BC, 'chef', { action: 'retirer', dossierId: D }))
-  juger('bc-retirer', BC, 'retirer la connexion', [...rt.refusDeLaBase, ...(rt.statut === 200 && connexionEb() === null && fermetures.includes(SESSION_EB) ? [] : [`statut ${rt.statut}, ${JSON.stringify(fermetures)}`])], '200, l’accord refermé chez la banque AVANT la ligne retirée')
+  juger('bc-retirer', BC, 'retirer la connexion', [...rt.refusDeLaBase, ...(rt.statut === 200 && connexionEb() === null && fermetures.includes(`${SESSION_EB}-2`) ? [] : [`statut ${rt.statut}, ${JSON.stringify(fermetures)}`])], '200, l’accord refermé chez la banque AVANT la ligne retirée')
 }
 
 // ── 11. agent-comptable : les outils appelés avec leurs paramètres, sur le troisième dossier ────────────────────────────────
@@ -1342,6 +1465,379 @@ const fuiteEb = (texte: string) => {
   const demandees = demandes.filter((d) => offerts.includes(d.name))
   juger('ac-parametres', AC, `${demandees.length} outils appelés avec leurs paramètres (${demandees.map((d) => `${d.name} ${JSON.stringify(d.input)}`).join(' ; ')})`, fautes,
     `200 : lister_pieces trouve la seule pièce du fournisseur sous ses trois filtres, ne rend jamais le client d’une pièce de vente, refuse « * » ; les autres lisent la base sans refus ; non offerts au modèle : ${demandes.filter((d) => !offerts.includes(d.name)).map((d) => d.name).join(', ') || 'aucun'}`)
+}
+
+// ── 12. Les chemins destructifs : delete-cabinet sur un cabinet complet, la suppression d'un dossier par l'écran ───────────────
+// (25/12/2026) Le cabinet des fonctions, au bout des sections 1 à 11 (trois dossiers, leurs pièces, leurs factures validées et
+// transmises, leurs accès client, l'équipe), reçoit en plus le dossier « Démonstration » collé par son script (outils/demonstration/,
+// 2025 validé, pièces figées, caisse, factures, encaissements, immobilisations), un dossier du cabinet désigné avec une lettre de
+// mission et une facture d'honoraires validée et déposée chez le client, une écriture libre, une règle de catégorie apprise pour
+// tout le cabinet (FichePiece), un logo public et un fichier dans chaque seau de chaque dossier. Puis :
+//   - delete-cabinet est refusé (un membre, un corps sans cabinet, un identifiant qui n'est pas un UUID, un cabinet inconnu, le
+//     cabinet complet : la base le retient), et RIEN ne bouge — ni ses lignes, ni son logo, ni rien d'un autre cabinet ;
+//   - chaque dossier part par la fonction de l'écran (`supprimerDossierDefinitivement`, la zone dangereuse de l'onglet Informations,
+//     sous la session du chef), après ses refus : un membre de l'équipe ; le dossier conservé dix ans, puis levé ; le dossier
+//     validé sans son paquet d'archive, puis avec ; le dossier du cabinet sans ses factures nommées, puis nommées. Après chacun :
+//     aucune ligne d'aucune table ne cite plus ce dossier ni ce qui en dépendait, et le bilan rendu dit les fichiers restés ;
+//   - l'équipe retirée comme l'écran Équipe la retire, delete-cabinet passe la confirmation du chef seul (CABNEUF-Q1), retire le
+//     cabinet, son logo et le compte du chef ;
+//   - à la fin, le balayage : aucune ligne de `public` qui cite le cabinet, l'un de ses dossiers ou une ligne qui en dépendait (toute
+//     colonne uuid, uuid[] ; tout texte qui porte l'un de leurs identifiants), aucun objet de stockage sous leurs préfixes ; et
+//     l'empreinte de chaque table restreinte à ce qui n'était pas à ce cabinet, identique avant et après.
+const DC = 'delete-cabinet'
+const DEMO = 'de300000-0000-4000-8000-000000003025'
+const K = uuid('003', 4)
+const SUPER = { id: uuid('001', 9), email: `super-${RUN}@repetition.invalid`, jeton: `jeton-super-${RUN}` }
+monde.sessions[SUPER.jeton] = SUPER.id
+requete(`insert into auth.users (id, email) values ('${SUPER.id}', '${SUPER.email}'); insert into super_admins (user_id) values ('${SUPER.id}');`)
+const parJeton = (slug: string, jeton: string, corps: unknown) => new Request(`${URL_PROJET}/functions/v1/${slug}`, {
+  method: 'POST', headers: { apikey: CLE_PUBLIABLE, Authorization: `Bearer ${jeton}`, 'Content-Type': 'application/json' }, body: JSON.stringify(corps),
+})
+const IDS = `repetition.ids_${RUN.replaceAll('-', '')}`
+// Les fonctions du balayage, posées dans la session de chaque requête (pg_temp). « Nôtre » : une ligne dont une colonne uuid (ou
+// uuid[]) cite un identifiant de la table IDS — le cabinet, ses dossiers, et de proche en proche toute ligne qui les cite.
+const BALAYAGE = `
+create function pg_temp.predicat(p_table oid) returns text language sql stable as $f$
+  select coalesce(string_agg(case when a.atttypid = 'uuid'::regtype then format('coalesce(%I in (select id from ${IDS}), false)', a.attname)
+                                  else format('coalesce(%I && array(select id from ${IDS}), false)', a.attname) end, ' or '), 'false')
+    from pg_attribute a where a.attrelid = p_table and a.attnum > 0 and not a.attisdropped and a.atttypid in ('uuid'::regtype, 'uuid[]'::regtype)
+$f$;
+create function pg_temp.empreintes() returns jsonb language plpgsql as $f$
+declare r record; n bigint; h text; res jsonb := '{}';
+begin
+  for r in select c.oid, c.oid::regclass::text t from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') order by 2 loop
+    execute format('select count(*), md5(coalesce(string_agg(x::text, E''\\n'' order by x::text), '''')) from %s x where not (%s)', r.t, pg_temp.predicat(r.oid)) into n, h;
+    res := res || jsonb_build_object(r.t, n || ':' || h);
+  end loop;
+  select count(*), md5(coalesce(string_agg(bucket_id || '/' || name || coalesce(metadata::text, ''), E'\\n' order by bucket_id, name), '')) into n, h
+    from storage.objects o where not exists (select 1 from ${IDS} i where starts_with(o.name, i.id::text || '/'));
+  res := res || jsonb_build_object('storage.objects', n || ':' || h);
+  return res;
+end $f$;
+create function pg_temp.notres() returns jsonb language plpgsql as $f$
+declare r record; n bigint; res jsonb := '{}';
+begin
+  for r in select c.oid, c.oid::regclass::text t from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') order by 2 loop
+    execute format('select count(*) from %s x where %s', r.t, pg_temp.predicat(r.oid)) into n;
+    if n > 0 then res := res || jsonb_build_object(r.t, n); end if;
+  end loop;
+  return res;
+end $f$;
+-- Un identifiant de la racine (le cabinet ou un dossier) écrit dans un texte ou un JSON : un chemin, une empreinte, un instantané.
+create function pg_temp.textes(p_racines uuid[]) returns jsonb language plpgsql as $f$
+declare r record; n bigint; res jsonb := '{}'; motifs text[] := array(select '%' || x::text || '%' from unnest(p_racines) x);
+begin
+  for r in select c.oid::regclass::text t, a.attname from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+            where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') and a.atttypid in ('text'::regtype, 'varchar'::regtype, 'jsonb'::regtype, 'json'::regtype) loop
+    execute format('select count(*) from %s where %I::text like any ($1)', r.t, r.attname) into n using motifs;
+    if n > 0 then res := res || jsonb_build_object(r.t || '.' || r.attname, n); end if;
+  end loop;
+  select count(*) into n from storage.objects where name like any (motifs);
+  if n > 0 then res := res || jsonb_build_object('storage.objects', n); end if;
+  return res;
+end $f$;
+`
+const balayage = <T,>(appel: string): T => json<T>(`${BALAYAGE}\nselect ${appel};`)
+const objetsSous = (d: string) => compter(`storage.objects where starts_with(name, '${d}/')`)
+const objetsParSeau = (d: string) => json<Record<string, number>>(`select coalesce(json_object_agg(bucket_id, n), '{}') from (select bucket_id, count(*) n from storage.objects where starts_with(name, '${d}/') group by 1) x`)
+
+// ── 12a. Le cabinet complété ─────────────────────────────────────────────────────────────────────────────────────────────
+{
+  // Le dossier « Démonstration », par son script, dans le cabinet de ce chef. Sa garde exige une nature commune au 215400, que la
+  // réplique n'a pas toujours (la production l'a) : posée si elle manque, avant toute empreinte.
+  requete(`insert into natures_immobilisation (libelle, duree_annees_defaut, ordre, compte_immobilisation)
+    select 'Matériel fictif 215400 (répétition)', 5, 90, '215400' where not exists (select 1 from natures_immobilisation where dossier_id is null and compte_immobilisation = '215400')`)
+  exiger(requete(`select count(*) from dossiers where id = '${DEMO}'`) === '0', 'le dossier « Démonstration » est déjà dans la réplique : une copie neuve, s’il vous plaît')
+  const script = readFileSync(new URL('../demonstration/demonstration.sql', import.meta.url), 'utf8')
+  exiger(script.includes(`'ADRESSE DU CHEF DU CABINET', true)`), 'la ligne PARAMÈTRE du script de la démonstration a changé')
+  const d = psql(script.replace(`'ADRESSE DU CHEF DU CABINET', true)`, `'${COMPTES.chef.email}', true)`))
+  exiger(d.code === 0 && requete(`select cabinet_id::text from dossiers where id = '${DEMO}'`) === CABINET, `le dossier « Démonstration » collé dans le cabinet (${d.erreurs.slice(0, 300)})`)
+  // Le dossier du cabinet, désigné par son chef, une lettre de mission acceptée sur papier (la forme d'une restauration, comme
+  // supabase/essais/depotDesHonoraires.sql), une facture d'honoraires facturée et validée, déposée chez le client.
+  const DK = uuid('00d', 1)
+  const L1 = uuid('00e', 1)
+  requete(`insert into dossiers (id, nom, cabinet_id, code_email, mode_comptable, compte_notes_de_frais, siret, adresse, statut_tva) values
+      ('${K}', 'LE CABINET ${RUN}', '${CABINET}', 'fonctions-cabinet-${RUN}', 'tresorerie', '455000', '12345678200010', '4 rue Fictive 75004 Paris', 'redevable');
+    insert into documents_divers (id, dossier_id, storage_path, nom_fichier, categorie, storage_hash) values ('${DK}', '${K}', '${K}/divers/signee.pdf', 'signee.pdf', 'autre', repeat('ab', 32));`)
+  const des = sous(COMPTES.chef.id, `select designer_dossier_du_cabinet('${CABINET}', '${K}');`)
+  exiger(des.ok, `le chef désigne le dossier du cabinet (${des.ok ? '' : des.refus})`)
+  requete(`insert into lettres_de_mission (id, dossier_id, dossier_client_id, missions, honoraires, date_effet, premier_exercice,
+      fin_initiale, reconduction_tacite, signataire_nom, identite_client, identite_cabinet, clauses, empreinte, proposee_le,
+      proposee_par, acceptee_le, acceptee_par, mode_acceptation, empreinte_acceptee, document_signe_id, empreinte_papier, signee_le, auteur)
+    values ('${L1}', '${K}', '${D}', '{tenue_comptable}', '[{"forme": "forfait", "libelle": "Tenue mensuelle", "montant_ht": 150, "periodicite": "mois"}]',
+      '2026-01-01', 2026, '2026-12-31', true, 'Signataire', '{}', '{}', '{sous_traitance}', repeat('7', 64), '2025-12-01',
+      '${SUPER.id}', '2025-12-05', '${SUPER.id}', 'papier', repeat('7', 64), '${DK}', repeat('ab', 32), '2025-12-04', '${SUPER.id}')`)
+  const h = sous(COMPTES.chef.id, `select facturer_honoraires('${K}', ${js([{ lettre_id: L1, ligne: 1, periode_debut: '2026-01-01', periode_fin: '2026-01-31' }])}, 20, null)::text;`)
+  exiger(h.ok, `les honoraires facturés (${h.ok ? '' : h.refus})`)
+  const fh = (h as { sortie: string }).sortie
+  const v = sous(COMPTES.chef.id, `select numero from enregistrer_facture('${K}', '${fh}', (select to_jsonb(f) from factures_emises f where f.id = '${fh}'),
+    (select jsonb_agg(jsonb_build_object('designation', designation, 'quantite', quantite, 'prix_unitaire_ht', prix_unitaire_ht, 'taux_tva', taux_tva, 'unite', unite, 'nature', nature) order by ordre)
+       from facture_lignes where facture_id = '${fh}'), true);`)
+  exiger(v.ok, `la facture d'honoraires validée (${v.ok ? '' : v.refus})`)
+  requete(`insert into storage.objects (bucket_id, name, metadata) values ('pieces', '${D}/honoraires-${RUN}.pdf', '{"mimetype": "application/pdf", "size": 1234}')`)
+  const dep = sous(COMPTES.chef.id, `select deposer_honoraires_chez_le_client('${K}', '${fh}', '${D}/honoraires-${RUN}.pdf', repeat('c', 64))::text;`)
+  exiger(dep.ok, `la facture d'honoraires déposée chez le client (${dep.ok ? '' : dep.refus})`)
+  // Une écriture libre de 2026 dans la démonstration, comme l'onglet Écritures la saisit (supabase/essais/contrePassationDesEcrituresLibres.sql).
+  const lignesEl = [['606400', 'debit', 12000, 'Fournitures de bureau'], ['606300', 'credit', 12000, 'Petit outillage']]
+  const el = sous(COMPTES.chef.id, `select enregistrer_ecriture_libre('${DEMO}', ${js({ id: null, date: '2026-06-30', libelle: 'Reclassement fictif', motif: 'Motif de la répétition.', avec_extourne: false, piece_citee_id: null,
+    lignes: lignesEl.map(([compte, sens, centimes, poste]) => ({ compte, sens, centimes, poste_2035: poste, compte_lib: null })) })}, ${js([{ date: '2026-06-30', journal: 'OD', libelle: 'Reclassement fictif',
+    lignes: lignesEl.map(([compte, sens, centimes]) => ({ compte, sens, centimes })) }])}, null)::text;`)
+  exiger(el.ok, `l'écriture libre (${el.ok ? '' : el.refus})`)
+  // La règle apprise « pour tout le cabinet » (FichePiece), sur une catégorie COMMUNE : elle ne part avec aucun dossier.
+  const regle = sous(COMPTES.chef.id, `insert into tiers_categories_cabinet (cabinet_id, tiers_normalise, categorie_id)
+    select '${CABINET}', 'fournisseur fictif brelmont', id from categories where dossier_id is null and code = 'loyer' returning id;`)
+  exiger(regle.ok, `la règle du cabinet (${regle.ok ? '' : regle.refus})`)
+  // Un fichier dans chaque seau de chaque dossier, les originaux des pièces de la démonstration (2025 figées comprises), le logo.
+  const dossiers = [D, D2, D3, DEMO, K]
+  requete(`insert into storage.objects (bucket_id, name, metadata) select s, n, '{"mimetype": "application/pdf", "size": 1234}'::jsonb from (values
+    ${dossiers.map((d) => `('pieces', '${d}/repetition-${RUN}.pdf'), ('packs', '${d}/2026-01-${RUN}/pack.zip'), ('ventes', '${d}/logos/logo-${RUN}.png'), ('ventes', '${d}/imports/lot-${RUN}/original.pdf'), ('documents-cabinet', '${d}/${uuid('00f', 1)}/document.pdf')`).join(',\n    ')},
+    ('cabinet-logos', '${CABINET}/logo-${RUN}.png')) v(s, n);
+    insert into storage.objects (bucket_id, name, metadata) select 'pieces', p.storage_path, '{"mimetype": "application/pdf", "size": 1234}'::jsonb
+      from pieces p where p.dossier_id = '${DEMO}' and p.storage_path is not null and not exists (select 1 from storage.objects o where o.bucket_id = 'pieces' and o.name = p.storage_path);
+    update cabinets set logo_storage_path = '${CABINET}/logo-${RUN}.png' where id = '${CABINET}';`)
+  // Ce qui est au cabinet, de proche en proche : le cabinet, ses dossiers, puis toute ligne qui cite un identifiant déjà retenu.
+  requete(`create schema if not exists repetition; create table ${IDS} (id uuid primary key);
+    insert into ${IDS} values ('${CABINET}'), ${dossiers.map((d) => `('${d}')`).join(', ')};`)
+  for (let passe = 0; passe < 8; passe++) {
+    const avant = compter(IDS)
+    requete(`${BALAYAGE}\ndo $$ declare r record; begin
+      for r in select c.oid, c.oid::regclass::text t from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attname = 'id' and a.atttypid = 'uuid'::regtype
+                where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') loop
+        execute format('insert into ${IDS} select id from %s x where %s on conflict do nothing', r.t, pg_temp.predicat(r.oid));
+      end loop; end $$;`)
+    if (compter(IDS) === avant) break
+  }
+  console.log(`12a. le cabinet complété : ${compter(IDS)} identifiants retenus, ${dossiers.map((d) => objetsSous(d)).reduce((a, b) => a + b, 0)} fichiers sous ses dossiers, ${requete(`select count(*) from exercices_valides where dossier_id = '${DEMO}'`)} exercice validé`)
+}
+const NOTRES_AVANT = balayage<Record<string, number>>('pg_temp.notres()')
+const AUTRES_AVANT = balayage<Record<string, string>>('pg_temp.empreintes()')
+const USAGERS_AVANT = requete(`select md5(string_agg(id::text || coalesce(email, ''), ',' order by id)) from auth.users where id <> '${COMPTES.chef.id}'`)
+const autresBouges = () => {
+  const apres = balayage<Record<string, string>>('pg_temp.empreintes()')
+  return [...new Set([...Object.keys(AUTRES_AVANT), ...Object.keys(apres)])].filter((t) => AUTRES_AVANT[t] !== apres[t])
+}
+const notresBouges = () => {
+  const apres = balayage<Record<string, number>>('pg_temp.notres()')
+  return [...new Set([...Object.keys(NOTRES_AVANT), ...Object.keys(apres)])].filter((t) => NOTRES_AVANT[t] !== apres[t]).map((t) => `${t} ${NOTRES_AVANT[t] ?? 0}→${apres[t] ?? 0}`)
+}
+const logoPresent = () => compter(`storage.objects where bucket_id = 'cabinet-logos' and starts_with(name, '${CABINET}/')`)
+
+// ── 12b. delete-cabinet refuse, et rien ne bouge ─────────────────────────────────────────────────────────────────────────
+{
+  const refus: [string, string, string, unknown, number][] = [
+    ['dc-membre', 'un membre de l’équipe (pas super-administrateur)', COMPTES.membre.jeton, { cabinetId: CABINET }, 403],
+    ['dc-chef', 'le chef du cabinet lui-même', COMPTES.chef.jeton, { cabinetId: CABINET }, 403],
+    ['dc-sans-cabinet', 'le super-administrateur, sans cabinetId', SUPER.jeton, {}, 400],
+    ['dc-pas-uuid', 'le super-administrateur, un cabinetId qui n’est pas un UUID', SUPER.jeton, { cabinetId: `${CABINET}/../x` }, 400],
+    ['dc-inconnu', 'le super-administrateur, un cabinet inconnu', SUPER.jeton, { cabinetId: uuid('002', 99) }, 404],
+  ]
+  for (const [cle, appel, jeton, corps, attendu] of refus) {
+    const r = await appeler(DC, parJeton(DC, jeton, corps))
+    const fautes = [...r.refusDeLaBase]
+    if (r.statut !== attendu) fautes.push(`statut ${r.statut} ${r.texte.slice(0, 160)}`)
+    juger(cle, DC, appel, fautes, `${r.statut}, rien lu au-delà de l’appelant`, true)
+  }
+  const r = await appeler(DC, parJeton(DC, SUPER.jeton, { cabinetId: CABINET }))
+  const fautes = [...r.refusDeLaBase.filter((x) => !/^cabinets 23503 /.test(x))]
+  const erreur = String((r.json as { error?: unknown }).error ?? '')
+  if (r.statut !== 409 || !/encore des dossiers/.test(erreur) || !erreur.includes(`« LE CABINET ${RUN} »`)) fautes.push(`statut ${r.statut} ${r.texte.slice(0, 240)}`)
+  if (logoPresent() !== 1) fautes.push('le logo public retiré d’un cabinet resté')
+  const bouges = notresBouges()
+  if (bouges.length > 0) fautes.push(`les lignes du cabinet ont bougé : ${bouges.join(', ')}`)
+  juger('dc-complet', DC, 'le cabinet complet (cinq dossiers, une équipe, un logo), par le super-administrateur', fautes,
+    '409 : la base refuse la ligne (23503), le refus nomme le dossier du cabinet ; ni une ligne du cabinet ni son logo n’ont bougé', true)
+}
+
+// ── 12c. La suppression d'un dossier par l'écran ─────────────────────────────────────────────────────────────────────────
+const FIGES_RESTES: string[] = []
+const leveDe = async (f: () => Promise<unknown>): Promise<string | null> => {
+  try { await f(); return null } catch (e) { return e instanceof Error ? e.message : JSON.stringify(e) }
+}
+/** Le dossier parti : aucune ligne de `public` ne cite plus ce dossier ni une ligne qui en dépendait — sauf les consommations de
+ *  l'assistant, que la base garde au cabinet, le dossier remis à nul (ASSIST-Q1) ; aucun texte ne porte son identifiant ; le bilan
+ *  rendu dit exactement les fichiers restés sous son préfixe. */
+function apresLaSuppression(d: string, bilan: { demandes: number; retires: number; echecs: unknown[]; inventaireIncomplet: boolean }, restesAdmis: number): string[] {
+  const fautes: string[] = []
+  if (compter(`dossiers where id = '${d}'`) !== 0) fautes.push('le dossier est resté')
+  const textes = balayage<Record<string, number>>(`pg_temp.textes(array['${d}'::uuid])`)
+  if (Object.keys(textes).filter((t) => t !== 'storage.objects').length > 0) fautes.push(`son identifiant reste écrit dans ${JSON.stringify(textes)}`)
+  const restes = objetsSous(d)
+  if (bilan.inventaireIncomplet) fautes.push('inventaire dit incomplet')
+  if (bilan.demandes - bilan.retires !== restes) fautes.push(`le bilan dit ${bilan.demandes - bilan.retires} fichier(s) resté(s), le stockage en garde ${restes}`)
+  if (restes !== restesAdmis) fautes.push(`${restes} fichier(s) resté(s) sous son préfixe (attendus : ${restesAdmis}) ${JSON.stringify(objetsParSeau(d))}`)
+  return fautes
+}
+{
+  // Le membre de l'équipe, qui suit le dossier D : refusé avant tout retrait (le prédicat de `dossiers_delete` relu).
+  brancherLaPoche(adresse!, COMPTES.membre.id)
+  const avant = objetsSous(D)
+  const m = await leveDe(() => supprimerDossierDefinitivement(D, { superAdministrateur: false }))
+  juger('sd-membre', 'suppressionDossier', 'un membre de l’équipe supprime un dossier qu’il suit', [
+    ...(m === SUPPRESSION_AU_CHEF ? [] : [`levé : ${m}`]), ...(objetsSous(D) === avant && compter(`dossiers where id = '${D}'`) === 1 ? [] : ['des fichiers retirés, ou le dossier parti']),
+  ], 'refusé avant le stockage, aux mots de l’écran ; ni fichier ni ligne retirés', true)
+}
+brancherLaPoche(adresse!, COMPTES.chef.id)
+{
+  // Le dossier validé, conservé dix ans par son chef : refusé ; la conservation levée ; refusé sans son paquet ; supprimé avec.
+  const pose = await conserverLeDossier(DEMO)
+  exiger(pose.ok, `la conservation posée (${pose.ok ? '' : pose.message})`)
+  const avant = objetsSous(DEMO)
+  const c = await leveDe(() => supprimerDossierDefinitivement(DEMO, { superAdministrateur: false }))
+  const temoin = sous(COMPTES.chef.id, `begin; delete from dossiers where id = '${DEMO}' returning id; rollback;`)
+  juger('sd-conserve', 'suppressionDossier', 'supprimer le dossier conservé dix ans', [
+    ...(c !== null && /conserv/i.test(c) ? [] : [`levé : ${c}`]), ...(temoin.ok ? ['la BASE a laissé partir la ligne du dossier conservé'] : []),
+    ...(objetsSous(DEMO) === avant && compter(`dossiers where id = '${DEMO}'`) === 1 ? [] : ['des fichiers retirés, ou le dossier parti']),
+  ], `refusé avant le stockage (« ${c?.slice(0, 80)}… ») ; la base refuse aussi la ligne (${temoin.ok ? '' : temoin.refus.slice(0, 90)})`, true)
+  const levee = await leverLaConservation(DEMO)
+  exiger(levee.ok, `la conservation levée (${levee.ok ? '' : levee.message})`)
+  const p = await leveDe(() => supprimerDossierDefinitivement(DEMO, { superAdministrateur: false }))
+  juger('sd-sans-paquet', 'suppressionDossier', 'supprimer le dossier validé sans son paquet d’archive', [
+    ...(p !== null && /paquet/i.test(p) ? [] : [`levé : ${p}`]), ...(objetsSous(DEMO) === avant ? [] : ['des fichiers retirés']),
+  ], 'refusé avant le stockage, la conservation levée', true)
+  const empreinte = requete(`select empreinte from exercices_valides where dossier_id = '${DEMO}' and annee = 2025`)
+  const paquet = await enregistrerLePaquetTelecharge({ dossierId: DEMO, annee: 2025, empreinteExercice: empreinte, empreinteDuManifeste: '0'.repeat(64), fichiers: 1, nonVerifiees: 0 })
+  exiger(paquet.ok, `le paquet d'archive noté (${paquet.ok ? '' : paquet.message})`)
+  // Les originaux des pièces figées (2025) restent : le stockage les garde tant que leur ligne existe, et le second passage du chef ne
+  // les atteint plus, la ligne du dossier partie (INAL12-Q1). Le bilan doit les compter.
+  // Comptés sous la session du chef : `fichier_fige` est NULLE pour qui n'administre pas le dossier (le superutilisateur sans session).
+  const figesLus = sous(COMPTES.chef.id, `select coalesce(string_agg(o.name, ',' order by o.name), '') from storage.objects o where o.bucket_id = 'pieces' and starts_with(o.name, '${DEMO}/') and fichier_fige(o.name);`)
+  exiger(figesLus.ok, `les originaux figés lus sous le chef (${figesLus.ok ? '' : figesLus.refus})`)
+  FIGES_RESTES.push(...(figesLus as { sortie: string }).sortie.split(',').filter(Boolean))
+  const figes = FIGES_RESTES.length
+  let bilan = { demandes: 0, retires: 0, echecs: [] as unknown[], inventaireIncomplet: true }
+  const e = await leveDe(async () => { bilan = await supprimerDossierDefinitivement(DEMO, { superAdministrateur: false }) })
+  juger('sd-valide', 'suppressionDossier', 'supprimer le dossier validé, son paquet noté (le chef)', [...(e === null ? [] : [`levé : ${e}`]), ...apresLaSuppression(DEMO, bilan, figes)],
+    `supprimé ; ${bilan.retires} fichier(s) retiré(s) sur ${bilan.demandes}, les ${figes} originaux figés restés et comptés au bilan (INAL12-Q1) ; aucune ligne ni aucun texte ne le cite plus`)
+}
+{
+  // Le dossier du cabinet : sans ses factures nommées, refusé ; nommées, supprimé, sa désignation remise à nul ; la pièce déposée chez
+  // le client reste au client.
+  const sans = await leveDe(() => supprimerDossierDefinitivement(K, { superAdministrateur: false }))
+  juger('sd-cabinet-sans-nommer', 'suppressionDossier', 'supprimer le dossier du cabinet sans nommer ses factures', [
+    ...(sans !== null && /nommé/.test(sans) ? [] : [`levé : ${sans}`]), ...(compter(`dossiers where id = '${K}'`) === 1 ? [] : ['le dossier est parti']),
+  ], 'refusé avant le stockage : la confirmation doit nommer les factures qui partent', true)
+  const lues = await lireLesFacturesQuiPartent(K)
+  exiger(lues.etat === 'lue' && lues.factures.length === 1, `les factures du dossier du cabinet lues (${JSON.stringify(lues).slice(0, 200)})`)
+  let bilan = { demandes: 0, retires: 0, echecs: [] as unknown[], inventaireIncomplet: true }
+  const e = await leveDe(async () => { bilan = await supprimerDossierDefinitivement(K, { superAdministrateur: false, facturesNommees: lues.etat === 'lue' ? lues.factures.map((f) => f.id) : [] }) })
+  const fautes = [...(e === null ? [] : [`levé : ${e}`]), ...apresLaSuppression(K, bilan, 0)]
+  if (requete(`select coalesce(dossier_du_cabinet::text, 'nul') from cabinets where id = '${CABINET}'`) !== 'nul') fautes.push('la désignation du cabinet cite encore le dossier parti')
+  if (compter(`pieces where dossier_id = '${D}' and storage_path = '${D}/honoraires-${RUN}.pdf'`) !== 1) fautes.push('la facture d’honoraires déposée chez le client est partie avec le dossier du cabinet')
+  juger('sd-cabinet', 'suppressionDossier', 'supprimer le dossier du cabinet, ses factures nommées (le chef)', fautes,
+    `supprimé avec sa facture d’honoraires ; la désignation remise à nul, la pièce déposée chez le client gardée ; ${bilan.retires}/${bilan.demandes} fichier(s) retiré(s)`)
+}
+for (const [cle, d, nom] of [['sd-d1', D, 'le premier dossier (pièces reçues, accès client, lettre de mission)'], ['sd-d2', D2, 'le second dossier'],
+  ['sd-d3', D3, 'le dossier basculé (factures validées et transmises, statuts reçus, pièces Super PDP)']] as const) {
+  let bilan = { demandes: 0, retires: 0, echecs: [] as unknown[], inventaireIncomplet: true }
+  const e = await leveDe(async () => { bilan = await supprimerDossierDefinitivement(d, { superAdministrateur: false }) })
+  juger(cle, 'suppressionDossier', `supprimer ${nom} (le chef)`, [...(e === null ? [] : [`levé : ${e.slice(0, 300)}`]), ...apresLaSuppression(d, bilan, 0)],
+    `supprimé ; ${bilan.retires}/${bilan.demandes} fichier(s) retiré(s), aucun resté ; aucune ligne ni aucun texte ne le cite plus`)
+}
+brancherLaPoche(adresse!, null)
+
+// ── 12d. L'équipe retirée, puis delete-cabinet ───────────────────────────────────────────────────────────────────────────
+{
+  // Comme l'écran Équipe (« Retirer ») : la ligne de cabinet_admins, sous le chef ; le compte de connexion reste (il le dit).
+  brancherLaPoche(adresse!, COMPTES.chef.id)
+  const membres = json<{ user_id: string }[]>(`select coalesce(json_agg(json_build_object('user_id', user_id)), '[]') from cabinet_admins where cabinet_id = '${CABINET}' and user_id <> '${COMPTES.chef.id}'`)
+  for (const m of membres) {
+    const { data, error } = await pocheDeLEcran.from('cabinet_admins').delete().eq('user_id', m.user_id).eq('cabinet_id', CABINET).select('user_id').maybeSingle()
+    exiger(!error && data !== null, `le membre ${m.user_id} retiré par le chef (${JSON.stringify(error)})`)
+  }
+  brancherLaPoche(adresse!, null)
+  const sans = await appeler(DC, parJeton(DC, SUPER.jeton, { cabinetId: CABINET }))
+  juger('dc-a-confirmer', DC, 'le cabinet vidé, son chef seul, sans confirmation', [...sans.refusDeLaBase,
+    ...(sans.statut === 409 && (sans.json as { chefAConfirmer?: unknown }).chefAConfirmer === COMPTES.chef.email && compter(`cabinet_admins where cabinet_id = '${CABINET}'`) === 1 && logoPresent() === 1 ? [] : [`statut ${sans.statut} ${sans.texte.slice(0, 200)}`])],
+    '409 « chefAConfirmer » : l’adresse du chef nommée, rien retiré', true)
+  const autre = await appeler(DC, parJeton(DC, SUPER.jeton, { cabinetId: CABINET, chefConfirme: `autre-${COMPTES.chef.email}` }))
+  juger('dc-mauvaise-confirmation', DC, 'une autre adresse confirmée', [...autre.refusDeLaBase,
+    ...(autre.statut === 409 && compter(`cabinet_admins where cabinet_id = '${CABINET}'`) === 1 ? [] : [`statut ${autre.statut}`])], '409, rien retiré', true)
+  const r = await appeler(DC, parJeton(DC, SUPER.jeton, { cabinetId: CABINET, chefConfirme: COMPTES.chef.email.toUpperCase() }))
+  const corps = r.json as { ok?: unknown; logos?: { liste?: string; retires?: number; echecs?: number }; chefRetire?: unknown; error?: unknown }
+  const fautes = [...r.refusDeLaBase]
+  if (r.statut !== 200 || corps.ok !== true) fautes.push(`statut ${r.statut} ${r.texte.slice(0, 300)}`)
+  if (compter(`cabinets where id = '${CABINET}'`) !== 0) fautes.push(`le cabinet reste (${compter(`tiers_categories_cabinet where cabinet_id = '${CABINET}'`)} règle(s) de catégorie du cabinet, ${compter(`cabinet_admins where cabinet_id = '${CABINET}'`)} membre(s), ${compter(`dossiers where cabinet_id = '${CABINET}'`)} dossier(s))`)
+  if (r.statut === 409 && compter(`cabinet_admins where cabinet_id = '${CABINET}' and user_id = '${COMPTES.chef.id}'`) !== 1) fautes.push('le chef, retiré avant le refus, n’est pas revenu')
+  if (corps.logos?.liste !== 'lue' || corps.logos.retires !== 1 || corps.logos.echecs !== 0) fautes.push(`bilan des logos ${JSON.stringify(corps.logos)}`)
+  if (logoPresent() !== 0) fautes.push(`${logoPresent()} logo(s) resté(s) dans le seau public`)
+  if (compter(`auth.users where id = '${COMPTES.chef.id}'`) !== 0 && r.statut === 200) fautes.push('le compte du chef reste')
+  juger('dc-final', DC, 'le cabinet vidé, son chef confirmé (le super-administrateur)', fautes, '200 : le chef puis le cabinet retirés, le logo public retiré (« lue », 1, 0), le compte du chef retiré')
+  if (compter(`cabinets where id = '${CABINET}'`) !== 0) {
+    // Le défaut établi, pour finir le balayage : la règle retirée à la main, puis la fonction rappelée.
+    requete(`delete from tiers_categories_cabinet where cabinet_id = '${CABINET}'`)
+    const encore = await appeler(DC, parJeton(DC, SUPER.jeton, { cabinetId: CABINET, chefConfirme: COMPTES.chef.email }))
+    console.log(`  (la règle du cabinet retirée en superutilisateur, delete-cabinet rappelé : ${encore.statut} ${encore.texte.slice(0, 160)})`)
+  }
+}
+{
+  // Le balayage final : rien du cabinet, rien d'un autre cabinet touché.
+  const restes = balayage<Record<string, number>>('pg_temp.notres()')
+  const textes = balayage<Record<string, number>>(`pg_temp.textes(array['${CABINET}', '${D}', '${D2}', '${D3}', '${DEMO}', '${K}']::uuid[])`)
+  const autres = autresBouges()
+  const usagers = requete(`select md5(string_agg(id::text || coalesce(email, ''), ',' order by id)) from auth.users where id <> '${COMPTES.chef.id}'`)
+  const fautes: string[] = []
+  if (Object.keys(restes).length > 0) fautes.push(`des lignes citent encore le cabinet ou ce qui en dépendait : ${JSON.stringify(restes)}`)
+  // Les seuls objets admis : les originaux figés du dossier validé, que le chef ne retire pas (INAL12-Q1, à la recommandation) et que
+  // le bilan de sa suppression a comptés ; aucun autre.
+  const objetsRestes = requete(`select coalesce(string_agg(name, ',' order by name), '') from storage.objects where ${[CABINET, D, D2, D3, DEMO, K].map((x) => `starts_with(name, '${x}/')`).join(' or ')}`).split(',').filter(Boolean)
+  const autresQueFiges = objetsRestes.filter((n) => !FIGES_RESTES.includes(n))
+  if (Object.keys(textes).filter((t) => t !== 'storage.objects').length > 0) fautes.push(`un identifiant du cabinet reste écrit : ${JSON.stringify(textes)}`)
+  if (autresQueFiges.length > 0) fautes.push(`${autresQueFiges.length} objet(s) du stockage restés hors des originaux figés : ${autresQueFiges.slice(0, 3).join(', ')}`)
+  if (objetsRestes.length !== FIGES_RESTES.length) fautes.push(`${objetsRestes.length} objet(s) restés pour ${FIGES_RESTES.length} originaux figés comptés au bilan`)
+  if (autres.length > 0) fautes.push(`ce qui n’était pas au cabinet a bougé : ${autres.join(', ')}`)
+  if (usagers !== USAGERS_AVANT) fautes.push('un autre compte de auth.users a bougé')
+  juger('balayage', 'toutes', `le balayage de ${Object.keys(AUTRES_AVANT).length - 1} tables et du stockage, après le cabinet`, fautes,
+    `aucune ligne ni aucun texte du cabinet, aucun objet hors des ${FIGES_RESTES.length} originaux figés comptés au bilan (INAL12-Q1) ; l’empreinte de chaque table hors du cabinet identique avant et après ; les autres comptes intacts`)
+  const sansRole = requete(`select count(*) from auth.users u where u.email like '%${RUN}%' and not exists (select 1 from cabinet_admins a where a.user_id = u.id)
+    and not exists (select 1 from memberships m where m.user_id = u.id) and not exists (select 1 from super_admins s where s.user_id = u.id)`)
+  console.log(`  constat : ${sansRole} compte(s) de connexion du cabinet restent sans aucun rôle — l’écran Équipe le dit (« son compte de connexion n’est pas supprimé »), un accès client retiré de même`)
+}
+
+// ── 13. create-cabinet : le cabinet neuf, le compte existant, le compte retiré quand l'écriture qui suit est refusée ──────────
+// (25/12/2026) Puis le cabinet neuf retiré par delete-cabinet (CABNEUF-Q1), son chef avec lui. Un mot de passe que la règle d'un
+// projet neuf admet ; le service d'authentification simulé sur auth.users (la section 0).
+const CC = 'create-cabinet'
+const MOT_DE_PASSE = 'Fictif-2026-Repetition!'
+const cabinetsNommes = (nom: string) => compter(`cabinets where nom = ${lit(nom)}`)
+const comptesA = (email: string) => compter(`auth.users where lower(email) = lower(${lit(email)})`)
+{
+  const corps = { nom: `Cabinet neuf ${RUN}`, email: `chef-neuf-${RUN}@repetition.invalid`, password: MOT_DE_PASSE }
+  const m = await appeler(CC, parJeton(CC, COMPTES.membre.jeton, corps))
+  juger('cc-membre', CC, 'un membre de l’équipe (pas super-administrateur)', [...m.refusDeLaBase, ...(m.statut === 403 && cabinetsNommes(corps.nom) === 0 && comptesA(corps.email) === 0 ? [] : [`statut ${m.statut}`])], '403, ni cabinet ni compte', true)
+  const v = await appeler(CC, parJeton(CC, SUPER.jeton, { nom: corps.nom }))
+  juger('cc-incomplet', CC, 'le super-administrateur, sans adresse ni mot de passe', [...v.refusDeLaBase, ...(v.statut === 400 && cabinetsNommes(corps.nom) === 0 ? [] : [`statut ${v.statut}`])], '400, ni cabinet ni compte', true)
+  const f = await appeler(CC, parJeton(CC, SUPER.jeton, { ...corps, password: 'court' }))
+  juger('cc-mot-de-passe', CC, 'un mot de passe de cinq caractères', [...f.refusDeLaBase, ...(f.statut === 400 && cabinetsNommes(corps.nom) === 0 && comptesA(corps.email) === 0 ? [] : [`statut ${f.statut}`])], '400 avant toute écriture', true)
+  const e = await appeler(CC, parJeton(CC, SUPER.jeton, { ...corps, nom: `Cabinet doublon ${RUN}`, email: COMPTES.membre.email }))
+  juger('cc-compte-existant', CC, 'l’adresse d’un compte déjà inscrit', [...e.refusDeLaBase,
+    ...(e.statut === 409 && cabinetsNommes(`Cabinet doublon ${RUN}`) === 0 && comptesA(COMPTES.membre.email) === 1 ? [] : [`statut ${e.statut} ${e.texte.slice(0, 200)}, ${cabinetsNommes(`Cabinet doublon ${RUN}`)} cabinet(s) resté(s)`])],
+    '409 « Un compte existe déjà » : le cabinet créé par l’appel retiré (aucun fantôme), le compte existant intact', true)
+  const r = await appeler(CC, parJeton(CC, SUPER.jeton, corps))
+  const id = String((r.json as { cabinetId?: unknown }).cabinetId ?? '')
+  const ouverts = id ? compter(`options_des_cabinets where cabinet_id = ${lit(id)} and ouverte`) : -1
+  const chef = id ? json<{ role: string; email: string }[]>(`select coalesce(json_agg(json_build_object('role', a.role, 'email', a.email)), '[]') from cabinet_admins a join auth.users u on u.id = a.user_id where a.cabinet_id = ${lit(id)} and lower(u.email) = lower(${lit(corps.email)})`) : []
+  juger('cc-neuf', CC, 'un cabinet neuf (le super-administrateur)', [...r.refusDeLaBase,
+    ...(r.statut === 200 && cabinetsNommes(corps.nom) === 1 && ouverts === 0 && chef.length === 1 && chef[0].role === 'comptable_en_chef' && comptesA(corps.email) === 1 ? [] : [`statut ${r.statut} ${r.texte.slice(0, 200)}, ${ouverts} module(s) ouvert(s), chef ${JSON.stringify(chef)}`])],
+    '200 : le cabinet, son comptable en chef sous le compte créé, le socle seul (aucun module ouvert, OPT1)')
+  // EDGE-Q3 : l'écriture du chef refusée (un déclencheur de la séance, en superutilisateur, sur la seule adresse de l'essai) —
+  // le compte créé par l'appel retiré, puis le cabinet.
+  const refuse = { nom: `Cabinet refusé ${RUN}`, email: `chef-refuse-${RUN}@repetition.invalid`, password: MOT_DE_PASSE }
+  requete(`create function public.repetition_refus_du_chef_${RUN.replaceAll('-', '')}() returns trigger language plpgsql as $f$ begin
+      if lower(new.email) = lower(${lit(refuse.email)}) then raise exception 'refus de la répétition' using errcode = '23514'; end if; return new; end $f$;
+    create trigger repetition_refus_du_chef before insert on cabinet_admins for each row execute function public.repetition_refus_du_chef_${RUN.replaceAll('-', '')}();`)
+  const q = await appeler(CC, parJeton(CC, SUPER.jeton, refuse))
+  requete(`drop trigger repetition_refus_du_chef on cabinet_admins; drop function public.repetition_refus_du_chef_${RUN.replaceAll('-', '')}();`)
+  juger('cc-chef-refuse', CC, 'l’écriture du comptable en chef refusée par la base (EDGE-Q3)', [...q.refusDeLaBase.filter((x) => !/^cabinet_admins 23514 /.test(x)),
+    ...(q.statut === 500 && comptesA(refuse.email) === 0 && cabinetsNommes(refuse.nom) === 0 && /code 23514/.test(q.texte) && !/refus de la répétition/.test(q.texte) ? [] : [`statut ${q.statut} ${q.texte.slice(0, 240)}, ${comptesA(refuse.email)} compte(s), ${cabinetsNommes(refuse.nom)} cabinet(s)`])],
+    '500, le code seul (jamais le message de la base) : le compte créé par l’appel retiré, puis le cabinet — ni fantôme ni compte orphelin', true)
+  // Le cabinet neuf, retiré avec son chef (CABNEUF-Q1) : le compte du chef part, les options du cabinet avec lui.
+  if (id) {
+    const c1 = await appeler(DC, parJeton(DC, SUPER.jeton, { cabinetId: id }))
+    const c2 = await appeler(DC, parJeton(DC, SUPER.jeton, { cabinetId: id, chefConfirme: corps.email }))
+    juger('dc-cabinet-neuf', DC, 'retirer le cabinet neuf, son chef confirmé', [...c1.refusDeLaBase, ...c2.refusDeLaBase,
+      ...(c1.statut === 409 && c2.statut === 200 && compter(`cabinets where id = ${lit(id)}`) === 0 && compter(`options_des_cabinets where cabinet_id = ${lit(id)}`) === 0 && comptesA(corps.email) === 0 ? [] : [`statuts ${c1.statut} puis ${c2.statut} ${c2.texte.slice(0, 200)}`])],
+      '409 « chefAConfirmer », puis 200 : le cabinet, ses options et le compte de son chef retirés')
+  }
 }
 
 // ── Le bilan ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
