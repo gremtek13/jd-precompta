@@ -1,5 +1,6 @@
--- LA PIÈCE QU'UNE ÉCRITURE LIBRE FIGÉE CITE GARDE SON FICHIER ET SON IDENTITÉ (fiche P3-INTEG, option A1 ; la préparée n° 63
--- `piece_citee_par_une_ecriture_libre_figee`, préparée le 19/12/2026, pas appliquée : supabase/preparees/) — SUR UNE RÉPLIQUE
+-- LA PIÈCE QU'UNE ÉCRITURE LIBRE FIGÉE CITE GARDE SON FICHIER ET SON IDENTITÉ (fiche P3-INTEG, option A1 ; la migration n° 63
+-- `piece_citee_par_une_ecriture_libre_figee`, préparée le 19/12/2026, en production depuis le 25/12/2026, collée par le cabinet,
+-- 335 : supabase/schema/20261220140000_piece_citee_par_une_ecriture_libre_figee.sql) — SUR UNE RÉPLIQUE
 -- SEULEMENT : il retire des lignes de `storage.objects` comme l'API du stockage, supprime un dossier sous
 -- `session_replication_role`, suspend et renomme des déclencheurs, mute la garde et la tenue de la date de dépôt, qu'on ne
 -- joue pas sur la base du cabinet. Joué ENTIER, en une transaction qui s'annule (`begin` … `rollback`), par psql, sans `-1`,

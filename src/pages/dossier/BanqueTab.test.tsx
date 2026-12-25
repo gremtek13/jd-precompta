@@ -2420,8 +2420,9 @@ describe('BanqueTab — en engagement', () => {
   })
 
   // VALID-RAPP-Q3 (25/12/2026) : le mouvement d'un second compte au 512 propre (512100) — la contrepartie s'y écrit, et la base la
-  // refusait (23514, la garde des lignes de pièce de PC4) tant que la préparée 76 n'est pas appliquée. Le refus se dit en clair
-  // (lib/refusDeLaBanquePropre.ts), jamais « le plan de ce dossier tient le rôle « banque »… ». Comptes FICTIFS.
+  // refusait (23514, la garde des lignes de pièce de PC4) avant la n° 76 (en production depuis le 25/12/2026, 336). Le refus, que
+  // le faux rend ici, se dit en clair (lib/refusDeLaBanquePropre.ts), jamais « le plan de ce dossier tient le rôle « banque »… ».
+  // Comptes FICTIFS.
   const SECOND_AU_512_PROPRE = [
     { id: 'cb-p', libelle: 'Compte principal', principal: true, fin_d_identifiant: null, compte: null, compte_propre_depuis: null, ouvert_le: null, clos_le: null },
     { id: 'cb-s', libelle: 'Compte pro bis', principal: false, fin_d_identifiant: null, compte: '512100', compte_propre_depuis: '2025-01-01', ouvert_le: null, clos_le: null },

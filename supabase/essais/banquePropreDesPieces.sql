@@ -1,5 +1,6 @@
--- ESSAI DE LA BANQUE PROPRE DES PIÈCES (VALID-RAPP-Q3 ; la préparée n° 76 `banque_propre_des_pieces` :
--- supabase/preparees/20261225120000_banque_propre_des_pieces.sql ; son retour : supabase/preparees/retour/). Le défaut, établi le
+-- ESSAI DE LA BANQUE PROPRE DES PIÈCES (VALID-RAPP-Q3 ; la migration n° 76 `banque_propre_des_pieces`, préparée, puis en
+-- production depuis le 25/12/2026, par l'outil, 336 : supabase/schema/20261225111243_banque_propre_des_pieces.sql ; son retour :
+-- supabase/preparees/retour/). Le défaut, établi le
 -- 25/12/2026 sur une copie de la réplique à 334 : la ligne de banque d'une pièce payée par un mouvement d'un second compte au 512
 -- propre, que l'application compose (`planDuMouvement`) et insère sous la session du cabinet, était refusée par
 -- `garder_comptes_des_pieces` (PC4).

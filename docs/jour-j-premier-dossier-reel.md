@@ -5,15 +5,17 @@ doit entrer vers la mi-janvier 2027. Voici, dans l'ordre, ce que le cabinet et l
 le geste exact, ce qui prouve qu'il est fait, ce qui arrive si on l'oublie. Les blocs SQL ne font que LIRE, une requête à la fois ; le
 garde-fou de l'étape 3 les laisse partir seuls (rejoué le 24/12/2026 sur chacun d'eux). Tout geste qui écrit en base est du cabinet,
 ou attend son accord. **État relevé en production le 24/12/2026** (lectures seules ; la répétition à blanc de ce document, le même jour, sur une copie de
-réplique à 334), **dépôt relu le 25/12/2026**, **rejoué en base le 25/12/2026** (une copie de réplique à 334, sous une horloge du
-15/01/2027 : `node outils/repetition/lancer.mjs --jour-j <base> --avec-les-passes`, `outils/repetition/jourJEnBase.mts`, à rejouer la
-veille sur une copie neuve) : à relire la veille, chaque chiffre ci-dessous se reprend par son bloc. « À vérifier »
-marque ce qui n'a pas pu être établi.
+réplique à 334 ; les migrations relues le 25/12/2026, à 337), **dépôt relu le 25/12/2026**, **rejoué en base le 25/12/2026** (une copie de réplique à 334, sous une horloge du 15/01/2027 :
+`node outils/repetition/lancer.mjs --jour-j <base> --avec-les-passes`, à rejouer la veille sur une copie neuve) : à relire la veille, chaque chiffre
+ci-dessous se reprend par son bloc. « À vérifier » marque ce qui n'a pas pu être établi.
 
 ## 0. L'état de la production au 24/12/2026
 
-- **Migrations : 334** (24/12/2026), la dernière `20261220143000` : la n° 64 `date_de_depot_tenue_par_la_base` (334) et la n° 57
-  `verrou_de_la_piece_reglee` (333), collées par le cabinet le 24/12/2026 ; avant elles la n° 61 `mouvement_ecrit_garde_sa_date`
+- **Migrations : 337** (25/12/2026), la dernière `20261225111411` : la n° 63 `piece_citee_par_une_ecriture_libre_figee` (335,
+  collée par le cabinet, sous `20261220140000`, rangée avant la 64 dans l'ordre des versions), la n° 76 `banque_propre_des_pieces`
+  (336) et la n° 75 `rapprochements_des_pieces_a_la_validation` (337), par l'outil, le 25/12/2026 ; avant elles la n° 64
+  `date_de_depot_tenue_par_la_base` (334) et la n° 57 `verrou_de_la_piece_reglee` (333), collées par le cabinet le 24/12/2026 ; avant
+  elles la n° 61 `mouvement_ecrit_garde_sa_date`
   (330), la n° 60 `bareme_du_dernier_millesime_publie` (331) et la n° 62 `mouvement_lie_ne_se_supprime_pas` (332), collées le
   20/12/2026 ; toutes rangées dans `supabase/schema/`, les trois contrôles de l'export rendus.
 - **Edge Functions** (versions lues par `list_edge_functions`) : `agent-comptable` v79, `extract-piece` v60, `receive-email` v39,
@@ -41,16 +43,10 @@ marque ce qui n'a pas pu être établi.
 
 ## 1. La veille : ce qui doit être fermé avant que les données arrivent
 
-- **1.1 Les migrations préparées.** En production : la n° 57 (333) et la n° 64 (334), collées le 24/12/2026 ; avant elles les
-  n° 61, 60 et 62 (330 à 332). **La n° 63 n'est PAS en base.** Restent, dans l'ordre de la chaîne (`outils/preparees/tableau.json` :
-  12 à 18, 29, 63, 65, 73, 66, 67, 68, 69, 70, 71, 72, 74, 76, 75, 101, 20 ; e7a à part), chacune avec ses gestes. L'ordre du § 6,
-  point 1 (la session d'abord, 63 à 75, puis les trois que le cabinet colle, 69, 70, 71) diffère de celui de la chaîne : les deux
-  tiennent — rejoué le 25/12/2026, le banc des préparées en chaîne dans l'ordre du § 6 rend `rls.sql`, les essais de chacune et les
-  retours à rebours justes, et les treize s'appliquent l'une après l'autre sous leur ligne d'historique (bloc A : 347) ; sur cette
-  base, l'année jouée (`--second-compte`), le praticien sous ses accès (`--praticien`) et la vraie source des Edge Functions
-  (`--fonctions`) ne rendent aucun défaut neuf, drapeaux baissés comme levés (le seul, `delete-cabinet` devant une règle du cabinet,
-  est celui de la 101, le même sans les préparées) :
-  - **63** `piece_citee_par_une_ecriture_libre_figee` (PIECECITEE-migration (A)) : la session, par l'outil ;
+- **1.1 Les migrations préparées.** En production : la n° 63 (335, collée), la n° 76 (336) et la n° 75 (337), par l'outil, le
+  25/12/2026 ; avant elles la n° 57 (333) et la n° 64 (334), collées le 24/12/2026, et les n° 61, 60 et 62 (330 à 332). Restent, dans
+  l'ordre de la chaîne (`outils/preparees/tableau.json` : 12 à 18, 29, 65, 73, 66, 67, 68, 69, 70, 71, 72, 74, 101, 20 ; e7a à part),
+  chacune avec ses gestes :
   - **65** `part_professionnelle_des_biens` (MIXTE-migration (A)) : la session, par l'outil, le jour où
     `PART_PROFESSIONNELLE_DES_BIENS_PREVUE` se lève (l'écran de MIXTE3 est écrit) ; **73** `acquisition_avant_les_parts_des_biens`
     (MIXTE5-Q1 (A)) juste après elle, par l'outil ;
@@ -68,22 +64,15 @@ marque ce qui n'a pas pu être établi.
     (l'application, `receive-email`, `plateforme-agreee`), `receive-email` PUIS `plateforme-agreee` redéployées, et seulement ensuite la
     migration, par l'outil ;
   - **74** `caisse_hors_des_pieces_reglees_par_le_releve` (COURSES2-Q1, fiche CAISSE74-migration) : par l'outil, puis
-    `CAISSE_HORS_DES_PIECES_REGLEES_EN_BASE` levé dans le commit qui la range ;
-  - **76** `banque_propre_des_pieces` (VALID-RAPP-Q3), **avant la 75** : par l'outil (son retour aussi). Sans elle, dans un dossier à
-    deux comptes dont le second tient son 512 propre, la ligne de banque d'une pièce payée par ce compte est refusée (23514) : « Générer »
-    n'écrit rien pour tout le dossier, « Régénérer » retire l'écriture d'avant sans écrire la nouvelle, « Associer » laisse le
-    rapprochement sans sa ligne de banque — l'écran le dit (`lib/refusDeLaBanquePropre.ts`), sans remède possible avant elle ;
-  - **75** `rapprochements_des_pieces_a_la_validation` (VALID-RAPP-Q1) : par l'outil, son retour à coller ; APRÈS la 76, sans quoi
-    la validation de l'exercice d'un tel dossier se refuse sans que rien ne puisse écrire la ligne qui manque.
-  À chaque déploiement qui touche les deux, **toujours `receive-email` avant `extract-piece`**. Preuve : le bloc A rend 334 plus le
-  nombre de migrations appliquées, puis les trois contrôles de l'export. Si on l'oublie : rien ne casse — la 63 laisse ouverte la
-  fenêtre de P3-INTEG ; sans la 69, un compte ouvert en cours d'année n'a pas son solde d'ouverture écrit ; sans la 72, deux onglets qui
-  déposent le même fichier au même instant font deux pièces ; sans la 76, un praticien à deux comptes dont le second a son 512 propre
-  ne voit aucune écriture générée dès qu'une pièce de ce compte est payée — c'est la seule qui CASSE ce dossier-là. Toute migration posée après l'étape 3 coûte un bouton par essai rejoué :
-  tout se pose avant. Ne concernent pas ce dossier : la n° 29 (étape 4.6 seulement), la n° 20 (double authentification exigée en base,
-  après le MVP, SEC2-Q1), les préparées des sociétés (12 à 18), e7a, et la n° 101 `regles_du_cabinet_avec_lui` (la suppression d'un
-  cabinet emporte ses règles apprises « pour tout le cabinet » : une suppression en cascade de plus, collée, qui attend l'accord du
-  cabinet ; elle ne touche aucun dossier).
+    `CAISSE_HORS_DES_PIECES_REGLEES_EN_BASE` levé dans le commit qui la range.
+  À chaque déploiement qui touche les deux, **toujours `receive-email` avant `extract-piece`**. Preuve : le bloc A rend 337 plus le
+  nombre de migrations appliquées, puis les trois contrôles de l'export. Si on l'oublie : rien ne casse — sans la 69, un compte
+  ouvert en cours d'année n'a pas son solde d'ouverture écrit ; sans la 72, deux onglets qui déposent le même fichier au même instant
+  font deux pièces (la 76, la seule qui cassait un dossier — celui d'un praticien à deux comptes dont le second a son 512 propre —,
+  est en base depuis le 25/12/2026). Toute migration posée après l'étape 3 coûte un bouton par essai rejoué : tout se pose avant. Ne
+  concernent pas ce dossier : la n° 29 (étape 4.6 seulement), la n° 20 (double authentification exigée en base, après le MVP,
+  SEC2-Q1), la n° 101 (les règles apprises d'un cabinet supprimé, préparée le 25/12/2026), les préparées des sociétés (12 à 18) et
+  e7a.
 - **1.2 `receive-email` et `agent-comptable` redéployées : FAIT** (`agent-comptable` v79 le 20/12/2026 au commit `3bb83223` ;
   `receive-email` v39 le 24/12/2026 au commit `72b1ab79`, PRATOFX-Q2 (A) : un relevé OFX ou QIF reçu par e-mail rangé en relevé
   bancaire). Les redéploiements qui restent suivent leurs préparées (1.1). Preuve : `list_edge_functions` rend ces versions.
@@ -96,7 +85,7 @@ marque ce qui n'a pas pu être établi.
   24/12). Si on l'oublie : un mot de passe volé suffit à lire un dossier réel.
 
 ```sql
--- A. Les migrations en production (334 le 24/12/2026, la dernière 20261220143000).
+-- A. Les migrations en production (337 le 25/12/2026, la dernière 20261225111411).
 select count(*) as migrations, max(version) as derniere from supabase_migrations.schema_migrations;
 -- B. L'accès du compte client d'essai au dossier test (attendu : 0).
 select count(*) as acces_d_essai_a_test from memberships
@@ -184,8 +173,8 @@ les lignes retirées.
   propre (512100…) que **depuis le 1er janvier 2026** au plus tôt (MCB-Q7 ; la fiche refuse 2025 et propose 2026) — en 2025 il
   s'écrit au 512 du principal, et la validation de 2025 se refuse tant que le solde au 31/12/2025 de CHAQUE compte n'est pas lu sur
   son relevé et que leur somme ne fait pas ce 512 (`banque-partagee-retenue`, MCBR2-Q2, en base depuis 264) : les deux relevés de
-  2025 s'importent jusqu'au 31 décembre. Dès 2026, les pièces payées par ce second compte ne s'écrivent qu'avec la 76 en base
-  (1.1) : elle s'applique avant le premier import d'un relevé de 2026 de ce compte. Cotisations : la date de début d'activité et la caisse, sans quoi l'estimation se tait. Carte « Source des
+  2025 s'importent jusqu'au 31 décembre. Dès 2026, les pièces payées par ce second compte s'écrivent depuis la 76, en base depuis le
+  25/12/2026 (336). Cotisations : la date de début d'activité et la caisse, sans quoi l'estimation se tait. Carte « Source des
   ventes » : ne basculer que si le praticien facturera depuis son espace, irréversible dès la première facture. Preuve : le bloc E.
 - **4.2 L'accès du praticien.** Onglet Accès, « Donner un accès client », son adresse (l'accès naît sans aucune case ; chacune se
   coche ensuite, un geste par case, rejoué le 25/12/2026 par la vraie source de `create-client-access` puis `changer_droits_acces`). Cases proposées : « Dossier » (sans elle, il ne
@@ -236,10 +225,10 @@ Aucun n'a encore eu lieu en production :
 
 ## 6. Les gestes que seul le cabinet fait, dans l'ordre
 
-1. Accorder les gestes de 1.1, dans l'ordre de la chaîne : la session applique par l'outil les 63, 65 et 73, 66, 67, 68, 72, 74, puis
-   la 76 avant la 75, et
+1. Accorder les gestes de 1.1, dans l'ordre de la chaîne : la session applique par l'outil les 65 et 73, 66, 67, 68, 72, 74, et
    redéploie les fonctions qui les suivent ; le cabinet colle la 69 (après `agent-comptable` redéployée), la 70 et la 71 ; trancher
-   BANQUENEUF-Q1 à Q5. Fait : les n° 57 et 64 collées (333, 334), `receive-email` v39 et `agent-comptable` v79 (1.2).
+   BANQUENEUF-Q1 à Q5. Fait : les n° 57 et 64 collées (333, 334), la n° 63 collée et les n° 76 et 75 appliquées par l'outil (335 à
+   337, le 25/12/2026), `receive-email` v39 et `agent-comptable` v79 (1.2).
 2. Accorder, ou non, la levée des drapeaux préparés du 24/12/2026 (1.5) et VALID-RELEVE-Q2.
 3. Onglet Accès de `test` : retirer l'accès du compte client d'essai (1.3).
 4. Menu du compte, « Sécurité du compte » : inscrire son application d'authentification (1.4).
@@ -287,10 +276,9 @@ where dossier_id = '<identifiant du dossier réel>' and recue_le > now() - inter
   paiements de l'assurance maladie) ; 2035S3-Q3 et la migration n° 29 (la 2035 de 2025 déposée) ; BANQUENEUF-Q1 à Q5 (la 69).
   Tranchées depuis le 20/12/2026 : CC2035-Q1 et COT-DEBUT-Q2 (A) ; DEMO-SORT-Q1 (« Démonstration » gardé tant que le cabinet présente
   l'application). HEIC-Q2 est levée dans le dépôt, son essai d'iPhone reste à faire.
-- **À appliquer** (1.1), chacune avec ses gestes : décidées, les n° 63, 65 puis 73, 66, 67, 68 et 69 ; préparées le 24/12/2026, leur
-  accord à demander au cabinet, les n° 70, 71 et 72 ; préparées le 25/12/2026, la n° 74, puis la 76 avant la 75 (décisive pour un
-  praticien à deux comptes au 512 propre, 4.1) ; préparée le 25/12/2026, hors de ce dossier, la n° 101 (son accord : elle supprime en
-  cascade) ;
+- **À appliquer** (1.1), chacune avec ses gestes : décidées, les n° 65 puis 73, 66, 67, 68 et 69 ; préparées le 24/12/2026, leur
+  accord à demander au cabinet, les n° 70, 71 et 72 ; préparée le 25/12/2026, la n° 74 ; hors de ce dossier, les n° 101 (elle supprime en cascade), 119 et 122 (la 76 et la 75, décisives pour un praticien à
+  deux comptes au 512 propre, 4.1, sont en base depuis le 25/12/2026) ;
   `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU` attend le oui de VALID-RELEVE-Q2 ; les drapeaux du 24/12 (1.5), leur levée. Levés le
   20/12/2026 : OFX-COUV-Q1, OFXV-Q1, OFXV-Q3, REL-BQ1-Q10, REMEDE-Q2 ; PRAT-OFX-Q1 fait, PRATOFX-Q2 déployé (v39).
 - Pour un médecin de secteur I, MEDS4 attend la loi de finances pour 2026 promulguée.

@@ -109,13 +109,14 @@ const REFUS_DU_FILET_DES_COTISATIONS: Readonly<Record<string, Sort>> = {
   "L'écriture de l'échéance de cotisation du %, payée par le mouvement du % (% €), manque : l'écrire depuis l'onglet Cotisations avant la validation de l'exercice %.": { prealables: ['cotisations-sans-ecriture'] },
   "L'écriture de l'échéance de cotisation du %, payée par le mouvement du % (% €), n'est plus à jour : l'écrire depuis l'onglet Cotisations avant la validation de l'exercice %.": { prealables: ['cotisations-sans-ecriture'] },
 }
-// VALID-RAPP-Q1 (à poser au cabinet, 25/12/2026) : la préparée n° 75 (`rapprochements_des_pieces_a_la_validation`) pose sur
-// `exercices_valides` le filet différé des mouvements rapprochés d'une pièce : la ligne de banque de la pièce qui cite le mouvement,
-// au compte de banque du mouvement et à sa date, doit faire son montant. Ses deux refus sont dits par les deux préalables des
-// écritures des pièces — la pièce sans aucune écriture (`ecritures-a-generer`), ses écritures qui ne suivent plus ses paiements
-// (`desynchronisees`) — qu'elle ne tient qu'en partie : la base ne recompose ni la charge, ni la TVA, ni la part personnelle.
-// Préparée, elle se confronte à son texte (le dernier `describe`, qui simule aussi son rangement) ; rangée dans l'export, elle
-// rejoint les cartes ci-dessous d'elle-même.
+// VALID-RAPP-Q1 (25/12/2026) : la n° 75 (`rapprochements_des_pieces_a_la_validation`, en production depuis le 25/12/2026, 337, par
+// l'outil, VALIDRAPP-migration (A), après la 76) pose sur `exercices_valides` le filet différé des mouvements rapprochés d'une
+// pièce : la ligne de banque de la pièce qui cite le mouvement, au compte de banque du mouvement et à sa date, doit faire son
+// montant. Ses deux refus sont dits par les deux préalables des écritures des pièces — la pièce sans aucune écriture
+// (`ecritures-a-generer`), ses écritures qui ne suivent plus ses paiements (`desynchronisees`) — qu'elle ne tient qu'en partie : la
+// base ne recompose ni la charge, ni la TVA, ni la part personnelle. Préparée, elle se confrontait à son texte (le dernier
+// `describe`, qui simulait aussi son rangement) ; rangée dans l'export le même jour, elle a rejoint les cartes ci-dessous d'elle-même,
+// et le dernier `describe` la lit dans l'export.
 const FILET_DES_RAPPROCHEMENTS_EN_BASE = migrationRangee('rapprochements_des_pieces_a_la_validation')
 const REFUS_DU_FILET_DES_RAPPROCHEMENTS: Readonly<Record<string, Sort>> = {
   "L'exercice % porte le mouvement du % (% €), rapproché d'une pièce, sans la ligne de banque de cette pièce : générer ses écritures, ou les régénérer, avant la validation — ou annuler ce rapprochement.": { prealables: ['ecritures-a-generer', 'desynchronisees'] },
@@ -623,9 +624,10 @@ describe('le filet des cotisations devant la validation (la n° 59), rangé dans
   })
 })
 
-// VALID-RAPP-Q1 : la n° 75, confrontée d'avance — ses refus à son texte, et son rangement simulé (l'export, plus elle) contre les
-// cartes qui l'attendent ; rangée dans l'export, l'export seul la porte, et le filtre des préparées ne rend plus rien.
-describe('le filet des rapprochements des pièces devant la validation (la n° 75), rangé d’avance', () => {
+// VALID-RAPP-Q1 : la n° 75, confrontée d'avance quand elle était préparée — ses refus à son texte, et son rangement simulé
+// (l'export, plus elle) contre les cartes qui l'attendaient ; rangée dans l'export (337), l'export seul la porte, et le filtre des
+// préparées ne rend plus rien.
+describe('le filet des rapprochements des pièces devant la validation (la n° 75), rangé dans l’export', () => {
   const simulee = [...fichiersDuSchema(), ...fichiersPrepares().filter((f) => /_rapprochements_des_pieces_a_la_validation\.sql$/.test(f.chemin))]
   const definitions = definitionsSql('garder_rapprochements_des_pieces_a_la_validation', simulee)
 

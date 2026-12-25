@@ -109,9 +109,10 @@ export function modelePourJuger(modele: ModeleComptable, ligne: MouvementDUnComp
 // LE PAIEMENT D'UNE PIÈCE AU 512 DU COMPTE DE SON MOUVEMENT (MCB5, quatrième partie ; HISTORIQUE.md, « LA JAMBE DE BANQUE PAR
 // COMPTE BANCAIRE : LE PAIEMENT D'UNE PIÈCE »). Aucune fonction SQL ne vérifie la contrepartie d'une pièce : c'est
 // l'application qui l'écrit au compte du mouvement, et qui la RECONNAÎT ensuite sur l'ensemble des 512 du dossier. Mais la garde
-// des lignes de pièce (`garder_comptes_des_pieces`, PC4) refuse en base (23514) la ligne au 512 PROPRE d'un second compte : la
-// pièce que ce compte paie ne s'écrit pas tant que la préparée 76 (`banque_propre_des_pieces`, VALID-RAPP-Q3, 25/12/2026) n'est
-// pas en base — elle admet le compte où la base écrit la jambe de banque du mouvement cité (`compte_de_banque_du_mouvement`).
+// des lignes de pièce (`garder_comptes_des_pieces`, PC4) refusait en base (23514) la ligne au 512 PROPRE d'un second compte : la
+// pièce que ce compte paie ne s'écrivait pas. Depuis la n° 76 (`banque_propre_des_pieces`, VALID-RAPP-Q3, en production depuis le
+// 25/12/2026, 336), la garde admet le compte où la base écrit la jambe de banque du mouvement cité (`compte_de_banque_du_mouvement`),
+// celui que ce module compose.
 
 /** Les comptes de banque du dossier : celui du rôle et le 512 propre de chacun de ses comptes bancaires, quelle que soit sa
  *  date (une ligne écrite au 512 d'un compte est une ligne de banque, même avant `compte_propre_depuis` : c'est alors une

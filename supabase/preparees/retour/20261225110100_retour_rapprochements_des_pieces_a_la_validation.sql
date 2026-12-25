@@ -1,4 +1,7 @@
--- LE RETOUR DE LA MIGRATION PRÉPARÉE n° 75, `rapprochements_des_pieces_a_la_validation` (VALID-RAPP-Q1).
+-- LE RETOUR DE LA MIGRATION n° 75, `rapprochements_des_pieces_a_la_validation` (VALID-RAPP-Q1 ; préparée sous `20261225110000` ;
+-- en production depuis le 25/12/2026, par l'outil, 337 : supabase/schema/20261225111411_rapprochements_des_pieces_a_la_validation.sql).
+-- Il se joue AVANT celui de la 76 (`banque_propre_des_pieces`, 336) : sans la 76, le filet retiendrait la validation d'un dossier
+-- à deux comptes sans que rien ne puisse écrire la ligne qui manque.
 -- À COLLER, sur l'accord du cabinet (le mot qui retire retient l'outil) : il retire le filet de la validation et sa fonction, rien
 -- d'autre — ni table, ni colonne, ni donnée. Ce qu'il rend : la base d'avant, où seul l'écran (les préalables `ecritures-a-generer`
 -- et `desynchronisees`) retient la validation d'un exercice dont un mouvement rapproché d'une pièce n'a pas sa ligne de banque.

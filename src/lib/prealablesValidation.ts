@@ -838,11 +838,12 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   // ET LA PIÈCE À VALIDER QU'UN MOUVEMENT DE L'EXERCICE PAIE, quelle que soit sa date (VALID-RAPP-Q2, 25/12/2026) : validée,
   // rapprochée, puis remise « à valider » et redatée d'un autre exercice depuis sa fiche, avant que ses écritures ne soient
   // générées, elle ne se voyait nulle part — la 2035 de l'exercice ne compte pas une pièce à valider, aucune écriture ne la
-  // contredit, et la base ne juge que les pièces validées (le filet de la préparée 75) ; l'exercice validé, sa charge, payée là,
-  // ne comptait plus dans aucune 2035. Un rapprochement, la part d'un virement groupé ou d'un virement mixte (`paiementsDesPieces`),
-  // dans la période tenue ; une pièce comptée une fois, par son premier paiement de l'exercice. Sans un tel paiement, le
-  // préalable d'hier, au caractère près. Payée puis rejetée dans l'exercice (le rejet d'un prélèvement, `paiementNet`,
-  // 25/12/2026), plus rien ne la paie là : le paiement NET de l'exercice, en centimes entiers, décide, jamais le premier seul.
+  // contredit, et la base ne juge que les pièces validées (le filet de la n° 75, en base depuis le 25/12/2026) ; l'exercice
+  // validé, sa charge, payée là, ne comptait plus dans aucune 2035. Un rapprochement, la part d'un virement groupé ou d'un
+  // virement mixte (`paiementsDesPieces`), dans la période tenue ; une pièce comptée une fois, par son premier paiement de
+  // l'exercice. Sans un tel paiement, le préalable d'hier, au caractère près. Payée puis rejetée dans l'exercice (le rejet d'un
+  // prélèvement, `paiementNet`, 25/12/2026), plus rien ne la paie là : le paiement NET de l'exercice, en centimes entiers, décide,
+  // jamais le premier seul.
   const payeesParLeReleve = d.piecesAValider.flatMap((piece) => {
     const deLExercice = (paiements.get(piece.id) ?? [])
       .filter((x): x is PaiementParLeReleve => x.origine !== 'caisse' && dansLaPeriodeTenue(x.date))

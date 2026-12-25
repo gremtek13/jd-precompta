@@ -64,6 +64,14 @@ const JUGENT_TOUTE_LIGNE_SANS_RIEN_TOUCHER: Readonly<Record<string, number>> = {
   garder_date_et_montant_d_un_mouvement_ecrit: 1,
   garder_suppression_d_un_mouvement_lie: 1,
 }
+// Le filet de la n° 75 (VALID-RAPP-Q1, en production depuis le 25/12/2026, 337) JUGE, sans rien toucher, les lignes d'UNE PIÈCE qui
+// citent le mouvement : `e.piece_id = v_mouvement.piece_id`, la pièce que le mouvement rapproche (lue par une jointure sur `pieces`).
+// Une égalité n'est jamais vraie sur une pièce nulle, et aucune ligne d'une vente facturée ne porte de pièce (`ecrire_vente_facturee`
+// les écrit sans pièce, G5 refuse toute autre écriture) : la restriction que la règle du navigateur, plus bas, admet de même. Il compte
+// toute l'écriture de cette pièce sur le mouvement, et seulement elle.
+const JUGENT_LES_LIGNES_D_UNE_PIECE: Readonly<Record<string, number>> = {
+  garder_rapprochements_des_pieces_a_la_validation: 1,
+}
 
 describe('les fonctions de la base ne touchent que les lignes propres d’un mouvement', () => {
   const definitions = dernieresDefinitions()
@@ -71,7 +79,8 @@ describe('les fonctions de la base ne touchent que les lignes propres d’un mou
     instructionsSurLesLignesDUnMouvement(corps).map((instruction) => ({ nom, instruction })))
 
   it('chaque instruction qui désigne les lignes d’un mouvement écarte celles d’une vente facturée', () => {
-    const fautes = visees.filter((v) => !ecarteLaVenteFacturee(v.instruction) && !(v.nom in JUGENT_TOUTE_LIGNE_SANS_RIEN_TOUCHER))
+    const fautes = visees.filter((v) => !ecarteLaVenteFacturee(v.instruction) && !(v.nom in JUGENT_TOUTE_LIGNE_SANS_RIEN_TOUCHER)
+      && !(v.nom in JUGENT_LES_LIGNES_D_UNE_PIECE))
       .map((v) => `${v.nom} : ${v.instruction.replace(/\s+/g, ' ').trim().slice(0, 120)}`)
     expect(fautes).toEqual([])
   })
@@ -84,6 +93,17 @@ describe('les fonctions de la base ne touchent que les lignes propres d’un mou
         expect(v.instruction, nom).not.toMatch(/\b(?:delete|insert|update)\b/i)
         expect(v.instruction, nom).toMatch(/\bexists\s*\(\s*select\s+1\s+from\s+public\.ecritures_brouillon\b/i)
       }
+    }
+    for (const [nom, nombre] of Object.entries(JUGENT_LES_LIGNES_D_UNE_PIECE)) {
+      const siennes = visees.filter((v) => v.nom === nom)
+      expect(siennes, nom).toHaveLength(nombre)
+      for (const v of siennes) {
+        expect(v.instruction, nom).not.toMatch(/\b(?:delete|insert|update)\b/i)
+        // La pièce, par une égalité, et aucune disjonction qui la contournerait.
+        expect(v.instruction, nom).toMatch(/\be\.piece_id\s*=\s*v_mouvement\.piece_id\b/i)
+        expect(v.instruction, nom).not.toMatch(/\bor\b/i)
+      }
+      expect(definitions.get(nom), nom).toMatch(/\bjoin\s+public\.pieces\s+p\s+on\s+p\.id\s*=\s*l\.piece_id\b/i)
     }
   })
 
