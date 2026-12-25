@@ -1963,6 +1963,7 @@ Vitest, posés à côté de leur module ; `tsc -b` les type-vérifie avec le res
 - **Un calcul lourd se paie dans un `beforeAll`, jamais en relevant le délai d'un test** : les gardes de copie compilent
   leurs blocs en UN programme par fichier (`src/test/compilationSeparee.ts`) → « LES GARDES DE COPIE COMPILAIENT DANS
   CHAQUE TEST ».
+- **Un test de plus de 2 000 ms est à risque** : la machine d'Actions est plus lente (la mise en ligne du 25/12/2026 a échoué sur un test à 5 168 ms) ; le rapport des durées par test : en-tête de `vitest.config.ts` → « LES TESTS LENTS CHERCHÉS AVANT QU'ILS NE CASSENT LA MISE EN LIGNE ». **Après une fusion, la session vérifie que `deploy.yml` a fini vert**, pas seulement la fusion.
 - **Le fuseau est porté par les scripts npm** (`fuseau.test.ts`) ; `test:fuseaux` rejoue Paris, UTC, New York et
   Auckland, `test:deux-fuseaux` Paris et UTC ; `tests.yml` tourne sur chaque demande de fusion en deux fuseaux, plus sur un push, et
   le lundi sur `main` en quatre (décision du cabinet du 16/12/2026) : à chaque reprise, la session relit le dernier contrôle de la
