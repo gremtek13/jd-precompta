@@ -1,6 +1,7 @@
 import type { ConventionDuSolde } from './couvertureRelue'
 import { formatDate, formatMoney } from './format'
 import { apparierLesPlusProches } from './libellesDesJumeaux'
+import { accorderLeGroupe } from './pluriel'
 import type { ReleveQuiNeTientPlus } from './relevesQuiNeTiennentPlus'
 import type { ControleReleveBancaire, LigneBancaire } from './types'
 
@@ -89,6 +90,18 @@ import type { ControleReleveBancaire, LigneBancaire } from './types'
 /** REL-BQ1-Q10 (A), tranchée le 20/12/2026 : levé. Baissé, aucun geste dans la carte. */
 export const REMEDE_DU_RELEVE_PREVU = true
 
+/**
+ * REMEDE-PROP-Q1 (recommandation (A), posée au cabinet le 25/12/2026, pas tranchée) : BAISSÉ. LE DÉFAUT : une pièce que le client a
+ * proposée sur un mouvement retient son retrait (« écartez d'abord la proposition »), même ÉCARTÉE — `retirer_proposition` ne fait
+ * que la dater (`retire_le`), la ligne reste, et le refus revient pour toujours. La base ne juge pas la proposition (la garde de la
+ * 62 ne lit pas `justificatifs_proposes`, qui part en cascade avec son mouvement) ; la préparée 128 du retrait d'un import ne
+ * retient que celle qui ATTEND (`retire_le` nul), comme `lireLesPropositionsQuiAttendent` (lib/retraitDUnImportLecture.ts).
+ * Levé : la lecture (`lireLesCitations`) ne compte en `justificatifs` que les propositions qui attendent, et compte à part les
+ * écartées (`justificatifsEcartes`), que la confirmation du retrait dit partir avec le mouvement (leur nombre, jamais un nom).
+ * Baissé : la carte d'hier, à l'octet (`remedeDuReleveSansLesEcartees.test.ts` garde les deux états).
+ */
+export const REMEDE_SANS_LES_PROPOSITIONS_ECARTEES_PREVU = false
+
 /** Les colonnes d'un mouvement que le remède lit. */
 export type MouvementDuRemede = Pick<LigneBancaire,
   'id' | 'compte_bancaire_id' | 'date' | 'libelle' | 'montant' | 'statut' | 'source_fichier' | 'created_at' | 'id_externe'
@@ -105,6 +118,19 @@ export interface CitationsDesMouvements {
   /** Les parts d'une ventilation et d'un règlement groupé : la garde de la préparée 62 les juge par leur table, l'écran aussi. */
   ventilations: ReadonlySet<string>
   reglementsGroupes: ReadonlySet<string>
+  /** Sous `REMEDE_SANS_LES_PROPOSITIONS_ECARTEES_PREVU` levé seul : le nombre de pièces proposées puis ÉCARTÉES par mouvement (elles
+   *  ne retiennent rien et partent avec lui) ; `justificatifs` ne porte alors que les propositions qui attendent. Absent baissé. */
+  justificatifsEcartes?: ReadonlyMap<string, number>
+}
+
+/** Le refus d'un retrait dont les propositions écartées ont changé depuis sa confirmation (REMEDE-PROP-Q1) : elles partiraient sans
+ *  avoir été dites. */
+export const REFUS_DES_ECARTEES_CHANGEES = 'Les pièces proposées par le client pour ce mouvement ont changé depuis la confirmation : '
+  + 'relisez la ligne avant de le retirer.'
+
+/** Le nombre de propositions écartées qui partiraient avec le mouvement `id` (zéro sans citations ou sans le décompte). */
+export function propositionsEcarteesDuMouvement(id: string, citations: CitationsDesMouvements | null | undefined): number {
+  return citations?.justificatifsEcartes?.get(id) ?? 0
 }
 
 export type ControleDuRemede = Pick<ControleReleveBancaire, 'id' | 'compte_bancaire_id' | 'source_fichier' | 'periode_debut' | 'periode_fin' | 'created_at'>
@@ -413,8 +439,10 @@ export function phraseSansMouvementEnTrop(releve: ReleveQuiNeTientPlus<ControleD
     + 'nom ne se distingue pas de ceux du relevé : rien ne se retire d’ici.'
 }
 
-/** La confirmation du retrait : elle NOMME le mouvement (date, libellé, montant), son origine, et ce que le geste change. */
-export function confirmationDuRetrait(m: MouvementEnTrop, releve: ReleveQuiNeTientPlus<ControleDuRemede>): string {
+/** La confirmation du retrait : elle NOMME le mouvement (date, libellé, montant), son origine, et ce que le geste change —
+ *  `propositionsEcartees` (REMEDE-PROP-Q1, zéro tant que son drapeau est baissé) : les pièces que le client a proposées pour lui
+ *  et que le cabinet a écartées, qui partent avec lui, dites par leur nombre. */
+export function confirmationDuRetrait(m: MouvementEnTrop, releve: ReleveQuiNeTientPlus<ControleDuRemede>, propositionsEcartees = 0): string {
   const { controle } = releve
   const nomDuReleve = controle.source_fichier ? `« ${controle.source_fichier} »` : 'contrôlé'
   return `Retirer ce mouvement du relevé ?\n\n${formatDate(m.ligne.date)} — ${m.ligne.libelle} — ${formatMoney(m.ligne.montant)}\n`
@@ -429,5 +457,11 @@ export function confirmationDuRetrait(m: MouvementEnTrop, releve: ReleveQuiNeTie
           + 'leur retrait l’annule exactement : retirez-les tous.\n'
         : `Le retirer rapproche l’écart du relevé ${nomDuReleve} de zéro sans le combler (${formatMoney(releve.ecartCentimes / 100)} ; `
           + `sans lui, ${formatMoney((releve.ecartCentimes - centimes(m.ligne.montant)) / 100)}) : l’écart restant se dira.\n`)
+    + (propositionsEcartees > 0 ? phraseDesPropositionsEcartees(propositionsEcartees) : '')
     + '\nLe mouvement disparaît du relevé du dossier ; cela ne se défait pas.'
+}
+
+/** Les propositions écartées qui partent avec le mouvement (REMEDE-PROP-Q1) : leur nombre, accordé, jamais la pièce ni son nom. */
+export function phraseDesPropositionsEcartees(n: number): string {
+  return `Le client avait fait ${accorderLeGroupe(n, 'proposition[s] de pièce pour ce mouvement, écartée[s] depuis : [elle partira|elles partiront] avec lui')}.\n`
 }

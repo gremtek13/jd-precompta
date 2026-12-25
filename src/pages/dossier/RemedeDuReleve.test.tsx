@@ -10,7 +10,7 @@ import { RemedeDuReleve } from './RemedeDuReleve'
 // partielle, la confirmation qui nomme, le verrou (deux clics dans le même `act`), la relecture des citations juste avant, la ligne
 // retirée lue, la relecture du relevé après. Données FICTIVES.
 const faux = vi.hoisted(() => ({
-  citations: {} as Record<string, { ligne_bancaire_id: string }[]>,
+  citations: {} as Record<string, { ligne_bancaire_id: string; retire_le?: string | null }[]>,
   tronquees: new Set<string>(),
   // Les lectures retenues jusqu'à `relacher` : la carte avant que les citations reviennent.
   retenir: false,
@@ -22,15 +22,18 @@ const faux = vi.hoisted(() => ({
 vi.mock('../../lib/supabase', () => {
   function chaine(table: string) {
     let operation = 'select'
+    let colonnes: string[] = []
     const filtres: [string, string, unknown][] = []
     const lire = () => {
       faux.lectures += 1
       const ids = (filtres.find(([op, col]) => op === 'in' && col === 'ligne_bancaire_id')?.[2] ?? []) as string[]
+      // Les seules colonnes demandées, comme PostgREST : une date de retrait non lue n'arrive pas à l'écran (REMEDE-PROP-Q1).
       const lignes = (faux.citations[table] ?? []).filter((l) => ids.includes(l.ligne_bancaire_id))
+        .map((l) => Object.fromEntries(colonnes.map((k) => [k, (l as Record<string, unknown>)[k] ?? null])))
       return { data: lignes, error: null, count: faux.tronquees.has(table) ? lignes.length + 1 : lignes.length }
     }
     const c = {
-      select: () => c,
+      select: (liste?: string) => { colonnes = (liste ?? '').split(',').map((k) => k.trim()).filter(Boolean); return c },
       delete: () => { operation = 'delete'; return c },
       eq: (col: string, v: unknown) => { filtres.push(['eq', col, v]); return c },
       in: (col: string, v: unknown) => { filtres.push(['in', col, v]); return c },
@@ -57,6 +60,14 @@ const drapeauDuReleve = vi.hoisted(() => ({ leve: null as boolean | null }))
 vi.mock('../../lib/relevesQuiNeTiennentPlus', async (original) => {
   const vrai = await original<typeof import('../../lib/relevesQuiNeTiennentPlus')>()
   return { ...vrai, get RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU() { return drapeauDuReleve.leve ?? vrai.RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU } }
+})
+
+// REMEDE-PROP-Q1 (recommandation (A), pas tranchée), `REMEDE_SANS_LES_PROPOSITIONS_ECARTEES_PREVU` BAISSÉ : ses deux états par l'accesseur.
+const drapeauDesEcartees = vi.hoisted(() => ({ leve: null as boolean | null }))
+vi.mock('../../lib/remedeDuReleve', async (original) => {
+  const vrai = await original<typeof import('../../lib/remedeDuReleve')>()
+  return { ...vrai, get REMEDE_SANS_LES_PROPOSITIONS_ECARTEES_PREVU() {
+    return drapeauDesEcartees.leve ?? vrai.REMEDE_SANS_LES_PROPOSITIONS_ECARTEES_PREVU } }
 })
 
 const ligne = (id: string, valeurs: Partial<LigneBancaire> = {}): LigneBancaire => ({
@@ -92,7 +103,7 @@ beforeEach(() => {
   faux.retire = true
   faux.lectures = 0
 })
-afterEach(() => { vi.restoreAllMocks(); drapeauDuReleve.leve = null })
+afterEach(() => { vi.restoreAllMocks(); drapeauDuReleve.leve = null; drapeauDesEcartees.leve = null })
 
 describe('RemedeDuReleve — les mouvements que l’import du relevé n’a pas écrits', () => {
   it('rien n’est offert avant que les citations reviennent', async () => {
@@ -234,5 +245,67 @@ describe('RemedeDuReleve — ce que chaque relevé retient (VALID-RELEVE-Q2 (A))
     drapeauDuReleve.leve = true
     render(<RemedeDuReleve dossierId="dossier-1" releves={RELEVES} controles={[CONTROLE]} lignes={[LIGNES[0]]} frontiere={null} enRelecture={false} onRelire={vi.fn()} />)
     expect(await screen.findByText(NE_RETIENT_PAS)).toBeTruthy()
+  })
+})
+
+describe('RemedeDuReleve — une pièce proposée par le client puis écartée (REMEDE-PROP-Q1)', () => {
+  const ECARTEE = { ligne_bancaire_id: 'edf-ofx', retire_le: '2026-07-10T08:00:00Z' }
+  const QUI_ATTEND = { ligne_bancaire_id: 'edf-ofx', retire_le: null }
+  const ATTENDS = /Le client a proposé une pièce pour ce mouvement : écartez d’abord la proposition\./
+
+  it('DÉFAUT REMEDE-PROP-Q1 (baissé, l’état d’aujourd’hui) : une proposition déjà écartée retient encore le retrait, sous « écartez d’abord »', async () => {
+    drapeauDesEcartees.leve = false
+    faux.citations = { justificatifs_proposes: [ECARTEE] }
+    rendre()
+    expect(await screen.findByText(ATTENDS)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Retirer ce mouvement' })).toBeNull()
+  })
+
+  it('le drapeau est baissé tant que le cabinet n’a pas tranché', async () => {
+    const vrai = await vi.importActual<typeof import('../../lib/remedeDuReleve')>('../../lib/remedeDuReleve')
+    expect(vrai.REMEDE_SANS_LES_PROPOSITIONS_ECARTEES_PREVU).toBe(false)
+  })
+
+  it('levé : une proposition qui attend retient toujours le retrait', async () => {
+    drapeauDesEcartees.leve = true
+    faux.citations = { justificatifs_proposes: [QUI_ATTEND, ECARTEE] }
+    rendre()
+    expect(await screen.findByText(ATTENDS)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Retirer ce mouvement' })).toBeNull()
+  })
+
+  it('levé : une proposition écartée ne retient plus rien, et la confirmation dit qu’elle partira avec le mouvement', async () => {
+    drapeauDesEcartees.leve = true
+    faux.citations = { justificatifs_proposes: [ECARTEE, { ...ECARTEE, retire_le: '2026-07-11T08:00:00Z' }] }
+    const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const onRelire = rendre()
+    const bouton = await screen.findByRole('button', { name: 'Retirer ce mouvement' })
+    await act(async () => { fireEvent.click(bouton) })
+    await waitFor(() => expect(onRelire).toHaveBeenCalledTimes(1))
+    expect(String(confirmation.mock.calls[0][0])).toContain(
+      'Le client avait fait 2 propositions de pièce pour ce mouvement, écartées depuis : elles partiront avec lui.\n')
+    expect(faux.suppressions).toHaveLength(1)
+  })
+
+  it('levé : sans proposition écartée, la confirmation est celle d’hier', async () => {
+    drapeauDesEcartees.leve = true
+    const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    rendre()
+    const bouton = await screen.findByRole('button', { name: 'Retirer ce mouvement' })
+    await act(async () => { fireEvent.click(bouton) })
+    expect(String(confirmation.mock.calls[0][0])).not.toContain('Le client avait fait')
+  })
+
+  it('levé : une proposition écartée depuis la confirmation, relue juste avant, retient le retrait', async () => {
+    drapeauDesEcartees.leve = true
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const onRelire = rendre()
+    const bouton = await screen.findByRole('button', { name: 'Retirer ce mouvement' })
+    faux.citations = { justificatifs_proposes: [ECARTEE] }
+    await act(async () => { fireEvent.click(bouton) })
+    await waitFor(() => expect(onRelire).toHaveBeenCalledTimes(1))
+    expect(faux.suppressions).toHaveLength(0)
+    expect(screen.getByRole('status').textContent).toBe('Le mouvement n’est pas retiré : Les pièces proposées par le client pour ce '
+      + 'mouvement ont changé depuis la confirmation : relisez la ligne avant de le retirer.')
   })
 })
