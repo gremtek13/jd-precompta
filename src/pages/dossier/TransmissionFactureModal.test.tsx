@@ -5,7 +5,8 @@ import { facture as factureCii, ligne } from '../../test/facturesCii'
 import type { FactureEmise, StatutTva, TransmissionFacture } from '../../lib/types'
 import { ACCES_EN_COURS, type AccesDuDossier } from '../../lib/auteursVentes'
 import { DETAIL_DE_LA_TRANSMISSION_AU_CLIENT } from '../../lib/transmissionsFactures'
-import { motsDuCabinet } from '../../lib/espaceVentes'
+import { motsDuCabinet, pourLEspace } from '../../lib/espaceVentes'
+import { REFUS_DE_LA_GARDE_DES_TRANSMISSIONS } from '../../lib/refusDeLaReservation'
 
 // LA FENÊTRE QUI TRANSMET UNE FACTURE VALIDÉE (ligne 28.5, étape c4), par la plateforme du client ou par Super PDP.
 // Le doublon, ici, sort de l'application : une facture transmise deux fois à une plateforme agréée ne se reprend pas.
@@ -360,6 +361,23 @@ describe('TransmissionFactureModal — rien n’est proposé sans savoir', () =>
     await act(async () => { faux.resoudre?.({ data: null, error: { context: new Response(corps, { status: 409 }) } }) })
     expect(screen.getByText(/La connexion à la plateforme a changé entre-temps/)).toBeTruthy()
     expect(faux.lecturesConnexion).toBe(2)
+    expect(faux.appels).toHaveLength(1)
+  })
+
+  // La garde des transmissions refuse la réservation (25/12/2026) : la phrase de la fonction, en 409, atteint l'opérateur telle
+  // quelle, sans le texte de la base ni un repli générique ; dans l'espace du client aussi, que `pourLEspaceSiTexte` ne réécrit pas.
+  it('une réservation refusée par la garde (facture refusée par son acheteur) : la phrase de la fonction, telle quelle', async () => {
+    const { phrase } = REFUS_DE_LA_GARDE_DES_TRANSMISSIONS[2]
+    expect(pourLEspace('client', phrase)).toBe(phrase)
+    monter()
+    const bouton = await deposer()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await act(async () => { bouton.click() })
+    await act(async () => {
+      faux.resoudre?.({ data: null, error: { context: new Response(JSON.stringify({ error: phrase }), { status: 409 }) } })
+    })
+    expect(screen.getByText(phrase)).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/Le dépôt de la facture a échoué|pas pu être réservée/)
     expect(faux.appels).toHaveLength(1)
   })
 })

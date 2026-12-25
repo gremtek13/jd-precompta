@@ -39,6 +39,7 @@ import {
 } from '../../src/test/fonctionsEdge'
 import { REGLE_D_UN_PROJET_NEUF, jugementDuService } from '../../src/test/regleDuService'
 import { mentionTva } from '../../src/lib/statutTva'
+import { REFUS_DE_LA_GARDE_DES_TRANSMISSIONS } from '../../src/lib/refusDeLaReservation'
 import { messageRecu } from '../../src/test/cdarRecu'
 
 const adresse = process.argv.find((a) => a.startsWith('postgresql://'))
@@ -903,6 +904,13 @@ await recevoir('pa-autre-entreprise', 'recevoir un achat adressé à une autre e
 }
 interface TransmissionEnBase { id: string; etat: string; canal: string; hote: string | null; flux_id: string | null; sha256: string | null; cree_par: string | null; detail: string | null }
 const transmissionsDe = (facture: string) => json<TransmissionEnBase[]>(`select coalesce(json_agg(json_build_object('id', id, 'etat', etat, 'canal', canal, 'hote', hote, 'flux_id', flux_id, 'sha256', sha256, 'cree_par', cree_par, 'detail', detail) order by cree_le), '[]') from transmissions_factures where facture_id = '${facture}'`)
+// Le refus de la garde des transmissions à la réservation (25/12/2026) : un refus définitif, 409, sous la phrase de la FONCTION —
+// jamais le texte de la base, ni à l'écran ni au journal (CLAUDE.md, lot 4). La raison levée est celle d'une facture refusée (210).
+const REFUS_D_UNE_FACTURE_REFUSEE = REFUS_DE_LA_GARDE_DES_TRANSMISSIONS[2]
+const reservationRefuseeDite = (r: { statut: number; texte: string; json: unknown; journaux?: { texte: string }[] }) => [
+  ...(r.statut === 409 && (r.json as { error?: unknown }).error === REFUS_D_UNE_FACTURE_REFUSEE.phrase ? [] : [`statut ${r.statut} ${r.texte.slice(0, 200)}`]),
+  ...(r.texte.includes(REFUS_D_UNE_FACTURE_REFUSEE.raison) ? ['le texte de la base rendu'] : []),
+]
 async function deposer(cle: string, appel: string, qui: 'chef' | 'vendeur', facture: { id: string; numero: string }, attendu: { etat: 'depose' | 'envoi' }) {
   const nbDepots = depots.size
   const r = await appeler(PA, enCorps(qui, { action: 'deposer', dossierId: D3, version: versionPa, factureId: facture.id }))
@@ -972,6 +980,15 @@ await deposer('pa-deposer-vendeur', 'déposer une facture (le client « Ventes �
   const depuis = c.cycle_vie_depuis
   const encore = await appeler(PA, enCorps('vendeur', { action: 'relever', dossierId: D3, depuisLeDebut: true }))
   const n = compter(`statuts_factures_recus where dossier_id = '${D3}'`)
+  {
+    // Redéposer la facture que son acheteur vient de refuser : la garde des transmissions refuse sa réservation (23514), avant l'index
+    // des transmissions actives ; la fonction le dit à SES mots, rien ne part chez la plateforme.
+    const nbDepots = depots.size
+    const refus = await appeler(PA, enCorps('chef', { action: 'deposer', dossierId: D3, version: versionPa, factureId: F_DEPOT.id }))
+    const fautes = [...refus.refusDeLaBase.filter((x) => !/^transmissions_factures 23514 Une facture refusée ou rejetée/.test(x)), ...reservationRefuseeDite(refus)]
+    if (depots.size !== nbDepots || transmissionsDe(F_DEPOT.id).length !== 1) fautes.push('un second dépôt parti, ou une seconde transmission')
+    juger('pa-refusee', PA, 'redéposer une facture refusée par son acheteur (210)', fautes, '409, la garde de la base refuse la réservation (23514) et la fonction le dit à SES mots (le remède : un avoir interne, puis une nouvelle facture), jamais le texte de la base ; rien de déposé', true)
+  }
   juger('pa-relever-deux', PA, 'relever depuis le début (le client « Ventes »)', [...encore.refusDeLaBase.filter((x) => !/23505/.test(x)), ...(encore.statut === 200 && n === 1 && connexionPa()!.cycle_vie_depuis === depuis ? [] : [`statut ${encore.statut}, ${n} statut(s), ${depuis} → ${connexionPa()!.cycle_vie_depuis}`])], '200, le statut reconnu (déjà lu), aucun second, le point de reprise inchangé')
 }
 {
@@ -1085,10 +1102,9 @@ const evenementsSp = (id: string) => compter(`facture_superpdp_events where fact
   const envoyees = etatSp.envoyees.length
   const r = await appeler(SPE, versSp(SPE, 'chef', { dossierId: D3, factureId: F_DEPOT.id, action: 'envoyer' }))
   const garde = r.refusDeLaBase.filter((x) => !/^transmissions_factures 23514 Une facture refusée ou rejetée/.test(x))
-  const fautes = [...garde]
-  if (r.statut < 400 || !/refusée ou rejetée/.test(r.texte)) fautes.push(`statut ${r.statut} ${r.texte.slice(0, 200)}`)
+  const fautes = [...garde, ...reservationRefuseeDite(r)]
   if (etatSp.envoyees.length !== envoyees || transmissionsDe(F_DEPOT.id).length !== 1) fautes.push('envoyée par Super PDP, ou une seconde transmission')
-  juger('spe-refusee', SPE, 'envoyer une facture refusée par son acheteur (210)', fautes, `${r.statut}, la garde de la base refuse la réservation (23514) et la fonction le dit à ses mots ; rien d’envoyé`, true)
+  juger('spe-refusee', SPE, 'envoyer une facture refusée par son acheteur (210)', fautes, '409, la garde de la base refuse la réservation (23514) et la fonction le dit à SES mots (le remède : un avoir interne, puis une nouvelle facture), jamais le texte de la base ; rien d’envoyé', true)
 }
 {
   const r = await appeler(SPE, versSp(SPE, 'chef', { dossierId: D3, factureId: F_SUPERPDP.id, action: 'envoyer' }))

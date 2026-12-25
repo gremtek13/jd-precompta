@@ -8,6 +8,7 @@ import { REFUS_ACCES_CLIENT } from '../lib/dossierDuCabinet'
 import { REFUS_D_UN_COMPTE_D_EQUIPE } from '../lib/accesClientHorsDeLEquipe'
 import { phraseDeLEntreeAConfirmer } from '../lib/accesRetiresALEntreeDansLEquipe'
 import { EN_TETE_DU_DOSSIER_DE_LA_RECEPTION } from '../lib/pagesLuesALaReception'
+import { REFUS_DE_LA_GARDE_DES_TRANSMISSIONS } from '../lib/refusDeLaReservation'
 import { SIRET_VENDEUR_RECU, messageRecu } from './cdarRecu'
 import { facture as factureEnBase, ligne as ligneDeFacture } from './facturesCii'
 import { QUI_PEUT_QUOI_ATTENDU, type DroitExigeAttendu } from './quiPeutQuoi'
@@ -7731,6 +7732,34 @@ const reserveePar = (personne: Personne) => (_r: Resultat, m: Monde) => {
     : [`transmission réservée par ${JSON.stringify(reservees.map((t) => t.cree_par))}, attendu ${personne}`]
 }
 
+/**
+ * La garde de `transmissions_factures` refuse la réservation (25/12/2026, relevé en base par outils/repetition/fonctionsEnBase.mts) :
+ * une facture refusée par son acheteur (statut 210), un 23514 sous la raison exportée — ou un refus que la fonction ne connaît pas,
+ * le message de la base piégé d'un marqueur. Ni l'un ni l'autre ne rend ni ne journalise le texte de la base.
+ */
+const RAISON_D_UNE_FACTURE_REFUSEE = REFUS_DE_LA_GARDE_DES_TRANSMISSIONS[2]
+const MARQUEUR_DE_LA_BASE = 'MESSAGE-DE-LA-BASE-QUI-NE-SORT-PAS'
+function reservationRefusee(m: Monde, connue: boolean) {
+  transmissionsReservables(m)
+  m.pannes.push({
+    table: 'transmissions_factures', operation: 'insert',
+    erreur: connue
+      ? { code: '23514', message: RAISON_D_UNE_FACTURE_REFUSEE.raison }
+      : { code: '23514', message: `new row violates check constraint "transmissions_factures_hote" ${MARQUEUR_DE_LA_BASE}` },
+  })
+}
+const reservationDite = (connue: boolean) => (r: Resultat, m: Monde) => {
+  const attendu = connue
+    ? RAISON_D_UNE_FACTURE_REFUSEE.phrase
+    : "La transmission n'a pas pu être réservée (code 23514) : rien n'a été envoyé."
+  const textes = [r.texte, ...m.journaux.map((j) => j.texte)]
+  return [
+    ...(corpsDe(r).error === attendu ? [] : [`la réponse dit ${r.texte.slice(0, 300)}`]),
+    ...(textes.some((t) => t.includes(RAISON_D_UNE_FACTURE_REFUSEE.raison) || t.includes(MARQUEUR_DE_LA_BASE)) ? ['le texte de la base rendu ou journalisé'] : []),
+    ...(lignes(m, 'transmissions_factures').length === 0 ? [] : ['une transmission réservée']),
+  ]
+}
+
 // ── SUPERPDP-CREDENTIALS, SUPERPDP-SYNC, SUPERPDP-EMIT ───────────────────────────────────────────────────────────────
 
 const SECRET_SUPERPDP = 'secret-superpdp-du-harnais'
@@ -8350,6 +8379,14 @@ const SUPERPDP_EMIT: ContratFonction = {
         },
       }
     })(),
+    ...([true, false] as const).map((connue) => ({
+      nom: connue
+        ? 'superpdp-emit — la garde refuse la réservation d’une facture refusée par son acheteur : 409 sous la phrase de la fonction, rien de réservé ni d’envoyé'
+        : 'superpdp-emit — un refus de la réservation que la fonction ne connaît pas : 500 sous le code seul, jamais le message de la base',
+      preparer: (m: Monde) => { superPdpQuiRecoit(m); factureValidee(m); reservationRefusee(m, connue) },
+      requete: (s: string) => requeteDe(s, { personne: 'chef', corps: EMISSION('envoyer') }),
+      attendu: { statut: connue ? 409 : 500, refusEnFrancais: true, verifier: reservationDite(connue) },
+    })),
     {
       nom: EMISSION_AU_STATUT_ILLISIBLE,
       preparer: (m) => {
@@ -10710,6 +10747,14 @@ const PLATEFORME_AGREEE: ContratFonction = {
       requete: (s) => requeteDe(s, { personne: 'chef', corps: { action: 'deposer', dossierId: D, version: VERSION_PLATEFORME, factureId: FACTURE } }),
       attendu: { statut: 500, refusEnFrancais: true, aucuneDepense: true, verifier: lignesNonLuesEnEntier },
     },
+    ...([true, false] as const).map((connue) => ({
+      nom: connue
+        ? 'plateforme-agreee — la garde refuse la réservation d’une facture refusée par son acheteur : 409 sous la phrase de la fonction, rien de réservé ni de déposé'
+        : 'plateforme-agreee — un refus de la réservation que la fonction ne connaît pas : 500 sous le code seul, jamais le message de la base',
+      preparer: (m: Monde) => { connexionPlateforme(m); factureValidee(m); reservationRefusee(m, connue) },
+      requete: (s: string) => requeteDe(s, { personne: 'chef', corps: { action: 'deposer', dossierId: D, version: VERSION_PLATEFORME, factureId: FACTURE } }),
+      attendu: { statut: connue ? 409 : 500, refusEnFrancais: true, verifier: reservationDite(connue) },
+    })),
     {
       nom: 'le chef : sa facture se dépose, et la transmission réservée porte son compte (cree_par)',
       preparer: (m) => { connexionPlateforme(m); factureValidee(m); transmissionsReservables(m) },

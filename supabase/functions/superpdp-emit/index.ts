@@ -1732,6 +1732,50 @@ async function reporterSurLaTransmission(
   if (error) console.error(`[superpdp-emit] statut « ${suite.etat} » non reporté sur la transmission : ${error.message}`)
 }
 
+// ── DÉBUT COPIE refusDeLaReservation ─────────────────────────────────────────────────────────────────────────────────────
+// Copié À L'IDENTIQUE dans superpdp-emit et plateforme-agreee, auto-portées ; refusDeLaReservationCopie.test.ts compare chaque
+// copie à ce bloc, la compile seule et l'exécute contre ce module.
+/** Les refus de la garde des transmissions à l'insertion : la raison que lève la base, au mot près, et la phrase rendue en 409. */
+export const REFUS_DE_LA_GARDE_DES_TRANSMISSIONS: readonly { raison: string; phrase: string }[] = [
+  {
+    raison: "Seule une facture validée de son dossier se transmet.",
+    phrase: "Seule une facture validée se transmet, et celle-ci ne l'est pas : rien n'a été envoyé.",
+  },
+  {
+    raison: "Une facture rejetée ne repart pas : elle s'annule par un avoir interne, qui ne se transmet pas, puis une nouvelle facture.",
+    phrase: "Cette facture a été rejetée par la plateforme qui l'a reçue : elle ne repart pas. Elle s'annule par un avoir interne, "
+      + "qui ne se transmet pas, puis par une nouvelle facture. Rien n'a été envoyé.",
+  },
+  {
+    raison: "Une facture refusée ou rejetée sur sa plateforme ne part pas : elle s'annule par un avoir interne, qui ne se transmet pas, "
+      + "puis une nouvelle facture.",
+    phrase: "Cette facture a été refusée par son acheteur, ou rejetée, sur sa plateforme : elle ne repart pas. Elle s'annule par un "
+      + "avoir interne, qui ne se transmet pas, puis par une nouvelle facture. Rien n'a été envoyé.",
+  },
+  {
+    raison: "Cet avoir annule une facture rejetée ou refusée : c'est un avoir interne, qui ne se transmet pas.",
+    phrase: "Cet avoir annule une facture rejetée ou refusée : c'est un avoir interne, il ne se transmet pas. Rien n'a été envoyé.",
+  },
+]
+
+/**
+ * La réponse d'une réservation refusée, hors du 23505 que chaque fonction dit elle-même : un refus connu de la garde (23514 ET sa
+ * raison au mot près) en 409 sous sa phrase ; tout autre refus, une panne ou une insertion qui ne rend aucune ligne, en 500 sous le
+ * code seul — jamais le message de la base.
+ */
+export function refusDeLaReservation(erreur: unknown): { statut: 409 | 500; error: string } {
+  const { code, message } = (erreur !== null && typeof erreur === "object" ? erreur : {}) as { code?: unknown; message?: unknown }
+  if (code === "23514" && typeof message === "string") {
+    const connu = REFUS_DE_LA_GARDE_DES_TRANSMISSIONS.find((r) => r.raison === message)
+    if (connu) return { statut: 409, error: connu.phrase }
+  }
+  const cite = typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)
+    ? `code ${code}`
+    : erreur !== null && erreur !== undefined ? "erreur sans code" : "aucune ligne rendue"
+  return { statut: 500, error: `La transmission n'a pas pu être réservée (${cite}) : rien n'a été envoyé.` }
+}
+// ── FIN COPIE refusDeLaReservation ───────────────────────────────────────────────────────────────────────────────────────
+
 // ── DÉBUT CLÉS SUPABASE ─────────────────────────────────────────────────────────────────────────
 // Les clés d'API de Supabase, lues dans les variables que la plateforme pose elle-même. Les clés
 // historiques (`anon`, `service_role`) étaient des jetons signés du projet, et Supabase les coupe à la
@@ -2132,7 +2176,11 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Cette facture a déjà une transmission en cours ou faite : elle ne repart pas.", deja: true }, 409)
     }
     if (erreurReservation || !reservee) {
-      return json({ error: `La transmission n'a pas pu être réservée (${erreurReservation?.message ?? "aucune ligne rendue"}).` }, 500)
+      // La garde de la table refuse (une facture refusée par son acheteur, rejetée, un avoir interne…) : un refus définitif, en 409
+      // sous une phrase d'ici ; tout autre refus, en 500 sous son code. Jamais le texte de la base (règle du lot 4).
+      const refus = refusDeLaReservation(erreurReservation)
+      console.error(`[superpdp-emit] transmission non réservée : ${refus.statut}`)
+      return json({ error: refus.error }, refus.statut)
     }
 
     // 3. Envoi réel — irréversible, voir en-tête de fichier. external_id (l'id de notre facture,
