@@ -1100,7 +1100,9 @@ function ComparerLesAnnees({ source, aujourdHui }: { source: Extract<SourceDUnCo
                         return (
                           <td key={c.annee} data-libelle={String(c.annee)} style={{ whiteSpace: 'nowrap' }}>
                             {p.etat === 'couvert' && euros(p.valeur)}
-                            {p.etat === 'en_partie' && <>{euros(p.valeur)} <span className="muted">({joursDuMoisEnPartie(p)})</span></>}
+                            {/* Le montant et ses jours dans UNE boîte : repliée en fiche (`table-empilable`, une cellule en `space-between`), la cellule
+                                écartait sinon le montant au milieu de la ligne et ses jours au bout (banc du 25/12/2026, 390 px). */}
+                            {p.etat === 'en_partie' && <span className="valeur-et-precision">{euros(p.valeur)} <span className="muted">({joursDuMoisEnPartie(p)})</span></span>}
                             {p.etat === 'non_couvert' && '—'}
                             {p.etat === 'en_cours' && <span className="muted">{typo(EN_COURS)}</span>}
                             {p.etat === 'a_venir' && <span className="muted">{typo(A_VENIR)}</span>}

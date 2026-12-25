@@ -2532,6 +2532,36 @@ const COMPTES_DU_BANC: Ligne[] = ['d1', 'd7'].flatMap((dossier) => [
   { id: `cb-${dossier}-1`, dossier_id: dossier, libelle: 'Compte courant professionnel', principal: true, compte: null, compte_propre_depuis: null, ouvert_le: '2025-01-01', clos_le: null, fin_d_identifiant: '4412', created_by: 'u1', created_at: MAINTENANT },
   { id: `cb-${dossier}-2`, dossier_id: dossier, libelle: 'Compte épargne professionnelle (livret de trésorerie)', principal: false, compte: '512100', compte_propre_depuis: '2026-01-01', ouvert_le: '2026-01-01', clos_le: null, fin_d_identifiant: '9087', created_by: 'u1', created_at: MAINTENANT },
 ])
+// UN COMPTE OUVERT EN COURS DE MOIS (25/12/2026), joué par `banc-comptes=ouverture` : l'atelier (d7) garde son compte principal, qui
+// porte tout le relevé d'avant, et ouvre le 12/03/2026 un compte d'épargne dont le premier relevé contrôlé commence ce jour-là. « Mon
+// année » et « Comparer les années » de ce compte disent mars « depuis le 12/03/2026 », un point creux, sans réclamer les jours où il
+// n'existait pas (`joursAttendusDuMois`). Les autres valeurs du levier ne changent pas.
+const COMPTES_A_L_OUVERTURE: Ligne[] = [
+  { ...COMPTES_DU_BANC[2] },
+  { ...COMPTES_DU_BANC[3], ouvert_le: '2026-03-12', compte_propre_depuis: '2026-03-12' },
+]
+function releveDuCompteOuvert(): { lignes: Ligne[]; controles: Ligne[] } {
+  const lignes: Ligne[] = []
+  const controles: Ligne[] = []
+  let solde = 0
+  const mouvements: [string, string, number][] = [['2026-03-12', 'VIR SEPA RECU VERSEMENT INITIAL EPARGNE', 5000], ['2026-03-27', 'VIR SEPA RECU VERSEMENT EPARGNE', 400]]
+  for (let m = 4; m <= 11; m += 1) {
+    const mm = String(m).padStart(2, '0')
+    mouvements.push([`2026-${mm}-10`, 'VIR SEPA RECU VERSEMENT EPARGNE', 300 + m * 25])
+    if (m % 3 === 0) mouvements.push([`2026-${mm}-22`, 'VIR SEPA EMIS VERS COMPTE COURANT', -650])
+  }
+  mouvements.forEach(([date, libelle, montant], i) => {
+    lignes.push({ ...paiementTva(`ouv-${i + 1}`, date, libelle, montant, null), statut: 'non_rapprochee', compte_bancaire_id: 'cb-d7-2', source_fichier: 'releve-epargne-2026.csv' })
+    solde = Math.round((solde + montant) * 100) / 100
+  })
+  controles.push({
+    id: 'cb-ouv-2026', dossier_id: 'd7', compte_bancaire_id: 'cb-d7-2', source_fichier: 'releve-epargne-2026.csv', solde_initial: 0, solde_final: solde,
+    somme_mouvements: solde, ecart: 0, coherent: true, periode_debut: '2026-03-12', periode_fin: '2026-11-30', created_at: MAINTENANT,
+    // Seul relevé du compte, sans voisin : sa convention gardée (le matin du 12/03/2026, le solde nul de l'ouverture), sinon il ne couvre rien.
+    convention_du_solde: 'matin',
+  })
+  return { lignes, controles }
+}
 const COMPTE_PRINCIPAL_DU_BANC: Ligne = {
   libelle: 'Compte courant professionnel', principal: true, compte: null, compte_propre_depuis: null, ouvert_le: null, clos_le: null,
   fin_d_identifiant: null, created_by: 'u1', created_at: MAINTENANT,
@@ -2813,6 +2843,15 @@ function lignesDuBanc(table: string): Ligne[] {
   }
   // Le dossier de charge tient ses deux comptes à lui, et ses mouvements les leurs, avec ou sans le levier.
   const horsCharge = (l: Ligne) => l.dossier_id !== dossierDeCharge
+  if (levier === 'ouverture') {
+    if (table === 'comptes_bancaires') return [...COMPTES_A_L_OUVERTURE, ...comptesDeCharge]
+    if (table === 'lignes_bancaires' || table === 'controles_releves_bancaires') {
+      const ouvert = releveDuCompteOuvert()
+      return [...base.map((l) => ({ ...l, compte_bancaire_id: l.compte_bancaire_id ?? `cb-${String(l.dossier_id)}-1` })),
+        ...(table === 'lignes_bancaires' ? ouvert.lignes : ouvert.controles)]
+    }
+    return base
+  }
   if (levier !== '1') {
     if (table === 'comptes_bancaires') {
       // Un DOSSIER se juge par son identifiant (`horsCharge` lit le `dossier_id` d'une ligne : sur un dossier, il ne filtrait rien,
