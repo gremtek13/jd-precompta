@@ -3,6 +3,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { codesSql, messagesSql } from '../test/raiseSql'
+import { formatMoney } from './format'
+import { montantsAuFormatDeLApplication } from './montantsDesRefus'
 import { definitionsSql, fichiersDuSchema, migrationRangee } from '../test/schema'
 import {
   REFUS_EXEMPLAIRE_D_UNE_SOURCE, REFUS_EXEMPLAIRE_D_UNE_SOURCE_SANS_NOM_DE_FICHIER, REFUS_VALIDATION_D_UNE_VENTE,
@@ -218,10 +220,28 @@ describe('la pièce nommée comme la base la nomme (laPieceSansNomDeFichier)', (
     expect(laPieceSansNomDeFichier({ date_piece: '2026-04-02', montant_ttc: 0 })).toBe('du 02/04/2026')
     expect(laPieceSansNomDeFichier({ date_piece: '2026-04-02', montant_ttc: null })).toBe('du 02/04/2026')
     expect(laPieceSansNomDeFichier({ date_piece: '2026-04-02', montant_ttc: 0.1 })).toBe('du 02/04/2026 (0,10 €)')
+    // Le plus grand TTC que la colonne porte (numeric(12,2)) : dix chiffres, sous les douze que la base sait écrire.
+    expect(laPieceSansNomDeFichier({ date_piece: '2026-04-02', montant_ttc: -9999999999.99 })).toBe('du 02/04/2026 (−9999999999,99 €)')
     // Ni le fichier, ni les guillemets.
     const piece: PieceNommee = { nom_fichier: 'Martin-Dupont.pdf', date_piece: '2026-04-02', montant_ttc: 12.5 }
     expect(laPieceDansLesRefus(piece, true)).toBe('du 02/04/2026 (12,50 €)')
     expect(laPieceDansLesRefus(piece, false)).toBe('Martin-Dupont.pdf')
+  })
+
+  // Relecture adverse du 25/12/2026 : ce que l'écran montre de la base (`montantsAuFormatDeLApplication`) est ce que les tests d'écran
+  // attendent (src/test/pieceDansLesRefus.ts, `laPieceALEcran`), cas par cas : le montant au format de l'application, le signe gardé
+  // devant lui, la date et « sans date » intactes.
+  it('l’écran la redit au format de l’application, à l’identique de ce que ses tests attendent', () => {
+    const cas: [string | null, number | null][] = [
+      ['2026-03-14', 60], [null, null], [null, 300], ['2026-03-10', -100], ['2026-01-31', 1234567.89], ['2026-04-02', 0],
+      ['2026-04-02', 0.1], ['2026-04-02', -9999999999.99],
+    ]
+    for (const [date_piece, montant_ttc] of cas) {
+      const jour = date_piece === null ? null : date_piece.split('-').reverse().join('/')
+      const attendu = `${jour === null ? 'sans date' : `du ${jour}`}${montant_ttc === null || montant_ttc === 0 ? ''
+        : ` (${montant_ttc < 0 ? '−' : ''}${formatMoney(Math.abs(montant_ttc))})`}`
+      expect(montantsAuFormatDeLApplication(laPieceSansNomDeFichier({ date_piece, montant_ttc })), `${date_piece} ${montant_ttc}`).toBe(attendu)
+    }
   })
 })
 

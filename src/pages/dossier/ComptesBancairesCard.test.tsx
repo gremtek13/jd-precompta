@@ -336,6 +336,22 @@ describe('COMPTEPROPRE-Q1 : l’avis du 512 propre dans le formulaire d’ajout'
     expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
+  // Relecture adverse du 25/12/2026 : une saisie que l'application refuse (une année validée, une année d'avant l'ouverture) ne se
+  // dit jamais comme ce qui s'écrira — l'avis reprend la phrase sans compte ni date.
+  it('levé : une année refusée ne se dit pas comme celle où s’écriront les mouvements', async () => {
+    avisDu512.leve = true
+    appels.lire.mockResolvedValue(lue([PRINCIPAL, SECOND], 'd1', { etat: 'lus', annees: [2025, 2026] }))
+    monter()
+    fireEvent.click(await within(carte()).findByRole('button', { name: 'Ajouter un compte bancaire' }))
+    fireEvent.change(screen.getByLabelText(/^Nom du compte/), { target: { value: 'Compte pro 3' } })
+    fireEvent.change(screen.getByLabelText('Ouvert le'), { target: { value: '2026-02-01' } })
+    expect(texte()).toMatch(/Ses mouvements s’écriront au 512200 à partir du 01\/01\/2027, et au 512000 du compte principal avant\.$/)
+    fireEvent.change(screen.getByLabelText(/^Qu’il tient depuis/), { target: { value: '2026' } })
+    expect(within(carte()).getByRole('status').textContent).toMatch(/^L’exercice 2026 du dossier est validé/)
+    expect(texte()).toMatch(/Ses mouvements s’écriront à son propre compte du plan à partir du 1er janvier de l’année choisie, et au 512000 du compte principal avant\.$/)
+    expect(texte()).not.toMatch(/2026/)
+  })
+
   it('levé : ni à la création du principal, ni à la correction d’un compte', async () => {
     avisDu512.leve = true
     appels.lire.mockResolvedValue(lue([]))
