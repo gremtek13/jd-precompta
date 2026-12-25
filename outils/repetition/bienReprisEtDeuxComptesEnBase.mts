@@ -1071,7 +1071,55 @@ async function casLimitesDuRetrait() {
   requete(`update lignes_bancaires set id_externe = null where dossier_id = '${d}' and source_fichier = ${lit(nom)}`)
   const sansNom = requete(`insert into controles_releves_bancaires (dossier_id, compte_bancaire_id, source_fichier, solde_initial, solde_final, somme_mouvements, ecart, coherent, periode_debut, periode_fin, convention_du_solde) values ('${d}', '${P}', null, 1380, 1380, 0, 0, true, '2026-04-01', '2026-04-30', 'matin') returning id`)
   await retraitConfronte('B4 bis 3. « Retirer cet import » : un contrôle sans nom de fichier', d, sansNom, 'sansNom', 'Compte courant')
-  await retraitConfronte('B4 bis 4. « Retirer cet import » du relevé de mars, rien ne le retient', d, k.id, null, 'Compte courant')
+  requete(`delete from controles_releves_bancaires where id = '${sansNom}'`)
+  // Les refus au pluriel : deux mouvements de son nom d'un autre import, ses deux mouvements classés, puis questionnés.
+  const deMars = () => lire(d).lignes.filter((l) => l.source_fichier === nom && l.date <= '2026-03-31')
+  brancherLaPoche(adresse!, CHEF)
+  const autresLues = await poche.from('lignes_bancaires').insert([10, 11].map((j) => ({ dossier_id: d, compte_bancaire_id: P, date: `2026-06-${j}`, libelle: `VIR CPAM ${j}`, montant: j, statut: 'non_rapprochee', source_fichier: nom }))).select('id, statut')
+  const autres = { error: autresLues.error, data: (autresLues.data ?? []) as { id: string; statut: string }[] }
+  if (autres.error || autres.data.length !== 2) verdict('B4 bis 5. deux mouvements du même nom, d’un autre import', 'DÉFAUT', autres.error?.message ?? 'pas deux lignes')
+  else {
+    await retraitConfronte('B4 bis 5. « Retirer cet import » : deux mouvements de son nom entrés par un autre import, en juin', d, k.id, 'plusieursHors', 'Compte courant')
+    let retires = 0
+    for (const l of autres.data) if ((await retirerLeMouvement(d, l as never)).data !== null) retires++
+    attendu('B4 bis 5. ces deux mouvements retirés un à un', retires === 2, `${retires} retiré(s)`)
+  }
+  {
+    const ls = deMars()
+    const a1 = await affecter(d, ls.find((l) => l.montant > 0)!, cat('ventes_prestations'))
+    const a2 = await affecter(d, ls.find((l) => l.montant < 0)!, cat('frais_bancaires'))
+    if (!a1.ok || !a2.ok) verdict('B4 bis 6. les deux mouvements de mars classés', 'DÉFAUT', `${a1.refus} ${a2.refus}`)
+    else await retraitConfronte('B4 bis 6. « Retirer cet import » : ses deux mouvements classés', d, k.id, 'plusieursLies', 'Compte courant')
+    let annules = 0
+    for (const l of ls) if ((await rpc('retirer_affectation_mouvement_bancaire', { p_ligne_bancaire_id: l.id })).ok) annules++
+    attendu('B4 bis 6. les deux affectations retirées', annules === 2, `${annules} retirée(s)`)
+  }
+  {
+    const ls = deMars()
+    let ecrites = 0
+    for (const l of ls) if ((await rpc('ecrire_precision_mouvement', argumentsDeLaPrecision(d, l.id, 'Une question du cabinet'))).ok) ecrites++
+    if (ecrites !== 2) verdict('B4 bis 7. deux questions au client', 'DÉFAUT', `${ecrites} écrite(s)`)
+    else await retraitConfronte('B4 bis 7. « Retirer cet import » : une question au client sur chacun de ses mouvements', d, k.id, 'plusieursCites', 'Compte courant')
+    brancherLaPoche(adresse!, CHEF)
+    const { data } = await poche.from('precisions_mouvements').delete().eq('dossier_id', d).in('ligne_bancaire_id', ls.map((l) => l.id)).select('id')
+    const supprimees = (data ?? []) as { id: string }[]
+    attendu('B4 bis 7. les deux questions supprimées', supprimees.length === 2, `${supprimees.length} supprimée(s)`)
+  }
+  // Deux relevés qui tiennent grâce à mars (ils comptent ses frais du 20/03, reconnus à leur import) : le retrait de mars se refuse,
+  // eux retirés d'abord, puis mars.
+  // Le premier, du 20/03 au 05/04, apporte un virement du 02/04 ; le second, du 20/03 au 30/04, reconnaît les frais et ce virement.
+  const avril = `limite-2026-04-${RUN}.csv`
+  const milieu = `limite-2026-03-20-au-04-05-${RUN}.csv`
+  const im3 = await importer(d, milieu, csvCaisseEpargne({ du: '2026-03-20', au: '2026-04-05', soldeDebut: 1400, soldeFin: 1387, operations: [{ date: '2026-03-20', libelle: 'FRAIS', montant: -20 }, { date: '2026-04-02', libelle: 'VIR MUTUELLE', montant: 7 }] }), P)
+  const ia = await importer(d, avril, csvCaisseEpargne({ du: '2026-03-20', au: '2026-04-30', soldeDebut: 1400, soldeFin: 1487, operations: [{ date: '2026-03-20', libelle: 'FRAIS', montant: -20 }, { date: '2026-04-02', libelle: 'VIR MUTUELLE', montant: 7 }, { date: '2026-04-10', libelle: 'VIR CPAM', montant: 100 }] }), P)
+  attendu('B4 bis 8. deux relevés qui reprennent les frais du 20/03 (reconnus au relevé de mars)', ia.erreur === null && im3.erreur === null
+    && im3.lecture.refus === null && im3.lecture.doublons === 1 && ia.lecture.refus === null && ia.lecture.doublons === 2, `${im3.erreur ?? ''} ${ia.erreur ?? ''}`)
+  await retraitConfronte('B4 bis 8. « Retirer cet import » de mars : deux autres relevés ne tiendraient plus', d, k.id, 'plusieursPerdus', 'Compte courant')
+  for (const n of [avril, milieu]) {
+    const kn = lire(d).controles.find((x) => x.source_fichier === n)
+    if (kn) await retraitConfronte(`B4 bis 9. « Retirer cet import » de « ${n.replace(`-${RUN}`, '')} » d’abord`, d, kn.id, null, 'Compte courant')
+  }
+  await retraitConfronte('B4 bis 10. « Retirer cet import » du relevé de mars, rien ne le retient plus', d, k.id, null, 'Compte courant')
 }
 
 if (joue('B')) await deuxComptes('B. DEUX COMPTES, LE SECOND AU 512 PROPRE DEPUIS 2026 PAR LA FICHE, AVANT LES RELEVÉS', 'normal')
