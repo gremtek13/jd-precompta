@@ -15,15 +15,19 @@
 -- Ce qu'il juge :
 --   RI-A. le catalogue : la fonction en definer, son chemin posé, à `authenticated` seul ; la trace, sa RLS, ses deux policies, sa
 --         garde et sa porte ; la garde en definer, exécutable par aucun rôle de l'API ; le jugement d'un mouvement lié, celui de la
---         préparée 62 à la lettre (les deux corps en base) ;
+--         préparée 62 à la lettre (les deux corps en base) ; le compte du contrôle verrouillé avant lui (RI-A5 : la course de
+--         deux retraits du même compte, et d'un import vers lui, se joue à deux sessions, HISTORIQUE.md) ;
 --   RI-B. ce qui se refuse, sous le chef du cabinet, aux mots de la base : le défaut d'abord (le même fichier sous le bon compte,
 --         refusé par `poser_compte_bancaire`) ; un compte qui n'a pas le dossier ; un relevé dont la période ou le nombre de
 --         mouvements a changé depuis la lecture ; un relevé reçu de la connexion bancaire ; un relevé d'un exercice validé ; un
---         mouvement lié (rapproché, puis deux liés, puis écrit au brouillon, ventilé, associé à l'assurance maladie) ; une précision ;
+--         mouvement de son nom entré par un autre import, hors de sa période (RI-B6b) ; un mouvement lié (rapproché, puis deux liés,
+--         puis écrit au brouillon, ventilé, associé à l'assurance maladie) ; une précision ; une pièce proposée qui attend (RI-B12b) ;
 --         un autre relevé du compte qui tient et ne tiendrait plus, par ses mouvements puis par son enchaînement ;
 --   RI-C. ce qui passe : le retrait, ses mouvements et son contrôle partis, sa trace juste, puis le même fichier importé sous le bon
 --         compte ; un mouvement ignoré part avec lui ; un mouvement d'un autre fichier du même compte, daté dans sa période, reste ;
---         un relevé qui ne tenait pas, que le retrait répare, ne retient rien ;
+--         un relevé qui ne tenait pas, que le retrait répare, ne retient rien ; le même fichier redéposé (un autre import dans sa
+--         période, RI-C7) et un mouvement du même import après la fin du contrôle (RI-C8) partent avec lui ; une proposition
+--         écartée ne retient pas (RI-C9) ;
 --   RI-D. la trace : lue par le chef, refusée à son insertion directe (la porte), à l'insertion du propriétaire hors de la fonction
 --         (la garde), à la réécriture et au retrait ; partie avec son dossier.
 -- Puis des MUTATIONS de la fonction et de la garde, chacune dans une sous-transaction annulée, qui doivent faire virer un contrôle

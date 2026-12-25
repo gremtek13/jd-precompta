@@ -11,7 +11,7 @@ import { RetraitDUnImport } from './RetraitDUnImport'
 // eux seuls, la confirmation qui nomme, le verrou (deux clics dans le même `act`), ce que la fonction reçoit, ses refus et la
 // coupure dits, la relecture après. Données FICTIVES.
 const faux = vi.hoisted(() => ({
-  citations: {} as Record<string, { ligne_bancaire_id: string }[]>,
+  citations: {} as Record<string, { ligne_bancaire_id: string; retire_le?: string | null }[]>,
   tronquees: new Set<string>(),
   lus: [] as string[][],
   rpcs: [] as { nom: string; args: Record<string, unknown> }[],
@@ -24,12 +24,15 @@ vi.mock('../../lib/supabase', () => {
       select: () => c,
       eq: (col: string, v: unknown) => { filtres.push([col, v]); return c },
       in: (col: string, v: unknown) => { filtres.push([col, v]); return c },
+      is: (col: string, v: unknown) => { filtres.push([col, v]); return c },
       order: () => c,
       range: () => c,
       then: (resoudre: (v: unknown) => unknown, rejeter: (e: unknown) => unknown) => {
         const ids = (filtres.find(([col]) => col === 'ligne_bancaire_id')?.[1] ?? []) as string[]
         faux.lus.push([table, ...ids])
-        const lignes = (faux.citations[table] ?? []).filter((l) => ids.includes(l.ligne_bancaire_id))
+        // `.is('retire_le', null)` : les seules propositions qui attendent.
+        const quiAttendent = filtres.some(([col, v]) => col === 'retire_le' && v === null)
+        const lignes = (faux.citations[table] ?? []).filter((l) => ids.includes(l.ligne_bancaire_id) && (!quiAttendent || (l.retire_le ?? null) === null))
         return Promise.resolve({ data: lignes, error: null, count: faux.tronquees.has(table) ? lignes.length + 1 : lignes.length }).then(resoudre, rejeter)
       },
     }
@@ -116,7 +119,8 @@ describe('RetraitDUnImport — « Relevés importés » et « Retirer cet import
     const bouton = within(ligneDe('x.csv')).getByRole('button', { name: 'Retirer cet import' })
     // Deux clics dans le même `act` : un seul retrait.
     await act(async () => { fireEvent.click(bouton); fireEvent.click(bouton) })
-    expect(faux.lus.length).toBe(7)
+    // Les sept tables, plus les propositions qui attendent.
+    expect(faux.lus.length).toBe(8)
     expect(new Set(faux.lus.map(([, ...ids]) => ids.join(',')))).toEqual(new Set(['a1,a2']))
     expect(confirmation).toHaveBeenCalledTimes(1)
     const question = String(confirmation.mock.calls[0][0]).replace(/[\u00a0\u202f]/g, ' ')
@@ -139,6 +143,22 @@ describe('RetraitDUnImport — « Relevés importés » et « Retirer cet import
     expect(texte(screen.getByRole('status'))).toBe('L’import n’est pas retiré : Le relevé « x.csv » ne se retire pas : son mouvement du '
       + '10/03/2025 (-40,00 €) est déjà écrit au brouillon. Retirez d’abord ce qui le classe, dans l’onglet Banque.')
     expect(confirmation).not.toHaveBeenCalled()
+    expect(faux.rpcs).toEqual([])
+  })
+
+  it('une pièce proposée qui attend retient le retrait ; une proposition écartée, non (elle part avec son mouvement)', async () => {
+    faux.citations = { justificatifs_proposes: [{ ligne_bancaire_id: 'a1', retire_le: '2026-04-02T08:00:00Z' }] }
+    const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    rendre()
+    const bouton = within(ligneDe('x.csv')).getByRole('button', { name: 'Retirer cet import' })
+    await act(async () => { fireEvent.click(bouton) })
+    expect(confirmation).toHaveBeenCalledTimes(1)
+    faux.citations = { justificatifs_proposes: [{ ligne_bancaire_id: 'a1', retire_le: null }] }
+    await act(async () => { fireEvent.click(bouton) })
+    expect(texte(screen.getByRole('status'))).toBe('L’import n’est pas retiré : Le relevé « x.csv » ne se retire pas : son mouvement du '
+      + '05/03/2025 (-100,00 €) porte une précision ou une pièce proposée, que le retrait effacerait. Retirez d’abord la précision, ou '
+      + 'écartez la proposition, dans la fiche du mouvement.')
+    expect(confirmation).toHaveBeenCalledTimes(1)
     expect(faux.rpcs).toEqual([])
   })
 
