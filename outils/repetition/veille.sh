@@ -16,6 +16,10 @@
 #                         que le tableau dit : l'e-reporting le 05/11/2027 (les factures d'une PME n'y entrent qu'à partir du
 #                         01/09/2027) ; l'assurance maladie et le bien repris le 10/02/2027 (elles valident 2025 PUIS 2026, et la
 #                         base refuse un exercice qui n'est pas clos : l'outil refuse une horloge d'avant février 2027).
+#                         ATTENTION : la passe `deux-comptes` exige elle aussi une horloge de 2027 (sous une date de 2026, l'outil
+#                         sort en code 1 : « L'outil se joue sous une horloge de 2027 ») ; et l'étape 12o de `second-compte` (l'année
+#                         en OFX enchaînés, jusqu'au fichier de janvier daté du 15) ne se joue qu'à partir du 16/01 : sous une
+#                         horloge d'avant, elle se dit AUTREMENT dans la sortie de la passe.
 #   --port=N              le port TCP de la copie, sur 127.0.0.1 (54700 par défaut).
 #   --sorties=<dossier>   la sortie entière de chaque passe, dans <dossier>/<passe>.txt (par défaut un dossier sous /tmp).
 #   --passes=a,b,…        les passes à jouer, dans cet ordre (par défaut toutes, ci-dessous).
