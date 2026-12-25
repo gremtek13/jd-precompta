@@ -39,6 +39,12 @@ const serveur = reel === null ? {} : { server: { fs: { allow: [searchForWorkspac
 // même suite sous Europe/Paris en affichant les étiquettes des quatre fuseaux. Le fuseau est donc
 // porté par les scripts npm, seuls maîtres de la valeur, et `fuseau.test.ts` vérifie à chaque
 // exécution que celle demandée est bien celle appliquée.
+//
+// LES DÉLAIS SONT CEUX DE VITEST (5 s par test, 10 s par crochet), et aucun ne se relève ici : la mise en ligne de `main` a
+// échoué le 25/12/2026 sur un test de 5,2 s, la machine d'Actions étant plus lente et chargée. Un test de plus de 2 000 ms
+// ici est à risque : son calcul commun passe dans un `beforeAll` au délai propre et large, ou le test se scinde, chaque
+// attente gardée. Le rapport des durées, par test :
+//   TZ=Europe/Paris npx vitest run --pool=forks --maxWorkers=2 --reporter=json --outputFile=durees.json
 export default defineConfig({
   test: {
     projects: [
