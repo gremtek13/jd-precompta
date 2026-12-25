@@ -8,6 +8,8 @@ ou attend son accord. **État relevé en production le 24/12/2026** (lectures se
 réplique à 334 ; les migrations relues le 25/12/2026, à 337), **dépôt relu le 25/12/2026**, **rejoué en base le 25/12/2026** (une copie de réplique à 334, sous une horloge du 15/01/2027 :
 `node outils/repetition/lancer.mjs --jour-j <base> --avec-les-passes`, à rejouer la veille sur une copie neuve) : à relire la veille, chaque chiffre
 ci-dessous se reprend par son bloc. « À vérifier » marque ce qui n'a pas pu être établi.
+La veille, toutes les passes en base d'un coup, chacune sur une copie neuve de la réplique et sous l'horloge du jour :
+`outils/repetition/veille.sh <réplique arrêtée> --horloge=AAAA-MM-JJ` (mode d'emploi en tête), qui rend le tableau « passe | verdicts | code ».
 
 ## 0. L'état de la production au 24/12/2026
 

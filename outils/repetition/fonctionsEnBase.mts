@@ -1525,7 +1525,15 @@ const fuiteEb = (texte: string) => {
 //     colonne uuid, uuid[] ; tout texte qui porte l'un de leurs identifiants), aucun objet de stockage sous leurs préfixes ; et
 //     l'empreinte de chaque table restreinte à ce qui n'était pas à ce cabinet, identique avant et après.
 const DC = 'delete-cabinet'
-const DEMO = 'de300000-0000-4000-8000-000000003025'
+// « Démonstration » sous ses identifiants fixes, sauf quand la base le porte déjà (25/12/2026) : la veille du premier dossier réel,
+// la réplique du jour J a son « Démonstration » collé dans le cabinet de `test`, que cette passe ne touche pas. Le script fixe ses
+// identifiants sous le préfixe `de300000-` (le dossier, ses comptes, ses lignes ; le reste est jeton, tiré par la base) : il se
+// colle alors sous un préfixe propre à l'exécution, le même texte par ailleurs, dans le cabinet de cette passe ; le balayage le
+// compte parmi SES dossiers, et le « Démonstration » d'ailleurs parmi les autres lignes, dont l'empreinte doit rester la même.
+const DEMO_FIXE = 'de300000-0000-4000-8000-000000003025'
+const DEMONSTRATION_DEJA_LA = requete(`select count(*) from dossiers where id = '${DEMO_FIXE}'`) !== '0'
+const PREFIXE_DE_LA_DEMO = DEMONSTRATION_DEJA_LA ? `d3${RUN.slice(0, 6)}` : 'de300000'
+const DEMO = `${PREFIXE_DE_LA_DEMO}${DEMO_FIXE.slice(8)}`
 const K = uuid('003', 4)
 const SUPER = { id: uuid('001', 9), email: `super-${RUN}@repetition.invalid`, jeton: `jeton-super-${RUN}` }
 monde.sessions[SUPER.jeton] = SUPER.id
@@ -1587,9 +1595,23 @@ const objetsParSeau = (d: string) => json<Record<string, number>>(`select coales
   // réplique n'a pas toujours (la production l'a) : posée si elle manque, avant toute empreinte.
   requete(`insert into natures_immobilisation (libelle, duree_annees_defaut, ordre, compte_immobilisation)
     select 'Matériel fictif 215400 (répétition)', 5, 90, '215400' where not exists (select 1 from natures_immobilisation where dossier_id is null and compte_immobilisation = '215400')`)
-  exiger(requete(`select count(*) from dossiers where id = '${DEMO}'`) === '0', 'le dossier « Démonstration » est déjà dans la réplique : une copie neuve, s’il vous plaît')
-  const script = readFileSync(new URL('../demonstration/demonstration.sql', import.meta.url), 'utf8')
-  exiger(script.includes(`'ADRESSE DU CHEF DU CABINET', true)`), 'la ligne PARAMÈTRE du script de la démonstration a changé')
+  exiger(requete(`select count(*) from dossiers where id = '${DEMO}'`) === '0', `le dossier ${DEMO} est déjà dans la réplique`)
+  const brut = readFileSync(new URL('../demonstration/demonstration.sql', import.meta.url), 'utf8')
+  exiger(brut.includes(`'ADRESSE DU CHEF DU CABINET', true)`), 'la ligne PARAMÈTRE du script de la démonstration a changé')
+  // Chaque « de300000 » du script est le début d'un identifiant fixe de la démonstration (aucun autre texte ne le porte) : relu,
+  // il doit le rester, sans quoi le changement de préfixe toucherait autre chose.
+  const occurrences = brut.split('de300000').length - 1
+  const fixes: string[] = brut.match(/de300000-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g) ?? []
+  exiger(occurrences > 0 && fixes.length === occurrences && fixes.includes(DEMO_FIXE), `le script de la démonstration porte « de300000 » hors de ses identifiants (${occurrences} occurrences, ${fixes.length} identifiants)`)
+  // Le script reconnaît les lignes que ses gestes écrivent à l'empreinte de leur contenu, les identifiants réels ramenés à leurs
+  // jetons (`pg_temp.demo_inv`) : sous un autre préfixe, ses identifiants fixes y reviennent au leur, et chaque empreinte attendue
+  // reste celle que le script porte.
+  const ANCRE_DE_DEMO_INV = 'return r;\nend $F$;\ncreate or replace function pg_temp.demo_cles('
+  exiger(brut.split(ANCRE_DE_DEMO_INV).length === 2, 'la fin de `pg_temp.demo_inv` a changé dans le script de la démonstration')
+  const script = DEMONSTRATION_DEJA_LA
+    ? brut.replaceAll('de300000-', `${PREFIXE_DE_LA_DEMO}-`).replace(ANCRE_DE_DEMO_INV, ANCRE_DE_DEMO_INV.replace('return r;', `return replace(r, '${PREFIXE_DE_LA_DEMO}-', 'de300000-');`))
+    : brut
+  if (DEMONSTRATION_DEJA_LA) console.log(`12a. « Démonstration » est déjà dans la réplique (${requete(`select cabinet_id from dossiers where id = '${DEMO_FIXE}'`)}) : collé ici sous ${DEMO}`)
   const d = psql(script.replace(`'ADRESSE DU CHEF DU CABINET', true)`, `'${COMPTES.chef.email}', true)`))
   exiger(d.code === 0 && requete(`select cabinet_id::text from dossiers where id = '${DEMO}'`) === CABINET, `le dossier « Démonstration » collé dans le cabinet (${d.erreurs.slice(0, 300)})`)
   // Le dossier du cabinet, désigné par son chef, une lettre de mission acceptée sur papier (la forme d'une restauration, comme

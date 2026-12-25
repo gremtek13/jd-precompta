@@ -90,7 +90,12 @@ const [CHEF, MEMBRE, CLIENT, CHEF2] = [uuid('001', 1), uuid('001', 2), uuid('001
 const [CABINET, CABINET2] = [uuid('002', 1), uuid('002', 2)]
 const [D, D2] = [uuid('003', 1), uuid('003', 2)]
 const AUJOURDHUI = aujourdHuiAParis()
-const AN = Number(AUJOURDHUI.slice(0, 4))
+// L'ANNÉE DES GESTES, TIRÉE DU JOUR DE PARIS DE L'HORLOGE (25/12/2026) : l'exercice ouvert AN porte une pièce du 2 mars, une
+// contre-passation, une écriture et une situation au 30 juin, tous ÉCOULÉS ; AN est l'année en cours dès le 1er juillet, sinon la
+// précédente (sous une horloge de janvier, l'outil arrêtait une situation à venir, que l'écran refuse à bon droit). N, l'exercice
+// révisé puis validé, la précède. L'année en cours des écrans (`anneeCourante`) reste celle du jour, AN_EN_COURS.
+const AN_EN_COURS = Number(AUJOURDHUI.slice(0, 4))
+const AN = AUJOURDHUI >= `${AN_EN_COURS}-07-01` ? AN_EN_COURS : AN_EN_COURS - 1
 const N = AN - 1 // l'exercice révisé puis validé
 
 // ── Le compte rendu ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -313,7 +318,7 @@ const qui3: [string, string, boolean][] = [['chef', CHEF, true], ['membre non af
 for (const [nom, compte, acces] of qui3) {
   const r = lireRevision()
   const a = argumentsDeFixerSeuil(D, N, 150000, 'Un pour cent des recettes, arrondi', null)
-  const dit = refusDeFixerSeuil(a, { accesAuDossier: acces, anneeCourante: AN, seuils: r.seuils })
+  const dit = refusDeFixerSeuil(a, { accesAuDossier: acces, anneeCourante: AN_EN_COURS, seuils: r.seuils })
   brancherLaPoche(adresse!, compte)
   const { error } = await appeler('fixer_seuil_de_signification', a)
   juger('rev-seuil', 'B1. fixer le seuil de signification', nom, dit?.message ?? null, error, () => lireRevision().seuils.length === 1)
@@ -326,7 +331,7 @@ const decision = (_r: ReturnType<typeof lireRevision>, remplace: string | null):
 })
 function contexteJ(acces: boolean, r: ReturnType<typeof lireRevision>): ContexteDeJustification {
   return {
-    accesAuDossier: acces, anneeCourante: AN, decisions: r.decisions, reprise: [], reportes: [], anneesValidees: anneesValidees(),
+    accesAuDossier: acces, anneeCourante: AN_EN_COURS, decisions: r.decisions, reprise: [], reportes: [], anneesValidees: anneesValidees(),
     ecritures: brouillon(), pieces: [P1, P2, P3, P4].map((id) => ({ id })), documents: [{ id: DOC }],
   }
 }
@@ -389,7 +394,7 @@ for (const [nom, compte, acces] of qui3) {
 for (const [nom, compte, acces] of qui3) {
   const r = lireRevision()
   const a = argumentsDeConclureCycle(D, N, { cycle: 'capitaux', etat: 'anomalie', travaux: [], conclusion: 'Le compte de l’exploitant porte deux écritures libres', aSuivre: 'À revoir avec le praticien', remplaceId: null })
-  const ctx: ContexteDesCycles = { accesAuDossier: acces, chefDuCabinet: compte === CHEF, anneeCourante: AN, conclusions: r.conclusions, revues: r.revues }
+  const ctx: ContexteDesCycles = { accesAuDossier: acces, chefDuCabinet: compte === CHEF, anneeCourante: AN_EN_COURS, conclusions: r.conclusions, revues: r.revues }
   const dit = refusDeConclureCycle(a, ctx)
   brancherLaPoche(adresse!, compte)
   const { error } = await appeler('conclure_cycle', a)
@@ -400,7 +405,7 @@ for (const [nom, compte, acces] of qui3) {
   const courante = r.conclusions[0]?.id as string
   const rouvrir = argumentsDeConclureCycle(D, N, { cycle: 'capitaux', etat: 'revise', travaux: [], conclusion: 'Revu avec le praticien', aSuivre: null, remplaceId: courante })
   brancherLaPoche(adresse!, CHEF)
-  const ctx: ContexteDesCycles = { accesAuDossier: true, chefDuCabinet: true, anneeCourante: AN, conclusions: r.conclusions, revues: r.revues }
+  const ctx: ContexteDesCycles = { accesAuDossier: true, chefDuCabinet: true, anneeCourante: AN_EN_COURS, conclusions: r.conclusions, revues: r.revues }
   const { error } = await appeler('conclure_cycle', rouvrir)
   juger('rev-cycle-remplace', 'B5b. le cycle conclu de nouveau (remplace la courante)', 'chef', refusDeConclureCycle(rouvrir, ctx)?.message ?? null, error, () => lireRevision().conclusions.length === 2)
   const r2 = lireRevision()
@@ -417,7 +422,7 @@ for (const [nom, compte, acces] of qui3) {
     const courante = (r.conclusions as { id: string; remplace_id: string | null }[]).find((c) => !r.conclusions.some((x: { remplace_id: string | null }) => x.remplace_id === c.id))
     exiger(!!courante, 'aucune conclusion courante')
     const a = argumentsDeRevoirCycle(D, N, courante!.id, 'approuve', null)
-    const ctx: ContexteDesCycles = { accesAuDossier: true, chefDuCabinet: compte === CHEF, anneeCourante: AN, conclusions: r.conclusions, revues: r.revues }
+    const ctx: ContexteDesCycles = { accesAuDossier: true, chefDuCabinet: compte === CHEF, anneeCourante: AN_EN_COURS, conclusions: r.conclusions, revues: r.revues }
     const dit = refusDeRevoirCycle(a, ctx)
     brancherLaPoche(adresse!, compte)
     const { error } = await appeler('revoir_cycle', a)

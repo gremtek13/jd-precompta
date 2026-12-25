@@ -107,8 +107,16 @@ const CHEF = uuid('001', 1)
 const CABINET = uuid('002', 1)
 const D = uuid('003', 1)
 const COMPTE = uuid('004', 1)
-const AN = Number(aujourdHuiAParis().slice(0, 4))
+// LES DATES DU PARCOURS, TIRÉES DU JOUR DE PARIS DE L'HORLOGE SOUS LAQUELLE L'OUTIL TOURNE (25/12/2026). Le parcours date ses
+// gestes dans une année AN : des jours de janvier (la caisse, les notes de frais, les paiements de l'assurance maladie, un débit),
+// un relevé de septembre à novembre, une situation au 30 novembre — tous ÉCOULÉS. AN est l'année en cours dès le 1er décembre,
+// sinon la précédente : sous une horloge de janvier à novembre, l'outil choisissait des mois à venir, que la base et l'écran
+// refusent à bon droit (quinze « défauts » de l'outil sous le 15/01/2027). Ce que l'écran tire du jour (« aujourd'hui », l'année
+// en cours de « Ma caisse » et de « Mes pièces », la date d'une facture, d'un devis, d'un encaissement) reste AUJOURDHUI et
+// AN_EN_COURS ; du 1er au 31 décembre, AN et AN_EN_COURS se confondent, et l'outil fait ce qu'il faisait.
 const AUJOURDHUI = aujourdHuiAParis()
+const AN_EN_COURS = Number(AUJOURDHUI.slice(0, 4))
+const AN = AUJOURDHUI >= `${AN_EN_COURS}-12-01` ? AN_EN_COURS : AN_EN_COURS - 1
 type Profil = 'nu' | 'dossier' | 'banque-caisse' | 'ventes' | 'tout'
 const PROFILS: Profil[] = ['nu', 'dossier', 'banque-caisse', 'ventes', 'tout']
 const CLIENT: Record<Profil, string> = { nu: uuid('005', 1), dossier: uuid('005', 2), 'banque-caisse': uuid('005', 3), ventes: uuid('005', 5), tout: uuid('005', 4) }
@@ -128,6 +136,9 @@ function exiger(vrai: boolean, quoi: string) { if (!vrai) throw new Error(`prati
 const erreurDe = (e: { code?: string; message?: string } | null | undefined) => (e ? `${e.code ?? '?'} ${e.message ?? ''}`.trim() : null)
 
 // ── 0. Le cabinet, ses comptes, le dossier, les accès ─────────────────────────────────────────────────────────────────
+// La base et l'outil lisent le même jour (libfaketime sur les deux, comme ereportingEnBase.mts) : sinon la base jugerait « à venir »
+// ou « écoulé » ce que l'outil date autrement, et le défaut serait celui de l'horloge.
+exiger(requete(`select (now() at time zone 'Europe/Paris')::date::text`) === AUJOURDHUI, `le serveur de la réplique et l’outil ne lisent pas le même jour (libfaketime sur les deux) ; l’outil : ${AUJOURDHUI}`)
 const NATURE = requete(`select id from categories where dossier_id is null and compte_comptable = '706000' order by id limit 1`)
 exiger(/^[0-9a-f-]{36}$/.test(NATURE), 'aucune catégorie commune au 706000')
 requete(`insert into auth.users (id, email) values ('${CHEF}', 'chef-${RUN}@repetition.invalid')
@@ -156,6 +167,7 @@ const DROITS: Record<Profil, Record<string, boolean>> = {
 const COLS = ['droit_dossier', 'droit_banque', 'droit_caisse', 'droit_ventes', 'droit_comptes', 'droit_achats', 'droit_frais', 'droit_documents']
 requete(PROFILS.map((p) => `insert into memberships (user_id, dossier_id, role, email, ${COLS.join(', ')}) values ('${CLIENT[p]}', '${D}', 'client', 'client-${p}-${RUN}@repetition.invalid', ${COLS.map((c) => String(DROITS[p][c] === true)).join(', ')});`).join('\n'))
 console.log(`0. le dossier ${D} (exonéré, trésorerie, basculé), quatre accès : ${PROFILS.map((p) => `${p}=${CLIENT[p]}`).join(', ')}`)
+console.log(`   le jour de Paris ${AUJOURDHUI}, l’année du parcours ${AN}${AN === AN_EN_COURS ? '' : ` (l’année en cours ${AN_EN_COURS} n’a pas encore ses mois de janvier à novembre écoulés)`}`)
 
 // Ce que le cabinet a déposé, que les gestes du client citent : une pièce d'achat et son fichier, un document du cabinet, une demande.
 const PIECE_DU_CABINET = uuid('006', 1)
@@ -253,7 +265,7 @@ for (const p of PROFILS) {
 // ── 2. « Ma caisse » : la saisie d'un mois, le paiement d'une pièce en espèces, sa correction ────────────────────────────
 for (const p of PROFILS) {
   brancherLaPoche(adresse, CLIENT[p])
-  const lue = await lireLaCaisseDuClient(D, premiereAnneeLue(AN), AN)
+  const lue = await lireLaCaisseDuClient(D, premiereAnneeLue(AN_EN_COURS), AN_EN_COURS)
   if (DROITS[p].droit_caisse !== true) {
     // Sans « Caisse », l'écran ne s'offre pas (la lecture le dit) ; la base refuse aussi l'appel direct.
     const { error } = await poche.rpc('enregistrer_operations_de_caisse', { p_dossier_id: D, p_operations: [{ genre: 'apport', date: `${AN}-01-02`, montant: 10 }] })
@@ -282,7 +294,7 @@ for (const p of PROFILS) {
   noter('caisse-mois', 'Ma caisse : enregistrer un mois (enregistrer_operations_de_caisse)', p, error === null && n === 3 ? 'PASSE' : 'DÉFAUT',
     error ? `refus non prévu : ${erreurDe(error)} → « ${refusDuGesteDeCaisse(error)} »` : `${n} opération(s) en base`)
   // La caisse relue : ce que l'écran rejoue doit retrouver le solde de la base.
-  const relue = await lireLaCaisseDuClient(D, premiereAnneeLue(AN), AN)
+  const relue = await lireLaCaisseDuClient(D, premiereAnneeLue(AN_EN_COURS), AN_EN_COURS)
   const rejoueeApres = relue.etat === 'lue' ? caisseRejouee(relue.jours.lignes, relue.operations.lignes, AN) : null
   noter('caisse-relue', 'Ma caisse : la caisse relue se rejoue', p, rejoueeApres?.etat ? 'PASSE' : 'DÉFAUT',
     rejoueeApres === null ? `lecture ${relue.etat}` : rejoueeApres.etat ? `${relue.etat === 'lue' ? relue.operations.lignes.length : 0} opération(s) relue(s)` : `ne se recompose pas (${rejoueeApres.motif})`)
@@ -306,7 +318,7 @@ for (const p of PROFILS) {
   const pieceId = piecesDuClient.get(p)
   if (!pieceId) continue
   const { data: piecesLues, error: ePieces } = await poche.from('pieces').select('id, type_piece, montant_ttc').eq('dossier_id', D)
-  const caisse = caisseDeMesPieces({ ouverte: true, lecture: relue, dossierId: D, anneeEnCours: AN, moi: CLIENT[p], aujourdhui: AUJOURDHUI, pieces: ePieces ? 'en_partie' : 'en_entier' })
+  const caisse = caisseDeMesPieces({ ouverte: true, lecture: relue, dossierId: D, anneeEnCours: AN_EN_COURS, moi: CLIENT[p], aujourdhui: AUJOURDHUI, pieces: ePieces ? 'en_partie' : 'en_entier' })
   const piece = ((piecesLues ?? []) as Pick<Piece, 'id' | 'type_piece' | 'montant_ttc'>[]).find((x) => x.id === pieceId)
   if (caisse.etat !== 'lue' || caisse.dossier === null || !piece || piece.montant_ttc === null) {
     noter('caisse-paiement', 'Mes pièces : payer sa pièce en espèces', p, 'DÉFAUT', `l’écran ne l’offre pas : ${caisse.etat}${'raison' in caisse && caisse.raison ? ` (${caisse.raison})` : ''}, pièce ${piece ? `${piece.type_piece} ${piece.montant_ttc}` : 'non lue'}`)
@@ -315,7 +327,7 @@ for (const p of PROFILS) {
   const datePaiement = `${AN}-01-1${decalage}`
   const vue = pieceVueParLeClient(piece)
   // Le formulaire de PaiementParMaCaisse.tsx : le jour et les espèces SANS signe ; le sens vient de la pièce (saisieDuPaiement).
-  const verdict = verdictDuPaiement({ date: datePaiement, montant: String(piece.montant_ttc).replace('.', ',') }, vue, caisse.dossier, caisse.jours, premiereAnneeLue(AN))
+  const verdict = verdictDuPaiement({ date: datePaiement, montant: String(piece.montant_ttc).replace('.', ',') }, vue, caisse.dossier, caisse.jours, premiereAnneeLue(AN_EN_COURS))
   if (verdict.etat !== 'permis') { noter('caisse-paiement', 'Mes pièces : payer sa pièce en espèces', p, 'DÉFAUT', `l’écran refuse : ${JSON.stringify(verdict).slice(0, 240)}`); continue }
   const sp = verdict.saisie
   const { error: eRegl } = await poche.rpc('regler_piece_par_la_caisse', { p_dossier_id: D, p_piece_id: sp.piece_id, p_date: sp.date, p_montant: sp.montant })
@@ -324,11 +336,11 @@ for (const p of PROFILS) {
     `${sp.montant} € le ${sp.date} ; la base : ${eRegl ? `refus non prévu ${erreurDe(eRegl)}` : paiement ? 'écrit' : 'rien écrit'}`)
   if (!paiement) continue
   // 2c. « Corriger » le paiement d'un seul geste (C12B-Q1) : la caisse relue, le verdict de la correction, puis la base.
-  const apres = await lireLaCaisseDuClient(D, premiereAnneeLue(AN), AN)
-  const caisse2 = caisseDeMesPieces({ ouverte: true, lecture: apres, dossierId: D, anneeEnCours: AN, moi: CLIENT[p], aujourdhui: AUJOURDHUI, pieces: 'en_entier' })
+  const apres = await lireLaCaisseDuClient(D, premiereAnneeLue(AN_EN_COURS), AN_EN_COURS)
+  const caisse2 = caisseDeMesPieces({ ouverte: true, lecture: apres, dossierId: D, anneeEnCours: AN_EN_COURS, moi: CLIENT[p], aujourdhui: AUJOURDHUI, pieces: 'en_entier' })
   const ancien = caisse2.etat === 'lue' ? caisse2.operations.find((o) => o.id === paiement) : undefined
   if (caisse2.etat !== 'lue' || caisse2.dossier === null || !ancien) { noter('caisse-correction', 'Mes pièces : corriger le paiement', p, 'DÉFAUT', `l’écran ne relit pas le paiement (${caisse2.etat})`); continue }
-  const vc = verdictDeLaCorrectionDuClient({ date: `${AN}-01-1${decalage + 2}`, montant: String(piece.montant_ttc).replace('.', ',') }, ancien, vue, caisse2.dossier, caisse2.jours, premiereAnneeLue(AN))
+  const vc = verdictDeLaCorrectionDuClient({ date: `${AN}-01-1${decalage + 2}`, montant: String(piece.montant_ttc).replace('.', ',') }, ancien, vue, caisse2.dossier, caisse2.jours, premiereAnneeLue(AN_EN_COURS))
   if (vc.etat !== 'permis') { noter('caisse-correction', 'Mes pièces : corriger le paiement', p, 'DÉFAUT', `l’écran refuse : ${JSON.stringify(vc).slice(0, 240)}`); continue }
   const { error: eCorr } = await poche.rpc('remplacer_paiement_par_la_caisse', { p_dossier_id: D, p_operation_id: paiement, p_date: vc.saisie.date, p_montant: vc.saisie.montant })
   const corrige = requete(`select count(*) filter (where retire_le is null and date = '${AN}-01-1${decalage + 2}') || '|' || count(*) filter (where id = '${paiement}' and retire_le is not null) from operations_caisse where piece_id = '${pieceId}'`)
@@ -558,12 +570,12 @@ for (const p of PROFILS) {
   const { error: eEsp } = await poche.rpc('enregistrer_encaissement', { p_dossier_id: D, p_facture_id: f2.facture_id, p_date: AUJOURDHUI, p_montant: 50, p_moyen: 'especes', p_ligne_bancaire_id: null, p_repartition: [{ taux: 0, montant: 50 }] })
   noter('encaissement-especes', 'Mes ventes : un encaissement en espèces (enregistrer_encaissement)', p, eEsp === null ? 'PASSE' : 'DÉFAUT', erreurDe(eEsp) ?? 'enregistré')
   if (eEsp !== null || DROITS[p].droit_caisse !== true) continue
-  const lue = await lireLaCaisseDuClient(D, premiereAnneeLue(AN), AN)
+  const lue = await lireLaCaisseDuClient(D, premiereAnneeLue(AN_EN_COURS), AN_EN_COURS)
   if (lue.etat !== 'lue') { noter('caisse-recette-du-jour', 'Ma caisse : la recette du jour d’un encaissement en espèces', p, 'DÉFAUT', `lecture ${lue.etat}`); continue }
   const rejouee = caisseRejouee(lue.jours.lignes, lue.operations.lignes, AN)
   if (rejouee.etat === null) { noter('caisse-recette-du-jour', 'Ma caisse : la recette du jour d’un encaissement en espèces', p, 'DÉFAUT', `la caisse ne se rejoue pas (${rejouee.motif})`); continue }
   const dossier = dossierDuClient({ dossier: lue.dossier, moi: CLIENT[p], aujourdhui: AUJOURDHUI }, lue.nature, rejouee.etat)
-  const v = verdictDuMoisDuClient([{ genre: 'recette', date: AUJOURDHUI, montant: '35' }], AN, lue.jours.lignes, dossier)
+  const v = verdictDuMoisDuClient([{ genre: 'recette', date: AUJOURDHUI, montant: '35' }], AN_EN_COURS, lue.jours.lignes, dossier)
   if (v.etat !== 'permis') { noter('caisse-recette-du-jour', 'Ma caisse : la recette du jour d’un encaissement en espèces', p, 'DÉFAUT', `l’écran refuse : ${JSON.stringify(v).slice(0, 300)}`); continue }
   const { error: eRec } = await poche.rpc('enregistrer_operations_de_caisse', { p_dossier_id: D, p_operations: v.operations })
   noter('caisse-recette-du-jour', 'Ma caisse : la recette du jour d’un encaissement en espèces (enregistrer_operations_de_caisse)', p, eRec === null ? 'PASSE' : 'DÉFAUT',
@@ -574,12 +586,12 @@ for (const p of PROFILS) {
 // `caisse_du_client` lui rend-il l'ensemble du jour (sans montant), que la base exige d'une recette ?
 for (const p of PROFILS.filter((x) => DROITS[x].droit_caisse === true && DROITS[x].droit_ventes !== true)) {
   brancherLaPoche(adresse, CLIENT[p])
-  const lue = await lireLaCaisseDuClient(D, premiereAnneeLue(AN), AN)
+  const lue = await lireLaCaisseDuClient(D, premiereAnneeLue(AN_EN_COURS), AN_EN_COURS)
   if (lue.etat !== 'lue') { noter('caisse-recette-autre-acces', 'Ma caisse : une recette le jour d’espèces d’une facture', p, 'DÉFAUT', `lecture ${lue.etat}`); continue }
   const rejouee = caisseRejouee(lue.jours.lignes, lue.operations.lignes, AN)
   if (rejouee.etat === null) { noter('caisse-recette-autre-acces', 'Ma caisse : une recette le jour d’espèces d’une facture', p, 'DÉFAUT', `ne se rejoue pas (${rejouee.motif})`); continue }
   const dossier = dossierDuClient({ dossier: lue.dossier, moi: CLIENT[p], aujourdhui: AUJOURDHUI }, lue.nature, rejouee.etat)
-  const v = verdictDuMoisDuClient([{ genre: 'recette', date: AUJOURDHUI, montant: '20' }], AN, lue.jours.lignes, dossier)
+  const v = verdictDuMoisDuClient([{ genre: 'recette', date: AUJOURDHUI, montant: '20' }], AN_EN_COURS, lue.jours.lignes, dossier)
   const attendusEnBase = requete(`select count(*) from encaissements_factures where dossier_id = '${D}' and moyen = 'especes' and date_encaissement = '${AUJOURDHUI}'`)
   if (v.etat !== 'permis') { noter('caisse-recette-autre-acces', 'Ma caisse : une recette le jour d’espèces d’une facture', p, v.etat === 'refuse' ? 'REFUSÉ, DIT' : 'DÉFAUT', `l’écran : ${JSON.stringify(v).slice(0, 300)}`); continue }
   const envoyes = ((v.operations[0] as { encaissements_du_jour?: unknown[] }).encaissements_du_jour ?? []).length
@@ -837,7 +849,7 @@ for (const p of PROFILS.filter((x) => DROITS[x].droit_ventes === true)) {
 // ── 14. Corriger une opération de caisse (remplacer_operation_caisse), et remplacer une journée de paiements de l'assurance maladie ─
 for (const p of PROFILS.filter((x) => DROITS[x].droit_caisse === true)) {
   brancherLaPoche(adresse, CLIENT[p])
-  const lue = await lireLaCaisseDuClient(D, premiereAnneeLue(AN), AN)
+  const lue = await lireLaCaisseDuClient(D, premiereAnneeLue(AN_EN_COURS), AN_EN_COURS)
   const rejouee = lue.etat === 'lue' ? caisseRejouee(lue.jours.lignes, lue.operations.lignes, AN) : null
   if (lue.etat !== 'lue' || !rejouee?.etat) { noter('caisse-remplacement', 'Ma caisse : corriger une opération', p, 'DÉFAUT', `lecture ${lue.etat}`); continue }
   const op = lue.operations.lignes.find((o) => o.retire_le == null && o.genre === 'apport' && o.cree_par === CLIENT[p])

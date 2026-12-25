@@ -3,12 +3,20 @@
 //
 // Mode d'emploi, depuis la racine du dépôt, sur une base copiée de la réplique (jamais `postgres`) :
 //
-//     createdb -T mere -O proprietaire jourj      (sous l'utilisateur postgres, sur une COPIE de réplique à 334)
-//     node outils/repetition/lancer.mjs --jour-j postgresql://postgres@127.0.0.1:<port>/jourj [--deja-appliquees] [--preparees-seules] [--avec-les-passes] [--sorties=<dossier>]
+//     createdb -T mere -O proprietaire jourj      (sous l'utilisateur postgres, sur une COPIE de réplique à 337)
+//     node outils/repetition/lancer.mjs --jour-j postgresql://postgres@127.0.0.1:<port>/jourj [--deja-appliquees] [--preparees-seules] [--avec-les-passes] [--sorties=<dossier>] [--horloge=AAAA-MM-JJ]
+//
+// `--horloge=AAAA-MM-JJ` (25/12/2026) relance TOUT sous libfaketime (paquet `faketime`) : le serveur de la réplique redémarré par
+// `pg_ctl restart` sous l'horloge (son répertoire, son port et son binaire lus en base ; le journal du serveur dans `horloge.log` de
+// son répertoire), l'outil et ses passes relancés sous la même, le jour de Paris des deux confronté avant tout geste ; à la fin, le
+// serveur redémarré sur l'horloge de la machine. La veille du premier dossier réel (mi-janvier 2027) se joue ainsi sous son propre
+// jour ; l'étape 12o de `--second-compte` (l'année en OFX enchaînés, jusqu'au fichier de janvier daté du 15) ne se joue qu'à partir
+// du 16/01 de l'année qui suit : sous une horloge d'avant, l'outil le dit sous l'étape de la passe, en AUTREMENT.
 //
 // Ce qui est joué, étape par étape du document (chaque étape rend « COMME ÉCRITE », « AUTREMENT » ou « IMPOSSIBLE ») :
-//   1.1  les préparées dans l'ordre du § 6, point 1 (la session par l'outil : 63, 65, 73, 66, 67, 68, 72, 74, 76, 75 ; le cabinet
-//        colle 69, 70, 71), chacune dans une transaction sous le propriétaire, avec sa ligne d'historique, comme `apply_migration`
+//   1.1  les préparées dans l'ordre du § 6, point 1 (la session par l'outil : 65, 73, 66, 67, 68, 72, 74 ; le cabinet colle 69, 70,
+//        71 ; les n° 63, 76 et 75 sont en production depuis le 25/12/2026, 335 à 337), chacune dans une transaction sous le
+//        propriétaire, avec sa ligne d'historique, comme `apply_migration`
 //        ou le collage ; cet ordre confronté à la liste du § 1.1 et à `ordre_de_la_chaine` (outils/preparees/tableau.json) ; le bloc A.
 //        Les redéploiements des Edge Functions et les drapeaux levés ne se jouent pas ici : l'application tourne telle que le dépôt
 //        l'écrit (drapeaux baissés), l'état d'entre deux commits du jour J. `--deja-appliquees` saute l'application.
@@ -25,13 +33,14 @@
 //   4.2  l'accès du praticien par la VRAIE source de create-client-access (le harnais des Edge Functions, le service d'authentification
 //        simulé sur auth.users, comme fonctionsEnBase.mts), puis ses cases par `changer_droits_acces` comme l'onglet Accès ; le bloc F.
 //   8    les blocs G et H.
-// `--avec-les-passes` enchaîne ensuite, sur la même base, les passes qui jouent l'année (enBase.mts --second-compte, puis
-// --praticien et --fonctions) et dit leur code de sortie : les gestes de l'année que le document suppose (pièces, relevés OFX et
+// `--avec-les-passes` enchaîne ensuite, sur la MÊME base (depuis le 25/12/2026, --praticien tire ses dates du jour de Paris et
+// --fonctions colle sa « Démonstration » à côté de celle du jour J), les passes qui jouent l'année (enBase.mts --second-compte, puis
+// --praticien et --fonctions, celle-ci sous `--attendus=dc-final`, le défaut établi de la 101) et dit leur code de sortie : les gestes de l'année que le document suppose (pièces, relevés OFX et
 // CSV, rapprochement, cotisations, caisse, « Générer », validation de 2025, 2035 et contre-calcul, FEC jugé, sauvegarde) y sont joués
 // dans leurs propres dossiers, sur la base où les préparées du jour J sont posées.
 // Le récit : HISTORIQUE.md, « LE JOUR J REJOUÉ EN BASE ».
 import { spawnSync } from 'node:child_process'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import JSZip from 'jszip'
 import { brancherLaPoche, clientDePoche, supabase as poche, type SessionDePoche } from './postgrestDePoche.mts'
 import { chargerFonction, CLE_PUBLIABLE, CLE_SECRETE, nouveauMonde, URL_PROJET, type Monde } from '../../src/test/fonctionsEdge'
@@ -54,6 +63,41 @@ const adresse = process.argv.find((a) => a.startsWith('postgresql://'))
 if (!adresse || /\/postgres(\?|$)/.test(adresse)) throw new Error('jourJEnBase : une réplique, jamais une base `postgres`')
 const dejaAppliquees = process.argv.includes('--deja-appliquees')
 const RACINE = new URL('../../', import.meta.url).pathname
+
+// ── `--horloge=AAAA-MM-JJ` : le serveur et l'outil relancés sous libfaketime ─────────────────────────────────────────────────
+const HORLOGE = process.argv.find((a) => a.startsWith('--horloge='))?.slice(10)
+const LIBFAKETIME = '/usr/lib/x86_64-linux-gnu/faketime/libfaketimeMT.so.1'
+if (HORLOGE !== undefined) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(HORLOGE)) throw new Error(`jourJEnBase : --horloge attend AAAA-MM-JJ, reçu « ${HORLOGE} »`)
+  if (!existsSync(LIBFAKETIME)) throw new Error(`jourJEnBase : libfaketime absente (${LIBFAKETIME}) ; le paquet \`faketime\``)
+  const lire = (sql: string) => {
+    const r = spawnSync('psql', [adresse, '-X', '-At', '-c', sql], { encoding: 'utf8' })
+    if (r.status !== 0) throw new Error(`jourJEnBase : ${sql} : ${r.stderr}`)
+    return r.stdout.trim()
+  }
+  const repertoire = lire('show data_directory')
+  const pgCtl = `${lire("select setting from pg_config where name = 'BINDIR'")}/pg_ctl`
+  const proprietaire = spawnSync('stat', ['-c', '%U', repertoire], { encoding: 'utf8' }).stdout.trim()
+  // Le serveur redémarre avec les options de son démarrage (postmaster.opts), sous l'horloge donnée ou celle de la machine.
+  const redemarrer = (sous: string | null) => {
+    const env = sous === null ? [] : [`LD_PRELOAD=${LIBFAKETIME}`, `FAKETIME=@${sous} 10:00:00`]
+    const commande = ['env', ...(sous === null ? ['-u', 'LD_PRELOAD', '-u', 'FAKETIME'] : []), ...env, pgCtl, '-D', repertoire, '-l', `${repertoire}/horloge.log`, '-m', 'fast', '-w', 'restart']
+    const r = process.getuid?.() === 0 && proprietaire !== 'root'
+      ? spawnSync('runuser', ['-u', proprietaire, '--', ...commande], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+      : spawnSync(commande[0], commande.slice(1), { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+    if (r.status !== 0) throw new Error(`jourJEnBase : le serveur ne redémarre pas (${r.stderr.trim().slice(0, 300)})`)
+  }
+  redemarrer(HORLOGE)
+  const jourDeLaBase = lire(`select (now() at time zone 'Europe/Paris')::date::text`)
+  if (jourDeLaBase !== HORLOGE) { redemarrer(null); throw new Error(`jourJEnBase : sous --horloge=${HORLOGE}, la base lit le ${jourDeLaBase}`) }
+  console.log(`horloge : le serveur (${repertoire}) redémarré sous le ${HORLOGE}, l’outil relancé sous la même`)
+  const r = spawnSync('node', [`${RACINE}outils/repetition/lancer.mjs`, ...process.argv.slice(2).filter((a) => !a.startsWith('--horloge='))], {
+    cwd: RACINE, stdio: 'inherit', env: { ...process.env, LD_PRELOAD: LIBFAKETIME, FAKETIME: `@${HORLOGE} 10:00:00` },
+  })
+  redemarrer(null)
+  console.log(`horloge : le serveur redémarré sur l’horloge de la machine (${lire(`select (now() at time zone 'Europe/Paris')::date::text`)})`)
+  process.exit(r.status ?? 1)
+}
 
 function psql(script: string): { sortie: string; erreurs: string; code: number } {
   const r = spawnSync('psql', [adresse!, '-X', '-q', '-At', '-v', 'ON_ERROR_STOP=1'], { input: script, encoding: 'utf8', maxBuffer: 1 << 28 })
@@ -105,25 +149,35 @@ console.log(`0. le cabinet de \`test\` ${CABINET}, son chef ${CHEF} ; ${requete(
 const TABLEAU = JSON.parse(readFileSync(`${RACINE}outils/preparees/tableau.json`, 'utf8')) as {
   ordre_de_la_chaine: string[]; preparees: { no: string; fichier: string }[]
 }
-const PAR_LA_SESSION = ['63', '65', '73', '66', '67', '68', '72', '74', '76', '75']
+const PAR_LA_SESSION = ['65', '73', '66', '67', '68', '72', '74']
 const PAR_LE_CABINET = ['69', '70', '71']
 const ORDRE_DU_DOCUMENT = [...PAR_LA_SESSION, ...PAR_LE_CABINET]
 {
   // La liste du § 1.1, relue dans le document : les numéros en gras, dans l'ordre où ils paraissent.
   const section = DOCUMENT.slice(DOCUMENT.indexOf('- **1.1'), DOCUMENT.indexOf('- **1.2'))
   const listeDu11 = [...section.matchAll(/\*\*(\d+)\*\* `?[a-z_]*/g)].map((m) => m[1])
-  const chaine = TABLEAU.ordre_de_la_chaine.filter((n) => !['12', '13', '14', '15', '16', '17', '18', '29', '20'].includes(n))
+  // Ce que le § 1.1 dit ne pas concerner ce dossier : les sociétés (12 à 18), la 29, la 20, la 101.
+  const chaine = TABLEAU.ordre_de_la_chaine.filter((n) => !['12', '13', '14', '15', '16', '17', '18', '29', '20', '101'].includes(n))
   const horsDuDocument = chaine.filter((n) => !ORDRE_DU_DOCUMENT.includes(n))
   const desaccord = chaine.filter((n) => ORDRE_DU_DOCUMENT.includes(n)).join(',') !== ORDRE_DU_DOCUMENT.join(',')
-  console.log(`  la chaîne (hors sociétés, 29 et 20) : ${chaine.join(' ')} ; le § 1.1 : ${listeDu11.join(' ')} ; le § 6 : ${ORDRE_DU_DOCUMENT.join(' ')}`)
+  console.log(`  la chaîne (hors sociétés, 29, 20 et 101) : ${chaine.join(' ')} ; le § 1.1 : ${listeDu11.join(' ')} ; le § 6 : ${ORDRE_DU_DOCUMENT.join(' ')}`)
   etape('1.1 l’ordre', horsDuDocument.length === 0 && !desaccord ? 'COMME ÉCRITE' : 'AUTREMENT',
     `${horsDuDocument.length ? `la chaîne porte ${horsDuDocument.join(', ')} que le document ne nomme pas ; ` : ''}`
-    + `${desaccord ? 'le § 6 range 69, 70 et 71 après la 75 (la chaîne : avant la 72)' : 'même ordre'}`)
+    + `${desaccord ? `le § 6 range 69, 70 et 71 après la ${PAR_LA_SESSION.at(-1)} (la chaîne : avant la 72)` : 'même ordre'}`)
 }
 if (!dejaAppliquees) {
+  const avant = Number(requete('select count(*) from supabase_migrations.schema_migrations'))
   const fautes: string[] = []
+  const dejaEnBase: string[] = []
   for (const no of ORDRE_DU_DOCUMENT) {
-    const p = TABLEAU.preparees.find((x) => x.no === no)!
+    const p = TABLEAU.preparees.find((x) => x.no === no)
+    if (!p) { fautes.push(`${no} : absente du tableau des préparées (outils/preparees/tableau.json) — appliquée depuis ?`); continue }
+    // Une préparée déjà dans l'historique de la base (appliquée en production depuis, la réplique remise à jour) ne se rejoue pas.
+    if (requete(`select count(*) from supabase_migrations.schema_migrations where name = ${lit(p.fichier.slice(15, -4))}`) !== '0') {
+      console.log(`  ${no} ${p.fichier.slice(15, -4)} : déjà en base, non rejouée`)
+      dejaEnBase.push(no)
+      continue
+    }
     const texte = readFileSync(`${RACINE}supabase/preparees/${p.fichier}`, 'utf8')
     const balise = '$historique_du_jour_j$'
     if (texte.includes(balise)) throw new Error('jourJEnBase : la balise de l’historique paraît dans une préparée')
@@ -134,10 +188,9 @@ if (!dejaAppliquees) {
   }
   const a = bloc('A', blocDuDocument('A'))
   etape('1.1 les préparées', fautes.length === 0 ? 'COMME ÉCRITE' : 'IMPOSSIBLE',
-    fautes.length === 0 ? `treize appliquées dans l’ordre du § 6 ; bloc A ${a} (334 + 13 attendu)` : fautes.join(' ; '))
+    fautes.length === 0 ? `${ORDRE_DU_DOCUMENT.length - dejaEnBase.length} appliquées dans l’ordre du § 6${dejaEnBase.length ? ` (${dejaEnBase.join(', ')} déjà en base)` : ''} ; bloc A ${a} (${avant} + ${ORDRE_DU_DOCUMENT.length - dejaEnBase.length} attendu)` : fautes.join(' ; '))
 }
-// `--preparees-seules` : la base s'arrête ici, les préparées posées, pour y jouer les passes de l'année qui refusent « Démonstration »
-// (fonctionsEnBase.mts) ou supposent une horloge de décembre 2026 (praticienEnBase.mts).
+// `--preparees-seules` : la base s'arrête ici, les préparées posées (pour y jouer une passe à part, sans les dossiers du jour J).
 if (process.argv.includes('--preparees-seules')) {
   for (const e of etapes) console.log(`  ${e.issue.padEnd(13)} ${e.etape}`)
   process.exit(etapes.some((e) => e.issue === 'IMPOSSIBLE') ? 1 : 0)
@@ -327,12 +380,20 @@ etape('8 blocs G et H', 'COMME ÉCRITE', `G ${bloc('G', blocDuDocument('G'))} ; 
 
 // ── Les passes de l'année, sur la même base ─────────────────────────────────────────────────────────────────────────
 if (process.argv.includes('--avec-les-passes')) {
-  for (const passe of [['--second-compte'], ['--praticien'], ['--fonctions']]) {
+  // `--fonctions` sous `--attendus=dc-final` : le défaut établi de delete-cabinet sur les règles apprises d'un cabinet (la n° 101, que
+  // le § 1.1 dit hors de ce dossier), qui ne fait pas échouer la passe et reste écrit dans sa sortie.
+  for (const passe of [['--second-compte'], ['--praticien'], ['--fonctions', '--attendus=dc-final']]) {
     const r = spawnSync('node', [`${RACINE}outils/repetition/lancer.mjs`, ...passe, adresse], { encoding: 'utf8', maxBuffer: 1 << 28, cwd: RACINE, stdio: ['ignore', 'pipe', 'pipe'] })
     const sorties = process.argv.find((a) => a.startsWith('--sorties='))?.slice(10)
     if (sorties) writeFileSync(`${sorties}/passe${passe.join('')}.txt`, r.stdout + r.stderr)
-    const fin = (r.stdout + r.stderr).trim().split('\n').slice(-3).join(' | ')
-    etape(`l’année ${passe.join(' ')}`, r.status === 0 ? 'COMME ÉCRITE' : 'IMPOSSIBLE', `sortie ${r.status} : ${fin.slice(0, 300)}`)
+    const texte = r.stdout + r.stderr
+    // Les dernières lignes qui disent quelque chose : ni l'avertissement de pdf.js sur ses polices, ni une pile d'appels.
+    const fin = texte.trim().split('\n').filter((l) => l.trim() !== '' && !/^Warning: |^\s+at |^Node\.js /.test(l)).slice(-3).join(' | ')
+    // L'étape 12o (l'année en OFX enchaînés) ne se joue qu'à partir du 16 janvier qui suit l'année : sautée, la passe ne l'a pas
+    // éprouvée, et l'étape le dit (AUTREMENT) plutôt que COMME ÉCRITE.
+    const sautee = /^12o\. l’année en OFX enchaînés : non jouée \((.*)\)$/m.exec(texte)
+    const issue: Issue = r.status !== 0 ? 'IMPOSSIBLE' : sautee ? 'AUTREMENT' : 'COMME ÉCRITE'
+    etape(`l’année ${passe.join(' ')}`, issue, `sortie ${r.status}${sautee ? ` ; 12o NON JOUÉE (${sautee[1]}) : relancer avec --horloge=AAAA-MM-JJ, le 16/01 ou après` : ''} : ${fin.slice(0, 300)}`)
   }
 }
 

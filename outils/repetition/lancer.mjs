@@ -15,6 +15,7 @@
 // `--ereporting`, l'e-reporting d'un redevable, l'écran contre la base, sous libfaketime au 05/11/2027 (ereportingEnBase.mts) ;
 // `--jour-j`, le document du jour J rejoué étape par étape (jourJEnBase.mts) ; `--bien-repris-et-deux-comptes`, le bien repris d'un
 // praticien et deux comptes au 512 partagé dès 2025, de la reprise à la validation de 2026 (bienReprisEtDeuxComptesEnBase.mts).
+// Toutes les passes d'un coup, chacune sur une copie neuve et sous l'horloge voulue : veille.sh (mode d'emploi en tête).
 //
 // Le client de la base (src/lib/supabase.ts, qui lève sans variables d'environnement) est remplacé, à la résolution, par le
 // PostgREST de poche (postgrestDePoche.mts) : la sauvegarde et la restauration de l'application (lib/sauvegardeDonnees.ts)
