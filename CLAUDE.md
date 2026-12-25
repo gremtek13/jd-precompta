@@ -1517,7 +1517,8 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
 
 - **Le tiers d'une pièce « autre » d'un dossier de santé part au FEC** (EcritureLib ; CompAuxLib en engagement ; piste, ACD, Quadra, TRA, délimité) — établi (`tiersDesPiecesEnSante.test.ts`) ; tu depuis le 25/12/2026 (PATIENT-FEC-Q1 (A), `TIERS_TU_DES_PIECES_AUTRES_EN_SANTE_PREVU` levé, `lib/tiersDesPiecesEnSante.ts`, `pieceAuxEcritures`, les quatre écrans branchés, `tiersDesPiecesEnSanteAppelants.test.ts`), sans migration ; un exercice validé garde son FEC figé, une ligne déjà au brouillon son libellé jusqu'à « Régénérer » ; un achat garde son tiers → « PATIENT-FEC-Q1 : LE TIERS D'UNE PIÈCE « AUTRE » EN SANTÉ ».
   Préparés, drapeaux baissés : ce libellé d'hier dit et offert à « Régénérer » (PATIENT-FEC-Q2, `lib/libellesARegenererEnSante.ts`) ; les deux refus du virement
-  groupé sans tiers (PATIENT-SQL-Q1, la préparée 140 `refus_sans_tiers`, à coller, `REFUS_SANS_TIERS_EN_BASE`) → « 25/12/2026 — PATIENT-FEC-Q2 ET PATIENT-SQL-Q1, PRÉPARÉS ».
+  groupé sans tiers (PATIENT-SQL-Q1, la préparée 140 `refus_sans_tiers`, à coller, `REFUS_SANS_TIERS_EN_BASE`) → « 25/12/2026 — PATIENT-FEC-Q2 ET PATIENT-SQL-Q1, PRÉPARÉS » ;
+  les quatorze refus de six fonctions qui nomment le fichier d'une pièce, sa date et son TTC à la place (PATIENTSQL-Q2 ouverte, la préparée 141 `refus_sans_nom_de_fichier`, par l'outil, `REFUS_SANS_NOM_DE_FICHIER_EN_BASE`, `lib/pieceSansNomDeFichier.ts`) → « 25/12/2026 — PATIENTSQL-Q2 : LA PRÉPARÉE 141 ».
 - **Trois portes vers l'écriture** : `categorie_id`, `compte_comptable`, `poste_2035`, à diagnostiquer ensemble ; une
   valeur par défaut connue s'applique d'elle-même.
 - **Chaque mouvement du relevé s'écrit par une fonction SQL qui VÉRIFIE l'écriture composée par l'application**, d'un
