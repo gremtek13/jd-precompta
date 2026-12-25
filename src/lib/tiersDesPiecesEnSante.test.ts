@@ -130,6 +130,11 @@ describe('PATIENT-FEC-Q1 établi : où le tiers lu d’une pièce « autre » ou
 })
 
 describe('la réponse (A) préparée : une pièce « autre » d’un dossier de santé s’écrit « Pièce du JJ/MM/AAAA », au compte « divers »', () => {
+  it('l’état réel du drapeau est levé : la réponse (A) du cabinet, le 25/12/2026', async () => {
+    const reel = await vi.importActual<typeof import('./tiersDesPiecesEnSanteDrapeau')>('./tiersDesPiecesEnSanteDrapeau')
+    expect(reel.TIERS_TU_DES_PIECES_AUTRES_EN_SANTE_PREVU).toBe(true)
+  })
+
   it('le drapeau baissé, la règle est celle d’hier, quel que soit le dossier', () => {
     drapeau.leve = false
     for (const code of ['86.90D', '69.20Z', null, undefined]) expect(regleDuTiersDesPieces(code, 'aucun')).toBe(TIERS_DES_PIECES_COMME_HIER)
