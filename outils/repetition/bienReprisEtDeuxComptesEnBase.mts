@@ -1,0 +1,873 @@
+// LE BIEN REPRIS ET LES DEUX COMPTES AU 512 PARTAGÉ, ÉPROUVÉS EN BASE (25/12/2026, `--bien-repris-et-deux-comptes`) — les deux parcours
+// du premier dossier réel que le rejeu du jour J laissait « non éprouvés » (docs/jour-j-premier-dossier-reel.md, § 4.1). Deux années
+// FICTIVES, 2025 puis 2026, écrites dans une RÉPLIQUE sous la session d'un chef de cabinet jetable, chaque geste par la fonction de
+// l'application (le module de src/lib/ que l'écran appelle, puis la même fonction SQL ou la même requête, par le PostgREST de poche),
+// ce que l'écran juge avant le clic confronté à ce que la base répond :
+//
+//   (A) LE BIEN REPRIS d'un praticien dont la première année tenue est 2025 : une balance reprise au 01/01/2025 (lue, contrôlée et
+//       préparée comme la carte de la balance) qui porte un échographe et son amortissement (215400, 281540) et un mobilier amorti en
+//       entier (218400, 281840) ; « Ajouter un bien repris » avec le cumul de l'ancien tableau ; la reprise confrontée au registre
+//       (IMMO-Q1), d'abord juste, puis sous un cumul faux (l'attention dite), puis remise ; les relevés importés (CSV) ; les dotations
+//       de 2025 écrites ; CH de la 2035 recalculé à la main ; la validation ; l'ouverture de 2026 ; la cession de l'échographe le
+//       15/09/2026 (CB, l'article 151 septies) ; les dotations de 2026 ; la validation ; le FEC des deux années jugé par
+//       outils/fec/controleur.mjs. Variantes : le bien repris d'un dossier sans balance reprise ; un bien repris ajouté après la
+//       validation de 2025 (BIENREPRIS2-Q1, constaté seulement).
+//   (B) DEUX COMPTES BANCAIRES DÈS 2025, AU 512 PARTAGÉ : un principal et un second compte ouverts avant 2025, créés par la fiche
+//       « Comptes bancaires » (le second au 512 propre depuis 2026, la date que la fiche propose, avant tout relevé : elle ne change
+//       plus dès que le compte porte un mouvement) ; les relevés de 2025 importés (CSV, puis l'OFX du principal en 2026), le second
+//       arrêté au 30/12, des pièces payées par l'un et l'autre, un virement entre les deux ; la validation de 2025 RETENUE (l'écran ET
+//       le filet en base, aux mêmes mots), puis le relevé du 31/12 importé (un relevé d'un seul jour) et la validation acceptée ;
+//       l'ouverture éclatée de 2026 (`ecrire_ouverture_eclatee`), des pièces payées par le second compte écrites au 512 propre (la 76),
+//       « Générer », chaque 512 égal à son relevé au 31/12/2026, la validation de 2026, la sauvegarde et la restauration. Variantes :
+//       l'ordre tardif (le compte créé « depuis 2027 », ses relevés de 2025 importés, puis 2026 demandé à la fiche : refusé par l'écran
+//       et par la base) ; un second compte clos le 30/06/2025.
+//
+// Chaque verdict : PASSE (le geste attendu accepté des deux côtés), REFUSÉ (le refus attendu, l'écran et la base d'accord), DIT (ce que
+// l'écran dit et qui est juste), DÉFAUT (l'écran et la base en désaccord, ou un chiffre faux), QUESTION (un choix qui revient au
+// cabinet). L'outil sort 1 s'il compte un DÉFAUT.
+//
+// Mode d'emploi, depuis la racine du dépôt, la réplique ET le lanceur sous une horloge de février 2027 (libfaketime) — la base refuse
+// de valider un exercice qui n'est pas clos :
+//
+//     env LD_PRELOAD=/usr/lib/x86_64-linux-gnu/faketime/libfaketimeMT.so.1 FAKETIME="@2027-02-10 10:00:00" \
+//       node outils/repetition/lancer.mjs --bien-repris-et-deux-comptes postgresql://postgres@localhost:<port>/<base>?host=<socket>
+//
+// L'outil REFUSE une base nommée `postgres`. Le récit : HISTORIQUE.md, 25/12/2026, « LE BIEN REPRIS ET LES DEUX COMPTES ÉPROUVÉS EN BASE ».
+
+import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
+import type {
+  ANouveau, Categorie, ControleReleveBancaire, EcritureBrouillon, ExerciceValide, Immobilisation, LigneBancaire, NatureImmobilisation, Piece,
+  SoldeReporte,
+} from '../../src/lib/types'
+import { MODELE as MODELE_TIRE, PLAN_DES_SORTIES } from '../../src/test/repetitionTiree'
+// Le plan que l'écran lit de la base : le catalogue ENTIER, les rôles de la sortie (657, 757, 462) compris.
+const PLAN = PLAN_DES_SORTIES
+const MODELE = { ...MODELE_TIRE, plan: PLAN }
+import { brancherLaPoche, supabase as poche } from './postgrestDePoche.mts'
+import { lireLeReleveCommeLOnglet, csvCaisseEpargne, ofxSgml, type OperationDuFichier, type ReleveLu } from './fichiersDuPraticien.mts'
+import { enregistrerControleReleve } from '../../src/lib/controlesReleves'
+import { aujourdHuiAParis } from '../../src/lib/format'
+import { parseCsv } from '../../src/lib/csv'
+import { controlerBalance, lireBalance } from '../../src/lib/balanceImport'
+import { dateOuverture, preparerANouveaux } from '../../src/lib/aNouveaux'
+import { lireLePlanDeLaReprise, lireLesComptesDesCategories, reglerPuisRelireLePlan } from '../../src/lib/planDepuisLaBalanceLecture'
+import { planDepuisLaBalance } from '../../src/lib/planDepuisLaBalance'
+import { etatDuPlanPropose } from '../../src/lib/planDepuisLaBalanceVue'
+import { acquisitionsDesBiens, compteAmortissement, dotationsDuRegistre, refusBienRepris } from '../../src/lib/amortissements'
+import { champsDuCumulRepris, refusCumulRepris, refusDuCumulFige } from '../../src/lib/cumulRepris'
+import { confronterLesAmortissementsRepris } from '../../src/lib/repriseDesAmortissements'
+import { banquesDuDossier, planDuMouvement, type BanquesDuDossier } from '../../src/lib/banqueDuMouvement'
+import { ecritureDuMouvement, refusAffectation } from '../../src/lib/affectationBanque'
+import { paiementsDesPieces } from '../../src/lib/rattachement'
+import { partsDuReleve } from '../../src/lib/partsDuReleve'
+import { recettesDeCaisseDuDossier, recettesPourLesMoteurs, type CaisseLue } from '../../src/lib/recettesDeCaisse'
+import { operationsDeCaisseDuDossier, operationsPourLesControles } from '../../src/lib/controlesDeLaCaisse'
+import { SANS_ACOMPTE, ventesFacturees } from '../../src/lib/ventesFacturees'
+import { AUCUNE_PIECE_CITEE } from '../../src/lib/facturesSources'
+import { ecrituresDesVentesPourLa2035, etatsDesVentesFacturees, mouvementsClassesParEncaissements } from '../../src/lib/ecrituresVentesFactureesEcran'
+import { calculerBalance, ecrituresAGenerer, piecesAComptabiliser } from '../../src/lib/ecritures'
+import { phraseDesPiecesEcritesDepuisLaLecture, piecesEcritesDepuisLaLecture } from '../../src/lib/relectureAvantDEcrire'
+import { calculerDeclaration2035 } from '../../src/lib/declaration2035'
+import { arrondirPourFormulaire, valeursDesCases } from '../../src/lib/cases2035'
+import { AUCUNE_SAISIE_2035 } from '../../src/lib/saisies2035'
+import { concordance2035, sortiesDeLaConcordance } from '../../src/lib/concordance2035'
+import { prealablesDeValidation } from '../../src/lib/prealablesValidation'
+import { ventesDeLaChecklist } from '../../src/lib/ventesDeLaChecklist'
+import { INVENTAIRE_SANS_OBJET } from '../../src/lib/inventaireDeLaValidation'
+import { AUCUNE_CONSERVATION } from '../../src/lib/departDuClient'
+import { sortiesDeLaValidation, type ConditionsDesSorties } from '../../src/lib/sortiesDeLaValidation'
+import { ECRITURES_LIBRES_ABSENTES } from '../../src/lib/ecrituresLibresDesExports'
+import { formaterFec, numerotationValidee } from '../../src/lib/fec'
+import { CHAMPS_BNC_EXPORTES } from '../../src/lib/champsBncExportes'
+import { demandeDeValidation, frontiereDeValidation, instantane2035 } from '../../src/lib/validationExercice'
+import { citationsSansLecture } from '../../src/lib/relevesRetenusParLeRemede'
+import { comptesDesRolesDuPlan, jugerLaCreation, jugerLaModification, saisieDuCompte, saisieNeuve, usageDesComptes, usageDe, type ExercicesValidesLus } from '../../src/lib/ficheDesComptesBancaires'
+import type { CompteDuReleve } from '../../src/lib/importParCompte'
+import { partsPersonnellesPourLesMoteurs } from '../../src/lib/partsPersonnellesDesMoteurs'
+import { VEHICULES_AU_REEL_ABSENTS } from '../../src/lib/vehiculesAuReelDeLa2035'
+import { PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES } from '../../src/lib/partProfessionnelleDesBiens'
+import { ECRITURES_DES_SORTIES_PREVUES } from '../../src/lib/rolesDeLaSortie'
+import { sortieDeLaLigne, type SortieEnBase } from '../../src/lib/sortieDImmobilisationEnBase'
+import { lireLesSortiesDImmobilisationsSelon } from '../../src/lib/sortiesDImmobilisationsLecture'
+import { SAISIE_DE_SORTIE_VIDE, colonnesDeLaSortie, exerciceEtProposition, jugerLaSaisie, phraseDeLaProposition } from '../../src/lib/sortieDImmobilisationVue'
+import { compteDeLaNature } from '../../src/lib/ecrituresDeLaSortie'
+import { ecrituresAEnvoyer, etatDeLaSortieEcrite } from '../../src/lib/etatDeLaSortieEcrite'
+import { ouvertureDeLExercice } from '../../src/lib/reportDesSoldes'
+import { argumentsDeLEclatement, carteDeLEclatement, eclatementAFaire } from '../../src/lib/ouvertureEclatee'
+import { ecritureDuVirementInterne, virementsInternes } from '../../src/lib/virementsInternes'
+import { exporterDossier, restaurerSauvegarde, verifierRestauration } from '../../src/lib/sauvegardeDonnees'
+import { supprimerDossierDefinitivement } from '../../src/lib/suppressionDossier'
+import { enregistrerLePaquetTelecharge } from '../../src/lib/departDuClientLecture'
+import { messageErreur } from '../../src/lib/messageErreur'
+import { controlerLeFec } from '../fec/controleur.mjs'
+
+// ── Les arguments, la base, l'horloge ───────────────────────────────────────────────────────────────────────────────────
+const adresse = process.argv.slice(2).find((a) => !a.startsWith('--'))
+if (!adresse) throw new Error('Donnez l’adresse de la base : postgresql://postgres@localhost:<port>/<base>.')
+const nomDeLaBase = new URL(adresse).pathname.replace(/^\//, '')
+if (nomDeLaBase === '' || nomDeLaBase === 'postgres') throw new Error(`Base « ${nomDeLaBase} » refusée : l’outil écrit, il ne joue que sur une réplique.`)
+const AUJOURDHUI = aujourdHuiAParis()
+const RUN = randomBytes(4).toString('hex')
+const CHEF = `${RUN}-0000-4000-9000-000000000001`
+const CABINET = `${RUN}-0000-4000-9000-000000000002`
+const SUPER = `${RUN}-0000-4000-9000-000000000009`
+let compteur = 0
+const nouvelId = (genre: number) => `${RUN}-0000-4000-8${String(genre).padStart(3, '0')}-${String(++compteur).padStart(12, '0')}`
+
+function psql(script: string) {
+  const r = spawnSync('psql', [adresse!, '-X', '-q', '-At', '-v', 'ON_ERROR_STOP=1'], { input: script, encoding: 'utf8', maxBuffer: 1 << 30 })
+  return { sortie: r.stdout, erreurs: r.stderr, code: r.status ?? -1 }
+}
+function requete(sql: string): string {
+  const r = psql(sql)
+  if (r.code !== 0) throw new Error(`Requête refusée : ${r.erreurs}\n${sql.slice(0, 400)}`)
+  return r.sortie.trim()
+}
+if (AUJOURDHUI <= '2027-01-31') throw new Error(`L’outil se joue sous une horloge de février 2027 au moins (libfaketime) : aujourd’hui ${AUJOURDHUI}.`)
+if (requete(`select (now() at time zone 'Europe/Paris')::date > '2027-01-31'`) !== 't') throw new Error('Le serveur de la réplique ne tourne pas sous une horloge de février 2027 au moins (libfaketime).')
+
+// ── Les verdicts ──────────────────────────────────────────────────────────────────────────────────────────────────────
+type Genre = 'PASSE' | 'REFUSÉ' | 'DIT' | 'DÉFAUT' | 'QUESTION'
+const verdicts: { geste: string; genre: Genre; detail: string }[] = []
+function verdict(geste: string, genre: Genre, detail = '') {
+  verdicts.push({ geste, genre, detail })
+  console.log(`  [${genre}] ${geste}${detail ? ` — ${detail.slice(0, 600)}` : ''}`)
+}
+/** Un geste attendu : PASSE s'il passe, DÉFAUT sinon. */
+const attendu = (geste: string, ok: boolean, sinon: string, detail = '') => verdict(geste, ok ? 'PASSE' : 'DÉFAUT', ok ? detail : sinon)
+interface Issue { ok: boolean; refus: string; data?: unknown }
+const issueDe = (error: { code?: string | null; message?: string } | null, data?: unknown): Issue =>
+  error ? { ok: false, refus: `${error.code ?? ''} ${String(error.message ?? '')}`.trim(), data } : { ok: true, refus: '', data }
+async function rpc(fonction: string, args: Record<string, unknown>, sous = CHEF): Promise<Issue> {
+  brancherLaPoche(adresse!, sous)
+  const { data, error } = await poche.rpc(fonction, args)
+  return issueDe(error as never, data)
+}
+/** L'écran refuse-t-il ce que la base refuse ? `dit` : ce que l'écran dit avant le clic (nul : il laisse partir). */
+function confronter(geste: string, dit: string | null, i: Issue, attenduRefuse: boolean) {
+  if (dit !== null && i.ok) verdict(geste, 'DÉFAUT', `l’écran refuse (« ${dit} »), la base ACCEPTE`)
+  else if (dit === null && !i.ok) verdict(geste, 'DÉFAUT', `l’écran laisse partir, la base refuse (« ${i.refus} »)`)
+  else if (dit !== null) verdict(geste, attenduRefuse ? 'REFUSÉ' : 'DÉFAUT', `écran « ${dit} » ; base « ${i.refus} »`)
+  else verdict(geste, attenduRefuse ? 'DÉFAUT' : 'PASSE', attenduRefuse ? 'accepté des deux côtés, un refus était attendu' : '')
+}
+const C = (n: number | string | null | undefined) => Math.round(Number(n ?? 0) * 100)
+const euros = (c: number) => (c / 100).toFixed(2)
+const deux = (n: number) => String(n).padStart(2, '0')
+
+// ── Le cabinet jetable ────────────────────────────────────────────────────────────────────────────────────────────────
+requete(`begin;\n${readFileSync(new URL('../../supabase/schema/reprise/categories_communes.sql', import.meta.url), 'utf8')}\ncommit;`)
+requete(`insert into auth.users (id, email) values ('${CHEF}', 'chef-${RUN}@repetition.invalid'), ('${SUPER}', 'super-${RUN}@repetition.invalid');
+insert into super_admins (user_id) values ('${SUPER}');
+insert into cabinets (id, nom) values ('${CABINET}', 'Cabinet de répétition ${RUN}');
+insert into cabinet_admins (user_id, cabinet_id, role, email) values ('${CHEF}', '${CABINET}', 'comptable_en_chef', 'chef-${RUN}@repetition.invalid');
+insert into options_des_cabinets (cabinet_id, module, ouverte) select '${CABINET}', m, true from unnest(array['tenue','facturation','assurance_maladie','assistant','facture_electronique','connexion_bancaire','honoraires','espace_client']) m on conflict (cabinet_id, module) do update set ouverte = true;`)
+const communes = JSON.parse(requete(`select coalesce(json_agg(c), '[]') from categories c where dossier_id is null`)) as Categorie[]
+const cat = (code: string) => { const k = communes.find((c) => c.code === code); if (!k) throw new Error(`la catégorie commune ${code} manque`); return k }
+console.log(`Base « ${nomDeLaBase} », exécution ${RUN}, aujourd’hui ${AUJOURDHUI}.`)
+
+/** « Nouveau dossier », sous le chef : exonéré (art. 261, 4, 1°), en trésorerie, première année tenue 2025, le début d'activité. */
+async function nouveauDossier(nom: string, debutActivite: string): Promise<string> {
+  const id = nouvelId(0)
+  brancherLaPoche(adresse!, CHEF)
+  const { error } = await poche.from('dossiers').insert({ id, nom: `${nom} ${RUN}`, cabinet_id: CABINET, code_naf: '86.21Z', libelle_naf: 'Activité des médecins généralistes',
+    premiere_annee_tenue: 2025, statut_tva: 'exonere', article_exoneration: 'cgi_261_4_1', mode_comptable: 'tresorerie' })
+  if (error) throw new Error(`le dossier ${nom} : ${error.code} ${error.message}`)
+  const d = await poche.from('debuts_d_activite').insert({ dossier_id: id, date_debut: debutActivite })
+  if (d.error) throw new Error(`le début d’activité de ${nom} : ${d.error.code} ${d.error.message}`)
+  return id
+}
+
+// ── La lecture d'un dossier, en entier, comme les écrans ──────────────────────────────────────────────────────────────
+interface CompteLu extends CompteDuReleve { dossier_id: string }
+interface Lu {
+  pieces: Piece[]; categories: Categorie[]; natures: NatureImmobilisation[]; immobilisations: Immobilisation[]; lignes: LigneBancaire[]
+  brouillon: EcritureBrouillon[]; aNouveaux: ANouveau[]; controles: ControleReleveBancaire[]; comptes: CompteLu[]; exercices: ExerciceValide[]
+  soldesReportes: SoldeReporte[]; sorties: SortieEnBase[]
+}
+function lire(d: string): Lu {
+  const t = (table: string, filtre = `dossier_id = '${d}'`, ordre = 'id') => `'${table}', (select coalesce(json_agg(x order by ${ordre}), '[]') from ${table} x where ${filtre})`
+  const o = JSON.parse(requete(`select json_build_object(${[
+    t('pieces'), t('categories', `dossier_id = '${d}' or dossier_id is null`), t('natures_immobilisation', `dossier_id = '${d}' or dossier_id is null`),
+    t('immobilisations'), t('lignes_bancaires', undefined, 'date, id'), t('ecritures_brouillon'), t('a_nouveaux'), t('controles_releves_bancaires'),
+    t('comptes_bancaires'), t('exercices_valides', undefined, 'annee'), t('soldes_reportes'), t('sorties_d_immobilisations', undefined, 'date_sortie, id'),
+  ].join(', ')})`)) as Record<string, unknown[]>
+  const sorties = (o.sorties_d_immobilisations as unknown[]).map((l) => sortieDeLaLigne(l, d))
+  if (sorties.some((s) => s === null)) throw new Error('une sortie n’a pas la forme que la base écrit')
+  return {
+    pieces: o.pieces as Piece[], categories: o.categories as Categorie[], natures: o.natures_immobilisation as NatureImmobilisation[],
+    immobilisations: (o.immobilisations as Immobilisation[]).map((b) => ({ ...b, valeur: Number(b.valeur), cumul_repris: b.cumul_repris == null ? null : Number(b.cumul_repris) })),
+    lignes: (o.lignes_bancaires as LigneBancaire[]).map((l) => ({ ...l, montant: Number(l.montant) })),
+    brouillon: (o.ecritures_brouillon as EcritureBrouillon[]).map((e) => ({ ...e, montant: Number(e.montant) })),
+    aNouveaux: (o.a_nouveaux as ANouveau[]).map((a) => ({ ...a, montant: Number(a.montant) })),
+    controles: (o.controles_releves_bancaires as ControleReleveBancaire[]).map((k) => ({ ...k, solde_initial: Number(k.solde_initial), solde_final: Number(k.solde_final), somme_mouvements: Number(k.somme_mouvements), ecart: Number(k.ecart) })),
+    comptes: o.comptes_bancaires as CompteLu[], exercices: o.exercices_valides as ExerciceValide[],
+    soldesReportes: (o.soldes_reportes as SoldeReporte[]).map((s) => ({ ...s, montant: Number(s.montant) })), sorties: sorties as SortieEnBase[],
+  }
+}
+const valides = (lu: Lu) => lu.exercices.map((e) => e.annee)
+const banquesDe = (lu: Lu): BanquesDuDossier => banquesDuDossier({ etat: 'lus', comptes: lu.comptes }, PLAN)
+function planDe(lu: Lu, l: Pick<LigneBancaire, 'date' | 'compte_bancaire_id'>) {
+  const p = planDuMouvement(PLAN, l, banquesDe(lu))
+  if ('refus' in p) throw new Error(`la banque du mouvement ne se sait pas : ${p.refus}`)
+  return p.plan
+}
+const caisseVide = (d: string): CaisseLue => ({ dossierId: d, enBase: true, lignes: [], complete: true, motif: null })
+function moteurs(lu: Lu, d: string) {
+  const banques = banquesDe(lu)
+  const paiements = paiementsDesPieces(lu.lignes, [], [], [])
+  const ventes = ventesFacturees({ piecesCitees: AUCUNE_PIECE_CITEE, dossierId: d, factures: [], lignes: [], encaissements: [], parts: [], acomptes: SANS_ACOMPTE })
+  const recettesDeCaisse = recettesPourLesMoteurs(recettesDeCaisseDuDossier(caisseVide(d), d, lu.categories, true))!
+  const operationsDeCaisse = operationsPourLesControles(operationsDeCaisseDuDossier(caisseVide(d), d))!
+  const validees = lu.pieces.filter((p) => p.statut === 'validee')
+  const parts = partsPersonnellesPourLesMoteurs(validees)
+  if (parts === null) throw new Error('la part personnelle d’une pièce ne se lit pas')
+  return { banques, paiements, ventes, recettesDeCaisse, operationsDeCaisse, validees, parts, partsReleve: partsDuReleve(lu.lignes, lu.categories, [], true) }
+}
+
+// ── Les gestes communs de l'onglet Banque, de Justificatifs, d'Écritures et d'Immobilisations ───────────────────────────
+/** L'import d'un relevé, comme le bouton « Importer » (importsEnBase.mts) : la lecture de l'onglet, puis l'insertion, le contrôle. */
+async function importer(d: string, nom: string, octets: Uint8Array, choisi: string | null, reponseConvention: 'matin' | 'veille_au_soir' | null = 'matin'): Promise<{ lecture: ReleveLu; erreur: string | null }> {
+  const lu = lire(d)
+  const lecture = lireLeReleveCommeLOnglet(octets, {
+    dossierId: d, nom, lignes: lu.lignes, controles: lu.controles, comptes: { etat: 'lus', comptes: lu.comptes }, choisi,
+    regles: [], frontiere: frontiereDeValidation(valides(lu)), aujourdhui: AUJOURDHUI, reponseConvention,
+  })
+  if (lecture.refus !== null) return { lecture, erreur: lecture.refus }
+  brancherLaPoche(adresse!, CHEF)
+  const { error } = await poche.from('lignes_bancaires').insert(lecture.aInserer)
+  if (error) return { lecture, erreur: `${error.code} ${error.message}` }
+  const k = lecture.controle === null ? 'aucun contrôle' : await enregistrerControleReleve(d, nom, lecture.controle, lecture.compteEcrit, lecture.conventionGardee)
+  return { lecture, erreur: k }
+}
+/** « Associer » une pièce à un mouvement (BanqueTab.tsx, l'update gardé par le statut). */
+async function associer(ligneId: string, pieceId: string): Promise<Issue> {
+  brancherLaPoche(adresse!, CHEF)
+  const { data, error } = await poche.from('lignes_bancaires').update({ statut: 'rapprochee', piece_id: pieceId }).eq('id', ligneId).eq('statut', 'non_rapprochee').select('id').maybeSingle()
+  return error ? issueDe(error as never) : data ? { ok: true, refus: '' } : { ok: false, refus: 'aucune ligne rapprochée' }
+}
+/** L'affectation d'un mouvement à une catégorie (BanqueTab.tsx, `affecter_mouvement_bancaire`). */
+async function affecter(d: string, l: LigneBancaire, k: Categorie): Promise<Issue> {
+  const lu = lire(d)
+  const dit = refusAffectation(l, k, false, null)
+  if (dit) return { ok: false, refus: `l’écran : ${dit}` }
+  return rpc('affecter_mouvement_bancaire', { p_ligne_bancaire_id: l.id, p_categorie_id: k.id, p_ecritures: ecritureDuMouvement(l, k.compte_comptable!, null, planDe(lu, l)), p_taux_tva: null })
+}
+/** Les pièces d'achat, déposées et validées (les colonnes que le dépôt écrit ; le fichier n'est pas déposé). */
+async function deposer(d: string, liste: readonly { date: string; tiers: string; ttc: number; code: string }[]): Promise<string[]> {
+  const lignes = liste.map((p) => ({
+    id: nouvelId(1), dossier_id: d, uploaded_by: CHEF, source: 'upload', storage_path: `${d}/${p.tiers.replaceAll(' ', '-')}-${p.date}.pdf`,
+    nom_fichier: `${p.tiers}-${p.date}.pdf`, storage_hash: randomBytes(32).toString('hex'), date_piece: p.date, tiers: p.tiers, montant_ht: p.ttc,
+    montant_tva: 0, montant_ttc: p.ttc, devise: 'EUR', categorie_id: cat(p.code).id, type_piece: 'achat', statut: 'validee', confiance: 'haute',
+  }))
+  brancherLaPoche(adresse!, CHEF)
+  const { error } = await poche.from('pieces').insert(lignes)
+  if (error) throw new Error(`les pièces : ${error.code} ${error.message}`)
+  return lignes.map((l) => l.id)
+}
+/** « Générer les écritures » (EcrituresTab.tsx) : relu avant d'écrire, d'un seul envoi. */
+async function generer(d: string): Promise<Issue & { lignes: number }> {
+  const lu = lire(d)
+  const m = moteurs(lu, d)
+  const g = ecrituresAGenerer(d, piecesAComptabiliser(m.validees, lu.categories, acquisitionsDesBiens(lu.immobilisations, lu.natures, lu.aNouveaux[0]?.date ?? null), m.ventes.sources), lu.brouillon, false, m.paiements, MODELE, null, m.banques, m.parts)
+  if (g.lignes.length === 0) return { ok: true, refus: '', lignes: 0 }
+  const depuis = piecesEcritesDepuisLaLecture(g.pieces, lire(d).brouillon)
+  if (depuis.length > 0) return { ok: false, refus: phraseDesPiecesEcritesDepuisLaLecture(depuis.length), lignes: 0 }
+  brancherLaPoche(adresse!, CHEF)
+  const { error } = await poche.from('ecritures_brouillon').insert(g.lignes)
+  return { ...issueDe(error as never), lignes: g.lignes.length }
+}
+/** Le classement des mouvements libres d'un relevé : les crédits en recettes, les frais en frais bancaires ; chaque refus dit. */
+async function classerLesLibres(d: string, etape: string): Promise<number> {
+  const lu = lire(d)
+  let refuses = 0
+  for (const l of lu.lignes.filter((x) => x.statut === 'non_rapprochee' && !x.piece_id && !x.categorie_id && !x.compte_bilan)) {
+    const code = /ACQUEREUR/.test(l.libelle) ? null : l.montant > 0 ? 'ventes_prestations' : /FRAIS/.test(l.libelle) ? 'frais_bancaires' : null
+    if (code === null) continue
+    const i = await affecter(d, l, cat(code))
+    if (!i.ok) { refuses++; console.log(`  ${etape} : ${l.date} ${l.libelle} refusé (${i.refus})`) }
+  }
+  return refuses
+}
+/** « Écrire les N » dotations que le registre attend (ImmobilisationsTab.tsx), pour l'année `an`. */
+async function ecrireLesDotations(d: string, an: number): Promise<{ ecrites: number; refus: string[] }> {
+  const lu = lire(d)
+  const attendues = dotationsDuRegistre(lu.immobilisations, lu.natures, lu.brouillon, lu.aNouveaux[0]?.date ?? null, an + 1, frontiereDeValidation(valides(lu)), PLAN, { etat: 'lues', sorties: lu.sorties })
+    .filter((x) => x.annee === an && x.etat !== 'ecrite')
+  const refus: string[] = []
+  let ecrites = 0
+  for (const x of attendues) {
+    const i = await rpc('ecrire_dotation_amortissement', { p_immobilisation_id: x.immobilisation.id, p_annee: x.annee, p_ecritures: x.attendues ?? [] })
+    if (i.ok) ecrites++
+    else refus.push(`${x.immobilisation.libelle} : ${i.refus}`)
+  }
+  return { ecrites, refus }
+}
+
+// ── Ce que la carte de validation de Clôture calcule, sur le dossier lu en entier ───────────────────────────────────────
+async function ecran(d: string, an: number) {
+  const lu = lire(d)
+  const m = moteurs(lu, d)
+  const anneesValidees = valides(lu)
+  brancherLaPoche(adresse!, CHEF)
+  const lectureDesSorties = await lireLesSortiesDImmobilisationsSelon(d, true)
+  if (lectureDesSorties.etat !== 'lues') throw new Error(`les sorties ne se lisent pas : ${JSON.stringify(lectureDesSorties).slice(0, 200)}`)
+  const sorties = { etat: 'lues' as const, sorties: lectureDesSorties.sorties }
+  const conditions: ConditionsDesSorties = { etat: 'lues', conditions: lectureDesSorties.conditions }
+  const pourLa2035 = ecrituresDesVentesPourLa2035({ dossierId: d, ventesParLesFactures: false, facturesSources: m.ventes.sources, lecture: null, mode: MODELE.mode, plan: PLAN, banques: m.banques })
+  if (pourLa2035.etat !== 'pret') throw new Error(`les ventes pour la 2035 : ${pourLa2035.etat}`)
+  const declaration = calculerDeclaration2035(an, m.validees, lu.categories, lu.immobilisations, [], [], false, m.paiements, m.partsReleve, [], PLAN, m.ventes, pourLa2035.ecritures, m.recettesDeCaisse, ECRITURES_LIBRES_ABSENTES, m.parts, sorties, VEHICULES_AU_REEL_ABSENTS, PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)
+  const valeurs = valeursDesCases(declaration, AUCUNE_SAISIE_2035).valeurs
+  const concordance = concordance2035(declaration, lu.brouillon, {
+    piecesValidees: new Set(m.validees.map((x) => x.id)), piecesImmobilisees: new Set(lu.immobilisations.flatMap((i) => (i.piece_id ? [i.piece_id] : []))),
+    mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(lu.lignes),
+  }, lu.aNouveaux.reduce<string | null>((min, a) => (min === null || a.date < min ? a.date : min), null), sortiesDeLaConcordance(sorties, lu.immobilisations, PLAN_DES_SORTIES))
+  const sourcesVides = { piecesCitees: AUCUNE_PIECE_CITEE, dossierId: d, factures: [], lignes: [], encaissements: [], parts: [], mouvements: lu.lignes, exemplaires: [], reprises: [] }
+  const etat = prealablesDeValidation({
+    notesDeFrais: { etat: 'sans_objet' as const }, facturesDejaPayees: { etat: 'sans_objet' as const }, annee: an, anneeCourante: Number(AUJOURDHUI.slice(0, 4)), aujourdHui: AUJOURDHUI,
+    modele: { ...MODELE, plan: PLAN_DES_SORTIES }, assujettiTva: false, anneesValidees, lectureIncomplete: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
+    piecesValidees: m.validees, piecesAValider: lu.pieces.filter((p) => p.statut === 'a_valider'), categories: lu.categories, immobilisations: lu.immobilisations,
+    natures: lu.natures, ecritures: lu.brouillon, lignes: lu.lignes, ventilations: [], reglements: [], encaissees: [], cotisations: [], vehicules: [], emprunts: [],
+    aNouveaux: lu.aNouveaux, soldesReportes: lu.soldesReportes, declarationsTva: [], periodiciteTva: 'trimestrielle',
+    comptesBancaires: { etat: 'lus', comptes: lu.comptes }, controlesReleves: lu.controles, doublonsTexte: [], facturesEmises: [], transmissions: [],
+    facturesSources: m.ventes.sources, piecesCitees: m.ventes.piecesCitees,
+    etatsDesVentes: etatsDesVentesFacturees({ sources: sourcesVides, brouillon: lu.brouillon, mode: MODELE.mode, plan: PLAN, banques: m.banques, anneesValidees, ventesParLesFactures: false }),
+    ventesDeLaChecklist: ventesDeLaChecklist({ dossierId: d, etat: 'lue', sources: sourcesVides }, null), operationsDeCaisse: m.operationsDeCaisse,
+    champsBnc: CHAMPS_BNC_EXPORTES === null ? { etat: 'non_exportes' } : {
+      etat: 'exportes', entrees: { choix: CHAMPS_BNC_EXPORTES, registre: [], factures: [], cotisations: [], ventilations: [], acquisitions: acquisitionsDesBiens(lu.immobilisations, lu.natures, lu.aNouveaux[0]?.date ?? null), plan: PLAN },
+    },
+    declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION,
+    sorties: sortiesDeLaValidation(sorties, ECRITURES_DES_SORTIES_PREVUES), conditionsDesSorties: conditions, concordance,
+    citationsDuRemede: citationsSansLecture({ etat: 'lus', comptes: lu.comptes }, lu.lignes, lu.controles, null),
+  } as never)
+  return { lu, m, declaration, valeurs, etat, concordance, sorties, conditions: lectureDesSorties.conditions }
+}
+const bloquants = (e: Awaited<ReturnType<typeof ecran>>) => e.etat.prealables.filter((p) => p.bloquant)
+function direLesBloquants(e: Awaited<ReturnType<typeof ecran>>) {
+  for (const p of bloquants(e)) {
+    console.log(`    [bloquant] ${p.id} : ${p.message.slice(0, 300)}${'detail' in p && p.detail ? ` — ${String(p.detail).slice(0, 400)}` : ''}`)
+    if (p.id === 'concordance') for (const x of e.concordance.ecarts.slice(0, 6)) console.log(`      écart ${JSON.stringify({ ...x, source: x.source?.type ?? null }).slice(0, 700)}`)
+  }
+}
+const dire = (e: Awaited<ReturnType<typeof ecran>>) => `${e.etat.validable ? 'validable' : 'NON validable'} ; ${e.etat.prealables.map((p) => `${p.bloquant ? '[bloquant] ' : ''}${p.id}`).join(', ') || 'aucun préalable'}`
+
+/** `valider_exercice` avec la demande que la carte compose, sous le chef (ValidationExerciceCard.tsx). */
+async function valider(d: string, an: number, nom: string, memeGrise = false): Promise<{ e: Awaited<ReturnType<typeof ecran>>; i: Issue }> {
+  const e = await ecran(d, an)
+  // Le bouton est grisé tant que l'écran ne dit pas l'exercice validable : rien ne part, sauf pour éprouver un filet de la base.
+  if (!e.etat.validable && !memeGrise) return { e, i: { ok: false, refus: 'le bouton est grisé : rien n’est parti' } }
+  if (!e.etat.numerotation) return { e, i: { ok: false, refus: 'l’écran ne rend pas la numérotation du FEC' } }
+  const demande = demandeDeValidation(e.etat.numerotation, instantane2035(e.declaration, e.valeurs, arrondirPourFormulaire(e.valeurs, an), { nom, activite: 'Médecin', siret: null }))
+  const i = await rpc('valider_exercice', { p_dossier_id: d, p_annee: an, p_lignes: demande.p_lignes, p_a_nouveaux: demande.p_a_nouveaux, p_declaration: demande.p_declaration })
+  return { e, i }
+}
+/** Le FEC de l'exercice validé, relu des colonnes figées (EcrituresTab.tsx), jugé par le contrôleur. */
+function fecDe(d: string, an: number) {
+  const lu = lire(d)
+  const ex = lu.exercices.find((x) => x.annee === an)
+  if (!ex) return null
+  const num = numerotationValidee(lu.brouillon.filter((e) => e.date >= `${an}-01-01` && e.date <= `${an}-12-31`), ouvertureDeLExercice(lu.aNouveaux, lu.soldesReportes, an), ex.valide_le, CHAMPS_BNC_EXPORTES)
+  const fec = formaterFec(num, new Map(), MODELE.mode)
+  return { fec, controle: controlerLeFec(new TextEncoder().encode(fec), { exercice: an }) }
+}
+function jugerLeFec(geste: string, d: string, an: number) {
+  const f = fecDe(d, an)
+  if (!f) return verdict(geste, 'DÉFAUT', `l’exercice ${an} n’est pas validé`)
+  attendu(geste, f.controle.fautes.length === 0, `${f.controle.fautes.length} faute(s) : ${f.controle.fautes.slice(0, 3).join(' | ')}`,
+    `${f.controle.lignes.length} lignes, ${f.controle.ecritures} écritures, ${f.controle.remarques.length} remarque(s)`)
+}
+/** Le solde d'un compte du brouillon et de l'ouverture de l'exercice au 31/12, en centimes (débit − crédit). */
+function soldeAu(lu: Lu, compte: string, an: number) {
+  const ouverture = ouvertureDeLExercice(lu.aNouveaux, lu.soldesReportes, an).filter((a) => a.compte === compte).reduce((t, a) => t + (a.sens === 'debit' ? 1 : -1) * C(a.montant), 0)
+  return ouverture + lu.brouillon.filter((e) => e.compte === compte && e.date >= `${an}-01-01` && e.date <= `${an}-12-31`).reduce((t, e) => t + (e.sens === 'debit' ? 1 : -1) * C(e.montant), 0)
+}
+
+// ── La balance reprise, comme la carte de la balance (BalanceCard.tsx) ───────────────────────────────────────────────────
+async function reprendreLaBalance(d: string, csv: string): Promise<Issue> {
+  const lecture = lireBalance(parseCsv(csv))
+  const controle = controlerBalance(lecture.lignes)
+  if (!lecture.colonnes || !controle.equilibree) return { ok: false, refus: `l’écran : balance ${lecture.colonnes ? 'déséquilibrée' : 'non reconnue'}` }
+  brancherLaPoche(adresse!, CHEF)
+  const { lecture: planLu, hors } = await lireLePlanDeLaReprise(d)
+  const categories = await lireLesComptesDesCategories(d)
+  if (planLu.plan === null || hors.etat !== 'lus' || categories.etat !== 'lus') return { ok: false, refus: 'l’écran : le plan ou les catégories ne se lisent pas' }
+  let lu = { plan: planLu.plan, libelles: planLu.libelles, prefixes: planLu.prefixes }
+  let plan = etatDuPlanPropose(planDepuisLaBalance(lecture.lignes, lu, categories.comptes), {}, lu, hors.roles)
+  // « Régler le plan du dossier » : le clic de la carte quand la balance propose un autre compte, libellé ou préfixe d'un rôle.
+  if (plan.etat === 'a_regler') {
+    console.log(`  la carte propose de régler le plan : ${plan.changements.map((c) => JSON.stringify(c)).join(' ; ').slice(0, 400)}`)
+    const r = await reglerPuisRelireLePlan(d, plan.comptes)
+    if (!r.regle) return { ok: false, refus: `« Régler le plan » : ${r.refus}` }
+    if (r.lecture.plan === null) return { ok: false, refus: 'le plan relu ne se lit pas' }
+    lu = { plan: r.lecture.plan, libelles: r.lecture.libelles, prefixes: r.lecture.prefixes }
+    plan = etatDuPlanPropose(planDepuisLaBalance(lecture.lignes, lu, categories.comptes), {}, lu, hors.roles)
+    if (Object.entries(PLAN).some(([k, v]) => (lu.plan as Record<string, string>)[k] !== v)) return { ok: false, refus: 'le plan réglé change un compte : l’outil suppose le plan par défaut' }
+  }
+  if (plan.etat !== 'a_jour') return { ok: false, refus: `l’écran : le plan proposé est « ${plan.etat} »` }
+  const preparation = preparerANouveaux(lecture.lignes, 2025, lu.plan, hors.roles)
+  if (preparation.refus) return { ok: false, refus: `l’écran : ${preparation.refus}` }
+  if (preparation.nonRanges.length > 0) console.log(`  la reprise dit ${preparation.nonRanges.length} compte(s) non rangé(s) : ${preparation.nonRanges.map((n) => `${n.compteOrigine} (l’application écrit ${n.compte})`).join(', ')}`)
+  return rpc('enregistrer_a_nouveaux', {
+    p_dossier_id: d, p_date: dateOuverture(2025), p_source_nom: `balance-2024-${RUN}.csv`, p_source_empreinte: randomBytes(32).toString('hex'),
+    p_lignes: preparation.lignes.map((l) => ({ compte: l.compte, compte_origine: l.compteOrigine ?? '', libelle: l.libelle, sens: l.sens, montant: l.montant })),
+  })
+}
+
+/** « Ajouter un compte » ou « Modifier » de la fiche « Comptes bancaires », sous le chef. */
+async function ficheCreer(d: string, saisie: { libelle: string; ouvertLe: string; depuis?: string; closLe?: string }): Promise<{ id: string | null; dit: string | null; i: Issue }> {
+  const lu = lire(d)
+  const exercices: ExercicesValidesLus = { etat: 'lus', annees: valides(lu) }
+  const roles = comptesDesRolesDuPlan(PLAN)
+  const proposee = { ...saisieNeuve(lu.comptes, roles, exercices), libelle: saisie.libelle, ouvertLe: saisie.ouvertLe, closLe: saisie.closLe ?? '' }
+  const s = saisie.depuis === undefined ? proposee : { ...proposee, depuis: saisie.depuis }
+  const j = jugerLaCreation(s, lu.comptes, roles, exercices)
+  if (j.ligne === null) return { id: null, dit: j.refus, i: { ok: false, refus: '' } }
+  const id = nouvelId(9)
+  brancherLaPoche(adresse!, CHEF)
+  const { error } = await poche.from('comptes_bancaires').insert({ id, dossier_id: d, ...j.ligne })
+  return { id: error ? null : id, dit: null, i: issueDe(error as never) }
+}
+async function ficheModifier(d: string, compteId: string, change: Partial<{ depuis: string; closLe: string }>): Promise<{ dit: string | null; i: Issue }> {
+  const lu = lire(d)
+  const avant = lu.comptes.find((c) => c.id === compteId)!
+  const exercices: ExercicesValidesLus = { etat: 'lus', annees: valides(lu) }
+  const roles = comptesDesRolesDuPlan(PLAN)
+  const usages = usageDesComptes(lu.lignes, lu.controles, lu.brouillon.map((e) => ({ ouverture_compte_bancaire_id: (e as { ouverture_compte_bancaire_id?: string | null }).ouverture_compte_bancaire_id ?? null })), [])
+  const j = jugerLaModification(avant, { ...saisieDuCompte(avant), ...change }, lu.comptes, roles, usageDe(usages, compteId), exercices)
+  if (j.ligne === null) return { dit: j.refus, i: { ok: false, refus: '' } }
+  brancherLaPoche(adresse!, CHEF)
+  const { data, error } = await poche.from('comptes_bancaires').update(j.ligne).eq('id', compteId).select('id').maybeSingle()
+  return { dit: null, i: error ? issueDe(error as never) : data ? { ok: true, refus: '' } : { ok: false, refus: 'aucune ligne écrite' } }
+}
+
+// ══ A. LE BIEN REPRIS ═════════════════════════════════════════════════════════════════════════════════════════════════════
+console.log('\n══ A. LE BIEN REPRIS D’UN PRATICIEN, PREMIÈRE ANNÉE TENUE 2025')
+const A = await nouveauDossier('BIEN REPRIS', '2012-09-01')
+// Les deux natures du dossier (« Ajouter une nature », Immobilisations).
+const NATURE_MED = nouvelId(3)
+const NATURE_MOB = nouvelId(3)
+brancherLaPoche(adresse!, CHEF)
+{
+  const { error } = await poche.from('natures_immobilisation').insert([
+    { id: NATURE_MED, dossier_id: A, libelle: 'Matériel médical', duree_annees_defaut: 5, ordre: 1, compte_immobilisation: '215400' },
+    { id: NATURE_MOB, dossier_id: A, libelle: 'Mobilier', duree_annees_defaut: 10, ordre: 2, compte_immobilisation: '218400' },
+  ])
+  if (error) throw new Error(`les natures : ${error.code} ${error.message}`)
+}
+// La balance de l'ancien logiciel au 31/12/2024 : l'échographe (6 000 €, 2 400 € amortis), le mobilier amorti en entier, la banque.
+const BALANCE_A = ['Compte;Libellé;Débit;Crédit', '215400;Matériel médical;6000,00;', '281540;Amort. matériel médical;;2400,00',
+  '218400;Mobilier;1500,00;', '281840;Amort. mobilier;;1500,00', '512000;Banque;8000,00;', '108000;Compte de l’exploitant;;11600,00'].join('\n')
+{
+  const i = await reprendreLaBalance(A, BALANCE_A)
+  attendu('A1. la balance reprise au 01/01/2025 (enregistrer_a_nouveaux), le bien et son 28 compris', i.ok, i.refus)
+}
+// Le compte principal, par la fiche (le dossier n'en a aucun : la fiche le propose principal).
+const PRINCIPAL_A = (await ficheCreer(A, { libelle: 'Compte courant', ouvertLe: '2012-09-01' })).id!
+// « Ajouter un bien repris » : le formulaire, ce qu'il dit avant le clic, l'insertion.
+const OUVERTURE_A = '2025-01-01'
+async function ajouterUnBienRepris(d: string, ouverture: string | null, s: { libelle: string; natureId: string; valeur: string; dateAcquisition: string; dateMiseEnService: string; duree: string; cumulRepris: string }) {
+  const lu = lire(d)
+  const champs = champsDuCumulRepris(s.cumulRepris, ouverture)
+  const dit = refusBienRepris(s, ouverture) ?? refusCumulRepris(s, ouverture) ?? refusDuCumulFige(null, champs, valides(lu))
+  const id = nouvelId(4)
+  brancherLaPoche(adresse!, CHEF)
+  const { error } = await poche.from('immobilisations').insert({ id, dossier_id: d, piece_id: null, nature_id: s.natureId, libelle: s.libelle, valeur: Number(s.valeur.replace(',', '.')),
+    date_acquisition: s.dateAcquisition, date_mise_en_service: s.dateMiseEnService, duree_annees: Number(s.duree), ...champs })
+  return { id, dit, i: issueDe(error as never) }
+}
+const ECHO = await ajouterUnBienRepris(A, OUVERTURE_A, { libelle: 'Échographe repris', natureId: NATURE_MED, valeur: '6000', dateAcquisition: '2022-07-01', dateMiseEnService: '2022-07-01', duree: '5', cumulRepris: '2400' })
+confronter('A2. « Ajouter un bien repris » : l’échographe, son cumul repris de 2 400 € au 31/12/2024', ECHO.dit, ECHO.i, false)
+const MOB = await ajouterUnBienRepris(A, OUVERTURE_A, { libelle: 'Mobilier repris', natureId: NATURE_MOB, valeur: '1500', dateAcquisition: '2014-03-01', dateMiseEnService: '2014-03-01', duree: '10', cumulRepris: '1500' })
+confronter('A2b. « Ajouter un bien repris » : le mobilier amorti en entier à la reprise (cumul = valeur)', MOB.dit, MOB.i, false)
+// La reprise confrontée au registre (IMMO-Q1) : juste, puis sous un cumul faux, puis remise.
+function repriseConfrontee(d: string) {
+  const lu = lire(d)
+  return confronterLesAmortissementsRepris(lu.immobilisations, lu.natures, lu.aNouveaux, valides(lu), PLAN)
+}
+{
+  const r = repriseConfrontee(A)
+  attendu('A3. la reprise confrontée au registre (IMMO-Q1) : aucun écart, compte par compte', r !== null && r.ecarts.length === 0 && r.sousUnAutreNumero.length === 0,
+    JSON.stringify(r).slice(0, 300), r ? `confrontée au ${r.date}` : '')
+  brancherLaPoche(adresse!, CHEF)
+  const { error } = await poche.from('immobilisations').update({ cumul_repris: 2000 }).eq('id', ECHO.id).select('id').maybeSingle()
+  const faux = repriseConfrontee(A)
+  const e = faux?.ecarts.find((x) => x.compte === compteAmortissement('215400'))
+  if (error) verdict('A3b. un cumul repris faux (2 000 € pour 2 400 € à la balance)', 'DÉFAUT', `la modification refusée : ${error.code} ${error.message}`)
+  else verdict('A3b. un cumul repris faux (2 000 € pour 2 400 € à la balance) : l’attention le dit', e && e.ecartCentimes === -40000 ? 'DIT' : 'DÉFAUT',
+    e ? `${e.compte} : registre ${euros(e.registreCentimes)}, reprise ${euros(e.repriseCentimes)}, écart ${euros(e.ecartCentimes)}` : `aucun écart dit : ${JSON.stringify(faux).slice(0, 200)}`)
+  await poche.from('immobilisations').update({ cumul_repris: 2400 }).eq('id', ECHO.id).select('id').maybeSingle()
+}
+// Les relevés de 2025 et 2026 : une recette chaque mois, le loyer (sa pièce), les frais bancaires.
+function operationsDe(an: number, recette: number): OperationDuFichier[] {
+  const ops: OperationDuFichier[] = []
+  for (let m = 1; m <= 12; m++) {
+    ops.push({ date: `${an}-${deux(m)}-05`, libelle: `VIR CPAM HONORAIRES ${deux(m)}`, montant: recette })
+    ops.push({ date: `${an}-${deux(m)}-10`, libelle: `PRLV LOYER CABINET ${deux(m)}`, montant: -800 })
+    ops.push({ date: `${an}-${deux(m)}-28`, libelle: 'FRAIS TENUE DE COMPTE', montant: -8 })
+  }
+  return ops
+}
+async function anneeDuPraticien(d: string, an: number, principal: string, soldeDebut: number, extra: OperationDuFichier[] = []) {
+  const ops = [...operationsDe(an, 3000), ...extra]
+  const fin = Math.round((soldeDebut + ops.reduce((t, o) => t + o.montant, 0)) * 100) / 100
+  const im = await importer(d, `releve-${an}-${RUN}.csv`, csvCaisseEpargne({ du: `${an}-01-01`, au: `${an}-12-31`, soldeDebut, soldeFin: fin, operations: ops }), principal)
+  attendu(`A4. le relevé de ${an} importé (CSV, ${ops.length} opérations), contrôlé`, im.erreur === null && im.lecture.refus === null, im.erreur ?? '')
+  const loyers = await deposer(d, Array.from({ length: 12 }, (_, i) => ({ date: `${an}-${deux(i + 1)}-01`, tiers: 'SCI Les Tilleuls', ttc: 800, code: 'loyer' })))
+  const lu = lire(d)
+  let refuses = 0
+  for (let m = 1; m <= 12; m++) {
+    const l = lu.lignes.find((x) => x.libelle === `PRLV LOYER CABINET ${deux(m)}` && x.date.startsWith(String(an)))
+    if (!l || !(await associer(l.id, loyers[m - 1])).ok) refuses++
+  }
+  attendu(`A4. « Associer » les douze loyers de ${an}`, refuses === 0, `${refuses} refus`)
+  attendu(`A4. le classement des recettes et des frais de ${an}`, (await classerLesLibres(d, `A4 ${an}`)) === 0, 'des refus')
+  const g = await generer(d)
+  attendu(`A4. « Générer » les loyers de ${an}`, g.ok, g.refus, `${g.lignes} ligne(s)`)
+  return fin
+}
+const FIN_2025_A = await anneeDuPraticien(A, 2025, PRINCIPAL_A, 8000)
+// Les dotations de 2025, puis CH recalculé à la main : le plan continué depuis le cumul repris, la valeur nette restante répartie sur
+// les jours qui restent (30/360) — 3 600 € du 01/01/2025 au 30/06/2027 (900 jours), soit 1 440 € par an ; le mobilier, rien.
+{
+  const r = await ecrireLesDotations(A, 2025)
+  attendu('A5. « Écrire les dotations » de 2025', r.refus.length === 0 && r.ecrites >= 1, r.refus.join(' ; '), `${r.ecrites} écrite(s)`)
+  const lu = lire(A)
+  const dEcho = lu.brouillon.filter((e) => e.immobilisation_id === ECHO.id && e.date === '2025-12-31' && e.sens === 'debit').reduce((t, e) => t + C(e.montant), 0)
+  const dMob = lu.brouillon.filter((e) => e.immobilisation_id === MOB.id).length
+  const main = Math.floor((2 * (600000 - 240000) * 360 + 900) / (2 * 900))
+  attendu('A5. la dotation de 2025 de l’échographe égale à la main (1 440,00 €), aucune pour le mobilier', dEcho === main && dMob === 0, `brouillon ${euros(dEcho)}, main ${euros(main)}, mobilier ${dMob} ligne(s)`)
+  const e = await ecran(A, 2025)
+  const ch = C(e.valeurs.get('CH') ?? 0)
+  attendu('A6. CH de la 2035 de 2025 égal à la main', ch === main, `la 2035 dit ${euros(ch)}, la main ${euros(main)}`, `CH ${euros(ch)}`)
+  const recettes = C(e.valeurs.get('AA') ?? 0)
+  attendu('A6. AA de la 2035 de 2025 : douze recettes de 3 000 €', recettes === 3600000, `AA ${euros(recettes)}`)
+  console.log(`  la 2035 de 2025 : ${['AA', 'AG', 'BA', 'BG', 'BM', 'CH', 'CP', 'CR'].map((k) => `${k} ${e.valeurs.get(k) ?? 0}`).join(', ')} ; ${dire(e)}`)
+}
+// La validation de 2025.
+{
+  const { e, i } = await valider(A, 2025, `BIEN REPRIS ${RUN}`)
+  if (e.etat.validable !== i.ok) verdict('A7. la validation de 2025', 'DÉFAUT', `l’écran dit ${dire(e)}, la base ${i.ok ? 'valide' : `refuse (« ${i.refus} »)`}`)
+  else attendu('A7. la validation de 2025 (l’écran et la base d’accord)', i.ok, `${dire(e)} ; ${i.refus}`)
+  direLesBloquants(e)
+  jugerLeFec('A7. le FEC de 2025 jugé par outils/fec/controleur.mjs', A, 2025)
+  const lu = lire(A)
+  const reporte = (compte: string) => lu.soldesReportes.filter((s) => s.compte === compte && s.date === '2026-01-01').reduce((t, s) => t + (s.sens === 'debit' ? 1 : -1) * C(s.montant), 0)
+  attendu('A7. l’ouverture de 2026 : le 281540 reporté à 3 840 € (2 400 + 1 440), le 215400 à 6 000 €', reporte('281540') === -384000 && reporte('215400') === 600000,
+    `281540 ${euros(reporte('281540'))}, 215400 ${euros(reporte('215400'))}`)
+  attendu('A7. l’ouverture de 2026 : le 512000 reporté au relevé du 31/12/2025', reporte(PLAN.banque) === C(FIN_2025_A), `512 reporté ${euros(reporte(PLAN.banque))}, relevé ${FIN_2025_A}`)
+}
+// Un bien repris ajouté APRÈS la validation de 2025 (BIENREPRIS2-Q1, le refus connu : constaté).
+{
+  const tardif = await ajouterUnBienRepris(A, OUVERTURE_A, { libelle: 'Lampe d’examen reprise', natureId: NATURE_MED, valeur: '900', dateAcquisition: '2023-02-01', dateMiseEnService: '2023-02-01', duree: '5', cumulRepris: '' })
+  // Constaté seulement : l'écran muet devant le refus de la base est BIENREPRIS2-Q1, déjà posée au cabinet (une QUESTION, pas un défaut
+  // nouveau) ; la base qui accepterait serait un DÉFAUT, l'écran qui le dirait avant le clic un REFUSÉ.
+  verdict('A8. un bien repris ajouté après la validation de 2025 (BIENREPRIS2-Q1, constaté)', tardif.i.ok ? 'DÉFAUT' : tardif.dit === null ? 'QUESTION' : 'REFUSÉ',
+    tardif.i.ok ? 'la base l’accepte : le registre change sous une 2035 validée'
+      : `écran ${tardif.dit === null ? 'muet, la question BIENREPRIS2-Q1 déjà posée au cabinet' : `« ${tardif.dit} »`} ; base « ${tardif.i.refus} »`)
+}
+// 2026 : le relevé, la cession de l'échographe le 15/09/2026 pour 4 000 €, le prix encaissé le 20/09 (classé au 757, sans poste).
+const CAT_CESSION = nouvelId(5)
+{
+  const { error } = await poche.from('categories').insert({ id: CAT_CESSION, dossier_id: A, code: `prix_cessions_${RUN}`, libelle: 'Prix de cession des immobilisations', ordre: 90, compte_comptable: PLAN_DES_SORTIES.produits_des_cessions, poste_2035: null })
+  if (error) verdict('A9. la catégorie des prix de cession (757, sans poste)', 'DÉFAUT', `${error.code} ${error.message}`)
+}
+const FIN_2026_A = await anneeDuPraticien(A, 2026, PRINCIPAL_A, FIN_2025_A, [{ date: '2026-09-20', libelle: 'VIR ACQUEREUR ECHOGRAPHE', montant: 4000 }])
+{
+  const lu = lire(A)
+  const prix = lu.lignes.find((l) => l.libelle === 'VIR ACQUEREUR ECHOGRAPHE')
+  if (!prix) throw new Error('le prix de la cession n’est pas au relevé : la suite ne se joue pas')
+  const k = lu.categories.find((c) => c.id === CAT_CESSION)
+  const i = k ? await affecter(A, prix, k) : { ok: false, refus: 'catégorie absente' }
+  attendu('A9. le prix encaissé au relevé classé au 757, sans poste', i.ok, i.refus)
+}
+// La sortie : jugée par la section (`jugerLaSaisie`, la proposition de 151 septies), gardée, puis écrite.
+{
+  const lu = lire(A)
+  const bien = lu.immobilisations.find((b) => b.id === ECHO.id)!
+  const saisie = { ...SAISIE_DE_SORTIE_VIDE, nature: 'cession' as const, date: '2026-09-15', prix: '4000' }
+  const j = jugerLaSaisie({ ...bien, valeur: Number(bien.valeur) }, saisie, valides(lu), PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)
+  if (j.refus !== null || !j.sortie) verdict('A10. la cession de l’échographe le 15/09/2026', 'DÉFAUT', `l’écran refuse : ${j.refus}`)
+  else {
+    const e = await ecran(A, 2026)
+    const p = exerciceEtProposition(lu.immobilisations, lu.sorties, bien.id, A, j.sortie, null, e.conditions, PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)
+    const phrase = p.proposition ? phraseDeLaProposition(p.proposition, e.conditions.motif) : 'aucune proposition'
+    // Cinq ans d'activité (depuis 2012) ; les recettes de 2024 ne sont dans aucune 2035 validée (2025 est la première année tenue).
+    verdict('A10. l’article 151 septies dit pour 2026 (les recettes de 2024 hors de l’application)', p.proposition && !p.proposition.proposee ? 'DIT' : 'DÉFAUT', phrase)
+    const brut = j.calcul
+    console.log(`  le calcul : VNC ${euros(brut.valeurNette)}, prix ${euros(brut.prix)}, résultat ${euros(brut.resultat)}, court terme ${euros(brut.courtTerme)}, long terme ${euros(brut.longTerme)}, dotation de l’année ${euros(brut.dotationDeLAnnee)}`)
+    brancherLaPoche(adresse!, CHEF)
+    const { data, error } = await poche.from('sorties_d_immobilisations').insert({ dossier_id: A, immobilisation_id: bien.id, ...colonnesDeLaSortie(j.sortie, p.taux) }).select('id').maybeSingle()
+    attendu('A10. la cession gardée (sorties_d_immobilisations)', !error && !!data, error ? `${error.code} ${error.message}` : 'aucune ligne')
+    if (data) {
+      const lu2 = lire(A)
+      const sortie = lu2.sorties.find((s) => s.id === (data as { id: string }).id)!
+      const etat = etatDeLaSortieEcrite({
+        sortie, bien: lu2.immobilisations.find((x) => x.id === bien.id)!, compteImmobilisation: compteDeLaNature(bien.nature_id, new Map(lu2.natures.map((n) => [n.id, n]))),
+        mode: MODELE.mode, ouverture: OUVERTURE_A, aujourdhui: AUJOURDHUI, plan: PLAN_DES_SORTIES, lignesDesSorties: [], dotationsDuBien: lu2.brouillon.filter((x) => x.immobilisation_id === bien.id),
+      })
+      const lignes = ecrituresAEnvoyer(etat)
+      const i = lignes === null ? { ok: false, refus: `ne se compose pas (${JSON.stringify(etat).slice(0, 200)})` } : await rpc('ecrire_sortie_d_immobilisation', { p_sortie_id: sortie.id, p_ecritures: lignes })
+      attendu('A10. l’écriture de la sortie (ecrire_sortie_d_immobilisation)', i.ok, i.refus, lignes ? lignes.map((l) => `${l.compte} ${l.sens === 'debit' ? 'D' : 'C'} ${Number(l.montant).toFixed(2)}`).join(', ') : '')
+    }
+  }
+}
+{
+  const r = await ecrireLesDotations(A, 2026)
+  attendu('A11. « Écrire les dotations » de 2026 (le mobilier, rien ; l’échographe sorti, dans l’écriture de la sortie)', r.refus.length === 0, r.refus.join(' ; '), `${r.ecrites} écrite(s)`)
+  // À la main : la dotation de l'échographe du 01/01 à la veille de la sortie (14/09 : 254 jours de 30/360) sur les 900 jours restants
+  // au 01/01/2025 ; la plus-value : prix − (valeur − 2 400 − 1 440 − cette dotation), entière à court terme (sous les amortissements).
+  const dot2026 = Math.floor((2 * 360000 * (360 + 254) + 900) / (2 * 900)) - Math.floor((2 * 360000 * 360 + 900) / (2 * 900))
+  const vnc = 600000 - 240000 - 144000 - dot2026
+  const cb = 400000 - vnc
+  const e = await ecran(A, 2026)
+  const ch = C(e.valeurs.get('CH') ?? 0)
+  const cbLu = C(e.valeurs.get('CB') ?? 0)
+  attendu('A12. CH de la 2035 de 2026 égal à la main (la dotation jusqu’à la veille de la cession)', ch === dot2026, `la 2035 dit ${euros(ch)}, la main ${euros(dot2026)}`, `CH ${euros(ch)}`)
+  attendu('A12. CB de la 2035 de 2026 : la plus-value à court terme égale à la main', cbLu === cb, `la 2035 dit ${euros(cbLu)}, la main ${euros(cb)} (VNC ${euros(vnc)})`, `CB ${euros(cbLu)}`)
+  attendu('A12. AA de 2026 : le prix de cession hors des recettes', C(e.valeurs.get('AA') ?? 0) === 3600000, `AA ${e.valeurs.get('AA')}`)
+  console.log(`  la 2035 de 2026 : ${['AA', 'AG', 'BG', 'CB', 'CH', 'CK', 'CL', 'CP', 'CR'].map((k) => `${k} ${e.valeurs.get(k) ?? 0}`).join(', ')} ; ${dire(e)}`)
+  const { e: ev, i } = await valider(A, 2026, `BIEN REPRIS ${RUN}`)
+  if (ev.etat.validable !== i.ok) verdict('A13. la validation de 2026', 'DÉFAUT', `l’écran dit ${dire(ev)}, la base ${i.ok ? 'valide' : `refuse (« ${i.refus} »)`}`)
+  else attendu('A13. la validation de 2026 (l’écran et la base d’accord)', i.ok, `${dire(ev)} ; ${i.refus}`)
+  direLesBloquants(ev)
+  jugerLeFec('A13. le FEC de 2026 jugé par outils/fec/controleur.mjs', A, 2026)
+  const lu = lire(A)
+  attendu('A13. le 512000 au relevé du 31/12/2026', soldeAu(lu, PLAN.banque, 2026) === C(FIN_2026_A), `512 ${euros(soldeAu(lu, PLAN.banque, 2026))}, relevé ${FIN_2026_A}`)
+  attendu('A13. le 215400 et le 281540 soldés par la sortie', soldeAu(lu, '215400', 2026) === 0 && soldeAu(lu, '281540', 2026) === 0, `215400 ${euros(soldeAu(lu, '215400', 2026))}, 281540 ${euros(soldeAu(lu, '281540', 2026))}`)
+}
+// Variante : un bien repris dans un dossier sans balance reprise.
+{
+  const A2 = await nouveauDossier('SANS BALANCE', '2012-09-01')
+  const nat = nouvelId(3)
+  await poche.from('natures_immobilisation').insert({ id: nat, dossier_id: A2, libelle: 'Matériel médical', duree_annees_defaut: 5, ordre: 1, compte_immobilisation: '215400' })
+  const r = await ajouterUnBienRepris(A2, null, { libelle: 'Échographe sans balance', natureId: nat, valeur: '6000', dateAcquisition: '2022-07-01', dateMiseEnService: '2022-07-01', duree: '5', cumulRepris: '' })
+  // L'écran refuse ; la base accepte l'insertion d'un bien sans pièce, mais la validation le retient (immos-sans-justificatif) et une
+  // dotation d'un bien au cumul repris se refuse sans balance reprise (22023) : la règle tient au plus tard à la validation.
+  if (r.dit !== null && r.i.ok) {
+    const e = await ecran(A2, 2025)
+    const retenu = bloquants(e).some((p) => p.id === 'immos-sans-justificatif')
+    verdict('A14. un bien repris sans balance reprise : l’écran le refuse, la base l’insère, la validation le retient', retenu ? 'DIT' : 'DÉFAUT',
+      retenu ? `« ${r.dit} » ; à la validation : immos-sans-justificatif` : `la base l’accepte et rien ne le retient (${dire(e)})`)
+  } else confronter('A14. un bien repris sans balance reprise', r.dit, r.i, true)
+}
+
+// ══ B. DEUX COMPTES BANCAIRES DÈS 2025, AU 512 PARTAGÉ ════════════════════════════════════════════════════════════════════
+interface Prevus { principal: OperationDuFichier[]; second: OperationDuFichier[] }
+function mouvementsDe(an: number): Prevus {
+  const principal: OperationDuFichier[] = []
+  const second: OperationDuFichier[] = []
+  for (let m = 1; m <= 12; m++) {
+    principal.push({ date: `${an}-${deux(m)}-05`, libelle: `VIR CPAM HONORAIRES ${deux(m)}`, montant: 2500 })
+    second.push({ date: `${an}-${deux(m)}-15`, libelle: `PRLV ASSURANCE RCP ${deux(m)}`, montant: -90 })
+  }
+  principal.push({ date: `${an}-03-12`, libelle: 'CB FOURNITURES MEDICALES', montant: -120 })
+  principal.push({ date: `${an}-06-10`, libelle: 'VIR VERS COMPTE EPARGNE PRO', montant: -1000 })
+  second.push({ date: `${an}-06-10`, libelle: 'VIR DEPUIS COMPTE COURANT', montant: 1000 })
+  return { principal, second }
+}
+const somme = (ops: readonly OperationDuFichier[]) => Math.round(ops.reduce((t, o) => t + o.montant * 100, 0)) / 100
+/** Les pièces d'une année (les assurances du second compte, les fournitures du principal), « Associer » chacune. */
+async function piecesDe(d: string, an: number, mois = 12): Promise<number> {
+  const ids = await deposer(d, [...Array.from({ length: mois }, (_, i) => ({ date: `${an}-${deux(i + 1)}-02`, tiers: 'MACSF Assurance', ttc: 90, code: 'assurance' })),
+    { date: `${an}-03-11`, tiers: 'Fournitures Médicales SA', ttc: 120, code: 'achats_fournisseurs' }])
+  const lu = lire(d)
+  let refuses = 0
+  for (let m = 1; m <= mois; m++) {
+    const l = lu.lignes.find((x) => x.libelle === `PRLV ASSURANCE RCP ${deux(m)}` && x.date.startsWith(String(an)))
+    if (!l || !(await associer(l.id, ids[m - 1])).ok) refuses++
+  }
+  const f = lu.lignes.find((x) => x.libelle === 'CB FOURNITURES MEDICALES' && x.date.startsWith(String(an)))
+  if (!f || !(await associer(f.id, ids[mois])).ok) refuses++
+  return refuses
+}
+/** Le virement entre les deux comptes : la paire proposée par la fiche (`virementsInternes`), écrite au 580 par ses deux moitiés. */
+async function virementInterne(d: string, an: number): Promise<Issue> {
+  const lu = lire(d)
+  const libres = lu.lignes.filter((l) => l.date.startsWith(String(an)))
+  const analyse = virementsInternes(libres, { etat: 'lus', comptes: lu.comptes }, MODELE.plan.virements_internes, new Map(), valides(lu))
+  const debit = libres.find((l) => l.libelle === 'VIR VERS COMPTE EPARGNE PRO')!
+  const candidats = analyse.candidats.get(debit.id) ?? []
+  if (candidats.length !== 1) return { ok: false, refus: `la fiche propose ${candidats.length} candidat(s)` }
+  const e = ecritureDuVirementInterne(debit, candidats[0], MODELE, banquesDe(lu))
+  if (e.cas === 'refus') return { ok: false, refus: `l’écran : ${e.refus}` }
+  for (const m of e.mouvements) {
+    const i = await rpc('ecrire_mouvement_compte_bilan', { p_ligne_bancaire_id: m.ligne.id, p_compte: MODELE.plan.virements_internes, p_ecritures: m.ecriture })
+    if (!i.ok) return i
+  }
+  return { ok: true, refus: '', data: e.mouvements.map((m) => m.ecriture.map((x) => `${x.compte} ${x.sens === 'debit' ? 'D' : 'C'} ${x.montant}`).join('/')).join(' ; ') }
+}
+/** La validation, l'écran contre la base : le même refus aux mêmes mots, ou le même accord. */
+async function validerEtConfronter(geste: string, d: string, an: number, attenduRefus: readonly string[] | null) {
+  const { e, i } = await valider(d, an, `DEUX COMPTES ${RUN}`, attenduRefus !== null)
+  const retenu = bloquants(e)
+  direLesBloquants(e)
+  if (attenduRefus === null) {
+    if (e.etat.validable !== i.ok) verdict(geste, 'DÉFAUT', `l’écran dit ${dire(e)}, la base ${i.ok ? 'valide' : `refuse (« ${i.refus} »)`}`)
+    else attendu(geste, i.ok, `${dire(e)} ; base « ${i.refus} »`)
+    return i.ok
+  }
+  const p = retenu.find((x) => attenduRefus.includes(x.id) && i.refus.includes(x.message)) ?? retenu.find((x) => attenduRefus.includes(x.id))
+  const auxMemesMots = p !== undefined && i.refus.includes(p.message)
+  if (i.ok) verdict(geste, 'DÉFAUT', `la base VALIDE ; l’écran : ${dire(e)}`)
+  else if (!p) verdict(geste, 'DÉFAUT', `l’écran ne dit pas ${attenduRefus.join(' ni ')} (${dire(e)}) ; la base refuse « ${i.refus} »`)
+  else verdict(geste, auxMemesMots ? 'REFUSÉ' : 'DÉFAUT', auxMemesMots ? `${p.id} : « ${p.message} »` : `l’écran « ${p.message} », la base « ${i.refus} »`)
+  return false
+}
+/** Le parcours d'un dossier à deux comptes. `ordre` : 'normal' (le second compte créé avant les relevés de 2025, la fiche proposant son
+ *  512 propre depuis 2026) ; 'tardif' (créé « depuis 2027 », les relevés de 2025 importés, puis la fiche essaie 2026 : la date d'un compte
+ *  qui porte des mouvements ne change plus) ; 'clos' (le second clos le 30/06/2025). */
+async function deuxComptes(etiquette: string, ordre: 'normal' | 'tardif' | 'clos') {
+  console.log(`\n══ ${etiquette}`)
+  const d = await nouveauDossier(`DEUX COMPTES ${ordre.toUpperCase()}`, '2018-01-01')
+  // Les deux comptes au 31/12/2024 : 5 000 € et 2 000 € — la balance reprise porte leur somme au 512 du principal.
+  const i0 = await reprendreLaBalance(d, ['Compte;Libellé;Débit;Crédit', '512000;Banque;7000,00;', '108000;Compte de l’exploitant;;7000,00'].join('\n'))
+  attendu(`${etiquette} 1. la balance reprise (512000 : 7 000 €, les deux comptes)`, i0.ok, i0.refus)
+  const P = (await ficheCreer(d, { libelle: 'Compte courant', ouvertLe: '2018-01-01' })).id!
+  const creation = await ficheCreer(d, { libelle: 'Compte épargne pro', ouvertLe: '2021-05-03', depuis: ordre === 'tardif' ? '2027' : undefined, closLe: ordre === 'clos' ? '2025-06-30' : undefined })
+  if (creation.id === null) { verdict(`${etiquette} 1. le second compte par la fiche`, 'DÉFAUT', creation.dit ?? creation.i.refus); return }
+  const S = creation.id
+  const compteS = lire(d).comptes.find((c) => c.id === S)!
+  attendu(`${etiquette} 1. le second compte par la fiche (${compteS.compte}, propre depuis ${compteS.compte_propre_depuis}${compteS.clos_le ? `, clos le ${compteS.clos_le}` : ''})`, true, '')
+  // 2025 : les relevés. Le second compte arrêté au 30/12 d'abord (un compte clos : au 30/06, son solde viré au principal).
+  const p25 = mouvementsDe(2025)
+  if (ordre === 'clos') {
+    p25.second = p25.second.filter((o) => o.date <= '2025-06-30')
+    const reste = Math.round((2000 + somme(p25.second)) * 100) / 100
+    p25.second.push({ date: '2025-06-30', libelle: 'VIR CLOTURE COMPTE EPARGNE', montant: -reste })
+    p25.principal.push({ date: '2025-06-30', libelle: 'VIR CLOTURE COMPTE EPARGNE RECU', montant: reste })
+  }
+  const finP25 = Math.round((5000 + somme(p25.principal)) * 100) / 100
+  const imP = await importer(d, `principal-2025-${RUN}.csv`, csvCaisseEpargne({ du: '2025-01-01', au: '2025-12-31', soldeDebut: 5000, soldeFin: finP25, operations: p25.principal }), P)
+  attendu(`${etiquette} 2. le relevé 2025 du principal importé (CSV)`, imP.erreur === null, imP.erreur ?? '')
+  const au = ordre === 'clos' ? '2025-06-30' : '2025-12-30'
+  const finS1 = Math.round((2000 + somme(p25.second)) * 100) / 100
+  const imS = await importer(d, `second-2025-${RUN}.csv`, csvCaisseEpargne({ du: '2025-01-01', au, soldeDebut: 2000, soldeFin: finS1, operations: p25.second }), S)
+  attendu(`${etiquette} 2. le relevé 2025 du second compte importé jusqu’au ${au} (CSV)`, imS.erreur === null, imS.erreur ?? '')
+  attendu(`${etiquette} 3. « Associer » les pièces de 2025 (une par mois relevé du second compte, une par le principal)`, (await piecesDe(d, 2025, ordre === 'clos' ? 6 : 12)) === 0, 'des refus')
+  if (ordre === 'clos') {
+    // Les deux moitiés de la clôture : un virement entre comptes, comme celui de juin.
+    const lu = lire(d)
+    const debit = lu.lignes.find((l) => l.libelle === 'VIR CLOTURE COMPTE EPARGNE')!
+    const analyse = virementsInternes(lu.lignes, { etat: 'lus', comptes: lu.comptes }, MODELE.plan.virements_internes, new Map(), valides(lu))
+    const c = analyse.candidats.get(debit.id) ?? []
+    const e = c.length === 1 ? ecritureDuVirementInterne(debit, c[0], MODELE, banquesDe(lu)) : null
+    let ok = e !== null && e.cas === 'ecrire'
+    if (e && e.cas === 'ecrire') for (const m of e.mouvements) ok = ok && (await rpc('ecrire_mouvement_compte_bilan', { p_ligne_bancaire_id: m.ligne.id, p_compte: MODELE.plan.virements_internes, p_ecritures: m.ecriture })).ok
+    attendu(`${etiquette} 3. le solde du compte clos viré au principal, écrit au 580`, ok, `${c.length} candidat(s)`)
+  }
+  const v = await virementInterne(d, 2025)
+  attendu(`${etiquette} 3. le virement du 10/06/2025 entre les deux comptes, ses deux moitiés au 580 (le 512 partagé)`, v.ok, v.refus, String(v.data ?? ''))
+  attendu(`${etiquette} 3. le classement des recettes de 2025`, (await classerLesLibres(d, `${etiquette} 2025`)) === 0, 'des refus')
+  const g = await generer(d)
+  attendu(`${etiquette} 3. « Générer » 2025 (les pièces des deux comptes au 512000)`, g.ok && lire(d).brouillon.filter((x) => x.piece_id && x.compte.startsWith('512') && x.compte !== PLAN.banque && x.date < '2026-01-01').length === 0, g.refus, `${g.lignes} ligne(s)`)
+  // La validation de 2025 : retenue tant que le relevé du second compte ne dit pas son solde au 31/12 ; puis le relevé du 31/12.
+  let finS = finS1
+  if (ordre !== 'clos') {
+    await validerEtConfronter(`${etiquette} 4. la validation de 2025, le second compte relevé jusqu’au 30/12 seulement`, d, 2025, ['banque-partagee-retenue', 'ouverture-suivante-retenue'])
+    const dernier = [{ date: '2025-12-31', libelle: 'FRAIS TENUE DE COMPTE', montant: -2 }]
+    finS = Math.round((finS1 - 2) * 100) / 100
+    const im31 = await importer(d, `second-2025-12-31-${RUN}.csv`, csvCaisseEpargne({ du: '2025-12-31', au: '2025-12-31', soldeDebut: finS1, soldeFin: finS, operations: dernier }), S)
+    attendu(`${etiquette} 4. le relevé du 31/12/2025 du second compte importé`, im31.erreur === null, im31.erreur ?? '')
+    // Un relevé d'un seul jour : ses deux soldes de période au même jour (la correction de lib/importReleve.ts du 25/12/2026).
+    const k = im31.lecture.refus === null ? im31.lecture.controle : null
+    attendu(`${etiquette} 4. le relevé d’un seul jour boucle (le solde de début ouvre, celui de fin clôt)`, k !== null && k.coherent && C(k.soldeInitial) === C(finS1),
+      k ? `ouverture ${k.soldeInitial}, clôture ${k.soldeFinal}, écart ${k.ecart}` : 'aucun contrôle')
+    await classerLesLibres(d, `${etiquette} 31/12`)
+  }
+  const ok25 = await validerEtConfronter(`${etiquette} 5. la validation de 2025`, d, 2025, null)
+  if (!ok25) return
+  jugerLeFec(`${etiquette} 5. le FEC de 2025 jugé par outils/fec/controleur.mjs`, d, 2025)
+  {
+    const lu = lire(d)
+    const reporte = lu.soldesReportes.filter((s) => s.compte === PLAN.banque && s.date === '2026-01-01').reduce((t, s) => t + (s.sens === 'debit' ? 1 : -1) * C(s.montant), 0)
+    attendu(`${etiquette} 5. le 512000 reporté en 2026 égal à la somme des deux relevés du 31/12/2025`, reporte === C(finP25) + (ordre === 'clos' ? 0 : C(finS)), `reporté ${euros(reporte)}, relevés ${finP25} + ${ordre === 'clos' ? 0 : finS}`)
+  }
+  if (ordre === 'clos') return
+  // L'ordre tardif : la fiche essaie de passer le second compte au 512 propre depuis 2026, ses relevés de 2025 importés et l'exercice
+  // validé ; l'écran le refuse (la date d'un compte qui porte des mouvements ne change plus), et la base, à qui l'on envoie la ligne
+  // telle que la fiche l'aurait écrite, doit le refuser aussi. Le parcours s'arrête là : le compte reste au 512000 jusqu'en 2027.
+  if (ordre === 'tardif') {
+    const m = await ficheModifier(d, S, { depuis: '2026' })
+    brancherLaPoche(adresse!, CHEF)
+    const { data, error } = await poche.from('comptes_bancaires').update({ compte_propre_depuis: '2026-01-01' }).eq('id', S).select('id').maybeSingle()
+    const base: Issue = error ? issueDe(error as never) : data ? { ok: true, refus: '' } : { ok: false, refus: 'aucune ligne écrite (la RLS ?)' }
+    confronter(`${etiquette} 6. la fiche passe le second compte au 512 propre depuis 2026 après ses relevés de 2025 et la validation`, m.dit, base, true)
+    return
+  }
+  // L'ouverture éclatée de 2026 (la carte de l'onglet Écritures), puis son clic.
+  {
+    const lu = lire(d)
+    const carte = carteDeLEclatement({
+      dossierId: d, annee: 2026, lecture: { dossierId: d, etat: 'lue', comptes: { etat: 'lus', comptes: lu.comptes }, lignes: lu.lignes, controles: lu.controles },
+      motifs: [], role: PLAN.banque, reprise: lu.aNouveaux, reportes: lu.soldesReportes, anneesValidees: valides(lu), brouillon: lu.brouillon,
+    })
+    if (carte.etat !== 'lue' || !eclatementAFaire(carte.eclatement) || carte.fige) verdict(`${etiquette} 7. l’ouverture éclatée de 2026`, 'DÉFAUT', `la carte : ${JSON.stringify(carte).slice(0, 300)}`)
+    else {
+      const i = await rpc('ecrire_ouverture_eclatee', argumentsDeLEclatement(d, 2026, carte.eclatement))
+      const lignes = carte.eclatement.etat === 'a_retirer' ? [] : carte.eclatement.lignes
+      const auS = lignes.find((l) => l.compte === compteS.compte)
+      attendu(`${etiquette} 7. l’ouverture éclatée de 2026 (ecrire_ouverture_eclatee) : le ${compteS.compte} ouvert au relevé du 31/12/2025`, i.ok && auS !== undefined && C(auS.montant) === C(finS),
+        i.refus || `${lignes.map((l) => `${l.compte} ${l.sens} ${l.montant}`).join(', ')}`, lignes.map((l) => `${l.compte} ${l.sens === 'debit' ? 'D' : 'C'} ${l.montant}`).join(', '))
+    }
+  }
+  // 2026 : le principal en OFX (enchaîné au relevé contrôlé du 31/12/2025), le second en CSV ; les pièces du second au 512 propre.
+  const p26 = mouvementsDe(2026)
+  const finP26 = Math.round((finP25 + somme(p26.principal)) * 100) / 100
+  const finS26 = Math.round((finS + somme(p26.second)) * 100) / 100
+  const imO = await importer(d, `principal-2026-${RUN}.ofx`, ofxSgml({ du: '2026-01-01', au: '2026-12-31', soldeFin: finP26, acctid: '00012345678', operations: p26.principal, serveur: '2027-01-04' }), P)
+  attendu(`${etiquette} 8. le relevé 2026 du principal importé (OFX, contrôlé par l’enchaînement)`, imO.erreur === null && imO.lecture.refus === null && imO.lecture.controle !== null, imO.erreur ?? 'sans contrôle')
+  const imS6 = await importer(d, `second-2026-${RUN}.csv`, csvCaisseEpargne({ du: '2026-01-01', au: '2026-12-31', soldeDebut: finS, soldeFin: finS26, operations: p26.second }), S)
+  attendu(`${etiquette} 8. le relevé 2026 du second compte importé (CSV)`, imS6.erreur === null, imS6.erreur ?? '')
+  attendu(`${etiquette} 8. « Associer » les pièces de 2026`, (await piecesDe(d, 2026)) === 0, 'des refus')
+  const v6 = await virementInterne(d, 2026)
+  attendu(`${etiquette} 8. le virement du 10/06/2026 : une moitié au 512000, l’autre au ${compteS.compte}`, v6.ok && String(v6.data).includes(compteS.compte!), v6.refus || String(v6.data), String(v6.data ?? ''))
+  attendu(`${etiquette} 8. le classement des recettes de 2026`, (await classerLesLibres(d, `${etiquette} 2026`)) === 0, 'des refus')
+  const g6 = await generer(d)
+  const auPropre = lire(d).brouillon.filter((x) => x.piece_id && x.compte === compteS.compte && x.date >= '2026-01-01').length
+  attendu(`${etiquette} 9. « Générer » 2026 : les douze pièces du second compte au ${compteS.compte} (la 76)`, g6.ok && auPropre === 12, g6.refus || `${auPropre} ligne(s) au ${compteS.compte}`, `${g6.lignes} ligne(s)`)
+  {
+    const lu = lire(d)
+    const balance = calculerBalance(lu.brouillon.filter((e) => e.date >= '2026-01-01' && e.date <= '2026-12-31'), lu.categories, ouvertureDeLExercice(lu.aNouveaux, lu.soldesReportes, 2026))
+    const solde = (compte: string) => { const b = balance.find((x) => x.compte === compte); return b ? C(b.solde) : 0 }
+    attendu(`${etiquette} 9. la balance de 2026 : le 512000 au relevé du principal, le ${compteS.compte} au relevé du second (31/12/2026)`, solde(PLAN.banque) === C(finP26) && solde(compteS.compte!) === C(finS26),
+      `512000 ${euros(solde(PLAN.banque))} / ${finP26}, ${compteS.compte} ${euros(solde(compteS.compte!))} / ${finS26}`)
+  }
+  const ok26 = await validerEtConfronter(`${etiquette} 10. la validation de 2026 (sous l’horloge de 2027)`, d, 2026, null)
+  if (ok26) jugerLeFec(`${etiquette} 10. le FEC de 2026 jugé par outils/fec/controleur.mjs`, d, 2026)
+  if (ordre !== 'normal' || !ok26) return
+  // La sauvegarde, la suppression, la restauration : le dossier revenu table par table (la balance et les empreintes).
+  const balance = () => requete(`select coalesce(string_agg(compte || ' ' || d || ' ' || c, '; ' order by compte), '') from (select compte, trim_scale(sum(case when sens = 'debit' then montant else 0 end))::text d, trim_scale(sum(case when sens = 'credit' then montant else 0 end))::text c from ecritures_brouillon where dossier_id = '${d}' group by 1) b`)
+  const empreintes = () => requete(`select coalesce(string_agg(annee || ':' || empreinte, ',' order by annee), '') from exercices_valides where dossier_id = '${d}'`)
+  const avant = { balance: balance(), empreintes: empreintes(), comptes: requete(`select string_agg(coalesce(compte, '—') || '/' || coalesce(compte_propre_depuis::text, '—'), ',' order by principal desc, compte) from comptes_bancaires where dossier_id = '${d}'`) }
+  try {
+    brancherLaPoche(adresse!, CHEF)
+    const sauvegarde = await exporterDossier(d, 'chef_ou_super_administrateur')
+    for (const a of [2025, 2026]) {
+      const p = await enregistrerLePaquetTelecharge({ dossierId: d, annee: a, empreinteExercice: requete(`select empreinte from exercices_valides where dossier_id = '${d}' and annee = ${a}`), empreinteDuManifeste: '0'.repeat(64), fichiers: 1, nonVerifiees: 0 })
+      if (!p.ok) throw new Error(`le paquet de ${a} : ${p.message}`)
+    }
+    await supprimerDossierDefinitivement(d, { superAdministrateur: false, facturesNommees: [] })
+    brancherLaPoche(adresse!, SUPER)
+    await restaurerSauvegarde(sauvegarde)
+    const ecarts = await verifierRestauration(sauvegarde)
+    const apres = { balance: balance(), empreintes: empreintes(), comptes: requete(`select string_agg(coalesce(compte, '—') || '/' || coalesce(compte_propre_depuis::text, '—'), ',' order by principal desc, compte) from comptes_bancaires where dossier_id = '${d}'`) }
+    attendu(`${etiquette} 11. sauvegarde, suppression, restauration : la balance, les empreintes des deux exercices et les deux comptes revenus`,
+      ecarts.length === 0 && apres.balance === avant.balance && apres.empreintes === avant.empreintes && apres.comptes === avant.comptes,
+      `${ecarts.length} écart(s) de verifierRestauration ; balance ${apres.balance === avant.balance ? 'égale' : 'DIFFÉRENTE'} ; empreintes ${apres.empreintes === avant.empreintes ? 'égales' : 'DIFFÉRENTES'} ; comptes ${apres.comptes} / ${avant.comptes}`)
+  } catch (e) {
+    verdict(`${etiquette} 11. sauvegarde, suppression, restauration`, 'DÉFAUT', messageErreur(e, 'a levé'))
+  }
+}
+await deuxComptes('B. DEUX COMPTES, LE SECOND AU 512 PROPRE DEPUIS 2026 PAR LA FICHE, AVANT LES RELEVÉS', 'normal')
+await deuxComptes('B2. L’ORDRE TARDIF : LE 512 PROPRE DEMANDÉ APRÈS LES RELEVÉS DE 2025', 'tardif')
+await deuxComptes('B3. UN SECOND COMPTE CLOS LE 30/06/2025', 'clos')
+
+// ── Le compte rendu ───────────────────────────────────────────────────────────────────────────────────────────────────
+const parGenre = new Map<Genre, number>()
+for (const v of verdicts) parGenre.set(v.genre, (parGenre.get(v.genre) ?? 0) + 1)
+console.log('\nTABLE')
+for (const v of verdicts) console.log(`  ${v.genre.padEnd(8)} | ${v.geste}${v.genre === 'PASSE' ? '' : ` | ${v.detail.slice(0, 300)}`}`)
+console.log(`\nRÉSUMÉ — ${verdicts.length} verdicts : ${(['PASSE', 'REFUSÉ', 'DIT', 'QUESTION', 'DÉFAUT'] as Genre[]).map((g) => `${g} ${parGenre.get(g) ?? 0}`).join(', ')}.`)
+console.log(`Cabinet ${CABINET} et ses dossiers laissés dans la réplique.`)
+process.exitCode = (parGenre.get('DÉFAUT') ?? 0) > 0 ? 1 : 0

@@ -329,13 +329,20 @@ export function interpreterReleve(
   const valeurUniverselle = colValeur != null && enTete !== null && enTeteEnTempsUniversel(enTete[colValeur] ?? '')
   const datesUniverselles = { ramenees: 0, changeesDeJour: 0 }
   const periode = soldesDeLaPeriode(dataRows, avantLesDonnees, reglage)
-  const retenirUnSolde = (ligne: readonly string[], date: string, libelle: string, montant: number) => {
-    soldes.push({ date, montant })
+  // Les deux soldes de période, retenus comme le fichier les écrit (la fin AVANT le début, à la Caisse d'Épargne), puis rangés le
+  // début d'abord (plus bas) : le contrôle les trie par date, et deux soldes du même jour — un relevé d'un seul jour — gardaient
+  // l'ordre du fichier, la fin prise pour l'ouverture (répétition en base du 25/12/2026).
+  const soldesDePeriode = new Map<{ date: string; montant: number }, 'debut' | 'fin'>()
+  const retenirUnSolde = (ligne: readonly string[], date: string, libelle: string, montant: number, rang: 'debut' | 'fin' | null = null) => {
+    const solde = { date, montant }
+    soldes.push(solde)
+    if (rang !== null) soldesDePeriode.set(solde, rang)
     soldesNommes.push({ ligne, date, libelle, montant })
   }
+  const rangDe = (p: SoldeDePeriode) => (periode && p === periode.debut ? 'debut' : 'fin')
   // Le solde de période lu AVANT les données (celui de fin, dans le préambule de la Caisse d'Épargne) : il n'est pas une
   // ligne de l'aperçu, mais il se nomme et entre au contrôle.
-  if (periode) for (const p of [periode.debut, periode.fin]) if (p.index === null) retenirUnSolde(p.ligne, p.date, p.libelle, p.montant)
+  if (periode) for (const p of [periode.debut, periode.fin]) if (p.index === null) retenirUnSolde(p.ligne, p.date, p.libelle, p.montant, rangDe(p))
   const ecarter = (index: number, libelle: string, raison: RaisonDEcart) => {
     lignes.push({ index, nature: 'ecartee', libelle, raison })
     compte.set(raison, (compte.get(raison) ?? 0) + 1)
@@ -345,7 +352,7 @@ export function interpreterReleve(
     const dePeriode = periode ? [periode.debut, periode.fin].find((p) => p.index === index) : undefined
     if (dePeriode) {
       lignes.push({ index, nature: 'solde', date: dePeriode.date, libelle: dePeriode.libelle, montant: dePeriode.montant })
-      retenirUnSolde(row, dePeriode.date, dePeriode.libelle, dePeriode.montant)
+      retenirUnSolde(row, dePeriode.date, dePeriode.libelle, dePeriode.montant, rangDe(dePeriode))
       mailles.push({ genre: 'solde', date: dePeriode.date, montant: dePeriode.montant })
       continue
     }
@@ -430,6 +437,10 @@ export function interpreterReleve(
   const ecarteesQuiComptent = (['date illisible', 'montant illisible', 'débit et crédit à la fois', 'date à venir'] as const)
     .reduce((n, r) => n + (compte.get(r) ?? 0), 0)
   const soldeCourant = colSolde === null ? undefined : suivreLeSoldeCourant(mailles, ecarteesQuiComptent)
+  // Le début de période avant la fin, à leur place dans les soldes ; les autres soldes ne bougent pas.
+  const places = soldes.flatMap((x, i) => (soldesDePeriode.has(x) ? [i] : []))
+  const ranges = places.map((i) => soldes[i]).sort((a, b) => (soldesDePeriode.get(a) === 'debut' ? 0 : 1) - (soldesDePeriode.get(b) === 'debut' ? 0 : 1))
+  places.forEach((i, k) => { soldes[i] = ranges[k] })
   const soldesDuControle = soldeCourant?.etat === 'suit' ? [soldeCourant.ouverture, soldeCourant.cloture] : soldes
   return {
     lignes, operations, soldes, soldesNommes, aTrancher, ecartees, operationsAVenir, soldesDuControle,

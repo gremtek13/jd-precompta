@@ -269,7 +269,7 @@ describe('Caisse d’Épargne et Banque Populaire [GESTAN, OF « CE avec virgule
     // préambule dit (« Date de début de téléchargement : 01/11/2026 ; Date de fin de téléchargement : 30/11/2026 »).
     expect(r.releve.ecartees).toEqual([])
     expect(r.releve.periodeDuPreambule).toEqual({ du: '2026-11-01', au: '2026-11-30' })
-    expect(r.releve.soldes).toEqual([{ date: '2026-11-30', montant: 2350.03 }, { date: '2026-11-01', montant: 2104.33 }])
+    expect(r.releve.soldes).toEqual([{ date: '2026-11-01', montant: 2104.33 }, { date: '2026-11-30', montant: 2350.03 }])
     expect(r.controle).toMatchObject({ soldeInitial: 2104.33, soldeFinal: 2350.03, dateInitiale: '2026-11-01', dateFinale: '2026-11-30', coherent: true })
     expect(espaces(phraseDeLOrigineDesSoldes(r.releve))).toBe('« Solde en début de période » et « Solde en fin de période » datés par la '
       + 'période du préambule, du 01/11/2026 au 30/11/2026.')
@@ -300,7 +300,19 @@ describe('Caisse d’Épargne et Banque Populaire [GESTAN, OF « CE avec virgule
   it('Caisse d’Épargne 2020 téléchargé pour un seul jour : la période du préambule date encore ses deux soldes', () => {
     const r = commeLEcran(retouche('caisse-epargne-2020.csv', (t) => t.replace('Date de début de téléchargement : 01/11/2026', 'Date de début de téléchargement : 30/11/2026')))
     expect(r.releve.periodeDuPreambule).toEqual({ du: '2026-11-30', au: '2026-11-30' })
-    expect(r.releve.soldes).toEqual([{ date: '2026-11-30', montant: 2350.03 }, { date: '2026-11-30', montant: 2104.33 }])
+    expect(r.releve.soldes).toEqual([{ date: '2026-11-30', montant: 2104.33 }, { date: '2026-11-30', montant: 2350.03 }])
+  })
+
+  // La répétition en base du 25/12/2026 (bienReprisEtDeuxComptesEnBase.mts) : le relevé d'un seul jour, ses deux soldes au même jour —
+  // le tri par date du contrôle gardait l'ordre du fichier, où la fin précède le début, et prenait la fin pour l'ouverture : un relevé
+  // juste ne bouclait pas (écart de deux fois ses mouvements). Le début ouvre, la fin clôt, quel que soit l'ordre des lignes.
+  it('Caisse d’Épargne 2020 d’un seul jour : le solde de début ouvre le contrôle, celui de fin le clôt, et le relevé boucle', () => {
+    const r = commeLEcran(retouche('caisse-epargne-2020.csv', (t) => t
+      .replace('Date de début de téléchargement : 01/11/2026', 'Date de début de téléchargement : 30/11/2026')
+      .replace(/^(25|12|05)\/11\/2026;.*\r?\n/gm, '')
+      .replace('Solde en début de période;;;;2104,33;', 'Solde en début de période;;;;2037,23;')))
+    expect(lus(r)).toEqual([['2026-11-30', 312.8]])
+    expect(r.controle).toMatchObject({ soldeInitial: 2037.23, soldeFinal: 2350.03, dateInitiale: '2026-11-30', dateFinale: '2026-11-30', ecart: 0, coherent: true })
   })
 
   it('corrigé : Caisse d’Épargne 2024, la date de comptabilisation date le mouvement, pas celle de l’achat par carte', () => {
