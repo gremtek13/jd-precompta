@@ -6,8 +6,15 @@ valeur, ce qui est PARU et PAS ENCORE SAISI. Elle ne saisit rien d'elle-même : 
 citée dans le code et le test du module mis à jour. Une valeur saisie change son état ci-dessous, et la date de relecture avance.
 Les années suivantes suivent la même règle : une valeur qui change chaque année se guette pour l'année N + 1 dès l'automne de N.
 
-**Dernière relecture : 20/12/2026** (sur le dépôt du jour ; les fichiers et constantes nommés sont gardés par
+**Dernière relecture : 25/12/2026** (sur le dépôt du jour ; les fichiers et constantes nommés sont gardés par
 `src/lib/valeursAGuetter.test.ts`, qui refuse un fichier disparu ou une constante renommée).
+
+**Relevé du 25/12/2026, rien saisi.** Les lois de finances et de financement de la sécurité sociale pour 2027 ne sont pas promulguées
+(Conseil constitutionnel saisi le 21/12/2026). À LIRE, non lus sur la source (Légifrance inaccessible ce jour) : le décret n° 2026-1179 du
+15/12/2026 (JORF du 16/12/2026), dont l'intitulé annonce un changement du taux de la cotisation des prestations maladie en espèces des
+professionnels libéraux (entrée 2) et fixe des cotisations de retraite complémentaire et d'invalidité-décès (entrée 3) ; le décret
+n° 2026-1082 du 25/11/2026 (SMIC horaire à 12,51 € au 01/12/2026, lu sur service-public ; entrée 3). urssaf.fr et impots.gouv.fr
+inaccessibles ce jour : taux de l'Urssaf, formulaires et dates limites de 2027 à relire.
 
 Une règle commune à tout l'inventaire : **aucune valeur ne s'emprunte à l'année d'avant en silence.** Une année absente fait taire
 l'application (un avis qui ne se dit pas), ou la fait refuser le calcul en le disant, ou — deux exceptions seulement, dites à l'écran —
