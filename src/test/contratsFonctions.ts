@@ -6112,6 +6112,25 @@ const DELETE_CABINET: ContratFonction = {
       },
     },
     {
+      // La répétition des chemins destructifs (25/12/2026) : une règle apprise « pour tout le cabinet » retient seule la ligne (sa
+      // clé étrangère sans cascade) ; le refus la nomme au lieu de dire des dossiers et des membres qui n'existent plus.
+      nom: 'CABNEUF-Q1 : seule une règle du cabinet le retient — le chef revient, le refus nomme les règles, rien ne part',
+      preparer: (m) => {
+        cabinetNeufAvecSonChef(m)
+        m.base.tiers_categories_cabinet = [{ id: 'regle-du-cabinet', cabinet_id: CABINET_VIDE, tiers_normalise: 'fournisseur fictif', categorie_id: 'categorie-commune' }]
+        m.pannes.push({ table: 'cabinets', operation: 'delete', erreur: { code: '23503', message: 'update or delete on table "cabinets" violates foreign key constraint "tiers_categories_cabinet_cabinet_id_fkey"' } })
+      },
+      requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: { cabinetId: CABINET_VIDE, chefConfirme: CHEF_NEUF.email } }),
+      attendu: {
+        statut: 409, refusEnFrancais: true, depenses: ['écriture delete cabinet_admins', 'écriture delete cabinets', 'écriture insert cabinet_admins'],
+        verifier: (r, m) => [
+          ...(String(messageDe(r)).includes('des règles de catégorie apprises « pour tout le cabinet » le retiennent encore') ? [] : [`le refus ne nomme pas les règles : ${String(messageDe(r)).slice(0, 200)}`]),
+          ...(String(messageDe(r)).includes('encore des dossiers') ? ['le refus dit encore des dossiers'] : []),
+          ...cabinetNeufIntact(m),
+        ],
+      },
+    },
+    {
       nom: 'CABNEUF-Q1 : un cabinet sans dossier dont l’équipe compte un autre membre — refusé comme hier (409), sans marqueur, rien ne part',
       preparer: (m) => {
         cabinetNeufAvecSonChef(m)
