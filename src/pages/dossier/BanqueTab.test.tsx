@@ -205,8 +205,8 @@ vi.mock('../../lib/couvertureRelue', async (original) => {
 })
 // OFX-COUV-Q1 (A), tranchée le 20/12/2026 : le drapeau `CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU` joué par un accesseur — LEVÉ
 // par défaut, comme le vrai ; baissé par le cas qui garde l'import d'un OFX d'hier (en fin de fichier), qui le relève.
-// OFXJOUR-Q1 (B), préparée le 24/12/2026 : le drapeau `JOUR_LAISSE_OUVERT_DIT_PREVU`, BAISSÉ comme le vrai, levé par son bloc.
-const drapeauDuJourOuvert = vi.hoisted(() => ({ leve: false }))
+// OFXJOUR-Q1 (B), tranchée le 25/12/2026 : le drapeau `JOUR_LAISSE_OUVERT_DIT_PREVU`, LEVÉ comme le vrai, baissé par son bloc.
+const drapeauDuJourOuvert = vi.hoisted(() => ({ leve: true }))
 vi.mock('../../lib/jourLaisseOuvertDrapeau', () => ({ get JOUR_LAISSE_OUVERT_DIT_PREVU() { return drapeauDuJourOuvert.leve } }))
 const drapeauDeLOfx = vi.hoisted(() => ({ leve: true }))
 vi.mock('../../lib/controleDeLOfxParLEnchainement', async (original) => {
@@ -9094,11 +9094,11 @@ describe('OFX-COUV-Q1 — le relevé OFX contrôlé par l’enchaînement, ou pa
   })
 })
 
-// OFXJOUR-Q1 (B), préparée le 24/12/2026 (lib/jourLaisseOuvertDeLOfx.ts) : un OFX téléchargé le dernier jour d'un mois se contrôle
+// OFXJOUR-Q1 (B), tranchée le 25/12/2026 (lib/jourLaisseOuvertDeLOfx.ts) : un OFX téléchargé le dernier jour d'un mois se contrôle
 // jusqu'à la veille ; un fichier suivant qui commence le 1er laissait ce jour hors de tout contrôle, sans que rien ne le dise.
 // Levé, l'aperçu le dit, deux attentions avant le clic ; baissé, l'aperçu d'hier.
 describe('OFXJOUR-Q1 (B) — le jour qu’un OFX laisse ouvert, dit avant le clic', () => {
-  afterEach(() => { drapeauDuJourOuvert.leve = false; drapeauDeLaCouverture.leve = false })
+  afterEach(() => { drapeauDuJourOuvert.leve = true; drapeauDeLaCouverture.leve = false })
   const entete = (serveur: string) => 'OFXHEADER:100\r\nDATA:OFXSGML\r\nVERSION:102\r\nENCODING:USASCII\r\nCHARSET:1252\r\n\r\n'
     + `<OFX><SIGNONMSGSRSV1><SONRS><STATUS><CODE>0<SEVERITY>INFO</STATUS><DTSERVER>${serveur}<LANGUAGE>FRA</SONRS></SIGNONMSGSRSV1>`
     + '<BANKMSGSRSV1><STMTTRNRS><TRNUID>0<STMTRS><CURDEF>EUR<BANKACCTFROM><BANKID>99999<BRANCHID>00001<ACCTID>00012345678'
@@ -9126,6 +9126,7 @@ describe('OFXJOUR-Q1 (B) — le jour qu’un OFX laisse ouvert, dit avant le cli
 
   it('baissé : ni l’une ni l’autre attention, l’aperçu d’hier', async () => {
     reinitialiser()
+    drapeauDuJourOuvert.leve = false
     drapeauDeLaCouverture.leve = true
     faux.controlesReleves = [OCTOBRE]
     rendre()
@@ -9133,6 +9134,7 @@ describe('OFXJOUR-Q1 (B) — le jour qu’un OFX laisse ouvert, dit avant le cli
     expect(document.querySelector('[data-jour-laisse-ouvert]')).toBeNull()
     cleanup()
     reinitialiser()
+    drapeauDuJourOuvert.leve = false
     drapeauDeLaCouverture.leve = true
     faux.controlesReleves = [OCTOBRE_OUVERT]
     rendre()

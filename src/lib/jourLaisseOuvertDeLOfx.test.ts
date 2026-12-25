@@ -21,8 +21,8 @@ const FEVRIER: OfxAControler = {
 const JANVIER_CONTROLE: ControleVoisin = { source_fichier: 'janvier.ofx', coherent: true, periode_debut: '2027-01-01', periode_fin: '2027-01-30', solde_final: 1_300 }
 
 describe('le jour laissé ouvert, au premier fichier', () => {
-  it('le drapeau est baissé jusqu’à la réponse du cabinet', () => {
-    expect(JOUR_LAISSE_OUVERT_DIT_PREVU).toBe(false)
+  it('le drapeau est levé depuis la réponse (B) du cabinet du 25/12/2026', () => {
+    expect(JOUR_LAISSE_OUVERT_DIT_PREVU).toBe(true)
   })
 
   it('enchaîné au relevé de décembre, contrôlé jusqu’au 30 : le 31 reste ouvert, dit', () => {
