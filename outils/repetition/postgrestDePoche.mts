@@ -14,8 +14,17 @@
 // `ilike`, `in`, `is`, `not`, `filter`, `match`, un `or` de ces filtres, un filtre sur une colonne embarquée (`table.colonne`),
 // `order`, `range`, `limit`, `maybeSingle`, `single`, `head`, `insert`, `update`, `delete` ; et `rpc`, la fonction appelée par
 // ses arguments nommés, sous le même rôle et le même jeton (un ensemble rendu en tableau, une valeur en valeur). Toute autre
-// forme LÈVE : un appel que le client ne sait pas traduire ne se devine pas. Le stockage n'est pas branché (une erreur rendue,
-// que la lecture et le dépôt des logos disent comme un refus) ; `auth` et `functions` lèvent.
+// forme LÈVE : un appel que le client ne sait pas traduire ne se devine pas.
+//
+// LE STOCKAGE (25/12/2026, les gestes de janvier) : la réplique porte `storage.objects`, ses policies et ses seaux, mais pas le
+// service de stockage de Supabase. Le faux joue ce que ce service fait d'une demande — une ligne de `storage.objects` écrite, lue
+// ou retirée SOUS LA SESSION du compte (le rôle `authenticated` et ses revendications), donc sous les vraies policies du seau
+// (le premier segment du chemin, le dossier, `fichier_de_ses_depots`, l'orphelin du déposant…) ; la borne de taille et les types
+// admis du seau (`storage.buckets`, que le service juge avant d'écrire) ; un nom déjà pris refusé (409) ; un retrait qui ne rend
+// que les objets que la policy a laissé retirer (le service lève `storage.allow_delete_query` en local, comme ici). Les OCTETS
+// vivent en mémoire, sous le seau et le nom : la réplique ne les garde pas. Les erreurs ont la forme de storage-js
+// (`StorageApiError` : `message`, `status`, `statusCode`, sans `code`). `auth.getUser` rend le compte branché ; `functions.invoke`
+// passe à la fonction que l'outil branche (`brancherLesFonctions`), sinon lève.
 import { spawnSync } from 'node:child_process'
 
 let adresse: string | null = null
@@ -382,19 +391,124 @@ class Appel extends Requete {
   }
 }
 
-const sansStockage = { message: 'Le stockage n’est pas branché sur la réplique (postgrestDePoche).', code: 'XX000', details: null, hint: null }
+// ── Le stockage ─────────────────────────────────────────────────────────────────────────────────────────────────────
+/** Les octets de chaque objet déposé, sous `seau/nom` : ce que la réplique ne garde pas. */
+export const octetsDuStockage = new Map<string, Uint8Array>()
+interface ErreurDuStockage { name: 'StorageApiError'; message: string; status: number; statusCode: string }
+const erreurDuStockage = (status: number, message: string): ErreurDuStockage => ({ name: 'StorageApiError', message, status, statusCode: String(status) })
+
+/** Une requête SQL du stockage, sous la session branchée ; sa dernière ligne de sortie, lue en JSON. */
+function sqlDuStockage(sql: string): { valeur: unknown; erreur: Erreur | null } {
+  const { sortie, erreur } = jouer(sql)
+  if (erreur) return { valeur: null, erreur }
+  return { valeur: JSON.parse(sortie.split('\n').filter((l) => l.trim() !== '').at(-1) ?? 'null'), erreur: null }
+}
+
+/** Le seau tel que le service le lit (sous sa clé, hors de la session) : sa borne de taille et ses types admis. */
+function regleDuSeau(seau: string): { taille: number | null; types: string[] | null } | null {
+  const garde = compte
+  compte = null
+  try {
+    const { valeur, erreur } = sqlDuStockage(`select json_build_object('taille', file_size_limit, 'types', allowed_mime_types) from storage.buckets where id = ${litteral(seau)}`)
+    if (erreur) throw new Error(`postgrestDePoche : seau illisible (${erreur.message})`)
+    return valeur as { taille: number | null; types: string[] | null } | null
+  } finally { compte = garde }
+}
+
+function seauDuStockage(seau: string) {
+  const cle = (nom: string) => `${seau}/${nom}`
+  const ou = (nom: string) => `bucket_id = ${litteral(seau)} and name = ${litteral(nom)}`
+  return {
+    async upload(nom: string, corps: Blob | ArrayBuffer | Uint8Array, options?: { contentType?: string; upsert?: boolean }) {
+      if (options?.upsert) throw new Error('postgrestDePoche : un dépôt qui écrase n’est pas traduit (aucun seau ne l’ouvre)')
+      const octets = corps instanceof Blob ? new Uint8Array(await corps.arrayBuffer()) : corps instanceof Uint8Array ? corps : new Uint8Array(corps)
+      const type = options?.contentType ?? (corps instanceof Blob && corps.type !== '' ? corps.type : 'text/plain;charset=UTF-8')
+      const regle = regleDuSeau(seau)
+      if (regle === null) return { data: null, error: erreurDuStockage(404, 'Bucket not found') }
+      if (regle.taille !== null && octets.byteLength > regle.taille) return { data: null, error: erreurDuStockage(413, 'The object exceeded the maximum allowed size') }
+      if (regle.types !== null && !regle.types.includes(type.split(';')[0].trim())) return { data: null, error: erreurDuStockage(415, `mime type ${type} is not supported`) }
+      const proprietaire = compte === null ? 'null' : litteral(compte)
+      const { valeur, erreur } = sqlDuStockage(`insert into storage.objects (bucket_id, name, owner, owner_id, metadata) values (${litteral(seau)}, ${litteral(nom)}, ${proprietaire}, ${proprietaire}, ${dollar(JSON.stringify({ size: octets.byteLength, mimetype: type }))}::jsonb) returning json_build_object('id', id)`)
+      if (erreur) {
+        if (erreur.code === '23505') return { data: null, error: erreurDuStockage(409, 'The resource already exists') }
+        if (erreur.code === '42501') return { data: null, error: erreurDuStockage(403, 'new row violates row-level security policy') }
+        return { data: null, error: erreurDuStockage(400, erreur.message) }
+      }
+      octetsDuStockage.set(cle(nom), octets)
+      journal.push({ cible: `stockage:${seau}:upload`, sql: nom, lignes: 1, code: null, message: null })
+      return { data: { id: (valeur as { id: string }).id, path: nom, fullPath: cle(nom) }, error: null }
+    },
+    async download(nom: string) {
+      const { valeur, erreur } = sqlDuStockage(`select json_build_object('n', count(*), 'type', max(metadata->>'mimetype')) from storage.objects where ${ou(nom)}`)
+      if (erreur) return { data: null, error: erreurDuStockage(400, erreur.message) }
+      const v = valeur as { n: number; type: string | null }
+      const octets = octetsDuStockage.get(cle(nom))
+      if (v.n === 0 || octets === undefined) return { data: null, error: erreurDuStockage(400, 'Object not found') }
+      return { data: new Blob([octets.slice()], { type: v.type ?? '' }), error: null }
+    },
+    async list(prefixe = '', options?: { limit?: number; offset?: number }) {
+      const base = prefixe === '' ? '' : `${prefixe.replace(/\/$/, '')}/`
+      const motif = `${base.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_')}%`
+      const { valeur, erreur } = sqlDuStockage(`select coalesce(json_agg(name order by name), '[]') from storage.objects where bucket_id = ${litteral(seau)} and name like ${litteral(motif)}`)
+      if (erreur) return { data: null, error: erreurDuStockage(400, erreur.message) }
+      // Un niveau sous le préfixe, comme le service : les objets (un identifiant), puis les dossiers (sans identifiant).
+      const entrees = new Map<string, { name: string; id: string | null; metadata: object | null }>()
+      for (const nom of valeur as string[]) {
+        const [premier, ...suite] = nom.slice(base.length).split('/')
+        if (suite.length === 0) entrees.set(premier, { name: premier, id: `objet:${nom}`, metadata: {} })
+        else if (!entrees.has(premier)) entrees.set(premier, { name: premier, id: null, metadata: null })
+      }
+      const tout = [...entrees.values()].sort((a, b) => a.name.localeCompare(b.name))
+      const debut = options?.offset ?? 0
+      return { data: tout.slice(debut, debut + (options?.limit ?? 100)), error: null }
+    },
+    async remove(noms: string[]) {
+      if (noms.length === 0) return { data: [], error: null }
+      const { valeur, erreur } = sqlDuStockage(`set local storage.allow_delete_query = 'true';\nwith r as (delete from storage.objects where bucket_id = ${litteral(seau)} and name in (${noms.map(litteral).join(', ')}) returning name) select coalesce(json_agg(json_build_object('name', name)), '[]') from r`)
+      if (erreur) return { data: null, error: erreurDuStockage(400, erreur.message) }
+      const retires = valeur as { name: string }[]
+      for (const r of retires) octetsDuStockage.delete(cle(r.name))
+      journal.push({ cible: `stockage:${seau}:remove`, sql: noms.join(','), lignes: retires.length, code: null, message: null })
+      return { data: retires, error: null }
+    },
+  }
+}
+
+/** Les objets d'un seau sous un préfixe, lus en superutilisateur (le compte rendu de l'outil, hors de toute policy). */
+export function objetsDuStockage(base: string, seau: string, prefixe: string): string[] {
+  const garde = { adresse, compte }
+  adresse = base
+  compte = null
+  try {
+    const { valeur, erreur } = sqlDuStockage(`select coalesce(json_agg(name order by name), '[]') from storage.objects where bucket_id = ${litteral(seau)} and starts_with(name, ${litteral(prefixe)})`)
+    if (erreur) throw new Error(`postgrestDePoche : stockage illisible (${erreur.message})`)
+    return valeur as string[]
+  } finally { adresse = garde.adresse; compte = garde.compte }
+}
+
+// ── Les fonctions ───────────────────────────────────────────────────────────────────────────────────────────────────
+/** Une fonction branchée : la réponse HTTP qu'elle rend au corps reçu, sous le compte de la session. */
+export type FonctionDePoche = (slug: string, corps: unknown, compte: string | null) => Promise<Response>
+let fonctions: FonctionDePoche | null = null
+/** La fonction que `functions.invoke` appelle (une Edge Function chargée par l'outil), ou nulle : `invoke` lève alors. */
+export function brancherLesFonctions(f: FonctionDePoche | null): void { fonctions = f }
+
+/** `functions.invoke` de supabase-js : le corps rendu sur un 2xx ; sinon `FunctionsHttpError`, la réponse en `context`. */
+async function invoquer(slug: string, options?: { body?: unknown }) {
+  if (fonctions === null) throw new Error(`postgrestDePoche : aucune fonction branchée pour « ${slug} »`)
+  const reponse = await fonctions(slug, options?.body, compte)
+  if (!reponse.ok) return { data: null, error: { name: 'FunctionsHttpError', message: 'Edge Function returned a non-2xx status code', context: reponse } }
+  return { data: (reponse.headers.get('content-type') ?? '').includes('json') ? await reponse.json() : await reponse.text(), error: null }
+}
 
 export const supabase = {
   from: (table: string) => new Requete(table),
-  storage: {
-    from: () => ({
-      download: async () => ({ data: null, error: sansStockage }),
-      upload: async () => ({ data: null, error: sansStockage }),
-      list: async () => ({ data: null, error: sansStockage }),
-      remove: async () => ({ data: null, error: sansStockage }),
-    }),
-  },
+  storage: { from: (seau: string) => seauDuStockage(seau) },
   rpc: (fonction: string, args: Record<string, unknown> = {}, options?: { count?: string; head?: boolean }) => new Appel(fonction, args, options),
-  get auth(): never { throw new Error('postgrestDePoche : « auth » non traduit') },
-  get functions(): never { throw new Error('postgrestDePoche : « functions » non traduit') },
+  auth: {
+    getUser: async () => (compte === null
+      ? { data: { user: null }, error: { name: 'AuthSessionMissingError', message: 'Auth session missing!', status: 400 } }
+      : { data: { user: { id: compte } }, error: null }),
+  },
+  functions: { invoke: invoquer },
 }

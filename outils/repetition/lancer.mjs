@@ -6,6 +6,7 @@
 // Le client de la base (src/lib/supabase.ts, qui lève sans variables d'environnement) est remplacé, à la résolution, par le
 // PostgREST de poche (postgrestDePoche.mts) : la sauvegarde et la restauration de l'application (lib/sauvegardeDonnees.ts)
 // parlent alors à la réplique, sous le compte que l'outil branche.
+import { pathToFileURL } from 'node:url'
 import { runnerImport } from 'vite'
 
 const outil = process.argv.includes('--lectures') ? './lecturesParProfil.mts'
@@ -21,4 +22,20 @@ const pocheAuLieuDuClient = {
     return r?.id === client ? poche : null
   },
 }
-await runnerImport(new URL(outil, import.meta.url).pathname, { configFile: false, logLevel: 'error', plugins: [pocheAuLieuDuClient] })
+// LE TRAVAILLEUR DE PDF.JS (25/12/2026, les gestes de janvier). Les écrans le nomment par `pdfjs-dist/build/pdf.worker.min.mjs?url` ;
+// hors du navigateur, Vite rend une adresse de son serveur (`/@fs/…`) que pdf.js ne sait pas importer, et toute lecture d'un PDF
+// (le refus d'un bordereau au dépôt, BOR6) rendait « illisible ». L'adresse du fichier lui-même, que Node importe.
+const travailleurDePdfJs = {
+  name: 'travailleur-de-pdfjs',
+  enforce: 'pre',
+  async resolveId(source, importer, options) {
+    if (source !== 'pdfjs-dist/build/pdf.worker.min.mjs?url') return null
+    const r = await this.resolve('pdfjs-dist/build/pdf.worker.min.mjs', importer, { ...options, skipSelf: true })
+    return r ? `\0travailleur-de-pdfjs:${r.id}` : null
+  },
+  load(id) {
+    if (!id.startsWith('\0travailleur-de-pdfjs:')) return null
+    return `export default ${JSON.stringify(pathToFileURL(id.slice('\0travailleur-de-pdfjs:'.length)).href)}`
+  },
+}
+await runnerImport(new URL(outil, import.meta.url).pathname, { configFile: false, logLevel: 'error', plugins: [pocheAuLieuDuClient, travailleurDePdfJs] })

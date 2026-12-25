@@ -621,6 +621,16 @@ function groupesDeMilliersBienFormes(entier: string, separateurDecimal: string):
 // n'importe où. Même contrôle que `dateExiste` dans src/lib/csv.ts — jour 0 du mois suivant = dernier
 // jour du mois visé, en UTC donc insensible au fuseau.
 function toIsoDate(year: number, month: number, day: number): string | null {
+  const iso = dateDuCalendrier(year, month, day)
+  return iso === null || dateFuture(iso) ? null : iso
+}
+
+// LA DATE DU CALENDRIER, SANS LE REFUS DU FUTUR : la date d'une PIÈCE ne peut pas être à venir (`toIsoDate`), celle d'une
+// ÉCHÉANCE d'un avis de cotisations l'est presque toujours — l'avis arrive avant ses prélèvements (répétition en base des gestes
+// de janvier, 25/12/2026 : déposé le 20 janvier, l'échéancier de l'année de l'Urssaf ne proposait que son 5 janvier, et la
+// section « PRÉVISIONNEL » de la CARPIMKO, que ce commentaire dit prélevée dès janvier, rien d'autre que son mois passé). Les
+// deux lectures d'un avis (`lectureEcheancierEnLigne`, `lectureEcheancierParLignes`) passent par elle seule.
+function dateDuCalendrier(year: number, month: number, day: number): string | null {
   // L'ANNÉE DOIT TENIR SUR QUATRE CHIFFRES, et ce n'est pas une coquetterie de format : c'est la
   // précondition dont `dateFuture` a besoin. Celui-ci compare des CHAÎNES (`iso > limite`), ce qui
   // n'ordonne correctement que des années de même longueur — « 12345-01-01 » se compare comme
@@ -635,8 +645,7 @@ function toIsoDate(year: number, month: number, day: number): string | null {
   if (!Number.isInteger(year) || year < 1000 || year > 9999) return null
   if (month < 1 || month > 12 || day < 1) return null
   if (day > new Date(Date.UTC(year, month, 0)).getUTCDate()) return null
-  const iso = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`
-  return dateFuture(iso) ? null : iso
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`
 }
 
 // Une pièce comptable ne peut pas être datée du futur : ce qu'on lit alors est une date de validité,
@@ -1512,7 +1521,7 @@ function lectureEcheancierEnLigne(lignes: string[]): { date: string; montant: nu
   while ((m = regex.exec(texte))) {
     const mois = MOIS_FR[m[2].toUpperCase()]
     const montant = parseFloat(m[4].replace(/\s/g, "").replace(",", "."))
-    const date = mois ? toIsoDate(+m[3], +mois, +m[1]) : null
+    const date = mois ? dateDuCalendrier(+m[3], +mois, +m[1]) : null
     if (date && !Number.isNaN(montant)) {
       echeances.push({ date, montant, previsionnel: idxPrevisionnel !== -1 && m.index >= idxPrevisionnel })
     }
@@ -1552,7 +1561,7 @@ function lectureEcheancierParLignes(lignes: string[]): { date: string; montant: 
     if (!mois) continue
     const montant = montantEuros(lignes[i + 3]) ?? montantEuros(lignes[i + 2])
     if (montant == null) continue
-    const date = toIsoDate(+annee, +mois, +m[1])
+    const date = dateDuCalendrier(+annee, +mois, +m[1])
     if (date) echeances.push({ date, montant, previsionnel: false })
   }
   return echeances

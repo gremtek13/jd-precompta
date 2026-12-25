@@ -54,6 +54,11 @@
 // de 2027, le serveur de la réplique ET le lanceur sous libfaketime (paquet `faketime`), par exemple :
 //     pg_ctl … stop, puis env LD_PRELOAD=/usr/lib/x86_64-linux-gnu/faketime/libfaketimeMT.so.1 FAKETIME="@2027-01-20 10:00:00" pg_ctl … start,
 //     et le même préfixe devant `node outils/repetition/lancer.mjs …` ; l'étape 13 prouve alors la restauration des deux exercices.
+// (12j, sauf `--sans-janvier`) Les gestes de janvier 2027 (gestesDeJanvier.mts) : un lot de trente fichiers importé par le cabinet
+// (deux copies, un bordereau refusé), rejoué, puis deux sessions sur un même lot ; le relevé OFX déposé par le praticien ; l'avis
+// de l'Urssaf qui porte un numéro de sécurité sociale (extract-piece levée, puis servie), l'avis de la CARPIMKO et sa prévisionnelle
+// remplacée par l'appel définitif, les prélèvements de janvier rapprochés et écrits — le stockage et la lecture simulés (en tête du
+// module), l'exercice validé relu sans changement.
 // Le récit : HISTORIQUE.md, « LA RÉPÉTITION D'UNE ANNÉE, EN BASE ».
 
 import { spawnSync } from 'node:child_process'
@@ -139,6 +144,7 @@ import { COMPTE_AU_PLAN_GENERAL_EN_BASE_PREVU, refusDesComptesALaRestauration } 
 import { REGISTRE_SANS_PART_EN_BASE_PREVU, refusDesPairesALaRestauration } from '../../src/lib/registreSansPartPersonnelle'
 import { refusDesNaturesTaxablesALaRestauration } from '../../src/lib/franchiseDesRecettesTaxables'
 import { brancherLaPoche, supabase as poche } from './postgrestDePoche.mts'
+import { jouerLesGestesDeJanvier } from './gestesDeJanvier.mts'
 import { lireTout, type TrancheLue } from '../../src/lib/lectureComplete'
 import {
   RELEVE_CHANGE_DEPUIS_L_APERCU, memesLignes, phraseDeLaRelectureIncomplete, phraseDesPiecesEcritesDepuisLaLecture, piecesEcritesDepuisLaLecture,
@@ -1158,6 +1164,8 @@ if (valide.ok) {
 // frais » saisit, et la case des seuils propres entrent par la porte de la restauration (le super-administrateur jetable de 13a,
 // créé ici). La facture est datée du 2 janvier : celle du 5 janvier (13d) suit dans la même série.
 const SUPER = `${RUN}-0000-4000-9000-000000000004`
+/** Les prélèvements de janvier de l'exercice ouvert après la validation (12o les porte au relevé, 12j les rapproche). */
+const PRELEVEMENTS_DE_JANVIER = { urssaf: { date: `${ANNEE + 2}-01-05`, montant: -312 }, carpimko: { date: `${ANNEE + 2}-01-12`, montant: -418 } }
 const AVEC_NEUVES = !args.includes('--sans-neuves')
 if (valide.ok && AVEC_NEUVES) {
   const an = ANNEE + 1
@@ -1872,7 +1880,11 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
     await importerOfx(`releve-${an}-12-a-ofx-enchaine.ofx`, fichier(`${an}-12-01`, `${an}-12-15`, `${an}-12-16`, dec1).octets, { entrent: dec1, controle: { du: `${an}-12-01`, au: `${an}-12-15`, coherent: true, convention: 'matin' } })
     const dec2 = [{ date: `${an}-12-22`, libelle: 'VIR SEPA HONORAIRES 12', montant: 324.4 }, { date: `${an}-12-31`, libelle: 'FRAIS TENUE DE COMPTE', montant: -12.5 }]
     await importerOfx(`releve-${an}-12-b-ofx-enchaine.ofx`, fichier(`${an}-12-16`, `${an}-12-31`, `${an + 1}-01-02`, dec2).octets, { entrent: dec2, controle: { du: `${an}-12-16`, au: `${an}-12-31`, coherent: true, convention: 'matin' } })
-    const janvier27 = [{ date: `${an + 1}-01-06`, libelle: 'REMISE CHEQUES 270106', montant: 512 }, { date: `${an + 1}-01-09`, libelle: 'PRLV LOYER CABINET', montant: -700 }]
+    // Les prélèvements de janvier de l'Urssaf et de la CARPIMKO : les gestes de janvier (12j) les rapprochent des échéances que leurs
+    // avis créent ; rien de 2026 ne les lit.
+    const janvier27 = [{ date: `${an + 1}-01-06`, libelle: 'REMISE CHEQUES 270106', montant: 512 }, { date: `${an + 1}-01-09`, libelle: 'PRLV LOYER CABINET', montant: -700 },
+      { date: PRELEVEMENTS_DE_JANVIER.urssaf.date, libelle: 'PRLV SEPA URSSAF COTISATIONS', montant: PRELEVEMENTS_DE_JANVIER.urssaf.montant },
+      { date: PRELEVEMENTS_DE_JANVIER.carpimko.date, libelle: 'PRLV SEPA CARPIMKO', montant: PRELEVEMENTS_DE_JANVIER.carpimko.montant }]
     await importerOfx(nomDe(`${an + 1}-01`), fichier(`${an + 1}-01-01`, `${an + 1}-01-15`, `${an + 1}-01-16`, janvier27).octets, { entrent: janvier27, controle: { du: `${an + 1}-01-01`, au: `${an + 1}-01-15`, coherent: true, convention: 'matin' } })
     // Le relevé de l'année, de bout en bout : les jours couverts par des relevés qui tiennent, du 01/01 au 15/01 de l'année suivante.
     const fin = ecranDuCompte()
@@ -1969,6 +1981,23 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
       const lu27 = lire()
       const e27 = ecranDeValidation(an + 1, [ANNEE, an], lu27, await citationsDe(lu27, [ANNEE, an]))
       console.log(`  l’écran de ${an + 1} (rien n’y est encore écrit) : ${e27.etat.prealables.filter((p) => p.bloquant).map((p) => `${p.id} (${p.message.slice(0, 160)})`).join(' | ') || 'aucun bloquant'} ; écarts de la concordance : ${ecartsDe(e27.concordance).join(' | ') || 'aucun'}`)
+
+      // 12j. Les gestes de janvier (gestesDeJanvier.mts) : l'import en lot, le dépôt du praticien, l'échéancier tiré d'un avis, sur
+      // l'exercice ouvert ; puis l'exercice validé relu, qui n'a pas bougé, et l'écran de 2027 qui compte ce qu'ils ont écrit.
+      if (args.includes('--sans-janvier') || args.includes('--sans-ofx')) console.log('12j. les gestes de janvier : non joués')
+      else {
+        const valide26 = requete(`select md5(row_to_json(x)::text) from exercices_valides x where dossier_id = '${DOSSIER}' and annee = ${an}`)
+        await jouerLesGestesDeJanvier({
+          adresse: adresse!, dossier: DOSSIER, chef: CHEF, run: RUN, an: an + 1, requete, constat, plan: PLAN, mode: MODELE.mode,
+          prelevements: PRELEVEMENTS_DE_JANVIER,
+        })
+        if (requete(`select md5(row_to_json(x)::text) from exercices_valides x where dossier_id = '${DOSSIER}' and annee = ${an}`) !== valide26) constat(`12j. l’exercice validé de ${an} a changé`)
+        if (v26.ok && requete(`select verifier_exercice_valide('${DOSSIER}', ${an})::text`) !== 'true') constat(`12j. l’empreinte de l’exercice validé de ${an} ne se vérifie plus`)
+        const lu27j = lire()
+        const e27j = ecranDeValidation(an + 1, [ANNEE, an], lu27j, await citationsDe(lu27j, [ANNEE, an]))
+        console.log(`  l’écran de ${an + 1} après eux : ${e27j.etat.prealables.map((p) => `${p.bloquant ? '[bloquant] ' : ''}${p.id}`).join(', ') || 'aucun préalable'} ; BT ${e27j.valeurs.get('BT') ?? 0}, BK ${e27j.valeurs.get('BK') ?? 0}`)
+        if (e27j.etat.prealables.some((p) => /^(cotisations-sans-ecriture|desynchronisees|ecritures-desequilibrees)$/.test(p.id))) constat(`12j. l’écran de ${an + 1} dit les cotisations de janvier mal écrites`)
+      }
     }
   }
 }
@@ -1987,7 +2016,8 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
 // l'union des clés), sous un super-administrateur jetable, dans la base même, déclencheurs compris. Une ligne partagée (une
 // catégorie commune) s'écrit SEULEMENT si sa clé manque, comme `restaurerSauvegarde` (lib/sauvegardeDonnees.ts) : sous les
 // identifiants de la production (REPBASE-Q1), aucune ne s'écrit, et le compte des communes ne bouge pas. Les fichiers du
-// stockage ne sont pas joués.
+// stockage ne sont pas restaurés (une sauvegarde n'en porte pas) ; leur retrait par la suppression du dossier se joue sur le faux
+// stockage du PostgREST de poche depuis 12j.
 if (valide.ok && !args.includes('--sans-restauration')) {
   // Chaque exercice validé du dossier : 2025, et 2026 quand 12v l'a validé (sous une horloge de 2027). La garde du départ les
   // nomme tous, un paquet par exercice, et la restauration se prouve sur chacun (l'empreinte et le FEC relu, à l'octet).

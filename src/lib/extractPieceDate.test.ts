@@ -39,6 +39,8 @@ function extraireDeLEdgeFunction() {
 
   prendre('function toIsoDate(year: number, month: number, day: number): string | null {',
           'function toIsoDate(year, month, day) {')
+  prendre('function dateDuCalendrier(year: number, month: number, day: number): string | null {',
+          'function dateDuCalendrier(year, month, day) {')
   prendre('function dateFuture(iso: string): boolean {', 'function dateFuture(iso) {')
   prendre('function sansAccents(s: string): string {', 'function sansAccents(s) {')
   prendre('function datesDeLaLigne(ligne: string, anneeReference: number): string[] {',
