@@ -16,8 +16,10 @@
 -- changement de la base (un verrou, une contrainte) le fait passer EN FAUTE, et c'est voulu : l'établissement se refait.
 --   a.  deux « Associer » du même mouvement, deux pièces : B attend A, puis ne met à jour aucune ligne — un seul rapprochement.
 --   a2. deux « Associer » de deux mouvements, la même pièce : rien n'attend, la pièce est payée deux fois.
---   b.  « Associer » d'une pièce et son paiement par la caisse du praticien : rien n'attend, la pièce est payée deux fois.
---   b2. … la caisse après le rapprochement déjà validé, sans course : la base l'accepte aussi.
+--   b.  « Associer » d'une pièce et son paiement par la caisse du praticien : rien n'attend, la pièce est payée deux fois ; sous
+--       la préparée 74, le paiement attend le rapprochement, puis se refuse (la pièce payée une fois).
+--   b2. … la caisse après le rapprochement déjà validé, sans course : la base l'accepte aussi ; sous la 74, elle le refuse.
+--   b3. … dans l'autre ordre, la caisse d'abord : payée deux fois ; sous la 74, « Associer » attend le paiement, puis passe.
 --   c.  deux saisies de caisse du même mois qui, ensemble, la videraient : B attend A (le verrou `jd.caisse`), puis est refusé.
 --   d.  « Corriger » un paiement en espèces pendant une saisie du mois : B attend A, puis est refusé ; la caisse tient.
 --   e.  le même relevé importé de deux sessions : B attend A au contrôle (l'unique `(dossier_id, source_fichier)`), six
@@ -65,6 +67,11 @@ declare
   client constant text := '83dfdfdd-8d8a-4cb6-a791-8443e60e1d3b';
   dossier_test constant text := '001c7ed7-c23b-4590-901e-693489f8af24';
   cabinet uuid := (select cabinet_id from dossiers where id = '001c7ed7-c23b-4590-901e-693489f8af24');
+  -- La préparée 74 (`caisse_hors_des_pieces_reglees_par_le_releve`) en base : b et b2 se disent sous elle — b, le paiement attend
+  -- le rapprochement (le verrou exclusif de la pièce contre le verrou partagé de la n° 57), puis se refuse ; b2 se refuse.
+  sous_74 constant boolean := exists (select 1 from pg_proc x
+    where x.oid = to_regprocedure('public.regler_piece_par_la_caisse(uuid, uuid, date, numeric)')
+      and position('réglerait deux fois' in x.prosrc) > 0);
   -- Les gestes tels que l'application les envoie, et leurs pièces d'essai.
   associer constant text := $q$with u as (update lignes_bancaires set statut = 'rapprochee', piece_id = '{P}' where id = '{L}' and statut = 'non_rapprochee' returning 1) select count(*)::text from u$q$;
   associer_mute constant text := $q$with u as (update lignes_bancaires set statut = 'rapprochee', piece_id = '{P}' where id = '{L}' returning 1) select count(*)::text from u$q$;
@@ -148,21 +155,30 @@ begin
       'b', replace(replace(associer, '{L}', '{L2}'), '{P}', '{P1}'), 'role_b', 'chef',
       'etat', $q$select count(*)::text from lignes_bancaires where piece_id = '{P1}' and statut = 'rapprochee'$q$,
       'bloque', false, 'issue', 'ok:1', 'attendu', '2', 'genre', 'controle'),
-    jsonb_build_object('n', 'b. « Associer » d''une pièce (le cabinet) et son paiement par la caisse (le praticien) : rien n''attend (deux verrous partagés de la pièce), payée deux fois — pieces-payees-en-trop',
+    jsonb_build_object('n', 'b. « Associer » d''une pièce (le cabinet) et son paiement par la caisse (le praticien) : rien n''attend (deux verrous partagés de la pièce), payée deux fois — pieces-payees-en-trop ; sous la préparée 74, B attend A (le verrou exclusif de la pièce), puis est refusé',
       'semis', caisse_100 || replace(replace(replace(piece, '{X}', '{P1}'), '{M}', '40'), '{J}', '2026-03-01')
                || replace(replace(replace(mouvement, '{X}', '{L1}'), '{M}', '-40'), '{J}', '2026-03-05'),
       'a', replace(replace(associer, '{L}', '{L1}'), '{P}', '{P1}'), 'role_a', 'chef',
       'b', $q$select (regler_piece_par_la_caisse('{D}', '{P1}', '2026-03-05', -40)).genre$q$, 'role_b', 'client',
       'etat', $q$select (select count(*) from lignes_bancaires where piece_id = '{P1}' and statut = 'rapprochee') || '+' || (select count(*) from operations_caisse where piece_id = '{P1}' and retire_le is null)$q$,
-      'bloque', false, 'issue', 'ok:paiement', 'attendu', '1+1', 'genre', 'controle'),
-    jsonb_build_object('n', 'b2. … le paiement par la caisse d''une pièce que le relevé règle déjà, sans course : la base l''accepte aussi (son contrôle 9 bis ne refuse qu''un reste sous l''écart d''alignement)',
+      'bloque', sous_74, 'issue', case when sous_74 then 'refus:Ton cabinet a déjà enregistré le règlement de cette pièce' else 'ok:paiement' end,
+      'attendu', case when sous_74 then '1+0' else '1+1' end, 'genre', 'controle'),
+    jsonb_build_object('n', 'b2. … le paiement par la caisse d''une pièce que le relevé règle déjà, sans course : la base l''accepte aussi (son contrôle 9 bis ne refuse qu''un reste sous l''écart d''alignement) ; sous la préparée 74, elle le refuse (8 bis)',
       'semis', caisse_100 || replace(replace(replace(piece, '{X}', '{P1}'), '{M}', '40'), '{J}', '2026-03-01')
                || replace(replace(replace(mouvement, '{X}', '{L1}'), '{M}', '-40'), '{J}', '2026-03-05')
                || $q$update lignes_bancaires set statut = 'rapprochee', piece_id = '{P1}' where id = '{L1}';$q$,
       'a', $q$select 'rien'::text$q$, 'role_a', 'chef',
       'b', $q$select (regler_piece_par_la_caisse('{D}', '{P1}', '2026-03-05', -40)).genre$q$, 'role_b', 'client',
       'etat', $q$select (select count(*) from lignes_bancaires where piece_id = '{P1}' and statut = 'rapprochee') || '+' || (select count(*) from operations_caisse where piece_id = '{P1}' and retire_le is null)$q$,
-      'bloque', false, 'issue', 'ok:paiement', 'attendu', '1+1', 'genre', 'controle'),
+      'bloque', false, 'issue', case when sous_74 then 'refus:Ton cabinet a déjà enregistré le règlement de cette pièce' else 'ok:paiement' end,
+      'attendu', case when sous_74 then '1+0' else '1+1' end, 'genre', 'controle'),
+    jsonb_build_object('n', 'b3. … dans l''autre ordre : le paiement par la caisse (le praticien), puis « Associer » (le cabinet) : la pièce payée deux fois — le relevé ne juge pas la caisse, pieces-payees-en-trop ; sous la préparée 74, B attend A (le verrou exclusif de la pièce), puis passe',
+      'semis', caisse_100 || replace(replace(replace(piece, '{X}', '{P1}'), '{M}', '40'), '{J}', '2026-03-01')
+               || replace(replace(replace(mouvement, '{X}', '{L1}'), '{M}', '-40'), '{J}', '2026-03-05'),
+      'a', $q$select (regler_piece_par_la_caisse('{D}', '{P1}', '2026-03-05', -40)).genre$q$, 'role_a', 'client',
+      'b', replace(replace(associer, '{L}', '{L1}'), '{P}', '{P1}'), 'role_b', 'chef',
+      'etat', $q$select (select count(*) from lignes_bancaires where piece_id = '{P1}' and statut = 'rapprochee') || '+' || (select count(*) from operations_caisse where piece_id = '{P1}' and retire_le is null)$q$,
+      'bloque', sous_74, 'issue', 'ok:1', 'attendu', '1+1', 'genre', 'controle'),
     jsonb_build_object('n', 'c. deux saisies du mois (le praticien, puis le cabinet) qui ensemble videraient la caisse : B attend A (jd.caisse), puis est refusé ; une seule opération',
       'semis', caisse_100,
       'a', replace(prelevement_client, '{M}', '80'), 'role_a', 'client',

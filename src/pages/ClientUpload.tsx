@@ -43,6 +43,11 @@ import { HONORAIRES_DEPOSES_ILLISIBLES, motDuClientPourLaPiece } from '../lib/de
 import PaiementParMaCaisse from './PaiementParMaCaisse'
 import { useDroitsAffiches } from '../context/OptionsDuCabinetContext'
 import { CAISSE_DU_CLIENT_EXPORTEE, maCaisseOuverte, refusDuGesteDeCaisse } from '../lib/caisseClient'
+import type { AchatsReglesLus } from '../lib/achatsReglesParLeReleve'
+import {
+  ESPECES_SUR_UNE_PIECE_REGLEE, especesRefuseesParLeReleve, lireLesReglementsDuReleve, motifDesReglementsDuReleve,
+  REGLEMENTS_DU_RELEVE_ILLISIBLES, reglementsDuReleveDeMesPieces, reglementsDuReleveDemandes,
+} from '../lib/especesSurUnePieceRegleeParLeReleve'
 import { lireLaCaisseDuClient, type LectureDeLaCaisseDuClient } from '../lib/caisseClientLecture'
 import { finDePhrase } from '../lib/messageErreur'
 import type { SaisieDuReglement } from '../lib/paiementParLaCaisse'
@@ -243,6 +248,13 @@ export default function ClientUpload() {
   // porte par son nom ; especesDuClientHorsDesReprises.test.ts le confronte à `FONCTION_DES_PIECES_HORS_DE_LA_CAISSE`.
   const lireHorsDeLaCaisse = (id: string) =>
     lireLesPiecesHorsDeLaCaisse(supabase.rpc('pieces_hors_de_la_caisse_du_client', { p_dossier_id: id }))
+  // LES FACTURES D'ACHAT QUE LE RELEVÉ RÈGLE DÉJÀ (COURSES2-Q1, lib/especesSurUnePieceRegleeParLeReleve.ts) : la lecture de « Mes
+  // achats », sous ses cases (« Achats » et « Dossier »), pour ne pas proposer de les payer en espèces — payées deux fois sinon.
+  // Lue avec la caisse, gardée AVEC la société lue ; sans les cases, rien ne se lit et « Mes pièces » est celle d'hier.
+  const reglementsDemandes = reglementsDuReleveDemandes(caisseOuverte, droits)
+  const [reglementsLus, setReglementsLus] = useState<{ dossierId: string; lecture: AchatsReglesLus } | null>(null)
+  const lireLesReglements = (id: string) =>
+    lireLesReglementsDuReleve(supabase.rpc('achats_regles_par_le_releve', { p_dossier_id: id }))
   useEffect(() => {
     if (!dossierId || !caisseOuverte) return
     let annule = false
@@ -250,19 +262,24 @@ export default function ClientUpload() {
     if (especesHorsDesReprises) {
       lireHorsDeLaCaisse(dossierId).then((lecture) => { if (!annule) setHorsDeLaCaisseLue({ dossierId, lecture }) })
     }
+    if (reglementsDemandes) {
+      lireLesReglements(dossierId).then((lecture) => { if (!annule) setReglementsLus({ dossierId, lecture }) })
+    }
     return () => { annule = true }
-  }, [dossierId, caisseOuverte, anneeEnCours, especesHorsDesReprises])
+  }, [dossierId, caisseOuverte, anneeEnCours, especesHorsDesReprises, reglementsDemandes])
   // Rend la caisse relue, ou nulle quand une lecture plus récente l'a devancée.
   async function relireLaCaisse(): Promise<LectureDeLaCaisseDuClient | null> {
     const courante = commencerRelireLaCaisse()
     if (!dossierId) return null
-    const [caisseRelue, horsRelue] = await Promise.all([
+    const [caisseRelue, horsRelue, reglementsRelus] = await Promise.all([
       lireLaCaisseDuClient(dossierId, premiereAnneeLue(anneeEnCours), anneeEnCours),
       especesHorsDesReprises ? lireHorsDeLaCaisse(dossierId) : Promise.resolve(null),
+      reglementsDemandes ? lireLesReglements(dossierId) : Promise.resolve(null),
     ])
     if (!courante()) return null
     setCaisseLue(caisseRelue)
     if (horsRelue !== null) setHorsDeLaCaisseLue({ dossierId, lecture: horsRelue })
+    if (reglementsRelus !== null) setReglementsLus({ dossierId, lecture: reglementsRelus })
     return caisseRelue
   }
   // LE MESSAGE D'UN GESTE GARDÉ PAR L'ÉCRAN (relecture de « Mes pièces », 12/12/2026) : une connexion coupée rate aussi la relecture
@@ -605,6 +622,7 @@ export default function ClientUpload() {
   })
   const horsDeLaCaisse = piecesHorsDeLaCaisseSelon(especesHorsDesReprises, horsDeLaCaisseLue, dossierId)
   const gestesDeLaCaisse = gestesDeLaCaisseOfferts(horsDeLaCaisse)
+  const reglementsDuReleve = reglementsDuReleveDeMesPieces(reglementsDemandes, reglementsLus, dossierId)
 
   // La recherche porte aussi sur les précisions : « salle d'attente » est souvent tout ce dont le
   // client se souvient d'un dépôt, bien plus sûrement que le nom du fichier que son téléphone a
@@ -818,6 +836,8 @@ export default function ClientUpload() {
       {caisse.etat === 'lue' && caisse.raison !== null && <p className="muted" style={{ marginBottom: 14 }}>{typo(caisse.raison)}</p>}
       {caisse.etat === 'lue' && caisse.raison === null && gestesDeLaCaisse.raison !== null
         && <p className="error-text" style={{ marginBottom: 14 }} title={gestesDeLaCaisse.motif ?? undefined}>{typo(gestesDeLaCaisse.raison)}</p>}
+      {caisse.etat === 'lue' && caisse.raison === null && gestesDeLaCaisse.offerts && reglementsDuReleve.etat === 'illisibles'
+        && <p className="error-text" style={{ marginBottom: 14 }} title={motifDesReglementsDuReleve(reglementsDuReleve) ?? undefined}>{typo(REGLEMENTS_DU_RELEVE_ILLISIBLES)}</p>}
       <div style={{ marginBottom: 14 }}>
         <BarreRecherche
           valeur={recherche}
@@ -865,8 +885,11 @@ export default function ClientUpload() {
                   const ouvert = cle !== null && filOuvert === cle
                   // La caisse lue en entier : les paiements de la pièce, et le geste quand la caisse le permet.
                   const paiements = caisse.etat === 'lue' && d.piece ? paiementsDeLaPiece(d.piece.id, caisse.operations) : []
+                  // Une facture d'achat que le relevé règle déjà, ou que la lecture n'a pas encore dite : ni paiement ni correction ;
+                  // sans paiement à retirer, le bouton ne s'offre pas, et la pièce réglée le dit sur sa ligne.
+                  const refusDuReleve = d.piece !== null ? especesRefuseesParLeReleve(d.piece, reglementsDuReleve) : null
                   const especes = caisse.etat === 'lue' && caisse.dossier !== null && gestesDeLaCaisse.offerts && d.piece !== null
-                    && (payableParLaCaisse(d.piece) || paiements.length > 0) ? d.piece : null
+                    && ((payableParLaCaisse(d.piece) && refusDuReleve === null) || paiements.length > 0) ? d.piece : null
                   const especesOuvertes = especes !== null && paiementOuvert === especes.id
                   return (
                     <Fragment key={d.id}>
@@ -885,6 +908,10 @@ export default function ClientUpload() {
                           {paiements.map((o) => (
                             <span key={o.id} className="muted" style={{ display: 'block', fontSize: '0.82rem' }}>{paiementDit(o, moi ?? '')}</span>
                           ))}
+                          {caisse.etat === 'lue' && caisse.dossier !== null && gestesDeLaCaisse.offerts && paiements.length === 0
+                            && refusDuReleve === ESPECES_SUR_UNE_PIECE_REGLEE && (
+                            <span className="muted" style={{ display: 'block', fontSize: '0.82rem' }}>{typo(ESPECES_SUR_UNE_PIECE_REGLEE)}</span>
+                          )}
                         </td>
                         <td className="td-boutons">
                           {/* Rien à commenter tant que l'analyse tourne : la ligne n'existe pas encore. */}
@@ -924,7 +951,7 @@ export default function ClientUpload() {
                                 setPaiementOuvert(especesOuvertes ? null : especes.id)
                               }}
                             >
-                              {paiements.length > 0 || !payableParLaCaisse(especes) ? 'Espèces de ta caisse' : libelleDuGeste(pieceVueParLeClient(especes))}
+                              {paiements.length > 0 || !payableParLaCaisse(especes) || refusDuReleve !== null ? 'Espèces de ta caisse' : libelleDuGeste(pieceVueParLeClient(especes))}
                             </button>
                           )}
                         </td>
@@ -940,7 +967,7 @@ export default function ClientUpload() {
                               moi={moi}
                               anneeEnCours={anneeEnCours}
                               aujourdhui={aujourdhui}
-                              especesRefusees={especesRefuseesAvantLeClic(especes.id, horsDeLaCaisse)}
+                              especesRefusees={especesRefuseesAvantLeClic(especes.id, horsDeLaCaisse) ?? refusDuReleve}
                               payer={payerParLaCaisse}
                               retirer={retirerDeLaCaisse}
                               corriger={corrigerDansLaCaisse}

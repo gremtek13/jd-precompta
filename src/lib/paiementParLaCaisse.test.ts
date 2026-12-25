@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { refusDeLaSaisie, type DossierDeLaCaisse, type EtatDeLaCaisse, type OperationDeLaCaisse, type SaisieDeCaisse } from './caisse'
 import {
-  contrepartieDuPaiement, jugerLeReglement, jugerLeReglementSelon, MOTS, MOTS_DU_PAIEMENT, NUMERO_TU_AU_CLIENT_SANS_VENTES_PREVU,
+  CAISSE_HORS_DES_PIECES_REGLEES_EN_BASE, contrepartieDuPaiement, jugerLeReglement, jugerLeReglementSelon, MOTS, MOTS_DU_PAIEMENT, NUMERO_TU_AU_CLIENT_SANS_VENTES_PREVU,
   ORDRE_DU_PAIEMENT, ordreDuReglementSelon, PAIEMENT_PAR_LA_CAISSE_EXPORTE, refusDeLaContrepartie, refusDuChangementDeLaPiece, refusDuMouvementAvantLOuverture,
   resteAuCentime, type PieceDuPaiement, type PieceGardee,
 } from './paiementParLaCaisse'
@@ -32,6 +32,8 @@ const MIGRATION = MIGRATIONS.find((f) => /\d{14}_paiement_par_la_caisse\.sql$/.t
 const LA_49 = /\/\d{14}_numero_de_la_facture_tu_au_client\.sql$/
 const MIGRATION_49 = MIGRATIONS.find((f) => LA_49.test(f.chemin))
 const EXPORTEE_49 = 'supabase/schema/20261214145507_numero_de_la_facture_tu_au_client.sql'
+const LA_74 = /\/\d{14}_caisse_hors_des_pieces_reglees_par_le_releve\.sql$/
+const MIGRATION_74 = MIGRATIONS.find((f) => LA_74.test(f.chemin))
 
 /** La dernière définition d'une fonction, dans l'export et les migrations préparées (ou les fichiers donnés), dans l'ordre de
  *  leurs versions. */
@@ -69,7 +71,7 @@ describe('les mots et l’ordre des refus neufs, relus dans le texte de la migra
     expect(acces).toBeLessThan(corps.search(/\bfrom public\./))
     // La caisse négative, dont le texte vient de `texte_caisse_negative`, à part. La dernière définition est celle de la
     // n° 49 (CAISSE-NUM, 318), dans l'export : son ordre porte le refus neuf du client sans « Ventes ».
-    expect(lus(raises(corps).filter((r) => r.gabarit !== '%'))).toEqual(attendus(ordreDuReglementSelon(true)))
+    expect(lus(raises(corps).filter((r) => r.gabarit !== '%'))).toEqual(attendus(ordreDuReglementSelon(true, MIGRATION_74 !== undefined)))
     expect(corps).toContain("raise exception '%', public.texte_caisse_negative('paiement', p_montant, v_jour, v_solde) using errcode = '23514';")
     // Celle que la production exécute, l'export seul : l'ordre que le drapeau de la 49, levé avec son rangement, choisit.
     const exportee = definition('regler_piece_par_la_caisse', MIGRATIONS.filter((f) => f.chemin.startsWith('supabase/schema/')))
@@ -101,12 +103,20 @@ describe('les mots et l’ordre des refus neufs, relus dans le texte de la migra
   it('chaque mot neuf est dit une fois dans la migration, et nulle part ailleurs dans le schéma', () => {
     // La n° 49 redit le corps entier de `regler_piece_par_la_caisse` : elle n'est pas « ailleurs ». Son mot neuf est le sien,
     // et nulle part ailleurs non plus, la migration `paiement_par_la_caisse` comprise.
-    const ailleurs = MIGRATIONS.filter((f) => f !== MIGRATION && f !== MIGRATION_49).map((f) => sansApostrophes(f.texte)).join('\n')
+    // La préparée 74 redit `regler_piece_par_la_caisse` entière : les mots d'hier y sont, comme dans la 49 ; les siens, une fois.
+    const ailleurs = MIGRATIONS.filter((f) => f !== MIGRATION && f !== MIGRATION_49 && f !== MIGRATION_74).map((f) => sansApostrophes(f.texte)).join('\n')
+    const DE_LA_74 = ['reglee_par_le_releve_client', 'reglee_par_le_releve', 'au_dela_du_releve_client', 'au_dela_du_releve']
     for (const [cle, { gabarit }] of Object.entries(MOTS_DU_PAIEMENT)) {
       // La contrepartie qui ne suit pas son paiement reprend les mots d'hier : la seule clé que la migration `caisse` dit aussi.
       if (cle === 'contrepartie_ne_suit_pas') continue
       // Le plus long morceau sans `%` : ce que le gabarit a de propre (son début peut être celui d'un refus d'hier).
       const propre = sansApostrophes(gabarit).split('%').reduce((a, b) => (b.length > a.length ? b : a))
+      if (DE_LA_74.includes(cle)) {
+        expect(MIGRATION_74, cle).toBeDefined()
+        expect(sansApostrophes(MIGRATION_74!.texte).split(propre).length - 1, cle).toBe(1)
+        expect(ailleurs.includes(propre) || sansApostrophes(MIGRATION!.texte).includes(propre), cle).toBe(false)
+        continue
+      }
       const sienne = cle === 'exemplaire_d_une_source_sans_ventes' ? MIGRATION_49! : MIGRATION!
       expect(sansApostrophes(sienne.texte).includes(propre), cle).toBe(true)
       expect(ailleurs.includes(propre), cle).toBe(false)
@@ -176,11 +186,21 @@ describe('CAISSE-NUM (A) : la n° 49 (318) tait le numéro de la facture au clie
   })
 
   it('l’ordre : sans la 49, celui d’hier ; avec elle, le refus neuf juste avant celui d’hier ; le drapeau choisit', () => {
-    expect(ordreDuReglementSelon(false)).not.toContain('exemplaire_d_une_source_sans_ventes')
-    const avec = ordreDuReglementSelon(true)
+    expect(ordreDuReglementSelon(false, false)).not.toContain('exemplaire_d_une_source_sans_ventes')
+    const avec = ordreDuReglementSelon(true, false)
     expect(avec[avec.indexOf('exemplaire_d_une_source') - 1]).toBe('exemplaire_d_une_source_sans_ventes')
-    expect(avec.filter((c) => c !== 'exemplaire_d_une_source_sans_ventes')).toEqual(ordreDuReglementSelon(false))
-    expect(ORDRE_DU_PAIEMENT.regler_piece_par_la_caisse).toEqual(ordreDuReglementSelon(NUMERO_TU_AU_CLIENT_SANS_VENTES_PREVU))
+    expect(avec.filter((c) => c !== 'exemplaire_d_une_source_sans_ventes')).toEqual(ordreDuReglementSelon(false, false))
+    expect(ORDRE_DU_PAIEMENT.regler_piece_par_la_caisse).toEqual(ordreDuReglementSelon(NUMERO_TU_AU_CLIENT_SANS_VENTES_PREVU, CAISSE_HORS_DES_PIECES_REGLEES_EN_BASE))
+  })
+
+  it('la préparée 74 (COURSES2-Q1) : la pièce réglée par le relevé après le sens, le paiement au-delà de son reste après le reste au centime ; le drapeau suit l’export', () => {
+    const avec = ordreDuReglementSelon(true, true)
+    expect(avec.slice(avec.indexOf('sens'), avec.indexOf('sens') + 3)).toEqual(['sens', 'reglee_par_le_releve_client', 'reglee_par_le_releve'])
+    expect(avec.slice(avec.indexOf('au_centime'), avec.indexOf('au_centime') + 3)).toEqual(['au_centime', 'au_dela_du_releve_client', 'au_dela_du_releve'])
+    const neufs = ['reglee_par_le_releve_client', 'reglee_par_le_releve', 'au_dela_du_releve_client', 'au_dela_du_releve']
+    expect(avec.filter((c) => !neufs.includes(c))).toEqual(ordreDuReglementSelon(true, false))
+    expect(ordreDuReglementSelon(false, true).filter((c) => !neufs.includes(c))).toEqual(ordreDuReglementSelon(false, false))
+    expect(CAISSE_HORS_DES_PIECES_REGLEES_EN_BASE).toBe(migrationRangee('caisse_hors_des_pieces_reglees_par_le_releve'))
   })
 
   it('l’essai : le client sans « Ventes » sans le numéro (…7), hier sous le numéro (…7h) ; le chef et le client « Ventes » sous le numéro', () => {

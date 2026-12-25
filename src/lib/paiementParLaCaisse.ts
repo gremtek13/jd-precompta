@@ -55,6 +55,15 @@ export const PAIEMENT_PAR_LA_CAISSE_EXPORTE = true
 // que le retour rendrait, le drapeau baissé d'abord).
 export const NUMERO_TU_AU_CLIENT_SANS_VENTES_PREVU = true
 
+// COURSES2-Q1 — LA CAISSE NE RÈGLE PAS UNE PIÈCE QUE LE RELEVÉ RÈGLE DÉJÀ (la préparée 74, `caisse_hors_des_pieces_reglees_par_le_releve`,
+// supabase/preparees/20261225100000_… ; PAS APPLIQUÉE). Sous elle, `regler_piece_par_la_caisse` refuse en 23514 une pièce que le
+// relevé règle à l'écart d'alignement près (8 bis, après le sens), et en 22023 un paiement qui réglerait une pièce validée, payée en
+// partie par le relevé, au-delà de son montant (9 ter, après le reste au centime) — chacun au client puis au cabinet. Ce module en
+// garde les mots et l'ordre, que paiementParLaCaisse.test.ts relit dans la préparée ; l'écran du client les dit avant le clic
+// (lib/especesSurUnePieceRegleeParLeReleve.ts), celui du cabinet n'offre pas le geste sur une pièce que le relevé règle
+// (FICHE-CAISSE-Q1). BAISSÉ tant que la préparée n'est pas dans l'export : `ORDRE_DU_PAIEMENT` dit l'ordre de la production.
+export const CAISSE_HORS_DES_PIECES_REGLEES_EN_BASE = false
+
 // ── Les mots de la base ───────────────────────────────────────────────────────────────────────────────────────────────
 
 // Chaque refus neuf, son code et son GABARIT — le texte du `raise exception` de la migration, ses `%` compris, que `former`
@@ -74,6 +83,12 @@ export const MOTS_DU_PAIEMENT = {
   au_centime_client: { code: '22023', gabarit: 'Ce paiement ne règle pas exactement cette pièce : à quelques centimes près, son écriture ne s\'équilibrerait pas. Vérifie le montant de tes espèces, ou demande à ton cabinet.' },
   au_centime: { code: '22023', gabarit: 'Ce paiement laisserait % € % sur cette pièce : sous l\'écart où une pièce se dit réglée, son écriture ne s\'équilibrerait pas. Le montant exact qui la règle est % de % € — ou corrige d\'abord le montant de la pièce.' },
   au_centime_deja_reglee: { code: '22023', gabarit: 'Cette pièce est déjà réglée par ses autres paiements : ce paiement la paierait de % € en trop, sous l\'écart où une pièce se dit réglée, et son écriture ne s\'équilibrerait pas.' },
+  // La préparée 74 (COURSES2-Q1) : la pièce que le relevé règle déjà, au client sans un mot de la banque, au cabinet sous les siens ;
+  // puis le paiement au-delà du reste d'une pièce validée que le relevé règle en partie.
+  reglee_par_le_releve_client: { code: '23514', gabarit: 'Ton cabinet a déjà enregistré le règlement de cette pièce : un paiement en espèces la réglerait deux fois. Si tu l\'as vraiment réglée en espèces, dis-le à ton cabinet.' },
+  reglee_par_le_releve: { code: '23514', gabarit: 'Cette pièce est déjà réglée par le relevé (un mouvement rapproché, la part d\'un virement groupé ou d\'un virement mixte) : un paiement par la caisse la réglerait deux fois. Si ce rapprochement se trompe, annulez-le d\'abord.' },
+  au_dela_du_releve_client: { code: '22023', gabarit: 'Avec ce que ton cabinet a déjà enregistré pour cette pièce, ce paiement la réglerait au-delà de son montant : vérifie le montant de tes espèces, ou demande à ton cabinet.' },
+  au_dela_du_releve: { code: '22023', gabarit: 'Avec ce que le relevé et la caisse règlent déjà de cette pièce, ce paiement la réglerait de % € au-delà de son montant : saisissez au plus ce qui reste à régler.' },
   // La contrepartie d'un paiement (`garder_ecriture_de_caisse`).
   contrepartie_ne_suit_pas: { code: '23514', gabarit: 'Cette écriture ne suit pas son opération de caisse : son dossier, sa date, ou sa pièce.' },
   contrepartie_compte: { code: '23514', gabarit: 'La contrepartie d\'un paiement par la caisse s\'écrit au compte de la caisse du dossier (%).' },
@@ -102,23 +117,28 @@ export const ORDRE_DU_PAIEMENT: Readonly<Record<
   'regler_piece_par_la_caisse' | 'contrepartie' | 'garder_piece_payee_par_la_caisse' | 'garder_caisse_depuis_l_ouverture',
   readonly (CleDuRefus | CleDuPaiement)[]
 >> = {
-  regler_piece_par_la_caisse: ordreDuReglementSelon(NUMERO_TU_AU_CLIENT_SANS_VENTES_PREVU),
+  regler_piece_par_la_caisse: ordreDuReglementSelon(NUMERO_TU_AU_CLIENT_SANS_VENTES_PREVU, CAISSE_HORS_DES_PIECES_REGLEES_EN_BASE),
   contrepartie: ['contrepartie_ne_suit_pas', 'contrepartie_compte', 'contrepartie_sens', 'contrepartie_au_dela'],
   garder_piece_payee_par_la_caisse: ['piece_change_de_dossier', 'piece_change_de_type', 'piece_devient_exemplaire'],
   garder_caisse_depuis_l_ouverture: ['mouvement_avant_l_ouverture'],
 }
 
 /** L'ordre des refus de `regler_piece_par_la_caisse`, sans ou avec la n° 49 (CAISSE-NUM, en production depuis 318) : sous elle,
- *  le refus n° 5 du client sans « Ventes » se lit juste avant celui d'hier, dans le même bloc. Les deux états, que le drapeau
- *  choisit. */
-export function ordreDuReglementSelon(avecLa49: boolean): readonly (CleDuRefus | CleDuPaiement)[] {
+ *  le refus n° 5 du client sans « Ventes » se lit juste avant celui d'hier, dans le même bloc. Puis sans ou avec la préparée 74
+ *  (COURSES2-Q1) : sous elle, la pièce réglée par le relevé après le sens, le paiement au-delà de son reste après le reste au
+ *  centime, au client puis au cabinet. Les quatre états, que les drapeaux choisissent. */
+export function ordreDuReglementSelon(avecLa49: boolean, avecLa74: boolean): readonly (CleDuRefus | CleDuPaiement)[] {
   const hier: readonly (CleDuRefus | CleDuPaiement)[] = [
     'tresorerie', 'piece_inconnue', 'note_de_frais', 'ni_achat_ni_vente', 'exemplaire_d_une_source', 'date_absente',
     'date_avant_2000', 'date_future', 'date_avant_ouverture', 'frontiere', 'montant_absent', 'montant_centime',
     'montant_nul', 'montant_borne', 'sens', 'au_dela', 'au_centime_client', 'au_centime_deja_reglee', 'au_centime',
   ]
-  if (!avecLa49) return hier
-  return hier.flatMap((c): (CleDuRefus | CleDuPaiement)[] => (c === 'exemplaire_d_une_source' ? ['exemplaire_d_une_source_sans_ventes', c] : [c]))
+  return hier.flatMap((c): (CleDuRefus | CleDuPaiement)[] => {
+    if (c === 'exemplaire_d_une_source' && avecLa49) return ['exemplaire_d_une_source_sans_ventes', c]
+    if (c === 'sens' && avecLa74) return [c, 'reglee_par_le_releve_client', 'reglee_par_le_releve']
+    if (c === 'au_centime' && avecLa74) return [c, 'au_dela_du_releve_client', 'au_dela_du_releve']
+    return [c]
+  })
 }
 
 function refusDuPaiement(cle: CleDuPaiement, ...valeurs: readonly string[]): RefusCaisse {

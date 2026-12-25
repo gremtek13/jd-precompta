@@ -35,7 +35,22 @@ const RENOMME = 'libellé renommé à l\'écran (LIB-Q6) : même texte que la pr
 // Le 18/12/2026, la préparée 57 (`verrou_de_la_piece_reglee`) en a porté trois : elle redisait `regler_pieces_par_mouvement` au
 // mot près, une seule instruction ajoutée (le verrou partagé des pièces de ses parts). Collée par le cabinet le 24/12/2026 (333) et
 // rangée dans l'export, ses trois exceptions sont tombées avec elle : le registre de l'export garde ces refus « à reprendre ».
-const EXCEPTIONS_TUTOIEMENT: readonly Exception[] = []
+// Depuis le 25/12/2026, la préparée 74 (CAISSE74, `caisse_hors_des_pieces_reglees_par_le_releve`) redit `regler_piece_par_la_caisse` :
+// ses six refus d'hier et la phrase de la 49 au mot près (le registre de l'export les garde) ; et ses deux refus neufs, qui ne se
+// disent qu'au client (`qui_ecrit_la_caisse` rend « client »), le cabinet recevant les siens au vouvoiement — le client se tutoie.
+// Rangée dans l'export, ses exceptions tombent avec elle, et le registre de l'export reçoit les deux phrases neuves sous « client seul ».
+const CLIENT_SEUL = 'client seul : tutoiement conforme à NEUF-Q4 (A), à garder'
+const EXCEPTIONS_TUTOIEMENT: readonly Exception[] = [
+  { fonction: 'regler_piece_par_la_caisse', extrait: 'pas une pièce de ce dossier : relis ses pièces.', nombre: 1, raison: MEME_TEXTE },
+  { fonction: 'regler_piece_par_la_caisse', extrait: 'caisse, c\'est un achat : change d\'abord son type.', nombre: 1, raison: MEME_TEXTE },
+  { fonction: 'regler_piece_par_la_caisse', extrait: 'l\'encaissement en espèces de la facture.', nombre: 1, raison: MEME_TEXTE },
+  { fonction: 'regler_piece_par_la_caisse', extrait: 'dépasseraient son montant : relis ses paiements.', nombre: 1, raison: MEME_TEXTE },
+  { fonction: 'regler_piece_par_la_caisse', extrait: 'ne s\'équilibrerait pas. Vérifie le montant de tes espèces, ou demande à ton cabinet.', nombre: 1, raison: MEME_TEXTE },
+  { fonction: 'regler_piece_par_la_caisse', extrait: '% € — ou corrige d\'abord le montant de la pièce.', nombre: 1, raison: MEME_TEXTE },
+  { fonction: 'regler_piece_par_la_caisse', extrait: 's\'enregistre sur la facture, par ton cabinet.', nombre: 1, raison: MEME_TEXTE },
+  { fonction: 'regler_piece_par_la_caisse', extrait: 'Si tu l\'as vraiment réglée en espèces, dis-le à ton cabinet.', nombre: 1, raison: CLIENT_SEUL },
+  { fonction: 'regler_piece_par_la_caisse', extrait: 'au-delà de son montant : vérifie le montant de tes espèces, ou demande à ton cabinet.', nombre: 1, raison: CLIENT_SEUL },
+]
 // Le « ignorer » de `valider_exercice` : la phrase redit celle de la production. Le « (BNC, 2035) » de l'inventaire (INV2, INV4,
 // INV3, six fonctions) n'est plus une exception depuis le 04/12/2026 : ces fonctions ne vivent pas en production, leur refus a
 // reçu les mots de LIB-Q3 dans les trois préparées, leurs essais et `lib/inventaire.ts`, les empreintes reportées.
@@ -99,9 +114,10 @@ describe('les refus des migrations préparées vouvoient le cabinet', () => {
     expect(litteraux(derniereDefinitionSql('garder_montants_a_la_validation')).some((c) => c.includes(': change'))).toBe(true)
   })
 
-  it('`regler_piece_par_la_caisse` a quitté les préparées (la 49 rangée dans l’export, 318), sa phrase neuve dans l’export', () => {
+  it('la 49 a quitté les préparées (rangée dans l’export, 318), sa phrase neuve dans l’export ; seule la 74 redit `regler_piece_par_la_caisse`', () => {
     expect(fichiersPrepares().some((f) => f.chemin.endsWith('_numero_de_la_facture_tu_au_client.sql'))).toBe(false)
-    expect(definitions.some((d) => d.fonction === 'regler_piece_par_la_caisse')).toBe(false)
+    expect([...new Set(definitions.filter((d) => d.fonction === 'regler_piece_par_la_caisse').map((d) => d.fichier.replace(/^.*supabase\/preparees\//, '')))])
+      .toEqual(['20261225100000_caisse_hors_des_pieces_reglees_par_le_releve.sql'])
     expect(litteraux(derniereDefinitionSql('regler_piece_par_la_caisse')).some((c) => c.includes('s\'enregistre sur la facture, par ton cabinet.'))).toBe(true)
   })
 

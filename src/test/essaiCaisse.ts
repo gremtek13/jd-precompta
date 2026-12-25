@@ -41,8 +41,9 @@ export interface EtapeDeLEssai {
 // une de l'étape C8 (`paiement_par_la_caisse`), « 4h » pour une qu'elle remplace — après le suffixe d'une étape d'avant ;
 // puis « 5 » pour une de l'étape C10 (`caisse_du_client`), « 5h » pour une qu'elle remplace ; puis « 6 » pour une de C12B-Q1
 // (`correction_du_paiement_par_la_caisse`), « 6h » pour une qu'elle remplace ; puis « 8 » pour une de la préparée 61
-// (`mouvement_ecrit_garde_sa_date`, pas encore appliquée), « 8h » pour une qu'elle remplacera.
-const GENRES = /\n {4}array\['((?:jeu|controle|fait|valeur|capture)(?:2|3h?)?(?:4h?)?(?:5h?)?(?:6h?)?(?:8h?)?)', /g
+// (`mouvement_ecrit_garde_sa_date`, pas encore appliquée), « 8h » pour une qu'elle remplacera ; puis « 9 » pour une de la préparée 74
+// (`caisse_hors_des_pieces_reglees_par_le_releve`, pas encore appliquée), « 9h » pour une qu'elle remplacera.
+const GENRES = /\n {4}array\['((?:jeu|controle|fait|valeur|capture)(?:2|3h?)?(?:4h?)?(?:5h?)?(?:6h?)?(?:8h?)?(?:9h?)?)', /g
 
 /** Les littéraux SQL qui suivent, joints : `'a' || 'b'` rend `ab` ; l'apostrophe doublée rendue simple. */
 function litteraux(texte: string): string[] {
@@ -320,11 +321,18 @@ export function rejouerLEssai(essai: string, aujourdhui: string): Issue[] {
     // La préparée 61 (MOUV-DATE-Q1, `mouvement_ecrit_garde_sa_date`), pas encore appliquée : ses étapes (« …8 ») disent le refus de
     // sa garde, que le module ne porte pas — la base, pas le module ; celles qu'elle remplacera (« …8h ») disent la base
     // d'aujourd'hui, que ce banc rejoue sous leur genre d'origine.
-    if (/8$/.test(etape.genre)) {
+    // La préparée 74 (CAISSE74) de même : ses étapes (« …9 ») disent son refus, la base ; celles qu'elle remplacera (« …9h »), la
+    // base d'aujourd'hui.
+    if (/9$/.test(etape.genre)) {
+      issues.push({ genre: 'hors_module', etape, raison: 'le refus de la préparée 74 (caisse_hors_des_pieces_reglees_par_le_releve) : la base, pas le module' })
+      continue
+    }
+    const sans74 = etape.genre.replace(/9h$/, '')
+    if (/8$/.test(sans74)) {
       issues.push({ genre: 'hors_module', etape, raison: 'la garde de la préparée 61 (mouvement_ecrit_garde_sa_date) : la base, pas le module' })
       continue
     }
-    const genreDuJour = etape.genre.replace(/8h$/, '')
+    const genreDuJour = sans74.replace(/8h$/, '')
     if (/6h$/.test(genreDuJour)) {
       issues.push({ genre: 'hors_module', etape, raison: 'remplacée par la migration de C12B-Q1 (correction_du_paiement_par_la_caisse)' })
       continue
