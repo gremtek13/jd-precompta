@@ -15,7 +15,7 @@ do $garde$
 begin
   if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
        where p.oid = to_regprocedure('public.garder_rapprochements_des_pieces_a_la_validation()'))
-     is distinct from '36d7da8a6a205ab843b2a60e74a11024'
+     is distinct from '70d31a618c3cb843f5ca3e5a4d2fd460'
      or (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
           where p.oid = to_regprocedure('public.ecrire_paiement_de_la_dette_reprise(uuid, jsonb)'))
      is distinct from 'cb5a38a7f63b66801b5571d30f50791e' then

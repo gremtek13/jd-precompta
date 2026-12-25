@@ -241,6 +241,8 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   'biens-repris-payes-apres-l-ouverture': 'tresorerie',
   // Et le même, retenu quand le geste qui écrit le paiement de sa dette reprise s'offre (BIENREPRIS-Q1 (C), drapeau baissé).
   'biens-repris-payes-apres-l-ouverture-retenus': 'tresorerie',
+  // Et ce que les mouvements ont payé de la dette reprise, hors de celle que la balance reprise porte (la borne rejugée de la 131).
+  'paiements-hors-de-la-dette-reprise': 'tresorerie',
   'ventilations-incoherentes': 'tresorerie',
   'reglements-groupes-incoherents': 'tresorerie',
   'affectes-perimes': 'tresorerie',

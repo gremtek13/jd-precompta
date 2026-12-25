@@ -207,6 +207,7 @@ declare
   v_reprise numeric;
   v_paiement record;
   v_somme_dette numeric;
+  v_paye numeric;
 begin
   select min(a.date) into v_ouverture from public.a_nouveaux a where a.dossier_id = v_dossier;
   for v_mouvement in
@@ -287,12 +288,30 @@ begin
       end if;
     end loop;
   end if;
+  -- La borne du geste, rejugée sur ce que l'exercice fige (la relecture adverse du 25/12/2026) : ce que les mouvements ont payé de
+  -- la dette reprise à ce compte, de l'ouverture au 31 décembre — les lignes qui citent un mouvement et la facture d'un bien repris,
+  -- hors d'une vente facturée, nettes de leurs remboursements —, ni au-delà de la dette que la balance reprise y porte, ni en deçà de
+  -- zéro. Sans elle, la balance reprise corrigée après un paiement (ou pendant, d'une autre session : le verrou de la validation est
+  -- partagé des deux côtés), ou une ligne posée hors du geste, laissait valider le compte débiteur.
+  if v_ouverture is not null then
+    select coalesce(sum(case when y.sens = 'debit' then y.montant else -y.montant end), 0) into v_paye
+      from public.ecritures_brouillon y
+     where y.dossier_id = v_dossier and y.compte = v_dette and y.ligne_bancaire_id is not null
+       and y.facture_id is null and y.encaissement_id is null and y.date >= v_ouverture and y.date <= v_fin
+       and exists (select 1 from public.immobilisations b
+                    where b.piece_id = y.piece_id and b.dossier_id = v_dossier and b.date_acquisition < v_ouverture);
+    if v_paye > greatest(v_reprise, 0) or v_paye < 0 then
+      raise exception 'L''exercice % porte, au %, des paiements de la dette reprise au compte % pour % €, hors de la dette que la balance reprise y porte (% €) : corriger la balance reprise, ou annuler le rapprochement du paiement en trop, avant la validation.',
+        new.annee, to_char(v_fin, 'DD/MM/YYYY'), v_dette, replace(to_char(v_paye, 'FM999999999990.00'), '.', ','),
+        replace(to_char(greatest(v_reprise, 0), 'FM999999999990.00'), '.', ',') using errcode = '23514';
+    end if;
+  end if;
   return null;
 end
 $$;
 revoke all on function public.garder_rapprochements_des_pieces_a_la_validation() from public, anon, authenticated, service_role;
 comment on function public.garder_rapprochements_des_pieces_a_la_validation() is
-  'Filet de la validation (VALID-RAPP-Q1, BIENREPRIS-Q1) : à la fin de la transaction qui valide un exercice, chaque mouvement de l''exercice (pas avant l''ouverture du dossier, d''un montant non nul) rapproché d''une pièce que la génération écrit (validée, d''un TTC non nul, ni exemplaire d''une facture source, ni bien sans compte d''immobilisation, ni bien repris avant l''ouverture) a, au brouillon, les lignes de cette pièce qui le citent, au compte de banque du mouvement et à sa date, pour son montant signé ; et, quand la balance reprise porte une dette au compte des fournisseurs d''immobilisations, chaque mouvement rapproché de la facture d''un bien repris a l''écriture exacte du paiement de cette dette (n° 131) — sinon la validation se refuse. Tire après les filets de la banque (261, 264) et des cotisations (329), avant celui des sorties (313). La restauration (sous le rôle de l''API) ne se rejuge pas.';
+  'Filet de la validation (VALID-RAPP-Q1, BIENREPRIS-Q1) : à la fin de la transaction qui valide un exercice, chaque mouvement de l''exercice (pas avant l''ouverture du dossier, d''un montant non nul) rapproché d''une pièce que la génération écrit (validée, d''un TTC non nul, ni exemplaire d''une facture source, ni bien sans compte d''immobilisation, ni bien repris avant l''ouverture) a, au brouillon, les lignes de cette pièce qui le citent, au compte de banque du mouvement et à sa date, pour son montant signé ; et, quand la balance reprise porte une dette au compte des fournisseurs d''immobilisations, chaque mouvement rapproché de la facture d''un bien repris a l''écriture exacte du paiement de cette dette (n° 131), et ce que les mouvements en ont payé depuis l''ouverture, au 31 décembre, ne sort pas de la dette que la balance reprise porte au compte — sinon la validation se refuse. Tire après les filets de la banque (261, 264) et des cotisations (329), avant celui des sorties (313). La restauration (sous le rôle de l''API) ne se rejuge pas.';
 
 -- ══ 3. La garde de fin ══
 do $garde$

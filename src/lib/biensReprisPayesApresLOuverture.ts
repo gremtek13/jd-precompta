@@ -129,6 +129,17 @@ export const MESSAGE_DES_BIENS_REPRIS_PAYES_RETENUS =
   + "dette reprise », Banque) ; si le mouvement paie autre chose, annuler ce rapprochement ; si la date d'acquisition du registre est "
   + "fausse, la corriger (Immobilisations)."
 
+/** Le préalable bloquant de la borne rejugée (drapeau levé ; la troisième phrase du filet de la 131, la relecture adverse du
+ *  25/12/2026) : ce que les mouvements ont payé de la dette reprise sort de celle que la balance reprise porte au compte. Aux mots
+ *  de la base, ses montants au format de l'écran. */
+export function messageDesPaiementsHorsDeLaDetteReprise(entree: {
+  annee: number; dette: string; payeCentimes: number; repriseCentimes: number
+}): string {
+  return `L'exercice ${entree.annee} porte, au 31/12/${entree.annee}, des paiements de la dette reprise au compte ${entree.dette} pour `
+    + `${formatMoney(entree.payeCentimes / 100)}, hors de la dette que la balance reprise y porte (${formatMoney(Math.max(entree.repriseCentimes, 0) / 100)}) : `
+    + "corriger la balance reprise (Informations), ou annuler le rapprochement du paiement en trop (Banque), avant la validation."
+}
+
 /** L'avertissement, drapeau levé, d'un dossier dont la balance reprise ne porte pas la dette au compte du rôle : le geste ne s'offre pas. */
 export function messageDesBiensReprisSansDette(dette: string): string {
   return "mouvement[s] rapproché[s] de la facture d'un bien acquis avant l'ouverture du dossier — rien ne s'écrit pour [ce mouvement|ces "

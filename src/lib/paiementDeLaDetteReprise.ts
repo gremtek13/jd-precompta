@@ -19,7 +19,7 @@ import type { ANouveau, EcritureBrouillon, Immobilisation, LigneBancaire } from 
 // DERRIÈRE `PAIEMENT_DE_LA_DETTE_REPRISE_PREVU`, BAISSÉ tant que la 131 n'est pas en base : drapeau baissé, rien n'est lu ni offert,
 // et le préalable reste l'avertissement d'hier (lib/prealablesValidation.ts). Le jour du oui : la 131 collée, puis le drapeau levé
 // dans le même commit que la ligne de son historique.
-export const PAIEMENT_DE_LA_DETTE_REPRISE_PREVU = false
+export const PAIEMENT_DE_LA_DETTE_REPRISE_PREVU: boolean = false
 
 type LigneDuBrouillon = Pick<EcritureBrouillon, 'compte' | 'sens' | 'montant' | 'date' | 'ligne_bancaire_id' | 'piece_id'>
   & Partial<Pick<EcritureBrouillon, 'facture_id' | 'encaissement_id'>>
@@ -51,6 +51,47 @@ export function payeDeLaDetteRepriseEnCentimes(
     if (e.facture_id != null || e.encaissement_id != null || e.piece_id == null || !piecesReprises.has(e.piece_id)) return s
     return s + (e.sens === 'debit' ? 1 : -1) * centimes(e.montant)
   }, 0)
+}
+
+/** LA BORNE DE LA DETTE REPRISE, REJUGÉE À LA VALIDATION (le filet de la 131, sa troisième phrase ; la relecture adverse du
+ *  25/12/2026) : ce que les mouvements ont payé de la dette reprise à ce compte, de l'ouverture au 31 décembre de l'exercice qui se
+ *  valide — les lignes au compte qui citent un mouvement et la facture d'un bien repris, hors d'une vente facturée, nettes de leurs
+ *  remboursements —, ne sort pas de la dette que la balance reprise y porte : ni au-delà, ni en deçà de zéro. Sans elle, la borne du
+ *  geste se contournait : la balance reprise corrigée après un paiement, ou pendant, d'une autre session (le verrou de la
+ *  validation est partagé des deux côtés), une ligne posée hors du geste — et l'exercice se validait, le compte débiteur. Null quand
+ *  le payé tient ; sinon le payé et la dette reprise, en centimes entiers (la dette à zéro ou moins : la reprise n'en porte pas). */
+export function paiementsHorsDeLaDetteReprise(entree: {
+  ecritures: readonly (LigneDuBrouillon & Pick<EcritureBrouillon, 'facture_id' | 'encaissement_id'>)[]
+  aNouveaux: readonly Pick<ANouveau, 'compte' | 'sens' | 'montant'>[]
+  piecesReprises: ReadonlySet<string>
+  /** Le compte du rôle `fournisseurs_immobilisations` du plan du dossier. */
+  dette: string
+  /** La date des à-nouveaux du dossier, ou null : sans défaut. */
+  ouverture: string | null
+  /** Le 31 décembre de l'exercice qui se valide. */
+  fin: string
+}): { payeCentimes: number; repriseCentimes: number } | null {
+  const { ouverture } = entree
+  if (ouverture === null) return null
+  const repriseCentimes = detteRepriseEnCentimes(entree.aNouveaux, entree.dette)
+  const payeCentimes = entree.ecritures.reduce((s, e) => {
+    if (e.compte !== entree.dette || e.ligne_bancaire_id == null || e.facture_id != null || e.encaissement_id != null) return s
+    if (e.piece_id == null || !entree.piecesReprises.has(e.piece_id) || e.date < ouverture || e.date > entree.fin) return s
+    return s + (e.sens === 'debit' ? 1 : -1) * centimes(e.montant)
+  }, 0)
+  return payeCentimes > Math.max(repriseCentimes, 0) || payeCentimes < 0 ? { payeCentimes, repriseCentimes } : null
+}
+
+/** « Retirer l'écriture » d'un bien repris (EcrituresTab) retire toutes les lignes de sa pièce, celles du paiement de sa dette reprise
+ *  comprises : un bien d'abord inscrit après l'ouverture, puis daté avant, garde son acquisition au brouillon à côté de ce paiement
+ *  (la relecture adverse du 25/12/2026). Drapeau levé, la confirmation le dit quand la pièce en porte une ligne — une ligne au compte
+ *  de la dette qui cite un mouvement ; sinon rien, à l'octet d'hier. */
+export function phraseDuPaiementRetireAvecLeBienRepris(
+  lignesDeLaPiece: readonly Pick<EcritureBrouillon, 'compte' | 'ligne_bancaire_id'>[], dette: string, paiementPrevu: boolean,
+): string {
+  if (!paiementPrevu || !lignesDeLaPiece.some((e) => e.compte === dette && e.ligne_bancaire_id != null)) return ''
+  return "L'écriture du paiement de sa dette reprise, écrite depuis la fiche du mouvement, part aussi : elle s'y réécrit (Banque), et la "
+    + 'validation la retient tant qu’elle manque. '
 }
 
 /** L'écriture du paiement : la banque du mouvement dans son sens (une sortie au crédit), la dette reprise en face. */
