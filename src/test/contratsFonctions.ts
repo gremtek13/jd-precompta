@@ -8344,6 +8344,20 @@ const SUPERPDP_EMIT: ContratFonction = {
       attendu: { statut: 422, refusEnFrancais: true, aucuneDepense: true },
     },
     {
+      // La règle du lot 4 (relecture adverse du 25/12/2026) : la lecture de la facture en panne se dit sous son code, jamais sous
+      // le message de la base, que `textesDesPannes` cherche dans la réponse et les journaux.
+      nom: 'la lecture de la facture en panne : 503 sous son code, jamais le message de la base, rien d’appelé',
+      preparer: (m) => {
+        identifiantsSuperPdp(m); superPdp(m); facture(m, { statut: 'validee' })
+        m.pannes.push({ table: 'factures_emises', operation: 'select', erreur: { message: 'délai dépassé pour la facture fictive', code: '57014' } })
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: EMISSION('envoyer') }),
+      attendu: {
+        statut: 503, refusEnFrancais: true, aucuneDepense: true,
+        verifier: (r) => (/La facture n'a pas pu être lue \(code 57014\)/.test(String(corpsDe(r).error)) ? [] : [r.texte]),
+      },
+    },
+    {
       nom: 'une facture déjà transmise : 409, rien d’appelé',
       preparer: (m) => { identifiantsSuperPdp(m); superPdp(m); facture(m, { statut: 'validee', superpdp_invoice_id: 42 }) },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: EMISSION('envoyer') }),
@@ -10753,6 +10767,20 @@ const PLATEFORME_AGREEE: ContratFonction = {
           ].filter((attendu) => !xml.includes(attendu)).map((attendu) => `le fichier déposé ne porte pas ${attendu}`)
             .concat(xml.includes('<b>') ? ['le motif part sans être échappé'] : [])
         },
+      },
+    },
+    {
+      // La règle du lot 4 (relecture adverse du 25/12/2026) : la lecture de la facture en panne se dit sous son code, jamais sous
+      // le message de la base, que `textesDesPannes` cherche dans la réponse et les journaux.
+      nom: 'la lecture de la facture en panne : 503 sous son code, jamais le message de la base, rien de déposé ni de réservé',
+      preparer: (m) => {
+        connexionPlateforme(m); factureValidee(m); transmissionsReservables(m)
+        m.pannes.push({ table: 'factures_emises', operation: 'select', erreur: { message: 'délai dépassé pour la facture fictive', code: '57014' } })
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { action: 'deposer', dossierId: D, version: VERSION_PLATEFORME, factureId: FACTURE } }),
+      attendu: {
+        statut: 503, refusEnFrancais: true, aucuneDepense: true,
+        verifier: (r) => (/La facture n'a pas pu être lue \(code 57014\)/.test(String(corpsDe(r).error)) ? [] : [r.texte]),
       },
     },
     {

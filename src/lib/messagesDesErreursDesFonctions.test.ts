@@ -18,7 +18,9 @@ import { describe, expect, it } from 'vitest'
 //      `includes`, `endsWith`, `match`), ou son type lu (`typeof`) — au travers d'un `??` ou de parenthèses. Toute autre forme —
 //      un gabarit, une propriété, un `return`, une affectation, un argument — la fait SORTIR, et c'est une faute, sauf exception ;
 //   2. chaque variable d'un `catch` (une exception, dont le message est celui du moteur ou du SDK) passée telle quelle à
-//      `console.*`, dans un gabarit (`${err}`), à `String(…)` ou à `JSON.stringify(…)` : une faute, sans exception.
+//      `console.*`, dans un gabarit (`${err}`), à `String(…)` ou à `JSON.stringify(…)` : une faute, sans exception ;
+//   3. de même l'erreur d'un résultat attendu (`const { error: x } = await …`), et, pour les deux, une propriété de l'objet
+//      qu'une réponse sérialise (`json({ error: x })`) : une faute, sans exception (relecture adverse du 25/12/2026).
 // Chaque exception porte la fonction, un extrait de l'instruction qui la porte, sa raison et son NOMBRE exact : une occurrence de
 // plus ou de moins se voit, et une exception qui ne sert plus est une faute. Un plancher (le nombre de lectures admises) distingue
 // « zéro faute » d'« aveugle », et un défaut planté dans une copie en mémoire doit être vu.
@@ -27,8 +29,8 @@ import { describe, expect, it } from 'vitest'
 // reconnu au code ET à sa raison au mot près — jamais à l'aveugle : chaque constante de `RAISONS_RECONNUES` se confronte ici au
 // `raise exception` qui la lève dans l'export (supabase/schema/).
 //
-// LIMITE ADMISE : le scanner suit l'expression, pas la valeur. Une erreur entière passée sans `.message` (`json({ error })`) ou un
-// message lu dans une variable puis recopié loin d'elle lui échappent ; le harnais HTTP (src/test/contratsFonctions.ts) juge en
+// LIMITE ADMISE : le scanner suit l'expression, pas la valeur. Une erreur entière rangée dans une autre variable, ou un message
+// lu dans une variable puis recopié loin d'elle, lui échappent ; le harnais HTTP (src/test/contratsFonctions.ts) juge en
 // plus qu'aucun message d'une panne posée ne revient dans une réponse ni dans un journal.
 
 const RACINE = new URL('../../supabase/functions/', import.meta.url)
@@ -84,6 +86,42 @@ function instructionDe(n: ts.Node, sf: ts.SourceFile): string {
   return courant.getText(sf).replace(/\s+/g, ' ')
 }
 
+/** Une expression sans ses parenthèses. */
+function sansParentheses(e: ts.Expression): ts.Expression {
+  let x = e
+  while (ts.isParenthesizedExpression(x)) x = x.expression
+  return x
+}
+
+/** Vrai si l'objet littéral `o` est, directement, un argument de `json(…)`, `Response.json(…)` ou `new Response(…)`. */
+function objetDUneReponse(o: ts.Node): boolean {
+  const p = o.parent
+  if (!(ts.isCallExpression(p) || ts.isNewExpression(p)) || !p.arguments?.includes(o as ts.Expression)) return false
+  const appel = p.expression
+  return (ts.isIdentifier(appel) && (appel.text === 'json' || appel.text === 'Response'))
+    || (ts.isPropertyAccessExpression(appel) && ts.isIdentifier(appel.expression) && appel.expression.text === 'Response')
+}
+
+/** Chaque emploi de `v` (hors de sa déclaration) qui fait sortir son texte entier : gabarit, String, JSON.stringify, console, réponse. */
+function fouillerLesSortiesNues(v: string, declaration: ts.Node, dans: ts.Node, noter: (m: ts.Node) => void): void {
+  const fouiller = (m: ts.Node): void => {
+    if (ts.isIdentifier(m) && m.text === v && m !== declaration) {
+      const porte = porteur(m)
+      const p = porte.parent
+      const nu = ts.isTemplateSpan(p)
+        || (ts.isCallExpression(p) && p.arguments.includes(porte as ts.Expression) && (
+          (ts.isIdentifier(p.expression) && p.expression.text === 'String')
+          || (ts.isPropertyAccessExpression(p.expression) && ts.isIdentifier(p.expression.expression)
+            && ((p.expression.expression.text === 'console') || (p.expression.expression.text === 'JSON' && p.expression.name.text === 'stringify')))))
+        || ((ts.isPropertyAssignment(p) && p.initializer === porte) || ts.isShorthandPropertyAssignment(p) || ts.isSpreadAssignment(p))
+          && objetDUneReponse(p.parent)
+      if (nu) noter(m)
+    }
+    ts.forEachChild(m, fouiller)
+  }
+  fouiller(dans)
+}
+
 function releve(liste: readonly Source[]): { sorties: Sortie[]; lectures: number; exceptionsNues: Sortie[] } {
   const sorties: Sortie[] = []
   const exceptionsNues: Sortie[] = []
@@ -110,19 +148,21 @@ function releve(liste: readonly Source[]): { sorties: Sortie[]; lectures: number
       if (ts.isCatchClause(n) && n.variableDeclaration && ts.isIdentifier(n.variableDeclaration.name)) {
         const v = n.variableDeclaration.name.text
         attrapees.add(v)
-        const fouiller = (m: ts.Node): void => {
-          if (ts.isIdentifier(m) && m.text === v && m !== n.variableDeclaration?.name) {
-            const p = porteur(m).parent
-            const nu = ts.isTemplateSpan(p)
-              || (ts.isCallExpression(p) && p.arguments.includes(porteur(m) as ts.Expression) && (
-                (ts.isIdentifier(p.expression) && p.expression.text === 'String')
-                || (ts.isPropertyAccessExpression(p.expression) && ts.isIdentifier(p.expression.expression)
-                  && ((p.expression.expression.text === 'console') || (p.expression.expression.text === 'JSON' && p.expression.name.text === 'stringify')))))
-            if (nu) noter(exceptionsNues, m)
-          }
-          ts.forEachChild(m, fouiller)
+        fouillerLesSortiesNues(v, n.variableDeclaration.name, n.block, (m) => noter(exceptionsNues, m))
+      }
+      // 3. L'erreur d'un résultat attendu (`const { error: x } = await …`, celle de la base, du stockage, de l'auth ou d'un
+      //    prestataire) passée ENTIÈRE là où son texte sort : un gabarit (`${x}` — une AuthError, une StorageError sont des
+      //    `Error`, leur texte porte le message), `String(x)`, `JSON.stringify(x)`, `console.*(…, x)`, ou une propriété de
+      //    l'objet qu'une réponse sérialise (`json({ error: x })`, `json({ cause: x })`) — sans exception (relecture du 25/12/2026).
+      if (ts.isBindingElement(n) && ts.isObjectBindingPattern(n.parent) && ts.isIdentifier(n.name)) {
+        const cle = n.propertyName ?? n.name
+        const declaration = n.parent.parent
+        if (ts.isIdentifier(cle) && cle.text === 'error' && ts.isVariableDeclaration(declaration) && declaration.initializer
+          && ts.isAwaitExpression(sansParentheses(declaration.initializer))) {
+          let portee: ts.Node = declaration
+          while (portee.parent && !ts.isBlock(portee) && !ts.isSourceFile(portee)) portee = portee.parent
+          fouillerLesSortiesNues(n.name.text, n.name, portee, (m) => noter(exceptionsNues, m))
         }
-        fouiller(n.block)
       }
       ts.forEachChild(n, visiter)
     }
@@ -218,6 +258,19 @@ describe('le message d’une erreur reçue ne sort d’aucune Edge Function (rè
       const { sorties } = releve(planter(fonction, avant, apres))
       expect(juger(sorties, EXCEPTIONS).filter((f) => f.startsWith(`${fonction}:`)), `${fonction} : ${apres}`).toHaveLength(1)
     }
+    // L'erreur d'un résultat attendu passée entière (relecture du 25/12/2026) : sous JSON.stringify, en propriété d'une réponse,
+    // dans un gabarit (une AuthError est une `Error` : son texte porte le message du service).
+    const entieres: [string, string, string][] = [
+      ['plateforme-agreee', "La facture n'a pas pu être lue (${citationDeLErreur(erreurFacture)}).` }, 503)", "La facture n'a pas pu être lue (${JSON.stringify(erreurFacture)}).` }, 503)"],
+      ['superpdp-emit', "return json({ error: `La facture n'a pas pu être lue (${citationDeLErreur(factureError)}).` }, 503)", "return json({ error: `La facture n'a pas pu être lue.`, cause: factureError }, 503)"],
+      ['create-cabinet', '(code ${codeDe(erreurRetrait)})`)', ': ${erreurRetrait}`)'],
+    ]
+    for (const [fonction, avant, apres] of entieres) {
+      const { exceptionsNues } = releve(planter(fonction, avant, apres))
+      expect(exceptionsNues.filter((s) => s.fonction === fonction), `${fonction} : ${apres}`).toHaveLength(1)
+    }
+    const entiere = releve([{ fonction: 'essai', texte: 'const { error } = await f()\nconst { data, error: e2 } = await g()\nconsole.error(error); return json({ error })\nh(e2); json({ ...e2 })\n' }])
+    expect(entiere.exceptionsNues).toHaveLength(3)
     // Une destructuration du message, et une exception attrapée recopiée au journal.
     const avecDestructuration = releve([{ fonction: 'essai', texte: 'const { message } = erreur\nconsole.log(message)\n' }])
     expect(avecDestructuration.sorties).toHaveLength(1)

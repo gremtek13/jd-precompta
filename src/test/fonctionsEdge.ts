@@ -555,6 +555,14 @@ function panneDe(monde: Monde, correspond: (p: Panne) => boolean): ErreurFactice
   for (const t of [panne.erreur.message, panne.erreur.details, (panne.erreur as { hint?: unknown }).hint]) {
     if (typeof t === 'string' && t.length >= 8 && !monde.textesDesPannes.includes(t)) monde.textesDesPannes.push(t)
   }
+  // Une AuthError, une StorageError sont des `Error` : `${erreur}` ou `String(erreur)` rend leur nom ET leur message. La panne se
+  // dit de même (une propriété non énumérable : ni JSON.stringify ni une comparaison d'objets ne la voient), pour que le harnais
+  // voie le message sortir par un gabarit (relecture adverse du 25/12/2026, `textesDesPannes`).
+  if (!Object.prototype.hasOwnProperty.call(panne.erreur, 'toString')) {
+    Object.defineProperty(panne.erreur, 'toString', {
+      value(this: ErreurFactice) { return `Error: ${this.message}` }, enumerable: false, configurable: true, writable: true,
+    })
+  }
   return panne.erreur
 }
 
