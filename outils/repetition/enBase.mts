@@ -51,7 +51,10 @@
 // par-dessus son OFX (les jumeaux, puis le remède), un relevé qui ne boucle pas puis remplacé, la couverture relue après
 // chacun. (12p, sous `--second-compte`) Un second compte au 512 propre depuis 2026, son relevé de l'année importé, l'apport de
 // l'exploitant, trois achats qu'il paie (l'un en deux fois), « Générer » : la ligne de banque au 512 du compte (VALID-RAPP-Q3, la
-// préparée 76 ; sans elle la base la refuse), puis un rapprochement annulé comme l'écran l'annule et rétabli. La Clôture de 2026. (12v) La validation de 2026, son FEC relu et
+// préparée 76 ; sans elle la base la refuse), puis un rapprochement annulé comme l'écran l'annule et rétabli ; (12q) chaque autre
+// chemin du relevé sur ce compte (encaissement d'une facture source, cotisation, assurance maladie, ventilation, règlement groupé,
+// emprunt, compte de bilan, caisse, rejet, note de l'exploitant), puis le bilan et la preuve de révision de chaque 512. La Clôture
+// de 2026. (12v) La validation de 2026, son FEC relu et
 // jugé, l'ouverture de 2027 contre sa clôture : la base refuse un exercice qui n'est pas clos, l'étape se joue sous une horloge
 // de 2027, le serveur de la réplique ET le lanceur sous libfaketime (paquet `faketime`), par exemple :
 //     pg_ctl … stop, puis env LD_PRELOAD=/usr/lib/x86_64-linux-gnu/faketime/libfaketimeMT.so.1 FAKETIME="@2027-01-20 10:00:00" pg_ctl … start,
@@ -68,9 +71,12 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createHash, randomBytes } from 'node:crypto'
 import type {
   ANouveau, Categorie, ControleReleveBancaire, SoldeReporte, CotisationDeclaree, EcritureBrouillon, Immobilisation,
-  LigneBancaire, NatureImmobilisation, OperationCaisse, Piece, VehiculeDossier, ExerciceValide,
+  LigneBancaire, NatureImmobilisation, OperationCaisse, Piece, VehiculeDossier, ExerciceValide, ReglementGroupe, VentilationBancaire,
 } from '../../src/lib/types'
-import type { Emprunt as EmpruntLu } from '../../src/lib/emprunts'
+import { genererEcheancier, type Emprunt as EmpruntLu } from '../../src/lib/emprunts'
+import { ecritureDeLaVentilation, type PartSaisie } from '../../src/lib/ventilationBanque'
+import { bilanDeLExercice } from '../../src/lib/bilan'
+import { preuveDuCompte, type DonneesDesPreuves } from '../../src/lib/revisionPreuves'
 import {
   ANNEE, CATEGORIES, D, FIN, MODELE, NATURE_MATERIEL, OUVERTURE, PLAN, RECETTES, composer, tirerLAnnee, type AnneeTiree, type Composition,
   type MouvementTire,
@@ -489,6 +495,8 @@ interface Lu {
   cotisations: CotisationDeclaree[]; lignes: LigneBancaire[]; brouillon: EcritureBrouillon[]; aNouveaux: ANouveau[]; caisse: OperationCaisse[]
   factures: FactureDesEcritures[]; lignesDeFacture: LigneDeFacture[]; encaissements: EncaissementDesEcritures[]; parts: PartVendue[]
   emprunts: EmpruntLu[]; controles: ControleReleveBancaire[]; comptes: CompteDuReleve[]; exercices: ExerciceValide[]
+  /** Les ventilations et les règlements groupés du relevé (12q, `--second-compte`) : les moteurs les reçoivent comme l'écran. */
+  ventilations: VentilationBancaire[]; reglements: ReglementGroupe[]
   soldesReportes: { compte: string; sens: 'debit' | 'credit'; montant: number; date: string }[]
   /** Les écritures libres lues comme l'onglet les lit (`ecritureLibreDeLaLigne`), puis passées aux moteurs. */
   libres: EcritureLibreDeLEtat[]; ecrituresLibres: EcrituresLibresDesExports
@@ -503,6 +511,7 @@ function lire(): Lu {
     t('factures_emises'), t('facture_lignes', `facture_id in (select id from factures_emises where dossier_id = '${DOSSIER}')`, 'facture_id, ordre'),
     t('encaissements_factures'), t('encaissements_factures_taux', `encaissement_id in (select id from encaissements_factures where dossier_id = '${DOSSIER}')`, 'encaissement_id, taux'),
     t('emprunts'), t('controles_releves_bancaires'), t('sorties_d_immobilisations', `dossier_id = '${DOSSIER}'`, 'date_sortie, id'), t('comptes_bancaires'), t('exercices_valides', `dossier_id = '${DOSSIER}'`, 'annee'), t('soldes_reportes'),
+    t('ventilations_bancaires'), t('reglements_groupes'),
     `'ecritures_libres', (select coalesce(json_agg(x order by exercice, numero, id), '[]') from (select ${colonnesDesEcrituresLibres(true)} from ecritures_libres where dossier_id = '${DOSSIER}') x)`,
   ].join(', ')})`)
   const o = JSON.parse(json) as Record<string, unknown[]>
@@ -522,6 +531,7 @@ function lire(): Lu {
     controles: o.controles_releves_bancaires as ControleReleveBancaire[], comptes: o.comptes_bancaires as CompteDuReleve[],
     exercices: o.exercices_valides as ExerciceValide[], soldesReportes: o.soldes_reportes as Lu['soldesReportes'],
     libres: libres as EcritureLibreDeLEtat[], ecrituresLibres, sorties: sorties as SortieEnBase[],
+    ventilations: o.ventilations_bancaires as VentilationBancaire[], reglements: o.reglements_groupes as ReglementGroupe[],
   }
 }
 
@@ -532,8 +542,8 @@ function moteurs(lu: Lu) {
   const operationsDeCaisse = operationsPourLesControles(operationsDeCaisseDuDossier(caisseLue, DOSSIER))
   const paiementsDeLaCaisse = paiementsParLaCaisseDuDossier(caisseLue, DOSSIER)
   if (recettesDeCaisse === null || operationsDeCaisse === null || paiementsDeLaCaisse === null) throw new Error('La caisse de la base ne se lit pas.')
-  const paiements = paiementsDesPieces(lu.lignes, [], [], paiementsDeLaCaisse)
-  const partsReleve = partsDuReleve(lu.lignes, lu.categories, [], false)
+  const paiements = paiementsDesPieces(lu.lignes, lu.reglements, [], paiementsDeLaCaisse)
+  const partsReleve = partsDuReleve(lu.lignes, lu.categories, lu.ventilations, false)
   const comptees = cotisationsComptees(lu.cotisations, lu.lignes, MODELE.mode)
   const ventes = ventesFacturees({ piecesCitees: AUCUNE_PIECE_CITEE, dossierId: DOSSIER, factures: lu.factures, lignes: lu.lignesDeFacture, encaissements: lu.encaissements, parts: lu.parts, acomptes: SANS_ACOMPTE })
   // Tous les mouvements du dossier, comme `lireLesSourcesDesEcrituresDeVente` les lit : un mouvement RÉSERVÉ à un encaissement
@@ -804,7 +814,7 @@ function champsDeLaValidation(lu: Lu): ChampsBncDeLaValidation {
     entrees: {
       choix: CHAMPS_BNC_EXPORTES, registre: lu.encaissements,
       factures: lu.factures.map((f) => ({ id: f.id, numero: f.numero, statut: f.statut, tiers_siret: f.tiers_siret, source_de_la_vente: f.source_de_la_vente, codeDuClient: null })),
-      cotisations: lu.cotisations, ventilations: [], acquisitions: acquisitionsDesBiens(lu.immobilisations, lu.natures, OUVERTURE), plan: PLAN,
+      cotisations: lu.cotisations, ventilations: lu.ventilations, acquisitions: acquisitionsDesBiens(lu.immobilisations, lu.natures, OUVERTURE), plan: PLAN,
     },
   }
 }
@@ -838,7 +848,7 @@ function ecranDeValidation(an: number, anneesValidees: number[], lu: Lu, citatio
   const etat = prealablesDeValidation({
     notesDeFrais: { etat: 'sans_objet' as const }, facturesDejaPayees: { etat: 'sans_objet' as const }, annee: an, anneeCourante: an + 1, aujourdHui: `${an + 1}-01-20`, modele: MODELE_DES_SORTIES, assujettiTva: false, anneesValidees,
     lectureIncomplete: null, ecrituresLibres: lu.ecrituresLibres, piecesValidees: m.validees, piecesAValider: lu.pieces.filter((p) => p.statut === 'a_valider'),
-    categories: lu.categories, immobilisations: lu.immobilisations, natures: lu.natures, ecritures: lu.brouillon, lignes: lu.lignes, ventilations: [], reglements: [], encaissees: [],
+    categories: lu.categories, immobilisations: lu.immobilisations, natures: lu.natures, ecritures: lu.brouillon, lignes: lu.lignes, ventilations: lu.ventilations, reglements: lu.reglements, encaissees: [],
     cotisations: lu.cotisations, vehicules: lu.vehicules, emprunts: lu.emprunts, aNouveaux: lu.aNouveaux, soldesReportes: lu.soldesReportes as unknown as SoldeReporte[], declarationsTva: [], periodiciteTva: 'mensuelle',
     comptesBancaires: { etat: 'lus', comptes: lu.comptes }, controlesReleves: lu.controles, doublonsTexte: [], facturesEmises, transmissions: [], facturesSources: m.ventes.sources,
     piecesCitees: m.ventes.piecesCitees,
@@ -1953,9 +1963,32 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
         { date: `${an}-08-04`, libelle: 'VIR FOURNISSEUR DEUX FOIS 2', montant: -150 },
         { date: `${an}-12-31`, libelle: 'FRAIS TENUE COMPTE SECOND', montant: -4.5 },
       ]
-      const finB = opsB.reduce((s, o) => s + centimes(o.montant), 0) / 100
-      const imB = await importer(`releve-${an}-second-compte.csv`, csvCaisseEpargne({ du: `${an}-01-02`, au: `${an}-12-31`, soldeDebut: 0, soldeFin: finB, operations: opsB }),
-        { operations: opsB, soldes: { du: `${an}-01-02`, au: `${an}-12-31`, debut: 0, fin: finB } }, SECOND)
+      // 12q (25/12/2026, la chasse aux frères de VALID-RAPP-Q3) : chaque autre chemin du relevé sur ce compte — l'encaissement d'une
+      // facture source, une échéance de cotisation, un paiement de l'assurance maladie associé, une remise ventilée, un règlement
+      // groupé, une échéance d'emprunt, un compte de bilan, un retrait pour la caisse, un prélèvement rejeté puis repris, le
+      // remboursement d'une note de frais de l'exploitant —, au même relevé de l'année.
+      const factureB = requete(`select coalesce(json_agg(x), '[]') from (select f.id, f.numero, f.montant_ttc, (select array_agg(distinct l.taux_tva) from facture_lignes l where l.facture_id = f.id) as taux from factures_emises f where f.dossier_id = '${DOSSIER}' and f.statut = 'validee' and f.source_de_la_vente and f.montant_ttc > 0 and not exists (select 1 from encaissements_factures e where e.facture_id = f.id) order by f.date_emission, f.id limit 1) x`)
+      const [aEncaisser] = JSON.parse(factureB) as { id: string; numero: string; montant_ttc: number; taux: number[] }[]
+      const empruntB = lp.emprunts[0] ?? null
+      const echeanceB = empruntB === null ? null : genererEcheancier(empruntB).find((x) => x.date >= `${an}-09-01` && x.date <= `${an}-09-30`) ?? null
+      const opsC: OperationDuFichier[] = [
+        ...(aEncaisser ? [{ date: `${an}-02-20`, libelle: 'VIR CLIENT FACTURE SECOND', montant: Number(aEncaisser.montant_ttc) }] : []),
+        { date: `${an}-03-12`, libelle: 'PRLV URSSAF SECOND', montant: -300 },
+        { date: `${an}-04-10`, libelle: 'VIR CPAM SECOND', montant: 45 },
+        { date: `${an}-04-15`, libelle: 'REMISE CB SECOND', montant: 196 },
+        { date: `${an}-06-10`, libelle: 'PRLV GROUPE DEUX PIECES SECOND', montant: -130 },
+        ...(echeanceB ? [{ date: `${an}-09-16`, libelle: 'PRLV ECHEANCE PRET SECOND', montant: -Math.round(echeanceB.mensualite * 100) / 100 }] : []),
+        { date: `${an}-10-02`, libelle: 'VIR DEPOT GARANTIE SECOND', montant: -200 },
+        { date: `${an}-10-20`, libelle: 'RETRAIT ESPECES SECOND', montant: -100 },
+        { date: `${an}-11-05`, libelle: 'PRLV ASSURANCE SECOND', montant: -60 },
+        { date: `${an}-11-12`, libelle: 'REJET PRLV ASSURANCE SECOND', montant: 60 },
+        { date: `${an}-11-20`, libelle: 'PRLV ASSURANCE SECOND REPRIS', montant: -60 },
+        { date: `${an}-11-25`, libelle: 'VIR REMBOURSEMENT NOTE SECOND', montant: -45 },
+      ]
+      const opsDuFichier = [...opsB, ...opsC].sort((a, b) => a.date.localeCompare(b.date))
+      const finB = opsDuFichier.reduce((s, o) => s + centimes(o.montant), 0) / 100
+      const imB = await importer(`releve-${an}-second-compte.csv`, csvCaisseEpargne({ du: `${an}-01-02`, au: `${an}-12-31`, soldeDebut: 0, soldeFin: finB, operations: opsDuFichier }),
+        { operations: opsDuFichier, soldes: { du: `${an}-01-02`, au: `${an}-12-31`, debut: 0, fin: finB } }, SECOND)
       const achats = CATEGORIES.find((k) => k.code === 'achats_fournisseurs')!
       const autre = CATEGORIES.find((k) => k.code === 'autre')!
       const frais = CATEGORIES.find((k) => k.code === 'frais_bancaires')!
@@ -2034,6 +2067,118 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
             if (apresP1 !== avantP1) constat(`12p. la première pièce regénérée ne retrouve pas ses lignes (${apresP1} au lieu de ${avantP1})`)
           }
         }
+
+        // 12q. LES AUTRES CHEMINS DU RELEVÉ SUR LE SECOND COMPTE (25/12/2026, la chasse aux frères de VALID-RAPP-Q3) : chacun par SA
+        // fonction, composé sous le plan du mouvement (`planDuMouvement`, MCB5), comme l'écran ; puis « Générer » les quatre pièces.
+        {
+          const recettes = CATEGORIES.find((k) => k.code === 'ventes_prestations')!
+          // Les catégories de l'année tirée seules (src/test/repetitionTiree.ts) : le loyer prélevé puis rejeté, la note « Autre ».
+          const assurance = CATEGORIES.find((k) => k.code === 'loyer')!
+          const notes = CATEGORIES.find((k) => k.code === 'autre')!
+          const PIECES_C = [1, 2, 3, 4].map((n) => `${RUN}-0000-4000-8077-00000000000${n}`)
+          const [P5, P6, P7, P8] = PIECES_C
+          const COT_B = `${RUN}-0000-4000-8077-000000000011`
+          const piecesC = [
+            { id: P5, date: `${an}-06-05`, tiers: 'Premier fournisseur du règlement groupé', ttc: 80, categorie: achats.id, type: 'achat' },
+            { id: P6, date: `${an}-06-06`, tiers: 'Second fournisseur du règlement groupé', ttc: 50, categorie: autre.id, type: 'achat' },
+            { id: P7, date: `${an}-11-01`, tiers: 'Assureur prélevé puis rejeté', ttc: 60, categorie: assurance.id, type: 'achat' },
+            { id: P8, date: `${an}-11-20`, tiers: 'Note de frais de l’exploitant', ttc: 45, categorie: notes.id, type: 'note_frais' },
+          ]
+          bilan('12q. les quatre pièces du second compte', jouer(piecesC.map((p) => ({
+            tag: p.id, corps: `insert into pieces (id, dossier_id, uploaded_by, source, storage_path, nom_fichier, date_piece, tiers, montant_ttc, categorie_id, type_piece, statut) values ('${p.id}', '${DOSSIER}', '${CHEF}', 'upload', '${DOSSIER}/${p.id}.pdf', '${p.id.slice(-4)}.pdf', '${p.date}', '${p.tiers}', ${p.ttc}, '${p.categorie}', '${p.type}', 'validee')`,
+          }))))
+          // L'encaissement d'une facture source sur un crédit du second compte, le mouvement classé par ses encaissements, puis
+          // « Écrire » les ventes facturées (la composition reçoit les banques, `ecriture_attendue_vente_facturee` la vérifie).
+          const enc = mouvement('VIR CLIENT FACTURE SECOND')
+          if (!aEncaisser || !enc) constat('12q. aucune facture source à encaisser sur le second compte')
+          else if (aEncaisser.taux.length !== 1) constat(`12q. la facture ${aEncaisser.numero} porte plusieurs taux : non jouée`)
+          else {
+            bilan(`12q. l’encaissement de la facture source ${aEncaisser.numero} sur le second compte, et son classement`, jouer([
+              { tag: 'encaissement', corps: `r := (select enregistrer_encaissement('${DOSSIER}', '${aEncaisser.id}', '${enc.date}', ${enc.montant}, 'virement', '${enc.id}', ${js([{ taux: Number(aEncaisser.taux[0] ?? 0), montant: enc.montant }])}))::text` },
+              { tag: 'classement', corps: `perform classer_mouvement_par_encaissements('${DOSSIER}', '${enc.id}')` },
+            ]))
+            const lv = lire()
+            const mv = moteurs(lv)
+            const etats = etatsDesVentesFacturees({ sources: mv.sourcesEcritures, brouillon: lv.brouillon, mode: MODELE.mode, plan: PLAN, banques: mv.banques, anneesValidees: lv.exercices.map((e) => e.annee), ventesParLesFactures: true })
+            if (etats.etat !== 'lus') constat(`12q. les états des ventes facturées ne se calculent pas : ${JSON.stringify(etats).slice(0, 200)}`)
+            else {
+              const aEcrire = etats.sources.filter((x) => x.geste === 'ecrire' || x.geste === 'reecrire')
+              bilan(`12q. « Écrire » les ventes facturées (${aEcrire.length} source(s))`, jouer(aEcrire.map((x, i) => {
+                const g = argumentsDuGeste(x, etats.contexte)
+                if (g.fonction !== 'ecrire_vente_facturee') throw new Error('geste inattendu')
+                return { tag: `source ${i} ${g.args.p_source}`, corps: `perform ecrire_vente_facturee('${g.args.p_dossier_id}', '${g.args.p_source}', '${g.args.p_source_id}', ${js(g.args.p_lignes)})` }
+              })))
+              const deLaVente = lire().brouillon.filter((e) => e.ligne_bancaire_id === enc.id)
+              console.log(`  12q. l’écriture de l’encaissement : ${deLaVente.map((e) => `${e.compte} ${e.sens === 'debit' ? 'D' : 'C'} ${Number(e.montant).toFixed(2)}`).sort().join(' + ') || 'AUCUNE'}`)
+              if (!deLaVente.some((e) => e.compte === BANQUE_B)) constat(`12q. l’écriture de l’encaissement n’a pas de ligne au ${BANQUE_B}`)
+            }
+          }
+          // Une échéance de cotisation (la n° 59 la juge à la validation), puis un paiement de l'assurance maladie associé au crédit.
+          const urssafB = mouvement('PRLV URSSAF SECOND')!
+          const modeleCotB = annee.cotisations[0]
+          bilan('12q. l’échéance de cotisation rapprochée sur le second compte', jouer([
+            { tag: 'échéance', corps: `insert into cotisations_declarees (id, dossier_id, echeance, montant_appele, montant_verse, montant_csg_crds, montant_autres_impots, previsionnel, organisme, annee_payee, nature) values ('${COT_B}', '${DOSSIER}', '${an}-03-10', 300, 300, 60, 0, false, ${lit(modeleCotB.organisme ?? null)}, ${an}, ${lit(modeleCotB.nature ?? null)})` },
+            { tag: 'rapprochement', corps: `perform rapprocher_cotisation('${urssafB.id}', '${COT_B}', ${js(ecritureDeLaCotisation(urssafB, { montant_csg_crds: 60, montant_autres_impots: 0 }, MODELE.mode, planB(urssafB)))})` },
+          ]))
+          const cpam = mouvement('VIR CPAM SECOND')!
+          const modeleAm = annee.paiementsAm[0]
+          if (!modeleAm) constat('12q. aucun paiement de l’assurance maladie à prendre pour modèle')
+          else {
+            const importB = { version: 1, paiements: [{ date_journee_comptable: `${an}-04-09`, regime: modeleAm.regime, caisse: modeleAm.caisse,
+              organisme_complementaire: modeleAm.organisme_complementaire, part: modeleAm.part, montant_centimes: 4500, regularisations_centimes: 0, nombre_de_factures: 2 }], rejets: null }
+            bilan('12q. un paiement de l’assurance maladie importé', jouer([{ tag: 'import', corps: `r := (select (importer_paiements_assurance_maladie('${DOSSIER}', ${js(importB)})).id)::text` }]))
+            const pid = requete(`select id from paiements_assurance_maladie where dossier_id = '${DOSSIER}' and date_journee_comptable = '${an}-04-09' and montant_centimes = 4500 limit 1`)
+            bilan('12q. le paiement associé au crédit du second compte, puis le crédit affecté', jouer([
+              { tag: 'association', corps: `perform associer_paiements_assurance_maladie('${DOSSIER}', array['${pid}']::uuid[], array['${cpam.id}']::uuid[])` },
+              { tag: 'affectation', corps: `perform affecter_mouvement_bancaire('${cpam.id}', '${recettes.id}', ${js(ecritureDuMouvement(cpam, recettes.compte_comptable!, null, planB(cpam)))}, null)` },
+            ]))
+          }
+          // La remise ventilée (la recette et la commission retenue), le règlement groupé de deux pièces, l'échéance d'emprunt, le
+          // dépôt de garantie au 275000, le retrait pour la caisse.
+          const remise = mouvement('REMISE CB SECOND')!
+          const partsV: PartSaisie[] = [
+            { categorie_id: recettes.id, part_personnelle: false, montant: 200, taux_tva: null },
+            { categorie_id: frais.id, part_personnelle: false, montant: -4, taux_tva: null },
+          ]
+          const ecritureV = ecritureDeLaVentilation(remise, partsV, CATEGORIES, modeleB(remise), false)
+          if (ecritureV === null) constat('12q. la ventilation de la remise ne se compose pas')
+          else bilan('12q. la remise ventilée sur le second compte', jouer([{ tag: 'ventilation', corps: `perform ventiler_mouvement_bancaire('${remise.id}', ${js(partsV)}, ${js(ecritureV)})` }]))
+          const groupe = mouvement('PRLV GROUPE DEUX PIECES SECOND')!
+          bilan('12q. le règlement groupé de deux pièces sur le second compte', jouer([{ tag: 'règlement', corps: `perform regler_pieces_par_mouvement('${groupe.id}', ${js([{ piece_id: P5, montant: -80 }, { piece_id: P6, montant: -50 }])})` }]))
+          const pret = mouvement('PRLV ECHEANCE PRET SECOND')
+          if (!pret || !echeanceB || !empruntB) constat('12q. aucune échéance d’emprunt de septembre à rapprocher sur le second compte')
+          else {
+            const d = { echeance: echeanceB.numero, interets: Math.round(echeanceB.interets * 100) / 100, assurance: 0 }
+            bilan(`12q. l’échéance n° ${d.echeance} de l’emprunt rapprochée sur le second compte`, jouer([{ tag: 'échéance', corps: `perform rapprocher_echeance_emprunt('${pret.id}', '${empruntB.id}', ${d.echeance}, ${d.interets}, ${d.assurance}, ${js(ecritureDeLEcheance(pret, d, planB(pret)))})` }]))
+          }
+          const depot = mouvement('VIR DEPOT GARANTIE SECOND')!
+          const retrait = mouvement('RETRAIT ESPECES SECOND')!
+          bilan('12q. le dépôt de garantie au 275000 et le retrait pour la caisse, sur le second compte', jouer([
+            { tag: 'dépôt', corps: `perform ecrire_mouvement_compte_bilan('${depot.id}', '275000', ${js(ecritureDuCompteDeBilan(depot, '275000', planB(depot)))})` },
+            { tag: 'caisse', corps: `perform ecrire_mouvement_compte_bilan('${retrait.id}', '${PLAN.caisse}', ${js(ecritureDuCompteDeBilan(retrait, PLAN.caisse, planB(retrait)))})` },
+          ]))
+          // Le prélèvement rejeté puis repris, les trois mouvements rapprochés de la même pièce (`rejetAccepte`), et le remboursement
+          // de la note de frais de l'exploitant en virement personnel (NDF-Q1).
+          const [prlv, rejet, repris] = ['PRLV ASSURANCE SECOND', 'REJET PRLV ASSURANCE SECOND', 'PRLV ASSURANCE SECOND REPRIS'].map((x) => mouvement(x)!)
+          const ndf = mouvement('VIR REMBOURSEMENT NOTE SECOND')!
+          bilan('12q. le prélèvement, son rejet et sa reprise rapprochés ; la note remboursée en virement personnel', jouer([
+            rapprocher(prlv, P7), rapprocher(rejet, P7), rapprocher(repris, P7),
+            { tag: 'remboursement', corps: `perform classer_virement_personnel('${ndf.id}', ${js(ecritureDuVirementPersonnel(ndf, modeleB(ndf)))})` },
+          ]))
+          // « Générer », relu avant d'écrire, d'un seul envoi : les quatre pièces.
+          const mq = moteurs(lire())
+          const deC = mq.generation.lignes.filter((l) => l.piece_id !== null && PIECES_C.includes(l.piece_id))
+          const auBC = deC.filter((l) => l.compte === BANQUE_B).length
+          console.log(`12q. « Générer » compose ${deC.length} ligne(s) des quatre pièces, dont ${auBC} au ${BANQUE_B} : ${deC.map((e) => `${e.compte} ${e.sens === 'debit' ? 'D' : 'C'} ${Number(e.montant).toFixed(2)}`).join(', ')}`)
+          const genC = deC.length > 0 && await generationRelueAvantDEcrire('12q. « Générer »', mq.generation.pieces)
+            ? jouer([{ tag: 'génération', corps: `insert into ecritures_brouillon (${colonnes(deC)}) select ${colonnes(deC)} from json_populate_recordset(null::ecritures_brouillon, ${js(deC)}::json)` }]).get('génération')!
+            : null
+          console.log(`12q. « Générer » les quatre pièces : ${genC === null ? 'non joué' : genC.ok ? 'ACCEPTÉ' : `REFUSÉ (« ${genC.refus.slice(0, 300)} »)`}`)
+          if (genC === null || !genC.ok) constat('12q. « Générer » les quatre pièces du second compte n’est pas accepté')
+          const lr = lire()
+          const sansEcriture = lr.lignes.filter((l) => l.compte_bancaire_id === SECOND && !lr.brouillon.some((e) => e.ligne_bancaire_id === l.id))
+          if (sansEcriture.length > 0) constat(`12q. ${sansEcriture.length} mouvement(s) du second compte sans écriture : ${sansEcriture.map((l) => l.libelle).join(', ')}`)
+        }
         // Ce que la base porte au 512 du second compte, contre son relevé du 31/12.
         const lF = lire()
         const auSecond = lF.brouillon.filter((e) => e.compte === BANQUE_B && e.date >= `${an}-01-01` && e.date <= `${an}-12-31`)
@@ -2042,6 +2187,36 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
         console.log(`12p. le ${BANQUE_B} : ${auSecond.length} ligne(s), dont ${auSecond.filter((e) => e.piece_id !== null).length} de pièce ; solde ${soldeB} ; relevé du 31/12 ${kB ? kB.solde_final : 'aucun'} ; `
           + `pièces du second compte au brouillon : ${PIECES_B.map((p) => lF.brouillon.filter((e) => e.piece_id === p).map((e) => `${e.compte} ${e.sens === 'debit' ? 'D' : 'C'} ${Number(e.montant).toFixed(2)}`).sort().join(' + ') || '—').join(' | ')}`)
         if (!kB || centimes(Number(kB.solde_final)) !== centimes(soldeB)) constat(`12p. le ${BANQUE_B} ne retrouve pas le relevé du 31/12 du second compte`)
+        // 12q. Le bilan de l'exercice (le 512 du second compte dans les disponibilités) et la preuve de révision de chaque 512.
+        {
+          const lb = lire()
+          const reportes = lb.soldesReportes as unknown as SoldeReporte[]
+          const b = bilanDeLExercice({
+            exercice: an, ecritures: lb.brouillon, categories: lb.categories, reprise: lb.aNouveaux, reportes, anneesValidees: lb.exercices.map((e) => e.annee),
+            pieces: lb.pieces, modele: MODELE, aujourdHui: `${an + 1}-01-20`, inventaire: { etat: 'sans_objet' },
+          })
+          if (b.etat !== 'etabli') constat(`12q. le bilan de ${an} ne s’établit pas (${b.motif})`)
+          else {
+            const dispo = b.actif.find((r) => r.id === 'disponibilites')
+            const part = dispo?.contributions.find((c) => c.compte === BANQUE_B)
+            const solde = b.soldes.find((x) => x.compte === BANQUE_B)?.centimes ?? null
+            console.log(`12q. le bilan de ${an} : écart ${b.ecart} ; disponibilités ${dispo?.brut ?? '—'} (${dispo?.contributions.map((c) => `${c.compte} ${c.centimes}`).join(', ') ?? '—'}) ; le ${BANQUE_B} au solde ${solde}`)
+            if (b.ecart !== 0 || !part || part.centimes !== solde) constat(`12q. le bilan de ${an} ne porte pas le ${BANQUE_B} à son solde dans les disponibilités`)
+          }
+          const donnees: DonneesDesPreuves = {
+            annee: an, anneeCourante: an + 1, modele: MODELE, assujettiTva: false, periodiciteTva: 'mensuelle', ecritures: lb.brouillon, reprise: lb.aNouveaux,
+            reportes, exercicesValides: lb.exercices, verificationPrecedent: null, lignes: lb.lignes, controlesReleves: lb.controles,
+            comptesBancaires: { etat: 'lus', comptes: lb.comptes }, pieces: lb.pieces, documents: [], immobilisations: lb.immobilisations, natures: lb.natures,
+            emprunts: lb.emprunts, declarationsTva: [], inventaire: { etat: 'sans_objet' }, ecrituresLibres: lb.ecrituresLibres,
+            sorties: { etat: 'lues', sorties: lb.sorties }, caisse: { etat: 'sans_objet' },
+          }
+          for (const compte of [PLAN.banque, BANQUE_B]) {
+            const soldeC = b.etat === 'etabli' ? (b.soldes.find((x) => x.compte === compte)?.centimes ?? 0) : 0
+            const preuve = preuveDuCompte(compte, soldeC, donnees)
+            console.log(`12q. la preuve de révision du ${compte} au 31/12/${an} : ${preuve.type}, ${preuve.verdict} (solde ${soldeC}, attendu ${preuve.attenduCentimes}) — ${preuve.resume.slice(0, 160)}`)
+            if (preuve.type !== 'releve' || preuve.verdict !== 'concorde') constat(`12q. la preuve de révision du ${compte} ne concorde pas`)
+          }
+        }
       }
     }
   }
