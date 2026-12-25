@@ -1567,6 +1567,7 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   (C12a, C12b) suivent les règles de l'espace client → « LA CAISSE : LE PAIEMENT D'UNE PIÈCE PAR LA CAISSE, DANS LES
   MOTEURS (C9A, LIGNE 26.6) », « LA CAISSE : LA RELECTURE DE C8 ET C9, ET SES CORRECTIONS », « LA CAISSE : LE
   RESSERREMENT (C6, LIGNE 26.6) », « LA CAISSE : LE DROIT « CAISSE » À L'ÉCRAN DU CABINET (C11, LIGNE 26.6) ».
+- **Les échéances proposées d'un avis se choisissent ligne par ligne** (`lib/selectionDesEcheancesProposees.ts`, 25/12/2026) : toutes cochées d'emblée, la ligne égale au centime à la somme des autres décochée et dite ; le bouton dit ce qui part ; le sort et les remplacements jugés sur la seule sélection → « UNE CASE PAR ÉCHÉANCE PROPOSÉE D'UN AVIS DE COTISATION ».
 - **Une échéance de cotisation se modifie et se réunit** (`lib/gestesDesEcheances.ts`, COT-Q1 et Q3, confirmées le
   04/11/2026) : la mise à jour retient la version lue ; rapprochée, le rapprochement reste et son écriture se réécrit
   dans le geste ; « Réunir » porte la gardée à la somme PUIS retire l'autre, un échec entre les deux se dit
