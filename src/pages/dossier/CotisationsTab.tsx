@@ -73,7 +73,7 @@ import { accorderLeGroupe } from '../../lib/pluriel'
 import { useFocusApresGeste } from '../../lib/focusApresGeste'
 import {
   avisDuTotalDecoche, basculer, libelleDeLaCreation, lignesRetenues, LIGNE_NON_RETENUE, MENTION_DU_TOTAL, peutEtreLeTotal,
-  selectionInitiale, totalDesRetenues,
+  lignesFigees, raisonDeLaLigneFigee, selectionInitiale, totalDesRetenues,
 } from '../../lib/selectionDesEcheancesProposees'
 import { PHRASE_DES_CONDITIONS_DES_CONTRATS_FACULTATIFS } from '../../lib/conditionsDesContratsFacultatifs'
 import { PHRASE_DES_COTISATIONS_DU_CONJOINT_COLLABORATEUR } from '../../lib/cotisationsDuConjointCollaborateur'
@@ -189,7 +189,7 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
   const [cochees, setCochees] = useState<readonly boolean[]>([])
   const setEcheancesProposees = (lues: { date: string; montant: number; previsionnel: boolean }[]) => {
     setEcheancesProposeesSeules(lues)
-    setCochees(selectionInitiale(lues))
+    setCochees(selectionInitiale(lues, figeeParLaValidation))
   }
   // COTISR-Q3 (A) : l'organisme de l'avis, demandé avant de créer — jamais préchoisi, remis à vide avec chaque avis lu.
   const [organismeDeLAvis, setOrganismeDeLAvis] = useState<OrganismeCotisation | ''>('')
@@ -205,6 +205,9 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
   // Le tri choisi d'un clic sur un en-tête (16/11/2026) : l'affichage seul, remis à l'ordre d'origine au changement de dossier.
   const { tri, trierPar, choisirTri } = useTriDuTableau(dossierId)
   const { frontiere, anneesValidees } = useExercicesValides()
+  // Une ligne proposée datée d'un exercice validé ne se coche pas (lib/selectionDesEcheancesProposees.ts) : jugée sur les exercices
+  // validés que la page du dossier a lus EN ENTIER avant de monter l'onglet (DossierDetail ne le monte pas sur une lecture ratée).
+  const figeeParLaValidation = (date: string) => dateFigee(date, anneesValidees)
   const { ouverts: modulesOuverts } = useModulesOuverts()
   // L'ouverture d'un dossier repris (la plus ancienne date de ses à-nouveaux) : un paiement d'avant est dans les comptes
   // repris, et la base le refuse. `undefined` tant qu'elle n'a pas été lue EN ENTIER : le geste n'est pas offert.
@@ -992,7 +995,7 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
         await mettreAJourSiInchangee(prevue, { echeance: e.date, montant_appele: e.montant, previsionnel: false }, true)
       }
 
-      const figees = retenues.length - proposeesOuvertes.length + aConfirmer.length - aMettreAJour.length - payeesPersonnellement.length
+      const figees = aConfirmer.length - aMettreAJour.length - payeesPersonnellement.length
       const ignorees = proposeesOuvertes.length - aInserer.length - aConfirmer.length - aRemplacer.length
       // Les ignorées, sous leur vrai sort (relecture adverse du 02/12/2026) : celles dont ce jour porte déjà le montant, et celles
       // dont ce jour porte un AUTRE montant, que rien n'a reporté — jamais « déjà à jour ».
@@ -1110,9 +1113,10 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
     : null
   // Les seules lignes cochées partent : créées, confirmant ou remplaçant une prévisionnelle — le plan des remplacements et le sort
   // de chaque ligne se jugent sur elles, avant le clic comme au clic.
-  const retenues = lignesRetenues(echeancesProposees, cochees)
+  // Une ligne d'un exercice figé n'en est jamais, même cochée.
+  const proposeesOuvertes = lignesRetenues(echeancesProposees, cochees, figeeParLaValidation)
   const totauxProbables = peutEtreLeTotal(echeancesProposees)
-  const proposeesOuvertes = retenues.filter((e) => !dateFigee(e.date, anneesValidees))
+  const nombreDeFigees = lignesFigees(echeancesProposees, figeeParLaValidation)
   // COTISR-Q3 (A) : l'organisme de l'avis se dit avant de créer (sous la migration des organismes ; avant elle, la date seule).
   const organismeRetenu: OrganismeCotisation | null = REGULARISATION_DES_COTISATIONS_EXPORTEE && organismeDeLAvis !== '' ? organismeDeLAvis : null
   const organismeAttendu = REGULARISATION_DES_COTISATIONS_EXPORTEE && organismeDeLAvis === ''
@@ -1405,8 +1409,8 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
                     <td>
                       <input
                         type="checkbox"
-                        checked={cochees[i] === true}
-                        disabled={creantEcheances}
+                        checked={cochees[i] === true && raisonDeLaLigneFigee(e.date, figeeParLaValidation) === null}
+                        disabled={creantEcheances || raisonDeLaLigneFigee(e.date, figeeParLaValidation) !== null}
                         aria-label={`Créer l’échéance du ${formatDate(e.date)} (${formatMoney(e.montant)})`}
                         onChange={() => setCochees((avant) => basculer(avant, i))}
                       />
@@ -1417,10 +1421,10 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
                       {totauxProbables.has(i) && <span className="badge badge-warning" style={{ marginLeft: 8 }}>{MENTION_DU_TOTAL}</span>}
                     </td>
                     <td>
-                      {cochees[i] !== true
+                      {raisonDeLaLigneFigee(e.date, figeeParLaValidation) !== null
+                        ? <span className="muted">{raisonDeLaLigneFigee(e.date, figeeParLaValidation)}</span>
+                        : cochees[i] !== true
                         ? <span className="muted">{LIGNE_NON_RETENUE}</span>
-                        : dateFigee(e.date, anneesValidees)
-                        ? <span className="muted" title={`${dateFigee(e.date, anneesValidees)} : une échéance ne s’y ajoute plus.`}>Exercice validé</span>
                         : !e.previsionnel && prevuePayeePersonnellement(e)
                           // La prévisionnelle qu'il confirmerait est payée depuis le compte personnel : la base refuse d'en
                           // changer les montants tant que ce paiement tient. Dit avant le clic ; le clic l'écarte.
@@ -1466,7 +1470,7 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
             <p className="muted" style={{ marginTop: 8, marginBottom: 0 }}>{avisDuTotalDecoche(totauxProbables.size)}</p>
           )}
           <p style={{ marginTop: 8, marginBottom: 0 }}>
-            Total des lignes cochées : <strong>{formatMoney(totalDesRetenues(retenues))}</strong>
+            Total des lignes cochées : <strong>{formatMoney(totalDesRetenues(proposeesOuvertes))}</strong>
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 10 }}>
             <button
@@ -1478,11 +1482,11 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
             </button>
             <button className="btn btn-outline btn-sm" onClick={() => { setEcheancesProposees([]); setOrganismeDeLAvis(''); setIssueDuDepot(null) }}>Ignorer</button>
           </div>
-          {proposeesOuvertes.length < echeancesProposees.length && (
+          {nombreDeFigees > 0 && (
             <p className="muted" style={{ marginTop: 8, marginBottom: 0 }}>
-              {echeancesProposees.length - proposeesOuvertes.length === 1
+              {nombreDeFigees === 1
                 ? '1 échéance est datée d’un exercice validé : elle ne s’y ajoute plus, et ne sera pas créée.'
-                : `${echeancesProposees.length - proposeesOuvertes.length} échéances sont datées d’un exercice validé : elles ne s’y ajoutent plus, et ne seront pas créées.`}
+                : `${nombreDeFigees} échéances sont datées d’un exercice validé : elles ne s’y ajoutent plus, et ne seront pas créées.`}
             </p>
           )}
           {loading && (
