@@ -1541,14 +1541,25 @@ function lectureEcheancierEnLigne(lignes: string[]): { date: string; montant: nu
 // paiement et le total : chacun se proposait comme une échéance. Le libellé se lit sur la ligne de Textract où la date commence,
 // après le dernier montant en euros de cette ligne (une ligne qui réunit un total et une échéance garde l'échéance), jamais sur
 // une autre ligne : un en-tête « DATES LIMITES DE PAIEMENT » au-dessus du tableau ne tait aucune de ses lignes. « Prélèvement le »
-// reste une échéance.
-const LIBELLE_HORS_ECHEANCE = /TOTAL|SOLDE|LIMITE|[EÉ]DIT|CUMUL|ARR[EÊ]T[EÉ]/i
+// reste une échéance. Un solde n'est tu que sans « prélev… » sur sa ligne (relecture adverse du 25/12/2026) : « Solde de
+// régularisation prélevé le 05 NOVEMBRE » est un prélèvement, « Solde antérieur au 31 DÉCEMBRE » un état du compte ; un total,
+// une date limite, une édition, un cumul ou un arrêté restent tus, prélèvement nommé ou non (« Total prélevé au … »).
+const LIBELLE_HORS_ECHEANCE = /TOTAL|LIMITE|[EÉ]DIT|CUMUL|ARR[EÊ]T[EÉ]/i
+const SOLDE = /SOLDE/i
+const PRELEVEMENT = /PR[EÉ]L[EÈÉ]V/i
 function libelleHorsEcheance(texte: string, debuts: readonly number[], index: number): boolean {
-  let debut = 0
-  for (const d of debuts) { if (d <= index) debut = d; else break }
-  const avant = texte.slice(debut, index)
+  // Le début de la ligne de la date, par dichotomie (relecture adverse du 25/12/2026) : le parcours de toutes les lignes pour
+  // chaque date coûtait près d'une demi-seconde de plus sur un texte de 200 000 caractères, et la lecture tourne sur tout document.
+  let bas = 0
+  let haut = debuts.length - 1
+  while (bas < haut) {
+    const milieu = (bas + haut + 1) >> 1
+    if (debuts[milieu] <= index) bas = milieu; else haut = milieu - 1
+  }
+  const avant = texte.slice(debuts[bas] ?? 0, index)
   const dernierMontant = avant.toUpperCase().lastIndexOf("EUROS")
-  return LIBELLE_HORS_ECHEANCE.test(dernierMontant === -1 ? avant : avant.slice(dernierMontant + 5))
+  const libelle = dernierMontant === -1 ? avant : avant.slice(dernierMontant + 5)
+  return LIBELLE_HORS_ECHEANCE.test(libelle) || (SOLDE.test(libelle) && !PRELEVEMENT.test(libelle))
 }
 
 // Jamais deux fois la même (date, montant) : un avis qui redit une échéance dans un récapitulatif la proposait deux fois. La
@@ -1608,16 +1619,20 @@ function lectureEcheancierParLignes(lignes: string[]): { date: string; montant: 
 }
 
 // Le reste à payer (la 3e ligne après la date), sinon la provision (la 2e) à la place d'un « / » (le mois déjà réglé) ou d'une
-// cellule que Textract n'a pas rendue (la ligne suivante, une date ou « Total », ou la fin du texte). Un reste nul, négatif
-// (une régularisation créditrice) ou d'une autre forme (« 110,00 € CR ») ne propose rien (25/12/2026) : la provision le
-// remplaçait, et l'écran proposait un prélèvement que l'avis ne fait pas.
+// cellule que Textract n'a pas rendue (la ligne suivante, une date ou « Total », une ligne sans chiffre — un pied de tableau,
+// une phrase : la dernière ligne d'un tableau à deux montants, relecture adverse du 25/12/2026 —, ou la fin du texte). Un reste
+// nul, négatif (une régularisation créditrice), dit « Néant » ou d'un tiret, ou d'une autre forme (« 110,00 € CR ») ne propose
+// rien (25/12/2026) : la provision le remplaçait, et l'écran proposait un prélèvement que l'avis ne fait pas.
 const MONTANT_NEGATIF_REGEX = /^[-−–]\s*[\d\s]+,\d{2}\s*€?$/
+// Un reste à payer dit sans chiffre : rien n'est dû ce mois-là, la provision ne le remplace pas.
+const RESTE_SANS_CHIFFRE_REGEX = /^(?:n[eé]ant|[-−–]+)$/i
 function montantDeLaLigne(lignes: readonly string[], i: number): number | null {
   const reste = lignes[i + 3]?.trim()
   const montantDuReste = montantEuros(reste)
   if (montantDuReste != null) return montantDuReste > 0 ? montantDuReste : null
   if (reste !== undefined && MONTANT_NEGATIF_REGEX.test(reste)) return null
   const celluleAbsente = reste === undefined || reste === "/" || JOUR_MOIS_REGEX.test(reste) || /^total\b/i.test(reste)
+    || (!/\d/.test(reste) && !RESTE_SANS_CHIFFRE_REGEX.test(reste))
   if (!celluleAbsente) return null
   const provision = montantEuros(lignes[i + 2])
   return provision != null && provision > 0 ? provision : null

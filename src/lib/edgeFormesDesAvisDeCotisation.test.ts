@@ -64,6 +64,21 @@ describe('extract-piece : les formes des avis de cotisations', () => {
     expect(lu).toEqual([ferme('2027-02-05', 894), ferme('2027-05-05', 894)])
   })
 
+  // RELECTURE ADVERSE DU 25/12/2026 : la dernière ligne d'un tableau à deux montants, suivie d'un texte qui n'est ni une date ni
+  // « Total » (un pied de tableau, une phrase), perdait son échéance — l'ancienne lecture la rendait. Une ligne sans chiffre
+  // n'est pas une cellule : la cellule est absente. « Néant » et un tiret, eux, sont le reste à payer : rien n'est proposé.
+  it('Urssaf : la dernière ligne à deux montants, suivie d’un texte, garde son second', async () => {
+    for (const pied of ['Montant total', 'Les montants sont exprimés en euros']) {
+      const lu = await lire(['URSSAF', 'ÉCHÉANCIER DE COTISATIONS 2027', ...EN_TETE_URSSAF,
+        '05 février', '894,00 €', '894,00 €', '05 mai', '894,00 €', '894,00 €', pied], 'URSSAF')
+      expect(lu).toEqual([ferme('2027-02-05', 894), ferme('2027-05-05', 894)])
+    }
+    const neant = await lire(['URSSAF', 'ÉCHÉANCIER DE COTISATIONS 2027', ...EN_TETE_URSSAF,
+      ...ligneUrssaf('05 février', '-894,00 €', '894,00 €', 'Néant'), ...ligneUrssaf('05 mai', '-894,00 €', '894,00 €', '-'),
+      ...ligneUrssaf('05 août', '0,00 €', '894,00 €', '894,00 €')], 'URSSAF')
+    expect(neant).toEqual([ferme('2027-08-05', 894)])
+  })
+
   // L'année d'un tableau de l'Urssaf n'est que celle de son en-tête. Deux en-têtes d'années différentes, ou un mois qui recule
   // (décembre puis janvier, une année à cheval), et l'année de chaque ligne n'est plus sûre : la lecture se tait.
   it('Urssaf : deux années d’en-tête, ou une année à cheval, se taisent', async () => {
@@ -89,6 +104,15 @@ describe('extract-piece : les formes des avis de cotisations', () => {
       'Date limite de paiement : 31 JANVIER 2027 3 800,00 EUROS', 'ÉCHÉANCIER', 'DATES LIMITES DE PAIEMENT MONTANTS',
       ...MOIS_CARPIMKO.map((m) => `10 ${m} 2027 380,00 EUROS`), 'Total à payer au 10 OCTOBRE 2027 3 800,00 EUROS'], 'CARPIMKO')
     expect(lu).toEqual(MOIS_CARPIMKO.map((_, i) => ferme(`2027-${String(i + 1).padStart(2, '0')}-10`, 380)))
+  })
+
+  // RELECTURE ADVERSE DU 25/12/2026 : « SOLDE » taisait aussi le solde PRÉLEVÉ, une échéance que l'ancienne lecture rendait. Un
+  // solde n'est tu que sans « prélev… » sur sa ligne ; un total, une date limite, une édition, un cumul ou un arrêté le restent.
+  it('CARPIMKO : « solde … prélevé le » est une échéance, « solde antérieur » non, « total prélevé » non plus', async () => {
+    const lu = await lire(['CARPIMKO', 'Solde antérieur au 31 DÉCEMBRE 2026 120,00 EUROS',
+      'Solde de régularisation prélevé le 05 NOVEMBRE 2026 450,00 EUROS', 'Total prélevé au 10 OCTOBRE 2026 3 800,00 EUROS',
+      '10 OCTOBRE 2026 380,00 EUROS'], 'CARPIMKO')
+    expect(lu).toEqual([ferme('2026-11-05', 450), ferme('2026-10-10', 380)])
   })
 
   it('CARPIMKO, « prélèvement le … » : les deux échéances, jamais deux fois la même', async () => {
