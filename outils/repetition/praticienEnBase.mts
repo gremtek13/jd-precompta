@@ -47,6 +47,28 @@ import { lireLEcheancierDuClient } from '../../src/lib/echeancierClientLecture'
 import { enregistrerParametresFacturation } from '../../src/lib/parametresFacturationEcriture'
 import { mentionTva } from '../../src/lib/statutTva'
 import { enregistrerContact } from '../../src/lib/contactsEcriture'
+import { csvCaisseEpargne, csvLcl, lireLeReleveCommeLOnglet } from './fichiersDuPraticien.mts'
+import { enregistrerControleReleve } from '../../src/lib/controlesReleves'
+import { lireTout } from '../../src/lib/lectureComplete'
+import { lireLesComptesDuClient, lireLesControlesDuClient, lireLeSoldeDuClient } from '../../src/lib/banqueClientLecture'
+import { banqueDeLAccueil } from '../../src/lib/soldeDeLAccueil'
+import { analyseDeMaBanque, anneeDeMaBanque } from '../../src/lib/analyseDeMaBanque'
+import { lireLaTresorerie } from '../../src/lib/tresorerieClientLecture'
+import { composerTresorerie, departDesSoldes, echeancesDeLEcheancier, soldesDeLaBanque, type Depart } from '../../src/lib/tresorerieClient'
+import { SANS_IMPOT_SUR_LES_SOCIETES } from '../../src/lib/echeancesFiscales'
+import { lireLesMoisRecusDuReleve } from '../../src/lib/exportParPeriodeLecture'
+import { DEVIS_CITENT_UN_CONTACT, ecritureDuDevisSelon, type SaisieDevis } from '../../src/lib/devis'
+import { deciderDevis, enregistrerDevis, facturerAcompteDevis, facturerDevis } from '../../src/lib/devisEcriture'
+import { saisieDesMentions } from '../../src/lib/mentionsFacture'
+import { creerAvoir, enregistrerFacture, mentionsLegalesParDefaut } from '../../src/lib/factures'
+import { refusDeclarationAdresse, type SaisieAdresseReception } from '../../src/lib/adressesReception'
+import { declarerAdresseReception } from '../../src/lib/adressesReceptionEcriture'
+import { lireLEtatDuDossier } from '../../src/lib/etatFactureElectroniqueLecture'
+import { lireLesLettresDuClient } from '../../src/lib/lettresDuClientLecture'
+import { composerLaSituation, contenuLu, situationsEnCours, type SituationDuMoteur } from '../../src/lib/situationsPubliees'
+import { lireLesSituationsDuClient } from '../../src/lib/situationsPublieesLecture'
+import { verdictDuFormulaire } from '../../src/lib/caisseClient'
+import { refusDuRemplacementAvantLEnvoi, remplacementDesJournees, type PaiementLuEnBase } from '../../src/lib/remplacementDesJourneesAssuranceMaladie'
 import { lireLAnalyse } from '../../src/lib/analyseClientLecture'
 import { debutDeLaFenetre } from '../../src/lib/journalDeLEspaceClient'
 import { ajouterJours, aujourdHuiAParis } from '../../src/lib/format'
@@ -56,7 +78,7 @@ import {
   argumentsDeLaPrecision, argumentsDeProposer, argumentsDeRetirer, COLONNES_DE_LA_PIECE, COLONNES_DU_MOUVEMENT_PAR_COMPTE, refusDeProposer,
   type MouvementDuClient, type PieceDuClient,
 } from '../../src/lib/banqueClient'
-import type { JustificatifPropose, Piece } from '../../src/lib/types'
+import type { AdresseReception, ControleReleveBancaire, JustificatifPropose, Piece } from '../../src/lib/types'
 
 const adresse = process.argv.find((a) => a.startsWith('postgresql://'))
 if (!adresse || /\/postgres(\?|$)/.test(adresse)) throw new Error('praticienEnBase : une réplique, jamais une base `postgres`')
@@ -564,6 +586,310 @@ for (const p of PROFILS.filter((x) => DROITS[x].droit_caisse === true && DROITS[
   const { error } = await poche.rpc('enregistrer_operations_de_caisse', { p_dossier_id: D, p_operations: v.operations })
   noter('caisse-recette-autre-acces', 'Ma caisse : une recette le jour d’espèces encaissées par un autre accès (enregistrer_operations_de_caisse)', p, error === null ? 'PASSE' : 'DÉFAUT',
     `${envoyes} encaissement(s) du jour envoyé(s), ${attendusEnBase} en base ; la base : ${erreurDe(error) ?? 'écrit'}`)
+}
+
+// ── 9. La suite (25/12/2026) : un relevé contrôlé de trois mois, puis ce que le client « Banque » lit et calcule, contre le cabinet ─
+// Le cabinet importe septembre, octobre et novembre comme l'onglet Banque (lireLeReleveCommeLOnglet, l'insertion, puis
+// `enregistrerControleReleve`), sous sa session. Puis l'accueil (le solde), « Mon année », « Ma trésorerie à 90 jours » et les
+// lectures de « Ma simulation » se calculent par les modules des écrans sous la session du client, puis sous celle du chef, sur
+// les mêmes fonctions : un chiffre du client qui diffère du cabinet sans que l'écran le dise est un DÉFAUT.
+{
+  const lire = () => ({
+    lignes: JSON.parse(requete(`select coalesce(json_agg(l), '[]') from lignes_bancaires l where dossier_id = '${D}'`)) as { date: string; libelle: string; montant: number; compte_bancaire_id: string | null; source_fichier: string | null }[],
+    controles: (JSON.parse(requete(`select coalesce(json_agg(k), '[]') from controles_releves_bancaires k where dossier_id = '${D}'`)) as ControleReleveBancaire[])
+      .map((k) => ({ ...k, solde_initial: Number(k.solde_initial), solde_final: Number(k.solde_final), somme_mouvements: Number(k.somme_mouvements) })),
+    comptes: JSON.parse(requete(`select coalesce(json_agg(c), '[]') from comptes_bancaires c where dossier_id = '${D}'`)),
+  })
+  let solde = 1000
+  const mois = [9, 10, 11].map((m) => {
+    const mm = String(m).padStart(2, '0')
+    const fin = new Date(Date.UTC(AN, m, 0)).getUTCDate()
+    const operations = [
+      { date: `${AN}-${mm}-03`, libelle: `VIR CPAM FICTIVE ${mm}`, montant: 400 + m },
+      { date: `${AN}-${mm}-12`, libelle: `PRLV URSSAF FICTIVE ${mm}`, montant: -150 },
+      { date: `${AN}-${mm}-20`, libelle: `CB FOURNITURES FICTIVES ${mm}`, montant: -37.5 },
+    ]
+    const debut = solde
+    solde = Math.round((solde + operations.reduce((s, o) => s + o.montant, 0)) * 100) / 100
+    // Septembre : l'export de la Caisse d'Épargne (le préambule date ses deux soldes) ; octobre et novembre : LCL, ouvert sur le
+    // solde de la veille au soir, que l'enchaînement avec le mois d'avant prouve (comme enBase.mts, 12r).
+    const veille = `${AN}-${String(m - 1).padStart(2, '0')}-${new Date(Date.UTC(AN, m - 1, 0)).getUTCDate()}`
+    return { nom: `releve-${AN}-${mm}.${m === 9 ? 'csv' : 'txt'}`, du: m === 9 ? `${AN}-${mm}-01` : veille, au: `${AN}-${mm}-${fin}`, soldeDebut: debut, soldeFin: solde, operations, m }
+  })
+  brancherLaPoche(adresse, CHEF)
+  const echecs: string[] = []
+  for (const r of mois) {
+    const lu = lire()
+    const lecture = lireLeReleveCommeLOnglet(r.m === 9 ? csvCaisseEpargne(r) : csvLcl(r), {
+      dossierId: D, nom: r.nom, lignes: lu.lignes as never, controles: lu.controles, comptes: { etat: 'lus', comptes: lu.comptes },
+      choisi: null, regles: [], frontiere: null, aujourdhui: AUJOURDHUI,
+      // Septembre, le premier relevé contrôlé : le cabinet répond « matin » (le solde du 1er au matin) ; la suite s'enchaîne.
+      reponseConvention: r.m === 9 ? 'matin' : null,
+    })
+    if (lecture.refus !== null) { echecs.push(`${r.nom} refusé par l’écran (${lecture.refus})`); continue }
+    const { error } = await poche.from('lignes_bancaires').insert(lecture.aInserer)
+    const refus = error ? `${error.code} ${error.message}` : lecture.controle ? await enregistrerControleReleve(D, r.nom, lecture.controle, lecture.compteEcrit, lecture.conventionGardee) : 'aucun contrôle'
+    if (refus) echecs.push(`${r.nom} : ${refus}`)
+  }
+  const k = lire().controles.filter((c) => c.coherent)
+  noter('releve-controle', 'Onglet Banque : trois mois importés et contrôlés par le cabinet (préalable)', 'tout', echecs.length === 0 && k.length === 3 ? 'PASSE' : 'DÉFAUT',
+    echecs.length ? echecs.join(' ; ') : `${k.length} relevés contrôlés cohérents, solde final ${solde} €`)
+
+  // Les calculs de l'écran sous une session donnée (le client, puis le chef).
+  const calculs = async (compte: string, ventesDemandees: boolean) => {
+    brancherLaPoche(adresse, compte)
+    const accueil = await lireLeSoldeDuClient(D)
+    const soldeAccueil = accueil.etat === 'lu' && accueil.comptes.etat !== 'illisible' ? banqueDeLAccueil(accueil.comptes, accueil.controles) : accueil.etat
+    const [mouvements, controles, comptes] = await Promise.all([
+      lireTout<MouvementDuClient>((a, b) => poche.from('lignes_bancaires').select(COLONNES_DU_MOUVEMENT_PAR_COMPTE, { count: 'exact' }).eq('dossier_id', D).order('date', { ascending: false }).order('id').range(a, b) as never),
+      lireLesControlesDuClient(D, true), lireLesComptesDuClient(D),
+    ])
+    const analyse = analyseDeMaBanque({ mouvements, controles, comptes, aujourdHui: AUJOURDHUI })
+    const annee = analyse.etat === 'un' && analyse.source.etat === 'lue' ? anneeDeMaBanque(analyse.source, AN, AUJOURDHUI) : analyse.etat
+    const t = await lireLaTresorerie(D, ventesDemandees)
+    let tresorerie: unknown = t.etat
+    if (t.etat === 'lue') {
+      const soldes = soldesDeLaBanque(t.comptes, t.controles, AUJOURDHUI)
+      const depart: Depart = soldes.etat === 'retenus' ? { etat: 'muet', motif: soldes.raison } : departDesSoldes(soldes.soldes)
+      tresorerie = composerTresorerie({ aujourdHui: AUJOURDHUI, depart, creances: t.creances, achats: t.achats, releve: t.releve,
+        echeances: echeancesDeLEcheancier(t.echeancier, AUJOURDHUI, SANS_IMPOT_SUR_LES_SOCIETES) })
+    }
+    // « Ma simulation » : ses lectures (ClientSimulation.tsx, recopiées : elles vivent dans la page), comptées et sommées.
+    const sim = await Promise.all([
+      lireTout<{ montant: number }>((a, b) => poche.from('lignes_bancaires').select('*', { count: 'exact' }).eq('dossier_id', D).eq('statut', 'rapprochee').order('id').range(a, b) as never),
+      lireTout<{ montant_ttc: number }>((a, b) => poche.from('pieces').select('*', { count: 'exact' }).eq('dossier_id', D).eq('statut', 'validee').eq('type_piece', 'vente').order('id').range(a, b) as never),
+      lireTout<{ montant_appele: number }>((a, b) => poche.from('cotisations_declarees').select('*', { count: 'exact' }).eq('dossier_id', D).order('id').range(a, b) as never),
+      lireTout<unknown>((a, b) => poche.from('categories').select('*', { count: 'exact' }).or(`dossier_id.eq.${D},dossier_id.is.null`).order('ordre').order('id').range(a, b) as never),
+      poche.rpc('ventes_facturees_de_la_simulation', { p_dossier_id: D, p_annee: AN }),
+      lireLesMoisRecusDuReleve(D, compte === CHEF ? 'cabinet' : 'client'),
+    ])
+    const simulation = { rapproches: sim[0].complete ? sim[0].lignes.length : 'partielle', ventes: sim[1].complete ? sim[1].lignes.length : 'partielle',
+      cotisations: sim[2].complete ? sim[2].lignes.length : 'partielle', categories: sim[3].complete ? sim[3].lignes.length : 'partielle',
+      ventesFacturees: sim[4].error ? `refus ${sim[4].error.code}` : JSON.stringify(sim[4].data), moisRecus: JSON.stringify(sim[5]) }
+    return { soldeAccueil, annee, tresorerie, simulation }
+  }
+  const attenduAccueil = (x: unknown) => JSON.stringify(x).includes(String(Math.round(solde * 100) / 100))
+  for (const p of PROFILS.filter((x) => DROITS[x].droit_banque === true)) {
+    // Le cabinet, sur la même demande : la trésorerie d'un accès sans « Ventes » ne demande pas les ventes (et le dit).
+    const c = await calculs(CLIENT[p], DROITS[p].droit_ventes === true)
+    const duChef = await calculs(CHEF, DROITS[p].droit_ventes === true)
+    const pieces: [string, string, unknown, unknown][] = [
+      ['banque-accueil', 'Accueil : le solde au dernier relevé contrôlé (banqueDeLAccueil)', c.soldeAccueil, duChef.soldeAccueil],
+      ['banque-annee', 'Mon année : entrées, sorties et couverture (anneeDeMaBanque)', c.annee, duChef.annee],
+      ['banque-tresorerie', 'Ma trésorerie à 90 jours (composerTresorerie)', c.tresorerie, duChef.tresorerie],
+      ['banque-simulation', 'Ma simulation : ses lectures, et les mois reçus du relevé', c.simulation, duChef.simulation],
+    ]
+    // La trésorerie d'un accès sans « Achats » ne lit pas ses achats (lireLesAchats : « fermes ») et le dit (NON_COMPTE_ACHATS) ; le
+    // cabinet les lit. Les deux se comparent hors de ce que les achats ajoutent, la phrase du client exigée.
+    const sansAchats = (x: unknown) => {
+      const t = x as { nonComptes?: { cle: string }[]; mouvements?: { nature?: string }[] }
+      if (DROITS[p].droit_achats === true || !t?.nonComptes) return x
+      return { ...t, nonComptes: t.nonComptes.filter((n) => !n.cle.startsWith('achats')), mouvements: (t.mouvements ?? []).filter((m) => m.nature !== 'achat') }
+    }
+    const cles = (x: unknown) => ((x as { nonComptes?: { cle: string }[] })?.nonComptes ?? []).map((n) => n.cle).join(', ')
+    for (const [id, geste, duClient, cabinet] of pieces) {
+      const egal = id === 'banque-tresorerie'
+        ? JSON.stringify(sansAchats(duClient)) === JSON.stringify(sansAchats(cabinet)) && (DROITS[p].droit_achats === true || cles(duClient).includes('achats'))
+        : JSON.stringify(duClient) === JSON.stringify(cabinet)
+      const ok = egal && (id !== 'banque-accueil' || attenduAccueil(duClient))
+      noter(id, geste, p, ok ? 'PASSE' : 'DÉFAUT', ok ? `égal au calcul sous la session du cabinet${id === 'banque-accueil' ? ` (${solde} €)` : id === 'banque-tresorerie' ? ` (non comptés, dits : ${cles(duClient)} ; le cabinet : ${cles(cabinet)})` : ''}`
+        : `client ${JSON.stringify(duClient).slice(0, 400)} ≠ cabinet ${JSON.stringify(cabinet).slice(0, 400)}`)
+    }
+  }
+}
+
+// ── 10. Les devis du client « Ventes » : émettre, accepter, l'acompte, la finale qui le reprend (devisEcriture.ts) ──────────
+for (const p of PROFILS) {
+  brancherLaPoche(adresse, CLIENT[p])
+  const saisie: SaisieDevis = {
+    dateEmission: AUJOURDHUI, dateValidite: ajouterJours(AUJOURDHUI, 30), objet: 'Bilan fictif', tiersNom: `Association fictive ${p}`,
+    tiersAdresse: '2 rue Fictive 75002 Paris', tiersSiret: '', tiersEmail: '',
+    mentions: { ...saisieDesMentions(null), typeClient: 'non_assujetti', siren: '732829320', nature: 'services' },
+    lignes: [{ designation: 'Séance fictive', quantite: 4, prix_unitaire_ht: 25, taux_tva: 0 }],
+    conditions: '', mentionsLegales: mentionTva('exonere', 'cgi_261_4_1') ?? '', notes: '', contactId: null,
+  }
+  let devisId: string | null = null
+  try {
+    devisId = (await enregistrerDevis(D, null, ecritureDuDevisSelon(saisie, true, DEVIS_CITENT_UN_CONTACT))).devisId
+  } catch (e) {
+    noter('devis', 'Mes ventes : émettre un devis (enregistrer_devis)', p, DROITS[p].droit_ventes === true ? 'DÉFAUT' : 'REFUSÉ, DIT',
+      `${DROITS[p].droit_ventes === true ? 'refus non prévu' : '« Mes ventes » ne s’ouvre pas ; la base'} : « ${(e as Error).message} »`)
+    continue
+  }
+  if (DROITS[p].droit_ventes !== true) { noter('devis', 'Mes ventes : émettre un devis', p, 'DÉFAUT', 'ÉCRIT sans « Ventes »'); continue }
+  noter('devis', 'Mes ventes : émettre un devis (enregistrer_devis)', p, 'PASSE', 'émis')
+  const etape = async (id: string, geste: string, f: () => Promise<unknown>) => {
+    try { const r = await f(); noter(id, geste, p, 'PASSE', typeof r === 'string' ? r : 'fait'); return r } catch (e) { noter(id, geste, p, 'DÉFAUT', `refus « ${(e as Error).message} »`); return null }
+  }
+  // La facture tirée du devis est un brouillon : le formulaire la valide telle qu'elle est (ses lignes relues), par enregistrer_facture.
+  const validerLeBrouillon = async (factureId: string) => {
+    const { data: f } = await poche.from('factures_emises').select('*').eq('id', factureId).maybeSingle()
+    const { data: l } = await poche.from('facture_lignes').select('*').eq('facture_id', factureId).order('ordre')
+    const lignes = ((l ?? []) as Record<string, unknown>[]).map((x) => ({ designation: x.designation, quantite: x.quantite, prix_unitaire_ht: x.prix_unitaire_ht, taux_tva: x.taux_tva,
+      unite: x.unite, reference: x.reference, article_id: x.article_id, nature: x.nature, reprise_facture_id: x.reprise_facture_id }))
+    // Le formulaire propose la mention par défaut quand le brouillon n'en porte pas (FactureFormModal, `mentionsLegalesParDefaut`).
+    const entete = { ...(f as Record<string, unknown>) }
+    if (entete.mentions_legales == null) entete.mentions_legales = mentionsLegalesParDefaut('exonere', 'cgi_261_4_1', true)
+    return (await enregistrerFacture(D, factureId, entete, lignes as never, true)).numero ?? ''
+  }
+  await etape('devis-accepte', 'Mes ventes : accepter le devis (decider_devis)', () => deciderDevis(D, devisId!, 'acceptee', AUJOURDHUI, false))
+  const acompte = await etape('devis-acompte', 'Mes ventes : la facture d’acompte, 30 % (facturer_acompte_devis)', () => facturerAcompteDevis(D, devisId!, { mode: 'pourcentage', pourcentage: 30 }, null)) as string | null
+  if (acompte) await etape('devis-acompte-validee', 'Mes ventes : valider la facture d’acompte (enregistrer_facture)', () => validerLeBrouillon(acompte))
+  const finale = await etape('devis-finale', 'Mes ventes : la facture finale qui reprend l’acompte (facturer_devis)', () => facturerDevis(D, devisId!)) as string | null
+  if (finale) {
+    await etape('devis-finale-validee', 'Mes ventes : valider la finale (enregistrer_facture)', () => validerLeBrouillon(finale))
+    const t = requete(`select coalesce(string_agg(type || ':' || acompte::text || ':' || montant_ttc::text, ' ' order by validated_at), '') from factures_emises where id in ('${acompte}', '${finale}')`)
+    noter('devis-totaux', 'Mes ventes : l’acompte et la finale font le devis', p, /:30(\.00)?\b/.test(t) && /:70(\.00)?\b/.test(t) ? 'PASSE' : 'DÉFAUT', t)
+  }
+}
+
+// ── 11. L'avoir d'une facture validée, et la contre-passation d'un encaissement, par le client « Ventes » ──────────────────
+for (const p of PROFILS.filter((x) => DROITS[x].droit_ventes === true)) {
+  brancherLaPoche(adresse, CLIENT[p])
+  const { data: fs } = await poche.from('factures_emises').select('id, numero, tiers_nom, montant_ttc').eq('dossier_id', D).eq('statut', 'validee').eq('type', 'facture').eq('tiers_nom', `Patient fictif ${p}`)
+  const f = ((fs ?? []) as { id: string; montant_ttc: number }[])[0]
+  if (!f) { noter('avoir', 'Mes ventes : l’avoir d’une facture validée', p, 'DÉFAUT', 'la facture du chèque non relue'); continue }
+  // La contre-passation de l'encaissement par chèque (jamais déclaré), sans mouvement : `annuler_encaissement`, comme la fenêtre.
+  const { data: es } = await poche.from('encaissements_factures').select('id, montant, moyen').eq('facture_id', f.id).is('annule_id', null)
+  const e = ((es ?? []) as { id: string; moyen: string }[]).find((x) => x.moyen === 'cheque')
+  if (e) {
+    // Jamais déclaré et sans mouvement : la fenêtre n'offre pas la contre-passation (`encaissementsDeclares`, VF5d2 : un encaissement
+    // jamais déclaré d'une facture source ne se contre-passe qu'en citant le débit qui l'a défait), elle offre « Retirer ».
+    const { error } = await poche.rpc('annuler_encaissement', { p_dossier_id: D, p_encaissement_id: e.id, p_date: AUJOURDHUI, p_motif: 'Chèque revenu impayé (fictif)' })
+    noter('contre-passation', 'Mes ventes : contre-passer un encaissement jamais déclaré, sans débit (annuler_encaissement)', p, error !== null ? 'REFUSÉ, DIT' : 'DÉFAUT', `la base : ${erreurDe(error) ?? 'ÉCRIT'}`)
+    const { error: eRet } = await poche.rpc('retirer_encaissement', { p_dossier_id: D, p_encaissement_id: e.id })
+    const n = requete(`select (retire_le is not null)::text from encaissements_factures where id = '${e.id}'`)
+    noter('encaissement-retire', 'Mes ventes : retirer l’encaissement jamais déclaré (retirer_encaissement)', p, eRet === null && n === 'true' ? 'PASSE' : 'DÉFAUT', erreurDe(eRet) ?? 'retiré')
+  }
+  const { data: ls } = await poche.from('facture_lignes').select('designation, quantite, prix_unitaire_ht, taux_tva').eq('facture_id', f.id).order('ordre')
+  try {
+    const a = await creerAvoir(D, f.id, { dateEmission: AUJOURDHUI, motif: 'Séance annulée (fictive)', mentionsLegales: mentionTva('exonere', 'cgi_261_4_1') ?? '', lignes: (ls ?? []) as never })
+    noter('avoir', 'Mes ventes : l’avoir de la facture (creerAvoir, enregistrer_facture)', p, a.numero ? 'PASSE' : 'DÉFAUT', `n° ${a.numero}`)
+  } catch (err) { noter('avoir', 'Mes ventes : l’avoir de la facture (creerAvoir)', p, 'DÉFAUT', `refus « ${(err as Error).message} »`) }
+}
+
+// ── 12. L'adresse de réception, puis l'état de la facture électronique (adressesReceptionEcriture.ts, etatFactureElectroniqueLecture.ts) ─
+{
+  const etatDuChef = async () => { brancherLaPoche(adresse, CHEF); return lireLEtatDuDossier(D) }
+  for (const p of PROFILS) {
+    brancherLaPoche(adresse, CLIENT[p])
+    const { data: adresses } = await poche.from('adresses_reception').select('*').eq('dossier_id', D)
+    const lues = (adresses ?? []) as AdresseReception[]
+    const courante = lues.find((a) => !lues.some((b) => b.remplace_id === a.id))
+    const saisie: SaisieAdresseReception = { forme: 'siren', identifiant: '732829320', plateforme: `Plateforme fictive ${p}`, prise_effet: AUJOURDHUI,
+      verification: 'declaration', verifiee_le: null, remplace_id: courante?.id ?? null }
+    const refus = refusDeclarationAdresse(D, '73282932000074', saisie, lues, AUJOURDHUI)
+    try {
+      await declarerAdresseReception(D, saisie)
+      noter('adresse-reception', 'Mes ventes : déclarer l’adresse de réception (declarer_adresse_reception)', p, DROITS[p].droit_ventes === true && refus === null ? 'PASSE' : 'DÉFAUT', `l’écran : ${refus === null ? 'permis' : JSON.stringify(refus)} ; écrite`)
+    } catch (e) {
+      noter('adresse-reception', 'Mes ventes : déclarer l’adresse de réception', p, DROITS[p].droit_ventes === true ? 'DÉFAUT' : 'REFUSÉ, DIT', `${DROITS[p].droit_ventes === true ? `l’écran : ${refus === null ? 'permis' : JSON.stringify(refus)}` : '« Mes ventes » ne s’ouvre pas'} ; la base : « ${(e as Error).message} »`)
+    }
+    brancherLaPoche(adresse, CLIENT[p])
+    const etat = await lireLEtatDuDossier(D)
+    const chef = await etatDuChef()
+    const egal = JSON.stringify(etat) === JSON.stringify(chef)
+    noter('etat-fe', 'L’encart « Facture électronique » : etat_facture_electronique', p, DROITS[p].droit_ventes === true ? (egal ? 'PASSE' : 'DÉFAUT') : (etat.etat === 'refusee' || egal ? (etat.etat === 'refusee' ? 'REFUSÉ, DIT' : 'PASSE') : 'DÉFAUT'),
+      `${JSON.stringify(etat).slice(0, 200)}${egal ? ' (égal au cabinet)' : ` ≠ cabinet ${JSON.stringify(chef).slice(0, 200)}`}`)
+  }
+}
+
+// ── 13. Les lettres de mission lues par le client, et les situations publiées (« Comptes ») ─────────────────────────────────
+{
+  // Le cabinet : son dossier, un modèle, une lettre proposée au dossier du client (comme supabase/essais/lettresDuClient.sql).
+  const K = uuid('003', 2)
+  requete(`insert into dossiers (id, nom, cabinet_id, mode_comptable, siret, adresse) values ('${K}', 'Cabinet fictif ${RUN}', '${CABINET}', 'tresorerie', '12345678200010', '3 rue Fictive 75003 Paris')`)
+  const missions = { tenue_comptable: 'Tenir la comptabilité de trésorerie.', declaration_2035: 'Établir la 2035.', facturation_au_nom_du_client: 'Établir les factures au nom et pour le compte du client.' }
+  const contenu = { missions: ['tenue_comptable', 'declaration_2035'], repartition: [{ tache: 'Transmettre les pièces chaque mois', par: 'client' }],
+    honoraires: [{ forme: 'forfait', libelle: 'Tenue trimestrielle', montant_ht: 300, periodicite: 'trimestre' }],
+    date_effet: `${AN}-01-01`, premier_exercice: AN, fin_initiale: `${AN}-12-31`, signataire_nom: 'Praticien fictif', signataire_qualite: 'Titulaire', dossier_client_id: D }
+  const jeu = sous(CHEF, `select designer_dossier_du_cabinet('${CABINET}', '${K}');
+    with m as (select (enregistrer_modele_de_lettre('${K}', 'Modèle fictif', 'Conditions générales fictives', ${lit(JSON.stringify(missions))}::jsonb, '{"sous_traitance": "Clause RGPD.", "mandat_de_facturation": "Mandat préalable."}', null)).id as id),
+    b as (select (enregistrer_brouillon_de_lettre('${K}', null, ${lit(JSON.stringify(contenu))}::jsonb || jsonb_build_object('modele_id', (select id from m)), null)).id as id)
+    select id from b \\gset
+    select (proposer_lettre_de_mission('${K}', :'id', (select modifiee_le from lettres_de_mission where id = :'id'))).id;`)
+  noter('lettre-proposee', 'Le cabinet propose une lettre de mission au dossier (préalable)', 'tout', jeu.ok ? 'PASSE' : 'DÉFAUT', jeu.ok ? 'proposée' : jeu.refus)
+  for (const p of PROFILS) {
+    brancherLaPoche(adresse, CLIENT[p])
+    const l = await lireLesLettresDuClient(D)
+    const attendu = DROITS[p].droit_documents === true
+    noter('lettres-lues', 'Mes lettres de mission (lettres_de_mission_du_client)', p, attendu ? (l.etat === 'lue' && l.lettres.length === 1 ? 'PASSE' : 'DÉFAUT') : (l.etat === 'refusee' ? 'REFUSÉ, DIT' : 'DÉFAUT'),
+      l.etat === 'lue' ? `${l.lettres.length} lettre(s)` : `${l.etat} (${'motif' in l ? l.motif : ''})`)
+  }
+  // Une situation au 30 novembre, composée par `composerLaSituation` (le moteur de la situation remplacé par ses chiffres) et publiée.
+  const arretee = `${AN}-11-30`
+  const situation = { periodeDebut: `${AN}-01-01`, periodeFin: arretee, totauxParPoste: new Map([['Recettes', 1233], ['Achats', -112.5]]),
+    ventesFactureesEcartees: [], fraisSansPoste: [], recettesDeCaisseSansPoste: [] } as unknown as SituationDuMoteur
+  const c = composerLaSituation({ arreteeAu: arretee, aujourdHui: AUJOURDHUI, anneesValidees: [], situation, tva: { assujetti: false }, nMoins1: null })
+  brancherLaPoche(adresse, CHEF)
+  const { error: ePub } = c.ok ? await poche.rpc('publier_situation', { p_dossier_id: D, p_arretee_au: arretee, p_contenu: c.contenu, p_remplace_id: null }) : { error: { message: c.refus } }
+  noter('situation-publiee', 'Le cabinet publie une situation au client (préalable)', 'tout', ePub === null ? 'PASSE' : 'DÉFAUT', erreurDe(ePub) ?? 'publiée')
+  for (const p of PROFILS) {
+    brancherLaPoche(adresse, CLIENT[p])
+    const s = await lireLesSituationsDuClient(D)
+    const n = s.etat === 'lue' ? situationsEnCours(s.situations.lignes).length : -1
+    const lue = s.etat === 'lue' ? contenuLu(situationsEnCours(s.situations.lignes)[0]?.contenu) : null
+    noter('situations-lues', 'Mes comptes : la situation publiée (situations_publiees)', p, DROITS[p].droit_comptes === true ? (n === 1 && lue?.resultat === 112050 ? 'PASSE' : 'DÉFAUT') : (s.etat === 'sans_comptes' ? 'REFUSÉ, DIT' : 'DÉFAUT'),
+      s.etat === 'lue' ? `${n} en cours, résultat ${lue?.resultat ?? '?'} centimes` : s.etat)
+  }
+}
+
+// ── 14. Corriger une opération de caisse (remplacer_operation_caisse), et remplacer une journée de paiements de l'assurance maladie ─
+for (const p of PROFILS.filter((x) => DROITS[x].droit_caisse === true)) {
+  brancherLaPoche(adresse, CLIENT[p])
+  const lue = await lireLaCaisseDuClient(D, premiereAnneeLue(AN), AN)
+  const rejouee = lue.etat === 'lue' ? caisseRejouee(lue.jours.lignes, lue.operations.lignes, AN) : null
+  if (lue.etat !== 'lue' || !rejouee?.etat) { noter('caisse-remplacement', 'Ma caisse : corriger une opération', p, 'DÉFAUT', `lecture ${lue.etat}`); continue }
+  const op = lue.operations.lignes.find((o) => o.retire_le == null && o.genre === 'apport' && o.cree_par === CLIENT[p])
+  if (!op) { noter('caisse-remplacement', 'Ma caisse : corriger une opération', p, 'DÉFAUT', 'aucun apport relu'); continue }
+  const dossier = dossierDuClient({ dossier: lue.dossier, moi: CLIENT[p], aujourdhui: AUJOURDHUI }, lue.nature, rejouee.etat)
+  const v = verdictDuFormulaire({ genre: 'apport', date: op.date, montant: '55' }, AN, lue.jours.lignes, dossier, op.id)
+  if (v.etat !== 'permis') { noter('caisse-remplacement', 'Ma caisse : corriger une opération', p, 'DÉFAUT', `l’écran refuse : ${JSON.stringify(v).slice(0, 200)}`); continue }
+  const s = v.saisie
+  const { error } = await poche.rpc('remplacer_operation_caisse', { p_dossier_id: D, p_operation_id: op.id, p_genre: s.genre, p_date: s.date, p_montant: s.montant,
+    p_categorie_id: null, p_taux_tva: null, p_encaissements_du_jour: s.encaissements_du_jour, p_ecritures: null })
+  const r = requete(`select (select (retire_le is not null)::text from operations_caisse where id = '${op.id}') || '|' || (select count(*) from operations_caisse where dossier_id = '${D}' and cree_par = '${CLIENT[p]}' and retire_le is null and genre = 'apport' and montant = 55)`)
+  noter('caisse-remplacement', 'Ma caisse : corriger une opération (remplacer_operation_caisse)', p, error === null && r === 'true|1' ? 'PASSE' : 'DÉFAUT', error ? `refus « ${erreurDe(error)} »` : `ancienne retirée|nouvelle : ${r}`)
+}
+for (const p of PROFILS.filter((x) => DROITS[x].droit_banque === true)) {
+  brancherLaPoche(adresse, CLIENT[p])
+  const caisse = 751 + PROFILS.indexOf(p)
+  // L'écran lit TOUS les paiements du dossier (lib/paiementsAssuranceMaladieLecture.ts) : la base juge la journée entière.
+  const lirePaiements = async () => ((await poche.from('paiements_assurance_maladie').select('*').eq('dossier_id', D)).data ?? []) as (PaiementLuEnBase & { date_journee_comptable: string; montant_centimes: number; caisse: number })[]
+  const { data: assoc } = await poche.from('paiements_assurance_maladie_mouvements').select('paiement_id').eq('dossier_id', D)
+  const associes = new Set(((assoc ?? []) as { paiement_id: string }[]).map((a) => a.paiement_id))
+  // Un export de cette caisse : ses journées en base, plus (pour « toutes ») une journée qu'aucune autre caisse ne porte, importée
+  // d'abord ; puis le même export, une journée corrigée de cinq euros — la journée associée au relevé pour « Dossier+Banque+Caisse ».
+  const neuve = `${AN}-01-26`
+  const exporter = (enBase: Awaited<ReturnType<typeof lirePaiements>>, corrigee: string | null, avecNeuve: boolean): FactureDeLExport[] => {
+    const miens = enBase.filter((x) => x.caisse === caisse)
+    const jours = [...new Set([...miens.map((x) => x.date_journee_comptable), ...(avecNeuve ? [neuve] : [])])].sort()
+    return jours.map((jj) => {
+      const x = miens.find((y) => y.date_journee_comptable === jj)
+      const montant = (x ? x.montant_centimes / 100 : 42) + (jj === corrigee ? 5 : 0)
+      return { journee: jj, regime: 1, caisse, amo: { montant, statut: 'Payé' }, amc: null }
+    })
+  }
+  let enBase = await lirePaiements()
+  const avecNeuve = p === 'tout'
+  if (avecNeuve) {
+    const lu = lireLesPaiementsCommeLaSection(csvPaiementsAssuranceMaladie(exporter(enBase, null, true)), reglageDeLExport(), AUJOURDHUI, enBase as never)
+    const { error } = lu.refus === null ? await poche.rpc('importer_paiements_assurance_maladie', { p_dossier_id: D, p_import: lu.envoi }) : { error: { message: lu.refus } }
+    if (error) { noter('am-remplacement', 'Ma banque : remplacer une journée de paiements', p, 'DÉFAUT', `l’import de la journée neuve : ${erreurDe(error)}`); continue }
+    enBase = await lirePaiements()
+  }
+  const corrigee = avecNeuve ? neuve : enBase.filter((x) => x.caisse === caisse).map((x) => x.date_journee_comptable).sort()[0]
+  const avant = enBase.filter((x) => x.caisse === caisse && x.date_journee_comptable === corrigee).reduce((t, x) => t + x.montant_centimes, 0)
+  const lus = lireLesPaiementsCommeLaSection(csvPaiementsAssuranceMaladie(exporter(enBase, corrigee, avecNeuve)), reglageDeLExport(), AUJOURDHUI, [] as never)
+  if (lus.refus !== null) { noter('am-remplacement', 'Ma banque : remplacer une journée de paiements', p, 'DÉFAUT', `l’écran refuse le fichier « ${lus.refus} »`); continue }
+  const r = remplacementDesJournees(lus.envoi, enBase, associes)
+  const refus = refusDuRemplacementAvantLEnvoi(lus.envoi, AUJOURDHUI, r)
+  const { error } = await poche.rpc('remplacer_journees_assurance_maladie', { p_dossier_id: D, p_import: lus.envoi, p_paiements_lus: [...r.paiementsLus] })
+  const apres = Number(requete(`select coalesce(sum(montant_centimes), 0) from paiements_assurance_maladie where dossier_id = '${D}' and caisse = ${caisse} and date_journee_comptable = '${corrigee}'`))
+  const associee = r.journees.some((jj) => jj.associee)
+  noter('am-remplacement', `Ma banque : remplacer une journée de paiements ${associee ? 'associée à un crédit' : 'non associée'} (remplacer_journees_assurance_maladie)`, p,
+    refus === null ? (error === null && apres === avant + 500 ? 'PASSE' : 'DÉFAUT') : (error !== null && apres === avant ? 'REFUSÉ, DIT' : 'DÉFAUT'),
+    `l’écran : ${refus ?? `permis (${r.journees.length} journée)`} ; la base : ${erreurDe(error) ?? 'écrit'} ; journée ${avant} → ${apres} centimes`)
 }
 
 // ── 7b. « Mon analyse » : le journal de l'espace client, chaque source ouverte par les cases relues, comptée contre la base ─────
