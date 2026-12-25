@@ -47,6 +47,10 @@ const faux = vi.hoisted(() => ({
   relacherRpc: null as (() => void) | null,
   // Ce que « lit » la fausse extraction d'un avis d'appel : son échéancier.
   echeancesLues: [] as { date: string; montant: number; previsionnel: boolean }[],
+  // La lecture de l'avis échoue (extract-piece refuse, répond en erreur ou sans réponse) : le dépôt continue sans rien de lu.
+  lectureEchoue: false,
+  // L'avis est un PDF trop lourd pour la lecture : il n'est pas lu.
+  pdfTropLourd: false,
   // La réponse d'une insertion attend `porteInsertion` quand le test la pose (la fenêtre pendant laquelle un second
   // envoi arrive), et rend `erreurInsertion`.
   porteInsertion: null as Promise<void> | null,
@@ -211,9 +215,10 @@ vi.mock('../../lib/extraction', () => ({
   // La lecture avant le stockage (BOR6, troisième partie) : Textract lit l'avis, et l'erreur d'un bordereau porte son code.
   CODE_D_UN_BORDEREAU_LU: 'bordereau',
   textractPeutLire: () => true,
-  pdfTropLourdPourEtreLu: () => false,
+  pdfTropLourdPourEtreLu: () => faux.pdfTropLourd,
   extractPiece: () => {
     faux.extractions += 1
+    if (faux.lectureEchoue) return Promise.reject(Object.assign(new Error('Failed to fetch'), { name: 'TypeError' }))
     if (faux.bordereau) return Promise.reject(Object.assign(new Error('a la forme d’un bordereau'), { code: 'bordereau' }))
     if (faux.numero) return Promise.reject(Object.assign(new Error('porte un numéro de sécurité sociale'), { code: 'numero_de_securite_sociale' }))
     return Promise.resolve({ lecture_cotisation: { echeances: faux.echeancesLues } })
@@ -287,6 +292,8 @@ beforeEach(() => {
   faux.retenirRpc = false
   faux.relacherRpc = null
   faux.echeancesLues = []
+  faux.lectureEchoue = false
+  faux.pdfTropLourd = false
   faux.porteInsertion = null
   faux.erreurInsertion = null
   faux.retraits = []
@@ -1917,6 +1924,41 @@ describe('CotisationsTab — le dépôt d’un avis au clavier', () => {
     await waitFor(() => expect(document.activeElement?.textContent)
       .toMatch(/^L’avis est déposé\s: 2 échéances trouvées, à vérifier ci-dessous avant de les créer\.$/))
     expect(document.activeElement?.getAttribute('role')).toBe('status')
+  })
+
+  // L'ISSUE DU DÉPÔT EN TROIS (relecture du 25/12/2026) : une lecture ratée se disait « Aucune échéance n'y a été reconnue »,
+  // comme un avis lu et vide. Chaque issue a sa phrase, et le focus perdu y va.
+  async function deposerDepuisUnFocusPerdu() {
+    monter()
+    await screen.findByText(/Ajouter une échéance/)
+    expect(document.activeElement).toBe(document.body)
+    await act(async () => { fireEvent.change(champ(), { target: { files: [new File(['%PDF'], 'avis.pdf', { type: 'application/pdf' })] } }) })
+  }
+
+  it('un avis lu sans échéance reconnue le dit, et le focus va au message', async () => {
+    await deposerDepuisUnFocusPerdu()
+    await waitFor(() => expect(document.activeElement?.textContent).toMatch(/^L’avis est déposé et lu\. Aucune échéance n’y a été reconnue\s: saisissez-les ci-dessus/))
+    expect(document.activeElement?.getAttribute('role')).toBe('status')
+    expect(faux.envois).toHaveLength(1)
+  })
+
+  it('une lecture qui échoue ne se dit pas « aucune échéance reconnue » : la lecture n’a pas abouti, l’avis est déposé', async () => {
+    faux.lectureEchoue = true
+    await deposerDepuisUnFocusPerdu()
+    await waitFor(() => expect(document.activeElement?.textContent)
+      .toMatch(/^L’avis est déposé, mais la lecture n’a pas abouti\s: ses échéances n’ont pas pu être cherchées\s; saisissez-les ci-dessus/))
+    expect(document.activeElement?.getAttribute('role')).toBe('status')
+    expect(document.body.textContent).not.toMatch(/reconnue/)
+    expect(document.body.textContent).not.toMatch(/Failed to fetch/)
+    expect(faux.envois).toHaveLength(1)
+  })
+
+  it('un PDF trop lourd pour la lecture se dit déposé sans lecture, avec sa cause', async () => {
+    faux.pdfTropLourd = true
+    await deposerDepuisUnFocusPerdu()
+    await waitFor(() => expect(document.activeElement?.textContent)
+      .toMatch(/^L’avis est déposé sans lecture — PDF de plus de 10 Mo\s: ses échéances n’ont pas été cherchées/))
+    expect(faux.extractions).toBe(0)
   })
 
   // Relecture adverse du 25/12/2026 : « Ignorer » retirait les échéances proposées, et la phrase « à vérifier ci-dessous avant de les
