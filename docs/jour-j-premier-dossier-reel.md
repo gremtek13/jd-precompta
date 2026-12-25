@@ -104,10 +104,11 @@ from cabinet_admins c where c.user_id <> '3e3b0000-0000-4000-8000-000000000001';
     `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU` reste **baissé** : VALID-RELEVE-Q2 (A) préparée derrière lui (seul retient le relevé
     dont la carte offre un retrait ; les impasses avertissent ; `useClotureDuDossier.ts` lit déjà les citations) — le jour du oui ne
     lève que la constante. Baissé, l'attention et la carte de Banque restent, et l'écart du 512 au 31/12 retient toujours (VALID-BANQUE-Q1) ;
-  - **préparés le 24/12/2026, baissés, sans migration** : les données de patient — `TIERS_TU_DES_PIECES_AUTRES_EN_SANTE_PREVU`
-    (PATIENT-FEC-Q1 (A) : le tiers d'une pièce « autre » ou « achat » d'un dossier de santé tu au FEC, à la piste et aux exports),
+  - **levés le 25/12/2026, sans migration** : les données de patient — `TIERS_TU_DES_PIECES_AUTRES_EN_SANTE_PREVU`
+    (PATIENT-FEC-Q1 (A) : le tiers d'une pièce « autre » d'un dossier de santé tu au FEC, à la piste et aux exports),
     `PACK_SANS_NOM_DE_PATIENT_PREVU` (PATIENT-PACK-Q1 (A)), `REFUS_DES_PIECES_AUTRES_EN_SANTE` et sa jumelle de `proposer-categorie`
-    (PATIENT-CAT-Q1 (A)), `REFUS_DES_NUMEROS_DE_SECURITE_SOCIALE` (PATIENT-DOC-Q1 (A), avec la 71) ; la simulation —
+    (PATIENT-CAT-Q1 (A) ; `proposer-categorie` à redéployer) ;
+  - **préparés, baissés** : `REFUS_DES_NUMEROS_DE_SECURITE_SOCIALE` (PATIENT-DOC-Q1 (A), avec la 71 ; PATIENT-DOC-Q2 (D)) ; la simulation —
     `PROJECTION_ATTEND_LE_RELEVE_PREVUE` (SIM-COUV-Q1 (A) : « Ma simulation » et l'Estimation se taisent tant qu'un mois écoulé n'est
     pas reçu) ; l'OFX — `JOUR_LAISSE_OUVERT_DIT_PREVU` (OFXJOUR-Q1 (B) : l'aperçu dit le jour qu'un OFX laisse ouvert) ; janvier —
     `PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE` (PREMIERE-ANNEE-JANV-Q1 (B) : « Nouveau dossier » propose en janvier l'année
