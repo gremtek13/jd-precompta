@@ -16,17 +16,22 @@
 --    du dossier seul (`admin_du_dossier`, avant toute lecture ; jamais le client), tout ou rien : elle retire le contrôle d'un relevé
 --    ET ses mouvements — ceux du compte de son contrôle qui portent son nom de fichier, la seule marque qu'un import laisse sur un
 --    mouvement (`lignes_bancaires.source_fichier` ; aucune colonne ne lie un mouvement à son contrôle) —, sous les verrous des
---    fonctions du relevé (le verrou partagé de la validation, puis la ligne du contrôle, puis celles des mouvements dans l'ordre de
---    leurs identifiants). Elle refuse en 23514, dans cet ordre, aux mots que l'écran redit avant le clic (src/lib/retraitDUnImport.ts) :
+--    fonctions du relevé (le verrou partagé de la validation, puis la ligne du compte du contrôle — deux retraits du même compte se
+--    suivent, et un import vers lui attend —, puis la ligne du contrôle, puis celles des mouvements dans l'ordre de leurs
+--    identifiants). Elle refuse en 23514, dans cet ordre, aux mots que l'écran redit avant le clic (src/lib/retraitDUnImport.ts) :
 --    - un relevé qui n'est plus celui que l'écran a lu (retiré, réimporté : sa période ou son nombre de mouvements a changé) ;
 --    - un relevé sans nom de fichier (ses mouvements ne se reconnaissent pas) ;
 --    - un relevé reçu de la connexion bancaire (un mouvement à identifiant externe) ;
 --    - un relevé dont un jour ou un mouvement tombe dans un exercice VALIDÉ (le gel ; la validation a lu ses soldes) ;
+--    - un mouvement de son nom entré par un AUTRE import dont aucun mouvement ne tombe dans sa période (relecture adverse du
+--      25/12/2026 : un fichier du même nom, importé sans ses soldes ou d'avant le refus de `refusDuNomDUnAutreReleve`, que ce
+--      contrôle ne prouve pas ; le retrait l'emportait sans le dire autrement qu'en dates) ;
 --    - un mouvement LIÉ, au jugement de la préparée 62 (`garder_suppression_d_un_mouvement_lie`) recopié à la lettre : rapproché ou
 --      classé, virement personnel, écrit au brouillon, cité par un encaissement de facture, ventilé, cité par un règlement groupé,
 --      associé à un paiement de l'assurance maladie ; le refus dit combien de mouvements le retiennent et nomme le premier ;
---    - un mouvement qui porte une précision ou une pièce proposée (la cascade les effacerait : plus stricte que la 62, comme le
---      remède du relevé, REL-BQ1-Q10) ;
+--    - un mouvement qui porte une précision ou une pièce proposée qui attend (la cascade les effacerait : plus stricte que la 62,
+--      comme le remède du relevé, REL-BQ1-Q10) ; une proposition écartée part avec lui (elle ne se supprime jamais : la retenir
+--      fermait le retrait à jamais, relecture adverse du 25/12/2026) ;
 --    - un AUTRE relevé contrôlé du même compte qui tient et ne tiendrait plus : par ses mouvements (son import a reconnu, au
 --      dédoublonnage, des mouvements de celui-ci) ou par son enchaînement (il lit dans le chaînage avec celui-ci la date de son solde
 --      d'ouverture) — jugé par la règle même de `couverture_du_releve`, recopiée (ses CTE de `datees` à `relus`), relue avant et
@@ -87,8 +92,10 @@ begin
     raise exception 'La migration retrait_d_un_import_de_releve est déjà en base : elle ne s''applique pas deux fois.';
   end if;
   if to_regclass('public.lignes_bancaires') is null or to_regclass('public.controles_releves_bancaires') is null
-     or to_regclass('public.comptes_bancaires') is null or to_regclass('public.dossiers') is null then
-    raise exception 'retrait_d_un_import_de_releve : une table dont elle dépend manque (le relevé, ses contrôles, ses comptes, les dossiers) : relire la base.';
+     or to_regclass('public.comptes_bancaires') is null or to_regclass('public.dossiers') is null
+     or not exists (select 1 from pg_attribute a where a.attrelid = 'public.justificatifs_proposes'::regclass
+                      and a.attname = 'retire_le' and not a.attisdropped) then
+    raise exception 'retrait_d_un_import_de_releve : une table dont elle dépend manque (le relevé, ses contrôles, ses comptes, les dossiers, la date du retrait d''une proposition) : relire la base.';
   end if;
   if not exists (select 1 from pg_attribute a where a.attrelid = 'public.controles_releves_bancaires'::regclass
                    and a.attname = 'convention_du_solde' and not a.attisdropped)
@@ -221,6 +228,9 @@ set search_path = public
 as $$
 declare
   v_controle public.controles_releves_bancaires;
+  v_compte uuid;
+  v_periode text;
+  v_hors record;
   v_libelle text;
   v_nom text;
   v_ids uuid[];
@@ -245,13 +255,21 @@ begin
   if not public.admin_du_dossier(p_dossier_id) then
     raise exception 'Accès refusé à ce dossier.' using errcode = '42501';
   end if;
-  -- Les verrous des fonctions du relevé : la validation exclue le temps du retrait (sa frontière ne bouge pas), puis le contrôle,
-  -- puis ses mouvements dans l'ordre de leurs identifiants.
+  -- Les verrous des fonctions du relevé : la validation exclue le temps du retrait (sa frontière ne bouge pas) ; puis le compte du
+  -- contrôle (un compte ne change pas, `poser_compte_bancaire`), dans l'ordre où le prennent le retrait d'un compte et l'écriture
+  -- d'un solde d'ouverture : deux retraits du même compte se suivent (chacun juge les autres relevés sans le premier), et un import
+  -- vers ce compte attend (ses insertions le citent) ; puis le contrôle, puis ses mouvements dans l'ordre de leurs identifiants.
   perform pg_advisory_xact_lock_shared(public.cle_validation(p_dossier_id));
+  select k.compte_bancaire_id into v_compte from public.controles_releves_bancaires k
+   where k.id = p_controle_id and k.dossier_id = p_dossier_id;
+  if found then
+    perform 1 from public.comptes_bancaires c where c.id = v_compte for update;
+  end if;
   select * into v_controle from public.controles_releves_bancaires k
    where k.id = p_controle_id and k.dossier_id = p_dossier_id
      for update;
   if not found
+     or v_controle.compte_bancaire_id is distinct from v_compte
      or v_controle.periode_debut is distinct from p_periode_debut_lue
      or v_controle.periode_fin is distinct from p_periode_fin_lue then
     raise exception 'Ce relevé n''est plus celui que vous avez lu : il a été retiré ou réimporté depuis. Relisez l''onglet Banque.'
@@ -290,6 +308,32 @@ begin
       v_nom, extract(year from v_jour)::integer using errcode = '23514';
   end if;
 
+  -- 2 bis. Un mouvement de ce nom entré par un AUTRE import, dont aucun mouvement ne tombe dans la période du contrôle : un autre
+  --    fichier du même nom (une banque qui nomme chaque export pareil, un relevé importé sans ses soldes), que ce contrôle ne prouve
+  --    pas — le retrait l'emporterait, et son fichier ne se réimporterait plus sous ce compte si le nom passe à un autre. Un lot
+  --    (un import : un instant d'insertion) qui a un jour dans la période est de ce relevé, ses jours d'après compris (un OFX dont le
+  --    contrôle s'arrête avant son dernier jour).
+  v_periode := coalesce('du ' || to_char(v_controle.periode_debut, 'DD/MM/YYYY') || ' au ' || to_char(v_controle.periode_fin, 'DD/MM/YYYY'),
+                        'sans période');
+  select m.date, m.montant, count(*) over () as n into v_hors
+    from public.lignes_bancaires m
+   where m.id = any (v_ids)
+     and not exists (select 1 from public.lignes_bancaires l
+                      where l.id = any (v_ids) and l.created_at = m.created_at
+                        and l.date >= v_controle.periode_debut and l.date <= v_controle.periode_fin)
+   order by m.date, m.id
+   limit 1;
+  if found then
+    if v_hors.n = 1 then
+      raise exception 'Le relevé « % » ne se retire pas : son mouvement du % (% €) est entré par un autre import, sans aucun mouvement dans sa période (%) — ce contrôle ne le prouve pas, et le retrait l''emporterait. Retirez d''abord ce mouvement, dans l''onglet Banque, ou renommez le fichier à importer.',
+        v_nom, to_char(v_hors.date, 'DD/MM/YYYY'), replace(to_char(v_hors.montant, 'FM999999999990.00'), '.', ','), v_periode
+        using errcode = '23514';
+    end if;
+    raise exception 'Le relevé « % » ne se retire pas : % mouvements qui portent son nom, dont celui du % (% €), sont entrés par un autre import, sans aucun mouvement dans sa période (%) — ce contrôle ne les prouve pas, et le retrait les emporterait. Retirez d''abord ces mouvements, dans l''onglet Banque, ou renommez le fichier à importer.',
+      v_nom, v_hors.n, to_char(v_hors.date, 'DD/MM/YYYY'), replace(to_char(v_hors.montant, 'FM999999999990.00'), '.', ','), v_periode
+      using errcode = '23514';
+  end if;
+
   -- 3. Un mouvement lié : le jugement de la préparée 62 (`garder_suppression_d_un_mouvement_lie`), recopié à la lettre. Le refus
   --    dit combien de mouvements retiennent le relevé, et nomme le premier (par date, puis identifiant).
   select j.date, j.montant, j.raison, count(*) over () as n into v_lie
@@ -319,12 +363,14 @@ begin
       using errcode = '23514';
   end if;
 
-  -- 4. Une précision ou une pièce proposée : la cascade les effacerait.
+  -- 4. Une précision ou une pièce proposée qui attend : la cascade les effacerait. Une proposition écartée (`retirer_proposition` la
+  --    date et la garde, elle ne se supprime pas) part avec son mouvement, comme sous la 62 : sinon son remède même, « écartez la
+  --    proposition », laisserait le relevé retenu à jamais.
   select m.date, m.montant, count(*) over () as n into v_cite
     from public.lignes_bancaires m
    where m.id = any (v_ids)
      and (exists (select 1 from public.precisions_mouvements c where c.ligne_bancaire_id = m.id)
-          or exists (select 1 from public.justificatifs_proposes c where c.ligne_bancaire_id = m.id))
+          or exists (select 1 from public.justificatifs_proposes c where c.ligne_bancaire_id = m.id and c.retire_le is null))
    order by m.date, m.id
    limit 1;
   if found then
@@ -443,7 +489,7 @@ comment on function public.retirer_import_de_releve(uuid, uuid, date, date, inte
 do $fin$
 begin
   if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
-       where p.oid = to_regprocedure('public.retirer_import_de_releve(uuid, uuid, date, date, integer)')) is distinct from '8e19551348adf94e22d953a4a1fa71b1'
+       where p.oid = to_regprocedure('public.retirer_import_de_releve(uuid, uuid, date, date, integer)')) is distinct from '8c182f4d64fab6a28a8851a666b363a3'
      or (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
        where p.oid = to_regprocedure('public.garder_retraits_d_imports_de_releve()')) is distinct from '93d92761232e53c9858532874f0ac598' then
     raise exception 'retrait_d_un_import_de_releve : la fonction ou la garde posée n''est pas celle de la migration.';

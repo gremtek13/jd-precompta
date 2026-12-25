@@ -13,7 +13,7 @@ begin
     raise exception 'retour_retrait_d_un_import_de_releve : la migration retrait_d_un_import_de_releve n''est pas en base.';
   end if;
   if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
-       where p.oid = to_regprocedure('public.retirer_import_de_releve(uuid, uuid, date, date, integer)')) is distinct from '8e19551348adf94e22d953a4a1fa71b1'
+       where p.oid = to_regprocedure('public.retirer_import_de_releve(uuid, uuid, date, date, integer)')) is distinct from '8c182f4d64fab6a28a8851a666b363a3'
      or (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
        where p.oid = to_regprocedure('public.garder_retraits_d_imports_de_releve()')) is distinct from '93d92761232e53c9858532874f0ac598' then
     raise exception 'retour_retrait_d_un_import_de_releve : la fonction ou la garde en base n''est plus celle que la migration a posée : relire le retour contre la base.';
