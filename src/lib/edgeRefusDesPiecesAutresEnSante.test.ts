@@ -3,15 +3,16 @@ import { CONTRATS, jouerScenario, jugerScenario, type Contexte, type ContratFonc
 import { decrire, depensesDe, fuitesDans, muter, prechauffer, sourceDe, type Monde } from '../test/fonctionsEdge'
 import { REFUS_DES_PIECES_AUTRES_EN_SANTE } from './propositionDeCategorieOfferte'
 
-// PATIENT-CAT-Q1 (A), PRÉPARÉE LE 24/12/2026 DERRIÈRE `REFUS_DES_PIECES_AUTRES_EN_SANTE`, BAISSÉE : `proposer-categorie` refuse en
-// 422 une pièce « autre » d'un dossier de santé, comme une pièce de vente (PATIENT-Q1), avant toute dépense. En HTTP, sur la vraie
-// source, servie (la constante baissée) et levée en mémoire (l'état d'après). Ce que ce fichier établit :
-//   - servie, la constante est baissée, une fois, et la jumelle de l'application la redit ; baissée, le contrat d'aujourd'hui
-//     passe tel quel (contratsFonctions.ts : la pièce « autre » d'un dossier de santé part au modèle), sans une lecture de plus ;
+// PATIENT-CAT-Q1 (A), PRÉPARÉE LE 24/12/2026 DERRIÈRE `REFUS_DES_PIECES_AUTRES_EN_SANTE`, LEVÉE LE 25/12/2026 : `proposer-categorie`
+// refuse en 422 une pièce « autre » d'un dossier de santé, comme une pièce de vente (PATIENT-Q1), avant toute dépense. En HTTP, sur la
+// vraie source, servie (la constante levée) et baissée en mémoire (l'état d'hier, gardé tant que son code existe). Ce que ce fichier
+// établit :
+//   - servie, la constante est levée, une fois, et la jumelle de l'application la redit ; baissée, la pièce « autre » d'un dossier de
+//     santé partait au modèle, son texte entier, sans une lecture de plus ;
 //   - levée, une pièce « autre » — enregistrée ou affichée — d'un dossier de santé (le code NAF, ou des imports, ou une lecture
 //     ratée : le côté fermé) se refuse en 422 en français, sans lecture du texte, sans modèle, rien au journal ; hors santé, ou un
 //     achat en santé, la proposition d'hier ; le code et les imports lus au jeton de l'APPELANT ;
-//   - levée, tout le reste du contrat passe ;
+//   - levée, tout le contrat passe (contratsFonctions.ts) ; baissée, le cas de la pièce « autre » en santé seul change ;
 //   - un défaut planté (la lecture du code NAF au jeton du service, ou le côté fermé retiré) se voit.
 
 const contexte: Contexte = { entetesDuNavigateur: [] }
@@ -29,10 +30,11 @@ const scenario = (nom: string): Scenario => {
 const BAISSEE = 'const REFUS_DES_PIECES_AUTRES_EN_SANTE = false'
 const LEVEE = 'const REFUS_DES_PIECES_AUTRES_EN_SANTE = true'
 const servie = () => sourceDe('proposer-categorie')
-const levee = () => muter(servie(), [[BAISSEE, LEVEE]])
-beforeAll(() => { for (const s of [servie(), levee()]) prechauffer(s) })
+const levee = servie
+const baissee = () => muter(servie(), [[LEVEE, BAISSEE]])
+beforeAll(() => { for (const s of [servie(), baissee()]) prechauffer(s) })
 
-const AUJOURD_HUI = scenario('une pièce « autre » d’un dossier de santé : son texte lu part au modèle en entier, le nom d’un patient compris (PATIENT-CAT-Q1, aujourd’hui)')
+const AUJOURD_HUI = scenario('une pièce « autre » d’un dossier de santé : 422, son texte lu ne part pas au modèle (PATIENT-CAT-Q1 (A))')
 const ACHAT = scenario('chef : une proposition retenue, l’extrait vérifié dans le texte')
 const REFUS = 'Une pièce « autre » d’un dossier de santé ne reçoit pas de proposition de catégorie'
 
@@ -53,12 +55,12 @@ function refusSansDepense(monde: Monde, r: { statut: number; json: unknown; text
 }
 
 describe('la constante de proposer-categorie et sa jumelle de l’application', () => {
-  it('servie, baissée, une fois exactement ; levée en mémoire, rien d’autre ne change ; la jumelle la redit', () => {
-    expect(servie().split(BAISSEE)).toHaveLength(2)
-    expect(servie()).not.toContain(LEVEE)
-    expect(levee().replace(LEVEE, BAISSEE)).toBe(servie())
+  it('servie, levée, une fois exactement ; baissée en mémoire, rien d’autre ne change ; la jumelle la redit', () => {
+    expect(servie().split(LEVEE)).toHaveLength(2)
+    expect(servie()).not.toContain(BAISSEE)
+    expect(baissee().replace(BAISSEE, LEVEE)).toBe(servie())
     expect(servie().includes(LEVEE)).toBe(REFUS_DES_PIECES_AUTRES_EN_SANTE)
-    expect(REFUS_DES_PIECES_AUTRES_EN_SANTE).toBe(false)
+    expect(REFUS_DES_PIECES_AUTRES_EN_SANTE).toBe(true)
   })
 
   it('le refus se juge après la pièce de vente et avant la lecture du texte ; la règle par le bloc copié, au jeton de l’appelant', () => {
@@ -74,11 +76,23 @@ describe('la constante de proposer-categorie et sa jumelle de l’application', 
   })
 })
 
-describe('proposer-categorie, baissée (servie)', () => {
-  it('la pièce « autre » d’un dossier de santé part au modèle, comme aujourd’hui, sans lire le code NAF ni les imports', async () => {
-    expect(await jugerScenario(CONTRAT, AUJOURD_HUI, contexte, servie())).toEqual([])
-    const { monde } = await jouerScenario(CONTRAT, AUJOURD_HUI, contexte, { source: servie() })
+describe('proposer-categorie, baissée (en mémoire, l’état d’hier)', () => {
+  it('la pièce « autre » d’un dossier de santé partait au modèle, son texte entier, sans lire le code NAF ni les imports', async () => {
+    const { monde, r } = await jouerScenario(CONTRAT, AUJOURD_HUI, contexte, { source: baissee() })
+    expect(r.statut).toBe(200)
+    expect(depensesDe(monde.journal).map(decrire)).toEqual(['modèle'])
+    const demandes = (monde.notes.demandes ?? []).map(String)
+    expect(demandes).toHaveLength(1)
+    expect(demandes[0]).toContain('Mme PATIENTE DUPONT')
     expect(lectures(monde).filter((l) => /dossiers|imports_/.test(l))).toEqual([])
+  })
+
+  it('tout le reste du contrat passe, baissée ; le cas de la pièce « autre » en santé seul change', async () => {
+    for (const s of CONTRAT.scenarios) {
+      if (s === AUJOURD_HUI) continue
+      expect(await jugerScenario(CONTRAT, s, contexte, baissee()), s.nom).toEqual([])
+    }
+    expect((await jugerScenario(CONTRAT, AUJOURD_HUI, contexte, baissee())).join('\n')).toMatch(/statut 200 au lieu de 422/)
   })
 })
 
@@ -124,12 +138,8 @@ describe('proposer-categorie, levée', () => {
     expect(lectures(achat.monde).filter((l) => /dossiers|imports_/.test(l))).toEqual([])
   })
 
-  it('tout le reste du contrat passe, levée ; le cas d’aujourd’hui seul change', async () => {
-    for (const s of CONTRAT.scenarios) {
-      if (s === AUJOURD_HUI) continue
-      expect(await jugerScenario(CONTRAT, s, contexte, levee()), s.nom).toEqual([])
-    }
-    expect((await jugerScenario(CONTRAT, AUJOURD_HUI, contexte, levee())).join('\n')).toMatch(/statut 422 au lieu de 200/)
+  it('tout le contrat passe, levée (servie)', async () => {
+    for (const s of CONTRAT.scenarios) expect(await jugerScenario(CONTRAT, s, contexte, levee()), s.nom).toEqual([])
   })
 
   it('le garde mord : le côté fermé retiré (une lecture ratée tenue hors santé) se voit', async () => {
