@@ -369,6 +369,26 @@ begin
 end
 $$;
 
+-- La lecture du catalogue de SO-0 (voir plus bas) : les noms des clés qui dépendraient de l'ordre.
+create function pg_temp.cles_du_second_passage() returns text language sql stable as $$
+  with recursive fk as (
+    select k.conname, k.conrelid, k.confrelid, k.confdeltype, k.condeferrable and k.condeferred differee,
+           (select bool_and(a.attnotnull) from unnest(k.conkey) x join pg_attribute a on a.attrelid = k.conrelid and a.attnum = x) nn
+      from pg_constraint k where k.contype = 'f' and k.connamespace = 'public'::regnamespace
+  ), niv(t, n, chemin) as (
+    select 'public.dossiers'::regclass::oid, 0, array['public.dossiers'::regclass::oid]
+    union all
+    select fk.conrelid, niv.n + 1, niv.chemin || fk.conrelid from niv join fk on fk.confrelid = niv.t and fk.confdeltype = 'c'
+     where not fk.conrelid = any(niv.chemin) and niv.n < 10
+  ), premier(t, n) as (select t, min(n) from niv group by t),
+  garanti(t, n) as (
+    select p.t, coalesce((select min(pp.n) + 1 from fk join premier pp on pp.t = fk.confrelid where fk.conrelid = p.t and fk.confdeltype = 'c' and fk.nn),
+                         (select max(niv.n) from niv where niv.t = p.t)) from premier p)
+  select coalesce(string_agg(fk.conname, ' ' order by fk.conname collate "C"), '')
+    from fk join garanti g on g.t = fk.conrelid join premier p on p.t = fk.confrelid
+   where fk.confdeltype in ('a', 'r', 'n', 'd') and not fk.differee and g.n > p.n
+$$;
+
 do $essai$
 declare
   differee boolean;
@@ -391,6 +411,15 @@ begin
   if not regles_en_cascade then
     insert into so_verdict (controle, observe, ok) values ('SO. les règles du cabinet : EN ATTENTE de la migration regles_du_cabinet_avec_lui (101) — le cabinet retenu par sa règle, attendu', 'la clé sans action', true);
   end if;
+
+  -- SO-0, la lecture du catalogue (la règle que les quatre scénarios éprouvent) : une clé sans action, restrictive ou mise à nul, non
+  -- différée, dont la table qui cite ne part qu'à un passage de la cascade plus tardif que le premier où la table citée peut partir.
+  -- Le passage garanti d'une table : 1 par une cascade NOT NULL depuis `dossiers`, sinon celui de son parent par une cascade NOT NULL,
+  -- plus un. Attendu : la seule clé de la reprise d'un acompte sans la 119, aucune avec elle.
+  r := pg_temp.cles_du_second_passage();
+  insert into so_verdict (controle, observe, ok) values
+    ('SO-0. au catalogue, aucune clé sans action, restrictive ou mise à nul d''une table du second passage vers une table d''un passage antérieur — sauf la reprise d''un acompte, sans la 119',
+     r, r = case when differee then '' else 'facture_lignes_reprise_facture_id_fkey' end);
 
   for sc in select * from (values (false, true, 'l''ordre ordinaire, avec la reprise'), (true, true, 'l''ordre inverse, avec la reprise'),
                                   (false, false, 'l''ordre ordinaire, sans la reprise'), (true, false, 'l''ordre inverse, sans la reprise')) s(inverse, reprise, nom) loop
@@ -421,6 +450,15 @@ begin
         sqlerrm, sqlerrm like '%;dossier=23503 facture_lignes_reprise_facture_id_fkey;%');
     end;
   end if;
+  -- La mutation de SO-0 : une clé sans action de plus, d'une table du second passage vers une table du premier — la lecture la voit.
+  begin
+    alter table public.facture_lignes add constraint so_m0_cle_du_second_passage foreign key (facture_id) references public.factures_emises (id) not valid;
+    r := pg_temp.cles_du_second_passage();
+    raise exception using errcode = 'P0004', message = r;
+  exception when sqlstate 'P0004' then
+    insert into so_mutation (mutation, observe, mord) values ('M0 — une clé sans action de plus, de facture_lignes vers factures_emises : SO-0 la nomme', sqlerrm,
+      sqlerrm like '%so_m0_cle_du_second_passage%');
+  end;
   -- SO-6 : sous la clé d'hier (non différable), l'ordre inverse laisse partir le dossier — ce que la 119 corrige est bien l'ordre.
   begin
     alter table public.facture_lignes alter constraint facture_lignes_reprise_facture_id_fkey not deferrable initially immediate;
