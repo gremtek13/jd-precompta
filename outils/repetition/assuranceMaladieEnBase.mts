@@ -103,7 +103,7 @@ import { choixRetenus, fichiersDeLEnvoi, organismesAChoisir, refusAvantLEnvoiDuF
 import { lotsDejaImportesDits, lotsProbablementDejaImportes } from '../../src/lib/lotsProbablementDejaImportes'
 import { lireLeFactureAssuranceMaladie } from '../../src/lib/factureAssuranceMaladieLecture'
 import { duContrePaye, JOURS_DU_DELAI_DE_PAIEMENT } from '../../src/lib/duContrePaye'
-import { fenetreProposee } from '../../src/lib/duContrePayeVue'
+import { avisDuCompte, EN_FACE_DIT, fenetreProposee, phraseDuPayeAPart } from '../../src/lib/duContrePayeVue'
 import { lireLaPurgeable, purgerLesEmpreintes } from '../../src/lib/purgesDeMinimisation'
 import { pdfDesBordereaux, type LotDeLaDemonstration } from '../demonstration/bordereaux.mts'
 
@@ -1046,6 +1046,180 @@ console.log('\n══ I. LA SAUVEGARDE, LA SUPPRESSION, LA RESTAURATION')
     attendu('I6. les associations restaurées se relisent à l’onglet', r.mouvementsAssocies.size === new Set(associationsDe(S).map((a) => a.ligne_bancaire_id)).size && r.mouvementsAssocies.size > 0, `${r.mouvementsAssocies.size}`)
   } catch (e) {
     verdict('I. sauvegarde, suppression, restauration', 'DÉFAUT', messageErreur(e, 'a levé'))
+  }
+}
+
+// ══ J. LE RESTE DÛ NON NUL ═════════════════════════════════════════════════════════════════════════════════════════════
+// (25/12/2026, la veille.) Le bloc H n'éprouve « ce que l'assurance maladie doit » que là où tout le facturé est payé (le reste à
+// zéro). Ici un dossier neuf de 2026, rien de validé : des lots dont une partie n'est pas payée, un lot payé en deux fois, un lot
+// payé en trop (le surplus « sans lot en face ») puis l'indu repris par une régularisation, un organisme (la caisse 921) sans aucun
+// paiement, le payé des sept premiers jours à part (DUCP-Q1 (A)), un mois sans paiement, la part complémentaire non comparable, un
+// forfait. Le module (lib/duContrePaye.ts) se joue par lui-même : `DU_CONTRE_PAYE_PREVU` (baissé) ne garde que l'écran
+// (components/DuContrePaye.tsx), comme ses tests le font. LES ATTENDUS SONT ÉCRITS À LA MAIN, en centimes, ci-dessous — jamais
+// tirés d'une seconde copie de l'algorithme : chaque nombre suit des données de la table, dans l'ordre de l'imputation.
+//
+//   Lots (caisse 751, part obligatoire), créés le : L0 02/03 60,00 · L1 10/03 100,00 (+ 12,00 complémentaire) · L2 01/04 70,00 ·
+//   L3 15/04 90,00 · L4 04/05 120,00 · L6 05/06 15,00 · L5 26/06 25,00 ; caisse 921 : 10/04 40,00.
+//   Paiements (caisse 751), journées : 27/02 25,00 (avant l'origine, hors du compte) · 02/03 25,00 et 06/03 15,00 (les sept premiers
+//   jours : à part, 40,00 sur deux journées) · 11/03 60,00 (L0 soldé) · 13/03 40,00 et 20/03 60,00 (L1 en deux fois) · 06/04 100,00
+//   (L2 soldé, 30,00 sans lot en face : L3 est créé après) · 20/04 +45,00 et −30,00 (net 15,00, régularisation −30,00, brut 45,00 :
+//   L3 à 45,00) · 30/06 10,00 (L3 à 35,00) ; complémentaire 13/03 12,00 ; un forfait le 27/04, 50,00. Aucun paiement en mai.
+//   L'origine : le plus tardif du premier lot (02/03) et de la première journée (27/02) = 02/03 ; le payé s'impute dès le 09/03 ;
+//   la situation : la dernière journée importée, 30/06. Restes : L3 35,00 (76 jours), L4 120,00 (57), L6 15,00 (25), L5 25,00 (4) ;
+//   la caisse 921 : 40,00 (81 jours).
+console.log('\n══ J. CE QUE L’ASSURANCE MALADIE DOIT, LE RESTE NON NUL (BOR5), ET LES CINQ CONTRÔLES SUR CE JEU (NOE6)')
+{
+  const R = await nouveauDossier('RESTE', '2015-03-01')
+  brancherLaPoche(adresse!, CHEF)
+  {
+    const { error } = await poche.from('comptes_bancaires').insert({ id: nouvelId(9), dossier_id: R, libelle: 'Compte courant', principal: true, compte: null, ouvert_le: '2015-03-01' })
+    if (error) throw new Error(`le compte de R : ${error.code} ${error.message}`)
+  }
+  const DATA_R: LigneDuFichier[] = [
+    { journee: '2026-02-27', caisse: 751, amo: paye(2500), amc: null },
+    { journee: '2026-03-02', caisse: 751, amo: paye(2500), amc: null },
+    { journee: '2026-03-06', caisse: 751, amo: paye(1500), amc: null },
+    { journee: '2026-03-11', caisse: 751, amo: paye(6000), amc: null },
+    { journee: '2026-03-13', caisse: 751, amo: paye(4000), amc: paye(1200) },
+    { journee: '2026-03-20', caisse: 751, amo: paye(6000), amc: null },
+    { journee: '2026-04-06', caisse: 751, amo: paye(10000), amc: null },
+    { journee: '2026-04-20', caisse: 751, amo: paye(4500), amc: null }, { journee: '2026-04-20', caisse: 751, amo: paye(-3000), amc: null },
+    { journee: '2026-06-30', caisse: 751, amo: paye(1000), amc: null },
+  ]
+  const x = await lireLExport(R, CHEF, 'cabinet', csvDeLExport(DATA_R))
+  if (x.envoi === null) throw new Error(`l’export de R : ${x.refus}`)
+  const i = await rpc('importer_paiements_assurance_maladie', { p_dossier_id: R, p_import: x.envoi })
+  confronter('J1. les paiements de 2026 (un indu repris le 20/04, le complémentaire du 13/03) importés', x.refus, i, false)
+  const au2004 = paiementsEnBase(R).find((p) => p.date_journee_comptable === '2026-04-20')
+  attendu('J1. la journée du 20/04 gardée net 15,00, régularisations −30,00 (le brut 45,00)', au2004?.montant_centimes === 1500 && au2004.regularisations_centimes === -3000, JSON.stringify(au2004))
+  const forfait: ImportAEnvoyer = { version: 1, rejets: null, paiements: [{ date_journee_comptable: '2026-04-27', regime: 1, caisse: 751, organisme_complementaire: null, part: 'forfait', montant_centimes: 5000, regularisations_centimes: 0, nombre_de_factures: 0 }] }
+  confronter('J1. un forfait du 27/04 importé à part', refusDeLImport(forfait, AUJOURDHUI), await rpc('importer_paiements_assurance_maladie', { p_dossier_id: R, p_import: forfait }), false)
+  const lot = (numero: number, creeLe: string, obligatoire: number, caisse = '751', complementaire = 0): LotDeLaDemonstration =>
+    ({ numero, creeLe, caisse, journee: decaler(creeLe, 2), factures: [{ obligatoire, complementaire }] })
+  const LOTS_R = [lot(601, '2026-03-02', 6000), lot(602, '2026-03-10', 10000, '751', 1200), lot(603, '2026-04-01', 7000), lot(604, '2026-04-10', 4000, '921'),
+    lot(605, '2026-04-15', 9000), lot(606, '2026-05-04', 12000), lot(607, '2026-06-05', 1500), lot(608, '2026-06-26', 2500)]
+  const f = await importerLeFacture(R, CHEF, 'cabinet', LOTS_R, 'bordereaux-reste.pdf')
+  confronter('J2. les bordereaux de 2026 (huit lots, deux caisses) importés', f.refus, f.i, false)
+  const facturesR = json<{ d: string; caisse: number | null; regime: number | null; part: string; c: number; n: number }[]>(`select coalesce(json_agg(json_build_object('d', date_creation_lot, 'caisse', caisse, 'regime', regime, 'part', part, 'c', montant_centimes, 'n', nombre_de_factures) order by date_creation_lot, part), '[]') from factures_assurance_maladie where dossier_id = '${R}'`)
+  attendu('J2. le facturé gardé : 480,00 sous la caisse 751, 40,00 sous la 921, 12,00 complémentaire, le régime 1 lu du libellé',
+    facturesR.filter((t) => t.part === 'obligatoire' && t.caisse === 751 && t.regime === 1).reduce((s, t) => s + t.c, 0) === 48000
+      && facturesR.filter((t) => t.part === 'obligatoire' && t.caisse === 921 && t.regime === 1).reduce((s, t) => s + t.c, 0) === 4000
+      && facturesR.filter((t) => t.part === 'complementaire').reduce((s, t) => s + t.c, 0) === 1200, JSON.stringify(facturesR))
+
+  brancherLaPoche(adresse!, CHEF)
+  const fa = await lireLeFactureAssuranceMaladie(R, 'cabinet')
+  const pa = await lireLesPaiementsAssuranceMaladie(R, 'cabinet')
+  if (fa.etat !== 'lus' || pa.etat !== 'lus') verdict('J3. ce que l’assurance maladie doit', 'DÉFAUT', 'une lecture manque')
+  else {
+    const fenetre = fenetreProposee(fa.imports.lignes, pa.imports.lignes, AUJOURDHUI)
+    attendu('J3. la fenêtre proposée : du premier lot commun (02/03) au dernier lot importé (26/06)', fenetre?.du === '2026-03-02' && fenetre.au === '2026-06-26', JSON.stringify(fenetre))
+    const du = (w: { du: string; au: string }) => duContrePaye({ facture: { imports: fa.imports, totaux: fa.totaux }, paye: { imports: pa.imports, paiements: pa.paiements }, fenetre: w, aujourdHui: AUJOURDHUI })
+    const tranches = (a: number, b: number, c: number, d: number) => ({ sept_jours_au_plus: a, de_8_a_30_jours: b, de_31_a_90_jours: c, plus_de_90_jours: d })
+    // Les attendus, à la main (l'en-tête du bloc) : la fenêtre entière, puis avril seul.
+    const ATTENDUS = [
+      { nom: 'la fenêtre proposée (02/03 → 26/06)', w: { du: '2026-03-02', au: '2026-06-26' },
+        l751: { enFace: 'les_deux', factureCentimes: 48000, payeDesJourneesCentimes: 34500, payeImputeCentimes: 28500, resteEstimeCentimes: 19500,
+          tranches: tranches(2500, 1500, 15500, 0), plusAncienLotOuvert: '2026-04-15', payeSansLotEnFaceCentimes: 3000, payeAPartCentimes: 4000, journeesAPart: 2, facturesFacturees: 7, facturesPayees: 7 },
+        l921: { enFace: 'facture_seul', factureCentimes: 4000, payeDesJourneesCentimes: 0, payeImputeCentimes: 0, resteEstimeCentimes: 4000,
+          tranches: tranches(0, 0, 4000, 0), plusAncienLotOuvert: '2026-04-10', payeSansLotEnFaceCentimes: 0, payeAPartCentimes: 0, journeesAPart: 0, facturesFacturees: 1, facturesPayees: 0 },
+        total: { factureCentimes: 52000, payeDesJourneesCentimes: 34500, resteEstimeCentimes: 23500, payeSansLotEnFaceCentimes: 3000, payeAPartCentimes: 4000, journeesAPart: 2 },
+        complementaire: { factureCentimes: 1200, payeDesJourneesCentimes: 1200 }, horsFacture: { forfaitsCentimes: 5000, regularisationsCentimes: -3000 },
+        moisSansLot: [] as string[], moisSansPaiement: ['2026-05'] },
+      { nom: 'avril seul (01/04 → 30/04)', w: { du: '2026-04-01', au: '2026-04-30' },
+        l751: { enFace: 'les_deux', factureCentimes: 16000, payeDesJourneesCentimes: 14500, payeImputeCentimes: 12500, resteEstimeCentimes: 3500,
+          tranches: tranches(0, 0, 3500, 0), plusAncienLotOuvert: '2026-04-15', payeSansLotEnFaceCentimes: 3000, payeAPartCentimes: 4000, journeesAPart: 2, facturesFacturees: 2, facturesPayees: 2 },
+        l921: { enFace: 'facture_seul', factureCentimes: 4000, payeDesJourneesCentimes: 0, payeImputeCentimes: 0, resteEstimeCentimes: 4000,
+          tranches: tranches(0, 0, 4000, 0), plusAncienLotOuvert: '2026-04-10', payeSansLotEnFaceCentimes: 0, payeAPartCentimes: 0, journeesAPart: 0, facturesFacturees: 1, facturesPayees: 0 },
+        total: { factureCentimes: 20000, payeDesJourneesCentimes: 14500, resteEstimeCentimes: 7500, payeSansLotEnFaceCentimes: 3000, payeAPartCentimes: 4000, journeesAPart: 2 },
+        complementaire: null, horsFacture: { forfaitsCentimes: 5000, regularisationsCentimes: -3000 },
+        moisSansLot: [] as string[], moisSansPaiement: ['2026-05'] },
+    ]
+    const champs = ['enFace', 'factureCentimes', 'payeDesJourneesCentimes', 'payeImputeCentimes', 'resteEstimeCentimes', 'tranches', 'plusAncienLotOuvert',
+      'payeSansLotEnFaceCentimes', 'payeAPartCentimes', 'journeesAPart', 'facturesFacturees', 'facturesPayees'] as const
+    for (const a of ATTENDUS) {
+      const r = du(a.w)
+      if (r.etat !== 'compte') { verdict(`J3. ${a.nom}`, 'DÉFAUT', JSON.stringify(r).slice(0, 300)); continue }
+      attendu(`J3. ${a.nom} : l’origine 02/03, le payé imputé dès le 09/03, la situation au 30/06`,
+        r.origine === '2026-03-02' && r.originePaye === '2026-03-09' && r.situationAu === '2026-06-30', `${r.origine} ${r.originePaye} ${r.situationAu}`)
+      for (const [caisse, attenduDeLaCaisse] of [[751, a.l751], [921, a.l921]] as const) {
+        const l = r.lignes.find((x) => x.caisse === caisse && x.regime === 1)
+        const ecarts = l ? champs.filter((k) => JSON.stringify(l[k]) !== JSON.stringify(attenduDeLaCaisse[k])).map((k) => `${k} : module ${JSON.stringify(l[k])}, main ${JSON.stringify(attenduDeLaCaisse[k])}`) : ['la ligne manque']
+        attendu(`J3. ${a.nom} : la caisse ${caisse}, par organisme, recalculée à la main`, ecarts.length === 0, ecarts.join(' ; '),
+          `facturé ${euros(attenduDeLaCaisse.factureCentimes)}, reste estimé ${euros(attenduDeLaCaisse.resteEstimeCentimes)}, sans lot en face ${euros(attenduDeLaCaisse.payeSansLotEnFaceCentimes)}, à part ${euros(attenduDeLaCaisse.payeAPartCentimes)}`)
+      }
+      attendu(`J3. ${a.nom} : deux organismes comparés, les totaux à la main`, r.lignes.length === 2 && JSON.stringify(r.total) === JSON.stringify(a.total), `module ${JSON.stringify(r.total)} ; main ${JSON.stringify(a.total)}`)
+      const nc = r.nonComparables.find((n) => n.part === 'complementaire')
+      attendu(`J3. ${a.nom} : la part complémentaire non comparable${a.complementaire ? ', ses deux faits' : ', absente de la fenêtre'}`,
+        a.complementaire === null ? nc === undefined : nc?.raison === 'complementaire_non_dite' && nc.factureCentimes === a.complementaire.factureCentimes && nc.payeDesJourneesCentimes === a.complementaire.payeDesJourneesCentimes,
+        JSON.stringify(r.nonComparables))
+      attendu(`J3. ${a.nom} : hors du facturé (le forfait, la régularisation de l’indu), les mois sans import`,
+        JSON.stringify(r.horsFacture) === JSON.stringify(a.horsFacture) && JSON.stringify(r.moisSansLot) === JSON.stringify(a.moisSansLot) && JSON.stringify(r.moisSansPaiement) === JSON.stringify(a.moisSansPaiement),
+        `module ${JSON.stringify({ h: r.horsFacture, l: r.moisSansLot, p: r.moisSansPaiement })}`)
+      const dits = [phraseDuPayeAPart(r), ...avisDuCompte(r), ...r.lignes.map((l) => EN_FACE_DIT[l.enFace] ?? '')].join(' ')
+      verdict(`J3. ${a.nom} : ce que l’écran dit — le payé à part (deux journées), le mois sans paiement, l’organisme sans paiement ; jamais « impayé »`,
+        /40,00\s€ sur 2 journées comptables/.test(dits) && /05\/2026/.test(dits) && dits.includes(EN_FACE_DIT.facture_seul!) && !/impay/i.test(dits) ? 'DIT' : 'DÉFAUT', dits.slice(0, 600))
+    }
+    const a = du({ du: '2026-03-02', au: '2026-07-31' })
+    verdict('J3. une fenêtre au-delà du dernier lot importé : non couverte, jamais un reste', a.etat === 'non_couvert' && a.cotes.join() === 'facture' ? 'DIT' : 'DÉFAUT', JSON.stringify(a).slice(0, 200))
+    const partiel = duContrePaye({ facture: { imports: fa.imports, totaux: { ...fa.totaux, complete: false } }, paye: { imports: pa.imports, paiements: pa.paiements }, fenetre: fenetre!, aujourdHui: AUJOURDHUI })
+    verdict('J3. le facturé lu en partie : muet, jamais 0', partiel.etat === 'lecture_partielle' ? 'DIT' : 'DÉFAUT', JSON.stringify(partiel))
+  }
+
+  // Les cinq contrôles sur ce jeu : un relevé de février à août 2026, des crédits associés, classés, écartés.
+  const OPS_R: OperationDuFichier[] = [
+    { date: '2026-03-04', libelle: 'VIR CPAM 751 REF 260302', montant: 25 }, { date: '2026-03-13', libelle: 'VIR CPAM 751 REF 260311', montant: 60 },
+    { date: '2026-03-16', libelle: 'VIR CPAM 751 REF 260313', montant: 40 }, { date: '2026-03-23', libelle: 'VIR CPAM 751 REF 260320', montant: 60 },
+    { date: '2026-04-08', libelle: 'VIR CPAM 751 REF 260406', montant: 100 }, { date: '2026-04-22', libelle: 'VIR CPAM 751 REF 260420', montant: 15 },
+    { date: '2026-05-12', libelle: 'VIR CPAM 751 REF 260511', montant: 33 }, { date: '2026-08-14', libelle: 'VIR CPAM 751 REF 260812', montant: 22 },
+  ]
+  const im = await importer(R, `releve-r-${RUN}.csv`, csvCaisseEpargne({ du: '2026-02-01', au: '2026-08-31', soldeDebut: 0, soldeFin: OPS_R.reduce((t, o) => t + o.montant, 0), operations: OPS_R }))
+  attendu('J4. le relevé de R (février à août 2026) importé', im.erreur === null, im.erreur ?? '')
+  const L = (ref: string) => ligneDe(R, `VIR CPAM 751 REF ${ref}`)
+  const groupes: GroupeAAssocier[] = [['260302', '2026-03-02'], ['260311', '2026-03-11'], ['260313', '2026-03-13'], ['260320', '2026-03-20'], ['260406', '2026-04-06']]
+    .map(([ref, j]) => ({ mouvementId: L(ref).id, paiementIds: [paiementDe(R, j)] }))
+  const as = await associer(R, groupes)
+  confronter('J4. cinq crédits associés à leur journée', as.dit, as.i, false)
+  // Classés en recette : trois crédits associés, deux sans paiement associé ; écarté après son association : celui du 23/03.
+  let refus = 0
+  for (const ref of ['260311', '260313', '260406', '260420', '260511']) {
+    const k = await affecter(R, L(ref), cat('ventes_prestations'))
+    if (!k.ok) { refus++; console.log(`  J4. ${ref} non classé : ${k.refus}`) }
+  }
+  attendu('J4. cinq crédits classés en recette (« Affecter »)', refus === 0, `${refus} refusé(s)`)
+  brancherLaPoche(adresse!, CHEF)
+  const ig = await poche.from('lignes_bancaires').update({ statut: 'ignoree', piece_id: null }).eq('id', L('260320').id).eq('statut', 'non_rapprochee').select('id').maybeSingle()
+  attendu('J4. le crédit associé du 23/03 écarté par « Ignorer » (la base l’accepte : le contrôle le dira)', !ig.error && ig.data !== null, ig.error ? `${ig.error.code} ${ig.error.message}` : 'rien écrit')
+
+  const pl = await lireLesPaiementsAssuranceMaladie(R, 'cabinet')
+  const lu = lire(R)
+  if (pl.etat !== 'lus') throw new Error('les paiements de R ne se relisent pas')
+  const ctrl = controlesDeLAssuranceMaladie({
+    drapeau: true, offre: { codeNaf: '86.21Z', moduleOuvert: true }, lu: pl as never,
+    releve: { lignes: lu.lignes as MouvementControle[], complete: true }, retenusParLesVentes: new Set(), categories: lu.categories,
+    ventilations: { lignes: [], complete: true }, anneesValidees: valides(lu), jour: AUJOURDHUI,
+  })
+  if (ctrl.etat !== 'calcules') verdict('J5. les cinq contrôles sur ce jeu', 'DÉFAUT', ctrl.etat === 'muet' ? ctrl.raison : ctrl.etat)
+  else {
+    console.log(`  les nombres : ${JSON.stringify(nombresDesControles(ctrl))}`)
+    const dates = (xs: readonly { date: string }[]) => xs.map((c) => c.date).sort().join(',')
+    // 1. Le crédit du 12/05 (sa référence désigne le 11/05, sans paiement ; dans la période d'un import) ; 2. celui du 14/08, hors
+    // de toute période importée (la dernière journée, 30/06, plus cinq jours).
+    attendu('J5. contrôle 1 : un crédit sans paiement dans un import (12/05)', dates(ctrl.creditsSansPaiement) === '2026-05-12', dates(ctrl.creditsSansPaiement))
+    attendu('J5. contrôle 2 : un crédit hors des imports (14/08)', dates(ctrl.creditsHorsDesImports) === '2026-08-14', dates(ctrl.creditsHorsDesImports))
+    // 3. Les paiements qu'aucun crédit ne verse : 27/02 (le crédit du 04/03 associé au 02/03), 06/03, le complémentaire du 13/03, le
+    // forfait du 27/04, le 30/06 ; le 20/04 a un candidat (le crédit du 22/04, laissé libre).
+    const sc = ctrl.paiementsSansCredit.map((p) => `${p.journee}:${p.montantCentimes}`).sort().join(',')
+    attendu('J5. contrôle 3 : les paiements sans crédit (27/02, 06/03, le complémentaire du 13/03, le forfait du 27/04, 30/06)',
+      sc === '2026-02-27:2500,2026-03-06:1500,2026-03-13:1200,2026-04-27:5000,2026-06-30:1000', sc)
+    // 4. L'association du 23/03, écartée depuis.
+    const ar = ctrl.associationsARevoir.map((c) => `${c.genre}:${c.date}:${'raison' in c ? c.raison : ''}`).join(',')
+    attendu('J5. contrôle 4 : l’association du crédit écarté du 23/03 à revoir', ar === 'association_contredite:2026-03-23:ecarte', ar)
+    // 5. 2026 : associés en recette 60 + 40 + 100 = 200,00 ; crédits en recette 200 + 15 + 33 = 248,00 ; le 22/04 et le 12/05 en
+    // recette sans paiement ; le 04/03, associé, pas classé.
+    const ex = ctrl.exercicesEnEcart?.find((e) => e.annee === 2026)
+    attendu('J5. contrôle 5 : la confrontation de 2026, 200,00 associés contre 248,00 en recette, à la main',
+      ex !== undefined && ex.paiementsAssociesCentimes === 20000 && ex.creditsEnRecetteCentimes === 24800 && dates(ex.enRecetteSansPaiement) === '2026-04-22,2026-05-12'
+        && ex.associesAClasser === 1 && ex.associesHorsRecette.length === 0 && ex.associesEnEcart.length === 0, JSON.stringify(ex))
   }
 }
 
