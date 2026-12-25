@@ -57,7 +57,12 @@
 // `--tout-le-parcours`, parcoursEnBase.mts) Le parcours du cabinet que rien ne jouait sous sa session, par les modules de l'écran,
 // sur le compte principal : la ventilation, le règlement groupé, le prélèvement rejeté puis repris, la part des repas, le mode de
 // règlement (porté au FEC relu), deux échéances réunies, modifiées, leur rapprochement annulé et rétabli, la caisse d'un mois et
-// ses corrections, une pièce réglée par la caisse puis corrigée, « Générer ». La Clôture de 2026. (12v) La validation de 2026, son FEC relu et
+// ses corrections, une pièce réglée par la caisse puis corrigée, « Générer ». (12u, sous `--tout-le-parcours`, sauf
+// `--sans-retraits`, retraitsEnBase.mts) Chaque geste que 12s ne défaisait pas, fait puis défait par l'écran — ventilation et
+// règlement groupé retirés puis refaits, virement personnel, compte de bilan, échéance d'emprunt, affectation, règle apprise et son
+// lot, « Ne pas comptabiliser », « Toujours ignorer », le remède du relevé, une précision, un paiement personnel, sa régularisation
+// et son retrait, les paramètres des cotisations, une pièce supprimée, citée, redatée, son type, son fichier —, puis le dossier
+// confronté à son état d'avant, table par table, balance et Clôture. La Clôture de 2026. (12v) La validation de 2026, son FEC relu et
 // jugé, l'ouverture de 2027 contre sa clôture : la base refuse un exercice qui n'est pas clos, l'étape se joue sous une horloge
 // de 2027, le serveur de la réplique ET le lanceur sous libfaketime (paquet `faketime`), par exemple :
 //     pg_ctl … stop, puis env LD_PRELOAD=/usr/lib/x86_64-linux-gnu/faketime/libfaketimeMT.so.1 FAKETIME="@2027-01-20 10:00:00" pg_ctl … start,
@@ -158,6 +163,7 @@ import { refusDesNaturesTaxablesALaRestauration } from '../../src/lib/franchiseD
 import { brancherLaPoche, supabase as poche } from './postgrestDePoche.mts'
 import { jouerLesGestesDeJanvier } from './gestesDeJanvier.mts'
 import { jouerLeParcours, type SuiteDuParcours } from './parcoursEnBase.mts'
+import { jouerLesRetraits } from './retraitsEnBase.mts'
 import { lireTout, type TrancheLue } from '../../src/lib/lectureComplete'
 import {
   RELEVE_CHANGE_DEPUIS_L_APERCU, memesLignes, phraseDeLaRelectureIncomplete, phraseDesPiecesEcritesDepuisLaLecture, piecesEcritesDepuisLaLecture,
@@ -2238,6 +2244,28 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
         const lignes = m.generation.lignes.filter((l) => l.piece_id !== null && pieces.includes(l.piece_id))
         if (!(await generationRelueAvantDEcrire(etape, m.generation.pieces))) return null
         return jouer(lignes.length === 0 ? [] : [{ tag: 'génération', corps: `insert into ecritures_brouillon (${colonnes(lignes)}) select ${colonnes(lignes)} from json_populate_recordset(null::ecritures_brouillon, ${js(lignes)}::json)` }])
+      },
+    })
+  }
+
+  // 12u. CE QU'UN RETRAIT LAISSE DERRIÈRE LUI (`--tout-le-parcours`, sauf `--sans-retraits`, retraitsEnBase.mts) : chaque geste que 12s
+  // ne défaisait pas, fait puis défait par l'écran, et le dossier revenu EXACTEMENT à l'état d'avant (tables, balance, Clôture).
+  if (args.includes('--tout-le-parcours') && !args.includes('--sans-retraits')) {
+    const generer = async (etape: string, pieces: readonly string[]) => {
+      const m = moteurs(lire())
+      const lignes = m.generation.lignes.filter((l) => l.piece_id !== null && pieces.includes(l.piece_id))
+      if (!(await generationRelueAvantDEcrire(etape, m.generation.pieces))) return null
+      return jouer(lignes.length === 0 ? [] : [{ tag: 'génération', corps: `insert into ecritures_brouillon (${colonnes(lignes)}) select ${colonnes(lignes)} from json_populate_recordset(null::ecritures_brouillon, ${js(lignes)}::json)` }])
+    }
+    await jouerLesRetraits({
+      an, dossier: DOSSIER, chef: CHEF, run: RUN, adresse: adresse!, compteBancaire: COMPTE_BANCAIRE, plan: PLAN, modele: MODELE,
+      lire, moteurs: (l) => moteurs(l as Lu), jouer: (g) => jouer(g), bilan, constat, requete, generer,
+      cloture: async () => {
+        const l = lire()
+        const e = ecranDeValidation(an, [ANNEE], l, await citationsDe(l, [ANNEE]))
+        return `${e.etat.validable ? 'validable' : 'NON validable'} ; préalables ${e.etat.prealables.map((p) => `${p.bloquant ? '!' : ''}${p.id}`).sort().join(', ') || 'aucun'} ; `
+          + `concordance ${e.concordance.ecarts.map((x) => `${x.libelle} ${x.motif} ${x.declaration}/${x.ecritures}`).join(' | ') || 'sans écart'} ; `
+          + ['AA', 'AB', 'AC', 'AD', 'AG', 'BA', 'BB', 'BC', 'BD', 'BE', 'BF', 'BG', 'BH', 'BJ', 'BK', 'BM', 'BN', 'BP', 'BR', 'BS', 'BT', 'BU', 'BV', 'BW', 'CB', 'CC', 'CH', 'CK', 'CP', 'CR'].map((k) => `${k} ${e.valeurs.get(k) ?? 0}`).join(' ')
       },
     })
   }
