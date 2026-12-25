@@ -24,3 +24,49 @@ export function estUneLigneDuSoldeDOuverture(e: Pick<EcritureBrouillon, 'compte_
 export function referenceDuSoldeDOuverture(date: string): string {
   return `Relevé au ${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`
 }
+
+// LE JUSTIFICATIF DU SOLDE D'OUVERTURE DANS LA PISTE D'AUDIT (BANQUENEUF3-Q1 (A), réponse du cabinet du 25/12/2026) : la piste cite
+// le relevé dont la base a lu le solde initial — celui que `ecrire_solde_d_ouverture` (la préparée 69) retient : un relevé contrôlé
+// du compte ajouté, qui boucle (`coherent`) et commence au jour de l'écriture (`periode_debut`) —, par sa période et son solde
+// initial, LUS EN BASE (`controles_releves_bancaires`), jamais recomposés de la ligne. L'EMPREINTE DE SON FICHIER : la base n'en
+// garde aucune (le contrôle ne garde que le nom du fichier, `source_fichier`, et aucune colonne ne relie un contrôle à un fichier
+// déposé) ; la piste le dit plutôt que d'en deviner une — une colonne neuve gardée à l'import serait une migration (question au
+// cabinet). Les relevés se lisent sur le clic de l'export, en entier (`lireTout`) ; lus en partie, l'export se refuse, comme pour les
+// autres justificatifs. Absents (le drapeau baissé, ou un appelant qui ne les passe pas), la ligne le dit : « relevé hors du jeu
+// chargé ».
+
+/** Ce que la piste lit d'un relevé contrôlé pour le citer. */
+export interface ReleveCiteDuSoldeDOuverture {
+  readonly id: string
+  readonly compte_bancaire_id: string
+  readonly periode_debut: string | null
+  readonly periode_fin: string | null
+  readonly solde_initial: number
+  readonly coherent: boolean
+}
+
+/** Les relevés contrôlés du dossier, lus en entier pour la piste ; jamais une liste partielle (l'appelant refuse l'export). */
+export type RelevesDesSoldesDOuverture = { readonly etat: 'lus'; readonly releves: readonly ReleveCiteDuSoldeDOuverture[] }
+
+/** La phrase de l'empreinte, dite telle quelle : la base ne la garde pas. */
+export const EMPREINTE_DU_RELEVE_NON_GARDEE = 'empreinte de son fichier non gardée par la base'
+
+const dateCourte = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
+const euros = (n: number) => `${n.toFixed(2).replace('.', ',')} €`
+
+/** Les relevés qui justifient cette ligne : ceux dont la base lit le solde initial (le compte, le jour, la cohérence). */
+export function relevesDuSoldeDOuverture(
+  e: Pick<EcritureBrouillon, 'date' | 'compte_bancaire_ajoute_id'>, releves: RelevesDesSoldesDOuverture,
+): ReleveCiteDuSoldeDOuverture[] {
+  return releves.releves
+    .filter((r) => r.coherent && r.compte_bancaire_id === e.compte_bancaire_ajoute_id && r.periode_debut === e.date)
+    .sort((a, b) => (a.periode_fin ?? '').localeCompare(b.periode_fin ?? '') || a.id.localeCompare(b.id))
+}
+
+/** La citation d'un relevé : sa période et son solde initial, tels que la base les garde. */
+export function citationDUnReleve(r: ReleveCiteDuSoldeDOuverture): string {
+  const periode = r.periode_debut && r.periode_fin
+    ? `du ${dateCourte(r.periode_debut)} au ${dateCourte(r.periode_fin)}`
+    : r.periode_debut ? `à partir du ${dateCourte(r.periode_debut)}` : 'période non gardée'
+  return `relevé contrôlé ${periode}, solde initial ${euros(r.solde_initial)}`
+}

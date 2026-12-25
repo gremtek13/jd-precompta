@@ -1,6 +1,9 @@
 import { libelleEcritureANouveau } from './aNouveaux'
 import { estUneLigneDeSortie, referenceDeLaSortie } from './sortiesDesExports'
-import { estUneLigneDuSoldeDOuverture, referenceDuSoldeDOuverture } from './soldeDOuvertureDesExports'
+import {
+  citationDUnReleve, EMPREINTE_DU_RELEVE_NON_GARDEE, estUneLigneDuSoldeDOuverture, referenceDuSoldeDOuverture, relevesDuSoldeDOuverture,
+  type RelevesDesSoldesDOuverture,
+} from './soldeDOuvertureDesExports'
 import { estUneBanque, type BanquesDuDossier } from './banqueDuMouvement'
 import { resteRegleParSaReprise, type PiecesCitees } from './facturesSources'
 import { mouvementJustifieParLeReleve, referenceDuReleve } from './affectationBanque'
@@ -326,6 +329,10 @@ export interface RegistreAudit {
   // Obligatoire, sans valeur par défaut, comme pour la Vue d'ensemble (`immobilisationsSansJustificatif`) : oubliée, chaque
   // dotation d'un bien repris se disait rompue dans la piste exportée (la troisième passe de la répétition).
   ouverture: string | null
+  // Les relevés contrôlés du dossier, lus en entier, que cite le solde d'ouverture d'un compte bancaire ajouté (BANQUENEUF3-Q1 (A) ;
+  // lib/soldeDOuvertureDesExports.ts). FACULTATIFS, comme les écritures libres : absents le drapeau baissé (`SOLDE_D_OUVERTURE_PREVU`),
+  // aucune ligne n'en est un ; oubliés le drapeau levé, la ligne le dit (« relevé hors du jeu chargé »), jamais muette.
+  relevesDesSoldesDOuverture?: RelevesDesSoldesDOuverture
 }
 
 // LA PISTE D'AUDIT NE NOMME PAS UN PATIENT (JJ1Q1-Q1, tranchée par le cabinet le 07/11/2026 sur la recommandation ;
@@ -445,7 +452,7 @@ export function pisteAudit(
       return ligneDUneEcritureLibre(e, libre, citee, auteurs)
     }
     if (!e.piece_id && !e.ligne_bancaire_id && estUneLigneDeSortie(e)) return ligneDeLaSortie(e)
-    if (!e.piece_id && !e.ligne_bancaire_id && estUneLigneDuSoldeDOuverture(e)) return ligneDuSoldeDOuverture(e)
+    if (!e.piece_id && !e.ligne_bancaire_id && estUneLigneDuSoldeDOuverture(e)) return ligneDuSoldeDOuverture(e, registre.relevesDesSoldesDOuverture)
     if (!e.piece_id && !e.ligne_bancaire_id && e.ouverture_compte_bancaire_id) {
       return ligneDeLOuvertureEclatee(e, comptesDesOuvertures.get(`${e.date}|${e.ouverture_compte_bancaire_id}`) ?? null)
     }
@@ -650,15 +657,20 @@ function ligneDUneVenteFacturee(
 // levé : pour justificatif, la sortie du registre à son jour — la pièce du FEC —, l'acte de cession ou l'attestation de retrait que
 // le cabinet garde à côté. Tout se tire de la ligne : ni le bien, ni l'acquéreur (jamais gardé). Rien du relevé : en trésorerie, le
 // prix entre par le crédit du relevé classé au 757, qui a sa propre ligne.
-// La ligne du solde d'ouverture d'un compte ajouté : le relevé qui commence au jour d'ouverture du compte pour justificatif (sa
-// période, son solde initial et l'empreinte de son fichier se lisent dans l'onglet Banque, sous ce compte).
-function ligneDuSoldeDOuverture(e: EcritureBrouillon): LignePisteAudit {
+// La ligne du solde d'ouverture d'un compte ajouté : le relevé qui commence au jour d'ouverture du compte pour justificatif, cité
+// par sa période et son solde initial LUS EN BASE (BANQUENEUF3-Q1 (A)) ; l'empreinte de son fichier, que la base ne garde pas, se
+// dit non gardée. Aucun relevé lu qui la justifie (retiré depuis) : la ligne manque de son justificatif ; les relevés absents du jeu
+// chargé, elle le dit.
+function ligneDuSoldeDOuverture(e: EcritureBrouillon, releves: RelevesDesSoldesDOuverture | undefined): LignePisteAudit {
+  const cites = releves ? relevesDuSoldeDOuverture(e, releves) : []
+  const manque = !releves ? ['relevé hors du jeu chargé'] : cites.length === 0 ? ['relevé contrôlé introuvable'] : []
+  const citation = cites.length === 0 ? '' : ` : ${cites.map(citationDUnReleve).join(' ; ')} ; ${EMPREINTE_DU_RELEVE_NON_GARDEE}`
   return {
     ecritureId: e.id, date: e.date, compte: e.compte, libelle: e.libelle,
     debit: e.sens === 'debit' ? e.montant : 0, credit: e.sens === 'credit' ? e.montant : 0,
     pieceId: null, pieceTiers: null, pieceDate: e.date, pieceMontantTtc: null,
-    pieceFichier: `${referenceDuSoldeDOuverture(e.date)} du compte bancaire ajouté (son solde initial)`, pieceEmpreinte: null,
-    mouvementDate: null, mouvementLibelle: null, mouvementMontant: null, manque: [],
+    pieceFichier: `${referenceDuSoldeDOuverture(e.date)} du compte bancaire ajouté (son solde initial)${citation}`, pieceEmpreinte: null,
+    mouvementDate: null, mouvementLibelle: null, mouvementMontant: null, manque,
   }
 }
 

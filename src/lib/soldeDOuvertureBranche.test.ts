@@ -4,8 +4,8 @@ import { OPERATIONS_DE_CAISSE_ABSENTES } from './controlesDeLaCaisse'
 import { CHAMPS_BNC_NON_EXPORTES, genererFec, numeroterFec, type ChampsBncDuFec, type EntreesDesChampsBnc } from './fec'
 import { absenceFec, pisteAudit, rupturesPisteAudit, type RegistreAudit } from './pisteAudit'
 import { PLAN_PAR_DEFAUT } from './planComptable'
-import { referenceDuSoldeDOuverture } from './soldeDOuvertureDesExports'
-import { ecrireLeSoldeDOuverture, lireLesSoldesDOuverture } from './soldeDOuvertureLecture'
+import { EMPREINTE_DU_RELEVE_NON_GARDEE, referenceDuSoldeDOuverture, type RelevesDesSoldesDOuverture } from './soldeDOuvertureDesExports'
+import { ecrireLeSoldeDOuverture, lireLesRelevesDesSoldesDOuverture, lireLesSoldesDOuverture } from './soldeDOuvertureLecture'
 import type { BanquesDuDossier } from './banqueDuMouvement'
 import type { EcritureBrouillon } from './types'
 import { modeleDeTest } from '../test/modeles'
@@ -84,8 +84,35 @@ describe('le FEC et la piste d’audit : la sorte « solde-d-ouverture »', () =
     expect(fichier).toContain(LIB)
     expect(absenceFec(brouillon(), new Set()).nb).toBe(0)
     expect(rupturesPisteAudit(brouillon(), new Set(), PLAN_PAR_DEFAUT, ROLE)).toEqual([])
-    const piste = pisteAudit(brouillon(), [], [], [], registre, PARTS_PERSONNELLES_ABSENTES)
+    const piste = pisteAudit(brouillon(), [], [], [], { ...registre, relevesDesSoldesDOuverture: RELEVES }, PARTS_PERSONNELLES_ABSENTES)
     expect(piste.every((l) => l.manque.length === 0 && (l.pieceFichier ?? '').startsWith('Relevé au 15/03/2026'))).toBe(true)
+  })
+
+  // BANQUENEUF3-Q1 (A), 25/12/2026 : la piste cite la période et le solde initial du relevé dont la base a lu le solde (le compte
+  // ajouté, le jour de l'écriture, un relevé qui boucle), lus en base ; l'empreinte de son fichier, que la base ne garde pas, se dit
+  // non gardée, jamais devinée.
+  const RELEVES: RelevesDesSoldesDOuverture = { etat: 'lus', releves: [
+    { id: 'r1', compte_bancaire_id: 'cb-2', periode_debut: '2026-03-15', periode_fin: '2026-03-31', solde_initial: 1250, coherent: true },
+    // Écartés : un autre compte, un autre jour, un relevé qui ne boucle pas.
+    { id: 'r2', compte_bancaire_id: 'cb-3', periode_debut: '2026-03-15', periode_fin: '2026-03-31', solde_initial: 9, coherent: true },
+    { id: 'r3', compte_bancaire_id: 'cb-2', periode_debut: '2026-04-01', periode_fin: '2026-04-30', solde_initial: 8, coherent: true },
+    { id: 'r4', compte_bancaire_id: 'cb-2', periode_debut: '2026-03-15', periode_fin: '2026-03-20', solde_initial: 7, coherent: false },
+  ] }
+
+  it('levé : la piste cite la période et le solde initial du relevé lu en base, et dit l’empreinte non gardée (BANQUENEUF3-Q1 (A))', () => {
+    drapeau.leve = true
+    const piste = pisteAudit(brouillon(), [], [], [], { ...registre, relevesDesSoldesDOuverture: RELEVES }, PARTS_PERSONNELLES_ABSENTES)
+    expect(piste.map((l) => l.pieceFichier)).toEqual(Array(2).fill('Relevé au 15/03/2026 du compte bancaire ajouté (son solde initial) : '
+      + `relevé contrôlé du 15/03/2026 au 31/03/2026, solde initial 1250,00 € ; ${EMPREINTE_DU_RELEVE_NON_GARDEE}`))
+    expect(piste.every((l) => l.pieceEmpreinte === null && l.manque.length === 0)).toBe(true)
+  })
+
+  it('levé : un relevé retiré depuis, la ligne manque de son justificatif ; les relevés oubliés, elle le dit', () => {
+    drapeau.leve = true
+    const sans = pisteAudit(brouillon(), [], [], [], { ...registre, relevesDesSoldesDOuverture: { etat: 'lus', releves: RELEVES.releves.slice(1) } }, PARTS_PERSONNELLES_ABSENTES)
+    expect(sans.map((l) => l.manque)).toEqual([['relevé contrôlé introuvable'], ['relevé contrôlé introuvable']])
+    const oublies = pisteAudit(brouillon(), [], [], [], registre, PARTS_PERSONNELLES_ABSENTES)
+    expect(oublies.map((l) => l.manque)).toEqual([['relevé hors du jeu chargé'], ['relevé hors du jeu chargé']])
   })
 
   it('levé, aux vingt-deux champs : sans règlement, aucun poste, une opération de bilan', () => {
@@ -98,6 +125,23 @@ describe('le FEC et la piste d’audit : la sorte « solde-d-ouverture »', () =
 })
 
 describe('la lecture de la carte et le clic', () => {
+  it('les relevés de la piste (BANQUENEUF3-Q1 (A)) : baissé, aucune requête ; levé, lus en entier ; une tranche manquante, illisible', async () => {
+    base.appels = []
+    expect(await lireLesRelevesDesSoldesDOuverture('d1')).toEqual({ etat: 'sans_objet' })
+    expect(base.appels).toEqual([])
+    drapeau.leve = true
+    const r = { id: 'r1', compte_bancaire_id: 'cb-2', periode_debut: '2026-03-15', periode_fin: '2026-03-31', solde_initial: 1250, coherent: true }
+    base.tables = { controles_releves_bancaires: [r] }
+    base.annonces = {}
+    expect(await lireLesRelevesDesSoldesDOuverture('d1')).toEqual({ etat: 'lus', releves: [r] })
+    expect(base.appels).toContain('controles_releves_bancaires: id, compte_bancaire_id, periode_debut, periode_fin, solde_initial, coherent')
+    base.annonces = { controles_releves_bancaires: 2 }
+    expect((await lireLesRelevesDesSoldesDOuverture('d1')).etat).toBe('illisible')
+    base.annonces = {}
+    base.tables = { controles_releves_bancaires: [{ ...r, solde_initial: null }] }
+    expect(await lireLesRelevesDesSoldesDOuverture('d1')).toEqual({ etat: 'illisible', motif: 'un solde initial illisible' })
+  })
+
   it('baissé : aucune requête, sans objet ; le clic ne part pas', async () => {
     base.appels = []
     base.rpc = []
