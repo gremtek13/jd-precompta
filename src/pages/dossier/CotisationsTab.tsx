@@ -70,6 +70,7 @@ import ParametresDesCotisationsDeLOnglet from './ParametresDesCotisationsDeLOngl
 import { useModulesOuverts } from '../../context/ModulesOuverts'
 import { estOuvert } from '../../lib/modulesDuCabinet'
 import { accorderLeGroupe, accorder } from '../../lib/pluriel'
+import { useFocusApresGeste } from '../../lib/focusApresGeste'
 import { PHRASE_DES_CONDITIONS_DES_CONTRATS_FACULTATIFS } from '../../lib/conditionsDesContratsFacultatifs'
 import { PHRASE_DES_COTISATIONS_DU_CONJOINT_COLLABORATEUR } from '../../lib/cotisationsDuConjointCollaborateur'
 
@@ -104,6 +105,14 @@ import { PHRASE_DES_COTISATIONS_DU_CONJOINT_COLLABORATEUR } from '../../lib/coti
 // `exerciceReclame` : l'exercice que le cabinet clôt encore (JANV-Q3, `exerciceEncoreReclame`, calculé par la page du dossier avec
 // les clôtures, les exercices validés et la première année tenue) — SANS valeur par défaut : la carte des paramètres le prend sous
 // « Toutes », et l'oublier rendrait l'année en cours d'hier au moment où le cabinet clôt la précédente.
+/** La phrase qui suit un avis déposé : ce que la lecture y a trouvé, à vérifier dans la carte qui suit. */
+function issueDUnAvisDepose(lues: number): string {
+  return lues === 0
+    ? typo('L’avis est déposé. Aucune échéance n’y a été reconnue : saisissez-les ci-dessus, ou attachez l’avis à une échéance '
+      + 'par la colonne « Pièce jointe » du tableau.')
+    : typo(`L’avis est déposé : ${accorderLeGroupe(lues, 'échéance[s] trouvée[s], à vérifier ci-dessous avant de [la|les] créer')}.`)
+}
+
 export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
   dossierId: string; modele: ModeleComptable; exerciceReclame: number
 }) {
@@ -151,6 +160,11 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
   // Celui du dépôt d'un avis : deux dépôts du même rendu envoyaient deux fichiers, créaient deux documents et payaient
   // deux lectures de l'avis — la vérification de l'empreinte en base ne voit pas un dépôt parti en même temps.
   const depotEnCours = useRef(false)
+  // LE DÉPÔT AU CLAVIER (relevé au banc, 25/12/2026) : le champ, désactivé pendant l'envoi, perdait le focus, qui retombait sur la
+  // page entière. À la fin du dépôt (relecture comprise), il se rend au message de résultat de la carte — l'issue du dépôt ou son
+  // refus (`data-focus-apres-geste`), sinon le titre (lib/focusApresGeste.ts, GESTES-Q1 (A)).
+  const carteDuDepot = useFocusApresGeste<HTMLDivElement>(uploading)
+  const [issueDuDepot, setIssueDuDepot] = useState<string | null>(null)
   // Distinct de "uploading" : celui-ci ne bloque plus rien (dépôt d'un autre fichier, navigation...),
   // juste un indicateur pendant que Textract analyse le document en arrière-plan.
   const [analyseEnCours, setAnalyseEnCours] = useState(false)
@@ -754,6 +768,7 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
     depotEnCours.current = true
     setUploading(true)
     setError(null)
+    setIssueDuDepot(null)
     setAvisDuFichierConverti(null)
     setEcheancesProposees([])
     setOrganismeDeLAvis('')
@@ -837,8 +852,10 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
       }
       if (convertie !== null) setAvisDuFichierConverti(avisDeConversion([convertie.nomOriginal]))
       const extraction = lecture.etat === 'lue' ? lecture.extraction : null
-      setEcheancesProposees(extraction?.lecture_cotisation.echeances ?? [])
+      const lues = extraction?.lecture_cotisation.echeances ?? []
+      setEcheancesProposees(lues)
       setOrganismeDeLAvis('')
+      setIssueDuDepot(issueDUnAvisDepose(lues.length))
       // Toujours affiché (pas seulement à zéro résultat) : un document peut manquer une partie de
       // ses échéances (ex. l'année suivante) alors que le reste a bien été trouvé — invisible
       // autrement.
@@ -1225,7 +1242,7 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
           exerciceValide={anneesValidees.includes(anneeDesParametres)} />
       )}
 
-      <div className="card" style={{ marginBottom: 20 }}>
+      <div className="card" style={{ marginBottom: 20 }} ref={carteDuDepot}>
         <h3 style={{ marginTop: 0 }}>Ajouter une échéance</h3>
         {/* La 2035 range une échéance de cet onglet en BT ; un contrat facultatif saisi ici y passerait à tort au lieu de BZ ou BU,
             que seul le poste de la catégorie d'un mouvement classé depuis Banque atteint (lib/cases2035.ts). */}
@@ -1286,18 +1303,26 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
           {refusPart && <p className="error-text">{refusPart}</p>}
           {refusMontantsAjout && <p className="error-text">{refusMontantsAjout}</p>}
           {refusAjout && <p className="error-text">{refusAjout}</p>}
-          {error && <p className="error-text">{error}</p>}
+          {error && <p className="error-text" data-focus-apres-geste>{error}</p>}
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
             <button className="btn btn-primary btn-sm" type="submit" disabled={saving || ajoutIncertain || refusAjout !== null || refusDescription !== null || refusPart !== null || refusMontantsAjout !== null}>
               {saving ? 'Enregistrement…' : 'Ajouter'}
             </button>
-            <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer' }}>
-              {uploading ? 'Envoi…' : '+ Ajouter un appel de cotisation (PDF/JPG/PNG)'}
-              <input type="file" accept=".pdf,.jpg,.jpeg,.png" style={{ display: 'none' }} disabled={uploading} onChange={handleUpload} />
-            </label>
+          </div>
+          {/* LE DÉPÔT D'UN AVIS AU CLAVIER (25/12/2026) : le champ natif sous son libellé, comme le dépôt des bordereaux et l'import
+              d'un relevé — un champ masqué (`display: none`) sous un libellé en forme de bouton ne se joignait pas par Tab. Le
+              navigateur le dit désactivé pendant l'envoi (`.field input:disabled`), et `aria-busy` l'annonce occupé. */}
+          <div className="field" style={{ marginTop: 14, marginBottom: 0 }}>
+            <label htmlFor="avis-de-cotisation">Ou déposez un appel de cotisation (PDF, JPG ou PNG)</label>
+            <input id="avis-de-cotisation" type="file" accept=".pdf,.jpg,.jpeg,.png" disabled={uploading}
+              aria-busy={uploading || undefined} onChange={handleUpload} />
+          </div>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
+            {uploading && <span className="muted" role="status">Envoi de l’avis…</span>}
             {analyseEnCours && <span className="badge badge-neutral">Analyse du document en cours…</span>}
             {avisDuFichierConverti && <span className="muted">{avisDuFichierConverti}</span>}
           </div>
+          {issueDuDepot && !error && <p className="muted" role="status" data-focus-apres-geste style={{ marginBottom: 0 }}>{issueDuDepot}</p>}
         </form>
         <p className="muted" style={{ marginTop: 10, marginBottom: 0 }}>
           {typo('Utile pour les papiers des années précédentes : déposez-le ici directement, l’application essaie d’y '

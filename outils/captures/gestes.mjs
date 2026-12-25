@@ -391,6 +391,22 @@ const GESTES = [
       if ((await page.locator('#appele').inputValue()) !== '') throw new Error('le montant saisi reste dans le formulaire après l’ajout')
     },
   },
+  // LE DÉPÔT D'UN AVIS D'APPEL AU CLAVIER (25/12/2026) : Tab joint le champ depuis « Ajouter », Espace ouvre le choix du fichier,
+  // l'avis part une fois, et le focus perdu revient au message qui dit l'issue (GESTES_AU_FOCUS_RENDU). La lecture fictive ne
+  // reconnaît rien d'un fichier sans balise : l'avis se dépose sans échéance lue, et le message le dit.
+  {
+    nom: 'gestes/deposer-un-avis', chemin: '#/dossiers/d1/cotisations', ecrit: true,
+    jouer: async (page) => {
+      await page.getByRole('button', { name: 'Ajouter', exact: true }).focus()
+      await page.keyboard.press('Tab')
+      const atteint = await page.evaluate(() => document.activeElement?.id)
+      if (atteint !== 'avis-de-cotisation') throw new Error(`Tab depuis « Ajouter » mène à « ${atteint ?? 'rien'} », pas au dépôt de l’avis`)
+      const [choix] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), page.keyboard.press('Space')])
+      await choix.setFiles({ name: 'avis-urssaf.pdf', mimeType: 'application/pdf', buffer: await releveEnPdf(['Avis d’appel fictif du banc']) })
+      await page.getByText(/L’avis est déposé/).first().waitFor({ timeout: 15000 })
+      await uneSeuleFois(page, 0, 'insert documents_divers')
+    },
+  },
   {
     nom: 'gestes/echeance-de-cotisation', chemin: '#/dossiers/d1/banque', ecrit: true,
     jouer: async (page) => {
@@ -1863,6 +1879,8 @@ const GESTES_AU_FOCUS_RENDU = new Set([
   'gestes/compte-de-bilan', 'gestes/reglement-groupe', 'gestes/echeance-d-emprunt', 'gestes/ecarter-la-proposition',
   'gestes/mode-de-reglement', 'gestes/valider-une-piece', 'gestes/corriger-un-paiement',
   'gestes/operation-de-caisse', 'gestes/caisse-un-mois', 'gestes/caisse-remplacer',
+  // Le dépôt d'un avis dans Cotisations (25/12/2026) : le champ, désactivé pendant l'envoi, perdait le focus.
+  'gestes/deposer-un-avis',
   // La carte du départ d'un client rend aussi le sien (04/12/2026) : la pose et la levée de la conservation échangent leurs boutons.
   'gestes/conservation-du-dossier', 'gestes/refus/conservation-du-dossier',
 ])
