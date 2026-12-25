@@ -70,8 +70,9 @@ import { anneeDe, formatDate, formatMoney } from './format'
 import {
   biensReprisPayesApresLOuverture, detailDesBiensReprisPayesApresLOuverture, jugerLesBiensReprisPayes,
   MESSAGE_DES_BIENS_REPRIS_PAYES_APRES_L_OUVERTURE, MESSAGE_DES_BIENS_REPRIS_PAYES_RETENUS, messageDesBiensReprisSansDette,
+  messageDesPaiementsHorsDeLaDetteReprise,
 } from './biensReprisPayesApresLOuverture'
-import { PAIEMENT_DE_LA_DETTE_REPRISE_PREVU } from './paiementDeLaDetteReprise'
+import { PAIEMENT_DE_LA_DETTE_REPRISE_PREVU, paiementsHorsDeLaDetteReprise, piecesDesBiensRepris } from './paiementDeLaDetteReprise'
 import { montantsAuFormatDeLApplication } from './montantsDesRefus'
 import { exerciceDesDates } from './pointsDeLaChecklist'
 import { accorder, formeDuGroupe } from './pluriel'
@@ -1280,6 +1281,21 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     message: MESSAGE_DES_BIENS_REPRIS_PAYES_RETENUS,
     detail: biensRepris.retenus.length > 0 ? detailDesBiensReprisPayesApresLOuverture(biensRepris.retenus) : undefined,
   })
+  // La borne du geste rejugée au 31 décembre (la troisième phrase du filet de la 131 ; la relecture adverse du 25/12/2026) : la
+  // balance reprise baissée après un paiement, ou vidée de sa dette, et la base refuserait la validation que l'écran offrait. Le
+  // brouillon et les à-nouveaux lus sont ceux du dossier entier, comme la base les somme.
+  if (PAIEMENT_DE_LA_DETTE_REPRISE_PREVU) {
+    const horsDeLaDette = paiementsHorsDeLaDetteReprise({
+      ecritures: d.ecritures, aNouveaux: d.aNouveaux, piecesReprises: piecesDesBiensRepris(d.immobilisations, ouvertureDate),
+      dette: d.modele.plan.fournisseurs_immobilisations, ouverture: ouvertureDate, fin: `${d.annee}-12-31`,
+    })
+    if (horsDeLaDette !== null) {
+      bloque({
+        id: 'paiements-hors-de-la-dette-reprise', nb: null, cible: 'banque',
+        message: messageDesPaiementsHorsDeLaDetteReprise({ annee: d.annee, dette: d.modele.plan.fournisseurs_immobilisations, ...horsDeLaDette }),
+      })
+    }
+  }
   if (biensRepris.avertis.length > 0) {
     prealables.push({
       id: 'biens-repris-payes-apres-l-ouverture', nb: biensRepris.avertis.length, cible: 'banque', bloquant: false,

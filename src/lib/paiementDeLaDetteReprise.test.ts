@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   detteRepriseEnCentimes, ecritureDuPaiementDeLaDetteReprise, etatDuPaiementDeLaDetteReprise, gesteDuPaiementDeLaDetteReprise, lignesDuPaiement,
-  PAIEMENT_DE_LA_DETTE_REPRISE_PREVU, payeDeLaDetteRepriseEnCentimes, piecesDesBiensRepris, refusDuPaiementALEcran,
+  PAIEMENT_DE_LA_DETTE_REPRISE_PREVU, paiementsHorsDeLaDetteReprise, payeDeLaDetteRepriseEnCentimes, phraseDuPaiementRetireAvecLeBienRepris,
+  piecesDesBiensRepris, refusDuPaiementALEcran,
   refusDuPaiementDeLaDetteReprise, type EntreeDuPaiement,
 } from './paiementDeLaDetteReprise'
 import { formatMoney } from './format'
@@ -85,6 +86,59 @@ describe('le paiement de la dette reprise, composé', () => {
     const biens = [{ piece_id: 'p9', date_acquisition: '2024-12-15' }, { piece_id: 'p8', date_acquisition: '2025-01-01' }, { piece_id: null, date_acquisition: '2024-01-01' }]
     expect([...piecesDesBiensRepris(biens, '2025-01-01')]).toEqual(['p9'])
     expect(piecesDesBiensRepris(biens, null).size).toBe(0)
+  })
+})
+
+// La relecture adverse du 25/12/2026 : la borne du geste se contournait — la balance reprise corrigée après un paiement (ou pendant,
+// d'une autre session : le verrou de la validation est partagé des deux côtés), une ligne posée hors du geste — et l'exercice se
+// validait, le compte des fournisseurs d'immobilisations débiteur. Le filet la rejuge au 31 décembre ; l'écran la redit avant le clic.
+describe('la borne de la dette reprise, rejugée à la validation', () => {
+  const REPRISE = [{ compte: '404000', sens: 'credit' as const, montant: 1200 }]
+  const juge = (ecritures: EcritureBrouillon[], o: Partial<Parameters<typeof paiementsHorsDeLaDetteReprise>[0]> = {}) =>
+    paiementsHorsDeLaDetteReprise({ ecritures, aNouveaux: REPRISE, piecesReprises: new Set(['p9']), dette: '404000',
+      ouverture: '2025-01-01', fin: '2025-12-31', ...o })
+  const paye = (id: string, montant: number, o: Partial<EcritureBrouillon> = {}) => ligne(id, { ligne_bancaire_id: `m${id}`, montant, ...o })
+
+  it('le payé qui tient dans la dette reprise : rien ; jusqu’à la dette entière, rien', () => {
+    expect(juge([])).toBeNull()
+    expect(juge([paye('a', 1200)])).toBeNull()
+    expect(juge([paye('a', 1500), paye('b', 300, { sens: 'credit' })])).toBeNull()
+  })
+  it('la balance reprise baissée après le paiement, ou sans dette au compte : hors de la dette, en centimes', () => {
+    expect(juge([paye('a', 1200)], { aNouveaux: [{ compte: '404000', sens: 'credit', montant: 600 }] })).toEqual({ payeCentimes: 120000, repriseCentimes: 60000 })
+    expect(juge([paye('a', 1200)], { aNouveaux: [{ compte: '401000', sens: 'credit', montant: 1200 }] })).toEqual({ payeCentimes: 120000, repriseCentimes: 0 })
+    expect(juge([paye('a', 1200.01)])).toEqual({ payeCentimes: 120001, repriseCentimes: 120000 })
+  })
+  it('plus de remboursements que de paiements : en deçà de zéro, hors de la dette aussi', () => {
+    expect(juge([paye('a', 200, { sens: 'credit' })])).toEqual({ payeCentimes: -20000, repriseCentimes: 120000 })
+  })
+  it('ne comptent que les lignes du compte qui citent un mouvement et la facture d’un bien repris, de l’ouverture au 31 décembre', () => {
+    const horsDuCompte = [
+      paye('a', 999, { date: '2026-01-02' }), paye('b', 999, { date: '2024-12-31' }), paye('c', 999, { piece_id: 'p1' }),
+      paye('d', 999, { facture_id: 'f1' }), paye('e', 999, { encaissement_id: 'e1' }), ligne('f', { ligne_bancaire_id: null, montant: 999 }),
+      paye('g', 999, { compte: '401000' }), paye('h', 999, { piece_id: null }),
+    ]
+    expect(juge([paye('x', 1200), ...horsDuCompte])).toBeNull()
+    expect(juge([paye('x', 1200), ...horsDuCompte], { fin: '2026-12-31' })).toEqual({ payeCentimes: 219900, repriseCentimes: 120000 })
+    expect(juge([paye('x', 1200)], { ouverture: null })).toBeNull()
+  })
+})
+
+// « Retirer l'écriture » d'un bien repris (EcrituresTab) retire toutes les lignes de sa pièce, celles du paiement de sa dette reprise
+// comprises (la relecture adverse du 25/12/2026 : un bien d'abord inscrit après l'ouverture, puis daté avant, garde son acquisition
+// au brouillon à côté de ce paiement) ; la confirmation le dit, drapeau levé, plutôt que de laisser croire qu'il reste.
+describe('le retrait de l’écriture d’un bien repris nomme le paiement de sa dette reprise', () => {
+  const paiement = [ligne('a', { ligne_bancaire_id: 'm1' }), ligne('b', { ligne_bancaire_id: 'm1', compte: '512000', sens: 'credit' })]
+  const acquisition = [ligne('c', { ligne_bancaire_id: null, compte: '218300' })]
+  it('drapeau levé, une ligne au compte de la dette qui cite un mouvement : dit', () => {
+    expect(phraseDuPaiementRetireAvecLeBienRepris([...acquisition, ...paiement], '404000', true)).toBe(
+      "L'écriture du paiement de sa dette reprise, écrite depuis la fiche du mouvement, part aussi : elle s'y réécrit (Banque), et la "
+      + 'validation la retient tant qu’elle manque. ')
+  })
+  it('rien sans elle, ni drapeau baissé, ni pour une ligne au compte qui ne cite aucun mouvement', () => {
+    expect(phraseDuPaiementRetireAvecLeBienRepris(acquisition, '404000', true)).toBe('')
+    expect(phraseDuPaiementRetireAvecLeBienRepris([...acquisition, ...paiement], '404000', false)).toBe('')
+    expect(phraseDuPaiementRetireAvecLeBienRepris([ligne('d', { ligne_bancaire_id: null })], '404000', true)).toBe('')
   })
 })
 

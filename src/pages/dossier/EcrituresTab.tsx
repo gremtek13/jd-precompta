@@ -116,6 +116,7 @@ import { LIBELLES_A_REGENERER_EN_SANTE_PREVUS, libellesARegenererEnSante, PHRASE
 import { phraseDuTiersNonLu, pieceAuxEcritures, piecesAuxEcritures } from '../../lib/tiersDesPiecesEnSante'
 import { typo } from '../../lib/typographie'
 import { accorder, forme } from '../../lib/pluriel'
+import { PAIEMENT_DE_LA_DETTE_REPRISE_PREVU, phraseDuPaiementRetireAvecLeBienRepris } from '../../lib/paiementDeLaDetteReprise'
 import { MOTIF_DES_PARTS_PERSONNELLES, PARTS_PERSONNELLES_ABSENTES, partsPersonnellesPourLesMoteurs } from '../../lib/partsPersonnellesDesMoteurs'
 import { lignesRegroupees, regroupementDuJournal, type EnTeteDEcriture, type RegroupementDesEcritures } from '../../lib/regroupementDesEcritures'
 
@@ -1523,6 +1524,10 @@ export default function EcrituresTab({
         ? 'Sa ligne de charge, sa TVA, sa dette envers le fournisseur et ses règlements partent ensemble. '
         : 'Sa ligne de charge, sa TVA et sa contrepartie banque partent ensemble. ')
       + (partFigee && frontiere ? `Sa part datée d’un exercice validé, au plus tard le ${formatDate(frontiere)}, reste : elle ne se retire plus. ` : '')
+      + (motif === 'bien_repris'
+        ? phraseDuPaiementRetireAvecLeBienRepris(ecritures.filter((e) => e.piece_id === piece.id), modele.plan.fournisseurs_immobilisations,
+          PAIEMENT_DE_LA_DETTE_REPRISE_PREVU)
+        : '')
       + "La pièce, son rapprochement bancaire et l'immobilisation ne bougent pas : la dépense reste "
       + (motif === 'bien_repris'
         ? "comptée par l'amortissement, et la balance reprise porte déjà son acquisition."

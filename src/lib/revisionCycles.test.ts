@@ -292,7 +292,9 @@ describe('le rangement des contrôles existants', () => {
       'notes-de-frais-rapprochees',
       'rapproches-sans-objet', 'rapproches-sans-contrepartie', 'biens-repris-payes-apres-l-ouverture',
       // BIENREPRIS-Q1 (C) (drapeau baissé) : le même, retenu quand le geste s'offre.
-      'biens-repris-payes-apres-l-ouverture-retenus', 'ventilations-incoherentes', 'reglements-groupes-incoherents', 'affectes-perimes',
+      'biens-repris-payes-apres-l-ouverture-retenus',
+      // Et la borne de la dette reprise rejugée au 31 décembre (la relecture adverse de la 131, sous le même drapeau).
+      'paiements-hors-de-la-dette-reprise', 'ventilations-incoherentes', 'reglements-groupes-incoherents', 'affectes-perimes',
       'ventiles-perimes', 'comptes-de-bilan-perimes', 'montant-suspect', 'banque',
       // Étape VF5f : le mouvement du relevé que des encaissements de factures réservent, à classer.
       'mouvements-reserves',

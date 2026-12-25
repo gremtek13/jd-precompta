@@ -300,6 +300,27 @@ describe('prealablesDeValidation — le bien repris payé après l’ouverture',
     expect(prealable(cas(), 'biens-repris-payes-apres-l-ouverture')?.message).toContain(`(${DETTE})`)
     expect(prealablesDeValidation(cas()).validable).toBe(true)
   })
+
+  // La borne de la dette rejugée (la relecture adverse du 25/12/2026, la troisième phrase du filet de la 131) : la balance reprise
+  // baissée après le paiement — ou vidée de sa dette — et la base refuse la validation que l'écran offrait.
+  const BAISSEE: ANouveau[] = AVEC_LA_DETTE.map((a) => (a.compte === DETTE ? { ...a, montant: 600 } : a))
+  it('drapeau levé, le payé au-delà de la dette que la balance reprise porte : retenu, aux mots de la base', () => {
+    drapeauDeLaDette.leve = true
+    const etat = prealablesDeValidation(cas({ aNouveaux: BAISSEE, ecritures: paiement(1200) }))
+    const retenu = etat.prealables.find((p) => p.id === 'paiements-hors-de-la-dette-reprise')
+    expect([retenu?.bloquant, retenu?.nb]).toEqual([true, null])
+    expect(retenu?.message).toBe(`L'exercice 2025 porte, au 31/12/2025, des paiements de la dette reprise au compte ${DETTE} pour ${formatMoney(1200)}, `
+      + `hors de la dette que la balance reprise y porte (${formatMoney(600)}) : corriger la balance reprise (Informations), ou annuler le `
+      + 'rapprochement du paiement en trop (Banque), avant la validation.')
+    expect(etat.validable).toBe(false)
+    expect(ids(cas({ aNouveaux: ouvertureReprise('2025-01-01'), ecritures: paiement(1200) }))).toContain('paiements-hors-de-la-dette-reprise')
+  })
+  it('drapeau levé, le payé dans la dette : rien ; drapeau baissé, rien non plus', () => {
+    drapeauDeLaDette.leve = true
+    expect(ids(cas({ aNouveaux: AVEC_LA_DETTE, ecritures: paiement(1200) }))).not.toContain('paiements-hors-de-la-dette-reprise')
+    drapeauDeLaDette.leve = false
+    expect(ids(cas({ aNouveaux: BAISSEE, ecritures: paiement(1200) }))).not.toContain('paiements-hors-de-la-dette-reprise')
+  })
 })
 
 // EN ENGAGEMENT, LA PIÈCE D'UNE CATÉGORIE SANS COMPTE (relecture adverse de la préparée 75, son point 2 ; la question
@@ -1283,6 +1304,8 @@ describe('prealablesDeValidation — chaque contrôle repris, ramené à l’exe
         // Le même, retenu (BIENREPRIS-Q1 (C), PAIEMENT_DE_LA_DETTE_REPRISE_PREVU baissé) : il ne se dit que drapeau levé. Ses cas
         // sont dans biensReprisPayesApresLOuverture.test.ts, sous le drapeau forcé dans ses deux états, et plus haut.
         'biens-repris-payes-apres-l-ouverture-retenus',
+        // La borne de la dette reprise rejugée (la relecture adverse de la 131), sous le même drapeau : ses cas sont plus haut.
+        'paiements-hors-de-la-dette-reprise',
         // Un préalable de VALID-RAPP-Q4 (A), en engagement seulement. Ses cas sont plus haut.
         'comptes-manquants-retenus',
       ].includes(id))

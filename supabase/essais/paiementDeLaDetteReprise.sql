@@ -24,10 +24,13 @@
 --   PD-C. ses refus, dans l'ordre de la fonction, aux mots que l'écran redit (src/lib/paiementDeLaDetteReprise.ts) ;
 --   PD-D. le filet : sans l'écriture, ou fausse, 2025 se refuse à la fin de la transaction ; sans dette reprise au compte, hors de
 --         l'exercice, avant l'ouverture, d'un bien qui n'est pas repris, ou réinséré par la restauration, rien ne change ; le jugement
---         de la n° 75 tient toujours.
+--         de la n° 75 tient toujours ; la borne de la dette rejugée au 31 décembre (la relecture adverse du 25/12/2026) : la balance
+--         reprise baissée ou vidée après un paiement, ou des remboursements sans paiement, retiennent 2025 ; la dette entière payée
+--         en deux fois, non.
 -- Puis des MUTATIONS, chacune dans une sous-transaction annulée, qui doivent faire virer un contrôle au rouge.
 -- Se lit : toute ligne « en faute » est une faute de la migration ; toute mutation qui « NE MORD PAS » est un contrôle qui ne
--- prouve plus rien. Le verrou des paiements simultanés (`jd.dette_reprise`) ne se joue pas ici : il faudrait deux sessions.
+-- prouve plus rien. Le verrou des paiements simultanés (`jd.dette_reprise`) ne se joue pas ici : il faut deux sessions, et
+-- paiementDeLaDetteRepriseADeuxSessions.sql le joue.
 
 begin;
 
@@ -139,6 +142,9 @@ declare
   t text; te text; issue text; paie_l text;
   sans_ecriture constant text := 'L''exercice 2025 porte le mouvement du 20/01/2025 (1200,00 €), rapproché de la facture d''un bien acquis avant l''ouverture du dossier, sans l''écriture du paiement de sa dette reprise : l''écrire depuis la fiche du mouvement, ou annuler ce rapprochement, ou corriger la date d''acquisition du bien, avant la validation.';
   plus_juste constant text := 'L''exercice 2025 porte le mouvement du 20/01/2025 (1200,00 €), rapproché de la facture d''un bien acquis avant l''ouverture du dossier, dont l''écriture du paiement de la dette reprise ne fait plus son montant au compte du mouvement et à celui de la dette, à sa date : la réécrire depuis la fiche du mouvement avant la validation.';
+  hors_dette constant text := 'L''exercice 2025 porte, au 31/12/2025, des paiements de la dette reprise au compte 404000 pour {PAYE} €, hors de la dette que la balance reprise y porte ({REPRISE} €) : corriger la balance reprise, ou annuler le rapprochement du paiement en trop, avant la validation.';
+  -- Le paiement écrit DANS le jeu, sous le chef du cabinet (le jeu tourne sous le super-utilisateur).
+  paie_au_jeu text;
 begin
   if to_regprocedure(fonction) is null then
     perform pg_temp.verdict('0. EN ATTENTE de la migration paiement_de_la_dette_reprise (BIENREPRIS-Q1, n° 131)',
@@ -345,6 +351,42 @@ begin
       || pg_temp.avec(mouvement, '{ID}', l, '{COMPTE}', 'null', '{DATE}', '2025-03-10', '{MONTANT}', '-1200', '{STATUT_L}', 'rapprochee', '{PIECE}', quote_literal(p)),
     valider_2025, 'chef', verif_2025);
   perform pg_temp.verdict('PD-D10. un paiement d''avant l''ouverture du 01/04/2025 n''est pas jugé', issue, issue = valide_ok);
+  -- La borne de la dette, rejugée au 31 décembre.
+  paie_au_jeu := format($q$select set_config('request.jwt.claims', '{"sub":"%s","role":"authenticated"}', true); set local role authenticated; %s reset role;$q$, chef, paie_l);
+  issue := pg_temp.joue(t || pg_temp.avec(mouvement, '{ID}', l, '{COMPTE}', 'null', '{DATE}', '2025-01-20', '{MONTANT}', '-1200', '{STATUT_L}', 'rapprochee', '{PIECE}', quote_literal(p))
+      || paie_au_jeu || format($q$update a_nouveaux set montant = case when compte = '404000' then 600 else 2400 end where dossier_id = %L and compte in ('404000', '108000');$q$, d),
+    valider_2025, 'chef', verif_2025);
+  perform pg_temp.verdict('PD-D11. la balance reprise baissée à 600 € après le paiement de 1 200 € : la borne retient 2025', issue,
+    issue = fin || pg_temp.avec(hors_dette, '{PAYE}', '1200,00', '{REPRISE}', '600,00'));
+  issue := pg_temp.joue(t || pg_temp.avec(mouvement, '{ID}', l, '{COMPTE}', 'null', '{DATE}', '2025-01-20', '{MONTANT}', '-1200', '{STATUT_L}', 'rapprochee', '{PIECE}', quote_literal(p))
+      || paie_au_jeu || format('delete from a_nouveaux where dossier_id = %L;', d) || ouvert_sans_dette,
+    valider_2025, 'chef', verif_2025);
+  perform pg_temp.verdict('PD-D12. la balance reprise remplacée, sans dette au compte, après le paiement : la borne retient 2025', issue,
+    issue = fin || pg_temp.avec(hors_dette, '{PAYE}', '1200,00', '{REPRISE}', '0,00'));
+  issue := pg_temp.joue(t || pg_temp.avec(mouvement, '{ID}', l, '{COMPTE}', 'null', '{DATE}', '2025-01-20', '{MONTANT}', '-1200', '{STATUT_L}', 'rapprochee', '{PIECE}', quote_literal(p))
+      || pg_temp.avec(mouvement, '{ID}', l2, '{COMPTE}', 'null', '{DATE}', '2025-02-03', '{MONTANT}', '1400', '{STATUT_L}', 'rapprochee', '{PIECE}', quote_literal(p))
+      || paie_au_jeu
+      || pg_temp.avec(lignes, '{LIGNES}', format($q$(%1$L, %2$L, '2025-02-03', '404000', 1400, 'credit', 'proposee'), (%1$L, %2$L, '2025-02-03', '512000', 1400, 'debit', 'proposee')$q$, p, l2)),
+    valider_2025, 'chef', verif_2025);
+  perform pg_temp.verdict('PD-D13. un remboursement posé hors du geste au-delà du payé (1 400 € pour 1 200 €), son écriture juste : en deçà de zéro, la borne retient 2025', issue,
+    issue = fin || pg_temp.avec(hors_dette, '{PAYE}', '-200,00', '{REPRISE}', '1200,00'));
+  issue := pg_temp.joue(t || pg_temp.avec(mouvement, '{ID}', l, '{COMPTE}', 'null', '{DATE}', '2025-01-20', '{MONTANT}', '-1200', '{STATUT_L}', 'rapprochee', '{PIECE}', quote_literal(p))
+      || pg_temp.avec(mouvement, '{ID}', l2, '{COMPTE}', 'null', '{DATE}', '2026-02-03', '{MONTANT}', '-300', '{STATUT_L}', 'rapprochee', '{PIECE}', quote_literal(p))
+      || paie_au_jeu
+      || pg_temp.avec(lignes, '{LIGNES}', format($q$(%1$L, %2$L, '2026-02-03', '404000', 300, 'debit', 'proposee'), (%1$L, %2$L, '2026-02-03', '512000', 300, 'credit', 'proposee')$q$, p, l2)),
+    valider_2025, 'chef', verif_2025);
+  perform pg_temp.verdict('PD-D14. ce qui se paie en 2026 (300 € posés hors du geste, au-delà de la dette) ne compte pas au 31/12/2025 : 2025 se valide', issue, issue = valide_ok);
+  issue := pg_temp.joue(t || pg_temp.avec(mouvement, '{ID}', l, '{COMPTE}', 'null', '{DATE}', '2025-01-20', '{MONTANT}', '-700', '{STATUT_L}', 'rapprochee', '{PIECE}', quote_literal(p))
+      || pg_temp.avec(mouvement, '{ID}', l2, '{COMPTE}', 'null', '{DATE}', '2025-02-03', '{MONTANT}', '-500', '{STATUT_L}', 'rapprochee', '{PIECE}', quote_literal(p)),
+    pg_temp.paie(l, -700, '512000', '404000') || pg_temp.paie(l2, -500, '512000', '404000') || valider_2025, 'chef', verif_2025);
+  perform pg_temp.verdict('PD-D15. la dette entière payée en deux fois (700 € et 500 €) : 2025 se valide', issue, issue = valide_ok);
+  issue := pg_temp.joue(t || pg_temp.avec(mouvement, '{ID}', l, '{COMPTE}', 'null', '{DATE}', '2025-01-20', '{MONTANT}', '-1200', '{STATUT_L}', 'rapprochee', '{PIECE}', quote_literal(p))
+      || paie_au_jeu || format($q$update lignes_bancaires set statut = 'non_rapprochee', piece_id = null where id = %L;$q$, l)
+      || pg_temp.avec(mouvement, '{ID}', l2, '{COMPTE}', 'null', '{DATE}', '2025-02-03', '{MONTANT}', '-1200', '{STATUT_L}', 'rapprochee', '{PIECE}', quote_literal(p))
+      || format($q$select set_config('request.jwt.claims', '{"sub":"%s","role":"authenticated"}', true); set local role authenticated; %s reset role;$q$, chef, pg_temp.paie(l2, -1200, '512000', '404000')),
+    'select 1', 'chef', null);
+  perform pg_temp.verdict('PD-D16. (établi) les lignes d''un paiement dont le rapprochement s''annule sans elles comptent encore au payé : le second paiement se refuse',
+    issue, issue like 'le jeu : 22023 Ce paiement dépasserait la dette reprise au compte 404000 : 1200,00 € repris, dont 1200,00 €%');
 
   -- ══ Les mutations ══
   issue := pg_temp.mute(pg_temp.corps(fonction, 'if v_ligne.montant < 0 and v_paye + abs(v_ligne.montant) > v_reprise then', 'if false then'),
@@ -409,6 +451,19 @@ begin
     t || pg_temp.avec(mouvement, '{ID}', l, '{COMPTE}', 'null', '{DATE}', '2026-01-20', '{MONTANT}', '-1200', '{STATUT_L}', 'rapprochee', '{PIECE}', quote_literal(p)),
     valider_2025, 'chef', verif_2025);
   insert into pd_mutation (mutation, observe, mord) values ('M13 — le filet sans la fin de l''exercice : le paiement de 2026 retient 2025 (PD-D8)', issue, issue like fin || '%');
+  issue := pg_temp.mute(pg_temp.corps(filet, 'if v_paye > greatest(v_reprise, 0) or v_paye < 0 then', 'if false then'),
+    t || pg_temp.avec(mouvement, '{ID}', l, '{COMPTE}', 'null', '{DATE}', '2025-01-20', '{MONTANT}', '-1200', '{STATUT_L}', 'rapprochee', '{PIECE}', quote_literal(p))
+      || format($q$select set_config('request.jwt.claims', '{"sub":"%s","role":"authenticated"}', true); set local role authenticated; %s reset role;$q$, chef, paie_l)
+      || format($q$update a_nouveaux set montant = case when compte = '404000' then 600 else 2400 end where dossier_id = %L and compte in ('404000', '108000');$q$, d),
+    valider_2025, 'chef', verif_2025);
+  insert into pd_mutation (mutation, observe, mord) values ('M14 — le filet sans la borne rejugée : la balance baissée après le paiement laisse valider 2025 (PD-D11)', issue, issue = valide_ok);
+  issue := pg_temp.mute(pg_temp.corps(filet, 'and y.date >= v_ouverture and y.date <= v_fin', 'and y.date >= v_ouverture'),
+    t || pg_temp.avec(mouvement, '{ID}', l, '{COMPTE}', 'null', '{DATE}', '2025-01-20', '{MONTANT}', '-1200', '{STATUT_L}', 'rapprochee', '{PIECE}', quote_literal(p))
+      || pg_temp.avec(mouvement, '{ID}', l2, '{COMPTE}', 'null', '{DATE}', '2026-02-03', '{MONTANT}', '-300', '{STATUT_L}', 'rapprochee', '{PIECE}', quote_literal(p))
+      || format($q$select set_config('request.jwt.claims', '{"sub":"%s","role":"authenticated"}', true); set local role authenticated; %s reset role;$q$, chef, paie_l)
+      || pg_temp.avec(lignes, '{LIGNES}', format($q$(%1$L, %2$L, '2026-02-03', '404000', 300, 'debit', 'proposee'), (%1$L, %2$L, '2026-02-03', '512000', 300, 'credit', 'proposee')$q$, p, l2)),
+    valider_2025, 'chef', verif_2025);
+  insert into pd_mutation (mutation, observe, mord) values ('M15 — la borne sans le 31 décembre : un paiement de 2026 retient 2025 (PD-D14)', issue, issue like fin || 'L''exercice 2025 porte, au 31/12/2025%');
 end
 $essai$;
 
