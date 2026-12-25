@@ -1513,20 +1513,54 @@ const MOIS_FR: Record<string, string> = {
 // (voir CotisationsTab.creerEcheancesProposees côté client).
 function lectureEcheancierEnLigne(lignes: string[]): { date: string; montant: number; previsionnel: boolean }[] {
   const texte = lignes.join(" ")
-  const idxPrevisionnel = texte.toUpperCase().indexOf("PRÉVISIONNEL")
+  // Sans tenir à l'accent (25/12/2026) : une lecture qui l'a perdu marquait la suite comme un appel définitif.
+  const idxPrevisionnel = texte.search(/PR[EÉ]VISIONNEL/i)
+  // Le début de chaque ligne de Textract dans le texte joint : le libellé d'une suite se lit sur SA ligne.
+  const debuts: number[] = []
+  let position = 0
+  for (const ligne of lignes) { debuts.push(position); position += ligne.length + 1 }
 
   const regex = /(\d{1,2})\s+(JANVIER|F[EÉ]VRIER|MARS|AVRIL|MAI|JUIN|JUILLET|AO[UÛ]T|SEPTEMBRE|OCTOBRE|NOVEMBRE|D[EÉ]CEMBRE)\s+(\d{4})\s+(\d[\d\s]*,\d{2})\s*EUROS/gi
   const echeances: { date: string; montant: number; previsionnel: boolean }[] = []
   let m: RegExpExecArray | null
   while ((m = regex.exec(texte))) {
+    if (libelleHorsEcheance(texte, debuts, m.index)) continue
     const mois = MOIS_FR[m[2].toUpperCase()]
     const montant = parseFloat(m[4].replace(/\s/g, "").replace(",", "."))
     const date = mois ? dateDuCalendrier(+m[3], +mois, +m[1]) : null
-    if (date && !Number.isNaN(montant)) {
+    // Un montant nul n'est pas une échéance (25/12/2026).
+    if (date && !Number.isNaN(montant) && montant > 0) {
       echeances.push({ date, montant, previsionnel: idxPrevisionnel !== -1 && m.index >= idxPrevisionnel })
     }
   }
-  return echeances
+  return sansDoublon(echeances)
+}
+
+// CE QUI PRÉCÈDE UNE DATE SUR SA LIGNE DIT SI C'EST UNE ÉCHÉANCE (25/12/2026, src/lib/edgeFormesDesAvisDeCotisation.test.ts). Un
+// avis imprime sous la même forme « jour MOIS année montant EUROS » la date de son édition, le solde antérieur, la date limite de
+// paiement et le total : chacun se proposait comme une échéance. Le libellé se lit sur la ligne de Textract où la date commence,
+// après le dernier montant en euros de cette ligne (une ligne qui réunit un total et une échéance garde l'échéance), jamais sur
+// une autre ligne : un en-tête « DATES LIMITES DE PAIEMENT » au-dessus du tableau ne tait aucune de ses lignes. « Prélèvement le »
+// reste une échéance.
+const LIBELLE_HORS_ECHEANCE = /TOTAL|SOLDE|LIMITE|[EÉ]DIT|CUMUL|ARR[EÊ]T[EÉ]/i
+function libelleHorsEcheance(texte: string, debuts: readonly number[], index: number): boolean {
+  let debut = 0
+  for (const d of debuts) { if (d <= index) debut = d; else break }
+  const avant = texte.slice(debut, index)
+  const dernierMontant = avant.toUpperCase().lastIndexOf("EUROS")
+  return LIBELLE_HORS_ECHEANCE.test(dernierMontant === -1 ? avant : avant.slice(dernierMontant + 5))
+}
+
+// Jamais deux fois la même (date, montant) : un avis qui redit une échéance dans un récapitulatif la proposait deux fois. La
+// première lecture reste, avec sa marque « prévisionnel ».
+function sansDoublon(echeances: { date: string; montant: number; previsionnel: boolean }[]): { date: string; montant: number; previsionnel: boolean }[] {
+  const vues = new Set<string>()
+  return echeances.filter((e) => {
+    const cle = `${e.date}|${e.montant}`
+    if (vues.has(cle)) return false
+    vues.add(cle)
+    return true
+  })
 }
 
 const JOUR_MOIS_REGEX = /^(\d{1,2})\s+(JANVIER|F[EÉ]VRIER|MARS|AVRIL|MAI|JUIN|JUILLET|AO[UÛ]T|SEPTEMBRE|OCTOBRE|NOVEMBRE|D[EÉ]CEMBRE)$/i
@@ -1547,24 +1581,46 @@ function montantEuros(ligne?: string): number | null {
 // au montant provisionnel d'origine) : on retombe alors sur la 2e ligne, toujours renseignée.
 // L'année est prise sur l'en-tête "ÉCHÉANCIER DE COTISATIONS <année>", absente de la ligne de date.
 function lectureEcheancierParLignes(lignes: string[]): { date: string; montant: number; previsionnel: boolean }[] {
-  const anneeMatch = lignes.join(" ").match(/[EÉ]CH[EÉ]ANCIER\s+DE\s+COTISATIONS\s+(\d{4})/i)
-  if (!anneeMatch) return []
-  const annee = anneeMatch[1]
+  // L'année n'est que celle de l'en-tête (25/12/2026) : deux en-têtes d'années différentes (un tableau de l'année et un de la
+  // suivante), et l'année de chaque ligne n'est plus sûre — la lecture se tait. Le même en-tête répété en haut des pages, non.
+  const annees = new Set([...lignes.join(" ").matchAll(/[EÉ]CH[EÉ]ANCIER\s+DE\s+COTISATIONS\s+(\d{4})/gi)].map((a) => a[1]))
+  if (annees.size !== 1) return []
+  const [annee] = annees
 
   // Ce format (courrier de régularisation URSSAF) n'a pas de section "PRÉVISIONNEL" séparée comme
   // CARPIMKO — chaque échéance de ce tableau est déjà un montant à payer, jamais une estimation.
   const echeances: { date: string; montant: number; previsionnel: boolean }[] = []
+  let moisPrecedent = 0
   for (let i = 0; i < lignes.length; i++) {
     const m = lignes[i].trim().match(JOUR_MOIS_REGEX)
     if (!m) continue
     const mois = MOIS_FR[m[2].toUpperCase()]
     if (!mois) continue
-    const montant = montantEuros(lignes[i + 3]) ?? montantEuros(lignes[i + 2])
+    const montant = montantDeLaLigne(lignes, i)
     if (montant == null) continue
+    // Un mois qui recule (décembre puis janvier) : une année à cheval, que l'en-tête seul ne date pas. Tout se tait.
+    if (+mois < moisPrecedent) return []
+    moisPrecedent = +mois
     const date = dateDuCalendrier(+annee, +mois, +m[1])
     if (date) echeances.push({ date, montant, previsionnel: false })
   }
-  return echeances
+  return sansDoublon(echeances)
+}
+
+// Le reste à payer (la 3e ligne après la date), sinon la provision (la 2e) à la place d'un « / » (le mois déjà réglé) ou d'une
+// cellule que Textract n'a pas rendue (la ligne suivante, une date ou « Total », ou la fin du texte). Un reste nul, négatif
+// (une régularisation créditrice) ou d'une autre forme (« 110,00 € CR ») ne propose rien (25/12/2026) : la provision le
+// remplaçait, et l'écran proposait un prélèvement que l'avis ne fait pas.
+const MONTANT_NEGATIF_REGEX = /^[-−–]\s*[\d\s]+,\d{2}\s*€?$/
+function montantDeLaLigne(lignes: readonly string[], i: number): number | null {
+  const reste = lignes[i + 3]?.trim()
+  const montantDuReste = montantEuros(reste)
+  if (montantDuReste != null) return montantDuReste > 0 ? montantDuReste : null
+  if (reste !== undefined && MONTANT_NEGATIF_REGEX.test(reste)) return null
+  const celluleAbsente = reste === undefined || reste === "/" || JOUR_MOIS_REGEX.test(reste) || /^total\b/i.test(reste)
+  if (!celluleAbsente) return null
+  const provision = montantEuros(lignes[i + 2])
+  return provision != null && provision > 0 ? provision : null
 }
 
 function lectureAppelCotisation(lignes: string[]): { echeances: { date: string; montant: number; previsionnel: boolean }[]; _diag_cotisation?: string[] } {
