@@ -68,9 +68,19 @@ const argument = (v: unknown) => {
   return litteral(v)
 }
 
-function jouer(sql: string): { sortie: string; erreur: Erreur | null } {
+/** La session d'une requête : un compte connecté (le rôle `authenticated` et son jeton), la clé SECRÈTE (le rôle `service_role`, que
+ *  PostgREST pose pour elle, ses revendications sans `sub`), la clé publishable sans session (`anon`), ou le superutilisateur
+ *  (l'outil lui-même, hors de toute policy). Le client branché par `brancherLaPoche` joue le compte qu'on lui donne, ou le
+ *  superutilisateur ; `clientDePoche` (25/12/2026, les Edge Functions en base) joue la session qu'on lui nomme. */
+export type SessionDePoche = { role: 'authenticated'; sub: string } | { role: 'service_role' } | { role: 'anon' } | { role: 'superutilisateur' }
+const sessionBranchee = (): SessionDePoche => (compte === null ? { role: 'superutilisateur' } : { role: 'authenticated', sub: compte })
+
+function jouer(sql: string, session: SessionDePoche = sessionBranchee()): { sortie: string; erreur: Erreur | null } {
   if (adresse === null) throw new Error('postgrestDePoche : aucune base branchée (brancherLaPoche).')
-  const tete = compte === null ? '' : `set local role authenticated;\nset local request.jwt.claims = ${litteral(JSON.stringify({ sub: compte, role: 'authenticated', aal: 'aal2' }))};\n`
+  const tete = session.role === 'superutilisateur' ? ''
+    : session.role === 'authenticated'
+      ? `set local role authenticated;\nset local request.jwt.claims = ${litteral(JSON.stringify({ sub: session.sub, role: 'authenticated', aal: 'aal2' }))};\n`
+      : `set local role ${session.role};\nset local request.jwt.claims = ${litteral(JSON.stringify({ role: session.role }))};\n`
   const script = `set timezone = 'UTC';\nbegin;\n${tete}${sql};\ncommit;\n`
   const r = spawnSync('psql', [adresse, '-X', '-q', '-At', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose'], { input: script, encoding: 'utf8', maxBuffer: 1 << 30 })
   if (r.status === 0) return { sortie: r.stdout.trim(), erreur: null }
@@ -203,8 +213,12 @@ class Requete implements PromiseLike<Reponse> {
   private conflit: string[] | null = null
 
   private readonly table: string
+  /** La session de la requête ; absente, celle que `brancherLaPoche` a posée au moment où elle part. */
+  protected readonly session: SessionDePoche | undefined
+  /** `upsert(…, { ignoreDuplicates: true })` : un conflit ne fait rien (`Prefer: resolution=ignore-duplicates`). */
+  private ignorer = false
 
-  constructor(table: string) { this.table = table; ident(table) }
+  constructor(table: string, session?: SessionDePoche) { this.table = table; this.session = session; ident(table) }
 
   select(colonnes = '*', options?: { count?: string; head?: boolean }) {
     if (options?.head) this.tete = true
@@ -227,13 +241,14 @@ class Requete implements PromiseLike<Reponse> {
   /** `upsert(lignes, { onConflict })` de PostgREST : l'insertion, et sur un conflit de la contrainte nommée, la mise à jour des
    *  colonnes envoyées (`Prefer: resolution=merge-duplicates`). Seule l'option `onConflict` se traduit, et elle est exigée : la
    *  clé primaire implicite de PostgREST n'est pas devinée ici. */
-  upsert(lignes: unknown, options?: { onConflict?: string }) {
-    const autres = Object.keys(options ?? {}).filter((k) => k !== 'onConflict')
+  upsert(lignes: unknown, options?: { onConflict?: string; ignoreDuplicates?: boolean }) {
+    const autres = Object.keys(options ?? {}).filter((k) => k !== 'onConflict' && k !== 'ignoreDuplicates')
     if (autres.length > 0 || !options?.onConflict) throw new Error('postgrestDePoche : upsert sans onConflict, ou options non traduites')
     this.operation = 'insert'
     this.corps = Array.isArray(lignes) ? lignes : [lignes]
     this.conflit = options.onConflict.split(',').map((c) => c.trim())
     this.conflit.forEach(ident)
+    this.ignorer = options.ignoreDuplicates === true
     return this
   }
   update(valeurs: Record<string, unknown>) { this.operation = 'update'; this.corps = valeurs; return this }
@@ -309,7 +324,7 @@ class Requete implements PromiseLike<Reponse> {
       if (this.conflit === null) return rendu(insertion)
       const conflit = this.conflit
       const misesAJour = cles.filter((c) => !conflit.includes(c)).map((c) => `${ident(c)} = excluded.${ident(c)}`)
-      return rendu(`${insertion} on conflict (${conflit.map(ident).join(', ')}) do ${misesAJour.length ? `update set ${misesAJour.join(', ')}` : 'nothing'}`)
+      return rendu(`${insertion} on conflict (${conflit.map(ident).join(', ')}) do ${misesAJour.length && !this.ignorer ? `update set ${misesAJour.join(', ')}` : 'nothing'}`)
     }
     if (this.operation === 'update') {
       const valeurs = this.corps as Record<string, unknown>
@@ -335,7 +350,7 @@ class Requete implements PromiseLike<Reponse> {
       }
       throw e
     }
-    const { sortie, erreur } = jouer(sql)
+    const { sortie, erreur } = jouer(sql, this.session)
     if (erreur) {
       journal.push({ cible: this.cible(), sql, lignes: null, code: erreur.code, message: erreur.message })
       return { data: null, error: erreur, count: null, status: 400 }
@@ -359,8 +374,8 @@ class Appel extends Requete {
   private readonly fonction: string
   private readonly args: Record<string, unknown>
   private readonly options?: { count?: string; head?: boolean }
-  constructor(fonction: string, args: Record<string, unknown>, options?: { count?: string; head?: boolean }) {
-    super('rpc')
+  constructor(fonction: string, args: Record<string, unknown>, options?: { count?: string; head?: boolean }, session?: SessionDePoche) {
+    super('rpc', session)
     this.fonction = fonction
     this.args = args
     this.options = options
@@ -398,8 +413,8 @@ interface ErreurDuStockage { name: 'StorageApiError'; message: string; status: n
 const erreurDuStockage = (status: number, message: string): ErreurDuStockage => ({ name: 'StorageApiError', message, status, statusCode: String(status) })
 
 /** Une requête SQL du stockage, sous la session branchée ; sa dernière ligne de sortie, lue en JSON. */
-function sqlDuStockage(sql: string): { valeur: unknown; erreur: Erreur | null } {
-  const { sortie, erreur } = jouer(sql)
+function sqlDuStockage(sql: string, session?: SessionDePoche): { valeur: unknown; erreur: Erreur | null } {
+  const { sortie, erreur } = jouer(sql, session)
   if (erreur) return { valeur: null, erreur }
   return { valeur: JSON.parse(sortie.split('\n').filter((l) => l.trim() !== '').at(-1) ?? 'null'), erreur: null }
 }
@@ -415,7 +430,8 @@ function regleDuSeau(seau: string): { taille: number | null; types: string[] | n
   } finally { compte = garde }
 }
 
-function seauDuStockage(seau: string) {
+function seauDuStockage(seau: string, session?: SessionDePoche) {
+  const sousLaSession = (sql: string) => sqlDuStockage(sql, session)
   const cle = (nom: string) => `${seau}/${nom}`
   const ou = (nom: string) => `bucket_id = ${litteral(seau)} and name = ${litteral(nom)}`
   return {
@@ -427,8 +443,9 @@ function seauDuStockage(seau: string) {
       if (regle === null) return { data: null, error: erreurDuStockage(404, 'Bucket not found') }
       if (regle.taille !== null && octets.byteLength > regle.taille) return { data: null, error: erreurDuStockage(413, 'The object exceeded the maximum allowed size') }
       if (regle.types !== null && !regle.types.includes(type.split(';')[0].trim())) return { data: null, error: erreurDuStockage(415, `mime type ${type} is not supported`) }
-      const proprietaire = compte === null ? 'null' : litteral(compte)
-      const { valeur, erreur } = sqlDuStockage(`insert into storage.objects (bucket_id, name, owner, owner_id, metadata) values (${litteral(seau)}, ${litteral(nom)}, ${proprietaire}, ${proprietaire}, ${dollar(JSON.stringify({ size: octets.byteLength, mimetype: type }))}::jsonb) returning json_build_object('id', id)`)
+      const qui = session ?? sessionBranchee()
+      const proprietaire = qui.role === 'authenticated' ? litteral(qui.sub) : 'null'
+      const { valeur, erreur } = sousLaSession(`insert into storage.objects (bucket_id, name, owner, owner_id, metadata) values (${litteral(seau)}, ${litteral(nom)}, ${proprietaire}, ${proprietaire}, ${dollar(JSON.stringify({ size: octets.byteLength, mimetype: type }))}::jsonb) returning json_build_object('id', id)`)
       if (erreur) {
         if (erreur.code === '23505') return { data: null, error: erreurDuStockage(409, 'The resource already exists') }
         if (erreur.code === '42501') return { data: null, error: erreurDuStockage(403, 'new row violates row-level security policy') }
@@ -439,7 +456,7 @@ function seauDuStockage(seau: string) {
       return { data: { id: (valeur as { id: string }).id, path: nom, fullPath: cle(nom) }, error: null }
     },
     async download(nom: string) {
-      const { valeur, erreur } = sqlDuStockage(`select json_build_object('n', count(*), 'type', max(metadata->>'mimetype')) from storage.objects where ${ou(nom)}`)
+      const { valeur, erreur } = sousLaSession(`select json_build_object('n', count(*), 'type', max(metadata->>'mimetype')) from storage.objects where ${ou(nom)}`)
       if (erreur) return { data: null, error: erreurDuStockage(400, erreur.message) }
       const v = valeur as { n: number; type: string | null }
       const octets = octetsDuStockage.get(cle(nom))
@@ -449,7 +466,7 @@ function seauDuStockage(seau: string) {
     async list(prefixe = '', options?: { limit?: number; offset?: number }) {
       const base = prefixe === '' ? '' : `${prefixe.replace(/\/$/, '')}/`
       const motif = `${base.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_')}%`
-      const { valeur, erreur } = sqlDuStockage(`select coalesce(json_agg(name order by name), '[]') from storage.objects where bucket_id = ${litteral(seau)} and name like ${litteral(motif)}`)
+      const { valeur, erreur } = sousLaSession(`select coalesce(json_agg(name order by name), '[]') from storage.objects where bucket_id = ${litteral(seau)} and name like ${litteral(motif)}`)
       if (erreur) return { data: null, error: erreurDuStockage(400, erreur.message) }
       // Un niveau sous le préfixe, comme le service : les objets (un identifiant), puis les dossiers (sans identifiant).
       const entrees = new Map<string, { name: string; id: string | null; metadata: object | null }>()
@@ -464,7 +481,7 @@ function seauDuStockage(seau: string) {
     },
     async remove(noms: string[]) {
       if (noms.length === 0) return { data: [], error: null }
-      const { valeur, erreur } = sqlDuStockage(`set local storage.allow_delete_query = 'true';\nwith r as (delete from storage.objects where bucket_id = ${litteral(seau)} and name in (${noms.map(litteral).join(', ')}) returning name) select coalesce(json_agg(json_build_object('name', name)), '[]') from r`)
+      const { valeur, erreur } = sousLaSession(`set local storage.allow_delete_query = 'true';\nwith r as (delete from storage.objects where bucket_id = ${litteral(seau)} and name in (${noms.map(litteral).join(', ')}) returning name) select coalesce(json_agg(json_build_object('name', name)), '[]') from r`)
       if (erreur) return { data: null, error: erreurDuStockage(400, erreur.message) }
       const retires = valeur as { name: string }[]
       for (const r of retires) octetsDuStockage.delete(cle(r.name))
@@ -499,6 +516,16 @@ async function invoquer(slug: string, options?: { body?: unknown }) {
   const reponse = await fonctions(slug, options?.body, compte)
   if (!reponse.ok) return { data: null, error: { name: 'FunctionsHttpError', message: 'Edge Function returned a non-2xx status code', context: reponse } }
   return { data: (reponse.headers.get('content-type') ?? '').includes('json') ? await reponse.json() : await reponse.text(), error: null }
+}
+
+/** Un client sous une session nommée, indépendant du compte branché : ce que `createClient` rend à une Edge Function jouée en
+ *  base (fonctionsEnBase.mts) — la clé secrète, `service_role` ; la clé publishable et le jeton d'un compte, ce compte. */
+export function clientDePoche(session: SessionDePoche) {
+  return {
+    from: (table: string) => new Requete(table, session),
+    rpc: (fonction: string, args: Record<string, unknown> = {}, options?: { count?: string; head?: boolean }) => new Appel(fonction, args, options, session),
+    storage: { from: (seau: string) => seauDuStockage(seau, session) },
+  }
 }
 
 export const supabase = {

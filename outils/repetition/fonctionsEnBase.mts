@@ -1,0 +1,632 @@
+// LES EDGE FUNCTIONS, EN BASE (25/12/2026) — la VRAIE source des Edge Functions du parcours du premier dossier réel, jouée sur une
+// RÉPLIQUE : ce que la suite (src/test/contratsFonctions.ts) joue devant un monde FACTICE, dont le faux PostgREST ne connaît ni les
+// contraintes, ni les gardes, ni la RLS, ni les vraies signatures des fonctions SQL, ni les droits d'API du rôle `service_role`.
+// La fonction se charge par le harnais des Edge Functions (src/test/fonctionsEdge.ts, `chargerFonction`), qui lui donne ses faux
+// prestataires — Textract, S3, Bedrock, Resend, le réseau fermé —, et un `createClient` d'ici qui joue chacune de ses requêtes
+// sur la réplique par le PostgREST de poche (postgrestDePoche.mts, `clientDePoche`) : la clé SECRÈTE sous le rôle `service_role`
+// (celui que PostgREST pose pour elle), la clé publishable et le jeton d'un compte sous `authenticated` et ses revendications,
+// la clé publishable seule sous `anon`. Le service d'authentification est simulé sur la VRAIE table `auth.users` (un compte créé
+// y est inséré, un compte retiré en est supprimé, ses clés étrangères jouant) ; les jetons de session sont ceux du monde.
+//
+// Pour chaque appel, un verdict :
+//   - PASSE : la réponse est celle qu'on attend, et la relecture en superutilisateur trouve en base ce que la fonction croit ;
+//   - REFUSÉ, JUSTE : la fonction refuse, ou la base refuse et la fonction le dit, à juste titre ;
+//   - DÉFAUT : une requête que la vraie base refuse ou qui rend autre chose que ce que la fonction attend (une colonne absente,
+//     une signature de fonction SQL différente, une contrainte, une garde, un droit d'API manquant pour la clé du service), ou
+//     une écriture dite faite et absente. Chaque affirmation a son contrôle en base, qui peut échouer.
+// L'outil sort en 1 sur un DÉFAUT que `--attendus=` (des clés séparées par des virgules) ne nomme pas.
+//
+// Mode d'emploi, depuis la racine du dépôt :
+//
+//     node outils/repetition/lancer.mjs --fonctions postgresql://postgres@127.0.0.1:<port>/<base>
+//
+// L'outil REFUSE une base nommée `postgres` (jamais la production) : il écrit. Il pose en superutilisateur un cabinet jetable,
+// ses comptes, deux dossiers et un accès client, puis appelle les fonctions comme le navigateur (ou Resend) les appelle.
+// Le récit : HISTORIQUE.md, « LES EDGE FUNCTIONS EN BASE ».
+import { spawnSync } from 'node:child_process'
+import { createHash, randomBytes } from 'node:crypto'
+import { PDFDocument, StandardFonts } from 'pdf-lib'
+import { AuthApiError, AuthWeakPasswordError } from '@supabase/supabase-js'
+import { brancherLaPoche, clientDePoche, journal as journalDeLaPoche, type SessionDePoche } from './postgrestDePoche.mts'
+import {
+  chargerFonction, CLE_PUBLIABLE, CLE_SECRETE, HOTE_PROJET, muter, nouveauMonde, projetSurLeReseau, signerWebhook, sourceDe, URL_PROJET,
+  type FonctionChargee, type Monde,
+} from '../../src/test/fonctionsEdge'
+import { REGLE_D_UN_PROJET_NEUF, jugementDuService } from '../../src/test/regleDuService'
+import { mentionTva } from '../../src/lib/statutTva'
+
+const adresse = process.argv.find((a) => a.startsWith('postgresql://'))
+if (!adresse || /\/postgres(\?|$)/.test(adresse)) throw new Error('fonctionsEnBase : une réplique, jamais une base `postgres`')
+const attendus = new Set((process.argv.find((a) => a.startsWith('--attendus='))?.slice(11) ?? '').split(',').filter(Boolean))
+// `--muter=<fonction>|<avant>|<après>` (répétable) : la source de la fonction mutée avant son chargement, pour éprouver que l'outil
+// voit un défaut (une signature de fonction SQL changée, une colonne absente) — un `avant` introuvable arrête la passe.
+const mutations = process.argv.filter((a) => a.startsWith('--muter=')).map((a) => a.slice(8).split('|'))
+for (const m of mutations) if (m.length !== 3) throw new Error(`fonctionsEnBase : --muter attend <fonction>|<avant>|<après>, reçu ${m.join('|')}`)
+brancherLaPoche(adresse, null)
+
+// ── La base, en superutilisateur ────────────────────────────────────────────────────────────────────────────────────────
+function psql(script: string): { sortie: string; erreurs: string; code: number } {
+  const r = spawnSync('psql', [adresse!, '-X', '-q', '-At', '-v', 'ON_ERROR_STOP=1'], { input: script, encoding: 'utf8', maxBuffer: 1 << 28 })
+  return { sortie: r.stdout, erreurs: r.stderr, code: r.status ?? -1 }
+}
+function requete(sql: string): string {
+  const r = psql(sql)
+  if (r.code !== 0) throw new Error(`Requête refusée : ${r.erreurs}\n${sql.slice(0, 400)}`)
+  return r.sortie.trim()
+}
+const json = <T,>(sql: string): T => JSON.parse(requete(sql)) as T
+const lit = (s: string | null) => (s === null ? 'null' : `'${s.replaceAll("'", "''")}'`)
+
+const RUN = randomBytes(4).toString('hex')
+const uuid = (genre: string, n: number) => `${RUN}-0000-4000-8${genre}-${String(n).padStart(12, '0')}`
+const CABINET = uuid('002', 1)
+const D = uuid('003', 1)
+const D2 = uuid('003', 2)
+const COMPTES = {
+  chef: { id: uuid('001', 1), email: `chef-${RUN}@repetition.invalid`, jeton: `jeton-chef-${RUN}` },
+  membre: { id: uuid('001', 2), email: `membre-${RUN}@repetition.invalid`, jeton: `jeton-membre-${RUN}` },
+  client: { id: uuid('001', 3), email: `client-${RUN}@repetition.invalid`, jeton: `jeton-client-${RUN}` },
+  inscrit: { id: uuid('001', 4), email: `inscrit-${RUN}@repetition.invalid`, jeton: `jeton-inscrit-${RUN}` },
+} as const
+type Qui = keyof typeof COMPTES
+const CODE = `fonctions-${RUN}`
+const CODE2 = `fonctions-deux-${RUN}`
+
+// ── Le compte rendu ─────────────────────────────────────────────────────────────────────────────────────────────────────
+type Verdict = 'PASSE' | 'REFUSÉ, JUSTE' | 'DÉFAUT'
+const table: { cle: string; fonction: string; appel: string; verdict: Verdict; preuve: string }[] = []
+const echecs: string[] = []
+function noter(cle: string, fonction: string, appel: string, verdict: Verdict, preuve: string) {
+  table.push({ cle, fonction, appel, verdict, preuve })
+  console.log(`${verdict.padEnd(14)} ${fonction} — ${appel} — ${preuve}`)
+  if (verdict === 'DÉFAUT' && !attendus.has(cle)) echecs.push(cle)
+}
+/** Un verdict tiré de contrôles : PASSE (ou REFUSÉ, JUSTE) si tous tiennent, DÉFAUT sinon, la preuve disant les fautes. */
+function juger(cle: string, fonction: string, appel: string, fautes: string[], preuve: string, refus = false) {
+  noter(cle, fonction, appel, fautes.length === 0 ? (refus ? 'REFUSÉ, JUSTE' : 'PASSE') : 'DÉFAUT', fautes.length === 0 ? preuve : fautes.join(' ; '))
+}
+function exiger(vrai: boolean, quoi: string) { if (!vrai) throw new Error(`fonctionsEnBase : ${quoi}`) }
+
+// ── 0. Le cabinet, ses comptes, les dossiers, l'accès client ─────────────────────────────────────────────────────────────
+requete(`insert into auth.users (id, email) values ${Object.values(COMPTES).map((c) => `('${c.id}', '${c.email}')`).join(', ')};
+  insert into cabinets (id, nom) values ('${CABINET}', 'Cabinet des fonctions ${RUN}');
+  insert into cabinet_admins (user_id, cabinet_id, role, email) values ('${COMPTES.chef.id}', '${CABINET}', 'comptable_en_chef', '${COMPTES.chef.email}'),
+    ('${COMPTES.membre.id}', '${CABINET}', 'comptable', '${COMPTES.membre.email}');
+  insert into options_des_cabinets (cabinet_id, module, ouverte) select '${CABINET}', m, true from unnest(array['tenue','facturation','assurance_maladie','assistant','facture_electronique','connexion_bancaire','honoraires','espace_client']) m
+    on conflict (cabinet_id, module) do update set ouverte = true;
+  insert into dossiers (id, nom, cabinet_id, code_email, code_naf, siret, denomination_imprimee, adresse) values
+    ('${D}', 'FONCTIONS ${RUN}', '${CABINET}', '${CODE}', '86.90E', '73282932000074', 'Praticien fictif EI', '1 rue Fictive 75001 Paris'),
+    ('${D2}', 'FONCTIONS DEUX ${RUN}', '${CABINET}', '${CODE2}', '86.90E', null, null, null);
+  insert into dossier_assignations (dossier_id, user_id) values ('${D}', '${COMPTES.membre.id}');
+  insert into memberships (user_id, dossier_id, role, email, droit_dossier) values ('${COMPTES.client.id}', '${D}', 'client', '${COMPTES.client.email}', true);`)
+exiger(requete(`select code_email from dossiers where id = '${D}'`) === CODE, 'le code de collecte du dossier n’est pas celui posé')
+console.log(`0. le cabinet ${CABINET}, les dossiers ${D} et ${D2}, quatre comptes`)
+
+// ── Le monde des prestataires et le client de la base ─────────────────────────────────────────────────────────────────────
+const monde: Monde = nouveauMonde()
+monde.minuteriesImmediates = true
+monde.sessions = Object.fromEntries(Object.values(COMPTES).map((c) => [c.jeton, c.id]))
+
+const jetonPorteur = (entete: string | null) => /^Bearer (\S+)$/i.exec(entete ?? '')?.[1] ?? null
+interface Utilisateur { id: string; email: string; aud: string; role: string }
+const utilisateur = (id: string): Utilisateur | null => {
+  const email = requete(`select coalesce((select email from auth.users where id = ${lit(id)}), '§')`)
+  return email === '§' ? null : { id, email, aud: 'authenticated', role: 'authenticated' }
+}
+/** Le service d'authentification, simulé sur `auth.users` : la session lue au jeton du monde, l'administration sous la clé secrète. */
+function authEnBase(cle: 'secrete' | 'publiable' | 'inconnue', autorisation: string | null) {
+  const reponse = (u: Utilisateur | null, error: unknown) => ({ data: { user: u }, error })
+  const refusAdmin = { status: 403, code: 'not_admin', message: 'User not allowed' }
+  return {
+    getUser: async (jwt?: string) => {
+      if (!jwt && !autorisation) return reponse(null, { message: 'Auth session missing!', status: 400, code: 'session_missing' })
+      if (cle === 'inconnue') return reponse(null, { message: 'Invalid API key', status: 401 })
+      const id = monde.sessions[jwt ?? jetonPorteur(autorisation) ?? '']
+      const u = id ? utilisateur(id) : null
+      return u ? reponse(u, null) : reponse(null, { message: 'invalid JWT: unable to parse or verify signature', status: 403, code: 'bad_jwt' })
+    },
+    admin: {
+      createUser: async (a: { email?: string; password?: string }) => {
+        if (cle !== 'secrete') return reponse(null, refusAdmin)
+        const email = String(a.email ?? '').toLowerCase()
+        if (requete(`select count(*) from auth.users where lower(email) = ${lit(email)}`) !== '0') {
+          return reponse(null, new AuthApiError('A user with this email address has already been registered', 422, 'email_exists'))
+        }
+        if (typeof a.password === 'string' && a.password !== '') {
+          const j = jugementDuService(a.password, REGLE_D_UN_PROJET_NEUF)
+          if (!j.admis) return reponse(null, j.code === 'weak_password' ? new AuthWeakPasswordError(j.message, j.statut, j.raisons) : new AuthApiError(j.message, j.statut, j.code))
+        }
+        const id = requete(`insert into auth.users (id, email) values (gen_random_uuid(), ${lit(email)}) returning id`)
+        return reponse(utilisateur(id), null)
+      },
+      listUsers: async (o?: { page?: number; perPage?: number }) => {
+        if (cle !== 'secrete') return { data: { users: [] }, error: refusAdmin }
+        const parPage = o?.perPage ?? 50
+        const users = json<{ id: string; email: string }[]>(`select coalesce(json_agg(json_build_object('id', id, 'email', email) order by created_at, id), '[]') from (select * from auth.users order by created_at, id offset ${((o?.page ?? 1) - 1) * parPage} limit ${parPage}) u`)
+        return { data: { users, aud: 'authenticated' }, error: null }
+      },
+      getUserById: async (id: string) => {
+        if (cle !== 'secrete') return reponse(null, refusAdmin)
+        const u = utilisateur(id)
+        return u ? reponse(u, null) : reponse(null, { status: 404, code: 'user_not_found', message: 'User not found' })
+      },
+      updateUserById: async (id: string) => {
+        if (cle !== 'secrete') return reponse(null, refusAdmin)
+        const u = utilisateur(id)
+        return u ? reponse(u, null) : reponse(null, { status: 404, code: 'user_not_found', message: 'User not found' })
+      },
+      deleteUser: async (id: string) => {
+        if (cle !== 'secrete') return reponse(null, refusAdmin)
+        const u = utilisateur(id)
+        if (!u) return reponse(null, { status: 404, code: 'user_not_found', message: 'User not found' })
+        const r = psql(`delete from auth.users where id = ${lit(id)}`)
+        return r.code === 0 ? reponse(u, null) : reponse(null, { status: 500, code: 'unexpected_failure', message: r.erreurs.trim() })
+      },
+    },
+  }
+}
+/** Le `createClient` de supabase-js que reçoit la fonction : ses requêtes jouées sur la réplique, sous la session de sa clé. */
+function createClientEnBase(url: unknown, cleRecue: unknown, options?: unknown) {
+  if (url !== URL_PROJET) throw new Error(`fonctionsEnBase : un client vers « ${String(url)} »`)
+  const entetes = (options as { global?: { headers?: Record<string, string> } } | undefined)?.global?.headers ?? {}
+  const autorisation = Object.entries(entetes).find(([n]) => n.toLowerCase() === 'authorization')?.[1] ?? null
+  const cle = cleRecue === CLE_SECRETE ? 'secrete' : cleRecue === CLE_PUBLIABLE ? 'publiable' : 'inconnue'
+  if (cle === 'inconnue') throw new Error('fonctionsEnBase : une clé que le projet ne connaît pas')
+  let session: SessionDePoche
+  if (cle === 'secrete') {
+    if (autorisation) throw new Error('fonctionsEnBase : la clé secrète AVEC un jeton n’est pas modélisée')
+    session = { role: 'service_role' }
+  } else if (!autorisation) session = { role: 'anon' }
+  else {
+    const id = monde.sessions[jetonPorteur(autorisation) ?? '']
+    if (!id) throw new Error('fonctionsEnBase : un jeton inconnu (PostgREST rendrait 401 à chaque requête)')
+    session = { role: 'authenticated', sub: id }
+  }
+  return { ...clientDePoche(session), auth: authEnBase(cle, autorisation) }
+}
+
+const fonctions = new Map<string, FonctionChargee>()
+function fonction(slug: string): FonctionChargee {
+  let f = fonctions.get(slug)
+  if (!f) {
+    const propres = mutations.filter(([cible]) => cible === slug).map(([, avant, apres]) => [avant, apres] as const)
+    f = chargerFonction(slug, monde, { source: propres.length > 0 ? muter(sourceDe(slug), propres) : sourceDe(slug), createClient: createClientEnBase })
+    fonctions.set(slug, f)
+  }
+  return f
+}
+monde.hotes[HOTE_PROJET] = (r) => projetSurLeReseau([fonction('extract-piece')])(r)
+
+/** Une requête du navigateur : la clé publishable, le jeton du compte, du JSON ou des octets. */
+function duNavigateur(slug: string, qui: Qui | null, corps: unknown, entetes: Record<string, string> = {}): Request {
+  const h: Record<string, string> = { apikey: CLE_PUBLIABLE, 'x-client-info': 'supabase-js/2', ...entetes }
+  if (qui) h.Authorization = `Bearer ${COMPTES[qui].jeton}`
+  const brut = corps instanceof Uint8Array
+  if (!brut) h['Content-Type'] = 'application/json'
+  return new Request(`${URL_PROJET}/functions/v1/${slug}`, { method: 'POST', headers: h, body: brut ? (corps as Uint8Array).slice() : JSON.stringify(corps) })
+}
+async function appeler(slug: string, requeteHttp: Request) {
+  const avant = journalDeLaPoche.length
+  const tenue = setInterval(() => {}, 1000)
+  const r = await fonction(slug).appeler(requeteHttp).finally(() => clearInterval(tenue))
+  // Ce que la vraie base a refusé pendant l'appel : le premier défaut à regarder, quel que soit ce que la fonction en a dit.
+  const refusDeLaBase = journalDeLaPoche.slice(avant).filter((j) => j.code !== null).map((j) => `${j.cible} ${j.code} ${j.message}`)
+  if (r.exception) refusDeLaBase.push(`exception ${String(r.exception)}`)
+  return { ...r, refusDeLaBase }
+}
+
+// ── Textract, le modèle : une lecture fictive ─────────────────────────────────────────────────────────────────────────────
+const sha = (o: Uint8Array) => createHash('sha256').update(o).digest('hex')
+let lignesLues: string[] = []
+let citation: Record<string, unknown> = {}
+const blocs = () => [{ BlockType: 'PAGE' }, ...lignesLues.map((Text) => ({ BlockType: 'LINE', Text, Confidence: 99 }))]
+monde.s3 = () => ({})
+monde.textract = (commande) => (commande === 'StartDocumentTextDetection' ? { JobId: `travail-${RUN}` } : { JobStatus: 'SUCCEEDED', Blocks: blocs(), DocumentMetadata: { Pages: 1 } })
+monde.modele = () => ({ content: [{ type: 'text', text: JSON.stringify(citation) }], stop_reason: 'end_turn', usage: { input_tokens: 120, output_tokens: 40 } })
+function lireCommeUneFacture(n: number) {
+  const ttc = `${100 + n},00 €`
+  lignesLues = [`FACTURE N° FE-${RUN}-${n}`, `Fournisseur Fictif Brelmont ${n}`, 'Date : 05/12/2026', `Total HT ${100 + n - 20},00 €`, 'TVA 20 % 20,00 €', `Total TTC ${ttc}`]
+  citation = { tiers: `Fournisseur Fictif Brelmont ${n}`, date: '05/12/2026', devise: '€', totalTtc: ttc, totalHt: `${100 + n - 20},00 €`, totalTva: '20,00 €' }
+}
+async function pdfDe(lignes: readonly string[]): Promise<Uint8Array> {
+  const doc = await PDFDocument.create()
+  doc.setCreationDate(new Date(0)); doc.setModificationDate(new Date(0))
+  const page = doc.addPage([595, 842])
+  const police = await doc.embedFont(StandardFonts.Helvetica)
+  lignes.forEach((l, i) => page.drawText(l, { x: 50, y: 780 - i * 18, size: 11, font: police }))
+  return doc.save()
+}
+// Une image PNG d'un pixel, et une seconde, qui diffère d'un octet ajouté (une autre empreinte).
+const PNG = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'))
+const OFX = new TextEncoder().encode('OFXHEADER:100\nDATA:OFXSGML\nVERSION:102\n\n<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>EUR</CURDEF></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>\n')
+
+// ── Resend : le webhook signé, la pièce jointe servie ─────────────────────────────────────────────────────────────────────
+const HOTE_PJ = 'pieces-jointes.resend.invalid'
+const octetsDesPj = new Map<string, Uint8Array>()
+monde.resend.pieceJointe = (demande) => ({ data: { download_url: `https://${HOTE_PJ}/${String(demande.emailId ?? demande.email_id ?? '')}/${String(demande.id)}` }, error: null })
+monde.hotes[HOTE_PJ] = (r) => {
+  const o = octetsDesPj.get(new URL(r.url).pathname.slice(1))
+  return o ? new Response(o.slice()) : new Response('introuvable', { status: 404 })
+}
+function webhook(emailId: string, code: string, pjs: { nom: string; type: string; octets: Uint8Array }[]): Request {
+  pjs.forEach((p, i) => octetsDesPj.set(`${emailId}/pj-${i}`, p.octets))
+  // Le faux de Resend ne nomme pas l'e-mail dans la demande d'une pièce jointe : elles se servent aussi sous leur seul identifiant.
+  pjs.forEach((p, i) => octetsDesPj.set(`/pj-${i}`, p.octets))
+  const corps = JSON.stringify({
+    type: 'email.received', created_at: new Date().toISOString(),
+    data: { email_id: emailId, to: [`Dossier <${code}@precompta.jdarnis.fr>`], from: 'expediteur-fictif@exemple.invalid', subject: 'Objet fictif',
+      attachments: pjs.map((p, i) => ({ id: `pj-${i}`, filename: p.nom, content_type: p.type, content_disposition: 'attachment' })) },
+  }, null, 2)
+  return new Request(`${URL_PROJET}/functions/v1/receive-email`, { method: 'POST', headers: signerWebhook(corps, { horodatageS: Math.floor(Date.now() / 1000) }), body: corps })
+}
+const empreinteDeLaPj = (emailId: string, pj: string) => createHash('sha256').update(JSON.stringify([emailId, pj])).digest('hex')
+const compter = (sql: string) => Number(requete(`select count(*) from ${sql}`))
+const pagesDuJour = (d: string) => Number(requete(`select coalesce((select pages from pages_du_jour where dossier_id = '${d}' and jour = (now() at time zone 'Europe/Paris')::date), 0)`))
+
+interface PieceEnBase { id: string; source: string; statut: string; tiers: string | null; ttc: number | null; chemin: string; empreinte: string; age_s: number; objet: boolean; texte: number; type: string }
+const pieceDeLEmpreinte = (d: string, h: string) => json<PieceEnBase[]>(`select coalesce(json_agg(json_build_object('id', p.id, 'source', p.source, 'statut', p.statut, 'tiers', p.tiers, 'ttc', p.montant_ttc,
+  'chemin', p.storage_path, 'empreinte', p.storage_hash, 'age_s', extract(epoch from now() - p.created_at)::int, 'type', p.type_piece,
+  'objet', exists (select 1 from storage.objects o where o.bucket_id = 'pieces' and o.name = p.storage_path),
+  'texte', (select count(*) from piece_textes_ocr t where t.piece_id = p.id))), '[]') from pieces p where p.dossier_id = '${d}' and p.storage_hash = '${h}'`)
+const cleDuDossier = (d: string, ext: string) => new RegExp(`^${d}/\\d{13}-[0-9a-f]{32}\\.${ext}$`)
+const reservationAchevee = (emailId: string, pj: string) => requete(`select coalesce((select (achevee_le is not null)::text from receptions_reservees where empreinte = '${empreinteDeLaPj(emailId, pj)}'), 'absente')`)
+
+// ── 1. receive-email ─────────────────────────────────────────────────────────────────────────────────────────────────────
+const RE = 'receive-email'
+{
+  // 1a. Une facture en PDF : lue par extract-piece sous la clé secrète, déposée, son texte gardé, sa réservation achevée.
+  lireCommeUneFacture(1)
+  const pdf = await pdfDe(lignesLues)
+  const pagesAvant = pagesDuJour(D)
+  const r = await appeler(RE, webhook(`em-${RUN}-1`, CODE, [{ nom: 'facture-fictive.pdf', type: 'application/pdf', octets: pdf }]))
+  const p = pieceDeLEmpreinte(D, sha(pdf))
+  const fautes = [...r.refusDeLaBase]
+  if (r.statut !== 200) fautes.push(`statut ${r.statut} ${r.texte.slice(0, 120)}`)
+  if (p.length !== 1) fautes.push(`${p.length} pièce(s) à son empreinte`)
+  else {
+    const x = p[0]
+    if (x.source !== 'email' || x.statut !== 'a_valider') fautes.push(`source ${x.source}, statut ${x.statut}`)
+    if (x.tiers !== 'Fournisseur Fictif Brelmont 1' || x.ttc !== 101) fautes.push(`lu : ${x.tiers} ${x.ttc}`)
+    if (!cleDuDossier(D, 'pdf').test(x.chemin)) fautes.push(`clé ${x.chemin}`)
+    if (!x.objet) fautes.push('aucun objet au seau')
+    if (x.texte !== 1) fautes.push(`${x.texte} texte(s) lu(s)`)
+    if (x.age_s < 0 || x.age_s > 300) fautes.push(`created_at à ${x.age_s} s de maintenant`)
+  }
+  if (reservationAchevee(`em-${RUN}-1`, 'pj-0') !== 'true') fautes.push(`réservation ${reservationAchevee(`em-${RUN}-1`, 'pj-0')}`)
+  if (pagesDuJour(D) - pagesAvant !== 1) fautes.push(`pages du jour +${pagesDuJour(D) - pagesAvant} au lieu de +1 (3 000 réservées, réglées à 1)`)
+  juger('re-pdf', RE, 'une facture PDF', fautes, `200, pièce « à valider » lue (101 €), clé ${p[0]?.chemin.replace(D, '<dossier>')}, texte gardé, réservation achevée, pages +1, created_at de la base`)
+}
+{
+  // 1b. Une photo PNG : DetectDocumentText, déposée de même.
+  lireCommeUneFacture(2)
+  const pagesAvant = pagesDuJour(D)
+  const r = await appeler(RE, webhook(`em-${RUN}-2`, CODE, [{ nom: 'photo.png', type: 'image/png', octets: PNG }]))
+  const p = pieceDeLEmpreinte(D, sha(PNG))
+  const fautes = [...r.refusDeLaBase]
+  if (r.statut !== 200) fautes.push(`statut ${r.statut}`)
+  if (p.length !== 1) fautes.push(`${p.length} pièce(s)`)
+  else if (!cleDuDossier(D, 'png').test(p[0].chemin) || !p[0].objet || p[0].texte !== 1 || p[0].ttc !== 102) fautes.push(`pièce ${JSON.stringify(p[0])}`)
+  if (pagesDuJour(D) - pagesAvant !== 1) fautes.push(`pages +${pagesDuJour(D) - pagesAvant}`)
+  juger('re-png', RE, 'une photo PNG', fautes, '200, pièce lue (102 €), clé .png, texte gardé, pages +1')
+}
+{
+  // 1c. Un relevé OFX : rangé en relevé bancaire, en texte brut sous une clé .txt, sans lecture.
+  const pagesAvant = pagesDuJour(D)
+  const r = await appeler(RE, webhook(`em-${RUN}-3`, CODE, [{ nom: 'releve.ofx', type: 'application/x-ofx', octets: OFX }]))
+  const docs = json<{ categorie: string; chemin: string; type: string | null; age_s: number; texte: number }[]>(`select coalesce(json_agg(json_build_object('categorie', d.categorie, 'chemin', d.storage_path,
+    'type', (select metadata->>'mimetype' from storage.objects o where o.bucket_id = 'pieces' and o.name = d.storage_path), 'age_s', extract(epoch from now() - d.created_at)::int,
+    'texte', (select count(*) from piece_textes_ocr t where t.document_id = d.id))), '[]') from documents_divers d where d.dossier_id = '${D}' and d.storage_hash = '${sha(OFX)}'`)
+  const fautes = [...r.refusDeLaBase]
+  if (r.statut !== 200) fautes.push(`statut ${r.statut}`)
+  if (docs.length !== 1) fautes.push(`${docs.length} document(s)`)
+  else if (docs[0].categorie !== 'releve_bancaire' || !cleDuDossier(D, 'txt').test(docs[0].chemin) || docs[0].type !== 'text/plain' || docs[0].texte !== 0 || docs[0].age_s > 300) fautes.push(`document ${JSON.stringify(docs[0])}`)
+  if (pagesDuJour(D) !== pagesAvant) fautes.push('des pages comptées pour un relevé')
+  juger('re-ofx', RE, 'un relevé OFX', fautes, '200, document « releve_bancaire », clé .txt en text/plain, aucune lecture')
+}
+{
+  // 1d. Le rejeu du même webhook (Resend rejoue) : rien de refait.
+  const avant = compter(`pieces where dossier_id = '${D}'`) + compter(`documents_divers where dossier_id = '${D}'`)
+  const objets = compter(`storage.objects where bucket_id = 'pieces' and name like '${D}/%'`)
+  lireCommeUneFacture(1)
+  const r = await appeler(RE, webhook(`em-${RUN}-1`, CODE, [{ nom: 'facture-fictive.pdf', type: 'application/pdf', octets: await pdfDe(lignesLues) }]))
+  const apres = compter(`pieces where dossier_id = '${D}'`) + compter(`documents_divers where dossier_id = '${D}'`)
+  const fautes = [...r.refusDeLaBase]
+  if (r.statut !== 200) fautes.push(`statut ${r.statut}`)
+  if (apres !== avant) fautes.push(`${apres - avant} ligne(s) de plus`)
+  if (compter(`storage.objects where bucket_id = 'pieces' and name like '${D}/%'`) !== objets) fautes.push('un objet de plus au seau')
+  juger('re-rejeu', RE, 'le rejeu du même webhook', fautes, '200, la réservation achevée lue par le service : rien de téléchargé, rien d’écrit')
+}
+{
+  // 1e. Le même fichier dans un autre e-mail : le doublon vu au dossier, sa réservation achevée, rien de consigné.
+  lireCommeUneFacture(1)
+  const pdf = await pdfDe(lignesLues)
+  const ecartees = compter(`pieces_jointes_ecartees where dossier_id = '${D}'`)
+  const objets = compter(`storage.objects where bucket_id = 'pieces' and name like '${D}/%'`)
+  const r = await appeler(RE, webhook(`em-${RUN}-4`, CODE, [{ nom: 'copie.pdf', type: 'application/pdf', octets: pdf }]))
+  const fautes = [...r.refusDeLaBase]
+  if (r.statut !== 200) fautes.push(`statut ${r.statut}`)
+  if (pieceDeLEmpreinte(D, sha(pdf)).length !== 1) fautes.push('le doublon inséré')
+  if (compter(`pieces_jointes_ecartees where dossier_id = '${D}'`) !== ecartees) fautes.push('le doublon consigné')
+  if (compter(`storage.objects where bucket_id = 'pieces' and name like '${D}/%'`) !== objets) fautes.push('un objet de plus au seau')
+  if (reservationAchevee(`em-${RUN}-4`, 'pj-0') !== 'true') fautes.push(`réservation ${reservationAchevee(`em-${RUN}-4`, 'pj-0')}`)
+  juger('re-doublon', RE, 'le même fichier dans un autre e-mail', fautes, '200, vu au dossier par son empreinte : ni pièce, ni objet, ni trace ; réservation achevée')
+}
+{
+  // 1f. Un bordereau photographié : lu par extract-piece (422 `bordereau`), consigné avant tout dépôt, rien au seau.
+  lignesLues = ['Bordereau de Teletransmission', 'Lot : 412 créé le 03/11/2026', 'Patient Fictif Zorvandel', 'TOTAL: LOT de 1 Factures 23,00 16,10 6,90 0,00']
+  citation = {}
+  const img = Uint8Array.from([...PNG, 1])
+  const objets = compter(`storage.objects where bucket_id = 'pieces' and name like '${D}/%'`)
+  const r = await appeler(RE, webhook(`em-${RUN}-5`, CODE, [{ nom: 'scan.png', type: 'image/png', octets: img }]))
+  const traces = json<{ raison: string; octets: number | null; empreinte: string }[]>(`select coalesce(json_agg(json_build_object('raison', raison, 'octets', octets, 'empreinte', empreinte)), '[]') from pieces_jointes_ecartees where dossier_id = '${D}' and recue_le > now() - interval '5 minutes'`)
+  const fautes = [...r.refusDeLaBase]
+  if (r.statut !== 200) fautes.push(`statut ${r.statut}`)
+  if (traces.length !== 1 || traces[0].raison !== 'bordereau' || traces[0].octets !== img.byteLength || !/^[0-9a-f]{64}$/.test(traces[0].empreinte)) fautes.push(`traces ${JSON.stringify(traces)}`)
+  if (pieceDeLEmpreinte(D, sha(img)).length !== 0) fautes.push('le bordereau inséré')
+  if (compter(`storage.objects where bucket_id = 'pieces' and name like '${D}/%'`) !== objets) fautes.push('le bordereau au seau')
+  juger('re-bordereau', RE, 'un bordereau photographié', fautes, '200, consigné « bordereau » à son poids, ni pièce ni objet')
+}
+{
+  // 1g. Le plafond du jour (100 lectures par dossier) : cent bordereaux écartés aujourd'hui dans le second dossier, puis une photo,
+  // qui se dépose sans lecture.
+  requete(`insert into pieces_jointes_ecartees (dossier_id, raison, octets, empreinte) select '${D2}', 'bordereau', 10, md5(g::text || '${RUN}') || md5('${RUN}' || g::text) from generate_series(1, 100) g`)
+  lireCommeUneFacture(3)
+  const img = Uint8Array.from([...PNG, 2])
+  const appelsAvant = monde.journal.filter((e) => e.genre === 'aws').length
+  const r = await appeler(RE, webhook(`em-${RUN}-6`, CODE2, [{ nom: 'photo.png', type: 'image/png', octets: img }]))
+  const p = pieceDeLEmpreinte(D2, sha(img))
+  const fautes = [...r.refusDeLaBase]
+  if (r.statut !== 200) fautes.push(`statut ${r.statut}`)
+  if (p.length !== 1 || p[0].statut !== 'a_valider' || p[0].tiers !== null || p[0].ttc !== null || p[0].texte !== 0) fautes.push(`pièce ${JSON.stringify(p)}`)
+  if (monde.journal.filter((e) => e.genre === 'aws').length !== appelsAvant) fautes.push('Textract appelé au-delà du plafond')
+  if (pagesDuJour(D2) !== 0) fautes.push('des pages réservées au-delà du plafond')
+  juger('re-plafond', RE, 'la 101e pièce jointe du jour', fautes, '200, déposée « à valider » sans lecture, ni Textract ni pages')
+}
+{
+  // 1h. Une adresse inconnue : 200, rien de lu ni d'écrit.
+  const avant = compter(`pieces where dossier_id in ('${D}', '${D2}')`)
+  const r = await appeler(RE, webhook(`em-${RUN}-7`, `inconnu-${RUN}`, [{ nom: 'photo.png', type: 'image/png', octets: Uint8Array.from([...PNG, 3]) }]))
+  const fautes = [...r.refusDeLaBase]
+  if (r.statut !== 200 || compter(`pieces where dossier_id in ('${D}', '${D2}')`) !== avant || reservationAchevee(`em-${RUN}-7`, 'pj-0') !== 'absente') fautes.push(`statut ${r.statut}, réservation ${reservationAchevee(`em-${RUN}-7`, 'pj-0')}`)
+  juger('re-inconnue', RE, 'une adresse de collecte inconnue', fautes, '200, rien de réservé ni d’écrit', true)
+}
+
+// ── 2. extract-piece, sous un compte rattaché ────────────────────────────────────────────────────────────────────────────
+const EP = 'extract-piece'
+const lecturesDirectes = (id: string) => Number(requete(`select coalesce((select nombre from lectures_directes_d_extract_piece where compte = '${id}' and jour = (now() at time zone 'Europe/Paris')::date), 0)`))
+for (const qui of ['chef', 'client'] as const) {
+  lireCommeUneFacture(10)
+  const avant = lecturesDirectes(COMPTES[qui].id)
+  const pages = pagesDuJour(D)
+  const r = await appeler(EP, duNavigateur(EP, qui, Uint8Array.from([...PNG, 10])))
+  const fautes = [...r.refusDeLaBase]
+  if (r.statut !== 200) fautes.push(`statut ${r.statut} ${r.texte.slice(0, 160)}`)
+  else if ((r.json as { montant_ttc?: number }).montant_ttc !== 110) fautes.push(`rendu ${r.texte.slice(0, 160)}`)
+  if (lecturesDirectes(COMPTES[qui].id) !== avant + 1) fautes.push(`lectures directes ${avant} → ${lecturesDirectes(COMPTES[qui].id)}`)
+  if (pagesDuJour(D) !== pages) fautes.push('des pages réservées pour une lecture directe')
+  juger(`ep-${qui}`, EP, `une lecture directe (${qui === 'chef' ? 'le chef' : 'le client'})`, fautes, `200, 110 € lus, lectures du jour ${avant} → ${avant + 1}, aucune page réservée`)
+}
+{
+  // Un compte inscrit, rattaché à rien : 403 avant toute dépense, rien compté.
+  const aws = monde.journal.filter((e) => e.genre === 'aws').length
+  const r = await appeler(EP, duNavigateur(EP, 'inscrit', Uint8Array.from([...PNG, 11])))
+  const fautes = [...r.refusDeLaBase]
+  if (r.statut !== 403 && r.statut !== 401) fautes.push(`statut ${r.statut}`)
+  if (lecturesDirectes(COMPTES.inscrit.id) !== 0 || monde.journal.filter((e) => e.genre === 'aws').length !== aws) fautes.push('une dépense pour un compte rattaché à rien')
+  juger('ep-inscrit', EP, 'un compte rattaché à rien', fautes, `${r.statut}, rien compté ni lu`, true)
+}
+{
+  // Le plafond des lectures directes (500) : le compteur du membre posé à 500, la 501e refusée en 429, rien chez AWS.
+  // Les gardes de la table refusent un compteur qui ne naît pas d'une lecture : la mise en place les tait (en superutilisateur).
+  requete(`set session_replication_role = replica; insert into lectures_directes_d_extract_piece (compte, jour, nombre) values ('${COMPTES.membre.id}', (now() at time zone 'Europe/Paris')::date, 500)`)
+  const aws = monde.journal.filter((e) => e.genre === 'aws').length
+  const r = await appeler(EP, duNavigateur(EP, 'membre', Uint8Array.from([...PNG, 12])))
+  const fautes = [...r.refusDeLaBase]
+  if (r.statut !== 429 || (r.json as { code?: string }).code !== 'plafond') fautes.push(`statut ${r.statut} ${r.texte.slice(0, 120)}`)
+  if (lecturesDirectes(COMPTES.membre.id) !== 500 || monde.journal.filter((e) => e.genre === 'aws').length !== aws) fautes.push(`compteur ${lecturesDirectes(COMPTES.membre.id)}, AWS appelé`)
+  juger('ep-plafond', EP, 'la 501e lecture directe du jour', fautes, '429 `plafond`, compteur resté à 500, rien chez AWS', true)
+}
+{
+  // Sous la clé secrète, sans dossier nommé : 400 avant toute dépense ; avec un dossier au plafond des pages : 429.
+  const sansDossier = await appeler(EP, new Request(`${URL_PROJET}/functions/v1/${EP}`, { method: 'POST', headers: { apikey: CLE_SECRETE }, body: PNG.slice() }))
+  juger('ep-service-sans-dossier', EP, 'la clé secrète sans dossier', [...sansDossier.refusDeLaBase, ...(sansDossier.statut === 400 ? [] : [`statut ${sansDossier.statut}`])], '400, rien réservé', true)
+  requete(`set session_replication_role = replica; insert into pages_du_jour (dossier_id, jour, pages) values ('${D2}', (now() at time zone 'Europe/Paris')::date, 10000) on conflict (dossier_id, jour) do update set pages = 10000`)
+  const auPlafond = await appeler(EP, new Request(`${URL_PROJET}/functions/v1/${EP}`, { method: 'POST', headers: { apikey: CLE_SECRETE, 'x-dossier-reception': D2 }, body: PNG.slice() }))
+  juger('ep-service-plafond-pages', EP, 'la clé secrète, le dossier au plafond des pages', [...auPlafond.refusDeLaBase, ...(auPlafond.statut === 429 && pagesDuJour(D2) === 10000 ? [] : [`statut ${auPlafond.statut}, pages ${pagesDuJour(D2)}`])], '429 `plafond_des_pages`, compteur inchangé', true)
+}
+
+// ── 3. send-email ──────────────────────────────────────────────────────────────────────────────────────────────────────
+const SE = 'send-email'
+/** Sous la session d'un compte, comme supabase/essais/ : la dernière ligne, ou le refus. */
+function sous(id: string, sql: string): { ok: true; sortie: string } | { ok: false; refus: string } {
+  const r = psql(`set role authenticated;\nselect set_config('request.jwt.claims', ${lit(JSON.stringify({ sub: id, role: 'authenticated', aal: 'aal2' }))}, false);\n${sql}`)
+  return r.code === 0 ? { ok: true, sortie: r.sortie.trim().split('\n').at(-1) ?? '' } : { ok: false, refus: r.erreurs.trim().split('\n').find((l) => l.startsWith('ERROR')) ?? r.erreurs.trim() }
+}
+const js = (v: unknown) => `$J$${JSON.stringify(v)}$J$::jsonb`
+const envoyes: Record<string, unknown>[] = []
+monde.resend.envoyer = (m) => { envoyes.push(m); return { data: { id: `re_${RUN}_${envoyes.length}` }, error: null } }
+const VENDEUR = { id: uuid('001', 5), email: `vendeur-${RUN}@repetition.invalid`, jeton: `jeton-vendeur-${RUN}` }
+monde.sessions[VENDEUR.jeton] = VENDEUR.id
+const REPONSE = `reponses-${RUN}@exemple.invalid`
+const DEST = `destinataire-${RUN}@exemple.invalid`
+const MENTION = mentionTva('exonere', 'cgi_261_4_1')
+const prepa = sous(COMPTES.chef.id, `
+  update dossiers set statut_tva = 'exonere', article_exoneration = 'cgi_261_4_1' where id = '${D}';
+  update dossiers set ventes_par_les_factures = true where id = '${D}';
+  select count(*) from enregistrer_parametres_facturation('${D}', null, ${js({ delai_paiement_jours: 30, adresse_de_reponse: REPONSE })});
+  select x.facture_id || '|' || x.numero from enregistrer_facture('${D}', null, ${js({
+    type: 'facture', type_client: 'non_assujetti', tiers_nom: 'Particulier fictif', tiers_email: DEST, date_emission: '2026-11-02', date_echeance: '2026-11-16',
+    mentions_legales: MENTION, emetteur_nom: `FONCTIONS ${RUN}`, emetteur_siret: null, emetteur_adresse: null, montant_ht: 60, montant_tva: 0, montant_ttc: 60, contact_id: null, nature_operation: 'services',
+  })}, ${js([{ designation: 'Séance fictive', quantite: 1, prix_unitaire_ht: 60, taux_tva: 0 }])}, true) x;`)
+exiger(prepa.ok, `la facture en retard ne s'enregistre pas (${prepa.ok ? '' : prepa.refus})`)
+const [FACTURE_EN_RETARD] = (prepa as { sortie: string }).sortie.split('|')
+const f2 = sous(COMPTES.chef.id, `select x.facture_id || '|' || x.numero from enregistrer_facture('${D}', null, ${js({
+    type: 'facture', type_client: 'non_assujetti', tiers_nom: 'Particulier fictif', date_emission: requete(`select (now() at time zone 'Europe/Paris')::date`), date_echeance: null,
+    mentions_legales: MENTION, emetteur_nom: `FONCTIONS ${RUN}`, emetteur_siret: null, emetteur_adresse: null, montant_ht: 45, montant_tva: 0, montant_ttc: 45, contact_id: null, nature_operation: 'services',
+  })}, ${js([{ designation: 'Séance fictive', quantite: 1, prix_unitaire_ht: 45, taux_tva: 0 }])}, true) x;`)
+exiger(f2.ok, `la facture du jour ne s'enregistre pas (${f2.ok ? '' : f2.refus})`)
+const [FACTURE] = (f2 as { sortie: string }).sortie.split('|')
+const dv = sous(COMPTES.chef.id, `select x.devis_id || '|' || x.numero from enregistrer_devis('${D}', null, ${js({
+    type_client: 'non_assujetti', tiers_nom: 'Particulier fictif', tiers_email: DEST, objet: 'Devis fictif', date_emission: requete(`select (now() at time zone 'Europe/Paris')::date`), date_validite: requete(`select (now() at time zone 'Europe/Paris')::date + 30`),
+    mentions_legales: MENTION, montant_ht: 80, montant_tva: 0, montant_ttc: 80, contact_id: null, nature_operation: 'services',
+  })}, ${js([{ designation: 'Bilan fictif', quantite: 1, prix_unitaire_ht: 80, taux_tva: 0 }])}, true) x;`)
+exiger(dv.ok, `le devis ne s'émet pas (${dv.ok ? '' : dv.refus})`)
+const [DEVIS] = (dv as { sortie: string }).sortie.split('|')
+requete(`insert into auth.users (id, email) values ('${VENDEUR.id}', '${VENDEUR.email}');
+  insert into memberships (user_id, dossier_id, role, email, droit_dossier, droit_ventes) values ('${VENDEUR.id}', '${D}', 'client', '${VENDEUR.email}', true, true);`)
+const envoisDuJour = (d: string) => Number(requete(`select coalesce((select nombre from envois_du_jour where dossier_id = '${d}' and jour = (now() at time zone 'Europe/Paris')::date), 0)`))
+const journalDesEnvois = (type: string) => json<{ type: string; facture_id: string | null; devis_id: string | null; envoye_par: string; resend_id: string | null; issue_inconnue: boolean; destinataire: string }[]>(
+  `select coalesce(json_agg(json_build_object('type', type, 'facture_id', facture_id, 'devis_id', devis_id, 'envoye_par', envoye_par, 'resend_id', resend_id, 'issue_inconnue', issue_inconnue, 'destinataire', destinataire)), '[]') from emails_envoyes where dossier_id = '${D}' and type = '${type}'`)
+async function envoyer(cle: string, appel: string, qui: Qui | 'vendeur', corps: Record<string, unknown>, attendu: { statut: number; type?: string; repondreA?: string | null; document?: { facture_id?: string; devis_id?: string } }) {
+  const avant = envoisDuJour(D)
+  const nb = envoyes.length
+  const lignes = attendu.type ? journalDesEnvois(attendu.type).length : 0
+  const req = qui === 'vendeur'
+    ? new Request(`${URL_PROJET}/functions/v1/${SE}`, { method: 'POST', headers: { apikey: CLE_PUBLIABLE, Authorization: `Bearer ${VENDEUR.jeton}`, 'Content-Type': 'application/json' }, body: JSON.stringify(corps) })
+    : duNavigateur(SE, qui, corps)
+  const r = await appeler(SE, req)
+  const fautes = [...r.refusDeLaBase]
+  if (r.statut !== attendu.statut) fautes.push(`statut ${r.statut} ${r.texte.slice(0, 200)}`)
+  if (attendu.statut === 200) {
+    const m = envoyes[nb] as { replyTo?: unknown; to?: unknown } | undefined
+    if (envoyes.length !== nb + 1) fautes.push(`${envoyes.length - nb} envoi(s) chez Resend`)
+    else if (attendu.repondreA !== undefined && (m?.replyTo ?? null) !== attendu.repondreA) fautes.push(`réponse à ${JSON.stringify(m?.replyTo)} au lieu de ${attendu.repondreA}`)
+    const j = journalDesEnvois(attendu.type!)
+    if (j.length !== lignes + 1) fautes.push(`${j.length - lignes} ligne(s) au journal des envois`)
+    else {
+      const l = j.at(-1)!
+      if (l.issue_inconnue || l.resend_id !== `re_${RUN}_${nb + 1}`) fautes.push(`journal ${JSON.stringify(l)}`)
+      if (attendu.document?.facture_id && l.facture_id !== attendu.document.facture_id) fautes.push('la ligne ne cite pas la facture')
+      if (attendu.document?.devis_id && l.devis_id !== attendu.document.devis_id) fautes.push('la ligne ne cite pas le devis')
+    }
+    if (envoisDuJour(D) !== avant + 1) fautes.push(`envois du jour ${avant} → ${envoisDuJour(D)}`)
+  } else {
+    if (envoyes.length !== nb) fautes.push('un e-mail parti malgré le refus')
+    if (envoisDuJour(D) !== avant) fautes.push(`envois du jour ${avant} → ${envoisDuJour(D)} malgré le refus`)
+  }
+  juger(cle, SE, appel, fautes, `${r.statut}${attendu.statut === 200 ? `, parti (réponse à ${attendu.repondreA ?? 'l’expéditeur'}), journalisé, compteur ${avant} → ${avant + 1}` : `, rien parti, compteur ${avant}`}`, attendu.statut !== 200)
+  return r
+}
+await envoyer('se-facture', 'une facture validée, par le chef', 'chef', { dossierId: D, type: 'facture', destinataire: DEST, factureId: FACTURE }, { statut: 200, type: 'facture', repondreA: REPONSE, document: { facture_id: FACTURE } })
+{
+  const e = requete(`select coalesce(tiers_email, '∅') from factures_emises where id = '${FACTURE}'`)
+  juger('se-facture-adresse', SE, 'l’adresse mémorisée sur la facture figée', e === DEST ? [] : [`tiers_email ${e} (la mise à jour refusée par la facture figée ?)`], 'tiers_email posé sur la facture validée')
+}
+await envoyer('se-relance-pieces', 'une relance de pièces, par le chef', 'chef', { dossierId: D, type: 'relance_pieces', destinataire: COMPTES.client.email }, { statut: 200, type: 'relance_pieces', repondreA: COMPTES.chef.email })
+await envoyer('se-devis', 'un devis émis, par le chef', 'chef', { dossierId: D, type: 'devis', destinataire: DEST, devisId: DEVIS }, { statut: 200, type: 'devis', repondreA: REPONSE, document: { devis_id: DEVIS } })
+await envoyer('se-relance-facture', 'la relance d’une facture en retard, par le chef', 'chef', { dossierId: D, type: 'relance_facture', destinataire: DEST, factureId: FACTURE_EN_RETARD }, { statut: 200, type: 'relance_facture', repondreA: REPONSE, document: { facture_id: FACTURE_EN_RETARD } })
+await envoyer('se-vendeur', 'une facture, par le client « Ventes »', 'vendeur', { dossierId: D, type: 'facture', destinataire: DEST, factureId: FACTURE }, { statut: 200, type: 'facture', repondreA: REPONSE, document: { facture_id: FACTURE } })
+await envoyer('se-client-relance', 'une relance de pièces, par un client sans « Ventes »', 'client', { dossierId: D, type: 'relance_pieces', destinataire: COMPTES.client.email }, { statut: 404 })
+{
+  requete(`set session_replication_role = replica; update envois_du_jour set nombre = 30 where dossier_id = '${D}' and jour = (now() at time zone 'Europe/Paris')::date`)
+  await envoyer('se-plafond-client', 'la 31e d’un client « Ventes » dans le jour', 'vendeur', { dossierId: D, type: 'facture', destinataire: DEST, factureId: FACTURE }, { statut: 429 })
+}
+
+// ── 4. create-client-access et create-team-member ─────────────────────────────────────────────────────────────────────────
+const CA = 'create-client-access'
+const CT = 'create-team-member'
+const NEUF = `nouveau-client-${RUN}@repetition.invalid`
+const MOT = `Mot-De-Passe-${RUN}-9a`
+const compteDe = (email: string) => requete(`select coalesce((select id::text from auth.users where lower(email) = lower(${lit(email)})), '∅')`)
+const accesDe = (id: string) => json<{ dossier_id: string; role: string; ouvert_par: string | null }[]>(`select coalesce(json_agg(to_jsonb(m) - 'id' - 'user_id' - 'email' - 'created_at'), '[]') from (select dossier_id, role, (to_jsonb(memberships) ->> 'ouvert_par') as ouvert_par from memberships where user_id::text = ${lit(id)}) m`)
+{
+  const r = await appeler(CA, duNavigateur(CA, 'chef', { dossierId: D, email: NEUF, password: MOT }))
+  const id = compteDe(NEUF)
+  const acces = accesDe(id)
+  const fautes = [...r.refusDeLaBase]
+  if (r.statut !== 200 || (r.json as { compte?: string }).compte !== 'cree') fautes.push(`statut ${r.statut} ${r.texte.slice(0, 200)}`)
+  if ((r.json as { ouvertureAttestee?: unknown })?.ouvertureAttestee !== true) fautes.push(`ouverture attestée : ${JSON.stringify((r.json as { ouvertureAttestee?: unknown })?.ouvertureAttestee)}`)
+  if (id === '∅') fautes.push('aucun compte créé')
+  if (acces.length !== 1 || acces[0].dossier_id !== D || acces[0].role !== 'client') fautes.push(`accès ${JSON.stringify(acces)}`)
+  juger('ca-neuf', CA, 'un compte neuf, par le chef', fautes, '200 « cree », le compte au service, l’accès client au dossier, l’ouverture attestée')
+}
+{
+  const r = await appeler(CA, duNavigateur(CA, 'chef', { dossierId: D2, email: NEUF, password: 'Autre-Mot-De-Passe-1a' }))
+  const id = compteDe(NEUF)
+  const fautes = [...r.refusDeLaBase]
+  if (r.statut !== 200 || (r.json as { compte?: string }).compte !== 'existant') fautes.push(`statut ${r.statut} ${r.texte.slice(0, 200)}`)
+  if (accesDe(id).length !== 2) fautes.push(`${accesDe(id).length} accès`)
+  if (compter(`auth.users where lower(email) = lower(${lit(NEUF)})`) !== 1) fautes.push('un second compte')
+  juger('ca-existant', CA, 'le même compte sur le second dossier', fautes, '200 « existant », un seul compte, deux accès')
+}
+{
+  const avant = compter(`memberships where user_id = '${COMPTES.membre.id}'`)
+  const r = await appeler(CA, duNavigateur(CA, 'chef', { dossierId: D, email: COMPTES.membre.email, password: MOT }))
+  const fautes = [...r.refusDeLaBase]
+  if (r.statut !== 409) fautes.push(`statut ${r.statut} ${r.texte.slice(0, 200)}`)
+  if (compter(`memberships where user_id = '${COMPTES.membre.id}'`) !== avant || compteDe(COMPTES.membre.email) !== COMPTES.membre.id) fautes.push('un accès écrit, ou le compte retiré')
+  juger('ca-equipe', CA, 'le compte d’un membre de l’équipe', fautes, '409, rien écrit, le compte du membre intact', true)
+}
+{
+  const r = await appeler(CA, duNavigateur(CA, 'client', { dossierId: D, email: `autre-${RUN}@repetition.invalid`, password: MOT }))
+  const fautes = [...r.refusDeLaBase]
+  if (r.statut !== 403 && r.statut !== 404) fautes.push(`statut ${r.statut} ${r.texte.slice(0, 200)}`)
+  if (compteDe(`autre-${RUN}@repetition.invalid`) !== '∅') fautes.push('un compte créé par un client')
+  juger('ca-client', CA, 'un client qui ouvre un accès', fautes, `${r.statut}, aucun compte créé`, true)
+}
+{
+  // L'entrée dans l'équipe d'un client des dossiers du cabinet : sans confirmation, 409 ; confirmée, ses accès client retirés (n° 48).
+  const id = compteDe(NEUF)
+  const sans = await appeler(CT, duNavigateur(CT, 'chef', { email: NEUF, password: MOT, role: 'comptable' }))
+  juger('ct-sans-confirmation', CT, 'un client du cabinet, sans confirmation', [...sans.refusDeLaBase, ...(sans.statut === 409 && (sans.json as { entreeAConfirmer?: unknown }).entreeAConfirmer === true && accesDe(id).length === 2 ? [] : [`statut ${sans.statut} ${sans.texte.slice(0, 160)}, ${accesDe(id).length} accès`])], '409 « entreeAConfirmer », ses deux accès intacts', true)
+  const avec = await appeler(CT, duNavigateur(CT, 'chef', { email: NEUF, password: MOT, role: 'comptable', entreeConfirmee: true }))
+  const equipe = requete(`select coalesce((select cabinet_id || '|' || role from cabinet_admins where user_id = '${id}'), '∅')`)
+  const fautes = [...avec.refusDeLaBase]
+  if (avec.statut !== 200 || (avec.json as { compte?: string }).compte !== 'existant') fautes.push(`statut ${avec.statut} ${avec.texte.slice(0, 200)}`)
+  if (equipe !== `${CABINET}|comptable`) fautes.push(`équipe ${equipe}`)
+  if (accesDe(id).length !== 0) fautes.push(`${accesDe(id).length} accès client restés`)
+  juger('ct-confirmee', CT, 'un client du cabinet, confirmé', fautes, '200 « existant », dans l’équipe, ses accès client retirés par la base (n° 48)')
+}
+{
+  const NOUVEAU = `nouveau-membre-${RUN}@repetition.invalid`
+  const r = await appeler(CT, duNavigateur(CT, 'chef', { email: NOUVEAU, password: MOT, role: 'comptable' }))
+  const id = compteDe(NOUVEAU)
+  const fautes = [...r.refusDeLaBase]
+  if (r.statut !== 200 || (r.json as { compte?: string }).compte !== 'cree') fautes.push(`statut ${r.statut} ${r.texte.slice(0, 200)}`)
+  if (requete(`select count(*) from cabinet_admins where user_id::text = ${lit(id)} and cabinet_id = '${CABINET}'`) !== '1') fautes.push('pas dans l’équipe')
+  juger('ct-neuf', CT, 'un compte neuf dans l’équipe', fautes, '200 « cree », la ligne d’équipe écrite')
+  const parLeMembre = await appeler(CT, duNavigateur(CT, 'membre', { email: `encore-${RUN}@repetition.invalid`, password: MOT, role: 'comptable' }))
+  juger('ct-membre', CT, 'un membre (non chef) qui ajoute à l’équipe', [...parLeMembre.refusDeLaBase, ...(parLeMembre.statut === 403 && compteDe(`encore-${RUN}@repetition.invalid`) === '∅' ? [] : [`statut ${parLeMembre.statut}`])], '403, aucun compte créé', true)
+}
+
+// ── 5. agent-comptable : ses lectures, le modèle simulé ──────────────────────────────────────────────────────────────────
+const AC = 'agent-comptable'
+{
+  const resultats: { outil: string; contenu: string; erreur: boolean }[] = []
+  let appelsAuModele = 0
+  monde.modele = (demande) => {
+    appelsAuModele++
+    const messages = demande.messages as { role: string; content: unknown }[]
+    const dernier = messages.at(-1)!
+    const retours = Array.isArray(dernier.content) ? (dernier.content as { type: string; tool_use_id?: string; content?: unknown; is_error?: boolean }[]).filter((c) => c.type === 'tool_result') : []
+    if (retours.length > 0) {
+      for (const t of retours) resultats.push({ outil: String(t.tool_use_id).replace(/^outil-/, ''), contenu: typeof t.content === 'string' ? t.content : JSON.stringify(t.content), erreur: t.is_error === true })
+      return { content: [{ type: 'text', text: 'Réponse fictive.' }], stop_reason: 'end_turn', usage: { input_tokens: 300, output_tokens: 20 } }
+    }
+    const outils = (demande.tools as { name: string }[]).map((t) => t.name)
+    return { content: outils.map((name) => ({ type: 'tool_use', id: `outil-${name}`, name, input: {} })), stop_reason: 'tool_use', usage: { input_tokens: 200, output_tokens: 30 } }
+  }
+  const avant = compter(`consommations_de_l_assistant where cabinet_id = '${CABINET}'`)
+  const r = await appeler(AC, duNavigateur(AC, 'chef', { dossierId: D, message: 'Quelles anomalies ?' }))
+  const conso = json<{ n: number; entree: number; sortie: number; compte: string | null }>(`select json_build_object('n', count(*), 'entree', sum(tokens_entree), 'sortie', sum(tokens_sortie), 'compte', max(compte::text)) from consommations_de_l_assistant where cabinet_id = '${CABINET}'`)
+  const fautes = [...r.refusDeLaBase]
+  if (r.statut !== 200) fautes.push(`statut ${r.statut} ${r.texte.slice(0, 200)}`)
+  if (appelsAuModele !== 2) fautes.push(`${appelsAuModele} appel(s) au modèle`)
+  if (conso.n - avant !== 2 || conso.entree !== 500 || conso.sortie !== 50 || conso.compte !== COMPTES.chef.id) fautes.push(`journal de consommation ${JSON.stringify(conso)}`)
+  for (const t of resultats) if (t.erreur || /indisponible|illisible|erreur|error/i.test(t.contenu)) fautes.push(`${t.outil} : ${t.contenu.slice(0, 160)}`)
+  juger('ac-outils', AC, `une question, chaque outil appelé (${resultats.map((t) => t.outil).join(', ')})`, fautes, `200, ${resultats.length} outils lus sans refus, deux appels journalisés (500/50 jetons, le compte du chef)`)
+  // Le client du dossier : l'assistant est au cabinet seul.
+  const c = await appeler(AC, duNavigateur(AC, 'client', { dossierId: D, message: 'Bonjour' }))
+  juger('ac-client', AC, 'un client du dossier', [...c.refusDeLaBase, ...(c.statut === 404 || c.statut === 403 ? [] : [`statut ${c.statut}`])], `${c.statut}, rien au modèle`, true)
+  // Le plafond de blocage du cabinet, dépassé : 402 avant tout appel au modèle.
+  requete(`update cabinets set limite_ia_blocage_usd = 0.0001 where id = '${CABINET}'`)
+  const appels = appelsAuModele
+  const b = await appeler(AC, duNavigateur(AC, 'chef', { dossierId: D, message: 'Encore ?' }))
+  juger('ac-plafond', AC, 'le plafond de blocage du cabinet dépassé', [...b.refusDeLaBase, ...(b.statut === 402 && appelsAuModele === appels ? [] : [`statut ${b.statut} ${b.texte.slice(0, 160)}, ${appelsAuModele - appels} appel(s) au modèle`])], '402, aucun appel au modèle', true)
+}
+
+// ── Le bilan ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+console.log(`\n${table.length} appels : ${table.filter((t) => t.verdict === 'PASSE').length} passent, ${table.filter((t) => t.verdict === 'REFUSÉ, JUSTE').length} refusés à juste titre, ${table.filter((t) => t.verdict === 'DÉFAUT').length} défaut(s)`)
+for (const t of table.filter((x) => x.verdict === 'DÉFAUT')) console.log(`  DÉFAUT ${t.cle} : ${t.preuve}`)
+if (monde.exceptions.length > 0) console.log(`exceptions des fonctions : ${monde.exceptions.map(String).join(' | ').slice(0, 600)}`)
+process.exitCode = echecs.length > 0 ? 1 : 0

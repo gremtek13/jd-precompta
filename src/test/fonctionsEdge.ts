@@ -2132,11 +2132,14 @@ export interface FonctionChargee {
  * le joue derrière la passerelle de la plateforme — `verify_jwt` lu dans `config.toml` — ou sans elle.
  */
 export function chargerFonction(
-  slug: string, monde: Monde, options: { source?: string; env?: Environnement } = {},
+  slug: string, monde: Monde,
+  // `createClient` : un autre client que le faux PostgREST du monde — celui d'outils/repetition/fonctionsEnBase.mts, qui joue les
+  // requêtes de la fonction sur une RÉPLIQUE (25/12/2026). Absent, le faux du monde, comme toujours.
+  options: { source?: string; env?: Environnement; createClient?: (url: unknown, cle: unknown, opts?: unknown) => unknown } = {},
 ): FonctionChargee {
   const source = options.source ?? sourceDe(slug)
   const env: Environnement = { ...environnementEssai(), ...options.env }
-  const supabase = { createClient: (url: unknown, cle: unknown, opts?: unknown) => clientSupabase(monde, env, url, cle, opts) }
+  const supabase = { createClient: options.createClient ?? ((url: unknown, cle: unknown, opts?: unknown) => clientSupabase(monde, env, url, cle, opts)) }
   const modules: Record<string, unknown> = {
     'npm:@supabase/supabase-js@2': supabase,
     'jsr:@supabase/supabase-js@2': supabase,
