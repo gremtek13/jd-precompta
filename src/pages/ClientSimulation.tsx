@@ -21,7 +21,7 @@ import type {
 import { lireTout } from '../lib/lectureComplete'
 import BandeauLecturePartielle from '../components/BandeauLecturePartielle'
 import {
-  CONSEQUENCE_DE_LA_PROJECTION_MUETTE, phraseDeLAttenteAuClient, CONSEQUENCE_DES_REPERES_PARTIELS, PROJECTION_MUETTE, SIMULATION_SANS_RELEVE_CONTROLE,
+  CONSEQUENCE_DE_LA_PROJECTION_MUETTE, phraseDeLAttenteAuClient, phraseDesComptesSansReleveAuClient, CONSEQUENCE_DES_REPERES_PARTIELS, PROJECTION_MUETTE, SIMULATION_SANS_RELEVE_CONTROLE,
   motifDeLaProjectionMuette,
 } from '../lib/projectionDeLaSimulation'
 import { messageErreur } from '../lib/messageErreur'
@@ -30,7 +30,7 @@ import {
   COUVERTURE_EXPORTEE, SIMULATION_BANQUE_INVERIFIABLE, SIMULATION_SANS_BANQUE, lireLeDroitBanque, simulationOuverte,
 } from '../lib/couvertureReleve'
 import { PROJECTION_ATTEND_LE_RELEVE_PREVUE } from '../lib/projectionAttendLeReleveDrapeau'
-import { attenteDuReleve } from '../lib/projectionAttendLeReleve'
+import { attenteDeLaProjection } from '../lib/projectionAttendLeReleve'
 import { lireLesMoisRecusDuReleve, type MoisRecus } from '../lib/exportParPeriodeLecture'
 
 // Vue client, lecture seule, de l'estimation indicative que le cabinet tient dans EstimationTab —
@@ -277,8 +277,9 @@ export default function ClientSimulation() {
   )
   const referenceN1 = references.find((r) => r.annee === annee - 1) ?? null
   // Un mois écoulé de l'année sans relevé contrôlé (SIM-COUV-Q1 (A)) : les quatre chiffres se taisent, la phrase dit le mois
-  // attendu et le dernier couvert. Baissé (`moisRecus` nul), rien n'attend.
-  const attente = moisRecus?.ok ? attenteDuReleve(dateDuJour, modeComptable, moisRecus.recu, moisRecus.premierJourControle) : null
+  // attendu et le dernier couvert. Baissé (`moisRecus` nul), rien n'attend. SIM-COUV-Q2 (A), derrière
+  // `PROJECTION_ATTEND_PAR_COMPTE_PREVUE` : chaque compte attendu depuis SON premier relevé contrôlé, ceux qui n'en ont aucun nommés.
+  const attente = moisRecus?.ok ? attenteDeLaProjection(dateDuJour, modeComptable, moisRecus) : null
   const attendLeReleve = attente?.etat === 'attend' ? attente : null
   // Aucun relevé contrôlé au dossier (la précision du 24/12/2026) : la projection se calcule, sous une phrase qui le dit.
   const sansReleveControle = attente?.etat === 'sans_releve'
@@ -316,6 +317,9 @@ export default function ClientSimulation() {
         {projection && projectionMuette === null && attendLeReleve === null && (
           <>
             {sansReleveControle && <p className="muted" data-testid="projection-sans-releve-controle">{SIMULATION_SANS_RELEVE_CONTROLE}</p>}
+            {attente !== null && attente.comptesSansReleve.length > 0 && (
+              <p className="muted" data-testid="projection-comptes-sans-releve">{phraseDesComptesSansReleveAuClient(attente.comptesSansReleve)}</p>
+            )}
             <p className="muted" style={{ marginTop: -8 }}>
               {projection.caProjete === null
                 ? 'Moins d’un mois s’est écoulé depuis le 1er janvier : la projection s’affichera à la fin janvier.'
