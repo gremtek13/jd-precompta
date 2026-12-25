@@ -23,7 +23,7 @@ const faux = vi.hoisted(() => ({
   // Le drapeau de la première année tenue (NEUF3-Q3 (A)), joué dans ses deux états par un accesseur : baissé partout dans ce fichier
   // sauf sous « la première année tenue », qui le lève.
   premiereAnneeTenuePrevue: false,
-  // PREMIERE-ANNEE-JANV-Q1 (B), préparée sous son drapeau baissé : l'année précédente proposée en janvier.
+  // PREMIERE-ANNEE-JANV-Q1 (B), levé le 25/12/2026 : l'année précédente proposée en janvier ; baissé ici, levé par son bloc.
   precedenteEnJanvier: false,
   parTable: {} as Record<string, unknown[]>,
   signaux: 0,
@@ -748,7 +748,7 @@ describe('DossiersList — « Nouveau dossier » pose la première année tenue'
     expect(screen.queryByLabelText('Première année tenue')).toBeNull()
   })
 
-  // PREMIERE-ANNEE-JANV-Q1 (B), la réponse recommandée, préparée derrière `PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE` (baissé) : en
+  // PREMIERE-ANNEE-JANV-Q1 (B), tranchée le 25/12/2026 : `PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE` levé. En
   // janvier, au jour de Paris, l'année précédente proposée ; hors janvier, l'année en cours. Le jour fixé par le test, jamais l'horloge.
   async function ouvrirLe(instant: string) {
     faux.premiereAnneeTenuePrevue = true
