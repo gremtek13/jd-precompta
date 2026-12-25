@@ -51,7 +51,7 @@ import { acquisitionsDesBiens, dotationDeLExercice, dotationsDuRegistre, dotatio
 import { amortissementsSousLeBareme, forfaitsDuCadre7, forfaitsEnDefaut } from './forfaitKilometrique'
 import { piecesPayeesEnTrop, reglementsGroupesIncoherents } from './reglementGroupe'
 import { sansLesEcartsDeChange } from './ecartsDeReglement'
-import { paiementsDesPieces, rattachementsTresorerie, type PaiementsDesPieces, type PartEncaissee } from './rattachement'
+import { paiementsDesPieces, rattachementsTresorerie, type PaiementParLeReleve, type PaiementsDesPieces, type PartEncaissee } from './rattachement'
 import { PAIEMENT_PAR_LA_CAISSE_EXPORTE, paiementsParLaCaisse } from './paiementParLaCaisse'
 import { CORRECTION_DU_PAIEMENT_EXPORTEE, motsDuRemedeSelon } from './correctionDuPaiement'
 import { defautsDeNumerotation, demandeDeValidation, estFigee, frontiereDeValidation } from './validationExercice'
@@ -397,6 +397,16 @@ function datesDesEcrituresAttendues(
 // Les paiements de chaque pièce que la validation juge : le relevé, les parts des virements groupés et mixtes, et les
 // paiements par la caisse (étape C9a), tirés des opérations lues — aucun d'une caisse pas encore revenue, que
 // `lectureIncomplete` suspend déjà, ni tant que la migration n'est pas en base (`paiementsParLaCaisse`).
+/** Le détail des pièces à valider qu'un mouvement de l'exercice paie (VALID-RAPP-Q2) : chacune par sa date, le jour du mouvement
+ *  et son montant, comme la caisse nomme les siennes — jamais le libellé de la banque ni le tiers. */
+function detailDesPiecesAValiderPayeesParLeReleve(liste: readonly { piece: Pick<Piece, 'date_piece'>; paiement: PaiementParLeReleve }[]): string {
+  const datee = (p: Pick<Piece, 'date_piece'>) => (p.date_piece ? `une pièce du ${formatDate(p.date_piece)}` : 'une pièce sans date')
+  return `Payée${liste.length > 1 ? 's' : ''} par le relevé : ${liste.map((x) =>
+    `${datee(x.piece)}, payée le ${formatDate(x.paiement.date)} (${formatMoney(Math.abs(x.paiement.montant))})`).join(' ; ')}. `
+    + 'Remise « à valider » après son rapprochement, sa charge ne compte dans aucune 2035 : validée, elle compte à la date de son '
+    + 'paiement ; sinon, annulez son rapprochement dans Banque.'
+}
+
 function paiementsDeLaValidation(
   d: Pick<DonneesDeValidation, 'lignes' | 'reglements' | 'encaissees' | 'operationsDeCaisse'>,
 ): PaiementsDesPieces {
@@ -821,17 +831,35 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   // près.
   const payeesParLaCaisse = paiementsDePiecesAValider(operationsDe(d.operationsDeCaisse), d.piecesAValider, frontiereDeValidation(d.anneesValidees))
     .filter((x) => dansLaPeriodeTenue(x.paiement.date))
+  // ET LA PIÈCE À VALIDER QU'UN MOUVEMENT DE L'EXERCICE PAIE, quelle que soit sa date (VALID-RAPP-Q2, 25/12/2026) : validée,
+  // rapprochée, puis remise « à valider » et redatée d'un autre exercice depuis sa fiche, avant que ses écritures ne soient
+  // générées, elle ne se voyait nulle part — la 2035 de l'exercice ne compte pas une pièce à valider, aucune écriture ne la
+  // contredit, et la base ne juge que les pièces validées (le filet de la préparée 75) ; l'exercice validé, sa charge, payée là,
+  // ne comptait plus dans aucune 2035. Un rapprochement, la part d'un virement groupé ou d'un virement mixte (`paiementsDesPieces`),
+  // dans la période tenue ; une pièce comptée une fois, par son premier paiement de l'exercice. Sans un tel paiement, le
+  // préalable d'hier, au caractère près.
+  const payeesParLeReleve = d.piecesAValider.flatMap((piece) => {
+    const paiement = (paiements.get(piece.id) ?? [])
+      .find((x): x is PaiementParLeReleve => x.origine !== 'caisse' && dansLaPeriodeTenue(x.date))
+    return paiement === undefined || dansLaPeriodeTenue(piece.date_piece) ? [] : [{ piece, paiement }]
+  })
   const piecesAValiderComptees = new Map([
     ...d.piecesAValider.filter((p) => dansLaPeriodeTenue(p.date_piece)).map((p) => [p.id, p] as const),
     ...payeesParLaCaisse.map((x) => [x.piece.id, x.piece] as const),
+    ...payeesParLeReleve.map((x) => [x.piece.id, x.piece] as const),
   ])
+  const parLeReleve = payeesParLeReleve.length === 0 ? '' : ', ou payée[s] par le relevé dans cet exercice'
+  const details = [
+    ...(payeesParLeReleve.length === 0 ? [] : [detailDesPiecesAValiderPayeesParLeReleve(payeesParLeReleve)]),
+    ...(payeesParLaCaisse.length === 0 ? [] : [detailDesPaiementsDePiecesAValider(payeesParLaCaisse)]),
+  ]
   bloque({
     id: 'pieces-a-valider', cible: 'pieces', nb: piecesAValiderComptees.size,
     ...ouSeVoient([...piecesAValiderComptees.values()].map((p) => p.date_piece)),
     message: payeesParLaCaisse.length === 0
-      ? `pièce[s] à valider datée[s] de l'exercice ${d.annee} : [la|les] valider, ou [la|les] retirer, avant la validation — ensuite, [son|leur] écriture ne pourrait plus s'y passer.`
-      : `pièce[s] à valider datée[s] de l'exercice ${d.annee}, ou payée[s] par la caisse dans cet exercice : [la|les] valider, ou [la|les] retirer, avant la validation — ensuite, [son|leur] écriture ne pourrait plus s'y passer, ni la sortie d'espèces de [son|leur] paiement.`,
-    ...(payeesParLaCaisse.length === 0 ? {} : { detail: detailDesPaiementsDePiecesAValider(payeesParLaCaisse) }),
+      ? `pièce[s] à valider datée[s] de l'exercice ${d.annee}${parLeReleve} : [la|les] valider, ou [la|les] retirer, avant la validation — ensuite, [son|leur] écriture ne pourrait plus s'y passer.`
+      : `pièce[s] à valider datée[s] de l'exercice ${d.annee}${parLeReleve}, ou payée[s] par la caisse dans cet exercice : [la|les] valider, ou [la|les] retirer, avant la validation — ensuite, [son|leur] écriture ne pourrait plus s'y passer, ni la sortie d'espèces de [son|leur] paiement.`,
+    ...(details.length === 0 ? {} : { detail: details.join(' ') }),
   })
   // Une pièce sans date appartient peut-être à cet exercice : on ne fige pas un exercice qu'elle pourrait compléter.
   bloque({

@@ -623,6 +623,36 @@ describe('prealablesDeValidation — ce qui resterait en suspens', () => {
     }))).not.toContain('pieces-a-valider')
   })
 
+  // VALID-RAPP-Q2 (25/12/2026) : une pièce validée, rapprochée d'un mouvement de 2025 avant que ses écritures ne soient générées,
+  // puis remise « à valider » et redatée de 2026 depuis sa fiche (« Enregistrer sans valider »). Rien ne la retenait : la 2035
+  // de 2025 ne compte pas une pièce à valider, aucune écriture ne la contredit, `pieces-a-valider` ne regardait que sa date ;
+  // 2025 validé, sa charge, payée en 2025, ne comptait plus dans aucune 2035. Elle retient comme la pièce à valider qu'un paiement
+  // par la caisse cite : par la date de son paiement par le relevé (un rapprochement ou la part d'un virement groupé).
+  it('pieces-a-valider : la pièce à valider qu’un mouvement de l’exercice paie, quelle que soit sa date (VALID-RAPP-Q2)', () => {
+    const REMISE = piece('p1', { statut: 'a_valider', date_piece: '2026-01-10', created_at: '2026-01-12T09:00:00Z' })
+    const d = donnees({ piecesValidees: [], piecesAValider: [REMISE], ecritures: [] })
+    const p = prealable(d, 'pieces-a-valider')!
+    expect([p.nb, p.bloquant, p.cible, p.exerciceDeLaCible]).toEqual([1, true, 'pieces', 2026])
+    expect(p.message).toMatch(/ou payée par le relevé dans cet exercice/)
+    expect(p.detail).toMatch(/^Payée par le relevé : une pièce du 10\/01\/2026, payée le 12\/03\/2025 \(120,00\s€\)/)
+    expect(prealablesDeValidation(d).validable).toBe(false)
+    // La part d'un virement groupé de 2025 aussi.
+    const groupe = donnees({
+      piecesValidees: [], piecesAValider: [REMISE], ecritures: [],
+      lignes: [ligne('l1', { reglement_groupe: true })], reglements: [{ ligne_bancaire_id: 'l1', piece_id: 'p1', montant: -120 } as ReglementGroupe],
+    })
+    expect(prealable(groupe, 'pieces-a-valider')?.nb).toBe(1)
+    // Payée dans l'exercice suivant, ou par un mouvement qui ne la rapproche plus : la validation de 2025 ne l'attend pas.
+    expect(ids(donnees({ piecesValidees: [], piecesAValider: [REMISE], ecritures: [], lignes: [ligne('l1', { piece_id: 'p1', date: '2026-01-15' })] })))
+      .not.toContain('pieces-a-valider')
+    expect(ids(donnees({ piecesValidees: [], piecesAValider: [REMISE], ecritures: [], lignes: [ligne('l1', { piece_id: 'p1', statut: 'non_rapprochee' })] })))
+      .not.toContain('pieces-a-valider')
+    // Datée de l'exercice et payée dans l'exercice : comptée une fois, sous la phrase d'hier.
+    const datee = donnees({ piecesValidees: [], piecesAValider: [piece('p1', { statut: 'a_valider' })], ecritures: [] })
+    expect(prealable(datee, 'pieces-a-valider')?.nb).toBe(1)
+    expect(prealable(datee, 'pieces-a-valider')?.message).not.toMatch(/relevé/)
+  })
+
   it('refuse une pièce sans date et une date impossible, qui peuvent appartenir à l’exercice', () => {
     expect(prealable(donnees({ piecesAValider: [piece('a1', { statut: 'a_valider', date_piece: null })] }), 'pieces-sans-date')?.nb).toBe(1)
     expect(prealable(donnees({
