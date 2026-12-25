@@ -62561,3 +62561,15 @@ cycle. Trouvé : deux essais figeaient la clé d'hier et passaient en faute le j
 119 (`acomptesDesDevis`, contrôle 2) — ils acceptent désormais les deux états, et seulement eux ; `coursesADeuxSessionsEtendues` s'interrompait
 depuis la n° 75 (V2 validait un rapprochement sans ligne de banque) — V2 sans mouvement. Mutations de la 122 (verrou après le contrôle, `skip locked`) :
 F4 et D2 en faute. Banc : seules, chaîne (rls 381 · 0 faute, retours à la signature de départ), rebours, tous (avant 249 justes, après 254) : justes.
+
+### 25/12/2026 — LE LOT DU 25/12/2026 RELU EN ADVERSAIRE AVANT LA FUSION
+
+Les sept drapeaux levés du jour relus contre le premier dossier réel (santé, trésorerie, exonéré, deux comptes possibles) et « Démonstration ».
+Trouvé et corrigé : l'avis d'IMPORT-TARDIF se taisait quand les contrôles du dossier n'avaient pas pu être lus (`controlesReleves` nul) et que le
+fichier ne portait pas de solde ; rien ne retenait l'import. Il dit maintenant qu'il ne sait pas (`PHRASE_DES_CONTROLES_NON_LUS`), et l'import se
+confirme (test d'écran vu rouge, puis vert). Tiennent : le pack, le FEC, la piste et les exports sans tiers des pièces « autre » en santé (le libellé
+déjà au brouillon reste jusqu'à « Régénérer »), VALID-RELEVE (le remède aussi strict que la 62 ; un relevé sans geste n'est qu'un avertissement),
+REGLGROUPE (une relecture ratée s'arrête pièce par pièce, et le message dit « peut-être en partie » et « Régénérer »), OFXJOUR, la première année en janvier,
+`refusDesDatesHorsDuCompte`, la suppression d'un cabinet, les textes de PATIENT-DOC-Q2. En production, les relevés contrôlés de « Démonstration » tiennent
+tous. Reste au cabinet (SIM-COUV-Q2) : un second compte qui n'a encore aucun relevé contrôlé fait taire la projection toute l'année, sous « aucun mois
+couvert », le premier jour contrôlé étant celui du dossier. `proposer-categorie` reste à redéployer.
