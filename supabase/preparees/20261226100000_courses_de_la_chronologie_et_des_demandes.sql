@@ -2,7 +2,7 @@
 -- réplique : supabase/essais/coursesADeuxSessionsEtendues.sql, scénarios F4 et D2). PRÉPARÉE le 25/12/2026, PAS APPLIQUÉE, par
 -- l'outil (`apply_migration` : aucune suppression). Son retour : supabase/preparees/retour/20261226100100_retour_courses_de_la_chronologie_et_des_demandes.sql ;
 -- son essai : supabase/essais/coursesADeuxSessionsEtendues.sql (une réplique), qui dit sous elle F4 et D2, puis
--- signeEtChronologieALaValidation.sql et documentsEtDemandes.sql.
+-- signeEtChronologieALaValidation.sql, documentsCabinet.sql et documentsCabinetSuppression.sql.
 --
 -- LES DÉFAUTS. (F4) La règle FACT2-Q4 — depuis l'espace client, rien ne se date d'avant la plus récente des factures et des
 -- avoirs validés du DOSSIER, toutes séries confondues — se juge dans `garder_signe_et_chronologie_a_la_validation`, sous le seul
@@ -19,6 +19,22 @@
 --
 -- LE COÛT. Les validations d'un même dossier se suivent, du cabinet et du client, toutes séries : une validation est un geste
 -- d'un clic, la file ne dure que sa transaction. Une réponse et une clôture de la même demande se suivent.
+--
+-- L'ORDRE DES VERROUS (relecture adverse du 25/12/2026, au catalogue de la production à 337). Une facture ou un avoir ne se valide
+-- que par `enregistrer_facture` (la garde des factures validées exige `jd.validation_facture`), UNE fois par transaction :
+-- `facturer_devis`, `facturer_acompte_devis` et `facturer_honoraires` l'appellent sans valider, l'import des factures reprises (A8)
+-- INSÈRE des `importee`, que ce déclencheur (BEFORE UPDATE, vers `validee`) ne voit pas, et `valider_exercice` ne valide aucune
+-- facture. Son ordre est donc le même partout : (1) la ligne de la facture `for update` — pour un avoir, la facture d'origine ;
+-- (2) le devis `for update` (P5b), s'il y en a un ; (3) la ligne du compteur de la série `for update` (`numerotation_suivante`) ;
+-- puis, dans l'ordre des noms des déclencheurs : `garder_la_numerotation` (aucun verrou sur ce chemin), (4) CE verrou,
+-- (5) `fixer_source_de_la_vente` — la ligne du dossier `for share` (une facture), puis `cle_validation` partagé (une source).
+-- Seule la validation prend (4), après un seul compteur : qui le tient n'attend plus de compteur ; il n'attend que (5), que tient
+-- en exclusif la seule `valider_exercice`, qui n'attend rien de ce qu'une validation tient (elle ne verrouille ni facture, ni
+-- compteur, ni ce verrou). Un cycle demanderait une session qui, tenant le dossier ou `cle_validation` en exclusif, attende une
+-- facture ou un compteur : la suppression du dossier seule le fait, et elle interblocait déjà avec une validation sans la 122 (le
+-- détecteur le tranche, 40P01, rien n'attend sans fin). La réponse : (a) la demande `for share` ; (b) l'insertion de la réponse
+-- (la clé de `demande_id`, `for key share`, compatible) ; `clore_demande` ne tient rien avant sa mise à jour (`for no key update`),
+-- deux réponses partagent leur verrou, aucune ne le relève : aucun cycle.
 
 do $garde$
 begin

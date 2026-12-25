@@ -1303,7 +1303,12 @@ begin
       ('2', 'valeur', 'leurs contraintes : une facture, jamais un avoir ; le versement d''un acompte, autre jour ; deux rôles ; la reprise sans action à la suppression', 'proprietaire', null,
         $q$select string_agg(conname || ' ' || pg_get_constraintdef(oid), ' | ' order by conname collate "C") from pg_constraint
             where conname in ('factures_emises_acompte_d_une_facture', 'factures_emises_versement_d_un_acompte', 'devis_factures_role_check', 'facture_lignes_reprise_facture_id_fkey')$q$,
-        'OK', 'devis_factures_role_check CHECK ((role = ANY (ARRAY[''acompte''::text, ''finale''::text]))) | facture_lignes_reprise_facture_id_fkey FOREIGN KEY (reprise_facture_id) REFERENCES factures_emises(id) | factures_emises_acompte_d_une_facture CHECK (((NOT acompte) OR (type = ''facture''::text))) | factures_emises_versement_d_un_acompte CHECK (((date_versement_acompte IS NULL) OR (acompte AND (date_versement_acompte <> date_emission))))', null),
+        -- La clé de la reprise telle qu'hier, ou telle que la préparée n° 119 (`reprise_d_acompte_differee`) la pose — différée, toujours
+        -- sans action à la suppression ; aucun autre état (relecture adverse du 25/12/2026 : sans cela, le jour de la 119, ce contrôle
+        -- passait en faute).
+        'OK', 'devis_factures_role_check CHECK ((role = ANY (ARRAY[''acompte''::text, ''finale''::text]))) | facture_lignes_reprise_facture_id_fkey FOREIGN KEY (reprise_facture_id) REFERENCES factures_emises(id)'
+          || case when (select contrainte_119.condeferred from pg_constraint contrainte_119 where contrainte_119.conname = 'facture_lignes_reprise_facture_id_fkey') then ' DEFERRABLE INITIALLY DEFERRED' else '' end
+          || ' | factures_emises_acompte_d_une_facture CHECK (((NOT acompte) OR (type = ''facture''::text))) | factures_emises_versement_d_un_acompte CHECK (((date_versement_acompte IS NULL) OR (acompte AND (date_versement_acompte <> date_emission))))', null),
       ('3', 'valeur', 'l''index de la reprise', 'proprietaire', null,
         $q$select indexdef from pg_indexes where schemaname = 'public' and indexname = 'facture_lignes_reprise_facture_id_idx'$q$,
         'OK', 'CREATE INDEX facture_lignes_reprise_facture_id_idx ON public.facture_lignes USING btree (reprise_facture_id)', null),

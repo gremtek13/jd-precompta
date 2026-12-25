@@ -13,10 +13,14 @@
 -- « cabinets 23503 … tiers_categories_cabinet_cabinet_id_fkey », le chef rétabli, le cabinet resté.
 --
 -- CE QU'ELLE POSE, et rien d'autre : la même clé étrangère, au même nom, sur la même colonne, `on delete cascade` — comme les
--- quatre autres tables qui ne vivent que par leur cabinet (`plan_comptable_cabinet`, `options_des_cabinets`, `copies_des_fichiers`,
--- `originaux_liberes`). La ligne du cabinet ne part toujours que vide de dossiers et de membres : les clés de `dossiers` et de
+-- cinq autres tables qui ne vivent que par leur cabinet (`plan_comptable_cabinet`, `options_des_cabinets`, `copies_des_fichiers`,
+-- `originaux_liberes`, `consommations_de_l_assistant` ; relevé au catalogue de la production à 337 le 25/12/2026, avec les trois clés
+-- sans action vers `cabinets` : `dossiers`, `cabinet_admins` et celle-ci ; aucune clé ne cite `tiers_categories_cabinet`, la cascade
+-- n'emporte rien d'autre ; aucune policy n'ouvre la suppression d'un cabinet, que seule la clé du service fait). La ligne du cabinet ne part toujours que vide de dossiers et de membres : les clés de `dossiers` et de
 -- `cabinet_admins` restent sans action, et c'est elles que delete-cabinet attend (son en-tête) ; les règles d'un cabinet n'ont aucun
--- sens sans lui (elles ne se lisent que par `cabinet_id`), et la sauvegarde d'un dossier ne les porte pas (`acces: 'cabinet'`).
+-- sens sans lui (elles ne se lisent que par `cabinet_id`), et la sauvegarde d'un dossier ne les porte pas (`acces: 'cabinet'`) — une
+-- règle posée sur une catégorie DU dossier part déjà avec lui (la clé de sa catégorie), et sa restauration ne la rend pas : hier comme
+-- demain, la 101 n'y change rien. delete-cabinet n'a rien à changer : il ne lit les règles qu'après un refus (23503).
 -- ÉCARTÉES : retirer les règles dans delete-cabinet avant le cabinet (sans transaction, un refus qui suit les aurait perdues, le
 -- cabinet resté) ; un écran qui les retire (un geste de plus pour un super-administrateur qui supprime, et rien ne le dirait) ;
 -- `on delete set null` (la colonne est NOT NULL, et une règle sans cabinet ne serait plus lue par personne).

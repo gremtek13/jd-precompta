@@ -31,7 +31,8 @@
 --       rapprochement, ne l'a pas nommé ; le préalable bloquant `rapproches-sans-objet` le retient.
 --   R2. la suppression d'une pièce, puis « Associer » : B attend A, puis 23503.
 --   V1. « Générer » une ligne de 2025, puis valider 2025 : la validation attend (cle_validation partagé), puis voit la ligne.
---   V2. la validation de 2025, puis « Générer » une ligne de 2025 : B attend, puis la frontière la refuse.
+--   V2. la validation de 2025, puis « Générer » une ligne de 2025 (une pièce seule, sans mouvement : la n° 75 refuserait le
+--       rapprochement sans sa ligne de banque) : B attend, puis la frontière la refuse.
 --   V3. un mouvement de 2025 importé, puis la validation : la validation attend, puis voit le mouvement.
 --   V4. la validation, puis l'import d'un mouvement de 2025 : B attend, puis refusé.
 --   V5. la validation, puis une pièce de 2025 déposée : rien n'attend, la pièce entre — comme après la validation, sans course.
@@ -247,10 +248,12 @@ begin
       'a', generer_2025, 'role_a', 'chef', 'b', valider_2025, 'role_b', 'chef',
       'etat', $q$select (select count(*) from exercices_valides where dossier_id = '{D}') || '/' || (select count(*) from ecritures_brouillon where dossier_id = '{D}') || '/' || (select count(*) from ecritures_brouillon where dossier_id = '{D}' and statut = 'validee')$q$,
       'bloque', true, 'issue', 'refus:La numérotation proposée ne couvre pas exactement les 2 écritures de l''exercice 2025.', 'attendu', '0/2/0', 'genre', 'controle'),
+    -- V2 sans mouvement (relecture du 25/12/2026) : depuis la n° 75 (337), la validation refuse le mouvement rapproché d'une pièce
+    -- sans sa ligne de banque, que le semis d'hier posait — A ne validait plus, et l'essai s'interrompait (ESSAI_INTERROMPU). La
+    -- pièce seule, et l'écriture de B sans son mouvement : la frontière juge la date, pas la source.
     jsonb_build_object('n', 'V2. valider 2025, puis « Générer » une écriture de 2025 : B attend (le verrou exclusif de la validation), puis la frontière le refuse',
-      'semis', replace(replace(replace(piece, '{X}', '{P1}'), '{M}', '40'), '{J}', '2025-03-01') || replace(replace(replace(mouvement, '{X}', '{L1}'), '{M}', '-40'), '{J}', '2025-03-05')
-               || $q$update lignes_bancaires set statut = 'rapprochee', piece_id = '{P1}' where id = '{L1}';$q$,
-      'a', valider_2025, 'role_a', 'chef', 'b', generer_2025, 'role_b', 'chef',
+      'semis', replace(replace(replace(piece, '{X}', '{P1}'), '{M}', '40'), '{J}', '2025-03-01'),
+      'a', valider_2025, 'role_a', 'chef', 'b', replace(generer_2025, $q$'{L1}'$q$, 'null'), 'role_b', 'chef',
       'etat', $q$select (select count(*) from exercices_valides where dossier_id = '{D}') || '/' || (select count(*) from ecritures_brouillon where dossier_id = '{D}')$q$,
       'bloque', true, 'issue', 'refus:L''exercice 2025 est validé : aucune écriture ne s''y passe plus.', 'attendu', '1/0', 'genre', 'controle'),
     jsonb_build_object('n', 'V3. un mouvement de 2025 importé, puis valider 2025 : la validation attend (la garde du mouvement), puis voit le mouvement',
