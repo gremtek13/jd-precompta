@@ -3,6 +3,13 @@
 -- PC4 (`regler_le_plan_du_dossier`, 254) l'a posée (md5 f6915d0b…) : une ligne de pièce au 512 propre du compte de son mouvement se
 -- refuse de nouveau (23514), et une pièce payée par un second compte au 512 propre ne s'écrit plus. Il ne se joue que sur le corps
 -- que la 76 a posé : une migration plus récente qui l'aurait remplacé se retire avant.
+-- CE QU'IL LAISSE (relecture adverse du 25/12/2026) : les lignes que la 76 a laissé écrire au 512 propre restent en base, mais la
+-- garde rendue les refuse de nouveau à toute insertion, sans exemption — la restauration d'une sauvegarde qui en porte s'arrête au
+-- lot du brouillon (23514, le dossier créé : la restauration interrompue, RESTAU-Q2), et « Régénérer » une telle pièce retire ses
+-- lignes puis se voit refuser la nouvelle écriture. Les compter avant de le jouer — zéro, il ne laisse rien derrière lui :
+--   select count(*) from public.ecritures_brouillon e join public.lignes_bancaires l on l.id = e.ligne_bancaire_id
+--    where e.piece_id is not null and e.compte = public.compte_de_banque_du_mouvement(l.id)
+--      and e.compte is distinct from public.compte_du_role(e.dossier_id, 'banque');
 
 do $garde$
 begin

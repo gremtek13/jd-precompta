@@ -4,8 +4,8 @@
 -- rapproché d'une pièce validée, sans aucune écriture, laissait `valider_exercice` (appelée directement) figer 2025 sur zéro écriture.
 -- SUR UNE RÉPLIQUE SEULEMENT : il crée un dossier, des pièces, des mouvements, des écritures et des exercices validés fictifs,
 -- simule la fin de la transaction en rendant les contraintes immédiates, passe outre des gardes (`session_replication_role`) pour
--- poser une facture source, et falsifie la fonction et le déclencheur du filet. Joué ENTIER, en une transaction qui s'annule
--- (`begin` … `rollback`), par psql sous le super-utilisateur, sans option de transaction unique :
+-- poser une facture source, un bien sans nature et un bien repris, et falsifie la fonction et le déclencheur du filet. Joué ENTIER,
+-- en une transaction qui s'annule (`begin` … `rollback`), par psql sous le super-utilisateur, sans option de transaction unique :
 --   psql -v ON_ERROR_STOP=1 -f supabase/essais/rapprochementsDesPiecesALaValidation.sql
 -- Sans la migration, une ligne dit que l'essai attend, et rien d'autre. À rejouer après toute migration qui touche
 -- `valider_exercice`, `compte_de_banque_du_mouvement`, `compte_du_role`, `lignes_bancaires`, `pieces`, `immobilisations` ou les
@@ -20,7 +20,9 @@
 --         du lendemain, au 512 d'un autre compte, en engagement sans règlement, le rejet repris sans sa ligne — l'appel rend, la fin
 --         de la transaction refuse, aux mots du filet ;
 --   RP-C. hors de ce cas, 2025 se valide comme hier : une pièce à valider (VALID-RAPP-Q2), un mouvement de 2026, l'exemplaire d'une
---         facture source, un bien sans nature, une pièce sans montant, un mouvement d'avant l'ouverture, un mouvement libre ;
+--         facture source, un bien sans nature, une pièce sans montant, un mouvement libre, un mouvement d'avant l'ouverture du dossier
+--         (une balance reprise au 01/04/2025), la pièce d'un bien repris (acquis avant l'ouverture du 01/01/2025 : la génération
+--         n'en écrit rien, `acquisitionsDesBiens`, son motif `repris`) ;
 --   RP-D. qui est jugé : la ligne qu'insère le propriétaire ; jamais celle que la restauration réinsère sous le rôle de l'API.
 -- Puis des MUTATIONS, chacune dans une sous-transaction annulée, qui doivent faire virer un contrôle au rouge.
 -- Se lit : toute ligne « en faute » est une faute de la migration ; toute mutation qui « NE MORD PAS » est un contrôle qui ne
@@ -107,7 +109,7 @@ declare
   fin constant text := 'la fin de la transaction : 23514 ';
   valide_ok constant text := 'OK 1';
   dossier text; piece text; mouvement text; ecriture text; valide text; valider_2025 text; verif_2025 text; inventaire text;
-  t text; te text; juste text; j1 text; issue text; source text; bien text; second_compte text;
+  t text; te text; juste text; j1 text; issue text; source text; bien text; second_compte text; ouvert text; bien_repris text;
   banque_propre constant boolean := exists (select 1 from pg_proc where oid = to_regprocedure('public.garder_comptes_des_pieces()')
                                             and position('compte_de_banque_du_mouvement' in prosrc) > 0);
   manque constant text := 'L''exercice 2025 porte le mouvement du 05/03/2025 (120,00 €), rapproché d''une pièce, sans la ligne de banque de cette pièce : générer ses écritures, ou les régénérer, avant la validation — ou annuler ce rapprochement.';
@@ -167,6 +169,19 @@ begin
       insert into immobilisations (id, dossier_id, piece_id, libelle, date_acquisition, valeur, duree_annees)
         values ('75c00000-0000-4000-8000-0000000000c1', %1$L, %2$L, 'ESSAI VALIDRAPP', '2025-03-01', 120, 3);
       select set_config('session_replication_role', 'origin', true);$q$, d, p);
+  -- L'ouverture du dossier : une balance reprise à son premier jour, la banque et l'exploitant, équilibrés.
+  ouvert := format($q$insert into a_nouveaux (dossier_id, date, compte, libelle, sens, montant, source_nom, source_empreinte)
+      values (%1$L, '{OUVERTURE}', '512000', 'Banque', 'debit', 1000, 'essai-validrapp.csv', repeat('a', 64)),
+             (%1$L, '{OUVERTURE}', '108000', 'Exploitant', 'credit', 1000, 'essai-validrapp.csv', repeat('a', 64));$q$, d);
+  -- Un bien repris : acquis le 20/12/2024, avant l'ouverture, d'une nature au compte d'immobilisation, sa pièce datée du même jour
+  -- (posé en passant outre les gardes : seul l'état compte ici).
+  bien_repris := format($q$select set_config('session_replication_role', 'replica', true);
+      insert into natures_immobilisation (id, dossier_id, libelle, duree_annees_defaut, ordre, compte_immobilisation)
+        values ('75c00000-0000-4000-8000-0000000000c2', %1$L, 'ESSAI VALIDRAPP', 3, 1, '218300');
+      insert into immobilisations (id, dossier_id, piece_id, nature_id, libelle, date_acquisition, valeur, duree_annees)
+        values ('75c00000-0000-4000-8000-0000000000c1', %1$L, %2$L, '75c00000-0000-4000-8000-0000000000c2', 'ESSAI VALIDRAPP', '2024-12-20', 120, 3);
+      update pieces set date_piece = '2024-12-20' where id = %2$L;
+      select set_config('session_replication_role', 'origin', true);$q$, d, p);
   valide := format($q$insert into exercices_valides (dossier_id, annee, valide_le, valide_par, mode_comptable, nb_lignes,
       nb_ecritures, total_debit, total_credit, empreinte, declaration)
       values (%L, {ANNEE}, now(), %L, 'tresorerie', 0, 0, 0, 0, repeat('c', 64), '{}'::jsonb);$q$, d, chef);
@@ -177,7 +192,8 @@ begin
               'piece_date', x.date, 'compte_lib', 'Compte ' || x.compte)), '[]'::jsonb)
          from (select e.id, e.date, e.compte, dense_rank() over (order by e.date, e.piece_id) as n
                  from ecritures_brouillon e where e.dossier_id = %1$L and e.date between '2025-01-01' and '2025-12-31') x),
-      '[]'::jsonb,
+      (select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'compte_lib', 'Compte ' || a.compte, 'ecriture_lib', 'Reprise')), '[]'::jsonb)
+         from a_nouveaux a where a.dossier_id = %1$L and a.date between '2025-01-01' and '2025-12-31'),
       (select case when d.mode_comptable = 'tresorerie' then '{}'::jsonb end from dossiers d where d.id = %1$L))$q$, d);
   verif_2025 := format($q$select count(*)::text from exercices_valides where dossier_id = %L and annee = 2025$q$, d);
   inventaire := format($q$do $inv3$ begin
@@ -258,6 +274,12 @@ begin
       || pg_temp.avec(mouvement, '{ID}', l, '{COMPTE}', 'null', '{DATE}', '2025-03-05', '{MONTANT}', '-120', '{STATUT_L}', 'ignoree', '{PIECE}', 'null'),
     valider_2025, 'chef', verif_2025);
   perform pg_temp.verdict('RP-C6. un mouvement ignoré, sans pièce : 2025 se valide', issue, issue = valide_ok);
+  issue := pg_temp.joue(t || replace(ouvert, '{OUVERTURE}', '2025-04-01'), valider_2025, 'chef', verif_2025);
+  perform pg_temp.verdict('RP-C7. un mouvement d''avant l''ouverture du dossier (01/04/2025), rapproché, sans écriture : 2025 se valide', issue, issue = valide_ok);
+  issue := pg_temp.joue(t || replace(ouvert, '{OUVERTURE}', '2025-01-01') || bien_repris, valider_2025, 'chef', verif_2025);
+  perform pg_temp.verdict('RP-C8. la pièce d''un bien repris (acquis avant l''ouverture), rapprochée, sans écriture : 2025 se valide', issue, issue = valide_ok);
+  issue := pg_temp.joue(t || replace(ouvert, '{OUVERTURE}', '2025-01-01'), valider_2025, 'chef', verif_2025);
+  perform pg_temp.verdict('RP-C9. le même dossier repris, la pièce sans bien : « manque », comme sans reprise', issue, issue = fin || manque);
 
   -- ══ RP-D. Qui est jugé ══
   issue := pg_temp.joue(t, replace(valide, '{ANNEE}', '2025'), 'proprietaire', null);
@@ -313,6 +335,14 @@ begin
       || pg_temp.avec(mouvement, '{ID}', l, '{COMPTE}', 'null', '{DATE}', '2025-03-05', '{MONTANT}', '0', '{STATUT_L}', 'rapprochee', '{PIECE}', quote_literal(p)),
     valider_2025, 'chef');
   insert into rp_mutation (mutation, observe, mord) values ('M10 — un mouvement de zéro euro jugé : il retient 2025, la génération n''écrivant rien pour lui', issue, issue like 'la fin de la transaction : 23514 %');
+  issue := pg_temp.mute(replace(pg_get_functiondef('public.garder_rapprochements_des_pieces_a_la_validation()'::regprocedure),
+      'and (v_ouverture is null or l.date >= v_ouverture)', ''),
+    t || replace(ouvert, '{OUVERTURE}', '2025-04-01'), valider_2025, 'chef');
+  insert into rp_mutation (mutation, observe, mord) values ('M11 — sans la borne de l''ouverture : le mouvement d''avant elle retient 2025 (RP-C7)', issue, issue like 'la fin de la transaction : 23514 %');
+  issue := pg_temp.mute(replace(pg_get_functiondef('public.garder_rapprochements_des_pieces_a_la_validation()'::regprocedure),
+      'and i.date_acquisition < v_ouverture', 'and false'),
+    t || replace(ouvert, '{OUVERTURE}', '2025-01-01') || bien_repris, valider_2025, 'chef');
+  insert into rp_mutation (mutation, observe, mord) values ('M12 — le bien repris jugé : il retient 2025 (RP-C8)', issue, issue like 'la fin de la transaction : 23514 %');
 end
 $essai$;
 

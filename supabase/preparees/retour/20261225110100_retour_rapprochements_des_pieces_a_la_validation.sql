@@ -6,6 +6,10 @@
 
 do $garde$
 begin
+  -- LE DÉLAI D'ATTENTE D'UN VERROU, POSÉ EN PREMIER (la règle des n° 58 et 60) : le retrait du déclencheur prend
+  -- `exercices_valides` en ACCESS EXCLUSIVE (mesuré sur une copie le 25/12/2026), que chaque écran du dossier lit. Sous un verrou
+  -- qu'on ne lui cède pas, il échoue entier au bout de trois secondes au lieu de faire attendre les lectures derrière lui.
+  perform set_config('lock_timeout', '3s', true);
   if to_regprocedure('public.garder_rapprochements_des_pieces_a_la_validation()') is null
      or not exists (select 1 from pg_trigger where tgrelid = 'public.exercices_valides'::regclass
                      and tgname = 'exercices_valides_releves_des_pieces') then
