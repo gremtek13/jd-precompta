@@ -102,6 +102,11 @@ import { supprimerDossierDefinitivement } from '../../src/lib/suppressionDossier
 import { enregistrerLePaquetTelecharge } from '../../src/lib/departDuClientLecture'
 import { messageErreur } from '../../src/lib/messageErreur'
 import { controlerLeFec } from '../fec/controleur.mjs'
+import { confirmationDuRetraitDeLImport, jugerLeRetrait, REFUS_DU_RETRAIT, RETRAIT_D_UN_IMPORT_PREVU } from '../../src/lib/retraitDUnImport'
+import { lireLesCitationsDuRetrait, retirerLImportDuReleve } from '../../src/lib/retraitDUnImportLecture'
+import { relevesQuiNeTiennentPlus } from '../../src/lib/relevesQuiNeTiennentPlus'
+import { retirerLeMouvement } from '../../src/lib/remedeDuReleveLecture'
+import { argumentsDeLaPrecision } from '../../src/lib/banqueClient'
 
 // ── Les arguments, la base, l'horloge ───────────────────────────────────────────────────────────────────────────────────
 const adresse = process.argv.slice(2).find((a) => !a.startsWith('--'))
@@ -125,6 +130,7 @@ function requete(sql: string): string {
   if (r.code !== 0) throw new Error(`Requête refusée : ${r.erreurs}\n${sql.slice(0, 400)}`)
   return r.sortie.trim()
 }
+const lit = (x: string | null) => (x === null ? 'null' : `'${x.replaceAll("'", "''")}'`)
 if (AUJOURDHUI <= '2027-01-31') throw new Error(`L’outil se joue sous une horloge de février 2027 au moins (libfaketime) : aujourd’hui ${AUJOURDHUI}.`)
 if (requete(`select (now() at time zone 'Europe/Paris')::date > '2027-01-31'`) !== 't') throw new Error('Le serveur de la réplique ne tourne pas sous une horloge de février 2027 au moins (libfaketime).')
 
@@ -441,6 +447,10 @@ async function ficheModifier(d: string, compteId: string, change: Partial<{ depu
   return { dit: null, i: error ? issueDe(error as never) : data ? { ok: true, refus: '' } : { ok: false, refus: 'aucune ligne écrite' } }
 }
 
+// `--parcours=A,B4` : ces parcours seuls (tous par défaut), pour rejouer l'un sans les autres.
+const PARCOURS = process.argv.find((x) => x.startsWith('--parcours='))?.slice('--parcours='.length).split(',') ?? null
+const joue = (p: string) => PARCOURS === null || PARCOURS.includes(p)
+if (joue('A')) {
 // ══ A. LE BIEN REPRIS ═════════════════════════════════════════════════════════════════════════════════════════════════════
 console.log('\n══ A. LE BIEN REPRIS D’UN PRATICIEN, PREMIÈRE ANNÉE TENUE 2025')
 const A = await nouveauDossier('BIEN REPRIS', '2012-09-01')
@@ -651,6 +661,7 @@ const FIN_2026_A = await anneeDuPraticien(A, 2026, PRINCIPAL_A, FIN_2025_A, [{ d
       retenu ? `« ${r.dit} » ; à la validation : immos-sans-justificatif` : `la base l’accepte et rien ne le retient (${dire(e)})`)
   } else confronter('A14. un bien repris sans balance reprise', r.dit, r.i, true)
 }
+}
 
 // ══ B. DEUX COMPTES BANCAIRES DÈS 2025, AU 512 PARTAGÉ ════════════════════════════════════════════════════════════════════
 interface Prevus { principal: OperationDuFichier[]; second: OperationDuFichier[] }
@@ -717,7 +728,7 @@ async function validerEtConfronter(geste: string, d: string, an: number, attendu
 /** Le parcours d'un dossier à deux comptes. `ordre` : 'normal' (le second compte créé avant les relevés de 2025, la fiche proposant son
  *  512 propre depuis 2026) ; 'tardif' (créé « depuis 2027 », les relevés de 2025 importés, puis la fiche essaie 2026 : la date d'un compte
  *  qui porte des mouvements ne change plus) ; 'clos' (le second clos le 30/06/2025). */
-async function deuxComptes(etiquette: string, ordre: 'normal' | 'tardif' | 'clos') {
+async function deuxComptes(etiquette: string, ordre: 'normal' | 'tardif' | 'clos' | 'retrait') {
   console.log(`\n══ ${etiquette}`)
   const d = await nouveauDossier(`DEUX COMPTES ${ordre.toUpperCase()}`, '2018-01-01')
   // Les deux comptes au 31/12/2024 : 5 000 € et 2 000 € — la balance reprise porte leur somme au 512 du principal.
@@ -813,8 +824,13 @@ async function deuxComptes(etiquette: string, ordre: 'normal' | 'tardif' | 'clos
   }
   // 2026 : le principal en OFX (enchaîné au relevé contrôlé du 31/12/2025), le second en CSV ; les pièces du second au 512 propre.
   const p26 = mouvementsDe(2026)
+  // B4 : des frais au 28/06 sur le second compte, que son relevé de juillet (du 25/06) reprend — le relevé qui tient grâce à juin.
+  if (ordre === 'retrait') p26.second.push({ date: '2026-06-28', libelle: 'FRAIS TENUE DE COMPTE 06', montant: -2 })
   const finP26 = Math.round((finP25 + somme(p26.principal)) * 100) / 100
   const finS26 = Math.round((finS + somme(p26.second)) * 100) / 100
+  if (ordre === 'retrait') {
+    if (!(await anneeAvecUnRetrait(etiquette, d, P, S, compteS.libelle, { principal: finP25, second: finS }, p26))) return
+  } else {
   const imO = await importer(d, `principal-2026-${RUN}.ofx`, ofxSgml({ du: '2026-01-01', au: '2026-12-31', soldeFin: finP26, acctid: '00012345678', operations: p26.principal, serveur: '2027-01-04' }), P)
   attendu(`${etiquette} 8. le relevé 2026 du principal importé (OFX, contrôlé par l’enchaînement)`, imO.erreur === null && imO.lecture.refus === null && imO.lecture.controle !== null, imO.erreur ?? 'sans contrôle')
   const imS6 = await importer(d, `second-2026-${RUN}.csv`, csvCaisseEpargne({ du: '2026-01-01', au: '2026-12-31', soldeDebut: finS, soldeFin: finS26, operations: p26.second }), S)
@@ -823,6 +839,7 @@ async function deuxComptes(etiquette: string, ordre: 'normal' | 'tardif' | 'clos
   const v6 = await virementInterne(d, 2026)
   attendu(`${etiquette} 8. le virement du 10/06/2026 : une moitié au 512000, l’autre au ${compteS.compte}`, v6.ok && String(v6.data).includes(compteS.compte!), v6.refus || String(v6.data), String(v6.data ?? ''))
   attendu(`${etiquette} 8. le classement des recettes de 2026`, (await classerLesLibres(d, `${etiquette} 2026`)) === 0, 'des refus')
+  }
   const g6 = await generer(d)
   const auPropre = lire(d).brouillon.filter((x) => x.piece_id && x.compte === compteS.compte && x.date >= '2026-01-01').length
   attendu(`${etiquette} 9. « Générer » 2026 : les douze pièces du second compte au ${compteS.compte} (la 76)`, g6.ok && auPropre === 12, g6.refus || `${auPropre} ligne(s) au ${compteS.compte}`, `${g6.lignes} ligne(s)`)
@@ -835,10 +852,14 @@ async function deuxComptes(etiquette: string, ordre: 'normal' | 'tardif' | 'clos
   }
   const ok26 = await validerEtConfronter(`${etiquette} 10. la validation de 2026 (sous l’horloge de 2027)`, d, 2026, null)
   if (ok26) jugerLeFec(`${etiquette} 10. le FEC de 2026 jugé par outils/fec/controleur.mjs`, d, 2026)
-  if (ordre !== 'normal' || !ok26) return
+  if ((ordre !== 'normal' && ordre !== 'retrait') || !ok26) return
   // La sauvegarde, la suppression, la restauration : le dossier revenu table par table (la balance et les empreintes).
   const balance = () => requete(`select coalesce(string_agg(compte || ' ' || d || ' ' || c, '; ' order by compte), '') from (select compte, trim_scale(sum(case when sens = 'debit' then montant else 0 end))::text d, trim_scale(sum(case when sens = 'credit' then montant else 0 end))::text c from ecritures_brouillon where dossier_id = '${d}' group by 1) b`)
   const empreintes = () => requete(`select coalesce(string_agg(annee || ':' || empreinte, ',' order by annee), '') from exercices_valides where dossier_id = '${d}'`)
+  // La trace des imports retirés (la 128) : au plan de sauvegarde sous `RETRAIT_D_UN_IMPORT_PREVU` seul ; sans lui, elle part avec
+  // le dossier et ne revient pas — ce que la production ferait si la 128 était collée sans le drapeau.
+  const traces = () => ordre !== 'retrait' ? '' : requete(`select coalesce(string_agg(source_fichier || '/' || compte_bancaire_id || '/' || mouvements || '/' || retire_par || '/' || retire_le, ',' order by source_fichier), '') from retraits_d_imports_de_releve where dossier_id = '${d}'`)
+  const tracesAvant = traces()
   const avant = { balance: balance(), empreintes: empreintes(), comptes: requete(`select string_agg(coalesce(compte, '—') || '/' || coalesce(compte_propre_depuis::text, '—'), ',' order by principal desc, compte) from comptes_bancaires where dossier_id = '${d}'`) }
   try {
     brancherLaPoche(adresse!, CHEF)
@@ -855,13 +876,213 @@ async function deuxComptes(etiquette: string, ordre: 'normal' | 'tardif' | 'clos
     attendu(`${etiquette} 11. sauvegarde, suppression, restauration : la balance, les empreintes des deux exercices et les deux comptes revenus`,
       ecarts.length === 0 && apres.balance === avant.balance && apres.empreintes === avant.empreintes && apres.comptes === avant.comptes,
       `${ecarts.length} écart(s) de verifierRestauration ; balance ${apres.balance === avant.balance ? 'égale' : 'DIFFÉRENTE'} ; empreintes ${apres.empreintes === avant.empreintes ? 'égales' : 'DIFFÉRENTES'} ; comptes ${apres.comptes} / ${avant.comptes}`)
+    if (ordre === 'retrait') {
+      const tracesApres = traces()
+      if (RETRAIT_D_UN_IMPORT_PREVU) attendu(`${etiquette} 11. la trace du retrait revenue avec le dossier (le drapeau levé)`, tracesAvant !== '' && tracesApres === tracesAvant, `avant « ${tracesAvant} », après « ${tracesApres} »`, tracesApres)
+      else verdict(`${etiquette} 11. la trace du retrait, le drapeau baissé`, tracesApres === '' ? 'DIT' : 'DÉFAUT', `hors du plan de sauvegarde : avant « ${tracesAvant} », après « ${tracesApres || 'rien'} » (lancer avec --lever=RETRAIT_D_UN_IMPORT_PREVU)`)
+    }
   } catch (e) {
     verdict(`${etiquette} 11. sauvegarde, suppression, restauration`, 'DÉFAUT', messageErreur(e, 'a levé'))
   }
 }
-await deuxComptes('B. DEUX COMPTES, LE SECOND AU 512 PROPRE DEPUIS 2026 PAR LA FICHE, AVANT LES RELEVÉS', 'normal')
-await deuxComptes('B2. L’ORDRE TARDIF : LE 512 PROPRE DEMANDÉ APRÈS LES RELEVÉS DE 2025', 'tardif')
-await deuxComptes('B3. UN SECOND COMPTE CLOS LE 30/06/2025', 'clos')
+// ══ B4. LE RETRAIT D'UN IMPORT (LA PRÉPARÉE N° 128, IMPORT-COMPTE-Q1 (A)) ═══════════════════════════════════════════════════════
+/** « Retirer cet import » sur le contrôle `controleId`, comme la carte « Relevés importés » de l'onglet Banque : jugé avant le clic
+ *  (`jugerLeRetrait`, ce qui cite ses mouvements lu comme au clic), puis `retirer_import_de_releve` appelée QUOI QUE DISE L'ÉCRAN —
+ *  la base doit refuser ce que l'écran refuse, aux mêmes mots (l'apostrophe droite de la base à la place de la typographique).
+ *  `refusAttendu` : la clé du refus de REFUS_DU_RETRAIT, ou nul (le retrait doit passer, la trace écrite). */
+async function retraitConfronte(geste: string, d: string, controleId: string, refusAttendu: keyof typeof REFUS_DU_RETRAIT | null, libelleDuCompte: string) {
+  const lu = lire(d)
+  const k = lu.controles.find((x) => x.id === controleId)
+  if (!k) { verdict(geste, 'DÉFAUT', 'le contrôle n’est plus au dossier'); return null }
+  const ids = k.source_fichier === null ? [] : lu.lignes.filter((x) => x.compte_bancaire_id === k.compte_bancaire_id && x.source_fichier === k.source_fichier).map((x) => x.id)
+  brancherLaPoche(adresse!, CHEF)
+  const citations = await lireLesCitationsDuRetrait(d, ids)
+  if (citations === null) { verdict(geste, 'DÉFAUT', 'ce qui cite les mouvements ne se lit pas en entier'); return null }
+  const juge = jugerLeRetrait(k, { controles: lu.controles, lignes: lu.lignes, frontiere: frontiereDeValidation(valides(lu)) }, citations)
+  brancherLaPoche(adresse!, CHEF)
+  const base = await retirerLImportDuReleve(d, k, juge.mouvements.length)
+  const enBase = base.error ? `${base.error.code ?? ''} ${base.error.message}` : null
+  if (refusAttendu === null) {
+    if (juge.refus !== null || enBase !== null) {
+      verdict(geste, 'DÉFAUT', `écran « ${juge.refus ?? 'offert'} » ; base « ${enBase ?? JSON.stringify(base.data)} »`)
+      return null
+    }
+    const apres = lire(d)
+    const trace = JSON.parse(requete(`select coalesce(json_agg(json_build_object('compte', compte_bancaire_id, 'libelle', compte_libelle, 'mouvements', mouvements, 'par', retire_par, 'imports', imports, 'somme', somme_des_mouvements)), '[]') from retraits_d_imports_de_releve where dossier_id = '${d}' and source_fichier = ${lit(k.source_fichier)} and periode_debut = '${k.periode_debut}'`)) as { compte: string; libelle: string; mouvements: number; par: string; imports: number; somme: number }[]
+    const parti = base.data?.mouvements === ids.length && !apres.controles.some((x) => x.id === k.id)
+      && !apres.lignes.some((x) => x.compte_bancaire_id === k.compte_bancaire_id && x.source_fichier === k.source_fichier)
+      && trace.length === 1 && trace[0].compte === k.compte_bancaire_id && trace[0].libelle === libelleDuCompte && trace[0].par === CHEF
+      && trace[0].mouvements === ids.length && C(trace[0].somme) === juge.sommeCentimes
+    console.log(`    la confirmation : « ${confirmationDuRetraitDeLImport(juge, libelleDuCompte).replaceAll('\n', ' ')} »`)
+    attendu(geste, parti, `retrait ${JSON.stringify(base.data)} ; trace ${JSON.stringify(trace)}`, `écran : offert, ${juge.mouvements.length} mouvement(s) ; base : ${JSON.stringify(base.data)} ; trace ${JSON.stringify(trace)}`)
+    return { k, juge }
+  }
+  const gabarit = new RegExp(`^${REFUS_DU_RETRAIT[refusAttendu].split('%').map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+?')}$`, 's')
+  const motsDeLaBase = juge.refus?.replaceAll('’', "'") ?? null
+  if (juge.refus === null) verdict(geste, 'DÉFAUT', `l’écran OFFRE le retrait ; la base « ${enBase ?? 'ACCEPTE'} »`)
+  else if (enBase === null) verdict(geste, 'DÉFAUT', `l’écran refuse (« ${juge.refus} »), la base ACCEPTE`)
+  else if (!gabarit.test(juge.refus)) verdict(geste, 'DÉFAUT', `l’écran refuse sous un autre motif que ${refusAttendu} : « ${juge.refus} »`)
+  else if (base.error?.code !== '23514' || base.error.message !== motsDeLaBase) verdict(geste, 'DÉFAUT', `l’écran « ${juge.refus} », la base « ${enBase} »`)
+  else verdict(geste, 'REFUSÉ', `${refusAttendu} : « ${juge.refus} » (base 23514, aux mêmes mots)`)
+  return { k, juge }
+}
+
+/** B4, l'année 2026 : un fichier par mois et par compte (juillet du second repris du 25/06, ses frais du 28/06 reconnus au relevé de
+ *  juin), les pièces associées, le virement entre comptes et les recettes classées ; puis le relevé de mai du PRINCIPAL importé sous
+ *  le second compte, au milieu d'une année déjà rapprochée ; chaque refus de « Retirer cet import » provoqué par l'écran et confronté
+ *  à la base ; le retrait ; le même fichier sous le bon compte, sans le renommer. Rend faux quand le parcours ne peut pas continuer. */
+async function anneeAvecUnRetrait(etiquette: string, d: string, P: string, S: string, libelleS: string, debut: { principal: number; second: number }, p26: Prevus): Promise<boolean> {
+  const dernierJour = (m: number) => new Date(Date.UTC(2026, m, 0)).toISOString().slice(0, 10)
+  const cumul = (ops: readonly OperationDuFichier[], depart: number, garde: (o: OperationDuFichier) => boolean) => Math.round((depart + somme(ops.filter(garde))) * 100) / 100
+  const fichier = (role: 'principal' | 'second', m: number, du = `2026-${deux(m)}-01`) => {
+    const ops = role === 'principal' ? p26.principal : p26.second
+    const depart = role === 'principal' ? debut.principal : debut.second
+    const au = dernierJour(m)
+    return { nom: `${role}-2026-${deux(m)}-${RUN}.csv`, octets: csvCaisseEpargne({ du, au, soldeDebut: cumul(ops, depart, (o) => o.date < du), soldeFin: cumul(ops, depart, (o) => o.date <= au), operations: ops.filter((o) => o.date >= du && o.date <= au) }) }
+  }
+  const controleDe = (nom: string, compte: string) => lire(d).controles.find((k) => k.source_fichier === nom && k.compte_bancaire_id === compte)
+  const neTiennentPlus = () => {
+    const lu = lire(d)
+    const dits = relevesQuiNeTiennentPlus(lu.comptes.map((c) => ({ nom: c.libelle, lignes: lu.lignes.filter((l) => l.compte_bancaire_id === c.id), controles: lu.controles.filter((k) => k.compte_bancaire_id === c.id) })))
+    return dits === null ? ['(lecture incomplète)'] : dits.map((r) => r.controle.source_fichier ?? r.controle.id).sort()
+  }
+  // 8. Les relevés de l'année, mois par mois, le principal sans mai.
+  const fautes: string[] = []
+  let doublonsDeJuillet = -1
+  for (let m = 1; m <= 12; m++) {
+    const f = fichier('second', m, m === 7 ? '2026-06-25' : undefined)
+    const r = await importer(d, f.nom, f.octets, S)
+    if (r.erreur !== null) fautes.push(`${f.nom} : ${r.erreur}`)
+    if (m === 7 && r.lecture.refus === null) doublonsDeJuillet = r.lecture.doublons
+  }
+  attendu(`${etiquette} 8. les douze relevés de 2026 du second compte, un par mois (juillet repris du 25/06 : ses frais du 28/06 déjà au relevé de juin)`, fautes.length === 0 && doublonsDeJuillet === 1, fautes.join(' | ') || `juillet : ${doublonsDeJuillet} double(s)`)
+  fautes.length = 0
+  for (const m of [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12]) {
+    const f = fichier('principal', m)
+    const r = await importer(d, f.nom, f.octets, P)
+    if (r.erreur !== null) fautes.push(`${f.nom} : ${r.erreur}`)
+  }
+  attendu(`${etiquette} 8. onze relevés de 2026 du principal, un par mois (mai pas encore)`, fautes.length === 0, fautes.join(' | '))
+  attendu(`${etiquette} 8. tous les relevés tiennent`, neTiennentPlus().length === 0, neTiennentPlus().join(', '))
+  // 8a. Deux refus avant que l'année soit rapprochée : un relevé de 2025, validée ; juin du second, dont juillet compte les frais du 28.
+  for (const nom of [`second-2025-${RUN}.csv`]) {
+    const k = controleDe(nom, S)
+    if (k) await retraitConfronte(`${etiquette} 8a. « Retirer cet import » sur un relevé de 2025, exercice validé`, d, k.id, 'valide', libelleS)
+    else verdict(`${etiquette} 8a. le relevé de 2025`, 'DÉFAUT', 'son contrôle manque')
+  }
+  {
+    const k = controleDe(fichier('second', 6).nom, S)!
+    const r = await retraitConfronte(`${etiquette} 8a. « Retirer cet import » sur juin du second : juillet ne tiendrait plus`, d, k.id, 'unPerdu', libelleS)
+    if (r && r.juge.refus !== null && !r.juge.refus.includes(fichier('second', 7).nom)) verdict(`${etiquette} 8a. le refus nomme juillet`, 'DÉFAUT', r.juge.refus)
+  }
+  // 8b. L'année rapprochée : les pièces de 2026, le virement de juin entre les comptes, les recettes classées.
+  attendu(`${etiquette} 8b. « Associer » les pièces de 2026, mois par mois`, (await piecesDe(d, 2026)) === 0, 'des refus')
+  const v6 = await virementInterne(d, 2026)
+  attendu(`${etiquette} 8b. le virement du 10/06/2026 entre les deux comptes`, v6.ok, v6.refus, String(v6.data ?? ''))
+  attendu(`${etiquette} 8b. le classement des recettes et des frais de 2026`, (await classerLesLibres(d, `${etiquette} 2026`)) === 0, 'des refus')
+  // 8c. L'erreur : le relevé de MAI du principal importé sous le second compte. Rien ne l'arrête (un CSV ne dit pas son compte) ; ses
+  // mouvements entrent dans un mois que le relevé de mai du second couvre : ni l'un ni l'autre ne tient plus.
+  const mai = fichier('principal', 5)
+  const faux = await importer(d, mai.nom, mai.octets, S)
+  attendu(`${etiquette} 8c. le relevé de mai du principal importé sous le second compte : l’écran et la base l’acceptent`, faux.erreur === null, faux.erreur ?? '')
+  {
+    const dits = neTiennentPlus()
+    const attendus = [fichier('second', 5).nom, mai.nom].sort()
+    verdict(`${etiquette} 8c. la carte « Un relevé ne tient plus » nomme les deux relevés de mai du second compte`, JSON.stringify(dits) === JSON.stringify(attendus) ? 'DIT' : 'DÉFAUT', dits.join(', '))
+  }
+  const kFaux = controleDe(mai.nom, S)
+  if (!kFaux) { verdict(`${etiquette} 8c. le contrôle du relevé importé sous le second compte`, 'DÉFAUT', 'absent'); return false }
+  // 8d. Le même fichier sous le bon compte : l'écran le refuse (son nom est pris), la base aussi (`poser_compte_bancaire`).
+  {
+    const r = await importer(d, mai.nom, mai.octets, P)
+    const dit = r.lecture.refus
+    brancherLaPoche(adresse!, CHEF)
+    const { error } = await poche.from('lignes_bancaires').insert({ dossier_id: d, compte_bancaire_id: P, date: '2026-05-05', libelle: 'VIR CPAM HONORAIRES 05', montant: 2500, statut: 'non_rapprochee', source_fichier: mai.nom })
+    confronter(`${etiquette} 8d. le même fichier sous le bon compte, avant le retrait`, dit, issueDe(error as never), true)
+    const remede = RETRAIT_D_UN_IMPORT_PREVU ? /retirez d’abord cet import \(carte « Relevés importés »/ : /renommez le fichier/
+    if (dit !== null) verdict(`${etiquette} 8d. le refus dit le remède ${RETRAIT_D_UN_IMPORT_PREVU ? '(le drapeau levé : retirer l’import)' : '(le drapeau baissé : renommer)'}`, remede.test(dit) ? 'DIT' : 'DÉFAUT', dit)
+  }
+  // 8e. Chaque refus du retrait, provoqué par un geste de l'application, puis le geste défait par l'application.
+  const duFaux = () => lire(d).lignes.find((l) => l.source_fichier === mai.nom && l.compte_bancaire_id === S && l.libelle === 'VIR CPAM HONORAIRES 05')!
+  {
+    // Un mouvement du même nom entré par un AUTRE import, hors de la période du relevé (un fichier du même nom sans ses soldes).
+    brancherLaPoche(adresse!, CHEF)
+    const ajout = await poche.from('lignes_bancaires').insert({ dossier_id: d, compte_bancaire_id: S, date: '2026-08-20', libelle: 'VIR CPAM REGULARISATION', montant: 10, statut: 'non_rapprochee', source_fichier: mai.nom }).select('id, statut').maybeSingle()
+    if (ajout.error || !ajout.data) verdict(`${etiquette} 8e. un mouvement du même nom, d’un autre import`, 'DÉFAUT', `l’insertion : ${ajout.error?.message ?? 'aucune ligne'}`)
+    else {
+      await retraitConfronte(`${etiquette} 8e. « Retirer cet import » : un mouvement de son nom entré par un autre import, en août`, d, kFaux.id, 'unHors', libelleS)
+      const r = await retirerLeMouvement(d, ajout.data as never)
+      attendu(`${etiquette} 8e. ce mouvement retiré par « Retirer ce mouvement »`, r.error === null && r.data !== null, r.error?.message ?? 'aucune ligne')
+    }
+  }
+  {
+    const l = duFaux()
+    const a = await affecter(d, l, cat('ventes_prestations'))
+    if (!a.ok) verdict(`${etiquette} 8e. le crédit de mai classé en recette`, 'DÉFAUT', a.refus)
+    else {
+      await retraitConfronte(`${etiquette} 8e. « Retirer cet import » : son crédit classé en recette (rapproché ou classé, écrit)`, d, kFaux.id, 'unLie', libelleS)
+      const r = await rpc('retirer_affectation_mouvement_bancaire', { p_ligne_bancaire_id: l.id })
+      attendu(`${etiquette} 8e. l’affectation retirée (« Annuler »)`, r.ok, r.refus)
+    }
+  }
+  {
+    const l = duFaux()
+    const p = await rpc('ecrire_precision_mouvement', argumentsDeLaPrecision(d, l.id, 'De quel compte est ce virement ?'))
+    if (!p.ok) verdict(`${etiquette} 8e. la question au client sur le crédit de mai`, 'DÉFAUT', p.refus)
+    else {
+      await retraitConfronte(`${etiquette} 8e. « Retirer cet import » : une question au client sur son crédit`, d, kFaux.id, 'unCite', libelleS)
+      brancherLaPoche(adresse!, CHEF)
+      const id = requete(`select id from precisions_mouvements where ligne_bancaire_id = '${l.id}'`)
+      const { data, error } = await poche.from('precisions_mouvements').delete().eq('id', id).eq('dossier_id', d).select('id').maybeSingle()
+      attendu(`${etiquette} 8e. la question supprimée (« Supprimer ce message »)`, !error && data !== null, error?.message ?? 'rien supprimé')
+    }
+  }
+  // 8f. Le retrait, puis la même lecture une seconde fois.
+  const fait = await retraitConfronte(`${etiquette} 8f. « Retirer cet import » : le contrôle et son mouvement retirés d’un geste, la trace écrite`, d, kFaux.id, null, libelleS)
+  if (!fait) return false
+  {
+    brancherLaPoche(adresse!, CHEF)
+    const encore = await retirerLImportDuReleve(d, fait.k, fait.juge.mouvements.length)
+    attendu(`${etiquette} 8f. la même lecture une seconde fois : refusée, aux mots que l’écran redit`, encore.error?.message === REFUS_DU_RETRAIT.plusCeluiLu.replaceAll('’', "'"), `refus : ${encore.error?.message ?? 'AUCUN'}`)
+  }
+  attendu(`${etiquette} 8f. après le retrait, tous les relevés tiennent (mai du second de nouveau)`, neTiennentPlus().length === 0, neTiennentPlus().join(', '))
+  // 8g. Le même fichier sous le bon compte, sans le renommer ; mai classé.
+  const bon = await importer(d, mai.nom, mai.octets, P)
+  const kBon = controleDe(mai.nom, P)
+  attendu(`${etiquette} 8g. le même fichier sous le principal, sans le renommer : importé, contrôlé`, bon.erreur === null && kBon !== undefined && kBon.coherent, bon.erreur ?? 'sans contrôle cohérent')
+  attendu(`${etiquette} 8g. tous les relevés des deux comptes tiennent`, neTiennentPlus().length === 0, neTiennentPlus().join(', '))
+  attendu(`${etiquette} 8g. le crédit de mai classé, sur le principal`, (await classerLesLibres(d, `${etiquette} mai`)) === 0, 'des refus')
+  return true
+}
+
+/** B4 bis : les deux refus que l'année ne provoque pas — un relevé de la connexion bancaire, un contrôle sans nom de fichier —, dans
+ *  un dossier à un compte ; l'état posé en superutilisateur (la connexion bancaire écrit par son Edge Function ; un contrôle sans nom
+ *  n'est plus écrit par l'import d'aujourd'hui), le jugement et le refus par l'application et la base. */
+async function casLimitesDuRetrait() {
+  console.log('\n══ B4 bis. LE RETRAIT : LA CONNEXION BANCAIRE, UN CONTRÔLE SANS NOM')
+  const d = await nouveauDossier('RETRAIT CAS LIMITES', '2018-01-01')
+  const P = (await ficheCreer(d, { libelle: 'Compte courant', ouvertLe: '2018-01-01' })).id!
+  const nom = `limite-2026-03-${RUN}.csv`
+  const im = await importer(d, nom, csvCaisseEpargne({ du: '2026-03-01', au: '2026-03-31', soldeDebut: 1000, soldeFin: 1380, operations: [{ date: '2026-03-04', libelle: 'VIR CPAM', montant: 400 }, { date: '2026-03-20', libelle: 'FRAIS', montant: -20 }] }), P)
+  attendu('B4 bis 1. un relevé de mars importé', im.erreur === null, im.erreur ?? '')
+  const k = lire(d).controles.find((x) => x.source_fichier === nom)!
+  requete(`update lignes_bancaires set id_externe = 'EXT-${RUN}-1' where dossier_id = '${d}' and source_fichier = ${lit(nom)} and libelle = 'VIR CPAM'`)
+  await retraitConfronte('B4 bis 2. « Retirer cet import » : un mouvement reçu de la connexion bancaire', d, k.id, 'connexion', 'Compte courant')
+  requete(`update lignes_bancaires set id_externe = null where dossier_id = '${d}' and source_fichier = ${lit(nom)}`)
+  const sansNom = requete(`insert into controles_releves_bancaires (dossier_id, compte_bancaire_id, source_fichier, solde_initial, solde_final, somme_mouvements, ecart, coherent, periode_debut, periode_fin, convention_du_solde) values ('${d}', '${P}', null, 1380, 1380, 0, 0, true, '2026-04-01', '2026-04-30', 'matin') returning id`)
+  await retraitConfronte('B4 bis 3. « Retirer cet import » : un contrôle sans nom de fichier', d, sansNom, 'sansNom', 'Compte courant')
+  await retraitConfronte('B4 bis 4. « Retirer cet import » du relevé de mars, rien ne le retient', d, k.id, null, 'Compte courant')
+}
+
+if (joue('B')) await deuxComptes('B. DEUX COMPTES, LE SECOND AU 512 PROPRE DEPUIS 2026 PAR LA FICHE, AVANT LES RELEVÉS', 'normal')
+if (joue('B2')) await deuxComptes('B2. L’ORDRE TARDIF : LE 512 PROPRE DEMANDÉ APRÈS LES RELEVÉS DE 2025', 'tardif')
+if (joue('B3')) await deuxComptes('B3. UN SECOND COMPTE CLOS LE 30/06/2025', 'clos')
+if (joue('B4')) {
+  if (requete(`select to_regprocedure('public.retirer_import_de_releve(uuid, uuid, date, date, integer)') is not null`) === 't') {
+    await deuxComptes('B4. UN RELEVÉ DE MAI 2026 IMPORTÉ SOUS LE MAUVAIS COMPTE, RETIRÉ (LA PRÉPARÉE N° 128) PUIS RÉIMPORTÉ', 'retrait')
+    await casLimitesDuRetrait()
+  } else verdict('B4. le retrait d’un import (la préparée n° 128)', 'DIT', 'la préparée n° 128 n’est pas en base : B4 ne se joue pas')
+}
 
 // ── Le compte rendu ───────────────────────────────────────────────────────────────────────────────────────────────────
 const parGenre = new Map<Genre, number>()
