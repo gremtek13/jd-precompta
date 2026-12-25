@@ -13,7 +13,7 @@ import {
 import type { SourcesDuChiffreDAffaires } from './hausseDuChiffreDAffaires'
 import { NATURE_TAXABLE_PREVUE, RESERVE_DES_RECETTES_TAXABLES } from './franchiseDesRecettesTaxables'
 import { chiffresDeLaFranchise } from './soinsRemboursesDeLaFranchise'
-import { SANS_FACTURE_SOURCE, ventesFactureesVides } from '../test/ventesFacturees'
+import { SANS_FACTURE_SOURCE, SANS_VIREMENT_MIXTE, ventesFactureesVides } from '../test/ventesFacturees'
 import {
   piecesPasEncoreAttendues, pointsDeLaChecklist, pointsDuParametrageDUnDossierNeuf, pointsSousLesModules, type ContexteDeLaChecklist, type DonneesDeLaChecklist,
 } from './pointsDeLaChecklist'
@@ -32,6 +32,11 @@ import { PLAN_PAR_DEFAUT } from './planComptable'
 import { CAISSE_PAS_EN_BASE } from './controlesDeLaCaisse'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../test/modeles'
 import { LIBELLE_DEJA_PAYEES_SANS_ENCAISSEMENT } from './dejaPayeesSansEncaissement'
+import { LIBELLE_DU_POINT_DES_LIBELLES } from './libellesARegenererEnSante'
+import { lignesPourPiece } from './ecritures'
+import { paiementsDesPieces } from './rattachement'
+import { banquesDuDossier } from './banqueDuMouvement'
+import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
 import { facture as factureCii } from '../test/facturesCii'
 
 // Les points de la Vue d'ensemble, sortis de ChecklistTab (ligne 41, étape R3) : `ChecklistTab.test.tsx` garde ce que
@@ -78,7 +83,7 @@ afterEach(() => { drapeau.leve = null; drapeauDesNatures.leve = null; drapeauTax
 function donnees(o: Partial<DonneesDeLaChecklist>): DonneesDeLaChecklist {
   return {
       notesDeFrais: { etat: 'sans_objet' as const }, facturesDejaPayees: { etat: 'sans_objet' as const },
-      bordereauxDeposes: null, numerosDeSecuriteSociale: null, facturesHorsPlateforme: null, franchise: null, fichesHorsDeFrance: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, partsDesBiens: PARTS_DES_BIENS_DES_CONTROLES_ABSENTES, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: SORTIES_ABSENTES, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET,
+      bordereauxDeposes: null, numerosDeSecuriteSociale: null, facturesHorsPlateforme: null, libellesARegenererEnSante: null, franchise: null, fichesHorsDeFrance: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, partsDesBiens: PARTS_DES_BIENS_DES_CONTROLES_ABSENTES, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: SORTIES_ABSENTES, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET,
     piecesValidees: [], piecesAValider: [], cotisations: [], lignes: [], relevesIncoherents: [], controlesReleves: [], comptesBancaires: { etat: 'sans_objet' }, doublonsTexte: [], immobilisations: [],
     natures: [], categories: [], ecritures: [], emprunts: [], ventilations: [], ventilationsPartielles: false, reglements: [],
     reglementsPartiels: false, paiementsPartiels: false, lettragesManuels: [], vehicules: [], declarationsTva: [],
@@ -2401,5 +2406,97 @@ describe('pointsDeLaChecklist — les parts professionnelles des biens à repren
   it('illisibles : dit, sans compte, en attention', () => {
     expect(pointDe(donnees({ partsDesBiens: { etat: 'illisibles', motif: 'Les parts n’ont pas été lues.' } })))
       .toMatchObject({ label: 'Les parts n’ont pas été lues.', sansNombre: true, severite: 'attention' })
+  })
+})
+
+// PATIENT-FEC-Q2 (A) : les pièces « autre » d'un dossier de santé dont l'écriture garde un libellé d'avant la règle du tiers
+// (lib/libellesARegenererEnSante.ts) ; le point n'existe que ses entrées données (le drapeau levé, `pointDesLibellesSelon`), en
+// attention, un compte de pièces vers Écritures, muet sur une lecture partielle. Le brouillon d'hier est COMPOSÉ par la génération
+// elle-même, la règle d'hier (le tiers au libellé) : à jour pour tout le reste, seul son libellé diffère. Données FICTIVES.
+describe('pointsDeLaChecklist — les libellés d’avant la règle du tiers en santé (PATIENT-FEC-Q2)', () => {
+  const ID = 'libelles-a-regenerer-en-sante'
+  const SANTE = { regle: { etat: 'regle' as const, sante: true }, nonLue: null }
+  const DIVERS: Categorie = { id: 'c-divers', dossier_id: null, code: 'divers', libelle: 'Divers', ordre: 1, compte_comptable: '628000', poste_2035: 'Autres frais divers de gestion' }
+  const piece = (o: Partial<Piece>): Piece => ({
+    id: 'pa', dossier_id: 'd1', uploaded_by: null, source: 'upload', storage_path: 'd1/pa.pdf', nom_fichier: 'pa.pdf', storage_hash: null,
+    date_piece: '2026-03-05', tiers: 'TIERS FICTIF 140', montant_ht: 50, montant_tva: 0, montant_ttc: 50, devise: 'EUR', montant_devise: null,
+    taux_change: null, conversion_source: null, categorie_id: 'c-divers', sous_dossier_id: null, type_piece: 'autre', statut: 'validee',
+    confiance: null, superpdp_invoice_id: null, flux_hote: null, flux_id: null, lisible_path: null, identite_numero: null,
+    identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, part_personnelle_centimes: null, vente_hors_des_factures: false,
+    created_at: '2026-03-06T09:00:00Z', updated_at: '2026-03-06T09:00:00Z', ...o,
+  })
+  const ecriture = (o: Partial<EcritureBrouillon>): EcritureBrouillon => ({
+    id: 'e1', dossier_id: 'd1', piece_id: 'pa', ligne_bancaire_id: null, date: '2026-03-05', compte: '628000', libelle: 'TIERS FICTIF 140',
+    montant: 50, sens: 'debit', statut: 'proposee', created_at: '2026-03-06T10:00:00Z', immobilisation_id: null, vehicule_id: null,
+    declaration_tva_id: null, cotisation_id: null, encaissement_id: null, facture_id: null, valide_le: null, journal_code: null,
+    numero_ecriture: null, piece_ref: null, piece_date: null, compte_lib: null, comp_aux_num: null, comp_aux_lib: null,
+    date_reglement: null, mode_reglement: null, nature_operation: null, poste_rattache: null, identification_client: null, ...o,
+  })
+  // La pièce payée par un mouvement rapproché, et ce que la génération en écrivait hier, ligne par ligne.
+  const brouillonDHier = (p: Piece, paiement: LigneBancaire, prefixe: string): EcritureBrouillon[] =>
+    lignesPourPiece('d1', p, { compte: '628000', immobilisation: false }, CONTEXTE.assujettiTva,
+      paiementsDesPieces([paiement], [], SANS_VIREMENT_MIXTE, []).get(p.id) ?? [], CONTEXTE.modele,
+      banquesDuDossier({ etat: 'sans_objet' }, CONTEXTE.modele.plan), PARTS_PERSONNELLES_ABSENTES)
+      .map((l, i) => ecriture({ ...l, id: `${prefixe}${i}`, ligne_bancaire_id: l.ligne_bancaire_id ?? null }))
+  const PAIEMENT = ligne({ id: 'm1', statut: 'rapprochee', piece_id: 'pa', montant: -50, date: '2026-03-20' })
+  const jeu = (o: Partial<DonneesDeLaChecklist>) => donnees({
+    piecesValidees: [piece({})], categories: [DIVERS], lignes: [PAIEMENT], ecritures: brouillonDHier(piece({}), PAIEMENT, 'e'), ...o,
+  })
+  const point = (d: DonneesDeLaChecklist, c: ContexteDeLaChecklist = CONTEXTE) => pointsDeLaChecklist(d, c).tousLesPointsATraiter.find((p) => p.id === ID)
+  const nb = (d: DonneesDeLaChecklist, id: string, c: ContexteDeLaChecklist = CONTEXTE) =>
+    pointsDeLaChecklist(d, c).tousLesPointsATraiter.find((p) => p.id === id)?.nb
+
+  it('le jeu : le brouillon d’hier est à jour pour tout ce que le contrôle des écritures compare, et porte le tiers', () => {
+    const d = jeu({})
+    expect(d.ecritures.length).toBeGreaterThan(1)
+    expect(d.ecritures.every((e) => e.libelle === 'TIERS FICTIF 140')).toBe(true)
+    expect(nb(d, 'desynchronisees')).toBe(0)
+  })
+
+  it('le drapeau baissé (des entrées nulles), le point n’est pas dans la liste, et la liste ne change en rien d’autre', () => {
+    const baisse = pointsDeLaChecklist(jeu({ libellesARegenererEnSante: null }), CONTEXTE)
+    const leve = pointsDeLaChecklist(jeu({ libellesARegenererEnSante: { tiers: SANTE, incompletes: null } }), CONTEXTE)
+    expect(baisse.tousLesPointsATraiter.map((p) => p.id)).not.toContain(ID)
+    expect(leve.tousLesPointsATraiter.filter((p) => p.id !== ID)).toEqual(baisse.tousLesPointsATraiter)
+    expect(leve.pointsATraiter.filter((p) => p.id !== ID)).toEqual(baisse.pointsATraiter)
+  })
+
+  it('levé : un compte de pièces, en attention, vers Écritures ; le libellé ne nomme personne', () => {
+    const p = point(jeu({ libellesARegenererEnSante: { tiers: SANTE, incompletes: null } }))
+    expect(p).toMatchObject({ nb: 1, severite: 'attention', cible: 'ecritures', action: 'Régénérer ces écritures', label: formeDuGroupe(1, LIBELLE_DU_POINT_DES_LIBELLES) })
+    expect(p?.detail).toBeUndefined()
+    expect(JSON.stringify(p)).not.toMatch(/TIERS|FICTIF/)
+  })
+
+  it('le libellé d’aujourd’hui ne compte pas ; une pièce déjà « à régénérer » n’est dite qu’une fois, là', () => {
+    const aJour = jeu({}).ecritures.map((e) => ({ ...e, libelle: 'Pièce du 05/03/2026' }))
+    expect(point(jeu({ libellesARegenererEnSante: { tiers: SANTE, incompletes: null }, ecritures: aJour }))?.nb).toBe(0)
+    // Le montant changé depuis : la pièce est « à régénérer », et « Régénérer » récrit aussi son libellé.
+    const change = jeu({ libellesARegenererEnSante: { tiers: SANTE, incompletes: null }, piecesValidees: [piece({ montant_ht: 40, montant_ttc: 40 })], lignes: [{ ...PAIEMENT, montant: -40 }] })
+    expect(nb(change, 'desynchronisees')).toBe(1)
+    expect(nb(change, ID)).toBe(0)
+  })
+
+  it('muet sur une lecture partielle ou une règle pas encore lue ; rien hors d’un dossier de santé', () => {
+    expect(point(jeu({ libellesARegenererEnSante: { tiers: SANTE, incompletes: 'le brouillon : 1 lue sur 2' } }))?.nb).toBe(0)
+    expect(point(jeu({ libellesARegenererEnSante: { tiers: { ...SANTE, nonLue: 'pas encore lu' }, incompletes: null } }))?.nb).toBe(0)
+    expect(point(jeu({ libellesARegenererEnSante: { tiers: { regle: { etat: 'regle', sante: false }, nonLue: null }, incompletes: null } }))?.nb).toBe(0)
+  })
+
+  it('une ligne d’un exercice validé se dit à part, dans le détail, jamais comptée ; ce que l’ouverture précède se tait', () => {
+    const ancienne = piece({ id: 'pb', date_piece: '2025-11-02' })
+    const payeeEn2025 = ligne({ id: 'm2', statut: 'rapprochee', piece_id: 'pb', montant: -50, date: '2025-11-10' })
+    const d = jeu({
+      libellesARegenererEnSante: { tiers: SANTE, incompletes: null }, piecesValidees: [piece({}), ancienne], lignes: [PAIEMENT, payeeEn2025],
+      ecritures: [...brouillonDHier(piece({}), PAIEMENT, 'e'), ...brouillonDHier(ancienne, payeeEn2025, 'f')],
+    })
+    const p = point(d, { ...CONTEXTE, frontiere: '2025-12-31', anneesValidees: [2025] })
+    expect(p?.nb).toBe(1)
+    expect(p?.detail).toMatch(/^2 lignes d’un exercice validé gardent aussi un libellé d’avant la règle \(1 pièce\)/)
+    expect(point(jeu({ libellesARegenererEnSante: { tiers: SANTE, incompletes: null }, ouverture: { date: '2026-06-01', solde: 0 } }))?.nb).toBe(0)
+    // Une ouverture lue en partie ne tait rien.
+    expect(point(jeu({
+      libellesARegenererEnSante: { tiers: SANTE, incompletes: null }, ouverture: { date: '2026-06-01', solde: 0 }, ouvertureIncomplete: 'coupée',
+    }))?.nb).toBe(1)
   })
 })

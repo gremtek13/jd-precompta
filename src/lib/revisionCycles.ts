@@ -458,6 +458,9 @@ export const CONTROLES_HORS_CYCLE: Readonly<Record<string, string>> = {
   // TVACMP-Q2 (B) : la Vue d'ensemble seule lit les fiches des achats hors de France d'un dossier exonéré ou en franchise.
   'autoliquidation-hors-de-france': 'une déclaration que le dossier doit (la TVA d’un service acheté hors de France, autoliquidée), '
     + 'pas le contrôle d’un compte : la Vue d’ensemble seule lit les fiches des achats hors de France, et rien ne s’écrit',
+  // PATIENT-FEC-Q2 (A) : la Vue d'ensemble seule le dit (la révision ne tient pas la règle du tiers, et lui passe nul).
+  'libelles-a-regenerer-en-sante': 'le libellé d’écritures qu’une règle d’aujourd’hui écrirait autrement (le tiers d’une pièce « autre » '
+    + 'd’un dossier de santé), pas le contrôle d’un compte : la Vue d’ensemble seule le dit, et « Régénérer » (Écritures) le récrit',
   // L'état préparatoire de la DAS2 (lib/etatDas2.ts) : un rappel déclaratif sur l'année d'avant, jamais un solde à revoir.
   'das2-a-deposer': 'un rappel de déclaration (la DAS2 de l’année d’avant), pas le contrôle d’un compte : l’état '
     + 'préparatoire est dans l’onglet Clôture',

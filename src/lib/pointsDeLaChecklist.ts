@@ -31,6 +31,9 @@ import { idsMouvementsJustifiesParLeReleve, mouvementsAffectes, mouvementsAffect
 import { virementsPersonnelsAEcrire } from './virementPersonnel'
 import { horsDeLAvantOuverture } from './avantLOuverture'
 import { mouvementsRapprochesSansContrepartie } from './rapprochesSansContrepartie'
+import {
+  detailDesLibellesFiges, LIBELLE_DU_POINT_DES_LIBELLES, libellesARegenererEnSante, type PointDesLibellesARegenerer,
+} from './libellesARegenererEnSante'
 import { couvertureDuReleve, echeancesDesynchronisees, echeancesNonRapprochees } from './echeanceEmprunt'
 import { cotisationsAEcrire, rapprochementsCotisationRefuses } from './cotisationRapprochee'
 import { cotisationsClasseesParCategorie, detailDesCotisationsClassees } from './cotisationsClasseesParCategorie'
@@ -355,6 +358,11 @@ export interface DonneesDeLaChecklist {
   // recherche du cabinet, faite d'un clic dans la Vue d'ensemble, comme celle des bordereaux — nulle tant qu'elle n'est pas faite,
   // muette lue en partie. Sans valeur par défaut.
   facturesHorsPlateforme: RechercheHorsPlateforme | null
+  // LES LIBELLÉS D'AVANT LA RÈGLE DU TIERS EN SANTÉ (PATIENT-FEC-Q2 (A) ; lib/libellesARegenererEnSante.ts) : la règle du tiers telle
+  // que l'écran la tient et le motif d'une lecture du dossier qui n'est pas entière, ou rien. NULS le drapeau
+  // `LIBELLES_A_REGENERER_EN_SANTE_PREVUS` baissé (`pointDesLibellesSelon`), et chez un appelant qui ne tient pas la règle (la
+  // révision) : aucun point de plus, la liste est celle d'hier. Sans valeur par défaut.
+  libellesARegenererEnSante: PointDesLibellesARegenerer | null
   // LES RECETTES QUE LA FRANCHISE EN BASE CONFRONTE À SES SEUILS (TVA-179 à TVA-182 ; lib/seuilsDeLaFranchise.ts), lues par la Vue
   // d'ensemble pour un dossier en franchise seulement (lib/seuilsDeLaFranchiseLecture.ts) ; nulles ailleurs, et dans la révision.
   // Le drapeau `NATURES_ET_SEUILS_PROPRES_PREVUS` levé (TVA4-Q1 (A), TVA3-Q1 (A)), la Vue d'ensemble lit à la place les recettes
@@ -645,6 +653,19 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
       : analyse.piecesDesynchronisees,
   (p) => [...(datesDesEcrituresDeLaPiece.get(p.id) ?? []), ...(paiements.get(p.id) ?? []).map((x) => x.date)], dateDeLOuverture)
   const piecesSansContrepartie = paiementsDeLaCaisseInconnus ? [] : analyse.piecesSansContrepartie
+  // LES LIBELLÉS D'AVANT LA RÈGLE DU TIERS EN SANTÉ (PATIENT-FEC-Q2 (A), lib/libellesARegenererEnSante.ts) : les pièces que la
+  // génération compose, celles que la règle tait, dont une ligne ouverte du brouillon porte un autre libellé que celui qu'elle écrit
+  // aujourd'hui. Ce que l'ouverture précède se tait (VUE-AVANTOUV-Q1 (A)), comme les écritures à régénérer. UN SEUL SIGNAL PAR PIÈCE :
+  // une pièce déjà dite « à régénérer » est écartée — « Régénérer » récrit aussi son libellé. Nul : aucun point.
+  const libellesDHier = d.libellesARegenererEnSante === null ? null : libellesARegenererEnSante({
+    ecritures, pieces: aComptabiliser.map(({ piece }) => piece), tiers: d.libellesARegenererEnSante.tiers,
+    incompletes: d.libellesARegenererEnSante.incompletes, frontiere,
+  })
+  const ditesARegenerer = new Set(piecesDesynchronisees.map((p) => p.id))
+  const piecesAuxLibellesDHier = libellesDHier?.etat === 'lu'
+    ? horsDeLAvantOuverture(libellesDHier.pieces.filter((id) => !ditesARegenerer.has(id)), (id) => datesDesEcrituresDeLaPiece.get(id) ?? [],
+      dateDeLOuverture)
+    : []
   // LES MOUVEMENTS RAPPROCHÉS SANS CONTREPARTIE (BANQUE-SANSCONTRE-Q1 (A), conception 70, § 1 ; lib/rapprochesSansContrepartie.ts) :
   // un mouvement « rapproché » d'une pièce validée dont aucune ligne du brouillon ne porte la banque — « Tout rapprocher » coupé
   // entre ses deux temps, ou une pièce que la trésorerie n'écrivait pas avant son paiement (DEMO2-Q4). Ne se jugent pas les pièces
@@ -1175,6 +1196,9 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     { id: 'devise-non-convertie', label: 'pièce[s] en devise étrangère non convertie[s] en euros', action: 'Convertir ces pièces', nb: deviseNonConvertie.length, cible: 'pieces', severite: 'erreur', detail: detailPiecesSansDate(deviseNonConvertie), exercice: datesDesPieces(deviseNonConvertie) },
     { id: 'desequilibrees', label: 'écriture[s] déséquilibrée[s]', action: 'Voir les écritures déséquilibrées', nb: groupesDesequilibres.length, cible: 'ecritures', severite: 'erreur' },
     { id: 'desynchronisees', label: 'écriture[s] à régénérer (pièce modifiée depuis)', action: 'Régénérer les écritures concernées', nb: piecesDesynchronisees.length, cible: 'ecritures', severite: 'erreur' },
+    // PATIENT-FEC-Q2 (A) : une attention, jamais un préalable — un compte de pièces, jamais un tiers ni un libellé. Le bouton mène à
+    // Écritures, dont la section « Écritures à régénérer » les liste, le même drapeau levé, avec « Régénérer ».
+    ...(libellesDHier === null ? [] : [{ id: 'libelles-a-regenerer-en-sante', label: LIBELLE_DU_POINT_DES_LIBELLES, action: 'Régénérer ces écritures', nb: piecesAuxLibellesDHier.length, cible: 'ecritures', severite: 'attention', detail: detailDesLibellesFiges(libellesDHier) } satisfies PointATraiter]),
     // Le pendant côté relevé : un mouvement affecté dont l'écriture n'est plus celle de sa catégorie.
     { id: 'affectes-perimes', label: 'mouvement[s] affecté[s] dont l’écriture ne suit plus la catégorie', action: 'Réaffecter ces mouvements', nb: affectesPerimes.length, cible: 'ecritures', severite: 'erreur' },
     // Le pendant pour un emprunt : rapprocher de nouveau l'échéance (fiche du mouvement, « Corriger le
