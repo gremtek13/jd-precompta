@@ -287,6 +287,26 @@ describe('RemedeDuReleve — une pièce proposée par le client puis écartée (
     expect(faux.suppressions).toHaveLength(1)
   })
 
+  // Relecture adverse du 25/12/2026 : levé, la lecture des propositions demande une colonne de plus ; lue en partie, elle tombe
+  // toujours du côté fermé — aucune proposition, écartée ou non, ne s'affirme d'une liste incomplète.
+  it('levé : des propositions lues en partie retiennent tout retrait, écartées comprises', async () => {
+    drapeauDesEcartees.leve = true
+    // Une proposition annoncée par le compte, aucune rendue (le faux client ne pagine pas : une ligne rendue se relirait).
+    faux.tronquees.add('justificatifs_proposes')
+    rendre()
+    expect(await screen.findAllByText(/Ce qui cite ce mouvement n’a pas pu être lu en entier/)).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: 'Retirer ce mouvement' })).toBeNull()
+  })
+
+  // Une pièce proposée, écartée, puis proposée de nouveau : la nouvelle proposition attend, et retient le retrait.
+  it('levé : une proposition écartée puis faite de nouveau retient le retrait', async () => {
+    drapeauDesEcartees.leve = true
+    faux.citations = { justificatifs_proposes: [ECARTEE, { ...QUI_ATTEND }] }
+    rendre()
+    expect(await screen.findByText(ATTENDS)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Retirer ce mouvement' })).toBeNull()
+  })
+
   it('levé : sans proposition écartée, la confirmation est celle d’hier', async () => {
     drapeauDesEcartees.leve = true
     const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(false)
