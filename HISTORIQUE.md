@@ -62573,3 +62573,14 @@ REGLGROUPE (une relecture ratée s'arrête pièce par pièce, et le message dit 
 `refusDesDatesHorsDuCompte`, la suppression d'un cabinet, les textes de PATIENT-DOC-Q2. En production, les relevés contrôlés de « Démonstration » tiennent
 tous. Reste au cabinet (SIM-COUV-Q2) : un second compte qui n'a encore aucun relevé contrôlé fait taire la projection toute l'année, sous « aucun mois
 couvert », le premier jour contrôlé étant celui du dossier. `proposer-categorie` reste à redéployer.
+
+### 25/12/2026 — LE BIEN REPRIS ET LES DEUX COMPTES ÉPROUVÉS EN BASE
+
+- `outils/repetition/bienReprisEtDeuxComptesEnBase.mts` (`lancer.mjs --bien-repris-et-deux-comptes`) joue sur une réplique, par les fonctions de l'application sous la session du chef et l'horloge du 10/02/2027, les deux parcours que le rejeu du jour J laissait non éprouvés ; 87 verdicts, aucun défaut restant.
+- A, le bien repris (première année tenue 2025, balance reprise, cumul repris au 31/12/2024, plan continué en 30/360) : CH 2025 = 1 440 €, CH 2026 jusqu'à la veille de la cession = 1 016 €, CB = 2 856 €, le prix hors de AA ; validations de 2025 et 2026, FEC jugés par `outils/fec/controleur.mjs`. Variantes : un cumul incohérent dit au 281 ; un bien repris sans balance refusé à l'écran, inséré par la base et retenu à la validation (`immos-sans-justificatif`) ; le 151 septies non calculé faute des recettes de 2024 et 2025, dit.
+- A8, un bien repris ajouté après la validation de 2025 : la base refuse (23514, l'exercice 2023 figé), l'écran se tait — BIENREPRIS2-Q1, déjà posée, constatée seulement.
+- B, deux comptes dès 2025, le second au 512 propre depuis 2026 : la validation de 2025 au relevé du 30/12 retenue sous `ouverture-suivante-retenue` aux mots de la base, acceptée au relevé du 31/12 ; l'ouverture éclatée au 512100 égale au relevé, les pièces de 2026 au 512100 (la 76) ; validation de 2026, puis sauvegarde, suppression, restauration : balance, empreintes et comptes égaux.
+- B2, l'ordre tardif : le 512 propre demandé après les relevés de 2025 se refuse à l'écran et en base (23514, mêmes mots) ; la validation retenue sous `banque-partagee-retenue`. Règle tenue, pas un défaut : la date du 512 propre se fixe à la création du compte (dit dans `docs/jour-j-premier-dossier-reel.md`, § 4.1).
+- B3, un second compte clos le 30/06/2025 : son solde viré au principal, le virement interne au 580, validation de 2025, le 512 reporté égal à la somme des relevés.
+- Défaut établi et corrigé (module) : un relevé CSV de la Caisse d'Épargne d'un seul jour (du = au) inversait ses soldes de période — la banque écrit la fin avant le début, et le tri par date de `controlerSolde` est stable ; en base, solde initial 1 918, final 1 920, écart −4, incohérent. `interpreterReleve` garde le rang de chaque solde de période et range le début avant la fin ; test vu rouge d'abord (`importReleveBanques.test.ts`).
+- Aucune migration nécessaire.
