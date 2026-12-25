@@ -80,6 +80,7 @@ import { useAnnee } from '../../context/AnneeContext'
 import { useExercicesValides } from '../../context/ExercicesValidesContext'
 import { useAuth } from '../../context/AuthContext'
 import { messageErreur } from '../../lib/messageErreur'
+import { phraseDuRefusALaGeneration, phraseDuRefusALaRegeneration } from '../../lib/refusDeLaBanquePropre'
 import { estUneCoupureDuReseau, gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { CATEGORIE_NON_MODIFIEE, categorieCommuneNonReglable, categorieReglableIci } from '../../lib/categoriesCommunes'
 import { CLASSES_DES_CATEGORIES_COMMUNES_PREVUES, CLASSES_DES_CATEGORIES_PREVUES, refusDuCompteDUneCategorie } from '../../lib/categoriesDuDossier'
@@ -709,8 +710,10 @@ export default function EcrituresTab({
       // UNE CONNEXION COUPÉE (relecture adverse du 12/12/2026) : l'insertion a pu aboutir sans que sa réponse revienne. L'écran
       // se relit AVANT de relâcher le verrou — sans quoi `enAttente` porterait encore les pièces peut-être écrites, et un second
       // clic doublerait leurs écritures ; relu sans réseau, le brouillon se dit incomplet et retient le bouton.
+      // Le 512 propre d'un second compte, que la base refuse tant que la préparée 76 n'est pas appliquée : dit en clair
+      // (lib/refusDeLaBanquePropre.ts), jamais « le plan de ce dossier tient le rôle « banque » au compte… », qui ferait régler le plan.
       const coupe = gesteDuCabinetCoupe(err, 'les écritures sont peut-être générées')
-      setError(coupe ?? messageErreur(err))
+      setError(coupe ?? phraseDuRefusALaGeneration(err, banques) ?? messageErreur(err))
       if (coupe !== null) await load()
     } finally {
       generationEnCours.current = false
@@ -1198,7 +1201,8 @@ export default function EcrituresTab({
       if (retiree) {
         setError(coupure
           ? 'L’écriture d’avant de cette pièce est retirée ; la connexion à internet s’est coupée avant la réponse sur la nouvelle : elle est peut-être écrite. L’écran est relu : une fois le réseau revenu, relancez « Régénérer » ou « Générer les écritures manquantes », selon ce qu’il propose.'
-          : `L’écriture d’avant de cette pièce est retirée, mais la nouvelle n’a pas pu s’écrire : ${messageErreur(err, 'l’écriture a été refusée.')} L’écran est relu : relancez « Régénérer » ou « Générer les écritures manquantes », selon ce qu’il propose.`)
+          : phraseDuRefusALaRegeneration(err, banques)
+            ?? `L’écriture d’avant de cette pièce est retirée, mais la nouvelle n’a pas pu s’écrire : ${messageErreur(err, 'l’écriture a été refusée.')} L’écran est relu : relancez « Régénérer » ou « Générer les écritures manquantes », selon ce qu’il propose.`)
         await load()
       } else {
         setError(gesteDuCabinetCoupe(err, 'l’écriture d’avant de cette pièce est peut-être retirée') ?? messageErreur(err))

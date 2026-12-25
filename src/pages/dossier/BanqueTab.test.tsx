@@ -73,7 +73,8 @@ const faux = vi.hoisted(() => ({
   faceALExploitant: 1 as number | null,
   // L'insertion d'une écriture refusée par la base : c'est ce qui fait dire à l'écran que l'écriture
   // de la banque n'a pas pu être créée.
-  erreurInsertionEcritures: null as string | null,
+  // Une chaîne (le message seul), ou l'erreur entière telle que PostgREST la rend, son code compris (VALID-RAPP-Q3).
+  erreurInsertionEcritures: null as string | { message: string; code: string } | null,
   // Les catégories du dossier (ligne 26.6), et les appels aux fonctions SQL de l'affectation — que le
   // faux serveur APPLIQUE au relevé, pour que la relecture montre le mouvement dans son nouvel état.
   categories: [] as Categorie[],
@@ -440,7 +441,7 @@ vi.mock('../../lib/supabase', async () => {
           return Promise.resolve(operation === 'select'
             ? { data: faux.ecritures, error: null, count: faux.ecritures.length }
             : operation === 'insert' && faux.erreurInsertionEcritures
-              ? { data: null, error: { message: faux.erreurInsertionEcritures } }
+              ? { data: null, error: typeof faux.erreurInsertionEcritures === 'string' ? { message: faux.erreurInsertionEcritures } : faux.erreurInsertionEcritures }
               : { data: null, error: null }).then(suite)
         }
         if (table === 'regles_affectation_bancaire') {
@@ -2349,6 +2350,46 @@ describe('BanqueTab — en engagement', () => {
     await act(async () => { within(volet()).getByRole('button', { name: 'Associer cette pièce' }).click() })
     await waitFor(() => expect(alerte).toHaveBeenCalledWith(
       "Le rapprochement est enregistré, mais l'écriture de contrepartie banque n'a pas pu être créée : refus simulé",
+    ))
+  })
+
+  // VALID-RAPP-Q3 (25/12/2026) : le mouvement d'un second compte au 512 propre (512100) — la contrepartie s'y écrit, et la base la
+  // refusait (23514, la garde des lignes de pièce de PC4) tant que la préparée 76 n'est pas appliquée. Le refus se dit en clair
+  // (lib/refusDeLaBanquePropre.ts), jamais « le plan de ce dossier tient le rôle « banque »… ». Comptes FICTIFS.
+  const SECOND_AU_512_PROPRE = [
+    { id: 'cb-p', libelle: 'Compte principal', principal: true, fin_d_identifiant: null, compte: null, compte_propre_depuis: null, ouvert_le: null, clos_le: null },
+    { id: 'cb-s', libelle: 'Compte pro bis', principal: false, fin_d_identifiant: null, compte: '512100', compte_propre_depuis: '2025-01-01', ouvert_le: null, clos_le: null },
+  ]
+  function surLeSecondCompte() {
+    reinitialiser()
+    faux.majImmediate = true
+    drapeauDesComptes.leve = true
+    faux.comptesBancaires = SECOND_AU_512_PROPRE
+    faux.lignes = faux.lignes.map((l) => ({ ...l, compte_bancaire_id: 'cb-s' }))
+    faux.ecritures = [{ id: 'e1', compte: '606100', ligne_bancaire_id: null }]
+  }
+  it('« Associer » sur le mouvement d’un second compte au 512 propre écrit la contrepartie à ce 512', async () => {
+    surLeSecondCompte()
+    rendre(TRESORERIE)
+    await ouvrir()
+    await act(async () => { within(volet()).getByRole('button', { name: 'Associer cette pièce' }).click() })
+    await waitFor(() => expect(faux.insertions).toContainEqual({ table: 'ecritures_brouillon', valeur: expect.objectContaining({ compte: '512100', date: '2025-06-02' }) }))
+  })
+
+  it('et le refus de la base se dit en clair : le rapprochement enregistré, la ligne de banque qui attend une mise à jour', async () => {
+    surLeSecondCompte()
+    faux.erreurInsertionEcritures = {
+      code: '23514',
+      message: 'Une ligne de pièce au compte « 512100 » : sous cette racine, le plan de ce dossier tient le rôle « banque » au compte « 512000 ».',
+    }
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    rendre(TRESORERIE)
+    await ouvrir()
+    await act(async () => { within(volet()).getByRole('button', { name: 'Associer cette pièce' }).click() })
+    await waitFor(() => expect(alerte).toHaveBeenCalledWith(
+      "Le rapprochement est enregistré, mais l'écriture de contrepartie banque n’a pas pu être créée : la base n’accepte pas encore une "
+        + 'ligne de banque au compte « 512100 », le compte propre du compte bancaire qui a payé cette pièce : elle attend une mise à jour '
+        + 'de l’application.',
     ))
   })
 

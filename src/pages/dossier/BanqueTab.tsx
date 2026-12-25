@@ -141,6 +141,7 @@ import ConnexionBancaireCard from './ConnexionBancaireCard'
 import { usePanneauDroit } from '../../lib/panneauDroit'
 import FicheMouvement from './FicheMouvement'
 import { echecDuGeste, finDePhrase, messageErreur } from '../../lib/messageErreur'
+import { motifDuRefusDeLaContrepartie, phraseDuRefusALaContrepartie } from '../../lib/refusDeLaBanquePropre'
 import { typo } from '../../lib/typographie'
 import {
   ACCES_DU_RELEVE_EN_COURS, AIDE_FILTRE_PROPOSES, ENVOIS_EN_COURS, LIBELLE_FILTRE_PROPOSES, PASTILLE_PROPOSE, etatDuFiltreProposes,
@@ -1294,6 +1295,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         await synchroniserContrepartieBanque(dossierId, pieceAuxEcritures(piece, tiersDesPieces.regle), ligne, modele, banquesDesMouvements)
       } catch (err) {
         window.alert(gesteDuCabinetCoupe(err, `le rapprochement est enregistré, ${ecritureDeBanque} peut-être créée`)
+          ?? phraseDuRefusALaContrepartie(err, banquesDesMouvements, ecritureDeBanque)
           ?? `Le rapprochement est enregistré, mais ${ecritureDeBanque} n'a pas pu être créée : ${messageErreur(err, 'raison inconnue')}`)
       }
     }
@@ -1655,7 +1657,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       } catch (err) {
         const coupee = coupure(err)
         if (coupee !== null) { window.alert(coupee); return true }
-        echecs.push(`${nomDeLaPiece(pieceAvant)} : ${messageErreur(err, 'raison inconnue')}`)
+        echecs.push(`${nomDeLaPiece(pieceAvant)} : ${motifDuRefusDeLaContrepartie(err, banquesDesMouvements, 'raison inconnue')}`)
       }
     }
     if (echecs.length > 0) {
@@ -2140,7 +2142,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
           // La pièce est validée et le mouvement rapproché ; seule la contrepartie comptable manque.
           // On le dit plutôt que de laisser croire que tout est passé.
           if (arreterSurLaCoupure(err, `« ${nom} » est validée et rapprochée, ${ecritureDeBanque} peut-être créée`)) return true
-          echecs.push(`${a.piece.tiers ?? a.piece.nom_fichier} : ${ecritureDeBanque} non créée (${messageErreur(err, 'raison inconnue')})`)
+          echecs.push(`${a.piece.tiers ?? a.piece.nom_fichier} : ${ecritureDeBanque} non créée (${motifDuRefusDeLaContrepartie(err, banquesDesMouvements, 'raison inconnue')})`)
         }
       }
       if (echecs.length > 0) {
@@ -2254,7 +2256,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       if (contrepartiesEnEchec.length > 0) {
         const premier = contrepartiesEnEchec[0] as PromiseRejectedResult
         window.alert(
-          `${contrepartiesEnEchec.length} écriture${contrepartiesEnEchec.length > 1 ? 's' : ''} ${modele.mode === 'engagement' ? 'de règlement' : 'de contrepartie banque'} n'${contrepartiesEnEchec.length > 1 ? 'ont' : 'a'} pas pu être créée${contrepartiesEnEchec.length > 1 ? 's' : ''} (${messageErreur(premier.reason, 'raison inconnue')}) — les rapprochements, eux, sont enregistrés.`,
+          `${contrepartiesEnEchec.length} écriture${contrepartiesEnEchec.length > 1 ? 's' : ''} ${modele.mode === 'engagement' ? 'de règlement' : 'de contrepartie banque'} n'${contrepartiesEnEchec.length > 1 ? 'ont' : 'a'} pas pu être créée${contrepartiesEnEchec.length > 1 ? 's' : ''} (${motifDuRefusDeLaContrepartie(premier.reason, banquesDesMouvements, 'raison inconnue')}) — les rapprochements, eux, sont enregistrés.`,
         )
       }
       return true
