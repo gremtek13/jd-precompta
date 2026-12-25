@@ -98,7 +98,8 @@ declare
   a2 constant text := '128c0000-0000-4000-8000-0000000000a2';
   jeu text; retire text; retire_et_verifie text; sous_le_bon text; relu text; rapproche text; personnel text; ecrit text;
   ventile text; assurance text; precise text; externe text; valide text; ignore text; autre text; suivant text; enchaine text;
-  troue text; affecte text; fonction text; garde text; issue text; ecrire_la_trace text;
+  troue text; affecte text; fonction text; garde text; issue text; ecrire_la_trace text; autre_lot text; autre_lot_dans text;
+  meme_lot_apres text; propose text; propose_ecarte text;
   meme_jugement constant text := $q$select 1 / (case when (select replace(regexp_replace(regexp_replace(substring(prosrc from 'case\s+when m\.statut.*?\send as raison'),
         '\mm\.', 'old.', 'g'), '\s+', ' ', 'g'), ' end as raison', ' end')
         from pg_proc where oid = 'public.retirer_import_de_releve(uuid, uuid, date, date, integer)'::regprocedure)
@@ -141,6 +142,9 @@ begin
       and not has_function_privilege('authenticated', 'public.garder_retraits_d_imports_de_releve()', 'execute'));
   issue := pg_temp.joue('select 1', meme_jugement, 'proprietaire');
   perform pg_temp.verdict('RI-A4. le jugement d''un mouvement lié, celui de la préparée 62 à la lettre (les deux corps en base)', issue, issue = 'OK');
+  issue := pg_temp.joue('select 1', $q$select 1 / (case when (select prosrc from pg_proc where oid = 'public.retirer_import_de_releve(uuid, uuid, date, date, integer)'::regprocedure)
+      ~ 'perform 1 from public\.comptes_bancaires c where c\.id = v_compte for update;' then 1 else 0 end)$q$, 'proprietaire');
+  perform pg_temp.verdict('RI-A5. le compte du contrôle verrouillé avant lui (deux retraits du même compte se suivent)', issue, issue = 'OK');
 
   -- ══ Le jeu ══
   jeu := format($q$insert into dossiers (id, nom, cabinet_id, mode_comptable) values (%L, 'ESSAI RETRAIT', %L, 'tresorerie');
@@ -224,6 +228,24 @@ begin
         values ('128c0000-0000-4000-8000-0000000000e4', %L, %L, 't.csv', 1000, 900, -100, 0, true, '2025-03-05', '2025-03-05', 'matin');$q$,
     d, c2, d, c2);
 
+  -- Un mouvement de « x.csv » entré par un AUTRE import (un autre instant d'insertion), en février, hors de la période du contrôle :
+  -- un autre fichier du même nom, que ce contrôle ne prouve pas.
+  autre_lot := format($q$insert into lignes_bancaires (id, dossier_id, compte_bancaire_id, date, libelle, montant, statut, source_fichier, created_at)
+      values ('128c0000-0000-4000-8000-0000000000b6', %L, %L, '2025-02-10', 'ESSAI RETRAIT FEVRIER', -30, 'non_rapprochee', 'x.csv', now() - interval '1 day');$q$, d, c2);
+  -- Le même, daté dans la période : le relevé redéposé (son lot a un jour dans la période), il part avec lui.
+  autre_lot_dans := replace(autre_lot, '2025-02-10', '2025-03-20');
+  -- Un mouvement du MÊME import, daté après la fin du contrôle (un OFX dont le contrôle s'arrête avant son dernier jour) : de ce relevé.
+  meme_lot_apres := format($q$insert into lignes_bancaires (id, dossier_id, compte_bancaire_id, date, libelle, montant, statut, source_fichier)
+      values ('128c0000-0000-4000-8000-0000000000b7', %L, %L, '2025-04-02', 'ESSAI RETRAIT APRES', -5, 'non_rapprochee', 'x.csv');$q$, d, c2);
+  -- Une pièce proposée par le client pour le premier mouvement, qui attend ; puis la même, écartée (`retirer_proposition` la date,
+  -- elle ne se supprime pas), posées hors des gardes et des clés (la pièce qu'elle nomme n'existe pas dans ce dossier jetable).
+  propose := format($q$select set_config('session_replication_role', 'replica', true);
+      insert into justificatifs_proposes (id, dossier_id, ligne_bancaire_id, piece_id, auteur_id, origine)
+        values ('128c0000-0000-4000-8000-0000000000f3', %L, %L, '128c0000-0000-4000-8000-0000000000f4', %L, 'client');
+      select set_config('session_replication_role', 'origin', true);$q$, d, a1, chef);
+  propose_ecarte := replace(propose, $q$'client');$q$, $q$'client');
+      update justificatifs_proposes set retire_le = now(), retire_par = auteur_id where id = '128c0000-0000-4000-8000-0000000000f3';$q$);
+
   affecte := format($q$insert into dossier_assignations (dossier_id, user_id) values (%L, %L);$q$, d, membre);
   ecrire_la_trace := format($q$insert into retraits_d_imports_de_releve (dossier_id, compte_bancaire_id, compte_libelle, source_fichier,
       solde_initial, solde_final, somme_mouvements, coherent, controle_cree_le, mouvements, somme_des_mouvements, imports, ignores, retire_par)
@@ -252,6 +274,9 @@ begin
   issue := pg_temp.joue(jeu || valide, retire, 'chef');
   perform pg_temp.verdict('RI-B6. un relevé d''un exercice validé : refusé, aux mots du gel', issue,
     issue = 'l''appel : 23514 Le relevé « x.csv » couvre des jours de l''exercice 2025, validé : il ne se retire plus.');
+  issue := pg_temp.joue(jeu || autre_lot, format($q$select retirer_import_de_releve(%L, %L, '2025-03-01', '2025-03-31', 3)$q$, d, kx), 'chef');
+  perform pg_temp.verdict('RI-B6b. un mouvement de son nom entré par un autre import, hors de sa période : refusé, nommé', issue,
+    issue = 'l''appel : 23514 Le relevé « x.csv » ne se retire pas : son mouvement du 10/02/2025 (-30,00 €) est entré par un autre import, sans aucun mouvement dans sa période (du 01/03/2025 au 31/03/2025) — ce contrôle ne le prouve pas, et le retrait l''emporterait. Retirez d''abord ce mouvement, dans l''onglet Banque, ou renommez le fichier à importer.');
   issue := pg_temp.joue(jeu || rapproche, retire, 'chef');
   perform pg_temp.verdict('RI-B7. un mouvement rapproché : refusé, nommé', issue, issue = replace(lie, '{RAISON}', 'rapproché ou classé'));
   issue := pg_temp.joue(jeu || rapproche || personnel, retire, 'chef');
@@ -267,6 +292,9 @@ begin
   issue := pg_temp.joue(jeu || precise, retire, 'chef');
   perform pg_temp.verdict('RI-B12. un mouvement qui porte une précision : refusé (la cascade l''effacerait)', issue,
     issue = 'l''appel : 23514 Le relevé « x.csv » ne se retire pas : son mouvement du 10/03/2025 (-40,00 €) porte une précision ou une pièce proposée, que le retrait effacerait. Retirez d''abord la précision, ou écartez la proposition, dans la fiche du mouvement.');
+  issue := pg_temp.joue(jeu || propose, retire, 'chef');
+  perform pg_temp.verdict('RI-B12b. une pièce proposée qui attend : refusé', issue,
+    issue = 'l''appel : 23514 Le relevé « x.csv » ne se retire pas : son mouvement du 05/03/2025 (-100,00 €) porte une précision ou une pièce proposée, que le retrait effacerait. Retirez d''abord la précision, ou écartez la proposition, dans la fiche du mouvement.');
   issue := pg_temp.joue(jeu || suivant, retire, 'chef');
   perform pg_temp.verdict('RI-B13. le relevé suivant tient sur ses mouvements : refusé, nommé', issue,
     issue = 'l''appel : 23514 Le relevé « x.csv » ne se retire pas : le relevé « y.csv », du 05/03/2025 au 31/03/2025, ne tiendrait plus — il compte des mouvements que « x.csv » a importés, ou lit dans son enchaînement avec lui la date de son solde d''ouverture. Retirez d''abord « y.csv ».');
@@ -296,6 +324,17 @@ begin
       reset role;
       select 1 / (select count(*)::int from retraits_d_imports_de_releve where dossier_id = %L and retire_par = %L)$q$, d, membre), 'chef');
   perform pg_temp.verdict('RI-C6. le membre de l''équipe affecté au dossier retire, et la trace le nomme', issue, issue = 'OK');
+
+  issue := pg_temp.joue(jeu || autre_lot_dans, format($q$select retirer_import_de_releve(%L, %L, '2025-03-01', '2025-03-31', 3)$q$, d, kx) || format($q$;
+      reset role;
+      select 1 / (select count(*)::int from retraits_d_imports_de_releve where dossier_id = %L and mouvements = 3 and imports = 2)$q$, d), 'chef');
+  perform pg_temp.verdict('RI-C7. le même fichier redéposé (un autre import, daté dans sa période) : il part avec lui, deux imports comptés', issue, issue = 'OK');
+  issue := pg_temp.joue(jeu || meme_lot_apres, format($q$select retirer_import_de_releve(%L, %L, '2025-03-01', '2025-03-31', 3)$q$, d, kx), 'chef');
+  perform pg_temp.verdict('RI-C8. un mouvement du même import daté après la fin du contrôle : de ce relevé, il part avec lui', issue, issue = 'OK');
+  issue := pg_temp.joue(jeu || propose_ecarte, retire || $q$;
+      reset role;
+      select 1 / (case when exists (select 1 from justificatifs_proposes where id = '128c0000-0000-4000-8000-0000000000f3') then 0 else 1 end)$q$, 'chef');
+  perform pg_temp.verdict('RI-C9. une proposition écartée ne retient pas : elle part avec son mouvement', issue, issue = 'OK');
 
   -- ══ RI-D. La trace ══
   issue := pg_temp.joue(jeu, retire || format($q$;
@@ -356,6 +395,18 @@ begin
   insert into ri_mutation (mutation, observe, mord) values ('M12 — la garde ne lit plus le dossier : sa suppression se refuse (RI-D6)', issue, issue <> 'OK');
   issue := pg_temp.mute(replace(fonction, 'then ''ventilé''', 'then ''ventilée'''), 'select 1', meme_jugement, 'proprietaire');
   insert into ri_mutation (mutation, observe, mord) values ('M13 — un mot du jugement change : il n''est plus celui de la 62 (RI-A4)', issue, issue <> 'OK');
+  issue := pg_temp.mute(replace(fonction, 'and l.date >= v_controle.periode_debut and l.date <= v_controle.periode_fin)', ')'),
+    jeu || autre_lot, format($q$select retirer_import_de_releve(%L, %L, '2025-03-01', '2025-03-31', 3)$q$, d, kx), 'chef');
+  insert into ri_mutation (mutation, observe, mord) values ('M14 — la période ne compte plus : l''autre import part avec lui (RI-B6b)', issue, issue = 'OK');
+  issue := pg_temp.mute(replace(fonction, 'and l.created_at = m.created_at', ''),
+    jeu || autre_lot, format($q$select retirer_import_de_releve(%L, %L, '2025-03-01', '2025-03-31', 3)$q$, d, kx), 'chef');
+  insert into ri_mutation (mutation, observe, mord) values ('M15 — l''import ne compte plus : un mouvement de la période couvre l''autre lot (RI-B6b)', issue, issue = 'OK');
+  issue := pg_temp.mute(replace(fonction, 'and c.retire_le is null', ''), jeu || propose_ecarte, retire, 'chef');
+  insert into ri_mutation (mutation, observe, mord) values ('M16 — une proposition écartée retient encore : le retrait se ferme à jamais (RI-C9)', issue, issue <> 'OK');
+  issue := pg_temp.mute(replace(fonction, 'perform 1 from public.comptes_bancaires c where c.id = v_compte for update;', ''),
+    'select 1', $q$select 1 / (case when (select prosrc from pg_proc where oid = 'public.retirer_import_de_releve(uuid, uuid, date, date, integer)'::regprocedure)
+      ~ 'perform 1 from public\.comptes_bancaires c where c\.id = v_compte for update;' then 1 else 0 end)$q$, 'proprietaire');
+  insert into ri_mutation (mutation, observe, mord) values ('M17 — le compte n''est plus verrouillé (RI-A5 ; la course se joue à deux sessions)', issue, issue <> 'OK');
 end
 $essai$;
 
