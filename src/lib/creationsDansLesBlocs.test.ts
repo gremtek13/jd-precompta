@@ -344,8 +344,10 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // Cinquante-trois le 25/12/2026 : la préparée 75 (VALID-RAPP-Q1, `rapprochements_des_pieces_a_la_validation`) relit son
     // déclencheur à sa garde de fin. Le même jour, la 63, la 76 et la 75 rangées dans l'export (335 à 337) : `tout` lit l'export et
     // les préparées ensemble, ses comptes ne changent pas.
+    // Soixante-trois restrictives le même jour : celle de la trace des imports retirés (`retraits_d_imports_de_releve`,
+    // IMPORT-COMPTE-Q1 (A), la préparée 128), sous sa condition, sur la table qu'elle crée.
     const tout = releve([...SCHEMA, ...PREPAREES])
-    expect(tout.cas).toEqual({ restrictive: 62, paire: 32, balayage: 1, porteDesPreparees: 10 })
+    expect(tout.cas).toEqual({ restrictive: 63, paire: 32, balayage: 1, porteDesPreparees: 10 })
     expect(tout.verifications).toBe(53)
     expect(tout.blocs).toBeGreaterThanOrEqual(220)
     // 37 blocs dans les préparées le 27/11/2026, trois préparées rangées dans l'export (255 à 257) : le plancher à 35 ; puis
@@ -646,8 +648,9 @@ ${pose}`
     // de recette, TVA4-Q1 (A), TVA3-Q1 (A), la préparée 39 ; le 14/12/2026, cinquante-neuf : le compteur des envois d'e-mails,
     // MAIL-PLAFOND-Q1 (A), la préparée 51 ; soixante : le compteur des pages lues à la réception, EXTRACT-PAGES-Q1 (B), la préparée 53 ;
     // le 20/12/2026, soixante et une : les parts professionnelles des biens, MIXTE-Q1 (A), conception 71, la préparée 65).
-    // Soixante-deux le même jour : les recettes d'avant la reprise, SORTIE151-Q1 (A), la préparée 68.
-    expect(total([...SCHEMA, ...PREPAREES])).toEqual({ balayage: 1, sous_condition: 62, retrait: 0 })
+    // Soixante-deux le même jour : les recettes d'avant la reprise, SORTIE151-Q1 (A), la préparée 68. Soixante-trois le
+    // 25/12/2026 : la trace des imports retirés, IMPORT-COMPTE-Q1 (A), la préparée 128.
+    expect(total([...SCHEMA, ...PREPAREES])).toEqual({ balayage: 1, sous_condition: 63, retrait: 0 })
     expect(RETOURS.filter((f) => formes[abs(f.chemin)].retrait > 0).map((f) => f.chemin)).toEqual([RETOUR_DF?.chemin])
     expect(total(RETOURS)).toEqual({ balayage: 0, sous_condition: 0, retrait: 1 })
   })

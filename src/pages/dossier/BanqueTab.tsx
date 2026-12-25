@@ -58,6 +58,7 @@ import {
 } from '../../lib/releveOfxQif'
 import { releveAImporterDepuisLesDocuments } from '../../lib/releveOfxQifDuPraticien'
 import { chargerControlesReleves, enregistrerControleReleve } from '../../lib/controlesReleves'
+import { RETRAIT_D_UN_IMPORT_PREVU } from '../../lib/retraitDUnImport'
 import {
   COUVERTURE_RELUE_PREVUE, conventionAGarder, conventionALImport, REFUS_SANS_CONVENTION, type ConventionALImport,
   type PeriodeCouverte, type ReponseDeLaConvention,
@@ -75,6 +76,7 @@ import {
 import { QuestionDeLOuvertureDeLOfx } from './QuestionDeLOuvertureDeLOfx'
 import { REMEDE_DU_RELEVE_PREVU } from '../../lib/remedeDuReleve'
 import { RemedeDuReleve } from './RemedeDuReleve'
+import { RetraitDUnImport } from './RetraitDUnImport'
 
 import {
   compteAEcrire, compteDeLImport, finAPoser, partDuCompte, refusDeLIdentifiant, refusDesDatesHorsDuCompte, refusDuCompte, refusDuNomDuFichier,
@@ -2511,6 +2513,13 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
               enRelecture={loading} onRelire={load} />
           )}
         </div>
+      )}
+
+      {/* IMPORT-COMPTE-Q1 (A) (lib/retraitDUnImport.ts, la préparée n° 128) : les relevés contrôlés du dossier et « Retirer cet
+          import », pour un relevé importé sous le mauvais compte. Drapeau baissé tant que la fonction n'est pas en base : rien. */}
+      {RETRAIT_D_UN_IMPORT_PREVU && (
+        <RetraitDUnImport dossierId={dossierId} controles={controlesReleves} lignes={lignes} lignesIncompletes={lignesIncompletes}
+          frontiere={frontiere} lectureDesComptes={lectureDesComptesDuReleve} enRelecture={loading} onRelire={load} />
       )}
 
       {piecesMontantSuspect.length > 0 && (

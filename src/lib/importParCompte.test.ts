@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { COMPTES_BANCAIRES_EN_BASE, COMPTES_BANCAIRES_PREVUS } from './comptesBancaires'
 import {
   compteAEcrire, compteDeLImport, finAPoser, partDuCompte, refusDeLIdentifiant, refusDesDatesHorsDuCompte, refusDuCompte, refusDuNomDuFichier,
@@ -10,6 +10,15 @@ import { finDeLIdentifiant, lireReleveOfxQif } from './releveOfxQif'
 
 // L'IMPORT D'UN RELEVÉ PAR COMPTE BANCAIRE (MCB2) : le compte choisi, la part du relevé contre laquelle le fichier se juge,
 // le nom d'un fichier unique dans le dossier, l'OFX confronté au compte, et la migration de la fin d'identifiant.
+
+// IMPORT-COMPTE-Q1 (A), préparée le 25/12/2026 : le drapeau `RETRAIT_D_UN_IMPORT_PREVU` (lib/retraitDUnImport.ts), BAISSÉ comme le
+// vrai, levé par l'accesseur dans les seuls cas qui le disent.
+const drapeauDuRetrait = vi.hoisted(() => ({ leve: null as boolean | null }))
+vi.mock('./retraitDUnImport', async (original) => {
+  const vrai = await original<typeof import('./retraitDUnImport')>()
+  return { ...vrai, get RETRAIT_D_UN_IMPORT_PREVU() { return drapeauDuRetrait.leve ?? vrai.RETRAIT_D_UN_IMPORT_PREVU } }
+})
+afterEach(() => { drapeauDuRetrait.leve = null })
 
 const compte = (id: string, extra: Partial<CompteDuReleve> = {}): CompteDuReleve =>
   ({ id, libelle: `Compte ${id}`, principal: false, fin_d_identifiant: null, compte: null, compte_propre_depuis: null, ouvert_le: null,
@@ -91,7 +100,8 @@ describe('le nom d’un fichier de relevé, unique dans le dossier (MCB-Q6)', ()
       .toBe('Le relevé « releve-mars.csv » est déjà importé sous le compte « Compte principal » : le nom d’un fichier de relevé '
         + 'est unique dans le dossier. S’il est bien l’extrait de « Compte épargne pro », renommez le fichier avant de l’importer ; '
         + 'sinon, choisissez le compte dont il est l’extrait.')
-    expect(refusDuNomDuFichier('releve-avril.csv', sousS, [], controles, lus(PRINCIPAL, SECOND))).toMatch(/^Le relevé « releve-avril\.csv »/)
+    // Par son seul contrôle : la phrase le dit (IMPORT-COMPTE-Q1, plus bas).
+    expect(refusDuNomDuFichier('releve-avril.csv', sousS, [], controles, lus(PRINCIPAL, SECOND))).toMatch(/^Aucun mouvement du relevé « releve-avril\.csv »/)
   })
   it('passe sous le même compte (un relevé redéposé), sous un autre nom, et drapeau baissé', () => {
     const sousP = compteDeLImport(lus(PRINCIPAL, SECOND), 'p')
@@ -99,6 +109,33 @@ describe('le nom d’un fichier de relevé, unique dans le dossier (MCB-Q6)', ()
     expect(refusDuNomDuFichier('releve-mai.csv', sousS, lignes, controles, lus(PRINCIPAL, SECOND))).toBeNull()
     expect(refusDuNomDuFichier('releve-mars.csv', { cas: 'tout_le_dossier' }, lignes, controles, { etat: 'sans_objet' })).toBeNull()
     expect(refusDuNomDuFichier(null, sousS, lignes, controles, lus(PRINCIPAL, SECOND))).toBeNull()
+  })
+  // IMPORT-COMPTE-Q1 (le cas 6d de outils/repetition/importsEnBase.mts) : ses mouvements retirés un à un, le relevé reste connu par
+  // son seul contrôle sous l'autre compte — la phrase le dit, et le seul remède d'aujourd'hui (renommer) ; la préparée n° 128 en base,
+  // le retrait de l'import d'abord.
+  it('le nom tenu par le seul contrôle de l’autre compte : la phrase le dit, avec le remède d’aujourd’hui, puis celui du retrait', () => {
+    const texte = refusDuNomDuFichier('releve-avril.csv', sousS, [], controles, lus(PRINCIPAL, SECOND))
+    expect(texte).toBe('Aucun mouvement du relevé « releve-avril.csv » ne reste sous le compte « Compte principal », mais son contrôle '
+      + 'de solde y est encore : le nom d’un fichier de relevé est unique dans le dossier, et ce contrôle le garde — aucun geste de '
+      + 'l’application ne retire aujourd’hui ce contrôle. S’il est bien l’extrait de « Compte épargne pro », renommez le fichier avant '
+      + 'de l’importer ; sinon, choisissez le compte dont il est l’extrait.')
+    drapeauDuRetrait.leve = true
+    expect(refusDuNomDuFichier('releve-avril.csv', sousS, [], controles, lus(PRINCIPAL, SECOND))).toBe('Aucun mouvement du relevé '
+      + '« releve-avril.csv » ne reste sous le compte « Compte principal », mais son contrôle de solde y est encore : le nom d’un fichier '
+      + 'de relevé est unique dans le dossier, et ce contrôle le garde. S’il est bien l’extrait de « Compte épargne pro », retirez '
+      + 'd’abord cet import (carte « Relevés importés », plus bas), ou renommez le fichier avant de l’importer ; sinon, choisissez le '
+      + 'compte dont il est l’extrait.')
+    // Ses mouvements encore là, la phrase d'hier, le remède du retrait en plus.
+    expect(refusDuNomDuFichier('releve-mars.csv', sousS, lignes, [], lus(PRINCIPAL, SECOND))).toMatch(/^Le relevé « releve-mars\.csv » est déjà importé sous le compte « Compte principal » : .* retirez d’abord cet import \(carte « Relevés importés », plus bas\), ou renommez le fichier/)
+    // Un mouvement du même nom sous le MÊME compte que le contrôle ne fait pas « aucun mouvement » ; sous le compte choisi, il ne compte pas.
+    expect(refusDuNomDuFichier('releve-avril.csv', sousS, [{ source_fichier: 'releve-avril.csv', compte_bancaire_id: 's' }], controles,
+      lus(PRINCIPAL, SECOND))).toMatch(/^Aucun mouvement du relevé/)
+  })
+  it('le refus du compte à choisir dit, la préparée n° 128 en base, que l’import se retire ensuite, tant que rien ne le lie', () => {
+    const aChoisir = compteDeLImport(lus(PRINCIPAL, SECOND), null)
+    expect(refusDuCompte(aChoisir)).toMatch(/un mouvement importé sous le mauvais compte ne se retire pas\.$/)
+    drapeauDuRetrait.leve = true
+    expect(refusDuCompte(aChoisir)).toMatch(/un relevé importé sous le mauvais compte ne se retire ensuite en entier \(carte « Relevés importés »\) que tant qu’aucun de ses mouvements n’est rapproché, classé ou écrit\.$/)
   })
   // Relecture adverse du 25/12/2026 : l'écran passait `controlesReleves ?? []`, et une lecture des contrôles ratée laissait l'import
   // offert sous un compte — un relevé de l'autre compte connu par son seul contrôle passait. Nul tombe du côté fermé.

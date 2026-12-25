@@ -1585,6 +1585,26 @@ begin
   end if;
 end $$;
 
+-- ══ La trace des imports retirés (IMPORT-COMPTE-Q1 (A)) ══ Au plan du code quand `RETRAIT_D_UN_IMPORT_PREVU` est levé —
+-- c'est-à-dire quand sa migration (`retrait_d_un_import_de_releve`, la préparée 128) est en base : le script met sa table juste
+-- AVANT `controles_releves_bancaires` (ORDRE_RESTAURATION_PREVU : après le dossier, sa seule clé ; une place qu'aucun voisin ne
+-- fixe), cette table et celles qui la suivent reculant d'un rang ; son chemin (`direct`) ; aucune vague. Son ancre est dans la
+-- liste de départ, et aucun autre bloc ne s'insère devant elle (celui des paiements de l'assurance maladie se met APRÈS elle) : sa
+-- place ne dépend pas de l'ordre de jeu des blocs. Absente de la base, rien n'entre : le plan est celui d'hier.
+-- restaurationEssai.test.ts confronte ce bloc au plan prévu du code.
+do $$
+declare v_rang int;
+begin
+  if to_regclass('public.retraits_d_imports_de_releve') is not null then
+    select o.rang into v_rang from essai_restauration._ordre o where o.table_nom = 'controles_releves_bancaires';
+    update essai_restauration._ordre set rang = -(rang + 1) where rang >= v_rang;
+    update essai_restauration._ordre set rang = -rang where rang < 0;
+    insert into essai_restauration._ordre (rang, table_nom) values (v_rang, 'retraits_d_imports_de_releve');
+    insert into essai_restauration._chemins (table_nom, acces, parent, colonne) values
+     ('retraits_d_imports_de_releve','direct',null,null);
+  end if;
+end $$;
+
 -- ══ La case « profession à seuils propres » et les natures de recette (TVA4-Q1, préparée 39) ══ Au plan du code quand
 -- `NATURES_ET_SEUILS_PROPRES_PREVUS` est levé — c'est-à-dire quand leur migration (`natures_de_recette_et_seuils_propres`, la
 -- préparée 39) est en base : le script met leurs deux tables juste AVANT `sous_dossiers` (ORDRE_RESTAURATION_PREVU : après le

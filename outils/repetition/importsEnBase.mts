@@ -16,7 +16,8 @@
 //   (5) la convention du solde : le fichier qui la prouve, l'enchaînement, la question au cabinet (ses deux réponses) ; le solde saisi
 //       d'un OFX qui ne boucle pas ; « Je n'ai pas ce solde » ;
 //   (6) deux comptes : aucun par défaut, un OFX confronté à la fin de son identifiant, un fichier importé sous le mauvais compte, et
-//       ce qui s'en retire ; une date hors de la période d'un compte ;
+//       ce qui s'en retire — la préparée n° 128 en base, « Retirer cet import » puis le même fichier sous le bon compte (IMPORT-COMPTE-Q1) ;
+//       une date hors de la période d'un compte ;
 //   (7) une règle « Toujours ignorer » et une règle d'affectation au moment d'un import ;
 //   (8) un relevé dans un exercice VALIDÉ, à cheval sur le 31/12, puis le mois de janvier suivant ;
 //   (9) un import de 3 000 lignes (la durée, le lot unique, le tout ou rien quand la base refuse une ligne au milieu).
@@ -44,6 +45,8 @@ import type { RegleDeSens } from '../../src/lib/sensDesReglesIgnorees'
 import type { ReponseDeLaConvention } from '../../src/lib/couvertureRelue'
 import type { ReponseDeLOuverture } from '../../src/lib/controleDeLOfxParLEnchainement'
 import { retirerLeMouvement } from '../../src/lib/remedeDuReleveLecture'
+import { jugerLeRetrait, REFUS_DU_RETRAIT } from '../../src/lib/retraitDUnImport'
+import { lireLesCitationsDuRetrait, retirerLImportDuReleve } from '../../src/lib/retraitDUnImportLecture'
 import { brancherLaPoche, supabase as poche } from './postgrestDePoche.mts'
 import { csvCaisseEpargne, enWindows1252, lireLeReleveCommeLOnglet, ofxSgml, type OperationDuFichier, type ReleveLu } from './fichiersDuPraticien.mts'
 
@@ -443,16 +446,66 @@ console.log('\n6. Deux comptes : aucun par défaut, la fin d’identifiant d’u
   verdictsCommuns('6d. le CSV du principal importé sous le second compte', mauvais, { coherent: true })
   const bon = await importer(d, 'releve-csv-10.csv', csv, { choisi: principal })
   verdictsCommuns('6d. le même fichier sous le bon compte', bon, { refus: /déjà importé sous le compte « Compte épargne »/ })
-  // Le retrait : la carte « Un relevé ne tient plus » n'offre rien (le relevé du second compte tient) ; seul `retirerLeMouvement`
-  // le ferait, et le contrôle reste.
+  // Le retrait. La carte « Un relevé ne tient plus » n'offre rien (le relevé du second compte tient). La préparée n° 128 en base
+  // (IMPORT-COMPTE-Q1 (A), `retirer_import_de_releve`) : « Retirer cet import », jugé avant le clic par l'écran (`jugerLeRetrait`, ce
+  // qui cite ses mouvements lu comme au clic), le contrôle et ses mouvements d'un seul geste, la trace écrite ; un second appel sur
+  // la même lecture refusé ; puis le même fichier sous le bon compte, SANS le renommer. Sans elle, le chemin d'aujourd'hui : le
+  // mouvement retiré un à un (`retirerLeMouvement`), le contrôle qui reste, et la phrase qui dit de renommer le fichier.
+  const avecLaPreparee = requete(`select to_regprocedure('public.retirer_import_de_releve(uuid, uuid, date, date, integer)') is not null`) === 't'
   brancherLaPoche(adresse!, CHEF)
-  const l = lire(d).lignes.find((x) => x.source_fichier === 'releve-csv-10.csv')!
-  const { data } = await retirerLeMouvement(d, { id: l.id, statut: l.statut } as never)
-  const apres = lire(d)
-  verdict('6d. ce qui reste d’un import sous le mauvais compte, retiré mouvement par mouvement', data !== null && apres.controles.some((k) => k.source_fichier === 'releve-csv-10.csv' && k.compte_bancaire_id === second),
-    `mouvement ${data ? 'retiré' : 'NON retiré'} ; le contrôle du fichier reste sous le second compte (${apres.controles.filter((k) => k.source_fichier === 'releve-csv-10.csv').length})`, 'inattendu')
-  const reimport = await importer(d, 'releve-csv-10.csv', csv, { choisi: principal })
-  verdictsCommuns('6d. après le retrait, le même fichier sous le bon compte', reimport, { refus: /déjà importé sous le compte « Compte épargne »/ })
+  if (avecLaPreparee) {
+    /** « Retirer cet import » du fichier `nom` sous le second compte, comme la carte : jugé avant le clic (ce qui cite ses mouvements
+     *  lu comme au clic), puis la fonction ; rend le jugement, la réponse et ce que la base porte après. */
+    const retirerSousLeSecond = async (nom: string) => {
+      const lu = lire(d)
+      const k = lu.controles.find((x) => x.source_fichier === nom && x.compte_bancaire_id === second)!
+      const duFichier = lu.lignes.filter((x) => x.source_fichier === nom && x.compte_bancaire_id === second)
+      const juge = jugerLeRetrait(k, { controles: lu.controles, lignes: lu.lignes, frontiere: lu.frontiere },
+        await lireLesCitationsDuRetrait(d, duFichier.map((x) => x.id)))
+      const reponse = juge.refus === null ? await retirerLImportDuReleve(d, juge.controle, juge.mouvements.length) : null
+      const apres = lire(d)
+      const trace = JSON.parse(requete(`select coalesce(json_agg(json_build_object('compte', compte_bancaire_id, 'mouvements', mouvements,
+        'du', periode_debut, 'au', periode_fin, 'par', retire_par)), '[]') from retraits_d_imports_de_releve where dossier_id = '${d}'
+        and source_fichier = ${lit(nom)}`)) as { compte: string; mouvements: number; par: string }[]
+      const parti = reponse !== null && reponse.error === null && reponse.data?.mouvements === duFichier.length
+        && !apres.controles.some((x) => x.source_fichier === nom) && !apres.lignes.some((x) => x.source_fichier === nom)
+        && trace.length === 1 && trace[0].compte === second && trace[0].par === CHEF && trace[0].mouvements === duFichier.length
+      return { juge, reponse, parti, preuve: `écran : ${juge.refus ?? `retrait offert, ${juge.mouvements.length} mouvement(s), citations ${juge.citationsLues ? 'lues' : 'NON lues'}`} ; `
+        + `fonction : ${reponse === null ? 'non appelée' : reponse.error ? `${reponse.error.code} ${reponse.error.message}` : JSON.stringify(reponse.data)} ; trace : ${JSON.stringify(trace)}` }
+    }
+    const octobre = await retirerSousLeSecond('releve-csv-10.csv')
+    verdict('6d. « Retirer cet import » (préparée n° 128) : offert avant le clic, le contrôle et ses mouvements retirés d’un geste, la trace écrite',
+      octobre.juge.refus === null && octobre.parti, octobre.preuve, 'le retrait est retenu, n’a pas eu lieu, ou laisse un reste')
+    const encore = await retirerLImportDuReleve(d, octobre.juge.controle, octobre.juge.mouvements.length)
+    verdict('6d. la même lecture une seconde fois : refusée, aux mots que l’écran redit', encore.error !== null
+      && encore.error.message === REFUS_DU_RETRAIT.plusCeluiLu.replaceAll('’', "'"), `refus : ${encore.error?.message ?? 'AUCUN'}`, 'la base accepte deux fois')
+    // Son nom ne retient plus le fichier : il se juge sur ses mouvements — l'opération d'octobre est déjà au relevé du principal
+    // (l'OFX de 6b), rien n'entre, et la phrase le dit.
+    const reimport = await importer(d, 'releve-csv-10.csv', csv, { choisi: principal })
+    verdict('6d. après le retrait, le même fichier sous le bon compte : son nom ne le retient plus, ses mouvements le jugent',
+      reimport.lecture.refus !== null && !/déjà importé sous|Aucun mouvement du relevé/.test(reimport.lecture.refus) && /1 déjà au relevé/.test(reimport.lecture.refus),
+      `écran : « ${reimport.lecture.refus ?? `${reimport.lecture.aInserer.length} à importer`} »`, 'le nom retient encore le fichier, ou son mouvement n’est pas reconnu')
+    // Novembre, que le principal n'a pas encore : sous le second compte par erreur, retiré, puis sous le bon compte sans le renommer.
+    const nov = csvCaisseEpargne({ du: '2026-11-01', au: '2026-11-30', soldeDebut: 1200, soldeFin: 1150, operations: [{ date: '2026-11-03', libelle: 'PRLV URSSAF', montant: -50 }] })
+    // Sous le second compte, rien n'enchaîne novembre : le cabinet dit la date du solde d'ouverture (la question de l'écran).
+    verdictsCommuns('6d. novembre importé sous le second compte', await importer(d, 'releve-csv-11.csv', nov, { choisi: second, reponseConvention: 'matin' }), { coherent: true })
+    const novembre = await retirerSousLeSecond('releve-csv-11.csv')
+    verdict('6d. novembre retiré d’un geste', novembre.juge.refus === null && novembre.parti, novembre.preuve, 'le retrait est retenu, ou laisse un reste')
+    verdictsCommuns('6d. novembre sous le bon compte, sans le renommer', await importer(d, 'releve-csv-11.csv', nov, { choisi: principal }), { coherent: true })
+    const sous = lire(d).controles.filter((x) => x.source_fichier === 'releve-csv-11.csv').map((x) => x.compte_bancaire_id)
+    verdict('6d. le contrôle de novembre est celui du compte principal', sous.length === 1 && sous[0] === principal,
+      `contrôle(s) sous ${sous.join(', ') || 'aucun compte'}`, 'le contrôle n’est pas sous le principal')
+  } else {
+    const l = lire(d).lignes.find((x) => x.source_fichier === 'releve-csv-10.csv')!
+    const { data } = await retirerLeMouvement(d, { id: l.id, statut: l.statut } as never)
+    const apres = lire(d)
+    verdict('6d. ce qui reste d’un import sous le mauvais compte, retiré mouvement par mouvement', data !== null && apres.controles.some((k) => k.source_fichier === 'releve-csv-10.csv' && k.compte_bancaire_id === second),
+      `mouvement ${data ? 'retiré' : 'NON retiré'} ; le contrôle du fichier reste sous le second compte (${apres.controles.filter((k) => k.source_fichier === 'releve-csv-10.csv').length})`, 'inattendu')
+    const reimport = await importer(d, 'releve-csv-10.csv', csv, { choisi: principal })
+    // La phrase dit pourquoi (le contrôle reste) et le seul remède d'aujourd'hui (renommer le fichier).
+    verdictsCommuns('6d. après le retrait, le même fichier sous le bon compte', reimport,
+      { refus: /Aucun mouvement du relevé « releve-csv-10\.csv » ne reste sous le compte « Compte épargne », mais son contrôle de solde y est encore.*renommez le fichier/ })
+  }
   // Une date avant l'ouverture du second compte (le 01/06/2026).
   const avant = await importer(d, 'epargne-05.csv', csvCaisseEpargne({ du: '2026-05-01', au: '2026-06-30', soldeDebut: 0, soldeFin: 300, operations: [{ date: '2026-05-01', libelle: 'VIR INITIAL', montant: 100 }, { date: '2026-06-10', libelle: 'VIR EPARGNE', montant: 200 }] }), { choisi: second })
   console.log(`  6e. l’écran ${avant.lecture.refus === null ? `envoie ${avant.lecture.aInserer.length} ligne(s)` : `retient (« ${avant.lecture.refus} »)`} ; la base : ${avant.lecture.refus !== null ? 'rien reçu' : avant.erreurLignes ?? 'accepte'}`)
