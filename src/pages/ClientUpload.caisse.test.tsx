@@ -233,7 +233,7 @@ describe('avec la case « Caisse »', () => {
     await act(async () => { for (const r of faux.caisseEnAttente.splice(0)) r() })
     await within(ligneDe('facture-fournisseur.pdf')).findByRole('button', { name: 'Je l’ai payée en espèces' })
     expect(within(ligneDe('note-honoraires.pdf')).getByRole('button', { name: 'Je l’ai encaissée en espèces' })).toBeTruthy()
-    expect(within(ligneDe('ticket.jpg')).queryByRole('button', { name: /espèces/ })).toBeNull()
+    expect(within(ligneDe('ticket.jpg')).queryByRole('button', { name: /espèces/i })).toBeNull()
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Fichier', 'Déposé le', 'Statut', 'Gestes'])
   })
 
@@ -511,7 +511,7 @@ describe('une facture d’achat que le relevé règle déjà', () => {
     faux.reglees = [ACHAT]
     await monter()
     await within(ligneDe('note-honoraires.pdf')).findByRole('button', { name: 'Je l’ai encaissée en espèces' })
-    expect(within(ligneDe('facture-fournisseur.pdf')).queryByRole('button', { name: /espèces/ })).toBeNull()
+    expect(within(ligneDe('facture-fournisseur.pdf')).queryByRole('button', { name: /espèces/i })).toBeNull()
     expect(within(ligneDe('facture-fournisseur.pdf')).getByText(reglee)).toBeTruthy()
     expect(within(ligneDe('facture-fournisseur.pdf')).getByText(reglee).closest('tr')?.textContent).not.toMatch(/relevé|rapproch|banque/i)
     expect(faux.lectures.filter((l) => l === 'achats_regles_par_le_releve')).toHaveLength(1)
@@ -529,7 +529,7 @@ describe('une facture d’achat que le relevé règle déjà', () => {
     faux.retenirReglements = true
     await monter()
     await within(ligneDe('note-honoraires.pdf')).findByRole('button', { name: 'Je l’ai encaissée en espèces' })
-    expect(within(ligneDe('facture-fournisseur.pdf')).queryByRole('button', { name: /espèces/ })).toBeNull()
+    expect(within(ligneDe('facture-fournisseur.pdf')).queryByRole('button', { name: /espèces/i })).toBeNull()
     expect(screen.queryByText(/n’a pas pu être lu/)).toBeNull()
     await act(async () => { for (const r of faux.reglementsEnAttente.splice(0)) r() })
     await within(ligneDe('facture-fournisseur.pdf')).findByRole('button', { name: 'Je l’ai payée en espèces' })
@@ -539,7 +539,7 @@ describe('une facture d’achat que le relevé règle déjà', () => {
     faux.reglementsRefuses = true
     await monter()
     await screen.findByText(/^Ce que ton cabinet a déjà réglé de tes factures d.achat n.a pas pu être lu/)
-    expect(within(ligneDe('facture-fournisseur.pdf')).queryByRole('button', { name: /espèces/ })).toBeNull()
+    expect(within(ligneDe('facture-fournisseur.pdf')).queryByRole('button', { name: /espèces/i })).toBeNull()
     expect(within(ligneDe('note-honoraires.pdf')).getByRole('button', { name: 'Je l’ai encaissée en espèces' })).toBeTruthy()
   })
 
