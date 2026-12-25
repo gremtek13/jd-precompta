@@ -2,6 +2,13 @@
 -- supabase/preparees/20261226060000_reprise_d_acompte_differee.sql ; son retour : supabase/preparees/retour/). Le défaut, établi le
 -- 25/12/2026 par outils/repetition/sauvegardeEnBase.mts sur une copie de la réplique à 334 : un dossier qui porte un acompte et la
 -- finale qui le reprend ne se supprimait pas (23503, `facture_lignes_reprise_facture_id_fkey`, l'ordre des déclencheurs des clés).
+-- L'ORDRE PHYSIQUE, ÉCARTÉ (25/12/2026) : la cascade du dossier retire ses factures dans l'ordre où son parcours de `factures_emises` les
+-- rencontre (leur place dans la table), et le défaut ne paraît que si l'acompte y vient AVANT sa finale. Insérés l'un après l'autre, ils
+-- y viennent d'ordinaire dans cet ordre, mais pas toujours : au banc des préparées en chaîne, après les essais qui insèrent et annulent
+-- des factures et un nettoyage automatique, l'acompte tombait dans une page plus loin que sa finale, et la mutation M1 ne mordait plus
+-- (une fois sur deux). Chacune des deux factures porte donc une ligne qui reprend l'autre : quel que soit leur ordre, la première que la
+-- cascade retire est encore reprise par une ligne de la seconde. Un tel cycle, aucune fonction de l'application ne le pose ; l'essai
+-- juge la clé, et le cycle contient le cas réel (la finale qui reprend son acompte).
 -- SUR UNE RÉPLIQUE SEULEMENT : il crée un cabinet, un dossier et deux factures fictifs (leurs gardes suspendues le temps de l'insertion),
 -- supprime le dossier et falsifie la clé pour sa mutation. Joué ENTIER, en une transaction qui s'annule (`begin` … `rollback`), par psql
 -- sous le super-utilisateur :
@@ -36,7 +43,7 @@ do $essai$
 declare
   c constant uuid := '11900000-0000-4000-8000-0000000000c1';
   d constant uuid := '11900000-0000-4000-8000-0000000000d1';
-  a constant uuid := '11900000-0000-4000-8000-0000000000a1';   -- l'acompte, inséré le premier (rangé avant sa finale)
+  a constant uuid := '11900000-0000-4000-8000-0000000000a1';   -- l'acompte, dont une ligne reprend aussi la finale (le cycle)
   b constant uuid := '11900000-0000-4000-8000-0000000000b1';   -- la finale, dont une ligne reprend l'acompte
   differee boolean;
   ailleurs bigint;
@@ -57,7 +64,8 @@ begin
   alter table public.factures_emises disable trigger user;
   alter table public.facture_lignes disable trigger user;
   insert into public.factures_emises (id, dossier_id, tiers_nom) values (a, d, 'Client fictif'), (b, d, 'Client fictif');
-  insert into public.facture_lignes (facture_id, designation, reprise_facture_id) values (b, 'Reprise de l''acompte', a);
+  insert into public.facture_lignes (facture_id, designation, reprise_facture_id)
+    values (b, 'Reprise de l''acompte', a), (a, 'Reprise de la finale (le cycle de l''essai)', b);
   alter table public.factures_emises enable trigger user;
   alter table public.facture_lignes enable trigger user;
   if differee then set constraints public.facture_lignes_reprise_facture_id_fkey deferred; end if;
@@ -75,9 +83,10 @@ begin
     (select confdeltype::text from pg_constraint where conname = 'facture_lignes_reprise_facture_id_fkey'),
     (select confdeltype = 'a' from pg_constraint where conname = 'facture_lignes_reprise_facture_id_fkey'));
   insert into ra_verdict (controle, observe, ok) values ('RA-4. les lignes de l''essai sont là, et aucune autre n''a bougé',
-    (select count(*) from public.facture_lignes)::text, (select count(*) from public.facture_lignes) = ailleurs + 1);
+    (select count(*) from public.facture_lignes)::text, (select count(*) from public.facture_lignes) = ailleurs + 2);
 
-  -- La mutation : la clé d'hier, non différable — le premier contrôle doit refuser.
+  -- La mutation : la clé d'hier, non différable — le premier contrôle doit refuser, quel que soit l'ordre des deux factures dans la
+  -- table (le cycle).
   begin
     alter table public.facture_lignes alter constraint facture_lignes_reprise_facture_id_fkey not deferrable initially immediate;
     issue := pg_temp.supprime(format('delete from public.dossiers where id = %L', d));
