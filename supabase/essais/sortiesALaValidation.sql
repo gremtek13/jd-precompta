@@ -163,6 +163,8 @@ begin
         -- La n° 59 en base (VALID-COTIS-Q1, `cotisations_a_la_validation`, en production depuis le 19/12/2026, 329 ; absente après
         -- son retour), le filet des cotisations entre eux.
         || case when to_regprocedure('public.garder_cotisations_a_la_validation()') is null then '' else ',exercices_valides_releves_des_cotisations' end
+        -- La préparée n° 75 en base (VALID-RAPP-Q1, `rapprochements_des_pieces_a_la_validation`), le filet des pièces avant les sorties.
+        || case when to_regprocedure('public.garder_rapprochements_des_pieces_a_la_validation()') is null then '' else ',exercices_valides_releves_des_pieces' end
         || ',exercices_valides_sorties_ecrites');
 
   -- ══ Le jeu ══
