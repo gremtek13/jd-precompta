@@ -4,8 +4,8 @@ import { libelleDuMois, moisDeLaPeriode } from './hausseDuChiffreDAffaires'
 import { enumererAuPlus, formeDuGroupe } from './pluriel'
 import type { ControleSolde } from './soldeReleve'
 
-// LE JOUR QU'UN OFX LAISSE OUVERT, DIT AVANT LE CLIC (OFXJOUR-Q1 (B), préparée le 24/12/2026 derrière `JOUR_LAISSE_OUVERT_DIT_PREVU`
-// baissé, lib/jourLaisseOuvertDrapeau.ts).
+// LE JOUR QU'UN OFX LAISSE OUVERT, DIT AVANT LE CLIC (OFXJOUR-Q1 (B), préparée le 24/12/2026 derrière `JOUR_LAISSE_OUVERT_DIT_PREVU`,
+// levé le 25/12/2026, lib/jourLaisseOuvertDrapeau.ts).
 //
 // LE CONSTAT (la répétition de l'année sous l'horloge de 2027, HISTORIQUE.md, 24/12/2026). Un OFX téléchargé le dernier jour d'un
 // mois, au solde comptable de ce jour, se contrôle jusqu'à la VEILLE (lib/controleDeLOfxParLEnchainement.ts, `clotureDuControle` :
@@ -13,7 +13,7 @@ import type { ControleSolde } from './soldeReleve'
 // contrôle : le mois n'est jamais « couvert » — ni pour « Mon année », ni pour l'alerte du chiffre d'affaires, ni pour la
 // projection —, sans que rien ne l'ait dit.
 //
-// LA RÉPONSE PRÉPARÉE (B) : la règle d'import ne change pas ; l'aperçu le DIT. Au premier fichier, le jour laissé ouvert et ce
+// LA RÉPONSE (B), TRANCHÉE LE 25/12/2026 : la règle d'import ne change pas ; l'aperçu le DIT. Au premier fichier, le jour laissé ouvert et ce
 // que le fichier suivant doit faire (`phraseDuJourLaisseOuvert`) ; au fichier suivant, quand il commence APRÈS le dernier jour
 // que couvre un relevé contrôlé du compte, les jours que rien ne couvre (`joursSansReleve`, `phraseDesJoursSansReleve`). Deux
 // attentions : l'import reste offert. Un module PUR, aux mots du cabinet (vouvoyé).
