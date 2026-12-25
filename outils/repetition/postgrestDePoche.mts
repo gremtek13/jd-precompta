@@ -239,16 +239,23 @@ class Requete implements PromiseLike<Reponse> {
     return this
   }
   /** `upsert(lignes, { onConflict })` de PostgREST : l'insertion, et sur un conflit de la contrainte nommée, la mise à jour des
-   *  colonnes envoyées (`Prefer: resolution=merge-duplicates`). Seule l'option `onConflict` se traduit, et elle est exigée : la
-   *  clé primaire implicite de PostgREST n'est pas devinée ici. */
+   *  colonnes envoyées (`Prefer: resolution=merge-duplicates`). Sans `onConflict`, PostgREST vise la CLÉ PRIMAIRE de la table
+   *  (sa documentation, « Upsert ») : elle se lit ici au catalogue, et une table sans clé primaire lève (superpdp-credentials,
+   *  25/12/2026). */
   upsert(lignes: unknown, options?: { onConflict?: string; ignoreDuplicates?: boolean }) {
     const autres = Object.keys(options ?? {}).filter((k) => k !== 'onConflict' && k !== 'ignoreDuplicates')
-    if (autres.length > 0 || !options?.onConflict) throw new Error('postgrestDePoche : upsert sans onConflict, ou options non traduites')
+    if (autres.length > 0) throw new Error('postgrestDePoche : options d’upsert non traduites')
     this.operation = 'insert'
     this.corps = Array.isArray(lignes) ? lignes : [lignes]
-    this.conflit = options.onConflict.split(',').map((c) => c.trim())
+    if (options?.onConflict) this.conflit = options.onConflict.split(',').map((c) => c.trim())
+    else {
+      const { sortie, erreur } = jouer(`select coalesce(string_agg(a.attname, ',' order by k.ordinality), '') from pg_constraint c cross join unnest(c.conkey) with ordinality k(n, ordinality)
+        join pg_attribute a on a.attrelid = c.conrelid and a.attnum = k.n where c.contype = 'p' and c.conrelid = ${litteral(`public.${this.table}`)}::regclass`, { role: 'superutilisateur' })
+      if (erreur || sortie === '') throw new Error(`postgrestDePoche : upsert sans onConflict sur une table sans clé primaire lue (${this.table})`)
+      this.conflit = sortie.split(',')
+    }
     this.conflit.forEach(ident)
-    this.ignorer = options.ignoreDuplicates === true
+    this.ignorer = options?.ignoreDuplicates === true
     return this
   }
   update(valeurs: Record<string, unknown>) { this.operation = 'update'; this.corps = valeurs; return this }
