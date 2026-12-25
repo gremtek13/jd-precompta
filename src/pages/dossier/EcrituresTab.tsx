@@ -112,6 +112,7 @@ import {
 } from '../../lib/facturesSources'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { useRegleDuTiersDesPieces } from '../../lib/regleDuTiersDesPiecesLecture'
+import { LIBELLES_A_REGENERER_EN_SANTE_PREVUS, libellesARegenererEnSante, PHRASE_DU_LIBELLE_D_HIER } from '../../lib/libellesARegenererEnSante'
 import { phraseDuTiersNonLu, pieceAuxEcritures, piecesAuxEcritures } from '../../lib/tiersDesPiecesEnSante'
 import { typo } from '../../lib/typographie'
 import { accorder, forme } from '../../lib/pluriel'
@@ -756,6 +757,18 @@ export default function EcrituresTab({
   // consulter par exercice. Une écriture sans contrepartie banque ou déséquilibrée d'un ancien exercice
   // ne doit pas disparaître de la vue juste parce que l'onglet Année est positionné ailleurs.
   const { piecesSansContrepartie, groupesDesequilibres, piecesDesynchronisees } = analyserEcritures(ecritures, aComptabiliser, assujettiTva, paiements, modele, frontiere, exemplairesDesSources(piecesValidees, sourcesDesControles), banques, parts)
+  // PATIENT-FEC-Q2 (A), le drapeau `LIBELLES_A_REGENERER_EN_SANTE_PREVUS` levé : les pièces dont seule l'écriture garde un libellé
+  // d'avant la règle du tiers des dossiers de santé (lib/libellesARegenererEnSante.ts) rejoignent la liste des écritures à régénérer,
+  // où « Régénérer » les récrit — le point de la Vue d'ensemble y mène. Une pièce déjà à régénérer n'y figure qu'une fois. Sur un
+  // brouillon lu en partie ou une règle pas encore lue, rien de plus. Baissé : la liste d'hier, à l'octet.
+  const libellesDHier = LIBELLES_A_REGENERER_EN_SANTE_PREVUS
+    ? libellesARegenererEnSante({ ecritures, pieces: aComptabiliser.map(({ piece }) => piece), tiers: tiersDesPieces, incompletes: brouillonIncomplet, frontiere })
+    : null
+  const dejaARegenerer = new Set(piecesDesynchronisees.map((p) => p.id))
+  const seulementLeLibelle = new Set(libellesDHier?.etat === 'lu' ? libellesDHier.pieces.filter((id) => !dejaARegenerer.has(id)) : [])
+  const piecesARegenerer = seulementLeLibelle.size === 0
+    ? piecesDesynchronisees
+    : [...piecesDesynchronisees, ...aComptabiliser.filter(({ piece }) => seulementLeLibelle.has(piece.id)).map(({ piece }) => piece)]
   // GEN-Q3 (A) : parmi les pièces à régénérer, celles que plus aucun paiement ne règle — « Régénérer » retire leur écriture.
   const attendentLeurPaiement = new Set(aComptabiliser
     .filter(({ piece, ...cible }) => attendSonPaiement(piece, cible, paiements.get(piece.id) ?? [], modele))
@@ -1793,7 +1806,7 @@ export default function EcrituresTab({
         </div>
       )}
 
-      {piecesDesynchronisees.length > 0 && (
+      {piecesARegenerer.length > 0 && (
         <div className="card" style={{ marginBottom: 20 }}>
           <h3 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
             Écritures à régénérer <span className="badge badge-danger">à traiter</span>
@@ -1823,10 +1836,11 @@ export default function EcrituresTab({
             <table className="table-empilable-etroite table-empilable-sans-jeu">
               <thead><tr><th>Pièce</th><th>Montant actuel</th><th>Date actuelle</th><th></th></tr></thead>
               <tbody>
-                {piecesDesynchronisees.map((p) => (
+                {piecesARegenerer.map((p) => (
                   <tr key={p.id}>
                     <td className="nom-fichier" data-libelle="Pièce">
                       {p.tiers ?? p.nom_fichier}
+                      {seulementLeLibelle.has(p.id) && <div className="muted">{PHRASE_DU_LIBELLE_D_HIER}</div>}
                       {/* GEN-Q3 (A) : dit avant le clic — plus aucun paiement ne règle cette pièce, son écriture part. */}
                       {attendentLeurPaiement.has(p.id) && (
                         <div className="muted">
@@ -1866,7 +1880,7 @@ export default function EcrituresTab({
           </div>
           {/* Une pièce que la frontière coupe : sa part validée ne se réécrit plus, et le contrôle ne compare que
               l'autre (lib/ecritures.ts) — le dire évite de chercher pourquoi l'ancien compte reste dans l'exercice. */}
-          {frontiere && piecesDesynchronisees.some((p) => ecritures.some((e) => e.piece_id === p.id && estFigee(e.date, frontiere))) && (
+          {frontiere && piecesARegenerer.some((p) => ecritures.some((e) => e.piece_id === p.id && estFigee(e.date, frontiere))) && (
             <p className="muted" style={{ marginBottom: 0 }}>
               Une partie de ces écritures est datée d’un exercice validé, au plus tard le {formatDate(frontiere)} : elle
               ne se réécrit plus. « Régénérer » ne reprend que la part datée après.
@@ -2278,8 +2292,8 @@ export default function EcrituresTab({
                     : `${nbSansContrepartie} en attente de rapprochement bancaire`}
                 </span></>
               )}
-              {piecesDesynchronisees.length > 0 && (
-                <> — <span className="badge badge-danger">{piecesDesynchronisees.length} à régénérer</span></>
+              {piecesARegenerer.length > 0 && (
+                <> — <span className="badge badge-danger">{piecesARegenerer.length} à régénérer</span></>
               )}
               {groupesDesequilibres.length > 0 && (
                 <> — <span className="badge badge-danger">{groupesDesequilibres.length} déséquilibrée{groupesDesequilibres.length > 1 ? 's' : ''}</span></>

@@ -17,6 +17,7 @@ import { ModulesFournis } from '../../context/ModulesOuverts'
 import { phraseDuModuleFerme } from '../../lib/moduleFerme'
 import { typo } from '../../lib/typographie'
 import { MOTIF_DU_TIERS_NON_LU, phraseDuTiersNonLu } from '../../lib/tiersDesPiecesEnSante'
+import { PHRASE_DU_LIBELLE_D_HIER } from '../../lib/libellesARegenererEnSante'
 
 // L'ONGLET QUI PRODUIT LES DEUX FICHIERS OFFICIELS du projet — le FEC et la piste d'audit. Un défaut
 // ici ne reste pas à l'écran : il part chez un vérificateur. Ce test vise donc les trois choses
@@ -304,6 +305,11 @@ afterEach(() => { drapeauExport.leve = undefined })
 const drapeauTiers = vi.hoisted(() => ({ leve: false }))
 vi.mock('../../lib/tiersDesPiecesEnSanteDrapeau', () => ({ get TIERS_TU_DES_PIECES_AUTRES_EN_SANTE_PREVU() { return drapeauTiers.leve } }))
 afterEach(() => { drapeauTiers.leve = false; faux.comptesRetenus = null })
+// LES LIBELLÉS D'AVANT LA RÈGLE DU TIERS EN SANTÉ (PATIENT-FEC-Q2) : le drapeau joué par un accesseur, baissé comme le vrai tant
+// qu'un cas ne le lève pas.
+const drapeauLibelles = vi.hoisted(() => ({ leve: false }))
+vi.mock('../../lib/libellesARegenererEnSanteDrapeau', () => ({ get LIBELLES_A_REGENERER_EN_SANTE_PREVUS() { return drapeauLibelles.leve } }))
+afterEach(() => { drapeauLibelles.leve = false })
 // LE SOLDE D'OUVERTURE D'UN COMPTE BANCAIRE AJOUTÉ (BANQUENEUF3-Q1 (A)) : le drapeau joué par un accesseur, baissé comme le vrai
 // tant qu'un cas ne le lève pas.
 const drapeauSolde = vi.hoisted(() => ({ leve: false }))
@@ -4504,6 +4510,68 @@ describe('EcrituresTab — le tiers d’une pièce « autre » d’un dossier de
     await act(async () => { regenerer.click() })
     await waitFor(() => expect(faux.insertions).toHaveLength(1))
     expect(new Set(libelles())).toEqual(new Set(['Mme PATIENTE FICTIVE']))
+  })
+})
+
+// PATIENT-FEC-Q2 (A) : une pièce « autre » d'un dossier de santé écrite AVANT la règle du tiers garde son nom au libellé, que le
+// contrôle des écritures ne compare pas. Le brouillon d'hier est écrit par l'onglet lui-même, « Générer » sous la règle d'hier ; puis
+// l'onglet se remonte sous la règle levée. Baissé, rien ne le dit (l'état d'hier) ; levé, la pièce rejoint « Écritures à régénérer »,
+// et « Régénérer » la récrit « Pièce du 10/03/2025 ». Données FICTIVES.
+describe('EcrituresTab — les libellés d’avant la règle du tiers en santé (PATIENT-FEC-Q2)', () => {
+  const autre = (o: Record<string, unknown> = {}) => piece({ type_piece: 'autre', tiers: 'Mme PATIENTE FICTIVE', ...o })
+  const libelles = () => faux.insertions.flatMap((i) => i.lignes.map((l) => l.libelle))
+  const monterEnSante = () => render(<Onglet assujettiTva={false} modeleInitial={TRESORERIE} annee={2025} valides={[]} codeNaf="86.90D" />)
+  async function brouillonDHier() {
+    poser({ pieces: [autre()], lignes_bancaires: [paiement()] })
+    const vue = monterEnSante()
+    const bouton = await screen.findByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(faux.insertions).toHaveLength(1))
+    expect(new Set(libelles())).toEqual(new Set(['Mme PATIENTE FICTIVE']))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Générer les écritures manquantes \(1\)/ })).toBeNull())
+    vue.unmount()
+    faux.insertions = []
+  }
+
+  it('baissé, la règle du tiers levée : le brouillon d’hier ne se dit pas à régénérer, comme hier', async () => {
+    await brouillonDHier()
+    drapeauTiers.leve = true
+    monterEnSante()
+    expect((await screen.findAllByText('Mme PATIENTE FICTIVE')).length).toBeGreaterThan(0)
+    await waitFor(() => expect(faux.tablesDemandees.length).toBeGreaterThan(0))
+    expect(screen.queryByText(/à régénérer/)).toBeNull()
+    expect(screen.queryByText(PHRASE_DU_LIBELLE_D_HIER)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Régénérer' })).toBeNull()
+  })
+
+  it('levé : la pièce rejoint « Écritures à régénérer », dite, et « Régénérer » la récrit sous « Pièce du … »', async () => {
+    await brouillonDHier()
+    drapeauTiers.leve = true
+    drapeauLibelles.leve = true
+    monterEnSante()
+    const regenerer = await screen.findByRole('button', { name: 'Régénérer' })
+    expect(screen.getByText('1 à régénérer')).toBeTruthy()
+    expect(screen.getByText(PHRASE_DU_LIBELLE_D_HIER)).toBeTruthy()
+    await waitFor(() => expect(regenerer.hasAttribute('disabled')).toBe(false))
+    await act(async () => { regenerer.click() })
+    await waitFor(() => expect(faux.insertions).toHaveLength(1))
+    expect(new Set(libelles())).toEqual(new Set(['Pièce du 10/03/2025']))
+    // Relu : la pièce porte le libellé d'aujourd'hui, plus rien à régénérer.
+    await waitFor(() => expect(screen.queryByText('1 à régénérer')).toBeNull())
+    expect(screen.queryByText(PHRASE_DU_LIBELLE_D_HIER)).toBeNull()
+  })
+
+  it('levé : tant que les imports ne sont pas comptés, rien de plus ne se dit ; puis la pièce se dit', async () => {
+    await brouillonDHier()
+    drapeauTiers.leve = true
+    drapeauLibelles.leve = true
+    let relacher = () => {}
+    faux.comptesRetenus = new Promise<void>((r) => { relacher = r })
+    monterEnSante()
+    expect((await screen.findAllByText('Mme PATIENTE FICTIVE')).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/à régénérer/)).toBeNull()
+    await act(async () => { relacher() })
+    expect(await screen.findByText('1 à régénérer')).toBeTruthy()
   })
 })
 

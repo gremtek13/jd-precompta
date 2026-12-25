@@ -102,7 +102,7 @@ function entrees(k: Composition, absents: readonly LigneBancaire[] = []) {
   const aValider = commeEnBase(k.a, k.a.pieces.filter((p) => p.statut === 'a_valider'))
   const sources = ventesFactureesVides(D).sources
   const donnees: DonneesDeLaChecklist = {
-    notesDeFrais: { etat: 'sans_objet' }, facturesDejaPayees: { etat: 'sans_objet' }, bordereauxDeposes: null, numerosDeSecuriteSociale: null, facturesHorsPlateforme: null, franchise: null, fichesHorsDeFrance: null,
+    notesDeFrais: { etat: 'sans_objet' }, facturesDejaPayees: { etat: 'sans_objet' }, bordereauxDeposes: null, numerosDeSecuriteSociale: null, facturesHorsPlateforme: null, libellesARegenererEnSante: null, franchise: null, fichesHorsDeFrance: null,
     ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: k.sorties, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, partsDesBiens: PARTS_DES_BIENS_DES_CONTROLES_ABSENTES,
     conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET,
     piecesValidees: validees, piecesAValider: aValider, cotisations: k.cotisations, lignes, relevesIncoherents: [], controlesReleves,

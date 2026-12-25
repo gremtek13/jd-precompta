@@ -68,6 +68,8 @@ import { useDerniereLecture } from '../../lib/derniereLecture'
 import { useAnnee, useAnneeSiPresente } from '../../context/AnneeContext'
 import { useClotureDuDossier } from './useClotureDuDossier'
 import { useRegleDuTiersDesPieces } from '../../lib/regleDuTiersDesPiecesLecture'
+import { LIBELLES_A_REGENERER_EN_SANTE_PREVUS, pointDesLibellesSelon } from '../../lib/libellesARegenererEnSante'
+import type { RegleDuTiersLue } from '../../lib/tiersDesPiecesEnSante'
 import { lireLesLecturesPartagees, type LecturesPartagees } from '../../lib/lecturesPartageesDuDossier'
 import type { PrealablesDeLaRevision } from '../../lib/prealablesDeLaRevision'
 import { tuileDesAnomalies } from '../../lib/tuileDesAnomalies'
@@ -128,7 +130,7 @@ type ProprietesDeLaVueDEnsemble = {
 // l'en-tête — et la tuile ne dit d'aucun préalable qu'il retient la validation.
 export default function ChecklistTab(proprietes: ProprietesDeLaVueDEnsemble) {
   return useAnneeSiPresente() === null
-    ? <VueDEnsemble {...proprietes} cloture={null} />
+    ? <VueDEnsemble {...proprietes} cloture={null} tiersDesPieces={null} />
     : <VueDEnsembleAvecLaCloture {...proprietes} />
 }
 
@@ -140,19 +142,21 @@ function VueDEnsembleAvecLaCloture(proprietes: ProprietesDeLaVueDEnsemble) {
   const cloture = useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, modele, ventesParLesFactures, lectures: 'de_l_appelant', tiersDesPieces })
   const { annee } = useAnnee()
   const exercice = typeof annee === 'number' ? { annee, prealables: cloture.prealablesDeLExercice(annee) } : null
-  return <VueDEnsemble {...proprietes} cloture={{ chargerAvec: cloture.chargerAvec, exercice }} />
+  return <VueDEnsemble {...proprietes} cloture={{ chargerAvec: cloture.chargerAvec, exercice }} tiersDesPieces={tiersDesPieces} />
 }
 
 // `cloture` : nulle hors d'un exercice choisi ; sinon, de quoi charger le crochet de Clôture avec les lectures prises ici, et les
-// préalables de l'exercice affiché (nul sous « Toutes »).
+// préalables de l'exercice affiché (nul sous « Toutes »). `tiersDesPieces` : la règle du tiers que le crochet lit, nulle avec lui —
+// l'écran rendu seul ne la lit pas, et le point des libellés d'avant la règle (PATIENT-FEC-Q2) ne s'y calcule pas.
 function VueDEnsemble({
   dossierId, assujettiTva, periodiciteTva, statutTva, modele, ventesParLesFactures, codeNaf, premiereAnneeTenue, premiereAnneeTenueLue, onNavigate,
-  cloture,
+  cloture, tiersDesPieces,
 }: ProprietesDeLaVueDEnsemble & {
   cloture: {
     chargerAvec: (lectures: LecturesPartagees) => Promise<void>
     exercice: { annee: number; prealables: PrealablesDeLaRevision } | null
   } | null
+  tiersDesPieces: RegleDuTiersLue | null
 }) {
   const { ouverts: modulesOuverts } = useModulesOuverts()
   // L'exercice de l'en-tête, que le bouton d'un point règle sur celui de ses éléments AVANT d'ouvrir l'onglet (relecture adverse
@@ -316,6 +320,9 @@ function VueDEnsemble({
     {
       ...lecture, relevesIncoherents: lecture.relevesIncoherents ?? [], doublonsTexte: lecture.doublonsTexte ?? [],
       bordereauxDeposes: rechercheDesBordereaux, numerosDeSecuriteSociale: rechercheDesNumeros, facturesHorsPlateforme: rechercheHorsPlateforme,
+      // PATIENT-FEC-Q2 (A) : la règle du tiers que la page tient, et la lecture du dossier, entière ou non. Nul le drapeau baissé.
+      libellesARegenererEnSante: tiersDesPieces === null ? null
+        : pointDesLibellesSelon(LIBELLES_A_REGENERER_EN_SANTE_PREVUS, tiersDesPieces, lecture.lectureIncomplete),
     },
     {
       assujettiTva, periodiciteTva, statutTva, modele, frontiere, anneesValidees, aujourdHui: aujourdHuiFiscal, anneeCourante, moisEcoules,
@@ -324,7 +331,7 @@ function VueDEnsemble({
     },
   )), [
     lecture, rechercheDesBordereaux, rechercheDesNumeros, rechercheHorsPlateforme, assujettiTva, periodiciteTva, statutTva, modele, frontiere, anneesValidees, aujourdHuiFiscal,
-    anneeCourante, moisEcoules, premierJourDuMois, premiereAnneeTenue, codeNaf, moduleAssuranceMaladieOuvert,
+    anneeCourante, moisEcoules, premierJourDuMois, premiereAnneeTenue, codeNaf, moduleAssuranceMaladieOuvert, tiersDesPieces,
   ])
 
   if (loading || !lecture || !points) {
