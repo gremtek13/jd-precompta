@@ -358,8 +358,10 @@ describe('les essais qui cochent « Ventes »', () => {
     // inséré basculé.
     // adresseDeReponseConfirmee.sql (20/12/2026, MAIL-REPONSE-Q2 (C), préparée 66) : le client porte « Ventes » sur DP et DQ, deux
     // dossiers jetables insérés basculés.
+    // coursesADeuxSessionsEtendues.sql (25/12/2026, la préparée 122) : le client porte « Ventes » sur les dossiers jetables de F3, F4
+    // et F4s, insérés basculés (`ventes_par_les_factures` et `droit_ventes` sous la même valeur).
     expect(ecrivent).toEqual([
-      'acomptesDesDevis.sql', 'adresseDeReponse.sql', 'adresseDeReponseConfirmee.sql', 'adresseDuClientExigee.sql', 'apercuFactureElectronique.sql', 'articles.sql', 'auteurDesConnexions.sql', 'banqueClient.sql', 'batterieEncaissements.mjs', 'caisse.sql', 'citationsEntreDossiers.sql', 'codesDesClients.sql', 'contacts.sql', 'dateDEmissionExigee.sql', 'dernierChangementDeRib.sql', 'devis.sql',
+      'acomptesDesDevis.sql', 'adresseDeReponse.sql', 'adresseDeReponseConfirmee.sql', 'adresseDuClientExigee.sql', 'apercuFactureElectronique.sql', 'articles.sql', 'auteurDesConnexions.sql', 'banqueClient.sql', 'batterieEncaissements.mjs', 'caisse.sql', 'citationsEntreDossiers.sql', 'codesDesClients.sql', 'contacts.sql', 'coursesADeuxSessionsEtendues.sql', 'dateDEmissionExigee.sql', 'dernierChangementDeRib.sql', 'devis.sql',
       'devisCitentUnContact.sql', 'dossiersAuRibAConfirmer.sql', 'droitsAcces.sql', 'ecrituresVentesFacturees.sql', 'encaissementsDesReprises.sql', 'envoiDesDevis.sql', 'etatFactureElectronique.sql',
       'exemplairesDesFactures.sql', 'factureDejaPayee.sql', 'factureInternationale.sql', 'factures.sql', 'facturesImportees.sql', 'ibanHorsDesParametres.sql', 'importContacts.sql', 'logoDesFactures.sql', 'logoDesFacturesSuppression.sql',
       'mentionsFigees.sql', 'montantsEtTauxALaValidation.sql', 'numerotationContinue.sql', 'objetsDAilleurs.sql', 'originalDUnImport.sql', 'originauxDesImports.sql', 'parametresFacturation.sql', 'pieceDUneFactureReprise.sql', 'piecesJointesEcartees.sql', 'relanceDesDemandesParEmail.sql', 'relancesDesFactures.sql', 'remisesDesLignes.sql', 'reprisesAuClient.sql', 'rls.sql',
