@@ -72,18 +72,37 @@ const argument = (v: unknown) => {
  *  PostgREST pose pour elle, ses revendications sans `sub`), la clé publishable sans session (`anon`), ou le superutilisateur
  *  (l'outil lui-même, hors de toute policy). Le client branché par `brancherLaPoche` joue le compte qu'on lui donne, ou le
  *  superutilisateur ; `clientDePoche` (25/12/2026, les Edge Functions en base) joue la session qu'on lui nomme. */
-export type SessionDePoche = { role: 'authenticated'; sub: string } | { role: 'service_role' } | { role: 'anon' } | { role: 'superutilisateur' }
+export type SessionDePoche = { role: 'authenticated'; sub: string; aal?: 'aal1' | 'aal2'; iat?: number } | { role: 'service_role' } | { role: 'anon' } | { role: 'superutilisateur' }
+
+// LA PRÉ-REQUÊTE DE POSTGREST (25/12/2026, la double authentification en base, deuxFacteursEnBase.mts). PostgREST appelle la
+// fonction de `pgrst.db_pre_request` (posée sur le rôle `authenticator`) au début de CHAQUE requête de l'API de données, table ou
+// fonction, après le rôle et les revendications du jeton, `request.path` posé (« /table », « /rpc/nom ») ; jamais pour le stockage.
+// Nulle (le défaut), aucune n'est jouée : la répétition d'hier, à l'octet. Les revendications portent `aal` (aal2 par défaut,
+// comme hier) et `iat` quand la session le nomme.
+let preRequete: string | null = null
+export function brancherLaPreRequete(fonction: string | null): void {
+  if (fonction !== null && !/^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$/.test(fonction)) throw new Error(`postgrestDePoche : pré-requête non traduite « ${fonction} »`)
+  preRequete = fonction
+}
 const sessionBranchee = (): SessionDePoche => (compte === null ? { role: 'superutilisateur' } : { role: 'authenticated', sub: compte })
 
-function jouer(sql: string, session: SessionDePoche = sessionBranchee()): { sortie: string; erreur: Erreur | null } {
+function jouer(sql: string, session: SessionDePoche = sessionBranchee(), chemin?: string): { sortie: string; erreur: Erreur | null } {
   if (adresse === null) throw new Error('postgrestDePoche : aucune base branchée (brancherLaPoche).')
   const tete = session.role === 'superutilisateur' ? ''
     : session.role === 'authenticated'
-      ? `set local role authenticated;\nset local request.jwt.claims = ${litteral(JSON.stringify({ sub: session.sub, role: 'authenticated', aal: 'aal2' }))};\n`
+      ? `set local role authenticated;\nset local request.jwt.claims = ${litteral(JSON.stringify({ sub: session.sub, role: 'authenticated', aal: session.aal ?? 'aal2', ...(session.iat === undefined ? {} : { iat: session.iat }) }))};\n`
       : `set local role ${session.role};\nset local request.jwt.claims = ${litteral(JSON.stringify({ role: session.role }))};\n`
-  const script = `set timezone = 'UTC';\nbegin;\n${tete}${sql};\ncommit;\n`
+  const avant = preRequete !== null && chemin !== undefined && session.role !== 'superutilisateur'
+    ? `set local request.path = ${litteral(chemin)};\nselect ${preRequete}() \\g /dev/null\n` : ''
+  const script = `set timezone = 'UTC';\nbegin;\n${tete}${avant}${sql};\ncommit;\n`
   const r = spawnSync('psql', [adresse, '-X', '-q', '-At', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose'], { input: script, encoding: 'utf8', maxBuffer: 1 << 30 })
   if (r.status === 0) return { sortie: r.stdout.trim(), erreur: null }
+  // Le refus de la pré-requête (`raise sqlstate 'PGRST'`) : PostgREST rend le message, un objet JSON, et son code.
+  const pgrst = /ERROR: {2}PGRST: (\{.*\})/.exec(r.stderr)
+  if (pgrst) {
+    const o = JSON.parse(pgrst[1]) as { code?: string; message?: string; details?: string | null; hint?: string | null }
+    return { sortie: '', erreur: { message: o.message ?? '', code: o.code ?? 'PGRST', details: o.details ?? null, hint: o.hint ?? null } }
+  }
   const m = /ERROR: {2}([0-9A-Z]{5}): (.*)/.exec(r.stderr)
   const detail = /DETAIL: {2}(.*)/.exec(r.stderr)
   const hint = /HINT: {2}(.*)/.exec(r.stderr)
@@ -357,7 +376,8 @@ class Requete implements PromiseLike<Reponse> {
       }
       throw e
     }
-    const { sortie, erreur } = jouer(sql, this.session)
+    const cible = this.cible()
+    const { sortie, erreur } = jouer(sql, this.session, cible.startsWith('rpc:') ? `/rpc/${cible.slice(4)}` : `/${cible}`)
     if (erreur) {
       journal.push({ cible: this.cible(), sql, lignes: null, code: erreur.code, message: erreur.message })
       return { data: null, error: erreur, count: null, status: 400 }
