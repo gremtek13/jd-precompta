@@ -1,4 +1,5 @@
--- LE RETOUR DE LA PRÉPARÉE n° 76, `banque_propre_des_pieces` (supabase/preparees/20261225120000_banque_propre_des_pieces.sql). PAR
+-- LE RETOUR DE LA MIGRATION n° 76, `banque_propre_des_pieces` (préparée sous `20261225120000` ; en production depuis le 25/12/2026,
+-- par l'outil, 336 : supabase/schema/20261225111243_banque_propre_des_pieces.sql ; le retour de la 75, 337, se joue avant lui). PAR
 -- L'OUTIL : aucune instruction de retrait ni de vidage, aucune barre oblique inverse. Il rend `garder_comptes_des_pieces` telle que
 -- PC4 (`regler_le_plan_du_dossier`, 254) l'a posée (md5 f6915d0b…) : une ligne de pièce au 512 propre du compte de son mouvement se
 -- refuse de nouveau (23514), et une pièce payée par un second compte au 512 propre ne s'écrit plus. Il ne se joue que sur le corps

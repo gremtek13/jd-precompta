@@ -710,7 +710,7 @@ export default function EcrituresTab({
       // UNE CONNEXION COUPÉE (relecture adverse du 12/12/2026) : l'insertion a pu aboutir sans que sa réponse revienne. L'écran
       // se relit AVANT de relâcher le verrou — sans quoi `enAttente` porterait encore les pièces peut-être écrites, et un second
       // clic doublerait leurs écritures ; relu sans réseau, le brouillon se dit incomplet et retient le bouton.
-      // Le 512 propre d'un second compte, que la base refuse tant que la préparée 76 n'est pas appliquée : dit en clair
+      // Le 512 propre d'un second compte, que la base refusait avant la n° 76 (en production depuis le 25/12/2026) : dit en clair
       // (lib/refusDeLaBanquePropre.ts), jamais « le plan de ce dossier tient le rôle « banque » au compte… », qui ferait régler le plan.
       const coupe = gesteDuCabinetCoupe(err, 'les écritures sont peut-être générées')
       setError(coupe ?? phraseDuRefusALaGeneration(err, banques) ?? messageErreur(err))

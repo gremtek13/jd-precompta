@@ -1,6 +1,6 @@
--- ESSAI DU FILET DES RAPPROCHEMENTS DES PIÈCES À LA VALIDATION (VALID-RAPP-Q1 ; la préparée n° 75
--- `rapprochements_des_pieces_a_la_validation` : supabase/preparees/20261225110000_rapprochements_des_pieces_a_la_validation.sql ; son
--- retour : supabase/preparees/retour/). Le défaut, établi le 25/12/2026 sur une copie de la réplique à 334 : un mouvement du relevé
+-- ESSAI DU FILET DES RAPPROCHEMENTS DES PIÈCES À LA VALIDATION (VALID-RAPP-Q1 ; la migration n° 75
+-- `rapprochements_des_pieces_a_la_validation`, préparée, puis en production depuis le 25/12/2026, par l'outil, 337 :
+-- supabase/schema/20261225111411_rapprochements_des_pieces_a_la_validation.sql ; son retour : supabase/preparees/retour/). Le défaut, établi le 25/12/2026 sur une copie de la réplique à 334 : un mouvement du relevé
 -- rapproché d'une pièce validée, sans aucune écriture, laissait `valider_exercice` (appelée directement) figer 2025 sur zéro écriture.
 -- SUR UNE RÉPLIQUE SEULEMENT : il crée un dossier, des pièces, des mouvements, des écritures et des exercices validés fictifs,
 -- simule la fin de la transaction en rendant les contraintes immédiates, passe outre des gardes (`session_replication_role`) pour

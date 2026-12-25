@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { definitionsSql, fichiersDuSchema, migrationRangee } from '../test/schema'
@@ -9,14 +9,20 @@ import {
   type CitationsDesEcrituresLibres,
 } from './pieceCiteeParUneEcritureLibre'
 
-// LA PIÈCE QU'UNE ÉCRITURE LIBRE FIGÉE CITE GARDE SON FICHIER ET SON IDENTITÉ, EN BASE (fiche P3-INTEG, option A1 ; la préparée
-// n° 63 `piece_citee_par_une_ecriture_libre_figee`, préparée le 19/12/2026, pas appliquée). Ses refus disent, mot pour mot, ceux
-// que l'écran dit avant le clic (lib/pieceCiteeParUneEcritureLibre.ts) ; sa règle du gel est celle de
-// `contre_passer_ecriture_libre` ; elle tire à son rang, sous le verrou partagé de la validation, que l'essai ne juge pas à une
-// session. Ce que la base en fait, l'essai le joue : supabase/essais/pieceCiteeParUneEcritureLibreFigee.sql (sur une réplique).
+// LA PIÈCE QU'UNE ÉCRITURE LIBRE FIGÉE CITE GARDE SON FICHIER ET SON IDENTITÉ, EN BASE (fiche P3-INTEG, option A1 ; la migration
+// n° 63 `piece_citee_par_une_ecriture_libre_figee`, préparée le 19/12/2026, en production depuis le 25/12/2026, collée par le
+// cabinet, 335). Ses refus disent, mot pour mot, ceux que l'écran dit avant le clic (lib/pieceCiteeParUneEcritureLibre.ts) ; sa
+// règle du gel est celle de `contre_passer_ecriture_libre` ; elle tire à son rang, sous le verrou partagé de la validation, que
+// l'essai ne juge pas à une session. Ce que la base en fait, l'essai le joue : supabase/essais/pieceCiteeParUneEcritureLibreFigee.sql
+// (sur une réplique).
 const RACINE = new URL('../../', import.meta.url).pathname
 const NOM = 'piece_citee_par_une_ecriture_libre_figee'
-const FICHIER = `supabase/preparees/20261219190000_${NOM}.sql`
+/** La version de sa ligne d'historique, sous laquelle l'export la range (préparée sous 20261219190000). */
+const VERSION = '20261220140000'
+/** Le fichier de la migration, cherché dans l'export et parmi les préparées : il ne doit être qu'à un endroit. */
+const LES_FICHIERS = ['supabase/schema', 'supabase/preparees'].flatMap((d) => readdirSync(resolve(RACINE, d))
+  .filter((n) => new RegExp(`^\\d{14}_${NOM}\\.sql$`).test(n)).map((n) => `${d}/${n}`))
+const FICHIER = LES_FICHIERS[0]
 const MIGRATION = readFileSync(resolve(RACINE, FICHIER), 'utf8')
 const RETOUR = readFileSync(resolve(RACINE, `supabase/preparees/retour/20261219190100_retour_${NOM}.sql`), 'utf8')
 const ESSAI = readFileSync(resolve(RACINE, 'supabase/essais/pieceCiteeParUneEcritureLibreFigee.sql'), 'utf8')
@@ -66,22 +72,17 @@ function phrasesDeLaGarde(citations: readonly CitationDUneEcritureLibre[]) {
   }
 }
 
-describe('la pièce qu’une écriture libre figée cite, en base (la préparée 63)', () => {
-  it('préparée, pas rangée ; au tableau du banc avec son essai, dans la chaîne avant C7 ; son retour et son essai existent', () => {
+describe('la pièce qu’une écriture libre figée cite, en base (la migration 63)', () => {
+  it('rangée dans l’export sous sa version, sortie du tableau du banc et de la chaîne ; son retour et son essai existent', () => {
     expect(LES_GARDES).toHaveLength(1)
-    expect(migrationRangee(NOM)).toBe(false)
+    expect(LES_FICHIERS).toEqual([`supabase/schema/${VERSION}_${NOM}.sql`])
+    expect(migrationRangee(NOM)).toBe(true)
     expect(existsSync(resolve(RACINE, 'supabase/essais/pieceCiteeParUneEcritureLibreFigee.sql'))).toBe(true)
     const tableau = JSON.parse(readFileSync(resolve(RACINE, 'outils/preparees/tableau.json'), 'utf8')) as {
-      ordre_de_la_chaine: string[]; preparees: { no: string; fichier: string; essais: string[]; apres: string[] }[]
+      ordre_de_la_chaine: string[]; preparees: { no: string; fichier: string }[]
     }
-    const p = tableau.preparees.find((x) => x.no === '63')
-    expect(p?.fichier).toBe(FICHIER.slice('supabase/preparees/'.length))
-    expect(p?.apres).toEqual([])
-    expect(p?.essais).toEqual(expect.arrayContaining(['pieceCiteeParUneEcritureLibreFigee', 'fichierCiteParUneEcritureLibre',
-      'pieceDUneEcritureLibreDansSonDossier', 'ecrituresLibres', 'contrePassationDesEcrituresLibres']))
-    const chaine = tableau.ordre_de_la_chaine
-    expect(chaine.indexOf('63')).toBeGreaterThan(-1)
-    expect(chaine.indexOf('63')).toBeLessThan(chaine.indexOf('20'))
+    expect(tableau.preparees.some((x) => x.no === '63' || x.fichier.endsWith(`_${NOM}.sql`))).toBe(false)
+    expect(tableau.ordre_de_la_chaine).not.toContain('63')
   })
 
   it('les phrases que l’essai attend sont celles de l’écran, au singulier et au pluriel, dans l’ordre des exercices puis des numéros', () => {
@@ -176,13 +177,20 @@ describe('la pièce qu’une écriture libre figée cite, en base (la préparée
     expect(code).toContain("'^_acces_avant_les_gardes,(.*,)?pieces_citees_par_une_ecriture_libre,(.*,)?pieces_citees_par_une_ecriture_libre_figee,(.*,)?pieces_vers_un_autre_dossier$'")
   })
 
-  it('les fonctions que sa garde de tête suppose sont, à l’empreinte de leur corps, celles de l’export', () => {
+  it('les fonctions que sa garde de tête suppose sont, à l’empreinte de leur corps, celles de l’export qui la précède', () => {
+    // L'export tel qu'elle l'a trouvé : les migrations d'une version plus petite que la sienne, et le socle. Une migration plus
+    // récente qui remplacerait l'une d'elles ne la rend pas fausse : elle s'est appliquée avant.
+    const avantElle = fichiersDuSchema().filter((f) => {
+      const version = /\/(\d{14})_[^/]+\.sql$/.exec(f.chemin)?.[1]
+      return version === undefined || version < VERSION
+    })
+    expect(avantElle.some((f) => f.chemin.endsWith(`_${NOM}.sql`))).toBe(false)
     const tete = /\bdo\s+\$garde\$([\s\S]*?)\$garde\$/.exec(sansCommentaires(MIGRATION))![1]
     const supposees = [...tete.matchAll(/\('public\.(\w+)\(([^)]*)\)', '([0-9a-f]{32})'\)/g)]
     expect(supposees.map((m) => m[1])).toEqual(['acces_avant_les_gardes', 'garder_piece_d_une_ecriture_libre',
       'contre_passer_ecriture_libre', 'frontiere_validation', 'cle_validation', 'retour_declencheur'])
     for (const [, nom, , empreinte] of supposees) {
-      expect(md5(prosrc(definitionsSql(nom, fichiersDuSchema()).at(-1)!.definition)), nom).toBe(empreinte)
+      expect(md5(prosrc(definitionsSql(nom, avantElle).at(-1)!.definition)), nom).toBe(empreinte)
     }
   })
 

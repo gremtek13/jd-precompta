@@ -2158,3 +2158,36 @@ elle (sa garde de fin admet `_date_de_depot_tenue_par_la_base` avant ses gardes)
 sort du tableau des préparées et de l'ordre de la chaîne (restent les quinze de la chaîne et e7a). Son retour reste dans
 `supabase/preparees/retour/`, à coller sur l'accord du cabinet (le mot qui retire retient l'outil) ; aucune date ne change à son
 retour. Aucune Edge Function à redéployer, rien au plan de sauvegarde.
+
+**Collée par le cabinet, `20261220140000_piece_citee_par_une_ecriture_libre_figee` (335, la préparée 63) ; par l'outil,
+`20261225111243_banque_propre_des_pieces` (336, la préparée 76), puis `20261225111411_rapprochements_des_pieces_a_la_validation`
+(337, la préparée 75).** Le 25/12/2026, sur l'accord du cabinet (PIECECITEE-migration (A), BANQUEPROPRE-migration (A),
+VALIDRAPP-migration (A)), chaque fichier, préparé sous `20261219190000`, `20261225120000` et `20261225110000`, se renomme à la
+version de sa ligne d'historique, texte inchangé à l'octet (leurs commentaires « PRÉPARÉE, PAS APPLIQUÉE » font partie du texte
+appliqué). Leurs empreintes (`md5(replace(statements[1], chr(13), ''))`) : la 63, collée, celle du fichier sans son dernier saut de
+ligne, `86de60d3c448979d790db867d7f760ca` (19 720 octets) ; la 76 et la 75, par l'outil, celles des fichiers,
+`e07a845aed68e5e2d557a20bccf0dafb` (7 703 octets) et `e5274f46d6030394154d6567d35450ff` (17 704 octets). **La version de la 63
+précède celle de la 64 (334), appliquée avant elle** : la dérive range les deux côtés par version, et le rejeu de l'export
+(`reprise/rejouer.py`) comme l'inventaire jouent la 63 avant la 64. L'ordre ne change rien, joué sur une copie de la réplique à 334 :
+le retour de la 64 (l'inventaire de 333 rendu, 4 301 objets, `b59bf340…`), puis la 63, la 64, la 76 et la 75 dans l'ordre des noms,
+chacune sans refus — la garde de tête de la 64 n'écarte qu'un déclencheur BEFORE nommé avant le sien, sa garde de fin veut la porte
+et la tenue en tête et `pieces_vers_un_autre_dossier` en dernier, ce que la garde de la 63 laisse ; celle de la 63 admet la tenue
+entre la porte et ses gardes — et `signature.sql` rend les neuf familles de la production. Ce qu'elles posent : la 63,
+`garder_piece_citee_par_une_ecriture_libre_figee()` (corps `c6f0caf4…`, `security definer`, exécution retirée aux quatre rôles) et
+son déclencheur `pieces_citees_par_une_ecriture_libre_figee`, BEFORE DELETE OR UPDATE par ligne sur `pieces` ; la 76,
+`garder_comptes_des_pieces()` remplacée (corps `118b73c0…` au lieu de `f6915d0b…`, une branche ajoutée : sous le rôle `banque`, la
+ligne qui cite un mouvement de son dossier au compte de `compte_de_banque_du_mouvement`) ; la 75,
+`garder_rapprochements_des_pieces_a_la_validation()` (corps `a8eb3128…`, `security definer`, inexécutable par l'API) et son
+déclencheur de contrainte `exercices_valides_releves_des_pieces`, AFTER INSERT, différé, muet sous le rôle `authenticated`. Ni table,
+ni colonne, ni policy, ni droit ouvert, aucune donnée. Relevés en production le 25/12/2026, en lecture seule, et égaux au dépôt : la
+dérive, 337 fichiers et 337 migrations, `77990acb1660732230ec964e38addc35` ; le socle, 87 instructions,
+`df62e2e9c650f1f3bc533c54db492255`, inchangé ; l'inventaire, 4 310 objets, `027be98c9b3406c3c235c1507de129a3` (4 305 à 334 : deux
+fonctions, deux déclencheurs, la contrainte du déclencheur différé) ; `signature.sql`, égal sur ses neuf familles à une copie de la
+réplique portée à 337 par ces trois fichiers sous leurs lignes d'historique (`c184_337`, gardée arrêtée). Sur cette copie, les essais
+de leurs trois entrées du tableau, les communs, `ecartsDeReglement` et `dateDeDepotTenueParLaBase` sont justes (28), `rls.sql` aussi
+(1 655 vérifications, 0 en faute, 225 mutations sur 225), et le banc des vingt préparées restantes en chaîne (80 essais justes,
+`rls.sql` juste, les retours à la signature de départ). Elles sortent du tableau des préparées et de l'ordre de la chaîne (restent
+les vingt de la chaîne et e7a ; la 74 reste préparée). Leurs retours restent dans `supabase/preparees/retour/`, celui de la 75 avant
+celui de la 76 : ceux de la 63 et de la 75 à coller sur l'accord du cabinet (le mot qui retire retient l'outil), celui de la 76 par
+l'outil — aucune ligne de la production ne dépend d'elle aujourd'hui (0 ligne de pièce au 512 propre qu'elle admet). Aucune Edge
+Function à redéployer, rien au plan de sauvegarde.

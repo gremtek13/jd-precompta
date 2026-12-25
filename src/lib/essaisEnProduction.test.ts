@@ -429,7 +429,8 @@ describe('les essais de la base, rejoués en production', () => {
     // sème un dossier, ses mouvements, leurs écritures et un exercice validé, pose des citations sous `session_replication_role`,
     // supprime des mouvements et des dossiers, et remplace, le temps d'une mutation, la garde et son déclencheur ; sans la
     // migration, sa seule ligne dit « EN ATTENTE » ; il annule sa transaction.
-    // Un de plus le même jour (P3-INTEG, option A1, la préparée 63 `piece_citee_par_une_ecriture_libre_figee`) :
+    // Un de plus le même jour (P3-INTEG, option A1, la 63 `piece_citee_par_une_ecriture_libre_figee`, préparée, puis collée le
+    // 25/12/2026, 335 ; il reste de réplique) :
     // pieceCiteeParUneEcritureLibreFigee sème deux dossiers, leurs pièces et leurs écritures libres et valide un exercice, retire
     // des lignes de `storage.objects` comme l'API du stockage, supprime un dossier (la cascade, puis sous
     // `session_replication_role`), et remplace, le temps d'une mutation, la garde ou suspend son déclencheur ; la préparée 64 en
@@ -471,11 +472,13 @@ describe('les essais de la base, rejoués en production', () => {
     // caisseHorsDesPiecesRegleesParLeReleve sème un dossier jetable dans le cabinet de `test`, sa caisse, ses pièces, ses mouvements
     // et un accès « Caisse » du client d'essai, fait payer le chef de cabinet et le client sous la RLS, chaque étape dans sa
     // sous-transaction ; sans la migration, sa seule ligne dit « EN ATTENTE » ; il annule sa transaction.
-    // Un de plus le même jour (VALID-RAPP-Q1, la préparée 75 `rapprochements_des_pieces_a_la_validation`) :
+    // Un de plus le même jour (VALID-RAPP-Q1, la 75 `rapprochements_des_pieces_a_la_validation`, préparée, puis appliquée par
+    // l'outil le 25/12/2026, 337 ; il reste de réplique) :
     // rapprochementsDesPiecesALaValidation sème un dossier jetable, ses pièces, ses mouvements et ses écritures, valide des exercices,
     // pose une balance reprise, passe outre des gardes pour poser une facture source, un bien sans nature et un bien repris, et
     // falsifie la fonction et le déclencheur du filet.
-    // Un de plus le même jour (VALID-RAPP-Q3, la préparée 76 `banque_propre_des_pieces`) : banquePropreDesPieces sème deux dossiers
+    // Un de plus le même jour (VALID-RAPP-Q3, la 76 `banque_propre_des_pieces`, préparée, puis appliquée par l'outil le 25/12/2026,
+    // 336 ; il reste de réplique) : banquePropreDesPieces sème deux dossiers
     // jetables, leurs comptes bancaires, leurs pièces et leurs mouvements, y fait écrire le chef de cabinet sous la RLS, chaque
     // écriture dans sa sous-transaction, et falsifie la garde pour ses mutations ; sans la migration, sa seule ligne dit « EN ATTENTE ».
     // Un de plus le 25/12/2026 (la préparée 101 `regles_du_cabinet_avec_lui`) : reglesDuCabinetAvecLui crée des cabinets, un dossier et des règles

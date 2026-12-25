@@ -342,7 +342,8 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // Cinquante-deux rendus comparés le 24/12/2026 : la préparée 73 (MIXTE5-Q1 (A), `acquisition_avant_les_parts_des_biens`) relit
     // le déclencheur de la garde des parts de la 65 à sa garde de tête, puis le sien et celui-là à sa garde de fin.
     // Cinquante-trois le 25/12/2026 : la préparée 75 (VALID-RAPP-Q1, `rapprochements_des_pieces_a_la_validation`) relit son
-    // déclencheur à sa garde de fin.
+    // déclencheur à sa garde de fin. Le même jour, la 63, la 76 et la 75 rangées dans l'export (335 à 337) : `tout` lit l'export et
+    // les préparées ensemble, ses comptes ne changent pas.
     const tout = releve([...SCHEMA, ...PREPAREES])
     expect(tout.cas).toEqual({ restrictive: 62, paire: 32, balayage: 1, porteDesPreparees: 10 })
     expect(tout.verifications).toBe(53)

@@ -5,12 +5,14 @@ import { acquisitionsDesBiens } from './amortissements'
 import type { MotifSansObjet } from './ecritures'
 import { lireLeTableau } from '../test/retoursDesPreparees'
 
-// LE FILET DES RAPPROCHEMENTS DES PIÈCES À LA VALIDATION (VALID-RAPP-Q1 ; la préparée 75) confronté à la génération qu'il suppose :
+// LE FILET DES RAPPROCHEMENTS DES PIÈCES À LA VALIDATION (VALID-RAPP-Q1 ; la migration 75, en production depuis le 25/12/2026, par
+// l'outil, 337, sous 20261225111411) confronté à la génération qu'il suppose :
 // il ne juge que les pièces dont « Générer » écrit la ligne de banque, et une pièce que la génération laisse de côté sans
 // qu'aucun préalable bloquant ne le dise retiendrait la validation sous un remède (« générer ses écritures ») sans effet. La
 // relecture adverse du 25/12/2026 l'a trouvé pour le bien repris (`acquisitionsDesBiens`, son motif `repris`) : chaque raison de
 // la génération (`MotifSansObjet`, lib/ecritures.ts) reçoit ici sa décision, et une raison de plus ne compile pas sans elle.
-// Puis le délai d'attente d'un verrou de la pose et du retour (la règle des n° 58 et 60), et l'ordre de la chaîne : la 76 d'abord.
+// Puis le délai d'attente d'un verrou de la pose et du retour (la règle des n° 58 et 60), et l'ordre de leur application : la 76
+// d'abord (336), puis la 75 (337).
 // Ce que la base en fait, l'essai le joue : supabase/essais/rapprochementsDesPiecesALaValidation.sql (une réplique seulement).
 const RACINE = process.cwd()
 const NOM = 'rapprochements_des_pieces_a_la_validation'
@@ -100,13 +102,19 @@ describe('le délai d’attente d’un verrou, posé en premier', () => {
   })
 })
 
-// L'ordre de la chaîne (outils/preparees/tableau.json) : sans la 76 (`banque_propre_des_pieces`, VALID-RAPP-Q3), une pièce payée
-// par un compte au 512 propre n'a jamais sa ligne de banque, et le remède que le refus du filet nomme est impossible.
-describe('la chaîne des préparées pose la 76 avant la 75', () => {
-  it('dans l’ordre du tableau, et l’en-tête de la 75 le dit', () => {
-    const ordre = lireLeTableau().ordre_de_la_chaine
-    expect(ordre.indexOf('76')).toBeGreaterThanOrEqual(0)
-    expect(ordre.indexOf('76')).toBeLessThan(ordre.indexOf('75'))
+// L'ordre de leur application : sans la 76 (`banque_propre_des_pieces`, VALID-RAPP-Q3), une pièce payée par un compte au 512
+// propre n'a jamais sa ligne de banque, et le remède que le refus du filet nomme est impossible. Toutes deux en production depuis
+// le 25/12/2026, la 76 d'abord : l'export les range sous les versions de leurs lignes d'historique, dans cet ordre, et le banc des
+// préparées (outils/preparees/tableau.json) ne les porte plus.
+describe('la 76 avant la 75', () => {
+  it('rangées dans l’export dans l’ordre de leur application, sorties du tableau du banc, et l’en-tête de la 75 le dit', () => {
+    expect(LA_MIGRATION).toEqual([`supabase/schema/20261225111411_${NOM}.sql`])
+    expect(trouver('banque_propre_des_pieces')).toEqual(['supabase/schema/20261225111243_banque_propre_des_pieces.sql'])
+    const tableau = lireLeTableau()
+    for (const no of ['75', '76']) {
+      expect(tableau.ordre_de_la_chaine, no).not.toContain(no)
+      expect(tableau.preparees.some((p) => p.no === no), no).toBe(false)
+    }
     expect(MIGRATION).toContain("SON ORDRE AVEC LA 76 (`banque_propre_des_pieces`, VALID-RAPP-Q3) : APRÈS ELLE.")
   })
 })

@@ -72,8 +72,9 @@ import type { Categorie, EcritureBrouillon } from '../../src/lib/types'
 const adresse = process.argv.find((a) => a.startsWith('postgresql://'))
 if (!adresse || /\/postgres(\?|$)/.test(adresse)) throw new Error('revisionEnBase : une réplique, jamais une base `postgres`')
 // Les défauts DÉJÀ ÉTABLIS, qui ne font pas échouer la passe : P3-INTEG (19/12/2026), la pièce qu'une écriture libre figée cite
-// change de fichier sans que l'empreinte de l'exercice le voie — la préparée 63 (`piece_citee_par_une_ecriture_libre_figee`), pas
-// appliquée, le ferme ; appliquée, ces deux lignes deviennent des refus et l'outil le dit (un attendu qui ne se produit plus).
+// change de fichier sans que l'empreinte de l'exercice le voie — la 63 (`piece_citee_par_une_ecriture_libre_figee`, en production
+// depuis le 25/12/2026, 335) le ferme : sur une réplique qui la porte, ces deux lignes deviennent des refus et l'outil le dit ;
+// elles restent attendues pour une réplique d'avant elle.
 const CONNUS = ['fige-piece-fichier:chef', 'fige-empreinte:chef']
 const attendus = new Set([...CONNUS, ...(process.argv.find((a) => a.startsWith('--attendus='))?.slice(11) ?? '').split(',').filter(Boolean)])
 
@@ -507,7 +508,7 @@ if (anneesValidees().includes(N)) {
   requete(`insert into storage.objects (bucket_id, name, owner) values ('pieces', '${nouveau}', '${CHEF}')`)
   const { error: eF } = await poche.from('pieces').update({ storage_path: nouveau, storage_hash: 'f'.repeat(64), nom_fichier: 'remplace.pdf' }).eq('id', P1).select('id').maybeSingle()
   noter('fige-piece-fichier', 'C6. remplacer le fichier de la pièce qu’une écriture figée cite', 'chef', eF !== null ? 'REFUSÉ, DIT' : 'DÉFAUT',
-    `l’écran : ${ditRempl ? 'retient' : 'OFFRE'} ; la base : ${dire(eF)}${eF ? '' : ' — l’empreinte de l’exercice validé ne le voit pas (P3-INTEG, la préparée 63 pas appliquée)'}`)
+    `l’écran : ${ditRempl ? 'retient' : 'OFFRE'} ; la base : ${dire(eF)}${eF ? '' : ' — l’empreinte de l’exercice validé ne le voit pas (P3-INTEG, la 63 absente de cette base)'}`)
   const { error: eMontant } = await poche.from('pieces').update({ montant_ttc: 99, montant_ht: 99 }).eq('id', P1).select('id').maybeSingle()
   noter('fige-piece-montant', 'C6b. changer le montant de la pièce qu’une écriture figée cite (libre : option A1 de la 63)', 'chef', eMontant === null ? 'PASSE' : 'DÉFAUT', `la base : ${dire(eMontant)}`)
   const ditS = refusDeSuppressionParLesEcrituresLibres(P1, citations)

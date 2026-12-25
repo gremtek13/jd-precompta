@@ -4464,7 +4464,7 @@ describe('EcrituresTab — le tiers d’une pièce « autre » d’un dossier de
 // LE CAS QUI A RÉVÉLÉ UN DÉFAUT DE PRODUCTION (VALID-RAPP-Q3, 25/12/2026) : un dossier à deux comptes bancaires, le second à son 512
 // propre (512100). « Générer » compose la ligne de banque d'une pièce payée par ce compte au 512 de CE compte (lib/banqueDuMouvement.ts,
 // `useBanquesDuDossier`), et celle d'une pièce payée par le principal au 512 du rôle. La base la refusait (23514, la garde des lignes
-// de pièce de PC4), pour tout l'envoi, tant que la préparée 76 (`banque_propre_des_pieces`) n'est pas appliquée : l'écran le dit en
+// de pièce de PC4), pour tout l'envoi, avant la n° 76 (`banque_propre_des_pieces`, en production depuis le 25/12/2026) : l'écran le dit en
 // clair (lib/refusDeLaBanquePropre.ts), jamais « le plan de ce dossier tient le rôle « banque » au compte « 512000 » ». Le faux
 // n'applique pas la garde : il rend le refus quand le test le pose, au texte et au code de la base. Comptes et pièces FICTIFS.
 describe('EcrituresTab — une pièce payée par un second compte au 512 propre (VALID-RAPP-Q3)', () => {

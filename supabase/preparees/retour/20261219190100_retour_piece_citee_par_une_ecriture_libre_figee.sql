@@ -1,6 +1,6 @@
--- LE RETOUR DE LA PRÉPARÉE n° 63, `piece_citee_par_une_ecriture_libre_figee` (fiche P3-INTEG, option A1 ;
--- supabase/preparees/20261219190000_piece_citee_par_une_ecriture_libre_figee.sql, préparée le 19/12/2026, pas appliquée). À
--- COLLER, dans une transaction, sur l'accord du cabinet (le mot qui retire retient l'outil) : il retire la garde et son
+-- LE RETOUR DE LA MIGRATION n° 63, `piece_citee_par_une_ecriture_libre_figee` (fiche P3-INTEG, option A1 ; préparée sous
+-- `20261219190000` le 19/12/2026 ; en production depuis le 25/12/2026, collée par le cabinet, 335 :
+-- supabase/schema/20261220140000_piece_citee_par_une_ecriture_libre_figee.sql). À COLLER, dans une transaction, sur l'accord du cabinet (le mot qui retire retient l'outil) : il retire la garde et son
 -- déclencheur, rien d'autre — ni table, ni colonne, ni donnée, ni policy. C'est un RELÂCHEMENT : la pièce qu'une écriture libre
 -- figée cite redevient modifiable par l'API (son chemin, son empreinte, sa version lisible, son nom, sa date de dépôt, son
 -- déposant), son original redevient retirable du stockage une fois son chemin changé, et sa suppression répond de nouveau

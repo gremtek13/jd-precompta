@@ -4,16 +4,22 @@ import { messageErreur } from './messageErreur'
 // LE REFUS DE LA LIGNE DE BANQUE AU 512 PROPRE D'UN SECOND COMPTE, DIT EN CLAIR (VALID-RAPP-Q3, 25/12/2026). Un dossier qui tient
 // un second compte bancaire à son 512 propre (MCB-Q1, MCB-Q7) voit l'application composer la contrepartie d'une pièce payée par ce
 // compte à ce 512 (`planDuMouvement`, lib/banqueDuMouvement.ts) ; la garde des lignes de pièce (`garder_comptes_des_pieces`, PC4)
-// ne connaît que le compte du rôle `banque` et la refuse (23514) — tant que la préparée 76 (`banque_propre_des_pieces`) n'est pas
-// en base. Son texte, « sous cette racine, le plan de ce dossier tient le rôle « banque » au compte « 512000 » », laisse croire
-// que le plan du dossier est faux : le cabinet irait le régler, et rien n'y changerait. Ce module le reconnaît, et lui seul :
+// ne connaissait que le compte du rôle `banque` et la refusait (23514) — jusqu'à la n° 76 (`banque_propre_des_pieces`, en
+// production depuis le 25/12/2026, 336). Son texte, « sous cette racine, le plan de ce dossier tient le rôle « banque » au compte
+// « 512000 » », laisse croire que le plan du dossier est faux : le cabinet irait le régler, et rien n'y changerait. Ce module le
+// reconnaît, et lui seul :
 //   - le code 23514 ET la forme exacte du `raise exception` de la garde (confrontée à l'export par refusDeLaBanquePropre.test.ts),
 //     sous le rôle « banque » ;
 //   - le compte refusé est le 512 PROPRE d'un compte bancaire du dossier, lu en entier (`banques.cas === 'par_compte'`) — pas le
 //     compte d'un plan qui vient de changer, que la garde refuse à bon droit et dont le texte d'hier reste vrai.
-// Aucun remède n'est inventé : il n'y en a pas tant que la 76 n'est pas appliquée. La phrase dit ce qui attend, et ce que le geste
-// a laissé. Le jour de la 76, ce refus ne vient plus (l'écran compose la règle de la base) ; s'il revenait, la phrase resterait
-// vraie de la base et le module se retirerait avec elle.
+// Aucun remède n'est inventé : il n'y en avait pas avant la 76. La phrase dit ce qui attend, et ce que le geste a laissé.
+// DEPUIS LA 76 (25/12/2026) : ce refus ne vient plus des gestes de l'écran, qui compose la règle de la base (établi sur une
+// copie de la réplique munie des 76 et 75 : outils/repetition/enBase.mts, 12p et 12q, et deuxComptesEnBase.mts, aucun refus). Il
+// ne viendrait plus que de deux façons : le retour de la 76 joué — la phrase redevient vraie —, ou une liste des comptes lue
+// avant qu'une autre session change le `compte_propre_depuis` d'un compte — la base accepte alors ce 512, mais pas pour ce
+// mouvement, et la phrase « n’accepte pas encore … elle attend une mise à jour de l’application » serait fausse. Le module reste
+// en place, sa phrase inchangée : la garder (le filet du retour), la réécrire pour le second cas ou retirer le module est une
+// décision du cabinet.
 
 /** La forme du refus de `garder_comptes_des_pieces`, au caractère près (supabase/schema/20261110143003_regler_le_plan_du_dossier.sql). */
 const FORME_DU_REFUS = /^Une ligne de pièce au compte « ([^»]+) » : sous cette racine, le plan de ce dossier tient le rôle « ([^»]+) » au compte « ([^»]+) »\.$/
