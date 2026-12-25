@@ -1,7 +1,8 @@
 -- PATIENT-SQL-Q1 (A) — UN REFUS DU VIREMENT GROUPÉ NE NOMME PLUS LE TIERS D'UNE PIÈCE (la préparée n° 140, `refus_sans_tiers`).
 -- PRÉPARÉE le 25/12/2026, PAS APPLIQUÉE. Le retour : supabase/preparees/retour/20261226140100_retour_refus_sans_tiers.sql ;
 -- l'essai : supabase/essais/refusSansTiers.sql ; le module qui redit ses mots à l'écran : src/lib/reglementGroupe.ts
--- (`nomDansUnRefusDeLaBase`, le drapeau `REFUS_SANS_TIERS_EN_BASE`, baissé jusqu'à l'application).
+-- (`refusReglementGroupeSelon`, sous le drapeau `REFUS_SANS_TIERS_EN_BASE`, baissé jusqu'à l'application) ; le texte confronté
+-- à l'export, à l'essai et à l'écran : src/lib/refusSansTiers.test.ts.
 --
 -- CE QU'ELLE CORRIGE. Deux refus de `regler_pieces_par_mouvement` (un mouvement qui règle plusieurs pièces) nomment la pièce
 -- fautive par son tiers, les blancs réduits, sinon par le nom de son fichier : « La pièce « … » n'a pas de montant lu », « La part
