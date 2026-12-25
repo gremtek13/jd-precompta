@@ -5,7 +5,9 @@ doit entrer vers la mi-janvier 2027. Voici, dans l'ordre, ce que le cabinet et l
 le geste exact, ce qui prouve qu'il est fait, ce qui arrive si on l'oublie. Les blocs SQL ne font que LIRE, une requête à la fois ; le
 garde-fou de l'étape 3 les laisse partir seuls (rejoué le 24/12/2026 sur chacun d'eux). Tout geste qui écrit en base est du cabinet,
 ou attend son accord. **État relevé en production le 24/12/2026** (lectures seules ; la répétition à blanc de ce document, le même jour, sur une copie de
-réplique à 334), **dépôt relu le 25/12/2026** : à relire la veille, chaque chiffre ci-dessous se reprend par son bloc. « À vérifier »
+réplique à 334), **dépôt relu le 25/12/2026**, **rejoué en base le 25/12/2026** (une copie de réplique à 334, sous une horloge du
+15/01/2027 : `node outils/repetition/lancer.mjs --jour-j <base> --avec-les-passes`, `outils/repetition/jourJEnBase.mts`, à rejouer la
+veille sur une copie neuve) : à relire la veille, chaque chiffre ci-dessous se reprend par son bloc. « À vérifier »
 marque ce qui n'a pas pu être établi.
 
 ## 0. L'état de la production au 24/12/2026
@@ -41,7 +43,13 @@ marque ce qui n'a pas pu être établi.
 
 - **1.1 Les migrations préparées.** En production : la n° 57 (333) et la n° 64 (334), collées le 24/12/2026 ; avant elles les
   n° 61, 60 et 62 (330 à 332). **La n° 63 n'est PAS en base.** Restent, dans l'ordre de la chaîne (`outils/preparees/tableau.json` :
-  12 à 18, 29, 63, 65, 73, 66, 67, 68, 69, 70, 71, 72, 74, 76, 75, 20 ; e7a à part), chacune avec ses gestes :
+  12 à 18, 29, 63, 65, 73, 66, 67, 68, 69, 70, 71, 72, 74, 76, 75, 101, 20 ; e7a à part), chacune avec ses gestes. L'ordre du § 6,
+  point 1 (la session d'abord, 63 à 75, puis les trois que le cabinet colle, 69, 70, 71) diffère de celui de la chaîne : les deux
+  tiennent — rejoué le 25/12/2026, le banc des préparées en chaîne dans l'ordre du § 6 rend `rls.sql`, les essais de chacune et les
+  retours à rebours justes, et les treize s'appliquent l'une après l'autre sous leur ligne d'historique (bloc A : 347) ; sur cette
+  base, l'année jouée (`--second-compte`), le praticien sous ses accès (`--praticien`) et la vraie source des Edge Functions
+  (`--fonctions`) ne rendent aucun défaut neuf, drapeaux baissés comme levés (le seul, `delete-cabinet` devant une règle du cabinet,
+  est celui de la 101, le même sans les préparées) :
   - **63** `piece_citee_par_une_ecriture_libre_figee` (PIECECITEE-migration (A)) : la session, par l'outil ;
   - **65** `part_professionnelle_des_biens` (MIXTE-migration (A)) : la session, par l'outil, le jour où
     `PART_PROFESSIONNELLE_DES_BIENS_PREVUE` se lève (l'écran de MIXTE3 est écrit) ; **73** `acquisition_avant_les_parts_des_biens`
@@ -73,7 +81,9 @@ marque ce qui n'a pas pu être établi.
   déposent le même fichier au même instant font deux pièces ; sans la 76, un praticien à deux comptes dont le second a son 512 propre
   ne voit aucune écriture générée dès qu'une pièce de ce compte est payée — c'est la seule qui CASSE ce dossier-là. Toute migration posée après l'étape 3 coûte un bouton par essai rejoué :
   tout se pose avant. Ne concernent pas ce dossier : la n° 29 (étape 4.6 seulement), la n° 20 (double authentification exigée en base,
-  après le MVP, SEC2-Q1), les préparées des sociétés (12 à 18) et e7a.
+  après le MVP, SEC2-Q1), les préparées des sociétés (12 à 18), e7a, et la n° 101 `regles_du_cabinet_avec_lui` (la suppression d'un
+  cabinet emporte ses règles apprises « pour tout le cabinet » : une suppression en cascade de plus, collée, qui attend l'accord du
+  cabinet ; elle ne touche aucun dossier).
 - **1.2 `receive-email` et `agent-comptable` redéployées : FAIT** (`agent-comptable` v79 le 20/12/2026 au commit `3bb83223` ;
   `receive-email` v39 le 24/12/2026 au commit `72b1ab79`, PRATOFX-Q2 (A) : un relevé OFX ou QIF reçu par e-mail rangé en relevé
   bancaire). Les redéploiements qui restent suivent leurs préparées (1.1). Preuve : `list_edge_functions` rend ces versions.
@@ -163,14 +173,22 @@ les lignes retirées.
 ## 4. Le dossier réel, dans l'ordre (le cabinet, sauf mention)
 
 - **4.1 Le dossier.** Liste des dossiers, « Nouveau dossier » : nom, SIRET, contact, et « Première année tenue » à **2025** — l'année
-  2025 se saisit dans ce même dossier, se compare à la 2035 déposée, puis se valide, ce qui ouvre 2026 (MVP-D7). Informations : le
+  2025 se saisit dans ce même dossier, se compare à la 2035 déposée, puis se valide, ce qui ouvre 2026 (MVP-D7) ; en janvier 2027 le
+  champ propose 2027 (`PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE` baissé) : le corriger à la main. Informations : le
   code NAF (saisi, ou lu de SIRENE sur un clic), l'identité légale. Onglet TVA, carte « Statut de TVA » : exonéré, « art. 261, 4, 1°
   du CGI » (soins des professions médicales et paramédicales). Le modèle comptable reste en trésorerie. Informations, carte « Comptes
   bancaires » : un compte par compte professionnel, leur nombre vérifié avec le praticien (MVP-BANQUES-Q1) ; dès deux comptes,
-  l'import ne devine pas. **Deux comptes ou plus** : les pièces payées par un second compte qui tient son 512 propre (512100…) ne
-  s'écrivent qu'avec la 76 en base (1.1) : elle s'applique avant le premier import du relevé de ce compte. Cotisations : la date de début d'activité et la caisse, sans quoi l'estimation se tait. Carte « Source des
+  l'import ne devine pas. Le dossier naît sans compte (le bloc E rend 0) : avec un seul compte, la base crée le principal au premier
+  mouvement importé ; un compte créé par la carte demande sa **date d'ouverture** (la fiche la refuse sans elle : elle borne les
+  dates de ses mouvements et dit depuis quand son relevé est attendu). **Deux comptes ou plus** : un second compte ne tient son 512
+  propre (512100…) que **depuis le 1er janvier 2026** au plus tôt (MCB-Q7 ; la fiche refuse 2025 et propose 2026) — en 2025 il
+  s'écrit au 512 du principal, et la validation de 2025 se refuse tant que le solde au 31/12/2025 de CHAQUE compte n'est pas lu sur
+  son relevé et que leur somme ne fait pas ce 512 (`banque-partagee-retenue`, MCBR2-Q2, en base depuis 264) : les deux relevés de
+  2025 s'importent jusqu'au 31 décembre. Dès 2026, les pièces payées par ce second compte ne s'écrivent qu'avec la 76 en base
+  (1.1) : elle s'applique avant le premier import d'un relevé de 2026 de ce compte. Cotisations : la date de début d'activité et la caisse, sans quoi l'estimation se tait. Carte « Source des
   ventes » : ne basculer que si le praticien facturera depuis son espace, irréversible dès la première facture. Preuve : le bloc E.
-- **4.2 L'accès du praticien.** Onglet Accès, « Donner un accès client », son adresse. Cases proposées : « Dossier » (sans elle, il ne
+- **4.2 L'accès du praticien.** Onglet Accès, « Donner un accès client », son adresse (l'accès naît sans aucune case ; chacune se
+  coche ensuite, un geste par case, rejoué le 25/12/2026 par la vraie source de `create-client-access` puis `changer_droits_acces`). Cases proposées : « Dossier » (sans elle, il ne
   lit que ses propres dépôts), « Banque » (« Ma banque », l'import de ses paiements de l'assurance maladie), « Documents », « Caisse »
   s'il encaisse des espèces (permis à un exonéré) ; « Comptes », « Achats », « Notes de frais » selon son usage ; « Ventes » seulement
   après la bascule. Lui recommander la double authentification. Preuve : le bloc F.
@@ -271,7 +289,8 @@ where dossier_id = '<identifiant du dossier réel>' and recue_le > now() - inter
   l'application). HEIC-Q2 est levée dans le dépôt, son essai d'iPhone reste à faire.
 - **À appliquer** (1.1), chacune avec ses gestes : décidées, les n° 63, 65 puis 73, 66, 67, 68 et 69 ; préparées le 24/12/2026, leur
   accord à demander au cabinet, les n° 70, 71 et 72 ; préparées le 25/12/2026, la n° 74, puis la 76 avant la 75 (décisive pour un
-  praticien à deux comptes au 512 propre, 4.1) ;
+  praticien à deux comptes au 512 propre, 4.1) ; préparée le 25/12/2026, hors de ce dossier, la n° 101 (son accord : elle supprime en
+  cascade) ;
   `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU` attend le oui de VALID-RELEVE-Q2 ; les drapeaux du 24/12 (1.5), leur levée. Levés le
   20/12/2026 : OFX-COUV-Q1, OFXV-Q1, OFXV-Q3, REL-BQ1-Q10, REMEDE-Q2 ; PRAT-OFX-Q1 fait, PRATOFX-Q2 déployé (v39).
 - Pour un médecin de secteur I, MEDS4 attend la loi de finances pour 2026 promulguée.
