@@ -48,7 +48,7 @@ seize passes depuis le 25/12/2026, l'assurance maladie et le bien repris toujour
 
 - **1.1 Les migrations préparées.** En production : la n° 63 (335, collée), la n° 76 (336) et la n° 75 (337), par l'outil, le
   25/12/2026 ; avant elles la n° 57 (333) et la n° 64 (334), collées le 24/12/2026, et les n° 61, 60 et 62 (330 à 332). Restent, dans
-  l'ordre de la chaîne (`outils/preparees/tableau.json` : 12 à 18, 29, 65, 73, 66, 67, 68, 69, 70, 71, 72, 74, 101, 20 ; e7a à part),
+  l'ordre de la chaîne (`outils/preparees/tableau.json` : 12 à 18, 29, 65, 73, 66, 67, 68, 69, 70, 71, 72, 74, 101, 119, 122, 128, 131, 140, 141, 20 ; e7a à part),
   chacune avec ses gestes :
   - **65** `part_professionnelle_des_biens` (MIXTE-migration (A)) : la session, par l'outil, le jour où
     `PART_PROFESSIONNELLE_DES_BIENS_PREVUE` se lève (l'écran de MIXTE3 est écrit) ; **73** `acquisition_avant_les_parts_des_biens`
@@ -67,15 +67,30 @@ seize passes depuis le 25/12/2026, l'assurance maladie et le bien repris toujour
     (l'application, `receive-email`, `plateforme-agreee`), `receive-email` PUIS `plateforme-agreee` redéployées, et seulement ensuite la
     migration, par l'outil ;
   - **74** `caisse_hors_des_pieces_reglees_par_le_releve` (COURSES2-Q1, fiche CAISSE74-migration) : par l'outil, puis
-    `CAISSE_HORS_DES_PIECES_REGLEES_EN_BASE` levé dans le commit qui la range.
+    `CAISSE_HORS_DES_PIECES_REGLEES_EN_BASE` levé dans le commit qui la range ;
+  - **101** `regles_du_cabinet_avec_lui` (REGLESCAB) : les règles apprises pour tout le cabinet partent avec lui (la clé de
+    `tiers_categories_cabinet` sur son cabinet, en cascade) ; le cabinet la colle (elle retire la clé pour la reposer), sur son accord ;
+  - **119** `reprise_d_acompte_differee` : la reprise d'un acompte ne retient plus la suppression de son dossier (clé différée) ;
+    par l'outil, sans drapeau ;
+  - **122** `courses_de_la_chronologie_et_des_demandes` : la chronologie des ventes et la réponse à une demande se verrouillent
+    (F4, D2) ; par l'outil, sans drapeau ;
+  - **128** `retrait_d_un_import_de_releve` (IMPORT-COMPTE-Q1 (A)) : « Retirer cet import », le contrôle d'un relevé et ses
+    mouvements libres d'un geste ; le cabinet la colle (`delete from`) ; `RETRAIT_D_UN_IMPORT_PREVU` baissé jusque-là ;
+  - **131** `paiement_de_la_dette_reprise` (BIENREPRIS-Q1 (C)) : le paiement de la dette reprise d'un bien repris s'écrit d'un
+    geste de la fiche du mouvement, et la validation le retient sans lui ; le cabinet la colle ; `PAIEMENT_DE_LA_DETTE_REPRISE_PREVU`
+    baissé jusque-là ; son retour se joue avant celui de la 75 ;
+  - **140** `refus_sans_tiers` (PATIENT-SQL-Q1 (A)) : les deux refus du virement groupé ne nomment plus le tiers ; le cabinet la colle ;
+    `REFUS_SANS_TIERS_EN_BASE` baissé jusque-là ;
+  - **141** `refus_sans_nom_de_fichier` (PATIENTSQL-Q2, question posée au cabinet) : quatorze refus de six fonctions ne nomment plus le
+    fichier d'une pièce ; par l'outil ; `REFUS_SANS_NOM_DE_FICHIER_EN_BASE` baissé jusque-là, la 140 posée avant.
+  Aucune de ces sept n'est appliquée.
   À chaque déploiement qui touche les deux, **toujours `receive-email` avant `extract-piece`**. Preuve : le bloc A rend 337 plus le
   nombre de migrations appliquées, puis les trois contrôles de l'export. Si on l'oublie : rien ne casse — sans la 69, un compte
   ouvert en cours d'année n'a pas son solde d'ouverture écrit ; sans la 72, deux onglets qui déposent le même fichier au même instant
   font deux pièces (la 76, la seule qui cassait un dossier — celui d'un praticien à deux comptes dont le second a son 512 propre —,
   est en base depuis le 25/12/2026). Toute migration posée après l'étape 3 coûte un bouton par essai rejoué : tout se pose avant. Ne
   concernent pas ce dossier : la n° 29 (étape 4.6 seulement), la n° 20 (double authentification exigée en base, après le MVP,
-  SEC2-Q1), la n° 101 (les règles apprises d'un cabinet supprimé, préparée le 25/12/2026), les préparées des sociétés (12 à 18) et
-  e7a.
+  SEC2-Q1), les préparées des sociétés (12 à 18) et e7a.
 - **1.2 `receive-email` et `agent-comptable` redéployées : FAIT** (`agent-comptable` v79 le 20/12/2026 au commit `3bb83223` ;
   `receive-email` v39 le 24/12/2026 au commit `72b1ab79`, PRATOFX-Q2 (A) : un relevé OFX ou QIF reçu par e-mail rangé en relevé
   bancaire). Les redéploiements qui restent suivent leurs préparées (1.1). Preuve : `list_edge_functions` rend ces versions.
@@ -231,8 +246,9 @@ Aucun n'a encore eu lieu en production :
 
 ## 6. Les gestes que seul le cabinet fait, dans l'ordre
 
-1. Accorder les gestes de 1.1, dans l'ordre de la chaîne : la session applique par l'outil les 65 et 73, 66, 67, 68, 72, 74, et
-   redéploie les fonctions qui les suivent ; le cabinet colle la 69 (après `agent-comptable` redéployée), la 70 et la 71 ; trancher
+1. Accorder les gestes de 1.1, dans l'ordre de la chaîne : la session applique par l'outil les 65 et 73, 66, 67, 68, la 72 (après la 69, la 70 et la 71),
+   la 74, les 119, 122 et 141, et redéploie les fonctions qui les suivent ; le cabinet colle la 69 (après `agent-comptable`
+   redéployée), la 70 et la 71 (toutes trois avant la 72), puis les 101, 128, 131 et 140 ; trancher
    BANQUENEUF-Q1 à Q5. Fait : les n° 57 et 64 collées (333, 334), la n° 63 collée et les n° 76 et 75 appliquées par l'outil (335 à
    337, le 25/12/2026), `receive-email` v39 et `agent-comptable` v79 (1.2).
 2. Accorder, ou non, la levée des drapeaux préparés du 24/12/2026 (1.5) et VALID-RELEVE-Q2.
