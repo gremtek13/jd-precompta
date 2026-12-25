@@ -1516,6 +1516,8 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
 ### Comptabilité
 
 - **Le tiers d'une pièce « autre » d'un dossier de santé part au FEC** (EcritureLib ; CompAuxLib en engagement ; piste, ACD, Quadra, TRA, délimité) — établi (`tiersDesPiecesEnSante.test.ts`) ; tu depuis le 25/12/2026 (PATIENT-FEC-Q1 (A), `TIERS_TU_DES_PIECES_AUTRES_EN_SANTE_PREVU` levé, `lib/tiersDesPiecesEnSante.ts`, `pieceAuxEcritures`, les quatre écrans branchés, `tiersDesPiecesEnSanteAppelants.test.ts`), sans migration ; un exercice validé garde son FEC figé, une ligne déjà au brouillon son libellé jusqu'à « Régénérer » ; un achat garde son tiers → « PATIENT-FEC-Q1 : LE TIERS D'UNE PIÈCE « AUTRE » EN SANTÉ ».
+  Préparés, drapeaux baissés : ce libellé d'hier dit et offert à « Régénérer » (PATIENT-FEC-Q2, `lib/libellesARegenererEnSante.ts`) ; les deux refus du virement
+  groupé sans tiers (PATIENT-SQL-Q1, la préparée 140 `refus_sans_tiers`, à coller, `REFUS_SANS_TIERS_EN_BASE`) → « 25/12/2026 — PATIENT-FEC-Q2 ET PATIENT-SQL-Q1, PRÉPARÉS ».
 - **Trois portes vers l'écriture** : `categorie_id`, `compte_comptable`, `poste_2035`, à diagnostiquer ensemble ; une
   valeur par défaut connue s'applique d'elle-même.
 - **Chaque mouvement du relevé s'écrit par une fonction SQL qui VÉRIFIE l'écriture composée par l'application**, d'un
