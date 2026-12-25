@@ -5,6 +5,8 @@ import {
   CONSEQUENCE_DE_LA_PROJECTION_MUETTE, CONSEQUENCE_DES_REPERES_PARTIELS, PROJECTION_MUETTE, SIMULATION_SANS_RELEVE_CONTROLE,
 } from '../lib/projectionDeLaSimulation'
 import { DRAPEAU_DES_REPRISES_AU_CLIENT } from '../lib/reprisesAuClient'
+import type { CompteDeLaProjection } from '../lib/projectionAttendLeReleve'
+import { phraseDesComptesSansReleveAuClient } from '../lib/projectionDeLaSimulation'
 import type {
   Categorie, CotisationDeclaree, LigneBancaire, Piece, ReferenceAnnuelle, ReglementGroupe, VentilationBancaire,
 } from '../lib/types'
@@ -54,16 +56,21 @@ afterEach(() => { drapeauCaisse.leve = false })
 // mois reçus du relevé (la règle de « Mon année », gardée par ses propres tests), doublée : ce qu'elle rend, et ses appels.
 const couverture = vi.hoisted(() => ({
   leve: false,
+  // SIM-COUV-Q2 (A), préparée le 25/12/2026 : le second drapeau, et les comptes un par un que la lecture rend.
+  parCompte: false,
   rendu: { ok: true, recu: (_mois: string) => true, premierJourControle: '2024-01-01' } as
-    { ok: true; recu: (mois: string) => boolean; premierJourControle: string | null } | { ok: false; motif: string },
+    { ok: true; recu: (mois: string) => boolean; premierJourControle: string | null; parCompte?: readonly CompteDeLaProjection[] } | { ok: false; motif: string },
   lecteur: null as string | null,
   appels: 0,
 }))
-vi.mock('../lib/projectionAttendLeReleveDrapeau', () => ({ get PROJECTION_ATTEND_LE_RELEVE_PREVUE() { return couverture.leve } }))
+vi.mock('../lib/projectionAttendLeReleveDrapeau', () => ({
+  get PROJECTION_ATTEND_LE_RELEVE_PREVUE() { return couverture.leve },
+  get PROJECTION_ATTEND_PAR_COMPTE_PREVUE() { return couverture.parCompte },
+}))
 vi.mock('../lib/exportParPeriodeLecture', () => ({
   lireLesMoisRecusDuReleve: (_dossier: string, lecteur: string) => { couverture.appels += 1; couverture.lecteur = lecteur; return Promise.resolve(couverture.rendu) },
 }))
-afterEach(() => { couverture.leve = false; couverture.rendu = { ok: true, recu: () => true, premierJourControle: '2024-01-01' }; couverture.appels = 0; couverture.lecteur = null })
+afterEach(() => { couverture.leve = false; couverture.parCompte = false; couverture.rendu = { ok: true, recu: () => true, premierJourControle: '2024-01-01' }; couverture.appels = 0; couverture.lecteur = null })
 
 vi.mock('../lib/simulationVentesFacturees', async (original) => {
   const vrai = await original<typeof import('../lib/simulationVentesFacturees')>()
@@ -919,6 +926,36 @@ describe('ClientSimulation — la projection attend le relevé (SIM-COUV-Q1 (A))
     couverture.rendu = { ok: true, recu: (m) => m <= '2027-01', premierJourControle: '2024-01-01' }
     await monter()
     expect(screen.queryByTestId('projection-attend-le-releve')).toBeNull()
+    expect(valeur('Recettes encaissées à ce jour')).toBe('600,00 €')
+  })
+
+  // SIM-COUV-Q2 : le principal couvert jusqu'à janvier, un second compte qui a des mouvements mais aucun relevé contrôlé ; la règle du
+  // dossier (`recu`) ne reçoit donc aucun mois.
+  const DEUX_COMPTES = {
+    ok: true as const, recu: (_mois: string) => false, premierJourControle: '2024-01-01',
+    parCompte: [
+      { nom: 'Courant', premierJourControle: '2024-01-01', attendu: () => true, recu: (m: string) => m <= '2027-01' },
+      { nom: 'Livret', premierJourControle: null, attendu: () => true, recu: () => false },
+    ] satisfies CompteDeLaProjection[],
+  }
+
+  it('SIM-COUV-Q2, le défaut d’aujourd’hui : un second compte sans relevé contrôlé tait la simulation, « aucun mois couvert »', async () => {
+    poser({ recettes: [recette({ date_piece: '2027-01-12' })] })
+    couverture.leve = true
+    couverture.rendu = DEUX_COMPTES
+    await monter()
+    expect(screen.getByTestId('projection-attend-le-releve').textContent).toMatch(/Aucun mois n’est encore couvert par un relevé contrôlé\.$/)
+    expect(screen.queryByTestId('projection-comptes-sans-releve')).toBeNull()
+  })
+
+  it('SIM-COUV-Q2 (A) levé : la simulation se calcule et nomme le compte qu’elle n’attend pas', async () => {
+    poser({ recettes: [recette({ date_piece: '2027-01-12' })] })
+    couverture.leve = true
+    couverture.parCompte = true
+    couverture.rendu = DEUX_COMPTES
+    await monter()
+    expect(screen.queryByTestId('projection-attend-le-releve')).toBeNull()
+    expect(screen.getByTestId('projection-comptes-sans-releve').textContent).toBe(phraseDesComptesSansReleveAuClient(['Livret']))
     expect(valeur('Recettes encaissées à ce jour')).toBe('600,00 €')
   })
 
