@@ -48,7 +48,9 @@ describe('le filtre du plan, côté sauvegardes téléchargées', () => {
 describe('le plan prévu, sauvegardes téléchargées comprises', () => {
   it('une table du cabinet : après son dossier, hors de l’export d’un dossier, la clé commune, sa relation, aucune vague', () => {
     const rang = ORDRE_RESTAURATION_PREVU.indexOf(TABLE)
-    expect(ORDRE_RESTAURATION_PREVU.slice(rang - 1, rang + 2)).toEqual(['consommations_de_l_assistant', TABLE, 'controles_releves_bancaires'])
+    expect(ORDRE_RESTAURATION_PREVU.slice(rang - 1, rang + 2)).toEqual(['consommations_de_l_assistant', TABLE, 'retraits_d_imports_de_releve'])
+    // La trace des imports retirés (IMPORT-COMPTE-Q1, la préparée 128) précède les contrôles de relevé depuis le 25/12/2026.
+    expect(ORDRE_RESTAURATION_PREVU[rang + 2]).toBe('controles_releves_bancaires')
     expect(ORDRE_RESTAURATION_PREVU.indexOf('dossiers')).toBeLessThan(rang)
     expect(CHEMINS_DOSSIER_PREVUS[TABLE]).toEqual({ acces: 'cabinet' })
     expect(RELATIONS_PREVUES.filter((r) => r.enfant === TABLE || r.parent === TABLE)).toEqual([

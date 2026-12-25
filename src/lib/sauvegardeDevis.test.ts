@@ -112,9 +112,11 @@ import {
   auPlanDesCodesDesClients, auPlanDesRemplacementsAssuranceMaladie, auPlanDesConsommations, auPlanDesSortiesDImmobilisations, auPlanDesVehiculesAuReel, auPlanDesDeductionsDuMedecin,
   auPlanDesCategoriesCouvertes, auPlanDesNaturesDeRecette, auPlanDesRecettesDAvantLaReprise,
   auPlanDuJournalDesExports,
+  auPlanDuRetraitDUnImport,
   auPlanDesEnvoisDuJour, auPlanDesPagesDuJour, auPlanDesPartsProfessionnelles,
 } from './sauvegarde'
 import { SORTIE_D_IMMOBILISATION_PREVUE } from './sortieDImmobilisationEnBase'
+import { RETRAIT_D_UN_IMPORT_PREVU } from './retraitDUnImport'
 
 // LES DEVIS AU PLAN DE SAUVEGARDE (espace client, étape P5). Leurs migrations attendent l'accord du cabinet : tant que
 // l'export ne les porte pas, le plan effectif ne doit RIEN dire d'eux — une sauvegarde lirait une table absente et
@@ -205,6 +207,8 @@ describe('le filtre du plan', () => {
         && auPlanDesCategoriesCouvertes(table, CATEGORIES_COUVERTES_PREVUES)
         // Depuis SORTIE151-Q1 (20/12/2026), celui des recettes d'avant la reprise (sauvegardeRecettesDAvantLaReprise.test.ts).
         && auPlanDesRecettesDAvantLaReprise(table, RECETTES_D_AVANT_LA_REPRISE_PREVUES)
+        // Depuis IMPORT-COMPTE-Q1 (25/12/2026), celui de la trace des imports retirés (sauvegardeRetraitsDImportsDeReleve.test.ts).
+        && auPlanDuRetraitDUnImport(table, RETRAIT_D_UN_IMPORT_PREVU)
         // Depuis TVA4-Q1 (08/12/2026), celui des natures de recette (sauvegardeNaturesDeRecette.test.ts).
         && auPlanDesNaturesDeRecette(table, NATURES_ET_SEUILS_PROPRES_PREVUS)
         && auPlanDesExercices(table, EXERCICES_DECALES_PREVUS)

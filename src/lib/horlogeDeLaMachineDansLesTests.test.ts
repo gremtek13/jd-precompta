@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, beforeAll } from 'vitest'
 
 // UN TEST NE TIRE PAS L'ANNÉE, LE MOIS NI LE JOUR DE L'HORLOGE DE LA MACHINE (24/12/2026).
 //
@@ -267,11 +267,22 @@ describe("aucun test ne tire l'année, le mois ni le jour de l'horloge de la mac
     ])
   })
 
-  it('garde chaque fin de ligne de chaque source, et la longueur de chacune (le lexeur ne mange rien)', () => {
-    for (const { chemin, texte } of sourcesDesTests()) {
+  // Le lexeur passé sur toutes les sources se paie une fois, dans un `beforeAll` : sous la suite entière, le calcul dépassait le
+  // délai d'un test (25/12/2026). Les attentes, elles, restent dans le test.
+  let mesures: { chemin: string; longueur: number; lignes: number; longueurDuCode: number; lignesDuCode: number }[] = []
+  beforeAll(() => {
+    mesures = sourcesDesTests().map(({ chemin, texte }) => {
       const code = codeSeul(texte)
-      expect(code.length, chemin).toBe(texte.length)
-      expect(code.split('\n').length, chemin).toBe(texte.split('\n').length)
+      return { chemin, longueur: texte.length, lignes: texte.split('\n').length, longueurDuCode: code.length, lignesDuCode: code.split('\n').length }
+    })
+  }, 120_000)
+
+  it('garde chaque fin de ligne de chaque source, et la longueur de chacune (le lexeur ne mange rien)', () => {
+    // Plancher : un relevé vide ne prouverait rien.
+    expect(mesures.length).toBeGreaterThan(100)
+    for (const m of mesures) {
+      expect(m.longueurDuCode, m.chemin).toBe(m.longueur)
+      expect(m.lignesDuCode, m.chemin).toBe(m.lignes)
     }
   })
 
