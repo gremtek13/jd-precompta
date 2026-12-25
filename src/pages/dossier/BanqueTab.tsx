@@ -51,7 +51,7 @@ import { trierLignes, type ColonneTriable } from '../../lib/triDesTableaux'
 import { useTriDuTableau } from '../../lib/useTriDuTableau'
 import { useTranchesDuTableau } from '../../lib/useTranchesDuTableau'
 import SuiteDuTableau from '../../components/SuiteDuTableau'
-import { controlerSolde, phraseDesSoldes, phraseDuReleveQuiNeBouclePas } from '../../lib/soldeReleve'
+import { controlerSolde, phraseDesSoldes, phraseDuReleveQuiNeBouclePas, type ControleSolde } from '../../lib/soldeReleve'
 import {
   colonneDeLaDateDeValeurDuReleve, decoderReleve, lireReleveOfxQif, NOM_DU_FORMAT, phraseDesSensDouteux, phraseDuSoldeAnnonce,
   REGLAGE_OFX_QIF, type EncodageDuReleve, type ReleveOfxQifLu,
@@ -76,7 +76,8 @@ import { REMEDE_DU_RELEVE_PREVU } from '../../lib/remedeDuReleve'
 import { RemedeDuReleve } from './RemedeDuReleve'
 
 import {
-  compteAEcrire, compteDeLImport, finAPoser, partDuCompte, refusDeLIdentifiant, refusDuCompte, refusDuNomDuFichier,
+  compteAEcrire, compteDeLImport, finAPoser, partDuCompte, refusDeLIdentifiant, refusDesDatesHorsDuCompte, refusDuCompte, refusDuNomDuFichier,
+  refusDuNomDUnAutreReleve,
   type LectureDesComptes,
 } from '../../lib/importParCompte'
 import { lireLesComptesDuDossier } from '../../lib/comptesBancairesLecture'
@@ -3849,6 +3850,19 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   const ouvertureOfxDite = refusReglage === null && refusPartCsv === null ? ouvertureOfx : null
   const refusOuvertureOfx = ofxAControler ? refusDeLOuverture(ouvertureOfxDite, ofxAControler, reponseOuverture) : null
   const controleOfx = ofxAControler ? controleDeLOfx(ouvertureOfx, ofxAControler, reponseOuverture) : null
+  // LA RÉPÉTITION EN BASE (25/12/2026, outils/repetition/importsEnBase.mts ; lib/importParCompte.ts) : deux refus que la base ne
+  // disait qu'après le clic, ou pas du tout. Le nom d'un fichier déjà pris par un autre relevé du dossier (l'upsert du contrôle
+  // remplaçait en silence le contrôle de janvier par celui de février, « telechargement.csv » chaque mois) ; une opération datée hors
+  // de la période du compte choisi (la base refusait tout le lot, 23514). Sur le contrôle et les lignes que le clic écrira.
+  const controleCsvALImport = interpretation
+    ? (controleOfx ? controleOfx.controle : controlerSolde(interpretation.soldesDuControle, operationsDuFichier ?? interpretation.operations)) : null
+  const controlePdfALImport = lecturePdf ? controlerSolde(lecturePdf.soldes, lecturePdf.operations) : null
+  const refusDuFichierALImport = (controle: ControleSolde | null, nouvelles: readonly { date: string }[] | null) => (compteConnu
+    ? refusDuNomDUnAutreReleve(sourceFileName, controle ? { du: controle.dateInitiale, au: controle.dateFinale } : null, controlesReleves ?? [])
+      ?? refusDesDatesHorsDuCompte((nouvelles ?? []).filter((o) => !estFigee(o.date, frontiere)).map((o) => o.date), compteImport)
+    : null)
+  const refusDuFichierCsv = refusDuFichierALImport(controleCsvALImport, partageCsv?.nouvelles ?? null)
+  const refusDuFichierPdf = refusDuFichierALImport(controlePdfALImport, partagePdf?.nouvelles ?? null)
   // OFXJOUR-Q1 (B), préparée le 24/12/2026 (lib/jourLaisseOuvertDeLOfx.ts) : le jour que le contrôle laisse ouvert, puis, au fichier
   // suivant, les jours qu'aucun relevé contrôlé du compte ne couvre — deux attentions avant le clic, jamais un refus. Le drapeau
   // `JOUR_LAISSE_OUVERT_DIT_PREVU` baissé, rien ne se calcule : l'aperçu d'hier.
@@ -3974,6 +3988,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       const { operations, soldes: soldesDesignes, nulles, sansDate, operationsAVenir } = operationsDuPdf(pdfRows, aujourdHuiAParis())
       // REL-BQ1-Q3 (A) : la date du solde d'ouverture demandée et sans réponse retient l'import, avant toute écriture.
       if (refusConventionPdf) throw new Error(refusConventionPdf)
+      if (refusDuFichierPdf) throw new Error(refusDuFichierPdf)
       const conventionGardeePdf = conventionPdf === null ? null : conventionAGarder(conventionPdf.a, reponseDuFichier(conventionPdf))
 
       // Par multiplicité (`partagerParMultiplicite`) : deux opérations identiques du même relevé s'importent toutes deux.
@@ -4064,6 +4079,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       if (refusConventionCsv) throw new Error(refusConventionCsv)
       // OFX-COUV-Q1 (A) : le solde d'ouverture d'un OFX demandé et sans réponse lisible retient l'import, de même.
       if (refusOuvertureOfx) throw new Error(refusOuvertureOfx)
+      if (refusDuFichierCsv) throw new Error(refusDuFichierCsv)
       const conventionGardee = conventionCsv === null ? null : conventionAGarder(conventionCsv.a, reponseDuFichier(conventionCsv))
       // Les opérations d'un OFX dont le signe contredit le type, dites dans l'aperçu, se confirment encore au clic : elles
       // entrent avec le signe du montant, jamais retourné, et aucun écran ne retire un mouvement importé.
@@ -4423,8 +4439,9 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
           )}
           {refusConventionCsv && <p className="error-text">{refusConventionCsv}</p>}
           {refusOuvertureOfx && <p className="error-text">{refusOuvertureOfx}</p>}
+          {refusDuFichierCsv && <p className="error-text">{refusDuFichierCsv}</p>}
 
-          <button className="btn btn-primary" onClick={handleImport} disabled={importing || lectureIncomplete !== null || lectureEnCours || refusReglage !== null || refusPartCsv !== null || refusCompte !== null || refusConventionCsv !== null || refusOuvertureOfx !== null}>
+          <button className="btn btn-primary" onClick={handleImport} disabled={importing || lectureIncomplete !== null || lectureEnCours || refusReglage !== null || refusPartCsv !== null || refusCompte !== null || refusConventionCsv !== null || refusOuvertureOfx !== null || refusDuFichierCsv !== null}>
             {importing ? 'Import…' : libelleDuBoutonDImport(partCsv)}
           </button>
         </>
@@ -4533,10 +4550,11 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
                   onRepondre={(reponse) => setReponseDeLaConvention({ cle: questionPdf.cle, reponse })} />
               )}
               {refusConventionPdf && <p className="error-text">{refusConventionPdf}</p>}
+              {refusDuFichierPdf && <p className="error-text">{refusDuFichierPdf}</p>}
               <button
                 className="btn btn-primary"
                 onClick={handleImportPdfRows}
-                disabled={importing || lectureIncomplete !== null || lectureEnCours || refusCompte !== null || refusDesMontantsPdf !== null || refusPartPdf !== null || refusConventionPdf !== null}
+                disabled={importing || lectureIncomplete !== null || lectureEnCours || refusCompte !== null || refusDesMontantsPdf !== null || refusPartPdf !== null || refusConventionPdf !== null || refusDuFichierPdf !== null}
               >
                 {importing ? 'Import…' : libelleDuBoutonDImport(partPdf)}
               </button>
