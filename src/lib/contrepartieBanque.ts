@@ -6,6 +6,7 @@ import { autresPaiementsDesReglements, reglementDuMouvementAvecEcart } from './e
 import { ECARTS_DE_REGLEMENT_PREVUS } from './rolesDuChange'
 import { dateLocaleDe } from './format'
 import { PAIEMENT_PAR_LA_CAISSE_EXPORTE } from './paiementParLaCaisse'
+import { PAIEMENT_DE_LA_DETTE_REPRISE_PREVU } from './paiementDeLaDetteReprise'
 import { ecritureRedateeSansPaiement, estNoteDeLExploitant } from './noteDeFraisEnTresorerie'
 import type { PlanComptable } from './planComptable'
 import { partsDesPaiements, type PaiementParLeReleve } from './rattachement'
@@ -124,6 +125,13 @@ export async function synchroniserContrepartieBanque(
   // refusée rendait `existantes` nul et ressemblait à « pas encore d'écriture », donc à un abandon
   // silencieux et légitime.
   if (!existantes || existantes.length === 0) return
+  // LA FACTURE D'UN BIEN REPRIS DONT LA DETTE EST PAYÉE (la préparée n° 131, son drapeau levé ; la relecture adverse du 25/12/2026) :
+  // ses seules lignes sont ce paiement — le compte du rôle `fournisseurs_immobilisations` et la banque, qui citent leur mouvement —,
+  // aucune charge à contre-passer. Un second mouvement rapproché d'elle recevait une ligne de 512 seule, l'écriture déséquilibrée
+  // jusqu'à « Réécrire » ; son écriture est le paiement de la dette reprise, que le geste de sa fiche écrit, et la validation le
+  // retient sans lui (le filet de la 131). En trésorerie, seule la 131 écrit ce compte sous une pièce. Baissé : la requête d'hier.
+  if (PAIEMENT_DE_LA_DETTE_REPRISE_PREVU && existantes.every((e) => e.ligne_bancaire_id != null
+    && (comptesDeBanque.has(e.compte) || e.compte === modele.plan.fournisseurs_immobilisations))) return
   // IDEMPOTENTE PAR MOUVEMENT, et non plus par pièce : elle sortait dès que la pièce portait UNE
   // contrepartie, donc une pièce payée en deux fois — un acompte puis un virement groupé — ne recevait
   // jamais la seconde, et son écriture restait déséquilibrée.

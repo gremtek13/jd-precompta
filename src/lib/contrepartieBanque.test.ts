@@ -60,6 +60,14 @@ vi.mock('./paiementParLaCaisse', async (original) => {
   return { ...module, get PAIEMENT_PAR_LA_CAISSE_EXPORTE() { return drapeau.leve ?? module.PAIEMENT_PAR_LA_CAISSE_EXPORTE } }
 })
 
+// LE DRAPEAU DU PAIEMENT DE LA DETTE REPRISE (la préparée n° 131), joué dans ses deux états, ÉCRITS : baissé par défaut, la
+// contrepartie d'hier ; levé, la pièce dont les seules lignes sont le paiement de sa dette reprise ne reçoit pas de contrepartie.
+const detteReprise = vi.hoisted(() => ({ leve: false as boolean }))
+vi.mock('./paiementDeLaDetteReprise', async (original) => {
+  const module = await original<typeof import('./paiementDeLaDetteReprise')>()
+  return { ...module, get PAIEMENT_DE_LA_DETTE_REPRISE_PREVU() { return detteReprise.leve } }
+})
+
 vi.mock('./supabase', async () => {
   const { filtrer, predicatEq, predicatIs, predicatNot } = await import('../test/filtresPostgrest')
   const resolvable = (op: 'select' | 'compte' | 'insert' | 'delete' | 'update', filtres: string[] = []) => {
@@ -165,6 +173,7 @@ beforeEach(() => {
   ordre = []
   brouillon = null
   drapeau.leve = false
+  detteReprise.leve = false
   piecesEnBase = new Map()
   relecturePiece = null
   relecturesDesPieces = []
@@ -298,6 +307,35 @@ describe('synchroniserContrepartieBanque', () => {
     reponses.select = { data: null, error: { message: 'permission denied' } }
     await expect(synchroniserContrepartieBanque('d1', piece(), ligne(-120), TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))).rejects.toMatchObject({ message: 'permission denied' })
     expect(insere).toBeNull()
+  })
+})
+
+// LA FACTURE D'UN BIEN REPRIS DONT LA DETTE A ÉTÉ PAYÉE PAR LE GESTE DE LA 131 (la relecture adverse du 25/12/2026) : ses seules lignes
+// sont ce paiement — le compte du rôle `fournisseurs_immobilisations` et la banque, qui citent leur mouvement —, aucune charge que la
+// banque contre-passerait. Un SECOND mouvement rapproché de la même facture recevait une ligne de 512 seule, l'écriture déséquilibrée
+// jusqu'à « Réécrire » ; sa contrepartie est le paiement de la dette reprise, que son geste écrit (la fiche le dit « à écrire »).
+describe('synchroniserContrepartieBanque — la facture d’un bien repris, sa dette payée', () => {
+  const paiementDeLaDette = [
+    { id: 'e1', compte: PLAN_PAR_DEFAUT.fournisseurs_immobilisations, ligne_bancaire_id: 'l1' },
+    { id: 'e2', compte: COMPTE_BANQUE, ligne_bancaire_id: 'l1' },
+  ]
+  it('levé : n’écrit rien pour un second mouvement, ni ne redate', async () => {
+    detteReprise.leve = true
+    reponses.select = { data: paiementDeLaDette, error: null }
+    await synchroniserContrepartieBanque('d1', piece({ montant_ttc: 1200 }), { id: 'l2', date: '2025-02-20', montant: -1200 }, TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
+    expect(insere).toBeNull()
+    expect(misesAJour).toEqual([])
+  })
+  it('levé : une pièce qui porte aussi une charge reçoit sa contrepartie, comme hier', async () => {
+    detteReprise.leve = true
+    reponses.select = { data: [...paiementDeLaDette, { id: 'e3', compte: '218400', ligne_bancaire_id: null }], error: null }
+    await synchroniserContrepartieBanque('d1', piece({ montant_ttc: 1200 }), { id: 'l2', date: '2025-02-20', montant: -1200 }, TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
+    expect(insere).toMatchObject({ compte: COMPTE_BANQUE, ligne_bancaire_id: 'l2', montant: 1200, sens: 'credit' })
+  })
+  it('baissé : la contrepartie d’hier (la 131 n’est pas en base, ces lignes ne s’y trouvent pas)', async () => {
+    reponses.select = { data: paiementDeLaDette, error: null }
+    await synchroniserContrepartieBanque('d1', piece({ montant_ttc: 1200 }), { id: 'l2', date: '2025-02-20', montant: -1200 }, TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
+    expect(insere).toMatchObject({ compte: COMPTE_BANQUE, ligne_bancaire_id: 'l2', montant: 1200, sens: 'credit' })
   })
 })
 
