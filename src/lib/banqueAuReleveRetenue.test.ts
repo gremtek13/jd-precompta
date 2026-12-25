@@ -22,6 +22,13 @@ vi.mock('./remedeDuReleve', async (original) => {
   return { ...vrai, get REMEDE_DU_RELEVE_PREVU() { return drapeau.remede ?? vrai.REMEDE_DU_RELEVE_PREVU } }
 })
 afterEach(() => { drapeau.remede = null })
+// VALID-RELEVE-Q2 (A), levé le 25/12/2026 : avril réimporté est aussi un relevé qui ne tient plus, et retiendrait la validation par
+// son propre préalable. Ce fichier isole VALID-BANQUE-Q1 : le drapeau du relevé y reste baissé ; ses deux états se jouent dans
+// relevesQuiNeTiennentPlusRetenus.test.ts, sur la même année tirée.
+vi.mock('./relevesQuiNeTiennentPlus', async (original) => {
+  const vrai = await original<typeof import('./relevesQuiNeTiennentPlus')>()
+  return { ...vrai, RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU: false }
+})
 
 const sous = (leve: boolean, f: () => Composition): Composition => {
   drapeau.leve = leve

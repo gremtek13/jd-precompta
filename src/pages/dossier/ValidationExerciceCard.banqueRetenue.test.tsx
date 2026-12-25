@@ -16,6 +16,12 @@ vi.mock('../../lib/banqueAuReleveRetenue', async (original) => {
   const vrai = await original<typeof import('../../lib/banqueAuReleveRetenue')>()
   return { ...vrai, get BANQUE_AU_RELEVE_BLOQUANTE_PREVUE() { return drapeau.leve ?? vrai.BANQUE_AU_RELEVE_BLOQUANTE_PREVUE } }
 })
+// VALID-RELEVE-Q2 (A), levé le 25/12/2026 : avril réimporté retiendrait aussi par son relevé qui ne tient plus ; ce fichier isole
+// VALID-BANQUE-Q1, le drapeau du relevé baissé (ses deux états : lib/relevesQuiNeTiennentPlusRetenus.test.ts).
+vi.mock('../../lib/relevesQuiNeTiennentPlus', async (original) => {
+  const vrai = await original<typeof import('../../lib/relevesQuiNeTiennentPlus')>()
+  return { ...vrai, RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU: false }
+})
 
 const compositions = new Map<boolean, Composition>()
 beforeAll(() => {
