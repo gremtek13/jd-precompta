@@ -18,6 +18,8 @@
 // `--assurance-maladie`, les paiements NOEMIE, leur association au relevé, le facturé des bordereaux et les contrôles d'un
 // praticien de santé, de l'import à la restauration, sous libfaketime en février 2027 (assuranceMaladieEnBase.mts).
 // Toutes les passes d'un coup, chacune sur une copie neuve et sous l'horloge voulue : veille.sh (mode d'emploi en tête).
+// `--lever=NOM[,NOM…]` lève, le temps de la passe, un drapeau baissé de src/lib/ (plus bas, « LES DRAPEAUX LEVÉS ») ;
+// `--parcours=B4,…` ne joue que ces parcours de `--bien-repris-et-deux-comptes` (A, B, B2, B3, B4).
 //
 // Le client de la base (src/lib/supabase.ts, qui lève sans variables d'environnement) est remplacé, à la résolution, par le
 // PostgREST de poche (postgrestDePoche.mts) : la sauvegarde et la restauration de l'application (lib/sauvegardeDonnees.ts)
@@ -67,4 +69,31 @@ const travailleurDePdfJs = {
     return `export default ${JSON.stringify(pathToFileURL(id.slice('\0travailleur-de-pdfjs:'.length)).href)}`
   },
 }
-await runnerImport(new URL(outil, import.meta.url).pathname, { configFile: false, logLevel: 'error', plugins: [pocheAuLieuDuClient, travailleurDePdfJs] })
+// LES DRAPEAUX LEVÉS POUR UNE PASSE (25/12/2026, la préparée n° 128 éprouvée dans une année) : `--lever=NOM[,NOM…]` lève, le temps de
+// la passe, un drapeau BAISSÉ de src/lib/ (`export const NOM: boolean = false`, sa seule forme admise), comme le commit qui suivra le
+// collage de sa migration le lèvera : la base de la réplique porte la préparée, l'application la lit. Un nom qui ne se trouve pas une
+// fois et une seule dans les modules chargés fait sortir la passe en 2 : un drapeau renommé ne passe pas pour levé.
+const leves = process.argv.filter((a) => a.startsWith('--lever=')).flatMap((a) => a.slice('--lever='.length).split(',')).filter(Boolean)
+const trouves = new Map(leves.map((n) => [n, 0]))
+const leverLesDrapeaux = {
+  name: 'drapeaux-leves',
+  enforce: 'pre',
+  transform(code, id) {
+    if (leves.length === 0 || !id.includes('/src/lib/')) return null
+    let rendu = code
+    for (const nom of leves) {
+      const baisse = `export const ${nom}: boolean = false`
+      if (!rendu.includes(baisse)) continue
+      trouves.set(nom, trouves.get(nom) + rendu.split(baisse).length - 1)
+      rendu = rendu.replaceAll(baisse, `export const ${nom}: boolean = true`)
+    }
+    return rendu === code ? null : rendu
+  },
+}
+if (leves.length > 0) console.log(`Drapeaux levés pour la passe : ${leves.join(', ')}.`)
+await runnerImport(new URL(outil, import.meta.url).pathname, { configFile: false, logLevel: 'error', plugins: [pocheAuLieuDuClient, travailleurDePdfJs, leverLesDrapeaux] })
+const malLeves = [...trouves].filter(([, n]) => n !== 1)
+if (malLeves.length > 0) {
+  console.log(`Drapeaux à lever introuvables, ou trouvés plusieurs fois : ${malLeves.map(([n, k]) => `${n} (${k})`).join(', ')}.`)
+  process.exitCode = 2
+}
