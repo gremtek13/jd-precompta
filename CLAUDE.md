@@ -358,6 +358,10 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   (`lib/suppressionCoupee.ts`) ; un envoi au stockage coupé rend `envoi_sans_reponse` ; côté Edge Functions, ni message de la
   base, d'AWS, du modèle ou d'un prestataire à l'écran ni au journal : le code ou le statut seul, chaque appel sortant sous un
   délai et une borne de lecture → « LOT 4 : LES RELECTURES ADVERSES ÉCRAN PAR ÉCRAN ET FONCTION PAR FONCTION ».
+  Tenu par un scanner depuis le 25/12/2026 (`messagesDesErreursDesFonctions.test.ts`, toutes les fonctions, exceptions comptées ; `lib/citationDeLErreur.ts`
+  copié : le code, le statut ou le nom) et par le harnais HTTP (`textesDesPannes`) ; un refus définitif connu de la base se rend en 409 sous une phrase de la
+  fonction, reconnu au code ET à sa raison confrontée à l'export (`lib/refusDeLaReservation.ts`) ; onze fonctions à redéployer (ERREURS-deploiement), les
+  règles du validateur de Super PDP gardées à l'écran (VALIDATEUR-Q1 ouverte) → « 25/12/2026 ».
 - **Extraction : le modèle CITE, il ne calcule jamais** (`lib/extractionChamps.ts`) : la chaîne imprimée, vérifiée dans
   le texte source (accents jamais aplatis), puis analysée ; OCR obligatoire, citation best-effort ; jamais les valeurs
   au journal → « le modèle CITE, il ne calcule jamais ».
