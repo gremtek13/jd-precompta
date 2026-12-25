@@ -53,8 +53,11 @@
 // l'exploitant, trois achats qu'il paie (l'un en deux fois), « Générer » : la ligne de banque au 512 du compte (VALID-RAPP-Q3, la
 // préparée 76 ; sans elle la base la refuse), puis un rapprochement annulé comme l'écran l'annule et rétabli ; (12q) chaque autre
 // chemin du relevé sur ce compte (encaissement d'une facture source, cotisation, assurance maladie, ventilation, règlement groupé,
-// emprunt, compte de bilan, caisse, rejet, note de l'exploitant), puis le bilan et la preuve de révision de chaque 512. La Clôture
-// de 2026. (12v) La validation de 2026, son FEC relu et
+// emprunt, compte de bilan, caisse, rejet, note de l'exploitant), puis le bilan et la preuve de révision de chaque 512. (12s, sous
+// `--tout-le-parcours`, parcoursEnBase.mts) Le parcours du cabinet que rien ne jouait sous sa session, par les modules de l'écran,
+// sur le compte principal : la ventilation, le règlement groupé, le prélèvement rejeté puis repris, la part des repas, le mode de
+// règlement (porté au FEC relu), deux échéances réunies, modifiées, leur rapprochement annulé et rétabli, la caisse d'un mois et
+// ses corrections, une pièce réglée par la caisse puis corrigée, « Générer ». La Clôture de 2026. (12v) La validation de 2026, son FEC relu et
 // jugé, l'ouverture de 2027 contre sa clôture : la base refuse un exercice qui n'est pas clos, l'étape se joue sous une horloge
 // de 2027, le serveur de la réplique ET le lanceur sous libfaketime (paquet `faketime`), par exemple :
 //     pg_ctl … stop, puis env LD_PRELOAD=/usr/lib/x86_64-linux-gnu/faketime/libfaketimeMT.so.1 FAKETIME="@2027-01-20 10:00:00" pg_ctl … start,
@@ -154,6 +157,7 @@ import { REGISTRE_SANS_PART_EN_BASE_PREVU, refusDesPairesALaRestauration } from 
 import { refusDesNaturesTaxablesALaRestauration } from '../../src/lib/franchiseDesRecettesTaxables'
 import { brancherLaPoche, supabase as poche } from './postgrestDePoche.mts'
 import { jouerLesGestesDeJanvier } from './gestesDeJanvier.mts'
+import { jouerLeParcours, type SuiteDuParcours } from './parcoursEnBase.mts'
 import { lireTout, type TrancheLue } from '../../src/lib/lectureComplete'
 import {
   RELEVE_CHANGE_DEPUIS_L_APERCU, memesLignes, phraseDeLaRelectureIncomplete, phraseDesPiecesEcritesDepuisLaLecture, piecesEcritesDepuisLaLecture,
@@ -955,7 +959,7 @@ function faitsDuContreCalcul(lu: Lu, an = ANNEE) {
     exercice: an, csgCrdsPayee: csg / 100,
     // Le 658900 : la pénalité de l'écriture libre « hors de la 2035 » (10L), que l'expert sort de la déclaration — un fait de
     // classement donné au contre-calcul (BOI-BNC-BASE-40-10, § 100 : les amendes pénales ne se déduisent pas).
-    lignesDesComptes: { ...horsDesLibres, '606100': 'BA', '613200': 'BF', '616100': 'BH', '616800': 'BH', '625110': 'BJ', '627000': 'BN', '628000': 'BM', '628100': 'BY', '646000': 'BK', '661100': 'BN', '658900': 'hors', '681100': 'CH', '706000': 'AA' },
+    lignesDesComptes: { ...horsDesLibres, '606100': 'BA', '613200': 'BF', '616100': 'BH', '616800': 'BH', '625100': 'BJ', '625110': 'BJ', '627000': 'BN', '628000': 'BM', '628100': 'BY', '646000': 'BK', '661100': 'BN', '658900': 'hors', '681100': 'CH', '706000': 'AA' },
     bareme: { option: true, compte: '625110', vehicules: lu.vehicules.filter((v) => v.annee === an && v.bareme === 'bnc').map((v) => ({ designation: v.modele ?? undefined, type: v.type, puissance: v.puissance_fiscale, km: v.km_professionnel, electrique: v.motorisation === 'electrique' })) },
     // Le registre, et la sortie de chaque bien sorti telle que la base la garde (sorties_d_immobilisations) : la date, le prix, la
     // quote-part, l'exonération retenue (SORTIE2-Q1 (B)), la part déduite d'un cumul repris ; le véhicule plafonné et les années
@@ -2221,6 +2225,23 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
     }
   }
 
+  // 12s. LE PARCOURS DU CABINET QUE LA RÉPÉTITION NE JOUAIT PAS (`--tout-le-parcours`, parcoursEnBase.mts) : la ventilation, le
+  // règlement groupé, le prélèvement rejeté puis repris, la part des repas, le mode de règlement, deux échéances réunies et
+  // modifiées, la caisse d'un mois et ses corrections, « Générer » — sur l'exercice ouvert, avant sa Clôture et sa validation.
+  let suiteDuParcours: SuiteDuParcours | null = null
+  if (args.includes('--tout-le-parcours')) {
+    suiteDuParcours = await jouerLeParcours({
+      an, dossier: DOSSIER, chef: CHEF, run: RUN, adresse: adresse!, compteBancaire: COMPTE_BANCAIRE, plan: PLAN, modele: MODELE,
+      lire, moteurs: (l) => moteurs(l as Lu), jouer: (g) => jouer(g), bilan, constat, requete,
+      generer: async (etape, pieces) => {
+        const m = moteurs(lire())
+        const lignes = m.generation.lignes.filter((l) => l.piece_id !== null && pieces.includes(l.piece_id))
+        if (!(await generationRelueAvantDEcrire(etape, m.generation.pieces))) return null
+        return jouer(lignes.length === 0 ? [] : [{ tag: 'génération', corps: `insert into ecritures_brouillon (${colonnes(lignes)}) select ${colonnes(lignes)} from json_populate_recordset(null::ecritures_brouillon, ${js(lignes)}::json)` }])
+      },
+    })
+  }
+
   // La Clôture de 2026 : la 2035 compte la part professionnelle seule et la CFP en BS, la concordance avec les écritures tient.
   const lu8 = lire()
   const e26 = ecranDeValidation(an, [ANNEE], lu8, await citationsDe(lu8, [ANNEE]))
@@ -2255,6 +2276,7 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
       const ex = l10.exercices.find((e) => e.annee === an)!
       const relu = fecValideRelu(an)
       console.log(`  le FEC de ${an} relu des colonnes figées contre le FEC composé avant : ${comparerFec(relu, fec26, true)}`)
+      suiteDuParcours?.juger(relu)
       const controle = controlerLeFec(new TextEncoder().encode(relu), { exercice: an })
       console.log(`  le contrôleur indépendant : ${controle.lignes.length} lignes, ${controle.ecritures} écritures, ${controle.vingtDeux ? '22' : '18'} champs, ${controle.fautes.length} faute(s)${controle.fautes.length ? ` (${controle.fautes.slice(0, 5).join(' | ')})` : ''}`)
       if (controle.fautes.length > 0) constat(`12v. le contrôleur indépendant trouve ${controle.fautes.length} faute(s) au FEC de ${an}`)
