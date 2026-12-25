@@ -233,7 +233,9 @@ outils/fec/      lancer.mjs : le FEC FICTIF d'une année à 18 et à 22 champs (
 outils/gardefou/ lectureSeule.mjs : le garde-fou de MVP-D9 (un hook qui ne laisse partir seule qu'une LECTURE SIMPLE
                   par execute_sql) ; préparé, PAS branché — le bloc à poser et ce qu'il retire dans son README.
 outils/preparees/ banc.py : les migrations préparées rejouées sur une COPIE de réplique — seules, puis en chaîne, retours à
-                  rebours —, son tableau dans tableau.json (bancDesPreparees.test.ts) → « LE BANC DES MIGRATIONS PRÉPARÉES ».
+                  rebours —, son tableau dans tableau.json (bancDesPreparees.test.ts) → « LE BANC DES MIGRATIONS PRÉPARÉES » ; `tous` joue les 248 essais
+                  avant et après la chaîne, chacun confronté à la liste fermée `tous` du tableau, `restauration.sql` compris, sur
+                  « Démonstration » et `outils/leurre/semis/restauration/complement.sql` → « LA PASSE « TOUS » DU BANC DES PRÉPARÉES ».
 outils/repetition/ enBase.mts : l'année tirée de la répétition écrite dans une RÉPLIQUE par les fonctions de l'application,
                   validée, ouverte, sauvegardée et restaurée, par l'OFX enchaîné et les jumeaux (12o ; refuse une base `postgres`) → « LA RÉPÉTITION D'UNE ANNÉE, EN BASE ».
 outils/demonstration/  demonstration.sql : le dossier « Démonstration » (2025 validé, 2026 en cours) à coller par le cabinet,
