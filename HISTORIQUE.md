@@ -62602,3 +62602,12 @@ comme le remède du relevé) ; un autre relevé du compte qui ne tiendrait plus 
 Joué : l'essai, 0 en faute sur 34, 13 mutations sur 13 ; deux fois (refusée), son retour (la signature d'avant), `rls.sql` sans faute ; à deux
 sessions, le retrait attend « Associer » puis se refuse, « Associer » attend le retrait puis ne trouve plus rien, un réimport concurrent reste
 entier ; `--imports`, 181 verdicts sans défaut avec elle, 172 sans. Restent IMPORT-COMPTE-Q2 à Q4 et le collage, au cabinet.
+
+### 25/12/2026 — LA VEILLE DU PREMIER DOSSIER RÉEL, EN BASE
+
+(Agent dev, branche `lot-1225-c187-z` ; aucune migration, aucun déploiement, rien d'applicatif.) Les outils de `outils/repetition/` se rejouent la veille (mi-janvier 2027) sans faux défaut :
+- `praticienEnBase.mts` tirait des mois à venir sous une horloge de janvier (quinze défauts de l'outil) : l'année du parcours est la dernière dont décembre est commencé, la caisse et le mois du client lus sur l'année du jour de Paris ; 0 défaut sous le 15/12/2026, le 02/01, le 15/01 et le 01/03/2027 (libfaketime, base et lanceur).
+- `fonctionsEnBase.mts` refusait une base où « Démonstration » est collé : le script s'y colle alors sous un préfixe propre à l'exécution (ses 565 identifiants fixes, la reconnaissance par empreinte rendue au préfixe d'origine), chaque contrôle intact ; plus la pièce « autre » d'un dossier de santé refusée en 422 avant le modèle (PATIENT-CAT-Q1).
+- `jourJEnBase.mts` : `--horloge=AAAA-MM-JJ` relance tout sous libfaketime (serveur redémarré, puis rendu à l'horloge de la machine) ; la 12o sautée avant le 16/01/2027 se dit ; une préparée déjà en base n'est pas rejouée ; `--avec-les-passes` tient sur une seule base.
+- Horloge de l'outil corrigée aussi dans `revisionEnBase.mts` (la situation au 30/06 de l'année dont juillet est commencé), `espaceClientEnBase.mts` (la situation et le paiement déclaré jamais à venir), `importsEnBase.mts` (la Caisse d'Épargne 2024 n'est « rien n'entre » qu'avant le 28/12/2026), `deuxComptesEnBase.mts` (2027 suffit, février n'était pas nécessaire : 0 constat le 15/01/2027).
+- `veille.sh` : chaque passe sur une copie neuve de la réplique, sous l'horloge voulue, le tableau « passe | verdicts | code » ; `docs/jour-j-premier-dossier-reel.md` le nomme. Sous le 15/01/2027, toutes les passes rendent 0 ; seul défaut de l'application, déjà établi : `dc-final` (delete-cabinet sous la clé étrangère des règles du cabinet, la n° 101).

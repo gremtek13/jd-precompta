@@ -1343,6 +1343,18 @@ const empreintePc = () => requete(`select md5(string_agg(to_jsonb(p)::text, '|' 
   juger('pc-client', PC, 'proposer, par l’accès client du dossier', [...c.refusDeLaBase, ...(c.statut === 403 || c.statut === 404 ? [] : [`statut ${c.statut} ${c.texte.slice(0, 160)}`])], `${c.statut}, l’accès client ne voit pas de catégorie (admin_du_dossier faux), rien appelé`, true)
   const h = await appeler(PC, duNavigateur(PC, 'inscrit', { pieceId: PIECE_PC }))
   juger('pc-hors-du-dossier', PC, 'proposer, par un compte rattaché à rien', [...h.refusDeLaBase, ...(h.statut === 404 ? [] : [`statut ${h.statut}`])], '404 : la pièce illisible sous la RLS', true)
+  // La pièce « autre » d'un dossier de santé (PATIENT-CAT-Q1 (A), `REFUS_DES_PIECES_AUTRES_EN_SANTE` levée le 25/12/2026) : son
+  // texte nommerait un patient au modèle, 422 avant lui ; le code NAF du dossier posé le temps de l'appel, puis rendu.
+  const AUTRE_PC = uuid('009', 3)
+  const nafAvant = requete(`select coalesce(code_naf, '') from dossiers where id = '${D}'`)
+  requete(`insert into pieces (id, dossier_id, storage_path, nom_fichier, type_piece, statut) values
+    ('${AUTRE_PC}', '${D}', '${D}/1766600000002-${'c'.repeat(32)}.pdf', 'releve-snir.pdf', 'autre', 'a_valider');
+  insert into piece_textes_ocr (dossier_id, piece_id, texte) values ('${D}', '${AUTRE_PC}', 'Patient fictif ${RUN}, séance du mois');
+  update dossiers set code_naf = '86.90E' where id = '${D}'`)
+  const s0 = monde.journal.filter((e) => e.genre === 'modele').length
+  const s = await appeler(PC, duNavigateur(PC, 'chef', { pieceId: AUTRE_PC }))
+  requete(`update dossiers set code_naf = ${nafAvant === '' ? 'null' : `'${nafAvant}'`} where id = '${D}'`)
+  juger('pc-autre-en-sante', PC, 'une pièce « autre » d’un dossier de santé (code NAF 86.90E)', [...s.refusDeLaBase, ...(s.statut === 422 && monde.journal.filter((e) => e.genre === 'modele').length === s0 ? [] : [`statut ${s.statut} ${s.texte.slice(0, 160)}`])], '422 avant tout appel au modèle (PATIENT-CAT-Q1)', true)
 }
 
 // ── 9. taux-change-bce : l'appelant contrôlé, la BCE simulée ──────────────────────────────────────────────────────────────────

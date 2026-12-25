@@ -136,8 +136,8 @@ function bilan(etape: string, issues: Map<string, Issue>) {
 }
 function constat(s: string) { constats.push(s); console.log(`  · ${s}`) }
 const centimes = (n: number | string) => Math.round(Number(n) * 100)
-if (aujourdHuiAParis() <= `${ANNEE + 1}-01-31`) throw new Error(`L’outil se joue sous une horloge de février ${ANNEE + 1} au moins (libfaketime) : aujourd’hui ${aujourdHuiAParis()}.`)
-if (requete(`select (now() at time zone 'Europe/Paris')::date > '${ANNEE + 1}-01-31'`) !== 't') throw new Error('Le serveur de la réplique ne tourne pas sous une horloge de février 2027 au moins (libfaketime).')
+if (aujourdHuiAParis() <= `${ANNEE}-12-31`) throw new Error(`L’outil se joue sous une horloge de ${ANNEE + 1} (libfaketime) : aujourd’hui ${aujourdHuiAParis()}.`)
+if (requete(`select (now() at time zone 'Europe/Paris')::date > '${ANNEE}-12-31'`) !== 't') throw new Error(`Le serveur de la réplique ne tourne pas sous une horloge de ${ANNEE + 1} (libfaketime).`)
 const avec76 = requete(`select position('compte_de_banque_du_mouvement' in prosrc) > 0 from pg_proc where oid = 'public.garder_comptes_des_pieces()'::regprocedure`) === 't'
 const avec75 = requete(`select count(*) from pg_proc where proname = 'garder_rapprochements_des_pieces_a_la_validation' or prosrc like '%rapprochements_des_pieces_a_la_validation%'`) !== '0'
 console.log(`Base « ${nomDeLaBase} » : la préparée 76 ${avec76 ? 'APPLIQUÉE' : 'absente'}, la 75 ${avec75 ? 'appliquée' : 'absente'} ; exécution ${RUN}.`)

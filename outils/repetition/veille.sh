@@ -22,7 +22,7 @@
 # Les passes : jour-j (le document du jour J, puis --second-compte, --praticien et --fonctions sur la même base), praticien,
 # fonctions (sous --attendus=dc-final, le défaut établi de la n° 101), second-compte, tout-le-parcours, deux-comptes, imports,
 # revision, facturation, deux-facteurs, espace-client, cotisations-et-biens, sauvegarde, ereporting. La colonne « verdicts »
-# compte les lignes que la passe ouvre par un verdict (PASSE, REFUSÉ, DÉFAUT, COMME ÉCRITE, AUTREMENT, IMPOSSIBLE) et redit sa
+# compte les lignes que la passe ouvre par un verdict (PASSE, REFUSÉ, DÉFAUT, COMME ÉCRITE, AUTREMENT, IMPOSSIBLE, ✓, ✗) et redit sa
 # dernière ligne ; le code est celui de la passe (0 : rien de non attendu). Le script sort en 1 si une passe ne rend pas 0.
 # Le récit : HISTORIQUE.md, « LA VEILLE DU PREMIER DOSSIER RÉEL, EN BASE ».
 set -u
@@ -64,8 +64,9 @@ commande_de() {  # la ligne de lancer.mjs de chaque passe
   case "$1" in
     jour-j) echo "--jour-j $URL --avec-les-passes --sorties=$SORTIES" ;;
     fonctions) echo "--fonctions $URL --attendus=dc-final" ;;
+    deux-facteurs) echo "--deux-facteurs --grappe=$COPIE --port=$PORT --sorties=$SORTIES/deux-facteurs" ;;
     second-compte|tout-le-parcours) echo "$URL --$1" ;;
-    praticien|deux-comptes|imports|revision|facturation|deux-facteurs|espace-client|cotisations-et-biens|sauvegarde|ereporting) echo "--$1 $URL" ;;
+    praticien|deux-comptes|imports|revision|facturation|espace-client|cotisations-et-biens|sauvegarde|ereporting) echo "--$1 $URL" ;;
     *) return 1 ;;
   esac
 }
@@ -90,7 +91,7 @@ for passe in "${LISTE[@]}"; do
   code=$?
   arreter
   [ "$code" = 0 ] || ECHEC=1
-  verdicts=$(grep -oE '^(PASSE|REFUSÉ[^ ]*( [A-Z]+)?|DÉFAUT|COMME ÉCRITE|AUTREMENT|IMPOSSIBLE)' "$sortie" | sed -E 's/,$//' | sort | uniq -c | awk '{n=$1; $1=""; sub(/^ /,""); printf "%s%s %d", sep, $0, n; sep=", "}')
+  verdicts=$(sed -E 's/^[[:space:]]+//' "$sortie" | grep -oE '^(PASSE|REFUSÉ[^ ]*( [A-Z]+)?|DÉFAUT|COMME ÉCRITE|AUTREMENT|IMPOSSIBLE|✓|✗)' | sed -E 's/,$//' | sort | uniq -c | awk '{n=$1; $1=""; sub(/^ /,""); printf "%s%s %d", sep, $0, n; sep=", "}')
   derniere=$(grep -v '^\s*$' "$sortie" | grep -vE '^\s+at |^Node\.js' | tail -1 | cut -c1-140)
   LIGNES+=("$passe | ${verdicts:-—} ; « $derniere » | $code | $(( $(date +%s) - debut )) s")
   echo "   code $code — $sortie"
