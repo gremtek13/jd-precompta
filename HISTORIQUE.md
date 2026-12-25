@@ -62736,3 +62736,11 @@ Le balayage de `supabase/essais/` : quatre autres le règlent (`validationExerci
 Les six reçoivent « Sur une réplique seulement » dans le premier paragraphe de leur en-tête, aucune instruction changée (diff : des commentaires seuls) ; les cinq cas particuliers « super » de `outils/leurre/regles.json` sortent (vingt → quinze), le banc ne rejouant que la production.
 Le garde ajouté : un essai rangé en production qui règle `session_replication_role`, désactive tous les déclencheurs, prend `postgres` ou `supabase_admin`, crée une extension, ouvre dblink, touche `alter system`, lance un programme ou arrête un processus est une faute ; plancher de quarante `disable trigger` lus, défaut planté (le garde rouge dès la phrase retirée de `gardesDeLaValidation`).
 L'impersonation (`set local role authenticated`, `request.jwt.claims`) et la lecture d'un réglage restent permises.
+
+### 25/12/2026 — LES TESTS LENTS CHERCHÉS AVANT QU'ILS NE CASSENT LA MISE EN LIGNE
+
+(Agent dev, branche `lot-1225-c181-w` ; aucun code de l'application.) La mise en ligne de `main` a échoué ce jour sur un test de 5,2 s (`messagesDesErreursDesFonctions.test.ts`, scindé depuis). La suite entière mesurée test par test (`--reporter=json`, deux workers, 33 275 tests) : quatre tests au-delà de 2 000 ms, aucun crochet au délai par défaut au-delà de 1,3 s (mesurés un par un, le plus lent d'`edgeFunctionsHttp.test.ts` à 1 s).
+- `verrousEcritures` (12,5 s), `coursesDeLecture` (4,6 s), `edgeFunctionsCodeMort` (4,2 s) : l'analyse de toute la source, ou la compilation de toutes les fonctions, se faisait dans le premier test sous un délai relevé pour tout le bloc (120 s, 120 s, 60 s), contre la règle des tests ; elle passe dans un `beforeAll` à 120 s, les blocs retrouvent le délai d'un test.
+- `importReleveTirage` (2,3 s, au délai par défaut) : les trois mille relevés tirés passent dans un `beforeAll` ; les deux attentes restent dans le test.
+- Aucune attente retirée (12, 22, 48 et 2, comptées avant et après), aucun délai de test relevé. Seize tests restent entre 1 et 2 s, laissés.
+- La règle des 2 000 ms et la commande du rapport en tête de `vitest.config.ts` ; une ligne de CLAUDE.md (section Tests) laissée à la session principale.
