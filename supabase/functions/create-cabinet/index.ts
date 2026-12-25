@@ -67,7 +67,7 @@ function refusDuCompteNonReconnu(erreur: unknown): { phrase: string; statut: num
 async function retirerCabinet(admin: ReturnType<typeof createClient>, cabinetId: string): Promise<string> {
   const { error } = await admin.from("cabinets").delete().eq("id", cabinetId)
   if (!error) return ""
-  console.error(`[create-cabinet] cabinet ${cabinetId} NON retiré après échec : ${error.message}`)
+  console.error(`[create-cabinet] cabinet ${cabinetId} NON retiré après échec (code ${codeDe(error)})`)
   return ` (Attention : le cabinet créé n'a pas pu être retiré — il reste vide en base, à supprimer depuis l'écran super-admin.)`
 }
 
@@ -317,7 +317,7 @@ Deno.serve(async (req: Request) => {
     // par rien, le chef n'ayant pas été écrit), puis le cabinet ; un retrait qui échoue se dit, comme celui du cabinet. Un
     // refus d'unicité ne peut plus venir que d'une course sur ce compte neuf : il ne se dit plus « appartient déjà à un cabinet ».
     const { error: erreurRetrait } = await admin.auth.admin.deleteUser(created.user.id)
-    if (erreurRetrait) console.error(`[create-cabinet] compte créé NON retiré après échec : ${erreurRetrait.message}`)
+    if (erreurRetrait) console.error(`[create-cabinet] compte créé NON retiré après échec (code ${codeDe(erreurRetrait)})`)
     const compteReste = erreurRetrait
       ? " (Attention : le compte créé pour cette adresse n'a pas pu être retiré — il reste sans cabinet, à retirer depuis le tableau de bord de Supabase avant de recommencer.)"
       : ""

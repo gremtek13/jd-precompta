@@ -288,7 +288,10 @@ function sonder(scenario: Scenario): { resultat: Promise<unknown>; appels: strin
   const fin = SOURCE_MESURE.indexOf(DEBUT, debut)
   expect(debut, 'sonderCles introuvable — garde-fou à remettre à jour').toBeGreaterThan(-1)
   expect(fin).toBeGreaterThan(debut)
-  const js = ts.transpileModule(`${SOURCE_MESURE.slice(debut, fin)}\n${blocDeReference}`, {
+  // Le bloc citationDeLErreur, que la sonde appelle pour dire un refus par son code (règle du lot 4, 25/12/2026), sans son `export`.
+  const citation = SOURCE_MESURE.slice(SOURCE_MESURE.indexOf('// ── DÉBUT COPIE citationDeLErreur'), SOURCE_MESURE.indexOf('// ── FIN COPIE citationDeLErreur'))
+    .replace('export function', 'function')
+  const js = ts.transpileModule(`${SOURCE_MESURE.slice(debut, fin)}\n${blocDeReference}\n${citation}`, {
     compilerOptions: { target: ts.ScriptTarget.ES2022 },
   }).outputText
   const appels: string[] = []
@@ -350,13 +353,13 @@ describe('evaluer-extraction — la question « cles »', () => {
     ])
   })
 
-  it('dit le refus de chaque clé, avec la raison que rend la plateforme', async () => {
+  it('dit le refus de chaque clé, sous le code ou le statut que rend la plateforme, jamais son message (règle du lot 4)', async () => {
     expect(await sonder({ publique: { error: { message: 'Invalid API key' } } }).resultat)
-      .toMatchObject({ publishable: 'refusée : Invalid API key' })
-    expect(await sonder({ base: { error: { message: 'Invalid API key' } } }).resultat)
-      .toMatchObject({ secrete_base: 'refusée : Invalid API key' })
+      .toMatchObject({ publishable: 'refusée : erreur sans code' })
+    expect(await sonder({ base: { error: { message: 'Invalid API key', status: 401 } } }).resultat)
+      .toMatchObject({ secrete_base: 'refusée : statut 401' })
     expect(await sonder({ comptes: { error: { status: 401, message: 'Invalid API key' } } }).resultat)
-      .toMatchObject({ secrete_comptes: 'inattendu : 401 Invalid API key' })
+      .toMatchObject({ secrete_comptes: 'inattendu : statut 401' })
     const refus = { status: 401, corps: JSON.stringify({ error: "La lecture d'un document demande d'être connecté à l'application." }) }
     expect(await sonder({ lecture: refus }).resultat)
       .toMatchObject({ secrete_lecture: "inattendu : 401 La lecture d'un document demande d'être connecté à l'application." })

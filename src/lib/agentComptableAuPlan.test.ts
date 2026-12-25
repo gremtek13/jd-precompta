@@ -129,9 +129,13 @@ const consigneDe = (x: Rendu) => {
 // Les deux premières relevées de nouveau le 14/12/2026 (ASSIST3-Q1 (A)) : les rendus de la source d'avant et de la neuve, mis
 // côte à côte, ne diffèrent que de la description du filtre par tiers de `lister_pieces`, qui dit désormais qu'en santé la
 // recherche écarte une pièce qu'un crédit paie, dans chaque demande au modèle ; rien d'autre hors santé. a9c6f1e4… et 0ff011ed… avant.
+// Les deux premières relevées de nouveau le 25/12/2026 (la règle du lot 4 : le message d'une erreur reçue ne sort plus de la
+// fonction, le code seul) : les rendus de la source d'avant et de la neuve, mis côte à côte, ne diffèrent que dans 26 scénarios,
+// et seulement du texte d'une panne de la base (« délai dépassé », « panne fictive… ») devenu « code 57014 », la panne du monde
+// portant désormais ce code ; ramenés l'un à l'autre, tous les rendus sont identiques. 6f631d9e… et af680f08… avant.
 const EMPREINTES = {
-  bnc: '6f631d9ea1706909de3a98385903b4440624695fc378f259d0fd8bfd5caa58a1',
-  societe: 'af680f0864df49e467d044e20c91f5fe2e599107f4aa332be8f5482a79b7e059',
+  bnc: 'bf5ee2418a021bec12054a29caf572f27f9e96d099422a835c3640a39847c945',
+  societe: 'eb745d840b62557e977b79474c67332dfc4891652d9c2de389413a61a0e38779',
   consigneBnc: '99923fc792da3e0487c9a465341b5cf76414ce3884d4f50bc2b23b8681722684',
   consigneSociete: 'ae09141cd4facc848cc64d6957948762c9155fee2e9697cbc3d01cc5923fc330',
 }
@@ -161,10 +165,11 @@ describe('agent-comptable ferme le dossier dont le plan ne se lit pas, avant tou
     expect(modele).toBe(0)
   })
 
-  it('le plan refusé par la base : 503, le motif de la base', async () => {
-    const { r, modele } = await ferme((m) => { bnc(m); m.pannes.push({ rpc: 'plan_du_dossier', erreur: { message: 'délai dépassé' } }) })
+  it('le plan refusé par la base : 503, sous son code, jamais le message de la base', async () => {
+    const { r, modele } = await ferme((m) => { bnc(m); m.pannes.push({ rpc: 'plan_du_dossier', erreur: { message: 'délai dépassé', code: '57014' } }) })
     expect(r.statut).toBe(503)
-    expect(r.texte).toContain('plan comptable refusé : délai dépassé')
+    expect(r.texte).toContain('plan comptable refusé : code 57014')
+    expect(r.texte).not.toContain('délai dépassé')
     expect(modele).toBe(0)
   })
 })

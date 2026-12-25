@@ -318,18 +318,19 @@ function refusDuCompteNonReconnu(erreur: unknown): { phrase: string; statut: num
 // nouvelle tentative sous la même adresse passait par le chemin du compte existant, qui ne le connaît pas et demande une
 // confirmation de rattachement pour un compte que ce cabinet vient de créer. Seul un compte CRÉÉ ici se retire — jamais un
 // compte repris, qui vit ailleurs. Rend la phrase à ajouter à la réponse : vide si le compte est retiré, l'avertissement
-// s'il reste. Ne lève jamais ; le journal ne dit que le message du service, jamais l'adresse.
+// s'il reste. Ne lève jamais ; le journal ne dit que le code du refus du service, jamais son message ni l'adresse.
 async function retirerLeCompteCree(admin: ReturnType<typeof createClient>, userId: string): Promise<string> {
   let erreur: string | null
   try {
     const { error } = await admin.auth.admin.deleteUser(userId)
-    erreur = error ? error.message : null
+    erreur = error ? `code ${codeDe(error)}` : null
   } catch (e) {
-    const message = (e as { message?: unknown } | null)?.message
-    erreur = typeof message === "string" ? message : "erreur inconnue"
+    // Le nom de l'exception seul, jamais son message (la règle du lot 4, 25/12/2026).
+    const nom = (e as { name?: unknown } | null)?.name
+    erreur = typeof nom === "string" && /^[A-Za-z0-9_]{1,40}$/.test(nom) ? `exception ${nom}` : "exception"
   }
   if (erreur === null) return ""
-  console.error(`[create-client-access] compte créé NON retiré après échec : ${erreur}`)
+  console.error(`[create-client-access] compte créé NON retiré après échec (${erreur})`)
   return " (Attention : le compte créé pour cette adresse n'a pas pu être retiré — il reste sans accès, à retirer depuis le tableau de bord de Supabase avant de recommencer.)"
 }
 

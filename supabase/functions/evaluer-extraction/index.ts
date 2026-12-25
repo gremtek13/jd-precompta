@@ -40,6 +40,25 @@
 import AnthropicBedrock from "npm:@anthropic-ai/bedrock-sdk@0.33.4"
 import { createClient } from "npm:@supabase/supabase-js@2"
 
+// ── DÉBUT COPIE citationDeLErreur ────────────────────────────────────────────────────────────────────────────────────────
+// Copié À L'IDENTIQUE dans les Edge Functions qui citent une erreur reçue ; citationDeLErreurCopie.test.ts compare chaque copie
+// à ce bloc, la compile seule et l'exécute contre ce module.
+/** Le code, le statut ou le nom d'une erreur reçue, jamais son message : ce qu'une réponse ou un journal en dit. */
+export function citationDeLErreur(erreur: unknown): string {
+  if (erreur === null || erreur === undefined) return "aucune erreur rendue"
+  if (typeof erreur !== "object") return "erreur sans code"
+  const { code, status, statusCode, name } = erreur as { code?: unknown; status?: unknown; statusCode?: unknown; name?: unknown }
+  const mot = (v: unknown) => (typeof v === "string" && /^[A-Za-z0-9_]{1,40}$/.test(v) ? v : null)
+  const leCode = mot(code)
+  const leStatut = [status, statusCode].find((v) => typeof v === "number" && Number.isInteger(v) && v >= 100 && v <= 599)
+  const parties = [leCode === null ? null : `code ${leCode}`, leStatut === undefined ? null : `statut ${leStatut}`]
+    .filter((p): p is string => p !== null)
+  if (parties.length > 0) return parties.join(", ")
+  const leNom = mot(name)
+  return leNom !== null && leNom !== "Error" ? `erreur ${leNom}` : "erreur sans code"
+}
+// ── FIN COPIE citationDeLErreur ──────────────────────────────────────────────────────────────────────────────────────────
+
 // LA MÊME RÉGION QUE LA PRODUCTION, ET PAS UNE AUTRE — écrite exactement comme dans
 // `extract-piece`, dont c'est le chemin qu'on mesure. Deux raisons, et la seconde n'est pas celle
 // qu'on croit d'abord :
@@ -378,7 +397,7 @@ async function mesurerCategorisation(supabase, client, dossierId, modele, limite
     .or(`dossier_id.is.null,dossier_id.eq.${dossierId}`)
     .order("ordre")
     .order("id")
-  if (erreurCategories) return { error: erreurCategories.message }
+  if (erreurCategories) return { error: `catégories illisibles (${citationDeLErreur(erreurCategories)})` }
   const lues = categories ?? []
   if (lues.length !== count) return { error: "catégories lues en partie" }
 
@@ -396,7 +415,7 @@ async function mesurerCategorisation(supabase, client, dossierId, modele, limite
     .not("piece_id", "is", null)
     .order("piece_id")
     .limit(limite)
-  if (error) return { error: error.message }
+  if (error) return { error: `textes lus illisibles (${citationDeLErreur(error)})` }
 
   const toutes = lignes ?? []
   const debut = Date.now()
@@ -447,7 +466,7 @@ async function mesurerCategorisation(supabase, client, dossierId, modele, limite
         })
       } catch (err) {
         echecs++
-        console.error("[evaluer-extraction] catégorie", piece?.id, err)
+        console.error("[evaluer-extraction] catégorie", piece?.id, citationDeLErreur(err))
       }
     }))
   }
@@ -500,11 +519,11 @@ async function sonderCles(url) {
     motifLecture = "réponse illisible"
   }
   return {
-    publishable: refusPublique ? `refusée : ${refusPublique.message}` : "acceptée",
-    secrete_base: refusBase ? `refusée : ${refusBase.message}` : "acceptée",
+    publishable: refusPublique ? `refusée : ${citationDeLErreur(refusPublique)}` : "acceptée",
+    secrete_base: refusBase ? `refusée : ${citationDeLErreur(refusBase)}` : "acceptée",
     secrete_comptes: reponseComptes?.status === 404
       ? "acceptée"
-      : `inattendu : ${reponseComptes ? `${reponseComptes.status} ${reponseComptes.message}` : "un compte a été rendu"}`,
+      : `inattendu : ${reponseComptes ? citationDeLErreur(reponseComptes) : "un compte a été rendu"}`,
     secrete_lecture: reponseLecture.status === 400 && motifLecture === "Fichier vide."
       ? "acceptée"
       : `inattendu : ${reponseLecture.status} ${motifLecture}`,
@@ -604,7 +623,7 @@ Deno.serve(async (req) => {
       .eq("pieces.dossier_id", dossierId)
       .not("piece_id", "is", null)
       .limit(limite)
-    if (error) return Response.json({ error: error.message }, { status: 500 })
+    if (error) return Response.json({ error: `Les textes lus n'ont pas pu être lus (${citationDeLErreur(error)}).` }, { status: 500 })
 
     const client = new AnthropicBedrock({
       awsRegion: REGION,
@@ -669,7 +688,7 @@ Deno.serve(async (req) => {
         })
       } catch (err) {
         echecs++
-        console.error("[evaluer-extraction]", piece?.id, err)
+        console.error("[evaluer-extraction]", piece?.id, citationDeLErreur(err))
       }
     }
 
@@ -688,6 +707,10 @@ Deno.serve(async (req) => {
       parPiece,
     })
   } catch (err) {
-    return Response.json({ error: err instanceof Error ? err.message : String(err) }, { status: 500 })
+    // Nos propres messages seuls (les clés de Supabase illisibles) ; toute autre erreur par son nom (la règle du lot 4).
+    const message = err instanceof Error ? err.message : ""
+    console.error(`[evaluer-extraction] erreur interne (${citationDeLErreur(err)})`)
+    if (/^SUPABASE_(SECRET|PUBLISHABLE)_KEYS /.test(message)) return Response.json({ error: message }, { status: 500 })
+    return Response.json({ error: `La mesure s'est interrompue (${citationDeLErreur(err)}).` }, { status: 500 })
   }
 })

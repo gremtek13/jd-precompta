@@ -149,6 +149,15 @@ const REPONSES: [string, { data: unknown; error: unknown }][] = [
   ['un libellé réglé par le dossier', avec(JUSTE, changer('banque', { libelle: 'Banque populaire' }))],
 ]
 
+// Ce que la copie rend d'une réponse : la lecture de src/lib, sauf le motif d'un refus de la base, sous son code seul (la règle
+// du lot 4, 25/12/2026 : le motif part dans la réponse de la fonction, jamais le message de la base).
+function parLaFonction(r: { data: unknown; error: unknown }): ReturnType<typeof planDeLaReponse> {
+  const attendu = planDeLaReponse(r)
+  if (!r.error) return attendu
+  const code = (r.error as { code?: unknown }).code
+  return { ...attendu, motif: `plan comptable refusé : ${typeof code === 'string' ? `code ${code}` : 'raison inconnue'}` } as ReturnType<typeof planDeLaReponse>
+}
+
 describe('agent-comptable / bloc PLAN DU DOSSIER (copie déployée)', () => {
   it('n’est pas la fonction de src/lib elle-même', () => {
     expect(deployee.planDeLaReponse).not.toBe(planDeLaReponse)
@@ -161,8 +170,12 @@ describe('agent-comptable / bloc PLAN DU DOSSIER (copie déployée)', () => {
     expect(JSON.stringify(deployee.ROLES_DU_PLAN)).not.toMatch(/\d{6}/)
   })
 
-  it('lit chaque réponse comme src/lib : le même plan, ou le même motif', () => {
-    for (const [nom, r] of REPONSES) expect(deployee.planDeLaReponse(r), nom).toEqual(planDeLaReponse(r))
+  it('lit chaque réponse comme src/lib : le même plan, ou le même motif — un refus de la base sous son code seul', () => {
+    // Le seul écart de la copie (règle du lot 4, 25/12/2026) : l'écran dit le message de la base (`messageErreur`), la fonction,
+    // dont le motif part dans sa réponse, le code seul — jamais le message.
+    for (const [nom, r] of REPONSES) expect(deployee.planDeLaReponse(r), nom).toEqual(parLaFonction(r))
+    expect(deployee.planDeLaReponse(REPONSES[2][1]).motif).toBe('plan comptable refusé : code 42501')
+    expect(JSON.stringify(REPONSES.map(([, r]) => deployee.planDeLaReponse(r)))).not.toContain('Accès refusé à ce dossier.')
   })
 
   it('la batterie exerce bien ce qui décide : deux plans lus, et un motif par réponse fautive', () => {
@@ -204,7 +217,7 @@ describe('le garde-fou du bloc PLAN DU DOSSIER sait encore échouer', () => {
     return extraire(source.replace(avant, apres))
   }
   const memesLectures = (copie: Copie) => {
-    for (const [nom, r] of REPONSES) expect(copie.planDeLaReponse(r), nom).toEqual(planDeLaReponse(r))
+    for (const [nom, r] of REPONSES) expect(copie.planDeLaReponse(r), nom).toEqual(parLaFonction(r))
   }
   const memesModeles = (copie: Copie) => {
     for (const r of [JUSTE, DECALEE]) {
@@ -297,7 +310,7 @@ describe('agent-comptable / bloc PLAN DU DOSSIER et les deux rôles du change (l
     it(`lit chaque réponse comme src/lib, le drapeau ${leve ? 'levé' : 'baissé'}`, () => {
       drapeauDuChange.leve = leve
       const copie = extraire(sourceDeployee(), leve)
-      for (const [nom, r] of REPONSES_DU_CHANGE) expect(copie.planDeLaReponse(r), nom).toEqual(planDeLaReponse(r))
+      for (const [nom, r] of REPONSES_DU_CHANGE) expect(copie.planDeLaReponse(r), nom).toEqual(parLaFonction(r))
       // Le témoin : levé, les deux rôles se lisent au plan, et leur absence est un motif ; baissé, ils sont ignorés.
       const lu = planDeLaReponse(avecChange({ compte: '666100' }))
       expect(lu.plan?.pertes_de_change).toBe(leve ? '666100' : undefined)
@@ -352,7 +365,7 @@ describe('agent-comptable / bloc PLAN DU DOSSIER et les trois rôles de la sorti
     it(`lit chaque réponse comme src/lib, le drapeau ${leve ? 'levé' : 'baissé'}`, () => {
       drapeauDesSorties.leve = leve
       const copie = extraire(sourceDeployee(), undefined, undefined, leve)
-      for (const [nom, r] of REPONSES_DE_LA_SORTIE) expect(copie.planDeLaReponse(r), nom).toEqual(planDeLaReponse(r))
+      for (const [nom, r] of REPONSES_DE_LA_SORTIE) expect(copie.planDeLaReponse(r), nom).toEqual(parLaFonction(r))
       // Le témoin : levé, les trois rôles se lisent au plan, et leur absence est un motif ; baissé, ils sont ignorés.
       const lu = planDeLaReponse(avec(JUSTE, changer('creances_sur_cessions', { compte: '462100' })))
       expect(lu.plan?.creances_sur_cessions).toBe(leve ? '462100' : undefined)

@@ -121,18 +121,18 @@ async function acompteDeLaFacture(
   const { data: marque, error: erreurMarque } = await admin.from("factures_emises")
     .select("acompte, date_versement_acompte").eq("id", factureId).eq("dossier_id", dossierId).maybeSingle()
   if (erreurMarque || !marque) {
-    return { erreur: `La marque d'acompte de la facture n'a pas pu être lue (${erreurMarque?.message ?? "facture introuvable"}).` }
+    return { erreur: `La marque d'acompte de la facture n'a pas pu être lue (${erreurMarque ? citationDeLErreur(erreurMarque) : "facture introuvable"}).` }
   }
   const { data: lignes, error: erreurLignes, count } = await admin.from("facture_lignes")
     .select("ordre, reprise_facture_id", { count: "exact" }).eq("facture_id", factureId).order("ordre")
   if (erreurLignes || !lignes || count !== lignes.length) {
-    return { erreur: `Les reprises d'acompte de la facture n'ont pas pu être lues${erreurLignes ? ` (${erreurLignes.message})` : " en entier"}.` }
+    return { erreur: `Les reprises d'acompte de la facture n'ont pas pu être lues${erreurLignes ? ` (${citationDeLErreur(erreurLignes)})` : " en entier"}.` }
   }
   let origine: { acompte?: unknown } | null = null
   if (origineId) {
     const { data, error } = await admin.from("factures_emises")
       .select("acompte").eq("id", origineId).eq("dossier_id", dossierId).maybeSingle()
-    if (error) return { erreur: `La marque d'acompte de la facture corrigée n'a pas pu être lue (${error.message}).` }
+    if (error) return { erreur: `La marque d'acompte de la facture corrigée n'a pas pu être lue (${citationDeLErreur(error)}).` }
     origine = data
   }
   const repris: { id: string; numero: string | null; date_emission: string; acompte?: unknown }[] = []
@@ -140,7 +140,7 @@ async function acompteDeLaFacture(
   for (const id of ids) {
     const { data, error } = await admin.from("factures_emises")
       .select("id, numero, date_emission, acompte").eq("id", id).eq("dossier_id", dossierId).maybeSingle()
-    if (error) return { erreur: `Une facture d'acompte reprise n'a pas pu être lue (${error.message}).` }
+    if (error) return { erreur: `Une facture d'acompte reprise n'a pas pu être lue (${citationDeLErreur(error)}).` }
     if (data) repris.push(data)
   }
   return acompteLu(marque, lignes, origine, repris)
@@ -1704,7 +1704,7 @@ async function actualiserStatut(
     // l'API Super PDP.
     const { error: erreurEvenements } = await admin.from("facture_superpdp_events").upsert(lignes, { onConflict: "facture_id,superpdp_event_id", ignoreDuplicates: true })
     if (erreurEvenements) {
-      console.error(`[superpdp-emit] ${lignes.length} événement(s) non enregistré(s) pour la facture ${factureId} : ${erreurEvenements.message}`)
+      console.error(`[superpdp-emit] ${lignes.length} événement(s) non enregistré(s) pour la facture ${factureId} : ${citationDeLErreur(erreurEvenements)}`)
     }
   }
   const dernier = [...evenements].sort((a, b) => a.id - b.id).at(-1) ?? null
@@ -1712,7 +1712,7 @@ async function actualiserStatut(
   const { error: erreurStatut } = await admin.from("factures_emises")
     .update({ superpdp_dernier_statut: dernier?.status_code ?? null, superpdp_invoice_id: superpdpInvoiceId }).eq("id", factureId)
   if (erreurStatut) {
-    console.error(`[superpdp-emit] statut « ${dernier?.status_code ?? "aucun"} » non écrit sur la facture ${factureId} : ${erreurStatut.message}`)
+    console.error(`[superpdp-emit] statut « ${dernier?.status_code ?? "aucun"} » non écrit sur la facture ${factureId} : ${citationDeLErreur(erreurStatut)}`)
   }
   return { dernierStatut: dernier?.status_code ?? null, evenements, ecartes }
 }
@@ -1729,7 +1729,7 @@ async function reporterSurLaTransmission(
   const { error } = await admin.from("transmissions_factures")
     .update({ etat: suite.etat, detail: suite.detail })
     .eq("facture_id", factureId).eq("canal", "superpdp").eq("flux_id", String(superpdpInvoiceId)).eq("etat", "depose")
-  if (error) console.error(`[superpdp-emit] statut « ${suite.etat} » non reporté sur la transmission : ${error.message}`)
+  if (error) console.error(`[superpdp-emit] statut « ${suite.etat} » non reporté sur la transmission : ${citationDeLErreur(error)}`)
 }
 
 // ── DÉBUT COPIE refusDeLaReservation ─────────────────────────────────────────────────────────────────────────────────────
@@ -1775,6 +1775,25 @@ export function refusDeLaReservation(erreur: unknown): { statut: 409 | 500; erro
   return { statut: 500, error: `La transmission n'a pas pu être réservée (${cite}) : rien n'a été envoyé.` }
 }
 // ── FIN COPIE refusDeLaReservation ───────────────────────────────────────────────────────────────────────────────────────
+
+// ── DÉBUT COPIE citationDeLErreur ────────────────────────────────────────────────────────────────────────────────────────
+// Copié À L'IDENTIQUE dans les Edge Functions qui citent une erreur reçue ; citationDeLErreurCopie.test.ts compare chaque copie
+// à ce bloc, la compile seule et l'exécute contre ce module.
+/** Le code, le statut ou le nom d'une erreur reçue, jamais son message : ce qu'une réponse ou un journal en dit. */
+export function citationDeLErreur(erreur: unknown): string {
+  if (erreur === null || erreur === undefined) return "aucune erreur rendue"
+  if (typeof erreur !== "object") return "erreur sans code"
+  const { code, status, statusCode, name } = erreur as { code?: unknown; status?: unknown; statusCode?: unknown; name?: unknown }
+  const mot = (v: unknown) => (typeof v === "string" && /^[A-Za-z0-9_]{1,40}$/.test(v) ? v : null)
+  const leCode = mot(code)
+  const leStatut = [status, statusCode].find((v) => typeof v === "number" && Number.isInteger(v) && v >= 100 && v <= 599)
+  const parties = [leCode === null ? null : `code ${leCode}`, leStatut === undefined ? null : `statut ${leStatut}`]
+    .filter((p): p is string => p !== null)
+  if (parties.length > 0) return parties.join(", ")
+  const leNom = mot(name)
+  return leNom !== null && leNom !== "Error" ? `erreur ${leNom}` : "erreur sans code"
+}
+// ── FIN COPIE citationDeLErreur ──────────────────────────────────────────────────────────────────────────────────────────
 
 // ── DÉBUT CLÉS SUPABASE ─────────────────────────────────────────────────────────────────────────
 // Les clés d'API de Supabase, lues dans les variables que la plateforme pose elle-même. Les clés
@@ -1823,8 +1842,9 @@ async function droitsDeLAppelant(
   try {
     const reponse = await appelant.rpc("droits_sur_le_dossier", { p_dossier_id: dossierId })
     if (reponse.error != null) {
-      const message = (reponse.error as { message?: unknown }).message
-      return { illisible: typeof message === "string" && message !== "" ? message : "erreur de la base" }
+      // Le code de l'erreur seul, jamais son message, qui part dans la réponse (la règle du lot 4, 25/12/2026).
+      const code = (reponse.error as { code?: unknown }).code
+      return { illisible: typeof code === "string" && /^[A-Za-z0-9_]{1,40}$/.test(code) ? `code ${code}` : "erreur de la base" }
     }
     lu = reponse.data
   } catch {
@@ -2006,7 +2026,7 @@ Deno.serve(async (req: Request) => {
     .select(COLONNES_FACTURE)
     .eq("id", factureId).eq("dossier_id", dossierId).maybeSingle()
   if (factureError) {
-    return json({ error: `La facture n'a pas pu être lue (${factureError.message}).` }, 503)
+    return json({ error: `La facture n'a pas pu être lue (${citationDeLErreur(factureError)}).` }, 503)
   }
   if (!factureData) {
     return json({ error: "Facture introuvable." }, 404)
@@ -2021,7 +2041,7 @@ Deno.serve(async (req: Request) => {
     .eq("dossier_id", dossierId)
     .maybeSingle()
   if (erreurCreds) {
-    return json({ error: `Les identifiants Super PDP du dossier n'ont pas pu être lus (${erreurCreds.message}).` }, 503)
+    return json({ error: `Les identifiants Super PDP du dossier n'ont pas pu être lus (${citationDeLErreur(erreurCreds)}).` }, 503)
   }
   if (!creds) {
     return json({ error: "Identifiants Super PDP non configurés pour ce dossier." }, 400)
@@ -2042,7 +2062,7 @@ Deno.serve(async (req: Request) => {
       .eq("facture_id", factureId)
       .order("ordre").order("id")
     if (lignesError) {
-      return json({ error: `Les lignes de la facture n'ont pas pu être lues (${lignesError.message}).` }, 503)
+      return json({ error: `Les lignes de la facture n'ont pas pu être lues (${citationDeLErreur(lignesError)}).` }, 503)
     }
     if (!Array.isArray(lignesData) || lignesComptees !== lignesData.length) {
       return json({ error: "Les lignes de la facture ne se lisent pas en entier : elle n'a pas été transmise." }, 500)
@@ -2053,7 +2073,7 @@ Deno.serve(async (req: Request) => {
       .eq("id", dossierId)
       .maybeSingle()
     if (tvaError || !tva) {
-      return json({ error: `Le statut de TVA du dossier n'a pas pu être lu (${tvaError?.message ?? "dossier introuvable"}).` }, 503)
+      return json({ error: `Le statut de TVA du dossier n'a pas pu être lu (${tvaError ? citationDeLErreur(tvaError) : "dossier introuvable"}).` }, 503)
     }
     let origine: OrigineCii | null = null
     if (facture.type === "avoir" && facture.facture_origine_id) {
@@ -2062,7 +2082,7 @@ Deno.serve(async (req: Request) => {
         .select("numero, date_emission")
         .eq("id", facture.facture_origine_id).eq("dossier_id", dossierId).maybeSingle()
       if (origineError) {
-        return json({ error: `La facture que l'avoir corrige n'a pas pu être lue (${origineError.message}).` }, 503)
+        return json({ error: `La facture que l'avoir corrige n'a pas pu être lue (${citationDeLErreur(origineError)}).` }, 503)
       }
       origine = origineData ? { numero: origineData.numero, date_emission: origineData.date_emission } : null
     }
@@ -2092,7 +2112,7 @@ Deno.serve(async (req: Request) => {
       .eq("facture_id", factureId).eq("canal", "superpdp").not("flux_id", "is", null)
       .order("cree_le", { ascending: false }).limit(1).maybeSingle()
     if (erreurTransmise) {
-      return json({ error: `La transmission de la facture n'a pas pu être lue (${erreurTransmise.message}).` }, 503)
+      return json({ error: `La transmission de la facture n'a pas pu être lue (${citationDeLErreur(erreurTransmise)}).` }, 503)
     }
     const lu = Number(transmise?.flux_id)
     if (Number.isSafeInteger(lu) && lu > 0) numeroSuperPdp = lu
@@ -2206,7 +2226,7 @@ Deno.serve(async (req: Request) => {
       .update(suivi)
       .eq("id", reservee.id).eq("etat", "envoi")
     if (erreurSuivi) {
-      console.error(`[superpdp-emit] issue de l'envoi non enregistrée sur la transmission : ${erreurSuivi.message}`)
+      console.error(`[superpdp-emit] issue de l'envoi non enregistrée sur la transmission : ${citationDeLErreur(erreurSuivi)}`)
     }
     if (issue.etat !== "depose") {
       // Un refus que la transmission n'a pas enregistré la laisse réservée : le dire, sans quoi « Rien n'a été envoyé »
@@ -2223,7 +2243,7 @@ Deno.serve(async (req: Request) => {
     const avertissements: string[] = []
     const { error: updateError } = await admin.from("factures_emises").update({ superpdp_invoice_id: issue.id }).eq("id", factureId)
     if (updateError) {
-      console.error(`[superpdp-emit] numéro Super PDP non écrit sur la facture : ${updateError.message}`)
+      console.error(`[superpdp-emit] numéro Super PDP non écrit sur la facture : ${citationDeLErreur(updateError)}`)
       avertissements.push("Son numéro Super PDP n'a pas pu être noté sur la facture : « Actualiser » le reprendra de sa transmission.")
     }
 

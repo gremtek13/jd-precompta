@@ -46,6 +46,25 @@ const QUI_PEUT_QUOI: Readonly<Record<string, DroitExige>> = {
   remove: "ventes", // EC-Q4
 }
 
+// ── DÉBUT COPIE citationDeLErreur ────────────────────────────────────────────────────────────────────────────────────────
+// Copié À L'IDENTIQUE dans les Edge Functions qui citent une erreur reçue ; citationDeLErreurCopie.test.ts compare chaque copie
+// à ce bloc, la compile seule et l'exécute contre ce module.
+/** Le code, le statut ou le nom d'une erreur reçue, jamais son message : ce qu'une réponse ou un journal en dit. */
+export function citationDeLErreur(erreur: unknown): string {
+  if (erreur === null || erreur === undefined) return "aucune erreur rendue"
+  if (typeof erreur !== "object") return "erreur sans code"
+  const { code, status, statusCode, name } = erreur as { code?: unknown; status?: unknown; statusCode?: unknown; name?: unknown }
+  const mot = (v: unknown) => (typeof v === "string" && /^[A-Za-z0-9_]{1,40}$/.test(v) ? v : null)
+  const leCode = mot(code)
+  const leStatut = [status, statusCode].find((v) => typeof v === "number" && Number.isInteger(v) && v >= 100 && v <= 599)
+  const parties = [leCode === null ? null : `code ${leCode}`, leStatut === undefined ? null : `statut ${leStatut}`]
+    .filter((p): p is string => p !== null)
+  if (parties.length > 0) return parties.join(", ")
+  const leNom = mot(name)
+  return leNom !== null && leNom !== "Error" ? `erreur ${leNom}` : "erreur sans code"
+}
+// ── FIN COPIE citationDeLErreur ──────────────────────────────────────────────────────────────────────────────────────────
+
 // ── DÉBUT CLÉS SUPABASE ─────────────────────────────────────────────────────────────────────────
 // Les clés d'API de Supabase, lues dans les variables que la plateforme pose elle-même. Les clés
 // historiques (`anon`, `service_role`) étaient des jetons signés du projet, et Supabase les coupe à la
@@ -93,8 +112,9 @@ async function droitsDeLAppelant(
   try {
     const reponse = await appelant.rpc("droits_sur_le_dossier", { p_dossier_id: dossierId })
     if (reponse.error != null) {
-      const message = (reponse.error as { message?: unknown }).message
-      return { illisible: typeof message === "string" && message !== "" ? message : "erreur de la base" }
+      // Le code de l'erreur seul, jamais son message, qui part dans la réponse (la règle du lot 4, 25/12/2026).
+      const code = (reponse.error as { code?: unknown }).code
+      return { illisible: typeof code === "string" && /^[A-Za-z0-9_]{1,40}$/.test(code) ? `code ${code}` : "erreur de la base" }
     }
     lu = reponse.data
   } catch {
@@ -279,7 +299,7 @@ Deno.serve(async (req: Request) => {
       .eq("dossier_id", dossierId)
       .maybeSingle()
     if (error) {
-      return json({ error: `Le statut Super PDP de ce dossier n'a pas pu être lu (${error.message}).` }, 503)
+      return json({ error: `Le statut Super PDP de ce dossier n'a pas pu être lu (${citationDeLErreur(error)}).` }, 503)
     }
     return json({ configured: !!data, client_id: data?.client_id ?? null, updated_at: data?.updated_at ?? null })
   }
@@ -295,13 +315,13 @@ Deno.serve(async (req: Request) => {
       .upsert({ dossier_id: dossierId, client_id: clientId, client_secret: clientSecret, updated_at: new Date().toISOString() })
     // Un refus de la base se dit dans une phrase de la fonction (relecture adverse du 12/12/2026) : son message seul, en
     // anglais, arrivait à l'écran sans dire ce qui n'avait pas été fait. Le secret n'y figure jamais.
-    if (error) return json({ error: `Les identifiants Super PDP n'ont pas pu être enregistrés (${error.message}) : rien n'a changé.` }, 500)
+    if (error) return json({ error: `Les identifiants Super PDP n'ont pas pu être enregistrés (${citationDeLErreur(error)}) : rien n'a changé.` }, 500)
     return json({ ok: true })
   }
 
   if (action === "remove") {
     const { error } = await admin.from("superpdp_credentials").delete().eq("dossier_id", dossierId)
-    if (error) return json({ error: `Les identifiants Super PDP n'ont pas pu être retirés (${error.message}) : ils restent en place.` }, 500)
+    if (error) return json({ error: `Les identifiants Super PDP n'ont pas pu être retirés (${citationDeLErreur(error)}) : ils restent en place.` }, 500)
     return json({ ok: true })
   }
 

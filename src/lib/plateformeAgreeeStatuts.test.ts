@@ -613,7 +613,10 @@ describe('plateforme-agreee — le câblage de « relever »', () => {
     // Les valeurs de l'appelant passent APRÈS la ligne : une clé de même nom venue du message ne les remplacerait pas.
     expect(branche).toContain('.insert({ ...ligne, dossier_id: dossierId, hote, lu_par: utilisateur })')
     expect(branche).toContain('if (error.code === "23505") return "deja"')
-    expect(branche).toContain('if (error.code === "23514") return { refus: error.message }')
+    // La raison de la garde reconnue au mot près et redite d'ici ; tout autre 23514 sous son code (la règle du lot 4, 25/12/2026).
+    expect(branche).toContain('if (error.code === "23514" && error.message === REFUS_DU_STATUT_HORS_DE_SA_FACTURE) {')
+    expect(branche).toContain('if (error.code === "23514") return { refus: `La base refuse ce statut (${citationDeLErreur(error)}) : il n\'est pas gardé.` }')
+    expect(branche).not.toContain('refus: error.message')
     expect(branche).toContain('.eq("dossier_id", dossierId).eq("updated_at", connexion.updated_at).select("dossier_id").maybeSingle()')
   })
 

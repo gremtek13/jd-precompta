@@ -192,18 +192,18 @@ async function acompteDeLaFacture(
   const { data: marque, error: erreurMarque } = await admin.from("factures_emises")
     .select("acompte, date_versement_acompte").eq("id", factureId).eq("dossier_id", dossierId).maybeSingle()
   if (erreurMarque || !marque) {
-    return { erreur: `La marque d'acompte de la facture n'a pas pu être lue (${erreurMarque?.message ?? "facture introuvable"}).` }
+    return { erreur: `La marque d'acompte de la facture n'a pas pu être lue (${erreurMarque ? citationDeLErreur(erreurMarque) : "facture introuvable"}).` }
   }
   const { data: lignes, error: erreurLignes, count } = await admin.from("facture_lignes")
     .select("ordre, reprise_facture_id", { count: "exact" }).eq("facture_id", factureId).order("ordre")
   if (erreurLignes || !lignes || count !== lignes.length) {
-    return { erreur: `Les reprises d'acompte de la facture n'ont pas pu être lues${erreurLignes ? ` (${erreurLignes.message})` : " en entier"}.` }
+    return { erreur: `Les reprises d'acompte de la facture n'ont pas pu être lues${erreurLignes ? ` (${citationDeLErreur(erreurLignes)})` : " en entier"}.` }
   }
   let origine: { acompte?: unknown } | null = null
   if (origineId) {
     const { data, error } = await admin.from("factures_emises")
       .select("acompte").eq("id", origineId).eq("dossier_id", dossierId).maybeSingle()
-    if (error) return { erreur: `La marque d'acompte de la facture corrigée n'a pas pu être lue (${error.message}).` }
+    if (error) return { erreur: `La marque d'acompte de la facture corrigée n'a pas pu être lue (${citationDeLErreur(error)}).` }
     origine = data
   }
   const repris: { id: string; numero: string | null; date_emission: string; acompte?: unknown }[] = []
@@ -211,7 +211,7 @@ async function acompteDeLaFacture(
   for (const id of ids) {
     const { data, error } = await admin.from("factures_emises")
       .select("id, numero, date_emission, acompte").eq("id", id).eq("dossier_id", dossierId).maybeSingle()
-    if (error) return { erreur: `Une facture d'acompte reprise n'a pas pu être lue (${error.message}).` }
+    if (error) return { erreur: `Une facture d'acompte reprise n'a pas pu être lue (${citationDeLErreur(error)}).` }
     if (data) repris.push(data)
   }
   return acompteLu(marque, lignes, origine, repris)
@@ -1429,7 +1429,7 @@ interface DependancesReleve {
   dejaLus: (fluxIds: string[]) => Promise<Set<string> | null>
   /** La facture du dossier qui porte ce numéro, ou null. */
   factureDuNumero: (numero: string) => Promise<{ facture: FacturePourStatutRecu | null } | { erreur: string }>
-  /** « deja » : la base a reconnu le flux (23505) ; `refus` : elle refuse le statut (23514), avec ses mots. */
+  /** « deja » : la base a reconnu le flux (23505) ; `refus` : elle refuse le statut (23514), sous une phrase d'ici. */
   ecrire: (ligne: LigneStatut) => Promise<"ecrit" | "deja" | { refus: string } | { erreur: string }>
   maintenant: () => number
 }
@@ -1520,6 +1520,12 @@ async function traiterStatut(
   if ("refus" in ecrit) return ecarte("refuse", ecrit.refus, lu.code)
   return echec(`Le statut n'a pas pu être enregistré (${ecrit.erreur}).`, null)
 }
+
+/**
+ * La raison que lève la garde des statuts lus (`garder_statut_facture_recu`, supabase/schema/20261009034144_cycle_de_vie_des_factures_emises.sql)
+ * quand le statut désigne une facture qui n'est pas validée dans son dossier : reconnue au mot près, jamais recopiée.
+ */
+const REFUS_DU_STATUT_HORS_DE_SA_FACTURE = "Un statut lu désigne une facture validée de son dossier."
 
 /**
  * Le point de reprise que le relevé rend possible : celui de la recherche quand tout est traité ; sinon, la plus grande
@@ -3734,6 +3740,25 @@ export function refusDeLaReservation(erreur: unknown): { statut: 409 | 500; erro
 }
 // ── FIN COPIE refusDeLaReservation ───────────────────────────────────────────────────────────────────────────────────────
 
+// ── DÉBUT COPIE citationDeLErreur ────────────────────────────────────────────────────────────────────────────────────────
+// Copié À L'IDENTIQUE dans les Edge Functions qui citent une erreur reçue ; citationDeLErreurCopie.test.ts compare chaque copie
+// à ce bloc, la compile seule et l'exécute contre ce module.
+/** Le code, le statut ou le nom d'une erreur reçue, jamais son message : ce qu'une réponse ou un journal en dit. */
+export function citationDeLErreur(erreur: unknown): string {
+  if (erreur === null || erreur === undefined) return "aucune erreur rendue"
+  if (typeof erreur !== "object") return "erreur sans code"
+  const { code, status, statusCode, name } = erreur as { code?: unknown; status?: unknown; statusCode?: unknown; name?: unknown }
+  const mot = (v: unknown) => (typeof v === "string" && /^[A-Za-z0-9_]{1,40}$/.test(v) ? v : null)
+  const leCode = mot(code)
+  const leStatut = [status, statusCode].find((v) => typeof v === "number" && Number.isInteger(v) && v >= 100 && v <= 599)
+  const parties = [leCode === null ? null : `code ${leCode}`, leStatut === undefined ? null : `statut ${leStatut}`]
+    .filter((p): p is string => p !== null)
+  if (parties.length > 0) return parties.join(", ")
+  const leNom = mot(name)
+  return leNom !== null && leNom !== "Error" ? `erreur ${leNom}` : "erreur sans code"
+}
+// ── FIN COPIE citationDeLErreur ──────────────────────────────────────────────────────────────────────────────────────────
+
 // ── DÉBUT CLÉS SUPABASE ─────────────────────────────────────────────────────────────────────────
 // Les clés d'API de Supabase, lues dans les variables que la plateforme pose elle-même. Les clés
 // historiques (`anon`, `service_role`) étaient des jetons signés du projet, et Supabase les coupe à la
@@ -3781,8 +3806,9 @@ async function droitsDeLAppelant(
   try {
     const reponse = await appelant.rpc("droits_sur_le_dossier", { p_dossier_id: dossierId })
     if (reponse.error != null) {
-      const message = (reponse.error as { message?: unknown }).message
-      return { illisible: typeof message === "string" && message !== "" ? message : "erreur de la base" }
+      // Le code de l'erreur seul, jamais son message, qui part dans la réponse (la règle du lot 4, 25/12/2026).
+      const code = (reponse.error as { code?: unknown }).code
+      return { illisible: typeof code === "string" && /^[A-Za-z0-9_]{1,40}$/.test(code) ? `code ${code}` : "erreur de la base" }
     }
     lu = reponse.data
   } catch {
@@ -3954,8 +3980,9 @@ async function achatsDeLAppelant(
   try {
     const reponse = await appelant.rpc("droits_sur_le_dossier", { p_dossier_id: dossierId })
     if (reponse.error != null) {
-      const message = (reponse.error as { message?: unknown }).message
-      return { illisible: typeof message === "string" && message !== "" ? message : "erreur de la base" }
+      // Le code de l'erreur seul, jamais son message, qui part dans la réponse (la règle du lot 4, 25/12/2026).
+      const code = (reponse.error as { code?: unknown }).code
+      return { illisible: typeof code === "string" && /^[A-Za-z0-9_]{1,40}$/.test(code) ? `code ${code}` : "erreur de la base" }
     }
     lu = reponse.data
   } catch {
@@ -4020,7 +4047,7 @@ async function receptionParLeClient(c: ContexteDeLaReception): Promise<Response>
   const { data: lue, error: erreurLecture } = await admin
     .from("connexions_plateformes").select(COLONNES_LUES).eq("dossier_id", dossierId).maybeSingle()
   if (erreurLecture) {
-    return json({ error: `La connexion à la plateforme n'a pas pu être lue (${erreurLecture.message}).` }, 503)
+    return json({ error: `La connexion à la plateforme n'a pas pu être lue (${citationDeLErreur(erreurLecture)}).` }, 503)
   }
   const connexion = (lue ?? null) as ConnexionLue | null
   if (!connexion) return json({ error: "Aucune plateforme n'est configurée pour ce dossier.", raison: "sans_plateforme" }, 409)
@@ -4040,7 +4067,7 @@ async function receptionParLeClient(c: ContexteDeLaReception): Promise<Response>
   const { data: superpdp, error: erreurSuperpdp } = await admin
     .from("superpdp_credentials").select("dossier_id").eq("dossier_id", dossierId).maybeSingle()
   if (erreurSuperpdp) {
-    return json({ error: `La synchronisation Super PDP du dossier n'a pas pu être lue (${erreurSuperpdp.message}).` }, 503)
+    return json({ error: `La synchronisation Super PDP du dossier n'a pas pu être lue (${citationDeLErreur(erreurSuperpdp)}).` }, 503)
   }
   if (superpdp) {
     return json({
@@ -4052,7 +4079,7 @@ async function receptionParLeClient(c: ContexteDeLaReception): Promise<Response>
   if (action === "lister_achats") return await listerLesAchats(c, connexion, hote, depuis)
 
   const { data: dossier, error: erreurDossier } = await admin.from("dossiers").select("siret").eq("id", dossierId).maybeSingle()
-  if (erreurDossier) return json({ error: `Le dossier n'a pas pu être lu (${erreurDossier.message}).` }, 503)
+  if (erreurDossier) return json({ error: `Le dossier n'a pas pu être lu (${citationDeLErreur(erreurDossier)}).` }, 503)
   const sirenDossier = sirenDuDossierRecu((dossier as { siret?: unknown } | null)?.siret)
   if (sirenDossier === null) {
     return json({
@@ -4061,7 +4088,7 @@ async function receptionParLeClient(c: ContexteDeLaReception): Promise<Response>
   }
   const { data: deja, error: erreurDeja } = await admin.from("pieces").select("id")
     .eq("dossier_id", dossierId).eq("flux_hote", hote).eq("flux_id", flowId).limit(1)
-  if (erreurDeja) return json({ error: `Les factures déjà reçues n'ont pas pu être lues (${erreurDeja.message}).` }, 503)
+  if (erreurDeja) return json({ error: `Les factures déjà reçues n'ont pas pu être lues (${citationDeLErreur(erreurDeja)}).` }, 503)
   if (Array.isArray(deja) && deja.length > 0) return json({ hote, flowId, issue: "deja_recue" })
   return await recevoirUnAchat(c, connexion, hote, flowId, sirenDossier)
 }
@@ -4105,7 +4132,7 @@ async function listerLesAchats(c: ContexteDeLaReception, connexion: ConnexionLue
   for (let i = 0; i < ids.length; i += 50) {
     const { data, error } = await c.admin.from("pieces").select("flux_id")
       .eq("dossier_id", c.dossierId).eq("flux_hote", hote).in("flux_id", ids.slice(i, i + 50)).limit(50)
-    if (error) return json({ error: `Les factures déjà reçues n'ont pas pu être lues (${error.message}).` }, 503)
+    if (error) return json({ error: `Les factures déjà reçues n'ont pas pu être lues (${citationDeLErreur(error)}).` }, 503)
     for (const p of (data ?? []) as { flux_id: string | null }[]) if (p.flux_id) recus.add(p.flux_id)
   }
   console.log(`[plateforme-agreee] lister_achats : ${recherche.pages} page(s), ${recherche.flux.length} facture(s), ` +
@@ -4196,7 +4223,7 @@ async function recevoirUnAchat(
   const empreinte = await empreinteDe(original.octets)
   for (const table of ["pieces", "documents_divers"]) {
     const { data, error } = await c.admin.from(table).select("id").eq("dossier_id", c.dossierId).eq("storage_hash", empreinte).limit(1)
-    if (error) return json({ error: `Les fichiers déjà au dossier n'ont pas pu être lus (${error.message}).` }, 503)
+    if (error) return json({ error: `Les fichiers déjà au dossier n'ont pas pu être lus (${citationDeLErreur(error)}).` }, 503)
     if (Array.isArray(data) && data.length > 0) return json({ hote, flowId, issue: "doublon" })
   }
 
@@ -4224,14 +4251,14 @@ async function recevoirUnAchat(
   const cheminOriginal = cleDuFichierDepose(c.dossierId, horodatage, "text/plain")
   const cheminLisible = lisible ? cleDuFichierDepose(c.dossierId, horodatage, "application/pdf") : null
   const { error: erreurOriginal } = await c.admin.storage.from("pieces").upload(cheminOriginal, new Blob([new Uint8Array(original.octets)], { type: "text/plain; charset=utf-8" }), { upsert: false })
-  if (erreurOriginal) return json({ error: `La facture n'a pas pu être déposée (${erreurOriginal.message}).` }, 500)
+  if (erreurOriginal) return json({ error: `La facture n'a pas pu être déposée (${citationDeLErreur(erreurOriginal)}).` }, 500)
   if (lisible && cheminLisible) {
     const { error } = await c.admin.storage.from("pieces").upload(cheminLisible, new Blob([new Uint8Array(lisible)], { type: "application/pdf" }), { upsert: false })
     if (error) {
       // Aucune pièce n'est encore écrite : l'original déposé repart, son retrait vérifié, et ce qui reste se dit.
       const restes = await retirerDeposes(c.admin, [cheminOriginal])
       const laisse = restes === 0 ? "" : " Le fichier envoyé n'a pas pu être retiré : il reste dans le dossier, sans pièce qui le désigne."
-      return json({ error: `Sa version lisible n'a pas pu être déposée (${error.message}).${laisse}`, fichiers_laisses: restes }, 500)
+      return json({ error: `Sa version lisible n'a pas pu être déposée (${citationDeLErreur(error)}).${laisse}`, fichiers_laisses: restes }, 500)
     }
   }
   const fichiers = cheminLisible ? [cheminOriginal, cheminLisible] : [cheminOriginal]
@@ -4274,7 +4301,7 @@ async function recevoirUnAchat(
     const laisses = restes === 0 ? "" : restes === 1
       ? " Le fichier envoyé n'a pas pu être retiré : il reste dans le dossier, sans pièce qui le désigne."
       : " Les fichiers envoyés n'ont pas pu être retirés : ils restent dans le dossier, sans pièce qui les désigne."
-    return json({ error: `La pièce n'a pas pu être enregistrée (${erreurPiece?.message ?? "rien de rendu"}).${laisses}`, fichiers_laisses: restes }, 500)
+    return json({ error: `La pièce n'a pas pu être enregistrée (${erreurPiece ? citationDeLErreur(erreurPiece) : "rien de rendu"}).${laisses}`, fichiers_laisses: restes }, 500)
   }
   if (lisible) console.log("[plateforme-agreee] recevoir_achat : reçue")
   else console.log("[plateforme-agreee] recevoir_achat : reçue, sans version lisible")
@@ -4440,7 +4467,7 @@ Deno.serve(async (req: Request) => {
     .from("connexions_plateformes").select(COLONNES_LUES).eq("dossier_id", dossierId).maybeSingle()
   // « Aucune plateforme configurée » est une AFFIRMATION : une lecture refusée ne doit pas la produire.
   if (erreurLecture) {
-    return json({ error: `La connexion à la plateforme n'a pas pu être lue (${erreurLecture.message}).` }, 503)
+    return json({ error: `La connexion à la plateforme n'a pas pu être lue (${citationDeLErreur(erreurLecture)}).` }, 503)
   }
   const connexion = (lue ?? null) as ConnexionLue | null
 
@@ -4451,7 +4478,7 @@ Deno.serve(async (req: Request) => {
   if (action === "retirer") {
     if (!connexion) return json({ ok: true })
     const { error } = await admin.from("connexions_plateformes").delete().eq("dossier_id", dossierId)
-    if (error) return json({ error: `La connexion n'a pas pu être retirée (${error.message}).` }, 500)
+    if (error) return json({ error: `La connexion n'a pas pu être retirée (${citationDeLErreur(error)}).` }, 500)
     return json({ ok: true })
   }
 
@@ -4484,7 +4511,7 @@ Deno.serve(async (req: Request) => {
             : {}),
         })
         .eq("dossier_id", dossierId).select(COLONNES_LUES).maybeSingle()
-      if (error) return json({ error: `La connexion n'a pas pu être enregistrée (${error.message}).` }, 500)
+      if (error) return json({ error: `La connexion n'a pas pu être enregistrée (${citationDeLErreur(error)}).` }, 500)
       if (!data) return json({ error: "La connexion a été retirée entre-temps : la page est à recharger." }, 409)
       return await enregistree(data as ConnexionLue)
     }
@@ -4494,7 +4521,7 @@ Deno.serve(async (req: Request) => {
     if (error?.code === "23505") {
       return json({ error: "Une connexion vient d'être enregistrée pour ce dossier : la page est à recharger." }, 409)
     }
-    if (error) return json({ error: `La connexion n'a pas pu être enregistrée (${error.message}).` }, 500)
+    if (error) return json({ error: `La connexion n'a pas pu être enregistrée (${citationDeLErreur(error)}).` }, 500)
     if (!data) return json({ connexion: vuePublique(null) })
     return await enregistree(data as ConnexionLue)
   }
@@ -4517,7 +4544,7 @@ Deno.serve(async (req: Request) => {
     const { data, error } = await admin.from("connexions_plateformes")
       .update({ recherche_depuis: null })
       .eq("dossier_id", dossierId).eq("updated_at", connexion.updated_at).select("dossier_id").maybeSingle()
-    if (error) return json({ error: `Le point de reprise n'a pas pu être remis au début (${error.message}).` }, 500)
+    if (error) return json({ error: `Le point de reprise n'a pas pu être remis au début (${citationDeLErreur(error)}).` }, 500)
     if (!data) return json({ error: "La connexion à la plateforme a changé entre-temps : relancez la récupération.", perimee: true }, 409)
     return json({ recherche_depuis: null })
   }
@@ -4529,7 +4556,7 @@ Deno.serve(async (req: Request) => {
     const { data, error } = await admin.from("connexions_plateformes")
       .update({ recherche_depuis: retenu.curseur, derniere_recuperation: derniereRecuperation })
       .eq("dossier_id", dossierId).eq("updated_at", connexion.updated_at).select("dossier_id").maybeSingle()
-    if (error) return json({ error: `Le point de reprise n'a pas pu être enregistré (${error.message}).` }, 500)
+    if (error) return json({ error: `Le point de reprise n'a pas pu être enregistré (${citationDeLErreur(error)}).` }, 500)
     if (!data) return json({ error: "La connexion à la plateforme a changé entre-temps : relancez la récupération.", perimee: true }, 409)
     return json({ recherche_depuis: retenu.curseur, derniere_recuperation: derniereRecuperation })
   }
@@ -4549,7 +4576,7 @@ Deno.serve(async (req: Request) => {
     // pris dans ce que le navigateur annonce. Ce qui empêche de la transmettre se dit AVANT tout appel à la plateforme.
     const { data: factureLue, error: erreurFacture } = await admin.from("factures_emises")
       .select(COLONNES_FACTURE).eq("id", factureId).eq("dossier_id", dossierId).maybeSingle()
-    if (erreurFacture) return json({ error: `La facture n'a pas pu être lue (${erreurFacture.message}).` }, 503)
+    if (erreurFacture) return json({ error: `La facture n'a pas pu être lue (${citationDeLErreur(erreurFacture)}).` }, 503)
     if (!factureLue) return json({ error: "Facture introuvable." }, 404)
     const facture = factureLue as FactureEnBase & { facture_origine_id: string | null; superpdp_invoice_id: number | null }
     // Partie par l'ancien chemin de Super PDP, avant que chaque envoi ne laisse sa transmission : elle ne repart pas.
@@ -4560,20 +4587,20 @@ Deno.serve(async (req: Request) => {
     // déposée sans une partie de ses lignes ne se rattrape pas. Le compte exact le vérifie, sous un tri total.
     const { data: lignesLues, error: erreurLignes, count: lignesComptees } = await admin.from("facture_lignes")
       .select(COLONNES_DES_LIGNES, { count: "exact" }).eq("facture_id", factureId).order("ordre").order("id")
-    if (erreurLignes) return json({ error: `Les lignes de la facture n'ont pas pu être lues (${erreurLignes.message}).` }, 503)
+    if (erreurLignes) return json({ error: `Les lignes de la facture n'ont pas pu être lues (${citationDeLErreur(erreurLignes)}).` }, 503)
     if (!Array.isArray(lignesLues) || lignesComptees !== lignesLues.length) {
       return json({ error: "Les lignes de la facture ne se lisent pas en entier : elle n'a pas été déposée." }, 500)
     }
     const { data: dossierLu, error: erreurDossier } = await admin.from("dossiers")
       .select("statut_tva, article_exoneration, numero_tva_attribue").eq("id", dossierId).maybeSingle()
     if (erreurDossier || !dossierLu) {
-      return json({ error: `Le statut de TVA du dossier n'a pas pu être lu (${erreurDossier?.message ?? "dossier introuvable"}).` }, 503)
+      return json({ error: `Le statut de TVA du dossier n'a pas pu être lu (${erreurDossier ? citationDeLErreur(erreurDossier) : "dossier introuvable"}).` }, 503)
     }
     let origine: OrigineCii | null = null
     if (facture.type === "avoir" && facture.facture_origine_id) {
       const { data: origineLue, error: erreurOrigine } = await admin.from("factures_emises")
         .select("numero, date_emission").eq("id", facture.facture_origine_id).eq("dossier_id", dossierId).maybeSingle()
-      if (erreurOrigine) return json({ error: `La facture que l'avoir corrige n'a pas pu être lue (${erreurOrigine.message}).` }, 503)
+      if (erreurOrigine) return json({ error: `La facture que l'avoir corrige n'a pas pu être lue (${citationDeLErreur(erreurOrigine)}).` }, 503)
       origine = origineLue ? { numero: origineLue.numero, date_emission: origineLue.date_emission } : null
     }
     const acompte = await acompteDeLaFacture(admin, dossierId, factureId, facture.type === "avoir" ? facture.facture_origine_id : null)
@@ -4647,7 +4674,7 @@ Deno.serve(async (req: Request) => {
     if (!UUID.test(transmissionId)) return json({ error: "transmissionId est requis." }, 400)
     const { data: transmissionLue, error: erreurTransmission } = await admin.from("transmissions_factures")
       .select(COLONNES_TRANSMISSION).eq("id", transmissionId).eq("dossier_id", dossierId).maybeSingle()
-    if (erreurTransmission) return json({ error: `La transmission n'a pas pu être lue (${erreurTransmission.message}).` }, 503)
+    if (erreurTransmission) return json({ error: `La transmission n'a pas pu être lue (${citationDeLErreur(erreurTransmission)}).` }, 503)
     if (!transmissionLue) return json({ error: "Transmission introuvable." }, 404)
     const transmission = transmissionLue as TransmissionLue
     if (transmission.canal !== "plateforme") {
@@ -4690,7 +4717,7 @@ Deno.serve(async (req: Request) => {
     // avancer, et le déclencheur refuse de toute façon un retour en arrière.
     const { data: apres, error: erreurMaj } = await admin.from("transmissions_factures")
       .update(suite.maj).eq("id", transmission.id).eq("etat", transmission.etat).select(COLONNES_TRANSMISSION).maybeSingle()
-    if (erreurMaj) return json({ error: `Le suivi n'a pas pu être enregistré (${erreurMaj.message}).` }, 500)
+    if (erreurMaj) return json({ error: `Le suivi n'a pas pu être enregistré (${citationDeLErreur(erreurMaj)}).` }, 500)
     if (!apres) return json({ error: "La transmission a changé entre-temps : rechargez la page.", perimee: true }, 409)
     console.log(`[plateforme-agreee] suivre : ${transmission.etat} → ${suite.maj.etat}`)
     return json({ transmission: apres, message: suite.message })
@@ -4777,7 +4804,7 @@ Deno.serve(async (req: Request) => {
     const { data: dossierLu, error: erreurDossier } = await admin.from("dossiers")
       .select("siret").eq("id", dossierId).maybeSingle()
     if (erreurDossier || !dossierLu) {
-      return json({ error: `Le dossier n'a pas pu être lu (${erreurDossier?.message ?? "dossier introuvable"}).` }, 503)
+      return json({ error: `Le dossier n'a pas pu être lu (${erreurDossier ? citationDeLErreur(erreurDossier) : "dossier introuvable"}).` }, 503)
     }
     const actuel = depuisLeDebut ? null : connexion.cycle_vie_depuis
     const depuis = instantMs(actuel)
@@ -4796,7 +4823,7 @@ Deno.serve(async (req: Request) => {
           const { data: trouvee, error } = await admin.from("factures_emises")
             .select("id, numero, statut, type, date_emission, emetteur_siret, facture_origine_id")
             .eq("dossier_id", dossierId).eq("numero", numero).maybeSingle()
-          if (error) return { erreur: error.message }
+          if (error) return { erreur: citationDeLErreur(error) }
           if (!trouvee) return { facture: null }
           // Le type transmis (386, 503) tient à la marque d'acompte de la facture, ou à celle de la facture qu'un avoir
           // corrige (`rattacherStatutRecu`, relecture FE2) : relues par la lecture gardée de l'acompte, celle du CII.
@@ -4815,8 +4842,14 @@ Deno.serve(async (req: Request) => {
             .insert({ ...ligne, dossier_id: dossierId, hote, lu_par: utilisateur })
           if (!error) return "ecrit"
           if (error.code === "23505") return "deja"
-          if (error.code === "23514") return { refus: error.message }
-          return { erreur: error.message }
+          // La garde du statut lu (23514, sa raison au mot près, confrontée à l'export par messagesDesErreursDesFonctions.test.ts)
+          // se dit sous une phrase d'ici ; tout autre refus — une contrainte de la table, dont le message cite la ligne refusée,
+          // les motifs et le commentaire de la plateforme compris — sous son code seul (la règle du lot 4, 25/12/2026).
+          if (error.code === "23514" && error.message === REFUS_DU_STATUT_HORS_DE_SA_FACTURE) {
+            return { refus: "Ce statut désigne une facture qui n'est pas validée dans ce dossier : il n'est pas gardé." }
+          }
+          if (error.code === "23514") return { refus: `La base refuse ce statut (${citationDeLErreur(error)}) : il n'est pas gardé.` }
+          return { erreur: citationDeLErreur(error) }
         },
         maintenant: () => Date.now(),
       }, depuis === null ? null : isoMs(depuis), sirenDe(dossierLu.siret), {
@@ -4846,7 +4879,7 @@ Deno.serve(async (req: Request) => {
         .update({ cycle_vie_depuis: retenu.curseur, ...(luLe ? { cycle_vie_lu_le: luLe } : {}) })
         .eq("dossier_id", dossierId).eq("updated_at", connexion.updated_at).select("dossier_id").maybeSingle()
       if (error) {
-        reprise = { ...reprise, erreur: `Le point de reprise des statuts n'a pas pu être enregistré (${error.message}) : la lecture suivante relira ces statuts, et les reconnaîtra.` }
+        reprise = { ...reprise, erreur: `Le point de reprise des statuts n'a pas pu être enregistré (${citationDeLErreur(error)}) : la lecture suivante relira ces statuts, et les reconnaîtra.` }
       } else if (!ecrite) {
         reprise = { ...reprise, erreur: "La connexion à la plateforme a changé entre-temps : le point de reprise des statuts n'est pas enregistré." }
       } else {

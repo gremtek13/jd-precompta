@@ -274,12 +274,13 @@ type ReservationDeLEnvoi = { jour: string | null }
  *  quand elle est prise, le plafond quand il est atteint, une erreur (son code seul) quand le compteur ne répond pas. */
 async function compteDeLaReservation(
   admin: ReturnType<typeof createClient>, dossierId: string, plafond: number | null, reservation: ReservationDeLEnvoi,
-): Promise<{ count: number | null; error: { message: string } | null }> {
+): Promise<{ count: number | null; error: { raison: string } | null }> {
   const { data, error } = await admin.rpc("reserver_un_envoi", { p_dossier: dossierId, p_plafond: plafond })
   if (error) {
     const code = typeof (error as { code?: unknown }).code === "string" ? (error as { code: string }).code : "sans code"
     console.error(`[send-email] compteur des envois illisible (${code})`)
-    return { count: null, error: { message: `compteur des envois illisible, ${code}` } }
+    // Une raison écrite ici, qui ne cite que le code (`raison`, jamais `message` : l'appelant cite une erreur de la base par son code).
+    return { count: null, error: { raison: `compteur des envois illisible, ${code}` } }
   }
   if (typeof data !== "string") return { count: plafond, error: null }
   reservation.jour = data
@@ -442,7 +443,7 @@ async function acompteDeLEmail(
   const { data: marque, error: erreurMarque } = await admin.from("factures_emises")
     .select("type, acompte, facture_origine_id").eq("id", factureId).eq("dossier_id", dossierId).maybeSingle()
   if (erreurMarque || !marque || typeof marque.acompte !== "boolean") {
-    return { erreur: `La marque d'acompte de la facture n'a pas pu être lue${erreurMarque ? ` (${erreurMarque.message})` : ""}. L'e-mail n'a pas été envoyé. Réessayer dans un instant.` }
+    return { erreur: `La marque d'acompte de la facture n'a pas pu être lue${erreurMarque ? ` (${citationDeLErreur(erreurMarque)})` : ""}. L'e-mail n'a pas été envoyé. Réessayer dans un instant.` }
   }
   if (marque.type !== "avoir") return { acompte: marque.acompte, origine: null }
   if (marque.acompte) {
@@ -452,7 +453,7 @@ async function acompteDeLEmail(
   const { data: origine, error: erreurOrigine } = await admin.from("factures_emises")
     .select("numero, acompte").eq("id", marque.facture_origine_id).eq("dossier_id", dossierId).maybeSingle()
   if (erreurOrigine || !origine || typeof origine.acompte !== "boolean" || (origine.acompte && typeof origine.numero !== "string")) {
-    return { erreur: `La marque d'acompte de la facture que l'avoir corrige n'a pas pu être lue${erreurOrigine ? ` (${erreurOrigine.message})` : ""}. L'e-mail n'a pas été envoyé. Réessayer dans un instant.` }
+    return { erreur: `La marque d'acompte de la facture que l'avoir corrige n'a pas pu être lue${erreurOrigine ? ` (${citationDeLErreur(erreurOrigine)})` : ""}. L'e-mail n'a pas été envoyé. Réessayer dans un instant.` }
   }
   return { acompte: false, origine: origine.acompte ? { numero: origine.numero as string } : null }
 }
@@ -478,7 +479,7 @@ async function origineDeLAvoir(
     .select("numero").eq("id", facture.facture_origine_id).eq("dossier_id", dossierId).maybeSingle()
   const lue = origine as { numero?: unknown } | null
   if (erreurOrigine || !lue || typeof lue.numero !== "string" || lue.numero.trim() === "") {
-    return { erreur: `L'e-mail d'un avoir cite la facture qu'il corrige, et la facture que l'avoir corrige n'a pas pu être lue${erreurOrigine ? ` (${erreurOrigine.message})` : ""}. L'e-mail n'a pas été envoyé. Réessayer dans un instant.` }
+    return { erreur: `L'e-mail d'un avoir cite la facture qu'il corrige, et la facture que l'avoir corrige n'a pas pu être lue${erreurOrigine ? ` (${citationDeLErreur(erreurOrigine)})` : ""}. L'e-mail n'a pas été envoyé. Réessayer dans un instant.` }
   }
   return { origine: { numero: lue.numero } }
 }
@@ -502,7 +503,7 @@ async function factureRecueParUnePlateforme(
   const { data, error } = await admin.from("transmissions_factures")
     .select("id").eq("facture_id", factureId).eq("dossier_id", dossierId).in("etat", ETATS_D_UNE_FACTURE_RECUE).limit(1)
   if (error || !Array.isArray(data)) {
-    return { erreur: `Les transmissions de la facture à une plateforme agréée n'ont pas pu être lues${error ? ` (${error.message})` : ""}. L'e-mail n'a pas été envoyé : il ne dirait pas si la facture électronique fait foi. Réessayer dans un instant.` }
+    return { erreur: `Les transmissions de la facture à une plateforme agréée n'ont pas pu être lues${error ? ` (${citationDeLErreur(error)})` : ""}. L'e-mail n'a pas été envoyé : il ne dirait pas si la facture électronique fait foi. Réessayer dans un instant.` }
   }
   return { recue: data.length > 0 }
 }
@@ -760,7 +761,7 @@ async function lireLeResteDu(
   ] as const
   for (const [quoi, lu] of lectures) {
     if (lu.error) {
-      return { statut: 503, message: `${quoi} n'ont pas pu être lus (${lu.error.message}) : son reste dû ne se juge pas, et la relance n'est pas partie. Réessayer dans un instant.` }
+      return { statut: 503, message: `${quoi} n'ont pas pu être lus (${citationDeLErreur(lu.error)}) : son reste dû ne se juge pas, et la relance n'est pas partie. Réessayer dans un instant.` }
     }
   }
   for (const [quoi, lu] of lectures) {
@@ -989,6 +990,25 @@ function construireEmailRelance(dossierNom: string, messagePerso: string | null)
   return { objet: `Pièces à transmettre — ${dossierNom}`, html }
 }
 
+// ── DÉBUT COPIE citationDeLErreur ────────────────────────────────────────────────────────────────────────────────────────
+// Copié À L'IDENTIQUE dans les Edge Functions qui citent une erreur reçue ; citationDeLErreurCopie.test.ts compare chaque copie
+// à ce bloc, la compile seule et l'exécute contre ce module.
+/** Le code, le statut ou le nom d'une erreur reçue, jamais son message : ce qu'une réponse ou un journal en dit. */
+export function citationDeLErreur(erreur: unknown): string {
+  if (erreur === null || erreur === undefined) return "aucune erreur rendue"
+  if (typeof erreur !== "object") return "erreur sans code"
+  const { code, status, statusCode, name } = erreur as { code?: unknown; status?: unknown; statusCode?: unknown; name?: unknown }
+  const mot = (v: unknown) => (typeof v === "string" && /^[A-Za-z0-9_]{1,40}$/.test(v) ? v : null)
+  const leCode = mot(code)
+  const leStatut = [status, statusCode].find((v) => typeof v === "number" && Number.isInteger(v) && v >= 100 && v <= 599)
+  const parties = [leCode === null ? null : `code ${leCode}`, leStatut === undefined ? null : `statut ${leStatut}`]
+    .filter((p): p is string => p !== null)
+  if (parties.length > 0) return parties.join(", ")
+  const leNom = mot(name)
+  return leNom !== null && leNom !== "Error" ? `erreur ${leNom}` : "erreur sans code"
+}
+// ── FIN COPIE citationDeLErreur ──────────────────────────────────────────────────────────────────────────────────────────
+
 // ── DÉBUT CLÉS SUPABASE ─────────────────────────────────────────────────────────────────────────
 // Les clés d'API de Supabase, lues dans les variables que la plateforme pose elle-même. Les clés
 // historiques (`anon`, `service_role`) étaient des jetons signés du projet, et Supabase les coupe à la
@@ -1036,8 +1056,9 @@ async function droitsDeLAppelant(
   try {
     const reponse = await appelant.rpc("droits_sur_le_dossier", { p_dossier_id: dossierId })
     if (reponse.error != null) {
-      const message = (reponse.error as { message?: unknown }).message
-      return { illisible: typeof message === "string" && message !== "" ? message : "erreur de la base" }
+      // Le code de l'erreur seul, jamais son message, qui part dans la réponse (la règle du lot 4, 25/12/2026).
+      const code = (reponse.error as { code?: unknown }).code
+      return { illisible: typeof code === "string" && /^[A-Za-z0-9_]{1,40}$/.test(code) ? `code ${code}` : "erreur de la base" }
     }
     lu = reponse.data
   } catch {
@@ -1261,7 +1282,7 @@ Deno.serve(async (req: Request) => {
   // Une lecture en erreur n'est pas un dossier absent (revue de sécurité du 12/12/2026) : 503 qui le dit, rien ne part.
   const { data: dossierRow, error: erreurDossier } = await admin.from("dossiers").select("nom").eq("id", dossierId).maybeSingle()
   if (erreurDossier) {
-    return json({ error: `Le dossier n'a pas pu être lu (${erreurDossier.message}). L'e-mail n'a pas été envoyé. Réessayer dans un instant.` }, 503)
+    return json({ error: `Le dossier n'a pas pu être lu (${citationDeLErreur(erreurDossier)}). L'e-mail n'a pas été envoyé. Réessayer dans un instant.` }, 503)
   }
   if (!dossierRow) {
     return json({ error: "Dossier introuvable." }, 404)
@@ -1284,7 +1305,7 @@ Deno.serve(async (req: Request) => {
       .select("id, numero, statut, type, date_emission, date_echeance, tiers_nom, montant_ht, montant_tva, montant_ttc, mentions_legales, emetteur_nom, facture_origine_id, mentions_figees, denomination_imprimee")
       .eq("id", factureId).eq("dossier_id", dossierId).maybeSingle()
     if (factureError) {
-      return json({ error: `La facture n'a pas pu être lue (${factureError.message}). L'e-mail n'a pas été envoyé. Réessayer dans un instant.` }, 503)
+      return json({ error: `La facture n'a pas pu être lue (${citationDeLErreur(factureError)}). L'e-mail n'a pas été envoyé. Réessayer dans un instant.` }, 503)
     }
     if (!factureData) {
       return json({ error: "Facture introuvable." }, 404)
@@ -1310,7 +1331,7 @@ Deno.serve(async (req: Request) => {
       .eq("facture_id", factureId)
       .order("ordre").order("id")
     if (lignesError) {
-      return json({ error: `Les lignes de la facture n'ont pas pu être lues (${lignesError.message}). L'e-mail n'a pas été envoyé : il serait parti sans son détail. Réessayer dans un instant.` }, 503)
+      return json({ error: `Les lignes de la facture n'ont pas pu être lues (${citationDeLErreur(lignesError)}). L'e-mail n'a pas été envoyé : il serait parti sans son détail. Réessayer dans un instant.` }, 503)
     }
     if (!Array.isArray(lignesData) || lignesComptees !== lignesData.length) {
       return json({ error: "Les lignes de la facture ne se lisent pas en entier : l'e-mail n'a pas été envoyé, il serait parti sans tout son détail." }, 500)
@@ -1343,7 +1364,7 @@ Deno.serve(async (req: Request) => {
       .select("id, numero, statut, date_emission, date_validite, objet, lignes, montant_ht, montant_tva, montant_ttc, conditions, mentions_legales, emetteur_nom")
       .eq("id", devisId).eq("dossier_id", dossierId).maybeSingle()
     if (devisError) {
-      return json({ error: `Le devis n'a pas pu être lu (${devisError.message}). L'e-mail n'a pas été envoyé. Réessayer dans un instant.` }, 503)
+      return json({ error: `Le devis n'a pas pu être lu (${citationDeLErreur(devisError)}). L'e-mail n'a pas été envoyé. Réessayer dans un instant.` }, 503)
     }
     if (!devisData) {
       return json({ error: "Devis introuvable." }, 404)
@@ -1373,7 +1394,7 @@ Deno.serve(async (req: Request) => {
       .select("id, numero, statut, type, date_echeance, montant_ttc, emetteur_nom, mentions_figees, denomination_imprimee")
       .eq("id", factureRelanceeId).eq("dossier_id", dossierId).maybeSingle()
     if (erreurRelancee) {
-      return json({ error: `La facture n'a pas pu être lue (${erreurRelancee.message}). La relance n'est pas partie. Réessayer dans un instant.` }, 503)
+      return json({ error: `La facture n'a pas pu être lue (${citationDeLErreur(erreurRelancee)}). La relance n'est pas partie. Réessayer dans un instant.` }, 503)
     }
     if (!relancee) {
       return json({ error: "Facture introuvable." }, 404)
@@ -1409,7 +1430,7 @@ Deno.serve(async (req: Request) => {
     const { data: demandeLue, error: erreurDemande } = await admin.from("demandes_cabinet")
       .select("id, objet, echeance, close_le").eq("id", demandeId).eq("dossier_id", dossierId).maybeSingle()
     if (erreurDemande) {
-      return json({ error: `La demande n'a pas pu être lue (${erreurDemande.message}). La relance n'est pas partie. Réessayez dans un instant.` }, 503)
+      return json({ error: `La demande n'a pas pu être lue (${citationDeLErreur(erreurDemande)}). La relance n'est pas partie. Réessayez dans un instant.` }, 503)
     }
     if (!demandeLue) {
       return json({ error: "Demande introuvable." }, 404)
@@ -1422,7 +1443,7 @@ Deno.serve(async (req: Request) => {
     const { data: accesLu, error: erreurAcces } = await admin.from("memberships")
       .select(CASE_DOSSIER_EN_BASE ? "email, droit_dossier" : "email").eq("dossier_id", dossierId).eq("user_id", accesId).maybeSingle()
     if (erreurAcces) {
-      return json({ error: `L'accès n'a pas pu être lu (${erreurAcces.message}). La relance n'est pas partie. Réessayez dans un instant.` }, 503)
+      return json({ error: `L'accès n'a pas pu être lu (${citationDeLErreur(erreurAcces)}). La relance n'est pas partie. Réessayez dans un instant.` }, 503)
     }
     if (!accesLu) {
       return json({ error: "Cet accès n'est pas un accès de ce dossier : la relance n'est pas partie." }, 404)
@@ -1496,7 +1517,7 @@ Deno.serve(async (req: Request) => {
       .select("id", { count: "exact", head: true })
       .eq("dossier_id", dossierId).gte("created_at", jour.debut).lt("created_at", jour.fin)
     if (erreurCompte || typeof envoyes !== "number") {
-      const raison = erreurCompte?.message ?? "aucun compte rendu"
+      const raison = !erreurCompte ? "aucun compte rendu" : "raison" in erreurCompte ? erreurCompte.raison : citationDeLErreur(erreurCompte)
       return json({
         error: `Les e-mails envoyés aujourd'hui pour ce dossier n'ont pas pu être comptés (${raison}) : ` +
           (relanceDeDemande ? "la relance n'est pas partie. Réessayez dans un instant." : "l'e-mail n'est pas parti. Réessayer dans un instant."),
