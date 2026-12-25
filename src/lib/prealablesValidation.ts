@@ -306,7 +306,7 @@ export interface DonneesDeValidation {
   conditionsDesSorties: ConditionsDesSorties | null
   // CE QUI CITE LES MOUVEMENTS EN TROP D'UN RELEVÉ QUI NE TIENT PLUS (VALID-RELEVE-Q2 (A), préparée le 24/12/2026 ;
   // lib/relevesRetenusParLeRemede.ts) : la lecture de la carte de Banque (`lireLesCitations`, sur `identifiantsACiterPourLaValidation`),
-  // pour juger par son calcul si elle offre un retrait. Lu seulement sous `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU`, BAISSÉ : NUL = pas
+  // pour juger par son calcul si elle offre un retrait. Lu seulement sous `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU`, levé le 25/12/2026 : NUL = pas
   // lu (le drapeau baissé, ou lu en partie, ou refusé), et un relevé dont un retrait n'attend que ces citations retient, du côté
   // fermé. Sans valeur par défaut : useClotureDuDossier.ts les lit dans la relecture du relevé (`lireLesCitationsDeLaValidation`),
   // drapeau levé seulement.
@@ -1465,9 +1465,9 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     // ET CELUI QUI A CESSÉ DE BOUCLER DEPUIS SON IMPORT (VALID-RELEVE-Q1, tranchée le 19/12/2026 : « Bloquer la validation, comme un
     // relevé qui ne boucle pas à l'import » ; lib/relevesQuiNeTiennentPlus.ts) : un relevé contrôlé dont un mouvement de sa période a
     // été ajouté, retiré ou changé, et dont un jour qu'il couvrirait est de l'exercice. Derrière `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU`,
-    // BAISSÉ tant que VALID-RELEVE-Q2 n'est pas tranchée (le remède de REL-BQ1-Q10 laisse des impasses, lib/relevesQuiNeTiennentPlus.ts) :
+    // levé le 25/12/2026 sur VALID-RELEVE-Q2 (A) (le remède de REL-BQ1-Q10 laisse des impasses, lib/relevesQuiNeTiennentPlus.ts) :
     // baissé, rien ne change. Muet sur une part qu'il manque de quoi relire ; une lecture partielle a déjà retenu plus haut. Rien en base : règle d'écran (refusDeLaValidation.test.ts).
-    // VALID-RELEVE-Q2 (A), préparée le 24/12/2026 sous le même drapeau (lib/relevesRetenusParLeRemede.ts) : ne retient que le relevé
+    // VALID-RELEVE-Q2 (A), préparée le 24/12/2026 sous le même drapeau, tranchée le 25/12/2026 (lib/relevesRetenusParLeRemede.ts) : ne retient que le relevé
     // dont la carte « Un relevé ne tient plus depuis son import » offre un retrait, par le calcul de la carte (`mouvementsEnTrop`) sur
     // les mêmes entrées — le relevé du dossier, ses contrôles, la frontière, ce qui cite les mouvements ; les autres se disent en
     // avertissement, avec la raison de la carte.

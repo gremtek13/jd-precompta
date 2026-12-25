@@ -21,7 +21,7 @@
 // exercices, celui de janvier ouvert « la veille au soir » du 31 décembre le seul exercice de janvier ; un exercice validé, jamais
 // (la validation d'un exercice validé se refuse déjà, et rien ne se rouvre). Règle d'ÉCRAN : la base ne relit pas les contrôles.
 //
-// DERRIÈRE `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU`, BAISSÉ. La condition d'origine (un écran qui retire un mouvement en trop) est
+// DERRIÈRE `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU`, LEVÉ LE 25/12/2026 (VALID-RELEVE-Q2 (A)). La condition d'origine (un écran qui retire un mouvement en trop) est
 // remplie depuis le 20/12/2026 (REL-BQ1-Q10 (A), `REMEDE_DU_RELEVE_PREVU` levé), mais la relecture adverse du 24/12/2026 a établi
 // que le remède ne couvre pas tout relevé qui ne tient plus : il ne retire qu'un mouvement qu'une PREUVE désigne et dont le retrait
 // rapproche l'écart de zéro (REMEDE-Q2 (A)). Levé tel quel, le préalable retiendrait sans AUCUN geste à l'écran (une impasse) :
@@ -44,10 +44,10 @@ import { formatDate, formatMoney } from './format'
 import { accorder } from './pluriel'
 import { REMEDE_DU_RELEVE_PREVU } from './remedeDuReleve'
 
-/** VALID-RELEVE-Q1, tranchée le 19/12/2026 (« Bloquer la validation ») : BAISSÉ tant que VALID-RELEVE-Q2 n'est pas tranchée — le
- *  remède de REL-BQ1-Q10, levé, laisse des relevés qui ne tiennent plus sans aucun geste (voir plus haut). Levé, un relevé de l'exercice qui ne tient plus en retient la validation ;
+/** VALID-RELEVE-Q1, tranchée le 19/12/2026 (« Bloquer la validation »), LEVÉ le 25/12/2026 sur VALID-RELEVE-Q2 (A) : un relevé de
+ *  l'exercice qui ne tient plus en retient la validation là seulement où sa carte offre un retrait, les autres en avertissement ;
  *  baissé, l'état d'hier, que relevesQuiNeTiennentPlusRetenus.test.ts joue aussi par un accesseur. */
-export const RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU: boolean = false
+export const RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU: boolean = true
 
 /** Un relevé qui ne tient plus : son contrôle, le nom de son compte (dès deux comptes, sinon nul), la convention sous laquelle
  *  il a été relu et l'écart, en centimes, de la somme des mouvements de sa période en base à celle de l'import. */

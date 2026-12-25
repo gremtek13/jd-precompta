@@ -1,8 +1,8 @@
 // VALID-RELEVE-Q1 (décision du cabinet du 19/12/2026, « Bloquer la validation, comme un relevé qui ne boucle pas à l'import », qui
 // renverse REL-BQ1-Q4 (A) pour la validation) : un relevé contrôlé de l'exercice qui ne tient plus depuis son import en retient la
-// validation (`releves-qui-ne-tiennent-plus-retenus`), derrière `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU`, BAISSÉ tant que
-// VALID-RELEVE-Q2 n'est pas tranchée : le remède de REL-BQ1-Q10, levé, laisse des impasses (le dernier bloc les garde). La réponse (A),
-// recommandée, est préparée sous le même drapeau (lib/relevesRetenusParLeRemede.ts) : levé, ne retient qu'un relevé dont la carte
+// validation (`releves-qui-ne-tiennent-plus-retenus`), derrière `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU`, LEVÉ le 25/12/2026
+// sur VALID-RELEVE-Q2 (A) : le remède de REL-BQ1-Q10 laisse des impasses (le dernier bloc les garde). La réponse (A) est écrite
+// sous le même drapeau (lib/relevesRetenusParLeRemede.ts) : levé, ne retient qu'un relevé dont la carte
 // offre un retrait ; les impasses se disent en avertissement. Les deux états se jouent par l'accesseur, sur l'année tirée de la troisième passe
 // (src/test/repetitionTiree.ts) — la variante a2, avril réimporté en OFX — et sur des relevés écrits à la main. Données FICTIVES.
 
@@ -50,14 +50,14 @@ beforeAll(() => {
 const prealable = (cle: string, id: string) => compositions.get(cle)!.validation.prealables.find((p) => p.id === id)
 
 describe('VALID-RELEVE-Q1 : la répétition a2 (avril réimporté en OFX) sans base', () => {
-  it('le drapeau est baissé : le remède de REL-BQ1-Q10 laisse des impasses (VALID-RELEVE-Q2, plus bas)', () => {
-    expect(RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU).toBe(false)
+  it('le drapeau est levé depuis la réponse (A) du cabinet à VALID-RELEVE-Q2, le 25/12/2026', () => {
+    expect(RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU).toBe(true)
   })
 
   it('baissé : rien ne change — le préalable n’existe pas, l’attention de la Vue d’ensemble reste une attention', () => {
     expect(prealable('a2-false', ID)).toBeUndefined()
     expect(compositions.get('a2-false')!.checklist.find((p) => p.id === 'releves-qui-ne-tiennent-plus')).toMatchObject({ severite: 'attention' })
-    expect(ceQueRetientLeReleve(RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU)).toBe('Rien n’est bloqué.')
+    expect(ceQueRetientLeReleve(false)).toBe('Rien n’est bloqué.')
   })
 
   it('levé : avril retient, nommé comme la carte de Banque le nomme, à côté du 512 retenu, sans le contredire', () => {

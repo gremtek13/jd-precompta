@@ -1,5 +1,5 @@
 // LE RELEVÉ QUI NE TIENT PLUS NE RETIENT LA VALIDATION QUE LÀ OÙ L'ÉCRAN LE RÉPARE (VALID-RELEVE-Q2, la réponse (A) recommandée au
-// cabinet le 24/12/2026, PRÉPARÉE derrière `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU`, BAISSÉ). VALID-RELEVE-Q1 (19/12/2026) veut
+// cabinet le 24/12/2026, tranchée le 25/12/2026 : `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU` LEVÉ). VALID-RELEVE-Q1 (19/12/2026) veut
 // qu'un relevé de l'exercice qui ne tient plus depuis son import en retienne la validation ; la relecture adverse du 24/12/2026 a
 // établi que le remède de REL-BQ1-Q10 (lib/remedeDuReleve.ts) n'offre pas de geste pour tout relevé qui ne tient plus (un doublon
 // d'un fichier du même nom, un mouvement importé avant sans jumeau prouvé, un mouvement de la connexion bancaire, un mouvement que

@@ -1209,7 +1209,7 @@ describe('prealablesDeValidation — chaque contrôle repris, ramené à l’exe
         // Un préalable de VALID-BANQUE-Q1, BANQUE_AU_RELEVE_BLOQUANTE_PREVUE levé le 19/12/2026 : il ne se dit que drapeau
         // levé. Ses cas sont plus bas, sous le drapeau forcé dans ses deux états.
         'banque-au-releve-retenue',
-        // Un préalable de VALID-RELEVE-Q1, RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU baissé : il ne se dit que drapeau levé. Ses cas
+        // Un préalable de VALID-RELEVE-Q1, RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU levé le 25/12/2026 : il ne se dit que drapeau levé. Ses cas
         // sont dans relevesQuiNeTiennentPlusRetenus.test.ts, sous le drapeau forcé dans ses deux états.
         'releves-qui-ne-tiennent-plus-retenus',
         // Et son avertissement de VALID-RELEVE-Q2 (A), sous le même drapeau : ses cas sont dans le même fichier.

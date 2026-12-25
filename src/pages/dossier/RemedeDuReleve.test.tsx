@@ -52,7 +52,7 @@ vi.mock('../../lib/supabase', () => {
   return { supabase: { from: (table: string) => chaine(table) } }
 })
 
-// VALID-RELEVE-Q2 (A), préparée sous `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU` baissé : ses deux états par l'accesseur.
+// VALID-RELEVE-Q2 (A), `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU` levé le 25/12/2026 : ses deux états par l'accesseur.
 const drapeauDuReleve = vi.hoisted(() => ({ leve: null as boolean | null }))
 vi.mock('../../lib/relevesQuiNeTiennentPlus', async (original) => {
   const vrai = await original<typeof import('../../lib/relevesQuiNeTiennentPlus')>()
@@ -219,6 +219,7 @@ describe('RemedeDuReleve — ce que chaque relevé retient (VALID-RELEVE-Q2 (A))
   const texte = () => document.body.textContent?.replace(/[\u00a0\u202f]/g, ' ') ?? ''
 
   it('baissé : rien de plus, la carte d’hier', async () => {
+    drapeauDuReleve.leve = false
     rendre()
     await screen.findByRole('button', { name: 'Retirer ce mouvement' })
     expect(texte()).not.toContain(RETIENT)
