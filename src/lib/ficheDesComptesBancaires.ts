@@ -311,6 +311,29 @@ export function ceQuiResteModifiable(c: Pick<CompteDuReleve, 'principal'>, usage
     + 'se figeront à son premier mouvement ou relevé.'
 }
 
+/**
+ * COMPTEPROPRE-Q1 (recommandation (A), posée au cabinet le 25/12/2026, pas tranchée) : BAISSÉ. Le compte du plan d'un compte ajouté
+ * et l'année depuis laquelle il le tient ne se choisissent qu'à sa création : dès son premier mouvement ou relevé, ils ne changent
+ * plus (l'écran, `ceQuiResteModifiable` ; la base, sa garde). Un compte créé sans y penser reste ainsi au 512 du compte principal
+ * jusqu'à l'année choisie, et la carte ne le disait qu'à la confirmation. Levé : une phrase dans le formulaire d'ajout, avant le
+ * bouton (`avisDu512PropreALaCreation`). Baissé : le formulaire d'hier, à l'octet (ComptesBancairesCard.test.tsx, ses deux états).
+ */
+export const AVIS_DU_512_PROPRE_A_LA_CREATION_PREVU = false
+
+/**
+ * COMPTEPROPRE-Q1 : ce que le choix du compte du plan et de son année emporte, dit avant « Créer le compte » d'un compte ajouté
+ * (jamais du principal, qui suit le compte de banque du plan) : qu'il ne se changera plus après le premier mouvement ou relevé, et
+ * où s'écriront les mouvements — à son 512 dès le 1er janvier choisi, au 512 du compte principal avant. Une saisie qui ne se juge
+ * pas encore (`ligne` nulle) se dit sans compte ni date.
+ */
+export function avisDu512PropreALaCreation(ligne: LigneDeLaFiche | null, banque: string): string {
+  const ou = ligne === null || ligne.principal || ligne.compte === null || ligne.compte_propre_depuis === null
+    ? `à son propre compte du plan à partir du 1er janvier de l’année choisie, et au ${banque} du compte principal avant`
+    : `au ${ligne.compte} à partir du ${dateDite(ligne.compte_propre_depuis)}, et au ${banque} du compte principal avant`
+  return 'Choisissez maintenant le compte du plan et l’année : après le premier mouvement ou relevé de ce compte, ils ne se '
+    + `changeront plus. Ses mouvements s’écriront ${ou}.`
+}
+
 /** La confirmation d'une création : elle nomme ce qui se figera. */
 export function confirmationDeLaCreation(ligne: LigneDeLaFiche, banque: string): string {
   const ouvert = ligne.ouvert_le === null ? '' : `, ouvert le ${dateDite(ligne.ouvert_le)}`

@@ -19,6 +19,12 @@ vi.mock('../../lib/comptesBancaires', async (original) => {
   const reel = await original<typeof import('../../lib/comptesBancaires')>()
   return { ...reel, get COMPTES_BANCAIRES_PREVUS() { return etat.prevue } }
 })
+// COMPTEPROPRE-Q1 (recommandation (A), pas tranchée), `AVIS_DU_512_PROPRE_A_LA_CREATION_PREVU` BAISSÉ : ses deux états par l'accesseur.
+const avisDu512 = vi.hoisted(() => ({ leve: null as boolean | null }))
+vi.mock('../../lib/ficheDesComptesBancaires', async (original) => {
+  const reel = await original<typeof import('../../lib/ficheDesComptesBancaires')>()
+  return { ...reel, get AVIS_DU_512_PROPRE_A_LA_CREATION_PREVU() { return avisDu512.leve ?? reel.AVIS_DU_512_PROPRE_A_LA_CREATION_PREVU } }
+})
 // Le solde d'ouverture d'un compte ajouté (la préparée 69), drapeau baissé : `sans_objet`, la carte d'hier (son test à part,
 // ComptesBancairesCardSoldeDOuverture.test.tsx).
 vi.mock('../../lib/soldeDOuvertureLecture', () => ({
@@ -60,6 +66,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   etat.prevue = false
+  avisDu512.leve = null
   vi.restoreAllMocks()
 })
 
@@ -297,5 +304,48 @@ describe('MCBR2-Q1 : le solde du 31 décembre du dernier exercice validé, dans 
     fireEvent.click(await within(carte()).findByRole('button', { name: 'Corriger « Compte pro 2 »' }))
     fireEvent.change(screen.getByLabelText(/^Nom du compte/), { target: { value: 'Compte pro B' } })
     expect(within(carte()).queryByRole('note')).toBeNull()
+  })
+})
+
+describe('COMPTEPROPRE-Q1 : l’avis du 512 propre dans le formulaire d’ajout', () => {
+  const avis = () => within(carte()).queryByTestId('avis-du-512-propre')
+  const texte = () => avis()?.textContent?.replace(/[\u00a0\u202f]/g, ' ') ?? null
+
+  it('baissé (l’état d’aujourd’hui) : le formulaire d’ajout ne dit rien avant « Créer le compte »', async () => {
+    avisDu512.leve = false
+    monter()
+    fireEvent.click(await within(carte()).findByRole('button', { name: 'Ajouter un compte bancaire' }))
+    expect(avis()).toBeNull()
+    expect(within(carte()).queryByText(/ne se changeront plus/)).toBeNull()
+  })
+
+  it('levé : la phrase se dit avant le bouton, et suit la saisie telle qu’elle part', async () => {
+    avisDu512.leve = true
+    monter()
+    fireEvent.click(await within(carte()).findByRole('button', { name: 'Ajouter un compte bancaire' }))
+    // Sans date d'ouverture, la saisie ne se juge pas : sans compte ni date.
+    expect(texte()).toBe('Choisissez maintenant le compte du plan et l’année : après le premier mouvement ou relevé de ce compte, ils '
+      + 'ne se changeront plus. Ses mouvements s’écriront à son propre compte du plan à partir du 1er janvier de l’année choisie, et au '
+      + '512000 du compte principal avant.')
+    fireEvent.change(screen.getByLabelText(/^Nom du compte/), { target: { value: 'Compte pro 3' } })
+    fireEvent.change(screen.getByLabelText('Ouvert le'), { target: { value: '2026-02-01' } })
+    fireEvent.change(screen.getByLabelText(/^Qu’il tient depuis/), { target: { value: '2027' } })
+    expect(texte()).toMatch(/Ses mouvements s’écriront au 512200 à partir du 01\/01\/2027, et au 512000 du compte principal avant\.$/)
+    // Avant le bouton.
+    const position = (avis() as HTMLElement).compareDocumentPosition(bouton('Créer le compte'))
+    expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('levé : ni à la création du principal, ni à la correction d’un compte', async () => {
+    avisDu512.leve = true
+    appels.lire.mockResolvedValue(lue([]))
+    const { unmount } = monter()
+    fireEvent.click(await within(carte()).findByRole('button', { name: 'Créer le compte principal' }))
+    expect(avis()).toBeNull()
+    unmount()
+    appels.lire.mockResolvedValue(lue([PRINCIPAL, ERREUR]))
+    monter()
+    fireEvent.click(await within(carte()).findByRole('button', { name: 'Corriger « Compte en trop »' }))
+    expect(avis()).toBeNull()
   })
 })

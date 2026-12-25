@@ -5,7 +5,7 @@ import { echecDuGeste } from '../../lib/messageErreur'
 import { COMPTES_BANCAIRES_PREVUS, dateDite } from '../../lib/comptesBancaires'
 import {
   ceQuiResteModifiable, changements, compteDuPlanDit, comptesDesRolesDuPlan, confirmationDeLaCreation, confirmationDeLaModification,
-  avertissementDuSoldeHorsDesComptes, jugerLaCreation, jugerLaModification, regleDuComptePropreDite, retraitDuCompte, saisieDuCompte, saisieNeuve, usageDe, type SaisieDeLaFiche,
+  AVIS_DU_512_PROPRE_A_LA_CREATION_PREVU, avertissementDuSoldeHorsDesComptes, avisDu512PropreALaCreation, jugerLaCreation, jugerLaModification, regleDuComptePropreDite, retraitDuCompte, saisieDuCompte, saisieNeuve, usageDe, type SaisieDeLaFiche,
 } from '../../lib/ficheDesComptesBancaires'
 import {
   corrigerLeCompte, creerLeCompte, lireLaFiche, retirerLeCompte, type Issue, type LectureDeLaFiche,
@@ -323,6 +323,10 @@ function CarteDesComptes({ dossierId, plan, mode }: { dossierId: string; plan: P
                     onChange={(e) => champ('finDIdentifiant')(e.target.value)} />
                 </div>
               </div>
+              {/* COMPTEPROPRE-Q1, derrière son drapeau baissé : ce que le choix du 512 et de son année emporte, avant « Créer le compte ». */}
+              {AVIS_DU_512_PROPRE_A_LA_CREATION_PREVU && edition.mode === 'creation' && !principalAEcrire && (
+                <p className="muted" data-testid="avis-du-512-propre">{typo(avisDu512PropreALaCreation(jugement?.ligne ?? null, plan.banque))}</p>
+              )}
               {jugement?.refus != null && <p className="muted" role="status">{jugement.refus}</p>}
               {rienNeChange && <p className="muted" role="status">Rien n’est changé.</p>}
               {avertissement !== null && !rienNeChange && <p className="note-info" role="note">{avertissement}</p>}

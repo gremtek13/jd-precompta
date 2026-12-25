@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
-  avertissementDuSoldeHorsDesComptes, ceQuiResteModifiable, changements, comptesDesRolesDuPlan, confirmationDeLaCreation, confirmationDeLaModification, jugerLaCreation,
+  AVIS_DU_512_PROPRE_A_LA_CREATION_PREVU, avisDu512PropreALaCreation, avertissementDuSoldeHorsDesComptes, ceQuiResteModifiable, changements, comptesDesRolesDuPlan, confirmationDeLaCreation, confirmationDeLaModification, jugerLaCreation,
   jugerLaModification, PREMIERE_ANNEE_DU_COMPTE_PROPRE, premiereAnneeOuverte, RAISON_OUVERTURE_ECLATEE, RAISON_SOLDE_D_OUVERTURE, REFUS_ANNEE_DU_COMPTE_PROPRE,
   REFUS_ANNEE_VALIDEE, REFUS_EXERCICES_ILLISIBLES, REFUS_FIN_D_IDENTIFIANT, REFUS_OUVERTURE_A_LA_CREATION, REFUS_OUVERTURE_EFFACEE,
   regleDuComptePropreDite, retraitDuCompte, saisieDuCompte, saisieNeuve, usageDesComptes, type ExercicesValidesLus, type SaisieDeLaFiche, type UsageDUnCompte,
@@ -343,5 +343,30 @@ describe('la règle du compte propre, dite par la carte (ses deux conditions)', 
     expect(regleDuComptePropreDite({ etat: 'lus', annees: [] })).toBe(sans)
     expect(regleDuComptePropreDite({ etat: 'illisibles', motif: 'x' })).toBe(sans)
     expect(regleDuComptePropreDite({ etat: 'lus', annees: [2025, 2026] })).toBe(`${sans} Pour ce dossier : le 1er janvier 2027 au plus tôt.`)
+  })
+})
+
+// COMPTEPROPRE-Q1 (recommandation (A), pas tranchée) : ce que le choix du 512 propre emporte, dit avant « Créer le compte ».
+describe('COMPTEPROPRE-Q1 : l’avis du 512 propre à la création', () => {
+  const NEUF = { libelle: 'Compte pro 3', principal: false, compte: '512200', compte_propre_depuis: '2027-01-01', ouvert_le: '2026-05-01', clos_le: null, fin_d_identifiant: null }
+
+  it('le drapeau est baissé : la réponse du cabinet n’est pas venue', () => {
+    expect(AVIS_DU_512_PROPRE_A_LA_CREATION_PREVU).toBe(false)
+  })
+
+  it('une saisie jugée : son compte, son 1er janvier, et le 512 du principal avant ; figé après le premier mouvement ou relevé', () => {
+    expect(avisDu512PropreALaCreation(NEUF, '512000')).toBe('Choisissez maintenant le compte du plan et l’année : après le premier '
+      + 'mouvement ou relevé de ce compte, ils ne se changeront plus. Ses mouvements s’écriront au 512200 à partir du 01/01/2027, et au '
+      + '512000 du compte principal avant.')
+  })
+
+  it('une saisie qui ne se juge pas encore se dit sans compte ni date', () => {
+    expect(avisDu512PropreALaCreation(null, '512000')).toBe('Choisissez maintenant le compte du plan et l’année : après le premier '
+      + 'mouvement ou relevé de ce compte, ils ne se changeront plus. Ses mouvements s’écriront à son propre compte du plan à partir '
+      + 'du 1er janvier de l’année choisie, et au 512000 du compte principal avant.')
+  })
+
+  it('le compte de banque du plan est celui du dossier, jamais un 512000 en dur', () => {
+    expect(avisDu512PropreALaCreation(NEUF, '512500')).toContain('au 512500 du compte principal avant')
   })
 })
