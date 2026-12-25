@@ -7,7 +7,8 @@
 // clients (praticienEnBase.mts) ; `--imports`, l'import d'un relevé par fichier, cas par cas, par le chemin de l'onglet Banque
 // (importsEnBase.mts) ; `--revision`, les écritures libres et la révision des comptes sous la session de chaque compte
 // (revisionEnBase.mts) ; `--facturation`, la facturation, l'écran contre la base, geste par geste (facturationEnBase.mts) ;
-// `--deux-facteurs`, le second temps de la double authentification éprouvé sur une copie (deuxFacteursEnBase.mts).
+// `--deux-facteurs`, le second temps de la double authentification éprouvé sur une copie (deuxFacteursEnBase.mts) ;
+// `--espace-client`, les domaines de l'espace client case par case, sur deux sociétés (espaceClientEnBase.mts).
 //
 // Le client de la base (src/lib/supabase.ts, qui lève sans variables d'environnement) est remplacé, à la résolution, par le
 // PostgREST de poche (postgrestDePoche.mts) : la sauvegarde et la restauration de l'application (lib/sauvegardeDonnees.ts)
@@ -19,6 +20,7 @@ const outil = process.argv.includes('--imports') ? './importsEnBase.mts'
   : process.argv.includes('--revision') ? './revisionEnBase.mts'
   : process.argv.includes('--facturation') ? './facturationEnBase.mts'
   : process.argv.includes('--deux-facteurs') ? './deuxFacteursEnBase.mts'
+  : process.argv.includes('--espace-client') ? './espaceClientEnBase.mts'
   : process.argv.includes('--lectures') ? './lecturesParProfil.mts'
   : process.argv.includes('--praticien') ? './praticienEnBase.mts'
   : process.argv.includes('--fonctions') ? './fonctionsEnBase.mts'
