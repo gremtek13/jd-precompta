@@ -4949,7 +4949,18 @@ function achatsReglesDuBanc(dossierId: string): string[] {
 // cabinets du super-administrateur lit : les rôles de l'API ne lisent plus les deux plafonds dans `cabinets`. Une ligne par
 // cabinet du banc, aucun plafond posé ; une requête qui se pagine et annonce son compte, comme une fonction qui rend une table.
 function plafondsDuBanc() {
-  const lignes = (TABLES.cabinets ?? []).map((c) => ({ cabinet_id: c.id, limite_ia_alerte_usd: null, limite_ia_blocage_usd: null }))
+  return tableDeFonction((TABLES.cabinets ?? []).map((c) => ({ cabinet_id: c.id, limite_ia_alerte_usd: null, limite_ia_blocage_usd: null })))
+}
+// `consommation_de_l_assistant(p_depuis)` (ASSIST-Q1, en production depuis le 29/11/2026), que la même page lit depuis la levée de
+// `CONSOMMATION_TENUE_PAR_LA_FONCTION` : une ligne de décompte par cabinet du banc, fictive. Sans elle, le faux rendait une réponse
+// qui ne se pagine pas, et la page levait « supabase.rpc(...).order is not a function » à chaque visite de /comptes-master.
+function consommationDuBanc() {
+  return tableDeFonction((TABLES.cabinets ?? []).map((c) => ({
+    cabinet_id: c.id, tokens_entree: 184_300, tokens_sortie: 22_750, tokens_entree_depuis: 41_200, tokens_sortie_depuis: 5_300,
+  })))
+}
+// Une fonction qui rend une table : la requête se trie, se pagine et annonce son compte.
+function tableDeFonction(lignes: Record<string, unknown>[]) {
   let debut = 0
   let fin = Number.MAX_SAFE_INTEGER
   const chaine: Record<string, unknown> = {
@@ -5063,6 +5074,8 @@ function rpcServie(nom: string, args?: { p_dossier_id?: string } & Ligne): unkno
     ? caisseDuClientDuBanc(args)
     : nom === 'plafonds_de_l_assistant'
       ? plafondsDuBanc()
+      : nom === 'consommation_de_l_assistant'
+        ? consommationDuBanc()
       // Le levier `banc-super` : le compte du banc est super-administrateur (la page des cabinets et de leurs modules, /comptes-master).
       : nom === 'is_super_admin' && levierDuBanc('banc-super') === '1'
         ? Promise.resolve({ data: true, error: null })

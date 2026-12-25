@@ -346,11 +346,11 @@ const VISITES_DES_TROIS_CASES = [
       await phrase.scrollIntoViewIfNeeded()
     },
   },
-  // KM2027-Q1 (la préparée n° 60, `BAREME_DU_DERNIER_MILLESIME_PREVU` baissé : « non jouée » sans `BANC_DRAPEAUX`) : une note de
+  // KM2027-Q1 (la n° 60, en production, `BAREME_DU_DERNIER_MILLESIME_PREVU` levé : servie nue) : une note de
   // kilomètres du 10/01/2027 soumise au barème de 2026, que le levier `banc-notes-2027` ajoute au cabinet infirmier (lu au chargement
   // du faux : la page se recharge, puis le levier se retire — le banc d'origine revient au prochain chargement).
   {
-    dossier: 'd1', onglet: 'pieces', nom: 'frais/note-au-dernier-bareme', drapeau: 'BAREME_DU_DERNIER_MILLESIME_PREVU',
+    dossier: 'd1', onglet: 'pieces', nom: 'frais/note-au-dernier-bareme',
     apres: async (page) => {
       await page.evaluate(() => localStorage.setItem('banc-notes-2027', '1'))
       await page.reload()
@@ -892,12 +892,12 @@ const VISITES_DES_DRAPEAUX_DU_4_DECEMBRE = [
     dossier: 'd1', onglet: 'ecritures', nom: 'drapeaux/journal-des-exports',
     apres: async (page) => { await (await exportOuvert(page)).getByText(/^Déjà exportée le /).scrollIntoViewIfNeeded() },
   },
-  // LES PIÈCES « AUTRES » D'UN DOSSIER DE SANTÉ ET LES NUMÉROS DE SÉCURITÉ SOCIALE (PATIENT-Q, préparés le 24/12/2026, leurs constantes
-  // baissées : « non jouée » sans `BANC_DRAPEAUX`). Le faux sert au cabinet infirmier (86.90D) deux pièces « autres » validées qui
+  // LES PIÈCES « AUTRES » D'UN DOSSIER DE SANTÉ (PATIENT-Q, levés le 25/12/2026 : servies nues) ET LES NUMÉROS DE SÉCURITÉ SOCIALE
+  // (`REFUS_DES_NUMEROS_DE_SECURITE_SOCIALE` baissé : « non jouée » sans `BANC_DRAPEAUX`). Le faux sert au cabinet infirmier (86.90D) deux pièces « autres » validées qui
   // nomment un patient (le 14/09, rapprochée ; le 20/09), une « autre » à valider (le 24/09) et deux pièces du pack (une vente au fichier
   // hors du dossier, une « autre » sans date). « Générer » écrit la première sous « Pièce du 14/09/2026 », jamais sous le nom lu.
   {
-    dossier: 'd1', onglet: 'ecritures', nom: 'drapeaux/tiers-tu-des-ecritures', drapeau: 'TIERS_TU_DES_PIECES_AUTRES_EN_SANTE_PREVU',
+    dossier: 'd1', onglet: 'ecritures', nom: 'drapeaux/tiers-tu-des-ecritures',
     apres: async (page) => {
       await avecLevier(page, 'banc-ecritures', '1')
       try {
@@ -914,7 +914,7 @@ const VISITES_DES_DRAPEAUX_DU_4_DECEMBRE = [
   // La fiche de la pièce « autre » à valider : ni « Proposer une catégorie » (la jumelle `REFUS_DES_PIECES_AUTRES_EN_SANTE`), ni rien
   // qui déborde ; le bouton reste sur une facture du même dossier (LogiSoins), ce que la visite n'exige pas.
   {
-    dossier: 'd1', onglet: 'pieces', nom: 'drapeaux/fiche-autre-sans-proposition', drapeau: 'REFUS_DES_PIECES_AUTRES_EN_SANTE',
+    dossier: 'd1', onglet: 'pieces', nom: 'drapeaux/fiche-autre-sans-proposition',
     apres: async (page) => {
       await panneauFerme(page)
       await page.locator('tr', { hasText: 'Mme Anaïs Robin' }).first().click()
@@ -925,7 +925,7 @@ const VISITES_DES_DRAPEAUX_DU_4_DECEMBRE = [
   // Le pack de septembre, généré sous `banc-ecritures` (le seau `packs` accepte alors le dépôt) : l'avertissement nomme la pièce sans
   // date « Pièce — … », jamais le patient lu.
   {
-    dossier: 'd1', onglet: 'packs', nom: 'drapeaux/pack-sans-nom-de-patient', drapeau: 'PACK_SANS_NOM_DE_PATIENT_PREVU',
+    dossier: 'd1', onglet: 'packs', nom: 'drapeaux/pack-sans-nom-de-patient',
     apres: async (page) => {
       await avecLevier(page, 'banc-ecritures', '1')
       try {
@@ -1409,6 +1409,32 @@ const VISITES_DE_L_OFX = [
         const carte = await deposerUnReleveOfx(page, cas)
         await ofxALEcran(carte, cas)
         await (carte.getByRole('group', { name: QUESTION_DE_L_OFX }).or(carte.getByRole('button', { name: BOUTON_IMPORTER }))).first().scrollIntoViewIfNeeded()
+      } finally {
+        await sansLevier(page, 'banc-convention')
+      }
+    },
+  })),
+  // CE QUE L'APERÇU DIT DEPUIS LE 25/12/2026, chaque avis attendu puis mis sous les yeux : le jour que le contrôle d'un OFX laisse
+  // ouvert (OFXJOUR-Q1 (B) : l'OFX d'octobre, sans réponse de la banque après le 31/10), les jours qu'aucun relevé contrôlé ne couvre
+  // avant le fichier (celui de novembre : tout octobre), et l'opération datée d'un jour qu'un relevé contrôlé couvre déjà
+  // (IMPORT-TARDIF-Q1 (A) : un QIF qui porte une opération du 13/08). Rien n'est importé.
+  ...[
+    ['jour-laisse-ouvert', 'enchaine', /^Le prochain fichier de ce compte doit commencer le 31\/10\/2026 :/],
+    ['jours-sans-releve', 'demande', /aucun jour n’est couvert par un relevé contrôlé de ce compte/],
+    ['import-dans-un-mois-couvert', 'tardif', /dans des jours qu’un relevé contrôlé couvre déjà/],
+  ].map(([nom, cas, phrase]) => ({
+    dossier: 'd1', onglet: 'banque', nom: `ofx/${nom}`,
+    apres: async (page) => {
+      await avecLevier(page, 'banc-convention', '1')
+      try {
+        const carte = await deposerUnReleveOfx(page, cas)
+        if (cas === 'demande') {
+          await carte.getByRole('radio', { name: /^Je saisis le solde du matin du 01\/11\/2026/ }).check()
+          await carte.getByLabel(/^Solde au matin du 01\/11\/2026, en euros/).fill('6900,00')
+        }
+        const avis = carte.getByText(phrase).first()
+        await avis.waitFor({ timeout: 10000 })
+        await avis.scrollIntoViewIfNeeded()
       } finally {
         await sansLevier(page, 'banc-convention')
       }
@@ -3724,10 +3750,10 @@ export const VISITES_DOCUMENTS_CLIENT = [
       }
     },
   },
-  // KM2027-Q1 (la préparée n° 60, `BAREME_DU_DERNIER_MILLESIME_PREVU` baissé : « non jouée » sans `BANC_DRAPEAUX`) : le 15/01/2027,
+  // KM2027-Q1 (la n° 60, en production, `BAREME_DU_DERNIER_MILLESIME_PREVU` levé : servie nue) : le 15/01/2027,
   // une note de kilomètres saisie, dont l'avis dit le barème de 2026. La DERNIÈRE de la passe : elle fige l'horloge de la page.
   {
-    chemin: '#/mes-notes-de-frais', nom: 'client/note-au-dernier-bareme', nav: 'sans-ventes', drapeau: 'BAREME_DU_DERNIER_MILLESIME_PREVU',
+    chemin: '#/mes-notes-de-frais', nom: 'client/note-au-dernier-bareme', nav: 'sans-ventes',
     apres: async (page) => {
       await page.clock.setFixedTime(new Date('2027-01-15T10:00:00+01:00'))
       await page.reload()
