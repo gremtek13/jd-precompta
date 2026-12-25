@@ -9517,3 +9517,81 @@ describe('BanqueTab — le tiers d’une pièce « autre » d’un dossier de sa
     expect([...faux.comptesEnTete].sort()).toEqual(['imports_assurance_maladie', 'imports_factures_assurance_maladie'])
   })
 })
+
+// IMPORT-TARDIF-Q1 (A), réponse du cabinet du 25/12/2026 (lib/importDansUnMoisCouvert.ts) : un relevé de février qui porte une
+// opération de décembre, décembre contrôlé et cohérent, s'importait sans un mot, et la carte « Un relevé ne tient plus » ne le
+// disait qu'après coup. L'aperçu le dit ; l'import se confirme, rien d'écrit sans le oui. Données FICTIVES.
+describe('IMPORT-TARDIF-Q1 — une opération dans un mois qu’un relevé contrôlé couvre déjà', () => {
+  const confirmations: string[] = []
+  let refuserLAvis = true
+  beforeEach(() => {
+    confirmations.length = 0
+    refuserLAvis = true
+    vi.spyOn(window, 'alert').mockImplementation(() => {})
+    // Le recouvrement (la période du fichier recouvre décembre) se confirme ; l'avis du relevé contrôlé, refusé à la demande.
+    vi.spyOn(window, 'confirm').mockImplementation((m?: string) => {
+      confirmations.push(String(m))
+      return !(refuserLAvis && String(m).includes('qu’un relevé contrôlé couvre déjà'))
+    })
+  })
+  afterEach(() => { drapeauDeLaCouverture.leve = false })
+  const DECEMBRE: ControleReleveBancaire = {
+    id: 'controle-decembre', dossier_id: 'dossier-de-test', compte_bancaire_id: 'cb-essai', source_fichier: 'releve-decembre.csv',
+    solde_initial: 1000, solde_final: 1300, somme_mouvements: 300, ecart: 0, coherent: true, periode_debut: '2024-12-01',
+    periode_fin: '2024-12-31', created_at: '2025-01-03T10:00:00Z', convention_du_solde: 'matin',
+  }
+  function enBase() {
+    reinitialiser()
+    drapeauDeLaCouverture.leve = true
+    faux.lignes = [
+      ligneDeTest({ id: 'dec-1', date: '2024-12-03', libelle: 'VIR CPAM FICTIVE', montant: 100, source_fichier: 'releve-decembre.csv' }),
+      ligneDeTest({ id: 'dec-2', date: '2024-12-20', libelle: 'VIR MUTUELLE FICTIVE', montant: 200, source_fichier: 'releve-decembre.csv' }),
+    ]
+    faux.controlesReleves = [DECEMBRE]
+  }
+  async function deposer(contenu: string, bouton: string) {
+    const champ = document.querySelector('input[type=file][accept^=".csv,text/csv"]') as HTMLInputElement
+    await act(async () => { fireEvent.change(champ, { target: { files: [new File([contenu], 'releve-fevrier.csv', { type: 'text/csv' })] } }) })
+    return screen.findByRole('button', { name: bouton }) as Promise<HTMLButtonElement>
+  }
+  const inserees = () => faux.insertions.filter((i) => i.table === 'lignes_bancaires')
+    .flatMap((i) => (i.valeur as unknown as { libelle: string }[]).map((l) => l.libelle))
+  const avis = () => document.querySelector('[data-dans-un-releve-controle]')?.textContent ?? null
+  const FEVRIER_AVEC_DECEMBRE = 'Date;Libellé;Montant\n03/02/2025;PRLV SEPA ORANGE;-40,00\n15/12/2024;CB PHARMACIE FICTIVE;-12,50\n'
+
+  it('l’aperçu nomme l’opération, son mois et le relevé ; refusée, rien ne s’écrit ; confirmée, l’import part', async () => {
+    enBase()
+    rendre()
+    const bouton = await deposer(FEVRIER_AVEC_DECEMBRE, 'Importer 2 lignes')
+    expect(avis()).toBe('1 opération de ce fichier tombe dans des jours qu’un relevé contrôlé couvre déjà — « releve-decembre.csv » '
+      + '(du 01/12/2024 au 31/12/2024) : 1 opération de décembre 2024. Importée, ce relevé ne tiendra plus : la carte « Un relevé ne '
+      + 'tient plus depuis son import » le dira, et ses jours ne compteront plus comme couverts. Une telle opération est le plus '
+      + 'souvent déjà au relevé sous une autre date ou un autre libellé : vérifiez avant d’importer.')
+    await act(async () => { bouton.click() })
+    expect(confirmations.some((c) => /couvre déjà[\s\S]*Importer quand même \?$/.test(c))).toBe(true)
+    expect(inserees()).toEqual([])
+    refuserLAvis = false
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(inserees()).toEqual(['PRLV SEPA ORANGE', 'CB PHARMACIE FICTIVE']))
+  })
+
+  it('l’opération de décembre déjà au relevé, que le dédoublonnage écarte : ni avis ni confirmation', async () => {
+    enBase()
+    rendre()
+    const bouton = await deposer('Date;Libellé;Montant\n03/02/2025;PRLV SEPA ORANGE;-40,00\n20/12/2024;VIR MUTUELLE FICTIVE;200,00\n', 'Importer 1 ligne')
+    expect(avis()).toBeNull()
+    await act(async () => { bouton.click() })
+    expect(confirmations.some((c) => c.includes('qu’un relevé contrôlé couvre déjà'))).toBe(false)
+    await waitFor(() => expect(inserees()).toEqual(['PRLV SEPA ORANGE']))
+  })
+
+  it('un fichier de février seul : rien à dire', async () => {
+    enBase()
+    rendre()
+    const bouton = await deposer('Date;Libellé;Montant\n03/02/2025;PRLV SEPA ORANGE;-40,00\n10/02/2025;VIR CPAM FICTIVE;60,00\n', 'Importer 2 lignes')
+    expect(avis()).toBeNull()
+    await act(async () => { bouton.click() })
+    expect(confirmations).toEqual([])
+    await waitFor(() => expect(inserees()).toEqual(['PRLV SEPA ORANGE', 'VIR CPAM FICTIVE']))
+  })
+})
