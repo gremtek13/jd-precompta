@@ -66,6 +66,9 @@ import type { EcrituresLibresDesExports } from './ecrituresLibresDesExports'
 import { LIBELLE_ETAT_SOURCE, type EtatsDesVentes, type SourceDeVenteEtat } from './ecrituresVentesFactureesEcran'
 import { MOYENS_ENCAISSEMENT } from './encaissementsFactures'
 import { anneeDe, formatDate, formatMoney } from './format'
+import {
+  biensReprisPayesApresLOuverture, detailDesBiensReprisPayesApresLOuverture, MESSAGE_DES_BIENS_REPRIS_PAYES_APRES_L_OUVERTURE,
+} from './biensReprisPayesApresLOuverture'
 import { montantsAuFormatDeLApplication } from './montantsDesRefus'
 import { exerciceDesDates } from './pointsDeLaChecklist'
 import { accorder, formeDuGroupe } from './pluriel'
@@ -1249,6 +1252,17 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   // ── Les anomalies du brouillon, ramenées à l'exercice — les points en erreur de la Checklist. ───────────
   const ouvertureDate = ouverture
   const acquisitions = acquisitionsDesBiens(d.immobilisations, d.natures, ouvertureDate)
+  // LE BIEN REPRIS PAYÉ APRÈS L'OUVERTURE (relecture adverse de la préparée 75 ; lib/biensReprisPayesApresLOuverture.ts) : sa
+  // facture n'écrit rien, donc le mouvement rapproché d'elle n'a pas d'écriture de banque, et aucun préalable ne nommait la pièce
+  // (`banque-au-releve` dit l'écart sans sa cause). Un avertissement : le remède dépend du cas, et l'un d'eux attend le cabinet
+  // (BIENREPRIS-Q1).
+  const biensReprisPayes = biensReprisPayesApresLOuverture({ lignes: d.lignes, immobilisations: d.immobilisations, ouverture: ouvertureDate, annee: d.annee })
+  if (biensReprisPayes.length > 0) {
+    prealables.push({
+      id: 'biens-repris-payes-apres-l-ouverture', nb: biensReprisPayes.length, cible: 'banque', bloquant: false,
+      message: MESSAGE_DES_BIENS_REPRIS_PAYES_APRES_L_OUVERTURE, detail: detailDesBiensReprisPayesApresLOuverture(biensReprisPayes),
+    })
+  }
   const pieceIdsImmobilisees = new Set(acquisitions.keys())
   const ecrituresParPiece = new Map<string, EcritureBrouillon[]>()
   for (const e of d.ecritures) if (e.piece_id) ecrituresParPiece.set(e.piece_id, [...(ecrituresParPiece.get(e.piece_id) ?? []), e])
