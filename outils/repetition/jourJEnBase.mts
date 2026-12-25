@@ -14,12 +14,14 @@
 // du 16/01 de l'année qui suit : sous une horloge d'avant, l'outil le dit sous l'étape de la passe, en AUTREMENT.
 //
 // Ce qui est joué, étape par étape du document (chaque étape rend « COMME ÉCRITE », « AUTREMENT » ou « IMPOSSIBLE ») :
-//   1.1  les préparées dans l'ordre du § 6, point 1 (la session par l'outil : 65, 73, 66, 67, 68, 72, 74 ; le cabinet colle 69, 70,
-//        71 ; les n° 63, 76 et 75 sont en production depuis le 25/12/2026, 335 à 337), chacune dans une transaction sous le
-//        propriétaire, avec sa ligne d'historique, comme `apply_migration`
-//        ou le collage ; cet ordre confronté à la liste du § 1.1 et à `ordre_de_la_chaine` (outils/preparees/tableau.json) ; le bloc A.
-//        Les redéploiements des Edge Functions et les drapeaux levés ne se jouent pas ici : l'application tourne telle que le dépôt
-//        l'écrit (drapeaux baissés), l'état d'entre deux commits du jour J. `--deja-appliquees` saute l'application.
+//   1.1  les préparées dans l'ordre des puces du § 1.1, qui est celui de la chaîne, chacune dans une transaction sous le
+//        propriétaire, avec sa ligne d'historique, comme `apply_migration` (la session) ou le collage (le cabinet), selon le § 6,
+//        point 1 ; l'ordre et les mains confrontés entre les deux sections et à `ordre_de_la_chaine`
+//        (outils/preparees/tableau.json) ; le bloc A. Les redéploiements des Edge Functions et les drapeaux levés ne se jouent pas
+//        ici (chaque préparée le dit sous sa ligne) : l'application tourne telle que le dépôt l'écrit (drapeaux baissés), l'état
+//        d'entre deux commits du jour J. UNE EXCEPTION : la 131 en base retient la validation sans le geste qui écrit le paiement,
+//        la passe `--second-compte`, qui valide 2025, tourne donc avec `PAIEMENT_DE_LA_DETTE_REPRISE_PREVU` levé. `--deja-appliquees` saute
+//        l'application.
 //   1.3, 1.4  les blocs B et C, tels qu'écrits (la réplique n'a ni le client d'essai sur `test` ni de facteur vérifié).
 //   2    les deux dossiers d'essai à supprimer, rejoués : « deltasoins 10 » (vide, créé comme « Nouveau dossier »), et le dossier
 //        fictif de démonstration (la sauvegarde de src/test/dossierDeDemonstration.ts restaurée par restaurerSauvegarde, comme le
@@ -35,7 +37,8 @@
 //   8    les blocs G et H.
 // `--avec-les-passes` enchaîne ensuite, sur la MÊME base (depuis le 25/12/2026, --praticien tire ses dates du jour de Paris et
 // --fonctions colle sa « Démonstration » à côté de celle du jour J), les passes qui jouent l'année (enBase.mts --second-compte, puis
-// --praticien et --fonctions, celle-ci sous `--attendus=dc-final`, le défaut établi de la 101) et dit leur code de sortie : les gestes de l'année que le document suppose (pièces, relevés OFX et
+// --praticien et --fonctions, celle-ci sous `--attendus=dc-final`, le défaut établi que la 101 corrige, seulement quand elle n'est
+// pas en base) et dit leur code de sortie : les gestes de l'année que le document suppose (pièces, relevés OFX et
 // CSV, rapprochement, cotisations, caisse, « Générer », validation de 2025, 2035 et contre-calcul, FEC jugé, sauvegarde) y sont joués
 // dans leurs propres dossiers, sur la base où les préparées du jour J sont posées.
 // Le récit : HISTORIQUE.md, « LE JOUR J REJOUÉ EN BASE ».
@@ -149,21 +152,74 @@ console.log(`0. le cabinet de \`test\` ${CABINET}, son chef ${CHEF} ; ${requete(
 const TABLEAU = JSON.parse(readFileSync(`${RACINE}outils/preparees/tableau.json`, 'utf8')) as {
   ordre_de_la_chaine: string[]; preparees: { no: string; fichier: string }[]
 }
-const PAR_LA_SESSION = ['65', '73', '66', '67', '68', '72', '74']
-const PAR_LE_CABINET = ['69', '70', '71']
-const ORDRE_DU_DOCUMENT = [...PAR_LA_SESSION, ...PAR_LE_CABINET]
+// Depuis le 25/12/2026 (soir), l'ordre et « qui applique » se LISENT dans le document : l'ordre aux puces du § 1.1 (les numéros en
+// gras), qui applique au § 6, point 1. Ils se confrontent au tableau des préparées et entre eux : « COMME ÉCRITE » seulement quand
+// tout dit la même chose.
+// Ce que le § 1.1 dit ne pas concerner ce dossier : les sociétés (12 à 18), la 29, la 20.
+const HORS_DU_DOSSIER = ['12', '13', '14', '15', '16', '17', '18', '29', '20']
+function tranche(texte: string, debut: string | RegExp, fin: string | RegExp, quoi: string): string {
+  const d = typeof debut === 'string' ? texte.indexOf(debut) : texte.search(debut)
+  if (d < 0) throw new Error(`jourJEnBase : ${quoi} : le début n'est plus dans le document`)
+  const reste = texte.slice(d + (typeof debut === 'string' ? debut.length : debut.exec(texte)![0].length))
+  const f = typeof fin === 'string' ? reste.indexOf(fin) : reste.search(fin)
+  if (f < 0) throw new Error(`jourJEnBase : ${quoi} : la fin n'est plus dans le document`)
+  return reste.slice(0, f)
+}
+const SECTION_11 = tranche(DOCUMENT, '- **1.1', '- **1.2', '§ 1.1')
+// La chaîne que le § 1.1 recopie (« `outils/preparees/tableau.json` : 12 à 18, 29, 65, …, 20 ; e7a à part »).
+const CHAINE_RECOPIEE = tranche(SECTION_11, /tableau\.json`\s*:/, ';', '§ 1.1, la chaîne recopiée').split(',').flatMap((m) => {
+  const plage = /^\s*(\d+) à (\d+)\s*$/.exec(m)
+  return plage ? Array.from({ length: Number(plage[2]) - Number(plage[1]) + 1 }, (_, i) => String(Number(plage[1]) + i)) : [m.trim()]
+})
+// Les puces du § 1.1 : un numéro en gras ouvre la préparée, son texte court jusqu'au numéro suivant.
+const PUCES = SECTION_11.split(/\*\*(\d+)\*\*(?= `?[a-z_(])/)
+const ORDRE_DU_DOCUMENT = PUCES.filter((_, i) => i % 2 === 1)
+// Le § 6, point 1 : « la session applique par l'outil les … et redéploie … ; le cabinet colle … ; ». Les parenthèses (« après la
+// 69 », « après `agent-comptable` redéployée ») disent des conditions, pas des préparées de plus.
+const POINT_6 = tranche(tranche(DOCUMENT, '## 6.', '## 7.', '§ 6'), '1. ', '\n2. ', '§ 6, point 1').replace(/\([^()]*\)/g, '').replace(/\s+/g, ' ')
+const numeros = (t: string) => [...t.matchAll(/\b\d{1,3}\b/g)].map((m) => m[0])
+const PAR_LA_SESSION = numeros(tranche(POINT_6, /applique par l['’]outil/, 'et redéploie', '§ 6, ce que la session applique'))
+const PAR_LE_CABINET = numeros(tranche(POINT_6, 'le cabinet colle', ';', '§ 6, ce que le cabinet colle'))
 {
-  // La liste du § 1.1, relue dans le document : les numéros en gras, dans l'ordre où ils paraissent.
-  const section = DOCUMENT.slice(DOCUMENT.indexOf('- **1.1'), DOCUMENT.indexOf('- **1.2'))
-  const listeDu11 = [...section.matchAll(/\*\*(\d+)\*\* `?[a-z_]*/g)].map((m) => m[1])
-  // Ce que le § 1.1 dit ne pas concerner ce dossier : les sociétés (12 à 18), la 29, la 20, la 101.
-  const chaine = TABLEAU.ordre_de_la_chaine.filter((n) => !['12', '13', '14', '15', '16', '17', '18', '29', '20', '101'].includes(n))
-  const horsDuDocument = chaine.filter((n) => !ORDRE_DU_DOCUMENT.includes(n))
-  const desaccord = chaine.filter((n) => ORDRE_DU_DOCUMENT.includes(n)).join(',') !== ORDRE_DU_DOCUMENT.join(',')
-  console.log(`  la chaîne (hors sociétés, 29, 20 et 101) : ${chaine.join(' ')} ; le § 1.1 : ${listeDu11.join(' ')} ; le § 6 : ${ORDRE_DU_DOCUMENT.join(' ')}`)
-  etape('1.1 l’ordre', horsDuDocument.length === 0 && !desaccord ? 'COMME ÉCRITE' : 'AUTREMENT',
-    `${horsDuDocument.length ? `la chaîne porte ${horsDuDocument.join(', ')} que le document ne nomme pas ; ` : ''}`
-    + `${desaccord ? `le § 6 range 69, 70 et 71 après la ${PAR_LA_SESSION.at(-1)} (la chaîne : avant la 72)` : 'même ordre'}`)
+  const chaine = TABLEAU.ordre_de_la_chaine.filter((n) => !HORS_DU_DOSSIER.includes(n))
+  const ecarts: string[] = []
+  if (CHAINE_RECOPIEE.join(',') !== TABLEAU.ordre_de_la_chaine.join(',')) ecarts.push(`la chaîne recopiée au § 1.1 (${CHAINE_RECOPIEE.join(' ')}) n’est pas celle du tableau`)
+  if (ORDRE_DU_DOCUMENT.join(',') !== chaine.join(',')) ecarts.push(`les puces du § 1.1 (${ORDRE_DU_DOCUMENT.join(' ')}) ne sont pas la chaîne (${chaine.join(' ')})`)
+  const au6 = [...PAR_LA_SESSION, ...PAR_LE_CABINET]
+  const sansPersonne = ORDRE_DU_DOCUMENT.filter((n) => au6.filter((m) => m === n).length !== 1)
+  const enTrop = au6.filter((n) => !ORDRE_DU_DOCUMENT.includes(n))
+  if (sansPersonne.length) ecarts.push(`le § 6 ne dit pas qui applique, ou le dit deux fois : ${sansPersonne.join(', ')}`)
+  if (enTrop.length) ecarts.push(`le § 6 nomme ${enTrop.join(', ')}, sans puce au § 1.1`)
+  for (const [qui, liste] of [['la session', PAR_LA_SESSION], ['le cabinet', PAR_LE_CABINET]] as const) {
+    if (ORDRE_DU_DOCUMENT.filter((n) => liste.includes(n)).join(',') !== liste.filter((n) => ORDRE_DU_DOCUMENT.includes(n)).join(',')) ecarts.push(`le § 6 range ce que ${qui} applique hors de l’ordre du § 1.1 (${liste.join(' ')})`)
+  }
+  // La puce et le § 6 disent-ils la même main ? (une puce qui n'en dit aucune ne se confronte pas)
+  ORDRE_DU_DOCUMENT.forEach((no, i) => {
+    const puce = PUCES[2 * i + 2].replace(/\s+/g, ' ')
+    const cabinet = /le cabinet (la )?colle/.test(puce)
+    const session = /par l['’]outil/.test(puce)
+    if ((cabinet && (session || !PAR_LE_CABINET.includes(no))) || (session && !PAR_LA_SESSION.includes(no))) ecarts.push(`la puce de la ${no} au § 1.1 et le § 6 ne disent pas la même main`)
+  })
+  console.log(`  la chaîne (hors sociétés, 29 et 20) : ${chaine.join(' ')} ; le § 1.1 : ${ORDRE_DU_DOCUMENT.join(' ')} ; § 6, la session : ${PAR_LA_SESSION.join(' ')} ; le cabinet : ${PAR_LE_CABINET.join(' ')}`)
+  etape('1.1 l’ordre', ecarts.length === 0 ? 'COMME ÉCRITE' : 'AUTREMENT', ecarts.join(' ; ') || 'même ordre et mêmes mains au § 1.1, au § 6 et au tableau')
+}
+// Ce que le document demande autour d'une préparée et que cette passe ne joue PAS (l'application tourne drapeaux baissés).
+const GESTES_NON_JOUES: Record<string, string> = {
+  '65': 'le drapeau levé',
+  '66': 'le drapeau levé, send-email redéployée',
+  '67': 'extract-piece redéployée',
+  '68': 'le drapeau levé',
+  '69': 'agent-comptable redéployée avant et après, le drapeau levé',
+  '71': 'les constantes levées, receive-email et extract-piece redéployées',
+  '72': 'les trois constantes levées, receive-email puis plateforme-agreee redéployées AVANT la migration',
+  '74': 'la constante levée',
+  '128': 'le drapeau levé',
+  '140': 'la constante levée',
+  '141': 'la constante levée',
+}
+const enBase = (no: string) => {
+  const p = TABLEAU.preparees.find((x) => x.no === no)
+  return p !== undefined && requete(`select count(*) from supabase_migrations.schema_migrations where name = ${lit(p.fichier.slice(15, -4))}`) !== '0'
 }
 if (!dejaAppliquees) {
   const avant = Number(requete('select count(*) from supabase_migrations.schema_migrations'))
@@ -173,7 +229,7 @@ if (!dejaAppliquees) {
     const p = TABLEAU.preparees.find((x) => x.no === no)
     if (!p) { fautes.push(`${no} : absente du tableau des préparées (outils/preparees/tableau.json) — appliquée depuis ?`); continue }
     // Une préparée déjà dans l'historique de la base (appliquée en production depuis, la réplique remise à jour) ne se rejoue pas.
-    if (requete(`select count(*) from supabase_migrations.schema_migrations where name = ${lit(p.fichier.slice(15, -4))}`) !== '0') {
+    if (enBase(no)) {
       console.log(`  ${no} ${p.fichier.slice(15, -4)} : déjà en base, non rejouée`)
       dejaEnBase.push(no)
       continue
@@ -184,11 +240,11 @@ if (!dejaAppliquees) {
     const r = psql(`begin;\nset local role proprietaire;\n${texte}\n;\nreset role;\n`
       + `insert into supabase_migrations.schema_migrations (version, name, statements) values ('${p.fichier.slice(0, 14)}', '${p.fichier.slice(15, -4)}', array[${balise}${texte.replace(/\n+$/, '')}${balise}]);\ncommit;\n`)
     if (r.code !== 0) fautes.push(`${no} : ${r.erreurs.split('\n').find((l) => l.includes('ERROR')) ?? r.erreurs.slice(0, 200)}`)
-    else console.log(`  ${no} ${PAR_LE_CABINET.includes(no) ? '(collée)' : '(par l’outil)'} ${p.fichier.slice(15, -4)} : appliquée`)
+    else console.log(`  ${no} ${PAR_LE_CABINET.includes(no) ? '(collée)' : '(par l’outil)'} ${p.fichier.slice(15, -4)} : appliquée${GESTES_NON_JOUES[no] ? ` — non joués ici : ${GESTES_NON_JOUES[no]}` : ''}`)
   }
   const a = bloc('A', blocDuDocument('A'))
   etape('1.1 les préparées', fautes.length === 0 ? 'COMME ÉCRITE' : 'IMPOSSIBLE',
-    fautes.length === 0 ? `${ORDRE_DU_DOCUMENT.length - dejaEnBase.length} appliquées dans l’ordre du § 6${dejaEnBase.length ? ` (${dejaEnBase.join(', ')} déjà en base)` : ''} ; bloc A ${a} (${avant} + ${ORDRE_DU_DOCUMENT.length - dejaEnBase.length} attendu)` : fautes.join(' ; '))
+    fautes.length === 0 ? `${ORDRE_DU_DOCUMENT.length - dejaEnBase.length} appliquées dans l’ordre du § 1.1${dejaEnBase.length ? ` (${dejaEnBase.join(', ')} déjà en base)` : ''} ; bloc A ${a} (${avant} + ${ORDRE_DU_DOCUMENT.length - dejaEnBase.length} attendu)` : fautes.join(' ; '))
 }
 // `--preparees-seules` : la base s'arrête ici, les préparées posées (pour y jouer une passe à part, sans les dossiers du jour J).
 if (process.argv.includes('--preparees-seules')) {
@@ -380,10 +436,13 @@ etape('8 blocs G et H', 'COMME ÉCRITE', `G ${bloc('G', blocDuDocument('G'))} ; 
 
 // ── Les passes de l'année, sur la même base ─────────────────────────────────────────────────────────────────────────
 if (process.argv.includes('--avec-les-passes')) {
-  // `--fonctions` sous `--attendus=dc-final` : le défaut établi de delete-cabinet sur les règles apprises d'un cabinet (la n° 101, que
-  // le § 1.1 dit hors de ce dossier), qui ne fait pas échouer la passe et reste écrit dans sa sortie.
-  for (const passe of [['--second-compte'], ['--praticien'], ['--fonctions', '--attendus=dc-final']]) {
-    const r = spawnSync('node', [`${RACINE}outils/repetition/lancer.mjs`, ...passe, adresse], { encoding: 'utf8', maxBuffer: 1 << 28, cwd: RACINE, stdio: ['ignore', 'pipe', 'pipe'] })
+  // `--fonctions` sous `--attendus=dc-final` : le défaut établi de delete-cabinet sur les règles apprises d'un cabinet, que la n° 101
+  // corrige ; une fois la 101 en base, il n'est plus attendu et ferait échouer la passe.
+  // La n° 131 en base, son drapeau se lève avec elle (le § 1.1) : sans le geste, la validation retenue n'aurait aucun remède. Seule
+  // `--second-compte` charge le module qui porte la constante : lancer.mjs sort en 2 sur un drapeau qu'il ne trouve pas.
+  const lever = enBase('131') ? ['--lever=PAIEMENT_DE_LA_DETTE_REPRISE_PREVU'] : []
+  for (const passe of [['--second-compte'], ['--praticien'], ['--fonctions', ...(enBase('101') ? [] : ['--attendus=dc-final'])]]) {
+    const r = spawnSync('node', [`${RACINE}outils/repetition/lancer.mjs`, ...passe, ...(passe[0] === '--second-compte' ? lever : []), adresse], { encoding: 'utf8', maxBuffer: 1 << 28, cwd: RACINE, stdio: ['ignore', 'pipe', 'pipe'] })
     const sorties = process.argv.find((a) => a.startsWith('--sorties='))?.slice(10)
     if (sorties) writeFileSync(`${sorties}/passe${passe.join('')}.txt`, r.stdout + r.stderr)
     const texte = r.stdout + r.stderr
