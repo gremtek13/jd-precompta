@@ -105,13 +105,16 @@ export function partDuCompte<T extends { compte_bancaire_id?: string | null }>(l
 
 /** Le refus d'un fichier qui porte le nom d'un relevé d'un AUTRE compte du dossier (MCB-Q6 : un nom est unique dans le
  *  dossier), dit avant le clic ; nul sinon. Le même nom sous le MÊME compte reste un relevé redéposé, que le dédoublonnage
- *  reconnaît. `controles` : ceux du dossier lus en entier, ou nul — une lecture ratée refuse l'import sous un compte. */
+ *  reconnaît. `controles` : ceux du dossier lus en entier, ou nul — une lecture ratée refuse l'import sous un compte.
+ *  `lignesEnEntier` : les mouvements du dossier sont-ils lus en entier ? Sinon (lecture en cours ou partielle), la phrase ne dit
+ *  jamais qu'aucun mouvement du relevé ne reste — le vide ne s'affirme que d'une liste lue en entier. */
 export function refusDuNomDuFichier(
   nom: string | null,
   c: CompteDeLImport,
   lignes: readonly { source_fichier: string | null; compte_bancaire_id?: string | null }[],
   controles: readonly { source_fichier: string | null; compte_bancaire_id?: string | null }[] | null,
   lecture: LectureDesComptes,
+  lignesEnEntier: boolean,
 ): string | null {
   if (nom === null || c.cas !== 'compte') return null
   const autre = [...lignes, ...(controles ?? [])].find((l) => l.source_fichier === nom && l.compte_bancaire_id != null
@@ -139,7 +142,9 @@ export function refusDuNomDuFichier(
   // l'écran disait « déjà importé », et le cabinet qui venait d'en retirer chaque mouvement ne voyait pas pourquoi (le cas 6d de
   // outils/repetition/importsEnBase.mts, 25/12/2026).
   const parSesMouvements = lignes.some((l) => l.source_fichier === nom && l.compte_bancaire_id === autre.compte_bancaire_id)
-  if (!parSesMouvements) {
+  // Le vide ne s'affirme que des mouvements lus en entier (relecture adverse du 25/12/2026, bis) : pendant leur lecture, ou lus en
+  // partie, la phrase d'hier, vraie quoi qu'il reste.
+  if (!parSesMouvements && lignesEnEntier) {
     return `Aucun mouvement du relevé « ${nom} » ne reste sous ${sous}, mais son contrôle de solde y est encore : le nom d’un fichier `
       + `de relevé est unique dans le dossier, et ce contrôle le garde${RETRAIT_D_UN_IMPORT_PREVU ? ''
         : ' — aucun geste de l’application ne retire aujourd’hui ce contrôle'}. ${remede}`

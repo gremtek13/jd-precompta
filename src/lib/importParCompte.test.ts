@@ -96,40 +96,40 @@ describe('le nom d’un fichier de relevé, unique dans le dossier (MCB-Q6)', ()
   const controles = [{ source_fichier: 'releve-avril.csv', compte_bancaire_id: 'p' }]
   const sousS = compteDeLImport(lus(PRINCIPAL, SECOND), 's')
   it('se refuse sous un compte quand il est celui d’un relevé de l’autre, par ses mouvements ou par son contrôle', () => {
-    expect(refusDuNomDuFichier('releve-mars.csv', sousS, lignes, [], lus(PRINCIPAL, SECOND)))
+    expect(refusDuNomDuFichier('releve-mars.csv', sousS, lignes, [], lus(PRINCIPAL, SECOND), true))
       .toBe('Le relevé « releve-mars.csv » est déjà importé sous le compte « Compte principal » : le nom d’un fichier de relevé '
         + 'est unique dans le dossier. S’il est bien l’extrait de « Compte épargne pro », renommez le fichier avant de l’importer ; '
         + 'sinon, choisissez le compte dont il est l’extrait.')
     // Par son seul contrôle : la phrase le dit (IMPORT-COMPTE-Q1, plus bas).
-    expect(refusDuNomDuFichier('releve-avril.csv', sousS, [], controles, lus(PRINCIPAL, SECOND))).toMatch(/^Aucun mouvement du relevé « releve-avril\.csv »/)
+    expect(refusDuNomDuFichier('releve-avril.csv', sousS, [], controles, lus(PRINCIPAL, SECOND), true)).toMatch(/^Aucun mouvement du relevé « releve-avril\.csv »/)
   })
   it('passe sous le même compte (un relevé redéposé), sous un autre nom, et drapeau baissé', () => {
     const sousP = compteDeLImport(lus(PRINCIPAL, SECOND), 'p')
-    expect(refusDuNomDuFichier('releve-mars.csv', sousP, lignes, controles, lus(PRINCIPAL, SECOND))).toBeNull()
-    expect(refusDuNomDuFichier('releve-mai.csv', sousS, lignes, controles, lus(PRINCIPAL, SECOND))).toBeNull()
-    expect(refusDuNomDuFichier('releve-mars.csv', { cas: 'tout_le_dossier' }, lignes, controles, { etat: 'sans_objet' })).toBeNull()
-    expect(refusDuNomDuFichier(null, sousS, lignes, controles, lus(PRINCIPAL, SECOND))).toBeNull()
+    expect(refusDuNomDuFichier('releve-mars.csv', sousP, lignes, controles, lus(PRINCIPAL, SECOND), true)).toBeNull()
+    expect(refusDuNomDuFichier('releve-mai.csv', sousS, lignes, controles, lus(PRINCIPAL, SECOND), true)).toBeNull()
+    expect(refusDuNomDuFichier('releve-mars.csv', { cas: 'tout_le_dossier' }, lignes, controles, { etat: 'sans_objet' }, true)).toBeNull()
+    expect(refusDuNomDuFichier(null, sousS, lignes, controles, lus(PRINCIPAL, SECOND), true)).toBeNull()
   })
   // IMPORT-COMPTE-Q1 (le cas 6d de outils/repetition/importsEnBase.mts) : ses mouvements retirés un à un, le relevé reste connu par
   // son seul contrôle sous l'autre compte — la phrase le dit, et le seul remède d'aujourd'hui (renommer) ; la préparée n° 128 en base,
   // le retrait de l'import d'abord.
   it('le nom tenu par le seul contrôle de l’autre compte : la phrase le dit, avec le remède d’aujourd’hui, puis celui du retrait', () => {
-    const texte = refusDuNomDuFichier('releve-avril.csv', sousS, [], controles, lus(PRINCIPAL, SECOND))
+    const texte = refusDuNomDuFichier('releve-avril.csv', sousS, [], controles, lus(PRINCIPAL, SECOND), true)
     expect(texte).toBe('Aucun mouvement du relevé « releve-avril.csv » ne reste sous le compte « Compte principal », mais son contrôle '
       + 'de solde y est encore : le nom d’un fichier de relevé est unique dans le dossier, et ce contrôle le garde — aucun geste de '
       + 'l’application ne retire aujourd’hui ce contrôle. S’il est bien l’extrait de « Compte épargne pro », renommez le fichier avant '
       + 'de l’importer ; sinon, choisissez le compte dont il est l’extrait.')
     drapeauDuRetrait.leve = true
-    expect(refusDuNomDuFichier('releve-avril.csv', sousS, [], controles, lus(PRINCIPAL, SECOND))).toBe('Aucun mouvement du relevé '
+    expect(refusDuNomDuFichier('releve-avril.csv', sousS, [], controles, lus(PRINCIPAL, SECOND), true)).toBe('Aucun mouvement du relevé '
       + '« releve-avril.csv » ne reste sous le compte « Compte principal », mais son contrôle de solde y est encore : le nom d’un fichier '
       + 'de relevé est unique dans le dossier, et ce contrôle le garde. S’il est bien l’extrait de « Compte épargne pro », retirez '
       + 'd’abord cet import (carte « Relevés importés », plus bas), ou renommez le fichier avant de l’importer ; sinon, choisissez le '
       + 'compte dont il est l’extrait.')
     // Ses mouvements encore là, la phrase d'hier, le remède du retrait en plus.
-    expect(refusDuNomDuFichier('releve-mars.csv', sousS, lignes, [], lus(PRINCIPAL, SECOND))).toMatch(/^Le relevé « releve-mars\.csv » est déjà importé sous le compte « Compte principal » : .* retirez d’abord cet import \(carte « Relevés importés », plus bas\), ou renommez le fichier/)
+    expect(refusDuNomDuFichier('releve-mars.csv', sousS, lignes, [], lus(PRINCIPAL, SECOND), true)).toMatch(/^Le relevé « releve-mars\.csv » est déjà importé sous le compte « Compte principal » : .* retirez d’abord cet import \(carte « Relevés importés », plus bas\), ou renommez le fichier/)
     // Un mouvement du même nom sous le MÊME compte que le contrôle ne fait pas « aucun mouvement » ; sous le compte choisi, il ne compte pas.
     expect(refusDuNomDuFichier('releve-avril.csv', sousS, [{ source_fichier: 'releve-avril.csv', compte_bancaire_id: 's' }], controles,
-      lus(PRINCIPAL, SECOND))).toMatch(/^Aucun mouvement du relevé/)
+      lus(PRINCIPAL, SECOND), true)).toMatch(/^Aucun mouvement du relevé/)
   })
   it('le refus du compte à choisir dit, la préparée n° 128 en base, que l’import se retire ensuite, tant que rien ne le lie', () => {
     const aChoisir = compteDeLImport(lus(PRINCIPAL, SECOND), null)
@@ -137,17 +137,26 @@ describe('le nom d’un fichier de relevé, unique dans le dossier (MCB-Q6)', ()
     drapeauDuRetrait.leve = true
     expect(refusDuCompte(aChoisir)).toMatch(/un relevé importé sous le mauvais compte ne se retire ensuite en entier \(carte « Relevés importés »\) que tant qu’aucun de ses mouvements n’est rapproché, classé ou écrit\.$/)
   })
+  // Relecture adverse du 25/12/2026 (bis) : « aucun mouvement ne reste » est une affirmation du vide ; elle ne se dit que des
+  // mouvements du dossier lus en entier. L'écran les passe pendant leur lecture (vides) et sur une lecture partielle : la phrase
+  // disait alors qu'aucun mouvement du relevé ne restait, faux d'un relevé dont les mouvements n'étaient simplement pas revenus.
+  it('les mouvements du dossier pas lus en entier : la phrase d’hier, jamais « aucun mouvement ne reste »', () => {
+    expect(refusDuNomDuFichier('releve-avril.csv', sousS, [], controles, lus(PRINCIPAL, SECOND), false))
+      .toBe('Le relevé « releve-avril.csv » est déjà importé sous le compte « Compte principal » : le nom d’un fichier de relevé '
+        + 'est unique dans le dossier. S’il est bien l’extrait de « Compte épargne pro », renommez le fichier avant de l’importer ; '
+        + 'sinon, choisissez le compte dont il est l’extrait.')
+  })
   // Relecture adverse du 25/12/2026 : l'écran passait `controlesReleves ?? []`, et une lecture des contrôles ratée laissait l'import
   // offert sous un compte — un relevé de l'autre compte connu par son seul contrôle passait. Nul tombe du côté fermé.
   it('les contrôles du dossier illisibles : refusé sous un compte, du côté fermé', () => {
-    expect(refusDuNomDuFichier('releve-avril.csv', sousS, [], null, lus(PRINCIPAL, SECOND)))
+    expect(refusDuNomDuFichier('releve-avril.csv', sousS, [], null, lus(PRINCIPAL, SECOND), true))
       .toBe('Les relevés déjà importés n’ont pas été lus en entier : l’import ne sait pas si le nom de ce fichier est déjà celui '
         + 'd’un relevé d’un autre compte du dossier. Rechargez la page.')
     // Les mouvements disent déjà l'autre compte : ce refus-là, plus précis, l'emporte.
-    expect(refusDuNomDuFichier('releve-mars.csv', sousS, lignes, null, lus(PRINCIPAL, SECOND))).toMatch(/^Le relevé « releve-mars\.csv »/)
+    expect(refusDuNomDuFichier('releve-mars.csv', sousS, lignes, null, lus(PRINCIPAL, SECOND), true)).toMatch(/^Le relevé « releve-mars\.csv »/)
     // Sans compte à juger, ou sans nom de fichier, rien ne se juge.
-    expect(refusDuNomDuFichier('releve-avril.csv', { cas: 'tout_le_dossier' }, [], null, { etat: 'sans_objet' })).toBeNull()
-    expect(refusDuNomDuFichier(null, sousS, [], null, lus(PRINCIPAL, SECOND))).toBeNull()
+    expect(refusDuNomDuFichier('releve-avril.csv', { cas: 'tout_le_dossier' }, [], null, { etat: 'sans_objet' }, true)).toBeNull()
+    expect(refusDuNomDuFichier(null, sousS, [], null, lus(PRINCIPAL, SECOND), true)).toBeNull()
   })
 })
 
