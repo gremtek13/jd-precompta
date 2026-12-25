@@ -362,7 +362,7 @@ console.log('\n4. La date de valeur gardée, écartée et comptée ; une opérat
   const parLib = new Map(i.lignes.map((l) => [l.libelle, l.date_valeur ?? null]))
   const dv = i.lecture.refus === null ? i.lecture.interpretation.datesDeValeur : null
   verdict('4a. gardée, écartée, comptée', parLib.get('VIR CPAM') === '2026-12-03' && parLib.get('CB PHARMACIE') === null && parLib.get('PRLV URSSAF') === null && parLib.get('FRAIS') === null
-    && dv !== null && dv.gardees === 1 && dv.eloignees === 1 && dv.illisibles === 1,
+    && dv != null && dv.gardees === 1 && dv.eloignees === 1 && dv.illisibles === 1,
     `base : ${[...parLib].map(([k, v]) => `${k} ${v ?? '—'}`).join(', ')} ; compte de l’écran ${JSON.stringify(dv)}`, 'la date de valeur en base n’est pas celle que l’écran annonce')
   verdict('4b. l’opération à venir ni au relevé ni au contrôle', !i.lignes.some((l) => l.libelle === 'VIR A VENIR') && i.lecture.refus === null && i.lecture.interpretation.operationsAVenir.length === 1,
     `base : ${i.lignes.some((l) => l.libelle === 'VIR A VENIR') ? 'PORTE' : 'ne porte pas'} l’opération ; écran : ${i.lecture.refus === null ? i.lecture.interpretation.operationsAVenir.length : '?'} à venir écartée(s)`, 'une opération à venir est entrée')
