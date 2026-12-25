@@ -43,6 +43,12 @@ let ordre: string[] = []
 // LA TABLE des écritures, quand un test en pose une : la suppression y APPLIQUE ses filtres (src/test/filtresPostgrest.ts,
 // chargé dans la fabrique), si bien qu'un filtre oublié se voit aux lignes qui partent, et non au seul texte de la requête.
 let brouillon: Record<string, unknown>[] | null = null
+// REGLGROUPE-Q1 (A), 25/12/2026 : LES PIÈCES EN BASE, que `rendreAuxDatesDeFacture` relit au moment d'écrire (`from('pieces')`). Les
+// fabriques `piece()` et `note()` y posent ce qu'elles rendent — la base dit d'emblée ce que l'écran a lu ; un cas la change après
+// coup pour jouer la pièce changée depuis la lecture de l'écran. `relecturePiece` : la réponse forcée (refus, ou aucune ligne).
+let piecesEnBase = new Map<string, Pick<Piece, 'date_piece' | 'created_at' | 'type_piece'>>()
+let relecturePiece: { data: null; error: { message: string } | null } | null = null
+let relecturesDesPieces: string[][] = []
 
 // LE DRAPEAU DU PAIEMENT PAR LA CAISSE (étape C9a), joué dans ses deux états, ÉCRITS : baissé par défaut (`beforeEach`),
 // les requêtes sont celles d'hier, filtre pour filtre — tous les cas plus haut, quelle que soit la valeur du module, que la
@@ -90,7 +96,21 @@ vi.mock('./supabase', async () => {
   }
   return {
     supabase: {
-      from: () => ({
+      from: (table: string) => table === 'pieces' ? {
+        select: (colonnes: string) => {
+          const filtres: string[] = [`select=${colonnes}`]
+          relecturesDesPieces.push(filtres)
+          let id: unknown = null
+          const chaine = {
+            eq: (colonne: string, valeur: unknown) => { filtres.push(`${colonne}=${valeur}`); if (colonne === 'id') id = valeur; return chaine },
+            maybeSingle: () => {
+              ordre.push('relecture')
+              return Promise.resolve(relecturePiece ?? { data: piecesEnBase.get(String(id)) ?? null, error: null })
+            },
+          }
+          return chaine
+        },
+      } : ({
         select: (_colonnes: string, options?: { count?: string; head?: boolean }) => {
           if (!options?.head) return resolvable('select')
           const filtres: string[] = []
@@ -112,10 +132,14 @@ vi.mock('./supabase', async () => {
 
 const { synchroniserContrepartieBanque, retirerContrepartieBanque, rendreAuxDatesDeFacture } = await import('./contrepartieBanque')
 
-const piece = (o: Partial<Piece> = {}): Piece => ({
-  id: 'p1', dossier_id: 'd1', nom_fichier: 'facture.pdf', statut: 'validee', type_piece: 'achat',
-  date_piece: '2026-03-10', montant_ttc: 120, tiers: 'EDF', ...o,
-} as Piece)
+const piece = (o: Partial<Piece> = {}): Piece => {
+  const p = {
+    id: 'p1', dossier_id: 'd1', nom_fichier: 'facture.pdf', statut: 'validee', type_piece: 'achat',
+    date_piece: '2026-03-10', montant_ttc: 120, tiers: 'EDF', ...o,
+  } as Piece
+  piecesEnBase.set(p.id, { date_piece: p.date_piece, created_at: p.created_at, type_piece: p.type_piece })
+  return p
+}
 
 // La note de frais de l'exploitant (GEN-Q3) : la seule pièce que plus aucun paiement ne règle et qui GARDE son écriture, rendue à
 // sa date, quand une ligne à l'exploitant lui reste (`reponses.exploitant`, 1 par défaut). Un achat, lui, la perd toujours.
@@ -141,6 +165,9 @@ beforeEach(() => {
   ordre = []
   brouillon = null
   drapeau.leve = false
+  piecesEnBase = new Map()
+  relecturePiece = null
+  relecturesDesPieces = []
 })
 
 describe('synchroniserContrepartieBanque', () => {
@@ -581,14 +608,46 @@ describe('rendreAuxDatesDeFacture', () => {
     expect(misesAJour).toEqual([{ valeurs: { date: '2026-01-10' }, filtres: ['piece_id=p1', 'operation_caisse_id is null'] }])
   })
 
-  // RELECTURE ADVERSE DU 24/12/2026 (le règlement groupé, VERROU57-Q4) : la date écrite est celle de la pièce que l'APPELANT passe —
-  // l'état lu par l'écran —, sans version ni relecture de la pièce ; seul le compte des lignes est relu. Établi, pas corrigé : la
-  // question est au cabinet (lire la date en base au moment d'écrire, ou relire chaque pièce sous sa version avant le règlement).
-  it('établi : la date écrite est celle que l’appelant passe, filtrée sur la pièce seule', async () => {
+  // REGLGROUPE-Q1 (A), réponse du cabinet du 25/12/2026 : la date écrite était celle de la pièce que l'APPELANT passe — l'état lu
+  // par l'écran, avant que la pièce relâchée par un règlement refait ait pu changer ailleurs. Elle se RELIT en base au moment
+  // d'écrire, avec le type qui décide du retrait ; une relecture refusée lève, rien d'écrit ; une pièce qui n'est plus en base n'a
+  // plus de lignes à son identifiant (la clé du brouillon est `on delete set null`) : rien ne s'écrit.
+  it('REGLGROUPE-Q1 : la date écrite est celle que la base rend au moment d’écrire, pas celle que l’écran a lue', async () => {
     comptesSuccessifs = [0]
-    await rendreAuxDatesDeFacture([note({ id: 'p1', date_piece: '2026-01-10', updated_at: '2026-01-11T09:00:00Z' })], TRESORERIE,
-      banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
-    expect(misesAJour).toEqual([{ valeurs: { date: '2026-01-10' }, filtres: ['piece_id=p1'] }])
+    const lue = note({ id: 'p1', date_piece: '2026-01-10' })
+    piecesEnBase.set('p1', { date_piece: '2026-02-20', created_at: lue.created_at, type_piece: 'note_frais' })
+    await rendreAuxDatesDeFacture([lue], TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
+    expect(relecturesDesPieces).toEqual([['select=date_piece, created_at, type_piece', 'id=p1']])
+    expect(ordre).toEqual(['relecture', 'update'])
+    expect(misesAJour).toEqual([{ valeurs: { date: '2026-02-20' }, filtres: ['piece_id=p1'] }])
+  })
+
+  it('REGLGROUPE-Q1 : le type relu décide — une note devenue achat depuis la lecture perd son écriture, n’est pas redatée', async () => {
+    comptesSuccessifs = [0]
+    const lue = note({ id: 'p1', date_piece: '2026-01-10' })
+    piecesEnBase.set('p1', { date_piece: '2026-01-10', created_at: lue.created_at, type_piece: 'achat' })
+    await rendreAuxDatesDeFacture([lue], TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
+    expect(filtresExploitant).toEqual([])
+    expect(ordre).toEqual(['relecture', 'delete'])
+    expect(misesAJour).toEqual([])
+  })
+
+  it('REGLGROUPE-Q1 : une relecture refusée lève, et rien ne s’écrit', async () => {
+    comptesSuccessifs = [0]
+    relecturePiece = { data: null, error: { message: 'permission denied' } }
+    await expect(rendreAuxDatesDeFacture([note({ id: 'p1' })], TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan)))
+      .rejects.toMatchObject({ message: 'permission denied' })
+    expect(misesAJour).toEqual([])
+    expect(supprime).toBe(false)
+  })
+
+  it('REGLGROUPE-Q1 : une pièce qui n’est plus en base n’a rien à dater', async () => {
+    comptesSuccessifs = [0]
+    const lue = note({ id: 'p1' })
+    piecesEnBase.delete('p1')
+    await rendreAuxDatesDeFacture([lue], TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
+    expect(misesAJour).toEqual([])
+    expect(supprime).toBe(false)
   })
 
   it('GEN-Q3 : un règlement groupé défait, l’achat à part personnelle perd son écriture ; la note de frais est redatée', async () => {
@@ -598,7 +657,7 @@ describe('rendreAuxDatesDeFacture', () => {
       note({ id: 'p2', date_piece: '2026-01-11' }),
     ], TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
     expect(filtresExploitant).toEqual([['piece_id=p2', `compte=${PLAN_PAR_DEFAUT.exploitant}`]])
-    expect(ordre).toEqual(['delete', 'update'])
+    expect(ordre).toEqual(['relecture', 'delete', 'relecture', 'update'])
     expect(misesAJour).toEqual([{ valeurs: { date: '2026-01-11' }, filtres: ['piece_id=p2'] }])
   })
 

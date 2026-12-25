@@ -5019,6 +5019,44 @@ describe('BanqueTab — un virement qui règle plusieurs pièces', () => {
     expect(faux.updatesEcritures.filter((u) => u.filtres[0] === 'piece_id=piece-b')).toEqual([])
   })
 
+  // REGLGROUPE-Q1 (A), réponse du cabinet du 25/12/2026 : la pièce que le règlement refait relâche — ici une note de frais de
+  // l'exploitant d'un ancien règlement, qui garde son écriture et retourne à sa date — est redatée à la date que la BASE rend au
+  // moment d'écrire, jamais à celle que l'écran a lue avant qu'elle change ailleurs (la relecture refusée : contrepartieBanque.test.ts).
+  it('REGLGROUPE-Q1 : la pièce relâchée retourne à la date relue en base, pas à celle que l’écran a lue', async () => {
+    const NOTE_BETA = { ...BETA, type_piece: 'note_frais' as const }
+    preparer(REGLE, PARTS)
+    faux.pieces = [ALPHA, NOTE_BETA, AVOIR_BETA, GAMMA]
+    rendre()
+    await voirLesRapproches()
+    await ouvrir('VIR FOURNISSEURS')
+    await act(async () => { within(volet()).getByRole('button', { name: 'Modifier le règlement…' }).click() })
+    choisir(2, 'piece-c')
+    // Changée ailleurs depuis la lecture de l'écran : sa date de facture n'est plus le 25/05.
+    faux.pieces = [ALPHA, { ...NOTE_BETA, date_piece: '2025-05-30' }, AVOIR_BETA, GAMMA]
+    await act(async () => { bouton('Enregistrer le règlement').click() })
+    await waitFor(() => expect(faux.updatesEcritures.filter((u) => u.filtres[0] === 'piece_id=piece-b'))
+      .toEqual([{ valeur: { date: '2025-05-30' }, filtres: ['piece_id=piece-b'] }]))
+  })
+
+  it('REGLGROUPE-Q1 : la pièce relâchée qui n’est plus en base n’est ni redatée ni retirée, et rien ne se dit à tort', async () => {
+    const NOTE_BETA = { ...BETA, type_piece: 'note_frais' as const }
+    preparer(REGLE, PARTS)
+    faux.pieces = [ALPHA, NOTE_BETA, AVOIR_BETA, GAMMA]
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    rendre()
+    await voirLesRapproches()
+    await ouvrir('VIR FOURNISSEURS')
+    await act(async () => { within(volet()).getByRole('button', { name: 'Modifier le règlement…' }).click() })
+    choisir(2, 'piece-c')
+    // La pièce relâchée n'est plus en base (aucune ligne rendue au filtre de son identifiant) ; les deux parts y restent.
+    faux.pieces = [ALPHA, AVOIR_BETA, GAMMA]
+    await act(async () => { bouton('Enregistrer le règlement').click() })
+    await waitFor(() => expect(reglementsRpc()).toHaveLength(1))
+    await waitFor(() => expect(faux.updatesEcritures.filter((u) => u.filtres[0] === 'piece_id=piece-b')).toEqual([]))
+    expect(faux.suppressionsEcritures).not.toContainEqual(['piece_id=piece-b'])
+    expect(alerte).not.toHaveBeenCalledWith(expect.stringMatching(/retour à la date de facture/))
+  })
+
   it('dit une part dont la pièce a été supprimée depuis', async () => {
     preparer(REGLE, [PARTS[0], part('groupe-2', null, -200)])
     rendre()
