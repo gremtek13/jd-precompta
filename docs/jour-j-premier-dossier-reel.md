@@ -83,7 +83,7 @@ seize passes depuis le 25/12/2026, l'assurance maladie et le bien repris toujour
     `REFUS_SANS_TIERS_EN_BASE` baissé jusque-là ;
   - **141** `refus_sans_nom_de_fichier` (PATIENTSQL-Q2, question posée au cabinet) : quatorze refus de six fonctions ne nomment plus le
     fichier d'une pièce ; par l'outil ; `REFUS_SANS_NOM_DE_FICHIER_EN_BASE` baissé jusque-là, la 140 posée avant.
-  Aucune de ces sept n'est appliquée.
+  Aucune des préparées de cette liste n'est appliquée au 25/12/2026.
   À chaque déploiement qui touche les deux, **toujours `receive-email` avant `extract-piece`**. Preuve : le bloc A rend 337 plus le
   nombre de migrations appliquées, puis les trois contrôles de l'export. Si on l'oublie : rien ne casse — sans la 69, un compte
   ouvert en cours d'année n'a pas son solde d'ouverture écrit ; sans la 72, deux onglets qui déposent le même fichier au même instant
@@ -299,8 +299,8 @@ where dossier_id = '<identifiant du dossier réel>' and recue_le > now() - inter
   Tranchées depuis le 20/12/2026 : CC2035-Q1 et COT-DEBUT-Q2 (A) ; DEMO-SORT-Q1 (« Démonstration » gardé tant que le cabinet présente
   l'application). HEIC-Q2 est levée dans le dépôt, son essai d'iPhone reste à faire.
 - **À appliquer** (1.1), chacune avec ses gestes : décidées, les n° 65 puis 73, 66, 67, 68 et 69 ; préparées le 24/12/2026, leur
-  accord à demander au cabinet, les n° 70, 71 et 72 ; préparée le 25/12/2026, la n° 74 ; hors de ce dossier, les n° 101 (elle supprime en cascade), 119 et 122 (la 76 et la 75, décisives pour un praticien à
+  accord à demander au cabinet, les n° 70, 71 et 72 ; préparées le 25/12/2026, leur accord à demander de même, les n° 74, 101 (elle supprime en cascade), 119, 122, 128, 131 (son drapeau levé dans le même pas), 140 et 141 (la 76 et la 75, décisives pour un praticien à
   deux comptes au 512 propre, 4.1, sont en base depuis le 25/12/2026) ;
-  `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU` attend le oui de VALID-RELEVE-Q2 ; les drapeaux du 24/12 (1.5), leur levée. Levés le
+  `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU` est levé depuis le 25/12/2026 (VALID-RELEVE-Q2 (A)) ; les drapeaux du 24/12 (1.5), leur levée. Levés le
   20/12/2026 : OFX-COUV-Q1, OFXV-Q1, OFXV-Q3, REL-BQ1-Q10, REMEDE-Q2 ; PRAT-OFX-Q1 fait, PRATOFX-Q2 déployé (v39).
 - Pour un médecin de secteur I, MEDS4 attend la loi de finances pour 2026 promulguée.
