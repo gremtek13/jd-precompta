@@ -148,7 +148,7 @@ janvier 2027 ; « Dossier fictif de démonstration » (`de305000`, restauré le 
   - `extract-piece` — OCR (Textract) puis citation des champs ; réservée à un compte RATTACHÉ et à `receive-email` (clé
     secrète en `apikey`) ; le corps lu sous la borne de la lecture (10 Mio, 413), jamais en entier avant elle ; préparé, un plafond
     par compte et par jour de Paris (500, 429 `plafond`, 503 sans compteur, avant Textract ; EDGE-Q1 (A),
-    `PLAFOND_DES_LECTURES_DIRECTES_EN_BASE` levé avec la migration, en production depuis le 03/12/2026, 282 ; déployée le 03/12/2026, v56, au commit `d38022de`) → « 02/12/2026 — EDGE-Q1, EDGE-Q2 ET PATIENT-Q2 ».
+    `PLAFOND_DES_LECTURES_DIRECTES_EN_BASE` levé avec la migration, en production depuis le 03/12/2026, 282 ; déployée le 03/12/2026, v56, au commit `d38022de`) → « 02/12/2026 — EDGE-Q1, EDGE-Q2 ET PATIENT-Q2 ». L'échéancier d'un avis lit ses dates à venir (`dateDuCalendrier`, 25/12/2026, `edgeEcheancierDUnAvis.test.ts` ; à redéployer, fiche ECHEANCIER-deploiement) → « 25/12/2026 ».
   - `receive-email` (webhook Resend, par dossier ; au-delà de `PLAFOND_DES_LECTURES_PAR_JOUR` (100) pièces jointes lues par
     dossier et par jour de Paris, ou sur un compte illisible, la pièce jointe se dépose sans lecture, RECEP-Q1 ; le fichier
     déposé ne se retire que sur un refus rendu par la base, le retrait vérifié, ce qui reste compté, DEPOT-EDGE-Q1,
