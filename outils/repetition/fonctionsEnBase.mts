@@ -1010,6 +1010,46 @@ await deposer('pa-deposer-vendeur', 'déposer une facture (le client « Ventes �
   }
   juger('pa-relever-deux', PA, 'relever depuis le début (le client « Ventes »)', [...encore.refusDeLaBase.filter((x) => !/23505/.test(x)), ...(encore.statut === 200 && n === 1 && connexionPa()!.cycle_vie_depuis === depuis ? [] : [`statut ${encore.statut}, ${n} statut(s), ${depuis} → ${connexionPa()!.cycle_vie_depuis}`])], '200, le statut reconnu (déjà lu), aucun second, le point de reprise inchangé')
 }
+// LE CYCLE DE VIE, SUITE (25/12/2026, la passe de l'e-reporting) : un rejet 213 de la plateforme sur la facture déposée par le
+// client « Ventes », un 601 sur un encaissement transmis (son effet appartient à d6 : il se dit, il ne s'attache à aucune facture),
+// et un refus 210 d'une facture que le dossier ne connaît pas (ce qui ne se rattache pas se dit et ne se garde pas). Le 213
+// vise une CINQUIÈME facture, déposée ici : celles des étapes suivantes (Super PDP, l'avoir) restent ce qu'elles étaient.
+const F_REJET = factureDuTroisieme(5)
+await deposer('pa-deposer-rejet', 'déposer une cinquième facture, que la plateforme rejettera (le client « Ventes »)', 'vendeur', F_REJET, { etat: 'depose' })
+let statutsGardesDuTroisieme = 1
+{
+  const jour = AUJOURDHUI.replaceAll('-', '')
+  const aJour = (xml: string) => xml.replaceAll('20271001000000', `${jour}000000`).replaceAll('20271002003000', `${jour}000300`)
+    .replaceAll('20271002080000', `${jour}000400`).replaceAll('20271105093000', `${jour}000500`).replaceAll('20271105093500', `${jour}000600`)
+    .replaceAll('20271105120000', `${jour}000700`)
+  statutsRecus = [
+    { flowId: `statut-213-${RUN}`, xml: aJour(messageRecu('rejet-213.xml')).replaceAll('F2027-0043', F_REJET.numero) },
+    { flowId: `statut-601-${RUN}`, xml: aJour(messageRecu('rejet-601.xml')) },
+    { flowId: `statut-210-inconnu-${RUN}`, xml: messageRecu('refus-210.xml').replaceAll('F2027-0042', `F-INCONNUE-${RUN}`)
+      .replaceAll('20271001091500', `${jour}000100`).replaceAll('20271001000000', `${jour}000000`).replaceAll('20271008143000', `${jour}000200`) },
+  ]
+  const avant = compter(`statuts_factures_recus where dossier_id = '${D3}'`)
+  const r = await appeler(PA, enCorps('chef', { action: 'relever', dossierId: D3, depuisLeDebut: true }))
+  const issues = ((r.json as { issues?: { flux: string; issue: string; facture_id?: string; code?: string | null; ecart?: string }[] }).issues ?? [])
+  const issue = (flux: string) => issues.find((x) => x.flux === flux)
+  const lus = json<{ code: string; facture_id: string | null; flux_id: string }[]>(`select coalesce(json_agg(json_build_object('code', code, 'facture_id', facture_id, 'flux_id', flux_id)), '[]') from statuts_factures_recus where dossier_id = '${D3}' and flux_id like 'statut-%-${RUN}' and flux_id <> 'statut-210-${RUN}'`)
+  const fautes = [...r.refusDeLaBase]
+  if (r.statut !== 200) fautes.push(`statut ${r.statut} ${r.texte.slice(0, 300)}`)
+  const i213 = issue(`statut-213-${RUN}`), i601 = issue(`statut-601-${RUN}`), iInc = issue(`statut-210-inconnu-${RUN}`)
+  if (i213?.issue !== 'garde' || i213.facture_id !== F_REJET.id || i213.code !== '213') fautes.push(`le 213 : ${JSON.stringify(i213)}`)
+  if (!lus.some((l) => l.code === '213' && l.facture_id === F_REJET.id)) fautes.push(`le 213 absent de la base (${JSON.stringify(lus)})`)
+  if (iInc?.issue !== 'ecarte' || lus.some((l) => l.flux_id === `statut-210-inconnu-${RUN}`)) fautes.push(`le 210 d’une facture inconnue : ${JSON.stringify(iInc)}, ${lus.length} statut(s) en base`)
+  if (i601 == null || (i601.issue === 'garde' && i601.facture_id != null)) fautes.push(`le 601 : ${JSON.stringify(i601)}`)
+  juger('pa-relever-cycle', PA, 'relever un 213, un 601 et un 210 d’une facture inconnue', fautes,
+    `200 : le 213 gardé et rattaché à la facture du client « Ventes » ; le 601 « ${i601?.issue}${i601?.ecart ? ` (${i601.ecart})` : ''} » ; le 210 inconnu écarté (« ${iInc?.ecart} »), rien gardé de lui ; ${compter(`statuts_factures_recus where dossier_id = '${D3}'`) - avant} statut(s) de plus en base`)
+  // Le rejet 213 vaut refus : la facture rejetée ne se redépose pas (la garde des transmissions, comme pour le 210).
+  statutsGardesDuTroisieme = compter(`statuts_factures_recus where dossier_id = '${D3}'`)
+  const nbDepots = depots.size
+  const redepot = await appeler(PA, enCorps('vendeur', { action: 'deposer', dossierId: D3, version: versionPa, factureId: F_REJET.id }))
+  juger('pa-rejetee-213', PA, 'redéposer la facture rejetée (213), par le client « Ventes »',
+    [...redepot.refusDeLaBase.filter((x) => !/^transmissions_factures 23514 /.test(x)), ...(redepot.statut === 409 && depots.size === nbDepots ? [] : [`statut ${redepot.statut} ${redepot.texte.slice(0, 200)}, ${depots.size - nbDepots} dépôt(s)`])],
+    '409, la garde des transmissions refuse, rien ne part', true)
+}
 {
   const pieces = piecesDuTroisieme()
   const r = await appeler(PA, enCorps('chef', { action: 'telecharger', dossierId: D3, version: versionPa, flowId: 'achat-4', document: 'original' }))
@@ -1270,7 +1310,7 @@ function avoirDuTroisieme(origine: { id: string }, n: number): { id: string; num
   const r = await appeler(SPC, versSp(SPC, 'chef', { dossierId: D3, action: 'remove' }))
   juger('spc-remove', SPC, 'retirer les identifiants (le chef)', [...r.refusDeLaBase, ...(r.statut === 200 && identifiantsSp() === null ? [] : [`statut ${r.statut}`])], '200, la ligne retirée')
   const p = await appeler(PA, enCorps('chef', { action: 'retirer', dossierId: D3 }))
-  juger('pa-retirer', PA, 'retirer la connexion à la plateforme (le chef)', [...p.refusDeLaBase, ...(p.statut === 200 && connexionPa() === null && compter(`statuts_factures_recus where dossier_id = '${D3}'`) === 1 ? [] : [`statut ${p.statut}`])], '200, la connexion retirée, les statuts gardés')
+  juger('pa-retirer', PA, 'retirer la connexion à la plateforme (le chef)', [...p.refusDeLaBase, ...(p.statut === 200 && connexionPa() === null && compter(`statuts_factures_recus where dossier_id = '${D3}'`) === statutsGardesDuTroisieme ? [] : [`statut ${p.statut}`])], '200, la connexion retirée, les statuts gardés')
 }
 
 // ── 8. proposer-categorie : rien d'écrit, une pièce de vente refusée avant le modèle ──────────────────────────────────────────

@@ -11,7 +11,8 @@
 // `--espace-client`, les domaines de l'espace client case par case, sur deux sociétés (espaceClientEnBase.mts) ;
 // `--cotisations-et-biens`, l'étape 12k d'enBase.mts : les cotisations et le registre d'un BNC en trésorerie, la 2035 recalculée à
 // la main (cotisationsEtBiensEnBase.mts), sous une horloge après le 31/12/2026 (faketime, la base et node) ;
-// `--sauvegarde`, chaque dossier de la base sauvegardé, supprimé, restauré et comparé table par table (sauvegardeEnBase.mts).
+// `--sauvegarde`, chaque dossier de la base sauvegardé, supprimé, restauré et comparé table par table (sauvegardeEnBase.mts) ;
+// `--ereporting`, l'e-reporting d'un redevable, l'écran contre la base, sous libfaketime au 05/11/2027 (ereportingEnBase.mts).
 //
 // Le client de la base (src/lib/supabase.ts, qui lève sans variables d'environnement) est remplacé, à la résolution, par le
 // PostgREST de poche (postgrestDePoche.mts) : la sauvegarde et la restauration de l'application (lib/sauvegardeDonnees.ts)
@@ -25,6 +26,7 @@ const outil = process.argv.includes('--imports') ? './importsEnBase.mts'
   : process.argv.includes('--deux-facteurs') ? './deuxFacteursEnBase.mts'
   : process.argv.includes('--espace-client') ? './espaceClientEnBase.mts'
   : process.argv.includes('--sauvegarde') ? './sauvegardeEnBase.mts'
+  : process.argv.includes('--ereporting') ? './ereportingEnBase.mts'
   : process.argv.includes('--lectures') ? './lecturesParProfil.mts'
   : process.argv.includes('--praticien') ? './praticienEnBase.mts'
   : process.argv.includes('--fonctions') ? './fonctionsEnBase.mts'

@@ -62465,3 +62465,24 @@ Les écarts qualifiés : (1) les montants des cotisations se lisent sous « Doss
 Résultat : le catalogue compte 133 tables d'un dossier, 128 au plan, 5 hors de lui par un chemin déclaré, aucune oubliée ; la sauvegarde porte tout ce que le superutilisateur lit ; quinze dossiers sur dix-sept reviennent à l'identique aux exceptions déclarées près (les deux autres ne se suppriment pas, ci-dessous), l'empreinte des exercices validés (2025 de la révision, 2026 des deux comptes) et la balance comprises ; la sauvegarde d'un membre ne diffère de celle du chef que par `dossier_assignations`, se marque et ne s'atteste pas ; une lecture annoncée plus longue que ce qui revient se refuse.
 LE DÉFAUT ÉTABLI : le dossier qui porte un acompte et la finale qui le reprend ne se supprime pas (23503, `facture_lignes_reprise_facture_id_fkey`, sans action et non différable) — la ligne qui reprend part au second rang de la cascade, après la vérification de la clé pour l'acompte rangé avant sa finale ; le redevable de la facturation et le praticien, par le chef comme par le super-administrateur, donc ni départ du client ni restauration. Aucune autre clé sans action ni restrictive ne part d'une table sans `dossier_id` vers une table d'un dossier. La préparée 119 `reprise_d_acompte_differee` rend la clé différée (`deferrable initially deferred`, par l'outil), son retour, son essai de réplique (`repriseDAcompteDifferee.sql` : le défaut reproduit sans elle ; avec elle, le dossier part, l'acompte seul reste retenu, une mutation qui mord), au banc avant C7 ; appliquée sur la copie, les deux dossiers se suppriment et reviennent à l'identique.
 Observé, sans défaut : la restauration réécrit un montant `150.00` en `150` (JSON, `numeric` sans précision) — même valeur ; les empreintes passent par `trim_scale`. Le compteur des codes clients se repose de lui-même à la réinsertion des fiches.
+
+### 25/12/2026 — L'E-REPORTING ET LE CYCLE DE VIE, EN BASE (`--ereporting`)
+
+(Agent architecte, une copie de réplique à 334 sous libfaketime au 05/11/2027, la production intouchée.) `outils/repetition/ereportingEnBase.mts`
+(`env LD_PRELOAD=…/libfaketimeMT.so.1 FAKETIME="@2027-11-05 10:00:00" node outils/repetition/lancer.mjs --ereporting <url>`, le serveur sous la même
+horloge) : un dossier redevable mensuel, la lecture de la fenêtre (`lireLEreporting`) sous le PostgREST de poche et la session du chef, le jugement de
+l'écran (lignes, offre, saisie, refus avant le clic) confronté aux fonctions SQL, chaque contenu recalculé à la main. 38 gestes : 31 PASSE, 6 REFUSÉ,
+DIT (mêmes mots partout), 1 QUESTION, aucun défaut — le régime daté (un départ à venir refusé), la fiche hors de France (la France refusée, deux puis
+trois versions chaînées), les trois contenus déclarés (contenu figé à la forme canonique de l'envoi, empreinte de la base, sources, relus « à jour »),
+la seconde initiale refusée, la pièce source non supprimée, l'encaissement retiré puis la rectificative qui remplace la période (l'ancienne
+« remplacée »), la fiche changée après la déclaration, la période à cheval refusée, la lecture partielle jamais « rien à déclarer », l'accès client 42501,
+le régime retiré sous trois déclarations (« À rectifier », rien d'offert tant qu'aucun régime ne couvre), reconfirmé du même jour.
+La QUESTION (EREP-COUV-Q1, au cabinet) : après un régime qui change de fréquence au milieu d'une période (ici « franchise » au 15/10, au bimestre),
+les jours qui suivent la dernière période de l'ancien régime commencée avant le changement (du 21 au 31/10) ne sont d'aucune période de la fenêtre :
+une vente du 25/10 n'est ni déclarable ni dite. C'est la règle écrite (`periodesDeLObjet`, « une période n'est comptée que dans le régime de son
+premier jour », et le test « avant le premier régime confirmé » l'affirme pour octobre) ; la base refuserait de toute façon (E5-Q1). Une pièce dont le
+montant change après sa déclaration se relit « Déclarée » indéterminée (la fiche ne passerait plus), sans offre, la nouvelle version de la fiche en remède.
+Dans `fonctionsEnBase.mts`, le cycle de vie suit le 210 : un 213 sur une cinquième facture déposée (gardé, rattaché ; son redépôt refusé, 409), un 601
+écarté « autre_objet », un 210 d'une facture inconnue écarté « facture_inconnue », rien gardé ; `pa-retirer` compte les statuts gardés. Le seul défaut
+de la passe reste `dc-final` (la règle apprise « pour tout le cabinet », établie le même jour). Non joués : l'identifiant mal formé de `superpdp-sync`
+(sans base : la suite le tient) et la marque de la pièce jumelle.
