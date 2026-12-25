@@ -1,9 +1,9 @@
--- ESSAI DE LA SUPPRESSION D'UN DOSSIER, ET DE SON CABINET, DANS LES DEUX ORDRES PHYSIQUES DE SES LIGNES (26/12/2026). La question :
+-- ESSAI DE LA SUPPRESSION D'UN DOSSIER, ET DE SON CABINET, DANS LES DEUX ORDRES PHYSIQUES DE SES LIGNES (25/12/2026). La question :
 -- la suppression d'un dossier dépend-elle, ailleurs que pour l'acompte et sa finale (la préparée n° 119 `reprise_d_acompte_differee`),
 -- de la place de ses lignes dans les tables — réussirait-elle ou échouerait-elle « une fois sur deux » en production ? SUR UNE RÉPLIQUE
 -- SEULEMENT : il suspend les gardes et les clés le temps de son semis, et supprime un dossier et un cabinet (plus bas).
 --
--- CE QUE FAIT POSTGRESQL (établi sur une copie de c184_337 le 26/12/2026, HISTORIQUE.md, « LA SUPPRESSION D'UN DOSSIER DANS LES DEUX
+-- CE QUE FAIT POSTGRESQL (établi sur une copie de c184_337 le 25/12/2026, HISTORIQUE.md, « LA SUPPRESSION D'UN DOSSIER DANS LES DEUX
 -- ORDRES PHYSIQUES »). Une cascade est un déclencheur AFTER de la clé : la suppression du dossier retire, au premier passage, toutes les
 -- lignes des tables qui le citent (une instruction par clé, dans l'ordre des noms des déclencheurs de `dossiers`, c'est-à-dire de leurs
 -- OID) ; les évènements que ces retraits posent (cascades suivantes, vérifications des clés sans action ou restrictives) se jouent au

@@ -502,7 +502,7 @@ describe('les essais de la base, rejoués en production', () => {
     // cabinet de `test`, ses pièces et un mouvement, y fait régler le chef de cabinet sous la RLS, chaque appel dans sa
     // sous-transaction, et falsifie `regler_pieces_par_mouvement` pour ses mutations ; sans la migration, il dit « EN ATTENTE » et que
     // le défaut se reproduit ; il annule sa transaction.
-    // Un de plus le 26/12/2026 (l'ordre physique des lignes d'un dossier qu'on supprime, sans migration) :
+    // Un de plus le 25/12/2026 (l'ordre physique des lignes d'un dossier qu'on supprime, sans migration) :
     // suppressionDUnDossierDansLesDeuxOrdres crée un cabinet et un dossier fictifs, les sème gardes et clés suspendues
     // (`session_replication_role`), réécrit des lignes pour les placer dans l'ordre voulu, supprime le dossier sous la session du
     // super-administrateur et le cabinet sous la clé du service, et falsifie la clé de la reprise d'un acompte pour sa mutation ;
