@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
+import { anneeEtMoisEcoules } from './format'
 import { chargerFonction, mondeDeReference, muter, prechauffer, requeteDe, sourceDe, type Monde } from '../test/fonctionsEdge'
 
 // L'ÉCHÉANCIER D'UN AVIS DE COTISATIONS SE LIT AVANT SES ÉCHÉANCES (répétition en base des gestes de janvier, 25/12/2026). Un avis
@@ -8,7 +9,8 @@ import { chargerFonction, mondeDeReference, muter, prechauffer, requeteDe, sourc
 // proposait que son 5 janvier, et l'onglet Cotisations créait un échéancier d'une échéance sur douze. En HTTP, sur la vraie source,
 // Textract rendant le texte d'un avis inventé de l'année qui suit l'horloge ; la date d'une facture à venir reste refusée.
 
-const AN = new Date().getFullYear() + 1
+// L'année de Paris, jamais celle de la machine (`horlogeDeLaMachineDansLesTests.test.ts`).
+const AN = anneeEtMoisEcoules().annee + 1
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
 const URSSAF = ['URSSAF', `ÉCHÉANCIER DE COTISATIONS ${AN}`, 'Date', 'Régularisation', 'Cotisations provisionnelles', 'Montant restant à payer',
   ...MOIS.flatMap((m) => [`05 ${m}`, '0,00 €', '312,00 €', '312,00 €'])]
