@@ -3858,7 +3858,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
     ? (controleOfx ? controleOfx.controle : controlerSolde(interpretation.soldesDuControle, operationsDuFichier ?? interpretation.operations)) : null
   const controlePdfALImport = lecturePdf ? controlerSolde(lecturePdf.soldes, lecturePdf.operations) : null
   const refusDuFichierALImport = (controle: ControleSolde | null, nouvelles: readonly { date: string }[] | null) => (compteConnu
-    ? refusDuNomDUnAutreReleve(sourceFileName, controle ? { du: controle.dateInitiale, au: controle.dateFinale } : null, controlesReleves ?? [])
+    ? refusDuNomDUnAutreReleve(sourceFileName, controle ? { du: controle.dateInitiale, au: controle.dateFinale } : null, controlesReleves)
       ?? refusDesDatesHorsDuCompte((nouvelles ?? []).filter((o) => !estFigee(o.date, frontiere)).map((o) => o.date), compteImport)
     : null)
   const refusDuFichierCsv = refusDuFichierALImport(controleCsvALImport, partageCsv?.nouvelles ?? null)
