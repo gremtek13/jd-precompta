@@ -109,6 +109,18 @@ const REFUS_DU_FILET_DES_COTISATIONS: Readonly<Record<string, Sort>> = {
   "L'écriture de l'échéance de cotisation du %, payée par le mouvement du % (% €), manque : l'écrire depuis l'onglet Cotisations avant la validation de l'exercice %.": { prealables: ['cotisations-sans-ecriture'] },
   "L'écriture de l'échéance de cotisation du %, payée par le mouvement du % (% €), n'est plus à jour : l'écrire depuis l'onglet Cotisations avant la validation de l'exercice %.": { prealables: ['cotisations-sans-ecriture'] },
 }
+// VALID-RAPP-Q1 (à poser au cabinet, 25/12/2026) : la préparée n° 75 (`rapprochements_des_pieces_a_la_validation`) pose sur
+// `exercices_valides` le filet différé des mouvements rapprochés d'une pièce : la ligne de banque de la pièce qui cite le mouvement,
+// au compte de banque du mouvement et à sa date, doit faire son montant. Ses deux refus sont dits par les deux préalables des
+// écritures des pièces — la pièce sans aucune écriture (`ecritures-a-generer`), ses écritures qui ne suivent plus ses paiements
+// (`desynchronisees`) — qu'elle ne tient qu'en partie : la base ne recompose ni la charge, ni la TVA, ni la part personnelle.
+// Préparée, elle se confronte à son texte (le dernier `describe`, qui simule aussi son rangement) ; rangée dans l'export, elle
+// rejoint les cartes ci-dessous d'elle-même.
+const FILET_DES_RAPPROCHEMENTS_EN_BASE = migrationRangee('rapprochements_des_pieces_a_la_validation')
+const REFUS_DU_FILET_DES_RAPPROCHEMENTS: Readonly<Record<string, Sort>> = {
+  "L'exercice % porte le mouvement du % (% €), rapproché d'une pièce, sans la ligne de banque de cette pièce : générer ses écritures, ou les régénérer, avant la validation — ou annuler ce rapprochement.": { prealables: ['ecritures-a-generer', 'desynchronisees'] },
+  "L'exercice % porte le mouvement du % (% €), rapproché d'une pièce dont la ligne de banque, au compte du mouvement et à sa date, ne fait pas son montant : régénérer ses écritures avant la validation.": { prealables: ['desynchronisees'] },
+}
 const REFUS_DE_LA_SORTIE_REPORTEE = migrationRangee('remede_de_la_sortie_reportee')
   ? "L'écriture de la sortie du registre de « % », reportée au %, est encore datée du % : ramener la sortie à une date passée pour la réécrire, ou la retirer depuis l'onglet Immobilisations puis la ressaisir, avant la validation de l'exercice %."
   : "L'écriture de la sortie du registre de « % », reportée au %, est encore datée du % : retirer la sortie depuis l'onglet Immobilisations, puis la ressaisir, avant la validation de l'exercice %."
@@ -148,6 +160,7 @@ const REFUS_DES_DECLENCHEURS: Readonly<Record<string, Readonly<Record<string, So
   },
   ...(FILET_DES_SORTIES_EN_BASE ? { garder_sorties_a_la_validation: REFUS_DU_FILET_DES_SORTIES } : {}),
   ...(FILET_DES_COTISATIONS_EN_BASE ? { garder_cotisations_a_la_validation: REFUS_DU_FILET_DES_COTISATIONS } : {}),
+  ...(FILET_DES_RAPPROCHEMENTS_EN_BASE ? { garder_rapprochements_des_pieces_a_la_validation: REFUS_DU_FILET_DES_RAPPROCHEMENTS } : {}),
   // La porte devant les gardes (291, posée sur `exercices_valides` avec la garde du dossier conservé) et cette garde.
   acces_avant_les_gardes: {
     'new row violates row-level security policy for table "%"': { inatteignable: HORS_RLS_DE_LA_VALIDATION },
@@ -185,7 +198,12 @@ function declencheursDesSorties(ecritures: boolean, filet: boolean): Readonly<Re
 function declencheurDesCotisations(filet: boolean): Readonly<Record<string, SortDuDeclencheur>> {
   return filet ? { 'exercices_valides.exercices_valides_releves_des_cotisations': { fonction: 'garder_cotisations_a_la_validation', refus: true } } : {}
 }
+/** Le déclencheur de la préparée n° 75 sur `exercices_valides`, rangée ou non (le dernier `describe` joue les deux). */
+function declencheurDesRapprochements(filet: boolean): Readonly<Record<string, SortDuDeclencheur>> {
+  return filet ? { 'exercices_valides.exercices_valides_releves_des_pieces': { fonction: 'garder_rapprochements_des_pieces_a_la_validation', refus: true } } : {}
+}
 const DECLENCHEURS: Readonly<Record<string, SortDuDeclencheur>> = {
+  ...declencheurDesRapprochements(FILET_DES_RAPPROCHEMENTS_EN_BASE),
   ...declencheursDesSorties(ECRITURES_DES_SORTIES_EN_BASE, FILET_DES_SORTIES_EN_BASE),
   ...declencheurDesCotisations(FILET_DES_COTISATIONS_EN_BASE),
   'exercices_valides.frontiere_de_la_tenue': { fonction: 'garder_frontiere_de_la_tenue', refus: true },
@@ -239,6 +257,18 @@ function cotisationsALEcranSeul(filet: boolean): Readonly<Record<string, string>
   }
 }
 
+/** Les deux préalables des écritures des pièces, selon que le filet des rapprochements (la n° 75) est rangé ou seulement préparé :
+ *  rangé, il n'en tient que la ligne de banque d'un mouvement rapproché — « en partie ». */
+function piecesALEcranSeul(filet: boolean): Readonly<Record<string, string>> {
+  return filet ? {
+    'ecritures-a-generer': 'En partie : le filet des rapprochements (n° 75) tient la pièce validée qu’un mouvement de l’exercice paie, sans sa ligne de banque ; une pièce payée par la caisse, ou dont l’écriture ne vient pas d’un paiement, non.',
+    'desynchronisees': 'En partie : le filet des rapprochements (n° 75) recompose la seule ligne de banque d’un mouvement rapproché ; la charge, la TVA et la part personnelle, non.',
+  } : {
+    'ecritures-a-generer': 'La base ne recompose pas les écritures des pièces.',
+    'desynchronisees': 'La base ne recompose pas les écritures des pièces.',
+  }
+}
+
 // LES PRÉALABLES BLOQUANTS QUE LA BASE NE TIENT PAS (l'API validerait). Chacun avec sa raison ; « en partie » quand un refus de
 // la base n'en tient qu'un cas.
 const ECRAN_SEUL: Readonly<Record<string, string>> = {
@@ -262,8 +292,7 @@ const ECRAN_SEUL: Readonly<Record<string, string>> = {
   'vehicules-au-reel-a-reprendre': 'La base ne recalcule pas la 2035 (le plafond de l’art. 39, 4 d’un véhicule aux frais réels).',
   'sorties-a-reprendre': 'La base ne recalcule pas la 2035 (la plus ou moins-value d’un bien sorti, l’exonération de l’art. 151 septies).',
   'parts-des-biens-a-reprendre': 'La base ne recalcule pas la 2035 (la part personnelle de la dotation d’un bien mixte, conception 71).',
-  'ecritures-a-generer': 'La base ne recompose pas les écritures des pièces.',
-  'desynchronisees': 'La base ne recompose pas les écritures des pièces.',
+  ...piecesALEcranSeul(FILET_DES_RAPPROCHEMENTS_EN_BASE),
   'ecritures-sans-objet': 'La base ne recompose pas les écritures des pièces.',
   'sans-categorie': 'La base ne lit pas les catégories des pièces.',
   'devise-non-convertie': 'La base ne lit pas les pièces.',
@@ -591,5 +620,42 @@ describe('le filet des cotisations devant la validation (la n° 59), rangé dans
     const tenus = new Set(Object.values(REFUS_DU_FILET_DES_COTISATIONS).flatMap(prealablesDe))
     expect([...tenus].sort()).toEqual(['cotisations-rapprochement-refuse', 'cotisations-sans-ecriture'])
     for (const id of Object.keys(cotisationsALEcranSeul(false))) expect(ECRAN_SEUL[id] === undefined, id).toBe(FILET_DES_COTISATIONS_EN_BASE)
+  })
+})
+
+// VALID-RAPP-Q1 : la n° 75, confrontée d'avance — ses refus à son texte, et son rangement simulé (l'export, plus elle) contre les
+// cartes qui l'attendent ; rangée dans l'export, l'export seul la porte, et le filtre des préparées ne rend plus rien.
+describe('le filet des rapprochements des pièces devant la validation (la n° 75), rangé d’avance', () => {
+  const simulee = [...fichiersDuSchema(), ...fichiersPrepares().filter((f) => /_rapprochements_des_pieces_a_la_validation\.sql$/.test(f.chemin))]
+  const definitions = definitionsSql('garder_rapprochements_des_pieces_a_la_validation', simulee)
+
+  it('chaque refus du filet est dit par un préalable des écritures des pièces, bloquant — et la liste ne nomme que ses refus', () => {
+    expect(definitions).toHaveLength(1)
+    const lus = refusDe(definitions[0].definition)
+    expect(lus).toHaveLength(2)
+    expect(nonClasses(lus, REFUS_DU_FILET_DES_RAPPROCHEMENTS)).toEqual([])
+    expect(Object.keys(REFUS_DU_FILET_DES_RAPPROCHEMENTS).filter((m) => !lus.includes(m))).toEqual([])
+    for (const sort of Object.values(REFUS_DU_FILET_DES_RAPPROCHEMENTS)) for (const id of prealablesDe(sort)) expect(PREALABLES.get(id), id).toBe(true)
+    // Le contrôle : un refus de plus vire au rouge.
+    const plante = definitions[0].definition.replace('  for v_mouvement in', "  raise exception 'Un refus de plus.' using errcode = '23514';\n  for v_mouvement in")
+    expect(plante).not.toBe(definitions[0].definition)
+    expect(nonClasses(refusDe(plante), REFUS_DU_FILET_DES_RAPPROCHEMENTS)).toEqual(['Un refus de plus.'])
+  })
+
+  it('rangée, chaque déclencheur des tables de la validation est attendu, le sien différé et muet sous le rôle de l’API', () => {
+    const lus = declencheurs(simulee, TABLES)
+    const carte = { ...DECLENCHEURS, ...declencheurDesRapprochements(true) }
+    expect([...lus.keys()].filter((k) => !(k in carte)).sort()).toEqual([])
+    expect(Object.keys(carte).filter((k) => !lus.has(k)).sort()).toEqual([])
+    for (const [cle, d] of lus) expect(d.fonction, cle).toBe(carte[cle].fonction)
+    expect(lus.get('exercices_valides.exercices_valides_releves_des_pieces')!.quand).toMatch(/^after insert\b.*\bdeferrable initially deferred for each row when \(current_user <> 'authenticated'\)$/i)
+  })
+
+  it('rangé, le filet tient les deux préalables des pièces en partie seulement ; préparé, pas du tout', () => {
+    for (const raison of Object.values(piecesALEcranSeul(true))) expect(raison).toMatch(/^En partie : /)
+    for (const raison of Object.values(piecesALEcranSeul(false))) expect(raison).not.toMatch(/^En partie : /)
+    const tenus = new Set(Object.values(REFUS_DU_FILET_DES_RAPPROCHEMENTS).flatMap(prealablesDe))
+    expect([...tenus].sort()).toEqual(['desynchronisees', 'ecritures-a-generer'])
+    for (const id of tenus) expect(ECRAN_SEUL[id]).toBe(piecesALEcranSeul(FILET_DES_RAPPROCHEMENTS_EN_BASE)[id])
   })
 })
