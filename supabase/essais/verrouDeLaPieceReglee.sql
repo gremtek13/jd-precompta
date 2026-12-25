@@ -32,6 +32,9 @@
 -- (`essai.verrou_de_la_piece_reglee`) : le fichier se joue d'un seul appel, ne crée ni table ni fonction, ne contient aucune
 -- instruction de suppression, et ne rend rien qui dépende d'une ligne hors de son dossier. Hors de l'outil d'exécution, il se joue
 -- en UNE transaction (`psql -1`).
+-- ÉTENDU LE 25/12/2026 (PATIENT-SQL-Q1 (A), la préparée n° 140 `refus_sans_tiers`, PAS APPLIQUÉE) : sous elle — son nom dans le corps
+-- de `regler_pieces_par_mouvement` —, l'étape 1c attend l'empreinte de son corps (qui garde le verrou de la n° 57), et l'étape 3c la
+-- pièce nommée par sa date et son montant (« du 15/01/AAAA (10,00 €) »), jamais par son fichier ; sans elle, comme hier.
 do $essai$
 declare
   chef constant text := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
@@ -59,6 +62,9 @@ declare
   cabinet uuid := (select cabinet_id from dossiers where id = '001c7ed7-c23b-4590-901e-693489f8af24');
   date_e constant date := make_date(extract(year from (now() at time zone 'Europe/Paris'))::integer, 1, 15);
   appliquee constant boolean := to_regprocedure('public.verrouiller_la_piece_reglee()') is not null;
+  -- La préparée n° 140 (`refus_sans_tiers`) en base : le virement groupé, au corps qui garde ce verrou, nomme la pièce sans son fichier.
+  sans_tiers constant boolean := exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.regler_pieces_par_mouvement(uuid, jsonb)')
+                                          and position('refus_sans_tiers' in p.prosrc) > 0);
   rapprochee constant text := 'Cette pièce est rapprochée d’un mouvement du relevé : son type ne change pas, il inverserait le sens d’une écriture déjà passée. Annulez d’abord le rapprochement dans Banque, puis changez le type.';
   -- Les gestes de l'écran : le rapprochement de PR (Banque), le virement groupé de PG1 et PG2.
   rapprocher_pr constant text := $q$update lignes_bancaires set statut = 'rapprochee', piece_id = '{PR}' where id = '{LR}';$q$;
@@ -128,7 +134,8 @@ begin
              where p.oid = 'public.regler_pieces_par_mouvement(uuid, jsonb)'::regprocedure)
            || ' ' || has_function_privilege('authenticated', 'public.regler_pieces_par_mouvement(uuid, jsonb)', 'execute')
            || ' ' || has_function_privilege('anon', 'public.regler_pieces_par_mouvement(uuid, jsonb)', 'execute')$q$,
-        'OK', 'false search_path=public 321cc58c4280cfd53e1e644185e1eb36 true false'),
+        'OK', 'false search_path=public ' || case when sans_tiers then '0e7ee186f9f2dc3fa0d989d6bbaf28ea' else '321cc58c4280cfd53e1e644185e1eb36' end
+          || ' true false'),
       (4, '2. le membre rapproche une pièce d''achat d''un débit (piece_id et statut, comme l''écran) : accepté',
         null, 'membre', rapprocher_pr,
         $q$(select statut || ' ' || piece_id from lignes_bancaires where id = '{LR}')$q$, 'OK', 'rapprochee {PR}'),
@@ -150,7 +157,8 @@ begin
         null, '23514', rapprochee),
       (10, '3c. le type d''une pièce changé d''abord (rien ne la règle), puis le virement groupé : sa part va dans le mauvais sens, lu après le verrou, aux mots d''hier',
         $q$update pieces set type_piece = 'vente' where id = '{PG1}';$q$, 'membre', grouper,
-        null, '22023', 'La part de la pièce « essai-verrou-pg1.pdf » va dans le mauvais sens : une dépense se règle par une sortie, une recette par une entrée, un avoir à l''inverse.'),
+        null, '22023', case when sans_tiers then 'La part de la pièce du ' || to_char(date_e, 'DD/MM/YYYY') || ' (10,00 €)' else 'La part de la pièce « essai-verrou-pg1.pdf »' end
+          || ' va dans le mauvais sens : une dépense se règle par une sortie, une recette par une entrée, un avoir à l''inverse.'),
       (11, '3d. un virement groupé qui cite une pièce inconnue : rien à verrouiller, puis le refus d''hier',
         null, 'membre', $q$select regler_pieces_par_mouvement('{LG}', '[{"piece_id": "{PG1}", "montant": -10}, {"piece_id": "{PX}", "montant": -20}]'::jsonb);$q$,
         null, '22023', 'Cette pièce n''existe pas pour ce dossier.'),

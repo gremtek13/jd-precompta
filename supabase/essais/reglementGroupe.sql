@@ -54,6 +54,10 @@
 -- la déclaration de TVA dont un mouvement est le paiement ou le remboursement) : 48 contrôles sur 48 en
 -- production, le texte transmis identique au fichier, ses commentaires et les contrôles 48 à 50 retirés pour la
 -- même raison qu'au 04/10, et la requête finale masquant le message observé des contrôles 20 et 22.
+-- ÉTENDU LE 25/12/2026 (PATIENT-SQL-Q1 (A), la préparée n° 140 `refus_sans_tiers`, PAS APPLIQUÉE) : sous elle — son nom dans le corps
+-- de `regler_pieces_par_mouvement` —, les contrôles 20 et 22 attendent la pièce nommée par sa date (« du JJ/MM/AAAA », sinon « sans
+-- date ») et, pour le contre-sens, par son montant TTC entre parenthèses, jamais par son tiers ni son fichier ; sans elle, les mots
+-- d'hier. Le reste ne change pas ; refusSansTiers.sql éprouve ces mots, en toutes lettres, sur un dossier jetable.
 create temp table essai_reglement_groupe (controle text, observe text, ok boolean) on commit drop;
 
 do $$
@@ -72,6 +76,9 @@ declare
 
   tot numeric; p1 numeric; p2 numeric;
   parts_ab jsonb; parts_ac jsonb; parts_client jsonb; parts_essai jsonb;
+  -- La préparée n° 140 (`refus_sans_tiers`, PATIENT-SQL-Q1) en base : les refus 20 et 22 nomment la pièce sans son tiers.
+  sans_tiers boolean := exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.regler_pieces_par_mouvement(uuid, jsonb)')
+                                 and position('refus_sans_tiers' in p.prosrc) > 0);
 begin
   select lb.* into debit from lignes_bancaires lb
    where lb.dossier_id = dossier_test and lb.statut = 'non_rapprochee' and lb.montant <= -10
@@ -324,7 +331,12 @@ begin
       ('20. une part dans le mauvais sens, la somme juste', jsonb_build_array(
          jsonb_build_object('piece_id', piece_a.id, 'montant', debit.montant - 10),
          jsonb_build_object('piece_id', piece_b.id, 'montant', 10)),
-       'La part de la pièce « % » va dans le mauvais sens : une dépense se règle par une sortie, une recette par une entrée, un avoir à l''inverse.'),
+       case when sans_tiers
+         then 'La part de la pièce ' || case when piece_b.date_piece is null then 'sans date' else 'du ' || to_char(piece_b.date_piece, 'DD/MM/YYYY') end
+           || ' (' || case when piece_b.montant_ttc < 0 then '−' else '' end
+           || replace(to_char(abs(piece_b.montant_ttc), 'FM999999999990.00'), '.', ',') || ' €)'
+           || ' va dans le mauvais sens : une dépense se règle par une sortie, une recette par une entrée, un avoir à l''inverse.'
+         else 'La part de la pièce « % » va dans le mauvais sens : une dépense se règle par une sortie, une recette par une entrée, un avoir à l''inverse.' end),
       ('21. des parts qui ne font pas le mouvement', jsonb_build_array(
          jsonb_build_object('piece_id', piece_a.id, 'montant', -p1),
          jsonb_build_object('piece_id', piece_b.id, 'montant', -p2 - 0.01)),
@@ -363,8 +375,11 @@ begin
   reset role;
   insert into essai_reglement_groupe values ('22. une pièce sans montant lu', coalesce(code_recu, '?') || ' ' || coalesce(message, ''),
     not accepte and code_recu = '22023'
-    and message = 'La pièce « ' || coalesce(nullif(regexp_replace(trim(piece_b.tiers), '\s+', ' ', 'g'), ''), piece_b.nom_fichier)
-                  || ' » n''a pas de montant lu : saisis-le avant de la régler avec d''autres.');
+    and message = case when sans_tiers
+      then 'La pièce ' || case when piece_b.date_piece is null then 'sans date' else 'du ' || to_char(piece_b.date_piece, 'DD/MM/YYYY') end
+           || ' n''a pas de montant lu : saisis-le avant de la régler avec d''autres.'
+      else 'La pièce « ' || coalesce(nullif(regexp_replace(trim(piece_b.tiers), '\s+', ' ', 'g'), ''), piece_b.nom_fichier)
+                  || ' » n''a pas de montant lu : saisis-le avant de la régler avec d''autres.' end);
 
   -- ══ 23 à 28. Les mouvements que la base refuse ═══════════════════════════════════════════════════
   for obs in select unnest(array['23. mouvement rapproché d''une pièce', '24. mouvement affecté à une catégorie',
