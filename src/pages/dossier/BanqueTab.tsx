@@ -3748,7 +3748,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   // l'identifiant contredit le compte choisi — dits avant le clic, le bouton grisé, pour le CSV comme pour le PDF.
   const finDuFichier = ofxQif?.finDIdentifiant ?? null
   const refusCompte = refusDuCompte(compteImport)
-    ?? refusDuNomDuFichier(sourceFileName, compteImport, lignesExistantes, controlesReleves ?? [], lectureDesComptes)
+    ?? refusDuNomDuFichier(sourceFileName, compteImport, lignesExistantes, controlesReleves, lectureDesComptes)
     ?? (source === 'csv' ? refusDeLIdentifiant(finDuFichier, compteImport, lectureDesComptes) : null)
   // Le compte du relevé d'abord (relecture adverse du 18/12/2026) : tant qu'il n'est pas connu — deux comptes et aucun choisi, ou
   // les comptes pas encore lus —, `controlesDuCompte` est vide, et l'écran jugeait l'enchaînement contre aucun relevé : il disait
