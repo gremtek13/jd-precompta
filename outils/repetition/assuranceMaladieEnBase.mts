@@ -1159,8 +1159,11 @@ console.log('\n══ J. CE QUE L’ASSURANCE MALADIE DOIT, LE RESTE NON NUL (BO
       verdict(`J3. ${a.nom} : ce que l’écran dit — le payé à part (deux journées), le mois sans paiement, l’organisme sans paiement ; jamais « impayé »`,
         /40,00\s€ sur 2 journées comptables/.test(dits) && /05\/2026/.test(dits) && dits.includes(EN_FACE_DIT.facture_seul!) && !/impay/i.test(dits) ? 'DIT' : 'DÉFAUT', dits.slice(0, 600))
     }
+    // Au-delà du dernier lot (26/06) ET de la dernière journée importée (30/06) : les deux côtés manquent.
     const a = du({ du: '2026-03-02', au: '2026-07-31' })
-    verdict('J3. une fenêtre au-delà du dernier lot importé : non couverte, jamais un reste', a.etat === 'non_couvert' && a.cotes.join() === 'facture' ? 'DIT' : 'DÉFAUT', JSON.stringify(a).slice(0, 200))
+    verdict('J3. une fenêtre au-delà du dernier lot et de la dernière journée importés : non couverte des deux côtés, jamais un reste', a.etat === 'non_couvert' && a.cotes.join() === 'facture,paye' ? 'DIT' : 'DÉFAUT', JSON.stringify(a).slice(0, 200))
+    const b = du({ du: '2026-03-02', au: '2026-06-28' })
+    verdict('J3. une fenêtre au-delà du dernier lot seul (28/06) : non couverte côté facturé', b.etat === 'non_couvert' && b.cotes.join() === 'facture' ? 'DIT' : 'DÉFAUT', JSON.stringify(b).slice(0, 200))
     const partiel = duContrePaye({ facture: { imports: fa.imports, totaux: { ...fa.totaux, complete: false } }, paye: { imports: pa.imports, paiements: pa.paiements }, fenetre: fenetre!, aujourdHui: AUJOURDHUI })
     verdict('J3. le facturé lu en partie : muet, jamais 0', partiel.etat === 'lecture_partielle' ? 'DIT' : 'DÉFAUT', JSON.stringify(partiel))
   }
