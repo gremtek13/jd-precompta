@@ -473,7 +473,8 @@ describe('les essais de la base, rejoués en production', () => {
     // sous-transaction ; sans la migration, sa seule ligne dit « EN ATTENTE » ; il annule sa transaction.
     // Un de plus le même jour (VALID-RAPP-Q1, la préparée 75 `rapprochements_des_pieces_a_la_validation`) :
     // rapprochementsDesPiecesALaValidation sème un dossier jetable, ses pièces, ses mouvements et ses écritures, valide des exercices,
-    // passe outre des gardes pour poser une facture source et un bien sans nature, et falsifie la fonction et le déclencheur du filet.
+    // pose une balance reprise, passe outre des gardes pour poser une facture source, un bien sans nature et un bien repris, et
+    // falsifie la fonction et le déclencheur du filet.
     // Un de plus le même jour (VALID-RAPP-Q3, la préparée 76 `banque_propre_des_pieces`) : banquePropreDesPieces sème deux dossiers
     // jetables, leurs comptes bancaires, leurs pièces et leurs mouvements, y fait écrire le chef de cabinet sous la RLS, chaque
     // écriture dans sa sous-transaction, et falsifie la garde pour ses mutations ; sans la migration, sa seule ligne dit « EN ATTENTE ».

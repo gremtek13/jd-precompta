@@ -23,7 +23,12 @@
 -- ne s'y écrit, `horsDeLAvantOuverture`), d'un montant non nul (`ligneContrepartieBanque` n'écrit rien pour zéro), dont la pièce,
 -- du dossier, est de celles que la génération écrit (`piecesAComptabiliser`, src/lib/ecritures.ts) : VALIDÉE, d'un montant TTC non
 -- nul, qui n'est pas l'exemplaire d'une facture source (`exemplaireDUneSource` : son écriture est sans objet, sa facture compte la
--- vente), ni un bien du registre sans compte d'immobilisation (sa nature absente ou sans compte : la génération n'en écrit rien).
+-- vente), ni un bien du registre sans compte d'immobilisation (sa nature absente ou sans compte : la génération n'en écrit rien),
+-- ni un bien repris, acquis avant l'ouverture du dossier (`bienRepris` : la balance reprise le porte, la génération n'en écrit rien
+-- — relecture adverse du 25/12/2026 : le filet le retenait, et aucun préalable ne le disait avant le clic). Une pièce sans
+-- catégorie, ou d'une catégorie sans compte, reste jugée : la génération ne l'écrit pas, et l'écran la retient (`sans-categorie` ;
+-- en trésorerie, la concordance de la 2035). En engagement, une catégorie sans compte n'est qu'une attention de la Vue d'ensemble
+-- (`comptes-manquants`) : le refus d'ici la dit seul quand aucun relevé contrôlé ne finit le 31/12 (sinon `banque-au-releve-retenue`).
 -- Attendu : les lignes du brouillon qui citent le mouvement AVEC sa pièce, au compte de banque du mouvement
 -- (`compte_de_banque_du_mouvement`, MCB5 ; le compte du rôle `banque` pour un mouvement sans compte bancaire, comme
 -- `planDuMouvement`), à sa date, font son montant signé (le débit en plus, le crédit en moins) — la contrepartie de banque en
@@ -46,6 +51,13 @@
 -- (`exercices_valides_releves_des_pieces`) tire après ceux de la banque (261, 264) et des cotisations (329), avant celui des
 -- sorties (313), qui se veut le dernier.
 --
+-- SON ORDRE AVEC LA 76 (`banque_propre_des_pieces`, VALID-RAPP-Q3) : APRÈS ELLE. Rien ne l'impose à la base (ni l'une ni l'autre ne
+-- lit ce que l'autre pose), mais sans la 76 une pièce payée par un compte au 512 propre n'a jamais sa ligne de banque (la garde des
+-- comptes des pièces la refuse, 23514, et « Générer » avec elle pour tout le dossier) : la validation de son exercice se refuse ici,
+-- et ni « générer » ni « régénérer » ne la font — seul « annuler ce rapprochement » reste, et le mouvement, de nouveau à traiter,
+-- retient encore la validation tant qu'il n'est pas classé autrement (mesuré le 25/12/2026, outils/repetition/enBase.mts
+-- `--second-compte`, la 75 seule). La 76 d'abord, le remède que le refus nomme est possible.
+--
 -- Aucune instruction de retrait ni de vidage, aucune barre oblique inverse, aucune fonction remplacée : par l'outil.
 
 -- ══ 0. La garde de tête ══
@@ -54,6 +66,11 @@ declare
   v_corps text;
   v_f text;
 begin
+  -- LE DÉLAI D'ATTENTE D'UN VERROU, POSÉ EN PREMIER (la règle des n° 58 et 60) : la pose du déclencheur prend `exercices_valides`
+  -- en SHARE ROW EXCLUSIVE (mesuré sur une copie le 25/12/2026) jusqu'à la fin de la transaction. Sous un verrou qu'on ne lui cède
+  -- pas (une validation en cours), elle échoue entière au bout de trois secondes au lieu de faire attendre les validations
+  -- derrière elle, et se rejoue à un moment calme.
+  perform set_config('lock_timeout', '3s', true);
   if to_regprocedure('public.compte_de_banque_du_mouvement(uuid)') is null
      or to_regprocedure('public.compte_du_role(uuid, text)') is null
      or not exists (select 1 from pg_attribute a where a.attrelid = 'public.pieces'::regclass
@@ -124,6 +141,10 @@ begin
        and not exists (select 1 from public.immobilisations i
                          left join public.natures_immobilisation n on n.id = i.nature_id
                         where i.piece_id = p.id and i.dossier_id = v_dossier and n.compte_immobilisation is null)
+       -- Un bien repris, acquis avant l'ouverture du dossier (`bienRepris`, src/lib/amortissements.ts) : la balance reprise le
+       -- porte, la génération n'en écrit rien (`acquisitionsDesBiens`, son motif `repris`). Sans ouverture, aucun.
+       and not exists (select 1 from public.immobilisations i
+                        where i.piece_id = p.id and i.dossier_id = v_dossier and i.date_acquisition < v_ouverture)
      order by l.date, l.id
   loop
     v_banque := coalesce(public.compte_de_banque_du_mouvement(v_mouvement.id), public.compte_du_role(v_dossier, 'banque'));
@@ -149,7 +170,7 @@ end
 $$;
 revoke all on function public.garder_rapprochements_des_pieces_a_la_validation() from public, anon, authenticated, service_role;
 comment on function public.garder_rapprochements_des_pieces_a_la_validation() is
-  'Filet de la validation (VALID-RAPP-Q1) : à la fin de la transaction qui valide un exercice, chaque mouvement de l''exercice (pas avant l''ouverture du dossier, d''un montant non nul) rapproché d''une pièce que la génération écrit (validée, d''un TTC non nul, ni exemplaire d''une facture source, ni bien sans compte d''immobilisation) a, au brouillon, les lignes de cette pièce qui le citent, au compte de banque du mouvement et à sa date, pour son montant signé — sinon la validation se refuse : la ligne de banque manque, ou ne fait pas son montant. Tire après les filets de la banque (261, 264) et des cotisations (329), avant celui des sorties (313). La restauration (sous le rôle de l''API) ne se rejuge pas.';
+  'Filet de la validation (VALID-RAPP-Q1) : à la fin de la transaction qui valide un exercice, chaque mouvement de l''exercice (pas avant l''ouverture du dossier, d''un montant non nul) rapproché d''une pièce que la génération écrit (validée, d''un TTC non nul, ni exemplaire d''une facture source, ni bien sans compte d''immobilisation, ni bien repris avant l''ouverture) a, au brouillon, les lignes de cette pièce qui le citent, au compte de banque du mouvement et à sa date, pour son montant signé — sinon la validation se refuse : la ligne de banque manque, ou ne fait pas son montant. Tire après les filets de la banque (261, 264) et des cotisations (329), avant celui des sorties (313). La restauration (sous le rôle de l''API) ne se rejuge pas.';
 create constraint trigger exercices_valides_releves_des_pieces
   after insert on public.exercices_valides
   deferrable initially deferred
