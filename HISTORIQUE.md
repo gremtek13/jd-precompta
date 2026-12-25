@@ -62412,3 +62412,26 @@ Restent, pour le cabinet : un relevé importé sous le mauvais compte ne se rép
 Une passe neuve de la répétition en base (`node outils/repetition/lancer.mjs --revision <réplique>`) : un dossier BNC en trésorerie sans autre source que ses écritures libres, sous la session de chaque compte (le chef, un membre de l'équipe non affecté puis affecté, un client à toutes les cases, le chef d'un cabinet sans le module « Tenue »), chaque geste jugé par le module de l'écran puis passé par sa fonction. Joués : trois écritures libres (sous un poste avec une pièce citée, hors de la 2035, une retirée), une modification sous la version lue puis sur une version périmée ; la 2035 (`depensesCompteesSous`, `calculerDeclaration2035`), la balance du brouillon, l'écart déclaré et le FEC recalculés à la main ; la pièce citée supprimée, déplacée, son fichier remplacé ; le seuil, une décision par solde (une pièce et un document cités), son remplacement, un remplacement périmé, un solde périmé, une écriture passée après la décision (« à revoir », puis levée), la source citée supprimée, une conclusion de cycle, son remplacement, un second onglet, la revue (le chef seul), une note, le dossier permanent ; la validation de 2025 par la demande de Clôture, puis une écriture dans l'exercice figé, la modification et le retrait d'une figée, sa contre-passation (une fois, pas deux), les chiffres de 2026 qu'elle fait ; la frontière de la tenue sur les trois gestes, chaque refus confronté à SES mots (un refus de forme, levé avant les déclencheurs AFTER ROW d'OPT6, ne prouve rien). 82 verdicts, aucun écart de l'application hors de P3-INTEG (la pièce qu'une écriture figée cite change de fichier, l'empreinte reste intacte : la préparée 63, pas appliquée, attendu connu de la passe).
 Le défaut trouvé était du HARNAIS : le PostgREST de poche devinait le type d'un argument de `rpc` sur sa valeur, et un tableau VIDE partait en `'{}'` (un objet) vers un paramètre `jsonb` — `valider_exercice` disait « les libellés proposés des à-nouveaux sont illisibles » d'une demande juste, `conclure_cycle` « le programme de travail est illisible ». Les paramètres `json`/`jsonb` de la fonction se lisent désormais au catalogue (une fois par fonction) et reçoivent la valeur en JSON, comme PostgREST.
 La passe du praticien (--praticien) rejouée après la correction du faux : 176 gestes, 0 défaut.
+
+### 25/12/2026 — LA FACTURATION, EN BASE : L'ÉCRAN CONTRE LA BASE, GESTE PAR GESTE, SUR QUATRE DOSSIERS BASCULÉS
+
+(Agent architecte ; une copie de `c182_334`, hors du dépôt ; rien en production, aucune migration.) `outils/repetition/facturationEnBase.mts`
+(`lancer.mjs --facturation <réplique>`, `--graine`, `--attendus`) joue la facturation par les fonctions de l'application (lib/factures.ts,
+lib/devisEcriture.ts, les fonctions SQL des écrans sous le PostgREST de poche), sous le chef et sous un accès « Ventes », sur quatre dossiers
+basculés (exonéré, franchise, redevable, statut à préciser), et confronte à chaque geste ce que les modules de l'écran jugent avant le clic
+(l'ordre de FactureFormModal, FactureAvoirModal, DevisVue et de la fenêtre des encaissements) à ce que la base rend : les séries M et F, la
+chronologie du dossier (client seul) et de la série, la date à venir, vidée, de l'an dernier, le total négatif, le taux hors du statut, la
+ligne à 0 % d'un redevable, la mention de TVA, l'adresse et l'échéance d'une entreprise, le statut à préciser ; la remise (sans motif,
+au-delà du brut, deux batteries tirées : 30 factures à plusieurs taux, 25 aux prix à six décimales et quantités à trois) ; l'avoir (avant sa
+facture, partiel, au-delà, du reste, du client, d'une ligne remisée au prorata, d'une ligne au prix négatif, après encaissement entier, de
+l'an dernier) ; le devis, l'acompte (30 %, 60 puis 50 %, 100 %), la finale, la remise refusée sur la chaîne d'un devis ; l'encaissement
+(plafond, demain, répartition fausse, espèces sur un crédit, le crédit cité, sans « Banque », après un avoir total), le classement, le retrait
+d'un classé, la déclaration (une transmission acceptée posée en superutilisateur), la contre-passation jamais déclarée et déclarée, l'impayé
+qui cite son débit ; vingt factures remisées réparties par `repartitionProposee` puis soldées au centime à chaque taux ; « Écrire » les ventes
+(`etatsDesVentesFacturees`, `argumentsDuGeste`), plus rien à écrire ensuite ; un brouillon supprimé, une validée qui ne se supprime pas.
+**287 gestes, aucun défaut** (graine 20261225) : 240 passent, 44 refus dits avant le clic, trois règles d'écran connues (l'échéance d'une
+facture à une entreprise). Les mots diffèrent sans défaut sur deux refus : la mention de TVA (l'écran dit `refusDeLaMentionTva`, la base
+son rang 16) et la remise sur un acompte (la base refuse d'abord toute retouche d'un acompte). **Vu, pour le cabinet (FACT-ANTIDATE-Q1)** :
+le cabinet valide aujourd'hui une facture datée du 30 décembre de l'an dernier (M2025-0001), et son avoir de même ; seule une date à venir
+ou d'avant la plus récente de sa série annuelle se refuse, rien ne dit une date de délivrance passée de plusieurs jours. Non joués : la
+facture reprise (l'import) et la validation de l'exercice, que enBase.mts joue.
