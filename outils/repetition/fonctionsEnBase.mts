@@ -21,7 +21,10 @@
 //     node outils/repetition/lancer.mjs --fonctions postgresql://postgres@127.0.0.1:<port>/<base>
 //
 // L'outil REFUSE une base nommée `postgres` (jamais la production) : il écrit. Il pose en superutilisateur un cabinet jetable,
-// ses comptes, deux dossiers et un accès client, puis appelle les fonctions comme le navigateur (ou Resend) les appelle.
+// ses comptes, trois dossiers et leurs accès client, puis appelle les fonctions comme le navigateur (ou Resend) les appelle.
+// Jouées : receive-email, extract-piece, send-email, create-client-access, create-team-member, agent-comptable, et depuis le
+// 25/12/2026 plateforme-agreee (la plateforme du client simulée, AFNOR XP Z12-013 non lue : les formes de contratsFonctions.ts),
+// superpdp-credentials, superpdp-emit et superpdp-sync (Super PDP simulée), sur un troisième dossier redevable, basculé.
 // Le récit : HISTORIQUE.md, « LES EDGE FUNCTIONS EN BASE ».
 import { spawnSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
@@ -34,6 +37,7 @@ import {
 } from '../../src/test/fonctionsEdge'
 import { REGLE_D_UN_PROJET_NEUF, jugementDuService } from '../../src/test/regleDuService'
 import { mentionTva } from '../../src/lib/statutTva'
+import { messageRecu } from '../../src/test/cdarRecu'
 
 const adresse = process.argv.find((a) => a.startsWith('postgresql://'))
 if (!adresse || /\/postgres(\?|$)/.test(adresse)) throw new Error('fonctionsEnBase : une réplique, jamais une base `postgres`')
@@ -476,7 +480,7 @@ requete(`insert into auth.users (id, email) values ('${VENDEUR.id}', '${VENDEUR.
   insert into memberships (user_id, dossier_id, role, email, droit_dossier, droit_ventes) values ('${VENDEUR.id}', '${D}', 'client', '${VENDEUR.email}', true, true);`)
 const envoisDuJour = (d: string) => Number(requete(`select coalesce((select nombre from envois_du_jour where dossier_id = '${d}' and jour = (now() at time zone 'Europe/Paris')::date), 0)`))
 const journalDesEnvois = (type: string) => json<{ type: string; facture_id: string | null; devis_id: string | null; envoye_par: string; resend_id: string | null; issue_inconnue: boolean; destinataire: string }[]>(
-  `select coalesce(json_agg(json_build_object('type', type, 'facture_id', facture_id, 'devis_id', devis_id, 'envoye_par', envoye_par, 'resend_id', resend_id, 'issue_inconnue', issue_inconnue, 'destinataire', destinataire)), '[]') from emails_envoyes where dossier_id = '${D}' and type = '${type}'`)
+  `select coalesce(json_agg(json_build_object('type', type, 'facture_id', facture_id, 'devis_id', devis_id, 'envoye_par', envoye_par, 'resend_id', resend_id, 'issue_inconnue', issue_inconnue, 'destinataire', destinataire) order by created_at, id), '[]') from emails_envoyes where dossier_id = '${D}' and type = '${type}'`)
 async function envoyer(cle: string, appel: string, qui: Qui | 'vendeur', corps: Record<string, unknown>, attendu: { statut: number; type?: string; repondreA?: string | null; document?: { facture_id?: string; devis_id?: string } }) {
   const avant = envoisDuJour(D)
   const nb = envoyes.length
@@ -623,6 +627,492 @@ const AC = 'agent-comptable'
   const appels = appelsAuModele
   const b = await appeler(AC, duNavigateur(AC, 'chef', { dossierId: D, message: 'Encore ?' }))
   juger('ac-plafond', AC, 'le plafond de blocage du cabinet dépassé', [...b.refusDeLaBase, ...(b.statut === 402 && appelsAuModele === appels ? [] : [`statut ${b.statut} ${b.texte.slice(0, 160)}, ${appelsAuModele - appels} appel(s) au modèle`])], '402, aucun appel au modèle', true)
+}
+
+// ── 6. plateforme-agreee : la plateforme du client, simulée ──────────────────────────────────────────────────────────────
+// Un troisième dossier, redevable, au SIREN des statuts reçus d'exemple (src/test/cdarRecu.ts) : une facture à une entreprise s'y
+// transmet, et un refus (210) de son acheteur s'y rattache. La plateforme parle le connecteur « afnor » que la fonction attend
+// (`/oauth/token`, `/afnor/v1/healthcheck`, `/afnor/v1/flows/search`, `/afnor/v1/flows/<id>?docType=…`, `POST /afnor/v1/flows`),
+// celle des scénarios de src/test/contratsFonctions.ts (`connexionPlateforme`, `plateformeDesAchats`, `refusALire`).
+const PA = 'plateforme-agreee'
+const D3 = uuid('003', 3)
+const CODE3 = `fonctions-trois-${RUN}`
+const SIRET3 = '12345678200010'
+const SIREN_ACHETEUR = '987654324'
+const HOTE_PA = 'pa.plateforme-fictive.fr'
+const SECRET_PA = `secret-plateforme-${RUN}`
+const ACHETEUR = { id: uuid('001', 6), email: `acheteur-${RUN}@repetition.invalid`, jeton: `jeton-acheteur-${RUN}` }
+monde.sessions[ACHETEUR.jeton] = ACHETEUR.id
+requete(`insert into auth.users (id, email) values ('${ACHETEUR.id}', '${ACHETEUR.email}');
+  insert into dossiers (id, nom, cabinet_id, code_email, code_naf, siret, denomination_imprimee, adresse, statut_tva) values
+    ('${D3}', 'FONCTIONS TROIS ${RUN}', '${CABINET}', '${CODE3}', '69.20Z', '${SIRET3}', 'Atelier fictif SARL', '3 rue Fictive 75003 Paris', 'redevable');`)
+{
+  const b = sous(COMPTES.chef.id, `update dossiers set ventes_par_les_factures = true where id = '${D3}' returning id;`)
+  exiger(b.ok, `la bascule du troisième dossier (${b.ok ? '' : b.refus})`)
+}
+requete(`insert into memberships (user_id, dossier_id, role, email, droit_dossier, droit_ventes) values ('${VENDEUR.id}', '${D3}', 'client', '${VENDEUR.email}', true, true);
+  insert into memberships (user_id, dossier_id, role, email, droit_dossier, droit_achats) values ('${ACHETEUR.id}', '${D3}', 'client', '${ACHETEUR.email}', true, true);`)
+const AUJOURDHUI = requete(`select (now() at time zone 'Europe/Paris')::date`)
+function factureDuTroisieme(n: number): { id: string; numero: string } {
+  const r = sous(COMPTES.chef.id, `select x.facture_id || '|' || x.numero from enregistrer_facture('${D3}', null, ${js({
+    type: 'facture', type_client: 'assujetti', tiers_nom: 'Client Démo Industries', tiers_siren: SIREN_ACHETEUR, tiers_adresse: '9 avenue Fictive 69001 Lyon',
+    date_emission: AUJOURDHUI, date_echeance: requete(`select ('${AUJOURDHUI}'::date + 30)::text`),
+    mentions_legales: 'Pénalités de retard au taux de 10 %, indemnité forfaitaire pour frais de recouvrement de 40 €.',
+    emetteur_nom: 'Atelier fictif SARL', emetteur_siret: SIRET3, emetteur_adresse: '3 rue Fictive 75003 Paris',
+    montant_ht: 100 * n, montant_tva: 20 * n, montant_ttc: 120 * n, contact_id: null, nature_operation: 'services',
+  })}, ${js([{ designation: `Prestation fictive ${n}`, quantite: n, prix_unitaire_ht: 100, taux_tva: 20 }])}, true) x;`)
+  exiger(r.ok, `la facture ${n} du troisième dossier (${r.ok ? '' : r.refus})`)
+  const [id, numero] = (r as { sortie: string }).sortie.split('|')
+  return { id, numero }
+}
+const F_DEPOT = factureDuTroisieme(1)
+const F_INCONNUE = factureDuTroisieme(2)
+const F_VENDEUR = factureDuTroisieme(3)
+const F_SUPERPDP = factureDuTroisieme(4)
+
+// La plateforme : ce qu'elle a reçu (les dépôts, sous leur identifiant de suivi), ce qu'elle rend (les achats), ses pannes.
+const xmlDAchat = (numero: string, siren: string) => `<?xml version="1.0" encoding="UTF-8"?>
+<rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100">
+<rsm:ExchangedDocument><ram:ID>${numero}</ram:ID><ram:TypeCode>380</ram:TypeCode></rsm:ExchangedDocument>
+<rsm:SupplyChainTradeTransaction><ram:ApplicableHeaderTradeAgreement>
+<ram:SellerTradeParty><ram:Name>Fournisseur fictif</ram:Name></ram:SellerTradeParty>
+<ram:BuyerTradeParty><ram:Name>Acheteur fictif</ram:Name><ram:SpecifiedLegalOrganization><ram:ID schemeID="0002">${siren}</ram:ID></ram:SpecifiedLegalOrganization></ram:BuyerTradeParty>
+</ram:ApplicableHeaderTradeAgreement></rsm:SupplyChainTradeTransaction></rsm:CrossIndustryInvoice>`
+// Les dates des flux, fixées au lancement : une plateforme rend la même date d'un flux à chaque demande.
+const T0_PA = Date.now()
+const ilYA = (minutes: number) => new Date(T0_PA - minutes * 60_000).toISOString()
+interface AchatSimule { xml: string; lisible: boolean }
+const achats = new Map<string, AchatSimule>([
+  ['achat-1', { xml: xmlDAchat(`FA-${RUN}-1`, SIRET3.slice(0, 9)), lisible: true }],
+  ['achat-2', { xml: xmlDAchat(`FA-${RUN}-1`, SIRET3.slice(0, 9)), lisible: true }], // le même fichier sous un autre flux
+  ['achat-3', { xml: xmlDAchat(`FA-${RUN}-3`, SIRET3.slice(0, 9)), lisible: false }],
+  ['achat-4', { xml: xmlDAchat(`FA-${RUN}-4`, '552100554'), lisible: true }], // adressée à une autre entreprise
+])
+const fluxDAchat = (id: string, minutes: number) => ({
+  flowId: id, flowType: 'SupplierInvoice', flowDirection: 'In', flowSyntax: 'CII', name: `facture-${id}.xml`,
+  acknowledgement: { status: 'Ok' }, submittedAt: ilYA(minutes + 1), updatedAt: ilYA(minutes),
+})
+const depots = new Map<string, { info: { trackingId: string; sha256: string; name: string }; octets: Uint8Array; flowId: string }>()
+const pannesPa = { depot: false as boolean, jetonsRefuses: 0, jetons: 0 }
+let statutsRecus: { flowId: string; xml: string }[] = []
+const jetonPa = `jeton-pa-${RUN}`
+monde.hotes[HOTE_PA] = async (r) => {
+  const u = new URL(r.url)
+  if (u.pathname === '/oauth/token') {
+    const basic = /^Basic (.+)$/.exec(r.headers.get('Authorization') ?? '')?.[1]
+    const corps = new URLSearchParams(await r.text())
+    const secret = basic ? decodeURIComponent(Buffer.from(basic, 'base64').toString('utf8').split(':')[1] ?? '') : corps.get('client_secret')
+    if (secret !== SECRET_PA) { pannesPa.jetonsRefuses++; return Response.json({ error: 'invalid_client' }, { status: 401 }) }
+    pannesPa.jetons++
+    return Response.json({ access_token: jetonPa, token_type: 'Bearer', expires_in: 3600 })
+  }
+  if (r.headers.get('Authorization') !== `Bearer ${jetonPa}`) return Response.json({ errorCode: 'MISSING_TOKEN' }, { status: 401 })
+  if (u.pathname === '/afnor/v1/healthcheck') return Response.json({ status: 'UP' })
+  if (r.method === 'POST' && u.pathname === '/afnor/v1/flows/search') {
+    const demande = (await r.json()) as { where?: { flowType?: string[]; trackingId?: string; updatedAfter?: string } }
+    if (demande.where?.trackingId) {
+      const d = depots.get(demande.where.trackingId)
+      return Response.json({ results: d ? [{ flowId: d.flowId, trackingId: d.info.trackingId, flowType: 'CustomerInvoice', flowDirection: 'Out', flowSyntax: 'CII', acknowledgement: { status: 'Ok' }, submittedAt: ilYA(2), updatedAt: ilYA(1) }] : [] })
+    }
+    const types = demande.where?.flowType ?? []
+    const apres = demande.where?.updatedAfter ? Date.parse(demande.where.updatedAfter) : -Infinity
+    const resultats = [
+      ...(types.includes('SupplierInvoice') ? [...achats.keys()].map((id, i) => fluxDAchat(id, 120 - i)) : []),
+      ...(types.includes('CustomerInvoiceLC') ? statutsRecus.map((s) => ({ flowId: s.flowId, flowType: 'CustomerInvoiceLC', flowDirection: 'In', flowSyntax: 'CDAR', acknowledgement: { status: 'Ok' }, submittedAt: ilYA(91), updatedAt: ilYA(90) })) : []),
+    ].filter((f) => Date.parse(f.updatedAt) > apres)
+    return Response.json({ results: resultats })
+  }
+  if (r.method === 'POST' && u.pathname === '/afnor/v1/flows') {
+    const formulaire = await r.formData()
+    const info = JSON.parse(String(formulaire.get('flowInfo'))) as { trackingId: string; sha256: string; name: string }
+    const fichier = formulaire.get('file') as Blob
+    const flowId = `depot-${depots.size + 1}`
+    depots.set(info.trackingId, { info, octets: new Uint8Array(await fichier.arrayBuffer()), flowId })
+    // L'issue inconnue : la plateforme reçoit la facture, puis sa réponse se perd (un 503).
+    if (pannesPa.depot) return Response.json({ errorCode: 'SERVICE_UNAVAILABLE' }, { status: 503 })
+    return Response.json({ flowId }, { status: 201 })
+  }
+  const m = /^\/afnor\/v1\/flows\/([^/]+)$/.exec(u.pathname)
+  if (r.method === 'GET' && m) {
+    const id = decodeURIComponent(m[1])
+    const doc = u.searchParams.get('docType')
+    const achat = achats.get(id)
+    if (achat) {
+      if (doc === 'Metadata') return Response.json(fluxDAchat(id, 100))
+      if (doc === 'Original') return new Response(achat.xml, { headers: { 'Content-Type': 'application/xml' } })
+      if (doc === 'ReadableView') return achat.lisible ? new Response(`%PDF-1.4\n% achat ${id}\n%%EOF\n`, { headers: { 'Content-Type': 'application/pdf' } }) : Response.json({}, { status: 404 })
+    }
+    const statut = statutsRecus.find((s) => s.flowId === id)
+    if (statut && doc === 'Original') return new Response(statut.xml, { headers: { 'Content-Type': 'application/xml' } })
+  }
+  return Response.json({ errorCode: 'NOT_FOUND' }, { status: 404 })
+}
+const enCorps = (qui: Qui | 'vendeur' | 'acheteur', corps: unknown) => {
+  const jeton = qui === 'vendeur' ? VENDEUR.jeton : qui === 'acheteur' ? ACHETEUR.jeton : COMPTES[qui].jeton
+  return new Request(`${URL_PROJET}/functions/v1/${PA}`, { method: 'POST', headers: { apikey: CLE_PUBLIABLE, Authorization: `Bearer ${jeton}`, 'Content-Type': 'application/json' }, body: JSON.stringify(corps) })
+}
+interface ConnexionEnBase { client_secret: string; ecrite_par: string | null; created_by: string | null; updated_at: string; recherche_depuis: string | null; derniere_recuperation: string | null; cycle_vie_depuis: string | null; cycle_vie_lu_le: string | null; url_flux: string }
+const connexionPa = () => json<ConnexionEnBase | null>(`select coalesce((select to_json(c) from (select client_secret, ecrite_par, created_by, to_json(updated_at)#>>'{}' as updated_at, to_json(recherche_depuis)#>>'{}' as recherche_depuis, to_json(derniere_recuperation)#>>'{}' as derniere_recuperation,
+  to_json(cycle_vie_depuis)#>>'{}' as cycle_vie_depuis, to_json(cycle_vie_lu_le)#>>'{}' as cycle_vie_lu_le, url_flux from connexions_plateformes where dossier_id = '${D3}') c), 'null')`)
+/** Le secret jamais dans une réponse, ni dans un journal de la fonction. */
+const fuiteDuSecret = (texte: string) => [texte, ...monde.journaux.map((j) => j.texte)].some((t) => t.includes(SECRET_PA)) ? ['le secret dans une réponse ou un journal'] : []
+const ENREGISTREMENT_PA = { action: 'enregistrer', dossierId: D3, nom: 'Plateforme fictive', url_flux: `https://${HOTE_PA}/afnor`, url_jeton: `https://${HOTE_PA}/oauth/token`, client_id: `client-${RUN}`, client_secret: SECRET_PA }
+let versionPa = ''
+{
+  const r = await appeler(PA, enCorps('chef', ENREGISTREMENT_PA))
+  const c = connexionPa()
+  const fautes = [...r.refusDeLaBase, ...fuiteDuSecret(r.texte)]
+  const vue = (r.json as { connexion?: { version?: string; ecrite_par_le_cabinet?: unknown } } | undefined)?.connexion
+  if (r.statut !== 200 || !vue) fautes.push(`statut ${r.statut} ${r.texte.slice(0, 200)}`)
+  if (!c) fautes.push('aucune connexion en base')
+  else {
+    if (c.client_secret !== SECRET_PA) fautes.push('le secret n’est pas celui saisi')
+    if (c.ecrite_par !== COMPTES.chef.id) fautes.push(`écrite par ${c.ecrite_par} (l’attestation n’a pas pris)`)
+    if (c.created_by !== COMPTES.chef.id) fautes.push(`créée par ${c.created_by}`)
+    versionPa = c.updated_at
+  }
+  if (/avertissement/.test(r.texte)) fautes.push(`avertissement : ${r.texte.slice(0, 200)}`)
+  juger('pa-enregistrer', PA, 'enregistrer la connexion (le chef)', fautes, '200, le secret en base et jamais rendu, `ecrite_par` attesté au chef par `attester_connexion_plateforme`')
+}
+{
+  const r = await appeler(PA, enCorps('vendeur', { action: 'statut', dossierId: D3 }))
+  const fautes = [...r.refusDeLaBase, ...fuiteDuSecret(r.texte)]
+  if (r.statut !== 200 || !(r.json as { connexion?: unknown }).connexion) fautes.push(`statut ${r.statut} ${r.texte.slice(0, 160)}`)
+  juger('pa-statut-vendeur', PA, 'le statut, par le client « Ventes »', fautes, '200, la connexion sans son secret')
+  const a = await appeler(PA, enCorps('acheteur', { action: 'statut', dossierId: D3 }))
+  juger('pa-statut-acheteur', PA, 'le statut, par un accès « Achats » sans « Ventes »', [...a.refusDeLaBase, ...(a.statut === 404 ? [] : [`statut ${a.statut}`])], '404, rien lu', true)
+}
+{
+  const jetons = pannesPa.jetons
+  const r = await appeler(PA, enCorps('chef', { action: 'tester', dossierId: D3 }))
+  const fautes = [...r.refusDeLaBase, ...fuiteDuSecret(r.texte)]
+  if (r.statut !== 200 || (r.json as { ok?: unknown }).ok !== true) fautes.push(`statut ${r.statut} ${r.texte.slice(0, 160)}`)
+  if (pannesPa.jetons !== jetons + 1) fautes.push('le jeton n’a pas été obtenu par le secret en base')
+  juger('pa-tester', PA, 'tester la connexion (le chef)', fautes, '200, le jeton obtenu par le secret lu en base, santé et recherche acceptées')
+}
+let jusquaPa: string | null = null
+{
+  const r = await appeler(PA, enCorps('chef', { action: 'lister', dossierId: D3 }))
+  const corps = r.json as { flux?: { id: string }[]; complete?: boolean; jusqua?: string | null; version?: string }
+  const fautes = [...r.refusDeLaBase]
+  if (r.statut !== 200 || corps.flux?.length !== 4 || corps.complete !== true || corps.version !== versionPa) fautes.push(`statut ${r.statut} ${r.texte.slice(0, 200)}`)
+  jusquaPa = corps.jusqua ?? null
+  if (!jusquaPa) fautes.push('aucun point de reprise rendu')
+  juger('pa-lister', PA, 'lister les factures (le chef)', fautes, '200, quatre achats, complet, la version de la connexion lue en base')
+}
+{
+  const r = await appeler(PA, enCorps('chef', { action: 'retenir', dossierId: D3, version: versionPa, jusqua: jusquaPa }))
+  const c = connexionPa()!
+  const fautes = [...r.refusDeLaBase]
+  if (r.statut !== 200) fautes.push(`statut ${r.statut} ${r.texte.slice(0, 200)}`)
+  if (!c.recherche_depuis || Date.parse(c.recherche_depuis) !== Date.parse(jusquaPa!)) fautes.push(`recherche_depuis ${c.recherche_depuis} au lieu de ${jusquaPa}`)
+  if (!c.derniere_recuperation) fautes.push('derniere_recuperation non posée')
+  if (c.updated_at !== versionPa) fautes.push('la version de la connexion a changé (le point de reprise n’est pas une configuration)')
+  juger('pa-retenir', PA, 'retenir le point de reprise', fautes, `200, recherche_depuis posé au point rendu, derniere_recuperation posée, la version inchangée`)
+  const avant = c.recherche_depuis
+  const recul = await appeler(PA, enCorps('chef', { action: 'retenir', dossierId: D3, version: versionPa, jusqua: ilYA(60 * 24 * 30) }))
+  const apres = connexionPa()!.recherche_depuis
+  juger('pa-retenir-recul', PA, 'retenir un point plus ancien', [...recul.refusDeLaBase, ...(recul.statut === 200 && apres === avant ? [] : [`statut ${recul.statut}, ${avant} → ${apres}`])], '200, le point de reprise ne recule pas')
+  const perime = await appeler(PA, enCorps('chef', { action: 'retenir', dossierId: D3, version: '2020-01-01T00:00:00+00:00', jusqua: jusquaPa }))
+  juger('pa-retenir-perime', PA, 'retenir sous une version périmée', [...perime.refusDeLaBase, ...(perime.statut === 409 && connexionPa()!.recherche_depuis === avant ? [] : [`statut ${perime.statut}`])], '409 « perimee », rien écrit', true)
+}
+interface PieceDuFlux { id: string; source: string; statut: string; type: string; uploaded_by: string; chemin: string; lisible: string | null; empreinte: string; objet: boolean; objet_lisible: boolean; age_s: number }
+const piecesDuFlux = (flux: string) => json<PieceDuFlux[]>(`select coalesce(json_agg(json_build_object('id', p.id, 'source', p.source, 'statut', p.statut, 'type', p.type_piece, 'uploaded_by', p.uploaded_by,
+  'chemin', p.storage_path, 'lisible', p.lisible_path, 'empreinte', p.storage_hash, 'age_s', extract(epoch from now() - p.created_at)::int,
+  'objet', exists (select 1 from storage.objects o where o.bucket_id = 'pieces' and o.name = p.storage_path),
+  'objet_lisible', exists (select 1 from storage.objects o where o.bucket_id = 'pieces' and o.name = p.lisible_path))), '[]')
+  from pieces p where p.dossier_id = '${D3}' and p.flux_hote = '${HOTE_PA}' and p.flux_id = '${flux}'`)
+const objetsDuTroisieme = () => compter(`storage.objects where bucket_id = 'pieces' and name like '${D3}/%'`)
+const piecesDuTroisieme = () => compter(`pieces where dossier_id = '${D3}'`)
+async function recevoir(cle: string, appel: string, qui: 'chef' | 'acheteur', flux: string, attendu: { issue: string; lisible?: boolean }) {
+  const pieces = piecesDuTroisieme()
+  const objets = objetsDuTroisieme()
+  const r = await appeler(PA, enCorps(qui, { action: 'recevoir_achat', dossierId: D3, version: versionPa, flowId: flux }))
+  const corps = r.json as { issue?: string; piece_id?: string; sans_lisible?: boolean }
+  const fautes = [...r.refusDeLaBase, ...fuiteDuSecret(r.texte)]
+  if (r.statut !== 200 || corps.issue !== attendu.issue) fautes.push(`statut ${r.statut} ${r.texte.slice(0, 200)}`)
+  if (attendu.issue === 'recue') {
+    const p = piecesDuFlux(flux)
+    const octets = new TextEncoder().encode(achats.get(flux)!.xml)
+    if (p.length !== 1) fautes.push(`${p.length} pièce(s) du flux`)
+    else {
+      const x = p[0]
+      const auteur = qui === 'chef' ? COMPTES.chef.id : ACHETEUR.id
+      if (x.id !== corps.piece_id) fautes.push('la pièce rendue n’est pas celle en base')
+      if (x.source !== 'plateforme' || x.statut !== 'a_valider' || x.type !== 'achat' || x.uploaded_by !== auteur) fautes.push(`pièce ${JSON.stringify(x)}`)
+      if (x.empreinte !== sha(octets)) fautes.push('l’empreinte n’est pas celle de l’original')
+      if (!cleDuDossier(D3, 'txt').test(x.chemin) || !x.objet) fautes.push(`original ${x.chemin}, objet ${x.objet}`)
+      if (attendu.lisible) { if (!x.lisible || !cleDuDossier(D3, 'pdf').test(x.lisible) || !x.objet_lisible) fautes.push(`version lisible ${x.lisible}, objet ${x.objet_lisible}`) }
+      else if (x.lisible !== null || corps.sans_lisible !== true) fautes.push(`version lisible ${x.lisible} alors que la plateforme n’en rend pas`)
+      if (x.age_s < 0 || x.age_s > 300) fautes.push(`created_at à ${x.age_s} s`)
+    }
+    const attenduObjets = objets + (attendu.lisible ? 2 : 1)
+    if (objetsDuTroisieme() !== attenduObjets) fautes.push(`${objetsDuTroisieme() - objets} objet(s) de plus au seau`)
+  } else {
+    if (piecesDuTroisieme() !== pieces) fautes.push(`${piecesDuTroisieme() - pieces} pièce(s) de plus`)
+    if (objetsDuTroisieme() !== objets) fautes.push(`${objetsDuTroisieme() - objets} objet(s) de plus au seau`)
+  }
+  juger(cle, PA, appel, fautes, attendu.issue === 'recue'
+    ? `200 « recue », la pièce « à valider » écrite par le serveur (source plateforme, auteur ${qui === 'chef' ? 'le chef' : 'l’accès « Achats »'}), l’original en .txt${attendu.lisible ? ' et la version lisible en .pdf' : ', sans version lisible'} au seau`
+    : `200 « ${attendu.issue} », ni pièce ni objet`)
+}
+await recevoir('pa-recevoir-chef', 'recevoir un achat (le chef)', 'chef', 'achat-1', { issue: 'recue', lisible: true })
+await recevoir('pa-deja-recue', 'recevoir le même flux', 'chef', 'achat-1', { issue: 'deja_recue' })
+await recevoir('pa-doublon', 'recevoir le même fichier sous un autre flux', 'chef', 'achat-2', { issue: 'doublon' })
+await recevoir('pa-recevoir-acheteur', 'recevoir un achat (l’accès « Achats »)', 'acheteur', 'achat-3', { issue: 'recue', lisible: false })
+await recevoir('pa-autre-entreprise', 'recevoir un achat adressé à une autre entreprise', 'acheteur', 'achat-4', { issue: 'autre_entreprise' })
+{
+  const avant = connexionPa()!
+  const r = await appeler(PA, enCorps('acheteur', { action: 'lister_achats', dossierId: D3 }))
+  const corps = r.json as { flux?: { id: string; deja_recue: boolean }[] }
+  const recues = (corps.flux ?? []).filter((f) => f.deja_recue).map((f) => f.id).sort().join(',')
+  const fautes = [...r.refusDeLaBase, ...fuiteDuSecret(r.texte)]
+  if (r.statut !== 200 || recues !== 'achat-1,achat-3') fautes.push(`statut ${r.statut}, déjà reçues : ${recues} ${r.texte.slice(0, 160)}`)
+  if (connexionPa()!.recherche_depuis !== avant.recherche_depuis) fautes.push('le point de reprise du cabinet a bougé')
+  juger('pa-lister-achats', PA, 'lister les achats (l’accès « Achats »)', fautes, '200, « déjà reçue » lu en base pour achat-1 et achat-3, le point de reprise du cabinet intact')
+  const v = await appeler(PA, enCorps('vendeur', { action: 'recevoir_achat', dossierId: D3, version: versionPa, flowId: 'achat-4' }))
+  juger('pa-recevoir-vendeur', PA, 'recevoir un achat (le client « Ventes », sans « Achats »)', [...v.refusDeLaBase, ...(v.statut === 404 ? [] : [`statut ${v.statut}`])], '404, rien lu ni écrit', true)
+  const l = await appeler(PA, enCorps('acheteur', { action: 'lister', dossierId: D3 }))
+  juger('pa-lister-acheteur', PA, '« lister » (au cabinet seul), par l’accès « Achats »', [...l.refusDeLaBase, ...(l.statut === 404 ? [] : [`statut ${l.statut}`])], '404', true)
+}
+interface TransmissionEnBase { id: string; etat: string; canal: string; hote: string | null; flux_id: string | null; sha256: string | null; cree_par: string | null; detail: string | null }
+const transmissionsDe = (facture: string) => json<TransmissionEnBase[]>(`select coalesce(json_agg(json_build_object('id', id, 'etat', etat, 'canal', canal, 'hote', hote, 'flux_id', flux_id, 'sha256', sha256, 'cree_par', cree_par, 'detail', detail) order by cree_le), '[]') from transmissions_factures where facture_id = '${facture}'`)
+async function deposer(cle: string, appel: string, qui: 'chef' | 'vendeur', facture: { id: string; numero: string }, attendu: { etat: 'depose' | 'envoi' }) {
+  const nbDepots = depots.size
+  const r = await appeler(PA, enCorps(qui, { action: 'deposer', dossierId: D3, version: versionPa, factureId: facture.id }))
+  const t = transmissionsDe(facture.id)
+  const fautes = [...r.refusDeLaBase, ...fuiteDuSecret(r.texte)]
+  if (r.statut !== 200) fautes.push(`statut ${r.statut} ${r.texte.slice(0, 300)}`)
+  if (depots.size !== nbDepots + 1) fautes.push(`${depots.size - nbDepots} dépôt(s) reçu(s) par la plateforme`)
+  if (t.length !== 1) fautes.push(`${t.length} transmission(s) en base`)
+  else {
+    const x = t[0]
+    const recu = depots.get(x.id)
+    if (!recu) fautes.push('la plateforme n’a pas reçu l’identifiant de suivi de la transmission réservée (elle n’était pas réservée avant l’envoi ?)')
+    else {
+      if (x.sha256 !== sha(recu.octets) || recu.info.sha256 !== x.sha256) fautes.push('l’empreinte en base n’est pas celle du fichier reçu')
+      if (!new TextDecoder().decode(recu.octets).includes(`<ram:ID>${facture.numero}</ram:ID>`)) fautes.push('le CII reçu ne porte pas le numéro de la facture')
+      if (attendu.etat === 'depose' && x.flux_id !== recu.flowId) fautes.push(`flux ${x.flux_id} au lieu de ${recu.flowId}`)
+    }
+    if (x.etat !== attendu.etat || x.canal !== 'plateforme' || x.hote !== HOTE_PA) fautes.push(`transmission ${JSON.stringify(x)}`)
+    if (x.cree_par !== (qui === 'chef' ? COMPTES.chef.id : VENDEUR.id)) fautes.push(`cree_par ${x.cree_par}`)
+    if (attendu.etat === 'envoi' && (x.flux_id !== null || !x.detail)) fautes.push(`issue inconnue mal dite : ${JSON.stringify(x)}`)
+  }
+  juger(cle, PA, appel, fautes, attendu.etat === 'depose'
+    ? `200, la transmission réservée avant l’envoi (son identifiant reçu comme identifiant de suivi), « depose » au flux rendu, l’empreinte du CII reçu, cree_par ${qui === 'chef' ? 'le chef' : 'le client « Ventes »'}`
+    : '200, la plateforme a répondu 503 : la transmission reste « envoi », sans flux, son détail dit l’issue inconnue')
+  return t[0]
+}
+await deposer('pa-deposer', 'déposer une facture validée (le chef)', 'chef', F_DEPOT, { etat: 'depose' })
+{
+  const nbDepots = depots.size
+  const r = await appeler(PA, enCorps('chef', { action: 'deposer', dossierId: D3, version: versionPa, factureId: F_DEPOT.id }))
+  const fautes = [...r.refusDeLaBase.filter((x) => !/23505/.test(x))]
+  if (r.statut !== 409 || (r.json as { deja?: unknown }).deja !== true) fautes.push(`statut ${r.statut} ${r.texte.slice(0, 200)}`)
+  if (depots.size !== nbDepots) fautes.push('un second dépôt parti chez la plateforme')
+  if (transmissionsDe(F_DEPOT.id).length !== 1) fautes.push('une seconde transmission')
+  juger('pa-deposer-deux', PA, 'déposer la même facture une seconde fois', fautes, '409 « deja » : l’index unique des transmissions actives refuse la réservation (23505), rien ne part', true)
+}
+pannesPa.depot = true
+const tInconnue = await deposer('pa-issue-inconnue', 'déposer, la réponse de la plateforme perdue (503)', 'chef', F_INCONNUE, { etat: 'envoi' })
+pannesPa.depot = false
+{
+  const r = await appeler(PA, enCorps('chef', { action: 'suivre', dossierId: D3, transmissionId: tInconnue?.id }))
+  const t = transmissionsDe(F_INCONNUE.id)
+  const fautes = [...r.refusDeLaBase]
+  if (r.statut !== 200) fautes.push(`statut ${r.statut} ${r.texte.slice(0, 200)}`)
+  if (t.length !== 1 || t[0].etat !== 'accepte' || t[0].flux_id !== depots.get(t[0].id)?.flowId) fautes.push(`transmission ${JSON.stringify(t)}`)
+  juger('pa-suivre', PA, 'suivre le dépôt à l’issue inconnue', fautes, '200, retrouvé par son identifiant de suivi : « envoi » → « accepte », son flux posé (le déclencheur accepte l’avancée)')
+  const encore = await appeler(PA, enCorps('chef', { action: 'suivre', dossierId: D3, transmissionId: t[0]?.id }))
+  juger('pa-suivre-fini', PA, 'suivre une transmission acceptée', [...encore.refusDeLaBase, ...(encore.statut === 200 && transmissionsDe(F_INCONNUE.id)[0]?.etat === 'accepte' ? [] : [`statut ${encore.statut}`])], '200, rien ne change')
+}
+await deposer('pa-deposer-vendeur', 'déposer une facture (le client « Ventes »)', 'vendeur', F_VENDEUR, { etat: 'depose' })
+{
+  // Le refus (210) de l'acheteur, sur la facture déposée : le message d'exemple, remis au numéro et aux dates de la facture.
+  const jour = AUJOURDHUI.replaceAll('-', '')
+  statutsRecus = [{
+    flowId: `statut-210-${RUN}`,
+    xml: messageRecu('refus-210.xml').replaceAll('F2027-0042', F_DEPOT.numero).replaceAll('20271001091500', `${jour}000100`)
+      .replaceAll('20271001000000', `${jour}000000`).replaceAll('20271008143000', `${jour}000200`),
+  }]
+  const r = await appeler(PA, enCorps('chef', { action: 'relever', dossierId: D3 }))
+  const lus = json<{ code: string; facture_id: string | null; lu_par: string; hote: string; flux_id: string }[]>(`select coalesce(json_agg(json_build_object('code', code, 'facture_id', facture_id, 'lu_par', lu_par, 'hote', hote, 'flux_id', flux_id)), '[]') from statuts_factures_recus where dossier_id = '${D3}'`)
+  const c = connexionPa()!
+  const fautes = [...r.refusDeLaBase]
+  if (r.statut !== 200 || (r.json as { complete?: unknown }).complete !== true || (r.json as { erreur_reprise?: unknown }).erreur_reprise !== null) fautes.push(`statut ${r.statut} ${r.texte.slice(0, 300)}`)
+  if (lus.length !== 1 || lus[0].code !== '210' || lus[0].facture_id !== F_DEPOT.id || lus[0].lu_par !== COMPTES.chef.id || lus[0].hote !== HOTE_PA) fautes.push(`statuts ${JSON.stringify(lus)} ${r.texte.slice(0, 300)}`)
+  if (!c.cycle_vie_depuis || !c.cycle_vie_lu_le) fautes.push(`cycle_vie_depuis ${c.cycle_vie_depuis}, lu le ${c.cycle_vie_lu_le}`)
+  juger('pa-relever', PA, 'relever les statuts (un refus 210)', fautes, '200, le statut écrit une fois, rattaché à la facture par son numéro, son année et le SIREN figé, `lu_par` le chef ; le point de reprise des statuts posé')
+  const depuis = c.cycle_vie_depuis
+  const encore = await appeler(PA, enCorps('vendeur', { action: 'relever', dossierId: D3, depuisLeDebut: true }))
+  const n = compter(`statuts_factures_recus where dossier_id = '${D3}'`)
+  juger('pa-relever-deux', PA, 'relever depuis le début (le client « Ventes »)', [...encore.refusDeLaBase.filter((x) => !/23505/.test(x)), ...(encore.statut === 200 && n === 1 && connexionPa()!.cycle_vie_depuis === depuis ? [] : [`statut ${encore.statut}, ${n} statut(s), ${depuis} → ${connexionPa()!.cycle_vie_depuis}`])], '200, le statut reconnu (déjà lu), aucun second, le point de reprise inchangé')
+}
+{
+  const pieces = piecesDuTroisieme()
+  const r = await appeler(PA, enCorps('chef', { action: 'telecharger', dossierId: D3, version: versionPa, flowId: 'achat-4', document: 'original' }))
+  const contenu = (r.json as { contenu?: string }).contenu
+  const fautes = [...r.refusDeLaBase]
+  if (r.statut !== 200 || !contenu || Buffer.from(contenu, 'base64').toString('utf8') !== achats.get('achat-4')!.xml) fautes.push(`statut ${r.statut} ${r.texte.slice(0, 200)}`)
+  if (piecesDuTroisieme() !== pieces) fautes.push('une pièce écrite par un téléchargement')
+  juger('pa-telecharger', PA, 'télécharger un original (le chef)', fautes, '200, l’original rendu à l’octet, rien écrit')
+}
+{
+  const r = await appeler(PA, enCorps('chef', { action: 'repartir', dossierId: D3, version: versionPa }))
+  const c = connexionPa()!
+  juger('pa-repartir', PA, 'repartir du début', [...r.refusDeLaBase, ...(r.statut === 200 && c.recherche_depuis === null && c.derniere_recuperation !== null && c.updated_at === versionPa ? [] : [`statut ${r.statut}, ${JSON.stringify(c)}`])], '200, recherche_depuis effacé, la dernière récupération et la version gardées')
+}
+{
+  // Le client « Ventes » réenregistre la connexion (EC-Q4) : la base efface l'auteur, et la réception par l'accès « Achats » se ferme.
+  const r = await appeler(PA, enCorps('vendeur', { ...ENREGISTREMENT_PA, nom: 'Plateforme fictive du client', client_secret: '' }))
+  const c = connexionPa()!
+  const fautes = [...r.refusDeLaBase, ...fuiteDuSecret(r.texte)]
+  if (r.statut !== 200) fautes.push(`statut ${r.statut} ${r.texte.slice(0, 200)}`)
+  if (c.ecrite_par !== null || c.client_secret !== SECRET_PA) fautes.push(`écrite par ${c.ecrite_par}, secret ${c.client_secret === SECRET_PA ? 'gardé' : 'changé'}`)
+  juger('pa-enregistrer-vendeur', PA, 'réenregistrer sous un autre nom, secret gardé (le client « Ventes »)', fautes, '200, le secret gardé, l’auteur effacé par la base (la configuration a changé)')
+  versionPa = c.updated_at
+  const l = await appeler(PA, enCorps('acheteur', { action: 'lister_achats', dossierId: D3 }))
+  juger('pa-achats-hors-du-cabinet', PA, 'lister les achats sur une connexion écrite par un client', [...l.refusDeLaBase, ...(l.statut === 409 && (l.json as { raison?: string }).raison === 'connexion_hors_du_cabinet' ? [] : [`statut ${l.statut} ${l.texte.slice(0, 160)}`])], '409 « connexion_hors_du_cabinet », rien chez la plateforme', true)
+  const vol = await appeler(PA, enCorps('vendeur', { ...ENREGISTREMENT_PA, url_jeton: 'https://ailleurs.exemple-fictif.fr/oauth/token', client_secret: '' }))
+  juger('pa-adresse-changee', PA, 'une adresse des jetons changée sans ressaisir le secret', [...vol.refusDeLaBase, ...(vol.statut === 400 && connexionPa()!.url_flux === ENREGISTREMENT_PA.url_flux && connexionPa()!.updated_at === versionPa ? [] : [`statut ${vol.statut}`])], '400, rien écrit : le secret ne part pas vers une adresse pour laquelle il n’a pas été saisi', true)
+}
+
+// ── 7. superpdp-credentials, superpdp-emit, superpdp-sync : Super PDP, simulée ──────────────────────────────────────────────
+// Le même troisième dossier, après la plateforme du client : ses identifiants, la facture déjà déposée par la plateforme (une
+// transmission active, tous canaux confondus), une facture neuve envoyée et actualisée, deux factures importées. Super PDP parle
+// comme les scénarios de contratsFonctions.ts (`superPdp`, `superPdpQuiRecoit`).
+const SPC = 'superpdp-credentials'
+const SPE = 'superpdp-emit'
+const SPS = 'superpdp-sync'
+const SECRET_SP = `secret-superpdp-${RUN}`
+const jetonSp = `jeton-superpdp-${RUN}`
+const etatSp = { envoyees: [] as { externe: string; xml: string }[], recue202: false, validations: 0 }
+monde.hotes['api.superpdp.tech'] = async (r) => {
+  const u = new URL(r.url)
+  if (u.pathname === '/oauth2/token') {
+    return new URLSearchParams(await r.text()).get('client_secret') === SECRET_SP
+      ? Response.json({ access_token: jetonSp }) : Response.json({ error: 'invalid_client' }, { status: 401 })
+  }
+  // Le validateur se demande sans jeton, comme superpdp-emit l'appelle (et comme `superPdpQuiRecoit` le sert).
+  if (r.method === 'POST' && u.pathname === '/v1.beta/validation_reports') { etatSp.validations++; return Response.json({ data: [{ is_valid: true, subreports: [] }] }) }
+  if (r.headers.get('Authorization') !== `Bearer ${jetonSp}`) return Response.json({ error: 'unauthorized' }, { status: 401 })
+  if (r.method === 'POST' && u.pathname === '/v1.beta/invoices') {
+    etatSp.envoyees.push({ externe: u.searchParams.get('external_id') ?? '', xml: await r.text() })
+    return Response.json({ id: 43 }, { status: 201 })
+  }
+  if (r.method === 'GET' && u.pathname === '/v1.beta/invoices') return Response.json({ data: [{ id: 7, direction: 'in' }, { id: 8, direction: 'out' }], has_after: false })
+  if (u.pathname === '/v1.beta/invoices/43') {
+    return Response.json({ id: 43, events: [
+      { id: 1, status_code: 'fr:200', status_text: 'Déposée', created_at: ilYA(30) },
+      ...(etatSp.recue202 ? [{ id: 2, status_code: 'fr:202', status_text: 'Reçue', created_at: ilYA(10) }] : []),
+    ] })
+  }
+  const detail = /^\/v1\.beta\/invoices\/([78])$/.exec(u.pathname)
+  if (detail) {
+    const achat = detail[1] === '7'
+    return Response.json({ id: Number(detail[1]), direction: achat ? 'in' : 'out', en_invoice: {
+      number: `SP-${RUN}-${detail[1]}`, issue_date: AUJOURDHUI, seller: { name: achat ? 'Fournisseur Super PDP fictif' : 'Atelier fictif SARL' }, buyer: { name: achat ? 'Atelier fictif SARL' : 'Client Super PDP fictif' },
+      totals: { total_without_vat: '10.00', total_vat_amount: { value: '2.00', currency_code: 'EUR' }, total_with_vat: '12.00' },
+    } })
+  }
+  return Response.json({ error: 'introuvable' }, { status: 404 })
+}
+const versSp = (slug: string, qui: Qui | 'vendeur' | 'acheteur', corps: unknown) => {
+  const jeton = qui === 'vendeur' ? VENDEUR.jeton : qui === 'acheteur' ? ACHETEUR.jeton : COMPTES[qui].jeton
+  return new Request(`${URL_PROJET}/functions/v1/${slug}`, { method: 'POST', headers: { apikey: CLE_PUBLIABLE, Authorization: `Bearer ${jeton}`, 'Content-Type': 'application/json' }, body: JSON.stringify(corps) })
+}
+const identifiantsSp = () => json<{ client_id: string; client_secret: string; updated_at: string } | null>(`select coalesce((select to_json(c) from (select client_id, client_secret, to_json(updated_at)#>>'{}' as updated_at from superpdp_credentials where dossier_id = '${D3}') c), 'null')`)
+const fuiteSp = (texte: string) => [texte, ...monde.journaux.map((j) => j.texte)].some((t) => t.includes(SECRET_SP)) ? ['le secret Super PDP dans une réponse ou un journal'] : []
+{
+  const avant = await appeler(SPC, versSp(SPC, 'chef', { dossierId: D3, action: 'status' }))
+  juger('spc-statut-vide', SPC, 'le statut, aucun identifiant', [...avant.refusDeLaBase, ...(avant.statut === 200 && (avant.json as { configured?: unknown }).configured === false ? [] : [`statut ${avant.statut} ${avant.texte.slice(0, 160)}`])], '200 « configured: false », lu en base')
+  const r = await appeler(SPC, versSp(SPC, 'chef', { dossierId: D3, action: 'save', client_id: `client-sp-${RUN}`, client_secret: SECRET_SP }))
+  const c = identifiantsSp()
+  juger('spc-save', SPC, 'enregistrer les identifiants (le chef)', [...r.refusDeLaBase, ...fuiteSp(r.texte), ...(r.statut === 200 && c?.client_secret === SECRET_SP ? [] : [`statut ${r.statut} ${r.texte.slice(0, 200)}, ${c ? 'secret autre' : 'aucune ligne'}`])], '200, la ligne écrite par l’upsert sur la clé primaire, le secret jamais rendu')
+  const v = await appeler(SPC, versSp(SPC, 'vendeur', { dossierId: D3, action: 'save', client_id: `client-sp-${RUN}-bis`, client_secret: SECRET_SP }))
+  const c2 = identifiantsSp()
+  juger('spc-save-vendeur', SPC, 'les réenregistrer (le client « Ventes », EC-Q4)', [...v.refusDeLaBase, ...fuiteSp(v.texte), ...(v.statut === 200 && c2?.client_id === `client-sp-${RUN}-bis` && compter(`superpdp_credentials where dossier_id = '${D3}'`) === 1 ? [] : [`statut ${v.statut} ${v.texte.slice(0, 200)}, ${JSON.stringify(c2?.client_id)}`])], '200, la même ligne mise à jour (conflit sur la clé primaire), une seule')
+  const a = await appeler(SPC, versSp(SPC, 'acheteur', { dossierId: D3, action: 'status' }))
+  juger('spc-acheteur', SPC, 'le statut, par l’accès « Achats »', [...a.refusDeLaBase, ...(a.statut === 404 ? [] : [`statut ${a.statut}`])], '404', true)
+  const s = await appeler(SPC, versSp(SPC, 'vendeur', { dossierId: D3, action: 'status' }))
+  juger('spc-statut', SPC, 'le statut (le client « Ventes »)', [...s.refusDeLaBase, ...fuiteSp(s.texte), ...(s.statut === 200 && (s.json as { configured?: unknown }).configured === true ? [] : [`statut ${s.statut}`])], '200 « configured: true », sans le secret')
+}
+{
+  // La réception par l'accès « Achats » se ferme devant Super PDP configurée (le cabinet a réécrit la connexion, attestée).
+  const e = await appeler(PA, enCorps('chef', { ...ENREGISTREMENT_PA, nom: 'Plateforme fictive', client_secret: '' }))
+  exiger(e.statut === 200 && connexionPa()?.ecrite_par === COMPTES.chef.id, `la connexion réenregistrée par le chef (${e.statut} ${e.texte.slice(0, 160)})`)
+  const l = await appeler(PA, enCorps('acheteur', { action: 'lister_achats', dossierId: D3 }))
+  juger('pa-achats-superpdp', PA, 'lister les achats, Super PDP configurée', [...l.refusDeLaBase, ...(l.statut === 409 && (l.json as { raison?: string }).raison === 'superpdp' ? [] : [`statut ${l.statut} ${l.texte.slice(0, 160)}`])], '409 « superpdp », lu en base sous la clé du service', true)
+}
+const factureSp = (id: string) => json<{ superpdp_invoice_id: number | null; superpdp_dernier_statut: string | null }>(`select json_build_object('superpdp_invoice_id', superpdp_invoice_id, 'superpdp_dernier_statut', superpdp_dernier_statut) from factures_emises where id = '${id}'`)
+const evenementsSp = (id: string) => compter(`facture_superpdp_events where facture_id = '${id}'`)
+{
+  const envoyees = etatSp.envoyees.length
+  const r = await appeler(SPE, versSp(SPE, 'chef', { dossierId: D3, factureId: F_VENDEUR.id, action: 'envoyer' }))
+  const fautes = [...r.refusDeLaBase.filter((x) => !/23505/.test(x))]
+  if (r.statut !== 409 || (r.json as { deja?: unknown }).deja !== true) fautes.push(`statut ${r.statut} ${r.texte.slice(0, 200)}`)
+  if (etatSp.envoyees.length !== envoyees || transmissionsDe(F_VENDEUR.id).length !== 1) fautes.push('envoyée par Super PDP, ou une seconde transmission')
+  juger('spe-deja-deposee', SPE, 'envoyer une facture déjà déposée par la plateforme du client', fautes, '409 « deja » : la réservation refusée par l’index des transmissions actives, tous canaux (23505), rien d’envoyé', true)
+}
+{
+  // La facture que son acheteur a refusée (le 210 relevé plus haut) : la garde des transmissions refuse sa réservation (23514).
+  const envoyees = etatSp.envoyees.length
+  const r = await appeler(SPE, versSp(SPE, 'chef', { dossierId: D3, factureId: F_DEPOT.id, action: 'envoyer' }))
+  const garde = r.refusDeLaBase.filter((x) => !/^transmissions_factures 23514 Une facture refusée ou rejetée/.test(x))
+  const fautes = [...garde]
+  if (r.statut < 400 || !/refusée ou rejetée/.test(r.texte)) fautes.push(`statut ${r.statut} ${r.texte.slice(0, 200)}`)
+  if (etatSp.envoyees.length !== envoyees || transmissionsDe(F_DEPOT.id).length !== 1) fautes.push('envoyée par Super PDP, ou une seconde transmission')
+  juger('spe-refusee', SPE, 'envoyer une facture refusée par son acheteur (210)', fautes, `${r.statut}, la garde de la base refuse la réservation (23514) et la fonction le dit à ses mots ; rien d’envoyé`, true)
+}
+{
+  const r = await appeler(SPE, versSp(SPE, 'chef', { dossierId: D3, factureId: F_SUPERPDP.id, action: 'envoyer' }))
+  const t = transmissionsDe(F_SUPERPDP.id)
+  const f = factureSp(F_SUPERPDP.id)
+  const fautes = [...r.refusDeLaBase, ...fuiteSp(r.texte)]
+  if (r.statut !== 200 || (r.json as { superpdp_invoice_id?: unknown }).superpdp_invoice_id !== 43 || /avertissement/.test(r.texte)) fautes.push(`statut ${r.statut} ${r.texte.slice(0, 300)}`)
+  const envoi = etatSp.envoyees.at(-1)
+  if (!envoi || envoi.externe !== F_SUPERPDP.id || !envoi.xml.includes(`<ram:ID>${F_SUPERPDP.numero}</ram:ID>`)) fautes.push('Super PDP n’a pas reçu le CII de la facture')
+  if (t.length !== 1 || t[0].canal !== 'superpdp' || t[0].etat !== 'depose' || t[0].flux_id !== '43' || t[0].cree_par !== COMPTES.chef.id || (envoi && t[0].sha256 !== sha(new TextEncoder().encode(envoi.xml)))) fautes.push(`transmission ${JSON.stringify(t)}`)
+  if (f.superpdp_invoice_id !== 43 || f.superpdp_dernier_statut !== 'fr:200') fautes.push(`la facture porte ${JSON.stringify(f)} (la garde de la facture figée refuse-t-elle ces colonnes ?)`)
+  if (evenementsSp(F_SUPERPDP.id) !== 1) fautes.push(`${evenementsSp(F_SUPERPDP.id)} événement(s) gardé(s)`)
+  juger('spe-envoyer', SPE, 'envoyer une facture validée (le chef)', fautes, '200, la transmission réservée puis « depose » au numéro 43, son empreinte celle du CII reçu ; la facture figée reçoit son numéro et son dernier statut ; l’événement gardé')
+}
+{
+  etatSp.recue202 = true
+  const r = await appeler(SPE, versSp(SPE, 'vendeur', { dossierId: D3, factureId: F_SUPERPDP.id, action: 'actualiser' }))
+  const t = transmissionsDe(F_SUPERPDP.id)
+  const fautes = [...r.refusDeLaBase]
+  if (r.statut !== 200 || (r.json as { dernier_statut?: unknown }).dernier_statut !== 'fr:202') fautes.push(`statut ${r.statut} ${r.texte.slice(0, 200)}`)
+  if (evenementsSp(F_SUPERPDP.id) !== 2) fautes.push(`${evenementsSp(F_SUPERPDP.id)} événement(s) (l’upsert qui ignore les doublons ?)`)
+  if (factureSp(F_SUPERPDP.id).superpdp_dernier_statut !== 'fr:202') fautes.push(`dernier statut ${factureSp(F_SUPERPDP.id).superpdp_dernier_statut}`)
+  if (t[0]?.etat !== 'accepte') fautes.push(`transmission ${t[0]?.etat}`)
+  juger('spe-actualiser', SPE, 'actualiser (le client « Ventes »)', fautes, '200, « fr:202 » : deux événements (le premier ignoré au conflit), le dernier statut sur la facture, la transmission « accepte »')
+  const a = await appeler(SPE, versSp(SPE, 'acheteur', { dossierId: D3, factureId: F_SUPERPDP.id, action: 'actualiser' }))
+  juger('spe-acheteur', SPE, 'actualiser, par l’accès « Achats »', [...a.refusDeLaBase, ...(a.statut === 404 ? [] : [`statut ${a.statut}`])], '404', true)
+}
+interface PieceSp { id: number; source: string; type: string; statut: string; tiers: string | null; ttc: number | null; objet: boolean; chemin: string; age_s: number }
+const piecesSp = () => json<PieceSp[]>(`select coalesce(json_agg(json_build_object('id', p.superpdp_invoice_id, 'source', p.source, 'type', p.type_piece, 'statut', p.statut, 'tiers', p.tiers, 'ttc', p.montant_ttc, 'chemin', p.storage_path,
+  'age_s', extract(epoch from now() - p.created_at)::int, 'objet', exists (select 1 from storage.objects o where o.bucket_id = 'pieces' and o.name = p.storage_path)) order by p.superpdp_invoice_id), '[]') from pieces p where p.dossier_id = '${D3}' and p.superpdp_invoice_id is not null`)
+{
+  const r = await appeler(SPS, versSp(SPS, 'chef', { dossierId: D3 }))
+  const p = piecesSp()
+  const fautes = [...r.refusDeLaBase, ...fuiteSp(r.texte)]
+  if (r.statut !== 200 || (r.json as { importees?: unknown }).importees !== 2) fautes.push(`statut ${r.statut} ${r.texte.slice(0, 300)}`)
+  if (p.length !== 2) fautes.push(`${p.length} pièce(s) Super PDP`)
+  for (const x of p) {
+    if (x.source !== 'superpdp' || x.statut !== 'a_valider' || x.type !== (x.id === 7 ? 'achat' : 'vente') || x.ttc !== 12 || !x.objet || !cleDuDossier(D3, 'txt').test(x.chemin) || x.age_s > 300) fautes.push(`pièce ${JSON.stringify(x)}`)
+  }
+  juger('sps-importer', SPS, 'synchroniser (le chef)', fautes, '200, deux pièces « à valider » (7 en achat, 8 en vente), leur résumé au seau sous une clé tirée au hasard, created_at de la base')
+  const encore = await appeler(SPS, versSp(SPS, 'chef', { dossierId: D3 }))
+  juger('sps-rejeu', SPS, 'synchroniser de nouveau', [...encore.refusDeLaBase, ...(encore.statut === 200 && (encore.json as { importees?: unknown }).importees === 0 && piecesSp().length === 2 ? [] : [`statut ${encore.statut} ${encore.texte.slice(0, 200)}`])], '200, rien de réimporté (les numéros lus en base, en entier)')
+  const v = await appeler(SPS, versSp(SPS, 'vendeur', { dossierId: D3 }))
+  juger('sps-vendeur', SPS, 'synchroniser, par le client « Ventes » (au cabinet seul)', [...v.refusDeLaBase, ...(v.statut === 403 || v.statut === 404 ? [] : [`statut ${v.statut}`])], `${v.statut}, rien importé`, true)
+}
+{
+  const r = await appeler(SPC, versSp(SPC, 'chef', { dossierId: D3, action: 'remove' }))
+  juger('spc-remove', SPC, 'retirer les identifiants (le chef)', [...r.refusDeLaBase, ...(r.statut === 200 && identifiantsSp() === null ? [] : [`statut ${r.statut}`])], '200, la ligne retirée')
+  const p = await appeler(PA, enCorps('chef', { action: 'retirer', dossierId: D3 }))
+  juger('pa-retirer', PA, 'retirer la connexion à la plateforme (le chef)', [...p.refusDeLaBase, ...(p.statut === 200 && connexionPa() === null && compter(`statuts_factures_recus where dossier_id = '${D3}'`) === 1 ? [] : [`statut ${p.statut}`])], '200, la connexion retirée, les statuts gardés')
 }
 
 // ── Le bilan ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
