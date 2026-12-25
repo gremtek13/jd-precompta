@@ -14,7 +14,9 @@
 // `--sauvegarde`, chaque dossier de la base sauvegardé, supprimé, restauré et comparé table par table (sauvegardeEnBase.mts) ;
 // `--ereporting`, l'e-reporting d'un redevable, l'écran contre la base, sous libfaketime au 05/11/2027 (ereportingEnBase.mts) ;
 // `--jour-j`, le document du jour J rejoué étape par étape (jourJEnBase.mts) ; `--bien-repris-et-deux-comptes`, le bien repris d'un
-// praticien et deux comptes au 512 partagé dès 2025, de la reprise à la validation de 2026 (bienReprisEtDeuxComptesEnBase.mts).
+// praticien et deux comptes au 512 partagé dès 2025, de la reprise à la validation de 2026 (bienReprisEtDeuxComptesEnBase.mts) ;
+// `--assurance-maladie`, les paiements NOEMIE, leur association au relevé, le facturé des bordereaux et les contrôles d'un
+// praticien de santé, de l'import à la restauration, sous libfaketime en février 2027 (assuranceMaladieEnBase.mts).
 // Toutes les passes d'un coup, chacune sur une copie neuve et sous l'horloge voulue : veille.sh (mode d'emploi en tête).
 //
 // Le client de la base (src/lib/supabase.ts, qui lève sans variables d'environnement) est remplacé, à la résolution, par le
@@ -23,7 +25,8 @@
 import { pathToFileURL } from 'node:url'
 import { runnerImport } from 'vite'
 
-const outil = process.argv.includes('--bien-repris-et-deux-comptes') ? './bienReprisEtDeuxComptesEnBase.mts'
+const outil = process.argv.includes('--assurance-maladie') ? './assuranceMaladieEnBase.mts'
+  : process.argv.includes('--bien-repris-et-deux-comptes') ? './bienReprisEtDeuxComptesEnBase.mts'
   : process.argv.includes('--imports') ? './importsEnBase.mts'
   : process.argv.includes('--revision') ? './revisionEnBase.mts'
   : process.argv.includes('--facturation') ? './facturationEnBase.mts'
