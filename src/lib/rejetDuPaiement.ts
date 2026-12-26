@@ -2,9 +2,10 @@ import { paiementNet, seuilAlignement } from './alignementBanque'
 import { ecartEnJours, libelleExploitable } from './appariementBanque'
 import { formatDate, formatMoney } from './format'
 import { montantRetenu } from './montantRetenu'
+import { partageDansLesMoteurs, type PartsPersonnelles } from './partsPersonnellesDesMoteurs'
 import { centimesParDate, cleDuPaiement, rattachementsTresorerie, type PaiementDePiece, type PaiementParLeReleve, type PaiementsDesPieces } from './rattachement'
 import { rejetAccepte, resteARegler } from './reglementGroupe'
-import type { CompteBancaireSiDemande, LigneBancaire, ModeComptable, Piece } from './types'
+import type { Categorie, CompteBancaireSiDemande, LigneBancaire, ModeComptable, Piece } from './types'
 
 // LE PAIEMENT REJETÉ, PUIS REPRIS (REJET-Q1, tranchée par le cabinet le 01/11/2026 : « l'ouvrir », sur la recommandation).
 //
@@ -179,10 +180,15 @@ export interface DateComptee {
 
 export type EffetDuPaiement =
   | { mode: 'engagement'; avant: EtatDuPaiement; apres: EtatDuPaiement }
-  | { mode: 'tresorerie'; montantRetenu: null; avant: EtatDuPaiement; apres: EtatDuPaiement }
+  // Ce que la 2035 fait de la pièce ne se tire pas de son montant retenu, ou n'est pas connu : la raison, dite à la place des
+  // chiffres par exercice — jamais un chiffre que le moteur ne compte pas.
+  | { mode: 'tresorerie'; montantRetenu: null; raison: string; avant: EtatDuPaiement; apres: EtatDuPaiement }
   | {
     mode: 'tresorerie'
+    /** Ce que la 2035 compte de la pièce entière : son montant retenu, ou sa charge déductible quand une part personnelle est posée. */
     montantRetenu: number
+    /** Vrai quand ce montant est la charge déductible, la part personnelle retranchée. */
+    partPersonnelleRetranchee: boolean
     avant: EtatDuPaiement
     apres: EtatDuPaiement
     /** Chaque exercice où la pièce compte, avant ou après le geste, et ce qu'elle y compte, en euros. */
@@ -208,9 +214,45 @@ function datesComptees(piece: Piece, montant: number, paiements: readonly Pick<L
 }
 
 /**
+ * Ce que la 2035 retranche ou écarte d'une pièce avant de la répartir par date, comme `calculerDeclaration2035`
+ * (lib/declaration2035.ts) : la pièce d'un bien du registre (sa dotation compte, jamais son paiement), la pièce sans poste,
+ * la part personnelle (`partageDansLesMoteurs`). Une lecture qui manque (nulle) : rien ne se calcule, la raison le dit.
+ */
+export interface ContexteDeLa2035 {
+  categories: readonly Pick<Categorie, 'id' | 'poste_2035'>[]
+  /** Les parts personnelles des pièces lues (`partsPersonnellesPourLesMoteurs`) ; nulles : pas lues. */
+  partsPersonnelles: PartsPersonnelles | null
+  /** Les pièces qui justifient un bien du registre ; nulles : les biens pas lus en entier. */
+  piecesDesBiens: ReadonlySet<string> | null
+}
+
+type MontantDeLa2035 = { montant: number; partPersonnelleRetranchee: boolean } | { raison: string }
+
+function montantDeLa2035(piece: Piece, assujettiTva: boolean, contexte: ContexteDeLa2035): MontantDeLa2035 {
+  const sansEffet = 'ce que ce geste y change ne se dit pas ici.'
+  if (contexte.piecesDesBiens === null) return { raison: `Les biens du registre n’ont pas été lus en entier : ${sansEffet}` }
+  if (contexte.piecesDesBiens.has(piece.id)) {
+    return { raison: 'La pièce justifie un bien du registre : la 2035 compte sa dotation, jamais son paiement, et ce geste n’y change rien.' }
+  }
+  const montant = montantRetenu(piece, assujettiTva)
+  if (montant == null) return { raison: 'Le montant retenu de la pièce n’est pas lu : la 2035 ne la compte pas, et ce geste n’y change rien.' }
+  const categorie = piece.categorie_id ? contexte.categories.find((c) => c.id === piece.categorie_id) : undefined
+  if (piece.categorie_id && !categorie) return { raison: `La catégorie de la pièce n’a pas été lue : ${sansEffet}` }
+  // Sans poste, la 2035 l'écarte (ou la range en prix de cession) : aucun chiffre d'un poste ne se dit.
+  if (!categorie?.poste_2035) return { raison: `La pièce n’a pas de poste de la 2035 : ${sansEffet}` }
+  if (contexte.partsPersonnelles === null) return { raison: `La part personnelle des pièces n’a pas été lue : ${sansEffet}` }
+  const partage = partageDansLesMoteurs(piece, contexte.partsPersonnelles, assujettiTva)
+  if (partage.etat === 'refusee') return { raison: `${partage.refus} La 2035 ne compte pas la pièce, et ce geste n’y change rien.` }
+  return partage.etat === 'partagee'
+    ? { montant: partage.chargeCentimes / 100, partPersonnelleRetranchee: true }
+    : { montant, partPersonnelleRetranchee: false }
+}
+
+/**
  * Ce que le rapprochement de ce mouvement change à la pièce : où et pour combien la 2035 la compte, exercice par exercice
  * et date par date, et son état de paiement — calculé par les moteurs (`centimesParDate`, la somme signée des paiements,
- * chacun à sa date), sur ses paiements avant et après. En engagement, la pièce compte à sa facture : seul son état change.
+ * chacun à sa date), sur ses paiements avant et après, et sur ce que la 2035 retient de la pièce (`contexte`, sans défaut).
+ * En engagement, la pièce compte à sa facture : seul son état change.
  */
 export function effetDuPaiementAjoute(
   piece: Piece,
@@ -218,6 +260,7 @@ export function effetDuPaiementAjoute(
   ligne: Pick<LigneBancaire, 'id' | 'date' | 'montant'>,
   mode: ModeComptable,
   assujettiTva: boolean,
+  contexte: ContexteDeLa2035,
 ): EffetDuPaiement {
   const avantListe = autresPaiements(paiementsDeLaPiece, ligne.id)
   // Triés comme `paiementsDesPieces` les trie (par date, le relevé d'abord) : la répartition des centimes en dépend.
@@ -227,15 +270,16 @@ export function effetDuPaiementAjoute(
   const avant = etatDuPaiement(piece, avantListe)
   const apres = etatDuPaiement(piece, apresListe)
   if (mode === 'engagement') return { mode, avant, apres }
-  const montant = montantRetenu(piece, assujettiTva)
-  if (montant == null) return { mode, montantRetenu: null, avant, apres }
+  const retenu = montantDeLa2035(piece, assujettiTva, contexte)
+  if ('raison' in retenu) return { mode, montantRetenu: null, raison: retenu.raison, avant, apres }
+  const montant = retenu.montant
   const datesAvant = datesComptees(piece, montant, avantListe)
   const datesApres = datesComptees(piece, montant, apresListe)
   const annees = [...new Set([...datesAvant, ...datesApres].map((d) => Number(d.date.slice(0, 4))))].sort((a, b) => a - b)
   const total = (dates: readonly DateComptee[], annee: number) =>
     dates.filter((d) => Number(d.date.slice(0, 4)) === annee).reduce((s, d) => s + centimes(d.montant), 0) / 100
   return {
-    mode, montantRetenu: montant, avant, apres, datesApres,
+    mode, montantRetenu: montant, partPersonnelleRetranchee: retenu.partPersonnelleRetranchee, avant, apres, datesApres,
     parExercice: annees.map((annee) => ({ annee, avant: total(datesAvant, annee), apres: total(datesApres, annee) })),
   }
 }
@@ -261,8 +305,9 @@ export function phrasesDeLEffet(effet: EffetDuPaiement, piece: Pick<Piece, 'stat
       etat,
     ]
   }
-  if (effet.montantRetenu === null) {
-    return ['Le montant retenu de la pièce n’est pas lu : la 2035 ne la compte pas, et ce geste n’y change rien.', etat]
+  if (effet.montantRetenu === null) return [effet.raison, etat]
+  if (effet.partPersonnelleRetranchee) {
+    phrases.push(`La 2035 compte sa charge déductible, ${formatMoney(effet.montantRetenu)}, sa part personnelle retranchée.`)
   }
   for (const e of effet.parExercice) {
     const ecart = Math.round((e.apres - e.avant) * 100) / 100

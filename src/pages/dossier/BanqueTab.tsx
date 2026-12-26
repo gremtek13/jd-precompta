@@ -3275,6 +3275,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
             modeComptable={modele.mode}
             piecesRapprochees={piecesRapprochees}
             piecesFigees={piecesFigeesHorsRapprochement}
+            piecesDesBiens={piecesFigees.piecesDesBiens}
             cotisationsRapprochees={cotisationsRapprochees}
             changementDExercice={changementDExercice}
             recurrence={recurrenceDe(ligneOuverte)}

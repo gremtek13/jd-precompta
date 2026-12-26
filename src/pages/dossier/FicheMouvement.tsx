@@ -44,7 +44,10 @@ import type { PlanComptable } from '../../lib/planComptable'
 import type { PaiementsDesPieces } from '../../lib/rattachement'
 import { horsTaxeEtTva, libelleTaux, TAUX_TVA_RELEVE, tauxApplicable, tauxRequis } from '../../lib/tvaDuReleve'
 import { nomDeLaPiece, refusSecondPaiement, reglementsGroupesIncoherents, type PartReglement } from '../../lib/reglementGroupe'
-import { effetDuPaiementAjoute, phrasesDeLEffet, piecesDuRejet, rejetPropose, signauxDuRejet } from '../../lib/rejetDuPaiement'
+import { partsPersonnellesPourLesMoteurs } from '../../lib/partsPersonnellesDesMoteurs'
+import {
+  effetDuPaiementAjoute, phrasesDeLEffet, piecesDuRejet, rejetPropose, signauxDuRejet, type ContexteDeLa2035,
+} from '../../lib/rejetDuPaiement'
 import { paiementNet } from '../../lib/alignementBanque'
 import type {
   Categorie, CotisationDeclaree, DeclarationTva, LigneBancaire, ModeComptable, Piece, RegleAffectationBancaire, ReglementGroupe,
@@ -235,6 +238,9 @@ interface FicheMouvementProps {
   // s'équilibre sans paiement, et un rapprochement la redaterait. Une telle pièce du même montant est NOMMÉE, avec le
   // geste qui convient au remboursement d'une note de frais.
   piecesFigees: ReadonlySet<string>
+  // Les pièces qui justifient un bien du registre (`LecturePiecesFigees.piecesDesBiens`), nulles quand les biens ne sont pas lus
+  // en entier : la 2035 compte leur dotation, jamais leur paiement — ce qu'un rejet ou une reprise y change ne se chiffre pas.
+  piecesDesBiens: ReadonlySet<string> | null
   cotisationsRapprochees: ReadonlySet<string>
   // L'ÉCHÉANCE QUI CHANGERAIT D'EXERCICE DE COMPTE (COTISR-Q1 (B), suite du 02/12/2026) : la phrase de l'onglet Cotisations
   // (`avisDuChangementDExercice`, lib/gestesDesEcheances.ts), calculée par l'onglet sur les exercices validés et un relevé et des
@@ -692,7 +698,7 @@ function FormulaireEmprunt({ ligne, emprunts, lignes, plausible, occupe, verbe, 
 export default function FicheMouvement({
   ligne, plan, figeePar, venteDuMouvement, gestesDeVente, onClasserParEncaissements, onRetirerClassementParEncaissements,
   onRattacherEncaissement, onEnregistrerEncaissement, gestesDuDebit, onContrePasserEncaissement, pieces, piecesValidees, cotisations, categories, regles, reglesIncompletes, lignes, horsDesLots, candidatsDeLaVente, exemplairesDesSources, assujettiTva, compteDirigeant, modeComptable,
-  piecesRapprochees, piecesFigees, cotisationsRapprochees, changementDExercice, recurrence, navigation, occupe,
+  piecesRapprochees, piecesFigees, piecesDesBiens, cotisationsRapprochees, changementDExercice, recurrence, navigation, occupe,
   onFermer, onRapprocher, onRapprocherCotisation, onVirementPersonnel, onIgnorer, onToujoursIgnorer, onRemettreATraiter,
   onAffecter, onRetirerAffectation, emprunts, empruntsIncomplets, onRapprocherEmprunt, onRetirerEmprunt,
   ventilations, ventilationsIncompletes, onVentiler, onRetirerVentilation,
@@ -1030,8 +1036,12 @@ export default function FicheMouvement({
   // entier ; la fiche le dit, et ce que la reprise change à la 2035.
   const repriseChoisie = pieceChoisieDejaPayee !== null
     && paiementNet(paiements.get(pieceChoisieDejaPayee.id) ?? []).centimes === 0
+  // Ce que la 2035 retient d'une pièce avant de la répartir par date : sa part personnelle, son bien, son poste (moteur-2035-paiements#1).
+  const contexteDeLa2035 = (): ContexteDeLa2035 => ({ categories, partsPersonnelles: partsPersonnellesPourLesMoteurs(pieces), piecesDesBiens })
   const effetDeLaReprise = repriseChoisie && pieceChoisieDejaPayee && !refusPieceChoisie
-    ? phrasesDeLEffet(effetDuPaiementAjoute(pieceChoisieDejaPayee, paiements.get(pieceChoisieDejaPayee.id) ?? [], ligne, modeComptable, assujettiTva), pieceChoisieDejaPayee)
+    ? phrasesDeLEffet(effetDuPaiementAjoute(
+      pieceChoisieDejaPayee, paiements.get(pieceChoisieDejaPayee.id) ?? [], ligne, modeComptable, assujettiTva, contexteDeLa2035(),
+    ), pieceChoisieDejaPayee)
     : []
 
   // LE REJET D'UN PAIEMENT (REJET-Q1 ; lib/rejetDuPaiement.ts) : les pièces dont ce mouvement défait un paiement — rapproché
@@ -1058,7 +1068,7 @@ export default function FicheMouvement({
   const rejetsSignales = rejets.filter((r) => r.signal).length
   const rejetAuChoix = rejetChoisi ? rejets.find((r) => r.piece.id === rejetChoisi) ?? null : null
   const effetDuRejet = (piece: Piece) =>
-    phrasesDeLEffet(effetDuPaiementAjoute(piece, paiements.get(piece.id) ?? [], ligne, modeComptable, assujettiTva), piece)
+    phrasesDeLEffet(effetDuPaiementAjoute(piece, paiements.get(piece.id) ?? [], ligne, modeComptable, assujettiTva, contexteDeLa2035()), piece)
   // La pièce choisie à la main, de sens contraire : dit avant le clic, jamais refusé (`sensContraireDit`).
   const pieceChoisieAuChoix = pieceChoisie ? piecesAuChoix.find((p) => p.id === pieceChoisie) ?? null : null
   const sensDeLaPieceChoisie = pieceChoisieAuChoix ? sensContraireDit(pieceChoisieAuChoix, ligne) : null
