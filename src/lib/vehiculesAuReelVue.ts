@@ -1,5 +1,5 @@
 import type { BienAmortissable } from './amortissements'
-import { formatMoney } from './format'
+import { formatDate, formatMoney } from './format'
 import { lireLesCentimes, MONTANT_POSITIF } from './saisieDecimale'
 import {
   moisDeDisposition, montantDesLoyers, partDuLoyerDeLAnnee, partsDeLaDotation, partsDuLoyer, PREMIERE_IMMATRICULATION_WLTP, plafondDuVehicule,
@@ -306,8 +306,20 @@ export function confirmationDeLaPose(j: Extract<JugementDeLaSaisie, { ok: true }
 }
 
 export function confirmationDuRetrait(l: VehiculeAuReelEnBase, biens: readonly BienDuRegistre[]): string {
-  return `Retirer ${designation(l.immobilisation_id, l.libelle, biens)} des frais réels de ${l.annee} ? Sa part professionnelle, `
-    + 'son CO2 et sa norme pour cette année sont perdus.'
+  const perdus = ['sa part professionnelle', 'son CO2', 'sa norme']
+  if (l.immobilisation_id === null) {
+    if (l.loyer_non_deductible !== null) perdus.push(`la part annuelle de loyer non déductible (${formatMoney(l.loyer_non_deductible)})`)
+    if (l.loyers_de_l_annee !== null) perdus.push(`les loyers de l’année (${formatMoney(l.loyers_de_l_annee)})`)
+    if (l.location_debut !== null) {
+      perdus.push(`les dates de location (${l.location_fin === null
+        ? `depuis le ${formatDate(l.location_debut)}`
+        : `du ${formatDate(l.location_debut)} au ${formatDate(l.location_fin)}`})`)
+    }
+  }
+  const enumeration = `${perdus.slice(0, -1).join(', ')} et ${perdus[perdus.length - 1]}`
+  return `Retirer ${designation(l.immobilisation_id, l.libelle, biens)} des frais réels de ${l.annee} ? `
+    + `${enumeration.charAt(0).toUpperCase()}${enumeration.slice(1)} pour cette année sont perdus, et ce qu’il réintègre quitte la `
+    + `case CC de la 2035 de ${l.annee}.`
 }
 
 // ── Les loyers de l'année : quel montant (VEHLOC2-Q1 (B)) ─────────────────────────────────────────────────────────────────────
