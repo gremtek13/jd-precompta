@@ -9881,3 +9881,53 @@ describe('BanqueTab — « Valider et rapprocher » : une contrepartie refusée'
     expect(alertes[0]).toMatch(/^2 pièces validées et rapprochées\.\n\nValidées et rapprochées, sans l'écriture de contrepartie banque — « Régénérer » \(Écritures\) la remet en place :\nFournisseur : insertion refusée\nPapeterie : insertion refusée$/)
   })
 })
+
+// LES JOURS SANS RELEVÉ AVANT UN CSV OU UN PDF (vague du 26/12/2026) : un OFX contrôlé jusqu'au 30/12, puis janvier en CSV ou en PDF
+// qui commence le 01/01 — le 31/12 n'était dit nulle part, l'attention ne se calculant que pour un OFX.
+describe('OFXJOUR-Q1 (B) — les jours sans relevé avant un fichier CSV ou PDF', () => {
+  afterEach(() => { drapeauDuJourOuvert.leve = true; drapeauDeLaCouverture.leve = false })
+  const DECEMBRE_OUVERT: ControleReleveBancaire = {
+    id: 'controle-decembre', dossier_id: 'dossier-de-test', compte_bancaire_id: 'cb-essai', source_fichier: 'releve-decembre.ofx',
+    solde_initial: 900, solde_final: 1000, somme_mouvements: 100, ecart: 0, coherent: true, periode_debut: '2024-12-01',
+    periode_fin: '2024-12-30', created_at: '2025-01-02T10:00:00Z', convention_du_solde: 'matin',
+  }
+  const ATTENDUE = /^Le 31\/12\/2024 n’est couvert par aucun relevé contrôlé de ce compte/
+  it('un CSV de janvier à deux soldes dit le 31/12 non couvert', async () => {
+    reinitialiser()
+    drapeauDuJourOuvert.leve = true
+    drapeauDeLaCouverture.leve = true
+    faux.lignes = []
+    faux.controlesReleves = [DECEMBRE_OUVERT]
+    rendre()
+    const champ = (await waitFor(() => document.querySelector('input[type=file][accept^=".csv,text/csv"]'))) as HTMLInputElement
+    const csv = 'Date;Libellé;Montant\n01/01/2025;SOLDE CREDITEUR AU 31/12/2024;1 000,00\n10/01/2025;PRLV SEPA ORANGE;-40,00\n31/01/2025;SOLDE CREDITEUR AU 31/01/2025;960,00\n'
+    await act(async () => { fireEvent.change(champ, { target: { files: [new File([csv], 'releve-janvier.csv', { type: 'text/csv' })] } }) })
+    await screen.findByRole('button', { name: /^Importer 1 ligne$/ })
+    expect(document.querySelector('[data-jours-sans-releve]')?.textContent).toMatch(ATTENDUE)
+  })
+  it('un PDF de janvier à deux soldes le dit aussi ; baissé, ni l’un ni l’autre', async () => {
+    reinitialiser()
+    drapeauDuJourOuvert.leve = true
+    faux.lignes = []
+    faux.controlesReleves = [DECEMBRE_OUVERT]
+    faux.lignesPdf = [{ texte: '01/01/2025 SOLDE CREDITEUR 1 000,00', xFin: 0 }, { texte: '10/01/2025 PRLV SEPA ORANGE -40,00', xFin: 0 },
+      { texte: '31/01/2025 SOLDE CREDITEUR 960,00', xFin: 0 }]
+    rendre()
+    await act(async () => { (await screen.findByRole('button', { name: 'PDF' })).click() })
+    const champ = document.querySelector('input[type=file][accept=".pdf,application/pdf"]') as HTMLInputElement
+    await act(async () => { fireEvent.change(champ, { target: { files: [new File(['%PDF'], 'releve-janvier.pdf', { type: 'application/pdf' })] } }) })
+    await screen.findByRole('button', { name: /Importer 1 ligne\b/ })
+    expect(document.querySelector('[data-jours-sans-releve]')?.textContent).toMatch(ATTENDUE)
+    cleanup()
+    reinitialiser()
+    drapeauDuJourOuvert.leve = false
+    faux.lignes = []
+    faux.controlesReleves = [DECEMBRE_OUVERT]
+    rendre()
+    const champCsv = (await waitFor(() => document.querySelector('input[type=file][accept^=".csv,text/csv"]'))) as HTMLInputElement
+    const csv = 'Date;Libellé;Montant\n01/01/2025;SOLDE CREDITEUR;1 000,00\n10/01/2025;PRLV SEPA ORANGE;-40,00\n31/01/2025;SOLDE CREDITEUR;960,00\n'
+    await act(async () => { fireEvent.change(champCsv, { target: { files: [new File([csv], 'releve-janvier.csv', { type: 'text/csv' })] } }) })
+    await screen.findByRole('button', { name: /^Importer 1 ligne$/ })
+    expect(document.querySelector('[data-jours-sans-releve]')).toBeNull()
+  })
+})

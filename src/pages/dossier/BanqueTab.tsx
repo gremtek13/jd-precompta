@@ -25,7 +25,7 @@ import {
 } from '../../lib/jumeauxALImport'
 import { extractPdfLignes } from '../../lib/pdfText'
 import { parseLignesFromPdf, type FormatMontant, type LigneExtraite, type LignePdf } from '../../lib/relevePdf'
-import { anneeDe, aujourdHuiAParis, formatDate, formatMoney, moisDe } from '../../lib/format'
+import { ajouterJours, anneeDe, aujourdHuiAParis, formatDate, formatMoney, moisDe } from '../../lib/format'
 import { useJourDeParis } from '../../lib/jourDeParis'
 import { concurrentesDuLot } from '../../lib/concurrentesDuLot'
 import { accorder, accorderLeGroupe, formeDuGroupe } from '../../lib/pluriel'
@@ -61,13 +61,13 @@ import { chargerControlesReleves, enregistrerControleReleve } from '../../lib/co
 import { RETRAIT_D_UN_IMPORT_PREVU } from '../../lib/retraitDUnImport'
 import {
   COUVERTURE_RELUE_PREVUE, conventionAGarder, conventionALImport, REFUS_SANS_CONVENTION, type ConventionALImport,
-  type PeriodeCouverte, type ReponseDeLaConvention,
+  type ConventionDuSolde, type PeriodeCouverte, type ReponseDeLaConvention,
 } from '../../lib/couvertureRelue'
 import { ceQueRetientLeReleve, phraseDuReleveQuiNeTientPlus, RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU, relevesQuiNeTiennentPlus } from '../../lib/relevesQuiNeTiennentPlus'
 import { QuestionDeLaConvention } from './QuestionDeLaConvention'
 import { JOUR_LAISSE_OUVERT_DIT_PREVU } from '../../lib/jourLaisseOuvertDrapeau'
 import { PHRASE_DES_CONTROLES_NON_LUS, phraseDesRelevesControlesAtteints, relevesControlesAtteints } from '../../lib/importDansUnMoisCouvert'
-import { joursSansReleve, phraseDesJoursSansReleve, phraseDuJourLaisseOuvert } from '../../lib/jourLaisseOuvertDeLOfx'
+import { joursSansReleve, joursSansReleveAvant, phraseDesJoursSansReleve, phraseDuJourLaisseOuvert } from '../../lib/jourLaisseOuvertDeLOfx'
 import {
   CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU, controleDeLOfx, ouvertureDeLOfx, phraseDeLOuverture, phraseDesOperationsDeLaJonction, phraseDuSoldeSaisi,
   refusDeLOuverture, sansLesOperationsDeLaJonction,
@@ -3988,8 +3988,21 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   // suivant, les jours qu'aucun relevé contrôlé du compte ne couvre — deux attentions avant le clic, jamais un refus. Le drapeau
   // `JOUR_LAISSE_OUVERT_DIT_PREVU` baissé, rien ne se calcule : l'aperçu d'hier.
   const phraseDuJourOuvert = JOUR_LAISSE_OUVERT_DIT_PREVU ? phraseDuJourLaisseOuvert(ouvertureOfxDite, controleOfx?.controle ?? null) : null
-  const joursSansReleveDuFichier = JOUR_LAISSE_OUVERT_DIT_PREVU && ofxAControler
-    ? joursSansReleve(ofxAControler, ouvertureOfxDite, controlesDuCompte, nomDuCsv) : null
+  // Un CSV, un QIF ou un PDF (vague du 26/12/2026) : sur le premier jour que son contrôle couvre — le lendemain de la date du solde
+  // d'ouverture quand il est gardé « la veille au soir », sinon cette date —, sous les mêmes conditions que la question de la
+  // convention (le compte connu, aucun autre refus). Sans contrôle, le fichier ne couvre aucun jour : rien ne se dit.
+  const premierJourCouvert = (controle: ControleSolde | null, convention: ConventionDuSolde | null) => (controle === null ? null
+    : convention === 'veille_au_soir' ? ajouterJours(controle.dateInitiale, 1) : controle.dateInitiale)
+  const joursSansReleveDuFichier = !JOUR_LAISSE_OUVERT_DIT_PREVU ? null
+    : ofxAControler ? joursSansReleve(ofxAControler, ouvertureOfxDite, controlesDuCompte, nomDuCsv)
+      : compteConnu && refusReglage === null && refusPartCsv === null
+        ? joursSansReleveAvant(premierJourCouvert(controleCsvALImport,
+          conventionCsv === null ? null : conventionAGarder(conventionCsv.a, reponseDuFichier(conventionCsv))), controlesDuCompte, nomDuCsv)
+        : null
+  const joursSansReleveDuPdf = JOUR_LAISSE_OUVERT_DIT_PREVU && compteConnu && refusPartPdf === null
+    ? joursSansReleveAvant(premierJourCouvert(controlePdfALImport,
+      conventionPdf === null ? null : conventionAGarder(conventionPdf.a, reponseDuFichier(conventionPdf))), controlesDuCompte, nomDuPdf)
+    : null
   // Les lignes peuvent avoir des longueurs différentes selon les banques (ex. ligne de solde plus
   // courte que les lignes d'opérations) — on prend le plus grand nombre de colonnes observé.
   const nbColonnes = rows ? rows.reduce((max, r) => Math.max(max, r.length), 0) : 0
@@ -4557,6 +4570,10 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
           )}
           {!refusReglage && partageCsv && <JumeauxDuFichier jumeaux={partageCsv.jumeaux} onBasculer={basculerUnJumeau} />}
           {!refusReglage && dansUnReleveControleCsv && <p style={AVERTISSEMENT} data-dans-un-releve-controle>{dansUnReleveControleCsv}</p>}
+          {/* Un CSV (l'OFX et le QIF le disent plus haut, l'OFX avec le jour qu'il laisse ouvert). */}
+          {ofxQif === null && joursSansReleveDuFichier !== null && (
+            <p style={AVERTISSEMENT} data-jours-sans-releve>{phraseDesJoursSansReleve(joursSansReleveDuFichier)}</p>
+          )}
           {refusReglage && <p className="error-text">{refusReglage}</p>}
           {!refusReglage && refusPartCsv && <p className="error-text">{refusPartCsv}</p>}
           {!refusReglage && partCsv && phraseDeLaPart(partCsv, frontiere) && <p className="muted">{phraseDeLaPart(partCsv, frontiere)}</p>}
@@ -4669,6 +4686,9 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
                 </table>
               </div>
               {phraseAVenirPdf && <p style={AVERTISSEMENT}>{phraseAVenirPdf}</p>}
+              {joursSansReleveDuPdf !== null && (
+                <p style={AVERTISSEMENT} data-jours-sans-releve>{phraseDesJoursSansReleve(joursSansReleveDuPdf)}</p>
+              )}
               {controleAVenirPdf && <p style={AVERTISSEMENT}>{controleAVenirPdf}</p>}
               {refusDesMontantsPdf && <p className="error-text">{refusDesMontantsPdf}</p>}
               {refusPartPdf && (lecturePdf?.operations.length ?? 0) > 0 && <p className="error-text">{refusPartPdf}</p>}
