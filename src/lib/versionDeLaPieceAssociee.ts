@@ -26,6 +26,11 @@ export const PHRASE_DE_LA_PIECE_CHANGEE = 'Le rapprochement n’a pas été enre
  * `erreur` : celle de la relecture ; `ligne` : ce qu'elle a rendu (nul : aucune ligne à cette version).
  */
 export function refusDeLaPieceRelue(erreur: unknown, ligne: { id: string } | null, pieceId: string): string | null {
+  // Une coupure pendant la relecture : rien n'est parti (« Associer » rend la main avant d'écrire), jamais « peut-être ».
+  if (erreur && estUneCoupureDuReseau(erreur)) {
+    return `Le rapprochement n’a pas été enregistré : ${CONNEXION_COUPEE} pendant la relecture de la pièce, avant toute écriture. `
+      + 'Associez-la de nouveau une fois le réseau revenu.'
+  }
   if (erreur) return echecDuGeste('Le rapprochement n’a pas été enregistré : la pièce n’a pas pu être relue avant d’écrire', erreur)
   if (ligne === null || ligne.id !== pieceId) return PHRASE_DE_LA_PIECE_CHANGEE
   return null
