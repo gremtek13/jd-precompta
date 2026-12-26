@@ -9685,3 +9685,40 @@ describe('IMPORT-COMPTE-Q1 — « Relevés importés » et le retrait d’un imp
     expect(screen.getByRole('button', { name: /Importer 2 lignes/ }).hasAttribute('disabled')).toBe(false)
   })
 })
+
+// LE NOM DU FICHIER D'UN APERÇU (vague du 26/12/2026) : un seul nom servait l'aperçu du CSV et celui du PDF, qui survivent tous
+// deux au changement de sous-onglet. Un CSV choisi, puis un PDF, puis retour au CSV : le relevé de janvier partait sous le nom du
+// PDF, et le PDF importé ensuite partait sans nom — alors que le nom relie un contrôle à ses mouvements.
+describe('BanqueTab — chaque aperçu garde le nom de son fichier', () => {
+  const insere = () => faux.insertions.filter((i) => i.table === 'lignes_bancaires').flatMap((i) => i.valeur as unknown as Record<string, unknown>[])
+  const controles = () => faux.upserts.filter((u) => u.table === 'controles_releves_bancaires').map((u) => u.valeur)
+  const CSV = ['Date;Libellé;Montant', '01/01/2025;SOLDE AU 31/12/2024;1 000,00', '10/01/2025;PRLV SEPA ORANGE;-40,00',
+    '31/01/2025;SOLDE AU 31/01/2025;960,00'].join('\n')
+  it('un PDF choisi après un CSV : chacun s’importe sous son propre nom', async () => {
+    reinitialiser()
+    faux.lignes = []
+    vi.spyOn(window, 'alert').mockImplementation(() => {})
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    rendre()
+    const champCsv = (await waitFor(() => document.querySelector('input[type=file][accept^=".csv,text/csv"]'))) as HTMLInputElement
+    await act(async () => { fireEvent.change(champCsv, { target: { files: [new File([CSV], 'releve_2025-01.csv', { type: 'text/csv' })] } }) })
+    await screen.findByRole('button', { name: /^Importer 1 ligne$/ })
+    faux.lignesPdf = [{ texte: '01/02/2025 SOLDE AU 31/01/2025 960,00', xFin: 0 }, { texte: '12/02/2025 VIR CPAM 120,00', xFin: 0 },
+      { texte: '28/02/2025 SOLDE AU 28/02/2025 1 080,00', xFin: 0 }]
+    await act(async () => { screen.getByRole('button', { name: 'PDF' }).click() })
+    const champPdf = document.querySelector('input[type=file][accept=".pdf,application/pdf"]') as HTMLInputElement
+    await act(async () => { fireEvent.change(champPdf, { target: { files: [new File(['%PDF'], 'releve_2025-02.pdf', { type: 'application/pdf' })] } }) })
+    await screen.findByRole('button', { name: /Importer 1 ligne\b/ })
+    await act(async () => { screen.getByRole('button', { name: 'CSV, OFX, QIF' }).click() })
+    await act(async () => { (await screen.findByRole('button', { name: /^Importer 1 ligne$/ })).click() })
+    await waitFor(() => expect(insere()).toHaveLength(1))
+    expect(insere()[0]).toEqual(expect.objectContaining({ libelle: 'PRLV SEPA ORANGE', source_fichier: 'releve_2025-01.csv' }))
+    expect(controles()).toEqual([expect.objectContaining({ source_fichier: 'releve_2025-01.csv' })])
+    await act(async () => { screen.getByRole('button', { name: 'PDF' }).click() })
+    await act(async () => { (await screen.findByRole('button', { name: /Importer 1 ligne\b/ })).click() })
+    await waitFor(() => expect(insere()).toHaveLength(2))
+    expect(insere()[1]).toEqual(expect.objectContaining({ libelle: 'VIR CPAM', source_fichier: 'releve_2025-02.pdf' }))
+    expect(controles()[1]).toEqual(expect.objectContaining({ source_fichier: 'releve_2025-02.pdf' }))
+  })
+})
+
