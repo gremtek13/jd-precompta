@@ -118,10 +118,12 @@ export function remplacementsDesPrevisionnelles(
 //     échéance dont l'organisme n'est pas dit : elle est peut-être la même — ni créée (elle compterait deux fois), ni
 //     confirmée (on ne confirme que le même organisme) ; le cabinet dit son organisme avec « Modifier » ;
 //   - `nouvelle` : rien ce jour-là (le remplacement d'une prévisionnelle d'une autre date se juge à part,
-//     `remplacementsDesPrevisionnelles`).
+//     `remplacementsDesPrevisionnelles`) ;
+//   - `confirmation-partagee` : plusieurs lignes retenues de l'avis confirmeraient la même prévisionnelle (`sortsDesProposees`).
 export type SortDeLaProposee =
   | { sort: 'nouvelle' }
   | { sort: 'confirme'; prevue: CotisationDeclaree }
+  | { sort: 'confirmation-partagee'; prevue: CotisationDeclaree; lignes: number }
   | { sort: 'deja-enregistree' }
   | { sort: 'montant-different'; existantes: CotisationDeclaree[] }
   | { sort: 'sans-organisme'; existantes: CotisationDeclaree[] }
@@ -148,6 +150,23 @@ export function sortDeLaProposee(
   return { sort: 'montant-different', existantes: ceJour }
 }
 
+// LES LIGNES RETENUES DE L'AVIS JUGÉES ENSEMBLE (vague 100, cotisations-tab#1). Un avis qui imprime deux lignes définitives à la
+// date d'une prévisionnelle seule de son jour (deux régimes, ou un appel et une régularisation prélevés le même jour) : chacune la
+// « confirmait », la seconde mise à jour ne la trouvait plus, et son montant se perdait sous une fausse raison. Une prévisionnelle
+// ne se confirme que par UNE ligne : à plusieurs, aucune ne la confirme à la place du cabinet, et chacune le dit avant le clic.
+// `proposees` : les seules lignes retenues (`lignesRetenues`), dans leur ordre ; le résultat leur est aligné.
+export function sortsDesProposees(
+  proposees: readonly EcheanceProposee[], cotisations: readonly CotisationDeclaree[], organisme: OrganismeCotisation | null,
+): SortDeLaProposee[] {
+  const sorts = proposees.map((e) => sortDeLaProposee(e, cotisations, organisme))
+  const parPrevue = new Map<string, number>()
+  for (const s of sorts) if (s.sort === 'confirme') parPrevue.set(s.prevue.id, (parPrevue.get(s.prevue.id) ?? 0) + 1)
+  return sorts.map((s) => {
+    const lignes = s.sort === 'confirme' ? parPrevue.get(s.prevue.id) ?? 0 : 0
+    return s.sort === 'confirme' && lignes > 1 ? { sort: 'confirmation-partagee', prevue: s.prevue, lignes } : s
+  })
+}
+
 /** Ce que la ligne de la proposition dit de son sort, avant le clic ; nul pour une échéance nouvelle. */
 export function texteDuSort(e: EcheanceProposee, s: SortDeLaProposee): string | null {
   switch (s.sort) {
@@ -157,6 +176,10 @@ export function texteDuSort(e: EcheanceProposee, s: SortDeLaProposee): string | 
       return enCentimes(s.prevue.montant_appele) === enCentimes(e.montant)
         ? `Confirme la prévisionnelle de ce jour (${formatMoney(e.montant)})`
         : `Confirme la prévisionnelle de ce jour : ${formatMoney(s.prevue.montant_appele)} → ${formatMoney(e.montant)}`
+    case 'confirmation-partagee':
+      return `${s.lignes} lignes de l’avis tombent sur la prévisionnelle de ce jour (${formatMoney(s.prevue.montant_appele)}) : `
+        + 'aucune ne la confirme à votre place — décochez celle qui ne la confirme pas ; si l’avis porte les deux, corrigez la '
+        + 'prévisionnelle avec « Modifier » et ajoutez l’autre à la main'
     case 'deja-enregistree':
       return 'Déjà enregistrée à cette date, pour ce montant : elle ne sera pas créée de nouveau'
     case 'montant-different':

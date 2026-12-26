@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { tirage } from '../test/encaissementsBatterie'
 import {
-  previsionnellesSansPaiement, remplaceLaPrevisionnelle, remplacementsDesPrevisionnelles, sortDeLaProposee, texteDeLAmbiguite,
+  previsionnellesSansPaiement, remplaceLaPrevisionnelle, remplacementsDesPrevisionnelles, sortDeLaProposee, sortsDesProposees,
+  texteDeLAmbiguite,
   texteDuRemplacement, texteDuSort,
   type ContexteDesRemplacements, type EcheanceProposee,
 } from './previsionnelles'
+import { formatMoney } from './format'
 import type { CotisationDeclaree, LigneBancaire } from './types'
 
 // L'ÉCHÉANCE PRÉVISIONNELLE ET L'APPEL DÉFINITIF (étape 2035S2, 2035S-Q4 (A)). Données FICTIVES.
@@ -213,5 +215,40 @@ describe('sortDeLaProposee — la proposition à une date déjà prise', () => {
     // Deux prévisionnelles du jour : aucune n'est choisie à la place du cabinet.
     const prevue2 = { ...prevue, id: 'p2', montant_appele: 280 }
     expect(sortDeLaProposee(appel('2027-01-05', 330), [prevue, prevue2], 'urssaf').sort).toBe('montant-different')
+  })
+})
+
+// DEUX LIGNES D'UN MÊME AVIS SUR LA MÊME PRÉVISIONNELLE (vague 100, cotisations-tab#1). Une prévisionnelle seule de son jour, et
+// un avis qui imprime deux lignes définitives à cette date (deux régimes, ou un appel et une régularisation prélevés le même
+// jour) : chacune la « confirmait », la seconde mise à jour ne trouvait plus de prévisionnelle, et son montant se perdait.
+describe('sortsDesProposees — les lignes de l’avis jugées ensemble', () => {
+  const prevue = echeance({ id: 'p', echeance: '2027-02-05', montant_appele: 300, organisme: 'urssaf' })
+
+  it('deux lignes définitives du même jour ne confirment pas la même prévisionnelle', () => {
+    const lignes = [appel('2027-02-05', 280), appel('2027-02-05', 45)]
+    const sorts = sortsDesProposees(lignes, [prevue], 'urssaf')
+    expect(sorts.filter((s) => s.sort === 'confirme')).toEqual([])
+    expect(sorts).toEqual([
+      { sort: 'confirmation-partagee', prevue, lignes: 2 },
+      { sort: 'confirmation-partagee', prevue, lignes: 2 },
+    ])
+    // Ce qui ne s'écrit pas se dit avant le clic, montants au centime.
+    expect(texteDuSort(lignes[1], sorts[1])).toBe(
+      `2 lignes de l’avis tombent sur la prévisionnelle de ce jour (${formatMoney(300)}) : aucune ne la confirme à votre place — `
+      + 'décochez celle qui ne la confirme pas ; si l’avis porte les deux, corrigez la prévisionnelle avec « Modifier » et '
+      + 'ajoutez l’autre à la main',
+    )
+  })
+
+  it('une seule ligne retenue confirme comme hier ; une ligne prévisionnelle ou d’un autre jour n’y change rien', () => {
+    expect(sortsDesProposees([appel('2027-02-05', 280)], [prevue], 'urssaf')).toEqual([{ sort: 'confirme', prevue }])
+    expect(sortsDesProposees([appel('2027-02-05', 280), { date: '2027-02-05', montant: 45, previsionnel: true }, appel('2027-03-05', 45)],
+      [prevue], 'urssaf').map((s) => s.sort)).toEqual(['confirme', 'montant-different', 'nouvelle'])
+  })
+
+  it('deux prévisionnelles de deux jours, chacune confirmée par sa ligne : rien n’est partagé', () => {
+    const prevue2 = { ...prevue, id: 'p2', echeance: '2027-03-05' }
+    expect(sortsDesProposees([appel('2027-02-05', 280), appel('2027-03-05', 45)], [prevue, prevue2], 'urssaf'))
+      .toEqual([{ sort: 'confirme', prevue }, { sort: 'confirme', prevue: prevue2 }])
   })
 })
