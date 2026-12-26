@@ -5281,6 +5281,18 @@ describe('BanqueTab — un virement qui règle plusieurs pièces', () => {
     expect(within(volet()).queryByText(/ne justifie plus rien/)).toBeNull()
   })
 
+  // ventilation-groupe#2 : la part d'une pièce non lue ne se disait pas « inexistante » à tort ; la modification attend la liste entière.
+  it('des pièces lues en partie : la modification du règlement est retenue, sous une phrase qui le dit', async () => {
+    preparer(REGLE, PARTS)
+    faux.muet = { pieces: 1 }
+    rendre()
+    await voirLesRapproches()
+    await ouvrir('VIR FOURNISSEURS')
+    expect(within(volet()).queryByRole('button', { name: 'Modifier le règlement…' })).toBeNull()
+    expect(within(volet()).getByText(/Les pièces du dossier n’ont pas pu être lues en entier : une pièce de ce règlement peut manquer/)).toBeTruthy()
+    expect(within(volet()).queryByText('Cette pièce n’existe pas pour ce dossier.')).toBeNull()
+  })
+
   it('des parts lues en partie : l’écran le dit, et régler, modifier et annuler sont suspendus', async () => {
     preparer(REGLE, PARTS)
     faux.lignes = [...faux.lignes, ligneDeTest({ id: 'ligne-2', libelle: 'VIR CLIENTS', montant: -400 })]
