@@ -204,6 +204,9 @@ export async function retirerContrepartieBanque(
     if (error) throw error
     return
   }
+  // Les 512 du dossier qui ne se savent pas : la pièce ne pourrait pas retourner à sa facture (`rendreAuxDatesDeFacture`) —
+  // rien ne s'efface, pas même la ligne de ce mouvement, et l'appelant dit que l'écriture reste.
+  if (piece && banques.cas === 'retenu') throw new Error(banques.raison)
   const { error } = await supabase.from('ecritures_brouillon').delete().eq('piece_id', pieceId).eq('ligne_bancaire_id', ligneId)
   if (error) throw error
   if (!piece) return
@@ -236,6 +239,10 @@ export async function rendreAuxDatesDeFacture(
   pieces: readonly Pick<Piece, 'id'>[], modele: ModeleComptable, banques: BanquesDuDossier,
 ) {
   if (modele.mode === 'engagement') return
+  // Les comptes bancaires en cours de lecture ou illisibles (contrepartie-banque#1) : seul le 512 du rôle se compterait, et la
+  // pièce encore payée par un second compte au 512 propre perdrait toute son écriture. Rien ne se lit ni ne s'efface : le refus dit
+  // pourquoi, et l'appelant ce qui n'est pas fait.
+  if (banques.cas === 'retenu') throw new Error(banques.raison)
   const comptesDeBanque = comptesDeBanqueDuDossier(modele.plan, banques)
   for (const piece of pieces) {
     const compte = supabase.from('ecritures_brouillon').select('id', { count: 'exact', head: true }).eq('piece_id', piece.id)

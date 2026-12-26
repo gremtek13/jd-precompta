@@ -139,6 +139,8 @@ const faux = vi.hoisted(() => ({
     compte_propre_depuis: string | null; ouvert_le: string | null; clos_le: string | null }[],
   // Lecture après lecture, ce que rendent les comptes (le premier rendu, puis le suivant…) ; vide : `comptesBancaires`.
   comptesParLecture: [] as unknown[][],
+  // La lecture des comptes refusée (contrepartie-banque#1) : les 512 du dossier ne se savent pas.
+  erreurComptes: null as string | null,
   updatesComptes: [] as { valeur: Record<string, unknown>; filtres: string[] }[],
   // L'import d'un relevé dont la réponse ne revient pas (relecture du 12/12/2026) : la base ÉCRIT les lignes, et le navigateur ne
   // reçoit que l'erreur du moteur, « TypeError: Failed to fetch ».
@@ -488,6 +490,7 @@ vi.mock('../../lib/supabase', async () => {
           return Promise.resolve({ data: null, error: { message: faux.erreurReleves }, count: null }).then(suite)
         }
         if (table === 'comptes_bancaires' && operation === 'select') {
+          if (faux.erreurComptes) return Promise.resolve({ data: null, error: { message: faux.erreurComptes }, count: null }).then(suite)
           const comptes = faux.comptesParLecture.length > 0 ? faux.comptesParLecture.shift()! : faux.comptesBancaires
           return Promise.resolve({ data: comptes, error: null, count: comptes.length }).then(suite)
         }
@@ -683,6 +686,7 @@ function reinitialiser() {
   faux.insertions = []
   faux.comptesBancaires = []
   faux.comptesParLecture = []
+  faux.erreurComptes = null
   faux.updatesComptes = []
   drapeauDesComptes.leve = false
   drapeauDateDeValeur.leve = false
@@ -1664,6 +1668,28 @@ describe('BanqueTab — l’écriture suit le paiement', () => {
     await waitFor(() => expect(within(volet()).getByText('Non rapproché')).toBeTruthy())
     expect(faux.updatesEcritures).toEqual([])
     expect(faux.suppressionsEcritures).toContainEqual(['piece_id=piece-1'])
+  })
+
+  // contrepartie-banque#1 (26/12/2026) : les comptes bancaires illisibles, la pièce ne saurait si un second compte au 512 propre
+  // la paie encore — son écriture partait en entier. L'annulation ne défait rien, et le dit.
+  it('contrepartie-banque#1 : des comptes bancaires illisibles, l’annulation ne défait rien, et le dit', async () => {
+    reinitialiser()
+    faux.majImmediate = true
+    drapeauDesComptes.leve = true
+    faux.erreurComptes = 'refus simulé'
+    faux.lignes = [ligneDeTest({ statut: 'rapprochee', piece_id: 'piece-1' })]
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    rendre()
+    await act(async () => { (await screen.findByRole('button', { name: 'Rapprochés' })).click() })
+    await ouvrir()
+    await act(async () => { within(volet()).getByRole('button', { name: 'Annuler le rapprochement' }).click() })
+    await waitFor(() => expect(alerte).toHaveBeenCalledWith(expect.stringMatching(
+      /^Le rapprochement n’a pas été annulé : rien n’a changé\. Les comptes bancaires du dossier n’ont pas été lus en entier \(/,
+    )))
+    expect(faux.lignes[0]).toMatchObject({ statut: 'rapprochee', piece_id: 'piece-1' })
+    expect(faux.suppressionsEcritures).toEqual([])
+    expect(faux.updatesEcritures).toEqual([])
+    alerte.mockRestore()
   })
 
   // AUDIT DU 28/11/2026 : la remise « à traiter » retient le mouvement tel que lu — son statut et sa pièce. Rapproché d'une
@@ -5005,6 +5031,44 @@ describe('BanqueTab — un virement qui règle plusieurs pièces', () => {
     expect(faux.updatesLignes).toEqual([])
     expect(faux.updatesEcritures).toEqual([])
     expect(faux.suppressionsEcritures).toEqual([['piece_id=piece-a'], ['piece_id=piece-b']])
+  })
+
+  // contrepartie-banque#1 (26/12/2026) : les comptes bancaires illisibles, une pièce relâchée ne saurait si un second compte au 512
+  // propre la paie encore. Le règlement s'annule par la base ; l'écriture de ses pièces reste, et la phrase le dit.
+  it('contrepartie-banque#1 : des comptes illisibles, l’annulation dit que l’écriture des pièces n’est pas revenue, rien ne s’efface', async () => {
+    preparer(REGLE, PARTS)
+    drapeauDesComptes.leve = true
+    faux.erreurComptes = 'refus simulé'
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    rendre()
+    await voirLesRapproches()
+    await ouvrir('VIR FOURNISSEURS')
+    await act(async () => { bouton('Annuler le règlement groupé').click() })
+    await waitFor(() => expect(alerte).toHaveBeenCalledWith(expect.stringMatching(
+      /^Le règlement groupé est annulé, mais les écritures de ses pièces n'ont pas pu revenir à la date de leur facture : Les comptes bancaires du dossier n’ont pas été lus en entier \(/,
+    )))
+    expect(faux.rpcs).toEqual([{ nom: 'retirer_reglement_groupe', args: { p_ligne_bancaire_id: 'ligne-1' } }])
+    expect(faux.suppressionsEcritures).toEqual([])
+    expect(faux.updatesEcritures).toEqual([])
+  })
+
+  it('contrepartie-banque#1 : des comptes illisibles, le règlement modifié dit la pièce relâchée restée, sans rien en effacer', async () => {
+    preparer(REGLE, PARTS)
+    drapeauDesComptes.leve = true
+    faux.erreurComptes = 'refus simulé'
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    rendre()
+    await voirLesRapproches()
+    await ouvrir('VIR FOURNISSEURS')
+    await act(async () => { within(volet()).getByRole('button', { name: 'Modifier le règlement…' }).click() })
+    choisir(2, 'piece-c')
+    await act(async () => { bouton('Enregistrer le règlement').click() })
+    await waitFor(() => expect(alerte).toHaveBeenCalledWith(expect.stringMatching(
+      /^Le règlement groupé est enregistré, mais des écritures n'ont pas pu suivre :\nretour à la date de facture : Les comptes bancaires du dossier n’ont pas été lus en entier \(/,
+    )))
+    expect(reglementsRpc()).toHaveLength(1)
+    expect(faux.suppressionsEcritures).toEqual([])
+    expect(faux.updatesEcritures).toEqual([])
   })
 
   it('dit une annulation que la base refuse, et le mouvement reste réglé', async () => {
