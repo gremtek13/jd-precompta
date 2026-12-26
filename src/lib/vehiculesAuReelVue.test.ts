@@ -155,6 +155,22 @@ describe('les refus dits avant le clic', () => {
     expect(confirmationDeLaPose(j, false)).toContain('Poser « Voiture du cabinet » (bien du registre) aux frais réels pour 2026, part professionnelle 70 %')
     expect(confirmationDuRetrait(ligne(), [bien()])).toContain('Retirer « Voiture du cabinet » (bien du registre) des frais réels de 2026')
   })
+
+  // La ligne posée entre dans la 2035 : la confirmation le dit, à la pose comme à la modification.
+  it('la confirmation de la pose dit la case CC et le barème exclu, sans prétendre que rien n’entre dans la 2035', () => {
+    const j = jugerLaSaisie(saisie(), contexte())
+    if (!j.ok) throw new Error('la saisie devait partir')
+    for (const remplace of [false, true]) {
+      const texte = confirmationDeLaPose(j, remplace)
+      expect(texte).not.toContain('entre encore dans la 2035')
+      expect(texte).toContain('s’ajoute à la case CC de la 2035 de 2026 (la dotation entière reste en CH)')
+      expect(texte).toContain('le barème kilométrique est exclu pour tous les véhicules de l’année')
+    }
+    const loue = jugerLaSaisie(location({}), contexte())
+    if (!loue.ok) throw new Error('la saisie devait partir')
+    expect(confirmationDeLaPose(loue, false)).toContain('case CC')
+    expect(confirmationDeLaPose(loue, false)).not.toContain('en CH')
+  })
 })
 
 describe('le calcul de l’année', () => {
