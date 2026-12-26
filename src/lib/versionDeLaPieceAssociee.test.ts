@@ -24,6 +24,13 @@ describe('« Associer » retient la version de la pièce lue (VERROU57-Q2)', () 
       .toMatch(/^Le rapprochement n’a pas été enregistré : la pièce n’a pas pu être relue avant d’écrire/)
     expect(refusDeLaPieceRelue({ message: 'Failed to fetch' }, null, 'p1')).not.toBeNull()
   })
+
+  it('une relecture coupée dit que rien n’a été écrit, jamais « peut-être »', () => {
+    const phrase = refusDeLaPieceRelue({ message: 'Failed to fetch' }, null, 'p1')!
+    expect(phrase).toMatch(/^Le rapprochement n’a pas été enregistré : /)
+    expect(phrase).toMatch(/avant toute écriture/)
+    expect(phrase).not.toContain('peut-être')
+  })
 })
 
 describe('« Tout rapprocher » et le règlement groupé relisent chaque pièce (VERROU57-Q4)', () => {
