@@ -1412,6 +1412,17 @@ describe('PiecesTab — une écriture refusée se dit', () => {
     expect(dites[0]).not.toMatch(/n’ont pas reçu|Load failed/)
   })
 
+  // L'infobulle disait « Montants, tiers et statut ne sont jamais modifiés », quand la relecture écrit les montants lus et le
+  // fournisseur sur une pièce à valider que rien n'a lue (lib/relectureDocuments.ts) : elle reprend les mots de la confirmation.
+  it('l’infobulle de « Relire les documents » dit qu’une pièce non lue reçoit ses montants', async () => {
+    poser([piece({ id: 'p1', storage_path: 'dossier-de-test/alpha.pdf', nom_fichier: 'alpha.pdf' })])
+    monter('toutes')
+    const bouton = await screen.findByRole('button', { name: 'Relire les documents (1)' })
+    const infobulle = bouton.getAttribute('title') ?? ''
+    expect(infobulle).toContain('reçoit aussi les montants lus, et son fournisseur s’il manque')
+    expect(infobulle).not.toMatch(/Montants, tiers et statut ne sont jamais modifiés/)
+  })
+
   // « Relire les documents » continuait après une coupure : chaque pièce suivante se disait « en échec » sous la phrase de la
   // coupure (« un enregistrement a peut-être abouti »), le lot entier partant dans le même vide.
   it('« Relire les documents » coupée : la relecture s’arrête à la pièce en cours, et le dit sans « en échec »', async () => {
