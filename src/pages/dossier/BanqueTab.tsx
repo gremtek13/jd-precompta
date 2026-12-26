@@ -2130,7 +2130,9 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
             window.alert(
               `${faits > 0 ? `${faits} mouvement${faits > 1 ? 's' : ''} affecté${faits > 1 ? 's' : ''}, puis l'envoi suivant` : 'Le lot'} a été refusé, et rien de cet envoi n'a été écrit : ${messageErreur(error, 'raison inconnue')}`,
             )
-            return faits > 0
+            // Un refus de la base relit le relevé, même au premier envoi (le contrat de `sousVerrou`) : un mouvement traité depuis un
+            // autre onglet laissait sinon la carte réoffrir le même lot, refusé à chaque clic.
+            return true
           }
           faits += envoi.length
         }
