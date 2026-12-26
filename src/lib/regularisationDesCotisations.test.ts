@@ -43,7 +43,8 @@ const douzeProvisionnelles = () => Array.from({ length: 12 }, (_, i) => echeance
   echeance: `2026-${String(i + 1).padStart(2, '0')}-05`, montant_appele: 400, organisme: 'urssaf', annee_payee: 2026, nature: 'provisionnelle',
 }))
 const entree = (e: Partial<EntreeRegularisation>): EntreeRegularisation => ({
-  annee: 2026, definitives: definitivesDe(6000), echeances: douzeProvisionnelles(), exerciceValide: true, aujourdhui: '2027-02-15', ...e,
+  annee: 2026, definitives: definitivesDe(6000), echeances: douzeProvisionnelles(), exerciceValide: true, aujourdhui: '2027-02-15',
+  retraiteRecouvreeParLUrssaf: false, ...e,
 })
 const estimee = (e: Partial<EntreeRegularisation>) => {
   const r = estimerLaRegularisation(entree(e))
@@ -359,5 +360,44 @@ describe('ce qu’elle ne sait pas, elle le dit, sans chiffre', () => {
   it('une échéance lue sans les colonnes (la migration pas appliquée) se dit non décrite, jamais comptée', () => {
     const sansColonnes = douzeProvisionnelles().map(({ organisme: _o, annee_payee: _a, nature: _n, part_regularisation: _p, ...reste }) => reste as CotisationDeclaree)
     expect(manques({ echeances: sansColonnes })).toHaveLength(12)
+  })
+})
+
+// VAGUE 100, cotisations-urssaf#1 : pour une profession de la CIPAV, les définitives comptent la retraite, que l'Urssaf recouvre
+// (`definitivesDeLUrssaf`) ; une échéance décrite « CIPAV » sortait des candidates sans un mot, l'appelé n'en comptait rien, et la
+// régularisation se disait due de la retraite entière.
+describe('profession CIPAV : la retraite recouvrée par l’Urssaf', () => {
+  // L'Urssaf : 12 × 400 € = 4 800 € ; la retraite décrite « CIPAV » : 12 × 250 € = 3 000 € ; définitives : 4 800 + 3 000.
+  const retraiteDecriteCipav = () => Array.from({ length: 12 }, (_, i) => echeance({
+    echeance: `2026-${String(i + 1).padStart(2, '0')}-20`, montant_appele: 250, organisme: 'cipav', annee_payee: 2026, nature: 'provisionnelle',
+  }))
+
+  it('une échéance décrite CIPAV de N fait taire l’estimation, et dit comment la décrire', () => {
+    const r = estimerLaRegularisation(entree({
+      definitives: definitivesDe(7800), echeances: [...douzeProvisionnelles(), ...retraiteDecriteCipav()], retraiteRecouvreeParLUrssaf: true,
+    }))
+    expect(r.etat).toBe('inconnue')
+    if (r.etat !== 'inconnue') return
+    expect(r.manques).toHaveLength(12)
+    expect(r.manques[0]).toBe(`L’échéance du 20/01/2026 (${formatMoney(250)}) est décrite « CIPAV » : l’Urssaf recouvre cette retraite, `
+      + 'décrivez-la « Urssaf » dans l’onglet Cotisations.')
+  })
+
+  it('décrite « Urssaf », la retraite compte dans l’appelé, au centime', () => {
+    const r = estimee({
+      definitives: definitivesDe(7800.01),
+      echeances: [...douzeProvisionnelles(), ...retraiteDecriteCipav().map((c) => ({ ...c, organisme: 'urssaf' as const }))],
+      retraiteRecouvreeParLUrssaf: true,
+    })
+    expect(r.appelees).toBe(7800)
+    expect(r.regularisation).toBe(0.01)
+    expect(r.sens).toBe('due')
+  })
+
+  it('une échéance CIPAV qui ne peut pas payer N, sans année dite, ne se lit pas ; hors CIPAV, rien ne change', () => {
+    const lointaine = echeance({ echeance: '2033-01-20', montant_appele: 250, organisme: 'cipav' })
+    expect(estimee({ echeances: [...douzeProvisionnelles(), lointaine], retraiteRecouvreeParLUrssaf: true }).regularisation).toBe(1200)
+    expect(estimee({ echeances: [...douzeProvisionnelles(), ...retraiteDecriteCipav()], retraiteRecouvreeParLUrssaf: false }).regularisation)
+      .toBe(1200)
   })
 })

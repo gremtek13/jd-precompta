@@ -4,6 +4,7 @@ import VoletSocialCard from './VoletSocialCard'
 import { estimerRetraite } from '../../lib/retraiteDesLiberaux'
 import { estimerCotisationsUrssaf, type EntreeEstimation } from '../../lib/voletSocialPamc'
 import { PHRASE_DE_L_URSSAF_POUR_LA_CIPAV } from '../../lib/retraiteAffichee'
+import { cotisation } from '../../test/cotisationsGestes'
 
 // LA CIPAV À L'ÉCRAN (ligne 27.1, RET-Q1). Le calcul est jugé contre le moteur de l'Urssaf (voletSocialPamc.test.ts,
 // retraiteDesLiberaux.test.ts) ; ici, le CÂBLAGE : le choix offert sous son drapeau seulement, les rubriques du SNIR tues
@@ -126,5 +127,25 @@ describe('la CIPAV dans le volet social', () => {
     }])
     expect(screen.getByText('Enregistré.')).toBeTruthy()
     expect(screen.queryByText(/Enregistrer videra/)).toBeNull()
+  })
+
+  // VAGUE 100, cotisations-urssaf#1 : les définitives de la CIPAV comptent la retraite ; une échéance de 2026 décrite « CIPAV »
+  // n'entrait pas dans l'appelé, et la régularisation se disait due de la retraite entière.
+  it('la régularisation de la CIPAV se tait devant une échéance décrite « CIPAV », et dit comment la décrire', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-02-15T10:00:00Z'))
+    try {
+      const decrite = (o: Parameters<typeof cotisation>[0]) => cotisation({ annee_payee: 2026, nature: 'provisionnelle', ...o })
+      render(<VoletSocialCard autresImpotsNonRendus={0} dossierId="d" annee={2026} valeurs={VALEURS} blocage={null} exerciceValide
+        cotisations={[decrite({ id: 'u', echeance: '2026-02-05', montant_appele: 7055, organisme: 'urssaf' }),
+          decrite({ id: 'r', echeance: '2026-02-20', montant_appele: 9812, organisme: 'cipav' })]} />)
+      await act(async () => {})
+      choisir('liberal_cipav')
+      expect(screen.getByText(/L’échéance du 20\/02\/2026 \(9\s812,00\s€\) est décrite\s«\sCIPAV\s» : l’Urssaf recouvre cette retraite/))
+        .toBeTruthy()
+      expect(screen.queryByText('À payer en 2027')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
