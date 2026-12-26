@@ -17,7 +17,7 @@ import { REFUS_DE_LA_GARDE_DES_SORTIES, type SortieEnBase } from './sortieDImmob
 import {
   calculAvecLesParts, centimesSaisis, colonnesDeLaSortie, phraseDeLaProposition, exerciceAvecLaSaisie, avisDesExonerationsEnDesaccord, exerciceEtProposition, jugerLaSaisie, phraseDuReport, quotePartSaisie,
   PHRASE_DU_CHOIX_DE_L_EXONERATION, REFUS_DE_L_EXONERATION_NON_PROPOSEE, saisieDeLaSortieEnBase,
-  refusDeLaGardeAvantLeClic, refusDeLaSortieGardee, SAISIE_DE_SORTIE_VIDE, type SaisieDeLaSortie,
+  refusDeLaGardeAvantLeClic, refusDeLaSortieGardee, SAISIE_DE_SORTIE_VIDE, type SaisieDeLaSortie, confirmationDuRetrait,
 } from './sortieDImmobilisationVue'
 import type { Immobilisation } from './types'
 import { VEHICULES_AU_REEL_ABSENTS } from './vehiculesAuReelDeLa2035'
@@ -402,5 +402,31 @@ describe('la quote-part et son calcul, avant le clic (MIXTE3-Q1 (A))', () => {
     expect(calculAvecLesParts('b1', j.sortie, ABSENTES)).toBeNull()
     expect(calculAvecLesParts('b1', j.sortie, lues())).toBeNull()
     expect(calculAvecLesParts('b1', j.sortie, lues(part(2025, 1, 2, 'autre')))).toBeNull()
+  })
+})
+
+// La suppression de la sortie emporte en cascade les lignes de son écriture au brouillon : la confirmation le nomme.
+describe('la confirmation du retrait nomme l’écriture au brouillon qui part avec la sortie', () => {
+  const l = { nature: 'cession', date_sortie: '2026-03-01' } as const
+  const HIER = 'Retirer la sortie de « Ordinateur » (cession le 01/03/2026) ? Le bien revient au registre, ses dotations reprennent, '
+    + 'et sa plus ou moins-value quitte la 2035.'
+  const PART = 'Son écriture au brouillon part avec elle : les dotations de l’année restent à écrire.'
+
+  it('des lignes au brouillon : dites', () => {
+    for (const ecriture of [{ etat: 'a_jour' }, { etat: 'a_retirer' }, { etat: 'a_reecrire', lignes: [] }] as const) {
+      expect(confirmationDuRetrait('Ordinateur', l, ecriture)).toBe(`${HIER} ${PART}`)
+    }
+  })
+
+  it('aucune ligne au brouillon : la phrase seule', () => {
+    for (const ecriture of [{ etat: 'a_ecrire', lignes: [] }, { etat: 'rien_a_ecrire' }] as const) {
+      expect(confirmationDuRetrait('Ordinateur', l, ecriture)).toBe(HIER)
+    }
+  })
+
+  it('un état qui ne le dit pas : sous condition', () => {
+    for (const ecriture of [null, { etat: 'refusee', refus: 'x' }] as const) {
+      expect(confirmationDuRetrait('Ordinateur', l, ecriture)).toBe(`${HIER} S’il en est une au brouillon, son écriture part avec elle.`)
+    }
   })
 })

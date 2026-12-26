@@ -402,6 +402,14 @@ describe('L’écriture de la sortie', () => {
     expect(screen.queryByRole('button', { name: /écriture|Écrire la sortie|Réécrire/ })).toBeNull()
   })
 
+  it('retirer une sortie écrite : la confirmation dit que son écriture au brouillon part avec elle', () => {
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    monter({ sortie: GARDEE, ecriture: { etat: 'a_jour' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Retirer la sortie' }))
+    expect(confirmer.mock.calls[0][0]).toContain('Son écriture au brouillon part avec elle')
+    expect(faux.ecrites).toEqual([])
+  })
+
   it('« Écrire la sortie » n’appelle que la fonction de la base, une fois sous deux clics, puis relit', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     let relacher!: () => void
