@@ -53,10 +53,14 @@ const espaces = (t: string | null) => (t ?? '').replace(/\s/g, ' ')
 
 function monter(figeePar: string | null = null) {
   const soumise = vi.fn((e: Event) => e.preventDefault())
+  // La fiche y relit la version de la pièce (FichePiece.partNonDeductible.test.tsx joue le parcours entier).
+  const apresUnGeste = vi.fn(() => Promise.resolve())
   const rendu = render(
-    <form onSubmit={(e) => soumise(e.nativeEvent)}><PartNonDeductibleDeLaPiece dossierId="d1" pieceId="p1" figeePar={figeePar} /></form>,
+    <form onSubmit={(e) => soumise(e.nativeEvent)}>
+      <PartNonDeductibleDeLaPiece dossierId="d1" pieceId="p1" figeePar={figeePar} apresUnGeste={apresUnGeste} />
+    </form>,
   )
-  return { ...rendu, soumise }
+  return { ...rendu, soumise, apresUnGeste }
 }
 
 describe('la part non déductible dans la fiche d’une pièce', () => {
@@ -78,7 +82,7 @@ describe('la part non déductible dans la fiche d’une pièce', () => {
     faux.leve = true
     faux.lecture = lue()
     const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true)
-    const { soumise } = monter()
+    const { soumise, apresUnGeste } = monter()
     expect(await screen.findByText('Aucune part personnelle : la pièce entière compte en charge.')).toBeTruthy()
     const bouton = screen.getByRole('button', { name: 'Poser la part' }) as HTMLButtonElement
     expect(bouton.disabled).toBe(true)
@@ -107,6 +111,7 @@ describe('la part non déductible dans la fiche d’une pièce', () => {
     await waitFor(() => expect(faux.lectures).toBe(avant + 1))
     expect(await screen.findByText('La part personnelle est posée.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Remplacer la part' })).toBeTruthy()
+    expect(apresUnGeste).toHaveBeenCalledTimes(1)
     expect(soumise).not.toHaveBeenCalled()
   })
 
