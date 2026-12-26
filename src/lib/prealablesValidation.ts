@@ -49,7 +49,7 @@ import { cotisationsClasseesParCategorie, detailDesCotisationsClassees } from '.
 import { couvertureDuReleve, echeancesDesynchronisees, echeancesNonRapprochees } from './echeanceEmprunt'
 import { acquisitionsDesBiens, dotationDeLExercice, dotationsDuRegistre, dotationsEnDefaut } from './amortissements'
 import { amortissementsSousLeBareme, forfaitsDuCadre7, forfaitsEnDefaut } from './forfaitKilometrique'
-import { piecesPayeesEnTrop, reglementsGroupesIncoherents } from './reglementGroupe'
+import { piecesPayeesEnTrop, reglementsGroupesIncoherents, signeReglant } from './reglementGroupe'
 import { sansLesEcartsDeChange } from './ecartsDeReglement'
 import { paiementsDesPieces, rattachementsTresorerie, type PaiementParLeReleve, type PaiementsDesPieces, type PartEncaissee } from './rattachement'
 import { paiementNet } from './alignementBanque'
@@ -404,14 +404,36 @@ function datesDesEcrituresAttendues(
 // Les paiements de chaque pièce que la validation juge : le relevé, les parts des virements groupés et mixtes, et les
 // paiements par la caisse (étape C9a), tirés des opérations lues — aucun d'une caisse pas encore revenue, que
 // `lectureIncomplete` suspend déjà, ni tant que la migration n'est pas en base (`paiementsParLaCaisse`).
+/** Ce que le mouvement d'exemple fait de la pièce, jugé sur le net de l'exercice : la paie (« payée », « encaissée »,
+ *  « remboursée » pour un avoir), ou défait son paiement quand le net va à contre-sens de celui qui la règle. */
+function faitDeLaPiece(piece: Pick<Piece, 'type_piece' | 'montant_ttc'>, sens: -1 | 0 | 1): 'payee' | 'encaissee' | 'remboursee' | 'defait' {
+  const reglant = signeReglant(piece)
+  if (reglant !== 0 && sens !== reglant) return 'defait'
+  if ((piece.montant_ttc ?? 0) < 0) return 'remboursee'
+  return piece.type_piece === 'vente' ? 'encaissee' : 'payee'
+}
+
 /** Le détail des pièces à valider qu'un mouvement de l'exercice paie (VALID-RAPP-Q2) : chacune par sa date, le jour du mouvement
  *  et son montant, comme la caisse nomme les siennes — jamais le libellé de la banque ni le tiers. */
-function detailDesPiecesAValiderPayeesParLeReleve(liste: readonly { piece: Pick<Piece, 'date_piece'>; paiement: PaiementParLeReleve }[]): string {
+function detailDesPiecesAValiderPayeesParLeReleve(
+  liste: readonly { piece: Pick<Piece, 'date_piece'>; paiement: PaiementParLeReleve; fait: ReturnType<typeof faitDeLaPiece> }[],
+): string {
   const datee = (p: Pick<Piece, 'date_piece'>) => (p.date_piece ? `une pièce du ${formatDate(p.date_piece)}` : 'une pièce sans date')
-  return `Payée${liste.length > 1 ? 's' : ''} par le relevé : ${liste.map((x) =>
-    `${datee(x.piece)}, payée le ${formatDate(x.paiement.date)} (${formatMoney(Math.abs(x.paiement.montant))})`).join(' ; ')}. `
-    + 'Remise « à valider » après son rapprochement, sa charge ne compte dans aucune 2035 : validée, elle compte à la date de son '
-    + 'paiement ; sinon, annulez son rapprochement dans Banque.'
+  const dit = (x: (typeof liste)[number]) => {
+    const somme = `(${formatMoney(Math.abs(x.paiement.montant))})`
+    if (x.fait === 'defait') return `un mouvement du ${formatDate(x.paiement.date)} ${somme} y défait son paiement`
+    const verbe = { payee: 'payée', encaissee: 'encaissée', remboursee: 'remboursée' }[x.fait]
+    return `${verbe} le ${formatDate(x.paiement.date)} ${somme}`
+  }
+  const tous = (fait: (typeof liste)[number]['fait']) => liste.every((x) => x.fait === fait)
+  const tete = tous('payee') ? `Payée${liste.length > 1 ? 's' : ''} par le relevé` : 'Par le relevé'
+  const suite = tous('payee')
+    ? 'sa charge ne compte dans aucune 2035 : validée, elle compte à la date de son paiement'
+    : tous('encaissee')
+      ? 'sa recette ne compte dans aucune 2035 : validée, elle compte à la date de son encaissement'
+      : 'elle ne compte dans aucune 2035 : validée, elle compte à la date de ses mouvements au relevé'
+  return `${tete} : ${liste.map((x) => `${datee(x.piece)}, ${dit(x)}`).join(' ; ')}. `
+    + `Remise « à valider » après son rapprochement, ${suite} ; sinon, annulez son rapprochement dans Banque.`
 }
 
 function paiementsDeLaValidation(
@@ -850,15 +872,22 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   const payeesParLeReleve = d.piecesAValider.flatMap((piece) => {
     const deLExercice = (paiements.get(piece.id) ?? [])
       .filter((x): x is PaiementParLeReleve => x.origine !== 'caisse' && dansLaPeriodeTenue(x.date))
-    const paiement = deLExercice[0]
-    return paiement === undefined || paiementNet(deLExercice).centimes === 0 || dansLaPeriodeTenue(piece.date_piece) ? [] : [{ piece, paiement }]
+    const net = paiementNet(deLExercice)
+    if (net.centimes === 0 || dansLaPeriodeTenue(piece.date_piece)) return []
+    // L'exemple est un mouvement du sens du net : un rejet repris ne se dit pas à la place du paiement.
+    const paiement = deLExercice.find((x) => Math.sign(x.montant) === net.sens) ?? deLExercice[0]
+    return [{ piece, paiement, fait: faitDeLaPiece(piece, net.sens) }]
   })
   const piecesAValiderComptees = new Map([
     ...d.piecesAValider.filter((p) => dansLaPeriodeTenue(p.date_piece)).map((p) => [p.id, p] as const),
     ...payeesParLaCaisse.map((x) => [x.piece.id, x.piece] as const),
     ...payeesParLeReleve.map((x) => [x.piece.id, x.piece] as const),
   ])
-  const parLeReleve = payeesParLeReleve.length === 0 ? '' : ', ou payée[s] par le relevé dans cet exercice'
+  const parLeReleve = payeesParLeReleve.length === 0
+    ? ''
+    : payeesParLeReleve.some((x) => x.fait === 'defait')
+      ? ', ou citée[s] par un mouvement du relevé de cet exercice'
+      : ', ou payée[s] par le relevé dans cet exercice'
   const details = [
     ...(payeesParLeReleve.length === 0 ? [] : [detailDesPiecesAValiderPayeesParLeReleve(payeesParLeReleve)]),
     ...(payeesParLaCaisse.length === 0 ? [] : [detailDesPaiementsDePiecesAValider(payeesParLaCaisse)]),
