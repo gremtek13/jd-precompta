@@ -394,11 +394,14 @@ describe('un dossier qui n’a pas basculé : les lots comme hier', () => {
 
   it('la règle « toujours ignorer » emporte tous les mouvements qu’elle reconnaît, sans rien dire de plus', async () => {
     vi.spyOn(window, 'prompt').mockReturnValue('gamma')
+    // La confirmation qui nomme l'autre mouvement déjà importé que la règle ignore (vague du 26/12/2026), acceptée.
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
     rendre(false)
     await ouvrir('VIR GAMMA SANTE ACOMPTE')
     await cliquer(within(volet()).getByRole('button', { name: 'Ne jamais comptabiliser ce libellé…' }), 1)
     await waitFor(() => expect([...mouvementsEcrits()].sort()).toEqual(['m-libre-regle', 'm-res-regle']))
+    expect(confirmer).toHaveBeenCalledTimes(1)
     expect(alerte).not.toHaveBeenCalled()
   })
 })

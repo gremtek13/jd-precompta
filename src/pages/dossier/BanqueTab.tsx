@@ -278,6 +278,8 @@ function libelleDuBoutonDImport(part: PartDeLImport | null): string {
 // dédoublonnait contre la liste d'AVANT, et le doublait. L'écran relit le relevé, et le dit.
 // Le nom du fichier relie un contrôle à ses mouvements (le retrait d'un import, le relevé au 31 décembre) : aucun import ne part sans lui.
 const REFUS_SANS_NOM_DE_FICHIER = 'Le nom de ce fichier n’est pas connu : choisissez de nouveau le fichier avant de l’importer.'
+// Ce qu'un mouvement ignoré devient, dit dans la question et la confirmation de « Ne jamais comptabiliser ce libellé… ».
+const MOUVEMENT_IGNORE_HORS_DES_COMPTES = 'Un mouvement ignoré ne compte ni au FEC ni dans la 2035.'
 const IMPORT_PEUT_ETRE_FAIT = `${CONNEXION_COUPEE.charAt(0).toUpperCase()}${CONNEXION_COUPEE.slice(1)} avant la réponse : le relevé est `
   + 'peut-être importé. Le relevé du dossier se relit ; une fois le réseau revenu, « Importer » écartera comme déjà présent ce qui '
   + 'est entré.'
@@ -1795,8 +1797,8 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     // leur forme normalisée, celle que l'import compare (lib/reglesIgnorees.ts).
     const motif = window.prompt(
       parSens && sens !== null
-        ? `Mot-clé stable qui identifie ce type de mouvement récurrent (ex. "MACSF", "SWISSLIFE") — tout futur ${sens === 'encaissement' ? 'encaissement' : 'paiement'} dont le libellé contient un mot commençant ainsi sera automatiquement ignoré ; les ${sens === 'encaissement' ? 'paiements' : 'encaissements'}, non.`
-        : 'Mot-clé stable qui identifie ce type de mouvement récurrent (ex. "MACSF", "SWISSLIFE") — toute future ligne dont le libellé contient un mot commençant ainsi sera automatiquement ignorée.',
+        ? `Mot-clé stable qui identifie ce type de mouvement récurrent, sans pièce à fournir. Les ${sens === 'encaissement' ? 'encaissements' : 'paiements'} déjà importés encore à traiter dont le libellé contient un mot commençant ainsi seront ignorés tout de suite (la confirmation qui suit les nomme), et tout futur ${sens === 'encaissement' ? 'encaissement' : 'paiement'} dont le libellé contient un mot commençant ainsi sera automatiquement ignoré ; les ${sens === 'encaissement' ? 'paiements' : 'encaissements'}, non. ${MOUVEMENT_IGNORE_HORS_DES_COMPTES}`
+        : `Mot-clé stable qui identifie ce type de mouvement récurrent, sans pièce à fournir. Les lignes déjà importées encore à traiter dont le libellé contient un mot commençant ainsi seront ignorées tout de suite (la confirmation qui suit les nomme), et toute future ligne dont le libellé contient un mot commençant ainsi sera automatiquement ignorée. ${MOUVEMENT_IGNORE_HORS_DES_COMPTES}`,
       motifPropose(ligne, lignes) ?? ligne.libelle,
     )
     if (!motif || !motif.trim()) return false
@@ -1829,11 +1831,32 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       )) return false
     }
 
+    // LES MOUVEMENTS DÉJÀ IMPORTÉS QUE LA RÈGLE IGNORE TOUT DE SUITE (vague du 26/12/2026) : nommés avant d'écrire — leur nombre,
+    // cinq exemples, et à part ceux qu'un justificatif attend peut-être (le signal du lot des règles, `justificatifEnFace`) : ignorés,
+    // ils sortent du FEC et de la 2035, et leur pièce reste sans paiement.
+    const { aIgnorer: aMettreAJour, ecartesParLesVentes } = ignoresParLaRegle(lignes, { motif: motifNormalise, sens }, horsDesLotsEtCandidats)
+    const autresIgnores = aMettreAJour.filter((l) => l.id !== ligne.id)
+    if (autresIgnores.length > 0) {
+      const exemple = (l: LigneBancaire) => `${formatDate(l.date)} — ${libelleExploitable(l)} — ${formatMoney(l.montant)}`
+      const enFace = autresIgnores.flatMap((l) => { const raison = justificatifEnFace(l); return raison ? [{ ligne: l, raison }] : [] })
+      const sansJustificatif = autresIgnores.filter((l) => !enFace.some((e) => e.ligne === l))
+      const liste = (lignesDites: string[]) => `${lignesDites.slice(0, 5).join('\n')}${lignesDites.length > 5 ? '\n…' : ''}`
+      if (!window.confirm(
+        `Cette règle fait aussi ignorer, tout de suite, ${accorderLeGroupe(autresIgnores.length, 'autre[s] mouvement[s] déjà importé[s] encore à traiter')}. `
+        + `${MOUVEMENT_IGNORE_HORS_DES_COMPTES}`
+        + (sansJustificatif.length > 0 ? `\n${liste(sansJustificatif.map(exemple))}` : '')
+        + (enFace.length > 0
+          ? `\n\nParmi eux, ${accorderLeGroupe(enFace.length, '[a|ont] peut-être [son|leur] justificatif en face — une pièce, une échéance ou une déclaration —, qui resterait sans paiement')} :\n`
+            + liste(enFace.map((e) => `${exemple(e.ligne)} : ${e.raison}`))
+          : '')
+        + '\n\nCréer la règle quand même ?',
+      )) return false
+    }
+
     // Baissé, la ligne d'hier, sans la clé `sens` : la base d'avant la migration refuserait une colonne qu'elle n'a pas.
     const { error } = await supabase.from('regles_bancaires_ignorees').insert(
       parSens ? { dossier_id: dossierId, motif: motifNormalise, sens } : { dossier_id: dossierId, motif: motifNormalise },
     )
-    const { aIgnorer: aMettreAJour, ecartesParLesVentes } = ignoresParLaRegle(lignes, { motif: motifNormalise, sens }, horsDesLotsEtCandidats)
     if (error) {
       // UNE RÈGLE PEUT-ÊTRE ÉCRITE (relecture adverse du 12/12/2026) : la base a pu l'enregistrer sans que la réponse revienne, et
       // les mouvements déjà importés qu'elle reconnaît, eux, n'ont pas été ignorés. Le geste ne se refait pas (la même règle se
@@ -2029,14 +2052,15 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   // Et en trésorerie, un débit du même montant qu'une NOTE DE FRAIS de l'exploitant (conception 58, § 2.1) : il en est peut-être
   // le remboursement, un mouvement personnel. Affecté à une charge, la dépense compterait deux fois — à la date de la note et à
   // celle du remboursement. La note n'est pas un justificatif possible du mouvement : la raison dite est le mouvement personnel.
-  const planRegles = useMemo(() => {
+  // La raison qui retient un mouvement du lot des règles, et que « Ne jamais comptabiliser ce libellé… » nomme avant d'écrire.
+  const justificatifEnFace = useMemo(() => {
     const justificatifs = {
       pieces: horsDesNotesDeLExploitant(pieces, modele.mode), piecesRapprochees: piecesHorsRapprochement, restesARegler, paiements, cotisations, cotisationsRapprochees, ventes: candidats,
       facturesSources,
     }
     // Le signal préparé une fois pour tout le relevé (`signalDuJustificatifPossible`), puis posé à chaque mouvement que le lot prend.
     const signal = signalDuJustificatifPossible(justificatifs)
-    return planAffectationParRegles(lignes, reglesAffectation, categories, assujettiTva, (l) => {
+    return (l: LigneBancaire): string | null => {
       const justificatif = signal(l)
       if (justificatif) return justificatif
       // La question large (`notesRembourseesPeutEtre`, les quatre-vingt-douze jours qui suivent la note, NDF-Q1) : un remboursement
@@ -2046,8 +2070,10 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       if (emprunt) return raisonEmpruntPlausible(emprunt)
       // Un prélèvement qui paie exactement une déclaration de TVA : une règle au nom du Trésor le rangerait en charge.
       return raisonPaiementTvaPlausible(l, suivisTva)
-    }, horsDesLots)
-  }, [lignes, reglesAffectation, categories, assujettiTva, pieces, piecesHorsRapprochement, restesARegler, paiements, modele.mode, piecesRapprochees, cotisations, cotisationsRapprochees, emprunts, suivisTva, horsDesLots, candidats, facturesSources])
+    }
+  }, [lignes, pieces, piecesHorsRapprochement, restesARegler, paiements, modele.mode, piecesRapprochees, cotisations, cotisationsRapprochees, emprunts, suivisTva, candidats, facturesSources])
+  const planRegles = useMemo(() => planAffectationParRegles(lignes, reglesAffectation, categories, assujettiTva, justificatifEnFace, horsDesLots),
+    [lignes, reglesAffectation, categories, assujettiTva, justificatifEnFace, horsDesLots])
   const ecartDuLotDesRegles = ecartDuLot(planRegles.ecartesParLesVentes, horsDesLots)
   const idsProposesParRegle = useMemo(() => new Set(planRegles.propositions.map((p) => p.ligne.id)), [planRegles])
   const idsEmpruntPlausible = useMemo(
