@@ -50,6 +50,12 @@ describe('formaterMontant', () => {
 })
 
 describe('texteCompatiblePdf', () => {
+  // Une tabulation collée depuis un tableur entre dans un champ de saisie : WinAnsi ne l'encode pas.
+  it('rend une espace d’une tabulation ou d’un retour à la ligne, et retire les caractères de contrôle', () => {
+    expect(texteCompatiblePdf('Clio\tdu\r\ncabinet')).toBe('Clio du  cabinet')
+    expect(texteCompatiblePdf('Clio\u0081\u007f')).toBe('Clio')
+  })
+
   it('garde les accents français et l’apostrophe typographique', () => {
     // Tous dans CP1252 : les toucher abîmerait des noms parfaitement écrivables.
     expect(texteCompatiblePdf('CABINET MARTIN & ASSOCIÉS')).toBe('CABINET MARTIN & ASSOCIÉS')

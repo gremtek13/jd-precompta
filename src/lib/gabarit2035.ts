@@ -125,6 +125,9 @@ export function formaterMontant(montant: number): string {
 export function texteCompatiblePdf(texte: string): string {
   return [...texte]
     .map((c) => {
+      // Une tabulation ou un retour à la ligne, collés dans un champ, ne s'encodent pas non plus ; un caractère de contrôle disparaît.
+      if (/[\t\n\r\f\v]/.test(c)) return ' '
+      if (/\p{Cc}/u.test(c)) return ''
       if (c.charCodeAt(0) < 128) return c
       // Une lettre accentuée hors CP1252 se ramène à sa lettre de base ; ce qui n'a pas de base
       // latine (idéogramme, emoji) disparaît plutôt que de faire échouer tout le formulaire.
