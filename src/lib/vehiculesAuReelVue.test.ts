@@ -171,6 +171,23 @@ describe('les refus dits avant le clic', () => {
     expect(confirmationDeLaPose(loue, false)).toContain('case CC')
     expect(confirmationDeLaPose(loue, false)).not.toContain('en CH')
   })
+
+  it('la confirmation du retrait d’une location nomme ses loyers et ses dates, et dit la case CC', () => {
+    const loue = ligne({
+      immobilisation_id: null, libelle: 'LLD n° 1', location_debut: '2026-04-15', location_fin: null,
+      loyer_non_deductible: 1200, loyers_de_l_annee: 6000,
+    })
+    const texte = confirmationDuRetrait(loue, []).replace(/\s/g, ' ')
+    expect(texte).toContain('la part annuelle de loyer non déductible (1 200,00 €), les loyers de l’année (6 000,00 €) et les dates de location (depuis le 15/04/2026)')
+    expect(texte).toContain('quitte la case CC de la 2035 de 2026')
+    expect(confirmationDuRetrait({ ...loue, location_fin: '2026-12-31' }, [])).toContain('du 15/04/2026 au 31/12/2026')
+    // Rien de saisi ne se nomme pas ; un bien du registre n'a ni loyers ni dates de location.
+    expect(confirmationDuRetrait({ ...loue, loyer_non_deductible: null, loyers_de_l_annee: null }, [])).not.toContain('loyers')
+    const duBien = confirmationDuRetrait(ligne(), [bien()])
+    expect(duBien).toContain('Sa part professionnelle, son CO2 et sa norme pour cette année sont perdus')
+    expect(duBien).toContain('quitte la case CC')
+    expect(duBien).not.toContain('location')
+  })
 })
 
 describe('le calcul de l’année', () => {
