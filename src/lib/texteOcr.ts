@@ -131,10 +131,6 @@ export async function texteOcrDeLaPiece(pieceId: string): Promise<string | null>
   return texteOcrDe({ type: 'piece', id: pieceId })
 }
 
-export async function texteOcrDuDocument(documentId: string): Promise<string | null> {
-  return (await lireTexteOcrDuDocument(documentId)).texte
-}
-
 // Même lecture, mais qui DIT si elle a échoué. Les deux cas rendent `texte: null` et sont pourtant
 // opposés : « ce document n'a pas de texte » est normal, « la lecture a été refusée » veut dire que
 // le texte existe peut-être et qu'on ne l'a pas. L'appelant qui s'apprête à SUPPRIMER le document

@@ -1510,6 +1510,41 @@ describe('DocumentsTab — la fiche d’un document dans le volet', () => {
     expect(faux.majs).toEqual([])
   })
 
+  // « ▸ TEXTE LU » DE LA LIGNE (documents#3, 26/12/2026) : la ligne lisait le texte par une fonction qui jetait l'erreur et rendait
+  // null, lu « pas encore revenu » — un refus, ou un texte vide, restait sur « Chargement… » pour toujours.
+  const texteDeLaLigne = () => document.querySelector('tbody .texte-lu') as HTMLElement
+
+  it('« ▸ texte lu » refusé par la base le dit, au lieu de rester sur « Chargement… »', async () => {
+    reinitialiser()
+    faux.presence = { data: [{ document_id: 'document-a-convertir' }], error: null }
+    faux.lectureTexte = { data: null, error: { message: 'permission denied' } }
+    rendre()
+    const bascule = await screen.findByRole('button', { name: '▸ texte lu' })
+    await act(async () => { fireEvent.click(bascule) })
+    expect(within(texteDeLaLigne()).queryByText('Chargement…')).toBeNull()
+    expect(within(texteDeLaLigne()).getByText(/^Le texte lu n’a pas pu être relu \(.+\)\.$/)).toBeDefined()
+  })
+
+  it('« ▸ texte lu » sans texte exploitable le dit aussi', async () => {
+    reinitialiser()
+    faux.presence = { data: [{ document_id: 'document-a-convertir' }], error: null }
+    faux.lectureTexte = { data: { texte: '   ' }, error: null }
+    rendre()
+    const bascule = await screen.findByRole('button', { name: '▸ texte lu' })
+    await act(async () => { fireEvent.click(bascule) })
+    expect(within(texteDeLaLigne()).queryByText('Chargement…')).toBeNull()
+    expect(within(texteDeLaLigne()).getByText('Aucun texte lu pour ce document.')).toBeDefined()
+  })
+
+  it('« ▸ texte lu » lu : le texte s’affiche sous la ligne', async () => {
+    reinitialiser()
+    faux.presence = { data: [{ document_id: 'document-a-convertir' }], error: null }
+    rendre()
+    const bascule = await screen.findByRole('button', { name: '▸ texte lu' })
+    await act(async () => { fireEvent.click(bascule) })
+    expect(within(texteDeLaLigne()).getByText('FOUR MICRO-ONDES')).toBeDefined()
+  })
+
   it('le texte lu se lit dans la fiche, sur un clic', async () => {
     reinitialiser()
     faux.presence = { data: [{ document_id: 'document-a-convertir' }], error: null }

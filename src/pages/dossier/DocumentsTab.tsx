@@ -12,7 +12,7 @@ import AjouterDocumentsModal from './AjouterDocumentsModal'
 import DocumentsMisADisposition from './DocumentsMisADisposition'
 import DemandesAuClient from './DemandesAuClient'
 import { DOCUMENTS_ET_DEMANDES_PREVUS } from '../../lib/documentsEtDemandes'
-import { documentsAvecTexteOcr, enregistrerTexteOcr, lireTexteOcrDuDocument, texteOcrDuDocument } from '../../lib/texteOcr'
+import { documentsAvecTexteOcr, enregistrerTexteOcr, lireTexteOcrDuDocument } from '../../lib/texteOcr'
 import { documentsARelire, relireTextesDocuments } from '../../lib/relectureDocuments'
 import { lireTout } from '../../lib/lectureComplete'
 import { phraseDeLaSuppressionCoupeeDUnDocument, phraseDuLotDeDocumentsCoupe, type LignesRelues } from '../../lib/suppressionCoupee'
@@ -87,7 +87,12 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
   // Non nul quand la liste des documents n'a pas pu être lue en entier (voir lib/lectureComplete.ts).
   const [lectureIncomplete, setLectureIncomplete] = useState<string | null>(null)
   const [referencesIncompletes, setReferencesIncompletes] = useState<string | null>(null)
-  const [ocrOuvert, setOcrOuvert] = useState<{ documentId: string; texte: string | null } | null>(null)
+  // Le texte lu ouvert sous une ligne : pas encore revenu, lu (null : aucun texte exploitable), ou refusé — trois états, comme la
+  // fiche ; un null seul faisait d'un refus un « Chargement… » sans fin (26/12/2026).
+  const [ocrOuvert, setOcrOuvert] = useState<{
+    documentId: string
+    lecture: { etat: 'chargement' } | { etat: 'lu'; texte: string | null } | { etat: 'erreur'; motif: string }
+  } | null>(null)
   const [relecture, setRelecture] = useState<{ fait: number; total: number; nomFichier: string } | null>(null)
   // Le verrou est un ref, jamais l'état ci-dessus : `setRelecture` ne prend effet qu'au rendu
   // suivant, donc `disabled` laisse passer deux clics rapprochés et les deux entrent dans la
@@ -134,9 +139,10 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
   // muet assez longtemps pour qu'on reclique.
   async function basculerTexteOcr(documentId: string) {
     if (ocrOuvert?.documentId === documentId) { setOcrOuvert(null); return }
-    setOcrOuvert({ documentId, texte: null })
-    const texte = await texteOcrDuDocument(documentId)
-    setOcrOuvert((actuel) => (actuel?.documentId === documentId ? { documentId, texte } : actuel))
+    setOcrOuvert({ documentId, lecture: { etat: 'chargement' } })
+    const { texte, erreur } = await lireTexteOcrDuDocument(documentId)
+    const lecture = erreur !== null ? { etat: 'erreur' as const, motif: erreur } : { etat: 'lu' as const, texte }
+    setOcrOuvert((actuel) => (actuel?.documentId === documentId ? { documentId, lecture } : actuel))
   }
 
   // Documents dont le texte lu est identique à celui d'une autre pièce ou d'un autre document du
@@ -1038,9 +1044,13 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
                               montant sans rouvrir le PDF.
                             </span>
                           </div>
-                          {ocrOuvert.texte === null
+                          {ocrOuvert.lecture.etat === 'chargement'
                             ? <p className="muted" style={{ margin: 0 }}>Chargement…</p>
-                            : <pre className="texte-lu-corps">{ocrOuvert.texte}</pre>}
+                            : ocrOuvert.lecture.etat === 'erreur'
+                              ? <p className="error-text" style={{ margin: 0 }}>Le texte lu n’a pas pu être relu ({ocrOuvert.lecture.motif}).</p>
+                              : ocrOuvert.lecture.texte === null
+                                ? <p className="muted" style={{ margin: 0 }}>Aucun texte lu pour ce document.</p>
+                                : <pre className="texte-lu-corps">{ocrOuvert.lecture.texte}</pre>}
                         </div>
                       </td>
                     </tr>
