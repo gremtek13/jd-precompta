@@ -24,6 +24,8 @@ const faux = vi.hoisted(() => ({
   majs: [] as { table: string; valeur: unknown; ids: unknown[] }[],
   // Posée, une mise à jour attend qu'elle se résolve avant de s'appliquer et de répondre : un enregistrement lent.
   retenue: null as Promise<void> | null,
+  // Posé à N : la N-ième mise à jour se perd (une coupure), rien de cette tranche n'est appliqué.
+  coupureALaMiseAJour: null as number | null,
 }))
 
 vi.mock('../../lib/supabase', async () => {
@@ -64,6 +66,9 @@ vi.mock('../../lib/supabase', async () => {
       then: (suite: (r: unknown) => unknown, echec?: (e: unknown) => unknown) => {
         if (operation === 'update') {
           faux.majs.push({ table, valeur, ids: [...ids] })
+          if (faux.coupureALaMiseAJour === faux.majs.length) {
+            return Promise.resolve({ data: null, error: { message: 'TypeError: Failed to fetch' }, count: null }).then(suite, echec)
+          }
           // Le serveur applique la mise à jour : la relecture qui suit la voit.
           // Ses filtres APPLIQUÉS (audit du 28/11/2026) : seules les lignes qu'ils laissent passer s'écrivent, et se rendent.
           const appliquer = () => {
@@ -134,6 +139,7 @@ function poser() {
   faux.muet = {}
   faux.majs = []
   faux.retenue = null
+  faux.coupureALaMiseAJour = null
   faux.parTable = {
     pieces: PIECES.map((p) => ({ ...p })) as unknown as Record<string, unknown>[],
     factures_emises: [FACTURE],
@@ -410,5 +416,49 @@ describe('dans un dossier qui n’a pas basculé : comme hier', () => {
     await act(async () => { bouton.click() })
     await waitFor(() => expect(validees()).toEqual([['achat', 'vente-nue', 'exemplaire', 'jumelle', 'declaree']]))
     await waitFor(() => expect(screen.queryByRole('button', { name: /Valider la sélection/ })).toBeNull())
+  })
+})
+
+// UNE GROSSE SÉLECTION PART PAR TRANCHES (relecture du 26/12/2026). PostgREST met les valeurs d'un `in` dans l'adresse, et une
+// sélection de toute une année « à valider » partait en une seule requête : une adresse trop longue que la passerelle refuserait
+// laissait la sélection entière non validée. Elle part par tranches de 200, la règle de lib/sauvegardeDonnees.ts ; une tranche
+// refusée ou coupée arrête le lot, qui dit combien sont validées sur combien.
+describe('une sélection de 450 pièces part par tranches de 200 au plus', () => {
+  const ACHATS = Array.from({ length: 450 }, (_, i) => piece({
+    id: `achat-${String(i).padStart(3, '0')}`, type_piece: 'achat', tiers: `Fournisseur ${i}`, montant_ttc: 10 + i,
+  }))
+  function poserLesAchats() { faux.parTable.pieces = ACHATS.map((p) => ({ ...p })) as unknown as Record<string, unknown>[] }
+
+  it('trois requêtes, 200, 200 et 50 identifiants, et les 450 validées', async () => {
+    poserLesAchats()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    rendre(false)
+    await toutSelectionner()
+    const bouton = await screen.findByRole('button', { name: 'Valider la sélection (450)' })
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(validees().map((ids) => ids.length)).toEqual([200, 200, 50]))
+    expect(new Set(validees().flat()).size).toBe(450)
+    await waitFor(() => expect(faux.parTable.pieces.every((p) => p.statut === 'validee')).toBe(true))
+    expect(alerte).not.toHaveBeenCalled()
+  })
+
+  it('la deuxième tranche coupée : le lot s’arrête et dit « 200 sur 450 », la suite ne part pas', async () => {
+    poserLesAchats()
+    faux.coupureALaMiseAJour = 2
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    rendre(false)
+    await toutSelectionner()
+    const bouton = await screen.findByRole('button', { name: 'Valider la sélection (450)' })
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(alerte).toHaveBeenCalledTimes(1))
+    expect(validees().map((ids) => ids.length)).toEqual([200, 200])
+    const dit = espaces(String(alerte.mock.calls[0][0]))
+    expect(dit).toContain('200 pièces validées sur 450')
+    expect(dit).toMatch(/connexion à internet s’est coupée avant la réponse/)
+    expect(faux.parTable.pieces.filter((p) => p.statut === 'validee')).toHaveLength(200)
+    // Les 250 non validées restent sélectionnées, pour réessayer.
+    expect(await screen.findByRole('button', { name: 'Valider la sélection (250)' })).toBeTruthy()
   })
 })

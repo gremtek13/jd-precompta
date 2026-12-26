@@ -100,6 +100,19 @@ export function phraseDesPiecesNonValidees(nonEcrites: number, demandees: number
     + `${pluriel ? 'Elles restent sélectionnées' : 'Elle reste sélectionnée'} ; la liste est relue.`
 }
 
+/**
+ * Les identifiants d'une validation en lot partent par tranches : PostgREST met les valeurs d'un `in` dans l'adresse, et une
+ * sélection de toute une année « à valider » en une requête ferait une adresse que le serveur peut refuser entière. La taille de
+ * lib/sauvegardeDonnees.ts (`TAILLE_TRANCHE_IN`).
+ */
+export const TRANCHE_DE_VALIDATION = 200
+
+/** Une validation en lot arrêtée sur une tranche refusée ou coupée : ce qui est validé avant elle, sur le total, puis la raison. */
+export function phraseDeLaValidationArretee(validees: number, demandees: number, echec: string): string {
+  return `La validation s’est arrêtée : ${accorderLeGroupe(validees, 'pièce[s] validée[s]')} sur ${demandees}. ${finDePhrase(echec)} `
+    + 'Les autres restent sélectionnées ; la liste est relue.'
+}
+
 export default function PiecesTab({
   dossierId, dossierSiret = null, ventesParLesFactures, modele = null, assujettiTva = false, ficheDemandee = null, onFicheDemandeePrise,
   codeNaf,
@@ -886,17 +899,31 @@ export default function PiecesTab({
       // jugée sur la liste LUE, et une pièce validée ou retirée depuis, ou que la base écarte, passait pour validée.
       // Le compte se demande avec les lignes (`lecturesPaginees.test.ts`) : au-delà du plafond de PostgREST, les lignes rendues
       // seraient tronquées, et le compte dit seul combien ont été écrites.
-      const { data: validees, count: nombreValidees, error } = await supabase.from('pieces').update({ statut: 'validee' }, { count: 'exact' })
-        .in('id', ids).eq('statut', 'a_valider').select('id')
+      // Par tranches (`TRANCHE_DE_VALIDATION`) ; la première refusée ou coupée arrête le lot, qui dit combien sont validées.
+      const ecrites = new Set<string>()
+      let nombreValidees = 0
+      let manquantes = 0
+      let error: unknown = null
+      for (let debut = 0; debut < ids.length; debut += TRANCHE_DE_VALIDATION) {
+        const tranche = ids.slice(debut, debut + TRANCHE_DE_VALIDATION)
+        const reponse = await supabase.from('pieces').update({ statut: 'validee' }, { count: 'exact' })
+          .in('id', tranche).eq('statut', 'a_valider').select('id')
+        if (reponse.error) { error = reponse.error; break }
+        for (const v of reponse.data ?? []) ecrites.add(v.id)
+        // Sans compte rendu, aucune n'est réputée validée ; sinon le compte fait foi, les lignes rendues désignant les restées.
+        nombreValidees += reponse.count ?? 0
+        manquantes += reponse.count == null ? tranche.length : tranche.length - reponse.count
+      }
       // Refusée, la sélection est GARDÉE : vidée, il faudrait la refaire pièce par pièce pour réessayer.
       if (error) {
         // Une connexion coupée ne se dit pas « n'a pas pu être validée » : la base a pu écrire (`echecDuGeste`).
-        window.alert(finDePhrase(echecDuGeste('La sélection n’a pas pu être validée', error, 'refus de la base')))
+        window.alert(ecrites.size === 0 && nombreValidees === 0
+          ? finDePhrase(echecDuGeste('La sélection n’a pas pu être validée', error, 'refus de la base'))
+          : phraseDeLaValidationArretee(nombreValidees, ids.length, echecDuGeste('La tranche suivante n’a pas pu être validée', error, 'refus de la base')))
+        // Celles que la base a rendues validées sortent de la sélection ; les autres restent, pour réessayer.
+        if (ecrites.size > 0) setSelected(new Set([...selected].filter((id) => !ecrites.has(id))))
       } else {
-        const ecrites = new Set((validees ?? []).map((v) => v.id))
         const nonEcrites = ids.filter((id) => !ecrites.has(id))
-        // Sans compte rendu, aucune n'est réputée validée ; sinon le compte fait foi, les lignes rendues désignant les restées.
-        const manquantes = nombreValidees == null ? ids.length : ids.length - nombreValidees
         if (manquantes > 0) window.alert(phraseDesPiecesNonValidees(manquantes, ids.length))
         const restees = new Set([...ecartesDeLaSelection.map((e) => e.piece.id), ...nonEcrites])
         setSelected(new Set([...selected].filter((id) => restees.has(id))))
