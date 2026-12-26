@@ -20,6 +20,7 @@ export function enWinAnsi(texte: string): string {
   return texte
     .replace(/[    ]/g, ' ')
     .replace(/[‐‑‒]/g, '-')
+    .replace(/\u2212/g, '–')
     .replace(/[^\n\t -~¡-ÿ–—‘’‚“”„†‡•…‰‹›€ŒœŠšŸŽžƒˆ˜™]/g, '?')
 }
 
