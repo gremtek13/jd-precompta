@@ -21,7 +21,7 @@ import {
 import { lireLesParametresDesCotisations } from '../../lib/parametresDesCotisationsLecture'
 import type { EntreeEstimation, ParametresEstimation } from '../../lib/voletSocialPamc'
 import {
-  ceQueLEstimationNeFaitPas, cumulDesCases, definitivesDeLUrssaf, demandeLeCumul, estimerLaRetraiteAffichee,
+  caisseDe, ceQueLEstimationNeFaitPas, cumulDesCases, definitivesDeLUrssaf, demandeLeCumul, estimerLaRetraiteAffichee,
   hypothesesDeLaRetraite, lignesDeLaRetraite, phraseDeLaCaisse, titreDeLaRetraite, type CasesDeLaRetraite, type CumulChoisi,
 } from '../../lib/retraiteAffichee'
 import type { ResultatRetraite } from '../../lib/retraiteDesLiberaux'
@@ -457,6 +457,7 @@ export default function VoletSocialCard({ dossierId, annee, valeurs, formulaireV
               {REGULARISATION_DES_COTISATIONS_EXPORTEE && cotisations !== null && (
                 <Regularisation resultat={estimerLaRegularisation({
                   annee, definitives, echeances: cotisations, exerciceValide, aujourdhui: aujourdHuiAParis(),
+                  retraiteRecouvreeParLUrssaf: caisseDe(entree?.profession ?? null) === 'cipav',
                 })} />
               )}
             </>

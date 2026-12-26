@@ -10,7 +10,8 @@
 // titre de laquelle elles sont dues est définitivement connu. La régularisation ESTIMÉE de l'année N est donc :
 //   les cotisations définitives estimées sur le revenu réel de N — celles de `estimerCotisationsUrssaf`
 //   (lib/voletSocialPamc.ts), le calcul éprouvé contre le moteur de l'Urssaf, jamais recopié ici ; l'Urssaf seule, la
-//   retraite étant appelée par la caisse ;
+//   retraite étant appelée par la caisse — sauf la CIPAV, dont l'Urssaf recouvre aussi la retraite (`definitivesDeLUrssaf`,
+//   lib/retraiteAffichee.ts) : une échéance de N décrite « CIPAV » ne se compte alors pas, elle fait taire l'estimation ;
 //   moins ce que l'Urssaf a appelé AU TITRE DE N : les échéances décrites « Urssaf, N, provisionnelle » et
 //   « Urssaf, N, acompte » (un acompte à valoir sur N paie N comme une provisionnelle ; l'omettre gonflerait la
 //   régularisation), leur montant APPELÉ moins la part qui régularise N − 1 (`part_regularisation`, signée : un complément
@@ -226,6 +227,8 @@ export interface EntreeRegularisation {
   exerciceValide: boolean
   /** Le jour civil de Paris, « AAAA-MM-JJ » : jamais lu ici. */
   aujourdhui: string
+  /** Les définitives comptent-elles la retraite, que l'Urssaf recouvre (la CIPAV, `definitivesDeLUrssaf`) ? */
+  retraiteRecouvreeParLUrssaf: boolean
 }
 
 export type RegularisationEstimee =
@@ -266,6 +269,9 @@ const parOrdre = (a: CotisationDeclaree, b: CotisationDeclaree) =>
  */
 function pourraitPayerNALUrssaf(c: CotisationDeclaree, annee: number): boolean {
   if (c.organisme != null && c.organisme !== 'urssaf') return false
+  return pourraitPayerN(c, annee)
+}
+function pourraitPayerN(c: CotisationDeclaree, annee: number): boolean {
   if (c.annee_payee != null) return c.annee_payee === annee
   const { de, a } = anneesPayables(c.echeance, c.nature)
   return annee >= de && annee <= a
@@ -284,6 +290,14 @@ export function estimerLaRegularisation(e: EntreeRegularisation): Regularisation
   if (!e.definitives.disponible) manques.push(`Les cotisations définitives ne s’estiment pas : ${apresLesDeuxPoints(e.definitives.motif)}`)
 
   const candidates = e.echeances.filter((c) => pourraitPayerNALUrssaf(c, annee)).sort(parOrdre)
+  // LA RETRAITE DE LA CIPAV, RECOUVRÉE PAR L'URSSAF (vague 100) : les définitives la comptent ; une échéance de N décrite
+  // « CIPAV » en sortait sans un mot, et la régularisation se disait due de la retraite entière. Rien ne se devine : elle se dit.
+  if (e.retraiteRecouvreeParLUrssaf) {
+    for (const c of e.echeances.filter((x) => x.organisme === 'cipav' && pourraitPayerN(x, annee)).sort(parOrdre)) {
+      manques.push(`L’échéance du ${formatDate(c.echeance)} (${formatMoney(c.montant_appele)}) est décrite « CIPAV » : l’Urssaf `
+        + 'recouvre cette retraite, décrivez-la « Urssaf » dans l’onglet Cotisations.')
+    }
+  }
   for (const c of candidates.filter((x) => !decrite(x))) {
     manques.push(
       `L’échéance du ${formatDate(c.echeance)} (${formatMoney(c.montant_appele)}) ne dit pas `

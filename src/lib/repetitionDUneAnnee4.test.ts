@@ -530,6 +530,8 @@ beforeAll(() => {
       avecDepassements: balayer(avecDepassements, 0, 60_000),
       regularisation: (aujourdhui) => estimerLaRegularisation({
         annee: ANNEE, definitives: estimerCotisationsUrssaf(entree), echeances: annee.cotisations, exerciceValide: true, aujourdhui,
+        // Le volet de l'Urssaf seul : ses définitives ne comptent aucune retraite.
+        retraiteRecouvreeParLUrssaf: false,
       }),
       remboursee: composer(remboursee),
     })
@@ -613,7 +615,7 @@ describe.each(GRAINES)('l’estimation des cotisations sur l’année tirée (gr
     // Un revenu plus haut de dix mille euros : elle monte de ce que montent les définitives, jamais ne baisse.
     const plus = estimerLaRegularisation({
       annee: ANNEE, definitives: estimerCotisationsUrssaf({ ...entree, revenuBrutSocial: entree.revenuBrutSocial + 10_000 }),
-      echeances: annee.cotisations, exerciceValide: true, aujourdhui: `${ANNEE + 1}-03-01`,
+      echeances: annee.cotisations, exerciceValide: true, aujourdhui: `${ANNEE + 1}-03-01`, retraiteRecouvreeParLUrssaf: false,
     })
     if (plus.etat !== 'estimee') throw new Error('la régularisation d’un revenu plus haut ne s’estime pas')
     expect(c(plus.regularisation) - c(r.regularisation)).toBe(c(plus.definitives) - c(r.definitives))
