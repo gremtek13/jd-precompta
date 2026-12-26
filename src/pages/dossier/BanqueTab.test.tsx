@@ -1301,6 +1301,68 @@ describe('BanqueTab — le prélèvement rejeté puis repris, rapproché de sa p
 })
 
 // LES RELEVÉS DÉJÀ CLASSÉS, LUS EN PARTIE, LE DISENT DANS L'IMPORT. Leur lecture s'écrivait
+// UNE LECTURE PARTIELLE NE COMMANDE AUCUN PAIEMENT DE PIÈCE (fiche-mouvement-1#1, ventilation-groupe#1, 26/12/2026). Une pièce payée
+// en entier par un mouvement non lu, ou par une part non lue d'un virement groupé, paraît à régler : « Associer » et le règlement
+// groupé la paieraient une seconde fois, la base ne le refusant pas. Le geste se retient, et la fiche dit quelle lecture manque.
+describe('BanqueTab — le relevé ou les parts groupées lus en partie retiennent le paiement d’une pièce', () => {
+  function poser() {
+    reinitialiser()
+    faux.majImmediate = true
+    faux.pieces = [pieceDeTest({ montant_ttc: 120 })]
+    faux.lignes = [
+      ligneDeTest({ id: 'm1', libelle: 'PRLV SEPA FOURNISSEUR', montant: -120 }),
+      // Après la coupure de la lecture : ce mouvement, qui paie déjà la pièce, n'est pas servi.
+      ligneDeTest({ id: 'm2', libelle: 'PAYE AILLEURS', montant: -120, statut: 'rapprochee', piece_id: 'piece-1' }),
+    ]
+  }
+  const associer = () => within(volet()).queryAllByRole('button', { name: /^Associer/ }) as HTMLButtonElement[]
+
+  for (const [cas, lecture, phrase] of [
+    ['le relevé lu', () => { faux.muet = { lignes_bancaires: 1 } }, /Le relevé n’a pas pu être lu en entier \(.+\) : une pièce déjà payée par un mouvement non lu paraîtrait à payer/],
+    ['les parts des virements groupés lues', () => {
+      faux.lignes = [faux.lignes[0]]
+      faux.reglements = [{ id: 'g1', dossier_id: 'dossier-de-test', ligne_bancaire_id: 'ailleurs', piece_id: 'piece-1', montant: -120, created_at: '2025-06-02T10:00:00Z' }]
+      faux.muet = { reglements_groupes: 0 }
+    }, /Les parts des virements qui règlent plusieurs pièces n’ont pas pu être lues en entier \(.+\) : une pièce déjà payée par une part non lue paraîtrait à payer/],
+  ] as const) {
+    it(`${cas} en partie : « Associer » grisé partout, la raison dite, et rien ne part`, async () => {
+      poser()
+      lecture()
+      rendre()
+      await ouvrir('PRLV SEPA FOURNISSEUR')
+      expect(associer().length).toBeGreaterThan(0)
+      expect(associer().every((b) => b.disabled)).toBe(true)
+      expect(within(volet()).getByText(phrase)).toBeTruthy()
+      for (const b of associer()) await act(async () => { b.click() })
+      expect(faux.updatesLignes).toEqual([])
+      expect(faux.rpcs.filter((r) => /rapproch|regler/.test(r.nom))).toEqual([])
+    })
+  }
+
+  it('le relevé lu en partie : « Régler plusieurs pièces » est suspendu sous une phrase qui nomme le relevé', async () => {
+    poser()
+    faux.pieces = [...faux.pieces, pieceDeTest({ id: 'piece-2', tiers: 'Papeterie', montant_ttc: 50 })]
+    faux.muet = { lignes_bancaires: 1 }
+    rendre()
+    await ouvrir('PRLV SEPA FOURNISSEUR')
+    await act(async () => { within(volet()).getByRole('button', { name: 'Régler plusieurs pièces…' }).click() })
+    expect(within(volet()).getByText(/Le relevé n’a pas pu être lu en entier : une pièce déjà payée peut paraître à régler\. Régler plusieurs pièces est suspendu/)).toBeTruthy()
+    const regler = within(volet()).getByRole('button', { name: 'Régler ces pièces' }) as HTMLButtonElement
+    expect(regler.disabled).toBe(true)
+    await act(async () => { regler.click() })
+    expect(faux.rpcs.filter((r) => r.nom === 'regler_pieces_par_mouvement')).toEqual([])
+  })
+
+  it('tout lu : « Associer » offert, sans la phrase — le garde symétrique', async () => {
+    poser()
+    faux.lignes = [faux.lignes[0]]
+    rendre()
+    await ouvrir('PRLV SEPA FOURNISSEUR')
+    expect(associer().some((b) => !b.disabled)).toBe(true)
+    expect(within(volet()).queryByText(/paraîtrait à payer/)).toBeNull()
+  })
+})
+
 // `lireTout(…).then((lecture) => …)` — une forme que le scanner ne voyait pas — et jetait son
 // drapeau : tronquée, la liste cache un relevé déjà classé, qu'on croit alors devoir redemander.
 describe('BanqueTab — les relevés déjà classés dans Documents', () => {

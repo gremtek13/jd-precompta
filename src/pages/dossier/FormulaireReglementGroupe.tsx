@@ -34,8 +34,9 @@ export default function FormulaireReglementGroupe({
   paiements: PaiementsDesPieces
   // Les parts d'un règlement en place, pour le modifier ; vide pour un premier règlement.
   partsExistantes: readonly ReglementGroupe[]
-  // Non nul quand les parts des règlements groupés n'ont pas pu être lues en entier : une pièce déjà payée
-  // paraîtrait alors à régler, et le règlement est suspendu.
+  // Non nul quand une lecture dont dépendent les restes à régler n'a pas été faite en entier (les parts des règlements
+  // groupés, le relevé, les paiements par la caisse) : une pièce déjà payée paraîtrait alors à régler, et le règlement est
+  // suspendu. La phrase qui nomme cette lecture.
   suspension: string | null
   // LES EXEMPLAIRES DES FACTURES SOURCES (étape VF6d ; lib/lotsDeLaJumelleInversee.ts) : pièce → les mots de G4. La base refuse
   // qu'une part d'un virement groupé règle l'un d'eux — la vente se règle par sa facture et ses encaissements : il n'est pas
@@ -158,8 +159,7 @@ export default function FormulaireReglementGroupe({
       </p>
       {suspension && (
         <p className="fiche-mouvement-note">
-          Les parts des règlements groupés n’ont pas pu être lues en entier : une pièce déjà payée peut paraître à
-          régler. Régler plusieurs pièces est suspendu ; rechargez la page.
+          {suspension} Régler plusieurs pièces est suspendu ; rechargez la page.
         </p>
       )}
       {!suspension && incomplete && <p className="fiche-mouvement-note">Choisissez la pièce et le montant de chaque part.</p>}
