@@ -1210,8 +1210,10 @@ export default function EcrituresTab({
       retiree = true
       // GEN-Q3 (A) : une pièce qui ATTEND SON PAIEMENT (`attendSonPaiement`, DEMO2-Q4) ne s'écrit pas — « Régénérer » retire
       // l'écriture qu'un paiement défait lui a laissée, sans rien réécrire : la génération qui suivra son paiement l'écrira.
+      // La cible ENTIÈRE, comme la génération : recomposée champ par champ, elle perdait la marque `paiementsSeuls` de la pièce
+      // citée par une facture reprise (A8c4), et « Régénérer » réécrivait à sa date le reste que le registre de la reprise règle.
       const lignes = attendSonPaiement(piece, cible, paiements.get(piece.id) ?? [], modele) ? [] : lignesOuvertes(lignesPourPiece(
-        dossierId, pieceAuxEcritures(piece, tiersDesPieces.regle), { compte: cible.compte, immobilisation: cible.immobilisation }, assujettiTva, paiements.get(piece.id) ?? [], modele,
+        dossierId, pieceAuxEcritures(piece, tiersDesPieces.regle), cible, assujettiTva, paiements.get(piece.id) ?? [], modele,
         banques, parts,
       ), frontiere)
       // Une pièce dont tout tombe désormais dans un exercice validé n'a plus rien à écrire : la génération la nomme.
