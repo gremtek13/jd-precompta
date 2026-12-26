@@ -45,8 +45,19 @@ export interface JoursSansReleve { debut: string; fin: string }
 export function joursSansReleve(
   ofx: OfxAControler, ouverture: OuvertureDeLOfx | null, controles: readonly ControleVoisin[] | null, fichier: string | null,
 ): JoursSansReleve | null {
-  if (ouverture?.etat !== 'a_demander' || controles === null || ofx.debut === null) return null
-  const debutDuFichier = ofx.debut
+  if (ouverture?.etat !== 'a_demander') return null
+  return joursSansReleveAvant(ofx.debut, controles, fichier)
+}
+
+/**
+ * Le cœur de `joursSansReleve`, pour un fichier de tout format (vague du 26/12/2026 : l'attention ne valait que pour un OFX, et un
+ * CSV ou un PDF qui suit un OFX arrêté à la veille taisait le jour laissé ouvert) : `debutDuFichier`, le premier jour que le fichier
+ * couvre, ou nul s'il n'est pas connu (rien ne se dit alors).
+ */
+export function joursSansReleveAvant(
+  debutDuFichier: string | null, controles: readonly ControleVoisin[] | null, fichier: string | null,
+): JoursSansReleve | null {
+  if (controles === null || debutDuFichier === null) return null
   const voisins = controles.filter((c): c is ControleVoisin & { periode_debut: string; periode_fin: string } => c.coherent
     && c.periode_debut !== null && c.periode_fin !== null && !(fichier !== null && c.source_fichier === fichier))
   const avant = voisins.filter((c) => c.periode_fin < debutDuFichier).map((c) => c.periode_fin).sort()

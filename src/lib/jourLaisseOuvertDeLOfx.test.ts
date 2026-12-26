@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { controleDeLOfx, ouvertureDeLOfx, type ControleVoisin, type OfxAControler } from './controleDeLOfxParLEnchainement'
-import { joursSansReleve, phraseDesJoursSansReleve, phraseDuJourLaisseOuvert } from './jourLaisseOuvertDeLOfx'
+import { joursSansReleve, joursSansReleveAvant, phraseDesJoursSansReleve, phraseDuJourLaisseOuvert } from './jourLaisseOuvertDeLOfx'
 import { JOUR_LAISSE_OUVERT_DIT_PREVU } from './jourLaisseOuvertDrapeau'
 
 // OFXJOUR-Q1 (B) : la règle d'import de l'OFX ne change pas (lib/controleDeLOfxParLEnchainement.ts) ; l'aperçu dit le jour
@@ -94,5 +94,21 @@ describe('les jours sans relevé, au fichier suivant', () => {
       phraseDesJoursSansReleve({ debut: '2027-01-31', fin: '2027-01-31' }), phraseDesJoursSansReleve({ debut: '2027-01-21', fin: '2027-01-31' }),
     ]
     for (const p of phrases) expect(p).not.toMatch(/\b(tu|ton|ta|tes|toi)\b/i)
+  })
+})
+
+// LE FICHIER SUIVANT EN CSV OU EN PDF (vague du 26/12/2026) : les jours sans relevé se jugent sur le premier jour que le fichier couvre,
+// quel qu'en soit le format — l'attention ne valait que pour un OFX.
+describe('les jours sans relevé avant un fichier de tout format', () => {
+  it('un fichier qui commence le 1er février, après le 31 laissé ouvert : le 31', () => {
+    expect(joursSansReleveAvant('2027-02-01', [DECEMBRE, JANVIER_CONTROLE], 'fevrier.csv')).toEqual({ debut: '2027-01-31', fin: '2027-01-31' })
+  })
+  it('rien : premier jour inconnu, relevés non lus, enchaîné, le même fichier, déjà couvert', () => {
+    expect(joursSansReleveAvant(null, [JANVIER_CONTROLE], 'fevrier.csv')).toBeNull()
+    expect(joursSansReleveAvant('2027-02-01', null, 'fevrier.csv')).toBeNull()
+    expect(joursSansReleveAvant('2027-01-31', [JANVIER_CONTROLE], 'fevrier.csv')).toBeNull()
+    expect(joursSansReleveAvant('2027-02-01', [{ ...JANVIER_CONTROLE, source_fichier: 'fevrier.csv' }], 'fevrier.csv')).toBeNull()
+    const csvQuiCouvre: ControleVoisin = { source_fichier: 'janvier.csv', coherent: true, periode_debut: '2027-01-25', periode_fin: '2027-02-03', solde_final: 1 }
+    expect(joursSansReleveAvant('2027-02-01', [JANVIER_CONTROLE, csvQuiCouvre], 'fevrier.csv')).toBeNull()
   })
 })
