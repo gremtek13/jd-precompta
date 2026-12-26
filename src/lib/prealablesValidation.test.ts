@@ -793,6 +793,25 @@ describe('prealablesDeValidation — ce qui resterait en suspens', () => {
     expect(prealable(datee, 'pieces-a-valider')?.message).not.toMatch(/relevé/)
   })
 
+  it('pieces-a-valider : une vente à valider encaissée dans l’exercice ne dit ni « payée » ni « sa charge » (VALID-RAPP-Q2)', () => {
+    const VENTE = piece('p1', { statut: 'a_valider', type_piece: 'vente', date_piece: '2026-01-10', created_at: '2026-01-12T09:00:00Z' })
+    const d = donnees({ piecesValidees: [], piecesAValider: [VENTE], ecritures: [], lignes: [ligne('l1', { piece_id: 'p1', montant: 120 })] })
+    const p = prealable(d, 'pieces-a-valider')!
+    expect(p.detail).toMatch(/^Par le relevé : une pièce du 10\/01\/2026, encaissée le 12\/03\/2025 \(120,00\s€\)\./)
+    expect(p.detail).toContain('sa recette ne compte dans aucune 2035 : validée, elle compte à la date de son encaissement')
+    expect(p.detail).not.toMatch(/payée|sa charge/i)
+  })
+
+  it('pieces-a-valider : un rejet seul dans l’exercice défait le paiement, il ne paie pas (VALID-RAPP-Q2)', () => {
+    const REMISE = piece('p1', { statut: 'a_valider', date_piece: '2026-01-10', created_at: '2026-01-12T09:00:00Z' })
+    const rejet = ligne('l2', { piece_id: 'p1', date: '2025-04-02', libelle: 'REJET PRLV FOURNISSEUR', montant: 120 })
+    const p = prealable(donnees({ piecesValidees: [], piecesAValider: [REMISE], ecritures: [], lignes: [rejet] }), 'pieces-a-valider')!
+    expect(p.nb).toBe(1)
+    expect(p.message).toContain('ou citée par un mouvement du relevé de cet exercice')
+    expect(p.detail).toMatch(/^Par le relevé : une pièce du 10\/01\/2026, un mouvement du 02\/04\/2025 \(120,00\s€\) y défait son paiement\./)
+    expect(p.detail).not.toMatch(/payée le|sa charge/)
+  })
+
   it('refuse une pièce sans date et une date impossible, qui peuvent appartenir à l’exercice', () => {
     expect(prealable(donnees({ piecesAValider: [piece('a1', { statut: 'a_valider', date_piece: null })] }), 'pieces-sans-date')?.nb).toBe(1)
     expect(prealable(donnees({
