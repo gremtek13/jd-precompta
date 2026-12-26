@@ -1,4 +1,5 @@
 import type { BienAmortissable } from './amortissements'
+import type { EtatDeLaSortieEcrite } from './etatDeLaSortieEcrite'
 import { anneeDe, formatDate, formatMoney } from './format'
 import { lireLesCentimes, MONTANT_POSITIF } from './saisieDecimale'
 import {
@@ -374,9 +375,21 @@ export function confirmationDeLaSortie(libelle: string, s: SortieDUnBien, corrig
     + `${euros(s.longTerme)} à long terme). Elle se fige avec l’exercice ${s.annee}.`
 }
 
-export function confirmationDuRetrait(libelle: string, l: Pick<SortieEnBase, 'nature' | 'date_sortie'>): string {
+// La suppression emporte en cascade les lignes de l'écriture de la sortie au brouillon (`ecritures_brouillon.sortie_id`) : la
+// confirmation le nomme, sous condition quand l'état ne le dit pas. L'état validé n'offre pas le retrait.
+function sortDeLEcriture(ecriture: EtatDeLaSortieEcrite | null): string {
+  if (ecriture?.etat === 'a_ecrire' || ecriture?.etat === 'rien_a_ecrire') return ''
+  if (ecriture?.etat === 'a_jour' || ecriture?.etat === 'a_reecrire' || ecriture?.etat === 'a_retirer') {
+    return ' Son écriture au brouillon part avec elle : les dotations de l’année restent à écrire.'
+  }
+  return ' S’il en est une au brouillon, son écriture part avec elle.'
+}
+
+export function confirmationDuRetrait(
+  libelle: string, l: Pick<SortieEnBase, 'nature' | 'date_sortie'>, ecriture: EtatDeLaSortieEcrite | null,
+): string {
   return `Retirer la sortie de « ${libelle} » (${LIBELLES_DES_SORTIES[l.nature].toLowerCase()} le ${formatDate(l.date_sortie)}) ? `
-    + 'Le bien revient au registre, ses dotations reprennent, et sa plus ou moins-value quitte la 2035.'
+    + `Le bien revient au registre, ses dotations reprennent, et sa plus ou moins-value quitte la 2035.${sortDeLEcriture(ecriture)}`
 }
 
 // UN BIEN SORTI DU REGISTRE NE SE MODIFIE NI NE SE RETIRE PLUS (SORTIE5, une règle d'ÉCRAN : la garde en base sur `immobilisations`

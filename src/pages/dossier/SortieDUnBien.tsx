@@ -133,7 +133,7 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
 
   async function retirer() {
     if (sortieEnCours.current || ecritureEnCours.current || gestesRetenus || !sortie || gardee.retirer) return
-    if (!window.confirm(confirmationDuRetrait(bien.libelle, sortie))) return
+    if (!window.confirm(confirmationDuRetrait(bien.libelle, sortie, ecriture))) return
     sortieEnCours.current = true
     setEnCours(true)
     setMessage(null)
