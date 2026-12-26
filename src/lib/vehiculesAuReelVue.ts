@@ -296,11 +296,13 @@ export function gesteRetenu(c: Pick<ContexteDeLaSaisie, 'annee' | 'anneesValidee
 
 const partDite = (n: number, d: number) => (d === 100 ? `${n} %` : `${n} / ${d}`)
 
+// La ligne posée compte dans la 2035 : la confirmation dit ce que le geste y change.
 export function confirmationDeLaPose(j: Extract<JugementDeLaSaisie, { ok: true }>, remplace: boolean): string {
   const l = j.ligne
+  const dotation = l.immobilisation_id === null ? '' : ' (la dotation entière reste en CH)'
   return `${remplace ? 'Modifier' : 'Poser'} ${j.designation} aux frais réels pour ${l.annee}, part professionnelle `
-    + `${partDite(l.part_pro_numerateur, l.part_pro_denominateur)} ? Rien n’entre encore dans la 2035 : le plafond et les parts se `
-    + 'disent ici seulement.'
+    + `${partDite(l.part_pro_numerateur, l.part_pro_denominateur)} ? Ce que le véhicule réintègre s’ajoute à la case CC de la 2035 `
+    + `de ${l.annee}${dotation}, et le barème kilométrique est exclu pour tous les véhicules de l’année.`
 }
 
 export function confirmationDuRetrait(l: VehiculeAuReelEnBase, biens: readonly BienDuRegistre[]): string {

@@ -22,7 +22,7 @@ import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 // (`useAnnee()`), jamais un autre. La règle et les mots vivent dans lib/vehiculesAuReelVue.ts ; ici, l'affichage et trois gestes —
 // poser, modifier (la version lue retenue, `modifiee_le`), retirer —, chacun sous le verrou `vehiculeEnCours` posé avant le `try`
 // et relâché après la relecture, son erreur lue et dite. Une année figée, tenue au barème, ou dont le cadre 7 n'est pas lu en
-// entier le dit et n'offre aucun geste ; une lecture ratée non plus. Rien de ce qui se dit ici n'entre encore dans la 2035.
+// entier le dit et n'offre aucun geste ; une lecture ratée non plus. Ce que chaque véhicule réintègre entre en CC de la 2035.
 
 // Une liste déroulante prend la largeur de sa plus longue option (« Ordinateur portable (acquis le 18/06/2026) », « Hors du plafond
 // (utilitaire, taxi, ambulance…) ») : à 390 px, chaque champ de la rangée sortait de la carte de 17 px (banc, 04/12/2026, le drapeau
