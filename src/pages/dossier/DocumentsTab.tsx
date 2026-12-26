@@ -35,6 +35,7 @@ import { demandePour, FICHE_DEMANDEE_INTROUVABLE, type FicheDemandee } from '../
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { accorder, accorderLeGroupe, forme } from '../../lib/pluriel'
 import { CONNEXION_COUPEE, CONNEXION_COUPEE_EN_TETE, estUneCoupureDuReseau, gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
+import { compteDuDeposantRetire } from '../../lib/documentEnPiece'
 
 // « C'est une facture » sur une lecture des citations partielle, ou pas encore revenue : la révision d'un solde parle
 // d'abord, sous les mots d'hier ; le dossier permanent, seul en défaut, se nomme.
@@ -685,9 +686,8 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
         return
       }
 
-      const { data: piece, error: insertError } = await supabase.from('pieces').insert({
+      const ligneDeLaPiece = {
         dossier_id: dossierId,
-        uploaded_by: utilisateur.id,
         storage_path: doc.storage_path,
         // L'empreinte suit le fichier (26/12/2026) : sans elle, le document parti, le même fichier redéposé n'était plus un
         // doublon (`fichierDejaPresent`, `doublon_au_depot`), et la piste d'audit disait la pièce « sans empreinte ».
@@ -696,7 +696,17 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
         sous_dossier_id: doc.sous_dossier_id,
         type_piece: 'achat',
         statut: 'a_valider',
-      }).select('id').single()
+      }
+      // L'auteur du dépôt suit aussi (26/12/2026) : au nom du cabinet, un accès sans « Dossier » ne lisait plus ni la pièce ni son
+      // fichier (B6c, `uploaded_by`), qu'il lisait en document (`deposant`). Sans déposant (reçu par e-mail, d'avant B6a), la session.
+      const auteur = doc.deposant ?? utilisateur.id
+      let creation = await supabase.from('pieces').insert({ ...ligneDeLaPiece, uploaded_by: auteur }).select('id').single()
+      // Le déposant n'a pas de clé étrangère, `uploaded_by` si : son compte retiré depuis, la base refuse sans rien créer, et la
+      // pièce naît sous la session, comme avant — une seule nouvelle tentative, sur ce refus-là seulement.
+      if (auteur !== utilisateur.id && compteDuDeposantRetire(creation.error)) {
+        creation = await supabase.from('pieces').insert({ ...ligneDeLaPiece, uploaded_by: utilisateur.id }).select('id').single()
+      }
+      const { data: piece, error: insertError } = creation
       if (insertError || !piece) {
         // Le message brut seul se disait (l'anglais de la base, « TypeError: Load failed » au téléphone) : la phrase, puis la raison ;
         // une coupure, l'issue inconnue — la pièce a pu être créée (relecture adverse du 12/12/2026).

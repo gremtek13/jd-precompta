@@ -39,6 +39,9 @@ const faux = vi.hoisted(() => ({
   refusTexte: null as string | null,
   // La base refuse la pièce de « C’est une facture », avec cette raison.
   refusInsertPiece: null as string | null,
+  // Les comptes absents d'`auth.users` : une pièce à leur nom heurte la clé étrangère de `uploaded_by` (23503) — le déposant d'un
+  // document n'a pas de clé étrangère, et un compte retiré depuis le dépôt y reste.
+  auteursInconnus: new Set<string>(),
   textesRattaches: 0,
   // LA RÉVISION DES SOLDES (ligne 41, étape R3) : ses décisions et leurs preuves, lues EN ENTIER ; `refusees` rend leur
   // lecture incomplète, comme un refus de la base.
@@ -192,6 +195,14 @@ vi.mock('../../lib/supabase', async () => {
         return new Promise((resoudre) => {
           faux.resoudreInsert = () => {
             if (faux.refusInsertPiece) { resoudre({ data: null, error: { message: faux.refusInsertPiece } }); return }
+            if (faux.auteursInconnus.has(String(valeur.uploaded_by))) {
+              resoudre({ data: null, error: {
+                code: '23503',
+                message: 'insert or update on table "pieces" violates foreign key constraint "pieces_uploaded_by_fkey"',
+                details: `Key (uploaded_by)=(${String(valeur.uploaded_by)}) is not present in table "users".`,
+              } })
+              return
+            }
             faux.pieces.push({ id: 'piece-creee', dossier_id: String(valeur.dossier_id), storage_path: String(valeur.storage_path) })
             resoudre({ data: { id: 'piece-creee' }, error: null })
           }
@@ -264,6 +275,7 @@ function reinitialiser() {
   faux.refusMaj = null
   faux.refusTexte = null
   faux.refusInsertPiece = null
+  faux.auteursInconnus = new Set()
   faux.textesRattaches = 0
   faux.decisions = []
   faux.preuves = []
@@ -364,6 +376,68 @@ describe('DocumentsTab — « C\'est une facture »', () => {
     expect(faux.inserts[0]).toMatchObject({ storage_path: 'dossier-de-test/facture.pdf', storage_hash: 'h'.repeat(64) })
     await act(async () => { faux.resoudreInsert?.() })
     expect(faux.suppressions).toBe(1)
+  })
+
+  // L'AUTEUR DU DÉPÔT SUIT LA PIÈCE (documents#2, rls-pieces#2, 26/12/2026) : la pièce naissait au nom du compte du cabinet. Sans la
+  // case « Dossier », un accès client ne lit que ses propres dépôts (B6c : `uploaded_by` pour une pièce et son fichier) — son envoi
+  // sortait de « Mes pièces », et il ne l'ouvrait plus.
+  it('la pièce d’un document déposé par le client reste à son nom', async () => {
+    reinitialiser()
+    faux.documents = [documentDeTest({ deposant: 'client-1' })]
+    rendre()
+    const bouton = await screen.findByRole('button', { name: "C'est une facture" })
+
+    await act(async () => { bouton.click() })
+    await act(async () => { faux.resoudreInsert?.() })
+
+    expect(faux.inserts).toHaveLength(1)
+    expect(faux.inserts[0]).toMatchObject({ uploaded_by: 'client-1' })
+    expect(faux.suppressions).toBe(1)
+  })
+
+  it('un document sans déposant (reçu par e-mail, ou déposé avant B6a) : la pièce naît sous la session, comme hier', async () => {
+    reinitialiser()
+    faux.documents = [documentDeTest({ deposant: null })]
+    rendre()
+    const bouton = await screen.findByRole('button', { name: "C'est une facture" })
+
+    await act(async () => { bouton.click() })
+
+    expect(faux.inserts).toHaveLength(1)
+    expect(faux.inserts[0]).toMatchObject({ uploaded_by: 'utilisateur-de-test' })
+  })
+
+  it('le compte du déposant retiré depuis (23503 sur la clé de `uploaded_by`) : une seule pièce, sous la session, sans refus dit', async () => {
+    reinitialiser()
+    faux.documents = [documentDeTest({ deposant: 'compte-retire' })]
+    faux.auteursInconnus = new Set(['compte-retire'])
+    rendre()
+    const bouton = await screen.findByRole('button', { name: "C'est une facture" })
+
+    await act(async () => { bouton.click() })
+    await act(async () => { faux.resoudreInsert?.() })
+    expect(faux.inserts).toHaveLength(2)
+    await act(async () => { faux.resoudreInsert?.() })
+
+    expect(faux.inserts.map((i) => i.uploaded_by)).toEqual(['compte-retire', 'utilisateur-de-test'])
+    expect(faux.pieces).toHaveLength(1)
+    expect(faux.suppressions).toBe(1)
+    expect(screen.queryByText(/pieces_uploaded_by_fkey|n’a pas créé la pièce/)).toBeNull()
+  })
+
+  it('un autre refus de la base ne se rejoue pas sous la session : il se dit, et le document reste', async () => {
+    reinitialiser()
+    faux.documents = [documentDeTest({ deposant: 'client-1' })]
+    faux.refusInsertPiece = 'new row violates row-level security policy for table "pieces"'
+    rendre()
+    const bouton = await screen.findByRole('button', { name: "C'est une facture" })
+
+    await act(async () => { bouton.click() })
+    await act(async () => { faux.resoudreInsert?.() })
+
+    expect(faux.inserts).toHaveLength(1)
+    expect(faux.suppressions).toBe(0)
+    expect(screen.getByText(/n’a pas créé la pièce : new row violates row-level security policy/)).toBeDefined()
   })
 
   it('recolle les tranches quand le serveur plafonne la liste des documents', async () => {
