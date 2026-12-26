@@ -689,6 +689,9 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
         dossier_id: dossierId,
         uploaded_by: utilisateur.id,
         storage_path: doc.storage_path,
+        // L'empreinte suit le fichier (26/12/2026) : sans elle, le document parti, le même fichier redéposé n'était plus un
+        // doublon (`fichierDejaPresent`, `doublon_au_depot`), et la piste d'audit disait la pièce « sans empreinte ».
+        storage_hash: doc.storage_hash,
         nom_fichier: doc.nom_fichier,
         sous_dossier_id: doc.sous_dossier_id,
         type_piece: 'achat',
