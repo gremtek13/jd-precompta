@@ -3,6 +3,7 @@ import { parseCsv } from './csv'
 import type { ComptesDInventaire, EcritureDInventaire } from './inventaire'
 import { euros, type DonneesDeLInventaire, type LigneDuBrouillonDInventaire } from './inventaireEcran'
 import { blocsDeLEtat, csvDeLEtat, etatDInventaire, nomDuFichierDeLEtat, pdfDeLEtat } from './inventaireEtat'
+import { enWinAnsi } from './pdfLettreDeMission'
 import type { InventaireDeclare, OperationInventaire, Provision } from './types'
 
 // L'ÉTAT D'INVENTAIRE (ligne 35, INV5 ; lib/inventaireEtat.ts). Ce que ces cas gardent : une ligne par régularisation puis une par
@@ -160,6 +161,11 @@ describe('le PDF de l’état', () => {
     expect(new TextDecoder().decode(a.slice(0, 5))).toBe('%PDF-')
     expect(a.length).toBeGreaterThan(1500)
     expect(Buffer.from(a).equals(Buffer.from(b))).toBe(true)
+  })
+
+  it('le signe moins du calcul d’une provision ne devient pas « ? » dans le PDF', () => {
+    const calcul = blocsDeLEtat(etat).map((b) => enWinAnsi(b.texte)).join('\n')
+    expect(calcul).toContain(`${euros(300_000).replace(/\s/g, ' ')} – provision au 31/12/2024`)
   })
 
   it('porte des caractères hors WinAnsi sans lever (le PDF dit « ? » plutôt que de tomber)', async () => {

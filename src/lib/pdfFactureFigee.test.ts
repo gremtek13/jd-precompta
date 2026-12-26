@@ -90,9 +90,10 @@ describe('la remise d’une ligne dans la copie', () => {
   it('une ligne remisée imprime sa remise sous elle, et ses montants nets', () => {
     const t = texte(contenuDeLaFactureFigee(factureFigee(), [ligne({ quantite: 3, prix_unitaire_ht: 60, remise_centimes: 1500, remise_motif: 'Fidélité' })], null))
     expect(t).toContain('Remise (Fidélité) : –\u00a015,00')
-    // Le tiret passe tel quel dans la police du PDF (l'insécable y devient une espace) ; le signe moins y deviendrait « ? ».
+    // Le tiret passe tel quel dans la police du PDF (l'insécable y devient une espace).
     expect(enWinAnsi('Remise (Fidélité) : –\u00a015,00')).toBe('Remise (Fidélité) : – 15,00')
-    expect(enWinAnsi('−')).toBe('?')
+    // Un signe moins venu d'ailleurs n'est plus rendu « ? » : `enWinAnsi` le change en tiret moyen.
+    expect(enWinAnsi('−')).toBe('–')
     expect(t).toMatch(/Total HT 165,00\s€ — Total TTC 198,00\s€/)
   })
 

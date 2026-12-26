@@ -67,7 +67,7 @@ export function contenuDeLaFactureFigee(
     // Sous la ligne, la remise et son motif (RL-Q5 (A)) ; aucune ligne sans remise.
     blocs.push({ genre: 'texte', texte: texte(
       l.designation, l.reference ? `Réf. ${l.reference}` : null, detail,
-      // Le tiret moyen : Helvetica ne connaît pas le signe moins (U+2212), que `enWinAnsi` ferait « ? ».
+      // Le tiret moyen : Helvetica ne connaît pas le signe moins (U+2212).
       remise ? `Remise (${remise.raison}) : –\u00a0${formatMoney(remise.euros)}` : null,
     ) })
   }
