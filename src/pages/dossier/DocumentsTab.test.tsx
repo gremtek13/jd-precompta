@@ -350,6 +350,22 @@ describe('DocumentsTab — « C\'est une facture »', () => {
     expect(faux.suppressions).toBe(1)
   })
 
+  // L'EMPREINTE DU FICHIER SUIT LA PIÈCE (documents#1, 26/12/2026) : la pièce naissait sans `storage_hash`, puis le document qui le
+  // portait partait — le même fichier redéposé n'était plus un doublon, et la piste d'audit disait « sans empreinte ».
+  it('la pièce créée garde l’empreinte du fichier du document', async () => {
+    reinitialiser()
+    faux.documents = [documentDeTest({ storage_hash: 'h'.repeat(64) })]
+    rendre()
+    const bouton = await screen.findByRole('button', { name: "C'est une facture" })
+
+    await act(async () => { bouton.click() })
+
+    expect(faux.inserts).toHaveLength(1)
+    expect(faux.inserts[0]).toMatchObject({ storage_path: 'dossier-de-test/facture.pdf', storage_hash: 'h'.repeat(64) })
+    await act(async () => { faux.resoudreInsert?.() })
+    expect(faux.suppressions).toBe(1)
+  })
+
   it('recolle les tranches quand le serveur plafonne la liste des documents', async () => {
     reinitialiser()
     faux.plafond = 1
