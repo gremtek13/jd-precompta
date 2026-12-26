@@ -1370,6 +1370,12 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     // Le mouvement n'est plus dans le relevé lu : rien ne dit ce qu'il porte, rien ne part.
     if (!ligne) { window.alert(MOUVEMENT_CHANGE_DEPUIS); return false }
     const ancienPieceId = ligne.piece_id ?? null
+    // Les 512 du dossier qui ne se savent pas (contrepartie-banque#1) : rien ne dirait si un autre compte paie encore la pièce, et
+    // `retirerContrepartieBanque` refuse de juger son écriture. Rien n'est défait, plutôt qu'un rapprochement annulé à moitié.
+    if (ancienPieceId && modele.mode !== 'engagement' && banquesDesMouvements.cas === 'retenu') {
+      window.alert(`Le rapprochement n’a pas été annulé : rien n’a changé. ${banquesDesMouvements.raison}`)
+      return false
+    }
     // Sans `cotisation_id` : un rapprochement d'échéance posé entre-temps ailleurs fait refuser cette mise à
     // jour (`lignes_bancaires_cotisation_rapprochee`), au lieu d'en orpheliner l'écriture.
     // LE MOUVEMENT TEL QUE LU (audit du 28/11/2026) : son statut et sa pièce. Rapproché d'une AUTRE pièce depuis un autre

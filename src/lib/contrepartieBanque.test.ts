@@ -68,8 +68,12 @@ vi.mock('./paiementDeLaDetteReprise', async (original) => {
   return { ...module, get PAIEMENT_DE_LA_DETTE_REPRISE_PREVU() { return detteReprise.leve } }
 })
 
+// Les comptes de lignes LUS SUR LA TABLE (`brouillon`), quand un test le demande : ce sont alors les filtres de la requête qui
+// disent quelles lignes comptent — la banque d'un second compte bancaire comprise —, et non une réponse programmée.
+let comptesSurLeBrouillon = false
+
 vi.mock('./supabase', async () => {
-  const { filtrer, predicatEq, predicatIs, predicatNot } = await import('../test/filtresPostgrest')
+  const { filtrer, predicatEq, predicatIn, predicatIs, predicatNot } = await import('../test/filtresPostgrest')
   const resolvable = (op: 'select' | 'compte' | 'insert' | 'delete' | 'update', filtres: string[] = []) => {
     const predicats: ((ligne: Record<string, unknown>) => boolean)[] = []
     const chaine = {
@@ -83,10 +87,17 @@ vi.mock('./supabase', async () => {
       not: (colonne: string, operateur: string, valeur: unknown) => {
         filtres.push(`${colonne} not ${operateur} ${valeur}`); predicats.push(predicatNot(colonne, operateur, valeur)); return chaine
       },
+      // Les banques de plusieurs comptes bancaires, comptées ensemble (`comptesDeBanqueDuDossier`).
+      in: (colonne: string, valeurs: readonly unknown[]) => {
+        filtres.push(`${colonne} in ${valeurs.join(',')}`); predicats.push(predicatIn(colonne, valeurs)); return chaine
+      },
       then: (resoudre: (v: unknown) => unknown) => {
         if (op === 'delete' && brouillon && !reponses.delete.error) {
           const parties = new Set(filtrer(brouillon, predicats))
           brouillon = brouillon.filter((ligne) => !parties.has(ligne))
+        }
+        if (op === 'compte' && brouillon && comptesSurLeBrouillon) {
+          return Promise.resolve(resoudre({ count: filtrer(brouillon, predicats).length, error: null }))
         }
         // GEN-Q3 : le compte des lignes de la pièce FACE À L'EXPLOITANT, lu à part des contreparties de banque et de caisse —
         // sa réponse à lui (`reponses.exploitant`), hors de `filtresComptes` et de `comptesSuccessifs`.
@@ -172,6 +183,7 @@ beforeEach(() => {
   misesAJour = []
   ordre = []
   brouillon = null
+  comptesSurLeBrouillon = false
   drapeau.leve = false
   detteReprise.leve = false
   piecesEnBase = new Map()
@@ -810,5 +822,88 @@ describe('le paiement par la caisse, le drapeau levé', () => {
     comptesSuccessifs = [0]
     reponses.compte = { count: null, error: { message: 'permission denied' } }
     await expect(rendreAuxDatesDeFacture([piece()], TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))).rejects.toMatchObject({ message: 'permission denied' })
+  })
+})
+
+// contrepartie-banque#1 (26/12/2026) : la pièce dont un rapprochement s'annule, ou qu'un règlement groupé relâche, perd son
+// écriture quand plus aucun paiement ne la date (GEN-Q3) — jugé en comptant ses lignes sur les 512 du dossier. Sans les comptes
+// bancaires lus (en cours de lecture, illisibles), seul le 512 du rôle se comptait : la pièce encore payée par un second compte au
+// 512 propre paraissait sans paiement, et son écriture partait, banque du second compte comprise. Les comptes se COMPTENT ici sur
+// la table (`comptesSurLeBrouillon`) : ce sont les filtres qui décident. L'achat p1, 120 €, payé 60 € par l1 (le principal, dont
+// le rapprochement s'annule) et 60 € par l2 (le second compte). Comptes FICTIFS.
+describe('contrepartie-banque#1 : rien ne s’efface d’une pièce sans savoir sur quels 512 le dossier écrit sa banque', () => {
+  const PRINCIPAL = { id: 'cb-p', libelle: 'Compte principal', principal: true, fin_d_identifiant: null, compte: null, compte_propre_depuis: null, ouvert_le: null, clos_le: null }
+  const SECOND_PARTAGE = { ...PRINCIPAL, id: 'cb-s', libelle: 'Compte pro bis', principal: false }
+  const SECOND_PROPRE = { ...SECOND_PARTAGE, compte: '512200', compte_propre_depuis: '2026-01-01' }
+  const lignesDeLaPiece = (banqueDuSecond: string | null) => [
+    { id: 'charge-1', piece_id: 'p1', ligne_bancaire_id: null, compte: '606100', date: '2026-03-12' },
+    { id: 'banque-1', piece_id: 'p1', ligne_bancaire_id: 'l1', compte: COMPTE_BANQUE, date: '2026-03-12' },
+    ...(banqueDuSecond === null ? [] : [
+      { id: 'charge-2', piece_id: 'p1', ligne_bancaire_id: null, compte: '606100', date: '2026-03-15' },
+      { id: 'banque-2', piece_id: 'p1', ligne_bancaire_id: 'l2', compte: banqueDuSecond, date: '2026-03-15' },
+    ]),
+  ]
+  const poserLaPiece = (banqueDuSecond: string | null) => {
+    comptesSurLeBrouillon = true
+    brouillon = lignesDeLaPiece(banqueDuSecond)
+  }
+  const restantes = () => (brouillon ?? []).map((l) => l.id)
+
+  it('un seul compte : la pièce que l2 paie encore garde son écriture ; celle que plus rien ne paie la perd, comme hier', async () => {
+    const banques = banquesDuDossier({ etat: 'lus', comptes: [PRINCIPAL] }, TRESORERIE.plan)
+    poserLaPiece(COMPTE_BANQUE)
+    await retirerContrepartieBanque('l1', 'p1', piece(), TRESORERIE, banques)
+    expect(restantes()).toEqual(['charge-1', 'charge-2', 'banque-2'])
+    expect(filtresComptes).toEqual([['piece_id=p1', `compte=${COMPTE_BANQUE}`]])
+    poserLaPiece(null)
+    await retirerContrepartieBanque('l1', 'p1', piece(), TRESORERIE, banques)
+    expect(restantes()).toEqual([])
+  })
+
+  it('deux comptes au 512 partagé : le paiement du second compte se compte au 512 du rôle, l’écriture reste', async () => {
+    poserLaPiece(COMPTE_BANQUE)
+    await retirerContrepartieBanque('l1', 'p1', piece(), TRESORERIE, banquesDuDossier({ etat: 'lus', comptes: [PRINCIPAL, SECOND_PARTAGE] }, TRESORERIE.plan))
+    expect(restantes()).toEqual(['charge-1', 'charge-2', 'banque-2'])
+    expect(filtresComptes).toEqual([['piece_id=p1', `compte=${COMPTE_BANQUE}`]])
+  })
+
+  it('deux comptes au 512 propre : le paiement du second compte se compte à son 512, l’écriture reste', async () => {
+    poserLaPiece('512200')
+    await retirerContrepartieBanque('l1', 'p1', piece(), TRESORERIE, banquesDuDossier({ etat: 'lus', comptes: [PRINCIPAL, SECOND_PROPRE] }, TRESORERIE.plan))
+    expect(restantes()).toEqual(['charge-1', 'charge-2', 'banque-2'])
+    expect(filtresComptes).toEqual([['piece_id=p1', `compte in ${[COMPTE_BANQUE, '512200'].sort().join(',')}`]])
+  })
+
+  for (const [nom, lecture] of [
+    ['illisibles', { etat: 'illisible', motif: 'refus simulé' }],
+    ['en cours de lecture', { etat: 'en_cours' }],
+  ] as const) {
+    it(`des comptes ${nom} : rien ne se lit ni ne s’efface, et le refus le dit — l’annulation comme la pièce relâchée`, async () => {
+      const banques = banquesDuDossier(lecture, TRESORERIE.plan)
+      if (banques.cas !== 'retenu') throw new Error('le cas doit être retenu')
+      // Le second compte tient son 512 : seule la lecture ratée empêche de le savoir.
+      poserLaPiece('512200')
+      await expect(retirerContrepartieBanque('l1', 'p1', piece(), TRESORERIE, banques)).rejects.toMatchObject({ message: banques.raison })
+      await expect(rendreAuxDatesDeFacture([piece()], TRESORERIE, banques)).rejects.toMatchObject({ message: banques.raison })
+      expect(restantes()).toEqual(['charge-1', 'banque-1', 'charge-2', 'banque-2'])
+      expect(ordre).toEqual([])
+      expect(filtresComptes).toEqual([])
+      expect(relecturesDesPieces).toEqual([])
+    })
+  }
+
+  it('des comptes illisibles en engagement : la ligne du mouvement part, rien d’autre n’en dépend', async () => {
+    const banques = banquesDuDossier({ etat: 'illisible', motif: 'refus simulé' }, ENGAGEMENT.plan)
+    await retirerContrepartieBanque('l1', 'p1', piece(), ENGAGEMENT, banques)
+    expect(filtresSuppression).toEqual(['ligne_bancaire_id=l1', 'facture_id is null', 'encaissement_id is null'])
+    await rendreAuxDatesDeFacture([piece()], ENGAGEMENT, banques)
+    expect(filtresComptes).toEqual([])
+  })
+
+  it('une pièce que l’écran n’a pas sous la main : la ligne du mouvement part, rien ne se redate, quoi qu’on sache des comptes', async () => {
+    poserLaPiece('512200')
+    await retirerContrepartieBanque('l1', 'p1', null, TRESORERIE, banquesDuDossier({ etat: 'illisible', motif: 'refus simulé' }, TRESORERIE.plan))
+    expect(restantes()).toEqual(['charge-1', 'charge-2', 'banque-2'])
+    expect(filtresComptes).toEqual([])
   })
 })
