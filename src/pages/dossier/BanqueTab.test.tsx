@@ -9722,3 +9722,27 @@ describe('BanqueTab — chaque aperçu garde le nom de son fichier', () => {
   })
 })
 
+// « TOUT RAPPROCHER » ET LA CONTREPARTIE COUPÉE (vague du 26/12/2026) : la règle « une réponse perdue n'est pas un échec » valait pour
+// « Associer » et « Valider et rapprocher », pas pour la phase des contreparties de « Tout rapprocher », qui disait « n'a pas pu être
+// créée » une écriture peut-être en base.
+describe('BanqueTab — « Tout rapprocher » : la contrepartie coupée', () => {
+  const alertes: string[] = []
+  beforeEach(() => {
+    alertes.length = 0
+    vi.spyOn(window, 'alert').mockImplementation((m?: unknown) => { alertes.push(String(m)) })
+  })
+  it('se dit peut-être créée, jamais « n’a pas pu être créée », et l’écran se relit', async () => {
+    reinitialiser()
+    faux.majImmediate = true
+    faux.erreurInsertionEcritures = 'TypeError: Failed to fetch'
+    faux.ecritures = [{ id: 'e1', compte: '606100', ligne_bancaire_id: null }]
+    rendre(TRESORERIE)
+    const bouton = await screen.findByRole('button', { name: /Tout rapprocher automatiquement \(1\)/ })
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(alertes).toHaveLength(1))
+    expect(alertes[0]).not.toMatch(/pas pu être créée/)
+    expect(alertes[0]).toBe('La connexion à internet s’est coupée avant la réponse : 1 écriture de contrepartie banque est peut-être créée — '
+      + 'sinon « Régénérer » (Écritures) la remet en place ; les rapprochements, eux, sont enregistrés. '
+      + 'Relisez la liste une fois le réseau revenu, avant de recommencer.')
+  })
+})

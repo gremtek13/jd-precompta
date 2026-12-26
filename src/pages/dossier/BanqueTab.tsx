@@ -2291,12 +2291,21 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
             await synchroniserContrepartieBanque(dossierId, pieceAuxEcritures(piece, tiersDesPieces.regle), ligne, modele, banquesDesMouvements)
           }),
       )
-      const contrepartiesEnEchec = contreparties.filter((r) => r.status === 'rejected')
+      // Une contrepartie partie sans réponse est peut-être en base (lot 4) : dite à part des refus rendus, jamais « pas pu être créée ».
+      const rejetees = contreparties.filter((r): r is PromiseRejectedResult => r.status === 'rejected')
+      const contrepartiesCoupees = rejetees.filter((r) => estUneCoupureDuReseau(r.reason))
+      const contrepartiesEnEchec = rejetees.filter((r) => !estUneCoupureDuReseau(r.reason))
+      const genreDeLEcriture = modele.mode === 'engagement' ? 'de règlement' : 'de contrepartie banque'
       if (contrepartiesEnEchec.length > 0) {
-        const premier = contrepartiesEnEchec[0] as PromiseRejectedResult
+        const premier = contrepartiesEnEchec[0]
         window.alert(
-          `${contrepartiesEnEchec.length} écriture${contrepartiesEnEchec.length > 1 ? 's' : ''} ${modele.mode === 'engagement' ? 'de règlement' : 'de contrepartie banque'} n'${contrepartiesEnEchec.length > 1 ? 'ont' : 'a'} pas pu être créée${contrepartiesEnEchec.length > 1 ? 's' : ''} (${motifDuRefusDeLaContrepartie(premier.reason, banquesDesMouvements, 'raison inconnue')}) — les rapprochements, eux, sont enregistrés.`,
+          `${contrepartiesEnEchec.length} écriture${contrepartiesEnEchec.length > 1 ? 's' : ''} ${genreDeLEcriture} n'${contrepartiesEnEchec.length > 1 ? 'ont' : 'a'} pas pu être créée${contrepartiesEnEchec.length > 1 ? 's' : ''} (${motifDuRefusDeLaContrepartie(premier.reason, banquesDesMouvements, 'raison inconnue')}) — les rapprochements, eux, sont enregistrés.`,
         )
+      }
+      if (contrepartiesCoupees.length > 0) {
+        window.alert(gesteDuCabinetCoupe(contrepartiesCoupees[0].reason,
+          `${accorderLeGroupe(contrepartiesCoupees.length, `écriture[s] ${genreDeLEcriture} [est|sont] peut-être créée[s]`)} — sinon « Régénérer » (Écritures) `
+          + `${contrepartiesCoupees.length > 1 ? 'les' : 'la'} remet en place ; les rapprochements, eux, sont enregistrés`) ?? '')
       }
       return true
     })
