@@ -149,6 +149,8 @@ export const CREATION_SANS_REPONSE = 'La connexion à internet s’est coupée a
 // du cabinet, et le formulaire rempli finissait sur le refus brut de la base, en anglais. Le geste ne s'offre plus ; l'adresse
 // `?nouveau=1` (le lien de la barre latérale) dit pourquoi, sans formulaire.
 export const CREATION_AU_CHEF_SEUL = 'Seul le chef du cabinet crée un dossier : demandez-lui de le créer et de vous l’ouvrir.'
+const PROFESSION_INTROUVABLE_A_LA_CREATION = 'Profession introuvable pour ce SIRET (réseau indisponible ou SIRET non reconnu '
+  + 'par la base SIRENE) : le code NAF se saisira dans l’onglet Informations du dossier.'
 export const MODELE_SANS_REPONSE = 'Le dossier est créé, mais la connexion à internet s’est coupée avant la réponse sur le modèle de plan '
   + 'du cabinet : il est peut-être appliqué. La carte du plan, dans l’onglet Informations du dossier, le dira une fois le réseau revenu.'
 
@@ -822,9 +824,12 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
   const codeNaf = nafDuSiret?.codeNaf ?? null
   const libelleNaf = nafDuSiret?.libelleNaf ?? null
   const avisDuSiret = avisDuSiretDuDossier(siret)
-  const [detectingNaf, setDetectingNaf] = useState(false)
-  // Le numéro de la dernière détection partie : la réponse d'une détection dépassée (un SIRET quitté entre-temps) ne s'écrit pas.
+  // La détection en cours ou son issue, gardée avec son SIRET comme la profession.
+  const [detection, setDetection] = useState<{ siret: string; issue: 'en_cours' | 'detectee' | 'introuvable' } | null>(null)
+  const detectionDuSiret = detection !== null && detection.siret === siretSaisi ? detection.issue : null
+  // Le numéro de la dernière détection partie : la réponse d'une détection dépassée (un SIRET changé entre-temps) ne s'écrit pas.
   const derniereDetection = useRef(0)
+  const detectionEnVol = useRef<string | null>(null)
 
   // Verrou d'exécution en `useRef`, pas en état React : `setSaving(true)` ne prend effet qu'au rendu suivant, donc
   // `disabled={saving}` laisse passer deux soumissions rapprochées — sur un FORMULAIRE le déclencheur n'est même pas le double
@@ -868,22 +873,18 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
     ? modeleALaCreation(monCabinetId ? modeleLu : { modele: null, motif: 'le cabinet du compte n’est pas connu' })
     : null
 
-  // Détection best-effort de la profession dès que le SIRET est complet (14 chiffres) — voir
-  // lib/sirene.ts. Jamais bloquant : un échec laisse juste le champ vide, à compléter plus tard.
+  // La profession se détecte sur un clic (CLAUDE.md, RGPD.md : toute API tierce part d'un clic), jamais à la sortie du champ.
+  // Jamais bloquant : un SIRET introuvable se dit, et le code NAF se saisit plus tard (lib/sirene.ts).
   async function detecterNaf() {
-    const numero = ++derniereDetection.current
     const pour = siretSaisi
-    if (pour === null || !/^\d{14}$/.test(pour)) {
-      setNafDetecte(null)
-      setDetectingNaf(false)
-      return
-    }
-    if (nafDetecte !== null && nafDetecte.siret === pour) return
-    setNafDetecte(null)
-    setDetectingNaf(true)
+    if (pour === null || !/^\d{14}$/.test(pour) || detectionEnVol.current === pour) return
+    detectionEnVol.current = pour
+    const numero = ++derniereDetection.current
+    setDetection({ siret: pour, issue: 'en_cours' })
     const infos = await rechercherCodeNaf(pour)
     if (numero !== derniereDetection.current) return
-    setDetectingNaf(false)
+    detectionEnVol.current = null
+    setDetection({ siret: pour, issue: infos ? 'detectee' : 'introuvable' })
     if (infos) setNafDetecte({ siret: pour, codeNaf: infos.codeNaf, libelleNaf: infos.libelleNaf })
   }
 
@@ -984,11 +985,20 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
             <label htmlFor="siret">SIRET</label>
             {/* La frappe n'efface que ce qui porte sur le SIRET — son avis, recalculé à chaque frappe — : un refus de la base ou
                 « Saisissez le nom du client. » restent jusqu'au prochain envoi (12/12/2026). */}
-            <input id="siret" value={siret} onChange={(e) => setSiret(e.target.value)} onBlur={detecterNaf}
-              aria-describedby={avisDuSiret ? 'siret-avis' : undefined} />
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <input id="siret" value={siret} onChange={(e) => setSiret(e.target.value)} style={{ flex: '1 1 180px', minWidth: 0 }}
+                aria-describedby={avisDuSiret ? 'siret-avis' : undefined} />
+              {siretSaisi !== null && /^\d{14}$/.test(siretSaisi) && !nafDuSiret && (
+                <button type="button" className="btn btn-secondary btn-sm" disabled={detectionDuSiret === 'en_cours'}
+                  onClick={() => { void detecterNaf() }}>
+                  Détecter la profession
+                </button>
+              )}
+            </div>
             {avisDuSiret && <span id="siret-avis" className="error-text" style={{ fontSize: '0.82rem' }}>{avisDuSiret}</span>}
-            {detectingNaf && <span className="muted" style={{ fontSize: '0.82rem' }}>Détection de la profession…</span>}
-            {!detectingNaf && (libelleNaf || codeNaf) && (
+            {detectionDuSiret === 'en_cours' && <span className="muted" style={{ fontSize: '0.82rem' }}>Détection de la profession…</span>}
+            {detectionDuSiret === 'introuvable' && <span className="muted" style={{ fontSize: '0.82rem' }}>{PROFESSION_INTROUVABLE_A_LA_CREATION}</span>}
+            {(libelleNaf || codeNaf) && (
               <span className="muted" style={{ fontSize: '0.82rem' }}>
                 Profession détectée : {libelleNaf ?? `code NAF ${codeNaf}`}
               </span>

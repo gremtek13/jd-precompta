@@ -19,7 +19,7 @@
 // des accès ou du relevé dite vide après le geste qui la remplit) ; un onglet fermé par son module qui ne dit pas pourquoi
 // (`data-module-ferme`), ou un onglet ouvert qui le dit ; un dossier du banc nommé à l'écran (il serait d'un autre cabinet) ; un texte
 // qui tutoie le cabinet.
-// La recherche de l'API SIRENE (`recherche-entreprises.api.gouv.fr`, au départ du champ SIRET) reçoit une réponse FICTIVE du banc :
+// La recherche de l'API SIRENE (`recherche-entreprises.api.gouv.fr`, au clic sur « Détecter la profession ») reçoit une réponse FICTIVE du banc :
 // rien ne sort, et la profession détectée se lit. CE QUE LE BANC NE PROUVE PAS : la base (ni RLS, ni garde ; `create-cabinet` et
 // `options_des_cabinets` imités), ni Safari.
 import { chromium, devices } from 'playwright-core'
@@ -203,7 +203,7 @@ for (const config of configurations) {
     const fenetre = page.getByRole('dialog', { name: 'Nouveau dossier' })
     await fenetre.locator('#nom').fill('Cabinet de kinésithérapie Laurent')
     await fenetre.locator('#siret').fill('44455566800003')
-    await fenetre.locator('#contactNom').click()
+    await tap(fenetre.getByRole('button', { name: 'Détecter la profession' }))
     await fenetre.getByText(/^Profession détectée/).waitFor({ timeout: 10000 })
     await fenetre.locator('#contactNom').fill('Lucie Laurent')
     await tap(fenetre.getByRole('button', { name: 'Créer', exact: true }))
