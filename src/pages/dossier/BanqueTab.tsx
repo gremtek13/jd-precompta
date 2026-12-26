@@ -3452,8 +3452,10 @@ function JumeauxDuFichier({ jumeaux, onBasculer }: {
   )
 }
 
-function ApercuInterprete({ interpretation, phraseSoldes, doute, recouvrement, suite, retirees, enteteReconnu, onDecider }: {
+function ApercuInterprete({ interpretation, jour, phraseSoldes, doute, recouvrement, suite, retirees, enteteReconnu, onDecider }: {
   interpretation: ReturnType<typeof interpreterReleve>; phraseSoldes: string | null; doute: string | null; recouvrement: string | null
+  // Le jour de Paris sur lequel l'interprétation a été faite : la phrase des dates à venir dit le même.
+  jour: string
   // La suite des soldes avec les relevés déjà importés (RELEVE-Q1) : une rupture, ou ce qui ne se compare pas.
   suite: string | null
   retirees: readonly string[][]; enteteReconnu: boolean
@@ -3464,7 +3466,7 @@ function ApercuInterprete({ interpretation, phraseSoldes, doute, recouvrement, s
   const credits = operations.filter((o) => o.montant > 0)
   const somme = (l: readonly { montant: number }[]) => l.reduce((s, o) => s + o.montant, 0)
   const phraseEcartees = phraseDesEcartees(ecartees)
-  const phraseAVenir = phraseDesDatesAVenir(interpretation, aujourdHuiAParis())
+  const phraseAVenir = phraseDesDatesAVenir(interpretation, jour)
   const nommer = (l: { date: string; libelle: string; montant: number }) => `${formatDate(l.date)} — « ${l.libelle} » — ${formatMoney(l.montant)}`
   const aTrancherSolde = aTrancher.some((l) => l.genre === 'solde')
   const aTrancherTotal = aTrancher.some((l) => l.genre === 'total')
@@ -3824,12 +3826,15 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   // La même interprétation pour l'aperçu et pour l'import : ce que l'écran montre est ce qui s'écrit.
   // Le jour de Paris, lu au calcul et jamais au chargement du module : au-delà, une opération est « date à venir »
   // (IMPORT-FUTUR-Q1 (A)).
+  // Le jour se relit au retour sur l'onglet et au passage de minuit (lib/jourDeParis.ts), pour le CSV et l'OFX comme pour le PDF :
+  // un fichier choisi la veille écartait encore, le lendemain, l'opération du jour comme « à venir ».
+  const jourDeParis = useJourDeParis()
   const interpretation = useMemo(
     () => (rows ? interpreterReleve(dataRows, {
       colDate, colLibelle, hasHeader, format: mode, colMontant, colDebit, colCredit, colSolde,
       ...(DATE_DE_VALEUR_PREVUE ? { colDateValeur } : {}),
-    }, decisions, retirees, aujourdHuiAParis()) : null),
-    [rows, dataRows, retirees, colDate, colLibelle, hasHeader, mode, colMontant, colDebit, colCredit, colSolde, colDateValeur, decisions],
+    }, decisions, retirees, jourDeParis) : null),
+    [rows, dataRows, retirees, colDate, colLibelle, hasHeader, mode, colMontant, colDebit, colCredit, colSolde, colDateValeur, decisions, jourDeParis],
   )
   // Deux refus dits avant le clic, le bouton grisé : un réglage qui ferait entrer de faux montants, et une ligne qui dit
   // « solde » sans que le cabinet ait tranché ce qu'elle est.
@@ -3908,8 +3913,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   // Le jour se relit au retour sur l'onglet et au passage de minuit (lib/jourDeParis.ts, 19/12/2026) : un fichier choisi la
   // veille écartait encore, le lendemain, l'opération du jour comme « à venir ». L'aperçu et l'import lisent le même objet : ce
   // qui part reste ce qui est montré.
-  const jourDuPdf = useJourDeParis()
-  const lecturePdf = useMemo(() => (pdfRows ? operationsDuPdf(pdfRows, jourDuPdf) : null), [pdfRows, jourDuPdf])
+  const lecturePdf = useMemo(() => (pdfRows ? operationsDuPdf(pdfRows, jourDeParis) : null), [pdfRows, jourDeParis])
   const partagePdf = useMemo(() => (lecturePdf
     ? partageDuFichier(lecturePdf.operations, lecturePdf.operations, lignesDuCompte, couvertesDuCompte, jumeauxChanges) : null),
   [lecturePdf, lignesDuCompte, couvertesDuCompte, jumeauxChanges])
@@ -3923,7 +3927,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   const partPdf = useMemo(() => (partagePdf ? partDuPartage(partagePdf, frontiere) : null), [partagePdf, frontiere])
   // Ce que l'aperçu d'un PDF dit des opérations datées à venir et de leur effet sur le contrôle de solde : les deux phrases du
   // CSV, lues sur le même objet (IMPORT-FUTUR-PDF (A)).
-  const phraseAVenirPdf = lecturePdf ? phraseDesDatesAVenir(lecturePdf, jourDuPdf) : null
+  const phraseAVenirPdf = lecturePdf ? phraseDesDatesAVenir(lecturePdf, jourDeParis) : null
   const controleAVenirPdf = lecturePdf
     ? phraseDuControleSansLesDatesAVenir({ soldesDuControle: lecturePdf.soldes, operations: lecturePdf.operations, operationsAVenir: lecturePdf.operationsAVenir })
     : null
@@ -4531,6 +4535,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
           {interpretation && (
             <ApercuInterprete
               interpretation={interpretation}
+              jour={jourDeParis}
               phraseSoldes={[phraseDesSoldes(interpretation.soldesDuControle.length), phraseDuSoldeCourant(interpretation.soldeCourant)]
                 .filter((p): p is string => p !== null).join(' ') || null}
               doute={[douteDuSens(reglage, interpretation.operations), douteDeLaDerniereLigne(dataRows, reglage, interpretation, finSansRetour && !ofxQif)]
