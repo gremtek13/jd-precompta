@@ -58,6 +58,8 @@ let aSaisir: Fragment[][] = []
 let refus: unknown = null
 let sorti: Fragment[][] = []
 let sansIdentite: Fragment[][] = []
+let sousBareme: Fragment[][] = []
+let echecSousBareme: unknown = null
 beforeAll(async () => {
   vi.stubGlobal('fetch', async (chemin: string) => {
     const octets = readFileSync(`public${chemin}`)
@@ -81,6 +83,15 @@ beforeAll(async () => {
     aSaisir = await pagesDuPdf((await remplir2035SD(
       declaration(2025, [ligne({ prixTtc: 'a_saisir', tvaDeduite: 'a_saisir' })], { concorde: false, ch: 9999 }), ENTETE,
     )).pdf)
+    // Des véhicules sous le barème : la ligne (B) positive fait écrire l'avis de la dotation nette, gardé à part pour que son
+    // échec ne fasse pas tomber les autres cas.
+    try {
+      sousBareme = await pagesDuPdf((await remplir2035SD(
+        declaration(2025, [ligne({})], { vehiculesSousLeBareme: 500, dotationNette: 1969 }), ENTETE,
+      )).pdf)
+    } catch (e) {
+      echecSousBareme = e
+    }
   } finally {
     vi.unstubAllGlobals()
   }
@@ -162,6 +173,11 @@ describe('remplir2035SD — le PDF produit, relu', () => {
   it('« à saisir » dans les colonnes 2 et 3, et l’écart avec CH dit en bas de la page 3', () => {
     expect(aSaisir[2].filter((f) => f.texte === 'à saisir').length).toBeGreaterThanOrEqual(4)
     expect(texteDe(aSaisir[2])).toMatch(/ne redit pas la case CH de la 2035-B \(9 999 €\)/)
+  })
+
+  it('génère le PDF quand la ligne (B) des véhicules sous le barème est positive, l’avis de la dotation nette en bas de la page 3', () => {
+    expect(echecSousBareme).toBeNull()
+    expect(texteDe(sousBareme[2])).toContain('La dotation nette (A – B = 1 969 €) n’est pas la case CH de la 2035-B (2 469 €)')
   })
 
   it('dit la sortie d’un bien sur sa ligne : le nom coupé, « sorti le 01/03/2026 » entier ; l’autre ligne comme hier', () => {

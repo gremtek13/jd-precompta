@@ -127,6 +127,18 @@ describe('le tableau des immobilisations, confronté à la case CH du même jeu 
     expect(avisDuTableauDesImmobilisations(r).join(' ')).toMatch(/n’est pas la case CH de la 2035-B/)
   })
 
+  // Les avis s'écrivent au bas de la page 3 du PDF, en Helvetica : un caractère hors de WinAnsi (CP1252) y fait lever pdf-lib.
+  it('chaque avis du tableau ne porte que des caractères que le PDF sait écrire (CP1252)', async () => {
+    const { StandardFonts, PDFDocument } = await import('pdf-lib')
+    const police = await (await PDFDocument.create()).embedFont(StandardFonts.Helvetica)
+    const redevable = tableauDesImmobilisations(entree({ formulaire, immobilisations: biens, assujettiTva: true, vehiculesSousLeBareme: 'a_saisir' }))
+    const autre = new Map(formulaire).set('CH', (formulaire.get('CH') ?? 0) + 40)
+    const ecart = tableauDesImmobilisations(entree({ formulaire: autre, immobilisations: biens, vehiculesSousLeBareme: 300 }))
+    const avis = [...avisDuTableauDesImmobilisations(redevable), ...avisDuTableauDesImmobilisations(ecart)]
+    expect(avis).toHaveLength(4)
+    for (const a of avis) expect(() => police.encodeText(a), a).not.toThrow()
+  })
+
   it('un tableau qui ne redit pas CH le dit, et ne force aucune ligne vers CH', () => {
     const autre = new Map(formulaire).set('CH', (formulaire.get('CH') ?? 0) + 40)
     const r = tableauDesImmobilisations(entree({ formulaire: autre, immobilisations: biens }))
