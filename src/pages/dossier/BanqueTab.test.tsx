@@ -1196,7 +1196,9 @@ describe('BanqueTab — le prélèvement rejeté puis repris, rapproché de sa p
   function poserLeRejet(montantRejet = 1200, piece: Partial<Piece> = {}) {
     reinitialiser()
     faux.majImmediate = true
-    faux.pieces = [pieceDeTest({ montant_ttc: 1200, tiers: 'Assureur fictif', date_piece: '2025-12-01', ...piece })]
+    // Une catégorie au poste de la 2035 et sa part personnelle lue : sans elles, la fiche ne chiffre rien (moteur-2035-paiements#1).
+    faux.categories = [categorieDeTest({ id: 'cat-assurance', code: 'assurances', libelle: 'Assurances', compte_comptable: '616000', poste_2035: 'Assurances' })]
+    faux.pieces = [pieceDeTest({ montant_ttc: 1200, tiers: 'Assureur fictif', date_piece: '2025-12-01', categorie_id: 'cat-assurance', part_personnelle_centimes: null, ...piece })]
     faux.lignes = [
       ligneDeTest({ id: 'debit', date: '2025-12-20', libelle: 'PRLV ASSUREUR FICTIF', montant: -1200, statut: 'rapprochee', piece_id: 'piece-1' }),
       ligneDeTest({ id: 'rejet', date: '2025-12-28', libelle: 'REJET PRLV ASSUREUR FICTIF', montant: montantRejet }),
@@ -1217,6 +1219,25 @@ describe('BanqueTab — le prélèvement rejeté puis repris, rapproché de sa p
     within(volet()).getByRole('heading', { name: 'Paiement rejeté proposé' })
     expect(within(volet()).queryAllByRole('button', { name: /comme les 2 précédents/ })).toHaveLength(0)
     expect(within(volet()).getByRole('button', { name: 'Associer comme son rejet' })).toBeTruthy()
+  })
+
+  // moteur-2035-paiements#1 : la fiche annonçait le TTC entier d'une pièce dont la 2035 ne compte que la charge déductible, ou
+  // qu'elle écarte (le bien du registre) ; elle dit ce que le moteur compte, ou se tait sous sa raison.
+  it('une pièce à part personnelle : l’effet annoncé est sa charge déductible ; la pièce d’un bien du registre : aucun chiffre', async () => {
+    poserLeRejet(1200, { part_personnelle_centimes: 60000 })
+    const { unmount } = rendre()
+    await ouvrir('REJET PRLV ASSUREUR FICTIF')
+    within(volet()).getByText(/^La 2035 compte sa charge déductible, 600,00\s€, sa part personnelle retranchée\.$/)
+    within(volet()).getByText(/^2035 de 2025 : inchangée — la pièce y compte pour 600,00\s€\.$/)
+    expect(within(volet()).queryByText(/y compte pour 1\s200,00/)).toBeNull()
+    unmount()
+
+    poserLeRejet()
+    faux.immobilisations = [{ id: 'bien-1', piece_id: 'piece-1' }]
+    rendre()
+    await ouvrir('REJET PRLV ASSUREUR FICTIF')
+    within(volet()).getByText(/^La pièce justifie un bien du registre : la 2035 compte sa dotation, jamais son paiement/)
+    expect(within(volet()).queryByText(/y compte pour/)).toBeNull()
   })
 
   it('propose la pièce sur son signal, dit l’effet sur la 2035, et n’écrit qu’une fois sur deux clics ; puis offre la reprise', async () => {

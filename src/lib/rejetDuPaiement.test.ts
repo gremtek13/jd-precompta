@@ -8,7 +8,7 @@ import { paiementsDesPieces, type LignePayante, type PaiementsDesPieces, type Pa
 import { justificatifPossible } from './reglesAffectation'
 import { refusReglementGroupe, refusSecondPaiement, rejetAccepte } from './reglementGroupe'
 import {
-  effetDuPaiementAjoute, JOURS_DU_REJET, phrasesDeLEffet, piecesAuPaiementRejete, piecesDuRejet, piecesEnAttenteDeLeurReprise, rejetPossible, rejetPropose,
+  effetDuPaiementAjoute, JOURS_DU_REJET, type ContexteDeLa2035, phrasesDeLEffet, piecesAuPaiementRejete, piecesDuRejet, piecesEnAttenteDeLeurReprise, rejetPossible, rejetPropose,
   signauxDuRejet,
 } from './rejetDuPaiement'
 import type { LigneBancaire, Piece } from './types'
@@ -20,11 +20,16 @@ import type { LigneBancaire, Piece } from './types'
 const piece = (o: Partial<Piece> = {}): Piece => ({
   id: 'prime', dossier_id: 'd', uploaded_by: null, source: 'upload', storage_path: 'd/prime.pdf', nom_fichier: 'prime.pdf',
   storage_hash: null, date_piece: '2025-12-01', tiers: 'Assureur fictif', montant_ht: null, montant_tva: null, montant_ttc: 1200,
-  devise: 'EUR', montant_devise: null, taux_change: null, conversion_source: null, categorie_id: null, sous_dossier_id: null,
+  devise: 'EUR', montant_devise: null, taux_change: null, conversion_source: null, categorie_id: 'c-assurance', sous_dossier_id: null,
   type_piece: 'achat', statut: 'validee', confiance: null, superpdp_invoice_id: null, flux_hote: null, flux_id: null,
   lisible_path: null, identite_numero: null, identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null,
   vente_hors_des_factures: false, created_at: '2025-12-02T09:00:00Z', updated_at: '2025-12-02T09:00:00Z', ...o,
 })
+
+// Ce que la 2035 retient de la pièce : sa catégorie a un poste, aucune part personnelle, aucun bien du registre.
+const CONTEXTE: ContexteDeLa2035 = {
+  categories: [{ id: 'c-assurance', poste_2035: 'Assurances' }], partsPersonnelles: { etat: 'lues', parPiece: new Map() }, piecesDesBiens: new Set(),
+}
 
 const ligne = (o: Partial<LigneBancaire> = {}): LigneBancaire => ({
   id: 'l', dossier_id: 'd', compte_bancaire_id: 'cb-essai', date: '2025-12-20', libelle: 'PRLV SEPA ASSUREUR FICTIF', montant: -1200, statut: 'rapprochee',
@@ -215,7 +220,7 @@ describe('REJET-Q1 — les pièces qu’un mouvement peut défaire, et celle qu�
 
 describe('REJET-Q1 — ce que le geste change à la 2035 (`effetDuPaiementAjoute`), par les moteurs', () => {
   it('le rejet : la pièce, sans paiement net, compte à la date de sa facture et passe « à régler »', () => {
-    const effet = effetDuPaiementAjoute(piece(), paiements([DEBIT]).get('prime') ?? [], REJET, 'tresorerie', false)
+    const effet = effetDuPaiementAjoute(piece(), paiements([DEBIT]).get('prime') ?? [], REJET, 'tresorerie', false, CONTEXTE)
     expect(effet).toMatchObject({
       mode: 'tresorerie', montantRetenu: 1200, avant: { etat: 'payee' }, apres: { etat: 'a_regler', reste: 1200 },
       parExercice: [{ annee: 2025, avant: 1200, apres: 1200 }],
@@ -229,7 +234,7 @@ describe('REJET-Q1 — ce que le geste change à la 2035 (`effetDuPaiementAjoute
   })
 
   it('la reprise en janvier : 1 200 € de moins en 2025, 1 200 € de plus en 2026 — chaque paiement à sa date', () => {
-    const effet = effetDuPaiementAjoute(piece(), paiements([DEBIT, rapproche(REJET)]).get('prime') ?? [], REPRISE, 'tresorerie', false)
+    const effet = effetDuPaiementAjoute(piece(), paiements([DEBIT, rapproche(REJET)]).get('prime') ?? [], REPRISE, 'tresorerie', false, CONTEXTE)
     expect(effet).toMatchObject({
       avant: { etat: 'a_regler', reste: 1200 }, apres: { etat: 'payee' },
       parExercice: [{ annee: 2025, avant: 1200, apres: 0 }, { annee: 2026, avant: 0, apres: 1200 }],
@@ -247,24 +252,68 @@ describe('REJET-Q1 — ce que le geste change à la 2035 (`effetDuPaiementAjoute
 
   it('une pièce sans date, sans paiement net : la 2035 ne la compte nulle part, comme le moteur', () => {
     const sansDate = piece({ date_piece: null })
-    const effet = effetDuPaiementAjoute(sansDate, paiements([DEBIT]).get('prime') ?? [], REJET, 'tresorerie', false)
+    const effet = effetDuPaiementAjoute(sansDate, paiements([DEBIT]).get('prime') ?? [], REJET, 'tresorerie', false, CONTEXTE)
     expect(effet).toMatchObject({ parExercice: [{ annee: 2025, avant: 1200, apres: 0 }], datesApres: [] })
   })
 
   it('un rejet partiel : la pièce payée en partie, son reste à la date de la facture', () => {
-    const effet = effetDuPaiementAjoute(piece(), paiements([DEBIT]).get('prime') ?? [], { ...REJET, montant: 200 }, 'tresorerie', false)
+    const effet = effetDuPaiementAjoute(piece(), paiements([DEBIT]).get('prime') ?? [], { ...REJET, montant: 200 }, 'tresorerie', false, CONTEXTE)
     expect(effet).toMatchObject({ apres: { etat: 'payee_en_partie', reste: 200 }, parExercice: [{ annee: 2025, avant: 1200, apres: 1200 }] })
   })
 
   it('le montant retenu du dossier : le HT d’un assujetti ; en engagement, seul l’état change ; une pièce à valider se dit', () => {
-    const ht = effetDuPaiementAjoute(piece({ montant_ht: 1000, montant_tva: 200 }), paiements([DEBIT]).get('prime') ?? [], REJET, 'tresorerie', true)
+    const ht = effetDuPaiementAjoute(piece({ montant_ht: 1000, montant_tva: 200 }), paiements([DEBIT]).get('prime') ?? [], REJET, 'tresorerie', true, CONTEXTE)
     expect(ht).toMatchObject({ montantRetenu: 1000, parExercice: [{ annee: 2025, avant: 1000, apres: 1000 }] })
-    const engagement = effetDuPaiementAjoute(piece(), paiements([DEBIT]).get('prime') ?? [], REJET, 'engagement', false)
+    const engagement = effetDuPaiementAjoute(piece(), paiements([DEBIT]).get('prime') ?? [], REJET, 'engagement', false, CONTEXTE)
     expect(engagement).toEqual({ mode: 'engagement', avant: { etat: 'payee' }, apres: { etat: 'a_regler', reste: 1200 } })
     expect(phrasesDeLEffet(engagement, piece())[0]).toMatch(/^En engagement, la pièce compte à la date de sa facture/)
     const aValider = piece({ statut: 'a_valider' })
-    expect(phrasesDeLEffet(effetDuPaiementAjoute(aValider, paiements([DEBIT]).get('prime') ?? [], REJET, 'tresorerie', false), aValider))
+    expect(phrasesDeLEffet(effetDuPaiementAjoute(aValider, paiements([DEBIT]).get('prime') ?? [], REJET, 'tresorerie', false, CONTEXTE), aValider))
       .toContain('Pièce à valider : la 2035 ne la compte qu’une fois validée.')
+  })
+})
+
+// moteur-2035-paiements#1 (26/12/2026) : la fiche annonçait le montant retenu entier d'une pièce dont la 2035 ne compte que la
+// charge déductible, ou qu'elle écarte (un bien du registre, une pièce sans poste) ; elle dit désormais ce que le moteur compte,
+// ou se tait sous sa raison.
+describe('REJET-Q1 — l’effet compte ce que compte `calculerDeclaration2035`', () => {
+  const avecPart = (centimes: number): ContexteDeLa2035 => ({ ...CONTEXTE, partsPersonnelles: { etat: 'lues', parPiece: new Map([['prime', centimes]]) } })
+  const abonnement = piece({ montant_ttc: 60 })
+  const debit = ligne({ id: 'debit', montant: -60 })
+  const rejet = { ...REJET, montant: 60 }
+  const reprise = { ...REPRISE, montant: -60 }
+
+  it('une pièce à part personnelle : la charge déductible seule, au rejet comme à la reprise', () => {
+    const auRejet = effetDuPaiementAjoute(abonnement, paiements([debit]).get('prime') ?? [], rejet, 'tresorerie', false, avecPart(3000))
+    expect(auRejet).toMatchObject({ montantRetenu: 30, partPersonnelleRetranchee: true, parExercice: [{ annee: 2025, avant: 30, apres: 30 }] })
+    const phrases = phrasesDeLEffet(auRejet, abonnement)
+    expect(phrases[0]).toBe(`La 2035 compte sa charge déductible, ${formatMoney(30)}, sa part personnelle retranchée.`)
+    expect(phrases[1]).toBe(`2035 de 2025 : inchangée — la pièce y compte pour ${formatMoney(30)}.`)
+    const aLaReprise = effetDuPaiementAjoute(abonnement, paiements([debit, rapproche(rejet)]).get('prime') ?? [], reprise, 'tresorerie', false, avecPart(3000))
+    expect(aLaReprise).toMatchObject({ parExercice: [{ annee: 2025, avant: 30, apres: 0 }, { annee: 2026, avant: 0, apres: 30 }] })
+  })
+
+  it('une part qui ne se partage pas, une pièce d’un bien du registre, sans poste : aucun chiffre, la raison dite', () => {
+    const sansPhrase = (contexte: ContexteDeLa2035, p: Piece = abonnement) => {
+      const effet = effetDuPaiementAjoute(p, paiements([debit]).get('prime') ?? [], rejet, 'tresorerie', false, contexte)
+      expect(effet).toMatchObject({ mode: 'tresorerie', montantRetenu: null })
+      const phrases = phrasesDeLEffet(effet, p)
+      expect(phrases.join(' ')).not.toMatch(/y compte pour/)
+      return phrases[0]
+    }
+    expect(sansPhrase(avecPart(9000))).toMatch(/La 2035 ne compte pas la pièce, et ce geste n’y change rien\.$/)
+    expect(sansPhrase({ ...CONTEXTE, piecesDesBiens: new Set(['prime']) })).toMatch(/^La pièce justifie un bien du registre : la 2035 compte sa dotation/)
+    expect(sansPhrase(CONTEXTE, piece({ montant_ttc: 60, categorie_id: null }))).toBe('La pièce n’a pas de poste de la 2035 : ce que ce geste y change ne se dit pas ici.')
+    expect(sansPhrase({ ...CONTEXTE, categories: [{ id: 'c-assurance', poste_2035: null }] })).toMatch(/^La pièce n’a pas de poste de la 2035/)
+    // Une lecture qui manque : rien ne se calcule.
+    expect(sansPhrase({ ...CONTEXTE, piecesDesBiens: null })).toMatch(/^Les biens du registre n’ont pas été lus en entier/)
+    expect(sansPhrase({ ...CONTEXTE, partsPersonnelles: null })).toMatch(/^La part personnelle des pièces n’a pas été lue/)
+    expect(sansPhrase({ ...CONTEXTE, categories: [] })).toMatch(/^La catégorie de la pièce n’a pas été lue/)
+  })
+
+  it('les parts absentes (le drapeau baissé) : le montant retenu, comme la 2035 d’hier', () => {
+    const effet = effetDuPaiementAjoute(abonnement, paiements([debit]).get('prime') ?? [], rejet, 'tresorerie', false, { ...CONTEXTE, partsPersonnelles: { etat: 'absentes' } })
+    expect(effet).toMatchObject({ montantRetenu: 60, partPersonnelleRetranchee: false })
   })
 })
 
