@@ -210,6 +210,23 @@ describe('ValidationExerciceCard', () => {
     confirmer.mockRestore()
   })
 
+  // Un exercice validable sans écriture (tous ses mouvements ignorés) : la confirmation ne compte pas « Ses 0 écriture ».
+  it('la confirmation d’un exercice sans écriture ne dit pas « Ses 0 écriture »', async () => {
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    render(
+      <ValidationExerciceCard plan={PLAN_PAR_DEFAUT}
+        dossierId="d1" annee={2025} valide={null} etat={VALIDABLE} demande={{ p_lignes: [], p_a_nouveaux: [], p_declaration: null }}
+        reportesEcrits={null} estChef onValide={async () => {}} onRefus={async () => {}}
+      />,
+    )
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Valider l’exercice 2025' })) })
+    const texte = confirmer.mock.calls[0][0] as string
+    expect(texte).toContain('\n\n1. L\'exercice ne porte aucune écriture : la validation le fige tel qu\'il est, et aucune écriture ne pourra plus être passée jusqu\'au 31/12/2025.\n')
+    expect(texte).toContain('\n\n2. Ce qu\'il porte est figé avec lui : les pièces, les mouvements bancaires,')
+    expect(texte).not.toMatch(/0 écriture|intangible|les a produites|qu'elles comptabilisent/)
+    confirmer.mockRestore()
+  })
+
   it('le redit sur la carte d’un exercice validé', () => {
     const { container } = render(
       <ValidationExerciceCard plan={PLAN_PAR_DEFAUT}
