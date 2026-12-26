@@ -9858,3 +9858,26 @@ describe('BanqueTab — le CSV choisi le 31 décembre et importé le 1er janvier
     }
   })
 })
+
+// LE BILAN DE « VALIDER ET RAPPROCHER » (vague du 26/12/2026) : une pièce validée et rapprochée dont seule l'écriture de banque a été
+// refusée se comptait parmi les échecs, et le bilan la retirait des pièces validées et rapprochées.
+describe('BanqueTab — « Valider et rapprocher » : une contrepartie refusée', () => {
+  it('laisse la pièce comptée validée et rapprochée, son écriture de banque dite à part', async () => {
+    reinitialiser()
+    faux.majImmediate = true
+    faux.erreurInsertionEcritures = 'insertion refusée'
+    faux.ecritures = [{ id: 'e1', compte: '606100', ligne_bancaire_id: null }]
+    faux.pieces = [
+      pieceDeTest(),
+      pieceDeTest({ id: 'piece-2', tiers: 'Papeterie', nom_fichier: 'papeterie.pdf', montant_ttc: 42, date_piece: '2025-06-20' }),
+    ].map((p) => ({ ...p, statut: 'a_valider' as const }))
+    faux.lignes = [ligneDeTest(), ligneDeTest({ id: 'ligne-2', libelle: 'CB PAPETERIE', montant: -42, date: '2025-06-21' })]
+    const alertes: string[] = []
+    vi.spyOn(window, 'alert').mockImplementation((m?: unknown) => { alertes.push(String(m)) })
+    rendre(TRESORERIE)
+    const bouton = await screen.findByRole('button', { name: /^Valider et rapprocher/ })
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(alertes).toHaveLength(1))
+    expect(alertes[0]).toMatch(/^2 pièces validées et rapprochées\.\n\nValidées et rapprochées, sans l'écriture de contrepartie banque — « Régénérer » \(Écritures\) la remet en place :\nFournisseur : insertion refusée\nPapeterie : insertion refusée$/)
+  })
+})
