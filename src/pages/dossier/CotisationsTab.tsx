@@ -49,7 +49,7 @@ import { refusRenduParLaBase, retirerEtVerifier } from '../../lib/stockage'
 import { avecLeFichierLaisse, fichierLaisseAuCabinet } from '../../lib/orphelinDuDepot'
 import { EMPREINTE_UNIQUE_AU_DOSSIER_EN_BASE, estLeDoublonDeLEmpreinte } from '../../lib/empreinteUniqueAuDossier'
 import {
-  remplacementsDesPrevisionnelles, sortDeLaProposee, texteDeLAmbiguite, texteDuRemplacement, texteDuSort,
+  remplacementsDesPrevisionnelles, sortDeLaProposee, sortsDesProposees, texteDeLAmbiguite, texteDuRemplacement, texteDuSort,
 } from '../../lib/previsionnelles'
 import {
   candidatesALaReunion, changeeDepuisSaLecture, jugerLaModification, saisieDe, raisonDeNePasReunir, refusDeLaReunion, refusDesMontantsDeLEcheance,
@@ -1006,7 +1006,8 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
       const differentes = proposeesOuvertes.filter((e, i) => !planDesRemplacements.remplacements.has(i)
         && sortDeLAvis(e).sort === 'montant-different').length
       const sansOrganisme = proposeesOuvertes.filter((e) => sortDeLAvis(e).sort === 'sans-organisme').length
-      const dejaEnregistrees = ignorees - differentes - sansOrganisme
+      const partagees = proposeesOuvertes.filter((e) => sortDeLAvis(e).sort === 'confirmation-partagee').length
+      const dejaEnregistrees = ignorees - differentes - sansOrganisme - partagees
       setEcheancesProposees([])
       setOrganismeDeLAvis('')
       // La phrase du dépôt renvoyait à ces propositions (« à vérifier ci-dessous ») : elle part avec elles.
@@ -1022,6 +1023,9 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
           + (dejaEnregistrees > 0 ? `, ${accorderLeGroupe(dejaEnregistrees, 'déjà enregistrée[s] à cette date, pour ce montant (ignorée[s])')}` : '')
           + (differentes > 0
             ? `, ${accorderLeGroupe(differentes, 'à une date où une échéance d’un autre montant existe déjà : ni créée[s], ni reportée[s] — corrigez-[la|les] avec « Modifier », ou ajoutez-[la|les] à la main si [elle vient|elles viennent] d’un autre organisme')}`
+            : '')
+          + (partagees > 0
+            ? `, ${accorderLeGroupe(partagees, 'tomb[e|ent] sur une prévisionnelle qu’une autre ligne de l’avis confirmerait aussi : ni créée[s], ni reportée[s] — corrigez la prévisionnelle avec « Modifier », et ajoutez à la main ce qu’elle ne porte pas')}`
             : '')
           + (sansOrganisme > 0
             ? `, ${accorderLeGroupe(sansOrganisme, 'à une date où une échéance sans organisme existe déjà : ni créée[s], ni reportée[s] — dites [son|leur] organisme avec « Modifier », puis déposez l’avis de nouveau')}`
@@ -1124,7 +1128,13 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
   // COTISR-Q3 (A) : l'organisme de l'avis se dit avant de créer (sous la migration des organismes ; avant elle, la date seule).
   const organismeRetenu: OrganismeCotisation | null = REGULARISATION_DES_COTISATIONS_EXPORTEE && organismeDeLAvis !== '' ? organismeDeLAvis : null
   const organismeAttendu = REGULARISATION_DES_COTISATIONS_EXPORTEE && organismeDeLAvis === ''
-  const sortDeLAvis = (e: (typeof echeancesProposees)[number]) => sortDeLaProposee(e, cotisations, organismeRetenu)
+  // Le sort d'une ligne retenue se juge avec les autres lignes retenues : deux lignes du même jour ne confirment pas la même
+  // prévisionnelle (`sortsDesProposees`). Une ligne non retenue ne dit pas de sort ; jugée seule, à défaut.
+  const sortsOuverts = sortsDesProposees(proposeesOuvertes, cotisations, organismeRetenu)
+  const sortDeLAvis = (e: (typeof echeancesProposees)[number]) => {
+    const i = proposeesOuvertes.indexOf(e)
+    return i >= 0 ? sortsOuverts[i] : sortDeLaProposee(e, cotisations, organismeRetenu)
+  }
   // Tant que l'organisme n'est pas dit, aucune ligne ne dit son sort : il se jugerait à la date seule.
   const sortDit = (e: (typeof echeancesProposees)[number]) => (organismeAttendu ? null : texteDuSort(e, sortDeLAvis(e)))
   // La prévisionnelle que l'avis CONFIRMERAIT (le sort, lu comme la création le lit : relecture adverse du 12/12/2026 — une

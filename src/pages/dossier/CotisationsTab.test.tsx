@@ -2133,4 +2133,40 @@ describe('CotisationsTab — une case par échéance proposée', () => {
     expect(creees()).toEqual([expect.objectContaining({ echeance: '2026-03-05' })])
     expect(faux.misesAJour.filter((m) => m.table === 'cotisations_declarees')).toEqual([])
   })
+
+  // VAGUE 100, cotisations-tab#1 : deux lignes définitives de l'avis à la date d'une prévisionnelle seule de son jour la
+  // « confirmaient » chacune ; la seconde mise à jour ne la trouvait plus, ses 45 € se perdaient, et l'alerte disait la
+  // prévisionnelle « changée depuis la lecture ».
+  it('deux lignes du même jour ne confirment pas la même prévisionnelle : dit avant le clic, rien écrit sur elle, aucune fausse raison', async () => {
+    faux.cotisations = [cotisation({ id: 'prev', echeance: '2027-02-05', montant_appele: 300, previsionnel: true })]
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    await deposer([
+      { date: '2027-02-05', montant: 280, previsionnel: false },
+      { date: '2027-02-05', montant: 45, previsionnel: false },
+    ], 'Créer 2 échéances')
+    expect(screen.queryByText(/Confirme la prévisionnelle de ce jour/)).toBeNull()
+    expect(screen.getAllByText(/2 lignes de l’avis tombent sur la prévisionnelle de ce jour/)).toHaveLength(2)
+    await act(async () => { screen.getByRole('button', { name: 'Créer 2 échéances' }).click() })
+    await waitFor(() => expect(alerte).toHaveBeenCalled())
+    expect(faux.misesAJour.filter((m) => m.table === 'cotisations_declarees')).toEqual([])
+    expect(creees()).toEqual([])
+    expect(faux.cotisations[0]).toEqual(expect.objectContaining({ montant_appele: 300, previsionnel: true }))
+    const phrase = String(alerte.mock.calls[0][0])
+    expect(phrase).not.toMatch(/changée depuis la lecture|déjà enregistrée/)
+    expect(phrase).toMatch(/2 tombent sur une prévisionnelle qu’une autre ligne de l’avis confirmerait aussi/)
+    alerte.mockRestore()
+  })
+
+  it('l’une des deux décochée, l’autre confirme la prévisionnelle comme hier', async () => {
+    faux.cotisations = [cotisation({ id: 'prev', echeance: '2027-02-05', montant_appele: 300, previsionnel: true })]
+    await deposer([
+      { date: '2027-02-05', montant: 280, previsionnel: false },
+      { date: '2027-02-05', montant: 45, previsionnel: false },
+    ], 'Créer 2 échéances')
+    await act(async () => { fireEvent.click(screen.getByRole('checkbox', { name: /45,00/ })) })
+    expect(screen.getByText(/Confirme la prévisionnelle de ce jour/)).toBeTruthy()
+    await act(async () => { screen.getByRole('button', { name: 'Créer 1 échéance' }).click() })
+    await waitFor(() => expect(faux.misesAJour.filter((m) => m.table === 'cotisations_declarees')).toHaveLength(1))
+    expect(faux.cotisations[0]).toEqual(expect.objectContaining({ montant_appele: 280, previsionnel: false }))
+  })
 })
