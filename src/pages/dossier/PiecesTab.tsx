@@ -107,6 +107,10 @@ export function phraseDesPiecesNonValidees(nonEcrites: number, demandees: number
  */
 export const TRANCHE_DE_VALIDATION = 200
 
+/** Le refus de la base devant la suppression du justificatif d'une note de frais (`garder_piece_d_une_note_de_frais`, 23514). */
+export const REFUS_DU_JUSTIFICATIF_D_UNE_NOTE =
+  'Cette pièce est le justificatif d’une note de frais : elle ne se supprime ni ne change de dossier tant que la note la cite.'
+
 /** Une validation en lot arrêtée sur une tranche refusée ou coupée : ce qui est validé avant elle, sur le total, puis la raison. */
 export function phraseDeLaValidationArretee(validees: number, demandees: number, echec: string): string {
   return `La validation s’est arrêtée : ${accorderLeGroupe(validees, 'pièce[s] validée[s]')} sur ${demandees}. ${finDePhrase(echec)} `
@@ -282,6 +286,9 @@ export default function PiecesTab({
   // la suppression d'une pièce citée, « à valider » comprise (ELQ8-Q1 (B)). La même règle, dite avant le clic sous la référence de
   // l'écriture ; lue en partie, rien n'est dit cité, et un bandeau le dit. Nulle avant sa première lecture.
   const [citationsLibres, setCitationsLibres] = useState<CitationsDesEcrituresLibres | null>(null)
+  // Les pièces qu'une note de frais cite (B7) : la base refuse de les supprimer. Nulle tant que la lecture n'est pas revenue
+  // entière : on ne sait pas, la suppression part et le bilan dit le refus.
+  const [justificatifsDesNotes, setJustificatifsDesNotes] = useState<Set<string> | null>(null)
   // LES FICHES « FOURNISSEUR ÉTABLI HORS DE FRANCE » DU DOSSIER (ligne 28.5, e-reporting, étape e3), toutes versions
   // comprises : la fiche d'une pièce les montre et les écrit, et la suppression d'une pièce emporte la sienne (clé en
   // cascade) — sa confirmation la nomme. Nulle avant sa première lecture.
@@ -355,7 +362,7 @@ export default function PiecesTab({
       lecturePieces, lectureRapprochees, lectureReglements, lectureVentes, lectureCategories, lectureSousDossiers,
       lectureTiersCategories, lectureTiersCabinet, lectureDeLaCaisse, lectureCommentaires, presence, doublons, lectureFigees,
       lectureVentesEmises, lectureFacturesProposees, lectureCitations, lectureFichesHorsDeFrance, lectureEcarts,
-      lectureDeclarations, lectureCitationsLibres,
+      lectureDeclarations, lectureCitationsLibres, lectureNotesDeFrais,
     ] = await Promise.all([
       // Lues par tranches, triées sur un ordre TOTAL : le plafond de PostgREST ne se signale pas
       // (voir lib/lectureComplete.ts). Tronquée, la liste ne paraît pas vide — elle paraît complète,
@@ -420,6 +427,11 @@ export default function PiecesTab({
       lireEcarts(dossierId),
       lireDeclarationsEreporting(dossierId),
       lireLesCitationsDesEcrituresLibres(dossierId),
+      // Les justificatifs des notes de frais (`garder_piece_d_une_note_de_frais`) : dits avant « Supprimer la sélection ».
+      lireTout<{ id: string; piece_id: string | null }>((debut, fin) =>
+        supabase.from('notes_de_frais').select('id, piece_id', { count: 'exact' })
+          .eq('dossier_id', dossierId).order('id').range(debut, fin),
+      ),
     ])
     const relues: PiecesRelues = { complete: lecturePieces.complete, ids: lecturePieces.lignes.map((p) => p.id) }
     // Avant la première écriture : un chargement lancé depuis a la main.
@@ -447,6 +459,8 @@ export default function PiecesTab({
     setFacturesProposees(lectureFacturesProposees)
     setCitations(lectureCitations)
     setCitationsLibres(lectureCitationsLibres)
+    setJustificatifsDesNotes(lectureNotesDeFrais.complete
+      ? new Set(lectureNotesDeFrais.lignes.flatMap((n) => (n.piece_id === null ? [] : [n.piece_id]))) : null)
     setFichesHorsDeFrance(lectureFichesHorsDeFrance)
     setEcartsEreporting(lectureEcarts)
     setDeclarationsEreporting(lectureDeclarations)
@@ -1023,8 +1037,24 @@ export default function PiecesTab({
       const refus = suppressionRetenueParLaCaisse(p.id, operationsDeLaCaisse)
       return refus === null ? [] : [{ piece: p, refus }]
     })
+    // LE JUSTIFICATIF D'UNE NOTE DE FRAIS NE SE SUPPRIME PAS NON PLUS tant qu'une note le cite (B7) : écarté quand les notes sont
+    // lues en entier, nommé sous la phrase de la base. Lues en partie, on ne sait pas : la suppression part, la confirmation le dit.
+    const justificatifs = justificatifsDesNotes === null ? [] : nonFigees.flatMap((p) => {
+      if (citees.some((c) => c.piece.id === p.id) || declarees.some((d) => d.piece.id === p.id)
+        || payeesParLaCaisse.some((c) => c.piece.id === p.id)) return []
+      return justificatifsDesNotes.has(p.id) ? [{ piece: p, refus: REFUS_DU_JUSTIFICATIF_D_UNE_NOTE }] : []
+    })
     const aSupprimer = nonFigees.filter((p) => !citees.some((c) => c.piece.id === p.id) && !declarees.some((d) => d.piece.id === p.id)
-      && !payeesParLaCaisse.some((c) => c.piece.id === p.id))
+      && !payeesParLaCaisse.some((c) => c.piece.id === p.id) && !justificatifs.some((j) => j.piece.id === p.id))
+    const listeDesJustificatifs = justificatifs.slice(0, 5).map((j) => `• ${j.piece.nom_fichier} — ${j.refus}`).join('\n')
+      + (justificatifs.length > 5 ? `\n… et ${accorder(justificatifs.length - 5, 'autre')}` : '')
+    const avertissementJustificatifs = (justificatifs.length === 0 ? ''
+      : `\n\n${justificatifs.length === 1 ? 'Une pièce de la sélection reste' : `${justificatifs.length} pièces de la sélection restent`}, `
+        + `justificatif${justificatifs.length > 1 ? 's' : ''} d’une note de frais :\n${listeDesJustificatifs}`)
+      + (justificatifsDesNotes === null && aSupprimer.length > 0
+        ? '\n\nLes notes de frais du dossier n’ont pas pu être lues en entier : une pièce justificatif d’une note sera refusée par la '
+          + 'base, et le bilan le dira.'
+        : '')
     const listeDesPayees = payeesParLaCaisse.slice(0, 5).map((c) => `• ${c.piece.nom_fichier} — ${c.refus}`).join('\n')
       + (payeesParLaCaisse.length > 5 ? `\n… et ${accorder(payeesParLaCaisse.length - 5, 'autre')}` : '')
     const avertissementPayees = payeesParLaCaisse.length === 0 ? ''
@@ -1060,13 +1090,17 @@ export default function PiecesTab({
         payeesParLaCaisse.length === 0 ? null
           : payeesParLaCaisse.length === 1 && nbFigees === 0 && citees.length === 0 && declarees.length === 0 ? payeesParLaCaisse[0].refus
             : `Citée${payeesParLaCaisse.length > 1 ? 's' : ''} par un paiement de la caisse, ${payeesParLaCaisse.length > 1 ? 'elles ne se suppriment' : 'elle ne se supprime'} pas :\n${listeDesPayees}`,
+        justificatifs.length === 0 ? null
+          : justificatifs.length === 1 && nbFigees === 0 && citees.length === 0 && declarees.length === 0 && payeesParLaCaisse.length === 0
+            ? justificatifs[0].refus
+            : `Justificatif${justificatifs.length > 1 ? 's' : ''} d’une note de frais, ${justificatifs.length > 1 ? 'elles ne se suppriment' : 'elle ne se supprime'} pas :\n${listeDesJustificatifs}`,
       ].filter((ligne) => ligne !== null).join('\n\n'))
       return
     }
     // Les fiches « hors de France » partent avec leurs pièces (clé en cascade) : la confirmation les nomme.
     const fichesEmportees = fichesEmporteesParLaSuppression(aSupprimer.map((p) => p.id), fichesHorsDeFrance)
     if (!window.confirm(
-      `Supprimer définitivement ${accorder(aSupprimer.length, 'pièce')} ? Cette action est irréversible.\n\n${AVERTISSEMENT_PAIEMENT_DEFAIT}${avertissementFigees}${avertissementCitees}${avertissementDeclarees}${avertissementPayees}`
+      `Supprimer définitivement ${accorder(aSupprimer.length, 'pièce')} ? Cette action est irréversible.\n\n${AVERTISSEMENT_PAIEMENT_DEFAIT}${avertissementFigees}${avertissementCitees}${avertissementDeclarees}${avertissementPayees}${avertissementJustificatifs}`
       + (fichesEmportees ? `\n\n${fichesEmportees}` : '')
       + (declarationsInconnues ? `\n\n${pieceDeclaree(aSupprimer[0].id, fichesHorsDeFrance, declarationsEreporting)?.message ?? ''}` : ''),
     )) return

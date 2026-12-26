@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { AnneeProvider } from '../../context/AnneeContext'
 import { EmplacementPanneauDroit, FournisseurPanneauDroit } from '../../components/PanneauDroit'
@@ -515,6 +516,59 @@ describe('PiecesTab — supprimer une sélection dit ce que ça défait', () => 
     expect(alerte).toContain('new row violates row-level security policy')
     // La cause inventée d'avant : un lien qui ne bloque rien, et une table qui n'existe plus.
     expect(alerte).not.toMatch(/pack déjà généré/)
+  })
+
+  // LE JUSTIFICATIF D'UNE NOTE DE FRAIS (B7, la garde `garder_piece_d_une_note_de_frais`, 23514) : la base le refuse tant qu'une
+  // note le cite ; l'écran l'écarte et le nomme AVANT le clic, sous la phrase de la base, comme les autres gardes de suppression.
+  const PHRASE_DE_LA_GARDE = readFileSync('supabase/schema/20261203160830_notes_de_frais.sql', 'utf8')
+    .match(/'(Cette pièce est le justificatif d''une note de frais[^']*(?:''[^']*)*)'/)?.[1].replace(/''/g, '\'') ?? '(absente)'
+  // Une note telle que la section des notes de frais la lit aussi (elle se rend sous l'onglet) : ses colonnes d'ordre et d'état.
+  const note = (id: string, pieceId: string | null) => ({
+    id, dossier_id: 'dossier-de-test', piece_id: pieceId, etat: 'soumise', date_depense: '2026-03-10', cree_le: '2026-03-10T09:00:00Z',
+  })
+  async function toutSelectionner() {
+    monter(2026)
+    const tout = await screen.findByRole('button', { name: 'Tout sélectionner' })
+    await act(async () => { tout.click() })
+    return screen.findByRole('button', { name: /Supprimer la sélection/ })
+  }
+
+  it('écarte et nomme avant le clic la pièce justificatif d’une note de frais', async () => {
+    poser([piece({ id: 'p1', nom_fichier: 'ticket-taxi.pdf' }), piece({ id: 'p2', nom_fichier: 'autre.pdf', montant_ttc: 45 })])
+    faux.parTable.notes_de_frais = [note('n1', 'p1'), note('n2', null)]
+    let message = ''
+    vi.spyOn(window, 'confirm').mockImplementation((m?: string) => { message = m ?? ''; return true })
+    const bouton = await toutSelectionner()
+    await act(async () => { bouton.click() })
+    expect(message).toMatch(/^Supprimer définitivement 1 pièce \?/)
+    expect(message).toContain(`• ticket-taxi.pdf — ${PHRASE_DE_LA_GARDE.replace(/'/g, '’')}`)
+    expect(PHRASE_DE_LA_GARDE).toMatch(/^Cette pièce est le justificatif d’|^Cette pièce est le justificatif d'/)
+    expect(faux.suppressions).toEqual(['p2'])
+  })
+
+  it('seule sélectionnée, elle ne part pas : la phrase de la base, sans confirmation', async () => {
+    poser([piece({ id: 'p1', nom_fichier: 'ticket-taxi.pdf' })])
+    faux.parTable.notes_de_frais = [note('n1', 'p1')]
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    let alerte = ''
+    vi.spyOn(window, 'alert').mockImplementation((m?: unknown) => { alerte = String(m ?? '') })
+    const bouton = await toutSelectionner()
+    await act(async () => { bouton.click() })
+    expect(confirmer).not.toHaveBeenCalled()
+    expect(alerte).toBe(PHRASE_DE_LA_GARDE.replace(/'/g, '’'))
+    expect(faux.suppressions).toEqual([])
+  })
+
+  it('les notes de frais lues en partie : la suppression part, et la confirmation dit ce qu’on ne sait pas', async () => {
+    poser([piece({ id: 'p1', nom_fichier: 'ticket-taxi.pdf' })])
+    faux.parTable.notes_de_frais = [note('n1', 'p1')]
+    faux.muetApres.notes_de_frais = 0
+    let message = ''
+    vi.spyOn(window, 'confirm').mockImplementation((m?: string) => { message = m ?? ''; return true })
+    const bouton = await toutSelectionner()
+    await act(async () => { bouton.click() })
+    expect(message).toMatch(/notes de frais du dossier n’ont pas pu être lues en entier/)
+    expect(faux.suppressions).toEqual(['p1'])
   })
 })
 
