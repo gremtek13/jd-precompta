@@ -186,6 +186,13 @@ describe('DossiersList — la recherche filtre la liste, jamais le tableau de bo
     expect(screen.getByText(/1 dossier avec un point ouvert/)).toBeTruthy()
   })
 
+  it('la tuile « À examiner » d’un seul dossier en alerte dit « dossier avec un point ouvert », au singulier', async () => {
+    await afficher()
+    expect(valeurTuile('À examiner')).toBe('1')
+    const tuile = [...document.querySelectorAll('.kpi')].find((t) => t.querySelector('.kpi-libelle')?.textContent?.trim() === 'À examiner')!
+    expect(tuile.querySelector('.kpi-detail')?.textContent).toBe('dossier avec un point ouvert')
+  })
+
   it('et une recherche sans résultat ne déclare pas le cabinet à jour', async () => {
     // Le cas extrême, et celui qui rendait le défaut dangereux : à zéro dossier trouvé, les deux
     // tuiles annonçaient « aucun point ouvert » et « 3 à jour » — une bonne nouvelle fabriquée par
