@@ -708,8 +708,26 @@ export default function FicheMouvement({
   const conteneurDuFocus = useFocusApresGeste<HTMLDivElement>(occupe)
   const libelleCompteDirigeant = LIBELLES_COMPTES[compteDirigeant] ?? compteDirigeant
   const fige = figeePar !== null
-  // Les paiements par la caisse pas lus en entier : aucune pièce ne s'associe d'ici (étape C9b).
-  const piecesRetenues = paiementsDeLaCaisseIncomplets !== null
+  // Une lecture partielle ne commande aucun paiement de pièce : le relevé, les parts des virements groupés ou les paiements par la
+  // caisse (étape C9b) pas lus en entier, une pièce déjà payée par ce qui manque paraîtrait à payer — aucune ne s'associe d'ici,
+  // ni ne se règle en groupe, et la fiche dit quelle lecture manque (fiche-mouvement-1#1, ventilation-groupe#1).
+  const motifDesPiecesRetenues = releveIncomplet ?? reglementsIncomplets ?? paiementsDeLaCaisseIncomplets
+  const piecesRetenues = motifDesPiecesRetenues !== null
+  const phraseDesPiecesRetenues = releveIncomplet !== null
+    ? `Le relevé n’a pas pu être lu en entier (${releveIncomplet}) : une pièce déjà payée par un mouvement non lu paraîtrait à payer`
+    : reglementsIncomplets !== null
+      ? `Les parts des virements qui règlent plusieurs pièces n’ont pas pu être lues en entier (${reglementsIncomplets}) : une pièce `
+        + 'déjà payée par une part non lue paraîtrait à payer'
+      : `Les paiements de pièces par la caisse n’ont pas pu être lus en entier (${paiementsDeLaCaisseIncomplets}) : une pièce payée `
+        + 'en espèces paraîtrait à payer'
+  // Le règlement groupé, suspendu sur les mêmes lectures : sa phrase nomme celle qui manque.
+  const suspensionDuReglement = reglementsIncomplets !== null
+    ? 'Les parts des règlements groupés n’ont pas pu être lues en entier : une pièce déjà payée peut paraître à régler.'
+    : releveIncomplet !== null
+      ? 'Le relevé n’a pas pu être lu en entier : une pièce déjà payée peut paraître à régler.'
+      : paiementsDeLaCaisseIncomplets !== null
+        ? 'Les paiements de pièces par la caisse n’ont pas pu être lus en entier : une pièce payée en espèces peut paraître à régler.'
+        : null
   // Libre : la fiche d'hier. Sinon, ni section de classement ni geste sur le mouvement (voir `venteDuMouvement`).
   const libre = venteDuMouvement.etat === 'libre'
   const venteDuMouvementPorte = venteDuMouvement.etat === 'porte' ? venteDuMouvement.mouvement : null
@@ -1367,7 +1385,7 @@ export default function FicheMouvement({
     principal = (
       <button
         type="button" className="btn btn-primary" disabled={occupe || piecesRetenues}
-        title={paiementsDeLaCaisseIncomplets ?? undefined} onClick={() => onRapprocher(piecesCandidates[0].id)}
+        title={motifDesPiecesRetenues ?? undefined} onClick={() => onRapprocher(piecesCandidates[0].id)}
       >
         Associer cette pièce
       </button>
@@ -1933,9 +1951,8 @@ export default function FicheMouvement({
 
         {aTraiter && piecesRetenues && (
           <p className="fiche-mouvement-note" role="status">
-            Les paiements de pièces par la caisse n’ont pas pu être lus en entier ({paiementsDeLaCaisseIncomplets}) : une pièce
-            payée en espèces paraîtrait à payer, et l’associer la paierait une seconde fois. Aucune pièce ne s’associe d’ici,
-            ni ne se règle en groupe ; une échéance de cotisation, si. Rechargez la page.
+            {phraseDesPiecesRetenues}, et l’associer la paierait une seconde fois. Aucune pièce ne s’associe d’ici, ni ne se
+            règle en groupe ; une échéance de cotisation, si. Rechargez la page.
           </p>
         )}
         {/* La contre-passation d'un encaissement, sur un débit libre (DEMO2-Q6 (A)) : après les propositions, avant les
@@ -2050,7 +2067,7 @@ export default function FicheMouvement({
             {reglementDeplie ? (
               <FormulaireReglementGroupe
                 ligne={ligne} pieces={piecesReglables} paiements={paiements} partsExistantes={[]}
-                suspension={reglementsIncomplets ?? paiementsDeLaCaisseIncomplets}
+                suspension={suspensionDuReglement}
                 exemplairesDesSources={exemplairesDesSources.raisons}
                 occupe={occupe} verbe="Régler ces pièces" onRegler={onReglerEnGroupe}
               />
@@ -2317,7 +2334,7 @@ export default function FicheMouvement({
             {!reglementsIncomplets && !fige && (modificationReglementDepliee ? (
               <FormulaireReglementGroupe
                 ligne={ligne} pieces={piecesReglables} paiements={paiements} partsExistantes={reglements}
-                suspension={reglementsIncomplets ?? paiementsDeLaCaisseIncomplets}
+                suspension={suspensionDuReglement}
                 exemplairesDesSources={exemplairesDesSources.raisons}
                 occupe={occupe} verbe="Enregistrer le règlement" onRegler={onReglerEnGroupe}
               />
