@@ -2151,6 +2151,8 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     if (certainsAValider.length === 0 || lotCertainSuspendu || lotsEnAttenteDeLecture) return
     await sousVerrou(setRapprochementAuto, async () => {
       const echecs: string[] = []
+      // Les pièces validées et rapprochées dont seule l'écriture de banque a été refusée : comptées parmi les faites, dites à part.
+      const sansEcritureDeBanque: string[] = []
       // UNE COUPURE ARRÊTE LE LOT (relecture adverse du 12/12/2026) : il continuait, chaque pièce suivante tombant sur le même
       // réseau absent, et disait en anglais (« TypeError: Failed to fetch ») l'échec d'une pièce que la base avait peut-être
       // validée ou rapprochée. Il s'arrête, dit ce qui est confirmé et ce qui l'est peut-être, et le relevé se relit.
@@ -2159,6 +2161,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         const coupure = gesteDuCabinetCoupe(err, peutEtre)
         if (coupure === null) return false
         window.alert(`${accorderLeGroupe(faits, 'pièce[s] validée[s] et rapprochée[s]')} sur ${certainsAValider.length} avant la coupure. ${coupure}`
+          + (sansEcritureDeBanque.length > 0 ? `\n\nValidées et rapprochées avant la coupure, sans ${ecritureDeBanque} :\n${sansEcritureDeBanque.join('\n')}` : '')
           + (echecs.length > 0 ? `\n\nÉchecs avant la coupure :\n${echecs.join('\n')}` : ''))
         return true
       }
@@ -2209,11 +2212,14 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
           // La pièce est validée et le mouvement rapproché ; seule la contrepartie comptable manque.
           // On le dit plutôt que de laisser croire que tout est passé.
           if (arreterSurLaCoupure(err, `« ${nom} » est validée et rapprochée, ${ecritureDeBanque} peut-être créée`)) return true
-          echecs.push(`${a.piece.tiers ?? a.piece.nom_fichier} : ${ecritureDeBanque} non créée (${motifDuRefusDeLaContrepartie(err, banquesDesMouvements, 'raison inconnue')})`)
+          sansEcritureDeBanque.push(`${a.piece.tiers ?? a.piece.nom_fichier} : ${motifDuRefusDeLaContrepartie(err, banquesDesMouvements, 'raison inconnue')}`)
         }
       }
-      if (echecs.length > 0) {
-        window.alert(`${accorderLeGroupe(certainsAValider.length - echecs.length, 'pièce[s] validée[s] et rapprochée[s]')}.\n\nÉchecs :\n${echecs.join('\n')}`)
+      if (echecs.length > 0 || sansEcritureDeBanque.length > 0) {
+        window.alert(`${accorderLeGroupe(faits, 'pièce[s] validée[s] et rapprochée[s]')}.`
+          + (sansEcritureDeBanque.length > 0
+            ? `\n\nValidées et rapprochées, sans ${ecritureDeBanque} — « Régénérer » (Écritures) la remet en place :\n${sansEcritureDeBanque.join('\n')}` : '')
+          + (echecs.length > 0 ? `\n\nÉchecs :\n${echecs.join('\n')}` : ''))
       }
       return true
     })
