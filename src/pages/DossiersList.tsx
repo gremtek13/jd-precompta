@@ -13,7 +13,7 @@ import { useJourDeParis } from '../lib/jourDeParis'
 import { phraseDeLaPremiereAnnee } from '../lib/phraseDeLaPremiereAnnee'
 import { PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE } from '../lib/premiereAnneeEnJanvierDrapeau'
 import { INTRODUCTION_DES_PREMIERS_PAS, TITRE_DES_PREMIERS_PAS, premiersPasDuCabinet } from '../lib/premiersPasDuCabinet'
-import { accorder, accorderLeGroupe } from '../lib/pluriel'
+import { accorder, accorderLeGroupe, forme } from '../lib/pluriel'
 import type { Dossier } from '../lib/types'
 import KpiTile from '../components/widgets/KpiTile'
 import Widget from '../components/widgets/Widget'
@@ -519,7 +519,7 @@ export default function DossiersList() {
                   libelle="À examiner"
                   valeur={nbAvecAlerte}
                   statut={nbAvecAlerte > 0 ? 'warning' : dossiers.length === 0 ? 'neutral' : 'ok'}
-                  detail={nbAvecAlerte > 0 ? 'dossiers avec un point ouvert' : dossiers.length === 0 ? TUILES_SANS_DOSSIER : 'aucun point ouvert'}
+                  detail={nbAvecAlerte > 0 ? `${forme(nbAvecAlerte, 'dossier')} avec un point ouvert` : dossiers.length === 0 ? TUILES_SANS_DOSSIER : 'aucun point ouvert'}
                 />
               ) : (
                 <KpiTile libelle="À examiner" valeur="—" detail={INDICATEURS_LUS_EN_PARTIE} />
