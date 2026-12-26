@@ -2344,7 +2344,15 @@ export default function FicheMouvement({
               pour sa part à la date du mouvement, dans la 2035 comme dans la déclaration de TVA, et son écriture reçoit
               une contrepartie banque de ce montant.
             </p>
-            {!reglementsIncomplets && !fige && (modificationReglementDepliee ? (
+            {/* Les pièces lues en partie : la part d'une pièce non lue se dirait « inexistante » et pousserait à la retirer
+                (ventilation-groupe#2) — la modification attend la liste entière. */}
+            {!reglementsIncomplets && !fige && piecesIncompletes && (
+              <p className="fiche-mouvement-note">
+                Les pièces du dossier n’ont pas pu être lues en entier : une pièce de ce règlement peut manquer à la liste, et le
+                modifier est suspendu. Rechargez la page.
+              </p>
+            )}
+            {!reglementsIncomplets && !fige && !piecesIncompletes && (modificationReglementDepliee ? (
               <FormulaireReglementGroupe
                 ligne={ligne} pieces={piecesReglables} paiements={paiements} partsExistantes={reglements}
                 suspension={suspensionDuReglement}
