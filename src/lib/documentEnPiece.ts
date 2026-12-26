@@ -2,6 +2,37 @@
 // document se retire. La pièce reprend du document son fichier, son empreinte, son auteur et son texte lu ; ce module dit ce qui
 // s'en juge sans la base.
 
+import { formatDate } from './format'
+import { accorderLeGroupe, estAuPluriel } from './pluriel'
+
+/** Une précision du fil d'un document, telle que la conversion la lit. */
+export type PrecisionDuDocument = { origine: 'client' | 'cabinet'; texte: string; created_at: string }
+
+// Les précisions citées en entier dans la question ; au-delà, leur nombre seul.
+const PRECISIONS_CITEES = 3
+const LONGUEUR_D_UN_EXTRAIT = 80
+
+/**
+ * La question de « C'est une facture » sur un document qui porte des précisions : elles partent avec lui (la cascade de
+ * `piece_commentaires.document_id`) et ne se recopient pas sur la pièce — une parole datée garde l'auteur et la date que la base
+ * lui a posés. La question nomme ce qui part ; sans précision, aucune question (null).
+ */
+export function questionDesPrecisionsPerdues(nomDuFichier: string, precisions: readonly PrecisionDuDocument[]): string | null {
+  const n = precisions.length
+  if (n === 0) return null
+  const citees = precisions.slice(0, PRECISIONS_CITEES).map((p) =>
+    `— ${p.origine === 'client' ? 'du client' : 'du cabinet'}, le ${formatDate(p.created_at)} : « ${extrait(p.texte)} »`)
+  const reste = n - citees.length
+  if (reste > 0) citees.push(`— et ${accorderLeGroupe(reste, 'autre[s]')}`)
+  return `« C’est une facture » sur « ${nomDuFichier} » : le document part, et ${accorderLeGroupe(n, 'précision[s] [part|partent]')} `
+    + `avec lui — la pièce créée ne ${estAuPluriel(n) ? 'les' : 'la'} reprend pas :\n${citees.join('\n')}\n\nContinuer quand même ?`
+}
+
+function extrait(texte: string): string {
+  const caracteres = Array.from(texte.replace(/\s+/g, ' ').trim())
+  return caracteres.length > LONGUEUR_D_UN_EXTRAIT ? `${caracteres.slice(0, LONGUEUR_D_UN_EXTRAIT - 1).join('').trimEnd()}…` : caracteres.join('')
+}
+
 /** Ce que la base rend d'un refus : le code SQLSTATE, le message et son détail (une `PostgrestError`, ou rien). */
 type RefusDeLaBase = { code?: string | null; message?: string | null; details?: string | null } | null | undefined
 
