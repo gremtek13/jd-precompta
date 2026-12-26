@@ -1396,7 +1396,7 @@ export default function PiecesTab({
               className="btn btn-outline btn-sm"
               disabled={reextraction !== null}
               onClick={relirePiecesIncompletes}
-              title="Relance la lecture automatique : retrouve la date quand elle manque, et archive le texte lu sur le document pour l'afficher ici. Montants, tiers et statut ne sont jamais modifiés, et une date déjà saisie n'est jamais remplacée."
+              title="Relance la lecture automatique : retrouve la date quand elle manque, et archive le texte lu sur le document pour l’afficher ici. Une pièce à valider dont aucun montant n’a été lu ni saisi reçoit aussi les montants lus, et son fournisseur s’il manque. Sur toute autre pièce, le fournisseur, les montants et le statut ne sont jamais modifiés, et une date déjà saisie n’est jamais remplacée."
             >
               {reextraction
                 ? `Lecture… ${reextraction.fait}/${reextraction.total}${reextraction.nomFichier ? ` — ${reextraction.nomFichier}` : ''}`
