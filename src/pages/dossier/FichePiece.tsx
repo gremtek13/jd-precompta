@@ -62,7 +62,8 @@ import AchatDeLaPiece from './AchatDeLaPiece'
 import PartNonDeductibleDeLaPiece from './PartNonDeductibleDeLaPiece'
 import { PART_NON_DEDUCTIBLE_PREVUE } from '../../lib/partNonDeductible'
 import { retenirLaVersionLue } from '../../lib/versionLue'
-import { colonnesRetenues } from '../../lib/versionTenueParLaBase'
+import { useDerniereLecture } from '../../lib/derniereLecture'
+import { colonnesRetenues, LIGNE_ECRITE_ET_SA_VERSION, versionRendue } from '../../lib/versionTenueParLaBase'
 import { ACHATS_DU_CLIENT_PREVUS } from '../../lib/achatsClient'
 import { refusDuTypeDUnePieceReglee } from '../../lib/typeDUnePieceReglee'
 import {
@@ -348,6 +349,28 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
       })
     : null
   const retenueParLaCaisse = piece !== null && operationsDeLaCaisse !== null ? suppressionRetenueParLaCaisse(piece.id, operationsDeLaCaisse) : null
+
+  // LA VERSION LAISSÉE PAR UN GESTE DE LA PART NON DÉDUCTIBLE (relecture du 26/12/2026). Les fonctions de la part écrivent sur la
+  // ligne de la pièce, et la base y avance `updated_at` : la fiche, qui retient cette version à son enregistrement (VERS-Q1), se
+  // refusait toujours après « poser la part ». Elle relit donc la version après chaque geste de la section et la retient À LA PLACE
+  // de celle de la pièce qu'elle remplace — tant que l'écran appelant ne lui donne pas une pièce relue, qui l'emporte alors. Les
+  // autres colonnes retenues, que la part ne touche pas, restent celles de la lecture. Une version illisible garde celle d'hier :
+  // l'enregistrement se refuse et le dit, jamais sans filtre.
+  const [versionApresLaPart, setVersionApresLaPart] = useState<{ pieceId: string; remplacee: string; version: string } | null>(null)
+  const versionRetenue = piece === null ? null
+    : versionApresLaPart !== null && versionApresLaPart.pieceId === piece.id && versionApresLaPart.remplacee === piece.updated_at
+      ? versionApresLaPart.version : piece.updated_at
+  const commencerLaLectureDeLaVersion = useDerniereLecture()
+  async function relireLaVersionApresLaPart(): Promise<void> {
+    if (piece === null) return
+    const courante = commencerLaLectureDeLaVersion()
+    const { id, updated_at: remplacee } = piece
+    const { data, error } = await supabase.from('pieces').select(LIGNE_ECRITE_ET_SA_VERSION)
+      .eq('dossier_id', dossierId).eq('id', id).maybeSingle()
+    if (!courante()) return
+    const version = error ? null : versionRendue(data)
+    if (version !== null) setVersionApresLaPart({ pieceId: id, remplacee, version })
+  }
 
   // CE QUE LA PIÈCE EST (étape VF6c, lib/marquesDeLaPieceLecture.ts), lu par la fiche quand l'écran appelant lui a donné les
   // factures (`exemplaire`) et qu'il s'agit d'une vente — enregistrée, saisie, ou marquée. Une lecture plus lente écrit en
@@ -891,7 +914,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
         const retenues = colonnesRetenues('pieces', Object.keys(payload).filter((c) => c !== 'storage_hash' && c !== 'nom_fichier' && c !== 'dossier_id'))
         ecritureEnvoyee = true
         const { data: ecrite, error } = await retenirLaVersionLue(
-          supabase.from('pieces').update(payload).eq('id', piece.id), piece as unknown as Record<string, unknown>, retenues,
+          supabase.from('pieces').update(payload).eq('id', piece.id), { ...piece, updated_at: versionRetenue }, retenues,
         ).select('id').maybeSingle()
         if (error) throw error
         if (!ecrite) { aucuneLigneEcrite = true; onSaved(); throw new Error(PIECE_CHANGEE_DEPUIS) }
@@ -981,7 +1004,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
       // fermait la fiche sur « enregistré ».
       const { data: ecrite, error } = await retenirLaVersionLue(
         supabase.from('pieces').update({ sous_dossier_id: sousDossierId || null }).eq('id', piece.id),
-        { sous_dossier_id: piece.sous_dossier_id ?? null, updated_at: (piece as unknown as Record<string, unknown>).updated_at },
+        { sous_dossier_id: piece.sous_dossier_id ?? null, updated_at: versionRetenue },
         colonnesRetenues('pieces', ['sous_dossier_id']),
       ).select('id').maybeSingle()
       if (error) {
@@ -1515,7 +1538,8 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
               n'est pas celle de la section des achats, sa sœur (React les confondait : « two children with the same key », vu au banc
               le 04/12/2026, le drapeau levé). */}
           {PART_NON_DEDUCTIBLE_PREVUE && piece !== null && (piece.type_piece === 'achat' || piece.type_piece === 'note_frais') && (
-            <PartNonDeductibleDeLaPiece key={`part-${piece.id}`} dossierId={dossierId} pieceId={piece.id} figeePar={figeePar} />
+            <PartNonDeductibleDeLaPiece key={`part-${piece.id}`} dossierId={dossierId} pieceId={piece.id} figeePar={figeePar}
+              apresUnGeste={relireLaVersionApresLaPart} />
           )}
           {pieceMarquee && caisse && (
             <ReglementParLaCaisse dossierId={dossierId} piece={pieceMarquee} factures={exemplaire?.factures ?? null} caisse={caisse} />

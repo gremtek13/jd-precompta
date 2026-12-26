@@ -27,6 +27,12 @@ interface Props {
   pieceId: string
   /** La phrase de la fiche quand un exercice validé fige la pièce (`piecesFigees`), sinon null. */
   figeePar: string | null
+  /**
+   * Après un geste réussi ou peut-être fait : les fonctions de la part écrivent sur la ligne de la pièce, et la base y avance sa
+   * version (`updated_at`). La fiche, qui retient cette version à son enregistrement, la relit ici, sans quoi « Valider » se
+   * refuserait comme « changée depuis ». Attendu avant de relâcher le verrou de la section.
+   */
+  apresUnGeste: () => Promise<void>
 }
 
 export default function PartNonDeductibleDeLaPiece(props: Props) {
@@ -36,7 +42,7 @@ export default function PartNonDeductibleDeLaPiece(props: Props) {
 // Entrée dans un champ de la section soumettrait la fiche entière.
 const sansSoumettre = (e: KeyboardEvent<HTMLElement>) => { if (e.key === 'Enter') e.preventDefault() }
 
-function SectionDeLaPart({ dossierId, pieceId, figeePar }: Props) {
+function SectionDeLaPart({ dossierId, pieceId, figeePar, apresUnGeste }: Props) {
   const [lecture, setLecture] = useState<LectureDeLaPart | null>(null)
   // Aucune raison d'emblée (PND-RAISON-Q1 (A)) : le cabinet la choisit, rien ne se pose sans elle.
   const [raison, setRaison] = useState<RaisonPartNonDeductible | null>(null)
@@ -96,6 +102,7 @@ function SectionDeLaPart({ dossierId, pieceId, figeePar }: Props) {
         : { genre: 'ok', texte: 'La part personnelle est posée.' })
       if (!error) { setNombreDeRepas(''); setPourcentage('') }
       await relire()
+      await apresUnGeste()
     } finally {
       partEnCours.current = false
       setOccupe(false)
@@ -115,6 +122,7 @@ function SectionDeLaPart({ dossierId, pieceId, figeePar }: Props) {
         ? { genre: 'erreur', texte: gesteDuCabinetCoupe(error, 'la part est peut-être retirée', 'la pièce') ?? `La part n’est pas retirée : ${messageErreur(error, 'refus de la base.')}` }
         : { genre: 'ok', texte: 'La part personnelle est retirée : la pièce entière compte de nouveau.' })
       await relire()
+      await apresUnGeste()
     } finally {
       partEnCours.current = false
       setOccupe(false)
