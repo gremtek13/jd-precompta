@@ -35,7 +35,7 @@ import { demandePour, FICHE_DEMANDEE_INTROUVABLE, type FicheDemandee } from '../
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { accorder, accorderLeGroupe, forme } from '../../lib/pluriel'
 import { CONNEXION_COUPEE, CONNEXION_COUPEE_EN_TETE, estUneCoupureDuReseau, gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
-import { compteDuDeposantRetire } from '../../lib/documentEnPiece'
+import { compteDuDeposantRetire, questionDesPrecisionsPerdues, type PrecisionDuDocument } from '../../lib/documentEnPiece'
 
 // « C'est une facture » sur une lecture des citations partielle, ou pas encore revenue : la révision d'un solde parle
 // d'abord, sous les mots d'hier ; le dossier permanent, seul en défaut, se nomme.
@@ -680,11 +680,32 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
         return
       }
 
+      // LE FIL DES PRÉCISIONS (26/12/2026) : il part avec le document (la cascade de `piece_commentaires.document_id`), sans un mot
+      // jusqu'ici. Une parole datée ne se recopie pas sous la session du cabinet : la question le nomme, sur un fil lu en entier.
+      const fil = await lireTout<PrecisionDuDocument>((debut, fin) => supabase
+        .from('piece_commentaires')
+        .select('id, origine, texte, created_at', { count: 'exact' })
+        .eq('dossier_id', dossierId)
+        .eq('document_id', doc.id)
+        .order('created_at')
+        .order('id')
+        .range(debut, fin))
+      if (!fil.complete) {
+        setError(
+          `« C’est une facture » n’a rien créé : les précisions posées sur ce document n’ont pas pu être lues en entier ` +
+          `(${fil.motif ?? 'lecture incomplète'}). Recommencez dans un instant.`,
+        )
+        return
+      }
+
       const { texte, erreur } = await lireTexteOcrDuDocument(doc.id)
       if (erreur) {
         setError(`Le texte lu de ce document n'a pas pu être relu (${erreur}) — conversion annulée pour ne pas le perdre.`)
         return
       }
+
+      const question = questionDesPrecisionsPerdues(doc.nom_fichier, fil.lignes)
+      if (question !== null && !window.confirm(question)) return
 
       const ligneDeLaPiece = {
         dossier_id: dossierId,

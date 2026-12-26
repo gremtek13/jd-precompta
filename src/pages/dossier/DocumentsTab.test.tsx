@@ -42,6 +42,10 @@ const faux = vi.hoisted(() => ({
   // Les comptes absents d'`auth.users` : une pièce à leur nom heurte la clé étrangère de `uploaded_by` (23503) — le déposant d'un
   // document n'a pas de clé étrangère, et un compte retiré depuis le dépôt y reste.
   auteursInconnus: new Set<string>(),
+  // LE FIL DES PRÉCISIONS D'UN DOCUMENT (rls-pieces#1) : lu en entier par « C'est une facture », qui l'emporte en cascade ;
+  // `precisionsRefusees` rend sa lecture incomplète.
+  precisions: [] as Record<string, unknown>[],
+  precisionsRefusees: false,
   textesRattaches: 0,
   // LA RÉVISION DES SOLDES (ligne 41, étape R3) : ses décisions et leurs preuves, lues EN ENTIER ; `refusees` rend leur
   // lecture incomplète, comme un refus de la base.
@@ -208,6 +212,11 @@ vi.mock('../../lib/supabase', async () => {
           }
         })
       }
+      if (table === 'piece_commentaires') {
+        if (faux.precisionsRefusees) return Promise.resolve({ data: null, error: { message: 'permission denied' }, count: null })
+        const lignes = filtrer(faux.precisions, predicats)
+        return Promise.resolve({ data: lignes.slice(debut, fin + 1), error: null, count: lignes.length })
+      }
       if (table === 'pieces' && tete) {
         if (faux.comptePiecesRefuse) return Promise.resolve({ data: null, error: { message: 'permission denied' }, count: null })
         return Promise.resolve({ data: null, error: null, count: filtrer(faux.pieces, predicats).length })
@@ -276,6 +285,8 @@ function reinitialiser() {
   faux.refusTexte = null
   faux.refusInsertPiece = null
   faux.auteursInconnus = new Set()
+  faux.precisions = []
+  faux.precisionsRefusees = false
   faux.textesRattaches = 0
   faux.decisions = []
   faux.preuves = []
@@ -438,6 +449,80 @@ describe('DocumentsTab — « C\'est une facture »', () => {
     expect(faux.inserts).toHaveLength(1)
     expect(faux.suppressions).toBe(0)
     expect(screen.getByText(/n’a pas créé la pièce : new row violates row-level security policy/)).toBeDefined()
+  })
+
+  // LE FIL DES PRÉCISIONS DU DOCUMENT (rls-pieces#1, 26/12/2026) : la conversion supprime le document en dernier, et ses précisions
+  // partaient avec lui en cascade (`piece_commentaires.document_id`), sans un mot. Elles ne se recopient pas sous la session du
+  // cabinet (une parole datée garde son auteur et sa date) : la question les nomme, sur un fil lu en entier.
+  const precision = (champs: Record<string, unknown> = {}): Record<string, unknown> => ({
+    id: 'precision-1', dossier_id: 'dossier-de-test', piece_id: null, document_id: 'document-a-convertir', auteur_id: 'client-1',
+    origine: 'client', texte: 'Tensiomètre du cabinet, payé par carte perso', created_at: '2025-03-12T08:30:00Z', ...champs,
+  })
+
+  it('un document qui porte des précisions : la question les nomme, et refusée, rien ne se crée ni ne part', async () => {
+    reinitialiser()
+    faux.precisions = [
+      precision(),
+      precision({ id: 'precision-2', origine: 'cabinet', auteur_id: 'utilisateur-de-test', texte: 'Vu avec le client', created_at: '2025-03-14T10:00:00Z' }),
+    ]
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    rendre()
+    const bouton = await screen.findByRole('button', { name: "C'est une facture" })
+
+    await act(async () => { bouton.click() })
+
+    expect(confirmer).toHaveBeenCalledTimes(1)
+    const question = String(confirmer.mock.calls[0]?.[0])
+    expect(question).toMatch(/^« C’est une facture » sur « facture\.pdf »/)
+    expect(question).toMatch(/2 précisions partent avec lui/)
+    expect(question).toContain('du client, le 12/03/2025 : « Tensiomètre du cabinet, payé par carte perso »')
+    expect(question).toContain('du cabinet, le 14/03/2025 : « Vu avec le client »')
+    expect(faux.inserts).toHaveLength(0)
+    expect(faux.suppressions).toBe(0)
+  })
+
+  it('la question acceptée, la pièce naît et le document part', async () => {
+    reinitialiser()
+    faux.precisions = [precision()]
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    rendre()
+    const bouton = await screen.findByRole('button', { name: "C'est une facture" })
+
+    await act(async () => { bouton.click() })
+    await act(async () => { faux.resoudreInsert?.() })
+
+    expect(confirmer).toHaveBeenCalledTimes(1)
+    expect(String(confirmer.mock.calls[0]?.[0])).toMatch(/1 précision part avec lui/)
+    expect(faux.inserts).toHaveLength(1)
+    expect(faux.suppressions).toBe(1)
+  })
+
+  it('les précisions lues en partie : ni question ni pièce, et l’onglet le dit', async () => {
+    reinitialiser()
+    faux.precisionsRefusees = true
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    rendre()
+    const bouton = await screen.findByRole('button', { name: "C'est une facture" })
+
+    await act(async () => { bouton.click() })
+
+    expect(confirmer).not.toHaveBeenCalled()
+    expect(faux.inserts).toHaveLength(0)
+    expect(faux.suppressions).toBe(0)
+    expect(screen.getByText(/n’a rien créé : les précisions posées sur ce document n’ont pas pu être lues en entier/)).toBeDefined()
+  })
+
+  it('une précision d’un autre document, ou d’un autre dossier, ne se compte pas : aucune question', async () => {
+    reinitialiser()
+    faux.precisions = [precision({ document_id: 'autre-document' }), precision({ id: 'precision-2', dossier_id: 'dossier-voisin' })]
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    rendre()
+    const bouton = await screen.findByRole('button', { name: "C'est une facture" })
+
+    await act(async () => { bouton.click() })
+
+    expect(confirmer).not.toHaveBeenCalled()
+    expect(faux.inserts).toHaveLength(1)
   })
 
   it('recolle les tranches quand le serveur plafonne la liste des documents', async () => {
