@@ -9812,3 +9812,33 @@ describe('BanqueTab — « Ne jamais comptabiliser ce libellé… » nomme les m
     await waitFor(() => expect(faux.idsMisAJour).toEqual([['petit', 'autre', 'rcp']]))
   })
 })
+
+// LE CSV CHOISI LA VEILLE (vague du 26/12/2026) : le jour qui écarte une opération « à venir » se relisait pour le PDF seul (19/12/2026) ;
+// l'interprétation d'un CSV ou d'un OFX gardait le jour du choix du fichier, et l'aperçu disait « datée après aujourd'hui (01/01/2027) »
+// une opération du jour même.
+describe('BanqueTab — le CSV choisi le 31 décembre et importé le 1er janvier', () => {
+  const insere = () => faux.insertions.filter((i) => i.table === 'lignes_bancaires').flatMap((i) => i.valeur as unknown as Record<string, unknown>[])
+  it('n’écarte plus l’opération du jour, ni à l’aperçu ni à l’import', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2026-12-31T22:55:00Z'))
+      reinitialiser()
+      faux.lignes = []
+      vi.spyOn(window, 'alert').mockImplementation(() => {})
+      rendre()
+      const champ = (await waitFor(() => document.querySelector('input[type=file][accept^=".csv,text/csv"]'))) as HTMLInputElement
+      const csv = 'Date;Libellé;Montant\n30/12/2026;PRLV SEPA ORANGE;-40,00\n01/01/2027;VIR CPAM;120,00\n'
+      await act(async () => { fireEvent.change(champ, { target: { files: [new File([csv], 'releve.csv', { type: 'text/csv' })] } }) })
+      await screen.findByRole('button', { name: /^Importer 1 ligne$/ })
+      vi.setSystemTime(new Date('2027-01-01T08:00:00Z'))
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+      act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+      expect(screen.queryByText(/datée après aujourd’hui/)).toBeNull()
+      const bouton = screen.getByRole('button', { name: /^Importer 2 lignes$/ }) as HTMLButtonElement
+      await act(async () => { bouton.click() })
+      expect(insere().map((l) => l.libelle)).toEqual(['PRLV SEPA ORANGE', 'VIR CPAM'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
