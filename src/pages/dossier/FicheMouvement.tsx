@@ -988,12 +988,6 @@ export default function FicheMouvement({
     : []
   const pieceEtEcheance = echeancesFaceAuxPieces.length > 0
   const echeancesCandidates = piecesCandidates.length === 0 ? echeancesProches : []
-  // Un prélèvement qui règle exactement une déclaration de TVA n'est pas « comme les précédents ignorés » : la TVA
-  // payée s'écrit, et l'ignorer la laisserait au 445510.
-  const recurrent = aTraiter && piecesCandidates.length === 0 && echeancesCandidates.length === 0 && declarationsExactes.length === 0
-    && !proposeeParLEncaissement
-    ? recurrence
-    : null
 
   const piecePayee = ligne.piece_id ? pieces.find((p) => p.id === ligne.piece_id) ?? null : null
   const cotisationPayee = ligne.cotisation_id ? cotisations.find((c) => c.id === ligne.cotisation_id) ?? null : null
@@ -1052,6 +1046,15 @@ export default function FicheMouvement({
   ])
   const rejets = rejetsLisibles ? piecesDuRejet(ligne, pieces, paiements, exclusDuRejet) : []
   const rejetEnTete = rejetPropose(rejets)
+  // Un prélèvement qui règle exactement une déclaration de TVA n'est pas « comme les précédents ignorés » : la TVA
+  // payée s'écrit, et l'ignorer la laisserait au 445510. De même d'une échéance d'emprunt plausible, d'un rejet proposé ou
+  // du remboursement possible d'une note (fiche-mouvement-2#2) : la fiche les propose, ne pas les comptabiliser les ferait
+  // sortir du FEC et de la 2035 — la récurrence d'un mouvement personnel, elle, concorde avec la note et reste.
+  const recurrent = aTraiter && piecesCandidates.length === 0 && echeancesCandidates.length === 0 && declarationsExactes.length === 0
+    && !proposeeParLEncaissement && !plausible && rejetEnTete === null
+    && !(noteRembourseePeutEtre && recurrence?.action === 'ignorer')
+    ? recurrence
+    : null
   const rejetsSignales = rejets.filter((r) => r.signal).length
   const rejetAuChoix = rejetChoisi ? rejets.find((r) => r.piece.id === rejetChoisi) ?? null : null
   const effetDuRejet = (piece: Piece) =>

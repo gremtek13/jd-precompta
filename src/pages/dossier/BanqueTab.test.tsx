@@ -1204,6 +1204,21 @@ describe('BanqueTab — le prélèvement rejeté puis repris, rapproché de sa p
     ]
   }
 
+  // fiche-mouvement-2#2 : deux crédits du même montant ignorés les mois d'avant ne font pas de « ne pas comptabiliser » le geste
+  // principal d'un rejet proposé.
+  it('un rejet proposé n’est pas proposé à l’ignorer comme les précédents', async () => {
+    poserLeRejet()
+    faux.lignes.push(
+      ligneDeTest({ id: 'avant-1', date: '2025-10-28', libelle: 'REJET PRLV ASSUREUR FICTIF', montant: 1200, statut: 'ignoree' }),
+      ligneDeTest({ id: 'avant-2', date: '2025-11-28', libelle: 'REJET PRLV ASSUREUR FICTIF', montant: 1200, statut: 'ignoree' }),
+    )
+    rendre()
+    await ouvrir('REJET PRLV ASSUREUR FICTIF')
+    within(volet()).getByRole('heading', { name: 'Paiement rejeté proposé' })
+    expect(within(volet()).queryAllByRole('button', { name: /comme les 2 précédents/ })).toHaveLength(0)
+    expect(within(volet()).getByRole('button', { name: 'Associer comme son rejet' })).toBeTruthy()
+  })
+
   it('propose la pièce sur son signal, dit l’effet sur la 2035, et n’écrit qu’une fois sur deux clics ; puis offre la reprise', async () => {
     poserLeRejet()
     rendre()
@@ -3963,6 +3978,20 @@ describe('BanqueTab — une échéance d’emprunt se découpe et s’écrit', (
     await act(async () => { (await screen.findByRole('button', { name: 'Rapprochés' })).click() })
   }
 
+  // fiche-mouvement-2#2 : les échéances d'un dossier repris, ignorées avant les à-nouveaux, ne rendent pas « ne pas
+  // comptabiliser » principal sur l'échéance que la fiche propose.
+  it('une échéance d’emprunt plausible n’est pas proposée à l’ignorer comme les précédents', async () => {
+    preparer({ ...ECHEANCE, date: '2025-04-06' })
+    faux.lignes.push(
+      ligneDeTest({ id: 'avant-1', ...ECHEANCE, date: '2025-02-06', statut: 'ignoree' }),
+      ligneDeTest({ id: 'avant-2', ...ECHEANCE, date: '2025-03-06', statut: 'ignoree' }),
+    )
+    rendre()
+    await ouvrir('PRLV ECHEANCE PRET')
+    expect(within(volet()).getByText('Échéance d’emprunt proposée')).toBeTruthy()
+    expect(within(volet()).queryAllByRole('button', { name: /comme les 2 précédents/ })).toHaveLength(0)
+  })
+
   it('propose l’échéance à laquelle le paiement ressemble, et ne l’écrit qu’au clic, par la base', async () => {
     preparer()
     rendre()
@@ -6504,6 +6533,19 @@ describe('BanqueTab — une pièce figée par un exercice validé', () => {
   const texte = () => volet().textContent!.replace(/\s/g, ' ')
   const ligneDuReleve = (libelle: string) =>
     screen.getAllByText(libelle).find((e) => e.closest('tr')?.classList.contains('clickable'))!.closest('tr')!
+
+  // fiche-mouvement-2#2 : le remboursement possible d'une note ne se propose pas à l'ignorer comme les précédents.
+  it('le remboursement possible d’une note n’est pas proposé à l’ignorer comme les précédents', async () => {
+    preparer()
+    faux.lignes.push(
+      ligneDeTest({ id: 'avant-1', libelle: 'VIR REMBOURSEMENT FRAIS', date: '2025-11-02', montant: -1000, statut: 'ignoree' }),
+      ligneDeTest({ id: 'avant-2', libelle: 'VIR REMBOURSEMENT FRAIS', date: '2025-12-02', montant: -1000, statut: 'ignoree' }),
+    )
+    rendre(TRESORERIE, false, [2025])
+    await ouvrir('VIR REMBOURSEMENT FRAIS')
+    expect(within(volet()).getByRole('button', { name: 'Classer en mouvement personnel' })).toBeTruthy()
+    expect(within(volet()).queryAllByRole('button', { name: /comme les 2 précédents/ })).toHaveLength(0)
+  })
 
   it('en trésorerie, la note figée n’est plus proposée, ni choisie, ni réglée en groupe — et la fiche le dit', async () => {
     preparer()
