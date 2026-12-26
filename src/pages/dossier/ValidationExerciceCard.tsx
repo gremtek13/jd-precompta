@@ -351,8 +351,16 @@ function confirmation(
 ): string {
   const ecritures = nombreDEcritures(demande)
   const points = [
-    `${ecritures === 1 ? 'Son écriture' : `Ses ${accorder(ecritures, 'écriture')}`} (${accorder(demande.p_lignes.length, 'ligne')}) ${formeDuGroupe(ecritures, 'devien[t|nent] intangible[s] : [elle ne se modifie ni ne se supprime|elles ne se modifient ni ne se suppriment] plus')}, et aucune écriture ne pourra plus être passée jusqu'au 31/12/${annee}.`,
-    `Ce qui les a produites est figé avec elles : ${CE_QUI_SE_FIGE}.`,
+    // Un exercice sans écriture se valide aussi (tous ses mouvements ignorés) : rien ne devient intangible, et rien ne les a produites.
+    ...(ecritures === 0
+      ? [
+        `L'exercice ne porte aucune écriture : la validation le fige tel qu'il est, et aucune écriture ne pourra plus être passée jusqu'au 31/12/${annee}.`,
+        `Ce qu'il porte est figé avec lui : ${CE_QUI_SE_FIGE.replace("les pièces qu'elles comptabilisent", 'les pièces')}.`,
+      ]
+      : [
+        `${ecritures === 1 ? 'Son écriture' : `Ses ${accorder(ecritures, 'écriture')}`} (${accorder(demande.p_lignes.length, 'ligne')}) ${formeDuGroupe(ecritures, 'devien[t|nent] intangible[s] : [elle ne se modifie ni ne se supprime|elles ne se modifient ni ne se suppriment] plus')}, et aucune écriture ne pourra plus être passée jusqu'au 31/12/${annee}.`,
+        `Ce qui les a produites est figé avec elles : ${CE_QUI_SE_FIGE}.`,
+      ]),
     ...(demande.p_declaration
       ? [`La 2035 de ${annee} est gardée telle qu'elle est aujourd'hui (résultat de ${formatMoney(demande.p_declaration.resultat)}) : elle ne se recalculera plus.`]
       : []),
