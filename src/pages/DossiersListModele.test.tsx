@@ -130,6 +130,7 @@ describe('« Nouveau dossier » et le modèle de plan du cabinet', () => {
     const A = '73282932000074'
     const B = '55210055400013'
     const siret = () => screen.getByLabelText('SIRET') as HTMLInputElement
+    const detecter = () => screen.getByRole('button', { name: 'Détecter la profession' }).click()
     const creation = () => faux.creations[0] as Record<string, unknown>
 
     it('l’insertion refusée se dit dans la fenêtre restée ouverte, sans modèle appliqué ni liste relue, et se refait', async () => {
@@ -179,6 +180,23 @@ describe('« Nouveau dossier » et le modèle de plan du cabinet', () => {
       expect(creation().contact_nom).toBeNull()
     })
 
+    // « Toute API tierce part d'un clic » (CLAUDE.md, RGPD.md) : la sortie du champ n'envoie rien.
+    it('la sortie du champ SIRET n’appelle pas l’API SIRENE ; seul « Détecter la profession » l’appelle, et l’échec se dit', async () => {
+      await monterFormulaireRempli()
+      expect(screen.queryByRole('button', { name: 'Détecter la profession' })).toBeNull()
+      await act(async () => { fireEvent.change(siret(), { target: { value: A } }) })
+      await act(async () => { fireEvent.blur(siret()) })
+      expect(sirene.appels).toEqual([])
+      const detecter = screen.getByRole('button', { name: 'Détecter la profession' }) as HTMLButtonElement
+      expect(detecter.type).toBe('button')
+      await act(async () => { detecter.click(); detecter.click() })
+      expect(sirene.appels).toEqual([A])
+      expect(screen.getByText(/Profession introuvable pour ce SIRET/)).toBeTruthy()
+      expect(faux.creations).toEqual([])
+      await act(async () => { fireEvent.change(siret(), { target: { value: B } }) })
+      expect(screen.queryByText(/Profession introuvable/)).toBeNull()
+    })
+
     it('la réponse lente d’un SIRET quitté n’écrase pas la profession du SIRET saisi', async () => {
       let libererA = () => {}
       sirene.retenues[A] = new Promise<void>((r) => { libererA = r })
@@ -186,9 +204,9 @@ describe('« Nouveau dossier » et le modèle de plan du cabinet', () => {
       sirene.reponses[B] = { codeNaf: '86.90E', libelleNaf: 'Activités des professionnels de la rééducation' }
       await monterFormulaireRempli()
       await act(async () => { fireEvent.change(siret(), { target: { value: A } }) })
-      await act(async () => { fireEvent.blur(siret()) })
+      await act(async () => { detecter() })
       await act(async () => { fireEvent.change(siret(), { target: { value: B } }) })
-      await act(async () => { fireEvent.blur(siret()) })
+      await act(async () => { detecter() })
       expect(screen.getByText(/rééducation/)).toBeTruthy()
       await act(async () => { libererA() })
       expect(screen.queryByText(/généralistes/)).toBeNull()
@@ -200,7 +218,7 @@ describe('« Nouveau dossier » et le modèle de plan du cabinet', () => {
       sirene.reponses[A] = { codeNaf: '86.21Z', libelleNaf: 'Activité des médecins généralistes' }
       await monterFormulaireRempli()
       await act(async () => { fireEvent.change(siret(), { target: { value: A } }) })
-      await act(async () => { fireEvent.blur(siret()) })
+      await act(async () => { detecter() })
       expect(screen.getByText(/généralistes/)).toBeTruthy()
       await act(async () => { fireEvent.change(siret(), { target: { value: B } }) })
       expect(screen.queryByText(/généralistes/)).toBeNull()
