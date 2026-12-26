@@ -3122,6 +3122,22 @@ describe('BanqueTab — les règles d’affectation et le lot', () => {
     expect(screen.getByText('Affectations proposées par vos règles (3)')).toBeTruthy()
   })
 
+  // LE REFUS RELIT LE RELEVÉ (vague du 26/12/2026) : refusé dès le premier envoi — un mouvement traité depuis un autre onglet —, le lot
+  // ne relisait pas, contre le contrat de `sousVerrou`, et la carte réoffrait le même lot, refusé à chaque clic.
+  it('refusé dès le premier envoi, le lot relit le relevé', async () => {
+    preparer()
+    faux.refusAuEnvoi = 1
+    // L'autre onglet a ignoré l'un des trois : ce que la relecture d'après le refus doit montrer.
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {
+      faux.lignes = faux.lignes.map((l, i) => (i === 0 ? { ...l, statut: 'ignoree' as const } : l))
+    })
+    rendre()
+    const bouton = await screen.findByRole('button', { name: 'Affecter les 3' })
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(alerte).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(screen.getByText('Affectations proposées par vos règles (2)')).toBeTruthy())
+  })
+
   // UNE COUPURE N'EST PAS UN REFUS (relecture adverse du 12/12/2026) : la base a écrit l'envoi, la réponse s'est perdue. Le lot
   // disait « rien de cet envoi n'a été écrit », et, au premier envoi, ne relisait pas le relevé : la carte proposait encore les
   // trois mouvements déjà affectés.
