@@ -257,7 +257,8 @@ export function avisDuTableauDesImmobilisations(t: TableauDesImmobilisations): s
   } else if (t.vehiculesSousLeBareme > 0) {
     // La 2035 de l'application compte en CH la dotation de tout le registre : (A − B) ne la redit donc pas, et c'est CH qui
     // est à corriger sur la déclaration déposée (lib/forfaitKilometrique.ts, `amortissementsSousLeBareme`).
-    avis.push(`La dotation nette (A − B = ${formaterMontant(Number(t.dotationNette))} €) n’est pas la case CH de la 2035-B `
+    // Le tiret moyen, jamais le signe moins (U+2212) : l'avis s'écrit aussi dans le PDF, en Helvetica (WinAnsi).
+    avis.push(`La dotation nette (A – B = ${formaterMontant(Number(t.dotationNette))} €) n’est pas la case CH de la 2035-B `
       + `(${formaterMontant(t.ch)} €), qui compte aussi les ${formaterMontant(t.vehiculesSousLeBareme)} € des véhicules sous le barème : `
       + 'à corriger avant le dépôt.')
   }
