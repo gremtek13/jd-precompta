@@ -1,5 +1,6 @@
 -- LA CAISSE NE RÈGLE PAS UNE PIÈCE QUE LE RELEVÉ RÈGLE DÉJÀ (la préparée 74, `caisse_hors_des_pieces_reglees_par_le_releve`,
--- supabase/preparees/20261225100000_caisse_hors_des_pieces_reglees_par_le_releve.sql ; COURSES2-Q1, l'établissement du 25/12/2026).
+-- supabase/schema/20261227085430_caisse_hors_des_pieces_reglees_par_le_releve.sql ; COURSES2-Q1, l'établissement du 25/12/2026 ;
+-- EN PRODUCTION depuis le 27/12/2026, 338, par l'outil).
 -- SUR UNE RÉPLIQUE SEULEMENT, par psql, en UNE transaction annulée (`-1`, ou le `begin`/`rollback` du fichier). À rejouer après toute migration
 -- qui touche `regler_piece_par_la_caisse`, `remplacer_paiement_par_la_caisse`, `retirer_operation_caisse` ou les déclencheurs de
 -- `lignes_bancaires`, `reglements_groupes` et `operations_caisse`. SANS LA PRÉPARÉE (le corps de la n° 49 en base), il se dit EN

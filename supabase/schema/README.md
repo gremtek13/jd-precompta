@@ -2191,3 +2191,26 @@ les vingt de la chaîne et e7a ; la 74 reste préparée). Leurs retours restent 
 celui de la 76 : ceux de la 63 et de la 75 à coller sur l'accord du cabinet (le mot qui retire retient l'outil), celui de la 76 par
 l'outil — aucune ligne de la production ne dépend d'elle aujourd'hui (0 ligne de pièce au 512 propre qu'elle admet). Aucune Edge
 Function à redéployer, rien au plan de sauvegarde.
+
+**Par l'outil, `20261227085430_caisse_hors_des_pieces_reglees_par_le_releve` (338, la préparée 74).** Le 27/12/2026, sur l'accord du
+cabinet dans la conversation (CAISSE74-migration), le fichier, préparé sous `20261225100000`, se renomme à la version de sa ligne
+d'historique, texte inchangé à l'octet (son commentaire « PRÉPARÉE, PAS APPLIQUÉE » fait partie du texte appliqué). Son empreinte, celle
+du fichier : `6fe0fdb403e0b56bfbcc6506893c9f01` (26 323 octets). Relevé avant : 337 migrations, `regler_piece_par_la_caisse` au corps
+de la n° 49 (`3987a4b2…`), la garde de tête satisfaite. Ce qu'elle pose : cette seule fonction remplacée (corps `5b8c02cc…`,
+`security definer`, `search_path=public`, exécutable par les connectés seuls — ce que sa garde de fin exige) — la pièce lue `for no
+key update` après le verrou de la caisse, la section 8 bis (une pièce que le relevé règle déjà : 23514) et la section 9 ter (une
+pièce validée payée au-delà de son reste avec le relevé : 22023) — et son commentaire. Ni table, ni colonne, ni policy, ni droit,
+aucune donnée. Relevés en production le 27/12/2026, en lecture seule, et égaux au dépôt : la dérive, 338 fichiers et 338 migrations,
+`13ff9bacf85d39d0e570e32691ac7fbb` ; le socle, 87 instructions, `df62e2e9c650f1f3bc533c54db492255`, inchangé ; l'inventaire, 4 310
+objets, `027be98c9b3406c3c235c1507de129a3`, inchangé (une fonction remplacée sous son nom). Sur une copie de la réplique à 337 portée
+à 338 par ce fichier sous sa ligne d'historique (`c189_338`, gardée arrêtée ; même empreinte d'historique et même corps qu'en
+production), chacun sur une base copiée d'elle, au juge du banc : les neuf essais de son entrée du tableau (`caisseHorsDesPiecesRegleesParLeReleve`,
+`caisse` — 695 étapes justes, aucune EN ATTENTE —, `validationDesPaiementsParLaCaisse`, `coursesADeuxSessions`,
+`especesDuClientHorsDesReprises`, `typeDUnePieceReglee`, `reglementsDeLaPieceCitee`, `pieceDUnPaiementDansSonDossier`,
+`caisseSuppression`), les cinq communs et `rls.sql` (1 655 vérifications, 0 en faute, 225 mutations sur 225) sont justes.
+`signature.sql` n'a pas été rejoué contre la production, ni le banc des vingt-cinq préparées restantes en chaîne. Elle sort du tableau
+des préparées et de l'ordre de la chaîne (restent les vingt-cinq de la chaîne et e7a). `CAISSE_HORS_DES_PIECES_REGLEES_EN_BASE` levé
+dans le même commit (`lib/paiementParLaCaisse.ts`) ; le registre des refus de l'export reçoit ses deux phrases au client sous « client
+seul » (dix-neuf). Son retour reste dans `supabase/preparees/retour/`, par l'outil, le drapeau baissé d'abord. Aucune Edge Function à
+redéployer, rien au plan de sauvegarde. Aucun de ses essais ne se joue en production (réplique seule ; `caisse.sql` est trop long pour
+un appel de l'outil).

@@ -41,8 +41,8 @@ export interface EtapeDeLEssai {
 // une de l'étape C8 (`paiement_par_la_caisse`), « 4h » pour une qu'elle remplace — après le suffixe d'une étape d'avant ;
 // puis « 5 » pour une de l'étape C10 (`caisse_du_client`), « 5h » pour une qu'elle remplace ; puis « 6 » pour une de C12B-Q1
 // (`correction_du_paiement_par_la_caisse`), « 6h » pour une qu'elle remplace ; puis « 8 » pour une de la préparée 61
-// (`mouvement_ecrit_garde_sa_date`, pas encore appliquée), « 8h » pour une qu'elle remplacera ; puis « 9 » pour une de la préparée 74
-// (`caisse_hors_des_pieces_reglees_par_le_releve`, pas encore appliquée), « 9h » pour une qu'elle remplacera.
+// (`mouvement_ecrit_garde_sa_date`, en production depuis le 20/12/2026, 330), « 8h » pour une qu'elle remplace ; puis « 9 » pour une de la n° 74
+// (`caisse_hors_des_pieces_reglees_par_le_releve`, en production depuis le 27/12/2026, 338), « 9h » pour une qu'elle remplace.
 const GENRES = /\n {4}array\['((?:jeu|controle|fait|valeur|capture)(?:2|3h?)?(?:4h?)?(?:5h?)?(?:6h?)?(?:8h?)?(?:9h?)?)', /g
 
 /** Les littéraux SQL qui suivent, joints : `'a' || 'b'` rend `ab` ; l'apostrophe doublée rendue simple. */

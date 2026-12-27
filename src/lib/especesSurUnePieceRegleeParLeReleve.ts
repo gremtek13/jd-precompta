@@ -13,8 +13,8 @@ import type { Piece } from './types'
 // lib/achatsReglesParLeReleve.ts), SOUS SES CASES : un accès qui porte « Achats » ET « Dossier » apprend, de chaque facture d'achat
 // de son dossier, si le relevé la règle — un oui, rien d'autre. Rien n'est ouvert de plus : la même fonction, les mêmes cases. Sa
 // LIMITE, celle de l'écran : un accès « Caisse » sans « Achats » n'en lit rien, et une pièce de vente n'y est jamais (la fonction ne
-// juge que les achats) — pour eux, « Mes pièces » est celle d'hier. La base les tiendra sous la préparée 74
-// (`caisse_hors_des_pieces_reglees_par_le_releve`, supabase/preparees/20261225100000_…), dont le refus au client est la phrase
+// juge que les achats) — pour eux, « Mes pièces » est celle d'hier. La base les tient depuis la n° 74
+// (`caisse_hors_des_pieces_reglees_par_le_releve`, en production le 27/12/2026, 338, supabase/schema/20261227085430_…), dont le refus au client est la phrase
 // ci-dessous, au caractère près (especesSurUnePieceRegleeParLeReleve.test.ts les confronte).
 //
 // LE CÔTÉ FERMÉ : la lecture demandée et pas encore revenue, ou ratée, le paiement en espèces d'une facture d'achat ne s'offre pas,

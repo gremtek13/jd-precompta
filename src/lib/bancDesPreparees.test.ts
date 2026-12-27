@@ -97,7 +97,9 @@ describe('le tableau du banc des migrations préparées', () => {
     // (`verrou_de_l_ouverture_eclatee`, préparée le 24/12/2026, que ces lignes taisaient). Puis 74, 76, 75 et 101 préparées le
     // 25/12/2026, avant C7 : vingt-trois et e7a. Puis 63 collée par le cabinet (335, sous 20261220140000), 76 et 75 par l'outil le
     // même jour (336 et 337, sous 20261225111243 et 20261225111411), retirées du tableau et de la chaîne : restent les vingt de la
-    // chaîne et e7a.
+    // chaîne et e7a. Puis 119, 122, 128, 131, 140 et 141 préparées les 25 et 26/12/2026, avant C7 : vingt-six et e7a. Puis 74
+    // appliquée par l'outil le 27/12/2026 (338, sous 20261227085430), retirée du tableau et de la chaîne : restent les vingt-cinq
+    // de la chaîne et e7a.
     expect(fichiersPrepares.length).toBeGreaterThanOrEqual(11)
     const nommes = tableau.preparees.map((p) => p.fichier).sort()
     expect(nommes).toEqual(fichiersPrepares)

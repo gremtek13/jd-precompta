@@ -56,13 +56,14 @@ export const PAIEMENT_PAR_LA_CAISSE_EXPORTE = true
 export const NUMERO_TU_AU_CLIENT_SANS_VENTES_PREVU = true
 
 // COURSES2-Q1 — LA CAISSE NE RÈGLE PAS UNE PIÈCE QUE LE RELEVÉ RÈGLE DÉJÀ (la préparée 74, `caisse_hors_des_pieces_reglees_par_le_releve`,
-// supabase/preparees/20261225100000_… ; PAS APPLIQUÉE). Sous elle, `regler_piece_par_la_caisse` refuse en 23514 une pièce que le
+// en production depuis le 27/12/2026, 338, par l'outil, sur l'accord du cabinet ; supabase/schema/20261227085430_…). Sous elle, `regler_piece_par_la_caisse` refuse en 23514 une pièce que le
 // relevé règle à l'écart d'alignement près (8 bis, après le sens), et en 22023 un paiement qui réglerait une pièce validée, payée en
 // partie par le relevé, au-delà de son montant (9 ter, après le reste au centime) — chacun au client puis au cabinet. Ce module en
 // garde les mots et l'ordre, que paiementParLaCaisse.test.ts relit dans la préparée ; l'écran du client les dit avant le clic
 // (lib/especesSurUnePieceRegleeParLeReleve.ts), celui du cabinet n'offre pas le geste sur une pièce que le relevé règle
-// (FICHE-CAISSE-Q1). BAISSÉ tant que la préparée n'est pas dans l'export : `ORDRE_DU_PAIEMENT` dit l'ordre de la production.
-export const CAISSE_HORS_DES_PIECES_REGLEES_EN_BASE = false
+// (FICHE-CAISSE-Q1). LEVÉ avec la migration rangée dans l'export : `ORDRE_DU_PAIEMENT` dit l'ordre de la production. Son retour
+// (supabase/preparees/retour/) rend le corps de la n° 49 : le drapeau se baisse d'abord.
+export const CAISSE_HORS_DES_PIECES_REGLEES_EN_BASE = true
 
 // ── Les mots de la base ───────────────────────────────────────────────────────────────────────────────────────────────
 

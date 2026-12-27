@@ -494,7 +494,8 @@ describe('les essais de la base, rejoués en production', () => {
     // le chef de cabinet et le client sous la RLS dans deux transactions concurrentes, puis retire les dossiers (la cascade), même
     // sur une partie interrompue ; il refuse de se jouer sans le rôle `proprietaire` et annule sa propre transaction (ni
     // l'extension ni le schéma ne restent).
-    // Un de plus le même jour (COURSES2-Q1, la préparée 74 `caisse_hors_des_pieces_reglees_par_le_releve`) :
+    // Un de plus le même jour (COURSES2-Q1, la n° 74 `caisse_hors_des_pieces_reglees_par_le_releve`, préparée, puis appliquée par
+    // l'outil le 27/12/2026, 338 ; il reste de réplique) :
     // caisseHorsDesPiecesRegleesParLeReleve sème un dossier jetable dans le cabinet de `test`, sa caisse, ses pièces, ses mouvements
     // et un accès « Caisse » du client d'essai, fait payer le chef de cabinet et le client sous la RLS, chaque étape dans sa
     // sous-transaction ; sans la migration, sa seule ligne dit « EN ATTENTE » ; il annule sa transaction.

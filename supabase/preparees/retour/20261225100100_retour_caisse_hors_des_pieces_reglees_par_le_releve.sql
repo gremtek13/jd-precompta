@@ -1,5 +1,5 @@
 -- LE RETOUR DE LA PRÉPARÉE n° 74, `caisse_hors_des_pieces_reglees_par_le_releve`
--- (supabase/preparees/20261225100000_caisse_hors_des_pieces_reglees_par_le_releve.sql). PAR L'OUTIL : aucune instruction de retrait
+-- (en production depuis le 27/12/2026, 338 : supabase/schema/20261227085430_caisse_hors_des_pieces_reglees_par_le_releve.sql). PAR L'OUTIL : aucune instruction de retrait
 -- ni de vidage, aucune barre oblique inverse. Il rend `regler_piece_par_la_caisse` telle que la n° 49 (`numero_de_la_facture_tu_au_client`,
 -- 318) l'a posée (md5 3987a4b2…) — la pièce lue en partage, ni 8 bis ni 9 ter : la caisse paie de nouveau une pièce que le relevé
 -- règle déjà, retenue à la validation par `pieces-payees-en-trop` — et son commentaire d'hier. « Mes pièces » n'en dépend pas : l'écran
