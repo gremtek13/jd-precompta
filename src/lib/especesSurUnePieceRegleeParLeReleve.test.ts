@@ -10,7 +10,7 @@ import { motsDuCabinet } from './espaceVentes'
 // COURSES2-Q1 : « Mes pièces » ne propose plus de payer en espèces une facture d'achat que le relevé règle déjà. Ses mots
 // confrontés à la préparée 74, au caractère près, et à l'essai qui la rejoue ; ses états, côté fermé.
 
-const PREPAREE = readFileSync('supabase/preparees/20261225100000_caisse_hors_des_pieces_reglees_par_le_releve.sql', 'utf8')
+const PREPAREE = readFileSync('supabase/schema/20261227085430_caisse_hors_des_pieces_reglees_par_le_releve.sql', 'utf8')
 const RETOUR = readFileSync('supabase/preparees/retour/20261225100100_retour_caisse_hors_des_pieces_reglees_par_le_releve.sql', 'utf8')
 const ESSAI = readFileSync('supabase/essais/caisseHorsDesPiecesRegleesParLeReleve.sql', 'utf8')
 const enSql = (s: string) => `'${s.replace(/'/g, "''")}'`

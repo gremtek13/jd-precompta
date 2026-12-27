@@ -35,11 +35,11 @@ const RENOMME = 'libellé renommé à l\'écran (LIB-Q6) : même texte que la pr
 // Le 18/12/2026, la préparée 57 (`verrou_de_la_piece_reglee`) en a porté trois : elle redisait `regler_pieces_par_mouvement` au
 // mot près, une seule instruction ajoutée (le verrou partagé des pièces de ses parts). Collée par le cabinet le 24/12/2026 (333) et
 // rangée dans l'export, ses trois exceptions sont tombées avec elle : le registre de l'export garde ces refus « à reprendre ».
-// Depuis le 25/12/2026, la préparée 74 (CAISSE74, `caisse_hors_des_pieces_reglees_par_le_releve`) redit `regler_piece_par_la_caisse` :
-// ses six refus d'hier et la phrase de la 49 au mot près (le registre de l'export les garde) ; et ses deux refus neufs, qui ne se
-// disent qu'au client (`qui_ecrit_la_caisse` rend « client »), le cabinet recevant les siens au vouvoiement — le client se tutoie.
-// Rangée dans l'export, ses exceptions tombent avec elle, et le registre de l'export reçoit les deux phrases neuves sous « client seul ».
-const CLIENT_SEUL = 'client seul : tutoiement conforme à NEUF-Q4 (A), à garder'
+// Du 25 au 27/12/2026, la préparée 74 (CAISSE74, `caisse_hors_des_pieces_reglees_par_le_releve`) en a porté neuf : elle redisait
+// `regler_piece_par_la_caisse`, ses six refus d'hier et la phrase de la 49 au mot près, et ses deux refus neufs, qui ne se disent
+// qu'au client (`qui_ecrit_la_caisse` rend « client »), le cabinet recevant les siens au vouvoiement. Appliquée par l'outil le
+// 27/12/2026 (338) et rangée dans l'export, ses neuf exceptions sont tombées avec elle : le registre de l'export garde les sept
+// d'hier et reçoit les deux phrases neuves sous « client seul ».
 // Depuis le 25/12/2026, la préparée 122 (COURSES122, `courses_de_la_chronologie_et_des_demandes`) redit deux fonctions de la
 // production au mot près, une instruction de plus chacune (un verrou) : `garder_signe_et_chronologie_a_la_validation`, son refus
 // du total négatif (« établis un avoir », le texte de l'export, 279), et `repondre_a_la_demande`, ses deux refus au client — qui
@@ -48,15 +48,6 @@ const EXCEPTIONS_TUTOIEMENT: readonly Exception[] = [
   { fonction: 'garder_signe_et_chronologie_a_la_validation', extrait: 'Le total TTC de cette facture est négatif', nombre: 1, raison: MEME_TEXTE },
   { fonction: 'repondre_a_la_demande', extrait: 'Cette demande est close : ton cabinet n\'attend plus de réponse.', nombre: 1, raison: MEME_TEXTE },
   { fonction: 'repondre_a_la_demande', extrait: 'Ce fichier n\'est pas un dépôt que tu as fait pour cette demande.', nombre: 1, raison: MEME_TEXTE },
-  { fonction: 'regler_piece_par_la_caisse', extrait: 'pas une pièce de ce dossier : relis ses pièces.', nombre: 1, raison: MEME_TEXTE },
-  { fonction: 'regler_piece_par_la_caisse', extrait: 'caisse, c\'est un achat : change d\'abord son type.', nombre: 1, raison: MEME_TEXTE },
-  { fonction: 'regler_piece_par_la_caisse', extrait: 'l\'encaissement en espèces de la facture.', nombre: 1, raison: MEME_TEXTE },
-  { fonction: 'regler_piece_par_la_caisse', extrait: 'dépasseraient son montant : relis ses paiements.', nombre: 1, raison: MEME_TEXTE },
-  { fonction: 'regler_piece_par_la_caisse', extrait: 'ne s\'équilibrerait pas. Vérifie le montant de tes espèces, ou demande à ton cabinet.', nombre: 1, raison: MEME_TEXTE },
-  { fonction: 'regler_piece_par_la_caisse', extrait: '% € — ou corrige d\'abord le montant de la pièce.', nombre: 1, raison: MEME_TEXTE },
-  { fonction: 'regler_piece_par_la_caisse', extrait: 's\'enregistre sur la facture, par ton cabinet.', nombre: 1, raison: MEME_TEXTE },
-  { fonction: 'regler_piece_par_la_caisse', extrait: 'Si tu l\'as vraiment réglée en espèces, dis-le à ton cabinet.', nombre: 1, raison: CLIENT_SEUL },
-  { fonction: 'regler_piece_par_la_caisse', extrait: 'au-delà de son montant : vérifie le montant de tes espèces, ou demande à ton cabinet.', nombre: 1, raison: CLIENT_SEUL },
   // Depuis le 25/12/2026, la préparée 140 (REFUSSANSTIERS, `refus_sans_tiers`, PATIENT-SQL-Q1) redit `regler_pieces_par_mouvement`
   // au mot près, sauf la pièce de deux refus, nommée par sa date et son montant au lieu de son tiers : ses trois refus qui tutoient
   // le cabinet sont ceux de la production (333, le registre de l'export les garde « à reprendre »), la fin de leurs phrases intacte.
@@ -130,11 +121,14 @@ describe('les refus des migrations préparées vouvoient le cabinet', () => {
     expect(litteraux(derniereDefinitionSql('garder_montants_a_la_validation')).some((c) => c.includes(': change'))).toBe(true)
   })
 
-  it('la 49 a quitté les préparées (rangée dans l’export, 318), sa phrase neuve dans l’export ; seule la 74 redit `regler_piece_par_la_caisse`', () => {
+  it('la 49 (318) puis la 74 (338) ont quitté les préparées, rangées dans l’export, leurs phrases neuves dans l’export ; plus aucune préparée ne redit `regler_piece_par_la_caisse`', () => {
     expect(fichiersPrepares().some((f) => f.chemin.endsWith('_numero_de_la_facture_tu_au_client.sql'))).toBe(false)
-    expect([...new Set(definitions.filter((d) => d.fonction === 'regler_piece_par_la_caisse').map((d) => d.fichier.replace(/^.*supabase\/preparees\//, '')))])
-      .toEqual(['20261225100000_caisse_hors_des_pieces_reglees_par_le_releve.sql'])
-    expect(litteraux(derniereDefinitionSql('regler_piece_par_la_caisse')).some((c) => c.includes('s\'enregistre sur la facture, par ton cabinet.'))).toBe(true)
+    expect(fichiersPrepares().some((f) => f.chemin.endsWith('_caisse_hors_des_pieces_reglees_par_le_releve.sql'))).toBe(false)
+    expect(definitions.some((d) => d.fonction === 'regler_piece_par_la_caisse')).toBe(false)
+    const dits = litteraux(derniereDefinitionSql('regler_piece_par_la_caisse'))
+    expect(dits.some((c) => c.includes('s\'enregistre sur la facture, par ton cabinet.'))).toBe(true)
+    expect(dits.some((c) => c.includes('Si tu l\'as vraiment réglée en espèces, dis-le à ton cabinet.'))).toBe(true)
+    expect(dits.some((c) => c.includes('au-delà de son montant : vérifie le montant de tes espèces, ou demande à ton cabinet.'))).toBe(true)
   })
 
   it('la 57 a quitté les préparées (rangée dans l’export, 333), ses refus dans l’export ; seule la 140 redit `regler_pieces_par_mouvement`', () => {
