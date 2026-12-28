@@ -99,7 +99,8 @@ describe('le tableau du banc des migrations préparées', () => {
     // même jour (336 et 337, sous 20261225111243 et 20261225111411), retirées du tableau et de la chaîne : restent les vingt de la
     // chaîne et e7a. Puis 119, 122, 128, 131, 140 et 141 préparées les 25 et 26/12/2026, avant C7 : vingt-six et e7a. Puis 74
     // appliquée par l'outil le 27/12/2026 (338, sous 20261227085430), retirée du tableau et de la chaîne : restent les vingt-cinq
-    // de la chaîne et e7a.
+    // de la chaîne et e7a. Puis 191 (BANQUENEUF4-Q1 (A), `empreinte_du_fichier_d_un_releve`) préparée le 28/12/2026, avant C7 :
+    // vingt-six et e7a.
     expect(fichiersPrepares.length).toBeGreaterThanOrEqual(11)
     const nommes = tableau.preparees.map((p) => p.fichier).sort()
     expect(nommes).toEqual(fichiersPrepares)

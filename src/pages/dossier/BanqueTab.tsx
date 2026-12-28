@@ -58,6 +58,7 @@ import {
 } from '../../lib/releveOfxQif'
 import { releveAImporterDepuisLesDocuments } from '../../lib/releveOfxQifDuPraticien'
 import { chargerControlesReleves, enregistrerControleReleve } from '../../lib/controlesReleves'
+import { EMPREINTE_DU_RELEVE_PREVUE, empreinteDuFichierDuReleve } from '../../lib/empreinteDuReleve'
 import { RETRAIT_D_UN_IMPORT_PREVU } from '../../lib/retraitDUnImport'
 import {
   COUVERTURE_RELUE_PREVUE, conventionAGarder, conventionALImport, REFUS_SANS_CONVENTION, type ConventionALImport,
@@ -3674,6 +3675,11 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   // seul nom faisait partir l'un sous le nom de l'autre, puis le suivant sans nom — or le nom relie un contrôle à ses mouvements.
   const [nomDuCsv, setNomDuCsv] = useState<string | null>(null)
   const [nomDuPdf, setNomDuPdf] = useState<string | null>(null)
+  // BANQUENEUF4-Q1 (A), la préparée n° 191 : l'empreinte du fichier de chaque aperçu, posée avec ses lignes (dans le même temps qu'elles,
+  // pour qu'un fichier lu après un autre n'emporte jamais l'empreinte de l'autre), écrite avec le contrôle du relevé. Le drapeau
+  // `EMPREINTE_DU_RELEVE_PREVUE` baissé, rien ne se calcule : elle reste nulle, et l'écriture du contrôle ne la nomme pas.
+  const [empreinteDuCsv, setEmpreinteDuCsv] = useState<string | null>(null)
+  const [empreinteDuPdf, setEmpreinteDuPdf] = useState<string | null>(null)
   // REL-BQ1-Q3 (A) : la réponse du cabinet à la date du solde d'ouverture, pour la question qu'elle a reçue (sa clé) — un autre
   // fichier, ou le même aux soldes changés, la repose.
   const [reponseDeLaConvention, setReponseDeLaConvention] = useState<{ cle: string; reponse: ReponseDeLaConvention } | null>(null)
@@ -3747,7 +3753,10 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
     // indulgent, et le « € » d'un export windows-1252 (octet 0x80) devenait U+FFFD — montant illisible, ligne écartée,
     // libellés accentués abîmés. Un OFX 1.x dit son encodage dans son en-tête, qui fait foi (`decoderReleve`).
     // Un UTF-16 annoncé par sa marque se lit ; démenti par ses octets, ou un caractère nul sans marque, il se refuse (IMPREL-Q1).
-    const { texte, encodage: lu, refus: refusDeLEncodage } = decoderReleve(new Uint8Array(await blob.arrayBuffer()))
+    const octets = new Uint8Array(await blob.arrayBuffer())
+    // L'empreinte des octets que l'aperçu lit (BANQUENEUF4-Q1 (A)), le drapeau levé seulement ; posée avec les lignes, plus bas.
+    const empreinte = EMPREINTE_DU_RELEVE_PREVUE ? await empreinteDuFichierDuReleve(octets) : null
+    const { texte, encodage: lu, refus: refusDeLEncodage } = decoderReleve(octets)
     if (refusDeLEncodage) {
       setRows(null)
       setOfxQif(null)
@@ -3775,6 +3784,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
         return
       }
       setRows(releveNormalise.lignes)
+      setEmpreinteDuCsv(empreinte)
       setEncodage(lu)
       setOfxQif(releveNormalise)
       setColDate(REGLAGE_OFX_QIF.colDate)
@@ -3808,6 +3818,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       return
     }
     setRows(parsed)
+    setEmpreinteDuCsv(empreinte)
     setEncodage(lu)
 
     // Détection automatique du mapping de colonnes à partir du contenu et de l'en-tête — reste modifiable ensuite
@@ -4033,6 +4044,8 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
     setPdfLignes(null)
     setPdfExtracting(true)
     try {
+      // L'empreinte du PDF lu (BANQUENEUF4-Q1 (A)), le drapeau levé seulement, de ses propres octets : pdf.js lit le Blob à part.
+      const empreinte = EMPREINTE_DU_RELEVE_PREVUE ? await empreinteDuFichierDuReleve(new Uint8Array(await blob.arrayBuffer())) : null
       const lignes = await extractPdfLignes(blob)
       const extraites = parseLignesFromPdf(lignes, pdfFormat, 'tous')
       if (extraites.length === 0) {
@@ -4040,6 +4053,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       }
       setPdfLignes(lignes)
       setPdfRows(extraites)
+      setEmpreinteDuPdf(empreinte)
     } catch (err) {
       setError(messageErreur(err, 'Lecture du PDF impossible.'))
     } finally {
@@ -4174,7 +4188,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       // lignes écartées comme déjà présentes en base en font partie — les retirer ferait apparaître
       // un écart qui n'existe pas dès qu'un relevé chevauche un import précédent (comme côté CSV).
       const controlePdf = controlerSolde(soldesDuControlePdf, operations)
-      const controlePdfNonGarde = controlePdf ? await enregistrerControleReleve(dossierId, nomDuPdf, controlePdf, compteEcrit, conventionGardeePdf) : null
+      const controlePdfNonGarde = controlePdf ? await enregistrerControleReleve(dossierId, nomDuPdf, controlePdf, compteEcrit, conventionGardeePdf, empreinteDuPdf) : null
       // La suite des soldes (RELEVE-Q1), comme pour un CSV : le contrôle du relevé, confronté aux relevés déjà importés.
       const insereesPdf = aInserer.map((r) => ({ date: r.date, montant: r.montant, source_fichier: nomDuPdf }))
       const suitePdf = controlePdf ? phraseDeLaSuiteDuFichier(controlesDuCompte, [...lignesDuCompte, ...insereesPdf], controleDuFichier(nomDuPdf, controlePdf))
@@ -4188,6 +4202,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       setPdfRows(null)
       setPdfLignes(null)
       setNomDuPdf(null)
+      setEmpreinteDuPdf(null)
       setReponseDeLaConvention(null)
       setJumeauxChanges(new Set())
       // Le relevé est importé : le compte choisi l'était pour lui seul, le suivant se choisit de nouveau.
@@ -4292,6 +4307,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       setRows(null)
       setOfxQif(null)
       setNomDuCsv(null)
+      setEmpreinteDuCsv(null)
       setReponseDeLaConvention(null)
       setReponseDeLOuverture(null)
       setJumeauxChanges(new Set())
@@ -4330,7 +4346,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       const conventionDuControle = controleOfx ? controleOfx.convention : conventionGardee
       // Conservé en base, et pas seulement annoncé : l'alerte ci-dessous disparaît au premier clic,
       // alors qu'un relevé qui ne boucle pas reste un problème tant qu'il n'est pas traité.
-      const controleRefuse = controle ? await enregistrerControleReleve(dossierId, nomDuCsv, controle, compteEcrit, conventionDuControle) : null
+      const controleRefuse = controle ? await enregistrerControleReleve(dossierId, nomDuCsv, controle, compteEcrit, conventionDuControle, empreinteDuCsv) : null
       // La suite des soldes avec les relevés déjà importés (RELEVE-Q1), dite après l'import : le relevé en base tel qu'il est
       // devenu. Un fichier sans ses deux soldes a sa phrase des soldes ; sans aucune ligne de solde, l'aperçu l'a dit.
       const suite = controle ? phraseDeLaSuiteDuFichier(controlesDuCompte, [...lignesDuCompte, ...aInserer], controleDuFichier(nomDuCsv, controle))

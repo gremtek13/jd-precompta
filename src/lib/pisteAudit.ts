@@ -1,7 +1,7 @@
 import { libelleEcritureANouveau } from './aNouveaux'
 import { estUneLigneDeSortie, referenceDeLaSortie } from './sortiesDesExports'
 import {
-  citationDUnReleve, EMPREINTE_DU_RELEVE_NON_GARDEE, estUneLigneDuSoldeDOuverture, referenceDuSoldeDOuverture, relevesDuSoldeDOuverture,
+  citationDesRelevesDuSoldeDOuverture, estUneLigneDuSoldeDOuverture, referenceDuSoldeDOuverture, relevesDuSoldeDOuverture,
   type RelevesDesSoldesDOuverture,
 } from './soldeDOuvertureDesExports'
 import { estUneBanque, type BanquesDuDossier } from './banqueDuMouvement'
@@ -658,18 +658,20 @@ function ligneDUneVenteFacturee(
 // le cabinet garde à côté. Tout se tire de la ligne : ni le bien, ni l'acquéreur (jamais gardé). Rien du relevé : en trésorerie, le
 // prix entre par le crédit du relevé classé au 757, qui a sa propre ligne.
 // La ligne du solde d'ouverture d'un compte ajouté : le relevé qui commence au jour d'ouverture du compte pour justificatif, cité
-// par sa période et son solde initial LUS EN BASE (BANQUENEUF3-Q1 (A)) ; l'empreinte de son fichier, que la base ne garde pas, se
-// dit non gardée. Aucun relevé lu qui la justifie (retiré depuis) : la ligne manque de son justificatif ; les relevés absents du jeu
-// chargé, elle le dit.
+// par sa période et son solde initial LUS EN BASE (BANQUENEUF3-Q1 (A)) ; l'empreinte de son fichier se dit non gardée, sauf le
+// drapeau de la préparée n° 191 levé (BANQUENEUF4-Q1 (A)) : celle que l'import a gardée, relevé par relevé, et dans la colonne de
+// l'empreinte du justificatif (`citationDesRelevesDuSoldeDOuverture`). Aucun relevé lu qui la justifie (retiré depuis) : la ligne
+// manque de son justificatif ; les relevés absents du jeu chargé, elle le dit.
 function ligneDuSoldeDOuverture(e: EcritureBrouillon, releves: RelevesDesSoldesDOuverture | undefined): LignePisteAudit {
   const cites = releves ? relevesDuSoldeDOuverture(e, releves) : []
   const manque = !releves ? ['relevé hors du jeu chargé'] : cites.length === 0 ? ['relevé contrôlé introuvable'] : []
-  const citation = cites.length === 0 ? '' : ` : ${cites.map(citationDUnReleve).join(' ; ')} ; ${EMPREINTE_DU_RELEVE_NON_GARDEE}`
+  const citation = citationDesRelevesDuSoldeDOuverture(cites)
   return {
     ecritureId: e.id, date: e.date, compte: e.compte, libelle: e.libelle,
     debit: e.sens === 'debit' ? e.montant : 0, credit: e.sens === 'credit' ? e.montant : 0,
     pieceId: null, pieceTiers: null, pieceDate: e.date, pieceMontantTtc: null,
-    pieceFichier: `${referenceDuSoldeDOuverture(e.date)} du compte bancaire ajouté (son solde initial)${citation}`, pieceEmpreinte: null,
+    pieceFichier: `${referenceDuSoldeDOuverture(e.date)} du compte bancaire ajouté (son solde initial)${citation.texte}`,
+    pieceEmpreinte: citation.empreinte,
     mouvementDate: null, mouvementLibelle: null, mouvementMontant: null, manque,
   }
 }
