@@ -9,8 +9,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
 
 - **depot-praticien#2** (mineur (incertain : à mesurer avant de corriger)) — `src/lib/conversionHeic.ts:203` — Trois conversions HEIC par libheif en parallèle sur un appareil tactile : la borne mémoire d'une photo est triplée
   Correction proposée : Si la mesure le confirme, sérialiser la voie libheif : une file d'une place propre à `decoderParLibheif`, ou un réservoir d'une conversion.
-- **ma-simulation#2** (mineur) — `src/lib/tresorerieClient.ts:448` — « Ma trésorerie à 90 jours » avec deux comptes dont les relevés ne s'arrêtent pas au même jour : l'écran affirme « ni dans ton solde » pour un encaissement, une cotisation prélevée ou un achat payé qui y est pourtant
-  Correction proposée : Plus petite correction : quand depart.datesDifferentes est vrai, faire dire aux trois phrases « peut-être déjà dans ton solde (un de tes comptes a un relevé plus récent) » au lieu de « ni dans ton solde ». Correction complète : lire compte_bancaire_id dans COLONNES_DU_RELEVE et juger chaque mouvement contre la date du solde de SON compte.
 - **coque#1** (mineur) — `src/components/BarreDossiers.tsx:200` — La barre latérale dit « Aucun dossier ne correspond » alors que le dossier ouvert correspond à la recherche
   Correction proposée : À la l. 200, ajouter la condition `!(ouvert && correspondALaRecherche([ouvert.nom], recherche))` ; autre option : écrire « Aucun autre dossier ne correspond à « … » » quand un dossier est ouvert.
 - **coque#2** (mineur) — `src/lib/historiqueNavigation.ts:155` — Après un changement de société, le nom du bouton « Retour » désigne un écran que la nouvelle société n'ouvre pas

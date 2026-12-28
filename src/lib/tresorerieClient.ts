@@ -342,12 +342,14 @@ function composerLesAchats(entree: {
   aujourdHui: string
   fin: string
   au: string
+  /** `depart.datesDifferentes` : un paiement d'après `au` est peut-être déjà dans le solde d'un compte au relevé plus récent. */
+  datesDifferentes: boolean
   achats: Extract<AchatsDeLaTresorerie, { etat: 'lus' }>
   releve: readonly MouvementDuReleve[]
   prevus: Omit<MouvementPrevu, 'soldeApresCentimes'>[]
   nonComptes: NonCompte[]
 }): void {
-  const { aujourdHui, fin, au, achats, releve, prevus, nonComptes } = entree
+  const { aujourdHui, fin, au, datesDifferentes, achats, releve, prevus, nonComptes } = entree
   const enRetard = { nombre: 0, centimes: 0 }
   const sansEcheance = { nombre: 0, centimes: 0 }
   const apresLHorizon = { nombre: 0, centimes: 0 }
@@ -376,7 +378,7 @@ function composerLesAchats(entree: {
   if (sansMontant > 0) nonComptes.push({ cle: 'achats-sans-montant', phrase: nonCompteAchatsSansMontant(sansMontant), centimes: null })
   if (avoirs > 0) nonComptes.push({ cle: 'achats-avoirs', phrase: nonCompteAvoirsDAchat(avoirs), centimes: null })
   if (payeDepuisLeReleve > 0) {
-    nonComptes.push({ cle: 'achats-payes-depuis-le-releve', phrase: nonCompteAchatsPayesDepuisLeReleve(au), centimes: payeDepuisLeReleve })
+    nonComptes.push({ cle: 'achats-payes-depuis-le-releve', phrase: nonCompteAchatsPayesDepuisLeReleve(au, datesDifferentes), centimes: payeDepuisLeReleve })
   }
 }
 
@@ -448,7 +450,7 @@ export function composerTresorerie(entree: {
       if (jour > depart.au && jour <= aujourdHui) depuisLeReleve += Math.round(e.montant * 100)
     }
     if (depuisLeReleve !== 0) {
-      nonComptes.push({ cle: 'encaisse-depuis-le-releve', phrase: nonCompteEncaisseDepuisLeReleve(depart.au), centimes: depuisLeReleve })
+      nonComptes.push({ cle: 'encaisse-depuis-le-releve', phrase: nonCompteEncaisseDepuisLeReleve(depart.au, depart.datesDifferentes), centimes: depuisLeReleve })
     }
     // REL-BQ2 (A) : un chèque se date du jour où il est remis ou reçu, jamais de son crédit au compte (BOI-TVA-BASE-20-20,
     // § 40). Encaissé au plus tard à la date du solde, mais qu'aucun mouvement du relevé ne porte encore, il n'est plus un
@@ -481,7 +483,7 @@ export function composerTresorerie(entree: {
         nonComptes.push({
           cle: `echeance-${e.id}`,
           phrase: reglement.etat === 'apres_le_solde'
-            ? `${e.libelle} (${dateEnLettres(e)}) : ${nonComptePrelevee(reglement.le)}`
+            ? `${e.libelle} (${dateEnLettres(e)}) : ${nonComptePrelevee(reglement.le, depart.datesDifferentes)}`
             : `${e.libelle} (${dateEnLettres(e)}) : ${NON_COMPTE_PEUT_ETRE_PAYEE}`,
           centimes: reglement.centimes,
         })
@@ -501,7 +503,7 @@ export function composerTresorerie(entree: {
   // Les achats : comptés quand la lecture les rend en entier (voir l'en-tête), « non comptés » sinon. Le prévisionnel du
   // cabinet n'est jamais lu ici.
   if (achats.etat === 'lus') {
-    composerLesAchats({ aujourdHui, fin, au: depart.au, achats, releve: releve.lignes, prevus, nonComptes })
+    composerLesAchats({ aujourdHui, fin, au: depart.au, datesDifferentes: depart.datesDifferentes, achats, releve: releve.lignes, prevus, nonComptes })
   } else {
     nonComptes.push({ cle: 'achats', phrase: achats.etat === 'hors_de_l_acces' ? NON_COMPTE_ACHATS_HORS_DE_L_ACCES : NON_COMPTE_ACHATS, centimes: null })
   }
@@ -575,13 +577,19 @@ export function phraseDuDecouvert(date: string): string {
 }
 export const NON_COMPTE_PEUT_ETRE_PAYEE = 'peut-être déjà payée : un versement est noté, sans le prélèvement qui la paie sur '
   + 'ton relevé. Ton cabinet te le confirmera.'
-export function nonComptePrelevee(le: string): string {
-  return `déjà prélevée le ${enLettres(le)}, après ton dernier relevé contrôlé : ni dans ton solde, ni comptée ici.`
+// PLUSIEURS COMPTES AUX DERNIERS RELEVÉS DE DATES DIFFÉRENTES (ma-simulation#2, relecture adverse du 26/12/2026) : la projection
+// part du plus ancien (`depart.au`), et ce qui a bougé après lui sur le compte au relevé plus récent EST dans le solde lu de ce
+// compte. Le relevé lu ne dit pas ici à quel compte un mouvement appartient : « ni dans ton solde » serait une affirmation
+// fausse, « peut-être » est la seule vraie. Les sommes restent dites, jamais comptées ; un seul compte (`datesDifferentes`
+// faux), les phrases d'hier, à l'octet.
+const PEUT_ETRE_DANS_LE_SOLDE = 'peut-être déjà dans ton solde (un de tes comptes a un relevé plus récent)'
+export function nonComptePrelevee(le: string, datesDifferentes: boolean): string {
+  return `déjà prélevée le ${enLettres(le)}, après ton dernier relevé contrôlé : ${datesDifferentes ? `${PEUT_ETRE_DANS_LE_SOLDE}, pas comptée ici` : 'ni dans ton solde, ni comptée ici'}.`
 }
 export const NON_COMPTE_ENCAISSE_PAS_ENCORE_AU_RELEVE = 'Chèques encaissés sur tes factures, pas encore au relevé : aucun '
   + 'mouvement de ton relevé ne les porte encore. Ni dans ton solde, ni comptés ici.'
-export function nonCompteEncaisseDepuisLeReleve(au: string): string {
-  return `Encaissé sur tes factures depuis le ${enLettres(au)}, date de ton dernier relevé contrôlé : ni dans ton solde, ni compté ici.`
+export function nonCompteEncaisseDepuisLeReleve(au: string, datesDifferentes: boolean): string {
+  return `Encaissé sur tes factures depuis le ${enLettres(au)}, date de ton dernier relevé contrôlé : ${datesDifferentes ? `${PEUT_ETRE_DANS_LE_SOLDE}, pas compté ici` : 'ni dans ton solde, ni compté ici'}.`
 }
 export function nonCompteEnRetard(nombre: number): string {
   return `${nombre === 1 ? 'Une facture en retard' : `${nombre} factures en retard`} : ${nombre === 1 ? 'son' : 'leur'} encaissement n’a plus de date sûre.`
@@ -609,8 +617,8 @@ export function nonCompteAvoirsDAchat(nombre: number): string {
     ? 'Un avoir d’achat : ce qu’il te rend n’est pas compté ici.'
     : `${nombre} avoirs d’achat : ce qu’ils te rendent n’est pas compté ici.`
 }
-export function nonCompteAchatsPayesDepuisLeReleve(au: string): string {
-  return `Payé sur tes factures d’achat depuis le ${enLettres(au)}, date de ton dernier relevé contrôlé : ni dans ton solde, ni compté ici.`
+export function nonCompteAchatsPayesDepuisLeReleve(au: string, datesDifferentes: boolean): string {
+  return `Payé sur tes factures d’achat depuis le ${enLettres(au)}, date de ton dernier relevé contrôlé : ${datesDifferentes ? `${PEUT_ETRE_DANS_LE_SOLDE}, pas compté ici` : 'ni dans ton solde, ni compté ici'}.`
 }
 export function nonCompteDepuisLeReleve(au: string): string {
   return `Ce qui est entré ou sorti de ton compte depuis le ${enLettres(au)}, date de ton dernier relevé contrôlé.`
