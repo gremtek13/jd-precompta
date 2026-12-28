@@ -29,6 +29,9 @@ export const faux = {
   apresMiseAJour: null as (() => void) | null,
   rpcs: [] as { nom: string; args: Record<string, unknown> }[],
   erreursRpc: {} as Record<string, string>,
+  // Vrai : la réunion en base (COURSES3-Q1, `reunir_echeances_de_cotisation`) est FAITE avant que son erreur ne soit rendue — une
+  // réponse perdue, pas un refus.
+  reunionFaiteAvantLErreur: false,
 }
 
 export function reinitialiser() {
@@ -45,11 +48,21 @@ export function reinitialiser() {
   faux.apresMiseAJour = null
   faux.rpcs = []
   faux.erreursRpc = {}
+  faux.reunionFaiteAvantLErreur = false
 }
 
 function executerRpc(nom: string, args: Record<string, unknown>) {
   faux.rpcs.push({ nom, args })
   const erreur = faux.erreursRpc[nom]
+  if (nom === 'reunir_echeances_de_cotisation') {
+    // La réunion d'un seul tenant (la préparée 192) : la gardée portée à la somme nommée, l'autre retirée, son avis libéré.
+    if (erreur && !faux.reunionFaiteAvantLErreur) return Promise.resolve({ data: null, error: { message: erreur } })
+    const retiree = args.p_retiree_id as string
+    faux.cotisations = faux.cotisations.filter((c) => c.id !== retiree)
+      .map((c) => (c.id === args.p_gardee_id ? { ...c, ...(args.p_reunie as Partial<CotisationDeclaree>) } : c))
+    faux.documents = faux.documents.map((d) => (d.attached_to_cotisation_id === retiree ? { ...d, attached_to_cotisation_id: null } : d))
+    return Promise.resolve(erreur ? { data: null, error: { message: erreur } } : { data: args.p_gardee_id, error: null })
+  }
   if (erreur) return Promise.resolve({ data: null, error: { message: erreur } })
   const id = args.p_cotisation_id as string
   if (nom === 'supprimer_echeance_cotisation') {

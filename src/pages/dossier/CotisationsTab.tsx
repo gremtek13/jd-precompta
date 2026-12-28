@@ -56,6 +56,10 @@ import {
   avisDuChangementDExercice, exercicesDesEcheances, refusDuRetrait, reunionInacheveeDite, valeursReunies, type ContexteDesGestes, type ReunionInachevee, type SaisieDeLEcheance,
   type ValeursDeLEcheance,
 } from '../../lib/gestesDesEcheances'
+import {
+  FONCTION_DE_LA_REUNION, REUNION_DES_ECHEANCES_EN_BASE_PREVUE, issueDeLaReunionCoupee, parametresDeLaReunion, refusDeLaReunionDit,
+  type EcheanceRelueApresLaCoupure,
+} from '../../lib/reunionDesEcheancesEnBase'
 import ModifierEcheanceModal from './ModifierEcheanceModal'
 import ChampNombre from '../../components/ChampNombre'
 import { MONTANT_POSITIF, MONTANT_SIGNE, nombreAffichable, nombreSaisi, refusDesSaisies } from '../../lib/saisieDecimale'
@@ -661,6 +665,14 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
     return erreurRelecture ? null : data
   }
 
+  // L'ÉCHÉANCE RELUE APRÈS UNE RÉPONSE PERDUE DE LA RÉUNION EN BASE (COURSES3-Q1) : la ligne, nulle si elle est partie, « illisible » si
+  // la relecture n'a pas pu se faire — jamais l'une pour l'autre.
+  async function relireLEcheanceOuIllisible(id: string): Promise<EcheanceRelueApresLaCoupure> {
+    const { data, error: erreurRelecture } = await supabase.from('cotisations_declarees').select('*')
+      .eq('id', id).eq('dossier_id', dossierId).maybeSingle()
+    return erreurRelecture ? 'illisible' : data
+  }
+
   // « RÉUNIR » (COT-Q1). Deux écritures, dans l'ordre que lib/gestesDesEcheances.ts justifie : la gardée portée à la somme
   // d'abord, l'autre retirée ensuite, par la fonction de « Retirer ». La première refusée, rien n'est écrit ; la seconde
   // refusée, la réunion est INACHEVÉE — dite au-dessus du tableau après la relecture, avec le geste qui la finit. Jamais
@@ -679,6 +691,31 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
     setErreurGeste(null)
     try {
       const valeurs = valeursReunies(gardee, retiree)
+      // COURSES3-Q1 (A), la préparée 192 : la réunion d'un seul tenant, par la fonction en base — ses verrous dans un ordre total, les
+      // versions lues, les refus de l'écran et la somme nommée tenus par elle (lib/reunionDesEcheancesEnBase.ts) ; tout ou rien, ni
+      // « inachevée » ni second appel. Une réponse perdue se tranche par la relecture des deux. Le drapeau baissé, comme hier.
+      if (REUNION_DES_ECHEANCES_EN_BASE_PREVUE) {
+        const { error: erreurDeLaReunion } = await supabase.rpc(FONCTION_DE_LA_REUNION, parametresDeLaReunion(dossierId, gardee, retiree, valeurs))
+        if (erreurDeLaReunion && estUneCoupureDuReseau(erreurDeLaReunion)) {
+          const gardeeRelue = await relireLEcheanceOuIllisible(gardee.id)
+          const retireeRelue = await relireLEcheanceOuIllisible(retiree.id)
+          const issue = issueDeLaReunionCoupee(gardee, retiree, valeurs, gardeeRelue, retireeRelue)
+          if (issue === 'rien') {
+            setErreurReunion(`Rien n’a été réuni : ${CONNEXION_COUPEE} avant la réponse, mais la relecture montre les deux échéances telles que vous les aviez lues. Vous pouvez recommencer.`)
+          } else {
+            setReunionAvec(null)
+            if (issue === 'incertaine') {
+              setErreurGeste(gesteDuCabinetCoupe(erreurDeLaReunion, 'la réunion est peut-être faite') ?? CONNEXION_COUPEE)
+            }
+          }
+        } else if (erreurDeLaReunion) {
+          setErreurReunion(refusDeLaReunionDit(messageErreur(erreurDeLaReunion, 'raison inconnue')))
+        } else {
+          setReunionAvec(null)
+        }
+        await load()
+        return
+      }
       // Ni l'une ni l'autre n'était payée à la lecture : un mouvement rapproché de l'une depuis arrête la réunion AVANT toute
       // écriture — sinon le retrait de la seconde défaisait ce rapprochement, que la confirmation n'avait pas nommé.
       for (const c of [gardee, retiree]) {
