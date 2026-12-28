@@ -300,6 +300,17 @@ describe('un retour qui remplace une fonction en vérifie le corps : celui que s
       expect(liste.find((r) => r.cle === `refus_sans_numero_de_reprise:${identite}`), identite)
         .toMatchObject({ aller: 'preparee', pose, production, rendu, avant: rendu, verifiee: true })
     }
+    // La 216 (`refus_sans_numero_des_reprises`, PATIENTSQL-Q5 (A), préparée le 28/12/2026, indépendante) : son retour rend chacune
+    // des quatre fonctions au corps de la production, que l'export porte.
+    for (const [identite, pose, production] of [
+      ['public.enregistrer_encaissement(uuid,uuid,date,numeric,text,uuid,jsonb)', 'f3ae6cf184912f829ee87e532053efd8', '4eac3326dfb077ade4ddade6c2efdbd1'],
+      ['public.garder_factures_reprises()', '8c95d7b7b3109f49d11a9004dfeef33a', '0279817aa28a725d82f2661a5d0150ab'],
+      ['public.garder_lignes_des_factures_reprises()', '7794ee18bb3216b680a7bf81dc564941', 'aec1413ddc51c8c91ceef395849efab2'],
+      ['public.retirer_import(uuid,uuid)', 'cacd10ecb2b130bc51ccc2aad55ad03f', '80996ae447e3ac734e14e266332948fb'],
+    ]) {
+      expect(liste.find((r) => r.cle === `refus_sans_numero_des_reprises:${identite}`), identite)
+        .toMatchObject({ aller: 'preparee', pose, production, rendu: production, avant: production, verifiee: true })
+    }
     // Le corps d'hier de `generate_code_email` (objets_d_hier) : le retour de CODEMAIL le rend.
     expect(liste.find((r) => r.cle === 'adresse_de_collecte_sans_accents:public.generate_code_email()'))
       .toMatchObject({ rendu: '990ac43ef6ed06d4516fcb67eecc512d', avant: '990ac43ef6ed06d4516fcb67eecc512d', verifiee: true })

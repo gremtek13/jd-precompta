@@ -28,6 +28,11 @@
 -- ni table ni fonction, ne contient aucune instruction de suppression, et ne rend rien qui dépende d'une ligne hors de son
 -- dossier. Hors de l'outil d'exécution, il se joue en UNE transaction (`psql -1`). Sans la migration, une ligne dit qu'il
 -- attend (EN ATTENTE) et rien ne s'écrit.
+-- ÉTENDU LE 28/12/2026 (PATIENTSQL-Q5 (A), la préparée n° 216 `refus_sans_numero_des_reprises`, PAS APPLIQUÉE) : sous elle — son
+-- nom dans le corps d'`enregistrer_encaissement` —, les refus de l'encaissement d'une facture reprise et du retrait de son import
+-- la nomment par sa date d'émission (« du JJ/MM/AAAA », celle du lot, dix jours avant la reprise) et son montant TTC entre
+-- parenthèses ; sans elle, les mots d'hier ; les refus de l'avoir (`enregistrer_facture`), hors d'elle, gardent son numéro ;
+-- refusSansNumeroDesReprises.sql éprouve ces mots, en toutes lettres.
 do $essai$
 declare
   chef constant text := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
@@ -107,6 +112,12 @@ declare
   -- Le premier encaissement de R-SERV-1 (`{E1}`), et l'avoir que l'application émet sur R-BIENS-1 (`{AVB}`, `{AB}`).
   encaisser constant text := $q$select enregistrer_encaissement('{DR}', {FS}, '{R}', 450.02, 'virement', null, '[{"taux": 20, "montant": 450.02}]'::jsonb);$q$;
   avoir constant text := $q$select * from enregistrer_facture('{DR}', null, jsonb_build_object('type', 'avoir', 'facture_origine_id', {FB}, 'date_emission', '{J}', 'montant_ht', -100, 'montant_tva', -20, 'montant_ttc', -120), '[{"designation": "Retour", "quantite": -1, "prix_unitaire_ht": 100, "taux_tva": 20}]'::jsonb, true)$q$;
+  -- La préparée n° 216 (`refus_sans_numero_des_reprises`, PATIENTSQL-Q5) en base : elle se reconnaît à son nom dans le corps de
+  -- l'encaissement ; le jour d'émission du lot, tel qu'elle le dit.
+  sans_numero constant boolean := exists (select 1 from pg_proc x
+                                          where x.oid = to_regprocedure('public.enregistrer_encaissement(uuid, uuid, date, numeric, text, uuid, jsonb)')
+                                            and position('refus_sans_numero_des_reprises' in x.prosrc) > 0);
+  emise_le constant text := to_char(date_trunc('month', now() at time zone 'Europe/Paris')::date - 10, 'DD/MM/YYYY');
   e record; v_code text; v_msg text; v_req text; v_pose text; v_obs text; v_texte text; v_f record;
   verdicts jsonb := '[]'::jsonb;
 begin
@@ -138,10 +149,12 @@ begin
         'OK', '450.02'),
       (3, '3. daté de la veille de la reprise (22023)', '{P}', 'chef',
         $q$select x.montant::text from enregistrer_encaissement('{DR}', {FS}, ('{R}'::date - 1), 10, 'virement', null, '[{"taux": 20, "montant": 10}]'::jsonb) x$q$,
-        '22023', format('La facture R-SERV-1 est reprise de l''ancien logiciel : un encaissement s''y date du jour de la reprise des factures, le %s, ou d''après — ce qui en était encaissé avant est déjà dans sa reprise.', to_char(reprise, 'DD/MM/YYYY'))),
+        '22023', case when sans_numero then format('La facture du %s (1420,00 €) est reprise de l''ancien logiciel : un encaissement s''y date du jour de la reprise des factures, le %s, ou d''après — ce qui en était encaissé avant est déjà dans sa reprise.', emise_le, to_char(reprise, 'DD/MM/YYYY'))
+          else format('La facture R-SERV-1 est reprise de l''ancien logiciel : un encaissement s''y date du jour de la reprise des factures, le %s, ou d''après — ce qui en était encaissé avant est déjà dans sa reprise.', to_char(reprise, 'DD/MM/YYYY')) end),
       (4, '4. une facture reprise qui mêle biens et services (22023)', '{P}', 'chef',
         $q$select x.montant::text from enregistrer_encaissement('{DR}', {FM}, '{R}', 10, 'virement', null, '[{"taux": 20, "montant": 10}]'::jsonb) x$q$,
-        '22023', 'La facture R-MIXTE-1 est reprise de l''ancien logiciel et mêle biens et services : ses encaissements ne se répartissent pas encore entre les deux, et elle n''en reçoit pas — un paiement d''après la reprise se classe dans le relevé, comme une recette.'),
+        '22023', case when sans_numero then format('La facture du %s (360,00 €) est reprise de l''ancien logiciel et mêle biens et services : ses encaissements ne se répartissent pas encore entre les deux, et elle n''en reçoit pas — un paiement d''après la reprise se classe dans le relevé, comme une recette.', emise_le)
+          else 'La facture R-MIXTE-1 est reprise de l''ancien logiciel et mêle biens et services : ses encaissements ne se répartissent pas encore entre les deux, et elle n''en reçoit pas — un paiement d''après la reprise se classe dans le relevé, comme une recette.' end),
       (5, '5. au-delà de ce qui lui reste, net de ses avoirs repris et de l''encaissé avant la reprise (22023)', '{P}', 'chef',
         $q$select x.montant::text from enregistrer_encaissement('{DR}', {FS}, '{R}', 1010, 'virement', null, '[{"taux": 20, "montant": 900}, {"taux": 10, "montant": 110}]'::jsonb) x$q$,
         '22023', 'L''encaissement dépasserait ce que la facture reprise porte encore, nette de ses avoirs et de ce qui en était encaissé avant la reprise : il reste 1009,99 € à encaisser.'),
@@ -234,10 +247,12 @@ begin
       -- L'import que l'encaissement ou l'avoir retient.
       (33, '33. un encaissement retient le retrait de l''import (23514)', '{P} {E1}', 'chef',
         $q$select retirer_import('{DR}', (select l.id from imports_factures l where l.dossier_id = '{DR}'))::text$q$,
-        '23514', 'La facture reprise R-SERV-1 a un encaissement : son import ne se retire plus.'),
+        '23514', case when sans_numero then format('La facture reprise du %s (1420,00 €) a un encaissement : son import ne se retire plus.', emise_le)
+          else 'La facture reprise R-SERV-1 a un encaissement : son import ne se retire plus.' end),
       (34, '34. un avoir de l''application aussi (23514)', '{P} {AB}', 'chef',
         $q$select retirer_import('{DR}', (select l.id from imports_factures l where l.dossier_id = '{DR}'))::text$q$,
-        '23514', 'La facture reprise R-BIENS-1 a un avoir de l''application (MA' || extract(year from jour)::integer || '-0001) : son import ne se retire plus.')
+        '23514', case when sans_numero then format('La facture reprise du %s (600,00 €) a un avoir de l''application (MA%s-0001) : son import ne se retire plus.', emise_le, extract(year from jour)::integer)
+          else 'La facture reprise R-BIENS-1 a un avoir de l''application (MA' || extract(year from jour)::integer || '-0001) : son import ne se retire plus.' end)
     ) as t(rang, etape, pose, profil, requete, code, attendu) loop
       v_code := 'OK'; v_msg := null; v_obs := null;
       begin

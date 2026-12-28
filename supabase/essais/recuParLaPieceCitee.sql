@@ -40,6 +40,9 @@
 -- son numéro la nomment par sa date d'émission (« du JJ/MM/AAAA ») et son montant TTC entre parenthèses, lus de sa ligne dans
 -- l'étape qui l'importe ; sans elle, les mots d'hier ; le refus de l'encaissement (`plusieurs_taux`), hors d'elle, garde son
 -- numéro ; refusSansNumeroDeReprise.sql éprouve ces mots, en toutes lettres.
+-- ÉTENDU LE 28/12/2026 (PATIENTSQL-Q5 (A), la préparée n° 216 `refus_sans_numero_des_reprises`, PAS APPLIQUÉE, indépendante de la
+-- 205) : sous elle — son nom dans le corps d'`enregistrer_encaissement` —, le refus de l'encaissement (`plusieurs_taux`) nomme R-Q2-1
+-- de même, par sa date et son montant lus de sa ligne ; sans elle, son numéro.
 do $essai$
 declare
   chef constant text := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
@@ -92,6 +95,10 @@ declare
   -- par sa date d'émission et son montant TTC, jamais par son numéro.
   sans_numero constant boolean := exists (select 1 from pg_proc x where x.oid = to_regprocedure('public.citer_piece_de_facture_reprise(uuid, uuid, uuid)')
                                           and position('refus_sans_numero_de_reprise' in x.prosrc) > 0);
+  -- La préparée n° 216 (`refus_sans_numero_des_reprises`, PATIENTSQL-Q5) en base : l'encaissement nomme R-Q2-1 de même.
+  sans_numero_des_reprises constant boolean := exists (select 1 from pg_proc x
+                                          where x.oid = to_regprocedure('public.enregistrer_encaissement(uuid, uuid, date, numeric, text, uuid, jsonb)')
+                                            and position('refus_sans_numero_des_reprises' in x.prosrc) > 0);
   nom_r1 text;
   v_attendu text;
   nom_p text;
@@ -256,7 +263,7 @@ begin
         end;
         reset role;
         perform set_config('request.jwt.claims', '', true);
-        -- R-Q2-1 nommée comme la n° 205 la nomme, de sa ligne, que l'étape a importée (et qui s'annule avec elle).
+        -- R-Q2-1 nommée comme les n° 205 et 216 la nomment, de sa ligne, que l'étape a importée (et qui s'annule avec elle).
         nom_r1 := (select case when f.date_emission is null then 'sans date' else 'du ' || to_char(f.date_emission, 'DD/MM/YYYY') end
                    || case when coalesce(f.montant_ttc, 0) = 0 then '' else ' (' || case when f.montant_ttc < 0 then '−' else '' end
                    || replace(to_char(abs(f.montant_ttc), 'FM999999999990.00'), '.', ',') || ' €)' end
@@ -271,7 +278,7 @@ begin
       reset role;
       perform set_config('request.jwt.claims', '', true);
       v_attendu := case when sans_fichier then replace(e.attendu, '« essai-q2-p.pdf »', nom_p) else e.attendu end;
-      if sans_numero and e.attendu is distinct from plusieurs_taux then
+      if (sans_numero and e.attendu is distinct from plusieurs_taux) or (sans_numero_des_reprises and e.attendu = plusieurs_taux) then
         v_attendu := replace(v_attendu, 'facture reprise R-Q2-1', 'facture reprise ' || coalesce(nom_r1, '(non lue)'));
       end if;
       verdicts := verdicts || jsonb_build_object('rang', e.rang, 'etape', e.etape,

@@ -4,6 +4,7 @@ import {
   REFUS_ENCAISSEMENT_D_UNE_REPRISE, refusAvecLesNeufs, type CleRefusEncaissementDUneReprise,
 } from './encaissementsDesReprises'
 import { TAUX_ADMIS } from './factureCii'
+import { REFUS_SANS_NUMERO_DES_REPRISES_EN_BASE, laRepriseDansSesRefus } from './factureRepriseSansSonNumero'
 import { montantsNetsDuDocument } from './montantsNetsDuDocument'
 import { remplirModele } from './remplirModele'
 import { FACTURES_IMPORTEES_PREVUES } from './facturesImportees'
@@ -723,8 +724,9 @@ export function refusDeLaFacture(c: ContexteFacture): RefusEncaissement<CleRefus
   if (estUneFactureReprise(f)) {
     const reprise = repriseLue(c)
     if (!reprise) return refus(REFUS_REPRISE_NON_LUE.cle)
-    // A8B-Q1 : une facture reprise qui mêle biens et services ne reçoit pas encore d'encaissement.
-    if (reprise.natureOperation === 'mixte') return refus('reprise_mixte', f.numero ?? '<NULL>')
+    // A8B-Q1 : une facture reprise qui mêle biens et services ne reçoit pas encore d'encaissement. PATIENTSQL-Q5 (A) : la
+    // facture nommée comme la base la nomme, son numéro tant que la n° 216 n'y est pas, sa date et son montant ensuite.
+    if (reprise.natureOperation === 'mixte') return refus('reprise_mixte', laRepriseDansSesRefus(f, REFUS_SANS_NUMERO_DES_REPRISES_EN_BASE))
   }
   // Les montants du document par taux : ceux qu'il transmet ; d'une facture reprise, ceux de la règle de TVA que ses
   // montants déclarés suivaient (`montantsParTauxDuDocument`).
@@ -836,7 +838,8 @@ function jugerEnregistrement(
   // était encaissé avant est déjà dans sa reprise. Une date de reprise nulle s'écrit comme la base l'écrit.
   const reprise = estUneFactureReprise(f) ? repriseLue(c) as RepriseDeLaFacture : null
   if (reprise && (reprise.repriseLe == null || s.date < reprise.repriseLe)) {
-    return refus('avant_la_reprise', f.numero ?? '<NULL>', reprise.repriseLe == null ? '<NULL>' : formatDate(reprise.repriseLe))
+    return refus('avant_la_reprise', laRepriseDansSesRefus(f, REFUS_SANS_NUMERO_DES_REPRISES_EN_BASE),
+      reprise.repriseLe == null ? '<NULL>' : formatDate(reprise.repriseLe))
   }
   if (vente != null && source) {
     const fige = dateFigeePourLaVente(s.date, vente.anneesValidees)
@@ -918,7 +921,7 @@ function jugerEnregistrement(
   // compté, plancher de l'encaissé avant la reprise ; d'une facture à plusieurs taux, un reçu qui dépasse le déclaré ne se
   // répartit pas sans deviner — le refus, juste avant le plafond. Sans le reçu (la base d'aujourd'hui), le déclaré seul.
   if (reprise && recuARepartirEntreLesTaux(reprise, montantsParTauxDuDocument(f, c.lignes).length)) {
-    return refus('reprise_piece_plusieurs_taux', f.numero ?? '<NULL>')
+    return refus('reprise_piece_plusieurs_taux', laRepriseDansSesRefus(f, REFUS_SANS_NUMERO_DES_REPRISES_EN_BASE))
   }
   const avant = reprise ? encaisseAvantLaRepriseCentimes(reprise) : 0
   const ttc = (centimesExacts(f.montant_ttc) as number) - credite - crediteRepris - avant

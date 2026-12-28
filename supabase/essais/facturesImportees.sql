@@ -27,6 +27,10 @@
 -- lit : le fichier se joue d'un seul appel, ne crée ni table ni fonction, ne contient aucune instruction de suppression,
 -- et ne rend rien qui dépende d'une ligne hors de ses dossiers. Hors de l'outil d'exécution, il se joue en UNE
 -- transaction (`psql -1`). Sans la migration, une ligne dit qu'il attend (EN ATTENTE) et rien ne s'écrit.
+-- ÉTENDU LE 28/12/2026 (PATIENTSQL-Q5 (A), la préparée n° 216 `refus_sans_numero_des_reprises`, PAS APPLIQUÉE) : sous elle — son
+-- nom dans le corps de `retirer_import` —, les refus de la garde des factures reprises, de celle de leurs lignes et du retrait d'un
+-- import nomment la facture reprise, et l'avoir repris, par sa date d'émission (« du JJ/MM/AAAA ») et son montant TTC entre
+-- parenthèses ; sans elle, les mots d'hier ; refusSansNumeroDesReprises.sql éprouve ces mots, en toutes lettres.
 do $essai$
 declare
   chef constant text := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
@@ -84,6 +88,10 @@ declare
   suite constant text := case when to_regprocedure('public.confirmer_fin_de_serie(uuid, text, text, integer, integer, text)') is null then ''
     else format($q$select confirmer_fin_de_serie('{DV}', 'facture', 'client', %1$s, 42, 'Dernier numéro de l''ancien logiciel'); select lever_trous_de_numerotation('{DV}', 'facture', 'client', %1$s, 1, 41, 'Numéros de l''ancien logiciel, non repris');$q$,
                 extract(year from reprise - 10)::integer) end;
+  -- La préparée n° 216 (`refus_sans_numero_des_reprises`, PATIENTSQL-Q5) en base : ses quatre fonctions nomment la facture reprise
+  -- par sa date et son montant TTC ; elle se reconnaît à son nom dans le corps du retrait d'un import.
+  sans_numero constant boolean := exists (select 1 from pg_proc x where x.oid = to_regprocedure('public.retirer_import(uuid, uuid)')
+                                          and position('refus_sans_numero_des_reprises' in x.prosrc) > 0);
   e record; v_code text; v_msg text; v_req text; v_pose text; v_obs text; v_attendu text;
   verdicts jsonb := '[]'::jsonb;
 begin
@@ -211,10 +219,12 @@ begin
         '42501', 'Une facture reprise ne naît que par importer_factures, qui la juge.'),
       (35, '35. une facture reprise ne se modifie pas (23514)', $q$select fixer_reprise_des_factures('{DV}', '{R}'); select {I}$q$, 'chef',
         $q$update factures_emises set tiers_nom = 'Autre' where dossier_id = '{DV}' and numero = 'F2025-0007' returning 1$q$,
-        '23514', 'La facture F2025-0007 est reprise de l''ancien logiciel : elle ne se modifie pas. Une reprise fausse se retire en entier (retirer_import), tant que rien ne s''y rattache.'),
+        '23514', case when sans_numero then 'La facture du 15/10/2025 (1200,00 €) est reprise de l''ancien logiciel : elle ne se modifie pas. Une reprise fausse se retire en entier (retirer_import), tant que rien ne s''y rattache.'
+          else 'La facture F2025-0007 est reprise de l''ancien logiciel : elle ne se modifie pas. Une reprise fausse se retire en entier (retirer_import), tant que rien ne s''y rattache.' end),
       (36, '36. ses lignes non plus : ni modifiées, ni ajoutées (23514)', $q$select fixer_reprise_des_factures('{DV}', '{R}'); select {I}$q$, 'chef',
         $q$insert into facture_lignes (facture_id, ordre, designation, quantite, prix_unitaire_ht, taux_tva) select f.id, 9, 'Ajout', 1, 1, 0 from factures_emises f where f.dossier_id = '{DV}' and f.numero = 'F2025-0007' returning 1$q$,
-        '23514', 'La facture F2025-0007 est reprise de l''ancien logiciel : ses lignes ne changent pas.'),
+        '23514', case when sans_numero then 'La facture du 15/10/2025 (1200,00 €) est reprise de l''ancien logiciel : ses lignes ne changent pas.'
+          else 'La facture F2025-0007 est reprise de l''ancien logiciel : ses lignes ne changent pas.' end),
       (37, '37. un brouillon ne devient pas une facture reprise (42501)', $q$select enregistrer_facture('{DV}', null, '{"tiers_nom": "Brouillon"}'::jsonb, '[{"designation": "x", "quantite": 1, "prix_unitaire_ht": 1, "taux_tva": 0}]'::jsonb, false)$q$, 'chef',
         $q$update factures_emises set statut = 'importee', numero = 'X-2', source_de_la_vente = true, option_debits = false, type_client = 'non_assujetti', nature_operation = 'services' where dossier_id = '{DV}' and statut = 'brouillon' returning 1$q$,
         '42501', 'Une facture ne devient pas une facture reprise : celle-ci naît par importer_factures.'),
@@ -242,12 +252,15 @@ begin
       (44, '44. le retrait refusé : un avoir d''un autre import crédite une de ses factures (23514)',
         $q$select fixer_reprise_des_factures('{DV}', '{R}'); select importer_factures('{DV}', '{"format": "csv"}'::jsonb, jsonb_path_query_array('{L}'::jsonb, '$[0 to 1]')); select importer_factures('{DV}', '{"format": "csv"}'::jsonb, jsonb_path_query_array('{L}'::jsonb, '$[2]'))$q$, 'chef',
         $q$select retirer_import('{DV}', (select fi.import_id from factures_importees fi join factures_emises f on f.id = fi.facture_id where f.dossier_id = '{DV}' and f.numero = 'FAC-2025-118'))::text$q$, '23514',
-        'La facture reprise FAC-2025-118 est créditée par l''avoir repris AV 2025/3, d''un autre import : celui-ci se retire d''abord.'),
+        case when sans_numero then 'La facture reprise du 03/11/2025 (340,00 €) est créditée par l''avoir repris du 20/11/2025 (−110,00 €), d''un autre import : celui-ci se retire d''abord.'
+          else 'La facture reprise FAC-2025-118 est créditée par l''avoir repris AV 2025/3, d''un autre import : celui-ci se retire d''abord.' end),
       (45, '45. le retrait refusé : l''application a continué la série (23514)',
         $q$select fixer_reprise_des_factures('{DV}', '{R}'); select importer_factures('{DV}', '{"format": "csv"}'::jsonb, '{S}'::jsonb); {SUITE} {CLIENT} select ({VP}).numero$q$, 'chef',
         $q$select retirer_import('{DV}', (select l.id from imports_factures l where l.dossier_id = '{DV}'))::text$q$, '23514',
-        format('L''application a continué la série de la facture reprise F%s-0042 (la facture F%s-0043) : son import ne se retire plus, il y creuserait un trou.',
-          extract(year from reprise - 10)::integer, extract(year from reprise - 10)::integer)),
+        case when sans_numero then format('L''application a continué la série de la facture reprise du %s (50,00 €) (la facture F%s-0043) : son import ne se retire plus, il y creuserait un trou.',
+          to_char(reprise - 10, 'DD/MM/YYYY'), extract(year from reprise - 10)::integer)
+          else format('L''application a continué la série de la facture reprise F%s-0042 (la facture F%s-0043) : son import ne se retire plus, il y creuserait un trou.',
+          extract(year from reprise - 10)::integer, extract(year from reprise - 10)::integer) end),
       (46, '46. le client, même « Ventes », ne retire pas (42501)', $q$select fixer_reprise_des_factures('{DV}', '{R}'); select {I}$q$, 'client',
         $q$select retirer_import('{DV}', (select l.id from imports_factures l where l.dossier_id = '{DV}'))::text$q$, '42501', 'Accès refusé à ce dossier.'),
       (47, '47. une fois validée, une facture de la même série ne s''importe plus (22023)',
