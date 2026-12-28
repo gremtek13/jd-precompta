@@ -13,8 +13,9 @@ import { refusDeLAuteurDitAuClient } from './auteurDesConnexions'
 // cours de la même relève ; ce qui empêche une facture d'entrer deux fois est son flux, que le serveur cherche en base avant de
 // la télécharger, puis la contrainte de la table — une facture déjà là coûte une ligne de la liste, jamais un téléchargement.
 
-/** Une facture d'achat que la plateforme rend, et si elle est déjà au dossier (son flux, lu en base par le serveur). */
-export interface FluxAchat extends FluxVu {
+/** Une facture d'achat que la plateforme rend, et si elle est déjà au dossier (son flux, lu en base par le serveur). Sans son nom
+ *  ni sa direction : le serveur les tait au client (B4RS-Q2, relecture adverse du 26/12/2026). */
+export interface FluxAchat extends Omit<FluxVu, 'nom' | 'direction'> {
   deja_recue: boolean
 }
 

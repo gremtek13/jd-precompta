@@ -13,7 +13,7 @@ const ko = <T,>(erreur: string, drapeaux: Partial<DrapeauxPlateforme> = {}): Rep
   ({ donnees: null, erreur, drapeaux: { ...SANS, ...drapeaux } })
 
 const flux = (valeurs: Partial<FluxAchat>): FluxAchat => ({
-  id: 'f', sens: 'achat', syntaxe: 'CII', direction: 'In', nom: 'facture.xml', recu_le: null,
+  id: 'f', sens: 'achat', syntaxe: 'CII', recu_le: null,
   mis_a_jour: '2026-11-01T10:00:00.000Z', etat: 'pret', deja_recue: false, ...valeurs,
 })
 const page = (valeurs: Partial<ListeDesAchats>): ListeDesAchats => ({
@@ -122,7 +122,8 @@ describe('B4RS-Q2 : une facture de la liste se dit sous sa date de réception, j
     expect(factureDiteAuClient({ recu_le: 'pas une date' })).toBe('Facture sans date de réception')
     const nom = 'Client-Voisin-Facture-2026-11.xml'
     const { a } = appels([ok(page({ flux: [
-      flux({ id: 'panne', nom, recu_le: '2026-11-03T09:00:00.000Z' }), flux({ id: 'autre', nom }),
+      // Une réponse d'un serveur d'avant, qui rendait encore le nom (le serveur le tait depuis le 28/12/2026) : l'écran le tait aussi.
+      { ...flux({ id: 'panne', recu_le: '2026-11-03T09:00:00.000Z' }), nom } as FluxAchat, { ...flux({ id: 'autre' }), nom } as FluxAchat,
     ] }))], { panne: ko('La plateforme ne répond pas.'), autre: recue('pas-elle', 'recue') })
     const b = await releverMaPlateforme(a)
     expect(b.echecs).toEqual([

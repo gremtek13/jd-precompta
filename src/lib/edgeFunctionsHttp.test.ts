@@ -2266,6 +2266,13 @@ const DEFAUTS_DE_LA_RECEPTION: readonly { quoi: string; remplacements: [string, 
     ],
     scenario: RECEPTION_D_UNE_PLATEFORME_LENTE,
   },
+  // La relecture adverse du 26/12/2026 (plateforme-agreee#2, B4RS-Q2) : le nom du fichier de la plateforme rendu au client.
+  {
+    quoi: 'lister_achats rend au client le nom du fichier de la plateforme',
+    remplacements: [['    flux: recherche.flux.map(({ nom: _nom, direction: _direction, ...f }) => ({ ...f, deja_recue: recus.has(f.id) })),\n',
+      '    flux: recherche.flux.map((f) => ({ ...f, deja_recue: recus.has(f.id) })),\n']],
+    scenario: 'lister_achats — client « Achats » sur la base de B1 : les achats seuls, le point de reprise du cabinet ni lu ni écrit',
+  },
   {
     quoi: 'la fonction ouvre la plateforme sans mur du réseau',
     remplacements: [['    echeance: debut + MUR_DU_RESEAU_MS,\n', '    echeance: Number.POSITIVE_INFINITY,\n']],
