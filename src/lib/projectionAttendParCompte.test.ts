@@ -4,7 +4,8 @@ import { motsDuCabinet } from './espaceVentes'
 import { comptesCouverts, moisDeLaPeriode, moisRecusDuReleve } from './hausseDuChiffreDAffaires'
 import type { CompteDuReleve } from './importParCompte'
 import {
-  attenteDeLaProjection, attenteNommeeParCompte, comptesDeLaProjection, phraseDeLAttenteNommeeAuCabinet, phraseDesComptesSansReleveAuCabinet,
+  attenteDeLaProjection, attenteNommeeParCompte, comptesDeLaProjection, moisNonRecusDeLAnnee, phraseDeLAttenteNommeeAuCabinet,
+  phraseDesComptesSansReleveAuCabinet, phraseDesMoisNonRecusDuRepere,
   type AttenteParCompte, type CompteDeLaProjection,
 } from './projectionAttendLeReleve'
 import { phraseDeLAttenteNommeeAuClient, phraseDesComptesSansReleveAuClient } from './projectionDeLaSimulation'
@@ -262,5 +263,71 @@ describe('SIM-COUV-Q2 : les phrases', () => {
     const p = dossier({ periodes: mensuelles('2027-01', '2027-06') }, ['2027-04'])
     expect(attenteNommeeParCompte(LE_15_JUILLET, 'tresorerie', p.recu, p.premierJourControle, p.parCompte))
       .toEqual({ etat: 'attend', mois: '2027-04', dernierCouvert: '2027-06', comptesSansReleve: [] })
+  })
+})
+
+// estimation-tab#2 (relecture adverse du 26/12/2026) : « Calculer CA + cotisations » gravait le chiffre d'affaires d'une année dont un
+// mois n'est pas couvert, sans un mot. Les mois finis de l'année que la règle de la projection attend sans les recevoir se nomment
+// avant le clic, un avertissement.
+describe('les mois de l’année à calculer que le relevé ne couvre pas (estimation-tab#2)', () => {
+  // Le principal contrôlé de janvier à juin 2027, avril manquant ; le livret contrôlé de mars à juin.
+  const l = () => dossier({ periodes: mensuelles('2027-03', '2027-06') }, ['2027-04'])
+
+  it('levé : chaque compte depuis son premier relevé contrôlé ; les mois finis seuls, au jour donné', () => {
+    faux.parCompte = true
+    // Au 15 août 2027 : juillet est fini, sans relevé sur aucun des deux comptes ; avril manque au principal.
+    expect(moisNonRecusDeLAnnee(2027, '2027-08-15', 'tresorerie', l())).toEqual(['2027-04', '2027-07'])
+    // Au 15 juillet, juillet n'est pas fini : il ne se nomme pas.
+    expect(moisNonRecusDeLAnnee(2027, LE_15_JUILLET, 'tresorerie', l())).toEqual(['2027-04'])
+    // L'année d'avant le premier relevé contrôlé : rien ne s'attend ; une année à venir : rien n'est fini.
+    expect(moisNonRecusDeLAnnee(2026, LE_15_JUILLET, 'tresorerie', l())).toEqual([])
+    expect(moisNonRecusDeLAnnee(2028, LE_15_JUILLET, 'tresorerie', l())).toEqual([])
+    // En engagement, la facture fait le chiffre d'affaires : rien ne se nomme.
+    expect(moisNonRecusDeLAnnee(2027, '2027-08-15', 'engagement', l())).toEqual([])
+  })
+
+  it('levé : le livret, contrôlé à partir de mars, n’est pas attendu en janvier ni en février', () => {
+    faux.parCompte = true
+    const tout = dossier({ periodes: mensuelles('2027-03', '2027-06') })
+    expect(moisNonRecusDeLAnnee(2027, LE_15_JUILLET, 'tresorerie', tout)).toEqual([])
+  })
+
+  it('baissé : la règle du dossier, depuis son premier relevé contrôlé', () => {
+    faux.parCompte = false
+    expect(moisNonRecusDeLAnnee(2027, LE_15_JUILLET, 'tresorerie', l())).toEqual(['2027-01', '2027-02', '2027-04'])
+  })
+
+  it('levé : un compte sans aucun relevé contrôlé n’est pas attendu ; seuls les manques des comptes contrôlés se nomment', () => {
+    faux.parCompte = true
+    const lignes = [...mensuels('cb-1', '2027-01', '2027-07'), ...mensuels('cb-2', '2027-01', '2027-07', '12')]
+    const l2 = lecture([PRINCIPAL, LIVRET], lignes, releves('cb-1', mensuelles('2027-01', '2027-06'), lignes))
+    expect(moisNonRecusDeLAnnee(2027, LE_15_JUILLET, 'tresorerie', l2)).toEqual([])
+  })
+
+  it('baissé : un premier relevé contrôlé du 15 mars n’attend qu’avril et la suite', () => {
+    faux.parCompte = false
+    const lignes = mensuels('cb-1', '2027-01', '2027-07')
+    const periodes: Periode[] = [['2027-03-15', '2027-03-31'], ...mensuelles('2027-04', '2027-05')]
+    const l2 = lecture([PRINCIPAL], lignes, releves('cb-1', periodes, lignes))
+    expect(moisNonRecusDeLAnnee(2027, LE_15_JUILLET, 'tresorerie', l2)).toEqual(['2027-06'])
+  })
+
+  it('sans aucun relevé contrôlé : rien ne s’attend, rien ne se nomme', () => {
+    faux.parCompte = true
+    const sans = lecture([PRINCIPAL], mensuels('cb-1', '2027-01', '2027-07'), [])
+    expect(moisNonRecusDeLAnnee(2027, LE_15_JUILLET, 'tresorerie', sans)).toEqual([])
+    faux.parCompte = false
+    expect(moisNonRecusDeLAnnee(2027, LE_15_JUILLET, 'tresorerie', sans)).toEqual([])
+  })
+
+  it('la phrase : rien quand tout est couvert ; sinon les mois en mots, au singulier comme au pluriel, sans tutoiement', () => {
+    expect(phraseDesMoisNonRecusDuRepere(2027, [])).toBeNull()
+    expect(phraseDesMoisNonRecusDuRepere(2027, ['2027-04'])).toBe('Un mois de 2027 n’est pas couvert par un relevé contrôlé (avril 2027) : '
+      + 'ses recettes ne se comptent pas, et un repère calculé maintenant serait enregistré trop bas. Importez ce relevé dans l’onglet '
+      + 'Banque avant de calculer, ou saisissez à la main les chiffres de la 2035 déposée.')
+    const p = phraseDesMoisNonRecusDuRepere(2027, ['2027-01', '2027-02', '2027-04']) as string
+    expect(p).toMatch(/^Des mois de 2027 ne sont pas couverts par un relevé contrôlé \(janvier 2027 à février 2027, avril 2027\) : leurs recettes/)
+    expect(p).toMatch(/Importez ces relevés/)
+    expect(p).not.toMatch(/\b(tu|ton|ta|tes|toi)\b/i)
   })
 })

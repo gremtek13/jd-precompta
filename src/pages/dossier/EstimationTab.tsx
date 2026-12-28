@@ -36,8 +36,8 @@ import {
 import { PROJECTION_ATTEND_LE_RELEVE_PREVUE } from '../../lib/projectionAttendLeReleveDrapeau'
 import {
   PROJECTION_AVANT_LES_RELEVES, PROJECTION_SANS_RELEVE_CONTROLE, PROJECTION_SANS_RELEVES_LUS, aLaDateDeLaBorne, attenteDeLaProjection,
-  dernierJourCouvertDeLaProjection, phraseDeLaBorneAuCabinet, phraseDeLAttenteAuCabinet,
-  phraseDesComptesSansReleveAuCabinet,
+  dernierJourCouvertDeLaProjection, moisNonRecusDeLAnnee, phraseDeLaBorneAuCabinet, phraseDeLAttenteAuCabinet,
+  phraseDesComptesSansReleveAuCabinet, phraseDesMoisNonRecusDuRepere,
 } from '../../lib/projectionAttendLeReleve'
 import { lireLesMoisRecusDuReleve, type MoisRecus } from '../../lib/exportParPeriodeLecture'
 import { MOTIF_DES_PARTS_PERSONNELLES, partsPersonnellesPourLesMoteurs, phraseDesPartsNonPartagees } from '../../lib/partsPersonnellesDesMoteurs'
@@ -330,6 +330,10 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
   const anneeDuDetail = parseInt(anneeACalculer, 10)
   const fraisSansPoste = ecrituresDuDetail === null || !anneeDuDetail ? []
     : fraisSansPosteDeLAnnee(categories, anneeDuDetail, plan, ecrituresDuDetail)
+  // estimation-tab#2 : les mois finis de l'année à calculer que le relevé ne couvre pas, dits AVANT le clic — un avertissement, le
+  // calcul reste offert (la saisie à la main de la 2035 déposée aussi).
+  const avisDesMoisNonRecus = !anneeDuDetail || !moisRecusDuDossier?.ok ? null
+    : phraseDesMoisNonRecusDuRepere(anneeDuDetail, moisNonRecusDeLAnnee(anneeDuDetail, aujourdHuiAParis(), modeComptable, moisRecusDuDossier))
 
   // Préremplit le formulaire de saisie manuelle depuis une ancienne 2035 (PDF) plutôt que d'obliger à
   // ressaisir les chiffres à la main — jamais un enregistrement automatique, juste un préremplissage
@@ -800,6 +804,9 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
             ({ecrituresIncompletes}). Un détail calculé sans elles oublierait les frais que la banque retient sur leurs
             encaissements. Rechargez la page — la saisie à la main reste possible ci-dessous.
           </p>
+        )}
+        {calculDuCaSuspendu === null && avisDesMoisNonRecus !== null && (
+          <p className="muted" style={{ marginTop: -8 }} data-testid="mois-non-recus-du-repere">{avisDesMoisNonRecus}</p>
         )}
         {lectureIncomplete === null && fraisSansPoste.length > 0 && (
           <div style={{ marginTop: -8, marginBottom: 16 }}>
