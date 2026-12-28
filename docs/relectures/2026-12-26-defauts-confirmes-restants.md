@@ -14,8 +14,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
   Correction proposée : Dans mouvementsEnTrop, quand `autreReleve` n'est pas nul et qu'il a été importé après, ne pas offrir le retrait si l'autre relevé ne tiendrait plus sans ce mouvement. Il faut pour cela recalculer, sur les lignes lues, l'écart de l'autre relevé (somme de ses mouvements en base moins celle de son fichier). Si cet écart est nul avant et deviendrait non nul après le retrait, le retrait se refuse en disant que le…
 - **rapprochement-moteur#2** (mineur, en partie corrigé le 28/12/2026 : un HT égal au TTC suit le TTC aligné) — `src/lib/alignementBanque.ts:142` — La TVA non lue, un HT qui diffère du TTC reste celui du document ; à une TVA de moins de 2 % (2,1 %), il peut dépasser le TTC aligné
   Correction proposée : à trancher (ALIGN-HT-Q1) : tirer la TVA de l'écart entre le TTC et le HT du document, ou ne pas aligner la pièce.
-- **jumeaux-import#1** (mineur) — `src/lib/jumeauxALImport.ts:190` — Le choix du cabinet sur un jumeau se retourne quand le compte du relevé change (ou que la nature du jumeau change) après qu'il a coché ou décoché une case
-  Correction proposée : Vider `jumeauxChanges` au changement de `compteImport`, par exemple dans le onChange du sélecteur (ligne 4316) ou par un effet sur l'identifiant du compte importé.
 
 ## Sauvegarde, restauration, suppression d'un dossier
 

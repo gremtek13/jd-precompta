@@ -20,7 +20,7 @@ import {
 } from '../../lib/importReleve'
 import {
   JUMEAUX_A_L_IMPORT_PREVUS, ligneDUnJumeau, partagerAvecLesJumeaux, periodesDesRelevesQuiTiennent, phraseDesJumeaux, phraseDesJumeauxRetenus,
-  rangsChanges,
+  rangsDesChoix,
   type JumeauALImport, type PartageAvecLesJumeaux,
 } from '../../lib/jumeauxALImport'
 import { extractPdfLignes } from '../../lib/pdfText'
@@ -235,14 +235,17 @@ function partDuPartage(partage: Pick<PartageAvecLesJumeaux<{ date: string }, unk
 // LE PARTAGE D'UN FICHIER CONTRE LE RELEVÉ DU COMPTE, celui de l'aperçu et celui de l'import. Drapeau `JUMEAUX_A_L_IMPORT_PREVUS`
 // (levé le 20/12/2026) baissé : le dédoublonnage d'hier (`partagerParMultiplicite`), sans aucun jumeau. Levé : les jumeaux d'un même mouvement entré
 // sous un autre format (lib/jumeauxALImport.ts), les probables retenus sauf ceux que le cabinet coche, les possibles importés
-// sauf ceux qu'il décoche — `changees` garde son choix par l'objet de l'opération de l'APERÇU (`apercu`), dont `fichier` suit
-// l'ordre (l'import CSV en recopie chaque opération dans une ligne à insérer, au même rang).
+// sauf ceux qu'il décoche — `choix` garde ce qu'il a voulu (importer ou non) par l'objet de l'opération de l'APERÇU (`apercu`),
+// dont `fichier` suit l'ordre (l'import CSV en recopie chaque opération dans une ligne à insérer, au même rang). Un choix, et non
+// le fait d'avoir changé le défaut : sous une autre nature du jumeau, la case reste ce que le cabinet a coché (jumeaux-import#1).
 function partageDuFichier<T extends MouvementSigne>(
   fichier: readonly T[], apercu: readonly object[], existantes: readonly LigneBancaire[], couvertes: readonly PeriodeCouverte[],
-  changees: ReadonlySet<object>,
+  choix: ReadonlyMap<object, boolean>,
 ): PartageAvecLesJumeaux<T, LigneBancaire> {
   if (!JUMEAUX_A_L_IMPORT_PREVUS) return { ...partagerParMultiplicite(fichier, existantes), jumeaux: [], retenus: 0 }
-  return partagerAvecLesJumeaux(fichier, existantes, couvertes, rangsChanges(apercu, changees))
+  const parDefaut = partagerAvecLesJumeaux(fichier, existantes, couvertes, new Set())
+  const rangs = rangsDesChoix(parDefaut.jumeaux, apercu, choix)
+  return rangs.size === 0 ? parDefaut : partagerAvecLesJumeaux(fichier, existantes, couvertes, rangs)
 }
 // Le refus d'un fichier dont rien n'entrerait : les mots que l'import disait après le clic. `aucune` : rien à lire du tout.
 function refusDeLaPart(part: PartDeLImport, frontiere: string | null, aucune: string): string | null {
@@ -3451,7 +3454,7 @@ const UTF16_ANNONCE: Partial<Record<EncodageDuReleve, string>> = {
 // déjà au relevé qu'elle retrouve, sous une case — décochée pour un jumeau probable (« Importer quand même »), cochée pour un
 // possible (« Importer ») —, que le cabinet change ligne par ligne. Rien sans jumeau (et toujours rien, drapeau baissé).
 function JumeauxDuFichier({ jumeaux, onBasculer }: {
-  jumeaux: readonly JumeauALImport<MouvementSigne & object, LigneBancaire>[]; onBasculer: (operation: object) => void
+  jumeaux: readonly JumeauALImport<MouvementSigne & object, LigneBancaire>[]; onBasculer: (operation: object, importee: boolean) => void
 }) {
   const phrase = phraseDesJumeaux(jumeaux)
   if (phrase === null) return null
@@ -3462,7 +3465,7 @@ function JumeauxDuFichier({ jumeaux, onBasculer }: {
         {jumeaux.map((j) => (
           <li key={j.rang} style={{ marginBottom: 6 }}>
             <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-              <input type="checkbox" checked={j.importee} onChange={() => onBasculer(j.operation)} />
+              <input type="checkbox" checked={j.importee} onChange={() => onBasculer(j.operation, j.importee)} />
               <span><strong>{j.nature === 'probable' ? 'Importer quand même' : 'Importer'}</strong> — {ligneDUnJumeau(j)}</span>
             </label>
           </li>
@@ -3716,13 +3719,17 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   // cabinet a changé le défaut, par l'objet de l'aperçu (un autre fichier, un autre réglage refont les objets : le défaut revient).
   const couvertesDuCompte = useMemo(() => (JUMEAUX_A_L_IMPORT_PREVUS && COUVERTURE_RELUE_PREVUE && controlesDuCompte !== null
     ? periodesDesRelevesQuiTiennent(controlesDuCompte, lignesDuCompte) : []), [controlesDuCompte, lignesDuCompte])
-  const [jumeauxChanges, setJumeauxChanges] = useState<ReadonlySet<object>>(() => new Set())
-  function basculerUnJumeau(operation: object) {
-    setJumeauxChanges((avant) => {
-      const apres = new Set(avant)
-      if (apres.has(operation)) apres.delete(operation)
-      else apres.add(operation)
-      return apres
+  // Le choix du cabinet sur chaque jumeau, gardé avec le compte du relevé pour lequel il a été fait (jumeaux-import#1) : sous un
+  // autre compte, le jumeau n'est plus le même mouvement en base, et le défaut revient.
+  const cleDesJumeaux = compteEcrit ?? compteImport.cas
+  const [choixDesJumeaux, setChoixDesJumeaux] = useState<{ cle: string; choix: ReadonlyMap<object, boolean> }>(() => ({ cle: '', choix: new Map() }))
+  const jumeauxChoisis = useMemo(() => (choixDesJumeaux.cle === cleDesJumeaux ? choixDesJumeaux.choix : new Map<object, boolean>()),
+    [choixDesJumeaux, cleDesJumeaux])
+  function basculerUnJumeau(operation: object, importee: boolean) {
+    setChoixDesJumeaux((avant) => {
+      const choix = new Map(avant.cle === cleDesJumeaux ? avant.choix : [])
+      choix.set(operation, !importee)
+      return { cle: cleDesJumeaux, choix }
     })
   }
 
@@ -3922,8 +3929,8 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   // Avant l'import : ce qui s'importerait vraiment (le relevé en base retiré, par multiplicité), et les relevés déjà
   // importés dont la période le recouvre.
   const partageCsv = useMemo(() => (operationsDuFichier
-    ? partageDuFichier(operationsDuFichier, operationsDuFichier, lignesDuCompte, couvertesDuCompte, jumeauxChanges) : null),
-  [operationsDuFichier, lignesDuCompte, couvertesDuCompte, jumeauxChanges])
+    ? partageDuFichier(operationsDuFichier, operationsDuFichier, lignesDuCompte, couvertesDuCompte, jumeauxChoisis) : null),
+  [operationsDuFichier, lignesDuCompte, couvertesDuCompte, jumeauxChoisis])
   const recouvrementsCsv = useMemo(() => {
     if (!partageCsv) return []
     return recouvrements(partageCsv.nouvelles.map((o) => o.date), lignesDuCompte)
@@ -3946,8 +3953,8 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   // qui part reste ce qui est montré.
   const lecturePdf = useMemo(() => (pdfRows ? operationsDuPdf(pdfRows, jourDeParis) : null), [pdfRows, jourDeParis])
   const partagePdf = useMemo(() => (lecturePdf
-    ? partageDuFichier(lecturePdf.operations, lecturePdf.operations, lignesDuCompte, couvertesDuCompte, jumeauxChanges) : null),
-  [lecturePdf, lignesDuCompte, couvertesDuCompte, jumeauxChanges])
+    ? partageDuFichier(lecturePdf.operations, lecturePdf.operations, lignesDuCompte, couvertesDuCompte, jumeauxChoisis) : null),
+  [lecturePdf, lignesDuCompte, couvertesDuCompte, jumeauxChoisis])
   const recouvrementsPdf = useMemo(() => {
     if (!partagePdf) return []
     return recouvrements(partagePdf.nouvelles.map((r) => r.date), lignesDuCompte)
@@ -4162,7 +4169,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
 
       // Par multiplicité (`partagerParMultiplicite`) : deux opérations identiques du même relevé s'importent toutes deux.
       // Les jumeaux (lib/jumeauxALImport.ts) : ceux que l'aperçu a montrés, le choix du cabinet compris ; drapeau baissé, aucun.
-      const { nouvelles, dejaPresentes: doublons, retenus: jumeauxRetenus } = partageDuFichier(operations, operations, lignesDuCompte, couvertesDuCompte, jumeauxChanges)
+      const { nouvelles, dejaPresentes: doublons, retenus: jumeauxRetenus } = partageDuFichier(operations, operations, lignesDuCompte, couvertesDuCompte, jumeauxChoisis)
       const aInserer = nouvelles.filter((r) => !estFigee(r.date, frontiere))
       const figees = nouvelles.length - aInserer.length
       if (aInserer.length === 0) {
@@ -4208,7 +4215,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       setNomDuPdf(null)
       setEmpreinteDuPdf(null)
       setReponseDeLaConvention(null)
-      setJumeauxChanges(new Set())
+      setChoixDesJumeaux({ cle: '', choix: new Map() })
       // Le relevé est importé : le compte choisi l'était pour lui seul, le suivant se choisit de nouveau.
       setCompteChoisi(null)
       setRelectureDesComptes((n) => n + 1)
@@ -4281,7 +4288,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       // deux opérations identiques du même relevé (deux passages à la pharmacie le même jour) s'importent toutes deux.
       // Les jumeaux (lib/jumeauxALImport.ts) : ceux que l'aperçu a montrés, le choix du cabinet compris (`toInsert` suit l'ordre des
       // opérations de l'aperçu) ; drapeau baissé, aucun.
-      const { nouvelles, dejaPresentes: doublons, retenus: jumeauxRetenus } = partageDuFichier(toInsert, operations, lignesDuCompte, couvertesDuCompte, jumeauxChanges)
+      const { nouvelles, dejaPresentes: doublons, retenus: jumeauxRetenus } = partageDuFichier(toInsert, operations, lignesDuCompte, couvertesDuCompte, jumeauxChoisis)
       const aInserer = nouvelles.filter((l) => !estFigee(l.date, frontiere))
       const figees = nouvelles.length - aInserer.length
       if (aInserer.length === 0) {
@@ -4314,7 +4321,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       setEmpreinteDuCsv(null)
       setReponseDeLaConvention(null)
       setReponseDeLOuverture(null)
-      setJumeauxChanges(new Set())
+      setChoixDesJumeaux({ cle: '', choix: new Map() })
       setCompteChoisi(null)
       setRelectureDesComptes((n) => n + 1)
       onImported()

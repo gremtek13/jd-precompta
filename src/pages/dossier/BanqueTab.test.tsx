@@ -9711,6 +9711,72 @@ describe('BanqueTab — import : les jumeaux d’un mouvement entré sous un aut
     expect(inserees()).toEqual(['PRLV SEPA URSSAF FICTIVE COTISAT', 'VIR CLIENT DUPONT'])
   })
 
+  // jumeaux-import#1 (relecture adverse du 26/12/2026) : le choix du cabinet gardé comme « changé » se retournait quand le compte du
+  // relevé changeait. Juin contrôlé sous le compte principal (le prélèvement de l'Urssaf y est un jumeau probable) ; le même
+  // prélèvement au relevé du second compte, sans contrôle (un jumeau seulement possible, coché d'emblée).
+  it('levé : le compte du relevé changé après une case cochée, la case du jumeau reprend le défaut du nouveau compte', async () => {
+    enBase()
+    drapeauDeLaCouverture.leve = true
+    drapeauDesJumeaux.leve = true
+    drapeauDesComptes.leve = true
+    const compte = (id: string, libelle: string, principal: boolean) => ({ id, libelle, principal, fin_d_identifiant: null,
+      compte: principal ? null : '512100', compte_propre_depuis: principal ? null : '2025-01-01', ouvert_le: null, clos_le: null })
+    faux.comptesBancaires = [compte('cb-p', 'Compte principal', true), compte('cb-s', 'Compte pro bis', false)]
+    faux.lignes = [
+      ...faux.lignes.map((l) => ({ ...l, compte_bancaire_id: 'cb-p' })),
+      ligneDeTest({ id: 'urssaf-bis', compte_bancaire_id: 'cb-s', date: '2025-06-05', libelle: 'PRLV SEPA URSSAF FICTIVE COTISATIONS PROVISIONNELLES', montant: -900, source_fichier: 'releve-bis.csv' }),
+    ]
+    faux.controlesReleves = [{ ...JUIN, compte_bancaire_id: 'cb-p' }]
+    rendre()
+    const champ = document.querySelector('input[type=file][accept^=".csv,text/csv"]') as HTMLInputElement
+    await act(async () => { fireEvent.change(champ, { target: { files: [new File([CSV], 'releve-juin-bis.csv', { type: 'text/csv' })] } }) })
+    const liste = await screen.findByLabelText('Compte bancaire dont ce relevé est l’extrait')
+    await act(async () => { fireEvent.change(liste, { target: { value: 'cb-p' } }) })
+    const probable = await screen.findByRole('checkbox', { name: /^Importer quand même — 05\/06\/2025/ }) as HTMLInputElement
+    expect(probable.checked).toBe(false)
+    await act(async () => { fireEvent.click(probable) })
+    expect((screen.getByRole('checkbox', { name: /^Importer quand même — 05\/06\/2025/ }) as HTMLInputElement).checked).toBe(true)
+    // Sous le second compte, le même prélèvement n'est qu'un jumeau possible : coché d'emblée, et il le reste.
+    await act(async () => { fireEvent.change(liste, { target: { value: 'cb-s' } }) })
+    const possible = await screen.findByRole('checkbox', { name: /^Importer — 05\/06\/2025/ }) as HTMLInputElement
+    expect(possible.checked).toBe(true)
+    // Revenu au principal sans rien cocher sous l'autre, son choix pour ce compte revient : coché.
+    await act(async () => { fireEvent.change(liste, { target: { value: 'cb-p' } }) })
+    expect((await screen.findByRole('checkbox', { name: /^Importer quand même — 05\/06\/2025/ }) as HTMLInputElement).checked).toBe(true)
+    // Décoché sous le second compte, son choix vaut pour lui seul : le principal reprend son défaut.
+    await act(async () => { fireEvent.change(liste, { target: { value: 'cb-s' } }) })
+    await act(async () => { fireEvent.click(screen.getByRole('checkbox', { name: /^Importer — 05\/06\/2025/ })) })
+    expect((screen.getByRole('checkbox', { name: /^Importer — 05\/06\/2025/ }) as HTMLInputElement).checked).toBe(false)
+    await act(async () => { fireEvent.change(liste, { target: { value: 'cb-p' } }) })
+    expect((await screen.findByRole('checkbox', { name: /^Importer quand même — 05\/06\/2025/ }) as HTMLInputElement).checked).toBe(false)
+  })
+
+  it('levé : un choix fait sous un compte ne passe pas à un autre où le jumeau est aussi probable', async () => {
+    enBase()
+    drapeauDeLaCouverture.leve = true
+    drapeauDesJumeaux.leve = true
+    drapeauDesComptes.leve = true
+    const compte = (id: string, libelle: string, principal: boolean) => ({ id, libelle, principal, fin_d_identifiant: null,
+      compte: principal ? null : '512100', compte_propre_depuis: principal ? null : '2025-01-01', ouvert_le: null, clos_le: null })
+    faux.comptesBancaires = [compte('cb-p', 'Compte principal', true), compte('cb-s', 'Compte pro bis', false)]
+    // Juin sous les deux comptes, contrôlé sous chacun : le prélèvement de l'Urssaf y est un jumeau probable des deux côtés.
+    faux.lignes = [
+      ...faux.lignes.map((l) => ({ ...l, compte_bancaire_id: 'cb-p' })),
+      ...faux.lignes.map((l) => ({ ...l, id: `${l.id}-bis`, compte_bancaire_id: 'cb-s', source_fichier: 'releve-bis.csv' })),
+    ]
+    faux.controlesReleves = [{ ...JUIN, compte_bancaire_id: 'cb-p' },
+      { ...JUIN, id: 'controle-juin-bis', compte_bancaire_id: 'cb-s', source_fichier: 'releve-bis.csv' }]
+    rendre()
+    const champ = document.querySelector('input[type=file][accept^=".csv,text/csv"]') as HTMLInputElement
+    await act(async () => { fireEvent.change(champ, { target: { files: [new File([CSV], 'releve-juin-bis.csv', { type: 'text/csv' })] } }) })
+    const liste = await screen.findByLabelText('Compte bancaire dont ce relevé est l’extrait')
+    await act(async () => { fireEvent.change(liste, { target: { value: 'cb-p' } }) })
+    await act(async () => { fireEvent.click(await screen.findByRole('checkbox', { name: /^Importer quand même — 05\/06\/2025/ })) })
+    expect((screen.getByRole('checkbox', { name: /^Importer quand même — 05\/06\/2025/ }) as HTMLInputElement).checked).toBe(true)
+    await act(async () => { fireEvent.change(liste, { target: { value: 'cb-s' } }) })
+    expect((await screen.findByRole('checkbox', { name: /^Importer quand même — 05\/06\/2025/ }) as HTMLInputElement).checked).toBe(false)
+  })
+
   it('levé : un fichier dont tout est déjà au relevé se refuse avant le clic, et le dit', async () => {
     enBase()
     drapeauDeLaCouverture.leve = true
