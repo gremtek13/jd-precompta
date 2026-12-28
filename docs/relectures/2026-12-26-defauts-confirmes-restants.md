@@ -44,10 +44,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
 
 ## Clôture, validation, Vue d'ensemble
 
-- **cloture-tab#1** (important) — `src/pages/dossier/useClotureDuDossier.ts:836` — Quand la lecture des à-nouveaux échoue, chaque bien repris est dit « justificatif supprimé », avec le conseil de le retirer du registre
-  Correction proposée : Dans le crochet, laisser amortissementsSansJustificatif vide tant que la lecture des à-nouveaux n'est pas complète : un drapeau `ouvertureIncomplete` tiré de lectureOuverture.complete. Variante : dans ClotureTab, ne monter la carte que si `ecrituresIncompletes === null`, et dire sinon que la vérification attend la lecture de la reprise.
-- **immobilisations#1** (mineur) — `src/pages/dossier/ImmobilisationsTab.tsx:546` — Quand la lecture de l'ouverture échoue, un bien repris sans pièce passe pour un « justificatif supprimé », et « Retirer » reste offert avec une confirmation fausse
-  Correction proposée : Retenir l'ouverture « non lue » quand `!lectureOuverture.complete`. Dans ce cas, ne poser ni « Justificatif supprimé » ni « Bien repris, sans pièce » sur un bien sans pièce. Dans retirer, taire la nature du bien (« sa nature n'a pas pu être lue ») comme le fait déjà la phrase des dotations.
 - **cloture-tab#2** (mineur) — `src/pages/dossier/ClotureTab.tsx:1595` — Les pièces à valider lues en partie sont comptées à l'écran comme si elles étaient lues en entier (DAS2, doublons probables)
   Correction proposée : Rendre du crochet un drapeau de lecture complète des pièces à valider, ou le motif de lectureAValider. Puis passer `null` à piecesAValiderSousLaDas2 quand elle est partielle, et ne pas dire de doublon probable sur une pile partielle (ou le signaler).
 - **cloture-tab#3** (mineur) — `src/pages/dossier/useClotureDuDossier.ts:195` — La relecture des saisies de la 2035-E ne prend pas de numéro : sous « Toutes », une relecture plus lente efface la saisie qu'une autre carte vient d'enregistrer

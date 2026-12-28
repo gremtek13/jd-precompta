@@ -564,6 +564,23 @@ describe('ImmobilisationsTab — une immobilisation dont le justificatif a été
     await screen.findByRole('table', { name: 'Registre des immobilisations' })
     expect(screen.queryAllByText('Justificatif supprimé')).toHaveLength(0)
   })
+
+  // immobilisations#1 (relecture du 26/12/2026) : un bien sans pièce est repris ou a perdu son justificatif selon l'ouverture, et
+  // seulement elle. Lue en partie, aucune des deux pastilles ne se pose, et « Retirer » ne dit pas ce qu'il ne sait pas.
+  it('sur une ouverture lue en partie, ne dit ni « Justificatif supprimé » ni « Bien repris », et la confirmation tait la nature du bien', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    poser([immobilisation({ piece_id: null, date_acquisition: '2024-03-01' })], { ouverture: '2025-01-01' })
+    faux.muetApres = { a_nouveaux: 0 }
+    monter()
+    await screen.findByRole('table', { name: 'Registre des immobilisations' })
+    expect(screen.queryAllByText('Justificatif supprimé')).toHaveLength(0)
+    expect(screen.queryAllByText('Bien repris, sans pièce')).toHaveLength(0)
+
+    fireEvent.click(within(registre().getByText('Ordinateur').closest('tr')!).getByRole('button', { name: 'Retirer' }))
+    const message = String(confirm.mock.calls[0][0])
+    expect(message).toMatch(/sa nature n’a pas pu être lue/)
+    expect(message).not.toMatch(/justificatif a déjà été supprimé|redevient une charge courante|balance reprise garde/)
+  })
 })
 
 // LE RETRAIT PASSE PAR LA BASE, ET LA CONFIRMATION NOMME CE QUI PART. « La pièce redevient une charge courante
