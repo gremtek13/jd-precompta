@@ -15,11 +15,10 @@ import { messageErreur } from './messageErreur'
 // Aucun remède n'est inventé : il n'y en avait pas avant la 76. La phrase dit ce qui attend, et ce que le geste a laissé.
 // DEPUIS LA 76 (25/12/2026) : ce refus ne vient plus des gestes de l'écran, qui compose la règle de la base (établi sur une
 // copie de la réplique munie des 76 et 75 : outils/repetition/enBase.mts, 12p et 12q, et deuxComptesEnBase.mts, aucun refus). Il
-// ne viendrait plus que de deux façons : le retour de la 76 joué — la phrase redevient vraie —, ou une liste des comptes lue
-// avant qu'une autre session change le `compte_propre_depuis` d'un compte — la base accepte alors ce 512, mais pas pour ce
-// mouvement, et la phrase « n’accepte pas encore … elle attend une mise à jour de l’application » serait fausse. Le module reste
-// en place, sa phrase inchangée : la garder (le filet du retour), la réécrire pour le second cas ou retirer le module est une
-// décision du cabinet.
+// ne viendrait plus que de deux façons : le retour de la 76 joué, ou une liste des comptes lue avant qu'une autre session change
+// le `compte_propre_depuis` d'un compte — la base accepte alors ce 512, mais pas pour ce mouvement. BANQUEPROPRE-MSG-Q1 (A),
+// tranchée par le cabinet le 27/12/2026 : la phrase dit ce second cas, le seul qui reste possible sans retour — les comptes du
+// dossier ont changé depuis la lecture, rechargez la page —, et le geste qui, la page rechargée, écrit ce qui manque.
 
 /** La forme du refus de `garder_comptes_des_pieces`, au caractère près (supabase/schema/20261110143003_regler_le_plan_du_dossier.sql). */
 const FORME_DU_REFUS = /^Une ligne de pièce au compte « ([^»]+) » : sous cette racine, le plan de ce dossier tient le rôle « ([^»]+) » au compte « ([^»]+) »\.$/
@@ -38,10 +37,11 @@ export function compteRefuseDeLaBanquePropre(erreur: unknown, banques: BanquesDu
   return null
 }
 
-/** Ce qui attend, en une proposition : le compte refusé, et la mise à jour qu'il attend. */
+/** Ce qui s'est passé, en une proposition : le compte refusé, et la lecture des comptes que la page doit refaire. */
 function causeDuRefus(compte: string): string {
-  return `la base n’accepte pas encore une ligne de banque au compte « ${compte} », le compte propre du compte bancaire qui a payé `
-    + 'cette pièce : elle attend une mise à jour de l’application'
+  return `la base refuse une ligne de banque au compte « ${compte} », le compte propre du compte bancaire qui a payé cette pièce : `
+    + 'les comptes bancaires du dossier ont changé depuis la lecture de cette page (la date depuis laquelle un compte tient son propre '
+    + 'compte du plan) ; rechargez la page'
 }
 
 /** « Générer les écritures manquantes » : toutes les lignes partent d'un seul envoi, et ce refus les retient toutes. */
@@ -51,12 +51,12 @@ export function phraseDuRefusALaGeneration(erreur: unknown, banques: BanquesDuDo
     : `Rien n’a été écrit : ${causeDuRefus(compte)}. Les écritures partant ensemble, celles des autres pièces de ce clic sont retenues avec elle.`
 }
 
-/** « Régénérer », l'écriture d'avant déjà retirée : la pièce reste sans écriture, et retient « Générer » jusque-là. */
+/** « Régénérer », l'écriture d'avant déjà retirée : la pièce reste sans écriture, que « Générer » écrira la page rechargée. */
 export function phraseDuRefusALaRegeneration(erreur: unknown, banques: BanquesDuDossier): string | null {
   const compte = compteRefuseDeLaBanquePropre(erreur, banques)
   return compte === null ? null
     : `L’écriture d’avant de cette pièce est retirée, mais la nouvelle n’a pas pu s’écrire : ${causeDuRefus(compte)}. L’écran est relu : `
-      + 'cette pièce reste sans écriture jusque-là, et « Générer les écritures manquantes » est retenu avec elle.'
+      + 'cette pièce reste sans écriture ; la page rechargée, « Générer les écritures manquantes » l’écrira.'
 }
 
 /** « Associer » : le rapprochement est enregistré, seule l'écriture de banque (contrepartie, ou règlement en engagement) manque. */
