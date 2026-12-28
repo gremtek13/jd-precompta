@@ -1,4 +1,4 @@
-import type { ConventionDuSolde } from './couvertureRelue'
+import { relireLesControles, type ConventionDuSolde } from './couvertureRelue'
 import { formatDate, formatMoney } from './format'
 import { apparierLesPlusProches } from './libellesDesJumeaux'
 import { accorderLeGroupe } from './pluriel'
@@ -139,6 +139,8 @@ export type ControleDuRemede = Pick<ControleReleveBancaire, 'id' | 'compte_banca
  *  autre relevé contrôlé. */
 export type AutreReleveDuRemede = Pick<ControleReleveBancaire,
   'id' | 'compte_bancaire_id' | 'source_fichier' | 'periode_debut' | 'periode_fin' | 'coherent' | 'created_at' | 'convention_du_solde'>
+  // Ses deux soldes et la somme de son fichier, pour juger s'il tient encore (remede-releve#1) ; absents, il ne se relit pas.
+  & Partial<Pick<ControleReleveBancaire, 'solde_initial' | 'solde_final' | 'somme_mouvements'>>
 
 /** Un mouvement de la période du relevé que son import n'a pas écrit, ce qui le désigne, et ce qui en retient le retrait. */
 export interface MouvementEnTrop<M extends MouvementDuRemede = MouvementDuRemede> {
@@ -211,6 +213,29 @@ function autreReleveDe(ligne: MouvementDuRemede, controle: ControleDuRemede, con
     const p = periodeCouverte(k, k.convention_du_solde === 'veille_au_soir' ? 'veille_au_soir' : 'matin')
     return p !== null && ligne.date >= p.debut && ligne.date <= p.fin
   }) ?? null
+}
+
+/**
+ * Ce que le retrait d'un mouvement ferait à l'AUTRE relevé contrôlé dont il fait partie, importé après celui-ci (relecture adverse
+ * du 26/12/2026, remede-releve#1) : `casse` quand cet autre relevé TIENT sur les mouvements de son compte (lib/couvertureRelue.ts,
+ * sous sa convention ; inconnue, sous l'une ou l'autre) et que le mouvement est dans les jours qu'il couvre — deux relevés qui se
+ * recouvrent datent autrement une même opération, présente une seule fois en base, et le retrait l'aurait effacée ; `illisible`
+ * quand ses soldes ou sa somme n'ont pas été lus ; `libre` quand il ne tient déjà plus (l'opération est entrée deux fois, son
+ * retrait peut le faire tenir) ou ne la couvre pas.
+ */
+function effetSurLAutreReleve(
+  ligne: MouvementDuRemede, autre: AutreReleveDuRemede, controles: readonly AutreReleveDuRemede[], lignes: readonly MouvementDuRemede[],
+): 'casse' | 'illisible' | 'libre' {
+  const duCompte = controles.filter((k) => k.compte_bancaire_id === autre.compte_bancaire_id)
+  const mouvements = lignes.filter((l) => l.compte_bancaire_id === autre.compte_bancaire_id)
+  const relu = relireLesControles(duCompte, mouvements).find((r) => r.controle === autre)
+  if (relu === undefined || (!relu.tient && relu.raison === 'lecture_incomplete')) return 'illisible'
+  const couvre = (r: ReturnType<typeof relireLesControles>[number]) =>
+    r.tient && r.couvre !== null && ligne.date >= r.couvre.debut && ligne.date <= r.couvre.fin && centimes(ligne.montant) !== 0
+  if (relu.tient || relu.raison !== 'convention_inconnue') return couvre(relu) ? 'casse' : 'libre'
+  const essais = (['matin', 'veille_au_soir'] as const)
+    .map((convention) => relireLesControles([{ ...autre, convention_du_solde: convention }], mouvements)[0])
+  return essais.some(couvre) ? 'casse' : 'libre'
 }
 
 /** L'autre relevé a été importé avant celui-ci (un instant illisible : on le suppose, du côté qui retient). */
@@ -323,7 +348,7 @@ export function mouvementsEnTrop<M extends MouvementDuRemede, C extends Controle
       ligne, jumeau, libelleCompatible, fichierConcorde, importeApres,
       feraitTenir: centimes(ligne.montant) === releve.ecartCentimes,
       refus: refusDuRetrait(ligne, jumeau, libelleCompatible, fichierConcorde, importeApres, citations, frontiere,
-        autreReleveDe(ligne, controle, controles), controle),
+        autreReleveDe(ligne, controle, controles), controle, controles, lignes),
     }
   })
   // REMEDE-Q2 (A) : parmi ceux qu'une preuve désigne et que rien ne retient, le retrait ne s'offre que s'il rapproche l'écart de
@@ -362,6 +387,7 @@ export function rapprocheLEcart(montant: number, ecartCentimes: number): boolean
 function refusDuRetrait(
   ligne: MouvementDuRemede, jumeau: MouvementDuRemede | null, libelleCompatible: boolean, fichierConcorde: boolean, importeApres: boolean | null,
   citations: CitationsDesMouvements | null, frontiere: string | null, autreReleve: AutreReleveDuRemede | null, controle: ControleDuRemede,
+  controles: readonly AutreReleveDuRemede[], lignes: readonly MouvementDuRemede[],
 ): string | null {
   if (frontiere !== null && ligne.date <= frontiere) return `L’exercice ${anneeDe(ligne.date)} est validé : ce mouvement ne se retire plus.`
   // Avant tout autre refus : défaire son rapprochement ne le rendrait pas retirable d'ici.
@@ -369,6 +395,17 @@ function refusDuRetrait(
     return `Il fait partie du relevé contrôlé « ${autreReleve.source_fichier ?? ''} », importé avant celui-ci : il ne se retire pas `
       + `d’ici. Si l’opération est entrée deux fois, c’est l’exemplaire de ce relevé-ci qui se retire, depuis la ligne de « ${
         autreReleve.source_fichier ?? ''} ».`
+  }
+  if (autreReleve !== null) {
+    const effet = effetSurLAutreReleve(ligne, autreReleve, controles, lignes)
+    if (effet === 'casse') {
+      return `Il fait partie du relevé contrôlé « ${autreReleve.source_fichier ?? ''} », importé après celui-ci, qui tient : le retirer `
+        + 'le ferait cesser de tenir. Ce peut être une opération réelle que les deux relevés datent autrement ; elle ne se retire pas d’ici.'
+    }
+    if (effet === 'illisible') {
+      return `Il fait partie du relevé contrôlé « ${autreReleve.source_fichier ?? ''} », importé après celui-ci, qui ne se relit pas en `
+        + 'entier : le retrait attend une relecture.'
+    }
   }
   if (estRapprocheOuClasse(ligne)) return 'Ce mouvement est rapproché ou classé : annulez d’abord son rapprochement.'
   if (ligne.id_externe !== null) return 'Ce mouvement vient de la connexion bancaire : la prochaine récupération le réimporterait.'
