@@ -32,8 +32,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
 
 ## Caisse, Estimation, assurance maladie
 
-- **noemie-ecran#1** (mineur) — `src/components/PaiementsAssuranceMaladie.tsx:106` — Sur un dossier que les seuls imports rendent éligible, une relecture qui échoue après un geste coupé retire la section, et avec elle le message « peut-être fait »
-  Correction proposée : Dans `SectionSelonLaRegle` (ou dans `Section` par le crochet), retenir par un useRef, pour le dossier courant, qu'une lecture a prouvé un import ('au-moins-un'). Garder alors l'offre tant qu'une lecture lue EN ENTIER ne rend pas 'aucun'. Une relecture en échec ou partielle ne démonte plus une section déjà montée.
 
 ## Laissés hors des corrections
 
