@@ -51,7 +51,7 @@ import {
   chargerInformationsDossier, enregistrerInformationsDossier, INFORMATIONS_PAS_ENCORE_RENSEIGNEES, PHRASE_DU_VEHICULE_DECLARE,
 } from '../../lib/informationsDossier'
 import {
-  IDENTITE_NON_ENREGISTREE, PHRASE_IDENTITE_LEGALE_NON_LUE, phraseIdentiteLegale,
+  IDENTITE_NON_ENREGISTREE, IDENTITE_RELUE, PHRASE_IDENTITE_LEGALE_NON_LUE, saisieRealignee, phraseIdentiteLegale,
   choixDeForme, colonnesEcrites, ecritureQuiPart, estEntrepreneurIndividuel, identiteDepuisLaReponse, identiteLegaleLue,
   phraseDuCapitalRemisANul, propositionDeDenomination, refusDeLIdentite, refusDeLaBase, REGLES_DU_CAPITAL, saisieDepuisLaLigne,
   type IdentiteRendue, type SaisieIdentite,
@@ -212,6 +212,17 @@ export default function InformationsTab({
   const [savingIdentite, setSavingIdentite] = useState(false)
   const [erreurIdentite, setErreurIdentite] = useState<string | null>(null)
   const [identiteEnregistree, setIdentiteEnregistree] = useState(false)
+  // Un refus sans ligne fait relire le dossier (informations-dossier#2) : la ligne d'où la saisie partait et la version d'alors se
+  // gardent ; la relecture revenue sous une autre version, les champs que le cabinet n'a pas retouchés reprennent la ligne relue
+  // (`saisieRealignee`), avant tout autre rendu — un second « Enregistrer » n'écrase plus ce qui a changé ailleurs.
+  const [aConfronter, setAConfronter] = useState<{ version: string | null; avant: SaisieIdentite } | null>(null)
+  if (aConfronter !== null && versionDuDossier !== aConfronter.version) {
+    const relue = saisieDepuisLaLigne(ligneLue)
+    setSaisie((s) => saisieRealignee(s, aConfronter.avant, relue))
+    setCapitalEnregistre(dossierCapital)
+    setAConfronter(null)
+    setErreurIdentite(IDENTITE_RELUE)
+  }
   // Le verrou d'exécution de l'identité, en `useRef` : `savingIdentite` ne prend effet qu'au rendu suivant, et deux clics du
   // même rendu écrivaient deux fois.
   const identiteEnCours = useRef(false)
@@ -322,6 +333,7 @@ export default function InformationsTab({
       }
       if (!data) {
         setErreurIdentite(IDENTITE_NON_ENREGISTREE)
+        setAConfronter({ version: versionDuDossier, avant: saisieDepuisLaLigne(ligneLue) })
         onDossierARelire()
         return
       }
