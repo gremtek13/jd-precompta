@@ -107,8 +107,11 @@ export function phraseDuDernierCouvert(dernierCouvert: string | null): string {
 export function phraseDeLAttenteAuCabinet(attente: Extract<AttenteDuReleve, { etat: 'attend' }>): string {
   return `La projection attend le relevé ${duMois(attente.mois, true)} : tant que ce mois n’est pas couvert par un relevé contrôlé, `
     + 'sur chaque compte bancaire qui l’attend, les recettes à ce jour seraient comptées trop bas, et la projection avec elles. '
-    + `${phraseDuDernierCouvert(attente.dernierCouvert)} Importez le relevé de ce mois dans l’onglet Banque ; s’il y est déjà, la carte `
-    + '« Un relevé ne tient plus depuis son import » dit pourquoi il ne compte pas.'
+    + `${phraseDuDernierCouvert(attente.dernierCouvert)} Importez le relevé de ce mois dans l’onglet Banque, avec son solde. S’il y est `
+    // estimation-tab#1 (relecture adverse du 26/12/2026) : un relevé importé sans son solde, ou sans contrôle, ne couvre aucun jour, et
+    // la carte « Un relevé ne tient plus » ne le montre pas — elle ne juge que les relevés contrôlés.
+    + 'déjà, importé sans son solde ou sans contrôle, il ne couvre aucun jour : réimportez-le avec son solde, ou importez ce relevé en PDF '
+    + 'ou en OFX contrôlé. S’il y est déjà contrôlé, la carte « Un relevé ne tient plus depuis son import » dit pourquoi il ne compte pas.'
 }
 
 /** L'onglet Estimation, le dossier sans aucun relevé contrôlé : la projection se calcule, et la phrase dit qu'elle n'attend rien. */

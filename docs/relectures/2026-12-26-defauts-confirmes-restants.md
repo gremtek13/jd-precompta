@@ -32,8 +32,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
 
 ## Caisse, Estimation, assurance maladie
 
-- **estimation-tab#1** (mineur) — `src/lib/projectionAttendLeReleve.ts:109` — Le remède de la projection suspendue renvoie à une carte qui n'apparaît pas quand le relevé du mois a été importé sans contrôle
-  Correction proposée : Compléter `phraseDeLAttenteAuCabinet` par une troisième cause : un relevé importé sans son solde, ou sans contrôle, ne couvre aucun jour ; il faut le réimporter avec son solde, ou importer un relevé PDF ou OFX contrôlé. Revoir de même `phraseDeLAttenteAuClient`.
 - **estimation-tab#2** (mineur) — `src/pages/dossier/EstimationTab.tsx:429` — Le repère calculé d'une année grave un chiffre d'affaires trop bas quand un mois de cette année n'est pas couvert par le relevé
   Correction proposée : En trésorerie, sous le bouton et avant le clic, nommer les mois de l'année à calculer que `moisRecusDuDossier.recu` ne reçoit pas, à partir du premier relevé contrôlé. C'est un avertissement, pas un refus.
 - **estimation-tab#3** (mineur) — `src/pages/dossier/VoletSocialCard.tsx:373` — Le volet social dit « Un montant ne peut pas être négatif » pour toute saisie refusée, même quand le refus a une autre cause
