@@ -10541,6 +10541,9 @@ export const SCENARIOS_RECEPTION_SOUS_L_AUTEUR: readonly Scenario[] = ([
           const fautes: string[] = []
           const flux = (c.flux as { id: string; deja_recue: boolean }[] | undefined) ?? []
           if (JSON.stringify(flux.map((f) => [f.id, f.deja_recue])) !== '[["achat-1",false]]') fautes.push(`flux rendus : ${r.texte.slice(0, 200)}`)
+          // Relecture adverse du 26/12/2026 (plateforme-agreee#2) : le nom du fichier de la plateforme, que B4RS-Q2 tait au client,
+          // partait au navigateur ; ni lui ni la direction ne sortent plus.
+          if (r.texte.includes('facture-fournisseur.xml') || flux.some((f) => 'nom' in f || 'direction' in f)) fautes.push(`le nom du fichier rendu : ${r.texte.slice(0, 200)}`)
           if (c.depuis !== null || 'autre_flux' in ((c.ecartes as object | undefined) ?? {})) fautes.push(`départ ou écarts : ${r.texte.slice(0, 200)}`)
           const where = (recherches[0] as { where?: Record<string, unknown> } | undefined)?.where
           if (JSON.stringify(where) !== '{"flowType":["SupplierInvoice"]}') fautes.push(`recherche demandée : ${JSON.stringify(recherches)}`)

@@ -130,8 +130,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
 
 ## Edge Functions et classification
 
-- **plateforme-agreee#2** (mineur) — `supabase/functions/plateforme-agreee/index.ts:4145` — lister_achats rend au navigateur du client le nom de chaque fichier de la plateforme, que B4RS-Q2 a décidé de lui taire
-  Correction proposée : Dans listerLesAchats, rendre `recherche.flux.map(({ nom: _nom, direction: _d, ...f }) => ({ ...f, deja_recue: recus.has(f.id) }))`. Rendre `nom` facultatif ou absent dans le type ListeDesAchats côté client.
 - **plateforme-agreee#1** (mineur) — `supabase/functions/plateforme-agreee/index.ts:4254` — recevoir_achat : un fichier déposé sans réponse du stockage n'est ni retiré ni compté (la règle corrigée dans receive-email le 19/12/2026, pas ici)
   Correction proposée : Sur `erreurOriginal`, quand l'échec est passager (le critère d'echecPassagerDuStockage, copié), appeler `retirerDeposes(c.admin, [cheminOriginal])` et rendre `fichiers_laisses`. Sur l'échec de la version lisible, retirer `[cheminOriginal, cheminLisible]` quand il est passager, sinon le seul original, et compter ce qui reste.
 - **extract-piece-1#1** (mineur) — `supabase/functions/extract-piece/index.ts:2012` — Les appels à Textract, à S3 et aux deux compteurs n'ont pas de délai par appel : un appel qui ne répond pas mène la requête jusqu'au mur de 150 s, sans réponse

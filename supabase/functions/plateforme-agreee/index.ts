@@ -4142,7 +4142,9 @@ async function listerLesAchats(c: ContexteDeLaReception, connexion: ConnexionLue
     hote,
     version: connexion.updated_at,
     depuis,
-    flux: recherche.flux.map((f) => ({ ...f, deja_recue: recus.has(f.id) })),
+    // Ni le nom ni la direction du flux (relecture adverse du 26/12/2026, B4RS-Q2 : « Taire le nom ») : la liste vient de la
+    // plateforme avant que l'acheteur soit vérifié, et son nom est souvent celui d'un fichier qui nomme une personne.
+    flux: recherche.flux.map(({ nom: _nom, direction: _direction, ...f }) => ({ ...f, deja_recue: recus.has(f.id) })),
     ecartes: { illisible: e.illisible, format: e.format, statut_inconnu: e.statut_inconnu, doublons: e.doublons },
     complete: recherche.complete,
     motif: recherche.motif,
