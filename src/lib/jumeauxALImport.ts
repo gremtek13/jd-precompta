@@ -237,6 +237,25 @@ export function phraseDesJumeauxRetenus(retenus: number): string | null {
   return accorderLeGroupe(retenus, 'opération[s] déjà au relevé sous un autre libellé, non importée[s]')
 }
 
+/**
+ * LE CHOIX DU CABINET SUR UN JUMEAU, GARDÉ COMME UN CHOIX (relecture adverse du 26/12/2026, jumeaux-import#1) : l'écran gardait le
+ * fait d'avoir changé le défaut ; quand la nature du jumeau changeait sous lui (un autre compte du relevé, une relecture), le
+ * défaut changeait, et la case cochée se retrouvait décochée. Il garde désormais ce que le cabinet a voulu — importer ou non —,
+ * par l'objet de l'opération de l'aperçu (`choix`) ; les rangs rendus sont ceux où ce choix diffère du défaut (`jumeaux`, le
+ * partage sans aucun changement), dans l'ordre de `operations`.
+ */
+export function rangsDesChoix(
+  jumeaux: readonly Pick<JumeauALImport<unknown, unknown>, 'rang' | 'importee'>[], operations: readonly object[],
+  choix: ReadonlyMap<object, boolean>,
+): Set<number> {
+  const rangs = new Set<number>()
+  for (const j of jumeaux) {
+    const voulu = choix.get(operations[j.rang])
+    if (voulu !== undefined && voulu !== j.importee) rangs.add(j.rang)
+  }
+  return rangs
+}
+
 /** Les rangs, dans `operations`, des opérations dont le cabinet a changé le défaut : l'écran les garde par l'objet de l'opération
  *  de l'aperçu, qui ne vaut que pour cet aperçu (un autre réglage, un autre fichier refont les objets, et rendent le défaut). */
 export function rangsChanges(operations: readonly object[], changees: ReadonlySet<object>): Set<number> {

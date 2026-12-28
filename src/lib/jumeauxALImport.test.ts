@@ -6,7 +6,7 @@ import { periodesCouvertes, relireLesControles, type ControleARelire, type Perio
 import { partDuCompte, type CompteDuReleve } from './importParCompte'
 import {
   compatibilite, DEBUT_COMMUN_DU_NAME, DEBUT_COMMUN_MINIMAL, JUMEAUX_A_L_IMPORT_PREVUS, libelleNormalise, ligneDUnJumeau, partagerAvecLesJumeaux,
-  phraseDesJumeaux, phraseDesJumeauxRetenus, rangsChanges,
+  phraseDesJumeaux, phraseDesJumeauxRetenus, rangsChanges, rangsDesChoix,
 } from './jumeauxALImport'
 import type { ControleSolde } from './soldeReleve'
 
@@ -184,6 +184,28 @@ describe('partagerAvecLesJumeaux', () => {
   it('les rangs changés se lisent par l’objet de l’opération de l’aperçu', () => {
     const ops = [{ a: 1 }, { a: 2 }, { a: 3 }]
     expect([...rangsChanges(ops, new Set([ops[2], { a: 2 }]))]).toEqual([2])
+  })
+
+  // jumeaux-import#1 (relecture adverse du 26/12/2026) : un choix gardé comme « changé » se retournait quand la nature du jumeau
+  // changeait sous lui. Le choix gardé est ce que le cabinet veut ; les rangs, là où il diffère du défaut.
+  it('le choix du cabinet vaut sous les deux natures : « importer » coché reste coché quand le jumeau passe de probable à possible', () => {
+    const operation = m('2025-06-12', 'CB PHARMACIE FICT', -12.5)
+    const enBase = [m('2025-06-12', 'CB PHARMACIE FICTIVE', -12.5)]
+    const choix = new Map<object, boolean>([[operation, true]])
+    // Probable (le jour couvert) : son défaut est de ne pas s'importer ; le choix « importer » le change.
+    const probable = partagerAvecLesJumeaux([operation], enBase, JUIN, AUCUN)
+    expect(probable.jumeaux.map((j) => [j.nature, j.importee])).toEqual([['probable', false]])
+    expect([...rangsDesChoix(probable.jumeaux, [operation], choix)]).toEqual([0])
+    expect(partagerAvecLesJumeaux([operation], enBase, JUIN, rangsDesChoix(probable.jumeaux, [operation], choix)).jumeaux[0].importee).toBe(true)
+    // Possible (aucun jour couvert) : son défaut est de s'importer ; le même choix ne change rien, la case reste cochée.
+    const possible = partagerAvecLesJumeaux([operation], enBase, [], AUCUN)
+    expect(possible.jumeaux.map((j) => [j.nature, j.importee])).toEqual([['possible', true]])
+    expect([...rangsDesChoix(possible.jumeaux, [operation], choix)]).toEqual([])
+    // Hier : le rang « changé » gardé tel quel retournait la case sous la nouvelle nature.
+    expect(partagerAvecLesJumeaux([operation], enBase, [], new Set([0])).jumeaux[0].importee).toBe(false)
+    // « Ne pas importer » sur un possible : son rang ; sans choix, aucun.
+    expect([...rangsDesChoix(possible.jumeaux, [operation], new Map([[operation, false]]))]).toEqual([0])
+    expect([...rangsDesChoix(possible.jumeaux, [operation], new Map())]).toEqual([])
   })
 })
 
