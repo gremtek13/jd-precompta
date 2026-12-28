@@ -47,13 +47,29 @@ const estSetter = (n: ts.Node): n is ts.CallExpression =>
 const estAttente = (n: ts.Node) =>
   ts.isAwaitExpression(n) || (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === 'then')
 
-/** Attend-elle, puis écrit-elle un état ? (Les rappels imbriqués comptent : `.then((r) => setX(r))`.) */
+/** Un setter dont un argument CONTIENT l'attente — `setX(await lire(id))` : il écrit ce qu'il vient d'attendre, sans place pour
+ *  une garde entre les deux (ma-banque#1, relecture adverse du 26/12/2026 : « Relire ma banque » avait cette forme, et le
+ *  scanner, qui ne comptait qu'un setter COMMENCÉ après l'attente, ne la voyait pas). */
+function setterQuiAttend(n: ts.Node): boolean {
+  if (!estSetter(n)) return false
+  let attend = false
+  for (const a of n.arguments) {
+    ;(function v(m: ts.Node) {
+      if (attend || estFonction(m)) return
+      if (ts.isAwaitExpression(m)) { attend = true; return }
+      ts.forEachChild(m, v)
+    })(a)
+  }
+  return attend
+}
+
+/** Attend-elle, puis écrit-elle un état ? (Les rappels imbriqués comptent : `.then((r) => setX(r))` ; et `setX(await …)`.) */
 function attendPuisEcrit(corps: ts.Node): boolean {
   let premiere = Infinity
   let ecrit = false
   ;(function v(m: ts.Node) {
     if (estAttente(m)) premiere = Math.min(premiere, m.getStart())
-    if (estSetter(m) && m.getStart() > premiere) ecrit = true
+    if (estSetter(m) && (m.getStart() > premiere || setterQuiAttend(m))) ecrit = true
     ts.forEachChild(m, v)
   })(corps)
   return ecrit
@@ -92,6 +108,8 @@ function ecrituresMalPlacees(sf: ts.SourceFile, fn: ts.FunctionLikeDeclaration, 
   }
   const fautes: number[] = []
   for (const s of setters) {
+    // `setX(await …)` : aucune garde ne peut se placer entre l'attente et l'écriture.
+    if (setterQuiAttend(s)) { fautes.push(sf.getLineAndCharacterOfPosition(s.getStart()).line + 1); continue }
     const avant = attentes
       .filter((a) => a.fin <= s.getStart() && (a.bloc === null || (a.bloc.getStart() <= s.getStart() && s.getEnd() <= a.bloc.getEnd())))
       .map((a) => a.fin)
@@ -177,6 +195,21 @@ const EXCEPTIONS: Record<string, { raison: string; nombre: number }> = {
   // La relecture d'UNE pièce, par son identifiant, après un geste de sa fiche : deux pièces relues ensemble ne se périment pas
   // l'une l'autre (un numéro commun jetterait la première), et chacune ne remplace que sa ligne (`map` sur l'identifiant).
   'src/pages/dossier/PiecesTab.tsx › relirePiece': { raison: 'une relecture par ligne, chacune ne remplaçant que la sienne', nombre: 1 },
+  // LA FORME `setX(await …)`, VUE DEPUIS LE 28/12/2026 (ma-banque#1) : dix relectures qu'un geste seul appelle, sous le verrou
+  // de ce geste, qui les sérialise aujourd'hui. Sans témoin, rien ne les garderait le jour où un geste cesse d'attendre sa
+  // relecture (COURSES-Q1) : à reprendre une à une (`useDerniereLecture`), chaque reprise retirant sa ligne d'ici.
+  ...Object.fromEntries([
+    'src/pages/DossierDetail.tsx › relireExercicesValides',
+    'src/pages/dossier/ConnexionBancaireCard.tsx › relire',
+    'src/pages/dossier/ConnexionsClient.tsx › relireSuperPdp',
+    'src/pages/dossier/EreportingCard.tsx › relire',
+    'src/pages/dossier/InventaireTab.tsx › relire',
+    'src/pages/dossier/PiecesJointesEcartees.tsx › relire',
+    'src/pages/dossier/PiecesTab.tsx › relireLaCaisse',
+    'src/pages/dossier/PiecesTab.tsx › relireLesFactures',
+    'src/pages/dossier/PiecesTab.tsx › relireFichesHorsDeFrance',
+    'src/pages/dossier/PiecesTab.tsx › relireEcartsEreporting',
+  ].map((cle) => [cle, { raison: 'relecture `setX(await …)` sous le verrou du geste qui l’appelle, vue le 28/12/2026', nombre: 1 }])),
 }
 
 export function fautesDe(a: ReturnType<typeof analyser>, exceptions: typeof EXCEPTIONS): string[] {
@@ -234,7 +267,7 @@ describe('une lecture plus lente n’écrit pas en dernier : chaque effet et cha
     expect(garde('src/pages/dossier/PiecesTab.tsx › load')).toBe('compteur')
     expect(garde('src/pages/dossier/PacksTab.tsx › loadPreview')).toBe('drapeau')
     expect(garde('src/pages/dossier/TransmissionFactureModal.tsx › lireCanaux')).toBe('temoin')
-    expect(garde('src/pages/dossier/EreportingModal.tsx › effet :202')).toBe('drapeau')
+    expect(garde('src/pages/dossier/EreportingModal.tsx › effet :205')).toBe('drapeau')
   })
 
   it('ne trouve aucune faute', () => {
@@ -266,6 +299,21 @@ describe('le scanner des courses voit un défaut planté', () => {
       return <button onClick={relireLesStatuts} /> }`)).toEqual([])
     expect(juger(`function E({ id }) { const [x, setX] = useState(0)
       async function enregistrer() { const r = await ecrire(id); setX(r) } }`)).toEqual([])
+  })
+
+  // MA-BANQUE#1 (relecture adverse du 26/12/2026) : la forme de « Relire ma banque », que le scanner ne voyait pas.
+  it('un setter qui attend dans son argument — `setX(await lire(id))` — est vu ; sous un témoin, il reste une faute de place', () => {
+    expect(juger(`function E({ id }) { const [x, setX] = useState(0)
+      async function relire(i) { setX(await lire(i)) }
+      return <button onClick={() => { void relire(id) }} /> }`))
+      .toEqual(['src/pages/Plante.tsx › relire :2 — relecture qui attend puis écrit, sans garde'])
+    expect(juger(`function E({ id }) { const commencer = useDerniereLecture(); const [x, setX] = useState(0)
+      async function relire(i) { const courante = commencer(); setX(await lire(i)) }
+      return <button onClick={() => { void relire(id) }} /> }`))
+      .toEqual(["src/pages/Plante.tsx › relire :2 — écriture d'état après une attente, sans « if (!témoin()) return » depuis"])
+    expect(juger(`function E({ id }) { const commencer = useDerniereLecture(); const [x, setX] = useState(0)
+      async function relire(i) { const courante = commencer(); const r = await lire(i); if (!courante()) return; setX(r) }
+      return <button onClick={() => { void relire(id) }} /> }`)).toEqual([])
   })
 
   it('un effet qui écrit après une lecture, sans drapeau, est une faute', () => {
