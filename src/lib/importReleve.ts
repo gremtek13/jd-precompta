@@ -4,7 +4,10 @@ import {
 } from './csv'
 import { lireDateDeValeur, type DatesDeValeurDuFichier, type LectureDeLaDateDeValeur } from './dateDeValeur'
 import { formatDate, formatMoney } from './format'
-import { aLaFormeDUnSolde, controlerSolde, lignesATrancherSelonLeGenre, lignesDeSolde, type GenreATrancher } from './soldeReleve'
+import {
+  aLaFormeDUnSolde, controlerSolde, lignesATrancherSelonLeGenre, lignesDeSolde, soldesAuJourDeLImport, type GenreATrancher,
+  type SoldesAuJourDeLImport,
+} from './soldeReleve'
 import { accorder, accorderLeGroupe, formeDuGroupe, forme } from './pluriel'
 import { REMEDE_DU_RELEVE_PREVU } from './remedeDuReleve'
 
@@ -121,8 +124,11 @@ export interface ReleveInterprete {
   // Le compte des dates de valeur des opérations — absent quand le réglage n'en lit aucune.
   datesDeValeur?: DatesDeValeurDuFichier
   // Les deux soldes que reçoit le contrôle (`controlerSolde`), pour l'aperçu comme pour l'import : ceux que tire la colonne
-  // du solde courant quand elle SUIT (IMPORT-Q1), sinon les lignes de solde (`soldes`), comme hier.
+  // du solde courant quand elle SUIT (IMPORT-Q1), sinon les lignes de solde (`soldes`), comme hier — le solde de clôture daté
+  // après aujourd'hui ramené au jour de l'import (IMPORT-FUTUR-Q2 (A), `soldesAuJourDeLImport`).
   soldesDuControle: { date: string; montant: number }[]
+  // Ce que ce ramènement a fait, que l'aperçu dit avant le clic (`phraseDuSoldeAuJourDeLImport`).
+  soldesAuJour: Pick<SoldesAuJourDeLImport, 'ramene' | 'sansControle'>
   // Ce que la colonne du solde courant prouve — absent quand le réglage n'en lit aucune (IMPORT-Q1).
   soldeCourant?: SoldeCourant
   // La période du préambule qui date les soldes de début et de fin de période de la Caisse d'Épargne — absente quand ces
@@ -441,9 +447,11 @@ export function interpreterReleve(
   const places = soldes.flatMap((x, i) => (soldesDePeriode.has(x) ? [i] : []))
   const ranges = places.map((i) => soldes[i]).sort((a, b) => (soldesDePeriode.get(a) === 'debut' ? 0 : 1) - (soldesDePeriode.get(b) === 'debut' ? 0 : 1))
   places.forEach((i, k) => { soldes[i] = ranges[k] })
-  const soldesDuControle = soldeCourant?.etat === 'suit' ? [soldeCourant.ouverture, soldeCourant.cloture] : soldes
+  const auJour = soldesAuJourDeLImport(soldeCourant?.etat === 'suit' ? [soldeCourant.ouverture, soldeCourant.cloture] : soldes, aujourdhui)
+  const soldesDuControle = auJour.soldes
+  const soldesAuJour = { ramene: auJour.ramene, sansControle: auJour.sansControle }
   return {
-    lignes, operations, soldes, soldesNommes, aTrancher, ecartees, operationsAVenir, soldesDuControle,
+    lignes, operations, soldes, soldesNommes, aTrancher, ecartees, operationsAVenir, soldesDuControle, soldesAuJour,
     ...(colValeur == null ? {} : { datesDeValeur }),
     ...(soldeCourant ? { soldeCourant } : {}),
     ...(periode ? { periodeDuPreambule: { du: periode.du, au: periode.au } } : {}),
@@ -582,9 +590,12 @@ export function partagerParMultiplicite<T extends MouvementSigne>(
 // du CSV (`dateAVenir`, IMPORT-FUTUR-PDF (A)), dans le même ordre (après le montant nul) : `operationsAVenir` a la forme de
 // celle d'`interpreterReleve`, que `phraseDesDatesAVenir` et `phraseDuControleSansLesDatesAVenir` lisent telles quelles, avec
 // `soldes` pour `soldesDuControle`. `aujourdhui` : le jour civil de Paris, lu par l'appelant, sans défaut.
+// `soldesDuControle` : les lignes de solde, celle de clôture datée après aujourd'hui ramenée au jour de l'import, comme d'un CSV
+// (IMPORT-FUTUR-Q2 (A)) ; `soldes` les garde telles que cochées, pour les compter.
 export function operationsDuPdf<T extends MouvementSigne & { estSolde?: boolean }>(lignes: readonly T[], aujourdhui: string): {
   operations: T[]; soldes: { date: string; montant: number }[]; nulles: number; sansDate: number
   operationsAVenir: ReleveInterprete['operationsAVenir']
+  soldesDuControle: { date: string; montant: number }[]; soldesAuJour: ReleveInterprete['soldesAuJour']
 } {
   const operations: T[] = []
   const soldes: { date: string; montant: number }[] = []
@@ -598,7 +609,11 @@ export function operationsDuPdf<T extends MouvementSigne & { estSolde?: boolean 
     if (dateAVenir(l.date, aujourdhui)) { operationsAVenir.push({ date: l.date, libelle: l.libelle, montant: l.montant }); continue }
     operations.push(l)
   }
-  return { operations, soldes, nulles, sansDate, operationsAVenir }
+  const auJour = soldesAuJourDeLImport(soldes, aujourdhui)
+  return {
+    operations, soldes, nulles, sansDate, operationsAVenir,
+    soldesDuControle: auJour.soldes, soldesAuJour: { ramene: auJour.ramene, sansControle: auJour.sansControle },
+  }
 }
 
 // ── Le recouvrement d'une période déjà importée ──────────────────────────────────────────────────────────────────────────
