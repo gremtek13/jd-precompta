@@ -557,6 +557,20 @@ describe('saisir une opération', () => {
     await screen.findByText(/La caisse du dossier n'a pas pu être lue en entier/)
     expect(screen.queryAllByRole('button')).toHaveLength(0)
   })
+
+  // caisse-tab#2 (relecture adverse du 26/12/2026) : la réponse perdue, puis la relecture en partie — le bandeau prenait toute la
+  // place, et ce qui est peut-être fait ne se disait plus.
+  it('une réponse perdue puis une relecture en partie : le « peut-être enregistrée » reste dit au-dessus du bandeau', async () => {
+    rendre()
+    await attendreLaLecture()
+    remplirLeFormulaire({ nature: 'apport', date: '2026-03-12', montant: '60' })
+    faux.reponsePerdue = true
+    faux.reponse = (dossierId) => ({ dossierId, etat: 'incomplete', motif: 'les opérations de la caisse : réseau coupé' })
+    await act(async () => { bouton('Enregistrer').click() })
+    await screen.findByText(/La caisse du dossier n'a pas pu être lue en entier/)
+    expect(screen.getByRole('alert').textContent).toMatch(/peut-être enregistrée/)
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
+  })
 })
 
 describe('saisir un mois', () => {
@@ -981,6 +995,35 @@ describe('les saisies du client vues dans l’onglet', () => {
     await attendreLaLecture()
     // L'effet qui consigne la clé suit le rendu : il se lit sous `waitFor` (CLAUDE.md, « Tests »).
     await waitFor(() => expect(localStorage.getItem(CLE)).toBe('["c1","c2"]'))
+  })
+
+  it('seules les opérations que l’onglet montre sous l’exercice affiché se retiennent, ajoutées aux déjà vues (caisse-tab#1)', async () => {
+    // Déjà vue lors d'une visite sous un autre exercice : la visite d'aujourd'hui ne l'efface pas.
+    localStorage.setItem(CLE, '["c0"]')
+    faux.donnees = mars({
+      operations: [
+        operation({ id: 'c1', genre: 'apport', date: '2026-03-03', montant: 10, origine: 'client' }),
+        // D'un autre exercice, active : le journal de 2026 ne la montre pas.
+        operation({ id: 'c3', genre: 'apport', date: '2025-06-03', montant: 10, origine: 'client' }),
+        // D'un autre exercice, retirée : la section repliée des retirées la montre.
+        operation({ id: 'c4', genre: 'apport', date: '2025-06-04', montant: 10, origine: 'client', retire_le: '2026-03-10T10:00:00Z' }),
+      ],
+    })
+    rendre({ annee: 2026 })
+    await attendreLaLecture()
+    await waitFor(() => expect(localStorage.getItem(CLE)).toBe('["c0","c1","c4"]'))
+  })
+
+  it('sous « Toutes », toutes les opérations du client se retiennent', async () => {
+    faux.donnees = mars({
+      operations: [
+        operation({ id: 'c1', genre: 'apport', date: '2026-03-03', montant: 10, origine: 'client' }),
+        operation({ id: 'c3', genre: 'apport', date: '2025-06-03', montant: 10, origine: 'client' }),
+      ],
+    })
+    rendre({ annee: 'toutes' })
+    await attendreLaLecture()
+    await waitFor(() => expect(localStorage.getItem(CLE)).toBe('["c1","c3"]'))
   })
 
   it('lue en partie, ou pour un autre dossier : rien n’est retenu', async () => {

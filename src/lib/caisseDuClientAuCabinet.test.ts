@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  cleDesOperationsVues, lireLesOperationsVues, phraseDesSaisiesDuClient, retenirLesOperationsVues, saisiesDuClientNonVues,
+  cleDesOperationsVues, lireLesOperationsVues, operationsMontreesParLOnglet, phraseDesSaisiesDuClient, retenirLesOperationsVues,
+  saisiesDuClientNonVues,
 } from './caisseDuClientAuCabinet'
 
 // CE QUE LE CLIENT A SAISI DANS SA CAISSE, DIT AU CABINET (ligne 26.6, étape C11). Ce qui se garde : seule l'origine que la
@@ -29,6 +30,27 @@ describe('les saisies du client dans sa caisse', () => {
     expect(memoire.get(cleDesOperationsVues('d1'))).toBe('["a","c"]')
     expect(lireLesOperationsVues('d1')).toEqual({ etat: 'retenues', ids: new Set(['a', 'c']) })
     expect(lireLesOperationsVues('d2')).toEqual({ etat: 'aucune' })
+  })
+
+  it('retenir AJOUTE aux identifiants déjà retenus ; une mémoire illisible repart de rien (caisse-tab#1)', () => {
+    retenirLesOperationsVues('d1', [op('a', 'client')])
+    retenirLesOperationsVues('d1', [op('c', 'client'), op('b', 'cabinet')])
+    expect(memoire.get(cleDesOperationsVues('d1'))).toBe('["a","c"]')
+    memoire.set(cleDesOperationsVues('d1'), 'pas du JSON')
+    retenirLesOperationsVues('d1', [op('d', 'client')])
+    expect(memoire.get(cleDesOperationsVues('d1'))).toBe('["d"]')
+  })
+
+  it('l’onglet montre les opérations de l’exercice affiché et toutes les retirées ; sous « Toutes » ou « Sans date », toutes (caisse-tab#1)', () => {
+    const ops = [
+      { id: 'a', date: '2026-03-01', retire_le: null },
+      { id: 'b', date: '2025-12-31', retire_le: null },
+      { id: 'c', date: '2025-06-01', retire_le: '2026-01-02T00:00:00Z' },
+    ]
+    expect(operationsMontreesParLOnglet(ops, 2026).map((o) => o.id)).toEqual(['a', 'c'])
+    expect(operationsMontreesParLOnglet(ops, 2025).map((o) => o.id)).toEqual(['b', 'c'])
+    expect(operationsMontreesParLOnglet(ops, 'toutes').map((o) => o.id)).toEqual(['a', 'b', 'c'])
+    expect(operationsMontreesParLOnglet(ops, 'sans_date').map((o) => o.id)).toEqual(['a', 'b', 'c'])
   })
 
   it('une mémoire illisible, ou un stockage qui lève, vaut « aucune » ; retenir ne lève jamais', () => {
