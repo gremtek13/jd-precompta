@@ -54,10 +54,13 @@ describe('REMEDE-PROP-Q1 : le module', () => {
   })
 
   it('une ou plusieurs propositions écartées se disent par leur nombre, accordé, avant la dernière ligne', () => {
+    // REMEDEPROP-Q2 (A), 28/12/2026 : et leurs traces, qui quittent le journal de l'espace client, dites aussi.
     expect(phraseDesPropositionsEcartees(1)).toBe('Le client avait fait 1 proposition de pièce pour ce mouvement, écartée depuis : '
-      + 'elle partira avec lui.\n')
+      + 'elle partira avec lui.\nLes traces de cette proposition quitteront aussi le journal de l’espace client : « Mon analyse » du '
+      + 'client et la carte « Espace client : ce qui a bougé » ne diront plus le justificatif proposé ni la proposition retirée.\n')
     expect(phraseDesPropositionsEcartees(3)).toBe('Le client avait fait 3 propositions de pièce pour ce mouvement, écartées depuis : '
-      + 'elles partiront avec lui.\n')
+      + 'elles partiront avec lui.\nLes traces de ces propositions quitteront aussi le journal de l’espace client : « Mon analyse » du '
+      + 'client et la carte « Espace client : ce qui a bougé » ne diront plus le justificatif proposé ni la proposition retirée.\n')
     const hier = confirmationDuRetrait(EN_TROP, RELEVE)
     const avec = confirmationDuRetrait(EN_TROP, RELEVE, 1)
     const derniere = '\nLe mouvement disparaît du relevé du dossier ; cela ne se défait pas.'

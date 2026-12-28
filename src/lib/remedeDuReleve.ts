@@ -1,7 +1,7 @@
 import { relireLesControles, type ConventionDuSolde } from './couvertureRelue'
 import { formatDate, formatMoney } from './format'
 import { apparierLesPlusProches } from './libellesDesJumeaux'
-import { accorderLeGroupe } from './pluriel'
+import { accorderLeGroupe, formeDuGroupe } from './pluriel'
 import type { ReleveQuiNeTientPlus } from './relevesQuiNeTiennentPlus'
 import type { ControleReleveBancaire, LigneBancaire } from './types'
 
@@ -499,7 +499,14 @@ export function confirmationDuRetrait(m: MouvementEnTrop, releve: ReleveQuiNeTie
     + '\nLe mouvement disparaît du relevé du dossier ; cela ne se défait pas.'
 }
 
-/** Les propositions écartées qui partent avec le mouvement (REMEDE-PROP-Q1) : leur nombre, accordé, jamais la pièce ni son nom. */
+/** Les propositions écartées qui partent avec le mouvement (REMEDE-PROP-Q1) : leur nombre, accordé, jamais la pièce ni son nom.
+ *  Et ce qui part avec elles (REMEDEPROP-Q2 (A), tranchée par le cabinet le 28/12/2026 : l'accepter, et le dire) : le journal de
+ *  l'espace client se reconstitue de leurs lignes (lib/journalDeLEspaceClient.ts), qui partent en cascade avec le mouvement — ses
+ *  évènements « justificatif proposé » et « proposition retirée » disparaissent de « Mon analyse » du client et de la carte « ce qui
+ *  a bougé » de la Vue d'ensemble. */
 export function phraseDesPropositionsEcartees(n: number): string {
   return `Le client avait fait ${accorderLeGroupe(n, 'proposition[s] de pièce pour ce mouvement, écartée[s] depuis : [elle partira|elles partiront] avec lui')}.\n`
+    + `Les traces de ${formeDuGroupe(n, '[cette proposition|ces propositions]')} quitteront aussi le journal de l’espace client : `
+    + '« Mon analyse » du client et la carte « Espace client : ce qui a bougé » ne diront plus le justificatif proposé ni la '
+    + 'proposition retirée.\n'
 }
