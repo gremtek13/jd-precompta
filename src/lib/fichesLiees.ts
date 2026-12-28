@@ -265,7 +265,7 @@ export type RefusDuDeliement = (typeof REFUS_DU_DELIEMENT)[number]['cle']
 /** Sous la préparée n° 204 (`refus_sans_nom_de_contact`, PATIENTSQL-Q2 (A), PAS APPLIQUÉE) : le refus du SIRET déjà rangé de
  *  `delier_fiche_liee` nomme l'autre contact par son code, suivi de « (retiré) » quand il l'est — une seule valeur pour les deux ;
  *  les autres refus inchangés, dans le même ordre. */
-export const REFUS_DU_DELIEMENT_SANS_NOM_DE_CONTACT: readonly (typeof REFUS_DU_DELIEMENT)[number][] = REFUS_DU_DELIEMENT.map((r) =>
+export const REFUS_DU_DELIEMENT_SANS_NOM_DE_CONTACT: readonly (Omit<(typeof REFUS_DU_DELIEMENT)[number], 'modele'> & { modele: string })[] = REFUS_DU_DELIEMENT.map((r) =>
   (r.cle === 'siret' ? { ...r, modele: 'Le SIRET « % » est déjà celui du contact % : un établissement ne se range qu’une fois par dossier.' } : r))
 
 const mots = (cle: RefusDuDeliement) => (REFUS_DU_DELIEMENT.find((r) => r.cle === cle) as { modele: string }).modele
