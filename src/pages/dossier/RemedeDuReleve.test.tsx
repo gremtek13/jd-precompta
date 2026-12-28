@@ -283,7 +283,10 @@ describe('RemedeDuReleve — une pièce proposée par le client puis écartée (
     await act(async () => { fireEvent.click(bouton) })
     await waitFor(() => expect(onRelire).toHaveBeenCalledTimes(1))
     expect(String(confirmation.mock.calls[0][0])).toContain(
-      'Le client avait fait 2 propositions de pièce pour ce mouvement, écartées depuis : elles partiront avec lui.\n')
+      'Le client avait fait 2 propositions de pièce pour ce mouvement, écartées depuis : elles partiront avec lui.\n'
+      // REMEDEPROP-Q2 (A) : leurs traces quittent le journal de l'espace client, dit dans la même confirmation.
+      + 'Les traces de ces propositions quitteront aussi le journal de l’espace client : « Mon analyse » du client et la carte '
+      + '« Espace client : ce qui a bougé » ne diront plus le justificatif proposé ni la proposition retirée.\n')
     expect(faux.suppressions).toHaveLength(1)
   })
 
