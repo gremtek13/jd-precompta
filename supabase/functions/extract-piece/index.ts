@@ -1345,8 +1345,10 @@ const MARQUEURS_SOLDE = [
 // 04/11/2026, D4). « URSSAF » se lit sur les honoraires de l'expert-comptable qui fait les déclarations sociales, et
 // « appel de cotisation » sur la cotisation à l'Ordre ou à un syndicat — une DÉPENSE, qu'aucune échéance de l'onglet
 // Cotisations ne porte. Les cotisations sociales et provisionnelles, nommées comme telles, restent un marqueur à elles
-// seules : elles ne s'impriment que sur un document de caisse.
-const ORGANISMES_SOCIAUX = /URSSAF|CARPIMKO/
+// seules : elles ne s'impriment que sur un document de caisse. Les caisses de retraite des professions libérales de santé
+// (CARPIMKO, CARMF, CARCDSF, CAVP) et la CIPAV y sont toutes : un appel de la CARMF restait une pièce d'achat (relecture adverse
+// du 26/12/2026). Un mot entier pour les sigles courts, qu'un autre mot pourrait contenir.
+const ORGANISMES_SOCIAUX = /URSSAF|CARPIMKO|\bCARMF\b|\bCARCDSF\b|\bCIPAV\b|\bCAVP\b/
 const APPEL_OU_ECHEANCIER = /APPEL|[EÉ]CH[EÉ]ANCIER/
 const COTISATIONS_SOCIALES = /COTISATIONS?\s+(SOCIALES?|PROVISIONNELLES?)/
 
