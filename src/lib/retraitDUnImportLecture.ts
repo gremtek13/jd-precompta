@@ -59,7 +59,7 @@ export interface RetraitFait { retrait: string; mouvements: number }
  * l'écran, qui la dit (une coupure : peut-être fait) ; une réponse sans trace se rend nulle.
  */
 export async function retirerLImportDuReleve(dossierId: string,
-  r: Pick<RetraitDUnImport, 'compte_bancaire_id' | 'source_fichier' | 'controle' | 'mouvements'>) {
+  r: Pick<RetraitDUnImport, 'compte_bancaire_id' | 'source_fichier' | 'controle' | 'lot' | 'mouvements'>) {
   const { data, error } = await supabase.rpc('retirer_import_de_releve', argumentsDuRetrait(dossierId, r))
   const fait = data !== null && typeof data === 'object' && typeof (data as { retrait?: unknown }).retrait === 'string'
     ? data as RetraitFait : null
