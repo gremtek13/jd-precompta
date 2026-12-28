@@ -7,7 +7,7 @@ import type {
 } from '../../lib/encaissementsFactures'
 import { resteAEncaisser } from '../../lib/encaissementsFactures'
 import {
-  RELANCES_EXPORTEES, TAUX_REFINANCEMENT_BCE, derniereRelance, penalitesDeRetard, retardDeLaFacture, type RetardDeLaFacture,
+  RELANCES_EXPORTEES, TAUX_REFINANCEMENT_BCE, derniereRelanceEtSonIssue, penalitesDeRetard, relanceDite, retardDeLaFacture, type RetardDeLaFacture,
 } from '../../lib/relances'
 import { lireLesRelances, type LectureDesRelances } from '../../lib/relancesLecture'
 import PenalitesDeRetard from './PenalitesDeRetard'
@@ -378,8 +378,11 @@ export default function FacturesTab(props: Props) {
       : null
     return retardDeLaFacture(f, reste, aujourdHui)
   }
-  const relanceeLe = (factureId: string): string | null =>
-    relancesCourantes?.complete ? derniereRelance(relancesCourantes.relances, factureId) : null
+  // La dernière relance dite (« Relancée le … », et son issue inconnue, MAIL-ISSUE-Q2 (A)) ; nulle : jamais relancée.
+  const relanceeLe = (factureId: string): string | null => {
+    const derniere = relancesCourantes?.complete ? derniereRelanceEtSonIssue(relancesCourantes.relances, factureId) : null
+    return derniere === null ? null : relanceDite(derniere)
+  }
   const anneesDisponibles = [...new Set(factures.map((f) => anneeDe(f.date_emission)))].sort((a, b) => b - a)
   // Le filtre « Émises par le client » ne touche que l'AFFICHAGE : les pastilles d'encaissement et de déclaration, la liste
   // des avoirs déjà crédités et les fenêtres lisent `factures` en entier. Il n'agit que si les accès sont lus en entier.
@@ -969,7 +972,7 @@ export default function FacturesTab(props: Props) {
                                 return (
                                   <>
                                     <span className="badge badge-danger badge-une-ligne">En retard — {retard.jours} j</span>
-                                    {le && <span className="badge badge-neutral badge-une-ligne">Relancée le {formatDate(le)}</span>}
+                                    {le && <span className="badge badge-neutral badge-une-ligne">{le}</span>}
                                   </>
                                 )
                               })()}
@@ -1127,7 +1130,7 @@ export default function FacturesTab(props: Props) {
               <>
                 {/* La facture dite déjà payée (MANQ2Q1-Q7 (A)) : son encaissement à enregistrer, dit avant le clic, rien de refusé. */}
                 {avisDejaPayee && <p className="alerte-tva" role="status" data-avis="relance-deja-payee">{pourLEspace(espace, avisDejaPayee)}</p>}
-                <PenalitesDeRetard jours={retard.jours} relanceeLe={relanceeLe(relanceDe.id)} penalites={penalites} texteFige={relanceDe.penalites ?? null} />
+                <PenalitesDeRetard jours={retard.jours} relanceDite={relanceeLe(relanceDe.id)} penalites={penalites} texteFige={relanceDe.penalites ?? null} />
               </>
             )}
             onClose={() => setRelanceDe(null)}

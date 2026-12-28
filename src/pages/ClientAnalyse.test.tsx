@@ -328,6 +328,18 @@ describe('« Mon analyse »', () => {
     expect(faux.demandes).not.toContain('memberships')
   })
 
+  // MAIL-ISSUE-Q2 (A) : un e-mail dont Resend n'a pas dit l'issue n'est pas dit « envoyé ».
+  it('« Ce qui a bougé » : un e-mail à l’issue inconnue se dit tel', async () => {
+    faux.parTable.emails_envoyes = [
+      { id: 'm1', dossier_id: 'd1', type: 'facture', envoye_par: MEMBRE, created_at: '2026-11-01T09:00:00Z', issue_inconnue: true },
+    ]
+    page()
+    const section = await screen.findByRole('region', { name: 'Ce qui a bougé' })
+    const lignes = within(section).getAllByRole('listitem').map((l) => l.textContent)
+    expect(lignes).toContain('E-mail à l’issue inconnue, le 01/11/2026')
+    expect(lignes).not.toContain('E-mail envoyé, le 01/11/2026')
+  })
+
   it('« Ce qui a bougé » muet sur une lecture partielle, sans rien lister ; les indicateurs restent dits', async () => {
     faux.comptesGonfles = { pieces: 1 }
     page()

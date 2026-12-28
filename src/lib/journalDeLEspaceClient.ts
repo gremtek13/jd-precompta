@@ -83,6 +83,9 @@ export function debutDeLaFenetre(aujourdhui: string): string {
   return ajouterJours(aujourdhui, -(JOURS_DE_LA_FENETRE - 1))
 }
 
+/** La référence que la lecture donne à un e-mail à l'issue inconnue (MAIL-ISSUE-Q2 (A)) : jamais un numéro ni un nom. */
+export const REFERENCE_DE_L_ISSUE_INCONNUE = 'issue_inconnue'
+
 const LIBELLES: Readonly<Record<GenreDuJournal, (reference: string | null) => string>> = {
   facture_creee: () => 'Facture créée (brouillon)',
   facture_validee: (r) => (r ? `Facture ${r} validée` : 'Facture validée'),
@@ -107,7 +110,9 @@ const LIBELLES: Readonly<Record<GenreDuJournal, (reference: string | null) => st
   precision_mouvement: () => 'Précision sur un mouvement',
   precision_piece: () => 'Précision sur une pièce',
   piece_deposee: () => 'Pièce déposée',
-  email_envoye: () => 'E-mail envoyé',
+  // MAIL-ISSUE-Q2 (A), 27/12/2026 : un e-mail dont Resend n'a pas dit l'issue (`emails_envoyes.issue_inconnue`) n'est pas dit
+  // « envoyé » — le journal n'affirme pas plus que ce que l'application sait.
+  email_envoye: (r) => (r === REFERENCE_DE_L_ISSUE_INCONNUE ? 'E-mail à l’issue inconnue' : 'E-mail envoyé'),
   caisse_saisie: () => 'Opération de caisse saisie',
   caisse_retiree: () => 'Opération de caisse retirée',
 }

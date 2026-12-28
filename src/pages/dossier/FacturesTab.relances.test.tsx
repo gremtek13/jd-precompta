@@ -189,6 +189,16 @@ describe.each(['cabinet', 'client'] as const)('la relance d’une facture en ret
     expect(boutonsRelancer()).toHaveLength(1)
   })
 
+  // MAIL-ISSUE-Q2 (A) : la relance dont Resend n'a pas dit l'issue se dit « (issue inconnue) », et « Relancer » reste offert.
+  it('drapeau levé : une relance à l’issue inconnue se dit « Relancée le … (issue inconnue) »', async () => {
+    faux.tables.emails_envoyes = [
+      { id: 'e1', dossier_id: 'd1', type: 'relance_facture', facture_id: 'f1', created_at: '2026-10-30T09:00:00Z', issue_inconnue: true },
+    ]
+    await monter(espace)
+    expect(ligneDe('F2026-0001').textContent).toContain('Relancée le 30/10/2026 (issue inconnue)')
+    expect(boutonsRelancer()).toHaveLength(1)
+  })
+
   it('drapeau levé, journal refusé : ni « Relancée le … » ni « Relancer », et l’écran le dit', async () => {
     faux.refusee = 'emails_envoyes'
     await monter(espace)

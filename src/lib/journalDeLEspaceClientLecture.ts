@@ -6,7 +6,7 @@ import { ajouterJours } from './format'
 import { ACCES_EN_COURS, type AccesDuDossier } from './auteursVentes'
 import { lireLesAccesDuDossier } from './auteursVentesLecture'
 import {
-  TYPES_D_EMAIL_DU_CLIENT, debutDeLaFenetre, genreOuvert, type CasesDuJournal, type GenreDuJournal, type LectureDUneSource, type LigneDuJournal, type SourcesDuJournal,
+  REFERENCE_DE_L_ISSUE_INCONNUE, TYPES_D_EMAIL_DU_CLIENT, debutDeLaFenetre, genreOuvert, type CasesDuJournal, type GenreDuJournal, type LectureDUneSource, type LigneDuJournal, type SourcesDuJournal,
 } from './journalDeLEspaceClient'
 
 // LES SOURCES DU JOURNAL DE L'ESPACE CLIENT, LUES POUR LA CARTE P10 DE LA VUE D'ENSEMBLE (étape B9b ; la règle est dans
@@ -26,7 +26,7 @@ const texteOuNul = (v: unknown): string | null => (typeof v === 'string' ? v : n
 /** Une source : la lecture entière, puis chaque ligne réduite à ce que le journal dit. */
 async function lireUneSource(
   tranche: (debut: number, fin: number) => PromiseLike<TrancheLue<Lue>>,
-  auteur: string, le: string, reference?: string, avecOrigine = false,
+  auteur: string, le: string, reference?: string | ((ligne: Lue) => string | null), avecOrigine = false,
 ): Promise<LectureDUneSource> {
   try {
     const lecture = await lireTout<Lue>(tranche)
@@ -35,7 +35,7 @@ async function lireUneSource(
       id: String(l.id),
       auteur: texteOuNul(l[auteur]),
       le: texteOuNul(l[le]),
-      reference: reference === undefined ? null : texteOuNul(l[reference]),
+      reference: reference === undefined ? null : typeof reference === 'function' ? reference(l) : texteOuNul(l[reference]),
       // L'origine que la base a déduite à l'écriture ; toute autre valeur n'est personne.
       ...(avecOrigine ? { origine: l.origine === 'client' || l.origine === 'cabinet' ? l.origine : null } : {}),
     }))
@@ -130,10 +130,11 @@ export async function lireLesSourcesDuJournal(
     // pour que ce qu'il lit soit ce qu'il demande, jamais un sous-ensemble que la RLS taillerait sans le dire.
     email_envoye: () => lireUneSource((debut, fin) => {
       const requete = supabase.from('emails_envoyes')
-        .select('id, envoye_par, created_at', { count: 'exact' }).eq('dossier_id', d)
+        .select('id, envoye_par, created_at, issue_inconnue', { count: 'exact' }).eq('dossier_id', d)
       return (cases === null ? requete : requete.in('type', TYPES_D_EMAIL_DU_CLIENT)).gte('created_at', borne)
         .order('created_at').order('id').range(debut, fin)
-    }, 'envoye_par', 'created_at'),
+      // L'issue inconnue (MAIL-ISSUE-Q2 (A)) : seul `true` la dit ; toute autre valeur, un e-mail parti, comme hier.
+    }, 'envoye_par', 'created_at', (l) => (l.issue_inconnue === true ? REFERENCE_DE_L_ISSUE_INCONNUE : null)),
     caisse_saisie: () => lireUneSource((debut, fin) => supabase.from('operations_caisse')
       .select('id, cree_par, cree_le', { count: 'exact' }).eq('dossier_id', d).gte('cree_le', borne)
       .order('cree_le').order('id').range(debut, fin), 'cree_par', 'cree_le'),
