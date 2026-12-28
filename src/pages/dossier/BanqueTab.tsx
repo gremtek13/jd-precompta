@@ -3928,9 +3928,6 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
     if (!partageCsv) return []
     return recouvrements(partageCsv.nouvelles.map((o) => o.date), lignesDuCompte)
   }, [partageCsv, lignesDuCompte])
-  const dansUnReleveControleCsv = useMemo(() => (partageCsv
-    ? avisDansUnReleveControle(partageCsv.nouvelles.filter((o) => !estFigee(o.date, frontiere)).map((o) => o.date), controlesDuCompte, lignesDuCompte, nomDuCsv) : null),
-  [partageCsv, controlesDuCompte, lignesDuCompte, nomDuCsv, frontiere])
   // La suite des soldes, avant l'import (RELEVE-Q1) : le contrôle du fichier, confronté aux relevés déjà importés, le relevé
   // en base augmenté des opérations du fichier sous son nom (le dédoublonnage n'en écarte que celles déjà en base). Un fichier
   // sans ses deux soldes : la phrase des soldes le dit déjà, rien de plus.
@@ -3955,9 +3952,6 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
     if (!partagePdf) return []
     return recouvrements(partagePdf.nouvelles.map((r) => r.date), lignesDuCompte)
   }, [partagePdf, lignesDuCompte])
-  const dansUnReleveControlePdf = useMemo(() => (partagePdf
-    ? avisDansUnReleveControle(partagePdf.nouvelles.filter((r) => !estFigee(r.date, frontiere)).map((r) => r.date), controlesDuCompte, lignesDuCompte, nomDuPdf) : null),
-  [partagePdf, controlesDuCompte, lignesDuCompte, nomDuPdf, frontiere])
   const partPdf = useMemo(() => (partagePdf ? partDuPartage(partagePdf, frontiere) : null), [partagePdf, frontiere])
   // Ce que l'aperçu d'un PDF dit des opérations datées à venir et de leur effet sur le contrôle de solde : les deux phrases du
   // CSV, lues sur le même objet (IMPORT-FUTUR-PDF (A)).
@@ -4011,6 +4005,16 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
     : null)
   const refusDuFichierCsv = refusDuFichierALImport(nomDuCsv, controleCsvALImport, partageCsv?.nouvelles ?? null)
   const refusDuFichierPdf = refusDuFichierALImport(nomDuPdf, controlePdfALImport, partagePdf?.nouvelles ?? null)
+  // L'avis IMPORT-TARDIF (import-par-compte#1, relecture adverse du 26/12/2026) : le relevé du fichier ne s'écarte que si l'import
+  // écrit son contrôle, qui remplace l'ancien sous le même nom ; sans contrôle, l'ancien reste, et ses jours se jugent comme les autres.
+  const fichierCsvRemplace = controleCsvALImport ? nomDuCsv : null
+  const fichierPdfRemplace = controlePdfALImport ? nomDuPdf : null
+  const dansUnReleveControleCsv = useMemo(() => (partageCsv
+    ? avisDansUnReleveControle(partageCsv.nouvelles.filter((o) => !estFigee(o.date, frontiere)).map((o) => o.date), controlesDuCompte, lignesDuCompte, fichierCsvRemplace) : null),
+  [partageCsv, controlesDuCompte, lignesDuCompte, fichierCsvRemplace, frontiere])
+  const dansUnReleveControlePdf = useMemo(() => (partagePdf
+    ? avisDansUnReleveControle(partagePdf.nouvelles.filter((r) => !estFigee(r.date, frontiere)).map((r) => r.date), controlesDuCompte, lignesDuCompte, fichierPdfRemplace) : null),
+  [partagePdf, controlesDuCompte, lignesDuCompte, fichierPdfRemplace, frontiere])
   // OFXJOUR-Q1 (B), préparée le 24/12/2026 (lib/jourLaisseOuvertDeLOfx.ts) : le jour que le contrôle laisse ouvert, puis, au fichier
   // suivant, les jours qu'aucun relevé contrôlé du compte ne couvre — deux attentions avant le clic, jamais un refus. Le drapeau
   // `JOUR_LAISSE_OUVERT_DIT_PREVU` baissé, rien ne se calcule : l'aperçu d'hier.
@@ -4165,7 +4169,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
         throw new Error(refusDeLaPart({ entrent: 0, doublons, figees, jumeaux: jumeauxRetenus }, frontiere, 'Aucune opération à importer : leurs montants sont nuls ou leurs dates vides.') ?? '')
       }
       if (!confirmerRecouvrement(recouvrements(aInserer.map((r) => r.date), lignesDuCompte))) return
-      if (!confirmerDansUnReleveControle(avisDansUnReleveControle(aInserer.map((r) => r.date), controlesDuCompte, lignesDuCompte, nomDuPdf))) return
+      if (!confirmerDansUnReleveControle(avisDansUnReleveControle(aInserer.map((r) => r.date), controlesDuCompte, lignesDuCompte, fichierPdfRemplace))) return
       // Le relevé relu juste avant d'importer, comme un CSV (`releveReluAvantLImport`, plus haut).
       const changement = await releveReluAvantLImport()
       if (changement !== null) { setError(changement); return }
@@ -4284,7 +4288,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
         throw new Error(refusDeLaPart({ entrent: 0, doublons, figees, jumeaux: jumeauxRetenus }, frontiere, 'Aucune ligne exploitable — vérifiez le réglage des colonnes.') ?? '')
       }
       if (!confirmerRecouvrement(recouvrements(aInserer.map((l) => l.date), lignesDuCompte))) return
-      if (!confirmerDansUnReleveControle(avisDansUnReleveControle(aInserer.map((l) => l.date), controlesDuCompte, lignesDuCompte, nomDuCsv))) return
+      if (!confirmerDansUnReleveControle(avisDansUnReleveControle(aInserer.map((l) => l.date), controlesDuCompte, lignesDuCompte, fichierCsvRemplace))) return
       // Dite, jamais levée : la phrase d'une relecture coupée porte les mots d'une connexion coupée, que le `catch` lirait
       // « l'import est peut-être fait » — rien n'est importé.
       const changement = await releveReluAvantLImport()

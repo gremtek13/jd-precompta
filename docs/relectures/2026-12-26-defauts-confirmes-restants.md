@@ -7,8 +7,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
 
 ## Relevé : couverture, 31 décembre, OFX
 
-- **import-par-compte#1** (mineur) — `src/lib/importDansUnMoisCouvert.ts:40` — L'avis IMPORT-TARDIF écarte le relevé du même nom même quand l'import n'écrit aucun contrôle : l'ancien contrôle cesse de tenir sans un mot
-  Correction proposée : Passer à `relevesControlesAtteints` le nom du fichier seulement quand l'import écrira un contrôle (`controle ? sourceFileName : null`), aux quatre appels de `avisDansUnReleveControle`.
 
 ## Relevé : remède, rapprochement, règles, jumeaux
 
