@@ -195,7 +195,10 @@ const ATTENDUES = {
   // `releves-qui-ne-tiennent-plus` (lib/relevesQuiNeTiennentPlus.ts) entre dans la liste de tous les points, troisième, à zéro sur
   // le dossier du banc : ses relevés, fidèles, tiennent tous (les mois reçus et manquants n'ont pas bougé). Le drapeau remis baissé
   // par un accesseur, l'empreinte d'avant revient à l'octet (8220c3b1…) : rien d'autre n'a changé.
-  checklist: '33ea7281de72865b264d5091ab962939b0353ccbc56856275200f6f73f016e99',
+  // Et le 28/12/2026 (IJ-GAINS-Q1 (A)) : le point `indemnites-journalieres-en-gains-divers` (lib/indemnitesJournalieresEnGainsDivers.ts)
+  // entre après celui des indemnités journalières à vérifier. Ce point retiré du rendu, l'empreinte d'avant revient à l'octet
+  // (33ea7281…) : rien d'autre n'a changé.
+  checklist: '4ce0bae682445d2753204d7e1e84189f945c3717a65ab04e13ea9804705c0f64',
   // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
   // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
   // Et le 04/12/2026 : les messages qui comptent s'accordent avec leur nombre (lib/pluriel.ts) ; l'empreinte d'avant : b2c955c4….

@@ -149,6 +149,9 @@ import { amendesEnCharge, cibleDesAmendes, detailDesAmendesEnCharge, LIBELLE_AME
 import {
   cibleDesIndemnitesJournalieres, detailDesIndemnitesJournalieres, indemnitesJournalieresAVerifier, LIBELLE_INDEMNITES_JOURNALIERES_A_VERIFIER,
 } from './indemnitesJournalieresDUneAld'
+import {
+  cibleDesIndemnitesEnGainsDivers, detailDesIndemnitesEnGainsDivers, indemnitesJournalieresEnGainsDivers, LIBELLE_INDEMNITES_EN_GAINS_DIVERS,
+} from './indemnitesJournalieresEnGainsDivers'
 import { detailDesTerrainsAmortis, LIBELLE_TERRAINS_AMORTIS, terrainsAmortis } from './terrainAmorti'
 import { detailDesDureesEcarteesDeLeurNature, dureesEcarteesDeLeurNature, LIBELLE_DUREES_ECARTEES_DE_LEUR_NATURE } from './dureeEcarteeDeSaNature'
 import {
@@ -1971,6 +1974,20 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
         id: 'indemnites-journalieres-a-verifier', label: LIBELLE_INDEMNITES_JOURNALIERES_A_VERIFIER, action: 'Voir ces indemnités',
         nb: indemnites.length, cible: cibleDesIndemnitesJournalieres(indemnites), severite: 'attention' as const,
         detail: detailDesIndemnitesJournalieres(indemnites), exercice: exerciceDesDates(indemnites.map((i) => i.date)),
+      }]
+    })(),
+    // ── LES INDEMNITÉS JOURNALIÈRES RANGÉES EN « GAINS DIVERS » (IJ-GAINS-Q1 (A) ; lib/indemnitesJournalieresEnGainsDivers.ts) : un
+    // mouvement ou une pièce au poste « Gains divers » que la marque de la CPAM ou d'une indemnité journalière désigne ; la 2035 le
+    // compte en AF, pas en DB. Une attention, jamais un préalable : un mot ne prouve rien. Rien en engagement ni dans un exercice
+    // validé ; tu sur des ventilations lues en partie. Le point d'à côté lit l'autre poste : ils ne se doublent pas.
+    ...(() => {
+      const enGainsDivers = ventilationsPartielles ? [] : indemnitesJournalieresEnGainsDivers({
+        mode: modele.mode, lignes, ventilations, categories, assujettiTva, frontiere, pieces: validesQuiComptent,
+      })
+      return [{
+        id: 'indemnites-journalieres-en-gains-divers', label: LIBELLE_INDEMNITES_EN_GAINS_DIVERS, action: 'Voir ces recettes',
+        nb: enGainsDivers.length, cible: cibleDesIndemnitesEnGainsDivers(enGainsDivers), severite: 'attention' as const,
+        detail: detailDesIndemnitesEnGainsDivers(enGainsDivers), exercice: exerciceDesDates(enGainsDivers.map((i) => i.date)),
       }]
     })(),
     // ── UN TERRAIN AMORTI PAR LE REGISTRE (AMT-003, comparaison n° 4 ; lib/terrainAmorti.ts) : un bien sous une nature au 211 dont le
