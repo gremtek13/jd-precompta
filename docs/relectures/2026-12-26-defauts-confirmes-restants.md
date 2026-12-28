@@ -36,8 +36,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
   Correction proposée : Dans controlesDeLAssuranceMaladie, écarter de `paiementsSansCredit` le paiement qu'un mouvement 'hors' du rapprochement verse peut-être : raison ecarte, personnel ou ventes, dans la fenêtre `journee..journee+JOURS_APRES_LA_JOURNEE`, de même montant ou au libellé de l'assurance maladie. Le test se fait sur `r.parMouvement`, par la même règle que `verseDansUnExerciceValide`. Mieux, le dire dans un détail à part : « un…
 - **noemie-ecran#1** (mineur) — `src/components/PaiementsAssuranceMaladie.tsx:106` — Sur un dossier que les seuls imports rendent éligible, une relecture qui échoue après un geste coupé retire la section, et avec elle le message « peut-être fait »
   Correction proposée : Dans `SectionSelonLaRegle` (ou dans `Section` par le crochet), retenir par un useRef, pour le dossier courant, qu'une lecture a prouvé un import ('au-moins-un'). Garder alors l'offre tant qu'une lecture lue EN ENTIER ne rend pas 'aucun'. Une relecture en échec ou partielle ne démonte plus une section déjà montée.
-- **noemie-lecture#1** (mineur) — `src/lib/paiementsAssuranceMaladie.ts:463` — Une colonne de statut partagée entre les deux parts compte un rejet, ou une part en attente, pour une part qui n'a aucun montant
-  Correction proposée : Lire `cellule(cellules, c.montant)` avant de compter une part en attente ou rejetée. Si la cellule est vide, faire `sansMontant++` et `continue`, comme dans la branche « payée ». Un rejet à 0 € écrit reste compté.
 
 ## Laissés hors des corrections
 

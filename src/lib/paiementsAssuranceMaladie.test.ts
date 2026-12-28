@@ -336,6 +336,33 @@ describe('la lecture d’un export fabriqué : des agrégats, et rien d’autre'
     expect(importAEnvoyer(lireLesPaiements([], REGLAGE))).toBeNull()
   })
 
+  // noemie-lecture#1 (relecture adverse du 26/12/2026) : une colonne de statut PARTAGÉE entre les deux parts comptait un rejet, ou une
+  // part en attente, pour la part qui n'a aucun montant. Une part sans montant écrit est sans montant, quel que soit le statut ; un
+  // rejet à 0 € écrit reste un rejet.
+  it('une colonne de statut partagée : la part sans montant écrit ne compte ni rejet ni attente ; un rejet à 0 € écrit reste compté', () => {
+    const partage: ReglageDesColonnes = { parts: [{ ...REGLAGE.parts[0] }, { ...REGLAGE.parts[1], statut: 10 }] }
+    const ligne = (n: number, amo: string, statut: string, amc: string) => ({
+      ligne: n, cellules: ['', '', '', '', '', '', '02/11/2026', '01', '691', amo, statut, amc, '', ''],
+    })
+    const lue = lireLesPaiements([
+      ligne(2, '12,00', 'Rejetée', ''),
+      ligne(3, '30,00', 'En attente', ''),
+      ligne(4, '0,00', 'Rejetée', '0'),
+      ligne(5, '', 'Rejetée', '4,00'),
+    ], partage)
+    // Rejets : 12,00 € (ligne 2), 0 € et 0 € écrits (ligne 4), 4,00 € (ligne 5) — jamais la part complémentaire vide des lignes 2 et 3,
+    // ni la part obligatoire vide de la ligne 5.
+    expect(lue.rejets).toEqual({ nombre: 4, montant_centimes: 1600 })
+    expect(lue.enAttente).toBe(1)
+    expect(lue.sansMontant).toBe(3)
+    expect(lue.paiements).toEqual([])
+    expect(lue.ecartees).toEqual([])
+    // Une colonne de statut PROPRE à chaque part garde la règle d'hier : le statut écrit de la part est le sien, montant vide ou non.
+    const propre = lireLesPaiements([{ ligne: 2, cellules: ['', '', '', '', '', '', '02/11/2026', '01', '691', '12,00', 'Rejetée', '', 'Rejetée', ''] }], REGLAGE)
+    expect(propre.rejets).toEqual({ nombre: 2, montant_centimes: 1200 })
+    expect(propre.sansMontant).toBe(0)
+  })
+
   it('sans colonne de statut, les rejets ne sont pas dits (nuls, jamais zéro) et toute part lue est payée', () => {
     const sansStatut = lireLesPaiements(lignes, { parts: [{ ...REGLAGE.parts[0], statut: null }] })
     expect(sansStatut.rejets).toBeNull()

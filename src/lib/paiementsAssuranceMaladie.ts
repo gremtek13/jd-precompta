@@ -434,6 +434,8 @@ export function lireLesPaiements(lignes: readonly { ligne: number; cellules: rea
   let rejetes = 0
   let montantRejete = 0
   const cellule = (cellules: readonly string[], rang: number | null) => (rang === null ? '' : (cellules[rang] ?? '')).trim()
+  const statutPartage = (c: ColonnesDUnePart) =>
+    c.statut !== null && reglage.parts.some((autre) => autre !== c && autre.statut === c.statut)
   for (const { ligne, cellules } of lignes) {
     for (const c of reglage.parts) {
       const ecarter = (raison: RaisonDEcart) => ecartees.push({ ligne, part: c.part, raison })
@@ -450,11 +452,18 @@ export function lireLesPaiements(lignes: readonly { ligne: number; cellules: rea
         }
         statut = lu
       }
+      const texteDuMontant = cellule(cellules, c.montant)
+      // Une colonne de statut PARTAGÉE entre les deux parts (noemie-lecture#1) dit le statut de la LIGNE, pas de chaque part : la
+      // part sans montant écrit n'y est ni un rejet ni une part en attente ; un rejet à 0 € écrit reste un rejet. Une colonne de
+      // statut propre à la part garde la règle d'hier (son statut est le sien, montant écrit ou non).
+      if (statut !== 'payee' && texteDuMontant === '' && statutPartage(c)) {
+        sansMontant++
+        continue
+      }
       if (statut === 'en_attente') {
         enAttente++
         continue
       }
-      const texteDuMontant = cellule(cellules, c.montant)
       const montant = texteDuMontant === '' ? 0 : centimesDe(texteDuMontant)
       if (montant === null) {
         ecarter('montant')
