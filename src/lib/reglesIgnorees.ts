@@ -163,3 +163,31 @@ export function ignoresParLaRegle<L extends Pick<LigneBancaire, 'id' | 'statut' 
 ): IgnoresParLaRegle<L> {
   return ignoresParLaRegleSelon(SENS_DES_REGLES_IGNOREES_EXPORTE, lignes, regle, horsDesLots)
 }
+
+export interface PartDesJustificatifsEnFace<L> {
+  // Les mouvements que la règle fait ignorer tout de suite.
+  aIgnorer: L[]
+  // Ceux qui ont peut-être leur justificatif en face — une pièce candidate, une échéance, une déclaration —, laissés à traiter.
+  laissesParUnJustificatif: { ligne: L; raison: string }[]
+}
+
+// LES MOUVEMENTS DÉJÀ IMPORTÉS QUI ONT PEUT-ÊTRE LEUR JUSTIFICATIF EN FACE (REGLEIGNORE-Q2 (A), réponse du cabinet du 27/12/2026) :
+// à sa création, une règle « toujours ignorer » les laisse hors d'elle, à traiter, et l'écran les compte à part, comme ceux des
+// ventes — la règle des autres lots : un mouvement qui a peut-être son justificatif n'entre dans aucun lot. Ignoré, il sortait
+// du FEC et de la 2035, et sa pièce restait sans paiement, sans plus se proposer. Le jugement est celui du lot des règles
+// (`justificatifEnFace`, le signal préparé une fois pour le relevé), passé par l'écran, sans valeur par défaut. Le mouvement
+// d'où naît la règle (`idDuMouvement`) n'en est jamais écarté : c'est lui que le cabinet a choisi d'ignorer. L'ordre des entrées
+// est gardé.
+export function partDesJustificatifsEnFace<L extends Pick<LigneBancaire, 'id'>>(
+  aIgnorer: readonly L[],
+  justificatifEnFace: (l: L) => string | null,
+  idDuMouvement: string,
+): PartDesJustificatifsEnFace<L> {
+  const part: PartDesJustificatifsEnFace<L> = { aIgnorer: [], laissesParUnJustificatif: [] }
+  for (const l of aIgnorer) {
+    const raison = l.id === idDuMouvement ? null : justificatifEnFace(l)
+    if (raison === null) part.aIgnorer.push(l)
+    else part.laissesParUnJustificatif.push({ ligne: l, raison })
+  }
+  return part
+}

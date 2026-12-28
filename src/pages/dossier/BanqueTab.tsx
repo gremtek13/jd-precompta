@@ -124,7 +124,9 @@ import { libellePeriode } from '../../lib/declarationTva'
 import {
   ecritureDuPaiementTva, paiementTvaPlausible, raisonPaiementTvaPlausible, refusPaiementTva, suiviDesDeclarations,
 } from '../../lib/liquidationTva'
-import { autreSensReconnu, ignoresParLaRegle, phraseDesIgnores, regleOperante, statutPourMouvement } from '../../lib/reglesIgnorees'
+import {
+  autreSensReconnu, ignoresParLaRegle, partDesJustificatifsEnFace, phraseDesIgnores, regleOperante, statutPourMouvement,
+} from '../../lib/reglesIgnorees'
 import { motsDuSens, refusDeLaRegleNeuveSelon, SENS_DES_REGLES_IGNOREES_EXPORTE, sensDeLaRegleSelon } from '../../lib/sensDesReglesIgnorees'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import PaiementsAssuranceMaladie from '../../components/PaiementsAssuranceMaladie'
@@ -1803,8 +1805,8 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     // leur forme normalisée, celle que l'import compare (lib/reglesIgnorees.ts).
     const motif = window.prompt(
       parSens && sens !== null
-        ? `Mot-clé stable qui identifie ce type de mouvement récurrent, sans pièce à fournir. Les ${sens === 'encaissement' ? 'encaissements' : 'paiements'} déjà importés encore à traiter dont le libellé contient un mot commençant ainsi seront ignorés tout de suite (la confirmation qui suit les nomme), et tout futur ${sens === 'encaissement' ? 'encaissement' : 'paiement'} dont le libellé contient un mot commençant ainsi sera automatiquement ignoré ; les ${sens === 'encaissement' ? 'paiements' : 'encaissements'}, non. ${MOUVEMENT_IGNORE_HORS_DES_COMPTES}`
-        : `Mot-clé stable qui identifie ce type de mouvement récurrent, sans pièce à fournir. Les lignes déjà importées encore à traiter dont le libellé contient un mot commençant ainsi seront ignorées tout de suite (la confirmation qui suit les nomme), et toute future ligne dont le libellé contient un mot commençant ainsi sera automatiquement ignorée. ${MOUVEMENT_IGNORE_HORS_DES_COMPTES}`,
+        ? `Mot-clé stable qui identifie ce type de mouvement récurrent, sans pièce à fournir. Les ${sens === 'encaissement' ? 'encaissements' : 'paiements'} déjà importés encore à traiter dont le libellé contient un mot commençant ainsi seront ignorés tout de suite, sauf ceux qui ont peut-être leur justificatif en face (la confirmation qui suit les nomme), et tout futur ${sens === 'encaissement' ? 'encaissement' : 'paiement'} dont le libellé contient un mot commençant ainsi sera automatiquement ignoré ; les ${sens === 'encaissement' ? 'paiements' : 'encaissements'}, non. ${MOUVEMENT_IGNORE_HORS_DES_COMPTES}`
+        : `Mot-clé stable qui identifie ce type de mouvement récurrent, sans pièce à fournir. Les lignes déjà importées encore à traiter dont le libellé contient un mot commençant ainsi seront ignorées tout de suite, sauf celles qui ont peut-être leur justificatif en face (la confirmation qui suit les nomme), et toute future ligne dont le libellé contient un mot commençant ainsi sera automatiquement ignorée. ${MOUVEMENT_IGNORE_HORS_DES_COMPTES}`,
       motifPropose(ligne, lignes) ?? ligne.libelle,
     )
     if (!motif || !motif.trim()) return false
@@ -1837,25 +1839,27 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       )) return false
     }
 
-    // LES MOUVEMENTS DÉJÀ IMPORTÉS QUE LA RÈGLE IGNORE TOUT DE SUITE (vague du 26/12/2026) : nommés avant d'écrire — leur nombre,
-    // cinq exemples, et à part ceux qu'un justificatif attend peut-être (le signal du lot des règles, `justificatifEnFace`) : ignorés,
-    // ils sortent du FEC et de la 2035, et leur pièce reste sans paiement.
-    const { aIgnorer: aMettreAJour, ecartesParLesVentes } = ignoresParLaRegle(lignes, { motif: motifNormalise, sens }, horsDesLotsEtCandidats)
+    // LES MOUVEMENTS DÉJÀ IMPORTÉS QUE LA RÈGLE IGNORE TOUT DE SUITE (vague du 26/12/2026) : nommés avant d'écrire — leur nombre et
+    // cinq exemples. Ceux qu'un justificatif attend peut-être (le signal du lot des règles, `justificatifEnFace`) restent HORS de la
+    // règle, à traiter, et se comptent à part avant le clic (REGLEIGNORE-Q2 (A), 27/12/2026) : ignorés, ils sortaient du FEC et de
+    // la 2035, et leur pièce restait sans paiement. Le mouvement d'où naît la règle, lui, s'ignore : c'est le choix du cabinet.
+    const reconnus = ignoresParLaRegle(lignes, { motif: motifNormalise, sens }, horsDesLotsEtCandidats)
+    const { ecartesParLesVentes } = reconnus
+    const { aIgnorer: aMettreAJour, laissesParUnJustificatif } = partDesJustificatifsEnFace(reconnus.aIgnorer, justificatifEnFace, ligne.id)
     const autresIgnores = aMettreAJour.filter((l) => l.id !== ligne.id)
-    if (autresIgnores.length > 0) {
+    if (autresIgnores.length > 0 || laissesParUnJustificatif.length > 0) {
       const exemple = (l: LigneBancaire) => `${formatDate(l.date)} — ${libelleExploitable(l)} — ${formatMoney(l.montant)}`
-      const enFace = autresIgnores.flatMap((l) => { const raison = justificatifEnFace(l); return raison ? [{ ligne: l, raison }] : [] })
-      const sansJustificatif = autresIgnores.filter((l) => !enFace.some((e) => e.ligne === l))
       const liste = (lignesDites: string[]) => `${lignesDites.slice(0, 5).join('\n')}${lignesDites.length > 5 ? '\n…' : ''}`
       if (!window.confirm(
-        `Cette règle fait aussi ignorer, tout de suite, ${accorderLeGroupe(autresIgnores.length, 'autre[s] mouvement[s] déjà importé[s] encore à traiter')}. `
-        + `${MOUVEMENT_IGNORE_HORS_DES_COMPTES}`
-        + (sansJustificatif.length > 0 ? `\n${liste(sansJustificatif.map(exemple))}` : '')
-        + (enFace.length > 0
-          ? `\n\nParmi eux, ${accorderLeGroupe(enFace.length, '[a|ont] peut-être [son|leur] justificatif en face — une pièce, une échéance ou une déclaration —, qui resterait sans paiement')} :\n`
-            + liste(enFace.map((e) => `${exemple(e.ligne)} : ${e.raison}`))
+        (autresIgnores.length > 0
+          ? `Cette règle fait aussi ignorer, tout de suite, ${accorderLeGroupe(autresIgnores.length, 'autre[s] mouvement[s] déjà importé[s] encore à traiter')}. `
+            + `${MOUVEMENT_IGNORE_HORS_DES_COMPTES}\n${liste(autresIgnores.map(exemple))}`
+          : 'Cette règle ne fait ignorer tout de suite aucun autre mouvement déjà importé.')
+        + (laissesParUnJustificatif.length > 0
+          ? `\n\n${accorderLeGroupe(laissesParUnJustificatif.length, 'autre[s] mouvement[s] qu’elle reconnaît [a|ont] peut-être [son|leur] justificatif en face — une pièce, une échéance ou une déclaration : [il reste|ils restent] hors de la règle, à traiter')} :\n`
+            + liste(laissesParUnJustificatif.map((e) => `${exemple(e.ligne)} : ${e.raison}`))
           : '')
-        + '\n\nCréer la règle quand même ?',
+        + '\n\nCréer la règle ?',
       )) return false
     }
 
