@@ -132,7 +132,7 @@ describe('les deux drapeaux levés ensemble : l’OFX contrôlé et la banque re
     const ouverture = c.importerOfx('decembre.ofx', DECEMBRE_LE_31_AU_SOIR)
     expect(ouverture).toMatchObject({ etat: 'par_l_enchainement', convention: 'matin', jourNonClos: '2026-12-31' })
     // L'aperçu le dit avant le clic : le solde du soir du 30, et pourquoi le 31 reste hors du contrôle.
-    expect(phraseDeLOuverture(ouverture)?.replace(/[\u00a0\u202f]/g, ' ')).toMatch(/il retrouve le solde du soir du 30\/12\/2026 \(le solde comptable du 31\/12\/2026, moins les opérations du fichier datées de ce jour\) : le relevé boucle.* Le solde comptable est daté du 31\/12\/2026, dernier jour de la liste : rien ne dit que la banque avait clos ce jour/)
+    expect(phraseDeLOuverture(ouverture)?.replace(/[\u00a0\u202f]/g, ' ')).toMatch(/il retrouve le solde du soir du 30\/12\/2026 \(le solde comptable du 31\/12\/2026, moins les opérations du fichier datées de ce jour\) : le relevé boucle.* Le solde comptable est celui du 31\/12\/2026 : rien ne dit que la banque avait clos ce jour/)
     // Le solde du soir du 30 : 1 174,80 € + 30,00 €. Le 31 n'est dans la période d'aucun contrôle.
     expect(c.controle('decembre.ofx')).toMatchObject({ periode_debut: '2026-12-01', periode_fin: '2026-12-30', solde_final: 1204.8, coherent: true })
     expect(c.auTrenteEtUn(1174.8)).toMatchObject({ prouve: false, retenue: { retenue: false } })

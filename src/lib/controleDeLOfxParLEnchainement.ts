@@ -140,6 +140,65 @@ function clotureDuControle(ofx: OfxAControler): { date: string; montant: number;
   }
 }
 
+// ── Le solde comptable d'un OFX daté après le jour de l'import (IMPORT-FUTUR-Q3 (A), tranchée par le cabinet le 28/12/2026) ────
+// La règle d'IMPORT-FUTUR-Q2 (A) pour le CSV, le QIF et le PDF (`soldesAuJourDeLImport`, lib/soldeReleve.ts) : un solde de
+// clôture daté après aujourd'hui (le jour civil de Paris de l'import, lu par l'appelant) est RAMENÉ à aujourd'hui, son montant
+// gardé — au jour de l'export, c'est le solde du jour —, et l'aperçu le dit avant le clic. D'un OFX, la date de son solde
+// comptable (DTASOF) est d'ordinaire l'instant du téléchargement : aucun cas n'est constaté, la règle vaut pour tous les formats.
+// Ramené, le solde est celui d'un jour qui n'est pas fini : la réponse de la banque (DTSERVER) ne peut pas le dire clos, elle
+// est ramenée au même jour, et le contrôle s'arrête à la veille (`clotureDuControle`, le jour non clos, dit par l'aperçu).
+// Le côté fermé quand la liste des opérations elle-même commence après aujourd'hui (DTSTART) : aucune période du relevé n'est
+// passée, le solde n'entre dans aucun contrôle (`sansControle`), et la raison le dit. Rien ne change d'un solde daté
+// d'aujourd'hui ou d'avant.
+export interface OfxAuJourDeLImport {
+  /** Ce que l'import contrôle : le fichier tel quel, ou son solde ramené au jour de l'import (sans solde, sous `sansControle`). */
+  ofx: OfxAControler
+  /** La date du solde comptable lue dans le fichier et le jour où il est ramené ; `null` : rien de ramené. */
+  ramene: { imprime: string; jour: string } | null
+  /** La liste commence après aujourd'hui : la raison pour laquelle rien ne se contrôle ; `null` sinon. */
+  sansControle: string | null
+}
+
+export function ofxAuJourDeLImport(ofx: OfxAControler, aujourdhui: string): OfxAuJourDeLImport {
+  const solde = ofx.solde
+  if (solde === null || solde.date <= aujourdhui) return { ofx, ramene: null, sansControle: null }
+  if (ofx.debut !== null && ofx.debut > aujourdhui) {
+    return {
+      ofx: { ...ofx, solde: null }, ramene: null,
+      sansControle: `La liste d’opérations du fichier commence le ${formatDate(ofx.debut)} et son solde comptable est daté du `
+        + `${formatDate(solde.date)}, après aujourd’hui (${formatDate(aujourdhui)}) : aucune période de ce relevé n’est encore passée.${SANS_CONTROLE}`,
+    }
+  }
+  return {
+    ofx: {
+      ...ofx,
+      solde: { date: aujourdhui, montant: solde.montant },
+      serveur: ofx.serveur !== null && ofx.serveur > aujourdhui ? aujourdhui : ofx.serveur,
+    },
+    ramene: { imprime: solde.date, jour: aujourdhui },
+    sansControle: null,
+  }
+}
+
+/** Ce que l'aperçu dit, avant le clic, d'un solde comptable ramené au jour de l'import ; nul quand rien n'est ramené. */
+export function phraseDuSoldeDeLOfxAuJourDeLImport(r: Pick<OfxAuJourDeLImport, 'ramene'>): string | null {
+  if (r.ramene === null) return null
+  return `Le solde comptable du fichier est daté du ${formatDate(r.ramene.imprime)}, après aujourd’hui (${formatDate(r.ramene.jour)}) : `
+    + 'il est tenu pour celui d’aujourd’hui, et le contrôle s’arrête à aujourd’hui au plus tard. Les jours qui suivent attendent le '
+    + 'relevé suivant.'
+}
+
+/**
+ * L'ouverture d'un OFX au jour de l'import : celle d'`ouvertureDeLOfx` sur le fichier ramené (`ofxAuJourDeLImport`), sinon, la
+ * liste commencée après aujourd'hui, rien à contrôler, sous sa raison.
+ */
+export function ouvertureDeLOfxAuJourDeLImport(
+  auJour: OfxAuJourDeLImport, controles: readonly ControleVoisin[] | null, fichier: string | null,
+): OuvertureDeLOfx {
+  if (auJour.sansControle !== null) return { etat: 'sans_objet', raison: auJour.sansControle }
+  return ouvertureDeLOfx(auJour.ofx, controles, fichier)
+}
+
 /**
  * Le solde d'ouverture d'un OFX : tiré du relevé précédent du compte (`controles`, ceux du compte du fichier lus en entier ;
  * `null`, illisibles : rien ne s'enchaîne, la question se pose), sinon à demander, sinon sans objet. `fichier` : le nom du
@@ -283,7 +342,8 @@ function soldeDit(controle: ControleSolde, jourNonClos: string | null): string {
 /** Pourquoi le contrôle s'arrête à la veille du solde comptable : nul quand il ne s'y arrête pas. */
 function phraseDuJourNonClos(controle: ControleSolde, jourNonClos: string | null): string {
   return jourNonClos === null ? ''
-    : ` Le solde comptable est daté du ${formatDate(jourNonClos)}, dernier jour de la liste : rien ne dit que la banque avait clos ce `
+    // « Est celui du » : daté de ce jour, ou ramené à ce jour, celui de l'import (IMPORT-FUTUR-Q3 (A), `ofxAuJourDeLImport`).
+    : ` Le solde comptable est celui du ${formatDate(jourNonClos)} : rien ne dit que la banque avait clos ce `
       + 'jour (le solde est souvent celui de l’instant du téléchargement). Le relevé se contrôle donc jusqu’au '
       + `${formatDate(controle.dateFinale)} ; les opérations du ${formatDate(jourNonClos)} s’importent sans compter comme couvertes, et le `
       + 'relevé suivant, qui commence ce jour-là, s’enchaînera au matin.'
