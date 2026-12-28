@@ -62,7 +62,7 @@ vi.mock('../../lib/relevesQuiNeTiennentPlus', async (original) => {
   return { ...vrai, get RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU() { return drapeauDuReleve.leve ?? vrai.RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU } }
 })
 
-// REMEDE-PROP-Q1 (recommandation (A), pas tranchée), `REMEDE_SANS_LES_PROPOSITIONS_ECARTEES_PREVU` BAISSÉ : ses deux états par l'accesseur.
+// REMEDE-PROP-Q1 (A), tranchée le 27/12/2026, `REMEDE_SANS_LES_PROPOSITIONS_ECARTEES_PREVU` LEVÉ : ses deux états par l'accesseur.
 const drapeauDesEcartees = vi.hoisted(() => ({ leve: null as boolean | null }))
 vi.mock('../../lib/remedeDuReleve', async (original) => {
   const vrai = await original<typeof import('../../lib/remedeDuReleve')>()
@@ -253,7 +253,7 @@ describe('RemedeDuReleve — une pièce proposée par le client puis écartée (
   const QUI_ATTEND = { ligne_bancaire_id: 'edf-ofx', retire_le: null }
   const ATTENDS = /Le client a proposé une pièce pour ce mouvement : écartez d’abord la proposition\./
 
-  it('DÉFAUT REMEDE-PROP-Q1 (baissé, l’état d’aujourd’hui) : une proposition déjà écartée retient encore le retrait, sous « écartez d’abord »', async () => {
+  it('DÉFAUT REMEDE-PROP-Q1 (baissé, l’état d’hier) : une proposition déjà écartée retient encore le retrait, sous « écartez d’abord »', async () => {
     drapeauDesEcartees.leve = false
     faux.citations = { justificatifs_proposes: [ECARTEE] }
     rendre()
@@ -261,9 +261,9 @@ describe('RemedeDuReleve — une pièce proposée par le client puis écartée (
     expect(screen.queryByRole('button', { name: 'Retirer ce mouvement' })).toBeNull()
   })
 
-  it('le drapeau est baissé tant que le cabinet n’a pas tranché', async () => {
+  it('le drapeau est levé : REMEDE-PROP-Q1 (A), tranchée par le cabinet le 27/12/2026', async () => {
     const vrai = await vi.importActual<typeof import('../../lib/remedeDuReleve')>('../../lib/remedeDuReleve')
-    expect(vrai.REMEDE_SANS_LES_PROPOSITIONS_ECARTEES_PREVU).toBe(false)
+    expect(vrai.REMEDE_SANS_LES_PROPOSITIONS_ECARTEES_PREVU).toBe(true)
   })
 
   it('levé : une proposition qui attend retient toujours le retrait', async () => {

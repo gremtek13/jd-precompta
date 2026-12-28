@@ -37,11 +37,11 @@ const EN_TROP: MouvementEnTrop = {
 }
 
 describe('REMEDE-PROP-Q1 : le module', () => {
-  it('le drapeau est baissé : la réponse du cabinet n’est pas venue', () => {
-    expect(REMEDE_SANS_LES_PROPOSITIONS_ECARTEES_PREVU).toBe(false)
+  it('le drapeau est levé : REMEDE-PROP-Q1 (A), tranchée par le cabinet le 27/12/2026', () => {
+    expect(REMEDE_SANS_LES_PROPOSITIONS_ECARTEES_PREVU).toBe(true)
   })
 
-  it('DÉFAUT REMEDE-PROP-Q1 (l’état d’aujourd’hui) : une proposition lue dans `justificatifs`, écartée ou non, retient le retrait', () => {
+  it('DÉFAUT REMEDE-PROP-Q1 (l’état d’hier, baissé) : une proposition lue dans `justificatifs`, écartée ou non, retient le retrait', () => {
     expect(refusDesCitations('edf-ofx', { ...vide(), justificatifs: new Set(['edf-ofx']) }))
       .toBe('Le client a proposé une pièce pour ce mouvement : écartez d’abord la proposition.')
   })

@@ -91,7 +91,7 @@ import type { ControleReleveBancaire, LigneBancaire } from './types'
 export const REMEDE_DU_RELEVE_PREVU = true
 
 /**
- * REMEDE-PROP-Q1 (recommandation (A), posée au cabinet le 25/12/2026, pas tranchée) : BAISSÉ. LE DÉFAUT : une pièce que le client a
+ * REMEDE-PROP-Q1 (A), tranchée par le cabinet le 27/12/2026 : LEVÉ. LE DÉFAUT D'HIER : une pièce que le client a
  * proposée sur un mouvement retient son retrait (« écartez d'abord la proposition »), même ÉCARTÉE — `retirer_proposition` ne fait
  * que la dater (`retire_le`), la ligne reste, et le refus revient pour toujours. La base ne juge pas la proposition (la garde de la
  * 62 ne lit pas `justificatifs_proposes`, qui part en cascade avec son mouvement) ; la préparée 128 du retrait d'un import ne
@@ -100,7 +100,7 @@ export const REMEDE_DU_RELEVE_PREVU = true
  * écartées (`justificatifsEcartes`), que la confirmation du retrait dit partir avec le mouvement (leur nombre, jamais un nom).
  * Baissé : la carte d'hier, à l'octet (`remedeDuReleveSansLesEcartees.test.ts` garde les deux états).
  */
-export const REMEDE_SANS_LES_PROPOSITIONS_ECARTEES_PREVU = false
+export const REMEDE_SANS_LES_PROPOSITIONS_ECARTEES_PREVU: boolean = true
 
 /** Les colonnes d'un mouvement que le remède lit. */
 export type MouvementDuRemede = Pick<LigneBancaire,
