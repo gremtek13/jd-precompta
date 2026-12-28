@@ -20,6 +20,12 @@ vi.mock('../../lib/reunionDesEcheancesEnBase', async (original) => {
   const module = await original<typeof import('../../lib/reunionDesEcheancesEnBase')>()
   return { ...module, get REUNION_DES_ECHEANCES_EN_BASE_PREVUE() { return drapeauDeLaReunion.leve } }
 })
+// Le drapeau du retrait sur la version lue (COURSES3-Q2, la préparée 215), joué dans ses deux états : baissé par défaut.
+const drapeauDuRetrait = vi.hoisted(() => ({ leve: false }))
+vi.mock('../../lib/retraitDUneEcheanceEnBase', async (original) => {
+  const module = await original<typeof import('../../lib/retraitDUneEcheanceEnBase')>()
+  return { ...module, get RETRAIT_D_UNE_ECHEANCE_EN_BASE_PREVU() { return drapeauDuRetrait.leve } }
+})
 vi.mock('../../lib/extraction', async () => (await import('../../test/cotisationsGestes')).extractionFausse())
 
 const TRESORERIE: ModeleComptable = { mode: 'tresorerie', compteNotesDeFrais: '108000', plan: PLAN_PAR_DEFAUT, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT }
@@ -29,7 +35,7 @@ const monter = (valides: readonly number[] = []) => render(
 )
 
 beforeEach(() => { reinitialiser() })
-afterEach(() => { vi.restoreAllMocks(); drapeauDeLaReunion.leve = false })
+afterEach(() => { vi.restoreAllMocks(); drapeauDeLaReunion.leve = false; drapeauDuRetrait.leve = false })
 
 const ligneDe = async (date: string) => (await screen.findByText(date)).closest('tr')!
 const fenetre = () => screen.getByRole('dialog')
@@ -606,5 +612,78 @@ describe('CotisationsTab — « Réunir » d’un seul tenant, en base (COURSES3
     await act(async () => { within(fenetre()).getByRole('button', { name: 'Réunir' }).click() })
     expect((await screen.findByText(/la réunion est peut-être faite/)).textContent).toMatch(/^La connexion à internet s’est coupée avant la réponse/)
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
+
+describe('CotisationsTab — « Retirer » sur la version lue, en base (COURSES3-Q2, la préparée 215)', () => {
+  // L'échéance telle que `select('*')` la rend : ses onze colonnes, la description et la part comprises.
+  const decrite = { organisme: null, annee_payee: null, nature: null, part_regularisation: null, montant_autres_impots: null }
+  const mensualite = cotisation({ id: 'cot-1', echeance: '2026-03-20', montant_appele: 800, montant_csg_crds: 300, ...decrite })
+  const lue = {
+    echeance: '2026-03-20', montant_appele: 800, montant_verse: null, montant_csg_crds: 300, previsionnel: false,
+    paiement_personnel_le: null, ...decrite,
+  }
+  const appele = (rangee: HTMLElement) => rangee.querySelector('[data-libelle="Appelé"]')?.textContent
+
+  it('le drapeau baissé : l’appel d’hier, l’identifiant seul', async () => {
+    faux.cotisations = [mensualite]
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    monter()
+    await cliquer(await ligneDe('20/03/2026'), 'Retirer')
+    expect(faux.rpcs).toEqual([{ nom: 'supprimer_echeance_cotisation', args: { p_cotisation_id: 'cot-1' } }])
+    await waitFor(() => expect(screen.queryByText('20/03/2026')).toBeNull())
+  })
+
+  it('le drapeau levé : un seul appel, le dossier, l’échéance et sa version lue ; la liste relue ne la porte plus', async () => {
+    drapeauDuRetrait.leve = true
+    faux.cotisations = [mensualite]
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    monter()
+    const rangee = await ligneDe('20/03/2026')
+    await act(async () => { const b = within(rangee).getByRole('button', { name: 'Retirer' }); b.click(); b.click() })
+    expect(faux.rpcs).toEqual([{ nom: 'retirer_echeance_de_cotisation', args: {
+      p_dossier_id: 'dossier-de-test', p_cotisation_id: 'cot-1', p_lue: lue,
+    } }])
+    await waitFor(() => expect(screen.queryByText('20/03/2026')).toBeNull())
+    expect(screen.queryByText(/Rien n’a été retiré/)).toBeNull()
+  })
+
+  it('portée à 1 500 € par une autre session depuis la lecture : rien n’est retiré, la raison de la base dite, la liste relue', async () => {
+    drapeauDuRetrait.leve = true
+    faux.cotisations = [mensualite]
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    monter()
+    const rangee = await ligneDe('20/03/2026')
+    expect(appele(rangee)).toBe(formatMoney(800))
+    faux.cotisations = [{ ...mensualite, montant_appele: 1500 }]
+    await cliquer(rangee, 'Retirer')
+    expect((await screen.findByText(/^Rien n’a été retiré/)).textContent).toBe(
+      'Rien n’a été retiré : l\'échéance du 20/03/2026 a changé depuis la lecture de la liste : relisez-la, puis recommencez.')
+    expect(faux.cotisations.map((c) => c.id)).toEqual(['cot-1'])
+    await waitFor(async () => expect(appele(await ligneDe('20/03/2026'))).toBe(formatMoney(1500)))
+  })
+
+  it('partie depuis la lecture : rien n’est retiré, la raison dite, et la liste relue ne la porte plus', async () => {
+    drapeauDuRetrait.leve = true
+    faux.cotisations = [mensualite]
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    monter()
+    const rangee = await ligneDe('20/03/2026')
+    faux.cotisations = []
+    await cliquer(rangee, 'Retirer')
+    expect((await screen.findByText(/^Rien n’a été retiré/)).textContent).toBe(
+      'Rien n’a été retiré : l\'échéance du 20/03/2026 a été retirée depuis la lecture de la liste : relisez la liste.')
+    await waitFor(() => expect(screen.queryByText('20/03/2026')).toBeNull())
+  })
+
+  it('une réponse perdue : « peut-être fait », jamais l’anglais du navigateur, et la liste relue tranche', async () => {
+    drapeauDuRetrait.leve = true
+    faux.cotisations = [mensualite]
+    faux.erreursRpc = { retirer_echeance_de_cotisation: 'TypeError: Failed to fetch' }
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    monter()
+    await cliquer(await ligneDe('20/03/2026'), 'Retirer')
+    expect((await screen.findByText(/le retrait est peut-être fait/)).textContent).not.toMatch(/Failed to fetch|Rien n’a été retiré/)
+    expect(faux.rpcs.map((r) => r.nom)).toEqual(['retirer_echeance_de_cotisation'])
   })
 })

@@ -60,6 +60,9 @@ import {
   FONCTION_DE_LA_REUNION, REUNION_DES_ECHEANCES_EN_BASE_PREVUE, issueDeLaReunionCoupee, parametresDeLaReunion, refusDeLaReunionDit,
   type EcheanceRelueApresLaCoupure,
 } from '../../lib/reunionDesEcheancesEnBase'
+import {
+  FONCTION_DU_RETRAIT, RETRAIT_D_UNE_ECHEANCE_EN_BASE_PREVU, parametresDuRetrait, refusDuRetraitDit,
+} from '../../lib/retraitDUneEcheanceEnBase'
 import ModifierEcheanceModal from './ModifierEcheanceModal'
 import ChampNombre from '../../components/ChampNombre'
 import { MONTANT_POSITIF, MONTANT_SIGNE, nombreAffichable, nombreSaisi, refusDesSaisies } from '../../lib/saisieDecimale'
@@ -403,7 +406,8 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
   // `lignes_bancaires.cotisation_id` est en `ON DELETE SET NULL` : une suppression directe laisserait le
   // prélèvement qui la paie « rapproché » sans plus rien qui le justifie, et son écriture au brouillon.
   // `supprimer_echeance_cotisation` remet ce mouvement à traiter et retire son écriture, puis l'échéance,
-  // dans une transaction — et refuse sur une écriture validée. La confirmation NOMME le mouvement : une
+  // dans une transaction — et refuse sur une écriture validée (le drapeau de la préparée 215 levé, `retirer_echeance_de_cotisation`
+  // fait de même sur la version lue, et refuse une échéance changée ou partie depuis). La confirmation NOMME le mouvement : une
   // confirmation nomme ce qu'on perd. Sous le verrou des écritures du relevé, et son refus se dit : un
   // retrait qui échoue sans un mot laisserait recliquer pour le même silence.
   async function supprimer(c: CotisationDeclaree) {
@@ -429,6 +433,14 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
       const change = paiementsIncomplets === null ? await paiementChangeDepuisLaLecture(c, paiementDe.get(c.id) ?? null) : null
       if (change) {
         setError(`L’échéance n’a pas été retirée : ${change}.`)
+      } else if (RETRAIT_D_UNE_ECHEANCE_EN_BASE_PREVU) {
+        // La préparée 215 (COURSES3-Q2 (A)) : l'échéance telle que la liste l'a lue, et que la confirmation a nommée ; changée ou
+        // partie depuis, la base ne retire rien, et la liste relue ci-dessous montre ce qui a changé.
+        const { error: erreurRetrait } = await supabase.rpc(FONCTION_DU_RETRAIT, parametresDuRetrait(dossierId, c))
+        if (erreurRetrait) {
+          setError(gesteDuCabinetCoupe(erreurRetrait, 'le retrait est peut-être fait')
+            ?? refusDuRetraitDit(messageErreur(erreurRetrait, 'raison inconnue')))
+        }
       } else {
         const { error: erreurRetrait } = await supabase.rpc('supprimer_echeance_cotisation', { p_cotisation_id: c.id })
         if (erreurRetrait) {
