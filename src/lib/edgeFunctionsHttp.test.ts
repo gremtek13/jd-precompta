@@ -8,7 +8,8 @@ import {
   SUPPRESSION_D_UN_CHEF_QUI_SERT_AILLEURS, SUPPRESSION_AVEC_SON_CHEF, SYNC_SANS_REPONSE_DE_LA_BASE, LISTE_D_UNE_PAGE_TROP_LONGUE, RECEPTION_AU_RETRAIT_SANS_EFFET, RECEPTION_D_UNE_PLATEFORME_LENTE, RECEPTION_REFUSEE_PAR_LA_BASE,
   RECEPTION_SANS_LE_NOM_DANS_LA_CLE, RECEPTION_SANS_REPONSE_DE_LA_BASE,
   SCENARIOS_RECEPTION_SOUS_L_AUTEUR, jugerScenario, LECTURES_AU_BORD, LECTURES_AU_PLAFOND, LECTURES_DES_TROIS_SOURCES, LECTURES_HORS_DU_COMPTE,
-  LECTURES_ILLISIBLES, LECTURE_DU_DOSSIER_TOMBEE, RECEPTION_AU_BUDGET, LECTURE_ABANDONNEE, LECTURE_TROP_TARD, PRISE_NON_ACHEVEE, PRISE_ACHEVEE,
+  LECTURES_ILLISIBLES, LECTURE_EN_PANNE, LECTURE_EN_PANNE_A_LA_DERNIERE, LECTURE_AU_DEBIT, LECTURE_INJOIGNABLE, LECTURE_REFUS_DEFINITIF,
+  PLAFOND_DES_PAGES_A_LA_RECEPTION, TEXTRACT_AU_DEBIT, LECTURE_DU_DOSSIER_TOMBEE, RECEPTION_AU_BUDGET, LECTURE_ABANDONNEE, LECTURE_TROP_TARD, PRISE_NON_ACHEVEE, PRISE_ACHEVEE,
   ETAT_DE_LA_RESERVATION_ILLISIBLE, type ContratFonction, type Contexte,
   PIECE_JOINTE_AU_FLUX, PIECE_JOINTE_ANNONCEE, PIECE_JOINTE_AU_POIDS_MENTEUR, PIECE_JOINTE_A_LA_BORNE, RESEND_SANS_REPONSE,
   RELEVE_OFX_RECU, RELEVE_QIF_RECU, RELEVE_SOUS_SON_NOM_SEUL, RELEVE_SANS_SON_EXTENSION, RELEVE_AU_PLAFOND_DES_LECTURES,
@@ -634,7 +635,7 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   // illisible, le compte qui n'avance pas dans l'e-mail, et chacun des filtres du compte retiré.
   {
     slug: 'receive-email', quoi: 'le plafond des lectures ignoré',
-    remplacements: [['        if (lectures === null || lectures >= PLAFOND_DES_LECTURES_PAR_JOUR) {', '        if (false) {']],
+    remplacements: [['        if (lectures >= PLAFOND_DES_LECTURES_PAR_JOUR) {', '        if (false) {']],
     scenario: LECTURES_AU_PLAFOND,
   },
   {
@@ -644,8 +645,61 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   },
   {
     slug: 'receive-email', quoi: 'un compte illisible qui laisse lire (le côté ouvert)',
-    remplacements: [['        if (lectures === null || lectures >= PLAFOND_DES_LECTURES_PAR_JOUR) {', '        if (lectures !== null && lectures >= PLAFOND_DES_LECTURES_PAR_JOUR) {']],
+    remplacements: [['        if (lectures === null) {\n          await echecPassager(fichier.id, octets)\n          continue\n        }\n', '']],
     scenario: LECTURES_ILLISIBLES,
+  },
+  // UNE PANNE PASSAGÈRE DE LA LECTURE NE DÉPOSE RIEN (RECEP-PASSAGER-Q1 (A), 27/12/2026) : le compte illisible déposé sans lecture
+  // comme hier, la panne de la lecture déposée, le 500 marqué passager lu comme définitif, le 429 du plafond rejoué, la dernière
+  // tentative qui ne consigne pas, et le débit de Textract laissé sans son code.
+  {
+    slug: 'receive-email', quoi: 'le compte illisible déposé sans lecture (RECEP-Q1 d’hier)',
+    remplacements: [['        if (lectures === null) {\n          await echecPassager(fichier.id, octets)\n          continue\n        }\n', '        if (lectures === null) {\n          nbSansLecture++\n          lecture = { etat: "ratee" }\n        } else\n']],
+    scenario: LECTURES_ILLISIBLES,
+  },
+  {
+    slug: 'receive-email', quoi: 'la panne passagère de la lecture déposée sans lecture',
+    remplacements: [['      if (lecture?.etat === "passagere") {\n        await echecPassager(fichier.id, octets)\n        continue\n      }\n', '']],
+    scenario: LECTURE_EN_PANNE,
+  },
+  {
+    slug: 'receive-email', quoi: 'un 5xx de la lecture tenu pour définitif',
+    remplacements: [['      } else if (res.status > 500) {', '      } else if (res.status > 599) {']],
+    scenario: LECTURE_EN_PANNE,
+  },
+  {
+    slug: 'receive-email', quoi: 'le 500 marqué passager lu comme définitif',
+    remplacements: [[': code === CODE_DE_LA_LECTURE_PASSAGERE) {', ': false) {']],
+    scenario: LECTURE_AU_DEBIT,
+  },
+  {
+    slug: 'receive-email', quoi: 'tout 500 de la lecture tenu pour passager',
+    remplacements: [[': code === CODE_DE_LA_LECTURE_PASSAGERE) {', ': true) {']],
+    scenario: LECTURE_REFUS_DEFINITIF,
+  },
+  {
+    slug: 'receive-email', quoi: 'le 429 du plafond des pages rejoué',
+    remplacements: [['res.status === 429 ? code !== CODE_DU_PLAFOND_DES_PAGES', 'res.status === 429 ? true']],
+    scenario: PLAFOND_DES_PAGES_A_LA_RECEPTION,
+  },
+  {
+    slug: 'receive-email', quoi: 'extract-piece injoignable déposée sans lecture',
+    remplacements: [['    console.error("Appel extract-piece échoué:", genreDeLException(err))\n    return { etat: "passagere" }', '    console.error("Appel extract-piece échoué:", genreDeLException(err))\n    return { etat: "ratee" }']],
+    scenario: LECTURE_INJOIGNABLE,
+  },
+  {
+    slug: 'receive-email', quoi: 'la panne de la lecture jamais consignée à la dernière tentative',
+    remplacements: [['      if (lecture?.etat === "passagere") {\n        await echecPassager(fichier.id, octets)\n', '      if (lecture?.etat === "passagere") {\n        echecsPassagers.add(fichier.id)\n']],
+    scenario: LECTURE_EN_PANNE_A_LA_DERNIERE,
+  },
+  {
+    slug: 'extract-piece', quoi: 'le débit de Textract rendu sans le code de la lecture passagère',
+    remplacements: [['    if (lecturePassagere(err)) return json({ error: echec, code: CODE_DE_LA_LECTURE_PASSAGERE }, 500)\n', '']],
+    scenario: TEXTRACT_AU_DEBIT,
+  },
+  {
+    slug: 'extract-piece', quoi: 'tout échec de Textract marqué passager',
+    remplacements: [['  if (e.$fault === "server") return true\n', '  return true\n']],
+    scenario: TEXTRACT_EN_ANGLAIS,
   },
   {
     slug: 'receive-email', quoi: 'le compte qui n’avance pas dans l’e-mail',
