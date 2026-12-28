@@ -282,6 +282,10 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
       : justificatifsDeLExport(dossierId, instantane.numerotation, pieces, aExporter.numeros),
     [dossierId, instantane, aExporter, pieces],
   )
+  useCaseQuiSuitLesJustificatifs(justificatifs, () => {
+    setAvecJustificatifs(false)
+    setPoids('a_mesurer')
+  })
   const tranche = laTranche !== null && laTranche.ok ? laTranche : null
   const nonCouverts = periode.ok && deLaPeriode && couverture !== null && 'ok' in couverture && couverture.ok
     ? moisNonCouverts(periode, couverture.recu) : []
@@ -620,7 +624,8 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
             <input type="checkbox" checked={sansANouveaux} onChange={(e) => setSansANouveaux(e.target.checked)} /> Sans le journal des à-nouveaux
           </label>
           <label style={{ display: 'block' }}>
-            <input type="checkbox" checked={avecJustificatifs} onChange={(e) => { void cocherLesJustificatifs(e.target.checked) }} /> Avec les justificatifs (une archive ZIP)
+            <input type="checkbox" checked={avecJustificatifs} disabled={justificatifs === null}
+              onChange={(e) => { void cocherLesJustificatifs(e.target.checked) }} /> Avec les justificatifs (une archive ZIP)
           </label>
 
           <p role="note">Un fichier importé deux fois double les écritures dans le logiciel : il ne détecte pas les doublons.</p>
@@ -1313,6 +1318,10 @@ function ExportVersDelimite({ dossierId, nomDuFec, instantane, fec, pieces, choi
     () => misEnForme.ok ? justificatifsDeLExport(dossierId, instantane.numerotation, pieces, misEnForme.numeros) : null,
     [dossierId, instantane, misEnForme, pieces],
   )
+  useCaseQuiSuitLesJustificatifs(justificatifs, () => {
+    setAvecJustificatifs(false)
+    setPoids('a_mesurer')
+  })
   const avecLaColonneDesJustificatifs = colonnes.some((c) => c.id === 'justificatif')
   const nonCouverts = periode.ok && deLaPeriode && couverture !== null && 'ok' in couverture && couverture.ok
     ? moisNonCouverts(periode, couverture.recu) : []
@@ -1541,7 +1550,8 @@ function ExportVersDelimite({ dossierId, nomDuFec, instantane, fec, pieces, choi
         <input type="checkbox" checked={sansANouveaux} onChange={(e) => { setSansANouveaux(e.target.checked); oublierLeFait() }} /> Sans le journal des à-nouveaux
       </label>
       <label style={{ display: 'block' }}>
-        <input type="checkbox" checked={avecJustificatifs} onChange={(e) => { void cocherLesJustificatifs(e.target.checked) }} /> Avec les justificatifs (une archive ZIP)
+        <input type="checkbox" checked={avecJustificatifs} disabled={justificatifs === null}
+          onChange={(e) => { void cocherLesJustificatifs(e.target.checked) }} /> Avec les justificatifs (une archive ZIP)
       </label>
 
       <p role="note">Un fichier importé deux fois double les écritures dans le logiciel : il ne détecte pas les doublons.</p>
@@ -1608,8 +1618,23 @@ const REPONSES_DE_L_ENTETE = [
 ] as const
 
 
+/**
+ * La case des justificatifs suit ce qui part (export-logiciel#1, relecture du 26/12/2026) : cochée pendant un refus, elle ne mesurait
+ * jamais rien, et un poids d'avant restait sous elle quand d'autres justificatifs partaient. Elle se décoche, et son poids se remet à
+ * mesurer, dès que les justificatifs désignés changent ; l'écran ne l'offre que sur des justificatifs connus.
+ */
+function useCaseQuiSuitLesJustificatifs(justificatifs: { aJoindre: readonly { chemin: string }[] } | null, decocher: () => void): void {
+  const cle = justificatifs === null ? null : justificatifs.aJoindre.map((j) => j.chemin).join('\n')
+  const [vue, setVue] = useState(cle)
+  if (vue !== cle) {
+    setVue(cle)
+    decocher()
+  }
+}
+
 function phraseDuPoids(poids: PoidsDesJustificatifs | PoidsInconnu): string {
-  if (poids === 'a_mesurer' || poids === 'en_cours') return 'poids en cours de mesure.'
+  if (poids === 'a_mesurer') return 'poids pas encore mesuré : décochez puis cochez la case pour le mesurer.'
+  if (poids === 'en_cours') return 'poids en cours de mesure.'
   const mio = (poids.octets / 1024 / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 1 })
   return `${mio} Mio${poids.inconnus > 0 ? `, plus ${accorderLeGroupe(poids.inconnus, 'fichier[s] de taille inconnue')}` : ''}.`
 }

@@ -214,6 +214,29 @@ describe('le texte délimité, à l’écran', () => {
     expect((screen.getByRole('combobox', { name: 'Colonne 11' }) as HTMLSelectElement).value).toBe('date')
   })
 
+  // export-logiciel#1 : la case cochée avant que l'export soit possible laissait « poids en cours de mesure » pour toujours.
+  it('la case des justificatifs ne se coche pas tant que rien ne peut partir, et se décoche quand ce qui part change', async () => {
+    await monterSurLeTexteDelimite()
+    choisirLePrereglage('tiime')
+    const caseJ = () => screen.getByRole('checkbox', { name: /Avec les justificatifs/ }) as HTMLInputElement
+    expect(caseJ().disabled).toBe(true)
+    await act(async () => { fireEvent.click(caseJ()) })
+    fireEvent.click(radio(/^CRLF/))
+    fireEvent.click(radio(/^Non$/))
+    fireEvent.click(radio(/^Si nécessaire/))
+    fireEvent.change(screen.getByRole('spinbutton', { name: /Longueur des comptes/ }), { target: { value: '8' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Code du journal AC dans le logiciel' }), { target: { value: 'HA' } })
+    expect(caseJ().disabled).toBe(false)
+    expect(caseJ().checked).toBe(false)
+    expect(document.body.textContent).not.toContain('en cours de mesure')
+    await act(async () => { fireEvent.click(caseJ()) })
+    await screen.findByText(/2 justificatifs partent/)
+    fireEvent.change(screen.getByRole('spinbutton', { name: /Longueur des comptes/ }), { target: { value: '' } })
+    fireEvent.change(screen.getByRole('spinbutton', { name: /Longueur des comptes/ }), { target: { value: '8' } })
+    expect(caseJ().checked).toBe(false)
+    expect(screen.queryByText(/2 justificatifs partent/)).toBeNull()
+  })
+
   it('le poids mesuré pour une période quittée ne remplace pas celui de la période choisie', async () => {
     // Relecture adverse du 12/12/2026 : la mesure de l'exercice entier, revenue après celle du mois choisi depuis, l'écrasait.
     await monterSurLeTexteDelimite()
