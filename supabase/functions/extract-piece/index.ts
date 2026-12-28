@@ -151,7 +151,7 @@ async function refusDuPlafondDesLectures(
 ): Promise<Response | null> {
   let rendu: { data: unknown; error: { code?: string } | null }
   try {
-    rendu = await admin.rpc("compter_une_lecture_directe", { p_compte: compte, p_plafond: PLAFOND_DES_LECTURES_DIRECTES_PAR_JOUR })
+    rendu = await sousSaBorne(() => admin.rpc("compter_une_lecture_directe", { p_compte: compte, p_plafond: PLAFOND_DES_LECTURES_DIRECTES_PAR_JOUR }), BORNE_D_UN_COMPTEUR_MS)
   } catch {
     console.error("[extract-piece] compteur des lectures directes injoignable")
     return json({ error: REFUS_DU_COMPTEUR_DES_LECTURES }, 503)
@@ -216,7 +216,7 @@ async function reserverLesPagesDeLaReception(
   const pire = isPdf(fichier) ? PAGES_AU_PIRE_D_UN_PDF : PAGES_AU_PIRE_D_UNE_IMAGE
   let rendu: { data: unknown; error: { code?: string } | null }
   try {
-    rendu = await admin.rpc("reserver_des_pages", { p_dossier: dossier, p_pire: pire, p_plafond: PLAFOND_DES_PAGES_PAR_JOUR })
+    rendu = await sousSaBorne(() => admin.rpc("reserver_des_pages", { p_dossier: dossier, p_pire: pire, p_plafond: PLAFOND_DES_PAGES_PAR_JOUR }), BORNE_D_UN_COMPTEUR_MS)
   } catch {
     console.error("[extract-piece] compteur des pages de la réception injoignable")
     return json({ error: REFUS_DU_COMPTEUR_DES_PAGES }, 503)
@@ -363,6 +363,46 @@ function json(body: unknown, status = 200) {
 // dans le `catch`. Toute autre erreur se dit par son NOM (« UnsupportedDocumentException », « ThrottlingException ») et
 // son statut HTTP quand elle en porte un, jamais par son message.
 class ErreurDeLaLecture extends Error {}
+
+// ── DÉBUT APPEL SOUS SA BORNE ──
+// UN APPEL SORTANT SOUS SA BORNE (relecture adverse du 26/12/2026) : Textract, S3 et les deux compteurs n'avaient pas de délai
+// par appel ; un appel qui ne répondait pas menait la requête jusqu'au mur de la plateforme (150 s), qui coupe sans réponse. Chaque
+// appel part sous un signal d'abandon (le SDK d'AWS l'honore, `abortSignal`) et sous une course contre sa borne : passée, il lève
+// `AppelSansReponse`, la requête répond. Les minuteries sont celles de la fonction, effacées dès que l'appel rend.
+class AppelSansReponse extends Error {}
+async function sousSaBorne<T>(appel: (signal: AbortSignal) => PromiseLike<T>, delaiMs: number): Promise<T> {
+  const controle = new AbortController()
+  let minuterie: ReturnType<typeof setTimeout> | undefined
+  const abandon = new Promise<never>((_resoudre, rejeter) => {
+    minuterie = setTimeout(() => {
+      controle.abort()
+      rejeter(new AppelSansReponse("appel sans réponse dans sa borne"))
+    }, Math.max(0, delaiMs))
+  })
+  try {
+    return await Promise.race([Promise.resolve(appel(controle.signal)), abandon])
+  } finally {
+    clearTimeout(minuterie)
+  }
+}
+// ── FIN APPEL SOUS SA BORNE ──
+
+/** La borne d'un appel à un compteur : il répond en quelques millisecondes ; au-delà, le compteur est tenu pour injoignable. */
+const BORNE_D_UN_COMPTEUR_MS = 10_000
+/** La borne du retrait du fichier temporaire de S3 : une règle de cycle de vie le purge de toute façon après un jour. */
+const BORNE_DU_RETRAIT_TEMPORAIRE_MS = 5_000
+const LECTURE_SANS_REPONSE =
+  "Lecture automatique trop longue : le service de lecture n'a pas répondu à temps. Le fichier est bien déposé : « Relire les " +
+  "documents » relance la lecture, ou les champs peuvent se saisir à la main."
+/** Un appel à Textract ou à S3 de la lecture, sous la borne de la lecture ; sans réponse, l'erreur de la lecture, en français. */
+async function appelDeLaLecture<T>(appel: (signal: AbortSignal) => PromiseLike<T>, finLecture: number): Promise<T> {
+  try {
+    return await sousSaBorne(appel, finLecture - Date.now())
+  } catch (e) {
+    if (e instanceof AppelSansReponse) throw new ErreurDeLaLecture(LECTURE_SANS_REPONSE)
+    throw e
+  }
+}
 
 // UNE PANNE PASSAGÈRE DE LA LECTURE SE DIT PAR UN CODE (RECEP-PASSAGER-Q1 (A), réponse du cabinet du 27/12/2026). receive-email
 // déposait SANS lecture la pièce jointe dont la lecture tombait en panne, et la photo d'un bordereau de télétransmission, que seule
@@ -2030,14 +2070,14 @@ async function detecterTextePdfAsync(
   })
 
   const key = `tmp/${crypto.randomUUID()}.pdf`
-  await s3.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: fileBytes, ContentType: "application/pdf" }))
+  await appelDeLaLecture((signal) => s3.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: fileBytes, ContentType: "application/pdf" }), { abortSignal: signal }), finLecture)
 
   try {
     // Un refus du DOCUMENT par l'appel qui ouvre la lecture se note ici, et ici seulement (bloc LES PAGES LUES À LA RÉCEPTION) : un
     // regard sur le rejet, à côté de l'attente, qui ne le change pas.
-    const ouverture = textract.send(
-      new StartDocumentTextDetectionCommand({ DocumentLocation: { S3Object: { Bucket: bucket, Name: key } } }),
-    )
+    const ouverture = appelDeLaLecture((signal) => textract.send(
+      new StartDocumentTextDetectionCommand({ DocumentLocation: { S3Object: { Bucket: bucket, Name: key } } }), { abortSignal: signal },
+    ), finLecture)
     ouverture.catch(marquerLeRefusDEmblee)
     const start = await ouverture
     const jobId = start.JobId
@@ -2051,7 +2091,7 @@ async function detecterTextePdfAsync(
     let page: DetectionResult | undefined
     while (Date.now() < finLecture) {
       await new Promise((resolve) => setTimeout(resolve, 2000))
-      page = await textract.send(new GetDocumentTextDetectionCommand({ JobId: jobId }))
+      page = await appelDeLaLecture((signal) => textract.send(new GetDocumentTextDetectionCommand({ JobId: jobId }), { abortSignal: signal }), finLecture)
       if (page.JobStatus === "SUCCEEDED" || page.JobStatus === "FAILED") break
     }
 
@@ -2082,14 +2122,14 @@ async function detecterTextePdfAsync(
     // est ANNONCÉE par l'API plutôt que déduite d'une tranche plus courte que demandée.
     return await collecterBlocs(
       page,
-      (suite: string) => textract.send(new GetDocumentTextDetectionCommand({ JobId: jobId, NextToken: suite })),
+      (suite: string) => appelDeLaLecture((signal) => textract.send(new GetDocumentTextDetectionCommand({ JobId: jobId, NextToken: suite }), { abortSignal: signal }), finLecture),
       finLecture,
       () => Date.now(),
     )
   } finally {
     // Filet de sécurité : même si la suppression échoue, une règle de cycle de vie sur le bucket
     // purge automatiquement le dossier tmp/ après 1 jour (voir configuration du bucket).
-    await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: key })).catch((e) => console.error(`[extract-piece] retrait du fichier temporaire de S3 échoué (${nomDeLErreur(e)})`))
+    await sousSaBorne((signal) => s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }), { abortSignal: signal }), BORNE_DU_RETRAIT_TEMPORAIRE_MS).catch((e) => console.error(`[extract-piece] retrait du fichier temporaire de S3 échoué (${nomDeLErreur(e)})`))
   }
 }
 
@@ -2336,7 +2376,7 @@ Deno.serve(async (req: Request) => {
     // Une image : l'appel synchrone ouvre et finit la lecture ; son refus du document se note à côté de l'attente (bloc LES PAGES
     // LUES À LA RÉCEPTION), sans changer le rejet.
     const lireUneImage = async () => {
-      const ouverture = textract.send(new DetectDocumentTextCommand({ Document: { Bytes: fileBytes } }))
+      const ouverture = appelDeLaLecture((signal) => textract.send(new DetectDocumentTextCommand({ Document: { Bytes: fileBytes } }), { abortSignal: signal }), finLecture)
       ouverture.catch(marquerLeRefusDEmblee)
       return (await ouverture).Blocks ?? []
     }

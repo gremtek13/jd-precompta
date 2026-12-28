@@ -128,10 +128,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
 - **informations-dossier#2** (mineur) — `src/pages/dossier/InformationsTab.tsx:323` — Après un refus « rien n'a été enregistré » de l'identité, un second « Enregistrer » écrase sans un mot ce qui a changé ailleurs
   Correction proposée : Après le refus sans ligne, dire que le dossier a pu changer depuis sa lecture (comme PremiereAnneeTenueCard). Puis, une fois la relecture revenue, réaligner sur la ligne relue les champs que le cabinet n'a pas retouchés, ou retenir l'enregistrement tant que la saisie n'a pas été confrontée à la ligne relue.
 
-## Edge Functions et classification
-
-- **extract-piece-1#1** (mineur) — `supabase/functions/extract-piece/index.ts:2012` — Les appels à Textract, à S3 et aux deux compteurs n'ont pas de délai par appel : un appel qui ne répond pas mène la requête jusqu'au mur de 150 s, sans réponse
-  Correction proposée : Passer à chaque `send` un `abortSignal` armé sur `finLecture - Date.now()`, ou construire les clients avec un requestTimeout. Traduire l'abandon par l'ErreurDeLaLecture « Lecture automatique trop longue » qui existe déjà. Borner de même les rpc des compteurs.
 ## Laissés hors des corrections
 
 Onze constats changent ce que l'application décide : ils sont sur la page des arbitrages du cabinet, sous « Relecture

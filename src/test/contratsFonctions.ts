@@ -517,6 +517,9 @@ export const CONSOMMATION_NON_NOTEE_DITE = 'une consommation non notée : le ref
 export const SESSION_INVERIFIABLE_A_LA_LECTURE = 'le service d’authentification en panne : 503 qui dit la panne, jamais le 401 d’un jeton refusé — corps non lu'
 export const RATTACHEMENT_DE_LA_LECTURE_EN_ANGLAIS = 'un rattachement illisible sous un message anglais : 500 qui dit « invérifiable » et le code, sans lui — corps non lu'
 export const TEXTRACT_EN_ANGLAIS = 'Textract refuse une image sous un message anglais : 500 en français sous le nom de l’erreur, sans le message, ni à l’écran ni au journal'
+/** Un service qui répond, une seconde et demie plus tard (extract-piece-1#1). */
+const lent = <T,>(rendre: () => T) => new Promise<T>((resoudre) => { setTimeout(() => resoudre(rendre()), 1500) })
+export const APPEL_DE_LA_LECTURE_SANS_REPONSE = 'un appel de la lecture sans réponse : 500 qui le dit, avant le mur de la plateforme (extract-piece-1#1)'
 export const TEXTRACT_AU_DEBIT = 'Textract au débit dépassé (ThrottlingException) : le 500 d’hier, en français, et le code `lecture_passagere` que receive-email lit (RECEP-PASSAGER-Q1 (A))'
 export const MODELE_QUI_CITE_LE_DOCUMENT = 'le modèle refuse sous un message qui cite le document : la lecture rend son texte, l’échec dit par son nom et son statut seuls'
 export const RETRAIT_DE_S3_REFUSE = 'le retrait du fichier temporaire de S3 refusé : la lecture rendue, le journal sous le nom de l’erreur seul'
@@ -795,6 +798,23 @@ const EXTRACT_PIECE: ContratFonction = {
         ],
       },
     },
+    // UN APPEL SANS RÉPONSE (relecture adverse du 26/12/2026, extract-piece-1#1) : Textract ou S3 qui ne répondent pas menaient la
+    // requête jusqu'au mur de la plateforme, sans réponse. Chaque appel part sous la borne de la lecture ; ici les minuteries du
+    // monde sont immédiates, la borne passe d'emblée : la lecture répond, en français, sans rien de lu. Le service « lent » répond
+    // bien, mais une seconde et demie plus tard (une vraie minuterie du test) : une source sans borne l'attend, et se voit.
+    ...([
+      ['Textract, une image', PNG, (m: Monde) => { const t = m.textract!; m.textract = (c, e) => lent(() => t(c, e)) }, ['AWS textract DetectDocumentText']],
+      ['S3, le dépôt temporaire d’un PDF', PDF, (m: Monde) => { const s3 = m.s3!; m.s3 = (c, e) => lent(() => s3(c, e)) }, ['AWS s3 PutObject']],
+    ] as const).map(([quoi, corpsBrut, muet, depenses]): Scenario => ({
+      nom: `${APPEL_DE_LA_LECTURE_SANS_REPONSE} — ${quoi}`,
+      preparer: (m) => { lecture(m); muet(m) },
+      requete: (s) => requeteDe(s, { personne: 'chef', corpsBrut }),
+      attendu: {
+        statut: 500, refusEnFrancais: true, depenses: [...depenses],
+        verifier: (r) => (/^Lecture automatique trop longue : le service de lecture n'a pas répondu à temps\./.test(String(corpsDe(r).error))
+          ? [] : [`la lecture sans réponse n'est pas dite : ${r.texte.slice(0, 200)}`]),
+      },
+    })),
     // UNE PANNE PASSAGÈRE DE LA LECTURE SE DIT PAR UN CODE (RECEP-PASSAGER-Q1 (A), 27/12/2026) : le débit de Textract dépassé, une
     // erreur qu'AWS dit à reprendre, rend le 500 d'hier sous le même message, et `code: "lecture_passagere"`, que receive-email lit.
     {
