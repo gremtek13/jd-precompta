@@ -7,8 +7,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
 
 ## Relevé : couverture, 31 décembre, OFX
 
-- **import-releve-ofx#1** (important) — `src/lib/controleDeLOfxParLEnchainement.ts:131` — Un OFX téléchargé le jour de son solde, avec un DTEND au lendemain (fin exclusive, comme le veut la spécification), est tenu pour clos ce jour-là : le défaut du « 31 au soir » revient
-  Correction proposée : Dans clotureDuControle, ne plus faire dépendre la clôture de l'égalité avec DTEND. Le jour du solde n'est tenu pour clos que si `ofx.serveur !== null && ofx.serveur > cloture.date` ; sinon le contrôle s'arrête à la veille, comme aujourd'hui pour DTASOF = DTEND. Concrètement, la l. 131 devient `if (ofx.serveur !== null && ofx.serveur > cloture.date) return { … jourNonClos: null }`. Il faut aussi revoir le commentaire…
 - **import-par-compte#1** (mineur) — `src/lib/importDansUnMoisCouvert.ts:40` — L'avis IMPORT-TARDIF écarte le relevé du même nom même quand l'import n'écrit aucun contrôle : l'ancien contrôle cesse de tenir sans un mot
   Correction proposée : Passer à `relevesControlesAtteints` le nom du fichier seulement quand l'import écrira un contrôle (`controle ? sourceFileName : null`), aux quatre appels de `avisDansUnReleveControle`.
 
