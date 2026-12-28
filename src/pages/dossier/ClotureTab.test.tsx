@@ -1248,6 +1248,29 @@ describe('ClotureTab — un amortissement dont le justificatif a été supprimé
     await screen.findByRole('button', { name: /Remplir le formulaire officiel/ })
     expect(screen.queryAllByText(TITRE)).toHaveLength(0)
   })
+
+  // cloture-tab#1 (relecture du 26/12/2026) : un bien repris, acquis avant l'ouverture, n'a pas de pièce et ne se reconnaît qu'à
+  // elle. Lue en entier, il ne se dit pas sans justificatif ; lue EN PARTIE, il ne s'y dit pas non plus — hier, chaque bien repris
+  // y passait pour un justificatif supprimé, avec le conseil de le retirer du registre.
+  it('se tait sur un bien repris, que l’ouverture soit lue en entier ou en partie', async () => {
+    const repris = immobilisation({ piece_id: null, date_acquisition: '2024-01-01' })
+    const ouvertures = [
+      { id: 'an1', dossier_id: 'dossier-de-test', date: '2025-01-01', compte: '512000', compte_origine: '512000', libelle: 'Banque', sens: 'debit', montant: 1000, source_nom: 'balance.csv', source_empreinte: 'b'.repeat(64), ...A_NOUVEAU_NON_VALIDE, created_at: '2025-02-01T00:00:00Z' },
+      { id: 'an2', dossier_id: 'dossier-de-test', date: '2025-01-01', compte: '101300', compte_origine: '101300', libelle: 'Capital', sens: 'credit', montant: 1000, source_nom: 'balance.csv', source_empreinte: 'b'.repeat(64), ...A_NOUVEAU_NON_VALIDE, created_at: '2025-02-01T00:00:00Z' },
+    ]
+    poser({}, [repris])
+    faux.parTable.a_nouveaux = ouvertures
+    const { unmount } = monter()
+    await screen.findByRole('button', { name: /Remplir le formulaire officiel/ })
+    expect(screen.queryAllByText(TITRE)).toHaveLength(0)
+    unmount()
+
+    poser({ a_nouveaux: 0 }, [repris])
+    faux.parTable.a_nouveaux = ouvertures
+    monter()
+    await screen.findByRole('button', { name: /Remplir le formulaire officiel/ })
+    expect(screen.queryAllByText(TITRE)).toHaveLength(0)
+  })
 })
 
 // LE CADRE 8 DU 2035-B, ET OÙ LE REPORTER. Depuis les revenus 2025 la 2035 porte le revenu brut

@@ -136,6 +136,9 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
   const [natures, setNatures] = useState<NatureImmobilisation[]>([])
   const [ecrituresDotations, setEcrituresDotations] = useState<EcritureBrouillon[]>([])
   const [ouverture, setOuverture] = useState<string | null>(null)
+  // L'ouverture lue en entier (immobilisations#1) : un bien sans pièce n'est « repris » ou « sans justificatif » que par elle ;
+  // lue en partie, ni l'un ni l'autre ne se dit.
+  const [ouvertureLue, setOuvertureLue] = useState(false)
   // À PART de `lectureIncomplete` : ce sont les dotations écrites, les natures (leurs comptes) et
   // l'ouverture du dossier qui décident de ce que « Écrire les N » écrirait. Lues en partie, l'écriture se
   // suspend — un bandeau ne suffit pas quand un bouton à côté écrit (CLAUDE.md, « une lecture partielle ne
@@ -251,6 +254,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
     setNatures(lectureNatures.lignes)
     setEcrituresDotations(lectureDotations.lignes)
     setOuverture(lectureOuverture.lignes[0]?.date ?? null)
+    setOuvertureLue(lectureOuverture.complete)
     setLectureIncomplete([lecturePieces, lectureImmobilisations, lectureCategories].find((l) => !l.complete)?.motif ?? null)
     // Les sorties que les dotations lisent (SORTIE5) : illisibles, l'état des dotations peut être faux — une dotation du 31 décembre
     // d'un bien sorti y paraîtrait à écrire —, et aucun geste ne part.
@@ -547,7 +551,12 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
     //
     // Un bien repris, inscrit sans pièce (IMMO-Q2), n'a ni pièce qui redevienne une charge, ni justificatif supprimé : la
     // balance reprise garde sa valeur et son amortissement antérieur, et seules ses dotations quittent la 2035.
-    const confirmation = bienReprisSansPiece(i, ouverture)
+    // L'ouverture lue en partie (immobilisations#1) : un bien sans pièce peut être repris ou avoir perdu son justificatif — la
+    // confirmation tait ce qu'elle ne sait pas, comme la phrase des dotations.
+    const confirmation = !ouvertureLue && i.piece_id == null
+      ? 'Retirer cette immobilisation ? Elle n’a pas de pièce, et sa nature n’a pas pu être lue (bien repris ou justificatif '
+        + 'supprimé : l’ouverture du dossier n’a pas pu être lue en entier). Ses dotations ne seront plus comptées en case CH.'
+      : bienReprisSansPiece(i, ouverture)
       ? 'Retirer ce bien repris ? La balance reprise garde sa valeur et son amortissement antérieur, mais ses dotations ne '
         + 'seront plus comptées en case CH.'
       : immobilisationSansJustificatif(i, ouverture)
@@ -1242,10 +1251,10 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
                           {/* `piece_id` nul vient d'une pièce supprimée — la dotation, elle, continue de partir en case CH, voir
                               `immobilisationSansJustificatif` —, ou d'un bien repris inscrit sans pièce (IMMO-Q2), acquis avant
                               l'ouverture : la balance reprise porte sa valeur, et rien ne lui manque. */}
-                          {immobilisationSansJustificatif(i, ouverture) && (
+                          {ouvertureLue && immobilisationSansJustificatif(i, ouverture) && (
                             <span className="badge badge-danger" style={{ marginLeft: 8 }}>Justificatif supprimé</span>
                           )}
-                          {bienReprisSansPiece(i, ouverture) && (
+                          {ouvertureLue && bienReprisSansPiece(i, ouverture) && (
                             <span className="badge badge-neutral" style={{ marginLeft: 8 }} title="Acquis avant l’ouverture du dossier : la balance reprise porte sa valeur.">Bien repris, sans pièce</span>
                           )}
                           {/* Le cumul repris (EXP58-Q5) : il n'existe qu'une fois la migration appliquée. */}

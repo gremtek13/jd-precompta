@@ -243,6 +243,9 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
   // seulement quand ce sont les soldes reportés qu'on n'a pas pu lire.
   const [reportesIncomplets, setReportesIncomplets] = useState<string | null>(null)
   const [ouverture, setOuverture] = useState<string | null>(null)
+  // L'ouverture lue en entier (cloture-tab#1) : lue en partie, aucun bien ne se dit « justificatif supprimé » — un bien repris,
+  // acquis avant elle, n'a pas de pièce et ne se reconnaît qu'à elle.
+  const [ouvertureComplete, setOuvertureComplete] = useState(false)
   // CE QUE LA VALIDATION LIT EN PLUS DE LA DÉCLARATION : les pièces à valider (un exercice ne se fige pas avec
   // une pièce en suspens), les exercices déjà validés, et deux contrôles de la Checklist. Ces deux-là sont nuls
   // quand on n'a pas pu les lire : ils ne se taisent pas, ils deviennent un préalable.
@@ -536,6 +539,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     setReportesIncomplets(lectureReportes.motif)
     setEcritures(lectureEcritures.lignes)
     setOuverture(lectureOuverture.lignes[0]?.date ?? null)
+    setOuvertureComplete(lectureOuverture.complete)
     setEcrituresIncompletes([lectureEcritures, lectureOuverture].find((l) => !l.complete)?.motif ?? null)
     setNatures(lectureNatures.lignes)
     setNaturesIncompletes(lectureNatures.complete ? null : lectureNatures.motif)
@@ -833,7 +837,8 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     // chaque déclaration affichée — le contrôle, lui, est année-libre (voir `immobilisationsSans-
     // Justificatif`) : ce qui compte ici est la dotation qui part RÉELLEMENT en case CH cette
     // année-là, pas un bien amorti depuis longtemps.
-    const amortissementsSansJustificatif = declarationsOuvertes.flatMap((d) =>
+    // Muet sur une ouverture lue en partie (cloture-tab#1) : chaque bien repris y passerait pour un justificatif supprimé.
+    const amortissementsSansJustificatif = !ouvertureComplete ? [] : declarationsOuvertes.flatMap((d) =>
       immobilisationsSansJustificatif(immobilisations, ouverture)
         .filter((i) => dotationDeLExercice(i, d.annee) > 0)
         .map((i) => ({ annee: d.annee, immo: i, dotation: dotationDeLExercice(i, d.annee) })),
@@ -991,7 +996,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     dossierId, modele, modeComptable, assujettiTva, periodiciteTva, ventesParLesFactures, anneeFilter, jourAParis,
     // Ses lectures, chacune avec son drapeau de lecture partielle.
     categories, piecesValidees, piecesAValider, immobilisations, cotisations, vehicules, toutesLesLignes, lignesBancaires,
-    ventilations, reglements, declarationsTva, emprunts, natures, ecritures, aNouveaux, soldesReportes, ouverture,
+    ventilations, reglements, declarationsTva, emprunts, natures, ecritures, aNouveaux, soldesReportes, ouverture, ouvertureComplete,
     exercicesValides, controlesReleves, lectureDesComptes, banques, doublonsTexte, facturesEmises, transmissions, lectureVentes,
     lectureSourcesVentes, lectureCaisse, lectureLibres, lectureSorties, lectureVehiculesAuReel, lecturePartsDesBiens, lectureChampsBnc, notesDeFrais, facturesDejaPayees, citationsDuRemede, lectureDesSaisies, lectureDeLInventaire,
     dossier, lectureIncomplete, ecrituresIncompletes, naturesIncompletes, empruntsIncomplets, validationIncomplete,
