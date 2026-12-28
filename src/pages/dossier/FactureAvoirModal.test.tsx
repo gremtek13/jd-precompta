@@ -1,5 +1,5 @@
 import { CABINET_DU_DOSSIER, quiCree } from '../../test/mentionsFigees'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { SANS_ACOMPTE } from '../../lib/acomptesDesFactures'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import FactureAvoirModal from './FactureAvoirModal'
@@ -210,6 +210,18 @@ describe('FactureAvoirModal — le mandat de facturation (OEC9-Q4 (C))', () => {
   it('au client : aucun avis du mandat', async () => {
     await monter({ espace: 'client' })
     expect(document.querySelector('[data-avis="mandat-de-facturation"]')).toBeNull()
+  })
+})
+
+// mes-ventes#1 (relecture du 26/12/2026) : la fenêtre disait « série "A" » au cabinet, qui numérote ses avoirs en MA<année>-.
+describe('FactureAvoirModal — la série de l’avoir, selon qui le valide', () => {
+  it('au cabinet mandataire, MA<année>- ; au client, A<année>-', async () => {
+    await monter()
+    expect(document.body.textContent).toContain('(sa propre série, MA<année>- sauf modèle de numérotation posé, indépendante des factures)')
+    expect(document.body.textContent).not.toContain('série "A"')
+    cleanup()
+    await monter({ espace: 'client' })
+    expect(document.body.textContent).toContain('(sa propre série, A<année>- sauf modèle de numérotation posé, indépendante des factures)')
   })
 })
 

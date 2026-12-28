@@ -19,7 +19,7 @@ import { jugementDeLaValidation, type ReglageDesVentes } from '../../lib/sourceD
 import { MENTIONS_FIGEES_EXPORTEES } from '../../lib/mentionsFigees'
 import {
   PROVENANCE_VIDE, confirmationDesMentions, jugementDesMentions, provenanceDeLaLigneLue, provenanceQuiPart,
-  emetteurDeLAvoir, mentionDeLAvoirProposee, serieDeQuiValide, type LectureDeLaValidation, type LectureDuMandataire, type ProvenanceDeLigne,
+  emetteurDeLAvoir, mentionDeLAvoirProposee, serieDeQuiValide, serieDesAvoirsEnMots, type LectureDeLaValidation, type LectureDuMandataire, type ProvenanceDeLigne,
 } from '../../lib/mentionsFigeesVue'
 import { lireCeQueLaValidationFige } from '../../lib/mentionsFigeesLecture'
 import { lireLesContacts } from '../../lib/contactsLecture'
@@ -102,14 +102,14 @@ type Props = QuiCree & {
 
 // Facture d'avoir — corrige une facture déjà validée (immuable, voir FacturesTab) sans jamais la
 // rouvrir, comme l'exige la loi française : un document distinct, avec son propre numéro séquentiel
-// dans une série "A" indépendante de celle des factures, qui référence la facture d'origine. Il
+// dans sa propre série (MA<année>- au cabinet, A<année>- au client), qui référence la facture d'origine. Il
 // s'enregistre d'un seul tenant par la base (lib/factures.ts:creerAvoir), qui reprend de la facture
 // ses parties et ce qu'elle dit de l'opération.
 //
 // Toujours créé directement validé, jamais en brouillon — contrairement à une facture normale
 // (voir FactureFormModal) : un avoir en attente indéfiniment n'a pas de sens (la correction est
 // décidée au moment où on la fait), et ça évite un vrai piège sinon inévitable — FacturesTab route un
-// brouillon vers FactureFormModal, qui ne sait rien de la série "A" ni de facture_origine_id ; un
+// brouillon vers FactureFormModal, qui ne sait rien de la série des avoirs ni de facture_origine_id ; un
 // avoir resté en brouillon serait réouvert par le mauvais formulaire.
 //
 // Pré-rempli avec les lignes de l'origine (équivaut à un avoir total) — reste librement modifiable
@@ -466,8 +466,8 @@ export default function FactureAvoirModal(props: Props) {
         <p className="muted" style={{ marginTop: -8 }}>
           Client : {factureOrigine.tiers_nom}. Les lignes ci-dessous sont pré-remplies pour un avoir
           total — {espace === 'client' ? 'réduis une quantité ou retire une ligne' : 'réduisez une quantité ou retirez une ligne'} pour un avoir partiel. Un numéro définitif
-          (série "A", indépendante des factures) est attribué dès la création : il n'y a pas de
-          brouillon d'avoir.
+          ({serieDesAvoirsEnMots(serieDeQuiValide(espace, props.espace === 'cabinet' ? props.mandataire : null))}) est attribué
+          dès la création : il n'y a pas de brouillon d'avoir.
         </p>
         {crediteEnTout != null && crediteEnTout > 0 && (
           <p className="muted">

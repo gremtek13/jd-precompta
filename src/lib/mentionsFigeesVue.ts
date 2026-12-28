@@ -59,6 +59,15 @@ export function serieDeQuiValide(espace: 'cabinet' | 'client', mandataire: Lectu
 }
 
 /**
+ * La série d'un avoir, en mots, selon la série de qui le valide (`serieDeQuiValide`) : le cabinet, mandataire, numérote ses
+ * avoirs en MA<année>-, le client en A<année>- (`MODELES_PAR_DEFAUT`, A9a), sauf modèle de numérotation posé. Hier « série
+ * "A" » pour tous, faux au cabinet (mes-ventes#1, relecture du 26/12/2026).
+ */
+export function serieDesAvoirsEnMots(serie: 'cabinet' | 'client'): string {
+  return `sa propre série, ${serie === 'cabinet' ? 'MA' : 'A'}<année>- sauf modèle de numérotation posé, indépendante des factures`
+}
+
+/**
  * La mention du mandat, ou null sans mandataire (nul, ou fait de blancs : la base le fige tel quel, et « établie par  au nom… »
  * ne dit rien). `nomLegal` : le nom que la facture imprime pour l'émetteur. Un avoir dit « Avoir établi », une facture « Facture établie ».
  */

@@ -63,8 +63,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
 
 ## Facturation
 
-- **mes-ventes#1** (mineur) — `src/pages/dossier/FacturesTab.tsx:716` — « En savoir plus » dit au cabinet que l'avoir prend la série « A » et qu'il part d'un bouton « Avoir » de la ligne : deux affirmations fausses
-  Correction proposée : Écrire « Le geste « Avoir » du menu « … » d'une ligne crée un avoir dans sa propre série, indépendante des factures (MA<année>- pour le cabinet, A<année>- pour le client, sauf modèle posé) ». Retirer de même « série "A" » de FactureAvoirModal.tsx, l. 442, ou le dire selon l'espace.
 - **parametres-rib#1** (mineur) — `src/lib/parametresFacturationVue.ts:158` — L'historique dit « en attente de votre confirmation » d'un RIB proposé qu'une version suivante a déjà remplacé, et qu'on ne peut donc plus confirmer
   Correction proposée : Dans `historiqueDesParametres`, pour une version non courante au RIB proposé, regarder la version suivante de la chaîne. Si elle porte un autre RIB, dire « Proposé (par le client) le … ; remplacé avant d'être confirmé ». Si elle porte le même RIB confirmé, dire « Proposé le … ; confirmé ensuite ». Ne garder « en attente » que si la suite au même RIB, jusqu'à la courante, est encore proposée.
 
@@ -151,8 +149,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
   Correction proposée : Avant createUser, lire la conservation non levée du dossier : si elle existe, répondre 409 avec les mots de la base, avant de créer ou chercher un compte. Après l'insertion, reconnaître aussi le 23514 qui commence par « Ce dossier est conservé jusqu’au » et le rendre en 409. Il faut aussi dire au cabinet l'écart apparent entre INAL5R-Q1 (A) et la garde sur memberships.
 - **creation-des-acces#2** (mineur) — `supabase/functions/create-team-member/index.ts:461` — create-team-member : une recherche des comptes en panne (listUsers) est dite comme un compte introuvable, sans dire que rien n'a changé ni qu'il faut réessayer
   Correction proposée : Recopier le traitement de create-client-access : garder `dernierListError` et, s'il est posé, répondre « Un compte existe déjà pour cet e-mail, mais la recherche des comptes a échoué (code …) : personne n'a été ajouté, et rien n'a changé. Réessayez dans un instant. »
-- **assistant-plafond#2** (mineur) — `supabase/functions/agent-comptable/index.ts:6925` — Après une consommation qui n'a pas pu être notée, le refus affirme quand même « les appels déjà faits comptent au plafond »
-  Correction proposée : Dans les chemins refusal et max_tokens, joindre REFUS_CONSOMMATION_NON_NOTEE au lieu de CONSOMMATION_DEJA_COMPTEE quand consommationNotee est faux. Dans le catch, garder le retour de noterConsommation et choisir la phrase de même ; la sortie « nombre raisonnable d'étapes » (l. 6969) n'est pas concernée, car un échec de note y a déjà rendu 503.
 - **classification#1** (mineur) — `src/lib/classificationDuDocument.ts:45` — Un appel de la CARMF, de la CARCDSF ou de la CIPAV déposé reste une pièce d'achat : `ORGANISMES_SOCIAUX` ne connaît que l'URSSAF et la CARPIMKO
   Correction proposée : Étendre `ORGANISMES_SOCIAUX` à `/URSSAF|CARPIMKO|CARMF|CARCDSF|CIPAV|CAVP/`, en gardant la condition APPEL ou ÉCHÉANCIER. Recopier le bloc dans extract-piece (la garde classificationDuDocumentCopie.test.ts le vérifie), puis redéployer extract-piece.
 

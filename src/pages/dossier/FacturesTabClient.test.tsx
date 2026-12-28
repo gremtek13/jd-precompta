@@ -556,6 +556,21 @@ describe('FacturesTab en mode client — les gestes du cabinet retirés', () => 
     expect(screen.queryByText(/\bcorrige une erreur|tu préfères|toi-même/)).toBeNull()
   })
 
+  // mes-ventes#1 (relecture du 26/12/2026) : « En savoir plus » disait un bouton « Avoir » de la ligne (le geste vit sous le menu
+  // « … ») et la série « A » au cabinet, qui numérote ses avoirs en MA<année>-.
+  it('« En savoir plus » dit le geste du menu « … » et la série des avoirs de qui valide', async () => {
+    await monter('cabinet')
+    const cabinet = document.querySelector('details')?.textContent ?? ''
+    expect(cabinet).toContain('Le geste « Avoir » du menu « … » d’une ligne')
+    expect(cabinet).toContain('MA<année>-')
+    expect(cabinet).not.toMatch(/Le bouton "Avoir"|série "A"/)
+    cleanup()
+    await monter('client')
+    const client = document.querySelector('details')?.textContent ?? ''
+    expect(client).toContain('A<année>-')
+    expect(client).not.toContain('MA<année>-')
+  })
+
   it('pour le cabinet, rien de tout cela', async () => {
     await monter('cabinet', { statutTva: null })
     await act(async () => {})
