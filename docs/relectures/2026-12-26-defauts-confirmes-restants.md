@@ -7,10 +7,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
 
 ## Dépôt et espace client
 
-- **import-lot-cabinet#1** (important) — `src/pages/dossier/AjouterDocumentsModal.tsx:352` — Le bouton « ✕ Retirer » reste offert pendant l'import : le fichier retiré part quand même, et les statuts glissent d'une ligne
-  Correction proposée : Ne rendre le ✕ que hors import : `{f.statut === 'attente' && !running && (…)}` à la ligne 352, comme la zone de dépôt.
-- **import-lot-cabinet#2** (mineur) — `src/pages/dossier/AjouterDocumentsModal.tsx:384` — « Importer N fichiers » compte tout le lot, y compris les fichiers déjà importés, et non ceux qui partent
-  Correction proposée : Ligne 384 : `Importer {accorder(fichiers.filter((f) => f.statut === 'attente').length, 'fichier')}`.
 - **depot-praticien#1** (mineur) — `src/lib/depot.ts:141` — Un fichier jumeau est annoncé « déjà déposé » alors que son original en vol échoue ensuite : rien n'est au dossier
   Correction proposée : Rendre `{ statut: 'doublon', enVol: true }` pour un jumeau en vol, et le dire « même fichier que … dans ce lot : envoyé une seule fois », sans affirmer qu'il est déposé.
 - **depot-praticien#2** (mineur (incertain : à mesurer avant de corriger)) — `src/lib/conversionHeic.ts:203` — Trois conversions HEIC par libheif en parallèle sur un appareil tactile : la borne mémoire d'une photo est triplée
