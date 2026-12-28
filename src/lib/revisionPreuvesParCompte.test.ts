@@ -39,7 +39,12 @@ const mouvementDuSecond = ligne({ id: 'l3', date: '2025-12-10', montant: 10, sou
 
 describe('la preuve du relevé, les comptes bancaires lus (MCB6)', () => {
   it('un seul compte : le mensuel et l’annuel disent le même solde, il ne compte qu’une fois, et la preuve conclut', () => {
-    const p = preuve('512000', 103425, { comptesBancaires: lus(PRINCIPAL), controlesReleves: [decembre, annuel], lignes: mouvementsDeDecembre })
+    // Les mouvements d'un relevé sont ceux du compte datés de sa période (couverture-relue#1) : l'annuel, parti de 0, porte aussi
+    // ceux de janvier à novembre (1 000 €), sans quoi il ne tiendrait plus en base. Le 29/11, hors du mensuel sous ses deux conventions.
+    const avantDecembre = ligne({ id: 'l0', date: '2025-11-29', montant: 1000, source_fichier: null, compte_bancaire_id: 'cb-p' })
+    const p = preuve('512000', 103425, {
+      comptesBancaires: lus(PRINCIPAL), controlesReleves: [decembre, annuel], lignes: [avantDecembre, ...mouvementsDeDecembre],
+    })
     expect(p.verdict).toBe('concorde')
     expect(p.attenduCentimes).toBe(103425)
     expect(preuveSuffisanteSeule(p)).toBe(true)
@@ -49,6 +54,9 @@ describe('la preuve du relevé, les comptes bancaires lus (MCB6)', () => {
       ['Relevé du 30/11/2025 au 31/12/2025 : solde au 31/12/2025', 103425],
     ])
     expect(cles(p)).toEqual([])
+    // Sans eux, l'annuel ne fait plus en base sa somme contrôlée : il se dit, son solde final reste le sien.
+    const sansEux = preuve('512000', 103425, { comptesBancaires: lus(PRINCIPAL), controlesReleves: [decembre, annuel], lignes: mouvementsDeDecembre })
+    expect(cles(sansEux)).toEqual(['mouvements-modifies'])
   })
 
   it('un seul compte : deux relevés qui disent des soldes différents ne s’additionnent pas, la preuve ne conclut pas', () => {

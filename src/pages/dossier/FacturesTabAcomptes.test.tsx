@@ -277,26 +277,30 @@ async function ouvrirLeBrouillon(montant: string) {
 // Les quatre du formulaire et de l'avoir relevées de nouveau le 18/12/2026 (relecture du commit des saisies numériques), comparées
 // balise par balise au rendu d'avant : chaque `ChampNombre` porte son repère `data-champ-nombre`, et le taux de TVA d'une ligne
 // (TAUX_DE_TVA, positif) reçoit le clavier décimal ; rien d'autre ne change.
+// Les six relevées de nouveau le 28/12/2026, comparées balise par balise au rendu de 8b18c9db0 : « En savoir plus » dit le geste
+// « Avoir » du menu « … » et la série des avoirs de qui valide (MA<année>- au cabinet, A<année>- au client ; mes-ventes#1), la
+// fenêtre de l'avoir nomme la même série, et le formulaire, son brouillon daté vingt-cinq jours avant « aujourd'hui », porte l'avis
+// de la date d'émission passée (FACT-ANTIDATE-Q1 (B)) ; rien d'autre ne change.
 const RENDU_D_HIER: Record<'cabinet' | 'client', { liste: string; formulaire: string; avoir: string }> = {
   cabinet: {
-    liste: 'c085310777c34c6b12da241847e8b1ee50f5e6e35abe033ee5bcdd2586a19df0',
+    liste: '8b26f012463bc72f8d39e397c8a003da43e81264b51e1e7f4818d081fbb1b612',
     // Relevée le 10/12/2026 : la 42 en production (311), `REMISES_DES_LIGNES_PREVUES` levé, le formulaire porte la remise de chaque
     // ligne (RL2) ; le drapeau des remises baissé, l'empreinte d'avant (27b13874…) revient.
     // Relevées le 18/12/2026 : quantité, prix, taux et remise d'une ligne sont des `ChampNombre` (textes que lib/saisieDecimale.ts
     // lit), plus des `type="number"` que le navigateur lisait dans sa langue — le formulaire et l'avoir changent de balises, rien d'autre.
-    formulaire: '6f9a0d516b6f8b2da6bf53ec2affbe9ac7f832402019e7f1c9b35f51d47a3d61',
+    formulaire: 'ec412324e00e83e0cab97a4866ab3e98403ff7a9a9f354061d227958ae2c68a9',
     // Relevée le 12/12/2026 : l'avoir du cabinet vouvoie (« réduisez une quantité ou retirez une ligne », NEUF4-Q1 (A)) ; celui du client
     // reste tutoyé, son empreinte inchangée.
-    avoir: 'ff9e108db2a51463c024cc0ae1738aa3fd071215a475c3d440ebd1474d5d986c',
+    avoir: 'aa086eca1710d9ae308bbbf4f0c12480da91fe29fddf05de3fbf4138c4665941',
   },
   client: {
-    liste: 'd67970cc99429dfac3245cc99e8f9525587daad5461f8a2734f6e6cba30235be',
+    liste: 'e9cd7e4c834a5d2497b012c3be3937b74f5e8f77fe3702139988cf90b988c179',
     // Relevée le 05/12/2026 (VOC-Q1, suite) : le formulaire du client dit « non soumis à la TVA » là où il disait « non-assujetti », et son champ d'adresse électronique nomme « l'adresse que ton client t'a donnée ».
     // Relevée le 10/12/2026, de même (la remise de chaque ligne, RL2) ; le drapeau des remises baissé, c481f8b3… revient.
     // Relevées le 18/12/2026 : quantité, prix, taux et remise d'une ligne sont des `ChampNombre` (textes que lib/saisieDecimale.ts
     // lit), plus des `type="number"` que le navigateur lisait dans sa langue — le formulaire et l'avoir changent de balises, rien d'autre.
-    formulaire: '23656e19aceca361ee796f15eb8f64dc238a53a74365b7541df75eb3c4e43e7b',
-    avoir: 'cd96cd11b3fdac1ce24cebf81357e7e01cd66de0e23a38681b0f616e8bf2b7f1',
+    formulaire: 'dcb37f906e9dada5a5b5b4100fc5fee3bacb994aff39dd890fe530e74d0d8504',
+    avoir: 'c3e1c11954d7e9914d8014e5e9559c1eacdf65632a45d57f3db1e97594dcce5d',
   },
 }
 

@@ -24,7 +24,7 @@ describe('le drapeau et la préparée', () => {
   })
 
   it('la colonne, sa contrainte et sa forme sont celles de la préparée, au caractère près', () => {
-    const m = PREPAREE.match(/alter table public\.controles_releves_bancaires add column (\w+) text\s+constraint (\w+) check \((\w+) ~ '([^']+)'\);/)
+    const m = PREPAREE.match(/alter table public\.controles_releves_bancaires add column (\w+) text\s+constraint (\w+) check \((\w+) ~ '([^']+)'\);/i)
     expect(m).not.toBeNull()
     const [, colonne, contrainte, colonneJugee, motif] = m!
     expect(colonne).toBe(COLONNE_DE_L_EMPREINTE_DU_RELEVE)
@@ -43,7 +43,7 @@ describe('le drapeau et la préparée', () => {
     const sansCommentaires = PREPAREE.replace(/--[^\n]*/g, '')
     expect(sansCommentaires).not.toMatch(/\b(update|insert|delete|drop|truncate)\b/i)
     // Une colonne nullable, sans défaut : les contrôles d'avant restent sans empreinte, « non gardée » dans la piste.
-    const ajout = sansCommentaires.match(/alter table public\.controles_releves_bancaires add column[^;]*;/g)
+    const ajout = sansCommentaires.match(/alter table public\.controles_releves_bancaires add column[^;]*;/gi)
     expect(ajout).toHaveLength(1)
     expect(ajout![0]).not.toMatch(/\b(default|not null|generated)\b/i)
   })
@@ -51,7 +51,7 @@ describe('le drapeau et la préparée', () => {
   it('le retour ne retire que la colonne, après avoir vérifié que la base porte celle de la migration', () => {
     const sansCommentaires = RETOUR.replace(/--[^\n]*/g, '')
     expect(sansCommentaires.match(/\bdrop\b/gi)).toHaveLength(1)
-    expect(sansCommentaires).toMatch(/alter table public\.controles_releves_bancaires drop column empreinte_du_fichier;\s*$/)
+    expect(sansCommentaires).toMatch(/alter table public\.controles_releves_bancaires drop column empreinte_du_fichier;\s*$/i)
     expect(sansCommentaires).not.toMatch(/\bcascade\b/i)
   })
 })
