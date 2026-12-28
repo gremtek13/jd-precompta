@@ -60,3 +60,56 @@ export const REFUS_QUI_NOMMENT_LA_FACTURE_REPRISE = [
   { fonction: 'garder_piece_d_une_facture_reprise', cle: 'suppression', rang: 1 },
   { fonction: 'garder_piece_d_une_facture_reprise', cle: 'changement', rang: 1 },
 ] as const
+
+// LES ONZE AUTRES REFUS QUI NOMMENT UNE FACTURE REPRISE (PATIENTSQL-Q5 (A) ; la préparée n° 216 `refus_sans_numero_des_reprises`,
+// PAS APPLIQUÉE, indépendante de la n° 205 : supabase/preparees/20261228216000_refus_sans_numero_des_reprises.sql). Hors de la
+// n° 205, onze refus de quatre fonctions citaient encore le numéro de la reprise : la garde des factures reprises (deux), celle de
+// leurs lignes (deux), le retrait d'un import de factures (quatre, dont l'avoir repris d'un autre import qui la crédite, nommé de
+// même), l'encaissement (trois). Sous la n° 216, ils la nomment de même, par sa date d'émission et son montant TTC ; l'avoir et la
+// facture DE L'APPLICATION que deux refus du retrait citent gardent leur numéro (la série du dossier, que la base pose).
+//
+// SON DRAPEAU, BAISSÉ tant que la préparée n'est pas en base (refusSansNumeroDesReprises.test.ts le confronte à l'export) : des
+// onze, l'écran redit les trois de l'encaissement (encaissementsFactures.ts : la reprise qui mêle biens et services, l'encaissement
+// daté d'avant la reprise, la pièce citée qui a reçu à plusieurs taux) ; il y met ce que `laRepriseDansSesRefus` dit de la facture
+// selon le drapeau, son numéro baissé, comme hier. Les huit autres, aucun écran ne les redit : la garde refuse ce que l'écran ne
+// tente pas, et le refus du retrait s'affiche tel que la base le rend.
+export const REFUS_SANS_NUMERO_DES_REPRISES_EN_BASE: boolean = false
+
+/** Ce que ces onze refus lisent d'une facture reprise : son numéro hier (nul seulement d'un brouillon, que la base écrit
+ *  « <NULL> »), sa date d'émission et son montant TTC sous la n° 216. */
+export interface RepriseNommeeDansSesRefus {
+  numero: string | null
+  date_emission: string
+  montant_ttc: number | null
+}
+
+/** Ce que ces refus mettent à la place de la facture reprise, selon l'état (sans valeur par défaut) : son numéro hier, sa date et
+ *  son montant sous la n° 216, à l'octet de la base, l'expression de la n° 205. */
+export function laRepriseDansSesRefus(facture: RepriseNommeeDansSesRefus, sansNumero: boolean): string {
+  return sansNumero ? laFactureRepriseSansSonNumero(facture) : (facture.numero ?? '<NULL>')
+}
+
+/** La même, selon ce que la base porte : le drapeau de la n° 216. */
+export function laRepriseDansSesRefusALaBase(facture: RepriseNommeeDansSesRefus): string {
+  return laRepriseDansSesRefus(facture, REFUS_SANS_NUMERO_DES_REPRISES_EN_BASE)
+}
+
+/**
+ * Les onze refus que la n° 216 change, dans l'ordre de ses fonctions et de leurs corps : la fonction, une clé, et les rangs (à
+ * partir de 0) parmi ses « % » de ce qui nomme une facture reprise (deux pour l'avoir repris qui crédite une facture d'un autre
+ * import). Pour l'encaissement, la clé est celle du refus dans le module qui le redit (encaissementsDesReprises.ts,
+ * recuParLaPieceCitee.ts). refusSansNumeroDesReprises.test.ts confronte la liste aux corps de la préparée et de la production.
+ */
+export const REFUS_DES_REPRISES_QUI_LES_NOMMENT = [
+  { fonction: 'garder_factures_reprises', cle: 'suppression', rangs: [0] },
+  { fonction: 'garder_factures_reprises', cle: 'modification', rangs: [0] },
+  { fonction: 'garder_lignes_des_factures_reprises', cle: 'lignes_existantes', rangs: [0] },
+  { fonction: 'garder_lignes_des_factures_reprises', cle: 'lignes_neuves', rangs: [0] },
+  { fonction: 'retirer_import', cle: 'encaissement', rangs: [0] },
+  { fonction: 'retirer_import', cle: 'avoir_de_l_application', rangs: [0] },
+  { fonction: 'retirer_import', cle: 'avoir_repris_d_un_autre_import', rangs: [0, 1] },
+  { fonction: 'retirer_import', cle: 'serie_continuee', rangs: [0] },
+  { fonction: 'enregistrer_encaissement', cle: 'reprise_mixte', rangs: [0] },
+  { fonction: 'enregistrer_encaissement', cle: 'avant_la_reprise', rangs: [0] },
+  { fonction: 'enregistrer_encaissement', cle: 'reprise_piece_plusieurs_taux', rangs: [0] },
+] as const

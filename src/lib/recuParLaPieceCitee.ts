@@ -20,7 +20,9 @@ import { sansGuillemetsDuFichier, type PieceNommee } from './pieceSansNomDeFichi
 // Ce module en dit les refus, aux mots de la migration, et le plancher ; recuParLaPieceCitee.test.ts les confronte à son texte.
 // Sous la préparée n° 205 (`refus_sans_numero_de_reprise`, PATIENTSQL-Q3, PAS APPLIQUÉE), les deux refus neufs de la citation
 // nomment la facture reprise par sa date et son montant TTC : leur `numero` reçoit ce que `laFactureRepriseALaBase`
-// (lib/factureRepriseSansSonNumero.ts) en dit ; le refus de l'encaissement, hors d'elle, garde son numéro.
+// (lib/factureRepriseSansSonNumero.ts) en dit ; le refus de l'encaissement, hors d'elle, garde son numéro tant que la n° 216
+// (`refus_sans_numero_des_reprises`, PATIENTSQL-Q5, PAS APPLIQUÉE) n'est pas en base, et encaissementsFactures.ts y met ce que
+// `laRepriseDansSesRefus` en dit sous son drapeau.
 //
 // LE DRAPEAU, LEVÉ depuis le 15/11/2026, la migration en production (A8Q5Q3-Q2 : appliquer, lever, déployer d'un trait) :
 // la lecture de la reprise attend sept clés, le module juge avec le plancher, comme la base, et les refus neufs se disent.
