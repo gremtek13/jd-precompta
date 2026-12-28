@@ -108,7 +108,7 @@ describe('indemnitesJournalieresEnGainsDivers', () => {
     expect(cherche({ lignes: [mouvement({ date: '2026-01-02' })], frontiere: '2025-12-31' })).toHaveLength(1)
     expect(cherche({ lignes: [mouvement({})], mode: 'engagement' })).toEqual([])
     // Un mouvement non rapproché n'est pas compté par la 2035.
-    expect(cherche({ lignes: [mouvement({ statut: 'a_traiter' })] })).toEqual([])
+    expect(cherche({ lignes: [mouvement({ statut: 'non_rapprochee' })] })).toEqual([])
   })
 })
 

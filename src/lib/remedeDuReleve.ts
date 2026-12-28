@@ -140,7 +140,8 @@ export type ControleDuRemede = Pick<ControleReleveBancaire, 'id' | 'compte_banca
 export type AutreReleveDuRemede = Pick<ControleReleveBancaire,
   'id' | 'compte_bancaire_id' | 'source_fichier' | 'periode_debut' | 'periode_fin' | 'coherent' | 'created_at' | 'convention_du_solde'>
   // Ses deux soldes et la somme de son fichier, pour juger s'il tient encore (remede-releve#1) ; absents, il ne se relit pas.
-  & Partial<Pick<ControleReleveBancaire, 'solde_initial' | 'solde_final' | 'somme_mouvements'>>
+  // Nuls ou absents comme dans `ControleARelire` (lib/couvertureRelue.ts), qui les relit.
+  & { solde_initial?: number | null; solde_final?: number | null; somme_mouvements?: number | null }
 
 /** Un mouvement de la période du relevé que son import n'a pas écrit, ce qui le désigne, et ce qui en retient le retrait. */
 export interface MouvementEnTrop<M extends MouvementDuRemede = MouvementDuRemede> {
