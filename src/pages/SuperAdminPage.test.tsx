@@ -324,9 +324,10 @@ describe('SuperAdminPage — la consommation de l’assistant', () => {
     const maintenant = new Date()
     expect(faux.argumentsRpc[i]).toEqual({ p_depuis: new Date(Date.UTC(maintenant.getUTCFullYear(), maintenant.getUTCMonth(), 1)).toISOString() })
     const texte = ligne('Cabinet Alpha').textContent ?? ''
-    // Depuis toujours : 400 000 / 300 000 tokens ; le mois : 0,30 $ + 3,00 $ = 3,30 $, sous le blocage de 5 $.
+    // Depuis toujours : 400 000 / 300 000 tokens ; le mois, au tarif du profil européen (ASSIST-TARIF-Q1 (A), 3,30 $ et 16,50 $
+    // par million) : 0,33 $ + 3,30 $ = 3,63 $, sous le blocage de 5 $.
     expect(texte.replace(/\s/g, ' ')).toContain('400 000 / 300 000')
-    expect(texte).toMatch(/3[,.]30/)
+    expect(texte).toMatch(/3[,.]63/)
     expect(document.body.textContent).not.toContain('pas pu être lus en entier')
   })
 
