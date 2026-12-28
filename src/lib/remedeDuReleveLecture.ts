@@ -41,12 +41,34 @@ function ecarteesPar(lignes: readonly Proposition[]): Map<string, number> {
   return parMouvement
 }
 
+/** La taille d'une tranche d'identifiants : une liste `in` se porte dans l'adresse de la requête, que le serveur borne
+ *  (remede-releve#2) ; la taille de `TRANCHE` dans lib/retraitDUnImportLecture.ts. */
+const TRANCHE_DES_CITATIONS = 100
+
 /**
  * Ce qui cite les mouvements `ids` du dossier, table par table, LU EN ENTIER ; nul si une lecture est refusée, coupée ou partielle
- * (ne rejette jamais) : le remède retient alors chaque retrait. Aucun identifiant : rien à lire, aucune citation.
+ * (ne rejette jamais) : le remède retient alors chaque retrait. Aucun identifiant : rien à lire, aucune citation. Les identifiants
+ * partent par tranches de cent (relecture adverse du 26/12/2026, remede-releve#2 : en une seule liste, au-delà d'une centaine de
+ * mouvements, la lecture échouait pour toujours) ; les citations de chaque tranche se réunissent, et une tranche nulle rend nul.
  */
 export async function lireLesCitations(dossierId: string, ids: readonly string[]): Promise<CitationsDesMouvements | null> {
   if (ids.length === 0) return AUCUNE_CITATION
+  const cles = ['encaissements', 'ecritures', 'precisions', 'justificatifs', 'assuranceMaladie', 'ventilations', 'reglementsGroupes'] as const
+  const reunies = Object.fromEntries(cles.map((cle) => [cle, new Set<string>()])) as Record<(typeof cles)[number], Set<string>>
+  const ecartees = new Map<string, number>()
+  let avecEcartees = false
+  for (let debut = 0; debut < ids.length; debut += TRANCHE_DES_CITATIONS) {
+    const lues = await lireLesCitationsDUneTranche(dossierId, ids.slice(debut, debut + TRANCHE_DES_CITATIONS))
+    if (lues === null) return null
+    for (const cle of cles) for (const id of lues[cle]) reunies[cle].add(id)
+    // Un mouvement n'est que d'une tranche : ses propositions écartées s'y comptent toutes.
+    if (lues.justificatifsEcartes !== undefined) avecEcartees = true
+    for (const [id, n] of lues.justificatifsEcartes ?? []) ecartees.set(id, n)
+  }
+  return { ...reunies, ...(avecEcartees ? { justificatifsEcartes: ecartees } : {}) }
+}
+
+async function lireLesCitationsDUneTranche(dossierId: string, ids: readonly string[]): Promise<CitationsDesMouvements | null> {
   const liste = [...ids]
   try {
     const [encaissements, ecritures, precisions, justificatifs, assuranceMaladie, ventilations, reglementsGroupes] = await Promise.all([
