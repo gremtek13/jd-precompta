@@ -132,8 +132,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
 
 - **extract-piece-1#1** (mineur) — `supabase/functions/extract-piece/index.ts:2012` — Les appels à Textract, à S3 et aux deux compteurs n'ont pas de délai par appel : un appel qui ne répond pas mène la requête jusqu'au mur de 150 s, sans réponse
   Correction proposée : Passer à chaque `send` un `abortSignal` armé sur `finLecture - Date.now()`, ou construire les clients avec un requestTimeout. Traduire l'abandon par l'ErreurDeLaLecture « Lecture automatique trop longue » qui existe déjà. Borner de même les rpc des compteurs.
-- **creation-des-acces#1** (mineur) — `supabase/functions/create-client-access/index.ts:577` — Un dossier conservé (départ du client) : create-client-access crée un compte Auth pour rien, puis rend 500 « réessayez dans un instant » sur un refus définitif de la base
-  Correction proposée : Avant createUser, lire la conservation non levée du dossier : si elle existe, répondre 409 avec les mots de la base, avant de créer ou chercher un compte. Après l'insertion, reconnaître aussi le 23514 qui commence par « Ce dossier est conservé jusqu’au » et le rendre en 409. Il faut aussi dire au cabinet l'écart apparent entre INAL5R-Q1 (A) et la garde sur memberships.
 ## Laissés hors des corrections
 
 Onze constats changent ce que l'application décide : ils sont sur la page des arbitrages du cabinet, sous « Relecture

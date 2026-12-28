@@ -1255,6 +1255,27 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
     remplacements: [["    throw new Error(`Rattachement de l'appelant invérifiable (code ${code}).`)\n", '']],
     scenario: 'un rattachement illisible : 500 qui le dit, jamais un passage — corps non lu',
   },
+  // creation-des-acces#1 (relecture adverse du 26/12/2026) : un dossier conservé, un compte créé pour rien puis un 500.
+  {
+    slug: 'create-client-access', quoi: 'la conservation du dossier non lue avant de créer le compte',
+    remplacements: [['  if (typeof jusquAu === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(jusquAu)) {\n', '  if (false) {\n']] as [string, string][],
+    scenario: 'un dossier conservé : 409 aux mots de la garde, avant tout compte créé ou cherché, rien d’écrit',
+  },
+  {
+    slug: 'create-client-access', quoi: 'la conservation illisible prise pour aucune',
+    remplacements: [['  if (conservationError) {\n', '  if (false) {\n']] as [string, string][],
+    scenario: 'la conservation du dossier illisible : 500, rien d’écrit, aucun compte créé',
+  },
+  {
+    slug: 'create-client-access', quoi: 'une conservation levée qui arrête encore l’accès',
+    remplacements: [['    .is("levee_le", null)\n', '']] as [string, string][],
+    scenario: 'une conservation levée n’arrête rien : l’accès s’ouvre',
+  },
+  {
+    slug: 'create-client-access', quoi: 'la garde d’un dossier conservé, rencontrée à l’insertion, rendue en 500',
+    remplacements: [['    if (jourDeLaConservation !== null) {\n', '    if (false) {\n']] as [string, string][],
+    scenario: 'conservé entre la lecture et l’insertion : la garde de la base se dit en 409, à ses mots, le compte neuf retiré',
+  },
   // creation-des-acces#2 (relecture adverse du 26/12/2026) : la recherche des comptes en panne dite comme un compte introuvable.
   {
     slug: 'create-team-member', quoi: 'la recherche des comptes en panne dite comme un compte introuvable',
