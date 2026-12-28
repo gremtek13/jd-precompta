@@ -2594,9 +2594,9 @@ describe('BanqueTab — en engagement', () => {
     await ouvrir()
     await act(async () => { within(volet()).getByRole('button', { name: 'Associer cette pièce' }).click() })
     await waitFor(() => expect(alerte).toHaveBeenCalledWith(
-      "Le rapprochement est enregistré, mais l'écriture de contrepartie banque n’a pas pu être créée : la base n’accepte pas encore une "
-        + 'ligne de banque au compte « 512100 », le compte propre du compte bancaire qui a payé cette pièce : elle attend une mise à jour '
-        + 'de l’application.',
+      "Le rapprochement est enregistré, mais l'écriture de contrepartie banque n’a pas pu être créée : la base refuse une ligne de "
+        + 'banque au compte « 512100 », le compte propre du compte bancaire qui a payé cette pièce : les comptes bancaires du dossier ont '
+        + 'changé depuis la lecture de cette page (la date depuis laquelle un compte tient son propre compte du plan) ; rechargez la page.',
     ))
   })
 

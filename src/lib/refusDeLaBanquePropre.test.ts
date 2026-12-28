@@ -42,21 +42,22 @@ describe('refusDeLaBanquePropre', () => {
     expect(compteRefuseDeLaBanquePropre(null, PAR_COMPTE)).toBeNull()
   })
 
-  it('les phrases disent ce qui attend et ce que le geste a laissé, sans remède inventé', () => {
-    expect(phraseDuRefusALaGeneration(refus('512100'), PAR_COMPTE)).toBe('Rien n’a été écrit : la base n’accepte pas encore une ligne '
-      + 'de banque au compte « 512100 », le compte propre du compte bancaire qui a payé cette pièce : elle attend une mise à jour de '
-      + 'l’application. Les écritures partant ensemble, celles des autres pièces de ce clic sont retenues avec elle.')
+  // BANQUEPROPRE-MSG-Q1 (A), 27/12/2026 : depuis la 76, le seul cas qui reste sans son retour est une liste des comptes lue avant qu'une
+  // autre session change la date du 512 propre d'un compte — la phrase le dit, jamais « une mise à jour de l'application ».
+  it('les phrases disent que les comptes ont changé depuis la lecture, et de recharger la page, sans « mise à jour de l’application »', () => {
+    const cause = 'la base refuse une ligne de banque au compte « 512100 », le compte propre du compte bancaire qui a payé cette pièce : les comptes bancaires du dossier ont changé depuis la lecture de cette page (la date depuis laquelle un compte tient son propre compte du plan) ; rechargez la page'
+    expect(phraseDuRefusALaGeneration(refus('512100'), PAR_COMPTE)).toBe(`Rien n’a été écrit : ${cause}. Les écritures partant `
+      + 'ensemble, celles des autres pièces de ce clic sont retenues avec elle.')
     expect(phraseDuRefusALaRegeneration(refus('512100'), PAR_COMPTE)).toBe('L’écriture d’avant de cette pièce est retirée, mais la '
-      + 'nouvelle n’a pas pu s’écrire : la base n’accepte pas encore une ligne de banque au compte « 512100 », le compte propre du '
-      + 'compte bancaire qui a payé cette pièce : elle attend une mise à jour de l’application. L’écran est relu : cette pièce reste '
-      + 'sans écriture jusque-là, et « Générer les écritures manquantes » est retenu avec elle.')
+      + `nouvelle n’a pas pu s’écrire : ${cause}. L’écran est relu : cette pièce reste sans écriture ; la page rechargée, « Générer les `
+      + 'écritures manquantes » l’écrira.')
     expect(phraseDuRefusALaContrepartie(refus('512100'), PAR_COMPTE, 'l’écriture de règlement')).toBe('Le rapprochement est '
-      + 'enregistré, mais l’écriture de règlement n’a pas pu être créée : la base n’accepte pas encore une ligne de banque au compte '
-      + '« 512100 », le compte propre du compte bancaire qui a payé cette pièce : elle attend une mise à jour de l’application.')
+      + `enregistré, mais l’écriture de règlement n’a pas pu être créée : ${cause}.`)
     expect(phraseDuRefusALaContrepartie(refus('512900'), PAR_COMPTE, 'l’écriture de règlement')).toBeNull()
-    expect(motifDuRefusDeLaContrepartie(refus('512100'), PAR_COMPTE, 'raison inconnue')).toBe('la base n’accepte pas encore une '
-      + 'ligne de banque au compte « 512100 », le compte propre du compte bancaire qui a payé cette pièce : elle attend une mise à '
-      + 'jour de l’application')
+    expect(motifDuRefusDeLaContrepartie(refus('512100'), PAR_COMPTE, 'raison inconnue')).toBe(cause)
+    for (const p of [phraseDuRefusALaGeneration(refus('512100'), PAR_COMPTE), phraseDuRefusALaRegeneration(refus('512100'), PAR_COMPTE)]) {
+      expect(p).not.toMatch(/mise à jour de l’application|n’accepte pas encore/)
+    }
   })
 
   it('tout autre refus : nul pour les phrases, le message de la base pour le motif, comme hier', () => {
