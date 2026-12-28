@@ -543,6 +543,15 @@ describe('les essais de la base, rejoués en production', () => {
     // RLS chaque refus des six fonctions qu'elle remplace, dont la suppression d'une pièce citée, chaque geste dans sa
     // sous-transaction, et les falsifie pour ses mutations ; sans la migration, il dit « EN ATTENTE » et que le défaut se reproduit ;
     // il annule sa transaction.
+    // Un de plus le 28/12/2026 (PATIENTSQL-Q3 (A), la préparée 205 `refus_sans_numero_de_reprise`, après la 141) :
+    // refusSansNumeroDeReprise sème un dossier jetable basculé dans le cabinet de `test`, y importe quatre factures reprises dont
+    // le numéro porte un nom, y fait jouer le chef de cabinet sous la RLS chaque refus des trois fonctions qu'elle remplace, dont la
+    // suppression d'une pièce citée, chaque geste dans sa sous-transaction, et les falsifie pour ses mutations ; sans la migration,
+    // il dit « EN ATTENTE » et que le défaut se reproduit ; il annule sa transaction.
+    // Un de plus le 28/12/2026 (PATIENTSQL-Q2 (A), la préparée 204 `refus_sans_nom_de_contact`) : refusSansNomDeContact sème trois
+    // dossiers jetables dans le cabinet de `test`, désigne l'un dossier du cabinet, y range des contacts sous la session du chef de
+    // cabinet, chaque refus provoqué dans sa sous-transaction, et falsifie les deux fonctions pour ses mutations ; sans la migration,
+    // il dit « EN ATTENTE » et que le défaut se reproduit ; il annule sa transaction.
     // Un de plus le 28/12/2026 (COURSES3-Q1 (A), la préparée 192 `reunion_des_echeances_de_cotisation`) :
     // reunionDesEcheancesADeuxSessions sème, par trois sessions de plus (dblink), des dossiers jetables dans le cabinet de `test` et
     // leurs échéances, y fait réunir le chef de cabinet sous la RLS dans des transactions concurrentes, pose deux copies falsifiées de
@@ -561,7 +570,7 @@ describe('les essais de la base, rejoués en production', () => {
       'frontiereDesEncaissements (son en-tête)', 'gardesDeLaValidation (son en-tête)', 'hausseDuChiffreDAffairesSuppression (son en-tête)', 'honorairesDeLaChaine (son en-tête)', 'honorairesFactures (son en-tête)', 'honorairesRestaures (son en-tête)', 'identifiantDuFichierEreporting (son en-tête)', 'lettresDeMission (son en-tête)', 'lettresDuClient (son en-tête)', 'lignesDesSorties (son en-tête)',
       'logoDesFacturesSuppression (son en-tête)', 'missionsDuClient (son en-tête)', 'modeleDuCabinetSuppression (son en-tête)', 'mouvementEcritGardeSaDate (son en-tête)', 'mouvementLieNeSeSupprimePas (son en-tête)', 'objetsDAilleurs (son en-tête)', 'operationsDInventaire (son en-tête)', 'optionsDesCabinetsEnCours (son en-tête)', 'originalDUnImport (son en-tête)', 'ouvertureSuivanteALaValidation (son en-tête)', 'paiementDeLaDetteReprise (son en-tête)', 'paiementDeLaDetteRepriseADeuxSessions (son en-tête)', 'pieceCiteeParUneEcritureLibreFigee (son en-tête)', 'pieceFigeeDansLeStockage (son en-tête)',
       'profilsAdversesDesMigrationsRecentes (son en-tête)', 'provisions (son en-tête)', 'purgesDeMinimisationSuppression (son en-tête)',
-      'rapprochementsDesPiecesALaValidation (son en-tête)', 'recompositionDesVentes (son en-tête)', 'refusSansNomDeFichier (son en-tête)', 'refusSansTiers (son en-tête)', 'reglagesDExport (son en-tête)', 'reglesDuCabinetAvecLui (son en-tête)', 'remplacementDesJourneesAssuranceMaladieSuppression (son en-tête)', 'reportDesSoldes (son en-tête)', 'repriseDAcompteDifferee (son en-tête)', 'restauration (une méta-commande de psql)', 'retraitDUnImportDeReleve (son en-tête)', 'reunionDesEcheancesADeuxSessions (son en-tête)', 'saisies2035e (son en-tête)', 'sauvegardesTelechargees (son en-tête)',
+      'rapprochementsDesPiecesALaValidation (son en-tête)', 'recompositionDesVentes (son en-tête)', 'refusSansNomDeContact (son en-tête)', 'refusSansNomDeFichier (son en-tête)', 'refusSansNumeroDeReprise (son en-tête)', 'refusSansTiers (son en-tête)', 'reglagesDExport (son en-tête)', 'reglesDuCabinetAvecLui (son en-tête)', 'remplacementDesJourneesAssuranceMaladieSuppression (son en-tête)', 'reportDesSoldes (son en-tête)', 'repriseDAcompteDifferee (son en-tête)', 'restauration (une méta-commande de psql)', 'retraitDUnImportDeReleve (son en-tête)', 'reunionDesEcheancesADeuxSessions (son en-tête)', 'saisies2035e (son en-tête)', 'sauvegardesTelechargees (son en-tête)',
       'situationsPublieesMutations (une méta-commande de psql)', 'soldeDOuvertureDUnCompteAjoute (son en-tête)', 'sortiesALaValidation (son en-tête)', 'stocks (son en-tête)', 'suppressionDUnDossierDansLesDeuxOrdres (son en-tête)', 'traceDesDroitsSuppression (son en-tête)',
       'validationDeLInventaire (son en-tête)', 'validationExercice (son en-tête)', 'verrouDeLOuvertureEclatee (son en-tête)', 'versionDesReperes (son en-tête)',
       'versionTenueParLaBase (son en-tête)',

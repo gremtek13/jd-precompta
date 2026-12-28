@@ -35,6 +35,10 @@
 -- (« du JJ/MM/AAAA ») et leur montant TTC entre parenthèses, lus de leur ligne, que ni le jeu ni aucune étape ne changent ;
 -- sans elle, les mots d'hier. Les attendus restent ceux d'hier (pieceDUneFactureReprise.test.ts les confronte au module) : le
 -- nom s'y remplace au moment du verdict. refusSansNomDeFichier.sql éprouve ces mots, en toutes lettres, sur un dossier jetable.
+-- ÉTENDU LE 28/12/2026 (PATIENTSQL-Q3, la préparée n° 205 `refus_sans_numero_de_reprise`, PAS APPLIQUÉE, qui suppose la 141) :
+-- sous elle — son nom dans le corps de `citer_piece_de_facture_reprise` —, les refus qui nommaient la facture reprise R-PDF-1 par
+-- son numéro la nomment par sa date d'émission (« du JJ/MM/AAAA ») et son montant TTC entre parenthèses, lus de sa ligne dans
+-- l'étape qui l'importe ; sans elle, les mots d'hier ; refusSansNumeroDeReprise.sql éprouve ces mots, en toutes lettres.
 do $essai$
 declare
   chef constant text := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
@@ -76,6 +80,11 @@ declare
   -- La préparée n° 141 (`refus_sans_nom_de_fichier`, PATIENTSQL-Q2) en base : les six fonctions nomment la pièce sans son fichier.
   sans_fichier constant boolean := exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.citer_piece_de_facture_reprise(uuid, uuid, uuid)')
                                            and position('refus_sans_nom_de_fichier' in p.prosrc) > 0);
+  -- La préparée n° 205 (`refus_sans_numero_de_reprise`, PATIENTSQL-Q3) en base : ses trois fonctions nomment la facture reprise
+  -- par sa date d'émission et son montant TTC, jamais par son numéro.
+  sans_numero constant boolean := exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.citer_piece_de_facture_reprise(uuid, uuid, uuid)')
+                                          and position('refus_sans_numero_de_reprise' in p.prosrc) > 0);
+  nom_r1 text;
   nom_pv1 text; nom_pf text;
   verdicts jsonb := '[]'::jsonb;
 begin
@@ -257,7 +266,7 @@ begin
         $q$select retirer_piece_de_facture_reprise('{DR}', {F2})::text$q$,
         '23514', format('La pièce « essai-a8q5-figee.pdf » justifie une écriture validée de l''exercice %s : le lien qui la cite ne se retire plus.', extract(year from reprise - 20)::integer))
     ) as t(rang, etape, pose, profil, requete, code, attendu) loop
-      v_code := 'OK'; v_msg := null; v_obs := null;
+      v_code := 'OK'; v_msg := null; v_obs := null; nom_r1 := null;
       begin
         for v_f in select x.rang, x.texte from (values (1, e.pose), (2, e.requete)) as x(rang, texte) where x.texte is not null loop
           v_texte := replace(replace(v_f.texte, '{P}', poser), '{C}', citer);
@@ -302,6 +311,11 @@ begin
         end;
         reset role;
         perform set_config('request.jwt.claims', '', true);
+        -- R-PDF-1 nommée comme la n° 205 la nomme, de sa ligne, que l'étape a importée (et qui s'annule avec elle).
+        nom_r1 := (select case when f.date_emission is null then 'sans date' else 'du ' || to_char(f.date_emission, 'DD/MM/YYYY') end
+                   || case when coalesce(f.montant_ttc, 0) = 0 then '' else ' (' || case when f.montant_ttc < 0 then '−' else '' end
+                   || replace(to_char(abs(f.montant_ttc), 'FM999999999990.00'), '.', ',') || ' €)' end
+                     from factures_emises f where f.dossier_id = dr::uuid and f.numero = 'R-PDF-1');
         raise exception 'ANNULATION_ETAPE';
       exception when others then
         if sqlerrm <> 'ANNULATION_ETAPE' then
@@ -312,8 +326,9 @@ begin
       reset role;
       perform set_config('request.jwt.claims', '', true);
       verdicts := verdicts || jsonb_build_object('rang', e.rang, 'etape', e.etape,
-        'ok', v_code = e.code and v_msg = case when sans_fichier
+        'ok', v_code = e.code and v_msg = replace(case when sans_fichier
           then replace(replace(e.attendu, '« essai-a8q5-r-pdf-1.pdf »', nom_pv1), '« essai-a8q5-figee.pdf »', nom_pf) else e.attendu end,
+          'facture reprise R-PDF-1', 'facture reprise ' || case when sans_numero then coalesce(nom_r1, '(non lue)') else 'R-PDF-1' end),
         'observe', v_code || ' ' || coalesce(v_msg, '-'));
     end loop;
 
