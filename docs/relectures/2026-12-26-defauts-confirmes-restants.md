@@ -51,8 +51,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
 
 ## Exports, honoraires, accès, informations
 
-- **informations-dossier#2** (mineur) — `src/pages/dossier/InformationsTab.tsx:323` — Après un refus « rien n'a été enregistré » de l'identité, un second « Enregistrer » écrase sans un mot ce qui a changé ailleurs
-  Correction proposée : Après le refus sans ligne, dire que le dossier a pu changer depuis sa lecture (comme PremiereAnneeTenueCard). Puis, une fois la relecture revenue, réaligner sur la ligne relue les champs que le cabinet n'a pas retouchés, ou retenir l'enregistrement tant que la saisie n'a pas été confrontée à la ligne relue.
 
 ## Laissés hors des corrections
 

@@ -1183,6 +1183,28 @@ describe('l’identité du dossier : six colonnes, une écriture', () => {
     expect(champ(LIBELLE_DENOMINATION_IDENTITE).value).toBe('Société Fictive')
   })
 
+  // informations-dossier#2 : après un refus sans ligne, le dossier relu revenait sous une nouvelle version, et un second
+  // « Enregistrer » écrasait sans un mot ce qui avait changé ailleurs. La phrase dit que le dossier a pu changer ; relu, les champs
+  // que le cabinet n'a pas retouchés reprennent la ligne relue, les siens restent, et l'écran le dit.
+  it('relu après un refus sans ligne : les champs non retouchés reprennent la ligne relue, rien d’ailleurs n’est écrasé', async () => {
+    const { versUnAutreDossier } = monter(undefined, LIGNE_COMPLETE)
+    await act(async () => {})
+    faux.aucuneLigne = true
+    saisir(LIBELLE_RCS_VILLE_IDENTITE, 'Paris')
+    await act(async () => { bouton().click() })
+    expect(document.body.textContent).toContain('le dossier a pu changer depuis sa lecture')
+    // La relecture revient : la dénomination a changé ailleurs.
+    faux.aucuneLigne = false
+    await act(async () => { versUnAutreDossier({ ...LIGNE_COMPLETE, dossierDenomination: 'Changée ailleurs', versionDuDossier: '2026-11-30T09:00:00Z' }) })
+    expect(champ(LIBELLE_DENOMINATION_IDENTITE).value).toBe('Changée ailleurs')
+    expect(champ(LIBELLE_RCS_VILLE_IDENTITE).value).toBe('Paris')
+    expect(document.body.textContent).toContain('Le dossier a été relu')
+    await act(async () => { bouton().click() })
+    const derniere = faux.ecritures.at(-1) as { mise: Record<string, unknown> }
+    expect(derniere.mise.denomination_imprimee).toBe('Changée ailleurs')
+    expect(derniere.mise.rcs_ville).toBe('Paris')
+  })
+
   it.each(REFUS_IDENTITE_LEGALE.map((r) => [r.contrainte, r.message]))('le refus de la base « %s » se dit sous les mots du module', async (contrainte, message) => {
     await montee({})
     faux.erreurIdentite = { code: '23514', message: `new row for relation "dossiers" violates check constraint "${contrainte}"` }

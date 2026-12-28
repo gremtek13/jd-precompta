@@ -279,7 +279,25 @@ export const PHRASE_IDENTITE_LEGALE_NON_LUE =
   'La dénomination imprimée, la ville du greffe, la forme juridique et le capital n’ont pas été lus avec ce dossier : ils ne sont pas offerts, car les écrire sans les connaître pourrait effacer ce que le dossier porte. Le SIRET et l’adresse s’enregistrent comme d’habitude ; rechargez la page pour les retrouver.'
 
 export const IDENTITE_NON_ENREGISTREE =
-  'Rien n’a été enregistré : la base n’a modifié aucune ligne du dossier (votre accès ne le permet peut-être pas). Rechargez la page, puis réessayez.'
+  'Rien n’a été enregistré : la base n’a modifié aucune ligne du dossier — le dossier a pu changer depuis sa lecture, ou votre accès '
+  + 'ne le permet pas. Il est relu : vérifiez la saisie, puis réessayez.'
+
+/** Ce que dit la carte quand le dossier relu après ce refus est revenu (informations-dossier#2, relecture du 26/12/2026). */
+export const IDENTITE_RELUE = 'Le dossier a été relu : les champs que vous n’aviez pas retouchés reprennent ce que la base garde, '
+  + 'les vôtres restent. Vérifiez-les, puis enregistrez.'
+
+/**
+ * La saisie confrontée à la ligne relue (informations-dossier#2) : un champ que le cabinet n'a pas retouché depuis la ligne d'où la
+ * saisie partait (`avant`) reprend la ligne relue — sinon le second « Enregistrer » écraserait sans un mot ce qui a changé ailleurs ;
+ * un champ retouché reste tel que le cabinet l'a tapé.
+ */
+export function saisieRealignee(saisie: SaisieIdentite, avant: SaisieIdentite, relue: SaisieIdentite): SaisieIdentite {
+  const champ = <K extends keyof SaisieIdentite>(k: K) => (saisie[k] === avant[k] ? relue[k] : saisie[k])
+  return {
+    siret: champ('siret'), adresse: champ('adresse'), denomination: champ('denomination'), rcsVille: champ('rcsVille'),
+    forme: champ('forme'), capital: champ('capital'),
+  }
+}
 
 /**
  * Le refus de la base dit sous les mots du module : une violation de contrainte (23514) qui nomme l'une des cinq de

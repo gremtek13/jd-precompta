@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
-  CAPITAL_ILLISIBLE, COLONNES_IDENTITE_LEGALE, FORME_NON_RENSEIGNEE, IDENTITE_NON_ENREGISTREE, PHRASE_IDENTITE_LEGALE,
+  CAPITAL_ILLISIBLE, COLONNES_IDENTITE_LEGALE, saisieRealignee, FORME_NON_RENSEIGNEE, IDENTITE_NON_ENREGISTREE, PHRASE_IDENTITE_LEGALE,
   PHRASE_IDENTITE_LEGALE_FIGEE, phraseIdentiteLegale,
   RAISON_DENOMINATION_EI, capitalPourSaisie, choixDeForme, colonnesEcrites, ecritureQuiPart, estEntrepreneurIndividuel,
   identiteDepuisLaReponse, identiteLegaleLue, identiteQuiPart, lireCapital, phraseDuCapitalRemisANul,
@@ -405,5 +405,15 @@ describe('le module reste pur', () => {
     const source = readFileSync(resolve(process.cwd(), 'src/lib/identiteLegaleVue.ts'), 'utf8')
     expect(source).not.toMatch(/from '\.\/supabase'/)
     expect(source).not.toMatch(/@supabase\//)
+  })
+})
+
+describe('la saisie confrontée à la ligne relue (informations-dossier#2)', () => {
+  it('un champ non retouché reprend la ligne relue, un champ retouché reste', () => {
+    const avant = { siret: '1', adresse: 'A', denomination: 'D', rcsVille: 'Lyon', forme: '5710', capital: '100,00' }
+    const saisie = { ...avant, rcsVille: 'Paris' }
+    const relue = { ...avant, denomination: 'Changée ailleurs', rcsVille: 'Marseille', capital: '200,00' }
+    expect(saisieRealignee(saisie, avant, relue)).toEqual({ ...relue, rcsVille: 'Paris' })
+    expect(saisieRealignee(avant, avant, relue)).toEqual(relue)
   })
 })
