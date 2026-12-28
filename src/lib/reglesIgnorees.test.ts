@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  autreSensReconnu, ignoresParLaRegle, ignoresParLaRegleSelon, phraseDesIgnores, phraseDesIgnoresSelon, regleOperante,
+  autreSensReconnu, ignoresParLaRegle, ignoresParLaRegleSelon, partDesJustificatifsEnFace, phraseDesIgnores, phraseDesIgnoresSelon, regleOperante,
   statutPourMouvement, statutPourMouvementSelon,
 } from './reglesIgnorees'
 import { AUCUN_HORS_DES_LOTS } from './mouvementsDesVentes'
@@ -187,5 +187,29 @@ describe('autreSensReconnu — ce qu’une règle née d’un mouvement ferait i
     expect(autreSensReconnu(releve[0], 'cpam', releve).map((l) => l.id)).toEqual(['recette'])
     expect(autreSensReconnu(releve[1], 'cpam', releve).map((l) => l.id)).toEqual(['origine', 'autre-debit'])
     expect(autreSensReconnu(releve[0], 'participation', releve)).toEqual([])
+  })
+})
+
+// REGLEIGNORE-Q2 (A), réponse du cabinet du 27/12/2026 : à sa création, la règle laisse hors d'elle les mouvements déjà importés
+// qui ont peut-être leur justificatif en face, comptés à part ; jamais celui d'où elle naît.
+describe('partDesJustificatifsEnFace', () => {
+  const m = (id: string) => ({ id })
+  const raisons: Record<string, string> = { b: 'Une pièce du même montant attend un rapprochement.', d: 'Une échéance de cotisation attend ce mouvement.' }
+  const enFace = (l: { id: string }) => raisons[l.id] ?? null
+  it('écarte ceux qui ont un justificatif en face, avec leur raison, dans l’ordre des entrées', () => {
+    expect(partDesJustificatifsEnFace([m('a'), m('b'), m('c'), m('d')], enFace, 'a')).toEqual({
+      aIgnorer: [m('a'), m('c')],
+      laissesParUnJustificatif: [{ ligne: m('b'), raison: raisons.b }, { ligne: m('d'), raison: raisons.d }],
+    })
+  })
+  it('n’écarte jamais le mouvement d’où naît la règle, et ne lui pose pas la question', () => {
+    const vus: string[] = []
+    const r = partDesJustificatifsEnFace([m('b'), m('c')], (l) => { vus.push(l.id); return enFace(l) }, 'b')
+    expect(r).toEqual({ aIgnorer: [m('b'), m('c')], laissesParUnJustificatif: [] })
+    expect(vus).toEqual(['c'])
+  })
+  it('sans justificatif en face, tout s’ignore ; une liste vide reste vide', () => {
+    expect(partDesJustificatifsEnFace([m('a'), m('c')], enFace, 'x')).toEqual({ aIgnorer: [m('a'), m('c')], laissesParUnJustificatif: [] })
+    expect(partDesJustificatifsEnFace([], enFace, 'x')).toEqual({ aIgnorer: [], laissesParUnJustificatif: [] })
   })
 })

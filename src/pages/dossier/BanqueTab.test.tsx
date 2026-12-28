@@ -8183,7 +8183,7 @@ describe('BanqueTab — « Ne jamais comptabiliser ce libellé… »', () => {
     rendre()
     await toujoursIgnorer('PRLV CPAM PARTICIPATION')
     expect(prompt.mock.calls[0][0]).toBe('Mot-clé stable qui identifie ce type de mouvement récurrent, sans pièce à fournir. Les lignes déjà importées encore à '
-      + 'traiter dont le libellé contient un mot commençant ainsi seront ignorées tout de suite (la confirmation qui suit les nomme), et toute future '
+      + 'traiter dont le libellé contient un mot commençant ainsi seront ignorées tout de suite, sauf celles qui ont peut-être leur justificatif en face (la confirmation qui suit les nomme), et toute future '
       + 'ligne dont le libellé contient un mot commençant ainsi sera automatiquement ignorée. Un mouvement ignoré ne compte ni au FEC ni dans la 2035.')
     // L'autre sens, puis les mouvements déjà importés que la règle ignore.
     expect(confirmer).toHaveBeenCalledTimes(2)
@@ -10000,7 +10000,8 @@ describe('BanqueTab — « Ne jamais comptabiliser ce libellé… » nomme les m
     expect(question).toContain('déjà importées encore à traiter dont le libellé contient un mot commençant ainsi seront ignorées tout de suite')
     expect(question).toContain('Un mouvement ignoré ne compte ni au FEC ni dans la 2035.')
   })
-  it('la confirmation nomme les mouvements qu’elle ignorera, dont celui qu’une pièce validée attend ; refusée, rien ne part', async () => {
+  // REGLEIGNORE-Q2 (A), 27/12/2026 : celui qu'une pièce validée attend reste HORS de la règle, à traiter, compté à part.
+  it('la confirmation nomme ceux qu’elle ignorera, et compte à part celui qu’une pièce validée attend ; refusée, rien ne part', async () => {
     reinitialiser()
     releveMacsf()
     vi.spyOn(window, 'prompt').mockReturnValue('macsf')
@@ -10010,13 +10011,13 @@ describe('BanqueTab — « Ne jamais comptabiliser ce libellé… » nomme les m
     await act(async () => { within(volet()).getByRole('button', { name: 'Ne jamais comptabiliser ce libellé…' }).click() })
     expect(confirmer).toHaveBeenCalledTimes(1)
     const question = String(confirmer.mock.calls[0][0])
-    expect(question).toMatch(/^Cette règle fait aussi ignorer, tout de suite, 2 autres mouvements déjà importés encore à traiter/)
-    expect(question).toMatch(/\n05\/06\/2025 — PRLV SEPA MACSF-ASSU MENSUEL — /)
-    expect(question).toMatch(/Parmi eux, 1 a peut-être son justificatif en face[^\n]*:\n03\/06\/2025 — PRLV SEPA MACSF-ASSU RCP — [^\n]* : Une pièce du même montant attend un rapprochement\./)
+    expect(question).toMatch(/^Cette règle fait aussi ignorer, tout de suite, 1 autre mouvement déjà importé encore à traiter\. /)
+    expect(question).toMatch(/\n05\/06\/2025 — PRLV SEPA MACSF-ASSU MENSUEL — [^\n]*\n\n/)
+    expect(question).toMatch(/\n\n1 autre mouvement qu’elle reconnaît a peut-être son justificatif en face — une pièce, une échéance ou une déclaration : il reste hors de la règle, à traiter :\n03\/06\/2025 — PRLV SEPA MACSF-ASSU RCP — [^\n]* : Une pièce du même montant attend un rapprochement\.\n\nCréer la règle \?$/)
     expect(regleInseree()).toEqual([])
     expect(faux.updatesLignes).toEqual([])
   })
-  it('acceptée, la règle s’écrit et les trois mouvements s’ignorent, comme hier', async () => {
+  it('acceptée, la règle s’écrit et seuls les deux mouvements sans justificatif en face s’ignorent (REGLEIGNORE-Q2)', async () => {
     reinitialiser()
     releveMacsf()
     faux.majImmediate = true
@@ -10026,6 +10027,31 @@ describe('BanqueTab — « Ne jamais comptabiliser ce libellé… » nomme les m
     await ouvrir('PRLV SEPA MACSF-ASSU DOUBLE')
     await act(async () => { within(volet()).getByRole('button', { name: 'Ne jamais comptabiliser ce libellé…' }).click() })
     await waitFor(() => expect(regleInseree()).toEqual([{ dossier_id: 'dossier-de-test', motif: 'macsf' }]))
+    await waitFor(() => expect(faux.idsMisAJour).toEqual([['petit', 'autre']]))
+  })
+  it('seul celui qu’une pièce attend reconnu : la confirmation le compte à part, et seul le mouvement choisi s’ignore', async () => {
+    reinitialiser()
+    releveMacsf()
+    faux.lignes = faux.lignes.filter((l) => l.id !== 'autre')
+    faux.majImmediate = true
+    vi.spyOn(window, 'prompt').mockReturnValue('macsf')
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    rendre()
+    await ouvrir('PRLV SEPA MACSF-ASSU DOUBLE')
+    await act(async () => { within(volet()).getByRole('button', { name: 'Ne jamais comptabiliser ce libellé…' }).click() })
+    expect(confirmer).toHaveBeenCalledTimes(1)
+    expect(String(confirmer.mock.calls[0][0])).toMatch(/^Cette règle ne fait ignorer tout de suite aucun autre mouvement déjà importé\.\n\n1 autre mouvement qu’elle reconnaît a peut-être son justificatif en face/)
+    await waitFor(() => expect(faux.idsMisAJour).toEqual([['petit']]))
+  })
+  it('le mouvement choisi s’ignore même s’il a une pièce en face : c’est le choix du cabinet', async () => {
+    reinitialiser()
+    releveMacsf()
+    faux.majImmediate = true
+    vi.spyOn(window, 'prompt').mockReturnValue('macsf')
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    rendre()
+    await ouvrir('PRLV SEPA MACSF-ASSU RCP')
+    await act(async () => { within(volet()).getByRole('button', { name: 'Ne jamais comptabiliser ce libellé…' }).click() })
     await waitFor(() => expect(faux.idsMisAJour).toEqual([['petit', 'autre', 'rcp']]))
   })
 })
