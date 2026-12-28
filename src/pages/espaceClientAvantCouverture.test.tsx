@@ -19,7 +19,7 @@ import { SIMULATION_SANS_BANQUE } from '../lib/couvertureReleve'
 vi.mock('../lib/exportParPeriodeLecture', () => ({
   lireLesMoisRecusDuReleve: () => Promise.resolve({
     ok: true, recu: () => true, premierJourControle: '2024-01-01',
-    parCompte: [{ nom: null, premierJourControle: '2024-01-01', attendu: () => true, recu: () => true }],
+    parCompte: [{ nom: null, premierJourControle: '2024-01-01', attendu: () => true, recu: () => true, couverture: () => null }],
   }),
 }))
 vi.mock('../lib/couvertureReleve', async (importOriginal) => ({
@@ -134,7 +134,8 @@ describe('l’espace client, drapeau baissé : rien ne change', () => {
 
   it('« Ma simulation » s’affiche à un accès sans aucune case, lit le relevé, et ne demande pas les droits à la base', async () => {
     render(<MemoryRouter><ClientSimulation /></MemoryRouter>)
-    expect(await screen.findByText('Recettes encaissées à ce jour')).toBeTruthy()
+    // SIM-MOIS-Q1 (A) : la date couverte se dit à la place de « à ce jour » (le faux couvre tout).
+    expect(await screen.findByText(/^Recettes encaissées au \d{2}\/\d{2}\/\d{4}$/)).toBeTruthy()
     expect(screen.queryByText(SIMULATION_SANS_BANQUE.replace(/\u00a0/g, ' '))).toBeNull()
     expect(faux.demandees).toContain('lignes_bancaires')
     expect(faux.rpcs).toEqual([])

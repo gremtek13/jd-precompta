@@ -354,7 +354,7 @@ describe('la situation, l’estimation, le plan de trésorerie, la revue', () =>
     expect(totaux(RECETTES_DE_CAISSE_NON_COMPTEES)).toBe(0)
     expect(totaux(CAISSE_ABSENTE)).toBe(0)
     expect(centimesDesRecettesDeCaisse(caisse, '2025-01-01', '2025-12-31')).toBe(5000)
-    expect(projectionAnnuelle([], [], '2026-02-01', true, paiementsDesPieces([], [], [], []), 'tresorerie', [], RECETTES_FACTUREES_NON_COMPTEES, caisse, ECRITURES_LIBRES_ABSENTES).ca).toBe(100)
+    expect(projectionAnnuelle([], [], '2026-02-01', true, paiementsDesPieces([], [], [], []), 'tresorerie', [], RECETTES_FACTUREES_NON_COMPTEES, caisse, ECRITURES_LIBRES_ABSENTES, null).ca).toBe(100)
   })
 
   it('la simulation du client ne lit pas la caisse : absente le drapeau baissé, non comptée et dite levé, en trésorerie seulement', () => {
@@ -505,6 +505,6 @@ describe('les bords', () => {
   it('une recette du dernier jour compte : le 31 décembre dans l’année, le jour même dans la projection', () => {
     const caisse = caisseDe([operation({ id: 'r1', date: '2026-12-31', montant: 40 }), operation({ id: 'r2', date: '2026-03-20', montant: 7 })])
     expect(totauxPourAnnee([], [], 2026, false, paiementsDesPieces([], [], [], []), 'tresorerie', [], RECETTES_FACTUREES_NON_COMPTEES, caisse, ECRITURES_LIBRES_ABSENTES).ca).toBe(47)
-    expect(projectionAnnuelle([], [], '2026-03-20', false, paiementsDesPieces([], [], [], []), 'tresorerie', [], RECETTES_FACTUREES_NON_COMPTEES, caisse, ECRITURES_LIBRES_ABSENTES).ca).toBe(7)
+    expect(projectionAnnuelle([], [], '2026-03-20', false, paiementsDesPieces([], [], [], []), 'tresorerie', [], RECETTES_FACTUREES_NON_COMPTEES, caisse, ECRITURES_LIBRES_ABSENTES, null).ca).toBe(7)
   })
 })

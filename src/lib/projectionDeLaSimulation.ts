@@ -6,6 +6,7 @@
 //
 // Un module PUR : ni base, ni horloge. Aux mots du client (le tutoiement, `MOTS_DU_CABINET`, projectionDeLaSimulation.test.ts).
 
+import { formatDate } from './format'
 import { estAuPluriel } from './pluriel'
 import { desComptesNommes, duMois, lesComptesNommes, phraseDuDernierCouvert, type AttenteDuReleve, type AttenteParCompte } from './projectionAttendLeReleve'
 
@@ -55,4 +56,25 @@ export function phraseDeLAttenteNommeeAuClient(attente: Extract<AttenteParCompte
   return `Ta simulation attend le relevé ${duMois(attente.mois, false)} ${desComptesNommes(attente.comptesSansReleve)}, qui `
     + `${p ? 'n’ont' : 'n’a'} encore aucun relevé contrôlé : tant que ce mois n’est pas couvert, tes recettes à ce jour seraient comptées `
     + `trop bas, et ta projection avec elles. ${phraseDuDernierCouvert(attente.dernierCouvert)}`
+}
+
+/** SIM-MOIS-Q1 (A), tranchée le 27/12/2026 (lib/projectionAttendLeReleve.ts, `dernierJourCouvertDeLaProjection`) : ce que « Ma
+ *  simulation » dit sous son titre, la borne posée — jusqu'à quel jour elle compte, et pourquoi. Le tutoiement. */
+export function phraseDeLaBorneAuClient(annee: number, jusquAu: string, moisCouverts: number, projetee: boolean): string {
+  if (jusquAu < `${annee}-01-01`) {
+    return `Aucun jour de ${annee} n’est encore couvert par un relevé contrôlé : ta projection s’affichera avec le relevé de janvier.`
+  }
+  if (!projetee) {
+    return `Moins d’un mois de ${annee} est couvert par un relevé contrôlé (jusqu’au ${formatDate(jusquAu)}) : ta projection `
+      + 's’affichera à la fin janvier.'
+  }
+  return `D’après les ${moisCouverts.toFixed(1).replace('.', ',')} mois du 1er janvier au ${formatDate(jusquAu)}, le dernier jour `
+    + 'couvert par un relevé contrôlé, ramenés à 12 mois — une règle simple, pas une prévision fine. Ce qui est encaissé ou payé '
+    + 'après ce jour attend son relevé.'
+}
+
+/** Le libellé des recettes « à ce jour » de « Ma simulation » : au jour de la borne quand elle tombe dans l'année, sinon celui
+ *  d'hier. */
+export function aCeJourOuALaBorne(annee: number, jusquAu: string | null): string {
+  return jusquAu === null || jusquAu < `${annee}-01-01` ? 'à ce jour' : `au ${formatDate(jusquAu)}`
 }

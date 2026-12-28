@@ -94,7 +94,7 @@ describe('EL4 — drapeau baissé, écritures absentes : les chiffres d’hier',
       // @ts-expect-error — l'estimation de l'année sans elles
       () => totauxPourAnnee([], [], 2025, false, new Map(), 'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE),
       // @ts-expect-error — la projection annuelle sans elles
-      () => projectionAnnuelle([], [], '2025-06-30', false, new Map(), 'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE),
+      () => projectionAnnuelle([], [], '2025-06-30', false, new Map(), 'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE, null),
       // @ts-expect-error — le chiffre d'affaires d'une période sans elles
       () => chiffreDAffairesDeLaPeriode([], new Map(), '2025-01-01', '2025-12-31', false, 'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE),
     ]
@@ -266,7 +266,7 @@ describe('EL4 — la situation intermédiaire et l’estimation lisent les même
     expect(totauxPourAnnee([], [], 2025, false, new Map(), 'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE, lues(TOUTES)).ca).toBe(-20)
     expect(totauxPourAnnee([], [], 2025, false, new Map(), 'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES))
       .toStrictEqual(totauxPourAnnee([], [], 2025, false, new Map(), 'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES))
-    expect(projectionAnnuelle([], [], '2025-10-15', false, new Map(), 'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE, lues(TOUTES)).ca).toBe(-20)
+    expect(projectionAnnuelle([], [], '2025-10-15', false, new Map(), 'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE, lues(TOUTES), null).ca).toBe(-20)
   })
 })
 
@@ -285,7 +285,7 @@ describe('EL4-Q1 — les cotisations de l’estimation lisent les écritures lib
   const totaux = (annee: number, libres: EcrituresLibresDesExports) =>
     totauxPourAnnee([VENTE], ECHEANCIER, annee, true, new Map(), 'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE, libres)
   const projection = (jour: string, libres: EcrituresLibresDesExports) =>
-    projectionAnnuelle([VENTE], ECHEANCIER, jour, true, new Map(), 'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE, libres)
+    projectionAnnuelle([VENTE], ECHEANCIER, jour, true, new Map(), 'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE, libres, null)
 
   // Une régularisation de 250 € au 31 décembre, sous le poste des cotisations, avec son extourne ; une autre ligne sous BK
   // (« Charges sociales personnelles », l'autre poste générique : comptée elle aussi depuis REL2035-Q2 (A)), une hors de la 2035,

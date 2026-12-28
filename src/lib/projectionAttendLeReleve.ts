@@ -1,4 +1,5 @@
-import { libelleDuMois, moisRecusDuReleve, type CompteCouvert } from './hausseDuChiffreDAffaires'
+import { ajouterJours, formatDate } from './format'
+import { couvertureDesMois, libelleDuMois, moisRecusDuReleve, type CompteCouvert, type CouvertureDuMois } from './hausseDuChiffreDAffaires'
 import { estAuPluriel, enumererAuPlus } from './pluriel'
 import { PROJECTION_ATTEND_PAR_COMPTE_PREVUE } from './projectionAttendLeReleveDrapeau'
 import { compteAttenduLeMois } from './releveParCompte'
@@ -146,6 +147,9 @@ export interface CompteDeLaProjection {
   premierJourControle: string | null
   attendu: (mois: string) => boolean
   recu: (mois: string) => boolean
+  /** SIM-MOIS-Q1 (A) : la couverture d'un mois par ce compte (`couvertureDesMois`, la règle de « Mon année »), nulle s'il ne
+   *  l'attend pas. */
+  couverture: (mois: string) => CouvertureDuMois | null
 }
 
 /** Les comptes de l'attente, tirés des comptes couverts (`comptesCouverts`) et de leurs noms : la règle de « Mon année »
@@ -155,11 +159,13 @@ export function comptesDeLaProjection(comptes: readonly (CompteCouvert & { nom: 
   return comptes.map((c) => {
     const debuts = c.controles.filter((k) => k.coherent && k.periode_debut != null && k.periode_fin !== null)
       .map((k) => k.periode_debut as string).sort()
+    const couverture = couvertureDesMois([c])
     return {
       nom: c.nom,
       premierJourControle: debuts[0] ?? null,
       attendu: (mois) => compteAttenduLeMois(c, mois),
       recu: moisRecusDuReleve([c]),
+      couverture: (mois) => couverture(mois)[0] ?? null,
     }
   })
 }
@@ -267,4 +273,64 @@ export function phraseDeLAttenteNommeeAuCabinet(attente: Extract<AttenteParCompt
     + `trop bas, et la projection avec elles. ${attente.dernierCouvert === null ? phraseDuDernierCouvert(null)
       : `Les autres comptes sont couverts jusqu’à ${libelleDuMois(attente.dernierCouvert)}.`} Importez un relevé de `
     + `${p ? 'ces comptes' : 'ce compte'} avec son solde dans l’onglet Banque.`
+}
+
+// ── SIM-MOIS-Q1 (A), tranchée par le cabinet le 27/12/2026 : la projection annualise jusqu'au dernier jour couvert ─────────────
+//
+// LE DÉFAUT. « Ma simulation » et la projection de l'Estimation annualisaient les recettes du 1er janvier au JOUR MÊME. En
+// trésorerie, le mois en cours n'a aucune recette tant que son relevé n'est pas importé (SIM-COUV-Q1 n'attend que les mois
+// ÉCOULÉS) : le 28 février, janvier importé (10 000 €), février sans relevé, 10 000 € divisés par 1,93 mois projetaient 62 000 €
+// au lieu de 120 000 €. Le même biais revenait chaque mois, plus faible à mesure que l'année avance.
+//
+// LA RÈGLE. La projection compte et annualise jusqu'au DERNIER JOUR COUVERT par un relevé contrôlé : la fin du dernier mois reçu,
+// ou, dans le mois en cours, le jour du dernier solde lu — sur CHAQUE compte qui attend le mois en cours (depuis son premier relevé
+// contrôlé, la règle de SIM-COUV-Q2), le plus petit des jours ; jamais après le jour même. Les mois écoulés sont déjà reçus quand
+// la projection se calcule (sinon elle attend, `attenteDeLaProjection`) : la borne ne se cherche que dans le mois en cours. Un
+// compte qui n'attend pas ce mois (clos avant, ouvert après le jour, ou contrôlé pour la première fois plus tard) ne borne rien ; un
+// compte couvert jusqu'à son dernier jour attendu (sa clôture dans le mois, ou un solde daté après le jour) non plus. Nulle — la
+// projection d'hier, jusqu'au jour même — en engagement (la facture fait le chiffre d'affaires) et sans aucun relevé contrôlé
+// (`sans_releve`, la phrase d'hier le dit). Les deux écrans disent la date sous le chiffre.
+
+/**
+ * SIM-MOIS-Q1 (A) : le dernier jour jusqu'auquel la projection compte et annualise (AAAA-MM-JJ, au plus le jour donné), ou nul — la
+ * projection jusqu'au jour même — en engagement et quand aucun compte n'a de relevé contrôlé. Peut tomber avant le 1er janvier (en
+ * janvier, le relevé du mois pas encore là) : rien de l'année n'est couvert.
+ */
+export function dernierJourCouvertDeLaProjection(
+  aujourdHui: string, modeComptable: ModeComptable, comptes: readonly CompteDeLaProjection[],
+): string | null {
+  if (modeComptable !== 'tresorerie') return null
+  const avec = comptes.filter((c) => c.premierJourControle !== null)
+  if (avec.length === 0) return null
+  const mois = aujourdHui.slice(0, 7)
+  let jour = aujourdHui
+  for (const c of avec) {
+    if (mois < premierMoisAttendu(c.premierJourControle as string)) continue
+    const k = c.couverture(mois)
+    // Un compte qui n'attend ce mois qu'après le jour même (ouvert plus tard) rend une veille qui ne le précède pas : rien ne se borne.
+    if (k === null) continue
+    const borne = k.fin === null ? ajouterJours(k.du, -1) : k.fin >= k.au ? aujourdHui : k.fin
+    if (borne < jour) jour = borne
+  }
+  return jour
+}
+
+/** Ce que l'onglet Estimation dit sous le titre de sa projection, la borne posée (le cabinet, vouvoyé) : le nombre de mois couverts,
+ *  le dernier jour couvert, et ce qui reste à importer. `moisCouverts` et `jusquAu` sont ceux que rend `projectionAnnuelle`. */
+export function phraseDeLaBorneAuCabinet(annee: number, jusquAu: string, moisCouverts: number, projetee: boolean): string {
+  if (jusquAu < `${annee}-01-01`) {
+    return `Aucun jour de ${annee} n’est encore couvert par un relevé contrôlé : la projection attend le relevé de janvier.`
+  }
+  if (!projetee) {
+    return `Moins d’un mois de ${annee} est couvert par un relevé contrôlé (jusqu’au ${formatDate(jusquAu)}) : la projection attend `
+      + 'la fin janvier.'
+  }
+  return `D’après les ${moisCouverts.toFixed(1).replace('.', ',')} mois du 1er janvier au ${formatDate(jusquAu)}, dernier jour couvert `
+    + 'par un relevé contrôlé sur chaque compte bancaire attendu, ramenés à 12 mois — une règle simple, pas une prévision fine. Ce qui '
+    + 'est encaissé ou payé après ce jour attend son relevé.'
+}
+
+/** Le libellé d'un montant « à date » de la projection : au jour de la borne quand elle tombe dans l'année, sinon celui d'hier. */
+export function aLaDateDeLaBorne(annee: number, jusquAu: string | null): string {
+  return jusquAu === null || jusquAu < `${annee}-01-01` ? 'à date' : `au ${formatDate(jusquAu)}`
 }

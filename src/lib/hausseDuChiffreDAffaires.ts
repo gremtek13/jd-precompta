@@ -170,19 +170,29 @@ export function comptesCouverts(
  *  compte hors de ces bornes les élargissant (`joursAttendusDuMois`, 25/12/2026) : un compte ajouté le 15 laissait son mois
  *  « non reçu » pour toujours. */
 export function moisRecusDuReleve(comptes: readonly CompteCouvert[]): (mois: string) => boolean {
+  const couverture = couvertureDesMois(comptes)
+  return (mois) => {
+    const attendus = couverture(mois)
+    return attendus.length > 0 && attendus.every((c) => c.fin !== null && c.fin >= c.au)
+  }
+}
+
+/** La couverture d'un mois par UN compte qui l'attend : les jours qu'il attend (`joursAttendusDuMois`) et le dernier jour que ses
+ *  relevés contrôlés couvrent sans interruption depuis le premier d'entre eux (nul s'il n'est pas couvert). */
+export interface CouvertureDuMois { du: string; au: string; fin: string | null }
+
+/** La règle de `moisRecusDuReleve`, rendue compte par compte : pour un mois, la couverture de chaque compte qui l'attend (aucun
+ *  compte qui l'attend : une liste vide). La projection (SIM-MOIS-Q1 (A), lib/projectionAttendLeReleve.ts) y lit le dernier jour
+ *  couvert du mois en cours ; « Mon année » et l'alerte, le mois reçu. Les intervalles se calculent une fois, à la construction. */
+export function couvertureDesMois(comptes: readonly CompteCouvert[]): (mois: string) => CouvertureDuMois[] {
   const parts = comptes.map((c) => ({
     ...c,
     intervalles: (COUVERTURE_RELUE_PREVUE ? periodesCouvertes(c.controles, c.lignes) : intervallesCouverts(c.controles)) as readonly Intervalle[],
   }))
-  return (mois) => {
-    const attendus = parts.filter((p) => compteAttenduLeMois(p, mois))
-    if (attendus.length === 0) return false
-    return attendus.every((p) => {
-      const { du, au } = joursAttendusDuMois(p, mois)
-      const fin = finDeCouverture(p.intervalles, du)
-      return fin !== null && fin >= au
-    })
-  }
+  return (mois) => parts.filter((p) => compteAttenduLeMois(p, mois)).map((p) => {
+    const { du, au } = joursAttendusDuMois(p, mois)
+    return { du, au, fin: finDeCouverture(p.intervalles, du) }
+  })
 }
 
 // ── Les trimestres, les mois ─────────────────────────────────────────────────────────────────────────────────────────

@@ -93,7 +93,7 @@ describe('la pièce citée par une facture reprise ne compte que ses paiements (
     // Exactement ce que rend `ventes_facturees_de_la_simulation` pour ce dossier et 2026.
     const recettes = recettesDeLaSimulation({ par_mois: { '2026-12': 10000 }, sources: [] }, 2026)
     expect(recettes).not.toBeNull()
-    const p = projectionAnnuelle([PIECE_CITEE], [], '2026-12-31', false, AUCUN_PAIEMENT, 'tresorerie', [], recettes!, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES)
+    const p = projectionAnnuelle([PIECE_CITEE], [], '2026-12-31', false, AUCUN_PAIEMENT, 'tresorerie', [], recettes!, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, null)
     expect(p.ca).toBe(200)
   })
 
@@ -102,7 +102,7 @@ describe('la pièce citée par une facture reprise ne compte que ses paiements (
     const jointe = avecLesPiecesCitees(lue, { etat: 'lues', piecesCitees: new Set([PIECE_CITEE.id]) })
     expect(jointe.etat).toBe('lue')
     if (jointe.etat !== 'lue') return
-    const p = projectionAnnuelle([PIECE_CITEE], [], '2026-12-31', false, AUCUN_PAIEMENT, 'tresorerie', [], jointe.recettes, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES)
+    const p = projectionAnnuelle([PIECE_CITEE], [], '2026-12-31', false, AUCUN_PAIEMENT, 'tresorerie', [], jointe.recettes, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, null)
     expect(p.ca).toBe(100)
     // Baissé, rien n'est demandé (`null`) : la lecture d'hier, et ses 200 €.
     expect(avecLesPiecesCitees(lue, null)).toBe(lue)
@@ -111,7 +111,7 @@ describe('la pièce citée par une facture reprise ne compte que ses paiements (
   it('l’Estimation du cabinet : 100 €', () => {
     const p = projectionAnnuelle(
       [PIECE_CITEE], [], '2026-12-31', false, AUCUN_PAIEMENT, 'tresorerie', [], recettesFactureesDuDossier(ventes, 'tresorerie'),
-      CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES,
+      CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, null,
     )
     expect(p.ca).toBe(100)
   })
@@ -133,7 +133,7 @@ describe('la pièce citée par une facture reprise ne compte que ses paiements (
     expect(sansPiece.totalRecettes).toBe(100)
     const sansReprise = projectionAnnuelle(
       [PIECE_CITEE], [], '2026-12-31', false, AUCUN_PAIEMENT, 'tresorerie', [],
-      recettesDeLaSimulation({ par_mois: {}, sources: [] }, 2026)!, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES,
+      recettesDeLaSimulation({ par_mois: {}, sources: [] }, 2026)!, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, null,
     )
     expect(sansReprise.ca).toBe(100)
     const lignes = lignesChargeProduitPourPiece(D, PIECE_CITEE, { compte: '706000', immobilisation: false }, false, [], PLAN_PAR_DEFAUT)

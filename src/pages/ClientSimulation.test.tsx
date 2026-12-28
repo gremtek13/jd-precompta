@@ -6,7 +6,8 @@ import {
 } from '../lib/projectionDeLaSimulation'
 import { DRAPEAU_DES_REPRISES_AU_CLIENT } from '../lib/reprisesAuClient'
 import type { CompteDeLaProjection } from '../lib/projectionAttendLeReleve'
-import { phraseDesComptesSansReleveAuClient } from '../lib/projectionDeLaSimulation'
+import { couvertureSelon } from '../test/moisRecusDuReleve'
+import { phraseDeLaBorneAuClient, phraseDesComptesSansReleveAuClient } from '../lib/projectionDeLaSimulation'
 import type {
   Categorie, CotisationDeclaree, LigneBancaire, Piece, ReferenceAnnuelle, ReglementGroupe, VentilationBancaire,
 } from '../lib/types'
@@ -67,9 +68,15 @@ vi.mock('../lib/projectionAttendLeReleveDrapeau', () => ({
   get PROJECTION_ATTEND_LE_RELEVE_PREVUE() { return couverture.leve },
   get PROJECTION_ATTEND_PAR_COMPTE_PREVUE() { return couverture.parCompte },
 }))
-vi.mock('../lib/exportParPeriodeLecture', () => ({
-  lireLesMoisRecusDuReleve: (_dossier: string, lecteur: string) => { couverture.appels += 1; couverture.lecteur = lecteur; return Promise.resolve(couverture.rendu) },
-}))
+// SIM-MOIS-Q1 (A) : la règle du dossier complétée d'un seul compte qui la suit, quand le cas ne donne pas les siens (src/test/moisRecusDuReleve.ts).
+vi.mock('../lib/exportParPeriodeLecture', async () => {
+  const { avecSesComptes } = await import('../test/moisRecusDuReleve')
+  return {
+    lireLesMoisRecusDuReleve: (_dossier: string, lecteur: string) => {
+      couverture.appels += 1; couverture.lecteur = lecteur; return Promise.resolve(avecSesComptes(couverture.rendu))
+    },
+  }
+})
 afterEach(() => { couverture.leve = false; couverture.parCompte = false; couverture.rendu = { ok: true, recu: () => true, premierJourControle: '2024-01-01' }; couverture.appels = 0; couverture.lecteur = null })
 
 vi.mock('../lib/simulationVentesFacturees', async (original) => {
@@ -920,13 +927,16 @@ describe('ClientSimulation — la projection attend le relevé (SIM-COUV-Q1 (A))
     expect(screen.getByRole('cell', { name: '2026' })).toBeTruthy()
   })
 
-  it('levé : janvier couvert, la projection parle comme hier', async () => {
+  // SIM-MOIS-Q1 (A) : février sans relevé, la simulation compte et annualise jusqu'au 31 janvier, et le dit : 600 € sur un mois.
+  it('levé : janvier couvert, la simulation se calcule jusqu’au 31 janvier, le dernier jour couvert, et le dit', async () => {
     poser({ recettes: [recette({ date_piece: '2027-01-12' })] })
     couverture.leve = true
     couverture.rendu = { ok: true, recu: (m) => m <= '2027-01', premierJourControle: '2024-01-01' }
     await monter()
     expect(screen.queryByTestId('projection-attend-le-releve')).toBeNull()
-    expect(valeur('Recettes encaissées à ce jour')).toBe('600,00 €')
+    expect(valeur('Recettes encaissées au 31/01/2027')).toBe('600,00 €')
+    expect(valeur('Recettes projetées sur l’année')).toBe('7 200,00 €')
+    expect(screen.getByTestId('projection-periode').textContent).toBe(phraseDeLaBorneAuClient(2027, '2027-01-31', 1, true))
   })
 
   // SIM-COUV-Q2 : le principal couvert jusqu'à janvier, un second compte qui a des mouvements mais aucun relevé contrôlé ; la règle du
@@ -934,8 +944,8 @@ describe('ClientSimulation — la projection attend le relevé (SIM-COUV-Q1 (A))
   const DEUX_COMPTES = {
     ok: true as const, recu: (_mois: string) => false, premierJourControle: '2024-01-01',
     parCompte: [
-      { nom: 'Courant', premierJourControle: '2024-01-01', attendu: () => true, recu: (m: string) => m <= '2027-01' },
-      { nom: 'Livret', premierJourControle: null, attendu: () => true, recu: () => false },
+      { nom: 'Courant', premierJourControle: '2024-01-01', attendu: () => true, recu: (m: string) => m <= '2027-01', couverture: couvertureSelon((m) => m <= '2027-01') },
+      { nom: 'Livret', premierJourControle: null, attendu: () => true, recu: () => false, couverture: couvertureSelon(() => false) },
     ] satisfies CompteDeLaProjection[],
   }
 
@@ -956,7 +966,7 @@ describe('ClientSimulation — la projection attend le relevé (SIM-COUV-Q1 (A))
     await monter()
     expect(screen.queryByTestId('projection-attend-le-releve')).toBeNull()
     expect(screen.getByTestId('projection-comptes-sans-releve').textContent).toBe(phraseDesComptesSansReleveAuClient(['Livret']))
-    expect(valeur('Recettes encaissées à ce jour')).toBe('600,00 €')
+    expect(valeur('Recettes encaissées au 31/01/2027')).toBe('600,00 €')
   })
 
   it('levé : aucun relevé contrôlé au dossier (tenu par ses pièces), la projection parle comme hier et le dit', async () => {

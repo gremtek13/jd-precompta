@@ -22,7 +22,7 @@ import { lireTout } from '../lib/lectureComplete'
 import BandeauLecturePartielle from '../components/BandeauLecturePartielle'
 import {
   CONSEQUENCE_DE_LA_PROJECTION_MUETTE, phraseDeLAttenteAuClient, phraseDesComptesSansReleveAuClient, CONSEQUENCE_DES_REPERES_PARTIELS, PROJECTION_MUETTE, SIMULATION_SANS_RELEVE_CONTROLE,
-  motifDeLaProjectionMuette,
+  aCeJourOuALaBorne, motifDeLaProjectionMuette, phraseDeLaBorneAuClient,
 } from '../lib/projectionDeLaSimulation'
 import { messageErreur } from '../lib/messageErreur'
 import { useDroitsAffiches } from '../context/OptionsDuCabinetContext'
@@ -30,7 +30,7 @@ import {
   COUVERTURE_EXPORTEE, SIMULATION_BANQUE_INVERIFIABLE, SIMULATION_SANS_BANQUE, lireLeDroitBanque, simulationOuverte,
 } from '../lib/couvertureReleve'
 import { PROJECTION_ATTEND_LE_RELEVE_PREVUE } from '../lib/projectionAttendLeReleveDrapeau'
-import { attenteDeLaProjection } from '../lib/projectionAttendLeReleve'
+import { aLaDateDeLaBorne, attenteDeLaProjection, dernierJourCouvertDeLaProjection } from '../lib/projectionAttendLeReleve'
 import { lireLesMoisRecusDuReleve, type MoisRecus } from '../lib/exportParPeriodeLecture'
 
 // Vue client, lecture seule, de l'estimation indicative que le cabinet tient dans EstimationTab —
@@ -253,6 +253,16 @@ export default function ClientSimulation() {
   // une migration présentée au cabinet. Le drapeau baissé, elle est absente et rien ne change ; levé, la simulation ne compte
   // pas ses recettes en espèces, et le dit (`SIMULATION_SANS_CAISSE`), pour un dossier en trésorerie, le seul qui en tienne.
   const caisse = recettesDeCaisseDuClient(CAISSE_EXPORTEE)
+  // Un mois écoulé de l'année sans relevé contrôlé (SIM-COUV-Q1 (A)) : les quatre chiffres se taisent, la phrase dit le mois
+  // attendu et le dernier couvert. Baissé (`moisRecus` nul), rien n'attend. SIM-COUV-Q2 (A), derrière
+  // `PROJECTION_ATTEND_PAR_COMPTE_PREVUE` : chaque compte attendu depuis SON premier relevé contrôlé, ceux qui n'en ont aucun nommés.
+  const attente = moisRecus?.ok ? attenteDeLaProjection(dateDuJour, modeComptable, moisRecus) : null
+  const attendLeReleve = attente?.etat === 'attend' ? attente : null
+  // Aucun relevé contrôlé au dossier (la précision du 24/12/2026) : la projection se calcule, sous une phrase qui le dit.
+  const sansReleveControle = attente?.etat === 'sans_releve'
+  // SIM-MOIS-Q1 (A) : en trésorerie, la simulation compte et annualise jusqu'au dernier jour couvert par un relevé contrôlé, comme
+  // l'Estimation du cabinet, et le dit ; nul, jusqu'au jour même, comme hier.
+  const couvertJusquAu = moisRecus?.ok ? dernierJourCouvertDeLaProjection(dateDuJour, modeComptable, moisRecus.parCompte) : null
   // Le calcul est celui de l'Estimation du cabinet (lib/estimation.ts) — mêmes chiffres des deux côtés.
   // Les cotisations comptent à la date du prélèvement qui les paie, sinon à leur échéance — comme au cabinet.
   const projection = ventes.recettes === null ? null : projectionAnnuelle(
@@ -274,15 +284,9 @@ export default function ClientSimulation() {
     // cabinet), et aucune fonction ne lui en rend les totaux. Jamais comptées ici ; le drapeau levé, en trésorerie, la
     // simulation le dit (`PHRASE_DE_LA_SIMULATION`).
     ECRITURES_LIBRES_DU_CLIENT,
+    couvertJusquAu,
   )
   const referenceN1 = references.find((r) => r.annee === annee - 1) ?? null
-  // Un mois écoulé de l'année sans relevé contrôlé (SIM-COUV-Q1 (A)) : les quatre chiffres se taisent, la phrase dit le mois
-  // attendu et le dernier couvert. Baissé (`moisRecus` nul), rien n'attend. SIM-COUV-Q2 (A), derrière
-  // `PROJECTION_ATTEND_PAR_COMPTE_PREVUE` : chaque compte attendu depuis SON premier relevé contrôlé, ceux qui n'en ont aucun nommés.
-  const attente = moisRecus?.ok ? attenteDeLaProjection(dateDuJour, modeComptable, moisRecus) : null
-  const attendLeReleve = attente?.etat === 'attend' ? attente : null
-  // Aucun relevé contrôlé au dossier (la précision du 24/12/2026) : la projection se calcule, sous une phrase qui le dit.
-  const sansReleveControle = attente?.etat === 'sans_releve'
 
   return (
     <>
@@ -320,18 +324,21 @@ export default function ClientSimulation() {
             {attente !== null && attente.comptesSansReleve.length > 0 && (
               <p className="muted" data-testid="projection-comptes-sans-releve">{phraseDesComptesSansReleveAuClient(attente.comptesSansReleve)}</p>
             )}
-            <p className="muted" style={{ marginTop: -8 }}>
-              {projection.caProjete === null
-                ? 'Moins d’un mois s’est écoulé depuis le 1er janvier : la projection s’affichera à la fin janvier.'
-                : `D’après les ${projection.moisEcoules.toFixed(1).replace('.', ',')} mois écoulés cette année, `
-                  + 'ramenés à 12 mois — une règle simple, pas une prévision fine.'}
+            <p className="muted" style={{ marginTop: -8 }} data-testid="projection-periode">
+              {/* SIM-MOIS-Q1 (A) : la borne posée, la phrase dit jusqu'à quel jour la simulation compte. */}
+              {projection.couvertJusquAu !== null
+                ? phraseDeLaBorneAuClient(projection.annee, projection.couvertJusquAu, projection.moisEcoules, projection.caProjete !== null)
+                : projection.caProjete === null
+                  ? 'Moins d’un mois s’est écoulé depuis le 1er janvier : la projection s’affichera à la fin janvier.'
+                  : `D’après les ${projection.moisEcoules.toFixed(1).replace('.', ',')} mois écoulés cette année, `
+                    + 'ramenés à 12 mois — une règle simple, pas une prévision fine.'}
             </p>
             <div style={{ display: 'flex', gap: 32, flexWrap: 'wrap' }}>
               <div>
                 {/* En engagement, la facture fait le chiffre d'affaires, encaissée ou non : « encaissé » y
                     serait faux (lib/rattachement.ts). « CA » est un mot du cabinet : au praticien, ce qu'il a encaissé ou
                     facturé (relecture du parcours du praticien à 390 px, 04/12/2026). */}
-                <span className="muted" style={{ display: 'block' }}>{modeComptable === 'engagement' ? 'Facturé à ce jour' : 'Recettes encaissées à ce jour'}</span>
+                <span className="muted" style={{ display: 'block' }}>{modeComptable === 'engagement' ? 'Facturé à ce jour' : `Recettes encaissées ${aCeJourOuALaBorne(projection.annee, projection.couvertJusquAu)}`}</span>
                 <strong>{formatMoney(projection.ca)}</strong>
               </div>
               <div>
@@ -342,7 +349,7 @@ export default function ClientSimulation() {
                 )}
               </div>
               <div>
-                <span className="muted" style={{ display: 'block' }}>Cotisations appelées à date</span>
+                <span className="muted" style={{ display: 'block' }}>Cotisations appelées {aLaDateDeLaBorne(projection.annee, projection.couvertJusquAu)}</span>
                 <strong>{formatMoney(projection.cotis)}</strong>
               </div>
               <div>

@@ -223,7 +223,8 @@ export function chiffreDAffairesDeLaPeriode(
 
 export interface ProjectionAnnuelle {
   annee: number
-  /** Mois écoulés depuis le 1er janvier, en 30/360 — le diviseur des ratios bancaires. */
+  /** Mois écoulés depuis le 1er janvier, en 30/360 — le diviseur des ratios bancaires ; jusqu'au dernier jour couvert quand la
+   *  projection en a un (`couvertJusquAu`, SIM-MOIS-Q1 (A)). */
   moisEcoules: number
   /** Recettes du 1er janvier à aujourd'hui inclus, à la date de leur encaissement (lib/rattachement.ts). */
   ca: number
@@ -240,6 +241,12 @@ export interface ProjectionAnnuelle {
   /** Null sous un mois d'observation : ramener quelques jours à douze mois n'est pas une projection. */
   caProjete: number | null
   cotisationsProjetees: number | null
+  /**
+   * SIM-MOIS-Q1 (A) : le dernier jour couvert par un relevé contrôlé jusqu'auquel la projection a compté et annualisé, tel que
+   * l'appelant l'a passé (au plus le jour même) ; nul sans borne — la projection d'hier, jusqu'au jour même. Avant le 1er janvier,
+   * rien de l'année n'est couvert : les montants « à date » sont ceux d'hier, et rien ne se projette.
+   */
+  couvertJusquAu: string | null
 }
 
 /**
@@ -267,17 +274,30 @@ export function projectionAnnuelle(
   recettesDeCaisse: RecettesDeCaissePourLEstimation,
   // Les écritures libres de l'expert-comptable (EL4), sans valeur par défaut, comme dans `totauxPourAnnee`.
   ecrituresLibres: EcrituresLibresDesExports,
+  // SIM-MOIS-Q1 (A), tranchée par le cabinet le 27/12/2026 : en trésorerie, le dernier jour couvert par un relevé contrôlé
+  // (`dernierJourCouvertDeLaProjection`, lib/projectionAttendLeReleve.ts), jusqu'auquel la projection compte et annualise ; nul,
+  // jusqu'au jour même, comme hier (en engagement, sans relevé contrôlé, la règle du relevé baissée). Sans valeur par défaut :
+  // l'oublier referait le faux bas du mois en cours que son relevé n'a pas encore apporté.
+  couvertJusquAu: string | null,
 ): ProjectionAnnuelle {
   const annee = anneeDe(dateDuJour)
-  // Du 1er janvier à aujourd'hui : la borne du jour fait un « à date », pour les recettes (à leur
-  // encaissement) comme pour les échéances. La même règle de montant que le calcul des repères. Les
-  // recettes facturées, au mois près : celui du jour compte en entier (voir `RecettesFacturees`).
-  const ca = chiffreDAffairesDeLaPeriode(recettes, paiements, `${annee}-01-01`, dateDuJour, assujettiTva, mode, partsDuReleve,
+  const debut = `${annee}-01-01`
+  // Rien de l'année n'est encore couvert (janvier, son relevé pas encore là) : les montants « à date » d'hier, et rien ne se
+  // projette — quelques jours ramenés à douze mois n'en sont pas une, et le mois en cours manque.
+  const avantLAnnee = couvertJusquAu !== null && couvertJusquAu < debut
+  // Du 1er janvier au dernier jour couvert, au plus aujourd'hui : la borne fait un « à date », pour les recettes (à leur
+  // encaissement) comme pour les échéances. La même règle de montant que le calcul des repères. Les recettes facturées, au mois
+  // près : celui de la borne compte en entier (voir `RecettesFacturees`).
+  const fin = couvertJusquAu !== null && !avantLAnnee && couvertJusquAu < dateDuJour ? couvertJusquAu : dateDuJour
+  const ca = chiffreDAffairesDeLaPeriode(recettes, paiements, debut, fin, assujettiTva, mode, partsDuReleve,
     recettesFacturees, recettesDeCaisse, ecrituresLibres)
-  const { cotis, ...dont } = cotisationsEtLeurPartLibre(cotisations, ecrituresLibres, `${annee}-01-01`, dateDuJour)
-  const moisEcoules = moisEcoulesDeLAnnee(dateDuJour)
+  const { cotis, ...dont } = cotisationsEtLeurPartLibre(cotisations, ecrituresLibres, debut, fin)
+  const moisEcoules = avantLAnnee ? 0 : moisEcoulesDeLAnnee(fin)
   const annualiser = (montant: number) => (moisEcoules >= 1 ? (montant * 12) / moisEcoules : null)
-  return { annee, moisEcoules, ca, cotis, ...dont, caProjete: annualiser(ca), cotisationsProjetees: annualiser(cotis) }
+  return {
+    annee, moisEcoules, ca, cotis, ...dont, caProjete: annualiser(ca), cotisationsProjetees: annualiser(cotis),
+    couvertJusquAu: couvertJusquAu === null ? null : avantLAnnee ? couvertJusquAu : fin,
+  }
 }
 
 export function ecartPct(valeurN: number, valeurN1: number | null): string {
