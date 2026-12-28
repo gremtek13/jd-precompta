@@ -113,7 +113,7 @@ describe('PremiereAnneeTenueCard — dire la première année que le cabinet tie
     expect(faux.ecritures).toHaveLength(0)
   })
 
-  it('dite : l’année se lit, et la phrase dit qu’un exercice antérieur ne se réclame plus, l’exercice en cours toujours', () => {
+  it('dite : l’année se lit, et la phrase dit qu’un exercice antérieur ne se réclame plus, l’exercice en cours compris', () => {
     monter(2026)
     expect(screen.getByText('2026')).toBeTruthy()
     expect(screen.getByText(/« Mes pièces » et l’accueil de votre client ne réclament plus rien d’avant 2026, l’exercice en cours compris\./)).toBeTruthy()
@@ -313,5 +313,21 @@ describe('PremiereAnneeTenueCard — ce que le choix réclame (CABNEUF-Q4)', () 
     expect(document.getElementById('premiere-annee-reclamee')?.textContent).toMatch(/chaque mois fini|Aucun mois/)
     saisir('26')
     expect(document.getElementById('premiere-annee-reclamee')).toBeNull()
+  })
+})
+
+// informations-dossier#1 : en édition, la carte disait « l'exercice en cours se réclame toujours » à côté de la phrase du champ qui,
+// pour une année à venir, dit « Rien ne sera réclamé … de <l'année en cours> » (CABNEUF-Q5 : rien avant la première année tenue,
+// l'exercice en cours compris). Le paragraphe d'édition dit la règle de la phrase.
+describe('PremiereAnneeTenueCard — l’édition ne se contredit pas (informations-dossier#1)', () => {
+  it('le paragraphe d’édition dit l’exercice en cours compris, comme la phrase sous le champ', () => {
+    monter(null)
+    fireEvent.click(bouton('Dire la première année tenue'))
+    const annee = anneeEtMoisEcoules().annee
+    saisir(String(annee + 1))
+    expect(document.getElementById('premiere-annee-reclamee')?.textContent).toContain(`Rien ne sera réclamé avant janvier ${annee + 1}`)
+    const texte = document.body.textContent ?? ''
+    expect(texte).not.toContain('se réclame toujours')
+    expect(texte).toContain('l’exercice en cours compris s’il la précède')
   })
 })

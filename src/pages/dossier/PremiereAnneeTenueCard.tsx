@@ -15,7 +15,7 @@ import {
 //
 // Un exercice antérieur à cette année n'est plus réclamé à la Vue d'ensemble ni au tableau de bord : un dossier ouvert en décembre
 // 2026, tenu depuis 2026, n'a jamais eu de 2025 à clôturer, et lui en réclamer les douze relevés était du bruit. Laissée vide, la
-// colonne dit « non dite » et tout se réclame comme avant. L'exercice en cours se réclame toujours.
+// colonne dit « non dite » et tout se réclame comme avant. L'exercice en cours ne se réclame pas non plus s'il la précède (CABNEUF-Q5).
 //
 // L'ÉCRITURE : le cabinet du dossier seul (`dossiers_update`) ; la saisie se juge AVANT le clic, aux mots de la borne que la base
 // redit (`dossiers_premiere_annee_tenue_bornee`, 2000 à 2100), et « Enregistrer » se grise sous un refus. La version du dossier lu se
@@ -130,7 +130,7 @@ export default function PremiereAnneeTenueCard({
         <>
           <p className="muted" style={{ marginTop: 0 }}>
             L’année depuis laquelle vous tenez ce dossier. Un exercice antérieur n’est plus réclamé à la Vue d’ensemble ni au tableau de
-            bord ; l’exercice en cours se réclame toujours. Laissée vide, elle redevient « non dite » : tout se réclame comme avant.
+            bord, l’exercice en cours compris s’il la précède. Laissée vide, elle redevient « non dite » : tout se réclame comme avant.
           </p>
           <div className="field">
             <label htmlFor="premiereAnneeTenue">Première année tenue</label>
