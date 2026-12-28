@@ -267,13 +267,13 @@ export function changementApplique(rendu: unknown, domaine: Domaine, valeur: boo
 // Depuis l'étape P9, la case « Banque » ouvre aussi « Ma banque », derrière le même drapeau que la simulation.
 export function ceQueDonneUnAcces(simulationSousBanque: boolean): string {
   return simulationSousBanque
-    ? 'Avec son accès, le client dépose ses pièces et ses documents, répond à vos précisions et tient à jour ses '
-      + 'informations ; avec la case « Banque », il voit aussi sa banque — les mouvements du relevé que vous avez importé, '
-      + 'le solde de ses relevés contrôlés — et sa simulation (chiffre d’affaires et cotisations estimés), qui se calcule '
+    ? 'Avec son accès, le client dépose ses pièces et ses documents et répond à vos précisions ; avec la case « Dossier », il '
+      + 'lit tout le dossier et tient à jour ses informations ; avec la case « Banque », il voit aussi sa banque — les mouvements '
+      + 'du relevé que vous avez importé, le solde de ses relevés contrôlés — et sa simulation (chiffre d’affaires et cotisations estimés), qui se calcule '
       + 'sur sa banque. Les écritures, les catégories et les packs ne lui sont pas montrés.'
-    : 'Avec son accès, le client dépose ses pièces et ses documents, répond à vos précisions, tient à jour ses '
-      + 'informations et voit sa simulation (chiffre d’affaires et cotisations estimés). Les écritures, les catégories '
-      + 'et les packs ne lui sont pas montrés.'
+    : 'Avec son accès, le client dépose ses pièces et ses documents, répond à vos précisions et voit sa simulation (chiffre '
+      + 'd’affaires et cotisations estimés) ; avec la case « Dossier », il lit tout le dossier et tient à jour ses informations. '
+      + 'Les écritures, les catégories et les packs ne lui sont pas montrés.'
 }
 
 /**
@@ -286,12 +286,13 @@ export function ceQueDonneUnAccesSousLesModules(simulationSousBanque: boolean, b
   if (banqueOuverte && simulationOuverte) return ceQueDonneUnAcces(simulationSousBanque)
   const fin = ' Les écritures, les catégories et les packs ne lui sont pas montrés.'
   if (simulationSousBanque && banqueOuverte) {
-    return 'Avec son accès, le client dépose ses pièces et ses documents, répond à vos précisions et tient à jour ses '
-      + 'informations ; avec la case « Banque », il voit aussi sa banque — les mouvements du relevé que vous avez importé, '
-      + 'le solde de ses relevés contrôlés.' + fin
+    return 'Avec son accès, le client dépose ses pièces et ses documents et répond à vos précisions ; avec la case « Dossier », '
+      + 'il lit tout le dossier et tient à jour ses informations ; avec la case « Banque », il voit aussi sa banque — les '
+      + 'mouvements du relevé que vous avez importé, le solde de ses relevés contrôlés.' + fin
   }
   if (!simulationSousBanque && simulationOuverte) return ceQueDonneUnAcces(false)
-  return 'Avec son accès, le client dépose ses pièces et ses documents, répond à vos précisions et tient à jour ses informations.' + fin
+  return 'Avec son accès, le client dépose ses pièces et ses documents et répond à vos précisions ; avec la case « Dossier », il '
+    + 'lit tout le dossier et tient à jour ses informations.' + fin
 }
 
 // Ce que la case « Banque » ouvre de plus à la simulation du client quand ses ventes facturées sont en base (étape VF8e,
@@ -1172,7 +1173,7 @@ export function confirmationDeLaCaseCaisse(
       : nature.etat === 'hors_produit'
         ? 'La nature fixée pour ses recettes en espèces n’est plus une catégorie de produit du dossier : l’application refuse ses '
           + 'recettes tant que vous ne l’avez pas corrigée, sous la liste des accès.'
-        : 'La nature de ses recettes en espèces ne se lit pas : vérifie-la sous la liste des accès, une fois la page rechargée.'
+        : 'La nature de ses recettes en espèces ne se lit pas : vérifiez-la sous la liste des accès, une fois la page rechargée.'
   return {
     titre: 'Ouvrir sa caisse à ce client ?',
     personne: { avant: 'Cocher « Caisse » pour ', personne, apres: ' lui ouvre aussitôt, par la base, la caisse du dossier.' },

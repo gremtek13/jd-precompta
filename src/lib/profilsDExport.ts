@@ -279,7 +279,7 @@ export function comptesConfondus(comptes: ReadonlyMap<string, string>): string[]
       const tries = [...nous].sort()
       const noms = `${tries.slice(0, -1).join(', ')} et ${tries.at(-1)}`
       return `Les comptes ${noms} du FEC deviendraient ${tries.length === 2 ? 'tous deux' : 'tous'} ${eux} dans le fichier : `
-        + 'deux comptes distincts s’y confondraient (un seul solde, un seul poste de la 2035 chez le logiciel) — renumérote l’un '
+        + 'deux comptes distincts s’y confondraient (un seul solde, un seul poste de la 2035 chez le logiciel) — renumérotez l’un '
         + 'd’eux dans l’application, ou, s’il n’est que dans les à-nouveaux, exportez sans eux.'
     })
 }
