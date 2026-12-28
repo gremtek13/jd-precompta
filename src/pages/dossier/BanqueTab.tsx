@@ -59,7 +59,7 @@ import {
 import { releveAImporterDepuisLesDocuments } from '../../lib/releveOfxQifDuPraticien'
 import { chargerControlesReleves, enregistrerControleReleve } from '../../lib/controlesReleves'
 import { EMPREINTE_DU_RELEVE_PREVUE, empreinteDuFichierDuReleve } from '../../lib/empreinteDuReleve'
-import { RETRAIT_D_UN_IMPORT_PREVU } from '../../lib/retraitDUnImport'
+import { importsDuReleve, RETRAIT_D_UN_IMPORT_PREVU } from '../../lib/retraitDUnImport'
 import {
   COUVERTURE_RELUE_PREVUE, conventionAGarder, conventionALImport, REFUS_SANS_CONVENTION, type ConventionALImport,
   type ConventionDuSolde, type PeriodeCouverte, type ReponseDeLaConvention,
@@ -3713,6 +3713,12 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   // La part du relevé et des contrôles du compte : ce contre quoi le fichier se juge.
   const lignesDuCompte = useMemo(() => partDuCompte(lignesExistantes, compteImport), [lignesExistantes, compteImport])
   const controlesDuCompte = useMemo(() => (controlesReleves ? partDuCompte(controlesReleves, compteImport) : null), [controlesReleves, compteImport])
+  // Les imports que la carte « Relevés importés » liste (RETRAITIMPORT-Q7 (A)) : le refus d'un nom pris sous un autre compte dit
+  // combien le tiennent. Tirés des seules lectures entières, et sous le drapeau de la carte ; sinon nuls, la phrase d'hier.
+  const importsDeLaCarte = useMemo(
+    () => (RETRAIT_D_UN_IMPORT_PREVU && controlesReleves !== null && lectureIncomplete === null && !lectureEnCours
+      ? importsDuReleve(controlesReleves, lignesExistantes) : null),
+    [controlesReleves, lignesExistantes, lectureIncomplete, lectureEnCours])
   // LES JUMEAUX À L'IMPORT (lib/jumeauxALImport.ts, `JUMEAUX_A_L_IMPORT_PREVUS`, levé le 20/12/2026) : les jours que les relevés contrôlés du
   // compte couvrent encore, relevé par relevé (relus, lib/couvertureRelue.ts ; la concordance du fichier se juge sur chacun) — sans
   // eux, aucun jumeau n'est probable ; et les opérations dont le
@@ -3897,7 +3903,8 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   // l'identifiant contredit le compte choisi — dits avant le clic, le bouton grisé, pour le CSV comme pour le PDF.
   const finDuFichier = ofxQif?.finDIdentifiant ?? null
   const refusCompte = refusDuCompte(compteImport)
-    ?? refusDuNomDuFichier(source === 'csv' ? nomDuCsv : nomDuPdf, compteImport, lignesExistantes, controlesReleves, lectureDesComptes, lectureIncomplete === null && !lectureEnCours)
+    ?? refusDuNomDuFichier(source === 'csv' ? nomDuCsv : nomDuPdf, compteImport, lignesExistantes, controlesReleves, lectureDesComptes, lectureIncomplete === null && !lectureEnCours,
+      importsDeLaCarte)
     ?? (source === 'csv' ? refusDeLIdentifiant(finDuFichier, compteImport, lectureDesComptes) : null)
   // Le compte du relevé d'abord (relecture adverse du 18/12/2026) : tant qu'il n'est pas connu — deux comptes et aucun choisi, ou
   // les comptes pas encore lus —, `controlesDuCompte` est vide, et l'écran jugeait l'enchaînement contre aucun relevé : il disait

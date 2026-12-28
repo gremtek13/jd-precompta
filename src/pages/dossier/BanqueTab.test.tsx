@@ -10095,6 +10095,32 @@ describe('IMPORT-COMPTE-Q1 — « Relevés importés » et le retrait d’un imp
     await waitFor(() => expect(screen.queryByText(/est déjà importé sous le compte « Compte pro bis »/)).toBeNull())
     expect(screen.getByRole('button', { name: /Importer 2 lignes/ }).hasAttribute('disabled')).toBe(false)
   })
+
+  // RETRAITIMPORT-Q7 (A) : une banque qui nomme chaque export pareil — deux imports sans soldes du même nom sous le mauvais compte,
+  // deux lignes de la carte ; le fichier ne s'importe qu'une fois les deux retirés, et la phrase de l'import dit combien.
+  function deuxImportsDuMemeNom() {
+    sousLeMauvaisCompte()
+    faux.controlesReleves = []
+    faux.lignes = [
+      ...faux.lignes,
+      ligneDeTest({ id: 'l-3', compte_bancaire_id: 'cb-s', date: '2025-07-03', montant: -40, libelle: 'PRLV SEPA TELECOM', source_fichier: 'releve-juin.csv', created_at: '2025-08-01T08:00:00Z' }),
+    ]
+  }
+  it('RETRAITIMPORT-Q7 (A), levé : deux imports tiennent le nom sous l’autre compte, la phrase dit les deux, chacun sur sa ligne de la carte', async () => {
+    deuxImportsDuMemeNom()
+    drapeauDuRetrait.leve = true
+    rendre()
+    await deposerSousLePrincipal()
+    expect(screen.getByText(/« Compte pro bis » : .*S’il est bien l’extrait de « Compte principal », retirez d’abord les 2 imports qui tiennent ce nom sous ce compte, chacun sur sa ligne de la carte « Relevés importés », plus bas, ou renommez le fichier avant de l’importer ; sinon/)).toBeTruthy()
+    expect(await screen.findAllByRole('button', { name: 'Retirer cet import' })).toHaveLength(2)
+  })
+  it('RETRAITIMPORT-Q7 (A), baissé : les mêmes deux imports, la phrase d’hier, renommer le fichier', async () => {
+    deuxImportsDuMemeNom()
+    rendre()
+    await deposerSousLePrincipal()
+    expect(screen.getByText(/Le relevé « releve-juin\.csv » est déjà importé sous le compte « Compte pro bis » : .* renommez le fichier avant de l’importer ; sinon/)).toBeTruthy()
+    expect(screen.queryByText(/imports qui tiennent ce nom/)).toBeNull()
+  })
 })
 
 // LE NOM DU FICHIER D'UN APERÇU (vague du 26/12/2026) : un seul nom servait l'aperçu du CSV et celui du PDF, qui survivent tous
