@@ -94,12 +94,13 @@ describe('les phrases de l’attente', () => {
     expect(motsDuCabinet(SIMULATION_SANS_RELEVE_CONTROLE)).toEqual([])
   })
 
-  it('au cabinet, le mois et son année, chaque compte, le remède, sans tutoiement', () => {
+  it('au cabinet, le mois et son année, chaque compte, le remède — un relevé importé sans contrôle compris (estimation-tab#1) —, sans tutoiement', () => {
     const phrase = phraseDeLAttenteAuCabinet({ etat: 'attend', mois: '2027-01', dernierCouvert: '2026-12' })
     expect(phrase).toBe('La projection attend le relevé de janvier 2027 : tant que ce mois n’est pas couvert par un relevé contrôlé, '
       + 'sur chaque compte bancaire qui l’attend, les recettes à ce jour seraient comptées trop bas, et la projection avec elles. '
-      + 'Dernier mois couvert : décembre 2026. Importez le relevé de ce mois dans l’onglet Banque ; s’il y est déjà, la carte '
-      + '« Un relevé ne tient plus depuis son import » dit pourquoi il ne compte pas.')
+      + 'Dernier mois couvert : décembre 2026. Importez le relevé de ce mois dans l’onglet Banque, avec son solde. S’il y est déjà, '
+      + 'importé sans son solde ou sans contrôle, il ne couvre aucun jour : réimportez-le avec son solde, ou importez ce relevé en PDF ou '
+      + 'en OFX contrôlé. S’il y est déjà contrôlé, la carte « Un relevé ne tient plus depuis son import » dit pourquoi il ne compte pas.')
     for (const p of [phrase, PROJECTION_SANS_RELEVES_LUS, PROJECTION_AVANT_LES_RELEVES, PROJECTION_SANS_RELEVE_CONTROLE]) expect(p).not.toMatch(/\b(tu|ton|ta|tes|toi)\b/i)
   })
 })

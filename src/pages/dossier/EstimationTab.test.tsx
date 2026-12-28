@@ -1314,8 +1314,9 @@ describe('EstimationTab — la projection attend le relevé (SIM-COUV-Q1 (A))', 
   afterEach(() => { vi.useRealTimers() })
   const PHRASE = 'La projection attend le relevé de janvier 2027 : tant que ce mois n’est pas couvert par un relevé contrôlé, sur '
     + 'chaque compte bancaire qui l’attend, les recettes à ce jour seraient comptées trop bas, et la projection avec elles. '
-    + 'Dernier mois couvert : décembre 2026. Importez le relevé de ce mois dans l’onglet Banque ; s’il y est déjà, la carte '
-      + '« Un relevé ne tient plus depuis son import » dit pourquoi il ne compte pas.'
+    + 'Dernier mois couvert : décembre 2026. Importez le relevé de ce mois dans l’onglet Banque, avec son solde. S’il y est déjà, '
+    + 'importé sans son solde ou sans contrôle, il ne couvre aucun jour : réimportez-le avec son solde, ou importez ce relevé en PDF ou '
+    + 'en OFX contrôlé. S’il y est déjà contrôlé, la carte « Un relevé ne tient plus depuis son import » dit pourquoi il ne compte pas.'
 
   it('baissé : le zéro d’hier, et rien n’est demandé', async () => {
     couverture.rendu = { ok: true, recu: (m) => m <= '2026-12', premierJourControle: '2024-01-01' }
