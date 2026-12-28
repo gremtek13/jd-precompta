@@ -77,6 +77,10 @@ export default function PaiementParMaCaisse({ piece, dossier, operations, jours,
   const [message, setMessage] = useState<{ genre: 'ok' | 'erreur'; texte: string } | null>(null)
   // La correction ouverte : le paiement qu'elle reprend, et ce que le praticien a tapé ; nulle quand aucune ne l'est.
   const [correction, setCorrection] = useState<{ id: string; formulaire: FormulaireDuPaiement } | null>(null)
+  // Une relecture qui refuse les espèces de la pièce (devenue l'original d'une facture reprise, ou réglée par le relevé) ferme la
+  // correction ouverte : elle ne s'offre plus, et ne part plus (ma-caisse#1, relecture adverse du 26/12/2026). Remise pendant
+  // le rendu, comme React le permet pour un état dérivé d'une propriété : aucun rendu ne la montre ouverte sous le refus.
+  if (especesRefusees !== null && correction !== null) setCorrection(null)
   const vue = pieceVueParLeClient(piece)
   const premiere = premiereAnneeLue(anneeEnCours)
   const paiements = paiementsDeLaPiece(piece.id, operations)
@@ -122,7 +126,7 @@ export default function PaiementParMaCaisse({ piece, dossier, operations, jours,
     : null
 
   async function corriger() {
-    if (verrou.current || enCorrection === null || verdictCorrection === null || verdictCorrection.etat !== 'permis') return
+    if (verrou.current || especesRefusees !== null || enCorrection === null || verdictCorrection === null || verdictCorrection.etat !== 'permis') return
     const ancien = enCorrection
     const v = verdictCorrection
     if (!window.confirm(confirmationDeLaCorrectionDuClient(ancien, v, piece.created_at))) return
@@ -147,7 +151,7 @@ export default function PaiementParMaCaisse({ piece, dossier, operations, jours,
             // L'original d'une facture reprise : sa correction est un paiement neuf, que la base refuse au client.
             const corrigible = especesRefusees !== null ? { offert: false as const }
               : correctionDuPaiementSelon(CORRECTION_DU_PAIEMENT_EXPORTEE, o, dossier, jours, moi, premiere)
-            const ouverte = correction !== null && enCorrection !== null && enCorrection.id === o.id
+            const ouverte = especesRefusees === null && correction !== null && enCorrection !== null && enCorrection.id === o.id
             const idDateCorrigee = `correction-caisse-date-${o.id}`
             const idMontantCorrige = `correction-caisse-montant-${o.id}`
             return (
