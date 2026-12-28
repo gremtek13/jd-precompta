@@ -346,12 +346,12 @@ describe('la règle du compte propre, dite par la carte (ses deux conditions)', 
   })
 })
 
-// COMPTEPROPRE-Q1 (recommandation (A), pas tranchée) : ce que le choix du 512 propre emporte, dit avant « Créer le compte ».
+// COMPTEPROPRE-Q1 (A), tranchée le 27/12/2026 : ce que le choix du 512 propre emporte, dit avant « Créer le compte ».
 describe('COMPTEPROPRE-Q1 : l’avis du 512 propre à la création', () => {
   const NEUF = { libelle: 'Compte pro 3', principal: false, compte: '512200', compte_propre_depuis: '2027-01-01', ouvert_le: '2026-05-01', clos_le: null, fin_d_identifiant: null }
 
-  it('le drapeau est baissé : la réponse du cabinet n’est pas venue', () => {
-    expect(AVIS_DU_512_PROPRE_A_LA_CREATION_PREVU).toBe(false)
+  it('le drapeau est levé : COMPTEPROPRE-Q1 (A), tranchée par le cabinet le 27/12/2026', () => {
+    expect(AVIS_DU_512_PROPRE_A_LA_CREATION_PREVU).toBe(true)
   })
 
   it('une saisie jugée : son compte, son 1er janvier, et le 512 du principal avant ; figé après le premier mouvement ou relevé', () => {

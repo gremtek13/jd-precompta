@@ -312,13 +312,14 @@ export function ceQuiResteModifiable(c: Pick<CompteDuReleve, 'principal'>, usage
 }
 
 /**
- * COMPTEPROPRE-Q1 (recommandation (A), posée au cabinet le 25/12/2026, pas tranchée) : BAISSÉ. Le compte du plan d'un compte ajouté
+ * COMPTEPROPRE-Q1 (A), tranchée par le cabinet le 27/12/2026 : LEVÉ. Le compte du plan d'un compte ajouté
  * et l'année depuis laquelle il le tient ne se choisissent qu'à sa création : dès son premier mouvement ou relevé, ils ne changent
  * plus (l'écran, `ceQuiResteModifiable` ; la base, sa garde). Un compte créé sans y penser reste ainsi au 512 du compte principal
  * jusqu'à l'année choisie, et la carte ne le disait qu'à la confirmation. Levé : une phrase dans le formulaire d'ajout, avant le
- * bouton (`avisDu512PropreALaCreation`). Baissé : le formulaire d'hier, à l'octet (ComptesBancairesCard.test.tsx, ses deux états).
+ * bouton (`avisDu512PropreALaCreation`), aucun refus. Baissé : le formulaire d'hier, à l'octet (ComptesBancairesCard.test.tsx, ses
+ * deux états, gardés tant que ce code existe).
  */
-export const AVIS_DU_512_PROPRE_A_LA_CREATION_PREVU = false
+export const AVIS_DU_512_PROPRE_A_LA_CREATION_PREVU: boolean = true
 
 /**
  * COMPTEPROPRE-Q1 : ce que le choix du compte du plan et de son année emporte, dit avant « Créer le compte » d'un compte ajouté
