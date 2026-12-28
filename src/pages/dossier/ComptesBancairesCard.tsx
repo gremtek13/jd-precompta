@@ -323,7 +323,7 @@ function CarteDesComptes({ dossierId, plan, mode }: { dossierId: string; plan: P
                     onChange={(e) => champ('finDIdentifiant')(e.target.value)} />
                 </div>
               </div>
-              {/* COMPTEPROPRE-Q1, derrière son drapeau baissé : ce que le choix du 512 et de son année emporte, avant « Créer le compte ». */}
+              {/* COMPTEPROPRE-Q1 (A), son drapeau levé le 27/12/2026 : ce que le choix du 512 et de son année emporte, avant « Créer le compte ». */}
               {AVIS_DU_512_PROPRE_A_LA_CREATION_PREVU && edition.mode === 'creation' && !principalAEcrire && (
                 <p className="muted" data-testid="avis-du-512-propre">{typo(avisDu512PropreALaCreation(jugement?.ligne ?? null, plan.banque))}</p>
               )}

@@ -19,7 +19,7 @@ vi.mock('../../lib/comptesBancaires', async (original) => {
   const reel = await original<typeof import('../../lib/comptesBancaires')>()
   return { ...reel, get COMPTES_BANCAIRES_PREVUS() { return etat.prevue } }
 })
-// COMPTEPROPRE-Q1 (recommandation (A), pas tranchée), `AVIS_DU_512_PROPRE_A_LA_CREATION_PREVU` BAISSÉ : ses deux états par l'accesseur.
+// COMPTEPROPRE-Q1 (A), tranchée le 27/12/2026, `AVIS_DU_512_PROPRE_A_LA_CREATION_PREVU` LEVÉ : ses deux états par l'accesseur.
 const avisDu512 = vi.hoisted(() => ({ leve: null as boolean | null }))
 vi.mock('../../lib/ficheDesComptesBancaires', async (original) => {
   const reel = await original<typeof import('../../lib/ficheDesComptesBancaires')>()
@@ -311,7 +311,7 @@ describe('COMPTEPROPRE-Q1 : l’avis du 512 propre dans le formulaire d’ajout'
   const avis = () => within(carte()).queryByTestId('avis-du-512-propre')
   const texte = () => avis()?.textContent?.replace(/[\u00a0\u202f]/g, ' ') ?? null
 
-  it('baissé (l’état d’aujourd’hui) : le formulaire d’ajout ne dit rien avant « Créer le compte »', async () => {
+  it('baissé (l’état d’hier) : le formulaire d’ajout ne dit rien avant « Créer le compte »', async () => {
     avisDu512.leve = false
     monter()
     fireEvent.click(await within(carte()).findByRole('button', { name: 'Ajouter un compte bancaire' }))
