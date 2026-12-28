@@ -2,10 +2,10 @@ import { lireTout } from './lectureComplete'
 import { AUCUNE_CITATION } from './relevesRetenusParLeRemede'
 import type { CitationsDesMouvements } from './remedeDuReleve'
 import { lireLesCitations } from './remedeDuReleveLecture'
-import type { ControleDuRetrait } from './retraitDUnImport'
+import { argumentsDuRetrait, type RetraitDUnImport } from './retraitDUnImport'
 import { supabase } from './supabase'
 
-// LA LECTURE ET LE GESTE DU RETRAIT D'UN IMPORT DE RELEVÉ (IMPORT-COMPTE-Q1 (A) ; lib/retraitDUnImport.ts), sous
+// LA LECTURE ET LE GESTE DU RETRAIT D'UN IMPORT DE RELEVÉ (IMPORT-COMPTE-Q1 et Q2 (A) ; lib/retraitDUnImport.ts), sous
 // `RETRAIT_D_UN_IMPORT_PREVU`, BAISSÉ, que seul l'onglet Banque lit : baissé, rien ici n'est appelé.
 
 /** Les identifiants d'une tranche de lecture : `in.(…)` voyage dans l'adresse de la requête, qu'un relevé de mille mouvements
@@ -53,18 +53,14 @@ export async function lireLesCitationsDuRetrait(dossierId: string, ids: readonly
 export interface RetraitFait { retrait: string; mouvements: number }
 
 /**
- * Retire le contrôle `controle` et ses mouvements, s'il est TOUJOURS tel que l'écran l'a lu (sa période, son nombre de mouvements) :
- * la fonction le rejuge en entier, sous les verrous du relevé, et refuse (23514) aux mots que l'écran a dits avant le clic. L'erreur
- * se rend à l'écran, qui la dit (une coupure : peut-être fait) ; une réponse sans trace se rend nulle.
+ * Retire l'import `r` — ses mouvements, et son contrôle s'il en a un —, s'il est TOUJOURS tel que l'écran l'a lu (son contrôle et sa
+ * période, ou sans contrôle le premier et le dernier jour de ses mouvements, et leur nombre ; `argumentsDuRetrait`) : la fonction le
+ * rejuge en entier, sous les verrous du relevé, et refuse (23514) aux mots que l'écran a dits avant le clic. L'erreur se rend à
+ * l'écran, qui la dit (une coupure : peut-être fait) ; une réponse sans trace se rend nulle.
  */
-export async function retirerLImportDuReleve(dossierId: string, controle: ControleDuRetrait, mouvementsLus: number) {
-  const { data, error } = await supabase.rpc('retirer_import_de_releve', {
-    p_dossier_id: dossierId,
-    p_controle_id: controle.id,
-    p_periode_debut_lue: controle.periode_debut,
-    p_periode_fin_lue: controle.periode_fin,
-    p_mouvements_lus: mouvementsLus,
-  })
+export async function retirerLImportDuReleve(dossierId: string,
+  r: Pick<RetraitDUnImport, 'compte_bancaire_id' | 'source_fichier' | 'controle' | 'mouvements'>) {
+  const { data, error } = await supabase.rpc('retirer_import_de_releve', argumentsDuRetrait(dossierId, r))
   const fait = data !== null && typeof data === 'object' && typeof (data as { retrait?: unknown }).retrait === 'string'
     ? data as RetraitFait : null
   return { data: fait, error }

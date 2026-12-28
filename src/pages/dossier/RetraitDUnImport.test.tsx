@@ -5,7 +5,8 @@ import type { LectureDesComptes } from '../../lib/importParCompte'
 import type { ControleReleveBancaire, LigneBancaire } from '../../lib/types'
 import { RetraitDUnImport } from './RetraitDUnImport'
 
-// IMPORT-COMPTE-Q1 (A), préparée le 25/12/2026 (lib/retraitDUnImport.ts, la préparée n° 128) : la carte « Relevés importés » de
+// IMPORT-COMPTE-Q1 et Q2 (A), préparée le 25/12/2026, étendue le 28/12/2026 à l'import sans contrôle (lib/retraitDUnImport.ts, la
+// préparée n° 128) : la carte « Relevés importés » de
 // l'onglet Banque, que l'onglet ne monte que drapeau levé (BanqueTab.test.tsx joue les deux états). Ce que l'écran garde et qu'aucun
 // calcul pur ne voit : aucun geste sur une lecture partielle, le refus dit avant le clic, ce qui cite les mouvements lu au clic pour
 // eux seuls, la confirmation qui nomme, le verrou (deux clics dans le même `act`), ce que la fonction reçoit, ses refus et la
@@ -97,7 +98,7 @@ describe('RetraitDUnImport — « Relevés importés » et « Retirer cet import
     expect(texte(ligneDe('r.csv'))).toContain('Le relevé « r.csv » ne se retire pas : son mouvement du 05/03/2025 (-100,00 €) est déjà rapproché ou classé.')
   })
 
-  it('aucun geste sur une lecture partielle, et la carte le dit ; aucune carte sans relevé contrôlé', () => {
+  it('aucun geste sur une lecture partielle, et la carte le dit ; aucune carte sans import', () => {
     rendre({ controles: null })
     expect(screen.getByText(/^Les relevés importés n’ont pas été lus en entier : aucun retrait ne s’offre/)).toBeTruthy()
     expect(screen.queryByRole('button')).toBeNull()
@@ -109,7 +110,46 @@ describe('RetraitDUnImport — « Relevés importés » et « Retirer cet import
     rendre({ comptes: { etat: 'illisible', motif: 'refusée' } })
     expect(screen.queryByRole('button')).toBeNull()
     document.body.innerHTML = ''
+    rendre({ controles: [], lignes: [] })
+    expect(screen.queryByText(/Relevés importés/)).toBeNull()
+    // Aucun contrôle, mais le relevé lu en partie : le vide ne s'affirme pas, la carte le dit.
+    document.body.innerHTML = ''
+    rendre({ controles: [], lignes: [], incompletes: 'coupée à la page 2' })
+    expect(screen.getByText(/^Le relevé n’a pas été lu en entier \(coupée à la page 2\)/)).toBeTruthy()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('IMPORT-COMPTE-Q2 (A) : un import sans contrôle se liste et se retire — ses jours, son compte, ce que la fonction reçoit', async () => {
+    const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    // « x.csv » importé sans ses soldes sous le compte épargne ; « r.csv » contrôlé sous le compte courant, son mouvement rapproché.
+    const onRelire = rendre({ controles: [R] })
+    expect(texte(screen.getByText(/^Relevés importés/))).toBe('Relevés importés (2)')
+    expect(texte(ligneDe('x.csv'))).toMatch(/^« x\.csv », compte « Compte épargne », importé sans contrôle de solde, du 05\/03\/2025 au 10\/03\/2025 — 2 mouvements, -140,00 € en tout/)
+    const bouton = within(ligneDe('x.csv')).getByRole('button', { name: 'Retirer cet import' })
+    await act(async () => { fireEvent.click(bouton); fireEvent.click(bouton) })
+    expect(new Set(faux.lus.map(([, ...ids]) => ids.join(',')))).toEqual(new Set(['a1,a2']))
+    const question = String(confirmation.mock.calls[0][0]).replace(/[\u00a0\u202f]/g, ' ')
+    expect(question).toContain('Cet import a été fait sans contrôle de solde : ses 2 mouvements, datés du 05/03/2025 au 10/03/2025, -140,00 € en tout seront retirés du dossier.')
+    expect(faux.rpcs).toEqual([{ nom: 'retirer_import_de_releve', args: {
+      p_dossier_id: 'dossier-1', p_compte_bancaire_id: 'cb-s', p_source_fichier: 'x.csv', p_controle_id: null,
+      p_periode_debut_lue: '2025-03-05', p_periode_fin_lue: '2025-03-10', p_mouvements_lus: 2,
+    } }])
+    expect(texte(screen.getByRole('status'))).toBe('Import retiré : « x.csv » et 2 mouvements ne sont plus sous le compte « Compte épargne ». '
+      + 'Le fichier peut s’importer sous le bon compte.')
+    expect(onRelire).toHaveBeenCalledTimes(1)
+  })
+
+  it('IMPORT-COMPTE-Q2 (A) : un dossier dont aucun relevé n’a de contrôle montre ses imports, et chacun se juge', () => {
+    // Aucun contrôle : « x.csv » (compte épargne, libre) s'offre ; « r.csv » (compte courant, son mouvement rapproché) se refuse
+    // avant le clic.
     rendre({ controles: [] })
+    expect(texte(screen.getByText(/^Relevés importés/))).toBe('Relevés importés (2)')
+    expect(within(ligneDe('x.csv')).getByRole('button', { name: 'Retirer cet import' })).toBeTruthy()
+    expect(texte(ligneDe('r.csv'))).toMatch(/^« r\.csv », compte « Compte courant », importé sans contrôle de solde, le 05\/03\/2025 — 1 mouvement, -100,00 € en tout/)
+    expect(within(ligneDe('r.csv')).queryByRole('button')).toBeNull()
+    // Un mouvement sans nom de fichier n'est d'aucun import : rien à retirer, aucune carte.
+    document.body.innerHTML = ''
+    rendre({ controles: [], lignes: [ligne('n1', { source_fichier: null })] })
     expect(screen.queryByText(/Relevés importés/)).toBeNull()
   })
 
@@ -128,7 +168,8 @@ describe('RetraitDUnImport — « Relevés importés » et « Retirer cet import
     expect(question).toContain('(du 01/03/2025 au 31/03/2025, solde d’ouverture 1 000,00 €, de clôture 860,00 €) et ses 2 mouvements, '
       + 'datés du 05/03/2025 au 10/03/2025, -140,00 € en tout seront retirés du dossier.')
     expect(faux.rpcs).toEqual([{ nom: 'retirer_import_de_releve', args: {
-      p_dossier_id: 'dossier-1', p_controle_id: 'k-x', p_periode_debut_lue: '2025-03-01', p_periode_fin_lue: '2025-03-31', p_mouvements_lus: 2,
+      p_dossier_id: 'dossier-1', p_compte_bancaire_id: 'cb-s', p_source_fichier: 'x.csv', p_controle_id: 'k-x', p_periode_debut_lue: '2025-03-01',
+      p_periode_fin_lue: '2025-03-31', p_mouvements_lus: 2,
     } }])
     expect(texte(screen.getByRole('status'))).toBe('Import retiré : « x.csv » et 2 mouvements ne sont plus sous le compte « Compte épargne ». '
       + 'Le fichier peut s’importer sous le bon compte.')
