@@ -94,9 +94,17 @@ describe('la retraite affichée', () => {
     expect(tout).toHaveLength(4)
     expect(tout[0]).toMatch(/85 %.*sur demande/)
     expect(tout[1]).toMatch(/exonérés des PCV.*sur demande/)
-    expect(tout[2]).toMatch(/quarante ans.*dû/)
+    expect(tout[2]).toMatch(/quarante ans.*appels du complémentaire.*le feront appeler dans deux ans/)
     expect(tout[3]).toMatch(/Cumul emploi-retraite/)
     expect(hypothesesDeLaRetraite(estimation(), false)).toEqual([])
+  })
+
+  it('dit la dispense des débuts de la CARMF sans la retrancher (CARMF-DISPENSE-Q1) : elle porte sur les appels des deux premières années', () => {
+    const [texte] = hypothesesDeLaRetraite(estimation({ hypotheses: ['carmf-complementaire-dispense'] }), null)
+    expect(texte).toMatch(/^CARMF : le cabinet a dit le médecin dispensé du complémentaire cet exercice/)
+    expect(texte).toMatch(/La dispense porte sur les appels des deux premières années, pas sur ces revenus/)
+    expect(texte).toMatch(/le feront appeler en entier dans deux ans\. L’estimation le compte\.$/)
+    expect(texte).not.toMatch(/n’est pas compté/)
   })
 
   it('dit l’année du début qui précède l’affiliation à la CARMF (RET2-Q3) : rien d’appelé, et pourquoi', () => {

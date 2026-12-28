@@ -211,7 +211,7 @@ describe('la retraite d’un médecin, ses deux cases en base', () => {
     }
   })
 
-  it('les deux premières années d’affiliation, la dispense non dite tait la retraite ; dite, le complémentaire n’est pas compté', async () => {
+  it('les deux premières années d’affiliation, la dispense non dite tait la retraite ; dite, le complémentaire reste compté et la dispense dite (CARMF-DISPENSE-Q1)', async () => {
     try {
       const rendu = await avecLesCases('2024-11-15', { cumulEmploiRetraite: false, dispenseComplementaire: null })
       expect(retraite().getByText(/^Dites si la CARMF dispense le médecin du complémentaire en 2025/)).toBeTruthy()
@@ -222,8 +222,8 @@ describe('la retraite d’un médecin, ses deux cases en base', () => {
     }
     try {
       await avecLesCases('2024-11-15', { cumulEmploiRetraite: false, dispenseComplementaire: true })
-      expect(ligneDe(/^Régime complémentaire$/)).toBe(enEuros(0))
-      expect(retraite().getByText(/^CARMF : le complémentaire n’est pas compté/)).toBeTruthy()
+      expect(ligneDe(/^Régime complémentaire$/)).not.toBe(enEuros(0))
+      expect(retraite().getByText(/La dispense porte sur les appels des deux premières années, pas sur ces revenus/)).toBeTruthy()
     } finally {
       remettre()
     }
