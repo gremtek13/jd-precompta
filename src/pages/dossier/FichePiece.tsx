@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { texteLuAuRemplacement, texteOcrExploitable } from '../../lib/texteOcr'
 import ChampNombre from '../../components/ChampNombre'
 import { MONTANT_SIGNE, nombreAffichable, nombreEnSaisie, nombreSaisi, refusDesSaisies } from '../../lib/saisieDecimale'
 import { montantsOuRien } from '../../lib/montantsDesRefus'
@@ -215,6 +216,9 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
   // Un numéro de sécurité sociale lu (PATIENT-DOC-Q1 (A), extract-piece levée) se retient de même : une lecture rendue n'en porte
   // aucun.
   const fichierLuSansBordereau = useRef<File | null>(null)
+  // Le texte lu du fichier choisi, lu par « Extraire » ou avant le stockage (PIECE-TEXTE-Q1 (A)) : il remplace, au remplacement du
+  // fichier, celui de l'ancien ; sans lui, celui de l'ancien se retire. Gardé AVEC son fichier : un autre choix ne le reprend pas.
+  const texteDuFichierLu = useRef<{ fichier: File; texte: string | null } | null>(null)
   const champDuFichier = useRef<HTMLInputElement>(null)
   const [refusFichier, setRefusFichier] = useState<string | null>(null)
   // La photo HEIC choisie, convertie en JPEG dès le choix (drapeau `CONVERSION_HEIC_PREVUE`, lib/pieceADeposer.ts) : le fichier
@@ -558,7 +562,10 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
       }
 
       const result = await extractPiece(source, name)
-      if (choisiLu) fichierLuSansBordereau.current = choisiLu
+      if (choisiLu) {
+        fichierLuSansBordereau.current = choisiLu
+        texteDuFichierLu.current = { fichier: choisiLu, texte: texteOcrExploitable(result.texte_ocr) }
+      }
 
       if (result.date_piece) setDatePiece(result.date_piece)
       if (estDateDeduite(result)) setDateDeduiteParLExtraction(result.date_piece)
@@ -746,6 +753,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
     // sécurité sociale (PATIENT-DOC-Q1 (A)).
     if (fichierLuSansBordereau.current !== file) {
       const lecture = await lireAvantLeStockage(file)
+      if (lecture.etat === 'lue') texteDuFichierLu.current = { fichier: file, texte: texteOcrExploitable(lecture.extraction.texte_ocr) }
       const refus = lecture.etat === 'bordereau' ? REFUS_D_UN_BORDEREAU_LU
         : lecture.etat === 'numero_de_securite_sociale' ? REFUS_D_UN_NUMERO_DE_SECURITE_SOCIALE_LU : null
       if (refus !== null) {
@@ -925,6 +933,14 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
         if (error) throw error
       }
       deposeSansLigne = null
+
+      // LE TEXTE LU DE L'ANCIEN FICHIER NE RESTE PAS (PIECE-TEXTE-Q1 (A), 27/12/2026) : le fichier d'une pièce remplacé, son texte
+      // part — celui du nouveau, s'il a été relu, le remplace. La pièce est écrite : un échec ici se dit, il ne défait rien.
+      if (piece && file) {
+        const lu = texteDuFichierLu.current
+        const echecDuTexte = await texteLuAuRemplacement(dossierId, piece.id, lu !== null && lu.fichier === file ? lu.texte : null)
+        if (echecDuTexte !== null) window.alert(echecDuTexte)
+      }
 
       // Mémorise la correspondance tiers → catégorie pour la reproposer automatiquement la prochaine
       // fois, sur ce dossier. Best-effort : un échec ici ne doit pas remettre en cause la sauvegarde

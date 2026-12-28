@@ -81,6 +81,12 @@ const faux = vi.hoisted(() => ({
   reponseNoteEcrite: { error: null } as { error: unknown },
   // L'ordre des écritures, toutes tables confondues : la note part AVANT la pièce.
   ordre: [] as string[],
+  // LE TEXTE LU AU REMPLACEMENT DU FICHIER (PIECE-TEXTE-Q1 (A)) : les textes écrits (`upsert`), les retraits (les filtres posés)
+  // et la réponse de chacun.
+  textesEcrits: [] as { ligne: Record<string, unknown>; options: unknown }[],
+  textesRetires: [] as [string, unknown][][],
+  erreurTexteEcrit: null as { message: string; code?: string } | null,
+  erreurTexteRetire: null as { message: string; code?: string } | null,
 }))
 
 // Le refus d'un bordereau (BOR6, drapeau levé le 20/11/2026) lirait le PDF choisi par pdf.js, dont le premier chargement sous
@@ -194,7 +200,25 @@ vi.mock('../../lib/supabase', () => ({
         return { select: () => chaine }
       }
       if (table === 'piece_textes_ocr') {
-        return { select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: null, error: null }) }) }) }
+        return {
+          select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: null, error: null }) }) }),
+          upsert: (ligne: Record<string, unknown>, options: unknown) => {
+            faux.textesEcrits.push({ ligne, options })
+            faux.ordre.push('piece_textes_ocr.upsert')
+            return Promise.resolve({ error: faux.erreurTexteEcrit })
+          },
+          delete: () => {
+            const filtres: [string, unknown][] = []
+            faux.textesRetires.push(filtres)
+            faux.ordre.push('piece_textes_ocr.delete')
+            const chaine = {
+              eq: (colonne: string, valeur: unknown) => { filtres.push([colonne, valeur]); return chaine },
+              then: (suite: (r: { error: unknown; count: number | null }) => unknown) =>
+                Promise.resolve({ error: faux.erreurTexteRetire, count: faux.erreurTexteRetire ? null : 1 }).then(suite),
+            }
+            return chaine
+          },
+        }
       }
       // Les documents du dossier qui désignent encore un fichier de la pièce supprimée (relecture du 12/12/2026,
       // lib/fichierEncoreDesigne.ts) : un compte, sans ligne ; aucun ici.
@@ -311,6 +335,10 @@ beforeEach(() => {
   faux.reponseNoteEcrite = { error: null }
   faux.ordre = []
   faux.partis = new Set()
+  faux.textesEcrits = []
+  faux.textesRetires = []
+  faux.erreurTexteEcrit = null
+  faux.erreurTexteRetire = null
 })
 
 describe('FichePiece — le verrou d’enregistrement d’une pièce', () => {
@@ -1649,6 +1677,132 @@ describe('FichePiece — la photo HEIC en cours de conversion retient « Extrair
       await waitFor(() => expect(faux.typesDeposes).toEqual(['application/pdf']))
     } finally {
       conversionHeic.prevue = false
+    }
+  })
+})
+
+// PIECE-TEXTE-Q1 (A), réponse du cabinet du 27/12/2026 : au remplacement du fichier d'une pièce, le texte lu du nouveau fichier
+// remplace celui de l'ancien s'il a été relu ; sinon, celui de l'ancien se retire. La pièce écrite, un échec se dit et ne défait
+// rien. Données FICTIVES.
+describe('FichePiece — le texte lu au remplacement du fichier (PIECE-TEXTE-Q1)', () => {
+  function monterEnEdition(o: { piece?: Partial<Piece> } = {}) {
+    faux.updates = []
+    faux.uploads = []
+    faux.erreurEnvoi = null
+    const fermee = vi.fn()
+    render(
+      <FichePiece santeDuDossier={TIERS_DES_PIECES_COMME_HIER}
+        dossierId="d1" horsDeFrance={HORS_DE_FRANCE} categories={[]} sousDossiers={[]} tiersCategories={[]}
+        tiersCategoriesCabinet={[]} tiersConnus={[]} piece={pieceDeTest({ statut: 'a_valider', ...o.piece })} commentaires={[]}
+        onClose={fermee} onSaved={() => {}} onCommentaireAjoute={() => {}} onCommentaireSupprime={() => {}}
+      />,
+    )
+    return { fermee }
+  }
+  const choisir = async (nom = 'nouvelle.pdf') => {
+    await act(async () => {
+      fireEvent.change(document.querySelector('#file')!, { target: { files: [new File(['%PDF-1.4 nouvelle'], nom, { type: 'application/pdf' })] } })
+    })
+  }
+  const enregistrer = async () => { await act(async () => { screen.getByRole('button', { name: 'Enregistrer sans valider' }).click() }) }
+
+  it('relu par « Extraire » : le texte du nouveau fichier remplace celui de l’ancien, après la pièce, rien de retiré', async () => {
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    try {
+      monterEnEdition()
+      await choisir()
+      faux.extractionRendue = { texte_ocr: '  FACTURE N° 12 — NOUVEAU FICHIER  ' }
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: '✨ Extraire automatiquement' })) })
+      await enregistrer()
+      await waitFor(() => expect(faux.textesEcrits).toHaveLength(1))
+      expect(faux.textesEcrits[0].ligne).toMatchObject({ dossier_id: 'd1', piece_id: 'piece-1', texte: 'FACTURE N° 12 — NOUVEAU FICHIER' })
+      expect(faux.textesEcrits[0].options).toEqual({ onConflict: 'piece_id' })
+      expect(faux.textesRetires).toEqual([])
+      expect(faux.ordre.indexOf('pieces.update')).toBeLessThan(faux.ordre.indexOf('piece_textes_ocr.upsert'))
+      expect(alerte).not.toHaveBeenCalled()
+    } finally {
+      alerte.mockRestore()
+    }
+  })
+
+  it('relu avant le stockage, à l’enregistrement : le même remplacement', async () => {
+    monterEnEdition()
+    faux.textractLit = true
+    faux.extractionRendue = { texte_ocr: 'RELU AVANT LE STOCKAGE' }
+    await choisir()
+    await enregistrer()
+    await waitFor(() => expect(faux.textesEcrits).toHaveLength(1))
+    expect(faux.textesEcrits[0].ligne).toMatchObject({ piece_id: 'piece-1', texte: 'RELU AVANT LE STOCKAGE' })
+    expect(faux.textesRetires).toEqual([])
+  })
+
+  it('pas relu : le texte de l’ancien fichier se retire, sur cette pièce et ce dossier seuls', async () => {
+    monterEnEdition()
+    await choisir()
+    await enregistrer()
+    await waitFor(() => expect(faux.textesRetires).toHaveLength(1))
+    expect(faux.textesRetires[0]).toEqual([['dossier_id', 'd1'], ['piece_id', 'piece-1']])
+    expect(faux.textesEcrits).toEqual([])
+  })
+
+  it('une lecture vide ne compte pas pour relue : l’ancien texte se retire', async () => {
+    monterEnEdition()
+    await choisir()
+    faux.extractionRendue = { texte_ocr: '   ' }
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '✨ Extraire automatiquement' })) })
+    await enregistrer()
+    await waitFor(() => expect(faux.textesRetires).toHaveLength(1))
+    expect(faux.textesEcrits).toEqual([])
+  })
+
+  it('le texte lu d’un fichier choisi puis remplacé par un autre ne suit pas l’autre', async () => {
+    monterEnEdition()
+    await choisir('premier.pdf')
+    faux.extractionRendue = { texte_ocr: 'TEXTE DU PREMIER' }
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '✨ Extraire automatiquement' })) })
+    await choisir('second.pdf')
+    await enregistrer()
+    await waitFor(() => expect(faux.textesRetires).toHaveLength(1))
+    expect(faux.textesEcrits).toEqual([])
+  })
+
+  it('sans fichier remplacé, le texte lu n’est pas touché', async () => {
+    monterEnEdition()
+    await enregistrer()
+    await waitFor(() => expect(faux.updates).toHaveLength(1))
+    expect(faux.textesEcrits).toEqual([])
+    expect(faux.textesRetires).toEqual([])
+  })
+
+  it('le retrait refusé se dit, la pièce enregistrée, la fiche fermée', async () => {
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    try {
+      faux.erreurTexteRetire = { message: 'permission denied for table piece_textes_ocr', code: '42501' }
+      const { fermee } = monterEnEdition()
+      await choisir()
+      await enregistrer()
+      await waitFor(() => expect(alerte).toHaveBeenCalledTimes(1))
+      expect(String(alerte.mock.calls[0][0])).toMatch(/^La pièce est enregistrée, mais le texte lu de l’ancien fichier n’a pas pu être retiré \(.+\) : il reste rattaché à la pièce\.$/)
+      await waitFor(() => expect(fermee).toHaveBeenCalledTimes(1))
+    } finally {
+      alerte.mockRestore()
+    }
+  })
+
+  it('le texte du nouveau refusé : celui de l’ancien se retire, et c’est dit', async () => {
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    try {
+      faux.erreurTexteEcrit = { message: 'new row violates row-level security policy', code: '42501' }
+      monterEnEdition()
+      await choisir()
+      faux.extractionRendue = { texte_ocr: 'NOUVEAU' }
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: '✨ Extraire automatiquement' })) })
+      await enregistrer()
+      await waitFor(() => expect(alerte).toHaveBeenCalledTimes(1))
+      expect(faux.textesRetires).toHaveLength(1)
+      expect(String(alerte.mock.calls[0][0])).toMatch(/^La pièce est enregistrée, mais le texte lu du nouveau fichier n’a pas pu être gardé \(.+\) : celui de l’ancien fichier est retiré\.$/)
+    } finally {
+      alerte.mockRestore()
     }
   })
 })
