@@ -69,7 +69,9 @@
 // exonération incapacité ») ; le conjoint collaborateur ; l'outre-mer ; les cotisations facultatives. La règle de la
 // CARMF qui dispense du complémentaire les deux premières années un médecin installé avant quarante ans (le moteur
 // l'ignore) : tant que sa case n'est pas en base, l'estimation le compte dû et le dit ; la case en base (RET-Q2,
-// `dispenseDesDebuts`), elle suit ce que le cabinet a dit. L'exonération des cotisations de retraite 2025 d'un médecin en
+// `dispenseDesDebuts`), elle dit ce que le cabinet a dit, et compte toujours le complémentaire : la dispense porte sur les
+// appels des deux premières années, pas sur les revenus de ces années, qui le feront appeler deux ans plus tard
+// (CARMF-DISPENSE-Q1 (A), 27/12/2026). L'exonération des cotisations de retraite 2025 d'un médecin en
 // cumul exerçant en zone d'intervention prioritaire (loi n° 2025-199, art. 6 ; RET2-Q2) : tant que sa case n'est pas en base,
 // les cotisations sont comptées dues ; la case en base (`exonerationEnZonePrioritaire`), l'estimation de 2025 d'un médecin en
 // cumul suit ce que le cabinet a dit. Deux gestes que la CARCDSF accorde SUR DEMANDE — la réduction du forfait complémentaire sous 85 % (2025) ou 65 % (2026) du
@@ -285,7 +287,10 @@ export const MOTIF_EXONERATION_NON_DITE =
  *  - `tenue: false` : la case n'est pas lue (le drapeau de la migration `cumul_et_dispense_du_medecin` baissé, l'état
  *    d'avant le 15/11/2026) — l'estimation d'hier, le complémentaire compté dû et dit
  *    (`carmf-debut-d-activite-complementaire-suppose-du`).
- *  - `tenue: true` : la case de l'exercice telle que le cabinet l'a dite, nulle tant qu'il ne l'a pas dite. Elle ne se lit
+ *  - `tenue: true` : la case de l'exercice telle que le cabinet l'a dite, nulle tant qu'il ne l'a pas dite. Dite oui, elle
+ *    ne retranche rien : la dispense porte sur les appels des deux premières années, et les revenus de l'exercice feront
+ *    appeler le complémentaire deux ans plus tard (CARMF-DISPENSE-Q1 (A)) ; l'estimation le dit
+ *    (`carmf-complementaire-dispense`). Elle ne se lit
  *    que dans les deux premières années civiles d'affiliation : nulle là, l'estimation se tait en disant pourquoi ; au-delà,
  *    la règle ne peut plus jouer, et la case ne se lit pas (comme l'ACRE au-delà de sa première année). L'année du début qui
  *    précède l'affiliation ne la lit pas non plus : rien n'y est dû (RET2-Q3, `anneeDAffiliationALaCaisse`).
@@ -491,7 +496,8 @@ export function estimerRetraite(e: EntreeRetraite): ResultatRetraite {
     // ans (la description même de la règle du moteur). Le moteur ne l'applique jamais (sa condition « durée d'activité
     // en fin d'année < 2 ans » compare des jours à des années, mesuré le 10/11/2026), et l'application ne sait pas
     // l'âge : sans la case (RET-Q2), la cotisation est comptée DUE, et l'estimation le dit ; avec elle, ce que le
-    // cabinet a dit (`DispenseDesDebuts`).
+    // cabinet a dit (`DispenseDesDebuts`) se DIT, sans rien retrancher : la dispense porte sur les appels des deux
+    // premières années, et les revenus de l'exercice feront appeler le complémentaire dans deux ans (CARMF-DISPENSE-Q1).
     complementaire = aLEuro(fois(min(a, partDuPlafond(350)), taux(bareme.carmf.complementaireTaux)))
     const d = e.dispenseDesDebuts
     if (!d.tenue) {
@@ -511,10 +517,11 @@ export function estimerRetraite(e: EntreeRetraite): ResultatRetraite {
               + 'd’affiliation, quand son activité a commencé avant quarante ans.',
           }
         }
-        if (d.dispense) {
-          complementaire = ZERO
-          hypotheses.push('carmf-complementaire-dispense')
-        }
+        // CARMF-DISPENSE-Q1 (A), tranchée par le cabinet le 27/12/2026 : la dispense porte sur les APPELS des deux
+        // premières années d'affiliation, jamais sur les revenus de ces années — la CARMF calcule le complémentaire sur
+        // les revenus de l'avant-dernière année, et ceux de l'exercice le feront appeler en entier dans deux ans (la
+        // phrase de la caisse, `PHRASE_DE_LA_CARMF`). Le complémentaire reste donc compté ; une ligne le dit.
+        if (d.dispense) hypotheses.push('carmf-complementaire-dispense')
       }
     }
   } else if (caisse === 'cipav') {

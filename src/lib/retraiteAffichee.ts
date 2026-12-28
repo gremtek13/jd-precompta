@@ -170,7 +170,7 @@ const TEXTE_DE_L_HYPOTHESE: Readonly<Record<HypotheseRetraite, string>> = {
   'carcdsf-exoneration-des-pcv-supposee-demandee':
     'CARCDSF : les faibles revenus sont exonérés des PCV ; la caisse ne l’accorde que sur demande, et l’estimation la suppose demandée.',
   'carmf-debut-d-activite-complementaire-suppose-du':
-    'CARMF : un médecin installé avant quarante ans est dispensé du complémentaire ses deux premières années ; l’application ne connaît pas l’âge, et l’estimation compte le complémentaire dû.',
+    'CARMF : un médecin installé avant quarante ans est dispensé des appels du complémentaire de ses deux premières années ; la dispense ne porte pas sur ces revenus, qui le feront appeler dans deux ans, et l’estimation compte le complémentaire.',
   'carmf-annee-avant-l-affiliation':
     'CARMF : rien n’est compté sur cet exercice — l’activité a commencé en octobre, novembre ou décembre, et la CARMF n’affilie le médecin qu’au premier jour du trimestre civil qui suit, le 1er janvier suivant : elle n’appelle rien sur l’année du début. L’estimation tient le début d’activité saisi pour celui de l’exercice libéral du médecin : déjà affilié par une activité libérale antérieure, il cotiserait. Les cotisations de l’Urssaf, elles, sont dues dès le début.',
   'carpimko-annee-avant-l-affiliation':
@@ -178,7 +178,7 @@ const TEXTE_DE_L_HYPOTHESE: Readonly<Record<HypotheseRetraite, string>> = {
   'carcdsf-annee-avant-l-affiliation':
     'CARCDSF : rien n’est compté sur cet exercice — l’activité a commencé en octobre, novembre ou décembre, et la CARCDSF n’affilie qu’au premier jour du trimestre civil qui suit le début d’activité, le 1er janvier suivant ; ses cotisations sont dues au prorata des trimestres d’affiliation, aucun sur l’année du début. L’estimation tient le début d’activité saisi pour celui de l’activité libérale : déjà affilié par une activité libérale antérieure, le praticien cotiserait. Les cotisations de l’Urssaf, elles, sont dues dès le début.',
   'carmf-complementaire-dispense':
-    'CARMF : le complémentaire n’est pas compté — le cabinet a dit le médecin dispensé cet exercice (ses deux premières années d’affiliation, son activité commencée avant quarante ans).',
+    'CARMF : le cabinet a dit le médecin dispensé du complémentaire cet exercice (ses deux premières années d’affiliation, son activité commencée avant quarante ans). La dispense porte sur les appels des deux premières années, pas sur ces revenus : la CARMF calcule le complémentaire sur les revenus de l’avant-dernière année, et ceux de cet exercice le feront appeler en entier dans deux ans. L’estimation le compte.',
   'carmf-exoneration-en-zone-prioritaire':
     'CARMF : ni le régime de base, ni le complémentaire, ni les PCV ne sont comptés — le cabinet a dit le médecin exonéré de ses cotisations de retraite 2025 (cumul intégral, retraite liquidée au plus tard le 1er janvier 2025, zone d’intervention prioritaire, revenus 2025 sous 70 000 € : au-delà, elles restent dues). La CARMF régularise en 2026 et en 2027 ce qu’elle a appelé, et ces périodes n’ouvrent aucun droit nouveau au régime de base.',
   'cipav-invalidite-deces-avant-68-ans-supposee':

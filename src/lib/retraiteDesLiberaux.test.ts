@@ -238,21 +238,40 @@ describe('la dispense du complémentaire de la CARMF des débuts (RET-Q2)', () =
     expect(e.hypotheses).toContain('carmf-debut-d-activite-complementaire-suppose-du')
   })
 
-  it('tenue, dans la fenêtre : non dite, l’estimation se tait ; dite oui, le complémentaire n’est pas compté ; non, il l’est', () => {
+  // CARMF-DISPENSE-Q1 (A), 27/12/2026 : la dispense porte sur les appels des deux premières années, jamais sur les revenus
+  // de ces années, qui feront appeler le complémentaire deux ans plus tard ; dite, elle se DIT et ne retranche rien.
+  it('tenue, dans la fenêtre : non dite, l’estimation se tait ; dite oui ou non, le complémentaire est compté, la dispense dite', () => {
     const tait = estimerRetraite(medecin('2024-11-15', 2025, { tenue: true, dispense: null }))
     expect(tait.disponible).toBe(false)
     if (!tait.disponible) expect(tait.motif).toMatch(/^Dites si la CARMF dispense le médecin du complémentaire en 2025/)
     const oui = estimee(medecin('2024-11-15', 2025, { tenue: true, dispense: true }))
     const non = estimee(medecin('2024-11-15', 2025, { tenue: true, dispense: false }))
-    expect(oui.retraiteComplementaire).toBe(0)
-    expect(oui.hypotheses).toContain('carmf-complementaire-dispense')
-    expect(non.retraiteComplementaire).toBeGreaterThan(0)
+    expect(oui.retraiteComplementaire).toBeGreaterThan(0)
+    expect(oui.retraiteComplementaire).toBe(non.retraiteComplementaire)
+    expect(oui.total).toBe(non.total)
+    expect(oui.hypotheses).toEqual(['carmf-complementaire-dispense'])
     expect(non.hypotheses).not.toContain('carmf-complementaire-dispense')
     expect(non.hypotheses).not.toContain('carmf-debut-d-activite-complementaire-suppose-du')
-    expect(non.total - oui.total).toBe(Math.round(non.retraiteComplementaire / 100) * 100)
-    // Le reste ne bouge pas.
     expect(oui.retraiteDeBase).toBe(non.retraiteDeBase)
     expect(oui.invaliditeDeces).toBe(non.invaliditeDeces)
+  })
+
+  it('le cas de la fiche : un médecin de secteur 1 installé le 01/02/2026, dispensé — le complémentaire de ses revenus compté', () => {
+    // 2026 : 11,80 % de l'assiette sous 3,5 plafonds (CARMF, « Guide du médecin cotisant » 2026). Un revenu de 60 000 € fait
+    // une assiette de 44 400 € en 2026 (l'assiette sociale unique, 26 % d'abattement) : 44 400 × 11,80 % = 5 239,20 €, à
+    // l'euro 5 239 € — l'assiette lue de l'estimation, jamais supposée égale au revenu saisi.
+    const e = estimee(medecin('2026-02-01', 2026, { tenue: true, dispense: true }))
+    expect(e.assiette).toBe(4_440_000)
+    expect(e.retraiteComplementaire).toBe(523_900)
+    expect(e.hypotheses).toEqual(['carmf-complementaire-dispense'])
+    // 2025 : 10,20 % ; un médecin installé le 01/03/2025, dispensé, sa première année.
+    const e2025 = estimee(medecin('2025-03-01', 2025, { tenue: true, dispense: true }))
+    expect(e2025.retraiteComplementaire).toBe(Math.round(e2025.assiette * 0.102 / 100) * 100)
+    expect(e2025.retraiteComplementaire).toBeGreaterThan(0)
+    // Le total compte le complémentaire : la base, l'invalidité-décès, les PCV et lui, à l'euro.
+    expect(e.total).toBe(
+      Math.round((e.retraiteDeBase + e.retraiteComplementaire + e.invaliditeDeces + e.pcv) / 100) * 100,
+    )
   })
 
   it('tenue, hors de la fenêtre : la règle ne joue plus, la case ne se lit pas', () => {
