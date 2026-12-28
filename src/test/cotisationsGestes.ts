@@ -3,13 +3,15 @@ import { filtrer, predicatEq, predicatIs, predicatNot, type Predicat } from './f
 import { NON_VALIDEE } from './ecritures'
 import type { CotisationDeclaree, DocumentDivers, EcritureBrouillon, LigneBancaire } from '../lib/types'
 import type { CompteBancaire } from '../lib/comptesBancaires'
+import { COLONNES_DE_LA_VERSION_LUE } from '../lib/reunionDesEcheancesEnBase'
 
 // LE FAUX CLIENT DE L'ONGLET COTISATIONS POUR « MODIFIER » ET « RÉUNIR » (COT-Q1, COT-Q3), chargé DANS la fabrique du
 // `vi.mock` de CotisationsTab.gestes.test.tsx. À part de celui du paiement personnel : celui-ci APPLIQUE la mise à jour
 // d'une échéance, sous les filtres de version qu'elle porte (filtresPostgrest.ts, qui lève sur une forme inconnue), et rend
 // par `.select('id').maybeSingle()` la ligne écrite — ou rien, quand la version a changé. Les deux fonctions de la base que
 // les gestes appellent font ce qu'elles font en base : `supprimer_echeance_cotisation` retire l'échéance (et remet à traiter
-// le mouvement qui la paie), `rapprocher_cotisation` remplace l'écriture du mouvement par celle qu'on lui passe.
+// le mouvement qui la paie), `rapprocher_cotisation` remplace l'écriture du mouvement par celle qu'on lui passe ; et celle de la
+// préparée 215, `retirer_echeance_de_cotisation`, juge la version lue comme la base, sous ses mots, avant le même retrait.
 export const faux = {
   cotisations: [] as CotisationDeclaree[],
   lignes: [] as LigneBancaire[],
@@ -51,6 +53,18 @@ export function reinitialiser() {
   faux.reunionFaiteAvantLErreur = false
 }
 
+// Le retrait d'une échéance, tel que `supprimer_echeance_cotisation` le fait : le mouvement qui la paie remis à traiter et son
+// écriture retirée, son avis libéré, puis l'échéance.
+function retirerLEcheance(id: string) {
+  const paiement = faux.lignes.find((l) => l.cotisation_id === id)
+  if (paiement) {
+    faux.ecritures = faux.ecritures.filter((e) => !(e.piece_id == null && e.ligne_bancaire_id === paiement.id))
+    faux.lignes = faux.lignes.map((l) => (l.id === paiement.id ? { ...l, statut: 'non_rapprochee', cotisation_id: null } : l))
+  }
+  faux.documents = faux.documents.map((d) => (d.attached_to_cotisation_id === id ? { ...d, attached_to_cotisation_id: null } : d))
+  faux.cotisations = faux.cotisations.filter((c) => c.id !== id)
+}
+
 function executerRpc(nom: string, args: Record<string, unknown>) {
   faux.rpcs.push({ nom, args })
   const erreur = faux.erreursRpc[nom]
@@ -65,14 +79,23 @@ function executerRpc(nom: string, args: Record<string, unknown>) {
   }
   if (erreur) return Promise.resolve({ data: null, error: { message: erreur } })
   const id = args.p_cotisation_id as string
-  if (nom === 'supprimer_echeance_cotisation') {
-    const paiement = faux.lignes.find((l) => l.cotisation_id === id)
-    if (paiement) {
-      faux.ecritures = faux.ecritures.filter((e) => !(e.piece_id == null && e.ligne_bancaire_id === paiement.id))
-      faux.lignes = faux.lignes.map((l) => (l.id === paiement.id ? { ...l, statut: 'non_rapprochee', cotisation_id: null } : l))
+  if (nom === 'retirer_echeance_de_cotisation') {
+    // Le retrait sur la version lue (la préparée 215) : une version sans ses onze colonnes se refuse ; l'échéance du dossier nommé,
+    // partie ou changée depuis la lecture, ne se retire pas — les mots de la base, la date lue ou celle de la base.
+    const lue = args.p_lue as Record<string, unknown>
+    const refus = (code: string, message: string) => Promise.resolve({ data: null, error: { code, message } })
+    const jour = (d: unknown) => (typeof d === 'string' ? d.split('-').reverse().join('/') : '')
+    if (!COLONNES_DE_LA_VERSION_LUE.every((k) => k in lue)) {
+      return refus('22023', 'Le retrait ne porte pas l\'échéance telle que l\'écran l\'a lue : rechargez la page.')
     }
-    faux.documents = faux.documents.map((d) => (d.attached_to_cotisation_id === id ? { ...d, attached_to_cotisation_id: null } : d))
-    faux.cotisations = faux.cotisations.filter((c) => c.id !== id)
+    const c = faux.cotisations.find((x) => x.id === id && x.dossier_id === args.p_dossier_id)
+    if (!c) return refus('40001', `L'échéance du ${jour(lue.echeance)} a été retirée depuis la lecture de la liste : relisez la liste.`)
+    if (COLONNES_DE_LA_VERSION_LUE.some((k) => (c[k] ?? null) !== lue[k])) {
+      return refus('40001', `L'échéance du ${jour(c.echeance)} a changé depuis la lecture de la liste : relisez-la, puis recommencez.`)
+    }
+    retirerLEcheance(id)
+  } else if (nom === 'supprimer_echeance_cotisation') {
+    retirerLEcheance(id)
   } else if (nom === 'rapprocher_cotisation') {
     const ligneId = args.p_ligne_bancaire_id as string
     const date = faux.lignes.find((l) => l.id === ligneId)?.date ?? '2026-01-01'
