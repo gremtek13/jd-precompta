@@ -259,7 +259,9 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
   const nbDoublons = fichiers.filter((f) => f.statut === 'doublon').length
   const nbErreur = fichiers.filter((f) => f.statut === 'erreur').length
   const aRejouer = rangsARejouer(fichiers)
-  const peutImporter = fichiers.some((f) => f.statut === 'attente')
+  // Ce qui part au clic : les seuls fichiers en attente, jamais ceux que l'import a déjà passés (import-lot-cabinet#2).
+  const nbEnAttente = fichiers.filter((f) => f.statut === 'attente').length
+  const peutImporter = nbEnAttente > 0
 
   return (
     <div style={overlayStyle}>
@@ -349,7 +351,10 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
                         {f.statut === 'non_envoye' && <span className="badge badge-neutral">{f.message ?? FICHIER_NON_ENVOYE}</span>}
                       </td>
                       <td className="td-boutons col-retrait">
-                        {f.statut === 'attente' && (
+                        {/* Hors import seulement, comme la zone de dépôt (import-lot-cabinet#1, relecture adverse du 26/12/2026) : le lot
+                            part sur la liste lue au clic, et ses statuts se posent par rang — un fichier retiré pendant l'import partait
+                            quand même, et les statuts glissaient d'une ligne. */}
+                        {f.statut === 'attente' && !running && (
                           <button type="button" className="btn btn-outline btn-sm" title="Retirer" onClick={() => retirer(i)}>✕</button>
                         )}
                       </td>
@@ -381,7 +386,7 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
           </button>
           {peutImporter && !running && (
             <button type="button" className="btn btn-primary" onClick={() => lancerImport()}>
-              Importer {accorder(fichiers.length, 'fichier')}
+              Importer {accorder(nbEnAttente, 'fichier')}
             </button>
           )}
           {coupe && !running && !reprise?.offerte && (

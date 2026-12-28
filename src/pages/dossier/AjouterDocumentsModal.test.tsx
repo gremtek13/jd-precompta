@@ -68,7 +68,13 @@ vi.mock('../../lib/refusDesBordereauxLecture', () => ({ bordereauDansLeFichier: 
 // LA PHOTO HEIC CONVERTIE EN JPEG (drapeau `CONVERSION_HEIC_PREVUE`, lib/pieceADeposer.ts), levé ici par un accesseur : la
 // conversion simulée (jsdom n'a pas de canevas) rend un JPEG fixe pour un nom en « .HEIC », le même objet à chaque appel, comme la
 // `WeakMap` du vrai module. Baissé (par défaut), le module réel, à l'octet.
-const conversion = vi.hoisted(() => ({ prevue: false, rendus: new WeakMap<File, File>() }))
+const conversion = vi.hoisted(() => ({
+  prevue: false,
+  rendus: new WeakMap<File, File>(),
+  // La vérification d'un fichier retenue jusqu'à ce que le test la relâche (par son nom) : un choix encore vérifié quand
+  // l'import d'un fichier choisi avant part (import-lot-cabinet#2, relecture adverse du 26/12/2026).
+  retenues: new Map<string, Promise<void>>(),
+}))
 // Le drapeau lui-même suit le même accesseur depuis qu'il est levé dans le dépôt (HEIC-Q2, 20/12/2026) : sans cela, le module
 // réel tenterait une vraie conversion sous jsdom pour « photo.heic », et le bilan des bornes arrivait après l'`act` du choix.
 vi.mock('../../lib/conversionHeicRegle', async (importOriginal) => {
@@ -87,7 +93,14 @@ vi.mock('../../lib/pieceADeposer', async (importOriginal) => {
     }
     return { fichier: jpeg, convertie: { nomOriginal: f.name, original: f } }
   }
-  return { ...reel, fichierADeposer, refusDUnePieceADeposer: async (f: File) => refusDUnePiece((await fichierADeposer(f)).fichier) }
+  return {
+    ...reel,
+    fichierADeposer,
+    refusDUnePieceADeposer: async (f: File) => {
+      await conversion.retenues.get(f.name)
+      return refusDUnePiece((await fichierADeposer(f)).fichier)
+    },
+  }
 })
 
 vi.mock('../../lib/supabase', () => ({
@@ -191,6 +204,64 @@ describe('AjouterDocumentsModal — le verrou d’import', () => {
     // de `messageErreur` : ce repli n'apparaît que si `erreur` est renseigné, donc le viser
     // laisserait passer un paragraphe affiché en permanence avec un message vide (mutation M8).
     expect(screen.queryByText(/Aucun fichier n'a été importé/)).toBeNull()
+  })
+})
+
+// LA LIGNE D'UN FICHIER PENDANT L'IMPORT (import-lot-cabinet#1 et #2, relecture adverse du 26/12/2026). Le « ✕ » d'un fichier
+// encore en attente restait offert pendant l'import : le lot partait sur la liste d'avant le retrait (le fichier retiré partait
+// quand même) et les statuts se posaient par rang sur la liste d'après (ils glissaient d'une ligne). Et « Importer N fichiers »
+// comptait tout le lot, les fichiers déjà importés compris, et non ceux qui partent.
+describe('AjouterDocumentsModal — la ligne d’un fichier pendant l’import', () => {
+  function monter() {
+    faux.chargerHashs.mockClear()
+    faux.importer.mockClear()
+    faux.resoudreHashs = null
+    render(<AjouterDocumentsModal dossierId="dossier-de-test" sousDossiers={[]} onClose={() => {}} onImported={() => {}} />)
+    return document.querySelector('input[type=file]') as HTMLInputElement
+  }
+
+  it('aucun « ✕ » pendant l’import : chaque fichier choisi part, une fois', async () => {
+    const champ = monter()
+    await act(async () => {
+      fireEvent.change(champ, { target: { files: [
+        new File(['a'], 'premiere.pdf', { type: 'application/pdf' }),
+        new File(['b'], 'seconde.pdf', { type: 'application/pdf' }),
+      ] } })
+    })
+    expect(screen.getAllByTitle('Retirer')).toHaveLength(2)
+    await act(async () => { screen.getByRole('button', { name: /Importer 2 fichiers/ }).click() })
+    // Les empreintes pas encore relues : les deux fichiers sont encore « en attente », et aucun ne se retire plus.
+    expect(screen.getAllByText('En attente')).toHaveLength(2)
+    expect(screen.queryAllByTitle('Retirer')).toHaveLength(0)
+    await act(async () => { faux.resoudreHashs?.() })
+    expect(faux.importer.mock.calls.map((c) => (c[0] as { file: File }).file.name)).toEqual(['premiere.pdf', 'seconde.pdf'])
+    // Hors import, le « ✕ » d'un fichier en attente revient (garde symétrique) : aucun ici, tout est importé.
+    expect(screen.getAllByText('Importé')).toHaveLength(2)
+  })
+
+  it('« Importer N fichiers » compte ceux qui partent, jamais ceux déjà importés', async () => {
+    const champ = monter()
+    await act(async () => {
+      fireEvent.change(champ, { target: { files: [new File(['a'], 'premiere.pdf', { type: 'application/pdf' })] } })
+    })
+    // Un second choix dont la vérification dure encore quand l'import du premier part.
+    let relacher: () => void = () => {}
+    conversion.retenues.set('seconde.pdf', new Promise<void>((r) => { relacher = r }))
+    try {
+      await act(async () => {
+        fireEvent.change(champ, { target: { files: [new File(['b'], 'seconde.pdf', { type: 'application/pdf' })] } })
+      })
+      await act(async () => { screen.getByRole('button', { name: /Importer 1 fichier/ }).click() })
+      await act(async () => { faux.resoudreHashs?.() })
+      expect(await screen.findByText('Importé')).toBeTruthy()
+      await act(async () => { relacher() })
+      expect(await screen.findByText('En attente')).toBeTruthy()
+      // Deux lignes, une seule partira.
+      expect(screen.getByRole('button', { name: /^Importer 1 fichier$/ })).toBeTruthy()
+      expect(screen.queryByRole('button', { name: /Importer 2 fichiers/ })).toBeNull()
+    } finally {
+      conversion.retenues.delete('seconde.pdf')
+    }
   })
 })
 
