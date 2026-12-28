@@ -15,7 +15,8 @@ import { duMois } from './projectionAttendLeReleve'
 // (`relireLesControles` : cohérent, daté, sa somme relue juste, sous sa convention), relevé par relevé et mois par mois. Le relevé
 // du fichier lui-même ne compte pas : réimporté sous le même nom, son contrôle refait remplace l'ancien (`enregistrerControleReleve`,
 // un upsert sur le nom du fichier) — c'est le remède d'un mouvement qui manque. Un relevé qui ne tient déjà plus ne se dit pas
-// ici : la carte le montre. Un module PUR, aux mots du cabinet (vouvoyé) ; l'écran confirme avant d'écrire, rien ne part sans le oui.
+// ici : la carte le montre. Un fichier qui n'écrit aucun contrôle ne remplace rien : le relevé du même nom se juge comme les
+// autres. Un module PUR, aux mots du cabinet (vouvoyé) ; l'écran confirme avant d'écrire, rien ne part sans le oui.
 
 /** Un relevé contrôlé que l'import ferait cesser de tenir : son fichier, les jours qu'il couvre, et les opérations par mois. */
 export interface ReleveControleAtteint {
@@ -29,7 +30,8 @@ export interface ReleveControleAtteint {
 /**
  * Les relevés contrôlés du compte dont un jour couvert recevrait une opération de `dates` (celles qui partiraient), triés par
  * premier jour couvert. `controles` et `mouvements` : ceux du COMPTE, lus en entier ; `fichier` : le nom sous lequel le fichier
- * s'importe, dont le contrôle se remplace.
+ * s'importe, dont le contrôle se remplace — nul quand l'import n'écrit aucun contrôle (un fichier sans ses soldes) : l'ancien
+ * contrôle du même nom reste alors, et se juge comme les autres (import-par-compte#1).
  */
 export function relevesControlesAtteints<C extends ControleARelire & { source_fichier: string | null }>(
   dates: readonly string[], controles: readonly C[], mouvements: readonly MouvementARelire[], fichier: string | null,

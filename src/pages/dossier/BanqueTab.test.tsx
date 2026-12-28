@@ -9837,9 +9837,9 @@ describe('IMPORT-TARDIF-Q1 — une opération dans un mois qu’un relevé contr
     ]
     faux.controlesReleves = [DECEMBRE]
   }
-  async function deposer(contenu: string, bouton: string) {
+  async function deposer(contenu: string, bouton: string, nom = 'releve-fevrier.csv') {
     const champ = document.querySelector('input[type=file][accept^=".csv,text/csv"]') as HTMLInputElement
-    await act(async () => { fireEvent.change(champ, { target: { files: [new File([contenu], 'releve-fevrier.csv', { type: 'text/csv' })] } }) })
+    await act(async () => { fireEvent.change(champ, { target: { files: [new File([contenu], nom, { type: 'text/csv' })] } }) })
     return screen.findByRole('button', { name: bouton }) as Promise<HTMLButtonElement>
   }
   const inserees = () => faux.insertions.filter((i) => i.table === 'lignes_bancaires')
@@ -9884,6 +9884,27 @@ describe('IMPORT-TARDIF-Q1 — une opération dans un mois qu’un relevé contr
     expect(avis()).toBe(PHRASE_DES_CONTROLES_NON_LUS)
     await act(async () => { bouton.click() })
     expect(confirmations.some((c) => c.startsWith(PHRASE_DES_CONTROLES_NON_LUS) && c.endsWith('Importer quand même ?'))).toBe(true)
+  })
+
+  // import-par-compte#1 (relecture adverse du 26/12/2026) : le relevé du même nom ne s'écarte que si l'import écrit un contrôle qui
+  // le remplace. Un fichier sans solde, sous le nom du relevé de décembre, n'écrit aucun contrôle : l'ancien cessait de tenir sans un mot.
+  it('un fichier sans solde sous le nom du relevé contrôlé : l’avis le dit, l’ancien contrôle n’étant pas remplacé', async () => {
+    enBase()
+    rendre()
+    const bouton = await deposer('Date;Libellé;Montant\n15/12/2024;CB PHARMACIE FICTIVE;-12,50\n', 'Importer 1 ligne', 'releve-decembre.csv')
+    expect(avis()).toMatch(/^1 opération de ce fichier tombe dans des jours qu’un relevé contrôlé couvre déjà — « releve-decembre\.csv » \(du 01\/12\/2024 au 31\/12\/2024\) : 1 opération de décembre 2024\./)
+    await act(async () => { bouton.click() })
+    expect(confirmations.some((c) => /couvre déjà[\s\S]*Importer quand même \?$/.test(c))).toBe(true)
+    expect(inserees()).toEqual([])
+  })
+
+  it('le même relevé réimporté avec ses soldes : son contrôle refait remplace l’ancien, rien à dire', async () => {
+    enBase()
+    rendre()
+    const csv = 'Date;Libellé;Montant\n01/12/2024;SOLDE CREDITEUR AU 01/12/2024;1000,00\n03/12/2024;VIR CPAM FICTIVE;100,00\n'
+      + '15/12/2024;CB PHARMACIE FICTIVE;-12,50\n20/12/2024;VIR MUTUELLE FICTIVE;200,00\n31/12/2024;SOLDE CREDITEUR AU 31/12/2024;1287,50\n'
+    await deposer(csv, 'Importer 1 ligne', 'releve-decembre.csv')
+    expect(avis()).toBeNull()
   })
 
   it('un fichier de février seul : rien à dire', async () => {
