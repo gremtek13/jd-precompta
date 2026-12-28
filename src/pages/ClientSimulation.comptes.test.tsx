@@ -16,7 +16,7 @@ import ClientSimulation from './ClientSimulation'
 vi.mock('../lib/exportParPeriodeLecture', () => ({
   lireLesMoisRecusDuReleve: () => Promise.resolve({
     ok: true, recu: () => true, premierJourControle: '2024-01-01',
-    parCompte: [{ nom: null, premierJourControle: '2024-01-01', attendu: () => true, recu: () => true }],
+    parCompte: [{ nom: null, premierJourControle: '2024-01-01', attendu: () => true, recu: () => true, couverture: () => null }],
   }),
 }))
 vi.mock('../lib/couvertureReleve', async (importOriginal) => ({
@@ -115,7 +115,8 @@ afterEach(() => { vi.useRealTimers() })
 
 async function caEncaisse(): Promise<string> {
   render(<ClientSimulation />)
-  const libelle = await screen.findByText('Recettes encaissées à ce jour')
+  // SIM-MOIS-Q1 (A) : le relevé couvre le mois en cours dans ce faux, la date du jour se dit à la place de « à ce jour ».
+  const libelle = await screen.findByText('Recettes encaissées au 20/03/2026')
   await act(async () => {})
   return (libelle.parentElement?.querySelector('strong')?.textContent ?? '').replace(BLANCS_INSECABLES, ' ')
 }

@@ -59,9 +59,9 @@ describe('les repères comptent une pièce à la date de son paiement', () => {
   it("compte une recette encaissée plus tard hors du « à date » de la projection", () => {
     // Facturée en mars, encaissée en octobre : au 15 juin, rien n'est encore entré.
     const mars = [piece({ id: 'r', date_piece: '2026-03-10', montant_ttc: 600 })]
-    const auJuin = projectionAnnuelle(mars, [], '2026-06-15', true, paiementsDesPieces([paiement('r', '2026-10-01', 600)], [], [], []), 'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES)
+    const auJuin = projectionAnnuelle(mars, [], '2026-06-15', true, paiementsDesPieces([paiement('r', '2026-10-01', 600)], [], [], []), 'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, null)
     expect(auJuin.ca).toBe(0)
-    expect(projectionAnnuelle(mars, [], '2026-06-15', true, new Map(), 'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES).ca).toBe(600)
+    expect(projectionAnnuelle(mars, [], '2026-06-15', true, new Map(), 'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, null).ca).toBe(600)
   })
 
   it("partage une recette encaissée en partie : la part encaissée à l'encaissement, le reste à la facture", () => {
@@ -112,7 +112,7 @@ describe('les repères comptent les mouvements du relevé affectés sans justifi
     const deuxAnnees = releve(mouvement('decembre', 'c-recettes', '2025-12-30', 700), mouvement('cpam', 'c-recettes', '2026-03-12', 1250))
     expect(totauxPourAnnee([], [], 2026, false, new Map(), 'tresorerie', deuxAnnees, recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES).ca).toBe(1250)
     expect(totauxPourAnnee([], [], 2025, false, new Map(), 'tresorerie', deuxAnnees, recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES).ca).toBe(700)
-    expect(projectionAnnuelle([], [], '2026-06-15', false, new Map(), 'tresorerie', deuxAnnees, recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES).ca).toBe(1250)
+    expect(projectionAnnuelle([], [], '2026-06-15', false, new Map(), 'tresorerie', deuxAnnees, recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, null).ca).toBe(1250)
   })
 
   it("ne compte pas une dépense du relevé dans le chiffre d'affaires", () => {
@@ -122,7 +122,7 @@ describe('les repères comptent les mouvements du relevé affectés sans justifi
 
   it('compte dans le « à date » un encaissement déjà reçu, pas un à venir', () => {
     const cpam = releve(mouvement('avant', 'c-recettes', '2026-06-10', 900), mouvement('apres', 'c-recettes', '2026-06-20', 400))
-    expect(projectionAnnuelle([], [], '2026-06-15', false, new Map(), 'tresorerie', cpam, recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES).ca).toBe(900)
+    expect(projectionAnnuelle([], [], '2026-06-15', false, new Map(), 'tresorerie', cpam, recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, null).ca).toBe(900)
   })
 
   it('range une dépense du relevé dans le poste de sa catégorie, jamais une recette', () => {
@@ -166,7 +166,7 @@ describe('en engagement, les repères comptent une pièce à la date de sa FACTU
 
   it('projette l’année sur les factures émises, encaissées ou non', () => {
     const mars = [piece({ id: 'r', date_piece: '2026-03-10', montant_ttc: 600 })]
-    expect(projectionAnnuelle(mars, [], '2026-06-15', true, paiementsDesPieces([paiement('r', '2026-10-01', 600)], [], [], []), 'engagement', [], recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES).ca).toBe(600)
+    expect(projectionAnnuelle(mars, [], '2026-06-15', true, paiementsDesPieces([paiement('r', '2026-10-01', 600)], [], [], []), 'engagement', [], recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, null).ca).toBe(600)
   })
 
   it('compte une charge dans l’année de sa facture, payée ou non', () => {
@@ -237,7 +237,7 @@ describe('projectionAnnuelle', () => {
   it('divise par les mois ÉCOULÉS, pas par le numéro du mois', () => {
     // Le 1er février, un mois et un jour sont écoulés (31/30 en 30/360). Le numéro du mois en
     // comptait deux, et annonçait une projection de moitié.
-    const p = projectionAnnuelle([piece({ date_piece: '2026-01-15', montant_ttc: 1000 })], [], '2026-02-01', true, new Map(), 'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES)
+    const p = projectionAnnuelle([piece({ date_piece: '2026-01-15', montant_ttc: 1000 })], [], '2026-02-01', true, new Map(), 'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, null)
     expect(p.moisEcoules).toBeCloseTo(31 / 30, 10)
     expect(p.caProjete).toBeCloseTo((1000 * 12 * 30) / 31, 6)
   })
@@ -249,7 +249,7 @@ describe('projectionAnnuelle', () => {
       [piece({ id: 'passee', date_piece: '2026-03-02', montant_ttc: 600 }),
        piece({ id: 'future', date_piece: '2026-11-30', montant_ttc: 9000 })],
       echeancier, '2026-03-20', true, new Map(),
-      'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES,
+      'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, null,
     )
     expect(p.cotis).toBe(300)
     expect(p.ca).toBe(600)
@@ -262,14 +262,14 @@ describe('projectionAnnuelle', () => {
     // L'échéance du 5 mars prélevée le 9 : au 7 mars, elle n'est pas encore payée (lib/cotisationRapprochee.ts).
     const mars = cotisation({ id: 'mars', echeance: '2026-03-05', montant_appele: 100 })
     const prelevement: LigneBancaire = { ...paiement('x', '2026-03-09', -100), id: 'l-mars', piece_id: null, cotisation_id: 'mars' }
-    const auSept = (lignes: LigneBancaire[]) => projectionAnnuelle([], cotisationsComptees([mars], lignes, 'tresorerie'), '2026-03-07', true, new Map(), 'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES).cotis
+    const auSept = (lignes: LigneBancaire[]) => projectionAnnuelle([], cotisationsComptees([mars], lignes, 'tresorerie'), '2026-03-07', true, new Map(), 'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, null).cotis
     expect(auSept([prelevement])).toBe(0)
     expect(auSept([])).toBe(100)
   })
 
   it('compte l’échéance du jour : elle est appelée', () => {
-    expect(projectionAnnuelle([], echeancier, '2026-03-05', true, new Map(), 'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES).cotis).toBe(300)
-    expect(projectionAnnuelle([], echeancier, '2026-03-04', true, new Map(), 'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES).cotis).toBe(200)
+    expect(projectionAnnuelle([], echeancier, '2026-03-05', true, new Map(), 'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, null).cotis).toBe(300)
+    expect(projectionAnnuelle([], echeancier, '2026-03-04', true, new Map(), 'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, null).cotis).toBe(200)
   })
 
   it('tient l’année et les mois d’UNE date : le 5 janvier ne projette pas l’année d’avant', () => {
@@ -277,7 +277,7 @@ describe('projectionAnnuelle', () => {
     // année, l'écran ramenait l'année ENTIÈRE qui venait de finir à douze fois sa valeur.
     const p = projectionAnnuelle(
       [piece({ date_piece: '2026-12-10', montant_ttc: 50000 })], echeancier, '2027-01-05', true, new Map(),
-      'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES,
+      'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, null,
     )
     expect(p.annee).toBe(2027)
     expect(p.ca).toBe(0)
@@ -287,7 +287,7 @@ describe('projectionAnnuelle', () => {
   it('n’annualise pas moins d’un mois, mais rend ce qui est déjà là', () => {
     // Le 20 janvier, dix-neuf jours ramenés à douze mois font un chiffre qui bouge d'un facteur deux
     // à chaque pièce saisie. Même plancher que la CAF des ratios bancaires.
-    const p = projectionAnnuelle([piece({ date_piece: '2026-01-10', montant_ttc: 800 })], echeancier, '2026-01-20', true, new Map(), 'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES)
+    const p = projectionAnnuelle([piece({ date_piece: '2026-01-10', montant_ttc: 800 })], echeancier, '2026-01-20', true, new Map(), 'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, null)
     expect(p.caProjete).toBeNull()
     expect(p.cotisationsProjetees).toBeNull()
     expect(p.ca).toBe(800)
@@ -297,7 +297,7 @@ describe('projectionAnnuelle', () => {
   it('le 31 décembre, la projection est l’année elle-même', () => {
     // Le garde symétrique : douze mois écoulés, rien à ramener — sans lui, « rapporter aux mois
     // écoulés » serait satisfait par une fonction qui déforme toujours.
-    const p = projectionAnnuelle([piece({ date_piece: '2026-06-01', montant_ttc: 1234 })], echeancier, '2026-12-31', true, new Map(), 'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES)
+    const p = projectionAnnuelle([piece({ date_piece: '2026-06-01', montant_ttc: 1234 })], echeancier, '2026-12-31', true, new Map(), 'tresorerie', [], recettesFactureesVides(), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, null)
     expect(p.moisEcoules).toBe(12)
     expect(p.caProjete).toBeCloseTo(1234, 10)
     expect(p.cotisationsProjetees).toBeCloseTo(1200, 10)
@@ -486,7 +486,7 @@ describe('l’estimation et les ventes facturées', () => {
   it('« non comptées » : la pièce compte comme hier, et rien des factures', () => {
     expect(totauxPourAnnee([exemplaire], [], 2025, true, new Map(), 'tresorerie', [], RECETTES_FACTUREES_NON_COMPTEES, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES).ca).toBe(1000)
     expect(totauxPourAnnee([exemplaire], [], 2026, true, new Map(), 'tresorerie', [], RECETTES_FACTUREES_NON_COMPTEES, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES).ca).toBe(0)
-    expect(projectionAnnuelle([exemplaire], [], '2026-06-15', true, new Map(), 'tresorerie', [], RECETTES_FACTUREES_NON_COMPTEES, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES).ca).toBe(0)
+    expect(projectionAnnuelle([exemplaire], [], '2026-06-15', true, new Map(), 'tresorerie', [], RECETTES_FACTUREES_NON_COMPTEES, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, null).ca).toBe(0)
   })
 
   it('une pièce désignée à une facture qui n’est pas source compte comme hier', () => {
@@ -499,14 +499,14 @@ describe('l’estimation et les ventes facturées', () => {
     const tresorerie = recettesFactureesDuDossier(VENTES, 'tresorerie')
     // Le mois du jour compte en entier : au 9 janvier, la part du 10 compte déjà. Le cas ne se présente pas — la base ne
     // laisse dater aucun encaissement dans l'avenir —, mais il dit la précision de la forme mensuelle (EC3-Q11).
-    expect(projectionAnnuelle([], [], '2026-01-09', true, new Map(), 'tresorerie', [], tresorerie, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES).ca).toBe(500)
-    expect(projectionAnnuelle([], [], '2026-04-30', true, new Map(), 'tresorerie', [], tresorerie, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES).ca).toBe(500)
-    expect(projectionAnnuelle([], [], '2026-05-12', true, new Map(), 'tresorerie', [], tresorerie, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES).ca).toBe(1000)
-    const p = projectionAnnuelle([exemplaire], [], '2026-06-30', true, new Map(), 'tresorerie', [], tresorerie, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES)
+    expect(projectionAnnuelle([], [], '2026-01-09', true, new Map(), 'tresorerie', [], tresorerie, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, null).ca).toBe(500)
+    expect(projectionAnnuelle([], [], '2026-04-30', true, new Map(), 'tresorerie', [], tresorerie, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, null).ca).toBe(500)
+    expect(projectionAnnuelle([], [], '2026-05-12', true, new Map(), 'tresorerie', [], tresorerie, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, null).ca).toBe(1000)
+    const p = projectionAnnuelle([exemplaire], [], '2026-06-30', true, new Map(), 'tresorerie', [], tresorerie, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, null)
     expect(p.ca).toBe(1000)
     expect(p.caProjete).toBe(2000)
     // L'année d'avant ne compte pas dans la projection de celle-ci.
-    expect(projectionAnnuelle([], [], '2026-06-30', true, new Map(), 'engagement', [], recettesFactureesDuDossier(VENTES, 'engagement'), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES).ca).toBe(0)
+    expect(projectionAnnuelle([], [], '2026-06-30', true, new Map(), 'engagement', [], recettesFactureesDuDossier(VENTES, 'engagement'), CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, null).ca).toBe(0)
   })
 
   it('les recettes facturées s’ajoutent aux pièces et au relevé, sans les remplacer', () => {

@@ -7,7 +7,8 @@ import type {
 } from '../../lib/types'
 import type { Predicat } from '../../test/filtresPostgrest'
 import { anneeEtMoisEcoules } from '../../lib/format'
-import { PROJECTION_SANS_RELEVE_CONTROLE, phraseDesComptesSansReleveAuCabinet, type CompteDeLaProjection } from '../../lib/projectionAttendLeReleve'
+import { PROJECTION_SANS_RELEVE_CONTROLE, phraseDeLaBorneAuCabinet, phraseDesComptesSansReleveAuCabinet, type CompteDeLaProjection } from '../../lib/projectionAttendLeReleve'
+import { couvertureSelon } from '../../test/moisRecusDuReleve'
 // L'année des essais se lit au jour de Paris, comme l'écran (`anneeEtMoisEcoules`), jamais par `getFullYear` : l'horloge de la
 // machine disait encore 2026 sous TZ=UTC le 31/12/2026 à 23 h 30, quand l'écran compte déjà 2027 (rejoué sous faketime le 24/12/2026).
 
@@ -123,9 +124,15 @@ vi.mock('../../lib/projectionAttendLeReleveDrapeau', () => ({
   get PROJECTION_ATTEND_LE_RELEVE_PREVUE() { return couverture.leve },
   get PROJECTION_ATTEND_PAR_COMPTE_PREVUE() { return couverture.parCompte },
 }))
-vi.mock('../../lib/exportParPeriodeLecture', () => ({
-  lireLesMoisRecusDuReleve: (_dossier: string, lecteur: string) => { couverture.appels += 1; couverture.lecteur = lecteur; return Promise.resolve(couverture.rendu) },
-}))
+// SIM-MOIS-Q1 (A) : la règle du dossier complétée d'un seul compte qui la suit, quand le cas ne donne pas les siens (src/test/moisRecusDuReleve.ts).
+vi.mock('../../lib/exportParPeriodeLecture', async () => {
+  const { avecSesComptes } = await import('../../test/moisRecusDuReleve')
+  return {
+    lireLesMoisRecusDuReleve: (_dossier: string, lecteur: string) => {
+      couverture.appels += 1; couverture.lecteur = lecteur; return Promise.resolve(avecSesComptes(couverture.rendu))
+    },
+  }
+})
 afterEach(() => { couverture.leve = false; couverture.parCompte = false; couverture.rendu = { ok: true, recu: () => true, premierJourControle: '2024-01-01' }; couverture.appels = 0; couverture.lecteur = null })
 
 vi.mock('../../lib/extraction', () => ({
@@ -1331,11 +1338,14 @@ describe('EstimationTab — la projection attend le relevé (SIM-COUV-Q1 (A))', 
     expect(couverture.lecteur).toBe('cabinet')
   })
 
-  it('levé : janvier couvert, la projection parle comme hier', async () => {
+  // SIM-MOIS-Q1 (A) : février sans relevé, la projection compte et annualise jusqu'au 31 janvier, et le dit.
+  it('levé : janvier couvert, la projection se calcule jusqu’au 31 janvier, le dernier jour couvert, et le dit', async () => {
     couverture.leve = true
     couverture.rendu = { ok: true, recu: (m) => m <= '2027-01', premierJourControle: '2024-01-01' }
     await rendre()
-    expect(await screen.findByText('CA encaissé à date')).toBeTruthy()
+    expect(await screen.findByText('CA encaissé au 31/01/2027')).toBeTruthy()
+    expect(screen.getByText('Cotisations appelées au 31/01/2027')).toBeTruthy()
+    expect(screen.getByTestId('projection-periode').textContent).toBe(phraseDeLaBorneAuCabinet(2027, '2027-01-31', 1, true))
     expect(screen.queryByTestId('projection-attend-le-releve')).toBeNull()
   })
 
@@ -1343,8 +1353,8 @@ describe('EstimationTab — la projection attend le relevé (SIM-COUV-Q1 (A))', 
   const DEUX_COMPTES = {
     ok: true as const, recu: (_mois: string) => false, premierJourControle: '2024-01-01',
     parCompte: [
-      { nom: 'Courant', premierJourControle: '2024-01-01', attendu: () => true, recu: (m: string) => m <= '2027-01' },
-      { nom: 'Livret', premierJourControle: null, attendu: () => true, recu: () => false },
+      { nom: 'Courant', premierJourControle: '2024-01-01', attendu: () => true, recu: (m: string) => m <= '2027-01', couverture: couvertureSelon((m) => m <= '2027-01') },
+      { nom: 'Livret', premierJourControle: null, attendu: () => true, recu: () => false, couverture: couvertureSelon(() => false) },
     ] satisfies CompteDeLaProjection[],
   }
 
@@ -1361,7 +1371,7 @@ describe('EstimationTab — la projection attend le relevé (SIM-COUV-Q1 (A))', 
     couverture.parCompte = true
     couverture.rendu = DEUX_COMPTES
     await rendre()
-    expect(await screen.findByText('CA encaissé à date')).toBeTruthy()
+    expect(await screen.findByText('CA encaissé au 31/01/2027')).toBeTruthy()
     expect(screen.queryByTestId('projection-attend-le-releve')).toBeNull()
     expect(screen.getByTestId('projection-comptes-sans-releve').textContent).toBe(phraseDesComptesSansReleveAuCabinet(['Livret']))
   })

@@ -35,7 +35,8 @@ import {
 } from '../../lib/versionDesReperes'
 import { PROJECTION_ATTEND_LE_RELEVE_PREVUE } from '../../lib/projectionAttendLeReleveDrapeau'
 import {
-  PROJECTION_AVANT_LES_RELEVES, PROJECTION_SANS_RELEVE_CONTROLE, PROJECTION_SANS_RELEVES_LUS, attenteDeLaProjection, phraseDeLAttenteAuCabinet,
+  PROJECTION_AVANT_LES_RELEVES, PROJECTION_SANS_RELEVE_CONTROLE, PROJECTION_SANS_RELEVES_LUS, aLaDateDeLaBorne, attenteDeLaProjection,
+  dernierJourCouvertDeLaProjection, phraseDeLaBorneAuCabinet, phraseDeLAttenteAuCabinet,
   phraseDesComptesSansReleveAuCabinet,
 } from '../../lib/projectionAttendLeReleve'
 import { lireLesMoisRecusDuReleve, type MoisRecus } from '../../lib/exportParPeriodeLecture'
@@ -287,10 +288,6 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
   // baissé, l'absence ; levées et pas encore revenues ou illisibles, ni projection ni chiffre calculé.
   const ecrituresLibres = ecrituresLibresPourLesMoteurs(lectureDesLibres, dossierId)
   const libresIncompletes = motifDesEcrituresLibres(lectureDesLibres)
-  const projection = recettesFacturees === null || recettesDeCaisse === null || ecrituresLibres === null
-    ? null
-    : projectionAnnuelle(recettesValidees, comptees, aujourdHuiAParis(), assujettiTva, paiements, modeComptable, parts, recettesFacturees, recettesDeCaisse, ecrituresLibres)
-  const referenceN1 = projection === null ? null : references.find((r) => r.annee === projection.annee - 1) ?? null
   // SIM-COUV-Q1 (A) : un mois écoulé de l'année sans relevé contrôlé tait les quatre chiffres (la règle de « Mon année »). Le
   // drapeau baissé, rien ne se tait ; levé, en trésorerie, des mois reçus pas encore revenus pour ce dossier ou illisibles
   // suspendent la projection (en engagement, rien n'attend le relevé).
@@ -301,6 +298,15 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
         : null
   // SIM-COUV-Q2 (A), derrière `PROJECTION_ATTEND_PAR_COMPTE_PREVUE` : chaque compte attendu depuis SON premier relevé contrôlé.
   const attente = moisRecusDuDossier?.ok ? attenteDeLaProjection(aujourdHuiAParis(), modeComptable, moisRecusDuDossier) : null
+  // SIM-MOIS-Q1 (A) : en trésorerie, la projection compte et annualise jusqu'au dernier jour couvert par un relevé contrôlé, sur
+  // chaque compte attendu, et le dit ; nul (le drapeau de la règle du relevé baissé, l'engagement, aucun relevé contrôlé), jusqu'au
+  // jour même, comme hier.
+  const couvertJusquAu = moisRecusDuDossier?.ok
+    ? dernierJourCouvertDeLaProjection(aujourdHuiAParis(), modeComptable, moisRecusDuDossier.parCompte) : null
+  const projection = recettesFacturees === null || recettesDeCaisse === null || ecrituresLibres === null
+    ? null
+    : projectionAnnuelle(recettesValidees, comptees, aujourdHuiAParis(), assujettiTva, paiements, modeComptable, parts, recettesFacturees, recettesDeCaisse, ecrituresLibres, couvertJusquAu)
+  const referenceN1 = projection === null ? null : references.find((r) => r.annee === projection.annee - 1) ?? null
   const attendLeReleve = attente?.etat === 'attend' ? attente : null
   // Aucun relevé contrôlé au dossier (la précision du 24/12/2026) : la projection se calcule, sous une phrase qui le dit.
   const sansReleveControle = attente?.etat === 'sans_releve'
@@ -672,12 +678,15 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
           {attente !== null && attente.comptesSansReleve.length > 0 && (
             <p className="muted" data-testid="projection-comptes-sans-releve">{phraseDesComptesSansReleveAuCabinet(attente.comptesSansReleve)}</p>
           )}
-          <p className="muted" style={{ marginTop: -8 }}>
-            {projection.caProjete === null
-              ? "Moins d'un mois écoulé depuis le 1er janvier : la projection attend la fin janvier — ramener "
-                + 'quelques jours à douze mois ferait bouger le chiffre à chaque pièce saisie.'
-              : `D'après les ${projection.moisEcoules.toFixed(1).replace('.', ',')} mois écoulés cette année, `
-                + 'ramenés à 12 mois — une règle simple, pas une prévision fine.'}
+          <p className="muted" style={{ marginTop: -8 }} data-testid="projection-periode">
+            {/* SIM-MOIS-Q1 (A) : la borne posée, la phrase dit jusqu'à quel jour la projection compte. */}
+            {projection.couvertJusquAu !== null
+              ? phraseDeLaBorneAuCabinet(projection.annee, projection.couvertJusquAu, projection.moisEcoules, projection.caProjete !== null)
+              : projection.caProjete === null
+                ? "Moins d'un mois écoulé depuis le 1er janvier : la projection attend la fin janvier — ramener "
+                  + 'quelques jours à douze mois ferait bouger le chiffre à chaque pièce saisie.'
+                : `D'après les ${projection.moisEcoules.toFixed(1).replace('.', ',')} mois écoulés cette année, `
+                  + 'ramenés à 12 mois — une règle simple, pas une prévision fine.'}
           </p>
           {/* Rien de l'année n'est encore compté — ni recette, ni cotisation : quatre « 0,00 € », dont un chiffre d'affaires et des
               cotisations PROJETÉS, se lisaient comme une estimation d'un dossier où rien n'est encore entré (relecture du dossier
@@ -692,7 +701,7 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
             <div>
               {/* En engagement, la facture fait le chiffre d'affaires, encaissée ou non : « encaissé » y
                   serait faux (lib/rattachement.ts). */}
-              <span className="muted" style={{ display: 'block' }}>{modeComptable === 'engagement' ? 'CA facturé à date' : 'CA encaissé à date'}</span>
+              <span className="muted" style={{ display: 'block' }}>{modeComptable === 'engagement' ? 'CA facturé à date' : `CA encaissé ${aLaDateDeLaBorne(projection.annee, projection.couvertJusquAu)}`}</span>
               <strong>{formatMoney(projection.ca)}</strong>
             </div>
             <div>
@@ -703,7 +712,7 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
               )}
             </div>
             <div>
-              <span className="muted" style={{ display: 'block' }}>Cotisations appelées à date</span>
+              <span className="muted" style={{ display: 'block' }}>Cotisations appelées {aLaDateDeLaBorne(projection.annee, projection.couvertJusquAu)}</span>
               <strong>{formatMoney(projection.cotis)}</strong>
               {/* EL4-Q1 : ce total mêle l'échéancier et les écritures libres de l'expert sous le poste des cotisations ; leur
                   part se dit, seulement quand le module la rend (non nulle). */}
