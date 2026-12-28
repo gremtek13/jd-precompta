@@ -140,13 +140,36 @@ export function alignerMontantsSurBanque(montants: MontantsPiece, montantBanque:
     ? montants.montant_tva / montants.montant_ttc
     : null
   if (proportionTva == null) {
-    // LA TVA NON LUE (rapprochement-moteur#2, relecture du 26/12/2026) : un HT égal au TTC au centime — une pièce sans TVA dont
-    // seule la TVA manque — suit le TTC aligné ; gardé, il restait au-dessus du TTC qui baisse, et la 2035 d'un redevable, qui
-    // retient le HT, comptait l'ancien montant. Un HT qui diffère du TTC reste celui du document : rien ne dit sa TVA.
-    const htEgalAuTtc = montants.montant_ht != null && montants.montant_ttc != null
-      && Math.round(montants.montant_ht * 100) === Math.round(montants.montant_ttc * 100)
-    return { montant_ht: htEgalAuTtc ? ttc : montants.montant_ht, montant_tva: montants.montant_tva, montant_ttc: ttc }
+    // LA TVA NON LUE (rapprochement-moteur#2, relecture du 26/12/2026 ; ALIGN-HT-Q1 (A), 28/12/2026) : la TVA se tire du
+    // document lui-même, l'écart entre son TTC et son HT, et les trois montants s'alignent sur sa proportion. Gardé tel quel,
+    // le HT restait celui du document : à une TVA de moins de 2 %, il dépassait le TTC aligné, et la 2035 d'un redevable, qui
+    // retient le HT, comptait l'ancien montant. Un HT égal au TTC au centime — une pièce sans TVA dont seule la TVA manque —
+    // suit le TTC, la TVA restant non lue : rien ne dit qu'elle est nulle plutôt qu'absente du document.
+    return alignerSansTvaLue(montants, ttc)
   }
   const tva = Math.round(ttc * proportionTva * 100) / 100
   return { montant_ht: Math.round((ttc - tva) * 100) / 100, montant_tva: tva, montant_ttc: ttc }
+}
+
+// En centimes entiers, sur les valeurs absolues, le signe de la pièce remis à la fin : un arrondi d'un montant négatif ne
+// tombe pas du même côté qu'un positif (`Math.round(-0,5)` vaut 0), et un avoir s'alignerait autrement que sa facture.
+function alignerSansTvaLue(montants: MontantsPiece, ttc: number): MontantsPiece {
+  const inchange = { montant_ht: montants.montant_ht, montant_tva: montants.montant_tva, montant_ttc: ttc }
+  if (montants.montant_ht == null || montants.montant_ttc == null) return inchange
+  const signe = Math.sign(ttc) || 1
+  const ttcDocument = Math.round(montants.montant_ttc * 100) * signe
+  const htDocument = Math.round(montants.montant_ht * 100) * signe
+  const tvaDocument = ttcDocument - htDocument
+  const ttcAligne = Math.round(Math.abs(ttc) * 100)
+  if (tvaDocument === 0) return { ...inchange, montant_ht: ttc }
+  // Un document qui ne se lit pas — un HT au-dessus de son TTC, ou de l'autre signe — ne dit aucune TVA : son HT reste
+  // le sien, et rien ne s'invente à sa place.
+  if (ttcDocument <= 0 || htDocument < 0 || tvaDocument < 0) return inchange
+  const tvaAlignee = Math.round(ttcAligne * tvaDocument / ttcDocument)
+  return {
+    montant_ht: ((ttcAligne - tvaAlignee) * signe) / 100,
+    // `|| 0` : une TVA alignée à zéro centime d'un avoir ne s'écrit pas « −0 ».
+    montant_tva: (tvaAlignee * signe) / 100 || 0,
+    montant_ttc: ttc,
+  }
 }

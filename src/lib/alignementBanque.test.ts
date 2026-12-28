@@ -121,9 +121,49 @@ describe('alignerMontantsSurBanque', () => {
       .toEqual({ montant_ht: -49.99, montant_tva: null, montant_ttc: -49.99 })
   })
 
-  it('la TVA non lue, un HT qui diffère du TTC reste celui du document', () => {
-    expect(alignerMontantsSurBanque({ montant_ht: 83.33, montant_tva: null, montant_ttc: 100 }, -100.02).montant_ht).toBe(83.33)
-    expect(alignerMontantsSurBanque({ montant_ht: 99.98, montant_tva: null, montant_ttc: 100 }, -100.02).montant_ht).toBe(99.98)
+  // ALIGN-HT-Q1 (A), 28/12/2026 : la TVA tirée de l'écart entre le TTC et le HT du document, les trois montants alignés.
+  it('la TVA non lue, un HT qui diffère du TTC : la TVA tirée du document, les trois montants alignés', () => {
+    // LE CAS DU DÉFAUT : une TVA de 1 % (99 € HT, 100 € TTC), la banque à 98,50 € — sous le seuil de 2 €. Gardé, le HT restait
+    // à 99 €, au-dessus du TTC aligné ; la TVA de 98,50 × 1 % = 0,985 s'arrondit à 0,99, le HT à 97,51.
+    expect(alignerMontantsSurBanque({ montant_ht: 99, montant_tva: null, montant_ttc: 100 }, -98.5))
+      .toEqual({ montant_ht: 97.51, montant_tva: 0.99, montant_ttc: 98.5 })
+    // 2,1 % : 97,94 € HT, 100 € TTC (2,06 € de TVA), la banque à 98,20 € : 98,20 × 206 / 10 000 = 2,02292 → 2,02 €.
+    expect(alignerMontantsSurBanque({ montant_ht: 97.94, montant_tva: null, montant_ttc: 100 }, -98.2))
+      .toEqual({ montant_ht: 96.18, montant_tva: 2.02, montant_ttc: 98.2 })
+    // 20 % : 83,33 € HT, 100 € TTC (16,67 €), la banque à 100,02 € : 100,02 × 1 667 / 10 000 = 16,673334 → 16,67 €.
+    expect(alignerMontantsSurBanque({ montant_ht: 83.33, montant_tva: null, montant_ttc: 100 }, -100.02))
+      .toEqual({ montant_ht: 83.35, montant_tva: 16.67, montant_ttc: 100.02 })
+    // Un HT d'un centime sous le TTC : 99,98 €, 100 € TTC, la banque à 100,02 € : 100,02 × 2 / 10 000 = 0,020004 → 0,02 €.
+    expect(alignerMontantsSurBanque({ montant_ht: 99.98, montant_tva: null, montant_ttc: 100 }, -100.02))
+      .toEqual({ montant_ht: 100, montant_tva: 0.02, montant_ttc: 100.02 })
+    // Une TVA qui s'arrondit au demi-centime vers le haut : 90 € HT, 100 € TTC, la banque à 100,05 € : 10,005 → 10,01 €.
+    expect(alignerMontantsSurBanque({ montant_ht: 90, montant_tva: null, montant_ttc: 100 }, -100.05))
+      .toEqual({ montant_ht: 90.04, montant_tva: 10.01, montant_ttc: 100.05 })
+  })
+
+  it('la TVA tirée du document : un avoir s’aligne comme sa facture, au signe de la pièce', () => {
+    expect(alignerMontantsSurBanque({ montant_ht: -90, montant_tva: null, montant_ttc: -100 }, 100.05))
+      .toEqual({ montant_ht: -90.04, montant_tva: -10.01, montant_ttc: -100.05 })
+    expect(alignerMontantsSurBanque({ montant_ht: -99, montant_tva: null, montant_ttc: -100 }, 98.5))
+      .toEqual({ montant_ht: -97.51, montant_tva: -0.99, montant_ttc: -98.5 })
+  })
+
+  it('la TVA tirée du document : HT plus TVA font le TTC aligné, au centime', () => {
+    for (const [ht, ttc, banque] of [[99, 100, -98.5], [97.94, 100, -98.2], [83.33, 100, -100.02], [41.67, 50.01, -50.99]] as const) {
+      const r = alignerMontantsSurBanque({ montant_ht: ht, montant_tva: null, montant_ttc: ttc }, banque)
+      expect(Math.round((r.montant_ht ?? 0) * 100) + Math.round((r.montant_tva ?? 0) * 100)).toBe(Math.round(Math.abs(banque) * 100))
+      expect(r.montant_ht ?? 0).toBeLessThanOrEqual(r.montant_ttc ?? 0)
+    }
+  })
+
+  // Un document qui ne se lit pas ne dit aucune TVA : son HT reste le sien, la TVA reste non lue.
+  it('la TVA non lue, un HT au-dessus de son TTC ou de l’autre signe reste celui du document', () => {
+    expect(alignerMontantsSurBanque({ montant_ht: 101, montant_tva: null, montant_ttc: 100 }, -100.02))
+      .toEqual({ montant_ht: 101, montant_tva: null, montant_ttc: 100.02 })
+    expect(alignerMontantsSurBanque({ montant_ht: -10, montant_tva: null, montant_ttc: 100 }, -100.02))
+      .toEqual({ montant_ht: -10, montant_tva: null, montant_ttc: 100.02 })
+    expect(alignerMontantsSurBanque({ montant_ht: -101, montant_tva: null, montant_ttc: -100 }, 100.02))
+      .toEqual({ montant_ht: -101, montant_tva: null, montant_ttc: -100.02 })
   })
 })
 
