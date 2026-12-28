@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { typo } from '../../lib/typographie'
 import ChampNombre from '../../components/ChampNombre'
-import { lireLaSaisie, MONTANT_POSITIF, nombreEnSaisie } from '../../lib/saisieDecimale'
+import { lireLaSaisie, MONTANT_POSITIF, nombreEnSaisie, refusDesSaisies } from '../../lib/saisieDecimale'
 import { supabase } from '../../lib/supabase'
 import { arrondirPourFormulaire } from '../../lib/cases2035'
 import { formaterMontant } from '../../lib/gabarit2035'
@@ -171,6 +171,13 @@ export default function VoletSocialCard({ dossierId, annee, valeurs, formulaireV
   const cipav = champs.profession === 'liberal_cipav'
   // Pour la CIPAV, les rubriques du SNIR sont sans objet : elles ne se jugent pas, et s'écriront nulles.
   const invalide = !cipav && Object.values(saisis).some((v) => v === 'invalide')
+  // La raison du premier champ refusé, sous son nom (estimation-tab#3) : un séparateur ambigu ne se dit pas « négatif ».
+  const raisonDuRefus = !invalide ? null : refusDesSaisies([
+    ['Recettes brutes totales (DSCS)', champs.recettesBrutes, MONTANT_POSITIF],
+    ['Honoraires conventionnés, SNIR (DSAV)', champs.honoraires, MONTANT_POSITIF],
+    ['Dépassements, SNIR (DSAW)', champs.depassements, MONTANT_POSITIF],
+    ['Recettes en structures de soins (DSAT)', champs.structures, MONTANT_POSITIF],
+  ])
   const nombre = (v: number | null | 'invalide') => (v === 'invalide' ? null : v)
   const recettes = recettesBrutesRetenues({ recettes_brutes: nombre(saisis.recettesBrutes) }, recettesNettes)
   const ratio = ratioConventionne(nombre(saisis.honoraires), recettes.montant)
@@ -370,7 +377,7 @@ export default function VoletSocialCard({ dossierId, annee, valeurs, formulaireV
               {enregistrement ? 'Enregistrement…' : 'Enregistrer'}
             </button>
             {modifie && !enregistrement && <span className="badge badge-neutral">modifications non enregistrées</span>}
-            {invalide && <span className="error-text">Un montant ne peut pas être négatif.</span>}
+            {raisonDuRefus !== null && <span className="error-text">{raisonDuRefus}</span>}
             {texteMessage && <span className={texteMessage === 'Enregistré.' ? 'muted' : 'error-text'}>{texteMessage}</span>}
           </div>
 
