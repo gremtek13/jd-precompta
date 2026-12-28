@@ -63,8 +63,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
 
 ## Facturation
 
-- **facture-form#1** (important) — `src/pages/dossier/FactureFormModal.tsx:636` — Une facture qui porte une remise de ligne est dite « non transmissible » à tort : l'aperçu de transmission juge des lignes sans leur remise contre un en-tête net de remise
-  Correction proposée : Dans FactureFormModal.tsx, passer à apercuDeTransmission les lignes avec leur remise : `lignes: lignesValides.map((l, i) => ({ ...l, ...clesDeLaRemise(remisesQuiPartent[i]) }))`. On peut aussi réutiliser les quatre champs de lignesQuiPartent hors du cas de l'acompte. Faire de même pour refusDeLaLigne si l'on veut l'homogénéité ; il ne lit que les taux, donc rien n'y change.
 - **facture-calcul#1** (mineur) — `src/pages/dossier/FactureAvoirModal.tsx:268` — Le refus d'une remise reprise dans l'avoir nomme la ligne par son rang parmi les lignes qui partent, pas par la ligne affichée
   Correction proposée : `const numerosAffiches = lignesValides.map((n) => lignesNumeriques.indexOf(n) + 1)`, puis passer `numerosAffiches[i]` à `remiseDeLaSaisie` et remplacer `refusDesRemises` par `refusDesRemisesNumerotees(lignesQuiPartent, contexte, numerosAffiches)`.
 - **avoir#1** (mineur) — `src/pages/dossier/FactureAvoirModal.tsx:271` — Le refus d'une remise reprise nomme la ligne parmi celles qui partent, pas la ligne affichée
