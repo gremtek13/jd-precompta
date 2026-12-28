@@ -604,6 +604,20 @@ describe('l’export par période (EXP-Q3 (A))', () => {
     expect(screen.getByText(/1 justificatif part,/).textContent).not.toMatch(/taille inconnue/)
   })
 
+  // export-logiciel#3 : d'un exercice validé, les caractères remplacés se nommaient et se comptaient sur tout l'exercice, même
+  // pour le fichier d'un mois ; ils se disent sur les seules écritures de la période.
+  it('un exercice validé exporté par mois : les caractères remplacés se disent sur les seules écritures de la période', async () => {
+    periode.offert = true
+    periode.couvertures = [{ ok: true, recu: () => true }]
+    monter(FEC_DEUX_MOIS.replace(/Téléphone/g, 'Téléphone ă').replace(/Fournitures — été/g, 'Fournitures ă'), true)
+    const note = () => screen.getByRole('note', { name: 'Caractères remplacés' }).textContent
+    expect(note()).toContain('Le caractère « ă » (U+0103) devient « a », 4 fois, dans les écritures AC00001 et AC00002.')
+    await choisirLaPeriode('mois:2026-01')
+    expect(note()).toContain('Le caractère « ă » (U+0103) devient « a », 2 fois, dans l’écriture AC00001.')
+    await choisirLaPeriode('mois:2026-02')
+    expect(note()).toContain('Le caractère « ă » (U+0103) devient « a », 2 fois, dans l’écriture AC00002.')
+  })
+
   it('le fichier d’un mois : les lignes du fichier de l’exercice, à l’octet, sous le même en-tête', async () => {
     periode.offert = true
     monter(FEC_DEUX_MOIS)
