@@ -102,6 +102,12 @@ describe('RetraitDUnImport — « Relevés importés » et « Retirer cet import
     rendre({ controles: null })
     expect(screen.getByText(/^Les relevés importés n’ont pas été lus en entier : aucun retrait ne s’offre/)).toBeTruthy()
     expect(screen.queryByRole('button')).toBeNull()
+    // La première lecture de l'onglet pas encore revenue (les contrôles nuls, l'onglet en lecture) : « Lecture… », jamais l'échec.
+    document.body.innerHTML = ''
+    rendre({ controles: null, enRelecture: true })
+    expect(screen.getByText('Lecture des relevés importés…')).toBeTruthy()
+    expect(screen.queryByText(/pas été lus en entier/)).toBeNull()
+    expect(screen.queryByRole('button')).toBeNull()
     document.body.innerHTML = ''
     rendre({ incompletes: 'coupée à la page 2' })
     expect(screen.getByText(/^Le relevé n’a pas été lu en entier \(coupée à la page 2\)/)).toBeTruthy()

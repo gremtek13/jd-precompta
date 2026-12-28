@@ -92,8 +92,10 @@ export function RetraitDUnImport({ dossierId, controles, lignes, lignesIncomplet
   // Aucun import, lu en entier : aucune carte — sauf la phrase d'un retrait, qui survit à la relecture qui l'a suivi (le dernier
   // import retiré, la liste est vide). Lu en partie, ou pas encore : la carte le dit (le vide ne s'affirme pas).
   if (lecture !== null && retraits.length === 0 && message === null) return null
+  // Des contrôles nuls pendant que l'onglet lit : sa première lecture n'est pas revenue (l'onglet les tient nuls jusque-là), elle
+  // n'a pas échoué — « Lecture… », jamais « pas lus en entier » avant le retour (relecture adverse du 28/12/2026).
   const sansGeste = controles === null
-    ? 'Les relevés importés n’ont pas été lus en entier : aucun retrait ne s’offre. Rechargez la page.'
+    ? (enRelecture ? 'Lecture des relevés importés…' : 'Les relevés importés n’ont pas été lus en entier : aucun retrait ne s’offre. Rechargez la page.')
     : lignesIncompletes !== null
       ? `Le relevé n’a pas été lu en entier (${lignesIncompletes}) : aucun retrait ne s’offre. Rechargez la page.`
       : lectureDesComptes.etat === 'en_cours' ? 'Lecture des comptes bancaires du dossier…'
