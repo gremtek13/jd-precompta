@@ -129,6 +129,14 @@ const NOMS_DES_ECRANS: Readonly<Record<string, string>> = {
   '/ma-simulation': 'Ma simulation',
 }
 
+// Les écrans du client qu'ouvrent sa société affichée et ses cases (Layout.tsx, `entreesDuClient`) — l'accueil et « Mes pièces »
+// compris, toujours ouverts ; jamais ceux du menu du compte (« Sécurité du compte », « Licences des composants »), ouverts à tous.
+const ECRANS_SOUS_LEURS_CASES: ReadonlySet<string> = new Set([
+  '/accueil', '/mes-pieces', '/mes-ventes', '/ma-banque', '/ma-caisse', '/mes-comptes', '/mes-documents', '/mes-lettres-de-mission',
+  '/mes-achats', '/mes-notes-de-frais', '/mes-demandes', '/mon-analyse', '/ma-tresorerie', '/mon-echeancier', '/mes-informations',
+  '/ma-simulation',
+])
+
 const ONGLET_D_UN_DOSSIER = /^\/dossiers\/([^/?]+)\/([^/?]+)$/
 
 /** Le dossier de l'onglet affiché (`/dossiers/:id/:onglet`), nul ailleurs : celui dont la coque lit le mode publié. */
@@ -148,11 +156,17 @@ export interface ModePublie {
  * requête (« Nouveau dossier » ouvert) n'est pas l'écran nu dont il porte le nom.
  * L'onglet se nomme selon le mode du dossier VISÉ (LIB-Q4 (A) : « Retour à Situation de clôture » en trésorerie), tel que sa
  * page l'a publié (`modePublie`, OBLIGATOIRE) ; publié pour un autre dossier, ou pas encore (nul) : le libellé d'hier, « Bilan ».
+ * `ecransOuvertsDuClient` (OBLIGATOIRE) : pour un client, les écrans que sa société affichée ouvre ; nul pour le cabinet.
  */
-export function libelleDuRetour(cheminAffiche: string, retour: Retour, modePublie: ModePublie | null): string {
+export function libelleDuRetour(
+  cheminAffiche: string, retour: Retour, modePublie: ModePublie | null, ecransOuvertsDuClient: ReadonlySet<string> | null,
+): string {
   const cible = retour.chemin
   if (cible.includes('?')) return 'Retour'
   const ecran = NOMS_DES_ECRANS[cible]
+  // Un écran du client ne se nomme que s'il est ouvert pour la société AFFICHÉE (coque#2, relecture adverse du 26/12/2026) :
+  // après un changement de société, « Retour à Ma banque » désignait un écran que la nouvelle n'ouvre pas.
+  if (ecran && ecransOuvertsDuClient !== null && ECRANS_SOUS_LEURS_CASES.has(cible) && !ecransOuvertsDuClient.has(cible)) return 'Retour'
   if (ecran) return `Retour à ${ecran}`
   const onglet = ONGLET_D_UN_DOSSIER.exec(cible)
   const ici = ONGLET_D_UN_DOSSIER.exec(cheminSansRequete(cheminAffiche))

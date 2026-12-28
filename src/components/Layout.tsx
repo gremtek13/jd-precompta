@@ -178,7 +178,6 @@ function Coque() {
   const dossierAffiche = dossierDeLOngletAffiche(cheminAffiche)
   const modeAffiche = useModeDuDossierOuvert(dossierAffiche)
   const modePublie = dossierAffiche !== null && modeAffiche !== null ? { dossierId: dossierAffiche, mode: modeAffiche } : null
-  const libelleRetour = retour ? libelleDuRetour(cheminAffiche, retour, modePublie) : null
   // Un second clic avant que l'adresse ait changé reculerait d'un écran de trop : un seul retour par emplacement.
   // L'adresse changée (par ce retour, la barre ou le navigateur), le bouton sert de nouveau.
   const retourDemandeDepuis = useRef<string | null>(null)
@@ -232,6 +231,11 @@ function Coque() {
     { to: '/ma-simulation', titre: 'Ma simulation', court: 'Simu', icone: <IconEstimation width={18} height={18} />, ouverte: ouverte('/ma-simulation') && simulationOuverte(COUVERTURE_EXPORTEE, droits.banque) },
   ].filter((e) => e.ouverte)
   const barreDuBas = entreesDeLaBarreDuBas(entreesDuClient.map((e) => e.to))
+  // Le nom du retour, une fois les écrans ouverts de la société AFFICHÉE connus : un écran du client fermé pour elle ne se nomme
+  // pas (coque#2, lib/historiqueNavigation.ts) ; au cabinet, aucun filtre.
+  const libelleRetour = retour
+    ? libelleDuRetour(cheminAffiche, retour, modePublie, role === 'client' ? new Set(entreesDuClient.map((e) => e.to)) : null)
+    : null
 
   // Les entrées du menu du compte, les MÊMES dans le menu du bas de la barre (ordinateur) et dans le
   // menu « … » (téléphone) : les écrire deux fois, c'est attendre le jour où l'un gagne une entrée que

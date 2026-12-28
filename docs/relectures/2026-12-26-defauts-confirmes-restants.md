@@ -9,8 +9,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
 
 - **depot-praticien#2** (mineur (incertain : à mesurer avant de corriger)) — `src/lib/conversionHeic.ts:203` — Trois conversions HEIC par libheif en parallèle sur un appareil tactile : la borne mémoire d'une photo est triplée
   Correction proposée : Si la mesure le confirme, sérialiser la voie libheif : une file d'une place propre à `decoderParLibheif`, ou un réservoir d'une conversion.
-- **coque#2** (mineur) — `src/lib/historiqueNavigation.ts:155` — Après un changement de société, le nom du bouton « Retour » désigne un écran que la nouvelle société n'ouvre pas
-  Correction proposée : Dans Layout, ne nommer un écran du client que si son chemin est parmi les routes ouvertes pour la société affichée, sinon « Retour » ; ou repartir de HISTORIQUE_VIDE quand `dossierActifId` change côté client.
 - **mes-pieces-liste#1** (mineur) — `src/lib/piecesJointesEcarteesClient.ts:188` — La carte des pièces jointes écartées renvoie à « Ma banque » sans condition, sur le même écran où la consigne du bordereau ne la nomme qu'au client qui la voit
   Correction proposée : Donner à `ceQueTuPeuxFaire` un paramètre `renvoi: boolean`, sans valeur par défaut. PiecesJointesEcarteesClient le reçoit de ClientUpload (`renvoiDuBordereau`). Sans renvoi, la phrase dit « remets-le à ton cabinet de la main à la main, ou demande-lui d'ouvrir « Ma banque » », comme LIGNE_DU_BORDEREAU_SANS_MA_BANQUE.
 - **ma-banque#1** (mineur) — `src/pages/ClientBanque.tsx:320` — « Relire ma banque » sans verrou ni garde de course : une lecture plus lente écrase la plus récente, et le scanner COURSES-Q1 ne voit pas cette forme
