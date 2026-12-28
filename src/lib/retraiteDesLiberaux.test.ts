@@ -240,10 +240,11 @@ describe('la dispense du complémentaire de la CARMF des débuts (RET-Q2)', () =
 
   // CARMF-DISPENSE-Q1 (A), 27/12/2026 : la dispense porte sur les appels des deux premières années, jamais sur les revenus
   // de ces années, qui feront appeler le complémentaire deux ans plus tard ; dite, elle se DIT et ne retranche rien.
-  it('tenue, dans la fenêtre : non dite, l’estimation se tait ; dite oui ou non, le complémentaire est compté, la dispense dite', () => {
-    const tait = estimerRetraite(medecin('2024-11-15', 2025, { tenue: true, dispense: null }))
-    expect(tait.disponible).toBe(false)
-    if (!tait.disponible) expect(tait.motif).toMatch(/^Dites si la CARMF dispense le médecin du complémentaire en 2025/)
+  // CARMF-DISPENSE-Q2 (A), 28/12/2026 : la case ne change aucun montant, l'estimation ne l'attend plus ; non renseignée, la
+  // dispense se dit comme une hypothèse, et les montants sont ceux d'une dispense dite oui ou non.
+  it('tenue, dans la fenêtre : non dite, estimée et dite comme une hypothèse ; dite oui ou non, le complémentaire compté, la dispense dite', () => {
+    const nonDite = estimee(medecin('2024-11-15', 2025, { tenue: true, dispense: null }))
+    expect(nonDite.hypotheses).toEqual(['carmf-dispense-non-renseignee'])
     const oui = estimee(medecin('2024-11-15', 2025, { tenue: true, dispense: true }))
     const non = estimee(medecin('2024-11-15', 2025, { tenue: true, dispense: false }))
     expect(oui.retraiteComplementaire).toBeGreaterThan(0)
@@ -254,6 +255,10 @@ describe('la dispense du complémentaire de la CARMF des débuts (RET-Q2)', () =
     expect(non.hypotheses).not.toContain('carmf-debut-d-activite-complementaire-suppose-du')
     expect(oui.retraiteDeBase).toBe(non.retraiteDeBase)
     expect(oui.invaliditeDeces).toBe(non.invaliditeDeces)
+    expect(nonDite).toEqual({ ...oui, hypotheses: ['carmf-dispense-non-renseignee'] })
+    expect(nonDite.retraiteComplementaire).toBeGreaterThan(0)
+    expect(oui.hypotheses).not.toContain('carmf-dispense-non-renseignee')
+    expect(non.hypotheses).not.toContain('carmf-dispense-non-renseignee')
   })
 
   it('le cas de la fiche : un médecin de secteur 1 installé le 01/02/2026, dispensé — le complémentaire de ses revenus compté', () => {
@@ -264,6 +269,11 @@ describe('la dispense du complémentaire de la CARMF des débuts (RET-Q2)', () =
     expect(e.assiette).toBe(4_440_000)
     expect(e.retraiteComplementaire).toBe(523_900)
     expect(e.hypotheses).toEqual(['carmf-complementaire-dispense'])
+    // La dispense non renseignée (CARMF-DISPENSE-Q2 (A)) : les mêmes 5 239 €, la dispense dite comme une hypothèse.
+    const nonDite = estimee(medecin('2026-02-01', 2026, { tenue: true, dispense: null }))
+    expect(nonDite.retraiteComplementaire).toBe(523_900)
+    expect(nonDite.total).toBe(e.total)
+    expect(nonDite.hypotheses).toEqual(['carmf-dispense-non-renseignee'])
     // 2025 : 10,20 % ; un médecin installé le 01/03/2025, dispensé, sa première année.
     const e2025 = estimee(medecin('2025-03-01', 2025, { tenue: true, dispense: true }))
     expect(e2025.retraiteComplementaire).toBe(Math.round(e2025.assiette * 0.102 / 100) * 100)
@@ -336,9 +346,13 @@ describe('l’exonération de 2025 en zone d’intervention prioritaire (RET2-Q2
   })
 
   it('exonéré, la dispense des débuts ne se demande plus : rien n’est dû au complémentaire', () => {
-    // Un début au 15/11/2024 : la dispense des débuts se lirait en 2025, non dite elle tairait l'estimation.
-    expect(estimerRetraite({ ...medecin(2025, true, { tenue: true, exoneration: false }, '2024-11-15') }).disponible).toBe(false)
-    expect(estimee(medecin(2025, true, { tenue: true, exoneration: true }, '2024-11-15')).total).toBe(0)
+    // Un début au 15/11/2024 : la dispense des débuts se lirait en 2025, non dite elle se dirait comme une hypothèse
+    // (CARMF-DISPENSE-Q2 (A)) ; exonéré, elle ne se dit même plus.
+    expect(estimee(medecin(2025, true, { tenue: true, exoneration: false }, '2024-11-15')).hypotheses)
+      .toContain('carmf-dispense-non-renseignee')
+    const exonere = estimee(medecin(2025, true, { tenue: true, exoneration: true }, '2024-11-15'))
+    expect(exonere.total).toBe(0)
+    expect(exonere.hypotheses).toEqual(['carmf-exoneration-en-zone-prioritaire'])
   })
 
   it('hors de 2025, sans le cumul, ou pour une autre profession, la case ne se lit pas', () => {
@@ -411,10 +425,11 @@ describe('l’année du début qui précède l’affiliation à la CARMF (RET2-Q
     expect(estimee({ ...rien, dispenseDesDebuts: { tenue: false } })).toMatchObject(RIEN)
   })
 
-  it('l’année qui suit, la première d’affiliation, l’estimation d’hier : la dispense se demande, le reste se compte', () => {
-    const tait = estimerRetraite(medecin('2025-11-15', 2026, { dispenseDesDebuts: { tenue: true, dispense: null } }))
-    expect(tait.disponible).toBe(false)
-    if (!tait.disponible) expect(tait.motif).toMatch(/^Dites si la CARMF dispense le médecin du complémentaire en 2026/)
+  it('l’année qui suit, la première d’affiliation : la dispense non renseignée se dit, le reste se compte', () => {
+    // CARMF-DISPENSE-Q2 (A) : la dispense non renseignée se dit comme une hypothèse, sans taire l'estimation.
+    const nonDite = estimee(medecin('2025-11-15', 2026, { dispenseDesDebuts: { tenue: true, dispense: null } }))
+    expect(nonDite.hypotheses).toContain('carmf-dispense-non-renseignee')
+    expect(nonDite.retraiteComplementaire).toBeGreaterThan(0)
     const e = estimee(medecin('2025-11-15', 2026))
     expect(e.retraiteDeBase).toBeGreaterThan(0)
     expect(e.hypotheses).not.toContain('carmf-annee-avant-l-affiliation')

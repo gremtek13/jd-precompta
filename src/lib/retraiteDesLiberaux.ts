@@ -290,8 +290,9 @@ export const MOTIF_EXONERATION_NON_DITE =
  *  - `tenue: true` : la case de l'exercice telle que le cabinet l'a dite, nulle tant qu'il ne l'a pas dite. Dite oui, elle
  *    ne retranche rien : la dispense porte sur les appels des deux premières années, et les revenus de l'exercice feront
  *    appeler le complémentaire deux ans plus tard (CARMF-DISPENSE-Q1 (A)) ; l'estimation le dit
- *    (`carmf-complementaire-dispense`). Elle ne se lit
- *    que dans les deux premières années civiles d'affiliation : nulle là, l'estimation se tait en disant pourquoi ; au-delà,
+ *    (`carmf-complementaire-dispense`) ; non renseignée, elle se dit comme une hypothèse (`carmf-dispense-non-renseignee`,
+ *    CARMF-DISPENSE-Q2 (A)), l'estimation ne l'attend plus. Elle ne se lit
+ *    que dans les deux premières années civiles d'affiliation ; au-delà,
  *    la règle ne peut plus jouer, et la case ne se lit pas (comme l'ACRE au-delà de sa première année). L'année du début qui
  *    précède l'affiliation ne la lit pas non plus : rien n'y est dû (RET2-Q3, `anneeDAffiliationALaCaisse`).
  */
@@ -332,6 +333,7 @@ export type HypotheseRetraite =
   | 'carpimko-annee-avant-l-affiliation'
   | 'carcdsf-annee-avant-l-affiliation'
   | 'carmf-complementaire-dispense'
+  | 'carmf-dispense-non-renseignee'
   | 'carmf-exoneration-en-zone-prioritaire'
   | 'cipav-invalidite-deces-avant-68-ans-supposee'
 
@@ -510,13 +512,9 @@ export function estimerRetraite(e: EntreeRetraite): ResultatRetraite {
       const derniere = derniereAnneeDeLaDispense(e.parametres.debutActivite)
       if (derniere === null) return { disponible: false, motif: 'La date de début d’activité est illisible : la ressaisir.' }
       if (e.annee <= derniere) {
-        if (d.dispense === null) {
-          return {
-            disponible: false,
-            motif: `Dites si la CARMF dispense le médecin du complémentaire en ${e.annee} : ses deux premières années `
-              + 'd’affiliation, quand son activité a commencé avant quarante ans.',
-          }
-        }
+        // CARMF-DISPENSE-Q2 (A), tranchée par le cabinet le 28/12/2026 : la case ne change plus aucun montant, l'estimation
+        // ne l'attend plus ; non renseignée, la dispense se dit comme une hypothèse.
+        if (d.dispense === null) hypotheses.push('carmf-dispense-non-renseignee')
         // CARMF-DISPENSE-Q1 (A), tranchée par le cabinet le 27/12/2026 : la dispense porte sur les APPELS des deux
         // premières années d'affiliation, jamais sur les revenus de ces années — la CARMF calcule le complémentaire sur
         // les revenus de l'avant-dernière année, et ceux de l'exercice le feront appeler en entier dans deux ans (la
