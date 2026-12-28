@@ -7,8 +7,8 @@ import { estFigee } from './validationExercice'
 
 export { LIBELLES_A_REGENERER_EN_SANTE_PREVUS }
 
-// LES LIBELLÉS D'AVANT LA RÈGLE DU TIERS DES PIÈCES « AUTRE » D'UN DOSSIER DE SANTÉ (PATIENT-FEC-Q2, recommandation (A) ; préparé le
-// 25/12/2026 derrière `LIBELLES_A_REGENERER_EN_SANTE_PREVUS`, BAISSÉ : la question est au cabinet).
+// LES LIBELLÉS D'AVANT LA RÈGLE DU TIERS DES PIÈCES « AUTRE » D'UN DOSSIER DE SANTÉ (PATIENT-FEC-Q2 (A) ; préparé le 25/12/2026
+// derrière `LIBELLES_A_REGENERER_EN_SANTE_PREVUS`, levé le 27/12/2026 sur la réponse du cabinet).
 //
 // LE DÉFAUT. Depuis PATIENT-FEC-Q1 (A), levée le 25/12/2026, la composition des écritures tait le tiers d'une pièce « autre » d'un
 // dossier de santé : « Pièce du JJ/MM/AAAA » (`libelleDUnePiece` sur `pieceAuxEcritures`, lib/tiersDesPiecesEnSante.ts). Ce qui

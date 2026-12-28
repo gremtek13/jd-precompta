@@ -21,8 +21,8 @@ const juger = (o: Partial<EntreesDesLibellesARegenerer>) =>
   libellesARegenererEnSante({ ecritures: [], pieces: [], tiers: SANTE, incompletes: null, frontiere: null, ...o })
 
 describe('les libellés d’avant la règle du tiers en santé (PATIENT-FEC-Q2)', () => {
-  it('le drapeau est baissé, et ses deux états se jouent : baissé, aucune entrée pour la Vue d’ensemble', () => {
-    expect(LIBELLES_A_REGENERER_EN_SANTE_PREVUS).toBe(false)
+  it('le drapeau est levé (PATIENT-FEC-Q2 (A), 27/12/2026), et ses deux états se jouent : baissé, aucune entrée pour la Vue d’ensemble', () => {
+    expect(LIBELLES_A_REGENERER_EN_SANTE_PREVUS).toBe(true)
     expect(pointDesLibellesSelon(false, SANTE, null)).toBeNull()
     expect(pointDesLibellesSelon(true, SANTE, 'le brouillon : 10 lues sur 12')).toEqual({ tiers: SANTE, incompletes: 'le brouillon : 10 lues sur 12' })
   })
