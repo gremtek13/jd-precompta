@@ -81,6 +81,45 @@ describe('la carte de la copie des fichiers', () => {
     expect((screen.getByRole('button', { name: LIBELLE_COPIER }) as HTMLButtonElement).disabled).toBe(true)
   })
 
+  // packs-copie#2 : les bornes du ZIP (4 Gio, 65 535 fichiers, le manifeste compté) se jugent avant le clic, sur le disque aussi.
+  describe('les bornes du ZIP jugées avant le clic (packs-copie#2)', () => {
+    const avecLeDisque = async (corps: () => Promise<void>) => {
+      const w = window as unknown as { showSaveFilePicker?: unknown }
+      w.showSaveFilePicker = () => Promise.reject(new Error('non appelé'))
+      try { await corps() } finally { delete w.showSaveFilePicker }
+    }
+    it('sur le disque, au-delà de 4 Gio : dit, et la copie ne part pas', async () => {
+      await avecLeDisque(async () => {
+        appels.preparerLaCopie.mockResolvedValue({ ok: true, preparation: { dossiers: 1, fichiers: 10, octets: 0xffff_ffff + 1, tailleInconnue: 0 } })
+        render(<CopieDesFichiers />)
+        fireEvent.click(await screen.findByRole('button', { name: LIBELLE_MESURER }))
+        const alerte = (await screen.findByRole('alert')).textContent ?? ''
+        expect(alerte).toContain('du plus gros ZIP qu’écrit l’application')
+        expect(alerte).toContain('la copie ne part pas d’ici')
+        expect((screen.getByRole('button', { name: LIBELLE_COPIER }) as HTMLButtonElement).disabled).toBe(true)
+      })
+    })
+    it('sur le disque, 65 535 fichiers et le manifeste : la borne du nombre se dit, et la copie ne part pas', async () => {
+      await avecLeDisque(async () => {
+        appels.preparerLaCopie.mockResolvedValue({ ok: true, preparation: { dossiers: 1, fichiers: 65_535, octets: 1024, tailleInconnue: 0 } })
+        render(<CopieDesFichiers />)
+        fireEvent.click(await screen.findByRole('button', { name: LIBELLE_MESURER }))
+        const alerte = (await screen.findByRole('alert')).textContent ?? ''
+        expect(alerte).toMatch(/65\s535 fichiers, le plus grand nombre qu’un ZIP sans ZIP64 porte/)
+        expect((screen.getByRole('button', { name: LIBELLE_COPIER }) as HTMLButtonElement).disabled).toBe(true)
+      })
+    })
+    it('sur le disque, 65 534 fichiers et le manifeste entrent : la copie part', async () => {
+      await avecLeDisque(async () => {
+        appels.preparerLaCopie.mockResolvedValue({ ok: true, preparation: { dossiers: 1, fichiers: 65_534, octets: 1024, tailleInconnue: 0 } })
+        render(<CopieDesFichiers />)
+        fireEvent.click(await screen.findByRole('button', { name: LIBELLE_MESURER }))
+        expect((await screen.findByRole('button', { name: LIBELLE_COPIER }) as HTMLButtonElement).disabled).toBe(false)
+        expect(screen.queryByRole('alert')).toBeNull()
+      })
+    })
+  })
+
   it('une copie avec un écart le dit ; puis elle attend son manifeste', async () => {
     appels.copierLesFichiersDuCabinet.mockResolvedValue({ ok: true, bilan: {
       copieId: EN_ATTENTE.id, dossiers: 1, fichiers: 3, verifies: 1, ecarts: 1, nonVerifies: 1, manquants: 0, octets: 10, octetsDuZip: 400,
