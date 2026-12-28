@@ -7,8 +7,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
 
 ## Dépôt et espace client
 
-- **depot-praticien#1** (mineur) — `src/lib/depot.ts:141` — Un fichier jumeau est annoncé « déjà déposé » alors que son original en vol échoue ensuite : rien n'est au dossier
-  Correction proposée : Rendre `{ statut: 'doublon', enVol: true }` pour un jumeau en vol, et le dire « même fichier que … dans ce lot : envoyé une seule fois », sans affirmer qu'il est déposé.
 - **depot-praticien#2** (mineur (incertain : à mesurer avant de corriger)) — `src/lib/conversionHeic.ts:203` — Trois conversions HEIC par libheif en parallèle sur un appareil tactile : la borne mémoire d'une photo est triplée
   Correction proposée : Si la mesure le confirme, sérialiser la voie libheif : une file d'une place propre à `decoderParLibheif`, ou un réservoir d'une conversion.
 - **ma-simulation#2** (mineur) — `src/lib/tresorerieClient.ts:448` — « Ma trésorerie à 90 jours » avec deux comptes dont les relevés ne s'arrêtent pas au même jour : l'écran affirme « ni dans ton solde » pour un encaissement, une cotisation prélevée ou un achat payé qui y est pourtant

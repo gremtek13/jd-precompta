@@ -123,9 +123,24 @@ describe('ClientUpload — le même fichier d’un lot à l’autre', () => {
 
     await lots(container, [pdf('facture.pdf', 'EDF')], [pdf('facture (1).pdf', 'EDF')])
 
-    await screen.findByText('facture (1).pdf : déjà déposé, pas réenvoyé.')
+    // Le jumeau d'un fichier encore en vol ne se dit pas « déjà déposé » (depot-praticien#1) : il ne part qu'une fois.
+    await screen.findByText('facture (1).pdf : même contenu qu’un autre fichier de cet envoi : il ne part qu’une fois.')
     expect(monde.insertions).toEqual(['hash-de-EDF'])
     expect(monde.uploads).toBe(1)
+  })
+
+  // DEPOT-PRATICIEN#1 (relecture adverse du 26/12/2026) : l'original échoue après que son jumeau s'est heurté à lui. Rien n'est
+  // au dossier ; « déjà déposé » l'aurait affirmé.
+  it('le jumeau d’un original qui échoue ne se dit pas « déjà déposé »', async () => {
+    const { container } = await monter()
+    monde.insertErreur = Object.assign(new Error('permission denied'), { code: '42501' })
+
+    await lots(container, [pdf('facture.pdf', 'EDF')], [pdf('facture (1).pdf', 'EDF')])
+
+    await screen.findByText(/facture\.pdf : permission denied\./)
+    expect(monde.insertions).toEqual([])
+    expect(screen.queryAllByText(/déjà déposé/)).toHaveLength(0)
+    expect(screen.getByText(/facture \(1\)\.pdf : même contenu qu’un autre fichier de cet envoi/)).toBeTruthy()
   })
 
   it('dépose chacun de deux fichiers différents de deux lots lancés dans le même instant', async () => {
