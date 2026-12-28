@@ -107,6 +107,24 @@ describe('alignerMontantsSurBanque', () => {
     expect(r.montant_ttc).toBeCloseTo(100.02, 10)
     expect(r.montant_tva).toBeNull()
   })
+
+  // rapprochement-moteur#2 (relecture du 26/12/2026) : la TVA non lue, un HT égal au TTC restait l'ancien — au-dessus du TTC aligné,
+  // et la 2035 d'un redevable, qui retient le HT, gardait l'ancien montant. Égal au TTC au centime, le HT le suit ; la TVA reste
+  // non lue.
+  it('la TVA non lue, un HT égal au TTC au centime suit le TTC aligné', () => {
+    const baisse = alignerMontantsSurBanque({ montant_ht: 100, montant_tva: null, montant_ttc: 100 }, -99.98)
+    expect(baisse).toEqual({ montant_ht: 99.98, montant_tva: null, montant_ttc: 99.98 })
+    const hausse = alignerMontantsSurBanque({ montant_ht: 100.004, montant_tva: null, montant_ttc: 100 }, -100.02)
+    expect(hausse).toEqual({ montant_ht: 100.02, montant_tva: null, montant_ttc: 100.02 })
+    // Le signe de la pièce, un avoir compris.
+    expect(alignerMontantsSurBanque({ montant_ht: -50, montant_tva: null, montant_ttc: -50 }, 49.99))
+      .toEqual({ montant_ht: -49.99, montant_tva: null, montant_ttc: -49.99 })
+  })
+
+  it('la TVA non lue, un HT qui diffère du TTC reste celui du document', () => {
+    expect(alignerMontantsSurBanque({ montant_ht: 83.33, montant_tva: null, montant_ttc: 100 }, -100.02).montant_ht).toBe(83.33)
+    expect(alignerMontantsSurBanque({ montant_ht: 99.98, montant_tva: null, montant_ttc: 100 }, -100.02).montant_ht).toBe(99.98)
+  })
 })
 
 // Un paiement de la pièce : un mouvement rapproché, ou la part d'un virement groupé.
