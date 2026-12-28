@@ -1,4 +1,5 @@
--- RETOUR DE 20261228191000_empreinte_du_fichier_d_un_releve (BANQUENEUF4-Q1 (A), la préparée n° 191) — À COLLER, et seulement sur
+-- RETOUR DE 20261228190650_empreinte_du_fichier_d_un_releve (BANQUENEUF4-Q1 (A), la n° 191, en production depuis le 28/12/2026, 341 :
+-- supabase/schema/20261228190650_empreinte_du_fichier_d_un_releve.sql) — À COLLER, et seulement sur
 -- l'accord du cabinet : il DÉTRUIT la colonne `controles_releves_bancaires.empreinte_du_fichier`, sa contrainte, son commentaire, et
 -- les empreintes que les imports y ont posées depuis la migration. Ce qu'il rend : la base d'avant, où le contrôle d'un relevé ne garde
 -- que le nom de son fichier, et où la piste d'audit du solde d'ouverture d'un compte ajouté dit « empreinte de son fichier non gardée

@@ -1,6 +1,7 @@
 // L'EMPREINTE DU FICHIER D'UN RELEVÉ IMPORTÉ, GARDÉE AVEC SON CONTRÔLE (BANQUENEUF4-Q1 (A), réponse du cabinet du 27/12/2026 : « Garder
 // l'empreinte à l'import (une migration à préparer, non destructive) ; les relevés d'avant restent « non gardée ». » ; la préparée
-// n° 191 `empreinte_du_fichier_d_un_releve`, supabase/preparees/20261228191000_empreinte_du_fichier_d_un_releve.sql, PAS APPLIQUÉE).
+// n° 191 `empreinte_du_fichier_d_un_releve`, en production depuis le 28/12/2026, 341, par l'outil, sur l'accord du cabinet :
+// supabase/schema/20261228190650_empreinte_du_fichier_d_un_releve.sql).
 //
 // LE CONSTAT (BANQUENEUF3-Q1 (A)) : la piste d'audit du solde d'ouverture d'un compte ajouté cite le relevé dont la base a lu le solde
 // initial, par sa période et son solde initial lus en base, et dit « empreinte de son fichier non gardée par la base » : le contrôle
@@ -15,12 +16,13 @@
 // RIEN DE RÉTROACTIF : un contrôle d'avant la migration reste sans empreinte, et la piste le dit « non gardée », comme aujourd'hui.
 // Une empreinte que le navigateur ne sait pas calculer (un contexte sans `crypto.subtle`) part nulle, jamais devinée.
 //
-// DERRIÈRE `EMPREINTE_DU_RELEVE_PREVUE`, BAISSÉ tant que la préparée n'est pas en base : l'import ne calcule rien et ne nomme pas la
-// colonne (l'écriture d'hier, à l'octet), la lecture des relevés cités ne la demande pas, la piste reste celle d'hier. Le lever dans
-// le commit qui suit l'application de la migration (par l'outil : elle ne porte aucun mot de suppression).
+// DERRIÈRE `EMPREINTE_DU_RELEVE_PREVUE`, LEVÉ avec la migration rangée dans l'export (28/12/2026). Baissé — son état d'avant, que
+// les tests gardent par un accesseur —, l'import ne calcule rien et ne nomme pas la colonne (l'écriture d'hier, à l'octet), la lecture
+// des relevés cités ne la demande pas, la piste reste celle d'hier. Son retour (supabase/preparees/retour/, à coller) retire la
+// colonne : le drapeau se baisse d'abord.
 
-/** BANQUENEUF4-Q1 (A) : la colonne `controles_releves_bancaires.empreinte_du_fichier` en base (la préparée n° 191). Baissé : rien. */
-export const EMPREINTE_DU_RELEVE_PREVUE: boolean = false
+/** BANQUENEUF4-Q1 (A) : la colonne `controles_releves_bancaires.empreinte_du_fichier` en base (la n° 191, 341). Baissé : rien. */
+export const EMPREINTE_DU_RELEVE_PREVUE: boolean = true
 
 /** La colonne de la préparée, et le nom de sa contrainte de forme. */
 export const COLONNE_DE_L_EMPREINTE_DU_RELEVE = 'empreinte_du_fichier' as const

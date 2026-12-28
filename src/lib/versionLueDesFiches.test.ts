@@ -118,11 +118,20 @@ describe('la migration n° 47, son essai, son retour et le banc disent la même 
     }
   })
 
-  it('dans l’export, la dernière définition des deux fonctions est la sienne : celle que la base exécute depuis 320', () => {
+  it('dans l’export, la dernière définition des deux fonctions est la sienne, ou la reprend : celle que la base exécute depuis 320', () => {
     for (const fonction of ['enregistrer_article', 'enregistrer_contact']) {
       const sienne = definitionsSql(fonction, [MIGRATION!])
       expect(sienne, fonction).toHaveLength(1)
-      expect(derniereDefinitionSql(fonction), fonction).toBe(sienne[0].definition)
+      // La n° 204 (`refus_sans_nom_de_contact`, en production depuis le 28/12/2026, 342) recopie `enregistrer_contact` de la
+      // production, son refus du SIRET pris près (refusSansNomDeContact.test.ts le compare à celle-ci) : la version lue y reste.
+      const derniere = derniereDefinitionSql(fonction)
+      if (fonction === 'enregistrer_contact' && derniere !== sienne[0].definition) {
+        expect(derniere, fonction).toContain('refus_sans_nom_de_contact')
+        for (const mots of [REFUS_DE_LA_VERSION.contact.illisible, REFUS_DE_LA_VERSION.contact.changee]) expect(derniere, fonction).toContain(leve(mots))
+        expect(derniere, fonction).toContain("if (p_contact->>'version_lue')::timestamptz is distinct from")
+      } else {
+        expect(derniere, fonction).toBe(sienne[0].definition)
+      }
     }
   })
 

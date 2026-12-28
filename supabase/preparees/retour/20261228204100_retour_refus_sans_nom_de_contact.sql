@@ -1,4 +1,5 @@
--- LE RETOUR DE LA PRÉPARÉE N° 204 (`refus_sans_nom_de_contact`, PATIENTSQL-Q2 (A)) : les deux fonctions rendues aux corps de la
+-- LE RETOUR DE LA N° 204 (`refus_sans_nom_de_contact`, PATIENTSQL-Q2 (A) ; en production depuis le 28/12/2026, 342 :
+-- supabase/schema/20261228190834_refus_sans_nom_de_contact.sql) : les deux fonctions rendues aux corps de la
 -- production d'avant elle (340), où leur refus du SIRET pris nomme l'autre contact par son nom. PAR L'OUTIL : aucune instruction
 -- ne retire rien. Le drapeau `REFUS_SANS_NOM_DE_CONTACT_EN_BASE` se baisse d'abord (son état d'avant : les mots d'hier), puis ce
 -- retour se joue ; son essai et ceux des fonctions se rejouent après (contacts, importContacts, fichesLieesAuxDossiers), et les

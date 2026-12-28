@@ -180,6 +180,8 @@ const C2 = contact({
   id: 'c2', nom: 'Commune de Démoville', type_client: 'organisme_public', adresse: 'Hôtel de ville, place de la Mairie', siren: '100000207',
   siret: '10000020700017', adresse_electronique: '100000207', code_service: 'SERVICE-ACHATS', email: null, delai_paiement_jours: 45,
   observations: 'Engagement juridique obligatoire', cree_par: 'u-client',
+  // Son code, que la base pose : sous la n° 204 (en production depuis le 28/12/2026, 342), le refus du SIRET pris le nomme.
+  code_client: 'C00002',
 })
 const C3 = contact({
   id: 'c3', nom: 'Association Fictive', type_client: 'non_assujetti', adresse: 'Rue des Essais', siren: '987654324', siret: null, delai_paiement_jours: null,
@@ -636,7 +638,7 @@ describe('Clients — « Nouveau client »', () => {
     // Le SIRET d'un autre contact du dossier, retiré ou non, est « pris » — celui de la commune, ici.
     saisir('SIREN', '100000207')
     saisir('SIRET', '10000020700017')
-    expect(screen.getByText(/^Le SIRET « 10000020700017 » est déjà celui du contact « Commune de Démoville »/)).toBeTruthy()
+    expect(screen.getByText(/^Le SIRET « 10000020700017 » est déjà celui du contact C00002 :/)).toBeTruthy()
     saisir('SIREN', '')
     saisir('SIRET', '')
     saisir('Adresse de facturation électronique', 'pas valable')
@@ -656,7 +658,7 @@ describe('Clients — « Nouveau client »', () => {
   })
 
   it('le SIRET d’un client retiré est pris aussi, et le refus le dit', async () => {
-    faux.contacts = nues([contact({ id: 'p1', nom: 'Ancien établissement', retire_le: '2027-10-05T08:00:00Z', retire_par: 'u-x' })])
+    faux.contacts = nues([contact({ id: 'p1', nom: 'Ancien établissement', retire_le: '2027-10-05T08:00:00Z', retire_par: 'u-x', code_client: 'C00009' })])
     render(arbre('cabinet'))
     // Le seul client est retiré : il ne se montre pas, mais l'unicité de son SIRET se juge sur la liste lue en entier.
     await screen.findByText(/^Aucun client n’est en cours/)
@@ -666,7 +668,8 @@ describe('Clients — « Nouveau client »', () => {
     saisir('Type', 'assujetti')
     saisir('SIREN', '123456782')
     saisir('SIRET', '12345678200010')
-    expect(screen.getByText(/« Ancien établissement » \(retiré\) : un établissement ne se range qu'une fois par dossier\.$/)).toBeTruthy()
+    // Sous la n° 204 (342) : par son code, jamais par son nom.
+    expect(screen.getByText(/contact C00009 \(retiré\) : un établissement ne se range qu'une fois par dossier\.$/)).toBeTruthy()
   })
 
   it('une saisie complète : TOUS les champs partent par `enregistrer_contact`, la liste est relue, la fenêtre se ferme', async () => {
@@ -817,7 +820,7 @@ describe('Clients — « Modifier »', () => {
     fireEvent.click(within(await ligneDe('Société Essai')).getByRole('button', { name: 'Modifier' }))
     saisir('SIREN', '100000207')
     saisir('SIRET', '10000020700017')
-    expect(screen.getByText(/^Le SIRET « 10000020700017 » est déjà celui du contact « Commune de Démoville »/)).toBeTruthy()
+    expect(screen.getByText(/^Le SIRET « 10000020700017 » est déjà celui du contact C00002 :/)).toBeTruthy()
     saisir('SIREN', '123456782')
     saisir('SIRET', '12345678200010')
     expect(screen.queryByText(/est déjà celui/)).toBeNull()

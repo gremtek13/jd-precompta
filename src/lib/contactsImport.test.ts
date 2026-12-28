@@ -13,8 +13,11 @@ import {
   refusDuNombreDeLignes,
   refusDUneLigne,
   refusImportContacts,
+  refusImportContactsSelon,
+  refusDUneLigneSelon,
   type RefusImportContacts,
 } from './contactsImport'
+import { REFUS_SANS_NOM_DE_CONTACT_EN_BASE } from './contactSansSonNom'
 import type { ArticleExoneration } from './types'
 import { lignesInserees } from '../test/essaiSql'
 import { derniereDefinitionSql, fichiersDuSchema } from '../test/schema'
@@ -205,7 +208,10 @@ interface Rejeu {
   refus: RefusImportContacts | null
 }
 
-function rejouer(): { rejeux: Rejeu[]; sansAcces: EtapeDeLEssai[] } {
+// `sansNomDeContact` : l'état de la base que le module suppose (la n° 204, en production depuis le 28/12/2026, 342) ; son état
+// d'avant se rejoue aussi. Chaque contact rangé reçoit son code comme la base le pose, dans l'ordre de son dossier (`codeSuivant`).
+const codeSuivant = (contacts: readonly unknown[]) => `C${String(contacts.length + 1).padStart(5, '0')}`
+function rejouer(sansNomDeContact: boolean): { rejeux: Rejeu[]; sansAcces: EtapeDeLEssai[] } {
   const articles = articlesDuJeu()
   const etat = new Map<string, ContactPourSiret[]>(DOSSIERS.map((d) => [d, []]))
   const rejeux: Rejeu[] = []
@@ -223,15 +229,15 @@ function rejouer(): { rejeux: Rejeu[]; sansAcces: EtapeDeLEssai[] } {
     if (appel.fonction === 'enregistrer_contact') {
       // Le contact rangé avant les imports (étape 7) entre dans l'état ; le module de l'étape A4a le juge, son test le rejoue.
       const ligne = appel.lignes as { nom: string; siret?: string }
-      if (e.genre === 'fait') contacts.push({ id: e.num, dossier_id: appel.dossier, siret: ligne.siret ?? null, nom: ligne.nom, retire_le: null })
+      if (e.genre === 'fait') contacts.push({ id: e.num, dossier_id: appel.dossier, siret: ligne.siret ?? null, nom: ligne.nom, retire_le: null, code_client: codeSuivant(contacts) })
       continue
     }
-    const refus = refusImportContacts(appel.dossier, article, appel.lignes, contacts)
+    const refus = refusImportContactsSelon(appel.dossier, article, appel.lignes, contacts, sansNomDeContact)
     rejeux.push({ etape: e, refus })
     // Un import gardé et accepté range ses lignes.
     if (e.genre === 'fait' && e.code === 'OK' && !refus) {
       for (const [i, l] of (appel.lignes as { nom: string; siret?: string }[]).entries()) {
-        contacts.push({ id: `${e.num}-${i + 1}`, dossier_id: appel.dossier, siret: l.siret ?? null, nom: l.nom, retire_le: null })
+        contacts.push({ id: `${e.num}-${i + 1}`, dossier_id: appel.dossier, siret: l.siret ?? null, nom: l.nom, retire_le: null, code_client: codeSuivant(contacts) })
       }
     }
   }
@@ -239,7 +245,7 @@ function rejouer(): { rejeux: Rejeu[]; sansAcces: EtapeDeLEssai[] } {
 }
 
 describe('les imports de l’essai, rejoués dans le module', () => {
-  const { rejeux: REJEUX, sansAcces: SANS_ACCES } = rejouer()
+  const { rejeux: REJEUX, sansAcces: SANS_ACCES } = rejouer(REFUS_SANS_NOM_DE_CONTACT_EN_BASE)
 
   it('assez d’imports pour juger : acceptés et refusés, chaque refus propre de l’import et des refus d’enregistrer_contact', () => {
     expect(REJEUX.length).toBeGreaterThanOrEqual(45)
@@ -262,14 +268,18 @@ describe('les imports de l’essai, rejoués dans le module', () => {
     expect(REJEUX.filter((r) => r.etape.code === '42501').map((r) => r.etape.num)).toEqual([])
   })
 
-  it('chaque import : le même premier refus que la base, sous le même code et à la même ligne — ou aucun quand elle range', () => {
+  // L'essai attend, sous la n° 204 (son nom dans le corps d'`enregistrer_contact`), l'autre contact par son code : il récrit ses
+  // mots d'hier par la même expression ; sans elle, les mots d'hier. Les deux états se rejouent.
+  const attenduSelon = (attendu: string, sansNomDeContact: boolean) => sansNomDeContact
+    ? attendu.replace(/est déjà celui du contact « [^»]* »/g, 'est déjà celui du contact C_____') : attendu
+  it.each([true, false])('chaque import : le même premier refus que la base, sous le même code et à la même ligne — ou aucun quand elle range (la n° 204 en base : %s)', (sansNomDeContact) => {
     const ecarts: string[] = []
-    for (const { etape: e, refus } of REJEUX) {
+    for (const { etape: e, refus } of rejouer(sansNomDeContact).rejeux) {
       if (e.code === 'OK') {
         if (refus) ecarts.push(`${e.num} : la base range, le module refuse « ${refus.message} »`)
       } else if (!refus) {
         ecarts.push(`${e.num} : la base refuse (${e.code}), le module range`)
-      } else if (!likeEnRegex(e.attendu as string).test(refus.message) || refus.code !== e.code) {
+      } else if (!likeEnRegex(attenduSelon(e.attendu as string, sansNomDeContact)).test(refus.message) || refus.code !== e.code) {
         ecarts.push(`${e.num} : la base « ${e.code} ${e.attendu} », le module « ${refus.code} ${refus.message} »`)
       } else if (refus.ligne != null && !(e.attendu as string).startsWith(`Ligne ${refus.ligne} : `)) {
         ecarts.push(`${e.num} : la ligne ${refus.ligne} au lieu de « ${e.attendu} »`)
@@ -306,7 +316,7 @@ function etatAvant(num: string): ContactPourSiret[] {
     if (!appel || appel.dossier !== cible.dossier) continue
     const lignes = (appel.fonction === 'enregistrer_contact' ? [appel.lignes] : appel.lignes) as { nom: string; siret?: string }[]
     for (const [i, l] of lignes.entries()) {
-      contacts.push({ id: `${e.num}-${i + 1}`, dossier_id: appel.dossier, siret: l.siret ?? null, nom: l.nom, retire_le: null })
+      contacts.push({ id: `${e.num}-${i + 1}`, dossier_id: appel.dossier, siret: l.siret ?? null, nom: l.nom, retire_le: null, code_client: codeSuivant(contacts) })
     }
   }
   return contacts
@@ -406,8 +416,12 @@ describe('une ligne : un objet, aux champs d’un contact, puis ce qu’enregist
   it('une ligne se juge à son rang, contre les contacts vus jusqu’à elle', () => {
     expect(refusDUneLigne(DA, null, LIGNE, 7, [])).toBeNull()
     expect(refusDUneLigne(DA, null, 'Essai', 7, [])?.message).toBe("Ligne 7 : Une ligne de l'import est un objet JSON aux champs d'un contact.")
-    const vu = pourSiret({ id: 'ligne 3 de l’import', siret: '12345678200010', nom: 'Ligne trois' })
-    expect(refusDUneLigne(DA, null, { ...LIGNE, siren: '123456782', siret: '12345678200010' }, 12, [vu])?.message)
+    const vu = pourSiret({ id: 'ligne 3 de l’import', siret: '12345678200010', nom: 'Ligne trois', code_client: 'C00003' })
+    const avecSiret = { ...LIGNE, siren: '123456782', siret: '12345678200010' }
+    // Sous la n° 204 (en production depuis le 28/12/2026, 342), par son code ; l'état d'avant elle, gardé éprouvé, par son nom.
+    expect(refusDUneLigne(DA, null, avecSiret, 12, [vu])?.message)
+      .toBe("Ligne 12 : Le SIRET « 12345678200010 » est déjà celui du contact C00003 : un établissement ne se range qu'une fois par dossier.")
+    expect(refusDUneLigneSelon(DA, null, avecSiret, 12, [vu], false)?.message)
       .toBe("Ligne 12 : Le SIRET « 12345678200010 » est déjà celui du contact « Ligne trois » : un établissement ne se range qu'une fois par dossier.")
   })
 
@@ -428,12 +442,18 @@ describe('le SIRET d’une ligne : contre la liste lue, augmentée des lignes qu
   const AVEC_SIRET = { ...LIGNE, siren: '123456782', siret: '12345678200010' }
 
   it('un SIRET porté par un contact lu : le contact nommé, dit retiré s’il l’est', () => {
-    expect(premier([PARTICULIER, AVEC_SIRET], [pourSiret({ id: 'c1', siret: '12345678200010', nom: 'Contact lu' })]))
+    const lu = pourSiret({ id: 'c1', siret: '12345678200010', nom: 'Contact lu', code_client: 'C00001' })
+    // Sous la n° 204 (en production depuis le 28/12/2026, 342) : par son code.
+    expect(premier([PARTICULIER, AVEC_SIRET], [lu]))
       .toEqual({
         cle: 'siret_pris', ligne: 2, code: '23505',
-        message: "Ligne 2 : Le SIRET « 12345678200010 » est déjà celui du contact « Contact lu » : un établissement ne se range qu'une fois par dossier.",
+        message: "Ligne 2 : Le SIRET « 12345678200010 » est déjà celui du contact C00001 : un établissement ne se range qu'une fois par dossier.",
       })
-    expect(premier([AVEC_SIRET], [pourSiret({ id: 'c1', siret: '12345678200010', nom: 'Contact lu', retire_le: '2026-10-15T08:00:00Z' })])?.message)
+    expect(premier([AVEC_SIRET], [{ ...lu, retire_le: '2026-10-15T08:00:00Z' }])?.message).toContain('contact C00001 (retiré) :')
+    // L'état d'avant elle, gardé éprouvé : par son nom.
+    expect(refusImportContactsSelon(DA, null, [PARTICULIER, AVEC_SIRET], [lu], false)?.message)
+      .toBe("Ligne 2 : Le SIRET « 12345678200010 » est déjà celui du contact « Contact lu » : un établissement ne se range qu'une fois par dossier.")
+    expect(refusImportContactsSelon(DA, null, [AVEC_SIRET], [{ ...lu, retire_le: '2026-10-15T08:00:00Z' }], false)?.message)
       .toContain('« Contact lu » (retiré) :')
     // Le SIRET d'un autre dossier ne compte pas.
     expect(premier([AVEC_SIRET], [pourSiret({ id: 'c1', siret: '12345678200010', dossier_id: 'DB' })])).toBeNull()
@@ -441,9 +461,14 @@ describe('le SIRET d’une ligne : contre la liste lue, augmentée des lignes qu
 
   it('un SIRET déjà porté par une ligne précédente du même import : le nom de cette ligne, coupé comme la base le coupe', () => {
     const long = 'N'.repeat(100)
-    const refus = premier([{ ...AVEC_SIRET, nom: long }, PARTICULIER, { ...AVEC_SIRET, nom: 'Autre' }])
+    const lignes = [{ ...AVEC_SIRET, nom: long }, PARTICULIER, { ...AVEC_SIRET, nom: 'Autre' }]
+    const refus = premier(lignes)
     expect([refus?.ligne, refus?.code]).toEqual([3, '23505'])
-    expect(refus?.message).toBe(`Ligne 3 : Le SIRET « 12345678200010 » est déjà celui du contact « ${'N'.repeat(79)}… » : un établissement ne se range qu'une fois par dossier.`)
+    // Sous la n° 204 (342) : la ligne 1 rangée a reçu le premier code du dossier.
+    expect(refus?.message).toBe("Ligne 3 : Le SIRET « 12345678200010 » est déjà celui du contact C00001 : un établissement ne se range qu'une fois par dossier.")
+    // L'état d'avant elle, gardé éprouvé : le nom de cette ligne, coupé.
+    expect(refusImportContactsSelon(DA, null, lignes, [], false)?.message)
+      .toBe(`Ligne 3 : Le SIRET « 12345678200010 » est déjà celui du contact « ${'N'.repeat(79)}… » : un établissement ne se range qu'une fois par dossier.`)
   })
 
   it('une ligne sans SIRET ne prend le SIRET de personne', () => {

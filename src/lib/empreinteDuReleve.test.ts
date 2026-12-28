@@ -11,16 +11,19 @@ import {
 // est refusée ici. Données FICTIVES.
 const RACINE = new URL('../../', import.meta.url).pathname
 const lire = (chemin: string) => readFileSync(RACINE + chemin, 'utf8')
-const PREPAREE = lire('supabase/preparees/20261228191000_empreinte_du_fichier_d_un_releve.sql')
+// La n° 191, en production depuis le 28/12/2026 (341, par l'outil) : rangée dans l'export sous la version de sa ligne d'historique.
+const PREPAREE = lire('supabase/schema/20261228190650_empreinte_du_fichier_d_un_releve.sql')
 const RETOUR = lire('supabase/preparees/retour/20261228191100_retour_empreinte_du_fichier_d_un_releve.sql')
 const ESSAI = lire('supabase/essais/empreinteDuFichierDUnReleve.sql')
 // Le SHA-256 de « abc » (FIPS 180-2, annexe B.1).
 const ABC = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
 
 describe('le drapeau et la préparée', () => {
-  it('baissé tant que la préparée n’est pas en base : elle n’est que dans supabase/preparees, pas dans l’export', () => {
-    expect(EMPREINTE_DU_RELEVE_PREVUE).toBe(false)
-    expect(readdirSync(RACINE + 'supabase/schema').filter((n) => n.endsWith('_empreinte_du_fichier_d_un_releve.sql'))).toEqual([])
+  it('levé avec la migration rangée dans l’export : elle est dans supabase/schema, plus dans supabase/preparees', () => {
+    expect(EMPREINTE_DU_RELEVE_PREVUE).toBe(true)
+    expect(readdirSync(RACINE + 'supabase/schema').filter((n) => n.endsWith('_empreinte_du_fichier_d_un_releve.sql')))
+      .toEqual(['20261228190650_empreinte_du_fichier_d_un_releve.sql'])
+    expect(readdirSync(RACINE + 'supabase/preparees').filter((n) => n.endsWith('_empreinte_du_fichier_d_un_releve.sql'))).toEqual([])
   })
 
   it('la colonne, sa contrainte et sa forme sont celles de la préparée, au caractère près', () => {

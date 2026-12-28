@@ -22,7 +22,8 @@ vi.mock('./couvertureRelue', async (original) => {
   return { ...module, get COUVERTURE_RELUE_PREVUE() { return drapeauDeLaCouverture.leve } }
 })
 
-// BANQUENEUF4-Q1 (A), la préparée n° 191 : le drapeau `EMPREINTE_DU_RELEVE_PREVUE` joué de même — baissé par défaut, comme le vrai.
+// BANQUENEUF4-Q1 (A), la n° 191 : le drapeau `EMPREINTE_DU_RELEVE_PREVUE` joué de même — baissé par défaut, son état d'avant (levé
+// depuis le 28/12/2026, 341), gardé éprouvé.
 const drapeauDeLEmpreinte = vi.hoisted(() => ({ leve: false }))
 vi.mock('./empreinteDuReleve', async (original) => {
   const module = await original<typeof import('./empreinteDuReleve')>()

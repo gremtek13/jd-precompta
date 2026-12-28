@@ -123,6 +123,8 @@ const nues = (lignes: readonly Contact[]): Record<string, unknown>[] => lignes.m
 const AUBERT = contact({
   id: 'c1', nom: 'Aubert SAS', type_client: 'assujetti', adresse: '12 rue des Essais, 75001 Paris', siren: '123456782', siret: '12345678200010',
   adresse_electronique: '123456782', delai_paiement_jours: 30,
+  // Son code, que la base pose : sous la n° 204 (en production depuis le 28/12/2026, 342), le refus du SIRET pris le nomme.
+  code_client: 'C00001',
 })
 const MAIRIE = contact({
   id: 'c2', nom: 'Mairie d’Essai', type_client: 'organisme_public', adresse: '1 place fictive', siren: '100000207', siret: '10000020700017',
@@ -760,7 +762,7 @@ describe.each(['cabinet', 'client'] as const)('Un client dans la facture — « 
   it('un SIRET déjà pris : le refus du module nomme le contact qui le porte, avant le clic', async () => {
     await clientALaMain({ siren: '123456782', siret: '12345678200010' })
     const fenetre = await ouvrirLaSaisie()
-    expect(within(fenetre).getByText('Le SIRET « 12345678200010 » est déjà celui du contact « Aubert SAS » : un établissement ne se range qu\'une fois par dossier.')).toBeTruthy()
+    expect(within(fenetre).getByText('Le SIRET « 12345678200010 » est déjà celui du contact C00001 : un établissement ne se range qu\'une fois par dossier.')).toBeTruthy()
     expect((within(fenetre).getByRole('button', { name: 'Enregistrer' }) as HTMLButtonElement).disabled).toBe(true)
     // Le SIRET d'un contact RETIRÉ ou d'un autre dossier : le retiré garde le sien (contrainte totale), l'autre dossier non.
     fireEvent.change(fenetre.querySelector('#contact-siren')!, { target: { value: '987654324' } })

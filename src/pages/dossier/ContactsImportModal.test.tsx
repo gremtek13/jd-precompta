@@ -108,7 +108,7 @@ vi.mock('../../lib/supabase', async () => {
 // Les identifiants sont ceux des jeux d'essai du dépôt (`src/test/contacts.ts`) : 123456782 et son établissement 12345678200010,
 // 987654324. Aucune donnée réelle.
 const nues = (lignes: readonly Contact[]): Record<string, unknown>[] => lignes.map((l) => ({ ...l }))
-const C1 = contact({ id: 'c1', nom: 'Société Essai' })
+const C1 = contact({ id: 'c1', nom: 'Société Essai', code_client: 'C00001' })
 const C2 = contact({ id: 'c2', nom: 'Association Fictive', type_client: 'non_assujetti', siren: '987654324', siret: null })
 const ACCES_LUS: AccesDuDossier = { etat: 'lus', comptes: ['u-client'] }
 const SOINS: ArticleExoneration = 'cgi_261_4_1'
@@ -411,9 +411,11 @@ describe('Importer des clients — la correspondance et l’aperçu', () => {
     fireEvent.change(within(fenetre()).getByLabelText(/^Aucune colonne ne donne le type/), { target: { value: 'assujetti' } })
     const alerte = within(fenetre()).getAllByRole('alert')[0]
     const items = within(alerte).getAllByRole('listitem').map((li) => li.textContent)
-    expect(items[0]).toMatch(/^Ligne 1 : Le SIRET « 12345678200010 » est déjà celui du contact « Société Essai »/)
+    // Sous la n° 204 (en production depuis le 28/12/2026, 342) : l'autre contact par son code ; une ligne précédente du fichier par
+    // celui qu'elle recevrait (le suivant du dossier).
+    expect(items[0]).toMatch(/^Ligne 1 : Le SIRET « 12345678200010 » est déjà celui du contact C00001 :/)
     expect(items[1]).toBe("Ligne 2 : L'adresse du contact est à renseigner. (ligne 3 du fichier)")
-    expect(items.some((t) => /^Ligne 4 : Le SIRET « 10000020700017 » est déjà celui du contact « Bis »/.test(t ?? ''))).toBe(true)
+    expect(items.some((t) => /^Ligne 4 : Le SIRET « 10000020700017 » est déjà celui du contact C00002 :/.test(t ?? ''))).toBe(true)
     expect(alerte.textContent).toContain('Rien ne s’importe tant qu’une ligne est refusée')
     expect(bouton('Importer').disabled).toBe(true)
     const apercu = screen.getByRole('table', { name: 'Aperçu de l’import' })

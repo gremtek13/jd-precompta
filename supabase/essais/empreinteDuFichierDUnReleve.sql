@@ -1,6 +1,6 @@
 -- L'EMPREINTE DU FICHIER D'UN RELEVÉ, GARDÉE AVEC SON CONTRÔLE (BANQUENEUF4-Q1 (A) ; la préparée n° 191
--- `empreinte_du_fichier_d_un_releve`, supabase/preparees/20261228191000_empreinte_du_fichier_d_un_releve.sql, PAS APPLIQUÉE ; son
--- retour : supabase/preparees/retour/). À rejouer après toute migration qui touche `controles_releves_bancaires`, ses policies ou
+-- `empreinte_du_fichier_d_un_releve`, supabase/schema/20261228190650_empreinte_du_fichier_d_un_releve.sql, EN PRODUCTION depuis le
+-- 28/12/2026, 341, par l'outil ; son retour : supabase/preparees/retour/). À rejouer après toute migration qui touche `controles_releves_bancaires`, ses policies ou
 -- ses droits. SANS LA MIGRATION (la colonne `empreinte_du_fichier` absente), il se dit EN ATTENTE.
 --
 -- Ce qui se prouve ici, et ne se relit pas — chaque forme refusée est aussi celle de src/lib/empreinteDuReleve.test.ts (« la forme
