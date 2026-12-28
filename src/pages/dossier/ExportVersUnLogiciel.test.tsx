@@ -353,6 +353,28 @@ describe('l’export vers un logiciel comptable, à l’écran', () => {
       .toMatch(/le fichier d’écritures et 1 justificatif — 1 justificatif n’y est PAS : 20260106-eeeeeeee : le stockage ne l’a pas rendu\./)
   })
 
+  // export-logiciel#1 : la case cochée pendant un refus ne mesurait jamais le poids, et l'écran disait « poids en cours de mesure »
+  // pour toujours. Elle ne se coche plus sans justificatifs connus, et se décoche quand ceux qui partent changent.
+  it('la case des justificatifs ne se coche pas sous un refus, et se décoche quand ce qui part change', async () => {
+    monter()
+    const longueur = () => screen.getByRole('spinbutton', { name: /Longueur des comptes/ })
+    const caseJ = () => screen.getByRole('checkbox', { name: /Avec les justificatifs/ }) as HTMLInputElement
+    fireEvent.change(longueur(), { target: { value: '13' } })
+    expect(caseJ().disabled).toBe(true)
+    await act(async () => { fireEvent.click(caseJ()) })
+    fireEvent.change(longueur(), { target: { value: '8' } })
+    expect(document.body.textContent).not.toContain('en cours de mesure')
+    expect(caseJ().disabled).toBe(false)
+    expect(caseJ().checked).toBe(false)
+    // Cochée, puis un refus, puis le retour : décochée, rien d'un poids d'avant.
+    await act(async () => { fireEvent.click(caseJ()) })
+    await screen.findByText(/2 justificatifs partent/)
+    fireEvent.change(longueur(), { target: { value: '13' } })
+    fireEvent.change(longueur(), { target: { value: '8' } })
+    expect(caseJ().checked).toBe(false)
+    expect(screen.queryByText(/2 justificatifs partent/)).toBeNull()
+  })
+
   it('le drapeau des réglages gardés baissé : aucune lecture, aucun enregistrement, huit chiffres proposés comme hier', () => {
     monter()
     expect(reglagesDuDossier.lus).toEqual([])
