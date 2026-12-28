@@ -78,7 +78,12 @@ vi.mock('./numerosDeSecuriteSocialeDrapeau', async (original) => {
   const module = await original<typeof import('./numerosDeSecuriteSocialeDrapeau')>()
   return { get REFUS_DES_NUMEROS_DE_SECURITE_SOCIALE() { return drapeauDesNumeros.leve ?? module.REFUS_DES_NUMEROS_DE_SECURITE_SOCIALE } }
 })
-afterEach(() => { drapeau.leve = null; drapeauDesNatures.leve = null; drapeauTaxable.leve = null; drapeauDeLaCouverture.leve = null; drapeauDesNumeros.leve = null })
+const drapeauDuBienOublie = vi.hoisted(() => ({ leve: null as boolean | null }))
+vi.mock('./bienReprisApresLaValidationDrapeau', async (original) => {
+  const module = await original<typeof import('./bienReprisApresLaValidationDrapeau')>()
+  return { get BIEN_REPRIS_APRES_LA_VALIDATION_PREVU() { return drapeauDuBienOublie.leve ?? module.BIEN_REPRIS_APRES_LA_VALIDATION_PREVU } }
+})
+afterEach(() => { drapeau.leve = null; drapeauDesNatures.leve = null; drapeauTaxable.leve = null; drapeauDeLaCouverture.leve = null; drapeauDesNumeros.leve = null; drapeauDuBienOublie.leve = null })
 
 function donnees(o: Partial<DonneesDeLaChecklist>): DonneesDeLaChecklist {
   return {
@@ -90,7 +95,7 @@ function donnees(o: Partial<DonneesDeLaChecklist>): DonneesDeLaChecklist {
     declarationsPartielles: false, facturesEmises: [], transmissions: [], jumellesPartielles: false, info: null, infoInconnue: null,
     anneesCloturees: [], ouverture: null, ouvertureIncomplete: null, aNouveaux: [], soldesReportes: [], entreesDeLOuvertureIncompletes: null,
     ventesFacturees: null, facturesSources: SANS_FACTURE_SOURCE, caisse: CAISSE_PAS_EN_BASE, entreesDeLaCaisseIncompletes: null, entreesDeLaDas2Incompletes: null, entreesDesRapprochementsIncompletes: null,
-    entreesDeLaRepriseDesBiensIncompletes: null, inventaire: { etat: 'sans_objet' }, assuranceMaladie: null, ...o,
+    entreesDeLaRepriseDesBiensIncompletes: null, entreesDesCumulsApresLaValidationIncompletes: null, inventaire: { etat: 'sans_objet' }, assuranceMaladie: null, ...o,
   }
 }
 
@@ -1086,6 +1091,27 @@ describe('pointsDeLaChecklist : la reprise des immobilisations (IMMO-Q1, IMMO-Q2
     expect(point({ ...d, entreesDeLaRepriseDesBiensIncompletes: 'le registre : 1 lu sur 2' }, 'amortissements-repris-en-ecart')?.nb).toBe(0)
     expect(point({ ...repris, aNouveaux: [], ouverture: null }, 'amortissements-repris-en-ecart')?.nb).toBe(0)
     expect(point(d, 'amortissements-repris-en-ecart', { ...CONTEXTE, anneesValidees: [2025], frontiere: '2025-12-31' })?.nb).toBe(0)
+  })
+
+  // BIENREPRIS4-Q1 (A) : le cumul d'un bien oublié à la reprise, inscrit après la validation de 2025, confronté au compte 28 à la
+  // frontière (lib/cumulsApresLaValidationConfrontes.ts, ses cas chiffrés à côté). Le fauteuil de la reprise (4 800 €, cinq ans depuis
+  // le 15/03/2022) porte le cumul de son ancien tableau, 3 500 € au 31/12/2025 ; la balance reprise portait 2 690,63 € à son 281540,
+  // et aucune dotation de 2025 n'a été passée : 809,37 € d'écart.
+  it('BIENREPRIS4-Q1 (A) : dit l’écart du cumul d’un bien oublié avec le compte 28, en attention ; muet baissé et en partie', () => {
+    const oublie = { ...FAUTEUIL, cumul_repris: 3500, cumul_repris_au: '2025-12-31' }
+    const d = { ...repris, immobilisations: [oublie], aNouveaux: [amortissement('281540', 2690.63)] }
+    const valide = { ...CONTEXTE, anneesValidees: [2025], frontiere: '2025-12-31' }
+    drapeauDuBienOublie.leve = true
+    const p = point(d, 'cumuls-apres-la-validation-en-ecart', valide)
+    expect(p).toMatchObject({ nb: 1, severite: 'attention', cible: 'immobilisations' })
+    expect(p?.detail).toContain(`281540 (« Fauteuil fictif ») : registre ${formatMoney(3500)}, compte aux écritures ${formatMoney(2690.63)}, écart ${formatMoney(809.37)} (le compte 28 en dessous)`)
+    // Muet sur une lecture partielle de ses entrées, ou des sorties.
+    expect(point({ ...d, entreesDesCumulsApresLaValidationIncompletes: 'le brouillon : 1 lu sur 2' }, 'cumuls-apres-la-validation-en-ecart', valide)?.nb).toBe(0)
+    expect(point({ ...d, sorties: null }, 'cumuls-apres-la-validation-en-ecart', valide)?.nb).toBe(0)
+    // Aucun chiffre ne change : la confrontation d'IMMO-Q1 reste muette une fois la reprise validée.
+    expect(point(d, 'amortissements-repris-en-ecart', valide)?.nb).toBe(0)
+    drapeauDuBienOublie.leve = false
+    expect(point(d, 'cumuls-apres-la-validation-en-ecart', valide)?.nb).toBe(0)
   })
 
   it('ne dit pas « justificatif supprimé » d’un bien repris inscrit sans pièce ; d’un bien acquis depuis, si', () => {

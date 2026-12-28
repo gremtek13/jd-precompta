@@ -198,7 +198,10 @@ const ATTENDUES = {
   // Et le 28/12/2026 (IJ-GAINS-Q1 (A)) : le point `indemnites-journalieres-en-gains-divers` (lib/indemnitesJournalieresEnGainsDivers.ts)
   // entre après celui des indemnités journalières à vérifier. Ce point retiré du rendu, l'empreinte d'avant revient à l'octet
   // (33ea7281…) : rien d'autre n'a changé.
-  checklist: '4ce0bae682445d2753204d7e1e84189f945c3717a65ab04e13ea9804705c0f64',
+  // Et le 28/12/2026 (BIENREPRIS4-Q1 (A)) : le point `cumuls-apres-la-validation-en-ecart` (lib/cumulsApresLaValidationConfrontes.ts)
+  // entre après ceux de la reprise des immobilisations, à zéro (le drapeau de la n° 142 baissé). Ce point retiré du rendu,
+  // l'empreinte d'avant revient à l'octet (4ce0bae6…) : rien d'autre n'a changé.
+  checklist: '3480f26239053a38d96759399017dfd34c1f26a06f8a2a2f7169269ba4603980',
   // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
   // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
   // Et le 04/12/2026 : les messages qui comptent s'accordent avec leur nombre (lib/pluriel.ts) ; l'empreinte d'avant : b2c955c4….
@@ -328,7 +331,7 @@ function releve(): Record<keyof typeof ATTENDUES, string> {
       declarationsTva: [], declarationsPartielles: false, facturesEmises, transmissions: [], jumellesPartielles: false,
       facturesSources: ventes.sources, info: null, infoInconnue: null, anneesCloturees: [], ouverture: null, ouvertureIncomplete: null,
       aNouveaux: [], soldesReportes: [], entreesDeLOuvertureIncompletes: null, ventesFacturees: lectureDuReleve, caisse: a.caisseLue,
-      entreesDeLaCaisseIncompletes: null, entreesDeLaDas2Incompletes: null, entreesDesRapprochementsIncompletes: null, entreesDeLaRepriseDesBiensIncompletes: null, inventaire: { etat: 'sans_objet' },
+      entreesDeLaCaisseIncompletes: null, entreesDeLaDas2Incompletes: null, entreesDesRapprochementsIncompletes: null, entreesDeLaRepriseDesBiensIncompletes: null, entreesDesCumulsApresLaValidationIncompletes: null, inventaire: { etat: 'sans_objet' },
       assuranceMaladie: { lu: luControles, releveComplet: true }, bordereauxDeposes: null, numerosDeSecuriteSociale: null, facturesHorsPlateforme: null, libellesARegenererEnSante: null, franchise: null, fichesHorsDeFrance: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, partsDesBiens: PARTS_DES_BIENS_DES_CONTROLES_ABSENTES, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: SORTIES_ABSENTES, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET,
     }, {
       assujettiTva: false, periodiciteTva: 'mensuelle', statutTva: null, modele: MODELE, frontiere: null, anneesValidees: [],

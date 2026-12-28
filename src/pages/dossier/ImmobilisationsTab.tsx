@@ -11,7 +11,7 @@ import {
 } from '../../lib/amortissements'
 import { CUMUL_REPRIS_PREVU, champsDuCumulRepris, phraseDuCumulRepris, refusCumulRepris, refusDuCumulFige, refusDuCumulReprisAu } from '../../lib/cumulRepris'
 import {
-  bienInscritApresLaValidation, ceQueFaitLInscriptionApresLaValidation, ceQueNeFaitPasLInscriptionApresLaValidation,
+  bienInscritApresLaValidation, ceQueFaitLInscriptionApresLaValidation, ceQueNeFaitPasLInscriptionApresLaValidation, cumulASaisirApresLaValidation,
   champsDuCumulApresLaValidation, dateDuCumulApresLaValidation, refusDuBienReprisApresLaValidation,
 } from '../../lib/bienReprisApresLaValidation'
 import { PHRASE_DE_L_INSCRIPTION_AU_REGISTRE } from '../../lib/inscriptionAuRegistre'
@@ -1087,6 +1087,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
                       />
                     </label>
                   </div>
+                  <p className="muted">{cumulASaisirApresLaValidation(cumulApresLaValidation)}</p>
                   <p className="muted" data-bien-repris-apres-la-validation>{ceQueFaitLInscriptionApresLaValidation(cumulApresLaValidation)}</p>
                   <p className="muted">{ceQueNeFaitPasLInscriptionApresLaValidation(ouverture, cumulApresLaValidation)}</p>
                 </>

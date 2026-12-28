@@ -359,6 +359,11 @@ export async function lireLaChecklist(
       const partielle = [lectureImmobilisations, lectureNatures, lectureANouveaux].find((l) => !l.complete)
       return partielle === undefined ? null : partielle.motif ?? 'lecture incomplète'
     })(),
+    // Et, pour le cumul d'un bien oublié à la reprise confronté au compte 28 (BIENREPRIS4-Q1 (A)), le brouillon aussi.
+    entreesDesCumulsApresLaValidationIncompletes: (() => {
+      const partielle = [lectureImmobilisations, lectureNatures, lectureANouveaux, lectureEcritures].find((l) => !l.complete)
+      return partielle === undefined ? null : partielle.motif ?? 'lecture incomplète'
+    })(),
     ventesFacturees,
     ventesIncompletes: ventesFacturees?.etat === 'incomplete' ? ventesFacturees.motif : null,
     caisse: lectureCaisse,
