@@ -673,7 +673,9 @@ function DetailDeLaLigne({
     : refusDuFichier(donneesDuFichier(pourJuger, { denomination_imprimee: denomination },
       { matricule, plateforme: offre.genre !== 'aucune' ? declaration.plateforme : active?.plateforme ?? '' }, new Date()))
   const refus = saisie ? refusDeclaration(saisie, contexteDeLaDeclaration(lu, dossierId, aujourdHui)) : null
-  const tableau = calcul.contenu ? tableauDuContenu(objet, calcul.contenu, lu) : null
+  // Une période à cheval sur deux régimes ne montre aucun contenu ni son détail à télécharger : calculé sous le seul régime
+  // de son premier jour, il dirait faux, et rien ne la déclare d'ici (EREP-COUV-Q1 (A)).
+  const tableau = calcul.contenu && ligne.resume.code !== 'a_cheval' ? tableauDuContenu(objet, calcul.contenu, lu) : null
   const refusAffiches = calcul.refus.filter((r) => r.cle !== 'rien_a_declarer')
   const ecartees = ecarteesEnMots(calcul, lu)
   const refEtape = useRef<HTMLDivElement>(null)

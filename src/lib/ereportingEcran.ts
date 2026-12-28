@@ -18,7 +18,7 @@ import {
   type EtatObligation, type FrequenceEreporting, type ObjetEreporting, type PeriodeEreporting,
 } from './periodesEreporting'
 import {
-  libelleDuRegime, regimeEnVigueur, regimeEstLeStatutDuDossier, regimeProposeDuDossier, regimesActifs, rythme,
+  libelleDuRegime, memeRegime, regimeEnVigueur, regimeEstLeStatutDuDossier, regimeProposeDuDossier, regimesActifs, rythme,
   type LigneDeRegime, type SaisieRegime,
 } from './regimesEreporting'
 import type {
@@ -141,22 +141,35 @@ export function periodeDesBornes(debut: string, fin: string): PeriodeEreporting 
   return null
 }
 
+/** La fréquence d'un objet sous ce régime confirmé ; sans régime, celle que le statut d'aujourd'hui propose. */
+function frequenceDeLObjet(
+  objet: ObjetEreporting, r: Pick<LigneDeRegime, 'frequence_transactions' | 'frequence_paiements'> | null, dossier: DossierEreporting,
+): FrequenceEreporting | null {
+  if (r != null) return objet === 'paiements' ? r.frequence_paiements : r.frequence_transactions
+  const proposee = regimeProposeDuDossier(dossier, null)
+  if (proposee == null) return null
+  return (objet === 'paiements' ? proposee.frequence_paiements : proposee.frequence_transactions) as FrequenceEreporting | null
+}
+
 /**
  * LES PÉRIODES D'UN OBJET, de la plus récente à la plus ancienne : le calendrier de chaque régime, sur les jours où il
  * vaut — un régime confirmé change de fréquence à son jour de départ, et une période n'est comptée que dans le régime de
  * son premier jour —, avant le premier régime confirmé celui que le statut d'aujourd'hui propose ; plus les périodes déjà
  * déclarées, quelle que soit leur fréquence. Aucune avant le 1er septembre 2027.
+ *
+ * LES JOURS QU'AUCUNE PÉRIODE NE COUVRAIT (EREP-COUV-Q1 (A), réponse du cabinet du 27/12/2026) : un régime confirmé au
+ * 15 octobre, par mois après la décade, laissait les jours du 21 au 31 octobre hors de toute période — la décade du 11 au
+ * 20 finit avant, le premier mois du nouveau régime commence le 1er novembre —, et une vente du 25 octobre n'était ni
+ * déclarable ni dite. La période de la NOUVELLE fréquence qui contient le jour du changement sans commencer ce jour-là
+ * s'ajoute donc à la liste ; elle est à cheval sur deux régimes, que la base refuse de déclarer
+ * (`regime_change_dans_la_periode`) : sa ligne le dit « à cheval, à trancher » (`resumeDeLaLigne`), sans aucun geste
+ * (`offreDeDeclaration`).
  */
 export function periodesDeLObjet(
   objet: ObjetEreporting, s: Pick<SourcesEreporting, 'regimes' | 'declarations'>, dossier: DossierEreporting, aujourdHui: string,
 ): PeriodeEreporting[] {
   const actifs = regimesActifs(s.regimes.lignes, dossier.id)
-  const frequenceDe = (r: Pick<LigneDeRegime, 'frequence_transactions' | 'frequence_paiements'> | null): FrequenceEreporting | null => {
-    if (r != null) return objet === 'paiements' ? r.frequence_paiements : r.frequence_transactions
-    const proposee = regimeProposeDuDossier(dossier, null)
-    if (proposee == null) return null
-    return (objet === 'paiements' ? proposee.frequence_paiements : proposee.frequence_transactions) as FrequenceEreporting | null
-  }
+  const frequenceDe = (r: Pick<LigneDeRegime, 'frequence_transactions' | 'frequence_paiements'> | null) => frequenceDeLObjet(objet, r, dossier)
   const segments: { debut: string; fin: string | null; frequence: FrequenceEreporting | null }[] = []
   if (actifs.length === 0 || actifs[0].depuis > DEBUT_EREPORTING_PME) {
     segments.push({ debut: DEBUT_EREPORTING_PME, fin: actifs[0] ? ajouterJours(actifs[0].depuis, -1) : null, frequence: frequenceDe(null) })
@@ -165,18 +178,50 @@ export function periodesDeLObjet(
     debut: r.depuis, fin: actifs[i + 1] ? ajouterJours(actifs[i + 1].depuis, -1) : null, frequence: frequenceDe(r),
   }))
   const parDebut = new Map<string, PeriodeEreporting>()
-  for (const segment of segments) {
-    if (segment.frequence == null) continue
-    for (const p of calendrierEreporting(segment.frequence, aujourdHui) ?? []) {
+  segments.forEach((segment, i) => {
+    if (segment.frequence == null) return
+    const calendrier = calendrierEreporting(segment.frequence, aujourdHui) ?? []
+    for (const p of calendrier) {
       if (p.debut >= segment.debut && (segment.fin == null || p.debut <= segment.fin)) parDebut.set(`${p.debut}|${p.fin}`, p)
     }
-  }
+    // La fréquence change à ce jour : la période de la nouvelle qui le contient, commencée avant lui (EREP-COUV-Q1 (A)).
+    if (i > 0 && segments[i - 1].frequence !== segment.frequence) {
+      const aCheval = calendrier.find((p) => p.debut < segment.debut && segment.debut <= p.fin)
+      if (aCheval != null) parDebut.set(`${aCheval.debut}|${aCheval.fin}`, aCheval)
+    }
+  })
   for (const d of s.declarations.lignes) {
     if (d.dossier_id !== dossier.id || d.objet !== objet) continue
     const p = periodeDesBornes(d.periode_debut, d.periode_fin)
     if (p != null) parDebut.set(`${p.debut}|${p.fin}`, p)
   }
   return [...parDebut.values()].sort((a, b) => (a.debut < b.debut ? 1 : a.debut > b.debut ? -1 : a.fin < b.fin ? 1 : -1))
+}
+
+/**
+ * LE RÉGIME CONFIRMÉ QUI COMMENCE AU MILIEU DE LA PÉRIODE — après son premier jour, au plus tard son dernier : la période
+ * est à cheval sur deux régimes (EREP-COUV-Q1 (A)). Sous un régime confirmé à son premier jour, dès qu'un régime qui
+ * déclare autrement commence dedans (`memeRegime` ; le calcul le refuse aussi, `regime_change_dans_la_periode`) ; sans
+ * régime à son premier jour, quand le premier confirmé change la fréquence de l'objet que le statut proposait — sinon la
+ * période est celle du régime proposé, « à confirmer » comme hier. Nul sinon.
+ */
+export function changementDansLaPeriode(
+  objet: ObjetEreporting, periode: Pick<PeriodeEreporting, 'debut' | 'fin'>, s: Pick<SourcesEreporting, 'regimes'>,
+  dossier: DossierEreporting,
+): LigneDeRegime | null {
+  const actifs = regimesActifs(s.regimes.lignes, dossier.id)
+  const auDebut = actifs.filter((r) => r.depuis <= periode.debut).at(-1) ?? null
+  const dedans = actifs.filter((x) => x.depuis > periode.debut && x.depuis <= periode.fin)
+  if (auDebut == null) {
+    const premier = dedans[0]
+    return premier != null && frequenceDeLObjet(objet, premier, dossier) !== frequenceDeLObjet(objet, null, dossier) ? premier : null
+  }
+  let enVigueur = auDebut
+  for (const r of dedans) {
+    if (!memeRegime(r, enVigueur)) return r
+    enVigueur = r
+  }
+  return null
 }
 
 // ── Une ligne de la fenêtre : un objet, une période ─────────────────────────────────────────────────────────────────
@@ -187,7 +232,7 @@ export interface ResumeDeLaLigne {
   code:
     | 'declaree_a_jour' | 'declaree_a_rectifier' | 'declaree_indeterminee'
     | 'rien_a_declarer' | 'a_declarer' | 'en_retard' | 'en_cours' | 'regime_a_confirmer' | 'regime_a_reconfirmer'
-    | 'a_verifier' | 'a_completer' | 'hors_du_champ'
+    | 'a_verifier' | 'a_completer' | 'hors_du_champ' | 'a_cheval'
   libelle: string
   ton: TonDeLigne
   /** Ce qui l'explique, en une phrase ; nul quand le libellé suffit. */
@@ -210,10 +255,18 @@ export interface LigneDePeriode {
 
 const REFUS_QUI_FONT_VERIFIER: readonly string[] = ['achat_a_verifier', 'achat_avec_tva', 'fiche_a_revoir']
 
-/** Ce qu'une période dit d'elle-même dans la liste : déclarée (et à jour ou non), ou ce qui reste à faire. */
+/** Une période à cheval sur deux régimes, dite telle, que rien ne déclare d'ici (EREP-COUV-Q1 (A)). */
+export function phraseDeLaPeriodeACheval(changement: Pick<LigneDeRegime, 'depuis' | 'statut_tva' | 'article_exoneration' | 'frequence_transactions'>): string {
+  return `Le régime « ${libelleDuRegime(changement)} » est confirmé à partir du ${formatDate(changement.depuis)}, au milieu de la `
+    + 'période : une période à cheval sur deux régimes ne se déclare pas ici, les sources publiques ne disant pas comment. Ses '
+    + 'opérations restent dans la liste, sans geste. À trancher par le cabinet.'
+}
+
+/** Ce qu'une période dit d'elle-même dans la liste : déclarée (et à jour ou non), ou ce qui reste à faire. `aCheval`, le
+ * régime confirmé qui commence au milieu de la période (`changementDansLaPeriode`), passé par l'appelant : nul sinon. */
 export function resumeDeLaLigne(
   periode: PeriodeEreporting, calcul: DeclarationEreporting<ContenuDuCalcul>, active: DeclarationEreportingHorsApplication | null,
-  etat: EtatDeLaDeclaration | null, aujourdHui: string,
+  etat: EtatDeLaDeclaration | null, aujourdHui: string, aCheval: LigneDeRegime | null,
 ): ResumeDeLaLigne {
   if (active != null && etat != null) {
     const le = formatDate(active.cree_le)
@@ -230,6 +283,13 @@ export function resumeDeLaLigne(
     }
   }
   const cles = calcul.refus.map((r) => r.cle as string)
+  // À cheval sur deux régimes : dit avant tout le reste, même en cours — rien ne la déclarera d'ici (EREP-COUV-Q1 (A)).
+  if (aCheval != null) {
+    return {
+      code: 'a_cheval', libelle: 'À cheval, à trancher', ton: 'attention',
+      detail: calcul.refus.find((r) => r.cle === 'regime_change_dans_la_periode')?.message ?? phraseDeLaPeriodeACheval(aCheval),
+    }
+  }
   if (cles.includes('periode_en_cours')) {
     return { code: 'en_cours', libelle: 'Période en cours', ton: 'neutre', detail: calcul.refus.find((r) => r.cle === 'periode_en_cours')?.message ?? null }
   }
@@ -275,7 +335,8 @@ export function ligneDePeriode(
   const etat = active == null ? null : etatDeLaDeclaration(active, calcul, {
     regimes: s.regimes, ecarts: s.ecarts, fiches: s.fiches, encaissements: s.encaissements,
   })
-  return { objet, periode, calcul, chaine, active, etat, resume: resumeDeLaLigne(periode, calcul, active, etat, aujourdHui) }
+  const aCheval = changementDansLaPeriode(objet, periode, s, dossier)
+  return { objet, periode, calcul, chaine, active, etat, resume: resumeDeLaLigne(periode, calcul, active, etat, aujourdHui, aCheval) }
 }
 
 /** Les lignes de chaque objet : ses périodes, de la plus récente à la plus ancienne. À n'appeler que sur des lectures
@@ -290,7 +351,7 @@ export function lignesDeLEreporting(s: SourcesEreporting, dossier: DossierErepor
 
 /** Ce qu'une ligne a encore à faire, pour la pastille de l'objet : une période à déclarer, en retard ou à rectifier. */
 export function ligneAFaire(l: LigneDePeriode): boolean {
-  return ['a_declarer', 'en_retard', 'declaree_a_rectifier', 'a_verifier', 'a_completer', 'regime_a_confirmer', 'regime_a_reconfirmer']
+  return ['a_declarer', 'en_retard', 'declaree_a_rectifier', 'a_verifier', 'a_completer', 'regime_a_confirmer', 'regime_a_reconfirmer', 'a_cheval']
     .includes(l.resume.code)
 }
 
@@ -391,6 +452,8 @@ export type OffreDeDeclaration =
  * blanc, et ce qu'elle devient est une question au cabinet.
  */
 export function offreDeDeclaration(l: LigneDePeriode): OffreDeDeclaration {
+  // À cheval sur deux régimes : la base la refuse, aucun geste ne s'offre (EREP-COUV-Q1 (A)).
+  if (l.resume.code === 'a_cheval') return { genre: 'aucune', pourquoi: l.resume.detail }
   const declarable = l.calcul.etat === 'a_declarer' && l.calcul.refus.length === 0
   if (l.active == null) {
     return declarable ? { genre: 'initiale' } : { genre: 'aucune', pourquoi: null }
