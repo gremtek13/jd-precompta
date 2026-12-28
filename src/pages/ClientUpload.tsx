@@ -786,7 +786,7 @@ export default function ClientUpload() {
 
       {/* Le dépôt en tête (relecture à 390 px, 04/12/2026) : sur le téléphone, le praticien vient d'abord déposer ; les pièces
           jointes écartées, repliées, et ce qu'il reste à envoyer viennent après. */}
-      {ECARTEES_DU_CLIENT_EXPORTEES && dossierEntier && <PiecesJointesEcarteesClient lecture={ecartees} adresse={adresseCollecte} />}
+      {ECARTEES_DU_CLIENT_EXPORTEES && dossierEntier && <PiecesJointesEcarteesClient lecture={ecartees} adresse={adresseCollecte} renvoi={renvoiDuBordereau} />}
 
       {porteeIllisible !== null && (
         <p className="error-text" role="alert" title={porteeIllisible} style={{ marginBottom: 14 }}>{typo(phraseDeLaPorteeIllisible())}</p>

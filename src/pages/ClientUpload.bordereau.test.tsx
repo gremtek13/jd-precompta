@@ -26,6 +26,8 @@ const faux = vi.hoisted(() => ({
   lus: [] as string[],
   // La case « Banque » que `droits_sur_le_dossier` rend, par dossier ; absente, une erreur de la base.
   droitsBase: {} as Record<string, { ventes: boolean; banque: boolean } | undefined>,
+  // Les pièces jointes écartées que la base rend à la carte (mes-pieces-liste#1) : aucune d'emblée.
+  ecartees: [] as { jour: string; raison: string; octets: number | null }[],
 }))
 
 // Le drapeau du refus d'un numéro de sécurité sociale lu (PATIENT-DOC-Q1 (A)), joué dans ses deux états par un accesseur.
@@ -77,6 +79,9 @@ vi.mock('../lib/supabase', () => ({
           const droits = faux.droitsBase[args?.p_dossier_id ?? '']
           return Promise.resolve(droits ? { data: droits, error: null } : { data: null, error: { message: 'refusé' } }).then(suite, echec)
         }
+        if (nom === 'pieces_jointes_ecartees_du_client') {
+          return Promise.resolve({ data: faux.ecartees, error: null, count: null, status: 200, statusText: '' }).then(suite, echec)
+        }
         return Promise.resolve({ data: [], error: null, count: null, status: 200, statusText: '' }).then(suite, echec)
       },
     }),
@@ -105,7 +110,7 @@ async function monter() {
 beforeEach(() => {
   drapeauDesNumeros.leve = false
   Object.assign(faux, {
-    dossier: 'dossier-a', codes: {}, paiements: {}, facture: {}, portes: {}, lus: [],
+    dossier: 'dossier-a', codes: {}, paiements: {}, facture: {}, portes: {}, lus: [], ecartees: [],
     droitsBase: { 'dossier-a': { ventes: false, banque: true }, 'dossier-b': { ventes: false, banque: true } },
   })
 })
@@ -244,6 +249,33 @@ describe('ClientUpload — le renvoi à « Ma banque » suit le module et la cas
     faux.droitsBase = {}
     monterSous(MODULES_OPTIONNELS)
     await waitFor(() => expect(ligne()?.textContent).toBe(typo(LIGNE_DU_BORDEREAU_SANS_MA_BANQUE)))
+  })
+})
+
+// MES-PIECES-LISTE#1 (relecture adverse du 26/12/2026) : la carte des pièces jointes écartées, sur le même écran, renvoyait à
+// « Ma banque » sans condition ; elle suit désormais la règle de la ligne (`renvoiDuBordereau`). Données FICTIVES.
+describe('ClientUpload — la carte des pièces jointes écartées suit la règle de la ligne', () => {
+  const carte = () => document.querySelector('.pieces-jointes-ecartees')?.textContent ?? ''
+  function monterSous(ouverts: readonly (typeof MODULES_OPTIONNELS)[number][]) {
+    render(
+      <ModulesFournis etat={{ etat: 'lus', ouverts }}>
+        <MemoryRouter><ClientUpload key={faux.dossier} /></MemoryRouter>
+      </ModulesFournis>,
+    )
+  }
+
+  it('le module fermé : la carte d’un bordereau ne nomme pas la section ; ouvert et la case relue, elle la nomme', async () => {
+    faux.codes['dossier-a'] = '86.90E'
+    faux.ecartees = [{ jour: '2026-12-01', raison: 'bordereau', octets: 4120 }]
+    monterSous(MODULES_OPTIONNELS.filter((m) => m !== 'assurance_maladie'))
+    await waitFor(() => expect(ligne()?.textContent).toBe(typo(LIGNE_DU_BORDEREAU_SANS_MA_BANQUE)))
+    await waitFor(() => expect(carte()).toContain('bordereau'))
+    expect(carte()).not.toContain('Facturé à')
+    expect(carte()).toContain(typo('demande-lui d’ouvrir « Ma banque »'))
+    cleanup()
+    monterSous(MODULES_OPTIONNELS)
+    await waitFor(() => expect(ligne()?.textContent).toBe(typo(LIGNE_DU_BORDEREAU_DANS_MES_PIECES)))
+    await waitFor(() => expect(carte()).toContain('Facturé à'))
   })
 })
 
