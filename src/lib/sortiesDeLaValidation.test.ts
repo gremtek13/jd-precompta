@@ -33,7 +33,7 @@ const LUES = (sorties: readonly SortieEnBase[] = [SORTIE]) => ({ etat: 'lues' as
 
 const composee = (sortie = SORTIE) => ecritureDeLaSortie({
   sortie: sortieAJugerDeLaLigne(BIEN, sortie), libelleDuBien: BIEN.libelle, compteImmobilisation: '218300', mode: 'tresorerie',
-  ouverture: null, aujourdhui: '2027-03-01',
+  ouverture: null, frontiere: null, aujourdhui: '2027-03-01',
   comptes: { dotations_amortissements: '681100', exploitant: '108000', valeur_des_immobilisations_cedees: '657000', produits_des_cessions: '757000', creances_sur_cessions: '462000' },
 }).lignes!
 const ecrites = (lignes = composee(), o: Partial<EcritureBrouillon> = {}): EcritureBrouillon[] =>

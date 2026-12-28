@@ -662,7 +662,7 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
   for (const sortie of sortiesPlantees) {
     const bien = a.immobilisations.find((b) => b.id === sortie.immobilisation_id)!
     const etat = etatDeLaSortieEcrite({
-      sortie, bien, compteImmobilisation: NATURE_MATERIEL.compte_immobilisation, mode: MODELE.mode, ouverture: OUVERTURE, aujourdhui: FIN,
+      sortie, bien, compteImmobilisation: NATURE_MATERIEL.compte_immobilisation, mode: MODELE.mode, ouverture: OUVERTURE, frontiere: null, aujourdhui: FIN,
       plan: PLAN_DES_SORTIES, lignesDesSorties: [], dotationsDuBien: [],
     })
     const lignesDeLaSortie = ecrituresAEnvoyer(etat)
@@ -690,7 +690,7 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
     mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(lignesMelangees),
   }
   const concordance = concordance2035(declaration, brouillonMelange, contexteConcordance, null,
-    o.sorties === undefined ? SORTIES_ABSENTES_DE_LA_CONCORDANCE : sortiesDeLaConcordance(sortiesLues, immobilisations, PLAN_DES_SORTIES))
+    o.sorties === undefined ? SORTIES_ABSENTES_DE_LA_CONCORDANCE : sortiesDeLaConcordance(sortiesLues, immobilisations, PLAN_DES_SORTIES, null))
   const lectureDesSources = { dossierId: D, etat: 'lue' as const, sources: sourcesEcritures }
   const facturesEmises = factures.map((f) => ({ ...f, emetteur_siret: null, superpdp_invoice_id: null }))
   const controlesReleves: ControleReleveBancaire[] = [...releve.controles].map(([nom, k], i) => ({

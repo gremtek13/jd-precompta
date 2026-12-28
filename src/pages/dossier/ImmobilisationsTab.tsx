@@ -374,7 +374,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
     if (!sortie || ecrituresSortiesLues === null || gestesDeSortieRetenus) return null
     return etatDeLaSortieEcrite({
       sortie, bien, compteImmobilisation: compteDeLaNature(bien.nature_id, natureParId),
-      mode, ouverture, aujourdhui: aujourdHuiAParis(), plan, lignesDesSorties: ecrituresSortiesLues,
+      mode, ouverture, frontiere, aujourdhui: aujourdHuiAParis(), plan, lignesDesSorties: ecrituresSortiesLues,
       dotationsDuBien: ecrituresDotations.filter((e) => e.immobilisation_id === bien.id),
     })
   }

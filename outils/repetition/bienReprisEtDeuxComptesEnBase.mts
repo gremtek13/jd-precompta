@@ -339,7 +339,7 @@ async function ecran(d: string, an: number) {
   const concordance = concordance2035(declaration, lu.brouillon, {
     piecesValidees: new Set(m.validees.map((x) => x.id)), piecesImmobilisees: new Set(lu.immobilisations.flatMap((i) => (i.piece_id ? [i.piece_id] : []))),
     mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(lu.lignes),
-  }, lu.aNouveaux.reduce<string | null>((min, a) => (min === null || a.date < min ? a.date : min), null), sortiesDeLaConcordance(sorties, lu.immobilisations, PLAN_DES_SORTIES))
+  }, lu.aNouveaux.reduce<string | null>((min, a) => (min === null || a.date < min ? a.date : min), null), sortiesDeLaConcordance(sorties, lu.immobilisations, PLAN_DES_SORTIES, frontiereDeValidation(anneesValidees)))
   const sourcesVides = { piecesCitees: AUCUNE_PIECE_CITEE, dossierId: d, factures: [], lignes: [], encaissements: [], parts: [], mouvements: lu.lignes, exemplaires: [], reprises: [] }
   const etat = prealablesDeValidation({
     notesDeFrais: { etat: 'sans_objet' as const }, facturesDejaPayees: { etat: 'sans_objet' as const }, annee: an, anneeCourante: Number(AUJOURDHUI.slice(0, 4)), aujourdHui: AUJOURDHUI,
@@ -625,7 +625,7 @@ const FIN_2026_A = await anneeDuPraticien(A, 2026, PRINCIPAL_A, FIN_2025_A, [{ d
       const sortie = lu2.sorties.find((s) => s.id === (data as { id: string }).id)!
       const etat = etatDeLaSortieEcrite({
         sortie, bien: lu2.immobilisations.find((x) => x.id === bien.id)!, compteImmobilisation: compteDeLaNature(bien.nature_id, new Map(lu2.natures.map((n) => [n.id, n]))),
-        mode: MODELE.mode, ouverture: OUVERTURE_A, aujourdhui: AUJOURDHUI, plan: PLAN_DES_SORTIES, lignesDesSorties: [], dotationsDuBien: lu2.brouillon.filter((x) => x.immobilisation_id === bien.id),
+        mode: MODELE.mode, ouverture: OUVERTURE_A, frontiere: frontiereDeValidation(valides(lu2)), aujourdhui: AUJOURDHUI, plan: PLAN_DES_SORTIES, lignesDesSorties: [], dotationsDuBien: lu2.brouillon.filter((x) => x.immobilisation_id === bien.id),
       })
       const lignes = ecrituresAEnvoyer(etat)
       const i = lignes === null ? { ok: false, refus: `ne se compose pas (${JSON.stringify(etat).slice(0, 200)})` } : await rpc('ecrire_sortie_d_immobilisation', { p_sortie_id: sortie.id, p_ecritures: lignes })

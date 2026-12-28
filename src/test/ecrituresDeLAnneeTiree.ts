@@ -162,7 +162,7 @@ export function composer(graine: number, transformer: (a: AnneeTiree) => AnneeTi
     const bien = immobilisations.find((b) => b.id === s.immobilisation_id)!
     const e = ecritureDeLaSortie({
       sortie: sortieAJugerDeLaLigne(bien, s), libelleDuBien: bien.libelle, compteImmobilisation: NATURE.compte_immobilisation,
-      mode: 'tresorerie', ouverture: null, aujourdhui: AUJOURDHUI,
+      mode: 'tresorerie', ouverture: null, frontiere: null, aujourdhui: AUJOURDHUI,
       comptes: {
         dotations_amortissements: PLAN.dotations_amortissements, exploitant: PLAN.exploitant,
         valeur_des_immobilisations_cedees: PLAN.valeur_des_immobilisations_cedees!, produits_des_cessions: PLAN.produits_des_cessions!,
@@ -202,7 +202,7 @@ export function composer(graine: number, transformer: (a: AnneeTiree) => AnneeTi
   // Le retrait d'un bien : sa valeur vénale au débit de l'exploitant, face au 757 (BOI-BNC-BASE-30-10, § 90).
   for (const x of sortiesTirees) if (x.nature === 'retrait') exploitant -= c(x.prix)
   const concordance = concordance2035(declaration, brouillon, contexte(validees, immobilisations), null,
-    sortiesDeLaConcordance(sorties, immobilisations, PLAN))
+    sortiesDeLaConcordance(sorties, immobilisations, PLAN, null))
   return { a, categories, lignes, cotisations, immobilisations, validees, paiements, sorties, declaration, brouillon, concordance, restes, exploitant, sansEcriture, sortiesRefusees }
 }
 

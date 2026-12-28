@@ -22,7 +22,7 @@ import { rupturesPisteAudit } from '../../src/lib/pisteAudit'
 import { idsMouvementsJustifiesParLeReleve } from '../../src/lib/affectationBanque'
 import { exemplairesDesSources } from '../../src/lib/facturesSources'
 import { ligneDUneVenteFacturee, mouvementsClassesParEncaissements } from '../../src/lib/ecrituresVentesFactureesEcran'
-import { lireInstantane2035 } from '../../src/lib/validationExercice'
+import { frontiereDeValidation, lireInstantane2035 } from '../../src/lib/validationExercice'
 import { mettreEnFormePourAcd, REGLAGES_PROPOSES_ACD } from '../../src/lib/profilsDExport'
 import { chiffreDAffairesDesSources, jugerLaHausse } from '../../src/lib/hausseDuChiffreDAffaires'
 import { ECRITURES_LIBRES_ABSENTES } from '../../src/lib/ecrituresLibresDesExports'
@@ -282,7 +282,7 @@ console.log(`   paiements de l'assurance maladie non associés : ${sous(CHEF, `s
   const bien = lu.immobilisations.find((i) => i.id === S.bien)!
   const etat = etatDeLaSortieEcrite({
     sortie, bien, compteImmobilisation: lu.natures.find((n) => n.id === bien.nature_id)?.compte_immobilisation ?? null, mode: MODELE.mode,
-    ouverture: lu.aNouveaux.map((a) => a.date).sort()[0] ?? null, aujourdhui: '2026-12-15', plan: PLAN_DU_DOSSIER,
+    ouverture: lu.aNouveaux.map((a) => a.date).sort()[0] ?? null, frontiere: frontiereDeValidation(lu.exercices.map((e) => e.annee)), aujourdhui: '2026-12-15', plan: PLAN_DU_DOSSIER,
     lignesDesSorties: lu.brouillon.filter((e) => e.sortie_id === sortie.id), dotationsDuBien: lu.brouillon.filter((e) => e.immobilisation_id === bien.id),
   })
   const pmv = e26.declaration.plusEtMoinsValues

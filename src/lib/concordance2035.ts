@@ -6,7 +6,7 @@ import { nomDuVehicule } from './forfaitKilometrique'
 import { anneeDe, formatDate, formatMoney } from './format'
 import { libelleDeLaRecette } from './recettesDeCaisse'
 import { dateDeLExtourne, nomDeLEcritureLibre } from './ecrituresLibresDeLa2035'
-import { amortissementCumuleCentimes, rang360, refusDuCumulRepris, type BienAmortissable } from './amortissements'
+import { amortissementCumuleCentimes, rang360, refusDuCumulReprisSelon, type BienAmortissable } from './amortissements'
 import type { PlanComptable } from './planComptable'
 import { LIBELLES_DES_SORTIES, refusDeLaSortie, sortieAJugerDeLaLigne, type SortiesDuRegistre } from './sortieDImmobilisation'
 import type { SortieEnBase } from './sortieDImmobilisationEnBase'
@@ -260,20 +260,26 @@ export type SortiesDeLaConcordance =
     sorties: readonly SortieEnBase[]
     immobilisations: readonly (BienAmortissable & { id: string; libelle: string })[]
     comptes: { valeurNette: string | null; produits: string | null }
+    // La fin du dernier exercice validé, ou nulle : le cumul d'un bien oublié à la reprise, arrêté à elle ou avant, est le départ
+    // du plan, la n° 142 en base (BIENREPRIS2-Q1 (B), `refusDuCumulReprisSelon`).
+    frontiere: string | null
   }
 
 export const SORTIES_ABSENTES_DE_LA_CONCORDANCE: SortiesDeLaConcordance = Object.freeze({ etat: 'absentes' as const })
 
-/** Les sorties de la concordance, tirées de celles que la 2035 a reçues, du registre et du plan du dossier. */
+/** Les sorties de la concordance, tirées de celles que la 2035 a reçues, du registre et du plan du dossier, et la frontière des
+ *  exercices validés (`frontiereDeValidation`), sans valeur par défaut. */
 export function sortiesDeLaConcordance(
   sorties: SortiesDuRegistre,
   immobilisations: readonly (BienAmortissable & { id: string; libelle: string })[],
   plan: PlanComptable,
+  frontiere: string | null,
 ): SortiesDeLaConcordance {
   if (sorties.etat === 'absentes') return SORTIES_ABSENTES_DE_LA_CONCORDANCE
   return {
     etat: 'lues', sorties: sorties.sorties, immobilisations,
     comptes: { valeurNette: plan.valeur_des_immobilisations_cedees ?? null, produits: plan.produits_des_cessions ?? null },
+    frontiere,
   }
 }
 
@@ -282,15 +288,18 @@ export function sortiesDeLaConcordance(
  * la valeur nette du bien entier au 657 (débit, un effet négatif) et, pour un retrait, la valeur vénale au 757 (crédit). La règle de
  * `ecritureDeLaSortie` en trésorerie (lib/ecrituresDeLaSortie.ts : les amortissements pratiqués jusqu'à la veille, le moteur du
  * registre), confrontée à elle par concordance2035Sorties.test.ts. Nulle quand la sortie ne se compose pas (ses refus, un cumul
- * repris sans sa date, un compte du plan qui manque) ; vide pour une sortie d'avant l'ouverture, dans les à-nouveaux.
+ * repris sans sa date, un compte du plan qui manque) ; vide pour une sortie d'avant l'ouverture, dans les à-nouveaux. Le cumul d'un
+ * bien oublié à la reprise, arrêté à la frontière des exercices validés ou avant, se compose comme un autre, la n° 142 en base
+ * (BIENREPRIS2-Q1 (B)) ; la frontière sans valeur par défaut.
  */
 export function horsDesLignesDeLaSortie(
-  sortie: SortieEnBase, bien: BienAmortissable, ouverture: string | null, comptes: { valeurNette: string | null; produits: string | null },
+  sortie: SortieEnBase, bien: BienAmortissable, ouverture: string | null, frontiere: string | null,
+  comptes: { valeurNette: string | null; produits: string | null },
 ): Map<string, number> | null {
   const aJuger = sortieAJugerDeLaLigne(bien, sortie)
   if (refusDeLaSortie(aJuger) !== null) return null
   if (ouverture != null && sortie.date_sortie < ouverture) return new Map()
-  if (refusDuCumulRepris(bien, ouverture) !== null) return null
+  if (refusDuCumulReprisSelon(bien, ouverture, frontiere) !== null) return null
   const valeur = BigInt(Math.round(bien.valeur * 100))
   const nette = Number(valeur - amortissementCumuleCentimes(bien, rang360(sortie.date_sortie) - 1))
   const prix = sortie.nature === 'retrait' ? aJuger.prixCentimes! : 0
@@ -547,7 +556,7 @@ export function concordance2035(
       g.sortie = s
       g.bienDeLaSortie = bien
       g.attenduDeLaSortie = anneeDe(s.date_sortie) !== annee ? new Map()
-        : bien === null ? null : horsDesLignesDeLaSortie(s, bien, ouverture, lues.comptes)
+        : bien === null ? null : horsDesLignesDeLaSortie(s, bien, ouverture, lues.frontiere, lues.comptes)
     }
   }
   const produits = lues?.comptes.produits ?? null

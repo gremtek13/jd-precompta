@@ -410,7 +410,7 @@ export async function jouerLesCotisationsEtBiens(ctx: ContexteDesCotisationsEtBi
     const lu2b = lire()
     const etat = etatDeLaSortieEcrite({
       sortie, bien: lu2b.immobilisations.find((x) => x.id === bienId)!, compteImmobilisation: compteDeLaNature(bien.nature_id, new Map(lu2b.natures.map((n) => [n.id, n]))),
-      mode: modele.mode, ouverture: ctx.ouverture, aujourdhui: `${an + 1}-01-20`, plan, lignesDesSorties: [], dotationsDuBien: lu2b.brouillon.filter((x) => x.immobilisation_id === bienId),
+      mode: modele.mode, ouverture: ctx.ouverture, frontiere: frontiereDeValidation(valides(lu2b)), aujourdhui: `${an + 1}-01-20`, plan, lignesDesSorties: [], dotationsDuBien: lu2b.brouillon.filter((x) => x.immobilisation_id === bienId),
     })
     const lignes = ecrituresAEnvoyer(etat)
     if (lignes === null) { ctx.constat(`${etape} : l’écriture de la sortie ne se compose pas (${JSON.stringify(etat).slice(0, 200)})`); return sortie.id }

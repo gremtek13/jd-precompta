@@ -44,7 +44,7 @@ import { argumentsDuGeste, etatsDesVentesFacturees } from '../../src/lib/ecritur
 import { arrondirPourFormulaire } from '../../src/lib/cases2035'
 import { ECRITURES_LIBRES_ABSENTES } from '../../src/lib/ecrituresLibresDesExports'
 import { numeroterFec, referenceDUnePiece } from '../../src/lib/fec'
-import { demandeDeValidation, instantane2035 } from '../../src/lib/validationExercice'
+import { demandeDeValidation, frontiereDeValidation, instantane2035 } from '../../src/lib/validationExercice'
 import { pdfDUneFacture, PIECES_DE_DECEMBRE } from './fichiers.mts'
 import { FICHIER_DES_BORDEREAUX, lotsDeLExport, pdfDesBordereaux } from './bordereaux.mts'
 import { COMPTE_BANCAIRE, DOSSIER, NOM_DU_DOSSIER, PLAN_DU_DOSSIER, PREFIXE, champsDuFec, conditionsDuDossier, ecranDeValidation, lireLeDossier, moteurs, type Lu } from './commun.mts'
@@ -709,7 +709,7 @@ const DEBUT_D_ACTIVITE = '2019-03-01'
   const ouverture = apres.aNouveaux.map((a) => a.date).sort()[0] ?? null
   const etat = etatDeLaSortieEcrite({
     sortie, bien, compteImmobilisation: apres.natures.find((n) => n.id === bien.nature_id)?.compte_immobilisation ?? null, mode: MODELE.mode,
-    ouverture, aujourdhui: '2026-12-15', plan: PLAN_DU_DOSSIER, lignesDesSorties: apres.brouillon.filter((e) => e.sortie_id === sortie.id),
+    ouverture, frontiere: frontiereDeValidation(apres.exercices.map((e) => e.annee)), aujourdhui: '2026-12-15', plan: PLAN_DU_DOSSIER, lignesDesSorties: apres.brouillon.filter((e) => e.sortie_id === sortie.id),
     dotationsDuBien: apres.brouillon.filter((e) => e.immobilisation_id === bien.id),
   })
   const lignes = ecrituresAEnvoyer(etat)

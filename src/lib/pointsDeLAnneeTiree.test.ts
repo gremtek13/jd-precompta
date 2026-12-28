@@ -73,7 +73,7 @@ function ouvrir(k: Composition): { brouillon: EcritureBrouillon[]; aNouveaux: AN
 function entrees(k: Composition, absents: readonly LigneBancaire[] = []) {
   const { brouillon, aNouveaux } = ouvrir(k)
   const concordance = concordance2035(k.declaration, brouillon, contexte(k.validees, k.immobilisations), null,
-    sortiesDeLaConcordance(k.sorties, k.immobilisations, PLAN))
+    sortiesDeLaConcordance(k.sorties, k.immobilisations, PLAN, null))
   // Le relevé de l'exercice, contrôlé MOIS PAR MOIS, un fichier par mois qui porte des mouvements, la suite des soldes partie de
   // zéro à l'ouverture (« banque-au-releve » confronte le 512 au dernier, « releves-en-rupture » juge la suite) ; chaque
   // mouvement porte le nom du fichier de son mois, comme l'import le garde.

@@ -327,7 +327,7 @@ describe('les trois fonctions du 07 au 10/12/2026 dans le dossier (6.8)', () => 
     if (!jugement.sortie) throw new Error('la sortie se refuse')
     const sortie = { id: S.id, dossier_id: 'd', immobilisation_id: bien.id, modifiee_le: '2026-12-10T00:00:00Z', ...colonnesDeLaSortie(jugement.sortie, null) }
     const plan = { ...PLAN, ...Object.fromEntries(ROLES_DE_LA_SORTIE.map((r) => [r.role, r.compteDefaut])) }
-    const etat = etatDeLaSortieEcrite({ sortie, bien, compteImmobilisation: NATURE_MATERIEL.compte_immobilisation, mode: 'tresorerie', ouverture: '2025-01-01', aujourdhui: '2026-12-15', plan, lignesDesSorties: [], dotationsDuBien: [] })
+    const etat = etatDeLaSortieEcrite({ sortie, bien, compteImmobilisation: NATURE_MATERIEL.compte_immobilisation, mode: 'tresorerie', ouverture: '2025-01-01', frontiere: null, aujourdhui: '2026-12-15', plan, lignesDesSorties: [], dotationsDuBien: [] })
     if (etat.etat !== 'a_ecrire') throw new Error(`l'écriture de la sortie : ${etat.etat}`)
     const montant = (compte: string, sens: string) => Math.round(etat.lignes.filter((l) => l.compte === compte && l.sens === sens).reduce((t, l) => t + l.montant, 0) * 100)
     const m = dit(/jusqu’à la veille \(681100, \*\*([\d ]+,\d\d) €\*\*\), l’amortissement repris \(281540, ([\d ]+,\d\d) €\), la valeur nette au \*\*657000\*\*\s+\(\*\*([\d ]+,\d\d) €\*\*\), le bien soldé \(215400, ([\d ]+,\d\d) €\)/)

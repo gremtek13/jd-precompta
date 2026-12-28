@@ -119,7 +119,7 @@ describe('la preuve chiffrée : la ligne des dotations de 2023 au brouillon éga
     expect(ch).toBe(2_500)
     const sortie = ecritureDeLaSortie({
       sortie: sortieAJugerDeLaLigne(VEHICULE, SORTIE), libelleDuBien: VEHICULE.libelle, compteImmobilisation: NATURE.compte_immobilisation,
-      mode: 'tresorerie', ouverture: null, aujourdhui: '2026-12-04',
+      mode: 'tresorerie', ouverture: null, frontiere: null, aujourdhui: '2026-12-04',
       comptes: { dotations_amortissements: PLAN.dotations_amortissements, exploitant: PLAN.exploitant, valeur_des_immobilisations_cedees: '657000', produits_des_cessions: '757000', creances_sur_cessions: '462000' },
     })
     if (sortie.refus !== null) throw new Error(sortie.refus)
