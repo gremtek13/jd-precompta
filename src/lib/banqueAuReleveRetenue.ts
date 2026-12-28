@@ -3,7 +3,7 @@ import { estUnReleveControle } from './couvertureRelue'
 import type { BanqueDUnCompteDuPlan, PartDuReleve } from './releveParCompte'
 import { detailDesRelevesQuiNeTiennentPlus, relevesQuiNeTiennentPlus } from './relevesQuiNeTiennentPlus'
 import { formatMoney } from './format'
-import { relevesAuTrenteEtUn } from './releveAuTrenteEtUn'
+import { soldesDesRelevesQuiCouvrent } from './releveAuTrenteEtUn'
 import { REMEDE_DU_RELEVE_PREVU } from './remedeDuReleve'
 import { GESTE_NE_PAS_COMPTABILISER } from './motsDuGesteIgnorer'
 
@@ -76,8 +76,8 @@ export function soldeProuveAuTrenteEtUn(g: Groupe): boolean {
 function contreditParLeSuivant(s: Extract<Groupe['soldes'][number], { etat: 'connu' }>): boolean {
   const fin = s.lu.controle.periode_fin as string
   const annee = Number(fin.slice(0, 4))
-  const suivants = s.part.controles.filter((c) => c.periode_fin !== fin)
-  return relevesAuTrenteEtUn(suivants, s.part.lignes, annee).soldes
+  // Les conventions se lisent sur tous les relevés du compte : celui qui finit le 31 est souvent le précédent qui dit la sienne.
+  return soldesDesRelevesQuiCouvrent(s.part.controles, s.part.lignes, annee)
     .some((l) => l.lu !== null && l.centimes !== s.centimes)
 }
 

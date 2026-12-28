@@ -2054,9 +2054,7 @@ function pourquoiAucunSolde(
 ): string {
   const { regardes, soldes } = releves
   return soldes.length > 0
-    ? soldes.map((l) => `le relevé${du} ${periodeDe(l.controle)} couvre le ${fin}, mais ${l.lu === null && l.raison === 'sans_fichier'
-      ? 'son import n’a pas gardé de nom de fichier : ses mouvements ne se retrouvent pas'
-      : 'ses mouvements ne font plus en base la somme contrôlée à son import'}`).join(' ; ')
+    ? soldes.map((l) => `le relevé${du} ${periodeDe(l.controle)} couvre le ${fin}, mais ses mouvements ne font plus en base la somme contrôlée à son import`).join(' ; ')
     : regardes.length > 0
       ? `${regardes.map((c) => `le relevé${du} ${periodeDe(c)}`).join(', ')} ne ${regardes.length > 1 ? 'bouclent' : 'boucle'} pas`
       : `aucun relevé contrôlé${du} ne finit le ${fin} ni ne couvre la fin de ce jour`

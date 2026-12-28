@@ -134,6 +134,8 @@ export type VerdictDePreuve = (typeof VERDICTS_DE_PREUVE)[number]
 
 export const CLES_DE_FAITS = [
   // Le relevé au 31 décembre.
+  // `releve-sans-fichier` ne se produit plus (couverture-relue#1 : les mouvements d'un relevé sont ceux du compte datés de sa
+  // période, jamais ceux de son fichier) ; la clé reste lisible dans une preuve gardée d'avant.
   'aucun-releve', 'releve-ne-boucle-pas', 'releve-sans-fichier', 'mouvements-modifies', 'plusieurs-releves',
   'ecart-egal-solde-initial', 'ouverture-absente', 'mouvements-ignores', 'mouvements-a-traiter', 'banque-sans-mouvement',
   // Les virements internes.
@@ -456,11 +458,8 @@ function preuveDuReleve(compte: string, soldeCentimes: number, d: DonneesDesPreu
   for (const l of lus) {
     const c = l.controle
     if (l.lu === null) {
-      faits.push(l.raison === 'sans_fichier'
-        ? fait('releve-sans-fichier',
-          `Le relevé ${periodeDe(c)} couvre le 31/12/${d.annee}, mais son import n’a pas gardé de nom de fichier : ses mouvements ne se retrouvent pas, et son solde au 31 décembre ne se calcule pas.`, null, null)
-        : fait('mouvements-modifies',
-          `Les mouvements du relevé ${periodeDe(c)} ne font plus en base la somme contrôlée à son import : son solde au 31 décembre ne se calcule pas.`, null, null))
+      faits.push(fait('mouvements-modifies',
+        `Les mouvements du relevé ${periodeDe(c)} ne font plus en base la somme contrôlée à son import : son solde au 31 décembre ne se calcule pas.`, null, null))
       continue
     }
     if (l.lu === 'solde_final' && l.mouvementsModifies) {
@@ -622,11 +621,8 @@ function preuveDuReleveParCompte(compte: string, soldeCentimes: number, d: Donne
     for (const l of r.soldes) {
       const c = l.controle
       if (l.lu === null) {
-        faits.push(l.raison === 'sans_fichier'
-          ? fait('releve-sans-fichier',
-            `Le relevé ${periodeDe(c)}${du} couvre le 31/12/${d.annee}, mais son import n’a pas gardé de nom de fichier : ses mouvements ne se retrouvent pas, et son solde au 31 décembre ne se calcule pas.`, null, null)
-          : fait('mouvements-modifies',
-            `Les mouvements du relevé ${periodeDe(c)}${du} ne font plus en base la somme contrôlée à son import : son solde au 31 décembre ne se calcule pas.`, null, null))
+        faits.push(fait('mouvements-modifies',
+          `Les mouvements du relevé ${periodeDe(c)}${du} ne font plus en base la somme contrôlée à son import : son solde au 31 décembre ne se calcule pas.`, null, null))
         continue
       }
       if (l.lu === 'solde_final' && l.mouvementsModifies) {
