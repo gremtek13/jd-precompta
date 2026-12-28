@@ -219,15 +219,44 @@ describe('mouvementsEnTrop — ce que l’import du relevé n’a pas écrit', (
     // Le premier jour d'un relevé au solde de la veille au soir n'est pas dans sa période.
     expect(mouvementsEnTrop(JUIN, [EDF_DU_RELEVE, premier], AUCUNE, null,
       [{ ...MAI_JUIN, periode_debut: '2026-06-10', convention_du_solde: 'veille_au_soir' }]).mouvements[0].refus).toBeNull()
-    // Importé APRÈS celui-ci : il se retire d'ici (le premier relevé importé garde les siens).
-    expect(mouvementsEnTrop(JUIN, [EDF_DU_RELEVE, premier], AUCUNE, null, [{ ...MAI_JUIN, created_at: '2026-07-03T00:00:00Z' }])
-      .mouvements[0].refus).toBeNull()
+    // Importé APRÈS celui-ci : il se retire d'ici (le premier relevé importé garde les siens) — l'opération entrée deux fois, le
+    // relevé de mai-juin ne tient pas non plus (son fichier ne la porte qu'une fois), et le retrait le fait tenir (remede-releve#1).
+    expect(mouvementsEnTrop(JUIN, [EDF_DU_RELEVE, premier], AUCUNE, null, [{ ...MAI_JUIN, created_at: '2026-07-03T00:00:00Z',
+      solde_initial: 1000, solde_final: 957.5, somme_mouvements: -42.5 }]).mouvements[0].refus).toBeNull()
     // Un instant illisible : supposé d'avant, du côté qui retient.
     expect(mouvementsEnTrop(JUIN, [EDF_DU_RELEVE, premier], AUCUNE, null, [{ ...MAI_JUIN, created_at: 'illisible' }])
       .mouvements[0].refus).toMatch(/^Il fait partie/)
     // Le relevé lui-même n'est jamais « un autre relevé ».
     expect(mouvementsEnTrop(JUIN, [EDF_DU_RELEVE, EDF_EN_TROP], AUCUNE, null, [{ ...JUIN.controle, coherent: true, convention_du_solde: 'matin' }])
       .mouvements[0].refus).toBeNull()
+  })
+
+  // remede-releve#1 (relecture adverse du 26/12/2026) : deux relevés contrôlés qui se recouvrent datent autrement une même opération,
+  // présente UNE fois en base. Juin (« releve-juin.csv », importé le 02/07) ne la porte pas : sa banque la date du 1er juillet. Le
+  // relevé du 15/06 au 15/07 (« juin-juillet.csv », importé APRÈS, le 20/07) la date du 30 juin, et tient. Juin ne tient plus
+  // (−42,50 €), et la preuve « importé après » offrait d'un geste le retrait de cette opération réelle.
+  const JUIN_JUILLET: AutreReleveDuRemede = { id: 'juin-juillet', compte_bancaire_id: 'cb-1', source_fichier: 'juin-juillet.csv',
+    coherent: true, periode_debut: '2026-06-15', periode_fin: '2026-07-15', created_at: '2026-07-20T00:00:00Z', convention_du_solde: 'matin',
+    solde_initial: 1000, solde_final: 1057.5, somme_mouvements: 57.5 }
+  const REELLE = ligne('reelle', { date: '2026-06-30', libelle: 'PRLV SEPA EDF', source_fichier: 'juin-juillet.csv', created_at: '2026-07-20T00:00:00Z' })
+  const DE_JUILLET = ligne('juillet', { date: '2026-07-05', libelle: 'VIR CLIENT', montant: 100, source_fichier: 'juin-juillet.csv', created_at: '2026-07-20T00:00:00Z' })
+
+  it('un mouvement d’un relevé contrôlé importé APRÈS, qui tient, ne se retire pas d’ici : le retirer le ferait cesser de tenir', () => {
+    const [m] = mouvementsEnTrop(JUIN, [REELLE, DE_JUILLET], AUCUNE, null, [JUIN_JUILLET]).mouvements
+    expect(m).toMatchObject({ ligne: { id: 'reelle' }, importeApres: true, feraitTenir: true })
+    expect(m.refus).toBe('Il fait partie du relevé contrôlé « juin-juillet.csv », importé après celui-ci, qui tient : le retirer le '
+      + 'ferait cesser de tenir. Ce peut être une opération réelle que les deux relevés datent autrement ; elle ne se retire pas d’ici.')
+    // Sans convention gardée ni chaînage : il tient sous l'une des deux, la même retenue.
+    expect(mouvementsEnTrop(JUIN, [REELLE, DE_JUILLET], AUCUNE, null, [{ ...JUIN_JUILLET, convention_du_solde: null }]).mouvements[0].refus)
+      .toMatch(/^Il fait partie du relevé contrôlé « juin-juillet\.csv », importé après celui-ci, qui tient/)
+    // L'autre relevé ne tient pas non plus (l'opération est entrée deux fois, son fichier ne la porte qu'une fois) : le retrait
+    // le fait tenir, il s'offre comme hier.
+    expect(mouvementsEnTrop(JUIN, [REELLE, DE_JUILLET], AUCUNE, null, [{ ...JUIN_JUILLET, solde_final: 1100, somme_mouvements: 100 }])
+      .mouvements[0].refus).toBeNull()
+    // L'autre relevé ne se relit pas (sa somme pas lue) : le retrait attend, du côté fermé.
+    expect(mouvementsEnTrop(JUIN, [REELLE, DE_JUILLET], AUCUNE, null, [{ ...JUIN_JUILLET, somme_mouvements: undefined }]).mouvements[0].refus)
+      .toBe('Il fait partie du relevé contrôlé « juin-juillet.csv », importé après celui-ci, qui ne se relit pas en entier : le retrait '
+        + 'attend une relecture.')
   })
 
   // RELECTURE ADVERSE DU 19/12/2026 À LA LUMIÈRE DES JUMEAUX À L'IMPORT : le remède peut-il proposer de retirer un mouvement réel ?
