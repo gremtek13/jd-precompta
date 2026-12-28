@@ -668,6 +668,46 @@ describe('planRapprochementAutomatique', () => {
       expect(personnelle.retenus).toEqual([{ ligneId: 'l1', pieceId: 'p' }])
     })
   })
+
+  // RAPP4-Q1 (A), réponse du cabinet du 27/12/2026 : les concurrents se cherchent à sept jours, l'association reste à cinq.
+  // L'exemple du cabinet : un abonnement de 129,00 € facturé le 01/03 et prélevé le 07/03 ; le 03/03, un autre débit de
+  // 129,00 € dont la pièce n'est pas encore déposée. Hier, la facture partait sur le débit du 03/03.
+  describe('les concurrents à sept jours (RAPP4-Q1)', () => {
+    const facture = piece({ id: 'abonnement', statut: 'validee', date_piece: '2026-03-01', montant_ttc: 129, tiers: 'Logiciel' })
+    const debit = (id: string, date: string) => ligne({ id, date, montant: -129, libelle: 'PRLV SEPA' })
+    const plan = (lignes: LigneBancaire[], pieces: Piece[], cotisations: CotisationRapprochable[] = []) =>
+      planRapprochementAutomatique(lignes, pieces, cotisations, vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, [])
+
+    it('le cas du cabinet : un second débit à six jours de la pièce retient la paire à deux jours', () => {
+      expect(plan([debit('l03', '2026-03-03'), debit('l07', '2026-03-07')], [facture]))
+        .toEqual({ retenus: [], ecartesPourAmbiguite: 1, ecartesParLesVentes: [] })
+    })
+
+    it('à sept jours encore, en amont comme en aval ; à huit, la paire part', () => {
+      const avec = (date: string) => plan([debit('l03', '2026-03-03'), debit('autre', date)], [facture]).retenus
+      expect(avec('2026-03-08')).toEqual([])
+      expect(avec('2026-02-22')).toEqual([])
+      expect(avec('2026-03-09')).toEqual([{ ligneId: 'l03', pieceId: 'abonnement' }])
+      expect(avec('2026-02-21')).toEqual([{ ligneId: 'l03', pieceId: 'abonnement' }])
+    })
+
+    it('une seconde pièce à six jours du mouvement le retient aussi', () => {
+      const autre = piece({ id: 'autre', statut: 'validee', date_piece: '2026-03-09', montant_ttc: 129 })
+      expect(plan([debit('l03', '2026-03-03')], [facture, autre])).toEqual({ retenus: [], ecartesPourAmbiguite: 1, ecartesParLesVentes: [] })
+    })
+
+    it('une pièce à six jours d’un mouvement qui n’a qu’une échéance à deux jours le retient', () => {
+      const cotisation: CotisationRapprochable = { id: 'c', echeance: '2026-03-05', montant_appele: 129, montant_verse: null, paiement_personnel_le: null }
+      const loin = piece({ id: 'loin', statut: 'validee', date_piece: '2026-03-09', montant_ttc: 129 })
+      expect(plan([debit('l03', '2026-03-03')], [loin], [cotisation]).retenus).toEqual([])
+      expect(plan([debit('l03', '2026-03-03')], [], [cotisation]).retenus).toEqual([{ ligneId: 'l03', cotisationId: 'c' }])
+    })
+
+    it('l’association reste à cinq jours : une paire seule à six jours ne part pas, et ne se compte pas', () => {
+      expect(plan([debit('l07', '2026-03-07')], [facture])).toEqual({ retenus: [], ecartesPourAmbiguite: 0, ecartesParLesVentes: [] })
+      expect(plan([debit('l06', '2026-03-06')], [facture]).retenus).toEqual([{ ligneId: 'l06', pieceId: 'abonnement' }])
+    })
+  })
 })
 
 // L'écart que le panneau d'un mouvement ANNONCE (« 3 jours d'écart avec la pièce ») doit être celui

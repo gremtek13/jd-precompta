@@ -674,8 +674,8 @@ export function candidatsCotisations<C extends CotisationRapprochable>(
  * la fenêtre de l'appariement (`JOURS_TOLERANCE`). Le lot « Valider et rapprocher » (`sousLesEcheancesEnFace`), le signal d'un
  * justificatif possible (lib/reglesAffectation.ts) et la fiche d'un mouvement posent cette question par cette seule fonction :
  * la fiche montre une pièce et une échéance « aussi bien », sans geste principal, exactement quand ce lot ne tranche pas.
- * « Tout rapprocher » la pose aussi, par cette fonction, avant de retenir une pièce (RAPP3-Q1 (A)) : les trois chemins voient
- * l'échéance concurrente dans la même fenêtre de sept jours.
+ * « Tout rapprocher » la pose dans la même fenêtre (RAPP3-Q1 (A), puis RAPP4-Q1 (A), où toute la paire se juge à
+ * `JOURS_TOLERANCE`) : les trois chemins voient l'échéance concurrente dans la même fenêtre de sept jours.
  */
 export function echeancesEnFace<C extends CotisationRapprochable>(
   ligne: LigneBancaire,
@@ -725,6 +725,14 @@ export function echeancesEnFace<C extends CotisationRapprochable>(
  * la même que « Valider et rapprocher » (`sousLesEcheancesEnFace`) et la fiche d'un mouvement. Hier, à cinq jours, une pièce à
  * deux jours et une échéance à six partaient sur la pièce, et l'échéance restait sans paiement. Seule la question « une échéance
  * l'attend-elle aussi ? » s'élargit : une échéance ne se RETIENT qu'à `joursTolerance`, comme une pièce.
+ *
+ * LES CONCURRENTS SE CHERCHENT À SEPT JOURS, PARTOUT (RAPP4-Q1 (A), réponse du cabinet du 27/12/2026) : la règle de RAPP3-Q1
+ * étendue à toute la paire. Un abonnement de 129,00 € facturé le 01/03 et prélevé le 07/03, et le 03/03 un autre débit de
+ * 129,00 € dont la pièce n'est pas encore déposée : à cinq jours, la facture n'avait qu'un candidat, le débit du 03/03, et
+ * partait dessus. Désormais, la ligne n'est retenue que si elle n'a, dans la fenêtre de l'appariement (`JOURS_TOLERANCE`),
+ * qu'un candidat — pièce ou échéance —, que ce candidat n'est candidat d'aucun autre mouvement dans cette même fenêtre, et que
+ * les concurrentes de RAPP2-Q2 n'y paraissent pas. L'association elle-même reste à `joursTolerance` : le lot associe moins,
+ * jamais plus. Une ligne qui n'a rien à cinq jours ne se compte pas, comme hier.
  */
 export function planRapprochementAutomatique(
   lignesNonRapprochees: LigneBancaire[],
@@ -745,20 +753,28 @@ export function planRapprochementAutomatique(
   const indexDesConcurrentes = piecesParMontant(concurrentes)
   const aucuneExclue: ReadonlySet<string> = new Set()
   const disputees = new Set<string>()
-  const sousUneEcheance = new Set<string>()
+  // La fenêtre des concurrents (RAPP4-Q1 (A)) : jamais plus étroite que celle de l'association.
+  const fenetreDesConcurrents = Math.max(joursTolerance, JOURS_TOLERANCE)
+  // Les lignes qui ont un autre candidat dans la fenêtre des concurrents que la seule paire retenable : une pièce ET une
+  // échéance, ou plus d'une de l'une ou de l'autre.
+  const nonSeules = new Set<string>()
   for (const ligne of lignesNonRapprochees) {
-    const pieces = candidatsPiecesDeLIndex(ligne, index, dejaRapprochees.pieces, sources, joursTolerance)
-    if (concurrentes.length > 0 && candidatsPiecesDeLIndex(ligne, indexDesConcurrentes, aucuneExclue, sources, joursTolerance).length > 0) {
+    const largesPieces = candidatsPiecesDeLIndex(ligne, index, dejaRapprochees.pieces, sources, fenetreDesConcurrents)
+    const jour = jourDe(ligne.date)
+    // Le même prédicat, la fenêtre de l'association : une sous-liste des larges, dans le même ordre.
+    const pieces = largesPieces.filter((p) => p.date_piece != null && Math.abs(jourDe(p.date_piece) - jour) <= joursTolerance)
+    if (concurrentes.length > 0 && candidatsPiecesDeLIndex(ligne, indexDesConcurrentes, aucuneExclue, sources, fenetreDesConcurrents).length > 0) {
       disputees.add(ligne.id)
     }
+    const largesCotis = candidatsCotisations(ligne, cotisations, dejaRapprochees.cotisations, fenetreDesConcurrents)
     const cotis = candidatsCotisations(ligne, cotisations, dejaRapprochees.cotisations, joursTolerance)
-    if (cotis.length > 0 || (pieces.length > 0 && echeancesEnFace(ligne, cotisations, dejaRapprochees.cotisations).length > 0)) {
-      sousUneEcheance.add(ligne.id)
-    }
+    if (largesPieces.length + largesCotis.length > 1) nonSeules.add(ligne.id)
     parLignePieces.set(ligne.id, pieces)
     parLigneCotisations.set(ligne.id, cotis)
-    for (const p of pieces) lignesParPiece.set(p.id, (lignesParPiece.get(p.id) ?? 0) + 1)
-    for (const c of cotis) lignesParCotisation.set(c.id, (lignesParCotisation.get(c.id) ?? 0) + 1)
+    // L'unicité dans l'autre sens se juge aussi dans la fenêtre des concurrents : une pièce qu'un second mouvement du même
+    // montant attend peut-être, à six ou sept jours, n'est pas certaine.
+    for (const p of largesPieces) lignesParPiece.set(p.id, (lignesParPiece.get(p.id) ?? 0) + 1)
+    for (const c of largesCotis) lignesParCotisation.set(c.id, (lignesParCotisation.get(c.id) ?? 0) + 1)
   }
 
   const retenus: RapprochementPropose[] = []
@@ -778,11 +794,11 @@ export function planRapprochementAutomatique(
       continue
     }
 
-    if (pieces.length === 1 && !sousUneEcheance.has(ligne.id) && (lignesParPiece.get(pieces[0].id) ?? 0) === 1) {
+    if (pieces.length === 1 && !nonSeules.has(ligne.id) && (lignesParPiece.get(pieces[0].id) ?? 0) === 1) {
       retenus.push({ ligneId: ligne.id, pieceId: pieces[0].id })
       continue
     }
-    if (pieces.length === 0 && cotis.length === 1 && (lignesParCotisation.get(cotis[0].id) ?? 0) === 1) {
+    if (pieces.length === 0 && cotis.length === 1 && !nonSeules.has(ligne.id) && (lignesParCotisation.get(cotis[0].id) ?? 0) === 1) {
       retenus.push({ ligneId: ligne.id, cotisationId: cotis[0].id })
       continue
     }
