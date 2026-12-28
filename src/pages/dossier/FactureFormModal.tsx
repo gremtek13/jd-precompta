@@ -637,7 +637,9 @@ export default function FactureFormModal(props: Props) {
   // saisie : il y a d'abord cela à corriger, et le redire ici le dirait deux fois.
   const apercu: ApercuTransmission | null = refusMentions.length > 0 ? null : apercuDeTransmission({
     facture: { type: 'facture', ...entete },
-    lignes: lignesValides,
+    // Les lignes avec leur remise TELLE QU'ELLE PART (facture-form#1, relecture du 26/12/2026) : jugées sans elle contre un
+    // en-tête net de remise, elles disaient la facture « ne se retrouve pas dans ses lignes ».
+    lignes: lignesValides.map((l, i) => ({ ...l, ...clesDeLaRemise(remisesQuiPartent[i]) })),
     statutTva,
     articleExoneration,
     numeroTvaAttribue,

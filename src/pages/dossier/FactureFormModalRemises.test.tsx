@@ -110,6 +110,15 @@ describe('FactureFormModal — la remise d’une ligne, drapeau levé', () => {
     expect(envoi().p_facture).toMatchObject({ montant_ht: 89.99, montant_tva: 18, montant_ttc: 107.99 })
   })
 
+  // facture-form#1 (relecture du 26/12/2026) : l'aperçu de transmission jugeait les lignes SANS leur remise contre un en-tête
+  // net de remise, et disait la facture « ne se retrouve pas dans ses lignes ».
+  it('une remise de ligne ne rend pas la facture « non transmissible » : l’aperçu juge les lignes avec leur remise', () => {
+    monter()
+    fireEvent.change(remise(), { target: { value: '10' } })
+    fireEvent.change(motif(), { target: { value: 'Fidélité' } })
+    expect(document.body.textContent).not.toContain('ne se retrouvent pas dans ses lignes')
+  })
+
   it('une remise sans motif se refuse avant le clic, sous les mots de la base, et les deux boutons se ferment', async () => {
     monter()
     fireEvent.change(remise(), { target: { value: '5' } })
