@@ -110,7 +110,7 @@ import { supprimerDossierDefinitivement } from '../../src/lib/suppressionDossier
 import { enregistrerLePaquetTelecharge } from '../../src/lib/departDuClientLecture'
 import { messageErreur } from '../../src/lib/messageErreur'
 import { controlerLeFec } from '../fec/controleur.mjs'
-import { confirmationDuRetraitDeLImport, jugerLeRetrait, REFUS_DU_RETRAIT, RETRAIT_D_UN_IMPORT_PREVU } from '../../src/lib/retraitDUnImport'
+import { confirmationDuRetraitDeLImport, importDuControle, jugerLeRetrait, REFUS_DU_RETRAIT, RETRAIT_D_UN_IMPORT_PREVU } from '../../src/lib/retraitDUnImport'
 import { lireLesCitationsDuRetrait, retirerLImportDuReleve } from '../../src/lib/retraitDUnImportLecture'
 import { relevesQuiNeTiennentPlus } from '../../src/lib/relevesQuiNeTiennentPlus'
 import { retirerLeMouvement } from '../../src/lib/remedeDuReleveLecture'
@@ -1067,9 +1067,10 @@ async function retraitConfronte(geste: string, d: string, controleId: string, re
   brancherLaPoche(adresse!, CHEF)
   const citations = await lireLesCitationsDuRetrait(d, ids)
   if (citations === null) { verdict(geste, 'DÉFAUT', 'ce qui cite les mouvements ne se lit pas en entier'); return null }
-  const juge = jugerLeRetrait(k, { controles: lu.controles, lignes: lu.lignes, frontiere: frontiereDeValidation(valides(lu)) }, citations)
+  const juge = jugerLeRetrait(importDuControle(k), { controles: lu.controles, lignes: lu.lignes, frontiere: frontiereDeValidation(valides(lu)) }, citations)
   brancherLaPoche(adresse!, CHEF)
-  const base = await retirerLImportDuReleve(d, k, juge.mouvements.length)
+  // Ce que l'écran a lu, quoi qu'il dise : le contrôle, son compte et son nom, sa période et le nombre de ses mouvements.
+  const base = await retirerLImportDuReleve(d, juge)
   const enBase = base.error ? `${base.error.code ?? ''} ${base.error.message}` : null
   if (refusAttendu === null) {
     if (juge.refus !== null || enBase !== null) {
@@ -1211,7 +1212,7 @@ async function anneeAvecUnRetrait(etiquette: string, d: string, P: string, S: st
   if (!fait) return false
   {
     brancherLaPoche(adresse!, CHEF)
-    const encore = await retirerLImportDuReleve(d, fait.k, fait.juge.mouvements.length)
+    const encore = await retirerLImportDuReleve(d, fait.juge)
     attendu(`${etiquette} 8f. la même lecture une seconde fois : refusée, aux mots que l’écran redit`, encore.error?.message === REFUS_DU_RETRAIT.plusCeluiLu.replaceAll('’', "'"), `refus : ${encore.error?.message ?? 'AUCUN'}`)
   }
   attendu(`${etiquette} 8f. après le retrait, tous les relevés tiennent (mai du second de nouveau)`, neTiennentPlus().length === 0, neTiennentPlus().join(', '))
@@ -1295,7 +1296,7 @@ if (joue('B')) await deuxComptes('B. DEUX COMPTES, LE SECOND AU 512 PROPRE DEPUI
 if (joue('B2')) await deuxComptes('B2. L’ORDRE TARDIF : LE 512 PROPRE DEMANDÉ APRÈS LES RELEVÉS DE 2025', 'tardif')
 if (joue('B3')) await deuxComptes('B3. UN SECOND COMPTE CLOS LE 30/06/2025', 'clos')
 if (joue('B4')) {
-  if (requete(`select to_regprocedure('public.retirer_import_de_releve(uuid, uuid, date, date, integer)') is not null`) === 't') {
+  if (requete(`select to_regprocedure('public.retirer_import_de_releve(uuid, uuid, text, uuid, date, date, integer)') is not null`) === 't') {
     await deuxComptes('B4. UN RELEVÉ DE MAI 2026 IMPORTÉ SOUS LE MAUVAIS COMPTE, RETIRÉ (LA PRÉPARÉE N° 128) PUIS RÉIMPORTÉ', 'retrait')
     await casLimitesDuRetrait()
   } else verdict('B4. le retrait d’un import (la préparée n° 128)', 'DIT', 'la préparée n° 128 n’est pas en base : B4 ne se joue pas')

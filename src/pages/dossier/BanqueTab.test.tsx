@@ -527,13 +527,16 @@ vi.mock('../../lib/supabase', async () => {
   // relevé ce que la vraie fonction écrit — la catégorie et le statut, l'écriture n'étant pas relue ici.
   function rpc(nom: string, args: Record<string, unknown>) {
     faux.rpcs.push({ nom, args })
-    // IMPORT-COMPTE-Q1 (A), la préparée n° 128 : le contrôle et ses mouvements retirés, la trace rendue.
+    // IMPORT-COMPTE-Q1 et Q2 (A), la préparée n° 128 : les mouvements du compte qui portent le nom, et le contrôle s'il y en a un,
+    // retirés, la trace rendue.
     if (nom === 'retirer_import_de_releve') {
-      const k = (faux.controlesReleves ?? []).find((c) => c.id === args.p_controle_id)
-      if (k === undefined) return Promise.resolve({ data: null, error: { code: '23514', message: 'Ce relevé n\'est plus celui que vous avez lu.' } })
-      const retires = faux.lignes.filter((l) => l.compte_bancaire_id === k.compte_bancaire_id && l.source_fichier === k.source_fichier)
+      const k = args.p_controle_id === null ? null : (faux.controlesReleves ?? []).find((c) => c.id === args.p_controle_id)
+      if (k === undefined || (k !== null && (k.compte_bancaire_id !== args.p_compte_bancaire_id || k.source_fichier !== args.p_source_fichier))) {
+        return Promise.resolve({ data: null, error: { code: '23514', message: 'Ce relevé n\'est plus celui que vous avez lu.' } })
+      }
+      const retires = faux.lignes.filter((l) => l.compte_bancaire_id === args.p_compte_bancaire_id && l.source_fichier === args.p_source_fichier)
       faux.lignes = faux.lignes.filter((l) => !retires.includes(l))
-      faux.controlesReleves = (faux.controlesReleves ?? []).filter((c) => c.id !== k.id)
+      if (k !== null) faux.controlesReleves = (faux.controlesReleves ?? []).filter((c) => c.id !== k.id)
       return Promise.resolve({ data: { retrait: 'trace-1', mouvements: retires.length }, error: null })
     }
     if (faux.erreurRpc) return Promise.resolve({ data: null, error: { message: faux.erreurRpc } })
@@ -9937,10 +9940,32 @@ describe('IMPORT-COMPTE-Q1 — « Relevés importés » et le retrait d’un imp
     const bouton = await screen.findByRole('button', { name: 'Retirer cet import' })
     await act(async () => { bouton.click() })
     await waitFor(() => expect(faux.rpcs.filter((r) => r.nom === 'retirer_import_de_releve')).toEqual([{ nom: 'retirer_import_de_releve', args: {
-      p_dossier_id: 'dossier-de-test', p_controle_id: 'k-juin', p_periode_debut_lue: '2025-06-02', p_periode_fin_lue: '2025-06-05', p_mouvements_lus: 2,
+      p_dossier_id: 'dossier-de-test', p_compte_bancaire_id: 'cb-s', p_source_fichier: 'releve-juin.csv', p_controle_id: 'k-juin',
+      p_periode_debut_lue: '2025-06-02', p_periode_fin_lue: '2025-06-05', p_mouvements_lus: 2,
     } }]))
     expect(await screen.findByText(/^Import retiré : « releve-juin\.csv » et 2 mouvements ne sont plus sous le compte « Compte pro bis »/)).toBeTruthy()
     // Relu : plus aucun relevé contrôlé, la carte s'efface, et le nom du fichier est libre sous le principal.
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Retirer cet import' })).toBeNull())
+    await waitFor(() => expect(screen.queryByText(/est déjà importé sous le compte « Compte pro bis »/)).toBeNull())
+    expect(screen.getByRole('button', { name: /Importer 2 lignes/ }).hasAttribute('disabled')).toBe(false)
+  })
+
+  it('IMPORT-COMPTE-Q2 (A), levé : le même relevé importé SANS contrôle sous le mauvais compte se retire aussi, puis s’importe sous le bon', async () => {
+    sousLeMauvaisCompte()
+    faux.controlesReleves = []
+    drapeauDuRetrait.leve = true
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    vi.spyOn(window, 'alert').mockImplementation(() => {})
+    rendre()
+    await deposerSousLePrincipal()
+    expect(screen.getByText(/Le relevé « releve-juin\.csv » est déjà importé sous le compte « Compte pro bis » : .*retirez d’abord cet import \(carte « Relevés importés », plus bas\)/)).toBeTruthy()
+    const bouton = await screen.findByRole('button', { name: 'Retirer cet import' })
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(faux.rpcs.filter((r) => r.nom === 'retirer_import_de_releve')).toEqual([{ nom: 'retirer_import_de_releve', args: {
+      p_dossier_id: 'dossier-de-test', p_compte_bancaire_id: 'cb-s', p_source_fichier: 'releve-juin.csv', p_controle_id: null,
+      p_periode_debut_lue: '2025-06-02', p_periode_fin_lue: '2025-06-05', p_mouvements_lus: 2,
+    } }]))
+    expect(await screen.findByText(/^Import retiré : « releve-juin\.csv » et 2 mouvements ne sont plus sous le compte « Compte pro bis »/)).toBeTruthy()
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Retirer cet import' })).toBeNull())
     await waitFor(() => expect(screen.queryByText(/est déjà importé sous le compte « Compte pro bis »/)).toBeNull())
     expect(screen.getByRole('button', { name: /Importer 2 lignes/ }).hasAttribute('disabled')).toBe(false)

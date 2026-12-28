@@ -5,23 +5,29 @@ import { accorder } from './pluriel'
 import type { CitationsDesMouvements } from './remedeDuReleve'
 import type { ControleReleveBancaire, LigneBancaire } from './types'
 
-// LE RETRAIT D'UN IMPORT DE RELEVÉ (IMPORT-COMPTE-Q1 (A), réponse du cabinet du 25/12/2026 ; la préparée n° 128
-// `retrait_d_un_import_de_releve`, supabase/preparees/20261226120000_retrait_d_un_import_de_releve.sql, pas appliquée).
+// LE RETRAIT D'UN IMPORT DE RELEVÉ (IMPORT-COMPTE-Q1 (A), réponse du cabinet du 25/12/2026 ; IMPORT-COMPTE-Q2 (A), du 27/12/2026 ;
+// la préparée n° 128 `retrait_d_un_import_de_releve`, supabase/preparees/20261226120000_retrait_d_un_import_de_releve.sql, pas
+// appliquée).
 //
 // LE CONSTAT (outils/repetition/importsEnBase.mts, cas 6d) : dans un dossier à deux comptes, un relevé importé sous le mauvais
 // compte ne se répare pas — ses mouvements se retirent un à un, mais son contrôle de solde reste sous ce compte, aucun chemin ne le
-// retire, et le nom du fichier, unique dans le dossier, reste pris : le même fichier se refuse sous le bon compte.
+// retire, et le nom du fichier, unique dans le dossier, reste pris : le même fichier se refuse sous le bon compte. Sans contrôle
+// (un relevé importé sous « Je n'ai pas ce solde », IMPORT-COMPTE-Q2), aucun geste ne retire ses mouvements, et ils retiennent le
+// même fichier sous le bon compte.
 //
-// LA RÉPONSE (A) : « Retirer cet import », le contrôle et ses mouvements d'un seul geste, par la fonction
-// `retirer_import_de_releve` de la préparée, le cabinet seul, tout ou rien. Ce module dit AVANT LE CLIC ce que la fonction jugera,
-// dans son ordre et à ses mots (`retraitDUnImport.test.ts` confronte chaque phrase au texte de la préparée, et le jugement d'un
-// mouvement lié à celui de la préparée 62) :
+// LA RÉPONSE (A) : « Retirer cet import », les mouvements d'un import et son contrôle s'il en a un, d'un seul geste, par la
+// fonction `retirer_import_de_releve` de la préparée, le cabinet seul, tout ou rien. Un IMPORT : les mouvements d'un compte qui
+// portent un nom de fichier, et le contrôle de ce nom sous ce compte, s'il en a un (`importsDuReleve`). Ce module dit AVANT LE
+// CLIC ce que la fonction jugera, dans son ordre et à ses mots (`retraitDUnImport.test.ts` confronte chaque phrase au texte de la
+// préparée, et le jugement d'un mouvement lié à celui de la préparée 62) :
+//   0. un import sans contrôle qui n'a plus aucun mouvement : il n'est plus celui que l'écran a lu ;
 //   1. un relevé sans nom de fichier : ses mouvements ne se reconnaissent pas ;
 //   2. un relevé reçu de la connexion bancaire ;
 //   3. un relevé dont un jour ou un mouvement tombe dans un exercice validé (le premier jour du contrôle, ou son premier
 //      mouvement, s'il est plus ancien, au plus tard le 31 décembre du dernier exercice validé) ;
-//   3 bis. un mouvement de son nom entré par un AUTRE import (un autre instant d'insertion) dont aucun mouvement ne tombe dans la
-//      période du contrôle : un autre fichier du même nom, que ce contrôle ne prouve pas (relecture adverse du 25/12/2026) ;
+//   3 bis. sous un contrôle, un mouvement de son nom entré par un AUTRE import (un autre instant d'insertion) dont aucun mouvement ne
+//      tombe dans la période du contrôle : un autre fichier du même nom, que ce contrôle ne prouve pas (relecture adverse du
+//      25/12/2026). Sans contrôle, aucune période : tous les lots du nom sous ce compte sont l'import, et partent ensemble ;
 //   4. un mouvement lié, au jugement de la 62 : sa ligne d'abord (rapproché ou classé, personnel), puis ce qui le cite ;
 //   5. un mouvement qui porte une précision ou une pièce proposée qui attend (la cascade les effacerait ; une proposition écartée
 //      part avec lui, `lireLesCitationsDuRetrait` ne lit que celles qui attendent) ;
@@ -31,14 +37,15 @@ import type { ControleReleveBancaire, LigneBancaire } from './types'
 // précision, une pièce proposée) ne se lit qu'au clic, pour les seuls mouvements du relevé (`lireLesCitations`) : avant, le
 // jugement s'arrête à leurs lignes (`citationsLues` faux), et le clic le refait en entier avant toute écriture.
 //
-// LES MOUVEMENTS D'UN IMPORT : ceux du compte du contrôle qui portent son nom de fichier, toutes dates (un OFX dont le contrôle
-// s'arrête avant le dernier jour en a hors de sa période) ; jamais ceux d'un autre fichier, même datés dans sa période.
+// LES MOUVEMENTS D'UN IMPORT : ceux de son compte qui portent son nom de fichier, toutes dates (un OFX dont le contrôle s'arrête
+// avant le dernier jour en a hors de sa période) ; jamais ceux d'un autre fichier, même datés dans sa période, ni ceux du même nom
+// sous un autre compte (un autre import, sans contrôle : la base le laisse, l'écran le refuse).
 //
 // DERRIÈRE `RETRAIT_D_UN_IMPORT_PREVU`, BAISSÉ tant que la préparée n'est pas en base : rien ne l'appelle, l'onglet Banque n'offre
 // pas la carte « Relevés importés », et la phrase de l'import dit le seul remède d'aujourd'hui (renommer le fichier). Le lever
 // dans le commit qui suit le collage de la migration.
 
-/** IMPORT-COMPTE-Q1 (A) : la fonction `retirer_import_de_releve` en base (la préparée n° 128). Baissé : ni carte ni geste. */
+/** IMPORT-COMPTE-Q1 et Q2 (A) : la fonction `retirer_import_de_releve` en base (la préparée n° 128). Baissé : ni carte ni geste. */
 export const RETRAIT_D_UN_IMPORT_PREVU: boolean = false
 
 /** La table de la migration : la trace des imports retirés, au plan de sauvegarde derrière le même drapeau (sauvegarde.ts). */
@@ -129,10 +136,53 @@ export interface LectureDuRetrait<C extends ControleDuRetrait = ControleDuRetrai
   frontiere: string | null
 }
 
+/** Un import de relevé : son compte et son nom de fichier, et le contrôle de ce nom sous ce compte, s'il en a un. */
+export interface ImportDuReleve<C extends ControleDuRetrait = ControleDuRetrait> {
+  compte_bancaire_id: string
+  /** Le nom de son fichier ; nul pour un contrôle sans nom (il ne se retire pas d'ici). */
+  source_fichier: string | null
+  /** Son contrôle ; nul : un import fait sans contrôle de solde (« Je n'ai pas ce solde », IMPORT-COMPTE-Q2 (A)). */
+  controle: C | null
+}
+
+/** L'import d'un contrôle : son compte, son nom, lui. */
+export const importDuControle = <C extends ControleDuRetrait>(k: C): ImportDuReleve<C> =>
+  ({ compte_bancaire_id: k.compte_bancaire_id, source_fichier: k.source_fichier, controle: k })
+
+/**
+ * Les imports d'un dossier, tels que la carte les liste, depuis ses contrôles et ses mouvements LUS EN ENTIER : chaque contrôle (son
+ * import), puis chaque nom de fichier d'un compte que des mouvements portent sans qu'aucun contrôle de ce nom soit sous ce compte —
+ * un import fait sans ses soldes (IMPORT-COMPTE-Q2 (A)). Un mouvement sans nom (saisi à la main, ou d'avant les noms) ne fait aucun
+ * import. Par compte, puis premier jour (la période du contrôle, sinon le premier mouvement), dernier jour, puis l'identifiant du
+ * contrôle ou le nom.
+ */
+export function importsDuReleve<C extends ControleDuRetrait>(controles: readonly C[], lignes: readonly MouvementDuRetrait[]): ImportDuReleve<C>[] {
+  const cle = (compte: string, nom: string) => JSON.stringify([compte, nom])
+  const sousUnControle = new Set(controles.flatMap((k) => (k.source_fichier === null ? [] : [cle(k.compte_bancaire_id, k.source_fichier)])))
+  const sans = new Map<string, { imp: ImportDuReleve<C>; debut: string; fin: string; depart: string }>()
+  for (const l of lignes) {
+    if (l.source_fichier === null) continue
+    const c = cle(l.compte_bancaire_id, l.source_fichier)
+    if (sousUnControle.has(c)) continue
+    const deja = sans.get(c)
+    if (deja === undefined) {
+      sans.set(c, { imp: { compte_bancaire_id: l.compte_bancaire_id, source_fichier: l.source_fichier, controle: null }, debut: l.date, fin: l.date, depart: l.source_fichier })
+    } else {
+      if (l.date < deja.debut) deja.debut = l.date
+      if (l.date > deja.fin) deja.fin = l.date
+    }
+  }
+  return [
+    ...controles.map((k) => ({ imp: importDuControle(k), debut: k.periode_debut ?? '', fin: k.periode_fin ?? '', depart: k.id })),
+    ...sans.values(),
+  ].sort((a, b) => compare(a.imp.compte_bancaire_id, b.imp.compte_bancaire_id) || compare(a.debut, b.debut) || compare(a.fin, b.fin)
+    || compare(a.depart, b.depart)).map((r) => r.imp)
+}
+
 /** Le retrait d'un import, jugé avant le clic. */
-export interface RetraitDUnImport<C extends ControleDuRetrait = ControleDuRetrait, M extends MouvementDuRetrait = MouvementDuRetrait> {
-  controle: C
-  /** Ses mouvements : ceux du compte du contrôle qui portent son nom, par date puis identifiant (vide sans nom). */
+export interface RetraitDUnImport<C extends ControleDuRetrait = ControleDuRetrait, M extends MouvementDuRetrait = MouvementDuRetrait>
+  extends ImportDuReleve<C> {
+  /** Ses mouvements : ceux de son compte qui portent son nom, par date puis identifiant (vide sans nom). */
   mouvements: M[]
   /** Leur somme, en centimes. */
   sommeCentimes: number
@@ -146,18 +196,20 @@ export interface RetraitDUnImport<C extends ControleDuRetrait = ControleDuRetrai
   citationsLues: boolean
 }
 
-/** Les autres relevés contrôlés du compte qui tiennent et ne tiendraient plus sans ce relevé ni ses mouvements, par période. */
+/** Les autres relevés contrôlés du compte de l'import qui tiennent et ne tiendraient plus sans son contrôle (s'il en a un) ni ses
+ *  mouvements, par période. */
 export function relevesQuiNeTiendraientPlus<C extends ControleDuRetrait>(
-  controle: ControleDuRetrait, controles: readonly C[], lignes: readonly MouvementDuRetrait[],
+  imp: ImportDuReleve, controles: readonly C[], lignes: readonly MouvementDuRetrait[],
 ): C[] {
-  const duCompte = controles.filter((k) => k.compte_bancaire_id === controle.compte_bancaire_id)
-  const mouvements = lignes.filter((l) => l.compte_bancaire_id === controle.compte_bancaire_id)
+  const lui = imp.controle?.id ?? null
+  const duCompte = controles.filter((k) => k.compte_bancaire_id === imp.compte_bancaire_id)
+  const mouvements = lignes.filter((l) => l.compte_bancaire_id === imp.compte_bancaire_id)
   const tiennent = (ks: readonly C[], ms: readonly MouvementDuRetrait[]) =>
     new Set(relireLesControles(ks, ms).filter((r) => r.tient).map((r) => r.controle.id))
   const avant = tiennent(duCompte, mouvements)
-  const apres = tiennent(duCompte.filter((k) => k.id !== controle.id), mouvements.filter((l) => l.source_fichier !== controle.source_fichier))
+  const apres = tiennent(duCompte.filter((k) => k.id !== lui), mouvements.filter((l) => l.source_fichier !== imp.source_fichier))
   return duCompte
-    .filter((k) => k.id !== controle.id && avant.has(k.id) && !apres.has(k.id))
+    .filter((k) => k.id !== lui && avant.has(k.id) && !apres.has(k.id))
     .sort((a, b) => compare(a.periode_debut ?? '', b.periode_debut ?? '') || compare(a.periode_fin ?? '', b.periode_fin ?? '') || compare(a.id, b.id))
 }
 
@@ -173,36 +225,42 @@ export function mouvementsDUnAutreImport<M extends MouvementDuRetrait>(controle:
 }
 
 /**
- * Le retrait de l'import d'un contrôle, jugé comme `retirer_import_de_releve` le jugera, dans son ordre et à ses mots. `citations`
- * nulles : pas encore lues — le jugement s'arrête aux lignes des mouvements (`citationsLues` faux).
+ * Le retrait d'un import, jugé comme `retirer_import_de_releve` le jugera, dans son ordre et à ses mots. `citations` nulles : pas
+ * encore lues — le jugement s'arrête aux lignes des mouvements (`citationsLues` faux).
  */
 export function jugerLeRetrait<C extends ControleDuRetrait, M extends MouvementDuRetrait>(
-  controle: C, lecture: LectureDuRetrait<C, M>, citations: CitationsDesMouvements | null,
+  imp: ImportDuReleve<C>, lecture: LectureDuRetrait<C, M>, citations: CitationsDesMouvements | null,
 ): RetraitDUnImport<C, M> {
-  const nom = controle.source_fichier
+  const { controle } = imp
+  const nom = imp.source_fichier
   const mouvements = nom === null ? []
-    : lecture.lignes.filter((l) => l.compte_bancaire_id === controle.compte_bancaire_id && l.source_fichier === nom).sort(parDateEtIdentifiant)
+    : lecture.lignes.filter((l) => l.compte_bancaire_id === imp.compte_bancaire_id && l.source_fichier === nom).sort(parDateEtIdentifiant)
   const base = {
-    controle, mouvements, citationsLues: citations !== null,
+    compte_bancaire_id: imp.compte_bancaire_id, source_fichier: nom, controle, mouvements, citationsLues: citations !== null,
     sommeCentimes: mouvements.reduce((s, m) => s + centimes(m.montant), 0),
     imports: new Set(mouvements.map((m) => m.created_at)).size,
     ignores: mouvements.filter((m) => m.statut === 'ignoree').length,
   }
   const refus = (texte: string): RetraitDUnImport<C, M> => ({ ...base, refus: texte })
   if (nom === null) return refus(REFUS_DU_RETRAIT.sansNom)
+  // Sans contrôle, l'import n'est fait que de ses mouvements : sans eux, il n'est plus celui qu'on a lu (la base, de même).
+  if (controle === null && mouvements.length === 0) return refus(REFUS_DU_RETRAIT.plusCeluiLu)
   if (mouvements.some((m) => m.id_externe !== null)) return refus(remplir(REFUS_DU_RETRAIT.connexion, nom))
-  // `least` de la base : le premier jour du contrôle, ou son premier mouvement s'il est plus ancien.
-  const jours = [controle.periode_debut, mouvements[0]?.date ?? null].filter((j): j is string => j !== null).sort(compare)
+  // `least` de la base : le premier jour du contrôle, ou son premier mouvement s'il est plus ancien ; sans contrôle, lui.
+  const jours = [controle?.periode_debut ?? null, mouvements[0]?.date ?? null].filter((j): j is string => j !== null).sort(compare)
   const jour = jours[0] ?? null
   if (lecture.frontiere !== null && jour !== null && jour <= lecture.frontiere) {
     return refus(remplir(REFUS_DU_RETRAIT.valide, nom, jour.slice(0, 4)))
   }
-  const hors = mouvementsDUnAutreImport(controle, mouvements)
-  if (hors.length === 1) {
-    return refus(remplir(REFUS_DU_RETRAIT.unHors, nom, formatDate(hors[0].date), montantDuRefus(hors[0].montant), periodeDe(controle)))
-  }
-  if (hors.length > 1) {
-    return refus(remplir(REFUS_DU_RETRAIT.plusieursHors, nom, hors.length, formatDate(hors[0].date), montantDuRefus(hors[0].montant), periodeDe(controle)))
+  // Sous un contrôle seulement : sans lui, aucune période, et tous les lots du nom sous ce compte sont l'import.
+  if (controle !== null) {
+    const hors = mouvementsDUnAutreImport(controle, mouvements)
+    if (hors.length === 1) {
+      return refus(remplir(REFUS_DU_RETRAIT.unHors, nom, formatDate(hors[0].date), montantDuRefus(hors[0].montant), periodeDe(controle)))
+    }
+    if (hors.length > 1) {
+      return refus(remplir(REFUS_DU_RETRAIT.plusieursHors, nom, hors.length, formatDate(hors[0].date), montantDuRefus(hors[0].montant), periodeDe(controle)))
+    }
   }
   const lies = mouvements.flatMap((m) => {
     const raison = raisonDuLien(m, citations)
@@ -221,7 +279,7 @@ export function jugerLeRetrait<C extends ControleDuRetrait, M extends MouvementD
       return refus(remplir(REFUS_DU_RETRAIT.plusieursCites, nom, cites.length, formatDate(cites[0].date), montantDuRefus(cites[0].montant)))
     }
   }
-  const perdus = relevesQuiNeTiendraientPlus(controle, lecture.controles, lecture.lignes)
+  const perdus = relevesQuiNeTiendraientPlus(imp, lecture.controles, lecture.lignes)
   if (perdus.length > 0) {
     const p = perdus[0]
     const nomDuPerdu = p.source_fichier ?? 'sans nom'
@@ -237,17 +295,45 @@ export function jugerLeRetrait<C extends ControleDuRetrait, M extends MouvementD
 const periodeDe = (k: ControleDuRetrait) =>
   k.periode_debut !== null && k.periode_fin !== null ? `du ${formatDate(k.periode_debut)} au ${formatDate(k.periode_fin)}` : 'sans période'
 
-/** Ce que la carte dit d'un relevé importé : son fichier, son compte quand le dossier en tient plusieurs, sa période, ses mouvements. */
+/** Les jours des mouvements d'un import, en clair : « du … au … », « le … » d'un seul jour. */
+const joursDesMouvements = (r: RetraitDUnImport) => {
+  const premier = r.mouvements[0]?.date ?? null
+  const dernier = r.mouvements[r.mouvements.length - 1]?.date ?? null
+  if (premier === null || dernier === null) return 'aucun mouvement'
+  return premier === dernier ? `le ${formatDate(premier)}` : `du ${formatDate(premier)} au ${formatDate(dernier)}`
+}
+
+/** Ce que la carte dit d'un relevé importé : son fichier, son compte quand le dossier en tient plusieurs, sa période (sans contrôle,
+ *  les jours de ses mouvements), ses mouvements. */
 export function phraseDUnImport(r: RetraitDUnImport, compte: string | null): string {
   const n = r.mouvements.length
-  return `« ${r.controle.source_fichier ?? 'sans nom'} »${compte === null ? '' : `, compte « ${compte} »`}, ${periodeDe(r.controle)} — `
+  const periode = r.controle === null ? `importé sans contrôle de solde, ${joursDesMouvements(r)}` : periodeDe(r.controle)
+  return `« ${r.source_fichier ?? 'sans nom'} »${compte === null ? '' : `, compte « ${compte} »`}, ${periode} — `
     + `${accorder(n, 'mouvement', 'mouvements')}${n === 0 ? '' : `, ${formatMoney(r.sommeCentimes / 100)} en tout`}`
 }
 
 /**
- * La confirmation du retrait : elle NOMME le fichier, le compte, la période et les soldes du contrôle, le nombre de mouvements, leurs
- * dates et leur somme, en combien de fois ils sont entrés, ceux que le cabinet avait choisi de ne pas comptabiliser, et ce qui ne se
- * défait pas.
+ * Ce que l'écran donne à `retirer_import_de_releve`, dans l'ordre de ses paramètres : l'import tel qu'il l'a lu — son compte, son
+ * nom, son contrôle (nul sans contrôle), sa période lue (celle du contrôle ; sans contrôle, le premier et le dernier jour de ses
+ * mouvements, qu'ils sont par date) et le nombre de ses mouvements. La fonction refuse un import qui n'est plus celui-là.
+ */
+export function argumentsDuRetrait(dossierId: string, r: Pick<RetraitDUnImport, 'compte_bancaire_id' | 'source_fichier' | 'controle' | 'mouvements'>) {
+  const n = r.mouvements.length
+  return {
+    p_dossier_id: dossierId,
+    p_compte_bancaire_id: r.compte_bancaire_id,
+    p_source_fichier: r.source_fichier,
+    p_controle_id: r.controle === null ? null : r.controle.id,
+    p_periode_debut_lue: r.controle === null ? (r.mouvements[0]?.date ?? null) : r.controle.periode_debut,
+    p_periode_fin_lue: r.controle === null ? (r.mouvements[n - 1]?.date ?? null) : r.controle.periode_fin,
+    p_mouvements_lus: n,
+  }
+}
+
+/**
+ * La confirmation du retrait : elle NOMME le fichier, le compte, la période et les soldes du contrôle (ou qu'il n'y en a pas), le
+ * nombre de mouvements, leurs dates et leur somme, en combien de fois ils sont entrés, ceux que le cabinet avait choisi de ne pas
+ * comptabiliser, et ce qui ne se défait pas.
  */
 export function confirmationDuRetraitDeLImport(r: RetraitDUnImport, compte: string): string {
   const k = r.controle
@@ -255,15 +341,18 @@ export function confirmationDuRetraitDeLImport(r: RetraitDUnImport, compte: stri
   const premier = r.mouvements[0]?.date ?? null
   const dernier = r.mouvements[n - 1]?.date ?? null
   const dates = n === 0 ? '' : premier === dernier ? `, du ${formatDate(premier)}` : `, datés du ${formatDate(premier)} au ${formatDate(dernier)}`
-  const fois = r.imports > 1 ? ` Ils sont entrés en ${r.imports} imports de ce même fichier : tous partent.` : ''
+  const fois = r.imports > 1 ? ` Ils sont entrés en ${r.imports} imports ${k === null ? 'sous ce nom de fichier' : 'de ce même fichier'} : tous partent.` : ''
   const ignores = r.ignores === 0 ? ''
     : ` ${r.ignores === n ? (n === 1 ? 'Ce mouvement était' : 'Ces mouvements étaient') : (r.ignores === 1 ? 'L’un d’eux était' : `${r.ignores} d’entre eux étaient`)} `
       + `hors de la comptabilité (« ${GESTE_NE_PAS_COMPTABILISER} ») : ${r.ignores === 1 ? 'la règle qui l’écarte, s’il en a une, reste' : 'les règles qui les écartent, s’ils en ont, restent'}.`
   const ses = n === 0 ? 'aucun mouvement (aucun ne reste sous ce nom)'
     : `${n === 1 ? 'son mouvement' : `ses ${accorder(n, 'mouvement')}`}${dates}, ${formatMoney(r.sommeCentimes / 100)} en tout`
-  return `Retirer l’import « ${k.source_fichier ?? ''} » du compte « ${compte} » ?\n\n`
-    + `Son contrôle de solde (${periodeDe(k)}, solde d’ouverture ${formatMoney(k.solde_initial)}, de clôture ${formatMoney(k.solde_final)}) `
-    + `et ${ses} seront retirés du dossier.${fois}${ignores}\n\n`
+  const ce = k === null
+    ? `Cet import a été fait sans contrôle de solde : ${ses} ${n === 1 ? 'sera retiré' : 'seront retirés'} du dossier.`
+    : `Son contrôle de solde (${periodeDe(k)}, solde d’ouverture ${formatMoney(k.solde_initial)}, de clôture ${formatMoney(k.solde_final)}) `
+      + `et ${ses} seront retirés du dossier.`
+  return `Retirer l’import « ${r.source_fichier ?? ''} » du compte « ${compte} » ?\n\n`
+    + `${ce}${fois}${ignores}\n\n`
     + 'Le nom du fichier est alors libre : le même relevé pourra s’importer sous le bon compte. Le retrait ne se défait pas : un '
     + 'mouvement retiré ne revient qu’en réimportant le fichier.'
 }

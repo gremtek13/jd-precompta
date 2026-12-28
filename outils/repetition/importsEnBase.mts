@@ -45,7 +45,7 @@ import type { RegleDeSens } from '../../src/lib/sensDesReglesIgnorees'
 import type { ReponseDeLaConvention } from '../../src/lib/couvertureRelue'
 import type { ReponseDeLOuverture } from '../../src/lib/controleDeLOfxParLEnchainement'
 import { retirerLeMouvement } from '../../src/lib/remedeDuReleveLecture'
-import { jugerLeRetrait, REFUS_DU_RETRAIT } from '../../src/lib/retraitDUnImport'
+import { importDuControle, jugerLeRetrait, REFUS_DU_RETRAIT } from '../../src/lib/retraitDUnImport'
 import { lireLesCitationsDuRetrait, retirerLImportDuReleve } from '../../src/lib/retraitDUnImportLecture'
 import { brancherLaPoche, supabase as poche } from './postgrestDePoche.mts'
 import { csvCaisseEpargne, enWindows1252, lireLeReleveCommeLOnglet, ofxSgml, type OperationDuFichier, type ReleveLu } from './fichiersDuPraticien.mts'
@@ -455,7 +455,7 @@ console.log('\n6. Deux comptes : aucun par défaut, la fin d’identifiant d’u
   // qui cite ses mouvements lu comme au clic), le contrôle et ses mouvements d'un seul geste, la trace écrite ; un second appel sur
   // la même lecture refusé ; puis le même fichier sous le bon compte, SANS le renommer. Sans elle, le chemin d'aujourd'hui : le
   // mouvement retiré un à un (`retirerLeMouvement`), le contrôle qui reste, et la phrase qui dit de renommer le fichier.
-  const avecLaPreparee = requete(`select to_regprocedure('public.retirer_import_de_releve(uuid, uuid, date, date, integer)') is not null`) === 't'
+  const avecLaPreparee = requete(`select to_regprocedure('public.retirer_import_de_releve(uuid, uuid, text, uuid, date, date, integer)') is not null`) === 't'
   brancherLaPoche(adresse!, CHEF)
   if (avecLaPreparee) {
     /** « Retirer cet import » du fichier `nom` sous le second compte, comme la carte : jugé avant le clic (ce qui cite ses mouvements
@@ -464,9 +464,9 @@ console.log('\n6. Deux comptes : aucun par défaut, la fin d’identifiant d’u
       const lu = lire(d)
       const k = lu.controles.find((x) => x.source_fichier === nom && x.compte_bancaire_id === second)!
       const duFichier = lu.lignes.filter((x) => x.source_fichier === nom && x.compte_bancaire_id === second)
-      const juge = jugerLeRetrait(k, { controles: lu.controles, lignes: lu.lignes, frontiere: lu.frontiere },
+      const juge = jugerLeRetrait(importDuControle(k), { controles: lu.controles, lignes: lu.lignes, frontiere: lu.frontiere },
         await lireLesCitationsDuRetrait(d, duFichier.map((x) => x.id)))
-      const reponse = juge.refus === null ? await retirerLImportDuReleve(d, juge.controle, juge.mouvements.length) : null
+      const reponse = juge.refus === null ? await retirerLImportDuReleve(d, juge) : null
       const apres = lire(d)
       const trace = JSON.parse(requete(`select coalesce(json_agg(json_build_object('compte', compte_bancaire_id, 'mouvements', mouvements,
         'du', periode_debut, 'au', periode_fin, 'par', retire_par)), '[]') from retraits_d_imports_de_releve where dossier_id = '${d}'
@@ -480,7 +480,7 @@ console.log('\n6. Deux comptes : aucun par défaut, la fin d’identifiant d’u
     const octobre = await retirerSousLeSecond('releve-csv-10.csv')
     verdict('6d. « Retirer cet import » (préparée n° 128) : offert avant le clic, le contrôle et ses mouvements retirés d’un geste, la trace écrite',
       octobre.juge.refus === null && octobre.parti, octobre.preuve, 'le retrait est retenu, n’a pas eu lieu, ou laisse un reste')
-    const encore = await retirerLImportDuReleve(d, octobre.juge.controle, octobre.juge.mouvements.length)
+    const encore = await retirerLImportDuReleve(d, octobre.juge)
     verdict('6d. la même lecture une seconde fois : refusée, aux mots que l’écran redit', encore.error !== null
       && encore.error.message === REFUS_DU_RETRAIT.plusCeluiLu.replaceAll('’', "'"), `refus : ${encore.error?.message ?? 'AUCUN'}`, 'la base accepte deux fois')
     // Son nom ne retient plus le fichier : il se juge sur ses mouvements — l'opération d'octobre est déjà au relevé du principal

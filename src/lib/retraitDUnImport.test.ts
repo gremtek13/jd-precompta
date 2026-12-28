@@ -7,12 +7,12 @@ import { derniereDefinitionSql, finDuCorps, motifDeDefinition } from '../test/sc
 import { AUCUNE_CITATION } from './relevesRetenusParLeRemede'
 import type { CitationsDesMouvements } from './remedeDuReleve'
 import {
-  confirmationDuRetraitDeLImport, jugerLeRetrait, montantDuRefus, mouvementsDUnAutreImport, phraseDUnImport, RAISONS_D_UN_MOUVEMENT_LIE, raisonDuLien,
-  REFUS_DU_RETRAIT, relevesQuiNeTiendraientPlus, remplir, RETRAIT_D_UN_IMPORT_PREVU,
-  type ControleDuRetrait, type MouvementDuRetrait,
+  argumentsDuRetrait, confirmationDuRetraitDeLImport, importDuControle, importsDuReleve, jugerLeRetrait, montantDuRefus, mouvementsDUnAutreImport,
+  phraseDUnImport, RAISONS_D_UN_MOUVEMENT_LIE, raisonDuLien, REFUS_DU_RETRAIT, relevesQuiNeTiendraientPlus, remplir, RETRAIT_D_UN_IMPORT_PREVU,
+  type ControleDuRetrait, type ImportDuReleve, type MouvementDuRetrait,
 } from './retraitDUnImport'
 
-// LE RETRAIT D'UN IMPORT DE RELEVÉ (IMPORT-COMPTE-Q1 (A), la préparée n° 128, pas appliquée) : ce que l'écran dit avant le clic est
+// LE RETRAIT D'UN IMPORT DE RELEVÉ (IMPORT-COMPTE-Q1 et Q2 (A), la préparée n° 128, pas appliquée) : ce que l'écran dit avant le clic est
 // ce que `retirer_import_de_releve` jugera, dans son ordre et à ses mots. Le texte : chaque refus de l'écran confronté à ceux de la
 // préparée, les raisons d'un mouvement lié à celles de la préparée 62 (dans l'export), la règle du relevé qui tient recopiée dans la
 // préparée confrontée à celle de `couverture_du_releve` (l'export) sous les seules substitutions déclarées. Puis le jugement, sur
@@ -65,10 +65,11 @@ describe('les mots de la base, redits par l’écran', () => {
       expect(fin).toBeGreaterThan(debut)
       return espaces(t.slice(debut, fin + 'where r.du is not null'.length))
     }
-    // Les substitutions de la préparée : le compte du contrôle et la seconde passe (sans lui) dans `datees`, l'identifiant porté
-    // jusqu'à `relus`, et la seconde passe sans les mouvements de son fichier dans la somme. Rien d'autre.
+    // Les substitutions de la préparée : le compte de l'import et la seconde passe (sans son contrôle, nul sans contrôle : « is
+    // distinct from », jamais « <> », qui écarterait tous les relevés) dans `datees`, l'identifiant porté jusqu'à `relus`, et la
+    // seconde passe sans les mouvements de son fichier dans la somme. Rien d'autre.
     const substitutions: [string, string][] = [
-      ['and k.periode_fin is not null ), jonctions', 'and k.periode_fin is not null and k.compte_bancaire_id = v_controle.compte_bancaire_id and (v_passe = 1 or k.id <> v_controle.id) ), jonctions'],
+      ['and k.periode_fin is not null ), jonctions', 'and k.periode_fin is not null and k.compte_bancaire_id = v_compte and (v_passe = 1 or k.id is distinct from v_controle.id) ), jonctions'],
       ['), lus as ( select j.compte,', '), lus as ( select j.id, j.compte,'],
       ['), relus as ( select r.compte,', '), relus as ( select r.id, r.compte,'],
       ['and m.date <= r.fin) = r.somme_mouvements', 'and m.date <= r.fin and (v_passe = 1 or m.source_fichier is distinct from v_nom)) = r.somme_mouvements'],
@@ -105,7 +106,11 @@ const citations = (v: Partial<Record<keyof CitationsDesMouvements, string[]>>): 
   ...AUCUNE_CITATION, ...Object.fromEntries(Object.entries(v).map(([k, ids]) => [k, new Set(ids)])),
 })
 const juge = (o: { controles?: ControleDuRetrait[]; lignes?: MouvementDuRetrait[]; frontiere?: string | null; cites?: CitationsDesMouvements | null } = {}) =>
-  jugerLeRetrait(X, { controles: o.controles ?? [X], lignes: o.lignes ?? [A1, A2], frontiere: o.frontiere ?? null }, o.cites === undefined ? AUCUNE_CITATION : o.cites)
+  jugerLeRetrait(importDuControle(X), { controles: o.controles ?? [X], lignes: o.lignes ?? [A1, A2], frontiere: o.frontiere ?? null }, o.cites === undefined ? AUCUNE_CITATION : o.cites)
+// Le jeu sans contrôle de l'essai (RI-E) : les mêmes mouvements, « x.csv » importé sous « Je n'ai pas ce solde ».
+const SANS: ImportDuReleve = { compte_bancaire_id: C2, source_fichier: 'x.csv', controle: null }
+const jugeSans = (o: { controles?: ControleDuRetrait[]; lignes?: MouvementDuRetrait[]; frontiere?: string | null; cites?: CitationsDesMouvements | null } = {}) =>
+  jugerLeRetrait(SANS, { controles: o.controles ?? [], lignes: o.lignes ?? [A1, A2], frontiere: o.frontiere ?? null }, o.cites === undefined ? AUCUNE_CITATION : o.cites)
 
 /** Ce que l'essai attend de la base, pour un contrôle : la phrase de son refus, sans « l'appel : 23514 » — écrite en entier, ou
  *  tirée de sa constante `lie` (« {RAISON} » remplacé). */
@@ -177,10 +182,10 @@ describe('le jugement d’avant le clic, sur le jeu de l’essai : les phrases q
     expect(juge({ controles: [X, { ...Y, compte_bancaire_id: C1 }], lignes: [A1, A2, { ...B1, compte_bancaire_id: C1 }] }).refus).toBeNull()
     const T = controle('kt', { source_fichier: 't.csv', periode_debut: '2025-03-05', periode_fin: '2025-03-05', solde_final: 900, somme_mouvements: -100 })
     expect(juge({ controles: [X, T], lignes: [A1, A2, mouvement('b5', '2025-03-05', -100, { source_fichier: 't.csv' })] }).refus).toBeNull()
-    expect(relevesQuiNeTiendraientPlus(X, [X, Y, Z], [A1, A2, B1, Z1]).map((k) => k.id)).toEqual(['ky', 'kz'])
+    expect(relevesQuiNeTiendraientPlus(importDuControle(X), [X, Y, Z], [A1, A2, B1, Z1]).map((k) => k.id)).toEqual(['ky', 'kz'])
   })
   it('ni nom ni mouvement d’un autre fichier : le sans-nom se refuse, l’autre fichier daté dans sa période reste hors de l’import (RI-C4)', () => {
-    expect(jugerLeRetrait(controle('kn', { source_fichier: null }), { controles: [X], lignes: [A1, A2], frontiere: null }, null).refus)
+    expect(jugerLeRetrait(importDuControle(controle('kn', { source_fichier: null })), { controles: [X], lignes: [A1, A2], frontiere: null }, null).refus)
       .toBe(REFUS_DU_RETRAIT.sansNom)
     const autre = mouvement('b4', '2025-03-15', -7, { source_fichier: 'autre.csv' })
     expect(juge({ lignes: [A1, A2, autre] }).mouvements.map((m) => m.id)).toEqual(['a1', 'a2'])
@@ -191,6 +196,84 @@ describe('le jugement d’avant le clic, sur le jeu de l’essai : les phrases q
     expect(remplir('« % » et %', 'a', 2)).toBe('« a » et 2')
     expect(raisonDuLien(A1, null)).toBeNull()
     expect(raisonDuLien({ ...A1, prelevement_personnel: true }, null)).toBe('classé en mouvement personnel')
+  })
+})
+
+// La période lue et le reste d'un appel de l'essai : « 'x.csv', %L, '2025-03-01', '2025-03-31', 2 » après le dossier et le compte.
+const appelDeLEssai = (nom: string): string => {
+  const m = new RegExp(String.raw`\n  ${nom} := format\(\$q\$select retirer_import_de_releve\(%L, %L, ([^)]*)\)\$q\$`).exec(ESSAI)
+  if (m === null) throw new Error(`L’essai n’appelle pas la fonction sous « ${nom} ».`)
+  return m[1]
+}
+const commeLEssai = (a: ReturnType<typeof argumentsDuRetrait>) => [
+  `'${a.p_source_fichier}'`, a.p_controle_id === null ? 'null' : '%L',
+  a.p_periode_debut_lue === null ? 'null' : `'${a.p_periode_debut_lue}'`, a.p_periode_fin_lue === null ? 'null' : `'${a.p_periode_fin_lue}'`,
+  String(a.p_mouvements_lus),
+].join(', ')
+
+describe('l’import sans contrôle (IMPORT-COMPTE-Q2 (A)), sur le jeu sans contrôle de l’essai : les phrases que la base y rend', () => {
+  it('il se retire (RI-E1) ; ses mouvements, leur somme, leurs imports', () => {
+    const r = jugeSans()
+    expect([r.refus, r.controle, r.compte_bancaire_id, r.source_fichier]).toEqual([null, null, C2, 'x.csv'])
+    expect(r.mouvements.map((m) => m.id)).toEqual(['a1', 'a2'])
+    expect([r.sommeCentimes, r.imports, r.ignores, r.citationsLues]).toEqual([-14000, 1, 0, true])
+  })
+  it('les mêmes refus, aux mêmes mots : la connexion (RI-E8), le gel (RI-E9), le lien (RI-E10), la précision et la proposition (RI-E11), le relevé qui ne tiendrait plus (RI-E13)', () => {
+    expect(droite(jugeSans({ lignes: [A1, { ...A2, id_externe: 'ESSAI' }] }).refus!)).toBe(attenduParLEssai('RI-E8'))
+    expect(droite(jugeSans({ frontiere: '2025-12-31' }).refus!)).toBe(attenduParLEssai('RI-E9'))
+    expect(droite(jugeSans({ lignes: [{ ...A1, statut: 'rapprochee' }, A2] }).refus!)).toBe(attenduParLEssai('RI-E10'))
+    expect(droite(jugeSans({ cites: citations({ precisions: ['a2'] }) }).refus!)).toBe(attenduParLEssai('RI-E11'))
+    expect(droite(jugeSans({ cites: citations({ justificatifs: ['a1'] }) }).refus!)).toBe(attenduParLEssai('RI-E11b'))
+    expect(droite(jugeSans({ controles: [Y], lignes: [A1, A2, B1] }).refus!)).toBe(attenduParLEssai('RI-E13'))
+    // Le gel au premier mouvement, sans contrôle : la frontière avant lui, rien.
+    expect(jugeSans({ frontiere: '2025-03-04' }).refus).toBeNull()
+    expect(jugeSans({ frontiere: '2025-03-05' }).refus).toMatch(/exercice 2025, validé/)
+  })
+  it('deux lots du même nom partent ensemble (RI-E14) ; le même nom sous l’autre compte reste (RI-E15) ; un relevé qui tient sans lui ne retient rien (RI-E16)', () => {
+    const fevrier = mouvement('b6', '2025-02-10', -30, { created_at: '2026-03-31T10:00:00Z' })
+    const deuxLots = jugeSans({ lignes: [A1, A2, fevrier] })
+    expect([deuxLots.refus, deuxLots.imports, deuxLots.mouvements.map((m) => m.id)]).toEqual([null, 2, ['b6', 'a1', 'a2']])
+    const ailleurs = mouvement('b8', '2025-03-07', -12, { compte_bancaire_id: C1 })
+    expect(jugeSans({ lignes: [A1, A2, ailleurs] }).mouvements.map((m) => m.id)).toEqual(['a1', 'a2'])
+    const W = controle('kw', { source_fichier: 'w.csv', periode_debut: '2025-04-01', periode_fin: '2025-04-30', solde_initial: 860, solde_final: 800, somme_mouvements: -60 })
+    expect(jugeSans({ controles: [W], lignes: [A1, A2, mouvement('b9', '2025-04-15', -60, { source_fichier: 'w.csv' })] }).refus).toBeNull()
+    expect(relevesQuiNeTiendraientPlus(SANS, [W, Y], [A1, A2, B1, mouvement('b9', '2025-04-15', -60, { source_fichier: 'w.csv' })]).map((k) => k.id)).toEqual(['ky'])
+  })
+  it('sans aucun mouvement, il n’est plus celui qu’on a lu (RI-E6) ; sans nom, il ne se reconnaît pas', () => {
+    expect(jugeSans({ lignes: [] }).refus).toBe(REFUS_DU_RETRAIT.plusCeluiLu)
+    expect(jugerLeRetrait({ ...SANS, source_fichier: null }, { controles: [], lignes: [A1], frontiere: null }, null).refus).toBe(REFUS_DU_RETRAIT.sansNom)
+  })
+})
+
+describe('les imports que la carte liste, et ce que l’écran donne à la fonction', () => {
+  it('chaque contrôle, puis chaque nom d’un compte sans contrôle de ce nom sous ce compte ; un mouvement sans nom ne fait aucun import', () => {
+    expect(importsDuReleve([X], [A1, A2])).toEqual([importDuControle(X)])
+    expect(importsDuReleve([], [A1, A2, { ...A1, id: 'n1', source_fichier: null }])).toEqual([SANS])
+    // Le même nom sous l'autre compte : un autre import ; par compte, puis premier jour, dernier jour.
+    const ailleurs = mouvement('b8', '2025-03-07', -12, { compte_bancaire_id: C1 })
+    expect(importsDuReleve([], [A1, ailleurs, A2])).toEqual([{ compte_bancaire_id: C1, source_fichier: 'x.csv', controle: null }, SANS])
+    expect(importsDuReleve([Y], [A1, A2, B1]).map((i) => i.controle?.id ?? i.source_fichier)).toEqual(['x.csv', 'ky'])
+    // Un contrôle sans nom reste un import (son refus le dit) ; un nom sous un contrôle de l'AUTRE compte fait son import.
+    const KN = controle('kn', { source_fichier: null })
+    expect(importsDuReleve([KN], []).map((i) => i.controle?.id)).toEqual(['kn'])
+    expect(importsDuReleve([{ ...X, compte_bancaire_id: C1 }], [A1, A2]).map((i) => [i.compte_bancaire_id, i.controle?.id ?? null]))
+      .toEqual([[C1, 'kx'], [C2, null]])
+  })
+  it('les arguments portent les noms et l’ordre des paramètres de la fonction', () => {
+    const signature = /create function public\.retirer_import_de_releve\(([^)]*)\)/.exec(PREPAREE)
+    expect(signature).not.toBeNull()
+    const parametres = signature![1].split(',').map((p) => p.trim().split(/\s+/)[0])
+    expect(Object.keys(argumentsDuRetrait('d', juge()))).toEqual(parametres)
+    expect(Object.keys(argumentsDuRetrait('d', jugeSans()))).toEqual(parametres)
+  })
+  it('avec un contrôle, sa période ; sans, le premier et le dernier jour de ses mouvements : ce que l’essai donne à la base', () => {
+    expect(argumentsDuRetrait('d', juge())).toMatchObject({ p_dossier_id: 'd', p_compte_bancaire_id: C2, p_controle_id: 'kx' })
+    expect(commeLEssai(argumentsDuRetrait('d', juge()))).toBe(appelDeLEssai('retire'))
+    expect(argumentsDuRetrait('d', jugeSans())).toMatchObject({ p_compte_bancaire_id: C2, p_controle_id: null })
+    expect(commeLEssai(argumentsDuRetrait('d', jugeSans()))).toBe(appelDeLEssai('retire_sans'))
+    // Deux lots : le premier jour est celui du plus ancien (l'essai, RI-E14).
+    const fevrier = mouvement('b6', '2025-02-10', -30, { created_at: '2026-03-31T10:00:00Z' })
+    expect(argumentsDuRetrait('d', jugeSans({ lignes: [A2, fevrier, A1] }))).toMatchObject({ p_periode_debut_lue: '2025-02-10', p_periode_fin_lue: '2025-03-10', p_mouvements_lus: 3 })
   })
 })
 
@@ -209,5 +292,19 @@ describe('ce que la carte et la confirmation disent', () => {
     expect(texte).toContain('Ils sont entrés en 2 imports de ce même fichier : tous partent.')
     expect(texte).toContain('L’un d’eux était hors de la comptabilité (« Ne pas comptabiliser ») : la règle qui l’écarte, s’il en a une, reste.')
     expect(texte).toContain('Le retrait ne se défait pas')
+  })
+  it('sans contrôle : la ligne dit les jours de ses mouvements, la confirmation qu’il n’a pas de contrôle et sous ce nom combien d’imports', () => {
+    const espace = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ')
+    expect(espace(phraseDUnImport(jugeSans(), 'Compte épargne')))
+      .toBe('« x.csv », compte « Compte épargne », importé sans contrôle de solde, du 05/03/2025 au 10/03/2025 — 2 mouvements, -140,00 € en tout')
+    expect(espace(phraseDUnImport(jugeSans({ lignes: [A1] }), null))).toBe('« x.csv », importé sans contrôle de solde, le 05/03/2025 — 1 mouvement, -100,00 € en tout')
+    const deuxLots = jugeSans({ lignes: [A1, A2, mouvement('b6', '2025-02-10', -30, { created_at: '2026-03-31T10:00:00Z' })] })
+    const texte = espace(confirmationDuRetraitDeLImport(deuxLots, 'Compte épargne'))
+    expect(texte).toContain('Retirer l’import « x.csv » du compte « Compte épargne » ?')
+    expect(texte).toContain('Cet import a été fait sans contrôle de solde : ses 3 mouvements, datés du 10/02/2025 au 10/03/2025, -170,00 € en tout seront retirés du dossier.')
+    expect(texte).toContain('Ils sont entrés en 2 imports sous ce nom de fichier : tous partent.')
+    expect(texte).not.toContain('Son contrôle de solde')
+    expect(espace(confirmationDuRetraitDeLImport(jugeSans({ lignes: [A1] }), 'Compte épargne')))
+      .toContain('Cet import a été fait sans contrôle de solde : son mouvement, du 05/03/2025, -100,00 € en tout sera retiré du dossier.')
   })
 })
