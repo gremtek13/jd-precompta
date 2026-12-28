@@ -260,7 +260,7 @@ describe('les imports que la carte liste, et ce que l’écran donne à la fonct
       .toEqual([[C1, 'kx'], [C2, null]])
   })
   it('les arguments portent les noms et l’ordre des paramètres de la fonction', () => {
-    const signature = /create function public\.retirer_import_de_releve\(([^)]*)\)/.exec(PREPAREE)
+    const signature = /create function public\.retirer_import_de_releve\(([^)]*)\)/i.exec(PREPAREE)
     expect(signature).not.toBeNull()
     const parametres = signature![1].split(',').map((p) => p.trim().split(/\s+/)[0])
     expect(Object.keys(argumentsDuRetrait('d', juge()))).toEqual(parametres)

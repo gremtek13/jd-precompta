@@ -783,7 +783,9 @@ describe.each(['cabinet', 'client'] as const)('Un client dans la facture — « 
     })
     expect(faux.lectures).toBe(lecturesAvant + 1)
     expect(screen.queryByRole('dialog', { name: 'Nouveau client' })).toBeNull()
-    expect(screen.getByRole('status').textContent).toBe('Client « Nouvelle société » enregistré.')
+    // Le message du geste, par son texte et son rôle : d'autres avis du formulaire portent aussi `role="status"` (la date
+    // d'émission passée, FACT-ANTIDATE-Q1, la facture du test étant datée dix-neuf jours avant son « aujourd'hui »).
+    expect(screen.getByText('Client « Nouvelle société » enregistré.').getAttribute('role')).toBe('status')
     // Le formulaire n'a pas changé ; son client a le nouveau contact pour provenance, et le geste n'a plus d'objet.
     expect(client()).toMatchObject({ nom: 'Nouvelle société', adresse: '8 rue des Nouveautés', siret: '98765432400019', echeance: '' })
     expect(provenance()).toBe('Nouvelle société')
