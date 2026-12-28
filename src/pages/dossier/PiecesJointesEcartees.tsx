@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useDerniereLecture } from '../../lib/derniereLecture'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import type { LectureComplete } from '../../lib/lectureComplete'
 import { echecDuGeste } from '../../lib/messageErreur'
@@ -33,16 +34,23 @@ export default function PiecesJointesEcartees({ dossierId }: { dossierId: string
   const [enCours, setEnCours] = useState(false)
   const marquageEnCours = useRef(false)
 
+  // La lecture de l'ouverture et chaque relecture prennent leur numéro (COURSES-SETAWAIT-Q1 (A), lib/derniereLecture.ts) : une
+  // lecture plus lente, partie avant, n'écrit plus par-dessus la plus récente.
+  const commencerLaLecture = useDerniereLecture()
   const relire = useCallback(async () => {
-    setLue({ dossierId, lecture: await lirePiecesJointesEcartees(dossierId) })
-  }, [dossierId])
+    const courante = commencerLaLecture()
+    const l = await lirePiecesJointesEcartees(dossierId)
+    if (!courante()) return
+    setLue({ dossierId, lecture: l })
+  }, [dossierId, commencerLaLecture])
 
   // Une lecture plus lente que le changement de dossier n'écrit pas : le drapeau d'annulation.
   useEffect(() => {
     let annule = false
-    lirePiecesJointesEcartees(dossierId).then((l) => { if (!annule) setLue({ dossierId, lecture: l }) })
+    const courante = commencerLaLecture()
+    lirePiecesJointesEcartees(dossierId).then((l) => { if (!annule && courante()) setLue({ dossierId, lecture: l }) })
     return () => { annule = true }
-  }, [dossierId])
+  }, [dossierId, commencerLaLecture])
 
   // Avant la lecture : l'attente, dite — ni un compte, ni le silence d'une liste qu'on croirait vide.
   if (lecture === null) {

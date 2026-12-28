@@ -273,12 +273,16 @@ function PageDuDossier() {
     return { id: dossierId, exercices: lecture.lignes, erreur: lecture.complete ? null : lecture.motif }
   }, [])
 
+  // La lecture de l'ouverture et chaque relecture d'après une validation prennent leur numéro (COURSES-SETAWAIT-Q1 (A),
+  // lib/derniereLecture.ts) : une lecture plus lente, partie avant, n'écrit plus par-dessus la plus récente.
+  const commencerLaLectureDesValides = useDerniereLecture()
   useEffect(() => {
     if (!id) return
     let annule = false
-    lireExercicesValides(id).then((lus) => { if (!annule) setValides(lus) })
+    const courante = commencerLaLectureDesValides()
+    lireExercicesValides(id).then((lus) => { if (!annule && courante()) setValides(lus) })
     return () => { annule = true }
-  }, [id, essaiDossier, lireExercicesValides])
+  }, [id, essaiDossier, lireExercicesValides, commencerLaLectureDesValides])
 
   // Son ouverture au compte, par la fonction de la base qui ouvre ses onglets (`admin_du_dossier`) ; « Réessayer » la relit.
   useEffect(() => {
@@ -304,8 +308,11 @@ function PageDuDossier() {
   // Après une validation (Clôture) : chaque onglet doit voir la nouvelle frontière.
   const relireExercicesValides = useCallback(async () => {
     if (!id) return
-    setValides(await lireExercicesValides(id))
-  }, [id, lireExercicesValides])
+    const courante = commencerLaLectureDesValides()
+    const lus = await lireExercicesValides(id)
+    if (!courante()) return
+    setValides(lus)
+  }, [id, lireExercicesValides, commencerLaLectureDesValides])
 
   // Années réellement disponibles sur les cinq sources datées qui alimentent les onglets partageant
   // l'exercice (voir TABS_AVEC_EXERCICE) — juste la colonne date de chacune, pas les lignes entières :

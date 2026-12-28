@@ -1,5 +1,6 @@
 import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { useDerniereLecture } from '../../lib/derniereLecture'
 import { useRegleDeSante } from '../../lib/santeDuDossierLecture'
 import { REFUS_DES_PIECES_AUTRES_EN_SANTE } from '../../lib/propositionDeCategorieOfferte'
 import { useFocusRenduDansLOnglet } from '../../lib/focusApresGeste'
@@ -204,9 +205,15 @@ export default function PiecesTab({
   // « Rapprochée » (un mouvement bancaire) ; la fiche d'une pièce y règle et y retire un paiement. Nulle avant sa lecture.
   const caisseTenue = PAIEMENT_PAR_LA_CAISSE_EXPORTE && modele?.mode === 'tresorerie'
   const [lectureCaisse, setLectureCaisse] = useState<LectureDeLaCaisseDuDossier | null>(null)
+  // Chacune des quatre relectures d'après un geste de la fiche prend son numéro, à elle (COURSES-SETAWAIT-Q1 (A),
+  // lib/derniereLecture.ts) : une relecture plus lente, partie avant, n'écrit plus par-dessus la plus récente.
+  const commencerLaLectureDeLaCaisse = useDerniereLecture()
   const relireLaCaisse = useCallback(async () => {
-    setLectureCaisse(await lireLaCaisseDuDossier(dossierId, ventesParLesFactures))
-  }, [dossierId, ventesParLesFactures])
+    const courante = commencerLaLectureDeLaCaisse()
+    const lue = await lireLaCaisseDuDossier(dossierId, ventesParLesFactures)
+    if (!courante()) return
+    setLectureCaisse(lue)
+  }, [dossierId, ventesParLesFactures, commencerLaLectureDeLaCaisse])
   // Ce que le relevé, les parts des virements groupés et les virements mixtes paient — gardé pour que la fiche dise ce qu'il
   // reste à régler d'une pièce, la caisse comprise. `complete` faux : une lecture partielle ne propose aucun reste.
   const [entreesDesPaiements, setEntreesDesPaiements] = useState<{
@@ -275,9 +282,13 @@ export default function PiecesTab({
   // émises VALIDÉES du dossier, avec leur client et leur montant, pour que la fiche d'une pièce de vente désigne son exemplaire
   // ou défasse la désignation. Nulle avant sa première lecture : la fiche n'offre alors aucun geste.
   const [facturesProposees, setFacturesProposees] = useState<LectureComplete<FactureProposee> | null>(null)
+  const commencerLaLectureDesFactures = useDerniereLecture()
   const relireLesFactures = useCallback(async () => {
-    setFacturesProposees(await lireLesFacturesProposees(dossierId))
-  }, [dossierId])
+    const courante = commencerLaLectureDesFactures()
+    const lues = await lireLesFacturesProposees(dossierId)
+    if (!courante()) return
+    setFacturesProposees(lues)
+  }, [dossierId, commencerLaLectureDesFactures])
   // CE QUE LA RÉVISION DES SOLDES CITE (ligne 41, lib/citationsRevisionLecture.ts) : une pièce citée par une décision ne
   // se supprime plus, sauf avec son dossier (`garder_source_citee`, hypothèse Q8). Lue pour que la fiche et la
   // suppression de la sélection le disent AVANT le clic, sous les mots de la base. Nulle avant sa première lecture.
@@ -294,15 +305,23 @@ export default function PiecesTab({
   // cascade) — sa confirmation la nomme. Nulle avant sa première lecture.
   const [fichesHorsDeFrance, setFichesHorsDeFrance] = useState<LectureFichesHorsDeFrance | null>(null)
   // Relue seule après une écriture de la fiche : relire tout l'onglet ferait attendre la fiche sur douze lectures.
+  const commencerLaLectureDesFiches = useDerniereLecture()
   const relireFichesHorsDeFrance = useCallback(async () => {
-    setFichesHorsDeFrance(await lireFichesHorsDeFrance(dossierId))
-  }, [dossierId])
+    const courante = commencerLaLectureDesFiches()
+    const lues = await lireFichesHorsDeFrance(dossierId)
+    if (!courante()) return
+    setFichesHorsDeFrance(lues)
+  }, [dossierId, commencerLaLectureDesFiches])
   // LES PIÈCES ÉCARTÉES DE L'E-REPORTING (étape e5c), retirées comprises : la fiche d'une pièce candidate les écrit et les
   // reprend. Nulles avant leur première lecture ; relues seules après un écart.
   const [ecartsEreporting, setEcartsEreporting] = useState<LectureComplete<PieceEcarteeEreporting> | null>(null)
+  const commencerLaLectureDesEcarts = useDerniereLecture()
   const relireEcartsEreporting = useCallback(async () => {
-    setEcartsEreporting(await lireEcarts(dossierId))
-  }, [dossierId])
+    const courante = commencerLaLectureDesEcarts()
+    const lus = await lireEcarts(dossierId)
+    if (!courante()) return
+    setEcartsEreporting(lus)
+  }, [dossierId, commencerLaLectureDesEcarts])
   // LES DÉCLARATIONS D'E-REPORTING ET LEURS SOURCES (étape e5c) : une pièce dont la fiche est déclarée ne se supprime plus
   // (hypothèse E5-Q6) — la fiche et la suppression le disent avant le clic. Nulles avant leur première lecture.
   const [declarationsEreporting, setDeclarationsEreporting] = useState<LectureDesDeclarations | null>(null)
