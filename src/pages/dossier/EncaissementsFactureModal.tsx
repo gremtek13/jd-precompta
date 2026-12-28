@@ -15,7 +15,7 @@ import {
   REFUS_DECLARATION, centimesExacts, rattachableApresLaFrontiere,
   contrePassationDe, debitObligatoire, debitsCitables, echeanceDeDeclaration, encaissementsDeclares, frontiereJugeeParLaBase,
   inclassableApresContrePassation, inclassableApresEnregistrement, moyenSansCredit, moyensOfferts, obligationEncaissee,
-  paireNonDeclaree, partsEncaissees,
+  paireNonDeclaree, partsEncaissees, phraseDuPaiementAvantLaFacture,
   piecesJumelles, plateformeAcceptee, plateformeDeLaDeclaration, propositionsEncaissement, refusContrePassationAvantLaDate,
   refusContrePassationSansIssue, refusContrePassationVente, refusDeLaFacture, refusDeclaration, refusEnregistrementVente,
   refusRetraitVente, repartitionProposee, resteAEncaisserDeLaReprise, resteAEncaisserVente,
@@ -946,7 +946,7 @@ function Contenu({
     contexte, lu.pieces,
     paiementsDesPieces(lu.mouvements, lu.reglements, partsEncaissees(contexte.dossierId, lu.encaissements, vente, exemplaires),
       AUCUN_PAIEMENT_PAR_LA_CAISSE),
-    lu.mouvements, aujourdHui, gereLaBanque, vente,
+    lu.mouvements, aujourdHui, gereLaBanque, vente, obligation.etat,
   )
   const saisie = formulaire ? saisieDe(formulaire) : null
   const refus = saisie ? refusEnregistrementVente(contexte, saisie, lu.mouvements, aujourdHui, gereLaBanque, vente) : null
@@ -1403,7 +1403,7 @@ function Contenu({
           {moyen?.dateARetenir && <p className="muted" style={{ margin: '-6px 0 8px' }}>Date à retenir : {moyen.dateARetenir}</p>}
           {formulaire.date !== '' && formulaire.date < facture.date_emission && (
             <p className="muted" style={{ margin: '-6px 0 8px' }}>
-              Payé avant la date de la facture : un acompte, dont l’échéance de déclaration court depuis le paiement.
+              {phraseDuPaiementAvantLaFacture(obligation.etat)}
             </p>
           )}
           {echeanceSaisie && <p className="muted" style={{ margin: '-6px 0 8px' }}>{echeanceSaisie.libelle}</p>}

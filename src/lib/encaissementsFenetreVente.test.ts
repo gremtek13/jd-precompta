@@ -342,7 +342,7 @@ describe('propositionsEncaissement — une facture source : des mouvements libre
   const proposer = (o: { source?: boolean; mouvements?: MouvementPropose[]; v?: ContexteVente } = {}) => propositionsEncaissement(
     contexte({ transmissions: [T], facture: facture({ source_de_la_vente: o.source ?? true }) }), [JUMELLE], paiementsDesPieces([paye], [], [], []),
     o.mouvements ?? [mouvement(), mouvement({ id: 'mj', date: '2027-10-12', statut: 'rapprochee', piece_id: 'pj' })], AUJOURD_HUI, true,
-    o.v ?? vente(),
+    o.v ?? vente(), 'due',
   )
 
   it('la jumelle d’une facture source ne propose plus ses mouvements ; celle d’une autre facture, si', () => {
@@ -363,7 +363,7 @@ describe('propositionsEncaissement — une facture source : des mouvements libre
     const payePdf: LignePayante = { ...paye, id: 'mp', piece_id: 'pdf' }
     const proposerPdf = (source: boolean) => propositionsEncaissement(
       contexte({ facture: facture({ source_de_la_vente: source }) }), [PDF], paiementsDesPieces([payePdf], [], [], []),
-      [mouvement({ id: 'mp', date: '2027-10-12', statut: 'rapprochee', piece_id: 'pdf' })], AUJOURD_HUI, true, vente(),
+      [mouvement({ id: 'mp', date: '2027-10-12', statut: 'rapprochee', piece_id: 'pdf' })], AUJOURD_HUI, true, vente(), 'due',
     )
     expect(proposerPdf(true)).toEqual([])
     expect(proposerPdf(false).map((p) => `${p.source}:${p.ligneBancaireId}`)).toEqual(['jumelle:mp'])

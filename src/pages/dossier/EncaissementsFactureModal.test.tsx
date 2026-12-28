@@ -372,6 +372,22 @@ describe('EncaissementsFactureModal — ce que la fenêtre dit avant tout geste'
     screen.getByText(/^Reste à encaisser : 1\s355,50\s€$/)
   })
 
+  // encaissements#1 (relecture du 26/12/2026) : un paiement d'avant la facture disait une échéance de déclaration même quand
+  // rien ne se déclare.
+  it('payé avant la facture : l’échéance de déclaration se dit sous une obligation due, jamais sous une obligation sans objet', async () => {
+    const date = () => fireEvent.change(document.querySelector('#encaissement-date')!, { target: { value: '2027-09-20' } })
+    monter()
+    await bouton()
+    date()
+    screen.getByText('Payé avant la date de la facture : un acompte, dont l’échéance de déclaration court depuis le paiement.')
+    cleanup()
+    monter({ statutTva: 'exonere' })
+    await bouton()
+    date()
+    screen.getByText('Payé avant la date de la facture : un acompte.')
+    expect(screen.queryByText(/dont l’échéance de déclaration court/)).toBeNull()
+  })
+
   it('un chèque dit la date à retenir', async () => {
     monter()
     await bouton()
