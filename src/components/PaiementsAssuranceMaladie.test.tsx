@@ -332,6 +332,47 @@ describe('les paiements de l’assurance maladie, à l’écran', () => {
   const avecAssociations = (lignes: typeof ASSOCIEE[], complete = true): PaiementsLus =>
     ({ dossierId: 'd1', etat: 'lus', imports: lue([IMPORT]), paiements: lue([PAYE]), associations: lue(lignes, complete), remplacements: null })
 
+  // noemie-ecran#1 (relecture adverse du 26/12/2026) : un dossier que ses seuls imports rendent éligible (un code hors de la
+  // santé) ; la relecture qui suit une coupure échoue, ne prouve plus d'import — la section disparaissait, et avec elle le
+  // « peut-être fait ». Une fois un import prouvé, seule une lecture ENTIÈRE qui n'en rend aucun retire la section.
+  it('un code hors de la santé, un retrait coupé puis une relecture refusée : la section reste, le « peut-être fait » dit', async () => {
+    for (const espace of ['cabinet', 'client'] as const) {
+      faux.lecture = avecAssociations([])
+      faux.erreur = { message: 'TypeError: Failed to fetch', code: '' }
+      const vue = render(<PaiementsAssuranceMaladie espace={espace} dossierId="d1" codeNaf="62.01Z" />)
+      fireEvent.click(await screen.findByRole('button', { name: 'Retirer' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Retirer cet import' }))
+      faux.lecture = { dossierId: 'd1', etat: 'echec', motif: 'la connexion à internet s’est coupée pendant la lecture : il suffit de relire, ou de recharger la page' }
+      await act(async () => { faux.retenir.splice(0).forEach((r) => r()) })
+      expect(document.body.textContent, espace).toContain(espace === 'client' ? 'ton retrait est peut-être fait' : 'le retrait est peut-être fait')
+      vue.unmount()
+    }
+  })
+
+  it('un code hors de la santé : une lecture entière qui ne rend plus aucun import retire la section', async () => {
+    faux.lecture = avecAssociations([])
+    faux.erreur = null
+    const { container } = render(<PaiementsAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="62.01Z" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Retirer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Retirer cet import' }))
+    faux.lecture = { dossierId: 'd1', etat: 'lus', imports: lue([]), paiements: lue([]), associations: lue([]), remplacements: null }
+    await act(async () => { faux.retenir.splice(0).forEach((r) => r()) })
+    expect(container.innerHTML).toBe('')
+  })
+
+  it('un code hors de la santé, la lecture partagée : un import prouvé, puis aucun lu en entier, puis une lecture refusée — rien ne revient', () => {
+    const vue = (lu: PaiementsLus) => <PaiementsAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="62.01Z" partagee={{ lu, relire: async () => {} }} />
+    const echec: PaiementsLus = { dossierId: 'd1', etat: 'echec', motif: 'refus de la base' }
+    const { container, rerender } = render(vue(avecAssociations([])))
+    expect(container.innerHTML).not.toBe('')
+    rerender(vue(echec))
+    expect(container.innerHTML).not.toBe('')
+    rerender(vue({ dossierId: 'd1', etat: 'lus', imports: lue([]), paiements: lue([]), associations: lue([]), remplacements: null }))
+    expect(container.innerHTML).toBe('')
+    rerender(vue(echec))
+    expect(container.innerHTML).toBe('')
+  })
+
   it('un import associé : « Retirer » n’est pas offert, et la raison se dit avant le clic, dans les deux espaces', async () => {
     for (const espace of ['cabinet', 'client'] as const) {
       faux.lecture = avecAssociations([ASSOCIEE])

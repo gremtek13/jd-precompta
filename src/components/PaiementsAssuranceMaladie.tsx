@@ -103,7 +103,16 @@ function SectionAutonome({ espace, dossierId, codeNaf }: { espace: EspaceVentes;
 function SectionSelonLaRegle({ espace, dossierId, codeNaf, lecture, children }: {
   espace: EspaceVentes; dossierId: string; codeNaf: string | null | undefined; lecture: LecturePartagee; children?: ReactNode
 }) {
-  if (!sectionAssuranceMaladie(codeNaf, importsDeLaLecture(lecture.lu, dossierId)).offerte) return null
+  // Un import PROUVÉ pour ce dossier se retient (noemie-ecran#1, relecture adverse du 26/12/2026) : sur un dossier que ses seuls
+  // imports rendent éligible, une relecture refusée ou partielle après un geste coupé ne prouvait plus rien, et la section se
+  // démontait avec son « peut-être fait ». Seule une lecture ENTIÈRE qui ne rend aucun import l'oublie. L'état se pose pendant
+  // le rendu (la forme que React admet pour un état dérivé), jamais dans un effet qui laisserait passer un rendu sans la section.
+  const imports = importsDeLaLecture(lecture.lu, dossierId)
+  const [prouvePour, setProuvePour] = useState<string | null>(null)
+  if (imports === 'au-moins-un' && prouvePour !== dossierId) setProuvePour(dossierId)
+  if (imports === 'aucun' && prouvePour !== null) setProuvePour(null)
+  const retenus = imports === 'inconnu' && prouvePour === dossierId ? 'au-moins-un' : imports
+  if (!sectionAssuranceMaladie(codeNaf, retenus).offerte) return null
   return <Section espace={espace} dossierId={dossierId} lecture={lecture}>{children}</Section>
 }
 
