@@ -1,12 +1,13 @@
 import { readFileSync } from 'node:fs'
 import ts from 'typescript'
 import * as lib_amortissements from './amortissements'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   acquisitionsDesBiens, 
   type AcquisitionDuBien,
 } from './amortissements'
 import { CUMUL_REPRIS_PREVU } from './cumulRepris'
+import { BIEN_REPRIS_APRES_LA_VALIDATION_PREVU } from './bienReprisApresLaValidationDrapeau'
 import { ECRITURES_DES_SORTIES_PREVUES } from './rolesDeLaSortie'
 import { SORTIES_ABSENTES, type SortiesDuRegistre } from './sortieDImmobilisation'
 import type { SortieEnBase } from './sortieDImmobilisationEnBase'
@@ -30,6 +31,15 @@ import type { PlanComptable } from './planComptable'
 // aucune dotation pendant que la 2035 en compte une en case CH — en français, à un comptable qui n'ira pas
 // vérifier — ou réclamerait une dotation déjà écrite, juste au centime.
 
+// Le drapeau de src/lib du bien oublié à la reprise (BIENREPRIS2-Q1 (B)), joué dans ses deux états : baissé par défaut, comme le
+// dépôt ; levé le temps d'un test du bloc qui lui est consacré. `DRAPEAU_DU_DEPOT` en garde la valeur réelle, que la copie redit.
+const drapeau = vi.hoisted(() => ({ leve: false, reel: null as boolean | null }))
+vi.mock('./bienReprisApresLaValidationDrapeau', async (importer) => {
+  const reel = await importer<typeof import('./bienReprisApresLaValidationDrapeau')>()
+  drapeau.reel = reel.BIEN_REPRIS_APRES_LA_VALIDATION_PREVU
+  return { get BIEN_REPRIS_APRES_LA_VALIDATION_PREVU() { return drapeau.leve } }
+})
+
 function sourceDeployee(): string {
   return readFileSync(new URL('../../supabase/functions/agent-comptable/index.ts', import.meta.url), 'utf8')
 }
@@ -42,6 +52,7 @@ type Dotation = { immobilisation: { id: string }; annee: number; montant: number
 interface Copie {
   CUMUL_REPRIS_PREVU: boolean
   ECRITURES_DES_SORTIES_PREVUES: boolean
+  BIEN_REPRIS_APRES_LA_VALIDATION_PREVU: boolean
   SORTIES_ABSENTES: SortiesDeLaCopie
   rang360: (date: string) => number
   dotationDeLExercice: (bien: Bien, annee: number) => number
@@ -71,7 +82,7 @@ function extraire(source: string, plan: PlanComptable): Copie {
   expect(finValidation).toBeGreaterThan(debutValidation)
   const bloc = `${source.slice(debutValidation, finValidation)}\n${source.slice(debut, fin)}`
   const js = ts.transpileModule(bloc, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
-  return avecLePlan(new Function(`${js}\nreturn { CUMUL_REPRIS_PREVU, ECRITURES_DES_SORTIES_PREVUES, SORTIES_ABSENTES, rang360, dotationDeLExercice, compteAmortissement, dotationAEcrire, dotationAEcrireAvecSortie, dotationsDuRegistre, dotationsEnDefaut, bienRepris, acquisitionsDesBiens }`)(), plan) as Copie
+  return avecLePlan(new Function(`${js}\nreturn { CUMUL_REPRIS_PREVU, ECRITURES_DES_SORTIES_PREVUES, BIEN_REPRIS_APRES_LA_VALIDATION_PREVU, SORTIES_ABSENTES, rang360, dotationDeLExercice, compteAmortissement, dotationAEcrire, dotationAEcrireAvecSortie, dotationsDuRegistre, dotationsEnDefaut, bienRepris, acquisitionsDesBiens }`)(), plan) as Copie
 }
 
 // LA LECTURE DU REGISTRE, telle que `points_a_traiter` l'écrit, exécutée devant un faux client qui note la table, les
@@ -668,7 +679,7 @@ describe.each(PLANS_DES_GARDES)('le garde-fou du bloc AMORTISSEMENT sait encore 
   })
 
   it('attrape un exercice repris dans les à-nouveaux dont la dotation serait réclamée', () => {
-    const derivee = planter(['  if (ouverture && dateDeLaDotation(annee) < ouverture) return 0\n  return dotationDeLExercice(bien, annee)', '  return dotationDeLExercice(bien, annee)'])
+    const derivee = planter(['  if (ouverture && dateDeLaDotation(annee) < ouverture) return 0\n', ''])
     echoue(() => memeRegistre(derivee, 2026, '2026-01-01'))
   })
 
@@ -833,5 +844,79 @@ describe.each(PLANS_DES_GARDES)('le garde-fou du bloc AMORTISSEMENT sait encore 
     await echoueEnAttente(async () => {
       expect(await lectureDesSorties(source, true)(fauxAppelant([{ ...LUE, dossier_id: 'autre' }]).client, D)).toEqual({ motif: expect.any(String) })
     })
+  })
+})
+
+// LE BIEN OUBLIÉ À LA REPRISE, INSCRIT APRÈS LA VALIDATION (BIENREPRIS2-Q1 (B), la préparée n° 142). Le cas de son essai : 6 000 €,
+// cinq ans depuis le 01/07/2022, un dossier ouvert le 01/01/2025, inscrit après la validation de 2025 avec 3 600 € de cumul au
+// 31/12/2025. Levés des deux côtés, aucune dotation de 2025 (dans le cumul), 1 600 € en 2026, 800 € en 2027 ; baissés, le calcul
+// d'hier : 1 028,57 € répartis sur 2025. La copie se joue sous chaque état, sa constante remplacée dans le texte extrait.
+describe.each(PLANS_DES_GARDES)('agent-comptable / bloc AMORTISSEMENT : le bien oublié à la reprise, sous le %s', (_plan, plan) => {
+  const OUBLIE: Immobilisation = {
+    id: 'oublie', dossier_id: 'd', piece_id: null, nature_id: 'n-info', libelle: 'Bien oublié', valeur: 6000,
+    date_acquisition: '2022-07-01', date_mise_en_service: '2022-07-01', duree_annees: 5, created_at: '2026-01-05T10:00:00Z',
+    cumul_repris: 3600, cumul_repris_au: '2025-12-31',
+  }
+  const LIGNE = /^const BIEN_REPRIS_APRES_LA_VALIDATION_PREVU = (true|false)$/m
+  const copieSous = (leve: boolean, ...remplacements: [string, string][]) => {
+    let source = sourceDeployee()
+    for (const [avant, apres] of remplacements) {
+      expect(source.split(avant).length - 1, `motif à planter introuvable ou ambigu : ${avant}`).toBe(1)
+      source = source.replace(avant, apres)
+    }
+    return entreesSous(extraire(source.replace(LIGNE, `const BIEN_REPRIS_APRES_LA_VALIDATION_PREVU = ${leve}`), plan), plan)
+  }
+  const { dotationAEcrire, dotationsDuRegistre, dotationsEnDefaut } = entreesSous(lib_amortissements, plan)
+  const memesDotations = (copie: Copie, leve: boolean) => {
+    drapeau.leve = leve
+    try {
+      for (const annee of [2024, 2025, 2026, 2027, 2028]) {
+        expect(copie.dotationAEcrire(OUBLIE, annee, '2025-01-01'), `${annee}`).toBe(dotationAEcrire(OUBLIE, annee, '2025-01-01'))
+      }
+      for (const anneeCourante of [2026, 2027]) {
+        const attendu = dotationsDuRegistre([OUBLIE], NATURES, [], '2025-01-01', anneeCourante, '2025-12-31', plan, SORTIES_ABSENTES)
+        const rendu = copie.dotationsDuRegistre([OUBLIE], NATURES, [], '2025-01-01', anneeCourante, '2025-12-31', plan, SORTIES_ABSENTES)
+        expect(etats(rendu), `${anneeCourante}`).toEqual(etats(attendu))
+        expect(etats(copie.dotationsEnDefaut(rendu, anneeCourante))).toEqual(etats(dotationsEnDefaut(attendu, anneeCourante)))
+      }
+    } finally { drapeau.leve = false }
+  }
+  const echoue = (f: () => void) => {
+    let erreur: unknown = null
+    try { f() } catch (e) { erreur = e }
+    expect((erreur as Error | null)?.name, `la dérive n'a pas fait échouer une assertion : ${String(erreur)}`).toBe('AssertionError')
+    expect(String(erreur), 'un motif introuvable n’est pas une dérive attrapée').not.toMatch(/motif à planter introuvable|introuvable ou ambigu/)
+  }
+
+  it('redit le drapeau de src/lib, une seule fois, et baissé comme lui', () => {
+    expect([...sourceDeployee().matchAll(new RegExp(LIGNE.source, 'gm'))].length, 'la constante de l’assistant').toBe(1)
+    expect(drapeau.reel).toBe(false)
+    expect(BIEN_REPRIS_APRES_LA_VALIDATION_PREVU).toBe(false)
+    expect(extraire(sourceDeployee(), plan).BIEN_REPRIS_APRES_LA_VALIDATION_PREVU).toBe(drapeau.reel)
+  })
+
+  it('rend les mêmes dotations que src/lib dans les deux états, aux chiffres de l’essai de la n° 142', () => {
+    memesDotations(copieSous(false), false)
+    memesDotations(copieSous(true), true)
+    const montants = (copie: Copie) => [2025, 2026, 2027].map((a) => copie.dotationAEcrire(OUBLIE, a, '2025-01-01'))
+    expect(montants(copieSous(false))).toEqual([1028.57, 1600, 800])
+    expect(montants(copieSous(true))).toEqual([0, 1600, 800])
+    // Levé, le registre ne réclame rien de 2025, couvert par le cumul : seules 2026 et 2027 restent à écrire.
+    const rendu = copieSous(true).dotationsDuRegistre([OUBLIE], NATURES, [], '2025-01-01', 2027, '2025-12-31', plan, SORTIES_ABSENTES)
+    expect(rendu.map((d) => [d.annee, d.montant, d.etat])).toEqual([[2026, 1600, 'a_ecrire'], [2027, 800, 'a_ecrire']])
+  })
+
+  it('attrape la constante de la copie qui ne suivrait plus celle de src/lib', () => {
+    echoue(() => memesDotations(copieSous(true), false))
+    echoue(() => memesDotations(copieSous(false), true))
+  })
+
+  it('attrape l’exercice du jour du cumul qu’on compterait encore', () => {
+    echoue(() => memesDotations(copieSous(true, ['&& dateDeLaDotation(annee) <= bien.cumul_repris_au!', '&& dateDeLaDotation(annee) < bien.cumul_repris_au!']), true))
+  })
+
+  it('attrape la règle qu’on ne lirait pas, ou qu’on lirait sans le drapeau', () => {
+    echoue(() => memesDotations(copieSous(true, ['  if (dotationDansLeCumulRepris(bien, annee)) return 0\n', '']), true))
+    echoue(() => memesDotations(copieSous(false, ['  return BIEN_REPRIS_APRES_LA_VALIDATION_PREVU && cumulReprisDuBien(bien) !== null', '  return cumulReprisDuBien(bien) !== null']), false))
   })
 })

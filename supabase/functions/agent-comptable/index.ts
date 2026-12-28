@@ -3055,6 +3055,16 @@ const CUMUL_REPRIS_PREVU = true
 // lit, au jeton de l'appelant, le bien et la date de chaque sortie — rien d'autre : ni sa nature, ni son prix, ni son motif.
 const ECRITURES_DES_SORTIES_PREVUES = true
 
+// UN BIEN OUBLIÉ À LA REPRISE, INSCRIT APRÈS LA VALIDATION (BIENREPRIS2-Q1 (B) ; la préparée n° 142 `bien_repris_apres_la_validation`).
+// Son cumul repris est arrêté au dernier 31 décembre validé, après la veille de l'ouverture : un exercice que ce cumul COUVRE — son
+// 31 décembre au plus tard le jour du cumul — n'a pas de dotation à écrire, elle est dans le cumul, et `ecrire_dotation_amortissement`
+// remplacée par la n° 142 la refuse. Copié de src/lib/amortissements.ts (`dotationDansLeCumulRepris`, lue par `dotationAEcrire`).
+//
+// LE DRAPEAU. `BIEN_REPRIS_APRES_LA_VALIDATION_PREVU` redit ici celui de src/lib/bienReprisApresLaValidationDrapeau.ts (le garde rougit
+// s'ils divergent), et se lève avec lui, la n° 142 en production — puis l'assistant se redéploie. Baissé, chaque dotation se juge comme
+// hier, au caractère près ; aucune lecture ne change (le cumul se lit déjà sous `CUMUL_REPRIS_PREVU`).
+const BIEN_REPRIS_APRES_LA_VALIDATION_PREVU = false
+
 // La sortie d'un bien, telle que les dotations la lisent : le bien, le jour. Au plus une par bien (`sorties_d_immobilisations_un_bien`).
 interface SortieDuRegistreRow { immobilisation_id: string; date_sortie: string }
 type SortiesDuRegistre =
@@ -3132,9 +3142,17 @@ function compteAmortissement(compteImmobilisation: string): string {
 
 const dateDeLaDotation = (annee: number) => `${annee}-12-31`
 
-// Avant l'ouverture d'un dossier repris, l'amortissement est dans les à-nouveaux : rien à écrire.
+// Un exercice que le cumul repris d'un bien couvre — son 31 décembre au plus tard le jour du cumul — n'a pas de dotation : elle est
+// dans le cumul. Le drapeau levé seulement ; baissé, rien.
+function dotationDansLeCumulRepris(bien: Pick<ImmobilisationRow, "cumul_repris" | "cumul_repris_au">, annee: number): boolean {
+  return BIEN_REPRIS_APRES_LA_VALIDATION_PREVU && cumulReprisDuBien(bien) !== null && dateDeLaDotation(annee) <= bien.cumul_repris_au!
+}
+
+// Avant l'ouverture d'un dossier repris, l'amortissement est dans les à-nouveaux : rien à écrire. Le drapeau levé, un exercice que
+// le cumul repris couvre non plus, comme la base de la n° 142.
 function dotationAEcrire(bien: Omit<ImmobilisationRow, "id" | "nature_id" | "libelle">, annee: number, ouverture: string | null): number {
   if (ouverture && dateDeLaDotation(annee) < ouverture) return 0
+  if (dotationDansLeCumulRepris(bien, annee)) return 0
   return dotationDeLExercice(bien, annee)
 }
 
