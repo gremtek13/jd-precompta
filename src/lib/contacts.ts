@@ -5,6 +5,7 @@ import { formatDate } from './format'
 import { FORME_ADRESSE_ELECTRONIQUE, FORME_SIREN, FORME_SIRET, LONGUEUR_CODE_SERVICE, sirenOuvert, versEntreprise } from './mentionsFacture'
 import type { ArticleExoneration, Contact, GenreContact, TypeClient } from './types'
 import { contactNomme, type ContactNomme } from './fichesLiees'
+import { REFUS_SANS_NOM_DE_CONTACT_EN_BASE, leContactSansSonNom } from './contactSansSonNom'
 
 // LES CONTACTS D'UN DOSSIER — LES CLIENTS DE SON CLIENT (espace client, étape A4a ; conception : HISTORIQUE.md, « L'ESPACE
 // CLIENT, LOGICIEL DE GESTION DU CLIENT : LE PREMIER GROUPE, LA PARITÉ, ET AU-DELÀ », §A.4). Un module PUR — il ne lit rien
@@ -171,6 +172,21 @@ export const REFUS_EFFACEMENT_CONTACT = [
   { cle: 'deja_efface', rang: 3, code: '22023', modele: 'Ce contact est déjà effacé.' },
 ] as const
 
+/** Sous la préparée n° 204 (`refus_sans_nom_de_contact`, PATIENTSQL-Q2 (A), PAS APPLIQUÉE) : le refus du SIRET déjà rangé nomme
+ *  l'autre contact par son code, suivi de « (retiré) » quand il l'est (`leContactSansSonNom`) — une seule valeur pour les deux. */
+export const MODELE_DU_SIRET_PRIS_SANS_NOM_DE_CONTACT =
+  "Le SIRET « % » est déjà celui du contact % : un établissement ne se range qu'une fois par dossier."
+
+/** Les refus d'`enregistrer_contact` sous la n° 204 : ceux d'hier, dans le même ordre, sous les mêmes clés, rangs et codes ; le
+ *  refus du SIRET déjà rangé seul change de mots. */
+export const REFUS_ENREGISTREMENT_CONTACT_SANS_NOM_DE_CONTACT: readonly (typeof REFUS_ENREGISTREMENT_CONTACT)[number][] =
+  REFUS_ENREGISTREMENT_CONTACT.map((r) => (r.cle === 'siret_pris' ? { ...r, modele: MODELE_DU_SIRET_PRIS_SANS_NOM_DE_CONTACT } : r))
+
+/** Les refus d'`enregistrer_contact` tels que la base les porte, selon l'état (sans valeur par défaut). */
+export function refusEnregistrementContactSelonLEtat(sansNomDeContact: boolean): readonly (typeof REFUS_ENREGISTREMENT_CONTACT)[number][] {
+  return sansNomDeContact ? REFUS_ENREGISTREMENT_CONTACT_SANS_NOM_DE_CONTACT : REFUS_ENREGISTREMENT_CONTACT
+}
+
 export type CleRefusEnregistrementContact = (typeof REFUS_ENREGISTREMENT_CONTACT)[number]['cle']
 export type CleRefusRetraitContact = (typeof REFUS_RETRAIT_CONTACT)[number]['cle']
 export type CleRefusRepriseContact = (typeof REFUS_REPRISE_CONTACT)[number]['cle']
@@ -213,7 +229,7 @@ export type CibleContact =
   | { nouveau: false; contact: Pick<Contact, 'id' | 'dossier_id' | 'retire_le' | 'efface_le'> | null }
 
 /** Ce qu'il faut savoir des contacts du dossier pour juger l'unicité d'un SIRET : la liste LUE EN ENTIER. */
-export type ContactPourSiret = Pick<Contact, 'id' | 'dossier_id' | 'siret' | 'nom' | 'retire_le'>
+export type ContactPourSiret = Pick<Contact, 'id' | 'dossier_id' | 'siret' | 'nom' | 'retire_le' | 'code_client'>
 
 // ── La règle des soins (MEG1-Q10, A4-Q1 à A4-Q3, hypothèses) ────────────────────────────────────────────────────────
 /** Le dossier dispense-t-il des soins exonérés ? Son ARTICLE le dit, qu'il soit exonéré ou redevable (A4-Q1). */
@@ -250,7 +266,21 @@ export function refusEnregistrementContact(
   saisie: unknown,
   contactsDuDossier: readonly ContactPourSiret[],
 ): RefusContact<CleRefusEnregistrementContact> | null {
-  const refus = (cle: CleRefusEnregistrementContact, ...valeurs: string[]) => refusDe(REFUS_ENREGISTREMENT_CONTACT, cle, valeurs)
+  return refusEnregistrementContactSelon(dossierId, articleExoneration, cible, saisie, contactsDuDossier, REFUS_SANS_NOM_DE_CONTACT_EN_BASE)
+}
+
+/** Le même jugement, selon l'état de la base (sans valeur par défaut) : sous la préparée n° 204, le refus du SIRET déjà rangé
+ *  nomme l'autre contact par son code ; hier, par son nom. */
+export function refusEnregistrementContactSelon(
+  dossierId: string,
+  articleExoneration: ArticleExoneration | null,
+  cible: CibleContact,
+  saisie: unknown,
+  contactsDuDossier: readonly ContactPourSiret[],
+  sansNomDeContact: boolean,
+): RefusContact<CleRefusEnregistrementContact> | null {
+  const liste = refusEnregistrementContactSelonLEtat(sansNomDeContact)
+  const refus = (cle: CleRefusEnregistrementContact, ...valeurs: string[]) => refusDe(liste, cle, valeurs)
   // 2, 3 et 4. Le contact, dans ce dossier ; retiré, il se reprend avant de se modifier ; effacé, il ne se modifie plus.
   if (!cible.nouveau) {
     if (!cible.contact || cible.contact.dossier_id !== dossierId) return refus('introuvable')
@@ -286,7 +316,9 @@ export function refusEnregistrementContact(
     // Une fiche liée n'a pas de SIRET (son dossier le donne) : la ligne qui le prend porte son nom.
     const autre = contactsDuDossier.find((c): c is ContactNomme<ContactPourSiret> =>
       contactNomme(c) && c.dossier_id === dossierId && c.siret === siret && c.id !== cibleId)
-    if (autre) return refus('siret_pris', siret, nomDansUnRefus(autre.nom), autre.retire_le != null ? ' (retiré)' : '')
+    const retire = autre?.retire_le != null ? ' (retiré)' : ''
+    if (autre && sansNomDeContact) return refus('siret_pris', siret, leContactSansSonNom(autre) + retire)
+    if (autre) return refus('siret_pris', siret, nomDansUnRefus(autre.nom), retire)
   }
   // 8. L'adresse de facturation électronique — à une entreprise ou à un organisme public, à la forme de l'annuaire, le SIREN
   // du contact en tête quand il est donné —, puis le code service, à un organisme public.

@@ -8,11 +8,18 @@
 // persistantes des autres en citent, puis lit la garde de tête de chaque retour : elle doit se refuser tant qu'une préparée
 // qui dépend de la sienne est en base (retoursDesPreparees.test.ts).
 //
+// Une préparée B qui REMPLACE une fonction qu'une préparée A pose, et part du corps que A pose (sa garde de tête en exige
+// l'empreinte : la 205 sur les trois corps de la 141, 28/12/2026), dépend d'elle sans rien citer de ce qu'elle crée : appliquée sans
+// A, elle se refuse ; le retour de A, appliqué sous B, rendrait à la production un corps que B a repris. Le relevé la lit aussi —
+// le corps que A pose, à son empreinte, nommé par la garde de tête de B —, et la garde du retour de A la tient quand elle exige,
+// pour chacune de ces fonctions, le corps que A a posé (`empreintes`) : sous B, le corps est un autre, et elle se refuse.
+//
 // Ce qui ne se lit pas : un bloc `do` ne laisse en base que ce qu'il crée, et creationsDansLesBlocs.test.ts n'y admet que
 // quatre cas nommés (la restrictive de la double authentification, la contrainte d'une paire de sources du brouillon, que les
 // deux retours de la paire nomment, le balayage de C7, la porte des préparées) ; un commentaire ne cite rien ; un littéral ne
 // cite qu'un nom qualifié (`'public.provisions'`, comme `to_regclass` le lit), jamais un nom nu, que les messages emploient.
 
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { instructions, type Morceau, morceaux } from './blocsSql'
 
@@ -285,6 +292,10 @@ export interface LectureDeLaGarde {
   marqueurs: Set<string>
   /** Les noms dont la garde cherche la mention dans le catalogue : les corps des fonctions (`strpos(p.prosrc, …)`), les policies. */
   catalogue: { corps: Set<string>; policies: Set<string> }
+  /** Les corps que la garde exige, par fonction (son identité canonique) : `select … into v from (values (fonction, empreinte), …)
+   *  as c(…) where (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p where p.oid = to_regprocedure('public.' || c.f)) is
+   *  distinct from c.empreinte`, puis `if v is not null then raise exception` — elle se refuse dès qu'un corps n'est pas l'un d'eux. */
+  empreintes: Map<string, Set<string>>
 }
 
 /** Le texte de la garde, normalisé : le code en minuscules, chaque littéral entre apostrophes, les blancs réduits. */
@@ -294,11 +305,14 @@ function gardeNormalisee(corps: string): string {
 }
 
 const PRESENCE = /^\(?\s*(to_regprocedure|to_regclass)\s*\(\s*'([^']+)'\s*\)\s+is\s+not\s+null\s*\)?$/
+/** Le corps d'une seule fonction exigé : `(select md5(replace(p.prosrc, chr(13), '')) from pg_proc p where p.oid =
+ *  to_regprocedure('public.f()')) is distinct from '<empreinte>'` (le retour de la 50, sur le corps qu'elle pose). */
+const EMPREINTE_SEULE = /^\(\s*select\s+md5\s*\(\s*replace\s*\(\s*\w+\.prosrc\s*,\s*chr\s*\(\s*13\s*\)\s*,\s*''\s*\)\s*\)\s+from\s+(?:pg_catalog\.)?pg_proc\s+\w+\s+where\s+\w+\.oid\s*=\s*to_regprocedure\s*\(\s*'([^']+)'\s*\)\s*\)\s+is\s+distinct\s+from\s+'([0-9a-f]{32})'$/
 const identiteDe = (fonction: string, ecrite: string) =>
   fonction === 'to_regprocedure' ? identiteCanonique(ecrite) : `public.${ecrite.replace(/^public\./i, '').toLowerCase()}`
 
 export function lireLaGarde(retour: string): LectureDeLaGarde {
-  const lecture: LectureDeLaGarde = { enTete: false, marqueurs: new Set(), catalogue: { corps: new Set(), policies: new Set() } }
+  const lecture: LectureDeLaGarde = { enTete: false, marqueurs: new Set(), catalogue: { corps: new Set(), policies: new Set() }, empreintes: new Map() }
   const premiere = instructions(retour)[0] ?? []
   const code = premiere.filter((m) => m.genre === 'code').map((m) => m.texte).join(' ').trim()
   const corps = premiere.filter((m) => m.genre === 'corps')
@@ -310,7 +324,13 @@ export function lireLaGarde(retour: string): LectureDeLaGarde {
   for (const si of garde.matchAll(/\bif\s+((?:(?!\bthen\b|;)[\s\S])+?)\s+then\s+raise\s+exception\b/g)) {
     for (const terme of auNiveauZero(si[1], /\bor\b/y)) {
       const presence = PRESENCE.exec(terme)
+      const empreinte = EMPREINTE_SEULE.exec(terme)
       if (presence) lecture.marqueurs.add(identiteDe(presence[1], presence[2]))
+      else if (empreinte) {
+        const identite = identiteCanonique(empreinte[1])
+        if (!lecture.empreintes.has(identite)) lecture.empreintes.set(identite, new Set())
+        lecture.empreintes.get(identite)!.add(empreinte[2])
+      }
       else if (/^exists\s*\(\s*select\b[\s\S]*\bfrom\s+(?:pg_catalog\.)?pg_proc\b/.test(terme)) {
         for (const s of terme.matchAll(/\bstrpos\s*\(\s*\w+\.prosrc\s*,\s*'(\w+)'\s*\)\s*>\s*0/g)) lecture.catalogue.corps.add(s[1].toLowerCase())
       } else if (/^exists\s*\(\s*select\b[\s\S]*\bfrom\s+(?:pg_catalog\.)?pg_policies\b/.test(terme)) {
@@ -335,7 +355,54 @@ export function lireLaGarde(retour: string): LectureDeLaGarde {
       if (valeurs[rang] !== undefined) lecture.marqueurs.add(identiteDe(l[5], valeurs[rang]))
     }
   }
+  // Une liste d'empreintes exigées (voir `empreintes`) : la colonne de la fonction et celle de l'empreinte, nommées par la
+  // condition ; le refus suit, sur la variable que la sélection remplit. Une condition de sens contraire (`= c.empreinte`), ou une
+  // branche « rien à défaire » (`if not exists (… is distinct from …) then`), n'en sont pas.
+  const EMPREINTES = /\binto\s+(\w+)\s+from\s+\(\s*values\s+([\s\S]+?)\)\s+as\s+(\w+)\s*\(([^)]*)\)\s+where\s+\(\s*select\s+md5\s*\(\s*replace\s*\(\s*\w+\.prosrc\s*,\s*chr\s*\(\s*13\s*\)\s*,\s*''\s*\)\s*\)\s+from\s+(?:pg_catalog\.)?pg_proc\s+\w+\s+where\s+\w+\.oid\s*=\s*to_regprocedure\s*\(\s*'public\.'\s*\|\|\s*\3\s*\.\s*(\w+)\s*\)\s*\)\s+is\s+distinct\s+from\s+\3\s*\.\s*(\w+)\s*;/g
+  for (const l of garde.matchAll(EMPREINTES)) {
+    const suite = garde.slice(l.index + l[0].length)
+    if (!new RegExp(`^\\s*if\\s+${l[1]}\\s+is\\s+not\\s+null\\s+then\\s+raise\\s+exception\\b`).test(suite)) continue
+    const colonnes = l[4].split(',').map((c) => c.trim())
+    const rangF = colonnes.indexOf(l[5])
+    const rangE = colonnes.indexOf(l[6])
+    if (rangF < 0 || rangE < 0) continue
+    for (const n of l[2].matchAll(/\(((?:\s*'(?:[^']|'')*'\s*,?)+)\s*\)/g)) {
+      const valeurs = [...n[1].matchAll(/'((?:[^']|'')*)'/g)].map((v) => v[1])
+      if (valeurs[rangF] === undefined || !/^[0-9a-f]{32}$/.test(valeurs[rangE] ?? '')) continue
+      const identite = identiteCanonique(`public.${valeurs[rangF]}`)
+      if (!lecture.empreintes.has(identite)) lecture.empreintes.set(identite, new Set())
+      lecture.empreintes.get(identite)!.add(valeurs[rangE])
+    }
+  }
   return lecture
+}
+
+// ── Les corps qu'une préparée pose, et ceux que sa garde de tête exige ───────────────────────────────────────────────────
+
+/** Chaque fonction qu'un texte crée ou remplace, sous son identité canonique : l'empreinte du corps qu'il pose (`md5` de
+ *  `prosrc`, les retours chariot écartés, comme les gardes la calculent). */
+export function corpsPoses(sql: string): Map<string, string> {
+  const poses = new Map<string, string>()
+  for (const ins of instructions(sql)) {
+    const texte = enTexte(ins)
+    const m = DEFINITION_DE_FONCTION.exec(texte)
+    const corps = ins.filter((x) => x.genre === 'corps')
+    if (!m || corps.length !== 1) continue
+    const ouvrante = m[0].length - 1
+    const identite = `public.${m[1].toLowerCase()}(${typesDEntree(texte.slice(ouvrante + 1, fermante(texte, ouvrante)))})`
+    poses.set(identite, createHash('md5').update(corps[0].texte.replace(/\r/g, ''), 'utf8').digest('hex'))
+  }
+  return poses
+}
+
+/** Les empreintes que nomme la garde de tête d'une migration (sa première instruction, un bloc `do`) : ses littéraux de
+ *  trente-deux chiffres hexadécimaux, ceux qu'elle compare aux corps en base. */
+export function empreintesDeLaGardeDeTete(sql: string): Set<string> {
+  const premiere = instructions(sql)[0] ?? []
+  const code = premiere.filter((m) => m.genre === 'code').map((m) => m.texte).join(' ').trim()
+  const corps = premiere.filter((m) => m.genre === 'corps')
+  if (!/^do(?:\s+language\s+plpgsql)?$/i.test(code) || corps.length !== 1) return new Set()
+  return new Set(lectureDuCorps(corps[0].texte).litteraux.filter((l) => /^[0-9a-f]{32}$/.test(l)))
 }
 
 // ── Le relevé ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -346,8 +413,10 @@ export interface Dependance {
   b: string
   /** Ce que B cite de A, définition par définition. */
   citations: string[]
-  /** La forme sous laquelle la garde du retour de A se refuse devant B, nulle si elle ne le fait pas. */
-  forme: 'marqueurs' | 'catalogue' | null
+  /** La forme sous laquelle la garde du retour de A se refuse devant B, nulle si elle ne le fait pas : la présence de ce que B
+   *  crée (`marqueurs`), les noms que B cite cherchés au catalogue (`catalogue`), ou, quand B remplace une fonction sur le corps
+   *  que A pose, ce corps exigé (`empreintes`). */
+  forme: 'marqueurs' | 'catalogue' | 'empreintes' | null
   /** Sans forme : les marqueurs de B que la garde ne teste pas (toutes les fonctions que B crée, sinon ses tables). */
   manquants: string[]
 }
@@ -363,6 +432,8 @@ function retenue<T>(lire: (texte: string) => T): (texte: string) => T {
 const objetsLus = retenue(objetsCrees)
 const definitionsLues = retenue(definitionsPersistantes)
 const gardesLues = retenue(lireLaGarde)
+const corpsLus = retenue(corpsPoses)
+const gardesDeTeteLues = retenue(empreintesDeLaGardeDeTete)
 
 export function dependances(preparees: PrepareeLue[]): Dependance[] {
   const objets = new Map(preparees.map((p) => [p.no, objetsLus(p.texte)]))
@@ -374,7 +445,12 @@ export function dependances(preparees: PrepareeLue[]): Dependance[] {
       if (a.no === b.no) continue
       const deA = objets.get(a.no)!
       const lues = definitions.get(b.no)!.map((d) => ({ d, cites: objetsCites(d, deA) })).filter((x) => x.cites.length > 0)
-      if (lues.length === 0) continue
+      // Les fonctions que B remplace sur le corps que A pose : sa garde de tête en nomme l'empreinte.
+      const posesParA = corpsLus(a.texte)
+      const exigeesParB = gardesDeTeteLues(b.texte)
+      const remplacements = objets.get(b.no)!.remplacees.map((f) => ({ identite: f.identite, empreinte: posesParA.get(f.identite) }))
+        .filter((r): r is { identite: string; empreinte: string } => r.empreinte !== undefined && exigeesParB.has(r.empreinte))
+      if (lues.length === 0 && remplacements.length === 0) continue
       const garde = gardes.get(a.no)!
       const deB = objets.get(b.no)!
       // Ses fonctions créées, sinon ses tables ; une préparée qui ne crée ni l'une ni l'autre, les fonctions qu'elle remplace.
@@ -385,15 +461,21 @@ export function dependances(preparees: PrepareeLue[]): Dependance[] {
       if (attendus.length === 0) manquants.push('(B ne crée ni fonction ni table, ni ne remplace de fonction : aucun marqueur possible)')
       // Le catalogue : chaque nom cité par un corps, la garde le cherche dans les corps ; par une expression, dans les policies ;
       // une pose sur ce que A crée ne se lit pas au catalogue.
-      const parCatalogue = garde.enTete && (garde.catalogue.corps.size + garde.catalogue.policies.size > 0) && lues.every(({ d, cites }) =>
+      const parCatalogue = garde.enTete && lues.length > 0 && (garde.catalogue.corps.size + garde.catalogue.policies.size > 0) && lues.every(({ d, cites }) =>
         d.genre === 'corps' ? cites.every((c) => garde.catalogue.corps.has(c.mot.toLowerCase()))
           : d.genre === 'expression' ? cites.every((c) => garde.catalogue.policies.has(c.mot.toLowerCase())) : false)
+      // Les remplacements : la garde exige, pour chaque fonction, le corps que A a posé (sous B, c'est un autre).
+      const parEmpreintes = garde.enTete && remplacements.length > 0
+        && remplacements.every((r) => garde.empreintes.get(r.identite)?.has(r.empreinte) === true)
       res.push({
         a: a.no,
         b: b.no,
-        citations: lues.map(({ d, cites }) => `${d.quoi} → ${cites.map((c) => c.nom).join(', ')}`),
-        forme: manquants.length === 0 ? 'marqueurs' : parCatalogue ? 'catalogue' : null,
-        manquants: manquants.length === 0 || parCatalogue ? [] : manquants,
+        citations: [
+          ...lues.map(({ d, cites }) => `${d.quoi} → ${cites.map((c) => c.nom).join(', ')}`),
+          ...remplacements.map((r) => `garde de tête → le corps de fonction ${r.identite} que pose ${a.no} (${r.empreinte.slice(0, 8)}…)`),
+        ],
+        forme: manquants.length === 0 ? 'marqueurs' : parCatalogue ? 'catalogue' : parEmpreintes ? 'empreintes' : null,
+        manquants: manquants.length === 0 || parCatalogue || parEmpreintes ? [] : manquants,
       })
     }
   }

@@ -842,6 +842,13 @@ begin
         ordre := replace(ordre, '{' || k || '}', ids ->> k);
         attendu := replace(attendu, '{' || k || '}', ids ->> k);
       end loop;
+      -- Sous la préparée n° 204 (`refus_sans_nom_de_contact`, PATIENTSQL-Q2 (A) ; son nom dans le corps d'`enregistrer_contact`) :
+      -- l'autre contact se nomme par son code (C00001…), jamais par son nom ; le code, que la base pose, se juge ici à sa forme,
+      -- en toutes lettres dans refusSansNomDeContact.sql. Sans elle, les mots d'hier.
+      if position('refus_sans_nom_de_contact' in coalesce((select p.prosrc from pg_proc p
+                    where p.oid = to_regprocedure('public.enregistrer_contact(uuid, uuid, jsonb)')), '')) > 0 then
+        attendu := regexp_replace(attendu, 'est déjà celui du contact « [^»]* »', 'est déjà celui du contact C_____');
+      end if;
       accepte := false; code_recu := null; message := null; rendu := null;
       begin
         -- Le membre du cabinet : le compte du client, rangé au cabinet le temps de son étape (une sous-transaction

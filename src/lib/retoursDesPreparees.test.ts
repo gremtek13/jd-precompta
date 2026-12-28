@@ -1,8 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
+  corpsPoses,
   type Dependance,
   dependances,
+  empreintesDeLaGardeDeTete,
   FormeIllisible,
   identiteCanonique,
   lireLaGarde,
@@ -22,6 +24,9 @@ import {
 // (`to_regprocedure(…) is not null`, une à une ou par une liste de marqueurs), ou en cherchant au catalogue les noms que B cite
 // (`strpos(p.prosrc, …)`, les policies) ; et « Après » au tableau dit exactement ces dépendances. Le comportement se rejoue sur une
 // réplique : A, B, le retour de A refusé ; le retour de B puis celui de A, la signature d'avant rendue (conception 60).
+// Depuis le 28/12/2026 (la 205, PATIENTSQL-Q3, sur les corps de la 141) : une préparée B qui remplace une fonction sur le corps
+// qu'une préparée A pose — sa garde de tête en exige l'empreinte — dépend de A sans rien citer de ce qu'elle crée ; la garde du
+// retour de A la tient en exigeant ce corps (la forme `empreintes`).
 
 const TABLEAU = lireLeTableau()
 const PREPAREES = prepareesDuTableau(TABLEAU)
@@ -170,8 +175,11 @@ describe('les retours des préparées se jouent à rebours : chaque dépendance 
     for (const s of LES_SORTIES) expect(TABLEAU.preparees.some((p) => p.no === s.no || p.fichier.endsWith(`_${s.nom}.sql`)), s.no).toBe(false)
     const trouvees = RELEVE_DES_SORTIES.map(cle)
     // Et 30←69 (22/12/2026) : la préparée 69 (le solde d'ouverture d'un compte ajouté) pose en clair sa paire avec `sortie_id`, et
-    // le retour de la 30 se refuse tant qu'une de ses trois fonctions est en base.
-    for (const c of ['26←30', '26←33', '26←34', '30←33', '26←50', '30←50', '33←50', '30←69']) expect(trouvees, c).toContain(c)
+    // le retour de la 30 se refuse tant qu'une de ses trois fonctions est en base. Et 50←142 (28/12/2026) : la 142 (le bien repris
+    // après la validation) remplace `garder_sorties_a_la_validation` sur le corps que la 50 pose (sa garde de tête en nomme
+    // l'empreinte) ; le retour de la 50, qui exige ce corps, se refuse sous elle (la forme `empreintes`).
+    for (const c of ['26←30', '26←33', '26←34', '30←33', '26←50', '30←50', '33←50', '30←69', '50←142']) expect(trouvees, c).toContain(c)
+    expect(RELEVE_DES_SORTIES.find((d) => cle(d) === '50←142')?.forme).toBe('empreintes')
     expect(fautes(RELEVE_DES_SORTIES)).toEqual({})
     // « Après » de chacune dit exactement les dépendances relevées entre elles : l'ordre de leur application, et de leurs retours à rebours.
     for (const s of SORTIES_RANGEES) {
@@ -231,6 +239,48 @@ describe('les retours des préparées se jouent à rebours : chaque dépendance 
     // Une pose sur ce que A crée ne se lit pas au catalogue.
     const poseB = b(corpsB.texte + 'create index sonde on public.documents_divers (mot);\n')
     expect(juge(a(garde("strpos(p.prosrc, 'mot') > 0", policies)), poseB)).toEqual([['A←B', null, ['public.fb()']]])
+  })
+
+  it('un corps remplacé sur celui d’une autre préparée : 141←205 relevée, gardée par les empreintes ; chaque défaut planté se voit', () => {
+    const d = RELEVE.find((x) => cle(x) === '141←205')
+    expect(d?.forme).toBe('empreintes')
+    expect(d?.citations).toEqual([
+      'garde de tête → le corps de fonction public.citer_piece_de_facture_reprise(uuid,uuid,uuid) que pose 141 (7cc303cf…)',
+      'garde de tête → le corps de fonction public.garder_reglement_d_une_piece_reprise() que pose 141 (e7f1a5a6…)',
+      'garde de tête → le corps de fonction public.garder_piece_d_une_facture_reprise() que pose 141 (95c91bf6…)',
+    ])
+    // Les empreintes se lisent comme les gardes les calculent : le corps entre ses dollars, celui de la base.
+    const P141 = PREPAREES.find((p) => p.no === '141')!
+    const P205 = PREPAREES.find((p) => p.no === '205')!
+    expect(corpsPoses(P141.texte).get('public.citer_piece_de_facture_reprise(uuid,uuid,uuid)')).toBe('7cc303cf321e972a978e1c12caa6db17')
+    expect(empreintesDeLaGardeDeTete(P205.texte)).toContain('7cc303cf321e972a978e1c12caa6db17')
+    expect(lireLaGarde(P141.retour).empreintes.get('public.garder_piece_d_une_facture_reprise()')).toEqual(new Set(['95c91bf6e7d79ba795b9d3cb6790ad8a']))
+    // La garde du retour de la 141 qui n'exige plus le corps posé d'une des trois (une empreinte changée, la condition retournée,
+    // le refus qui ne suit pas) : la dépendance n'est plus gardée.
+    const faute = (retour: string) => Object.keys(fautes(releveAvec('141', { retour })))
+    const SA_LIGNE = "    ('garder_piece_d_une_facture_reprise()', '95c91bf6e7d79ba795b9d3cb6790ad8a')\n  ) as c(f, empreinte)\n  where"
+    expect(P141.retour.split(SA_LIGNE)).toHaveLength(2)
+    expect(faute(P141.retour.replace(SA_LIGNE, SA_LIGNE.replace('95c91bf6e7d79ba795b9d3cb6790ad8a', '00000000000000000000000000000000'))))
+      .toEqual(['141←205'])
+    expect(faute(P141.retour.replace('is distinct from c.empreinte;\n  if v_f is not null then', '= c.empreinte;\n  if v_f is not null then')))
+      .toEqual(['141←205'])
+    expect(faute(P141.retour.replace('is distinct from c.empreinte;\n  if v_f is not null then', 'is distinct from c.empreinte;\n  if v_f is null then')))
+      .toEqual(['141←205'])
+    // La garde de tête de la 205 qui ne nomme plus les corps de la 141 : rien ne s'y relève (et « Après » de la 205 serait en faute).
+    const sans141 = P205.texte.split('7cc303cf321e972a978e1c12caa6db17').join('ffffffffffffffffffffffffffffffff')
+      .split('e7f1a5a6c3743839e0922ab9d46245ac').join('ffffffffffffffffffffffffffffffff').split('95c91bf6e7d79ba795b9d3cb6790ad8a').join('ffffffffffffffffffffffffffffffff')
+    expect(releveAvec('205', { texte: sans141 }).find((x) => cle(x) === '141←205')).toBeUndefined()
+    // Le retour de la 50 (rangée) exige le seul corps qu'elle pose : l'empreinte changée, ou la condition retournée, ne garde plus 50←142.
+    const R50 = SORTIES_RANGEES.find((p) => p.no === '50')!.retour
+    const SON_CORPS = "is distinct from '803c3449ba540641d3160d898b5c782e' then"
+    expect(R50.split(SON_CORPS)).toHaveLength(2)
+    for (const faux of [SON_CORPS.replace('803c3449', '00000000'), SON_CORPS.replace('is distinct from', '=')]) {
+      expect(Object.keys(fautes(releveAvec('50', { retour: R50.replace(SON_CORPS, faux) }, AVEC_LES_SORTIES).filter(DES_SORTIES))), faux).toEqual(['50←142'])
+    }
+    // La paire 65←73, déjà relevée par ce que la 73 cite de la 65, garde sa forme : la présence de ce que la 73 crée.
+    const d73 = RELEVE.find((x) => cle(x) === '65←73')
+    expect(d73?.forme).toBe('marqueurs')
+    expect(d73?.citations.some((c) => c.startsWith('garde de tête → le corps de fonction public.garder_parts_professionnelles_des_biens()'))).toBe(true)
   })
 
   it('une signature se lit sous sa forme canonique, et ce qui ne se lit pas est une faute, jamais un silence', () => {

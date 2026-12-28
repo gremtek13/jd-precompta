@@ -1,8 +1,9 @@
 import { nomDansUnRefus } from './articles'
+import { REFUS_SANS_NOM_DE_CONTACT_EN_BASE } from './contactSansSonNom'
 import {
   REFUS_ENREGISTREMENT_CONTACT,
   commeLaBaseLaRecoit,
-  refusEnregistrementContact,
+  refusEnregistrementContactSelon,
   type CleRefusEnregistrementContact,
   type ContactEnvoye,
   type ContactPourSiret,
@@ -127,6 +128,19 @@ export function refusDUneLigne(
   numero: number,
   contactsVus: readonly ContactPourSiret[],
 ): RefusImportContacts | null {
+  return refusDUneLigneSelon(dossierId, articleExoneration, ligne, numero, contactsVus, REFUS_SANS_NOM_DE_CONTACT_EN_BASE)
+}
+
+/** Le même jugement, selon l'état de la base (sans valeur par défaut) : sous la préparée n° 204 (`refus_sans_nom_de_contact`),
+ *  le SIRET déjà rangé nomme l'autre contact par son code. */
+export function refusDUneLigneSelon(
+  dossierId: string,
+  articleExoneration: ArticleExoneration | null,
+  ligne: unknown,
+  numero: number,
+  contactsVus: readonly ContactPourSiret[],
+  sansNomDeContact: boolean,
+): RefusImportContacts | null {
   const recue = commeLaBaseLaRecoit(ligne)
   if (!estObjet(recue)) {
     return refusDeLaLigne(numero, 'pas_un_objet', REFUS_D_UNE_LIGNE[0].code, REFUS_D_UNE_LIGNE[0].modele)
@@ -135,21 +149,33 @@ export function refusDUneLigne(
   if (inconnue !== undefined) {
     return refusDeLaLigne(numero, 'champ_inconnu', REFUS_D_UNE_LIGNE[1].code, remplirModele(REFUS_D_UNE_LIGNE[1].modele, [nomDansUnRefus(inconnue)]))
   }
-  const refus = refusEnregistrementContact(dossierId, articleExoneration, { nouveau: true }, recue, contactsVus)
+  const refus = refusEnregistrementContactSelon(dossierId, articleExoneration, { nouveau: true }, recue, contactsVus, sansNomDeContact)
   if (!refus) return null
   const { code } = REFUS_ENREGISTREMENT_CONTACT.find((r) => r.cle === refus.cle) as (typeof REFUS_ENREGISTREMENT_CONTACT)[number]
   return refusDeLaLigne(numero, refus.cle, code, refus.message)
 }
 
 // Une ligne rangée, telle que la suivante la voit : son SIRET (nul s'il n'en a pas) et son nom, tels qu'envoyés — la base
-// les écrit tels quels. Son identifiant n'existe pas encore : un nom qui ne peut pas être celui d'un contact lu.
-function ligneRangee(dossierId: string, ligne: unknown, numero: number): ContactPourSiret {
+// les écrit tels quels — et le code qu'elle reçoit (`codeRecu`). Son identifiant n'existe pas encore : un nom qui ne peut pas
+// être celui d'un contact lu.
+function ligneRangee(dossierId: string, ligne: unknown, numero: number, codeRecu: string): ContactPourSiret {
   const recue = commeLaBaseLaRecoit(ligne) as Record<string, unknown>
   const siret = recue.siret
   return {
     id: `ligne ${numero} de l’import`, dossier_id: dossierId, siret: typeof siret === 'string' ? siret : null,
-    nom: recue.nom as string, retire_le: null,
+    nom: recue.nom as string, retire_le: null, code_client: codeRecu,
   }
+}
+
+/** Le numéro du dernier code que la base a posé dans le dossier : le plus haut des contacts lus EN ENTIER. Un contact ne se
+ *  supprime pas (il s'efface, sa ligne gardée) et le compteur de `poser_code_client` ne recule pas : le plus haut code lu est
+ *  celui du compteur ; la ligne suivante de l'import reçoit le suivant. La préparée n° 204 (`refus_sans_nom_de_contact`) nomme
+ *  par ce code le contact d'une ligne précédente dont une ligne reprend le SIRET. */
+function dernierCodePose(contacts: readonly ContactPourSiret[]): number {
+  return contacts.reduce((n, c) => {
+    const m = typeof c.code_client === 'string' ? /^C(\d{5})$/.exec(c.code_client) : null
+    return m ? Math.max(n, Number(m[1])) : n
+  }, 0)
 }
 
 /**
@@ -164,15 +190,28 @@ export function refusImportContacts(
   lignes: unknown,
   contactsDuDossier: readonly ContactPourSiret[],
 ): RefusImportContacts | null {
+  return refusImportContactsSelon(dossierId, articleExoneration, lignes, contactsDuDossier, REFUS_SANS_NOM_DE_CONTACT_EN_BASE)
+}
+
+/** Le même jugement, selon l'état de la base (sans valeur par défaut). */
+export function refusImportContactsSelon(
+  dossierId: string,
+  articleExoneration: ArticleExoneration | null,
+  lignes: unknown,
+  contactsDuDossier: readonly ContactPourSiret[],
+  sansNomDeContact: boolean,
+): RefusImportContacts | null {
   const recu = commeLaBaseLaRecoit(lignes)
   if (!Array.isArray(recu)) return refusDeLImport('pas_un_tableau')
   if (recu.length === 0) return refusDeLImport('vide')
   if (recu.length > LIGNES_PAR_IMPORT_MAX) return refusDeLImport('trop_de_lignes', String(recu.length))
   const vus = [...contactsDuDossier]
+  let dernier = dernierCodePose(contactsDuDossier)
   for (let i = 0; i < recu.length; i++) {
-    const refus = refusDUneLigne(dossierId, articleExoneration, recu[i], i + 1, vus)
+    const refus = refusDUneLigneSelon(dossierId, articleExoneration, recu[i], i + 1, vus, sansNomDeContact)
     if (refus) return refus
-    vus.push(ligneRangee(dossierId, recu[i], i + 1))
+    dernier += 1
+    vus.push(ligneRangee(dossierId, recu[i], i + 1, `C${String(dernier).padStart(5, '0')}`))
   }
   return null
 }
@@ -200,10 +239,26 @@ export function refusDesLignes(
   lignes: readonly unknown[],
   contactsDuDossier: readonly ContactPourSiret[],
 ): (RefusImportContacts | null)[] {
+  return refusDesLignesSelon(dossierId, articleExoneration, lignes, contactsDuDossier, REFUS_SANS_NOM_DE_CONTACT_EN_BASE)
+}
+
+/** Le même aperçu, selon l'état de la base (sans valeur par défaut). */
+export function refusDesLignesSelon(
+  dossierId: string,
+  articleExoneration: ArticleExoneration | null,
+  lignes: readonly unknown[],
+  contactsDuDossier: readonly ContactPourSiret[],
+  sansNomDeContact: boolean,
+): (RefusImportContacts | null)[] {
   const vus = [...contactsDuDossier]
+  // Les lignes acceptées seules prennent un code, dans leur ordre : celles qu'elle refuse sont ôtées du fichier.
+  let dernier = dernierCodePose(contactsDuDossier)
   return lignes.map((ligne, i) => {
-    const refus = refusDUneLigne(dossierId, articleExoneration, ligne, i + 1, vus)
-    if (!refus) vus.push(ligneRangee(dossierId, ligne, i + 1))
+    const refus = refusDUneLigneSelon(dossierId, articleExoneration, ligne, i + 1, vus, sansNomDeContact)
+    if (!refus) {
+      dernier += 1
+      vus.push(ligneRangee(dossierId, ligne, i + 1, `C${String(dernier).padStart(5, '0')}`))
+    }
     return refus
   })
 }

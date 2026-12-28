@@ -1,0 +1,62 @@
+import { laPieceSansNomDeFichier } from './pieceSansNomDeFichier'
+
+// LA FACTURE REPRISE NOMMÉE SANS SON NUMÉRO, DANS LES REFUS DE LA BASE (PATIENTSQL-Q3 (A) ; la préparée n° 205
+// `refus_sans_numero_de_reprise`, PAS APPLIQUÉE, qui suppose la n° 141 : supabase/preparees/20261228205000_refus_sans_numero_de_reprise.sql).
+// Le numéro d'une facture REPRISE est le texte libre que l'ancien logiciel lui donnait, que l'import garde tel quel : chez un
+// praticien, il peut porter le nom d'un patient. Huit refus de trois fonctions le citaient — la citation de l'original d'une
+// facture reprise (cinq), la garde de ses règlements (un), celle de la pièce citée (deux) — ; un refus part aussi au journal de
+// la base. Sous la n° 205, ils la nomment comme la n° 141 nomme la pièce : par sa date d'émission (« du JJ/MM/AAAA ») et son
+// montant TTC entre parenthèses quand il n'est pas zéro. Leurs mots, leurs codes et leur ordre ne changent pas : seule la valeur
+// qui suit « facture reprise ». Le refus qui nomme l'exemplaire d'une facture DE L'APPLICATION garde son numéro (la série du
+// dossier, que la base pose).
+//
+// LE DRAPEAU, BAISSÉ tant que la préparée n'est pas en base (refusSansNumeroDeReprise.test.ts le confronte à l'export) : les
+// modules qui redisent ces refus (pieceDUneFactureReprise.ts, recuParLaPieceCitee.ts) reçoivent, à la place de la facture
+// reprise, ce que `laFactureRepriseALaBase` en dit : son numéro, comme hier. Levé dans le commit même où la migration entre dans
+// l'export (après la n° 141 et son drapeau), ils la nomment par sa date et son montant, à l'octet de la base ; ce qui les montre
+// à l'écran passe leurs montants au format de l'application (`montantsAuFormatDeLApplication`), comme pour la pièce.
+export const REFUS_SANS_NUMERO_DE_REPRISE_EN_BASE: boolean = false
+
+/** Ce que ces refus lisent d'une facture reprise : son numéro hier (l'import l'exige), sa date d'émission et son montant TTC sous
+ *  la n° 205 (la date est non nulle en base ; le montant aussi, nul ou zéro, il ne se dit pas). */
+export interface FactureRepriseNommee {
+  numero: string
+  date_emission: string
+  montant_ttc: number | null
+}
+
+/**
+ * La facture reprise telle que la n° 205 la nomme, à l'octet de la base : l'expression de la n° 141 sur la date d'émission et le
+ * montant TTC de la facture (`laPieceSansNomDeFichier`) — « du 01/02/2026 (120,00 €) », sans séparateur de milliers, une espace
+ * ordinaire avant « € », le moins typographique devant un montant négatif.
+ */
+export function laFactureRepriseSansSonNumero(facture: Pick<FactureRepriseNommee, 'date_emission' | 'montant_ttc'>): string {
+  return laPieceSansNomDeFichier({ date_piece: facture.date_emission, montant_ttc: facture.montant_ttc })
+}
+
+/** Ce que ces refus mettent à la place de la facture reprise, selon l'état (sans valeur par défaut) : son numéro hier, sa date
+ *  et son montant sous la n° 205. */
+export function laFactureRepriseDansLesRefus(facture: FactureRepriseNommee, sansNumero: boolean): string {
+  return sansNumero ? laFactureRepriseSansSonNumero(facture) : facture.numero
+}
+
+/** La même, selon ce que la base porte : le drapeau. */
+export function laFactureRepriseALaBase(facture: FactureRepriseNommee): string {
+  return laFactureRepriseDansLesRefus(facture, REFUS_SANS_NUMERO_DE_REPRISE_EN_BASE)
+}
+
+/**
+ * Les huit refus que la n° 205 change, dans l'ordre de leurs fonctions : la fonction, la clé du refus dans le module qui le redit
+ * et le rang (à partir de 0) de la facture reprise parmi ses « % ». refusSansNumeroDeReprise.test.ts confronte la liste aux
+ * corps de la préparée : ce sont exactement les refus de ces trois fonctions qui disent « facture reprise % ».
+ */
+export const REFUS_QUI_NOMMENT_LA_FACTURE_REPRISE = [
+  { fonction: 'citer_piece_de_facture_reprise', cle: 'facture_cite_deja', rang: 0 },
+  { fonction: 'citer_piece_de_facture_reprise', cle: 'piece_citee_ailleurs', rang: 1 },
+  { fonction: 'citer_piece_de_facture_reprise', cle: 'reglee_apres_la_reprise', rang: 3 },
+  { fonction: 'citer_piece_de_facture_reprise', cle: 'recue_plusieurs_taux', rang: 1 },
+  { fonction: 'citer_piece_de_facture_reprise', cle: 'recue_deja_encaissee', rang: 2 },
+  { fonction: 'garder_reglement_d_une_piece_reprise', cle: 'reglement_apres_la_reprise', rang: 1 },
+  { fonction: 'garder_piece_d_une_facture_reprise', cle: 'suppression', rang: 1 },
+  { fonction: 'garder_piece_d_une_facture_reprise', cle: 'changement', rang: 1 },
+] as const

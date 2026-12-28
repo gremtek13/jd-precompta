@@ -60,6 +60,31 @@ begin
   return v_issue;
 end $$;
 
+-- Sous la préparée n° 205 (`refus_sans_numero_de_reprise`, PATIENTSQL-Q3 (A), qui suppose celle-ci ; son nom dans le corps de
+-- `citer_piece_de_facture_reprise`), les refus de ses trois fonctions nomment la facture reprise par sa date d'émission et son
+-- montant TTC : les quatre factures reprises du jeu, émises le 01/02/2026, en toutes lettres ; sans elle, les mots d'hier.
+-- refusSansNumeroDeReprise.sql éprouve la 205 elle-même.
+create function pg_temp.sous_la_205(p_attendu text) returns text language sql stable as $$
+  select case when exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.citer_piece_de_facture_reprise(uuid, uuid, uuid)')
+                                                   and position('refus_sans_numero_de_reprise' in p.prosrc) > 0)
+    then replace(replace(replace(replace(p_attendu,
+           'facture reprise R-141-1', 'facture reprise du 01/02/2026 (120,00 €)'), 'facture reprise R-141-2', 'facture reprise du 01/02/2026 (60,00 €)'),
+           'facture reprise R-141-3', 'facture reprise du 01/02/2026 (120,00 €)'), 'facture reprise R-141-4', 'facture reprise du 01/02/2026 (230,00 €)')
+    else p_attendu end
+$$;
+
+-- Sous la 205, trois des six fonctions portent les corps qu'elle pose, rien d'autre ne change : leurs empreintes, en toutes
+-- lettres, à la place de celles de la 141.
+create function pg_temp.empreintes_sous_la_205(p_attendu text) returns text language sql stable as $$
+  select case when exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.citer_piece_de_facture_reprise(uuid, uuid, uuid)')
+                                                   and position('refus_sans_numero_de_reprise' in p.prosrc) > 0)
+    then replace(replace(replace(p_attendu,
+           ':7cc303cf321e972a978e1c12caa6db17:', ':ff5a50d77c85d740f8dc683b6c7e26dc:'),
+           ':95c91bf6e7d79ba795b9d3cb6790ad8a:', ':c94a41b062a08e3775157d59b0235058:'),
+           ':e7f1a5a6c3743839e0922ab9d46245ac:', ':3497c53b5f8ac79e325d6510d2a39fc2:')
+    else p_attendu end
+$$;
+
 create function pg_temp.verdict(p_controle text, p_observe text, p_ok boolean) returns void language sql as $$
   insert into rf_verdict (controle, observe, ok) values (p_controle, p_observe, coalesce(p_ok, false))
 $$;
@@ -198,12 +223,12 @@ begin
                        ' ' order by p.proname collate "C")
        from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('garder_vente_d_un_dossier_bascule', 'garder_exemplaire_d_une_source',
          'citer_piece_de_facture_reprise', 'retirer_piece_de_facture_reprise', 'garder_reglement_d_une_piece_reprise', 'garder_piece_d_une_facture_reprise'))
-    = 'citer_piece_de_facture_reprise:true:search_path=public:7cc303cf321e972a978e1c12caa6db17:true:false'
+    = pg_temp.empreintes_sous_la_205('citer_piece_de_facture_reprise:true:search_path=public:7cc303cf321e972a978e1c12caa6db17:true:false'
       || ' garder_exemplaire_d_une_source:true:search_path=public:a3b3d9eff065c070704a7a9312809392:false:false'
       || ' garder_piece_d_une_facture_reprise:true:search_path=public:95c91bf6e7d79ba795b9d3cb6790ad8a:false:false'
       || ' garder_reglement_d_une_piece_reprise:true:search_path=public:e7f1a5a6c3743839e0922ab9d46245ac:false:false'
       || ' garder_vente_d_un_dossier_bascule:true:search_path=public:5e276c103fe3cdf9cae365c1477cf759:false:false'
-      || ' retirer_piece_de_facture_reprise:true:search_path=public:c6d773f1915d172f00c473340d08e0cb:true:false');
+      || ' retirer_piece_de_facture_reprise:true:search_path=public:c6d773f1915d172f00c473340d08e0cb:true:false'));
 
   -- ══ RF-B. G3 : la pièce de vente d'un dossier basculé, telle qu'elle serait ══
   b1 := pg_temp.joue(null, valider || 'b7''');
@@ -240,26 +265,26 @@ begin
   -- ══ RF-D. La citation de l'original d'une facture reprise ══
   d1 := pg_temp.joue(citer_pa, format('select citer_piece_de_facture_reprise(%L, %s, %L)', d, r1, '14100000-0000-4000-8000-0000000000b2'));
   perform pg_temp.verdict('RF-D1. la facture cite déjà une pièce : la pièce CITÉE (PA), par sa date et son montant', d1,
-    d1 = '23514 La facture reprise R-141-1 cite déjà la pièce du 20/02/2026 (120,00 €) : retirer ce lien d''abord.');
+    d1 = pg_temp.sous_la_205('23514 La facture reprise R-141-1 cite déjà la pièce du 20/02/2026 (120,00 €) : retirer ce lien d''abord.'));
   issue := pg_temp.joue(null, format('select citer_piece_de_facture_reprise(%L, %s, %L)', d, r1, '14100000-0000-4000-8000-0000000000b9'));
   perform pg_temp.verdict('RF-D2. l''exemplaire d''une facture de l''application', issue,
     issue = '23514 La pièce du 14/03/2026 (60,00 €) est l''exemplaire de la facture F2026-1411 de l''application : elle n''est pas l''original d''une facture reprise.');
   d3 := pg_temp.joue(citer_pa, format('select citer_piece_de_facture_reprise(%L, %s, %L)', d, r2, '14100000-0000-4000-8000-0000000000b1'));
   perform pg_temp.verdict('RF-D3. une pièce déjà l''original d''une autre facture reprise', d3,
-    d3 = '23514 La pièce du 20/02/2026 (120,00 €) est déjà l''original de la facture reprise R-141-1 : une pièce n''est l''original que d''une facture reprise.');
+    d3 = pg_temp.sous_la_205('23514 La pièce du 20/02/2026 (120,00 €) est déjà l''original de la facture reprise R-141-1 : une pièce n''est l''original que d''une facture reprise.'));
   issue := pg_temp.joue('update lignes_bancaires set piece_id = ''14100000-0000-4000-8000-0000000000b2'', statut = ''rapprochee'' where id = ''14100000-0000-4000-8000-0000000000e2''',
     format('select citer_piece_de_facture_reprise(%L, %s, %L)', d, r2, '14100000-0000-4000-8000-0000000000b2'));
   perform pg_temp.verdict('RF-D4. une pièce réglée le jour de la reprise', issue,
-    issue = '23514 La pièce du 05/03/2026 (60,00 €) est réglée le ' || le_jour || ', à la date de reprise des factures (le ' || le_jour
-      || ') ou après : ce règlement passe par le registre de la facture reprise R-141-2. Défaire d''abord ce rapprochement.');
+    issue = pg_temp.sous_la_205('23514 La pièce du 05/03/2026 (60,00 €) est réglée le ' || le_jour || ', à la date de reprise des factures (le ' || le_jour
+      || ') ou après : ce règlement passe par le registre de la facture reprise R-141-2. Défaire d''abord ce rapprochement.'));
   issue := pg_temp.joue(format('select enregistrer_encaissement(%L, %s, %L, 10, ''virement'', null, ''[{"taux": 20, "montant": 10}]''::jsonb)', d, r3, reprise),
     format('select citer_piece_de_facture_reprise(%L, %s, %L)', d, r3, '14100000-0000-4000-8000-0000000000bb'));
   perform pg_temp.verdict('RF-D5. un taux : la pièce a reçu 120 avant la reprise, le registre 10 — ensemble, plus que la facture', issue,
-    issue = '23514 La pièce du 12/02/2026 (120,00 €) a reçu 120,00 € avant la reprise, et le registre de la facture reprise R-141-3 en a déjà reçu 10,00 € : ensemble, ils dépassent ce qu''elle porte (120,00 €, nette de ses avoirs), et la même vente compterait deux fois. Retirer d''abord ces encaissements, ou citer une autre pièce.');
+    issue = pg_temp.sous_la_205('23514 La pièce du 12/02/2026 (120,00 €) a reçu 120,00 € avant la reprise, et le registre de la facture reprise R-141-3 en a déjà reçu 10,00 € : ensemble, ils dépassent ce qu''elle porte (120,00 €, nette de ses avoirs), et la même vente compterait deux fois. Retirer d''abord ces encaissements, ou citer une autre pièce.'));
   issue := pg_temp.joue(format('select enregistrer_encaissement(%L, %s, %L, 10, ''virement'', null, ''[{"taux": 20, "montant": 10}]''::jsonb)', d, r4, reprise),
     format('select citer_piece_de_facture_reprise(%L, %s, %L)', d, r4, '14100000-0000-4000-8000-0000000000bc'));
   perform pg_temp.verdict('RF-D6. deux taux : la pièce a reçu 30, l''import 0, le registre 10 — refusée plutôt que deviner', issue,
-    issue = '23514 La pièce du 13/02/2026 (230,00 €) a reçu, avant la reprise, plus que l''import de la facture reprise R-141-4 n''en déclare encaissé, et la facture porte plusieurs taux de TVA : son registre, qui a déjà reçu des encaissements, ne saurait plus sur lesquels ce paiement a porté. Retirer d''abord ces encaissements, ou reprendre l''import en y déclarant, taux par taux, ce que la pièce a reçu.');
+    issue = pg_temp.sous_la_205('23514 La pièce du 13/02/2026 (230,00 €) a reçu, avant la reprise, plus que l''import de la facture reprise R-141-4 n''en déclare encaissé, et la facture porte plusieurs taux de TVA : son registre, qui a déjà reçu des encaissements, ne saurait plus sur lesquels ce paiement a porté. Retirer d''abord ces encaissements, ou reprendre l''import en y déclarant, taux par taux, ce que la pièce a reçu.'));
   issue := pg_temp.joue(null, citer_pa);
   perform pg_temp.verdict('RF-D7. le contrôle positif : PA se cite', issue, issue = 'OK');
 
@@ -273,21 +298,21 @@ begin
   -- ══ RF-F. Les règlements de l'original ══
   f1 := pg_temp.joue(citer_pa, 'update lignes_bancaires set piece_id = ''14100000-0000-4000-8000-0000000000b1'', statut = ''rapprochee'' where id = ''14100000-0000-4000-8000-0000000000e2''');
   perform pg_temp.verdict('RF-F1. l''original rapproché d''un mouvement du jour de la reprise', f1,
-    f1 = '23514 La pièce du 20/02/2026 (120,00 €) est l''original de la facture reprise R-141-1 : ses règlements datés de la reprise des factures (le '
-      || le_jour || ') ou d''après passent par le registre de la facture, et le règlement du ' || le_jour || ' ne la cite pas.');
+    f1 = pg_temp.sous_la_205('23514 La pièce du 20/02/2026 (120,00 €) est l''original de la facture reprise R-141-1 : ses règlements datés de la reprise des factures (le '
+      || le_jour || ') ou d''après passent par le registre de la facture, et le règlement du ' || le_jour || ' ne la cite pas.'));
   issue := pg_temp.joue(citer_pa, 'update lignes_bancaires set piece_id = ''14100000-0000-4000-8000-0000000000b1'', statut = ''rapprochee'' where id = ''14100000-0000-4000-8000-0000000000e1''');
   perform pg_temp.verdict('RF-F2. le contrôle positif : rapproché d''un mouvement de la veille', issue, issue = 'OK');
 
   -- ══ RF-G. L'original lui-même, tel qu'il était ══
   g1 := pg_temp.joue(citer_pa, 'delete from pieces where id = ''14100000-0000-4000-8000-0000000000b1''');
   perform pg_temp.verdict('RF-G1. l''original ne se supprime pas tant que le lien vit', g1,
-    g1 = '23514 La pièce du 20/02/2026 (120,00 €) est l''original de la facture reprise R-141-1 : retirer ce lien avant de la supprimer.');
+    g1 = pg_temp.sous_la_205('23514 La pièce du 20/02/2026 (120,00 €) est l''original de la facture reprise R-141-1 : retirer ce lien avant de la supprimer.'));
   issue := pg_temp.joue(citer_pa, 'update pieces set type_piece = ''achat'' where id = ''14100000-0000-4000-8000-0000000000b1''');
   perform pg_temp.verdict('RF-G2. l''original ne change pas de nature', issue,
-    issue = '23514 La pièce du 20/02/2026 (120,00 €) est l''original de la facture reprise R-141-1 : elle reste une pièce de vente de son dossier, exemplaire d''aucune facture de l''application. Retirer ce lien d''abord.');
+    issue = pg_temp.sous_la_205('23514 La pièce du 20/02/2026 (120,00 €) est l''original de la facture reprise R-141-1 : elle reste une pièce de vente de son dossier, exemplaire d''aucune facture de l''application. Retirer ce lien d''abord.'));
   g3 := pg_temp.joue(citer_pa, 'update pieces set type_piece = ''achat'', date_piece = ''2026-05-05'', montant_ttc = 99 where id = ''14100000-0000-4000-8000-0000000000b1''');
   perform pg_temp.verdict('RF-G3. … nommé tel qu''il était, pas par la date ni le montant que la mise à jour lui donnerait', g3,
-    g3 = '23514 La pièce du 20/02/2026 (120,00 €) est l''original de la facture reprise R-141-1 : elle reste une pièce de vente de son dossier, exemplaire d''aucune facture de l''application. Retirer ce lien d''abord.');
+    g3 = pg_temp.sous_la_205('23514 La pièce du 20/02/2026 (120,00 €) est l''original de la facture reprise R-141-1 : elle reste une pièce de vente de son dossier, exemplaire d''aucune facture de l''application. Retirer ce lien d''abord.'));
 
   -- ══ RF-H. Aucun refus rendu ne porte un fichier ══
   perform pg_temp.verdict('RF-H1. ni « jeton141 », ni « essai-141 », ni « .pdf », ni guillemets dans les dix-neuf refus rendus (les quatorze des six fonctions)',
@@ -317,7 +342,7 @@ begin
   issue := pg_temp.mute('public.citer_piece_de_facture_reprise(uuid, uuid, uuid)', $a$'du ' || to_char(p.date_piece, 'DD/MM/YYYY')$a$, 'p.nom_fichier', citer_pa,
     format('select citer_piece_de_facture_reprise(%L, %s, %L)', d, r1, '14100000-0000-4000-8000-0000000000b2'));
   insert into rf_mutation (mutation, observe, mord) values ('M6 — la citation : le fichier de la pièce citée de nouveau (RF-D1)',
-    issue, issue is distinct from d1 and issue = '23514 La facture reprise R-141-1 cite déjà la pièce essai-141-jeton141-a.pdf (120,00 €) : retirer ce lien d''abord.');
+    issue, issue is distinct from d1 and issue = pg_temp.sous_la_205('23514 La facture reprise R-141-1 cite déjà la pièce essai-141-jeton141-a.pdf (120,00 €) : retirer ce lien d''abord.'));
   issue := pg_temp.mute('public.citer_piece_de_facture_reprise(uuid, uuid, uuid)', $a$replace(to_char(abs(v_piece.montant_ttc), 'FM999999999990.00'), '.', ',')$a$,
     $a$to_char(abs(v_piece.montant_ttc), 'FM999999999990.00')$a$, citer_pa, format('select citer_piece_de_facture_reprise(%L, %s, %L)', d, r2, '14100000-0000-4000-8000-0000000000b1'));
   insert into rf_mutation (mutation, observe, mord) values ('M7 — la citation : le point décimal au lieu de la virgule (RF-D3)',

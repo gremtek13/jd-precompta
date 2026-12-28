@@ -26,8 +26,10 @@ import { fichiersDuSchema } from '../test/schema'
 // La migration d'un retour `<version>_retour_<nom>.sql` est `<version>_<nom>.sql`, dans l'export (en production) ou dans
 // supabase/preparees (préparée) ; ce que la base porte aujourd'hui, l'export rejoué dans son ordre (confronté fonction par
 // fonction à une copie de la réplique égale à la production le 18/12/2026 : 536 fonctions, 536 empreintes égales). Pour une
-// fonction que l'export n'a pas encore, posée par une préparée que celle du retour suppose (son « Après », au tableau du banc),
-// le corps d'avant est celui que pose celle-là (24/12/2026 : le retour de la 73, MIXTE5-Q1 (A), rend la garde des parts de la 65).
+// fonction posée par une préparée que celle du retour suppose (son « Après », au tableau du banc), le corps d'avant est celui que
+// pose celle-là, que l'export ait la fonction ou non : la préparée s'applique après elle (24/12/2026 : le retour de la 73,
+// MIXTE5-Q1 (A), rend la garde des parts de la 65, que l'export n'a pas ; 28/12/2026 : celui de la 205, PATIENTSQL-Q3 (A), rend
+// les trois corps de la 141, que l'export a sous leur forme de production).
 //
 // Le scanner part de TOUS les retours (supabase/preparees/retour) ; une exception porte sa raison et se compte ; un plancher
 // distingue « zéro faute » d'« aveugle » ; des défauts plantés prouvent qu'il voit.
@@ -127,9 +129,9 @@ function exportRejoue(): Fichier[] {
   })
 }
 
-/** Les corps que la base porte après `fichiers` (identité → empreinte), une fonction retirée oubliée. */
-function corpsApres(fichiers: Fichier[]): Map<string, string> {
-  const corps = new Map<string, string>()
+/** Les corps que la base porte après `fichiers` (identité → empreinte), une fonction retirée oubliée ; partie de `depart`. */
+function corpsApres(fichiers: Fichier[], depart: Map<string, string> = new Map()): Map<string, string> {
+  const corps = new Map(depart)
   for (const f of fichiers) {
     for (const g of gestes(f.texte)) {
       if (g.genre === 'definition') corps.set(g.identite, g.empreinte)
@@ -170,8 +172,8 @@ interface Remplacement {
   production: string | null
   /** Le corps que le retour rend. */
   rendu: string
-  /** Le corps d'avant la migration : l'export rejoué jusqu'à elle ; pour une préparée, celui d'aujourd'hui, et pour une fonction
-   *  que l'export n'a pas, celui des préparées qu'elle suppose (« Après »), rejouées dans l'ordre de leurs noms. */
+  /** Le corps d'avant la migration : l'export rejoué jusqu'à elle ; pour une préparée, celui d'aujourd'hui, puis les préparées
+   *  qu'elle suppose (« Après »), rejouées dans l'ordre de leurs noms : un corps qu'elles posent l'emporte. */
   avant: string | null
   /** La garde de tête se refuse dès que la base ne porte plus ce que la migration a posé. */
   verifiee: boolean
@@ -198,9 +200,8 @@ function releve(retours: Fichier[], preparees: Fichier[], exporte: Fichier[],
     const preparee = preparees.find((f) => motif.test(f.chemin))
     const migration = rang >= 0 ? exporte[rang] : preparee
     const gestesDeLAller = migration ? gestes(migration.texte) : []
-    const avantLAller = rang >= 0 ? corpsApres(exporte.slice(0, rang)) : aujourdhui
-    // Une préparée : ce que posent les préparées qu'elle suppose, pour les seules fonctions que l'export n'a pas.
-    const deSesSupposees = rang >= 0 ? new Map<string, string>() : corpsApres(supposees(preparee))
+    // Une préparée : la base d'aujourd'hui, puis les préparées qu'elle suppose, qui s'appliquent avant elle.
+    const avantLAller = rang >= 0 ? corpsApres(exporte.slice(0, rang)) : corpsApres(supposees(preparee), aujourdhui)
     const garde = texteDeLaGarde(r.texte)
     const marqueurs = garde === null ? new Set<string>() : lireLaGarde(r.texte).marqueurs
     return gestes(r.texte).flatMap((g) => {
@@ -214,7 +215,7 @@ function releve(retours: Fichier[], preparees: Fichier[], exporte: Fichier[],
       return [{
         cle: `${nom}:${g.identite}`, retour: fichier, identite: g.identite, aller: rang >= 0 ? 'production' : preparee ? 'preparee' : null,
         pose, production: aujourdhui.get(g.identite) ?? null, rendu: g.empreinte,
-        avant: avantLAller.get(g.identite) ?? deSesSupposees.get(g.identite) ?? null, verifiee,
+        avant: avantLAller.get(g.identite) ?? null, verifiee,
       } satisfies Remplacement]
     })
   })
@@ -289,6 +290,16 @@ describe('un retour qui remplace une fonction en vérifie le corps : celui que s
     expect(liste.find((r) => r.cle === 'acquisition_avant_les_parts_des_biens:public.garder_parts_professionnelles_des_biens()'))
       .toMatchObject({ aller: 'preparee', pose: '4c7163c1166f21ba92324c5fd3f8d3e8', production: null,
         rendu: '94f651290bee1cb429961e23c7a4d3c6', avant: '94f651290bee1cb429961e23c7a4d3c6', verifiee: true })
+    // La 205 (`refus_sans_numero_de_reprise`, PATIENTSQL-Q3 (A), préparée le 28/12/2026, après la 141) : son retour rend chacune
+    // des trois fonctions au corps que pose la 141, que l'export a sous sa forme de production.
+    for (const [identite, pose, rendu, production] of [
+      ['public.citer_piece_de_facture_reprise(uuid,uuid,uuid)', 'ff5a50d77c85d740f8dc683b6c7e26dc', '7cc303cf321e972a978e1c12caa6db17', '77a922ef4f1ab85dfe523f892debea98'],
+      ['public.garder_reglement_d_une_piece_reprise()', '3497c53b5f8ac79e325d6510d2a39fc2', 'e7f1a5a6c3743839e0922ab9d46245ac', '60d15a7bc182bd7f9422d708e617ddd7'],
+      ['public.garder_piece_d_une_facture_reprise()', 'c94a41b062a08e3775157d59b0235058', '95c91bf6e7d79ba795b9d3cb6790ad8a', 'cacad8a40eed2d998eee2f48ac5aa806'],
+    ]) {
+      expect(liste.find((r) => r.cle === `refus_sans_numero_de_reprise:${identite}`), identite)
+        .toMatchObject({ aller: 'preparee', pose, production, rendu, avant: rendu, verifiee: true })
+    }
     // Le corps d'hier de `generate_code_email` (objets_d_hier) : le retour de CODEMAIL le rend.
     expect(liste.find((r) => r.cle === 'adresse_de_collecte_sans_accents:public.generate_code_email()'))
       .toMatchObject({ rendu: '990ac43ef6ed06d4516fcb67eecc512d', avant: '990ac43ef6ed06d4516fcb67eecc512d', verifiee: true })
@@ -337,7 +348,9 @@ describe('un retour qui remplace une fonction en vérifie le corps : celui que s
     expect(releve([{ chemin: 'supabase/preparees/retour/20260105000100_retour_inconnue.sql', texte: si(pose) + corps }], [], exporte)[0])
       .toMatchObject({ aller: null, pose: null, verifiee: false })
     // Une préparée qui reprend une fonction que l'export n'a pas, posée par une préparée qu'elle suppose : le corps d'avant est
-    // celui de celle-là ; sans elle, nul (et le retour se met en faute) ; une fonction de l'export garde la production pour avant.
+    // celui de celle-là ; sans elle, nul (et le retour se met en faute) ; une fonction de l'export qu'une supposée reprend : le corps
+    // de la supposée (28/12/2026, la 205 sur la 141), et le retour qui rendrait la production se met en faute ; une fonction de
+    // l'export qu'aucune supposée ne reprend garde la production pour avant.
     const posee: Fichier = { chemin: 'supabase/preparees/20260106000000_posee.sql', texte: 'create function public.g() returns int language sql as $$ select 4 $$;' }
     const reprise: Fichier = { chemin: 'supabase/preparees/20260107000000_reprise.sql', texte: 'create or replace function public.g() returns int language sql as $$ select 5 $$;' }
     const siG = si(md5(' select 5 ')).replace("'public.f(uuid)'", "'public.g()'")
@@ -348,7 +361,11 @@ describe('un retour qui remplace une fonction en vérifie le corps : celui que s
     expect(releve([retourDeLaReprise(siG + rendG)], [posee, reprise], exporte, () => [])[0]).toMatchObject({ avant: null })
     const repriseDeF: Fichier = { chemin: 'supabase/preparees/20260107000000_reprise.sql', texte: corps.replace('select 1', 'select 7') }
     const autreF: Fichier = { chemin: 'supabase/preparees/20260106000000_posee.sql', texte: corps.replace('select 1', 'select 6') }
+    expect(releve([retourDeLaReprise(si(md5(' select 7 ')) + corps.replace('select 1', 'select 6'))], [autreF, repriseDeF], exporte, () => [autreF])[0])
+      .toMatchObject({ production: apres, avant: md5(' select 6 '), rendu: md5(' select 6 '), verifiee: true })
     expect(releve([retourDeLaReprise(si(md5(' select 7 ')) + corps.replace('select 1', 'select 3'))], [autreF, repriseDeF], exporte, () => [autreF])[0])
+      .toMatchObject({ production: apres, avant: md5(' select 6 '), rendu: apres })
+    expect(releve([retourDeLaReprise(si(md5(' select 7 ')) + corps.replace('select 1', 'select 3'))], [autreF, repriseDeF], exporte, () => [])[0])
       .toMatchObject({ production: apres, avant: apres, rendu: apres })
   })
 })

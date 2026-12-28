@@ -50,8 +50,15 @@ begin
 end
 $f$;
 
+-- Sous la préparée n° 204 (`refus_sans_nom_de_contact`, PATIENTSQL-Q2 (A) ; son nom dans le corps de `delier_fiche_liee`), le refus
+-- du SIRET déjà rangé nomme l'autre contact par son code (C00001…), jamais par son nom : l'attendu d'hier s'y ramène, le code jugé
+-- ici à sa forme, en toutes lettres dans refusSansNomDeContact.sql. Sans elle, les mots d'hier.
 create function pg_temp.noter(p_rang int, p_controle text, p_attendu text, p_observe text) returns void
-language sql as $f$ insert into essai_fl values (p_rang, p_controle, p_attendu, p_observe, p_observe like p_attendu || '%') $f$;
+language sql as $f$ insert into essai_fl select p_rang, p_controle, x.a, p_observe, p_observe like x.a || '%'
+  from (select case when position('refus_sans_nom_de_contact' in coalesce((select p.prosrc from pg_proc p
+                                    where p.oid = to_regprocedure('public.delier_fiche_liee(uuid, uuid, timestamptz)')), '')) > 0
+                    then regexp_replace(p_attendu, 'est déjà celui du contact « [^»]* »', 'est déjà celui du contact C_____')
+                    else p_attendu end as a) x $f$;
 
 create function pg_temp.id(r text) returns uuid language sql as $f$
   select case when r ~ '^OK:[0-9a-f-]{36}$' then substr(r, 4)::uuid end $f$;

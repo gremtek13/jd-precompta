@@ -14,6 +14,11 @@
 // fichier la nomment par sa date et son montant TTC (`laPieceSansNomDeFichier`) — les listes `…_SANS_NOM_DE_FICHIER`, tirées
 // de celles d'hier et confrontées à la préparée par refusSansNomDeFichier.test.ts ; `refusDeLaPieceSelon` choisit, sans valeur
 // par défaut. Le drapeau `REFUS_SANS_NOM_DE_FICHIER_EN_BASE` (lib/pieceSansNomDeFichier.ts) dit lesquelles la base porte.
+//
+// SOUS LA PRÉPARÉE N° 205 (`refus_sans_numero_de_reprise`, PATIENTSQL-Q3, PAS APPLIQUÉE, après la 141) : les mêmes mots, mais la
+// facture reprise nommée par sa date d'émission et son montant TTC, jamais par son numéro. Ce module ne change pas : le « % » de
+// la facture reprise reçoit ce que `laFactureRepriseALaBase` (lib/factureRepriseSansSonNumero.ts) en dit, sous son drapeau
+// `REFUS_SANS_NUMERO_DE_REPRISE_EN_BASE` ; le paramètre `numero` des fonctions ci-dessous est cette valeur.
 
 import { laPieceSansNomDeFichier, sansGuillemetsDuFichier, type PieceNommee } from './pieceSansNomDeFichier'
 

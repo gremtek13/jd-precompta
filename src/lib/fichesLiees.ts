@@ -1,3 +1,4 @@
+import { REFUS_SANS_NOM_DE_CONTACT_EN_BASE, leContactSansSonNom } from './contactSansSonNom'
 import { ajouterJours } from './format'
 import type { Contact, TypeClient } from './types'
 
@@ -261,6 +262,12 @@ export const REFUS_DU_DELIEMENT = [
 
 export type RefusDuDeliement = (typeof REFUS_DU_DELIEMENT)[number]['cle']
 
+/** Sous la préparée n° 204 (`refus_sans_nom_de_contact`, PATIENTSQL-Q2 (A), PAS APPLIQUÉE) : le refus du SIRET déjà rangé de
+ *  `delier_fiche_liee` nomme l'autre contact par son code, suivi de « (retiré) » quand il l'est — une seule valeur pour les deux ;
+ *  les autres refus inchangés, dans le même ordre. */
+export const REFUS_DU_DELIEMENT_SANS_NOM_DE_CONTACT: readonly (typeof REFUS_DU_DELIEMENT)[number][] = REFUS_DU_DELIEMENT.map((r) =>
+  (r.cle === 'siret' ? { ...r, modele: 'Le SIRET « % » est déjà celui du contact % : un établissement ne se range qu’une fois par dossier.' } : r))
+
 const mots = (cle: RefusDuDeliement) => (REFUS_DU_DELIEMENT.find((r) => r.cle === cle) as { modele: string }).modele
 const blanc = (v: string) => v.replace(/[ \t\n\r]/g, '') === ''
 
@@ -270,11 +277,17 @@ const blanc = (v: string) => v.replace(/[ \t\n\r]/g, '') === ''
  * du dossier, lus en entier (le SIRET recopié ne s'y range qu'une fois). L'accès, la fiche introuvable et la version lue ne se
  * jugent qu'en base. `char_length` compte des caractères : la longueur se compte ici en points de code.
  */
-export function refusDuDeliement(e: {
+export function refusDuDeliement(e: Parameters<typeof refusDuDeliementSelon>[0]): string | null {
+  return refusDuDeliementSelon(e, REFUS_SANS_NOM_DE_CONTACT_EN_BASE)
+}
+
+/** Le même jugement, selon l'état de la base (sans valeur par défaut) : sous la préparée n° 204, le SIRET déjà rangé nomme
+ *  l'autre contact par son code ; hier, par son nom. */
+export function refusDuDeliementSelon(e: {
   fiche: { id: string; dossier_client_id: string | null; retire_le: string | null; adresse_electronique: string | null }
   identite: IdentiteLue | null
-  contacts: readonly { id: string; nom: string | null; siret: string | null; retire_le: string | null }[]
-}): string | null {
+  contacts: readonly { id: string; nom: string | null; siret: string | null; retire_le: string | null; code_client?: string | null }[]
+}, sansNomDeContact: boolean): string | null {
   if (e.fiche.retire_le != null) return mots('retiree')
   if (e.fiche.dossier_client_id == null) return mots('pasLiee')
   if (e.identite == null) return 'L’identité de ce client ne s’est pas lue de son dossier : rien ne se recopie.'
@@ -289,6 +302,10 @@ export function refusDuDeliement(e: {
   }
   const siret = e.identite.tiers_siret
   const autre = siret == null ? undefined : e.contacts.find((c) => c.id !== e.fiche.id && c.siret === siret)
+  if (autre != null && siret != null && sansNomDeContact) {
+    return `Le SIRET « ${siret} » est déjà celui du contact ${leContactSansSonNom(autre)}${autre.retire_le != null ? ' (retiré)' : ''}`
+      + ' : un établissement ne se range qu’une fois par dossier.'
+  }
   if (autre != null && siret != null) {
     const n = autre.nom ?? ''
     return `Le SIRET « ${siret} » est déjà celui du contact « ${[...n].length > 80 ? [...n].slice(0, 79).join('') + '…' : n} »`
