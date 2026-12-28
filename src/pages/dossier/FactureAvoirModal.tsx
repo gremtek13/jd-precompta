@@ -3,7 +3,7 @@ import ChampNombre from '../../components/ChampNombre'
 import { PRIX_POSITIF, PRIX_SIGNE, QUANTITE_POSITIVE, TAUX_DE_TVA, nombreAffichable, nombreEnSaisie, refusDesSaisies } from '../../lib/saisieDecimale'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { supabase } from '../../lib/supabase'
-import { avoirQuiPart, calculerLigne, calculerTotaux, creerAvoir, lignesSaisies, refusAvoir } from '../../lib/factures'
+import { arrondiDesRemisesAuPlafond, avoirQuiPart, calculerLigne, calculerTotaux, creerAvoir, lignesSaisies, refusAvoir } from '../../lib/factures'
 import { formatMoney } from '../../lib/format'
 import { useDateDuJourProposee, useJourDeParis } from '../../lib/jourDeParis'
 import { avisDeLaDateDEmissionPassee } from '../../lib/dateDEmissionPassee'
@@ -39,7 +39,7 @@ import { lireCeQueLAvoirDUneRepriseDemande } from '../../lib/avoirDUneFactureRep
 import { serieDeLaValidation } from '../../lib/validationDeLaFacture'
 import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import {
-  REMISES_DES_LIGNES_PREVUES, SANS_REMISE, clesDeLaRemise, montantsEnregistres, refusDesRemises, remiseAuProrata, remiseDeLaSaisie,
+  REMISES_DES_LIGNES_PREVUES, SANS_REMISE, clesDeLaRemise, montantsEnregistres, refusDesRemisesNumerotees, remiseAuProrata, remiseDeLaSaisie,
   totauxRemises, type RemiseDeLaLigne,
 } from '../../lib/remiseParLigne'
 
@@ -57,7 +57,8 @@ interface LigneAvoirEdit extends ProvenanceDeLigne {
   // LA REMISE DE LA LIGNE CRÉDITÉE (RL3, RL-Q4 (A)) : celle de la ligne de la facture, et sa quantité ; nulle sur une ligne sans
   // remise, et toujours le drapeau baissé. La ligne créditée en entier la reprend ; en partie, l'écran propose la remise au
   // prorata de la quantité, arrondie au centime et MONTRÉE, modifiable — jusqu'à ce qu'on la retouche (`remiseTouchee`).
-  remiseDOrigine: { centimes: number; quantite: number } | null
+  // Le motif de la facture, que la ligne reprend dès que la remise au prorata redevient un montant (avoir#3).
+  remiseDOrigine: { centimes: number; quantite: number; motif: string } | null
   remise: string
   remiseMotif: string
   remiseTouchee: boolean
@@ -177,7 +178,7 @@ export default function FactureAvoirModal(props: Props) {
         // La remise de la ligne de la facture, reprise en entier (RL-Q4 (A)) ; aucune le drapeau baissé.
         ...(REMISES_DES_LIGNES_PREVUES && typeof x.remise_centimes === 'number'
           ? {
-            remiseDOrigine: { centimes: x.remise_centimes, quantite: x.quantite },
+            remiseDOrigine: { centimes: x.remise_centimes, quantite: x.quantite, motif: x.remise_motif ?? '' },
             remise: champDesEuros(x.remise_centimes), remiseMotif: x.remise_motif ?? '', remiseTouchee: false,
           }
           : { remiseDOrigine: null, remise: '', remiseMotif: '', remiseTouchee: false }),
@@ -233,7 +234,17 @@ export default function FactureAvoirModal(props: Props) {
       // La quantité créditée change, la remise n'a pas été retouchée : la proposition suit, au prorata (RL-Q4 (A)).
       if (patch.quantite !== undefined && suivante.remiseDOrigine !== null && !suivante.remiseTouchee) {
         const q = nombreAffichable(patch.quantite, QUANTITE_POSITIVE) ?? 0
-        suivante.remise = champDesEuros(remiseAuProrata(suivante.remiseDOrigine.centimes, q, suivante.remiseDOrigine.quantite))
+        const prorata = remiseAuProrata(suivante.remiseDOrigine.centimes, q, suivante.remiseDOrigine.quantite)
+        // Arrondie à 0,00 €, la remise ne se propose pas : la base refuse une remise de moins d'un centime, et l'écran se
+        // refusait lui-même sous « un centime au moins » (avoir#3, relecture du 26/12/2026). La ligne part sans remise, dit
+        // sous le champ ; redevenue un montant, la remise reprend le motif de la facture.
+        if (prorata === 0) {
+          suivante.remise = ''
+          suivante.remiseMotif = ''
+        } else {
+          suivante.remise = champDesEuros(prorata)
+          if (suivante.remiseMotif === '') suivante.remiseMotif = suivante.remiseDOrigine.motif
+        }
       }
       return suivante
     }))
@@ -267,9 +278,12 @@ export default function FactureAvoirModal(props: Props) {
   // LA REMISE REPRISE (RL3, RL-Q4 (A)) : chaque ligne créditée qui en porte une la part TELLE QU'ELLE PART — le montant saisi ou
   // proposé, son motif —, ou le refus de l'écran ; les totaux sont nets d'elle. Sans aucune remise (toujours le drapeau baissé),
   // les totaux d'hier, `calculerTotaux`.
+  // Chaque refus nomme la ligne AFFICHÉE (avoir#1, relecture du 26/12/2026) : une ligne écartée (quantité 0) peut précéder une
+  // ligne remisée, et le rang parmi les lignes qui partent disait « Ligne 1 » de la ligne affichée en 2.
+  const numerosAffiches = lignesValides.map((n) => lignesNumeriques.indexOf(n) + 1)
   const remisesSaisies = lignesValides.map((n, i) => {
     const l = lignes[lignesNumeriques.indexOf(n)]
-    return l?.remiseDOrigine != null ? remiseDeLaSaisie({ valeur: l.remise, en: 'euros', motif: l.remiseMotif }, n, false, i + 1) : { remise: SANS_REMISE }
+    return l?.remiseDOrigine != null ? remiseDeLaSaisie({ valeur: l.remise, en: 'euros', motif: l.remiseMotif }, n, false, numerosAffiches[i]) : { remise: SANS_REMISE }
   })
   const remisesQuiPartent: RemiseDeLaLigne[] = remisesSaisies.map((r) => ('remise' in r ? r.remise : SANS_REMISE))
   const avecRemises = lignes.some((l) => l.remiseDOrigine != null)
@@ -328,7 +342,16 @@ export default function FactureAvoirModal(props: Props) {
   const refusOuRetenue = acompte.etat === 'acompte' || acompte.etat === 'finale'
     ? refusDeLAvoirAvecAcompte(factureOrigine, acompte, dateEmission, lignesQuiPartent, credite, lectureReprise)
     : refusAvoir(factureOrigine, dateEmission, lignesNettes, credite, lectureReprise)
-  const refusDeLAvoir = refusOuRetenue !== null && refusOuRetenue === retenueReprise ? null : refusOuRetenue
+  // Le plafond dépassé d'un centime par la remise proposée au prorata, après des avoirs partiels (avoir#2) : le refus dit l'arrondi.
+  const numerosProposes = lignesValides.flatMap((n, i) => {
+    const l = lignes[lignesNumeriques.indexOf(n)]
+    return l?.remiseDOrigine != null && !l.remiseTouchee && n.quantite !== l.remiseDOrigine.quantite ? [numerosAffiches[i]] : []
+  })
+  const refusAvecLArrondi = (r: string | null) => {
+    const arrondi = arrondiDesRemisesAuPlafond(r, factureOrigine, lignesNettes, crediteEnTout, numerosProposes)
+    return arrondi === null ? r : `${r} ${arrondi}`
+  }
+  const refusDeLAvoir = refusOuRetenue !== null && refusOuRetenue === retenueReprise ? null : refusAvecLArrondi(refusOuRetenue)
   // LA DATE D'ÉMISSION DE L'AVOIR (rangs 17 et 18 de la garde) : à venir après le jour de Paris, ou antérieure au plus récent de
   // la série où la base le numérotera — celle de QUI valide (A9a : le cabinet, MA ; le client, A), au modèle en vigueur ;
   // l'espace client ne lit pas les modèles, le rang 18 s'y tait et la base le juge au clic. Dite avant le clic, pour tout auteur, sur la date telle qu'elle part. Sur une liste
@@ -364,7 +387,7 @@ export default function FactureAvoirModal(props: Props) {
   // montants, écrits à la manière de la base (« 1234,50 € »), au format de l'écran (`montantsDesRefus.ts`).
   const refusDeLaRemise = avecRemises
     ? (remisesSaisies.map((r) => ('refus' in r ? r.refus : null)).find((r) => r != null)
-      ?? montantsOuRien(refusDesRemises(lignesQuiPartent, { avoir: false, chaineDUnDevis: acompte.etat !== 'sans', reprise: repriseDOrigine })))
+      ?? montantsOuRien(refusDesRemisesNumerotees(lignesQuiPartent, { avoir: false, chaineDUnDevis: acompte.etat !== 'sans', reprise: repriseDOrigine }, numerosAffiches)))
     : null
   const refus = refusDesChampsDesLignes ?? refusDeLAvoir ?? refusDeLaRemise ?? jugementMentions?.refusDeLEnregistrement
     ?? (retenue != null ? null : jugementMentions?.refusDeLaValidation ?? refusDeLaMention ?? refusDeLaDate ?? jugementSource.refus)
@@ -535,6 +558,11 @@ export default function FactureAvoirModal(props: Props) {
                                   <span className="muted" style={{ fontSize: '0.8rem' }}>
                                     sur la facture : {formatMoney(l.remiseDOrigine.centimes / 100)} pour {l.remiseDOrigine.quantite}
                                   </span>
+                                  {!l.remiseTouchee && l.remise === '' && (nombreAffichable(l.quantite, QUANTITE_POSITIVE) ?? 0) > 0 && (
+                                    <span className="muted" style={{ fontSize: '0.8rem' }} data-remise-nulle="">
+                                      La remise au prorata s’arrondit à {formatMoney(0)} : la ligne part sans remise.
+                                    </span>
+                                  )}
                                   <input
                                     aria-label={`Motif de la remise, ligne ${i + 1}`} value={l.remiseMotif} disabled={figee}
                                     onChange={(e) => majLigne(i, { remiseMotif: e.target.value })} style={{ width: 160, maxWidth: '100%' }}

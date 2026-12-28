@@ -63,14 +63,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
 
 ## Facturation
 
-- **facture-calcul#1** (mineur) — `src/pages/dossier/FactureAvoirModal.tsx:268` — Le refus d'une remise reprise dans l'avoir nomme la ligne par son rang parmi les lignes qui partent, pas par la ligne affichée
-  Correction proposée : `const numerosAffiches = lignesValides.map((n) => lignesNumeriques.indexOf(n) + 1)`, puis passer `numerosAffiches[i]` à `remiseDeLaSaisie` et remplacer `refusDesRemises` par `refusDesRemisesNumerotees(lignesQuiPartent, contexte, numerosAffiches)`.
-- **avoir#1** (mineur) — `src/pages/dossier/FactureAvoirModal.tsx:271` — Le refus d'une remise reprise nomme la ligne parmi celles qui partent, pas la ligne affichée
-  Correction proposée : Calculer `numerosAffiches = lignesValides.map((n) => lignesNumeriques.indexOf(n) + 1)`, le passer à `remiseDeLaSaisie`, et appeler `refusDesRemisesNumerotees(lignesQuiPartent, contexte, numerosAffiches)` à la place de `refusDesRemises`.
-- **avoir#2** (mineur) — `src/pages/dossier/FactureAvoirModal.tsx:235` — Avoirs partiels successifs : la remise au prorata proposée fait refuser le dernier avoir pour un centime, sans dire pourquoi
-  Correction proposée : La plus petite : quand le refus du plafond tombe sur un avoir dont une ligne porte une remise proposée non retouchée, et que l'écart est au plus du nombre de ces lignes en centimes, ajouter au refus que la remise proposée est arrondie et qu'il faut la porter à la valeur qui solde. Proposer d'emblée le reliquat de la remise demanderait de lire les remises des avoirs précédents.
-- **avoir#3** (mineur) — `src/pages/dossier/FactureAvoirModal.tsx:66` — Une remise proposée au prorata qui s'arrondit à 0,00 € est refusée par l'écran lui-même, sous un message trompeur
-  Correction proposée : Dans majLigne, quand le prorata vaut 0, poser `remise: ''` et `remiseMotif: ''` (la ligne part sans remise), et le dire sous le champ.
 - **encaissements#1** (mineur) — `src/pages/dossier/EncaissementsFactureModal.tsx:1404` — « l'échéance de déclaration court depuis le paiement » s'affiche même quand rien ne se déclare (dossier exonéré, client particulier)
   Correction proposée : Ne garder « dont l’échéance de déclaration court depuis le paiement » que si `obligation.etat` est une déclaration offerte ou « a_preciser » ; sinon « Payé avant la date de la facture : un acompte. ». Faire de même dans `explication()`, en lui passant l'obligation (ou le statut de TVA).
 - **mes-ventes#1** (mineur) — `src/pages/dossier/FacturesTab.tsx:716` — « En savoir plus » dit au cabinet que l'avoir prend la série « A » et qu'il part d'un bouton « Avoir » de la ligne : deux affirmations fausses
