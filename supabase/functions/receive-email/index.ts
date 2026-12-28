@@ -258,9 +258,26 @@ function enTetesDeLaLecture(cleSecrete: string, dossierId: string): Record<strin
 // `numero_de_securite_sociale` le document dont la lecture porte un numéro à clé juste. Le code se reconnaît ici quelle que soit
 // la constante de cette fonction (`NUMEROS_DE_SECURITE_SOCIALE_ECARTES_A_LA_RECEPTION`) : tant qu'extract-piece est baissée, il
 // n'arrive jamais.
+//
+// UNE PANNE PASSAGÈRE DE LA LECTURE NE DÉPOSE RIEN (RECEP-PASSAGER-Q1 (A), réponse du cabinet du 27/12/2026). Une lecture en panne
+// déposait la pièce jointe SANS lecture : la photo d'un bordereau, que seule la lecture reconnaît, entrait alors au dossier. Une
+// panne passagère — extract-piece injoignable, un 5xx autre que 500 (la plateforme, le compteur des pages qui ne répond pas, 503),
+// un 500 qu'extract-piece marque `lecture_passagere` (Textract ou S3 en panne ou au débit dépassé), un 429 qui n'est pas le
+// plafond des pages — rend `passagere` : rien ne se dépose, la réception rend 503 et Resend rejoue l'e-mail ; à la dernière
+// tentative, la pièce jointe se consigne en dépôt échoué (`echecPassager`). Le plafond atteint (le 429 `plafond_des_pages`)
+// reste un dépôt sans lecture, comme tout refus définitif (un document que Textract ne lira jamais, une lecture trop longue).
+// Les deux codes sont ceux d'extract-piece (receiveEmailLecturePassagere.test.ts les confronte).
+const CODE_DE_LA_LECTURE_PASSAGERE = "lecture_passagere"
+const CODE_DU_PLAFOND_DES_PAGES = "plafond_des_pages"
 type LectureDUnePieceJointe =
   | { etat: "lue"; extraction: ExtractionPiece } | { etat: "bordereau" } | { etat: "numero_de_securite_sociale" } | { etat: "ratee" }
-  | { etat: "abandonnee" }
+  | { etat: "abandonnee" } | { etat: "passagere" }
+
+/** Le code que porte le corps d'un refus d'extract-piece, lu sous sa borne ; nul s'il n'en porte pas. */
+async function codeDuRefusDeLaLecture(res: Response): Promise<unknown> {
+  const corps = await jsonSousSaBorne(res, BORNE_D_UN_REFUS_DE_LA_LECTURE)
+  return corps !== null && typeof corps === "object" ? (corps as { code?: unknown }).code : undefined
+}
 
 async function classifierEtExtraire(
   bytes: Uint8Array, supabaseUrl: string, cleSecrete: string, delaiMs: number, dossierId: string,
@@ -276,10 +293,19 @@ async function classifierEtExtraire(
     })
     if (!res.ok) {
       if (res.status === 422) {
-        const corps = await jsonSousSaBorne(res, BORNE_D_UN_REFUS_DE_LA_LECTURE)
-        const code = corps !== null && typeof corps === "object" ? (corps as { code?: unknown }).code : undefined
+        const code = await codeDuRefusDeLaLecture(res)
         if (code === "bordereau") return { etat: "bordereau" }
         if (code === "numero_de_securite_sociale") return { etat: "numero_de_securite_sociale" }
+      } else if (res.status === 429 || res.status === 500) {
+        const code = await codeDuRefusDeLaLecture(res)
+        if (res.status === 429 ? code !== CODE_DU_PLAFOND_DES_PAGES : code === CODE_DE_LA_LECTURE_PASSAGERE) {
+          console.error(`[receive-email] extract-piece a répondu ${res.status}, une panne passagère : rien de déposé, l'e-mail se rejouera`)
+          return { etat: "passagere" }
+        }
+      } else if (res.status > 500) {
+        console.error(`[receive-email] extract-piece a répondu ${res.status}, une panne passagère : rien de déposé, l'e-mail se rejouera`)
+        await res.body?.cancel().catch(() => {})
+        return { etat: "passagere" }
       }
       console.error(`[receive-email] extract-piece a répondu ${res.status} : pièce jointe déposée sans lecture`)
       // Le corps d'un autre refus ne se lit pas : il s'annule (déjà lu sous sa borne, un 422 ne s'annule plus, sans effet).
@@ -299,8 +325,9 @@ async function classifierEtExtraire(
       console.error(`[receive-email] lecture abandonnée après ${Math.round(delaiMs / 1000)} s (budget de la réception) : pièce jointe déposée sans lecture`)
       return { etat: "abandonnee" }
     }
+    // extract-piece injoignable (le réseau, la plateforme) : une panne passagère, rien de déposé (RECEP-PASSAGER-Q1 (A)).
     console.error("Appel extract-piece échoué:", genreDeLException(err))
-    return { etat: "ratee" }
+    return { etat: "passagere" }
   } finally {
     clearTimeout(minuterie)
   }
@@ -1948,7 +1975,7 @@ const LECTURE_MINIMALE_MS = 15_000
 // garde déjà de la réception du jour : les pièces d'origine `email`, les documents du dossier (la table ne dit pas leur
 // origine : ceux du cabinet se comptent aussi — le côté fermé) et les pièces jointes écartées comme bordereau (une lecture
 // les a peut-être reconnues). Trois comptes bornés au dossier (ses index), lus AVANT la première lecture de l'e-mail, puis
-// tenus à la main dans la boucle ; un compte illisible ferme la lecture pour tout l'e-mail. Le compte se LIT, il ne se
+// tenus à la main dans la boucle ; un compte illisible ne dépose rien et rejoue l'e-mail (RECEP-PASSAGER-Q1 (A)). Le compte se LIT, il ne se
 // réserve pas : deux e-mails traités ensemble peuvent dépasser le plafond de leurs pièces jointes (une réservation demanderait
 // une fonction SQL). Le journal dit COMBIEN de pièces jointes sont parties sans lecture, et pourquoi — jamais le compte lu.
 //
@@ -2348,7 +2375,7 @@ Deno.serve(async (req: Request) => {
 
   let nbImportees = 0
   // Le compte des lectures du jour (RECEP-Q1) : `undefined` tant qu'aucune pièce jointe n'a demandé de lecture, `null` s'il
-  // est illisible (aucune lecture pour tout l'e-mail), sinon tenu à la main à chaque lecture demandée.
+  // est illisible (chaque pièce jointe lue de l'e-mail en échec passager), sinon tenu à la main à chaque lecture demandée.
   let lectures: number | null | undefined = undefined
   let nbSansLecture = 0
   // Les pièces jointes réservées par cette réception (EDGE-Q2), achevées après la boucle, et celles qu'une autre réception du
@@ -2550,12 +2577,17 @@ Deno.serve(async (req: Request) => {
       // extraction/classification que l'import manuel ou en masse.
       // Le type décidé ci-dessus, jamais le nom (RECEP2-Q1a (C)) : un PDF nommé « .csv » ou « .ofx » est lu comme un PDF.
       const releveSansLecture = type === "text/csv" || type === TYPE_D_UN_RELEVE_OFX_QIF
-      // LE PLAFOND DES LECTURES (RECEP-Q1) : jugé avant l'appel, sur le compte lu une fois pour l'e-mail. Au-delà, ou sur un
-      // compte illisible, la pièce jointe part comme une lecture ratée, sans rien envoyer à extract-piece.
+      // LE PLAFOND DES LECTURES (RECEP-Q1) : jugé avant l'appel, sur le compte lu une fois pour l'e-mail. Au-delà, la pièce jointe
+      // part comme une lecture ratée, sans rien envoyer à extract-piece. Un compte ILLISIBLE est une panne passagère du compteur
+      // (RECEP-PASSAGER-Q1 (A)) : rien ne se dépose, et Resend rejoue l'e-mail — à la dernière tentative, un dépôt échoué.
       let lecture: LectureDUnePieceJointe | null = null
       if (!releveSansLecture) {
         if (lectures === undefined) lectures = await lecturesDuJour(supabase, dossier.id)
-        if (lectures === null || lectures >= PLAFOND_DES_LECTURES_PAR_JOUR) {
+        if (lectures === null) {
+          await echecPassager(fichier.id, octets)
+          continue
+        }
+        if (lectures >= PLAFOND_DES_LECTURES_PAR_JOUR) {
           nbSansLecture++
           lecture = { etat: "ratee" }
         } else if (echeanceDesLecturesMs - Date.now() < LECTURE_MINIMALE_MS) {
@@ -2567,6 +2599,11 @@ Deno.serve(async (req: Request) => {
           lecture = await classifierEtExtraire(bytes, supabaseUrl, cleSecrete, echeanceDesLecturesMs - Date.now(), dossier.id)
           if (lecture.etat === "abandonnee") nbSansLectureFauteDeTemps++
         }
+      }
+      // Une panne passagère de la lecture (RECEP-PASSAGER-Q1 (A)) : rien ne se dépose, Resend rejoue.
+      if (lecture?.etat === "passagere") {
+        await echecPassager(fichier.id, octets)
+        continue
       }
       // Sous la même constante que l'écart d'un PDF : baissée (le retour de la migration 249, qui ne connaît plus la raison
       // `bordereau`), la pièce jointe part comme une lecture ratée, sans texte.
@@ -2747,8 +2784,7 @@ Deno.serve(async (req: Request) => {
   }
   if (nbSansLecture > 0) {
     // Un compte et sa raison, jamais le compte lu ni une pièce jointe : le cabinet voit les pièces « à valider » non lues.
-    const raison = lectures === null ? "compte des lectures du jour illisible" : `plafond de ${PLAFOND_DES_LECTURES_PAR_JOUR} lectures par jour atteint`
-    console.warn(`[receive-email] lecture automatique non faite : ${nbSansLecture} pièce(s) jointe(s) de l'e-mail ${email_id} (${raison})`)
+    console.warn(`[receive-email] lecture automatique non faite : ${nbSansLecture} pièce(s) jointe(s) de l'e-mail ${email_id} (plafond de ${PLAFOND_DES_LECTURES_PAR_JOUR} lectures par jour atteint)`)
   }
   if (nbNumerosEcartesSansTrace > 0) {
     console.warn(`[receive-email] numéro de sécurité sociale lu, pièces jointes de l'e-mail ${email_id} écartées sans trace (la raison n'est pas en base) : ${nbNumerosEcartesSansTrace}`)

@@ -364,6 +364,29 @@ function json(body: unknown, status = 200) {
 // son statut HTTP quand elle en porte un, jamais par son message.
 class ErreurDeLaLecture extends Error {}
 
+// UNE PANNE PASSAGÈRE DE LA LECTURE SE DIT PAR UN CODE (RECEP-PASSAGER-Q1 (A), réponse du cabinet du 27/12/2026). receive-email
+// déposait SANS lecture la pièce jointe dont la lecture tombait en panne, et la photo d'un bordereau de télétransmission, que seule
+// la lecture reconnaît (BOR6), entrait au dossier. Elle rend désormais 503 à Resend, qui rejoue l'e-mail : il lui faut distinguer
+// une panne d'un document que Textract ne lira jamais (BadDocumentException, un travail FAILED, une lecture trop longue), qui se
+// dépose sans lecture comme hier. Le 500 du `catch` porte donc `code: "lecture_passagere"` quand AWS dit lui-même l'erreur
+// passagère — une faute du service (`$fault` « server »), une erreur qu'il dit à reprendre (`$retryable`, le débit compris), ou
+// l'un des noms que ses références d'API (Textract, S3) attachent à une panne ou à un débit dépassé. Le message ne change pas,
+// ni le statut : le navigateur lit le message, et une receive-email d'hier, qui ne lit pas le code, dépose comme avant.
+const CODE_DE_LA_LECTURE_PASSAGERE = "lecture_passagere"
+const ERREURS_PASSAGERES_D_AWS: readonly string[] = [
+  "ThrottlingException", "ProvisionedThroughputExceededException", "LimitExceededException", "InternalServerError",
+  "ServiceUnavailable", "ServiceUnavailableException", "SlowDown", "RequestTimeout", "RequestTimeoutException", "TimeoutError",
+]
+
+/** Vrai quand AWS dit lui-même l'erreur passagère ; jamais pour nos propres messages. */
+function lecturePassagere(err: unknown): boolean {
+  if (err === null || typeof err !== "object" || err instanceof ErreurDeLaLecture) return false
+  const e = err as { name?: unknown; $fault?: unknown; $retryable?: unknown }
+  if (e.$fault === "server") return true
+  if (e.$retryable !== undefined && e.$retryable !== null && e.$retryable !== false) return true
+  return typeof e.name === "string" && ERREURS_PASSAGERES_D_AWS.includes(e.name)
+}
+
 function nomDeLErreur(err: unknown): string {
   const e = err !== null && typeof err === "object" ? err as { name?: unknown; status?: unknown } : {}
   const nom = typeof e.name === "string" && /^[A-Za-z][A-Za-z0-9_]{0,60}$/.test(e.name) && e.name !== "Error" ? e.name : "erreur interne"
@@ -2377,8 +2400,8 @@ Deno.serve(async (req: Request) => {
     ) {
       return json({ error: message }, 500)
     }
-    return json({
-      error: `La lecture automatique du document a échoué (${nom}) : elle peut se relancer dans un instant, ou les champs se saisir à la main.`,
-    }, 500)
+    const echec = `La lecture automatique du document a échoué (${nom}) : elle peut se relancer dans un instant, ou les champs se saisir à la main.`
+    if (lecturePassagere(err)) return json({ error: echec, code: CODE_DE_LA_LECTURE_PASSAGERE }, 500)
+    return json({ error: echec }, 500)
   }
 })

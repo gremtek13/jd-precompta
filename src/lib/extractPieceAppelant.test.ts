@@ -339,8 +339,10 @@ describe('receive-email — le seul appelant sans session', () => {
     // Un changement de contrat entre les deux fonctions — celui-ci en est un — rendrait chaque pièce
     // jointe sans lecture ; le journal est le seul endroit où cela se verrait.
     // Seuls les refus CODÉS d'un bordereau (422, `bordereau` : BOR6, troisième partie) et d'un numéro de sécurité sociale lu (422,
-    // `numero_de_securite_sociale` : PATIENT-DOC-Q1 (A)) passent avant, et ils ne sont pas une lecture ratée.
+    // `numero_de_securite_sociale` : PATIENT-DOC-Q1 (A)) passent avant, et ils ne sont pas une lecture ratée ; une panne passagère
+    // (RECEP-PASSAGER-Q1 (A)) se journalise aussi, sous sa phrase, avant de rendre la pièce jointe au rejeu.
     expect(appel).toMatch(
-      /if \(!res\.ok\) \{\s*if \(res\.status === 422\) \{[\s\S]*?return \{ etat: "bordereau" \}\s*if \(code === "numero_de_securite_sociale"\) return \{ etat: "numero_de_securite_sociale" \}\s*\}\s*console\.error\(`\[receive-email\] extract-piece a répondu \$\{res\.status\}/)
+      /if \(!res\.ok\) \{\s*if \(res\.status === 422\) \{[\s\S]*?return \{ etat: "bordereau" \}\s*if \(code === "numero_de_securite_sociale"\) return \{ etat: "numero_de_securite_sociale" \}\s*\}[\s\S]*?\}\s*console\.error\(`\[receive-email\] extract-piece a répondu \$\{res\.status\} : pièce jointe déposée sans lecture`\)/)
+    expect([...appel.matchAll(/console\.error\(`\[receive-email\] extract-piece a répondu \$\{res\.status\}, une panne passagère/g)].length).toBe(2)
   })
 })

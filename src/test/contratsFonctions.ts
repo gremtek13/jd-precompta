@@ -506,6 +506,7 @@ const sansClientAws = (_r: Resultat, monde: Monde) => jamais(monde, 'client-aws'
 // plantés d'`edgeFunctionsHttp.test.ts` citent.
 export const RATTACHEMENT_DE_LA_LECTURE_EN_ANGLAIS = 'un rattachement illisible sous un message anglais : 500 qui dit « invérifiable » et le code, sans lui — corps non lu'
 export const TEXTRACT_EN_ANGLAIS = 'Textract refuse une image sous un message anglais : 500 en français sous le nom de l’erreur, sans le message, ni à l’écran ni au journal'
+export const TEXTRACT_AU_DEBIT = 'Textract au débit dépassé (ThrottlingException) : le 500 d’hier, en français, et le code `lecture_passagere` que receive-email lit (RECEP-PASSAGER-Q1 (A))'
 export const MODELE_QUI_CITE_LE_DOCUMENT = 'le modèle refuse sous un message qui cite le document : la lecture rend son texte, l’échec dit par son nom et son statut seuls'
 export const RETRAIT_DE_S3_REFUSE = 'le retrait du fichier temporaire de S3 refusé : la lecture rendue, le journal sous le nom de l’erreur seul'
 const REFUS_ANGLAIS_DE_TEXTRACT = 'Request has unsupported document format'
@@ -763,6 +764,28 @@ const EXTRACT_PIECE: ContratFonction = {
           ...(/\(UnsupportedDocumentException\)/.test(String(corpsDe(r).error)) ? [] : [`refus sans le nom de l’erreur : ${r.texte.slice(0, 160)}`]),
           ...(m.journaux.some((j) => j.texte.includes('unsupported document')) ? ['le message de Textract journalisé'] : []),
           ...journalise(m, /^\[extract-piece\] lecture interrompue \(UnsupportedDocumentException\)$/, 'le nom de l’erreur'),
+          // Un document que Textract ne lira jamais n'est pas une panne : aucun code de lecture passagère (RECEP-PASSAGER-Q1 (A)).
+          ...(corpsDe(r).code === undefined ? [] : [`un refus définitif marqué : ${String(corpsDe(r).code)}`]),
+        ],
+      },
+    },
+    // UNE PANNE PASSAGÈRE DE LA LECTURE SE DIT PAR UN CODE (RECEP-PASSAGER-Q1 (A), 27/12/2026) : le débit de Textract dépassé, une
+    // erreur qu'AWS dit à reprendre, rend le 500 d'hier sous le même message, et `code: "lecture_passagere"`, que receive-email lit.
+    {
+      nom: TEXTRACT_AU_DEBIT,
+      preparer: (m) => {
+        lecture(m)
+        m.textract = () => {
+          throw Object.assign(new Error('Rate exceeded'), { name: 'ThrottlingException', $fault: 'client', $retryable: { throttling: true } })
+        }
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corpsBrut: PNG }),
+      attendu: {
+        statut: 500, refusEnFrancais: true, depenses: ['AWS textract DetectDocumentText'],
+        verifier: (r) => [
+          ...sansLeTexteDe('rate exceeded')(r),
+          ...(corpsDe(r).code === 'lecture_passagere' ? [] : [`la panne passagère sans son code : ${r.texte.slice(0, 160)}`]),
+          ...(/\(ThrottlingException\)/.test(String(corpsDe(r).error)) ? [] : [`refus sans le nom de l’erreur : ${r.texte.slice(0, 160)}`]),
         ],
       },
     },
@@ -1000,7 +1023,8 @@ const fluxDuWebhookTire = (auPlus: number): string[] =>
 function boiteAuxLettres(
   monde: Monde, voisine: (slug: string) => FonctionChargee,
   options: {
-    lecture?: 'refusee' | 'date-deduite' | 'bordereau' | 'dollars'; octets?: Uint8Array<ArrayBuffer>; octetsPar?: Record<string, Uint8Array<ArrayBuffer>>
+    lecture?: 'refusee' | 'date-deduite' | 'bordereau' | 'dollars' | 'en-panne' | 'injoignable' | 'plafond-des-pages'
+    octets?: Uint8Array<ArrayBuffer>; octetsPar?: Record<string, Uint8Array<ArrayBuffer>>
   } = {},
 ) {
   lecture(monde, options.lecture === 'date-deduite' ? { dateDeduite: true } : options.lecture === 'bordereau' ? { bordereau: true }
@@ -1014,6 +1038,10 @@ function boiteAuxLettres(
     // Ce que receive-email présente à extract-piece : la clé secrète dans `apikey`, et rien en `Authorization`.
     ;(monde.notes.appelsExtractPiece ??= []).push({ apikey: requete.headers.get('apikey'), autorisation: requete.headers.get('Authorization') })
     if (options.lecture === 'refusee') return Response.json({ error: 'refusée' }, { status: 401 })
+    // RECEP-PASSAGER-Q1 (A) : le compteur des pages qui ne répond pas (503), extract-piece injoignable, le plafond des pages (429).
+    if (options.lecture === 'en-panne') return Response.json({ error: 'Le compteur des pages lues à la réception n’a pas répondu.' }, { status: 503 })
+    if (options.lecture === 'injoignable') throw new TypeError('error sending request')
+    if (options.lecture === 'plafond-des-pages') return Response.json({ error: 'plafond', code: 'plafond_des_pages' }, { status: 429 })
     return projet(requete)
   }
 }
@@ -1282,7 +1310,15 @@ export const EMPREINTE_EN_COURSE_PIECE = 'le même fichier arrivé au dossier pe
 export const EMPREINTE_EN_COURSE_DOCUMENT = 'un relevé dont le même fichier arrive au dossier avant son insertion (la préparée 72, la constante baissée) : la règle d’hier — le fichier retiré, le dépôt échoué consigné, 200'
 export const EMPREINTE_AUTRE_UNIQUE = 'l’insertion heurte une autre contrainte unique (`pieces_flux_unique`) : le dépôt échoué se consigne, quelle que soit la constante de la préparée 72'
 export const EMPREINTE_DEUX_IDENTIQUES = 'deux pièces jointes identiques dans le même e-mail : la première déposée, la seconde vue au dossier par la relecture — une lecture, une pièce, rien de consigné'
-export const LECTURES_ILLISIBLES = 'le compte des lectures du jour illisible : la pièce jointe se dépose sans lecture, le côté fermé'
+export const LECTURES_ILLISIBLES = 'le compte des lectures du jour illisible : une panne passagère du compteur — rien de déposé ni de consigné, la réservation à reprendre, 503'
+// UNE PANNE PASSAGÈRE DE LA LECTURE NE DÉPOSE RIEN (RECEP-PASSAGER-Q1 (A), 27/12/2026) : les noms des scénarios, que les défauts plantés désignent.
+export const LECTURES_ILLISIBLES_A_LA_DERNIERE = 'le compte des lectures du jour illisible à la dernière tentative de Resend : rien de déposé, la pièce jointe consignée en dépôt échoué, 200'
+export const LECTURE_EN_PANNE = 'extract-piece répond 503 (le compteur des pages ne répond pas) : une panne passagère — rien de déposé ni de consigné, 503'
+export const LECTURE_EN_PANNE_A_LA_DERNIERE = 'extract-piece répond 503 à la dernière tentative de Resend : rien de déposé, la pièce jointe consignée en dépôt échoué, 200'
+export const LECTURE_AU_DEBIT = 'Textract au débit dépassé (le 500 marqué `lecture_passagere` par extract-piece) : rien de déposé ni de consigné, 503'
+export const LECTURE_INJOIGNABLE = 'extract-piece injoignable (le réseau coupé) : une panne passagère — rien de déposé ni de consigné, 503'
+export const LECTURE_REFUS_DEFINITIF = 'Textract refuse le document (UnsupportedDocumentException, 500 sans code) : déposée sans lecture, comme hier'
+export const PLAFOND_DES_PAGES_A_LA_RECEPTION = 'extract-piece au plafond des pages du jour (429 `plafond_des_pages`) : le plafond reste un dépôt sans lecture'
 // Une autre image que PNG, pour qu'une seconde pièce jointe ne soit pas le doublon de la première.
 const PNG_DIFFERENTE = new Uint8Array([...PNG, 0])
 
@@ -1357,6 +1393,15 @@ function laisseAuRejeu(m: Monde, pjs: readonly string[], passagers = pjs.length)
     ...pjs.flatMap((pj) => m.receptionsReservees[empreinteDeLaPieceJointe(pj)]?.acheveeLe === null ? [] : [`la réservation de ${pj}, en échec passager, achevée ou absente`]),
     ...journalise(m, new RegExp(`^\\[receive-email\\] réception inachevée de l'e-mail ${EMAIL_ID} : 0 pièce\\(s\\) jointe\\(s\\) laissée\\(s\\) au rejeu par le budget de temps, 0 prise\\(s\\) par une réception pas achevée, ${passagers} en échec passager — 503, Resend rejouera$`), 'la réception inachevée'),
   ]
+}
+
+/** Rien de déposé : ni fichier au stockage, ni pièce, ni document posés par la fonction (RECEP-PASSAGER-Q1 (A)). */
+function rienDeDepose(m: Monde): string[] {
+  const fautes: string[] = []
+  if (m.fichiers.size !== 0) fautes.push(`${m.fichiers.size} fichier(s) au stockage`)
+  const posees = [...lignes(m, 'pieces'), ...lignes(m, 'documents_divers')].filter((l) => l.created_at === undefined)
+  if (posees.length !== 0) fautes.push(`${posees.length} ligne(s) posée(s)`)
+  return fautes
 }
 
 /** Une pièce posée « à valider » sans rien de lu, après `appels` appels à extract-piece. */
@@ -1726,11 +1771,105 @@ const RECEIVE_EMAIL: ContratFonction = {
       },
       requete: requeteWebhook(evenementRecu()),
       attendu: {
-        statut: 200,
-        depenses: ['Resend piece-jointe', `réseau GET ${HOTE_PIECES_JOINTES}/pj-0`, 'stockage upload pieces', 'écriture insert pieces'],
+        statut: 503, refusEnFrancais: true,
+        depenses: ['Resend piece-jointe', `réseau GET ${HOTE_PIECES_JOINTES}/pj-0`],
         verifier: (_r, m) => [
-          ...sansLecture(m, 1, 'compte des lectures du jour illisible'),
+          ...rienDeDepose(m),
+          ...laisseAuRejeu(m, ['pj-0']),
           ...journalise(m, /^\[receive-email\] compte des lectures du jour illisible \(57014\)$/, 'le compte illisible'),
+        ],
+      },
+    },
+    {
+      nom: LECTURES_ILLISIBLES_A_LA_DERNIERE,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.pannes.push({ table: 'pieces', operation: 'select', erreur: { code: '57014', message: messageQuiCite(m, 'canceling statement due to statement timeout') }, sauter: 1 })
+      },
+      requete: requeteWebhook(evenementRecu({ creeIlYaMs: 23 * 3_600_000 })),
+      attendu: {
+        statut: 200,
+        depenses: ['Resend piece-jointe', `réseau GET ${HOTE_PIECES_JOINTES}/pj-0`, 'écriture upsert pieces_jointes_ecartees'],
+        verifier: (_r, m) => [...rienDeDepose(m), ...ecartsConsignes(m, [{ raison: 'depot', octets: PNG.byteLength }], ['facture-0', 'png'])],
+      },
+    },
+    {
+      nom: LECTURE_EN_PANNE,
+      preparer: (m, voisine) => boiteAuxLettres(m, voisine, { lecture: 'en-panne' }),
+      requete: requeteWebhook(evenementRecu()),
+      attendu: {
+        statut: 503, refusEnFrancais: true, depenses: ETAPES_LECTURE,
+        verifier: (_r, m) => [
+          ...rienDeDepose(m),
+          ...laisseAuRejeu(m, ['pj-0']),
+          ...journalise(m, /^\[receive-email\] extract-piece a répondu 503, une panne passagère : rien de déposé, l'e-mail se rejouera$/, 'la panne de la lecture'),
+        ],
+      },
+    },
+    {
+      nom: LECTURE_EN_PANNE_A_LA_DERNIERE,
+      preparer: (m, voisine) => boiteAuxLettres(m, voisine, { lecture: 'en-panne' }),
+      requete: requeteWebhook(evenementRecu({ creeIlYaMs: 23 * 3_600_000 })),
+      attendu: {
+        statut: 200, depenses: [...ETAPES_LECTURE, 'écriture upsert pieces_jointes_ecartees'],
+        verifier: (_r, m) => [
+          ...rienDeDepose(m),
+          ...ecartsConsignes(m, [{ raison: 'depot', octets: PNG.byteLength }], ['facture-0', 'png']),
+          ...journalise(m, new RegExp(`^\\[receive-email\\] dernière tentative de Resend pour l'e-mail ${EMAIL_ID} : 1 échec\\(s\\) passager\\(s\\) consigné\\(s\\) en dépôt échoué$`), 'la dernière tentative'),
+        ],
+      },
+    },
+    {
+      nom: LECTURE_AU_DEBIT,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.textract = () => {
+          throw Object.assign(new Error('Rate exceeded'), { name: 'ThrottlingException', $fault: 'client', $retryable: { throttling: true } })
+        }
+      },
+      requete: requeteWebhook(evenementRecu()),
+      attendu: {
+        statut: 503, refusEnFrancais: true, depenses: [...ETAPES_LECTURE, 'AWS textract DetectDocumentText'],
+        verifier: (_r, m) => [
+          ...rienDeDepose(m),
+          ...laisseAuRejeu(m, ['pj-0']),
+          ...journalise(m, /^\[receive-email\] extract-piece a répondu 500, une panne passagère : rien de déposé, l'e-mail se rejouera$/, 'la panne de la lecture'),
+        ],
+      },
+    },
+    {
+      nom: LECTURE_INJOIGNABLE,
+      preparer: (m, voisine) => boiteAuxLettres(m, voisine, { lecture: 'injoignable' }),
+      requete: requeteWebhook(evenementRecu()),
+      attendu: {
+        statut: 503, refusEnFrancais: true, depenses: ETAPES_LECTURE,
+        verifier: (_r, m) => [...rienDeDepose(m), ...laisseAuRejeu(m, ['pj-0'])],
+      },
+    },
+    {
+      nom: LECTURE_REFUS_DEFINITIF,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.textract = () => { throw Object.assign(new Error(REFUS_ANGLAIS_DE_TEXTRACT), { name: 'UnsupportedDocumentException', $fault: 'client' }) }
+      },
+      requete: requeteWebhook(evenementRecu()),
+      attendu: {
+        statut: 200, depenses: [...deposeeApres('AWS textract DetectDocumentText'), 'écriture insert pieces'],
+        verifier: (_r, m) => [
+          ...deposeeSansLecture(m, 1),
+          ...journalise(m, /^\[receive-email\] extract-piece a répondu 500 : pièce jointe déposée sans lecture$/, 'le refus définitif'),
+        ],
+      },
+    },
+    {
+      nom: PLAFOND_DES_PAGES_A_LA_RECEPTION,
+      preparer: (m, voisine) => boiteAuxLettres(m, voisine, { lecture: 'plafond-des-pages' }),
+      requete: requeteWebhook(evenementRecu()),
+      attendu: {
+        statut: 200, depenses: [...deposeeApres(), 'écriture insert pieces'],
+        verifier: (_r, m) => [
+          ...deposeeSansLecture(m, 1),
+          ...journalise(m, /^\[receive-email\] extract-piece a répondu 429 : pièce jointe déposée sans lecture$/, 'le plafond des pages'),
         ],
       },
     },
@@ -1752,7 +1891,9 @@ const RECEIVE_EMAIL: ContratFonction = {
       nom: 'la détection de doublon tombe : la pièce jointe n’est pas déposée à l’aveugle, un échec passager — rien de consigné, 503',
       preparer: (m, voisine) => {
         boiteAuxLettres(m, voisine)
-        m.pannes.push({ table: 'documents_divers', operation: 'select', erreur: { code: '57014', message: messageQuiCite(m, 'canceling statement due to statement timeout') } })
+        // Une fois : le compte des lectures du jour, qui lit la même table, répond (illisible, il serait lui-même une panne passagère,
+        // RECEP-PASSAGER-Q1 (A), et la pièce jointe déposée à l'aveugle passerait inaperçue).
+        m.pannes.push({ table: 'documents_divers', operation: 'select', erreur: { code: '57014', message: messageQuiCite(m, 'canceling statement due to statement timeout') }, fois: 1 })
       },
       requete: requeteWebhook(evenementRecu()),
       attendu: {
