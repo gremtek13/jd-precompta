@@ -32,6 +32,7 @@ import { libelleTypeContact, refusDeLaSaisieContact } from '../../lib/contactsVu
 import { avisDeLEcheanceAnterieure, avisDuDelaiDePaiement, refusSansEcheance } from '../../lib/echeanceDeLaFacture'
 import { teteDeLaConfirmation } from '../../lib/teteDeLaConfirmation'
 import { avisDeLaFactureTardive } from '../../lib/delaiDeFacturation'
+import { avisDeLaDateDEmissionPassee } from '../../lib/dateDEmissionPassee'
 import { avisDeLaNoteAuParticulier } from '../../lib/noteAuParticulier'
 import { avisDesRemises } from '../../lib/remisesDeLaFacture'
 import {
@@ -525,6 +526,9 @@ export default function FactureFormModal(props: Props) {
     type: 'facture', acompteOuInconnu: acompte.etat === 'acompte' || acompte.etat === 'retenu', prestation: mentions.prestation,
     datePrestation: mentions.datePrestation, periodeDebut: mentions.periodeDebut, periodeFin: mentions.periodeFin, dateEmission,
   })
+  // Une date d'émission passée de plus d'une semaine, ou d'une année antérieure (FACT-ANTIDATE-Q1 (B) ; CGI, ann. II,
+  // art. 242 nonies A, I ; lib/dateDEmissionPassee.ts) : un avis sous la date, jamais un refus, contre le jour de Paris.
+  const avisDeLaDatePassee = avisDeLaDateDEmissionPassee({ type: 'facture', dateEmission, aujourdhui: jourDeParis })
   // La note due à un particulier pour une prestation de services de 25 € TTC ou plus (arrêté n° 83-50/A du 3 octobre 1983 ;
   // lib/noteAuParticulier.ts, FAC-096 à FAC-100) : un avis, jamais un refus, sur le TTC des lignes telles qu'elles partent.
   const avisDeLaNote = avisDeLaNoteAuParticulier({
@@ -1471,6 +1475,9 @@ export default function FactureFormModal(props: Props) {
                 <input id="date-echeance" type="date" value={dateEcheance} onChange={(e) => setDateEcheance(e.target.value)} />
               </div>
             </div>
+            {avisDeLaDatePassee && (
+              <p className="alerte-tva" role="status" data-avis="date-d-emission-passee" style={{ marginTop: 0, marginBottom: 12 }}>{pourLEspace(espace, avisDeLaDatePassee)}</p>
+            )}
             {avisDeLEcheance && (
               <p className="alerte-tva" role="status" data-avis="echeance-anterieure" style={{ marginTop: 0, marginBottom: 12 }}>{pourLEspace(espace, avisDeLEcheance)}</p>
             )}

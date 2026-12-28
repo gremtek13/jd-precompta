@@ -220,3 +220,20 @@ describe('FactureAvoirModal — la fenêtre restée ouverte passé minuit', () =
     expect(proposee()).toBe('2026-12-30')
   })
 })
+
+// UNE DATE NETTEMENT PASSÉE, OU D'UNE ANNÉE ANTÉRIEURE (FACT-ANTIDATE-Q1 (B), lib/dateDEmissionPassee.ts) : un avis sous la
+// date de l'avoir, jamais un refus.
+describe.each(['cabinet', 'client'] as const)('FactureAvoirModal — la date d’émission passée, dans l’espace « %s »', (espace) => {
+  const avis = () => document.querySelector('[data-avis="date-d-emission-passee"]')?.textContent ?? null
+
+  it('plus d’une semaine avant le jour de Paris : l’avis se dit, la création reste offerte', async () => {
+    await monter(espace, SERIE, '2026-10-11')
+    expect(avis()).toContain('L’avoir est daté du 11/10/2026, 26 jours avant aujourd’hui')
+    expect(valider().disabled).toBe(false)
+  })
+
+  it('une semaine ou moins : muet', async () => {
+    await monter(espace, SERIE, '2026-11-01')
+    expect(avis()).toBeNull()
+  })
+})
