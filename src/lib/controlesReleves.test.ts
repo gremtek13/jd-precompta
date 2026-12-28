@@ -22,6 +22,13 @@ vi.mock('./couvertureRelue', async (original) => {
   return { ...module, get COUVERTURE_RELUE_PREVUE() { return drapeauDeLaCouverture.leve } }
 })
 
+// BANQUENEUF4-Q1 (A), la préparée n° 191 : le drapeau `EMPREINTE_DU_RELEVE_PREVUE` joué de même — baissé par défaut, comme le vrai.
+const drapeauDeLEmpreinte = vi.hoisted(() => ({ leve: false }))
+vi.mock('./empreinteDuReleve', async (original) => {
+  const module = await original<typeof import('./empreinteDuReleve')>()
+  return { ...module, get EMPREINTE_DU_RELEVE_PREVUE() { return drapeauDeLEmpreinte.leve } }
+})
+
 vi.mock('./supabase', () => ({
   supabase: {
     from: (table: string) => ({
@@ -99,6 +106,31 @@ describe('enregistrerControleReleve', () => {
     }
     expect(etat.appels.map((a) => (a.ligne as Record<string, unknown>).convention_du_solde)).toEqual(['veille_au_soir', null, null])
     expect(etat.appels.every((a) => Object.keys(a.ligne as object).includes('convention_du_solde'))).toBe(true)
+  })
+
+  it('baissé, l’empreinte du fichier n’est jamais nommée, même donnée (BANQUENEUF4 : la colonne n’existe pas avant sa migration)', async () => {
+    await enregistrerControleReleve('d1', 'releve-2025.csv', controle(), null, null, 'ab'.repeat(32))
+    await enregistrerControleReleve('d1', 'releve-2025.csv', controle(), null)
+    expect(etat.appels.map((a) => Object.keys(a.ligne as object).includes('empreinte_du_fichier'))).toEqual([false, false])
+  })
+
+  it('levé, l’empreinte est toujours nommée : la donnée, sinon nulle — et nulle aussi hors de la forme que la base garde', async () => {
+    drapeauDeLEmpreinte.leve = true
+    const empreinte = '0123456789abcdef'.repeat(4)
+    try {
+      await enregistrerControleReleve('d1', 'releve-2025.csv', controle(), null, null, empreinte)
+      await enregistrerControleReleve('d1', 'releve-2025.csv', controle(), null, 'matin', null)
+      await enregistrerControleReleve('d1', 'releve-2025.csv', controle(), null)
+      // Des majuscules, une longueur fausse : la contrainte refuserait la ligne, et le contrôle entier avec elle.
+      await enregistrerControleReleve('d1', 'releve-2025.csv', controle(), null, null, empreinte.toUpperCase())
+      await enregistrerControleReleve('d1', 'releve-2025.csv', controle(), null, null, empreinte.slice(1))
+    } finally {
+      drapeauDeLEmpreinte.leve = false
+    }
+    expect(etat.appels.map((a) => (a.ligne as Record<string, unknown>).empreinte_du_fichier)).toEqual([empreinte, null, null, null, null])
+    expect(etat.appels.every((a) => Object.keys(a.ligne as object).includes('empreinte_du_fichier'))).toBe(true)
+    // Le même upsert : réimporter le même nom remplace l'empreinte avec le contrôle.
+    expect(etat.appels.every((a) => a.methode === 'upsert' && a.onConflict === 'dossier_id,source_fichier')).toBe(true)
   })
 
   it('sans compte connu, ne nomme pas la colonne du compte (MCB2 : drapeau baissé, elle n’existe pas encore)', async () => {

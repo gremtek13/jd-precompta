@@ -4,6 +4,7 @@ import type { ControleSolde } from './soldeReleve'
 import type { ControleReleveBancaire } from './types'
 import { lireTout } from './lectureComplete'
 import { COUVERTURE_RELUE_PREVUE, type ConventionDuSolde } from './couvertureRelue'
+import { EMPREINTE_DU_RELEVE_PREVUE, estUneEmpreinteDeReleve } from './empreinteDuReleve'
 
 // Conservation du contrôle de cohérence d'un relevé bancaire.
 //
@@ -39,12 +40,19 @@ import { COUVERTURE_RELUE_PREVUE, type ConventionDuSolde } from './couvertureRel
 // (lib/couvertureRelue.ts, `conventionAGarder`) ; absente ou nulle, la lecture la tirera du chaînage. Le drapeau
 // `COUVERTURE_RELUE_PREVUE` baissé, la colonne n'est pas nommée : elle n'existe pas avant sa migration, et l'écriture est
 // celle d'hier, à l'octet. Levé, elle est toujours nommée, nulle comprise : réimporter un fichier remplace aussi sa convention.
+//
+// `empreinte` (BANQUENEUF4-Q1 (A), préparée n° 191) : le SHA-256 du fichier que l'aperçu a lu (lib/empreinteDuReleve.ts), que la piste
+// d'audit du solde d'ouverture d'un compte ajouté cite. Le drapeau `EMPREINTE_DU_RELEVE_PREVUE` baissé, la colonne n'est jamais
+// nommée : l'écriture d'hier, à l'octet. Levé, toujours nommée, nulle comprise (absente par défaut) : réimporter un fichier sous le même
+// nom remplace son empreinte avec son contrôle, jamais ne garde celle du fichier d'avant. Une valeur hors de la forme que la base garde
+// part nulle : la contrainte la refuserait, et le contrôle entier avec elle.
 export async function enregistrerControleReleve(
   dossierId: string,
   sourceFichier: string | null,
   controle: ControleSolde,
   compteBancaireId: string | null,
   convention?: ConventionDuSolde | null,
+  empreinte?: string | null,
 ): Promise<string | null> {
   const ligne = {
     dossier_id: dossierId,
@@ -58,6 +66,7 @@ export async function enregistrerControleReleve(
     periode_debut: controle.dateInitiale,
     periode_fin: controle.dateFinale,
     ...(COUVERTURE_RELUE_PREVUE ? { convention_du_solde: convention ?? null } : {}),
+    ...(EMPREINTE_DU_RELEVE_PREVUE ? { empreinte_du_fichier: estUneEmpreinteDeReleve(empreinte) ? empreinte : null } : {}),
   }
 
   const { error } = await supabase

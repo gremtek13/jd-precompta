@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import { lireTout } from './lectureComplete'
 import { messageErreur } from './messageErreur'
+import { EMPREINTE_DU_RELEVE_PREVUE, estUneEmpreinteDeReleve } from './empreinteDuReleve'
 import { SOLDE_D_OUVERTURE_PREVU } from './soldeDOuvertureDrapeau'
 import type { LigneEcriteDuSoldeDOuverture, ReleveDuSoldeDOuverture } from './soldeDOuvertureDUnCompteAjoute'
 import type { Issue } from './ficheDesComptesBancairesLecture'
@@ -57,19 +58,32 @@ export async function lireLesSoldesDOuverture(dossierId: string): Promise<Lectur
 /**
  * Les relevés contrôlés du dossier que la piste d'audit cite pour le solde d'ouverture d'un compte ajouté (BANQUENEUF3-Q1 (A),
  * lib/soldeDOuvertureDesExports.ts) : leur période et leur solde initial, lus EN ENTIER sur le clic de l'export, sinon `illisible`
- * (l'export se refuse). Drapeau baissé, `sans_objet`, sans requête. Ne rejette jamais.
+ * (l'export se refuse) ; l'empreinte de leur fichier aussi, le drapeau de la préparée n° 191 levé (BANQUENEUF4-Q1 (A)). Drapeau du
+ * solde d'ouverture baissé, `sans_objet`, sans requête. Ne rejette jamais.
  */
 export async function lireLesRelevesDesSoldesDOuverture(
   dossierId: string,
 ): Promise<RelevesDesSoldesDOuverture | { etat: 'sans_objet' } | { etat: 'illisible'; motif: string }> {
   if (!SOLDE_D_OUVERTURE_PREVU) return { etat: 'sans_objet' }
   try {
+    // L'empreinte de leur fichier (BANQUENEUF4-Q1 (A), la préparée n° 191), demandée le drapeau levé seulement : avant la migration,
+    // la colonne n'est pas en base, et la nommer ferait échouer la lecture, donc l'export. Le type annoncé est la forme la plus
+    // large : une colonne absente de la ligne se lit absente (`empreinte_du_fichier` facultative).
+    const colonnes = (EMPREINTE_DU_RELEVE_PREVUE
+      ? 'id, compte_bancaire_id, periode_debut, periode_fin, solde_initial, coherent, empreinte_du_fichier'
+      : 'id, compte_bancaire_id, periode_debut, periode_fin, solde_initial, coherent') as
+      'id, compte_bancaire_id, periode_debut, periode_fin, solde_initial, coherent, empreinte_du_fichier'
     const releves = await lireTout<ReleveCiteDuSoldeDOuverture>((debut, fin) =>
       supabase.from('controles_releves_bancaires')
-        .select('id, compte_bancaire_id, periode_debut, periode_fin, solde_initial, coherent', { count: 'exact' })
+        .select(colonnes, { count: 'exact' })
         .eq('dossier_id', dossierId).order('id').range(debut, fin))
     if (!releves.complete) return { etat: 'illisible', motif: releves.motif ?? 'lecture incomplète' }
     if (releves.lignes.some((r) => !estNombre(r.solde_initial))) return { etat: 'illisible', motif: 'un solde initial illisible' }
+    // Une empreinte hors de la forme que la base garde ne se cite pas, ni ne se tait : la lecture se refuse (la contrainte de la
+    // préparée l'interdit ; une colonne absente, le drapeau baissé, n'est pas jugée).
+    if (EMPREINTE_DU_RELEVE_PREVUE && releves.lignes.some((r) => r.empreinte_du_fichier != null && !estUneEmpreinteDeReleve(r.empreinte_du_fichier))) {
+      return { etat: 'illisible', motif: 'une empreinte de relevé illisible' }
+    }
     return { etat: 'lus', releves: releves.lignes }
   } catch (erreur) {
     return { etat: 'illisible', motif: messageErreur(erreur, 'lecture impossible') }

@@ -20,6 +20,7 @@ import { PHRASE_DE_LA_PIECE_CHANGEE, phraseDeLaCoupureDuLot } from '../../lib/ve
 import { REFUS_SANS_CONVENTION } from '../../lib/couvertureRelue'
 import { PHRASE_DES_CONTROLES_NON_LUS } from '../../lib/importDansUnMoisCouvert'
 import { REFUS_OUVERTURE_ILLISIBLE, REFUS_SANS_OUVERTURE } from '../../lib/controleDeLOfxParLEnchainement'
+import { createHash } from 'node:crypto'
 
 // « Tout rapprocher automatiquement » n'avait AUCUN verrou en `useRef`, contrairement à son voisin
 // `validerEtRapprocherLot` juste au-dessus dans le fichier : il ne se désactivait que via
@@ -211,6 +212,13 @@ const drapeauDeLaCouverture = vi.hoisted(() => ({ leve: false }))
 vi.mock('../../lib/couvertureRelue', async (original) => {
   const module = await original<typeof import('../../lib/couvertureRelue')>()
   return { ...module, get COUVERTURE_RELUE_PREVUE() { return drapeauDeLaCouverture.leve } }
+})
+// BANQUENEUF4-Q1 (A), la préparée n° 191 : le drapeau `EMPREINTE_DU_RELEVE_PREVUE` joué par un accesseur — baissé par défaut, comme le
+// vrai : l'import d'hier ; levé par les cas de l'empreinte du fichier (en fin de fichier), qui le rebaissent.
+const drapeauDeLEmpreinte = vi.hoisted(() => ({ leve: false }))
+vi.mock('../../lib/empreinteDuReleve', async (original) => {
+  const module = await original<typeof import('../../lib/empreinteDuReleve')>()
+  return { ...module, get EMPREINTE_DU_RELEVE_PREVUE() { return drapeauDeLEmpreinte.leve } }
 })
 // OFX-COUV-Q1 (A), tranchée le 20/12/2026 : le drapeau `CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU` joué par un accesseur — LEVÉ
 // par défaut, comme le vrai ; baissé par le cas qui garde l'import d'un OFX d'hier (en fin de fichier), qui le relève.
@@ -10215,5 +10223,67 @@ describe('OFXJOUR-Q1 (B) — les jours sans relevé avant un fichier CSV ou PDF'
     await act(async () => { fireEvent.change(champCsv, { target: { files: [new File([csv], 'releve-janvier.csv', { type: 'text/csv' })] } }) })
     await screen.findByRole('button', { name: /^Importer 1 ligne$/ })
     expect(document.querySelector('[data-jours-sans-releve]')).toBeNull()
+  })
+})
+
+// BANQUENEUF4-Q1 (A), réponse du cabinet du 27/12/2026 (la préparée n° 191) : l'import garde l'empreinte du fichier lu avec son
+// contrôle — le SHA-256 des octets que l'aperçu a lus, CSV ou PDF —, pour la piste d'audit du solde d'ouverture d'un compte ajouté.
+// Le drapeau `EMPREINTE_DU_RELEVE_PREVUE` dans ses deux états : baissé, le contrôle d'hier, sans la colonne. Données FICTIVES.
+describe('BANQUENEUF4 — l’empreinte du fichier d’un relevé, gardée avec son contrôle', () => {
+  beforeEach(() => { vi.spyOn(window, 'alert').mockImplementation(() => {}) })
+  afterEach(() => { drapeauDeLEmpreinte.leve = false })
+  const controles = () => faux.upserts.filter((u) => u.table === 'controles_releves_bancaires').map((u) => u.valeur as unknown as Record<string, unknown>)
+  const sha256 = (contenu: string) => createHash('sha256').update(Buffer.from(contenu, 'utf8')).digest('hex')
+  const CSV_JANVIER = 'Date;Libellé;Montant\n01/01/2025;SOLDE CREDITEUR AU 01/01/2025;1 000,00\n10/01/2025;PRLV SEPA ORANGE;-40,00\n'
+    + '31/01/2025;SOLDE CREDITEUR AU 31/01/2025;960,00\n'
+  async function importerLeCsv(csv: string, nom: string) {
+    const champ = (await waitFor(() => document.querySelector('input[type=file][accept^=".csv,text/csv"]'))) as HTMLInputElement
+    await act(async () => { fireEvent.change(champ, { target: { files: [new File([csv], nom, { type: 'text/csv' })] } }) })
+    const bouton = await screen.findByRole('button', { name: /^Importer 1 ligne$/ })
+    await act(async () => { bouton.click() })
+  }
+
+  it('baissé : le contrôle part sans la colonne, comme hier', async () => {
+    reinitialiser()
+    faux.lignes = []
+    rendre()
+    await importerLeCsv(CSV_JANVIER, 'releve-janvier.csv')
+    await waitFor(() => expect(controles()).toHaveLength(1))
+    expect(controles()[0]).toMatchObject({ source_fichier: 'releve-janvier.csv', coherent: true })
+    expect('empreinte_du_fichier' in controles()[0]).toBe(false)
+  })
+
+  it('levé : le contrôle d’un CSV porte le SHA-256 de ses octets ; le fichier lu ensuite porte le sien, jamais celui d’avant', async () => {
+    reinitialiser()
+    faux.lignes = []
+    drapeauDeLEmpreinte.leve = true
+    rendre()
+    await importerLeCsv(CSV_JANVIER, 'releve-janvier.csv')
+    await waitFor(() => expect(controles()).toHaveLength(1))
+    expect(controles()[0]).toMatchObject({ source_fichier: 'releve-janvier.csv', empreinte_du_fichier: sha256(CSV_JANVIER) })
+    // Le même mois réexporté, sous un autre nom : ses octets diffèrent, son empreinte aussi.
+    const reexporte = CSV_JANVIER.replace('PRLV SEPA ORANGE', 'PRLV SEPA ORANGE FRANCE')
+    faux.lignes = []
+    await importerLeCsv(reexporte, 'releve-janvier-bis.csv')
+    await waitFor(() => expect(controles()).toHaveLength(2))
+    expect(controles()[1]).toMatchObject({ source_fichier: 'releve-janvier-bis.csv', empreinte_du_fichier: sha256(reexporte) })
+    expect(sha256(reexporte)).not.toBe(sha256(CSV_JANVIER))
+  })
+
+  it('levé : le contrôle d’un PDF porte le SHA-256 de ses propres octets', async () => {
+    reinitialiser()
+    faux.lignes = []
+    drapeauDeLEmpreinte.leve = true
+    faux.lignesPdf = [{ texte: '01/01/2025 SOLDE CREDITEUR 1 000,00', xFin: 0 }, { texte: '10/01/2025 PRLV SEPA ORANGE -40,00', xFin: 0 },
+      { texte: '31/01/2025 SOLDE CREDITEUR 960,00', xFin: 0 }]
+    rendre()
+    await act(async () => { (await screen.findByRole('button', { name: 'PDF' })).click() })
+    const champ = document.querySelector('input[type=file][accept=".pdf,application/pdf"]') as HTMLInputElement
+    const contenu = '%PDF-1.4 relevé fictif de janvier'
+    await act(async () => { fireEvent.change(champ, { target: { files: [new File([contenu], 'releve-janvier.pdf', { type: 'application/pdf' })] } }) })
+    const bouton = await screen.findByRole('button', { name: /Importer 1 ligne\b/ })
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(controles()).toHaveLength(1))
+    expect(controles()[0]).toMatchObject({ source_fichier: 'releve-janvier.pdf', empreinte_du_fichier: sha256(contenu) })
   })
 })

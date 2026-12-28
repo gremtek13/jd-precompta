@@ -1,3 +1,4 @@
+import { EMPREINTE_DU_RELEVE_PREVUE, estUneEmpreinteDeReleve } from './empreinteDuReleve'
 import { SOLDE_D_OUVERTURE_PREVU } from './soldeDOuvertureDrapeau'
 import type { EcritureBrouillon } from './types'
 
@@ -35,7 +36,10 @@ export function referenceDuSoldeDOuverture(date: string): string {
 // autres justificatifs. Absents (le drapeau baissé, ou un appelant qui ne les passe pas), la ligne le dit : « relevé hors du jeu
 // chargé ».
 
-/** Ce que la piste lit d'un relevé contrôlé pour le citer. */
+/**
+ * Ce que la piste lit d'un relevé contrôlé pour le citer. `empreinte_du_fichier` (BANQUENEUF4-Q1 (A), la préparée n° 191) : lue le
+ * drapeau `EMPREINTE_DU_RELEVE_PREVUE` levé seulement — absente avant, la colonne n'étant pas en base.
+ */
 export interface ReleveCiteDuSoldeDOuverture {
   readonly id: string
   readonly compte_bancaire_id: string
@@ -43,12 +47,13 @@ export interface ReleveCiteDuSoldeDOuverture {
   readonly periode_fin: string | null
   readonly solde_initial: number
   readonly coherent: boolean
+  readonly empreinte_du_fichier?: string | null
 }
 
 /** Les relevés contrôlés du dossier, lus en entier pour la piste ; jamais une liste partielle (l'appelant refuse l'export). */
 export type RelevesDesSoldesDOuverture = { readonly etat: 'lus'; readonly releves: readonly ReleveCiteDuSoldeDOuverture[] }
 
-/** La phrase de l'empreinte, dite telle quelle : la base ne la garde pas. */
+/** La phrase de l'empreinte, dite telle quelle : la base ne la garde pas (un contrôle d'avant la préparée n° 191, ou son drapeau baissé). */
 export const EMPREINTE_DU_RELEVE_NON_GARDEE = 'empreinte de son fichier non gardée par la base'
 
 const dateCourte = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
@@ -69,4 +74,31 @@ export function citationDUnReleve(r: ReleveCiteDuSoldeDOuverture): string {
     ? `du ${dateCourte(r.periode_debut)} au ${dateCourte(r.periode_fin)}`
     : r.periode_debut ? `à partir du ${dateCourte(r.periode_debut)}` : 'période non gardée'
   return `relevé contrôlé ${periode}, solde initial ${euros(r.solde_initial)}`
+}
+
+// L'EMPREINTE GARDÉE À L'IMPORT (BANQUENEUF4-Q1 (A), la préparée n° 191, lib/empreinteDuReleve.ts). Le drapeau
+// `EMPREINTE_DU_RELEVE_PREVUE` baissé, la citation est celle d'hier, à l'octet : les relevés cités, puis la phrase « non gardée » une
+// fois, et aucune empreinte dans la colonne du justificatif. Levé, chaque relevé cité dit la sienne — « empreinte SHA-256 de son
+// fichier <hex> », sinon « non gardée » (un contrôle d'avant la migration, que rien n'a rattrapé) —, et la colonne de l'empreinte du
+// justificatif porte celles qui sont gardées, dans l'ordre des relevés cités, jointes comme les exemplaires d'une facture (« ; »).
+// Une valeur hors de la forme que la base garde ne se cite jamais (la lecture la refuse avant, `lireLesRelevesDesSoldesDOuverture`).
+
+/** La phrase de l'empreinte d'un relevé cité, le drapeau levé : la gardée, sinon « non gardée ». */
+export function citationDeLEmpreinteDuReleve(empreinte: string | null | undefined): string {
+  return estUneEmpreinteDeReleve(empreinte) ? `empreinte SHA-256 de son fichier ${empreinte}` : EMPREINTE_DU_RELEVE_NON_GARDEE
+}
+
+/** Ce que la piste écrit des relevés cités : la suite du justificatif (« : … », vide sans relevé cité), et l'empreinte du justificatif. */
+export function citationDesRelevesDuSoldeDOuverture(
+  cites: readonly ReleveCiteDuSoldeDOuverture[],
+): { texte: string; empreinte: string | null } {
+  if (cites.length === 0) return { texte: '', empreinte: null }
+  if (!EMPREINTE_DU_RELEVE_PREVUE) {
+    return { texte: ` : ${cites.map(citationDUnReleve).join(' ; ')} ; ${EMPREINTE_DU_RELEVE_NON_GARDEE}`, empreinte: null }
+  }
+  const gardees = cites.map((r) => r.empreinte_du_fichier).filter(estUneEmpreinteDeReleve)
+  return {
+    texte: ` : ${cites.map((r) => `${citationDUnReleve(r)}, ${citationDeLEmpreinteDuReleve(r.empreinte_du_fichier)}`).join(' ; ')}`,
+    empreinte: gardees.length > 0 ? gardees.join(' ; ') : null,
+  }
 }

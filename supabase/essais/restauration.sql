@@ -2139,6 +2139,33 @@ begin
     case when n > 0 then egales || ' sur ' || n else 'aucun contrôle qui la garde dans le dossier : rien n''est prouvé' end);
 end $$;
 
+-- L'EMPREINTE DU FICHIER D'UN RELEVÉ (BANQUENEUF4-Q1 (A) ; la préparée n° 191 `empreinte_du_fichier_d_un_releve`, PAS APPLIQUÉE) : une
+-- colonne de plus d'une table au plan (`controles_releves_bancaires`, recopiée ligne entière par la sauvegarde, `select('*')`), sans
+-- clé, avec sa contrainte de forme ; le plan ne change pas. Ce contrôle dit que chaque contrôle de relevé du dossier qui garde une
+-- empreinte a été restauré avec elle ; avant la migration, la colonne n'existe pas et le contrôle attend. Sans aucun contrôle qui en
+-- garde une, il le dit SANS FAUTE, à la différence de la convention : rien n'est rétroactif (un contrôle d'avant la migration n'en porte
+-- jamais), et le semis du banc des préparées se pose avant la chaîne, où la colonne n'est pas — la table entière est jugée plus haut,
+-- ligne à ligne (le verdict de la table), la colonne comprise. Que la contrainte refuse une autre forme, empreinteDuFichierDUnReleve.sql
+-- le prouve.
+do $$
+declare d uuid := (select dossier from essai_restauration._cible); n bigint; egales bigint;
+  aucune constant text := 'aucun contrôle qui la garde dans le dossier, rien n''étant rétroactif : la table est jugée ligne à ligne plus haut';
+begin
+  if not exists (select 1 from pg_attribute where attrelid = 'public.controles_releves_bancaires'::regclass
+                  and attname = 'empreinte_du_fichier' and not attisdropped) then
+    insert into essai_restauration._controles values
+      ('controles_releves_bancaires.empreinte_du_fichier : EN ATTENTE de la migration empreinte_du_fichier_d_un_releve', 'absente', 'absente');
+    return;
+  end if;
+  execute 'select count(*), count(*) filter (where e.empreinte_du_fichier is not distinct from s.empreinte_du_fichier)'
+          || ' from public.controles_releves_bancaires s left join essai_restauration.controles_releves_bancaires e on e.id = s.id'
+          || ' where s.dossier_id = $1 and s.empreinte_du_fichier is not null'
+    into n, egales using d;
+  insert into essai_restauration._controles values ('controles_releves_bancaires : chaque contrôle qui garde l''empreinte de son fichier, restauré avec elle',
+    case when n > 0 then n || ' sur ' || n else aucune end,
+    case when n > 0 then egales || ' sur ' || n else aucune end);
+end $$;
+
 select controle, attendu, observe, observe = attendu as ok from essai_restauration._controles order by controle;
 
 -- ══ 4. Nettoyage ══════════════════════════════════════════════════════════════════════════════════

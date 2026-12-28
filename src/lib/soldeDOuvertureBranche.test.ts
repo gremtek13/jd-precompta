@@ -19,7 +19,13 @@ import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
 // rupture ; la lecture de la carte, en entier ou illisible. Données FICTIVES.
 const drapeau = vi.hoisted(() => ({ leve: false }))
 vi.mock('./soldeDOuvertureDrapeau', () => ({ get SOLDE_D_OUVERTURE_PREVU() { return drapeau.leve } }))
-afterEach(() => { drapeau.leve = false })
+// BANQUENEUF4-Q1 (A), la préparée n° 191 : le drapeau `EMPREINTE_DU_RELEVE_PREVUE` joué de même — baissé par défaut, comme le vrai.
+const drapeauDeLEmpreinte = vi.hoisted(() => ({ leve: false }))
+vi.mock('./empreinteDuReleve', async (original) => {
+  const module = await original<typeof import('./empreinteDuReleve')>()
+  return { ...module, get EMPREINTE_DU_RELEVE_PREVUE() { return drapeauDeLEmpreinte.leve } }
+})
+afterEach(() => { drapeau.leve = false; drapeauDeLEmpreinte.leve = false })
 const base = vi.hoisted(() => ({
   appels: [] as string[], tables: {} as Record<string, unknown[]>, annonces: {} as Record<string, number>, rpc: [] as unknown[],
   erreurRpc: null as null | { message: string; code: string },
@@ -107,6 +113,45 @@ describe('le FEC et la piste d’audit : la sorte « solde-d-ouverture »', () =
     expect(piste.every((l) => l.pieceEmpreinte === null && l.manque.length === 0)).toBe(true)
   })
 
+  // BANQUENEUF4-Q1 (A), 27/12/2026 (la préparée n° 191) : l'empreinte gardée à l'import se cite, relevé par relevé, et va dans la
+  // colonne de l'empreinte du justificatif ; un contrôle d'avant reste « non gardée ». Baissé (le cas qui précède), la piste d'hier.
+  const H1 = '1'.repeat(64)
+  const H2 = 'a'.repeat(64)
+  it('levé avec la 191 : chaque relevé cité dit son empreinte, sinon « non gardée » ; la colonne de l’empreinte porte les gardées', () => {
+    drapeau.leve = true
+    drapeauDeLEmpreinte.leve = true
+    const [r1] = RELEVES.releves
+    const garde = { etat: 'lus' as const, releves: [{ ...r1, empreinte_du_fichier: H1 }] }
+    const piste = pisteAudit(brouillon(), [], [], [], { ...registre, relevesDesSoldesDOuverture: garde }, PARTS_PERSONNELLES_ABSENTES)
+    expect(piste.map((l) => l.pieceFichier)).toEqual(Array(2).fill('Relevé au 15/03/2026 du compte bancaire ajouté (son solde initial) : '
+      + `relevé contrôlé du 15/03/2026 au 31/03/2026, solde initial 1250,00 €, empreinte SHA-256 de son fichier ${H1}`))
+    expect(piste.every((l) => l.pieceEmpreinte === H1 && l.manque.length === 0)).toBe(true)
+    // Un contrôle d'avant la migration (nulle, ou absente de la lecture) : « non gardée », et rien dans la colonne.
+    for (const avant of [{ ...r1, empreinte_du_fichier: null }, r1]) {
+      const l = pisteAudit(brouillon(), [], [], [], { ...registre, relevesDesSoldesDOuverture: { etat: 'lus', releves: [avant] } }, PARTS_PERSONNELLES_ABSENTES)[0]
+      expect(l.pieceFichier).toBe('Relevé au 15/03/2026 du compte bancaire ajouté (son solde initial) : '
+        + `relevé contrôlé du 15/03/2026 au 31/03/2026, solde initial 1250,00 €, ${EMPREINTE_DU_RELEVE_NON_GARDEE}`)
+      expect(l.pieceEmpreinte).toBeNull()
+    }
+    // Deux relevés cités (deux fichiers du même jour) : chacun la sienne, dans l'ordre de leur fin ; la colonne joint les gardées.
+    const deux = { etat: 'lus' as const, releves: [
+      { ...r1, id: 'r5', periode_fin: '2026-04-15', empreinte_du_fichier: H2 }, { ...r1, empreinte_du_fichier: null },
+      { ...r1, id: 'r6', periode_fin: '2026-04-30', empreinte_du_fichier: H1 },
+    ] }
+    const l = pisteAudit(brouillon(), [], [], [], { ...registre, relevesDesSoldesDOuverture: deux }, PARTS_PERSONNELLES_ABSENTES)[0]
+    expect(l.pieceFichier).toBe('Relevé au 15/03/2026 du compte bancaire ajouté (son solde initial) : '
+      + `relevé contrôlé du 15/03/2026 au 31/03/2026, solde initial 1250,00 €, ${EMPREINTE_DU_RELEVE_NON_GARDEE} ; `
+      + `relevé contrôlé du 15/03/2026 au 15/04/2026, solde initial 1250,00 €, empreinte SHA-256 de son fichier ${H2} ; `
+      + `relevé contrôlé du 15/03/2026 au 30/04/2026, solde initial 1250,00 €, empreinte SHA-256 de son fichier ${H1}`)
+    expect(l.pieceEmpreinte).toBe(`${H2} ; ${H1}`)
+  })
+
+  it('levé avec la 191 sans la 69 : aucune ligne de solde d’ouverture, rien ne change', () => {
+    drapeauDeLEmpreinte.leve = true
+    const piste = pisteAudit(brouillon(), [], [], [], { ...registre, relevesDesSoldesDOuverture: RELEVES }, PARTS_PERSONNELLES_ABSENTES)
+    expect(piste.some((l) => (l.pieceFichier ?? '').startsWith('Relevé au'))).toBe(false)
+  })
+
   it('levé : un relevé retiré depuis, la ligne manque de son justificatif ; les relevés oubliés, elle le dit', () => {
     drapeau.leve = true
     const sans = pisteAudit(brouillon(), [], [], [], { ...registre, relevesDesSoldesDOuverture: { etat: 'lus', releves: RELEVES.releves.slice(1) } }, PARTS_PERSONNELLES_ABSENTES)
@@ -140,6 +185,27 @@ describe('la lecture de la carte et le clic', () => {
     base.annonces = {}
     base.tables = { controles_releves_bancaires: [{ ...r, solde_initial: null }] }
     expect(await lireLesRelevesDesSoldesDOuverture('d1')).toEqual({ etat: 'illisible', motif: 'un solde initial illisible' })
+  })
+
+  it('l’empreinte des relevés (BANQUENEUF4-Q1 (A), la 191) : demandée levée seulement ; hors de sa forme, la lecture se refuse', async () => {
+    drapeau.leve = true
+    const r = { id: 'r1', compte_bancaire_id: 'cb-2', periode_debut: '2026-03-15', periode_fin: '2026-03-31', solde_initial: 1250, coherent: true }
+    base.annonces = {}
+    // Baissée : la colonne n'est pas demandée, et une valeur que la ligne porterait n'est pas jugée.
+    base.appels = []
+    base.tables = { controles_releves_bancaires: [{ ...r, empreinte_du_fichier: 'X' }] }
+    expect((await lireLesRelevesDesSoldesDOuverture('d1')).etat).toBe('lus')
+    expect(base.appels).toContain('controles_releves_bancaires: id, compte_bancaire_id, periode_debut, periode_fin, solde_initial, coherent')
+    drapeauDeLEmpreinte.leve = true
+    base.appels = []
+    const gardee = { ...r, empreinte_du_fichier: 'b'.repeat(64) }
+    base.tables = { controles_releves_bancaires: [gardee, { ...r, id: 'r2', empreinte_du_fichier: null }] }
+    expect(await lireLesRelevesDesSoldesDOuverture('d1')).toEqual({ etat: 'lus', releves: [gardee, { ...r, id: 'r2', empreinte_du_fichier: null }] })
+    expect(base.appels).toContain('controles_releves_bancaires: id, compte_bancaire_id, periode_debut, periode_fin, solde_initial, coherent, empreinte_du_fichier')
+    for (const illisible of ['B'.repeat(64), 'b'.repeat(63), 42]) {
+      base.tables = { controles_releves_bancaires: [{ ...r, empreinte_du_fichier: illisible }] }
+      expect(await lireLesRelevesDesSoldesDOuverture('d1')).toEqual({ etat: 'illisible', motif: 'une empreinte de relevé illisible' })
+    }
   })
 
   it('baissé : aucune requête, sans objet ; le clic ne part pas', async () => {
