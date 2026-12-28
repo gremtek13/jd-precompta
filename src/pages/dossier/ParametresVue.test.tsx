@@ -338,6 +338,22 @@ describe('Paramètres — la courante et son RIB', () => {
     expect(carte().getByText('Proposé le 02/10/2027 à 11:00 : en attente de votre confirmation.')).toBeTruthy()
   })
 
+  // parametres-rib#1 (relecture du 26/12/2026) : la ligne d'une version passée disait « en attente de votre confirmation »
+  // d'un RIB qu'une version suivante avait déjà remplacé.
+  it('l’historique : un RIB proposé qu’une version suivante a remplacé ne se dit plus en attente', async () => {
+    const V4 = versionParametres({
+      id: 'v4', remplace_id: 'v3', iban: IBAN_C, titulaire_compte: 'Atelier fictif', rib_etat: 'confirme',
+      rib_confirme_par: 'u-cabinet', rib_confirme_le: '2027-10-05T09:00:00Z', auteur: 'u-cabinet', cree_le: '2027-10-05T09:00:00Z',
+    })
+    faux.versions = nues([V1, V2, V3, V4])
+    monter('cabinet')
+    const table = await screen.findByRole('table', { name: 'Historique des paramètres' })
+    const rangs = within(table).getAllByRole('row').slice(1)
+    expect(lisible(rangs[1].textContent)).toContain('Proposé par le client le 02/10/2027 à 11:00 ; remplacé avant d’être confirmé.')
+    expect(lisible(rangs[2].textContent)).toContain('Proposé par le client le 02/10/2027 à 11:00 ; remplacé avant d’être confirmé.')
+    expect(within(table).queryByText(/en attente de votre confirmation/)).toBeNull()
+  })
+
   it('une seule version : pas d’historique', async () => {
     faux.versions = nues([V1])
     monter('cabinet')
