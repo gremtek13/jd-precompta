@@ -123,7 +123,7 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
 
     empruntsIncomplets, natures, naturesIncompletes, ecritures,
 
-    ouverture, piecesAValider,
+    ouverture, piecesAValider, piecesAValiderIncompletes,
     lectureDesComptes,
 
 
@@ -471,7 +471,9 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
   // LE DOUBLON PROBABLE (relecture du 04/11/2026, D1 ; lib/doublonsProbables.ts) : la pièce comptée à sa date de facture est
   // souvent le PDF dont la photo, elle, a été rapprochée — la même charge comptée deux fois. La ligne le dit, et nomme l'autre
   // pièce ; la supprimer se fait dans Justificatifs. Sur les deux piles et les paiements que la 2035 lit.
-  const doublonsDeCloture = doublonsProbables([...piecesValidees, ...piecesAValider], assujettiTva, piecesRegleesPourLesDoublons(paiements))
+  // La pile à valider lue en partie, aucun doublon ne se dit (cloture-tab#2) : une pile amputée ne compte pas ses doublons.
+  const doublonsDeCloture = doublonsProbables(piecesAValiderIncompletes !== null ? [] : [...piecesValidees, ...piecesAValider],
+    assujettiTva, piecesRegleesPourLesDoublons(paiements))
   const nbSansPaiementEnDoublon = sansPaiement.filter((s) => doublonsDeCloture.parPiece.has(s.piece.id)).length
   // Les échéances de cotisation qu'aucun paiement connu ne date — ni un prélèvement rapproché, ni un paiement depuis le
   // compte personnel (lib/cotisationPersonnelle.ts) : elles comptent à leur échéance, pour le versement saisi ou l'appel —
@@ -1592,7 +1594,7 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
               {estOuvert('tenue', modulesOuverts) && (
                 <EtatDas2Card dossierId={dossierId} etat={loading ? { etat: 'en_cours' } : calculerEtatDas2({
                   annee, pieces: piecesValidees, categories, paiements, motifDeLecture: lectureIncomplete ?? caisseIncomplete })}
-                  aValider={piecesAValiderSousLaDas2({ annee, pieces: lectureIncomplete === null ? piecesAValider : null, categories })} />
+                  aValider={piecesAValiderSousLaDas2({ annee, pieces: lectureIncomplete === null && piecesAValiderIncompletes === null ? piecesAValider : null, categories })} />
               )}
               <ConcordanceCard
                 concordance={concordances.get(annee)!.concordance}

@@ -1213,6 +1213,48 @@ describe('ClotureTab — la confirmation de clôture NOMME ses deux conséquence
 // `immobilisations.piece_id` est en `ON DELETE SET NULL` : supprimer la pièce détache le bien sans
 // un mot, et `calculerDeclaration2035` totalise la dotation sans regarder ce lien. La piste d'audit
 // ne couvre pas les immobilisations — cet écran est le dernier qui puisse encore le dire.
+// cloture-tab#2 (relecture du 26/12/2026) : les pièces à valider lues EN PARTIE ne se comptent pas comme lues en entier — ni la
+// ligne de la DAS2 (DAS2-Q5 (B)), ni le doublon probable. Le témoin : lues en entier, la ligne de la DAS2 les compte.
+describe('ClotureTab — les pièces à valider lues en partie', () => {
+  const RETRO = { id: 'cat-retro', dossier_id: null, code: 'retro', libelle: 'Rétrocessions', ordre: 2, compte_comptable: '622600', poste_2035: 'Honoraires rétrocédés' }
+  const aValider = (id: string) => ({ ...PIECE, id, statut: 'a_valider', categorie_id: 'cat-retro', nom_fichier: `${id}.pdf`, montant_ttc: 300 })
+  function poserLesPiecesAValider(muet: Record<string, number>) {
+    poser(muet)
+    faux.parTable.categories = [CATEGORIE, RETRO]
+    faux.parTable.pieces = [PIECE, aValider('av1'), aValider('av2')]
+  }
+
+  it('lues en entier, la ligne de la DAS2 les compte', async () => {
+    poserLesPiecesAValider({})
+    monter()
+    expect((await screen.findByTestId('das2-a-valider')).textContent).toMatch(/^2 pièces à valider/)
+  })
+
+  it('lues en partie, la ligne de la DAS2 se tait', async () => {
+    poserLesPiecesAValider({ pieces: 1 })
+    monter()
+    await screen.findByRole('button', { name: /Remplir le formulaire officiel/ })
+    expect(screen.queryByTestId('das2-a-valider')).toBeNull()
+  })
+
+  // Le doublon probable de la pièce comptée à sa date de facture : la pile à valider lue en partie, il ne se dit plus (une pile
+  // amputée ne dit pas ses doublons) ; lue en entier, il se dit — le témoin.
+  it('le doublon probable se dit sur une pile lue en entier, et se tait sur une pile lue en partie', async () => {
+    const jumelle = { ...PIECE, id: 'av-jumelle', statut: 'a_valider', nom_fichier: 'photo.jpg' }
+    poser({})
+    faux.parTable.pieces = [PIECE, jumelle]
+    const { unmount } = monter()
+    expect((await screen.findAllByText('Doublon probable')).length).toBeGreaterThan(0)
+    unmount()
+
+    poser({ pieces: 1 })
+    faux.parTable.pieces = [PIECE, jumelle, { ...jumelle, id: 'av-autre', nom_fichier: 'autre.pdf', montant_ttc: 9 }]
+    monter()
+    await screen.findByRole('button', { name: /Remplir le formulaire officiel/ })
+    expect(screen.queryAllByText('Doublon probable')).toHaveLength(0)
+  })
+})
+
 describe('ClotureTab — un amortissement dont le justificatif a été supprimé', () => {
   const TITRE = /Amortissements sans justificatif/
 
