@@ -11,7 +11,9 @@
 -- préparée 65 (`part_professionnelle_des_biens`, conception 71) les lit dans sa garde et pose sur elles sa garde inverse
 -- (MIXTE3-Q2 (A), 22/12/2026) : son retour d'abord, avant tous (65, 34, 33, puis 30). Et la préparée 73
 -- (`acquisition_avant_les_parts_des_biens`, MIXTE5-Q1 (A), 24/12/2026), qui reprend cette garde : son retour avant celui de la 65
--- (73, 65, 34, 33, puis 30).
+-- (73, 65, 34, 33, puis 30). Et la préparée 142 (`bien_repris_apres_la_validation`, BIENREPRIS2-Q1 (B), 28/12/2026), qui remplace
+-- l'écriture d'une sortie et son filet, et les fait lire un cumul repris d'un bien oublié à la reprise : son retour d'abord (142,
+-- 73, 65, 34, 33, puis 30).
 
 do $garde$
 declare
@@ -32,10 +34,11 @@ begin
       ('part_professionnelle_des_biens', 'public.garder_parts_professionnelles_des_biens()'),
       ('part_professionnelle_des_biens', 'public.garder_vehicules_au_reel_hors_des_parts_des_biens()'),
       ('part_professionnelle_des_biens', 'public.garder_sorties_d_immobilisations_hors_des_parts_des_biens()'),
-      ('acquisition_avant_les_parts_des_biens', 'public.garder_acquisition_avant_les_parts_des_biens()')) as x(migration, fonction)
+      ('acquisition_avant_les_parts_des_biens', 'public.garder_acquisition_avant_les_parts_des_biens()'),
+      ('bien_repris_apres_la_validation', 'public.cumul_repris_apres_la_validation(uuid, date)')) as x(migration, fonction)
    where to_regprocedure(x.fonction) is not null;
   if v_reste is not null then
-    raise exception 'retour_sorties_d_immobilisations : une migration qui lit les sorties est encore en base (%) ; jouer d''abord son retour, à rebours de la chaîne (73, 65, 34, 33, puis 30).', v_reste;
+    raise exception 'retour_sorties_d_immobilisations : une migration qui lit les sorties est encore en base (%) ; jouer d''abord son retour, à rebours de la chaîne (142, 73, 65, 34, 33, puis 30).', v_reste;
   end if;
   if exists (select 1 from public.sorties_d_immobilisations) then
     raise exception 'retour_sorties_d_immobilisations : des sorties existent ; les relever et les retirer d''abord.';

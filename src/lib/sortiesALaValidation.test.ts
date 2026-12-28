@@ -45,6 +45,18 @@ function derniere(fonction: string): string {
   return d[d.length - 1].definition
 }
 
+/** La dernière définition d'une fonction AVANT une migration, par la version de son fichier : celle sur laquelle sa garde de tête
+ *  a été écrite. Une préparée qui la remplace plus tard (la n° 142, `bien_repris_apres_la_validation`, BIENREPRIS2-Q1 (B), qui
+ *  remplace l'écrivain des sorties) n'y entre pas : la garde de la n° 33 dit l'état de la base le jour où elle s'est appliquée. */
+function derniereAvant(fonction: string, migration: string): string {
+  const version = (chemin: string) => /(\d{14})_[^/]*$/.exec(chemin)?.[1] ?? ''
+  const fichier = SOURCES.find((p) => new RegExp(`(^|/)\\d{14}_${migration}\\.sql$`).test(p.chemin))
+  if (!fichier) throw new Error(`La migration ${migration} est introuvable.`)
+  const d = definitionsSql(fonction, SOURCES.filter((p) => version(p.chemin) < version(fichier.chemin)))
+  if (d.length === 0) throw new Error(`La fonction ${fonction} est introuvable avant ${migration}.`)
+  return d[d.length - 1].definition
+}
+
 /** Les instructions de retrait ou de vidage d'un texte, hors des commentaires. */
 const retraits = (texte: string) => [...sansCommentaires(texte).matchAll(/\b(?:drop|delete\s+from|truncate)\b[^;]*;/gi)].map((m) => espaces(m[0]))
 
@@ -84,7 +96,9 @@ describe('le filet des sorties (la préparée n° 33) redit l’écrivain de la 
     const garde = /\bdo\s+\$garde\$([\s\S]*?)\$garde\$/.exec(FILET)?.[1] ?? ''
     const lues = [...garde.matchAll(/\('public\.(\w+)\([^)]*\)', '([0-9a-f]{32})'\)/g)].map((m) => ({ fonction: m[1], empreinte: m[2] }))
     expect(lues.map((l) => l.fonction)).toEqual(['amortissement_cumule_continue_centimes', 'compte_amortissement', 'compte_du_role', 'rang_360', 'ecrire_sortie_d_immobilisation'])
-    for (const { fonction, empreinte } of lues) expect(md5(corps(derniere(fonction))), fonction).toBe(empreinte)
+    for (const { fonction, empreinte } of lues) expect(md5(corps(derniereAvant(fonction, 'sorties_a_la_validation'))), fonction).toBe(empreinte)
+    // Le contrôle : la définition d'avant n'est pas la dernière quand une préparée suivante remplace l'écrivain (la n° 142).
+    expect(md5(corps(derniere('ecrire_sortie_d_immobilisation')))).not.toBe(lues.find((l) => l.fonction === 'ecrire_sortie_d_immobilisation')?.empreinte)
   })
 
   it('un déclencheur de contrainte différé, muet sous le rôle de l’API, et aucune instruction de retrait : par l’outil', () => {
