@@ -177,13 +177,17 @@ export const REFUS_EFFACEMENT_CONTACT = [
 export const MODELE_DU_SIRET_PRIS_SANS_NOM_DE_CONTACT =
   "Le SIRET « % » est déjà celui du contact % : un établissement ne se range qu'une fois par dossier."
 
+/** Un refus d'`enregistrer_contact` dont les mots dépendent de l'état de la base : sa clé, son rang et son code restent ceux
+ *  de la liste d'hier, son modèle est un texte (le littéral d'hier ne dit pas les mots de la n° 204). */
+export type RefusDEnregistrementSelonLEtat = Omit<(typeof REFUS_ENREGISTREMENT_CONTACT)[number], 'modele'> & { modele: string }
+
 /** Les refus d'`enregistrer_contact` sous la n° 204 : ceux d'hier, dans le même ordre, sous les mêmes clés, rangs et codes ; le
  *  refus du SIRET déjà rangé seul change de mots. */
-export const REFUS_ENREGISTREMENT_CONTACT_SANS_NOM_DE_CONTACT: readonly (typeof REFUS_ENREGISTREMENT_CONTACT)[number][] =
+export const REFUS_ENREGISTREMENT_CONTACT_SANS_NOM_DE_CONTACT: readonly RefusDEnregistrementSelonLEtat[] =
   REFUS_ENREGISTREMENT_CONTACT.map((r) => (r.cle === 'siret_pris' ? { ...r, modele: MODELE_DU_SIRET_PRIS_SANS_NOM_DE_CONTACT } : r))
 
 /** Les refus d'`enregistrer_contact` tels que la base les porte, selon l'état (sans valeur par défaut). */
-export function refusEnregistrementContactSelonLEtat(sansNomDeContact: boolean): readonly (typeof REFUS_ENREGISTREMENT_CONTACT)[number][] {
+export function refusEnregistrementContactSelonLEtat(sansNomDeContact: boolean): readonly RefusDEnregistrementSelonLEtat[] {
   return sansNomDeContact ? REFUS_ENREGISTREMENT_CONTACT_SANS_NOM_DE_CONTACT : REFUS_ENREGISTREMENT_CONTACT
 }
 

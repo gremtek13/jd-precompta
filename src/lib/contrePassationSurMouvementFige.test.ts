@@ -308,7 +308,7 @@ describe('aucune fonction n’atteint ces refus, et la restauration les passe : 
     const source = readFileSync(new URL('./sauvegardeDonnees.ts', import.meta.url), 'utf8')
     const refus = source.indexOf("existe déjà dans cette base. La restauration n'écrase jamais.")
     const leve = source.indexOf('if (refus.length > 0) {', refus)
-    const ecrit = source.indexOf('await ecrireParLots(etape.table, aEcrire)')
+    const ecrit = source.indexOf('await ecrireParLots(etape.table, aEcrire, ')
     expect(refus).toBeGreaterThan(0)
     expect(leve).toBeGreaterThan(refus)
     expect(ecrit).toBeGreaterThan(leve)
