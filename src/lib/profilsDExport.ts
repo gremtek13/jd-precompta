@@ -132,6 +132,10 @@ export interface RemplacementDeCaractere {
 
 /** Les lignes qui partent dans le fichier d'un profil : toutes, sauf le journal des à-nouveaux quand on l'écarte — la règle
  *  même des trois mises en forme (`sansANouveaux`, ACD, Quadra et TRA). */
+/** Une ligne du FEC part-elle dans le fichier ? Son journal, et son EcritureNum : l'export d'une période ne garde que ses écritures
+ *  (export-logiciel#3, relecture du 26/12/2026). Le texte remplacé n'en dépend jamais ; seule la liste des remplacements dits. */
+export type QuiPart = (journalCode: string, ecritureNum: string) => boolean
+
 export function lignesQuiPartent(sansANouveaux: boolean): (journalCode: string) => boolean {
   return (journal) => !(sansANouveaux && journal === 'AN')
 }
@@ -142,7 +146,7 @@ export function lignesQuiPartent(sansANouveaux: boolean): (journalCode: string) 
  *  fichier ne change pas d'un octet —, la liste si : exporté sans les à-nouveaux, un caractère d'une ligne AN seulement ne
  *  s'annonce plus. Un FEC qui n'en porte aucun revient à l'identique ; une ligne qui en porte se recompose d'abord (NFC). */
 export function remplacerHorsDe(
-  fec: string, cible: CibleDesRemplacements, partent: (journalCode: string) => boolean = () => true,
+  fec: string, cible: CibleDesRemplacements, partent: QuiPart = () => true,
 ): { texte: string; remplacements: RemplacementDeCaractere[] } {
   const lignes = fec.split('\r\n')
   const entete = (lignes[0] ?? '').split('\t')
@@ -156,7 +160,7 @@ export function remplacerHorsDe(
     const ligne = brute.normalize('NFC')
     const champs = ligne.split('\t')
     const numero = iNum >= 0 ? champs[iNum] ?? '' : ''
-    const partira = partent(iJournal >= 0 ? champs[iJournal] ?? '' : '')
+    const partira = partent(iJournal >= 0 ? champs[iJournal] ?? '' : '', numero)
     let neuve = ''
     for (const c of ligne) {
       if (dansLaCible(c, cible)) { neuve += c; continue }
@@ -176,7 +180,7 @@ export function remplacerHorsDe(
 
 /** Le FEC sans caractère hors de Windows-1252 (`remplacerHorsDe`, cible Windows-1252) : le texte que les trois profils reçoivent. */
 export function remplacerHorsDeWindows1252(
-  fec: string, partent?: (journalCode: string) => boolean,
+  fec: string, partent?: QuiPart,
 ): { texte: string; remplacements: RemplacementDeCaractere[] } {
   return remplacerHorsDe(fec, 'windows-1252', partent)
 }

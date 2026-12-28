@@ -445,3 +445,14 @@ describe('le refus des comptes confondus (export-logiciel#2)', () => {
     expect(refus).not.toMatch(/renumérote l/)
   })
 })
+
+describe('les remplacements d’une période (export-logiciel#3)', () => {
+  it('le prédicat reçoit l’EcritureNum : la liste ne compte que les écritures qui partent, le texte ne change pas d’un octet', () => {
+    const fec = fec18(ligne18({ num: 'BQ00001', libelle: 'Relevé ă' }), ligne18({ num: 'BQ00002', libelle: 'Relevé ă ă' }))
+    const tout = remplacerHorsDe(fec, 'windows-1252')
+    const une = remplacerHorsDe(fec, 'windows-1252', (_j, numero) => numero === 'BQ00002')
+    expect(une.texte).toBe(tout.texte)
+    expect(tout.remplacements).toEqual([{ caractere: 'ă', par: 'a', fois: 3, ecritures: ['BQ00001', 'BQ00002'] }])
+    expect(une.remplacements).toEqual([{ caractere: 'ă', par: 'a', fois: 2, ecritures: ['BQ00002'] }])
+  })
+})

@@ -6,7 +6,7 @@ import {
   FORMES_DES_TIERS, justificatifsDeLExport, journauxDuFec, LONGUEUR_DES_COMPTES_MAX, LONGUEUR_DES_COMPTES_MIN,
   avisDesRemplacements, mettreEnFormePourAcd, nomDeLArchive, phraseDesJournauxReunis, phraseDUnRemplacement, PROFILS_D_EXPORT,
   lignesQuiPartent, remplacerHorsDe, remplacerHorsDeWindows1252, type CibleDesRemplacements, QUATRE_CHAMPS_DANS_L_EXPORT, REGLAGES_PROPOSES_ACD,
-  type ExportMisEnForme, type PieceDesJustificatifs, type PoidsInconnu, type ProfilDExport, type QuatreChampsDansLExport,
+  type ExportMisEnForme, type PieceDesJustificatifs, type PoidsInconnu, type ProfilDExport, type QuatreChampsDansLExport, type QuiPart,
 } from '../../lib/profilsDExport'
 import {
   JOURNAUX_DE_L_APPLICATION, memesReglages, phraseDeLEnregistrement, phraseDesReglagesGardes, profilDeLaSaisie,
@@ -116,7 +116,7 @@ type FecDesProfils = { contenu: string; numerotation: NumerotationFec; brutValid
  *  aucune ligne qui part n'en porte. */
 function CaracteresRemplaces({ brutValide, partent, cible }: {
   brutValide: string | null
-  partent: (journalCode: string) => boolean
+  partent: QuiPart
   cible: CibleDesRemplacements
 }) {
   const remplacements = useMemo(
@@ -287,6 +287,9 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
     setPoids('a_mesurer')
   })
   const tranche = laTranche !== null && laTranche.ok ? laTranche : null
+  // Le fichier d'une période ne porte que ses écritures : ses caractères remplacés se disent sur elles seules (export-logiciel#3).
+  const partentDuFichier = useMemo((): QuiPart => tranche === null ? partentAcd
+    : (journal, numero) => partentAcd(journal) && tranche.numeros.has(numero), [partentAcd, tranche])
   const nonCouverts = periode.ok && deLaPeriode && couverture !== null && 'ok' in couverture && couverture.ok
     ? moisNonCouverts(periode, couverture.recu) : []
 
@@ -497,7 +500,7 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
       {/* D'un exercice validé, chaque caractère remplacé se nomme avant le clic (EXPACD-Q2 (A)), sur les lignes qui partent dans
           le fichier d'ACD (REVUE-Q2 (A)) ; Quadra et le TRA nomment les leurs. */}
       {ouvert && instantane !== null && !estAPart(profil) && (
-        <CaracteresRemplaces brutValide={instantane.brutValide} partent={partentAcd} cible="windows-1252" />
+        <CaracteresRemplaces brutValide={instantane.brutValide} partent={partentDuFichier} cible="windows-1252" />
       )}
       {ouvert && instantane !== null && enLecture && (
         <div className="card carte-export-logiciel" aria-label="Export vers un logiciel comptable">
@@ -1326,6 +1329,9 @@ function ExportVersDelimite({ dossierId, nomDuFec, instantane, fec, pieces, choi
   const nonCouverts = periode.ok && deLaPeriode && couverture !== null && 'ok' in couverture && couverture.ok
     ? moisNonCouverts(periode, couverture.recu) : []
   const prereglageChoisi = PREREGLAGES_DELIMITE.find((p) => p.id === prereglage) ?? null
+  // Le fichier d'une période ne porte que ses écritures : ses caractères remplacés se disent sur elles seules (export-logiciel#3).
+  const partentDuFichier = useMemo((): QuiPart => !deLaPeriode || !misEnForme.ok ? partent
+    : (journal, numero) => partent(journal) && misEnForme.numeros.has(numero), [partent, deLaPeriode, misEnForme])
   const numerosDeLaPeriode = misEnForme.ok && deLaPeriode && misEnForme.numeros.size > 0
     ? { premier: Math.min(...misEnForme.numeros.values()), dernier: Math.max(...misEnForme.numeros.values()) } : null
 
@@ -1440,7 +1446,7 @@ function ExportVersDelimite({ dossierId, nomDuFec, instantane, fec, pieces, choi
 
   return (
     <>
-    {encodage === 'windows-1252' && <CaracteresRemplaces brutValide={instantane.brutValide} partent={partent} cible="windows-1252" />}
+    {encodage === 'windows-1252' && <CaracteresRemplaces brutValide={instantane.brutValide} partent={partentDuFichier} cible="windows-1252" />}
     <div className="card carte-export-logiciel" aria-label="Export vers un logiciel comptable">
       <div className="field-row aligne-bas" style={{ flexWrap: 'wrap', gap: 12 }}>
         {choixDuLogiciel}
