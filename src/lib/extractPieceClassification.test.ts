@@ -156,6 +156,14 @@ describe('classifieDocument — le nom que se donne une facture l’emporte (D4)
 
   it('un vrai appel de cotisation reste une cotisation : l’organisme et l’appel, ou l’échéancier', () => {
     expect(classifieDocument(['CARPIMKO', 'Échéancier 2025', 'Mensualité 312,00'])).toBe('cotisation')
+    // Les autres caisses de retraite des professions libérales (relecture adverse du 26/12/2026, classification#1) : un appel de
+    // la CARMF, de la CARCDSF, de la CIPAV ou de la CAVP restait une pièce d'achat.
+    for (const caisse of ['CARMF', 'CARCDSF', 'CIPAV', 'CAVP']) {
+      expect(classifieDocument([caisse, 'Appel de cotisations 2026', 'Montant 1 840,00'])).toBe('cotisation')
+      expect(classifieDocument([`${caisse} Paris`, 'Échéancier prévisionnel 2026', '10/01/2026 380,00'])).toBe('cotisation')
+      // L'organisme seul, sans appel ni échéancier, ne fait pas une cotisation (une attestation, un courrier).
+      expect(classifieDocument([caisse, 'Attestation d’affiliation', 'Fait le 10/01/2026'])).not.toBe('cotisation')
+    }
     expect(classifieDocument(['CAISSE FICTIVE', 'Vos cotisations provisionnelles 2025', '1 200,00'])).toBe('cotisation')
   })
 
