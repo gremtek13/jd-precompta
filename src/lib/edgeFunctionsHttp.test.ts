@@ -18,7 +18,7 @@ import {
   BUDGET_A_LA_DERNIERE, PRISE_A_LA_DERNIERE, RESEND_401, TELECHARGEMENT_403, INSTANT_A_VENIR, DEPOT_SANS_REPONSE, DEPOT_SANS_REPONSE_NON_RETIRE,
   LECTURE_RENDUE_DEMESUREE,
   BCE_MUETTE, BCE_TROP_VOLUMINEUSE, BCE_COUPEE, DATE_IMPOSSIBLE_POUR_LA_BCE, COURS_REFUSE_PAR_LA_BASE, RATTACHEMENT_EN_ANGLAIS,
-  RATTACHEMENT_DE_LA_LECTURE_EN_ANGLAIS, SESSION_INVERIFIABLE_A_LA_LECTURE, SESSION_INVERIFIABLE_AU_COURS, TEXTRACT_EN_ANGLAIS, MODELE_QUI_CITE_LE_DOCUMENT, RETRAIT_DE_S3_REFUSE,
+  RATTACHEMENT_DE_LA_LECTURE_EN_ANGLAIS, SESSION_INVERIFIABLE_A_LA_LECTURE, SESSION_INVERIFIABLE_AU_COURS, CONSOMMATION_NON_NOTEE_DITE, TEXTRACT_EN_ANGLAIS, MODELE_QUI_CITE_LE_DOCUMENT, RETRAIT_DE_S3_REFUSE,
   PRESTATAIRE_EN_ANGLAIS, CLE_QUE_WEBCRYPTO_REFUSE, ACCES_EN_PANNE_EN_ANGLAIS, PAGE_DE_MOUVEMENTS_TROP_VOLUMINEUSE,
   LECTURE_DES_SUPER_ADMINS_EN_PANNE, CABINET_DEJA_PARTI, SUPPRESSION_REFUSEE_EN_ANGLAIS, LOGOS_RESTES_DITS,
 } from '../test/contratsFonctions'
@@ -1253,6 +1253,23 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
     slug: 'taux-change-bce', quoi: 'un rattachement illisible pris pour un refus',
     remplacements: [["    throw new Error(`Rattachement de l'appelant invérifiable (code ${code}).`)\n", '']],
     scenario: 'un rattachement illisible : 500 qui le dit, jamais un passage — corps non lu',
+  },
+  // assistant-plafond#2 (relecture adverse du 26/12/2026) : la consommation non notée dite « comptée au plafond ».
+  {
+    slug: 'agent-comptable', quoi: 'le refus du modèle dit compté, sa consommation non notée',
+    remplacements: [['${consommationNotee ? CONSOMMATION_DEJA_COMPTEE : REFUS_CONSOMMATION_NON_NOTEE}` }, 502)\n      }\n\n      if (response.stop_reason === "pause_turn")',
+      '${CONSOMMATION_DEJA_COMPTEE}` }, 502)\n      }\n\n      if (response.stop_reason === "pause_turn")']] as [string, string][],
+    scenario: `${CONSOMMATION_NON_NOTEE_DITE} — un refus du modèle (502) (ASSIST-Q1)`,
+  },
+  {
+    slug: 'agent-comptable', quoi: 'la réponse coupée dite comptée, sa consommation non notée',
+    remplacements: [['plus précise. ${consommationNotee ? CONSOMMATION_DEJA_COMPTEE : REFUS_CONSOMMATION_NON_NOTEE}`', 'plus précise. ${CONSOMMATION_DEJA_COMPTEE}`']] as [string, string][],
+    scenario: `${CONSOMMATION_NON_NOTEE_DITE} — une réponse coupée (502) (ASSIST-Q1)`,
+  },
+  {
+    slug: 'agent-comptable', quoi: 'l’appel interrompu dit compté, sa borne non notée',
+    remplacements: [['      enVolNote = await noterConsommation(', '      await noterConsommation(']] as [string, string][],
+    scenario: `${CONSOMMATION_NON_NOTEE_DITE} — un appel interrompu (500) (ASSIST-Q1)`,
   },
   // extract-piece-1#2 (relecture adverse du 26/12/2026) : le service d'authentification en panne pris pour un jeton refusé.
   ...(['extract-piece', 'taux-change-bce'] as const).map((slug) => ({

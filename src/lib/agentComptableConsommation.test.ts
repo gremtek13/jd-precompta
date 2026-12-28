@@ -142,7 +142,7 @@ describe('les juges voient ce qu’ils gardent', () => {
   })
 
   // ASSIST1-Q1 (A) : l'appel qui ne rend pas son décompte, noté à sa borne supérieure.
-  const NOTE_DE_L_ECHEC = '      await noterConsommation(admin, consommateur, tokensDeLAppel(undefined, appelEnVol))\n'
+  const NOTE_DE_L_ECHEC = '      enVolNote = await noterConsommation(admin, consommateur, tokensDeLAppel(undefined, appelEnVol))\n'
   const LA_BORNE = '  return { entree: Math.max(parLesOctets, parLAppelPrecedent) + MARGE_DE_L_API, sortie: demande.max_tokens }\n'
   const LA_PREUVE = 'STATUTS_REFUSES_AVANT_LE_MODELE.has(statut)'
 

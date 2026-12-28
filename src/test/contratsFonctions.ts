@@ -504,6 +504,7 @@ const sansClientAws = (_r: Resultat, monde: Monde) => jamais(monde, 'client-aws'
 // RELECTURE ADVERSE D'EXTRACT-PIECE (12/12/2026) : un message de la base, d'AWS ou du modèle ne passe plus à l'écran ni au journal,
 // seulement son code, le nom de l'erreur ou son statut, sous une phrase de la fonction. Les noms des scénarios, que les défauts
 // plantés d'`edgeFunctionsHttp.test.ts` citent.
+export const CONSOMMATION_NON_NOTEE_DITE = 'une consommation non notée : le refus le dit, jamais « comptent au plafond » (assistant-plafond#2)'
 export const SESSION_INVERIFIABLE_A_LA_LECTURE = 'le service d’authentification en panne : 503 qui dit la panne, jamais le 401 d’un jeton refusé — corps non lu'
 export const RATTACHEMENT_DE_LA_LECTURE_EN_ANGLAIS = 'un rattachement illisible sous un message anglais : 500 qui dit « invérifiable » et le code, sans lui — corps non lu'
 export const TEXTRACT_EN_ANGLAIS = 'Textract refuse une image sous un message anglais : 500 en français sous le nom de l’erreur, sans le message, ni à l’écran ni au journal'
@@ -5336,6 +5337,30 @@ function scenariosDuJournal(): Scenario[] {
         },
       },
     },
+    // Relecture adverse du 26/12/2026 (assistant-plafond#2) : après une consommation non notée, le refus affirmait encore « les
+    // appels déjà faits comptent au plafond ». Il dit désormais que la consommation n'a pas pu être notée.
+    ...([
+      ['un refus du modèle (502)', 502, [{ content: [], stop_reason: 'refusal', usage: { input_tokens: 7, output_tokens: 2 } }]],
+      ['une réponse coupée (502)', 502, [{ content: [{ type: 'text', text: 'Début' }], stop_reason: 'max_tokens', usage: { input_tokens: 7, output_tokens: 2 } }]],
+      ['un appel interrompu (500)', 500, [{ leve: 'connexion perdue' }]],
+    ] as const).map(([cas, statut, reponses]): Scenario => ({
+      nom: `${CONSOMMATION_NON_NOTEE_DITE} — ${cas} (ASSIST-Q1)`,
+      preparer: (m) => {
+        journalTenu(m); modeleQuiRend(m, reponses)
+        m.pannes.push({ table: JOURNAL, operation: 'insert', erreur: { message: 'délai dépassé', code: '57014' } })
+      },
+      requete: question,
+      attendu: {
+        statut, refusEnFrancais: true, depenses: ['modèle', NOTE_AU_JOURNAL],
+        verifier: (r) => {
+          const erreur = String(corpsDe(r).error)
+          return [
+            ...(/comptent au plafond/.test(erreur) ? [`le refus dit l'appel compté : ${erreur}`] : []),
+            ...(/n'a pas pu être notée/.test(erreur) ? [] : [`la consommation non notée n'est pas dite : ${erreur}`]),
+          ]
+        },
+      },
+    })),
     {
       nom: 'la consommation de la réponse non notée : la réponse déjà payée part, marquée, et le journal de la fonction le dit sans valeur (ASSIST-Q1)',
       preparer: (m) => {
