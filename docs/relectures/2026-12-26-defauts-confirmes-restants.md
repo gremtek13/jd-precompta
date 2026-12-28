@@ -30,9 +30,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
 - **preparees-72-74#1** (mineur) — `supabase/preparees/20261225100000_caisse_hors_des_pieces_reglees_par_le_releve.sql:222` — Le refus 8 bis de la préparée 74 sur l'avoir d'achat n'est pas dit avant le clic dans « Mes pièces »
   Correction proposée : La plus petite : nommer l'avoir d'achat dans la limite écrite de src/lib/especesSurUnePieceRegleeParLeReleve.ts et dans la fiche CAISSE74-migration, à côté des pièces de vente. Ajouter une étape « avoir d'achat rapproché » à supabase/essais/caisseHorsDesPiecesRegleesParLeReleve.sql. Faire juger les avoirs par la lecture de l'écran demanderait de récrire `achats_regles_par_le_releve` : une migration, à présenter au…
 
-## Caisse, Estimation, assurance maladie
-
-
 ## Laissés hors des corrections
 
 Onze constats changent ce que l'application décide : ils sont sur la page des arbitrages du cabinet, sous « Relecture
