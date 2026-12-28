@@ -407,3 +407,29 @@ describe.each(['cabinet', 'client'] as const)('FactureFormModal — la réductio
     expect(avisDesRemises()).toEqual([])
   })
 })
+
+// UNE DATE NETTEMENT PASSÉE, OU D'UNE ANNÉE ANTÉRIEURE (FACT-ANTIDATE-Q1 (B), lib/dateDEmissionPassee.ts) : un avis sous la
+// date, jamais un refus — la validation reste offerte, dans les deux espaces.
+describe.each(['cabinet', 'client'] as const)('FactureFormModal — la date d’émission passée, dans l’espace « %s »', (espace) => {
+  const avis = () => document.querySelector('[data-avis="date-d-emission-passee"]')?.textContent ?? null
+
+  it('plus d’une semaine avant le jour de Paris : l’avis se dit, la validation reste offerte', () => {
+    monter(espace, serie(espace), '2026-10-12', MODELES[espace])
+    expect(avis()).toContain('La facture est datée du 12/10/2026, 25 jours avant aujourd’hui')
+    expect(avis()).toContain('CGI, ann. II, art. 242 nonies A, I')
+    expect(refusDeLaDate()).toEqual([])
+    expect(valider().disabled).toBe(false)
+  })
+
+  it('une semaine ou moins : muet', () => {
+    monter(espace, serie(espace), '2026-10-30', MODELES[espace])
+    expect(avis()).toBeNull()
+  })
+
+  it('le 30/12 validé le 02/01 : l’année antérieure se dit, sans rien retenir', () => {
+    vi.setSystemTime(new Date('2027-01-02T10:00:00Z'))
+    monter(espace, [], '2026-12-30', MODELES[espace])
+    expect(avis()).toContain('3 jours avant aujourd’hui, dans l’année 2026, antérieure à celle d’aujourd’hui')
+    expect(valider().disabled).toBe(false)
+  })
+})

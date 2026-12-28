@@ -6,6 +6,7 @@ import { supabase } from '../../lib/supabase'
 import { avoirQuiPart, calculerLigne, calculerTotaux, creerAvoir, lignesSaisies, refusAvoir } from '../../lib/factures'
 import { formatMoney } from '../../lib/format'
 import { useDateDuJourProposee, useJourDeParis } from '../../lib/jourDeParis'
+import { avisDeLaDateDEmissionPassee } from '../../lib/dateDEmissionPassee'
 import type { Contact, FactureEmise, FactureLigne } from '../../lib/types'
 import { messageErreur } from '../../lib/messageErreur'
 import { montantsOuRien } from '../../lib/montantsDesRefus'
@@ -300,6 +301,9 @@ export default function FactureAvoirModal(props: Props) {
   const avisDuMandat = props.espace === 'cabinet'
     ? avisDuMandatDeFacturation({ mandataire: props.mandataire, missions: props.missionsDuDossier, dossierId, dateEmission, piece: 'avoir' })
     : null
+  // Une date d'émission passée de plus d'une semaine, ou d'une année antérieure (FACT-ANTIDATE-Q1 (B) ;
+  // lib/dateDEmissionPassee.ts) : un avis sous la date, jamais un refus.
+  const avisDeLaDatePassee = avisDeLaDateDEmissionPassee({ type: 'avoir', dateEmission, aujourdhui: jourDeParis })
   // Celui d'un acompte le crédite en entier : ses lignes ne se retouchent ni ne se retirent.
   const lignesFigees = acompte.etat === 'acompte'
   const avoirEnvoye = { dateEmission, motif, mentionsLegales, lignes: lignesQuiPartent }
@@ -484,6 +488,9 @@ export default function FactureAvoirModal(props: Props) {
               <label htmlFor="avoir-date">Date d'émission</label>
               <input id="avoir-date" type="date" required value={dateEmission} onChange={(e) => setDateEmission(e.target.value)} style={{ maxWidth: 200 }} />
             </div>
+            {avisDeLaDatePassee && (
+              <p className="alerte-tva" role="status" data-avis="date-d-emission-passee" style={{ marginTop: 0, marginBottom: 12 }}>{pourLEspace(espace, avisDeLaDatePassee)}</p>
+            )}
             {avisDuMandat && (
               <p className="alerte-tva" role="status" data-avis="mandat-de-facturation" style={{ marginTop: 0, marginBottom: 12 }}>{avisDuMandat}</p>
             )}
