@@ -1310,8 +1310,11 @@ export const LECTURES_HORS_DU_COMPTE = 'hier, un autre dossier, une autre origin
 export const LECTURE_DU_DOSSIER_TOMBEE = 'la lecture du dossier tombe : 500, et le journal en dit le code de la base — ni son message, ni rien de l’adresse'
 // LE BUDGET DE TEMPS D'UNE RÉCEPTION (relecture adverse du 12/12/2026) : les noms des scénarios, que les défauts plantés désignent.
 export const RECEPTION_AU_BUDGET = 'le budget de temps passé avant la seconde pièce jointe : la première se dépose et s’achève, la seconde n’est pas engagée, 503 — Resend rejouera'
-export const LECTURE_ABANDONNEE = 'la lecture qui dépasse l’échéance de la réception s’abandonne : la pièce jointe se dépose sans lecture, et le journal le compte'
-export const LECTURE_TROP_TARD = 'trop peu de temps pour une lecture : rien n’est envoyé à extract-piece, la pièce jointe se dépose sans lecture'
+// RECEP-BUDGET-Q1 (A), 28/12/2026 : le temps qui manque à la lecture suit le chemin d'une panne passagère (RECEP-PASSAGER-Q1 (A)).
+export const LECTURE_ABANDONNEE = 'la lecture qui dépasse l’échéance de la réception s’abandonne : rien de déposé ni de consigné, la réservation à reprendre, 503 — Resend rejouera'
+export const LECTURE_ABANDONNEE_A_LA_DERNIERE = 'la lecture abandonnée à la dernière tentative de Resend : rien de déposé, la pièce jointe consignée en dépôt échoué, 200'
+export const LECTURE_TROP_TARD = 'trop peu de temps pour une lecture : rien n’est envoyé à extract-piece, rien de déposé ni de consigné, 503 — Resend rejouera'
+export const LECTURE_TROP_TARD_A_LA_DERNIERE = 'trop peu de temps pour une lecture à la dernière tentative de Resend : rien d’envoyé ni de déposé, la pièce jointe consignée en dépôt échoué, 200'
 export const PRISE_NON_ACHEVEE = 'une autre réception tient la pièce jointe sans l’avoir achevée : rien de dépensé, 503 — Resend rejouera'
 export const PRISE_ACHEVEE = 'une autre réception a achevé la pièce jointe : sautée, rien de dépensé, 200'
 export const ETAT_DE_LA_RESERVATION_ILLISIBLE = 'l’état de la réservation illisible : le côté qui rejoue, 503'
@@ -1439,6 +1442,33 @@ function laisseAuRejeu(m: Monde, pjs: readonly string[], passagers = pjs.length)
     ...pjs.flatMap((pj) => m.receptionsReservees[empreinteDeLaPieceJointe(pj)]?.acheveeLe === null ? [] : [`la réservation de ${pj}, en échec passager, achevée ou absente`]),
     ...journalise(m, new RegExp(`^\\[receive-email\\] réception inachevée de l'e-mail ${EMAIL_ID} : 0 pièce\\(s\\) jointe\\(s\\) laissée\\(s\\) au rejeu par le budget de temps, 0 prise\\(s\\) par une réception pas achevée, ${passagers} en échec passager — 503, Resend rejouera$`), 'la réception inachevée'),
   ]
+}
+
+/**
+ * Une lecture qui ne répond pas (RECEP-BUDGET-Q1) : elle ne s'arrête que si l'appel est abandonné — comme `fetch`, l'hôte rejette
+ * alors en AbortError. La minuterie immédiate du harnais (`lecture`) fait tomber l'échéance sur-le-champ.
+ */
+function lectureQuiNeRepondPas(m: Monde, voisine: Parameters<typeof boiteAuxLettres>[1]): void {
+  boiteAuxLettres(m, voisine)
+  m.hotes[HOTE_PROJET] = (requete) => {
+    ;(m.notes.appelsExtractPiece ??= []).push({ apikey: requete.headers.get('apikey') })
+    return new Promise<Response>((rendre, rejeter) => {
+      const abandonner = () => rejeter(new DOMException('The signal has been aborted', 'AbortError'))
+      if (requete.signal.aborted) abandonner()
+      else requete.signal.addEventListener('abort', abandonner, { once: true })
+      // Un filet du TEST (sa minuterie à lui, réelle) : une source qui n'abandonne jamais reçoit un 504 au bout d'une
+      // demi-seconde, au lieu de suspendre la suite — et le scénario la juge en faute.
+      const filet = setTimeout(() => rendre(Response.json({ error: 'délai' }, { status: 504 })), 500)
+      ;(filet as unknown as { unref?: () => void }).unref?.()
+    })
+  }
+}
+
+/** Le téléchargement prend 115 s : il ne reste que 10 s avant l'échéance des lectures (125 s), moins que la lecture minimale. */
+function telechargementDeCentQuinzeSecondes(m: Monde, voisine: Parameters<typeof boiteAuxLettres>[1]): void {
+  boiteAuxLettres(m, voisine)
+  const servir = m.hotes[HOTE_PIECES_JOINTES]!
+  m.hotes[HOTE_PIECES_JOINTES] = (requete) => { m.decalageHorloge += 115_000; return servir(requete) }
 }
 
 /** Rien de déposé : ni fichier au stockage, ni pièce, ni document posés par la fonction (RECEP-PASSAGER-Q1 (A)). */
@@ -3023,50 +3053,57 @@ const RECEIVE_EMAIL: ContratFonction = {
     },
     {
       nom: LECTURE_ABANDONNEE,
-      preparer: (m, voisine) => {
-        boiteAuxLettres(m, voisine)
-        // Une lecture qui ne répond pas : elle ne s'arrête que si l'appel est abandonné — comme `fetch`, l'hôte rejette alors en
-        // AbortError. La minuterie immédiate du harnais (`lecture`) fait tomber l'échéance sur-le-champ.
-        m.hotes[HOTE_PROJET] = (requete) => {
-          ;(m.notes.appelsExtractPiece ??= []).push({ apikey: requete.headers.get('apikey') })
-          return new Promise<Response>((rendre, rejeter) => {
-            const abandonner = () => rejeter(new DOMException('The signal has been aborted', 'AbortError'))
-            if (requete.signal.aborted) abandonner()
-            else requete.signal.addEventListener('abort', abandonner, { once: true })
-            // Un filet du TEST (sa minuterie à lui, réelle) : une source qui n'abandonne jamais reçoit un 504 au bout d'une
-            // demi-seconde, au lieu de suspendre la suite — et le scénario la juge en faute.
-            const filet = setTimeout(() => rendre(Response.json({ error: 'délai' }, { status: 504 })), 500)
-            ;(filet as unknown as { unref?: () => void }).unref?.()
-          })
-        }
-      },
+      preparer: (m, voisine) => lectureQuiNeRepondPas(m, voisine),
       requete: requeteWebhook(evenementRecu()),
       attendu: {
-        statut: 200,
-        depenses: [...ETAPES_LECTURE, 'stockage upload pieces', 'écriture insert pieces'],
+        statut: 503, refusEnFrancais: true, depenses: ETAPES_LECTURE,
         verifier: (_r, m) => [
-          ...deposeeSansLecture(m, 1),
-          ...journalise(m, /^\[receive-email\] lecture abandonnée après \d+ s \(budget de la réception\) : pièce jointe déposée sans lecture$/, 'la lecture abandonnée'),
-          ...journalise(m, new RegExp(`^\\[receive-email\\] temps de lecture épuisé : 1 pièce\\(s\\) jointe\\(s\\) de l'e-mail ${EMAIL_ID}, déposée\\(s\\) sans lecture$`), 'le compte des lectures que le temps a retenues'),
-          ...bilanAuJournal(m, 1, 1),
+          ...rienDeDepose(m),
+          ...laisseAuRejeu(m, ['pj-0']),
+          ...journalise(m, /^\[receive-email\] lecture abandonnée après \d+ s \(budget de la réception\) : rien de déposé, l'e-mail se rejouera$/, 'la lecture abandonnée'),
+          ...journalise(m, new RegExp(`^\\[receive-email\\] temps de lecture épuisé : 1 pièce\\(s\\) jointe\\(s\\) de l'e-mail ${EMAIL_ID}, rien de déposé$`), 'le compte des lectures que le temps a retenues'),
+        ],
+      },
+    },
+    {
+      nom: LECTURE_ABANDONNEE_A_LA_DERNIERE,
+      preparer: (m, voisine) => lectureQuiNeRepondPas(m, voisine),
+      requete: requeteWebhook(evenementRecu({ creeIlYaMs: 23 * 3_600_000 })),
+      attendu: {
+        statut: 200, depenses: [...ETAPES_LECTURE, 'écriture upsert pieces_jointes_ecartees'],
+        verifier: (_r, m) => [
+          ...rienDeDepose(m),
+          ...ecartsConsignes(m, [{ raison: 'depot', octets: PNG.byteLength }], ['facture-0', 'png']),
+          ...journalise(m, new RegExp(`^\\[receive-email\\] dernière tentative de Resend pour l'e-mail ${EMAIL_ID} : 1 échec\\(s\\) passager\\(s\\) consigné\\(s\\) en dépôt échoué$`), 'la dernière tentative'),
         ],
       },
     },
     {
       nom: LECTURE_TROP_TARD,
-      preparer: (m, voisine) => {
-        boiteAuxLettres(m, voisine)
-        // Le téléchargement prend 115 s : il ne reste que 10 s avant l'échéance des lectures (125 s), moins que la lecture minimale.
-        const servir = m.hotes[HOTE_PIECES_JOINTES]!
-        m.hotes[HOTE_PIECES_JOINTES] = (requete) => { m.decalageHorloge += 115_000; return servir(requete) }
-      },
+      preparer: (m, voisine) => telechargementDeCentQuinzeSecondes(m, voisine),
       requete: requeteWebhook(evenementRecu()),
       attendu: {
-        statut: 200,
-        depenses: ['Resend piece-jointe', `réseau GET ${HOTE_PIECES_JOINTES}/pj-0`, 'stockage upload pieces', 'écriture insert pieces'],
+        statut: 503, refusEnFrancais: true,
+        depenses: ['Resend piece-jointe', `réseau GET ${HOTE_PIECES_JOINTES}/pj-0`],
         verifier: (_r, m) => [
-          ...deposeeSansLecture(m, 0),
-          ...journalise(m, new RegExp(`^\\[receive-email\\] temps de lecture épuisé : 1 pièce\\(s\\) jointe\\(s\\) de l'e-mail ${EMAIL_ID}, déposée\\(s\\) sans lecture$`), 'le compte des lectures que le temps a retenues'),
+          ...rienDeDepose(m),
+          ...(((m.notes.appelsExtractPiece ?? []) as unknown[]).length === 0 ? [] : ['extract-piece appelée sans le temps d’une lecture']),
+          ...laisseAuRejeu(m, ['pj-0']),
+          ...journalise(m, new RegExp(`^\\[receive-email\\] temps de lecture épuisé : 1 pièce\\(s\\) jointe\\(s\\) de l'e-mail ${EMAIL_ID}, rien de déposé$`), 'le compte des lectures que le temps a retenues'),
+        ],
+      },
+    },
+    {
+      nom: LECTURE_TROP_TARD_A_LA_DERNIERE,
+      preparer: (m, voisine) => telechargementDeCentQuinzeSecondes(m, voisine),
+      requete: requeteWebhook(evenementRecu({ creeIlYaMs: 23 * 3_600_000 })),
+      attendu: {
+        statut: 200,
+        depenses: ['Resend piece-jointe', `réseau GET ${HOTE_PIECES_JOINTES}/pj-0`, 'écriture upsert pieces_jointes_ecartees'],
+        verifier: (_r, m) => [
+          ...rienDeDepose(m),
+          ...ecartsConsignes(m, [{ raison: 'depot', octets: PNG.byteLength }], ['facture-0', 'png']),
+          ...journalise(m, new RegExp(`^\\[receive-email\\] dernière tentative de Resend pour l'e-mail ${EMAIL_ID} : 1 échec\\(s\\) passager\\(s\\) consigné\\(s\\) en dépôt échoué$`), 'la dernière tentative'),
         ],
       },
     },
