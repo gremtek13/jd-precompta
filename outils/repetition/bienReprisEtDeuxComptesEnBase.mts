@@ -110,10 +110,9 @@ import { supprimerDossierDefinitivement } from '../../src/lib/suppressionDossier
 import { enregistrerLePaquetTelecharge } from '../../src/lib/departDuClientLecture'
 import { messageErreur } from '../../src/lib/messageErreur'
 import { controlerLeFec } from '../fec/controleur.mjs'
-import { confirmationDuRetraitDeLImport, importDuControle, jugerLeRetrait, REFUS_DU_RETRAIT, RETRAIT_D_UN_IMPORT_PREVU } from '../../src/lib/retraitDUnImport'
+import { confirmationDuRetraitDeLImport, importDuControle, importsDuReleve, jugerLeRetrait, REFUS_DU_RETRAIT, RETRAIT_D_UN_IMPORT_PREVU } from '../../src/lib/retraitDUnImport'
 import { lireLesCitationsDuRetrait, retirerLImportDuReleve } from '../../src/lib/retraitDUnImportLecture'
 import { relevesQuiNeTiennentPlus } from '../../src/lib/relevesQuiNeTiennentPlus'
-import { retirerLeMouvement } from '../../src/lib/remedeDuReleveLecture'
 import { argumentsDeLaPrecision } from '../../src/lib/banqueClient'
 import { gesteDuPaiementDeLaDetteReprise, PAIEMENT_DE_LA_DETTE_REPRISE_PREVU } from '../../src/lib/paiementDeLaDetteReprise'
 import { lireLaDetteReprise } from '../../src/lib/paiementDeLaDetteRepriseLecture'
@@ -1181,8 +1180,9 @@ async function anneeAvecUnRetrait(etiquette: string, d: string, P: string, S: st
     if (ajout.error || !ajout.data) verdict(`${etiquette} 8e. un mouvement du même nom, d’un autre import`, 'DÉFAUT', `l’insertion : ${ajout.error?.message ?? 'aucune ligne'}`)
     else {
       await retraitConfronte(`${etiquette} 8e. « Retirer cet import » : un mouvement de son nom entré par un autre import, en août`, d, kFaux.id, 'unHors', libelleS)
-      const r = await retirerLeMouvement(d, ajout.data as never)
-      attendu(`${etiquette} 8e. ce mouvement retiré par « Retirer ce mouvement »`, r.error === null && r.data !== null, r.error?.message ?? 'aucune ligne')
+      // Le remède que le refus dit (RETRAITIMPORT-Q6 (A)) : l'import d'août, sur sa ligne de la carte, retiré seul par son lot.
+      const lot = lire(d).lignes.find((x) => x.id === (ajout.data as { id: string }).id)!.created_at
+      await retraitDuLotConfronte(`${etiquette} 8e. « Retirer cet import » de l’import d’août, par son lot : lui seul part, mai reste`, d, S, mai.nom, lot, libelleS)
     }
   }
   {
@@ -1225,6 +1225,34 @@ async function anneeAvecUnRetrait(etiquette: string, d: string, P: string, S: st
   return true
 }
 
+/** « Retirer cet import » sur le LOT `lot` (un import sans contrôle : l'instant d'insertion de ses mouvements, RETRAITIMPORT-Q6 (A))
+ *  du nom `nom` sous le compte `compte`, comme la carte : la ligne de la carte (`importsDuReleve`), le jugement avant le clic, puis la
+ *  fonction ; le lot seul part — le contrôle du même nom et ses mouvements restent —, la trace dit l'instant du lot. */
+async function retraitDuLotConfronte(geste: string, d: string, compte: string, nom: string, lot: string, libelleDuCompte: string) {
+  const lu = lire(d)
+  const imp = importsDuReleve(lu.controles, lu.lignes).find((i) => i.controle === null && i.compte_bancaire_id === compte && i.source_fichier === nom && i.lot === lot)
+  if (!imp) { verdict(geste, 'DÉFAUT', 'la carte ne liste pas ce lot sur sa ligne'); return false }
+  const ids = lu.lignes.filter((x) => x.compte_bancaire_id === compte && x.source_fichier === nom && x.created_at === lot).map((x) => x.id)
+  const restent = lu.lignes.filter((x) => x.compte_bancaire_id === compte && x.source_fichier === nom && x.created_at !== lot).map((x) => x.id)
+  const controle = lu.controles.find((x) => x.compte_bancaire_id === compte && x.source_fichier === nom)?.id ?? null
+  brancherLaPoche(adresse!, CHEF)
+  const citations = await lireLesCitationsDuRetrait(d, ids)
+  if (citations === null) { verdict(geste, 'DÉFAUT', 'ce qui cite les mouvements ne se lit pas en entier'); return false }
+  const juge = jugerLeRetrait(imp, { controles: lu.controles, lignes: lu.lignes, frontiere: frontiereDeValidation(valides(lu)) }, citations)
+  brancherLaPoche(adresse!, CHEF)
+  const base = juge.refus === null ? await retirerLImportDuReleve(d, juge) : null
+  const apres = lire(d)
+  const trace = requete(`select count(*) from retraits_d_imports_de_releve where dossier_id = '${d}' and source_fichier = ${lit(nom)}
+    and controle_cree_le is null and lot_importe_le = ${lit(lot)}::timestamptz and mouvements = ${ids.length} and imports = 1 and retire_par = '${CHEF}'`)
+  const parti = base !== null && base.error === null && base.data?.mouvements === ids.length
+    && !apres.lignes.some((x) => ids.includes(x.id)) && restent.every((id) => apres.lignes.some((x) => x.id === id))
+    && (controle === null || apres.controles.some((x) => x.id === controle)) && trace === '1'
+  console.log(`    la confirmation : « ${confirmationDuRetraitDeLImport(juge, libelleDuCompte).replaceAll('\n', ' ')} »`)
+  attendu(geste, parti, `écran : offert, ${juge.mouvements.length} mouvement(s) ; base : ${JSON.stringify(base?.data)} ; trace ${trace}`,
+    `écran : ${juge.refus ?? 'offert'} ; base : ${base === null ? 'non appelée' : base.error ? `${base.error.code} ${base.error.message}` : JSON.stringify(base.data)} ; trace ${trace}`)
+  return parti
+}
+
 /** B4 bis : les deux refus que l'année ne provoque pas — un relevé de la connexion bancaire, un contrôle sans nom de fichier —, dans
  *  un dossier à un compte ; l'état posé en superutilisateur (la connexion bancaire écrit par son Edge Function ; un contrôle sans nom
  *  n'est plus écrit par l'import d'aujourd'hui), le jugement et le refus par l'application et la base. */
@@ -1250,9 +1278,9 @@ async function casLimitesDuRetrait() {
   if (autres.error || autres.data.length !== 2) verdict('B4 bis 5. deux mouvements du même nom, d’un autre import', 'DÉFAUT', autres.error?.message ?? 'pas deux lignes')
   else {
     await retraitConfronte('B4 bis 5. « Retirer cet import » : deux mouvements de son nom entrés par un autre import, en juin', d, k.id, 'plusieursHors', 'Compte courant')
-    let retires = 0
-    for (const l of autres.data) if ((await retirerLeMouvement(d, l as never)).data !== null) retires++
-    attendu('B4 bis 5. ces deux mouvements retirés un à un', retires === 2, `${retires} retiré(s)`)
+    // Le remède que le refus dit (RETRAITIMPORT-Q6 (A)) : l'import de juin, sur sa ligne de la carte, retiré d'un geste par son lot.
+    const lot = lire(d).lignes.find((x) => x.id === autres.data[0].id)!.created_at
+    await retraitDuLotConfronte('B4 bis 5. « Retirer cet import » de l’import de juin, par son lot : ses deux mouvements partent, mars reste', d, P, nom, lot, 'Compte courant')
   }
   {
     const ls = deMars()
@@ -1296,7 +1324,7 @@ if (joue('B')) await deuxComptes('B. DEUX COMPTES, LE SECOND AU 512 PROPRE DEPUI
 if (joue('B2')) await deuxComptes('B2. L’ORDRE TARDIF : LE 512 PROPRE DEMANDÉ APRÈS LES RELEVÉS DE 2025', 'tardif')
 if (joue('B3')) await deuxComptes('B3. UN SECOND COMPTE CLOS LE 30/06/2025', 'clos')
 if (joue('B4')) {
-  if (requete(`select to_regprocedure('public.retirer_import_de_releve(uuid, uuid, text, uuid, date, date, integer)') is not null`) === 't') {
+  if (requete(`select to_regprocedure('public.retirer_import_de_releve(uuid, uuid, text, uuid, timestamptz, date, date, integer)') is not null`) === 't') {
     await deuxComptes('B4. UN RELEVÉ DE MAI 2026 IMPORTÉ SOUS LE MAUVAIS COMPTE, RETIRÉ (LA PRÉPARÉE N° 128) PUIS RÉIMPORTÉ', 'retrait')
     await casLimitesDuRetrait()
   } else verdict('B4. le retrait d’un import (la préparée n° 128)', 'DIT', 'la préparée n° 128 n’est pas en base : B4 ne se joue pas')

@@ -536,13 +536,14 @@ vi.mock('../../lib/supabase', async () => {
   function rpc(nom: string, args: Record<string, unknown>) {
     faux.rpcs.push({ nom, args })
     // IMPORT-COMPTE-Q1 et Q2 (A), la préparée n° 128 : les mouvements du compte qui portent le nom, et le contrôle s'il y en a un,
-    // retirés, la trace rendue.
+    // retirés, la trace rendue ; sans contrôle, ceux du seul lot désigné (l'instant de leur insertion, RETRAITIMPORT-Q6 (A)).
     if (nom === 'retirer_import_de_releve') {
       const k = args.p_controle_id === null ? null : (faux.controlesReleves ?? []).find((c) => c.id === args.p_controle_id)
       if (k === undefined || (k !== null && (k.compte_bancaire_id !== args.p_compte_bancaire_id || k.source_fichier !== args.p_source_fichier))) {
         return Promise.resolve({ data: null, error: { code: '23514', message: 'Ce relevé n\'est plus celui que vous avez lu.' } })
       }
-      const retires = faux.lignes.filter((l) => l.compte_bancaire_id === args.p_compte_bancaire_id && l.source_fichier === args.p_source_fichier)
+      const retires = faux.lignes.filter((l) => l.compte_bancaire_id === args.p_compte_bancaire_id && l.source_fichier === args.p_source_fichier
+        && (k !== null || l.created_at === args.p_lot))
       faux.lignes = faux.lignes.filter((l) => !retires.includes(l))
       if (k !== null) faux.controlesReleves = (faux.controlesReleves ?? []).filter((c) => c.id !== k.id)
       return Promise.resolve({ data: { retrait: 'trace-1', mouvements: retires.length }, error: null })
@@ -10064,7 +10065,7 @@ describe('IMPORT-COMPTE-Q1 — « Relevés importés » et le retrait d’un imp
     const bouton = await screen.findByRole('button', { name: 'Retirer cet import' })
     await act(async () => { bouton.click() })
     await waitFor(() => expect(faux.rpcs.filter((r) => r.nom === 'retirer_import_de_releve')).toEqual([{ nom: 'retirer_import_de_releve', args: {
-      p_dossier_id: 'dossier-de-test', p_compte_bancaire_id: 'cb-s', p_source_fichier: 'releve-juin.csv', p_controle_id: 'k-juin',
+      p_dossier_id: 'dossier-de-test', p_compte_bancaire_id: 'cb-s', p_source_fichier: 'releve-juin.csv', p_controle_id: 'k-juin', p_lot: null,
       p_periode_debut_lue: '2025-06-02', p_periode_fin_lue: '2025-06-05', p_mouvements_lus: 2,
     } }]))
     expect(await screen.findByText(/^Import retiré : « releve-juin\.csv » et 2 mouvements ne sont plus sous le compte « Compte pro bis »/)).toBeTruthy()
@@ -10087,7 +10088,7 @@ describe('IMPORT-COMPTE-Q1 — « Relevés importés » et le retrait d’un imp
     await act(async () => { bouton.click() })
     await waitFor(() => expect(faux.rpcs.filter((r) => r.nom === 'retirer_import_de_releve')).toEqual([{ nom: 'retirer_import_de_releve', args: {
       p_dossier_id: 'dossier-de-test', p_compte_bancaire_id: 'cb-s', p_source_fichier: 'releve-juin.csv', p_controle_id: null,
-      p_periode_debut_lue: '2025-06-02', p_periode_fin_lue: '2025-06-05', p_mouvements_lus: 2,
+      p_lot: '2025-07-01T08:00:00Z', p_periode_debut_lue: '2025-06-02', p_periode_fin_lue: '2025-06-05', p_mouvements_lus: 2,
     } }]))
     expect(await screen.findByText(/^Import retiré : « releve-juin\.csv » et 2 mouvements ne sont plus sous le compte « Compte pro bis »/)).toBeTruthy()
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Retirer cet import' })).toBeNull())

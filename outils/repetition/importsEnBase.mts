@@ -455,7 +455,7 @@ console.log('\n6. Deux comptes : aucun par défaut, la fin d’identifiant d’u
   // qui cite ses mouvements lu comme au clic), le contrôle et ses mouvements d'un seul geste, la trace écrite ; un second appel sur
   // la même lecture refusé ; puis le même fichier sous le bon compte, SANS le renommer. Sans elle, le chemin d'aujourd'hui : le
   // mouvement retiré un à un (`retirerLeMouvement`), le contrôle qui reste, et la phrase qui dit de renommer le fichier.
-  const avecLaPreparee = requete(`select to_regprocedure('public.retirer_import_de_releve(uuid, uuid, text, uuid, date, date, integer)') is not null`) === 't'
+  const avecLaPreparee = requete(`select to_regprocedure('public.retirer_import_de_releve(uuid, uuid, text, uuid, timestamptz, date, date, integer)') is not null`) === 't'
   brancherLaPoche(adresse!, CHEF)
   if (avecLaPreparee) {
     /** « Retirer cet import » du fichier `nom` sous le second compte, comme la carte : jugé avant le clic (ce qui cite ses mouvements

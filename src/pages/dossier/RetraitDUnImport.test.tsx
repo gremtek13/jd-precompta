@@ -5,8 +5,8 @@ import type { LectureDesComptes } from '../../lib/importParCompte'
 import type { ControleReleveBancaire, LigneBancaire } from '../../lib/types'
 import { RetraitDUnImport } from './RetraitDUnImport'
 
-// IMPORT-COMPTE-Q1 et Q2 (A), préparée le 25/12/2026, étendue le 28/12/2026 à l'import sans contrôle (lib/retraitDUnImport.ts, la
-// préparée n° 128) : la carte « Relevés importés » de
+// IMPORT-COMPTE-Q1 et Q2 (A), préparée le 25/12/2026, étendue le 28/12/2026 à l'import sans contrôle, désigné par son lot
+// (RETRAITIMPORT-Q6 (A) ; lib/retraitDUnImport.ts, la préparée n° 128) : la carte « Relevés importés » de
 // l'onglet Banque, que l'onglet ne monte que drapeau levé (BanqueTab.test.tsx joue les deux états). Ce que l'écran garde et qu'aucun
 // calcul pur ne voit : aucun geste sur une lecture partielle, le refus dit avant le clic, ce qui cite les mouvements lu au clic pour
 // eux seuls, la confirmation qui nomme, le verrou (deux clics dans le même `act`), ce que la fonction reçoit, ses refus et la
@@ -130,14 +130,14 @@ describe('RetraitDUnImport — « Relevés importés » et « Retirer cet import
     // « x.csv » importé sans ses soldes sous le compte épargne ; « r.csv » contrôlé sous le compte courant, son mouvement rapproché.
     const onRelire = rendre({ controles: [R] })
     expect(texte(screen.getByText(/^Relevés importés/))).toBe('Relevés importés (2)')
-    expect(texte(ligneDe('x.csv'))).toMatch(/^« x\.csv », compte « Compte épargne », importé sans contrôle de solde, du 05\/03\/2025 au 10\/03\/2025 — 2 mouvements, -140,00 € en tout/)
+    expect(texte(ligneDe('x.csv'))).toMatch(/^« x\.csv », compte « Compte épargne », importé sans contrôle de solde le 01\/04\/2026 à 12:00, du 05\/03\/2025 au 10\/03\/2025 — 2 mouvements, -140,00 € en tout/)
     const bouton = within(ligneDe('x.csv')).getByRole('button', { name: 'Retirer cet import' })
     await act(async () => { fireEvent.click(bouton); fireEvent.click(bouton) })
     expect(new Set(faux.lus.map(([, ...ids]) => ids.join(',')))).toEqual(new Set(['a1,a2']))
     const question = String(confirmation.mock.calls[0][0]).replace(/[\u00a0\u202f]/g, ' ')
-    expect(question).toContain('Cet import a été fait sans contrôle de solde : ses 2 mouvements, datés du 05/03/2025 au 10/03/2025, -140,00 € en tout seront retirés du dossier.')
+    expect(question).toContain('Cet import a été fait sans contrôle de solde, le 01/04/2026 à 12:00 : ses 2 mouvements, datés du 05/03/2025 au 10/03/2025, -140,00 € en tout seront retirés du dossier.')
     expect(faux.rpcs).toEqual([{ nom: 'retirer_import_de_releve', args: {
-      p_dossier_id: 'dossier-1', p_compte_bancaire_id: 'cb-s', p_source_fichier: 'x.csv', p_controle_id: null,
+      p_dossier_id: 'dossier-1', p_compte_bancaire_id: 'cb-s', p_source_fichier: 'x.csv', p_controle_id: null, p_lot: '2026-04-01T10:00:00Z',
       p_periode_debut_lue: '2025-03-05', p_periode_fin_lue: '2025-03-10', p_mouvements_lus: 2,
     } }])
     expect(texte(screen.getByRole('status'))).toBe('Import retiré : « x.csv » et 2 mouvements ne sont plus sous le compte « Compte épargne ». '
@@ -151,12 +151,47 @@ describe('RetraitDUnImport — « Relevés importés » et « Retirer cet import
     rendre({ controles: [] })
     expect(texte(screen.getByText(/^Relevés importés/))).toBe('Relevés importés (2)')
     expect(within(ligneDe('x.csv')).getByRole('button', { name: 'Retirer cet import' })).toBeTruthy()
-    expect(texte(ligneDe('r.csv'))).toMatch(/^« r\.csv », compte « Compte courant », importé sans contrôle de solde, le 05\/03\/2025 — 1 mouvement, -100,00 € en tout/)
+    expect(texte(ligneDe('r.csv'))).toMatch(/^« r\.csv », compte « Compte courant », importé sans contrôle de solde le 01\/04\/2026 à 12:00, le 05\/03\/2025 — 1 mouvement, -100,00 € en tout/)
     expect(within(ligneDe('r.csv')).queryByRole('button')).toBeNull()
     // Un mouvement sans nom de fichier n'est d'aucun import : rien à retirer, aucune carte.
     document.body.innerHTML = ''
     rendre({ controles: [], lignes: [ligne('n1', { source_fichier: null })] })
     expect(screen.queryByText(/Relevés importés/)).toBeNull()
+  })
+
+  it('RETRAITIMPORT-Q6 (A) : deux imports sans soldes d’un même nom, chacun sur sa ligne, chacun retiré seul — par son lot', async () => {
+    const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    // « x.csv » de mars (a1, a2) et « x.csv » d'avril (b6), importés sans leurs soldes sous le compte épargne, à deux instants.
+    const avril = ligne('b6', { date: '2025-04-10', montant: -30, created_at: '2026-04-15T08:30:00.000001+00:00' })
+    faux.reponse = { data: { retrait: 'trace-2', mouvements: 1 }, error: null }
+    rendre({ controles: [R], lignes: [...LIGNES, avril] })
+    expect(texte(screen.getByText(/^Relevés importés/))).toBe('Relevés importés (3)')
+    const lignesDeX = within(screen.getByRole('list', { name: 'Relevés importés' })).getAllByRole('listitem').filter((li) => texte(li).startsWith('« x.csv »'))
+    expect(lignesDeX.map(texte).map((t) => t.replace(/ Retirer cet import$/, ''))).toEqual([
+      '« x.csv », compte « Compte épargne », importé sans contrôle de solde le 01/04/2026 à 12:00, du 05/03/2025 au 10/03/2025 — 2 mouvements, -140,00 € en tout',
+      '« x.csv », compte « Compte épargne », importé sans contrôle de solde le 15/04/2026 à 10:30, le 10/04/2025 — 1 mouvement, -30,00 € en tout',
+    ])
+    await act(async () => { fireEvent.click(within(lignesDeX[1]).getByRole('button', { name: 'Retirer cet import' })) })
+    // Ce qui cite le seul mouvement d'avril ; la confirmation ne dit pas que tous partent, mais que le nom reste pris.
+    expect(new Set(faux.lus.map(([, ...ids]) => ids.join(',')))).toEqual(new Set(['b6']))
+    const question = String(confirmation.mock.calls[0][0]).replace(/[\u00a0\u202f]/g, ' ')
+    expect(question).not.toContain('tous partent')
+    expect(question).toContain('D’autres imports de ce nom restent sous ce compte, chacun sur sa ligne de cette carte')
+    expect(faux.rpcs).toEqual([{ nom: 'retirer_import_de_releve', args: {
+      p_dossier_id: 'dossier-1', p_compte_bancaire_id: 'cb-s', p_source_fichier: 'x.csv', p_controle_id: null,
+      p_lot: '2026-04-15T08:30:00.000001+00:00', p_periode_debut_lue: '2025-04-10', p_periode_fin_lue: '2025-04-10', p_mouvements_lus: 1,
+    } }])
+    expect(texte(screen.getByRole('status'))).toBe('Import retiré : « x.csv » et 1 mouvement ne sont plus sous le compte « Compte épargne ». '
+      + 'D’autres imports de ce nom y restent : le fichier ne s’importera sous le bon compte qu’une fois retirés eux aussi.')
+  })
+
+  it('RETRAITIMPORT-Q6 (A) : le relevé de mars contrôlé, retenu par l’import d’avril du même nom, dit le remède ; l’import d’avril a sa ligne', () => {
+    rendre({ controles: [X], lignes: [...LIGNES.slice(0, 2), ligne('b6', { date: '2025-04-10', montant: -30, created_at: '2026-04-15T08:30:00Z' })] })
+    expect(texte(ligneDe('x.csv'))).toContain('Retirez d’abord l’import de ce mouvement, sa ligne dans cette carte, puis celui-ci.')
+    const lignesDeX = within(screen.getByRole('list', { name: 'Relevés importés' })).getAllByRole('listitem').filter((li) => texte(li).startsWith('« x.csv »'))
+    expect(lignesDeX).toHaveLength(2)
+    expect(texte(lignesDeX[1])).toMatch(/importé sans contrôle de solde le 15\/04\/2026 à 10:30, le 10\/04\/2025 — 1 mouvement/)
+    expect(within(lignesDeX[1]).getByRole('button', { name: 'Retirer cet import' })).toBeTruthy()
   })
 
   it('le clic lit ce qui cite ses seuls mouvements, confirme en nommant, appelle la fonction avec ce qu’il a lu, puis relit', async () => {
@@ -174,7 +209,7 @@ describe('RetraitDUnImport — « Relevés importés » et « Retirer cet import
     expect(question).toContain('(du 01/03/2025 au 31/03/2025, solde d’ouverture 1 000,00 €, de clôture 860,00 €) et ses 2 mouvements, '
       + 'datés du 05/03/2025 au 10/03/2025, -140,00 € en tout seront retirés du dossier.')
     expect(faux.rpcs).toEqual([{ nom: 'retirer_import_de_releve', args: {
-      p_dossier_id: 'dossier-1', p_compte_bancaire_id: 'cb-s', p_source_fichier: 'x.csv', p_controle_id: 'k-x', p_periode_debut_lue: '2025-03-01',
+      p_dossier_id: 'dossier-1', p_compte_bancaire_id: 'cb-s', p_source_fichier: 'x.csv', p_controle_id: 'k-x', p_lot: null, p_periode_debut_lue: '2025-03-01',
       p_periode_fin_lue: '2025-03-31', p_mouvements_lus: 2,
     } }])
     expect(texte(screen.getByRole('status'))).toBe('Import retiré : « x.csv » et 2 mouvements ne sont plus sous le compte « Compte épargne ». '

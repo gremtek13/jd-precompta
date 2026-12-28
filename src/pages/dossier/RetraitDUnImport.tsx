@@ -10,11 +10,11 @@ import { lireLesCitationsDuRetrait, retirerLImportDuReleve } from '../../lib/ret
 import type { ControleReleveBancaire, LigneBancaire } from '../../lib/types'
 import { typo } from '../../lib/typographie'
 
-// « RELEVÉS IMPORTÉS » ET « RETIRER CET IMPORT » (IMPORT-COMPTE-Q1 et Q2 (A) ; lib/retraitDUnImport.ts, la préparée n° 128) : dans
-// l'onglet Banque, chaque relevé importé du dossier, avec ou sans contrôle de solde (`importsDuReleve`) — son fichier, son compte,
-// sa période ou les jours de ses mouvements, ses mouvements — et le retrait de ses mouvements et de son contrôle s'il en a un, d'un
-// seul geste, pour un relevé importé sous le mauvais compte. Le cabinet seul (l'onglet Banque est le sien ; la fonction refuse le
-// client).
+// « RELEVÉS IMPORTÉS » ET « RETIRER CET IMPORT » (IMPORT-COMPTE-Q1 et Q2, RETRAITIMPORT-Q6 (A) ; lib/retraitDUnImport.ts, la
+// préparée n° 128) : dans l'onglet Banque, chaque relevé importé du dossier, avec ou sans contrôle de solde (`importsDuReleve` :
+// sans contrôle, chaque lot — un import, au jour et à l'heure où il est entré), son fichier, son compte, sa période ou les jours de
+// ses mouvements, ses mouvements — et le retrait de ses mouvements et de son contrôle s'il en a un, d'un seul geste, pour un relevé
+// importé sous le mauvais compte. Le cabinet seul (l'onglet Banque est le sien ; la fonction refuse le client).
 //
 // Le jugement d'avant le clic (`jugerLeRetrait`) part du relevé et des contrôles LUS EN ENTIER : lus en partie, pas encore revenus,
 // ou les comptes illisibles, la carte le dit et n'offre aucun geste — et n'affirme pas qu'il n'y a aucun import. Ce qui cite les
@@ -53,8 +53,9 @@ export function RetraitDUnImport({ dossierId, controles, lignes, lignesIncomplet
     if (lecture === null) return []
     return importsDuReleve(lecture.controles, lecture.lignes).map((imp) => jugerLeRetrait(imp, lecture, null))
   }, [lecture])
-  // Un import : son contrôle, ou sans lui son compte et son nom.
-  const cleDe = (r: Retrait<ControleReleveBancaire, LigneBancaire>) => r.controle?.id ?? JSON.stringify([r.compte_bancaire_id, r.source_fichier])
+  // Un import : son contrôle, ou sans lui son compte, son nom et son lot.
+  const cleDe = (r: Retrait<ControleReleveBancaire, LigneBancaire>) =>
+    r.controle?.id ?? JSON.stringify([r.compte_bancaire_id, r.source_fichier, r.lot])
 
   async function retirer(r: Retrait<ControleReleveBancaire, LigneBancaire>, compte: string) {
     if (verrouDuRetrait.current || enRelecture || lecture === null) return
@@ -80,7 +81,9 @@ export function RetraitDUnImport({ dossierId, controles, lignes, lignesIncomplet
           ?? `L’import n’a pas été retiré : ${messageErreur(error, 'la base n’a rendu aucune trace du retrait')}`)
       } else {
         setMessage(`Import retiré : « ${juge.source_fichier ?? ''} » et ${accorder(data.mouvements, 'mouvement')} ne sont plus `
-          + `sous le compte « ${compte} ». Le fichier peut s’importer sous le bon compte.`)
+          + `sous le compte « ${compte} ». ${juge.nomEncorePris
+            ? 'D’autres imports de ce nom y restent : le fichier ne s’importera sous le bon compte qu’une fois retirés eux aussi.'
+            : 'Le fichier peut s’importer sous le bon compte.'}`)
       }
       await onRelire()
     } finally {
@@ -109,10 +112,12 @@ export function RetraitDUnImport({ dossierId, controles, lignes, lignesIncomplet
           <span className="muted"> — retirer un relevé importé sous le mauvais compte</span>
         </summary>
         <p className="muted">
-          Chaque relevé importé, avec ses soldes ou sans : son fichier, sa période (ou les jours de ses mouvements) et ses mouvements.
-          « Retirer cet import » retire ses mouvements, et son contrôle de solde s’il en a un, d’un seul geste — le nom du fichier
-          redevient libre, et le même relevé peut s’importer sous le bon compte. Seul se retire un relevé dont aucun mouvement n’est
-          rapproché, classé ou écrit, hors d’un exercice validé, et dont le retrait ne fait pas cesser de tenir un autre relevé du compte.
+          Chaque relevé importé, avec ses soldes ou sans : son fichier, sa période (sans ses soldes, le jour et l’heure de son import,
+          puis les jours de ses mouvements) et ses mouvements. « Retirer cet import » retire ses mouvements, et son contrôle de solde
+          s’il en a un, d’un seul geste ; un fichier du même nom importé plusieurs fois sans ses soldes se retire import par import.
+          Une fois retirés tous les imports d’un nom sous ce compte, le nom du fichier redevient libre, et le même relevé peut
+          s’importer sous le bon compte. Seul se retire un relevé dont aucun mouvement n’est rapproché, classé ou écrit, hors d’un
+          exercice validé, et dont le retrait ne fait pas cesser de tenir un autre relevé du compte.
         </p>
         {sansGeste !== null
           ? <p className="muted">{typo(sansGeste)}</p>
