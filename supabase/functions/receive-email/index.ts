@@ -250,9 +250,10 @@ function enTetesDeLaLecture(cleSecrete: string, dossierId: string): Record<strin
 //
 // LA LECTURE BORNÉE PAR LE BUDGET DE LA RÉCEPTION (relecture adverse du 12/12/2026) : l'appel n'avait aucun délai, et une lecture
 // longue menait la réception jusqu'au mur de la plateforme, qui la coupe sans réponse. Il s'abandonne à `delaiMs` (ce qui reste
-// avant `MARGE_APRES_LA_LECTURE_MS`, voir le budget plus bas) : la pièce jointe se dépose alors SANS lecture, comme au-delà du
-// plafond (RECEP-Q1) — elle ne se perd pas, et la relecture groupée du cabinet la lit. La minuterie passe par `setTimeout`, que
-// le harnais des contrats sait rendre immédiate.
+// avant `MARGE_APRES_LA_LECTURE_MS`, voir le budget plus bas) : rien ne se dépose alors, comme sur une panne passagère
+// (RECEP-BUDGET-Q1 (A), réponse du cabinet du 28/12/2026 ; la pièce jointe se déposait sans lecture, et la photo d'un bordereau
+// entrait) — la réception rend 503, Resend rejoue, et à la dernière tentative la pièce jointe se consigne en dépôt échoué. La
+// minuterie passe par `setTimeout`, que le harnais des contrats sait rendre immédiate.
 //
 // LE NUMÉRO DE SÉCURITÉ SOCIALE LU (PATIENT-DOC-Q1 (A), préparé le 24/12/2026) : extract-piece, sa constante levée, refuse en 422
 // `numero_de_securite_sociale` le document dont la lecture porte un numéro à clé juste. Le code se reconnaît ici quelle que soit
@@ -265,7 +266,8 @@ function enTetesDeLaLecture(cleSecrete: string, dossierId: string): Record<strin
 // un 500 qu'extract-piece marque `lecture_passagere` (Textract ou S3 en panne ou au débit dépassé), un 429 qui n'est pas le
 // plafond des pages — rend `passagere` : rien ne se dépose, la réception rend 503 et Resend rejoue l'e-mail ; à la dernière
 // tentative, la pièce jointe se consigne en dépôt échoué (`echecPassager`). Le plafond atteint (le 429 `plafond_des_pages`)
-// reste un dépôt sans lecture, comme tout refus définitif (un document que Textract ne lira jamais, une lecture trop longue).
+// reste un dépôt sans lecture, comme tout refus définitif (un document que Textract ne lira jamais). Le temps qui manque à la
+// lecture — trop peu pour la lancer, ou la lecture abandonnée à l'échéance — suit le chemin de la panne (RECEP-BUDGET-Q1 (A)).
 // Les deux codes sont ceux d'extract-piece (receiveEmailLecturePassagere.test.ts les confronte).
 const CODE_DE_LA_LECTURE_PASSAGERE = "lecture_passagere"
 const CODE_DU_PLAFOND_DES_PAGES = "plafond_des_pages"
@@ -322,7 +324,7 @@ async function classifierEtExtraire(
     return (result as { error?: unknown }).error ? { etat: "ratee" } : { etat: "lue", extraction: result as ExtractionPiece }
   } catch (err) {
     if (abandon.signal.aborted) {
-      console.error(`[receive-email] lecture abandonnée après ${Math.round(delaiMs / 1000)} s (budget de la réception) : pièce jointe déposée sans lecture`)
+      console.error(`[receive-email] lecture abandonnée après ${Math.round(delaiMs / 1000)} s (budget de la réception) : rien de déposé, l'e-mail se rejouera`)
       return { etat: "abandonnee" }
     }
     // extract-piece injoignable (le réseau, la plateforme) : une panne passagère, rien de déposé (RECEP-PASSAGER-Q1 (A)).
@@ -1939,7 +1941,9 @@ const OCTETS_DECOMPRESSES_MAX = 48 * 1024 * 1024
 //   - le téléchargement s'abandonne à `DELAI_DU_TELECHARGEMENT_MS` (un dépôt échoué, consigné, comme un téléchargement qui lève) ;
 //   - la lecture s'abandonne quand il ne reste plus que `MARGE_APRES_LA_LECTURE_MS` avant le mur — de quoi déposer 20 Mio, insérer
 //     la ligne, garder le texte, achever les réservations et répondre —, et ne part pas s'il reste moins de `LECTURE_MINIMALE_MS` :
-//     la pièce jointe se dépose alors sans lecture, comme au-delà du plafond (RECEP-Q1).
+//     rien ne se dépose alors, comme sur une panne passagère de la lecture (RECEP-BUDGET-Q1 (A), 28/12/2026 : la pièce jointe se
+//     déposait sans lecture, comme au-delà du plafond, et la photo d'un bordereau entrait) — 503, Resend rejoue, et à la dernière
+//     tentative la pièce jointe se consigne en dépôt échoué (`echecPassager`).
 // Une pièce jointe engagée au dernier instant tient sous le mur : 80 s, plus 20 s de téléchargement, 1 s de lecture des PDF et
 // 15 s de lecture minimale, et la demande faite à Resend sous son délai de 4 s, laissent encore 5 s avant l'échéance des lectures
 // (125 s), puis 25 s. `receiveEmailBudget.test.ts` refait cette somme sur les constantes servies.
@@ -2387,7 +2391,7 @@ Deno.serve(async (req: Request) => {
   // Parmi elles, celles qu'une autre réception tient sans les avoir achevées : la réception rend 503, Resend rejouera.
   let nbPrisesNonAchevees = 0
   // LE BUDGET DE TEMPS (voir `ENGAGEMENT_MAX_MS`) : les pièces jointes laissées à un rejeu, et les lectures que le temps a
-  // retenues ou abandonnées (pièces déposées sans lecture).
+  // retenues ou abandonnées (rien de déposé : des échecs passagers, RECEP-BUDGET-Q1 (A)).
   let nbLaisseesAuRejeu = 0
   let nbSansLectureFauteDeTemps = 0
   // PATIENT-DOC-Q1 (A) : les pièces jointes refusées par extract-piece pour un numéro de sécurité sociale lu, écartées sans trace
@@ -2591,17 +2595,20 @@ Deno.serve(async (req: Request) => {
           nbSansLecture++
           lecture = { etat: "ratee" }
         } else if (echeanceDesLecturesMs - Date.now() < LECTURE_MINIMALE_MS) {
-          // Trop tard pour une lecture qui finisse avant l'échéance : rien n'est envoyé, la pièce jointe part sans lecture.
+          // Trop tard pour une lecture qui finisse avant l'échéance : rien n'est envoyé, et rien ne se dépose — le chemin d'une
+          // panne passagère (RECEP-BUDGET-Q1 (A)) : Resend rejoue, et à la dernière tentative un dépôt échoué.
           nbSansLectureFauteDeTemps++
-          lecture = { etat: "ratee" }
+          await echecPassager(fichier.id, octets)
+          continue
         } else {
           lectures++
           lecture = await classifierEtExtraire(bytes, supabaseUrl, cleSecrete, echeanceDesLecturesMs - Date.now(), dossier.id)
           if (lecture.etat === "abandonnee") nbSansLectureFauteDeTemps++
         }
       }
-      // Une panne passagère de la lecture (RECEP-PASSAGER-Q1 (A)) : rien ne se dépose, Resend rejoue.
-      if (lecture?.etat === "passagere") {
+      // Une panne passagère de la lecture (RECEP-PASSAGER-Q1 (A)), ou la lecture abandonnée faute de temps (RECEP-BUDGET-Q1 (A)) :
+      // rien ne se dépose, Resend rejoue.
+      if (lecture?.etat === "passagere" || lecture?.etat === "abandonnee") {
         await echecPassager(fichier.id, octets)
         continue
       }
@@ -2790,7 +2797,7 @@ Deno.serve(async (req: Request) => {
     console.warn(`[receive-email] numéro de sécurité sociale lu, pièces jointes de l'e-mail ${email_id} écartées sans trace (la raison n'est pas en base) : ${nbNumerosEcartesSansTrace}`)
   }
   if (nbSansLectureFauteDeTemps > 0) {
-    console.warn(`[receive-email] temps de lecture épuisé : ${nbSansLectureFauteDeTemps} pièce(s) jointe(s) de l'e-mail ${email_id}, déposée(s) sans lecture`)
+    console.warn(`[receive-email] temps de lecture épuisé : ${nbSansLectureFauteDeTemps} pièce(s) jointe(s) de l'e-mail ${email_id}, rien de déposé`)
   }
   console.log(`E-mail ${email_id} → dossier ${dossier.id} : ${nbImportees}/${fichiers.length} pièce(s) importée(s)`)
   // LA RÉCEPTION INACHEVÉE SE REJOUE (relecture adverse du 12/12/2026) : des pièces jointes laissées au rejeu par le budget, ou

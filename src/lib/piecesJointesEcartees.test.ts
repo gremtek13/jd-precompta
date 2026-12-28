@@ -293,7 +293,8 @@ describe('la table, la fonction qui l’écrit et l’écran disent la même cho
     // Depuis le 19/12/2026, un échec PASSAGER (`echecPassager`) ne se consigne qu'à la dernière tentative de Resend, sous le
     // poids qu'il reçoit : il compte ici sous `passager`, à la même règle du poids qu'un dépôt échoué. Depuis RECEP-PASSAGER-Q1 (A)
     // (27/12/2026), deux de plus après le doublon, au poids lu : le compte des lectures du jour illisible, puis la lecture
-    // qu'extract-piece dit passagère — rien ne se dépose, Resend rejoue.
+    // qu'extract-piece dit passagère — rien ne se dépose, Resend rejoue. Depuis RECEP-BUDGET-Q1 (A) (28/12/2026), une de plus entre
+    // elles, au poids lu : trop peu de temps pour lancer la lecture, le même chemin (la lecture abandonnée rejoint celui de la panne).
     const appels = [...RECEIVE_EMAIL.matchAll(
       /(?:noterLaPieceJointeEcartee\(supabase, dossier\.id, email_id, fichier\.id, "(\w+)"|echecPassager\(fichier\.id()), ([\w.]+)\)/g)]
       .map((m) => Object.assign(m, { 1: m[1] ?? 'passager' }))
@@ -302,7 +303,7 @@ describe('la table, la fonction qui l’écrit et l’écran disent la même cho
     expect(appels.map((m) => `${m[1]}:${m[3]}`)).toEqual([
       'passager:null', 'depot:null', 'passager:null', 'passager:null', 'depot:null',
       'taille:octets', 'vide:0', 'format:bytes.byteLength', 'bordereau:bytes.byteLength',
-      'passager:octets', 'passager:octets', 'passager:octets',
+      'passager:octets', 'passager:octets', 'passager:octets', 'passager:octets',
       'bordereau:bytes.byteLength', 'numero_de_securite_sociale:bytes.byteLength', 'passager:octets',
       'depot:octets', 'passager:octets', 'depot:octets', 'passager:octets',
     ])

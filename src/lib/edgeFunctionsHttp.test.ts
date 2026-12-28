@@ -9,7 +9,7 @@ import {
   RECEPTION_SANS_LE_NOM_DANS_LA_CLE, RECEPTION_SANS_REPONSE_DE_LA_BASE,
   SCENARIOS_RECEPTION_SOUS_L_AUTEUR, jugerScenario, LECTURES_AU_BORD, LECTURES_AU_PLAFOND, LECTURES_DES_TROIS_SOURCES, LECTURES_HORS_DU_COMPTE,
   LECTURES_ILLISIBLES, LECTURE_EN_PANNE, LECTURE_EN_PANNE_A_LA_DERNIERE, LECTURE_AU_DEBIT, LECTURE_INJOIGNABLE, LECTURE_REFUS_DEFINITIF,
-  PLAFOND_DES_PAGES_A_LA_RECEPTION, TEXTRACT_AU_DEBIT, LECTURE_DU_DOSSIER_TOMBEE, RECEPTION_AU_BUDGET, LECTURE_ABANDONNEE, LECTURE_TROP_TARD, PRISE_NON_ACHEVEE, PRISE_ACHEVEE,
+  PLAFOND_DES_PAGES_A_LA_RECEPTION, TEXTRACT_AU_DEBIT, LECTURE_DU_DOSSIER_TOMBEE, RECEPTION_AU_BUDGET, LECTURE_ABANDONNEE, LECTURE_ABANDONNEE_A_LA_DERNIERE, LECTURE_TROP_TARD, LECTURE_TROP_TARD_A_LA_DERNIERE, PRISE_NON_ACHEVEE, PRISE_ACHEVEE,
   ETAT_DE_LA_RESERVATION_ILLISIBLE, type ContratFonction, type Contexte,
   PIECE_JOINTE_AU_FLUX, PIECE_JOINTE_ANNONCEE, PIECE_JOINTE_AU_POIDS_MENTEUR, PIECE_JOINTE_A_LA_BORNE, RESEND_SANS_REPONSE,
   RELEVE_OFX_RECU, RELEVE_QIF_RECU, RELEVE_SOUS_SON_NOM_SEUL, RELEVE_SANS_SON_EXTENSION, RELEVE_AU_PLAFOND_DES_LECTURES,
@@ -659,7 +659,7 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   },
   {
     slug: 'receive-email', quoi: 'la panne passagère de la lecture déposée sans lecture',
-    remplacements: [['      if (lecture?.etat === "passagere") {\n        await echecPassager(fichier.id, octets)\n        continue\n      }\n', '']],
+    remplacements: [['      if (lecture?.etat === "passagere" || lecture?.etat === "abandonnee") {\n        await echecPassager(fichier.id, octets)\n        continue\n      }\n', '']],
     scenario: LECTURE_EN_PANNE,
   },
   {
@@ -689,7 +689,7 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   },
   {
     slug: 'receive-email', quoi: 'la panne de la lecture jamais consignée à la dernière tentative',
-    remplacements: [['      if (lecture?.etat === "passagere") {\n        await echecPassager(fichier.id, octets)\n', '      if (lecture?.etat === "passagere") {\n        echecsPassagers.add(fichier.id)\n']],
+    remplacements: [['      if (lecture?.etat === "passagere" || lecture?.etat === "abandonnee") {\n        await echecPassager(fichier.id, octets)\n', '      if (lecture?.etat === "passagere" || lecture?.etat === "abandonnee") {\n        echecsPassagers.add(fichier.id)\n']],
     scenario: LECTURE_EN_PANNE_A_LA_DERNIERE,
   },
   {
@@ -2111,6 +2111,27 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
     slug: 'receive-email', quoi: 'la lecture lancée sans plancher de temps',
     remplacements: [['        } else if (echeanceDesLecturesMs - Date.now() < LECTURE_MINIMALE_MS) {\n', '        } else if (false) {\n']],
     scenario: LECTURE_TROP_TARD,
+  },
+  // RECEP-BUDGET-Q1 (A), 28/12/2026 : le temps qui manque à la lecture ne dépose plus rien (la photo d'un bordereau entrait).
+  {
+    slug: 'receive-email', quoi: 'la lecture abandonnée faute de temps déposée sans lecture, comme hier',
+    remplacements: [['      if (lecture?.etat === "passagere" || lecture?.etat === "abandonnee") {\n', '      if (lecture?.etat === "passagere") {\n']],
+    scenario: LECTURE_ABANDONNEE,
+  },
+  {
+    slug: 'receive-email', quoi: 'la lecture abandonnée à la dernière tentative laissée au rejeu, qui ne viendra plus',
+    remplacements: [['      if (lecture?.etat === "passagere" || lecture?.etat === "abandonnee") {\n        await echecPassager(fichier.id, octets)\n', '      if (lecture?.etat === "passagere" || lecture?.etat === "abandonnee") {\n        echecsPassagers.add(fichier.id)\n']],
+    scenario: LECTURE_ABANDONNEE_A_LA_DERNIERE,
+  },
+  {
+    slug: 'receive-email', quoi: 'la pièce jointe sans le temps d’une lecture déposée sans lecture, comme hier',
+    remplacements: [['          nbSansLectureFauteDeTemps++\n          await echecPassager(fichier.id, octets)\n          continue\n', '          nbSansLectureFauteDeTemps++\n          lecture = { etat: "ratee" }\n']],
+    scenario: LECTURE_TROP_TARD,
+  },
+  {
+    slug: 'receive-email', quoi: 'la pièce jointe sans le temps d’une lecture, à la dernière tentative, ni déposée ni consignée',
+    remplacements: [['          nbSansLectureFauteDeTemps++\n          await echecPassager(fichier.id, octets)\n', '          nbSansLectureFauteDeTemps++\n          echecsPassagers.add(fichier.id)\n']],
+    scenario: LECTURE_TROP_TARD_A_LA_DERNIERE,
   },
   {
     slug: 'receive-email', quoi: 'la pièce jointe prise par une réception pas achevée sautée comme achevée — 200, perdue',
