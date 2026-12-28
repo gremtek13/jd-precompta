@@ -107,6 +107,13 @@ describe('la retraite affichée', () => {
     expect(texte).not.toMatch(/n’est pas compté/)
   })
 
+  it('dit la dispense non renseignée comme une hypothèse (CARMF-DISPENSE-Q2) : le complémentaire compté, la case sans effet sur les montants', () => {
+    const [texte] = hypothesesDeLaRetraite(estimation({ hypotheses: ['carmf-dispense-non-renseignee'] }), null)
+    expect(texte).toMatch(/^CARMF : la dispense du complémentaire n’est pas renseignée pour cet exercice/)
+    expect(texte).toMatch(/Dispensé ou non, l’estimation compte le complémentaire/)
+    expect(texte).toMatch(/La renseigner ne change aucun montant\.$/)
+  })
+
   it('dit l’année du début qui précède l’affiliation à la CARMF (RET2-Q3) : rien d’appelé, et pourquoi', () => {
     const [texte] = hypothesesDeLaRetraite(estimation({ hypotheses: ['carmf-annee-avant-l-affiliation'] }), null)
     expect(texte).toMatch(/^CARMF : rien n’est compté sur cet exercice/)
