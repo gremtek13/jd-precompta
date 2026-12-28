@@ -14,6 +14,12 @@ import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../../test/modeles'
 // brouillon (deux clics dans le même `act`) ; que la réécriture suit la mise à jour ; et qu'une réunion arrêtée entre ses
 // deux écritures se dit après la relecture, avec le geste qui la finit — jamais « réunies ».
 vi.mock('../../lib/supabase', async () => ({ supabase: (await import('../../test/cotisationsGestes')).supabaseFaux() }))
+// Le drapeau de la réunion en base (COURSES3-Q1, la préparée 192), joué dans ses deux états : baissé par défaut, comme en production.
+const drapeauDeLaReunion = vi.hoisted(() => ({ leve: false }))
+vi.mock('../../lib/reunionDesEcheancesEnBase', async (original) => {
+  const module = await original<typeof import('../../lib/reunionDesEcheancesEnBase')>()
+  return { ...module, get REUNION_DES_ECHEANCES_EN_BASE_PREVUE() { return drapeauDeLaReunion.leve } }
+})
 vi.mock('../../lib/extraction', async () => (await import('../../test/cotisationsGestes')).extractionFausse())
 
 const TRESORERIE: ModeleComptable = { mode: 'tresorerie', compteNotesDeFrais: '108000', plan: PLAN_PAR_DEFAUT, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT }
@@ -23,7 +29,7 @@ const monter = (valides: readonly number[] = []) => render(
 )
 
 beforeEach(() => { reinitialiser() })
-afterEach(() => { vi.restoreAllMocks() })
+afterEach(() => { vi.restoreAllMocks(); drapeauDeLaReunion.leve = false })
 
 const ligneDe = async (date: string) => (await screen.findByText(date)).closest('tr')!
 const fenetre = () => screen.getByRole('dialog')
@@ -514,5 +520,91 @@ describe('CotisationsTab — rattacher et détacher un avis', () => {
     expect(faux.misesAJour.map((m) => m.filtres)).toEqual([
       ['id=eq.doc-1', 'attached_to_cotisation_id=is.null'], ['id=eq.doc-1', 'attached_to_cotisation_id=eq.cot-1'],
     ])
+  })
+})
+
+describe('CotisationsTab — « Réunir » d’un seul tenant, en base (COURSES3-Q1, la préparée 192, drapeau levé)', () => {
+  // Les deux échéances telles que `select('*')` les rend : leurs onze colonnes, la description et la part comprises.
+  const decrite = { organisme: null, annee_payee: null, nature: null, part_regularisation: null, montant_autres_impots: null }
+  const mensualite = cotisation({ id: 'cot-1', echeance: '2026-03-20', montant_appele: 800, montant_csg_crds: 300, ...decrite })
+  const regularisation = cotisation({ id: 'cot-2', echeance: '2026-03-15', montant_appele: 1200, montant_csg_crds: 450, ...decrite })
+  const lue = (c: typeof mensualite) => ({
+    echeance: c.echeance, montant_appele: c.montant_appele, montant_verse: c.montant_verse, montant_csg_crds: c.montant_csg_crds,
+    previsionnel: c.previsionnel, paiement_personnel_le: c.paiement_personnel_le, ...decrite,
+  })
+  const reunie = { echeance: '2026-03-20', montant_appele: 2000, montant_verse: null, montant_csg_crds: 750, previsionnel: false, ...decrite }
+
+  async function reunirLesDeux() {
+    drapeauDeLaReunion.leve = true
+    faux.cotisations = [mensualite, regularisation]
+    faux.documents = [avis({ attached_to_cotisation_id: 'cot-2' })]
+    monter()
+    await cliquer(await ligneDe('20/03/2026'), 'Réunir…')
+    fireEvent.click(within(fenetre()).getByLabelText(new RegExp('^15/03/2026')))
+    await act(async () => { within(fenetre()).getByRole('button', { name: 'Réunir' }).click() })
+  }
+
+  it('un seul appel, les deux versions lues et la somme nommée ; ni mise à jour ni retrait du navigateur ; la liste relue', async () => {
+    await reunirLesDeux()
+    expect(faux.rpcs).toEqual([{ nom: 'reunir_echeances_de_cotisation', args: {
+      p_dossier_id: 'dossier-de-test', p_gardee_id: 'cot-1', p_retiree_id: 'cot-2',
+      p_gardee_lue: lue(mensualite), p_retiree_lue: lue(regularisation), p_reunie: reunie,
+    } }])
+    expect(faux.misesAJour).toEqual([])
+    await waitFor(() => expect(screen.queryByText('15/03/2026')).toBeNull())
+    expect((await ligneDe('20/03/2026')).querySelector('[data-libelle="Appelé"]')?.textContent).toBe(formatMoney(2000))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByText(/Réunion inachevée|Rien n’a été réuni/)).toBeNull()
+  })
+
+  it('deux clics dans le même `act` n’appellent la fonction qu’une fois', async () => {
+    drapeauDeLaReunion.leve = true
+    faux.cotisations = [mensualite, regularisation]
+    monter()
+    await cliquer(await ligneDe('20/03/2026'), 'Réunir…')
+    fireEvent.click(within(fenetre()).getByLabelText(new RegExp('^15/03/2026')))
+    const bouton = within(fenetre()).getByRole('button', { name: 'Réunir' })
+    await act(async () => { bouton.click(); bouton.click() })
+    expect(faux.rpcs).toHaveLength(1)
+  })
+
+  it('le refus de la base se dit dans la fenêtre — « Rien n’a été réuni » —, et la liste relue porte les deux échéances', async () => {
+    faux.erreursRpc = { reunir_echeances_de_cotisation: 'L\'échéance du 15/03/2026 a changé depuis la lecture de la liste : relisez-la, puis recommencez.' }
+    await reunirLesDeux()
+    expect(await within(fenetre()).findByText(/^Rien n’a été réuni/)).toHaveProperty('textContent',
+      'Rien n’a été réuni : l\'échéance du 15/03/2026 a changé depuis la lecture de la liste : relisez-la, puis recommencez.')
+    expect(faux.cotisations.map((c) => c.id)).toEqual(['cot-1', 'cot-2'])
+    expect(screen.queryByText(/Réunion inachevée/)).toBeNull()
+  })
+
+  it('une réponse perdue, rien de fait : la relecture le montre, et la fenêtre dit qu’on peut recommencer', async () => {
+    faux.erreursRpc = { reunir_echeances_de_cotisation: 'TypeError: Failed to fetch' }
+    await reunirLesDeux()
+    expect((await within(fenetre()).findByText(/^Rien n’a été réuni/)).textContent).toMatch(
+      /la relecture montre les deux échéances telles que vous les aviez lues\. Vous pouvez recommencer\.$/)
+    expect(faux.rpcs).toHaveLength(1)
+  })
+
+  it('une réponse perdue, la réunion faite : la relecture le montre, sans un mot d’erreur ni « inachevée »', async () => {
+    faux.erreursRpc = { reunir_echeances_de_cotisation: 'TypeError: Failed to fetch' }
+    faux.reunionFaiteAvantLErreur = true
+    await reunirLesDeux()
+    await waitFor(() => expect(screen.queryByText('15/03/2026')).toBeNull())
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByText(/Rien n’a été réuni|Réunion inachevée|peut-être/)).toBeNull()
+  })
+
+  it('une réponse perdue et une relecture coupée : l’issue reste incertaine, dite au-dessus du tableau, la fenêtre fermée', async () => {
+    faux.erreursRpc = { reunir_echeances_de_cotisation: 'TypeError: Failed to fetch' }
+    faux.reunionFaiteAvantLErreur = true
+    drapeauDeLaReunion.leve = true
+    faux.cotisations = [mensualite, regularisation]
+    monter()
+    await cliquer(await ligneDe('20/03/2026'), 'Réunir…')
+    fireEvent.click(within(fenetre()).getByLabelText(new RegExp('^15/03/2026')))
+    faux.lectureUniqueCoupee = true
+    await act(async () => { within(fenetre()).getByRole('button', { name: 'Réunir' }).click() })
+    expect((await screen.findByText(/la réunion est peut-être faite/)).textContent).toMatch(/^La connexion à internet s’est coupée avant la réponse/)
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
