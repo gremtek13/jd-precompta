@@ -1754,6 +1754,37 @@ describe('pointsDeLaChecklist — les amendes classées en charge (BNC-048)', ()
   })
 })
 
+// IJ-GAINS-Q1 (A) : une indemnité journalière probable rangée en « Gains divers », en attention, vers Banque ; le point NOT-075 ne la
+// lit pas (un autre poste) ; rien en engagement, rien sur des ventilations lues en partie (lib/indemnitesJournalieresEnGainsDivers.ts).
+describe('pointsDeLaChecklist — les indemnités journalières rangées en gains divers (IJ-GAINS-Q1)', () => {
+  const point = (d: DonneesDeLaChecklist, c: ContexteDeLaChecklist = CONTEXTE, id = 'indemnites-journalieres-en-gains-divers') =>
+    pointsDeLaChecklist(d, c).tousLesPointsATraiter.find((p) => p.id === id)
+  const GAINS: Categorie = {
+    id: 'c-gd', dossier_id: null, code: 'gains_divers', libelle: 'Gains divers', ordre: 91, compte_comptable: '758000', poste_2035: 'Gains divers',
+  }
+  const lignes = [
+    ligne({ id: 'a', date: '2026-03-10', libelle: 'VIR CPAM DE PARIS IJ', montant: 1240, statut: 'rapprochee', categorie_id: 'c-gd' }),
+    ligne({ id: 'b', date: '2026-03-12', libelle: 'REMB ASSURANCE', montant: 80, statut: 'rapprochee', categorie_id: 'c-gd' }),
+  ]
+
+  it('compte l’indemnité, en attention, vers Banque et son exercice, sans le libellé de la banque ; l’autre point se tait', () => {
+    const d = donnees({ lignes, categories: [GAINS] })
+    const p = point(d)
+    expect(p).toMatchObject({
+      nb: 1, severite: 'attention', cible: 'banque', exercice: 2026, action: 'Voir ces recettes',
+      label: 'indemnité journalière probable rangée en gains divers — hors de la case DB',
+    })
+    expect(p?.detail).toContain('le mouvement du 10/03/2026')
+    expect(p?.detail).not.toContain('CPAM')
+    expect(point(d, CONTEXTE, 'indemnites-journalieres-a-verifier')?.nb).toBe(0)
+  })
+
+  it('se tait en engagement et sur des ventilations lues en partie', () => {
+    expect(point(donnees({ lignes, categories: [GAINS] }), { ...CONTEXTE, modele: { ...CONTEXTE.modele, mode: 'engagement' } })?.nb).toBe(0)
+    expect(point(donnees({ lignes, categories: [GAINS], ventilationsPartielles: true }))?.nb).toBe(0)
+  })
+})
+
 // BNC-066 : un versement probable à une assurance-vie classé sous une catégorie de charge, en attention, vers Banque ; rien en
 // engagement, rien sur des ventilations lues en partie (lib/assurancesVieEnCharge.ts).
 describe('pointsDeLaChecklist — les assurances-vie classées en charge (BNC-066)', () => {

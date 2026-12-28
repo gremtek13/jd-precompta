@@ -215,6 +215,8 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   'amendes-en-charge': 'depenses',
   // L'indemnité journalière comptée en recette, peut-être celle d'une affection de longue durée (NOT-075) : le cycle des recettes.
   'indemnites-journalieres-a-verifier': 'recettes',
+  // Une indemnité journalière probable rangée en gains divers, hors de DB (IJ-GAINS-Q1 (A)) : le cycle des recettes.
+  'indemnites-journalieres-en-gains-divers': 'recettes',
   // Un terrain que le registre amortit (AMT-003).
   'terrains-amortis': 'immobilisations',
   // Une durée d'amortissement écartée de plus de 20 % de celle de sa nature (AMT-009, IMMO5-Q1).

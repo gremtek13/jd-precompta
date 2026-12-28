@@ -323,6 +323,8 @@ describe('le rangement des contrôles existants', () => {
     recettes: [
       // NOT-075 (04/12/2026, comparaison n° 8) : une indemnité journalière comptée, peut-être celle d'une affection de longue durée.
       'indemnites-journalieres-a-verifier',
+      // IJ-GAINS-Q1 (A) (28/12/2026) : une indemnité journalière probable rangée en gains divers, hors de DB.
+      'indemnites-journalieres-en-gains-divers',
       'recettes-affectees-assujetti', 'ventes-en-double', 'jumelles-incoherentes', 'encaissements-sans-mouvement',
       // Étape VF6e : la pièce de vente à désigner exemplaire de sa facture, et la vente déclarée dont le montant est celui
       // d'une facture source sans exemplaire.
