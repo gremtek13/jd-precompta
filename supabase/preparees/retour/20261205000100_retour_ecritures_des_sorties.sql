@@ -24,6 +24,10 @@ begin
      or to_regprocedure('public.garder_ecriture_solde_d_ouverture()') is not null then
     raise exception 'La migration solde_d_ouverture_d_un_compte_ajoute (n° 69) est encore en base : sa paire avec les sorties lit ecritures_brouillon.sortie_id ; jouer d''abord son retour.';
   end if;
+  -- La préparée 142 (BIENREPRIS2-Q1 (B)) remplace l'écriture d'une sortie et celle d'une dotation : son retour d'abord.
+  if to_regprocedure('public.cumul_repris_apres_la_validation(uuid, date)') is not null then
+    raise exception 'La migration bien_repris_apres_la_validation (n° 142) est encore en base : elle remplace ecrire_sortie_d_immobilisation et ecrire_dotation_amortissement ; jouer d''abord son retour.';
+  end if;
   if (select md5(replace(p.prosrc, chr(13), '')) from pg_catalog.pg_proc p
        where p.oid = to_regprocedure('public.ecrire_dotation_amortissement(uuid, integer, jsonb)')) is distinct from '8e0d58fa720e1c4981fef82586c59295' then
     raise exception 'ecrire_dotation_amortissement n''a plus le corps que la migration ecritures_des_sorties a posé : le retour ne le remplace pas.';

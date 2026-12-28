@@ -11,6 +11,10 @@ begin
                      and tgname = 'exercices_valides_sorties_ecrites') then
     raise exception 'La migration sorties_a_la_validation n''est pas en base : rien à retirer.';
   end if;
+  -- La préparée 142 (BIENREPRIS2-Q1 (B)) remplace ce filet : son retour d'abord, qui rend le corps d'hier.
+  if to_regprocedure('public.cumul_repris_apres_la_validation(uuid, date)') is not null then
+    raise exception 'La migration bien_repris_apres_la_validation (n° 142) est encore en base : elle remplace ce filet ; jouer d''abord son retour.';
+  end if;
 end
 $garde$;
 

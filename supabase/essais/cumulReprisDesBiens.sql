@@ -141,11 +141,16 @@ begin
                case when to_regprocedure('public.garder_dossier_d_un_objet_cite_entre_dossiers()') is not null then 'immobilisations_vers_un_autre_dossier garder_dossier_d_un_objet_cite_entre_dossiers' end), ''), 'aucune')
           || ' | false'
           || ' | amortissement_cumule_continue_centimes=e9a17d10854f9bd927c6277fc2ddf4dd,dotation_amortissement_continue=b01f45c02836f707b27bf0dd9d149ff2,ecrire_dotation_amortissement='
-          -- la migration préparée ecritures_des_sorties (n° 30, SORTIE3) remplace la fonction des dotations : son corps, quand elle est en base
-          || case when exists (select 1 from pg_attribute a where a.attrelid = 'public.ecritures_brouillon'::regclass
+          -- la migration préparée ecritures_des_sorties (n° 30, SORTIE3) remplace la fonction des dotations : son corps, quand elle est en base ;
+          -- la préparée n° 142 (bien_repris_apres_la_validation, BIENREPRIS2-Q1 (B)) la remplace encore, avec le figement du registre
+          || case when to_regprocedure('public.cumul_repris_apres_la_validation(uuid, date)') is not null then '9b8eeb0639ffdfa3275438eb5348b469'
+                  when exists (select 1 from pg_attribute a where a.attrelid = 'public.ecritures_brouillon'::regclass
                                  and a.attname = 'sortie_id' and not a.attisdropped)
                   then '8e0d58fa720e1c4981fef82586c59295' else '003224434bcfa6fe945b16da31eecc0f' end
-          || ',garder_bien_valide=2b46434ab930b9f8d5a504acc983e714,garder_cumul_repris=328132bb814c5fb7d0efaf606a114b50'),
+          || ',garder_bien_valide='
+          || case when to_regprocedure('public.cumul_repris_apres_la_validation(uuid, date)') is not null then '90b650e87f33f5059fac9534283fa2db'
+                  else '2b46434ab930b9f8d5a504acc983e714' end
+          || ',garder_cumul_repris=328132bb814c5fb7d0efaf606a114b50'),
       (2, '2. le calcul : sans cumul repris, celui d''hier au centime, de 2018 à 2034 sur six biens (aucun écart)',
         null, 'proprio', null,
         $q$(select count(*)::text from generate_series(2018, 2034) as a(annee), (values
