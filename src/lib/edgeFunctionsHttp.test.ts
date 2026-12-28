@@ -18,7 +18,8 @@ import {
   BUDGET_A_LA_DERNIERE, PRISE_A_LA_DERNIERE, RESEND_401, TELECHARGEMENT_403, INSTANT_A_VENIR, DEPOT_SANS_REPONSE, DEPOT_SANS_REPONSE_NON_RETIRE,
   LECTURE_RENDUE_DEMESUREE,
   BCE_MUETTE, BCE_TROP_VOLUMINEUSE, BCE_COUPEE, DATE_IMPOSSIBLE_POUR_LA_BCE, COURS_REFUSE_PAR_LA_BASE, RATTACHEMENT_EN_ANGLAIS,
-  RATTACHEMENT_DE_LA_LECTURE_EN_ANGLAIS, SESSION_INVERIFIABLE_A_LA_LECTURE, SESSION_INVERIFIABLE_AU_COURS, CONSOMMATION_NON_NOTEE_DITE, TEXTRACT_EN_ANGLAIS, MODELE_QUI_CITE_LE_DOCUMENT, RETRAIT_DE_S3_REFUSE,
+  RATTACHEMENT_DE_LA_LECTURE_EN_ANGLAIS, SESSION_INVERIFIABLE_A_LA_LECTURE, SESSION_INVERIFIABLE_AU_COURS, CONSOMMATION_NON_NOTEE_DITE,
+  RECEPTION_DEPOT_SANS_REPONSE, RECEPTION_DEPOT_SANS_REPONSE_LAISSE, RECEPTION_DEPOT_REFUSE, TEXTRACT_EN_ANGLAIS, MODELE_QUI_CITE_LE_DOCUMENT, RETRAIT_DE_S3_REFUSE,
   PRESTATAIRE_EN_ANGLAIS, CLE_QUE_WEBCRYPTO_REFUSE, ACCES_EN_PANNE_EN_ANGLAIS, PAGE_DE_MOUVEMENTS_TROP_VOLUMINEUSE,
   LECTURE_DES_SUPER_ADMINS_EN_PANNE, CABINET_DEJA_PARTI, SUPPRESSION_REFUSEE_EN_ANGLAIS, LOGOS_RESTES_DITS,
 } from '../test/contratsFonctions'
@@ -2265,6 +2266,30 @@ const DEFAUTS_DE_LA_RECEPTION: readonly { quoi: string; remplacements: [string, 
       ['signal: AbortSignal.timeout(Math.min(options.delaiMs, reste))', 'signal: AbortSignal.timeout(options.delaiMs)'],
     ],
     scenario: RECEPTION_D_UNE_PLATEFORME_LENTE,
+  },
+  // La relecture adverse du 26/12/2026 (plateforme-agreee#1) : un fichier déposé sans réponse du stockage ni retiré ni compté.
+  {
+    quoi: 'l’original déposé sans réponse laissé au stockage',
+    remplacements: [['    const restes = echecPassagerDuStockage(erreurOriginal) ? await retirerDeposes(c.admin, [cheminOriginal]) : 0\n',
+      '    const restes = 0\n']],
+    scenario: `${RECEPTION_DEPOT_SANS_REPONSE} — l’original`,
+  },
+  {
+    quoi: 'la version lisible déposée sans réponse laissée au stockage',
+    remplacements: [['echecPassagerDuStockage(error) ? [cheminOriginal, cheminLisible] : [cheminOriginal]', '[cheminOriginal]']],
+    scenario: `${RECEPTION_DEPOT_SANS_REPONSE} — la version lisible`,
+  },
+  {
+    quoi: 'un refus du stockage tenu pour passager : un retrait tenté sur ce qui n’a pas été écrit',
+    remplacements: [['    const restes = echecPassagerDuStockage(erreurOriginal) ? await retirerDeposes(c.admin, [cheminOriginal]) : 0\n',
+      '    const restes = await retirerDeposes(c.admin, [cheminOriginal])\n']],
+    scenario: RECEPTION_DEPOT_REFUSE,
+  },
+  {
+    quoi: 'le fichier resté après un dépôt sans réponse, tu',
+    remplacements: [['    return json({ error: `La facture n\'a pas pu être déposée (${citationDeLErreur(erreurOriginal)}).${laisse}`, fichiers_laisses: restes }, 500)\n',
+      '    return json({ error: `La facture n\'a pas pu être déposée (${citationDeLErreur(erreurOriginal)}).`, fichiers_laisses: 0 }, 500)\n']],
+    scenario: RECEPTION_DEPOT_SANS_REPONSE_LAISSE,
   },
   // La relecture adverse du 26/12/2026 (plateforme-agreee#2, B4RS-Q2) : le nom du fichier de la plateforme rendu au client.
   {

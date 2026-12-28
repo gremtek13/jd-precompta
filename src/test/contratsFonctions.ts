@@ -10512,6 +10512,9 @@ function refusDeLAuteurNonLu(r: Resultat, monde: Monde): string[] {
 // 03/12/2026), l'auteur de la connexion posé au chef.
 // Les scénarios de DEPOT-EDGE-Q1, que les défauts plantés désignent (edgeFunctionsHttp.test.ts).
 export const RECEPTION_REFUSEE_PAR_LA_BASE = 'recevoir_achat — la pièce refusée par la base (un code) : ses deux fichiers se retirent, le retrait vérifié, rien ne reste'
+export const RECEPTION_DEPOT_SANS_REPONSE = 'recevoir_achat — un fichier déposé sans réponse du stockage : retiré, le retrait vérifié, rien de laissé'
+export const RECEPTION_DEPOT_SANS_REPONSE_LAISSE = 'recevoir_achat — un fichier déposé sans réponse du stockage, son retrait sans effet : il se compte et se dit'
+export const RECEPTION_DEPOT_REFUSE = 'recevoir_achat — le stockage refuse le fichier (413) : rien n’est déposé, aucun retrait tenté'
 export const RECEPTION_SANS_REPONSE_DE_LA_BASE = 'recevoir_achat — la pièce sans réponse de la base (une coupure, un code vide) : rien de retiré, les deux fichiers comptés, la réponse le dit'
 export const RECEPTION_AU_RETRAIT_SANS_EFFET = 'recevoir_achat — la pièce refusée, et le stockage qui ne retire rien : les deux fichiers comptés, la réponse le dit'
 // La relecture adverse du 12/12/2026 (les scénarios que ses défauts plantés désignent, edgeFunctionsHttp.test.ts).
@@ -10738,6 +10741,64 @@ export const SCENARIOS_RECEPTION_SOUS_L_AUTEUR: readonly Scenario[] = ([
         ...(m.fichiers.size === 2 ? [] : [`${m.fichiers.size} fichier(s) au stockage au lieu des deux`]),
         ...(corpsDe(r).incertaine === true && /on ne sait pas si la pièce a été enregistrée/.test(String(corpsDe(r).error)) ? [] : [r.texte.slice(0, 300)]),
         ...journalise(m, /^\[plateforme-agreee\] recevoir_achat : la base n'a pas répondu, 2 fichier\(s\) déposé\(s\) laissé\(s\)$/, 'les fichiers laissés, comptés'),
+      ],
+    },
+  },
+  // Relecture adverse du 26/12/2026 (plateforme-agreee#1, la règle corrigée dans receive-email le 19/12/2026) : un fichier que le
+  // stockage a écrit sans rendre sa réponse n'était ni retiré ni compté. Sur un échec passager du stockage (sans statut, ou un
+  // statut passager), ce qui a pu être déposé se retire, le retrait vérifié, et ce qui reste se compte.
+  ...([
+    ['l’original', 0, 'La facture n\'a pas pu être déposée'],
+    ['la version lisible', 1, 'Sa version lisible n\'a pas pu être déposée'],
+  ] as const).map(([quoi, avant, phrase]): Scenario => ({
+    nom: `${RECEPTION_DEPOT_SANS_REPONSE} — ${quoi}`,
+    preparer: (m) => {
+      plateformeDesAchats()(m); accesAchats(true)(m)
+      m.depotEcritSansReponse = { message: 'TypeError: fetch failed' }
+      m.depotsAvantLaPerte = avant
+    },
+    requete: (s) => requeteDe(s, { personne: 'client', corps: RECEPTION_D_UN_ACHAT }),
+    attendu: {
+      statut: 500, refusEnFrancais: true,
+      verifier: (r, m) => [
+        ...(m.fichiers.size === 0 ? [] : [`${m.fichiers.size} fichier(s) resté(s) au stockage`]),
+        ...(m.journal.some((e) => e.genre === 'stockage' && e.operation === 'remove') ? [] : ['aucun retrait tenté']),
+        ...(corpsDe(r).fichiers_laisses === 0 && String(corpsDe(r).error).startsWith(phrase) ? [] : [r.texte.slice(0, 300)]),
+        ...sansLeTexteDe('fetch failed')(r),
+        ...(lignes(m, 'pieces').length === 0 ? [] : ['une pièce écrite']),
+      ],
+    },
+  })),
+  {
+    nom: RECEPTION_DEPOT_SANS_REPONSE_LAISSE,
+    preparer: (m) => {
+      plateformeDesAchats()(m); accesAchats(true)(m)
+      m.depotEcritSansReponse = { message: 'TypeError: fetch failed' }
+      m.retraitsSansEffet = true
+    },
+    requete: (s) => requeteDe(s, { personne: 'client', corps: RECEPTION_D_UN_ACHAT }),
+    attendu: {
+      statut: 500, refusEnFrancais: true,
+      verifier: (r, m) => [
+        ...(m.fichiers.size === 1 ? [] : [`${m.fichiers.size} fichier(s) au stockage au lieu d'un`]),
+        ...(corpsDe(r).fichiers_laisses === 1 && /il reste dans le dossier/.test(String(corpsDe(r).error)) ? [] : [r.texte.slice(0, 300)]),
+        ...journalise(m, /^\[plateforme-agreee\] recevoir_achat : 1 fichier\(s\) déposé\(s\) non retiré\(s\)$/, 'le fichier resté, compté'),
+      ],
+    },
+  },
+  {
+    nom: RECEPTION_DEPOT_REFUSE,
+    preparer: (m) => {
+      plateformeDesAchats()(m); accesAchats(true)(m)
+      m.pannes.push({ stockage: 'upload', erreur: { message: 'The object exceeded the maximum allowed size', status: 413 } })
+    },
+    requete: (s) => requeteDe(s, { personne: 'client', corps: RECEPTION_D_UN_ACHAT }),
+    attendu: {
+      statut: 500, refusEnFrancais: true,
+      verifier: (r, m) => [
+        ...(m.journal.some((e) => e.genre === 'stockage' && e.operation === 'remove') ? ['un retrait tenté sur un refus du stockage'] : []),
+        ...(m.fichiers.size === 0 ? [] : [`${m.fichiers.size} fichier(s) au stockage`]),
+        ...(/La facture n'a pas pu être déposée/.test(String(corpsDe(r).error)) ? [] : [r.texte.slice(0, 300)]),
       ],
     },
   },

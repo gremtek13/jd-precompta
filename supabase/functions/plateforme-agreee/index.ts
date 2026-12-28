@@ -3997,6 +3997,23 @@ async function empreinteDe(octets: Uint8Array): Promise<string> {
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("")
 }
 
+// UN FICHIER DÉPOSÉ SANS RÉPONSE DU STOCKAGE (relecture adverse du 26/12/2026, la règle corrigée dans receive-email le 19/12/2026) :
+// le stockage peut avoir écrit le fichier et perdu sa réponse. Sur un échec passager — sans statut (le réseau,
+// `StorageUnknownError`), ou un statut passager —, ce qui a pu être déposé se retire, le retrait vérifié ; un refus du stockage
+// (un autre 4xx) n'a rien écrit. Les deux fonctions, à l'octet celles de receive-email (receiveEmailRejeu.test.ts les éprouve,
+// recevoirAchatDepotSansReponse.test.ts garde la copie).
+/** Un statut HTTP qui dit « plus tard » : 408, 425, 429, ou une erreur du serveur (5xx). */
+function statutPassager(statut: number): boolean {
+  return statut === 408 || statut === 425 || statut === 429 || (statut >= 500 && statut <= 599)
+}
+
+/** L'erreur du stockage est-elle passagère ? Sans statut (le réseau, `StorageUnknownError`), ou un statut passager. */
+function echecPassagerDuStockage(erreur: unknown): boolean {
+  if (erreur === null || typeof erreur !== "object") return true
+  const { status } = erreur as { status?: unknown }
+  return !(typeof status === "number" && Number.isInteger(status)) || statutPassager(status)
+}
+
 // Le retrait des fichiers déposés, VÉRIFIÉ (DEPOT-EDGE-Q1) : ce que le stockage rend retiré (le bloc retraitDuDepot) ; une
 // erreur, une exception ou une réponse qui ne les nomme pas les laissent. Ce qui reste se COMPTE au journal — un nombre,
 // jamais un chemin ni un nom — et se rend. Ne lève jamais.
@@ -4253,13 +4270,21 @@ async function recevoirUnAchat(
   const cheminOriginal = cleDuFichierDepose(c.dossierId, horodatage, "text/plain")
   const cheminLisible = lisible ? cleDuFichierDepose(c.dossierId, horodatage, "application/pdf") : null
   const { error: erreurOriginal } = await c.admin.storage.from("pieces").upload(cheminOriginal, new Blob([new Uint8Array(original.octets)], { type: "text/plain; charset=utf-8" }), { upsert: false })
-  if (erreurOriginal) return json({ error: `La facture n'a pas pu être déposée (${citationDeLErreur(erreurOriginal)}).` }, 500)
+  if (erreurOriginal) {
+    // L'original a pu être écrit sans que la réponse revienne : retiré sur un échec passager (voir echecPassagerDuStockage).
+    const restes = echecPassagerDuStockage(erreurOriginal) ? await retirerDeposes(c.admin, [cheminOriginal]) : 0
+    const laisse = restes === 0 ? "" : " Le fichier envoyé n'a pas pu être retiré : il reste dans le dossier, sans pièce qui le désigne."
+    return json({ error: `La facture n'a pas pu être déposée (${citationDeLErreur(erreurOriginal)}).${laisse}`, fichiers_laisses: restes }, 500)
+  }
   if (lisible && cheminLisible) {
     const { error } = await c.admin.storage.from("pieces").upload(cheminLisible, new Blob([new Uint8Array(lisible)], { type: "application/pdf" }), { upsert: false })
     if (error) {
-      // Aucune pièce n'est encore écrite : l'original déposé repart, son retrait vérifié, et ce qui reste se dit.
-      const restes = await retirerDeposes(c.admin, [cheminOriginal])
-      const laisse = restes === 0 ? "" : " Le fichier envoyé n'a pas pu être retiré : il reste dans le dossier, sans pièce qui le désigne."
+      // Aucune pièce n'est encore écrite : l'original déposé repart, et la version lisible avec lui quand l'échec est passager
+      // (elle a pu être écrite), le retrait vérifié ; ce qui reste se compte et se dit.
+      const restes = await retirerDeposes(c.admin, echecPassagerDuStockage(error) ? [cheminOriginal, cheminLisible] : [cheminOriginal])
+      const laisse = restes === 0 ? "" : restes === 1
+        ? " Un fichier envoyé n'a pas pu être retiré : il reste dans le dossier, sans pièce qui le désigne."
+        : " Les fichiers envoyés n'ont pas pu être retirés : ils restent dans le dossier, sans pièce qui les désigne."
       return json({ error: `Sa version lisible n'a pas pu être déposée (${citationDeLErreur(error)}).${laisse}`, fichiers_laisses: restes }, 500)
     }
   }
