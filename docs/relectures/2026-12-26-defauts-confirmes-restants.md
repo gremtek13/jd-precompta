@@ -7,8 +7,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
 
 ## Relevé : remède, rapprochement, règles, jumeaux
 
-- **rapprochement-moteur#2** (mineur, en partie corrigé le 28/12/2026 : un HT égal au TTC suit le TTC aligné) — `src/lib/alignementBanque.ts:142` — La TVA non lue, un HT qui diffère du TTC reste celui du document ; à une TVA de moins de 2 % (2,1 %), il peut dépasser le TTC aligné
-  Correction proposée : à trancher (ALIGN-HT-Q1) : tirer la TVA de l'écart entre le TTC et le HT du document, ou ne pas aligner la pièce.
 ## Sauvegarde, restauration, suppression d'un dossier
 
 - **suppression-dossier#1** (important) — `src/lib/suppressionDossier.ts:260` — Une suppression de dossier que la base refuse ou coupe APRÈS que le stockage a été vidé se dit comme un simple échec à réessayer, sans dire que les fichiers sont déjà partis ; un réessai après une réponse perdue dit « rien n'a été supprimé »
