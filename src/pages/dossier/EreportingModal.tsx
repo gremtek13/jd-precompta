@@ -188,8 +188,11 @@ export default function EreportingModal({ dossierId, dossier, denomination = nul
   async function lire() {
     const courante = commencerLire()
     try {
-      setLu(await lireLEreporting(dossierId))
+      // L'attente d'abord, la garde ensuite : `setLu(await …)` écrivait avant que la garde la juge (vu par le scanner des courses
+      // depuis ma-banque#1, 28/12/2026).
+      const lue = await lireLEreporting(dossierId)
       if (!courante()) return
+      setLu(lue)
       setErreurDeLecture(null)
     } catch (err) {
       if (!courante()) return

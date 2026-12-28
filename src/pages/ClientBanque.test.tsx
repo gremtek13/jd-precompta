@@ -28,6 +28,8 @@ const faux = vi.hoisted(() => ({
   droits: { cabinet: false, membre: true, ventes: false, banque: true } as unknown,
   refusDroits: null as string | null,
   retenirLectures: false,
+  // Les lectures de la case relue (`droits_sur_le_dossier`) : une par vague de lecture de l'écran.
+  droitsLus: 0,
   lecturesEnAttente: [] as (() => void)[],
   retenirRpc: false,
   rpcEnAttente: [] as (() => void)[],
@@ -78,6 +80,7 @@ vi.mock('../lib/supabase', async () => {
     supabase: {
       rpc: (nom: string, args: Record<string, unknown>) => {
         if (nom === 'droits_sur_le_dossier') {
+          faux.droitsLus += 1
           return attendreLecture().then(() => (faux.refusDroits
             ? { data: null, error: { message: faux.refusDroits } }
             : { data: faux.droits, error: null }))
@@ -206,7 +209,7 @@ beforeEach(() => {
   poser()
   Object.assign(faux, {
     muetApres: {}, droits: { cabinet: false, membre: true, ventes: false, banque: true }, refusDroits: null,
-    retenirLectures: false, lecturesEnAttente: [], retenirRpc: false, rpcEnAttente: [], refusRpc: null, coupeApresEcriture: false, rpcs: [],
+    retenirLectures: false, droitsLus: 0, lecturesEnAttente: [], retenirRpc: false, rpcEnAttente: [], refusRpc: null, coupeApresEcriture: false, rpcs: [],
     lectures: [], ecritures: [], dossierActifId: 'd1', depot: null, depots: [],
   })
 })
@@ -257,6 +260,28 @@ describe('avant la lecture, et la case « Banque » vue par la base', () => {
     // Aucun geste : le seul bouton relit la banque, sans rien écrire (relecture adverse du 12/12/2026).
     expect(document.querySelectorAll('table')).toHaveLength(0)
     expect([...document.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Relire ma banque'])
+  })
+
+  // MA-BANQUE#1 (relecture adverse du 26/12/2026) : « Relire ma banque » partait sans verrou — deux clics, deux relectures, et la
+  // plus lente écrivait en dernier. Un verrou en `useRef` : deux clics dans le même act ne relisent qu'une fois ; le bouton se
+  // grise pendant la relecture, et revient après.
+  it('« Relire ma banque » : deux clics dans le même act, une seule relecture', async () => {
+    faux.refusDroits = 'refus fictif'
+    await monter()
+    const relire = screen.getByRole('button', { name: 'Relire ma banque' })
+    faux.refusDroits = null
+    faux.retenirLectures = true
+    try {
+      const avant = faux.droitsLus
+      await act(async () => { fireEvent.click(relire); fireEvent.click(relire) })
+      expect(faux.droitsLus - avant).toBe(1)
+      expect((screen.getByRole('button', { name: 'Relire ma banque' }) as HTMLButtonElement).disabled).toBe(true)
+      await act(async () => { faux.lecturesEnAttente.splice(0).forEach((r) => r()) })
+      await act(async () => {})
+      expect(await screen.findByText('PRLV FICTIF TELECOM')).toBeTruthy()
+    } finally {
+      faux.retenirLectures = false
+    }
   })
 
   it('sans société affichée : rien n’est demandé', async () => {

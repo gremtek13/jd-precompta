@@ -9,8 +9,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
 
 - **depot-praticien#2** (mineur (incertain : à mesurer avant de corriger)) — `src/lib/conversionHeic.ts:203` — Trois conversions HEIC par libheif en parallèle sur un appareil tactile : la borne mémoire d'une photo est triplée
   Correction proposée : Si la mesure le confirme, sérialiser la voie libheif : une file d'une place propre à `decoderParLibheif`, ou un réservoir d'une conversion.
-- **ma-banque#1** (mineur) — `src/pages/ClientBanque.tsx:320` — « Relire ma banque » sans verrou ni garde de course : une lecture plus lente écrase la plus récente, et le scanner COURSES-Q1 ne voit pas cette forme
-  Correction proposée : Passer `relire` par `useDerniereLecture` (`if (!courante()) return` avant `setLecture`). Faire compter par le scanner un setter dont un argument contient l'attente.
 - **ma-caisse#1** (mineur) — `src/pages/PaiementParMaCaisse.tsx:187` — Une correction déjà ouverte reste offerte et part sur une pièce devenue « réglée par le relevé » (ou devenue l'original d'une facture reprise)
   Correction proposée : Ne monter le formulaire de correction (ligne 187) et ne laisser partir `corriger()` que si `especesRefusees === null`, ou fermer la correction (`setCorrection(null)`) dès que `especesRefusees` devient non nul.
 - **preparees-72-74#1** (mineur) — `supabase/preparees/20261225100000_caisse_hors_des_pieces_reglees_par_le_releve.sql:222` — Le refus 8 bis de la préparée 74 sur l'avoir d'achat n'est pas dit avant le clic dans « Mes pièces »

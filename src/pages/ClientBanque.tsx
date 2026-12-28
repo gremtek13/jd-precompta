@@ -1,4 +1,5 @@
 import { Fragment, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useDerniereLecture } from '../lib/derniereLecture'
 import { scinderLeMotif } from '../lib/motifAuClient'
 import { useModulesOuverts } from '../context/ModulesOuverts'
 import { estOuvert } from '../lib/modulesDuCabinet'
@@ -308,20 +309,40 @@ export default function ClientBanque() {
   // Les empreintes déjà déposées depuis cet écran (lib/depot.ts) : un même fichier envoyé deux fois se dit « déjà là ».
   const empreintesDeposees = useRef(new Set<string>())
 
+  // LA DERNIÈRE LECTURE SEULE ÉCRIT (ma-banque#1, relecture adverse du 26/12/2026, lib/derniereLecture.ts) : la lecture de
+  // l'ouverture et chaque relecture prennent leur numéro ; une lecture plus lente, partie avant, n'écrit plus par-dessus la
+  // plus récente.
+  const commencerLaLecture = useDerniereLecture()
   useEffect(() => {
     if (!dossierId) return
     // La coque remonte l'écran à chaque changement de société (`<Outlet key>`) : une réponse arrivée après un démontage ne
     // s'écrit pas.
     let annule = false
-    lireLaBanque(dossierId).then((etat) => { if (!annule) setLecture(etat) })
+    const courante = commencerLaLecture()
+    lireLaBanque(dossierId).then((etat) => { if (!annule && courante()) setLecture(etat) })
     return () => { annule = true }
-  }, [dossierId])
+  }, [dossierId, commencerLaLecture])
 
   async function relire(id: string) {
-    setLecture(await lireLaBanque(id))
+    const courante = commencerLaLecture()
+    const etat = await lireLaBanque(id)
+    if (!courante()) return
+    setLecture(etat)
   }
   // « Relire ma banque » (relecture adverse du 12/12/2026) : une lecture ratée — une connexion coupée rate aussi la relecture qui suit
-  // un geste — se relit d'ici, sans recharger la page ; une lecture, sans écriture, retenue pendant un geste (`enCours`).
+  // un geste — se relit d'ici, sans recharger la page ; une lecture, sans écriture, retenue pendant un geste (`enCours`). Sous le
+  // verrou des gestes (ma-banque#1) : deux clics ne relisent qu'une fois, et aucun geste ne part pendant la relecture.
+  async function relireMaBanque() {
+    if (ecritureEnCours.current || !dossierId) return
+    ecritureEnCours.current = true
+    setEnCours(true)
+    try {
+      await relire(dossierId)
+    } finally {
+      ecritureEnCours.current = false
+      setEnCours(false)
+    }
+  }
 
   async function proposer(mouvement: MouvementDuClient, pieceId: string) {
     if (ecritureEnCours.current || !dossierId || gestesRetenusParLesComptes(lecture)) return
@@ -443,7 +464,7 @@ export default function ClientBanque() {
           {retour && (
             <p className={retour.erreur ? 'error-text' : 'muted'} role={retour.erreur ? 'alert' : 'status'}>{typo(retour.texte)}</p>
           )}
-          <button type="button" className="btn btn-outline btn-sm" disabled={enCours} onClick={() => { void relire(dossierId) }}>
+          <button type="button" className="btn btn-outline btn-sm" disabled={enCours} onClick={() => { void relireMaBanque() }}>
             Relire ma banque
           </button>
         </>
