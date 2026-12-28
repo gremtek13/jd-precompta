@@ -39,6 +39,9 @@ const base = {
   suppressionMuette: false,
   // Une écriture refusée sur une table que la restauration lit aussi (`dossiers`) : la lecture passe, l'insertion non.
   erreurALInsertion: {} as Record<string, Error>,
+  // Une insertion refusée au lot de rang `apres` (compté de 0) de sa table, les lots d'avant écrits : un arrêt au milieu d'une
+  // étape (relecture adverse du 26/12/2026, restauration#3).
+  erreurAuLot: {} as Record<string, { apres: number; erreur: unknown; vus?: number }>,
   // Les tables dont un connecté ne lit pas `*` (42501) : `cabinets` depuis `plafonds_hors_du_client` (OPT1-Q3, 245, 20/11/2026),
   // qui ne lui rend que ses colonnes hors des plafonds — la base de production, posée par `beforeEach`.
   etoileRefusee: new Set<string>(),
@@ -133,6 +136,12 @@ function ecrivain(table: string) {
     insert: (lignes: Ligne[], options: { defaultToNull?: boolean } = {}) => {
       const erreur = base.erreurALInsertion[table] ?? base.erreurParTable[table] ?? base.erreur
       if (erreur) return Promise.resolve({ error: erreur })
+      const auLot = base.erreurAuLot[table]
+      if (auLot) {
+        const rang = auLot.vus ?? 0
+        auLot.vus = rang + 1
+        if (rang >= auLot.apres) return Promise.resolve({ error: auLot.erreur })
+      }
       const generees = base.generees[table] ?? {}
       const nommee = Object.keys(generees).find((colonne) => lignes.some((l) => colonne in l))
       if (nommee) {
@@ -259,6 +268,7 @@ beforeEach(() => {
   base.generees = {}
   base.suppressionMuette = false
   base.erreurALInsertion = {}
+  base.erreurAuLot = {}
   base.etoileRefusee = new Set(['cabinets'])
   selections.length = 0
   journal.length = 0
@@ -323,6 +333,19 @@ describe('export d’un dossier', () => {
     expect(LOGO_HORS_PERIMETRE).toMatch(/`logos\.manquants`, avec sa raison/)
     // Deux appels ne partagent pas le tableau : un manifeste qu'on retoucherait ne retoucherait pas l'autre.
     expect(horsPerimetre(true, true)).not.toBe(horsPerimetre(true, true))
+  })
+
+  // RELECTURE ADVERSE DU 26/12/2026 (sauvegarde#1). Rouge avant : le manifeste disait les fichiers « couverts par l’export de pack »,
+  // qui ne porte que les pièces validées et datées de sa période — ni les pièces à valider, ni les documents, ni les versions
+  // lisibles. Ce qui les met à l'abri est la copie des fichiers du tableau de bord (INAL6, lib/copieDesFichiers.ts).
+  it('dit où sont les fichiers : au stockage, mis à l’abri par la copie des fichiers, jamais « couverts par l’export de pack »', () => {
+    const fichiers = horsPerimetre(false, false)[0]
+    expect(fichiers).not.toMatch(/couverts par l’export de pack/)
+    expect(fichiers).toMatch(/restent dans le stockage/)
+    expect(fichiers).toMatch(/copie des fichiers/)
+    expect(fichiers).toMatch(/pièces validées et datées/)
+    for (const ligne of horsPerimetre(true, true)) expect(ligne).not.toMatch(/(couverts|portés) par l’export de pack/)
+    expect(ORIGINAUX_HORS_PERIMETRE).toMatch(/copie des fichiers/)
   })
 
   it('dit que les originaux des factures reprises sont au pack, pas ici, dès que leur migration est en base (A8d2c)', () => {
@@ -1113,6 +1136,58 @@ describe('restauration', () => {
     const erreur = await erreurDe(restaurerSauvegarde(sauvegarde))
     expect(dossierPartielDe(erreur)).toBeNull()
     expect(creationIncertaineDe(erreur)).toMatchObject({ id: DOSSIER, nom: 'Cabinet Martin' })
+  })
+
+  // RELECTURE ADVERSE DU 26/12/2026 (restauration#1). Rouge avant : `ecrireParLots` enveloppait le message de la base dans le sien
+  // (« Restauration interrompue sur « dossiers » : error code: 502 »), et la reconnaissance d'une erreur de passerelle, qui lit le
+  // corps du relais en entier, ne la voyait plus : ni relecture ni retrait proposés, et l'écran recopiait le texte du relais.
+  it('la création du dossier sous une erreur de passerelle est une réponse perdue : un candidat à relire, en français', async () => {
+    base.tables.pieces = [{ id: 'p1', dossier_id: DOSSIER }]
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
+    for (const corps of ['error code: 502', '504 Gateway Time-out', 'An invalid response was received from the upstream server']) {
+      baseVide()
+      base.erreurALInsertion.dossiers = { message: corps, details: '', hint: '', code: '' } as unknown as Error
+      const erreur = await erreurDe(restaurerSauvegarde(sauvegarde))
+      expect(creationIncertaineDe(erreur), corps).toMatchObject({ id: DOSSIER, nom: 'Cabinet Martin' })
+      expect((erreur as Error).message).toMatch(/^Restauration interrompue sur « dossiers » : le service n’a pas rendu sa réponse/i)
+      expect((erreur as Error).message).not.toContain(corps)
+    }
+  })
+
+  it('un refus rendu de la création du dossier reste un refus : ni candidat ni dossier partiel', async () => {
+    base.tables.pieces = [{ id: 'p1', dossier_id: DOSSIER }]
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
+    baseVide()
+    base.erreurALInsertion.dossiers = { message: 'duplicate key value violates unique constraint "dossiers_pkey"', details: '', hint: '', code: '23505' } as unknown as Error
+    const erreur = await erreurDe(restaurerSauvegarde(sauvegarde))
+    expect(creationIncertaineDe(erreur)).toBeNull()
+    expect(dossierPartielDe(erreur)).toBeNull()
+    expect((erreur as Error).message).toBe('Restauration interrompue sur « dossiers » : duplicate key value violates unique constraint "dossiers_pkey"')
+  })
+
+  // RELECTURE ADVERSE DU 26/12/2026 (restauration#3). Rouge avant : les compteurs ne s'ajoutaient qu'à la fin d'une étape ; un arrêt
+  // au deuxième lot d'une table taisait les lignes du premier, et les lignes communes qu'il avait écrites — qui restent après le
+  // retrait du dossier partiel —, dans la confirmation de ce retrait.
+  it('un arrêt au milieu d’une étape compte les lots déjà écrits, et les lignes communes qu’ils portaient', async () => {
+    const nb = TAILLE_LOT_ECRITURE + 50
+    base.tables.categories = Array.from({ length: nb }, (_, i) => ({ id: `c${String(i).padStart(4, '0')}`, dossier_id: null, nom: `Commune ${i}` }))
+    base.tables.pieces = Array.from({ length: nb }, (_, i) => ({ id: `p${String(i).padStart(4, '0')}`, dossier_id: DOSSIER, categorie_id: 'c0000' }))
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
+    baseVide()
+    base.erreurAuLot.pieces = { apres: 1, erreur: new Error('new row violates row-level security policy') }
+    const erreur = await erreurDe(restaurerSauvegarde(sauvegarde))
+    expect(erreur).toBeInstanceOf(RestaurationInterrompue)
+    expect(dossierPartielDe(erreur)).toEqual({
+      id: DOSSIER, nom: 'Cabinet Martin', lignesEcrites: { dossiers: 1, categories: nb, pieces: TAILLE_LOT_ECRITURE }, partageesEcrites: nb,
+    })
+
+    baseVide()
+    base.erreurAuLot.categories = { apres: 1, erreur: new Error('refus fictif') }
+    const auxCommunes = await erreurDe(restaurerSauvegarde(sauvegarde))
+    expect(dossierPartielDe(auxCommunes)).toEqual({
+      id: DOSSIER, nom: 'Cabinet Martin', lignesEcrites: { dossiers: 1, categories: TAILLE_LOT_ECRITURE }, partageesEcrites: TAILLE_LOT_ECRITURE,
+    })
+    expect(base.tables.categories).toHaveLength(TAILLE_LOT_ECRITURE)
   })
 
   it('un dossier sous un autre identifiant que celui du manifeste ne s’écrit plus : refusé avant toute écriture (SAUV2)', async () => {

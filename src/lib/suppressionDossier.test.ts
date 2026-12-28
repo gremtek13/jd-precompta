@@ -33,6 +33,8 @@ const etat = {
   // qui écarte la ligne sans rien lever (zéro ligne rendue) — un rôle changé entre la lecture et la suppression.
   chef: true as boolean | 'panne',
   ligneEcartee: false,
+  // La ligne du dossier relue avant tout retrait : absente (un geste précédent l'a retirée, sa réponse perdue).
+  dossierLu: true,
 }
 const journal: { action: string; cible: string }[] = []
 // Ce qui se lit avant tout retrait : le cabinet du dossier, puis le prédicat de `dossiers_delete`.
@@ -70,7 +72,7 @@ vi.mock('./supabase', () => ({
           maybeSingle: () => {
             if (table === 'dossiers' && colonnes === 'cabinet_id' && colonne === 'id') {
               avant.push('select:dossiers')
-              return Promise.resolve({ data: { cabinet_id: 'cabinet-1' }, error: null })
+              return Promise.resolve({ data: etat.dossierLu ? { cabinet_id: 'cabinet-1' } : null, error: null })
             }
             if (table !== 'cabinets' || colonnes !== 'id' || colonne !== 'dossier_du_cabinet') throw new Error(`Lecture non attendue : ${table}`)
             return Promise.resolve({ data: null, error: null })
@@ -127,8 +129,10 @@ vi.mock('./supabase', () => ({
   },
 }))
 
-const { supprimerDossierDefinitivement, nettoyageAMontrer, messageNettoyage, PROFONDEUR_MAX, SUPPRESSION_AU_CHEF, DOSSIER_NON_RETIRE } =
-  await import('./suppressionDossier')
+const {
+  supprimerDossierDefinitivement, nettoyageAMontrer, messageNettoyage, PROFONDEUR_MAX, SUPPRESSION_AU_CHEF, DOSSIER_NON_RETIRE,
+  FICHIERS_PEUT_ETRE_RETIRES, DOSSIER_INTROUVABLE,
+} = await import('./suppressionDossier')
 const { LOGO_DES_FACTURES_EXPORTE: LOGO_REEL } = await vi.importActual<typeof import('./logoDesFactures')>('./logoDesFactures')
 
 const D = 'dossier-1'
@@ -148,6 +152,7 @@ beforeEach(() => {
   etat.secondLeve = false
   etat.chef = true
   etat.ligneEcartee = false
+  etat.dossierLu = true
   journal.length = 0
   avant.length = 0
   listes.length = 0
@@ -179,6 +184,64 @@ describe('la ligne du dossier, que seul le chef du cabinet retire', () => {
     await expect(supprimerDossierDefinitivement(D, { superAdministrateur: false })).rejects.toThrow(DOSSIER_NON_RETIRE)
     // Aucun second passage : la ligne est restée.
     expect(journal.filter((j) => j.action === 'remove:pieces')).toHaveLength(1)
+  })
+})
+
+// RELECTURE ADVERSE DU 26/12/2026 (suppression-dossier#1). Rouge avant : la base refusait ou coupait le retrait de la ligne APRÈS
+// que le premier passage avait vidé le stockage, et l'erreur partait telle quelle — l'écran la disait comme un échec simple, à
+// réessayer, sans dire que les fichiers étaient déjà partis ; et le réessai d'après une réponse perdue, le dossier peut-être retiré,
+// affirmait « rien n'a été supprimé ».
+async function erreurLevee(promesse: Promise<unknown>): Promise<Error> {
+  try { await promesse } catch (e) { return e as Error }
+  throw new Error('la suppression aurait dû lever')
+}
+
+describe('un refus ou une coupure de la ligne APRÈS le premier passage du stockage', () => {
+  it('un refus rendu, des fichiers déjà retirés : la raison, puis ce qui est peut-être parti', async () => {
+    etat.entrees[`pieces/${D}`] = fichiers(2)
+    etat.deleteError = new Error('new row violates row-level security policy')
+    const leve = await erreurLevee(supprimerDossierDefinitivement(D, { superAdministrateur: false }))
+    expect(leve.message).toBe(`Le dossier n’a pas été supprimé : new row violates row-level security policy. ${FICHIERS_PEUT_ETRE_RETIRES}`)
+    // Aucun second passage : la ligne est restée.
+    expect(journal.filter((j) => j.action === 'remove:pieces')).toHaveLength(1)
+  })
+
+  it('un refus rendu, un inventaire incomplet : on ne sait pas ce qui est parti, la même phrase', async () => {
+    etat.entrees[`pieces/${D}`] = null
+    etat.deleteError = new Error('refus fictif')
+    await expect(supprimerDossierDefinitivement(D, { superAdministrateur: false })).rejects.toThrow(FICHIERS_PEUT_ETRE_RETIRES)
+  })
+
+  it('un refus rendu, aucun fichier retiré : la raison seule, sans rien affirmer du stockage', async () => {
+    etat.deleteError = new Error('refus fictif')
+    await expect(supprimerDossierDefinitivement(D, { superAdministrateur: false })).rejects.toThrow(/^Le dossier n’a pas été supprimé : refus fictif\.$/)
+    // Un retrait refusé par le stockage laisse les fichiers : rien n'est parti non plus.
+    etat.entrees[`pieces/${D}`] = fichiers(2)
+    etat.removeError = new Error('objet verrouillé')
+    await expect(supprimerDossierDefinitivement(D, { superAdministrateur: false })).rejects.toThrow(/^Le dossier n’a pas été supprimé : refus fictif\.$/)
+  })
+
+  it('une réponse perdue : le dossier peut-être supprimé, ses fichiers peut-être retirés, la liste à relire', async () => {
+    etat.entrees[`pieces/${D}`] = fichiers(2)
+    etat.deleteError = new TypeError('Failed to fetch')
+    const leve = await erreurLevee(supprimerDossierDefinitivement(D, { superAdministrateur: false }))
+    expect(leve.message).toMatch(/^La connexion à internet s’est coupée avant la réponse : le dossier est peut-être supprimé, et ses fichiers ont pu être retirés du stockage\. Relisez la liste des dossiers/)
+    expect(leve.message).not.toMatch(/n’a pas été supprimé|Failed to fetch/)
+  })
+
+  it('une erreur de passerelle est une réponse perdue aussi, sans fichier retiré', async () => {
+    etat.deleteError = Object.assign(new Error('error code: 502'), {})
+    await expect(supprimerDossierDefinitivement(D, { superAdministrateur: false }))
+      .rejects.toThrow(/^La connexion à internet s’est coupée avant la réponse : le dossier est peut-être supprimé\. Relisez la liste des dossiers/)
+  })
+
+  it('le réessai d’après une réponse perdue, la ligne déjà partie : jamais « rien n’a été supprimé »', async () => {
+    etat.dossierLu = false
+    const leve = await erreurLevee(supprimerDossierDefinitivement(D, { superAdministrateur: false }))
+    expect(leve.message).toBe(DOSSIER_INTROUVABLE)
+    expect(leve.message).not.toMatch(/rien n’a été supprimé/)
+    expect(leve.message).toMatch(/peut-être déjà supprimé/)
+    expect(journal).toEqual([])
   })
 })
 

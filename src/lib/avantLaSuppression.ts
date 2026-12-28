@@ -71,7 +71,10 @@ export function rappelDeLaSauvegarde(s: SauvegardeDeLOnglet | null, derniere: De
   return `Sauvegarde des données : « ${s.nom} », téléchargée le ${quand}${reserves.length > 0 ? ` ; ${reserves.join(' ; ')}` : ''}.`
 }
 
-/** Ce que la confirmation rappelle de la copie des fichiers : la dernière faite, attestée et complète (ni écart ni manquant). */
+/**
+ * Ce que la confirmation rappelle de la copie des fichiers : la dernière attestée et complète (ni écart ni manquant), sinon la
+ * dernière attestée et ce qui lui manque ; « aucune copie hors de l'application » quand aucune n'est attestée.
+ */
 export function rappelDeLaCopieAvantLaSuppression(lecture: LectureDesCopies | null): string {
   if (lecture === null) return 'Copie des fichiers : sa date n’est pas encore lue.'
   if (!lecture.lue) return `Copie des fichiers : la date de la dernière copie attestée n’a pas pu être lue (${lecture.motif}).`
@@ -79,9 +82,10 @@ export function rappelDeLaCopieAvantLaSuppression(lecture: LectureDesCopies | nu
     // Une copie ATTESTÉE mais incomplète existe : les fichiers ont une copie, à ses écarts et ses manquants près, qui peuvent
     // être ceux d'un AUTRE dossier du cabinet (la copie et ses comptes sont du cabinet entier : le dossier « Démonstration »
     // en porte 47 par construction, des pièces sans fichier). Dire « aucune copie » serait faux (répétition du jour J,
-    // 24/12/2026).
-    const d = lecture.derniere
-    if (d !== null && d.rangee_le !== null) {
+    // 24/12/2026). La dernière ATTESTÉE, et non la dernière faite (relecture adverse du 26/12/2026, suppression-dossier#2) : une
+    // copie commencée, pas encore attestée, masquait l'attestée d'avant.
+    const d = lecture.derniereAttestee
+    if (d !== null) {
       return `Copie des fichiers : la dernière copie attestée, du ${formatDate(dateAParis(d.faite_le))}, n’est pas complète `
         + `(${accorder(d.nb_ecarts, 'écart')}, ${accorderLeGroupe(d.nb_manquants, 'fichier[s] manquant[s]')}, dans ce dossier `
         + 'ou un autre du cabinet : son MANIFESTE.txt dit lesquels) ; aucune copie complète n’a encore été faite.'

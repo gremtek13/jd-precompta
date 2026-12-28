@@ -231,35 +231,35 @@ describe('le rappel', () => {
   it('rien sans lecture ; jamais faite, ou plus d’un mois : un rappel ; illisible : dit ; sinon à jour', () => {
     expect(rappelDeLaCopie(null, '2026-11-12', 'au_moins_un').genre).toBe('rien')
     expect(rappelDeLaCopie({ lue: false, motif: 'refus' }, '2026-11-12', 'au_moins_un')).toMatchObject({ genre: 'illisible', motif: 'refus' })
-    expect(rappelDeLaCopie({ lue: true, derniere: null, derniereComplete: null }, '2026-11-12', 'au_moins_un').genre).toBe('rappel')
+    expect(rappelDeLaCopie({ lue: true, derniere: null, derniereAttestee: null, derniereComplete: null }, '2026-11-12', 'au_moins_un').genre).toBe('rappel')
     const complete = copie('2026-10-11T22:30:00Z', true) // le 12/10 à Paris
-    expect(rappelDeLaCopie({ lue: true, derniere: complete, derniereComplete: complete }, '2026-11-12', 'au_moins_un'))
+    expect(rappelDeLaCopie({ lue: true, derniere: complete, derniereAttestee: complete, derniereComplete: complete }, '2026-11-12', 'au_moins_un'))
       .toEqual({ genre: 'a_jour', phrase: 'Dernière copie complète des fichiers : le 12/10/2026.' })
-    expect(rappelDeLaCopie({ lue: true, derniere: complete, derniereComplete: complete }, '2026-11-13', 'au_moins_un').genre).toBe('rappel')
+    expect(rappelDeLaCopie({ lue: true, derniere: complete, derniereAttestee: complete, derniereComplete: complete }, '2026-11-13', 'au_moins_un').genre).toBe('rappel')
     const ratee = copie('2026-11-01T10:00:00Z', true, 2, 1)
-    expect(rappelDeLaCopie({ lue: true, derniere: ratee, derniereComplete: complete }, '2026-11-12', 'au_moins_un'))
+    expect(rappelDeLaCopie({ lue: true, derniere: ratee, derniereAttestee: ratee, derniereComplete: complete }, '2026-11-12', 'au_moins_un'))
       .toMatchObject({ genre: 'a_jour', phrase: expect.stringContaining('La dernière copie, le 01/11/2026, avait 2 écarts et 1 fichier manquant.') })
   })
 
   it('une copie qui attend son manifeste ne compte pas, et le rappel le dit', () => {
     const enAttente = copie('2026-11-10T10:00:00Z', false)
-    const lecture = { lue: true as const, derniere: enAttente, derniereComplete: null }
+    const lecture = { lue: true as const, derniere: enAttente, derniereAttestee: null, derniereComplete: null }
     expect(rappelDeLaCopie(lecture, '2026-11-12', 'au_moins_un')).toEqual({ genre: 'rappel', phrase:
       'Aucune copie complète des fichiers des dossiers n’a encore été faite sur un support du cabinet. La copie du 10/11/2026 attend son manifeste : le recharger pour qu’elle compte.' })
     expect(copieAAttester(lecture)).toBe(enAttente)
-    expect(copieAAttester({ lue: true, derniere: copie('2026-11-10T10:00:00Z', true), derniereComplete: null })).toBeNull()
+    expect(copieAAttester({ lue: true, derniere: copie('2026-11-10T10:00:00Z', true), derniereAttestee: copie('2026-11-10T10:00:00Z', true), derniereComplete: null })).toBeNull()
   })
 
   // NEUF3-Q2 (A), 02/12/2026 : un cabinet sans aucun dossier, lus en entier, n'a rien à copier ; sinon le rappel reste.
   it('sans aucun dossier lu en entier, le rappel se tait ; inconnus ou au moins un, il reste ; à jour, illisible ou rien, inchangés', () => {
-    const jamais = { lue: true as const, derniere: null, derniereComplete: null }
+    const jamais = { lue: true as const, derniere: null, derniereAttestee: null, derniereComplete: null }
     expect(rappelDeLaCopie(jamais, '2026-11-12', 'aucun')).toEqual({ genre: 'sans_dossier', phrase: PHRASE_SANS_DOSSIER })
     expect(rappelDeLaCopie(jamais, '2026-11-12', 'inconnus').genre).toBe('rappel')
     expect(rappelDeLaCopie(jamais, '2026-11-12', 'au_moins_un').genre).toBe('rappel')
     const ancienne = copie('2026-09-01T10:00:00Z', true)
-    expect(rappelDeLaCopie({ lue: true, derniere: ancienne, derniereComplete: ancienne }, '2026-11-12', 'aucun').genre).toBe('sans_dossier')
+    expect(rappelDeLaCopie({ lue: true, derniere: ancienne, derniereAttestee: ancienne, derniereComplete: ancienne }, '2026-11-12', 'aucun').genre).toBe('sans_dossier')
     const recente = copie('2026-11-10T10:00:00Z', true)
-    expect(rappelDeLaCopie({ lue: true, derniere: recente, derniereComplete: recente }, '2026-11-12', 'aucun').genre).toBe('a_jour')
+    expect(rappelDeLaCopie({ lue: true, derniere: recente, derniereAttestee: recente, derniereComplete: recente }, '2026-11-12', 'aucun').genre).toBe('a_jour')
     expect(rappelDeLaCopie({ lue: false, motif: 'refus' }, '2026-11-12', 'aucun').genre).toBe('illisible')
     expect(rappelDeLaCopie(null, '2026-11-12', 'aucun').genre).toBe('rien')
   })

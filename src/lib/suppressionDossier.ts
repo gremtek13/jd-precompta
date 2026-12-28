@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
-import { messageErreur } from './messageErreur'
+import { finDePhrase, messageErreur } from './messageErreur'
+import { gesteDuCabinetCoupe } from './coupureDuReseau'
 import { LOGO_DES_FACTURES_EXPORTE } from './logoDesFactures'
 import { DOCUMENTS_ET_DEMANDES_PREVUS } from './documentsEtDemandes'
 import { refusDesFacturesNommees } from './dossierDuCabinet'
@@ -186,9 +187,37 @@ async function viderDossierDuStockage(
   return resultat
 }
 
+/** Ce qu'un refus de la ligne dit du stockage, que le premier passage a déjà vidé (en tout ou en partie, ou sans le savoir). */
+export const FICHIERS_PEUT_ETRE_RETIRES = 'Ses fichiers ont pu être retirés du stockage avant ce refus : vérifiez ses pièces avant tout autre geste.'
+
 /** Le refus d'une ligne que la base n'a pas rendue, le stockage déjà vidé : il le dit, sans rien affirmer d'autre. */
 export const DOSSIER_NON_RETIRE = 'Le dossier n’a pas été supprimé : la base ne l’a pas laissé retirer (seul le chef du cabinet du '
-  + 'dossier le supprime). Ses fichiers ont pu être retirés du stockage avant ce refus : vérifiez ses pièces avant tout autre geste.'
+  + `dossier le supprime). ${FICHIERS_PEUT_ETRE_RETIRES}`
+
+/**
+ * Le dossier introuvable avant tout retrait. Ce geste-ci n'a rien retiré, mais un geste PRÉCÉDENT, dont la réponse s'est perdue, a pu
+ * retirer la ligne (relecture adverse du 26/12/2026, suppression-dossier#1) : « rien n'a été supprimé » serait faux.
+ */
+export const DOSSIER_INTROUVABLE = 'Le dossier est introuvable, ou ce compte n’y a pas accès : ce geste n’a rien retiré. Si une '
+  + 'suppression précédente est restée sans réponse, il est peut-être déjà supprimé : relisez la liste des dossiers.'
+
+/**
+ * L'erreur de la ligne, rendue APRÈS le premier passage du stockage (relecture adverse du 26/12/2026, suppression-dossier#1). Elle
+ * partait telle quelle, et l'écran la disait comme un échec simple, à réessayer : elle dit maintenant ce que le stockage a peut-être
+ * perdu — des fichiers retirés, ou un inventaire dont on ne sait rien. Une réponse perdue (une coupure, une passerelle) ne dit pas
+ * « n'a pas été supprimé » : la ligne est peut-être partie, la liste des dossiers tranche.
+ */
+export function erreurDeLaLigneApresLeStockage(error: unknown, premiers: readonly NettoyageStockage[]): Error {
+  const stockageTouche = premiers.some((p) => p.retires > 0 || p.inventaireIncomplet)
+  const coupee = gesteDuCabinetCoupe(
+    error,
+    stockageTouche ? 'le dossier est peut-être supprimé, et ses fichiers ont pu être retirés du stockage' : 'le dossier est peut-être supprimé',
+    'la liste des dossiers',
+  )
+  if (coupee !== null) return new Error(coupee, { cause: error })
+  const raison = finDePhrase(`Le dossier n’a pas été supprimé : ${messageErreur(error, 'la base a refusé la suppression')}`)
+  return new Error(stockageTouche ? `${raison} ${FICHIERS_PEUT_ETRE_RETIRES}` : raison, { cause: error })
+}
 
 /** Le refus de la suppression lu avant tout retrait (le prédicat de `dossiers_delete`), sinon nul. */
 export const SUPPRESSION_AU_CHEF = 'Seul le chef du cabinet du dossier le supprime : rien n’a été supprimé.'
@@ -197,7 +226,7 @@ async function refusDeLAppelant(dossierId: string): Promise<string | null> {
   const { data: ligne, error } = await supabase.from('dossiers').select('cabinet_id').eq('id', dossierId).maybeSingle()
   if (error) return `Le dossier n’a pas pu être relu avant sa suppression : rien n’a été supprimé (${messageErreur(error, 'raison inconnue')}).`
   const cabinetId = (ligne as { cabinet_id?: unknown } | null)?.cabinet_id
-  if (typeof cabinetId !== 'string') return 'Le dossier est introuvable, ou ce compte n’y a pas accès : rien n’a été supprimé.'
+  if (typeof cabinetId !== 'string') return DOSSIER_INTROUVABLE
   const { data: chef, error: erreurChef } = await supabase.rpc('est_chef_du_cabinet', { p_cabinet_id: cabinetId })
   if (erreurChef) return `Le rôle du compte n’a pas pu être lu avant la suppression : rien n’a été supprimé (${messageErreur(erreurChef, 'raison inconnue')}).`
   return chef === true ? null : SUPPRESSION_AU_CHEF
@@ -257,7 +286,7 @@ export async function supprimerDossierDefinitivement(
   // La ligne retirée se lit : zéro ligne rendue (la policy l'a écartée — un rôle changé entre la lecture et ce geste), c'est un
   // refus, jamais un succès.
   const { data: retiree, error } = await supabase.from('dossiers').delete().eq('id', dossierId).select('id').maybeSingle()
-  if (error) throw error
+  if (error) throw erreurDeLaLigneApresLeStockage(error, premiers)
   if (!retiree) throw new Error(DOSSIER_NON_RETIRE)
   // LE SECOND PASSAGE (ligne 44, INAL1 : la migration `piece_figee_dans_le_stockage`). Le stockage garde le fichier d'une
   // pièce figée — une écriture validée la cite, ou son bien — et d'une source que la révision cite, tant que sa ligne

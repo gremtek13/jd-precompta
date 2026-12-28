@@ -320,20 +320,30 @@ export async function lireSiLeCabinetAUnDossier(cabinetId: string): Promise<Doss
 
 const COLONNES = 'id, faite_le, nb_fichiers, nb_ecarts, nb_manquants, empreinte_du_manifeste, rangee_le'
 
-/** La dernière copie du cabinet, et la dernière faite (attestée) et complète. Ne lève jamais. */
+/**
+ * La dernière copie du cabinet, la dernière attestée (complète ou non) et la dernière attestée et complète. Ne lève jamais. La
+ * dernière attestée se lit à part (relecture adverse du 26/12/2026, suppression-dossier#2) : une copie commencée, pas encore
+ * attestée, la masquait, et la confirmation d'une suppression disait les fichiers « sans aucune copie ».
+ */
 export async function lireLesCopiesDuCabinet(cabinetId: string): Promise<LectureDesCopies> {
   try {
-    const [derniere, complete] = await Promise.all([
+    const [derniere, attestee, complete] = await Promise.all([
       supabase.from('copies_des_fichiers').select(COLONNES).eq('cabinet_id', cabinetId)
+        .order('faite_le', { ascending: false }).order('id').limit(1).maybeSingle(),
+      supabase.from('copies_des_fichiers').select(COLONNES).eq('cabinet_id', cabinetId).not('rangee_le', 'is', null)
         .order('faite_le', { ascending: false }).order('id').limit(1).maybeSingle(),
       supabase.from('copies_des_fichiers').select(COLONNES).eq('cabinet_id', cabinetId).not('rangee_le', 'is', null)
         .eq('nb_ecarts', 0).eq('nb_manquants', 0)
         .order('faite_le', { ascending: false }).order('id').limit(1).maybeSingle(),
     ])
-    if (derniere.error || complete.error) {
-      return { lue: false, motif: messageErreur(derniere.error ?? complete.error, 'la lecture a échoué') }
+    const erreur = derniere.error ?? attestee.error ?? complete.error
+    if (erreur) return { lue: false, motif: messageErreur(erreur, 'la lecture a échoué') }
+    return {
+      lue: true,
+      derniere: (derniere.data as CopieEnregistree | null) ?? null,
+      derniereAttestee: (attestee.data as CopieEnregistree | null) ?? null,
+      derniereComplete: (complete.data as CopieEnregistree | null) ?? null,
     }
-    return { lue: true, derniere: (derniere.data as CopieEnregistree | null) ?? null, derniereComplete: (complete.data as CopieEnregistree | null) ?? null }
   } catch (e) {
     return { lue: false, motif: messageErreur(e, 'la lecture a échoué') }
   }

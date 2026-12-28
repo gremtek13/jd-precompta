@@ -33,9 +33,11 @@ const faux = vi.hoisted(() => ({
   // RESTAU-COUP-Q1 : ce que la relecture du dossier rend (présent, absent, ou une erreur), et combien de fois elle est faite.
   enBase: false as boolean | Error,
   relectures: 0,
+  // La lecture d'un fichier choisi, par son texte : nulle, la sauvegarde du jeu d'essai d'emblée (restauration#2).
+  lire: null as null | ((texte: string) => Promise<unknown>),
 }))
 
-vi.mock('../lib/sauvegardeFichier', () => ({ lireSauvegarde: async () => faux.sauvegarde }))
+vi.mock('../lib/sauvegardeFichier', () => ({ lireSauvegarde: async (texte: string) => (faux.lire ? faux.lire(texte) : faux.sauvegarde) }))
 vi.mock('../lib/sauvegardeDonnees', () => ({
   restaurerSauvegarde: async () => {
     faux.restaurations += 1
@@ -96,6 +98,7 @@ beforeEach(() => {
   faux.retraits = []
   faux.retraitRefuse = null
   faux.liberer = null
+  faux.lire = null
 })
 
 async function choisir() {
@@ -359,5 +362,46 @@ describe('la sauvegarde d’un membre de l’équipe, sans les affectations, à 
     await choisir()
     await screen.findByText(/^Logos des factures :/)
     expect(screen.queryByTestId('affectations-a-la-restauration')).toBeNull()
+  })
+})
+
+// RELECTURE ADVERSE DU 26/12/2026 (restauration#2). Rouge avant : deux fichiers choisis l'un après l'autre, la lecture du premier,
+// plus lente, revenait en dernier et la carte proposait de restaurer CE premier fichier — ou disait son refus sous le second.
+describe('deux fichiers choisis l’un après l’autre : seul le dernier choisi compte', () => {
+  function choisirLe(texte: string) {
+    const champ = document.querySelector('input[type="file"]') as HTMLInputElement
+    fireEvent.change(champ, { target: { files: [new File([texte], `${texte}.json`, { type: 'application/json' })] } })
+  }
+  function sauvegardeNommee(nom: string): SauvegardeDossier {
+    const s = sauvegarde()
+    return { ...s, manifeste: { ...s.manifeste, dossierNom: nom } }
+  }
+
+  it('la lecture du premier, revenue après celle du second, n’écrit rien', async () => {
+    let libererLePremier: () => void = () => {}
+    faux.lire = (texte) => texte === 'premier'
+      ? new Promise((resoudre) => { libererLePremier = () => resoudre(sauvegardeNommee('Premier fictif')) })
+      : Promise.resolve(sauvegardeNommee('Second fictif'))
+    render(<RestaurationCard />)
+    await act(async () => { choisirLe('premier') })
+    await act(async () => { choisirLe('second') })
+    expect(await screen.findByRole('button', { name: /^Restaurer « Second fictif »/ })).toBeTruthy()
+    await act(async () => { libererLePremier() })
+    expect(screen.queryByRole('button', { name: /^Restaurer « Premier fictif »/ })).toBeNull()
+    expect(screen.getByRole('button', { name: /^Restaurer « Second fictif »/ })).toBeTruthy()
+  })
+
+  it('le refus du premier, revenu après le second, ne se dit pas sous lui', async () => {
+    let refuserLePremier: () => void = () => {}
+    faux.lire = (texte) => texte === 'premier'
+      ? new Promise((_, rejeter) => { refuserLePremier = () => rejeter(new Error('Empreinte fictive fausse.')) })
+      : Promise.resolve(sauvegardeNommee('Second fictif'))
+    render(<RestaurationCard />)
+    await act(async () => { choisirLe('premier') })
+    await act(async () => { choisirLe('second') })
+    await screen.findByRole('button', { name: /^Restaurer « Second fictif »/ })
+    await act(async () => { refuserLePremier() })
+    expect(screen.queryByText(/Empreinte fictive fausse/)).toBeNull()
+    expect(screen.getByRole('button', { name: /^Restaurer « Second fictif »/ })).toBeTruthy()
   })
 })

@@ -23,10 +23,35 @@ vi.mock('./supabase', () => {
     const filtres: [string, unknown][] = []
     // Les colonnes nommées par la lecture, et elles seules : une colonne que l'inventaire lit sans la demander se voit.
     let colonnes: string[] | null = null
+    // Les lectures d'une seule ligne (`lireLesCopiesDuCabinet`) : `not(… 'is', null)`, le tri, la borne, puis `maybeSingle`.
+    const nonNuls: string[] = []
+    const tris: { col: string; descendant: boolean }[] = []
+    let borne: number | null = null
     const r = {
       select: (liste?: string) => { colonnes = liste && liste !== '*' ? liste.split(',').map((c) => c.trim()) : null; return r },
       eq: (col: string, val: unknown) => { filtres.push([col, val]); return r },
-      order: () => r,
+      not: (col: string, op: string, val: unknown) => {
+        if (op !== 'is' || val !== null) throw new Error(`Filtre non attendu : ${col} ${op}`)
+        nonNuls.push(col)
+        return r
+      },
+      order: (col: string, o?: { ascending?: boolean }) => { tris.push({ col, descendant: o?.ascending === false }); return r },
+      limit: (n: number) => { borne = n; return r },
+      maybeSingle: () => {
+        if (monde.refusee === table) return Promise.resolve({ data: null, error: { message: 'permission denied' } })
+        const lignes = (monde.tables[table] ?? []).map((l) => l as Record<string, unknown>)
+          .filter((l) => filtres.every(([c, v]) => l[c] === v) && nonNuls.every((c) => l[c] !== null && l[c] !== undefined))
+          .sort((a, b) => {
+            for (const { col, descendant } of tris) {
+              const ordre = String(a[col]) < String(b[col]) ? -1 : String(a[col]) > String(b[col]) ? 1 : 0
+              if (ordre !== 0) return descendant ? -ordre : ordre
+            }
+            return 0
+          })
+          .slice(0, borne ?? undefined)
+        if (lignes.length > 1) return Promise.resolve({ data: null, error: { message: 'plusieurs lignes' } })
+        return Promise.resolve({ data: lignes[0] ?? null, error: null })
+      },
       range: (debut: number, fin: number) => {
         const lignes = (monde.tables[table] ?? []).filter((l) => filtres.every(([c, v]) => (l as Record<string, unknown>)[c] === v))
         const tranche = lignes.slice(debut, fin + 1).map((l) => (colonnes === null ? l
@@ -69,7 +94,7 @@ vi.mock('./supabase', () => {
 
 import JSZip from 'jszip'
 import { MOTIF_HORS_DU_DOSSIER, NOM_DU_MANIFESTE, sha256Hex } from './copieDesFichiers'
-import { attesterLaCopie, copierLesFichiersDuCabinet, lireSiLeCabinetAUnDossier, preparerLaCopie } from './copieDesFichiersLecture'
+import { attesterLaCopie, copierLesFichiersDuCabinet, lireLesCopiesDuCabinet, lireSiLeCabinetAUnDossier, preparerLaCopie } from './copieDesFichiersLecture'
 
 const CAB = 'cab-1'
 const DA = 'aaaaaaaa-0000-4000-8000-00000000000a'
@@ -283,5 +308,30 @@ describe('le manifeste rechargé', () => {
     expect(monde.rpc).toEqual([])
     monde.rpcErreur = { message: 'Cette copie est déjà attestée.' }
     expect(await attesterLaCopie(CAB, copie, new Blob([texte]))).toEqual({ ok: false, message: 'Cette copie est déjà attestée.' })
+  })
+})
+
+// RELECTURE ADVERSE DU 26/12/2026 (suppression-dossier#2) : la dernière copie ATTESTÉE se lit à part, qu'une copie commencée plus
+// récente ne masque pas ; la complète, d'un autre cabinet jamais.
+describe('les copies du cabinet lues pour la confirmation d’une suppression', () => {
+  const ligne = (id: string, faite_le: string, rangee: boolean, nb_manquants = 0, cabinet_id = CAB) => ({
+    id, cabinet_id, faite_le, nb_fichiers: 3, nb_ecarts: 0, nb_manquants, empreinte_du_manifeste: 'a'.repeat(64),
+    rangee_le: rangee ? faite_le : null,
+  })
+
+  it('la dernière faite, la dernière attestée et la dernière complète, chacune à sa place', async () => {
+    const complete = ligne('c1', '2026-11-01T10:00:00Z', true)
+    const attestee = ligne('c2', '2026-11-20T10:00:00Z', true, 47)
+    const commencee = ligne('c3', '2026-11-25T10:00:00Z', false)
+    monde.tables.copies_des_fichiers = [complete, commencee, attestee, ligne('x', '2026-12-01T10:00:00Z', true, 0, 'autre-cabinet')]
+    const lecture = await lireLesCopiesDuCabinet(CAB)
+    expect(lecture).toEqual({ lue: true, derniere: commencee, derniereAttestee: attestee, derniereComplete: complete })
+  })
+
+  it('aucune attestée : nulle, la dernière faite seule ; une lecture refusée se dit', async () => {
+    monde.tables.copies_des_fichiers = [ligne('c3', '2026-11-25T10:00:00Z', false)]
+    expect(await lireLesCopiesDuCabinet(CAB)).toMatchObject({ lue: true, derniereAttestee: null, derniereComplete: null })
+    monde.refusee = 'copies_des_fichiers'
+    expect(await lireLesCopiesDuCabinet(CAB)).toMatchObject({ lue: false })
   })
 })

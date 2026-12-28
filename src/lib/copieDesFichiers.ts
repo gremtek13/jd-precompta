@@ -424,7 +424,15 @@ export interface CopieEnregistree extends CopieAAttester {
 
 /** La lecture des copies d'un cabinet : la dernière, et la dernière FAITE et COMPLÈTE (attestée, ni écart ni manquant). */
 export type LectureDesCopies =
-  | { lue: true; derniere: CopieEnregistree | null; derniereComplete: CopieEnregistree | null }
+  | {
+    lue: true
+    /** La dernière copie faite, attestée ou non. */
+    derniere: CopieEnregistree | null
+    /** La dernière ATTESTÉE, complète ou non : celle qu'une copie commencée, pas encore attestée, ne masque pas (suppression-dossier#2). */
+    derniereAttestee: CopieEnregistree | null
+    /** La dernière attestée et complète (ni écart ni manquant). */
+    derniereComplete: CopieEnregistree | null
+  }
   | { lue: false; motif: string }
 
 export type RappelDeLaCopie =
