@@ -475,6 +475,43 @@ describe('une échéance de cotisation déjà payée, un encaissement d’après
     ])
   })
 
+  // MA-SIMULATION#2 (relecture adverse du 26/12/2026) : deux comptes dont les derniers relevés contrôlés ne s'arrêtent pas au
+  // même jour. La projection part du plus ancien (le 31 octobre) ; le prélèvement du 5 novembre, l'encaissement du 5 et l'achat
+  // payé le 13 sont peut-être sur le compte relevé au 10 novembre, donc DANS son solde : « ni dans ton solde » l'affirmait faux.
+  // Les sommes, les mouvements et la fin restent ceux d'un seul compte, au centime ; seules les trois phrases changent.
+  it('deux comptes aux relevés de dates différentes : « peut-être déjà dans ton solde », jamais « ni dans ton solde »', () => {
+    const base = ventes([{ id: 'f1', numero: 'F1', echeance: '2026-12-01', ttc: 100 }])
+    if (base.etat !== 'lues') throw new Error()
+    const enc = { id: 'e1', dossier_id: 'd1', facture_id: 'f1', annule_id: null, retire_le: null, ligne_bancaire_id: null, moyen: 'virement', montant: 12.34, date_encaissement: '2026-11-05' } as never
+    const composer = (datesDifferentes: boolean) => projetee(composerTresorerie({
+      aujourdHui: AUJOURDHUI,
+      depart: { etat: 'lu', centimes: 250000, au: '2026-10-31', comptes: 2, datesDifferentes },
+      creances: { etat: 'lues', listes: { ...base.listes, encaissements: [enc] } },
+      echeances: echeancesDe([cotisation({ id: 'apres' })]),
+      achats: achatsLus([piece({ id: 'a', montant_ttc: 45.6 })], [declaration({ piece_id: 'a', montant: 45.6, date_paiement: '2026-11-13' })]),
+      releve: releve([mouvement({ id: 'm2', cotisation_id: 'apres', date: '2026-11-05', montant: -200 })]),
+    }))
+    const deux = composer(true)
+    const un = composer(false)
+    const phrase = (t: typeof deux, cle: string) => t.nonComptes.find((n) => n.cle === cle)
+    expect(phrase(deux, 'echeance-cotisation-apres')).toEqual({ cle: 'echeance-cotisation-apres', centimes: 20000,
+      phrase: 'Cotisations sociales : échéance (5 décembre 2026) : déjà prélevée le 5 novembre 2026, après ton dernier relevé contrôlé : peut-être déjà dans ton solde (un de tes comptes a un relevé plus récent), pas comptée ici.' })
+    expect(phrase(deux, 'encaisse-depuis-le-releve')).toEqual({ cle: 'encaisse-depuis-le-releve', centimes: 1234,
+      phrase: 'Encaissé sur tes factures depuis le 31 octobre 2026, date de ton dernier relevé contrôlé : peut-être déjà dans ton solde (un de tes comptes a un relevé plus récent), pas compté ici.' })
+    expect(phrase(deux, 'achats-payes-depuis-le-releve')).toEqual({ cle: 'achats-payes-depuis-le-releve', centimes: 4560,
+      phrase: 'Payé sur tes factures d’achat depuis le 31 octobre 2026, date de ton dernier relevé contrôlé : peut-être déjà dans ton solde (un de tes comptes a un relevé plus récent), pas compté ici.' })
+    expect(deux.nonComptes.map((n) => n.phrase).join(' ')).not.toMatch(/ni dans ton solde, ni compt[ée]+ ici\./)
+    // Un seul compte (ou les mêmes dates) : les phrases d'hier, à l'octet.
+    expect(phrase(un, 'echeance-cotisation-apres')?.phrase).toBe('Cotisations sociales : échéance (5 décembre 2026) : déjà prélevée le 5 novembre 2026, après ton dernier relevé contrôlé : ni dans ton solde, ni comptée ici.')
+    expect(phrase(un, 'encaisse-depuis-le-releve')?.phrase).toBe('Encaissé sur tes factures depuis le 31 octobre 2026, date de ton dernier relevé contrôlé : ni dans ton solde, ni compté ici.')
+    expect(phrase(un, 'achats-payes-depuis-le-releve')?.phrase).toBe('Payé sur tes factures d’achat depuis le 31 octobre 2026, date de ton dernier relevé contrôlé : ni dans ton solde, ni compté ici.')
+    // Les chiffres ne bougent pas : la créance restante (100 − 12,34), la même fin, les mêmes sommes dites.
+    expect(deux.mouvements.map((m) => [m.id, m.centimes])).toEqual([['facture-f1', 8766]])
+    expect(deux.finCentimes).toBe(258766)
+    expect({ ...deux, nonComptes: deux.nonComptes.map((n) => [n.cle, n.centimes]), depart: null })
+      .toEqual({ ...un, nonComptes: un.nonComptes.map((n) => [n.cle, n.centimes]), depart: null })
+  })
+
   // MONECH-Q1 (A) : une échéance appelée à 0 € n'a rien à payer ; l'échéancier ne lui donne aucun montant, et la trésorerie ne la
   // dit pas « montant pas connu ». Données FICTIVES.
   it('une échéance appelée à 0 € n’entre pas, et ne se dit pas sans montant', () => {
@@ -645,11 +682,12 @@ describe('les mots', () => {
       .map(([, v]) => v as string)
     expect(textes.length).toBeGreaterThanOrEqual(12)
     textes.push(module.nonCompteEnRetard(1), module.nonCompteEnRetard(3), module.nonCompteSansEcheance(2), module.nonCompteApres(2),
-      module.nonCompteDepuisLeReleve('2026-11-01'), module.phraseDuDecouvert('2026-12-01'), module.nonComptePrelevee('2026-11-02'),
-      module.nonCompteEncaisseDepuisLeReleve('2026-11-01'), module.nonCompteAchatsEnRetard(1), module.nonCompteAchatsEnRetard(3),
+      module.nonCompteDepuisLeReleve('2026-11-01'), module.phraseDuDecouvert('2026-12-01'), module.nonComptePrelevee('2026-11-02', false),
+      module.nonComptePrelevee('2026-11-02', true), module.nonCompteEncaisseDepuisLeReleve('2026-11-01', true),
+      module.nonCompteAchatsPayesDepuisLeReleve('2026-11-01', true), module.nonCompteEncaisseDepuisLeReleve('2026-11-01', false), module.nonCompteAchatsEnRetard(1), module.nonCompteAchatsEnRetard(3),
       module.nonCompteAchatsSansEcheance(1), module.nonCompteAchatsSansEcheance(2), module.nonCompteAchatsApres(1), module.nonCompteAchatsApres(2),
       module.nonCompteAchatsSansMontant(1), module.nonCompteAchatsSansMontant(2), module.nonCompteAvoirsDAchat(1), module.nonCompteAvoirsDAchat(2),
-      module.nonCompteAchatsPayesDepuisLeReleve('2026-11-01'))
+      module.nonCompteAchatsPayesDepuisLeReleve('2026-11-01', false))
     for (const t of textes) expect(motsDuCabinet(t), t).toEqual([])
   })
 
