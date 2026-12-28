@@ -116,10 +116,16 @@ const REFUS_QUESTION_TROP_LONGUE =
 const CONSOMMATION_DEJA_COMPTEE = "Les appels au modèle déjà faits pour cette question comptent au plafond mensuel du cabinet."
 
 // Tarifs Claude Sonnet — mêmes constantes que src/lib/coutsApi.ts, dupliquées ici (voir "fichier
-// auto-porteur" en en-tête) : servent uniquement à évaluer le plafond IA mensuel du cabinet (voir
-// verifierPlafondCabinet plus bas), jamais à facturer précisément le client final.
-const PRIX_TOKEN_ENTREE_USD = 3 / 1_000_000
-const PRIX_TOKEN_SORTIE_USD = 15 / 1_000_000
+// auto-porteur" en en-tête, la copie confrontée par coutsApi.test.ts) : servent uniquement à évaluer le plafond IA mensuel du
+// cabinet (voir verifierPlafondCabinet plus bas), jamais à facturer précisément le client final.
+// LE TARIF DU PROFIL EUROPÉEN, PAS CELUI DU PROFIL MONDIAL (ASSIST-TARIF-Q1 (A), 27/12/2026) : MODEL passe par le profil « eu. »,
+// que la liste de prix publique d'AWS (offre AmazonBedrockFoundationModels, publication du 22/12/2026) facture, pour Claude
+// Sonnet 4.6 en « Regional CRIS », 3,30 $ en entrée et 16,50 $ en sortie par million de tokens dans eu-west-1, eu-west-3 et
+// eu-central-1 — le profil mondial, 3,00 $ et 15,00 $. Compté à ce dernier, le blocage à 100 $ se déclenchait vers 110 $ de
+// dépense réelle ; un plafond se trompe du côté qui bloque trop tôt. L'assistant ne marque aucun bloc pour le cache d'invite : aucune lecture
+// ni écriture du cache d'invite n'est facturée, et seuls `input_tokens` et `output_tokens` se comptent (tokensDeLAppel).
+const PRIX_TOKEN_ENTREE_USD = 3.3 / 1_000_000
+const PRIX_TOKEN_SORTIE_USD = 16.5 / 1_000_000
 
 // Filet de sécurité indépendant du client Bedrock : que son option `timeout` soit honorée ou non
 // (déjà pris en défaut une fois sur cette même intégration — voir la correction awsSecretAccessKey),
