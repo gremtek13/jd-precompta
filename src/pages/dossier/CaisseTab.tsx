@@ -16,7 +16,7 @@ import {
 } from '../../lib/caisseEcran'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { lireLaCaisseDuDossier, type LectureDeLaCaisseDuDossier } from '../../lib/caisseDuDossierLecture'
-import { retenirLesOperationsVues } from '../../lib/caisseDuClientAuCabinet'
+import { operationsMontreesParLOnglet, retenirLesOperationsVues } from '../../lib/caisseDuClientAuCabinet'
 import type { ModeleComptable } from '../../lib/engagement'
 import { anneeDe, aujourdHuiAParis, formatDate } from '../../lib/format'
 import { CORRECTION_DU_PAIEMENT_EXPORTEE, motsDuRemedeSelon } from '../../lib/correctionDuPaiement'
@@ -119,12 +119,13 @@ function CaisseDuDossier({ dossierId, modele, assujettiTva, ventesParLesFactures
 
   // CE QUE L'ONGLET A MONTRÉ (étape C11 ; lib/caisseDuClientAuCabinet.ts) : la caisse lue EN ENTIER pour CE dossier, les
   // opérations saisies par le client sont vues, et ce navigateur le retient — le point d'information de la Vue d'ensemble
-  // ne compte plus que les suivantes. Une lecture partielle, refusée ou d'un autre dossier ne retient rien.
+  // ne compte plus que les suivantes. Une lecture partielle, refusée ou d'un autre dossier ne retient rien. Seules les opérations
+  // que l'onglet MONTRE sous l'exercice affiché se retiennent, ajoutées aux déjà vues (caisse-tab#1).
   useEffect(() => {
     if (lecture !== null && lecture.etat === 'lue' && lecture.dossierId === dossierId) {
-      retenirLesOperationsVues(dossierId, lecture.donnees.operations)
+      retenirLesOperationsVues(dossierId, operationsMontreesParLOnglet(lecture.donnees.operations, annee))
     }
-  }, [lecture, dossierId])
+  }, [lecture, dossierId, annee])
   // Le jour à Paris, relu à chaque rendu : « maintenant » ne se lit jamais au chargement d'un module.
   const ctx: ContexteDeLaCaisse = { modele, assujettiTva, aujourdhui: aujourdHuiAParis(), anneesValidees }
   const etat = useMemo(() => (donnees ? etatDeLaCaisseLu(modele, donnees) : null), [donnees, modele])
@@ -305,14 +306,25 @@ function CaisseDuDossier({ dossierId, modele, assujettiTva, ventesParLesFactures
     return <p className="muted">La caisse n’est pas encore en base : ses migrations attendent leur application.</p>
   }
 
+  // Le message d'un geste reste dit au-dessus du bandeau (caisse-tab#2) : une réponse perdue suivie d'une relecture en partie ne
+  // doit pas taire ce qui est peut-être fait.
+  const messageDuGeste = message && (
+    <p className={message.genre === 'erreur' ? 'error-text' : 'muted'} role={message.genre === 'erreur' ? 'alert' : 'status'} data-focus-apres-geste="">
+      {typo(message.texte)}
+    </p>
+  )
+
   if (lecture.etat === 'incomplete' || donnees === null || etat === null) {
     return (
-      <BandeauLecturePartielle
-        quoi="La caisse du dossier"
-        accord="lue"
-        motif={lecture.etat === 'incomplete' ? lecture.motif : 'lecture incomplète'}
-        consequence="Aucun solde, aucune opération ni aucun total ne s’affichent, et rien ne s’écrit d’ici : rechargez la page."
-      />
+      <div ref={conteneurDuFocus}>
+        {messageDuGeste}
+        <BandeauLecturePartielle
+          quoi="La caisse du dossier"
+          accord="lue"
+          motif={lecture.etat === 'incomplete' ? lecture.motif : 'lecture incomplète'}
+          consequence="Aucun solde, aucune opération ni aucun total ne s’affichent, et rien ne s’écrit d’ici : rechargez la page."
+        />
+      </div>
     )
   }
 
@@ -372,11 +384,7 @@ function CaisseDuDossier({ dossierId, modele, assujettiTva, ventesParLesFactures
         <button type="button" className="btn btn-outline btn-sm" onClick={() => onNavigate('banque')}>Ouvrir Banque</button>
       </p>
 
-      {message && (
-        <p className={message.genre === 'erreur' ? 'error-text' : 'muted'} role={message.genre === 'erreur' ? 'alert' : 'status'} data-focus-apres-geste="">
-          {typo(message.texte)}
-        </p>
-      )}
+      {messageDuGeste}
 
       <div className="stat-grid">
         <div className="card">

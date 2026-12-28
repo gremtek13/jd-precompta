@@ -249,6 +249,25 @@ describe('Régler par la caisse', () => {
     expect(relire).toHaveBeenCalledTimes(1)
   })
 
+  // caisse-tab#2 (relecture adverse du 26/12/2026) : la caisse relue en partie prenait toute la section, et le « peut-être
+  // enregistré » ne se disait plus.
+  it('une connexion coupée puis une caisse relue en partie : le « peut-être enregistré » reste dit au-dessus du refus de la lecture', async () => {
+    faux.refus = 'TypeError: Failed to fetch'
+    const vue = monter()
+    relire.mockImplementation(async () => {
+      lecture = { dossierId: D, etat: 'incomplete', motif: 'les opérations de la caisse : lecture interrompue' }
+      vue.rerender(
+        <AvecExercicesValides>
+          <ReglementParLaCaisse dossierId={D} piece={piece()} factures={{ lignes: [], complete: true, motif: null }} caisse={caisse()} />
+        </AvecExercicesValides>,
+      )
+    })
+    fireEvent.change(champ(/Jour du paiement/), { target: { value: '2026-03-05' } })
+    await act(async () => { fireEvent.click(bouton()) })
+    expect(screen.getByText(/n’a pas pu être lue en entier/)).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toContain('peut-être enregistré')
+  })
+
   // Relecture adverse du câblage des gestes d'une pièce (12/12/2026) : la saisie restait après la coupure, le bouton offert ; la
   // base ayant écrit le premier, un second clic réglait la pièce une seconde fois. Vidée comme après un succès : un nouvel essai
   // se ressaisit, sur la caisse relue.

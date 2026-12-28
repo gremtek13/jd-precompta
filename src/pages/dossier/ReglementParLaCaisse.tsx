@@ -96,6 +96,13 @@ export default function ReglementParLaCaisse({ dossierId, piece, factures, caiss
     return (
       <section className="fiche-hdf" aria-label={TITRE_DE_LA_CAISSE}>
         <h3>{TITRE_DE_LA_CAISSE}</h3>
+        {/* Le message d'un geste reste dit au-dessus (caisse-tab#2) : une réponse perdue suivie d'une relecture en partie ne
+            doit pas taire ce qui est peut-être fait. */}
+        {message && (
+          <p className={message.genre === 'erreur' ? 'error-text' : 'muted'} role={message.genre === 'erreur' ? 'alert' : 'status'}>
+            {message.texte}
+          </p>
+        )}
         <p className="error-text">
           La caisse du dossier n’a pas pu être lue en entier ({etat.motif}) : ses paiements en espèces ne se disent pas, et cette
           pièce ne se règle ni ne se retire de la caisse d’ici. Rechargez la page.

@@ -1,3 +1,4 @@
+import { anneeDe } from './format'
 import type { OperationCaisse } from './types'
 
 // CE QUE LE CLIENT A SAISI DANS SA CAISSE, DIT AU CABINET (ligne 26.6, étape C11 ; la conception reprise, § 5 ; CAISSE2-Q1,
@@ -38,11 +39,29 @@ export function lireLesOperationsVues(dossierId: string): OperationsVues {
   }
 }
 
-/** Retient les identifiants des opérations du client qu'une caisse lue EN ENTIER montre ; un stockage indisponible ne retient rien. */
+/**
+ * Les opérations que l'onglet Caisse MONTRE sous l'exercice affiché (relecture adverse du 26/12/2026, caisse-tab#1) : le journal
+ * n'y porte que les opérations datées de cet exercice (toutes sous « Toutes » ou « Sans date »), et la section repliée des
+ * opérations retirées ou remplacées les porte toutes, quel que soit leur exercice. Une saisie du client d'un autre exercice
+ * n'a pas été montrée : elle ne se retient pas « vue ».
+ */
+export function operationsMontreesParLOnglet<T extends Pick<OperationCaisse, 'date' | 'retire_le'>>(
+  operations: readonly T[], annee: number | 'toutes' | 'sans_date',
+): T[] {
+  if (annee === 'toutes' || annee === 'sans_date') return [...operations]
+  return operations.filter((o) => o.retire_le !== null || anneeDe(o.date) === annee)
+}
+
+/**
+ * Retient les identifiants des opérations du client qu'une caisse lue EN ENTIER montre, AJOUTÉS à ceux déjà retenus : une
+ * visite sous un exercice n'efface pas ce qu'une visite sous un autre a montré. Un stockage indisponible ne retient rien.
+ */
 export function retenirLesOperationsVues(dossierId: string, operations: readonly Pick<OperationCaisse, 'id' | 'origine'>[]): void {
   try {
-    const ids = operations.filter((o) => o.origine === 'client').map((o) => o.id).sort()
-    localStorage.setItem(cleDesOperationsVues(dossierId), JSON.stringify(ids))
+    const dejaVues = lireLesOperationsVues(dossierId)
+    const ids = new Set(dejaVues.etat === 'retenues' ? dejaVues.ids : [])
+    for (const o of operations) if (o.origine === 'client') ids.add(o.id)
+    localStorage.setItem(cleDesOperationsVues(dossierId), JSON.stringify([...ids].sort()))
   } catch {
     // Rien de retenu : le point comptera de nouveau ces opérations, et le dira.
   }

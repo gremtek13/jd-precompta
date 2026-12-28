@@ -32,10 +32,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
 
 ## Caisse, Estimation, assurance maladie
 
-- **caisse-tab#1** (mineur) — `src/pages/dossier/CaisseTab.tsx:123` — L'onglet Caisse marque « vues » toutes les saisies du client, même celles d'un exercice qu'il n'affiche pas
-  Correction proposée : Ne retenir que les opérations du client que l'onglet montre : celles datées de l'exercice affiché (toutes sous « Toutes ») et les retirées, que la section repliée montre. Les unir aux identifiants déjà retenus (`lireLesOperationsVues`) au lieu d'écraser la clé.
-- **caisse-tab#2** (mineur) — `src/pages/dossier/CaisseTab.tsx:308` — Après un geste dont la relecture revient partielle, l'écran ne dit plus ce qui est peut-être fait
-  Correction proposée : Rendre le `message` au-dessus du BandeauLecturePartielle dans le retour anticipé de CaisseTab, et au-dessus du texte d'erreur dans l'état `incomplete` de ReglementParLaCaisse.
 - **estimation-tab#1** (mineur) — `src/lib/projectionAttendLeReleve.ts:109` — Le remède de la projection suspendue renvoie à une carte qui n'apparaît pas quand le relevé du mois a été importé sans contrôle
   Correction proposée : Compléter `phraseDeLAttenteAuCabinet` par une troisième cause : un relevé importé sans son solde, ou sans contrôle, ne couvre aucun jour ; il faut le réimporter avec son solde, ou importer un relevé PDF ou OFX contrôlé. Revoir de même `phraseDeLAttenteAuClient`.
 - **estimation-tab#2** (mineur) — `src/pages/dossier/EstimationTab.tsx:429` — Le repère calculé d'une année grave un chiffre d'affaires trop bas quand un mois de cette année n'est pas couvert par le relevé
