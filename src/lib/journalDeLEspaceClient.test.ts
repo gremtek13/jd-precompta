@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   DOMAINE_DU_GENRE, GENRES_DU_JOURNAL, JOURNAL_MUET_DU_CLIENT, LIMITE_DU_JOURNAL, LIMITE_DU_JOURNAL_DU_CLIENT, LIMITE_DU_JOURNAL_DU_CLIENT_SANS_VENTES, limiteDuJournalDuClient, PAR_TOI,
   PAR_TON_CABINET, PAR_UN_AUTRE_ACCES, PLAFOND_DU_JOURNAL, ceQueTesCasesNeMontrentPas, debutDeLaFenetre, genreOuvert,
-  journalDeLEspaceClient, journalDuClient, libelleDeLEvenement, parQui, phraseDuCompte, phraseDuCompteDuClient,
+  REFERENCE_DE_L_ISSUE_INCONNUE, journalDeLEspaceClient, journalDuClient, libelleDeLEvenement, parQui, phraseDuCompte, phraseDuCompteDuClient,
   type CasesDuJournal, type GenreDuJournal, type LectureDUneSource, type LigneDuJournal, type SourcesDuJournal,
 } from './journalDeLEspaceClient'
 import type { AccesDuDossier } from './auteursVentes'
@@ -151,6 +151,9 @@ describe('les libellés', () => {
     expect(libelleDeLEvenement('devis_repondu', 'acceptee')).toBe('Devis noté accepté')
     expect(libelleDeLEvenement('devis_repondu', null)).toBe('Réponse à un devis notée')
     expect(libelleDeLEvenement('facture_validee', '')).toBe('Facture validée')
+    // MAIL-ISSUE-Q2 (A) : un e-mail dont Resend n'a pas dit l'issue n'est pas dit « envoyé ».
+    expect(libelleDeLEvenement('email_envoye', REFERENCE_DE_L_ISSUE_INCONNUE)).toBe('E-mail à l’issue inconnue')
+    expect(libelleDeLEvenement('email_envoye', null)).toBe('E-mail envoyé')
   })
 
   it('la limite dit ce qui n’y paraît pas', () => {
@@ -308,6 +311,7 @@ describe('les mots du client', () => {
     const textes = [
       ...GENRES_DU_JOURNAL.map((g) => libelleDeLEvenement(g, null)),
       libelleDeLEvenement('devis_repondu', 'acceptee'), libelleDeLEvenement('devis_repondu', 'refusee'),
+      libelleDeLEvenement('email_envoye', REFERENCE_DE_L_ISSUE_INCONNUE),
       PAR_TOI, PAR_TON_CABINET, PAR_UN_AUTRE_ACCES, LIMITE_DU_JOURNAL_DU_CLIENT, LIMITE_DU_JOURNAL_DU_CLIENT_SANS_VENTES, JOURNAL_MUET_DU_CLIENT,
       ceQueTesCasesNeMontrentPas(AUCUNE) ?? '', ceQueTesCasesNeMontrentPas({ ...AUCUNE, ventes: true }) ?? '',
       phraseDuCompteDuClient({ etat: 'lu', depuis: '2026-10-08', evenements: [], total: 0 }),

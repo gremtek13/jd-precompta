@@ -3,7 +3,7 @@ import { lireTout } from './lectureComplete'
 import { messageErreur } from './messageErreur'
 import { TYPE_RELANCE_FACTURE, type RelanceJournalisee } from './relances'
 
-/** Les relances de factures d'un dossier, lues dans le journal des e-mails : « Relancée le … » s'en déduit. */
+/** Les relances de factures d'un dossier, lues dans le journal des e-mails : « Relancée le … » s'en déduit, et son issue inconnue (MAIL-ISSUE-Q2 (A)). */
 export type LectureDesRelances =
   | { complete: true; relances: RelanceJournalisee[] }
   | { complete: false; raison: string }
@@ -17,7 +17,7 @@ export type LectureDesRelances =
 export async function lireLesRelances(dossierId: string): Promise<LectureDesRelances> {
   try {
     const lu = await lireTout<RelanceJournalisee>((debut, fin) =>
-      supabase.from('emails_envoyes').select('facture_id, created_at', { count: 'exact' })
+      supabase.from('emails_envoyes').select('facture_id, created_at, issue_inconnue', { count: 'exact' })
         .eq('dossier_id', dossierId).eq('type', TYPE_RELANCE_FACTURE)
         .order('created_at').order('id').range(debut, fin))
     return lu.complete

@@ -3,8 +3,8 @@ import { origineDuTauxEnMots, tauxEnMots, type Penalites } from '../../lib/relan
 
 interface Props {
   jours: number
-  /** Le jour de Paris de la dernière relance, déduit du journal ; nul : jamais relancée. */
-  relanceeLe: string | null
+  /** La dernière relance dite (`relanceDite` : « Relancée le … », et son issue inconnue), déduite du journal ; nulle : jamais relancée. */
+  relanceDite: string | null
   penalites: Penalites
   /** Le texte des pénalités que la facture a figé, cité quand il ne se lit pas sans deviner. */
   texteFige: string | null
@@ -13,12 +13,12 @@ interface Props {
 // CE QUE LA RELANCE MONTRE AVANT LE CLIC (étape C5) : le retard, la dernière relance, et les pénalités de retard et
 // l'indemnité forfaitaire CALCULÉES au jour de Paris (lib/relances.ts) — montrées, jamais facturées seules, et jamais
 // écrites dans l'e-mail. Pour un particulier, rien de cela, et la raison le dit.
-export default function PenalitesDeRetard({ jours, relanceeLe, penalites, texteFige }: Props) {
+export default function PenalitesDeRetard({ jours, relanceDite, penalites, texteFige }: Props) {
   return (
     <div style={{ margin: '0 0 12px' }}>
       <p style={{ margin: '0 0 6px' }}>
         <span className="badge badge-danger">En retard de {jours} jour{jours > 1 ? 's' : ''}</span>{' '}
-        {relanceeLe ? <span className="badge badge-neutral">Relancée le {formatDate(relanceeLe)}</span> : <span className="muted">Jamais relancée.</span>}
+        {relanceDite ? <span className="badge badge-neutral">{relanceDite}</span> : <span className="muted">Jamais relancée.</span>}
       </p>
       {penalites.etat === 'calculees' ? (
         <>

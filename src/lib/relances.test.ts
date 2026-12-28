@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PROPOSITIONS_PAR_DEFAUT } from './parametresFacturation'
 import {
-  INDEMNITE_FORFAITAIRE_CENTIMES, RAISON_PARTICULIER, RELANCES_EXPORTEES, TAUX_REFINANCEMENT_BCE, derniereRelance,
+  INDEMNITE_FORFAITAIRE_CENTIMES, RAISON_PARTICULIER, RELANCES_EXPORTEES, TAUX_REFINANCEMENT_BCE, derniereRelance, derniereRelanceEtSonIssue, relanceDite,
   origineDuTauxEnMots, penalitesDeRetard, retardDeLaFacture, semestreDe, tauxDeLaFacture, tauxEnMots,
   type EntreeDesPenalites,
 } from './relances'
@@ -69,6 +69,20 @@ describe('« Relancée le … » : le jour de Paris de la dernière relance du j
     ]
     expect(derniereRelance(journal, 'f1')).toBe('2026-10-20')
     expect(derniereRelance(journal, 'f3')).toBeNull()
+  })
+
+  // MAIL-ISSUE-Q2 (A) : la dernière relance dont Resend n'a pas dit l'issue le dit ; une relance d'avant, partie, n'y change rien.
+  it('l’issue inconnue de la DERNIÈRE relance se dit à côté de « Relancée le … »', () => {
+    const journal = [
+      { facture_id: 'f1', created_at: '2026-10-02T08:00:00.000Z', issue_inconnue: false },
+      { facture_id: 'f1', created_at: '2026-10-20T08:00:00.000Z', issue_inconnue: true },
+      { facture_id: 'f2', created_at: '2026-10-20T08:00:00.000Z', issue_inconnue: true },
+      { facture_id: 'f2', created_at: '2026-10-25T08:00:00.000Z' },
+    ]
+    expect(derniereRelanceEtSonIssue(journal, 'f1')).toEqual({ jour: '2026-10-20', issueInconnue: true })
+    expect(relanceDite(derniereRelanceEtSonIssue(journal, 'f1')!)).toBe('Relancée le 20/10/2026 (issue inconnue)')
+    expect(relanceDite(derniereRelanceEtSonIssue(journal, 'f2')!)).toBe('Relancée le 25/10/2026')
+    expect(derniereRelanceEtSonIssue(journal, 'f3')).toBeNull()
   })
 })
 

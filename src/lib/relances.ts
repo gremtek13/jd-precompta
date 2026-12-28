@@ -1,4 +1,4 @@
-import { dateAParis } from './format'
+import { dateAParis, formatDate } from './format'
 import { centimesDeLaLigneRemisee } from './remiseParLigne'
 import type { TypeClient } from './types'
 
@@ -176,16 +176,34 @@ export function resteDuDeLaFacture(
 export interface RelanceJournalisee {
   facture_id: string | null
   created_at: string
+  /** Vrai quand Resend n'a pas dit si l'e-mail est parti (`emails_envoyes.issue_inconnue`, MAIL-ISSUE-Q1) ; absent : parti. */
+  issue_inconnue?: boolean
+}
+
+/** La dernière relance de la facture : son jour de Paris, et si son issue est inconnue ; nulle si le journal n'en porte aucune. */
+export function derniereRelanceEtSonIssue(
+  journal: readonly RelanceJournalisee[], factureId: string,
+): { jour: string; issueInconnue: boolean } | null {
+  let derniere: RelanceJournalisee | null = null
+  for (const l of journal) {
+    if (l.facture_id !== factureId) continue
+    if (derniere === null || Date.parse(l.created_at) > Date.parse(derniere.created_at)) derniere = l
+  }
+  return derniere === null ? null : { jour: dateAParis(derniere.created_at), issueInconnue: derniere.issue_inconnue === true }
 }
 
 /** Le jour de Paris de la dernière relance de la facture, ou nul si le journal n'en porte aucune. */
 export function derniereRelance(journal: readonly RelanceJournalisee[], factureId: string): string | null {
-  let derniere: string | null = null
-  for (const l of journal) {
-    if (l.facture_id !== factureId) continue
-    if (derniere === null || Date.parse(l.created_at) > Date.parse(derniere)) derniere = l.created_at
-  }
-  return derniere === null ? null : dateAParis(derniere)
+  return derniereRelanceEtSonIssue(journal, factureId)?.jour ?? null
+}
+
+// UNE RELANCE À L'ISSUE INCONNUE SE DIT (MAIL-ISSUE-Q2 (A), réponse du cabinet du 27/12/2026) : quand Resend n'a pas dit si
+// l'e-mail est parti, `send-email` note la ligne du journal « issue inconnue » (la n° 51) ; l'écran disait « Relancée le … »
+// comme pour un envoi parti. « Relancée » reste — le côté prudent, qui évite un second envoi —, et l'issue se dit à côté :
+// l'écran n'affirme pas plus que ce que l'application sait.
+/** « Relancée le JJ/MM/AAAA », suivi de « (issue inconnue) » quand Resend n'a pas dit si la relance est partie. */
+export function relanceDite(relance: { jour: string; issueInconnue: boolean }): string {
+  return `Relancée le ${formatDate(relance.jour)}${relance.issueInconnue ? ' (issue inconnue)' : ''}`
 }
 
 // ── Le taux que la facture a figé ────────────────────────────────────────────────────────────────────────────────────
