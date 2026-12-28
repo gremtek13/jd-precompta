@@ -178,6 +178,28 @@ describe('le contrôle 1 : le crédit sans paiement, le paiement sans crédit, l
       .paiementsSansCredit).toHaveLength(1)
   })
 
+  // noemie-associations#1 (relecture adverse du 26/12/2026) : le crédit qui verse le paiement est écarté, classé en virement
+  // personnel ou retenu par les ventes — il ne s'associe pas, et le paiement se disait « qu'aucun crédit du relevé ne verse ». Comme
+  // devant un crédit figé : on ne sait pas, on se tait.
+  it('le paiement que verse un crédit écarté, personnel ou retenu par les ventes, dans sa fenêtre : rien ne se dit', () => {
+    const p = paiement({})
+    const apres = mouvement({ id: 'apres', libelle: 'PRLV FICTIF', montant: -10, date: '2026-03-20' })
+    const sansCredit = (credit: MouvementControle, retenus: ReadonlySet<string> = new Set()) =>
+      calcules(entree({ lu: lu({ paiements: [p] }), releve: { lignes: [credit, apres], complete: true }, retenusParLesVentes: retenus })).paiementsSansCredit
+    // Le crédit du 4 mars, de 123,45 €, au libellé de la CPAM : écarté, personnel, retenu par les ventes.
+    expect(sansCredit(mouvement({ statut: 'ignoree', categorie_id: null }))).toHaveLength(0)
+    expect(sansCredit(mouvement({ prelevement_personnel: true, categorie_id: null }))).toHaveLength(0)
+    expect(sansCredit(mouvement({ categorie_id: null }), new Set(['m1']))).toHaveLength(0)
+    // De son montant, au libellé qui ne nomme pas l'assurance maladie : peut-être lui, on se tait.
+    expect(sansCredit(mouvement({ statut: 'ignoree', categorie_id: null, libelle: 'VIR FICTIF' }))).toHaveLength(0)
+    // Un autre montant ET un libellé qui ne nomme pas l'assurance maladie : ce n'est pas lui, le paiement se dit.
+    expect(sansCredit(mouvement({ statut: 'ignoree', categorie_id: null, libelle: 'VIR FICTIF', montant: 99 }))).toHaveLength(1)
+    // Hors de la fenêtre (avant la journée comptable, ou plus de JOURS_APRES_LA_JOURNEE jours après) : ce n'est pas lui.
+    expect(sansCredit(mouvement({ statut: 'ignoree', categorie_id: null, date: '2026-03-01' }))).toHaveLength(1)
+    expect(sansCredit(mouvement({ statut: 'ignoree', categorie_id: null, date: '2026-03-08' }))).toHaveLength(1)
+    expect(sansCredit(mouvement({ statut: 'ignoree', categorie_id: null, date: '2026-03-07' }))).toHaveLength(0)
+  })
+
   it('un paiement négatif (une reprise de l’assurance maladie) sans débit qui le fasse se dit sous son montant signé', () => {
     const p = paiement({ montant_centimes: -2500, nombre_de_factures: 0, date_journee_comptable: '2026-03-02' })
     const autre = mouvement({ id: 'autre', libelle: 'PRLV FICTIF', montant: -10, date: '2026-03-20' })

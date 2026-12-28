@@ -221,17 +221,28 @@ export function controlesDeLAssuranceMaladie(e: EntreeDesControles): ControlesDe
   // Le libellé se lit une fois par crédit figé, jamais par paire (un relevé de 3 000 mouvements, des centaines de paiements).
   // Les DÉBITS figés aussi (relecture adverse du 12/12/2026) : un paiement négatif, une reprise, se rapproche d'un débit par la
   // même égalité, et son débit d'un exercice validé ne s'associe plus. Seul un crédit se reconnaît à son libellé.
-  const mouvementsFiges = e.releve.lignes
-    .filter((m) => /^\d{4}-\d{2}-\d{2}$/.test(m.date) && validees.has(anneeDe(m.date)) && (centimesDuMouvement(m.montant) ?? 0) !== 0)
+  //
+  // ET PAS QUAND SON CRÉDIT EST ÉCARTÉ, EN VIREMENT PERSONNEL OU RETENU PAR LES VENTES (relecture adverse du 26/12/2026,
+  // noemie-associations#1) : ce crédit ne s'associe pas (le rapprochement le dit « hors »), et le paiement qu'il verse se disait
+  // « qu'aucun crédit du relevé ne verse — un virement manquant, ou un relevé incomplet ». Même règle que devant un crédit figé :
+  // dans la fenêtre du paiement, de son montant ou au libellé de l'assurance maladie, on se tait.
+  const enMouvementsDeLaFenetre = (lignes: readonly MouvementControle[]) => lignes
+    .filter((m) => (centimesDuMouvement(m.montant) ?? 0) !== 0)
     .map((m) => {
       const centimes = centimesDuMouvement(m.montant)
       return { date: m.date, centimes, assuranceMaladie: (centimes ?? 0) > 0 && nommeLAssuranceMaladie(libelleExploitable(m)) }
     })
-  const verseDansUnExerciceValide = (c: { journee: string; montantCentimes: number }) => {
-    if (mouvementsFiges.length === 0) return false
+  const versePeutEtre = (mouvements: ReturnType<typeof enMouvementsDeLaFenetre>) => (c: { journee: string; montantCentimes: number }) => {
+    if (mouvements.length === 0) return false
     const fin = ajouterJours(c.journee, JOURS_APRES_LA_JOURNEE)
-    return mouvementsFiges.some((m) => c.journee <= m.date && m.date <= fin && (m.centimes === c.montantCentimes || m.assuranceMaladie))
+    return mouvements.some((m) => c.journee <= m.date && m.date <= fin && (m.centimes === c.montantCentimes || m.assuranceMaladie))
   }
+  const verseDansUnExerciceValide = versePeutEtre(enMouvementsDeLaFenetre(
+    e.releve.lignes.filter((m) => /^\d{4}-\d{2}-\d{2}$/.test(m.date) && validees.has(anneeDe(m.date)))))
+  const verseParUnMouvementHorsDeLAssociation = versePeutEtre(enMouvementsDeLaFenetre(e.releve.lignes.filter((m) => {
+    const etat = r.parMouvement.get(m.id)
+    return etat?.genre === 'hors' && etat.raison !== 'fige'
+  })))
   const periodes = lu.imports.lignes.map((i) => ({ du: i.periode_du, au: ajouterJours(i.periode_au, JOURS_APRES_LA_JOURNEE) }))
   const dansUnImport = (date: string) => periodes.some((p) => p.du <= date && date <= p.au)
   const creditsSansPaiement: ControlesCalcules['creditsSansPaiement'][number][] = []
@@ -249,7 +260,7 @@ export function controlesDeLAssuranceMaladie(e: EntreeDesControles): ControlesDe
         break
       case 'paiement_sans_credit':
         if (c.releveCouvre && !(validees.has(anneeDe(c.journee)) && validees.has(anneeDe(ajouterJours(c.journee, JOURS_APRES_LA_JOURNEE))))
-          && !verseDansUnExerciceValide(c)) {
+          && !verseDansUnExerciceValide(c) && !verseParUnMouvementHorsDeLAssociation(c)) {
           paiementsSansCredit.push(c)
         }
         break
