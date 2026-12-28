@@ -81,6 +81,46 @@ export async function enregistrerTexteOcr(
   return null
 }
 
+// Retire le texte lu d'une pièce ou d'un document (PIECE-TEXTE-Q1 (A), réponse du cabinet du 27/12/2026 : au remplacement du
+// fichier d'une pièce, sans texte relu du nouveau fichier, celui de l'ancien se retire — il ne décrit plus le fichier, et servait
+// encore aux doublons, à la proposition de catégorie et aux recherches ; c'est le seul levier de minimisation, RGPD.md § 5).
+// Aucune ligne retirée n'est pas une faute : la pièce n'avait peut-être aucun texte. Le droit est celui du cabinet
+// (`piece_textes_ocr_delete`, `admin_du_dossier`). Ne lève pas ; rend la raison d'un refus, `null` sinon.
+export async function retirerTexteOcr(dossierId: string, cible: CibleTexteOcr): Promise<string | null> {
+  const { error } = await supabase
+    .from('piece_textes_ocr')
+    .delete({ count: 'exact' })
+    .eq('dossier_id', dossierId)
+    .eq(colonneDe(cible), cible.id)
+  if (error) {
+    console.error('Retrait du texte OCR échoué:', error)
+    return messageErreur(error, 'retrait refusé par la base')
+  }
+  return null
+}
+
+/**
+ * LE TEXTE LU AU REMPLACEMENT DU FICHIER D'UNE PIÈCE (PIECE-TEXTE-Q1 (A)) : celui du nouveau fichier s'il a été relu, sinon le
+ * retrait de celui de l'ancien. Un texte du nouveau que la base refuse laisse l'ancien en place : il se retire alors, plutôt que
+ * de rester sur un fichier qu'il ne décrit plus. Rend la phrase qui dit ce qui n'a pas pu se faire, `null` quand tout est fait.
+ */
+export async function texteLuAuRemplacement(dossierId: string, pieceId: string, texteDuNouveau: string | null): Promise<string | null> {
+  const cible: CibleTexteOcr = { type: 'piece', id: pieceId }
+  const texte = texteOcrExploitable(texteDuNouveau)
+  if (texte !== null) {
+    const refus = await enregistrerTexteOcr(dossierId, cible, texte)
+    if (refus === null) return null
+    const retrait = await retirerTexteOcr(dossierId, cible)
+    return retrait === null
+      ? `La pièce est enregistrée, mais le texte lu du nouveau fichier n’a pas pu être gardé (${refus}) : celui de l’ancien fichier est retiré.`
+      : `La pièce est enregistrée, mais le texte lu du nouveau fichier n’a pas pu être gardé (${refus}), ni celui de l’ancien retiré (${retrait}) : `
+        + 'le texte de l’ancien fichier reste rattaché à la pièce.'
+  }
+  const retrait = await retirerTexteOcr(dossierId, cible)
+  return retrait === null ? null
+    : `La pièce est enregistrée, mais le texte lu de l’ancien fichier n’a pas pu être retiré (${retrait}) : il reste rattaché à la pièce.`
+}
+
 // Qui, dans ce dossier, a déjà un texte lu — et si on a pu le savoir.
 //
 // **L'erreur est rendue, et ce n'est pas du zèle.** Une lecture qui échoue donnerait un ensemble

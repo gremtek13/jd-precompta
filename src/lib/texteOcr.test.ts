@@ -7,16 +7,27 @@ const reponses = {
   select: { data: [] as { piece_id: string }[] | null, error: null as { message: string; code?: string } | null },
   single: { data: null as { texte: string } | null },
   upsert: { error: null as { message: string } | null },
+  supprime: { error: null as { message: string } | null },
   // Plafond du serveur et total annoncé — voir lib/lectureComplete.ts.
   plafond: null as number | null,
   compteAnnonce: null as number | null,
 }
 let upsert: Record<string, unknown> | null = null
+let retraits: [string, unknown][][] = []
 let onConflict: string | undefined
 
 vi.mock('./supabase', () => ({
   supabase: {
     from: () => ({
+      delete: () => {
+        const filtres: [string, unknown][] = []
+        retraits.push(filtres)
+        const chaine = {
+          eq: (c: string, v: unknown) => { filtres.push([c, v]); return chaine },
+          then: (resoudre: (v: unknown) => unknown) => Promise.resolve(resoudre({ error: reponses.supprime.error, count: 0 })),
+        }
+        return chaine
+      },
       upsert: (ligne: Record<string, unknown>, opts?: { onConflict?: string }) => {
         upsert = ligne
         onConflict = opts?.onConflict
@@ -52,7 +63,7 @@ vi.mock('./supabase', () => ({
   },
 }))
 
-const { enregistrerTexteOcr, piecesAvecTexteOcr, texteOcrDeLaPiece, texteOcrExploitable } =
+const { enregistrerTexteOcr, piecesAvecTexteOcr, retirerTexteOcr, texteLuAuRemplacement, texteOcrDeLaPiece, texteOcrExploitable } =
   await import('./texteOcr')
 
 beforeEach(() => {
@@ -210,5 +221,48 @@ describe('lecture', () => {
     // qu'elles n'ont pas été relues.
     reponses.single = { data: null }
     return texteOcrDeLaPiece('p1').then((t) => { expect(t).toBeNull() })
+  })
+})
+
+// PIECE-TEXTE-Q1 (A), 27/12/2026 : au remplacement du fichier d'une pièce, le texte du nouveau s'il est relu, sinon le retrait de
+// l'ancien ; un texte du nouveau refusé retire l'ancien.
+describe('le texte lu au remplacement du fichier (PIECE-TEXTE-Q1)', () => {
+  beforeEach(() => {
+    retraits = []
+    reponses.upsert = { error: null }
+    reponses.supprime = { error: null }
+  })
+  it('retirerTexteOcr : sur la cible et son dossier, aucune ligne retirée n’est pas une faute', async () => {
+    expect(await retirerTexteOcr('d1', { type: 'piece', id: 'p1' })).toBeNull()
+    expect(retraits).toEqual([[['dossier_id', 'd1'], ['piece_id', 'p1']]])
+    reponses.supprime = { error: { message: 'refus' } }
+    expect(await retirerTexteOcr('d1', { type: 'document', id: 'doc1' })).toBe('refus')
+    expect(retraits[1]).toEqual([['dossier_id', 'd1'], ['document_id', 'doc1']])
+  })
+  it('relu : le texte du nouveau s’écrit, rien ne se retire', async () => {
+    expect(await texteLuAuRemplacement('d1', 'p1', ' NOUVEAU ')).toBeNull()
+    expect(upsert).toMatchObject({ dossier_id: 'd1', piece_id: 'p1', texte: 'NOUVEAU' })
+    expect(retraits).toEqual([])
+  })
+  it('pas relu, ou relu vide : l’ancien se retire, rien ne s’écrit', async () => {
+    for (const texte of [null, '   ']) {
+      upsert = null
+      retraits = []
+      expect(await texteLuAuRemplacement('d1', 'p1', texte)).toBeNull()
+      expect(upsert).toBeNull()
+      expect(retraits).toEqual([[['dossier_id', 'd1'], ['piece_id', 'p1']]])
+    }
+  })
+  it('les échecs se disent : le nouveau refusé retire l’ancien ; les deux refusés, l’ancien reste', async () => {
+    reponses.upsert = { error: { message: 'écriture refusée' } }
+    expect(await texteLuAuRemplacement('d1', 'p1', 'NOUVEAU'))
+      .toBe('La pièce est enregistrée, mais le texte lu du nouveau fichier n’a pas pu être gardé (écriture refusée) : celui de l’ancien fichier est retiré.')
+    expect(retraits).toHaveLength(1)
+    reponses.supprime = { error: { message: 'retrait refusé' } }
+    expect(await texteLuAuRemplacement('d1', 'p1', 'NOUVEAU'))
+      .toBe('La pièce est enregistrée, mais le texte lu du nouveau fichier n’a pas pu être gardé (écriture refusée), ni celui de l’ancien retiré (retrait refusé) : le texte de l’ancien fichier reste rattaché à la pièce.')
+    reponses.upsert = { error: null }
+    expect(await texteLuAuRemplacement('d1', 'p1', null))
+      .toBe('La pièce est enregistrée, mais le texte lu de l’ancien fichier n’a pas pu être retiré (retrait refusé) : il reste rattaché à la pièce.')
   })
 })
