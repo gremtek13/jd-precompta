@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useDerniereLecture } from '../../lib/derniereLecture'
 import { useFocusRenduALaFermeture } from '../../lib/focusApresGeste'
 import { lireSynchronisationSuperPdp, type ConnexionPlateformeVue } from '../../lib/receptionPlateforme'
 import { pourLEspace } from '../../lib/espaceVentes'
@@ -49,15 +50,22 @@ export default function ConnexionsClient({ dossierId, connexion, connexionErreur
   const titre = useRef<HTMLHeadingElement | null>(null)
   useFocusRenduALaFermeture(ouverte, () => titre.current)
 
+  // La lecture de l'ouverture et chaque relecture prennent leur numéro (COURSES-SETAWAIT-Q1 (A), lib/derniereLecture.ts) : une
+  // lecture plus lente, partie avant, n'écrit plus par-dessus la plus récente.
+  const commencerLaLecture = useDerniereLecture()
   useEffect(() => {
     let annule = false
-    lireSynchronisationSuperPdp(dossierId).then((r) => { if (!annule) setSuperPdp(r) })
+    const courante = commencerLaLecture()
+    lireSynchronisationSuperPdp(dossierId).then((r) => { if (!annule && courante()) setSuperPdp(r) })
     return () => { annule = true }
-  }, [dossierId])
+  }, [dossierId, commencerLaLecture])
 
   async function relireSuperPdp() {
+    const courante = commencerLaLecture()
     setSuperPdp(null)
-    setSuperPdp(await lireSynchronisationSuperPdp(dossierId))
+    const r = await lireSynchronisationSuperPdp(dossierId)
+    if (!courante()) return
+    setSuperPdp(r)
   }
 
   const aujourdhui = aujourdHuiAParis()

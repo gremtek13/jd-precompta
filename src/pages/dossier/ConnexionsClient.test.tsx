@@ -37,6 +37,9 @@ const faux = vi.hoisted(() => ({
   // Les réponses aux écritures restent EN ATTENTE tant que le cas ne les libère pas.
   retenir: false,
   enAttente: [] as (() => void)[],
+  // Les lectures du statut Super PDP retenues une à une (COURSES-SETAWAIT-Q1 (A)) : chacune rend l'état du moment où elle est partie.
+  retenirStatut: false,
+  statutsEnAttente: [] as (() => void)[],
 }))
 
 vi.mock('../../lib/supabase', () => ({
@@ -48,6 +51,11 @@ vi.mock('../../lib/supabase', () => ({
         const refus = faux.refus[`${nom} ${action}`]
         const ecriture = ['enregistrer', 'retirer', 'save', 'remove'].includes(action)
         if (ecriture && faux.retenir) await new Promise<void>((r) => { faux.enAttente.push(r) })
+        if (nom === 'superpdp-credentials' && action === 'status' && faux.retenirStatut) {
+          const configure = faux.superpdp
+          await new Promise<void>((r) => { faux.statutsEnAttente.push(r) })
+          return { data: { configured: configure, client_id: configure ? 'app-fictive' : null }, error: null }
+        }
         if (refus) return { data: null, error: { context: new Response(JSON.stringify(refus.corps), { status: refus.status }) } }
         if (nom === 'plateforme-agreee') {
           if (action === 'statut') return { data: { connexion: faux.connexion }, error: null }
@@ -129,6 +137,8 @@ beforeEach(() => {
   faux.lecturesAdresses = 0
   faux.retenir = false
   faux.enAttente = []
+  faux.retenirStatut = false
+  faux.statutsEnAttente = []
   confirmations = []
   accepter = false
   vi.spyOn(window, 'confirm').mockImplementation((message?: string) => { confirmations.push(message ?? ''); return accepter })
@@ -223,6 +233,27 @@ describe('« Tes plateformes », selon l’état', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Fermer' })) })
     expect(relireConnexion).toHaveBeenCalledTimes(1)
     expect(appelsDe('superpdp-credentials', 'status').length).toBeGreaterThanOrEqual(3)
+  })
+
+  // COURSES-SETAWAIT-Q1 (A) : deux fermetures, deux relectures de Super PDP ; la première, plus lente, revient après la seconde
+  // et n'écrit plus par-dessus (lib/derniereLecture.ts).
+  it('deux relectures de Super PDP : la plus ancienne, revenue en dernier, n’écrit rien', async () => {
+    monterSection(null)
+    await screen.findByRole('button', { name: 'Relier Super PDP' })
+    faux.retenirStatut = true
+    fireEvent.click(screen.getByRole('button', { name: 'Relier ta plateforme' }))
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Fermer' })) })
+    faux.superpdp = true
+    fireEvent.click(screen.getByRole('button', { name: 'Relier ta plateforme' }))
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Fermer' })) })
+    expect(faux.statutsEnAttente).toHaveLength(2)
+    const [ancienne, recente] = faux.statutsEnAttente
+    await act(async () => { recente() })
+    await screen.findByText('Ta plateforme partenaire (Super PDP) : reliée à ton activité.')
+    await act(async () => { ancienne() })
+    await act(async () => {})
+    screen.getByText('Ta plateforme partenaire (Super PDP) : reliée à ton activité.')
+    expect(screen.queryByText(/Super PDP\) : pas reliée/)).toBeNull()
   })
 
   // FEN2-Q2 (A) : la fermeture relit Super PDP, et son bouton (l'ouvreur) quitte la page le temps de la lecture ; le focus

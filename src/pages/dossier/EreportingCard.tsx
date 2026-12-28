@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useDerniereLecture } from '../../lib/derniereLecture'
 import { aujourdHuiAParis, formatDate } from '../../lib/format'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import type { DossierEreporting } from '../../lib/ereporting'
@@ -43,16 +44,23 @@ export default function EreportingCard({ dossierId, dossier, denomination = null
   const regimes = lecture !== null && lecture.dossierId === dossierId ? lecture.regimes : null
   const [fenetre, setFenetre] = useState<'fermee' | 'ouverte' | 'confirmer'>('fermee')
 
+  // La lecture de l'ouverture et chaque relecture prennent leur numéro (COURSES-SETAWAIT-Q1 (A), lib/derniereLecture.ts) : une
+  // lecture plus lente, partie avant, n'écrit plus par-dessus la plus récente.
+  const commencerLaLecture = useDerniereLecture()
   const relire = useCallback(async () => {
-    setLecture({ dossierId, regimes: await lireRegimes(dossierId) })
-  }, [dossierId])
+    const courante = commencerLaLecture()
+    const r = await lireRegimes(dossierId)
+    if (!courante()) return
+    setLecture({ dossierId, regimes: r })
+  }, [dossierId, commencerLaLecture])
 
   // Une lecture plus lente que le changement de dossier n'écrit pas : le drapeau d'annulation.
   useEffect(() => {
     let annule = false
-    lireRegimes(dossierId).then((r) => { if (!annule) setLecture({ dossierId, regimes: r }) })
+    const courante = commencerLaLecture()
+    lireRegimes(dossierId).then((r) => { if (!annule && courante()) setLecture({ dossierId, regimes: r }) })
     return () => { annule = true }
-  }, [dossierId])
+  }, [dossierId, commencerLaLecture])
 
   const { id, siret, statut_tva, article_exoneration, numero_tva_attribue, tva_periodicite, tva_sur_debits } = dossier
   const dossierLu = useMemo<DossierEreporting>(

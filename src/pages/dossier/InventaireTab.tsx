@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useDerniereLecture } from '../../lib/derniereLecture'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import ChampNombre from '../../components/ChampNombre'
 import { lireLaBalanceRepriseDuDossier, type LectureDeLaBalanceReprise } from '../../lib/balanceRepriseDeLInventaireLecture'
@@ -117,17 +118,24 @@ function InventaireDuDossier({ dossierId, dossierNom, modele, assujettiTva }: {
   const tirageEnCours = useRef(false)
   const [tirage, setTirage] = useState(false)
 
+  // La lecture de l'ouverture et chaque relecture prennent leur numéro (COURSES-SETAWAIT-Q1 (A), lib/derniereLecture.ts) : une
+  // lecture plus lente, partie avant, n'écrit plus par-dessus la plus récente.
+  const commencerLaLecture = useDerniereLecture()
   async function relire() {
-    setLecture(await lireLInventaireDuDossier(dossierId))
+    const courante = commencerLaLecture()
+    const l = await lireLInventaireDuDossier(dossierId)
+    if (!courante()) return
+    setLecture(l)
   }
 
   useEffect(() => {
     let annule = false
-    lireLInventaireDuDossier(dossierId).then((l) => { if (!annule) setLecture(l) })
+    const courante = commencerLaLecture()
+    lireLInventaireDuDossier(dossierId).then((l) => { if (!annule && courante()) setLecture(l) })
     lireLesJustificatifsDuDossier(dossierId).then((l) => { if (!annule) setLectureDesJustificatifs(l) })
     lireLaBalanceRepriseDuDossier(dossierId).then((l) => { if (!annule) setLectureDeLaBalance(l) })
     return () => { annule = true }
-  }, [dossierId])
+  }, [dossierId, commencerLaLecture])
 
   const donnees = lecture !== null && lecture.dossierId === dossierId && lecture.etat === 'lue' ? lecture.donnees : null
 

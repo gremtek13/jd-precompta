@@ -195,21 +195,8 @@ const EXCEPTIONS: Record<string, { raison: string; nombre: number }> = {
   // La relecture d'UNE pièce, par son identifiant, après un geste de sa fiche : deux pièces relues ensemble ne se périment pas
   // l'une l'autre (un numéro commun jetterait la première), et chacune ne remplace que sa ligne (`map` sur l'identifiant).
   'src/pages/dossier/PiecesTab.tsx › relirePiece': { raison: 'une relecture par ligne, chacune ne remplaçant que la sienne', nombre: 1 },
-  // LA FORME `setX(await …)`, VUE DEPUIS LE 28/12/2026 (ma-banque#1) : dix relectures qu'un geste seul appelle, sous le verrou
-  // de ce geste, qui les sérialise aujourd'hui. Sans témoin, rien ne les garderait le jour où un geste cesse d'attendre sa
-  // relecture (COURSES-Q1) : à reprendre une à une (`useDerniereLecture`), chaque reprise retirant sa ligne d'ici.
-  ...Object.fromEntries([
-    'src/pages/DossierDetail.tsx › relireExercicesValides',
-    'src/pages/dossier/ConnexionBancaireCard.tsx › relire',
-    'src/pages/dossier/ConnexionsClient.tsx › relireSuperPdp',
-    'src/pages/dossier/EreportingCard.tsx › relire',
-    'src/pages/dossier/InventaireTab.tsx › relire',
-    'src/pages/dossier/PiecesJointesEcartees.tsx › relire',
-    'src/pages/dossier/PiecesTab.tsx › relireLaCaisse',
-    'src/pages/dossier/PiecesTab.tsx › relireLesFactures',
-    'src/pages/dossier/PiecesTab.tsx › relireFichesHorsDeFrance',
-    'src/pages/dossier/PiecesTab.tsx › relireEcartsEreporting',
-  ].map((cle) => [cle, { raison: 'relecture `setX(await …)` sous le verrou du geste qui l’appelle, vue le 28/12/2026', nombre: 1 }])),
+  // LA FORME `setX(await …)`, VUE DEPUIS LE 28/12/2026 (ma-banque#1) : ses dix relectures, comptées ici en exception, ont pris
+  // leur numéro (`useDerniereLecture`) le même jour, chacune retirant sa ligne (COURSES-SETAWAIT-Q1 (A)) ; il n'en reste aucune.
 }
 
 export function fautesDe(a: ReturnType<typeof analyser>, exceptions: typeof EXCEPTIONS): string[] {

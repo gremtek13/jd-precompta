@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useDerniereLecture } from '../../lib/derniereLecture'
 import { supabase } from '../../lib/supabase'
 import { extraireErreurFonction, MOTS_DES_REFUS_DES_FONCTIONS } from '../../lib/invokeErreur'
 import { estUneCoupureDuReseau, gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
@@ -127,20 +128,27 @@ export default function ConnexionBancaireCard({
   // effacerait la carte entière, aperçu compris.
   const [lueIci, setLueIci] = useState(false)
 
+  // La lecture de l'ouverture et chaque relecture prennent leur numéro (COURSES-SETAWAIT-Q1 (A), lib/derniereLecture.ts) : une
+  // lecture plus lente, partie avant, n'écrit plus par-dessus la plus récente.
+  const commencerLaLecture = useDerniereLecture()
   useEffect(() => {
     let annule = false
+    const courante = commencerLaLecture()
     ;(async () => {
       const r = await lireStatut(dossierId)
-      if (!annule) setLecture(lectureDe(r))
+      if (!annule && courante()) setLecture(lectureDe(r))
     })()
     return () => { annule = true }
-  }, [dossierId])
+  }, [dossierId, commencerLaLecture])
 
   // Relue SOUS le verrou, après chaque action qui change la connexion : relâché avant, l'écran montrerait
   // encore la connexion d'avant — un compte déjà changé, une connexion déjà retirée — le temps que la
   // relecture revienne, et un clic partirait sur elle.
   async function relire() {
-    setLecture(lectureDe(await lireStatut(dossierId)))
+    const courante = commencerLaLecture()
+    const r = await lireStatut(dossierId)
+    if (!courante()) return
+    setLecture(lectureDe(r))
   }
 
   async function sousVerrou(action: () => Promise<void>) {
