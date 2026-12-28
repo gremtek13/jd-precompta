@@ -54,19 +54,46 @@ describe('avant la suppression d’un dossier', () => {
   it('la copie : pas encore lue, illisible, jamais faite, ou la date de la dernière complète et attestée', () => {
     expect(rappelDeLaCopieAvantLaSuppression(null)).toBe('Copie des fichiers : sa date n’est pas encore lue.')
     expect(rappelDeLaCopieAvantLaSuppression({ lue: false, motif: 'refusé' })).toContain('n’a pas pu être lue (refusé)')
-    expect(rappelDeLaCopieAvantLaSuppression({ lue: true, derniere: copie({ rangee_le: null }), derniereComplete: null }))
+    expect(rappelDeLaCopieAvantLaSuppression({ lue: true, derniere: copie({ rangee_le: null }), derniereAttestee: null, derniereComplete: null }))
       .toMatch(/aucune copie complète et attestée/)
     // Une copie attestée mais incomplète (les comptes sont du cabinet entier) n'est pas « aucune copie ».
-    const incomplete = rappelDeLaCopieAvantLaSuppression({ lue: true, derniere: copie({ nb_manquants: 47 }), derniereComplete: null })
+    const incomplete = rappelDeLaCopieAvantLaSuppression({ lue: true, derniere: copie({ nb_manquants: 47 }), derniereAttestee: copie({ nb_manquants: 47 }), derniereComplete: null })
     expect(incomplete).toBe('Copie des fichiers : la dernière copie attestée, du 20/11/2026, n’est pas complète (0 écart, 47 fichiers '
       + 'manquants, dans ce dossier ou un autre du cabinet : son MANIFESTE.txt dit lesquels) ; aucune copie complète n’a encore été faite.')
-    expect(rappelDeLaCopieAvantLaSuppression({ lue: true, derniere: copie({ nb_ecarts: 1, nb_manquants: 1 }), derniereComplete: null }))
+    expect(rappelDeLaCopieAvantLaSuppression({ lue: true, derniere: copie({ nb_ecarts: 1, nb_manquants: 1 }), derniereAttestee: copie({ nb_ecarts: 1, nb_manquants: 1 }), derniereComplete: null }))
       .toContain('(1 écart, 1 fichier manquant,')
-    expect(rappelDeLaCopieAvantLaSuppression({ lue: true, derniere: null, derniereComplete: null })).toMatch(/aucune copie complète et attestée/)
-    expect(rappelDeLaCopieAvantLaSuppression({ lue: true, derniere: copie(), derniereComplete: copie() }))
+    expect(rappelDeLaCopieAvantLaSuppression({ lue: true, derniere: null, derniereAttestee: null, derniereComplete: null })).toMatch(/aucune copie complète et attestée/)
+    expect(rappelDeLaCopieAvantLaSuppression({ lue: true, derniere: copie(), derniereAttestee: copie(), derniereComplete: copie() }))
       .toBe('Copie des fichiers : la dernière complète et attestée date du 20/11/2026 ; les fichiers déposés depuis n’y sont pas.')
     // Le jour de Paris : 23 h 30 en UTC le 20 est déjà le 21 à Paris.
-    expect(rappelDeLaCopieAvantLaSuppression({ lue: true, derniere: null, derniereComplete: copie({ faite_le: '2026-11-20T23:30:00Z' }) }))
+    expect(rappelDeLaCopieAvantLaSuppression({ lue: true, derniere: null, derniereAttestee: copie({ faite_le: '2026-11-20T23:30:00Z' }), derniereComplete: copie({ faite_le: '2026-11-20T23:30:00Z' }) }))
       .toContain('date du 21/11/2026')
+  })
+})
+
+// RELECTURE ADVERSE DU 26/12/2026 (suppression-dossier#2). Rouge avant : la dernière copie COMMENCÉE, pas encore attestée, masquait
+// une copie attestée plus ancienne, incomplète ; la confirmation disait « les fichiers de ce dossier n’ont aucune copie hors de
+// l’application », ce qui était faux.
+describe('la copie attestée la plus récente, quand la dernière commencée ne l’est pas encore', () => {
+  const attestee = copie({ id: 'a', nb_manquants: 47 })
+  const commencee = copie({ id: 'b', faite_le: '2026-11-25T09:00:00Z', rangee_le: null })
+
+  it('nomme la copie attestée incomplète, jamais « aucune copie hors de l’application »', () => {
+    const phrase = rappelDeLaCopieAvantLaSuppression({ lue: true, derniere: commencee, derniereAttestee: attestee, derniereComplete: null })
+    expect(phrase).toBe('Copie des fichiers : la dernière copie attestée, du 20/11/2026, n’est pas complète (0 écart, 47 fichiers '
+      + 'manquants, dans ce dossier ou un autre du cabinet : son MANIFESTE.txt dit lesquels) ; aucune copie complète n’a encore été faite.')
+    expect(phrase).not.toMatch(/aucune copie hors de l’application/)
+  })
+
+  it('aucune copie attestée : « aucune copie hors de l’application », que la dernière soit commencée ou absente', () => {
+    for (const derniere of [commencee, null]) {
+      expect(rappelDeLaCopieAvantLaSuppression({ lue: true, derniere, derniereAttestee: null, derniereComplete: null }))
+        .toMatch(/n’ont aucune copie hors de l’application\.$/)
+    }
+  })
+
+  it('une copie complète l’emporte toujours', () => {
+    expect(rappelDeLaCopieAvantLaSuppression({ lue: true, derniere: commencee, derniereAttestee: attestee, derniereComplete: copie({ id: 'c' }) }))
+      .toBe('Copie des fichiers : la dernière complète et attestée date du 20/11/2026 ; les fichiers déposés depuis n’y sont pas.')
   })
 })

@@ -34,7 +34,7 @@ beforeEach(() => {
   etat.prevue = true
   etat.estChef = true
   for (const f of Object.values(appels)) f.mockReset()
-  appels.lireLesCopiesDuCabinet.mockResolvedValue({ lue: true, derniere: null, derniereComplete: null })
+  appels.lireLesCopiesDuCabinet.mockResolvedValue({ lue: true, derniere: null, derniereAttestee: null, derniereComplete: null })
   appels.lireSiLeCabinetAUnDossier.mockResolvedValue('au_moins_un')
   appels.preparerLaCopie.mockResolvedValue({ ok: true, preparation: { dossiers: 2, fichiers: 3, octets: 1024 * 1024, tailleInconnue: 0 } })
 })
@@ -49,7 +49,7 @@ describe('la carte de la copie des fichiers', () => {
 
   it('jamais faite : le rappel ; un membre de l’équipe qui n’est pas chef n’a aucun geste, même une copie en attente', async () => {
     etat.estChef = false
-    appels.lireLesCopiesDuCabinet.mockResolvedValue({ lue: true, derniere: EN_ATTENTE, derniereComplete: null })
+    appels.lireLesCopiesDuCabinet.mockResolvedValue({ lue: true, derniere: EN_ATTENTE, derniereAttestee: null, derniereComplete: null })
     render(<CopieDesFichiers />)
     expect(await screen.findByText(/La copie du 10\/11\/2026 attend son manifeste/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: LIBELLE_MESURER })).toBeNull()
@@ -109,7 +109,7 @@ describe('la carte de la copie des fichiers', () => {
   })
 
   it('l’attestation coupée par le réseau : l’issue inconnue, dite', async () => {
-    appels.lireLesCopiesDuCabinet.mockResolvedValue({ lue: true, derniere: EN_ATTENTE, derniereComplete: null })
+    appels.lireLesCopiesDuCabinet.mockResolvedValue({ lue: true, derniere: EN_ATTENTE, derniereAttestee: null, derniereComplete: null })
     appels.attesterLaCopie.mockResolvedValue({ ok: false, message: COUPURE_AVANT_LA_REPONSE })
     render(<CopieDesFichiers />)
     const champ = await screen.findByLabelText(LIBELLE_MANIFESTE)
@@ -120,7 +120,7 @@ describe('la carte de la copie des fichiers', () => {
   // LE MANIFESTE AU CLAVIER (25/12/2026) : le champ, caché par `hidden`, ne s'atteignait pas par Tab. Il reste dans le parcours,
   // nommé par son bouton, et se désactive pendant l'attestation.
   it('le champ du manifeste s’atteint au clavier, nommé par son bouton, et se désactive pendant l’attestation', async () => {
-    appels.lireLesCopiesDuCabinet.mockResolvedValue({ lue: true, derniere: EN_ATTENTE, derniereComplete: null })
+    appels.lireLesCopiesDuCabinet.mockResolvedValue({ lue: true, derniere: EN_ATTENTE, derniereAttestee: null, derniereComplete: null })
     let finir: (v: unknown) => void = () => {}
     appels.attesterLaCopie.mockReturnValue(new Promise((r) => { finir = r }))
     render(<CopieDesFichiers />)
@@ -134,7 +134,7 @@ describe('la carte de la copie des fichiers', () => {
   })
 
   it('le manifeste rechargé : attesté sous verrou, le refus dit', async () => {
-    appels.lireLesCopiesDuCabinet.mockResolvedValue({ lue: true, derniere: EN_ATTENTE, derniereComplete: null })
+    appels.lireLesCopiesDuCabinet.mockResolvedValue({ lue: true, derniere: EN_ATTENTE, derniereAttestee: null, derniereComplete: null })
     appels.attesterLaCopie.mockResolvedValue({ ok: false, message: 'Ce manifeste est celui d’une autre copie.' })
     render(<CopieDesFichiers />)
     const champ = await screen.findByLabelText(LIBELLE_MANIFESTE)
@@ -146,7 +146,7 @@ describe('la carte de la copie des fichiers', () => {
 
   it('le manifeste d’une copie incomplète, reconnu : la carte ne dit pas « attestée » seul, elle dit ce qui manque', async () => {
     const incomplete = { ...EN_ATTENTE, nb_ecarts: 1, nb_manquants: 2 }
-    appels.lireLesCopiesDuCabinet.mockResolvedValue({ lue: true, derniere: incomplete, derniereComplete: null })
+    appels.lireLesCopiesDuCabinet.mockResolvedValue({ lue: true, derniere: incomplete, derniereAttestee: null, derniereComplete: null })
     appels.attesterLaCopie.mockResolvedValue({ ok: true })
     render(<CopieDesFichiers />)
     const champ = await screen.findByLabelText(LIBELLE_MANIFESTE)

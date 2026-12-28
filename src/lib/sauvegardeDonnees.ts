@@ -113,7 +113,11 @@ export { VERSION_SAUVEGARDE }
 // une sauvegarde qu'on croit complète est pire qu'une sauvegarde qu'on sait partielle, parce qu'on
 // ne prépare rien pour combler ce qu'on ignore.
 const HORS_PERIMETRE = [
-  'Les fichiers eux-mêmes (pièces, documents, packs) restent dans le stockage : ils sont couverts par l’export de pack, pas par celui-ci.',
+  // Jusqu'au 28/12/2026 : « ils sont couverts par l’export de pack », ce qui était faux — un pack ne porte que les pièces validées
+  // et datées de sa période (relecture adverse du 26/12/2026, sauvegarde#1). Une sauvegarde déjà téléchargée garde son manifeste.
+  'Les fichiers eux-mêmes (pièces de tout statut et leurs versions lisibles, documents, packs) restent dans le stockage : cette '
+    + 'sauvegarde n’en porte aucun. La copie des fichiers du tableau de bord met à l’abri ceux des pièces et des documents, relus à '
+    + 'leur empreinte ; un pack ne porte que les pièces validées et datées de sa période.',
   'Les comptes utilisateurs (auth.users) ne sont ni lus ni restaurés. Voir `comptes` : trois tables en exigent, et refusent NULL.',
   'La ligne du cabinet propriétaire n’est pas incluse : elle doit exister dans la base d’arrivée. Voir `referencesExternes`.',
   'Le catalogue des rôles comptables n’est pas inclus : une migration le pose dans toute base, qui doit connaître chaque rôle que le plan du dossier désigne. Voir `referencesExternes`.',
@@ -130,8 +134,9 @@ export const LOGO_HORS_PERIMETRE = 'Du seau `ventes`, cette sauvegarde ne porte 
 
 // L'original d'une facture reprise (seau `ventes`, sous `<dossier>/imports/<lot>/`, migration `originaux_des_imports`,
 // A8d2a) est un FICHIER : « une sauvegarde n'est pas un pack ». Elle en porte les lignes, avec le chemin et l'empreinte de
-// chaque fichier ; l'export de pack porte les fichiers (A8d2c). Dit dès que la migration est en base, comme le logo.
-export const ORIGINAUX_HORS_PERIMETRE = 'Les originaux des factures reprises de l’ancien logiciel (seau `ventes`, sous `<dossier>/imports/<lot>/`) ne sont pas inclus : cette sauvegarde porte leurs lignes (`imports_factures`, `factures_importees`), avec le chemin et l’empreinte SHA-256 de chaque fichier ; les fichiers eux-mêmes sont portés par l’export de pack (dossier `Factures_reprises/`), et se reversent au seau à ces chemins.'
+// chaque fichier ; la copie des fichiers les porte tous (INAL6), l'export de pack ceux de sa période (A8d2c). Dit dès que la
+// migration est en base, comme le logo.
+export const ORIGINAUX_HORS_PERIMETRE = 'Les originaux des factures reprises de l’ancien logiciel (seau `ventes`, sous `<dossier>/imports/<lot>/`) ne sont pas inclus : cette sauvegarde porte leurs lignes (`imports_factures`, `factures_importees`), avec le chemin et l’empreinte SHA-256 de chaque fichier ; les fichiers eux-mêmes se mettent à l’abri par la copie des fichiers du tableau de bord, l’export de pack (dossier `Factures_reprises/`) portant ceux de sa période, et se reversent au seau à ces chemins.'
 
 /** Ce qu'une sauvegarde de données ne remplace pas, selon que les migrations du logo et des originaux sont en base. */
 export function horsPerimetre(logo: boolean, originaux: boolean): string[] {
@@ -458,13 +463,25 @@ function motifDUneLectureALaRestauration(e: unknown): string {
   return messageErreur(e, 'la base n’a pas répondu').replace(/^Sauvegarde refusée : /, '').replace(/ — relancer la sauvegarde\.$/, '.')
 }
 
-async function ecrireParLots(table: string, lignes: Ligne[]): Promise<void> {
+// L'erreur d'une écriture de la restauration, sous le nom de sa table. Son texte passe par `messageErreur` (relecture adverse du
+// 26/12/2026, restauration#1) : le message brut d'une erreur de passerelle (« error code: 502 », la page du relais) enchâssé dans
+// le nôtre n'était plus reconnu — `estUneErreurDePasserelle` lit le corps du relais EN ENTIER —, et une création du dossier dont la
+// réponse s'était perdue passait pour un refus, sans relecture ni retrait proposés ; la phrase française, elle, se reconnaît encore
+// enchâssée. L'erreur d'origine reste en `cause`.
+function interruption(debut: string, error: unknown): Error {
+  return new Error(`${debut} : ${messageErreur(error, 'la base a refusé l’écriture')}`, { cause: error })
+}
+
+// `apresLot` est appelé après chaque lot que la base a accepté, et avant le suivant (relecture adverse du 26/12/2026,
+// restauration#3) : un arrêt au milieu d'une étape compte ce que ses premiers lots ont écrit.
+async function ecrireParLots(table: string, lignes: Ligne[], apresLot: (lot: Ligne[]) => void): Promise<void> {
   for (const lot of lotsDEcriture(lignes)) {
     const { error } = await supabase.from(table).insert(lot)
     // Jamais un `await` sans destructuration : `supabase.from(...)` ne lève pas, l'erreur se lit dans
     // `{ error }`. Une restauration qui avale ses erreurs est une restauration qui rend une base
     // amputée en se disant réussie — c'est précisément ce contre quoi tout ce chantier existe.
-    if (error) throw new Error(`Restauration interrompue sur « ${table} » : ${error.message}`)
+    if (error) throw interruption(`Restauration interrompue sur « ${table} »`, error)
+    apresLot(lot)
   }
 }
 
@@ -623,7 +640,6 @@ export async function restaurerSauvegarde(
       // les dossiers — restaurer un client n'est pas une raison de la ramener en arrière pour eux.
       const partagees = etape.lignes.filter((l) => estLignePartagee(etape.table, l))
       let aEcrire = etape.lignes
-      let partageesEcritesDeLEtape = 0
       if (partagees.length > 0) {
         // Une lecture coupée ou partielle des lignes communes NOMME l'étape où la restauration s'arrête (relecture adverse du
         // 12/12/2026) : l'erreur de la base partait seule, sans la table, et l'écran ne disait pas où elle s'était arrêtée.
@@ -637,18 +653,23 @@ export async function restaurerSauvegarde(
         const conservees = partagees.filter((l) => presentes.has(identiteLigne(etape.table, l)))
         resultat.partageesConservees += conservees.length
         aEcrire = etape.lignes.filter((l) => !presentes.has(identiteLigne(etape.table, l)))
-        partageesEcritesDeLEtape = partagees.length - conservees.length
       }
 
       const creeLeDossier =
         absentAvant && etape.table === 'dossiers' && aEcrire.length === 1 && String(aEcrire[0].id) === manifeste.dossierId
       if (creeLeDossier) creationDuDossierEnvoyee = true
-      await ecrireParLots(etape.table, aEcrire)
-      partageesEcrites += partageesEcritesDeLEtape
-      if (creeLeDossier) dossierCree = true
+      // Compté LOT PAR LOT, après chacun que la base a accepté (relecture adverse du 26/12/2026, restauration#3) : un arrêt au
+      // milieu d'une étape compte ce que ses premiers lots ont écrit, et les lignes communes qu'ils portaient — elles restent en
+      // base après le retrait du dossier partiel, que la confirmation dit. Une ligne commune de `aEcrire` n'est pas déjà en base.
       // Additionné et non remplacé : une table auto-référencée par vagues (TABLES_AUTO_REFERENCEES_PAR_VAGUES) a
       // plusieurs étapes, et la dernière ne dit que ses propres lignes.
-      resultat.lignesParTable[etape.table] = (resultat.lignesParTable[etape.table] ?? 0) + aEcrire.length
+      await ecrireParLots(etape.table, aEcrire, (lot) => {
+        resultat.lignesParTable[etape.table] = (resultat.lignesParTable[etape.table] ?? 0) + lot.length
+        partageesEcrites += lot.filter((l) => estLignePartagee(etape.table, l)).length
+      })
+      if (creeLeDossier) dossierCree = true
+      // Une étape sans ligne à écrire se dit à zéro, comme hier.
+      resultat.lignesParTable[etape.table] = resultat.lignesParTable[etape.table] ?? 0
       fait += 1
     }
 
@@ -658,7 +679,7 @@ export async function restaurerSauvegarde(
     for (const passe of plan.secondePasse) {
       for (const { id, valeur } of passe.valeurs) {
         const { error } = await supabase.from(passe.table).update({ [passe.colonne]: valeur }).eq('id', id)
-        if (error) throw new Error(`Seconde passe interrompue sur ${passe.table}.${passe.colonne} : ${error.message}`)
+        if (error) throw interruption(`Seconde passe interrompue sur ${passe.table}.${passe.colonne}`, error)
         resultat.liensReposes += 1
       }
     }

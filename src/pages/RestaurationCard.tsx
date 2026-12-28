@@ -6,6 +6,7 @@ import {
   relectureImpossible, type DossierPartiel,
 } from '../lib/restaurationInterrompue'
 import ConfirmationSuppression from '../components/ConfirmationSuppression'
+import { useDerniereLecture } from '../lib/derniereLecture'
 import { lireSauvegarde } from '../lib/sauvegardeFichier'
 import { phrasesDuBilanDesLogos, resumeDesLogos } from '../lib/sauvegardeLogos'
 import { messageErreur } from '../lib/messageErreur'
@@ -51,6 +52,9 @@ export default function RestaurationCard() {
   const [relectureErreur, setRelectureErreur] = useState<string | null>(null)
   const verrouRelecture = useRef(false)
   const [relectureEnCours, setRelectureEnCours] = useState(false)
+  // La lecture du DERNIER fichier choisi écrit seule (relecture adverse du 26/12/2026, restauration#2) : deux fichiers choisis l'un
+  // après l'autre, la lecture la plus lente revenait en dernier, et la carte proposait de restaurer le premier.
+  const commencerLaLecture = useDerniereLecture()
 
   async function choisirFichier(e: ChangeEvent<HTMLInputElement>) {
     const fichier = e.target.files?.[0]
@@ -64,10 +68,17 @@ export default function RestaurationCard() {
     setCreationIncertaine(null)
     setRelectureErreur(null)
     setConfirmerRetrait(false)
+    // Le numéro pris avant toute attente, et un champ vidé aussi : il périme la lecture d'un fichier choisi avant lui.
+    const courante = commencerLaLecture()
     if (!fichier) return
     try {
-      setSauvegarde(await lireSauvegarde(await fichier.text()))
+      const texte = await fichier.text()
+      if (!courante()) return
+      const lue = await lireSauvegarde(texte)
+      if (!courante()) return
+      setSauvegarde(lue)
     } catch (err) {
+      if (!courante()) return
       setErreur(messageErreur(err, 'Ce fichier ne peut pas être lu.'))
     }
   }

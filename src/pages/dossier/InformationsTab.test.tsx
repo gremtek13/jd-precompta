@@ -89,7 +89,7 @@ const faux = vi.hoisted(() => ({
   facturesQuiPartent: null as unknown,
   argumentsSuppression: [] as unknown[],
   // La lecture des copies des fichiers du cabinet (SAUV-Q1 (A)) : ce qu'elle rend, et pour quels cabinets elle est partie.
-  copies: { lue: true, derniere: null, derniereComplete: null } as unknown,
+  copies: { lue: true, derniere: null, derniereAttestee: null, derniereComplete: null } as unknown,
   copiesLues: [] as string[],
   // La dernière sauvegarde que la base garde (SAUVQ1-Q1 (A)) : ce que sa lecture rend, et pour quels dossiers elle est partie.
   derniereSauvegarde: { etat: 'aucune' } as unknown,
@@ -383,7 +383,7 @@ beforeEach(() => {
   faux.designation = null
   faux.facturesQuiPartent = null
   faux.argumentsSuppression = []
-  faux.copies = { lue: true, derniere: null, derniereComplete: null }
+  faux.copies = { lue: true, derniere: null, derniereAttestee: null, derniereComplete: null }
   faux.copiesLues = []
   faux.derniereSauvegarde = { etat: 'aucune' }
   faux.sauvegardesLues = []
@@ -517,7 +517,7 @@ describe('la zone dangereuse renvoie à la sauvegarde et à la copie des fichier
   }
 
   it('aucun pack ne s’offre ni ne part ; le renvoi et les deux rappels se disent avant le clic', async () => {
-    faux.copies = { lue: true, derniere: COPIE, derniereComplete: COPIE }
+    faux.copies = { lue: true, derniere: COPIE, derniereAttestee: COPIE, derniereComplete: COPIE }
     monter(undefined, { dossierCabinetId: 'cab-1' })
     await screen.findByRole('button', { name: /Supprimer ce dossier définitivement/ })
     expect(screen.queryByRole('button', { name: /Exporter/ })).toBeNull()
@@ -531,7 +531,7 @@ describe('la zone dangereuse renvoie à la sauvegarde et à la copie des fichier
   })
 
   it('la confirmation nomme ce qui part, puis rappelle la sauvegarde téléchargée et la date de la copie', async () => {
-    faux.copies = { lue: true, derniere: COPIE, derniereComplete: COPIE }
+    faux.copies = { lue: true, derniere: COPIE, derniereAttestee: COPIE, derniereComplete: COPIE }
     monter(undefined, { dossierCabinetId: 'cab-1' })
     await screen.findByText(/la dernière complète et attestée date du 20\/11\/2026/)
     await act(async () => { screen.getByRole('button', { name: 'Télécharger la sauvegarde' }).click() })
@@ -554,7 +554,7 @@ describe('la zone dangereuse renvoie à la sauvegarde et à la copie des fichier
   // Relecture adverse du 30/11/2026. Rouge avant : lue une seule fois au montage, la confirmation disait « aucune sauvegarde
   // gardée en base » alors qu'une avait été téléchargée depuis, d'un autre onglet ou par un autre membre.
   it('la confirmation relit la dernière sauvegarde et la copie : une sauvegarde faite depuis le montage se rappelle', async () => {
-    faux.copies = { lue: true, derniere: COPIE, derniereComplete: COPIE }
+    faux.copies = { lue: true, derniere: COPIE, derniereAttestee: COPIE, derniereComplete: COPIE }
     monter(undefined, { dossierCabinetId: 'cab-1' })
     const rappels = await screen.findByTestId('rappel-avant-la-suppression')
     await waitFor(() => expect(rappels.textContent).toContain(typo(rappelDeLaSauvegarde(null, { etat: 'aucune' }))))

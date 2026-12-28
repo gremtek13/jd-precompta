@@ -5,21 +5,6 @@ réfuter. Personne ne les a exécutés : chaque correction commence par le test 
 premiers groupes sont corrigés (HISTORIQUE.md, « 26/12/2026 — CENT RELECTEURS ADVERSES ») ; ceux-ci attendent le
 signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une ligne corrigée se retire d'ici.
 
-## Sauvegarde, restauration, suppression d'un dossier
-
-- **suppression-dossier#1** (important) — `src/lib/suppressionDossier.ts:260` — Une suppression de dossier que la base refuse ou coupe APRÈS que le stockage a été vidé se dit comme un simple échec à réessayer, sans dire que les fichiers sont déjà partis ; un réessai après une réponse perdue dit « rien n'a été supprimé »
-  Correction proposée : Dans supprimerDossierDefinitivement, quand le DELETE rend `error` et que le premier passage a retiré au moins un fichier (somme des `retires` de `premiers` > 0, ou un `inventaireIncomplet`), lever une Error qui garde messageErreur(error) suivie de la phrase « Ses fichiers ont pu être retirés du stockage avant ce refus : vérifiez ses pièces avant tout autre geste. » (la suite de DOSSIER_NON_RETIRE, mise en constante…
-- **restauration#1** (important) — `src/lib/sauvegardeDonnees.ts:467` — Une erreur de passerelle sur la création du dossier n'est pas reconnue comme une réponse perdue : ni relecture ni retrait proposés
-  Correction proposée : Dans `ecrireParLots`, juger `estUneCoupureDuReseau(error)` sur l'erreur d'origine avant de l'envelopper. Porter ce verdict jusqu'au catch, par `cause` (puis `estUneCoupureDuReseau(erreur) || estUneCoupureDuReseau(erreur.cause)`) ou par une classe d'erreur marquée.
-- **sauvegarde#1** (mineur) — `src/lib/sauvegardeDonnees.ts:116` — Le manifeste de chaque sauvegarde dit encore que les fichiers des pièces et des documents sont « couverts par l'export de pack », ce qui est faux
-  Correction proposée : Récrire HORS_PERIMETRE[0] : les fichiers (pièces de tout statut, versions lisibles, documents divers, originaux repris) restent dans le stockage. Ils se mettent à l'abri par la copie des fichiers du tableau de bord ; un pack n'en porte que les pièces validées et datées. Compléter ORIGINAUX_HORS_PERIMETRE en nommant aussi la copie des fichiers. Une sauvegarde déjà téléchargée garde l'ancienne phrase : la correction…
-- **restauration#2** (mineur) — `src/pages/RestaurationCard.tsx:69` — Deux fichiers choisis l'un après l'autre : la lecture la plus lente écrit en dernier, et la carte propose de restaurer le premier
-  Correction proposée : Ajouter un `useRef` compteur incrémenté à chaque `choisirFichier`, et après l'attente faire `if (numero !== dernierChoix.current) return` avant `setSauvegarde` comme avant `setErreur`. Variante : griser le champ pendant la lecture.
-- **restauration#3** (mineur) — `src/lib/sauvegardeDonnees.ts:651` — La confirmation du retrait d'un dossier partiel sous-compte ce que la tentative a écrit, y compris les lignes communes qui restent
-  Correction proposée : Tenir les compteurs dans la boucle de `ecrireParLots`, en rendant le nombre de lignes écrites et, pour chaque lot réussi, celui des lignes communes qu'il contenait. Ou bien passer un rappel `apresLot(lot)` qui met à jour `resultat.lignesParTable[table]` et `partageesEcrites` lot par lot.
-- **suppression-dossier#2** (mineur) — `src/lib/avantLaSuppression.ts:89` — La confirmation dit « les fichiers de ce dossier n'ont aucune copie hors de l'application » alors qu'une copie attestée (incomplète) existe, dès que la dernière copie commencée n'est pas encore attestée
-  Correction proposée : Ajouter dans lireLesCopiesDuCabinet une troisième lecture, `derniereAttestee` (`.not('rangee_le', 'is', null)`, sans condition de complétude, triée par faite_le décroissant puis id, limit 1). Dans rappelDeLaCopieAvantLaSuppression, quand derniereComplete est nul, citer derniereAttestee (même phrase qu'à la l. 85) au lieu de `derniere`. Ne garder « aucune copie hors de l'application » que lorsque derniereAttestee est…
-
 ## Dépôt et espace client
 
 - **import-lot-cabinet#1** (important) — `src/pages/dossier/AjouterDocumentsModal.tsx:352` — Le bouton « ✕ Retirer » reste offert pendant l'import : le fichier retiré part quand même, et les statuts glissent d'une ligne
