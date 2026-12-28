@@ -231,10 +231,20 @@ describe('le volet social d’un praticien conventionné', () => {
     expect((screen.getByRole('button', { name: 'Enregistrer' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('refuse un montant négatif', async () => {
+  it('refuse un montant négatif, sous le nom du champ', async () => {
     await afficher()
     saisir(/Dépassements/, '-5')
-    expect(screen.getByText('Un montant ne peut pas être négatif.')).toBeTruthy()
+    expect(screen.getByText('Dépassements, SNIR (DSAW) : « -5 » : un nombre positif.')).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Enregistrer' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  // estimation-tab#3 (relecture adverse du 26/12/2026) : toute saisie refusée se disait « Un montant ne peut pas être négatif »,
+  // même un séparateur ambigu. Le refus dit sa raison, celle du premier champ refusé.
+  it('un montant ambigu se dit par sa raison, jamais « négatif »', async () => {
+    await afficher()
+    saisir(/Recettes brutes totales/, '1,234.56')
+    expect(screen.queryByText(/ne peut pas être négatif/)).toBeNull()
+    expect(screen.getByText(/^Recettes brutes totales \(DSCS\) : « 1,234\.56 » se lit de deux façons/)).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Enregistrer' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
