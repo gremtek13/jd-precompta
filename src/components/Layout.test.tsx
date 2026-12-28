@@ -225,6 +225,7 @@ async function afficher(chemin: string, modules?: EtatDesModules) {
             <Route path="/accueil" element={<p>Écran de l’accueil</p>} />
             <Route path="/mes-pieces" element={<EcranAvecPrecedent texte="Écran des pièces du client" />} />
             <Route path="/mon-echeancier" element={<p>Écran de l’échéancier du client</p>} />
+            <Route path="/ma-banque" element={<p>Écran de la banque du client</p>} />
             <Route path="/mes-informations" element={<EcranDUneSociete />} />
             {/* L'arrivée sur la racine, redirigée comme dans App.tsx : une redirection n'empile rien. */}
             <Route path="/" element={<Navigate to={compte.role === 'client' ? '/accueil' : '/dossiers'} replace />} />
@@ -1053,6 +1054,26 @@ describe('Coque — le bouton « Retour »', () => {
       fireEvent.click(within(central()).getByRole('button', { name: 'Retour à Accueil' }))
       expect(screen.getByText('Écran de l’accueil')).toBeTruthy()
       expect(boutons()).toHaveLength(0)
+    })
+
+    // COQUE#2 (relecture adverse du 26/12/2026) : « Ma banque » ouverte pour Alpha, fermée pour Bravo. Le retour vers elle,
+    // après le passage à Bravo, ne la nomme plus.
+    it('après un changement de société, un écran que la nouvelle n’ouvre pas ne se nomme pas', async () => {
+      compte.mesSocietes = [{ id: 'd1', nom: 'Société Alpha' }, { id: 'd2', nom: 'Société Bravo' }]
+      compte.dossierActifId = 'd1'
+      compte.droitsParDossier = { d1: { banque: true, dossier: true }, d2: { dossier: true } }
+      try {
+        await afficher('/ma-banque')
+        fireEvent.click(lienDuClient('Mes pièces'))
+        expect(boutons('Retour à Ma banque')).toHaveLength(2)
+        await act(async () => { fireEvent.change(screen.getByLabelText('Activité'), { target: { value: 'd2' } }) })
+        expect(boutons('Retour à Ma banque')).toHaveLength(0)
+        expect(boutons('Retour')).toHaveLength(2)
+      } finally {
+        compte.mesSocietes = []
+        compte.dossierActifId = null
+        compte.droitsParDossier = {}
+      }
     })
 
     it('le retour du navigateur dépile aussi', async () => {

@@ -88,36 +88,45 @@ describe('noterNavigation et retourPossible', () => {
 
 describe('libelleDuRetour', () => {
   it('nomme l’onglet du même dossier comme la barre le nomme', () => {
-    expect(libelleDuRetour('/dossiers/d1/checklist', { chemin: '/dossiers/d1/banque', pas: 1 }, null)).toBe('Retour à Banque')
-    expect(libelleDuRetour('/dossiers/d1/banque', { chemin: '/dossiers/d1/pieces', pas: 1 }, null)).toBe('Retour à Justificatifs')
+    expect(libelleDuRetour('/dossiers/d1/checklist', { chemin: '/dossiers/d1/banque', pas: 1 }, null, null)).toBe('Retour à Banque')
+    expect(libelleDuRetour('/dossiers/d1/banque', { chemin: '/dossiers/d1/pieces', pas: 1 }, null, null)).toBe('Retour à Justificatifs')
   })
 
   it('ne nomme pas l’onglet d’un autre dossier, ni un onglet inconnu', () => {
-    expect(libelleDuRetour('/dossiers/d1/checklist', { chemin: '/dossiers/d2/banque', pas: 1 }, null)).toBe('Retour')
-    expect(libelleDuRetour('/dossiers/d1/checklist', { chemin: '/dossiers/d1/inconnu', pas: 1 }, null)).toBe('Retour')
+    expect(libelleDuRetour('/dossiers/d1/checklist', { chemin: '/dossiers/d2/banque', pas: 1 }, null, null)).toBe('Retour')
+    expect(libelleDuRetour('/dossiers/d1/checklist', { chemin: '/dossiers/d1/inconnu', pas: 1 }, null, null)).toBe('Retour')
   })
 
   it('nomme les écrans hors d’un dossier, au cabinet comme au client', () => {
-    expect(libelleDuRetour('/dossiers/d1/checklist', { chemin: '/dossiers', pas: 1 }, null)).toBe('Retour à Tableau de bord')
-    expect(libelleDuRetour('/mes-pieces', { chemin: '/accueil', pas: 1 }, null)).toBe('Retour à Accueil')
-    expect(libelleDuRetour('/accueil', { chemin: '/ma-banque', pas: 1 }, null)).toBe('Retour à Ma banque')
+    expect(libelleDuRetour('/dossiers/d1/checklist', { chemin: '/dossiers', pas: 1 }, null, null)).toBe('Retour à Tableau de bord')
+    expect(libelleDuRetour('/mes-pieces', { chemin: '/accueil', pas: 1 }, null, null)).toBe('Retour à Accueil')
+    expect(libelleDuRetour('/accueil', { chemin: '/ma-banque', pas: 1 }, null, null)).toBe('Retour à Ma banque')
+  })
+
+  // COQUE#2 (relecture adverse du 26/12/2026) : après un changement de société, l'écran d'avant n'est peut-être plus ouvert.
+  it('client : un écran que la société affichée n’ouvre pas se dit « Retour », sans nom ; ceux du compte gardent le leur', () => {
+    const sansBanque = new Set(['/accueil', '/mes-pieces'])
+    expect(libelleDuRetour('/accueil', { chemin: '/ma-banque', pas: 1 }, null, sansBanque)).toBe('Retour')
+    expect(libelleDuRetour('/accueil', { chemin: '/ma-banque', pas: 1 }, null, new Set([...sansBanque, '/ma-banque']))).toBe('Retour à Ma banque')
+    expect(libelleDuRetour('/ma-banque', { chemin: '/mes-pieces', pas: 1 }, null, sansBanque)).toBe('Retour à Mes pièces')
+    expect(libelleDuRetour('/accueil', { chemin: '/securite', pas: 1 }, null, sansBanque)).toBe('Retour à Sécurité du compte')
   })
 
   it('un chemin qui porte une requête se dit « Retour », sans nom', () => {
-    expect(libelleDuRetour('/dossiers/d1/checklist', { chemin: '/dossiers?nouveau=1', pas: 1 }, null)).toBe('Retour')
+    expect(libelleDuRetour('/dossiers/d1/checklist', { chemin: '/dossiers?nouveau=1', pas: 1 }, null, null)).toBe('Retour')
   })
 
   // LIB-Q4 (A) : l'onglet bilan se nomme selon le mode que la page du dossier VISÉ a publié, jamais d'un autre dossier.
   it('l’onglet bilan : « Situation de clôture » en trésorerie du même dossier, « Bilan » sinon', () => {
     const versLeBilan = { chemin: '/dossiers/d1/bilan', pas: 1 }
-    expect(libelleDuRetour('/dossiers/d1/checklist', versLeBilan, { dossierId: 'd1', mode: 'tresorerie' }))
+    expect(libelleDuRetour('/dossiers/d1/checklist', versLeBilan, { dossierId: 'd1', mode: 'tresorerie' }, null))
       .toBe('Retour à Situation de clôture')
-    expect(libelleDuRetour('/dossiers/d1/checklist', versLeBilan, { dossierId: 'd1', mode: 'engagement' })).toBe('Retour à Bilan')
-    expect(libelleDuRetour('/dossiers/d1/checklist', versLeBilan, null)).toBe('Retour à Bilan')
+    expect(libelleDuRetour('/dossiers/d1/checklist', versLeBilan, { dossierId: 'd1', mode: 'engagement' }, null)).toBe('Retour à Bilan')
+    expect(libelleDuRetour('/dossiers/d1/checklist', versLeBilan, null, null)).toBe('Retour à Bilan')
     // Le mode publié pour un autre dossier ne nomme pas celui-ci.
-    expect(libelleDuRetour('/dossiers/d1/checklist', versLeBilan, { dossierId: 'd2', mode: 'tresorerie' })).toBe('Retour à Bilan')
+    expect(libelleDuRetour('/dossiers/d1/checklist', versLeBilan, { dossierId: 'd2', mode: 'tresorerie' }, null)).toBe('Retour à Bilan')
     // Un autre onglet ne change pas de nom en trésorerie.
-    expect(libelleDuRetour('/dossiers/d1/bilan', { chemin: '/dossiers/d1/banque', pas: 1 }, { dossierId: 'd1', mode: 'tresorerie' }))
+    expect(libelleDuRetour('/dossiers/d1/bilan', { chemin: '/dossiers/d1/banque', pas: 1 }, { dossierId: 'd1', mode: 'tresorerie' }, null))
       .toBe('Retour à Banque')
   })
 })
