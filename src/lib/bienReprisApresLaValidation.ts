@@ -69,10 +69,19 @@ export function ceQueFaitLInscriptionApresLaValidation(au: string): string {
     + `de ${anneeDe(au) + 1}.`
 }
 
-/** Ce qu'elle ne fait pas, dit aussi avant le clic. */
+/** Le cumul à saisir (BIENREPRIS4-Q1 (A), réponse du cabinet du 28/12/2026 : « Le cumul de l'ancien tableau, et une attention qui
+ *  dit l'écart avec le compte 28. ») : celui que l'ancien tableau d'amortissement du bien arrête à la frontière, jamais celui des
+ *  comptes — le tableau fait foi. Dit sous le champ. */
+export function cumulASaisirApresLaValidation(au: string): string {
+  return `Saisissez le cumul que l’ancien tableau d’amortissement du bien arrête au ${formatDate(au)}, et non celui des comptes : `
+    + 'le tableau fait foi.'
+}
+
+/** Ce qu'elle ne fait pas, dit aussi avant le clic. L'écart du cumul avec le compte 28 se dit dans la Vue d'ensemble
+ *  (lib/cumulsApresLaValidationConfrontes.ts, BIENREPRIS4-Q1 (A)). */
 export function ceQueNeFaitPasLInscriptionApresLaValidation(ouverture: string, au: string): string {
   return `Rien des exercices validés ne change : aucune dotation de ce bien ne s’écrit ni ne se déduit pour ${anneesCouvertes(ouverture, au)}, `
     + 'leur 2035, leurs à-nouveaux et leur bilan restent ceux qui ont été validés, et la confrontation de la reprise au registre ne '
-    + 'le juge pas. Le cumul saisi n’est confronté à aucun compte : l’écart qu’il laisse avec l’amortissement des comptes validés '
-    + 'n’est dit nulle part.'
+    + 'le juge pas. La dotation de ces exercices, jamais passée aux écritures, ne se déduira plus : l’écart que le cumul laisse avec '
+    + 'le compte 28 se dit dans la Vue d’ensemble.'
 }

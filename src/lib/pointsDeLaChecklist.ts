@@ -86,6 +86,9 @@ import { eclatementsAFaire } from './ouvertureEclatee'
 import {
   exercicesEnMots, inventaireDesControles, pointsDeLInventaire, premierExerciceDuDossier, type InventaireDesControles,
 } from './inventaireDesControles'
+import {
+  confronterLesCumulsApresLaValidation, detailDesCumulsApresLaValidation, LIBELLE_DES_CUMULS_APRES_LA_VALIDATION,
+} from './cumulsApresLaValidationConfrontes'
 import { confronterLesAmortissementsRepris, detailDesAmortissementsSousUnAutreNumero, detailDesEcartsDeLaReprise } from './repriseDesAmortissements'
 import { CUMUL_REPRIS_PREVU } from './cumulRepris'
 import type { OuvertureBanque } from './planTresorerie'
@@ -335,6 +338,10 @@ export interface DonneesDeLaChecklist {
   // reprise — qui n'est pas entière, ou rien (IMMO-Q1, lib/repriseDesAmortissements.ts). Sans valeur par défaut : lue en
   // partie, une entrée tait ses deux points — jamais « aucun écart » sur ce qu'on n'a pas lu en entier.
   entreesDeLaRepriseDesBiensIncompletes: string | null
+  // Le motif de la première des lectures dont la confrontation des cumuls des biens oubliés à la reprise au compte 28 dépend — le
+  // registre, les natures, la reprise, le brouillon — qui n'est pas entière, ou rien (BIENREPRIS4-Q1 (A),
+  // lib/cumulsApresLaValidationConfrontes.ts ; les sorties, illisibles, la taisent aussi). Sans valeur par défaut.
+  entreesDesCumulsApresLaValidationIncompletes: string | null
   // L'INVENTAIRE DU DOSSIER (ligne 35, INV6 ; lib/inventaireDesControles.ts) : sans objet le drapeau `INVENTAIRE_EXPORTE` baissé
   // (aucun point de plus, la liste est celle d'hier) ou lu en partie — la lecture le dit alors dans `lectureIncomplete` —, ou lu
   // EN ENTIER. En trésorerie, il est sans objet quoi qu'on lise (§ 3.6). Sans valeur par défaut.
@@ -518,7 +525,7 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     categories, ecritures, emprunts, ventilations, ventilationsPartielles, reglements, reglementsPartiels, paiementsPartiels,
     lettragesManuels, vehicules, declarationsTva, declarationsPartielles, facturesEmises, transmissions, jumellesPartielles,
     info, infoInconnue, anneesCloturees, ouverture, ouvertureIncomplete, ventesFacturees, facturesSources, aNouveaux, soldesReportes,
-    entreesDeLOuvertureIncompletes, caisse, entreesDeLaCaisseIncompletes, entreesDeLaRepriseDesBiensIncompletes,
+    entreesDeLOuvertureIncompletes, caisse, entreesDeLaCaisseIncompletes, entreesDeLaRepriseDesBiensIncompletes, entreesDesCumulsApresLaValidationIncompletes,
     entreesDesRapprochementsIncompletes,
   } = d
   const { assujettiTva, periodiciteTva, statutTva, modele, frontiere, anneesValidees, aujourdHui, anneeCourante, moisEcoules, premierJourDuMois } = c
@@ -958,6 +965,14 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
   // balance reprise, dès qu'un exercice de la reprise est validé (les biens ne se modifient plus), et sur une lecture partielle.
   const repriseDesBiens = entreesDeLaRepriseDesBiensIncompletes !== null ? null
     : confronterLesAmortissementsRepris(immobilisations, natures, aNouveaux, anneesValidees, modele.plan)
+  // LE CUMUL D'UN BIEN OUBLIÉ À LA REPRISE CONFRONTÉ AU COMPTE 28 (BIENREPRIS4-Q1 (A), lib/cumulsApresLaValidationConfrontes.ts) :
+  // celle d'IMMO-Q1 se tait dès qu'un exercice est validé ; celle-ci dit, compte par compte à la frontière, l'écart que laisse le
+  // cumul de l'ancien tableau d'un bien inscrit après la validation. Muette le drapeau de la n° 142 baissé, et sur une lecture
+  // partielle (les sorties comprises).
+  const cumulsApresLaValidation = entreesDesCumulsApresLaValidationIncompletes !== null || sortiesDesBiens === null ? null
+    : confronterLesCumulsApresLaValidation({
+      immobilisations, natures, reprise: aNouveaux, ecritures, frontiere, sorties: sortiesDesBiens, plan: modele.plan,
+    })
   // Les forfaits kilométriques qui manquent au brouillon, sur la même règle (lib/forfaitKilometrique.ts) : celui
   // d'un exercice FINI qui n'est pas écrit, et celui qui ne suit plus le cadre 7. La 2035 compte le forfait en
   // case BJ depuis le cadre 7, le FEC depuis le brouillon. Il dépend lui aussi de l'ouverture du dossier, avant
@@ -1678,6 +1693,12 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
       id: 'amortissements-repris-sous-un-autre-numero', label: 'compte[s] d’amortissement de la balance reprise sous un autre numéro que celui de l’application — non confronté[s] au registre',
       action: 'Voir le registre', nb: repriseDesBiens?.sousUnAutreNumero.length ?? 0, cible: 'immobilisations', severite: 'attention',
       detail: repriseDesBiens !== null && repriseDesBiens.sousUnAutreNumero.length > 0 ? detailDesAmortissementsSousUnAutreNumero(repriseDesBiens) : undefined,
+    },
+    // BIENREPRIS4-Q1 (A) : « attention », jamais un préalable — le tableau fait foi, l'écart se dit ; aucun chiffre ne change.
+    {
+      id: 'cumuls-apres-la-validation-en-ecart', label: LIBELLE_DES_CUMULS_APRES_LA_VALIDATION,
+      action: 'Voir le registre', nb: cumulsApresLaValidation?.ecarts.length ?? 0, cible: 'immobilisations', severite: 'attention',
+      detail: cumulsApresLaValidation !== null && cumulsApresLaValidation.ecarts.length > 0 ? detailDesCumulsApresLaValidation(cumulsApresLaValidation) : undefined,
     },
     // LE DÉPASSEMENT DES SEUILS DE LA FRANCHISE EN BASE (TVA-179 à TVA-182 ; lib/seuilsDeLaFranchise.ts) : une attention, jamais un
     // préalable — le statut de TVA se change dans l'onglet TVA, par le cabinet. Muette hors de la franchise, sur une lecture

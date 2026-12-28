@@ -112,7 +112,7 @@ function entrees(k: Composition, absents: readonly LigneBancaire[] = []) {
     facturesEmises: [], transmissions: [], jumellesPartielles: false, info: null, infoInconnue: null, anneesCloturees: [], ouverture: ouvertureBanque(aNouveaux, new Set([PLAN.banque])),
     ouvertureIncomplete: null, aNouveaux, soldesReportes: [], entreesDeLOuvertureIncompletes: null, ventesFacturees: null,
     facturesSources: sources, caisse: CAISSE_PAS_EN_BASE, entreesDeLaCaisseIncompletes: null, entreesDeLaDas2Incompletes: null, entreesDesRapprochementsIncompletes: null,
-    entreesDeLaRepriseDesBiensIncompletes: null, inventaire: { etat: 'sans_objet' }, assuranceMaladie: null,
+    entreesDeLaRepriseDesBiensIncompletes: null, entreesDesCumulsApresLaValidationIncompletes: null, inventaire: { etat: 'sans_objet' }, assuranceMaladie: null,
   }
   const contexteChecklist: ContexteDeLaChecklist = {
     assujettiTva: false, periodiciteTva: 'trimestrielle', statutTva: 'exonere', modele: MODELE, frontiere: null, anneesValidees: [],

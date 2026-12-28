@@ -364,6 +364,8 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   // La balance reprise confrontée au registre (IMMO-Q1).
   'amortissements-repris-en-ecart': 'immobilisations',
   'amortissements-repris-sous-un-autre-numero': 'immobilisations',
+  // Le cumul d'un bien oublié à la reprise, inscrit après la validation, confronté au compte 28 (BIENREPRIS4-Q1 (A)).
+  'cumuls-apres-la-validation-en-ecart': 'immobilisations',
   vehicule: 'immobilisations',
   // Les emprunts.
   'echeances-emprunt-perimees': 'emprunts',

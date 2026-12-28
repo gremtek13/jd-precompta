@@ -1394,7 +1394,9 @@ describe('ImmobilisationsTab — ajouter un bien repris, sans pièce', () => {
     const f = await ouvrirLeFormulaire()
     remplir(f)
     f.getByText(/^Le dossier a un exercice validé, jusqu’au 31\/12\/2025 : .* à partir de 2026\.$/)
-    f.getByText(/^Rien des exercices validés ne change : aucune dotation de ce bien ne s’écrit ni ne se déduit pour 2025,/)
+    f.getByText(/^Rien des exercices validés ne change : aucune dotation de ce bien ne s’écrit ni ne se déduit pour 2025,.* l’écart que le cumul laisse avec le compte 28 se dit dans la Vue d’ensemble\.$/)
+    // BIENREPRIS4-Q1 (A) : le cumul de l'ancien tableau, dit sous le champ.
+    f.getByText('Saisissez le cumul que l’ancien tableau d’amortissement du bien arrête au 31/12/2025, et non celui des comptes : le tableau fait foi.')
     f.getByText('Un exercice est validé : un bien d’avant la reprise ne s’inscrit plus qu’avec le cumul de ses amortissements au 31/12/2025. Saisissez-le.')
     // Le cumul de la reprise n'est plus offert : un seul champ, à la frontière.
     expect(f.queryByLabelText('Amortissements cumulés au 31/12/2024')).toBeNull()

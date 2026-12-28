@@ -379,6 +379,8 @@ describe('le rangement des contrôles existants', () => {
       'immos-sans-justificatif', 'dotations-a-ecrire', 'vehicule-amorti-sous-bareme', 'amortissements-repris-en-ecart',
       'amortissements-repris-sous-un-autre-numero', 'vehicule', 'petit-outillage-au-dela-du-seuil',
       'mise-en-service-avant-l-acquisition', 'bien-inscrit-sous-le-seuil',
+      // BIENREPRIS4-Q1 (A) (28/12/2026) : le cumul d'un bien oublié à la reprise, confronté au compte 28.
+      'cumuls-apres-la-validation-en-ecart',
       // AMT-003 (04/12/2026, comparaison n° 4) : un terrain que le registre amortit.
       'terrains-amortis',
       // IMMO5-Q1 (07/12/2026, comparaison n° 4) : une durée écartée de plus de 20 % de celle de sa nature.
