@@ -133,9 +133,13 @@ const consigneDe = (x: Rendu) => {
 // fonction, le code seul) : les rendus de la source d'avant et de la neuve, mis côte à côte, ne diffèrent que dans 26 scénarios,
 // et seulement du texte d'une panne de la base (« délai dépassé », « panne fictive… ») devenu « code 57014 », la panne du monde
 // portant désormais ce code ; ramenés l'un à l'autre, tous les rendus sont identiques. 6f631d9e… et af680f08… avant.
+// Les deux premières relevées de nouveau le 28/12/2026 (ASSIST-TARIF-Q1 (A), les tarifs du profil européen, 3,30 $ et 16,50 $ par
+// million) : les rendus de la source d'avant et de la neuve, mis côte à côte, ne diffèrent que dans deux scénarios, le plafond de
+// blocage atteint (« 1,20 $ » devenu « 1,32 $ ») et le plafond d'alerte franchi (`cout_mois_usd` 1.2 devenu 1.32), le même
+// décompte au tarif neuf ; les consignes, inchangées. bf5ee241… et eb745d84… avant.
 const EMPREINTES = {
-  bnc: 'bf5ee2418a021bec12054a29caf572f27f9e96d099422a835c3640a39847c945',
-  societe: 'eb745d840b62557e977b79474c67332dfc4891652d9c2de389413a61a0e38779',
+  bnc: '8c04dab8b8fd619f14a2a486af749439d2c6e23f961bc37df649403a8a2ee6d8',
+  societe: '8b7cd3bf8aa7a4b21c9e4b58d1d412c5beb7934f64eabdb38826889c24fb19a2',
   consigneBnc: '99923fc792da3e0487c9a465341b5cf76414ce3884d4f50bc2b23b8681722684',
   consigneSociete: 'ae09141cd4facc848cc64d6957948762c9155fee2e9697cbc3d01cc5923fc330',
 }
