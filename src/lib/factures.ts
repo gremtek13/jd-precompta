@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { formatDate, formatMoney } from './format'
+import { accorder, forme } from './pluriel'
 import { dejaCredite } from './montantsFacture'
 import { clesDeLaRemise, totauxRemises } from './remiseParLigne'
 import { crediteDeLOrigine, refusDeLaReprise, type LectureDeLaRepriseDeLOrigine } from './avoirDUneFactureReprise'
@@ -112,6 +113,31 @@ const oppose = (euros: number) => (euros === 0 ? 0 : -euros)
 // au rang qui suit la date de la facture, la reprise mixte et la date de reprise ; son plafond déduit aussi ses avoirs repris.
 // `reprise` : ce que la fenêtre a lu pour CETTE facture, null pour toute autre (et tant qu'elle n'est pas revenue : l'avoir
 // d'une reprise est alors retenu). Sans valeur par défaut : un appelant qui l'oublierait ne compile pas.
+// Le début du refus du plafond de `refusAvoir`, que `arrondiDesRemisesAuPlafond` reconnaît.
+const DEBUT_DU_REFUS_DU_PLAFOND = 'Cet avoir créditerait '
+
+/**
+ * avoir#2 (relecture du 26/12/2026) : des avoirs partiels successifs d'une ligne remisée reprennent chacun la remise au
+ * prorata, arrondie au centime (RL-Q4 (A)) ; le dernier peut alors créditer un centime de trop par ligne, et le refus du
+ * plafond ne disait pas pourquoi. Quand `refus` est ce refus-là, que l'écart tient dans un centime par ligne dont la remise
+ * proposée n'a pas été retouchée (`numerosProposes`, les numéros AFFICHÉS), la phrase qui le dit ; nulle sinon. Ce que
+ * les avoirs précédents ont repris de remise n'est pas lu : la remise qui solde ne se propose pas d'emblée.
+ */
+export function arrondiDesRemisesAuPlafond(
+  refus: string | null,
+  origine: Pick<FactureEmise, 'montant_ttc'>,
+  lignes: LigneAEnregistrer[],
+  credite: number | null,
+  numerosProposes: readonly number[],
+): string | null {
+  if (refus === null || !refus.startsWith(DEBUT_DU_REFUS_DU_PLAFOND) || numerosProposes.length === 0 || credite === null) return null
+  const ecart = centimes(totauxRemises(lignes, false).montant_ttc) - (centimes(origine.montant_ttc) - centimes(credite))
+  if (!(ecart > 0 && ecart <= numerosProposes.length)) return null
+  return `La remise reprise proposée au prorata (${forme(numerosProposes.length, 'ligne')} ${numerosProposes.join(', ')}) est arrondie `
+    + `au centime : après des avoirs partiels, cet arrondi laisse ${accorder(ecart, 'centime')} de trop. La remise se retouche, `
+    + 'de cet écart au plus, pour solder la facture.'
+}
+
 export function refusAvoir(
   origine: Pick<FactureEmise, 'id' | 'type' | 'statut' | 'numero' | 'date_emission' | 'montant_ttc' | 'nature_operation'>,
   dateEmission: string,
@@ -138,7 +164,7 @@ export function refusAvoir(
   if (dejaCrediteEnTout !== null) {
     const reste = centimes(origine.montant_ttc) - centimes(dejaCrediteEnTout)
     if (montant > reste) {
-      return `Cet avoir créditerait ${formatMoney(montant / 100)} : la facture ${origine.numero ?? ''} n'a plus que ` +
+      return `${DEBUT_DU_REFUS_DU_PLAFOND}${formatMoney(montant / 100)} : la facture ${origine.numero ?? ''} n'a plus que ` +
         `${formatMoney(Math.max(reste, 0) / 100)} à créditer.`
     }
   }

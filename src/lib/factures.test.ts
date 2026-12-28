@@ -18,7 +18,7 @@ vi.mock('./supabase', () => ({
 
 const {
   calculerLigne, calculerTotaux, mentionsLegalesParDefaut, trierLignes, lignesSaisies,
-  enregistrerFacture, dejaCredite, refusAvoir, creerAvoir, supprimerBrouillon, SUPPRESSION_BROUILLON_EXPORTEE,
+  enregistrerFacture, dejaCredite, refusAvoir, arrondiDesRemisesAuPlafond, creerAvoir, supprimerBrouillon, SUPPRESSION_BROUILLON_EXPORTEE,
 } = await import('./factures')
 
 beforeEach(() => {
@@ -351,5 +351,28 @@ describe('supprimerBrouillon', () => {
   it('l’export porte la fonction si et seulement si SUPPRESSION_BROUILLON_EXPORTEE le dit', () => {
     const exportee = fichiersDuSchema().some((f) => /create\s+(or\s+replace\s+)?function\s+public\.supprimer_brouillon_facture\(/i.test(f.texte))
     expect(exportee, 'SUPPRESSION_BROUILLON_EXPORTEE ne dit plus ce que porte l’export').toBe(SUPPRESSION_BROUILLON_EXPORTEE)
+  })
+})
+
+// avoir#2 (relecture du 26/12/2026) : le plafond dépassé d'un centime par ligne dont la remise proposée au prorata s'arrondit.
+describe('arrondiDesRemisesAuPlafond', () => {
+  const LIGNE = { designation: 'Séance', quantite: 1, prix_unitaire_ht: 60, taux_tva: 0, remise_centimes: 333, remise_motif: 'Fidélité' }
+  const PLAFOND = 'Cet avoir créditerait 56,67 € : la facture F2026-0001 n’a plus que 56,66 € à créditer.'
+  const origine = { montant_ttc: 170 }
+
+  it('un centime de trop sur une ligne proposée : la phrase, la ligne nommée', () => {
+    const p = arrondiDesRemisesAuPlafond(PLAFOND, origine, [LIGNE], 113.34, [2])
+    expect(p).toBe('La remise reprise proposée au prorata (ligne 2) est arrondie au centime : après des avoirs partiels, cet '
+      + 'arrondi laisse 1 centime de trop. La remise se retouche, de cet écart au plus, pour solder la facture.')
+  })
+
+  it('au-delà d’un centime par ligne proposée, sans ligne proposée, sur un autre refus ou sans crédit lu : muet', () => {
+    expect(arrondiDesRemisesAuPlafond(PLAFOND, origine, [LIGNE], 113.33, [1])).toBeNull()
+    expect(arrondiDesRemisesAuPlafond(PLAFOND, origine, [LIGNE], 113.35, [1])).toBeNull()
+    expect(arrondiDesRemisesAuPlafond(PLAFOND, origine, [LIGNE], 113.35, [1, 2])).toContain('(lignes 1, 2) est arrondie au centime : après des avoirs partiels, cet arrondi laisse 2 centimes de trop')
+    expect(arrondiDesRemisesAuPlafond(PLAFOND, origine, [LIGNE], 113.34, [])).toBeNull()
+    expect(arrondiDesRemisesAuPlafond('Chaque ligne créditée porte une quantité positive.', origine, [LIGNE], 113.34, [1])).toBeNull()
+    expect(arrondiDesRemisesAuPlafond(null, origine, [LIGNE], 113.34, [1])).toBeNull()
+    expect(arrondiDesRemisesAuPlafond(PLAFOND, origine, [LIGNE], null, [1])).toBeNull()
   })
 })

@@ -13,6 +13,7 @@ import type { EspaceVentes } from '../../lib/espaceVentes'
 import type { FactureEmise } from '../../lib/types'
 import { LIBELLE_MOTIF_AVOIR } from '../../lib/droitsAcces'
 import { PHRASE_DE_RETARD } from '../../lib/mentionsFacture'
+import { MOTS_DES_REMISES } from '../../lib/remiseParLigne'
 
 // L'ÉTAT D'AVANT L'ÉTAPE A7B, éprouvé tant que son code existe (CLAUDE.md, « Tests ») : le drapeau `MENTIONS_FIGEES_EXPORTEES`
 // baissé, la fenêtre n'envoie ni ne lit rien de neuf. Ce que le drapeau levé change se joue dans
@@ -507,6 +508,57 @@ describe('FactureAvoirModal — la remise d’une ligne reprise (RL3)', () => {
     ])
     // 60,00 − 5,00 = 55,00 € HT ; TVA 11,00 € ; en négatif.
     expect(params.p_facture).toMatchObject({ montant_ht: -55, montant_tva: -11, montant_ttc: -66 })
+  })
+
+  // avoir#1 et facture-calcul#1 (relecture du 26/12/2026) : le refus d'une remise reprise nommait la ligne par son rang parmi
+  // celles qui partent ; une ligne écartée avant elle (quantité 0) la faisait dire « Ligne 1 » de la ligne affichée en 2.
+  it('le refus d’une remise reprise nomme la ligne affichée, même quand une ligne écartée la précède', async () => {
+    drapeauDesRemises.leve = true
+    const DEUX = [
+      { designation: 'Frais', quantite: 1, prix_unitaire_ht: 10, taux_tva: 20 },
+      { ...REMISEE[0] },
+    ]
+    await monter({ lignes: DEUX, origine: { ...origine, montant_ht: 175, montant_tva: 35, montant_ttc: 210 } })
+    const champs = document.querySelectorAll('tbody tr')[0].querySelectorAll('input')
+    fireEvent.change(champs[1], { target: { value: '0' } })
+    fireEvent.change(screen.getByLabelText('Motif de la remise, ligne 2'), { target: { value: '' } })
+    expect(document.body.textContent).toContain(MOTS_DES_REMISES.ensemble(2))
+    expect(document.body.textContent).not.toContain(MOTS_DES_REMISES.ensemble(1))
+  })
+
+  // avoir#2 : trois avoirs d'une séance chacun, sur une facture de trois séances remisée de 10,00 € (taux 0 %) — la remise au
+  // prorata, 3,33 €, laisse au dernier un centime de trop, et le refus du plafond ne disait pas pourquoi.
+  it('le dernier de plusieurs avoirs partiels : le refus du plafond dit l’arrondi de la remise proposée', async () => {
+    drapeauDesRemises.leve = true
+    const SANS_TVA = [{ designation: 'Séance', quantite: 3, prix_unitaire_ht: 60, taux_tva: 0, remise_centimes: 1000, remise_motif: 'Fidélité' }]
+    await monter({ lignes: SANS_TVA, credite: 113.34, origine: { ...factureOrigine, montant_ht: 170, montant_tva: 0, montant_ttc: 170 } })
+    fireEvent.change(document.querySelectorAll('tbody tr')[0].querySelectorAll('input')[1], { target: { value: '1' } })
+    expect((screen.getByLabelText('Remise reprise en euros, ligne 1') as HTMLInputElement).value).toBe('3,33')
+    const texte = (document.body.textContent ?? '').replace(/[\u00a0\u202f]/g, ' ')
+    expect(texte).toContain('Cet avoir créditerait 56,67 €')
+    expect(texte).toContain('La remise reprise proposée au prorata (ligne 1) est arrondie au centime')
+    // Retouchée à 3,34 €, l'avoir solde la facture : plus de refus.
+    fireEvent.change(screen.getByLabelText('Remise reprise en euros, ligne 1'), { target: { value: '3,34' } })
+    expect(document.body.textContent).not.toContain('Cet avoir créditerait')
+  })
+
+  // avoir#3 : une remise au prorata qui s'arrondit à 0,00 € était refusée par l'écran lui-même (« un centime au moins »).
+  it('une remise au prorata qui s’arrondit à zéro : la ligne part sans remise, et l’écran le dit', async () => {
+    drapeauDesRemises.leve = true
+    const PETITE = [{ designation: 'Séance', quantite: 300, prix_unitaire_ht: 1, taux_tva: 0, remise_centimes: 1, remise_motif: 'Arrondi' }]
+    const bouton = await monter({ lignes: PETITE, origine: { ...factureOrigine, montant_ht: 299.99, montant_tva: 0, montant_ttc: 299.99 } })
+    fireEvent.change(document.querySelectorAll('tbody tr')[0].querySelectorAll('input')[1], { target: { value: '1' } })
+    expect(document.body.textContent).not.toContain(MOTS_DES_REMISES.montant(1))
+    expect((document.body.textContent ?? '').replace(/[\u00a0\u202f]/g, ' ')).toContain('La remise au prorata s’arrondit à 0,00 € : la ligne part sans remise.')
+    // La quantité rendue : la remise et le motif de la facture reviennent.
+    fireEvent.change(document.querySelectorAll('tbody tr')[0].querySelectorAll('input')[1], { target: { value: '300' } })
+    expect((screen.getByLabelText('Remise reprise en euros, ligne 1') as HTMLInputElement).value).toBe('0,01')
+    expect((screen.getByLabelText('Motif de la remise, ligne 1') as HTMLInputElement).value).toBe('Arrondi')
+    fireEvent.change(document.querySelectorAll('tbody tr')[0].querySelectorAll('input')[1], { target: { value: '1' } })
+    fireEvent.change(document.querySelector('#avoir-motif')!, { target: { value: 'Une séance' } })
+    await act(async () => { bouton.click() })
+    const params = faux.appelsRpc[0].params as { p_lignes: unknown[] }
+    expect(params.p_lignes).toEqual([{ designation: 'Séance', quantite: -1, prix_unitaire_ht: 1, taux_tva: 0 }])
   })
 })
 
