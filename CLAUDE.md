@@ -1452,7 +1452,7 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   d'écran que ça ATTEINT l'opérateur.
 - `npx tsc --noEmit` ne vérifie rien ici : `npx tsc -b`. `cmd | tail && echo OK` ment : lire `${PIPESTATUS[0]}`. Une
   phrase qui annonce un test nomme son fichier, et le test existe → « UNE PHRASE QUI ANNONÇAIT SON PROPRE TEST ».
-- **La relecture adverse du 26/12/2026** (cent périmètres, chaque constat relu par un vérificateur) : sept groupes corrigés le 26/12, trente-quatre défauts de plus le 28/12, 35 restent, listés dans `docs/relectures/2026-12-26-defauts-confirmes-restants.md` (une ligne corrigée s'en retire) → « 26/12/2026 — CENT RELECTEURS ADVERSES ».
+- **La relecture adverse du 26/12/2026** (cent périmètres, chaque constat relu par un vérificateur) : sept groupes corrigés le 26/12, soixante-sept défauts de plus le 28/12, 2 restent (une mesure à faire, une migration neuve), listés dans `docs/relectures/2026-12-26-defauts-confirmes-restants.md` (une ligne corrigée s'en retire) → « 26/12/2026 — CENT RELECTEURS ADVERSES ».
 - **Chercher toutes les copies avant de corriger la première** (`depot.ts`, `importFichiers.ts`, Edge Functions
   comprises) : chercher la VALEUR. **Le nom `notes` est réservé** (`notesInternesEcritures.test.ts`).
 
