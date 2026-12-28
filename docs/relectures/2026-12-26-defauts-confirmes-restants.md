@@ -49,9 +49,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
 - **noemie-lecture#1** (mineur) — `src/lib/paiementsAssuranceMaladie.ts:463` — Une colonne de statut partagée entre les deux parts compte un rejet, ou une part en attente, pour une part qui n'a aucun montant
   Correction proposée : Lire `cellule(cellules, c.montant)` avant de compter une part en attente ou rejetée. Si la cellule est vide, faire `sansMontant++` et `continue`, comme dans la branche « payée ». Un rejet à 0 € écrit reste compté.
 
-## Exports, honoraires, accès, informations
-
-
 ## Laissés hors des corrections
 
 Onze constats changent ce que l'application décide : ils sont sur la page des arbitrages du cabinet, sous « Relecture
