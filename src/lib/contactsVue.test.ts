@@ -96,7 +96,7 @@ describe('saisieInitialeContact — la saisie part du contact LU', () => {
 
 describe('refusDeLaSaisieContact — les refus sont ceux du module, sur la saisie telle qu’elle part', () => {
   const nouveau = { nouveau: true } as const
-  const autres = [contact({ id: 'x1', siret: '98765432400019', siren: '987654324', nom: 'Celui qui le porte' })]
+  const autres = [contact({ id: 'x1', siret: '98765432400019', siren: '987654324', nom: 'Celui qui le porte', code_client: 'C00004' })]
 
   it('une saisie complète n’a aucun refus', () => {
     expect(refusDeLaSaisieContact('d1', null, nouveau, SAISIE_VALIDE, autres)).toBeNull()
@@ -127,10 +127,10 @@ describe('refusDeLaSaisieContact — les refus sont ceux du module, sur la saisi
     expect(refusDeLaSaisieContact('d1', null, nouveau, { ...SAISIE_VALIDE, siren: '123 456 782', siret: '123 456 782 00010' }, [])).toBeNull()
   })
 
-  it('le SIRET pris nomme le contact qui le porte, retiré ou non ; modifier le sien n’est pas « pris »', () => {
+  it('le SIRET pris nomme le contact qui le porte par son code (la 204, en production), retiré ou non ; modifier le sien n’est pas « pris »', () => {
     const pris = { ...SAISIE_VALIDE, siren: '987654324', siret: '98765432400019' }
     expect(refusDeLaSaisieContact('d1', null, nouveau, pris, autres)?.message).toBe(
-      "Le SIRET « 98765432400019 » est déjà celui du contact « Celui qui le porte » : un établissement ne se range qu'une fois par dossier.")
+      "Le SIRET « 98765432400019 » est déjà celui du contact C00004 : un établissement ne se range qu'une fois par dossier.")
     expect(refusDeLaSaisieContact('d1', null, nouveau, pris, [{ ...autres[0], retire_le: RETIRE }])?.message).toContain('(retiré)')
     expect(refusDeLaSaisieContact('d1', null, { nouveau: false, contact: autres[0] }, pris, autres)).toBeNull()
   })
