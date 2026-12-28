@@ -121,6 +121,15 @@ describe('extract-piece : les formes des avis de cotisations', () => {
     expect(lu).toEqual([ferme('2027-01-10', 380), ferme('2027-02-10', 380)])
   })
 
+  // RELECTURE ADVERSE DU 26/12/2026 (extract-piece-2#2) : « ÉDIT » se trouvait dans « CRÉDIT » et « MÉDITERRANÉE » — une vraie
+  // échéance prélevée sur un compte au nom d'une banque se taisait. « Édit » ne compte qu'en début de mot.
+  it('CARPIMKO, un prélèvement nommé par sa banque reste une échéance ; « Édité le » et « édition » restent tus', async () => {
+    const lu = await lire(['CARPIMKO', 'APPEL DE COTISATIONS 2027', 'Édité le 15 DÉCEMBRE 2026 1 900,00 EUROS',
+      'Prélèvement Crédit Agricole le 10 JANVIER 2027 380,00 EUROS', 'Prélèvement CIC Méditerranée le 10 FÉVRIER 2027 380,00 EUROS',
+      'édition du 16 DÉCEMBRE 2026 1 900,00 EUROS'], 'CARPIMKO')
+    expect(lu).toEqual([ferme('2027-01-10', 380), ferme('2027-02-10', 380)])
+  })
+
   it('CARPIMKO, semestriel : les 25 mars et 25 septembre, sans le total à payer', async () => {
     const lu = await lire(['CARPIMKO', 'APPEL DE COTISATIONS 2027', 'Prélèvements semestriels', '25 MARS 2027 1 900,00 EUROS',
       '25 SEPTEMBRE 2027 1 900,00 EUROS', 'Total à payer au 25 SEPTEMBRE 2027 3 800,00 EUROS'], 'CARPIMKO')

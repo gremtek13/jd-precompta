@@ -1587,8 +1587,10 @@ function lectureEcheancierEnLigne(lignes: string[]): { date: string; montant: nu
 // une autre ligne : un en-tête « DATES LIMITES DE PAIEMENT » au-dessus du tableau ne tait aucune de ses lignes. « Prélèvement le »
 // reste une échéance. Un solde n'est tu que sans « prélev… » sur sa ligne (relecture adverse du 25/12/2026) : « Solde de
 // régularisation prélevé le 05 NOVEMBRE » est un prélèvement, « Solde antérieur au 31 DÉCEMBRE » un état du compte ; un total,
-// une date limite, une édition, un cumul ou un arrêté restent tus, prélèvement nommé ou non (« Total prélevé au … »).
-const LIBELLE_HORS_ECHEANCE = /TOTAL|LIMITE|[EÉ]DIT|CUMUL|ARR[EÊ]T[EÉ]/i
+// une date limite, une édition, un cumul ou un arrêté restent tus, prélèvement nommé ou non (« Total prélevé au … »). « Édit » ne
+// compte qu'en début de mot (relecture adverse du 26/12/2026) : il se trouvait dans « CRÉDIT » et « MÉDITERRANÉE », et le
+// prélèvement nommé par sa banque se taisait ; la borne couvre les minuscules, que le drapeau /i lit aussi.
+const LIBELLE_HORS_ECHEANCE = /TOTAL|LIMITE|(?<![A-Za-zÀ-ÿ])[EÉ]DIT|CUMUL|ARR[EÊ]T[EÉ]/i
 const SOLDE = /SOLDE/i
 const PRELEVEMENT = /PR[EÉ]L[EÈÉ]V/i
 function libelleHorsEcheance(texte: string, debuts: readonly number[], index: number): boolean {
