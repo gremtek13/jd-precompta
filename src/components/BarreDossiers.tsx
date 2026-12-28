@@ -198,7 +198,9 @@ export default function BarreDossiers({
               </Link>
             ))}
             {autres.length === 0 && cabinetAMontrer.length === 0 && recherche.trim() !== '' && (
-              <p className="barre-vide">Aucun dossier ne correspond à « {recherche.trim()} ».</p>
+              // La recherche ne passe que sur les AUTRES dossiers : le dossier ouvert, à part en tête, peut lui-même correspondre
+              // (coque#1, relecture adverse du 26/12/2026) — « aucun dossier » l'aurait démenti sous ses yeux.
+              <p className="barre-vide">{dossierOuvertId ? 'Aucun autre dossier' : 'Aucun dossier'} ne correspond à « {recherche.trim()} ».</p>
             )}
             {/* Seulement sur une lecture COMPLÈTE : une lecture refusée rend aussi une liste vide, et
                 « aucun dossier » deviendrait alors une affirmation fausse au lieu d'une panne dite. */}

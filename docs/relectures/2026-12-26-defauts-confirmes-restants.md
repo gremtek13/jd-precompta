@@ -9,8 +9,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
 
 - **depot-praticien#2** (mineur (incertain : à mesurer avant de corriger)) — `src/lib/conversionHeic.ts:203` — Trois conversions HEIC par libheif en parallèle sur un appareil tactile : la borne mémoire d'une photo est triplée
   Correction proposée : Si la mesure le confirme, sérialiser la voie libheif : une file d'une place propre à `decoderParLibheif`, ou un réservoir d'une conversion.
-- **coque#1** (mineur) — `src/components/BarreDossiers.tsx:200` — La barre latérale dit « Aucun dossier ne correspond » alors que le dossier ouvert correspond à la recherche
-  Correction proposée : À la l. 200, ajouter la condition `!(ouvert && correspondALaRecherche([ouvert.nom], recherche))` ; autre option : écrire « Aucun autre dossier ne correspond à « … » » quand un dossier est ouvert.
 - **coque#2** (mineur) — `src/lib/historiqueNavigation.ts:155` — Après un changement de société, le nom du bouton « Retour » désigne un écran que la nouvelle société n'ouvre pas
   Correction proposée : Dans Layout, ne nommer un écran du client que si son chemin est parmi les routes ouvertes pour la société affichée, sinon « Retour » ; ou repartir de HISTORIQUE_VIDE quand `dossierActifId` change côté client.
 - **mes-pieces-liste#1** (mineur) — `src/lib/piecesJointesEcarteesClient.ts:188` — La carte des pièces jointes écartées renvoie à « Ma banque » sans condition, sur le même écran où la consigne du bordereau ne la nomme qu'au client qui la voit
