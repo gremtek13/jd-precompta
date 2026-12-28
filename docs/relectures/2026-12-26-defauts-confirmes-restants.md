@@ -32,8 +32,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
 
 ## Caisse, Estimation, assurance maladie
 
-- **estimation-tab#2** (mineur) — `src/pages/dossier/EstimationTab.tsx:429` — Le repère calculé d'une année grave un chiffre d'affaires trop bas quand un mois de cette année n'est pas couvert par le relevé
-  Correction proposée : En trésorerie, sous le bouton et avant le clic, nommer les mois de l'année à calculer que `moisRecusDuDossier.recu` ne reçoit pas, à partir du premier relevé contrôlé. C'est un avertissement, pas un refus.
 - **estimation-tab#3** (mineur) — `src/pages/dossier/VoletSocialCard.tsx:373` — Le volet social dit « Un montant ne peut pas être négatif » pour toute saisie refusée, même quand le refus a une autre cause
   Correction proposée : Remplacer le texte de la ligne 373 par une phrase neutre, par exemple « Un montant saisi n'est pas lisible : voyez le champ signalé. ». Ou bien rendre, depuis `montant()`, la raison du premier champ refusé.
 - **noemie-associations#1** (mineur) — `src/lib/controlesAssuranceMaladie.ts:250` — Le paiement dont le crédit est écarté, en virement personnel ou retenu par les ventes est dit « qu'aucun crédit du relevé ne verse — un virement manquant, ou un relevé incomplet »

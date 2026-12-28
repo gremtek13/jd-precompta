@@ -1339,6 +1339,24 @@ describe('EstimationTab — la projection attend le relevé (SIM-COUV-Q1 (A))', 
     expect(couverture.lecteur).toBe('cabinet')
   })
 
+  // estimation-tab#2 (relecture adverse du 26/12/2026) : le repère calculé de 2026 se gravait sans mai, que le relevé ne couvre pas,
+  // sans un mot. Le mois se dit avant le clic ; le calcul reste offert (un avertissement, jamais un refus).
+  it('levé : un mois de l’année à calculer non couvert se dit sous le bouton, qui reste offert ; tout couvert, rien', async () => {
+    couverture.leve = true
+    couverture.rendu = { ok: true, recu: (m) => m <= '2026-12' && m !== '2026-05', premierJourControle: '2024-01-01' }
+    await rendre()
+    await waitFor(() => expect(screen.getByTestId('mois-non-recus-du-repere').textContent).toBe(
+      'Un mois de 2026 n’est pas couvert par un relevé contrôlé (mai 2026) : ses recettes ne se comptent pas, et un repère calculé '
+      + 'maintenant serait enregistré trop bas. Importez ce relevé dans l’onglet Banque avant de calculer, ou saisissez à la main les '
+      + 'chiffres de la 2035 déposée.'))
+    expect(screen.getByRole('button', { name: 'Calculer CA + cotisations' }).hasAttribute('disabled')).toBe(false)
+    cleanup()
+    couverture.rendu = { ok: true, recu: (m) => m <= '2026-12', premierJourControle: '2024-01-01' }
+    await rendre()
+    await waitFor(() => expect(couverture.appels).toBe(2))
+    expect(screen.queryByTestId('mois-non-recus-du-repere')).toBeNull()
+  })
+
   // SIM-MOIS-Q1 (A) : février sans relevé, la projection compte et annualise jusqu'au 31 janvier, et le dit.
   it('levé : janvier couvert, la projection se calcule jusqu’au 31 janvier, le dernier jour couvert, et le dit', async () => {
     couverture.leve = true

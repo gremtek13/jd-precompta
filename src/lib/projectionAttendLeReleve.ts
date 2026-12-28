@@ -1,5 +1,5 @@
 import { ajouterJours, formatDate } from './format'
-import { couvertureDesMois, libelleDuMois, moisRecusDuReleve, type CompteCouvert, type CouvertureDuMois } from './hausseDuChiffreDAffaires'
+import { couvertureDesMois, libelleDuMois, moisEnMots, moisRecusDuReleve, type CompteCouvert, type CouvertureDuMois } from './hausseDuChiffreDAffaires'
 import { estAuPluriel, enumererAuPlus } from './pluriel'
 import { PROJECTION_ATTEND_PAR_COMPTE_PREVUE } from './projectionAttendLeReleveDrapeau'
 import { compteAttenduLeMois } from './releveParCompte'
@@ -336,4 +336,43 @@ export function phraseDeLaBorneAuCabinet(annee: number, jusquAu: string, moisCou
 /** Le libellé d'un montant « à date » de la projection : au jour de la borne quand elle tombe dans l'année, sinon celui d'hier. */
 export function aLaDateDeLaBorne(annee: number, jusquAu: string | null): string {
   return jusquAu === null || jusquAu < `${annee}-01-01` ? 'à date' : `au ${formatDate(jusquAu)}`
+}
+
+// ── estimation-tab#2 (relecture adverse du 26/12/2026) : le repère calculé d'une année dont un mois n'est pas couvert ───────────
+//
+// LE DÉFAUT. « Calculer CA + cotisations » grave le chiffre d'affaires d'une année tel que les moteurs le comptent : en trésorerie,
+// à la date du mouvement qui paie. Un mois de cette année que le relevé ne couvre pas n'a aucune recette, et le repère se grave trop
+// bas, sans un mot. LA CORRECTION, un AVERTISSEMENT, jamais un refus (ce que doit valoir le repère reste au cabinet) : nommer, avant
+// le clic, les mois FINIS de l'année à calculer que la règle de la projection attend sans les recevoir — compte par compte depuis le
+// premier relevé contrôlé de chacun, le drapeau de SIM-COUV-Q2 levé ; sinon depuis le premier relevé contrôlé du dossier. Rien en
+// engagement (la facture fait le chiffre d'affaires), ni sans aucun relevé contrôlé (la règle n'attend rien), ni pour le mois en
+// cours ou un mois à venir (pas fini).
+
+/** Les mois finis de `annee` (AAAA-MM, dans l'ordre) que la règle de la projection attend sans les recevoir, au jour donné. */
+export function moisNonRecusDeLAnnee(
+  annee: number, aujourdHui: string, modeComptable: ModeComptable,
+  lecture: { recu: (mois: string) => boolean; premierJourControle: string | null; parCompte: readonly CompteDeLaProjection[] },
+): string[] {
+  if (modeComptable !== 'tresorerie') return []
+  const moisDuJour = aujourdHui.slice(0, 7)
+  const finis = Array.from({ length: 12 }, (_, i) => `${annee}-${String(i + 1).padStart(2, '0')}`).filter((m) => m < moisDuJour)
+  if (!PROJECTION_ATTEND_PAR_COMPTE_PREVUE) {
+    if (lecture.premierJourControle === null) return []
+    const depuis = premierMoisAttendu(lecture.premierJourControle)
+    return finis.filter((m) => m >= depuis && !lecture.recu(m))
+  }
+  const avec = lecture.parCompte.filter((c) => c.premierJourControle !== null)
+  if (avec.length === 0) return []
+  const { manque } = couvertureDesComptesControles(avec)
+  return finis.filter(manque)
+}
+
+/** L'avertissement de l'onglet Estimation sous « Calculer CA + cotisations » (le cabinet, vouvoyé), ou rien quand tout est couvert. */
+export function phraseDesMoisNonRecusDuRepere(annee: number, mois: readonly string[]): string | null {
+  if (mois.length === 0) return null
+  const p = estAuPluriel(mois.length)
+  return `${p ? 'Des mois' : 'Un mois'} de ${annee} ${p ? 'ne sont' : 'n’est'} pas ${p ? 'couverts' : 'couvert'} par un relevé contrôlé `
+    + `(${moisEnMots(mois)}) : ${p ? 'leurs' : 'ses'} recettes ne se comptent pas, et un repère calculé maintenant serait enregistré `
+    + `trop bas. Importez ${p ? 'ces relevés' : 'ce relevé'} dans l’onglet Banque avant de calculer, ou saisissez à la main les `
+    + 'chiffres de la 2035 déposée.'
 }
