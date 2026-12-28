@@ -127,9 +127,14 @@ describe('receive-email : le jour de Paris du plafond des lectures (RECEP-Q1)', 
   it('cent lectures par dossier et par jour, le compte jugé avant l’unique appel d’extract-piece', () => {
     expect(SOURCE_RECEPTION).toMatch(/\nexport const PLAFOND_DES_LECTURES_PAR_JOUR = 100\n/)
     const gestionnaire = SOURCE_RECEPTION.slice(SOURCE_RECEPTION.indexOf('Deno.serve('))
-    const plafond = gestionnaire.indexOf('if (lectures === null || lectures >= PLAFOND_DES_LECTURES_PAR_JOUR) {')
-    expect(plafond).toBeGreaterThan(-1)
-    expect(plafond).toBeLessThan(gestionnaire.indexOf('await classifierEtExtraire('))
+    // Depuis RECEP-PASSAGER-Q1 (A) (27/12/2026), le compte illisible se juge à part, en échec passager (Resend rejoue), avant le
+    // plafond : les deux avant l'appel, et l'illisible ne passe jamais au plafond ni à la lecture.
+    const appel = gestionnaire.indexOf('await classifierEtExtraire(')
+    const illisible = gestionnaire.indexOf('        if (lectures === null) {\n          await echecPassager(fichier.id, octets)\n          continue\n        }\n')
+    const plafond = gestionnaire.indexOf('        if (lectures >= PLAFOND_DES_LECTURES_PAR_JOUR) {\n')
+    expect(illisible).toBeGreaterThan(-1)
+    expect(plafond).toBeGreaterThan(illisible)
+    expect(plafond).toBeLessThan(appel)
     expect(gestionnaire.match(/classifierEtExtraire\(/g)).toHaveLength(1)
     expect(SOURCE_RECEPTION).toContain('const { debut, fin } = jourDeParis(Date.now())')
   })

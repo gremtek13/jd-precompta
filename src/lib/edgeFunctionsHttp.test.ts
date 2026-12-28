@@ -351,7 +351,7 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   // d'une erreur de Bedrock, la question dite gratuite après un appel parti, le fil qui commence par une réponse (400 de l'API).
   {
     slug: 'agent-comptable', quoi: 'la catégorie du refus de nouveau rendue à l’écran',
-    remplacements: [['cette question. ${CONSOMMATION_DEJA_COMPTEE}` }, 502)', 'cette question (catégorie : ${String(response.stop_details?.category)}). ${CONSOMMATION_DEJA_COMPTEE}` }, 502)']],
+    remplacements: [['cette question. ${consommationNotee ? CONSOMMATION_DEJA_COMPTEE : REFUS_CONSOMMATION_NON_NOTEE}` }, 502)', 'cette question (catégorie : ${String(response.stop_details?.category)}). ${consommationNotee ? CONSOMMATION_DEJA_COMPTEE : REFUS_CONSOMMATION_NON_NOTEE}` }, 502)']],
     scenario: 'le modèle refuse de répondre : 502 qui le dit, sans la catégorie ni l’explication du service, la question dite comptée',
   },
   {
@@ -1315,7 +1315,7 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   },
   {
     slug: 'extract-piece', quoi: 'l’abandon d’un appel dit en anglais, sans la phrase de la lecture',
-    remplacements: [['    if (e instanceof AppelSansReponse) throw new ErreurDeLaLecture(LECTURE_SANS_REPONSE)\n', '']] as [string, string][],
+    remplacements: [['    const err = levee instanceof AppelSansReponse ? new ErreurDeLaLecture(LECTURE_SANS_REPONSE) : levee\n', '    const err = levee\n']] as [string, string][],
     scenario: `${APPEL_DE_LA_LECTURE_SANS_REPONSE} — Textract, une image`,
   },
   // extract-piece-1#2 (relecture adverse du 26/12/2026) : le service d'authentification en panne pris pour un jeton refusé.
