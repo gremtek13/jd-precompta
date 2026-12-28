@@ -129,6 +129,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
   tiersDesPieces: RegleDuTiersLue
 }) {
   const commencerRelireLesSaisies = useDerniereLecture()
+  const commencerRelireLesSaisies2035E = useDerniereLecture()
   const modeComptable = modele.mode
   // Seul le chef du cabinet valide un exercice (décision du 04/10/2026) — la base le refuse aux autres, et la
   // carte ne leur propose pas le geste.
@@ -192,16 +193,21 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
   const [saisies2035ELues, setSaisies2035ELues] = useState<LectureDesSaisies2035E | null>(null)
   const lectureDesSaisies2035E = useMemo((): LectureDesSaisies2035E | null => (!SAISIES_2035E_EXPORTEES ? { dossierId, etat: 'absentes' }
     : saisies2035ELues?.dossierId === dossierId ? saisies2035ELues : null), [saisies2035ELues, dossierId])
+  // Un numéro par lecture (cloture-tab#3) : sous « Toutes », deux cartes qui enregistrent l'une après l'autre relisent deux fois, et
+  // la relecture partie la première, revenue la dernière, effaçait la saisie que l'autre venait d'enregistrer. La lecture du montage
+  // prend le sien aussi.
   const relireLesSaisies2035E = useCallback(async () => {
+    const courante = commencerRelireLesSaisies2035E()
     if (!SAISIES_2035E_EXPORTEES) return
-    setSaisies2035ELues(await lireLesSaisies2035E(dossierId))
-  }, [dossierId])
+    const lecture = await lireLesSaisies2035E(dossierId)
+    if (!courante()) return
+    setSaisies2035ELues(lecture)
+  }, [dossierId, commencerRelireLesSaisies2035E])
   useEffect(() => {
     if (!SAISIES_2035E_EXPORTEES) return
-    let annule = false
-    void lireLesSaisies2035E(dossierId).then((lecture) => { if (!annule) setSaisies2035ELues(lecture) })
-    return () => { annule = true }
-  }, [dossierId])
+    const courante = commencerRelireLesSaisies2035E()
+    void lireLesSaisies2035E(dossierId).then((lecture) => { if (courante()) setSaisies2035ELues(lecture) })
+  }, [dossierId, commencerRelireLesSaisies2035E])
   const [immobilisations, setImmobilisations] = useState<Immobilisation[]>([])
   const [cotisations, setCotisations] = useState<CotisationDeclaree[]>([])
   // Cadre 7 du 2035-B : le total des indemnités kilométriques alimente la case BJ, ligne 23.
@@ -327,17 +333,26 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
   // alors « Clôturer » sur un exercice peut-être déjà bouclé : le geste reste sûr (rejouer la purge
   // ne repose pas de seconde ligne, voir lib/clotureExercice.ts) mais l'écran doit le DIRE.
   const [cloturesInconnues, setCloturesInconnues] = useState<string | null>(null)
-  const [clotureMessage, setClotureMessage] = useState<string | null>(null)
   // Exercice partagé avec Pièces/Banque/Écritures/Statistiques, sélectionné dans l'en-tête du dossier
   // (voir AnneeContext) — pas de sélecteur local ici. Sa valeur par défaut (voir DossierDetail,
   // calculerAnneeParDefaut) est déjà un exercice précis plutôt que "toutes", justement pour éviter
   // que Clôture s'ouvre sur un mélange de plusieurs exercices sans que l'utilisateur l'ait choisi.
   const { annee: anneeFilter, setAnnee } = useAnnee()
+  // Le message d'un geste de Clôture (une clôture, un refus de la validation), gardé AVEC l'exercice affiché (validation-carte#1) :
+  // un autre exercice choisi dans l'en-tête ne le montre plus, et une validation qui réussit l'efface (`apresValidation`).
+  const [messageGarde, setMessageGarde] = useState<{ annee: typeof anneeFilter; texte: string } | null>(null)
+  const clotureMessage = messageGarde !== null && messageGarde.annee === anneeFilter ? messageGarde.texte : null
+  const setClotureMessage = useCallback((texte: string | null) => {
+    setMessageGarde(texte === null ? null : { annee: anneeFilter, texte })
+  }, [anneeFilter])
   // Une validation déplace la frontière de tout le dossier : Clôture relit son exercice, et la page relit les
   // exercices validés que chaque onglet consulte pour savoir ce qui est figé (ExercicesValidesContext). Sans la
   // seconde relecture, Écritures proposerait encore de régénérer ce que la base vient de figer.
   const { relire: relireExercicesValides } = useExercicesValides()
   async function apresValidation() {
+    // Le message d'un refus d'avant ne reste pas au-dessus de l'exercice validé ensuite (validation-carte#1) ; un refus le repose
+    // après la relecture (`apresRefus`).
+    setClotureMessage(null)
     await Promise.all([load(), relireExercicesValides()])
   }
   // Un refus de la base prouve que les préalables affichés sont périmés : même relecture qu'après un succès, puis le message

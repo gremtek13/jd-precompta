@@ -42,13 +42,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
 - **suppression-dossier#2** (mineur) — `src/lib/avantLaSuppression.ts:89` — La confirmation dit « les fichiers de ce dossier n'ont aucune copie hors de l'application » alors qu'une copie attestée (incomplète) existe, dès que la dernière copie commencée n'est pas encore attestée
   Correction proposée : Ajouter dans lireLesCopiesDuCabinet une troisième lecture, `derniereAttestee` (`.not('rangee_le', 'is', null)`, sans condition de complétude, triée par faite_le décroissant puis id, limit 1). Dans rappelDeLaCopieAvantLaSuppression, quand derniereComplete est nul, citer derniereAttestee (même phrase qu'à la l. 85) au lieu de `derniere`. Ne garder « aucune copie hors de l'application » que lorsque derniereAttestee est…
 
-## Clôture, validation, Vue d'ensemble
-
-- **cloture-tab#3** (mineur) — `src/pages/dossier/useClotureDuDossier.ts:195` — La relecture des saisies de la 2035-E ne prend pas de numéro : sous « Toutes », une relecture plus lente efface la saisie qu'une autre carte vient d'enregistrer
-  Correction proposée : Faire passer relireLesSaisies2035E (et l'effet de montage) par un useDerniereLecture, comme relireLesSaisies : `const courante = commencer…(); const l = await lire…; if (!courante()) return; setSaisies2035ELues(l)`. Étendre attendPuisEcrit à la forme `setX(await f())`.
-- **validation-carte#1** (mineur) — `src/pages/dossier/useClotureDuDossier.ts:334` — Le message d'un refus ou d'une coupure reste affiché au-dessus de l'exercice validé ensuite
-  Correction proposée : Dans useClotureDuDossier.ts, remettre clotureMessage à null au début de apresValidation (apresRefus le repose ensuite) et à chaque changement d'anneeFilter.
-
 ## Dépôt et espace client
 
 - **import-lot-cabinet#1** (important) — `src/pages/dossier/AjouterDocumentsModal.tsx:352` — Le bouton « ✕ Retirer » reste offert pendant l'import : le fichier retiré part quand même, et les statuts glissent d'une ligne
