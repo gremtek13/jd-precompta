@@ -63,8 +63,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
 
 ## Facturation
 
-- **encaissements#1** (mineur) — `src/pages/dossier/EncaissementsFactureModal.tsx:1404` — « l'échéance de déclaration court depuis le paiement » s'affiche même quand rien ne se déclare (dossier exonéré, client particulier)
-  Correction proposée : Ne garder « dont l’échéance de déclaration court depuis le paiement » que si `obligation.etat` est une déclaration offerte ou « a_preciser » ; sinon « Payé avant la date de la facture : un acompte. ». Faire de même dans `explication()`, en lui passant l'obligation (ou le statut de TVA).
 - **mes-ventes#1** (mineur) — `src/pages/dossier/FacturesTab.tsx:716` — « En savoir plus » dit au cabinet que l'avoir prend la série « A » et qu'il part d'un bouton « Avoir » de la ligne : deux affirmations fausses
   Correction proposée : Écrire « Le geste « Avoir » du menu « … » d'une ligne crée un avoir dans sa propre série, indépendante des factures (MA<année>- pour le cabinet, A<année>- pour le client, sauf modèle posé) ». Retirer de même « série "A" » de FactureAvoirModal.tsx, l. 442, ou le dire selon l'espace.
 - **parametres-rib#1** (mineur) — `src/lib/parametresFacturationVue.ts:158` — L'historique dit « en attente de votre confirmation » d'un RIB proposé qu'une version suivante a déjà remplacé, et qu'on ne peut donc plus confirmer

@@ -1568,7 +1568,18 @@ export interface PropositionEncaissement {
 
 const SEUIL_DIT = `sous le seuil des frais bancaires (${SEUIL_POUR_CENT} % du montant, ${SEUIL_PLAFOND_CENTIMES / 100} € au plus)`
 
-function explication(creditCentimes: number, resteCentimes: number, solde: boolean, avantLaFacture: boolean): string {
+// Payé avant la date de la facture : un acompte. Son échéance de déclaration ne se dit que si une déclaration est en jeu —
+// due, facultative ou à préciser ; sans objet (un dossier exonéré, un client particulier) ou refusée, rien ne se déclare, et
+// la phrase le laissait croire (encaissements#1, relecture du 26/12/2026).
+export function phraseDuPaiementAvantLaFacture(obligation: EtatObligationEncaissee): string {
+  return obligation === 'due' || obligation === 'facultative' || obligation === 'a_preciser'
+    ? 'Payé avant la date de la facture : un acompte, dont l’échéance de déclaration court depuis le paiement.'
+    : 'Payé avant la date de la facture : un acompte.'
+}
+
+function explication(
+  creditCentimes: number, resteCentimes: number, solde: boolean, avantLaFacture: boolean, obligation: EtatObligationEncaissee,
+): string {
   const credit = formatMoney(creditCentimes / 100)
   const reste = formatMoney(resteCentimes / 100)
   const ecart = creditCentimes - resteCentimes
@@ -1579,9 +1590,7 @@ function explication(creditCentimes: number, resteCentimes: number, solde: boole
     texte = `La banque a crédité ${credit} pour ${reste} restant à encaisser : ${formatMoney(-ecart / 100)} d’écart, ${SEUIL_DIT}. `
       + 'La facture s’encaisse en entier, comme la déclaration de TVA de l’application la compte.'
   } else texte = `Paiement partiel : ${credit} sur ${reste} restant à encaisser.`
-  return avantLaFacture
-    ? `${texte} Payé avant la date de la facture : un acompte, dont l’échéance de déclaration court depuis le paiement.`
-    : texte
+  return avantLaFacture ? `${texte} ${phraseDuPaiementAvantLaFacture(obligation)}` : texte
 }
 
 /**
@@ -1619,6 +1628,8 @@ export function propositionsEncaissement(
   aujourdHui: string,
   gereLaBanque: boolean,
   vente: ContexteVente,
+  // L'état de l'obligation de déclarer l'encaissement (`obligationEncaissee`) : ce que l'explication d'un acompte en dit.
+  obligation: EtatObligationEncaissee,
 ): PropositionEncaissement[] {
   if (!gereLaBanque) return []
   const reste = resteAEncaisserVente(c, vente)
@@ -1662,7 +1673,7 @@ export function propositionsEncaissement(
       avantLaFacture,
       clientCite: tiersConfirmeParBanque(f.tiers_nom, libelleExploitable(m)),
       piecesPayees: [...(piecesDuMouvement.get(m.id) ?? [])].sort(),
-      explication: explication(creditCentimes, reste.resteCentimes, solde, avantLaFacture),
+      explication: explication(creditCentimes, reste.resteCentimes, solde, avantLaFacture, obligation),
     }
   }
 
