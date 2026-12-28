@@ -390,6 +390,8 @@ export interface Monde {
    * du 19/12/2026, receive-email). Consommée au premier dépôt.
    */
   depotEcritSansReponse?: ErreurFactice
+  /** Combien de dépôts réussissent avant celui dont la réponse se perd (`depotEcritSansReponse`) ; 0 par défaut, le premier. */
+  depotsAvantLaPerte?: number
   textract: ((commande: string, entree: Record<string, unknown>) => unknown) | null
   s3: ((commande: string, entree: Record<string, unknown>) => unknown) | null
   // `options` : ce que la fonction passe en second argument de `messages.create` — le signal qui borne l'appel
@@ -1868,7 +1870,9 @@ function clientSupabase(monde: Monde, env: Environnement, url: unknown, cleRecue
           const nom = `${seau}/${chemin}`
           if (monde.fichiers.has(nom) && !opts?.upsert) return { data: null, error: { message: 'The resource already exists', status: 409 } }
           monde.fichiers.set(nom, corps)
-          if (monde.depotEcritSansReponse) {
+          if (monde.depotEcritSansReponse && (monde.depotsAvantLaPerte ?? 0) > 0) {
+            monde.depotsAvantLaPerte = (monde.depotsAvantLaPerte ?? 0) - 1
+          } else if (monde.depotEcritSansReponse) {
             const perdue = monde.depotEcritSansReponse
             monde.depotEcritSansReponse = undefined
             return { data: null, error: perdue }

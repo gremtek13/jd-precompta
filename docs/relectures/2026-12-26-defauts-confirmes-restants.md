@@ -130,8 +130,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
 
 ## Edge Functions et classification
 
-- **plateforme-agreee#1** (mineur) — `supabase/functions/plateforme-agreee/index.ts:4254` — recevoir_achat : un fichier déposé sans réponse du stockage n'est ni retiré ni compté (la règle corrigée dans receive-email le 19/12/2026, pas ici)
-  Correction proposée : Sur `erreurOriginal`, quand l'échec est passager (le critère d'echecPassagerDuStockage, copié), appeler `retirerDeposes(c.admin, [cheminOriginal])` et rendre `fichiers_laisses`. Sur l'échec de la version lisible, retirer `[cheminOriginal, cheminLisible]` quand il est passager, sinon le seul original, et compter ce qui reste.
 - **extract-piece-1#1** (mineur) — `supabase/functions/extract-piece/index.ts:2012` — Les appels à Textract, à S3 et aux deux compteurs n'ont pas de délai par appel : un appel qui ne répond pas mène la requête jusqu'au mur de 150 s, sans réponse
   Correction proposée : Passer à chaque `send` un `abortSignal` armé sur `finLecture - Date.now()`, ou construire les clients avec un requestTimeout. Traduire l'abandon par l'ErreurDeLaLecture « Lecture automatique trop longue » qui existe déjà. Borner de même les rpc des compteurs.
 - **creation-des-acces#1** (mineur) — `supabase/functions/create-client-access/index.ts:577` — Un dossier conservé (départ du client) : create-client-access crée un compte Auth pour rien, puis rend 500 « réessayez dans un instant » sur un refus définitif de la base
