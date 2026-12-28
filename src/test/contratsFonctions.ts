@@ -7064,7 +7064,14 @@ const CREATE_TEAM_MEMBER: ContratFonction = {
       requete: (s) => requeteDe(s, { personne: 'chef', corps: { ...MEMBRE, email: PERSONNES.client.email } }),
       attendu: {
         statut: 500, refusEnFrancais: true, depenses: ['comptes createUser', 'comptes listUsers'],
-        verifier: (r, m) => [...(membreDe(m, PERSONNES.client.email) ? ['un membre a été ajouté'] : []), ...compteIntact(r, m)],
+        verifier: (r, m) => [
+          ...(membreDe(m, PERSONNES.client.email) ? ['un membre a été ajouté'] : []), ...compteIntact(r, m),
+          // Relecture adverse du 26/12/2026 (creation-des-acces#2) : la panne se disait comme un compte introuvable, sans dire que
+          // rien n'avait changé ni qu'il fallait réessayer. La phrase de create-client-access, sous le code, jamais le message.
+          ...(/la recherche des comptes a échoué \(code 57014\) : personne n'a été ajouté, et rien n'a changé\. Réessayez dans un instant\./
+            .test(String(corpsDe(r).error)) ? [] : [`la panne n'est pas dite : ${r.texte.slice(0, 200)}`]),
+          ...sansLeTexteDe('délai dépassé')(r),
+        ],
       },
     },
     {

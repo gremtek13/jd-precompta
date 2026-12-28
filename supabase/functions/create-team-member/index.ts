@@ -456,14 +456,22 @@ Deno.serve(async (req: Request) => {
     // mot de passe que la règle du projet refuse (10/10/2026, défaut 23.5).
     const emailNormalise = email.toLowerCase()
     let trouve: string | null = null
+    // La recherche en panne n'est pas un compte introuvable (relecture adverse du 26/12/2026, la règle de create-client-access) :
+    // la phrase dit que rien n'a changé et qu'on peut réessayer, sous le code de l'erreur, jamais son message.
+    let dernierListError: unknown = null
     for (let page = 1; page <= 25 && !trouve; page++) {
       const { data: liste, error: listError } = await admin.auth.admin.listUsers({ page, perPage: 200 })
-      if (listError || !liste || liste.users.length === 0) break
+      if (listError) { dernierListError = listError; break }
+      if (!liste || liste.users.length === 0) break
       trouve = liste.users.find((u) => (u.email ?? "").toLowerCase() === emailNormalise)?.id ?? null
       if (liste.users.length < 200) break
     }
     if (!trouve) {
-      return json({ error: "Un compte existe déjà pour cet e-mail mais n'a pas pu être retrouvé." }, 500)
+      return json({
+        error: dernierListError
+          ? `Un compte existe déjà pour cet e-mail, mais la recherche des comptes a échoué (code ${codeDe(dernierListError)}) : personne n'a été ajouté, et rien n'a changé. Réessayez dans un instant.`
+          : "Un compte existe déjà pour cet e-mail mais n'a pas pu être retrouvé.",
+      }, 500)
     }
     userId = trouve
     // Voir appartientDejaAuCabinet ci-dessus : un compte qui n'a aucun lien préexistant avec ce cabinet
