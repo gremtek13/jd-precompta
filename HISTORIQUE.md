@@ -62797,3 +62797,11 @@ Ce que la seconde barrière a appris, encore : deux fautes des commits d'agents 
 ### 28/12/2026 — NEUF EDGE FUNCTIONS REDÉPLOYÉES
 
 Sur le « Oui deploie » du cabinet, au commit `ef90c6aeedfba3c1e166745c70da9aab03ee06ef` de `main`, par leur ligne d'import, `verify_jwt` à la valeur de `supabase/config.toml`, `receive-email` en premier : `receive-email` v40 (faux), `extract-piece` v62 (faux), `agent-comptable` v81 (faux), `taux-change-bce` v8 (vrai), `plateforme-agreee` v25 (vrai), `create-client-access` v27 (faux), `create-team-member` v19 (faux), `send-email` v26 (faux), `evaluer-extraction` v14 (faux). Avant : le fichier que le dépôt public sert à ce commit égal, pour les neuf, à celui de `main` (empreintes comparées). Après : un appel sans session rend le refus de la fonction pour les sept qui contrôlent elles-mêmes leur appelant (400 ou 401, à leurs mots) ; les deux sous `verify_jwt` vrai sont refusées par la passerelle avant de démarrer, leur démarrage n'est donc pas éprouvé par cet appel.
+
+### 28/12/2026 — LES DÉFAUTS DE LA RELECTURE DU 26/12 : DEUX RESTENT
+
+Trois agents `dev`, un groupe chacun, chaque défaut d'abord reproduit par un test rouge : dix du groupe « Exports, honoraires, accès, informations », huit du groupe « Caisse, Estimation, assurance maladie », neuf du groupe « Dépôt et espace client ». Avec les six de la sauvegarde, trente-trois lignes quittent le document ; deux y restent, hors mission : `depot-praticien#2` (trois conversions HEIC en parallèle, à mesurer avant de corriger) et `preparees-72-74#1` (un refus de la 74, en production : une migration neuve).
+
+Trois écarts avec la correction proposée, à savoir : le repère de l'Estimation garde sa valeur quand un mois n'est pas couvert, l'écran nommant ces mois avant le calcul (le choix de la valeur est au cabinet) ; l'import NOEMIE ne change que sous une colonne de statut partagée entre les deux parts (le test des 200 exports fixe l'autre cas) ; « Ma trésorerie à 90 jours » à deux comptes change ses phrases, pas sa lecture par compte.
+
+Le scanner `coursesDeLecture.test.ts` voit désormais la forme `setX(await …)` : une faute corrigée (`EreportingModal`), dix relectures sous le verrou de leur geste comptées en exception, une ligne chacune (COURSES-SETAWAIT-Q1 au cabinet).
