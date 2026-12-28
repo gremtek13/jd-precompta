@@ -43,6 +43,8 @@ export interface LigneDuDepot {
   clientId: string
   /** Le nom du dossier du client, `null` quand le compte ne le lit pas (fermé, ou disparu). */
   nomDuClient: string | null
+  /** Le dossier du client a disparu : le compte est chef du cabinet, qui lit tous ses dossiers, et celui-ci n'y est plus. */
+  clientDisparu: boolean
   etat: EtatDuDepot
   refus: string | null
 }
@@ -50,6 +52,8 @@ export interface LigneDuDepot {
 /**
  * Les factures d'honoraires de la carte : les validées et figées qui désignent un client par leurs honoraires (une facture
  * qui n'en facture aucun n'est pas une facture d'honoraires : elle ne s'y montre pas), dans l'ordre de leur émission.
+ * `chefDuCabinet` (obligatoire) : le chef lit tous les dossiers du cabinet, et un dossier client absent de sa liste a disparu
+ * (honoraires#1, relecture du 26/12/2026) ; un membre de l'équipe ne lit que les siens, et l'absence y vaut « pas ouvert ».
  */
 export function lignesDuDepot(entree: {
   factures: readonly FactureDuDepot[]
@@ -57,6 +61,7 @@ export function lignesDuDepot(entree: {
   lettres: readonly LettreDuClient[]
   dossiers: readonly DossierLu[]
   depots: readonly DepotLu[]
+  chefDuCabinet: boolean
 }): LigneDuDepot[] {
   const lignes: LigneDuDepot[] = []
   for (const facture of entree.factures) {
@@ -64,12 +69,13 @@ export function lignesDuDepot(entree: {
     const clientId = clientDeLaFacture(facture, entree.liens, entree.lettres)
     if (clientId === null) continue
     const dossier = entree.dossiers.find((d) => d.id === clientId) ?? null
-    const refus = refusDuDepot({
+    const clientDisparu = dossier === null && entree.chefDuCabinet
+    const refus = clientDisparu ? 'dossierClientDisparu' : refusDuDepot({
       estDossierDuCabinet: true, facture, clientDesHonoraires: clientId,
       dossierClientOuvert: dossier === null ? false : null, depots: entree.depots,
     })
     lignes.push({
-      facture, clientId, nomDuClient: dossier?.nom ?? null, etat: etatDuDepot(facture.id, entree.depots),
+      facture, clientId, nomDuClient: dossier?.nom ?? null, clientDisparu, etat: etatDuDepot(facture.id, entree.depots),
       refus: refus === null ? null : REFUS_DU_DEPOT[refus],
     })
   }
@@ -77,8 +83,9 @@ export function lignesDuDepot(entree: {
     : (a.facture.numero ?? '') < (b.facture.numero ?? '') ? -1 : (a.facture.numero ?? '') > (b.facture.numero ?? '') ? 1 : 0))
 }
 
-/** L'état, en mots du cabinet. Le jour d'un dépôt se lit à Paris (un instant). */
-export function motsDeLEtat(etat: EtatDuDepot): string {
+/** L'état, en mots du cabinet. Le jour d'un dépôt se lit à Paris (un instant). `clientDisparu` : celui de la ligne. */
+export function motsDeLEtat(etat: EtatDuDepot, clientDisparu: boolean): string {
+  if (etat.etat !== 'chez_le_client' && clientDisparu) return 'À déposer — le dossier du client n’existe plus'
   if (etat.etat === 'jamais') return 'À déposer'
   const jour = formatDate(dateAParis(etat.depot.depose_le))
   if (etat.etat === 'chez_le_client') return `Déposée le ${jour}`
