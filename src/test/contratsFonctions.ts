@@ -239,6 +239,15 @@ function designerLeDossierDuCabinet(m: Monde) {
   if (!cabinet) throw new Error('le cabinet du monde de référence manque')
   cabinet.dossier_du_cabinet = D
 }
+/** Le dossier conservé jusqu'au 31/12/2036 (la migration `depart_du_client`) ; `leveeLe` non nul, la conservation levée. */
+function conserverLeDossier(m: Monde, leveeLe: string | null) {
+  m.base.conservations_des_dossiers = [...(m.base.conservations_des_dossiers ?? []), {
+    id: '0c0c0c0c-0000-4000-8000-000000000001', dossier_id: D, dernier_exercice: 2026, jusqu_au: '2036-12-31', posee_le: '2026-11-30T10:00:00.000Z',
+    posee_par: PERSONNES.chef.id, levee_le: leveeLe, levee_par: leveeLe === null ? null : PERSONNES.chef.id,
+  }]
+}
+/** Les mots de la garde `garder_dossier_conserve` sur `memberships`, au 31/12/2036 (supabase/schema/20261203180500_depart_du_client.sql). */
+const REFUS_D_UN_DOSSIER_CONSERVE = 'Ce dossier est conservé jusqu’au 31/12/2036 : aucun accès client ne s’y pose plus. La conservation se lève dans l’onglet Informations.'
 const MOT_DE_PASSE = 'mot-de-passe-du-harnais'
 const NOUVEL_EMAIL = 'nouveau@exemple.invalid'
 const ADMIS_DU_DOSSIER: Personne[] = ['chef', 'comptableAssigne', 'superAdmin']
@@ -7648,6 +7657,50 @@ const CREATE_CLIENT_ACCESS: ContratFonction = {
       attendu: {
         statut: 409, refusEnFrancais: true, depenses: ['comptes createUser', 'écriture insert memberships', 'comptes deleteUser'],
         verifier: (r, m) => [...refusExact(REFUS_ACCES_CLIENT)(r), ...compteNeufRetire(m)],
+      },
+    },
+    // UN DOSSIER CONSERVÉ (relecture adverse du 26/12/2026, creation-des-acces#1) : la garde de `memberships` (la migration
+    // `depart_du_client`, 291) refuse tout accès client pendant la conservation ; la fonction créait un compte pour rien, puis
+    // rendait 500 « réessayez » sur ce refus définitif. Dit avant tout compte créé ou cherché, aux mots de la garde ; une lecture en
+    // panne refuse sans rien écrire ; une conservation levée n'arrête rien ; la garde rencontrée par une course se dit en 409.
+    {
+      nom: 'un dossier conservé : 409 aux mots de la garde, avant tout compte créé ou cherché, rien d’écrit',
+      preparer: (m) => { motDePasseSecret(m); conserverLeDossier(m, null) },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: ACCES }),
+      attendu: {
+        statut: 409, refusEnFrancais: true, aucuneDepense: true,
+        verifier: (r, m) => [...refusExact(REFUS_D_UN_DOSSIER_CONSERVE)(r), ...aucunAccesPour(NOUVEL_EMAIL)(m)],
+      },
+    },
+    {
+      nom: 'la conservation du dossier illisible : 500, rien d’écrit, aucun compte créé',
+      preparer: (m) => {
+        motDePasseSecret(m)
+        m.pannes.push({ table: 'conservations_des_dossiers', operation: 'select', erreur: { message: 'délai dépassé', code: '57014' } })
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: ACCES }),
+      attendu: {
+        statut: 500, refusEnFrancais: true, aucuneDepense: true,
+        verifier: (r, m) => [...aucunAccesPour(NOUVEL_EMAIL)(m), ...sansLeTexteDe('délai dépassé')(r)],
+      },
+    },
+    {
+      nom: 'une conservation levée n’arrête rien : l’accès s’ouvre',
+      preparer: (m) => { motDePasseSecret(m); conserverLeDossier(m, '2026-12-01T10:00:00.000Z') },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: ACCES }),
+      attendu: { statut: 200, verifier: (_r, m) => (accesDe(m, NOUVEL_EMAIL).length === 1 ? [] : ['accès absent']) },
+    },
+    {
+      nom: 'conservé entre la lecture et l’insertion : la garde de la base se dit en 409, à ses mots, le compte neuf retiré',
+      preparer: (m) => {
+        motDePasseSecret(m)
+        m.pannes.push({ table: 'memberships', operation: 'insert', erreur: { code: '23514', message: REFUS_D_UN_DOSSIER_CONSERVE } })
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: ACCES }),
+      panneCitee: [REFUS_D_UN_DOSSIER_CONSERVE],
+      attendu: {
+        statut: 409, refusEnFrancais: true, depenses: ['comptes createUser', 'écriture insert memberships', 'comptes deleteUser'],
+        verifier: (r, m) => [...refusExact(REFUS_D_UN_DOSSIER_CONSERVE)(r), ...compteNeufRetire(m)],
       },
     },
     // ACCEQ-Q3 (A) : la garde de la n° 46 (en production, 315) rencontrée par une course, dite en 409.

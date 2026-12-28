@@ -183,6 +183,18 @@ function cleSupabase(variable: "SUPABASE_PUBLISHABLE_KEYS" | "SUPABASE_SECRET_KE
 // ── FIN CLÉS SUPABASE ───────────────────────────────────────────────────────────────────────────
 
 // ── DÉBUT COPIE refusDuService ───────────────────────────────────────────────────────────────────────────────────────
+// LES MOTS DE LA GARDE D'UN DOSSIER CONSERVÉ sur `memberships` (`garder_dossier_conserve('aucun accès client ne s’y pose plus')`,
+// supabase/schema/20261203180500_depart_du_client.sql), confrontés à l'export par edgeFunctionsHttp (le scénario du dossier conservé).
+function refusDUnDossierConserve(jusquAu: string): string {
+  return `Ce dossier est conservé jusqu’au ${jusquAu} : aucun accès client ne s’y pose plus. La conservation se lève dans l’onglet Informations.`
+}
+/** Le jour de la conservation que le refus de la garde nomme ; nul pour tout autre message. Le message de la base ne sort jamais
+ *  tel quel (la règle du lot 4) : la phrase se recompose de ce jour. */
+function jourDuRefusDUnDossierConserve(message: unknown): string | null {
+  if (typeof message !== "string") return null
+  return /^Ce dossier est conservé jusqu’au (\d{2}\/\d{2}\/\d{4}) : aucun accès client ne s’y pose plus\. La conservation se lève dans l’onglet Informations\.$/.exec(message)?.[1] ?? null
+}
+
 // CE QUE LE SERVICE D'AUTHENTIFICATION DIT QUAND IL REFUSE de créer un compte (`auth.admin.createUser` :
 // create-client-access, create-team-member, create-cabinet) ou de poser un mot de passe (`auth.updateUser` : l'écran
 // du nouveau mot de passe). Son original vit dans src/lib/recuperationMotDePasse.ts ; il est copié À L'IDENTIQUE dans
@@ -460,6 +472,24 @@ Deno.serve(async (req: Request) => {
   if (cabinetRow && (cabinetRow as { dossier_du_cabinet?: unknown }).dossier_du_cabinet === dossierId) {
     return json({ error: REFUS_ACCES_DOSSIER_DU_CABINET }, 409)
   }
+  // UN DOSSIER CONSERVÉ (relecture adverse du 26/12/2026) : la garde de `memberships` (`garder_dossier_conserve`, migration
+  // `depart_du_client`) refuse tout accès client tant que la conservation n'est pas levée. Refusé seulement à l'insertion, un compte
+  // neuf était créé pour rien, et le refus définitif se disait « réessayez ». Dit ICI, aux mots de la garde, avant tout compte créé
+  // ou cherché ; une lecture en panne refuse, rien n'est écrit.
+  const { data: conservations, error: conservationError } = await supabaseAdmin
+    .from("conservations_des_dossiers")
+    .select("jusqu_au")
+    .eq("dossier_id", dossierId)
+    .is("levee_le", null)
+    .limit(1)
+  if (conservationError) {
+    return json({ error: `La conservation du dossier n'a pas pu être lue (code ${codeDe(conservationError)}) : rien n'a été écrit, et aucun accès n'a été donné. Réessayez dans un instant.` }, 500)
+  }
+  const jusquAu = (conservations?.[0] as { jusqu_au?: unknown } | undefined)?.jusqu_au
+  if (typeof jusquAu === "string" && /^\d{4}-\d{2}-\d{2}$/.test(jusquAu)) {
+    const [annee, mois, jour] = jusquAu.split("-")
+    return json({ error: refusDUnDossierConserve(`${jour}/${mois}/${annee}`) }, 409)
+  }
   // Le formulaire (AccesTab) a bien minLength={10}, mais un attribut HTML se contourne facilement —
   // seule cette vérification côté serveur est une vraie garantie, ici l'unique point d'entrée qui crée
   // un compte client avec un mot de passe choisi par le cabinet.
@@ -569,6 +599,11 @@ Deno.serve(async (req: Request) => {
     // La garde de la base, si le dossier a été désigné entre la lecture ci-dessus et l'insertion : ses mots, en 409.
     if (membershipError.code === "23514" && membershipError.message === REFUS_ACCES_DOSSIER_DU_CABINET) {
       return json({ error: REFUS_ACCES_DOSSIER_DU_CABINET + compteReste }, 409)
+    }
+    // La garde d'un dossier conservé, si la conservation est venue entre la lecture ci-dessus et l'insertion : ses mots, en 409.
+    const jourDeLaConservation = membershipError.code === "23514" ? jourDuRefusDUnDossierConserve(membershipError.message) : null
+    if (jourDeLaConservation !== null) {
+      return json({ error: refusDUnDossierConserve(jourDeLaConservation) + compteReste }, 409)
     }
     // La garde de la n° 46, si le compte est entré dans une équipe après la vérification ci-dessus (ACCEQ-Q3 (A)) : 409.
     if (ACCES_CLIENT_HORS_DE_L_EQUIPE_EN_BASE && membershipError.code === "23514" && membershipError.message === REFUS_D_UN_COMPTE_D_EQUIPE) {
