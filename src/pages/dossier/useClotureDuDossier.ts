@@ -250,6 +250,9 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
   // une pièce en suspens), les exercices déjà validés, et deux contrôles de la Checklist. Ces deux-là sont nuls
   // quand on n'a pas pu les lire : ils ne se taisent pas, ils deviennent un préalable.
   const [piecesAValider, setPiecesAValider] = useState<Piece[]>([])
+  // Les pièces à valider lues en partie (cloture-tab#2) : le motif, à part de celui de la validation qui le comprend — l'écran ne
+  // compte rien d'une pile amputée (la ligne de la DAS2, le doublon probable). Nul tant que rien n'est lu : la pile est vide.
+  const [piecesAValiderIncompletes, setPiecesAValiderIncompletes] = useState<string | null>(null)
   const [exercicesValides, setExercicesValides] = useState<ExerciceValide[]>([])
   const [controlesReleves, setControlesReleves] = useState<ControleReleveBancaire[] | null>(null)
   // Les comptes bancaires du dossier (ligne 26.6, MCB4) : la validation juge la banque compte par compte, et le rappel du relevé
@@ -528,6 +531,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     setLectureDesComptes((avant) => (memeLectureDesComptes(avant, comptes) ? avant : comptes))
     setDoublonsTexte(doublons)
     setPiecesAValider(lectureAValider.lignes)
+    setPiecesAValiderIncompletes(lectureAValider.complete ? null : lectureAValider.motif)
     setExercicesValides(lectureValides.lignes)
     setFacturesEmises(lectureFacturesEmises.lignes)
     setTransmissions(lectureTransmissions.lignes)
@@ -1041,7 +1045,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     modeComptable, estChef, isSuperAdmin, categories, piecesValidees, lectureIncomplete, lectureDesSaisies,
     saisiesIncompletes, relireLesSaisies, lectureDeLInventaire, lectureDesSaisies2035E, relireLesSaisies2035E,
     immobilisations, cotisations, vehicules, toutesLesLignes, empruntsIncomplets, natures, naturesIncompletes, ecritures,
-    ouverture, piecesAValider, lectureDesComptes, ecrituresIncompletes, loading, error, setError, postesEdit,
+    ouverture, piecesAValider, piecesAValiderIncompletes, lectureDesComptes, ecrituresIncompletes, loading, error, setError, postesEdit,
     setPostesEdit, dossier, genere, setGenere, cloturesConnues, setCloturesConnues, cloturesInconnues, clotureMessage,
     setClotureMessage, anneeFilter, setAnnee, apresValidation, apresRefus, load, chargerAvec: charger, piecesSansCategorie, categoriesSansPosteDesSources,
     ventesFacturees, ventesIncompletes, recettesDeCaisse, caisseIncomplete, paiements, comptees, anneeCourante,

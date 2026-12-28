@@ -44,8 +44,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
 
 ## Clôture, validation, Vue d'ensemble
 
-- **cloture-tab#2** (mineur) — `src/pages/dossier/ClotureTab.tsx:1595` — Les pièces à valider lues en partie sont comptées à l'écran comme si elles étaient lues en entier (DAS2, doublons probables)
-  Correction proposée : Rendre du crochet un drapeau de lecture complète des pièces à valider, ou le motif de lectureAValider. Puis passer `null` à piecesAValiderSousLaDas2 quand elle est partielle, et ne pas dire de doublon probable sur une pile partielle (ou le signaler).
 - **cloture-tab#3** (mineur) — `src/pages/dossier/useClotureDuDossier.ts:195` — La relecture des saisies de la 2035-E ne prend pas de numéro : sous « Toutes », une relecture plus lente efface la saisie qu'une autre carte vient d'enregistrer
   Correction proposée : Faire passer relireLesSaisies2035E (et l'effet de montage) par un useDerniereLecture, comme relireLesSaisies : `const courante = commencer…(); const l = await lire…; if (!courante()) return; setSaisies2035ELues(l)`. Étendre attendPuisEcrit à la forme `setX(await f())`.
 - **validation-carte#1** (mineur) — `src/pages/dossier/useClotureDuDossier.ts:334` — Le message d'un refus ou d'une coupure reste affiché au-dessus de l'exercice validé ensuite
