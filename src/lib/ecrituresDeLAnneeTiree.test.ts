@@ -120,7 +120,7 @@ describe('les écritures d’une année tirée d’un BNC exonéré en trésorer
     const [cle, retiree] = candidates[entierTire(tirage(graine + 1), candidates.length)]
     const reste = k.brouillon.filter((e) => !retiree.includes(e))
     const apres = concordance2035(k.declaration, reste, contexte(k.validees, k.immobilisations), null,
-      sortiesDeLaConcordance(k.sorties, k.immobilisations, PLAN))
+      sortiesDeLaConcordance(k.sorties, k.immobilisations, PLAN, null))
     // La clé de la concordance : la cotisation payée d'un mouvement se range sous lui.
     const source = cle.split('|')[0]
     const ligne = k.lignes.find((l) => `mouvement:${l.id}` === source)

@@ -897,7 +897,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     const concordances = new Map(sorties === null ? [] : declarations.map((d) => [d.annee, {
       concordance: concordance2035(d, ecritures, {
         piecesValidees: idsPiecesValidees, piecesImmobilisees: pieceIdsImmobilisees, mouvementsDesVentesFacturees }, ouverture,
-      sortiesDeLaConcordance(sorties, immobilisations, modele.plan)),
+      sortiesDeLaConcordance(sorties, immobilisations, modele.plan, frontiereDeValidation(anneesValidees))),
       comptesPartages: comptesPartagesEntreCases(d) }]))
 
     // UNE CASE NÉGATIVE NE SE DÉPOSE PAS : un poste que ses remboursements font passer sous zéro garde son signe,

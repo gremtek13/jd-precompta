@@ -1308,7 +1308,7 @@ describe('le registre et ses amortissements devant un bien sorti (SORTIE6)', () 
   // les 600 pratiqués au débit du 28, la valeur nette au 657, les 1 200 d'origine au crédit du 218300 (trésorerie : pas de prix).
   const composee = ecritureDeLaSortie({
     sortie: sortieAJugerDeLaLigne(ordinateur, sortie), libelleDuBien: 'Ordinateur', compteImmobilisation: '218300',
-    mode: 'tresorerie', ouverture: null, aujourdhui: '2027-01-15',
+    mode: 'tresorerie', ouverture: null, frontiere: null, aujourdhui: '2027-01-15',
     comptes: {
       dotations_amortissements: '681100', exploitant: '108000', valeur_des_immobilisations_cedees: '657000',
       produits_des_cessions: '757000', creances_sur_cessions: '462000',

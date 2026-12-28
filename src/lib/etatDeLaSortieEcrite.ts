@@ -41,6 +41,8 @@ export interface DemandeDeLEtatDeLaSortie {
   compteImmobilisation: CompteDeLaNature
   mode: ModeComptable
   ouverture: string | null
+  /** La fin du dernier exercice validé, ou nulle : le cumul d'un bien oublié à la reprise s'y juge (BIENREPRIS2-Q1 (B)). */
+  frontiere: string | null
   aujourdhui: string
   plan: PlanComptable
   /** Les lignes du brouillon qui citent une sortie du dossier (`sortie_id` non nul), lues en entier. */
@@ -132,7 +134,7 @@ export function etatDeLaSortieEcrite(d: DemandeDeLEtatDeLaSortie): EtatDeLaSorti
   if (comptes === null) return { etat: 'refusee', refus: PLAN_SANS_LES_ROLES_DE_LA_SORTIE }
   const composee = ecritureDeLaSortie({
     sortie: sortieAJugerDeLaLigne(d.bien, sortie), libelleDuBien: d.bien.libelle, compteImmobilisation: d.compteImmobilisation,
-    mode: d.mode, ouverture: d.ouverture, aujourdhui: d.aujourdhui, comptes,
+    mode: d.mode, ouverture: d.ouverture, frontiere: d.frontiere, aujourdhui: d.aujourdhui, comptes,
   })
   if (composee.refus !== null) return { etat: 'refusee', refus: composee.refus }
   const attendues = composee.lignes

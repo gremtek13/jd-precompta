@@ -3,6 +3,7 @@ import { compteDeLaNature } from './ecrituresDeLaSortie'
 import type { BienAmortissable } from './amortissements'
 import { anneeDe, formatDate } from './format'
 import type { PlanComptable } from './planComptable'
+import { frontiereDeValidation } from './validationExercice'
 import {
   memeTaux, plusEtMoinsValuesPourLa2035, propositionDe151Septies, SORTIES_ABSENTES,
   type Fraction, type PartsDesAnneesDesBiens, type PlusEtMoinsValuesDeLa2035, type SortiesDuRegistre,
@@ -120,7 +121,8 @@ export function sortiesQuiRetiennentLaValidation(d: DemandeDesSortiesARetenir): 
     }
     const etat = etatDeLaSortieEcrite({
       sortie, bien, compteImmobilisation: compteDeLaNature(bien.nature_id, natures),
-      mode: d.mode, ouverture: d.ouverture, aujourdhui: d.aujourdhui, plan: d.plan, lignesDesSorties,
+      // La frontière des exercices validés, comme la base la lit (`cumul_repris_apres_la_validation` : le plus grand exercice validé).
+      mode: d.mode, ouverture: d.ouverture, frontiere: frontiereDeValidation(d.anneesValidees), aujourdhui: d.aujourdhui, plan: d.plan, lignesDesSorties,
       // Les dotations écrites du bien : ses lignes du brouillon, comme l'onglet Immobilisations les lit (`immobilisation_id`).
       dotationsDuBien: d.ecritures.filter((e) => e.immobilisation_id === bien.id),
     })

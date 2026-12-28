@@ -22,7 +22,7 @@ const sortie = (o: Partial<SortieAJuger> = {}): SortieAJuger => ({
   anneesSousBareme: [], deduitsDuCumulReprisCentimes: null, ...o,
 })
 const demande = (o: Partial<DemandeDeLEcritureDeLaSortie> = {}): DemandeDeLEcritureDeLaSortie => ({
-  sortie: sortie(), libelleDuBien: 'Véhicule', compteImmobilisation: '218200', mode: 'tresorerie', ouverture: null,
+  sortie: sortie(), libelleDuBien: 'Véhicule', compteImmobilisation: '218200', mode: 'tresorerie', ouverture: null, frontiere: null,
   aujourdhui: '2026-12-04', comptes: COMPTES, ...o,
 })
 const lignes = (d: DemandeDeLEcritureDeLaSortie): string[] => {

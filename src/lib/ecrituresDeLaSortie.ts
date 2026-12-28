@@ -1,4 +1,4 @@
-import { amortissementCumuleCentimes, compteAmortissement, rang360, refusDuCumulRepris, type BienAmortissable } from './amortissements'
+import { amortissementCumuleCentimes, compteAmortissement, rang360, refusDuCumulReprisSelon, type BienAmortissable } from './amortissements'
 import { anneeDe, formatDate } from './format'
 import { LIBELLES_DES_SORTIES, refusDeLaSortie, type SortieAJuger } from './sortieDImmobilisation'
 import type { ModeComptable, NatureImmobilisation } from './types'
@@ -77,6 +77,9 @@ export interface DemandeDeLEcritureDeLaSortie {
   mode: ModeComptable
   /** Le premier jour des à-nouveaux du dossier ; nul sans balance reprise. */
   ouverture: string | null
+  /** La fin du dernier exercice validé ; nulle sans exercice validé. Le cumul d'un bien oublié à la reprise, arrêté à elle ou
+   *  avant, est le départ du plan, la n° 142 en base (BIENREPRIS2-Q1 (B), `refusDuCumulReprisSelon`). */
+  frontiere: string | null
   /** Le jour de Paris. */
   aujourdhui: string
   comptes: ComptesDeLaSortie
@@ -105,7 +108,7 @@ export function ecritureDeLaSortie(d: DemandeDeLEcritureDeLaSortie): EcritureDeL
   if (refus) return { lignes: null, refus }
   if (s.date > d.aujourdhui) return { lignes: null, refus: REFUS_DE_L_ECRITURE_DE_LA_SORTIE.avantSonJour(s.date) }
   if (d.ouverture != null && s.date < d.ouverture) return { lignes: [], refus: null }
-  const refusDuCumul = refusDuCumulRepris(s.bien, d.ouverture)
+  const refusDuCumul = refusDuCumulReprisSelon(s.bien, d.ouverture, d.frontiere)
   if (refusDuCumul) return { lignes: null, refus: refusDuCumul }
   // Dans l'ordre de la base : sans nature, puis une nature citée qu'elle ne trouve pas.
   const compteDuBien = d.compteImmobilisation

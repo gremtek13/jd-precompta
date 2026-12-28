@@ -250,7 +250,7 @@ beforeAll(() => {
         }
         const ecriture = ecritureDeLaSortie({
           sortie: sortieAJugerDeLaLigne(b, l), libelleDuBien: b.libelle, compteImmobilisation: NATURE.compte_immobilisation, mode: c.mode,
-          ouverture: c.ouverture, aujourdhui: '2040-12-31', comptes: COMPTES,
+          ouverture: c.ouverture, frontiere: null, aujourdhui: '2040-12-31', comptes: COMPTES,
         })
         juger(c, ecriture.refus === null, () => `écriture de la sortie de ${b.id} refusée : ${ecriture.refus}`)
         if (ecriture.lignes && ecriture.lignes.length > 0) {

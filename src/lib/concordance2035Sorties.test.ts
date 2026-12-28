@@ -59,7 +59,7 @@ const ligne = (o: Partial<EcritureBrouillon>): EcritureBrouillon => ({
 function ecriteDeLaSortie(s: SortieEnBase, bien: Immobilisation, ouverture: string | null = null): EcritureBrouillon[] {
   const e = ecritureDeLaSortie({
     sortie: sortieAJugerDeLaLigne(bien, s), libelleDuBien: bien.libelle, compteImmobilisation: COMPTE_IMMO[bien.id], mode: 'tresorerie',
-    ouverture, aujourdhui: '2026-12-10', comptes: COMPTES,
+    ouverture, frontiere: null, aujourdhui: '2026-12-10', comptes: COMPTES,
   })
   if (e.refus !== null) throw new Error(e.refus)
   return e.lignes.map((l) => ligne({ sortie_id: s.id, date: s.date_sortie, compte: l.compte, sens: l.sens, montant: l.montant, libelle: l.libelle }))
@@ -97,7 +97,7 @@ function concorder(annee: number, biens: Immobilisation[], sorties: SortieEnBase
   const d = declaration(annee, biens, lues, o.releve)
   return {
     d,
-    c: concordance2035(d, ecritures, CONTEXTE, o.ouverture ?? null, o.concordance ?? sortiesDeLaConcordance(lues, biens, o.plan ?? PLAN)),
+    c: concordance2035(d, ecritures, CONTEXTE, o.ouverture ?? null, o.concordance ?? sortiesDeLaConcordance(lues, biens, o.plan ?? PLAN, null)),
   }
 }
 const motifs = (c: ReturnType<typeof concordance2035>) => c.ecarts.map((e) => [e.cle, e.motif, e.declaration, e.ecritures])
@@ -279,7 +279,7 @@ describe('ce que l’écriture d’une sortie porte en plus de la 2035, confront
     '$nature le $date à $prix €', ({ nature, date, prix }) => {
       const s = sortie({ immobilisation_id: 'i-ordi', nature, date_sortie: date, prix })
       const composee = ecritureDeLaSortie({
-        sortie: sortieAJugerDeLaLigne(ORDINATEUR, s), libelleDuBien: 'x', compteImmobilisation: '218300', mode: 'tresorerie', ouverture: null,
+        sortie: sortieAJugerDeLaLigne(ORDINATEUR, s), libelleDuBien: 'x', compteImmobilisation: '218300', mode: 'tresorerie', ouverture: null, frontiere: null,
         aujourdhui: '2030-01-01', comptes: COMPTES,
       })
       if (composee.refus !== null) throw new Error(composee.refus)
@@ -288,7 +288,7 @@ describe('ce que l’écriture d’une sortie porte en plus de la 2035, confront
         if (l.compte !== '657000' && l.compte !== '757000') continue
         attendu.set(l.compte, (attendu.get(l.compte) ?? 0) + Math.round(l.montant * 100) * (l.sens === 'credit' ? 1 : -1))
       }
-      expect(horsDesLignesDeLaSortie(s, ORDINATEUR, null, comptes)).toEqual(attendu)
+      expect(horsDesLignesDeLaSortie(s, ORDINATEUR, null, null, comptes)).toEqual(attendu)
     })
 })
 
@@ -296,12 +296,12 @@ describe('une sortie qui ne se compose pas, ou d’avant l’ouverture', () => {
   const comptes = { valeurNette: '657000', produits: '757000' }
   it('une sortie que ses refus retiennent ne dit rien de ses lignes (nulle)', () => {
     // Datée avant l'acquisition, ou d'une quote-part impossible : le compositeur refuserait, la concordance ne devine pas.
-    expect(horsDesLignesDeLaSortie(sortie({ immobilisation_id: 'i-ordi', date_sortie: '2024-12-31' }), ORDINATEUR, null, comptes)).toBeNull()
-    expect(horsDesLignesDeLaSortie(sortie({ immobilisation_id: 'i-ordi', quote_part_numerateur: 3, quote_part_denominateur: 2 }), ORDINATEUR, null, comptes))
+    expect(horsDesLignesDeLaSortie(sortie({ immobilisation_id: 'i-ordi', date_sortie: '2024-12-31' }), ORDINATEUR, null, null, comptes)).toBeNull()
+    expect(horsDesLignesDeLaSortie(sortie({ immobilisation_id: 'i-ordi', quote_part_numerateur: 3, quote_part_denominateur: 2 }), ORDINATEUR, null, null, comptes))
       .toBeNull()
   })
   it('une sortie d’avant l’ouverture est dans les à-nouveaux : rien de plus à écrire', () => {
-    expect(horsDesLignesDeLaSortie(sortie({ immobilisation_id: 'i-ordi', date_sortie: '2025-06-30' }), ORDINATEUR, '2026-01-01', comptes))
+    expect(horsDesLignesDeLaSortie(sortie({ immobilisation_id: 'i-ordi', date_sortie: '2025-06-30' }), ORDINATEUR, '2026-01-01', null, comptes))
       .toEqual(new Map())
   })
 })

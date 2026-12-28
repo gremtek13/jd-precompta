@@ -62,13 +62,13 @@ const SORTIE: SortieEnBase = {
   modifiee_le: '2026-07-02T10:00:00Z',
 }
 const demande = (o: Partial<DemandeDeLEtatDeLaSortie> = {}): DemandeDeLEtatDeLaSortie => ({
-  sortie: SORTIE, bien: BIEN, compteImmobilisation: '218300', mode: 'tresorerie', ouverture: null, aujourdhui: '2026-12-04',
+  sortie: SORTIE, bien: BIEN, compteImmobilisation: '218300', mode: 'tresorerie', ouverture: null, frontiere: null, aujourdhui: '2026-12-04',
   plan: AVEC_LES_ROLES, lignesDesSorties: [], dotationsDuBien: [], ...o,
 })
 const composee = (d: DemandeDeLEtatDeLaSortie = demande()) => {
   const e = ecritureDeLaSortie({
     sortie: sortieAJugerDeLaLigne(d.bien, d.sortie), libelleDuBien: d.bien.libelle, compteImmobilisation: d.compteImmobilisation,
-    mode: d.mode, ouverture: d.ouverture, aujourdhui: d.aujourdhui,
+    mode: d.mode, ouverture: d.ouverture, frontiere: d.frontiere, aujourdhui: d.aujourdhui,
     comptes: { dotations_amortissements: '681100', exploitant: '108000', valeur_des_immobilisations_cedees: '657000', produits_des_cessions: '757000', creances_sur_cessions: '462000' },
   })
   return e.lignes!

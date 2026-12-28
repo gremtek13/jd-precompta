@@ -92,7 +92,7 @@ const ligne = (o: Partial<EcritureBrouillon>): EcritureBrouillon => ({
 function ecritureEcriteDeLaSortie(): EcritureBrouillon[] {
   const e = ecritureDeLaSortie({
     sortie: sortieAJugerDeLaLigne(ORDINATEUR, CESSION), libelleDuBien: ORDINATEUR.libelle, compteImmobilisation: '218300', mode: 'tresorerie',
-    ouverture: OUVERTURE, aujourdhui: '2026-12-10',
+    ouverture: OUVERTURE, frontiere: null, aujourdhui: '2026-12-10',
     comptes: { dotations_amortissements: PLAN.dotations_amortissements, exploitant: PLAN.exploitant, valeur_des_immobilisations_cedees: '657000', produits_des_cessions: '757000', creances_sur_cessions: '462000' },
   })
   if (e.refus !== null) throw new Error(e.refus)
@@ -132,7 +132,7 @@ function calculs(annee: number, lignes: readonly LigneBancaire[], compteDuCredit
   )
   const concordance = concordance2035(
     declaration, ecritures, { piecesValidees: new Set(), piecesImmobilisees: new Set(), mouvementsDesVentesFacturees: new Set() },
-    OUVERTURE, sortiesDeLaConcordance(SORTIES, [ORDINATEUR], PLAN),
+    OUVERTURE, sortiesDeLaConcordance(SORTIES, [ORDINATEUR], PLAN, null),
   )
   return { ecritures, declaration, concordance }
 }
@@ -331,7 +331,7 @@ describe('le prix de cession encaissé par la caisse et par une pièce de vente 
     )
     const concordance = concordance2035(
       declaration, ecritures, { piecesValidees: new Set(['p-prix']), piecesImmobilisees: new Set(), mouvementsDesVentesFacturees: new Set() },
-      OUVERTURE, sortiesDeLaConcordance(SORTIES, [ORDINATEUR], PLAN),
+      OUVERTURE, sortiesDeLaConcordance(SORTIES, [ORDINATEUR], PLAN, null),
     )
     return { declaration, concordance, cases: valeursDesCases(declaration, []).valeurs }
   }

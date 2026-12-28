@@ -797,7 +797,7 @@ if (SORTIE_VALIDEE) {
   }
   const etatSortie = etatDeLaSortieEcrite({
     sortie, bien, compteImmobilisation: compteDeLaNature(bien.nature_id, new Map(lu.natures.map((n) => [n.id, n]))), mode: MODELE.mode,
-    ouverture: OUVERTURE, aujourdhui: FIN, plan: PLAN_DES_SORTIES, lignesDesSorties: [], dotationsDuBien: [],
+    ouverture: OUVERTURE, frontiere: frontiereDeValidation(lu.exercices.map((e) => e.annee)), aujourdhui: FIN, plan: PLAN_DES_SORTIES, lignesDesSorties: [], dotationsDuBien: [],
   })
   const lignesDeLaSortie = ecrituresAEnvoyer(etatSortie)
   if (lignesDeLaSortie === null) throw new Error(`9s. la sortie de ${ANNEE} ne se compose pas : ${JSON.stringify(etatSortie)}`)
@@ -862,7 +862,7 @@ function ecranDeValidation(an: number, anneesValidees: number[], lu: Lu, citatio
   const concordance = concordance2035(declaration, lu.brouillon, {
     piecesValidees: new Set(m.validees.map((x) => x.id)), piecesImmobilisees: new Set(lu.immobilisations.map((i) => i.piece_id ?? '')),
     mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(lu.lignes),
-  }, null, sortiesDeLaConcordance(sortiesLues, lu.immobilisations, PLAN_DES_SORTIES))
+  }, null, sortiesDeLaConcordance(sortiesLues, lu.immobilisations, PLAN_DES_SORTIES, frontiereDeValidation(anneesValidees)))
   const lectureDesSources = { dossierId: DOSSIER, etat: 'lue' as const, sources: m.sourcesEcritures }
   const facturesEmises = lu.factures.map((f) => ({ ...f, emetteur_siret: null, superpdp_invoice_id: null }))
   const etat = prealablesDeValidation({
@@ -1213,7 +1213,7 @@ if (valide.ok && AVEC_NEUVES) {
   const plan = { ...PLAN, ...Object.fromEntries(ROLES_DE_LA_SORTIE.map((r) => [r.role, r.compteDefaut])) } as typeof PLAN
   const etatSortie = etatDeLaSortieEcrite({
     sortie, bien, compteImmobilisation: compteDeLaNature(bien.nature_id, new Map(lu.natures.map((n) => [n.id, n]))), mode: MODELE.mode,
-    ouverture: OUVERTURE, aujourdhui: `${an}-12-31`, plan, lignesDesSorties: [], dotationsDuBien: [],
+    ouverture: OUVERTURE, frontiere: frontiereDeValidation(lu.exercices.map((e) => e.annee)), aujourdhui: `${an}-12-31`, plan, lignesDesSorties: [], dotationsDuBien: [],
   })
   const lignesDeLaSortie = ecrituresAEnvoyer(etatSortie)
   if (lignesDeLaSortie === null) throw new Error(`12e. la sortie ne se compose pas : ${JSON.stringify(etatSortie)}`)

@@ -302,7 +302,7 @@ async function ecran(d: string, an: number) {
   const valeurs = valeursDesCases(declaration, AUCUNE_SAISIE_2035).valeurs
   const concordance = concordance2035(declaration, lu.brouillon, {
     piecesValidees: new Set(m.validees.map((x) => x.id)), piecesImmobilisees: new Set<string>(), mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(lu.lignes),
-  }, lu.aNouveaux.reduce<string | null>((min, a) => (min === null || a.date < min ? a.date : min), null), sortiesDeLaConcordance(sorties, [], PLAN_DES_SORTIES))
+  }, lu.aNouveaux.reduce<string | null>((min, a) => (min === null || a.date < min ? a.date : min), null), sortiesDeLaConcordance(sorties, [], PLAN_DES_SORTIES, frontiereDeValidation(anneesValidees)))
   const sourcesVides = { piecesCitees: AUCUNE_PIECE_CITEE, dossierId: d, factures: [], lignes: [], encaissements: [], parts: [], mouvements: lu.lignes, exemplaires: [], reprises: [] }
   const etat = prealablesDeValidation({
     notesDeFrais: { etat: 'sans_objet' as const }, facturesDejaPayees: { etat: 'sans_objet' as const }, annee: an, anneeCourante: Number(AUJOURDHUI.slice(0, 4)), aujourdHui: AUJOURDHUI,

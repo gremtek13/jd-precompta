@@ -53,7 +53,7 @@ describe('les sorties du registre passées par chaque appelant de la concordance
     // Le plancher : sans lui, « zéro faute » serait « aveugle ».
     expect(tous.length).toBeGreaterThanOrEqual(1)
     expect(tous.filter((a) => a.fichier === 'pages/dossier/useClotureDuDossier.ts').map((a) => a.dernier))
-      .toEqual(['sortiesDeLaConcordance(sorties, immobilisations, modele.plan)'])
+      .toEqual(['sortiesDeLaConcordance(sorties, immobilisations, modele.plan, frontiereDeValidation(anneesValidees))'])
   })
 
   it('chaque appel passe ses cinq arguments', () => {

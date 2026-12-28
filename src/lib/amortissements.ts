@@ -310,6 +310,19 @@ export function refusDuCumulRepris(bien: Pick<Immobilisation, 'cumul_repris_au'>
     + `en demande un au ${formatDate(attendu)}.`
 }
 
+/** LE REFUS DU CUMUL REPRIS, SELON LA N° 142 (BIENREPRIS2-Q1 (B)) : le cumul d'un bien oublié à la reprise, arrêté à un 31 décembre
+ *  validé (`cumulReprisApresLaValidation`, la frontière étant la fin du dernier exercice validé), est le départ du plan, le drapeau
+ *  levé — `ecrire_dotation_amortissement`, `ecrire_sortie_d_immobilisation` et le filet `garder_sorties_a_la_validation` de la
+ *  préparée ne le refusent plus, sous la même condition (`cumul_repris_apres_la_validation`). Tout autre cumul, et tout cumul le
+ *  drapeau baissé : le refus d'hier (`refusDuCumulRepris`), au caractère près. Le seul endroit où les moteurs (les dotations,
+ *  l'écriture d'une sortie, la concordance) jugent ce cumul : sans valeur par défaut. */
+export function refusDuCumulReprisSelon(
+  bien: Pick<Immobilisation, 'cumul_repris_au'>, ouverture: string | null, frontiere: string | null,
+): string | null {
+  if (BIEN_REPRIS_APRES_LA_VALIDATION_PREVU && cumulReprisApresLaValidation(bien.cumul_repris_au, ouverture, frontiere)) return null
+  return refusDuCumulRepris(bien, ouverture)
+}
+
 // Pourquoi la dotation de cet exercice ne peut pas s'écrire, dit AVANT le clic — les refus de la base, dans
 // son ordre. `nature` est celle que l'écran a lue : introuvable alors que le bien en désigne une, c'est
 // une lecture qui a manqué quelque chose, et on ne compose pas d'écriture sur un compte deviné.
@@ -343,8 +356,7 @@ function refusDotationSelon(
   if (montant > 0) {
     // Le cumul d'un bien oublié à la reprise, arrêté à un 31 décembre validé, est le départ du plan, le drapeau levé : la base de
     // la n° 142 ne le refuse plus. Tout autre cumul daté d'un autre jour que celui d'hier, comme hier.
-    const cumul = BIEN_REPRIS_APRES_LA_VALIDATION_PREVU && cumulReprisApresLaValidation(bien.cumul_repris_au, ouverture, frontiere)
-      ? null : refusDuCumulRepris(bien, ouverture)
+    const cumul = refusDuCumulReprisSelon(bien, ouverture, frontiere)
     if (cumul) return cumul
     if (!bien.nature_id) return REFUS_DOTATION_SANS_NATURE
     if (!nature) return 'La nature de ce bien est introuvable.'

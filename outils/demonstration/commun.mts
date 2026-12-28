@@ -175,7 +175,7 @@ export function ecranDeValidation(an: number, anneesValidees: number[], lu: Lu, 
   const concordance = concordance2035(declaration, lu.brouillon, {
     piecesValidees: new Set(m.validees.map((x) => x.id)), piecesImmobilisees: new Set(lu.immobilisations.map((i) => i.piece_id ?? '')),
     mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(lu.lignes),
-  }, null, sortiesDeLaConcordance(sortiesDuDossier(lu), lu.immobilisations, PLAN_DU_DOSSIER))
+  }, null, sortiesDeLaConcordance(sortiesDuDossier(lu), lu.immobilisations, PLAN_DU_DOSSIER, frontiereDeValidation(anneesValidees)))
   // L'émetteur que la facture a figé (le SIRET du dossier depuis DEMO-DONNEES), lu tel quel, comme la Checklist le lit.
   const facturesEmises = lu.factures.map((f) => ({ ...f, emetteur_siret: (f as { emetteur_siret?: string | null }).emetteur_siret ?? null, superpdp_invoice_id: null }))
   const etat = prealablesDeValidation({
