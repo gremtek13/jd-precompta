@@ -708,7 +708,8 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
   // préalable de la validation (`pieces-en-attente-de-paiement`), en attention : la validation seule retient. Muet quand les
   // paiements ne sont pas lus en entier (le relevé, les parts, la caisse) : une pièce payée y paraîtrait sans paiement.
   const piecesEcrites = new Set(ecritures.flatMap((e) => (e.piece_id ? [e.piece_id] : [])))
-  const enAttenteDePaiement = paiementsPartiels || reglementsPartiels || paiementsDeLaCaisseInconnus
+  // Les ventes facturées lues en partie le taisent aussi (checklist-1#1) : la part d'un virement mixte y manque.
+  const enAttenteDePaiement = paiementsPartiels || reglementsPartiels || paiementsDeLaCaisseInconnus || ventesFacturees?.etat === 'incomplete'
     ? []
     : aComptabiliser.filter(({ piece, ...cible }) =>
       !piecesEcrites.has(piece.id) && attendSonPaiement(piece, cible, paiements.get(piece.id) ?? [], modele)).map((x) => x.piece)
@@ -889,7 +890,8 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
   // LA PIÈCE VALIDÉE SANS EMPREINTE DE FICHIER (INAL12-Q2 ; lib/empreinteDeDepot.ts) : le même avertissement que la validation,
   // pour ce qu'aucun exercice validé ne fige encore — l'empreinte de l'exercice ne scellera pas son fichier, et le paquet
   // d'archive la marquera « non vérifiée ». En « attention » : rien ne se corrige, rien ne bloque.
-  const sansEmpreinte = piecesValidees.filter((p) => sansEmpreinteDeDepot(p) && !estFigee(p.date_piece ?? '', frontiere))
+  // Une pièce sans date n'appartient à aucun exercice validé : son détail est fait pour la nommer (checklist-1#2).
+  const sansEmpreinte = piecesValidees.filter((p) => sansEmpreinteDeDepot(p) && !(p.date_piece && estFigee(p.date_piece, frontiere)))
   // Le pendant côté Banque de "en attente de rapprochement bancaire" ci-dessous (qui part des
   // écritures) : un mouvement bancaire importé mais jamais rattaché à une pièce, une cotisation, ou
   // marqué personnel/à ignorer — le seul cycle du dossier qui manquait encore à ce tableau de bord.
@@ -1012,7 +1014,9 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
   // compte de l'exploitant, et ne justifie aucun mouvement — une note jamais remboursée, ou remboursée l'année suivante,
   // n'a pas de montant à trouver dans le relevé, et ce point en erreur la disait « suspecte » (la troisième passe de la
   // répétition, src/lib/repetitionDUneAnnee3.test.ts).
-  const montantSuspect = paiementsDeLaCaisseInconnus ? [] : piecesMontantIntrouvableEnBanque(
+  // Tu sur des ventes facturées lues en partie, comme ses voisins (checklist-1#1) : une part de virement mixte non lue la ferait
+  // paraître introuvable.
+  const montantSuspect = paiementsDeLaCaisseInconnus || ventesFacturees?.etat === 'incomplete' ? [] : piecesMontantIntrouvableEnBanque(
     horsDesNotesDeLExploitant(validesQuiComptent, modele.mode).filter((p) => !piecesRapprocheesIds.has(p.id) && !lettreesALaMain.has(p.id)),
     lignes,
   )

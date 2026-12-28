@@ -350,6 +350,7 @@ describe('pointsDeLaChecklist : l’exemplaire d’une facture source (VF6a)', (
   ]
   const cas: [string, Partial<DonneesDeLaChecklist>, { source: number; autre: number }][] = [
     ['montant-suspect', { piecesValidees: [piece({})], lignes: [ligne({ id: 'm9', montant: -50 })], categories: [HONORAIRES] }, { source: 0, autre: 1 }],
+    ['montant-suspect', { piecesValidees: [piece({})], lignes: [ligne({ id: 'm9', montant: -50 })], categories: [HONORAIRES], ventesFacturees: { dossierId: 'd1', etat: 'incomplete', motif: 'les encaissements' } }, { source: 0, autre: 0 }],
     ['sans-categorie', { piecesValidees: [piece({ categorie_id: null })] }, { source: 0, autre: 1 }],
     ['tva-impossible', { piecesValidees: [piece({ montant_tva: 50 })], categories: [HONORAIRES] }, { source: 0, autre: 1 }],
     // Sur les deux piles, comme hier : à valider aussi.
@@ -377,6 +378,9 @@ describe('pointsDeLaChecklist : l’exemplaire d’une facture source (VF6a)', (
     ['pieces-en-attente-de-paiement', { piecesValidees: [piece({})], categories: [HONORAIRES], lignes: [ENCAISSEMENT] }, { source: 0, autre: 0 }],
     ['pieces-en-attente-de-paiement', { piecesValidees: [piece({})], categories: [HONORAIRES], ecritures: ECRITURE.slice(0, 2) }, { source: 0, autre: 0 }],
     ['pieces-en-attente-de-paiement', { piecesValidees: [piece({})], categories: [HONORAIRES], paiementsPartiels: true }, { source: 0, autre: 0 }],
+    // checklist-1#1 (relecture du 26/12/2026) : les ventes facturées lues en partie taisent les deux points, comme leurs voisins — la
+    // part d'un virement mixte qui paie la pièce n'y est pas lue, et la pièce paraîtrait sans paiement, ou introuvable en banque.
+    ['pieces-en-attente-de-paiement', { piecesValidees: [piece({})], categories: [HONORAIRES], ventesFacturees: { dossierId: 'd1', etat: 'incomplete', motif: 'les encaissements' } }, { source: 0, autre: 0 }],
     // 2035-REJET-Q1 (A) : l'encaissement puis son rejet, rapprochés tous deux, se soldent à zéro — la pièce attend son paiement ;
     // reprise, elle n'attend plus ; sur des paiements lus en partie, le point se tait.
     ['paiements-rejetes-non-repris', { piecesValidees: [piece({})], categories: [HONORAIRES], lignes: [ENCAISSEMENT, REJET] }, { source: 0, autre: 1 }],
@@ -1157,6 +1161,13 @@ describe('pointsDeLaChecklist — la pièce validée sans empreinte de fichier (
     expect(point({ piecesAValider: [pieceDe('a', 'a_valider', null)] })?.nb ?? 0).toBe(0)
     expect(point({ piecesValidees: [pieceDe('a', 'validee', null)] }, { frontiere: '2026-12-31', anneesValidees: [2026] })?.nb ?? 0).toBe(0)
     expect(point({ piecesValidees: [pieceDe('a', 'validee', null)] }, { frontiere: '2025-12-31', anneesValidees: [2025] })?.nb).toBe(1)
+  })
+
+  it('checklist-1#2 : une pièce validée SANS DATE ne se tait pas parce qu’un exercice est validé — son détail la nomme', () => {
+    const sansDate = { ...pieceDe('a', 'validee', null), date_piece: null }
+    const p = point({ piecesValidees: [sansDate] }, { frontiere: '2025-12-31', anneesValidees: [2025] })
+    expect(p?.nb).toBe(1)
+    expect(point({ piecesValidees: [sansDate] })?.nb).toBe(1)
   })
 })
 
