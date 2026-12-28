@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase'
 import { Link, useLocation } from 'react-router-dom'
 import { ARRIVEE_SUR_L_ASSURANCE_MALADIE, LIEN_DEPUIS_MES_PIECES } from '../lib/assuranceMaladieDansMaBanque'
 import { useAuth } from '../context/AuthContext'
-import { deposerFichier } from '../lib/depot'
+import { deposerFichier, JUMEAU_D_UN_FICHIER_EN_VOL } from '../lib/depot'
 import { avisDeConversion } from '../lib/conversionHeicRegle'
 import { conseilPdfTropLourd, pdfTropLourdPourEtreLu } from '../lib/extraction'
 import { avisDeLectureClient, DEPOTS_LUS_A_LA_FOIS, pieceNonLue } from '../lib/lectureDesPieces'
@@ -525,7 +525,11 @@ export default function ClientUpload() {
         setEnCours((prev) => prev.map((f) => (f.id === localId ? { ...f, enAttente: false } : f)))
         return deposerFichier(dossierId, file, hashsEnVol)
       })
-      if (resultat.statut === 'doublon') erreurs.push(`${nom} : déjà déposé, pas réenvoyé.`)
+      // Le jumeau d'un fichier encore en vol ne se dit pas « déjà déposé » : l'original peut encore échouer, et rien ne serait
+      // alors au dossier (depot-praticien#1) — sa propre ligne du bilan dit son issue.
+      if (resultat.statut === 'doublon') {
+        erreurs.push(resultat.enVol ? `${nom} : ${JUMEAU_D_UN_FICHIER_EN_VOL}` : `${nom} : déjà déposé, pas réenvoyé.`)
+      }
       // Un bordereau refusé : le refus suit la règle de la ligne, le renvoi à « Ma banque » sous le module et la case relue
       // seulement (BOR6TQ1Q1-Q2 (A)) ; tant que rien n'est relu, sans renvoi.
       else if (resultat.statut === 'erreur') {

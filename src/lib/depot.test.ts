@@ -621,7 +621,8 @@ describe('doublons au sein d’un même dépôt', () => {
     const registre = new Set<string>()
     const premier = deposer('facture.pdf', 'EDF', registre)
     const second = deposer('facture (1).pdf', 'EDF', registre)
-    expect((await second).statut).toBe('doublon')
+    // Dit « en vol », jamais « déjà au dossier » : le premier peut encore échouer (depot-praticien#1).
+    expect(await second).toEqual({ statut: 'doublon', enVol: true })
     expect(registre.has('hash-de-EDF')).toBe(true)
     expect((await premier).statut).toBe('ok')
     expect(registre.size).toBe(0)

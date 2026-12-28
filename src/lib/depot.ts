@@ -53,9 +53,16 @@ async function fichierDejaAuDossier(dossierId: string, hash: string): Promise<bo
 // document rangé dans Documents : il n'a ni date ni montant à lire.
 // `convertie` : la photo HEIC déposée a été convertie en JPEG avant l'envoi (lib/pieceADeposer.ts, drapeau
 // `CONVERSION_HEIC_PREVUE`) — son nom d'origine, que l'écran dit (`avisDeConversion`).
+// Ce que « Mes pièces » dit du jumeau d'un fichier en vol (depot-praticien#1) : jamais « déjà déposé », que l'original peut
+// encore démentir.
+export const JUMEAU_D_UN_FICHIER_EN_VOL = 'même contenu qu’un autre fichier de cet envoi : il ne part qu’une fois.'
+
 export type ResultatDepot =
   | { statut: 'ok'; cible: CibleCommentaire; lectureNonAboutie?: true; convertie?: string }
-  | { statut: 'doublon' }
+  // `enVol` : le même contenu qu'un autre fichier de cet envoi, encore en cours (le registre `hashsEnVol`) — il ne part qu'une
+  // fois, mais rien ne dit encore qu'il est au dossier : l'original peut échouer (depot-praticien#1, relecture adverse du
+  // 26/12/2026). Absent : la base connaît déjà le fichier, il EST déposé.
+  | { statut: 'doublon'; enVol?: true }
   // `bordereau` : un refus de bordereau de télétransmission (BOR6), sa sorte ; le message est alors la version SANS renvoi à
   // « Ma banque », le côté fermé, que l'écran qui a relu la case remplace (`refusDUnBordereauAuClient`, BOR6TQ1Q1-Q2 (A)).
   // `fichierLaisse` : la ligne n'a pas été écrite et le fichier déposé n'est pas parti (DEPOT-CLIENT-Q1) — `reste` quand la
@@ -138,7 +145,7 @@ export async function deposerFichier(dossierId: string, fichierChoisi: File, has
   const reservees = empreinteDeLOriginal === null ? [hash] : [hash, empreinteDeLOriginal]
   // Ce `return` vient AVANT le `try` : l'empreinte appartient alors à un autre dépôt en vol, que le `finally` plus bas ne
   // doit surtout pas libérer à sa place.
-  if (reservees.some((h) => hashsEnVol.has(h))) return { statut: 'doublon' }
+  if (reservees.some((h) => hashsEnVol.has(h))) return { statut: 'doublon', enVol: true }
   // Réservation immédiate : aucun `await` entre le test et l'ajout, donc rien ne peut s'intercaler
   // (JavaScript est mono-thread). Elle est relâchée à la fin du dépôt, quelle qu'en soit l'issue : un fichier dont
   // l'envoi a raté serait sinon annoncé « déjà déposé » et ne repartirait jamais.
