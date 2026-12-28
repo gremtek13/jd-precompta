@@ -9,7 +9,7 @@ import {
 } from './projectionAttendLeReleve'
 import { phraseDeLAttenteNommeeAuClient, phraseDesComptesSansReleveAuClient } from './projectionDeLaSimulation'
 
-// SIM-COUV-Q2 (préparée le 25/12/2026, pas tranchée) : la projection de « Ma simulation » et de l'onglet Estimation n'attendait un
+// SIM-COUV-Q2 (préparée le 25/12/2026, tranchée (A) le 27/12/2026, le drapeau levé) : la projection de « Ma simulation » et de l'onglet Estimation n'attendait un
 // mois qu'à partir du premier relevé contrôlé du DOSSIER ; un second compte qui a des mouvements mais aucun relevé contrôlé la
 // faisait taire toute l'année. Les deux états de `PROJECTION_ATTEND_PAR_COMPTE_PREVUE` par un accesseur : baissé, la règle
 // d'hier ; levé, la règle (A), chaque compte attendu depuis SON premier relevé contrôlé. Les relevés sont FIDÈLES (leur somme est
@@ -82,7 +82,7 @@ function lesDeux(l: ReturnType<typeof lecture>, jour = LE_15_JUILLET): { baisse:
 }
 
 describe('SIM-COUV-Q2 : le défaut établi', () => {
-  it('aujourd’hui (drapeau baissé) : un second compte sans relevé contrôlé fait attendre janvier, « aucun mois couvert », toute l’année', () => {
+  it('hier (drapeau baissé) : un second compte sans relevé contrôlé fait attendre janvier, « aucun mois couvert », toute l’année', () => {
     const l = dossier({})
     expect(lesDeux(l).baisse).toEqual({ etat: 'attend', mois: '2027-01', dernierCouvert: null, comptesSansReleve: [] })
     // Et jusqu'en décembre : aucun relevé de ce compte ne viendra si ses relevés ne se contrôlent pas.

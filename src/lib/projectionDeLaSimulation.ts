@@ -41,7 +41,7 @@ export function phraseDeLAttenteAuClient(attente: Extract<AttenteDuReleve, { eta
 export const SIMULATION_SANS_RELEVE_CONTROLE = 'Ton dossier n’a encore aucun relevé contrôlé : ta simulation compte ce qui est '
   + 'saisi, sans attendre le relevé, et compterait trop bas les recettes d’un relevé pas encore importé.'
 
-/** SIM-COUV-Q2 (A), préparée le 25/12/2026 derrière `PROJECTION_ATTEND_PAR_COMPTE_PREVUE` baissé (lib/projectionAttendLeReleve.ts) :
+/** SIM-COUV-Q2 (A), préparée le 25/12/2026, `PROJECTION_ATTEND_PAR_COMPTE_PREVUE` levé le 27/12/2026 (lib/projectionAttendLeReleve.ts) :
  *  la simulation se calcule, et nomme le ou les comptes qu'elle n'attend pas faute d'aucun relevé contrôlé. */
 export function phraseDesComptesSansReleveAuClient(noms: readonly string[]): string {
   const p = estAuPluriel(noms.length)
@@ -49,7 +49,7 @@ export function phraseDesComptesSansReleveAuClient(noms: readonly string[]): str
     + `${p ? 'leurs' : 'ses'} recettes sont celles des mouvements déjà importés, et seraient comptées trop bas s’il en manquait.`
 }
 
-/** SIM-COUV-Q2 (B), SANS APPELANT : la simulation se tait, et nomme le compte qui la retient. */
+/** SIM-COUV-Q2 (B), écartée par le cabinet, SANS APPELANT : la simulation se tait, et nomme le compte qui la retient. */
 export function phraseDeLAttenteNommeeAuClient(attente: Extract<AttenteParCompte, { etat: 'attend' }>): string {
   const p = estAuPluriel(attente.comptesSansReleve.length)
   return `Ta simulation attend le relevé ${duMois(attente.mois, false)} ${desComptesNommes(attente.comptesSansReleve)}, qui `

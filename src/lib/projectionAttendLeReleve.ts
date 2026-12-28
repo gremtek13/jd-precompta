@@ -120,7 +120,7 @@ export const PROJECTION_SANS_RELEVES_LUS = 'La projection attend les relevés co
 /** L'onglet Estimation, les relevés contrôlés pas encore revenus. */
 export const PROJECTION_AVANT_LES_RELEVES = 'La projection attend la lecture des relevés contrôlés du dossier.'
 
-// ── SIM-COUV-Q2 : l'attente compte par compte (préparée le 25/12/2026, `PROJECTION_ATTEND_PAR_COMPTE_PREVUE` baissé) ──────────
+// ── SIM-COUV-Q2 : l'attente compte par compte (préparée le 25/12/2026, `PROJECTION_ATTEND_PAR_COMPTE_PREVUE` levé le 27/12/2026) 
 //
 // LE DÉFAUT. `premierJourControle` est celui du DOSSIER, tous comptes : le principal contrôlé de janvier à juin 2027, un second compte
 // qui a des mouvements mais aucun relevé contrôlé, et `attenteDuReleve('2027-07-15', …)` rend « attend janvier », « aucun mois n'est
@@ -129,14 +129,14 @@ export const PROJECTION_AVANT_LES_RELEVES = 'La projection attend la lecture des
 // la phrase ment (le principal est couvert jusqu'à juin). Même impasse, en miroir : un principal sans relevé contrôlé, un second
 // compte contrôlé ; un compte ajouté (`ouvert_le`) qui n'a pas encore son premier relevé contrôlé.
 //
-// LA RÈGLE (A), recommandée, PAS TRANCHÉE. La précision du 24/12/2026 (« rien n'attend avant le premier relevé contrôlé ») vaut
+// LA RÈGLE (A), TRANCHÉE PAR LE CABINET LE 27/12/2026. La précision du 24/12/2026 (« rien n'attend avant le premier relevé contrôlé ») vaut
 // COMPTE PAR COMPTE : un compte n'est attendu qu'à partir du mois de SON premier relevé contrôlé cohérent (le mois s'il commence le
 // 1er, sinon le suivant), et seulement les mois où il attend un relevé (`compteAttenduLeMois` : ouverture, clôture) ; un compte qui
 // n'a aucun relevé contrôlé n'est pas attendu, et l'écran le NOMME quand il attendait un mois écoulé de l'année ; sans aucun relevé
 // contrôlé sur aucun compte, `sans_releve`, comme hier. Le prix, dit : les mois d'un second compte d'avant son premier relevé contrôlé
 // ne s'attendent plus — un faux bas sur ce compte-là redevient possible, et la phrase le dit.
 //
-// LA VARIANTE (B), écrite sans appelant : la règle du dossier d'hier (se taire), mais nommer le compte sans relevé contrôlé qui
+// LA VARIANTE (B), écartée par le cabinet, écrite sans appelant : la règle du dossier d'hier (se taire), mais nommer le compte sans relevé contrôlé qui
 // attend le mois manquant, et dire le dernier mois que les AUTRES comptes couvrent (`attenteNommeeParCompte`).
 
 /** Un compte bancaire pour l'attente compte par compte : son nom (nul pour un dossier à un compte), le premier jour qu'un de SES

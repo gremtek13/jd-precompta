@@ -14,9 +14,13 @@ import { SIMULATION_SANS_BANQUE } from '../lib/couvertureReleve'
 // ClientHome.couverture.test.tsx, ClientUpload.couverture.test.tsx et ClientSimulation.banque.test.tsx, et les autres
 // tests des trois écrans valent dans les deux états.
 // SIM-COUV-Q1 (A), levé le 25/12/2026 : la projection lit les mois reçus du relevé, que ce faux ne sert pas ; tous reçus ici (ce
-// que la projection attend se joue dans ClientSimulation.test.tsx).
+// que la projection attend se joue dans ClientSimulation.test.tsx). SIM-COUV-Q2 (A), levé le 27/12/2026 : les comptes un par un aussi,
+// un seul, contrôlé depuis 2024 et tout reçu.
 vi.mock('../lib/exportParPeriodeLecture', () => ({
-  lireLesMoisRecusDuReleve: () => Promise.resolve({ ok: true, recu: () => true, premierJourControle: '2024-01-01' }),
+  lireLesMoisRecusDuReleve: () => Promise.resolve({
+    ok: true, recu: () => true, premierJourControle: '2024-01-01',
+    parCompte: [{ nom: null, premierJourControle: '2024-01-01', attendu: () => true, recu: () => true }],
+  }),
 }))
 vi.mock('../lib/couvertureReleve', async (importOriginal) => ({
   ...await importOriginal<typeof import('../lib/couvertureReleve')>(),
