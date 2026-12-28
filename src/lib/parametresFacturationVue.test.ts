@@ -121,6 +121,26 @@ describe('l’état du RIB, dit', () => {
       .toBe('Posé et confirmé par le client d’un même geste le 01/10/2027 à 11:00.')
   })
 
+  // parametres-rib#1 (relecture du 26/12/2026) : une version passée au RIB proposé se disait « en attente de votre
+  // confirmation » alors qu'une version suivante l'avait déjà remplacé, ou confirmé.
+  it('une version passée au RIB proposé : remplacé avant d’être confirmé, confirmé ensuite, ou encore en attente', () => {
+    const V4 = versionParametres({
+      id: 'v4', remplace_id: 'v3', iban: IBAN_A, bic: 'ESSAFR10', titulaire_compte: 'Atelier fictif', rib_etat: 'confirme',
+      rib_confirme_par: 'u-cabinet', rib_confirme_le: '2027-10-05T09:00:00Z', auteur: 'u-cabinet', cree_le: '2027-10-05T09:00:00Z',
+    })
+    // V4 pose un autre RIB : celui de V2 et V3 a été remplacé sans jamais être confirmé.
+    expect(etatDuRibDit([...CHAINE, V4], 'd1', 'v2', 'cabinet', LUS)).toBe('Proposé par le client le 02/10/2027 à 11:00 ; remplacé avant d’être confirmé.')
+    expect(etatDuRibDit([...CHAINE, V4], 'd1', 'v3', 'client', LUS)).toBe('Proposé le 02/10/2027 à 11:00 ; remplacé avant d’être confirmé.')
+    // Un RIB retiré le remplace aussi.
+    const sansRib = versionParametres({ id: 'v4', remplace_id: 'v3', iban: null, bic: null, titulaire_compte: null, rib_etat: null, cree_le: '2027-10-05T09:00:00Z' })
+    expect(etatDuRibDit([...CHAINE, sansRib], 'd1', 'v2', 'cabinet', LUS)).toBe('Proposé par le client le 02/10/2027 à 11:00 ; remplacé avant d’être confirmé.')
+    // V3 reprend le RIB de V2 et le cabinet le confirme : V2 dit « confirmé ensuite ».
+    const confirmee = { ...V3, rib_etat: 'confirme' as const, rib_confirme_par: 'u-cabinet', rib_confirme_le: '2027-10-04T09:30:00Z' }
+    expect(etatDuRibDit([V1, V2, confirmee], 'd1', 'v2', 'cabinet', LUS)).toBe('Proposé par le client le 02/10/2027 à 11:00 ; confirmé ensuite.')
+    // La suite au même RIB encore proposée jusqu'à la courante : seulement là, « en attente ».
+    expect(etatDuRibDit(CHAINE, 'd1', 'v2', 'cabinet', LUS)).toBe('Proposé par le client le 02/10/2027 à 11:00 : en attente de votre confirmation.')
+  })
+
   it('une chaîne rompue ou une version absente : rien à dire', () => {
     expect(etatDuRibDit([V1, versionParametres({ id: 'v9' })], 'd1', 'v1', 'cabinet', LUS)).toBe('rompue')
     expect(etatDuRibDit(CHAINE, 'd1', 'absente', 'cabinet', LUS)).toBeNull()

@@ -141,6 +141,29 @@ export function pastilleDuRib(v: Pick<ParametresFacturation, 'iban' | 'rib_etat'
 }
 
 /**
+ * Ce qu'il est advenu du RIB proposé d'une version, d'après les versions qui la suivent dans la chaîne : une version suivante
+ * au même RIB confirmé — `confirme` ; à un autre RIB, ou sans RIB — `remplace` ; la suite au même RIB encore proposée jusqu'à
+ * la courante — `en_attente`. Une version passée ne se confirme plus : hier, elle se disait « en attente de votre
+ * confirmation » d'un RIB qu'une version suivante avait déjà remplacé (parametres-rib#1, relecture du 26/12/2026). La chaîne a
+ * été jugée entière par `ceQueDitLeRib` avant l'appel.
+ */
+function suiteDuRibPropose(
+  versions: readonly ParametresFacturation[], dossierId: string, versionId: string,
+): 'confirme' | 'remplace' | 'en_attente' {
+  const duDossier = versions.filter((v) => v.dossier_id === dossierId)
+  const suivanteDe = new Map(duDossier.filter((v) => v.remplace_id !== null).map((v) => [v.remplace_id as string, v]))
+  const version = duDossier.find((v) => v.id === versionId) as ParametresFacturation
+  const memeRib = (a: ParametresFacturation) => a.iban === version.iban && a.bic === version.bic && a.titulaire_compte === version.titulaire_compte
+  const vus = new Set<string>([versionId])
+  for (let v = suivanteDe.get(versionId); v !== undefined && !vus.has(v.id); v = suivanteDe.get(v.id)) {
+    vus.add(v.id)
+    if (v.iban === null || v.rib_etat === null || !memeRib(v)) return 'remplace'
+    if (v.rib_etat === 'confirme') return 'confirme'
+  }
+  return 'en_attente'
+}
+
+/**
  * Ce qu'une version dit de son RIB, en une phrase, d'après `ceQueDitLeRib` (qui l'a posé, qui l'a confirmé, d'un même
  * geste ou ensuite), au jour et à l'heure de Paris. Au cabinet, « par le client » d'un compte que les accès lus en entier
  * reconnaissent ; chez le client, son RIB proposé attend la confirmation de son cabinet. `rompue` ou null : rien à dire.
@@ -155,10 +178,15 @@ export function etatDuRibDit(
   switch (dit.rib) {
     case 'aucun':
       return 'Aucun RIB.'
-    case 'propose':
+    case 'propose': {
+      const suite = suiteDuRibPropose(versions, dossierId, versionId)
+      const proposeLe = `Proposé${pc(dit.pose)} le ${jourEtHeureAParis(dit.pose.le)}`
+      if (suite === 'remplace') return `${proposeLe} ; remplacé avant d’être confirmé.`
+      if (suite === 'confirme') return `${proposeLe} ; confirmé ensuite.`
       return client
         ? `Proposé le ${jourEtHeureAParis(dit.pose.le)} : en attente de la confirmation de ton cabinet.`
         : `Proposé${pc(dit.pose)} le ${jourEtHeureAParis(dit.pose.le)} : en attente de votre confirmation.`
+    }
     case 'confirme':
       return dit.dUnMemeGeste
         ? `Posé et confirmé${pc(dit.confirme)} d’un même geste le ${jourEtHeureAParis(dit.confirme.le)}.`

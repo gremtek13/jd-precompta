@@ -61,11 +61,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
 - **checklist-1#2** (mineur) — `src/lib/pointsDeLaChecklist.ts:889` — « pieces-sans-empreinte » : une pièce validée sans date est tue dès qu'un exercice est validé, alors que son détail est fait pour la nommer
   Correction proposée : Écrire `!(p.date_piece && estFigee(p.date_piece, frontiere))`.
 
-## Facturation
-
-- **parametres-rib#1** (mineur) — `src/lib/parametresFacturationVue.ts:158` — L'historique dit « en attente de votre confirmation » d'un RIB proposé qu'une version suivante a déjà remplacé, et qu'on ne peut donc plus confirmer
-  Correction proposée : Dans `historiqueDesParametres`, pour une version non courante au RIB proposé, regarder la version suivante de la chaîne. Si elle porte un autre RIB, dire « Proposé (par le client) le … ; remplacé avant d'être confirmé ». Si elle porte le même RIB confirmé, dire « Proposé le … ; confirmé ensuite ». Ne garder « en attente » que si la suite au même RIB, jusqu'à la courante, est encore proposée.
-
 ## Dépôt et espace client
 
 - **import-lot-cabinet#1** (important) — `src/pages/dossier/AjouterDocumentsModal.tsx:352` — Le bouton « ✕ Retirer » reste offert pendant l'import : le fichier retiré part quand même, et les statuts glissent d'une ligne
