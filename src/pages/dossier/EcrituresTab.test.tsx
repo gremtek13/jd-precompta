@@ -305,8 +305,8 @@ afterEach(() => { drapeauExport.leve = undefined })
 const drapeauTiers = vi.hoisted(() => ({ leve: false }))
 vi.mock('../../lib/tiersDesPiecesEnSanteDrapeau', () => ({ get TIERS_TU_DES_PIECES_AUTRES_EN_SANTE_PREVU() { return drapeauTiers.leve } }))
 afterEach(() => { drapeauTiers.leve = false; faux.comptesRetenus = null })
-// LES LIBELLÉS D'AVANT LA RÈGLE DU TIERS EN SANTÉ (PATIENT-FEC-Q2) : le drapeau joué par un accesseur, baissé comme le vrai tant
-// qu'un cas ne le lève pas.
+// LES LIBELLÉS D'AVANT LA RÈGLE DU TIERS EN SANTÉ (PATIENT-FEC-Q2) : le drapeau joué par un accesseur, baissé (l'état d'hier, le
+// vrai étant levé depuis le 27/12/2026) tant qu'un cas ne le lève pas.
 const drapeauLibelles = vi.hoisted(() => ({ leve: false }))
 vi.mock('../../lib/libellesARegenererEnSanteDrapeau', () => ({ get LIBELLES_A_REGENERER_EN_SANTE_PREVUS() { return drapeauLibelles.leve } }))
 afterEach(() => { drapeauLibelles.leve = false })
