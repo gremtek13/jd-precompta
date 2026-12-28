@@ -501,7 +501,10 @@ describe('concordance2035 — une écriture de l’exercice que la 2035 ne compt
     const sansDate = piece({ id: 'sd', date_piece: null, created_at: '2025-05-10T08:00:00Z' })
     d.pieces.push(sansDate)
     d.ecritures.push(...brouillon(lignesPourPiece('d1', sansDate, { compte: '606100', immobilisation: false }, false, [], TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan), PARTS_PERSONNELLES_ABSENTES), {}))
-    expect(motifs(concordance(d).ecarts)).toEqual([['piece:sd', 'piece_sans_date']])
+    const c = concordance(d)
+    expect(motifs(c.ecarts)).toEqual([['piece:sd', 'piece_sans_date']])
+    // concordance#1 : régénérer ne lui donne pas de date ; le geste est dans la fiche de la pièce.
+    expect(ouAgir(c.ecarts[0])).toBe('Justificatifs — fiche de la pièce')
   })
 
   it('une pièce dont une part n’a pas de date, l’autre comptée le même exercice', () => {
@@ -515,6 +518,8 @@ describe('concordance2035 — une écriture de l’exercice que la 2035 ne compt
     const c = concordance(d)
     expect(motifs(c.ecarts)).toEqual([['piece:sd', 'piece_sans_date']])
     expect(c.ecarts[0]).toMatchObject({ declaration: -48, ecritures: -120 })
+    // concordance#1 : payée en partie et sans date, elle ne se corrige pas dans l'onglet Écritures, mais en datant la pièce.
+    expect(ouAgir(c.ecarts[0])).toBe('Justificatifs — fiche de la pièce')
   })
 
   it('la catégorie n’a pas de poste', () => {
