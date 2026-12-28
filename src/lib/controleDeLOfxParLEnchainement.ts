@@ -43,7 +43,9 @@ import { controlerSolde, type ControleSolde } from './soldeReleve'
 // civiles : rien ne dit que la banque avait clos ce jour), le contrôle s'arrête donc à la VEILLE, sur le solde comptable moins
 // les opérations du fichier datées de ce jour : l'arithmétique est la même (ouverture + opérations = solde comptable), mais aucun
 // jour n'est dit couvert au-delà de la veille, et aucun solde final n'est celui d'une journée que la banque n'a peut-être pas
-// close. Les opérations de ce jour s'importent comme les autres, hors de la période contrôlée ; le relevé suivant, qui commence
+// close. Il en va de même quand DTEND le dépasse (relecture adverse du 26/12/2026, import-releve-ofx#1) : DTEND est exclusif,
+// et un OFX téléchargé le 31 au soir porte souvent une liste « jusqu'au 1er janvier » — seul DTSERVER dit le jour clos.
+// Les opérations de ce jour s'importent comme les autres, hors de la période contrôlée ; le relevé suivant, qui commence
 // ce jour-là, s'enchaîne au matin. Le jour du solde n'est tenu pour clos que si la banque a répondu APRÈS lui (DTSERVER, la date
 // de sa réponse, OFX 2.2, § 2.5.1.2, postérieure à DTASOF) : le relevé d'avril téléchargé en mai, au solde du 30 avril, reste
 // contrôlé jusqu'au 30 avril, comme hier. DTSERVER absent ou illisible (il est obligatoire) : le doute, la veille. Dans le
@@ -121,14 +123,16 @@ function veilleDe(jour: string): string {
 const SANS_CONTROLE = ' Le relevé s’importe sans contrôle de son arithmétique, et aucun de ses jours ne compte comme couvert.'
 
 /**
- * La fin du contrôle d'un OFX : le solde comptable et les opérations qu'il compte, ou, ce solde daté du dernier jour de la liste
- * (`fin`) sans que la banque ait répondu après ce jour (`serveur`), la veille de ce jour, sur ce solde moins les opérations du
- * fichier datées de ce jour, qui restent hors du contrôle.
+ * La fin du contrôle d'un OFX : le solde comptable et les opérations qu'il compte quand la banque a répondu après le jour de ce
+ * solde (`serveur`) ; sinon — qu'il soit daté de DTEND ou de la veille d'un DTEND exclusif —, la veille de ce jour, sur ce solde
+ * moins les opérations du fichier datées de ce jour, qui restent hors du contrôle.
  */
 function clotureDuControle(ofx: OfxAControler): { date: string; montant: number; operations: { date: string; montant: number }[]; jourNonClos: string | null } | null {
   const cloture = ofx.solde
   if (cloture === null) return null
-  if (cloture.date !== ofx.fin || (ofx.serveur !== null && ofx.serveur > cloture.date)) return { date: cloture.date, montant: cloture.montant, operations: [...ofx.operations], jourNonClos: null }
+  // Le jour du solde n'est clos que si la banque a répondu après lui — jamais parce que DTEND le dépasse : DTEND est exclusif
+  // (§ 3.2.7), et un OFX téléchargé le 31 au soir porte souvent une liste « jusqu'au 1er janvier » (import-releve-ofx#1).
+  if (ofx.serveur !== null && ofx.serveur > cloture.date) return { date: cloture.date, montant: cloture.montant, operations: [...ofx.operations], jourNonClos: null }
   const duJour = ofx.operations.filter((o) => o.date === cloture.date).reduce((t, o) => t + centimes(o.montant), 0)
   return {
     date: veilleDe(cloture.date), montant: (centimes(cloture.montant) - duJour) / 100,

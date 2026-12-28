@@ -111,6 +111,22 @@ describe('ouvertureDeLOfx — le solde d’ouverture tiré du relevé précéden
       raison: 'Les relevés déjà importés de ce compte n’ont pas pu être lus en entier : l’enchaînement avec le relevé précédent ne se juge pas.' })
   })
 
+  // import-releve-ofx#1 (relecture adverse du 26/12/2026) : DTEND est EXCLUSIF (OFX 2.2, § 3.2.7). Téléchargé le 31 au soir,
+  // une liste « jusqu'au 1er janvier » et un solde comptable du 31 : le 31 n'est pas clos pour autant.
+  it('un DTEND au lendemain du solde (fin exclusive) ne clôt pas le jour du solde : le contrôle s’arrête à la veille', () => {
+    const leTrenteEtUn: OfxAControler = { ...DECEMBRE, fin: '2027-01-01', serveur: '2026-12-31',
+      operations: [...DECEMBRE.operations, { date: '2026-12-31', montant: -20 }], solde: { date: '2026-12-31', montant: 1184.8 } }
+    const o = ouvertureDeLOfx(leTrenteEtUn, [NOVEMBRE], 'releve-decembre.ofx')
+    // 1 184,80 € au 31, moins les −20,00 € de ce jour : 1 204,80 € au soir du 30, que 1 000 − 45,20 + 250 retrouve.
+    expect(o).toMatchObject({ etat: 'par_l_enchainement', jourNonClos: '2026-12-31',
+      controle: { dateInitiale: '2026-12-01', dateFinale: '2026-12-30', soldeFinal: 1204.8, coherent: true } })
+    // Sans DTSERVER : le doute, la veille aussi.
+    expect(ouvertureDeLOfx({ ...leTrenteEtUn, serveur: null }, [NOVEMBRE], 'releve-decembre.ofx')).toMatchObject({ jourNonClos: '2026-12-31' })
+    // La banque a répondu le 2 janvier : le 31 est clos, le contrôle va jusqu'à lui.
+    expect(ouvertureDeLOfx({ ...leTrenteEtUn, serveur: '2027-01-02' }, [NOVEMBRE], 'releve-decembre.ofx'))
+      .toMatchObject({ jourNonClos: null, controle: { dateFinale: '2026-12-31', soldeFinal: 1184.8, coherent: true } })
+  })
+
   it('le passage d’année se compte sur le calendrier civil', () => {
     const janvier: OfxAControler = { debut: '2027-01-01', fin: '2027-01-31', solde: { date: '2027-01-31', montant: 1000 }, serveur: '2027-02-03', operations: [] }
     const decembre: ControleVoisin = { ...NOVEMBRE, periode_debut: '2026-12-01', periode_fin: '2026-12-31' }
