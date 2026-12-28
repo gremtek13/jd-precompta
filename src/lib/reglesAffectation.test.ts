@@ -311,6 +311,27 @@ describe('justificatifPossible — un paiement qui a peut-être sa pièce ne s�
     expect(justificatifPossible(ligne(), justificatifs)).toMatch(/pièce du même montant/)
   })
 
+  // regles-affectation#1 (relecture du 26/12/2026) : une pièce sans date, du même montant, ne se voyait pas — la fenêtre de jours
+  // n'a rien à comparer —, et le lot des règles affectait le paiement qu'elle justifie peut-être. Sans fenêtre, dans le sens du
+  // mouvement, jamais une pièce rapprochée ni l'exemplaire d'une source.
+  describe('une pièce sans date du même montant (regles-affectation#1)', () => {
+    const sansDate = (o: Partial<Piece> = {}) => piece({ tiers: null, date_piece: null, ...o })
+    const PHRASE = 'Une pièce sans date du même montant attend un rapprochement.'
+    it('dans le sens du mouvement, au centime, sans fenêtre de jours : le mouvement est « à rapprocher »', () => {
+      expect(justificatifPossible(ligne(), { ...aucun, pieces: [sansDate()] })).toBe(PHRASE)
+      expect(justificatifPossible(ligne({ date: '2026-12-31' }), { ...aucun, pieces: [sansDate({ montant_ttc: 38.41 })] })).toBe(PHRASE)
+      expect(justificatifPossible(ligne(), { ...aucun, pieces: [sansDate({ statut: 'a_valider' })] })).toBe(PHRASE)
+    })
+    it('ni d’un autre montant, ni de l’autre sens, ni rapprochée, ni l’exemplaire d’une source, ni sans montant', () => {
+      expect(justificatifPossible(ligne(), { ...aucun, pieces: [sansDate({ montant_ttc: 38.43 })] })).toBeNull()
+      expect(justificatifPossible(ligne(), { ...aucun, pieces: [sansDate({ type_piece: 'vente' })] })).toBeNull()
+      expect(justificatifPossible(ligne(), { ...aucun, pieces: [sansDate()], piecesRapprochees: new Set(['p1']) })).toBeNull()
+      expect(justificatifPossible(ligne(), { ...aucun, pieces: [sansDate({ montant_ttc: null })] })).toBeNull()
+      const sources: ReadonlySet<string> = new Set(['f1'])
+      expect(justificatifPossible(ligne(), { ...aucun, pieces: [sansDate({ facture_id: 'f1' })], facturesSources: sources })).toBeNull()
+    })
+  })
+
   // RAPP2-Q3 (A) : la facture d'OpenAI de 24,00 USD convertie à 20,60 €, débitée 20,68 € frais de change compris, d'un
   // libellé où la lecture ne trouve pas le fournisseur. L'égalité au centime ne la voyait pas : le débit s'affectait en lot.
   describe('une pièce en devise, à la fourchette de change près (RAPP2-Q3)', () => {

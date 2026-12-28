@@ -587,6 +587,12 @@ export function piecesEnDeviseEnFace(
 export interface PiecesEnFaceDuReleve {
   memeMontant: (ligne: LigneBancaire) => Piece[]
   enDevise: (ligne: LigneBancaire) => PiecesEnDeviseEnFace
+  /**
+   * Les pièces libres SANS DATE du même montant au centime, dans les deux sens, sans fenêtre de jours (regles-affectation#1,
+   * relecture du 26/12/2026) : la fenêtre n'a rien à leur comparer, et `memeMontant` ne les voyait jamais. Jamais une pièce déjà
+   * rapprochée ni l'exemplaire d'une source ; dans l'ordre de la liste d'origine.
+   */
+  sansDate: (ligne: LigneBancaire) => Piece[]
 }
 
 export function piecesEnFaceDuReleve(
@@ -597,6 +603,7 @@ export function piecesEnFaceDuReleve(
   const libres = pieces.filter((p) => p.date_piece != null && !dejaRapprochees.has(p.id) && !exemplaireDUneSource(p, sources))
   const index = piecesParMontant(libres)
   const enDeviseLibres = libres.filter(enDeviseEtrangere)
+  const sansDateLibres = pieces.filter((p) => p.date_piece == null && !dejaRapprochees.has(p.id) && !exemplaireDUneSource(p, sources))
   return {
     memeMontant(ligne) {
       const centre = Math.round(Math.abs(ligne.montant) * 100)
@@ -609,6 +616,7 @@ export function piecesEnFaceDuReleve(
       return piecesEnFace(ligne, rangs.map((r) => libres[r]), dejaRapprochees, sources, JOURS_TOLERANCE)
     },
     enDevise: (ligne) => piecesEnDeviseEnFace(ligne, enDeviseLibres, dejaRapprochees, sources),
+    sansDate: (ligne) => sansDateLibres.length === 0 ? [] : sansDateLibres.filter((p) => montantEgal(p.montant_ttc, ligne.montant)),
   }
 }
 

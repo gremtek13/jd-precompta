@@ -321,6 +321,11 @@ export function signalDuJustificatifPossible(justificatifs: JustificatifsDuDossi
     if (echeancesEnFace(ligne, justificatifs.cotisations, justificatifs.cotisationsRapprochees).length > 0) {
       return 'Une échéance de cotisation du même montant attend un rapprochement.'
     }
+    // UNE PIÈCE SANS DATE DU MÊME MONTANT (regles-affectation#1, relecture du 26/12/2026) : la fenêtre de jours n'a rien à lui
+    // comparer, et le lot affectait le paiement qu'elle justifie peut-être. Sans fenêtre, dans le sens du mouvement.
+    if (enFace.sansDate(ligne).some((p) => sensCoherent(p, ligne))) {
+      return 'Une pièce sans date du même montant attend un rapprochement.'
+    }
     // Une pièce libre de ce tiers, dans le sens du mouvement (`sensCoherent`, `tiersConfirmeParBanque`), cherchée par l'index.
     const motsBanque = motsDuLibelle(libelleExploitable(ligne))
     const sens = ligne.montant > 0 ? 'positif' : ligne.montant < 0 ? 'negatif' : null

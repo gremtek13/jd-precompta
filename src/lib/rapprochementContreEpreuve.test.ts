@@ -53,6 +53,11 @@ function justificatifPossibleNaif(ligne: LigneBancaire, j: JustificatifsDuDossie
   if (sansTaux.some((p) => sensCoherent({ ...p, montant_ttc: p.montant_devise }, ligne))) return PHRASE_DEVISE_SANS_TAUX
   if (sansTaux.length > 0) return PHRASE_DEVISE_SANS_TAUX_SENS_CONTRAIRE
   if (echeancesEnFace(ligne, j.cotisations, j.cotisationsRapprochees).length > 0) return 'Une échéance de cotisation du même montant attend un rapprochement.'
+  // regles-affectation#1 (relecture du 26/12/2026) : une pièce sans date du même montant, sans fenêtre, dans le sens du mouvement.
+  if (j.pieces.some((p) => !j.piecesRapprochees.has(p.id) && !exemplaireDUneSource(p, sources) && p.date_piece == null
+    && p.montant_ttc != null && aUnCentimePres(p.montant_ttc, ligne.montant) && sensCoherent(p, ligne))) {
+    return 'Une pièce sans date du même montant attend un rapprochement.'
+  }
   const libelle = libelleExploitable(ligne)
   if (j.pieces.some((p) => !j.piecesRapprochees.has(p.id) && !exemplaireDUneSource(p, sources) && sensCoherent(p, ligne)
     && tiersConfirmeParBanque(p.tiers, libelle))) {
