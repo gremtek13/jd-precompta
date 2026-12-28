@@ -19,7 +19,7 @@ import {
   LECTURE_RENDUE_DEMESUREE,
   BCE_MUETTE, BCE_TROP_VOLUMINEUSE, BCE_COUPEE, DATE_IMPOSSIBLE_POUR_LA_BCE, COURS_REFUSE_PAR_LA_BASE, RATTACHEMENT_EN_ANGLAIS,
   RATTACHEMENT_DE_LA_LECTURE_EN_ANGLAIS, SESSION_INVERIFIABLE_A_LA_LECTURE, SESSION_INVERIFIABLE_AU_COURS, CONSOMMATION_NON_NOTEE_DITE,
-  RECEPTION_DEPOT_SANS_REPONSE, RECEPTION_DEPOT_SANS_REPONSE_LAISSE, RECEPTION_DEPOT_REFUSE, TEXTRACT_EN_ANGLAIS, MODELE_QUI_CITE_LE_DOCUMENT, RETRAIT_DE_S3_REFUSE,
+  RECEPTION_DEPOT_SANS_REPONSE, RECEPTION_DEPOT_SANS_REPONSE_LAISSE, RECEPTION_DEPOT_REFUSE, APPEL_DE_LA_LECTURE_SANS_REPONSE, TEXTRACT_EN_ANGLAIS, MODELE_QUI_CITE_LE_DOCUMENT, RETRAIT_DE_S3_REFUSE,
   PRESTATAIRE_EN_ANGLAIS, CLE_QUE_WEBCRYPTO_REFUSE, ACCES_EN_PANNE_EN_ANGLAIS, PAGE_DE_MOUVEMENTS_TROP_VOLUMINEUSE,
   LECTURE_DES_SUPER_ADMINS_EN_PANNE, CABINET_DEJA_PARTI, SUPPRESSION_REFUSEE_EN_ANGLAIS, LOGOS_RESTES_DITS,
 } from '../test/contratsFonctions'
@@ -1298,6 +1298,25 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
     slug: 'agent-comptable', quoi: 'l’appel interrompu dit compté, sa borne non notée',
     remplacements: [['      enVolNote = await noterConsommation(', '      await noterConsommation(']] as [string, string][],
     scenario: `${CONSOMMATION_NON_NOTEE_DITE} — un appel interrompu (500) (ASSIST-Q1)`,
+  },
+  // extract-piece-1#1 (relecture adverse du 26/12/2026) : un appel de la lecture sans borne, jusqu'au mur de la plateforme. Le scénario
+  // juge d'une course contre une minuterie de dix secondes du harnais : la source mutée ne répond jamais.
+  {
+    slug: 'extract-piece', quoi: 'Textract appelé sans borne',
+    remplacements: [['      const ouverture = appelDeLaLecture((signal) => textract.send(new DetectDocumentTextCommand({ Document: { Bytes: fileBytes } }), { abortSignal: signal }), finLecture)\n',
+      '      const ouverture = textract.send(new DetectDocumentTextCommand({ Document: { Bytes: fileBytes } }))\n']] as [string, string][],
+    scenario: `${APPEL_DE_LA_LECTURE_SANS_REPONSE} — Textract, une image`,
+  },
+  {
+    slug: 'extract-piece', quoi: 'le dépôt temporaire de S3 sans borne',
+    remplacements: [['  await appelDeLaLecture((signal) => s3.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: fileBytes, ContentType: "application/pdf" }), { abortSignal: signal }), finLecture)\n',
+      '  await s3.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: fileBytes, ContentType: "application/pdf" }))\n']] as [string, string][],
+    scenario: `${APPEL_DE_LA_LECTURE_SANS_REPONSE} — S3, le dépôt temporaire d’un PDF`,
+  },
+  {
+    slug: 'extract-piece', quoi: 'l’abandon d’un appel dit en anglais, sans la phrase de la lecture',
+    remplacements: [['    if (e instanceof AppelSansReponse) throw new ErreurDeLaLecture(LECTURE_SANS_REPONSE)\n', '']] as [string, string][],
+    scenario: `${APPEL_DE_LA_LECTURE_SANS_REPONSE} — Textract, une image`,
   },
   // extract-piece-1#2 (relecture adverse du 26/12/2026) : le service d'authentification en panne pris pour un jeton refusé.
   ...(['extract-piece', 'taux-change-bce'] as const).map((slug) => ({
