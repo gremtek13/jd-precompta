@@ -1,6 +1,7 @@
 import type { PlanComptable } from './planComptable'
 // Le TYPE seul : lib/sortieDImmobilisation.ts importe ce module, et une valeur tirée d'elle ici ferait un cycle à l'exécution.
 import type { SortiesDuRegistre } from './sortieDImmobilisation'
+import { BIEN_REPRIS_APRES_LA_VALIDATION_PREVU } from './bienReprisApresLaValidationDrapeau'
 import { anneeDe, formatDate, jourDe, moisDe } from './format'
 import { montantRetenu } from './montantRetenu'
 import { lireLaSaisie, PRIX_SIGNE } from './saisieDecimale'
@@ -67,6 +68,24 @@ export function cumulRepris(bien: Pick<Immobilisation, 'cumul_repris' | 'cumul_r
 /** Le jour auquel le cumul repris d'un bien s'arrête : le 31 décembre qui précède l'année de l'ouverture du dossier — celui
  *  de l'ancien tableau d'amortissement, et le seul sur lequel `ecrire_dotation_amortissement` écrit. */
 export const dateDuCumulRepris = (ouverture: string) => `${anneeDe(ouverture) - 1}-12-31`
+
+/** LE CUMUL D'UN BIEN OUBLIÉ À LA REPRISE (BIENREPRIS2-Q1 (B)), le jumeau de `cumul_repris_apres_la_validation` (la préparée
+ *  n° 142) : arrêté APRÈS le 31 décembre qui précède l'ouverture du dossier, à un 31 décembre validé ou avant (`frontiere`, la
+ *  fin du dernier exercice validé). Faux sans ouverture, sans exercice validé ou sans date. La règle seule, sans le drapeau : ses
+ *  appelants le lisent. */
+export function cumulReprisApresLaValidation(cumulAu: string | null | undefined, ouverture: string | null, frontiere: string | null): boolean {
+  if (cumulAu == null || ouverture === null || frontiere === null) return false
+  return cumulAu > dateDuCumulRepris(ouverture) && cumulAu <= frontiere
+}
+
+/** Un exercice que le cumul repris d'un bien COUVRE — son 31 décembre au plus tard le jour du cumul — n'a pas de dotation à
+ *  compter : elle est dans le cumul. Le drapeau levé seulement (`BIEN_REPRIS_APRES_LA_VALIDATION_PREVU`) : la dotation d'un
+ *  exercice validé qu'un bien oublié à la reprise couvre ne s'écrit pas (`ecrire_dotation_amortissement` remplacée par la n° 142)
+ *  et la 2035 ne la compte pas ; pour un cumul d'hier, ces exercices précèdent l'ouverture (dans les comptes repris, jamais
+ *  validés). Baissé, rien : le calcul d'hier, la part du cumul répartie sur ces années. */
+export function dotationDansLeCumulRepris(bien: Pick<Immobilisation, 'cumul_repris' | 'cumul_repris_au'>, annee: number): boolean {
+  return BIEN_REPRIS_APRES_LA_VALIDATION_PREVU && cumulRepris(bien) !== null && `${annee}-12-31` <= bien.cumul_repris_au!
+}
 
 // L'amortissement cumulé au soir du jour de rang `rang`, en centimes : la valeur × les jours en service (le
 // jour de mise en service compris) ÷ (360 × la durée), le demi-centime vers le haut, plafonné à la valeur.
@@ -231,6 +250,8 @@ export function montantDeFactureDifferent(
 // fois. La base fait le même refus (`ecrire_dotation_amortissement`).
 export function dotationAEcrire(bien: BienAmortissable, annee: number, ouverture: string | null): number {
   if (ouverture && dateDeLaDotation(annee) < ouverture) return 0
+  // Le drapeau levé (BIENREPRIS2-Q1 (B)) : un exercice que le cumul repris couvre n'écrit rien, comme la base de la n° 142.
+  if (dotationDansLeCumulRepris(bien, annee)) return 0
   return dotationDeLExercice(bien, annee)
 }
 
@@ -299,8 +320,10 @@ export function refusDotation(
   presentes: readonly Pick<EcritureBrouillon, 'statut'>[],
   nature: Pick<NatureImmobilisation, 'compte_immobilisation'> | undefined,
   ouverture: string | null,
+  // La fin du dernier exercice validé : le cumul d'un bien oublié à la reprise s'y juge (BIENREPRIS2-Q1 (B)).
+  frontiere: string | null,
 ): string | null {
-  return refusDotationSelon(bien, annee, anneeCourante, presentes, nature, ouverture, dotationAEcrire(bien, annee, ouverture))
+  return refusDotationSelon(bien, annee, anneeCourante, presentes, nature, ouverture, dotationAEcrire(bien, annee, ouverture), frontiere)
 }
 
 // Les mêmes refus, la dotation à écrire donnée : celle d'un bien qui sort du registre est nulle (`dotationAEcrireAvecSortie`), et
@@ -313,11 +336,15 @@ function refusDotationSelon(
   nature: Pick<NatureImmobilisation, 'compte_immobilisation'> | undefined,
   ouverture: string | null,
   montant: number,
+  frontiere: string | null,
 ): string | null {
   if (annee > anneeCourante) return 'La dotation d’un exercice à venir ne s’écrit pas encore.'
   if (presentes.some((e) => e.statut !== 'proposee')) return `La dotation ${annee} de ce bien est validée : elle ne se remplace plus.`
   if (montant > 0) {
-    const cumul = refusDuCumulRepris(bien, ouverture)
+    // Le cumul d'un bien oublié à la reprise, arrêté à un 31 décembre validé, est le départ du plan, le drapeau levé : la base de
+    // la n° 142 ne le refuse plus. Tout autre cumul daté d'un autre jour que celui d'hier, comme hier.
+    const cumul = BIEN_REPRIS_APRES_LA_VALIDATION_PREVU && cumulReprisApresLaValidation(bien.cumul_repris_au, ouverture, frontiere)
+      ? null : refusDuCumulRepris(bien, ouverture)
     if (cumul) return cumul
     if (!bien.nature_id) return REFUS_DOTATION_SANS_NATURE
     if (!nature) return 'La nature de ce bien est introuvable.'
@@ -422,7 +449,7 @@ export function dotationsDuRegistre(
       const presentes = sesEcritures.filter((e) => anneeDe(e.date) === annee)
       const montant = dotationAEcrireAvecSortie(bien, annee, ouverture, sortieParBien.get(bien.id) ?? null)
       if (montant <= 0 && presentes.length === 0) continue
-      const refus = refusDotationSelon(bien, annee, anneeCourante, presentes, nature, ouverture, montant)
+      const refus = refusDotationSelon(bien, annee, anneeCourante, presentes, nature, ouverture, montant, frontiere)
       const attendues = montant <= 0 ? [] : nature ? ecritureDeLaDotation(bien, nature.compte_immobilisation, annee, ouverture, plan) : null
       let etat: EtatDotation
       if (presentes.length === 0) etat = 'a_ecrire'

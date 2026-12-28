@@ -5,11 +5,15 @@ import { supabase } from '../../lib/supabase'
 import { lireTout } from '../../lib/lectureComplete'
 import { anneeDe, aujourdHuiAParis, dateLocaleDe, formatDate, formatMoney } from '../../lib/format'
 import {
-  bienReprisSansPiece, compteAmortissement, dateDeLaDotation, dateDuCumulRepris, dotationDeLExercice, dotationsDuRegistre,
+  bienReprisSansPiece, compteAmortissement, dateDeLaDotation, dateDuCumulRepris, dotationDansLeCumulRepris, dotationDeLExercice, dotationsDuRegistre,
   dotationsEnDefaut, montantDeFactureDifferent, refusBien, refusBienRepris, refusNature, valeurSaisie,
   type DotationDuRegistre, type EtatDotation,
 } from '../../lib/amortissements'
-import { CUMUL_REPRIS_PREVU, champsDuCumulRepris, phraseDuCumulRepris, refusCumulRepris, refusDuCumulFige } from '../../lib/cumulRepris'
+import { CUMUL_REPRIS_PREVU, champsDuCumulRepris, phraseDuCumulRepris, refusCumulRepris, refusDuCumulFige, refusDuCumulReprisAu } from '../../lib/cumulRepris'
+import {
+  bienInscritApresLaValidation, ceQueFaitLInscriptionApresLaValidation, ceQueNeFaitPasLInscriptionApresLaValidation,
+  champsDuCumulApresLaValidation, dateDuCumulApresLaValidation, refusDuBienReprisApresLaValidation,
+} from '../../lib/bienReprisApresLaValidation'
 import { PHRASE_DE_L_INSCRIPTION_AU_REGISTRE } from '../../lib/inscriptionAuRegistre'
 import { phraseDesSubventionsDEquipement } from '../../lib/subventionsDEquipement'
 import { phraseDuLocalEtDuMateriel } from '../../lib/localEtMaterielProfessionnels'
@@ -590,6 +594,17 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
     return refusDeLaDateDAcquisition(id, origine.date_acquisition, dateAcquisition, partsDesBiens)
   }
 
+  // LE 31 DÉCEMBRE DU CUMUL D'UN BIEN INSCRIT APRÈS LA VALIDATION (BIENREPRIS2-Q1 (B)) : la fin du dernier exercice validé, le
+  // drapeau levé et un exercice validé ; nul sinon, le formulaire d'hier.
+  const cumulApresLaValidation = dateDuCumulApresLaValidation(ouverture, frontiere)
+
+  // La date du cumul que la fiche d'un bien écrit : celle qu'il porte, pour un bien inscrit après la validation — la n° 142 ne
+  // l'admet qu'à elle —, sinon le 31 décembre de la reprise, comme hier.
+  function champsDuCumulDeLaFiche(origine: Immobilisation, texte: string) {
+    return bienInscritApresLaValidation(origine, ouverture, frontiere)
+      ? champsDuCumulApresLaValidation(texte, origine.cumul_repris_au!) : champsDuCumulRepris(texte, ouverture)
+  }
+
   // CE QUE LA BASE REFUSERAIT D'UN BIEN REPRIS, au-delà de `refusBienRepris` : un bien acquis dans un exercice validé ne
   // s'inscrit plus au registre (`garder_bien_valide`) — les mots de la base. Puis, le drapeau levé, ce qu'elle refuserait de son
   // cumul repris (EXP58-Q5) : ses trois contraintes, puis sa garde (`garder_cumul_repris`), sur la saisie telle qu'elle part.
@@ -597,7 +612,13 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
     const refus = refusBienRepris(b, ouverture)
     if (refus) return refus
     const fige = dateFigee(b.dateAcquisition, anneesValidees)
-    if (fige) return `${fige} : un bien acquis dans cet exercice ne s’inscrit plus au registre.`
+    if (fige) {
+      // BIENREPRIS2-Q1 (B), le drapeau levé : un exercice validé, le bien s'inscrit encore, son cumul au dernier 31 décembre validé
+      // (la préparée n° 142) ; sans lui, le refus d'hier, aux mots de la base.
+      if (cumulApresLaValidation === null) return `${fige} : un bien acquis dans cet exercice ne s’inscrit plus au registre.`
+      return refusDuBienReprisApresLaValidation(b, cumulApresLaValidation)
+        ?? refusDuCumulFige(null, champsDuCumulApresLaValidation(b.cumulRepris, cumulApresLaValidation), anneesValidees)
+    }
     if (!CUMUL_REPRIS_PREVU) return null
     return refusCumulRepris(b, ouverture) ?? refusDuCumulFige(null, champsDuCumulRepris(b.cumulRepris, ouverture), anneesValidees)
   }
@@ -616,7 +637,9 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
   function refusDuCumulDeLaFiche(id: string, b: BienEnEdition): string | null {
     const origine = immobilisations.find((x) => x.id === id)
     if (!origine || !cumulDansLaFiche(origine, b)) return null
-    return refusCumulRepris(b, ouverture) ?? refusDuCumulFige(origine, champsDuCumulRepris(b.cumulRepris, ouverture), anneesValidees)
+    const refus = bienInscritApresLaValidation(origine, ouverture, frontiere)
+      ? refusDuCumulReprisAu(b, origine.cumul_repris_au!) : refusCumulRepris(b, ouverture)
+    return refus ?? refusDuCumulFige(origine, champsDuCumulDeLaFiche(origine, b.cumulRepris), anneesValidees)
   }
 
   // INSCRIRE UN BIEN REPRIS, SANS PIÈCE (IMMO-Q2) : un bien acquis avant l'ouverture, que la balance reprise porte. Rien
@@ -643,7 +666,9 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
         date_mise_en_service: bienRepris.dateMiseEnService || null,
         duree_annees: Number(bienRepris.duree),
         // Le drapeau baissé, aucune des deux colonnes : elles n'existent pas encore, et l'insertion entière serait refusée.
-        ...(CUMUL_REPRIS_PREVU ? champsDuCumulRepris(bienRepris.cumulRepris, ouverture) : {}),
+        // Un exercice validé, le drapeau de la n° 142 levé : le cumul au dernier 31 décembre validé (BIENREPRIS2-Q1 (B)).
+        ...(cumulApresLaValidation !== null ? champsDuCumulApresLaValidation(bienRepris.cumulRepris, cumulApresLaValidation)
+          : CUMUL_REPRIS_PREVU ? champsDuCumulRepris(bienRepris.cumulRepris, ouverture) : {}),
       })
       if (erreurInscription) {
         // Partie sans réponse (relecture adverse du 12/12/2026), le bien a pu s'inscrire : sans pièce, rien n'en refuse un second en
@@ -722,7 +747,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
         duree_annees: Number(b.duree),
         // Le cumul repris, quand la fiche le montre (le champ vide le retire) ; sinon rien de lui ne part — le drapeau baissé,
         // les colonnes n'existent pas encore.
-        ...(avecCumul ? champsDuCumulRepris(b.cumulRepris, ouverture) : {}),
+        ...(avecCumul ? champsDuCumulDeLaFiche(origine, b.cumulRepris) : {}),
       }).eq('id', origine.id).eq('libelle', origine.libelle).eq('valeur', origine.valeur)
         .eq('date_acquisition', origine.date_acquisition).eq('duree_annees', origine.duree_annees)
       requete = origine.nature_id == null ? requete.is('nature_id', null) : requete.eq('nature_id', origine.nature_id)
@@ -1040,8 +1065,25 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
                   <ChampNombre regles={ENTIER_POSITIF} value={bienRepris.duree} onChange={(e) => setBienRepris({ ...bienRepris, duree: e.target.value })} />
                 </label>
               </div>
+              {/* UN EXERCICE VALIDÉ (BIENREPRIS2-Q1 (B)), le drapeau de la n° 142 levé : le cumul au dernier 31 décembre validé,
+                  obligatoire, et ce que l'inscription fait et ne fait pas, dit avant le clic. */}
+              {cumulApresLaValidation !== null && ouverture !== null && (
+                <>
+                  <div className="field-row">
+                    <label className="field">
+                      Amortissements cumulés au {formatDate(cumulApresLaValidation)}
+                      <ChampNombre
+                        regles={MONTANT_POSITIF} value={bienRepris.cumulRepris} placeholder="Obligatoire"
+                        onChange={(e) => setBienRepris({ ...bienRepris, cumulRepris: e.target.value })}
+                      />
+                    </label>
+                  </div>
+                  <p className="muted" data-bien-repris-apres-la-validation>{ceQueFaitLInscriptionApresLaValidation(cumulApresLaValidation)}</p>
+                  <p className="muted">{ceQueNeFaitPasLInscriptionApresLaValidation(ouverture, cumulApresLaValidation)}</p>
+                </>
+              )}
               {/* LE CUMUL REPRIS (EXP58-Q5), derrière son drapeau : celui de l'ancien tableau, au 31 décembre de la reprise. */}
-              {CUMUL_REPRIS_PREVU && (
+              {CUMUL_REPRIS_PREVU && cumulApresLaValidation === null && (
                 <>
                   <div className="field-row">
                     <label className="field">
@@ -1239,8 +1281,9 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
                       </td>
                       <td data-libelle="Durée" style={{ whiteSpace: 'nowrap' }}>{i.duree_annees} an{i.duree_annees > 1 ? 's' : ''}</td>
                       {/* Un bien sorti (conception 63) : la dotation de la 2035, arrêtée à la veille de sa sortie, nulle ensuite. */}
-                      <td data-libelle={`Dotation ${exerciceAffiche}`} style={{ fontVariantNumeric: 'tabular-nums' }}>{formatMoney(sortieDuBien(i.id)
-                        ? dotationDeLExerciceAvecSortie(i, exerciceAffiche, sortieDuBien(i.id)!.date_sortie) : dotationDeLExercice(i, exerciceAffiche))}</td>
+                      <td data-libelle={`Dotation ${exerciceAffiche}`} style={{ fontVariantNumeric: 'tabular-nums' }}>{formatMoney(
+                        dotationDansLeCumulRepris(i, exerciceAffiche) ? 0 : sortieDuBien(i.id)
+                          ? dotationDeLExerciceAvecSortie(i, exerciceAffiche, sortieDuBien(i.id)!.date_sortie) : dotationDeLExercice(i, exerciceAffiche))}</td>
                       <td className="td-boutons">
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center' }}>
                           <button className="btn btn-outline btn-sm" aria-expanded={plansOuverts.has(i.id)} onClick={() => basculerPlan(i.id)}>
@@ -1317,7 +1360,8 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
                                   </label>
                                 </div>
                                 {ouverture && <p className="muted">{phraseDuCumulRepris(ouverture)}</p>}
-                                {ouverture && i.cumul_repris_au != null && i.cumul_repris_au !== dateDuCumulRepris(ouverture) && (
+                                {ouverture && i.cumul_repris_au != null && i.cumul_repris_au !== dateDuCumulRepris(ouverture)
+                                  && !bienInscritApresLaValidation(i, ouverture, frontiere) && (
                                   <p className="muted">
                                     Ce cumul est daté du {formatDate(i.cumul_repris_au)} : l’ouverture du dossier en demande un
                                     au {formatDate(dateDuCumulRepris(ouverture))}, et aucune dotation ne s’écrit sur lui. Enregistré,
