@@ -140,7 +140,12 @@ export function alignerMontantsSurBanque(montants: MontantsPiece, montantBanque:
     ? montants.montant_tva / montants.montant_ttc
     : null
   if (proportionTva == null) {
-    return { montant_ht: montants.montant_ht, montant_tva: montants.montant_tva, montant_ttc: ttc }
+    // LA TVA NON LUE (rapprochement-moteur#2, relecture du 26/12/2026) : un HT égal au TTC au centime — une pièce sans TVA dont
+    // seule la TVA manque — suit le TTC aligné ; gardé, il restait au-dessus du TTC qui baisse, et la 2035 d'un redevable, qui
+    // retient le HT, comptait l'ancien montant. Un HT qui diffère du TTC reste celui du document : rien ne dit sa TVA.
+    const htEgalAuTtc = montants.montant_ht != null && montants.montant_ttc != null
+      && Math.round(montants.montant_ht * 100) === Math.round(montants.montant_ttc * 100)
+    return { montant_ht: htEgalAuTtc ? ttc : montants.montant_ht, montant_tva: montants.montant_tva, montant_ttc: ttc }
   }
   const tva = Math.round(ttc * proportionTva * 100) / 100
   return { montant_ht: Math.round((ttc - tva) * 100) / 100, montant_tva: tva, montant_ttc: ttc }
