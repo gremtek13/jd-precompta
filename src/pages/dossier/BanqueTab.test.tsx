@@ -9418,6 +9418,35 @@ describe('OFX-COUV-Q1 — le relevé OFX contrôlé par l’enchaînement, ou pa
     await waitFor(() => expect(lot()).toHaveLength(1))
     expect(controles()).toHaveLength(0)
   })
+
+  // IMPORT-FUTUR-Q3 (A), tranchée le 28/12/2026 : la règle d'IMPORT-FUTUR-Q2 (A) pour un OFX. Exporté le 20/12 au solde comptable
+  // imprimé au 31/12 (fictif), il se contrôlait jusqu'au 30 ; ramené au jour de l'import, il s'arrête à la veille, dit avant le clic.
+  it('levé : un solde comptable daté après aujourd’hui est ramené au jour de l’import, dit avant le clic, le contrôle gardé à la veille', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2026-12-20T10:00:00Z'))
+      reinitialiser()
+      drapeauDeLOfx.leve = true
+      drapeauDeLaCouverture.leve = true
+      faux.controlesReleves = [{ ...OCTOBRE, id: 'controle-novembre', source_fichier: 'releve-novembre.csv', periode_debut: '2026-11-01',
+        periode_fin: '2026-11-30', created_at: '2026-12-02T10:00:00Z' }]
+      rendre()
+      const bouton = await deposer(OFX.replace('<DTSERVER>20261205', '<DTSERVER>20261220')
+        .replace('<DTSTART>20261101<DTEND>20261130', '<DTSTART>20261201<DTEND>20261231')
+        .replace('<DTPOSTED>20261103', '<DTPOSTED>20261203').replace('<DTPOSTED>20261105', '<DTPOSTED>20261205')
+        .replace('<DTASOF>20261130', '<DTASOF>20261231'), 'export-decembre.ofx')
+      expect(screen.getByTestId('solde-au-jour-de-l-import').textContent).toBe('Le solde comptable du fichier est daté du 31/12/2026, '
+        + 'après aujourd’hui (20/12/2026) : il est tenu pour celui d’aujourd’hui, et le contrôle s’arrête à aujourd’hui au plus tard. '
+        + 'Les jours qui suivent attendent le relevé suivant.')
+      expect(screen.getByText(/Le solde comptable est celui du 20\/12\/2026 : rien ne dit que la banque avait clos ce jour/)).toBeTruthy()
+      await act(async () => { bouton.click() })
+      await waitFor(() => expect(controles()).toHaveLength(1))
+      expect(controles()[0]).toMatchObject({ solde_initial: 1000, solde_final: 1204.8, coherent: true, periode_debut: '2026-12-01',
+        periode_fin: '2026-12-19', convention_du_solde: 'matin' })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 // OFXJOUR-Q1 (B), tranchée le 25/12/2026 (lib/jourLaisseOuvertDeLOfx.ts) : un OFX téléchargé le dernier jour d'un mois se contrôle

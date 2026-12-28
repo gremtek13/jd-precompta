@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU, controleDeLOfx, jourDeLaJonction, ouvertureDeLOfx, phraseDeLOuverture, phraseDesOperationsDeLaJonction,
+  CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU, controleDeLOfx, jourDeLaJonction, ofxAuJourDeLImport, ouvertureDeLOfx, ouvertureDeLOfxAuJourDeLImport,
+  phraseDeLOuverture, phraseDesOperationsDeLaJonction, phraseDuSoldeDeLOfxAuJourDeLImport,
   phraseDuSoldeSaisi, REFUS_OUVERTURE_ILLISIBLE, REFUS_SANS_OUVERTURE, refusDeLOuverture, sansLesOperationsDeLaJonction, type ControleVoisin,
   type OfxAControler,
 } from './controleDeLOfxParLEnchainement'
@@ -226,5 +227,71 @@ describe('la question du solde d’ouverture : sa réponse, ses refus avant le c
     expect(refusDeLOuverture(sans, DECEMBRE, null)).toBeNull()
     expect(controleDeLOfx(sans, DECEMBRE, { choix: 'saisi', texte: '1' })).toBeNull()
     expect(controleDeLOfx(null, DECEMBRE, null)).toBeNull()
+  })
+})
+
+// IMPORT-FUTUR-Q3 (A), tranchée par le cabinet le 28/12/2026 : la règle d'IMPORT-FUTUR-Q2 (A) pour un OFX. Un export du 20/12 dont le
+// solde comptable est daté du 31/12 (fictif : aucun cas constaté) se contrôlait jusqu'au 30 — dix jours à venir tenus pour couverts.
+// Le jour est toujours donné, jamais lu à l'horloge de la machine.
+describe('ofxAuJourDeLImport — le solde comptable daté après le jour de l’import', () => {
+  const LE_20 = '2026-12-20'
+  // 1 000 − 45,20 + 250 − 20 = 1 184,80 € : le solde du jour de l'export, imprimé au 31/12.
+  const EXPORT_DU_20: OfxAControler = { ...DECEMBRE, serveur: LE_20, solde: { date: '2026-12-31', montant: 1184.8 },
+    operations: [...DECEMBRE.operations, { date: LE_20, montant: -20 }] }
+
+  it('le défaut, sans le ramènement : le contrôle allait jusqu’au 30/12, après aujourd’hui', () => {
+    expect(ouvertureDeLOfx(EXPORT_DU_20, [NOVEMBRE], 'export.ofx')).toMatchObject({ controle: { dateFinale: '2026-12-30' }, jourNonClos: '2026-12-31' })
+  })
+
+  it('ramené au jour de l’import, son montant gardé : le contrôle s’arrête à la veille, aujourd’hui n’étant pas clos', () => {
+    const r = ofxAuJourDeLImport(EXPORT_DU_20, LE_20)
+    expect(r.ramene).toEqual({ imprime: '2026-12-31', jour: LE_20 })
+    expect(r.sansControle).toBeNull()
+    expect(r.ofx).toEqual({ ...EXPORT_DU_20, solde: { date: LE_20, montant: 1184.8 } })
+    // 1 184,80 € au 20, moins les −20,00 € de ce jour : 1 204,80 € au soir du 19, que 1 000 − 45,20 + 250 retrouve.
+    const o = ouvertureDeLOfxAuJourDeLImport(r, [NOVEMBRE], 'export.ofx')
+    expect(o).toMatchObject({ etat: 'par_l_enchainement', jourNonClos: LE_20,
+      controle: { dateInitiale: '2026-12-01', dateFinale: '2026-12-19', soldeFinal: 1204.8, coherent: true } })
+    expect(lisible(phraseDeLOuverture(o))).toContain('Le solde comptable est celui du 20/12/2026 : rien ne dit que la banque avait clos ce jour')
+    expect(phraseDuSoldeDeLOfxAuJourDeLImport(r)).toBe('Le solde comptable du fichier est daté du 31/12/2026, après aujourd’hui (20/12/2026) : '
+      + 'il est tenu pour celui d’aujourd’hui, et le contrôle s’arrête à aujourd’hui au plus tard. Les jours qui suivent attendent le relevé suivant.')
+  })
+
+  it('une réponse de la banque datée après aujourd’hui ne clôt pas le jour de l’import', () => {
+    const r = ofxAuJourDeLImport({ ...EXPORT_DU_20, serveur: '2026-12-21' }, LE_20)
+    expect(r.ofx.serveur).toBe(LE_20)
+    expect(ouvertureDeLOfxAuJourDeLImport(r, [NOVEMBRE], 'export.ofx')).toMatchObject({ jourNonClos: LE_20, controle: { dateFinale: '2026-12-19' } })
+    // Sans DTSERVER, le doute de toujours : nul, il reste nul.
+    expect(ofxAuJourDeLImport({ ...EXPORT_DU_20, serveur: null }, LE_20).ofx.serveur).toBeNull()
+  })
+
+  it('le solde saisi à la question se contrôle aussi jusqu’à la veille du jour de l’import', () => {
+    const r = ofxAuJourDeLImport(EXPORT_DU_20, LE_20)
+    const o = ouvertureDeLOfxAuJourDeLImport(r, [], 'export.ofx')
+    expect(o).toMatchObject({ etat: 'a_demander', jour: '2026-12-01', jourNonClos: LE_20 })
+    expect(controleDeLOfx(o, r.ofx, { choix: 'saisi', texte: '1 000,00' })?.controle)
+      .toMatchObject({ dateFinale: '2026-12-19', soldeFinal: 1204.8, coherent: true })
+  })
+
+  it('rien ne change d’un solde daté d’aujourd’hui ou d’avant, ni sans solde comptable', () => {
+    for (const date of [LE_20, '2026-12-19']) {
+      const fichier = { ...EXPORT_DU_20, solde: { date, montant: 1184.8 }, serveur: '2026-12-21' }
+      expect(ofxAuJourDeLImport(fichier, LE_20)).toEqual({ ofx: fichier, ramene: null, sansControle: null })
+    }
+    const sansSolde = { ...EXPORT_DU_20, solde: null }
+    expect(ofxAuJourDeLImport(sansSolde, LE_20)).toEqual({ ofx: sansSolde, ramene: null, sansControle: null })
+    expect(phraseDuSoldeDeLOfxAuJourDeLImport({ ramene: null })).toBeNull()
+  })
+
+  it('la liste commence après aujourd’hui : aucune période n’est passée, rien ne se contrôle, et la raison le dit', () => {
+    const avance: OfxAControler = { debut: '2026-12-21', fin: '2026-12-31', serveur: LE_20, solde: { date: '2026-12-31', montant: 1000 }, operations: [] }
+    const r = ofxAuJourDeLImport(avance, LE_20)
+    expect(r.ofx.solde).toBeNull()
+    expect(r.ramene).toBeNull()
+    const o = ouvertureDeLOfxAuJourDeLImport(r, [NOVEMBRE], 'avance.ofx')
+    expect(o).toEqual({ etat: 'sans_objet', raison: 'La liste d’opérations du fichier commence le 21/12/2026 et son solde comptable est daté du '
+      + '31/12/2026, après aujourd’hui (20/12/2026) : aucune période de ce relevé n’est encore passée. Le relevé s’importe sans contrôle de '
+      + 'son arithmétique, et aucun de ses jours ne compte comme couvert.' })
+    expect(controleDeLOfx(o, r.ofx, { choix: 'saisi', texte: '1000' })).toBeNull()
   })
 })

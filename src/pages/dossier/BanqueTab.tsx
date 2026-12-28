@@ -70,9 +70,9 @@ import { JOUR_LAISSE_OUVERT_DIT_PREVU } from '../../lib/jourLaisseOuvertDrapeau'
 import { PHRASE_DES_CONTROLES_NON_LUS, phraseDesRelevesControlesAtteints, relevesControlesAtteints } from '../../lib/importDansUnMoisCouvert'
 import { joursSansReleve, joursSansReleveAvant, phraseDesJoursSansReleve, phraseDuJourLaisseOuvert } from '../../lib/jourLaisseOuvertDeLOfx'
 import {
-  CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU, controleDeLOfx, ouvertureDeLOfx, phraseDeLOuverture, phraseDesOperationsDeLaJonction, phraseDuSoldeSaisi,
+  CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU, controleDeLOfx, ofxAuJourDeLImport, ouvertureDeLOfxAuJourDeLImport, phraseDeLOuverture, phraseDesOperationsDeLaJonction, phraseDuSoldeSaisi,
   refusDeLOuverture, sansLesOperationsDeLaJonction,
-  type OfxAControler, type ReponseDeLOuverture,
+  phraseDuSoldeDeLOfxAuJourDeLImport, type OfxAuJourDeLImport, type ReponseDeLOuverture,
 } from '../../lib/controleDeLOfxParLEnchainement'
 import { QuestionDeLOuvertureDeLOfx } from './QuestionDeLOuvertureDeLOfx'
 import { REMEDE_DU_RELEVE_PREVU } from '../../lib/remedeDuReleve'
@@ -3913,17 +3913,20 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   // Drapeau baissé, tout est nul : l'import d'un OFX d'hier, à l'octet (aucun contrôle, aucune question). Jugé AVANT le partage du
   // fichier : enchaîné « veille au soir », les opérations du jour de jonction ne s'importent pas (OFXV-Q1 (A)), et le partage, la
   // part qui entre et l'import ne voient que `operationsDuFichier`.
-  const ofxAControler = useMemo<OfxAControler | null>(() => (CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU && ofxQif && ofxQif.format !== 'qif'
-    && interpretation ? {
+  // IMPORT-FUTUR-Q3 (A), tranchée le 28/12/2026 : le solde comptable daté après aujourd'hui est ramené au jour de l'import, comme
+  // celui d'un CSV (`ofxAuJourDeLImport`) ; tout ce qui suit lit le fichier ramené, et l'aperçu le dit avant le clic.
+  const ofxAuJour = useMemo<OfxAuJourDeLImport | null>(() => (CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU && ofxQif && ofxQif.format !== 'qif'
+    && interpretation ? ofxAuJourDeLImport({
       debut: ofxQif.periodeDeLaListe?.debut ?? null,
       fin: ofxQif.periodeDeLaListe?.fin ?? null,
       serveur: ofxQif.periodeDeLaListe?.serveur ?? null,
       solde: ofxQif.soldeAnnonce?.nature === 'comptable' ? { date: ofxQif.soldeAnnonce.date, montant: ofxQif.soldeAnnonce.montant } : null,
       operations: interpretation.operations,
-    } : null), [ofxQif, interpretation])
+    }, jourDeParis) : null), [ofxQif, interpretation, jourDeParis])
+  const ofxAControler = ofxAuJour?.ofx ?? null
   // Le compte du relevé d'abord (`compteConnu`, plus haut).
-  const ouvertureOfx = useMemo(() => (ofxAControler && compteConnu ? ouvertureDeLOfx(ofxAControler, controlesDuCompte, nomDuCsv) : null),
-    [ofxAControler, compteConnu, controlesDuCompte, nomDuCsv])
+  const ouvertureOfx = useMemo(() => (ofxAuJour && compteConnu ? ouvertureDeLOfxAuJourDeLImport(ofxAuJour, controlesDuCompte, nomDuCsv) : null),
+    [ofxAuJour, compteConnu, controlesDuCompte, nomDuCsv])
   const operationsDuFichier = useMemo(() => (interpretation ? sansLesOperationsDeLaJonction(interpretation.operations, ouvertureOfx) : null),
     [interpretation, ouvertureOfx])
   // Avant l'import : ce qui s'importerait vraiment (le relevé en base retiré, par multiplicité), et les relevés déjà
@@ -4471,6 +4474,10 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
             {encodage !== null && UTF16_ANNONCE[encodage] && ` ${UTF16_ANNONCE[encodage]}`}
           </p>
           {phraseDuSoldeAnnonce(ofxQif.soldeAnnonce) && <p className="muted">{phraseDuSoldeAnnonce(ofxQif.soldeAnnonce)}</p>}
+          {/* Un solde comptable daté après aujourd'hui : ramené au jour de l'import, comme celui d'un CSV (IMPORT-FUTUR-Q3 (A)). */}
+          {ofxAuJour !== null && phraseDuSoldeDeLOfxAuJourDeLImport(ofxAuJour) !== null && (
+            <p style={AVERTISSEMENT} data-testid="solde-au-jour-de-l-import">{phraseDuSoldeDeLOfxAuJourDeLImport(ofxAuJour)}</p>
+          )}
           {ouvertureOfxDite !== null && phraseDeLOuverture(ouvertureOfxDite) !== null && (
             <p style={ouvertureOfxDite.etat === 'par_l_enchainement' && ouvertureOfxDite.controle.coherent ? undefined : AVERTISSEMENT}
               className={ouvertureOfxDite.etat === 'par_l_enchainement' && ouvertureOfxDite.controle.coherent ? 'muted' : undefined}>
