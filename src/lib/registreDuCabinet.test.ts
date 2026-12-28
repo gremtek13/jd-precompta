@@ -189,7 +189,7 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   ['src/lib/paiementsAssuranceMaladieLecture.ts', 5, VOIX_CLIENT],
   ['src/lib/paiementsAssuranceMaladieVue.ts', 24, VOIX_CLIENT],
   ['src/lib/parametresFacturationVue.ts', 20, VOIX_CLIENT],
-  ['src/lib/piecesJointesEcarteesClient.ts', 24, VOIX_CLIENT], // 24 depuis PATIENT-DOC-Q1 (A) : la consigne du numéro de sécurité sociale lu
+  ['src/lib/piecesJointesEcarteesClient.ts', 25, VOIX_CLIENT], // 24 depuis PATIENT-DOC-Q1 (A) : la consigne du numéro de sécurité sociale lu ; 25 depuis mes-pieces-liste#1, le bordereau sans renvoi
   ['src/lib/previsionsPubliees.ts', 21, VOIX_CLIENT],
   ['src/lib/previsionsPublieesLecture.ts', 5, VOIX_CLIENT],
   ['src/lib/projectionDeLaSimulation.ts', 15, VOIX_CLIENT], // deux de plus le 27/12/2026 : les phrases de la borne de SIM-MOIS-Q1 ; quatre de plus le 25/12/2026 : les deux phrases de SIM-COUV-Q2 (A et B) ; trois de plus le 24/12/2026 : la phrase de l'attente du relevé (SIM-COUV-Q1) ; deux de plus, celle du dossier sans relevé contrôlé

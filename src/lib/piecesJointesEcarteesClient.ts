@@ -148,8 +148,13 @@ export function ouRenvoyer(adresse: string | null): string {
  * la sienne, et une phrase commune dit où. Un format refusé peut n'avoir jamais été une pièce : il n'a rien à faire. Et la
  * liste garde 90 jours sans savoir s'il a renvoyé depuis : la dernière phrase le dit. `adresse` est celle que « Mes pièces »
  * a lue pour la société affichée, ou null (voir `ouRenvoyer`) : le paramètre n'a pas de valeur par défaut.
+ * `renvoi` : ce que `renvoiAMaBanque` décide pour la société affichée (lib/consigneDuBordereau.ts), sans défaut — le renvoi à la
+ * section « Facturé à l'assurance maladie » de « Ma banque » ne se dit qu'au client qui la voit (mes-pieces-liste#1, relecture
+ * adverse du 26/12/2026), comme la consigne du bordereau sous le dépôt ; sans lui, les mots de `LIGNE_DU_BORDEREAU_SANS_MA_BANQUE`.
  */
-export function ceQueTuPeuxFaire(toutes: readonly Pick<PieceJointeEcarteeDuClient, 'raison'>[], adresse: string | null): string[] {
+export function ceQueTuPeuxFaire(
+  toutes: readonly Pick<PieceJointeEcarteeDuClient, 'raison'>[], adresse: string | null, renvoi: boolean,
+): string[] {
   // Le bordereau de télétransmission (BOR6) ne se renvoie pas : il porte des noms de patients. Sa phrase vient après celles
   // des pièces jointes à renvoyer, qui ne le comptent pas.
   const bordereaux = toutes.filter((l) => l.raison === 'bordereau').length
@@ -185,8 +190,11 @@ export function ceQueTuPeuxFaire(toutes: readonly Pick<PieceJointeEcarteeDuClien
       ? (bordereaux === 1 ? 'Elle a la forme d’un bordereau de télétransmission' : 'Elles ont la forme d’un bordereau de télétransmission')
       : (bordereaux === 1 ? 'Celle qui a la forme d’un bordereau de télétransmission' : 'Celles qui ont la forme d’un bordereau de télétransmission')
     const ne = bordereaux === 1 ? 'ne la renvoie pas par e-mail, elle porte' : 'ne les renvoie pas par e-mail, elles portent'
-    phrases.push(`${debut} : ${ne} des noms de patients. Pour en importer les totaux, ouvre « Ma banque », section « Facturé à `
-      + 'l’assurance maladie » : le fichier y est lu sur ton appareil sans être envoyé ; ou remets-le à ton cabinet de la main à la main. '
+    const importer = renvoi
+      ? 'Pour en importer les totaux, ouvre « Ma banque », section « Facturé à l’assurance maladie » : le fichier y est lu sur ton '
+        + 'appareil sans être envoyé ; ou remets-le à ton cabinet de la main à la main.'
+      : 'Pour en importer les totaux, remets-le à ton cabinet de la main à la main, ou demande-lui d’ouvrir « Ma banque ».'
+    phrases.push(`${debut} : ${ne} des noms de patients. ${importer} `
       // La consigne aux clients (BOR6T-Q1 (A)) : une photo passerait par la lecture avant d'être refusée.
       + 'Un bordereau ne se photographie pas : enregistre-le en PDF depuis ton logiciel de télétransmission.')
   }

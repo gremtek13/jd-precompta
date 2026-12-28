@@ -26,7 +26,7 @@ const ligne = (o: Partial<PieceJointeEcarteeDuClient> = {}): PieceJointeEcarteeD
 const OU = 'dans « Déposer des fichiers », ci-dessus, ou par e-mail, à la même adresse'
 const BORNE = poids(TAILLE_MAX_PIECE)
 // Sans adresse lue (l'état d'avant la ligne 22.93, et celui d'une lecture ratée ou pas revenue) : « la même adresse ».
-const peutFaire = (lignes: readonly Pick<PieceJointeEcarteeDuClient, 'raison'>[]) => ceQueTuPeuxFaire(lignes, null)
+const peutFaire = (lignes: readonly Pick<PieceJointeEcarteeDuClient, 'raison'>[]) => ceQueTuPeuxFaire(lignes, null, true)
 // Une adresse fictive, de la forme que compose `adresseDeCollecte`.
 const ADRESSE = 'dossier-fictif-3f9a2c@precompta.jdarnis.fr'
 
@@ -219,25 +219,25 @@ describe('ce que le client peut faire : chaque raison garde sa consigne', () => 
     const ou = `dans « Déposer des fichiers », ci-dessus, ou par e-mail, à ${ADRESSE}`
     expect(ouRenvoyer(ADRESSE)).toBe(ou)
     expect(ouRenvoyer(null)).toBe(OU)
-    expect(ceQueTuPeuxFaire([ligne({ raison: 'taille' })], ADRESSE)).toEqual([
+    expect(ceQueTuPeuxFaire([ligne({ raison: 'taille' })], ADRESSE, true)).toEqual([
       `Pour qu’elle arrive, renvoie-la en PDF, JPEG, PNG ou CSV, un relevé bancaire aussi en OFX ou en QIF, et sous ${BORNE} — ${ou}.`, reste1,
     ])
-    expect(ceQueTuPeuxFaire([ligne({ raison: 'depot', octets: null }), ligne({ raison: 'depot' })], ADRESSE)).toEqual([
+    expect(ceQueTuPeuxFaire([ligne({ raison: 'depot', octets: null }), ligne({ raison: 'depot' })], ADRESSE, true)).toEqual([
       `Ce n’est pas de ton fait : renvoie-les telles quelles — ${ou}.`, resteN,
     ])
-    expect(ceQueTuPeuxFaire([ligne({ raison: 'vide', octets: 0 })], ADRESSE)).toEqual([
+    expect(ceQueTuPeuxFaire([ligne({ raison: 'vide', octets: 0 })], ADRESSE, true)).toEqual([
       `Vérifie ton fichier (qu’il s’ouvre et ne soit pas vide), puis renvoie-le — ${ou}.`, reste1,
     ])
     // Mêlées : la phrase commune, et elle seule, dit où.
-    const melees = ceQueTuPeuxFaire([ligne(), ligne({ raison: 'depot', octets: null })], ADRESSE)
+    const melees = ceQueTuPeuxFaire([ligne(), ligne({ raison: 'depot', octets: null })], ADRESSE, true)
     expect(melees).toContain(`Renvoie-les ${ou}.`)
     for (const cas of [[ligne()], [ligne(), ligne({ raison: 'depot' }), ligne({ raison: 'vide', octets: 0 })]]) {
-      const phrases = ceQueTuPeuxFaire(cas, ADRESSE)
+      const phrases = ceQueTuPeuxFaire(cas, ADRESSE, true)
       expect(phrases.join(' ').split(ADRESSE)).toHaveLength(2)
       expect(phrases.join(' ')).not.toContain('la même adresse')
     }
     // Sans adresse, rien n'est inventé : les phrases d'avant, au caractère près.
-    expect(ceQueTuPeuxFaire([ligne()], null).join(' ')).not.toMatch(/@/)
+    expect(ceQueTuPeuxFaire([ligne()], null, true).join(' ')).not.toMatch(/@/)
   })
 
   it('aucun texte montré au client ne parle comme le cabinet : ni onglet, ni « le client », ni vouvoiement', () => {
@@ -254,7 +254,7 @@ describe('ce que le client peut faire : chaque raison garde sa consigne', () => 
         ...Array.from({ length: d }, () => ligne({ raison: 'depot', octets: null })),
         ...Array.from({ length: v }, () => ligne({ raison: 'vide', octets: 0 })),
       ]
-      textes.push(...peutFaire(lignes), ...ceQueTuPeuxFaire(lignes, ADRESSE))
+      textes.push(...peutFaire(lignes), ...ceQueTuPeuxFaire(lignes, ADRESSE, true))
     }
     for (const texte of textes) expect(motsDuCabinet(texte), texte).toEqual([])
     // Le garde des ventes laisse passer « le client », qu'il réserve à l'ACHETEUR : ici, il n'y a pas d'acheteur, et le mot
@@ -381,7 +381,20 @@ describe('le bordereau de télétransmission (BOR6) : lu, dit, et jamais à renv
   it('seul : ni « renvoie », ni la liste qui ne sait pas — l’import dans « Ma banque », ou remis de la main à la main', () => {
     expect(peutFaire([BORDEREAU()])).toEqual([PHRASE_UNE])
     expect(peutFaire([BORDEREAU(), BORDEREAU()])[0]).toMatch(/^Elles ont la forme .* ne les renvoie pas par e-mail, elles portent/)
-    expect(ceQueTuPeuxFaire([BORDEREAU()], ADRESSE).join(' ')).not.toContain(ADRESSE)
+    expect(ceQueTuPeuxFaire([BORDEREAU()], ADRESSE, true).join(' ')).not.toContain(ADRESSE)
+  })
+
+  // MES-PIECES-LISTE#1 (relecture adverse du 26/12/2026) : sans le renvoi (`renvoiAMaBanque` faux), ni la section ni « ouvre ».
+  it('sans le renvoi à « Ma banque » : remis de la main à la main, ou « Ma banque » à demander, comme la consigne sous le dépôt', () => {
+    expect(ceQueTuPeuxFaire([BORDEREAU()], null, false)).toEqual([
+      'Elle a la forme d’un bordereau de télétransmission : ne la renvoie pas par e-mail, elle porte des noms de patients. '
+      + 'Pour en importer les totaux, remets-le à ton cabinet de la main à la main, ou demande-lui d’ouvrir « Ma banque ». '
+      + 'Un bordereau ne se photographie pas : enregistre-le en PDF depuis ton logiciel de télétransmission.',
+    ])
+    // Les autres raisons ne nomment jamais « Ma banque » : le renvoi ne les change pas.
+    const autres = [ligne({ raison: 'depot', octets: null }), ligne({ raison: 'taille' })]
+    expect(ceQueTuPeuxFaire(autres, ADRESSE, false)).toEqual(ceQueTuPeuxFaire(autres, ADRESSE, true))
+    expect(motsDuCabinet(ceQueTuPeuxFaire([BORDEREAU(), BORDEREAU()], null, false).join(' '))).toEqual([])
   })
 
   it('mêlé aux autres : leurs consignes d’abord, sans le compter, puis la sienne', () => {

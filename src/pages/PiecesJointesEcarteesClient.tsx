@@ -19,9 +19,12 @@ import type { PieceJointeEcarteeDuClient } from '../lib/types'
 // `adresse` : l'adresse de collecte du dossier affiché, lue par l'écran (ligne 22.93) — nulle tant qu'elle n'est pas revenue,
 // quand sa lecture a échoué ou que le dossier n'en a pas : la carte dit alors « la même adresse », comme avant. Obligatoire :
 // un appelant qui l'oublierait ne dirait jamais l'adresse, sans qu'aucun test ne le voie.
-export default function PiecesJointesEcarteesClient({ lecture, adresse }: {
+// `renvoi` : le renvoi à « Ma banque » que la consigne du bordereau décide pour la société affichée (`renvoiDuBordereau`,
+// ClientUpload) — obligatoire, faux tant que rien n'est relu (mes-pieces-liste#1).
+export default function PiecesJointesEcarteesClient({ lecture, adresse, renvoi }: {
   lecture: LectureComplete<PieceJointeEcarteeDuClient> | null
   adresse: string | null
+  renvoi: boolean
 }) {
   if (lecture === null) {
     return <p className="muted pieces-jointes-ecartees-attente" aria-busy="true">{ECARTEES_EN_LECTURE}</p>
@@ -51,7 +54,7 @@ export default function PiecesJointesEcarteesClient({ lecture, adresse }: {
             </li>
           ))}
         </ul>
-        {ceQueTuPeuxFaire(lecture.lignes, adresse).map((phrase) => <p key={phrase}>{typo(phrase)}</p>)}
+        {ceQueTuPeuxFaire(lecture.lignes, adresse, renvoi).map((phrase) => <p key={phrase}>{typo(phrase)}</p>)}
       </details>
     </section>
   )

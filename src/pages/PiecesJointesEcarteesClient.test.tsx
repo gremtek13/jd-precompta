@@ -20,14 +20,14 @@ const texte = () => (document.body.textContent ?? '').replace(/[ \t\r\n]+/g, ' '
 
 describe('la carte du client : l’attente, la lecture partielle, le vide, la liste', () => {
   it('avant la lecture, l’attente seule — ni compte, ni silence', () => {
-    render(<PiecesJointesEcarteesClient lecture={null} adresse={null} />)
+    render(<PiecesJointesEcarteesClient lecture={null} adresse={null} renvoi={true} />)
     const attente = screen.getByText(ECARTEES_EN_LECTURE)
     expect(attente.getAttribute('aria-busy')).toBe('true')
     expect(screen.queryByRole('heading')).toBeNull()
   })
 
   it('lue en partie ou refusée : le bandeau, dans ses mots, sans compte ni liste', () => {
-    render(<PiecesJointesEcarteesClient lecture={{ lignes: [ligne()], complete: false, motif: 'lecture refusée : Accès refusé à ce dossier.' }} adresse={null} />)
+    render(<PiecesJointesEcarteesClient lecture={{ lignes: [ligne()], complete: false, motif: 'lecture refusée : Accès refusé à ce dossier.' }} adresse={null} renvoi={true} />)
     // (L'apostrophe droite de « n'ont » est celle du bandeau partagé, BandeauLecturePartielle.)
     expect(texte()).toBe(typo('Les pièces jointes reçues par e-mail n\'ont pas pu être affichées en entier. Recharge la page : une pièce jointe reçue '
       + 'par e-mail et qui n’a pas pu être déposée peut ne pas être dite ici.'))
@@ -37,7 +37,7 @@ describe('la carte du client : l’attente, la lecture partielle, le vide, la li
   })
 
   it('lue en entier et vide : rien', () => {
-    const { container } = render(<PiecesJointesEcarteesClient lecture={lue([])} adresse={null} />)
+    const { container } = render(<PiecesJointesEcarteesClient lecture={lue([])} adresse={null} renvoi={true} />)
     expect(container.innerHTML).toBe('')
   })
 
@@ -46,7 +46,7 @@ describe('la carte du client : l’attente, la lecture partielle, le vide, la li
       ligne(),
       ligne({ jour: '2026-10-11', raison: 'depot', octets: null }),
       ligne({ jour: '2026-09-30', raison: 'vide', octets: 0 }),
-    ])} adresse={null} />)
+    ])} adresse={null} renvoi={true} />)
     expect(screen.getByRole('region', { name: 'Pièces jointes reçues par e-mail et non déposées' })).toBeTruthy()
     expect(screen.getByRole('heading').textContent).toBe('3 pièces jointes reçues par e-mail n’ont pas été déposées')
     expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
@@ -65,7 +65,7 @@ describe('la carte du client : l’attente, la lecture partielle, le vide, la li
   })
 
   it('un bordereau de télétransmission (BOR6) : sa raison dite, et l’import dans « Ma banque », jamais renvoyé par e-mail', () => {
-    render(<PiecesJointesEcarteesClient lecture={lue([ligne({ raison: 'bordereau', octets: 4120 })])} adresse={null} />)
+    render(<PiecesJointesEcarteesClient lecture={lue([ligne({ raison: 'bordereau', octets: 4120 })])} adresse={null} renvoi={true} />)
     expect(screen.getByRole('heading').textContent).toBe('1 pièce jointe reçue par e-mail n’a pas été déposée')
     expect(screen.getAllByRole('listitem').map((li) => li.textContent)[0])
       .toMatch(/^le 12\/10\/2026 — a la forme d’un bordereau de télétransmission, qui porte des noms de patients : il ne se dépose pas/)
@@ -77,8 +77,20 @@ describe('la carte du client : l’attente, la lecture partielle, le vide, la li
     expect(texte()).not.toMatch(/\bclients?\b/i)
   })
 
+  // MES-PIECES-LISTE#1 (relecture adverse du 26/12/2026) : le renvoi à « Ma banque » ne se dit qu'au client qui la voit (la règle
+  // de la consigne du bordereau, `renvoiAMaBanque`) ; sans lui, la carte nommait une section que ce client n'a pas.
+  it('un bordereau, sans le renvoi à « Ma banque » : remis de la main à la main, ou « Ma banque » à demander au cabinet', () => {
+    render(<PiecesJointesEcarteesClient lecture={lue([ligne({ raison: 'bordereau', octets: 4120 })])} adresse={null} renvoi={false} />)
+    expect(texte()).not.toContain('Facturé à')
+    expect(texte()).not.toContain(typo('ouvre « Ma banque »'))
+    expect(texte()).toContain(typo('ne la renvoie pas par e-mail, elle porte des noms de patients. Pour en importer les totaux, remets-le '
+      + 'à ton cabinet de la main à la main, ou demande-lui d’ouvrir « Ma banque ».'))
+    expect(texte()).toContain(typo('Un bordereau ne se photographie pas'))
+    expect(motsDuCabinet(texte())).toEqual([])
+  })
+
   it('une seule : au singulier, d’un bout à l’autre', () => {
-    render(<PiecesJointesEcarteesClient lecture={lue([ligne({ raison: 'taille', octets: 27_000_000 })])} adresse={null} />)
+    render(<PiecesJointesEcarteesClient lecture={lue([ligne({ raison: 'taille', octets: 27_000_000 })])} adresse={null} renvoi={true} />)
     expect(screen.getByRole('heading').textContent).toBe('1 pièce jointe reçue par e-mail n’a pas été déposée')
     expect(texte()).toContain('Reçue à l’adresse de collecte de ton dossier ces 90 derniers jours ; ton cabinet la voit aussi.')
     expect(texte()).toContain('le 12/10/2026 — au-delà des 20 Mo qu’une pièce peut peser (25,7 Mo)')
@@ -88,7 +100,7 @@ describe('la carte du client : l’attente, la lecture partielle, le vide, la li
   })
 
   it('deux pièces jointes d’un même jour, d’une même raison et d’un même poids restent deux lignes', () => {
-    render(<PiecesJointesEcarteesClient lecture={lue([ligne(), ligne()])} adresse={null} />)
+    render(<PiecesJointesEcarteesClient lecture={lue([ligne(), ligne()])} adresse={null} renvoi={true} />)
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
   })
 
@@ -96,26 +108,26 @@ describe('la carte du client : l’attente, la lecture partielle, le vide, la li
   // sinon — jamais une adresse devinée.
   it('avec l’adresse lue : « par e-mail, à <adresse> », et elle seule ; sans elle : « la même adresse »', () => {
     const adresse = 'dossier-fictif-3f9a2c@precompta.jdarnis.fr'
-    const { unmount } = render(<PiecesJointesEcarteesClient lecture={lue([ligne({ raison: 'taille', octets: 27_000_000 })])} adresse={adresse} />)
+    const { unmount } = render(<PiecesJointesEcarteesClient lecture={lue([ligne({ raison: 'taille', octets: 27_000_000 })])} adresse={adresse} renvoi={true} />)
     expect(texte()).toContain(`ou par e-mail, à ${adresse}.`)
     expect(texte()).not.toContain('la même adresse')
     expect(texte().split(adresse)).toHaveLength(2)
     expect(motsDuCabinet(texte())).toEqual([])
     unmount()
-    render(<PiecesJointesEcarteesClient lecture={lue([ligne({ raison: 'taille', octets: 27_000_000 })])} adresse={null} />)
+    render(<PiecesJointesEcarteesClient lecture={lue([ligne({ raison: 'taille', octets: 27_000_000 })])} adresse={null} renvoi={true} />)
     expect(texte()).toContain('ou par e-mail, à la même adresse.')
     expect(texte()).not.toMatch(/@/)
   })
 
   it('l’adresse ne change rien aux autres états : l’attente, le bandeau et le vide ne la disent pas', () => {
     const adresse = 'dossier-fictif-3f9a2c@precompta.jdarnis.fr'
-    const attente = render(<PiecesJointesEcarteesClient lecture={null} adresse={adresse} />)
+    const attente = render(<PiecesJointesEcarteesClient lecture={null} adresse={adresse} renvoi={true} />)
     expect(texte()).toBe(ECARTEES_EN_LECTURE)
     attente.unmount()
-    const partielle = render(<PiecesJointesEcarteesClient lecture={{ lignes: [], complete: false, motif: 'réponse illisible' }} adresse={adresse} />)
+    const partielle = render(<PiecesJointesEcarteesClient lecture={{ lignes: [], complete: false, motif: 'réponse illisible' }} adresse={adresse} renvoi={true} />)
     expect(texte()).not.toContain(adresse)
     partielle.unmount()
-    const { container } = render(<PiecesJointesEcarteesClient lecture={lue([])} adresse={adresse} />)
+    const { container } = render(<PiecesJointesEcarteesClient lecture={lue([])} adresse={adresse} renvoi={true} />)
     expect(container.innerHTML).toBe('')
   })
 })
