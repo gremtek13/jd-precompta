@@ -144,7 +144,8 @@ describe('le relevé au 31 décembre (512000)', () => {
       ligne({ id: 'm1', date: '2025-12-20', montant: 100, source_fichier: 'releve-chev.pdf' }),
       ligne({ id: 'm2', date: '2025-12-31', montant: -50, source_fichier: 'releve-chev.pdf' }),
       ligne({ id: 'm3', date: '2026-01-05', montant: 999, source_fichier: 'releve-chev.pdf' }),
-      ligne({ id: 'm4', date: '2025-12-21', montant: 7, source_fichier: 'un-autre.pdf' }),
+      // Hors de sa période : ne compte pas (couverture-relue#1 : la période, jamais le nom du fichier).
+      ligne({ id: 'm4', date: '2025-12-10', montant: 7, source_fichier: 'un-autre.pdf' }),
     ]
     const p = preuve('512000', 55000, { controlesReleves: [chevauche], lignes })
     expect(p.verdict).toBe('concorde')
@@ -209,18 +210,25 @@ describe('le relevé au 31 décembre (512000)', () => {
     expect(p.faits.filter((f) => f.cle === 'releve-ne-boucle-pas').map((f) => f.montantCentimes)).toEqual([100, -300])
   })
 
-  it('un relevé qui couvre le 31 décembre sans nom de fichier : ses mouvements ne se retrouvent pas', () => {
-    const p = preuve('512000', 0, { controlesReleves: [controleReleve({ source_fichier: null, periode_debut: '2025-12-15', periode_fin: '2026-01-14' })] })
-    expect(p.verdict).toBe('incomplete')
-    expect(cles(p)).toEqual(['releve-sans-fichier'])
+  it('un relevé qui couvre le 31 décembre sans nom de fichier : ses mouvements se retrouvent par sa période (couverture-relue#1)', () => {
+    const sansNom = controleReleve({ source_fichier: null, periode_debut: '2025-12-15', periode_fin: '2026-01-14', solde_initial: 0, solde_final: 30, somme_mouvements: 30 })
+    const lignes = [ligne({ date: '2025-12-20', montant: 10, source_fichier: 'autre.pdf' }), ligne({ date: '2026-01-02', montant: 20, source_fichier: null })]
+    const p = preuve('512000', 1000, { controlesReleves: [sansNom], lignes })
+    expect(p.verdict).toBe('concorde')
+    expect(cles(p)).toEqual([])
+    // Ses mouvements ne font plus la somme : son solde du 31 ne se calcule pas.
+    const sans = preuve('512000', 1000, { controlesReleves: [sansNom], lignes: lignes.slice(1) })
+    expect(sans.verdict).toBe('incomplete')
+    expect(cles(sans)).toEqual(['mouvements-modifies'])
   })
 
   it('un relevé qui finit le 31 décembre dont les mouvements ont changé : son solde final vaut toujours, et le fait se dit', () => {
     const p = preuve('512000', 103425, { controlesReleves: [decembre], lignes: [mouvementsDeDecembre[0]] })
     expect(p.verdict).toBe('concorde')
     expect(cles(p)).toEqual(['mouvements-modifies'])
-    // Sans nom de fichier, ses mouvements ne se cherchent pas : rien à en dire.
-    expect(preuve('512000', 103425, { controlesReleves: [{ ...decembre, source_fichier: null }] }).faits).toEqual([])
+    // Sans nom de fichier, ses mouvements se cherchent par la période : sans eux, le fait se dit aussi.
+    expect(cles(preuve('512000', 103425, { controlesReleves: [{ ...decembre, source_fichier: null }] }))).toEqual(['mouvements-modifies'])
+    expect(preuve('512000', 103425, { controlesReleves: [{ ...decembre, source_fichier: null }], lignes: mouvementsDeDecembre }).faits).toEqual([])
   })
 
   it('un relevé qui ne boucle pas ne prouve rien, et se dit avec son écart', () => {
