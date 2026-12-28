@@ -5,8 +5,6 @@ réfuter. Personne ne les a exécutés : chaque correction commence par le test 
 premiers groupes sont corrigés (HISTORIQUE.md, « 26/12/2026 — CENT RELECTEURS ADVERSES ») ; ceux-ci attendent le
 signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une ligne corrigée se retire d'ici.
 
-## Relevé : remède, rapprochement, règles, jumeaux
-
 ## Sauvegarde, restauration, suppression d'un dossier
 
 - **suppression-dossier#1** (important) — `src/lib/suppressionDossier.ts:260` — Une suppression de dossier que la base refuse ou coupe APRÈS que le stockage a été vidé se dit comme un simple échec à réessayer, sans dire que les fichiers sont déjà partis ; un réessai après une réponse perdue dit « rien n'a été supprimé »
