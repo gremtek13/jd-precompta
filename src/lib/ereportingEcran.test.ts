@@ -108,9 +108,49 @@ describe('les périodes d’un objet', () => {
 
   it('avant le premier régime confirmé, les périodes se proposent sous le statut d’aujourd’hui', () => {
     // Le régime ne commence qu’au 1er octobre, au bimestre : septembre se propose (au mois, pour un redevable trimestriel) ;
-    // octobre est dans le bimestre de septembre-octobre, qui a commencé AVANT le régime, et n’est donc d’aucune des deux listes.
+    // octobre est dans le bimestre de septembre-octobre, qui a commencé AVANT le régime : hier d’aucune des deux listes, il
+    // y entre à cheval (EREP-COUV-Q1 (A)), pour que ses jours ne disparaissent pas.
     const s = sources({ regimes: lu([regime({ depuis: '2027-10-01', frequence_transactions: 'bimestre' })]) })
-    expect(periodes('achats', s)).toEqual(['2027-11-01..2027-12-31', '2027-09-01..2027-09-30'])
+    expect(periodes('achats', s)).toEqual(['2027-11-01..2027-12-31', '2027-09-01..2027-10-31', '2027-09-01..2027-09-30'])
+  })
+
+  // EREP-COUV-Q1 (A) : le cas établi le 25/12/2026 — par décade, puis par mois à partir du 15 octobre. Hier, les jours du 21
+  // au 31 octobre n’étaient dans aucune période : la décade du 11 au 20 finit avant, le premier mois commence le 1er novembre.
+  const decadePuisMois = () => sources({
+    regimes: lu([
+      regime({ id: R1, depuis: '2026-01-01', frequence_transactions: 'decade', tva_periodicite: 'mensuelle' }),
+      regime({ id: R2, depuis: '2027-10-15' }),
+    ]),
+  })
+
+  it('la période de la nouvelle fréquence qui contient le jour du changement s’ajoute, et couvre les jours oubliés', () => {
+    const liste = periodes('achats', decadePuisMois())
+    expect(liste).toEqual([
+      '2027-11-01..2027-11-30', '2027-10-11..2027-10-20', '2027-10-01..2027-10-31', '2027-10-01..2027-10-10',
+      '2027-09-21..2027-09-30', '2027-09-11..2027-09-20', '2027-09-01..2027-09-10',
+    ])
+    // Chaque jour du 1er septembre au 30 novembre est dans au moins une période.
+    const bornes = liste.map((p) => p.split('..'))
+    for (let j = new Date('2027-09-01T00:00:00Z'); j <= new Date('2027-11-30T00:00:00Z'); j.setUTCDate(j.getUTCDate() + 1)) {
+      const jour = j.toISOString().slice(0, 10)
+      expect(bornes.some(([d, f]) => d <= jour && jour <= f), jour).toBe(true)
+    }
+  })
+
+  it('un changement qui tombe au premier jour d’une période de la nouvelle fréquence n’ajoute rien', () => {
+    const s = sources({
+      regimes: lu([
+        regime({ id: R1, depuis: '2026-01-01', frequence_transactions: 'decade', tva_periodicite: 'mensuelle' }),
+        regime({ id: R2, depuis: '2027-10-01' }),
+      ]),
+    })
+    expect(periodes('achats', s)).toEqual([
+      '2027-11-01..2027-11-30', '2027-10-01..2027-10-31', '2027-09-21..2027-09-30', '2027-09-11..2027-09-20', '2027-09-01..2027-09-10',
+    ])
+  })
+
+  it('les paiements, dont la fréquence ne change pas, n’ont rien de plus', () => {
+    expect(periodes('paiements', decadePuisMois())).toEqual(['2027-11-01..2027-11-30', '2027-10-01..2027-10-31', '2027-09-01..2027-09-30'])
   })
 
   it('une période déjà déclarée reste dans la liste, quelle que soit sa fréquence', () => {
@@ -327,13 +367,60 @@ describe('l’état d’une ligne : un objet, une période', () => {
     })
   })
 
+  describe('une période à cheval sur deux régimes (EREP-COUV-Q1 (A))', () => {
+    const decadePuisMois = () => sources({
+      regimes: lu([
+        regime({ id: R1, depuis: '2026-01-01', frequence_transactions: 'decade', tva_periodicite: 'mensuelle' }),
+        regime({ id: R2, depuis: '2027-10-15' }),
+      ]),
+    })
+
+    it('le mois d’octobre ajouté : « à cheval, à trancher », compté à faire, sans geste', () => {
+      const l = ligneDePeriode('achats', periodeDuMois('2027-10-01'), decadePuisMois(), dossier(), AUJOURDHUI)
+      expect(l.resume.code).toBe('a_cheval')
+      expect(l.resume.libelle).toBe('À cheval, à trancher')
+      expect(l.resume.ton).toBe('attention')
+      expect(l.resume.detail).toContain('le 15/10/2027')
+      expect(l.resume.detail).toContain('À trancher par le cabinet.')
+      expect(ligneAFaire(l)).toBe(true)
+      expect(offreDeDeclaration(l)).toEqual({ genre: 'aucune', pourquoi: l.resume.detail })
+    })
+
+    it('la décade d’avant le changement, qui le contient aussi, se dit de même ; celles d’avant et le mois d’après, non', () => {
+      const s = decadePuisMois()
+      const decade = periodeDe('2027-10-11', 'decade')!
+      expect(ligneDePeriode('achats', decade, s, dossier(), AUJOURDHUI).resume.code).toBe('a_cheval')
+      expect(ligneDePeriode('achats', periodeDe('2027-10-01', 'decade')!, s, dossier(), AUJOURDHUI).resume.code).not.toBe('a_cheval')
+      expect(ligneDePeriode('achats', periodeDuMois('2027-11-01'), s, dossier(), AUJOURDHUI).resume.code).not.toBe('a_cheval')
+    })
+
+    it('sans régime confirmé au premier jour : à cheval seulement si le premier confirmé change la fréquence proposée', () => {
+      // Proposé au mois (redevable trimestriel), confirmé au bimestre au 1er octobre : le bimestre de septembre-octobre.
+      const auBimestre = sources({ regimes: lu([regime({ depuis: '2027-10-01', frequence_transactions: 'bimestre' })]) })
+      const bimestre = periodeDe('2027-09-01', 'bimestre')!
+      const l = ligneDePeriode('achats', bimestre, auBimestre, dossier(), AUJOURDHUI)
+      expect(l.resume.code).toBe('a_cheval')
+      expect(l.resume.detail).toContain('est confirmé à partir du 01/10/2027, au milieu de la période')
+      expect(l.resume.detail).toContain('Ses opérations restent dans la liste, sans geste. À trancher par le cabinet.')
+      expect(offreDeDeclaration(l).genre).toBe('aucune')
+      // Confirmé à la même fréquence que celle proposée : le mois d’octobre reste « à confirmer », comme hier.
+      const auMois = sources({ regimes: lu([regime({ depuis: '2027-10-15' })]) })
+      expect(ligneDePeriode('achats', periodeDuMois('2027-10-01'), auMois, dossier(), AUJOURDHUI).resume.code).not.toBe('a_cheval')
+    })
+
+    it('deux régimes égaux qui se suivent ne mettent rien à cheval', () => {
+      const s = sources({ regimes: lu([regime({ id: R1, depuis: '2026-01-01' }), regime({ id: R2, depuis: '2027-10-15' })]) })
+      expect(ligneDePeriode('achats', periodeDuMois('2027-10-01'), s, dossier(), AUJOURDHUI).resume.code).not.toBe('a_cheval')
+    })
+  })
+
   describe('resumeDeLaLigne', () => {
     it('une cause sans calcul entier dit « à rectifier » ; sans cause, indéterminé', () => {
       const s = sources()
       const calcul = declarationCalculee('achats', OCTOBRE, s, dossier(), AUJOURDHUI)
       const { declaration } = declaree('achats', OCTOBRE)
       const resume = resumeDeLaLigne(periodeDuMois('2027-10-01'), calcul, declaration,
-        { etat: 'indetermine', differences: [], causes: [], refus: [], motifs: [] }, AUJOURDHUI)
+        { etat: 'indetermine', differences: [], causes: [], refus: [], motifs: [] }, AUJOURDHUI, null)
       expect(resume.code).toBe('declaree_indeterminee')
       expect(resume.detail).toContain('Ce qui a changé depuis ne se sait pas.')
     })

@@ -669,6 +669,26 @@ describe('les périodes', () => {
     expect(screen.queryByRole('heading', { name: /— octobre 2027/ })).toBeNull()
   })
 
+  // EREP-COUV-Q1 (A) : par décade, puis par mois à partir du 15 octobre — le mois d’octobre, qui contient le jour du
+  // changement, se montre « à cheval, à trancher », sans contenu ni geste.
+  it('une période à cheval sur deux régimes se montre, dite à trancher, sans aucun geste', async () => {
+    monde({ s: sources({
+      regimes: lu([
+        regime({ id: R1, depuis: '2026-01-01', frequence_transactions: 'decade', tva_periodicite: 'mensuelle' }),
+        regime({ id: R2, depuis: '2027-10-15' }),
+      ]),
+    }) })
+    await monter()
+    const octobre = lignesDe(TABLE_ACHATS).find((l) => within(l).queryByText('octobre 2027'))
+    expect(octobre?.textContent).toContain('À cheval, à trancher')
+    await ouvrirLaPeriode(TABLE_ACHATS, 'octobre 2027')
+    expect(paragraphe(/À trancher par le cabinet\./).length).toBeGreaterThan(0)
+    expect(bouton('Télécharger le détail (CSV)')).toBeNull()
+    expect(bouton(/Télécharger le fichier/)).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Déclarée sur la plateforme' })).toBeNull()
+    expect(screen.queryByLabelText(/Plateforme sur laquelle/)).toBeNull()
+  })
+
   it('une période en cours ou sans opération n’offre aucun geste', async () => {
     await monter()
     await ouvrirLaPeriode(TABLE_ACHATS, 'novembre 2027')
