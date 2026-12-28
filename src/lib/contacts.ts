@@ -172,7 +172,7 @@ export const REFUS_EFFACEMENT_CONTACT = [
   { cle: 'deja_efface', rang: 3, code: '22023', modele: 'Ce contact est déjà effacé.' },
 ] as const
 
-/** Sous la préparée n° 204 (`refus_sans_nom_de_contact`, PATIENTSQL-Q2 (A), PAS APPLIQUÉE) : le refus du SIRET déjà rangé nomme
+/** Sous la n° 204 (`refus_sans_nom_de_contact`, PATIENTSQL-Q2 (A), en production depuis le 28/12/2026, 342) : le refus du SIRET déjà rangé nomme
  *  l'autre contact par son code, suivi de « (retiré) » quand il l'est (`leContactSansSonNom`) — une seule valeur pour les deux. */
 export const MODELE_DU_SIRET_PRIS_SANS_NOM_DE_CONTACT =
   "Le SIRET « % » est déjà celui du contact % : un établissement ne se range qu'une fois par dossier."

@@ -13,7 +13,8 @@ import { refusDesLignes, refusDesLignesSelon, refusImportContacts, refusImportCo
 import { REFUS_DU_DELIEMENT, REFUS_DU_DELIEMENT_SANS_NOM_DE_CONTACT, refusDuDeliement, refusDuDeliementSelon } from './fichesLiees'
 import type { IdentiteLue } from './fichesLiees'
 
-// LES REFUS DE LA BASE SANS LE NOM D'UN CONTACT (PATIENTSQL-Q2 (A), la préparée n° 204 `refus_sans_nom_de_contact`, PAS APPLIQUÉE).
+// LES REFUS DE LA BASE SANS LE NOM D'UN CONTACT (PATIENTSQL-Q2 (A), la n° 204 `refus_sans_nom_de_contact`, en production depuis le
+// 28/12/2026, 342, par l'outil ; rangée dans l'export sous 20261228190834).
 // Ce que la base fait, l'essai le joue sur une réplique (supabase/essais/refusSansNomDeContact.sql) ; ici, le texte : chaque corps
 // posé est celui de la production à son refus près (le nom remplacé par le code, un commentaire), plus aucun nom n'y est lu dans
 // un refus, les empreintes se tiennent entre la migration, son retour et les essais, le retour rend les corps d'hier ; et les
@@ -61,7 +62,7 @@ const blancs = (sql: string) => sql.replace(/\s+/g, ' ').trim()
 /** Un corps de la n° 204 ramené à celui d'hier : le commentaire retiré, les mots et les valeurs d'hier rendus. */
 const ramene = (neuf: string) => blancs(neuf.replace(COMMENTAIRE, '\n')).split(MOTS_NEUFS).join(MOTS_D_HIER).split(VALEUR_NEUVE).join(VALEURS_D_HIER)
 
-describe('les refus sans le nom d’un contact, en base (la préparée n° 204)', () => {
+describe('les refus sans le nom d’un contact, en base (la n° 204, en production depuis le 28/12/2026, 342)', () => {
   it('une seule migration, préparée (puis rangée dans l’export sous sa version) ; son retour et son essai existent', () => {
     expect(LA_MIGRATION).toHaveLength(1)
     expect(LA_MIGRATION[0]).toMatch(new RegExp(`^supabase/(preparees/20261228204000|schema/\\d{14})_${NOM}\\.sql$`))

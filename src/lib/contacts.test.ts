@@ -22,7 +22,7 @@ import {
   etatDuContact,
   nomDUnContactEfface,
   refusEffacementContact,
-  refusEnregistrementContact,
+  refusEnregistrementContact, refusEnregistrementContactSelon, refusEnregistrementContactSelonLEtat,
   refusRepriseContact,
   refusRetraitContact,
   regleDesSoins,
@@ -33,6 +33,7 @@ import {
 } from './contacts'
 import { FORME_ADRESSE_ELECTRONIQUE, LONGUEUR_CODE_SERVICE } from './mentionsFacture'
 import { REFUS_DE_LA_FICHE_LIEE } from './fichesLiees'
+import { REFUS_SANS_NOM_DE_CONTACT_EN_BASE } from './contactSansSonNom'
 import { REFUS_DE_LA_VERSION } from './versionLueDesFiches'
 import type { ArticleExoneration, Contact } from './types'
 import { contact } from '../test/contacts'
@@ -264,9 +265,12 @@ interface Rejeu {
 const code = (liste: readonly { cle: string; code: string }[], refus: { cle: string } | null) =>
   refus ? liste.find((r) => r.cle === refus.cle)?.code ?? null : null
 
-function rejouer(): Rejeu[] {
+// `sansNomDeContact` : l'état de la base que le module suppose (la n° 204, en production depuis le 28/12/2026, 342) ; son état
+// d'avant se rejoue aussi. Un contact créé reçoit son code comme la base le pose (`codes_des_clients`, C00001…, dans l'ordre).
+function rejouer(sansNomDeContact: boolean): Rejeu[] {
   const articles = articlesDuJeu()
   const etat = new Map<string, EtatContact>()
+  let codes = 0
   const rejeux: Rejeu[] = []
   for (const e of ETAPES) {
     // Le dossier E passe aux soins en cours d'essai : le propriétaire change son statut, la fonction n'y est pour rien.
@@ -281,7 +285,7 @@ function rejouer(): Rejeu[] {
     let codeDuModule: string | null
     if (appel.fonction === 'enregistrer_contact') {
       const cible: CibleContact = appel.contact == null ? { nouveau: true } : { nouveau: false, contact: vise }
-      refus = refusEnregistrementContact(appel.dossier, article, cible, appel.saisie, [...etat.values()])
+      refus = refusEnregistrementContactSelon(appel.dossier, article, cible, appel.saisie, [...etat.values()], sansNomDeContact)
       codeDuModule = code(REFUS_ENREGISTREMENT_CONTACT, refus)
     } else if (appel.fonction === 'retirer_contact') {
       refus = refusRetraitContact(appel.dossier, vise)
@@ -303,7 +307,7 @@ function rejouer(): Rejeu[] {
       }
       if (appel.fonction === 'enregistrer_contact' && appel.contact == null) {
         const nom = cleDeLEtape(e.num)
-        etat.set(nom, { id: nom, dossier_id: appel.dossier, retire_le: null, efface_le: null, ...champs })
+        etat.set(nom, { id: nom, dossier_id: appel.dossier, retire_le: null, efface_le: null, code_client: `C${String(++codes).padStart(5, '0')}`, ...champs })
       } else if (vise && appel.fonction === 'enregistrer_contact') {
         etat.set(vise.id, { ...vise, ...champs })
       } else if (vise && appel.fonction === 'retirer_contact') {
@@ -320,7 +324,7 @@ function rejouer(): Rejeu[] {
 }
 
 describe('les écritures de l’essai, rejouées dans le module', () => {
-  const REJEUX = rejouer()
+  const REJEUX = rejouer(REFUS_SANS_NOM_DE_CONTACT_EN_BASE)
 
   it('assez d’écritures pour juger : refus et acceptations, des quatre fonctions, de chaque rang', () => {
     expect(REJEUX.length).toBeGreaterThanOrEqual(130)
@@ -338,14 +342,18 @@ describe('les écritures de l’essai, rejouées dans le module', () => {
     }
   })
 
-  it('chaque écriture : le même premier refus que la base, sous le même code — ou aucun quand elle accepte', () => {
+  // L'essai attend, sous la n° 204 (son nom dans le corps d'`enregistrer_contact`), l'autre contact par son code : il récrit ses
+  // mots d'hier par la même expression ; sans elle, les mots d'hier. Les deux états se rejouent.
+  const attenduSelon = (attendu: string, sansNomDeContact: boolean) => sansNomDeContact
+    ? attendu.replace(/est déjà celui du contact « [^»]* »/g, 'est déjà celui du contact C_____') : attendu
+  it.each([true, false])('chaque écriture : le même premier refus que la base, sous le même code — ou aucun quand elle accepte (la n° 204 en base : %s)', (sansNomDeContact) => {
     const ecarts: string[] = []
-    for (const { etape: e, refus, codeDuModule } of REJEUX) {
+    for (const { etape: e, refus, codeDuModule } of rejouer(sansNomDeContact)) {
       if (e.code === 'OK') {
         if (refus) ecarts.push(`${e.num} : la base accepte, le module refuse « ${refus.message} »`)
       } else if (!refus) {
         ecarts.push(`${e.num} : la base refuse (${e.code}), le module accepte`)
-      } else if (!likeEnRegex(e.attendu as string).test(refus.message) || codeDuModule !== e.code) {
+      } else if (!likeEnRegex(attenduSelon(e.attendu as string, sansNomDeContact)).test(refus.message) || codeDuModule !== e.code) {
         ecarts.push(`${e.num} : la base « ${e.code} ${e.attendu} », le module « ${codeDuModule} ${refus.message} »`)
       }
     }
@@ -464,18 +472,25 @@ describe('les identifiants, dans l’ordre de la facture', () => {
   })
 
   it('le SIRET pris par un autre contact du dossier, retirés compris, se nomme ; libre ailleurs ou le sien', () => {
-    const porteur = pourSiret({ id: 'c1', siret: '12345678200010' })
+    const porteur = pourSiret({ id: 'c1', siret: '12345678200010', code_client: 'C00007' })
     const avecSiret = { ...SAISIE, siren: '123456782', siret: '12345678200010' }
+    // Sous la n° 204 (en production depuis le 28/12/2026, 342) : l'autre contact par son code, jamais par son nom.
     expect(refusEnregistrementContact(DA, null, neuf, avecSiret, [porteur])?.message)
-      .toBe("Le SIRET « 12345678200010 » est déjà celui du contact « Société Essai » : un établissement ne se range qu'une fois par dossier.")
+      .toBe("Le SIRET « 12345678200010 » est déjà celui du contact C00007 : un établissement ne se range qu'une fois par dossier.")
     expect(refusEnregistrementContact(DA, null, neuf, avecSiret, [{ ...porteur, retire_le: '2026-10-01T08:00:00Z' }])?.message)
+      .toBe("Le SIRET « 12345678200010 » est déjà celui du contact C00007 (retiré) : un établissement ne se range qu'une fois par dossier.")
+    // L'état d'avant elle, gardé éprouvé : par son nom.
+    const avant = (contacts: readonly ContactPourSiret[]) => refusEnregistrementContactSelon(DA, null, neuf, avecSiret, contacts, false)?.message
+    expect(avant([porteur]))
+      .toBe("Le SIRET « 12345678200010 » est déjà celui du contact « Société Essai » : un établissement ne se range qu'une fois par dossier.")
+    expect(avant([{ ...porteur, retire_le: '2026-10-01T08:00:00Z' }]))
       .toBe("Le SIRET « 12345678200010 » est déjà celui du contact « Société Essai » (retiré) : un établissement ne se range qu'une fois par dossier.")
     expect(refus(avecSiret, [{ ...porteur, dossier_id: DB }])).toBeNull()
     expect(refus(avecSiret, [porteur], { nouveau: false, contact: { id: 'c1', dossier_id: DA, retire_le: null, efface_le: null } })).toBeNull()
     expect(refus({ ...SAISIE, type_client: 'non_assujetti' }, [pourSiret({ id: 'c2' }), pourSiret({ id: 'c3' })])).toBeNull()
     // Un nom long se nomme par ses soixante-dix-neuf premiers caractères, comptés par point de code.
-    expect(refusEnregistrementContact(DA, null, neuf, avecSiret, [{ ...porteur, nom: 'é'.repeat(85) }])?.message)
-      .toContain(`« ${'é'.repeat(79)}… »`)
+    expect(avant([{ ...porteur, nom: 'é'.repeat(85) }])).toContain(`« ${'é'.repeat(79)}… »`)
+    expect(refusEnregistrementContact(DA, null, neuf, avecSiret, [{ ...porteur, nom: 'é'.repeat(85) }])?.message).not.toContain('éé')
   })
 
   it('l’adresse électronique : à une entreprise ou à un organisme public, à la forme de l’annuaire, le SIREN en tête', () => {
@@ -661,7 +676,9 @@ describe('CONTACTS_EXPORTES dit ce que porte l’export', () => {
 
   it('exportée, les fonctions disent les refus du module, dans le même ordre et sous les mêmes codes', () => {
     if (!CONTACTS_EXPORTES) return
-    for (const [fonction, liste] of [['enregistrer_contact', REFUS_ENREGISTREMENT_CONTACT], ['retirer_contact', REFUS_RETRAIT_CONTACT],
+    // La liste de l'état que l'export porte : la n° 204 rangée (342), le refus du SIRET pris par le code de l'autre contact.
+    const enregistrement = refusEnregistrementContactSelonLEtat(REFUS_SANS_NOM_DE_CONTACT_EN_BASE)
+    for (const [fonction, liste] of [['enregistrer_contact', enregistrement], ['retirer_contact', REFUS_RETRAIT_CONTACT],
       ['reprendre_contact', REFUS_REPRISE_CONTACT], ['effacer_contact', REFUS_EFFACEMENT_CONTACT]] as const) {
       const messages = messagesSql(derniereDefinitionSql(fonction))
       const codes = codesSql(derniereDefinitionSql(fonction))
@@ -722,8 +739,11 @@ describe('CONTACTS_EXPORTES dit ce que porte l’export', () => {
       const lien = fonction === 'enregistrer_contact' && ficheLieeExportee ? ' and v_lien is null' : ''
       expect(derniereDefinitionSql(fonction), fonction).toContain(`select coalesce(d.article_exoneration = '${ARTICLE_DES_SOINS}', false)${lien} into v_soins`)
     }
-    // Un SIRET pris nomme le contact qui le porte, coupé comme le module le coupe.
-    expect(enregistrer).toContain("case when char_length(v_autre.nom) > 80 then left(v_autre.nom, 79) || '…' else v_autre.nom end")
+    // Un SIRET pris nomme le contact qui le porte : sous la n° 204 (342), par son code ; hier, par son nom coupé comme le module le
+    // coupe (le corps d'avant elle, que l'export garde dans le fichier de la n° 47).
+    expect(enregistrer).toContain(REFUS_SANS_NOM_DE_CONTACT_EN_BASE
+      ? "v_autre.code_client || case when v_autre.retire_le is not null then ' (retiré)' else '' end"
+      : "case when char_length(v_autre.nom) > 80 then left(v_autre.nom, 79) || '…' else v_autre.nom end")
   })
 
   it('exportée, qui lit et qui écrit : trois policies aux connectés, aucune écriture directe hors de la restauration', () => {

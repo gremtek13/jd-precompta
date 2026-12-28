@@ -554,7 +554,8 @@ describe('les essais de la base, rejoués en production', () => {
     // une facture qui continue une série) chaque refus des quatre fonctions qu'elle remplace, dont la suppression d'une facture
     // reprise et le retrait d'un import, chaque geste dans sa sous-transaction, et les falsifie pour ses mutations ; sans la
     // migration, il dit « EN ATTENTE » et que le défaut se reproduit ; il annule sa transaction.
-    // Un de plus le 28/12/2026 (PATIENTSQL-Q2 (A), la préparée 204 `refus_sans_nom_de_contact`) : refusSansNomDeContact sème trois
+    // Un de plus le 28/12/2026 (PATIENTSQL-Q2 (A), la n° 204 `refus_sans_nom_de_contact`, préparée, puis
+    // appliquée par l'outil le même jour, 342 ; il reste de réplique) : refusSansNomDeContact sème trois
     // dossiers jetables dans le cabinet de `test`, désigne l'un dossier du cabinet, y range des contacts sous la session du chef de
     // cabinet, chaque refus provoqué dans sa sous-transaction, et falsifie les deux fonctions pour ses mutations ; sans la migration,
     // il dit « EN ATTENTE » et que le défaut se reproduit ; il annule sa transaction.

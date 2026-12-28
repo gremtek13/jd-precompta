@@ -213,8 +213,8 @@ vi.mock('../../lib/couvertureRelue', async (original) => {
   const module = await original<typeof import('../../lib/couvertureRelue')>()
   return { ...module, get COUVERTURE_RELUE_PREVUE() { return drapeauDeLaCouverture.leve } }
 })
-// BANQUENEUF4-Q1 (A), la préparée n° 191 : le drapeau `EMPREINTE_DU_RELEVE_PREVUE` joué par un accesseur — baissé par défaut, comme le
-// vrai : l'import d'hier ; levé par les cas de l'empreinte du fichier (en fin de fichier), qui le rebaissent.
+// BANQUENEUF4-Q1 (A), la n° 191 : le drapeau `EMPREINTE_DU_RELEVE_PREVUE` joué par un accesseur — baissé par défaut, son état d'avant
+// (levé depuis le 28/12/2026, 341) : l'import d'hier ; levé par les cas de l'empreinte du fichier (en fin de fichier), qui le rebaissent.
 const drapeauDeLEmpreinte = vi.hoisted(() => ({ leve: false }))
 vi.mock('../../lib/empreinteDuReleve', async (original) => {
   const module = await original<typeof import('../../lib/empreinteDuReleve')>()

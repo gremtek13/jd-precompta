@@ -1,5 +1,6 @@
 // LES REFUS DE LA BASE SANS LE NOM D'UN CONTACT (PATIENTSQL-Q2 (A), réponse du cabinet du 28/12/2026 : une préparée par famille ;
-// la préparée n° 204 `refus_sans_nom_de_contact`, PAS APPLIQUÉE : supabase/preparees/20261228204000_refus_sans_nom_de_contact.sql).
+// la n° 204 `refus_sans_nom_de_contact`, en production depuis le 28/12/2026, 342, par l'outil, sur l'accord du cabinet :
+// supabase/schema/20261228190834_refus_sans_nom_de_contact.sql).
 // Deux refus de la base nommaient l'autre contact d'un SIRET déjà rangé par son nom (« … déjà celui du contact « Dupont » … »),
 // dans `enregistrer_contact` et dans `delier_fiche_liee` ; `importer_contacts` relaie le premier. Un refus part aussi au journal
 // de la base, et le nom d'un client peut être celui d'une personne (une entreprise individuelle). Sous la n° 204, la base nomme
@@ -10,11 +11,11 @@
 // Confronté à la préparée, à son essai et à l'écran : src/lib/refusSansNomDeContact.test.ts.
 
 /**
- * La préparée n° 204 est-elle en base ? Baissé jusqu'au oui du cabinet sur sa fiche (REFUSSANSCONTACT-migration) : l'écran dit
- * les mots d'hier, ceux de la production. Le jour du oui, il se lève dans le commit qui range la migration dans l'export
- * (refusSansNomDeContact.test.ts le tient égal à ce rangement).
+ * La n° 204 est-elle en base ? LEVÉ avec la migration rangée dans l'export (28/12/2026, REFUSSANSCONTACT-migration (A)) :
+ * refusSansNomDeContact.test.ts le tient égal à ce rangement. Baissé — son état d'avant, que les tests jouent par les fonctions
+ * « …Selon » —, l'écran dit les mots d'hier ; son retour (supabase/preparees/retour/) se joue après l'avoir baissé.
  */
-export const REFUS_SANS_NOM_DE_CONTACT_EN_BASE: boolean = false
+export const REFUS_SANS_NOM_DE_CONTACT_EN_BASE: boolean = true
 
 /** La forme du code qu'un contact reçoit de la base (`contacts.code_client`, `^C[0-9]{5}$`). */
 const FORME_DU_CODE = /^C\d{5}$/

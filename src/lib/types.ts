@@ -234,8 +234,8 @@ export interface ControleReleveBancaire {
   // liste de colonnes du drapeau baissé (l'état d'avant, que les tests jouent encore, et le premier geste d'un retour) ne la
   // demandent pas, et une absente n'est pas une nulle.
   convention_du_solde?: 'matin' | 'veille_au_soir' | null
-  // L'empreinte SHA-256 du fichier du relevé, posée à l'import (BANQUENEUF4-Q1 (A) ; la préparée n° 191
-  // `empreinte_du_fichier_d_un_releve`, PAS APPLIQUÉE) : nulle pour un contrôle d'avant, ou sans empreinte calculée. FACULTATIVE, comme
+  // L'empreinte SHA-256 du fichier du relevé, posée à l'import (BANQUENEUF4-Q1 (A) ; la n° 191
+  // `empreinte_du_fichier_d_un_releve`, en production depuis le 28/12/2026, 341) : nulle pour un contrôle d'avant, ou sans empreinte calculée. FACULTATIVE, comme
   // la convention : avant la migration la colonne n'est pas en base, et une absente n'est pas une nulle (lib/empreinteDuReleve.ts).
   empreinte_du_fichier?: string | null
   created_at: string

@@ -1,5 +1,5 @@
--- ESSAI DES REFUS SANS NOM DE CONTACT (PATIENTSQL-Q2 (A) ; la préparée n° 204 `refus_sans_nom_de_contact`, PAS APPLIQUÉE :
--- supabase/preparees/20261228204000_refus_sans_nom_de_contact.sql ; son retour : supabase/preparees/retour/). SUR UNE RÉPLIQUE
+-- ESSAI DES REFUS SANS NOM DE CONTACT (PATIENTSQL-Q2 (A) ; la n° 204 `refus_sans_nom_de_contact`, EN PRODUCTION depuis le 28/12/2026,
+-- 342, par l'outil : supabase/schema/20261228190834_refus_sans_nom_de_contact.sql ; son retour : supabase/preparees/retour/). SUR UNE RÉPLIQUE
 -- SEULEMENT : il crée trois dossiers fictifs, en désigne un dossier du cabinet, y range des contacts, y fait jouer le chef du
 -- cabinet sous la RLS, chaque geste dans sa sous-transaction, et falsifie les deux fonctions pour ses mutations ; sa garde
 -- ESSAI_HORS_REPLIQUE le refuse là où le rôle `proprietaire` manque. Joué ENTIER, en une transaction qui s'annule (`begin` …

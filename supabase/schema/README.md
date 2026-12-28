@@ -2234,3 +2234,30 @@ pas été rejoué contre la production, ni le banc des vingt-trois préparées r
 de l'ordre de la chaîne (restent les vingt-trois de la chaîne et e7a). Aucun drapeau ; le registre des refus des préparées perd les
 trois exceptions de la 122, que le registre de l'export garde. Leurs retours restent dans `supabase/preparees/retour/`, par l'outil.
 Aucune Edge Function à redéployer, rien au plan de sauvegarde. Leurs essais sont de réplique seule.
+
+**Par l'outil, `20261228190650_empreinte_du_fichier_d_un_releve` (341, la préparée 191) et `20261228190834_refus_sans_nom_de_contact`
+(342, la préparée 204).** Le 28/12/2026, sur l'accord du cabinet dans la conversation (ses réponses (A) aux fiches BANQUENEUF4-migration
+et REFUSSANSCONTACT-migration, puis « oui applique la 191 et la 204 »), les deux fichiers, préparés sous `20261228191000` et
+`20261228204000`, se renomment à la version de leur ligne d'historique, textes inchangés à l'octet. Leurs empreintes, celles des
+fichiers : `723038f25d1c99937ad62c34ac44d5c4` (8 244 octets) et `22fa68851f78b6c6351f7e7d32b4f821` (29 929 octets). Ce que la 191 pose :
+la colonne `controles_releves_bancaires.empreinte_du_fichier` (texte, nullable, sans défaut), sa contrainte
+`controles_releves_bancaires_empreinte_du_fichier` (`^[0-9a-f]{64}$`) et son commentaire ; aucune policy changée. Ce que la 204 pose :
+`enregistrer_contact` (corps `873e2d31…`) et `delier_fiche_liee` (corps `196433f1…`) remplacées, leurs droits gardés : le refus d'un
+SIRET déjà rangé nomme l'autre contact par son code, « (retiré) » s'il l'est, jamais par son nom ; ni table, ni policy, aucune donnée.
+Relevés en production le 28/12/2026, en lecture seule, et égaux au dépôt : la dérive, 342 fichiers et 342 migrations,
+`e9502949149aa643255a59ea79a3d3db` ; le socle, 87 instructions, `df62e2e9c650f1f3bc533c54db492255`, inchangé ; l'inventaire, 4 312
+objets, `7ec5e7769a70cd1f617e9cc208fd4b51` (4 310 → 4 312 : la colonne et sa contrainte). Joué en production, dans sa transaction
+annulée : `empreinteDuFichierDUnReleve.sql`, 17 étapes sur 17. Sur une copie de la réplique à 340 portée à 342 par ces deux fichiers
+sous leurs lignes d'historique (`c219_340`, arrêtée ; même dérive et mêmes corps qu'en production), chacun sur une base copiée d'elle, au
+juge du banc : `empreinteDuFichierDUnReleve`, `conventionDuSoldeEtCouvertureRelue`, `couvertureDuReleveParCompte`,
+`retraitDUnImportDeReleve` (EN ATTENTE de la 128), `refusSansNomDeContact` (13 invariants, 4 mutations sur 4), `contacts`,
+`importContacts`, `fichesLieesAuxDossiers`, `codesDesClients`, `versionLueDesArticlesEtDesContacts`, `ventesClient`, les communs et
+`rls.sql` (1 655 vérifications, 0 en faute, 225 mutations sur 225) sont justes. `reprise/rejouer.py` rejoué dans une grappe neuve : « 342
+migrations rejouées, 98 objets du socle intercalés, 8 forme(s) provisoire(s), 0 reprise(s) » en vingt-six secondes, `signature.sql`
+égal sur ses neuf familles à la copie portée à 342, et la dérive, le socle et l'inventaire de la base rebâtie ceux de la production.
+`signature.sql` n'a pas été rejoué contre la production, ni le banc des vingt-huit préparées restantes en chaîne. Elles sortent du
+tableau des préparées et de l'ordre de la chaîne (restent les vingt-huit de la chaîne et e7a). `EMPREINTE_DU_RELEVE_PREVUE`
+(`lib/empreinteDuReleve.ts`) et `REFUS_SANS_NOM_DE_CONTACT_EN_BASE` (`lib/contactSansSonNom.ts`) levés dans le même commit, leurs états
+d'avant gardés éprouvés ; aucune jumelle dans les Edge Functions, aucune à redéployer ; rien au plan de sauvegarde qui ne lise déjà la
+table entière. Leurs retours restent dans `supabase/preparees/retour/` : celui de la 191 retire la colonne (à coller, le drapeau baissé
+d'abord), celui de la 204 remet les corps d'avant (par l'outil, le drapeau baissé d'abord).

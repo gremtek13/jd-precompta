@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { contientSql, indiceSql } from '../test/schema'
 import {
-  REFUS_DU_DELIEMENT, confirmationDuDeliement, refusDuDeliement,
+  REFUS_DU_DELIEMENT, confirmationDuDeliement, refusDuDeliement, refusDuDeliementSelon,
   FICHES_LIEES_PREVUES, REFUS_DE_LA_FICHE_LIEE, REFUS_LECTURE_HORS_DU_DOSSIER_DU_CABINET, choixDeFicheLiee, identiteDuDossier,
   motsDuRefusDeLaFicheLiee, refusDeLaFicheLiee, saisieDeLaFicheLiee, type EtatDeLaFicheLiee, type FicheLiee, type IdentiteLue,
 } from './fichesLiees'
@@ -67,7 +67,11 @@ describe('délier une fiche (LM3-Q1 (B))', () => {
       .toBe(REFUS_DU_DELIEMENT[8].modele)
     expect(refusDuDeliement({ fiche: { ...f, adresse_electronique: null }, identite: lue({ tiers_siren: null, tiers_siret: null }), contacts: [] }))
       .toBeNull()
-    expect(refusDuDeliement({ fiche: f, identite: i, contacts: [{ id: 'h', nom: 'À LA MAIN', siret: '98765432100017', retire_le: '2026-11-01' }] }))
+    const aLaMain = { id: 'h', nom: 'À LA MAIN', siret: '98765432100017', retire_le: '2026-11-01', code_client: 'C00004' }
+    // Sous la n° 204 (en production depuis le 28/12/2026, 342) : l'autre contact par son code ; l'état d'avant, gardé éprouvé, par son nom.
+    expect(refusDuDeliement({ fiche: f, identite: i, contacts: [aLaMain] }))
+      .toBe('Le SIRET « 98765432100017 » est déjà celui du contact C00004 (retiré) : un établissement ne se range qu’une fois par dossier.')
+    expect(refusDuDeliementSelon({ fiche: f, identite: i, contacts: [aLaMain] }, false))
       .toBe('Le SIRET « 98765432100017 » est déjà celui du contact « À LA MAIN » (retiré) : un établissement ne se range qu’une fois par dossier.')
   })
   it('la confirmation nomme ce qui se recopie et ce que la fiche garde', () => {

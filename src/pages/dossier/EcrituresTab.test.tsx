@@ -315,6 +315,14 @@ afterEach(() => { drapeauLibelles.leve = false })
 const drapeauSolde = vi.hoisted(() => ({ leve: false }))
 vi.mock('../../lib/soldeDOuvertureDrapeau', () => ({ get SOLDE_D_OUVERTURE_PREVU() { return drapeauSolde.leve } }))
 afterEach(() => { drapeauSolde.leve = false })
+// L'EMPREINTE DU FICHIER D'UN RELEVÉ (BANQUENEUF4-Q1 (A), la n° 191, en production depuis le 28/12/2026, 341) : le drapeau joué par un
+// accesseur — le vrai (levé) tant qu'un cas ne le baisse pas, son état d'avant gardé éprouvé.
+const drapeauEmpreinte = vi.hoisted(() => ({ leve: undefined as boolean | undefined }))
+vi.mock('../../lib/empreinteDuReleve', async (original) => {
+  const module = await original<typeof import('../../lib/empreinteDuReleve')>()
+  return { ...module, get EMPREINTE_DU_RELEVE_PREVUE() { return drapeauEmpreinte.leve ?? module.EMPREINTE_DU_RELEVE_PREVUE } }
+})
+afterEach(() => { drapeauEmpreinte.leve = undefined })
 // Les réglages gardés de l'export (EXP-Q4, `REGLAGES_D_EXPORT_PREVUS`) : BAISSÉS ici, quel que soit le vrai — l'export que l'onglet
 // monte se joue avec les réglages proposés d'hier ; les réglages gardés sont éprouvés par ExportVersUnLogiciel.test.tsx.
 vi.mock('../../lib/reglagesDExport', async (original) => {
@@ -1580,8 +1588,9 @@ describe('EcrituresTab — la piste d’audit cite le relevé du solde d’ouver
   ]
   const releve = { id: 'r1', dossier_id: 'dossier-de-test', compte_bancaire_id: 'cb-2', periode_debut: '2025-03-15', periode_fin: '2025-03-31', solde_initial: 1250, coherent: true }
 
-  it('levé : la colonne du justificatif dit la période, le solde initial et l’empreinte non gardée', async () => {
+  it('levé, l’empreinte du relevé baissée (l’état d’avant la n° 191) : la colonne du justificatif dit la période, le solde initial et l’empreinte non gardée', async () => {
     drapeauSolde.leve = true
+    drapeauEmpreinte.leve = false
     poser({ ecritures_brouillon: lignesDuSolde(), controles_releves_bancaires: [releve] })
     monter()
     await screen.findAllByText('512200')
@@ -1589,6 +1598,18 @@ describe('EcrituresTab — la piste d’audit cite le relevé du solde d’ouver
     const csv = telecharge.fichiers.find((f) => f.nom.startsWith('piste-audit'))?.contenu ?? ''
     expect(csv).toContain('relevé contrôlé du 15/03/2025 au 31/03/2025, solde initial 1250,00 € ; empreinte de son fichier non gardée par la base')
     expect(faux.tablesDemandees).toContain('controles_releves_bancaires')
+  })
+
+  it('levé, l’empreinte du relevé levée (la n° 191 en base) : chaque relevé cité dit la sienne, gardée ou non', async () => {
+    drapeauSolde.leve = true
+    const empreinte = 'a'.repeat(64)
+    poser({ ecritures_brouillon: lignesDuSolde(), controles_releves_bancaires: [{ ...releve, empreinte_du_fichier: empreinte }] })
+    monter()
+    await screen.findAllByText('512200')
+    await act(async () => { screen.getByRole('button', { name: /Exporter la piste d'audit/ }).click() })
+    const csv = telecharge.fichiers.find((f) => f.nom.startsWith('piste-audit'))?.contenu ?? ''
+    expect(csv).toContain(`relevé contrôlé du 15/03/2025 au 31/03/2025, solde initial 1250,00 €, empreinte SHA-256 de son fichier ${empreinte};${empreinte};`)
+    expect(csv).not.toContain('non gardée')
   })
 
   it('levé : les relevés lus en partie, l’export de la piste se refuse et le dit', async () => {

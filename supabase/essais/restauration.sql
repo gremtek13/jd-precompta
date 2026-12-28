@@ -2139,7 +2139,7 @@ begin
     case when n > 0 then egales || ' sur ' || n else 'aucun contrôle qui la garde dans le dossier : rien n''est prouvé' end);
 end $$;
 
--- L'EMPREINTE DU FICHIER D'UN RELEVÉ (BANQUENEUF4-Q1 (A) ; la préparée n° 191 `empreinte_du_fichier_d_un_releve`, PAS APPLIQUÉE) : une
+-- L'EMPREINTE DU FICHIER D'UN RELEVÉ (BANQUENEUF4-Q1 (A) ; la n° 191 `empreinte_du_fichier_d_un_releve`, en production, 341) : une
 -- colonne de plus d'une table au plan (`controles_releves_bancaires`, recopiée ligne entière par la sauvegarde, `select('*')`), sans
 -- clé, avec sa contrainte de forme ; le plan ne change pas. Ce contrôle dit que chaque contrôle de relevé du dossier qui garde une
 -- empreinte a été restauré avec elle ; avant la migration, la colonne n'existe pas et le contrôle attend. Sans aucun contrôle qui en
