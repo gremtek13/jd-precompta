@@ -16,7 +16,14 @@ const monde = vi.hoisted(() => ({
   erreurStockage: null as { message: string; status?: number } | null,
   rpc: [] as { nom: string; args: Record<string, unknown> }[],
   rpcErreur: null as { message: string } | null,
+  // La borne du nombre de fichiers que lit la copie (packs-copie#1) : 65 535, abaissée par un cas pour l'atteindre sans 65 535 fichiers.
+  fichiersAuPlus: 0xffff,
 }))
+
+vi.mock('./zipEnFlux', async (original) => {
+  const reel = await original<typeof import('./zipEnFlux')>()
+  return { ...reel, get FICHIERS_AU_PLUS() { return monde.fichiersAuPlus } }
+})
 
 vi.mock('./supabase', () => {
   function requete(table: string) {
@@ -109,6 +116,7 @@ beforeEach(() => {
   monde.telecharges = []
   monde.listes = []
   monde.erreurStockage = null
+  monde.fichiersAuPlus = 0xffff
   monde.fichiers = { [`${DA}/1-Dupont.pdf`]: 'pièce' }
   monde.tables = {
     dossiers: [{ id: DA, nom: 'A', siret: null, cabinet_id: CAB }, { id: DB, nom: 'B', siret: null, cabinet_id: CAB }],
@@ -209,6 +217,17 @@ describe('la copie des fichiers d’un cabinet', () => {
     const { etat, dep } = dependances(4000)
     const issue = await copierLesFichiersDuCabinet(CAB, dep)
     expect(issue).toMatchObject({ ok: false, message: expect.stringContaining('la copie passerait') })
+    expect(etat).toEqual({ termine: false, abandonne: true })
+    expect(monde.rpc).toEqual([])
+  })
+
+  // packs-copie#1 : arrêtée par la borne du nombre de fichiers, la copie le dit, jamais par la taille.
+  it('à la borne du nombre de fichiers : la copie dit le nombre, pas la taille', async () => {
+    monde.fichiersAuPlus = 1
+    const { etat, dep } = dependances()
+    const issue = await copierLesFichiersDuCabinet(CAB, dep)
+    expect(issue).toMatchObject({ ok: false, message: expect.stringContaining('la copie passerait 1 fichier, le plus grand nombre qu’un ZIP sans ZIP64 porte') })
+    expect(issue.ok ? '' : issue.message).not.toContain('Mio')
     expect(etat).toEqual({ termine: false, abandonne: true })
     expect(monde.rpc).toEqual([])
   })

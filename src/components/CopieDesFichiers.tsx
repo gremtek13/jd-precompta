@@ -12,7 +12,7 @@ import {
 } from '../lib/copieDesFichiersLecture'
 import { aujourdHuiAParis } from '../lib/format'
 import { accorder, accorderLeGroupe } from '../lib/pluriel'
-import { PLAFOND_DU_ZIP } from '../lib/zipEnFlux'
+import { FICHIERS_AU_PLUS, PLAFOND_DU_ZIP } from '../lib/zipEnFlux'
 import { useDerniereLecture } from '../lib/derniereLecture'
 import { ecouterMajDossiers } from '../lib/signalDesDossiers'
 
@@ -127,7 +127,12 @@ export default function CopieDesFichiers({ className }: { className?: string }) 
   const aAttester = copieAAttester(lue)
   const mesuree = mesure !== null && mesure.cabinetId === monCabinetId ? mesure.issue : null
   const surLeDisque = choisirLeFichier() !== null
-  const trop = mesuree !== null && mesuree.ok && !surLeDisque && mesuree.preparation.octets > PLAFOND_EN_MEMOIRE
+  // Les bornes de la sortie qui servira, jugées avant le clic (packs-copie#2, relecture du 26/12/2026) : le plafond en mémoire, ou celui
+  // du ZIP sur le disque ; et, des deux côtés, les 65 535 fichiers d'un ZIP sans ZIP64, le manifeste compté.
+  const borne: 'nombre' | 'taille' | null = mesuree === null || !mesuree.ok ? null
+    : mesuree.preparation.fichiers + 1 > FICHIERS_AU_PLUS ? 'nombre'
+      : mesuree.preparation.octets > (surLeDisque ? PLAFOND_DU_ZIP : PLAFOND_EN_MEMOIRE) ? 'taille' : null
+  const trop = borne !== null
 
   async function mesurer() {
     if (mesureEnCours.current || !monCabinetId) return
@@ -242,7 +247,11 @@ export default function CopieDesFichiers({ className }: { className?: string }) 
                 {accorder(mesuree.preparation.dossiers, 'dossier')}, {accorder(mesuree.preparation.fichiers, 'fichier')},{' '}
                 {mesuree.preparation.tailleInconnue > 0 ? 'au moins ' : ''}{mio(mesuree.preparation.octets)}
                 {mesuree.preparation.tailleInconnue > 0 ? ` (${accorder(mesuree.preparation.tailleInconnue, 'fichier')} dont le stockage n’a pas dit la taille)` : ''}.
-                {trop ? ` C’est plus que les ${mio(PLAFOND_EN_MEMOIRE)} que ce navigateur fabrique en mémoire : la copie ne part pas d’ici.` : ''}
+                {borne === 'nombre'
+                  ? ` Avec son manifeste, la copie passerait ${accorder(FICHIERS_AU_PLUS, 'fichier')}, le plus grand nombre qu’un ZIP sans ZIP64 porte : la copie ne part pas d’ici.`
+                  : borne === 'taille' && surLeDisque
+                    ? ` C’est plus que les ${mio(PLAFOND_DU_ZIP)} du plus gros ZIP qu’écrit l’application : la copie ne part pas d’ici.`
+                    : borne === 'taille' ? ` C’est plus que les ${mio(PLAFOND_EN_MEMOIRE)} que ce navigateur fabrique en mémoire : la copie ne part pas d’ici.` : ''}
               </p>
             )}
             {aAttester && (

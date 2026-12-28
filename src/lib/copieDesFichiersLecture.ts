@@ -9,7 +9,8 @@ import {
 import { lireTout } from './lectureComplete'
 import { messageErreur } from './messageErreur'
 import { supabase } from './supabase'
-import { EcrivainZip, type SortieDuZip } from './zipEnFlux'
+import { EcrivainZip, FICHIERS_AU_PLUS, type SortieDuZip } from './zipEnFlux'
+import { accorder } from './pluriel'
 
 // LA COPIE DES FICHIERS (INAL6) : les lectures, les téléchargements, l'écriture du ZIP, l'enregistrement et l'attestation.
 // Ce qui se décide (l'inventaire, les noms, la relecture, le manifeste, sa confrontation, le rappel) vit dans
@@ -210,6 +211,20 @@ class PlafondAtteint {
   constructor(message: string) { this.message = message }
 }
 
+/**
+ * La borne qu'un fichier de plus ferait passer, dite (packs-copie#1, relecture du 26/12/2026) : le nombre de fichiers d'un ZIP sans
+ * ZIP64 d'abord, la taille seulement dans l'autre cas. `null` : le fichier entre.
+ */
+function bornePassee(zip: EcrivainZip, nom: string, taille: number, plafond: number): PlafondAtteint | null {
+  if (zip.nombreDeFichiers + 1 > FICHIERS_AU_PLUS) {
+    return new PlafondAtteint(`la copie passerait ${accorder(FICHIERS_AU_PLUS, 'fichier')}, le plus grand nombre qu’un ZIP sans ZIP64 porte`)
+  }
+  if (zip.depasserait(nom, taille, plafond)) {
+    return new PlafondAtteint(`la copie passerait ${mio(plafond)}, le plus gros ZIP que ce navigateur fabrique ici`)
+  }
+  return null
+}
+
 /** La copie entière des fichiers des dossiers d'un cabinet, en UN ZIP. Ne lève jamais : une issue refusée porte son message. */
 export async function copierLesFichiersDuCabinet(cabinetId: string, dep: Dependances): Promise<IssueDeLaCopie> {
   // 1. Les dossiers et leurs inventaires, en entier, avant toute écriture.
@@ -232,9 +247,8 @@ export async function copierLesFichiersDuCabinet(cabinetId: string, dep: Dependa
         dep.avancement?.(`« ${dossier.nom} » : fichier ${i + 1} sur ${fichiers.length}…`)
         const { ligne, octets } = await relireUnFichier(dossier, await telechargerUnFichier(f))
         if (octets !== null) {
-          if (zip.depasserait(ligne.nom, octets.length, dep.sortie.plafond)) {
-            throw new PlafondAtteint(`la copie passerait ${mio(dep.sortie.plafond)}, le plus gros ZIP que ce navigateur fabrique ici`)
-          }
+          const borne = bornePassee(zip, ligne.nom, octets.length, dep.sortie.plafond)
+          if (borne !== null) throw borne
           await zip.ajouter(ligne.nom, octets)
         }
         lignes.push(ligne)
@@ -242,9 +256,8 @@ export async function copierLesFichiersDuCabinet(cabinetId: string, dep: Dependa
       parDossier.push({ dossier, lignes })
     }
     const manifeste = new TextEncoder().encode(manifesteDeLaCopie({ copieId, fabriqueLe, dossiers: parDossier }))
-    if (zip.depasserait(NOM_DU_MANIFESTE, manifeste.length, dep.sortie.plafond)) {
-      throw new PlafondAtteint(`la copie passerait ${mio(dep.sortie.plafond)}, le plus gros ZIP que ce navigateur fabrique ici`)
-    }
+    const borne = bornePassee(zip, NOM_DU_MANIFESTE, manifeste.length, dep.sortie.plafond)
+    if (borne !== null) throw borne
     empreinte = await sha256Hex(manifeste)
     await zip.ajouter(NOM_DU_MANIFESTE, manifeste)
     await zip.fermer()
