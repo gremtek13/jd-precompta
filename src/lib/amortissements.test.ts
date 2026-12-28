@@ -253,10 +253,10 @@ describe('refusDuCumulRepris — un cumul repris qui n’est le départ d’aucu
 
   it('refusDotation le dit avant la nature, et seulement quand la dotation s’écrirait', () => {
     const perime = bien({ nature_id: null, cumul_repris: 100, cumul_repris_au: '2023-12-31' })
-    expect(refusDotation(perime, 2025, 2026, [], undefined, '2025-01-01'))
+    expect(refusDotation(perime, 2025, 2026, [], undefined, '2025-01-01', null))
       .toBe('Le cumul repris de ce bien est daté du 31/12/2023 : l’ouverture du dossier, le 01/01/2025, en demande un au 31/12/2024.')
     // Avant l'ouverture, rien ne s'écrit : aucun refus.
-    expect(refusDotation(perime, 2024, 2026, [{ statut: 'proposee' }], undefined, '2025-01-01')).toBeNull()
+    expect(refusDotation(perime, 2024, 2026, [{ statut: 'proposee' }], undefined, '2025-01-01', null)).toBeNull()
   })
 })
 
@@ -403,25 +403,25 @@ describe('ecritureDeLaDotation', () => {
 
 describe('refusDotation — les refus de la base, dits avant le clic, dans son ordre', () => {
   it('refuse un exercice à venir', () => {
-    expect(refusDotation(bien(), 2027, 2026, [], INFORMATIQUE, null)).toBe('La dotation d’un exercice à venir ne s’écrit pas encore.')
+    expect(refusDotation(bien(), 2027, 2026, [], INFORMATIQUE, null, null)).toBe('La dotation d’un exercice à venir ne s’écrit pas encore.')
   })
 
   it('refuse de remplacer une dotation validée', () => {
-    expect(refusDotation(bien(), 2025, 2026, [{ statut: 'validee' }], INFORMATIQUE, null))
+    expect(refusDotation(bien(), 2025, 2026, [{ statut: 'validee' }], INFORMATIQUE, null, null))
       .toBe('La dotation 2025 de ce bien est validée : elle ne se remplace plus.')
   })
 
   it('demande la nature d’un bien qui doit une dotation, et pas d’un bien qui n’en doit pas', () => {
-    expect(refusDotation(bien({ nature_id: null }), 2025, 2026, [], undefined, null)).toBe(REFUS_DOTATION_SANS_NATURE)
-    expect(refusDotation(bien({ nature_id: null }), 2024, 2026, [{ statut: 'proposee' }], undefined, null)).toBeNull()
+    expect(refusDotation(bien({ nature_id: null }), 2025, 2026, [], undefined, null, null)).toBe(REFUS_DOTATION_SANS_NATURE)
+    expect(refusDotation(bien({ nature_id: null }), 2024, 2026, [{ statut: 'proposee' }], undefined, null, null)).toBeNull()
   })
 
   it('ne compose pas d’écriture sur une nature qu’il n’a pas lue', () => {
-    expect(refusDotation(bien(), 2025, 2026, [], undefined, null)).toBe('La nature de ce bien est introuvable.')
+    expect(refusDotation(bien(), 2025, 2026, [], undefined, null, null)).toBe('La nature de ce bien est introuvable.')
   })
 
   it('laisse passer la dotation d’un bien qui a sa nature', () => {
-    expect(refusDotation(bien(), 2026, 2026, [{ statut: 'proposee' }], INFORMATIQUE, null)).toBeNull()
+    expect(refusDotation(bien(), 2026, 2026, [{ statut: 'proposee' }], INFORMATIQUE, null, null)).toBeNull()
   })
 
   // Une apostrophe se double en SQL, se courbe à l'écran : comparées, elles sont la même.

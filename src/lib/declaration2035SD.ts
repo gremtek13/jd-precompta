@@ -1,4 +1,4 @@
-import { miseEnService } from './amortissements'
+import { dotationDansLeCumulRepris, miseEnService } from './amortissements'
 import { formaterMontant } from './gabarit2035'
 import { anneeDe, formatDate } from './format'
 import {
@@ -152,9 +152,11 @@ export function tableauDesImmobilisations(e: Entree2035SD): TableauDesImmobilisa
 
   // Les cumuls de la case CH (`dotationDeLExerciceAvecSortie`, SORTIE-Q1 (A)) : un bien sorti dans l'année porte en colonne 7 sa
   // dotation du 1er janvier à la VEILLE de la sortie, jamais l'annuité entière ; sans sortie, le calcul d'hier.
+  // Un exercice que le cumul repris du bien couvre (BIENREPRIS2-Q1 (B), le drapeau levé) : rien en colonne 7, comme en CH — le cumul
+  // de la fin d'année entier en antérieurs.
   const calcul = biens.map(({ bien, dateSortie, sortie }) => {
-    const anterieurs = cumulAvecSortieCentimes(bien, `${e.annee - 1}-12-31`, dateSortie)
     const cumul = cumulAvecSortieCentimes(bien, finDeLAnnee, dateSortie)
+    const anterieurs = dotationDansLeCumulRepris(bien, e.annee) ? cumul : cumulAvecSortieCentimes(bien, `${e.annee - 1}-12-31`, dateSortie)
     return { bien, sortie, base: BigInt(Math.round(bien.valeur * 100)), anterieurs, dotation: cumul - anterieurs }
   })
 

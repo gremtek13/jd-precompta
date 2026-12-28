@@ -180,6 +180,11 @@ vi.mock('../../lib/cumulRepris', async (original) => {
 const drapeauTiers = vi.hoisted(() => ({ leve: false }))
 vi.mock('../../lib/tiersDesPiecesEnSanteDrapeau', () => ({ get TIERS_TU_DES_PIECES_AUTRES_EN_SANTE_PREVU() { return drapeauTiers.leve } }))
 
+// LE BIEN D'AVANT LA REPRISE INSCRIT APRÈS LA VALIDATION (BIENREPRIS2-Q1 (B), la préparée n° 142) : un accesseur, BAISSÉ comme le
+// vrai (`poser`), levé dans la section qui le dit.
+const drapeauApresLaValidation = vi.hoisted(() => ({ leve: false }))
+vi.mock('../../lib/bienReprisApresLaValidationDrapeau', () => ({ get BIEN_REPRIS_APRES_LA_VALIDATION_PREVU() { return drapeauApresLaValidation.leve } }))
+
 // Typés sans `as` : le compilateur confronte chaque champ du jeu d'essai à la table.
 //
 // LE DÉFAUT DU BIEN DÉSIGNE SA PIÈCE ET SA NATURE, comme tout bien que cet écran crée depuis le 01/10/2026 :
@@ -236,6 +241,7 @@ function poser(immos: Immobilisation[], o: { pieces?: Piece[]; ecritures?: Ecrit
   faux.comptesRetenus = null
   drapeauCumul.leve = false
   drapeauTiers.leve = false
+  drapeauApresLaValidation.leve = false
 }
 
 // Les exercices validés que la page du dossier fournit (DossierDetail) : aucun par défaut.
@@ -1348,6 +1354,45 @@ describe('ImmobilisationsTab — ajouter un bien repris, sans pièce', () => {
     fireEvent.click(f.getByRole('button', { name: 'Inscrire le bien repris' }))
     await screen.findByText('Le bien repris n’a pas pu être inscrit : Exercice 2024 validé : un bien acquis dans cet exercice ne s’inscrit plus au registre.')
     expect((f.getByLabelText('Libellé') as HTMLInputElement).value).toBe('Fauteuil repris')
+  })
+
+  // BIENREPRIS2-Q1 (B) : un exercice validé, le bien d'avant la reprise ne s'inscrivait plus. Le drapeau baissé, le refus d'hier,
+  // dit avant le clic ; levé, le cumul au dernier 31 décembre validé, obligatoire, et ce que l'inscription fait et ne fait pas.
+  it('un exercice validé, le drapeau baissé : le refus de la base, dit avant le clic', async () => {
+    poser([], { ouverture: OUVERTURE })
+    drapeauCumul.leve = true
+    monter(false, [2025])
+    const f = await ouvrirLeFormulaire()
+    remplir(f)
+    f.getByText(/: un bien acquis dans cet exercice ne s’inscrit plus au registre\.$/)
+    expect(f.getByRole('button', { name: 'Inscrire le bien repris' }).hasAttribute('disabled')).toBe(true)
+    expect(f.queryByLabelText('Amortissements cumulés au 31/12/2025')).toBeNull()
+  })
+
+  it('un exercice validé, le drapeau levé : le cumul au 31/12/2025, obligatoire, puis inscrit à cette date', async () => {
+    poser([], { ouverture: OUVERTURE })
+    drapeauCumul.leve = true
+    drapeauApresLaValidation.leve = true
+    monter(false, [2025])
+    const f = await ouvrirLeFormulaire()
+    remplir(f)
+    f.getByText(/^Le dossier a un exercice validé, jusqu’au 31\/12\/2025 : .* à partir de 2026\.$/)
+    f.getByText(/^Rien des exercices validés ne change : aucune dotation de ce bien ne s’écrit ni ne se déduit pour 2025,/)
+    f.getByText('Un exercice est validé : un bien d’avant la reprise ne s’inscrit plus qu’avec le cumul de ses amortissements au 31/12/2025. Saisissez-le.')
+    // Le cumul de la reprise n'est plus offert : un seul champ, à la frontière.
+    expect(f.queryByLabelText('Amortissements cumulés au 31/12/2024')).toBeNull()
+    expect(f.getByRole('button', { name: 'Inscrire le bien repris' }).hasAttribute('disabled')).toBe(true)
+    fireEvent.change(f.getByLabelText('Amortissements cumulés au 31/12/2025'), { target: { value: '2 000,00' } })
+    fireEvent.click(f.getByRole('button', { name: 'Inscrire le bien repris' }))
+    await waitFor(() => expect(faux.inserees).toHaveLength(1))
+    expect(faux.inserees[0]).toEqual({
+      table: 'immobilisations',
+      valeur: {
+        dossier_id: 'dossier-de-test', piece_id: null, nature_id: 'n-propre', libelle: 'Fauteuil repris', valeur: 4800,
+        date_acquisition: '2022-03-15', date_mise_en_service: null, duree_annees: 10, cumul_repris: 2000, cumul_repris_au: '2025-12-31',
+      },
+    })
+    expect(faux.rpcs).toHaveLength(0)
   })
 
   it('n’offre aucun geste sur une lecture partielle', async () => {

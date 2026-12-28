@@ -48,9 +48,17 @@ export function refusCumulRepris(saisie: SaisieDuCumulRepris, ouverture: string 
   if (ouverture === null) {
     return 'Un cumul repris se saisit dans un dossier ouvert par une balance reprise (onglet Informations) : ce dossier n’en a pas. Videz le champ.'
   }
+  return refusDuCumulReprisAu(saisie, dateDuCumulRepris(ouverture))
+}
+
+/** Les mêmes contraintes, pour un cumul arrêté au 31 décembre `au` : celui de la reprise (`refusCumulRepris`), ou, pour un bien
+ *  d'avant la reprise inscrit après la validation, la fin du dernier exercice validé (lib/bienReprisApresLaValidation.ts,
+ *  BIENREPRIS2-Q1 (B)). Les trois contraintes de la base ne lisent que `cumul_repris_au` : elles valent à toute date. */
+export function refusDuCumulReprisAu(saisie: SaisieDuCumulRepris, au: string): string | null {
+  const cumul = cumulReprisSaisi(saisie.cumulRepris)
+  if (cumul === null) return null
   if (!Number.isFinite(cumul) || cumul < 0) return 'Le cumul repris est un montant positif ou nul.'
   if (Math.abs(cumul * 100 - Math.round(cumul * 100)) > 1e-6) return 'Le cumul repris se saisit au centime.'
-  const au = dateDuCumulRepris(ouverture)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(saisie.dateAcquisition)) return null
   // `immobilisations_cumul_repris_date` : au plus tôt la date d'acquisition.
   if (saisie.dateAcquisition > au) {

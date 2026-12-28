@@ -1,4 +1,4 @@
-import { dotationDeLExercice } from './amortissements'
+import { dotationDansLeCumulRepris, dotationDeLExercice } from './amortissements'
 import { indemniteKilometriqueCentimes, motifNonCalcule, vehiculeDuDossier } from './baremeKilometrique'
 import type { ModeleComptable } from './engagement'
 import type { EcritureBrouillon, Immobilisation, NatureImmobilisation, VehiculeDossier } from './types'
@@ -239,7 +239,8 @@ export function amortissementsSousLeBareme(
   for (const immobilisation of immobilisations) {
     const nature = immobilisation.nature_id ? natureParId.get(immobilisation.nature_id) : undefined
     if (!nature?.compte_immobilisation.startsWith(PREFIXE_COMPTE_MATERIEL_DE_TRANSPORT)) continue
-    const dotation = dotationDeLExercice(immobilisation, annee)
+    // Un exercice que le cumul repris du bien couvre (BIENREPRIS2-Q1 (B), le drapeau levé) : rien en CH, rien ici non plus.
+    const dotation = dotationDansLeCumulRepris(immobilisation, annee) ? 0 : dotationDeLExercice(immobilisation, annee)
     if (dotation > 0) resultat.push({ annee, immobilisation, dotation })
   }
   return resultat

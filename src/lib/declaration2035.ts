@@ -1,4 +1,4 @@
-import { dotationDeLExercice } from './amortissements'
+import { dotationDansLeCumulRepris, dotationDeLExercice } from './amortissements'
 import {
   dateDeSortieDuBien, dotationDeLExerciceAvecSortie, plusEtMoinsValuesPourLa2035, type PlusEtMoinsValuesDeLa2035,
   type SortiesDuRegistre,
@@ -896,7 +896,10 @@ export function calculerDeclaration2035(
   // Une dotation par bien : la case CH est leur somme, et chacune s'écrit à part au brouillon.
   // Un bien sorti du registre (conception 63) : sa dotation de l'année de sortie s'arrête à la veille, nulle ensuite. Sans sortie,
   // ou les sorties absentes, `dotationDeLExercice`, comme hier.
+  // Un exercice que le cumul repris d'un bien couvre (BIENREPRIS2-Q1 (B), le drapeau levé) : sa dotation est dans le cumul — celle
+  // d'un exercice validé qu'un bien oublié à la reprise couvre ne se déduit jamais, et l'instantané validé reste celui du recalcul.
   for (const immobilisation of immobilisations) {
+    if (dotationDansLeCumulRepris(immobilisation, annee)) continue
     const dateSortie = dateDeSortieDuBien(sorties, immobilisation.id)
     const dotation = dateSortie === null ? dotationDeLExercice(immobilisation, annee) : dotationDeLExerciceAvecSortie(immobilisation, annee, dateSortie)
     if (dotation === 0) continue
