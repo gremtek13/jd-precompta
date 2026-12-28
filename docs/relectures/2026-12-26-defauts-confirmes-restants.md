@@ -56,10 +56,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
   Correction proposée : Dans useClotureDuDossier.ts, remettre clotureMessage à null au début de apresValidation (apresRefus le repose ensuite) et à chaque changement d'anneeFilter.
 - **concordance#1** (mineur) — `src/lib/concordance2035.ts:1085` — « Où agir » envoie à l'onglet Écritures une pièce payée en partie et sans date, alors que régénérer ne corrige rien
   Correction proposée : Dans ouAgir, avant le switch : `if (e.motif === 'piece_sans_date') return 'Justificatifs — fiche de la pièce'`. On peut réserver ce renvoi au cas où la pièce porte un paiement, et garder « Écritures » pour une pièce sans aucun paiement.
-- **checklist-1#1** (mineur) — `src/lib/pointsDeLaChecklist.ts:1012` — « montant-suspect » (erreur) ne se tait pas quand les ventes facturées sont lues en partie, alors que ses voisins se taisent pour cette raison précise
-  Correction proposée : Ajouter `|| ventesFacturees?.etat === 'incomplete'` à la condition de `montantSuspect` (l. 1012). Ajouter de même `|| ventesFacturees?.etat === 'incomplete'` à la garde de `enAttenteDePaiement` (l. 708).
-- **checklist-1#2** (mineur) — `src/lib/pointsDeLaChecklist.ts:889` — « pieces-sans-empreinte » : une pièce validée sans date est tue dès qu'un exercice est validé, alors que son détail est fait pour la nommer
-  Correction proposée : Écrire `!(p.date_piece && estFigee(p.date_piece, frontiere))`.
 
 ## Dépôt et espace client
 
