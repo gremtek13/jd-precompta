@@ -2157,6 +2157,17 @@ function estRattache(comptes: { count: number | null; error: { code?: unknown } 
   }
   return false
 }
+
+// LE SERVICE D'AUTHENTIFICATION EN PANNE N'EST PAS UN JETON REFUSÉ (relecture adverse du 26/12/2026) : la fonction répondait
+// 401 « demande d'être connecté » à une session valide quand le service ne répondait pas. Seule une réponse du service en 4xx
+// (le jeton refusé, la session absente) refuse ; une réponse 5xx, un 429 ou aucune réponse (le statut 0 ou absent d'auth-js)
+// lève SESSION_INVERIFIABLE, que la fonction rend en 503. Rien ne se dépense dans les deux cas.
+const SESSION_INVERIFIABLE = "La vérification de la session n'a pas pu se faire : le service d'authentification n'a pas répondu, recommencez dans un instant."
+function sessionInverifiable(error: { status?: unknown } | null): boolean {
+  if (!error) return false
+  const statut = typeof error.status === "number" ? error.status : 0
+  return statut === 0 || statut === 429 || statut >= 500
+}
 // ── FIN APPELANT ────────────────────────────────────────────────────────────────────────────────
 
 // ── DÉBUT CLÉS SUPABASE ─────────────────────────────────────────────────────────────────────────
@@ -2244,6 +2255,7 @@ Deno.serve(async (req: Request) => {
         const url = Deno.env.get("SUPABASE_URL")!
         const verificateur = createClient(url, cleSupabase("SUPABASE_PUBLISHABLE_KEYS", Deno.env.get("SUPABASE_PUBLISHABLE_KEYS")))
         const { data, error } = await verificateur.auth.getUser(jeton)
+        if (sessionInverifiable(error)) throw new Error(SESSION_INVERIFIABLE)
         if (error || !data.user) return false
         // Le rattachement se lit à la clé secrète : la réponse ne doit pas dépendre de ce que le
         // jeton de l'appelant a le droit de voir, et un compte inscrit seul n'en voit rien.
@@ -2398,6 +2410,7 @@ Deno.serve(async (req: Request) => {
     const nom = nomDeLErreur(err)
     console.error(`[extract-piece] lecture interrompue (${nom})`)
     const message = err instanceof Error ? err.message : ""
+    if (message === SESSION_INVERIFIABLE) return json({ error: message }, 503)
     if (
       err instanceof ErreurDeLaLecture || message === LECTURE_TROP_LONGUE_EN_PAGINANT ||
       message.startsWith("Rattachement de l'appelant invérifiable") || /^SUPABASE_(SECRET|PUBLISHABLE)_KEYS /.test(message)

@@ -18,7 +18,7 @@ import {
   BUDGET_A_LA_DERNIERE, PRISE_A_LA_DERNIERE, RESEND_401, TELECHARGEMENT_403, INSTANT_A_VENIR, DEPOT_SANS_REPONSE, DEPOT_SANS_REPONSE_NON_RETIRE,
   LECTURE_RENDUE_DEMESUREE,
   BCE_MUETTE, BCE_TROP_VOLUMINEUSE, BCE_COUPEE, DATE_IMPOSSIBLE_POUR_LA_BCE, COURS_REFUSE_PAR_LA_BASE, RATTACHEMENT_EN_ANGLAIS,
-  RATTACHEMENT_DE_LA_LECTURE_EN_ANGLAIS, TEXTRACT_EN_ANGLAIS, MODELE_QUI_CITE_LE_DOCUMENT, RETRAIT_DE_S3_REFUSE,
+  RATTACHEMENT_DE_LA_LECTURE_EN_ANGLAIS, SESSION_INVERIFIABLE_A_LA_LECTURE, SESSION_INVERIFIABLE_AU_COURS, TEXTRACT_EN_ANGLAIS, MODELE_QUI_CITE_LE_DOCUMENT, RETRAIT_DE_S3_REFUSE,
   PRESTATAIRE_EN_ANGLAIS, CLE_QUE_WEBCRYPTO_REFUSE, ACCES_EN_PANNE_EN_ANGLAIS, PAGE_DE_MOUVEMENTS_TROP_VOLUMINEUSE,
   LECTURE_DES_SUPER_ADMINS_EN_PANNE, CABINET_DEJA_PARTI, SUPPRESSION_REFUSEE_EN_ANGLAIS, LOGOS_RESTES_DITS,
 } from '../test/contratsFonctions'
@@ -1253,6 +1253,22 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
     slug: 'taux-change-bce', quoi: 'un rattachement illisible pris pour un refus',
     remplacements: [["    throw new Error(`Rattachement de l'appelant invérifiable (code ${code}).`)\n", '']],
     scenario: 'un rattachement illisible : 500 qui le dit, jamais un passage — corps non lu',
+  },
+  // extract-piece-1#2 (relecture adverse du 26/12/2026) : le service d'authentification en panne pris pour un jeton refusé.
+  ...(['extract-piece', 'taux-change-bce'] as const).map((slug) => ({
+    slug, quoi: 'la panne du service d’authentification prise pour un jeton refusé',
+    remplacements: [['        if (sessionInverifiable(error)) throw new Error(SESSION_INVERIFIABLE)\n', '']] as [string, string][],
+    scenario: slug === 'extract-piece' ? `${SESSION_INVERIFIABLE_A_LA_LECTURE} (une réponse 503)` : SESSION_INVERIFIABLE_AU_COURS,
+  })),
+  {
+    slug: 'extract-piece', quoi: 'un statut 503 du service d’authentification lu comme un refus',
+    remplacements: [['  return statut === 0 || statut === 429 || statut >= 500\n', '  return statut === 0 || statut === 429\n']] as [string, string][],
+    scenario: `${SESSION_INVERIFIABLE_A_LA_LECTURE} (une réponse 503)`,
+  },
+  {
+    slug: 'extract-piece', quoi: 'aucune réponse du service d’authentification lue comme un refus',
+    remplacements: [['  return statut === 0 || statut === 429 || statut >= 500\n', '  return statut === 429 || statut >= 500\n']] as [string, string][],
+    scenario: `${SESSION_INVERIFIABLE_A_LA_LECTURE} (aucune réponse)`,
   },
   {
     slug: 'plateforme-agreee', quoi: 'le secret de la connexion rendu à l’écran',

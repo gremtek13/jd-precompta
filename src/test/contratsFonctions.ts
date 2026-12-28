@@ -504,6 +504,7 @@ const sansClientAws = (_r: Resultat, monde: Monde) => jamais(monde, 'client-aws'
 // RELECTURE ADVERSE D'EXTRACT-PIECE (12/12/2026) : un message de la base, d'AWS ou du modèle ne passe plus à l'écran ni au journal,
 // seulement son code, le nom de l'erreur ou son statut, sous une phrase de la fonction. Les noms des scénarios, que les défauts
 // plantés d'`edgeFunctionsHttp.test.ts` citent.
+export const SESSION_INVERIFIABLE_A_LA_LECTURE = 'le service d’authentification en panne : 503 qui dit la panne, jamais le 401 d’un jeton refusé — corps non lu'
 export const RATTACHEMENT_DE_LA_LECTURE_EN_ANGLAIS = 'un rattachement illisible sous un message anglais : 500 qui dit « invérifiable » et le code, sans lui — corps non lu'
 export const TEXTRACT_EN_ANGLAIS = 'Textract refuse une image sous un message anglais : 500 en français sous le nom de l’erreur, sans le message, ni à l’écran ni au journal'
 export const TEXTRACT_AU_DEBIT = 'Textract au débit dépassé (ThrottlingException) : le 500 d’hier, en français, et le code `lecture_passagere` que receive-email lit (RECEP-PASSAGER-Q1 (A))'
@@ -574,6 +575,21 @@ const EXTRACT_PIECE: ContratFonction = {
         ],
       },
     },
+    // Relecture adverse du 26/12/2026 (extract-piece-1#2) : le service d'authentification en panne se disait « demande d'être
+    // connecté » (401). Seul un refus du jeton est un 401 ; une panne (5xx, 429, aucune réponse) est un 503 qui la dit.
+    ...([['une réponse 503', { message: 'upstream request timeout', status: 503 }], ['aucune réponse', { message: 'fetch failed' }]] as const)
+      .map(([cas, erreur]): Scenario => ({
+        nom: `${SESSION_INVERIFIABLE_A_LA_LECTURE} (${cas})`,
+        preparer: (m) => { lecture(m); m.pannes.push({ auth: 'getUser', erreur }) },
+        requete: (s) => requeteDe(s, { personne: 'chef', corpsBrut: PNG }),
+        attendu: {
+          statut: 503, refusEnFrancais: true, aucuneDepense: true, corpsNonLu: true,
+          verifier: (r) => [
+            ...sansLeTexteDe(erreur.message)(r),
+            ...(/vérification de la session/.test(String(corpsDe(r).error)) ? [] : [`la panne n'est pas dite : ${r.texte.slice(0, 120)}`]),
+          ],
+        },
+      })),
     {
       nom: 'un rattachement lu suffit, même quand une autre lecture tombe',
       preparer: (m) => { lecture(m); m.pannes.push({ table: 'super_admins', operation: 'select', erreur: { message: 'délai dépassé', code: '57014' } }) },
@@ -11275,6 +11291,7 @@ export const BCE_MUETTE = 'la BCE ne répond pas : l’appel est abandonné à s
 export const BCE_TROP_VOLUMINEUSE = 'la BCE rend une réponse sans fin : lue jusqu’à sa borne seulement, 502 en français, rien d’écrit'
 export const BCE_COUPEE = 'la connexion à la BCE coupée : 502 en français, sans le message du moteur'
 export const DATE_IMPOSSIBLE_POUR_LA_BCE = 'une date impossible (le 45e jour du 13e mois) : 400 en français, rien d’appelé'
+export const SESSION_INVERIFIABLE_AU_COURS = 'le service d’authentification en panne : 503 qui dit la panne, jamais le 401 d’un jeton refusé'
 export const RATTACHEMENT_EN_ANGLAIS = 'le rattachement illisible sous un message anglais : 500 qui dit « invérifiable », sans lui'
 export const COURS_REFUSE_PAR_LA_BASE = 'l’enregistrement du cours refusé sous un message anglais : 500 en français, sans lui'
 const CSV_DE_LA_BCE = 'KEY,FREQ,CURRENCY,CURRENCY_DENOM,EXR_TYPE,EXR_SUFFIX,TIME_PERIOD,OBS_VALUE\n'
@@ -11383,6 +11400,19 @@ const TAUX_CHANGE_BCE: ContratFonction = {
       requete: (s) => requeteDe(s, { corps: COURS, entetes: { Authorization: `Bearer ${CLE_PUBLIABLE}` } }),
       passerelle: false,
       attendu: { statut: 401, refusEnFrancais: true, aucuneDepense: true, corpsNonLu: true },
+    },
+    // extract-piece-1#2, le même rappel recopié : la panne du service d'authentification n'est pas un jeton refusé.
+    {
+      nom: SESSION_INVERIFIABLE_AU_COURS,
+      preparer: (m) => { bce(m); m.pannes.push({ auth: 'getUser', erreur: { message: 'upstream request timeout', status: 503 } }) },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: COURS }),
+      attendu: {
+        statut: 503, refusEnFrancais: true, aucuneDepense: true, corpsNonLu: true,
+        verifier: (r) => [
+          ...sansLeTexteDe('upstream')(r),
+          ...(/vérification de la session/.test(String(corpsDe(r).erreur)) ? [] : [`la panne n'est pas dite : ${r.texte.slice(0, 120)}`]),
+        ],
+      },
     },
     {
       nom: 'un compte inscrit seul : refusé',
