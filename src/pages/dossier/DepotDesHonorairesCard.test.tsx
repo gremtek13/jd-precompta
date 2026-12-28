@@ -22,6 +22,7 @@ const etat = vi.hoisted(() => ({
   lectures: 0,
   depots: [] as unknown[],
   issue: { ok: true, pieceId: 'p-neuve' } as { ok: true; pieceId: string } | { ok: false; message: string },
+  estChef: false,
 }))
 
 vi.mock('../../lib/depotDesHonoraires', async (original) => {
@@ -43,6 +44,7 @@ vi.mock('../../lib/depotDesHonorairesLecture', () => ({
   },
 }))
 vi.mock('../../lib/supabase', () => ({ supabase: {} }))
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ estChef: etat.estChef }) }))
 
 const K = 'k0000000-0000-4000-8000-00000000000a'
 const C = 'c0000000-0000-4000-8000-00000000000c'
@@ -64,6 +66,7 @@ beforeEach(() => {
   etat.leve = true; etat.designation = designee(); etat.lecture = lue(); etat.lectures = 0; etat.depots = []
   etat.issue = { ok: true, pieceId: 'p-neuve' }
   etat.cles = new Set()
+  etat.estChef = false
   confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true)
 })
 afterEach(() => { confirmer.mockRestore() })
@@ -148,6 +151,18 @@ describe('drapeau levé', () => {
     render(<DepotDesHonorairesCard dossierId={K} lues={lues()} />)
     expect(bouton()).toHaveProperty('disabled', true)
     expect(texte()).toContain(REFUS_DU_DEPOT.dossierClientFerme)
+  })
+
+  // honoraires#1 : au chef du cabinet, qui lit tous les dossiers du cabinet, un dossier client absent a disparu.
+  it('au chef du cabinet, un dossier client absent se dit supprimé, et le refus le dit', () => {
+    etat.estChef = true
+    etat.lecture = { ...lue(), dossiers: [] } as LectureDuDepot
+    render(<DepotDesHonorairesCard dossierId={K} lues={lues()} />)
+    expect(bouton()).toHaveProperty('disabled', true)
+    expect(texte()).toContain(REFUS_DU_DEPOT.dossierClientDisparu)
+    expect(texte()).toContain('dossier supprimé')
+    expect(texte()).toContain('À déposer — le dossier du client n’existe plus')
+    expect(texte()).not.toContain(REFUS_DU_DEPOT.dossierClientFerme)
   })
 
   it('une facture chez le client se dit déposée, sans bouton ; sa pièce retirée la rend à déposer (LM8-Q1)', () => {

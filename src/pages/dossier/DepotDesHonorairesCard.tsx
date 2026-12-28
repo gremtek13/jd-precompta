@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
+import { useAuth } from '../../context/AuthContext'
 import { formatDate, formatMoney } from '../../lib/format'
 import { DEPOT_DES_HONORAIRES_PREVU } from '../../lib/depotDesHonoraires'
 import { confirmationDuDepot, lignesDuDepot, motsDeLEtat, type LigneDuDepot } from '../../lib/depotDesHonorairesVue'
@@ -89,52 +90,63 @@ function Carte({ dossierId, lues }: { dossierId: string; lues: FacturesDeLOnglet
     )
   }
   const factures = lues.factures
-  const lignes = lignesDuDepot({
-    factures: factures.map((f) => ({
-      id: f.id, type: f.type, statut: f.statut, mentions_figees: f.mentions_figees === true, numero: f.numero,
-      facture_origine_id: f.facture_origine_id, date_emission: f.date_emission, montant_ttc: f.montant_ttc,
-    })),
-    liens: lecture.liens, lettres: lecture.lettres, dossiers: lecture.dossiers, depots: lecture.depots,
-  })
+  return <SelonLeChef rendre={(estChef) => {
+    const lignes = lignesDuDepot({
+      factures: factures.map((f) => ({
+        id: f.id, type: f.type, statut: f.statut, mentions_figees: f.mentions_figees === true, numero: f.numero,
+        facture_origine_id: f.facture_origine_id, date_emission: f.date_emission, montant_ttc: f.montant_ttc,
+      })),
+      liens: lecture.liens, lettres: lecture.lettres, dossiers: lecture.dossiers, depots: lecture.depots, chefDuCabinet: estChef,
+    })
 
-  return (
-    <section className="card">
-      {entete}
-      <p className="muted">
-        Une facture d’honoraires validée se dépose, sur un clic, dans le dossier de son client : une copie en PDF tirée de ses
-        valeurs figées, comme une pièce d’achat « à valider ». Il faut avoir accès aux deux dossiers.
-      </p>
-      {erreur && <p className="error-text">{erreur}</p>}
-      {fait && <p className="success-text">{fait}</p>}
-      {lignes.length === 0 ? <p className="muted">Aucune facture d’honoraires validée.</p> : (
-        <div className="table-scroll tableau-adaptable">
-          <table className="table-empilable">
-            <thead><tr><th>Numéro</th><th>Date</th><th>Client</th><th>Montant TTC</th><th>État</th><th></th></tr></thead>
-            <tbody>
-              {lignes.map((ligne) => (
-                <tr key={ligne.facture.id}>
-                  <td data-libelle="Numéro">{ligne.facture.type === 'avoir' ? 'Avoir ' : ''}{ligne.facture.numero ?? '—'}</td>
-                  <td data-libelle="Date">{formatDate(ligne.facture.date_emission)}</td>
-                  <td data-libelle="Client">{ligne.nomDuClient ?? <span className="muted">dossier non lu</span>}</td>
-                  <td data-libelle="Montant TTC">{formatMoney(ligne.facture.montant_ttc)}</td>
-                  <td data-libelle="État">{motsDeLEtat(ligne.etat)}</td>
-                  <td data-libelle="">
-                    {ligne.etat.etat !== 'chez_le_client' && (
-                      <>
-                        <button type="button" className="btn btn-outline btn-sm" disabled={enCours || ligne.refus !== null}
-                          onClick={() => { if (window.confirm(confirmationDuDepot(ligne))) void deposer(ligne, factures) }}>
-                          Déposer chez le client
-                        </button>
-                        {ligne.refus !== null && <div className="muted">{ligne.refus}</div>}
-                      </>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
-  )
+    return (
+      <section className="card">
+        {entete}
+        <p className="muted">
+          Une facture d’honoraires validée se dépose, sur un clic, dans le dossier de son client : une copie en PDF tirée de ses
+          valeurs figées, comme une pièce d’achat « à valider ». Il faut avoir accès aux deux dossiers.
+        </p>
+        {erreur && <p className="error-text">{erreur}</p>}
+        {fait && <p className="success-text">{fait}</p>}
+        {lignes.length === 0 ? <p className="muted">Aucune facture d’honoraires validée.</p> : (
+          <div className="table-scroll tableau-adaptable">
+            <table className="table-empilable">
+              <thead><tr><th>Numéro</th><th>Date</th><th>Client</th><th>Montant TTC</th><th>État</th><th></th></tr></thead>
+              <tbody>
+                {lignes.map((ligne) => (
+                  <tr key={ligne.facture.id}>
+                    <td data-libelle="Numéro">{ligne.facture.type === 'avoir' ? 'Avoir ' : ''}{ligne.facture.numero ?? '—'}</td>
+                    <td data-libelle="Date">{formatDate(ligne.facture.date_emission)}</td>
+                    <td data-libelle="Client">{ligne.nomDuClient ?? <span className="muted">{ligne.clientDisparu ? 'dossier supprimé' : 'dossier non lu'}</span>}</td>
+                    <td data-libelle="Montant TTC">{formatMoney(ligne.facture.montant_ttc)}</td>
+                    <td data-libelle="État">{motsDeLEtat(ligne.etat, ligne.clientDisparu)}</td>
+                    <td data-libelle="">
+                      {ligne.etat.etat !== 'chez_le_client' && (
+                        <>
+                          <button type="button" className="btn btn-outline btn-sm" disabled={enCours || ligne.refus !== null}
+                            onClick={() => { if (window.confirm(confirmationDuDepot(ligne))) void deposer(ligne, factures) }}>
+                            Déposer chez le client
+                          </button>
+                          {ligne.refus !== null && <div className="muted">{ligne.refus}</div>}
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    )
+  }} />
+}
+
+/**
+ * Le chef du cabinet lit tous les dossiers du cabinet : un dossier client absent de sa liste a disparu (honoraires#1). La session ne
+ * se lit qu'ici, une fois la carte sûre d'être celle du dossier du cabinet : ailleurs, la carte ne rend rien et ne la demande pas.
+ */
+function SelonLeChef({ rendre }: { rendre: (estChef: boolean) => ReactNode }) {
+  const { estChef } = useAuth()
+  return <>{rendre(estChef)}</>
 }

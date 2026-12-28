@@ -44,7 +44,7 @@ describe('le client d’une facture, comme la base le lit', () => {
 })
 
 describe('les lignes de la carte', () => {
-  const base = { liens: [lien()], lettres, dossiers: [{ id: C1, nom: 'Client fictif' }], depots: [] as DepotLu[] }
+  const base = { liens: [lien()], lettres, dossiers: [{ id: C1, nom: 'Client fictif' }], depots: [] as DepotLu[], chefDuCabinet: false }
 
   it('ne montrent que les factures validées qui désignent un client par leurs honoraires', () => {
     const lignes = lignesDuDepot({ ...base, factures: [facture(), facture({ id: 'f2', numero: 'F2027-0002' }), facture({ id: 'f3', statut: 'brouillon' })] })
@@ -65,11 +65,27 @@ describe('les lignes de la carte', () => {
   it('une facture chez le client est « déposée », une pièce retirée la rend à déposer (LM8-Q1)', () => {
     const chez = lignesDuDepot({ ...base, depots: [depot()], factures: [facture()] })[0]
     expect(chez.refus).toBe(REFUS_DU_DEPOT.dejaDeposee)
-    expect(motsDeLEtat(chez.etat)).toBe('Déposée le 03/11/2027')
+    expect(motsDeLEtat(chez.etat, false)).toBe('Déposée le 03/11/2027')
     const retiree = lignesDuDepot({ ...base, depots: [depot({ presente: false })], factures: [facture()] })[0]
     expect(retiree.refus).toBeNull()
-    expect(motsDeLEtat(retiree.etat)).toMatch(/^À déposer — la pièce déposée le 03\/11\/2027 a été retirée/)
-    expect(motsDeLEtat({ etat: 'jamais' })).toBe('À déposer')
+    expect(motsDeLEtat(retiree.etat, false)).toMatch(/^À déposer — la pièce déposée le 03\/11\/2027 a été retirée/)
+    expect(motsDeLEtat({ etat: 'jamais' }, false)).toBe('À déposer')
+  })
+
+  // honoraires#1 : le chef du cabinet lit tous les dossiers du cabinet ; un dossier client absent de sa liste a disparu, il n'est pas
+  // « fermé à ce compte ». Un membre de l'équipe, qui ne lit que ses dossiers, garde le refus d'hier.
+  it('un dossier client absent de la liste du chef du cabinet se dit disparu, jamais « pas ouvert à ce compte »', () => {
+    const chef = lignesDuDepot({ ...base, chefDuCabinet: true, dossiers: [], factures: [facture()] })[0]
+    expect(chef.refus).toBe(REFUS_DU_DEPOT.dossierClientDisparu)
+    expect(chef.clientDisparu).toBe(true)
+    expect(motsDeLEtat(chef.etat, chef.clientDisparu)).toBe('À déposer — le dossier du client n’existe plus')
+    const retiree = lignesDuDepot({ ...base, chefDuCabinet: true, dossiers: [], depots: [depot({ presente: false })], factures: [facture()] })[0]
+    expect(motsDeLEtat(retiree.etat, retiree.clientDisparu)).toBe('À déposer — le dossier du client n’existe plus')
+    const membre = lignesDuDepot({ ...base, dossiers: [], factures: [facture()] })[0]
+    expect(membre.refus).toBe(REFUS_DU_DEPOT.dossierClientFerme)
+    expect(membre.clientDisparu).toBe(false)
+    // Le dossier lu, le chef n'est refusé de rien de plus.
+    expect(lignesDuDepot({ ...base, chefDuCabinet: true, factures: [facture()] })[0]).toMatchObject({ refus: null, clientDisparu: false })
   })
 })
 
