@@ -7,7 +7,7 @@ import {
   encoderWindows1252, EXPORT_VERS_UN_LOGICIEL_OFFERT, extensionDuType, horsDeWindows1252, journauxDuFec, justificatifsDeLExport,
   mettreEnFormePourAcd, nomDeLArchive, octetWindows1252, phraseDesJournauxReunis, phraseDUnRemplacement, REFUS_NOMMES_AU_PLUS,
   lignesQuiPartent, remplacantDans, remplacantWindows1252, remplacerHorsDe, remplacerHorsDeWindows1252, REGLAGES_PROPOSES_ACD,
-  type ReglagesDuProfil,
+  type ReglagesDuProfil, comptesConfondus,
 } from './profilsDExport'
 
 // LE PROFIL « ACD » DE L'EXPORT VERS UN LOGICIEL COMPTABLE (EXP1). Ce que ces cas gardent : l'encodeur Windows-1252 relu par
@@ -434,5 +434,14 @@ describe('les justificatifs', () => {
     expect(extensionDuType('image/svg+xml')).toBeNull()
     expect(extensionDuType(null)).toBeNull()
     expect(nomDeLArchive('123456789FEC20261231.txt')).toBe('123456789FEC20261231.zip')
+  })
+})
+
+describe('le refus des comptes confondus (export-logiciel#2)', () => {
+  it('vouvoie le cabinet d’un bout à l’autre', () => {
+    const [refus] = comptesConfondus(new Map([['6061000', '606100'], ['6061001', '606100']]))
+    expect(refus).toContain('renumérotez l’un d’eux dans l’application')
+    expect(refus).toContain('exportez sans eux')
+    expect(refus).not.toMatch(/renumérote l/)
   })
 })

@@ -2115,6 +2115,9 @@ describe('la case « Caisse » et le statut de TVA du dossier (étape C11)', () 
     expect(confirmationDeLaCaseCaisse('x', 'exonere', { etat: 'hors_produit' }).paragraphes.join(' '))
       .toContain('n’est plus une catégorie de produit du dossier')
     expect(confirmationDeLaCaseCaisse('x', 'exonere', { etat: 'illisible' }).paragraphes.join(' ')).toContain('ne se lit pas')
+    // acces-tab#2 : la fenêtre s'adresse au cabinet, qui se vouvoie, même quand la nature ne se lit pas.
+    expect(confirmationDeLaCaseCaisse('x', 'exonere', { etat: 'illisible' }).paragraphes.join(' '))
+      .toContain('vérifiez-la sous la liste des accès, une fois la page rechargée.')
     // Les refus de la nature que la confirmation annonce sont ceux de la saisie du client, en base.
     const saisie = derniereDefinitionSql('enregistrer_operation_caisse')
     expect(saisie).toContain('Ton cabinet n\'\'a pas fixé la nature de tes recettes en espèces')
@@ -2448,6 +2451,15 @@ describe('les écrans du client lisent les cases masquées par leur module', () 
 
 // Ce que dit « Donner un accès client » sous les modules du cabinet du dossier (parcoursDuCabinetNeuf.mjs, 19/12/2026).
 describe('ceQueDonneUnAccesSousLesModules', () => {
+  // acces-tab#1 : sans la case « Dossier », la base ne laisse au client que ses propres dépôts (B6c) ; « tient à jour ses
+  // informations » ne se promet qu'avec elle, dans chaque forme de la phrase.
+  it('« tient à jour ses informations » se rattache toujours à la case « Dossier »', () => {
+    for (const etat of [true, false]) for (const banque of [true, false]) for (const tenue of [true, false]) {
+      const phrase = ceQueDonneUnAccesSousLesModules(etat, banque, tenue)
+      expect(phrase).toContain('avec la case « Dossier », il lit tout le dossier et tient à jour ses informations')
+      expect(phrase.split('tient à jour ses informations')).toHaveLength(2)
+    }
+  })
   it('tout ouvert, la phrase d’hier dans ses deux états', () => {
     for (const etat of [true, false]) expect(ceQueDonneUnAccesSousLesModules(etat, true, true)).toBe(ceQueDonneUnAcces(etat))
   })
@@ -2455,7 +2467,8 @@ describe('ceQueDonneUnAccesSousLesModules', () => {
     for (const etat of [true, false]) {
       const phrase = ceQueDonneUnAccesSousLesModules(etat, false, false)
       expect(phrase).not.toMatch(/Banque|simulation/)
-      expect(phrase).toContain('dépose ses pièces et ses documents, répond à vos précisions et tient à jour ses informations.')
+      expect(phrase).toContain('dépose ses pièces et ses documents et répond à vos précisions ; avec la case « Dossier », il lit '
+        + 'tout le dossier et tient à jour ses informations.')
       expect(phrase).toContain('Les écritures, les catégories et les packs ne lui sont pas montrés.')
     }
   })
