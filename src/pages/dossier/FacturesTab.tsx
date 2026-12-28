@@ -86,7 +86,7 @@ import { lireLesMissionsDuClient } from '../../lib/lettresDeMissionLecture'
 import type { LectureDesMissions } from '../../lib/lettresDeMissionVue'
 import { lireLesModelesDeNumerotation } from '../../lib/numerotationContinueLecture'
 import type { ModeleDeLaSerie } from '../../lib/validationDeLaFacture'
-import type { LectureDuMandataire } from '../../lib/mentionsFigeesVue'
+import { serieDeQuiValide, serieDesAvoirsEnMots, type LectureDuMandataire } from '../../lib/mentionsFigeesVue'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
 import { typo, typoOuRien } from '../../lib/typographie'
@@ -713,8 +713,9 @@ export default function FacturesTab(props: Props) {
           <details className="muted" style={{ marginBottom: 20 }}>
             <summary style={{ cursor: 'pointer' }}>En savoir plus</summary>
             <p style={{ marginTop: 6, marginBottom: 0 }}>
-              Le bouton "Avoir" sur une ligne crée un avoir avec sa propre numérotation (série "A",
-              indépendante des factures), qui référence toujours la facture corrigée. Une fois validée,
+              Le geste « Avoir » du menu « … » d’une ligne crée un avoir dans{' '}
+              {serieDesAvoirsEnMots(serieDeQuiValide(espace, props.espace === 'cabinet' ? mandataire : null))}, qui référence
+              toujours la facture corrigée. Une fois validée,
               une facture peut être transmise par une plateforme agréée —{' '}
               {espace === 'client' ? 'la tienne, que tu relies dans « Tes plateformes »,' : 'celle du client, reliée dans l\'onglet Justificatifs,'}
               {' '}ou {espace === 'client' ? 'ta plateforme partenaire (Super PDP)' : 'Super PDP'} — ou envoyée par e-mail ; imprimer/enregistrer en PDF
