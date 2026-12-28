@@ -1068,6 +1068,8 @@ export function ouAgir(e: EcartDeSource): string {
   // La part personnelle d'une pièce qui ne se partage pas se règle dans sa fiche (conception 64), ses montants aussi ; l'écriture
   // composée avant la part se régénère dans Écritures (la règle de toute pièce, plus bas).
   if (e.motif === 'part_personnelle_non_partagee') return 'Justificatifs — fiche de la pièce'
+  // Une pièce sans date ne se corrige pas en régénérant (concordance#1) : sa date se saisit dans sa fiche.
+  if (e.motif === 'piece_sans_date') return 'Justificatifs — fiche de la pièce'
   // La sortie d'un bien s'écrit, se réécrit et se reprend dans sa fiche, et la dotation d'un bien sorti se retire, dans l'onglet
   // Immobilisations ; le prix d'une cession encaissé se classe dans Banque.
   if (e.motif === 'sortie_a_ecrire' || e.motif === 'sortie_a_reecrire' || e.motif === 'sortie_refusee' || e.motif === 'dotation_apres_la_sortie') {

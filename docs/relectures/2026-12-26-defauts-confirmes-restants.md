@@ -54,8 +54,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
   Correction proposée : Faire passer relireLesSaisies2035E (et l'effet de montage) par un useDerniereLecture, comme relireLesSaisies : `const courante = commencer…(); const l = await lire…; if (!courante()) return; setSaisies2035ELues(l)`. Étendre attendPuisEcrit à la forme `setX(await f())`.
 - **validation-carte#1** (mineur) — `src/pages/dossier/useClotureDuDossier.ts:334` — Le message d'un refus ou d'une coupure reste affiché au-dessus de l'exercice validé ensuite
   Correction proposée : Dans useClotureDuDossier.ts, remettre clotureMessage à null au début de apresValidation (apresRefus le repose ensuite) et à chaque changement d'anneeFilter.
-- **concordance#1** (mineur) — `src/lib/concordance2035.ts:1085` — « Où agir » envoie à l'onglet Écritures une pièce payée en partie et sans date, alors que régénérer ne corrige rien
-  Correction proposée : Dans ouAgir, avant le switch : `if (e.motif === 'piece_sans_date') return 'Justificatifs — fiche de la pièce'`. On peut réserver ce renvoi au cas où la pièce porte un paiement, et garder « Écritures » pour une pièce sans aucun paiement.
 
 ## Dépôt et espace client
 
