@@ -333,7 +333,7 @@ describe('les lignes telles qu’elles partent', () => {
 
 describe('l’aperçu', () => {
   const D = 'd1'
-  const pris = contact({ id: 'c1', nom: 'Déjà rangé', siren: '123456782', siret: '12345678200010' })
+  const pris = contact({ id: 'c1', nom: 'Déjà rangé', siren: '123456782', siret: '12345678200010', code_client: 'C00001' })
   const ligne = (numero: number, o: Partial<{ nom: string; siren: string | null; siret: string | null; type: 'assujetti' | 'etranger' | null; adresse: string }>) => ({
     numero, ligneDuFichier: numero + 1, typeNonReconnu: null,
     envoyee: {
@@ -359,7 +359,7 @@ describe('l’aperçu', () => {
     const apercu = apercuDeLImport(D, null, lignes, [pris])
     expect(apercu.refusees).toBe(3)
     expect(apercu.lignes.map((l) => l.refus?.message ?? null)).toEqual([
-      'Ligne 1 : Le SIRET « 12345678200010 » est déjà celui du contact « Déjà rangé » : un établissement ne se range qu\'une fois par dossier.',
+      'Ligne 1 : Le SIRET « 12345678200010 » est déjà celui du contact C00001 : un établissement ne se range qu\'une fois par dossier.',
       "Ligne 2 : L'adresse du contact est à renseigner.",
       "Ligne 3 : Un client établi hors de France n'a ni SIREN ni SIRET.",
       null,
@@ -367,10 +367,10 @@ describe('l’aperçu', () => {
     expect(apercu.lignes[0].refus).toEqual(refusImportContacts(D, null, lignes.map((l) => l.envoyee), [pris]))
   })
 
-  it('un SIRET répété dans le fichier : la seconde ligne refusée, la première nommée', () => {
+  it('un SIRET répété dans le fichier : la seconde ligne refusée, la première nommée par le code qu’elle recevra', () => {
     const lignes = [ligne(1, { nom: 'Premier', siren: '123456782', siret: '12345678200010' }), ligne(2, { siren: '123456782', siret: '12345678200010' })]
     const apercu = apercuDeLImport(D, null, lignes, [])
-    expect(apercu.lignes[1].refus?.message).toMatch(/^Ligne 2 : Le SIRET « 12345678200010 » est déjà celui du contact « Premier »/)
+    expect(apercu.lignes[1].refus?.message).toMatch(/^Ligne 2 : Le SIRET « 12345678200010 » est déjà celui du contact C00001 :/)
   })
 
   it('aucune ligne, ou plus de mille : le refus du module avant tout, aucune ligne jugée', () => {

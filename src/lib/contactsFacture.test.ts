@@ -328,10 +328,11 @@ describe('« Enregistrer ce client » — la saisie qui part de la facture', () 
     expect(refusDeLaSaisieContact('d1', null, { nouveau: true }, saisie, [])?.cle).toBe('adresse_absente')
   })
 
-  it('un SIRET déjà pris nomme le contact qui le porte, avant le clic', () => {
-    const refus = refusDeLaSaisieContact('d1', null, { nouveau: true }, saisieDuClient(ENTREPRISE), [contact({ id: 'c9', nom: 'Déjà rangé' })])
+  it('un SIRET déjà pris nomme le contact qui le porte par son code, jamais par son nom, avant le clic (la 204, en production)', () => {
+    const refus = refusDeLaSaisieContact('d1', null, { nouveau: true }, saisieDuClient(ENTREPRISE), [contact({ id: 'c9', nom: 'Déjà rangé', code_client: 'C00009' })])
     expect(refus?.cle).toBe('siret_pris')
-    expect(refus?.message).toContain('« Déjà rangé »')
+    expect(refus?.message).toContain('du contact C00009 :')
+    expect(refus?.message).not.toContain('Déjà rangé')
   })
 })
 
