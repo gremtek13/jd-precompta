@@ -6928,7 +6928,8 @@ Règles impératives :
         // La catégorie du refus (un mot anglais du service, « cyber », « bio »…) et son explication restent au journal : l'écran
         // ne reçoit que la phrase (relecture adverse du 12/12/2026).
         console.log(`[agent-comptable] tour ${tour} : refus du modèle, catégorie ${String(response.stop_details?.category ?? "non dite")}`)
-        return json({ error: `Le modèle a refusé de répondre à cette question. ${CONSOMMATION_DEJA_COMPTEE}` }, 502)
+        // Une consommation non notée ne se dit pas « comptée au plafond » (relecture adverse du 26/12/2026, assistant-plafond#2).
+        return json({ error: `Le modèle a refusé de répondre à cette question. ${consommationNotee ? CONSOMMATION_DEJA_COMPTEE : REFUS_CONSOMMATION_NON_NOTEE}` }, 502)
       }
 
       if (response.stop_reason === "pause_turn") {
@@ -6941,7 +6942,7 @@ Règles impératives :
       // Coupé avant la fin (rare avec 8192 tokens) — le texte, s'il y en a, peut être incomplet ;
       // mieux vaut le signaler que de renvoyer une réponse tronquée sans prévenir.
       if (response.stop_reason === "max_tokens") {
-        return json({ error: `La réponse a été coupée avant la fin — reformulez une question plus précise. ${CONSOMMATION_DEJA_COMPTEE}` }, 502)
+        return json({ error: `La réponse a été coupée avant la fin — reformulez une question plus précise. ${consommationNotee ? CONSOMMATION_DEJA_COMPTEE : REFUS_CONSOMMATION_NON_NOTEE}` }, 502)
       }
 
       const toolUseBlocks = response.content.filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use")
@@ -6979,8 +6980,9 @@ Règles impératives :
   } catch (err) {
     // Un appel au modèle en vol qui ne rend rien — interrompu, coupé, une erreur après l'envoi — se note à sa borne supérieure,
     // un refus d'avant le modèle jamais (bloc CONSOMMATION, ASSIST1-Q1) ; l'erreur suit ensuite son chemin d'hier.
+    let enVolNote = true
     if (CONSOMMATION_TENUE_PAR_LA_FONCTION && appelEnVol && !refuseAvantLeModele(err)) {
-      await noterConsommation(admin, consommateur, tokensDeLAppel(undefined, appelEnVol))
+      enVolNote = await noterConsommation(admin, consommateur, tokensDeLAppel(undefined, appelEnVol))
     }
     // Journalisé explicitement (voir logs de la fonction) : confirme que le bloc catch s'exécute
     // bien, distinct d'un blocage qui empêcherait tout code de reprendre la main après l'appel réseau.
@@ -6989,7 +6991,8 @@ Règles impératives :
     // citer la question ou un document) ; l'écran ne reçoit qu'une phrase, jamais un détail interne — 12/12/2026.
     // Déjà comptée : un appel rendu avant l'erreur, ou celui en vol qui tombe après l'envoi (noté ci-dessus, la constante levée).
     const dejaComptee = appelsRendus > 0 || (appelEnVol !== null && !refuseAvantLeModele(err))
-    const suite = dejaComptee ? ` ${CONSOMMATION_DEJA_COMPTEE}` : ""
+    // Un appel dont la consommation n'a pas pu être notée ne se dit pas compté (assistant-plafond#2) : la phrase de la non-note.
+    const suite = !dejaComptee ? "" : enVolNote && !consommationNonNotee ? ` ${CONSOMMATION_DEJA_COMPTEE}` : ` ${REFUS_CONSOMMATION_NON_NOTEE}`
     if (err instanceof Anthropic.APIError) {
       return json({ error: `Le service du modèle a refusé ou interrompu la réponse : réessayez dans un instant.${suite}` }, 502)
     }
