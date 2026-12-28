@@ -1,5 +1,5 @@
 import { libelleDeLigne, type ColumnMapping } from './csv'
-import { formatMoney } from './format'
+import { formatDate, formatMoney } from './format'
 import { accorderLeGroupe, formeDuGroupe } from './pluriel'
 
 // Lignes de solde d'un relevé bancaire, et contrôle de cohérence qui en découle.
@@ -211,6 +211,50 @@ export function controlerSolde(
     ecart: ecartCentimes / 100,
     coherent: ecartCentimes === 0,
   }
+}
+
+// ── Un solde de clôture daté après le jour de l'import (IMPORT-FUTUR-Q2 (A), tranchée par le cabinet le 27/12/2026) ─────────
+// Un relevé exporté avant la fin du mois imprime parfois le « SOLDE AU 31/12 » alors que ses opérations s'arrêtent au jour de
+// l'export : le contrôle bouclait, et il était gardé jusqu'au 31 — décembre entier tenu pour couvert (« Mon année », l'alerte du
+// chiffre d'affaires, la projection), le solde lu au 31 décembre peut-être faux. Une opération datée à venir est déjà écartée
+// (IMPORT-FUTUR-Q1) ; le solde, lui, entrait au contrôle avec sa date. La fin du contrôle est RAMENÉE au jour de l'import (le
+// jour civil de Paris, lu par l'appelant) : le relevé couvre jusqu'à aujourd'hui, pas au-delà, et reste contrôlé — le montant
+// du solde ne change pas (au jour de l'export, c'est le solde du jour). Le côté fermé quand les DEUX soldes sont datés après
+// aujourd'hui : aucune période du relevé n'est passée, rien ne se contrôle (`sansControle`), et l'aperçu le dit. Rien ne change
+// d'un solde daté d'aujourd'hui ou d'avant, ni sans les deux soldes d'un contrôle.
+export interface SoldesAuJourDeLImport {
+  soldes: { date: string; montant: number }[]
+  // La date imprimée du solde de clôture ramené, et le jour où il est ramené ; `null` : rien de ramené.
+  ramene: { imprime: string; jour: string } | null
+  // Les deux soldes datés après aujourd'hui : écartés du contrôle ; `null` sinon.
+  sansControle: { du: string; au: string } | null
+}
+
+export function soldesAuJourDeLImport(soldes: readonly { date: string; montant: number }[], aujourdhui: string): SoldesAuJourDeLImport {
+  if (soldes.length !== 2) return { soldes: [...soldes], ramene: null, sansControle: null }
+  const [ouverture, cloture] = [...soldes].sort((a, b) => a.date.localeCompare(b.date))
+  if (cloture.date <= aujourdhui) return { soldes: [...soldes], ramene: null, sansControle: null }
+  if (ouverture.date > aujourdhui) return { soldes: [], ramene: null, sansControle: { du: ouverture.date, au: cloture.date } }
+  // L'ordre du fichier est gardé : seule la date du solde de clôture change.
+  return {
+    soldes: soldes.map((x) => (x === cloture ? { date: aujourdhui, montant: x.montant } : { ...x })),
+    ramene: { imprime: cloture.date, jour: aujourdhui },
+    sansControle: null,
+  }
+}
+
+// Ce que l'aperçu d'un import dit, avant le clic, d'un solde ramené au jour de l'import, ou de deux soldes datés à venir.
+export function phraseDuSoldeAuJourDeLImport(r: Pick<SoldesAuJourDeLImport, 'ramene' | 'sansControle'>): string | null {
+  if (r.ramene) {
+    return `Le solde de clôture du fichier est daté du ${formatDate(r.ramene.imprime)}, après aujourd’hui (${formatDate(r.ramene.jour)}) : `
+      + `le contrôle s’arrête à aujourd’hui, et ce relevé ne couvre que jusqu’au ${formatDate(r.ramene.jour)}. Les jours qui suivent `
+      + 'attendent le relevé suivant.'
+  }
+  if (r.sansControle) {
+    return `Les deux soldes du fichier sont datés après aujourd’hui (du ${formatDate(r.sansControle.du)} au ${formatDate(r.sansControle.au)}) : `
+      + 'aucune période de ce relevé n’est encore passée, et aucun contrôle de solde n’est gardé pour lui.'
+  }
+  return null
 }
 
 function centimes(n: number): number {

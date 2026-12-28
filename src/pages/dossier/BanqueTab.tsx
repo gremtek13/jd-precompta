@@ -51,7 +51,7 @@ import { trierLignes, type ColonneTriable } from '../../lib/triDesTableaux'
 import { useTriDuTableau } from '../../lib/useTriDuTableau'
 import { useTranchesDuTableau } from '../../lib/useTranchesDuTableau'
 import SuiteDuTableau from '../../components/SuiteDuTableau'
-import { controlerSolde, phraseDesSoldes, phraseDuReleveQuiNeBouclePas, type ControleSolde } from '../../lib/soldeReleve'
+import { controlerSolde, phraseDesSoldes, phraseDuReleveQuiNeBouclePas, phraseDuSoldeAuJourDeLImport, type ControleSolde } from '../../lib/soldeReleve'
 import {
   colonneDeLaDateDeValeurDuReleve, decoderReleve, lireReleveOfxQif, NOM_DU_FORMAT, phraseDesSensDouteux, phraseDuSoldeAnnonce,
   REGLAGE_OFX_QIF, type EncodageDuReleve, type ReleveOfxQifLu,
@@ -3511,6 +3511,10 @@ function ApercuInterprete({ interpretation, jour, phraseSoldes, doute, recouvrem
       {/* Ce que les opérations écartées « date à venir » font au contrôle de solde, quand le solde de clôture les compte : le
           contrôle se fait sans elles, côté fermé (IMPORT-FUTUR-Q1 (A)). */}
       {phraseDuControleSansLesDatesAVenir(interpretation) && <p style={AVERTISSEMENT}>{phraseDuControleSansLesDatesAVenir(interpretation)}</p>}
+      {/* Un solde de clôture daté après aujourd'hui : le contrôle s'arrête au jour de l'import (IMPORT-FUTUR-Q2 (A)). */}
+      {phraseDuSoldeAuJourDeLImport(interpretation.soldesAuJour) && (
+        <p style={AVERTISSEMENT} data-testid="solde-au-jour-de-l-import">{phraseDuSoldeAuJourDeLImport(interpretation.soldesAuJour)}</p>
+      )}
       {aTrancher.length > 0 && (
         <div style={{ ...AVERTISSEMENT, marginBottom: 8 }}>
           <p style={{ margin: '0 0 4px' }}>
@@ -3948,8 +3952,9 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   // CSV, lues sur le même objet (IMPORT-FUTUR-PDF (A)).
   const phraseAVenirPdf = lecturePdf ? phraseDesDatesAVenir(lecturePdf, jourDeParis) : null
   const controleAVenirPdf = lecturePdf
-    ? phraseDuControleSansLesDatesAVenir({ soldesDuControle: lecturePdf.soldes, operations: lecturePdf.operations, operationsAVenir: lecturePdf.operationsAVenir })
+    ? phraseDuControleSansLesDatesAVenir({ soldesDuControle: lecturePdf.soldesDuControle, operations: lecturePdf.operations, operationsAVenir: lecturePdf.operationsAVenir })
     : null
+  const soldeAuJourPdf = lecturePdf ? phraseDuSoldeAuJourDeLImport(lecturePdf.soldesAuJour) : null
   // Un montant corrigé que la règle commune ne lit pas (lib/saisieDecimale.ts) retient l'import, sous son numéro de ligne :
   // la ligne garde sinon le montant d'avant la correction, qui partirait à sa place.
   const refusDesMontantsPdf = pdfRows === null ? null
@@ -3962,7 +3967,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
     ? conventionDuFichier(interpretation.soldesDuControle, interpretation.operations, nomDuCsv, controlesDuCompte, compteDeLaQuestion) : null),
   [interpretation, nomDuCsv, controlesDuCompte, compteDeLaQuestion])
   const conventionPdf = useMemo(() => (lecturePdf
-    ? conventionDuFichier(lecturePdf.soldes, lecturePdf.operations, nomDuPdf, controlesDuCompte, compteDeLaQuestion) : null),
+    ? conventionDuFichier(lecturePdf.soldesDuControle, lecturePdf.operations, nomDuPdf, controlesDuCompte, compteDeLaQuestion) : null),
   [lecturePdf, nomDuPdf, controlesDuCompte, compteDeLaQuestion])
   const reponseDuFichier = (q: ConventionDuFichier | null) => (q !== null && reponseDeLaConvention?.cle === q.cle ? reponseDeLaConvention.reponse : null)
   const refusDeLaConvention = (q: ConventionDuFichier | null) => (q?.a.etat === 'a_demander' && reponseDuFichier(q) === null ? REFUS_SANS_CONVENTION : null)
@@ -3988,7 +3993,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   // de la période du compte choisi (la base refusait tout le lot, 23514). Sur le contrôle et les lignes que le clic écrira.
   const controleCsvALImport = interpretation
     ? (controleOfx ? controleOfx.controle : controlerSolde(interpretation.soldesDuControle, operationsDuFichier ?? interpretation.operations)) : null
-  const controlePdfALImport = lecturePdf ? controlerSolde(lecturePdf.soldes, lecturePdf.operations) : null
+  const controlePdfALImport = lecturePdf ? controlerSolde(lecturePdf.soldesDuControle, lecturePdf.operations) : null
   const refusDuFichierALImport = (nom: string | null, controle: ControleSolde | null, nouvelles: readonly { date: string }[] | null) => (compteConnu
     ? refusDuNomDUnAutreReleve(nom, controle ? { du: controle.dateInitiale, au: controle.dateFinale } : null, controlesReleves)
       ?? refusDesDatesHorsDuCompte((nouvelles ?? []).filter((o) => !estFigee(o.date, frontiere)).map((o) => o.date), compteImport)
@@ -4131,7 +4136,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       // en silence sur les mauvais montants.
       // Une opération à 0,00 € (un montant effacé dans l'aperçu) ou sans date s'écarte et se compte (`operationsDuPdf`).
       // Une opération datée à venir aussi, par la règle du CSV (IMPORT-FUTUR-PDF (A)) : ni au relevé, ni au contrôle.
-      const { operations, soldes: soldesDesignes, nulles, sansDate, operationsAVenir } = operationsDuPdf(pdfRows, aujourdHuiAParis())
+      const { operations, soldes: soldesDesignes, soldesDuControle: soldesDuControlePdf, nulles, sansDate, operationsAVenir } = operationsDuPdf(pdfRows, aujourdHuiAParis())
       // REL-BQ1-Q3 (A) : la date du solde d'ouverture demandée et sans réponse retient l'import, avant toute écriture.
       if (refusConventionPdf) throw new Error(refusConventionPdf)
       if (refusDuFichierPdf) throw new Error(refusDuFichierPdf)
@@ -4168,14 +4173,14 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       // `operations` et non `aInserer` : le contrôle porte sur l'arithmétique DU RELEVÉ, donc les
       // lignes écartées comme déjà présentes en base en font partie — les retirer ferait apparaître
       // un écart qui n'existe pas dès qu'un relevé chevauche un import précédent (comme côté CSV).
-      const controlePdf = controlerSolde(soldesDesignes, operations)
+      const controlePdf = controlerSolde(soldesDuControlePdf, operations)
       const controlePdfNonGarde = controlePdf ? await enregistrerControleReleve(dossierId, nomDuPdf, controlePdf, compteEcrit, conventionGardeePdf) : null
       // La suite des soldes (RELEVE-Q1), comme pour un CSV : le contrôle du relevé, confronté aux relevés déjà importés.
       const insereesPdf = aInserer.map((r) => ({ date: r.date, montant: r.montant, source_fichier: nomDuPdf }))
       const suitePdf = controlePdf ? phraseDeLaSuiteDuFichier(controlesDuCompte, [...lignesDuCompte, ...insereesPdf], controleDuFichier(nomDuPdf, controlePdf))
         : soldesDesignes.length > 0 ? phraseDeLaSuiteDuFichier(controlesDuCompte, lignesDuCompte, null) : null
       // L'écart que font les opérations datées à venir se dit pour ce qu'il est, avec son remède, comme pour un CSV.
-      const aVenirDitPdf = phraseDuControleSansLesDatesAVenir({ soldesDuControle: soldesDesignes, operations, operationsAVenir })
+      const aVenirDitPdf = phraseDuControleSansLesDatesAVenir({ soldesDuControle: soldesDuControlePdf, operations, operationsAVenir })
       const alertePdf = (controlePdf && !controlePdf.coherent
         ? `\n\n${phraseDuReleveQuiNeBouclePas(controlePdf)}${aVenirDitPdf ? `\n\n${aVenirDitPdf}` : ''}`
         : '') + (controlePdfNonGarde ? controleNonGarde(controlePdfNonGarde) : '')
@@ -4701,6 +4706,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
                 <p style={AVERTISSEMENT} data-jours-sans-releve>{phraseDesJoursSansReleve(joursSansReleveDuPdf)}</p>
               )}
               {controleAVenirPdf && <p style={AVERTISSEMENT}>{controleAVenirPdf}</p>}
+              {soldeAuJourPdf && <p style={AVERTISSEMENT} data-testid="solde-au-jour-de-l-import">{soldeAuJourPdf}</p>}
               {refusDesMontantsPdf && <p className="error-text">{refusDesMontantsPdf}</p>}
               {refusPartPdf && (lecturePdf?.operations.length ?? 0) > 0 && <p className="error-text">{refusPartPdf}</p>}
               {partPdf && phraseDeLaPart(partPdf, frontiere) && <p className="muted">{phraseDeLaPart(partPdf, frontiere)}</p>}

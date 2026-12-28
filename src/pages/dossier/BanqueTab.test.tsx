@@ -15,7 +15,7 @@ import type { Predicat } from '../../test/filtresPostgrest'
 import { NON_VALIDEE } from '../../test/ecritures'
 import { PLAN_DECALE, PLAN_PAR_DEFAUT, PREFIXES_DECALES } from '../../lib/planComptable'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../../test/modeles'
-import { formatMoney } from '../../lib/format'
+import { aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
 import { PHRASE_DE_LA_PIECE_CHANGEE, phraseDeLaCoupureDuLot } from '../../lib/versionDeLaPieceAssociee'
 import { REFUS_SANS_CONVENTION } from '../../lib/couvertureRelue'
 import { PHRASE_DES_CONTROLES_NON_LUS } from '../../lib/importDansUnMoisCouvert'
@@ -7686,6 +7686,25 @@ describe('Relecture — import d’un relevé CSV', () => {
     expect(controles()).toEqual([expect.objectContaining({ coherent: false })])
     expect(alertes.join('\n')).toMatch(/Ce relevé ne boucle pas\.[\s\S]*réimportez ce fichier sous le même nom : elle seule s’importera/)
   })
+  // IMPORT-FUTUR-Q2 (A), tranchée le 27/12/2026 : un solde de clôture daté après aujourd'hui (2069, au-delà de tout jour de la
+  // machine) ramène la fin du contrôle au jour de l'import ; l'aperçu le dit avant le clic, et le contrôle gardé s'y arrête.
+  it('ramène au jour de l’import la fin du contrôle d’un solde de clôture daté à venir, et le dit avant le clic', async () => {
+    reinitialiser()
+    faux.lignes = []
+    rendre()
+    const bouton = await deposer([
+      'Date;Libellé;Montant',
+      '01/03/2025;SOLDE AU 28/02/2025;1 000,00',
+      '10/03/2025;PRLV SEPA ORANGE;-40,00',
+      '31/12/2069;SOLDE AU 31/12/2069;960,00',
+    ].join('\n'), 1) as HTMLButtonElement
+    const jour = aujourdHuiAParis()
+    expect(screen.getByTestId('solde-au-jour-de-l-import').textContent).toBe(`Le solde de clôture du fichier est daté du 31/12/2069, après `
+      + `aujourd’hui (${formatDate(jour)}) : le contrôle s’arrête à aujourd’hui, et ce relevé ne couvre que jusqu’au ${formatDate(jour)}. `
+      + 'Les jours qui suivent attendent le relevé suivant.')
+    await act(async () => { bouton.click() })
+    expect(controles()).toEqual([expect.objectContaining({ coherent: true, periode_debut: '2025-03-01', periode_fin: jour })])
+  })
   it('dit, avant et après l’import, un relevé qui n’a pas exactement deux soldes', async () => {
     reinitialiser()
     faux.lignes = []
@@ -7889,6 +7908,21 @@ describe('Relecture — import d’un relevé CSV', () => {
     expect(insere().map((l) => l.libelle)).toEqual(['PRLV SEPA ORANGE'])
     expect(controles()).toEqual([expect.objectContaining({ coherent: false })])
     expect(alertes.join('\n')).toMatch(/1 ligne importée, 1 datée à venir ignorée[\s\S]*Ce relevé ne boucle pas\.[\s\S]*réimportez ce fichier sous le même nom : elle seule s’importera/)
+  })  // IMPORT-FUTUR-Q2 (A) : la règle du CSV, sur le PDF — la ligne de solde de clôture datée à venir ramenée au jour de l'import.
+  it('le chemin PDF ramène au jour de l’import la fin du contrôle d’un solde de clôture daté à venir, et le dit avant le clic', async () => {
+    reinitialiser()
+    faux.lignes = []
+    rendre()
+    const bouton = await deposerPdf([
+      { texte: '01/03/2025 SOLDE AU 28/02/2025 1 000,00', xFin: 0 },
+      { texte: '10/03/2025 PRLV SEPA ORANGE -40,00', xFin: 0 },
+      { texte: '31/12/69 SOLDE AU 31/12/2069 960,00', xFin: 0 },
+    ], 1) as HTMLButtonElement
+    const jour = aujourdHuiAParis()
+    expect(screen.getByTestId('solde-au-jour-de-l-import').textContent).toMatch(new RegExp(`^Le solde de clôture du fichier est daté du 31/12/2069, `
+      + `après aujourd’hui \\(${formatDate(jour)}\\) : le contrôle s’arrête à aujourd’hui`))
+    await act(async () => { bouton.click() })
+    expect(controles()).toEqual([expect.objectContaining({ coherent: true, periode_debut: '2025-03-01', periode_fin: jour })])
   })
 })
 
