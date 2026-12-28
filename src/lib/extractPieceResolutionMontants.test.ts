@@ -13,7 +13,7 @@ function resoudreMontantsDeLEdgeFunction() {
 
 /** La règle telle qu'une source donnée l'écrit : la vraie, ou une copie où un défaut est planté. */
 function resoudreMontantsDe(source: string) {
-  const morceaux = ['function arrondi(', 'function tauxLegal(', 'function resoudreMontants(']
+  const morceaux = ['function arrondi(', 'function tauxLegal(', 'function resoudreMontants(', 'function gradeDesMontants(']
     .map((signature) => {
       const debut = source.indexOf(signature)
       expect(debut, `\`${signature}\` introuvable dans l'Edge Function — le garde-fou doit être remis à jour`).toBeGreaterThan(-1)
@@ -35,21 +35,24 @@ function resoudreMontantsDe(source: string) {
     .replace(/function tauxLegal\(ht: number \| null, tva: number \| null\): boolean/, 'function tauxLegal(ht, tva)')
     .replace(/function resoudreMontants\([^)]*\): MontantsResolus/s, 'function resoudreMontants(totalLu, sousTotalLu, taxesDetectees)')
     .replace(/let redressement: Redressement \| null = null/, 'let redressement = null')
+    .replace(/function gradeDesMontants\(m: MontantsResolus\): Grade/, 'function gradeDesMontants(m)')
 
-  return new Function(`${corps}; return resoudreMontants`)() as (
-    total: number | null,
-    sousTotal: number | null,
-    taxes: number[],
-  ) => {
-    montant_ht: number | null
-    montant_tva: number | null
-    montant_ttc: number | null
-    redressement: string | null
-    coherent: boolean
+  return new Function(`${corps}; return { resoudreMontants, gradeDesMontants }`)() as {
+    resoudreMontants: (total: number | null, sousTotal: number | null, taxes: number[]) => Resolus
+    gradeDesMontants: (m: Resolus) => 'basse' | 'moyenne' | 'haute'
   }
 }
 
-const resoudreMontants = resoudreMontantsDeLEdgeFunction()
+interface Resolus {
+  montant_ht: number | null
+  montant_tva: number | null
+  montant_ttc: number | null
+  redressement: string | null
+  coherent: boolean
+  ttcSeul: boolean
+}
+
+const { resoudreMontants, gradeDesMontants } = resoudreMontantsDeLEdgeFunction()
 
 describe('extract-piece / resoudreMontants (copie déployée)', () => {
   it('ne compte qu’une fois un total de TVA imprimé plusieurs fois', () => {
@@ -216,7 +219,42 @@ describe('extract-piece / resoudreMontants (copie déployée)', () => {
     const plante = source
       .replace(ancre, 'Math.abs(tvaDetectee - parSoustraction) <= TOLERANCE_CENTIME / 100')
     expect(plante).not.toBe(source)
-    const resoudrePlante = resoudreMontantsDe(plante)
+    const resoudrePlante = resoudreMontantsDe(plante).resoudreMontants
     expect(resoudrePlante(120.13, 100.10, [20.02]).redressement).toBe('arbitrage_soustraction')
+  })
+})
+
+describe('extract-piece / gradeDesMontants (TTCSEUL-Q1 (A))', () => {
+  const grade = (total: number | null, sousTotal: number | null, taxes: number[]) =>
+    gradeDesMontants(resoudreMontants(total, sousTotal, taxes))
+
+  it('un TTC lu seul, que rien ne contredit, est en « moyenne », jamais en « basse »', () => {
+    // Un ticket d'un praticien exonéré : 23,40 € imprimés, ni hors taxe ni TVA.
+    const resolu = resoudreMontants(23.4, null, [])
+    expect(resolu.ttcSeul).toBe(true)
+    expect(resolu.coherent).toBe(false)
+    expect(gradeDesMontants(resolu)).toBe('moyenne')
+    expect(grade(-12.5, null, [])).toBe('moyenne') // un avoir au TTC seul
+  })
+
+  it('« basse » reste aux montants qui se contredisent ou qui manquent', () => {
+    expect(grade(120.08, 100.05, [])).toBe('basse') // le HT et le TTC donnent un taux illégal
+    expect(grade(null, null, [])).toBe('basse') // rien lu
+    expect(grade(null, 100, [20])).toBe('basse') // un HT et une TVA sans TTC
+    expect(grade(0, null, [])).toBe('basse') // un TTC lu à zéro n'est pas une lecture
+    expect(grade(100, null, [60])).toBe('basse') // une TVA qui contredit le TTC (taux illégal)
+    expect(resoudreMontants(100, null, [60]).ttcSeul).toBe(false)
+  })
+
+  it('les grades d’hier ne bougent pas pour des montants qui bouclent', () => {
+    expect(grade(120, 100, [20])).toBe('haute')
+    expect(grade(479, 399.16, [79.84, 79.84, 79.84])).toBe('moyenne') // doublon de TVA redressé
+  })
+
+  it('le plafond des montants est bien celui que la confiance de la pièce prend', () => {
+    const source = readFileSync(new URL('../../supabase/functions/extract-piece/index.ts', import.meta.url), 'utf8')
+    const debut = source.indexOf('const confiance = pire(')
+    expect(debut).toBeGreaterThan(-1)
+    expect(source.slice(debut, source.indexOf(')', source.indexOf('gradeDesMontants', debut)) + 1)).toContain('gradeDesMontants(montants)')
   })
 })

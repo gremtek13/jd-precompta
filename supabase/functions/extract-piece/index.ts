@@ -1692,6 +1692,8 @@ interface MontantsResolus {
   redressement: Redressement | null
   /** Les trois montants sont présents, bouclent, et le taux est légal. */
   coherent: boolean
+  /** Seul un TTC non nul est lu, ni hors taxe ni TVA, lus ou déduits : rien ne le contredit (TTCSEUL-Q1 (A)). */
+  ttcSeul: boolean
 }
 
 function arrondi(n: number): number {
@@ -1783,7 +1785,19 @@ function resoudreMontants(
     && Math.abs(Math.round(ht * 100) + Math.round(tva * 100) - Math.round(ttc * 100)) <= TOLERANCE_CENTIME
     && tauxLegal(ht, tva)
 
-  return { montant_ht: ht, montant_tva: tva, montant_ttc: ttc, redressement, coherent }
+  const ttcSeul = ttc != null && ttc !== 0 && ht == null && tva == null
+
+  return { montant_ht: ht, montant_tva: tva, montant_ttc: ttc, redressement, coherent, ttcSeul }
+}
+
+// La confiance que les montants autorisent, l'un des trois plafonds de `extraireChamps`. « basse » est réservée aux montants qui
+// se contredisent, ou qui manquent tous : une pièce qui n'imprime que son TTC (un ticket, la facture d'un fournisseur en
+// franchise) n'a qu'un montant, que rien ne contredit, et reçoit « moyenne » (TTCSEUL-Q1 (A), 27/12/2026) — sinon chaque ticket
+// d'un praticien exonéré entrait au point « confiance basse » de la Vue d'ensemble et au motif de la validation en lot. Un TTC lu
+// à zéro reste « basse » : zéro sous une pièce n'est pas une lecture (le défaut 2 de `resoudreMontants`).
+function gradeDesMontants(m: MontantsResolus): Grade {
+  if (m.coherent) return m.redressement ? "moyenne" : "haute"
+  return m.ttcSeul ? "moyenne" : "basse"
 }
 
 // Le cas « rien lu » : document illisible, image vide, page blanche. Rendu explicitement plutôt que
@@ -1854,7 +1868,8 @@ function extraireChamps(blocks: TextractBlock[], lignes: string[], citation: Cit
   //     étaient TOUTES en « haute ». C'est la même grandeur qu'avant, simplement mesurée sur le texte
   //     entier plutôt que sur six champs étiquetés.
   //   - La COHÉRENCE des montants entre eux (`resoudreMontants`) : la seule des trois qui juge le
-  //     RÉSULTAT et non la lecture. Une pièce redressée est juste mais n'a plus été lue.
+  //     RÉSULTAT et non la lecture. Une pièce redressée est juste mais n'a plus été lue ; une pièce au TTC seul n'est
+  //     contredite par rien (`gradeDesMontants`).
   //   - La CITATION. Un rejet est une invention ATTRAPÉE : le champ est écarté, donc la pièce n'en
   //     souffre pas directement — mais un modèle qui a composé une valeur sur CE document a pu en
   //     composer une autre qui, elle, figurait par hasard dans le texte. On descend d'un cran sans
@@ -1867,7 +1882,7 @@ function extraireChamps(blocks: TextractBlock[], lignes: string[], citation: Cit
     : 0
   const confiance = pire(
     lisibilite >= 90 ? "haute" : lisibilite >= 70 ? "moyenne" : "basse",
-    !montants.coherent ? "basse" : montants.redressement ? "moyenne" : "haute",
+    gradeDesMontants(montants),
     rejetees.length > 0 || citation.erreur ? "moyenne" : "haute",
   )
 
