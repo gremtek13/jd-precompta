@@ -1,7 +1,7 @@
 import type { CompteBancaire } from './comptesBancaires'
 import { formatDate } from './format'
-import { RETRAIT_D_UN_IMPORT_PREVU } from './retraitDUnImport'
-import { accorderLeGroupe, formeDuGroupe, nombreEcrit } from './pluriel'
+import { RETRAIT_D_UN_IMPORT_PREVU, type ImportDuReleve } from './retraitDUnImport'
+import { accorderLeGroupe, estAuPluriel, formeDuGroupe, nombreEcrit } from './pluriel'
 
 // L'IMPORT D'UN RELEVÉ PAR COMPTE BANCAIRE (ligne 26.6, lot MCB2 ; MCB-Q1 à Q8, tranchées le 11/11/2026). Le récit :
 // HISTORIQUE.md, « 11/11/2026 — L'IMPORT D'UN RELEVÉ PAR COMPTE BANCAIRE (MCB2) ». Ce module pur décide, avant le clic :
@@ -107,7 +107,10 @@ export function partDuCompte<T extends { compte_bancaire_id?: string | null }>(l
  *  dossier), dit avant le clic ; nul sinon. Le même nom sous le MÊME compte reste un relevé redéposé, que le dédoublonnage
  *  reconnaît. `controles` : ceux du dossier lus en entier, ou nul — une lecture ratée refuse l'import sous un compte.
  *  `lignesEnEntier` : les mouvements du dossier sont-ils lus en entier ? Sinon (lecture en cours ou partielle), la phrase ne dit
- *  jamais qu'aucun mouvement du relevé ne reste — le vide ne s'affirme que d'une liste lue en entier. */
+ *  jamais qu'aucun mouvement du relevé ne reste — le vide ne s'affirme que d'une liste lue en entier.
+ *  `importsDeLaCarte` : les imports du dossier tels que la carte « Relevés importés » les liste (`importsDuReleve`), tirés des
+ *  mouvements et des contrôles LUS EN ENTIER, ou nul sinon — RETRAITIMPORT-Q7 (A) : plusieurs imports tiennent le nom sous l'autre
+ *  compte (une banque qui nomme chaque export pareil, chaque import sans soldes sur sa ligne), la phrase dit combien. */
 export function refusDuNomDuFichier(
   nom: string | null,
   c: CompteDeLImport,
@@ -115,6 +118,7 @@ export function refusDuNomDuFichier(
   controles: readonly { source_fichier: string | null; compte_bancaire_id?: string | null }[] | null,
   lecture: LectureDesComptes,
   lignesEnEntier: boolean,
+  importsDeLaCarte: readonly Pick<ImportDuReleve, 'compte_bancaire_id' | 'source_fichier'>[] | null,
 ): string | null {
   if (nom === null || c.cas !== 'compte') return null
   const autre = [...lignes, ...(controles ?? [])].find((l) => l.source_fichier === nom && l.compte_bancaire_id != null
@@ -132,9 +136,17 @@ export function refusDuNomDuFichier(
   const libelle = lecture.etat === 'lus' ? lecture.comptes.find((k) => k.id === autre.compte_bancaire_id)?.libelle : undefined
   const sous = libelle === undefined ? 'un autre compte bancaire du dossier' : `le compte « ${libelle} »`
   // IMPORT-COMPTE-Q1 : le remède. Aujourd'hui, renommer le fichier ; la préparée n° 128 en base (`RETRAIT_D_UN_IMPORT_PREVU`), le
-  // retrait de l'import sous l'autre compte, puis le même fichier.
+  // retrait de l'import sous l'autre compte, puis le même fichier. RETRAITIMPORT-Q7 (A) : quand plusieurs imports de la carte tiennent
+  // ce nom sous l'autre compte, le fichier ne s'importe qu'une fois tous retirés — la phrase dit leur nombre ; un seul, ou la carte
+  // pas tirée de lectures entières, la phrase d'hier.
+  const tenants = importsDeLaCarte === null ? 0 : importsDeLaCarte
+    .filter((i) => i.source_fichier === nom && i.compte_bancaire_id === autre.compte_bancaire_id).length
+  const aRetirer = estAuPluriel(tenants)
+    ? `retirez d’abord les ${accorderLeGroupe(tenants, 'import[s] qui [tient|tiennent] ce nom')} sous ce compte, chacun sur sa ligne de `
+      + 'la carte « Relevés importés », plus bas'
+    : 'retirez d’abord cet import (carte « Relevés importés », plus bas)'
   const remede = RETRAIT_D_UN_IMPORT_PREVU
-    ? `S’il est bien l’extrait de « ${c.compte.libelle} », retirez d’abord cet import (carte « Relevés importés », plus bas), ou `
+    ? `S’il est bien l’extrait de « ${c.compte.libelle} », ${aRetirer}, ou `
       + 'renommez le fichier avant de l’importer ; sinon, choisissez le compte dont il est l’extrait.'
     : `S’il est bien l’extrait de « ${c.compte.libelle} », renommez le fichier avant de l’importer ; sinon, choisissez le compte dont il `
       + 'est l’extrait.'

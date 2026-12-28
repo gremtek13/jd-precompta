@@ -230,7 +230,8 @@ export function lireLeReleveCommeLOnglet(octets: Uint8Array, c: ContexteDeLImpor
 
   const compteImport = compteDeLImport(c.comptes, c.choisi)
   const refusCompte = refusDuCompte(compteImport)
-    ?? refusDuNomDuFichier(c.nom, compteImport, c.lignes, c.controles, c.comptes, true)
+    // Les imports de la carte (RETRAITIMPORT-Q7) : nuls ici, les lignes de la répétition ne portent pas leur lot — la phrase d'hier.
+    ?? refusDuNomDuFichier(c.nom, compteImport, c.lignes, c.controles, c.comptes, true, null)
     ?? refusDeLIdentifiant(finDuFichier, compteImport, c.comptes)
   if (refusCompte) return { refus: refusCompte, format }
   const compteEcrit = compteAEcrire(compteImport)
