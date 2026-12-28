@@ -47,6 +47,8 @@ const faux = vi.hoisted(() => ({
   refusRpc: null as string | null,
   ecritures: [] as { nom: string; args: Record<string, unknown> }[],
   lectures: [] as string[],
+  // Les pièces que la caisse du client ne règle pas (l'original d'une facture reprise) : aucune d'emblée (ma-caisse#1).
+  hors: [] as string[],
 }))
 
 vi.mock('../context/AuthContext', () => ({
@@ -104,7 +106,7 @@ vi.mock('../lib/supabase', async () => {
         if (nom === 'pieces_jointes_ecartees_du_client') return Promise.resolve({ data: [], error: null })
         // Les pièces que la caisse du client ne règle pas (A8Q5Q3Q2Q2-Q1, en production depuis le 16/11/2026) : une lecture,
         // aucune ici (ClientUpload.especesHorsDesReprises.test.tsx les joue).
-        if (nom === 'pieces_hors_de_la_caisse_du_client') return Promise.resolve({ data: [], error: null })
+        if (nom === 'pieces_hors_de_la_caisse_du_client') return Promise.resolve({ data: faux.hors, error: null })
         // Les honoraires que le cabinet a déposés (ligne 47, LM8, en production depuis le 12/11/2026) : une lecture, aucun ici
         // (ClientUpload.honoraires.test.tsx les joue).
         if (nom === 'honoraires_deposes_au_dossier') return Promise.resolve({ data: [], error: null, count: 0 })
@@ -156,6 +158,7 @@ function poser() {
   faux.refusRpc = null
   faux.ecritures = []
   faux.lectures = []
+  faux.hors = []
 }
 
 beforeEach(() => {
@@ -293,6 +296,34 @@ describe('le drapeau levé : « Corriger » son paiement d’un seul geste', () 
     for (const appel of confirmer.mock.calls) expect(String(appel[0])).not.toMatch(/123,45/)
     expect(motsDuCabinet(texte)).toEqual([])
     expect(motsDuCabinet(String(confirmer.mock.calls[0][0]))).toEqual([])
+  })
+
+  // MA-CAISSE#1 (relecture adverse du 26/12/2026) : une correction ouverte restait offerte, et partait, sur une pièce que la
+  // relecture disait devenue l'original d'une facture reprise (`especesRefusees`) : la relecture ferme la correction.
+  it('une correction ouverte se ferme quand la relecture refuse les espèces de la pièce ; rien ne part', async () => {
+    // La liste de la base ne cite que des identifiants de la forme d'un UUID : la pièce et son paiement en portent un.
+    const P = 'a8580000-0000-4000-8000-0000000000c1'
+    faux.pieces = [piece({ id: P }), piece({ id: 'p4', nom_fichier: 'autre-facture.pdf', created_at: '2026-03-01T09:00:00Z' })]
+    faux.operations = [operation({ piece_id: P }), ...faux.operations.slice(1)]
+    await monter()
+    fireEvent.click(within(ligneDe('facture-fournisseur.pdf')).getByRole('button', { name: 'Espèces de ta caisse' }))
+    fireEvent.click(bouton('Corriger'))
+    fireEvent.change(champ(MONTANT), { target: { value: '75' } })
+    expect((bouton('Enregistrer la correction') as HTMLButtonElement).disabled).toBe(false)
+    // Un second paiement de la même pièce, puis la relecture : la pièce est devenue l'original d'une facture reprise.
+    fireEvent.change(screen.getByLabelText('Jour où tu as payé'), { target: { value: '2026-03-15' } })
+    fireEvent.change(screen.getByLabelText('Montant de tes espèces (€)'), { target: { value: '5' } })
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    faux.hors = [P]
+    await act(async () => { fireEvent.click(bouton('Enregistrer')) })
+    expect(faux.ecritures.map((e) => e.nom)).toEqual(['regler_piece_par_la_caisse'])
+    await waitFor(() => expect(screen.queryByLabelText('Montant de tes espèces (€)')).toBeNull())
+    // La phrase de la base, avant le clic : le paiement neuf et la correction ne s'offrent plus.
+    expect(document.querySelector('.paiement-par-ma-caisse')?.textContent).toContain('cabinet')
+    expect(screen.queryByLabelText(JOUR)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Enregistrer la correction' })).toBeNull()
+    expect(faux.ecritures).toHaveLength(1)
+    expect(confirmer).toHaveBeenCalledTimes(1)
   })
 
   it('ne part pas sans la confirmation ; le refus de la base, après le clic, aux mots du client', async () => {
