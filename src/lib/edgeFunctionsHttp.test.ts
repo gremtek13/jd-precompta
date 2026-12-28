@@ -1254,6 +1254,12 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
     remplacements: [["    throw new Error(`Rattachement de l'appelant invérifiable (code ${code}).`)\n", '']],
     scenario: 'un rattachement illisible : 500 qui le dit, jamais un passage — corps non lu',
   },
+  // creation-des-acces#2 (relecture adverse du 26/12/2026) : la recherche des comptes en panne dite comme un compte introuvable.
+  {
+    slug: 'create-team-member', quoi: 'la recherche des comptes en panne dite comme un compte introuvable',
+    remplacements: [['      if (listError) { dernierListError = listError; break }\n', '      if (listError) break\n']] as [string, string][],
+    scenario: 'la recherche du compte existant en panne : 500 qui le dit, personne n’est ajouté, aucun compte touché',
+  },
   // assistant-plafond#2 (relecture adverse du 26/12/2026) : la consommation non notée dite « comptée au plafond ».
   {
     slug: 'agent-comptable', quoi: 'le refus du modèle dit compté, sa consommation non notée',
