@@ -182,7 +182,6 @@ function cleSupabase(variable: "SUPABASE_PUBLISHABLE_KEYS" | "SUPABASE_SECRET_KE
 }
 // ── FIN CLÉS SUPABASE ───────────────────────────────────────────────────────────────────────────
 
-// ── DÉBUT COPIE refusDuService ───────────────────────────────────────────────────────────────────────────────────────
 // LES MOTS DE LA GARDE D'UN DOSSIER CONSERVÉ sur `memberships` (`garder_dossier_conserve('aucun accès client ne s’y pose plus')`,
 // supabase/schema/20261203180500_depart_du_client.sql), confrontés à l'export par edgeFunctionsHttp (le scénario du dossier conservé).
 function refusDUnDossierConserve(jusquAu: string): string {
@@ -195,6 +194,7 @@ function jourDuRefusDUnDossierConserve(message: unknown): string | null {
   return /^Ce dossier est conservé jusqu’au (\d{2}\/\d{2}\/\d{4}) : aucun accès client ne s’y pose plus\. La conservation se lève dans l’onglet Informations\.$/.exec(message)?.[1] ?? null
 }
 
+// ── DÉBUT COPIE refusDuService ───────────────────────────────────────────────────────────────────────────────────────
 // CE QUE LE SERVICE D'AUTHENTIFICATION DIT QUAND IL REFUSE de créer un compte (`auth.admin.createUser` :
 // create-client-access, create-team-member, create-cabinet) ou de poser un mot de passe (`auth.updateUser` : l'écran
 // du nouveau mot de passe). Son original vit dans src/lib/recuperationMotDePasse.ts ; il est copié À L'IDENTIQUE dans

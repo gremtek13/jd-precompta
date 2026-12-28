@@ -86,9 +86,12 @@ describe('la constante d’extract-piece et son jumeau de l’application', () =
     const source = servie()
     // Le nom, sa définition, sa doc et ses deux branchements : un regard à côté de l'attente, jamais `throw err` (erreursSupabase.test.ts).
     expect(source.match(/ouverture\.catch\(marquerLeRefusDEmblee\)/g)).toHaveLength(2)
-    expect(source).toContain('new StartDocumentTextDetectionCommand({ DocumentLocation: { S3Object: { Bucket: bucket, Name: key } } }),\n'
-      + '    )\n    ouverture.catch(marquerLeRefusDEmblee)\n    const start = await ouverture\n')
-    expect(source).toContain('      const ouverture = textract.send(new DetectDocumentTextCommand({ Document: { Bytes: fileBytes } }))\n'
+    // Les deux appels partent sous la borne de la lecture (`appelDeLaLecture`, extract-piece-1#1) : le regard se pose sur la promesse
+    // qu'elle rend, le rejet d'AWS tel quel (le même objet, noté par son identité), jamais sur sa traduction.
+    expect(source).toContain('    const ouverture = appelDeLaLecture((signal) => textract.send(\n'
+      + '      new StartDocumentTextDetectionCommand({ DocumentLocation: { S3Object: { Bucket: bucket, Name: key } } }), { abortSignal: signal },\n'
+      + '    ), finLecture)\n    ouverture.catch(marquerLeRefusDEmblee)\n    const start = await ouverture\n')
+    expect(source).toContain('      const ouverture = appelDeLaLecture((signal) => textract.send(new DetectDocumentTextCommand({ Document: { Bytes: fileBytes } }), { abortSignal: signal }), finLecture)\n'
       + '      ouverture.catch(marquerLeRefusDEmblee)\n      return (await ouverture).Blocks ?? []\n')
     expect(source.match(/new DetectDocumentTextCommand\(/g)).toHaveLength(1)
     expect(source.match(/new StartDocumentTextDetectionCommand\(/g)).toHaveLength(1)
@@ -98,9 +101,11 @@ describe('la constante d’extract-piece et son jumeau de l’application', () =
     const gestionnaire = source.slice(source.indexOf('Deno.serve('))
     expect(gestionnaire.indexOf('rendreAuRefusDEmblee = (err) =>')).toBeLessThan(gestionnaire.indexOf('const blocks = isPdf(fileBytes)'))
     expect(gestionnaire.indexOf('await reglerLesPagesDeLaReception(')).toBeGreaterThan(gestionnaire.indexOf('const blocks = isPdf(fileBytes)'))
-    const leCatch = gestionnaire.slice(gestionnaire.lastIndexOf('} catch (err) {'))
-    expect(leCatch.indexOf('if (rendreAuRefusDEmblee) await rendreAuRefusDEmblee(err)')).toBeGreaterThan(0)
-    expect(leCatch.indexOf('if (rendreAuRefusDEmblee) await rendreAuRefusDEmblee(err)')).toBeLessThan(leCatch.indexOf('return json('))
+    // Le rendu reçoit le rejet tel que l'appel l'a levé (`levee`), avant sa traduction : le refus noté l'est par son identité.
+    const leCatch = gestionnaire.slice(gestionnaire.lastIndexOf('} catch (levee) {'))
+    expect(leCatch.indexOf('if (rendreAuRefusDEmblee) await rendreAuRefusDEmblee(levee)')).toBeGreaterThan(0)
+    expect(leCatch.indexOf('if (rendreAuRefusDEmblee) await rendreAuRefusDEmblee(levee)')).toBeLessThan(leCatch.indexOf('const err = levee instanceof AppelSansReponse'))
+    expect(leCatch.indexOf('if (rendreAuRefusDEmblee) await rendreAuRefusDEmblee(levee)')).toBeLessThan(leCatch.indexOf('return json('))
   })
 })
 
@@ -241,7 +246,7 @@ describe('extract-piece, levée', () => {
   })
 
   it('un défaut planté : le rendu oublié dans le catch — le PDF refusé garderait son pire', async () => {
-    const plante = muter(levee(), [['    if (rendreAuRefusDEmblee) await rendreAuRefusDEmblee(err)\n', '']])
+    const plante = muter(levee(), [['    if (rendreAuRefusDEmblee) await rendreAuRefusDEmblee(levee)\n', '']])
     const { monde } = await jouerScenario(EXTRACT, parLaCle(pdf, PDF), contexte, {
       source: plante, apres: refusA('StartDocumentTextDetection', 'BadDocumentException'),
     })

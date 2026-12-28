@@ -394,14 +394,11 @@ const BORNE_DU_RETRAIT_TEMPORAIRE_MS = 5_000
 const LECTURE_SANS_REPONSE =
   "Lecture automatique trop longue : le service de lecture n'a pas répondu à temps. Le fichier est bien déposé : « Relire les " +
   "documents » relance la lecture, ou les champs peuvent se saisir à la main."
-/** Un appel à Textract ou à S3 de la lecture, sous la borne de la lecture ; sans réponse, l'erreur de la lecture, en français. */
-async function appelDeLaLecture<T>(appel: (signal: AbortSignal) => PromiseLike<T>, finLecture: number): Promise<T> {
-  try {
-    return await sousSaBorne(appel, finLecture - Date.now())
-  } catch (e) {
-    if (e instanceof AppelSansReponse) throw new ErreurDeLaLecture(LECTURE_SANS_REPONSE)
-    throw e
-  }
+/** Un appel à Textract ou à S3 de la lecture, sous la borne de la lecture. Sans réponse, il lève `AppelSansReponse`, que le `catch`
+ *  du gestionnaire dit par la phrase de la lecture (`LECTURE_SANS_REPONSE`, en français) ; tout autre rejet passe tel quel, sans être
+ *  relevé ici — aucune valeur nue levée (erreursSupabase.test.ts), et le même objet, que `marquerLeRefusDEmblee` note par son identité. */
+function appelDeLaLecture<T>(appel: (signal: AbortSignal) => PromiseLike<T>, finLecture: number): Promise<T> {
+  return sousSaBorne(appel, finLecture - Date.now())
 }
 
 // UNE PANNE PASSAGÈRE DE LA LECTURE SE DIT PAR UN CODE (RECEP-PASSAGER-Q1 (A), réponse du cabinet du 27/12/2026). receive-email
@@ -2443,9 +2440,12 @@ Deno.serve(async (req: Request) => {
     if (citation.erreur) console.log(`[extract-piece] citation non rendue — ${citation.erreur}`)
 
     return json(extraireChamps(blocks, lignes, citation))
-  } catch (err) {
+  } catch (levee) {
     // Une lecture que Textract a refusée d'emblée rend sa réservation (bloc LES PAGES LUES À LA RÉCEPTION) ; toute autre la garde.
-    if (rendreAuRefusDEmblee) await rendreAuRefusDEmblee(err)
+    // Le rejet tel que l'appel l'a levé : le refus noté l'est par son identité.
+    if (rendreAuRefusDEmblee) await rendreAuRefusDEmblee(levee)
+    // Un appel de la lecture resté sans réponse dans sa borne (`appelDeLaLecture`) se dit par la phrase de la lecture.
+    const err = levee instanceof AppelSansReponse ? new ErreurDeLaLecture(LECTURE_SANS_REPONSE) : levee
     // Nos propres messages seuls (voir `ErreurDeLaLecture`) ; toute autre erreur par son nom, à l'écran comme au journal.
     const nom = nomDeLErreur(err)
     console.error(`[extract-piece] lecture interrompue (${nom})`)
