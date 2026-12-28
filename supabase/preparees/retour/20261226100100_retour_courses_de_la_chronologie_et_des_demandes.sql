@@ -1,4 +1,4 @@
--- LE RETOUR DE LA PRÉPARÉE N° 122 (`courses_de_la_chronologie_et_des_demandes`) : les deux fonctions remises à leurs corps d'avant elle,
+-- LE RETOUR DE LA PRÉPARÉE N° 122 (`courses_de_la_chronologie_et_des_demandes`, en production depuis le 28/12/2026, 340) : les deux fonctions remises à leurs corps d'avant elle,
 -- ceux de la production le 25/12/2026 (md5 774cb1b8… et ceb06f53…), au caractère près. Par l'outil (`apply_migration`) : aucune
 -- suppression. Sa garde de tête refuse de le jouer sur des fonctions que la 122 n'a pas posées (md5 819f46e1… et d64af02d…).
 -- Après lui, coursesADeuxSessionsEtendues.sql redit F4 et D2 comme hier (les défauts, établis).

@@ -48,7 +48,7 @@ seize passes depuis le 25/12/2026, l'assurance maladie et le bien repris toujour
 
 - **1.1 Les migrations préparées.** En production : la n° 63 (335, collée), la n° 76 (336) et la n° 75 (337), par l'outil, le
   25/12/2026 ; avant elles la n° 57 (333) et la n° 64 (334), collées le 24/12/2026, et les n° 61, 60 et 62 (330 à 332). Restent, dans
-  l'ordre de la chaîne (`outils/preparees/tableau.json` : 12 à 18, 29, 65, 73, 66, 67, 68, 69, 70, 71, 72, 101, 119, 122, 128, 131, 140, 141, 20 ; e7a à part),
+  l'ordre de la chaîne (`outils/preparees/tableau.json` : 12 à 18, 29, 65, 73, 66, 67, 68, 69, 70, 71, 72, 101, 128, 131, 140, 141, 20 ; e7a à part),
   chacune avec ses gestes :
   - **65** `part_professionnelle_des_biens` (MIXTE-migration (A)) : la session, par l'outil, le jour où
     `PART_PROFESSIONNELLE_DES_BIENS_PREVUE` se lève (l'écran de MIXTE3 est écrit) ; **73** `acquisition_avant_les_parts_des_biens`
@@ -68,10 +68,6 @@ seize passes depuis le 25/12/2026, l'assurance maladie et le bien repris toujour
     migration, par l'outil ;
   - **101** `regles_du_cabinet_avec_lui` (REGLESCAB) : les règles apprises pour tout le cabinet partent avec lui (la clé de
     `tiers_categories_cabinet` sur son cabinet, en cascade) ; le cabinet la colle (elle retire la clé pour la reposer), sur son accord ;
-  - **119** `reprise_d_acompte_differee` : la reprise d'un acompte ne retient plus la suppression de son dossier (clé différée) ;
-    par l'outil, sans drapeau ;
-  - **122** `courses_de_la_chronologie_et_des_demandes` : la chronologie des ventes et la réponse à une demande se verrouillent
-    (F4, D2) ; par l'outil, sans drapeau ;
   - **128** `retrait_d_un_import_de_releve` (IMPORT-COMPTE-Q1 (A)) : « Retirer cet import », le contrôle d'un relevé et ses
     mouvements libres d'un geste ; le cabinet la colle (`delete from`) ; `RETRAIT_D_UN_IMPORT_PREVU` baissé jusque-là ;
   - **131** `paiement_de_la_dette_reprise` (BIENREPRIS-Q1 (C)) : le paiement de la dette reprise d'un bien repris s'écrit d'un
@@ -245,10 +241,10 @@ Aucun n'a encore eu lieu en production :
 ## 6. Les gestes que seul le cabinet fait, dans l'ordre
 
 1. Accorder les gestes de 1.1, dans l'ordre de la chaîne : la session applique par l'outil les 65 et 73, 66, 67, 68, la 72 (après la 69, la 70 et la 71),
-   les 119, 122 et 141, et redéploie les fonctions qui les suivent ; le cabinet colle la 69 (après `agent-comptable`
+   la 141, et redéploie les fonctions qui les suivent ; le cabinet colle la 69 (après `agent-comptable`
    redéployée), la 70 et la 71 (toutes trois avant la 72), puis les 101, 128, 131 et 140 ; trancher
    BANQUENEUF-Q1 à Q5. Fait : les n° 57 et 64 collées (333, 334), la n° 63 collée et les n° 76 et 75 appliquées par l'outil (335 à
-   337, le 25/12/2026), la n° 74 appliquée par l'outil (338, le 27/12/2026, son drapeau levé), `receive-email` v39 et `agent-comptable` v79 (1.2).
+   337, le 25/12/2026), la n° 74 appliquée par l'outil (338, le 27/12/2026, son drapeau levé), les n° 119 et 122 appliquées par l'outil (339 et 340, le 28/12/2026, sans drapeau), `receive-email` v39 et `agent-comptable` v79 (1.2).
 2. Accorder, ou non, la levée des drapeaux préparés du 24/12/2026 (1.5) et VALID-RELEVE-Q2.
 3. Onglet Accès de `test` : retirer l'accès du compte client d'essai (1.3).
 4. Menu du compte, « Sécurité du compte » : inscrire son application d'authentification (1.4).
@@ -297,7 +293,7 @@ where dossier_id = '<identifiant du dossier réel>' and recue_le > now() - inter
   Tranchées depuis le 20/12/2026 : CC2035-Q1 et COT-DEBUT-Q2 (A) ; DEMO-SORT-Q1 (« Démonstration » gardé tant que le cabinet présente
   l'application). HEIC-Q2 est levée dans le dépôt, son essai d'iPhone reste à faire.
 - **À appliquer** (1.1), chacune avec ses gestes : décidées, les n° 65 puis 73, 66, 67, 68 et 69 ; préparées le 24/12/2026, leur
-  accord à demander au cabinet, les n° 70, 71 et 72 ; préparées le 25/12/2026, leur accord à demander de même, les n° 101 (elle supprime en cascade), 119, 122, 128, 131 (son drapeau levé dans le même pas), 140 et 141 (la 76 et la 75, décisives pour un praticien à
+  accord à demander au cabinet, les n° 70, 71 et 72 ; préparées le 25/12/2026, leur accord à demander de même, les n° 101 (elle supprime en cascade), 128, 131 (son drapeau levé dans le même pas), 140 et 141 (la 76 et la 75, décisives pour un praticien à
   deux comptes au 512 propre, 4.1, sont en base depuis le 25/12/2026) ;
   `RELEVE_QUI_NE_TIENT_PLUS_BLOQUANT_PREVU` est levé depuis le 25/12/2026 (VALID-RELEVE-Q2 (A)) ; les drapeaux du 24/12 (1.5), leur levée. Levés le
   20/12/2026 : OFX-COUV-Q1, OFXV-Q1, OFXV-Q3, REL-BQ1-Q10, REMEDE-Q2 ; PRAT-OFX-Q1 fait, PRATOFX-Q2 déployé (v39).

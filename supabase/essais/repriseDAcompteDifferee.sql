@@ -1,5 +1,5 @@
 -- ESSAI DE LA REPRISE D'UN ACOMPTE QUI NE RETIENT PLUS SON DOSSIER (la préparée n° 119 `reprise_d_acompte_differee` :
--- supabase/preparees/20261226060000_reprise_d_acompte_differee.sql ; son retour : supabase/preparees/retour/). Le défaut, établi le
+-- supabase/schema/20261228102733_reprise_d_acompte_differee.sql, en production depuis le 28/12/2026, 339 ; son retour : supabase/preparees/retour/). Le défaut, établi le
 -- 25/12/2026 par outils/repetition/sauvegardeEnBase.mts sur une copie de la réplique à 334 : un dossier qui porte un acompte et la
 -- finale qui le reprend ne se supprimait pas (23503, `facture_lignes_reprise_facture_id_fkey`, l'ordre des déclencheurs des clés).
 -- L'ORDRE PHYSIQUE, ÉCARTÉ (25/12/2026) : la cascade du dossier retire ses factures dans l'ordre où son parcours de `factures_emises` les

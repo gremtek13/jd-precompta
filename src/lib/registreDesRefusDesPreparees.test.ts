@@ -40,14 +40,10 @@ const RENOMME = 'libellé renommé à l\'écran (LIB-Q6) : même texte que la pr
 // qu'au client (`qui_ecrit_la_caisse` rend « client »), le cabinet recevant les siens au vouvoiement. Appliquée par l'outil le
 // 27/12/2026 (338) et rangée dans l'export, ses neuf exceptions sont tombées avec elle : le registre de l'export garde les sept
 // d'hier et reçoit les deux phrases neuves sous « client seul ».
-// Depuis le 25/12/2026, la préparée 122 (COURSES122, `courses_de_la_chronologie_et_des_demandes`) redit deux fonctions de la
-// production au mot près, une instruction de plus chacune (un verrou) : `garder_signe_et_chronologie_a_la_validation`, son refus
-// du total négatif (« établis un avoir », le texte de l'export, 279), et `repondre_a_la_demande`, ses deux refus au client — qui
-// se tutoie (B6c, 297). Rangée dans l'export, ses exceptions tombent avec elle.
+// Du 25 au 28/12/2026, la préparée 122 (COURSES122, `courses_de_la_chronologie_et_des_demandes`) en a porté trois : elle redisait
+// deux fonctions de la production au mot près, une instruction de plus chacune (un verrou). Appliquée par l'outil le 28/12/2026
+// (340) et rangée dans l'export, ses trois exceptions sont tombées avec elle : le registre de l'export garde ces refus.
 const EXCEPTIONS_TUTOIEMENT: readonly Exception[] = [
-  { fonction: 'garder_signe_et_chronologie_a_la_validation', extrait: 'Le total TTC de cette facture est négatif', nombre: 1, raison: MEME_TEXTE },
-  { fonction: 'repondre_a_la_demande', extrait: 'Cette demande est close : ton cabinet n\'attend plus de réponse.', nombre: 1, raison: MEME_TEXTE },
-  { fonction: 'repondre_a_la_demande', extrait: 'Ce fichier n\'est pas un dépôt que tu as fait pour cette demande.', nombre: 1, raison: MEME_TEXTE },
   // Depuis le 25/12/2026, la préparée 140 (REFUSSANSTIERS, `refus_sans_tiers`, PATIENT-SQL-Q1) redit `regler_pieces_par_mouvement`
   // au mot près, sauf la pièce de deux refus, nommée par sa date et son montant au lieu de son tiers : ses trois refus qui tutoient
   // le cabinet sont ceux de la production (333, le registre de l'export les garde « à reprendre »), la fin de leurs phrases intacte.
@@ -143,10 +139,11 @@ describe('les refus des migrations préparées vouvoient le cabinet', () => {
     expect(definitions.some((d) => d.fonction === 'changer_droits_acces')).toBe(false)
   })
 
-  it('`repondre_a_la_demande` aussi (B6c rangée dans l’export, 297) — redite depuis par la seule 122, au mot près', () => {
+  it('`repondre_a_la_demande` aussi (B6c rangée dans l’export, 297, puis la 122, 340) : plus aucune préparée ne la redit', () => {
     expect(fichiersPrepares().some((f) => f.chemin.endsWith('lectures_du_client_resserrees.sql'))).toBe(false)
+    expect(fichiersPrepares().some((f) => f.chemin.endsWith('courses_de_la_chronologie_et_des_demandes.sql'))).toBe(false)
     expect(fichiersPrepares().filter((f) => dernieresDefinitions([f]).some((d) => d.fonction === 'repondre_a_la_demande'))
-      .map((f) => f.chemin.split('/').pop())).toEqual(['20261226100000_courses_de_la_chronologie_et_des_demandes.sql'])
+      .map((f) => f.chemin.split('/').pop())).toEqual([])
   })
 })
 

@@ -2214,3 +2214,23 @@ dans le même commit (`lib/paiementParLaCaisse.ts`) ; le registre des refus de l
 seul » (dix-neuf). Son retour reste dans `supabase/preparees/retour/`, par l'outil, le drapeau baissé d'abord. Aucune Edge Function à
 redéployer, rien au plan de sauvegarde. Aucun de ses essais ne se joue en production (réplique seule ; `caisse.sql` est trop long pour
 un appel de l'outil).
+
+**Par l'outil, `20261228102733_reprise_d_acompte_differee` (339, la préparée 119) et `20261228102809_courses_de_la_chronologie_et_des_demandes`
+(340, la préparée 122).** Le 28/12/2026, sur l'accord du cabinet dans la conversation (ses réponses (A) aux fiches REPRISEACOMPTE-migration
+et COURSES122-migration du 27/12/2026, puis « Oui » et « Feu » ; un premier appel, sous le mode automatique de la session, avait été
+refusé par son garde-fou et n'a rien écrit), les deux fichiers, préparés sous `20261226060000` et `20261226100000`, se renomment à la
+version de leur ligne d'historique, textes inchangés à l'octet. Leurs empreintes, celles des fichiers : `7c1b57d8ab0857cc986a407e61fab5ab`
+(6 238 octets) et `b2d16ea925745b34b8c6589513f9ccf8` (10 516 octets). Relevé avant : 338 migrations. Ce que la 119 pose : la clé
+`facture_lignes_reprise_facture_id_fkey` différable et différée d'emblée (relevée `condeferrable` et `condeferred` vrais), et son
+commentaire ; rien d'autre. Ce que la 122 pose : `garder_signe_et_chronologie_a_la_validation` (corps `819f46e1…`, un verrou consultatif
+par dossier en tête) et `repondre_a_la_demande` (corps `d64af02d…`, la demande lue `for share`) remplacées, leurs droits gardés ; ni
+table, ni policy, aucune donnée. Relevés en production le 28/12/2026, en lecture seule, et égaux au dépôt : la dérive, 340 fichiers et
+340 migrations, `7a96c88c6c03db1ad6d0e1651b141d6b` ; le socle, 87 instructions, `df62e2e9c650f1f3bc533c54db492255`, inchangé ;
+l'inventaire, 4 310 objets, `027be98c9b3406c3c235c1507de129a3`, inchangé (aucun objet neuf). Le matin même, au banc des préparées, chacune
+seule sur une copie de la réplique à 338 : appliquée, sa seconde application refusée, ses essais, les cinq communs et `rls.sql` (1 655
+vérifications, 0 en faute, 225 mutations sur 225) justes, son retour rendant la signature d'avant ; puis les deux, par leur bloc à
+coller, sur une autre copie (`c196_coll`, arrêtée) : mêmes empreintes d'historique et mêmes corps qu'en production. `signature.sql` n'a
+pas été rejoué contre la production, ni le banc des vingt-trois préparées restantes en chaîne. Elles sortent du tableau des préparées et
+de l'ordre de la chaîne (restent les vingt-trois de la chaîne et e7a). Aucun drapeau ; le registre des refus des préparées perd les
+trois exceptions de la 122, que le registre de l'export garde. Leurs retours restent dans `supabase/preparees/retour/`, par l'outil.
+Aucune Edge Function à redéployer, rien au plan de sauvegarde. Leurs essais sont de réplique seule.
