@@ -1,5 +1,5 @@
--- ESSAI DES REFUS SANS TIERS DU VIREMENT GROUPÉ (PATIENT-SQL-Q1 (A) ; la préparée n° 140 `refus_sans_tiers`, PAS APPLIQUÉE :
--- supabase/preparees/20261226140000_refus_sans_tiers.sql ; son retour : supabase/preparees/retour/). SUR UNE RÉPLIQUE SEULEMENT :
+-- ESSAI DES REFUS SANS TIERS DU VIREMENT GROUPÉ (PATIENT-SQL-Q1 (A) ; la n° 140 `refus_sans_tiers`, EN PRODUCTION depuis le
+-- 29/12/2026, 343, collée : supabase/schema/20261226140000_refus_sans_tiers.sql ; son retour : supabase/preparees/retour/). SUR UNE RÉPLIQUE SEULEMENT :
 -- il crée un dossier fictif, ses pièces et un mouvement, y fait régler le chef du cabinet sous la RLS, chaque appel dans sa
 -- sous-transaction, et falsifie `regler_pieces_par_mouvement` pour ses mutations. Joué ENTIER, en une transaction qui s'annule
 -- (`begin` … `rollback`), par psql sous le super-utilisateur :

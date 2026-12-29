@@ -525,7 +525,7 @@ describe('les essais de la base, rejoués en production', () => {
     // dossier jetable dans le cabinet de `test`, deux comptes, des relevés, leurs mouvements et un exercice validé, y fait retirer le chef
     // de cabinet et un membre de l'équipe sous la RLS, chaque étape dans sa sous-transaction, supprime le dossier, et falsifie la fonction
     // et la garde de sa trace ; sans la migration, sa seule ligne dit « EN ATTENTE » ; il annule sa transaction.
-    // Un de plus le même jour (PATIENT-SQL-Q1, la préparée 140 `refus_sans_tiers`) : refusSansTiers sème un dossier jetable dans le
+    // Un de plus le même jour (PATIENT-SQL-Q1, la n° 140 `refus_sans_tiers`, préparée, puis collée le 29/12/2026, 343 ; il reste de réplique) : refusSansTiers sème un dossier jetable dans le
     // cabinet de `test`, ses pièces et un mouvement, y fait régler le chef de cabinet sous la RLS, chaque appel dans sa
     // sous-transaction, et falsifie `regler_pieces_par_mouvement` pour ses mutations ; sans la migration, il dit « EN ATTENTE » et que
     // le défaut se reproduit ; il annule sa transaction.
@@ -534,16 +534,16 @@ describe('les essais de la base, rejoués en production', () => {
     // (`session_replication_role`), réécrit des lignes pour les placer dans l'ordre voulu, supprime le dossier sous la session du
     // super-administrateur et le cabinet sous la clé du service, et falsifie la clé de la reprise d'un acompte pour sa mutation ;
     // sans la 119 ou la 101, il dit « EN ATTENTE » et que leur défaut se reproduit, et lui seul ; il annule sa transaction.
-    // Un de plus le même jour (BIENREPRIS-Q1 (C), la préparée 131 `paiement_de_la_dette_reprise`) : paiementDeLaDetteReprise sème un
+    // Un de plus le même jour (BIENREPRIS-Q1 (C), la n° 131 `paiement_de_la_dette_reprise`, préparée, puis collée le 29/12/2026, 344 ; il reste de réplique) : paiementDeLaDetteReprise sème un
     // dossier jetable dans le cabinet de `test`, sa balance reprise, la facture d'un bien repris, son bien et des mouvements, valide
     // des exercices, passe outre des gardes pour poser un bien et des lignes falsifiées, et falsifie la fonction et le filet ; sans la
     // migration, sa seule ligne dit qu'il attend ; il annule sa transaction.
-    // Un de plus le même jour (PATIENTSQL-Q2, la préparée 141 `refus_sans_nom_de_fichier`) : refusSansNomDeFichier sème un dossier
+    // Un de plus le même jour (PATIENTSQL-Q2, la n° 141 `refus_sans_nom_de_fichier`, préparée, puis appliquée par l'outil le 29/12/2026, 345 ; il reste de réplique) : refusSansNomDeFichier sème un dossier
     // jetable dans le cabinet de `test`, ses factures reprises, ses pièces et ses mouvements, y fait jouer le chef de cabinet sous la
     // RLS chaque refus des six fonctions qu'elle remplace, dont la suppression d'une pièce citée, chaque geste dans sa
     // sous-transaction, et les falsifie pour ses mutations ; sans la migration, il dit « EN ATTENTE » et que le défaut se reproduit ;
     // il annule sa transaction.
-    // Un de plus le 28/12/2026 (PATIENTSQL-Q3 (A), la préparée 205 `refus_sans_numero_de_reprise`, après la 141) :
+    // Un de plus le 28/12/2026 (PATIENTSQL-Q3 (A), la n° 205 `refus_sans_numero_de_reprise`, après la 141, préparée, puis appliquée par l'outil le 29/12/2026, 346 ; il reste de réplique) :
     // refusSansNumeroDeReprise sème un dossier jetable basculé dans le cabinet de `test`, y importe quatre factures reprises dont
     // le numéro porte un nom, y fait jouer le chef de cabinet sous la RLS chaque refus des trois fonctions qu'elle remplace, dont la
     // suppression d'une pièce citée, chaque geste dans sa sous-transaction, et les falsifie pour ses mutations ; sans la migration,

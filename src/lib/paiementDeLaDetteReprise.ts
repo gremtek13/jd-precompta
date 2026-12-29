@@ -11,15 +11,15 @@ import type { ANouveau, EcritureBrouillon, Immobilisation, LigneBancaire } from 
 // (lib/biensReprisPayesApresLOuverture.ts). Le geste écrit ce paiement : le compte du rôle `fournisseurs_immobilisations` face à la
 // banque du mouvement, au montant et à la date du mouvement, la facture et le mouvement cités ; le mouvement reste rapproché.
 //
-// LA COMPOSITION, PURE, que la base VÉRIFIE (`ecrire_paiement_de_la_dette_reprise`, la préparée n° 131,
-// supabase/preparees/20261226131000_paiement_de_la_dette_reprise.sql) : la règle du dépôt — la fonction SQL recompose l'écriture et la
+// LA COMPOSITION, PURE, que la base VÉRIFIE (`ecrire_paiement_de_la_dette_reprise`, la n° 131, en production
+// depuis le 29/12/2026, 344 : supabase/schema/20261226131000_paiement_de_la_dette_reprise.sql) : la règle du dépôt — la fonction SQL recompose l'écriture et la
 // compare en multiensemble. Ses refus sont redits ici, dans son ordre et à ses mots, pour l'écran avant le clic
 // (paiementDeLaDetteReprise.test.ts les confronte au texte de la préparée). Les montants en centimes entiers.
 //
-// DERRIÈRE `PAIEMENT_DE_LA_DETTE_REPRISE_PREVU`, BAISSÉ tant que la 131 n'est pas en base : drapeau baissé, rien n'est lu ni offert,
-// et le préalable reste l'avertissement d'hier (lib/prealablesValidation.ts). Le jour du oui : la 131 collée, puis le drapeau levé
-// dans le même commit que la ligne de son historique.
-export const PAIEMENT_DE_LA_DETTE_REPRISE_PREVU: boolean = false
+// DERRIÈRE `PAIEMENT_DE_LA_DETTE_REPRISE_PREVU`, LEVÉ le 29/12/2026 : la 131 collée par le cabinet (344), rangée dans l'export sous
+// supabase/schema/20261226131000_paiement_de_la_dette_reprise.sql. Baissé (son retour joué), rien n'est lu ni offert, et le préalable
+// redevient l'avertissement d'hier (lib/prealablesValidation.ts) — les deux états restent éprouvés par leurs tests.
+export const PAIEMENT_DE_LA_DETTE_REPRISE_PREVU: boolean = true
 
 type LigneDuBrouillon = Pick<EcritureBrouillon, 'compte' | 'sens' | 'montant' | 'date' | 'ligne_bancaire_id' | 'piece_id'>
   & Partial<Pick<EcritureBrouillon, 'facture_id' | 'encaissement_id'>>

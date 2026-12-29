@@ -1,4 +1,4 @@
--- LE PAIEMENT DE LA DETTE REPRISE, À DEUX SESSIONS (BIENREPRIS-Q1 (C), la préparée n° 131 `paiement_de_la_dette_reprise` ; la
+-- LE PAIEMENT DE LA DETTE REPRISE, À DEUX SESSIONS (BIENREPRIS-Q1 (C), la n° 131 `paiement_de_la_dette_reprise`, en production depuis le 29/12/2026, 344 ; la
 -- relecture adverse du 25/12/2026) — SUR UNE RÉPLIQUE SEULEMENT, par psql (`-f`, sans `-1` : le fichier ouvre et ANNULE sa propre
 -- transaction, et trois sessions de plus, par dblink, sèment, écrivent, valident et retirent des dossiers jetables). Ce que
 -- paiementDeLaDetteReprise.sql ne joue pas : deux comptes du cabinet qui écrivent en même temps, chacun sous la RLS du chef du

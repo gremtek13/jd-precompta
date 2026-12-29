@@ -1,5 +1,5 @@
--- ESSAI DES REFUS SANS NUMÉRO DE FACTURE REPRISE (PATIENTSQL-Q3 (A) ; la préparée n° 205 `refus_sans_numero_de_reprise`, PAS
--- APPLIQUÉE : supabase/preparees/20261228205000_refus_sans_numero_de_reprise.sql ; son retour : supabase/preparees/retour/).
+-- ESSAI DES REFUS SANS NUMÉRO DE FACTURE REPRISE (PATIENTSQL-Q3 (A) ; la n° 205 `refus_sans_numero_de_reprise`, EN
+-- PRODUCTION depuis le 29/12/2026, 346, par l'outil : supabase/schema/20261229133925_refus_sans_numero_de_reprise.sql ; son retour : supabase/preparees/retour/).
 -- SUR UNE RÉPLIQUE SEULEMENT : il crée un dossier fictif basculé, ses pièces, ses mouvements, quatre factures reprises dont le
 -- numéro porte un nom et une facture source, y fait jouer le chef du cabinet sous la RLS, chaque geste dans sa sous-transaction —
 -- une suppression de pièce comprise —, et falsifie les trois fonctions pour ses mutations ; sa garde ESSAI_HORS_REPLIQUE le

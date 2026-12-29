@@ -103,7 +103,9 @@ describe('le tableau du banc des migrations préparées', () => {
     // vingt-six et e7a. Puis 192 (COURSES3-Q1 (A), `reunion_des_echeances_de_cotisation`) préparée le même jour, avant C7 :
     // vingt-sept et e7a. Puis 142, 204, 205, 215 et 216 préparées le même jour, avant C7 : trente et e7a. Puis 191 et 204
     // appliquées par l'outil le même jour (341 et 342, sous 20261228190650 et 20261228190834), retirées du tableau et de la chaîne :
-    // restent les vingt-huit de la chaîne et e7a.
+    // restent les vingt-huit de la chaîne et e7a. Puis 140 et 131 collées par le cabinet le 29/12/2026 (343 et 344, sous
+    // 20261226140000 et 20261226131000), 141 et 205 par l'outil le même jour (345 et 346, sous 20261229133746 et
+    // 20261229133925), retirées du tableau et de la chaîne : restent les vingt-quatre de la chaîne et e7a.
     expect(fichiersPrepares.length).toBeGreaterThanOrEqual(11)
     const nommes = tableau.preparees.map((p) => p.fichier).sort()
     expect(nommes).toEqual(fichiersPrepares)

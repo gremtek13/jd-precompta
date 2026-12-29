@@ -644,10 +644,12 @@ describe('le filet des cotisations devant la validation (la n° 59), rangé dans
 
 // VALID-RAPP-Q1 : la n° 75, confrontée d'avance quand elle était préparée — ses refus à son texte, et son rangement simulé
 // (l'export, plus elle) contre les cartes qui l'attendaient ; rangée dans l'export (337), l'export seul la porte, et le filtre des
-// préparées ne rend plus rien.
+// préparées ne rend plus rien. Depuis le 29/12/2026, la n° 131 (344) reprend ce filet dans l'export : la définition jugée ici est
+// celle de la n° 75 seule, son fichier.
 describe('le filet des rapprochements des pièces devant la validation (la n° 75), rangé dans l’export', () => {
   const simulee = [...fichiersDuSchema(), ...fichiersPrepares().filter((f) => /_rapprochements_des_pieces_a_la_validation\.sql$/.test(f.chemin))]
   const definitions = definitionsSql('garder_rapprochements_des_pieces_a_la_validation', simulee)
+    .filter((d) => /_rapprochements_des_pieces_a_la_validation\.sql$/.test(d.chemin))
 
   it('chaque refus du filet est dit par un préalable des écritures des pièces, bloquant — et la liste ne nomme que ses refus', () => {
     expect(definitions).toHaveLength(1)
@@ -681,8 +683,9 @@ describe('le filet des rapprochements des pièces devant la validation (la n° 7
 })
 
 // BIENREPRIS-Q1 (C) : la n° 131, confrontée d'avance — le filet qu'elle reprend, ses refus à son texte (les deux de la n° 75, les
-// deux du paiement de la dette reprise et la borne rejugée au 31 décembre), chacun dit par un préalable bloquant. Rangée dans l'export, l'export seul la porte.
-describe('le filet des rapprochements repris par la n° 131, rangé d’avance', () => {
+// deux du paiement de la dette reprise et la borne rejugée au 31 décembre), chacun dit par un préalable bloquant. Rangée dans l'export
+// le 29/12/2026 (344, collée), l'export seul la porte : sa définition est la dernière.
+describe('le filet des rapprochements repris par la n° 131, rangé dans l’export', () => {
   const simulee = [...fichiersDuSchema(), ...fichiersPrepares().filter((f) =>
     /_rapprochements_des_pieces_a_la_validation\.sql$|_paiement_de_la_dette_reprise\.sql$/.test(f.chemin) && !/\/retour\//.test(f.chemin))]
   const definitions = definitionsSql('garder_rapprochements_des_pieces_a_la_validation', simulee)

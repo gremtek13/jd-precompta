@@ -1,5 +1,5 @@
--- LE RETOUR DE LA PRÉPARÉE n° 140, `refus_sans_tiers` (PATIENT-SQL-Q1 ; supabase/preparees/20261226140000_refus_sans_tiers.sql,
--- PAS APPLIQUÉE). À COLLER, dans une transaction, sur l'accord du cabinet (le corps rendu retire des lignes, et le mot de la
+-- LE RETOUR DE LA n° 140, `refus_sans_tiers` (PATIENT-SQL-Q1 ; en production depuis le 29/12/2026, 343, collée :
+-- supabase/schema/20261226140000_refus_sans_tiers.sql). À COLLER, dans une transaction, sur l'accord du cabinet (le corps rendu retire des lignes, et le mot de la
 -- suppression retient l'outil) : il rend à `regler_pieces_par_mouvement` son corps de production d'avant elle, celui de la n° 57
 -- (321cc58c…, à l'octet) — ni table, ni colonne, ni donnée, ni policy, ni droit. C'est un RELÂCHEMENT : deux refus du virement
 -- groupé nomment de nouveau la pièce fautive par son tiers, sinon par son fichier, à l'appelant et au journal de la base.

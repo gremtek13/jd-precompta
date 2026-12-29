@@ -41,15 +41,15 @@ export function nomDeLaPiece(piece: Pick<Piece, 'tiers' | 'nom_fichier'>): strin
   return piece.tiers?.trim().replace(/\s+/g, ' ') || piece.nom_fichier
 }
 
-// LES DEUX REFUS DU VIREMENT GROUPÉ SANS LE TIERS DE LA PIÈCE (PATIENT-SQL-Q1 (A), la préparée n° 140 `refus_sans_tiers`, PAS
-// APPLIQUÉE). Un refus de `regler_pieces_par_mouvement` part aussi au journal de la base, et le tiers d'une pièce d'un praticien,
+// LES DEUX REFUS DU VIREMENT GROUPÉ SANS LE TIERS DE LA PIÈCE (PATIENT-SQL-Q1 (A), la n° 140 `refus_sans_tiers`, en production
+// depuis le 29/12/2026, 343, collée : supabase/schema/20261226140000_refus_sans_tiers.sql). Un refus de `regler_pieces_par_mouvement` part aussi au journal de la base, et le tiers d'une pièce d'un praticien,
 // comme le nom d'un fichier déposé, peut nommer un patient : sous elle, la pièce sans montant lu se nomme par sa date (« du
 // JJ/MM/AAAA », sinon « sans date »), la part à contre-sens par sa date et son montant TTC entre parenthèses. L'écran redit ces
 // deux refus avant le clic par les mêmes mots, ses montants au format de l'application — ceux que `messageErreur` donnerait au
 // refus de la base (lib/montantsDesRefus.ts). Les refus que l'écran seul oppose (le sens inverse, le reste dépassé, le second
-// paiement) gardent le nom de la pièce : ils ne quittent pas le navigateur du cabinet. BAISSÉ tant que la préparée n'est pas
-// dans l'export : les mots d'hier, à l'octet.
-export const REFUS_SANS_TIERS_EN_BASE = false
+// paiement) gardent le nom de la pièce : ils ne quittent pas le navigateur du cabinet. LEVÉ le 29/12/2026, la migration rangée
+// dans l'export ; baissé (son retour joué), les mots d'hier à l'octet — les deux états éprouvés par src/lib/refusSansTiers.test.ts.
+export const REFUS_SANS_TIERS_EN_BASE = true
 
 // La pièce dans les deux refus que la base redit sans son tiers : sa date ; pour la part à contre-sens, son montant TTC aussi.
 function quandDeLaPiece(piece: Pick<Piece, 'date_piece'>): string {

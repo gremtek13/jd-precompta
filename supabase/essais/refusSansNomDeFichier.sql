@@ -1,5 +1,5 @@
--- ESSAI DES REFUS SANS NOM DE FICHIER (PATIENTSQL-Q2 ; la préparée n° 141 `refus_sans_nom_de_fichier`, PAS APPLIQUÉE :
--- supabase/preparees/20261226141000_refus_sans_nom_de_fichier.sql ; son retour : supabase/preparees/retour/). SUR UNE RÉPLIQUE
+-- ESSAI DES REFUS SANS NOM DE FICHIER (PATIENTSQL-Q2 ; la n° 141 `refus_sans_nom_de_fichier`, EN PRODUCTION depuis le
+-- 29/12/2026, 345, par l'outil : supabase/schema/20261229133746_refus_sans_nom_de_fichier.sql ; son retour : supabase/preparees/retour/). SUR UNE RÉPLIQUE
 -- SEULEMENT : il crée un dossier fictif basculé, ses pièces, ses mouvements, quatre factures reprises et une facture source, y fait
 -- jouer le chef du cabinet sous la RLS, chaque geste dans sa sous-transaction — une suppression de pièce comprise —, et falsifie
 -- les six fonctions pour ses mutations ; sa garde ESSAI_HORS_REPLIQUE le refuse là où le rôle `proprietaire` manque. Joué ENTIER,

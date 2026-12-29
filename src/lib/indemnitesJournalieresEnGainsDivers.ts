@@ -8,16 +8,16 @@ import { partsDesVentilations } from './ventilationBanque'
 // LES INDEMNITÉS JOURNALIÈRES RANGÉES EN « GAINS DIVERS » (IJ-GAINS-Q1 (A), réponse du cabinet du 27/12/2026 ; la relecture du
 // 26/12/2026).
 //
-// LE DÉFAUT. La seule catégorie commune dont le libellé nomme des indemnités est « Gains divers (indemnités, remboursements
-// d'assurance) », au poste « Gains divers » : la 2035 compte la recette en AF, mais pas en DB (lib/cases2035.ts, `RATTACHEMENTS` :
+// LE DÉFAUT. Jusqu'au 29/12/2026, la seule catégorie commune dont le libellé nommait des indemnités était « Gains divers
+// (indemnités, remboursements d'assurance) », au poste « Gains divers » : la 2035 compte la recette en AF, mais pas en DB (lib/cases2035.ts, `RATTACHEMENTS` :
 // seul le poste « Indemnités journalières » porte DB). Le revenu brut social (DD) garde alors les indemnités journalières, et les
 // cotisations estimées avec ; l'attention de l'affection de longue durée (`indemnites-journalieres-a-verifier`, NOT-075,
 // lib/indemnitesJournalieresDUneAld.ts), qui ne lit que le poste « Indemnités journalières », ne les voit pas non plus.
 //
 // CE QUE L'APPLICATION FAIT. Ce module ne change aucun calcul : il NOMME les recettes rangées sous une catégorie au poste « Gains
 // divers » qui portent la marque d'une indemnité journalière, pour que le cabinet les range sous une catégorie au poste « Indemnités
-// journalières » (la catégorie commune de ce nom, que la réponse (A) fait poser en base par le super-administrateur, ou une
-// catégorie du dossier). Une attention, jamais un préalable : un mot ne prouve rien. Les deux attentions ne se doublent pas : l'une
+// journalières » (la catégorie commune de ce nom, « Indemnités journalières », compte 758100, posée en base le 29/12/2026 par le
+// cabinet sur IJ-GAINS-Q2 (A) — supabase/schema/reprise/categories_communes.sql —, ou une catégorie du dossier). Une attention, jamais un préalable : un mot ne prouve rien. Les deux attentions ne se doublent pas : l'une
 // lit le poste « Gains divers », l'autre le poste « Indemnités journalières » ; une recette reclassée passe de l'une à l'autre.
 //
 // LA MARQUE : un mot entier, sans tenir compte de la casse ni des accents — « CPAM », « IJ », « indemnité(s) journalière(s) » et

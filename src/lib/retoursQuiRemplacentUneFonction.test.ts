@@ -290,15 +290,16 @@ describe('un retour qui remplace une fonction en vérifie le corps : celui que s
     expect(liste.find((r) => r.cle === 'acquisition_avant_les_parts_des_biens:public.garder_parts_professionnelles_des_biens()'))
       .toMatchObject({ aller: 'preparee', pose: '4c7163c1166f21ba92324c5fd3f8d3e8', production: null,
         rendu: '94f651290bee1cb429961e23c7a4d3c6', avant: '94f651290bee1cb429961e23c7a4d3c6', verifiee: true })
-    // La 205 (`refus_sans_numero_de_reprise`, PATIENTSQL-Q3 (A), préparée le 28/12/2026, après la 141) : son retour rend chacune
-    // des trois fonctions au corps que pose la 141, que l'export a sous sa forme de production.
-    for (const [identite, pose, rendu, production] of [
+    // La 205 (`refus_sans_numero_de_reprise`, PATIENTSQL-Q3 (A), préparée le 28/12/2026, après la 141 ; les deux par l'outil le
+    // 29/12/2026, 345 et 346, rangées dans l'export) : son retour rend chacune des trois fonctions au corps que pose la 141, gardé
+    // par le corps qu'elle pose, celui de la production. Le quatrième nombre, l'empreinte de production d'avant les deux.
+    for (const [identite, pose, rendu] of [
       ['public.citer_piece_de_facture_reprise(uuid,uuid,uuid)', 'ff5a50d77c85d740f8dc683b6c7e26dc', '7cc303cf321e972a978e1c12caa6db17', '77a922ef4f1ab85dfe523f892debea98'],
       ['public.garder_reglement_d_une_piece_reprise()', '3497c53b5f8ac79e325d6510d2a39fc2', 'e7f1a5a6c3743839e0922ab9d46245ac', '60d15a7bc182bd7f9422d708e617ddd7'],
       ['public.garder_piece_d_une_facture_reprise()', 'c94a41b062a08e3775157d59b0235058', '95c91bf6e7d79ba795b9d3cb6790ad8a', 'cacad8a40eed2d998eee2f48ac5aa806'],
     ]) {
       expect(liste.find((r) => r.cle === `refus_sans_numero_de_reprise:${identite}`), identite)
-        .toMatchObject({ aller: 'preparee', pose, production, rendu, avant: rendu, verifiee: true })
+        .toMatchObject({ aller: 'production', pose, production: pose, rendu, avant: rendu, verifiee: true })
     }
     // La 216 (`refus_sans_numero_des_reprises`, PATIENTSQL-Q5 (A), préparée le 28/12/2026, indépendante) : son retour rend chacune
     // des quatre fonctions au corps de la production, que l'export porte.

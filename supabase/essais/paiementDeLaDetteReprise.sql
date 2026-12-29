@@ -1,5 +1,5 @@
--- ESSAI DU PAIEMENT DE LA DETTE REPRISE D'UN BIEN ACQUIS AVANT L'OUVERTURE (BIENREPRIS-Q1 (C) ; la préparée n° 131
--- `paiement_de_la_dette_reprise` : supabase/preparees/20261226131000_paiement_de_la_dette_reprise.sql ; son retour :
+-- ESSAI DU PAIEMENT DE LA DETTE REPRISE D'UN BIEN ACQUIS AVANT L'OUVERTURE (BIENREPRIS-Q1 (C) ; la n° 131
+-- `paiement_de_la_dette_reprise`, EN PRODUCTION depuis le 29/12/2026, 344, collée : supabase/schema/20261226131000_paiement_de_la_dette_reprise.sql ; son retour :
 -- supabase/preparees/retour/). Le défaut, établi le 25/12/2026 : la facture d'un bien repris, rapprochée d'un mouvement daté de
 -- l'ouverture ou après, laisse ce mouvement sans écriture — ni la génération, ni le compte de bilan (les 40 lui sont refusés), ni
 -- l'écriture libre (le 512 lui est refusé) ne l'écrivent.

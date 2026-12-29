@@ -54,7 +54,7 @@
 -- la déclaration de TVA dont un mouvement est le paiement ou le remboursement) : 48 contrôles sur 48 en
 -- production, le texte transmis identique au fichier, ses commentaires et les contrôles 48 à 50 retirés pour la
 -- même raison qu'au 04/10, et la requête finale masquant le message observé des contrôles 20 et 22.
--- ÉTENDU LE 25/12/2026 (PATIENT-SQL-Q1 (A), la préparée n° 140 `refus_sans_tiers`, PAS APPLIQUÉE) : sous elle — son nom dans le corps
+-- ÉTENDU LE 25/12/2026 (PATIENT-SQL-Q1 (A), la n° 140 `refus_sans_tiers`, préparée, en production depuis le 29/12/2026, 343) : sous elle — son nom dans le corps
 -- de `regler_pieces_par_mouvement` —, les contrôles 20 et 22 attendent la pièce nommée par sa date (« du JJ/MM/AAAA », sinon « sans
 -- date ») et, pour le contre-sens, par son montant TTC entre parenthèses, jamais par son tiers ni son fichier ; sans elle, les mots
 -- d'hier. Le reste ne change pas ; refusSansTiers.sql éprouve ces mots, en toutes lettres, sur un dossier jetable.

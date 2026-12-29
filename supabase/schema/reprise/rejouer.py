@@ -21,7 +21,7 @@ qui ne touche à AUCUNE migration :
      une recopie de données), elle la reçoit d'`objets_d_hier.sql`, tirée de l'histoire du dépôt, juste avant elle ;
   5. après la dernière migration, ce qui reste du socle se pose ; ce qui existe déjà (posé par une migration) se saute ;
   6. puis `ecarts_hors_export.sql` : ce que ni les migrations ni le socle ne portent, relevé par `signature.sql`.
-  7. enfin `categories_communes.sql` : une DONNÉE, les dix catégories communes de la production sous leurs identifiants,
+  7. enfin `categories_communes.sql` : une DONNÉE, les onze catégories communes de la production sous leurs identifiants,
      comptes et postes (REPBASE-Q1) — sans elle, la restauration d'un dossier y réinsère ses catégories communes en double.
 Une règle de plus, avant la première migration : les droits par défaut du propriétaire dans public doivent être ceux
 qu'exige la garde de tête de la dernière, `droits_hors_rls` (sinon l'arrêt se dit avant de rien rejouer).
