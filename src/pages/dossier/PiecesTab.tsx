@@ -206,7 +206,8 @@ export default function PiecesTab({
   const caisseTenue = PAIEMENT_PAR_LA_CAISSE_EXPORTE && modele?.mode === 'tresorerie'
   const [lectureCaisse, setLectureCaisse] = useState<LectureDeLaCaisseDuDossier | null>(null)
   // Chacune des quatre relectures d'après un geste de la fiche prend son numéro, à elle (COURSES-SETAWAIT-Q1 (A),
-  // lib/derniereLecture.ts) : une relecture plus lente, partie avant, n'écrit plus par-dessus la plus récente.
+  // lib/derniereLecture.ts) : une relecture plus lente, partie avant, n'écrit plus par-dessus la plus récente. Le chargement
+  // complet de l'onglet (`load`) prend le même numéro pour chacun des quatre états (PIECES-COURSE-Q1 (A)).
   const commencerLaLectureDeLaCaisse = useDerniereLecture()
   const relireLaCaisse = useCallback(async () => {
     const courante = commencerLaLectureDeLaCaisse()
@@ -377,6 +378,17 @@ export default function PiecesTab({
   async function load(): Promise<PiecesRelues> {
     const no = ++chargementNo.current
     const noPieces = ++piecesNo.current
+    // Les quatre états que la fiche relit seuls (la caisse, les factures, les fiches hors de France, les écarts d'e-reporting)
+    // prennent ici le numéro de LEUR relecture (PIECES-COURSE-Q1 (A), lib/derniereLecture.ts) : une relecture partie avant ce
+    // chargement et revenue après lui n'écrit plus un état plus ancien ; partie après lui, c'est elle qui écrit. Le compteur
+    // `chargementNo` reste la garde du chargement entier (coursesDeLecture.test.ts le lit ainsi) ; ces témoins n'en retiennent
+    // que leur état.
+    const courantes = {
+      caisse: commencerLaLectureDeLaCaisse(),
+      factures: commencerLaLectureDesFactures(),
+      fiches: commencerLaLectureDesFiches(),
+      ecarts: commencerLaLectureDesEcarts(),
+    }
     const [
       lecturePieces, lectureRapprochees, lectureReglements, lectureVentes, lectureCategories, lectureSousDossiers,
       lectureTiersCategories, lectureTiersCabinet, lectureDeLaCaisse, lectureCommentaires, presence, doublons, lectureFigees,
@@ -456,7 +468,7 @@ export default function PiecesTab({
     // Avant la première écriture : un chargement lancé depuis a la main.
     if (no !== chargementNo.current) return relues
 
-    setLectureCaisse(lectureDeLaCaisse)
+    if (courantes.caisse()) setLectureCaisse(lectureDeLaCaisse)
     // Le commentaire des règles NOMMAIT le dégât — « les règles absentes cessent simplement de
     // s'appliquer » — au-dessus d'un code qui jetait le drapeau permettant de le voir. Les cinq
     // listes de référence partagent une même conséquence, distincte de celle des pièces : elles ne
@@ -475,13 +487,13 @@ export default function PiecesTab({
     setFigeesIncompletes(lectureFigees.motif)
     setPiecesDesBiens(lectureFigees.piecesDesBiens)
     setVentesEmises(lectureVentesEmises)
-    setFacturesProposees(lectureFacturesProposees)
+    if (courantes.factures()) setFacturesProposees(lectureFacturesProposees)
     setCitations(lectureCitations)
     setCitationsLibres(lectureCitationsLibres)
     setJustificatifsDesNotes(lectureNotesDeFrais.complete
       ? new Set(lectureNotesDeFrais.lignes.flatMap((n) => (n.piece_id === null ? [] : [n.piece_id]))) : null)
-    setFichesHorsDeFrance(lectureFichesHorsDeFrance)
-    setEcartsEreporting(lectureEcarts)
+    if (courantes.fiches()) setFichesHorsDeFrance(lectureFichesHorsDeFrance)
+    if (courantes.ecarts()) setEcartsEreporting(lectureEcarts)
     setDeclarationsEreporting(lectureDeclarations)
     setCategories(lectureCategories.lignes)
     setSousDossiers(lectureSousDossiers.lignes)
