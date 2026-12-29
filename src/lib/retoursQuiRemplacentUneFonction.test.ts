@@ -318,6 +318,11 @@ describe('un retour qui remplace une fonction en vérifie le corps : celui que s
     expect(liste.find((r) => r.cle === 'refus_sans_numero_des_avoirs_de_reprise:public.enregistrer_facture(uuid,uuid,jsonb,jsonb,boolean)'))
       .toMatchObject({ aller: 'preparee', pose: 'fb9190b91b6c8f798b161d30644aa464', production: 'ff8f1dd6c498b3c88c4b7163af77bda8',
         rendu: 'ff8f1dd6c498b3c88c4b7163af77bda8', avant: 'ff8f1dd6c498b3c88c4b7163af77bda8', verifiee: true })
+    // La 218 (`refus_sans_numero_au_plafond_d_un_avoir`, PATIENTSQL-Q7 (A), préparée le 29/12/2026, après la 217) : son retour rend
+    // `enregistrer_facture` au corps que pose la n° 217 (« avant » elle, par son « Après »), jamais à celui de la production.
+    expect(liste.find((r) => r.cle === 'refus_sans_numero_au_plafond_d_un_avoir:public.enregistrer_facture(uuid,uuid,jsonb,jsonb,boolean)'))
+      .toMatchObject({ aller: 'preparee', pose: '87c73055223cdfc1c9746e7262b2cd32', production: 'ff8f1dd6c498b3c88c4b7163af77bda8',
+        rendu: 'fb9190b91b6c8f798b161d30644aa464', avant: 'fb9190b91b6c8f798b161d30644aa464', verifiee: true })
     // Le corps d'hier de `generate_code_email` (objets_d_hier) : le retour de CODEMAIL le rend.
     expect(liste.find((r) => r.cle === 'adresse_de_collecte_sans_accents:public.generate_code_email()'))
       .toMatchObject({ rendu: '990ac43ef6ed06d4516fcb67eecc512d', avant: '990ac43ef6ed06d4516fcb67eecc512d', verifiee: true })

@@ -19,6 +19,9 @@
 -- le compose : l'essai ne recopie pas la règle qu'il juge.
 -- Se lit : toute ligne « en faute » est une faute de la migration ; toute mutation qui « NE MORD PAS » est un contrôle qui ne prouve
 -- plus rien.
+-- ÉTENDU LE 29/12/2026 (PATIENTSQL-Q7 (A), la préparée n° 218 `refus_sans_numero_au_plafond_d_un_avoir`, collée après elle) : la n° 218
+-- reprend son corps et ne change que la valeur du refus du plafond, qu'aucun geste d'ici n'atteint ; en base — son nom dans le corps —,
+-- l'empreinte du catalogue est la sienne. refusSansNumeroAuPlafondDUnAvoir.sql éprouve ce refus.
 
 begin;
 
@@ -105,6 +108,9 @@ declare
   avoir_sur_r1 constant text := format(avoir_de, d, r1, jour);
   marquees integer := (select count(*) from pg_proc p where p.oid = to_regprocedure('public.enregistrer_facture(uuid, uuid, jsonb, jsonb, boolean)')
     and position('refus_sans_numero_des_avoirs_de_reprise' in p.prosrc) > 0);
+  -- La n° 218, qui reprend son corps, en base : elle se reconnaît à son nom.
+  plafond_sans_numero constant boolean := exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.enregistrer_facture(uuid, uuid, jsonb, jsonb, boolean)')
+    and position('refus_sans_numero_au_plafond_d_un_avoir' in p.prosrc) > 0);
   b1 text; b2 text; issue text;
 begin
   if not exists (select 1 from pg_roles where rolname = 'proprietaire') then
@@ -134,14 +140,15 @@ begin
   end if;
 
   -- ══ RA-A. Le catalogue ══
-  perform pg_temp.verdict('RA-A1. la fonction contourne la RLS, son chemin fixé, à l''empreinte de la n° 217, aux droits d''hier (authenticated l''exécute, anon non)',
+  perform pg_temp.verdict('RA-A1. la fonction contourne la RLS, son chemin fixé, à l''empreinte de la n° 217 (de la n° 218 qui la reprend, en base), aux droits d''hier (authenticated l''exécute, anon non)',
     (select p.proname || ':' || p.prosecdef::text || ':' || array_to_string(p.proconfig, ',') || ':' || md5(replace(p.prosrc, chr(13), ''))
             || ':' || has_function_privilege('authenticated', p.oid, 'execute')::text || ':' || has_function_privilege('anon', p.oid, 'execute')::text
        from pg_proc p where p.oid = to_regprocedure('public.enregistrer_facture(uuid, uuid, jsonb, jsonb, boolean)')),
     (select p.proname || ':' || p.prosecdef::text || ':' || array_to_string(p.proconfig, ',') || ':' || md5(replace(p.prosrc, chr(13), ''))
             || ':' || has_function_privilege('authenticated', p.oid, 'execute')::text || ':' || has_function_privilege('anon', p.oid, 'execute')::text
        from pg_proc p where p.oid = to_regprocedure('public.enregistrer_facture(uuid, uuid, jsonb, jsonb, boolean)'))
-    = 'enregistrer_facture:true:search_path=public:fb9190b91b6c8f798b161d30644aa464:true:false');
+    = case when plafond_sans_numero then 'enregistrer_facture:true:search_path=public:87c73055223cdfc1c9746e7262b2cd32:true:false'
+           else 'enregistrer_facture:true:search_path=public:fb9190b91b6c8f798b161d30644aa464:true:false' end);
   perform pg_temp.verdict('RA-A2. les numéros que l''ancien logiciel a donnés, gardés tels quels par l''import (le défaut qu''elle corrige)',
     (select string_agg(f.numero, ' | ' order by f.date_emission) from factures_emises f where f.dossier_id = d::uuid and f.statut = 'importee'),
     (select string_agg(f.numero, ' | ' order by f.date_emission) from factures_emises f where f.dossier_id = d::uuid and f.statut = 'importee')

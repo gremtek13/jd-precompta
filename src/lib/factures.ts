@@ -5,6 +5,7 @@ import { dejaCredite } from './montantsFacture'
 import { clesDeLaRemise, totauxRemises } from './remiseParLigne'
 import { crediteDeLOrigine, refusDeLaReprise, type LectureDeLaRepriseDeLOrigine } from './avoirDUneFactureReprise'
 import { estUneVente } from './facturesReprises'
+import { REFUS_SANS_NUMERO_AU_PLAFOND_D_UN_AVOIR_EN_BASE, laFactureDuPlafondDUnAvoir } from './factureRepriseSansSonNumero'
 
 export { dejaCredite }
 import { mentionTva } from './statutTva'
@@ -164,7 +165,9 @@ export function refusAvoir(
   if (dejaCrediteEnTout !== null) {
     const reste = centimes(origine.montant_ttc) - centimes(dejaCrediteEnTout)
     if (montant > reste) {
-      return `${DEBUT_DU_REFUS_DU_PLAFOND}${formatMoney(montant / 100)} : la facture ${origine.numero ?? ''} n'a plus que ` +
+      // La facture créditée, nommée comme la base la nomme (PATIENTSQL-Q7, la préparée n° 218) : son numéro le drapeau baissé.
+      const facture = laFactureDuPlafondDUnAvoir(origine, REFUS_SANS_NUMERO_AU_PLAFOND_D_UN_AVOIR_EN_BASE)
+      return `${DEBUT_DU_REFUS_DU_PLAFOND}${formatMoney(montant / 100)} : la facture ${facture} n'a plus que ` +
         `${formatMoney(Math.max(reste, 0) / 100)} à créditer.`
     }
   }
