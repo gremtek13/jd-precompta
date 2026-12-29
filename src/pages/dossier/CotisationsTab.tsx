@@ -62,6 +62,7 @@ import {
 } from '../../lib/reunionDesEcheancesEnBase'
 import {
   FONCTION_DU_RETRAIT, RETRAIT_D_UNE_ECHEANCE_EN_BASE_PREVU, parametresDuRetrait, refusDuRetraitDit,
+  retraitSuspenduSurDesPaiementsLusEnPartie,
 } from '../../lib/retraitDUneEcheanceEnBase'
 import ModifierEcheanceModal from './ModifierEcheanceModal'
 import ChampNombre from '../../components/ChampNombre'
@@ -407,9 +408,9 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
   // prélèvement qui la paie « rapproché » sans plus rien qui le justifie, et son écriture au brouillon.
   // `supprimer_echeance_cotisation` remet ce mouvement à traiter et retire son écriture, puis l'échéance,
   // dans une transaction — et refuse sur une écriture validée (le drapeau de la préparée 215 levé, `retirer_echeance_de_cotisation`
-  // fait de même sur la version lue, et refuse une échéance changée ou partie depuis). La confirmation NOMME le mouvement : une
-  // confirmation nomme ce qu'on perd. Sous le verrou des écritures du relevé, et son refus se dit : un
-  // retrait qui échoue sans un mot laisserait recliquer pour le même silence.
+  // fait de même sur la version lue et le mouvement lu, et refuse une échéance changée, partie, ou payée par un autre mouvement que
+  // le lu depuis). La confirmation NOMME le mouvement : une confirmation nomme ce qu'on perd. Sous le verrou des écritures du relevé,
+  // et son refus se dit : un retrait qui échoue sans un mot laisserait recliquer pour le même silence.
   async function supprimer(c: CotisationDeclaree) {
     if (ecritureEnCours.current) return
     // Seconde ceinture : le bouton d'une échéance figée n'est pas rendu.
@@ -417,6 +418,12 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
     const refusRetrait = refusDuRetrait(c, contexteDesGestes)
     if (refusRetrait) {
       setError(refusRetrait)
+      return
+    }
+    // La préparée 215 levée, la base retire sur le mouvement que la liste a lu (COURSES3-Q3 (A)) : sur des paiements lus en partie,
+    // l'onglet n'a lu celui d'aucune échéance — rien ne part (seconde ceinture : la raison remplace le bouton).
+    if (RETRAIT_D_UNE_ECHEANCE_EN_BASE_PREVU && paiementsIncomplets !== null) {
+      setError(retraitSuspenduSurDesPaiementsLusEnPartie(paiementsIncomplets))
       return
     }
     // Payée depuis le compte personnel, elle emporte son paiement et son écriture (la clé est en cascade) : la
@@ -428,24 +435,27 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
     ecritureEnCours.current = true
     setEnCours(true)
     try {
-      // La confirmation a nommé le mouvement LU (ou aucun) : un rapprochement posé ou défait depuis ne se défait pas sans elle.
-      // Sur un relevé lu en partie, elle n'en a nommé aucun avec certitude : rien à retenir.
-      const change = paiementsIncomplets === null ? await paiementChangeDepuisLaLecture(c, paiementDe.get(c.id) ?? null) : null
-      if (change) {
-        setError(`L’échéance n’a pas été retirée : ${change}.`)
-      } else if (RETRAIT_D_UNE_ECHEANCE_EN_BASE_PREVU) {
-        // La préparée 215 (COURSES3-Q2 (A)) : l'échéance telle que la liste l'a lue, et que la confirmation a nommée ; changée ou
-        // partie depuis, la base ne retire rien, et la liste relue ci-dessous montre ce qui a changé.
-        const { error: erreurRetrait } = await supabase.rpc(FONCTION_DU_RETRAIT, parametresDuRetrait(dossierId, c))
+      if (RETRAIT_D_UNE_ECHEANCE_EN_BASE_PREVU) {
+        // La préparée 215 (COURSES3-Q2 et Q3 (A)) : l'échéance telle que la liste l'a lue, payée par le mouvement qu'elle a lu (ou par
+        // aucun), ce que la confirmation a nommé ; la base le juge sous ses verrous — changée, partie, ou payée autrement depuis, elle
+        // ne retire rien, et la liste relue ci-dessous montre ce qui a changé. Aucune relecture ici : elle laisserait sa fenêtre.
+        const { error: erreurRetrait } = await supabase.rpc(FONCTION_DU_RETRAIT, parametresDuRetrait(dossierId, c, paiementDe.get(c.id) ?? null))
         if (erreurRetrait) {
           setError(gesteDuCabinetCoupe(erreurRetrait, 'le retrait est peut-être fait')
             ?? refusDuRetraitDit(messageErreur(erreurRetrait, 'raison inconnue')))
         }
       } else {
-        const { error: erreurRetrait } = await supabase.rpc('supprimer_echeance_cotisation', { p_cotisation_id: c.id })
-        if (erreurRetrait) {
-          setError(gesteDuCabinetCoupe(erreurRetrait, 'le retrait est peut-être fait')
-            ?? `L’échéance n’a pas pu être retirée : ${messageErreur(erreurRetrait, 'raison inconnue')}`)
+        // La confirmation a nommé le mouvement LU (ou aucun) : un rapprochement posé ou défait depuis ne se défait pas sans elle.
+        // Sur un relevé lu en partie, elle n'en a nommé aucun avec certitude : rien à retenir.
+        const change = paiementsIncomplets === null ? await paiementChangeDepuisLaLecture(c, paiementDe.get(c.id) ?? null) : null
+        if (change) {
+          setError(`L’échéance n’a pas été retirée : ${change}.`)
+        } else {
+          const { error: erreurRetrait } = await supabase.rpc('supprimer_echeance_cotisation', { p_cotisation_id: c.id })
+          if (erreurRetrait) {
+            setError(gesteDuCabinetCoupe(erreurRetrait, 'le retrait est peut-être fait')
+              ?? `L’échéance n’a pas pu être retirée : ${messageErreur(erreurRetrait, 'raison inconnue')}`)
+          }
         }
       }
       await load()
@@ -1898,7 +1908,9 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
                               )}
                               {refusDuRetrait(c, contexteDesGestes)
                                 ? <span className="muted" style={{ fontSize: 12 }}>{refusDuRetrait(c, contexteDesGestes)}</span>
-                                : <button className="btn btn-danger btn-sm" disabled={enCours} onClick={() => supprimer(c)}>Retirer</button>}
+                                : RETRAIT_D_UNE_ECHEANCE_EN_BASE_PREVU && paiementsIncomplets !== null
+                                  ? <span className="muted" style={{ fontSize: 12 }}>{retraitSuspenduSurDesPaiementsLusEnPartie(paiementsIncomplets)}</span>
+                                  : <button className="btn btn-danger btn-sm" disabled={enCours} onClick={() => supprimer(c)}>Retirer</button>}
                             </span>
                           )}
                       </td>
