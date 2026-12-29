@@ -1,3 +1,4 @@
+import { estUneFactureReprise } from './facturesReprises'
 import { montantsAuFormatDeLApplication } from './montantsDesRefus'
 import { laPieceSansNomDeFichier } from './pieceSansNomDeFichier'
 
@@ -147,3 +148,25 @@ export const REFUS_DES_AVOIRS_DE_REPRISE_QUI_LES_NOMMENT = [
   { fonction: 'enregistrer_facture', cle: 'avoir_reprise_mixte', rangs: [0] },
   { fonction: 'enregistrer_facture', cle: 'avoir_avant_la_reprise', rangs: [0] },
 ] as const
+
+// LE REFUS DU PLAFOND D'UN AVOIR (PATIENTSQL-Q7 (A) ; la préparée n° 218 `refus_sans_numero_au_plafond_d_un_avoir`, PAS
+// APPLIQUÉE, collée APRÈS la n° 217 dont elle reprend le corps :
+// supabase/preparees/20261229218000_refus_sans_numero_au_plafond_d_un_avoir.sql). Hors des n° 205, 216 et 217, un refus
+// d'`enregistrer_facture` citait encore le numéro de la reprise : « Cet avoir créditerait … : la facture … n'a plus que … à
+// créditer. », qui nomme la facture que l'avoir crédite, reprise ou de l'application. Sous la n° 218, une facture reprise s'y
+// nomme de même, par sa date d'émission et son montant TTC ; une facture de l'application garde son numéro (la série du dossier,
+// que la base pose).
+//
+// SON DRAPEAU, BAISSÉ tant que la préparée n'est pas en base (refusSansNumeroAuPlafondDUnAvoir.test.ts le confronte à l'export) :
+// la fenêtre d'un avoir redit ce refus avant le clic (`refusAvoir`, lib/factures.ts, et sa copie `refusDeLAvoir`,
+// lib/acomptesDesFactures.ts) ; elle y met ce que `laFactureDuPlafondDUnAvoir` dit de la facture selon le drapeau, son numéro
+// baissé, comme hier.
+export const REFUS_SANS_NUMERO_AU_PLAFOND_D_UN_AVOIR_EN_BASE: boolean = false
+
+/** Ce que la fenêtre d'un avoir met à la place de la facture créditée dans le refus du plafond, selon l'état (sans valeur par
+ *  défaut) : son numéro hier (rien quand il manque, comme l'écran le disait) ; sous la n° 218, une facture reprise par sa date et
+ *  son montant comme la base les compose, au format de l'application (`lAvoirDeRepriseDansSesRefus`), une facture de l'application
+ *  par son numéro, comme hier. */
+export function laFactureDuPlafondDUnAvoir(facture: RepriseNommeeDansSesRefus & { statut: string }, sansNumero: boolean): string {
+  return sansNumero && estUneFactureReprise(facture) ? lAvoirDeRepriseDansSesRefus(facture, true) : (facture.numero ?? '')
+}

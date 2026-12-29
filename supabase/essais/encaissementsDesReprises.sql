@@ -37,6 +37,9 @@
 -- — son nom dans le corps d'`enregistrer_facture` —, les deux refus de l'avoir d'une facture reprise (elle mêle biens et services ;
 -- l'avoir se date d'avant la reprise) la nomment de même, par sa date d'émission et son montant TTC ; sans elle, son numéro ;
 -- refusSansNumeroDesAvoirsDeReprise.sql éprouve ces mots, en toutes lettres.
+-- ÉTENDU LE 29/12/2026 (PATIENTSQL-Q7 (A), la préparée n° 218 `refus_sans_numero_au_plafond_d_un_avoir`, PAS APPLIQUÉE, collée après
+-- la n° 217) : sous elle — son nom dans le corps d'`enregistrer_facture` —, le refus du plafond d'un avoir nomme la facture reprise
+-- qu'il crédite de même ; sans elle, son numéro ; refusSansNumeroAuPlafondDUnAvoir.sql éprouve ces mots, en toutes lettres.
 do $essai$
 declare
   chef constant text := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
@@ -127,6 +130,11 @@ declare
   avoir_sans_numero constant boolean := exists (select 1 from pg_proc x
                                                 where x.oid = to_regprocedure('public.enregistrer_facture(uuid, uuid, jsonb, jsonb, boolean)')
                                                   and position('refus_sans_numero_des_avoirs_de_reprise' in x.prosrc) > 0);
+  -- La préparée n° 218 (`refus_sans_numero_au_plafond_d_un_avoir`, PATIENTSQL-Q7) en base : elle se reconnaît à son nom dans le
+  -- même corps.
+  plafond_sans_numero constant boolean := exists (select 1 from pg_proc x
+                                                  where x.oid = to_regprocedure('public.enregistrer_facture(uuid, uuid, jsonb, jsonb, boolean)')
+                                                    and position('refus_sans_numero_au_plafond_d_un_avoir' in x.prosrc) > 0);
   e record; v_code text; v_msg text; v_req text; v_pose text; v_obs text; v_texte text; v_f record;
   verdicts jsonb := '[]'::jsonb;
 begin
@@ -243,7 +251,8 @@ begin
         'OK', 'A' || extract(year from jour)::integer || '-0001'),
       (29, '29. ce qui reste à créditer, ses avoirs repris déduits : 120,00 € s''émettent, 120,01 € non (22023)', $q${P} select * from enregistrer_facture('{DR}', null, jsonb_build_object('type', 'avoir', 'facture_origine_id', {FN}, 'date_emission', '{J}', 'montant_ht', -100, 'montant_tva', -20, 'montant_ttc', -120), '[{"designation": "Avoir", "quantite": -1, "prix_unitaire_ht": 100, "taux_tva": 20}]'::jsonb, true);$q$, 'chef',
         $q$select x.numero from enregistrer_facture('{DR}', null, jsonb_build_object('type', 'avoir', 'facture_origine_id', {FN}, 'date_emission', '{J}', 'montant_ht', -0.01, 'montant_tva', 0, 'montant_ttc', -0.01), '[{"designation": "Avoir", "quantite": -1, "prix_unitaire_ht": 0.01, "taux_tva": 20}]'::jsonb, true) x$q$,
-        '22023', 'Cet avoir créditerait 0,01 € : la facture R-NUL-1 n''a plus que 0,00 € à créditer.'),
+        '22023', case when plafond_sans_numero then format('Cet avoir créditerait 0,01 € : la facture du %s (230,00 €) n''a plus que 0,00 € à créditer.', emise_le)
+          else 'Cet avoir créditerait 0,01 € : la facture R-NUL-1 n''a plus que 0,00 € à créditer.' end),
       (30, '30. daté d''avant la reprise (22023)', '{P}', 'chef',
         $q$select x.numero from enregistrer_facture('{DR}', null, jsonb_build_object('type', 'avoir', 'facture_origine_id', {FB}, 'date_emission', ('{R}'::date - 1), 'montant_ht', -100, 'montant_tva', -20, 'montant_ttc', -120), '[{"designation": "Retour", "quantite": -1, "prix_unitaire_ht": 100, "taux_tva": 20}]'::jsonb, true) x$q$,
         '22023', case when avoir_sans_numero then format('La facture du %s (600,00 €) est reprise de l''ancien logiciel : son avoir se date du jour de la reprise des factures, le %s, ou d''après — ce qui précède, l''ancien logiciel l''a émis.', emise_le, to_char(reprise, 'DD/MM/YYYY'))

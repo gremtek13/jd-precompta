@@ -8,6 +8,7 @@ import { formatDate, formatMoney } from './format'
 import { montantsAuFormatDeLApplication } from './montantsDesRefus'
 import { crediteDeLOrigine, refusDeLaReprise, type LectureDeLaRepriseDeLOrigine } from './avoirDUneFactureReprise'
 import { estUneVente } from './facturesReprises'
+import { REFUS_SANS_NUMERO_AU_PLAFOND_D_UN_AVOIR_EN_BASE, laFactureDuPlafondDUnAvoir } from './factureRepriseSansSonNumero'
 import type { LigneAEnregistrer } from './factures'
 import type { FactureEmise, NatureArticle } from './types'
 
@@ -276,7 +277,9 @@ export function refusDeLAvoir(
   if (dejaCrediteEnTout !== null) {
     const reste = Math.round(origine.montant_ttc * 100) - Math.round(dejaCrediteEnTout * 100)
     if (montant > reste) {
-      return `Cet avoir créditerait ${formatMoney(montant / 100)} : la facture ${origine.numero ?? ''} n'a plus que `
+      // La facture créditée, nommée comme la base la nomme (PATIENTSQL-Q7, la préparée n° 218) : son numéro le drapeau baissé.
+      const facture = laFactureDuPlafondDUnAvoir(origine, REFUS_SANS_NUMERO_AU_PLAFOND_D_UN_AVOIR_EN_BASE)
+      return `Cet avoir créditerait ${formatMoney(montant / 100)} : la facture ${facture} n'a plus que `
         + `${formatMoney(Math.max(reste, 0) / 100)} à créditer.`
     }
   }
