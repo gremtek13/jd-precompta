@@ -11,7 +11,8 @@ import { COLONNES_DE_LA_VERSION_LUE } from '../lib/reunionDesEcheancesEnBase'
 // par `.select('id').maybeSingle()` la ligne écrite — ou rien, quand la version a changé. Les deux fonctions de la base que
 // les gestes appellent font ce qu'elles font en base : `supprimer_echeance_cotisation` retire l'échéance (et remet à traiter
 // le mouvement qui la paie), `rapprocher_cotisation` remplace l'écriture du mouvement par celle qu'on lui passe ; et celle de la
-// préparée 215, `retirer_echeance_de_cotisation`, juge la version lue comme la base, sous ses mots, avant le même retrait.
+// préparée 215, `retirer_echeance_de_cotisation`, juge la version lue et le mouvement lu comme la base, sous ses mots, avant le même
+// retrait.
 export const faux = {
   cotisations: [] as CotisationDeclaree[],
   lignes: [] as LigneBancaire[],
@@ -80,11 +81,16 @@ function executerRpc(nom: string, args: Record<string, unknown>) {
   if (erreur) return Promise.resolve({ data: null, error: { message: erreur } })
   const id = args.p_cotisation_id as string
   if (nom === 'retirer_echeance_de_cotisation') {
-    // Le retrait sur la version lue (la préparée 215) : une version sans ses onze colonnes se refuse ; l'échéance du dossier nommé,
-    // partie ou changée depuis la lecture, ne se retire pas — les mots de la base, la date lue ou celle de la base.
+    // Le retrait sur ce que l'écran a lu (la préparée 215) : sans le mouvement lu, PostgREST ne trouve pas la fonction (elle n'en a
+    // pas de valeur par défaut) ; une version sans ses onze colonnes se refuse ; l'échéance du dossier nommé, partie ou changée depuis
+    // la lecture, ou payée par un autre mouvement que le lu, ne se retire pas — les mots de la base, la date lue ou celle de la base.
     const lue = args.p_lue as Record<string, unknown>
     const refus = (code: string, message: string) => Promise.resolve({ data: null, error: { code, message } })
     const jour = (d: unknown) => (typeof d === 'string' ? d.split('-').reverse().join('/') : '')
+    const sens = (montant: number) => (montant > 0 ? 'remboursement' : 'prélèvement')
+    if (!('p_mouvement_lu' in args)) {
+      return refus('PGRST202', 'Could not find the function public.retirer_echeance_de_cotisation(p_cotisation_id, p_dossier_id, p_lue) in the schema cache')
+    }
     if (!COLONNES_DE_LA_VERSION_LUE.every((k) => k in lue)) {
       return refus('22023', 'Le retrait ne porte pas l\'échéance telle que l\'écran l\'a lue : rechargez la page.')
     }
@@ -92,6 +98,17 @@ function executerRpc(nom: string, args: Record<string, unknown>) {
     if (!c) return refus('40001', `L'échéance du ${jour(lue.echeance)} a été retirée depuis la lecture de la liste : relisez la liste.`)
     if (COLONNES_DE_LA_VERSION_LUE.some((k) => (c[k] ?? null) !== lue[k])) {
       return refus('40001', `L'échéance du ${jour(c.echeance)} a changé depuis la lecture de la liste : relisez-la, puis recommencez.`)
+    }
+    const paiement = faux.lignes.find((l) => l.cotisation_id === id)
+    const mouvementLu = (args.p_mouvement_lu ?? null) as string | null
+    if (paiement && paiement.id !== mouvementLu) {
+      return refus('23514', `L'échéance du ${jour(c.echeance)} est rapprochée du ${sens(paiement.montant)} du ${jour(paiement.date)}, que la liste n'a pas lu : relisez-la, puis recommencez.`)
+    }
+    if (!paiement && mouvementLu !== null) {
+      const lu = faux.lignes.find((l) => l.id === mouvementLu && l.dossier_id === args.p_dossier_id)
+      return refus('23514', lu
+        ? `L'échéance du ${jour(c.echeance)} n'est plus rapprochée du ${sens(lu.montant)} du ${jour(lu.date)} que la liste a lu : relisez-la, puis recommencez.`
+        : `L'échéance du ${jour(c.echeance)} n'est plus rapprochée du mouvement que la liste a lu : relisez-la, puis recommencez.`)
     }
     retirerLEcheance(id)
   } else if (nom === 'supprimer_echeance_cotisation') {

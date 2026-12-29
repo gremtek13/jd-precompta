@@ -615,7 +615,7 @@ describe('CotisationsTab — « Réunir » d’un seul tenant, en base (COURSES3
   })
 })
 
-describe('CotisationsTab — « Retirer » sur la version lue, en base (COURSES3-Q2, la préparée 215)', () => {
+describe('CotisationsTab — « Retirer » sur la version lue et le mouvement lu, en base (COURSES3-Q2 et Q3, la préparée 215)', () => {
   // L'échéance telle que `select('*')` la rend : ses onze colonnes, la description et la part comprises.
   const decrite = { organisme: null, annee_payee: null, nature: null, part_regularisation: null, montant_autres_impots: null }
   const mensualite = cotisation({ id: 'cot-1', echeance: '2026-03-20', montant_appele: 800, montant_csg_crds: 300, ...decrite })
@@ -634,7 +634,7 @@ describe('CotisationsTab — « Retirer » sur la version lue, en base (COURSES3
     await waitFor(() => expect(screen.queryByText('20/03/2026')).toBeNull())
   })
 
-  it('le drapeau levé : un seul appel, le dossier, l’échéance et sa version lue ; la liste relue ne la porte plus', async () => {
+  it('le drapeau levé : un seul appel, le dossier, l’échéance, sa version lue et « aucun mouvement » ; la liste relue ne la porte plus', async () => {
     drapeauDuRetrait.leve = true
     faux.cotisations = [mensualite]
     vi.spyOn(window, 'confirm').mockReturnValue(true)
@@ -642,10 +642,72 @@ describe('CotisationsTab — « Retirer » sur la version lue, en base (COURSES3
     const rangee = await ligneDe('20/03/2026')
     await act(async () => { const b = within(rangee).getByRole('button', { name: 'Retirer' }); b.click(); b.click() })
     expect(faux.rpcs).toEqual([{ nom: 'retirer_echeance_de_cotisation', args: {
-      p_dossier_id: 'dossier-de-test', p_cotisation_id: 'cot-1', p_lue: lue,
+      p_dossier_id: 'dossier-de-test', p_cotisation_id: 'cot-1', p_lue: lue, p_mouvement_lu: null,
     } }])
     await waitFor(() => expect(screen.queryByText('20/03/2026')).toBeNull())
     expect(screen.queryByText(/Rien n’a été retiré/)).toBeNull()
+  })
+
+  it('rapprochée d’un prélèvement que la liste a lu : il part avec elle, nommé ; la base le reçoit, sans relecture de l’onglet', async () => {
+    drapeauDuRetrait.leve = true
+    faux.cotisations = [mensualite]
+    faux.lignes = [ligne({ id: 'l-7', cotisation_id: 'cot-1', date: '2026-03-21', montant: -1100 })]
+    const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    monter()
+    await cliquer(await ligneDe('20/03/2026'), 'Retirer')
+    expect(confirmation.mock.calls[0][0]).toContain('Le prélèvement du 21/03/2026')
+    expect(faux.rpcs).toEqual([{ nom: 'retirer_echeance_de_cotisation', args: {
+      p_dossier_id: 'dossier-de-test', p_cotisation_id: 'cot-1', p_lue: lue, p_mouvement_lu: 'l-7',
+    } }])
+    await waitFor(() => expect(screen.queryByText('20/03/2026')).toBeNull())
+    expect(faux.lignes.map((l) => [l.id, l.statut, l.cotisation_id])).toEqual([['l-7', 'non_rapprochee', null]])
+  })
+
+  it('rapprochée par une autre session depuis la lecture : rien n’est retiré, le prélèvement dit par la base, la liste relue', async () => {
+    drapeauDuRetrait.leve = true
+    faux.cotisations = [mensualite]
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    monter()
+    const rangee = await ligneDe('20/03/2026')
+    faux.lignes = [ligne({ id: 'l-7', cotisation_id: 'cot-1', date: '2026-03-21', montant: -1100 })]
+    await cliquer(rangee, 'Retirer')
+    expect((await screen.findByText(/^Rien n’a été retiré/)).textContent).toBe(
+      'Rien n’a été retiré : l\'échéance du 20/03/2026 est rapprochée du prélèvement du 21/03/2026, que la liste n\'a pas lu : relisez-la, puis recommencez.')
+    expect(faux.rpcs.map((r) => r.args.p_mouvement_lu)).toEqual([null])
+    expect(faux.cotisations.map((c) => c.id)).toEqual(['cot-1'])
+    expect(faux.lignes.map((l) => [l.id, l.statut, l.cotisation_id])).toEqual([['l-7', 'rapprochee', 'cot-1']])
+  })
+
+  it('le rapprochement lu défait depuis la lecture : rien n’est retiré, la base le dit', async () => {
+    drapeauDuRetrait.leve = true
+    faux.cotisations = [mensualite]
+    faux.lignes = [ligne({ id: 'l-7', cotisation_id: 'cot-1', date: '2026-03-21', montant: -1100 })]
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    monter()
+    const rangee = await ligneDe('20/03/2026')
+    faux.lignes = [ligne({ id: 'l-7', cotisation_id: null, statut: 'non_rapprochee', date: '2026-03-21', montant: -1100 })]
+    await cliquer(rangee, 'Retirer')
+    expect((await screen.findByText(/^Rien n’a été retiré/)).textContent).toBe(
+      'Rien n’a été retiré : l\'échéance du 20/03/2026 n\'est plus rapprochée du prélèvement du 21/03/2026 que la liste a lu : relisez-la, puis recommencez.')
+    expect(faux.rpcs.map((r) => r.args.p_mouvement_lu)).toEqual(['l-7'])
+    expect(faux.cotisations.map((c) => c.id)).toEqual(['cot-1'])
+  })
+
+  it('les paiements lus en partie : rien ne part, la raison à la place du bouton ; le drapeau baissé, le bouton d’hier', async () => {
+    faux.cotisations = [mensualite]
+    faux.muetApres = { lignes_bancaires: 0 }
+    faux.lignes = [ligne({ cotisation_id: 'autre' })]
+    drapeauDuRetrait.leve = true
+    const premier = monter()
+    const rangee = await ligneDe('20/03/2026')
+    expect(within(rangee).queryByRole('button', { name: 'Retirer' })).toBeNull()
+    expect(within(rangee).getByText(/^Retrait suspendu : les paiements des échéances n’ont pas pu être lus en entier \(.+\) ; rechargez la page\.$/))
+      .toBeTruthy()
+    expect(faux.rpcs).toEqual([])
+    premier.unmount()
+    drapeauDuRetrait.leve = false
+    monter()
+    expect(within(await ligneDe('20/03/2026')).getByRole('button', { name: 'Retirer' })).toBeTruthy()
   })
 
   it('portée à 1 500 € par une autre session depuis la lecture : rien n’est retiré, la raison de la base dite, la liste relue', async () => {
