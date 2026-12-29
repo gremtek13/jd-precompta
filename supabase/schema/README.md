@@ -1564,7 +1564,7 @@ socle, la dérive et le relevé complet des droits. L'ordre « les migrations da
 ne passe pas — il bute dès `20260904160206`, qui pose une policy sur `references_annuelles`, une table que seul le socle
 crée — ni l'inverse, le socle étant un instantané d'aujourd'hui. Ce qui passe vit dans `reprise/` : les fondations
 d'une grappe nue, la doublure de pg_net, les objets d'hier, l'écart que ni les migrations ni le socle ne portent
-(`pieces.uploaded_by`, nullable en production), les dix catégories communes de la production sous leurs identifiants,
+(`pieces.uploaded_by`, nullable en production), les onze catégories communes de la production (dix jusqu’au 29/12/2026) sous leurs identifiants,
 comptes et postes (`categories_communes.sql`, une DONNÉE, posée en dernier depuis le 01/12/2026, REPBASE-Q1 : sans elle,
 la restauration d'un dossier y réinsère ses catégories communes en double), et `rejouer.py`, qui intercale le socle objet
 par objet (ses règles en tête). Le mode d'emploi et ses pièges : `PLAN_DE_REPRISE.md`, §4, étape 2 ; le récit : HISTORIQUE.md, « L'EXPORT
@@ -2261,3 +2261,45 @@ tableau des préparées et de l'ordre de la chaîne (restent les vingt-huit de l
 d'avant gardés éprouvés ; aucune jumelle dans les Edge Functions, aucune à redéployer ; rien au plan de sauvegarde qui ne lise déjà la
 table entière. Leurs retours restent dans `supabase/preparees/retour/` : celui de la 191 retire la colonne (à coller, le drapeau baissé
 d'abord), celui de la 204 remet les corps d'avant (par l'outil, le drapeau baissé d'abord).
+
+**Collées, `20261226140000_refus_sans_tiers` (343, la préparée 140) et `20261226131000_paiement_de_la_dette_reprise` (344, la préparée
+131) ; par l'outil, `20261229133746_refus_sans_nom_de_fichier` (345, la préparée 141) et `20261229133925_refus_sans_numero_de_reprise`
+(346, la préparée 205) ; et une donnée, la onzième catégorie commune.** Le 29/12/2026, sur l'accord du cabinet (PATIENT-SQL-Q1 (A),
+PAIEMENTDETTE-migration, et dans la conversation pour la 141 et la 205), dans cet ordre d'application : 140, 131, 141, 205. La 140 et
+la 131 gardent la version sous laquelle elles étaient préparées (leurs lignes d'historique, collées en CRLF, la portent) ; la 141 et
+la 205, préparées sous `20261226141000` et `20261228205000`, prennent la version de leur ligne. Textes inchangés à l'octet :
+`2c212265cb1678b15943917b7afb1a5a`, `ba5ec0ea9557e353922a36dc9cd1b7a6`, `6fa39dbcdfd896a15caa29920ef02583`,
+`c574838a56d20ad6052186caef1dc558` (les empreintes des lignes, fins de ligne ramenées à `\n`). LES VERSIONS ANTÉRIEURES : la 140
+(`20261226140000`) et la 131 (`20261226131000`) se rangent AVANT la 74 (`20261227085430`) et les migrations du 28/12, appliquées
+pourtant avant elles ; rien n'en dépend — la 140 remplace `regler_pieces_par_mouvement` au corps de la n° 57 (333,
+`20261220120000`), que nulle migration d'après ne reprend, la 131 `garder_rapprochements_des_pieces_a_la_validation` au corps de la
+n° 75 (337, `20261225111411`), de même ; `rejouer.py` le prouve (plus bas), comme pour la 63 sous `20261220140000`. Ce qu'elles
+posent : la 140, `regler_pieces_par_mouvement` (corps `0e7ee186…`) dont deux refus nomment la pièce par sa date et son montant,
+jamais par son tiers ni son fichier ; la 131, `ecrire_paiement_de_la_dette_reprise(uuid, jsonb)` (corps `cb5a38a7…`) et le filet de
+la 75 repris (`70d31a61…`), deux refus de plus et la borne de la dette reprise rejugée ; la 141, six fonctions dont quatorze refus
+nomment la pièce par sa date et son montant TTC ; la 205, trois de ces fonctions reprises, la facture reprise nommée par sa date
+d'émission et son montant au lieu de son numéro. Ni table, ni colonne, ni policy, aucune donnée. La donnée, collée par le cabinet le
+même jour (IJ-GAINS-Q2 (A)) : « Indemnités journalières » (`4abe6334-ca42-4c20-ad63-5a430f3f0eb0`, code `indemnites_journalieres`,
+ordre 92, compte `758100`, poste « Indemnités journalières »), commune ; `reprise/categories_communes.sql` la porte (onze). Relevés en
+production le 29/12/2026, en lecture seule, à 346, et égaux au dépôt : la dérive, 346 fichiers et 346 migrations,
+`02c3ed35bc2ff6ef545e447c015c03a7` (à 343, plus tôt, `5cf8c6fc1e427177ee655869c3719c33`) ; le socle, 87 instructions,
+`df62e2e9c650f1f3bc533c54db492255`, inchangé ; l'inventaire, 4 313 objets, `ce41f825d7be2e93d056f39105e11c78` (4 312 → 4 313 : la
+fonction de la 131). Sur une copie de la réplique à 340 portée à 346 dans l'ordre d'application (190650, 190834, 140, 131, 141, 205,
+puis la onzième catégorie ; `c220_340`, arrêtée ; même dérive et mêmes corps qu'en production), chacun sur une base copiée d'elle, au
+juge du banc : `refusSansTiers` (15 invariants, 7 mutations sur 7), `reglementGroupe` (51, son semis), `verrouDeLaPieceReglee` (24),
+`typeDUnePieceReglee`, `coursesADeuxSessions`, `paiementDeLaDetteReprise` (39, 15 sur 15), `paiementDeLaDetteRepriseADeuxSessions`,
+les six filets différés (`rapprochementsDesPiecesALaValidation`, `banquePropreDesPieces`, `cotisationsALaValidation`,
+`sortiesALaValidation`, `banquePartageeALaValidation`, `ouvertureSuivanteALaValidation`), `refusSansNomDeFichier` (26, 12 sur 12),
+`refusSansNumeroDeReprise` (15, 8 sur 8), les neuf essais des pièces et des factures reprises, `validationExercice`, les quatre
+balayages et `rls.sql` (1 655 vérifications, 0 en faute, 225 mutations sur 225) sont justes, sans EN ATTENTE. `reprise/rejouer.py`
+rejoué dans une grappe neuve : « 346 migrations rejouées, 98 objets du socle intercalés, 8 forme(s) provisoire(s), 0 reprise(s) »
+en vingt-neuf secondes, la 131 et la 140 à leur rang de version, `signature.sql` égal sur ses neuf familles à la copie portée à 346,
+et la dérive, le socle, l'inventaire et les onze catégories communes de la base rebâtie ceux de la production. Elles sortent du
+tableau des préparées et de l'ordre de la chaîne (restent les vingt-quatre de la chaîne et e7a). `REFUS_SANS_TIERS_EN_BASE`
+(`lib/reglementGroupe.ts`), `PAIEMENT_DE_LA_DETTE_REPRISE_PREVU` (`lib/paiementDeLaDetteReprise.ts`), `REFUS_SANS_NOM_DE_FICHIER_EN_BASE`
+(`lib/pieceSansNomDeFichier.ts`) et `REFUS_SANS_NUMERO_DE_REPRISE_EN_BASE` (`lib/factureRepriseSansSonNumero.ts`) levés dans le même
+commit, leurs états d'avant gardés éprouvés ; aucune jumelle dans les Edge Functions, aucune à redéployer (l'assistant ne lit pas le
+paiement de la dette reprise). Leurs retours restent dans `supabase/preparees/retour/` : celui de la 205 avant celui de la 141 ;
+celui de la 131 avant celui de la 75 ; la 140 et la 131 se collent (le mot de la suppression), la 141 et la 205 par l'outil, chaque
+drapeau baissé d'abord. Pendant ce rangement, la production a reçu la n° 142 `bien_repris_apres_la_validation` (347,
+`20261228100000`, `84f8229a…`, le fichier préparé) : son rangement est à faire.

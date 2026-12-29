@@ -16,7 +16,8 @@ import { definitionsSql, migrationRangee } from '../test/schema'
 // BIENREPRIS-Q1 (C) : la composition du paiement de la dette reprise, que la préparée n° 131 vérifie, et ses refus redits avant le
 // clic, confrontés au texte de la préparée — chaque refus de la fonction a son cas ici, dans son ordre, et rien d'autre.
 
-const PREPAREE = readFileSync(new URL('../../supabase/preparees/20261226131000_paiement_de_la_dette_reprise.sql', import.meta.url), 'utf8')
+// Préparée jusqu'au 29/12/2026, collée par le cabinet ce jour-là (344) et rangée dans l'export sous la même version.
+const PREPAREE = readFileSync(new URL('../../supabase/schema/20261226131000_paiement_de_la_dette_reprise.sql', import.meta.url), 'utf8')
 // Sa définition, par le motif commun (capitales comprises), de `create function` à la fin de son corps.
 const FONCTION = (() => {
   const definitions = definitionsSql('ecrire_paiement_de_la_dette_reprise', [{ chemin: 'la préparée 131', texte: PREPAREE }])

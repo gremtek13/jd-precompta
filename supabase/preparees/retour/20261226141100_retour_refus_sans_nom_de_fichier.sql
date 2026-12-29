@@ -1,4 +1,5 @@
--- LE RETOUR DE LA PRÉPARÉE N° 141 (`refus_sans_nom_de_fichier`, PATIENTSQL-Q2) : les six fonctions rendues aux corps de la production d'avant
+-- LE RETOUR DE LA N° 141 (`refus_sans_nom_de_fichier`, PATIENTSQL-Q2 ; en production depuis le 29/12/2026, 345 :
+-- supabase/schema/20261229133746_refus_sans_nom_de_fichier.sql ; le retour de la n° 205 se joue d'abord) : les six fonctions rendues aux corps de la production d'avant
 -- elle (337), où leurs refus nomment le fichier de la pièce. PAR L'OUTIL : aucune instruction ne retire rien (le mot de la
 -- suppression n'y paraît que dans `tg_op = 'DELETE'`). Le drapeau `REFUS_SANS_NOM_DE_FICHIER_EN_BASE` se baisse d'abord (son
 -- état d'avant : les mots d'hier), puis ce retour se joue ; son essai et ceux des fonctions se rejouent après, et les trois

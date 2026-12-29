@@ -32,7 +32,7 @@
 -- (`essai.verrou_de_la_piece_reglee`) : le fichier se joue d'un seul appel, ne crée ni table ni fonction, ne contient aucune
 -- instruction de suppression, et ne rend rien qui dépende d'une ligne hors de son dossier. Hors de l'outil d'exécution, il se joue
 -- en UNE transaction (`psql -1`).
--- ÉTENDU LE 25/12/2026 (PATIENT-SQL-Q1 (A), la préparée n° 140 `refus_sans_tiers`, PAS APPLIQUÉE) : sous elle — son nom dans le corps
+-- ÉTENDU LE 25/12/2026 (PATIENT-SQL-Q1 (A), la n° 140 `refus_sans_tiers`, préparée, en production depuis le 29/12/2026, 343) : sous elle — son nom dans le corps
 -- de `regler_pieces_par_mouvement` —, l'étape 1c attend l'empreinte de son corps (qui garde le verrou de la n° 57), et l'étape 3c la
 -- pièce nommée par sa date et son montant (« du 15/01/AAAA (10,00 €) »), jamais par son fichier ; sans elle, comme hier.
 do $essai$

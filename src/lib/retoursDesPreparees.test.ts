@@ -56,6 +56,22 @@ const AVEC_LES_SORTIES = [...PREPAREES, ...SORTIES_RANGEES]
 const DES_SORTIES = (d: Pick<Dependance, 'a' | 'b'>) => LES_SORTIES.some((s) => s.no === d.a || s.no === d.b)
 const RELEVE_DES_SORTIES = dependances(AVEC_LES_SORTIES).filter(DES_SORTIES)
 
+// LA 141 ET LA 205, RANGÉES DANS L'EXPORT LE 29/12/2026 (345 et 346, par l'outil) : la 205 remplace trois fonctions sur les corps
+// que pose la 141 (sa garde de tête en exige les empreintes), et le retour de la 141 se refuse tant que la 205 est en base. Sorties du
+// tableau, leurs retours restent sous supabase/preparees/retour/ (à rebours : 205, puis 141) ; la paire se relève donc sur leurs
+// textes de l'export et leurs retours, comme celle des sorties.
+const LES_REFUS = [
+  { no: '141', nom: 'refus_sans_nom_de_fichier', retour: '20261226141100_retour_refus_sans_nom_de_fichier.sql', apres: [] },
+  { no: '205', nom: 'refus_sans_numero_de_reprise', retour: '20261228205100_retour_refus_sans_numero_de_reprise.sql', apres: ['141'] },
+] as const
+const REFUS_RANGES: PrepareeLue[] = LES_REFUS.map((s) => {
+  const fichiers = readdirSync(EXPORT).filter((n) => new RegExp(`^\\d{14}_${s.nom}\\.sql$`).test(n))
+  expect(fichiers, s.nom).toHaveLength(1)
+  return { no: s.no, apres: [...s.apres] as string[], retour: textePrepare(`retour/${s.retour}`), texte: readFileSync(EXPORT + fichiers[0], 'utf8') }
+})
+const AVEC_LES_REFUS = [...PREPAREES, ...REFUS_RANGES]
+const RELEVE_DES_REFUS = dependances(AVEC_LES_REFUS).filter((d) => LES_REFUS.some((s) => s.no === d.a || s.no === d.b))
+
 /** Les dépendances que la garde du retour de A ne juge pas, chacune sa raison ; leur nombre est épinglé plus bas. */
 const EXCEPTIONS: Record<string, string> = {
   '16←17': 'INV3 ne lit INV4 — `provisions`, `provision_id`, `provision_cible_precedente` — que sous '
@@ -242,7 +258,11 @@ describe('les retours des préparées se jouent à rebours : chaque dépendance 
   })
 
   it('un corps remplacé sur celui d’une autre préparée : 141←205 relevée, gardée par les empreintes ; chaque défaut planté se voit', () => {
-    const d = RELEVE.find((x) => cle(x) === '141←205')
+    // Rangées dans l'export le 29/12/2026, la 141 et la 205 se relèvent avec les préparées qui restent (LES_REFUS, plus haut).
+    expect(PREPAREES.some((p) => p.no === '141' || p.no === '205')).toBe(false)
+    expect(RELEVE_DES_REFUS.map(cle)).toEqual(['141←205'])
+    expect(fautes(RELEVE_DES_REFUS)).toEqual({})
+    const d = RELEVE_DES_REFUS.find((x) => cle(x) === '141←205')
     expect(d?.forme).toBe('empreintes')
     expect(d?.citations).toEqual([
       'garde de tête → le corps de fonction public.citer_piece_de_facture_reprise(uuid,uuid,uuid) que pose 141 (7cc303cf…)',
@@ -250,14 +270,14 @@ describe('les retours des préparées se jouent à rebours : chaque dépendance 
       'garde de tête → le corps de fonction public.garder_piece_d_une_facture_reprise() que pose 141 (95c91bf6…)',
     ])
     // Les empreintes se lisent comme les gardes les calculent : le corps entre ses dollars, celui de la base.
-    const P141 = PREPAREES.find((p) => p.no === '141')!
-    const P205 = PREPAREES.find((p) => p.no === '205')!
+    const P141 = REFUS_RANGES.find((p) => p.no === '141')!
+    const P205 = REFUS_RANGES.find((p) => p.no === '205')!
     expect(corpsPoses(P141.texte).get('public.citer_piece_de_facture_reprise(uuid,uuid,uuid)')).toBe('7cc303cf321e972a978e1c12caa6db17')
     expect(empreintesDeLaGardeDeTete(P205.texte)).toContain('7cc303cf321e972a978e1c12caa6db17')
     expect(lireLaGarde(P141.retour).empreintes.get('public.garder_piece_d_une_facture_reprise()')).toEqual(new Set(['95c91bf6e7d79ba795b9d3cb6790ad8a']))
     // La garde du retour de la 141 qui n'exige plus le corps posé d'une des trois (une empreinte changée, la condition retournée,
     // le refus qui ne suit pas) : la dépendance n'est plus gardée.
-    const faute = (retour: string) => Object.keys(fautes(releveAvec('141', { retour })))
+    const faute = (retour: string) => Object.keys(fautes(releveAvec('141', { retour }, AVEC_LES_REFUS)))
     const SA_LIGNE = "    ('garder_piece_d_une_facture_reprise()', '95c91bf6e7d79ba795b9d3cb6790ad8a')\n  ) as c(f, empreinte)\n  where"
     expect(P141.retour.split(SA_LIGNE)).toHaveLength(2)
     expect(faute(P141.retour.replace(SA_LIGNE, SA_LIGNE.replace('95c91bf6e7d79ba795b9d3cb6790ad8a', '00000000000000000000000000000000'))))
@@ -269,7 +289,7 @@ describe('les retours des préparées se jouent à rebours : chaque dépendance 
     // La garde de tête de la 205 qui ne nomme plus les corps de la 141 : rien ne s'y relève (et « Après » de la 205 serait en faute).
     const sans141 = P205.texte.split('7cc303cf321e972a978e1c12caa6db17').join('ffffffffffffffffffffffffffffffff')
       .split('e7f1a5a6c3743839e0922ab9d46245ac').join('ffffffffffffffffffffffffffffffff').split('95c91bf6e7d79ba795b9d3cb6790ad8a').join('ffffffffffffffffffffffffffffffff')
-    expect(releveAvec('205', { texte: sans141 }).find((x) => cle(x) === '141←205')).toBeUndefined()
+    expect(releveAvec('205', { texte: sans141 }, AVEC_LES_REFUS).find((x) => cle(x) === '141←205')).toBeUndefined()
     // Le retour de la 50 (rangée) exige le seul corps qu'elle pose : l'empreinte changée, ou la condition retournée, ne garde plus 50←142.
     const R50 = SORTIES_RANGEES.find((p) => p.no === '50')!.retour
     const SON_CORPS = "is distinct from '803c3449ba540641d3160d898b5c782e' then"

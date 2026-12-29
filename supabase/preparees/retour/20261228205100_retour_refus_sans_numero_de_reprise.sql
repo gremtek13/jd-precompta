@@ -1,4 +1,5 @@
--- LE RETOUR DE LA PRÉPARÉE N° 205 (`refus_sans_numero_de_reprise`, PATIENTSQL-Q3) : les trois fonctions rendues aux corps que
+-- LE RETOUR DE LA N° 205 (`refus_sans_numero_de_reprise`, PATIENTSQL-Q3 ; en production depuis le 29/12/2026, 346 :
+-- supabase/schema/20261229133925_refus_sans_numero_de_reprise.sql) : les trois fonctions rendues aux corps que
 -- pose la n° 141 (`refus_sans_nom_de_fichier`), où leurs refus nomment la facture reprise par son numéro. PAR L'OUTIL : aucune
 -- instruction ne retire rien (le mot de la suppression n'y paraît que dans `tg_op = 'DELETE'`). Le drapeau
 -- `REFUS_SANS_NUMERO_DE_REPRISE_EN_BASE` se baisse d'abord (son état d'avant : le numéro), puis ce retour se joue ; son essai et
@@ -46,7 +47,7 @@ end
 $garde$;
 
 -- ══ 1. La citation de l'original d'une facture reprise : le corps de la n° 141 ══════════
--- supabase/preparees/20261226141000_refus_sans_nom_de_fichier.sql, md5 7cc303cf….
+-- supabase/schema/20261229133746_refus_sans_nom_de_fichier.sql, md5 7cc303cf….
 create or replace function public.citer_piece_de_facture_reprise(p_dossier_id uuid, p_facture_id uuid, p_piece_id uuid) returns uuid
 language plpgsql
 security definer
@@ -193,7 +194,7 @@ end
 $$;
 
 -- ══ 2. Les règlements de l'original d'une facture reprise : le corps de la n° 141 ══════════
--- supabase/preparees/20261226141000_refus_sans_nom_de_fichier.sql, md5 e7f1a5a6….
+-- supabase/schema/20261229133746_refus_sans_nom_de_fichier.sql, md5 e7f1a5a6….
 create or replace function public.garder_reglement_d_une_piece_reprise() returns trigger
 language plpgsql
 security definer
@@ -246,7 +247,7 @@ end
 $$;
 
 -- ══ 3. L'original d'une facture reprise : le corps de la n° 141 ══════════
--- supabase/preparees/20261226141000_refus_sans_nom_de_fichier.sql, md5 95c91bf6….
+-- supabase/schema/20261229133746_refus_sans_nom_de_fichier.sql, md5 95c91bf6….
 create or replace function public.garder_piece_d_une_facture_reprise() returns trigger
 language plpgsql
 security definer

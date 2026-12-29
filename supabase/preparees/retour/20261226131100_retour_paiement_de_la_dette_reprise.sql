@@ -1,4 +1,5 @@
--- LE RETOUR DE LA PRÉPARÉE n° 131, `paiement_de_la_dette_reprise` (supabase/preparees/20261226131000_paiement_de_la_dette_reprise.sql).
+-- LE RETOUR DE LA n° 131, `paiement_de_la_dette_reprise` (en production depuis le 29/12/2026, 344, collée :
+-- supabase/schema/20261226131000_paiement_de_la_dette_reprise.sql).
 -- À COLLER, dans une transaction, avec sa ligne d'historique : il retire la fonction que la 131 a créée (le mot qui retient
 -- l'outil) ; aucune barre oblique inverse. Il rend `garder_rapprochements_des_pieces_a_la_validation` telle que la n° 75 l'a posée
 -- (md5 a8eb3128…) : le filet écarte de nouveau la facture d'un bien repris, et ne juge plus l'écriture du paiement de sa dette. Il ne

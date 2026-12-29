@@ -1,4 +1,5 @@
-// GARDE DE supabase/schema/reprise/categories_communes.sql (REPBASE-Q1) : les dix catégories communes de la production, qu'une
+// GARDE DE supabase/schema/reprise/categories_communes.sql (REPBASE-Q1) : les onze catégories communes de la production (la onzième,
+// « Indemnités journalières », collée par le cabinet le 29/12/2026, IJ-GAINS-Q2 (A)), qu'une
 // base rebâtie par `rejouer.py` reçoit en dernier. Le fichier redit sa liste quatre fois (la garde de tête, la mise à jour,
 // l'insertion, la vérification de fin) : une seule source n'est pas possible en SQL nu sans bloc, et un oubli dans l'une
 // laisserait une catégorie sous l'identifiant de la graine. Ce test exige que les quatre disent la même chose, que chaque
@@ -41,12 +42,12 @@ describe('les catégories communes de la production, dans une base rebâtie', ()
     expect(iFin).toBeGreaterThan(iIns)
   })
 
-  it('dix lignes, codes et identifiants uniques, la mise à jour et l’insertion identiques', () => {
-    expect(MISE_A_JOUR).toHaveLength(10)
+  it('onze lignes, codes et identifiants uniques, la mise à jour et l’insertion identiques', () => {
+    expect(MISE_A_JOUR).toHaveLength(11)
     expect(INSERTION).toEqual(MISE_A_JOUR)
-    expect(new Set(MISE_A_JOUR.map((l) => l.code)).size).toBe(10)
-    expect(new Set(MISE_A_JOUR.map((l) => l.id)).size).toBe(10)
-    expect(new Set(MISE_A_JOUR.map((l) => l.ordre)).size).toBe(10)
+    expect(new Set(MISE_A_JOUR.map((l) => l.code)).size).toBe(11)
+    expect(new Set(MISE_A_JOUR.map((l) => l.id)).size).toBe(11)
+    expect(new Set(MISE_A_JOUR.map((l) => l.ordre)).size).toBe(11)
   })
 
   it('chaque compte est un compte de charge ou de produit (classe 6 ou 7), à six chiffres, et chaque ligne a son poste', () => {
@@ -56,11 +57,11 @@ describe('les catégories communes de la production, dans une base rebâtie', ()
     }
   })
 
-  it('la garde de tête et la vérification de fin nomment les mêmes dix catégories', () => {
+  it('la garde de tête et la vérification de fin nomment les mêmes onze catégories', () => {
     const attendues = MISE_A_JOUR.map((l) => `${l.id} ${l.code}`).sort()
     expect(paires(GARDE).sort()).toEqual(attendues)
     expect(paires(FIN).sort()).toEqual(attendues)
-    expect(FIN).toMatch(/if n <> 10 then/)
+    expect(FIN).toMatch(/if n <> 11 then/)
   })
 
   it('les catégories communes que suppose la répétition y sont, à l’identique', () => {

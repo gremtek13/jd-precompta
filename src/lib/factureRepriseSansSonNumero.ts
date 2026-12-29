@@ -1,8 +1,8 @@
 import { montantsAuFormatDeLApplication } from './montantsDesRefus'
 import { laPieceSansNomDeFichier } from './pieceSansNomDeFichier'
 
-// LA FACTURE REPRISE NOMMÉE SANS SON NUMÉRO, DANS LES REFUS DE LA BASE (PATIENTSQL-Q3 (A) ; la préparée n° 205
-// `refus_sans_numero_de_reprise`, PAS APPLIQUÉE, qui suppose la n° 141 : supabase/preparees/20261228205000_refus_sans_numero_de_reprise.sql).
+// LA FACTURE REPRISE NOMMÉE SANS SON NUMÉRO, DANS LES REFUS DE LA BASE (PATIENTSQL-Q3 (A) ; la n° 205
+// `refus_sans_numero_de_reprise`, en production depuis le 29/12/2026, 346, après la n° 141 : supabase/schema/20261229133925_refus_sans_numero_de_reprise.sql).
 // Le numéro d'une facture REPRISE est le texte libre que l'ancien logiciel lui donnait, que l'import garde tel quel : chez un
 // praticien, il peut porter le nom d'un patient. Huit refus de trois fonctions le citaient — la citation de l'original d'une
 // facture reprise (cinq), la garde de ses règlements (un), celle de la pièce citée (deux) — ; un refus part aussi au journal de
@@ -11,12 +11,12 @@ import { laPieceSansNomDeFichier } from './pieceSansNomDeFichier'
 // qui suit « facture reprise ». Le refus qui nomme l'exemplaire d'une facture DE L'APPLICATION garde son numéro (la série du
 // dossier, que la base pose).
 //
-// LE DRAPEAU, BAISSÉ tant que la préparée n'est pas en base (refusSansNumeroDeReprise.test.ts le confronte à l'export) : les
-// modules qui redisent ces refus (pieceDUneFactureReprise.ts, recuParLaPieceCitee.ts) reçoivent, à la place de la facture
-// reprise, ce que `laFactureRepriseALaBase` en dit : son numéro, comme hier. Levé dans le commit même où la migration entre dans
-// l'export (après la n° 141 et son drapeau), ils la nomment par sa date et son montant, à l'octet de la base ; ce qui les montre
+// LE DRAPEAU, LEVÉ le 29/12/2026 : la n° 205 en production par l'outil (346, après la 141), rangée dans l'export sous
+// supabase/schema/20261229133925_refus_sans_numero_de_reprise.sql (refusSansNumeroDeReprise.test.ts le confronte à l'export).
+// Baissé (son retour joué), les modules qui redisent ces refus (pieceDUneFactureReprise.ts, recuParLaPieceCitee.ts) reçoivent, à
+// la place de la facture reprise, ce que `laFactureRepriseALaBase` en dit : son numéro, comme hier ; levé, ils la nomment par sa date et son montant, à l'octet de la base ; ce qui les montre
 // à l'écran passe leurs montants au format de l'application (`montantsAuFormatDeLApplication`), comme pour la pièce.
-export const REFUS_SANS_NUMERO_DE_REPRISE_EN_BASE: boolean = false
+export const REFUS_SANS_NUMERO_DE_REPRISE_EN_BASE: boolean = true
 
 /** Ce que ces refus lisent d'une facture reprise : son numéro hier (l'import l'exige), sa date d'émission et son montant TTC sous
  *  la n° 205 (la date est non nulle en base ; le montant aussi, nul ou zéro, il ne se dit pas). */

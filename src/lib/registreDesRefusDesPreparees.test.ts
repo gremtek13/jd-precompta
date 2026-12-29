@@ -43,22 +43,16 @@ const RENOMME = 'libellé renommé à l\'écran (LIB-Q6) : même texte que la pr
 // Du 25 au 28/12/2026, la préparée 122 (COURSES122, `courses_de_la_chronologie_et_des_demandes`) en a porté trois : elle redisait
 // deux fonctions de la production au mot près, une instruction de plus chacune (un verrou). Appliquée par l'outil le 28/12/2026
 // (340) et rangée dans l'export, ses trois exceptions sont tombées avec elle : le registre de l'export garde ces refus.
-const EXCEPTIONS_TUTOIEMENT: readonly Exception[] = [
-  // Depuis le 25/12/2026, la préparée 140 (REFUSSANSTIERS, `refus_sans_tiers`, PATIENT-SQL-Q1) redit `regler_pieces_par_mouvement`
-  // au mot près, sauf la pièce de deux refus, nommée par sa date et son montant au lieu de son tiers : ses trois refus qui tutoient
-  // le cabinet sont ceux de la production (333, le registre de l'export les garde « à reprendre »), la fin de leurs phrases intacte.
-  // Rangée dans l'export, ses exceptions tombent avec elle.
-  { fonction: 'regler_pieces_par_mouvement', extrait: 'personnel : annule d\'abord ce classement.', nombre: 1, raison: MEME_TEXTE },
-  { fonction: 'regler_pieces_par_mouvement', extrait: 'pièce figure deux fois : réunis ses parts en une.', nombre: 1, raison: MEME_TEXTE },
-  { fonction: 'regler_pieces_par_mouvement', extrait: 'lu : saisis-le avant de la régler avec d\'autres.', nombre: 1, raison: MEME_TEXTE },
-]
+// Du 25 au 29/12/2026, la préparée 140 (REFUSSANSTIERS, `refus_sans_tiers`, PATIENT-SQL-Q1) en a porté trois, et un libellé
+// renommé : elle redisait `regler_pieces_par_mouvement` au mot près, sauf la pièce de deux refus, nommée par sa date et son montant
+// au lieu de son tiers. Collée par le cabinet le 29/12/2026 (343) et rangée dans l'export, ses exceptions sont tombées avec elle :
+// le registre de l'export garde ces refus « à reprendre ». Plus aucune préparée ne tutoie.
+const EXCEPTIONS_TUTOIEMENT: readonly Exception[] = []
 // Le « ignorer » de `valider_exercice` : la phrase redit celle de la production. Le « (BNC, 2035) » de l'inventaire (INV2, INV4,
 // INV3, six fonctions) n'est plus une exception depuis le 04/12/2026 : ces fonctions ne vivent pas en production, leur refus a
 // reçu les mots de LIB-Q3 dans les trois préparées, leurs essais et `lib/inventaire.ts`, les empreintes reportées.
 const EXCEPTIONS_RENOMMES: readonly Exception[] = [
   { fonction: 'valider_exercice', extrait: 'à traiter : les ignorer avant la validation.', nombre: 1, raison: RENOMME },
-  // La préparée 140 : le « virement personnel » de la production (333), au mot près.
-  { fonction: 'regler_pieces_par_mouvement', extrait: 'personnel : annule d\'abord ce classement.', nombre: 1, raison: RENOMME },
 ]
 
 function lirePrepares(): Definition[] {
@@ -127,10 +121,10 @@ describe('les refus des migrations préparées vouvoient le cabinet', () => {
     expect(dits.some((c) => c.includes('au-delà de son montant : vérifie le montant de tes espèces, ou demande à ton cabinet.'))).toBe(true)
   })
 
-  it('la 57 a quitté les préparées (rangée dans l’export, 333), ses refus dans l’export ; seule la 140 redit `regler_pieces_par_mouvement`', () => {
+  it('la 57 (333) puis la 140 (343) ont quitté les préparées, rangées dans l’export, leurs refus dans l’export ; plus aucune préparée ne redit `regler_pieces_par_mouvement`', () => {
     expect(fichiersPrepares().some((f) => f.chemin.endsWith('_verrou_de_la_piece_reglee.sql'))).toBe(false)
-    expect([...new Set(definitions.filter((d) => d.fonction === 'regler_pieces_par_mouvement').map((d) => d.fichier.replace(/^.*supabase\/preparees\//, '')))])
-      .toEqual(['20261226140000_refus_sans_tiers.sql'])
+    expect(fichiersPrepares().some((f) => f.chemin.endsWith('_refus_sans_tiers.sql'))).toBe(false)
+    expect(definitions.some((d) => d.fonction === 'regler_pieces_par_mouvement')).toBe(false)
     expect(litteraux(derniereDefinitionSql('regler_pieces_par_mouvement')).some((c) => c.includes('personnel : annule d\'abord ce classement.'))).toBe(true)
   })
 
