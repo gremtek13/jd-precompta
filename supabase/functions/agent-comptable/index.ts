@@ -612,8 +612,9 @@ function phraseDesBanquesInconnues(banques: BanquesDuDossier, sansBanque: number
 // près. Levé, la colonne lue, la ligne se nomme au modèle par le bloc PIÈCES DE VENTE (`nomDuSoldeDOuverture`), et la description
 // et la consigne disent ce qu'elle est. Aucun contrôle de `points_a_traiter` ne la lit : elle n'a ni pièce, ni mouvement, ni aucune
 // des sources qu'ils regroupent, et ne fait ni « sans contrepartie », ni « déséquilibrée », ni « à régénérer » — comme src/lib, où
-// elle ne compte que dans la balance, le FEC (OD) et la piste d'audit, jamais comme une rupture.
-const SOLDE_D_OUVERTURE_PREVU = false
+// elle ne compte que dans la balance, le FEC (OD) et la piste d'audit, jamais comme une rupture. Levé le 29/12/2026 avec celui de
+// src/lib (la n° 69 en production, 349).
+const SOLDE_D_OUVERTURE_PREVU = true
 
 // ── DÉBUT FACTURES SOURCES ───────────────────────────────────────────────────────────────────────
 // L'EXEMPLAIRE D'UNE FACTURE SOURCE NE COMPTE NULLE PART — copié de src/lib/facturesSources.ts (chantier EC-Q3, étape

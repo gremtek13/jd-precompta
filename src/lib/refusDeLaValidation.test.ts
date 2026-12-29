@@ -238,6 +238,10 @@ const DECLENCHEURS: Readonly<Record<string, SortDuDeclencheur>> = {
   'ecritures_brouillon.ecritures_brouillon_intangibles_modification': { fonction: 'garder_ecritures_validees', raison: 'Une écriture proposée passe à « validée » sous `jd.validation_exercice`, posé pour ce dossier ; aucune n’est déjà validée ni derrière la frontière (`deja-valide`, `ordre`).' },
   'ecritures_brouillon.ecritures_brouillon_libre': { fonction: 'garder_ecriture_libre_du_brouillon', colonnes: true },
   'ecritures_brouillon.ecritures_brouillon_ouverture_eclatee': { fonction: 'garder_ecriture_ouverture_eclatee', colonnes: true },
+  // La n° 69 (le solde d'ouverture d'un compte ajouté, en production depuis le 29/12/2026, 349) : ses lignes réservées à sa fonction.
+  'ecritures_brouillon.ecritures_brouillon_solde_d_ouverture': { fonction: 'garder_ecriture_solde_d_ouverture', raison: 'Un `insert` : la validation n’insère aucune écriture.' },
+  'ecritures_brouillon.ecritures_brouillon_solde_d_ouverture_modification': { fonction: 'garder_ecriture_solde_d_ouverture', colonnes: true },
+  'ecritures_brouillon.ecritures_brouillon_solde_d_ouverture_retrait': { fonction: 'garder_ecriture_solde_d_ouverture', raison: 'Un `delete` : la validation ne supprime aucune écriture.' },
   'ecritures_brouillon.ecritures_brouillon_paiement_personnel': { fonction: 'garder_ecriture_paiement_personnel', colonnes: true },
   'ecritures_brouillon.ecritures_brouillon_piece_d_une_facture_reprise': { fonction: 'garder_reglement_d_une_piece_reprise', colonnes: true },
   'ecritures_brouillon.ecritures_brouillon_sans_exemplaire_d_une_source': { fonction: 'garder_exemplaire_d_une_source', colonnes: true },

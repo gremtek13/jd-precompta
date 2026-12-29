@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { COMPTES_BANCAIRES_EN_BASE, COMPTES_BANCAIRES_PREVUS } from './comptesBancaires'
 import {
   compteAEcrire, compteDeLImport, finAPoser, partDuCompte, refusDeLIdentifiant, refusDesDatesHorsDuCompte, refusDuCompte, refusDuNomDuFichier,
@@ -92,6 +92,9 @@ describe('la part du relevé du compte : le dédoublonnage et le recouvrement pa
 })
 
 describe('le nom d’un fichier de relevé, unique dans le dossier (MCB-Q6)', () => {
+  // Levé en production depuis le 29/12/2026 (la n° 128, 348) : chaque cas part de l'état baissé, l'état d'avant, gardé éprouvé, et
+  // lève le drapeau là où il le dit.
+  beforeEach(() => { drapeauDuRetrait.leve = false })
   const lignes = [{ source_fichier: 'releve-mars.csv', compte_bancaire_id: 'p' }]
   const controles = [{ source_fichier: 'releve-avril.csv', compte_bancaire_id: 'p' }]
   const sousS = compteDeLImport(lus(PRINCIPAL, SECOND), 's')

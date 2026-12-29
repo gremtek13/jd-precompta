@@ -225,8 +225,9 @@ interface DefautPlante {
 
 // La fin de la sélection du brouillon de `lister_ecritures` sous `COMPTES_BANCAIRES_PREVUS` LEVÉ (MCB5g en production, 27/11/2026) :
 // la source de l'ouverture éclatée et le 512 de son compte. Les défauts plantés dans cette sélection s'ancrent sur la branche
-// que l'assistant joue — ancrés sur celle du drapeau baissé, ils passaient inaperçus.
-const FIN_DE_LA_SELECTION_DES_ECRITURES = ', ouverture_compte_bancaire_id, comptes_bancaires!ecritures_brouillon_ouverture_compte_bancaire(compte)"'
+// que l'assistant joue — ancrés sur celle du drapeau baissé, ils passaient inaperçus. Depuis le 29/12/2026 (la n° 69 en production,
+// `SOLDE_D_OUVERTURE_PREVU` levé), la branche jouée finit aussi par la source du solde d'ouverture d'un compte ajouté.
+const FIN_DE_LA_SELECTION_DES_ECRITURES = ', ouverture_compte_bancaire_id, comptes_bancaires!ecritures_brouillon_ouverture_compte_bancaire(compte), compte_bancaire_ajoute_id"'
 
 const DEFAUTS_PLANTES: DefautPlante[] = [
   {

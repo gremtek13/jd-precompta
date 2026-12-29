@@ -2,8 +2,9 @@
 // part de lib/bienReprisApresLaValidation.ts : lib/amortissements.ts le lit, et ce module-là importe d'elle. Une feuille : aucun
 // import.
 //
-// BAISSÉ tant que la préparée n° 142 `bien_repris_apres_la_validation` (supabase/preparees/20261228100000_…, à coller) n'est pas en
-// base : la base refuse alors tout bien acquis dans un exercice figé, et l'écran le dit comme hier. Levé, le formulaire « Ajouter un
+// BAISSÉ. La n° 142 `bien_repris_apres_la_validation` est en production depuis le 29/12/2026 (347, collée :
+// supabase/schema/20261228100000_…), mais l'accord du cabinet (BIENREPRIS2-migration (A)) lève le drapeau plus tard. Baissé, l'écran
+// refuse tout bien acquis dans un exercice figé, comme hier ; la base, elle, l'accepte désormais avec son cumul. Levé, le formulaire « Ajouter un
 // bien repris » d'un dossier dont un exercice est validé propose le cumul au dernier 31 décembre validé, et les moteurs (les
 // dotations du registre, leurs écritures, la 2035 et sa 2035-SD) ne comptent aucune dotation d'un exercice que le cumul couvre.
 // Il se lève le jour de l'application, après la copie de l'assistant (`agent-comptable`, sa copie de `dotationsDuRegistre`) mise

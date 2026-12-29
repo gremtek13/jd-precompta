@@ -17,7 +17,7 @@ import type { CotisationDeclaree, LigneBancaire } from './types'
 // insécable des montants (`formatMoney`).
 const RACINE = new URL('../../', import.meta.url)
 const lire = (chemin: string) => readFileSync(new URL(chemin, RACINE), 'utf8')
-const PREPAREE = lire('supabase/preparees/20261228192000_reunion_des_echeances_de_cotisation.sql')
+const PREPAREE = lire('supabase/schema/20261228192000_reunion_des_echeances_de_cotisation.sql')
 const RETOUR = lire('supabase/preparees/retour/20261228192100_retour_reunion_des_echeances_de_cotisation.sql')
 const ESSAI = lire('supabase/essais/reunionDesEcheancesDeCotisation.sql')
 const COURSE = lire('supabase/essais/reunionDesEcheancesADeuxSessions.sql')
@@ -48,9 +48,10 @@ const e1 = (o: Partial<CotisationDeclaree> = {}) => echeance({ id: 'e1', echeanc
 const e2 = (o: Partial<CotisationDeclaree> = {}) => echeance({ id: 'e2', echeance: '2026-03-06', ...o })
 
 describe('le drapeau et la préparée', () => {
-  it('le drapeau est baissé, et la préparée n’est pas dans l’export (pas appliquée)', () => {
-    expect(REUNION_DES_ECHEANCES_EN_BASE_PREVUE).toBe(false)
-    expect(readdirSync(new URL('supabase/schema/', RACINE)).some((f) => f.includes('reunion_des_echeances_de_cotisation'))).toBe(false)
+  it('le drapeau est levé, et la migration rangée dans l’export (la n° 192, collée le 29/12/2026, 350)', () => {
+    expect(REUNION_DES_ECHEANCES_EN_BASE_PREVUE).toBe(true)
+    expect(readdirSync(new URL('supabase/schema/', RACINE)).filter((f) => f.includes('reunion_des_echeances_de_cotisation'))).toEqual(['20261228192000_reunion_des_echeances_de_cotisation.sql'])
+    expect(readdirSync(new URL('supabase/preparees/', RACINE)).some((f) => f.includes('reunion_des_echeances_de_cotisation'))).toBe(false)
     expect(PREPAREE).toContain(`create function public.${FONCTION_DE_LA_REUNION}(`)
   })
 

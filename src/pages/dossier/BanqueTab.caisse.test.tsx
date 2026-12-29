@@ -43,6 +43,8 @@ const faux = vi.hoisted(() => ({
   parTable: {} as Record<string, Record<string, unknown>[]>,
   muet: {} as Record<string, number>,
   tables: [] as string[],
+  // Chaque lecture, sa table et ses colonnes : la reprise que la caisse lit se distingue des à-nouveaux que lit la dette reprise.
+  selections: [] as string[],
   rpcs: [] as { nom: string; args: Record<string, unknown> }[],
   // La caisse (ses opérations), telle que `lireLaCaisse` la rend ; nulle, la lecture du module.
   caisse: null as null | ((dossierId: string) => unknown),
@@ -71,7 +73,7 @@ vi.mock('../../lib/supabase', async () => {
     const c: Record<string, unknown> = {}
     const soi = () => c
     Object.assign(c, {
-      select: (lues?: string) => { if (operation === 'select') colonnes = lues ?? '*'; return c },
+      select: (lues?: string) => { if (operation === 'select') { colonnes = lues ?? '*'; faux.selections.push(`${table}|${colonnes}`) } return c },
       order: soi, neq: soi, gte: soi, lte: soi, lt: soi, gt: soi, is: soi, not: soi, or: soi, limit: soi,
       eq: (colonne: string, v: unknown) => {
         if (colonne.startsWith('factures_emises.')) {
@@ -146,6 +148,7 @@ const RETRAIT = mouvement({ id: 'm-ret', montant: -80, libelle: 'RETRAIT DAB', d
 function poser(o: { releve?: LigneBancaire[]; operations?: unknown[]; reprise?: unknown[]; faux?: Partial<typeof faux> } = {}) {
   faux.muet = {}
   faux.tables = []
+  faux.selections = []
   faux.rpcs = []
   faux.caisse = (dossierId) => ({ dossierId, enBase: true, lignes: o.operations ?? OPERATIONS, complete: true, motif: null })
   faux.parTable = {
@@ -480,7 +483,9 @@ describe('le drapeau baissé : la fiche est celle d’hier, au caractère près'
     expect(boutonVersement()).toBeNull()
     const t = sans(volet().textContent)
     expect(t).not.toMatch(/la caisse|Versement d’espèces|Son libellé dit un versement/i)
-    expect(faux.tables).not.toContain('a_nouveaux')
+    // Les à-nouveaux ne se lisent plus que pour la dette reprise d'un bien repris (BIENREPRIS-Q1 (C), son drapeau levé le
+    // 29/12/2026), sous ses colonnes : jamais la reprise de la caisse.
+    expect(faux.selections.filter((x) => x.startsWith('a_nouveaux|'))).toEqual(faux.selections.filter((x) => x === 'a_nouveaux|id, date, compte, sens, montant'))
     expect(faux.tables).not.toContain('operations_caisse')
     // Les comptes de bilan d'hier : le virement entre comptes et le dépôt de garantie.
     expect(within(volet()).getByRole('button', { name: /^Virement entre comptes/ })).toBeTruthy()

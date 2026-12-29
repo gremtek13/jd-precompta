@@ -1,4 +1,4 @@
--- RETOUR DE 20261228192000_reunion_des_echeances_de_cotisation (COURSES3-Q1 (A), la préparée n° 192) — À COLLER (`drop function`),
+-- RETOUR DE 20261228192000_reunion_des_echeances_de_cotisation (COURSES3-Q1 (A), la n° 192, en production depuis le 29/12/2026, 350, collée) — À COLLER (`drop function`),
 -- et seulement sur l'accord du cabinet : il retire la fonction `reunir_echeances_de_cotisation`, rien d'autre — aucune donnée,
 -- aucune table, aucune policy. Ce qu'il rend : la base d'avant, où « Réunir » passe par deux requêtes du navigateur (la mise à jour
 -- de la gardée sur sa version lue, puis `supprimer_echeance_cotisation`), et où deux réunions simultanées qui partagent une échéance

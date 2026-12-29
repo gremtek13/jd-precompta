@@ -1,5 +1,5 @@
 -- LE SOLDE D'OUVERTURE D'UN COMPTE BANCAIRE AJOUTÉ (BANQUE-NEUF-Q1 (A), conception 72), ÉPROUVÉ EN BASE — l'essai de la préparée
--- n° 69 `solde_d_ouverture_d_un_compte_ajoute` (supabase/preparees/20261222100000_solde_d_ouverture_d_un_compte_ajoute.sql), SUR
+-- n° 69 `solde_d_ouverture_d_un_compte_ajoute` (supabase/schema/20261224200000_solde_d_ouverture_d_un_compte_ajoute.sql, en production depuis le 29/12/2026, 349), SUR
 -- UNE RÉPLIQUE SEULEMENT : ses mutations remplacent, le temps d'une sous-transaction annulée, la garde et les deux fonctions de la
 -- migration, et retirent une de ses contraintes ; il supprime un dossier jetable (la cascade). Sans la migration, sa seule ligne
 -- dit « EN ATTENTE ». À rejouer après toute migration qui touche ses trois fonctions, sa garde, `comptes_bancaires`,

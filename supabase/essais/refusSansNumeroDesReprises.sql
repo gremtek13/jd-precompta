@@ -1,5 +1,5 @@
--- ESSAI DES REFUS DES FACTURES REPRISES SANS LEUR NUMÉRO (PATIENTSQL-Q5 (A) ; la préparée n° 216
--- `refus_sans_numero_des_reprises`, PAS APPLIQUÉE : supabase/preparees/20261228216000_refus_sans_numero_des_reprises.sql ; son
+-- ESSAI DES REFUS DES FACTURES REPRISES SANS LEUR NUMÉRO (PATIENTSQL-Q5 (A) ; la n° 216
+-- `refus_sans_numero_des_reprises`, en production depuis le 29/12/2026, 351, collée : supabase/schema/20261228216000_refus_sans_numero_des_reprises.sql ; son
 -- retour : supabase/preparees/retour/).
 -- SUR UNE RÉPLIQUE SEULEMENT : il crée un dossier fictif basculé, ses pièces, ses mouvements, des factures reprises dont le
 -- numéro porte un nom, l'accès « Ventes » du client d'essai, y fait jouer le chef du cabinet sous la RLS (et le client, pour la

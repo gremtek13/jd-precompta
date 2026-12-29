@@ -548,7 +548,7 @@ describe('les essais de la base, rejoués en production', () => {
     // le numéro porte un nom, y fait jouer le chef de cabinet sous la RLS chaque refus des trois fonctions qu'elle remplace, dont la
     // suppression d'une pièce citée, chaque geste dans sa sous-transaction, et les falsifie pour ses mutations ; sans la migration,
     // il dit « EN ATTENTE » et que le défaut se reproduit ; il annule sa transaction.
-    // Un de plus le 28/12/2026 (PATIENTSQL-Q5 (A), la préparée 216 `refus_sans_numero_des_reprises`, indépendante) :
+    // Un de plus le 28/12/2026 (PATIENTSQL-Q5 (A), la n° 216 `refus_sans_numero_des_reprises`, indépendante, préparée, puis collée le 29/12/2026, 351 ; il reste de réplique) :
     // refusSansNumeroDesReprises sème un dossier jetable basculé dans le cabinet de `test` et l'accès « Ventes » du client d'essai,
     // y importe des factures reprises dont le numéro porte un nom, y fait jouer le chef de cabinet sous la RLS (et le client, pour
     // une facture qui continue une série) chaque refus des quatre fonctions qu'elle remplace, dont la suppression d'une facture
@@ -564,7 +564,7 @@ describe('les essais de la base, rejoués en production', () => {
     // dossiers jetables dans le cabinet de `test`, désigne l'un dossier du cabinet, y range des contacts sous la session du chef de
     // cabinet, chaque refus provoqué dans sa sous-transaction, et falsifie les deux fonctions pour ses mutations ; sans la migration,
     // il dit « EN ATTENTE » et que le défaut se reproduit ; il annule sa transaction.
-    // Un de plus le 28/12/2026 (COURSES3-Q1 (A), la préparée 192 `reunion_des_echeances_de_cotisation`) :
+    // Un de plus le 28/12/2026 (COURSES3-Q1 (A), la n° 192 `reunion_des_echeances_de_cotisation`, préparée, puis collée le 29/12/2026, 350) :
     // reunionDesEcheancesADeuxSessions sème, par trois sessions de plus (dblink), des dossiers jetables dans le cabinet de `test` et
     // leurs échéances, y fait réunir le chef de cabinet sous la RLS dans des transactions concurrentes, pose deux copies falsifiées de
     // la fonction dans un schéma jetable, puis retire les dossiers et le schéma, même sur une partie interrompue ; sans la migration,

@@ -63,6 +63,9 @@ const DIX_HUIT = [
 const JUGENT_TOUTE_LIGNE_SANS_RIEN_TOUCHER: Readonly<Record<string, number>> = {
   garder_date_et_montant_d_un_mouvement_ecrit: 1,
   garder_suppression_d_un_mouvement_lie: 1,
+  // La n° 128 (`retrait_d_un_import_de_releve`, en production depuis le 29/12/2026, 348) recopie à la lettre le jugement de la 62 :
+  // un mouvement que n'importe quelle ligne du brouillon cite est lié, et l'import ne se retire pas — elle juge, sans rien toucher.
+  retirer_import_de_releve: 1,
 }
 // Le filet de la n° 75 (VALID-RAPP-Q1, en production depuis le 25/12/2026, 337) JUGE, sans rien toucher, les lignes d'UNE PIÈCE qui
 // citent le mouvement : `e.piece_id = v_mouvement.piece_id`, la pièce que le mouvement rapproche (lue par une jointure sur `pieces`).

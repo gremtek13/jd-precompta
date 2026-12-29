@@ -101,7 +101,9 @@ describe('drapeau levé : les refus et les plafonds d’une facture reprise, sou
     } finally {
       DRAPEAU_DE_LA_PIECE_RECUE.RECU_PAR_LA_PIECE_CITEE_PREVU = true
     }
-    const sql = derniereDefinitionSql('enregistrer_encaissement', (f) => !/\d{14}_recu_par_la_piece_citee\.sql$/.test(f.chemin))
+    // La n° 216 (`refus_sans_numero_des_reprises`, 351) ne change que la valeur qui nomme la reprise, jamais un message ni un rang :
+    // les définitions d'avant elle, et refusSansNumeroDesReprises.test.ts confronte la sienne.
+    const sql = derniereDefinitionSql('enregistrer_encaissement', (f) => !/\d{14}_(?:recu_par_la_piece_citee|refus_sans_numero_des_reprises)\.sql$/.test(f.chemin))
     expect(REFUS_ENREGISTREMENT_DES_REPRISES.map((r) => r.modele)).toEqual(messagesSql(sql))
     expect(REFUS_ENREGISTREMENT_DES_REPRISES).toHaveLength(REFUS_ENREGISTREMENT.length + REFUS_ENCAISSEMENT_D_UNE_REPRISE.length)
     // Avec elle (en production depuis le 15/11/2026, son drapeau levé) : le refus de la pièce citée en plus, à son rang, que
@@ -132,7 +134,7 @@ describe('drapeau levé : les refus et les plafonds d’une facture reprise, sou
 
   it('A8B-Q1 : une reprise qui mêle biens et services, après le rejet et avant les montants', () => {
     expect(refusDeLaFacture(contexte({ reprise: reprise({ natureOperation: 'mixte' }) })))
-      .toEqual({ cle: 'reprise_mixte', message: expect.stringMatching(/^La facture FA-2026-118 est reprise de l'ancien logiciel et mêle biens et services/) })
+      .toEqual({ cle: 'reprise_mixte', message: expect.stringMatching(/^La facture (?:FA-2026-118|du \d{2}\/\d{2}\/\d{4}(?: \([^)]*\))?|sans date) est reprise de l'ancien logiciel et mêle biens et services/) })
     expect(refusDeLaFacture(contexte({ reprise: reprise({ natureOperation: 'mixte' }), transmissions: [
       { facture_id: 'r1', canal: 'superpdp', etat: 'rejete', hote: 'api.superpdp.tech', flux_id: null },
     ] }))?.cle).toBe('rejetee')

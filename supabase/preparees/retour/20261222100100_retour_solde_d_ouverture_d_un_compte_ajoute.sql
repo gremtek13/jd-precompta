@@ -1,4 +1,4 @@
--- RETOUR DE 20261222100000_solde_d_ouverture_d_un_compte_ajoute (BANQUE-NEUF-Q1 (A), la préparée n° 69) — À COLLER, et seulement
+-- RETOUR DE 20261224200000_solde_d_ouverture_d_un_compte_ajoute (BANQUE-NEUF-Q1 (A), la n° 69, préparée sous 20261222100000, en production depuis le 29/12/2026, 349, collée) — À COLLER, et seulement
 -- sur l'accord du cabinet : il DÉTRUIT la colonne `ecritures_brouillon.compte_bancaire_ajoute_id` (son index, sa clé étrangère, sa
 -- contrainte « sans autre source » et ses paires avec les autres sources du brouillon), les trois déclencheurs de sa garde et ses
 -- trois fonctions. Ce qu'il rend : la base d'avant, où le solde d'ouverture d'un compte bancaire ajouté ne s'écrit pas. Il se

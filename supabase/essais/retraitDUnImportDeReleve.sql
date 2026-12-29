@@ -1,6 +1,6 @@
 -- ESSAI DU RETRAIT D'UN IMPORT DE RELEVÉ (IMPORT-COMPTE-Q1 et Q2 (A) ; la préparée n° 128 `retrait_d_un_import_de_releve`, PRÉPARÉE
 -- le 25/12/2026, étendue le 28/12/2026 à l'import sans contrôle, puis à sa désignation par son LOT (RETRAITIMPORT-Q6 (A)), pas appliquée :
--- supabase/preparees/20261226120000_retrait_d_un_import_de_releve.sql), SUR UNE RÉPLIQUE SEULEMENT : il
+-- supabase/schema/20261226120000_retrait_d_un_import_de_releve.sql, en production depuis le 29/12/2026, 348), SUR UNE RÉPLIQUE SEULEMENT : il
 -- crée un dossier, deux comptes, des relevés, des mouvements et un exercice validé fictifs, en supprime par la fonction, et falsifie
 -- la fonction et la garde de sa trace. Joué ENTIER, en une transaction qui s'annule (`begin` … `rollback`), par psql sous le
 -- super-utilisateur, sans option de transaction unique :

@@ -1,5 +1,5 @@
 -- UN BIEN OUBLIÉ À LA REPRISE S'INSCRIT APRÈS LA VALIDATION, SON CUMUL REPRIS AU DERNIER 31 DÉCEMBRE VALIDÉ (BIENREPRIS2-Q1 (B) ;
--- la migration préparée n° 142, supabase/preparees/20261228100000_bien_repris_apres_la_validation.sql). À rejouer après toute
+-- la n° 142, en production depuis le 29/12/2026, 347, collée : supabase/schema/20261228100000_bien_repris_apres_la_validation.sql). À rejouer après toute
 -- migration qui touche `garder_bien_valide`, `ecrire_dotation_amortissement`, `ecrire_sortie_d_immobilisation`,
 -- `garder_sorties_a_la_validation`, `cumul_repris_apres_la_validation`, `garder_cumul_repris`, le calcul du plan continué ou
 -- l'empreinte des exercices validés. SANS LA MIGRATION (la fonction du cas absente du catalogue), il se dit EN ATTENTE.

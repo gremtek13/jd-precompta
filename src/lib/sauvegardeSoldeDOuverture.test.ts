@@ -26,7 +26,8 @@ describe('le filtre du graphe, côté solde d’ouverture d’un compte ajouté'
   })
 
   it('le graphe du jour suit le drapeau', () => {
-    expect(SOLDE_D_OUVERTURE_PREVU).toBe(false)
+    // Levé le 29/12/2026 sur la réponse du cabinet, la n° 69 collée (349) et rangée dans l'export.
+    expect(SOLDE_D_OUVERTURE_PREVU).toBe(true)
     expect(LA_MIGRATION).toHaveLength(1)
     expect(RELATIONS.some(estLaSource)).toBe(SOLDE_D_OUVERTURE_PREVU)
     expect(RELATIONS_PREVUES.filter(estLaSource)).toHaveLength(1)

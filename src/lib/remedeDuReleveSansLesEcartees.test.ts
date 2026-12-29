@@ -84,9 +84,9 @@ describe('REMEDE-PROP-Q1 : ce que la base fait d’une proposition à la suppres
     expect(LA_62).toHaveLength(1)
     expect(JUGEMENT.match(/\bwhen\b/g)).toHaveLength(7)
     expect(JUGEMENT).not.toContain('justificatifs_proposes')
-    // Aucune autre migration exportée ne redéfinit la garde.
+    // Aucune autre migration exportée ne redéfinit la garde (la n° 128, rangée le 29/12/2026, la cite sans la redéfinir).
     const autres = readdirSync(resolve(RACINE, 'supabase/schema')).filter((n) => n.endsWith('.sql') && n !== LA_62[0])
-      .filter((n) => lire(`supabase/schema/${n}`).includes('garder_suppression_d_un_mouvement_lie'))
+      .filter((n) => /create (or replace )?function public\.garder_suppression_d_un_mouvement_lie\b/i.test(sansCommentaires(lire(`supabase/schema/${n}`))))
     expect(autres).toEqual([])
   })
 
@@ -98,7 +98,7 @@ describe('REMEDE-PROP-Q1 : ce que la base fait d’une proposition à la suppres
   })
 
   it('levé, l’écran retient comme la préparée du retrait d’un import : la seule proposition qui attend (`retire_le is null`)', () => {
-    const preparee = sansCommentaires(lire('supabase/preparees/20261226120000_retrait_d_un_import_de_releve.sql'))
+    const preparee = sansCommentaires(lire('supabase/schema/20261226120000_retrait_d_un_import_de_releve.sql'))
     expect(preparee).toContain('exists (select 1 from public.justificatifs_proposes c where c.ligne_bancaire_id = m.id and c.retire_le is null)')
     const lecture = lire('src/lib/remedeDuReleveLecture.ts')
     expect(lecture).toMatch(/REMEDE_SANS_LES_PROPOSITIONS_ECARTEES_PREVU\s*\? 'ligne_bancaire_id, retire_le' : 'ligne_bancaire_id'\)/)
