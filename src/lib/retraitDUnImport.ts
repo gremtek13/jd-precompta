@@ -7,7 +7,7 @@ import type { ControleReleveBancaire, LigneBancaire } from './types'
 
 // LE RETRAIT D'UN IMPORT DE RELEVÉ (IMPORT-COMPTE-Q1 (A), réponse du cabinet du 25/12/2026 ; IMPORT-COMPTE-Q2 (A), du 27/12/2026 ;
 // RETRAITIMPORT-Q6 (A), du 28/12/2026 ; la préparée n° 128 `retrait_d_un_import_de_releve`,
-// supabase/preparees/20261226120000_retrait_d_un_import_de_releve.sql, pas appliquée).
+// supabase/schema/20261226120000_retrait_d_un_import_de_releve.sql, en production depuis le 29/12/2026, 348, collée).
 //
 // LE CONSTAT (outils/repetition/importsEnBase.mts, cas 6d) : dans un dossier à deux comptes, un relevé importé sous le mauvais
 // compte ne se répare pas — ses mouvements se retirent un à un, mais son contrôle de solde reste sous ce compte, aucun chemin ne le
@@ -49,12 +49,13 @@ import type { ControleReleveBancaire, LigneBancaire } from './types'
 // laisse, l'écran le refuse). Les lots de la connexion bancaire (elle écrit par tranches : plusieurs instants pour une même
 // récupération) ne font qu'une ligne de la carte, et ne se retirent pas d'ici.
 //
-// DERRIÈRE `RETRAIT_D_UN_IMPORT_PREVU`, BAISSÉ tant que la préparée n'est pas en base : rien ne l'appelle, l'onglet Banque n'offre
-// pas la carte « Relevés importés », et la phrase de l'import dit le seul remède d'aujourd'hui (renommer le fichier). Le lever
-// dans le commit qui suit le collage de la migration.
+// DERRIÈRE `RETRAIT_D_UN_IMPORT_PREVU`. Baissé (l'état d'avant, gardé éprouvé) : rien ne l'appelle, l'onglet Banque n'offre pas la
+// carte « Relevés importés », et la phrase de l'import dit le seul remède d'alors (renommer le fichier). LEVÉ le 29/12/2026 sur la
+// réponse du cabinet (« oui lève les deux et redéploie l'assistant ») : la n° 128 collée (348,
+// supabase/schema/20261226120000_retrait_d_un_import_de_releve.sql).
 
-/** IMPORT-COMPTE-Q1 et Q2 (A) : la fonction `retirer_import_de_releve` en base (la préparée n° 128). Baissé : ni carte ni geste. */
-export const RETRAIT_D_UN_IMPORT_PREVU: boolean = false
+/** IMPORT-COMPTE-Q1 et Q2 (A) : la fonction `retirer_import_de_releve` en base (la n° 128, 348). Baissé : ni carte ni geste. */
+export const RETRAIT_D_UN_IMPORT_PREVU: boolean = true
 
 /** La table de la migration : la trace des imports retirés, au plan de sauvegarde derrière le même drapeau (sauvegarde.ts). */
 export const TABLES_DU_RETRAIT_D_UN_IMPORT = ['retraits_d_imports_de_releve'] as const

@@ -208,7 +208,11 @@ const ATTENDUES = {
   // Et le 12/12/2026 (relecture adverse des préalables) : le champ `exerciceDeLaCible` entre dans les préalables dont les éléments
   // comptés sont d'un autre exercice (le bouton de l'onglet y règle l'en-tête). Ce champ retiré du rendu, l'empreinte d'avant
   // revient à l'octet (62cba188…) : rien d'autre n'a changé.
-  prealables: '9777df299f9716bd14231c579a9dc505efeaa7fda9eb8dbf9f2bc8b26016523b',
+  // Et le 29/12/2026 (`SOLDE_D_OUVERTURE_PREVU` levé, la n° 69 en production) : le second compte du banc, ouvert au 01/01/2026 sur un
+  // relevé parti de 10 000 €, n'a pas son solde d'ouverture écrit — `soldes-d-ouverture-a-reprendre` entre, bloquant, et
+  // `ouverture-sans-reprise` ne nomme plus que le compte principal (le second a désormais son remède). Le drapeau rebaissé,
+  // l'empreinte d'avant revient à l'octet (9777df29…) : rien d'autre n'a changé.
+  prealables: 'd0135145854c2854ae821c3e963d7dae7207cebf26222063fb7dadc00c7b0f41',
   candidatsPieces: 'd17f190725fcb77be61dafac808fca9fc272f2b5194e1b20c1a401603b3de081',
   planAutomatique: '7848021bda2a831f466150029dd79a722cf5a34507448199ffbdf3de56bd0227',
   // Relevée de nouveau le 02/12/2026 : le centime d'écart se compte en centimes entiers (`aUnCentimePres`), et non plus en

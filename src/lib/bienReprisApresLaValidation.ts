@@ -6,7 +6,7 @@ import type { Immobilisation } from './types'
 
 // UN BIEN D'AVANT LA REPRISE, OUBLIÉ, INSCRIT APRÈS LA VALIDATION (BIENREPRIS2-Q1 (B), réponse du cabinet du 27/12/2026 : « admettre
 // un bien repris dont le cumul est repris au dernier 31 décembre validé, sans rien changer à l'exercice figé »). Le jumeau, à
-// l'écran, de la préparée n° 142 `bien_repris_apres_la_validation` (supabase/preparees/20261228100000_…) : la base n'inscrit ce bien
+// l'écran, de la préparée n° 142 `bien_repris_apres_la_validation` (supabase/schema/20261228100000_…, en production depuis le 29/12/2026, 347) : la base n'inscrit ce bien
 // que sans pièce, acquis avant l'ouverture, son cumul arrêté au 31 décembre du dernier exercice validé — la frontière —, et
 // `cumul_repris_apres_la_validation` dit ce cas en un seul endroit, que `cumulReprisApresLaValidation` (lib/amortissements.ts) redit.
 // Ce module porte ce que le formulaire « Ajouter un bien repris » en dit avant le clic et ce qu'il écrit ; les moteurs lisent la

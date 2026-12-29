@@ -1,4 +1,4 @@
--- RETOUR DE 20261226120000_retrait_d_un_import_de_releve (IMPORT-COMPTE-Q1 et Q2, RETRAITIMPORT-Q6 (A), la préparée n° 128) — À COLLER, et seulement
+-- RETOUR DE 20261226120000_retrait_d_un_import_de_releve (IMPORT-COMPTE-Q1 et Q2, RETRAITIMPORT-Q6 (A), la n° 128, en production depuis le 29/12/2026, 348, collée) — À COLLER, et seulement
 -- sur l'accord du cabinet : il DÉTRUIT la fonction `retirer_import_de_releve`, la trace des imports retirés (sa table, ses lignes, ses
 -- policies, sa garde, sa porte, sa restrictive si elle y est) et la fonction de sa garde. Ce qu'il rend : la base d'avant, où ni le
 -- contrôle d'un relevé importé sous le mauvais compte, ni les mouvements d'un relevé importé sans ses soldes, ne se retirent par un

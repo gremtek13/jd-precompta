@@ -101,7 +101,7 @@ describe('le drapeau levé : la sortie d’un bien oublié à la reprise se comp
 
 // LA PRÉPARÉE QUE CES MOTEURS REDISENT : les deux corps qui composent ou jugent la sortie posent la même exception au refus d'hier.
 describe('la préparée n° 142, confrontée', () => {
-  const PREPAREE = readFileSync('supabase/preparees/20261228100000_bien_repris_apres_la_validation.sql', 'utf8').replace(/\s+/g, ' ')
+  const PREPAREE = readFileSync('supabase/schema/20261228100000_bien_repris_apres_la_validation.sql', 'utf8').replace(/\s+/g, ' ')
   it('`ecrire_sortie_d_immobilisation` et `garder_sorties_a_la_validation` lèvent le refus du cumul sous `cumul_repris_apres_la_validation`', () => {
     const exception = 'and (v_ouverture is null or v_immo.cumul_repris_au <> make_date(extract(year from v_ouverture)::integer - 1, 12, 31)) '
       + 'and not public.cumul_repris_apres_la_validation(v_dossier, v_immo.cumul_repris_au) then'

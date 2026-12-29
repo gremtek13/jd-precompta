@@ -1,4 +1,4 @@
--- LE RETOUR DE bien_repris_apres_la_validation (BIENREPRIS2-Q1 (B), la préparée n° 142) : les quatre corps d'hier, à leur
+-- LE RETOUR DE bien_repris_apres_la_validation (BIENREPRIS2-Q1 (B), la n° 142, en production depuis le 29/12/2026, 347, collée) : les quatre corps d'hier, à leur
 -- empreinte (garder_bien_valide 2b46434a…, ecrire_dotation_amortissement 8e0d58fa…, ecrire_sortie_d_immobilisation 208e4aed…,
 -- garder_sorties_a_la_validation 803c3449…), et le retrait de la fonction du cas. À COLLER, dans une transaction : deux corps
 -- d'hier retirent des lignes, et il supprime une fonction.

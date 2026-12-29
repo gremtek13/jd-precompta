@@ -343,6 +343,9 @@ create table public.immobilisations (
 -- `ecritures_des_sorties` (conception 63, SORTIE3 : la colonne `sortie_id`, sa clé en cascade, trois contraintes, son index) :
 -- l'écriture de la sortie d'un bien ne porte aucune autre source. Ses déclencheurs (la citation tenue dans son dossier, les lignes
 -- réservées à `ecrire_sortie_d_immobilisation`) vivent dans cette migration-là.
+-- PUIS LE 29/12/2026, après `solde_d_ouverture_d_un_compte_ajoute` (la n° 69, 349 ; BANQUE-NEUF-Q1 (A) : la colonne
+-- `compte_bancaire_ajoute_id`, sa clé vers `comptes_bancaires`, quatre contraintes, son index) : l'écriture du solde d'ouverture
+-- d'un compte ajouté ne porte aucune autre source. Ses déclencheurs vivent dans cette migration-là.
 create table public.ecritures_brouillon (
   id uuid default gen_random_uuid() not null,
   dossier_id uuid not null,
@@ -378,7 +381,9 @@ create table public.ecritures_brouillon (
   ecriture_libre_id uuid,
   ouverture_compte_bancaire_id uuid,
   sortie_id uuid,
+  compte_bancaire_ajoute_id uuid,
   constraint ecritures_brouillon_pkey PRIMARY KEY (id),
+  constraint ecritures_brouillon_compte_bancaire_ajoute FOREIGN KEY (compte_bancaire_ajoute_id) REFERENCES comptes_bancaires(id),
   constraint ecritures_brouillon_cotisation_id_fkey FOREIGN KEY (cotisation_id) REFERENCES cotisations_declarees(id) ON DELETE CASCADE,
   constraint ecritures_brouillon_declaration_tva_id_fkey FOREIGN KEY (declaration_tva_id) REFERENCES declarations_tva(id),
   constraint ecritures_brouillon_dossier_id_fkey FOREIGN KEY (dossier_id) REFERENCES dossiers(id) ON DELETE CASCADE,
@@ -402,12 +407,16 @@ create table public.ecritures_brouillon (
   constraint ecritures_brouillon_forfait_sans_piece_ni_mouvement CHECK (((vehicule_id IS NULL) OR ((piece_id IS NULL) AND (ligne_bancaire_id IS NULL) AND (immobilisation_id IS NULL)))),
   constraint ecritures_brouillon_libre_hors_de_l_ouverture CHECK (((ecriture_libre_id IS NULL) OR (ouverture_compte_bancaire_id IS NULL))),
   constraint ecritures_brouillon_libre_hors_des_sorties CHECK (((ecriture_libre_id IS NULL) OR (sortie_id IS NULL))),
+  constraint ecritures_brouillon_libre_hors_du_solde_d_ouverture CHECK (((ecriture_libre_id IS NULL) OR (compte_bancaire_ajoute_id IS NULL))),
   constraint ecritures_brouillon_libre_sans_autre_source CHECK (((ecriture_libre_id IS NULL) OR (num_nonnulls(piece_id, ligne_bancaire_id, immobilisation_id, vehicule_id, declaration_tva_id, cotisation_id, encaissement_id, facture_id, operation_caisse_id) = 0))),
   constraint ecritures_brouillon_liquidation_sans_autre_source CHECK (((declaration_tva_id IS NULL) OR ((piece_id IS NULL) AND (ligne_bancaire_id IS NULL) AND (immobilisation_id IS NULL) AND (vehicule_id IS NULL)))),
   constraint ecritures_brouillon_montant_positif CHECK ((montant > (0)::numeric)),
   constraint ecritures_brouillon_ouverture_eclatee CHECK (((ouverture_compte_bancaire_id IS NULL) OR ((num_nonnulls(piece_id, ligne_bancaire_id, immobilisation_id, vehicule_id, declaration_tva_id, cotisation_id, encaissement_id, facture_id, operation_caisse_id) = 0) AND (EXTRACT(month FROM date) = (1)::numeric) AND (EXTRACT(day FROM date) = (1)::numeric)))),
+  constraint ecritures_brouillon_ouverture_hors_du_solde_d_ouverture CHECK (((ouverture_compte_bancaire_id IS NULL) OR (compte_bancaire_ajoute_id IS NULL))),
   constraint ecritures_brouillon_sens_check CHECK ((sens = ANY (ARRAY['debit'::text, 'credit'::text]))),
+  constraint ecritures_brouillon_solde_d_ouverture_sans_autre_source CHECK (((compte_bancaire_ajoute_id IS NULL) OR (num_nonnulls(piece_id, ligne_bancaire_id, immobilisation_id, vehicule_id, declaration_tva_id, cotisation_id, encaissement_id, facture_id, operation_caisse_id) = 0))),
   constraint ecritures_brouillon_sortie_hors_de_l_ouverture CHECK (((sortie_id IS NULL) OR (ouverture_compte_bancaire_id IS NULL))),
+  constraint ecritures_brouillon_sortie_hors_du_solde_d_ouverture CHECK (((sortie_id IS NULL) OR (compte_bancaire_ajoute_id IS NULL))),
   constraint ecritures_brouillon_sortie_sans_autre_source CHECK (((sortie_id IS NULL) OR (num_nonnulls(piece_id, ligne_bancaire_id, immobilisation_id, vehicule_id, declaration_tva_id, cotisation_id, encaissement_id, facture_id, operation_caisse_id) = 0))),
   constraint ecritures_brouillon_statut_check CHECK ((statut = ANY (ARRAY['proposee'::text, 'validee'::text]))),
   constraint ecritures_brouillon_validation_complete CHECK ((((statut = 'proposee'::text) AND (valide_le IS NULL) AND (journal_code IS NULL) AND (numero_ecriture IS NULL) AND (piece_ref IS NULL) AND (piece_date IS NULL) AND (compte_lib IS NULL) AND (comp_aux_num IS NULL) AND (comp_aux_lib IS NULL)) OR ((statut = 'validee'::text) AND (valide_le IS NOT NULL) AND (journal_code = ANY (ARRAY['AC'::text, 'VE'::text, 'BQ'::text, 'OD'::text])) AND (numero_ecriture >= 1) AND (btrim(piece_ref) <> ''::text) AND (piece_date IS NOT NULL) AND (btrim(compte_lib) <> ''::text) AND ((comp_aux_num IS NULL) = (comp_aux_lib IS NULL)) AND ((comp_aux_num IS NULL) OR ((btrim(comp_aux_num) <> ''::text) AND (btrim(comp_aux_lib) <> ''::text))))))
@@ -436,6 +445,7 @@ CREATE INDEX ecritures_brouillon_facture_id_idx ON public.ecritures_brouillon US
 CREATE INDEX ecritures_brouillon_ecriture_libre ON public.ecritures_brouillon USING btree (ecriture_libre_id) WHERE (ecriture_libre_id IS NOT NULL);
 CREATE INDEX ecritures_brouillon_ouverture_compte_bancaire_id_idx ON public.ecritures_brouillon USING btree (ouverture_compte_bancaire_id);
 CREATE INDEX ecritures_brouillon_sortie_id_idx ON public.ecritures_brouillon USING btree (sortie_id) WHERE (sortie_id IS NOT NULL);
+CREATE INDEX ecritures_brouillon_compte_bancaire_ajoute_id_idx ON public.ecritures_brouillon USING btree (compte_bancaire_ajoute_id) WHERE (compte_bancaire_ajoute_id IS NOT NULL);
 CREATE INDEX ecritures_brouillon_dossier_date_idx ON public.ecritures_brouillon USING btree (dossier_id, date);
 CREATE INDEX ecritures_brouillon_piece_validee_idx ON public.ecritures_brouillon USING btree (piece_id) WHERE (statut = 'validee'::text);
 

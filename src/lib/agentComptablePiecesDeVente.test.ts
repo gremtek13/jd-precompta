@@ -821,10 +821,11 @@ describe('agent-comptable / bloc PIÈCES DE VENTE (le seul passage vers le modè
     // La préparée 69 (BANQUE-NEUF-Q1, le solde d'ouverture d'un compte ajouté, 22/12/2026) en pose une seconde : AVANT son collage,
     // l'embarquement nomme sa relation (`comptes_bancaires!ecritures_brouillon_ouverture_compte_bancaire(compte)`, le faux PostgREST
     // appris à lire l'indice) et l'assistant est redéployé — sinon PostgREST refuse sa lecture (PGRST201) dès la migration en base.
-    // Ce contrôle tombe le jour où elle entre dans l'export, comme le faux PostgREST (src/test/fonctionsEdge.ts) : un rappel.
+    // La 69 collée le 29/12/2026 (349) est entrée dans l'export : les deux clés y sont, et l'assistant déployé (v81, au commit
+    // ef90c6ae) nommait déjà la relation — sa lecture ne tombe pas sous PGRST201.
     const versLesComptes = (fichiers: Parameters<typeof relationsDuSchema>[0]) => relationsDuSchema(fichiers)
       .filter((r) => r.enfant === 'ecritures_brouillon' && r.parent === 'comptes_bancaires').map((r) => r.colonne).sort()
-    expect(versLesComptes(fichiersDuSchema())).toEqual([deployee.RATTACHEMENT_DE_L_OUVERTURE])
+    expect(versLesComptes(fichiersDuSchema())).toEqual(['compte_bancaire_ajoute_id', deployee.RATTACHEMENT_DE_L_OUVERTURE])
     expect(declarees.filter((r) => r.parent === 'comptes_bancaires').map((r) => r.colonne).sort())
       .toEqual(['compte_bancaire_ajoute_id', deployee.RATTACHEMENT_DE_L_OUVERTURE])
   })

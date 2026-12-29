@@ -2301,5 +2301,25 @@ tableau des préparées et de l'ordre de la chaîne (restent les vingt-quatre de
 commit, leurs états d'avant gardés éprouvés ; aucune jumelle dans les Edge Functions, aucune à redéployer (l'assistant ne lit pas le
 paiement de la dette reprise). Leurs retours restent dans `supabase/preparees/retour/` : celui de la 205 avant celui de la 141 ;
 celui de la 131 avant celui de la 75 ; la 140 et la 131 se collent (le mot de la suppression), la 141 et la 205 par l'outil, chaque
-drapeau baissé d'abord. Pendant ce rangement, la production a reçu la n° 142 `bien_repris_apres_la_validation` (347,
-`20261228100000`, `84f8229a…`, le fichier préparé) : son rangement est à faire.
+drapeau baissé d'abord.
+
+**Collées le même jour, `20261228100000_bien_repris_apres_la_validation` (347, la préparée 142),
+`20261226120000_retrait_d_un_import_de_releve` (348, la 128), `20261224200000_solde_d_ouverture_d_un_compte_ajoute` (349, la 69,
+préparée sous `20261222100000`, prend la version de sa ligne), `20261228192000_reunion_des_echeances_de_cotisation` (350, la 192) et
+`20261228216000_refus_sans_numero_des_reprises` (351, la 216).** Textes inchangés à l'octet : `84f8229a…`, `8409ef85…`, `800b1ac1…`,
+`70125253…`, `125ca202…`. La 128 crée la table `retraits_d_imports_de_releve` (sa policy, sa restrictive, sa porte, sa garde) ; la 69
+ajoute à `ecritures_brouillon` — une table du SOCLE — la colonne `compte_bancaire_ajoute_id`, sa clé vers `comptes_bancaires`,
+quatre contraintes, son index et trois déclencheurs : `socle/1_tables_sans_migration.sql` porte la colonne, la clé et l'index dans
+la forme que le catalogue rend (le socle passe de 87 à 88 instructions ; sans lui, `inventaire.py` voyait une colonne de moins que la
+base). La 142, la 192 et la 216 remplacent des corps. L'ORDRE DES VERSIONS n'est pas celui de l'application (la 69 passe avant la 63,
+la 76 et la 75, la 128 avant la 140) : `rejouer.py` rebâtit l'export dans l'ordre des versions sans qu'aucune garde de tête refuse.
+Relevés en production, en lecture seule, et égaux au dépôt : à 350, l'inventaire, 4 362 objets, `6d9c82533bbb51ead15269af901ff8cc` ;
+à 351, le socle, 88 instructions, `eb9a3f00d725549c715b8c2e68ba3896`, la dérive et l'inventaire (ci-dessous). Sur la copie de la
+réplique portée à 351 dans l'ordre d'application (… 205, puis 142, 128, 69, 192, 216) : les essais des lignes du tableau de chacune
+(dont `bienReprisApresLaValidation`, `retraitDUnImportDeReleve` 84 et 32 sur 32, `soldeDOuvertureDUnCompteAjoute`,
+`reunionDesEcheancesDeCotisation`, `reunionDesEcheancesADeuxSessions`, `refusSansNumeroDesReprises` 17 et 11 sur 11, les essais des
+factures reprises), `restauration.sql`, les balayages et `rls.sql` (1 663 vérifications, 0 en faute, 225 mutations sur 225) justes.
+Elles sortent du tableau des préparées (restent les dix-neuf de la chaîne et e7a). Drapeaux : `REUNION_DES_ECHEANCES_EN_BASE_PREVUE`
+et `REFUS_SANS_NUMERO_DES_REPRISES_EN_BASE` levés au rangement ; `RETRAIT_D_UN_IMPORT_PREVU` et `SOLDE_D_OUVERTURE_PREVU`, avec la
+jumelle de ce dernier dans `agent-comptable` (à redéployer), levés sur la réponse du cabinet ; `BIEN_REPRIS_APRES_LA_VALIDATION_PREVU`
+reste baissé (BIENREPRIS2-migration (A)). Leurs retours restent dans `supabase/preparees/retour/`.

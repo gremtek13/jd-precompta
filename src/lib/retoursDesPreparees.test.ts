@@ -52,7 +52,18 @@ const RANGEES = LES_SORTIES.map((s) => ({
   fichiers: readdirSync(EXPORT).filter((n) => new RegExp(`^\\d{14}_${s.nom}\\.sql$`).test(n)),
 }))
 const SORTIES_RANGEES: PrepareeLue[] = RANGEES.map((r) => ({ no: r.no, apres: r.apres, retour: r.retour, texte: readFileSync(EXPORT + r.fichiers[0], 'utf8') }))
-const AVEC_LES_SORTIES = [...PREPAREES, ...SORTIES_RANGEES]
+// La 69 (le solde d'ouverture d'un compte ajouté) et la 142 (le bien repris après la validation), qui dépendent de la chaîne des sorties
+// (30←69, 50←142), collées le 29/12/2026 (349, 347) et sorties du tableau : elles se relèvent avec elle, sur leurs textes de l'export.
+const QUI_SUIVENT_LES_SORTIES = [
+  { no: '69', nom: 'solde_d_ouverture_d_un_compte_ajoute', retour: '20261222100100_retour_solde_d_ouverture_d_un_compte_ajoute.sql' },
+  { no: '142', nom: 'bien_repris_apres_la_validation', retour: '20261228100100_retour_bien_repris_apres_la_validation.sql' },
+] as const
+const SUIVANTES_RANGEES: PrepareeLue[] = QUI_SUIVENT_LES_SORTIES.map((s) => {
+  const fichiers = readdirSync(EXPORT).filter((n) => new RegExp(`^\\d{14}_${s.nom}\\.sql$`).test(n))
+  expect(fichiers, s.nom).toHaveLength(1)
+  return { no: s.no, apres: [], retour: textePrepare(`retour/${s.retour}`), texte: readFileSync(EXPORT + fichiers[0], 'utf8') }
+})
+const AVEC_LES_SORTIES = [...PREPAREES, ...SORTIES_RANGEES, ...SUIVANTES_RANGEES]
 const DES_SORTIES = (d: Pick<Dependance, 'a' | 'b'>) => LES_SORTIES.some((s) => s.no === d.a || s.no === d.b)
 const RELEVE_DES_SORTIES = dependances(AVEC_LES_SORTIES).filter(DES_SORTIES)
 

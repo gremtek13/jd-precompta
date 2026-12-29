@@ -18,7 +18,7 @@ import {
 // préparée confrontée à celle de `couverture_du_releve` (l'export) sous les seules substitutions déclarées. Puis le jugement, sur
 // le jeu de l'essai (supabase/essais/retraitDUnImportDeReleve.sql) : les mêmes phrases que la base y rend. Données FICTIVES.
 const RACINE = new URL('../../', import.meta.url).pathname
-const PREPAREE = readFileSync(resolve(RACINE, 'supabase/preparees/20261226120000_retrait_d_un_import_de_releve.sql'), 'utf8')
+const PREPAREE = readFileSync(resolve(RACINE, 'supabase/schema/20261226120000_retrait_d_un_import_de_releve.sql'), 'utf8')
 const ESSAI = readFileSync(resolve(RACINE, 'supabase/essais/retraitDUnImportDeReleve.sql'), 'utf8')
 const corps = (texte: string, nom: string) => {
   const m = motifDeDefinition(nom).exec(texte)
@@ -29,8 +29,9 @@ const FONCTION = corps(PREPAREE, 'retirer_import_de_releve')
 const droite = (s: string) => s.replace(/’/g, "'")
 
 describe('le drapeau', () => {
-  it('reste baissé tant que la préparée n’est pas en base', () => {
-    expect(RETRAIT_D_UN_IMPORT_PREVU).toBe(false)
+  it('levé le 29/12/2026, la n° 128 collée et rangée dans l’export (348) ; ses deux états restent éprouvés par les écrans', () => {
+    expect(RETRAIT_D_UN_IMPORT_PREVU).toBe(true)
+    expect(readFileSync(resolve(RACINE, 'supabase/schema/20261226120000_retrait_d_un_import_de_releve.sql'), 'utf8')).toBe(PREPAREE)
   })
 })
 

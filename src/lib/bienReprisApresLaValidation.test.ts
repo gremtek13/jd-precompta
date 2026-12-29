@@ -173,7 +173,7 @@ describe('le formulaire, avant le clic', () => {
 // LA PRÉPARÉE QUE CE MODULE REDIT : la règle du cas, la garde et les mots, confrontés au texte du dépôt (le jumeau ne recopie
 // aucune règle qui ne soit en base).
 describe('la préparée n° 142, confrontée', () => {
-  const PREPAREE = readFileSync('supabase/preparees/20261228100000_bien_repris_apres_la_validation.sql', 'utf8')
+  const PREPAREE = readFileSync('supabase/schema/20261228100000_bien_repris_apres_la_validation.sql', 'utf8')
   // Le corps posé : la fonction neuve s'écrit `create function … $fonction$`, les remplacées comme `pg_get_functiondef` les rend.
   const corps = (nom: string) => {
     const debut = PREPAREE.search(new RegExp(`(create|CREATE OR REPLACE) FUNCTION public\\.${nom}\\(`, 'i'))

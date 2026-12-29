@@ -13,6 +13,7 @@ import {
   refusDeLaCitationPourLaPieceRecue,
 } from './recuParLaPieceCitee'
 import { REFUS_CITER } from './pieceDUneFactureReprise'
+import { laRepriseDansSesRefusALaBase } from './factureRepriseSansSonNumero'
 import { CLES_DE_LA_REPRISE, CLES_DE_LA_REPRISE_AVEC_SA_PIECE, repriseDeLaFactureRendue } from './reprisesAuClient'
 import { definitionsSql, derniereDefinitionSql, fichiersDuSchema } from '../test/schema'
 import { messagesSql } from '../test/raiseSql'
@@ -68,7 +69,8 @@ describe('A8Q5Q3-Q2 — la migration, son retour et le module', () => {
     expect(REFUS_ENREGISTREMENT_AVEC_LA_PIECE_CITEE[rang + 1].cle).toBe('plafond_reprise')
     expect(codesSql(sql)[rang]).toBe('22023')
     // Celle d'hier — la dernière de l'export hors de la migration — porte les refus d'A8b, sans le neuf.
-    const hier = derniereDefinitionSql('enregistrer_encaissement', (f) => !/\d{14}_recu_par_la_piece_citee\.sql$/.test(f.chemin))
+    // (et d'avant la n° 216, qui ne nomme plus la reprise par son numéro, refusSansNumeroDesReprises.test.ts).
+    const hier = derniereDefinitionSql('enregistrer_encaissement', (f) => !/\d{14}_(?:recu_par_la_piece_citee|refus_sans_numero_des_reprises)\.sql$/.test(f.chemin))
     expect(messagesSql(hier)).toEqual(REFUS_ENREGISTREMENT_DES_REPRISES.map((r) => r.modele))
   })
 
@@ -243,7 +245,8 @@ describe('A8Q5Q3-Q2 — les plafonds jugés avant le clic, comme la base', () =>
   it('deux taux, la pièce a reçu plus que le déclaré : le refus neuf, juste avant le plafond, sans nom ni montant', () => {
     const r = juger(contexte(true, reprise(true, 0, 3000)), saisie(10))
     expect(r?.cle).toBe('reprise_piece_plusieurs_taux')
-    expect(r?.message).toBe(REFUS_ENCAISSEMENT_DE_LA_PIECE_CITEE[0].modele.replace('%', 'R-Q2-1'))
+    // La reprise nommée selon la base : son numéro hier, sa date et son TTC sous la n° 216 (en production depuis le 29/12/2026).
+    expect(r?.message).toBe(REFUS_ENCAISSEMENT_DE_LA_PIECE_CITEE[0].modele.replace('%', laRepriseDansSesRefusALaBase(facture(true))))
     // Une répartition qui ne fait pas le montant se dit d'abord (son rang précède).
     expect(juger(contexte(true, reprise(true, 0, 3000)), { ...saisie(10), repartition: [{ taux: 20, montant: 9 }] })?.cle).toBe('repartition_somme')
     expect(recuARepartirEntreLesTaux(reprise(true, 0, 3000), 2)).toBe(true)

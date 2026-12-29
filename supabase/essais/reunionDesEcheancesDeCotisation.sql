@@ -1,5 +1,5 @@
 -- LA RÉUNION DE DEUX ÉCHÉANCES DE COTISATION, D'UN SEUL TENANT (COURSES3-Q1 (A) ; la préparée n° 192
--- `reunion_des_echeances_de_cotisation`, supabase/preparees/20261228192000_reunion_des_echeances_de_cotisation.sql, PAS APPLIQUÉE ;
+-- `reunion_des_echeances_de_cotisation`, supabase/schema/20261228192000_reunion_des_echeances_de_cotisation.sql, en production depuis le 29/12/2026, 350 ;
 -- son retour : supabase/preparees/retour/). À rejouer après toute migration qui touche `cotisations_declarees`, ses gardes, le gel de
 -- la validation ou la fonction. SANS LA MIGRATION (la fonction absente), il se dit EN ATTENTE. La course à deux sessions se joue à
 -- part (reunionDesEcheancesADeuxSessions.sql).

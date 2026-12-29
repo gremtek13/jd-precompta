@@ -62,19 +62,20 @@ export const REFUS_QUI_NOMMENT_LA_FACTURE_REPRISE = [
   { fonction: 'garder_piece_d_une_facture_reprise', cle: 'changement', rang: 1 },
 ] as const
 
-// LES ONZE AUTRES REFUS QUI NOMMENT UNE FACTURE REPRISE (PATIENTSQL-Q5 (A) ; la préparée n° 216 `refus_sans_numero_des_reprises`,
-// PAS APPLIQUÉE, indépendante de la n° 205 : supabase/preparees/20261228216000_refus_sans_numero_des_reprises.sql). Hors de la
+// LES ONZE AUTRES REFUS QUI NOMMENT UNE FACTURE REPRISE (PATIENTSQL-Q5 (A) ; la n° 216 `refus_sans_numero_des_reprises`,
+// indépendante de la n° 205, en production depuis le 29/12/2026, 351, collée : supabase/schema/20261228216000_refus_sans_numero_des_reprises.sql). Hors de la
 // n° 205, onze refus de quatre fonctions citaient encore le numéro de la reprise : la garde des factures reprises (deux), celle de
 // leurs lignes (deux), le retrait d'un import de factures (quatre, dont l'avoir repris d'un autre import qui la crédite, nommé de
 // même), l'encaissement (trois). Sous la n° 216, ils la nomment de même, par sa date d'émission et son montant TTC ; l'avoir et la
 // facture DE L'APPLICATION que deux refus du retrait citent gardent leur numéro (la série du dossier, que la base pose).
 //
-// SON DRAPEAU, BAISSÉ tant que la préparée n'est pas en base (refusSansNumeroDesReprises.test.ts le confronte à l'export) : des
+// SON DRAPEAU, LEVÉ le 29/12/2026 au rangement (REFUSSANSREPRISE2-migration (A) ; refusSansNumeroDesReprises.test.ts le confronte à
+// l'export, ses deux états éprouvés) : des
 // onze, l'écran redit les trois de l'encaissement (encaissementsFactures.ts : la reprise qui mêle biens et services, l'encaissement
 // daté d'avant la reprise, la pièce citée qui a reçu à plusieurs taux) ; il y met ce que `laRepriseDansSesRefus` dit de la facture
 // selon le drapeau, son numéro baissé, comme hier. Les huit autres, aucun écran ne les redit : la garde refuse ce que l'écran ne
 // tente pas, et le refus du retrait s'affiche tel que la base le rend.
-export const REFUS_SANS_NUMERO_DES_REPRISES_EN_BASE: boolean = false
+export const REFUS_SANS_NUMERO_DES_REPRISES_EN_BASE: boolean = true
 
 /** Ce que ces onze refus lisent d'une facture reprise : son numéro hier (nul seulement d'un brouillon, que la base écrit
  *  « <NULL> »), sa date d'émission et son montant TTC sous la n° 216. */

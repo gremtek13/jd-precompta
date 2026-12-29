@@ -137,11 +137,14 @@ const consigneDe = (x: Rendu) => {
 // million) : les rendus de la source d'avant et de la neuve, mis côte à côte, ne diffèrent que dans deux scénarios, le plafond de
 // blocage atteint (« 1,20 $ » devenu « 1,32 $ ») et le plafond d'alerte franchi (`cout_mois_usd` 1.2 devenu 1.32), le même
 // décompte au tarif neuf ; les consignes, inchangées. bf5ee241… et eb745d84… avant.
+// Les quatre relevées de nouveau le 29/12/2026 (`SOLDE_D_OUVERTURE_PREVU` levé, la n° 69 en production) : la consigne et la description
+// de `lister_ecritures` disent désormais la ligne du solde d'ouverture d'un compte ajouté, et la lecture demande sa colonne ; le drapeau
+// de l'assistant rebaissé, les quatre empreintes d'avant reviennent à l'identique (8c04dab8…, 8b7cd3bf…, 99923fc7…, ae09141c…).
 const EMPREINTES = {
-  bnc: '8c04dab8b8fd619f14a2a486af749439d2c6e23f961bc37df649403a8a2ee6d8',
-  societe: '8b7cd3bf8aa7a4b21c9e4b58d1d412c5beb7934f64eabdb38826889c24fb19a2',
-  consigneBnc: '99923fc792da3e0487c9a465341b5cf76414ce3884d4f50bc2b23b8681722684',
-  consigneSociete: 'ae09141cd4facc848cc64d6957948762c9155fee2e9697cbc3d01cc5923fc330',
+  bnc: '117d20cd9f300ab4e34de50fd4a44ef3353a0fb65ee181442097b82b62493ace',
+  societe: '4b46495c1dd445fc5e796d89c66320725ba66cf8d3906614a874edf71d8f4b9f',
+  consigneBnc: '422a2caa882d21f25779921f57782fce2c66f7fcca8d6ec55dcffaacd5e44727',
+  consigneSociete: '9423dd6f492842024ffeeb7799ad611c8a39c283547899bb1828a66470ffb327',
 }
 
 describe('agent-comptable ferme le dossier dont le plan ne se lit pas, avant toute dépense', () => {

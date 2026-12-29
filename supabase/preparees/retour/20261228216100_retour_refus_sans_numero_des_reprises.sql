@@ -1,5 +1,5 @@
--- LE RETOUR DE LA PRÉPARÉE N° 216 (`refus_sans_numero_des_reprises`, PATIENTSQL-Q5 ;
--- supabase/preparees/20261228216000_refus_sans_numero_des_reprises.sql, PAS APPLIQUÉE). À COLLER, dans une transaction, sur
+-- LE RETOUR DE LA N° 216 (`refus_sans_numero_des_reprises`, PATIENTSQL-Q5 ; en production depuis le 29/12/2026, 351, collée :
+-- supabase/schema/20261228216000_refus_sans_numero_des_reprises.sql). À COLLER, dans une transaction, sur
 -- l'accord du cabinet (le corps rendu de `retirer_import` retire des lignes, et le mot de la suppression retient l'outil) : il
 -- rend aux quatre fonctions leurs corps de production d'avant elle, à l'octet — ni table, ni colonne, ni donnée, ni policy, ni
 -- droit. C'est un RELÂCHEMENT : onze refus nomment de nouveau la facture reprise par son numéro, à l'appelant et au journal de

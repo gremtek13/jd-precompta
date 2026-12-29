@@ -748,8 +748,8 @@ const ECRANS: Ecran[] = [
 // Les fichiers qui parlent à la base sans RIEN lire au montage : ils lisent ou écrivent sur un geste, ou reçoivent leurs
 // données de l'écran qui les ouvre (et qui, lui, est monté ici). Chacun avec sa raison.
 const SANS_LECTURE_AU_MONTAGE: Record<string, string> = {
-  'pages/dossier/RetraitDUnImport.tsx': 'BanqueTab (monté ici) la monte avec le drapeau `RETRAIT_D_UN_IMPORT_PREVU` (baissé, la préparée '
-    + '128 pas appliquée : elle ne rend ni ne lit rien) ; elle ne lit rien au montage — les relevés contrôlés, les mouvements et les '
+  'pages/dossier/RetraitDUnImport.tsx': 'BanqueTab (monté ici) la monte avec le drapeau `RETRAIT_D_UN_IMPORT_PREVU` (levé le 29/12/2026, la n° '
+    + '128 en production ; baissé, elle ne rend ni ne lit rien) ; elle ne lit rien au montage — les relevés contrôlés, les mouvements et les '
     + 'comptes viennent de l’onglet, lus en entier par lui, une lecture partielle n’offrant aucun geste —, ne lit ce qui cite les '
     + 'mouvements d’un relevé qu’au clic, et n’écrit que sur « Retirer cet import », après la confirmation, sous son verrou '
     + '(RetraitDUnImport.test.tsx, et BanqueTab.test.tsx pour le drapeau dans ses deux états)',
@@ -952,7 +952,17 @@ const SANS_LECTURE_AU_MONTAGE: Record<string, string> = {
 
 // LES PHRASES FIXES qui contiennent un mot du vide sans rien affirmer d'une liste : une explication, une consigne. Chacune
 // avec son écran, sa raison et son nombre d'occurrences — un nombre qui change dit que l'écran a changé.
+// La règle du retrait d'un import, telle que la carte « Relevés importés » l'écrit (pages/dossier/RetraitDUnImport.tsx).
+const TEXTE_DE_LA_CARTE_DES_RETRAITS = 'Chaque relevé importé, avec ses soldes ou sans : son fichier, sa période (sans ses soldes, le jour et l’heure de son import, puis les jours de ses mouvements) et ses mouvements. « Retirer cet import » retire ses mouvements, et son contrôle de solde s’il en a un, d’un seul geste ; un fichier du même nom importé plusieurs fois sans ses soldes se retire import par import. Une fois retirés tous les imports d’un nom sous ce compte, le nom du fichier redevient libre, et le même relevé peut s’importer sous le bon compte. Seul se retire un relevé dont aucun mouvement n’est rapproché, classé ou écrit, hors d’un exercice validé, et dont le retrait ne fait pas cesser de tenir un autre relevé du compte.'
 const PHRASES_FIXES: { ecran: string; texte: string; fois: number; raison: string }[] = [
+  {
+    ecran: 'BanqueTab', texte: TEXTE_DE_LA_CARTE_DES_RETRAITS, fois: 1,
+    raison: 'la règle du retrait d’un import, écrite dans la carte « Relevés importés » (sous RETRAIT_D_UN_IMPORT_PREVU, levé le 29/12/2026), pas ce qui a été lu',
+  },
+  {
+    ecran: 'BanqueTab (basculé)', texte: TEXTE_DE_LA_CARTE_DES_RETRAITS, fois: 1,
+    raison: 'la règle du retrait d’un import, écrite dans la carte « Relevés importés » (sous RETRAIT_D_UN_IMPORT_PREVU, levé le 29/12/2026), pas ce qui a été lu',
+  },
   {
     ecran: 'AccesTab', texte: ceQueDitLaCaseComptes(), fois: 1,
     raison: 'ce que la case « Comptes » ouvre (sous SITUATIONS_PUBLIEES_EXPORTEES, levé le 07/11/2026), pas ce qui a été lu',

@@ -2,7 +2,7 @@ import type { CotisationDeclaree } from './types'
 import { changeeDepuisSaLecture, type ValeursDeLEcheance } from './gestesDesEcheances'
 
 // « RÉUNIR » D'UN SEUL TENANT, EN BASE (COURSES3-Q1 (A), réponse du cabinet du 27/12/2026 ; la préparée n° 192
-// `reunion_des_echeances_de_cotisation`, supabase/preparees/20261228192000_reunion_des_echeances_de_cotisation.sql, PAS APPLIQUÉE).
+// `reunion_des_echeances_de_cotisation`, supabase/schema/20261228192000_reunion_des_echeances_de_cotisation.sql, en production depuis le 29/12/2026, 350, collée).
 //
 // Hier, « Réunir » (l'onglet Cotisations) écrit en deux requêtes du navigateur : la gardée portée à la somme sur sa version lue, puis
 // l'autre retirée par `supprimer_echeance_cotisation`, qui ne prend aucune version. Rien n'attend : deux réunions simultanées qui
@@ -13,9 +13,10 @@ import { changeeDepuisSaLecture, type ValeursDeLEcheance } from './gestesDesEche
 // somme que l'écran a nommée (`valeursReunies`) confrontée à celle qu'elle recompose ; puis la gardée écrite et l'autre retirée.
 // Plus de réunion « inachevée » : tout est fait, ou rien.
 //
-// LE DRAPEAU BAISSÉ, l'onglet fait comme hier, à l'octet. LEVÉ — le jour où la préparée est collée, dans le même commit —, « Réunir »
+// LE DRAPEAU BAISSÉ, l'onglet fait comme hier, à l'octet. LEVÉ le 29/12/2026 — la n° 192 collée par le cabinet (350, sous
+// 20261228192000 : supabase/schema/20261228192000_reunion_des_echeances_de_cotisation.sql), COURSES3-migration (A) —, « Réunir »
 // n'appelle plus que la fonction ; une réponse perdue se tranche par la relecture des deux échéances (`issueDeLaReunionCoupee`).
-export const REUNION_DES_ECHEANCES_EN_BASE_PREVUE: boolean = false
+export const REUNION_DES_ECHEANCES_EN_BASE_PREVUE: boolean = true
 
 /** La fonction de la préparée 192. */
 export const FONCTION_DE_LA_REUNION = 'reunir_echeances_de_cotisation'

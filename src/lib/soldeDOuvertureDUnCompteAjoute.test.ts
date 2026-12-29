@@ -14,9 +14,11 @@ import { contientSql, definitionsSql } from '../test/schema'
 // (supabase/essais/soldeDOuvertureDUnCompteAjoute.sql) — les mêmes comptes, le même relevé, les mêmes lignes et les mêmes refus,
 // chaque message de l'essai cherché dans son texte.
 
+// Préparée sous 20261222100000, collée le 29/12/2026 (349) sous la version de sa ligne d'historique, 20261224200000.
 const NOM = '20261222100000_solde_d_ouverture_d_un_compte_ajoute.sql'
-const DANS_LE_SCHEMA = readdirSync('supabase/schema').includes(NOM)
-const MIGRATION = readFileSync(DANS_LE_SCHEMA ? `supabase/schema/${NOM}` : `supabase/preparees/${NOM}`, 'utf8')
+const RANGEE = '20261224200000_solde_d_ouverture_d_un_compte_ajoute.sql'
+const DANS_LE_SCHEMA = readdirSync('supabase/schema').includes(RANGEE)
+const MIGRATION = readFileSync(DANS_LE_SCHEMA ? `supabase/schema/${RANGEE}` : `supabase/preparees/${NOM}`, 'utf8')
 const ESSAI = readFileSync('supabase/essais/soldeDOuvertureDUnCompteAjoute.sql', 'utf8')
 const enSql = (texte: string) => texte.replace(/'/g, "''")
 const corps = (nom: string) => {

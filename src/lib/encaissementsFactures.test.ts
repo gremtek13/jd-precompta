@@ -417,7 +417,9 @@ describe('les refus de la base, tels que la migration les écrit', () => {
   })
 
   it('les valeurs des messages sont écrites comme le module les écrit', () => {
-    const sql = derniereDefinitionSql('enregistrer_encaissement')
+    // Avant la n° 216 (`refus_sans_numero_des_reprises`, 351), qui ne change que la valeur nommant la reprise dans trois refus :
+    // refusSansNumeroDesReprises.test.ts confronte la sienne, et le module la redit sous son drapeau.
+    const sql = derniereDefinitionSql('enregistrer_encaissement', (f) => !/\d{14}_refus_sans_numero_des_reprises\.sql$/.test(f.chemin))
     const MONTANT = (x: string) => `replace(to_char(${x}, 'FM999999999990.00'), '.', ',')`
     const TAUX = (x: string) => `replace(trim_scale(${x})::text, '.', ',')`
     const attendus: Record<string, string[]> = {

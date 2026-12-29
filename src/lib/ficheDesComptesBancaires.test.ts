@@ -256,7 +256,7 @@ describe('MCB6-Q1 : retirer un compte créé par erreur, seulement quand la base
     // Après l'ouverture éclatée, dans l'ordre où la base juge (les deux clés, à la fin de l'instruction) ; avant le principal présent.
     expect(retraitDuCompte(SECOND, [PRINCIPAL, SECOND], { ...VIDE, ouvertures: 1, soldesDOuverture: 1 })).toEqual({ offert: false, raison: RAISON_OUVERTURE_ECLATEE('Compte pro 2') })
     expect(retraitDuCompte(PRINCIPAL, [PRINCIPAL, SECOND], { ...VIDE, soldesDOuverture: 1 })).toEqual({ offert: false, raison: RAISON_SOLDE_D_OUVERTURE('Compte principal') })
-    const p69 = readFileSync('supabase/preparees/20261222100000_solde_d_ouverture_d_un_compte_ajoute.sql', 'utf8')
+    const p69 = readFileSync('supabase/schema/20261224200000_solde_d_ouverture_d_un_compte_ajoute.sql', 'utf8')
     expect(p69).toContain('constraint ecritures_brouillon_compte_bancaire_ajoute references public.comptes_bancaires (id);')
     expect(readFileSync('src/lib/sauvegarde.ts', 'utf8'))
       .toContain("{ enfant: 'ecritures_brouillon', parent: 'comptes_bancaires', colonne: 'compte_bancaire_ajoute_id', aLaSuppression: 'bloque' }")
