@@ -1,5 +1,6 @@
 import { REFUS_AVOIR_D_UNE_REPRISE } from './encaissementsDesReprises'
 import { remplirModele } from './encaissementsFactures'
+import { REFUS_SANS_NUMERO_DES_AVOIRS_DE_REPRISE_EN_BASE, lAvoirDeRepriseDansSesRefus } from './factureRepriseSansSonNumero'
 import { estUneFactureReprise } from './facturesReprises'
 import { formatDate } from './format'
 import { numeroDuModele } from './numerotationContinue'
@@ -83,17 +84,24 @@ const [MIXTE, AVANT_LA_REPRISE] = REFUS_AVOIR_D_UNE_REPRISE
  * reprise. Null pour toute autre facture.
  */
 export function refusDeLaReprise(
-  origine: OrigineDeLAvoir & { readonly nature_operation: string | null },
+  origine: OrigineDeLAvoir & {
+    readonly nature_operation: string | null
+    readonly date_emission: string
+    readonly montant_ttc: number | null
+  },
   dateEmission: string,
   lecture: LectureDeLaRepriseDeLOrigine | null,
 ): string | null {
   if (!estUneFactureReprise(origine)) return null
-  if (origine.nature_operation === 'mixte') return remplirModele(MIXTE.modele, [origine.numero ?? ''])
+  // La facture reprise, nommée dans ces deux refus comme la base la nomme : son numéro hier ; sa date d'émission et son montant TTC
+  // sous la préparée n° 217 (PATIENTSQL-Q6 (A), lib/factureRepriseSansSonNumero.ts, son drapeau).
+  const nommee = () => lAvoirDeRepriseDansSesRefus(origine, REFUS_SANS_NUMERO_DES_AVOIRS_DE_REPRISE_EN_BASE)
+  if (origine.nature_operation === 'mixte') return remplirModele(MIXTE.modele, [nommee()])
   const retenue = retenueDeLaReprise(origine, lecture)
   if (retenue !== null || lecture?.etat !== 'lue') return retenue ?? RETENUE_REPRISE_EN_LECTURE
   // La base : `v_reprise is null or v_date_emission < v_reprise` ; `to_char` d'une date nulle ne dit rien.
   if (lecture.repriseLe === null || dateEmission < lecture.repriseLe) {
-    return remplirModele(AVANT_LA_REPRISE.modele, [origine.numero ?? '', lecture.repriseLe === null ? '' : formatDate(lecture.repriseLe)])
+    return remplirModele(AVANT_LA_REPRISE.modele, [nommee(), lecture.repriseLe === null ? '' : formatDate(lecture.repriseLe)])
   }
   return null
 }

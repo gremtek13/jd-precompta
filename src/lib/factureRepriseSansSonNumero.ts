@@ -1,3 +1,4 @@
+import { montantsAuFormatDeLApplication } from './montantsDesRefus'
 import { laPieceSansNomDeFichier } from './pieceSansNomDeFichier'
 
 // LA FACTURE REPRISE NOMMÉE SANS SON NUMÉRO, DANS LES REFUS DE LA BASE (PATIENTSQL-Q3 (A) ; la préparée n° 205
@@ -112,4 +113,36 @@ export const REFUS_DES_REPRISES_QUI_LES_NOMMENT = [
   { fonction: 'enregistrer_encaissement', cle: 'reprise_mixte', rangs: [0] },
   { fonction: 'enregistrer_encaissement', cle: 'avant_la_reprise', rangs: [0] },
   { fonction: 'enregistrer_encaissement', cle: 'reprise_piece_plusieurs_taux', rangs: [0] },
+] as const
+
+// LES DEUX REFUS DE L'AVOIR D'UNE FACTURE REPRISE (PATIENTSQL-Q6 (A) ; la préparée n° 217
+// `refus_sans_numero_des_avoirs_de_reprise`, PAS APPLIQUÉE, indépendante des n° 205 et 216 :
+// supabase/preparees/20261229217000_refus_sans_numero_des_avoirs_de_reprise.sql). Hors d'elles, deux refus d'`enregistrer_facture`
+// citaient encore le numéro de la reprise que l'avoir corrige : elle mêle biens et services, et l'avoir se date d'avant la reprise
+// des factures. Sous la n° 217, ils la nomment de même, par sa date d'émission et son montant TTC ; les autres refus de la fonction
+// gardent les leurs (une facture qui peut être une reprise ou de l'application, un acompte, une finale).
+//
+// SON DRAPEAU, BAISSÉ tant que la préparée n'est pas en base (refusSansNumeroDesAvoirsDeReprise.test.ts le confronte à l'export) :
+// la fenêtre d'un avoir redit les deux avant le clic (avoirDUneFactureReprise.ts, `refusDeLaReprise`, pour `refusAvoir` et sa copie
+// de lib/acomptesDesFactures.ts) ; elle y met ce que `lAvoirDeRepriseDansSesRefus` dit de la facture selon le drapeau, son numéro
+// baissé, comme hier.
+export const REFUS_SANS_NUMERO_DES_AVOIRS_DE_REPRISE_EN_BASE: boolean = false
+
+/** Ce que la fenêtre d'un avoir met à la place de la facture reprise dans ces deux refus, selon l'état (sans valeur par défaut) :
+ *  son numéro hier (rien quand il manque, comme l'écran le disait) ; sous la n° 217, sa date et son montant comme la base les
+ *  compose (l'expression de la n° 205), le montant au format de l'application — celui que `messageErreur` donne au refus rendu
+ *  (montantsDesRefus.ts), et celui du refus du plafond qui le suit dans la même fenêtre. */
+export function lAvoirDeRepriseDansSesRefus(facture: RepriseNommeeDansSesRefus, sansNumero: boolean): string {
+  return sansNumero ? montantsAuFormatDeLApplication(laFactureRepriseSansSonNumero(facture)) : (facture.numero ?? '')
+}
+
+/**
+ * Les deux refus que la n° 217 change, dans l'ordre du corps d'`enregistrer_facture` : la fonction, la clé du refus dans le module
+ * qui le redit (encaissementsDesReprises.ts, `REFUS_AVOIR_D_UNE_REPRISE`), et le rang (à partir de 0) parmi ses « % » de ce qui
+ * nomme la facture reprise. refusSansNumeroDesAvoirsDeReprise.test.ts confronte la liste aux corps de la préparée et de la
+ * production.
+ */
+export const REFUS_DES_AVOIRS_DE_REPRISE_QUI_LES_NOMMENT = [
+  { fonction: 'enregistrer_facture', cle: 'avoir_reprise_mixte', rangs: [0] },
+  { fonction: 'enregistrer_facture', cle: 'avoir_avant_la_reprise', rangs: [0] },
 ] as const
