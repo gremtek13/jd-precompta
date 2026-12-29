@@ -570,7 +570,7 @@ describe('les essais de la base, rejoués en production', () => {
     // la fonction dans un schéma jetable, puis retire les dossiers et le schéma, même sur une partie interrompue ; sans la migration,
     // sa seule ligne dit qu'il attend ; il annule sa propre transaction. Son jumeau d'une session, reunionDesEcheancesDeCotisation, se
     // joue en production (ses étapes s'annulent, aucune instruction de suppression).
-    // Un de plus le 28/12/2026 (COURSES3-Q2 (A), la préparée 215 `retrait_d_une_echeance_de_cotisation`) :
+    // Un de plus le 28/12/2026 (COURSES3-Q2 (A), la n° 215 `retrait_d_une_echeance_de_cotisation`, préparée, puis collée le 29/12/2026, 352) :
     // retraitDUneEcheanceADeuxSessions sème, par trois sessions de plus (dblink), des dossiers jetables dans le cabinet de `test`,
     // leurs échéances et un prélèvement, y fait changer, réunir, rapprocher et retirer le chef de cabinet sous la RLS dans des
     // transactions concurrentes, pose deux copies falsifiées de la fonction dans un schéma jetable, puis retire les dossiers et le

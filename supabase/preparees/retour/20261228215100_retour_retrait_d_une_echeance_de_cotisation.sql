@@ -1,4 +1,5 @@
--- RETOUR de la préparée n° 215, `retrait_d_une_echeance_de_cotisation` (COURSES3-Q2 (A) et COURSES3-Q3 (A)) : la fonction
+-- RETOUR de la n° 215, `retrait_d_une_echeance_de_cotisation` (COURSES3-Q2 (A) et COURSES3-Q3 (A) ; en production depuis le
+-- 29/12/2026, 352, collée, rangée dans supabase/schema/) : la fonction
 -- `retirer_echeance_de_cotisation(dossier, échéance, version lue, mouvement lu)` retirée, la base rendue à son état d'avant (aucune
 -- table, aucune donnée, aucune autre fonction ne change : `supprimer_echeance_cotisation`, qu'elle doublait, est restée en place et
 -- reprend le geste « Retirer »).

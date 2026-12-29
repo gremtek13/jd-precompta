@@ -1,5 +1,5 @@
--- LE RETRAIT D'UNE ÉCHÉANCE, À DEUX SESSIONS (COURSES3-Q2 (A) et COURSES3-Q3 (A), la préparée n° 215
--- `retrait_d_une_echeance_de_cotisation`) — SUR UNE RÉPLIQUE SEULEMENT, par psql (`-f`, sans `-1` : le fichier ouvre et ANNULE sa
+-- LE RETRAIT D'UNE ÉCHÉANCE, À DEUX SESSIONS (COURSES3-Q2 (A) et COURSES3-Q3 (A), la n° 215
+-- `retrait_d_une_echeance_de_cotisation`, en production depuis le 29/12/2026, 352) — SUR UNE RÉPLIQUE SEULEMENT, par psql (`-f`, sans `-1` : le fichier ouvre et ANNULE sa
 -- propre transaction, et trois sessions de plus, par dblink, sèment, changent, retirent et effacent des dossiers jetables). Ce que
 -- retraitDUneEcheanceDeCotisation.sql ne joue pas : deux comptes du cabinet qui agissent en même temps sur une même échéance, chacun
 -- sous la RLS du chef du cabinet de `test` (`authenticated`, ses claims) ; B retire par `retirer_echeance_de_cotisation` telle que

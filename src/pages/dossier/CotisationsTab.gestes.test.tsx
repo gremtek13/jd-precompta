@@ -20,7 +20,8 @@ vi.mock('../../lib/reunionDesEcheancesEnBase', async (original) => {
   const module = await original<typeof import('../../lib/reunionDesEcheancesEnBase')>()
   return { ...module, get REUNION_DES_ECHEANCES_EN_BASE_PREVUE() { return drapeauDeLaReunion.leve } }
 })
-// Le drapeau du retrait sur la version lue (COURSES3-Q2, la préparée 215), joué dans ses deux états : baissé par défaut.
+// Le drapeau du retrait sur la version lue (COURSES3-Q2, la n° 215, levé le 29/12/2026, 352), joué dans ses deux états : baissé par
+// défaut, l'état d'hier, levé par les tests qui le disent.
 const drapeauDuRetrait = vi.hoisted(() => ({ leve: false }))
 vi.mock('../../lib/retraitDUneEcheanceEnBase', async (original) => {
   const module = await original<typeof import('../../lib/retraitDUneEcheanceEnBase')>()

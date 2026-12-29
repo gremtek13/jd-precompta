@@ -3,7 +3,7 @@ import { versionLueDeLEcheance } from './reunionDesEcheancesEnBase'
 
 // « RETIRER » UNE ÉCHÉANCE SUR CE QUE L'ÉCRAN A LU, EN BASE — L'ÉCHÉANCE ET LE MOUVEMENT QUI LA PAIE (COURSES3-Q2 (A) et COURSES3-Q3
 // (A), réponses du cabinet du 28/12/2026 ; la préparée n° 215 `retrait_d_une_echeance_de_cotisation`,
-// supabase/preparees/20261228215000_retrait_d_une_echeance_de_cotisation.sql, PAS APPLIQUÉE).
+// supabase/schema/20261228215000_retrait_d_une_echeance_de_cotisation.sql, en production depuis le 29/12/2026, 352, collée).
 //
 // Hier, « Retirer » (l'onglet Cotisations) confirme l'échéance telle que la liste l'a lue (sa date, son appelé, le mouvement qui la
 // paie), relit le seul mouvement qui la paie, puis appelle `supprimer_echeance_cotisation`, qui ne prend que son identifiant : une
@@ -18,13 +18,14 @@ import { versionLueDeLEcheance } from './reunionDesEcheancesEnBase'
 // sinon le retrait d'hier, à l'identique (le mouvement qui la paie remis à traiter et son écriture retirée). Le paiement depuis le
 // compte personnel se juge par la version lue (sa date est l'une des onze colonnes).
 //
-// LE DRAPEAU BAISSÉ, l'onglet fait comme hier, à l'octet. LEVÉ — le jour où la préparée est collée, dans le même commit —, « Retirer »
+// LE DRAPEAU BAISSÉ, l'onglet fait comme hier, à l'octet. LEVÉ le 29/12/2026 — la n° 215 collée par le cabinet (352, sous
+// 20261228215000), COURSES3Q2-migration (A) —, « Retirer »
 // n'appelle plus que la fonction, sans relecture de l'onglet (la base juge sous ses verrous, comme pour la réunion de la 192) ; sur un
 // refus, l'onglet relit la liste et dit la raison de la base (`refusDuRetraitDit`). Sur des paiements lus en partie, l'onglet n'a lu
 // le mouvement d'aucune échéance : il ne retire rien, et le dit à la place du bouton (`retraitSuspenduSurDesPaiementsLusEnPartie`).
 // « Réunir » d'hier (le drapeau de la 192 baissé) garde son appel d'hier : il retire l'autre échéance juste après avoir porté la
 // gardée à la somme sur sa version lue, une seconde requête que la 192 remplace.
-export const RETRAIT_D_UNE_ECHEANCE_EN_BASE_PREVU: boolean = false
+export const RETRAIT_D_UNE_ECHEANCE_EN_BASE_PREVU: boolean = true
 
 /** La fonction de la préparée 215. */
 export const FONCTION_DU_RETRAIT = 'retirer_echeance_de_cotisation'

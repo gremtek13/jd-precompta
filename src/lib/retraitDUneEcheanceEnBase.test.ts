@@ -18,7 +18,7 @@ import type { CotisationDeclaree } from './types'
 // les essais et la base disent donc la même chose.
 const RACINE = new URL('../../', import.meta.url)
 const lire = (chemin: string) => readFileSync(new URL(chemin, RACINE), 'utf8')
-const PREPAREE = lire('supabase/preparees/20261228215000_retrait_d_une_echeance_de_cotisation.sql')
+const PREPAREE = lire('supabase/schema/20261228215000_retrait_d_une_echeance_de_cotisation.sql')
 const RETOUR = lire('supabase/preparees/retour/20261228215100_retour_retrait_d_une_echeance_de_cotisation.sql')
 const REUNION = lire('supabase/schema/20261228192000_reunion_des_echeances_de_cotisation.sql')
 const ESSAI = lire('supabase/essais/retraitDUneEcheanceDeCotisation.sql')
@@ -48,9 +48,10 @@ const echeance = (o: Partial<CotisationDeclaree> = {}): CotisationDeclaree => ({
 })
 
 describe('le drapeau et la préparée', () => {
-  it('le drapeau est baissé, et la préparée n’est pas dans l’export (pas appliquée)', () => {
-    expect(RETRAIT_D_UNE_ECHEANCE_EN_BASE_PREVU).toBe(false)
-    expect(readdirSync(new URL('supabase/schema/', RACINE)).some((f) => f.includes('retrait_d_une_echeance_de_cotisation'))).toBe(false)
+  it('le drapeau est levé, et la migration rangée dans l’export (la n° 215, collée le 29/12/2026, 352)', () => {
+    expect(RETRAIT_D_UNE_ECHEANCE_EN_BASE_PREVU).toBe(true)
+    expect(readdirSync(new URL('supabase/schema/', RACINE)).filter((f) => f.includes('retrait_d_une_echeance_de_cotisation'))).toEqual(['20261228215000_retrait_d_une_echeance_de_cotisation.sql'])
+    expect(readdirSync(new URL('supabase/preparees/', RACINE)).some((f) => f.includes('retrait_d_une_echeance_de_cotisation'))).toBe(false)
     expect(PREPAREE).toContain(
       `create function public.${FONCTION_DU_RETRAIT}(p_dossier_id uuid, p_cotisation_id uuid, p_lue jsonb, p_mouvement_lu uuid)\n`)
     // Le mouvement lu sans valeur par défaut : un appel qui l'omet ne trouve pas la fonction, jamais lu « aucun ».

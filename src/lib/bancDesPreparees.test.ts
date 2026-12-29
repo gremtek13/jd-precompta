@@ -107,7 +107,8 @@ describe('le tableau du banc des migrations préparées', () => {
     // 20261226140000 et 20261226131000), 141 et 205 par l'outil le même jour (345 et 346, sous 20261229133746 et
     // 20261229133925), retirées du tableau et de la chaîne : restent les vingt-quatre de la chaîne et e7a.
     // Puis 142, 128, 69 (sous 20261224200000), 192 et 216 collées le même jour (347 à 351), retirées du tableau et de la chaîne :
-    // restent les dix-neuf de la chaîne et e7a.
+    // restent les dix-neuf de la chaîne et e7a. Puis 215 collée le même jour (352), retirée du tableau et de la chaîne :
+    // restent les dix-huit de la chaîne et e7a.
     expect(fichiersPrepares.length).toBeGreaterThanOrEqual(11)
     const nommes = tableau.preparees.map((p) => p.fichier).sort()
     expect(nommes).toEqual(fichiersPrepares)
