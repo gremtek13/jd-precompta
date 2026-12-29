@@ -2323,3 +2323,17 @@ Elles sortent du tableau des préparées (restent les dix-neuf de la chaîne et 
 et `REFUS_SANS_NUMERO_DES_REPRISES_EN_BASE` levés au rangement ; `RETRAIT_D_UN_IMPORT_PREVU` et `SOLDE_D_OUVERTURE_PREVU`, avec la
 jumelle de ce dernier dans `agent-comptable` (à redéployer), levés sur la réponse du cabinet ; `BIEN_REPRIS_APRES_LA_VALIDATION_PREVU`
 reste baissé (BIENREPRIS2-migration (A)). Leurs retours restent dans `supabase/preparees/retour/`.
+
+**Collée le même jour, `20261228215000_retrait_d_une_echeance_de_cotisation` (352, la préparée 215, COURSES3Q2-migration (A)).**
+Texte inchangé à l'octet, `366ac323…` (la ligne d'historique et le fichier) ; elle crée `retirer_echeance_de_cotisation(uuid, uuid,
+jsonb, uuid)` (corps `3c3ba23f…`, `md5(replace(prosrc, chr(13), ''))`), aucune table, aucune policy, rien du socle. Relevés en
+production, en lecture seule, égaux au dépôt à 352 : la dérive, 352 fichiers, `a78a9d170fb60689549e9f743df376de` ; le socle, 88
+instructions, `eb9a3f00d725549c715b8c2e68ba3896` (inchangé) ; l'inventaire, 4 363 objets, `d62e8957cff091b264e71ec9d76bb5e5`.
+`rejouer.py` dans une grappe neuve : 352 migrations rejouées, 98 objets du socle intercalés, 8 formes provisoires, 0 reprise ;
+`signature.sql` égal à la production sur ses neuf familles. Sur une copie de réplique portée à 353 (la production plus la 217) : les
+essais de sa ligne du tableau (`retraitDUneEcheanceDeCotisation` 21 sur 21, `retraitDUneEcheanceADeuxSessions` 10 contrôles et 6
+mutations sur 6, `reunionDesEcheancesADeuxSessions`, `coursesADeuxSessionsEtendues`, `cotisationRapprochee`, `cotisationPersonnelle`,
+`retraitPaiementPersonnel`, `cotisationsALaValidation`, `accesAvantLesGardes`) et `rls.sql` (1 663 vérifications, 0 en faute, 225
+mutations sur 225) justes. Elle sort du tableau des préparées (restent les dix-huit de la chaîne et e7a) ; `RETRAIT_D_UNE_ECHEANCE_EN_BASE_PREVU`
+(`lib/retraitDUneEcheanceEnBase.ts`) levé au rangement, l'état d'avant gardé éprouvé ; aucune jumelle en Edge Function. Son retour
+reste dans `supabase/preparees/retour/` (un `drop function`, à coller, le drapeau baissé d'abord).

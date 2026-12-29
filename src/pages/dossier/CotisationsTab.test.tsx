@@ -229,6 +229,12 @@ vi.mock('../../lib/extraction', () => ({
 
 // Le drapeau du refus d'un numéro de sécurité sociale lu (PATIENT-DOC-Q1 (A)), joué dans ses deux états par un accesseur,
 // baissé par défaut (l'état réel) : levé, la consigne du dépôt d'un avis se dit (PATIENT-DOC-Q2 (D)).
+// Le drapeau du retrait sur la version lue (COURSES3-Q2, la n° 215, levé le 29/12/2026, 352) forcé BAISSÉ : ces tests gardent
+// « Retirer » d'hier éprouvé tant que son code existe ; le drapeau levé se joue dans CotisationsTab.gestes.test.tsx.
+vi.mock('../../lib/retraitDUneEcheanceEnBase', async (original) => {
+  const module = await original<typeof import('../../lib/retraitDUneEcheanceEnBase')>()
+  return { ...module, RETRAIT_D_UNE_ECHEANCE_EN_BASE_PREVU: false }
+})
 const drapeauDesNumeros = vi.hoisted(() => ({ leve: false }))
 vi.mock('../../lib/numerosDeSecuriteSocialeDrapeau', () => ({ get REFUS_DES_NUMEROS_DE_SECURITE_SOCIALE() { return drapeauDesNumeros.leve } }))
 

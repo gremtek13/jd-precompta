@@ -1,6 +1,6 @@
 -- LE RETRAIT D'UNE ÉCHÉANCE DE COTISATION, SUR CE QUE L'ÉCRAN A LU — L'ÉCHÉANCE ET LE MOUVEMENT QUI LA PAIE (COURSES3-Q2 (A) et
 -- COURSES3-Q3 (A) ; la préparée n° 215 `retrait_d_une_echeance_de_cotisation`,
--- supabase/preparees/20261228215000_retrait_d_une_echeance_de_cotisation.sql, PAS APPLIQUÉE ; son retour : supabase/preparees/retour/).
+-- supabase/schema/20261228215000_retrait_d_une_echeance_de_cotisation.sql, en production depuis le 29/12/2026, 352 ; son retour : supabase/preparees/retour/).
 -- À rejouer après toute migration qui touche `cotisations_declarees`, `lignes_bancaires`, leurs gardes, le gel de la validation, le
 -- relevé d'une échéance ou la fonction. SANS LA MIGRATION (la fonction absente, sous sa forme qui prend le mouvement lu), il se dit EN
 -- ATTENTE. La course à deux sessions se joue à part (retraitDUneEcheanceADeuxSessions.sql).

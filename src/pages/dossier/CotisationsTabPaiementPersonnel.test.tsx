@@ -16,6 +16,12 @@ import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../../test/modeles'
 // reste de l'onglet — le figé, le versé, la mise à jour par un avis, la suppression, la recherche — sait qu'une échéance
 // se paie aussi ainsi. Le retrait du paiement, offert depuis que sa fonction est en base (`RETRAIT_EXPORTE`), a son
 // propre fichier : CotisationsTabRetraitPaiement.test.tsx.
+// Le drapeau du retrait sur la version lue (COURSES3-Q2, la n° 215, levé le 29/12/2026, 352) forcé BAISSÉ : ces tests gardent
+// « Retirer » d'hier éprouvé tant que son code existe ; le drapeau levé se joue dans CotisationsTab.gestes.test.tsx.
+vi.mock('../../lib/retraitDUneEcheanceEnBase', async (original) => {
+  const module = await original<typeof import('../../lib/retraitDUneEcheanceEnBase')>()
+  return { ...module, RETRAIT_D_UNE_ECHEANCE_EN_BASE_PREVU: false }
+})
 vi.mock('../../lib/supabase', async () => ({ supabase: (await import('../../test/cotisationsPaiementPersonnel')).supabaseFaux() }))
 vi.mock('../../lib/extraction', async () => (await import('../../test/cotisationsPaiementPersonnel')).extractionFausse())
 

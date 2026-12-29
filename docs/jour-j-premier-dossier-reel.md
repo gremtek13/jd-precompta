@@ -52,8 +52,9 @@ seize passes depuis le 25/12/2026, l'assurance maladie et le bien repris toujour
   `refus_sans_nom_de_fichier` (345) et la n° 205 `refus_sans_numero_de_reprise` (346), par l'outil, rangées dans l'export, leurs
   drapeaux levés ; et la onzième catégorie commune, « Indemnités journalières » (IJ-GAINS-Q2 (A)), collée ; puis, collées, la n° 142
   (347, drapeau baissé), la n° 128 (348), la n° 69 (349, sous 20261224200000), la n° 192 (350) et la n° 216 (351), les drapeaux des
-  128, 69, 192 et 216 levés (celui de la 69 avec sa jumelle de l'assistant, à redéployer). Restent, dans
-  l'ordre de la chaîne (`outils/preparees/tableau.json` : 12 à 18, 29, 65, 73, 66, 67, 68, 70, 71, 72, 101, 215, 20 ; e7a à part),
+  128, 69, 192 et 216 levés (celui de la 69 avec sa jumelle de l'assistant, à redéployer) ; puis, collée, la n° 215 (352), son drapeau
+  levé. Restent, dans
+  l'ordre de la chaîne (`outils/preparees/tableau.json` : 12 à 18, 29, 65, 73, 66, 67, 68, 70, 71, 72, 101, 217, 20 ; e7a à part),
   chacune avec ses gestes :
   - **65** `part_professionnelle_des_biens` (MIXTE-migration (A)) : la session, par l'outil, le jour où
     `PART_PROFESSIONNELLE_DES_BIENS_PREVUE` se lève (l'écran de MIXTE3 est écrit) ; **73** `acquisition_avant_les_parts_des_biens`
