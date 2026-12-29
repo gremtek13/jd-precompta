@@ -33,6 +33,10 @@
 -- la nomment par sa date d'émission (« du JJ/MM/AAAA », celle du lot, dix jours avant la reprise) et son montant TTC entre
 -- parenthèses ; sans elle, les mots d'hier ; les refus de l'avoir (`enregistrer_facture`), hors d'elle, gardent son numéro ;
 -- refusSansNumeroDesReprises.sql éprouve ces mots, en toutes lettres.
+-- ÉTENDU LE 29/12/2026 (PATIENTSQL-Q6 (A), la préparée n° 217 `refus_sans_numero_des_avoirs_de_reprise`, PAS APPLIQUÉE) : sous elle
+-- — son nom dans le corps d'`enregistrer_facture` —, les deux refus de l'avoir d'une facture reprise (elle mêle biens et services ;
+-- l'avoir se date d'avant la reprise) la nomment de même, par sa date d'émission et son montant TTC ; sans elle, son numéro ;
+-- refusSansNumeroDesAvoirsDeReprise.sql éprouve ces mots, en toutes lettres.
 do $essai$
 declare
   chef constant text := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
@@ -118,6 +122,11 @@ declare
                                           where x.oid = to_regprocedure('public.enregistrer_encaissement(uuid, uuid, date, numeric, text, uuid, jsonb)')
                                             and position('refus_sans_numero_des_reprises' in x.prosrc) > 0);
   emise_le constant text := to_char(date_trunc('month', now() at time zone 'Europe/Paris')::date - 10, 'DD/MM/YYYY');
+  -- La préparée n° 217 (`refus_sans_numero_des_avoirs_de_reprise`, PATIENTSQL-Q6) en base : elle se reconnaît à son nom dans le
+  -- corps de l'enregistrement d'une facture.
+  avoir_sans_numero constant boolean := exists (select 1 from pg_proc x
+                                                where x.oid = to_regprocedure('public.enregistrer_facture(uuid, uuid, jsonb, jsonb, boolean)')
+                                                  and position('refus_sans_numero_des_avoirs_de_reprise' in x.prosrc) > 0);
   e record; v_code text; v_msg text; v_req text; v_pose text; v_obs text; v_texte text; v_f record;
   verdicts jsonb := '[]'::jsonb;
 begin
@@ -237,10 +246,12 @@ begin
         '22023', 'Cet avoir créditerait 0,01 € : la facture R-NUL-1 n''a plus que 0,00 € à créditer.'),
       (30, '30. daté d''avant la reprise (22023)', '{P}', 'chef',
         $q$select x.numero from enregistrer_facture('{DR}', null, jsonb_build_object('type', 'avoir', 'facture_origine_id', {FB}, 'date_emission', ('{R}'::date - 1), 'montant_ht', -100, 'montant_tva', -20, 'montant_ttc', -120), '[{"designation": "Retour", "quantite": -1, "prix_unitaire_ht": 100, "taux_tva": 20}]'::jsonb, true) x$q$,
-        '22023', format('La facture R-BIENS-1 est reprise de l''ancien logiciel : son avoir se date du jour de la reprise des factures, le %s, ou d''après — ce qui précède, l''ancien logiciel l''a émis.', to_char(reprise, 'DD/MM/YYYY'))),
+        '22023', case when avoir_sans_numero then format('La facture du %s (600,00 €) est reprise de l''ancien logiciel : son avoir se date du jour de la reprise des factures, le %s, ou d''après — ce qui précède, l''ancien logiciel l''a émis.', emise_le, to_char(reprise, 'DD/MM/YYYY'))
+          else format('La facture R-BIENS-1 est reprise de l''ancien logiciel : son avoir se date du jour de la reprise des factures, le %s, ou d''après — ce qui précède, l''ancien logiciel l''a émis.', to_char(reprise, 'DD/MM/YYYY')) end),
       (31, '31. sur une facture reprise qui mêle biens et services (22023)', '{P}', 'chef',
         $q$select x.numero from enregistrer_facture('{DR}', null, jsonb_build_object('type', 'avoir', 'facture_origine_id', {FM}, 'date_emission', '{J}', 'montant_ht', -100, 'montant_tva', -20, 'montant_ttc', -120), '[{"designation": "Retour", "quantite": -1, "prix_unitaire_ht": 100, "taux_tva": 20}]'::jsonb, true) x$q$,
-        '22023', 'La facture R-MIXTE-1 est reprise de l''ancien logiciel et mêle biens et services : son avoir ne se fait pas encore dans l''application, qui ne sait pas répartir entre les deux ce qu''il crédite.'),
+        '22023', case when avoir_sans_numero then format('La facture du %s (360,00 €) est reprise de l''ancien logiciel et mêle biens et services : son avoir ne se fait pas encore dans l''application, qui ne sait pas répartir entre les deux ce qu''il crédite.', emise_le)
+          else 'La facture R-MIXTE-1 est reprise de l''ancien logiciel et mêle biens et services : son avoir ne se fait pas encore dans l''application, qui ne sait pas répartir entre les deux ce qu''il crédite.' end),
       (32, '32. sur un avoir repris, comme sur un autre avoir (22023)', '{P}', 'chef',
         $q$select x.numero from enregistrer_facture('{DR}', null, jsonb_build_object('type', 'avoir', 'facture_origine_id', {FA}, 'date_emission', '{J}', 'montant_ht', -10, 'montant_tva', -1, 'montant_ttc', -11), '[{"designation": "Retour", "quantite": -1, "prix_unitaire_ht": 10, "taux_tva": 10}]'::jsonb, true) x$q$,
         '22023', 'Un avoir corrige une facture validée, jamais un brouillon ni un autre avoir.'),
