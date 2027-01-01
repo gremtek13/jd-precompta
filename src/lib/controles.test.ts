@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { SANS_FACTURE_SOURCE } from '../test/ventesFacturees'
-import { categoriesSansCompte, categoriesSansPoste, detailPiecesSansDate, immobilisationSansJustificatif, immobilisationsSansJustificatif, moisEnDoubleSurAbonnement, mouvementRapprocheSansObjet, mouvementsRapprochesSansObjet, piecesADateImpossible, piecesDeviseNonConvertie, piecesSansTva, piecesTvaImpossible, piecesValideesSansCategorie } from './controles'
+import { categoriesSansCompte, categoriesSansPoste, detailPiecesSansDate, immobilisationSansJustificatif, immobilisationsSansJustificatif, moisEnDoubleSurAbonnement, mouvementRapprocheSansObjet, mouvementsRapprochesSansObjet, piecesADateImpossible, piecesDeviseNonConvertie, piecesSansTva, piecesTvaImpossible, piecesValideesSansCategorie, piecesValideesSansCompte } from './controles'
 import { aujourdHuiAParis, ajouterJours, dateLocaleDe } from './format'
 import type { Categorie, Immobilisation, LigneBancaire, Piece } from './types'
 
@@ -619,5 +619,37 @@ describe('immobilisationsSansJustificatif', () => {
       immobilisation({ id: 'b', piece_id: 'p2' }),
     ]
     expect(immobilisationsSansJustificatif(liste, null)).toEqual(liste.filter((i) => immobilisationSansJustificatif(i, null)))
+  })
+})
+
+describe('Filet du 01/01/2027 — les contrôles des pièces (filet-controles-releves#2 à #4)', () => {
+  it('sans HT, la TVA se borne sur le TTC À 20 % DU HT qu’il contient : 24 € TTC plafonnent la TVA à 4,00 €, pas 4,80 €', () => {
+    // 24 × 0,2 / 1,2 = 4,00 ; à un centime près, 4,01 passe, 4,50 dépasse. Sans la division, 4,50 passerait sous 4,80.
+    const sansHt = (id: string, tva: number, ttc: number) => piece({ id, montant_ht: null, montant_tva: tva, montant_ttc: ttc })
+    expect(piecesTvaImpossible([sansHt('trop', 4.5, 24)]).map((a) => [a.piece.id, a.motif])).toEqual([['trop', 'taux']])
+    expect(piecesTvaImpossible([sansHt('borne', 4.01, 24)])).toEqual([])
+  })
+
+  it('sans HT, un avoir se borne sur la valeur absolue du TTC : −24 € TTC et −4 € de TVA ne disent rien, −4,50 € disent « taux »', () => {
+    const sansHt = (id: string, tva: number, ttc: number) => piece({ id, montant_ht: null, montant_tva: tva, montant_ttc: ttc })
+    expect(piecesTvaImpossible([sansHt('avoir', -4, -24)])).toEqual([])
+    expect(piecesTvaImpossible([sansHt('avoir-faux', -4.5, -24)]).map((a) => [a.piece.id, a.motif])).toEqual([['avoir-faux', 'taux']])
+  })
+
+  it('le doublon sur le DERNIER mois de la série n’a pas de voisin au-delà : aucun mois réclamé après la plage observée', () => {
+    // Mars, avril, mai, mai : avril (le mois d'avant) est pris, juin est hors de la plage — rien à dire.
+    const abonnement = (mois: string[]) => mois.map((m, i) =>
+      piece({ id: `p${i}`, nom_fichier: `${m}.pdf`, tiers: 'Transmedical', montant_ttc: 38.4, date_piece: `${m}-01` }))
+    expect(moisEnDoubleSurAbonnement(abonnement(['2025-03', '2025-04', '2025-05', '2025-05']))).toEqual([])
+  })
+
+  it('en engagement, l’exemplaire d’une facture source sous une catégorie sans compte n’est pas une pièce sans compte', () => {
+    const pieces = [
+      piece({ id: 'ex', statut: 'validee', categorie_id: 'c-v', facture_id: 'f-source' }),
+      piece({ id: 'autre', statut: 'validee', categorie_id: 'c-v', facture_id: 'f-autre' }),
+    ]
+    const categories = [categorie({ id: 'c-v', compte_comptable: null })]
+    expect(piecesValideesSansCompte(pieces, categories, new Set(), new Set(['f-source'])).map((p) => p.id)).toEqual(['autre'])
+    expect(piecesValideesSansCompte(pieces, categories, new Set(), new Set()).map((p) => p.id)).toEqual(['ex', 'autre'])
   })
 })

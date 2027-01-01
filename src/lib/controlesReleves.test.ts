@@ -30,7 +30,11 @@ vi.mock('./empreinteDuReleve', async (original) => {
   return { ...module, get EMPREINTE_DU_RELEVE_PREVUE() { return drapeauDeLEmpreinte.leve } }
 })
 
-vi.mock('./supabase', () => ({
+vi.mock('./supabase', async () => {
+  // Les `.eq` sont APPLIQUÉS (filet du 01/01/2027) : un faux client qui les accepte sans les appliquer rendait les contrôles
+  // d'un autre dossier avec ceux du dossier lu, et le retrait du filtre sur le dossier passait inaperçu.
+  const { filtrer, predicatEq } = await import('../test/filtresPostgrest')
+  return {
   supabase: {
     from: (table: string) => ({
       upsert: (ligne: Record<string, unknown>, opts?: { onConflict?: string }) => {
@@ -45,24 +49,29 @@ vi.mock('./supabase', () => ({
       // honorer `range` et ANNONCER un `count`. Sans compte annoncé, toute lecture se déclarerait
       // incomplète et le test vérifierait autre chose que ce qu'il croit.
       select: () => {
+        const predicats: ReturnType<typeof predicatEq>[] = []
         const chaine: Record<string, unknown> = {}
         Object.assign(chaine, {
-          eq: () => chaine,
+          eq: (colonne: string, valeur: unknown) => { predicats.push(predicatEq(colonne, valeur)); return chaine },
           order: () => chaine,
           range: () => chaine,
-          then: (suite: (r: unknown) => unknown) => Promise.resolve(
-            etat.erreurLecture
-              ? { data: null, error: etat.erreurLecture, count: null }
-              : { data: etat.lignes, error: null, count: etat.lignes.length },
-          ).then(suite),
+          then: (suite: (r: unknown) => unknown) => {
+            const lignes = filtrer(etat.lignes, predicats)
+            return Promise.resolve(
+              etat.erreurLecture
+                ? { data: null, error: etat.erreurLecture, count: null }
+                : { data: lignes, error: null, count: lignes.length },
+            ).then(suite)
+          },
         })
         return chaine
       },
     }),
   },
-}))
+  }
+})
 
-const { enregistrerControleReleve, chargerRelevesIncoherents } = await import('./controlesReleves')
+const { enregistrerControleReleve, chargerRelevesIncoherents, chargerControlesReleves } = await import('./controlesReleves')
 
 const controle = (o: Partial<ControleSolde> = {}): ControleSolde => ({
   soldeInitial: 8270.84, soldeFinal: 20023.55, sommeMouvements: 17112.71,
@@ -175,7 +184,7 @@ describe('enregistrerControleReleve', () => {
 
 describe('chargerRelevesIncoherents', () => {
   it('rend les relevés en écart', async () => {
-    etat.lignes = [{ id: 'c1', ecart: 5359, coherent: false }]
+    etat.lignes = [{ id: 'c1', dossier_id: 'd1', ecart: 5359, coherent: false }]
     expect(await chargerRelevesIncoherents('d1')).toHaveLength(1)
   })
 
@@ -191,5 +200,26 @@ describe('chargerRelevesIncoherents', () => {
     await expect(chargerRelevesIncoherents('d1')).rejects.toThrow('Lecture des contrôles de relevé incomplète')
     await expect(chargerRelevesIncoherents('d1')).rejects.toThrow('la base n’a pas rendu la suite de la liste, code 42501')
     await expect(chargerRelevesIncoherents('d1')).rejects.not.toThrow('permission denied')
+  })
+})
+
+describe('Filet du 01/01/2027 — les contrôles lus sont ceux du dossier (filet-controles-releves#1)', () => {
+  // Sous la RLS, le chef lit les contrôles de TOUS les dossiers de son cabinet : sans le filtre sur le dossier, le relevé
+  // incohérent d'un dossier d'essai (5 359,00 € d'écart) retiendrait la validation du dossier réel (`releve-incoherent`).
+  const DEUX_DOSSIERS = [
+    { id: 'c1', dossier_id: 'd1', coherent: true, ecart: 0 },
+    { id: 'c2', dossier_id: 'd2', coherent: false, ecart: 5359 },
+  ]
+
+  it('chargerControlesReleves ne rend que les contrôles du dossier lu', async () => {
+    etat.lignes = DEUX_DOSSIERS
+    expect((await chargerControlesReleves('d1')).map((r) => r.id)).toEqual(['c1'])
+    expect((await chargerControlesReleves('d2')).map((r) => r.id)).toEqual(['c2'])
+  })
+
+  it('chargerRelevesIncoherents ne rend pas le relevé en écart d’un autre dossier', async () => {
+    etat.lignes = DEUX_DOSSIERS
+    expect(await chargerRelevesIncoherents('d1')).toEqual([])
+    expect((await chargerRelevesIncoherents('d2')).map((r) => r.id)).toEqual(['c2'])
   })
 })

@@ -525,3 +525,19 @@ describe('Filet du 01/01/2027 — la situation intermédiaire et la borne de dé
     expect(s.recettesDeCaisseSansPoste).toEqual([])
   })
 })
+
+describe('Filet du 01/01/2027 — la borne de début de la période des recettes de caisse (filet-caisse-controles#2)', () => {
+  it('une recette du premier jour de la période compte : 300 € le 01/04 et 200 € le 10/05 font 500 € au 2e trimestre, pas 200 €', () => {
+    const caisse = caisseDe([
+      operation({ id: 'r0', date: '2026-03-31', montant: 50 }), operation({ id: 'r1', date: '2026-04-01', montant: 300 }),
+      operation({ id: 'r2', date: '2026-05-10', montant: 200 }),
+    ])
+    expect(centimesDesRecettesDeCaisse(caisse, '2026-04-01', '2026-06-30')).toBe(50000)
+  })
+
+  it('une recette du 1er janvier compte au chiffre d’affaires de l’année', () => {
+    const caisse = caisseDe([operation({ id: 'r1', date: '2026-01-01', montant: 40 })])
+    expect(totauxPourAnnee([], [], 2026, false, paiementsDesPieces([], [], [], []), 'tresorerie', [], RECETTES_FACTUREES_NON_COMPTEES, caisse,
+      ECRITURES_LIBRES_ABSENTES).ca).toBe(40)
+  })
+})

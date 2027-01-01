@@ -874,3 +874,49 @@ describe('la pièce à valider qu’un paiement cite, et le paiement que sa piè
       + motsDuRemedeSelon(CORRECTION_DU_PAIEMENT_EXPORTEE).detail)
   })
 })
+
+describe('Filet du 01/01/2027 — les contrôles de la caisse (filet-caisse-controles#1, #3, #4)', () => {
+  const libelle = (l: string) => libelleDitUnVersementDEspeces({ libelle: l, libelle_brut: null })
+
+  // Chaque mot de la règle, SEUL, écrit ici : jamais la liste du module, qui suivrait sa mutation.
+  it('chaque mot du dépôt, seul, suivi des espèces', () => {
+    for (const mot of ['VERSEMENT', 'VERSEMENTS', 'VERSMT', 'VERST', 'VRST', 'VERS', 'VRS', 'DEPOT', 'DEPOTS', 'DEP', 'REMISE', 'REMISES', 'REM']) {
+      expect(libelle(`${mot} ESPECES AGENCE`), mot).toBe(true)
+    }
+  })
+
+  it('chaque mot entre le dépôt et les espèces, seul', () => {
+    for (const mot of ['EN', 'D', 'DE', 'DES']) expect(libelle(`VERSEMENT ${mot} ESPECES`), mot).toBe(true)
+    expect(libelle('DEPOT DES ESPECES')).toBe(true)
+  })
+
+  it('chaque façon d’écrire les espèces, seule', () => {
+    for (const mot of ['ESPECE', 'ESPECES', 'ESPCE', 'ESPCES', 'ESP']) expect(libelle(`VERSEMENT ${mot} 0042`), mot).toBe(true)
+    expect(libelle('VERST ESP 0042')).toBe(true)
+    expect(libelle('REMISE ESPCES')).toBe(true)
+  })
+
+  it('un crédit « VERSMT ESPECES AGENCE » n’entre dans aucun lot d’un dossier qui tient une caisse', () => {
+    const versmt = ligne({ id: 'v', date: '2026-03-14', montant: 500, libelle: 'VERSMT ESPECES AGENCE', libelle_brut: null, statut: 'non_rapprochee' })
+    expect([...versementsDEspecesHorsDesLots(AUCUN_HORS_DES_LOTS, lue([apport('a1')]), SANS_ESPECES, SANS_REPRISE, [versmt])])
+      .toEqual([['v', RAISON_VERSEMENT_D_ESPECES]])
+  })
+
+  it('la caisse lue porte les mouvements du relevé classés sur elle : 50 € d’apport, 60 € versés, −10 € le 02/03/2026', () => {
+    const e = etatDeLaCaisseLue([apport('a', { date: '2026-03-01', montant: 50 })], dossier({
+      mouvements: [{ id: 'm', date: '2026-03-02', montant: 60, compte_bilan: PLAN_PAR_DEFAUT.caisse }],
+    }))
+    expect(e?.mouvements).toHaveLength(1)
+    expect(caisseNegative(e!, null)).toEqual({ jour: '2026-03-02', centimes: -1000 })
+  })
+
+  it('les lignes restées d’un paiement RETIRÉ se jugent avec sa pièce, jamais en « écriture restée »', () => {
+    const retire = operation({
+      id: 'pay', genre: 'paiement', categorie_id: null, encaissements_du_jour: null, piece_id: 'pc1', montant: -15, retire_le: '2026-03-13T10:00:00Z',
+    })
+    const l = ecriture({ id: 'pay-0', piece_id: 'pc1', operation_caisse_id: 'pay', compte: '530000', sens: 'credit', montant: 15, date: '2026-03-12' })
+    expect(operationsDeCaisseAReprendre([retire], dossier({ ecritures: [l] }))).toEqual([])
+    drapeau.leve = true
+    expect(operationsDeCaisseAReprendre([retire], dossier({ ecritures: [l] }))).toEqual([])
+  })
+})

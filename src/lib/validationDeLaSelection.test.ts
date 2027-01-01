@@ -118,3 +118,19 @@ describe('confirmationDeLaSelection', () => {
     expect(texte).toContain('12 d’entre elles méritent un regard avant :')
   })
 })
+
+describe('Filet du 01/01/2027 — la confiance moyenne et la pièce à 0 € (filet-lots-du-releve#1 et #3)', () => {
+  it('une pièce de confiance moyenne, ou sans confiance, part sans être dite « confiance basse » : aucune confirmation', () => {
+    // La date déduite plafonne la confiance à « moyenne » (lib/dateDeduite.ts) : le cas sera courant.
+    const r = selectionDeLaValidation([piece({ id: 'moy', confiance: 'moyenne' }), piece({ id: 'nulle', confiance: null })], DORMANTE, SANS_DOUBLON, LUES)
+    expect(r.aValider.map((p) => p.id)).toEqual(['moy', 'nulle'])
+    expect(r.aSignaler).toEqual([])
+    expect(confirmationDeLaSelection(2, r.aSignaler)).toBeNull()
+  })
+
+  it('une pièce lue à 0 € a un montant : elle part, elle n’est pas écartée « aucun montant lu »', () => {
+    const r = selectionDeLaValidation([piece({ id: 'a' }), piece({ id: 'zero', montant_ttc: 0 })], DORMANTE, SANS_DOUBLON, LUES)
+    expect(r.aValider.map((p) => p.id)).toEqual(['a', 'zero'])
+    expect(r.ecartees).toEqual([])
+  })
+})

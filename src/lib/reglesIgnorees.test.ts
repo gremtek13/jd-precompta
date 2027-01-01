@@ -213,3 +213,10 @@ describe('partDesJustificatifsEnFace', () => {
     expect(partDesJustificatifsEnFace([], enFace, 'x')).toEqual({ aIgnorer: [], laissesParUnJustificatif: [] })
   })
 })
+
+describe('Filet du 01/01/2027 — un mouvement reconnu par deux règles ne compte qu’une fois (filet-lots-du-releve#2)', () => {
+  it('un seul mouvement ignoré, même quand deux règles opérantes le reconnaissent ; chaque règle dit le sien', () => {
+    expect(phraseDesIgnoresSelon(false, [mvt('a', 'PRLV SEPA MACSF', -40)], [{ motif: 'macsf' }, { motif: 'prlv sepa macsf' }]))
+      .toBe('\n\n1 mouvement ignoré par une règle « toujours ignorer » : « macsf » 1, « prlv sepa macsf » 1.')
+  })
+})
