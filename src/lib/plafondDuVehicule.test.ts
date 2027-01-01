@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BienAmortissable } from './amortissements'
+import { dotationDeLExerciceAvecSortie } from './sortieDImmobilisation'
 import {
   baseAdmise,
   fractionDesKilometres,
@@ -251,5 +252,35 @@ describe('les frais réels et la fraction', () => {
     expect(refusDeLaFraction({ numerateur: 1, denominateur: 1_000_001 })).not.toBeNull()
     expect(refusDeLaFraction({ numerateur: 0.5, denominateur: 1 })).not.toBeNull()
     expect(refusDeLaFraction({ numerateur: 1_000_000, denominateur: 1_000_000 })).toBeNull()
+  })
+})
+
+describe('Filet du 01/01/2027 — les bornes du véhicule de tourisme (CGI art. 39, 4 ; BOI-BNC-BASE-40-60-40-20, § 210)', () => {
+  it('une location qui finit une année suivante : les mois de chaque année, un mois commencé comptant pour un mois', () => {
+    // Une LLD du 1er septembre 2025 au 31 août 2027 : 4 mois en 2025 (septembre à décembre), 12 en 2026, 8 en 2027.
+    expect(moisDeDisposition('2025-09-01', '2027-08-31', 2025)).toBe(4)
+    expect(moisDeDisposition('2025-09-01', '2027-08-31', 2026)).toBe(12)
+    expect(moisDeDisposition('2025-09-01', '2027-08-31', 2027)).toBe(8)
+    // Prise le 15 mars 2026, rendue le 28 février 2027 : mars à décembre 2026, 10 mois.
+    expect(moisDeDisposition('2026-03-15', '2027-02-28', 2026)).toBe(10)
+    // § 300 : 2 340 € par an, 12 mois en 2026 → 2 340,00 € ; 4 mois en 2025 → 2 340 × 4 / 12 = 780,00 €.
+    expect(partDuLoyerDeLAnnee(234000, 12)).toBe(234000)
+    expect(partDuLoyerDeLAnnee(234000, 4)).toBe(78000)
+  })
+
+  it('une sortie au 31 décembre n’amortit que jusqu’à la veille (BOI-BNC-BASE-30-20, § 90), comme le moteur', () => {
+    // 25 000 € sur 5 ans depuis le 1er janvier 2021, cédé le 31/12/2025 : en 30/360, le 31 ramené au 30, la veille au rang 1 799.
+    // Cumul de fin : 2 500 000 × 1 799 / 1 800 = 2 498 611,1 → 2 498 611 c ; au 31/12/2024, 2 000 000 c ; dotation 498 611 c.
+    // Admis (plafond 18 300 €) : 2 498 611 × 18 300 / 25 000 = 1 828 983,25 → 1 828 983 ; 2 000 000 × 0,732 = 1 464 000.
+    // Déductible 1 828 983 − 1 464 000 = 364 983 ; hors du plafond (2 498 611 − 1 828 983) − (2 000 000 − 1 464 000) = 133 628.
+    const b = bien({ valeur: 25000, duree_annees: 5, date_acquisition: '2021-01-01' })
+    const p = parts(b, 1830000, 2025, TOUT, '2025-12-31')
+    expect(p).toEqual({ dotation: 498611, horsPlafond: 133628, partPersonnelle: 0, deductible: 364983 })
+    expect(p.dotation).toBe(Math.round(dotationDeLExerciceAvecSortie(b, 2025, '2025-12-31') * 100))
+  })
+
+  it('un véhicule acquis le 1er janvier 2017 est dans le texte : le seuil de 155 g de l’année 2017 (CGI art. 39, 4, 1°, b)', () => {
+    expect(plafondEnEuros({ norme: 'nedc', co2: 120, premiereMiseEnCirculation: '2016-05-10', dateAcquisition: '2017-01-01' })).toBe(18300)
+    expect(plafondEnEuros({ norme: 'nedc', co2: 156, premiereMiseEnCirculation: '2016-05-10', dateAcquisition: '2017-01-01' })).toBe(9900)
   })
 })

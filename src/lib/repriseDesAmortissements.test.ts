@@ -143,3 +143,16 @@ describe('confronterLesAmortissementsRepris — avec le cumul repris d’un bien
     expect(c?.ecarts).toEqual([{ compte: '281540', registreCentimes: 0, repriseCentimes: 500, ecartCentimes: -500 }])
   })
 })
+
+describe('Filet du 01/01/2027 — un bien sans nature qui n’a rien amorti à la veille de l’ouverture', () => {
+  it('n’est pas dit « sans compte » : son cumul nul au 31/12/2024 n’est à ranger nulle part', () => {
+    // Le fauteuil (4 800 €, 5 ans, acquis le 15/03/2022) : 2 682,67 € au registre contre 2 690,63 € repris, écart de 7,96 €.
+    // L'ordinateur acquis le 10/02/2025, sans nature : rien d'amorti au 31/12/2024.
+    const c = confronter([FAUTEUIL, bien('neuf-sans-nature', { nature_id: null, date_acquisition: '2025-02-10' })],
+      [aNouveau('a1', '281540', 'credit', 2690.63)])
+    if (c === null) throw new Error('confrontation attendue')
+    expect(c.biensSansCompte).toEqual([])
+    expect(c.ecarts.map((e) => e.ecartCentimes)).toEqual([-796])
+    expect(detailDesEcartsDeLaReprise(c, true)).not.toContain('sans nature')
+  })
+})

@@ -255,3 +255,25 @@ describe('les soins remboursés retirés du cumul (TVA-186, en partie)', () => {
     expect(detailDeLaFranchise(j)).not.toMatch(/assurance maladie/)
   })
 })
+
+describe('Filet du 01/01/2027 — un dépassement le jour même, quand aujourd’hui est le 1er du mois (CGI, art. 293 B, I)', () => {
+  it('premierJourAuDela voit le dépassement du 1er octobre jugé le 1er octobre', () => {
+    // 41 000 € le 10 mars, 500 € le 1er octobre : 41 500 € au-delà de 41 250 € ce jour-là.
+    const ca = sources([['2026-03-10', 41_000], ['2026-10-01', 500]])
+    if (ca.etat !== 'lues') throw new Error('essai')
+    expect(premierJourAuDela(ca.chiffreDAffaires, 2026, '2026-10-01', 4_125_000)).toEqual({ date: '2026-10-01', centimes: 4_150_000 })
+  })
+
+  it('jugerLaFranchise le dit le jour même, au 1er octobre comme au 1er janvier', () => {
+    const octobre = jugerLaFranchise(entrees({ aujourdHui: '2026-10-01', sources: sources([['2026-03-10', 41_000], ['2026-10-01', 500]]) }))
+    expect(octobre.etat === 'jugee' && octobre.constats).toEqual([
+      { nature: 'en_cours_d_annee', annee: 2026, date: '2026-10-01', centimes: 4_150_000, seuil: 41_250, jusquAu: '2026-10-01', depuis: 50_000 },
+    ])
+    const janvier = jugerLaFranchise(entrees({
+      aujourdHui: '2027-01-01', anneesValidees: [2026], sources: sources([['2026-05-02', 30_000], ['2027-01-01', 41_250.01]]),
+    }))
+    expect(janvier.etat === 'jugee' && janvier.constats).toEqual([
+      { nature: 'en_cours_d_annee', annee: 2027, date: '2027-01-01', centimes: 4_125_001, seuil: 41_250, jusquAu: '2027-01-01', depuis: 4_125_001 },
+    ])
+  })
+})

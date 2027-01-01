@@ -426,3 +426,41 @@ describe('ce qui ne se juge pas', () => {
     expect(j).toEqual({ etat: 'illisible', motif: '500 lues sur 900' })
   })
 })
+
+describe('Filet du 01/01/2027 — le plafond ajusté de l’année précédente, et les soins dits au régime général', () => {
+  const avocat = natures(true, [HONORAIRES.id, 'activite_propre'], [EXONEREE.id, 'exoneree'])
+  const debut: DebutDeLaFranchise = { etat: 'lu', date: '2026-07-01' }
+
+  it('seuils propres, l’année d’après le début : le plafond de base ajusté aux jours d’activité (art. 293 D, III ; BOI-TVA-DECLA-40-20, § 40)', () => {
+    // Début le 01/07/2026, 184 jours (31 + 31 + 30 + 31 + 30 + 31) : 50 000 € × 184 / 365 = 25 205,479 € → 2 520 547 c.
+    // 26 000 € d'honoraires encaissés le 01/09/2026 le passent : la franchise perdue au 1er janvier 2027.
+    const j = juger({
+      aujourdHui: '2027-01-15', anneesValidees: [2026], natures: avocat,
+      recettes: recettes(sources({ lignes: [recette('2026-09-01', 26_000, HONORAIRES.id)] }), { debutActivite: debut }),
+    })
+    expect(j.etat === 'jugee' && j.constats).toEqual([
+      { nature: 'annee_precedente', annee: 2027, colonne: 'activite_propre', centimes: 2_600_000, seuil: 50_000,
+        prorata: { debut: '2026-07-01', jours: 184, seuilCentimes: 2_520_547 } },
+    ])
+    // Au plafond ajusté pile (25 205,47 €) : rien ne passe.
+    const pile = juger({
+      aujourdHui: '2027-01-15', anneesValidees: [2026], natures: avocat,
+      recettes: recettes(sources({ lignes: [recette('2026-09-01', 25_205.47, HONORAIRES.id)] }), { debutActivite: debut }),
+    })
+    expect(pile.etat === 'jugee' && pile.constats).toEqual([])
+  })
+
+  it('régime général avec des exonérées : les soins remboursés se disent sur le cumul entier', () => {
+    // 3 000 € exonérés le 01/02/2026, associés à l'assurance maladie ; 42 000 € de formation le 01/03/2026, au-delà de 41 250 €.
+    const j = juger({
+      recettes: recettes(sources({ lignes: [recette('2026-02-01', 3_000, EXONEREE.id, 'l-soin'), recette('2026-03-01', 42_000, FORMATION.id)] }),
+        { mouvementsDesSoins: new Set(['l-soin']) }),
+      natures: natures(false, [EXONEREE.id, 'exoneree']),
+    })
+    expect(j.etat === 'jugee' && j.constats).toEqual([
+      { nature: 'en_cours_d_annee', annee: 2026, date: '2026-03-01', centimes: 4_200_000, seuil: 41_250, jusquAu: '2026-12-04',
+        depuis: 4_200_000, soinsRetires: 300_000 },
+    ])
+    expect(detailParNature(j)).toContain(formatMoney(3_000))
+  })
+})

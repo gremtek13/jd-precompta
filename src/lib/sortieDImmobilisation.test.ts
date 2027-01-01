@@ -222,3 +222,32 @@ describe('planAmortissementAvecSortie', () => {
     expect(plan[1].cumul + plan[1].valeurNette).toBeCloseTo(10_000, 6)
   })
 })
+
+describe('Filet du 01/01/2027 — les bornes de la sortie (CGI art. 39 duodecies ; BOI-BNC-BASE-30-30-10)', () => {
+  it('les deux ans se comptent depuis l’ACQUISITION, pas depuis la mise en service', () => {
+    // 10 000 € sur 5 ans, acquis le 15/03/2024, mis en service le 01/04/2024, cédé le 20/03/2026 pour 12 000 €. En 30/360, du
+    // 01/04/2024 à la veille de la sortie : 270 + 360 + 79 = 709 jours ; 1 000 000 × 709 / 1 800 = 393 888,9 → 393 889 c.
+    // Valeur nette 606 111 ; plus-value 593 889 ; détenu depuis le 15/03/2026 : court terme 393 889, long terme 200 000.
+    const b = bien({ valeur: 10_000, duree_annees: 5, date_acquisition: '2024-03-15', date_mise_en_service: '2024-04-01' })
+    const s = juge({ bien: b, date: '2026-03-20', prixCentimes: 1_200_000 })
+    expect(s.detenuDepuisDeuxAnsAuMoins).toBe(true)
+    expect([s.amortissementsPratiques, s.valeurNette, s.resultat, s.amortissementsDeduits]).toEqual([393_889, 606_111, 593_889, 393_889])
+    expect([s.courtTerme, s.longTerme]).toEqual([393_889, 200_000])
+    // La borne : le 15/03/2026 détenu deux ans, le 14 non.
+    expect(juge({ bien: b, date: '2026-03-15', prixCentimes: 1_200_000 }).detenuDepuisDeuxAnsAuMoins).toBe(true)
+    const avant = juge({ bien: b, date: '2026-03-14', prixCentimes: 1_200_000 })
+    expect(avant.detenuDepuisDeuxAnsAuMoins).toBe(false)
+    expect(avant.longTerme).toBe(0)
+  })
+
+  it('une part déduite du cumul repris ÉGALE au cumul repris se juge (« de zéro au cumul repris »)', () => {
+    const b = bien({ valeur: 10_000, date_acquisition: '2019-01-01', cumul_repris: 3_000, cumul_repris_au: '2021-12-31' })
+    expect(refusDeLaSortie(sortie({ bien: b, deduitsDuCumulReprisCentimes: 300_000 }))).toBeNull()
+    // Aux deux tiers : 650 000 amortis, valeur nette 350 000, plus-value 700 000 × 2/3 = 466 666,7 → 466 667 ; déduits
+    // 300 000 + 350 000 × 2/3 = 533 333,3 → 533 333 ; court terme min(466 667, 533 333) = 466 667, long terme 0.
+    const s = juge({
+      bien: b, date: '2023-01-01', prixCentimes: 1_050_000, quotePart: { numerateur: 2, denominateur: 3 }, deduitsDuCumulReprisCentimes: 300_000,
+    })
+    expect([s.amortissementsDeduits, s.resultat, s.courtTerme, s.longTerme]).toEqual([533_333, 466_667, 466_667, 0])
+  })
+})

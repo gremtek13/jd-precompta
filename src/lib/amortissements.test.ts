@@ -780,3 +780,24 @@ describe('bienReprisSansPiece', () => {
     expect(bienReprisSansPiece({ piece_id: null, date_acquisition: '2024-06-01' }, null)).toBe(false)
   })
 })
+
+describe('Filet du 01/01/2027 — les bornes des amortissements (30/360, le cumul arrondi, pas l’annuité)', () => {
+  it('refusBien et refusBienRepris acceptent une durée d’un an, pile sur la borne « au moins un »', () => {
+    const saisie = { libelle: 'Logiciel', valeur: '1200', dateAcquisition: '2026-03-01', dateMiseEnService: '', duree: '1' }
+    expect(refusBien(saisie)).toBeNull()
+    expect(refusBienRepris({ ...saisie, natureId: 'n-info', dateAcquisition: '2024-12-31' }, '2025-01-01')).toBeNull()
+    // Un logiciel de 1 200 € sur un an, acquis le 01/03/2026 : 1 200 × 300 / 360 = 1 000,00 € en 2026, 200,00 € en 2027.
+    const logiciel = bien({ valeur: 1200, duree_annees: 1, date_acquisition: '2026-03-01' })
+    expect([dotationDeLExercice(logiciel, 2026), dotationDeLExercice(logiciel, 2027)]).toEqual([1000, 200])
+  })
+
+  it('refusNature accepte une durée usuelle d’un an', () => {
+    expect(refusNature({ libelle: 'Logiciels', duree: '1', compte: '205000' })).toBeNull()
+  })
+
+  it('dotationSurPeriode d’un seul jour : l’écart du cumul de ce jour et de la veille', () => {
+    // 12 000 € sur 5 ans depuis le 01/01/2025 : au 01/01/2026, rang 361, 1 200 000 × 361 / 1 800 = 240 666,7 → 240 667 c ;
+    // au 31/12/2025, 240 000 c : la charge du jour est de 6,67 €.
+    expect(dotationSurPeriode(bien({ valeur: 12000, duree_annees: 5, date_acquisition: '2025-01-01' }), '2026-01-01', '2026-01-01')).toBe(6.67)
+  })
+})

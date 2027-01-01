@@ -146,3 +146,20 @@ describe('BNC-138 — le seuil du régime déclaratif spécial', () => {
     expect(debut.verdict).toBe('micro_apres_depassement')
   })
 })
+
+describe('Filet du 01/01/2027 — un crédit à traiter sur une borne de l’année de référence (CGI, art. 102 ter)', () => {
+  // Pour 2027 (seuil 83 600 €) : 80 000 € comptés en 2026, 90 000 € en 2025. Un crédit de 5 000 € resté à traiter rend
+  // 2026 illisible : au réel, 85 000 € et 90 000 €, tous deux au-delà — l'avis se tait plutôt que de dire « micro ».
+  const e = (date: string) => entrees({
+    annee: 2027, chiffreDAffaires: recettes({ 2025: 9_000_000, 2026: 8_000_000 }), releve: [{ date, montant: 5_000, statut: 'non_rapprochee' }],
+  })
+
+  it('un crédit à traiter du 31/12 ou du 1er janvier de N-1 rend l’avis muet', () => {
+    expect(jugerLeRegimeSpecial(e('2026-12-31'))).toEqual({ etat: 'muet' })
+    expect(jugerLeRegimeSpecial(e('2026-01-01'))).toEqual({ etat: 'muet' })
+  })
+
+  it('un crédit à traiter du 1er janvier de N ne touche pas N-1 : micro', () => {
+    expect(jugerLeRegimeSpecial(e('2027-01-01'))).toMatchObject({ etat: 'juge', verdict: 'micro', seuil: 83_600 })
+  })
+})

@@ -256,3 +256,15 @@ describe('VEHLOC-Q1 (B) : la part personnelle des loyers d’un véhicule loué 
     expect(reintegrationDeCC(r)).toBe(0)
   })
 })
+
+describe('Filet du 01/01/2027 — une location qui finit une année suivante (BOI-BNC-BASE-40-60-40-20, § 210)', () => {
+  it('LLD du 01/09/2025 au 31/08/2027, 2 340 € par an (BOI-BIC-AMT-20-40-50, § 300) : 12 mois en 2026, CC reçoit 2 340 €', () => {
+    const l = location({ annee: 2026, location_debut: '2025-09-01', location_fin: '2027-08-31' })
+    const d = declarer(lus(l), { biens: [], annee: 2026 })
+    expect(d.reintegrationsDesVehicules?.vehicules).toEqual([{
+      vehiculeId: 'l1', libelle: 'LLD 308', sorte: 'location', dotationHorsPlafond: 0, dotationPartPersonnelle: 0,
+      loyerNonDeductible: 234_000, loyerPartPersonnelle: 0, total: 234_000,
+    }])
+    expect(valeursDesCases(d, AUCUNE_SAISIE_2035).valeurs.get('CC')).toBe(2340)
+  })
+})
