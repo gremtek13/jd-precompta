@@ -577,6 +577,12 @@ function montantsDits(v: Pick<CotisationDeclaree, 'montant_appele' | 'montant_ve
     + (v.montant_autres_impots != null ? `, et ${formatMoney(Math.abs(v.montant_autres_impots))} d’autres impôts` : '')
 }
 
+/** L'avis rattaché à une échéance qui part (`on delete set null`) : la réunion et « Retirer » le nomment par la même phrase
+ * (scen-cotisations-annee#1, sql-echeances#1 : la 215 affirme que la confirmation du retrait le nomme). */
+export function avisRedevenuNonRattache(nomDuFichier: string): string {
+  return `Son avis « ${nomDuFichier} » redevient non rattaché.`
+}
+
 /** La confirmation de la réunion : ce qui reste, à quelle date, pour quels montants, et ce qui part. */
 export function confirmationDeLaReunion(
   gardee: CotisationDeclaree, retiree: CotisationDeclaree, avisDeLaRetiree: string | null,
@@ -597,7 +603,7 @@ export function confirmationDeLaReunion(
     : ' Ne réunissez que deux échéances d’un même organisme qu’un même prélèvement paie : l’application ne connaît pas l’organisme d’une échéance.'
   return `L’échéance du ${formatDate(gardee.echeance)} est gardée, à sa date, et portée à ${montantsDits(v)}.${perdue}${partPerdue} `
     + `Celle du ${formatDate(retiree.echeance)} (${montantsDits(retiree)}) est retirée : aucun mouvement ne la paie.`
-    + (avisDeLaRetiree ? ` Son avis « ${avisDeLaRetiree} » redevient non rattaché.` : '')
+    + (avisDeLaRetiree ? ` ${avisRedevenuNonRattache(avisDeLaRetiree)}` : '')
     + organisme
 }
 

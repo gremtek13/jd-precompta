@@ -71,7 +71,7 @@ import ChampsDeLaDescription from './ChampsDeLaDescription'
 import {
   LIBELLES_ORGANISME, ORGANISMES, REGULARISATION_DES_COTISATIONS_EXPORTEE, lireLaDescription, saisieDeLaDescription,
 } from '../../lib/regularisationDesCotisations'
-import { lueAvecSaDescription, lueAvecSaPart } from '../../lib/gestesDesEcheances'
+import { avisRedevenuNonRattache, lueAvecSaDescription, lueAvecSaPart } from '../../lib/gestesDesEcheances'
 import { AIDE_DE_LA_PART, AUTRES_IMPOTS_DES_COTISATIONS_PREVUS, lireLaPartAutresImpots } from '../../lib/autresImpotsDesCotisations'
 import ReunirEcheancesModal from './ReunirEcheancesModal'
 import ParametresDesCotisationsDeLOnglet from './ParametresDesCotisationsDeLOnglet'
@@ -428,7 +428,11 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
     }
     // Payée depuis le compte personnel, elle emporte son paiement et son écriture (la clé est en cascade) : la
     // confirmation le nomme.
-    const message = [avertissementRetraitEcheance(paiementDe.get(c.id) ?? null, paiementsIncomplets === null), avertissementSuppressionEcheancePayee(c)]
+    // L'avis rattaché redevient libre (`on delete set null`) : la confirmation le nomme, comme celle de la réunion
+    // (scen-cotisations-annee#1). Les gestes ne s'offrent que sur des justificatifs lus en entier (`gestesSuspendus`).
+    const avis = documentsCotisation.find((d) => d.attached_to_cotisation_id === c.id)?.nom_fichier ?? null
+    const message = [avertissementRetraitEcheance(paiementDe.get(c.id) ?? null, paiementsIncomplets === null), avertissementSuppressionEcheancePayee(c),
+      avis === null ? null : avisRedevenuNonRattache(avis)]
       .filter((m) => m !== null).join(' ')
     // La question nomme l'échéance (sa date, son appelé) : « Retirer cette échéance ? » ne disait pas laquelle (banc du 18/12/2026).
     if (!window.confirm(`Retirer l’échéance du ${formatDate(c.echeance)} (${formatMoney(c.montant_appele)} appelés) ?\n\n${message}`)) return
