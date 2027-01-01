@@ -966,3 +966,25 @@ it('le titre de la saisie de plusieurs jours ne redit pas son bouton', async () 
   expect(screen.queryByRole('heading', { name: /Saisir un mois/ })).toBeNull()
   expect(bouton('Saisir un mois…')).toBeTruthy()
 })
+
+// Filet du 01/01/2027 — « Ma caisse » (lot filet2-G14, filet-caisse-client#1) : la tête « Au <jour> » compte le jour de la borne
+// quand il porte un mouvement — la recette que le praticien vient de saisir aujourd'hui, et le 31/12 d'une année passée.
+describe('Filet du 01/01/2027 — la tête de « Ma caisse » au jour de la borne', () => {
+  it('le jour même : la recette du jour entre dans le solde « Au <aujourd’hui> »', async () => {
+    // 140 € au soir du 01/11, une recette de 25 € le 02/11 : 165 €.
+    faux.operations.push(operation({ id: 'o9', date: '2026-11-02', montant: 25, cree_le: '2026-11-02T09:00:00Z' }))
+    faux.jours[2026].push(jour({ jour: '2026-11-02', operations: 25, solde: 165 }))
+    await monter()
+    expect(screen.getByText(/Au 02\/11\/2026/).textContent).toMatch(/^Au 02\/11\/2026 : 165,00\s€ · à la fin de novembre 2026 : 165,00\s€$/)
+    expect(screen.queryByTestId('solde-non-explique')).toBeNull()
+  })
+
+  it('une année passée : le solde « Au 31/12 » et « à la fin de décembre » comptent le 31/12', async () => {
+    faux.jours[2025] = [jour({ jour: '2025-12-31', operations: 50, solde: 50 })]
+    faux.operations = [...faux.operations, operation({ id: 'o1', date: '2025-12-31', montant: 50 })]
+    await monter()
+    fireEvent.change(screen.getByLabelText('Année'), { target: { value: '2025' } })
+    await screen.findByText(/Décembre 2025/)
+    expect(screen.getByText(/Au 31\/12\/2025/).textContent).toMatch(/^Au 31\/12\/2025 : 50,00\s€ · à la fin de décembre 2025 : 50,00\s€$/)
+  })
+})

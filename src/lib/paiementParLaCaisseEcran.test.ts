@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { jugerLeReglementSelon, MOTS_DU_PAIEMENT } from './paiementParLaCaisse'
 import {
-  avertissementDuReglement, confirmationDuReglement, confirmationDuRetraitDuPaiement, especesEntrent, etatDeLaCaisseDeLaFiche,
+  avertissementDeLaCorrection, avertissementDuReglement, confirmationDuReglement, confirmationDuRetraitDuPaiement, especesEntrent, etatDeLaCaisseDeLaFiche,
   montantPropose, paiementNomme, paiementsDeLaLecture, paiementsDeLaPiece, pieceDuPaiement, piecesPayeesEnEspeces,
   refusDeLaDesignationParLaCaisse, refusDeSuppressionParLaCaisse, regleeParLeReleve, refusDuRetraitDuPaiement, refusDuTypeDeLaPiece, resteARegler,
   saisieDuReglement, SUPPRESSION_CITEE_PAR_LA_CAISSE, SUPPRESSION_PAYEE_PAR_LA_CAISSE, suppressionRetenueParLaCaisse,
@@ -340,5 +340,34 @@ describe('la pièce que le relevé règle déjà en entier', () => {
     expect(regleeParLeReleve(piece([{ montant: -120 }], { montant_ttc: null }))).toBeNull()
     expect(regleeParLeReleve(piece([{ montant: -120 }], { devise: 'USD' }))).toBeNull()
     expect(regleeParLeReleve(piece([{ montant: -120 }], { montant_ttc: 0 }))).toBeNull()
+  })
+})
+
+// Filet du 01/01/2027 — le paiement d'un AVOIR d'achat par la caisse (lot filet2-G14). Un avoir d'achat porte un TTC négatif ;
+// ses espèces ENTRENT (la section 8 de `regler_piece_par_la_caisse` : l'inverse d'un achat). Le relevé et la caisse se
+// comparent à |TTC|, comme la base (8 bis : `abs(v_ttc) - abs(v_releve) <= least(abs(v_ttc) * 0.02, 5)` ; 9 bis :
+// `abs(v_ttc) - abs(v_net + p_montant)`). L'écart d'alignement de 120 € : 2,40 €, soit 240 centimes.
+describe('Filet du 01/01/2027 — un avoir d’achat réglé par la caisse', () => {
+  const avoir = (paiementsDuReleve: { montant: number }[]) =>
+    ({ id: 'p1', statut: 'a_valider' as Piece['statut'], montant_ttc: -120 as number | null, devise: 'EUR', paiementsDuReleve })
+
+  it('filet-caisse-ecran#1 : un avoir que le relevé rembourse en partie garde « Régler par la caisse »', () => {
+    // 12000 − 2000 = 10000 centimes restent, au-delà de 240 : le geste reste.
+    expect(regleeParLeReleve(avoir([{ montant: 20 }]))).toBeNull()
+    // Remboursé en entier, ou à l'écart près (12000 − 11760 = 240) : dit, avec ce que le relevé a rendu.
+    expect(sansInsecable(regleeParLeReleve(avoir([{ montant: 120 }])) ?? '')).toContain('Le relevé règle déjà toute cette pièce (120,00 €)')
+    expect(regleeParLeReleve(avoir([{ montant: 117.6 }]))).not.toBeNull()
+    expect(regleeParLeReleve(avoir([{ montant: 117.59 }]))).toBeNull()
+  })
+
+  it('filet-caisse-ecran#2 : rembourser un avoir en espèces n’est pas dit payé en trop, sauf au-delà de son montant', () => {
+    // 120 € entrent pour un avoir de 120 € : 12000 − 12000 = 0, rien à dire.
+    expect(avertissementDuReglement(avoir([]), { operations: [] }, 12000)).toBeNull()
+    // 150 € : 12000 − 15000 = −3000, au-delà de 240 : 30,00 € en trop.
+    expect(sansInsecable(avertissementDuReglement(avoir([]), { operations: [] }, 15000) ?? ''))
+      .toBe('Ce paiement la paierait de 30,00 € en trop, tous paiements compris — un paiement en double ? La Vue d’ensemble le dira (« pièce payée plus que son montant »).')
+    // La correction hérite de la même règle : l'ancien paiement (50 €) ne compte plus, le nouveau (120 €) règle l'avoir.
+    const ancien = operation({ id: 'pa', genre: 'paiement', date: '2026-03-05', montant: 50, piece_id: 'p1' })
+    expect(avertissementDeLaCorrection(avoir([]), { operations: [ancien] }, 'pa', 12000)).toBeNull()
   })
 })

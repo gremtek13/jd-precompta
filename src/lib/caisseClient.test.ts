@@ -671,3 +671,82 @@ describe('l’issue d’un geste de caisse coupé, d’après la caisse relue', 
     expect(issueDeLaCoupureDeCaisse({ geste: 'retrait', operationId: 'a' }, avant, [], 'moi')).toBe('inconnu')
   })
 })
+
+// ── Filet du 01/01/2027 — « Ma caisse » (lot filet2-G14) ───────────────────────────────────────────────────────────────
+// Ce que ces cas épinglent : le solde « Au <jour> » compte le jour de la borne quand il porte un mouvement (le jour même, le
+// dernier jour du mois, le 1er) ; une correction coupée dont la remplaçante relue diffère de l'envoi ne se dit pas faite ; la
+// confirmation d'un mois nomme le jour le plus TARDIF saisi, pas celui de la dernière ligne ; « Retirées ou remplacées » va de
+// la plus récemment retirée à la plus ancienne. Montants recalculés à la main, en centimes entiers. Données FICTIVES.
+describe('Filet du 01/01/2027 — « Ma caisse »', () => {
+  it('filet-caisse-client#1 : le solde lu au jour de la borne compte ce jour, quand il porte un mouvement', () => {
+    // La caisse fictive : 120 € reportés au 01/01 ; le 12/03 100 − 30 = 190 € ; le 20/03 + 55 = 245 € ; le 25/03 − 150 = 95 €.
+    const jours = caisseDuClientSimulee(caisseFictive(), 2026)
+    expect(soldeLuAu(jours, '2026-01-01')).toBe(12000)
+    expect(soldeLuAu(jours, '2026-03-12')).toBe(19000)
+    expect(soldeLuAu(jours, '2026-03-25')).toBe(9500)
+    // Le jour même, le dernier jour d'un mois, le 1er du suivant, chacun portant une opération ; lus dans le désordre.
+    const bornes = [
+      jour({ jour: '2026-04-01', operations: 10, solde: 85 }),
+      jour({ jour: '2026-01-01', report: 50, solde: 50 }),
+      jour({ jour: '2026-03-31', operations: 25, solde: 75 }),
+      jour({ jour: '2026-11-02', operations: 25, solde: 110 }),
+    ]
+    expect(soldeLuAu(bornes, '2026-01-01')).toBe(5000)
+    expect(soldeLuAu(bornes, '2026-03-30')).toBe(5000)
+    expect(soldeLuAu(bornes, '2026-03-31')).toBe(7500)
+    expect(soldeLuAu(bornes, '2026-04-01')).toBe(8500)
+    expect(soldeLuAu(bornes, '2026-11-02')).toBe(11000)
+    // « À la fin de décembre » d'une année passée : la borne AAAA-12-31, un jour lu ce jour-là.
+    expect(soldeLuAu([jour({ jour: '2025-12-31', operations: 50, solde: 50 })], '2025-12-31')).toBe(5000)
+  })
+
+  it('filet-caisse-client#2 : une correction coupée dont la remplaçante relue diffère de l’envoi reste « inconnu »', () => {
+    const op = (o: Partial<OperationRelue>): OperationRelue => ({
+      id: 'x', dossier_id: 'd1', genre: 'recette', date: '2026-10-20', montant: 100, categorie_id: 'n1', taux_tva: null,
+      encaissements_du_jour: [], piece_id: null, origine: 'client', remplace_id: null, cree_le: '2026-12-14T08:00:00Z',
+      cree_par: 'moi', retire_le: null, ...o,
+    })
+    const avant = new Set(['a'])
+    const correction = { geste: 'correction' as const, remplace: 'a', operation: { genre: 'recette', date: '2026-10-20', montant: 100 } }
+    const relue = (remplacante: Partial<OperationRelue>) => [op({ id: 'a', retire_le: 't' }), op({ id: 'n', remplace_id: 'a', ...remplacante })]
+    expect(issueDeLaCoupureDeCaisse(correction, avant, relue({}), 'moi')).toBe('fait')
+    expect(issueDeLaCoupureDeCaisse(correction, avant, relue({ montant: 90 }), 'moi')).toBe('inconnu')
+    expect(issueDeLaCoupureDeCaisse(correction, avant, relue({ genre: 'apport' }), 'moi')).toBe('inconnu')
+    expect(issueDeLaCoupureDeCaisse(correction, avant, relue({ date: '2026-10-21' }), 'moi')).toBe('inconnu')
+  })
+
+  it('filet-caisse-client#3 : la confirmation d’un mois nomme le jour le plus tardif saisi, pas celui de la dernière ligne', () => {
+    const etat = caisseAuxUuid(caisseFictive())
+    const jours = caisseDuClientSimulee(etat, 2026)
+    const lignes = [
+      { genre: 'recette' as const, date: '2026-04-05', montant: '40' },
+      { genre: 'apport' as const, date: '2026-04-02', montant: '200' },
+      { genre: 'recette' as const, date: '2026-04-03', montant: '10' },
+    ]
+    const v = verdictDuMoisDuClient(lignes, 2026, jours, rejoue(etat, 2026))
+    if (v.etat !== 'permis') throw new Error(`permis attendu : ${JSON.stringify(v)}`)
+    const juge = jugerLaSaisieDUnMois(tableauReel(lignes, etat), dossierReel(etat))
+    if (juge.refus) throw new Error(juge.refus.message)
+    // Avant la saisie, la caisse du 05/04 : 95 € au 25/03, + 25 € (le paiement de la pièce de vente) + 45 € (les espèces de la
+    // facture) le 02/04 = 165 € ; la saisie y ajoute 200 + 10 + 40 = 250 € : 415 €. Au 03/04, sans les 40 € du 05/04 : 375 €.
+    expect(v.resume.dernierJour).toBe('2026-04-05')
+    expect(v.resume.soldeApres).toBe(41500)
+    expect(soldeAuJour(juge.caisse, '2026-04-05')).toBe(41500)
+    expect(soldeAuJour(juge.caisse, '2026-04-03')).toBe(37500)
+    expect(confirmationDuMois(v.resume)).toMatch(/ta caisse du 05\/04\/2026 passera à 415,00\s€\./)
+  })
+
+  it('filet-caisse-client#4 : « Retirées ou remplacées » de la plus récemment retirée à la plus ancienne, puis par identifiant', () => {
+    const ops = [
+      operation({ id: 'o4', date: '2026-03-20', retire_le: '2026-03-21T08:00:00Z' }),
+      operation({ id: 'o7', date: '2026-03-22', retire_le: '2026-03-25T10:00:00Z' }),
+      operation({ id: 'o8', date: '2026-03-23' }),
+      operation({ id: 'o9', date: '2026-04-01', retire_le: '2026-04-02T10:00:00Z' }),
+    ]
+    expect(retireesDuMois(ops, '2026-03').map((o) => o.id)).toEqual(['o7', 'o4'])
+    const egales = [
+      operation({ id: 'b', retire_le: '2026-03-21T08:00:00Z' }), operation({ id: 'a', retire_le: '2026-03-21T08:00:00Z' }),
+    ]
+    expect(retireesDuMois(egales, '2026-03').map((o) => o.id)).toEqual(['a', 'b'])
+  })
+})
