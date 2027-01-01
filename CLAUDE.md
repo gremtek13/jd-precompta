@@ -35,7 +35,8 @@ l'Ordre, l'application est leur logiciel, ou celui d'un praticien qui tient la s
 à la précomptabilité.
 
 **Le MVP, fixé par le cabinet le 28/10/2026** : un premier dossier BNC réel — un praticien en trésorerie —, de la pièce
-à la 2035 de l'exercice 2026, avec la facturation et le relevé importé par fichier ; la 2035 déposée en mai 2027 par
+à la 2035 de l'exercice 2026, avec la facturation et le relevé importé par fichier ; le dossier attendu vers la mi-janvier 2027
+(la mi-décembre 2026 passée ; ce jour-là, `docs/jour-j-premier-dossier-reel.md`), la 2035 déposée en mai 2027 par
 l'expert-comptable, qui importe le FEC (MVP-D5). La répétition générale rejoue son année 2025 réelle, dans le même dossier (MVP-D7),
 comparée à la 2035 déposée (MVP-D6). Le praticien valide ses factures (MVP-D1) ; la caisse entre (MVP-D2), ses règles sous « La
 caisse d'un BNC » (Comptabilité, plus bas) → « LA CAISSE D'UN DOSSIER BNC : LA CONCEPTION » ; le plan Pro de Supabase sauvegarde la
@@ -59,7 +60,7 @@ janvier 2027 ; « Dossier fictif de démonstration » (`de305000`, restauré le 
 - Un défaut trouvé dans un ancien dossier reste un défaut du CODE, mais ne se raconte pas comme un préjudice comptable.
 - RGPD.md décrit la FORME de ce que l'application stockera, pas une exposition constatée (son §4).
 - Les dossiers de test se suppriment le jour où le premier dossier réel arrive, et les autorisations permanentes de la
-  session se resserrent alors (décision du cabinet du 18/10/2026). Ce jour avance vers le 20 novembre (MVP-D6) ; les
+  session se resserrent alors (décision du cabinet du 18/10/2026). Ce jour est attendu vers la mi-janvier 2027 ; les
   trois dossiers dont la plupart des fichiers de `supabase/essais/` se servent restent, `test` compris, avec le compte client
   d'essai, et le quatrième se supprime ce jour-là (MVP-D8) → « NEUF RÉPONSES DU CABINET : VF9CQ1-Q1 ET Q2, MVP-D7 ET D8,
   CAISSE-Q1 À Q4, 28.5E-Q1 ». Le resserrement est préparé (MVP-D9, 13/11/2026), branché le jour où le premier dossier réel
@@ -103,7 +104,8 @@ janvier 2027 ; « Dossier fictif de démonstration » (`de305000`, restauré le 
   sur « Associer ».
 - **La fiche d'un document** (`FicheDocument.tsx`, onglet Documents administratifs) : le clic sur une ligne l'ouvre dans le volet, au
   lieu du fichier ; elle suit la liste affichée, est clée par document, n'offre que les gestes de la ligne, plus le choix du
-  sous-dossier (parmi les sous-dossiers du dossier lus en entier ; tenu dans son dossier en base, `sous_dossier_dans_son_dossier`),
+  sous-dossier (parmi les sous-dossiers du dossier lus en entier ; tenu dans son dossier en base, pour un document comme pour une pièce,
+  `sous_dossier_dans_son_dossier`),
   chacun la fonction de l'onglet, et se ferme quand son document part. L'aperçu d'un fichier, commun aux deux fiches :
   `components/ApercuDuFichier.tsx` → « LA FICHE D'UN DOCUMENT DANS LE PANNEAU DE DROITE ».
 - **Les onglets d'un dossier se chargent à leur première visite** (`lazy`) : la limite et le `Suspense` entourent les seuls onglets,
@@ -321,7 +323,9 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   restrictive de `deux_facteurs_exiges` (sa boucle, ses poses sous condition, son retrait) comme la base, et `socle.sql` la rend
   `as restrictive` → « LES PORTES POSÉES EN CLAIR DANS LES PRÉPARÉES », « DF-INV-Q1 ».
 - **Un prédicat de policy ne doit JAMAIS pouvoir être vrai sans session** : sans `to`, une policy vise `public`, donc
-  `anon` ; toute nouvelle porte `to authenticated`, et plus aucune ne vise `public` → « Une policy sans clause `to` s'applique à `public` ».
+  `anon` ; toute nouvelle porte `to authenticated`, et plus aucune ne vise `public` ; le retour de `policies_anciennes_aux_seuls_connectes`,
+  un élargissement, se joue AVANT ceux de `stockage_sans_mise_a_jour`, `logos_des_cabinets_sans_listage` et
+  `piece_figee_dans_le_stockage` → « Une policy sans clause `to` s'applique à `public` ».
 - **Les policies se REJOUENT** (`rls.sql`) : quatre profils, boucle sur `pg_class`, écritures annulées par
   sous-transaction, refus exigé en 42501, des mutations qui doivent virer au rouge ; un bloc dont la migration manque se
   dit EN ATTENTE ; le fichier se rejoue ENTIER, son empreinte comparée à la copie transmise ; ce qui contourne la RLS se
@@ -494,8 +498,8 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   - « Ma caisse » sous `maCaisseOuverte` : la caisse rejouée sur ce que le client lit, confrontée au total et au solde de la base,
     sinon aucun geste (le solde gardé, sous une phrase qui le dit), la caisse au soir de la veille du mois dite
     (`soldeDeLaVeilleDuMois`) ; aucune catégorie, aucun compte, aucun nom ; le paiement d'une pièce depuis « Mes pièces » : le sens tiré
-    de la pièce, jamais son montant, ce que le client ne lit pas jugé par la base seule ; « Corriger » un paiement d'un seul geste
-    (`remplacer_paiement_par_la_caisse`), les mots qui disent comment le reprendre dans `motsDuRemedeSelon`, jamais en dur ; la saisie
+    de la pièce, jamais son montant, ce que le client ne lit pas jugé par la base seule ; « Corriger » un paiement d'un seul geste, cabinet
+    et client (`remplacer_paiement_par_la_caisse`, son retour un `drop function`), les mots qui disent comment le reprendre dans `motsDuRemedeSelon`, jamais en dur ; la saisie
     d'un mois, tout ou rien par `enregistrer_operations_de_caisse`, jugée par `jugerLaSaisieDUnMois` sur la caisse rejouée, une recette
     portant l'ensemble de son jour, sans catégorie, taux ni écriture → « LA CAISSE : « MA CAISSE », L'ÉCRAN DU PRATICIEN (C12A, LIGNE
     26.6) ».
