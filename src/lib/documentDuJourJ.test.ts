@@ -92,3 +92,32 @@ describe('le document du jour J dit l’état du dépôt', () => {
     }
   })
 })
+
+// an-jour-j#2 (relecture du passage à 2027) : le § 4.4 disait qu'un OFX se contrôle par l'enchaînement, sans le cas d'un OFX d'un
+// mois passé téléchargé plus tard, au solde du jour du téléchargement. Les deux cas qu'il dit, jugés par le vrai module.
+describe('le § 4.4 dit les OFX de 2026 comme l’import les contrôle', () => {
+  const s44 = () => entre(DOCUMENT, '- **4.4', '- **4.5').replace(/\s+/g, ' ')
+  const mois = { debut: '2026-01-01', fin: '2026-01-31', serveur: '2027-01-15', solde: { date: '2027-01-15', montant: 1000 },
+    operations: [{ date: '2026-01-10', montant: -50 }] }
+  const annee = { debut: '2026-01-01', fin: '2027-01-15', serveur: '2027-01-15', solde: { date: '2027-01-15', montant: 1000 },
+    operations: [{ date: '2026-06-10', montant: -50 }, { date: '2027-01-15', montant: -20 }] }
+  const fin2025 = { source_fichier: 'releve-2025-12.csv', coherent: true, periode_debut: '2025-12-01', periode_fin: '2025-12-31', solde_final: 1070 }
+
+  it('l’OFX d’un mois téléchargé le 15/01/2027 ne se contrôle pas, même enchaînable, et le document le dit', async () => {
+    const { ouvertureDeLOfx } = await import('./controleDeLOfxParLEnchainement')
+    expect(ouvertureDeLOfx(mois, [fin2025], 'janvier.ofx').etat).toBe('sans_objet')
+    expect(s44()).toMatch(/Un OFX d'un mois passé, téléchargé plus tard, ne se contrôle d'ordinaire PAS/)
+    expect(s44()).toMatch(/Douze OFX mensuels de 2026 téléchargés le 15\/01\/2027 laissent ainsi toute l'année non couverte/)
+  })
+
+  it('UN SEUL OFX du 01/01/2026 au jour même se contrôle jusqu’à la veille, enchaîné à 2025 ou par le solde saisi', async () => {
+    const { ouvertureDeLOfx } = await import('./controleDeLOfxParLEnchainement')
+    const enchaine = ouvertureDeLOfx(annee, [fin2025], 'annee.ofx')
+    if (enchaine.etat !== 'par_l_enchainement') throw new Error(`attendu enchaîné, rendu ${enchaine.etat}`)
+    expect([enchaine.controle.dateInitiale, enchaine.controle.dateFinale, enchaine.jourNonClos]).toEqual(['2026-01-01', '2027-01-14', '2027-01-15'])
+    expect(enchaine.controle.coherent).toBe(true)
+    expect(ouvertureDeLOfx(annee, [], 'annee.ofx').etat).toBe('a_demander')
+    expect(s44()).toMatch(/UN SEUL OFX qui va du 01\/01\/2026 jusqu'au jour même du téléchargement/)
+    expect(s44()).toMatch(/le contrôle s'arrête à la veille/)
+  })
+})

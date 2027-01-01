@@ -225,7 +225,21 @@ from memberships where dossier_id = '<identifiant du dossier réel>';
   certifié pour elles.
 - **4.4 Le relevé.** Onglet Banque, « Importer un relevé bancaire », compte par compte : de préférence un CSV qui porte le solde, ou
   le PDF du relevé, qui prouvent la couverture de chaque mois ; un OFX se contrôle par l'enchaînement avec le relevé précédent, sinon
-  par le solde d'ouverture saisi (OFX-COUV-Q1 (A)), et sans l'un ni l'autre ne couvre aucun mois. Le même mois sous deux formats est
+  par le solde d'ouverture saisi (OFX-COUV-Q1 (A)), et sans l'un ni l'autre ne couvre aucun mois. **Un OFX d'un mois passé, téléchargé
+  plus tard, ne se contrôle d'ordinaire PAS** : son solde comptable (LEDGERBAL, DTASOF) est presque toujours celui du jour du
+  téléchargement, daté après la fin de sa liste (DTEND), et l'import le prend alors sans contrôle, sans rien demander
+  (`ouvertureDeLOfx`, la branche « après la fin de sa liste d'opérations ») ; aucun de ses jours ne compte comme couvert, et le
+  suivant n'a rien à quoi s'enchaîner. Douze OFX mensuels de 2026 téléchargés le 15/01/2027 laissent ainsi toute l'année non
+  couverte : « Mon année » dit chaque mois « non couvert », l'alerte du chiffre d'affaires reste en attente, aucun relevé contrôlé ne
+  prouve le 512 au 31/12/2026 (la validation n'en fait qu'un avertissement) — rien n'est perdu, l'aperçu le dit avant le clic, et
+  « Retirer cet import » défait un import sans contrôle (la 128, IMPORT-COMPTE-Q2 (A)). **Pour 2026, le cabinet demande donc au
+  praticien**, compte par compte : le CSV de la banque qui porte les soldes, ou le PDF de chaque relevé, ou UN SEUL OFX qui va du
+  01/01/2026 jusqu'au jour même du téléchargement — son solde est alors celui du dernier jour de la liste, qui n'est pas clos :
+  le contrôle s'arrête à la veille, l'aperçu dit le jour laissé ouvert (OFXJOUR-Q1 (B)), et le solde d'ouverture du 01/01/2026 se
+  tire du relevé contrôlé de la répétition qui finit le 31/12/2025, sinon se saisit (l'avoir sous la main : le premier relevé de
+  2026 ou le dernier de 2025). Le même mois ne s'importe pas ensuite sous un autre format (les jumeaux, ci-dessous). Une banque qui
+  date le solde de la fin de la période (un relevé d'avril téléchargé en mai, au solde du 30 avril) reste contrôlée : à vérifier
+  sur le premier fichier du praticien, l'aperçu tranche. Le même mois sous deux formats est
   reconnu à l'import (JUMEAUX-Q1 (A)) : un seul format par mois reste la règle. Le praticien peut déposer son OFX ou son QIF dans
   « Mes pièces » ou l'envoyer par e-mail (PRAT-OFX-Q1, PRATOFX-Q2) : le cabinet l'importe depuis l'onglet Banque.
   **BNPPRO-DATE-Q1** (l'export de la BNP professionnelle porte deux dates sans en-tête, l'application prend la première) : à
