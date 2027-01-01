@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { exporterDossier, telechargerSauvegarde, type SauvegardeDossier } from '../../lib/sauvegardeDonnees'
 import { phraseDesLogosManquants } from '../../lib/sauvegardeLogos'
+import { comptesDitsPourLaRestauration } from '../../lib/sauvegarde'
 import { messageErreur } from '../../lib/messageErreur'
 import type { SauvegardeDeLOnglet } from '../../lib/avantLaSuppression'
 import { ATTESTATION_COUPEE, raisonDeNePasAttester, type Attestation } from '../../lib/sauvegardesTelechargees'
@@ -184,12 +185,7 @@ export default function SauvegardeCard({ dossierId, dossierNom, auteur, onSauveg
               {manifeste.horsPerimetre.map((ligne) => (
                 <li key={ligne}>{ligne}</li>
               ))}
-              {manifeste.comptes.obligatoires.length > 0 && (
-                <li>
-                  La restauration exigera {accorderLeGroupe(manifeste.comptes.obligatoires.length, 'compte[s] utilisateur[s] existant[s] : sans [lui|eux]')}, les accès clients, les affectations d'équipe et
-                  l'historique des packs ne se réinsèrent pas.
-                </li>
-              )}
+              {comptesDitsPourLaRestauration(manifeste.comptes) && <li>{comptesDitsPourLaRestauration(manifeste.comptes)}</li>}
             </ul>
           </details>
         </div>

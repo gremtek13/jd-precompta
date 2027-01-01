@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { fichiersDuSchema } from '../test/schema'
 import {
   clePrimaire,
   comptesRequis,
@@ -657,14 +658,33 @@ describe('liens perdus après restauration', () => {
 })
 
 describe('comptes utilisateurs exigés par une sauvegarde', () => {
-  it('sépare le compte sans lequel rien ne passe de celui qui coûte une trace', () => {
-    // La distinction entière : `memberships.user_id` est NOT NULL — sans ce compte, l'accès client
-    // ne se réinsère pas, point. `pieces.uploaded_by` accepte NULL — la pièce revient, on ne sait
-    // plus qui l'a déposée.
+  it('sépare le compte d’une colonne NOT NULL de celui d’une colonne qui accepte NULL', () => {
+    // `memberships.user_id` est NOT NULL ; `pieces.uploaded_by` accepte NULL. Mais toutes deux gardent
+    // leur clé vers `auth.users` (le test suivant) : la restauration réinsère la valeur telle quelle, et
+    // un compte absent l'arrête des deux côtés (docs-plan-de-reprise#2, relecture du 01/01/2027).
     expect(comptesRequis({
       memberships: [{ id: 'm1', user_id: 'u-client' }],
       pieces: [{ id: 'p1', uploaded_by: 'u-cabinet' }],
     })).toEqual({ obligatoires: ['u-client'], facultatifs: ['u-cabinet'] })
+  })
+
+  // docs-plan-de-reprise#2 (relecture du 01/01/2027) : un compte « facultatif » se disait sans conséquence (« seule la trace de
+  // l'auteur est perdue ») ; sa colonne garde pourtant sa clé étrangère, et une pièce qui cite un compte absent lève 23503
+  // (`pieces_uploaded_by_fkey`, établi sur une copie de réplique le 01/01/2027). Chaque colonne de l'export qui vise
+  // `auth.users` est au plan des comptes, et aucune n'y échappe : la clé vaut à l'insertion, NULL permis ou non.
+  it('chaque colonne de l’export qui vise auth.users est un compte exigé, NULL permis ou non', () => {
+    const vues = new Set<string>()
+    for (const { texte } of fichiersDuSchema()) {
+      for (const m of texte.matchAll(/(\w+)\s+uuid\b[^,;]*?references\s+auth\.users/gi)) {
+        const tables = [...texte.slice(0, m.index).matchAll(/create table (?:if not exists )?(?:(\w+)\.)?(\w+)/gi)]
+        const derniere = tables.at(-1)
+        if (!derniere || (derniere[1] ?? 'public') !== 'public') continue
+        vues.add(`${derniere[2]}.${m[1]}`)
+      }
+    }
+    expect([...vues].sort()).toEqual(PREREQUIS_AUTH.map((p) => `${p.table}.${p.colonne}`).sort())
+    // Un plancher : l'analyse n'est pas aveugle.
+    expect(vues.size).toBeGreaterThanOrEqual(14)
   })
 
   it('classe en obligatoire un compte qui figure aussi ailleurs en facultatif', () => {

@@ -90,6 +90,17 @@ découvre avant.
    (les UUID), sinon la restauration s'arrête sur les accès clients, les affectations d'équipe et
    l'historique des packs. Le manifeste de chaque sauvegarde liste les UUID attendus.
 
+   **Les dix autres colonnes qui visent `auth.users` arrêtent AUSSI la restauration** (docs-plan-de-reprise#2, relecture du
+   01/01/2027, établi sur une copie de réplique : 23503 `pieces_uploaded_by_fkey`) : elles acceptent NULL, mais gardent leur
+   clé étrangère, et la restauration réinsère leur valeur telle quelle — `pieces.uploaded_by`, `piece_commentaires.auteur_id`,
+   `emails_envoyes.envoye_par`, `agent_conversations.created_by`, `emprunts.created_by`, `comptes_courants_associes.created_by`,
+   `mouvements_cca.created_by`, `supplements.created_by`, `previsionnels_bancaires.updated_by` (et `super_admins.user_id`, hors
+   de la sauvegarde d'un dossier). `on delete set null` n'agit qu'à la suppression d'un compte, jamais à une insertion qui en
+   cite un absent. Les « facultatifs » du manifeste (`comptes.facultatifs`, par exemple le déposant d'un accès client retiré
+   depuis) se recréent donc avec leur UUID comme les « obligatoires », avant l'étape 5 : les cartes de la sauvegarde et de la
+   restauration les comptent ensemble (`comptesDitsPourLaRestauration`). Rien ne met à nul l'auteur d'un compte absent — ce
+   serait perdre un lien sans le dire.
+
    **Et pas en recopiant leurs lignes** (relevé le 11/10/2026) : `auth.users.confirmed_at` est une colonne GÉNÉRÉE
    (`least(email_confirmed_at, phone_confirmed_at)`, lue au catalogue de la production), et Postgres refuse toute
    insertion qui lui donne une valeur autre que DEFAULT — NULL compris — en 428C9, avant d'écrire une ligne : un
@@ -391,8 +402,8 @@ incompréhensible trois étapes plus loin.
    - **L'historique** se rejoue au texte des fichiers : la dérive est égale ; les textes BRUTS ne le sont pas (les
      migrations collées par le cabinet portent `\r\n` en production) — sans effet sur le schéma.
 
-   **Ce qui ne se rejoue pas** : les comptes `auth.users` (étape 3, leurs UUID d'origine : quatre clés NOT NULL les
-   visent) et le reste du schéma `auth` de Supabase ; les secrets (étape 7) ; les Edge Functions (étape 8) ; les
+   **Ce qui ne se rejoue pas** : les comptes `auth.users` (étape 3, leurs UUID d'origine : quatorze clés les visent, dont
+   quatre NOT NULL, et toutes arrêtent la restauration d'un compte absent, §3.1) et le reste du schéma `auth` de Supabase ; les secrets (étape 7) ; les Edge Functions (étape 8) ; les
    fichiers du stockage (étape 6 : les seaux, eux, se recréent par leurs migrations) ; les déclencheurs d'événement de
    Supabase.
 

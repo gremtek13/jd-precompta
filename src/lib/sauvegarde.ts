@@ -70,7 +70,7 @@ import { CONSOMMATION_TENUE_PAR_LA_FONCTION, TABLES_DES_CONSOMMATIONS } from './
 import { SAUVEGARDES_TELECHARGEES_PREVUES, TABLES_DES_SAUVEGARDES_TELECHARGEES } from './sauvegardesTelechargees'
 import { ENVOIS_RESERVES_EN_BASE, TABLES_DES_ENVOIS_DU_JOUR } from './envoisReserves'
 import { PAGES_LUES_A_LA_RECEPTION_EN_BASE, TABLES_DES_PAGES_DU_JOUR } from './pagesLuesALaReception'
-import { accorderLeGroupe } from './pluriel'
+import { accorderLeGroupe, formeDuGroupe } from './pluriel'
 
 /** Une relation de clé étrangère, telle que Postgres la déclare. */
 export interface Relation {
@@ -2683,10 +2683,12 @@ export interface PrerequisCompte {
   table: string
   colonne: string
   /**
-   * Vrai quand la colonne est NOT NULL. La distinction décide de tout : un prérequis facultatif se
-   * solde par une trace d'auteur perdue, un prérequis obligatoire empêche purement et simplement la
-   * ligne d'être réinsérée, et il n'existe aucun contournement — on ne met pas NULL dans une colonne
-   * qui le refuse.
+   * Vrai quand la colonne est NOT NULL : on ne met pas NULL dans une colonne qui le refuse. Faux, la
+   * colonne accepte NULL, mais elle garde sa clé étrangère vers `auth.users` (toutes les quatorze,
+   * `sauvegarde.test.ts`) et la restauration réinsère la valeur TELLE QUELLE : un compte absent l'arrête
+   * aussi, sur la première ligne qui le cite (23503, `pieces_uploaded_by_fkey` — docs-plan-de-reprise#2,
+   * relecture du 01/01/2027). Rien ici ne met à nul l'auteur d'un compte absent : ce serait perdre un lien
+   * sans le dire. La distinction ne dit que ce qu'un tel effacement coûterait, s'il était choisi un jour.
    */
   obligatoire: boolean
 }
@@ -2698,9 +2700,10 @@ export interface PrerequisCompte {
 // l'application, ce chemin ne la sauvegarde pas et ne la restaurera pas. Mais les taire entièrement
 // revient à laisser croire qu'un export de données suffit à remonter un dossier. Il ne suffit pas :
 // quatre tables du plan d'export portent un compte en NOT NULL — `cabinet_admins`,
-// `dossier_assignations`, `memberships` et `packs`. Une restauration dans une base dont les comptes
-// ont disparu s'arrête net sur elles : la direction du cabinet, les affectations d'équipe, les accès
-// clients et l'historique des packs.
+// `dossier_assignations`, `memberships` et `packs` —, et les dix autres colonnes, qui acceptent NULL,
+// gardent leur clé vers `auth.users`. Une restauration dans une base dont un seul de ces comptes a
+// disparu s'arrête net sur la première ligne qui le cite : les accès clients, les affectations
+// d'équipe, les packs, mais aussi les pièces (leur déposant), les commentaires, les e-mails envoyés.
 //
 // Autrement dit : la sauvegarde des données et celle des comptes sont deux sauvegardes, pas une. Les
 // lister ici, hors de RELATIONS, dit les deux choses à la fois — elles ne sont pas restaurées, et
@@ -2724,10 +2727,24 @@ export const PREREQUIS_AUTH: readonly PrerequisCompte[] = [
 
 /** Les comptes utilisateurs dont une sauvegarde dépend, séparés selon ce que coûte leur absence. */
 export interface ComptesRequis {
-  /** Sans eux, la restauration s'arrête : la colonne refuse NULL. */
+  /** Cités par une colonne NOT NULL : sans eux, la restauration s'arrête. */
   obligatoires: string[]
-  /** Sans eux, la restauration aboutit ; seule la trace de l'auteur est perdue. */
+  /** Cités par une colonne qui accepte NULL mais garde sa clé vers `auth.users` : sans eux AUSSI, la
+   *  restauration s'arrête (23503), aucune valeur n'étant mise à nul en chemin (docs-plan-de-reprise#2).
+   *  À recréer avec leur UUID comme les autres ; la liste ne dit que la nature de la colonne. */
   facultatifs: string[]
+}
+
+/** Ce que la carte de la sauvegarde et celle de la restauration disent des comptes : TOUS, la colonne NOT NULL ou non, doivent
+ *  exister avec leur identifiant d'origine, sans quoi la restauration s'arrête (docs-plan-de-reprise#2 : les cartes ne disaient
+ *  que les comptes des colonnes NOT NULL, et le plan quatre colonnes). Nul quand la sauvegarde n'en cite aucun. */
+export function comptesDitsPourLaRestauration(comptes: ComptesRequis): string | null {
+  const n = comptes.obligatoires.length + comptes.facultatifs.length
+  if (n === 0) return null
+  return `Pour restaurer cette sauvegarde, ${accorderLeGroupe(n, 'compte[s] utilisateur[s]')} `
+    + `${formeDuGroupe(n, '[doit|doivent] exister avec [son|leur] identifiant d’origine (le manifeste [le|les] liste) : sans [lui|l’un d’eux]')}, `
+    + 'la restauration s’arrêtera sur la première ligne qui le cite — un accès client, une affectation d’équipe, un pack, '
+    + 'mais aussi une pièce, un commentaire ou un e-mail dont il est l’auteur.'
 }
 
 // Les comptes qu'il faudra avoir sous la main avant de restaurer cette sauvegarde-ci.

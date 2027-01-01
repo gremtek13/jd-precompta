@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import RestaurationCard from './RestaurationCard'
 import type { EcartRestauration, ResultatRestauration, SauvegardeDossier } from '../lib/sauvegardeDonnees'
@@ -106,6 +106,33 @@ async function choisir() {
   await act(async () => { fireEvent.change(champ, { target: { files: [new File(['{}'], 'sauvegarde.json', { type: 'application/json' })] } }) })
 }
 const restaurer = () => act(async () => { fireEvent.click(screen.getByRole('button', { name: /^Restaurer « Atelier fictif »/ })) })
+
+// docs-plan-de-reprise#2 (relecture du 01/01/2027) : la carte ne disait que les comptes des colonnes NOT NULL ; un compte qui a
+// déposé une pièce, et dont la colonne accepte NULL, arrête pourtant la restauration (sa clé vers auth.users). Tous se disent.
+describe('la carte de la restauration et les comptes utilisateurs', () => {
+  it('un compte cité par une colonne qui accepte NULL se dit à recréer, comme les autres', async () => {
+    const s = sauvegarde()
+    s.manifeste.comptes = { obligatoires: [], facultatifs: ['u-deposant'] }
+    faux.sauvegarde = s
+    render(<RestaurationCard />)
+    await choisir()
+    expect(screen.getByText(/^Pour restaurer cette sauvegarde, 1 compte utilisateur doit exister avec son identifiant d’origine/).textContent)
+      .toContain('sans lui, la restauration s’arrêtera sur la première ligne qui le cite — un accès client, une affectation d’équipe, un pack, mais aussi une pièce')
+  })
+
+  it('aucun compte cité : rien n’en est dit ; obligatoires et facultatifs se comptent ensemble', async () => {
+    render(<RestaurationCard />)
+    await choisir()
+    expect(screen.queryByText(/^Pour restaurer cette sauvegarde/)).toBeNull()
+    cleanup()
+    const s = sauvegarde()
+    s.manifeste.comptes = { obligatoires: ['u-client'], facultatifs: ['u-deposant', 'u-auteur'] }
+    faux.sauvegarde = s
+    render(<RestaurationCard />)
+    await choisir()
+    expect(screen.getByText(/^Pour restaurer cette sauvegarde, 3 comptes utilisateurs doivent exister avec leur identifiant d’origine \(le manifeste les liste\) : sans l’un d’eux,/)).toBeTruthy()
+  })
+})
 
 describe('la carte de la restauration et les logos des factures', () => {
   it('avant le clic : ce que deviennent les notes des anciennes colonnes d’une sauvegarde d’avant leur suppression', async () => {
