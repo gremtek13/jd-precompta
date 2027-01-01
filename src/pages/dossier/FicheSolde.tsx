@@ -93,10 +93,10 @@ export default function FicheSolde(p: PropsFicheSolde) {
   const { onModifiee } = p
   useEffect(() => { onModifiee(modifiee) }, [modifiee, onModifiee])
   const couranteId = c.chaine.courante?.id ?? null
-  useEffect(() => {
-    if (!modifiee) setDepart(null)
-    else setDepart((avant) => avant ?? { id: couranteId })
-  }, [modifiee, couranteId])
+  // Ajusté pendant le rendu (l'état qui suit la saisie, sans effet) : retenue dès la première saisie, rendue à la courante
+  // quand la saisie redevient vide.
+  if (modifiee && depart === null) setDepart({ id: couranteId })
+  else if (!modifiee && depart !== null) setDepart(null)
 
   const piecesParId = useMemo(() => new Map(p.pieces.map((x) => [minuscules(x.id), x])), [p.pieces])
   const documentsParId = useMemo(() => new Map(p.documents.map((x) => [minuscules(x.id), x])), [p.documents])
