@@ -199,9 +199,10 @@ function Formulaire({ annee, lus, profession, exerciceValide, enCours, message, 
       </div>
       {medecin && (
         <p className="muted" style={{ margin: '4px 0 8px' }}>
-          Un médecin en cumul emploi-retraite ne cotise plus à l’invalidité-décès de la CARMF. La CARMF dispense du
-          complémentaire, ses deux premières années d’affiliation, le médecin dont l’activité a commencé avant quarante
-          ans : l’application ne sait pas l’âge, dites-le.
+          Un médecin en cumul emploi-retraite ne cotise plus à l’invalidité-décès de la CARMF. La CARMF dispense des
+          appels du complémentaire de ses deux premières années d’affiliation le médecin dont l’activité a commencé avant
+          quarante ans ; la dispense ne porte pas sur ces revenus, qui le feront appeler en entier dans deux ans :
+          l’estimation compte le complémentaire, et la case, informative, ne change aucun montant.
         </p>
       )}
       {exonerationOfferte && (
