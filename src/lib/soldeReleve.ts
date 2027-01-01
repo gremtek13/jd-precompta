@@ -235,9 +235,11 @@ export function soldesAuJourDeLImport(soldes: readonly { date: string; montant: 
   const [ouverture, cloture] = [...soldes].sort((a, b) => a.date.localeCompare(b.date))
   if (cloture.date <= aujourdhui) return { soldes: [...soldes], ramene: null, sansControle: null }
   if (ouverture.date > aujourdhui) return { soldes: [], ramene: null, sansControle: { du: ouverture.date, au: cloture.date } }
-  // L'ordre du fichier est gardé : seule la date du solde de clôture change.
+  // Seule la date du solde de clôture change ; les soldes se rendent dans l'ordre ouverture puis clôture, jamais dans celui du
+  // fichier : une ouverture datée du jour même finit à la même date que la clôture ramenée, et le tri stable de `controlerSolde`
+  // prendrait, d'un fichier antichronologique, la clôture pour l'ouverture (diff-11#2).
   return {
-    soldes: soldes.map((x) => (x === cloture ? { date: aujourdhui, montant: x.montant } : { ...x })),
+    soldes: [{ ...ouverture }, { date: aujourdhui, montant: cloture.montant }],
     ramene: { imprime: cloture.date, jour: aujourdhui },
     sansControle: null,
   }

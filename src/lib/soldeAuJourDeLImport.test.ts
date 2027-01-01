@@ -21,12 +21,20 @@ const PHRASE = 'Le solde de clôture du fichier est daté du 31/12/2026, après 
   + 'aujourd’hui, et ce relevé ne couvre que jusqu’au 20/12/2026. Les jours qui suivent attendent le relevé suivant.'
 
 describe('soldesAuJourDeLImport', () => {
-  it('ramène au jour de l’import le seul solde de clôture daté après lui, son montant et l’ordre du fichier gardés', () => {
+  it('ramène au jour de l’import le seul solde de clôture daté après lui, son montant gardé, l’ouverture en tête', () => {
     const r = soldesAuJourDeLImport([{ date: '2026-12-31', montant: 607.5 }, { date: '2026-12-01', montant: 500 }], LE_20)
     expect(r).toEqual({
-      soldes: [{ date: LE_20, montant: 607.5 }, { date: '2026-12-01', montant: 500 }],
+      soldes: [{ date: '2026-12-01', montant: 500 }, { date: LE_20, montant: 607.5 }],
       ramene: { imprime: '2026-12-31', jour: LE_20 }, sansControle: null,
     })
+  })
+
+  // diff-11#2 : une ouverture datée du jour même et une clôture à venir finissent à la même date une fois la clôture ramenée ;
+  // dans l'ordre d'un fichier antichronologique, le tri stable de `controlerSolde` prenait la clôture pour l'ouverture.
+  it('une ouverture datée du jour même, un fichier antichronologique : l’ouverture reste l’ouverture', () => {
+    const r = soldesAuJourDeLImport([{ date: '2026-12-31', montant: 150 }, { date: LE_20, montant: 100 }], LE_20)
+    expect(r.soldes).toEqual([{ date: LE_20, montant: 100 }, { date: LE_20, montant: 150 }])
+    expect(controlerSolde(r.soldes, [{ montant: 50 }])).toMatchObject({ soldeInitial: 100, soldeFinal: 150, coherent: true })
   })
 
   it('rien ne change d’un solde daté d’aujourd’hui ou d’avant, ni sans les deux soldes d’un contrôle', () => {
@@ -64,6 +72,16 @@ describe('l’import d’un CSV dont le solde de clôture est daté après aujou
     const r = interpreterReleve(EXPORT_DU_20, signe(), AUCUNE_DECISION, [], '2026-12-31')
     expect(controlerSolde(r.soldesDuControle, r.operations)?.dateFinale).toBe('2026-12-31')
     expect(phraseDuSoldeAuJourDeLImport(r.soldesAuJour)).toBeNull()
+  })
+
+  it('un CSV antichronologique dont l’ouverture est datée du jour même : le contrôle ramené boucle (diff-11#2)', () => {
+    const rows = [
+      ['31/12/2026', 'SOLDE AU 31/12/2026', '150,00'],
+      ['20/12/2026', 'VIR CPAM', '50,00'],
+      ['20/12/2026', 'SOLDE AU 20/12/2026', '100,00'],
+    ]
+    const r = interpreterReleve(rows, signe(), AUCUNE_DECISION, [], LE_20)
+    expect(controlerSolde(r.soldesDuControle, r.operations)).toMatchObject({ soldeInitial: 100, soldeFinal: 150, coherent: true })
   })
 
   it('avec une opération datée à venir que le solde compte : le contrôle ramené ne boucle pas, et les deux phrases se disent', () => {
