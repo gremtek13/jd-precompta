@@ -21,7 +21,7 @@ import { phraseDuModuleFerme, phraseDuModuleIllisible } from '../../lib/moduleFe
 
 const D = 'dossier-de-test'
 
-const drapeaux = vi.hoisted(() => ({ paiements: false, associations: false, facture: false }))
+const drapeaux = vi.hoisted(() => ({ paiements: false, associations: false, facture: false, pairesAuPlus: 1000 }))
 vi.mock('../../lib/paiementsAssuranceMaladie', async (original) => ({
   ...await original<typeof import('../../lib/paiementsAssuranceMaladie')>(),
   get PAIEMENTS_ASSURANCE_MALADIE_PREVUS() { return drapeaux.paiements },
@@ -29,6 +29,8 @@ vi.mock('../../lib/paiementsAssuranceMaladie', async (original) => ({
 vi.mock('../../lib/rapprochementAssuranceMaladie', async (original) => ({
   ...await original<typeof import('../../lib/rapprochementAssuranceMaladie')>(),
   get ASSOCIATIONS_ASSURANCE_MALADIE_PREVUES() { return drapeaux.associations },
+  // La borne d'un appel, réduite par un cas pour jouer le lot en tranches sur un petit relevé (scen-noemie-annee#1).
+  get PAIRES_PAR_ASSOCIATION_MAX() { return drapeaux.pairesAuPlus },
 }))
 // L'écran du facturé (BOR4) a son test à lui : ici son drapeau reste baissé, pour que ce fichier ne juge que l'association.
 vi.mock('../../lib/importDuFactureAssuranceMaladie', async (original) => ({
@@ -46,6 +48,8 @@ const faux = vi.hoisted(() => ({
   rpcs: [] as { nom: string; args: Record<string, unknown> }[],
   // L'erreur que rend le prochain appel d'une fonction de la base (une connexion coupée, pour l'éprouver).
   erreurRpc: null as { message: string; code: string } | null,
+  // Les erreurs des prochains appels, dans l'ordre (vide : `erreurRpc`).
+  erreursRpc: [] as ({ message: string; code: string } | null)[],
 }))
 
 vi.mock('../../lib/pdfText', () => ({ extractPdfLignes: async () => [] }))
@@ -98,7 +102,7 @@ vi.mock('../../lib/supabase', async () => {
   }
   const rpc = (nom: string, args: Record<string, unknown> = {}) => {
     faux.rpcs.push({ nom, args })
-    return Promise.resolve({ data: null, error: faux.erreurRpc })
+    return Promise.resolve({ data: null, error: faux.erreursRpc.length > 0 ? faux.erreursRpc.shift() ?? null : faux.erreurRpc })
   }
   const functions = {
     invoke: async (nom: string) => {
@@ -140,6 +144,8 @@ function poser(o: {
   faux.entetes = []
   faux.rpcs = []
   faux.erreurRpc = null
+  faux.erreursRpc = []
+  drapeaux.pairesAuPlus = 1000
   faux.parTable = {
     comptes_bancaires: [{ ...compteBancaireDEssai(D) }],
     lignes_bancaires: (o.releve ?? [CREDIT]) as unknown as Record<string, unknown>[],
@@ -285,6 +291,45 @@ describe('l’association des paiements de l’assurance maladie, dans l’ongle
     act(() => { confirmer.click(); confirmer.click() })
     await waitFor(() => expect(appels('associer_paiements_assurance_maladie')).toHaveLength(1))
     expect(appels('associer_paiements_assurance_maladie')[0].args).toEqual({ p_dossier_id: D, p_paiements: ['p1'], p_lignes: ['m1'] })
+  })
+
+  const deuxCredits = () => poser({
+    releve: [CREDIT, mouvement({ id: 'm2', date: '2026-03-20', montant: 50, libelle: 'VIR CPAM 0012345678260318' })],
+    paiements: [paiement({ id: 'p1' }), paiement({ id: 'p2', date_journee_comptable: '2026-03-18', montant_centimes: 5000, caisse: 692 })],
+  })
+  // scen-noemie-annee#1 (relecture du 01/01/2027) : au-delà des paires qu'un appel accepte, le lot entier se disait « mal formé » et
+  // n'offrait aucun geste. Il part en tranches, l'une après l'autre sous le même verrou ; la première coupée arrête les suivantes,
+  // et la phrase dit combien étaient associés avant elle. La borne réduite à 1 joue deux tranches sur deux crédits.
+  it('au-delà de la borne d’un appel : le lot part en tranches, jamais « mal formé », et une coupure dit « N sur M »', async () => {
+    deuxCredits()
+    drapeaux.pairesAuPlus = 1
+    rendre()
+    const lot = await screen.findByRole('button', { name: 'Associer les concordances (2)' })
+    expect(document.body.textContent).not.toContain('mal formée')
+    await act(async () => { lot.click() })
+    expect(sans(screen.getByText(/^Associer 2 crédits du relevé/).textContent))
+      .toContain('Ils partent en 2 lots de 1 paiements au plus, l’un après l’autre, chacun tout ou rien ; un lot refusé ou coupé arrête les suivants :')
+    await act(async () => { screen.getByRole('button', { name: 'Associer ces 2 crédits' }).click() })
+    await waitFor(() => expect(sans(document.body.textContent)).toContain('2 crédits associés à leur paiement'))
+    expect(appels('associer_paiements_assurance_maladie').map((a) => a.args)).toEqual([
+      { p_dossier_id: D, p_paiements: ['p1'], p_lignes: ['m1'] },
+      { p_dossier_id: D, p_paiements: ['p2'], p_lignes: ['m2'] },
+    ])
+  })
+
+  it('au-delà de la borne, la seconde tranche coupée : la première est dite faite, « 1 crédit sur 2 », rien ne part au-delà', async () => {
+    deuxCredits()
+    drapeaux.pairesAuPlus = 1
+    rendre()
+    const lot = await screen.findByRole('button', { name: 'Associer les concordances (2)' })
+    await act(async () => { lot.click() })
+    const avant = appels('associer_paiements_assurance_maladie').length
+    faux.erreursRpc = [null, { message: 'TypeError: Load failed', code: '' }]
+    await act(async () => { screen.getByRole('button', { name: 'Associer ces 2 crédits' }).click() })
+    await waitFor(() => expect(sans(document.body.textContent)).toContain('l’association est peut-être faite'))
+    expect(sans(document.body.textContent)).toContain('1 crédit sur 2 était associé avant cet arrêt ; les suivants ne sont pas partis.')
+    expect(document.body.textContent).not.toMatch(/Load failed|crédits associés à leur paiement/)
+    expect(appels('associer_paiements_assurance_maladie')).toHaveLength(avant + 2)
   })
 
   // Relecture adverse du 12/12/2026 : une connexion coupée pendant l'association disait « TypeError: Load failed » sous « n'a pas pu se
