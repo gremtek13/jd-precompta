@@ -26,7 +26,9 @@ import type { LigneBancaire, ModeComptable } from './types'
 // d'eux citerait ne s'écarte pas : le point peut en compter un de trop, jamais en taire un.
 //
 // QUELS EXERCICES : celui qui précède le mois de janvier du mouvement, tant qu'il n'est pas validé — validé, il est figé, et
-// l'attention ne serait plus qu'un bruit qu'aucun geste n'éteint. En engagement, rien : la recette s'y compte à sa créance.
+// l'attention ne serait plus qu'un bruit qu'aucun geste n'éteint. De même quand l'exercice du MOUVEMENT est validé : le mouvement
+// est figé, plus rien ne le reprend — l'exercice visé peut n'être jamais validé, celui d'avant la première année tenue
+// (micro-bnc#1, relecture du 01/01/2027). En engagement, rien : la recette s'y compte à sa créance.
 
 /** Les jours de janvier examinés, du 1er au 15 inclus : le délai d'une remise faite fin décembre, et d'un chèque reçu le
  *  31 décembre remis dans la première semaine (une question au cabinet, MANQUE1-Q1). */
@@ -66,7 +68,7 @@ const JANVIER = /^(\d{4})-01-(\d{2})$/
 
 /**
  * LES CHÈQUES DU PASSAGE D'ANNÉE, triés par date puis identifiant. Rien en engagement ; rien pour un mouvement dont l'exercice
- * précédent est validé.
+ * précédent, ou le sien, est validé.
  */
 export function chequesDuPassageDAnnee(entrees: {
   lignes: readonly LigneDuPassage[]
@@ -83,7 +85,7 @@ export function chequesDuPassageDAnnee(entrees: {
     const quantieme = Number(jour[2])
     if (quantieme < 1 || quantieme > JOURS_DE_JANVIER_EXAMINES) continue
     const exerciceVise = Number(jour[1]) - 1
-    if (entrees.anneesValidees.includes(exerciceVise)) continue
+    if (entrees.anneesValidees.includes(exerciceVise) || entrees.anneesValidees.includes(exerciceVise + 1)) continue
     if (l.statut === 'ignoree' || l.prelevement_personnel || l.compte_bilan !== null) continue
     if (l.encaissements_de_factures || entrees.citesParLeRegistre.has(l.id)) continue
     if (!Number.isFinite(l.montant) || l.montant === 0 || !estUnCheque(l)) continue

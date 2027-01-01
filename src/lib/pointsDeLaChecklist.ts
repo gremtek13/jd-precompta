@@ -1756,7 +1756,8 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     })(),
     // ── LES CHÈQUES DU PASSAGE D'ANNÉE (BNC-027, BNC-136 ; lib/chequesDuPassageDAnnee.ts) : les chèques du relevé passés entre
     // le 1er et le 15 janvier, qui comptent dans l'exercice précédent s'ils datent de décembre. Une attention, jamais un
-    // préalable : le relevé ne dit pas la date de remise. Rien en engagement, rien sous un exercice précédent validé.
+    // préalable : le relevé ne dit pas la date de remise. Rien en engagement, rien sous un exercice précédent validé, ni sous
+    // celui du mouvement (figé, plus aucun geste ne l'éteindrait).
     ...(() => {
       const cheques = chequesDuPassageDAnnee({
         lignes, mode: modele.mode, anneesValidees, citesParLeRegistre: mouvementsCitesParLeRegistre(ventesFacturees),
