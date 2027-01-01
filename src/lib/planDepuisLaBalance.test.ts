@@ -268,9 +268,16 @@ describe('les à-nouveaux rangés sur le plan (PC6)', () => {
       readdirSync(new URL(d, RACINE)).filter((n) => n.endsWith('.tsx') && !n.endsWith('.test.tsx'))
         .map((n) => ({ chemin: `${d}/${n}`, texte: lire(`${d}/${n}`) })))
     // Un import de type seul (`import type … from '…/planDepuisLaBalance'`) n'appelle rien : la carte du modèle du
-    // cabinet (PC5b) emprunte ainsi `PlanLu` sans jamais préparer d'à-nouveaux.
+    // cabinet (PC5b) emprunte ainsi `PlanLu` sans jamais préparer d'à-nouveaux. Le nom du module se cherche en MOT
+    // ENTIER : la même carte lit les comptes des catégories par le module de lecture (`planDepuisLaBalanceLecture`,
+    // depuis le 01/01/2027, pour dire le refus n° 10 avant le clic), qui n'est pas celui-ci et ne range rien — cherché
+    // en sous-chaîne, son import passait pour un second appelant.
     const sansImportsDeType = (texte: string) => texte.split('\n').filter((l) => !/^import type /.test(l)).join('\n')
-    const appelants = ecrans.filter((e) => sansImportsDeType(e.texte).includes('planDepuisLaBalance'))
+    const nommeLeModule = (texte: string) => /planDepuisLaBalance(?![A-Za-z0-9_])/.test(texte)
+    expect(nommeLeModule("import { x } from '../../lib/planDepuisLaBalanceLecture'")).toBe(false)
+    expect(nommeLeModule("import { planDepuisLaBalance } from '../../lib/planDepuisLaBalance'")).toBe(true)
+    expect(nommeLeModule('const p = planDepuisLaBalance(balance, lu, comptes)')).toBe(true)
+    const appelants = ecrans.filter((e) => nommeLeModule(sansImportsDeType(e.texte)))
     expect(appelants.map((e) => e.chemin)).toEqual(['src/pages/dossier/BalanceCard.tsx'])
     expect(appelants[0].texte).toMatch(/if \(!PLAN_DEPUIS_LA_BALANCE_PREVU\) return/)
   })
