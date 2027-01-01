@@ -3007,6 +3007,24 @@ describe('prealablesDeValidation — la banque par compte bancaire (MCB4)', () =
   // BANQUE-NEUF-Q1 (A), conception 72, lot 3 : le compte ajouté dont le premier relevé commence à sa date d'ouverture. Drapeau
   // baissé, la règle d'hier au caractère près ; levé, `ouverture-sans-reprise` ne le nomme plus, et son solde d'ouverture à
   // écrire retient la validation (`soldes-d-ouverture-a-reprendre`), jusqu'à ce que ses deux lignes soient au brouillon.
+  // SCEN-SECOND-COMPTE#1 (relecture adverse du 01/01/2027) : le premier relevé d'un compte ajouté part du solde de la veille au soir
+  // (le 31/05 pour une ouverture le 01/06) ; son solde d'ouverture ne s'écrit pas (`retenu`, qui ne retient rien de lui-même), et le
+  // 512 propre s'écarte du relevé du 31 décembre. Le préalable qui retient nomme alors ce solde et la carte « Comptes bancaires ».
+  it('un compte ajouté dont le premier relevé commence la veille de son ouverture : l’écart qui retient nomme son solde d’ouverture non écrit', () => {
+    drapeauDuSolde.leve = true
+    const ajoute: LectureDesComptes = { etat: 'lus', comptes: [compteLu('P'), compteLu('B', { ouvert_le: '2025-06-01', compte_propre_depuis: '2025-01-01' })] }
+    const premierB = au31('B', 3000, { id: 'r-mai', periode_debut: '2025-05-31', periode_fin: '2025-06-30', solde_initial: 3000 })
+    const d = parCompte(ajoute, [au31('P', -120), premierB, au31('B', 3000)], { aNouveaux: ouvertureReprise('2025-01-01') })
+    const p = prealable(d, 'banque-au-releve-retenue')
+    expect(p?.bloquant).toBe(true)
+    expect(p?.detail).toContain('Aucun relevé contrôlé du compte bancaire « Livret pro » qui boucle ne commence le 01/06/2025')
+    expect(p?.detail).toContain('la carte « Comptes bancaires »')
+    expect(prealable(d, 'soldes-d-ouverture-a-reprendre')).toBeUndefined()
+    // Drapeau baissé : le détail d'hier, au caractère près.
+    drapeauDuSolde.leve = false
+    expect(prealable(d, 'banque-au-releve-retenue')?.detail).not.toContain('Comptes bancaires')
+  })
+
   it('le solde d’ouverture d’un compte ajouté : drapeau baissé, rien ne change ; levé, le compte sort de l’ouverture sans reprise', () => {
     const ajoute: LectureDesComptes = { etat: 'lus', comptes: [compteLu('P'), compteLu('B', { ouvert_le: '2025-03-01' })] }
     const premierP = au31('P', 5000, { id: 'r-jan', periode_debut: '2025-01-01', periode_fin: '2025-01-31', solde_initial: 5000 })

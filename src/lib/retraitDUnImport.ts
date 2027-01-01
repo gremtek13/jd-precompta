@@ -2,7 +2,7 @@ import { relireLesControles } from './couvertureRelue'
 import { formatDate, formatMoney } from './format'
 import { GESTE_NE_PAS_COMPTABILISER } from './motsDuGesteIgnorer'
 import { accorder } from './pluriel'
-import type { CitationsDesMouvements } from './remedeDuReleve'
+import { phraseDesPropositionsEcartees, phraseDesPropositionsEcarteesDeLImport, type CitationsDesMouvements } from './remedeDuReleve'
 import type { ControleReleveBancaire, LigneBancaire } from './types'
 
 // LE RETRAIT D'UN IMPORT DE RELEVÉ (IMPORT-COMPTE-Q1 (A), réponse du cabinet du 25/12/2026 ; IMPORT-COMPTE-Q2 (A), du 27/12/2026 ;
@@ -248,6 +248,9 @@ export interface RetraitDUnImport<C extends ControleDuRetrait = ControleDuRetrai
   refus: string | null
   /** Faux tant que ce qui cite les mouvements n'est pas lu : le clic le lit et rejuge avant d'écrire. */
   citationsLues: boolean
+  /** Les pièces proposées par le client puis ÉCARTÉES sur ses mouvements (`justificatifsEcartes` des citations lues ; zéro avant) :
+   *  elles ne retiennent rien et partent avec eux, et la confirmation le dit (relecture adverse du 01/01/2027, sql-retrait-import#1). */
+  propositionsEcartees: number
 }
 
 /** Les autres relevés contrôlés du compte de l'import qui tiennent et ne tiendraient plus sans son contrôle (s'il en a un) ni ses
@@ -301,6 +304,7 @@ export function jugerLeRetrait<C extends ControleDuRetrait, M extends MouvementD
   const ids = new Set(mouvements.map((m) => m.id))
   const base = {
     compte_bancaire_id: imp.compte_bancaire_id, source_fichier: nom, controle, lot, mouvements, citationsLues: citations !== null,
+    propositionsEcartees: mouvements.reduce((s, m) => s + (citations?.justificatifsEcartes?.get(m.id) ?? 0), 0),
     sommeCentimes: mouvements.reduce((s, m) => s + centimes(m.montant), 0),
     imports: new Set(mouvements.map((m) => m.created_at)).size,
     ignores: mouvements.filter((m) => m.statut === 'ignoree').length,
@@ -453,7 +457,10 @@ export function confirmationDuRetraitDeLImport(r: RetraitDUnImport, compte: stri
     ? 'D’autres imports de ce nom restent sous ce compte, chacun sur sa ligne de cette carte : le nom du fichier n’y sera libre qu’une '
       + 'fois retirés eux aussi.'
     : 'Le nom du fichier est alors libre : le même relevé pourra s’importer sous le bon compte.'
+  // REMEDEPROP-Q2 (A), reprise : ses propositions écartées partent avec ses mouvements, et leurs traces du journal de l'espace client.
+  const ecartees = r.propositionsEcartees === 0 ? ''
+    : `\n\n${(n === 1 ? phraseDesPropositionsEcartees : phraseDesPropositionsEcarteesDeLImport)(r.propositionsEcartees).trimEnd()}`
   return `Retirer l’import « ${r.source_fichier ?? ''} » du compte « ${compte} » ?\n\n`
-    + `${ce}${fois}${ignores}\n\n`
+    + `${ce}${fois}${ignores}${ecartees}\n\n`
     + `${nomLibre} Le retrait ne se défait pas : un mouvement retiré ne revient qu’en réimportant le fichier.`
 }

@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ConnexionBancaireCard from './ConnexionBancaireCard'
 import type { CompteVu, ConnexionVue, MouvementRecupere, Recuperation } from '../../lib/connexionBancaire'
 import type { CompteDuReleve, LectureDesComptes } from '../../lib/importParCompte'
-import type { LigneBancaire, RegleBancaireIgnoree } from '../../lib/types'
+import { PHRASE_DES_CONTROLES_NON_LUS_A_LA_CONNEXION } from '../../lib/importDansUnMoisCouvert'
+import type { ControleReleveBancaire, LigneBancaire, RegleBancaireIgnoree } from '../../lib/types'
 
 // LA CARTE DE CONNEXION BANCAIRE (onglet Banque, ligne 24). Ce qu'aucun test de `src/lib` ne peut voir :
 //   - ce qui PART chez le prestataire, et quand — un seul appel à l'ouverture (`statut`, qui ne quitte pas
@@ -153,6 +154,8 @@ afterEach(() => {
 type Montage = {
   lignes?: LigneBancaire[]; regles?: RegleBancaireIgnoree[]; suspension?: string | null; lectureEnCours?: boolean; frontiere?: string | null
   lectureDesComptes?: LectureDesComptes
+  // Les relevés contrôlés du dossier, nuls quand ils n'ont pas été lus en entier ; absents du montage, aucun.
+  controlesReleves?: readonly ControleReleveBancaire[] | null
 }
 
 const compteDuReleve = (c: Partial<CompteDuReleve> & Pick<CompteDuReleve, 'id'>): CompteDuReleve => ({
@@ -175,6 +178,7 @@ function monter(o: Montage = {}) {
       lectureEnCours={m.lectureEnCours ?? false}
       frontiere={m.frontiere ?? null}
       lectureDesComptes={m.lectureDesComptes ?? UN_COMPTE}
+      controlesReleves={m.controlesReleves === undefined ? [] : m.controlesReleves}
       onImported={onImported}
     />
   )
@@ -664,6 +668,68 @@ describe('récupérer, puis importer', () => {
     }))
     expect(screen.getByText('2 à importer')).toBeTruthy()
     expect(screen.queryByText(/exercice validé/)).toBeNull()
+  })
+
+  // BANQUE-CONNEXION#1 (relecture adverse du 01/01/2027) : un mouvement que la banque date d'un jour qu'un relevé contrôlé couvre
+  // déjà (un paiement daté autrement par le fichier) entrait en double sans un mot, et le relevé cessait de tenir. La règle
+  // d'IMPORT-TARDIF-Q1 (A), celle de l'import d'un fichier : dit dans l'aperçu, et l'import se confirme, rien d'écrit sans le oui.
+  describe('un mouvement récupéré dans les jours d’un relevé contrôlé qui tient', () => {
+    const controle: ControleReleveBancaire = {
+      id: 'ctl-1', dossier_id: 'dossier-de-test', source_fichier: 'septembre.csv', solde_initial: 0, solde_final: -10, somme_mouvements: -10,
+      ecart: 0, coherent: true, periode_debut: '2026-09-01', periode_fin: '2026-09-10', compte_bancaire_id: 'cb-essai', convention_du_solde: 'matin', created_at: '2026-09-11T08:00:00Z',
+    }
+    const dejaAuReleve = [ligne({ id: 'l-sept', date: '2026-09-03', montant: -10, source_fichier: 'septembre.csv' })]
+    const avecUnMouvementDuMois = () => recuperation({ mouvements: [mouvement({ id_externe: 'eb:r:carte', date: '2026-09-08', montant: -25, libelle: 'CB FICTIVE' })] })
+
+    it('se dit dans l’aperçu et se confirme avant l’import : rien d’écrit sans le oui', async () => {
+      etat.connexion = connexion()
+      monter({ lignes: dejaAuReleve, controlesReleves: [controle] })
+      await recupererAvec(avecUnMouvementDuMois())
+      expect(screen.getByText(/1 opération récupérée de la banque tombe dans des jours qu’un relevé contrôlé couvre déjà — « septembre\.csv »/)).toBeTruthy()
+      confirme = false
+      await act(async () => { bouton('Importer 1 mouvement').click() })
+      expect(confirmations[0]).toMatch(/^1 opération récupérée de la banque tombe .*Importer quand même \?$/s)
+      expect(faux.upserts).toEqual([])
+      confirme = true
+      await act(async () => { bouton('Importer 1 mouvement').click() })
+      expect(faux.upserts).toHaveLength(1)
+    })
+
+    it('des relevés contrôlés non lus : l’aperçu dit qu’il ne sait pas, et l’import se confirme', async () => {
+      etat.connexion = connexion()
+      monter({ lignes: dejaAuReleve, controlesReleves: null })
+      await recupererAvec(avecUnMouvementDuMois())
+      expect(screen.getByText(PHRASE_DES_CONTROLES_NON_LUS_A_LA_CONNEXION)).toBeTruthy()
+      confirme = false
+      await act(async () => { bouton('Importer 1 mouvement').click() })
+      expect(confirmations[0].startsWith(PHRASE_DES_CONTROLES_NON_LUS_A_LA_CONNEXION)).toBe(true)
+      expect(faux.upserts).toEqual([])
+    })
+
+    it('hors des jours couverts, rien n’est dit ni demandé de plus', async () => {
+      etat.connexion = connexion()
+      monter({ lignes: dejaAuReleve, controlesReleves: [controle] })
+      await recupererAvec(recuperation({ mouvements: [mouvement({ id_externe: 'eb:r:apres', date: '2026-09-15', montant: -25 })] }))
+      expect(screen.queryByText(/relevé contrôlé couvre déjà/)).toBeNull()
+      await act(async () => { bouton('Importer 1 mouvement').click() })
+      expect(confirmations.filter((c) => !/BAC À SABLE/.test(c))).toEqual([])
+      expect(faux.upserts).toHaveLength(1)
+    })
+  })
+
+  // BANQUE-CONNEXION#2 (relecture adverse du 01/01/2027) : un dossier d'un seul compte, dont la fiche dit l'ouverture ou la clôture ;
+  // un mouvement récupéré hors de cette période faisait refuser un lot après le clic (23514), l'import arrêté en partie.
+  it('un mouvement récupéré hors de la période du compte unique se dit avant le clic, aucun lot envoyé', async () => {
+    etat.connexion = connexion()
+    const ouvert: LectureDesComptes = { etat: 'lus', comptes: [compteDuReleve({ id: 'cp', libelle: 'Compte courant', principal: true, ouvert_le: '2026-09-09' })] }
+    monter({ lectureDesComptes: ouvert })
+    await recupererAvec(recuperation({
+      mouvements: [mouvement({ id_externe: 'eb:r:avant', date: '2026-09-08', montant: -15 }), mouvement({ id_externe: 'eb:r:apres', date: '2026-09-11' })],
+    }))
+    expect(screen.getByText(/^Le compte « Compte courant » est tenu depuis le 09\/09\/2026 : 1 opération récupérée de la banque tombe hors de cette période \(le 08\/09\/2026\)/)).toBeTruthy()
+    expect(bouton('Importer 2 mouvements').disabled).toBe(true)
+    await act(async () => { bouton('Importer 2 mouvements').click() })
+    expect(faux.upserts).toEqual([])
   })
 
   it('un mouvement déjà importé entre-temps n’est pas annoncé comme importé', async () => {

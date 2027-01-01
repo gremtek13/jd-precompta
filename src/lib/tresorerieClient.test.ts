@@ -3,7 +3,7 @@ import * as module from './tresorerieClient'
 import {
   HORIZON_EN_JOURS, NON_COMPTE_ACHATS, NON_COMPTE_ACHATS_HORS_DE_L_ACCES, NON_COMPTE_PREVISIONNEL_DU_CABINET, NON_COMPTE_VENTES_FERMEES, TRESORERIE_A_90_JOURS_OFFERTE,
   composerTresorerie, departDesSoldes, dernierJourDeLHorizon, echeancesDeLEcheancier, finDeLHorizon, maTresorerieOuverte,
-  NON_COMPTE_PAS_ENCORE_ENREGISTRE, NON_COMPTE_PEUT_ETRE_PAYEE, phraseDuCompteClos, reglementDeLaCotisation, soldesDeLaBanque, type CreancesDeLaTresorerie, type Depart,
+  NON_COMPTE_PAS_ENCORE_ENREGISTRE, NON_COMPTE_PEUT_ETRE_PAYEE, NON_COMPTE_COTISATIONS_NON_ENREGISTREES, nonCompteEchueSansPrelevement, phraseDuCompteClos, reglementDeLaCotisation, soldesDeLaBanque, type CreancesDeLaTresorerie, type Depart,
   type AchatsDeLaTresorerie, type DeclarationDePaiement, type EcheancesDeLaTresorerie, type MouvementDuReleve, type PartDeReglement,
   type PieceDAchatLue, reglementDeLAchat,
 } from './tresorerieClient'
@@ -231,7 +231,7 @@ describe('les achats du client', () => {
 
   it('achats fermés (drapeau baissé) : « non comptés », dit à la même place qu’avant', () => {
     const t = projetee(avecAchats(FERMES))
-    expect(t.nonComptes.map((n) => n.cle)).toEqual(['ventes-fermees', 'achats', 'previsionnel-du-cabinet', 'pas-encore-enregistre'])
+    expect(t.nonComptes.map((n) => n.cle)).toEqual(['ventes-fermees', 'achats', 'cotisations-non-enregistrees', 'previsionnel-du-cabinet', 'pas-encore-enregistre'])
     expect(t.nonComptes[1]).toEqual({ cle: 'achats', phrase: NON_COMPTE_ACHATS, centimes: null })
     expect(t.mouvements).toEqual([])
   })
@@ -239,7 +239,7 @@ describe('les achats du client', () => {
   // 25/12/2026 : sans la case « Achats », « pas encore suivies ici » laissait croire que le cabinet ne les suivait pas.
   it('sans la case « Achats » : l’accès ne les ouvre pas, dit à la même place, jamais « pas encore suivies »', () => {
     const t = projetee(avecAchats({ etat: 'hors_de_l_acces' }))
-    expect(t.nonComptes.map((n) => n.cle)).toEqual(['ventes-fermees', 'achats', 'previsionnel-du-cabinet', 'pas-encore-enregistre'])
+    expect(t.nonComptes.map((n) => n.cle)).toEqual(['ventes-fermees', 'achats', 'cotisations-non-enregistrees', 'previsionnel-du-cabinet', 'pas-encore-enregistre'])
     expect(t.nonComptes[1]).toEqual({ cle: 'achats', phrase: NON_COMPTE_ACHATS_HORS_DE_L_ACCES, centimes: null })
     expect(NON_COMPTE_ACHATS_HORS_DE_L_ACCES).not.toMatch(/pas encore|suivi/)
     expect(t.mouvements).toEqual([])
@@ -406,12 +406,13 @@ describe('la projection', () => {
       { cle: 'echeance-cfe-solde-2026', phrase: 'CFE 2026 : paiement (15 décembre 2026) : son montant n’est pas connu ici.', centimes: null },
       { cle: 'echeance-ca3-2026-10', phrase: 'TVA d’octobre 2026 (courant novembre 2026) : son montant n’est pas connu ici.', centimes: null },
       { cle: 'achats', phrase: NON_COMPTE_ACHATS, centimes: null },
+      { cle: 'cotisations-non-enregistrees', phrase: NON_COMPTE_COTISATIONS_NON_ENREGISTREES, centimes: null },
       { cle: 'previsionnel-du-cabinet', phrase: NON_COMPTE_PREVISIONNEL_DU_CABINET, centimes: null },
       { cle: 'pas-encore-enregistre', phrase: NON_COMPTE_PAS_ENCORE_ENREGISTRE, centimes: null },
       { cle: 'depuis-le-releve', phrase: 'Ce qui est entré ou sorti de ton compte depuis le 31 octobre 2026, date de ton dernier relevé contrôlé.', centimes: null },
     ])
     const fermees = composerTresorerie({ achats: FERMES, releve: RELEVE_VIDE, aujourdHui: AUJOURDHUI, depart: departLu(0), creances: { etat: 'fermees' }, echeances: echeances([]) })
-    expect(fermees.etat === 'projetee' && fermees.nonComptes.map((n) => n.phrase)).toEqual([NON_COMPTE_VENTES_FERMEES, NON_COMPTE_ACHATS, NON_COMPTE_PREVISIONNEL_DU_CABINET, NON_COMPTE_PAS_ENCORE_ENREGISTRE])
+    expect(fermees.etat === 'projetee' && fermees.nonComptes.map((n) => n.phrase)).toEqual([NON_COMPTE_VENTES_FERMEES, NON_COMPTE_ACHATS, NON_COMPTE_COTISATIONS_NON_ENREGISTREES, NON_COMPTE_PREVISIONNEL_DU_CABINET, NON_COMPTE_PAS_ENCORE_ENREGISTRE])
   })
 
   it('une facture encaissée en partie compte son reste, un avoir déduit ; un avoir n’est pas une créance', () => {
@@ -472,6 +473,55 @@ describe('une échéance de cotisation déjà payée, un encaissement d’après
       { cle: 'echeance-cotisation-apres', centimes: 20000,
         phrase: 'Cotisations sociales : échéance (5 décembre 2026) : déjà prélevée le 5 novembre 2026, après ton dernier relevé contrôlé : ni dans ton solde, ni comptée ici.' },
       { cle: 'echeance-cotisation-note', centimes: 20000, phrase: `Cotisations sociales : échéance (5 décembre 2026) : ${NON_COMPTE_PEUT_ETRE_PAYEE}` },
+    ])
+  })
+
+  // AN-MA-BANQUE-ANNEE#1 (relecture adverse du 01/01/2027) : le 15 janvier, l'échéancier de 2027 pas encore saisi, la page disait
+  // « ce qui devrait sortir : 0,00 € » sans un mot des cotisations.
+  it('aucune échéance de cotisation enregistrée dans l’horizon : dit, sans montant ; une saisie dans l’horizon la fait taire', () => {
+    const composer = (cotisations: ReturnType<typeof cotisation>[]) => composerTresorerie({ achats: FERMES,
+      aujourdHui: '2027-01-15', depart: departLu(1200000, '2026-12-31'), creances: { etat: 'fermees' },
+      echeances: { etat: 'lues', partiel: null, cotisations, echeances: [] }, releve: releve([]),
+    })
+    const de2026 = [{ ...cotisation({ id: 'a' }), echeance: '2026-11-05' }, { ...cotisation({ id: 'b' }), echeance: '2026-12-05' }]
+    const t = composer(de2026)
+    if (t.etat !== 'projetee') throw new Error(t.etat)
+    expect(t.sortiesCentimes).toBe(0)
+    expect(t.nonComptes.find((n) => n.cle === 'cotisations-non-enregistrees'))
+      .toEqual({ cle: 'cotisations-non-enregistrees', phrase: NON_COMPTE_COTISATIONS_NON_ENREGISTREES, centimes: null })
+    const saisie = composer([...de2026, { ...cotisation({ id: 'c' }), echeance: '2027-01-20' }])
+    if (saisie.etat !== 'projetee') throw new Error(saisie.etat)
+    expect(saisie.nonComptes.some((n) => n.cle === 'cotisations-non-enregistrees')).toBe(false)
+    // Payée depuis le compte personnel, elle est enregistrée : la ligne se tait aussi.
+    const perso = composer([...de2026, { ...cotisation({ id: 'p' }), echeance: '2027-02-05', paiement_personnel_le: '2027-02-05' as never }])
+    if (perso.etat !== 'projetee') throw new Error(perso.etat)
+    expect(perso.nonComptes.some((n) => n.cle === 'cotisations-non-enregistrees')).toBe(false)
+  })
+
+  // PREVISIONS#1 (relecture adverse du 01/01/2027) : une échéance échue entre le dernier relevé contrôlé et aujourd'hui sortait de
+  // l'échéancier (qui ne rend que l'à-venir) et disparaissait sans sa somme, prélevée ou non. Dite, jamais comptée.
+  it('une échéance échue entre le dernier relevé contrôlé et aujourd’hui se dit avec sa somme, prélevée ou non, jamais comptée', () => {
+    const echue = (id: string, echeance: string, autre: Partial<ReturnType<typeof cotisation>> = {}) => ({ ...cotisation({ id }), echeance, ...autre })
+    const cotisations = [
+      echue('prelevee', '2026-11-05'), echue('due', '2026-11-10'), echue('notee', '2026-11-07', { montant_verse: 150 }),
+      echue('dans', '2026-10-31'), echue('perso', '2026-11-06', { paiement_personnel_le: '2026-11-06' as never }),
+      echue('nulle', '2026-11-08', { montant_verse: 0 }),
+    ]
+    const t = composerTresorerie({ achats: FERMES,
+      aujourdHui: AUJOURDHUI, depart: departLu(100000, '2026-10-31'), creances: { etat: 'fermees' },
+      // Ce que l'échéancier rend vraiment : aucune échéance passée.
+      echeances: { etat: 'lues', partiel: null, cotisations, echeances: [] },
+      releve: releve([mouvement({ id: 'm1', cotisation_id: 'prelevee', date: '2026-11-05', montant: -212.34 })]),
+    })
+    if (t.etat !== 'projetee') throw new Error(t.etat)
+    expect(t.mouvements).toEqual([])
+    expect(t.finCentimes).toBe(100000)
+    expect(t.nonComptes.filter((n) => n.cle.startsWith('echeance-echue-'))).toEqual([
+      { cle: 'echeance-echue-cotisation-prelevee', centimes: 21234,
+        phrase: 'Cotisations sociales : échéance (5 novembre 2026) : déjà prélevée le 5 novembre 2026, après ton dernier relevé contrôlé : ni dans ton solde, ni comptée ici.' },
+      { cle: 'echeance-echue-cotisation-notee', centimes: 15000, phrase: `Cotisations sociales : échéance (7 novembre 2026) : ${NON_COMPTE_PEUT_ETRE_PAYEE}` },
+      { cle: 'echeance-echue-cotisation-due', centimes: 20000,
+        phrase: `Cotisations sociales : échéance (10 novembre 2026) : ${nonCompteEchueSansPrelevement(false)}` },
     ])
   })
 
@@ -683,7 +733,7 @@ describe('les mots', () => {
     expect(textes.length).toBeGreaterThanOrEqual(12)
     textes.push(module.nonCompteEnRetard(1), module.nonCompteEnRetard(3), module.nonCompteSansEcheance(2), module.nonCompteApres(2),
       module.nonCompteDepuisLeReleve('2026-11-01'), module.phraseDuDecouvert('2026-12-01'), module.nonComptePrelevee('2026-11-02', false),
-      module.nonComptePrelevee('2026-11-02', true), module.nonCompteEncaisseDepuisLeReleve('2026-11-01', true),
+      module.nonComptePrelevee('2026-11-02', true), module.nonCompteEchueSansPrelevement(false), module.nonCompteEchueSansPrelevement(true), module.nonCompteEncaisseDepuisLeReleve('2026-11-01', true),
       module.nonCompteAchatsPayesDepuisLeReleve('2026-11-01', true), module.nonCompteEncaisseDepuisLeReleve('2026-11-01', false), module.nonCompteAchatsEnRetard(1), module.nonCompteAchatsEnRetard(3),
       module.nonCompteAchatsSansEcheance(1), module.nonCompteAchatsSansEcheance(2), module.nonCompteAchatsApres(1), module.nonCompteAchatsApres(2),
       module.nonCompteAchatsSansMontant(1), module.nonCompteAchatsSansMontant(2), module.nonCompteAvoirsDAchat(1), module.nonCompteAvoirsDAchat(2),

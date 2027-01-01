@@ -4,7 +4,7 @@ import type { PaiementDeclare } from './achatsClient'
 import { soldeAuReleve, type SoldeLu } from './banqueClient'
 import { banqueParCompte, type ComptesDuClient } from './banqueClientParCompte'
 import {
-  composerEcheancier, cotisationSansMontantAPayer, dateEnLettres, type CotisationDeLEcheancier, type DossierDeLEcheancier, type EcheanceDuClient, type NatureEcheance,
+  composerEcheancier, cotisationSansMontantAPayer, dateEnLettres, libelleDeLaCotisation, montantDeLaCotisation, type CotisationDeLEcheancier, type DossierDeLEcheancier, type EcheanceDuClient, type NatureEcheance,
 } from './echeancierClient'
 import type { ImpotDuDossier } from './echeancesFiscales'
 import { ajouterJours } from './format'
@@ -500,12 +500,49 @@ export function composerTresorerie(entree: {
     }
   }
 
+  // LES ÉCHÉANCES DE COTISATION ÉCHUES DEPUIS LE DERNIER RELEVÉ CONTRÔLÉ (relecture adverse du 01/01/2027, previsions#1) :
+  // l'échéancier ne rend que celles à venir, et le prélèvement de l'Urssaf du 5, après un relevé du 31, disparaissait sans sa
+  // somme — ni dans le solde lu, ni compté, ni dit. La règle d'au-dessus s'y applique (le double compte, C8) : prélevée après
+  // le solde, dite avec sa somme ; un versement noté, « peut-être déjà payée » ; rien vu, dite échue avec son montant. Jamais
+  // comptée : sa date de paiement n'est pas sûre. Une échéance payée depuis le compte personnel reste hors de ce compte.
+  if (echeances.etat === 'lues') {
+    const echues = echeances.cotisations
+      .filter((c) => c.echeance > depart.au && c.echeance < aujourdHui && c.paiement_personnel_le === null)
+      .slice()
+      .sort((a, b) => a.echeance.localeCompare(b.echeance) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    for (const c of echues) {
+      const reglement = reglementDeLaCotisation(c, releve.lignes, depart.au)
+      if (reglement.etat === 'dans_le_solde') continue
+      if (reglement.etat !== 'apres_le_solde' && cotisationSansMontantAPayer(c)) continue
+      const entete = `${libelleDeLaCotisation(c)} (${dateEnLettres({ date: c.echeance, auMois: false })})`
+      const montant = montantDeLaCotisation(c)
+      nonComptes.push({
+        cle: `echeance-echue-cotisation-${c.id}`,
+        phrase: reglement.etat === 'apres_le_solde'
+          ? `${entete} : ${nonComptePrelevee(reglement.le, depart.datesDifferentes)}`
+          : reglement.etat === 'peut_etre_payee'
+            ? `${entete} : ${NON_COMPTE_PEUT_ETRE_PAYEE}`
+            : `${entete} : ${nonCompteEchueSansPrelevement(depart.datesDifferentes)}`,
+        centimes: reglement.etat === 'a_payer'
+          ? (montant && Number.isFinite(montant.valeur) ? Math.round(montant.valeur * 100) : null)
+          : reglement.centimes,
+      })
+    }
+  }
+
   // Les achats : comptés quand la lecture les rend en entier (voir l'en-tête), « non comptés » sinon. Le prévisionnel du
   // cabinet n'est jamais lu ici.
   if (achats.etat === 'lus') {
     composerLesAchats({ aujourdHui, fin, au: depart.au, datesDifferentes: depart.datesDifferentes, achats, releve: releve.lignes, prevus, nonComptes })
   } else {
     nonComptes.push({ cle: 'achats', phrase: achats.etat === 'hors_de_l_acces' ? NON_COMPTE_ACHATS_HORS_DE_L_ACCES : NON_COMPTE_ACHATS, centimes: null })
+  }
+  // AUCUNE ÉCHÉANCE DE COTISATION ENREGISTRÉE DANS L'HORIZON (relecture adverse du 01/01/2027, an-ma-banque-annee#1) : en janvier,
+  // l'échéancier de la nouvelle année n'est souvent pas encore saisi (les avis arrivent en décembre ou en janvier), et la page
+  // disait « ce qui devrait sortir : 0,00 € » sans un mot. Dit, sans montant, jamais compté. Une échéance de l'horizon payée
+  // depuis le compte personnel est bien enregistrée : elle fait taire la ligne.
+  if (echeances.etat === 'lues' && !echeances.cotisations.some((c) => dansLHorizon(c.echeance))) {
+    nonComptes.push({ cle: 'cotisations-non-enregistrees', phrase: NON_COMPTE_COTISATIONS_NON_ENREGISTREES, centimes: null })
   }
   nonComptes.push({ cle: 'previsionnel-du-cabinet', phrase: NON_COMPTE_PREVISIONNEL_DU_CABINET, centimes: null })
   // Ce que rien ne permet de voir : un paiement que l'application ignore encore. Le deviner par montant et date est interdit ;
@@ -575,6 +612,8 @@ export const NON_COMPTE_PAS_ENCORE_ENREGISTRE = 'Un paiement déjà reçu de ton
 export function phraseDuDecouvert(date: string): string {
   return `Ton compte passerait à découvert le ${enLettres(date)} : parles-en à ton cabinet.`
 }
+export const NON_COMPTE_COTISATIONS_NON_ENREGISTREES = 'Tes cotisations sociales (Urssaf, caisse de retraite) des mois qui viennent : '
+  + 'ton cabinet ne les a pas encore enregistrées, elles ne sont pas comptées ici.'
 export const NON_COMPTE_PEUT_ETRE_PAYEE = 'peut-être déjà payée : un versement est noté, sans le prélèvement qui la paie sur '
   + 'ton relevé. Ton cabinet te le confirmera.'
 // PLUSIEURS COMPTES AUX DERNIERS RELEVÉS DE DATES DIFFÉRENTES (ma-simulation#2, relecture adverse du 26/12/2026) : la projection
@@ -585,6 +624,10 @@ export const NON_COMPTE_PEUT_ETRE_PAYEE = 'peut-être déjà payée : un verseme
 const PEUT_ETRE_DANS_LE_SOLDE = 'peut-être déjà dans ton solde (un de tes comptes a un relevé plus récent)'
 export function nonComptePrelevee(le: string, datesDifferentes: boolean): string {
   return `déjà prélevée le ${enLettres(le)}, après ton dernier relevé contrôlé : ${datesDifferentes ? `${PEUT_ETRE_DANS_LE_SOLDE}, pas comptée ici` : 'ni dans ton solde, ni comptée ici'}.`
+}
+/** Une échéance de cotisation échue après le dernier relevé contrôlé, qu'aucun mouvement du relevé ne paie encore. */
+export function nonCompteEchueSansPrelevement(datesDifferentes: boolean): string {
+  return `échue après ton dernier relevé contrôlé, pas encore vue sur ton relevé : ${datesDifferentes ? `${PEUT_ETRE_DANS_LE_SOLDE}, pas comptée ici` : 'ni dans ton solde, ni comptée ici'}. Ton cabinet te dira si elle est payée.`
 }
 export const NON_COMPTE_ENCAISSE_PAS_ENCORE_AU_RELEVE = 'Chèques encaissés sur tes factures, pas encore au relevé : aucun '
   + 'mouvement de ton relevé ne les porte encore. Ni dans ton solde, ni comptés ici.'

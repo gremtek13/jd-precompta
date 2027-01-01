@@ -2597,6 +2597,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         lectureEnCours={loading}
         frontiere={frontiere}
         lectureDesComptes={lectureDesComptesDuReleve}
+        controlesReleves={controlesReleves}
         onImported={apresLImport}
       /> : <AvisDuModuleFerme quoi="La connexion bancaire, qui importe le relevé depuis la banque," module="connexion_bancaire" cadre="dossier" />}
 
@@ -3508,7 +3509,7 @@ function avisDansUnReleveControle(
 ): string | null {
   if (!COUVERTURE_RELUE_PREVUE || dates.length === 0) return null
   if (controles === null) return PHRASE_DES_CONTROLES_NON_LUS
-  return phraseDesRelevesControlesAtteints(relevesControlesAtteints(dates, controles, lignes, fichier))
+  return phraseDesRelevesControlesAtteints(relevesControlesAtteints(dates, controles, lignes, fichier), 'fichier')
 }
 
 const AVERTISSEMENT = { color: 'var(--color-warning)', fontSize: '0.875rem' } as const

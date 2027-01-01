@@ -1063,6 +1063,14 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   // À écrire, à réécrire ou à retirer dans l'exercice : bloquant, une règle d'ÉCRAN (BANQUENEUF-Q4, recommandation (B) suivie :
   // aucun filet en base). Un refus sans ligne écrite (`retenu`) ne retient rien de plus : la couverture et le 31 décembre le disent.
   const retenuesDesSoldes = retenuesDesSoldesDOuverture(soldesDOuverture, d.ecritures, d.annee)
+  // Un solde d'ouverture `retenu` d'un compte ouvert dans l'exercice ne retient rien de lui-même, mais le 512 s'écarte alors du relevé
+  // du 31 décembre : l'écart qui retient le nomme, et renvoie à la carte qui dit son remède (relecture adverse du 01/01/2027,
+  // scen-second-compte#1 ; la règle ne change pas). Vide sinon : les détails d'hier au caractère près.
+  const soldesRetenusDits = soldesDOuverture.flatMap((s) =>
+    s.etat.etat === 'retenu' && (s.compte.ouvert_le ?? '').startsWith(`${d.annee}-`) ? [s.etat.refus.message] : [])
+  const phraseDesSoldesRetenus = soldesRetenusDits.length === 0 ? ''
+    : ` Le solde d’ouverture ${soldesRetenusDits.length > 1 ? 'de comptes ajoutés dans l’exercice ne s’écrit' : 'd’un compte ajouté dans l’exercice ne s’écrit'} pas : `
+      + `${soldesRetenusDits.join(' ')} Dans Informations du dossier, la carte « Comptes bancaires » le dit : l’écart peut venir de là.`
   if (retenuesDesSoldes.length > 0) {
     bloque({
       id: 'soldes-d-ouverture-a-reprendre', nb: retenuesDesSoldes.length, cible: 'informations',
@@ -1146,7 +1154,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
       annee: d.annee, role: d.modele.plan.banque, parts: partsDuReleve, reprise: d.aNouveaux, reportes: d.soldesReportes,
     }, report)
     if (refus !== null) {
-      bloque({ id: 'banque-partagee-retenue', nb: null, cible: 'banque', message: refus.message, detail: detailDeLaBanquePartagee(d.annee, d.modele.plan.banque) })
+      bloque({ id: 'banque-partagee-retenue', nb: null, cible: 'banque', message: refus.message, detail: `${detailDeLaBanquePartagee(d.annee, d.modele.plan.banque)}${phraseDesSoldesRetenus}` })
     }
   }
 
@@ -1801,7 +1809,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
       id: 'banque-au-releve-retenue', nb: null, cible: 'banque',
       message: retenues.map((x) => `${x.message}${phraseDeLaRetenue(x.retenue, d.annee)}`).join(' '),
       detail: `${remedeDeLaRetenue(retenues.flatMap((x) => x.groupe.soldes.map((s) => s.part)), d.annee)} `
-        + [...new Set(retenues.map((x) => x.detail))].join(' '),
+        + [...new Set(retenues.map((x) => x.detail))].join(' ') + phraseDesSoldesRetenus,
     })
   }
 

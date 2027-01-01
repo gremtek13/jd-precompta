@@ -313,12 +313,20 @@ export function contenuLu(v: unknown): ContenuDeLaPrevision | null {
 /**
  * Le mois le plus bas de la prévision (le premier à égalité), son solde à la fin — le raccord compris, sous le mois où il
  * finit : son solde de fin est celui du dernier jour du mois de la publication.
+ *
+ * Parmi les mois qui ne sont pas encore passés au jour de Paris `aujourdHui` (relecture adverse du 01/01/2027, previsions#2) :
+ * le rythme est constant, la suite des soldes monotone, et un raccord négatif de novembre disait encore en février « elle
+ * passerait sous zéro… parles-en à ton cabinet » d'un mois révolu, les mois à venir positifs. Tous passés (une prévision que
+ * `previsionAMontrer` dit `passee`), le dernier mois seul.
  */
-export function moisLePlusBas(contenu: Pick<ContenuDeLaPrevision, 'raccord' | 'mois'>): MoisDeLaPrevision {
+export function moisLePlusBas(contenu: Pick<ContenuDeLaPrevision, 'raccord' | 'mois'>, aujourdHui: string): MoisDeLaPrevision {
   const r = contenu.raccord
-  const candidats: MoisDeLaPrevision[] = r === null ? contenu.mois : [{
+  const tous: MoisDeLaPrevision[] = r === null ? contenu.mois : [{
     mois: r.au.slice(0, 7), solde_debut: r.solde_debut, encaissements: r.encaissements, decaissements: r.decaissements, solde_fin: r.solde_fin,
   }, ...contenu.mois]
+  const moisDuJour = aujourdHui.slice(0, 7)
+  const aVenir = tous.filter((m) => m.mois >= moisDuJour)
+  const candidats = aVenir.length > 0 ? aVenir : tous.slice(-1)
   return candidats.reduce((bas, m) => (m.solde_fin < bas.solde_fin ? m : bas), candidats[0])
 }
 

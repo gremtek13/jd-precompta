@@ -35,7 +35,7 @@ describe('relevesControlesAtteints', () => {
   it('un contrôle sans nom de fichier compte, et se dit sans nom', () => {
     const atteints = relevesControlesAtteints(['2026-12-15'], [{ ...controle(), source_fichier: null }], DECEMBRE, 'f.csv')
     expect(atteints).toEqual([{ source: null, du: '2026-12-01', au: '2026-12-31', mois: [{ mois: '2026-12', operations: 1 }] }])
-    expect(phraseDesRelevesControlesAtteints(atteints)).toContain('— un relevé sans nom de fichier (du 01/12/2026 au 31/12/2026) :')
+    expect(phraseDesRelevesControlesAtteints(atteints, 'fichier')).toContain('— un relevé sans nom de fichier (du 01/12/2026 au 31/12/2026) :')
   })
 
   it('plusieurs relevés et plusieurs mois, comptés et triés', () => {
@@ -57,11 +57,11 @@ describe('relevesControlesAtteints', () => {
 
 describe('phraseDesRelevesControlesAtteints', () => {
   it('rien à dire : nulle', () => {
-    expect(phraseDesRelevesControlesAtteints([])).toBeNull()
+    expect(phraseDesRelevesControlesAtteints([], 'fichier')).toBeNull()
   })
 
   it('une opération, un relevé : au singulier, le mois et le relevé nommés', () => {
-    expect(phraseDesRelevesControlesAtteints([{ source: 'releve-decembre.csv', du: '2026-12-01', au: '2026-12-31', mois: [{ mois: '2026-12', operations: 1 }] }]))
+    expect(phraseDesRelevesControlesAtteints([{ source: 'releve-decembre.csv', du: '2026-12-01', au: '2026-12-31', mois: [{ mois: '2026-12', operations: 1 }] }], 'fichier'))
       .toBe('1 opération de ce fichier tombe dans des jours qu’un relevé contrôlé couvre déjà — « releve-decembre.csv » (du 01/12/2026 '
         + 'au 31/12/2026) : 1 opération de décembre 2026. Importée, ce relevé ne tiendra plus : la carte « Un relevé ne tient plus depuis '
         + 'son import » le dira, et ses jours ne compteront plus comme couverts. Une telle opération est le plus souvent déjà au relevé '
@@ -72,11 +72,18 @@ describe('phraseDesRelevesControlesAtteints', () => {
     const phrase = phraseDesRelevesControlesAtteints([
       { source: 'avril.ofx', du: '2027-04-01', au: '2027-04-30', mois: [{ mois: '2027-04', operations: 2 }] },
       { source: 'mai.ofx', du: '2027-05-01', au: '2027-05-31', mois: [{ mois: '2027-05', operations: 1 }] },
-    ])
+    ], 'fichier')
     expect(phrase).toMatch(/^3 opérations de ce fichier tombent dans des jours/)
     expect(phrase).toContain('« avril.ofx » (du 01/04/2027 au 30/04/2027) : 2 opérations d’avril 2027 ; « mai.ofx »')
     expect(phrase).toContain('Importées, ces relevés ne tiendront plus')
     expect(phrase).toContain('leurs jours ne compteront plus')
     expect(phrase).toContain('De telles opérations sont le plus souvent')
+  })
+
+  // BANQUE-CONNEXION#1 : l'import par la connexion bancaire n'a pas de fichier.
+  it('à la connexion : les opérations récupérées de la banque, le reste de la phrase inchangé', () => {
+    const atteints = [{ source: 'releve-decembre.csv', du: '2026-12-01', au: '2026-12-31', mois: [{ mois: '2026-12', operations: 2 }] }]
+    expect(phraseDesRelevesControlesAtteints(atteints, 'connexion'))
+      .toBe(phraseDesRelevesControlesAtteints(atteints, 'fichier')!.replace('2 opérations de ce fichier tombent', '2 opérations récupérées de la banque tombent'))
   })
 })

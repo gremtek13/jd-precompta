@@ -38,6 +38,8 @@ const faux = vi.hoisted(() => ({
   // Retient l'appel à la base lui-même : le lot est alors EN COURS d'écriture.
   retenirRpc: false,
   relacherRpc: null as (() => void) | null,
+  // La lecture des comptes bancaires que l'écran voit, drapeau levé (lettrage-virements#1) ; nulle : celle du hook, drapeau baissé.
+  comptes: null as import('../../lib/importParCompte').LectureDesComptes | null,
 }))
 
 // L'état d'avant les comptes bancaires, que ces cas éprouvent : `COMPTES_BANCAIRES_PREVUS` est LEVÉ depuis le 27/11/2026
@@ -46,6 +48,18 @@ const faux = vi.hoisted(() => ({
 vi.mock('../../lib/comptesBancaires', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/comptesBancaires')>()), COMPTES_BANCAIRES_PREVUS: false,
 }))
+// Sous une lecture des comptes posée par le cas (`faux.comptes`), les banques qu'elle donne, comme le hook levé ; sinon le hook.
+vi.mock('../../lib/useBanquesDuDossier', async (importOriginal) => {
+  const vrai = await importOriginal<typeof import('../../lib/useBanquesDuDossier')>()
+  const { banquesDuDossier } = await import('../../lib/banqueDuMouvement')
+  return {
+    ...vrai,
+    useBanquesDuDossier: (dossierId: string, plan: import('../../lib/planComptable').PlanComptable) => {
+      const r = vrai.useBanquesDuDossier(dossierId, plan)
+      return faux.comptes === null ? r : { ...r, lecture: faux.comptes, banques: banquesDuDossier(faux.comptes, plan) }
+    },
+  }
+})
 vi.mock('../../lib/supabase', async () => {
   const { filtrer, predicatEq } = await import('../../test/filtresPostgrest')
   type Predicat = (ligne: Record<string, unknown>) => boolean
@@ -159,6 +173,7 @@ beforeEach(() => {
   faux.retenue = null
   faux.retenirRpc = false
   faux.relacherRpc = null
+  faux.comptes = null
 })
 
 afterEach(() => {
@@ -244,6 +259,29 @@ describe('VirementsTab — les mouvements personnels sans écriture', () => {
       { compte: '512000', sens: 'debit', montant: 2000, libelle: 'Crédit du relevé du 02/06/2025' },
     ])
     await screen.findByText('Compte 455000')
+  })
+
+  // LETTRAGE-VIREMENTS#1 (relecture adverse du 01/01/2027) : les comptes bancaires illisibles, aucun virement n'était jugé, et la
+  // colonne retombait sur le badge vert « Compte 108000 », même d'un virement sans écriture.
+  it('comptes bancaires illisibles : aucune ligne ne dit « Compte 108000 », un bandeau le dit ; en cours de lecture, « — » sans bandeau', async () => {
+    faux.lignes = [ligne({ id: 'a' }), ligne({ id: 'b', date: '2025-07-02' })]
+    faux.ecritures = ecritureJuste('a')
+    faux.comptes = { etat: 'illisible', motif: 'JWT expired' }
+    monter()
+    await screen.findByText(/Les comptes bancaires du dossier n.ont pas pu être lus en entier \(JWT expired\)/)
+    expect(screen.queryByText('Compte 108000')).toBeNull()
+    expect(screen.queryByText('Sans écriture')).toBeNull()
+    expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('comptes bancaires en cours de lecture : « — », sans bandeau qui dirait un échec', async () => {
+    faux.lignes = [ligne({ id: 'a' })]
+    faux.ecritures = ecritureJuste('a')
+    faux.comptes = { etat: 'en_cours' }
+    monter()
+    await screen.findByText('—')
+    expect(screen.queryByText('Compte 108000')).toBeNull()
+    expect(screen.queryByText(/Les comptes bancaires du dossier/)).toBeNull()
   })
 
   it('une écriture sur un autre compte est à réécrire', async () => {

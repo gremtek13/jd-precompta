@@ -163,7 +163,7 @@ async function importer(d: string, nom: string, octets: Uint8Array, o: Options =
     const duCompte = lecture.compteEcrit === null ? lu.lignes : lu.lignes.filter((l) => l.compte_bancaire_id === lecture.compteEcrit)
     recouvre = recouvrements(lecture.aInserer.map((l) => l.date), duCompte).map((r) => `« ${r.source} » ${r.mouvements} mvt ${r.du} → ${r.au}`)
     const controlesDuCompte = lecture.compteEcrit === null ? lu.controles : lu.controles.filter((k) => k.compte_bancaire_id === lecture.compteEcrit)
-    dansUnReleveControle = phraseDesRelevesControlesAtteints(relevesControlesAtteints(lecture.aInserer.map((l) => l.date), controlesDuCompte, duCompte, nom))
+    dansUnReleveControle = phraseDesRelevesControlesAtteints(relevesControlesAtteints(lecture.aInserer.map((l) => l.date), controlesDuCompte, duCompte, nom), 'fichier')
     if ((recouvre.length === 0 && dansUnReleveControle === null) || o.confirme !== false) {
       brancherLaPoche(adresse!, CHEF)
       const { error } = await poche.from('lignes_bancaires').insert(lecture.aInserer)

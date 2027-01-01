@@ -95,7 +95,7 @@ export const REMEDE_DU_RELEVE_PREVU = true
  * proposée sur un mouvement retient son retrait (« écartez d'abord la proposition »), même ÉCARTÉE — `retirer_proposition` ne fait
  * que la dater (`retire_le`), la ligne reste, et le refus revient pour toujours. La base ne juge pas la proposition (la garde de la
  * 62 ne lit pas `justificatifs_proposes`, qui part en cascade avec son mouvement) ; la préparée 128 du retrait d'un import ne
- * retient que celle qui ATTEND (`retire_le` nul), comme `lireLesPropositionsQuiAttendent` (lib/retraitDUnImportLecture.ts).
+ * retient que celle qui ATTEND (`retire_le` nul), comme `lireLesPropositions` (lib/retraitDUnImportLecture.ts).
  * Levé : la lecture (`lireLesCitations`) ne compte en `justificatifs` que les propositions qui attendent, et compte à part les
  * écartées (`justificatifsEcartes`), que la confirmation du retrait dit partir avec le mouvement (leur nombre, jamais un nom).
  * Baissé : la carte d'hier, à l'octet (`remedeDuReleveSansLesEcartees.test.ts` garde les deux états).
@@ -506,7 +506,19 @@ export function confirmationDuRetrait(m: MouvementEnTrop, releve: ReleveQuiNeTie
  *  a bougé » de la Vue d'ensemble. */
 export function phraseDesPropositionsEcartees(n: number): string {
   return `Le client avait fait ${accorderLeGroupe(n, 'proposition[s] de pièce pour ce mouvement, écartée[s] depuis : [elle partira|elles partiront] avec lui')}.\n`
-    + `Les traces de ${formeDuGroupe(n, '[cette proposition|ces propositions]')} quitteront aussi le journal de l’espace client : `
+    + tracesDesPropositionsEcartees(n)
+}
+
+/** La même phrase pour les mouvements d'un import que « Retirer cet import » retire (lib/retraitDUnImport.ts) : leurs propositions
+ *  écartées partent avec eux, et leurs traces du journal de l'espace client aussi (REMEDEPROP-Q2 (A), reprise pour l'import). */
+export function phraseDesPropositionsEcarteesDeLImport(n: number): string {
+  return `Le client avait fait ${accorderLeGroupe(n, 'proposition[s] de pièce pour [un mouvement|des mouvements] de cet import, écartée[s] depuis : '
+    + '[elle partira|elles partiront] avec [lui|eux]')}.\n`
+    + tracesDesPropositionsEcartees(n)
+}
+
+function tracesDesPropositionsEcartees(n: number): string {
+  return `Les traces de ${formeDuGroupe(n, '[cette proposition|ces propositions]')} quitteront aussi le journal de l’espace client : `
     + '« Mon analyse » du client et la carte « Espace client : ce qui a bougé » ne diront plus le justificatif proposé ni la '
     + 'proposition retirée.\n'
 }

@@ -253,7 +253,7 @@ function PrevisionDuCabinet({ lecture, aujourdHui }: { lecture: LectureDuClient 
           </tbody>
         </table>
       </div>
-      <p className={moisLePlusBas(c).solde_fin < 0 ? 'error-text' : 'muted'} style={{ marginBottom: 0 }}>{phraseDuMoisLePlusBas(moisLePlusBas(c))}</p>
+      <p className={moisLePlusBas(c, aujourdHui).solde_fin < 0 ? 'error-text' : 'muted'} style={{ marginBottom: 0 }}>{phraseDuMoisLePlusBas(moisLePlusBas(c, aujourdHui))}</p>
     </section>
   )
 }

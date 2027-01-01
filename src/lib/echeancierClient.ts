@@ -288,11 +288,16 @@ function echeancesCotisations(
     .filter((c) => c.echeance >= aujourdHui && c.echeance < fin && c.paiement_personnel_le === null)
     .map((c) => ({
       id: `cotisation-${c.id}`, nature: 'cotisations', date: c.echeance, auMois: false,
-      libelle: c.previsionnel ? 'Cotisations sociales : échéance prévisionnelle' : 'Cotisations sociales : échéance',
+      libelle: libelleDeLaCotisation(c),
       precision: c.previsionnel ? PRECISION_PREVISIONNELLE : null,
       montant: avecMontants ? montantDeLaCotisation(c) : null,
       prevision: c.previsionnel,
     }))
+}
+
+/** Le libellé d'une échéance de cotisation, aux mots du client : celui de l'échéancier, redit par la trésorerie pour une échue. */
+export function libelleDeLaCotisation(c: Pick<CotisationDeLEcheancier, 'previsionnel'>): string {
+  return c.previsionnel ? 'Cotisations sociales : échéance prévisionnelle' : 'Cotisations sociales : échéance'
 }
 
 // LE MONTANT D'UNE ÉCHÉANCE DE COTISATION (MONECH-Q1 (A), réponse du cabinet du 28/11/2026) : celui que le reste de
@@ -302,7 +307,7 @@ function echeancesCotisations(
 // un remboursement (dit « remboursement attendu » à l'écran, `montantDit`). Un versé saisi est connu : il n'est pas une
 // estimation, même sur une prévisionnelle. Appelé seulement sous « Banque » (l'appelant), et une ligne lue sans la colonne
 // de l'appel (la lecture ne la demande pas sans « Banque ») n'en invente aucun.
-function montantDeLaCotisation(c: CotisationDeLEcheancier): MontantDEcheance | null {
+export function montantDeLaCotisation(c: CotisationDeLEcheancier): MontantDEcheance | null {
   const valeur = montantCompte(c)
   if (valeur === null || valeur === 0) return null
   return { valeur, estimation: c.previsionnel && versePose(c) === null }

@@ -60,7 +60,12 @@ import { phraseDesInteretsDUnLocalEnConstruction } from '../../lib/interetsDUnLo
 
 // `ligne_bancaire_id` : le mouvement du relevé dont l'écriture est la contrepartie — de quoi reconnaître
 // celles d'un DÉBLOCAGE d'emprunt, que le solde compte et la moyenne des encaissements non.
-interface LigneBanque { date: string; sens: 'debit' | 'credit'; montant: number; ligne_bancaire_id: string | null; piece_id: string | null }
+// `compte_bancaire_ajoute_id` et `ouverture_compte_bancaire_id` : le solde d'ouverture d'un compte ajouté (la n° 69) et l'ouverture
+// éclatée d'un compte au 512 propre (MCB5g), lus pour les écarter du seul rythme ; absents (une ligne de la caisse), ils valent nul.
+interface LigneBanque {
+  date: string; sens: 'debit' | 'credit'; montant: number; ligne_bancaire_id: string | null; piece_id: string | null
+  compte_bancaire_ajoute_id?: string | null; ouverture_compte_bancaire_id?: string | null
+}
 
 // Première brique du "dossier bancaire automatisé" — l'échéancier des emprunts (voir lib/emprunts.ts),
 // avec quelques ratios simples qui ne demandent pas de résoudre au préalable la question, plus large,
@@ -86,6 +91,10 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
   // des écritures de banque lues en partie.
   const [empruntsIncomplets, setEmpruntsIncomplets] = useState<string | null>(null)
   const [banqueIncomplete, setBanqueIncomplete] = useState<string | null>(null)
+  // Le motif d'une lecture partielle des mouvements RAPPROCHÉS (relecture adverse du 01/01/2027, financement#2) : l'échéancier
+  // n'affirme alors pas « aucune échéance rapprochée », et la fiche d'un emprunt ne laisse pas changer sa durée sur une liste
+  // qui tait peut-être une échéance payée — la base ne confronte pas `duree_mois` aux mouvements.
+  const [rapprochementsIncomplets, setRapprochementsIncomplets] = useState<string | null>(null)
   // UN EMPRUNT PARTI SANS RÉPONSE (connexion coupée) : la fenêtre se ferme, la liste se relit, et l'onglet dit que l'emprunt est
   // peut-être enregistré — rouverte sur sa saisie, la fenêtre aurait laissé renvoyer une création que la base ne dédoublonne pas.
   const [avisDesEmprunts, setAvisDesEmprunts] = useState<string | null>(null)
@@ -199,7 +208,8 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
       banque === null
         ? Promise.resolve({ lignes: [], complete: false, motif: banques.cas === 'retenu' ? banques.raison : 'comptes bancaires inconnus' })
         : lireTout<{ date: string; sens: string; montant: number; ligne_bancaire_id: string | null }>((debut, fin) => {
-          const requete = supabase.from('ecritures_brouillon').select('date, sens, montant, ligne_bancaire_id, piece_id', { count: 'exact' })
+          const requete = supabase.from('ecritures_brouillon')
+            .select('date, sens, montant, ligne_bancaire_id, piece_id, compte_bancaire_ajoute_id, ouverture_compte_bancaire_id', { count: 'exact' })
             .eq('dossier_id', dossierId)
           return (banque.size === 1 ? requete.eq('compte', plan.banque) : requete.in('compte', [...banque])).order('id').range(debut, fin)
         }),
@@ -258,6 +268,7 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
     setCotisations(lectureCotisations.lignes)
     setLignesBanque(lectureBanque.lignes as LigneBanque[])
     setMouvementsRapproches(lecturePaiements.lignes)
+    setRapprochementsIncomplets(lecturePaiements.complete ? null : (lecturePaiements.motif ?? 'lecture incomplète'))
     setVentilations(lectureVentilations.lignes)
     setReglements(lectureReglements.lignes)
     setOuverture(banque === null ? null : ouvertureBanque(lectureANouveaux.lignes, banque))
@@ -350,6 +361,11 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
   // NI LE REMBOURSEMENT D'UN CRÉDIT DE TVA (ligne 26.8, lib/liquidationTva.ts) : le Trésor rend, une fois, une TVA payée
   // en trop sur des achats ; dans la moyenne des encaissements, il flatterait le taux d'endettement comme un déblocage.
   // Le prélèvement de la TVA, lui, reste dans le rythme : il revient chaque mois ou chaque trimestre, comme une cotisation.
+  //
+  // NI LE SOLDE D'OUVERTURE D'UN COMPTE AJOUTÉ (la n° 69, lib/soldeDOuvertureDUnCompteAjoute.ts), NI L'OUVERTURE ÉCLATÉE D'UN COMPTE
+  // AU 512 PROPRE (MCB5g) : écrites au 512 sans mouvement ni pièce, aucun des filtres d'au-dessus ne les voyait, et les 12 000 € déjà
+  // sur un compte entré au dossier se projetaient comme 2 000 € d'encaissements par mois (relecture adverse du 01/01/2027,
+  // financement#1). Elles disent d'où part un compte, pas ce que fait l'activité ; le solde, lui, les compte.
   const deblocages = idsDeblocagesEmprunt(mouvementsRapproches)
   const pieceIdsImmobilisees = new Set(immobilisations.flatMap((i) => (i.piece_id ? [i.piece_id] : [])))
   const surUnCompteDeBilan = idsMouvementsSurUnCompteDeBilan(mouvementsRapproches)
@@ -357,11 +373,13 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
   const sansDeblocages = lignesBanque.filter((l) => !l.ligne_bancaire_id || !deblocages.has(l.ligne_bancaire_id))
   const sansAcquisitions = sansDeblocages.filter((l) => !l.piece_id || !pieceIdsImmobilisees.has(l.piece_id))
   const sansBilan = sansAcquisitions.filter((l) => !l.ligne_bancaire_id || !surUnCompteDeBilan.has(l.ligne_bancaire_id))
-  const lignesDuRythme = sansBilan.filter((l) => !l.ligne_bancaire_id || !remboursementsTva.has(l.ligne_bancaire_id))
+  const sansRemboursementsTva = sansBilan.filter((l) => !l.ligne_bancaire_id || !remboursementsTva.has(l.ligne_bancaire_id))
+  const lignesDuRythme = sansRemboursementsTva.filter((l) => !l.compte_bancaire_ajoute_id && !l.ouverture_compte_bancaire_id)
   const deblocagesEcartes = lignesBanque.length - sansDeblocages.length
   const acquisitionsEcartees = sansDeblocages.length - sansAcquisitions.length
   const mouvementsDeBilanEcartes = sansAcquisitions.length - sansBilan.length
-  const remboursementsTvaEcartes = sansBilan.length - lignesDuRythme.length
+  const remboursementsTvaEcartes = sansBilan.length - sansRemboursementsTva.length
+  const ouverturesEcartees = sansRemboursementsTva.length - lignesDuRythme.length
   // LES RECETTES EN ESPÈCES ENTRENT DANS LE RYTHME (étape C3a ; conception de la caisse, § 5) : sans elles, le taux
   // d'endettement d'un praticien qui encaisse en espèces se calculerait sur la seule banque. Le VERSEMENT d'espèces, un
   // mouvement classé sur le compte de la caisse, est un mouvement écrit sur un compte de bilan, que la moyenne écarte déjà
@@ -624,6 +642,7 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
           dossierId={dossierId}
           emprunt={editing === 'new' ? null : editing}
           rapprochements={editing === 'new' ? [] : rapprochementsDe(editing)}
+          rapprochementsIncomplets={editing === 'new' ? null : rapprochementsIncomplets}
           onClose={() => setEditing(null)}
           onSaved={load}
           onReponsePerdue={(avis) => { setAvisDesEmprunts(avis); setEditing(null); load() }}
@@ -631,7 +650,7 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
       )}
 
       {echeancierDe && (
-        <EcheancierModal emprunt={echeancierDe} rapprochements={rapprochementsDe(echeancierDe)} onClose={() => setEcheancierDe(null)} />
+        <EcheancierModal emprunt={echeancierDe} rapprochements={rapprochementsDe(echeancierDe)} rapprochementsIncomplets={rapprochementsIncomplets} onClose={() => setEcheancierDe(null)} />
       )}
 
       {situationOuverte && ventesFacturees && ecrituresDesVentes && recettesDeCaisse && ecrituresLibres && partsPersonnelles && (
@@ -670,6 +689,7 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
           acquisitionsEcartees={acquisitionsEcartees}
           mouvementsDeBilanEcartes={mouvementsDeBilanEcartes}
           remboursementsTvaEcartes={remboursementsTvaEcartes}
+          ouverturesEcartees={ouverturesEcartees}
           ouverture={ouverture}
           soldeActuel={soldeBanque}
           emprunts={emprunts}
@@ -700,6 +720,7 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
           deblocagesEcartes={deblocagesEcartes}
           mouvementsDeBilanEcartes={mouvementsDeBilanEcartes}
           remboursementsTvaEcartes={remboursementsTvaEcartes}
+          ouverturesEcartees={ouverturesEcartees}
           capitalRestantTotal={capitalRestantTotal}
           mensualiteTotale={mensualiteTotale}
           lectureIncomplete={lectureIncomplete}
@@ -737,7 +758,7 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
   )
 }
 
-function DettesRatiosModal({ assujettiTva, modeComptable, piecesValidees, paiements, partsReleve, categories, immobilisations, cotisationsDatees, cotisationsAPayer, emprunts, lignesDuRythme, deblocagesEcartes, mouvementsDeBilanEcartes, remboursementsTvaEcartes, capitalRestantTotal, mensualiteTotale, ventesFacturees, recettesDeCaisse, plan, ecrituresDesVentes, ecrituresLibres, partsPersonnelles, lectureIncomplete, onClose }: {
+function DettesRatiosModal({ assujettiTva, modeComptable, piecesValidees, paiements, partsReleve, categories, immobilisations, cotisationsDatees, cotisationsAPayer, emprunts, lignesDuRythme, deblocagesEcartes, mouvementsDeBilanEcartes, remboursementsTvaEcartes, ouverturesEcartees, capitalRestantTotal, mensualiteTotale, ventesFacturees, recettesDeCaisse, plan, ecrituresDesVentes, ecrituresLibres, partsPersonnelles, lectureIncomplete, onClose }: {
   ecrituresLibres: EcrituresLibresDesExports
   partsPersonnelles: PartsPersonnelles
   assujettiTva: boolean; modeComptable: ModeComptable; piecesValidees: Piece[]; paiements: PaiementsDesPieces; partsReleve: PartDuReleve[]
@@ -745,6 +766,7 @@ function DettesRatiosModal({ assujettiTva, modeComptable, piecesValidees, paieme
   // Les échéances datées au paiement pour la CAF ; celles que rien ne paie encore pour l'échéancier.
   categories: Categorie[]; immobilisations: Immobilisation[]; cotisationsDatees: readonly CotisationComptee[]; cotisationsAPayer: CotisationDeclaree[]
   emprunts: Emprunt[]; lignesDuRythme: LigneBanque[]; deblocagesEcartes: number; mouvementsDeBilanEcartes: number; remboursementsTvaEcartes: number
+  ouverturesEcartees: number
   capitalRestantTotal: number; mensualiteTotale: number
   // Le motif d'une lecture incomplète : la fenêtre recouvre le bandeau de l'onglet, elle le redit (relecture adverse du 12/12/2026).
   lectureIncomplete: string | null
@@ -820,6 +842,7 @@ function DettesRatiosModal({ assujettiTva, modeComptable, piecesValidees, paieme
               {deblocagesEcartes > 0 && ' Les fonds reçus d’un emprunt n’y comptent pas : ils ne disent rien de l’activité.'}
               {mouvementsDeBilanEcartes > 0 && ' Ni un mouvement écrit sur un compte de bilan — un virement depuis l’épargne, un dépôt de garantie rendu.'}
               {remboursementsTvaEcartes > 0 && ' Ni le remboursement d’un crédit de TVA : le Trésor rend une fois ce qu’il a perçu en trop.'}
+              {ouverturesEcartees > 0 && ' Ni l’ouverture d’un compte bancaire (son solde d’ouverture, ou son ouverture éclatée) : elle dit d’où part le compte, pas ce qu’encaisse l’activité.'}
               {reserveMoyenne && <span style={{ color: 'var(--color-danger, #c0392b)' }}> {reserveMoyenne}</span>}
             </div>
           </div>
@@ -854,14 +877,17 @@ function DettesRatiosModal({ assujettiTva, modeComptable, piecesValidees, paieme
 }
 
 // `recettesEnEspeces` : le nombre de recettes de la caisse que le rythme compte (étape C3a), pour que la phrase le dise.
-function PlanTresorerieModal({ dossierId, lectureDuPlan, lignesBanque, lignesDuRythme, recettesEnEspeces, deblocagesEcartes, acquisitionsEcartees, mouvementsDeBilanEcartes, remboursementsTvaEcartes, ouverture, soldeActuel, emprunts, cotisations, onClose }: {
+function PlanTresorerieModal({ dossierId, lectureDuPlan, lignesBanque, lignesDuRythme, recettesEnEspeces, deblocagesEcartes, acquisitionsEcartees, mouvementsDeBilanEcartes, remboursementsTvaEcartes, ouverturesEcartees, ouverture, soldeActuel, emprunts, cotisations, onClose }: {
   dossierId: string; lectureDuPlan: string | null
   lignesBanque: LigneBanque[]; lignesDuRythme: LigneBanque[]; recettesEnEspeces: number; deblocagesEcartes: number; acquisitionsEcartees: number; mouvementsDeBilanEcartes: number
-  remboursementsTvaEcartes: number
+  remboursementsTvaEcartes: number; ouverturesEcartees: number
   ouverture: OuvertureBanque | null; soldeActuel: number
   emprunts: Emprunt[]; cotisations: CotisationDeclaree[]; onClose: () => void
 }) {
   const { ouverts: modulesOuverts } = useModulesOuverts()
+  // Le jour de Paris relu au retour sur l'onglet et à minuit (lib/jourDeParis.ts ; relecture adverse du 01/01/2027, sql-19#1) : la fenêtre
+  // laissée ouverte se rend de nouveau, son départ, ses mois et la prévision qu'elle publie au jour où l'on revient.
+  useJourDeParis()
   // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
   const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
     fermer: onClose,
@@ -919,6 +945,7 @@ function PlanTresorerieModal({ dossierId, lectureDuPlan, lignesBanque, lignesDuR
           {acquisitionsEcartees > 0 && ' Le paiement d’un bien immobilisé non plus : un investissement ne se répète pas chaque mois, et le solde le compte déjà.'}
           {mouvementsDeBilanEcartes > 0 && ' Ni un mouvement écrit sur un compte de bilan — un virement vers l’épargne ou depuis elle, un dépôt de garantie : il ne dit rien de l’activité, et le solde le compte.'}
           {remboursementsTvaEcartes > 0 && ' Ni le remboursement d’un crédit de TVA : il ne se répète pas, et le solde le compte. Le prélèvement de la TVA, lui, y reste.'}
+          {ouverturesEcartees > 0 && ' Ni l’ouverture d’un compte bancaire (son solde d’ouverture, ou son ouverture éclatée) : elle dit d’où part le compte, pas le rythme de l’activité, et le solde la compte.'}
           {recettesEnEspeces > 0 && ' Les recettes en espèces de la caisse y entrent, à leur date, et leur versement en banque n’y entre pas une seconde fois.'}
           {plan.raccord && departAu && ` Le solde de départ est celui des écritures de banque au ${formatDate(departAu)} : la première ligne, le raccord, compte ce rythme au prorata des jours jusqu’à la fin du mois, et les mois complets partent de sa fin.`}
         </p>
@@ -1378,8 +1405,10 @@ function PrevisionnelModal({ dossierId, assujettiTva, modeComptable, previsionne
 // cabinet a validé sur le tableau de la banque, gardé sur le mouvement : modifier l'emprunt ne le change
 // pas, seul l'échéancier PROPOSÉ pour les suivantes suit. Une durée plus courte que le numéro d'une
 // échéance rapprochée ferait désigner une échéance qui n'existe plus : elle est refusée.
-function EmpruntFormModal({ dossierId, emprunt, rapprochements, onClose, onSaved, onReponsePerdue }: {
+function EmpruntFormModal({ dossierId, emprunt, rapprochements, rapprochementsIncomplets, onClose, onSaved, onReponsePerdue }: {
   dossierId: string; emprunt: Emprunt | null; rapprochements: LigneBancaire[]; onClose: () => void; onSaved: () => void
+  // Nul quand les mouvements rapprochés sont lus en entier ; sinon la durée ne change pas (une échéance payée peut manquer).
+  rapprochementsIncomplets: string | null
   // L'envoi parti sans réponse (connexion coupée) : l'onglet ferme la fenêtre, relit la liste et dit la phrase.
   onReponsePerdue: (avis: string) => void
 }) {
@@ -1416,6 +1445,13 @@ function EmpruntFormModal({ dossierId, emprunt, rapprochements, onClose, onSaved
     // Les champs prenaient `required` et `min` : un capital ou une durée nuls ne partent pas, un taux vide non plus.
     if (!((nombreSaisi(capital, MONTANT_POSITIF) ?? 0) > 0) || !((nombreSaisi(dureeMois, ENTIER_POSITIF) ?? 0) >= 1) || nombreSaisi(taux, TAUX_AU_CENTIEME) === null) {
       setErreur('Le capital, le taux et la durée sont à renseigner : un capital et une durée supérieurs à zéro.')
+      return
+    }
+    if (rapprochementsIncomplets !== null && emprunt !== null && (nombreSaisi(dureeMois, ENTIER_POSITIF) as number) !== emprunt.duree_mois) {
+      setErreur(
+        `Les mouvements rapprochés du relevé n’ont été lus qu’en partie (${rapprochementsIncomplets}) : une échéance payée de cet emprunt peut manquer, ` +
+        'la durée ne change donc pas. Rechargez la page avant de la modifier.',
+      )
       return
     }
     if ((nombreSaisi(dureeMois, ENTIER_POSITIF) as number) < derniereRapprochee) {
@@ -1530,7 +1566,9 @@ function EmpruntFormModal({ dossierId, emprunt, rapprochements, onClose, onSaved
 // `rapprochements` : les mouvements du relevé rapprochés de cet emprunt. Une échéance rapprochée dit le
 // jour où elle a été payée ; c'est son découpage VALIDÉ, gardé sur le mouvement, que la 2035 compte — pas
 // celui de ce tableau, qui n'est qu'une proposition.
-function EcheancierModal({ emprunt, rapprochements, onClose }: { emprunt: Emprunt; rapprochements: LigneBancaire[]; onClose: () => void }) {
+function EcheancierModal({ emprunt, rapprochements, rapprochementsIncomplets, onClose }: {
+  emprunt: Emprunt; rapprochements: LigneBancaire[]; rapprochementsIncomplets: string | null; onClose: () => void
+}) {
   // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
   const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
     fermer: onClose,
@@ -1544,11 +1582,15 @@ function EcheancierModal({ emprunt, rapprochements, onClose }: { emprunt: Emprun
     <div style={overlayStyle}>
       <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-echeancier" style={{ width: 'min(640px, 92vw)', maxHeight: '90vh', overflowY: 'auto' }}>
         <h2 id="fenetre-echeancier" style={{ marginTop: 0 }}>Échéancier — {emprunt.nom}</h2>
+        {/* La fenêtre recouvre le bandeau de l'onglet : elle le redit, comme les trois autres. */}
+        <BandeauLecturePartielle quoi="Les mouvements rapprochés du relevé" accord="lus" motif={rapprochementsIncomplets} consequence={CONSEQUENCE_DANS_LA_FENETRE} />
         <p className="muted" style={{ marginTop: -8 }}>
           {formatMoney(emprunt.capital_initial)} sur {emprunt.duree_mois} mois à {String(emprunt.taux_annuel).replace('.', ',')} %,
           à partir du {formatDate(emprunt.date_debut)}.
           {deblocage && ` Fonds reçus le ${formatDate(deblocage.date)}.`}
-          {' '}{payees.size === 0
+          {' '}{rapprochementsIncomplets !== null
+            ? 'Les mouvements rapprochés du relevé n’ont été lus qu’en partie : on ne sait pas quelles échéances sont payées, la colonne « Payée le » peut en taire.'
+            : payees.size === 0
             ? 'Aucune échéance n’est encore rapprochée d’un mouvement du relevé (Banque) : leurs intérêts ne comptent pas dans la 2035.'
             : `${payees.size} échéance${payees.size > 1 ? 's' : ''} rapprochée${payees.size > 1 ? 's' : ''} d’un mouvement du relevé : la 2035 en compte le découpage validé, qui peut différer de ce tableau.`}
         </p>

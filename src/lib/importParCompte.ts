@@ -197,6 +197,27 @@ export function refusDuNomDUnAutreReleve(
  *  le clic (la répétition en base, 25/12/2026) : la base refuse le lot entier (`poser_compte_bancaire`, 23514), rien n'entre, mais
  *  l'écran ne le disait qu'après. `dates` : celles des lignes que l'import enverra. */
 export function refusDesDatesHorsDuCompte(dates: readonly string[], c: CompteDeLImport): string | null {
+  const hors = datesHorsDuCompte(dates, c)
+  if (hors === null) return null
+  return `Le compte « ${hors.libelle} » est tenu ${hors.periode} : ${accorderLeGroupe(hors.nombre, 'opération[s] de ce fichier [tombe|tombent]')} `
+    + `hors de cette période (${hors.lesquelles}), et la base refuserait tout le relevé. Importez-le `
+    + 'sous le compte dont il est l’extrait, ou corrigez les dates du compte dans la carte « Comptes bancaires » de l’onglet Informations.'
+}
+
+/** Le même refus pour l'import par la connexion bancaire d'un dossier d'un seul compte (relecture adverse du 01/01/2027,
+ *  banque-connexion#2) : la base refuse le lot qui porte une date hors de la période du compte, après le clic, et l'import
+ *  s'arrête en partie. `dates` : celles des mouvements que l'import enverra. */
+export function refusDesDatesHorsDuCompteALaConnexion(dates: readonly string[], lecture: LectureDesComptes): string | null {
+  if (lecture.etat !== 'lus' || lecture.comptes.length !== 1) return null
+  const hors = datesHorsDuCompte(dates, { cas: 'compte', compte: lecture.comptes[0], seul: true })
+  if (hors === null) return null
+  return `Le compte « ${hors.libelle} » est tenu ${hors.periode} : `
+    + `${accorderLeGroupe(hors.nombre, 'opération[s] récupérée[s] de la banque [tombe|tombent]')} hors de cette période `
+    + `(${hors.lesquelles}), et la base refuserait l’import. Récupérez une période qui reste dans la sienne, ou corrigez les dates du `
+    + 'compte dans la carte « Comptes bancaires » de l’onglet Informations.'
+}
+
+function datesHorsDuCompte(dates: readonly string[], c: CompteDeLImport): { libelle: string; periode: string; nombre: number; lesquelles: string } | null {
   if (c.cas !== 'compte') return null
   const { ouvert_le: ouvert, clos_le: clos, libelle } = c.compte
   if (ouvert === null && clos === null) return null
@@ -214,9 +235,7 @@ export function refusDesDatesHorsDuCompte(dates: readonly string[], c: CompteDeL
     ? `${nombreEcrit(avant.length)} avant son ouverture, ${formeDuGroupe(avant.length, `[|la plus ancienne ]le ${formatDate(avant[0])}`)} ; `
       + `${nombreEcrit(apres.length)} après sa clôture, ${formeDuGroupe(apres.length, `[|la plus récente ]le ${formatDate(apres[apres.length - 1])}`)}`
     : etendue(avant.length > 0 ? avant : apres)
-  return `Le compte « ${libelle} » est tenu ${periode} : ${accorderLeGroupe(nombre, 'opération[s] de ce fichier [tombe|tombent]')} `
-    + `hors de cette période (${lesquelles}), et la base refuserait tout le relevé. Importez-le `
-    + 'sous le compte dont il est l’extrait, ou corrigez les dates du compte dans la carte « Comptes bancaires » de l’onglet Informations.'
+  return { libelle, periode, nombre, lesquelles }
 }
 
 /** Le refus d'un OFX dont l'identifiant de compte (ses quatre derniers caractères) contredit le compte choisi : un autre

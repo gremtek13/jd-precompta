@@ -106,6 +106,18 @@ describe('les virements entre deux comptes du dossier se reconnaissent au relev�
     expect(analyser([{ ...ecrit, compte_bilan: '275000' }, CREDIT]).candidats.size).toBe(0)
   })
 
+  // LETTRAGE-VIREMENTS#2 (relecture adverse du 01/01/2027) : la réciproque d'un candidat déjà écrit au 580 n'était pas vérifiée.
+  it('deux crédits libres en face d’une même moitié écrite au 580 : tous deux candidats, aucun proposé', () => {
+    const ecrit = { ...DEBIT, statut: 'rapprochee' as const, compte_bilan: '580000' }
+    const autre = { ...CREDIT, id: 'cre2', date: '2026-03-13' }
+    const analyse = analyser([ecrit, CREDIT, autre])
+    expect(analyse.candidats.get('cre')).toEqual([{ autre: ecrit, dejaAuCompte: true }])
+    expect(analyse.candidats.get('cre2')).toEqual([{ autre: ecrit, dejaAuCompte: true }])
+    expect(virementPropose(analyse, 'cre')).toBeNull()
+    expect(virementPropose(analyse, 'cre2')).toBeNull()
+    expect(virementsInternesHorsDesLots(AUCUN, analyse).size).toBe(2)
+  })
+
   it('le compte des virements internes est celui du plan du dossier', () => {
     const decale = modeleDecale('tresorerie')
     const ecrit = { ...DEBIT, statut: 'rapprochee' as const, compte_bilan: PLAN_DECALE.virements_internes }

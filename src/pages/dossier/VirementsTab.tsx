@@ -51,7 +51,7 @@ export default function VirementsTab({ dossierId, modele }: { dossierId: string;
   const { frontiere, anneesValidees } = useExercicesValides()
   // La banque de chaque virement (MCB5, lib/banqueDuMouvement.ts) : le 512 de son compte bancaire. Drapeau baissé, le plan
   // lui-même, sans attente ; comptes en cours de lecture ou illisibles, le geste se suspend.
-  const { banques, relireLesComptes } = useBanquesDuDossier(dossierId, modele.plan)
+  const { banques, lecture: lectureDesComptes, relireLesComptes } = useBanquesDuDossier(dossierId, modele.plan)
 
   // Seule la dernière lecture partie écrit : une relecture plus ancienne, revenue après, ne remplace rien (lib/derniereLecture.ts).
   const commencerLecture = useDerniereLecture()
@@ -199,6 +199,15 @@ export default function VirementsTab({ dossierId, modele }: { dossierId: string;
         motif={lectureEcritures}
         consequence="Un virement peut paraître sans écriture alors qu’il en a une : leur écriture est suspendue."
       />
+      {/* Des comptes bancaires illisibles : aucune écriture n'a pu être jugée (relecture adverse du 01/01/2027, lettrage-virements#1),
+          et la colonne le tait plutôt que d'afficher « Compte 108000 » d'un virement qu'elle n'a pas jugé. En cours de lecture, rien
+          n'a échoué : la colonne attend, sans bandeau. */}
+      <BandeauLecturePartielle
+        quoi="Les comptes bancaires du dossier"
+        accord="lus"
+        motif={lectureDesComptes.etat === 'illisible' ? lectureDesComptes.motif : null}
+        consequence="L’écriture de chaque virement ne peut pas être jugée, ni écrite : rechargez la page."
+      />
 
       <p className="muted" style={{ marginTop: -8, marginBottom: 20 }}>
         Virements entre le compte pro et le compte personnel de l’exploitant — ni charges ni recettes :
@@ -299,8 +308,9 @@ export default function VirementsTab({ dossierId, modele }: { dossierId: string;
                     <td data-libelle="Montant">{formatMoney(l.montant)}</td>
                     <td data-libelle="Écriture">
                       {/* Sur une lecture partielle des écritures, on ne sait pas : on ne dit rien plutôt
-                          que d'annoncer « sans écriture » un virement dont l'écriture n'a pas été lue. */}
-                      {lectureEcritures
+                          que d'annoncer « sans écriture » un virement dont l'écriture n'a pas été lue. De même
+                          tant que les comptes bancaires ne sont pas lus : aucune écriture n'a été jugée. */}
+                      {lectureEcritures || banques.cas === 'retenu'
                         ? <span className="muted">—</span>
                         : idsSansEcritureJuste.has(l.id)
                           ? dateFigee(l.date, anneesValidees)

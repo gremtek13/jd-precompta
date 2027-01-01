@@ -64,9 +64,11 @@ export interface CandidatDuVirement<L extends MouvementDuVirement> {
 /** L'analyse du relevé : les candidats de chaque mouvement libre qui en a, par identifiant. */
 export interface AnalyseDesVirementsInternes<L extends MouvementDuVirement> {
   candidats: ReadonlyMap<string, readonly CandidatDuVirement<L>[]>
+  /** Pour chaque mouvement déjà écrit au 580 qui attend son pendant : le nombre de mouvements libres qui l'ont pour candidat. */
+  rivauxDesEcrits: ReadonlyMap<string, number>
 }
 
-const AUCUNE_ANALYSE: AnalyseDesVirementsInternes<never> = { candidats: new Map() }
+const AUCUNE_ANALYSE: AnalyseDesVirementsInternes<never> = { candidats: new Map(), rivauxDesEcrits: new Map() }
 
 const centimes = (euros: number) => Math.round(euros * 100)
 
@@ -119,11 +121,17 @@ export function virementsInternes<L extends MouvementDuVirement>(
     })
     if (liste.length > 0) candidats.set(l.id, liste)
   }
-  return { candidats }
+  const rivauxDesEcrits = new Map<string, number>()
+  for (const liste of candidats.values()) {
+    for (const c of liste) if (c.dejaAuCompte) rivauxDesEcrits.set(c.autre.id, (rivauxDesEcrits.get(c.autre.id) ?? 0) + 1)
+  }
+  return { candidats, rivauxDesEcrits }
 }
 
-/** Le candidat PROPOSÉ d'un mouvement : le seul, et dont il est lui-même le seul (un candidat déjà écrit au 580 n'a pas de
- *  candidats à lui : il suffit qu'il soit le seul de ce mouvement). À égalité, aucun : l'opérateur choisit. */
+/** Le candidat PROPOSÉ d'un mouvement : le seul, et dont il est lui-même le seul. Un candidat déjà écrit au 580 n'a pas de
+ *  candidats à lui : il faut qu'il soit le seul de ce mouvement, ET qu'aucun autre mouvement libre ne l'ait pour candidat
+ *  (relecture adverse du 01/01/2027, lettrage-virements#2 : deux crédits en face d'une même moitié écrite se la voyaient tous
+ *  deux proposer, et la recette d'un patient partait au 580). À égalité, aucun : l'opérateur choisit. */
 export function virementPropose<L extends MouvementDuVirement>(
   analyse: AnalyseDesVirementsInternes<L>,
   ligneId: string,
@@ -131,7 +139,7 @@ export function virementPropose<L extends MouvementDuVirement>(
   const liste = analyse.candidats.get(ligneId) ?? []
   if (liste.length !== 1) return null
   const [c] = liste
-  if (c.dejaAuCompte) return c
+  if (c.dejaAuCompte) return (analyse.rivauxDesEcrits.get(c.autre.id) ?? 0) === 1 ? c : null
   const retour = analyse.candidats.get(c.autre.id) ?? []
   return retour.length === 1 && retour[0].autre.id === ligneId ? c : null
 }

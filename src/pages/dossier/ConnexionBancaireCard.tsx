@@ -10,8 +10,10 @@ import {
   type BanqueProposee, type EnvironnementBancaire, type Recuperation, type StatutConnexion, type TypeAcces,
 } from '../../lib/connexionBancaire'
 import { statutPourMouvement } from '../../lib/reglesIgnorees'
-import { importDeLaConnexion, type LectureDesComptes } from '../../lib/importParCompte'
-import type { LigneBancaire, RegleBancaireIgnoree } from '../../lib/types'
+import { importDeLaConnexion, refusDesDatesHorsDuCompteALaConnexion, type LectureDesComptes } from '../../lib/importParCompte'
+import { PHRASE_DES_CONTROLES_NON_LUS_A_LA_CONNEXION, phraseDesRelevesControlesAtteints, relevesControlesAtteints } from '../../lib/importDansUnMoisCouvert'
+import { COUVERTURE_RELUE_PREVUE } from '../../lib/couvertureRelue'
+import type { ControleReleveBancaire, LigneBancaire, RegleBancaireIgnoree } from '../../lib/types'
 import { accorder, accorderLeGroupe, forme, formeDuGroupe } from '../../lib/pluriel'
 
 // LA CONNEXION BANCAIRE D'UN DOSSIER (ligne 24 de la feuille de route), en preuve de concept sur le bac à
@@ -81,7 +83,7 @@ const lectureDe = (r: Reponse<StatutConnexion>): Lecture =>
   r.erreur !== null ? { etat: 'erreur', message: r.erreur } : { etat: 'lue', statut: r.donnees }
 
 export default function ConnexionBancaireCard({
-  dossierId, lignes, regles, suspension, lectureEnCours, frontiere, lectureDesComptes, onImported,
+  dossierId, lignes, regles, suspension, lectureEnCours, frontiere, lectureDesComptes, controlesReleves, onImported,
 }: {
   dossierId: string
   // Le relevé du dossier : la période proposée en part, et ce qui y est déjà ne se réimporte pas.
@@ -103,6 +105,10 @@ export default function ConnexionBancaireCard({
   // Les comptes bancaires du dossier, relus avec le relevé (lib/importParCompte.ts, `importDeLaConnexion`) : dès deux, la
   // connexion, qui n'écrit aucun compte, ne s'importe pas — la base le refuserait après le clic (23502).
   lectureDesComptes: LectureDesComptes
+  // Les relevés contrôlés du dossier, nuls tant qu'ils ne sont pas lus en entier (relecture adverse du 01/01/2027, banque-connexion#1) :
+  // un mouvement récupéré dans les jours qu'un relevé contrôlé couvre encore le ferait cesser de tenir (IMPORT-TARDIF-Q1 (A), la règle
+  // de l'import d'un fichier) — dit dans l'aperçu, et l'import se confirme.
+  controlesReleves: readonly ControleReleveBancaire[] | null
   onImported: () => void
 }) {
   const importDesComptes = importDeLaConnexion(lectureDesComptes)
@@ -191,6 +197,12 @@ export default function ConnexionBancaireCard({
   const alerteAccord = expire || (jours !== null && jours <= JOURS_ALERTE_ACCORD)
   const compteChoisi = connexion?.comptes.find((c) => c.empreinte === connexion.compte_empreinte) ?? null
   const plan = recuperation ? planImport(recuperation.mouvements, lignes, frontiere) : null
+  const datesAImporter = plan ? plan.aImporter.map((m) => m.date) : []
+  // Un seul compte, dont la fiche dit l'ouverture ou la clôture : la base refuserait un lot hors de sa période (banque-connexion#2).
+  const horsDuCompte = refusDesDatesHorsDuCompteALaConnexion(datesAImporter, lectureDesComptes)
+  const avisDesRelevesControles = !COUVERTURE_RELUE_PREVUE || datesAImporter.length === 0 ? null
+    : controlesReleves === null ? PHRASE_DES_CONTROLES_NON_LUS_A_LA_CONNEXION
+      : phraseDesRelevesControlesAtteints(relevesControlesAtteints(datesAImporter, controlesReleves, lignes, null), 'connexion')
   const banqueChoisie = banques?.liste.find((b) => cleBanque(b) === choix.banque) ?? null
 
   const chargerBanques = () => sousVerrou(async () => {
@@ -236,7 +248,8 @@ export default function ConnexionBancaireCard({
   const importer = () => sousVerrou(async () => {
     if (!recuperation || !recuperation.complete || suspension !== null || lectureEnCours || importDesComptes.cas !== 'offert') return
     const aImporter = planImport(recuperation.mouvements, lignes, frontiere).aImporter
-    if (aImporter.length === 0) return
+    if (aImporter.length === 0 || horsDuCompte !== null) return
+    if (avisDesRelevesControles !== null && !window.confirm(`${avisDesRelevesControles}\n\nImporter quand même ?`)) return
     if (recuperation.environnement === 'SANDBOX' && !window.confirm(
       'Ces mouvements viennent du BAC À SABLE : la banque et ses mouvements sont fictifs. Les importer quand même ' +
       'dans le relevé de ce dossier ?')) return
@@ -593,12 +606,16 @@ export default function ConnexionBancaireCard({
                 <p className="muted">… et {accorderLeGroupe(plan.aImporter.length - APERCU_MAX, 'autre[s]')}.</p>
               )}
               {importDesComptes.cas === 'refuse' && <p className="error-text">{importDesComptes.raison}</p>}
+              {importDesComptes.cas !== 'refuse' && horsDuCompte !== null && <p className="error-text">{horsDuCompte}</p>}
+              {importDesComptes.cas !== 'refuse' && horsDuCompte === null && avisDesRelevesControles !== null && (
+                <p style={{ color: 'var(--color-warning)', fontSize: '0.875rem' }}>{avisDesRelevesControles}</p>
+              )}
               {plan.aImporter.length > 0 && importDesComptes.cas !== 'refuse' && (
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
                   style={{ marginTop: 8 }}
-                  disabled={bloque || !recuperation.complete || suspension !== null || lectureEnCours || importDesComptes.cas !== 'offert'}
+                  disabled={bloque || !recuperation.complete || suspension !== null || lectureEnCours || importDesComptes.cas !== 'offert' || horsDuCompte !== null}
                   onClick={importer}
                 >
                   Importer {accorder(plan.aImporter.length, 'mouvement')}

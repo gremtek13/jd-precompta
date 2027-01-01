@@ -231,10 +231,28 @@ describe('relire une prévision : la forme, et une suite qui s’enchaîne', () 
   })
 
   it('le mois le plus bas : le raccord compris, sous le mois où il finit ; le premier à égalité', () => {
-    expect(moisLePlusBas(c)).toEqual({ mois: '2026-11', solde_debut: 1_266_910, encaissements: 222_226, decaissements: 89_236, solde_fin: 1_399_900 })
+    const jour = c.raccord!.du
+    expect(moisLePlusBas(c, jour)).toEqual({ mois: '2026-11', solde_debut: 1_266_910, encaissements: 222_226, decaissements: 89_236, solde_fin: 1_399_900 })
     const baisse = { raccord: null, mois: [{ ...c.mois[0], solde_fin: 5 }, { ...c.mois[1], solde_fin: -3 }, { ...c.mois[2], solde_fin: -3 }] }
-    expect(moisLePlusBas(baisse).mois).toBe(c.mois[1].mois)
-    expect(moisLePlusBas({ ...baisse, raccord: c.raccord }).mois).toBe(c.mois[1].mois)
+    expect(moisLePlusBas(baisse, jour).mois).toBe(c.mois[1].mois)
+    expect(moisLePlusBas({ ...baisse, raccord: c.raccord }, jour).mois).toBe(c.mois[1].mois)
+  })
+
+  // PREVISIONS#2 (relecture adverse du 01/01/2027) : un raccord négatif de novembre, des mois qui remontent, lus en février —
+  // l'alerte « passerait sous zéro » portait sur un mois révolu.
+  it('le mois le plus bas ne retient pas un mois passé', () => {
+    const remonte = {
+      raccord: { ...c.raccord!, solde_fin: -40_000 },
+      mois: [{ ...c.mois[0], solde_fin: -10_000 }, { ...c.mois[1], solde_fin: 20_000 }, { ...c.mois[2], solde_fin: 50_000 }],
+    }
+    expect(moisLePlusBas(remonte, c.raccord!.du).mois).toBe('2026-11')
+    const fevrier = `${c.mois[1].mois}-10`
+    expect(moisLePlusBas(remonte, fevrier)).toEqual(remonte.mois[1])
+    expect(phraseDuMoisLePlusBas(moisLePlusBas(remonte, fevrier))).not.toMatch(/passerait sous zéro/)
+    // Le mois du jour compte encore : il n'est pas fini.
+    expect(moisLePlusBas(remonte, `${c.mois[0].mois}-28`)).toEqual(remonte.mois[0])
+    // Tous passés : le dernier seul, jamais un tableau vide.
+    expect(moisLePlusBas(remonte, '2099-01-01')).toEqual(remonte.mois[2])
   })
 })
 

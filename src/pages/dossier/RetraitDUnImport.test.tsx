@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../test/ecrans'
 import type { LectureDesComptes } from '../../lib/importParCompte'
+import { phraseDesPropositionsEcarteesDeLImport } from '../../lib/remedeDuReleve'
 import type { ControleReleveBancaire, LigneBancaire } from '../../lib/types'
 import { RetraitDUnImport } from './RetraitDUnImport'
 
@@ -235,6 +236,9 @@ describe('RetraitDUnImport — « Relevés importés » et « Retirer cet import
     const bouton = within(ligneDe('x.csv')).getByRole('button', { name: 'Retirer cet import' })
     await act(async () => { fireEvent.click(bouton) })
     expect(confirmation).toHaveBeenCalledTimes(1)
+    // La confirmation dit qu'elle part, et ses traces du journal de l'espace client (REMEDEPROP-Q2 (A), relecture adverse du
+    // 01/01/2027, sql-retrait-import#1).
+    expect(confirmation.mock.calls[0][0]).toContain(phraseDesPropositionsEcarteesDeLImport(1).trimEnd())
     faux.citations = { justificatifs_proposes: [{ ligne_bancaire_id: 'a1', retire_le: null }] }
     await act(async () => { fireEvent.click(bouton) })
     expect(texte(screen.getByRole('status'))).toBe('L’import n’est pas retiré : Le relevé « x.csv » ne se retire pas : son mouvement du '

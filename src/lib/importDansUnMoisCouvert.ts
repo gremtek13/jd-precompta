@@ -67,13 +67,19 @@ export const PHRASE_DES_CONTROLES_NON_LUS = 'Les relevés contrôlés du dossier
   + 'opération de ce fichier tombe dans des jours qu’un relevé contrôlé couvre déjà, qu’elle ferait cesser de tenir. Rechargez la page, '
   + 'ou vérifiez avant d’importer.'
 
-/** L'avis de l'aperçu et de la confirmation, ou nul : combien d'opérations, de quels mois, dans quel relevé, et ce qu'il en coûte. */
-export function phraseDesRelevesControlesAtteints(atteints: readonly ReleveControleAtteint[]): string | null {
+// La même phrase pour l'import par la connexion bancaire (relecture adverse du 01/01/2027, banque-connexion#1) : il n'a pas de fichier.
+export const PHRASE_DES_CONTROLES_NON_LUS_A_LA_CONNEXION = 'Les relevés contrôlés du dossier n’ont pas pu être lus en entier : l’import ne '
+  + 'sait pas si une opération récupérée de la banque tombe dans des jours qu’un relevé contrôlé couvre déjà, qu’elle ferait cesser de '
+  + 'tenir. Rechargez la page, ou vérifiez avant d’importer.'
+
+/** L'avis de l'aperçu et de la confirmation, ou nul : combien d'opérations, de quels mois, dans quel relevé, et ce qu'il en coûte.
+ *  `origine` : un fichier choisi, ou la connexion bancaire, qui n'en a pas. */
+export function phraseDesRelevesControlesAtteints(atteints: readonly ReleveControleAtteint[], origine: 'fichier' | 'connexion'): string | null {
   if (atteints.length === 0) return null
   const total = atteints.reduce((s, r) => s + r.mois.reduce((t, m) => t + m.operations, 0), 0)
   const releves = atteints.map((r) => `${r.source === null ? 'un relevé sans nom de fichier' : `« ${r.source} »`} (du ${formatDate(r.du)} au ${formatDate(r.au)}) : `
     + r.mois.map((m) => `${accorderLeGroupe(m.operations, 'opération[s]')} ${duMois(m.mois, true)}`).join(', '))
-  return `${accorderLeGroupe(total, 'opération[s] de ce fichier [tombe|tombent]')} dans des jours qu’un relevé contrôlé couvre déjà — `
+  return `${accorderLeGroupe(total, origine === 'fichier' ? 'opération[s] de ce fichier [tombe|tombent]' : 'opération[s] récupérée[s] de la banque [tombe|tombent]')} dans des jours qu’un relevé contrôlé couvre déjà — `
     + `${releves.join(' ; ')}. ${forme(total, 'Importée', 'Importées')}, `
     + `${formeDuGroupe(atteints.length, '[ce relevé ne tiendra|ces relevés ne tiendront]')} plus : la carte « Un relevé ne tient plus `
     + `depuis son import » le dira, et ${formeDuGroupe(atteints.length, '[ses|leurs]')} jours ne compteront plus comme couverts. `

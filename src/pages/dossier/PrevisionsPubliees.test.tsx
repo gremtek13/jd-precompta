@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import PrevisionsPubliees from './PrevisionsPubliees'
+import PrevisionsPubliees, { refusDuJourChange } from './PrevisionsPubliees'
 import {
   avertissementDuRaccord, composerLaPrevision, REFUS_DU_MODULE, REFUS_PREVISION, refusDeLaLectureDuPlan, type ContenuDeLaPrevision, type EntreeDeLaPrevision,
   type PrevisionPubliee,
@@ -92,6 +92,36 @@ describe('publier la prévision (cabinet)', () => {
     await act(async () => { faux.retenir.forEach((r) => r()) })
     await waitFor(() => expect(faux.lectures).toBe(avant + 1))
     expect(await screen.findByText(/établie le 15\/11\/2026 est publiée au client/)).toBeTruthy()
+  })
+
+  // SQL-19#1 (relecture adverse du 01/01/2027) : la fenêtre laissée ouverte passé minuit publiait le contenu de la veille, que
+  // `publier_prevision` refuse (« recalcule-la »), un refus que l'écran n'avait pas dit.
+  it('laissée ouverte passé minuit, la prévision se recompose au retour sur l’onglet : elle part établie le jour du clic', async () => {
+    vi.setSystemTime(new Date('2026-11-15T22:50:00Z'))
+    faux.lecture = lecture([])
+    ecran()
+    expect(await screen.findByText('Aucune prévision n’est publiée au client.')).toBeTruthy()
+    vi.setSystemTime(new Date('2026-11-16T07:00:00Z'))
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    fireEvent.click(screen.getByRole('button', { name: 'Publier cette prévision' }))
+    expect(screen.getByRole('alertdialog').textContent).toContain('établie aujourd’hui, le 16/11/2026')
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Publier' })) })
+    expect(faux.appels).toHaveLength(1)
+    expect((faux.appels[0].args.p_contenu as ContenuDeLaPrevision).etablie_le).toBe('2026-11-16')
+    await act(async () => { faux.retenir.forEach((r) => r()) })
+  })
+
+  it('minuit passé entre la confirmation et son clic : rien n’est appelé, le refus se dit au cabinet', async () => {
+    vi.setSystemTime(new Date('2026-11-15T22:50:00Z'))
+    faux.lecture = lecture([])
+    ecran()
+    expect(await screen.findByText('Aucune prévision n’est publiée au client.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Publier cette prévision' }))
+    vi.setSystemTime(new Date('2026-11-16T07:00:00Z'))
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Publier' })) })
+    expect(faux.appels).toEqual([])
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.getByText(refusDuJourChange('2026-11-15'))).toBeTruthy()
   })
 
   it('une prévision en cours : « Remplacer » la cite ; « Retirer » passe par sa fonction', async () => {

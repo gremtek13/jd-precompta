@@ -5,7 +5,7 @@ import { espaces, sansCommentaires } from '../test/blocsSql'
 import { argumentsSql, messagesSql, nombreDeValeurs } from '../test/raiseSql'
 import { derniereDefinitionSql, finDuCorps, motifDeDefinition } from '../test/schema'
 import { AUCUNE_CITATION } from './relevesRetenusParLeRemede'
-import type { CitationsDesMouvements } from './remedeDuReleve'
+import { phraseDesPropositionsEcartees, phraseDesPropositionsEcarteesDeLImport, type CitationsDesMouvements } from './remedeDuReleve'
 import {
   argumentsDuRetrait, confirmationDuRetraitDeLImport, importDuControle, importsDuReleve, jugerLeRetrait, montantDuRefus, mouvementsDUnAutreImport,
   phraseDUnImport, quandDuLot, RAISONS_D_UN_MOUVEMENT_LIE, raisonDuLien, REFUS_DU_RETRAIT, relevesQuiNeTiendraientPlus, remplir,
@@ -356,6 +356,26 @@ describe('ce que la carte et la confirmation disent', () => {
     expect(texte).toContain('Ils sont entrés en 2 imports de ce même fichier : tous partent.')
     expect(texte).toContain('L’un d’eux était hors de la comptabilité (« Ne pas comptabiliser ») : la règle qui l’écarte, s’il en a une, reste.')
     expect(texte).toContain('Le nom du fichier est alors libre : le même relevé pourra s’importer sous le bon compte. Le retrait ne se défait pas')
+  })
+  // SQL-RETRAIT-IMPORT#1 (relecture adverse du 01/01/2027) : les propositions écartées partent en cascade avec les mouvements, et
+  // leurs traces du journal de l'espace client ; la confirmation les taisait (REMEDEPROP-Q2 (A), la phrase du remède reprise).
+  it('la confirmation dit les propositions écartées qui partent, et rien sans elles', () => {
+    const espace = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ')
+    const cites = { ...AUCUNE_CITATION, justificatifsEcartes: new Map([[A1.id, 2], ['ailleurs', 5]]) }
+    const deux = juge({ cites })
+    expect(deux.refus).toBeNull()
+    expect(deux.propositionsEcartees).toBe(2)
+    const texte = espace(confirmationDuRetraitDeLImport(deux, 'Compte épargne'))
+    expect(texte).toContain(espace(phraseDesPropositionsEcarteesDeLImport(2).trimEnd()))
+    expect(texte).toContain('elles partiront avec eux')
+    expect(texte).toContain('quitteront aussi le journal de l’espace client')
+    // Un seul mouvement : la phrase du remède, à l'octet.
+    const seul = jugeSans({ lignes: [A1], cites })
+    expect(espace(confirmationDuRetraitDeLImport(seul, 'Compte épargne'))).toContain(espace(phraseDesPropositionsEcartees(2).trimEnd()))
+    const sans = confirmationDuRetraitDeLImport(juge(), 'Compte épargne')
+    expect(juge().propositionsEcartees).toBe(0)
+    expect(sans).not.toContain('journal de l’espace client')
+    expect(sans).not.toContain('Le client avait fait')
   })
   it('sans contrôle : la ligne dit le jour et l’heure de son import et les jours de ses mouvements, la confirmation son seul lot et si le nom reste pris', () => {
     const espace = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ')

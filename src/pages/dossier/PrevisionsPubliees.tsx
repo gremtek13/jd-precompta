@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { echecDuGeste } from '../../lib/messageErreur'
 import { aujourdHuiAParis, formatDate } from '../../lib/format'
+import { useJourDeParis } from '../../lib/jourDeParis'
 import { moisEnLettres } from '../../lib/echeancierClient'
 import {
   avertissementDuRaccord, CE_QUE_LE_CLIENT_LIT, composerLaPrevision, confirmationDeLaPublication, confirmationDuRetrait, contenuLu, memesMois, montantDit,
@@ -22,6 +23,13 @@ import ConfirmationArticle from './ConfirmationArticle'
 // contenu TEL QU'IL PARTIRA ; la confirmation nomme le départ, le rythme, les mois et le solde à la fin, et dit que c'est une
 // prévision ; un seul verrou `useRef` pour les deux gestes, relâché après la relecture.
 
+// LE JOUR A CHANGÉ ENTRE LA CONFIRMATION ET SON CLIC (relecture adverse du 01/01/2027, sql-19#1) : `publier_prevision` lit le jour
+// de Paris elle-même et refuse un contenu établi un autre jour. Dit avant l'appel, au cabinet (le refus de la base tutoie encore).
+export function refusDuJourChange(etablieLe: string): string {
+  return `La prévision n’a pas été publiée : elle était établie le ${formatDate(etablieLe)}, et une prévision se publie le jour où `
+    + 'elle est établie. Elle vient d’être recalculée au jour d’aujourd’hui : relisez-la, puis publiez-la.'
+}
+
 type Confirmer =
   | { genre: 'publier'; contenu: ContenuDeLaPrevision; remplacee: PrevisionPubliee | null }
   | { genre: 'retirer'; prevision: PrevisionPubliee }
@@ -41,6 +49,8 @@ export default function PrevisionsPubliees({ dossierId, entree, moisAffiches, le
   const gesteEnCours = useRef(false)
   const [occupe, setOccupe] = useState(false)
   const derniereLecture = useRef(0)
+  // Le jour de Paris relu au retour sur l'onglet et à minuit (lib/jourDeParis.ts) : la composition se refait au jour où l'on publie.
+  const aujourdHui = useJourDeParis()
 
   // Une lecture plus lente écrit en dernier : seule la plus récente compte (le numéro de la dernière partie).
   async function relire() {
@@ -63,7 +73,7 @@ export default function PrevisionsPubliees({ dossierId, entree, moisAffiches, le
   const enCours = entiere ? previsionEnCours(lue.previsions.lignes) : null
 
   // La composition, au jour de Paris : elle dit son refus, ou le contenu tel qu'il partira.
-  const composition = entiere && lectureDuPlan === null ? composerLaPrevision({ ...entree, aujourdHui: aujourdHuiAParis() }) : null
+  const composition = entiere && lectureDuPlan === null ? composerLaPrevision({ ...entree, aujourdHui }) : null
   const refus = lue === null ? null
     : !entiere ? REFUS_DU_MODULE.lecture
       : lectureDuPlan !== null ? refusDeLaLectureDuPlan(lectureDuPlan)
@@ -176,6 +186,12 @@ export default function PrevisionsPubliees({ dossierId, entree, moisAffiches, le
         <ConfirmationArticle
           titre={fenetre.titre} boutonLabel={fenetre.bouton} occupe={occupe} refus={null} erreur={null}
           onConfirmer={() => {
+            // Minuit passé sans évènement depuis que la fenêtre s'est ouverte : la base refuserait, l'écran le dit sans appel.
+            if (confirmer.genre === 'publier' && aujourdHuiAParis() !== confirmer.contenu.etablie_le) {
+              setConfirmer(null)
+              setMessage({ genre: 'erreur', texte: refusDuJourChange(confirmer.contenu.etablie_le) })
+              return
+            }
             void (confirmer.genre === 'publier' ? publier(confirmer.contenu, confirmer.remplacee) : retirer(confirmer.prevision))
           }}
           onAnnuler={() => setConfirmer(null)}

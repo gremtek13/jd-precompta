@@ -1123,6 +1123,31 @@ describe('FinancementTab — les emprunts et le relevé', () => {
     expect(screen.getByText(/Aucune échéance n’est encore rapprochée d’un mouvement du relevé \(Banque\) : leurs intérêts ne comptent pas dans la 2035/)).toBeTruthy()
   })
 
+  // UNE LECTURE PARTIELLE DES MOUVEMENTS RAPPROCHÉS (relecture adverse du 01/01/2027, financement#2) : l'échéancier affirmait
+  // « aucune échéance rapprochée » d'une liste qui en taisait, et la fiche laissait réduire la durée sous une échéance payée non lue,
+  // que la base ne confronte pas à `duree_mois`.
+  it('sur une lecture partielle des mouvements rapprochés, l’échéancier ne dit pas « aucune échéance » et la fiche ne change pas la durée', async () => {
+    preparer()
+    faux.paiements = [DEBLOCAGE, ECHEANCE_2]
+    faux.muet = { lignes_bancaires: 1 }
+    const ligne = await ligneDeLEmprunt()
+    await act(async () => { within(ligne).getByRole('button', { name: 'Échéancier' }).click() })
+    const modale = screen.getByRole('heading', { name: 'Échéancier — Prêt matériel' }).closest('.card') as HTMLElement
+    expect(within(modale).queryByText(/Aucune échéance n’est encore rapprochée/)).toBeNull()
+    expect(within(modale).getByText(/on ne sait pas quelles échéances sont payées/)).toBeTruthy()
+    expect(within(modale).getByText(/Les mouvements rapprochés du relevé n.ont pas pu être lus en entier/)).toBeTruthy()
+    await act(async () => { within(modale).getByRole('button', { name: 'Fermer' }).click() })
+    await act(async () => { within(ligne).getByRole('button', { name: 'Modifier' }).click() })
+    fireEvent.change(screen.getByLabelText('Durée (mois)'), { target: { value: '1' } })
+    await act(async () => { screen.getByRole('button', { name: 'Enregistrer' }).click() })
+    expect(screen.getByText(/n’ont été lus qu’en partie .* la durée ne change donc pas/)).toBeTruthy()
+    expect(faux.misesAJour).toEqual([])
+    // La durée inchangée, le reste se modifie.
+    fireEvent.change(screen.getByLabelText('Durée (mois)'), { target: { value: '24' } })
+    await act(async () => { screen.getByRole('button', { name: 'Enregistrer' }).click() })
+    expect(faux.misesAJour).toHaveLength(1)
+  })
+
   it('refuse de supprimer un emprunt rapproché, et le dit AVANT de demander', async () => {
     preparer()
     faux.paiements = [ECHEANCE_2, DEBLOCAGE]
@@ -1279,6 +1304,41 @@ describe('FinancementTab — les emprunts et le relevé', () => {
     faux.paiements = [REMBOURSEMENT_TVA]
     const modale = await ouvrirLePlan('Dettes & ratios bancaires')
     expect(within(modale).getByText(/Ni le remboursement d’un crédit de TVA : le Trésor rend une fois/)).toBeTruthy()
+    expect(modale.textContent).toMatch(/86,5\s%/)
+  })
+
+  // LE SOLDE D'OUVERTURE D'UN COMPTE AJOUTÉ ET L'OUVERTURE ÉCLATÉE (relecture adverse du 01/01/2027, financement#1) : écrits au 512
+  // sans mouvement ni pièce, ils passaient les quatre filtres, et les 12 000 € déjà sur un compte entré au dossier se projetaient
+  // comme 2 000 € d'encaissements par mois. Le solde les compte, la moyenne non.
+  function ecrituresDesOuvertures() {
+    const mois2 = ajouterMois(premierJourDuMoisCourant(), -2).slice(0, 7)
+    const mois4 = ajouterMois(premierJourDuMoisCourant(), -4).slice(0, 7)
+    return [
+      ...ecrituresDuPlan(false),
+      { date: `${mois2}-01`, sens: 'debit', montant: 12000, ligne_bancaire_id: null, piece_id: null, compte_bancaire_ajoute_id: 'cb-2' },
+      { date: `${mois4}-01`, sens: 'debit', montant: 5000, ligne_bancaire_id: null, piece_id: null, ouverture_compte_bancaire_id: 'cb-3' },
+      { date: `${mois4}-01`, sens: 'credit', montant: 5000, ligne_bancaire_id: null, piece_id: null, ouverture_compte_bancaire_id: 'cb-3' },
+    ]
+  }
+
+  it('le plan de trésorerie écarte le solde d’ouverture d’un compte ajouté et l’ouverture éclatée de la moyenne, pas du solde', async () => {
+    preparer()
+    faux.ecritures = ecrituresDesOuvertures()
+    faux.paiements = []
+    const modale = await ouvrirLePlan('Plan de trésorerie')
+    expect(modale.textContent).toMatch(/complets : 600,00\s€ d'encaissements, 0,00\s€ de décaissements/)
+    expect(within(modale).getByText(/Ni l’ouverture d’un compte bancaire \(son solde d’ouverture, ou son ouverture éclatée\)/)).toBeTruthy()
+    expect(within(modale).queryByText(/fonds reçus d’un emprunt/i)).toBeNull()
+    // Le solde, lui, les compte : 6 × 600 + 12 000, la paire de l'éclatement nulle.
+    expect(screen.getByText('Trésorerie actuelle (banque)').parentElement?.textContent).toMatch(/15\s?600,00\s€/)
+  })
+
+  it('le taux d’endettement ne compte ni le solde d’ouverture d’un compte ajouté ni l’ouverture éclatée, et le dit', async () => {
+    preparer()
+    faux.ecritures = ecrituresDesOuvertures()
+    faux.paiements = []
+    const modale = await ouvrirLePlan('Dettes & ratios bancaires')
+    expect(within(modale).getByText(/Ni l’ouverture d’un compte bancaire/)).toBeTruthy()
     expect(modale.textContent).toMatch(/86,5\s%/)
   })
 
