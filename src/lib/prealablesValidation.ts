@@ -48,7 +48,7 @@ import { paiementsPersonnelsAReprendre } from './cotisationPersonnelle'
 import { cotisationsClasseesParCategorie, detailDesCotisationsClassees } from './cotisationsClasseesParCategorie'
 import { couvertureDuReleve, echeancesDesynchronisees, echeancesNonRapprochees } from './echeanceEmprunt'
 import { acquisitionsDesBiens, dotationDeLExercice, dotationsDuRegistre, dotationsEnDefaut } from './amortissements'
-import { amortissementsSousLeBareme, forfaitsDuCadre7, forfaitsEnDefaut } from './forfaitKilometrique'
+import { amortissementsSousLeBareme, avisDuBaremeDesVehicules, forfaitsDuCadre7, forfaitsEnDefaut } from './forfaitKilometrique'
 import { piecesPayeesEnTrop, reglementsGroupesIncoherents, signeReglant } from './reglementGroupe'
 import { sansLesEcartsDeChange } from './ecartsDeReglement'
 import { paiementsDesPieces, rattachementsTresorerie, type PaiementParLeReleve, type PaiementsDesPieces, type PartEncaissee } from './rattachement'
@@ -1900,6 +1900,13 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     }
   }
 
+  // LE BARÈME KILOMÉTRIQUE DE L'EXERCICE PAS ENCORE PUBLIÉ (an-bareme-km#1) : le forfait du cadre 7 se fige avec l'exercice, sur
+  // un barème repris de l'année d'avant. Un avertissement et non un refus : la reprise est la décision du cabinet ; la dire là
+  // où l'exercice se valide. La phrase de la carte Véhicules et de Clôture (`avisDuBaremeDesVehicules`).
+  const baremeAConfirmer = avisDuBaremeDesVehicules(d.vehicules, d.annee)
+  if (baremeAConfirmer !== null) {
+    prealables.push({ id: 'bareme-kilometrique-a-confirmer', nb: null, cible: 'informations', bloquant: false, message: baremeAConfirmer })
+  }
   return {
     prealables: prealables.map((p) => montantsDuPrealable(accordeAvecSonNombre(p))), numerotation, report, validable: !prealables.some((p) => p.bloquant),
     fecSansChampsBnc: d.modele.mode === 'tresorerie' && d.champsBnc.etat === 'non_exportes',
@@ -2111,6 +2118,8 @@ export const CARTES_DE_CLOTURE: Readonly<Record<string, { prealable: string } | 
   // VEH-Q1 : en attention, comme le véhicule amorti sous le barème — la catégorie mêle ce que le barème couvre et ce qu'il ne
   // couvre pas.
   'Carburant sous le barème kilométrique': { prealable: 'carburant-sous-bareme' },
+  // an-bareme-km#1 : le barème de l'exercice repris de l'année d'avant, dit dans Clôture et avant la validation, en attention.
+  'Barème kilométrique à confirmer': { prealable: 'bareme-kilometrique-a-confirmer' },
   'Véhicules absents de la case BJ': { prealable: 'forfaits-a-ecrire' },
   // Elle PEUT paraître : un remboursement de cotisations classé en charge fait baisser BK sans toucher BT, et BT + BZ + BU
   // dépassent alors BK (relecture du 03/11/2026, D4). Le préalable est calculé par la même fonction que la carte.

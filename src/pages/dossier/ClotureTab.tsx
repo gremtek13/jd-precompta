@@ -9,7 +9,7 @@ import { SUGGESTIONS_COMPTE_PAR_CODE } from '../../lib/ecritures'
 import { montantRetenu } from '../../lib/montantRetenu'
 import {
   partAutresImpotsDesCotisations, type FraisSansPoste } from '../../lib/declaration2035'
-import { amortissementsSousLeBareme } from '../../lib/forfaitKilometrique'
+import { amortissementsSousLeBareme, avisDuBaremeDesVehicules } from '../../lib/forfaitKilometrique'
 import {
   CASES_2035, PREMIER_EXERCICE_REVENU_BRUT_SOCIAL, arrondirPourFormulaire, casesDansLOrdreDAffichage } from '../../lib/cases2035'
 import {
@@ -1520,6 +1520,16 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
           return (
             <Fragment key={annee}>
               {phraseDesNonClasses !== null && carteDesNonClasses(annee, phraseDesNonClasses)}
+              {/* Le barème kilométrique de l'exercice repris de l'année d'avant, pas encore publié (an-bareme-km#1) : dit où la case
+                  BJ se lit, tant que l'exercice n'est pas validé — la validation fige le forfait, et le préalable le redit. */}
+              {ouvert(annee) && avisDuBaremeDesVehicules(vehicules, annee) !== null && (
+                <div className="card" style={{ marginBottom: 20, borderLeft: '3px solid var(--color-warning)' }} data-bareme-a-confirmer="">
+                  <h3 style={{ marginTop: 0 }}>Barème kilométrique à confirmer ({annee})</h3>
+                  <p className="muted" style={{ marginBottom: 0 }}>
+                    {avisDuBaremeDesVehicules(vehicules, annee)}
+                  </p>
+                </div>
+              )}
               {validation.valide && !instantane ? (
                 <div className="card" style={{ marginBottom: 20 }}>
                   <strong>Exercice {annee}</strong>

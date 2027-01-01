@@ -1,5 +1,5 @@
 import { dotationDansLeCumulRepris, dotationDeLExercice } from './amortissements'
-import { indemniteKilometriqueCentimes, motifNonCalcule, vehiculeDuDossier } from './baremeKilometrique'
+import { avisDuBaremeAConfirmer, indemniteKilometriqueCentimes, motifNonCalcule, vehiculeDuDossier } from './baremeKilometrique'
 import type { ModeleComptable } from './engagement'
 import type { EcritureBrouillon, Immobilisation, NatureImmobilisation, VehiculeDossier } from './types'
 import { estFigee } from './validationExercice'
@@ -199,6 +199,18 @@ export function forfaitsDuCadre7(
 export function forfaitsEnDefaut(forfaits: readonly ForfaitDuVehicule[], anneeCourante: number): ForfaitDuVehicule[] {
   return forfaits.filter((f) => !f.fige && f.etat !== 'ecrit' && f.etat !== 'rien'
     && (f.etat !== 'a_ecrire' || f.vehicule.annee < anneeCourante))
+}
+
+// ═══ Le barème de l'exercice pas encore publié ═══════════════════════════════════════════════════════
+//
+// LE BARÈME REPRIS DE L'ANNÉE D'AVANT (`BAREMES_A_CONFIRMER`, relecture adverse du 01/01/2027, an-bareme-km#1) : la carte
+// Véhicules le disait seule, alors que la case BJ se lit dans Clôture et que la validation fige le forfait. La phrase de
+// `avisDuBaremeAConfirmer`, dès qu'une ligne du cadre 7 de l'exercice porte des kilomètres (l'option vaut pour l'année, la
+// règle de `amortissementsSousLeBareme`) ; rien sinon. Une seule règle pour la carte Véhicules, Clôture et la validation :
+// l'entrée retirée à la parution les fait taire ensemble.
+export function avisDuBaremeDesVehicules(vehicules: readonly VehiculeDossier[], annee: number): string | null {
+  if (!vehicules.some((v) => v.annee === annee && v.km_professionnel > 0)) return null
+  return avisDuBaremeAConfirmer(annee)
 }
 
 // ═══ Le véhicule du registre amorti sous le barème ═══════════════════════════════════════════════════

@@ -337,6 +337,8 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   // Les factures d'achat reçues hors de la plateforme agréée (FE-007).
   'achats-recus-hors-de-la-plateforme': 'depenses',
   'forfaits-a-ecrire': 'depenses',
+  // Le barème kilométrique de l'exercice repris de l'année d'avant, pas encore publié (an-bareme-km#1) : le cadre 7, comme au-dessus.
+  'bareme-kilometrique-a-confirmer': 'depenses',
   'postes-sans-case': 'depenses',
   'cases-negatives': 'depenses',
   'cases-dont-incoherentes': 'depenses',

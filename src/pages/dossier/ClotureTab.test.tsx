@@ -14,6 +14,7 @@ import {
 import type { EncaissementVendu } from '../../lib/ventesFacturees'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../../test/modeles'
 import { typo } from '../../lib/typographie'
+import { avisDuBaremeAConfirmer, BAREMES_A_CONFIRMER } from '../../lib/baremeKilometrique'
 import { MOTIF_DU_TIERS_NON_LU } from '../../lib/tiersDesPiecesEnSante'
 
 // L'ONGLET QUI PRODUIT LE SEUL DOCUMENT QUE LE CABINET SIGNE — la 2035. Son garde-fou refuse de
@@ -2231,6 +2232,50 @@ describe('ClotureTab — les échéances d’emprunt', () => {
     expect(await screen.findByText(/Les emprunts n'ont pas pu être lus en entier/)).toBeTruthy()
     const bouton = await screen.findByRole('button', { name: /Remplir le formulaire officiel/ })
     expect(bouton.hasAttribute('disabled')).toBe(false)
+  })
+})
+
+// LE BARÈME DE L'EXERCICE PAS ENCORE PUBLIÉ (an-bareme-km#1, relecture adverse du 01/01/2027) : le barème des revenus 2026,
+// repris de 2025, n'était dit que sur la carte Véhicules ; Clôture, où la case BJ se lit, le dit tant que l'exercice n'est pas
+// validé, aux mots de `avisDuBaremeAConfirmer`, et se tait avec l'entrée retirée de `BAREMES_A_CONFIRMER`. Au 15/01/2027.
+describe('ClotureTab — le barème kilométrique de l’exercice à confirmer', () => {
+  const TITRE = /Barème kilométrique à confirmer \(2026\)/
+  const VEHICULE_2026 = {
+    id: 'v26', dossier_id: 'dossier-de-test', annee: 2026, modele: 'Clio', type: 'voiture', puissance_fiscale: 5, bareme: 'bnc',
+    motorisation: 'thermique', carburant: 'diesel', km_professionnel: 8000, inscrit_immobilisations: false,
+    amortissements_a_reintegrer: null, created_at: '2026-01-05T10:00:00Z', updated_at: '2026-01-05T10:00:00Z',
+  }
+  async function monterEn2027(vehicules: Record<string, unknown>[]) {
+    poser()
+    faux.parTable.pieces = [{ ...PIECE, date_piece: '2026-03-10', created_at: '2026-03-10T09:00:00Z' }]
+    faux.parTable.vehicules = vehicules
+    monter(2026)
+    await screen.findByRole('button', { name: /Remplir le formulaire officiel/ })
+  }
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-01-15T10:00:00+01:00'))
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('dit le barème repris près de la 2035 de 2026, aux mots de la carte Véhicules', async () => {
+    await monterEn2027([VEHICULE_2026])
+    const carte = (await screen.findByText(TITRE)).closest('.card') as HTMLElement
+    expect(carte.textContent).toContain(avisDuBaremeAConfirmer(2026)!)
+  })
+
+  it('se tait sans kilomètres, et dès que l’entrée se retire à la parution', async () => {
+    await monterEn2027([{ ...VEHICULE_2026, km_professionnel: 0 }])
+    expect(screen.queryByText(TITRE)).toBeNull()
+    cleanup()
+    const reprise = BAREMES_A_CONFIRMER.get(2026)!
+    ;(BAREMES_A_CONFIRMER as Map<number, typeof reprise>).delete(2026)
+    try {
+      await monterEn2027([VEHICULE_2026])
+      expect(screen.queryByText(TITRE)).toBeNull()
+    } finally {
+      ;(BAREMES_A_CONFIRMER as Map<number, typeof reprise>).set(2026, reprise)
+    }
   })
 })
 

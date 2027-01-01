@@ -23,6 +23,7 @@ import type { ModeleComptable } from './engagement'
 import { COMPTE_BANQUE } from './comptes'
 import type { Emprunt } from './emprunts'
 import { formatMoney } from './format'
+import { avisDuBaremeAConfirmer, BAREMES_A_CONFIRMER } from './baremeKilometrique'
 import type {
   ANouveau, Categorie, ControleReleveBancaire, CotisationDeclaree, DeclarationTva, EcritureBrouillon, FactureEmise, Immobilisation,
   LigneBancaire, NatureImmobilisation, OperationCaisse, Piece, ReglementGroupe, SoldeReporte, VehiculeDossier, VentilationBancaire,
@@ -1327,6 +1328,8 @@ describe('prealablesDeValidation — chaque contrôle repris, ramené à l’exe
         'paiements-hors-de-la-dette-reprise',
         // Un préalable de VALID-RAPP-Q4 (A), en engagement seulement. Ses cas sont plus haut.
         'comptes-manquants-retenus',
+        // Un avertissement d'an-bareme-km#1 : le barème de l'exercice pas encore publié. Son cas suit celui du carburant.
+        'bareme-kilometrique-a-confirmer',
       ].includes(id))
     expect(repris.length).toBeGreaterThanOrEqual(20)
     expect(repris.filter((id) => !cas.some(([c]) => c === id))).toEqual([])
@@ -1752,6 +1755,28 @@ describe('prealablesDeValidation — la 2035 que la validation figerait', () => 
       categories: [ACHATS, train], piecesValidees: [P1, piece('p-train', { categorie_id: 'c-train', montant_ttc: 110 })],
       lignes: [L1, ligne('l-train', { piece_id: 'p-train', montant: -110 })], vehicules: [vehicule('v1', 2025, 5000)],
     }))).not.toContain('carburant-sous-bareme')
+  })
+
+  // an-bareme-km#1 (relecture adverse du 01/01/2027) : le barème des revenus 2026, repris de 2025 et pas encore publié, n'était
+  // dit que sur la carte Véhicules ; la validation de 2026 fige le forfait. Une attention aux mots de `avisDuBaremeAConfirmer`, qui
+  // se tait sans kilomètres, sur une année publiée, et dès que l'entrée de `BAREMES_A_CONFIRMER` se retire.
+  it('avertit d’un barème kilométrique repris et pas encore publié, sans refuser', () => {
+    const en2027 = { annee: 2026, anneeCourante: 2027, aujourdHui: '2027-01-15' }
+    const p = prealable(donnees({ ...en2027, vehicules: [vehicule('v1', 2026, 8000)] }), 'bareme-kilometrique-a-confirmer')
+    expect(p).toMatchObject({ bloquant: false, nb: null, cible: 'informations', message: avisDuBaremeAConfirmer(2026) })
+    expect(p?.message).toMatch(/^Le barème kilométrique des revenus 2026 n’est pas encore publié/)
+    // Sans kilomètres, aucune option pour le barème : rien à dire ; ni sur une année dont le barème est publié.
+    expect(ids(donnees({ ...en2027, vehicules: [vehicule('v1', 2026, 0)] }))).not.toContain('bareme-kilometrique-a-confirmer')
+    expect(ids(donnees({ ...en2027, vehicules: [vehicule('v1', 2025, 8000)] }))).not.toContain('bareme-kilometrique-a-confirmer')
+    expect(ids(donnees({ vehicules: [vehicule('v1', 2025, 8000)] }))).not.toContain('bareme-kilometrique-a-confirmer')
+    // La parution : l'entrée retirée, la validation se tait avec la carte Véhicules et Clôture.
+    const reprise = BAREMES_A_CONFIRMER.get(2026)!
+    ;(BAREMES_A_CONFIRMER as Map<number, typeof reprise>).delete(2026)
+    try {
+      expect(ids(donnees({ ...en2027, vehicules: [vehicule('v1', 2026, 8000)] }))).not.toContain('bareme-kilometrique-a-confirmer')
+    } finally {
+      ;(BAREMES_A_CONFIRMER as Map<number, typeof reprise>).set(2026, reprise)
+    }
   })
 
   it('ne juge rien de la 2035 en engagement, qui n’en produit pas', () => {
