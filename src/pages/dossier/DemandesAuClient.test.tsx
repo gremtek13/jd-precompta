@@ -313,6 +313,23 @@ describe('la relance d’une demande par e-mail (B3b)', () => {
     expect(alerte.textContent).not.toMatch(/n’est pas partie/)
   })
 
+  it('un 502 du relais à l’envoi : « peut-être partie », jamais « n’est pas partie » (erreurs-coupures#1)', async () => {
+    // Le relais a répondu à la place de `send-email`, qui a pu faire partir l'e-mail : le dire « pas parti » fait recliquer, et
+    // le client reçoit la relance deux fois.
+    leve()
+    faux.lecture = lecture([demande({})])
+    faux.acces = accesLus([{ user_id: 'u1', email: 'client@exemple.invalid' }])
+    faux.reponse = { data: null, error: { context: new Response('<html><title>502 Bad Gateway</title></html>', { status: 502 }) } }
+    render(<DemandesAuClient dossierId="d1" />)
+    const carte = await screen.findByRole('listitem', { name: 'Demande « Relevé de décembre »' })
+    fireEvent.click(within(carte).getByRole('button', { name: 'Relancer par e-mail' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Envoyer la relance' }))
+    await relacher()
+    const alerte = await screen.findByRole('alert')
+    expect(alerte.textContent).toMatch(/^La relance par e-mail est peut-être partie : Le serveur n’a pas répondu à temps : l’opération a pu aboutir/)
+    expect(alerte.textContent).not.toMatch(/n’est pas partie|indisponible/)
+  })
+
   it('des accès lus en partie, ou sans adresse, n’offrent aucun bouton, et le disent', async () => {
     leve()
     faux.lecture = lecture([demande({})])

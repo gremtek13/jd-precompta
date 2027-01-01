@@ -68,7 +68,11 @@ describe('ce que l’écran dit d’un refus de la fonction', () => {
     expect(await messageDErreurDeLAssistant(http(546, '{"code":"WORKER_LIMIT"}'))).toBe(MOTS_DES_ERREURS_DE_L_ASSISTANT.delai)
     expect(await messageDErreurDeLAssistant(http(429, ''))).toBe(MOTS_DES_ERREURS_DE_L_ASSISTANT.frequence)
     expect(await messageDErreurDeLAssistant(http(500, '{"error":""}'))).toBe(MOTS_DES_ERREURS_DE_L_ASSISTANT.inconnue)
-    expect(await messageDErreurDeLAssistant(new FunctionsRelayError(new Response('', { status: 502 })))).toBe(MOTS_DES_ERREURS_DE_L_ASSISTANT.indisponible)
+    // Un relais qui répond à la place de la fonction (502 à 530) perd la réponse comme le délai : la question a pu partir au modèle
+    // et compter au plafond (erreurs-coupures#1, 01/01/2027) ; seul le 503 d'une fonction qui n'a pas démarré reste « indisponible ».
+    expect(await messageDErreurDeLAssistant(new FunctionsRelayError(new Response('', { status: 502 })))).toBe(MOTS_DES_ERREURS_DE_L_ASSISTANT.delai)
+    expect(await messageDErreurDeLAssistant(http(503, '{"code":"BOOT_ERROR","message":"Function failed to start"}')))
+      .toBe(MOTS_DES_ERREURS_DE_L_ASSISTANT.indisponible)
   })
 
   it('une connexion perdue se dit, et une erreur inconnue aussi, en français', async () => {

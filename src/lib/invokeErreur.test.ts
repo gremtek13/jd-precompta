@@ -105,15 +105,39 @@ describe('un refus sans phrase de la fonction se dit en français, par sa cause'
       .toBe(MOTS_DES_REFUS_DES_FONCTIONS.session)
   })
 
-  it('429, 504 et 546, 502 et 503 sans phrase : leur cause ; tout autre statut : le repli', async () => {
+  it('429, 504 et 546, et les relais de 502 à 530 sans phrase : leur cause ; tout autre statut : le repli', async () => {
     expect(await extraireErreurFonction(http(429, ''), 'repli')).toBe(MOTS_DES_REFUS_DES_FONCTIONS.frequence)
     expect(await extraireErreurFonction(http(504, '<html>Gateway Timeout</html>'), 'repli')).toBe(MOTS_DES_REFUS_DES_FONCTIONS.delai)
     expect(await extraireErreurFonction(http(546, '{"code":"WORKER_LIMIT"}'), 'repli')).toBe(MOTS_DES_REFUS_DES_FONCTIONS.delai)
-    expect(await extraireErreurFonction(http(503, '{"error":"  "}'), 'repli')).toBe(MOTS_DES_REFUS_DES_FONCTIONS.indisponible)
-    expect(await extraireErreurFonction(new FunctionsRelayError(new Response('', { status: 502 })), 'repli'))
-      .toBe(MOTS_DES_REFUS_DES_FONCTIONS.indisponible)
     expect(await extraireErreurFonction(http(500, ''), 'repli')).toBe('repli')
+    expect(await extraireErreurFonction(http(501, ''), 'repli')).toBe('repli')
+    expect(await extraireErreurFonction(http(531, ''), 'repli')).toBe('repli')
     expect(await extraireErreurFonction(http(400, '{"message":"Bad Request"}'), 'repli')).toBe('repli')
+  })
+
+  // UN RELAIS QUI RÉPOND À LA PLACE DE LA FONCTION (erreurs-coupures#1, 01/01/2027 ; COUP-Q1 (A)). La fonction a pu écrire — l'e-mail
+  // parti chez Resend, la facture déposée — avant que sa réponse se perde : « indisponible, réessayez » faisait recommencer, et
+  // partir un second e-mail. L'issue inconnue se dit comme le délai passé, que les appelants relisent.
+  it('une erreur de relais (502, 503 d’un relais, 520 à 530) sans phrase se dit comme une réponse perdue', async () => {
+    expect(await extraireErreurFonction(new FunctionsRelayError(new Response('', { status: 502 })), 'repli'))
+      .toBe(MOTS_DES_REFUS_DES_FONCTIONS.delai)
+    for (const statut of [502, 503, 505, 520, 521, 522, 523, 524, 525, 526, 527, 530]) {
+      const page = `<html><head><title>${statut} | exemple.invalid</title></head><body>Le relais n’a pas reçu de réponse.</body></html>`
+      expect(await extraireErreurFonction(http(statut, page), 'repli'), String(statut)).toBe(MOTS_DES_REFUS_DES_FONCTIONS.delai)
+    }
+    expect(await extraireErreurFonction(http(503, '{"error":"  "}'), 'repli')).toBe(MOTS_DES_REFUS_DES_FONCTIONS.delai)
+    expect(MOTS_DES_REFUS_DES_FONCTIONS.delai).toMatch(/a pu aboutir/)
+  })
+
+  // LE 503 DE LA PLATEFORME : la fonction n'a pas démarré (`BOOT_ERROR`, https://supabase.com/docs/guides/functions/status-codes),
+  // rien n'a pu s'écrire — il se réessaie sans risque, par le code que le corps ou l'en-tête `sb-error-code` portent.
+  it('un 503 « BOOT_ERROR » de la plateforme reste « indisponible » : rien n’a pu s’écrire', async () => {
+    expect(await extraireErreurFonction(http(503, '{"code":"BOOT_ERROR","message":"Function failed to start (please check logs)"}'), 'repli'))
+      .toBe(MOTS_DES_REFUS_DES_FONCTIONS.indisponible)
+    const enTete = new FunctionsHttpError(new Response('', { status: 503, headers: { 'sb-error-code': 'BOOT_ERROR' } }))
+    expect(await extraireErreurFonction(enTete, 'repli')).toBe(MOTS_DES_REFUS_DES_FONCTIONS.indisponible)
+    // Le code ne vaut que sous un 503 : un 502 qui le porterait reste une réponse perdue.
+    expect(await extraireErreurFonction(http(502, '{"code":"BOOT_ERROR"}'), 'repli')).toBe(MOTS_DES_REFUS_DES_FONCTIONS.delai)
   })
 
   it('une phrase écrite par la fonction l’emporte sur la cause, sauf sous un 401', async () => {

@@ -496,6 +496,23 @@ describe('abandonner et retirer', () => {
     expect(actions()).toEqual(['statut', 'retirer', 'statut'])
   })
 
+  // erreurs-coupures#1 (01/01/2027) : un relais qui répond à la place de la fonction (502 à 530) perd la réponse de même — le
+  // retrait a pu aboutir ; la carte relit, comme sous une coupure ou le délai de la plateforme.
+  it('un retrait dont un relais perd la réponse relit la connexion : retirée, la carte le montre', async () => {
+    etat.connexion = connexion()
+    faux.reponses.retirer = () => {
+      etat = { configuree: true, connexion: null }
+      return { data: null, error: { context: new Response('<html><title>524 | exemple.invalid</title></html>', { status: 524 }) } }
+    }
+    monter()
+    const cible = await screen.findByRole('button', { name: 'Retirer la connexion' })
+    await act(async () => { cible.click() })
+    expect(screen.getByText(/l’opération a pu aboutir/)).toBeTruthy()
+    expect(bouton('Connecter une banque')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Retirer la connexion' })).toBeNull()
+    expect(actions()).toEqual(['statut', 'retirer', 'statut'])
+  })
+
   it('un choix de compte dont la réponse se perd relit la connexion : le compte retenu se montre', async () => {
     etat.connexion = connexion({ compte_empreinte: null })
     faux.reponses.choisir_compte = () => {

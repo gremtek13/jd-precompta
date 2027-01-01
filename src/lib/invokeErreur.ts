@@ -23,7 +23,8 @@ import { estUnMorceauPerime } from './morceauPerime'
 // reprend avec ses mots (lib/assistantDuNavigateur.ts) :
 //   - un 401 dit la session expirée, quelle que soit la phrase du corps (toutes les fonctions y disent « Non authentifié. ») ;
 //   - sinon la phrase de la fonction, quand elle en a écrit une non vide ;
-//   - sinon une phrase par statut (429, 504 et 546, 502 et 503), une connexion perdue se disant comme telle ;
+//   - sinon une phrase par statut (429 ; 504, 546 et les relais de 502 à 530, une réponse perdue ; le 503 d'une fonction qui n'a
+//     pas démarré), une connexion perdue se disant comme telle ;
 //   - sinon le repli de l'appelant — JAMAIS `error.message`, qui n'est que l'anglais de supabase-js ou d'un `JSON.parse`.
 // Les phrases sont IMPERSONNELLES (ni « vous » ni « tu ») : des écrans du client (« Ventes », sa banque, ses plateformes)
 // passent par ici comme ceux du cabinet.
@@ -58,11 +59,31 @@ async function phraseDuCorps(reponse: Response): Promise<string | null> {
   }
 }
 
-function natureDuStatut(statut: number): NatureDuRefus | null {
+// UN RELAIS QUI RÉPOND À LA PLACE DE LA FONCTION EST UNE RÉPONSE PERDUE (erreurs-coupures#1, 01/01/2027 ; COUP-Q1 (A), jusque-là
+// tenue pour PostgREST, le stockage et l'authentification seuls). Un 502 à 530 sans phrase de la fonction vient d'un relais en
+// amont (la passerelle de Supabase, celle de Cloudflare) : la fonction a pu écrire — l'e-mail parti chez Resend, la facture
+// déposée — avant que sa réponse se perde. « Indisponible, il faut réessayer » faisait recommencer, et partir un second e-mail ;
+// il se dit désormais comme le délai passé (« l'opération a pu aboutir, il faut le vérifier »), que les appelants relisent. Seul
+// le 503 que la plateforme rend d'une fonction qui n'a pas démarré (`BOOT_ERROR`, dans le corps ou l'en-tête `sb-error-code` :
+// https://supabase.com/docs/guides/functions/status-codes et …/error-codes) n'a rien pu écrire : il reste « indisponible ».
+const estUnStatutDeRelais = (statut: number) => statut >= 502 && statut <= 530
+
+/** Vrai quand la plateforme dit que la fonction n'a pas démarré (`BOOT_ERROR`), lu sur une COPIE du corps. */
+async function demarrageRate(reponse: Response): Promise<boolean> {
+  if (reponse.headers.get('sb-error-code') === 'BOOT_ERROR') return true
+  try {
+    const corps: unknown = await reponse.clone().json()
+    return !!corps && typeof corps === 'object' && (corps as { code?: unknown }).code === 'BOOT_ERROR'
+  } catch {
+    return false
+  }
+}
+
+function natureDuStatut(statut: number, nonDemarree: boolean): NatureDuRefus | null {
   if (statut === 401) return 'session'
   if (statut === 429) return 'frequence'
-  if (statut === 504 || statut === 546) return 'delai'
-  if (statut === 502 || statut === 503) return 'indisponible'
+  if (statut === 503 && nonDemarree) return 'indisponible'
+  if (statut === 504 || statut === 546 || estUnStatutDeRelais(statut)) return 'delai'
   return null
 }
 
@@ -80,7 +101,7 @@ export async function extraireErreurFonction(
     if (reponse.status === 401) return mots.session
     const phrase = await phraseDuCorps(reponse)
     if (phrase !== null) return phrase
-    const nature = natureDuStatut(reponse.status)
+    const nature = natureDuStatut(reponse.status, reponse.status === 503 && await demarrageRate(reponse))
     return nature === null ? repli : mots[nature]
   }
   // Sans réponse : la requête n'est pas partie, ou rien n'est revenu (`FunctionsFetchError`, reconnue à son nom : le module

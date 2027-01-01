@@ -43,7 +43,8 @@ interface Drapeaux { fermeture_impossible: boolean; periode_refusee: boolean }
 const SANS_DRAPEAU: Drapeaux = { fermeture_impossible: false, periode_refusee: false }
 
 // `sansReponse` : la requête est partie et rien n'est revenu (connexion coupée) — la fonction a pu agir ; l'écran relit alors ce
-// qu'elle a pu changer, au lieu de rester sur l'état d'avant (relecture adverse du lot 5, 13/12/2026).
+// qu'elle a pu changer, au lieu de rester sur l'état d'avant (relecture adverse du lot 5, 13/12/2026). Le délai de la plateforme
+// et un relais qui répond à sa place (502 à 530, dits comme lui) perdent la réponse de même (erreurs-coupures#1, 01/01/2027).
 type Reponse<T> = { donnees: T; erreur: null; drapeaux: Drapeaux; sansReponse: false }
   | { donnees: null; erreur: string; drapeaux: Drapeaux; sansReponse: boolean }
 
@@ -68,7 +69,8 @@ async function appeler<T>(corps: Record<string, unknown>, repli: string): Promis
       // Un corps qui n'est pas du JSON (délai de la plateforme) ne porte aucun drapeau.
     }
   }
-  return { donnees: null, erreur, drapeaux, sansReponse: erreur === MOTS_DES_REFUS_DES_FONCTIONS.reseau }
+  const sansReponse = erreur === MOTS_DES_REFUS_DES_FONCTIONS.reseau || erreur === MOTS_DES_REFUS_DES_FONCTIONS.delai
+  return { donnees: null, erreur, drapeaux, sansReponse }
 }
 
 const cleBanque = (b: Pick<BanqueProposee, 'nom' | 'pays'>) => `${b.pays}|${b.nom}`
