@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { useAuth } from '../context/AuthContext'
-import { assombrir, eclaircir, estCouleurHexValide } from './colors'
+import { assombrir, eclaircir, normaliserCouleurHex } from './colors'
 import { manifesteDuCabinet } from './manifesteCabinet'
 import { cabinetDeLaCharte } from './cabinetDeLaCharte'
 import { chargerPoliceCabinet, estPoliceCabinet } from './polices'
@@ -133,8 +133,9 @@ export function useCabinetBranding(): CabinetBranding | null {
   // badges/survols garderaient la teinte JD par défaut à côté du nouvel accent, un mélange incohérent.
   useEffect(() => {
     const racine = document.documentElement
-    const couleur = branding?.couleurPrimaire
-    if (couleur && estCouleurHexValide(couleur)) {
+    // La valeur normalisée, jamais la chaîne lue : « 2f7a6f » n'est pas une couleur pour CSS (nl-6#1).
+    const couleur = branding?.couleurPrimaire ? normaliserCouleurHex(branding.couleurPrimaire) : null
+    if (couleur) {
       racine.style.setProperty('--color-primary', couleur)
       racine.style.setProperty('--color-primary-hover', assombrir(couleur, 0.12))
       racine.style.setProperty('--color-primary-light', eclaircir(couleur, 0.88))

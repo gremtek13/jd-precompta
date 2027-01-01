@@ -19,3 +19,26 @@ export function ongletDeLaPriorite(r: RaisonsDUnePriorite): DossierTab {
   if (r.cotisations) return 'cotisations'
   return 'checklist'
 }
+
+// LE LIEN DES PIÈCES PORTE SA DEMANDE (nl-15#1, relecture du 01/01/2027). « N pièces à valider » compte les pièces à valider du
+// dossier sur TOUTES les années, et celles sans date ; Justificatifs s'ouvrait sur l'exercice par défaut (l'exercice encore réclamé,
+// 2026 en janvier 2027), où les reçus de janvier et la pièce dont la lecture a raté ne paraissaient pas — la ligne ne menait pas là
+// où sa phrase se règle. Le lien porte donc un état de navigation, que la page du dossier garde avec son dossier et que Justificatifs
+// prend une fois : le filtre « À valider » sur tous les exercices — ce que le clic du cabinet demande, comme le bouton d'un point de
+// la Vue d'ensemble règle l'exercice. Les autres lignes n'en portent aucun.
+
+/** L'état de navigation de la demande des pièces à valider. */
+export interface EtatDesPiecesAValider { piecesAValider: true }
+
+/** L'état que porte le lien d'une ligne des priorités : la demande des pièces à valider quand il mène à Justificatifs, sinon aucun. */
+export function etatDuLienDeLaPriorite(r: RaisonsDUnePriorite): EtatDesPiecesAValider | undefined {
+  return ongletDeLaPriorite(r) === 'pieces' ? { piecesAValider: true } : undefined
+}
+
+/** L'état de navigation porte-t-il cette demande ? Tout autre état (une autre arrivée, aucun) : non. */
+export function piecesAValiderDemandees(etat: unknown): boolean {
+  return typeof etat === 'object' && etat !== null && (etat as { piecesAValider?: unknown }).piecesAValider === true
+}
+
+/** La demande gardée par la page du dossier, avec son dossier : un onglet d'un autre dossier ne la prend jamais. */
+export interface DemandeDesPiecesAValider { readonly dossierId: string }

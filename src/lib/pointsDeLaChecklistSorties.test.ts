@@ -160,3 +160,22 @@ describe('le prix de cession encaissé au relevé, dans la Vue d’ensemble (CON
     expect([trop.encaisses?.nb, trop.postes]).toEqual([0, 0])
   })
 })
+
+// nl-23#1 : un terrain sorti ne se nomme plus « terrain amorti » ; des sorties illisibles taisent le point.
+describe('le point des terrains amortis et les sorties du registre', () => {
+  const terrainNature = nature({ id: 'n-terrain', compte_immobilisation: '211000' })
+  const terrain = bien({ id: 'b1', nature_id: 'n-terrain', piece_id: null, valeur: 50_000, date_acquisition: '2022-01-01', duree_annees: 20 })
+  const point = (sorties: SortiesDuRegistre | null) => pointsDeLaChecklist({ ...donnees(sorties), immobilisations: [terrain], natures: [terrainNature] },
+    CONTEXTE).tousLesPointsATraiter.find((p) => p.id === 'terrains-amortis')
+  it('non sorti : nommé ; sorti en 2026 avec les annuités d’avant seulement hors validation : nommé ; illisibles : tu', () => {
+    expect(point({ etat: 'lues', sorties: [] })?.nb).toBe(1)
+    expect(point(SORTIES_ABSENTES)?.nb).toBe(1)
+    expect(point(LUES)?.nb).toBe(1)
+    expect(point(null)?.nb).toBe(0)
+  })
+  it('sorti, l’exercice d’avant sa sortie validé : tu', () => {
+    const r = pointsDeLaChecklist({ ...donnees(LUES), immobilisations: [terrain], natures: [terrainNature] },
+      { ...CONTEXTE, frontiere: '2025-12-31', anneesValidees: [2022, 2023, 2024, 2025] }).tousLesPointsATraiter.find((p) => p.id === 'terrains-amortis')
+    expect(r?.nb).toBe(0)
+  })
+})

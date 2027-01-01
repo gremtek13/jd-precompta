@@ -78,6 +78,13 @@ describe('useCabinetBranding, un client chez deux cabinets', () => {
     expect(document.documentElement.style.getPropertyValue('--color-primary')).toBe('#445566')
   })
 
+  it('nl-6#1 : une couleur écrite sans dièse se pose normalisée, jamais brute', async () => {
+    faux.auth = { ...faux.auth, mesSocietes: SOCIETES, dossierActifId: 'd1' }
+    renderHook(() => useCabinetBranding())
+    await act(async () => { rendre('cab-A', { data: ligne('Cabinet A', '2F7A6F'), error: null }) })
+    expect(document.documentElement.style.getPropertyValue('--color-primary')).toBe('#2f7a6f')
+  })
+
   it('la réponse tardive d’une société quittée ne s’applique pas', async () => {
     faux.auth = { ...faux.auth, mesSocietes: SOCIETES, dossierActifId: 'd1' }
     const { result, rerender } = renderHook(() => useCabinetBranding())

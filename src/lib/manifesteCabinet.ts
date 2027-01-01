@@ -1,4 +1,4 @@
-import { estCouleurHexValide } from './colors'
+import { normaliserCouleurHex } from './colors'
 import { NOM_DU_PRODUIT } from './identiteDuProduit'
 
 // Le manifeste d'application d'un cabinet qui a son propre logo. C'est lui que lit le navigateur pour
@@ -64,7 +64,7 @@ export function manifesteDuCabinet(p: {
     scope: racine,
     display: 'standalone',
     background_color: FOND_APPLICATION,
-    theme_color: p.couleurPrimaire && estCouleurHexValide(p.couleurPrimaire) ? p.couleurPrimaire : THEME_APPLICATION,
+    theme_color: (p.couleurPrimaire ? normaliserCouleurHex(p.couleurPrimaire) : null) ?? THEME_APPLICATION,
     // Pas de taille ni de type fixes : le logo déposé peut être un PNG, un JPEG, un SVG ou un WebP de
     // dimensions quelconques (voir CabinetBrandingPage) — mentir sur son format le ferait rejeter.
     icons: [{ src: p.logoUrl, sizes: 'any', purpose: 'any' }],

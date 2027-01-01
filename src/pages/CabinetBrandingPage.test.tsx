@@ -336,6 +336,14 @@ describe('CabinetBrandingPage — le logo ne se perd pas sur une écriture refus
 // UNE COULEUR D'ACCENT ILLISIBLE SE DIT (relecture adverse du 12/12/2026) : le texte des boutons est blanc sur l'accent
 // (index.css, `.btn-primary`) ; un accent clair le rendait illisible sans que l'écran le dise. Un avis, jamais un refus.
 describe('CabinetBrandingPage — le contraste de la couleur d’accent', () => {
+  it('nl-6#1 : une couleur tapée sans dièse s’écrit normalisée', async () => {
+    faux.cabinet = cabinet()
+    await act(async () => { render(<CabinetBrandingPage />) })
+    await act(async () => { fireEvent.change(screen.getByPlaceholderText('#2f7a6f'), { target: { value: ' 1D4587 ' } }) })
+    await act(async () => { screen.getByRole('button', { name: 'Enregistrer' }).click() })
+    expect(faux.misesAJour.at(-1)).toMatchObject({ couleur_primaire: '#1d4587' })
+  })
+
   it('un jaune clair : l’avis dit le contraste du texte blanc ; la couleur par défaut, aucun avis', async () => {
     faux.cabinet = cabinet()
     await act(async () => { render(<CabinetBrandingPage />) })

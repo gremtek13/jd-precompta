@@ -1846,6 +1846,8 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
       const loyers = loyersAvecUnePart({
         pieces: validesQuiComptent, categories, frontiere,
         vehicules: d.vehiculesAuReel.etat === 'lus' ? d.vehiculesAuReel.vehicules : [],
+        // L'année où la 2035 compte la pièce : celle de ses paiements en trésorerie, lus en entier (nl-13#1).
+        paiements: modele.mode === 'tresorerie' && !paiementsPartiels && !reglementsPartiels && !paiementsDeLaCaisseInconnus ? paiements : null,
       })
       return [{
         id: 'loyers-de-vehicules-avec-une-part', label: LIBELLE_LOYERS_DE_VEHICULES_AVEC_UNE_PART, action: 'Voir ces pièces',
@@ -2020,8 +2022,9 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     // plan porte une dotation hors des exercices validés (BOI-BIC-AMT-10-20, § 230). Une attention, jamais un préalable, vers
     // Immobilisations, que l'exercice de l'en-tête ne filtre pas (pas d'`exercice`) ; muette sur un registre lu en partie.
     ...(() => {
-      const terrains = entreesDeLaRepriseDesBiensIncompletes !== null ? []
-        : terrainsAmortis({ biens: immobilisations, natures, frontiere })
+      // Les sorties illisibles, le point se tait : un terrain sorti s'y nommerait à vie (nl-23#1).
+      const terrains = entreesDeLaRepriseDesBiensIncompletes !== null || d.sorties === null ? []
+        : terrainsAmortis({ biens: immobilisations, natures, frontiere, sorties: d.sorties })
       return [{
         id: 'terrains-amortis', label: LIBELLE_TERRAINS_AMORTIS, action: 'Voir le registre',
         nb: terrains.length, cible: 'immobilisations' as const, severite: 'attention' as const,

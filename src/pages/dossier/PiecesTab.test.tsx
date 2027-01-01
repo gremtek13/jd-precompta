@@ -3160,3 +3160,43 @@ describe('PiecesTab — le fichier qu’un document du dossier désigne encore',
     expect(journal.mock.calls.map((c) => String(c[0])).filter((m) => m.includes('le fichier reste au stockage'))).toHaveLength(2)
   })
 })
+
+// nl-15#1 : la ligne « N pièces à valider » du tableau de bord compte toutes les années et les pièces sans date. L'onglet, ouvert par
+// elle, se met sur « À valider » et sur tous les exercices : les pièces comptées se voient sans autre geste. Une demande pour un autre
+// dossier ne change rien.
+describe('PiecesTab — les pièces à valider demandées par le tableau de bord', () => {
+  function monterAvecDemande(dossierId: string, prise: () => void) {
+    return render(
+      <FournisseurPanneauDroit>
+        <AnneeProvider defaut={2026}>
+          <PiecesTab codeNaf={undefined} dossierId="dossier-de-test" ventesParLesFactures={false} aValiderDemandees={{ dossierId }} onAValiderPrises={prise} />
+        </AnneeProvider>
+        <EmplacementPanneauDroit />
+      </FournisseurPanneauDroit>,
+    )
+  }
+  const lignes = () => [...document.querySelectorAll('td')].map((td) => td.textContent ?? '')
+
+  it('les pièces à valider de janvier suivant et sans date se voient ; la validée, non', async () => {
+    poser([
+      piece({ id: 'p1', tiers: 'ALPHA', date_piece: '2027-01-05' }),
+      piece({ id: 'p2', tiers: 'BETA', date_piece: null }),
+      piece({ id: 'p3', tiers: 'GAMMA', date_piece: '2026-03-01', statut: 'validee' }),
+    ])
+    const prise = vi.fn()
+    monterAvecDemande('dossier-de-test', prise)
+    await screen.findByText('ALPHA', { selector: 'td' })
+    expect(lignes()).toContain('BETA')
+    expect(lignes()).not.toContain('GAMMA')
+    expect(prise).toHaveBeenCalledTimes(1)
+  })
+
+  it('une demande pour un autre dossier : l’exercice affiché reste, rien n’est pris', async () => {
+    poser([piece({ id: 'p1', tiers: 'ALPHA', date_piece: '2027-01-05' }), piece({ id: 'p3', tiers: 'GAMMA', date_piece: '2026-03-01' })])
+    const prise = vi.fn()
+    monterAvecDemande('autre-dossier', prise)
+    await screen.findByText('GAMMA', { selector: 'td' })
+    expect(lignes()).not.toContain('ALPHA')
+    expect(prise).not.toHaveBeenCalled()
+  })
+})

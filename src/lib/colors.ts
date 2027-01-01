@@ -18,6 +18,15 @@ export function estCouleurHexValide(hex: string): boolean {
   return hexVersRgb(hex) !== null
 }
 
+// LA FORME QUI S'ÉCRIT ET SE POSE (nl-6#1, relecture du 01/01/2027). `hexVersRgb` tolère une saisie sans « # » ou entourée
+// d'espaces, mais CSS ne lit pas « 2f7a6f » comme une couleur : posée telle quelle dans `--color-primary`, elle ôtait leur fond
+// aux boutons principaux du cabinet et de ses clients. Toute valeur écrite en base ou posée en CSS passe donc par ici : « #rrggbb »
+// en minuscules, ou nul — ce qui répare aussi une valeur déjà écrite sans dièse.
+export function normaliserCouleurHex(hex: string): string | null {
+  const rgb = hexVersRgb(hex)
+  return rgb === null ? null : rgbVersHex(...rgb)
+}
+
 // Mélange vers le blanc (ratio 0 = couleur d'origine, 1 = blanc pur) — sert de fond pour les badges et
 // zones "douces" (voir --color-primary-light).
 export function eclaircir(hex: string, ratio: number): string {

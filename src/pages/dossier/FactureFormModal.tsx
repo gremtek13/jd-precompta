@@ -532,9 +532,12 @@ export default function FactureFormModal(props: Props) {
   const avisDeLaDatePassee = avisDeLaDateDEmissionPassee({ type: 'facture', dateEmission, aujourdhui: jourDeParis })
   // La note due à un particulier pour une prestation de services de 25 € TTC ou plus (arrêté n° 83-50/A du 3 octobre 1983 ;
   // lib/noteAuParticulier.ts, FAC-096 à FAC-100) : un avis, jamais un refus, sur le TTC des lignes telles qu'elles partent.
+  // L'arrêté vise le PRIX DE LA PRESTATION (art. 1) : sur une finale, le TTC des lignes hors reprise de l'acompte, jamais le net à
+  // payer — une prestation de 120 € qui reprend 100 € se taisait (nl-15#2). Une finale ne porte pas de remise (`remisesOffertes`).
   const avisDeLaNote = avisDeLaNoteAuParticulier({
     type: 'facture', acompteOuInconnu: acompte.etat === 'acompte' || acompte.etat === 'retenu',
-    typeClient: mentions.typeClient, nature: mentions.nature, montantTtc: totaux.montant_ttc,
+    typeClient: mentions.typeClient, nature: mentions.nature,
+    montantTtc: acompte.etat === 'finale' ? calculerTotaux(lignesValides.filter((l) => !estReprise(l))).montant_ttc : totaux.montant_ttc,
   })
   // La réduction de prix nommée comme telle, au taux de l'opération qu'elle diminue (CGI, ann. II, art. 242 nonies A, I-9° ;
   // C. com., art. L441-9 ; CGI, art. 267, II-1° ; lib/remisesDeLaFacture.ts, FAC-037 et FAC-060) : un avis sous les lignes,

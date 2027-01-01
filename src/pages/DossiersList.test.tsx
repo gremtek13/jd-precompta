@@ -1,11 +1,18 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { anneeEtMoisEcoules } from '../lib/format'
 import { lireLaSaisieDeLaPremiereAnnee } from '../lib/premiereAnneeTenue'
 import DossiersList, {
   CREATION_AU_CHEF_SEUL, LISTE_SANS_DOSSIER, PRIORITES_SANS_DOSSIER, PRIORITES_SANS_DOSSIER_OUVERT, TUILES_SANS_DOSSIER, phraseSansDossier,
 } from './DossiersList'
+
+// L'état de navigation que porte le dernier lien suivi (nl-15#1).
+const adresse: { etat: unknown } = { etat: undefined }
+function SondeDeLAdresse() {
+  adresse.etat = useLocation().state
+  return null
+}
 
 // « Une recherche filtre l'affichage, jamais un total » — la règle que cet écran violait, et dans le
 // sens le plus dangereux du dépôt : elle ne fabriquait pas une alerte, elle en EFFAÇAIT une.
@@ -1098,10 +1105,17 @@ describe('DossiersList — une ligne des priorités mène là où sa phrase se r
     faux.parTable.cotisations_declarees = [{ dossier_id: 'alpha', echeance: `${ANNEE_DU_TRI}-12-05` }, { dossier_id: 'charlie', echeance: `${ANNEE_DU_TRI}-12-05` }]
     faux.parTable.exercices_clotures = ['alpha', 'bravo', 'delta'].map((d) => ({ dossier_id: d, annee: ANNEE_DU_TRI - 1 }))
     faux.parTable.exercices_valides = []
-    await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
+    await act(async () => { render(<MemoryRouter><DossiersList /><SondeDeLAdresse /></MemoryRouter>) })
     const cible = (nom: string) => [...document.querySelectorAll('.ligne-priorite')]
       .find((l) => l.querySelector('.ligne-priorite-nom')?.textContent === nom)?.getAttribute('href')
     expect(cible('Alpha Santé')).toBe('/dossiers/alpha/pieces')
+    // nl-15#1 : le lien des pièces porte sa demande (« À valider », tous les exercices), que Justificatifs prend ; les autres, rien.
+    const lien = (nom: string) => [...document.querySelectorAll<HTMLAnchorElement>('.ligne-priorite')]
+      .find((l) => l.querySelector('.ligne-priorite-nom')?.textContent === nom)!
+    await act(async () => { fireEvent.click(lien('Alpha Santé')) })
+    expect(adresse.etat).toEqual({ piecesAValider: true })
+    await act(async () => { fireEvent.click(lien('Bravo Cabinet')) })
+    expect(adresse.etat).toBeNull()
     expect(cible('Bravo Cabinet')).toBe('/dossiers/bravo/cotisations')
     expect(cible('Charlie Soins')).toBe('/dossiers/charlie/checklist')
     expect(cible('Delta Kiné')).toBe('/dossiers/delta/checklist')

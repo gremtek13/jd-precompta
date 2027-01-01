@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useDerniereLecture } from '../lib/derniereLecture'
 import { rechercherCodeNaf } from '../lib/sirene'
@@ -36,6 +36,7 @@ import { LIGNE_ECRITE_ET_SA_VERSION, colonnesRetenues, versionRendue } from '../
 import { DOSSIER_FERME_PAR_LE_CABINET, POUR_OUVRIR_LE_DOSSIER, ouvertureIllisible, type OuvertureLue } from '../lib/dossiersOuverts'
 import { lireLOuverture } from '../lib/dossiersOuvertsLecture'
 import type { FicheDemandee } from '../lib/ficheDemandee'
+import { piecesAValiderDemandees, type DemandeDesPiecesAValider } from '../lib/ongletDeLaPriorite'
 import { filtreDemandePour, type FiltreDeBanque, type FiltreDeBanqueDemande } from '../lib/filtreDeBanqueDemande'
 import { PREMIERE_ANNEE_TENUE_PREVUE, premiereAnneeTenueDe } from '../lib/premiereAnneeTenue'
 import { avisDuDossierConserve, LIEN_DE_L_AVIS_DU_DOSSIER_CONSERVE } from '../lib/departDuClient'
@@ -136,6 +137,9 @@ function PageDuDossier() {
   // Le filtre de Banque qu'un point de la Vue d'ensemble désigne (VUE-Q3 (A), lib/filtreDeBanqueDemande.ts) : gardé de même,
   // avec son dossier, pris une fois par l'onglet Banque.
   const [filtreDemande, setFiltreDemande] = useState<FiltreDeBanqueDemande | null>(null)
+  // Les pièces à valider que la ligne du tableau de bord demande (nl-15#1, lib/ongletDeLaPriorite.ts) : l'état de navigation de son
+  // lien, gardé avec son dossier puis effacé de l'adresse (un retour ne le rejoue pas), pris une fois par Justificatifs.
+  const [aValiderDemandees, setAValiderDemandees] = useState<DemandeDesPiecesAValider | null>(null)
   // Les dossiers dont la détection SIRENE est en cours : la page ne se remonte pas d'un dossier à l'autre, et « Détection… » ne se
   // dit, bouton grisé, que sur le dossier pour lequel elle part (lens-attentes-sans-numero#1).
   const [detectionsEnVol, setDetectionsEnVol] = useState<readonly string[]>([])
@@ -242,6 +246,14 @@ function PageDuDossier() {
   useEffect(() => {
     if (id && !tabParam) navigate(`/dossiers/${id}/checklist`, { replace: true })
   }, [id, tabParam, navigate])
+
+  const location = useLocation()
+  const demandeALArrivee = piecesAValiderDemandees(location.state)
+  useEffect(() => {
+    if (!id || !demandeALArrivee) return
+    setAValiderDemandees({ dossierId: id })
+    navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null })
+  }, [id, demandeALArrivee, navigate, location.pathname, location.search])
 
   function allerA(nouvelOnglet: DossierTab, fiche?: FicheDemandee, filtre?: FiltreDeBanque) {
     if (!id) return
@@ -609,6 +621,7 @@ function PageDuDossier() {
                     // Le modèle et le statut, pour la fiche d'une pièce qui se règle par la caisse (ligne 26.6, étape C9b).
                     modele={modele} assujettiTva={dossier?.assujetti_tva ?? false}
                     ficheDemandee={ficheDemandee} onFicheDemandeePrise={() => setFicheDemandee(null)}
+                    aValiderDemandees={aValiderDemandees} onAValiderPrises={() => setAValiderDemandees(null)}
                     codeNaf={dossier ? dossier.code_naf : undefined}
                   />
                 )}

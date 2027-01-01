@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
-import { CONTRASTE_MINIMAL_DU_TEXTE, contrasteDuBlancSur, eclaircir, estCouleurHexValide } from '../lib/colors'
+import { CONTRASTE_MINIMAL_DU_TEXTE, contrasteDuBlancSur, eclaircir, normaliserCouleurHex } from '../lib/colors'
 import { signalerMajBranding } from '../lib/branding'
 import { NOM_DU_PRODUIT } from '../lib/identiteDuProduit'
 import type { Cabinet } from '../lib/types'
@@ -128,7 +128,9 @@ export default function CabinetBrandingPage() {
     if (!monCabinetId) return
     // Seconde ceinture : le bouton est déjà grisé (voir `erreurChargement`).
     if (erreurChargement) return
-    if (!estCouleurHexValide(couleur)) {
+    // La forme normalisée s'écrit, jamais la saisie brute : « 2f7a6f » passerait la validation mais n'est pas une couleur CSS (nl-6#1).
+    const couleurEcrite = normaliserCouleurHex(couleur)
+    if (couleurEcrite === null) {
       setError('Couleur invalide — choisissez-en une avec le sélecteur ci-dessus.')
       return
     }
@@ -174,8 +176,8 @@ export default function CabinetBrandingPage() {
       const { data: ecrite, error: updateError } = await supabase
         .from('cabinets')
         .update({
-          couleur_primaire: couleur,
-          couleur_primaire_claire: eclaircir(couleur, 0.88),
+          couleur_primaire: couleurEcrite,
+          couleur_primaire_claire: eclaircir(couleurEcrite, 0.88),
           police_google_font: police || null,
           logo_storage_path: logoStoragePath,
         })
@@ -259,7 +261,7 @@ export default function CabinetBrandingPage() {
               <input
                 id="couleur"
                 type="color"
-                value={estCouleurHexValide(couleur) ? couleur : COULEUR_DEFAUT}
+                value={normaliserCouleurHex(couleur) ?? COULEUR_DEFAUT}
                 onChange={(e) => setCouleur(e.target.value)}
                 style={{ width: 44, height: 36, padding: 2, cursor: 'pointer' }}
               />
@@ -270,7 +272,7 @@ export default function CabinetBrandingPage() {
                 placeholder="#2f7a6f"
                 style={{ width: 110 }}
               />
-              <button type="button" className="btn btn-sm" style={{ background: couleur, color: '#fff', border: 'none' }} disabled>
+              <button type="button" className="btn btn-sm" style={{ background: normaliserCouleurHex(couleur) ?? undefined, color: '#fff', border: 'none' }} disabled>
                 Aperçu
               </button>
             </div>

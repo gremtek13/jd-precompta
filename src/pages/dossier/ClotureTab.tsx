@@ -383,9 +383,11 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
       const resultat = await cloturerExercice(dossierId, annee)
       setCloturesConnues((prev) => new Set(prev).add(annee))
       setClotureMessage(
-        resultat.piecesPurgees > 0
-          ? `Exercice ${annee} clôturé — texte OCR supprimé pour ${accorderLeGroupe(resultat.piecesPurgees, 'pièce[s] sensible[s]')}.`
-          : `Exercice ${annee} clôturé — aucune pièce sensible à purger pour l'instant.`,
+        resultat.piecesPurgees === null
+          ? `Exercice ${annee} clôturé — texte OCR des pièces sensibles supprimé (leur nombre n’a pas été rendu).`
+          : resultat.piecesPurgees > 0
+            ? `Exercice ${annee} clôturé — texte OCR supprimé pour ${accorderLeGroupe(resultat.piecesPurgees, 'pièce[s] sensible[s]')}.`
+            : `Exercice ${annee} clôturé — aucune pièce sensible à purger pour l'instant.`,
       )
     } catch (e) {
       setError(messageErreur(e, "Impossible de clôturer l'exercice."))

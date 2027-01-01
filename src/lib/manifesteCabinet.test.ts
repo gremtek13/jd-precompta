@@ -125,3 +125,10 @@ describe('le manifeste statique', () => {
     }
   })
 })
+
+describe('nl-6#1 : la couleur du manifeste', () => {
+  it('une couleur écrite sans dièse part normalisée en theme_color', () => {
+    const m = manifesteDuCabinet({ origine: ORIGINE, nom: 'X', logoUrl: 'x', couleurPrimaire: '2F7A6F' })
+    expect(m.theme_color).toBe('#2f7a6f')
+  })
+})

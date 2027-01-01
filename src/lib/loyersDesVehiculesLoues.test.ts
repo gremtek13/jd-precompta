@@ -14,10 +14,31 @@ const categories = [
 ]
 const loue = { annee: 2026, immobilisation_id: null }
 const entrees = (o: Partial<Parameters<typeof loyersAvecUnePart>[0]> = {}) => ({
-  pieces: [piece()], categories, vehicules: [loue], frontiere: null, ...o,
+  pieces: [piece()], categories, vehicules: [loue], frontiere: null, paiements: null, ...o,
 })
 
 describe('loyersAvecUnePart', () => {
+  // nl-13#1 : en trésorerie, la 2035 compte la pièce l'année de son PAIEMENT ; l'attention suit la même année.
+  it('une pièce datée de 2025 et payée en 2026, année louée : nommée', () => {
+    const p1 = piece({ date_piece: '2025-12-20' })
+    const paiements = new Map([['p1', [{ date: '2026-01-05' }]]])
+    expect(loyersAvecUnePart(entrees({ pieces: [p1], paiements })).map((l) => l.id)).toEqual(['p1'])
+    // Paiements inconnus (lus en partie) : la date de la pièce seule, comme hier.
+    expect(loyersAvecUnePart(entrees({ pieces: [p1], paiements: null }))).toEqual([])
+  })
+
+  it('une pièce datée et payée en 2026 reste nommée ; payée en 2027 seulement, nommée par sa date', () => {
+    expect(loyersAvecUnePart(entrees({ paiements: new Map([['p1', [{ date: '2026-03-10' }]]]) }))).toHaveLength(1)
+    expect(loyersAvecUnePart(entrees({ paiements: new Map([['p1', [{ date: '2027-01-10' }]]]) }))).toHaveLength(1)
+  })
+
+  it('une pièce d’un exercice figé se tait, même payée dans une année louée', () => {
+    const p1 = piece({ date_piece: '2025-12-20' })
+    const paiements = new Map([['p1', [{ date: '2026-01-05' }]]])
+    expect(loyersAvecUnePart(entrees({ pieces: [p1], paiements, frontiere: '2025-12-31' }))).toEqual([])
+  })
+
+
   it('nomme une pièce de location qui porte une part, dans une année qui tient un véhicule loué aux frais réels', () => {
     expect(loyersAvecUnePart(entrees())).toEqual([{ id: 'p1', date: '2026-03-05', partPersonnelle: 30_000, categorie: 'Location de véhicule' }])
   })

@@ -22,7 +22,7 @@ import { IconChevron, IconPieces } from '../components/icons'
 import { EnTeteTriable } from '../components/EnTeteTriable'
 import { trierLignes, type ColonneTriable } from '../lib/triDesTableaux'
 import { useTriDuTableau } from '../lib/useTriDuTableau'
-import { ongletDeLaPriorite } from '../lib/ongletDeLaPriorite'
+import { etatDuLienDeLaPriorite, ongletDeLaPriorite } from '../lib/ongletDeLaPriorite'
 import { lireTout } from '../lib/lectureComplete'
 import { signalerMajDossiers } from '../lib/listeDossiers'
 import { useAuth } from '../context/AuthContext'
@@ -596,15 +596,18 @@ export default function DossiersList() {
                   {/* Toute la ligne est le lien, pas un bouton "Ouvrir" en bout de ligne : sur une
                       largeur de téléphone ce bouton n'a pas la place et se retrouvait masqué, ce qui
                       laissait la ligne sans aucune zone cliquable. */}
-                  {priorites.map((d) => (
+                  {priorites.map((d) => {
+                    const raisons = {
+                      pieces: lu.pieces && d.nbAValider > 0,
+                      relevesManquants: lu.releves && d.moisEcoules > 0 && d.moisPresents < d.moisEcoules,
+                      relevesPrecedents: lu.releves && d.relevesPrecedents !== null,
+                      cotisations: lu.cotisations && !d.cotisationsOk,
+                    }
+                    // Le lien des pièces porte sa demande : « À valider » sur tous les exercices (nl-15#1).
+                    return (
                     <Link
                       key={d.id} className="ligne-priorite"
-                      to={`/dossiers/${d.id}/${ongletDeLaPriorite({
-                        pieces: lu.pieces && d.nbAValider > 0,
-                        relevesManquants: lu.releves && d.moisEcoules > 0 && d.moisPresents < d.moisEcoules,
-                        relevesPrecedents: lu.releves && d.relevesPrecedents !== null,
-                        cotisations: lu.cotisations && !d.cotisationsOk,
-                      })}`}
+                      to={`/dossiers/${d.id}/${ongletDeLaPriorite(raisons)}`} state={etatDuLienDeLaPriorite(raisons)}
                     >
                       <Avatar nom={d.nom} />
                       <div className="ligne-priorite-corps">
@@ -622,7 +625,8 @@ export default function DossiersList() {
                       </div>
                       <IconChevron width={18} height={18} className="ligne-chevron" />
                     </Link>
-                  ))}
+                    )
+                  })}
                 </div>
               )}
             </Widget>

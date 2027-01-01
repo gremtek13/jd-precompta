@@ -81,6 +81,7 @@ import {
 } from '../../lib/paiementParLaCaisseEcran'
 import type { CaisseDeLaPiece } from './ReglementParLaCaisse'
 import { demandePour, FICHE_DEMANDEE_INTROUVABLE, type FicheDemandee } from '../../lib/ficheDemandee'
+import type { DemandeDesPiecesAValider } from '../../lib/ongletDeLaPriorite'
 
 // Les factures sources tant que le pont n'est pas lu en entier (voir le badge « Devise non convertie ») : aucune n'est écartée.
 const SOURCES_NON_LUES: FacturesSources = new Set()
@@ -120,6 +121,7 @@ export function phraseDeLaValidationArretee(validees: number, demandees: number,
 
 export default function PiecesTab({
   dossierId, dossierSiret = null, ventesParLesFactures, modele = null, assujettiTva = false, ficheDemandee = null, onFicheDemandeePrise,
+  aValiderDemandees = null, onAValiderPrises,
   codeNaf,
 }: {
   dossierId: string; dossierSiret?: string | null; ventesParLesFactures: boolean
@@ -127,6 +129,8 @@ export default function PiecesTab({
   codeNaf: string | null | undefined
   modele?: ModeleComptable | null; assujettiTva?: boolean
   ficheDemandee?: FicheDemandee | null; onFicheDemandeePrise?: () => void
+  // Les pièces à valider que la ligne du tableau de bord demande (nl-15#1) : absente, rien ne change.
+  aValiderDemandees?: DemandeDesPiecesAValider | null; onAValiderPrises?: () => void
 }) {
   // Le focus perdu après un geste — la fiche fermée ou remontée, un bouton de lot — se rend dans l'onglet (GESTES-Q1 (A)).
   const focusDeLOnglet = useFocusRenduDansLOnglet<HTMLDivElement>()
@@ -148,7 +152,7 @@ export default function PiecesTab({
   // autres onglets partagés n'ont pas cette notion (un mouvement bancaire ou une écriture a toujours
   // une date), donc rien à unifier avec l'en-tête pour ce cas précis. Mutuellement exclusif avec
   // l'exercice sélectionné : cocher "Sans date" met de côté le filtre d'exercice, comme avant.
-  const { annee: anneeFilter } = useAnnee()
+  const { annee: anneeFilter, setAnnee } = useAnnee()
   // Une pièce déposée ou reçue peut porter la PREMIÈRE année du dossier : la page la relit avec elle (`useRelectureDesAnnees`).
   // La relecture des pièces reste attendue par la fenêtre qui dépose, sous son verrou.
   const relireLesAnnees = useRelectureDesAnnees()
@@ -166,6 +170,17 @@ export default function PiecesTab({
   // l'exercice, le statut et le sous-dossier — une paire peut chevaucher deux années, et sa moitié validée doit se voir à côté
   // de sa moitié à valider. Exclusif de « Sans date », comme lui du sélecteur d'exercice.
   const [doublonsSeulement, setDoublonsSeulement] = useState(false)
+  // LES PIÈCES À VALIDER DEMANDÉES PAR LE TABLEAU DE BORD (nl-15#1, lib/ongletDeLaPriorite.ts) : sa ligne compte toutes les années et
+  // les pièces sans date ; l'onglet se met sur « À valider » et sur tous les exercices, où elles se voient toutes — le clic du cabinet
+  // le demande. Une demande d'un autre dossier ne change rien ; prise, elle se rend (une seule fois).
+  useEffect(() => {
+    if (!aValiderDemandees || aValiderDemandees.dossierId !== dossierId) return
+    setStatutFilter('a_valider')
+    setSansDateOnly(false)
+    setDoublonsSeulement(false)
+    setAnnee('toutes')
+    onAValiderPrises?.()
+  }, [aValiderDemandees, dossierId, setAnnee, onAValiderPrises])
   const [editing, setEditing] = useState<Piece | null>(null)
   // La fiche d'une pièce vit dans le panneau de droite (voir FichePiece), la liste restant cliquable
   // à côté. `pieceOuverte` suit la pièce affichée SANS attendre un rendu : un enregistrement qui répond

@@ -18,7 +18,9 @@ import type { VehiculeAuReelEnBase } from './vehiculesAuReelVue'
 // la choisit), d'un exercice non validé (figé, aucun geste ne l'éteindrait), dont la catégorie range la dépense sous le poste
 // « Location de matériel et de mobilier » (ligne 16 de la 2035-A, case BG, où se rangent les loyers d'un véhicule pris en location :
 // renvoi (9) de la notice 2035-NOT-SD 2026, référentiel NOT-088), et qui porte une part personnelle. L'année est celle de la date de
-// la pièce ; une pièce sans date se tait. La base ne lie pas une pièce à son véhicule : une autre location (un copieur, un mobilier)
+// la pièce, ou, en trésorerie, celle de l'un de ses paiements : la 2035 la compte l'année où elle est payée (`paiementsDesPieces` ;
+// nl-13#1, relecture du 01/01/2027 — un loyer daté de décembre et payé en janvier d'une année louée se taisait). Des paiements lus en
+// partie, ou en engagement, la date seule ; le gel reste jugé sur la date de la pièce. Une pièce sans date se tait. La base ne lie pas une pièce à son véhicule : une autre location (un copieur, un mobilier)
 // peut porter sa part à bon droit, et le cabinet seul en juge. Une attention, jamais un préalable ; rien n'est écrit.
 
 /** Le poste de la 2035 où se rangent les loyers d'un véhicule pris en location (ligne 16, case BG). */
@@ -42,6 +44,9 @@ export function loyersAvecUnePart(entrees: {
   // Les véhicules aux frais réels LUS EN ENTIER ; vides quand ils ne le sont pas (l'attention se tait alors).
   vehicules: readonly Pick<VehiculeAuReelEnBase, 'annee' | 'immobilisation_id'>[]
   frontiere: string | null
+  // En trésorerie, les paiements de chaque pièce (`paiementsDesPieces`) LUS EN ENTIER ; nuls sinon (en engagement, ou le relevé ou la
+  // caisse lus en partie) : l'année se lit alors à la seule date de la pièce. Sans valeur par défaut.
+  paiements: ReadonlyMap<string, readonly { date: string }[]> | null
 }): LoyerAvecUnePart[] {
   const anneesLouees = new Set(entrees.vehicules.filter((v) => v.immobilisation_id === null).map((v) => v.annee))
   if (anneesLouees.size === 0) return []
@@ -52,7 +57,8 @@ export function loyersAvecUnePart(entrees: {
     if (p.type_piece !== 'achat' || p.categorie_id === null || p.date_piece === null) continue
     const part = p.part_personnelle_centimes ?? null
     if (part === null || part <= 0) continue
-    if (!anneesLouees.has(Number(p.date_piece.slice(0, 4)))) continue
+    const annees = [p.date_piece, ...(entrees.paiements?.get(p.id) ?? []).map((x) => x.date)].map((d) => Number(d.slice(0, 4)))
+    if (!annees.some((a) => anneesLouees.has(a))) continue
     const categorie = parId.get(p.categorie_id)
     if (!categorie?.poste_2035 || clePoste(categorie.poste_2035) !== cleDuPoste) continue
     if (estFigee(p.date_piece, entrees.frontiere)) continue

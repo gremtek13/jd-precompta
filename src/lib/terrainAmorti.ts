@@ -1,5 +1,6 @@
 import { planAmortissement, type BienAmortissable } from './amortissements'
 import { anneeDe, formatMoney } from './format'
+import type { SortiesDuRegistre } from './sortieDImmobilisation'
 import type { Immobilisation, NatureImmobilisation } from './types'
 
 // UN TERRAIN AMORTI PAR LE REGISTRE (référentiel des règles, AMT-003 ; comparaison n° 4, « À produire d'abord », rang 05 ; question
@@ -47,15 +48,24 @@ export function terrainsAmortis(entrees: {
   biens: readonly BienDuTerrain[]
   natures: readonly Pick<NatureImmobilisation, 'id' | 'compte_immobilisation'>[]
   frontiere: string | null
+  // Les sorties du registre LUES (`absentes` : la migration pas en base, aucune sortie) ; l'appelant se tait sur une lecture illisible.
+  // UN TERRAIN SORTI (nl-23#1, relecture du 01/01/2027) ne porte plus de dotation dès l'année de sa sortie — l'écriture de la sortie
+  // porte celle de cette année jusqu'à la veille (`dotationAEcrireAvecSortie`) — et un bien sorti ne se modifie ni ne se retire
+  // (`biens_sortis_figes`) : seules comptent les annuités d'avant l'année de la sortie, sinon le point le nommait à vie, sous un
+  // montant faux et un geste impossible. Sans valeur par défaut.
+  sorties: SortiesDuRegistre
 }): TerrainAmorti[] {
   const comptes = new Map(entrees.natures.map((n) => [n.id, n.compte_immobilisation]))
+  const anneeDeSortie = new Map(entrees.sorties.etat === 'lues'
+    ? entrees.sorties.sorties.map((x) => [x.immobilisation_id, anneeDe(x.date_sortie)] as const) : [])
   const derniereFigee = entrees.frontiere === null ? null : anneeDe(entrees.frontiere)
   const trouves: TerrainAmorti[] = []
   for (const b of entrees.biens) {
     const compte = b.nature_id ? comptes.get(b.nature_id) : undefined
     if (!compte || !estUnCompteDeTerrains(compte)) continue
+    const sortieLe = anneeDeSortie.get(b.id)
     const centimes = planAmortissement(b)
-      .filter((a) => derniereFigee === null || a.annee > derniereFigee)
+      .filter((a) => (derniereFigee === null || a.annee > derniereFigee) && (sortieLe === undefined || a.annee < sortieLe))
       .reduce((s, a) => s + Math.round(a.dotation * 100), 0)
     if (centimes === 0) continue
     trouves.push({ id: b.id, libelle: b.libelle, valeur: b.valeur, compte, dotations: centimes / 100 })

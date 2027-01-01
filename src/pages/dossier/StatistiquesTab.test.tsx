@@ -1183,3 +1183,31 @@ describe('StatistiquesTab — le lettrage fait à la main', () => {
     expect(screen.queryAllByText('Lettrages proposés')).toHaveLength(0)
   })
 })
+
+// nl-2#1 : 249 pièces validées sur 250 ne font pas « 100 % » en vert : l'anneau reste en « warning » et le libellé dit 99 %.
+describe('StatistiquesTab — l’avancement de l’année', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-04-15T10:00:00Z'))
+    faux.plafond = null
+    faux.parTable.categories = []
+    faux.parTable.ecritures_brouillon = []
+    faux.parTable.pieces = Array.from({ length: 250 }, (_, i) => piece({
+      id: `p-${String(i).padStart(3, '0')}`, tiers: 'Fournisseur', date_piece: '2026-02-01', statut: i === 0 ? 'a_valider' : 'validee',
+    }))
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('une pièce à valider sur 250 : ni 100 %, ni « ok »', async () => {
+    render(
+      <ContexteDossier valides={faux.valides} annee={2026}>
+        <StatistiquesTab dossierId="dossier-de-test" onNavigate={() => {}} modele={modeleDeTest('tresorerie')} />
+      </ContexteDossier>,
+    )
+    await screen.findByText('Avancement 2026')
+    const anneau = document.querySelector('.ring')!
+    expect(anneau.getAttribute('aria-label')).toBe('Avancement 2026 : 99 %')
+    expect(anneau.querySelector('.ring-valeur-warning')).not.toBeNull()
+    expect(anneau.querySelector('.ring-texte')?.textContent).toBe('99%')
+  })
+})

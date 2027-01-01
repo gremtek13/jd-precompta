@@ -2714,7 +2714,7 @@ function EnTeteDeLEcriture({ enTete }: { enTete: EnTeteDEcriture | 'hors-fec' })
   if (enTete === 'hors-fec') {
     return (
       <tr className="entete-d-ecriture">
-        <td colSpan={5}>Hors du FEC : ces lignes ne se rattachent à aucune écriture du fichier (le reste d’une pièce supprimée, une vente à réécrire).</td>
+        <td colSpan={5}>Hors du FEC : ces lignes ne se rattachent à aucune écriture du fichier (le reste d’une pièce supprimée, une vente à réécrire), ou s’y répartissent entre deux écritures (un brouillon à régénérer).</td>
       </tr>
     )
   }

@@ -25,7 +25,8 @@ export interface FactureAUnParticulier {
   acompteOuInconnu: boolean
   typeClient: TypeClient | ''
   nature: NatureOperation | ''
-  // Le total TTC des lignes, en euros, tel qu'il part.
+  // Le total TTC des lignes, en euros, tel qu'il part ; sur une finale, celui des lignes HORS reprise de l'acompte — le prix de la
+  // prestation (art. 1), jamais le net à payer (nl-15#2).
   montantTtc: number
 }
 

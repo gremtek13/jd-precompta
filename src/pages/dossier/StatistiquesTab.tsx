@@ -20,6 +20,7 @@ import { useExercicesValides } from '../../context/ExercicesValidesContext'
 import type { DossierTab } from '../../components/DossierParcours'
 import MonthlyBars from '../../components/widgets/MonthlyBars'
 import ProgressRing from '../../components/widgets/ProgressRing'
+import { pourcentageAffiche } from '../../lib/pourcentageAffiche'
 import BarreRecherche from '../../components/BarreRecherche'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { lireTout } from '../../lib/lectureComplete'
@@ -235,7 +236,10 @@ export default function StatistiquesTab({ dossierId, onNavigate, modele }: {
   const anneeCourante = anneeDe(jourDeParis)
   const piecesAnnee = pieces.filter((p) => p.date_piece && anneeDe(p.date_piece) === anneeCourante)
   const piecesValideesAnnee = piecesAnnee.filter((p) => p.statut === 'validee')
-  const avancementPct = piecesAnnee.length > 0 ? Math.round((piecesValideesAnnee.length / piecesAnnee.length) * 100) : null
+  // Le ratio exact à l'anneau, le statut tiré des comptes, le pourcentage plafonné à 99 tant qu'une pièce reste (nl-2#1).
+  const avancementRatio = piecesAnnee.length > 0 ? piecesValideesAnnee.length / piecesAnnee.length : null
+  const avancementPct = avancementRatio === null ? null : pourcentageAffiche(avancementRatio)
+  const avancementComplet = piecesValideesAnnee.length === piecesAnnee.length
 
   const balance = useMemo(
     () => calculerBalance(ecrituresFiltrees, categories, aNouveauxFiltres),
@@ -454,7 +458,7 @@ export default function StatistiquesTab({ dossierId, onNavigate, modele }: {
 
         {avancementPct !== null && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-            <ProgressRing ratio={avancementPct / 100} taille={64} epaisseur={7} statut={avancementPct === 100 ? 'ok' : 'warning'} libelle={`Avancement ${anneeCourante} : ${avancementPct} %`} />
+            <ProgressRing ratio={avancementRatio ?? 0} taille={64} epaisseur={7} statut={avancementComplet ? 'ok' : 'warning'} libelle={`Avancement ${anneeCourante} : ${avancementPct} %`} />
             <div style={{ flex: 1, minWidth: 200 }}>
               <div style={{ fontWeight: 700 }}>Avancement {anneeCourante}</div>
               <div className="muted">

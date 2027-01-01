@@ -34,7 +34,8 @@ export interface ResultatCloture {
   // Vrai si l'exercice était déjà marqué clôturé — la purge est alors rejouée (pour rattraper les
   // pièces sensibles validées depuis) sans reposer une seconde ligne de clôture.
   dejaCloture: boolean
-  piecesPurgees: number
+  // Les pièces dont un texte lu a été retiré, comptées par la base ; nul quand elle n'a pas rendu son compte.
+  piecesPurgees: number | null
 }
 
 export async function cloturerExercice(dossierId: string, annee: number): Promise<ResultatCloture> {
@@ -70,15 +71,20 @@ export async function cloturerExercice(dossierId: string, annee: number): Promis
   const ids = lecture.lignes.map((p) => p.id)
   if (ids.length === 0) return { dejaCloture, piecesPurgees: 0 }
 
-  const { error: erreurPurge } = await supabase
+  // LE DÉCOMPTE DIT LES TEXTES RETIRÉS, JAMAIS LES PIÈCES LUES (nl-6#2, relecture du 01/01/2027) : une clôture rejouée relit toutes
+  // les pièces de vente validées de l'exercice, dont celles déjà purgées et celles saisies à la main, sans texte lu ; le message
+  // disait « texte OCR supprimé pour N pièces » de toutes. La base compte les lignes qu'elle retire (`count: 'exact'`, sans rendre
+  // les lignes : aucun plafond de réponse) ; une pièce n'a qu'un texte (`piece_textes_ocr_piece_unique`), le compte est donc celui
+  // des pièces. Zéro reste une issue normale (rien à purger) ; un compte non rendu se dit tel, jamais zéro.
+  const { error: erreurPurge, count } = await supabase
     .from('piece_textes_ocr')
-    .delete()
+    .delete({ count: 'exact' })
     .in('piece_id', ids)
   if (erreurPurge) {
     throw new Error(messageErreur(erreurPurge, "Exercice clôturé, mais la purge du texte OCR a échoué."))
   }
 
-  return { dejaCloture, piecesPurgees: ids.length }
+  return { dejaCloture, piecesPurgees: typeof count === 'number' ? count : null }
 }
 
 // LA MARQUE DE CLÔTURE EST LUE PAR LES TROIS ÉCRANS QUI RÉCLAMENT DES DOCUMENTS (voir

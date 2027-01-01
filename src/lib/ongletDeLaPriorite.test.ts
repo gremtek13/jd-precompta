@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ongletDeLaPriorite } from './ongletDeLaPriorite'
+import { etatDuLienDeLaPriorite, ongletDeLaPriorite, piecesAValiderDemandees } from './ongletDeLaPriorite'
 
 // Où mène une ligne des priorités du tableau de bord : là où sa phrase se règle (la relecture du 12/12/2026).
 const aucune = { pieces: false, relevesManquants: false, relevesPrecedents: false, cotisations: false }
@@ -18,5 +18,19 @@ describe('ongletDeLaPriorite', () => {
     expect(ongletDeLaPriorite({ ...aucune, pieces: true, cotisations: true })).toBe('checklist')
     expect(ongletDeLaPriorite({ ...aucune, pieces: true, relevesManquants: true })).toBe('checklist')
     expect(ongletDeLaPriorite(aucune)).toBe('checklist')
+  })
+})
+
+// nl-15#1 : « N pièces à valider » compte toutes les années et les pièces sans date ; Justificatifs s'ouvrait sur l'exercice par
+// défaut, où elles n'étaient pas. Le lien porte sa demande : le filtre « À valider », sur tous les exercices.
+describe('etatDuLienDeLaPriorite', () => {
+  it('la seule raison des pièces : la demande des pièces à valider ; sinon rien', () => {
+    expect(piecesAValiderDemandees(etatDuLienDeLaPriorite({ ...aucune, pieces: true }))).toBe(true)
+    expect(etatDuLienDeLaPriorite({ ...aucune, cotisations: true })).toBeUndefined()
+    expect(etatDuLienDeLaPriorite({ ...aucune, pieces: true, cotisations: true })).toBeUndefined()
+  })
+
+  it('un état de navigation quelconque ne se lit pas comme la demande', () => {
+    for (const e of [null, undefined, 'x', {}, { piecesAValider: 'oui' }, { arrivee: true }]) expect(piecesAValiderDemandees(e)).toBe(false)
   })
 })

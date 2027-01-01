@@ -13,6 +13,8 @@ const etat = {
   // null : aucun compte annoncé — force une lecture INCOMPLÈTE (tranche courte, pas de count).
   compteAnnonce: undefined as number | null | undefined,
   erreurDelete: null as { message: string } | null,
+  textesRetires: null as string[] | null,
+  sansCompte: false,
 }
 
 vi.mock('./supabase', () => ({
@@ -61,10 +63,13 @@ vi.mock('./supabase', () => ({
       }
       if (table === 'piece_textes_ocr') {
         return {
-          delete: () => ({
+          delete: (options?: { count?: string }) => ({
             in: (colonne: string, valeurs: string[]) => {
               etat.appels.push({ methode: 'delete', table, args: [colonne, valeurs] })
-              return Promise.resolve({ error: etat.erreurDelete })
+              // Le compte des lignes retirées que la base rend, s'il est demandé : par défaut, un texte par pièce lue.
+              return Promise.resolve(etat.erreurDelete
+                ? { error: etat.erreurDelete, count: null }
+                : { error: null, count: options?.count === 'exact' && !etat.sansCompte ? (etat.textesRetires ?? valeurs).length : null })
             },
           }),
         }
@@ -84,6 +89,8 @@ beforeEach(() => {
   etat.piecesSensibles = []
   etat.compteAnnonce = undefined
   etat.erreurDelete = null
+  etat.textesRetires = null
+  etat.sansCompte = false
 })
 
 describe('estExerciceCloture', () => {
@@ -118,6 +125,20 @@ describe('cloturerExercice', () => {
     const resultat = await cloturerExercice('d1', 2025)
     expect(resultat).toEqual({ dejaCloture: true, piecesPurgees: 1 })
     expect(etat.appels.some((a) => a.methode === 'insert')).toBe(false)
+  })
+
+  // nl-6#2 : le message compte les TEXTES retirés, jamais les pièces lues — une clôture rejouée ne dit pas avoir effacé un texte déjà
+  // purgé, ni celui d'une pièce saisie à la main qui n'en a jamais eu.
+  it('compte les pièces dont un texte est retiré, pas celles lues', async () => {
+    etat.clotureExistante = true
+    etat.piecesSensibles = [{ id: 'p1' }, { id: 'p2' }, { id: 'p3' }]
+    etat.textesRetires = ['p3']
+    expect(await cloturerExercice('d1', 2025)).toEqual({ dejaCloture: true, piecesPurgees: 1 })
+    etat.textesRetires = []
+    expect((await cloturerExercice('d1', 2025)).piecesPurgees).toBe(0)
+    // Un compte non rendu se dit tel, jamais zéro.
+    etat.sansCompte = true
+    expect((await cloturerExercice('d1', 2025)).piecesPurgees).toBeNull()
   })
 
   it('ne supprime rien quand aucune pièce sensible n\'existe pour cet exercice', async () => {
