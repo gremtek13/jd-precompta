@@ -242,3 +242,18 @@ describe('Filet du 01/01/2027 — dernierJourCouvertDeLaProjection : le premier 
     expect(dernierJourCouvertDeLaProjection('2027-03-20', 'tresorerie', comptes([PRINCIPAL, LIVRET], lignes, controles))).toBe('2027-03-10')
   })
 })
+
+// Filet du 01/01/2027 (relevé adverse des mutations survivantes, lot F09) : ce que les tests d'avant ne voyaient pas.
+describe('Filet du 01/01/2027 — une borne égale au jour même, un 28 février', () => {
+  // filet-estimation#3 : une borne au jour même n'est pas « bornée » (le commentaire de `projectionAnnuelle` : la convention du
+  // jour même reste le 30/360) — le 28 février vaut 58/30 mois, même couvert jusqu'à ce jour. 20 000 € × 12 × 30 / 58.
+  it('couvert jusqu’au 28/02/2027 et lu ce jour-là : 58/30 mois, le calcul d’hier, la borne dite', () => {
+    const fevrier = [piece({}), piece({ id: 'fev', date_piece: '2027-02-10', montant_ttc: 10_000 })]
+    const p = projeter(fevrier, [], '2027-02-28', '2027-02-28')
+    expect(p.moisEcoules).toBeCloseTo(58 / 30, 10)
+    expect(p.ca).toBe(20_000)
+    expect(p.caProjete).toBe(projeter(fevrier, [], '2027-02-28', null).caProjete)
+    expect(p.caProjete).toBeCloseTo(124_137.93, 2)
+    expect(p.couvertJusquAu).toBe('2027-02-28')
+  })
+})

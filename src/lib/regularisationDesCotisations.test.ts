@@ -401,3 +401,15 @@ describe('profession CIPAV : la retraite recouvrée par l’Urssaf', () => {
       .toBe(1200)
   })
 })
+
+// Filet du 01/01/2027 (relevé adverse des mutations survivantes, lot F09) : ce que les tests d'avant ne voyaient pas.
+describe('Filet du 01/01/2027 — une régularisation saisie seule, sans provisionnelle', () => {
+  // filet-cotisations-regul#4 : une régularisation de N décrite n'est pas un appel ; sans aucune provisionnelle comptée,
+  // l'appelé manque — jamais la régularisation entière (6 000 €) dite due.
+  it('seule la régularisation 2026 de l’Urssaf (900 €) : l’appelé manque, l’estimation se tait', () => {
+    const seule = [echeance({ echeance: '2027-10-05', montant_appele: 900, organisme: 'urssaf', annee_payee: 2026, nature: 'regularisation' })]
+    for (const aujourdhui of ['2027-02-15', '2027-11-01']) {
+      expect(manques({ echeances: seule, aujourdhui })).toEqual(['Aucune provisionnelle de l’Urssaf n’est saisie pour 2026 : l’appelé manque.'])
+    }
+  })
+})

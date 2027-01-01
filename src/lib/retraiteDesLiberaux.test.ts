@@ -516,3 +516,70 @@ describe('l’année du début qui précède l’affiliation à la CARPIMKO et �
     })
   })
 })
+
+// Filet du 01/01/2027 (relevé adverse des mutations survivantes, lot F09) : ce que les tests d'avant ne voyaient pas.
+describe('Filet du 01/01/2027 — les seuils des PCV de la CARCDSF et la fenêtre de la dispense de la CARMF', () => {
+  const estimee = (e: EntreeRetraite) => {
+    const r = estimerRetraite(e)
+    if (!r.disponible) throw new Error(r.motif)
+    return r.estimation
+  }
+  const praticien = (profession: 'chirurgien_dentiste' | 'sage_femme', revenuBrutSocial: number): EntreeRetraite => ({
+    annee: 2026, profession, remplacant: false, revenuBrutSocial, revenuProfessionnelPositif: true,
+    recettesBrutes: 80_000, honorairesConventionnes: 80_000, depassements: 0,
+    parametres: { tenus: true, debutActivite: '2015-01-01', acre: null, tauxDentiste: profession === 'chirurgien_dentiste' ? 0.35 : null },
+    cumulEmploiRetraite: null, dispenseDesDebuts: { tenue: false }, exonerationEnZonePrioritaire: { tenue: false },
+  })
+
+  // filet-retraite#1 : l'exonération des PCV se suppose demandée jusqu'au seuil COMPRIS (500 actes à 23 € pour le dentiste,
+  // 3 120 € pour la sage-femme), et plus au-delà.
+  it('le dentiste pile au seuil de 11 500 € : PCV exonérées ; un euro au-dessus, dues', () => {
+    // 15 541 € − round(26 % × 15 541 = 4 040,66) = 15 541 − 4 041 = 11 500 €.
+    const auSeuil = estimee(praticien('chirurgien_dentiste', 15_541))
+    expect(auSeuil.assiette).toBe(1_150_000)
+    expect(auSeuil.pcv).toBe(0)
+    expect(auSeuil.priseEnChargePcv).toBe(0)
+    expect(auSeuil.hypotheses).toContain('carcdsf-exoneration-des-pcv-supposee-demandee')
+    // 15 542 € − round(4 040,92) = 11 501 € : le forfait et 1,45 % de l'assiette, moins la prise en charge (2/3 du forfait et
+    // la moitié de la part proportionnelle).
+    const auDela = estimee(praticien('chirurgien_dentiste', 15_542))
+    expect(auDela.assiette).toBe(1_150_100)
+    // 2026 : forfait 4 990,80 € ; 1,45 % × 11 501 = 166,7645, au centime 166,76 ; prise en charge 3 327,20 + 83,38 = 3 410,58 ;
+    // PCV 4 990,80 + 166,76 − 3 410,58 = 1 746,98 €.
+    expect(auDela.priseEnChargePcv).toBe(341_058)
+    expect(auDela.pcv).toBe(174_698)
+    expect(auDela.hypotheses).not.toContain('carcdsf-exoneration-des-pcv-supposee-demandee')
+  })
+
+  it('la sage-femme pile au seuil de 3 120 € : PCV exonérées ; au-delà, 780 € moins 520 € pris en charge', () => {
+    // 4 216 € − round(26 % × 4 216 = 1 096,16) = 3 120 € ; 4 218 € − round(1 096,68) = 3 121 €.
+    const auSeuil = estimee(praticien('sage_femme', 4_216))
+    expect(auSeuil.assiette).toBe(312_000)
+    expect(auSeuil.pcv).toBe(0)
+    expect(auSeuil.priseEnChargePcv).toBe(0)
+    expect(auSeuil.hypotheses).toContain('carcdsf-exoneration-des-pcv-supposee-demandee')
+    const auDela = estimee(praticien('sage_femme', 4_218))
+    expect(auDela.assiette).toBe(312_100)
+    expect(auDela.pcv).toBe(26_000)
+    expect(auDela.priseEnChargePcv).toBe(52_000)
+    expect(auDela.hypotheses).not.toContain('carcdsf-exoneration-des-pcv-supposee-demandee')
+  })
+
+  // filet-retraite#2 : la case de la dispense ne se dit que dans la fenêtre, sa dernière année comprise, jamais au-delà.
+  it('la case de la dispense : muette hors de la fenêtre, dite jusqu’à sa dernière année comprise', () => {
+    const medecin = (debutActivite: string, annee: number, dispense: boolean | null): EntreeRetraite => ({
+      annee, profession: 'medecin_secteur_1', remplacant: false, revenuBrutSocial: 60_000, revenuProfessionnelPositif: true,
+      recettesBrutes: 80_000, honorairesConventionnes: 80_000, depassements: null,
+      parametres: { tenus: true, debutActivite, acre: false, tauxDentiste: null }, cumulEmploiRetraite: false,
+      dispenseDesDebuts: { tenue: true, dispense }, exonerationEnZonePrioritaire: { tenue: false },
+    })
+    // Installé depuis 2010 : hors de la fenêtre, rien ne se dit, la case nulle ou dite « oui ».
+    expect(estimee(medecin('2010-01-01', 2026, null)).hypotheses).toEqual([])
+    expect(estimee(medecin('2010-01-01', 2026, true)).hypotheses).toEqual([])
+    // Début au 15/11/2024 : affilié au 1er janvier 2025, la dernière année de la fenêtre est 2026.
+    expect(derniereAnneeDeLaDispense('2024-11-15')).toBe(2026)
+    expect(estimee(medecin('2024-11-15', 2026, null)).hypotheses).toEqual(['carmf-dispense-non-renseignee'])
+    // Début au 15/11/2023 : affilié en 2024, la dernière année est 2025.
+    expect(estimee(medecin('2023-11-15', 2025, true)).hypotheses).toEqual(['carmf-complementaire-dispense'])
+  })
+})

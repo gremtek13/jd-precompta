@@ -704,3 +704,17 @@ describe('les colonnes du paiement personnel sont obligatoires dans types.ts', (
     expect([echeance.paiement_personnel_le, ecriture.cotisation_id]).toEqual([undefined, undefined])
   })
 })
+
+// Filet du 01/01/2027 (relevé adverse des mutations survivantes, lot F09) : ce que les tests d'avant ne voyaient pas.
+describe('Filet du 01/01/2027 — ecritureDuPaiementPersonnel, un remboursement qui porte une part « autres impôts »', () => {
+  // filet-cotisations-gestes#3 : la part suit le sens de la charge — créditée sur un remboursement, comme le 646000.
+  it('un remboursement de 300 €, dont 30 € de CSG-CRDS et 10 € de part : 646000 et 637800 au crédit, le dirigeant au débit', () => {
+    // net = 300 − 30 = 270 ; la cotisation 270 − 10 = 260, la part 10 ; l'écriture s'équilibre : 260 + 10 = 270.
+    const lignes = ecritureDuPaiementPersonnel(cotisation({ montant_appele: -300, montant_csg_crds: 30, montant_autres_impots: 10 }), TRESORERIE)
+    expect(lignes.map(({ compte, sens, montant }) => [compte, sens, montant])).toEqual([
+      [COMPTE_COTISATIONS_EXPLOITANT, 'credit', 260],
+      ['637800', 'credit', 10],
+      [COMPTE_EXPLOITANT, 'debit', 270],
+    ])
+  })
+})

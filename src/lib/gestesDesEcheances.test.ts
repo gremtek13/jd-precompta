@@ -400,3 +400,41 @@ describe('exercicesDesEcheances', () => {
       .toMatch(/compte pourtant dans l’exercice ouvert du prélèvement du 05\/01\/2026/)
   })
 })
+
+// Filet du 01/01/2027 (relevé adverse des mutations survivantes, lot F09) : ce que les tests d'avant ne voyaient pas.
+describe('Filet du 01/01/2027 — « Modifier », les montants et la date d’une échéance', () => {
+  // filet-cotisations-gestes#1 : seule une date CHANGÉE vers un exercice figé se refuse. L'échéance du 31/12/2025 payée le
+  // 05/01/2026 (2025 validé) n'est pas figée : sa CSG-CRDS se corrige, et son écriture se réécrit au prélèvement.
+  it('l’échéance de décembre d’un exercice validé, payée en janvier : sa CSG-CRDS se corrige, la date inchangée', () => {
+    const dec = cotisation({ id: 'dec', echeance: '2025-12-31', montant_appele: 300, montant_csg_crds: 0 })
+    const ctx = contexte({ mouvements: { dec: ligne({ id: 'l1', cotisation_id: 'dec', date: '2026-01-05', montant: -300 }) } })
+    const j = jugerLaModification(dec, saisie(dec, { csg: '29,10' }), ctx)
+    expect(refusDe(j)).toBeNull()
+    if ('refus' in j) throw new Error('refusé')
+    expect(j.valeurs).toMatchObject({ echeance: '2025-12-31', montant_csg_crds: 29.1 })
+    // 300 − 29,10 = 270,90 au 646000, 29,10 au 108000, 300 au crédit de la banque.
+    expect(j.reecriture?.ecritures.map((e) => [e.compte, e.sens, e.montant]).sort()).toEqual([
+      ['108000', 'debit', 29.1], ['512000', 'credit', 300], ['646000', 'debit', 270.9],
+    ])
+  })
+
+  // filet-cotisations-gestes#2 : la base refuse au STRICT dépassement ; CSG-CRDS + part = montant s'accepte.
+  it('refusDesMontantsDeLEcheance : CSG-CRDS et part égales au montant, acceptées ; un centime de plus, refusé', () => {
+    const v = (o: Partial<CotisationDeclaree> = {}) => ({ montant_appele: 800, montant_verse: null, montant_csg_crds: null, ...o })
+    expect(refusDesMontantsDeLEcheance(v({ montant_appele: 116, montant_csg_crds: 0, montant_autres_impots: 116 }), 'tresorerie')).toBeNull()
+    expect(refusDesMontantsDeLEcheance(v({ montant_appele: 500, montant_csg_crds: 60, montant_autres_impots: 440 }), 'tresorerie')).toBeNull()
+    expect(refusDesMontantsDeLEcheance(v({ montant_appele: 500, montant_csg_crds: 60, montant_autres_impots: 440.01 }), 'tresorerie'))
+      .toBe(`La part « autres impôts » (${formatMoney(440.01)}), avec la CSG-CRDS, dépasse le montant de l’échéance (${formatMoney(500)}).`)
+    // En engagement, la part seule : 800 sur 800 passe.
+    expect(refusDesMontantsDeLEcheance(v({ montant_autres_impots: 800 }), 'engagement')).toBeNull()
+  })
+
+  // filet-cotisations-gestes#4 : une année d'avant l'an 2000 (une faute de frappe) se refuse ; l'an 2000 passe.
+  it('une date d’échéance avant l’an 2000 se refuse, le 01/01/2000 passe', () => {
+    const refus = { refus: { message: 'L’échéance est à renseigner : une date, à partir de l’an 2000.' } }
+    expect(lireLaSaisie(saisie(cotisation(), { echeance: '1999-12-31' }))).toEqual(refus)
+    expect(lireLaSaisie(saisie(cotisation(), { echeance: '0202-03-20' }))).toEqual(refus)
+    expect(lireLaSaisie(saisie(cotisation(), { echeance: '1926-03-20' }))).toEqual(refus)
+    expect(lireLaSaisie(saisie(cotisation(), { echeance: '2000-01-01' }))).toMatchObject({ valeurs: { echeance: '2000-01-01' } })
+  })
+})

@@ -605,3 +605,18 @@ describe('chargesParPostePourAnnee — les frais d’un mouvement d’encaisseme
     expect(() => chargesParPostePourAnnee([], [COMMUNE], new Set(), 2025, true, new Map(), 'tresorerie', [])).toThrow()
   })
 })
+
+// Filet du 01/01/2027 (relevé adverse des mutations survivantes, lot F09) : ce que les tests d'avant ne voyaient pas.
+describe('Filet du 01/01/2027 — une cotisation comptée au 1er janvier', () => {
+  // filet-estimation#4 : la période commence le 1er janvier COMPRIS ; l'année d'avant ne la reçoit pas.
+  it('une échéance du 01/01/2026 entre dans les cotisations de 2026, à date et projetées, jamais dans 2025', () => {
+    const j1 = aEcheance([cotisation({ id: 'j1', echeance: '2026-01-01', montant_appele: 300 })])
+    const totaux = (annee: number) => totauxPourAnnee([], j1, annee, false, new Map(), 'tresorerie', [], recettesFactureesVides(),
+      CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES)
+    expect(totaux(2026).cotis).toBe(300)
+    expect(totaux(2025).cotis).toBe(0)
+    const p = projectionAnnuelle([], j1, '2026-01-20', false, new Map(), 'tresorerie', [], recettesFactureesVides(),
+      CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, null)
+    expect(p.cotis).toBe(300)
+  })
+})

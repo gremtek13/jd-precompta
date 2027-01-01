@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { banquesDuDossier } from './banqueDuMouvement'
+import type { LectureDesComptes } from './importParCompte'
 import type { MouvementBancaire } from './affectationBanque'
 import { COMPTE_BANQUE, COMPTE_COTISATIONS_EXPLOITANT, COMPTE_EXPLOITANT, LIBELLES_COMPTES } from './comptes'
 import {
@@ -571,5 +572,52 @@ describe('avertissementRetraitEcheance — la confirmation nomme le mouvement qu
     expect(avertissementRetraitEcheance(null, false)).toBe(
       'Si un mouvement bancaire la paie, il redevient à traiter, et son écriture est retirée du brouillon.',
     )
+  })
+})
+
+// Filet du 01/01/2027 (relevé adverse des mutations survivantes, lot F09) : ce que les tests d'avant ne voyaient pas.
+describe('Filet du 01/01/2027 — cotisationsAEcrire et le paiement personnel', () => {
+  // Deux comptes, le second (S) au 512 propre 512200 depuis le 01/01/2026 : le cas de la répétition à deux comptes.
+  const DEUX_COMPTES: LectureDesComptes = { etat: 'lus', comptes: [
+    { id: 'P', libelle: 'Principal', principal: true, fin_d_identifiant: null, compte: null, compte_propre_depuis: null, ouvert_le: null, clos_le: null },
+    { id: 'S', libelle: 'Second', principal: false, fin_d_identifiant: null, compte: '512200', compte_propre_depuis: '2026-01-01', ouvert_le: null, clos_le: null },
+  ] }
+  const surS = (o: Partial<MouvementBancaire> = {}) => ({ ...rapproche(o), compte_bancaire_id: 'S' })
+
+  // filet-cotisations-regul#1 : l'écriture se recompose au 512 du compte du mouvement, jamais au 512 du rôle.
+  it('un prélèvement sur le second compte au 512 propre : à jour au 512200, à réécrire au 512000 ; comptes illisibles, pas jugé', () => {
+    // 500 = 451,50 au 646000 + 48,50 au 108000, la banque au crédit de 500.
+    const au512200 = ECRITE.map((e) => (e.compte === COMPTE_BANQUE ? { ...e, compte: '512200' } : e))
+    const deux = banquesDuDossier(DEUX_COMPTES, PLAN_PAR_DEFAUT)
+    expect(cotisationsAEcrire(au512200, [surS()], [cotisation()], 'tresorerie', null, PLAN_PAR_DEFAUT, deux)).toEqual([])
+    expect(cotisationsAEcrire(ECRITE, [surS()], [cotisation()], 'tresorerie', null, PLAN_PAR_DEFAUT, deux)
+      .map((r) => [r.ligne.id, r.cotisation.id])).toEqual([['l1', 'c1']])
+    // Drapeau baissé (`sans_objet`) : le jugement d'hier, au 512 du rôle.
+    const hier = banquesDuDossier({ etat: 'sans_objet' }, PLAN_PAR_DEFAUT)
+    expect(cotisationsAEcrire(au512200, [surS()], [cotisation()], 'tresorerie', null, PLAN_PAR_DEFAUT, hier)).toHaveLength(1)
+    expect(cotisationsAEcrire(ECRITE, [surS()], [cotisation()], 'tresorerie', null, PLAN_PAR_DEFAUT, hier)).toEqual([])
+    // Des comptes lus en partie : la banque du mouvement ne se sait pas, il n'est pas jugé (aucune écriture ne le fait rendre).
+    const illisibles = banquesDuDossier({ etat: 'illisible', motif: 'coupée' }, PLAN_PAR_DEFAUT)
+    expect(cotisationsAEcrire([], [surS()], [cotisation()], 'tresorerie', null, PLAN_PAR_DEFAUT, illisibles)).toEqual([])
+  })
+
+  // filet-cotisations-regul#2 : l'écriture exacte compte ses lignes ; une ligne PROPRE en trop n'est plus l'écriture attendue.
+  it('une ligne propre de plus que l’écriture attendue : l’écriture n’est plus à jour', () => {
+    const sansObjet = banquesDuDossier({ etat: 'sans_objet' }, PLAN_PAR_DEFAUT)
+    expect(cotisationsAEcrire(ECRITE, [rapproche()], [cotisation()], 'tresorerie', null, PLAN_PAR_DEFAUT, sansObjet)).toEqual([])
+    const enTrop = [...ECRITE, ecriture({ id: 'e4', compte: COMPTE_COTISATIONS_EXPLOITANT, sens: 'debit', montant: 451.5 })]
+    expect(cotisationsAEcrire(enTrop, [rapproche()], [cotisation()], 'tresorerie', null, PLAN_PAR_DEFAUT, sansObjet)).toHaveLength(1)
+  })
+
+  // filet-cotisations-regul#3 : la base refuse au STRICT dépassement ; l'égalité CSG-CRDS + part = montant s'accepte.
+  it('le paiement personnel d’une échéance toute de CFP et de CURPS, ou à l’égalité exacte, n’est pas refusé', () => {
+    expect(refusMontantsDuPaiementPersonnel(cotisation({ montant_appele: 116, montant_csg_crds: null, montant_autres_impots: 116 }), 'tresorerie')).toBeNull()
+    // 48,50 + 451,50 = 500 : accepté ; un centime de plus, refusé.
+    expect(refusMontantsDuPaiementPersonnel(cotisation({ montant_autres_impots: 451.5 }), 'tresorerie')).toBeNull()
+    expect(refusMontantsDuPaiementPersonnel(cotisation({ montant_autres_impots: 451.51 }), 'tresorerie')?.cle).toBe('csg_part_depasse')
+    const [c] = cotisationsComptees([cotisation({
+      echeance: '2026-11-05', montant_appele: 116, montant_csg_crds: null, montant_autres_impots: 116, paiement_personnel_le: '2026-11-20',
+    })], [], 'tresorerie')
+    expect(c).toMatchObject({ date: '2026-11-20', paiementPersonnel: '2026-11-20', montant: 116, autresImpots: 116, refus: null })
   })
 })
