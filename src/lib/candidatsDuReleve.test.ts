@@ -552,3 +552,48 @@ describe('la fiche : les candidats en tête d’un crédit libre ; l’ordre et 
     expect(h.complement.rattachables.map((x) => [x.id, x.clientCite])).toEqual([['cpb', false], ['cpa', false]])
   })
 })
+
+// FILET DU 01/01/2027 (relevé adverse des mutations survivantes) : la fiche d'un crédit associé à l'assurance maladie, et le
+// départage par le client cité quand il n'est pas aussi le plus proche du débit.
+describe('Filet du 01/01/2027 — mouvementsDesVentes', () => {
+  it('la fiche d’un crédit associé ne propose aucune vente ; des associations illisibles non plus ; un crédit libre, si (filet-ventes-mouvements#1)', () => {
+    const m = mouvement({ id: 'm', montant: 600 })
+    const s = sources([m])
+    const fiche = (associes: ReadonlySet<string> | null) => {
+      const g = gestesDuCredit(ventesDuReleve(true, D, lue(s), ACCES), lue(s), m, [], PLAN_PAR_DEFAUT, associes)
+      if (g.etat !== 'libre') throw new Error(g.etat)
+      return g.complement.proposes.map((x) => x.id)
+    }
+    expect(fiche(new Set(['m']))).toEqual([])
+    expect(fiche(null)).toEqual([])
+    // Témoin : sans association, la facture F2026-0014 de 600 € que le crédit solde se propose en tête.
+    expect(fiche(new Set())).toEqual(['f1'])
+  })
+
+  it('sur un débit, le client cité passe devant une contre-passation plus proche en jours (filet-ventes-mouvements#2)', () => {
+    // Deux contre-passations de 300 € sans mouvement, au même écart de montant : cpb (Librairie Rocher, citée, le 19/03, à
+    // 6 jours du débit) et cpa (SARL Horizon, le 21/03, à 4 jours). Le client cité l'emporte sur la proximité.
+    const credit = mouvement({ id: 'm-credit', montant: 75, libelle: 'VIR CPAM' })
+    const encaissements = [
+      encaissement({ id: 'o1', facture_id: 'f1', montant: 300 }),
+      encaissement({ id: 'o3', facture_id: 'f3', montant: 300 }),
+      encaissement({ id: 'cpa', facture_id: 'f1', montant: -300, annule_id: 'o1', date_encaissement: '2026-03-21' }),
+      encaissement({ id: 'cpb', facture_id: 'f3', montant: -300, annule_id: 'o3', date_encaissement: '2026-03-19' }),
+    ]
+    const d = mouvement({ id: 'd', montant: -300, date: '2026-03-25', libelle: 'IMPAYE LIBRAIRIE ROCHER' })
+    const s = { ...sources([credit, d], encaissements), declarations: [] }
+    const g = gestesDuDebit(ventesDuReleve(true, D, lue(s), ACCES), { dossierId: D, etat: 'lue', sources: s }, d, [], PLAN_PAR_DEFAUT, '2026-04-01')
+    if (g.etat !== 'libre') throw new Error(g.etat)
+    expect(g.complement.rattachables.map((x) => [x.id, x.clientCite])).toEqual([['cpb', true], ['cpa', false]])
+
+    // La liste « Encaissement à contre-passer » suit le même ordre : o3 (Librairie Rocher, le 19/03) avant o1 (le 21/03).
+    const e = [
+      encaissement({ id: 'o1', facture_id: 'f1', montant: 300, date_encaissement: '2026-03-21' }),
+      encaissement({ id: 'o3', facture_id: 'f3', montant: 300, date_encaissement: '2026-03-19' }),
+    ]
+    const t = { ...sources([credit, d], e), declarations: [] }
+    const h = gestesDuDebit(ventesDuReleve(true, D, lue(t), ACCES), { dossierId: D, etat: 'lue', sources: t }, d, [], PLAN_PAR_DEFAUT, '2026-04-01')
+    if (h.etat !== 'libre') throw new Error(h.etat)
+    expect(h.complement.aContrePasser.map((x) => x.id)).toEqual(['o3', 'o1'])
+  })
+})

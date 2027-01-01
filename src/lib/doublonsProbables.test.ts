@@ -180,3 +180,33 @@ describe('la tenue à 500 pièces', () => {
     expect(parCalcul).toBeLessThan(50)
   })
 })
+
+// FILET DU 01/01/2027 (relevé adverse des mutations survivantes) : des cas où l'ordre des identifiants contredit celui des dates,
+// un écart à cheval sur la fin d'un mois court, et deux avoirs. Même fournisseur, dossier exonéré (le TTC retenu), paiements non lus.
+describe('Filet du 01/01/2027 — doublonsProbables', () => {
+  it('le rang se juge dans l’ordre des dates, jamais dans celui des identifiants (filet-pieces#1)', () => {
+    // 'a' après 'b' de 18 jours : au-delà des sept jours, aucune paire.
+    expect(doublonsProbables([piece({ id: 'a', date_piece: '2025-05-20' }), piece({ id: 'b', date_piece: '2025-05-02' })], false, null).paires).toEqual([])
+    // a (02/05), c (05/05), b (20/05) : la seule paire est a-c, à 3 jours ; b est à 15 jours de c et à 18 de a.
+    const r = doublonsProbables([
+      piece({ id: 'a', date_piece: '2025-05-02' }), piece({ id: 'b', date_piece: '2025-05-20' }), piece({ id: 'c', date_piece: '2025-05-05' }),
+    ], false, null)
+    expect(ids(r)).toEqual([['a', 'c']])
+    expect(r.paires[0].jours).toBe(3)
+  })
+
+  it('un écart par-dessus la fin de février se compte sur les 28 jours de février 2025 (filet-pieces#2)', () => {
+    // Du 25/02 au 03/03/2025 : 3 jours jusqu'au 28/02, puis 3 → 6 jours, une paire.
+    const a = piece({ id: 'a', date_piece: '2025-02-25' })
+    const b = piece({ id: 'b', date_piece: '2025-03-03' })
+    expect(doublonsProbables([a, b], false, null).paires).toEqual([{ a, b, montant: 86.4, jours: 6, fournisseurLu: true }])
+    // Du 28/01 au 05/02/2025 : 3 jours jusqu'au 31/01, puis 5 → 8 jours, aucune paire.
+    expect(doublonsProbables([piece({ id: 'a', date_piece: '2025-01-28' }), piece({ id: 'b', date_piece: '2025-02-05' })], false, null).paires).toEqual([])
+  })
+
+  it('deux avoirs de même montant se rapprochent comme deux achats (filet-pieces#3)', () => {
+    const x = piece({ id: 'x', montant_ttc: -60, date_piece: '2025-05-02' })
+    const y = piece({ id: 'y', montant_ttc: -60, date_piece: '2025-05-03' })
+    expect(doublonsProbables([x, y], false, null).paires).toEqual([{ a: x, b: y, montant: -60, jours: 1, fournisseurLu: true }])
+  })
+})

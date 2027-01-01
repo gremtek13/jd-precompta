@@ -15,6 +15,8 @@ const etat = {
   appels: 0,
   enCours: 0,
   maxEnCours: 0,
+  cotations: [] as { date: string; taux: number }[],
+  datesDuTaux: [] as string[],
 }
 const inserees: { table: string; ligne: Record<string, unknown> }[] = []
 
@@ -29,6 +31,20 @@ vi.mock('./caseDossier', async (importOriginal) => ({
 vi.mock('./supabase', () => ({
   supabase: {
     from: (table: string) => ({
+      // Le cache des taux de change (lib/tauxChange.ts), seule lecture d'un dépôt en devise : il retient la borne haute demandée,
+      // la date dont le taux se lit (filet du 01/01/2027, filet-depot#3), et rend la cotation posée par le cas.
+      select: () => {
+        const chaine: Record<string, unknown> = {}
+        Object.assign(chaine, {
+          eq: () => chaine,
+          gte: () => chaine,
+          lte: (_colonne: string, date: string) => {
+            etat.datesDuTaux.push(date)
+            return Promise.resolve({ data: etat.cotations, error: null })
+          },
+        })
+        return chaine
+      },
       upsert: () => Promise.resolve({ error: null }),
       insert: (ligne: Record<string, unknown>) => {
         inserees.push({ table, ligne })
@@ -36,6 +52,8 @@ vi.mock('./supabase', () => ({
       },
     }),
     auth: { getUser: () => Promise.resolve({ data: { user: { id: 'u1' } } }) },
+    // La BCE jamais jointe : un cache qui ne suffit pas rend « pas de taux », jamais un appel réel.
+    functions: { invoke: () => Promise.resolve({ data: null, error: { message: 'hors du test' } }) },
     storage: { from: () => ({ upload: () => Promise.resolve({ error: null }), remove: () => Promise.resolve({ error: null }) }) },
   },
 }))
@@ -79,6 +97,8 @@ beforeEach(() => {
   etat.appels = 0
   etat.enCours = 0
   etat.maxEnCours = 0
+  etat.cotations = []
+  etat.datesDuTaux.length = 0
   etat.extraction ={ classification: 'facture', date_piece: '2025-03-10', tiers: 'PHARMACIE DU PORT', montant_ttc: 38.4, confiance: 'haute' }
 })
 
@@ -245,5 +265,56 @@ describe('D6 — le dépôt du praticien lit au plus trois fichiers à la fois',
     expect(etat.maxEnCours).toBe(3)
     expect([...a, ...b].filter((r) => r.statut === 'doublon')).toHaveLength(1)
     expect(inserees.filter((i) => i.table === 'pieces')).toHaveLength(5)
+  })
+})
+
+// FILET DU 01/01/2027 — CE QUE LES DEUX DÉPÔTS ÉCRIVENT, LU SUR LA LIGNE ENTIÈRE (relevé adverse des mutations survivantes).
+describe('Filet du 01/01/2027 — le dépôt d’une pièce en devise lit le taux à la date de la pièce (lib/depot.ts)', () => {
+  // filet-depot#3 : 120 USD facturés le 10/03/2026, la BCE à 1,085 ce jour-là → 120 / 1,085 = 110,599… → 110,60 € TTC. Sans la
+  // date passée, le taux se lirait au jour de Paris du dépôt, jamais au 10/03/2026.
+  const enDollars = { classification: 'facture', date_piece: '2026-03-10', tiers: 'AMAZON US', montant_ttc: 120, devise: 'USD', confiance: 'haute' }
+
+  it('client (« Mes pièces ») : le taux du 10/03/2026 demandé, la pièce convertie à 110,60 €', async () => {
+    etat.extraction = enDollars
+    etat.cotations = [{ date: '2026-03-10', taux: 1.085 }]
+    expect((await deposerFichier('d1', pdf('abonnement.pdf'), new Set())).statut).toBe('ok')
+    expect(etat.datesDuTaux).toEqual(['2026-03-10'])
+    expect(pieceEcrite()).toMatchObject({ devise: 'USD', montant_devise: 120, taux_change: 1.085, montant_ttc: 110.6, conversion_source: 'bce' })
+  })
+
+  it('cabinet (Justificatifs) : la même date demandée, la même conversion', async () => {
+    etat.extraction = enDollars
+    etat.cotations = [{ date: '2026-03-10', taux: 1.085 }]
+    const r = await importerFichierDossier({ dossierId: 'd1', file: pdf('abonnement.pdf'), sousDossierId: null, hashsConnus: new Set(), userId: 'u1' })
+    expect(r.statut).toBe('ok')
+    expect(etat.datesDuTaux).toEqual(['2026-03-10'])
+    expect(pieceEcrite()).toMatchObject({ devise: 'USD', montant_devise: 120, taux_change: 1.085, montant_ttc: 110.6, conversion_source: 'bce' })
+  })
+})
+
+describe('Filet du 01/01/2027 — ce que l’import du cabinet écrit sur la ligne (lib/importFichiers.ts)', () => {
+  const importer = (file: File, sousDossierId: string | null = null) =>
+    importerFichierDossier({ dossierId: 'd1', file, sousDossierId, hashsConnus: new Set(), userId: 'u1' })
+  const documentEcrit = (rang = 0) => inserees.filter((i) => i.table === 'documents_divers')[rang].ligne
+
+  // filet-depot#1 : rien n'entre validé d'office. Le ticket de 38,40 € arrive « à valider », lu ou non lu.
+  it('la pièce importée arrive « à valider », de l’auteur de l’import, lue comme non lue', async () => {
+    expect((await importer(pdf('ticket.pdf'))).statut).toBe('ok')
+    expect(pieceEcrite()).toMatchObject({ statut: 'a_valider', type_piece: 'achat', uploaded_by: 'u1', montant_ttc: 38.4 })
+    etat.extractionLeve = 'Rate exceeded'
+    expect((await importer(pdf('ticket-2.pdf'))).statut).toBe('ok')
+    expect(pieceEcrite(1)).toMatchObject({ statut: 'a_valider', type_piece: 'achat', uploaded_by: 'u1', montant_ttc: null })
+  })
+
+  // filet-depot#4 : le sous-dossier choisi se garde sur la pièce, sur le document rangé par la lecture, et sur le relevé CSV.
+  it('le sous-dossier choisi se garde sur chaque ligne écrite', async () => {
+    expect((await importer(pdf('f.pdf'), 'sd-1')).statut).toBe('ok')
+    expect(pieceEcrite()).toMatchObject({ sous_dossier_id: 'sd-1' })
+    etat.extraction = { classification: 'attestation', confiance: 'haute' }
+    expect((await importer(pdf('attestation.pdf'), 'sd-1')).statut).toBe('ok')
+    expect(documentEcrit()).toMatchObject({ categorie: 'attestation', sous_dossier_id: 'sd-1' })
+    const csv = new File(['Date;Libellé;Montant\n10/03/2025;PHARMACIE;-38,40\n'], 'releve.csv', { type: 'text/csv' })
+    expect((await importer(csv, 'sd-2')).statut).toBe('ok')
+    expect(documentEcrit(1)).toMatchObject({ categorie: 'releve_bancaire', sous_dossier_id: 'sd-2' })
   })
 })

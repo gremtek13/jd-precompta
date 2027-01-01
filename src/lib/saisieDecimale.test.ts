@@ -132,3 +132,15 @@ describe('lireLesCentimes — un montant saisi compté en centimes exacts, sur s
     expect(() => lireLesCentimes('1', PRIX_SIGNE)).toThrow()
   })
 })
+
+// FILET DU 01/01/2027 (relevé adverse des mutations survivantes, filet-socle#4) : un séparateur seul n'est pas un zéro.
+describe('Filet du 01/01/2027 — un séparateur seul se refuse, jamais un zéro à la place', () => {
+  it('« , », « . » et « , € » se refusent sous chaque règle de montant, et en centimes', () => {
+    for (const regles of [MONTANT_SIGNE, MONTANT_POSITIF, PRIX_SIGNE]) {
+      for (const saisie of [',', '.', ' , € ']) {
+        expect(lireLaSaisie(saisie, regles), `${JSON.stringify(saisie)}`).toMatchObject({ etat: 'refusee', raison: expect.stringContaining('n’est pas un nombre') })
+      }
+    }
+    expect(lireLesCentimes(',', MONTANT_SIGNE).etat).toBe('refusee')
+  })
+})
