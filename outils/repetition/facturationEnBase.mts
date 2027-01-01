@@ -295,7 +295,7 @@ async function avoir(cle: string, quoi: string, k: CleDossier, espace: 'cabinet'
   const factures = facturesDuDossier(DOS[k])
   const refus = refusAvoir(origine as never, date, lignes as never, credite, null)
     ?? refusDesRemises(lignes, { avoir: false, chaineDUnDevis: false, reprise: false })
-    ?? refusDeLaMentionTvaDeLAvoir(statutQueLAvoirFige(origine as never, { statut_tva: STATUTS[k].statut, article_exoneration: STATUTS[k].article }), mentions)?.message 
+    ?? refusDeLaMentionTvaDeLAvoir(statutQueLAvoirFige(origine as never, { statut_tva: STATUTS[k].statut, article_exoneration: STATUTS[k].article }), mentions, null)?.message 
     ?? refusDeLaDateDEmission({ type: 'avoir', dateEmission: date, aujourdhui: AUJ, factures, espace, modeles: espace === 'cabinet' ? [] : null })?.message 
     ?? chronologieDuDossierAvantLeClic({ espace, dateEmission: date, factures })?.message ?? null
   return geste(cle, `[${k}, ${espace}] ${quoi}`, refus, async () => (await creerAvoir(DOS[k], origineId, { dateEmission: date, motif: 'Avoir fictif', mentionsLegales: mentions, lignes: lignes as never })).numero ?? '')

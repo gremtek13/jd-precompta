@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   OPTIONS_DES_REGIMES, SAISIE_INTERNATIONALE_VIDE, ceQueLaFactureInternationaleImprime, champsInternationaux,
   confirmationInternationale, horsTvaQuiPart, internationaleOuverte, internationaleQuiPart, jugementInternational,
-  mentionDuRegimeDite, numeroDeTvaOuvert, saisieInternationaleLue, type InternationaleAJuger,
+  mentionDuRegimeDite, numeroDeTvaOuvert, refusDeLaMentionDuDossierDeLAvoir, regimeQueLAvoirReprend, saisieInternationaleLue,
+  type InternationaleAJuger,
 } from './factureInternationaleVue'
 import { MENTIONS_DES_REGIMES, REFUS_DE_LA_FACTURE_INTERNATIONALE, REFUS_DE_LA_MENTION_DU_DOSSIER, REGIMES_INTERNATIONAUX } from './factureInternationale'
 import { MENTION_FRANCHISE } from './statutTva'
@@ -21,7 +22,7 @@ afterEach(() => { drapeau.leve = true })
 const AUTOLIQUIDATION = { pays: ' de', numeroTva: 'de 123 456 789', regime: 'autoliquidation_ue' as const }
 const aJuger = (o: Partial<InternationaleAJuger> = {}): InternationaleAJuger => ({
   qp: internationaleQuiPart(AUTOLIQUIDATION, 'etranger'), typeClient: 'etranger', nature: 'services', statutTva: 'redevable',
-  numeroTvaDuVendeur: 'FR40123456824', montantTva: 0, tauxDesLignes: [0], mentionDuDossier: null, mentionsLegales: '', ...o,
+  numeroTvaAttribue: false, numeroTvaDuVendeur: 'FR40123456824', montantTva: 0, tauxDesLignes: [0], mentionDuDossier: null, mentionsLegales: '', ...o,
 })
 
 describe('la saisie telle qu’elle part', () => {
@@ -85,6 +86,26 @@ describe('les refus, dits avant le clic, aux mots du module', () => {
     drapeau.leve = false
     expect(jugementInternational(aJuger({ qp: { pays: 'F1', numeroTva: null, regime: null } })))
       .toEqual({ refusDeLEnregistrement: null, refusDeLaValidation: null })
+  })
+})
+
+describe('l’avoir : le régime repris de sa facture, la mention du dossier refusée hors de la TVA française (prep-e7a#1)', () => {
+  const franchise = { statutTva: 'franchise' as const, articleExoneration: null }
+  it('le régime repris, drapeau levé seulement', () => {
+    expect(regimeQueLAvoirReprend({ regime_international: 'autoliquidation_ue' })).toBe('autoliquidation_ue')
+    expect(regimeQueLAvoirReprend({})).toBeNull()
+    drapeau.leve = false
+    expect(regimeQueLAvoirReprend({ regime_international: 'autoliquidation_ue' })).toBeNull()
+  })
+
+  it('la mention du dossier portée par l’avoir d’une autoliquidation : refusée sous les mots de la base ; absente, rien', () => {
+    expect(refusDeLaMentionDuDossierDeLAvoir(franchise, 'autoliquidation_ue', `Avoir.\n${MENTION_FRANCHISE}`))
+      .toBe(REFUS_DE_LA_MENTION_DU_DOSSIER.replace('%', MENTION_FRANCHISE).replace('%', 'une autoliquidation par le client'))
+    expect(refusDeLaMentionDuDossierDeLAvoir(franchise, 'autoliquidation_ue', 'Avoir.')).toBeNull()
+    expect(refusDeLaMentionDuDossierDeLAvoir(franchise, 'taxable_en_france', MENTION_FRANCHISE)).toBeNull()
+    expect(refusDeLaMentionDuDossierDeLAvoir(null, 'autoliquidation_ue', MENTION_FRANCHISE)).toBeNull()
+    drapeau.leve = false
+    expect(refusDeLaMentionDuDossierDeLAvoir(franchise, 'autoliquidation_ue', MENTION_FRANCHISE)).toBeNull()
   })
 })
 

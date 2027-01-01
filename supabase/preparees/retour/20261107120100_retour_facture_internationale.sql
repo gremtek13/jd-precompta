@@ -7,8 +7,14 @@
 -- 20261102112003_facture_dates_centimes_mention_tva), au caractère près ; leurs droits restent ceux d'hier. Sa garde de
 -- tête vérifie d'abord qu'elles sont celles que la migration a posées, à leurs empreintes : une migration d'après qui les
 -- aurait reprises perdrait son texte sous celui de l'export, et le retour se refuse.
+-- Il NE SE JOUE PAS tant qu'une facture VALIDÉE porte l'une des trois colonnes (prep-e7a#2, comme le retour de la n° 44) :
+-- elle les a figées, et le retrait des colonnes effacerait le numéro de TVA de son client (CGI, ann. II, art. 242 nonies A,
+-- I, 3° et 4°) et le régime d'où elle tire sa mention de TVA (I, 13°), sans qu'aucune garde de ligne le voie — une facture
+-- d'un redevable à 0 % qui ne dirait plus pourquoi. La garde de tête le refuse ; un brouillon se vide à l'écran d'abord.
 
 do $garde$
+declare
+  v_n bigint;
 begin
   if not exists (select 1 from information_schema.columns c
                   where c.table_schema = 'public' and c.table_name = 'factures_emises' and c.column_name = 'regime_international') then
@@ -17,8 +23,13 @@ begin
   if (select md5(p.prosrc) from pg_proc p
        where p.oid = to_regprocedure('public.enregistrer_facture(uuid, uuid, jsonb, jsonb, boolean)')) is distinct from '179fe55dde933acb7369f921640319ff'
      or (select md5(p.prosrc) from pg_proc p
-          where p.oid = to_regprocedure('public.garder_factures_validees()')) is distinct from '7d955795243745ab03e4e2bd152c9ed4' then
+          where p.oid = to_regprocedure('public.garder_factures_validees()')) is distinct from '64c17a12ea668e85fb4e79fc50b7b0c5' then
     raise exception 'enregistrer_facture ou garder_factures_validees n''est plus celle que la migration facture_internationale a posée (ses empreintes) : une migration d''après l''a reprise, et ce retour effacerait son texte sous celui de l''export. Le relire contre la base avant de le coller.';
+  end if;
+  select count(*) into v_n from public.factures_emises f
+   where f.statut = 'validee' and num_nonnulls(f.client_pays, f.client_numero_tva, f.regime_international) > 0;
+  if v_n > 0 then
+    raise exception 'Le retour de facture_internationale ne se joue pas : des factures validées portent le pays, le numéro de TVA ou le régime de l''opération de leur client (%), que le retrait des colonnes effacerait.', v_n;
   end if;
 end
 $garde$;

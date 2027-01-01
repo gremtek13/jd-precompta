@@ -967,6 +967,7 @@ export default function FactureFormModal(props: Props) {
   // lib/factureInternationale.ts. Le numéro du vendeur est celui que la validation figera, lu du jugement des mentions.
   const jugementInter = jugementInternational({
     qp, typeClient: entete.type_client, nature: entete.nature_operation, statutTva,
+    numeroTvaAttribue: jugementMentions?.mentions?.numero_tva_attribue ?? null,
     numeroTvaDuVendeur: jugementMentions?.mentions ? jugementMentions.mentions.numero_tva_imprime ?? null : undefined,
     montantTva: entete.montant_tva, tauxDesLignes: lignesValides.map((l) => l.taux_tva),
     mentionDuDossier: mentionTva(statutTva, articleExoneration), mentionsLegales,

@@ -6,7 +6,7 @@ import { fichiersDuSchema, fichiersPrepares, indiceSql } from '../test/schema'
 import {
   ETATS_MEMBRES, FACTURE_INTERNATIONALE_EXPORTEE, FORME_DU_NUMERO_DE_TVA, FORME_DU_PAYS, LIBELLES_DES_REGIMES,
   MENTIONS_DES_REGIMES, PAYS_ATTRIBUES, PAYS_QUI_NE_SONT_PAS_ETRANGERS, REFUS_DE_LA_FACTURE_INTERNATIONALE as R,
-  REFUS_DE_LA_MENTION_DU_DOSSIER, REGIMES_INTERNATIONAUX, categorieEreporting, categorieTvaDuRegime, mentionDuDossierExigee,
+  REFUS_DE_LA_MENTION_DU_DOSSIER, REGIMES_INTERNATIONAUX, REMEDES_DU_NUMERO_DU_VENDEUR, categorieEreporting, categorieTvaDuRegime, mentionDuDossierExigee,
   mentionDuRegime, refusDeLaFactureInternationale, refusDeLaForme, refusDeLaMentionDuDossier, type SaisieInternationale,
 } from './factureInternationale'
 import { MENTION_FRANCHISE } from './statutTva'
@@ -97,6 +97,14 @@ describe('la migration facture_internationale, confrontée à l’export', () =>
     expect(RETOUR.indexOf('do $garde$')).toBeLessThan(indiceSql(RETOUR, 'drop column'))
   })
 
+  it('le retour ne se joue pas tant qu’une facture VALIDÉE porte l’une des trois colonnes (prep-e7a#2)', () => {
+    const garde = RETOUR.slice(RETOUR.indexOf('do $garde$'), RETOUR.indexOf('$garde$;'))
+    const compte = garde.indexOf("where f.statut = 'validee' and num_nonnulls(f.client_pays, f.client_numero_tva, f.regime_international) > 0;")
+    expect(compte).toBeGreaterThan(garde.indexOf("to_regprocedure('public.garder_factures_validees()')"))
+    expect(garde.slice(compte)).toMatch(/if v_n > 0 then\n {4}raise exception 'Le retour de facture_internationale ne se joue pas : des factures validées portent/)
+    expect(RETOUR.slice(0, RETOUR.indexOf('do $garde$'))).toContain('Il NE SE JOUE PAS tant qu\'une facture VALIDÉE porte l\'une des trois colonnes')
+  })
+
   it('le retour reprend les deux fonctions de l’export au caractère près, puis retire les trois colonnes', () => {
     expect(fonction(RETOUR, 'enregistrer_facture').definition).toBe(EXPORT_EF.definition)
     expect(fonction(RETOUR, 'garder_factures_validees').definition).toBe(EXPORT_GARDE.definition)
@@ -111,7 +119,14 @@ describe('la migration facture_internationale, confrontée à l’export', () =>
     expect(R[6]).toContain(`le régime d'${LIBELLES_DES_REGIMES.taxable_en_france}`)
     expect(R[6]).toContain(`« ${MENTION_FRANCHISE} »`)
     expect(BLOC).toContain("if new.regime_international = 'livraison_intracommunautaire' and new.statut_tva = 'franchise' then")
-    expect(BLOC).toContain("case new.regime_international when 'autoliquidation_ue' then 'En franchise ou exonéré' else 'Exonéré' end")
+    // Le remède du numéro du vendeur suit sa cause (prep-e7a#3), dans l'ordre du `case` de la garde et sous les mots du module.
+    const cas = BLOC.slice(BLOC.indexOf('ce dossier n'), BLOC.indexOf('end', BLOC.indexOf('v_regime_lu, case', BLOC.indexOf('ce dossier n'))))
+    expect([...cas.matchAll(/when (.*) then '((?:[^']|'')*)'/g)].map((m) => [m[1], m[2].replace(/''/g, "'")])).toEqual([
+      ['new.statut_tva is null', REMEDES_DU_NUMERO_DU_VENDEUR.statutAPreciser],
+      ["new.statut_tva = 'franchise' and new.numero_tva_attribue is not true", REMEDES_DU_NUMERO_DU_VENDEUR.franchise],
+      ["new.statut_tva = 'exonere' and new.numero_tva_attribue is not true", REMEDES_DU_NUMERO_DU_VENDEUR.exonere],
+    ])
+    expect(cas).toContain(`else '${REMEDES_DU_NUMERO_DU_VENDEUR.siret.replace(/'/g, "''")}'`)
     // La facture et l'avoir : le bloc ne regarde plus le type.
     expect(BLOC).toContain('      if num_nonnulls(new.client_pays, new.client_numero_tva, new.regime_international) > 0 then')
     expect(BLOC).not.toMatch(/new\.type\b/)
@@ -159,10 +174,12 @@ describe('la migration facture_internationale, confrontée à l’export', () =>
 describe('le module redit la garde : les cas de l’essai, tels que la base y a répondu', () => {
   const BASE: SaisieInternationale = {
     typeClient: 'etranger', pays: 'DE', numeroTva: 'DE123456789', regime: 'autoliquidation_ue', nature: 'services',
-    statutTva: 'redevable', numeroTvaDuVendeur: 'FR32123456782', montantTva: 0, tauxDesLignes: [0],
+    statutTva: 'redevable', numeroTvaAttribue: false, numeroTvaDuVendeur: 'FR32123456782', montantTva: 0, tauxDesLignes: [0],
   }
   const lu = 'La facture porte une autoliquidation par le client'
-  const vendeur = (regime: string, conseil: string) => `La facture porte ${regime}, qui exige le numéro de TVA du vendeur (CGI, ann. II, art. 242 nonies A, I, 3° et 4°) : ce dossier n'en imprime aucun. ${conseil}, le cabinet coche le numéro attribué (CGI, art. 286 ter) ; un statut de TVA à préciser se précise.`
+  const vendeur = (regime: string, remede: string) => `La facture porte ${regime}, qui exige le numéro de TVA du vendeur (CGI, ann. II, art. 242 nonies A, I, 3° et 4°) : ce dossier n'en imprime aucun. ${remede}`
+  const COCHER = ', le cabinet coche le numéro attribué (CGI, art. 286 ter).'
+  const SIRET = "Le SIRET de l'émetteur manque ou ne se lit pas (neuf ou quatorze chiffres, le SIREN à sa clé) : le cabinet renseigne celui du dossier."
   const LIVRAISON = { regime: 'livraison_intracommunautaire', nature: 'biens' } as const
   const CAS: [string, Partial<SaisieInternationale>, string | null][] = [
     ['30', {}, null],
@@ -185,8 +202,14 @@ describe('le module redit la garde : les cas de l’essai, tels que la base y a 
     ['44', { pays: 'GR', numeroTva: 'GR123456789' }, 'Le numéro de TVA du client, « GR123456789 », commence par le code de son pays, « EL » (norme EN 16931, règle BR-CO-09).'],
     ['M44', { pays: 'GR', numeroTva: 'EL123456789' }, null],
     ['45', { numeroTva: 'DE1234567890123' }, "Le numéro de TVA d'un client de l'Union tient en deux lettres suivies de deux à douze chiffres ou lettres : « DE1234567890123 » n'en a pas la forme."],
-    ['46', { statutTva: 'franchise', numeroTvaDuVendeur: null }, vendeur('une autoliquidation par le client', 'En franchise ou exonéré')],
-    ['46b', { ...LIVRAISON, statutTva: 'exonere', numeroTvaDuVendeur: null }, vendeur('une livraison intracommunautaire', 'Exonéré')],
+    ['46', { statutTva: 'franchise', numeroTvaDuVendeur: null }, vendeur('une autoliquidation par le client', `En franchise${COCHER}`)],
+    ['46b', { ...LIVRAISON, statutTva: 'exonere', numeroTvaDuVendeur: null }, vendeur('une livraison intracommunautaire', `Exonéré${COCHER}`)],
+    // prep-e7a#3 : deux causes, deux remèdes. Un redevable sans SIRET lisible (46c), un exonéré au numéro attribué coché et au
+    // SIRET illisible (46d) : le SIRET, jamais la case ; un statut à préciser (46e) : le statut.
+    ['46c', { numeroTvaDuVendeur: null }, vendeur('une autoliquidation par le client', SIRET)],
+    ['46d', { ...LIVRAISON, statutTva: 'exonere', numeroTvaAttribue: true, numeroTvaDuVendeur: null }, vendeur('une livraison intracommunautaire', SIRET)],
+    ['46e', { statutTva: null, numeroTvaDuVendeur: null }, vendeur('une autoliquidation par le client', 'Le statut de TVA du dossier est à préciser : le cabinet le précise.')],
+    ['46f', { statutTva: 'franchise', numeroTvaAttribue: true, numeroTvaDuVendeur: null }, vendeur('une autoliquidation par le client', SIRET)],
     ['47', { montantTva: 20, tauxDesLignes: [20] }, `${lu}, que la TVA française ne taxe pas : chaque ligne est au taux 0.`],
     ['48', { tauxDesLignes: [20] }, `${lu}, que la TVA française ne taxe pas : chaque ligne est au taux 0.`],
     ['49', { ...LIVRAISON, statutTva: 'franchise', numeroTvaDuVendeur: null }, R[6]],

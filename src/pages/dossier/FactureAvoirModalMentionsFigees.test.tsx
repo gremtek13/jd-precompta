@@ -13,12 +13,22 @@ import {
 import { MODELE_IBAN_DANS_UN_TEXTE } from '../../lib/parametresFacturation'
 import { motsDuCabinet, type EspaceVentes } from '../../lib/espaceVentes'
 import type { FactureEmise } from '../../lib/types'
+import { MENTIONS_DES_REGIMES, REFUS_DE_LA_MENTION_DU_DOSSIER } from '../../lib/factureInternationale'
+import { MENTION_FRANCHISE } from '../../lib/statutTva'
 
 // LA FACTURE FIGE SES MENTIONS, À L'ÉCRAN — L'AVOIR (étape A7b), créé validé, drapeau `MENTIONS_FIGEES_EXPORTEES` LEVÉ (l'état
 // d'avant : FactureAvoirModal.test.tsx). Ce que ces cas gardent : ses lignes reprennent l'unité, la référence et la nature des
 // lignes qu'elles créditent ; un IBAN dans sa mention légale se dit avant le clic ; il attend ce que sa validation lit — le
 // dossier, ses paramètres, et les contacts quand sa facture vient d'un contact — ; il reprend l'identité de sa facture figée
 // et n'est jugé ni sur l'émetteur ni sur la forme ; sa confirmation NOMME ce qu'il figera et imprimera. Données FICTIVES.
+
+// Le drapeau de la facture internationale (e7a, préparée), joué par un accesseur : baissé pour tous les cas d'hier, levé
+// dans ceux de prep-e7a#1 seulement.
+const drapeauInternational = vi.hoisted(() => ({ leve: false }))
+vi.mock('../../lib/factureInternationale', async (original) => {
+  const vrai = await original<typeof import('../../lib/factureInternationale')>()
+  return { ...vrai, get FACTURE_INTERNATIONALE_EXPORTEE() { return drapeauInternational.leve } }
+})
 
 const faux = vi.hoisted(() => ({
   identite: null as Record<string, unknown> | null,
@@ -87,6 +97,7 @@ beforeEach(() => {
   faux.tables = []
   confirmations = []
   reponse = true
+  drapeauInternational.leve = false
   vi.spyOn(window, 'confirm').mockImplementation((m?: string) => { confirmations.push(m ?? ''); return reponse })
 })
 
@@ -258,6 +269,58 @@ for (const espace of ['cabinet', 'client'] as const) {
     it('un redevable : aucune mention exigée', async () => {
       await monter(espace, figee({ mentions_legales: null }))
       await waitFor(() => expect(valider().disabled).toBe(false))
+    })
+  })
+}
+
+// prep-e7a#1 (relecture adverse des préparées du 01/01/2027) : l'avoir d'une facture que la TVA française ne taxe pas reprend
+// son régime (la garde d'e7a le recopie), et la base ne lui exige pas la mention de TVA du dossier — elle la REFUSE s'il la
+// porte (refus 3 bis ; l'essai factureInternationale.sql, contrôles 61 et M61). La fenêtre l'exigeait quand même : plus
+// aucun avoir possible à l'écran pour une telle facture d'un dossier en franchise ou exonéré. Drapeau baissé, rien ne change.
+const AUTOLIQUIDATION = MENTIONS_DES_REGIMES.autoliquidation_ue as string
+const refusDuDossier = (mention: string) =>
+  REFUS_DE_LA_MENTION_DU_DOSSIER.replace('%', mention).replace('%', 'une autoliquidation par le client')
+const internationale = (o: Partial<FactureEmise> = {}) => figee({
+  type_client: 'etranger', montant_tva: 0, montant_ttc: 100, numero_tva_attribue: true, client_pays: 'DE',
+  client_numero_tva: 'DE123456789', regime_international: 'autoliquidation_ue', mentions_legales: AUTOLIQUIDATION, ...o,
+})
+const A_ZERO = [{ id: 'l1', facture_id: 'f1', ordre: 0, designation: 'Séance', quantite: 1, prix_unitaire_ht: 100, taux_tva: 0, unite: 'HUR', reference: 'SEA-01', nature: 'services', article_id: 'a1' }]
+
+for (const espace of ['cabinet', 'client'] as const) {
+  describe(`l’avoir d’une facture hors de la TVA française : la mention du dossier ni exigée ni admise (${espace}, prep-e7a#1)`, () => {
+    for (const [statut, o] of [
+      ['franchise', { statut_tva: 'franchise' }],
+      ['exonéré', { statut_tva: 'exonere', article_exoneration: 'cgi_261_4_1' }],
+    ] as const) {
+      it(`un dossier ${statut}, drapeau levé : l’avoir sans la mention du dossier se valide ; avec elle, le refus de la base avant le clic`, async () => {
+        drapeauInternational.leve = true
+        faux.lignes = A_ZERO
+        await monter(espace, internationale(o))
+        await waitFor(() => expect(valider().disabled).toBe(false))
+        const mention = statut === 'franchise' ? MENTION_FRANCHISE : EXONERATION_SOINS
+        fireEvent.change(screen.getByLabelText('Mentions légales'), { target: { value: `${AUTOLIQUIDATION}\n${mention}` } })
+        expect(await screen.findByText(refusDuDossier(mention))).toBeTruthy()
+        expect(valider().disabled).toBe(true)
+        fireEvent.change(screen.getByLabelText('Mentions légales'), { target: { value: AUTOLIQUIDATION } })
+        await waitFor(() => expect(valider().disabled).toBe(false))
+        await act(async () => { valider().click() })
+        expect(faux.rpcs.find((r) => r.nom === 'enregistrer_facture')?.params.p_valider).toBe(true)
+      })
+    }
+
+    it('drapeau baissé, la même facture se juge comme hier : la mention de la franchise exigée', async () => {
+      faux.lignes = A_ZERO
+      await monter(espace, internationale({ statut_tva: 'franchise' }))
+      expect(await screen.findByText(refusMention(MENTION_FRANCHISE))).toBeTruthy()
+      expect(valider().disabled).toBe(true)
+    })
+
+    it('une opération taxable en France, drapeau levé : la mention du dossier reste exigée', async () => {
+      drapeauInternational.leve = true
+      faux.lignes = A_ZERO
+      await monter(espace, internationale({ statut_tva: 'franchise', regime_international: 'taxable_en_france', client_numero_tva: null }))
+      expect(await screen.findByText(refusMention(MENTION_FRANCHISE))).toBeTruthy()
+      expect(valider().disabled).toBe(true)
     })
   })
 }

@@ -106,7 +106,8 @@ const DE_SERVICES: readonly RegimeInternational[] = ['autoliquidation_ue', 'pres
 // LES SEIZE REFUS DU BLOC « E7A » DE LA GARDE, dans son ordre et sous ses mots ; « % » y tient la place de chaque valeur,
 // comme dans la base. Le test les confronte au texte de la migration. Le septième, la livraison intracommunautaire d'un
 // franchisé, renvoie au régime d'une opération taxable en France et à la mention de la franchise (lib/statutTva.ts,
-// `MENTION_FRANCHISE`) ; le quinzième, le numéro du vendeur, ne dit la franchise que d'une autoliquidation.
+// `MENTION_FRANCHISE`) ; le quinzième, le numéro du vendeur, se complète du remède de SA cause
+// (`REMEDES_DU_NUMERO_DU_VENDEUR`), la franchise n'y parvenant que d'une autoliquidation.
 export const REFUS_DE_LA_FACTURE_INTERNATIONALE: readonly string[] = [
   "Le pays où le client est établi manque : le régime de l'opération et le numéro de TVA du client se portent avec lui.",
   "Le pays du client, « % », n'est pas un code de pays attribué (ISO 3166-1, deux lettres).",
@@ -122,9 +123,29 @@ export const REFUS_DE_LA_FACTURE_INTERNATIONALE: readonly string[] = [
   'La facture porte %, qui exige le numéro de TVA du client (CGI, ann. II, art. 242 nonies A, I, 3° et 4°).',
   'Le numéro de TVA du client, « % », commence par le code de son pays, « % » (norme EN 16931, règle BR-CO-09).',
   "Le numéro de TVA d'un client de l'Union tient en deux lettres suivies de deux à douze chiffres ou lettres : « % » n'en a pas la forme.",
-  "La facture porte %, qui exige le numéro de TVA du vendeur (CGI, ann. II, art. 242 nonies A, I, 3° et 4°) : ce dossier n'en imprime aucun. %, le cabinet coche le numéro attribué (CGI, art. 286 ter) ; un statut de TVA à préciser se précise.",
+  "La facture porte %, qui exige le numéro de TVA du vendeur (CGI, ann. II, art. 242 nonies A, I, 3° et 4°) : ce dossier n'en imprime aucun. %",
   'La facture porte %, que la TVA française ne taxe pas : chaque ligne est au taux 0.',
 ]
+// Le remède du quinzième refus, selon la cause du numéro manquant, dans l'ordre du `case` de la garde : le numéro que la
+// validation fige (`numero_tva_du_vendeur`, supabase/schema/20261029214359_mentions_figees.sql) est nul pour un statut à
+// préciser, pour une franchise ou une exonération sans le numéro attribué, et sinon pour un SIRET de l'émetteur qui n'a pas
+// neuf ou quatorze chiffres ou dont le SIREN ne passe pas sa clé (prep-e7a#3 : un seul remède, tiré du régime, disait à un
+// redevable sans SIRET de cocher une case qui ne le concerne pas).
+export const REMEDES_DU_NUMERO_DU_VENDEUR = {
+  statutAPreciser: 'Le statut de TVA du dossier est à préciser : le cabinet le précise.',
+  franchise: 'En franchise, le cabinet coche le numéro attribué (CGI, art. 286 ter).',
+  exonere: 'Exonéré, le cabinet coche le numéro attribué (CGI, art. 286 ter).',
+  siret: "Le SIRET de l'émetteur manque ou ne se lit pas (neuf ou quatorze chiffres, le SIREN à sa clé) : le cabinet renseigne celui du dossier.",
+} as const
+
+export function remedeDuNumeroDuVendeur(statutTva: StatutTva | null, numeroTvaAttribue: boolean | null): string {
+  const R = REMEDES_DU_NUMERO_DU_VENDEUR
+  if (statutTva == null) return R.statutAPreciser
+  if (statutTva === 'franchise' && numeroTvaAttribue !== true) return R.franchise
+  if (statutTva === 'exonere' && numeroTvaAttribue !== true) return R.exonere
+  return R.siret
+}
+
 // Le refus qui suit la mention de TVA du dossier, d'une facture comme d'un avoir.
 export const REFUS_DE_LA_MENTION_DU_DOSSIER =
   'Les mentions légales portent « % », la mention de TVA du dossier : elle ne vaut que pour une opération que la TVA française taxe, et la facture porte %, qui imprime la sienne.'
@@ -145,6 +166,9 @@ export interface SaisieInternationale {
   // Le statut de TVA que la validation figera (`statut_tva` : celui du dossier ; pour un avoir, celui de sa facture), nul
   // pour un statut à préciser. La franchise refuse la livraison intracommunautaire.
   statutTva: StatutTva | null
+  // La case du numéro attribué que la validation figera avec ce statut (`numero_tva_attribue`) ; nulle quand on ne la lit
+  // pas, lue comme non cochée (la garde : `is not true`). Elle ne choisit que le remède du numéro du vendeur.
+  numeroTvaAttribue: boolean | null
   // Le numéro de TVA que la validation figera (`numero_tva_imprime` : celui du dossier, nul en franchise ou exonéré sans
   // numéro attribué, pour un statut à préciser, ou sur un SIRET illisible ; pour un avoir, celui de sa facture).
   numeroTvaDuVendeur: string | null
@@ -178,7 +202,7 @@ export function refusDeLaFactureInternationale(s: SaisieInternationale): string 
   if (numero != null && dansLUnion && numero.length > 14) return dire(R[13], numero)
   // Un franchisé n'arrive ici que d'une autoliquidation : sa livraison intracommunautaire s'est refusée plus haut.
   if (UNION_EXIGEE.includes(regime) && s.numeroTvaDuVendeur == null) {
-    return dire(R[14], lu, regime === 'autoliquidation_ue' ? 'En franchise ou exonéré' : 'Exonéré')
+    return dire(R[14], lu, remedeDuNumeroDuVendeur(s.statutTva, s.numeroTvaAttribue))
   }
   if (horsDeLaTvaFrancaise(regime) && (s.montantTva !== 0 || s.tauxDesLignes.some((t) => t !== 0))) return dire(R[15], lu)
   return null

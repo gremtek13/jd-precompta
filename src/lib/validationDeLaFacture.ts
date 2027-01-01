@@ -286,11 +286,15 @@ export function statutQueLAvoirFige(
   return dossier === null ? null : { statutTva: dossier.statut_tva, articleExoneration: dossier.article_exoneration }
 }
 
-/** Le refus du rang 16 pour un avoir, sur ses mentions légales TELLES QU'ELLES PARTENT ; null sans statut connu. */
+/** Le refus du rang 16 pour un avoir, sur ses mentions légales TELLES QU'ELLES PARTENT ; null sans statut connu, et pour
+ * l'avoir d'une opération que la TVA française ne taxe pas (le régime que l'avoir reprend de sa facture, migration
+ * `facture_internationale`, préparée) : la base n'exige pas la mention du dossier, elle la refuse s'il la porte (le refus
+ * qui suit, `refusDeLaMentionDuDossierDeLAvoir`, lib/factureInternationaleVue.ts ; prep-e7a#1). */
 export function refusDeLaMentionTvaDeLAvoir(
   statut: { statutTva: StatutTva | null; articleExoneration: ArticleExoneration | null } | null, mentionsLegales: string,
+  regimeInternational: RegimeInternational | null,
 ): RefusDeLaValidation | null {
-  if (statut === null) return null
+  if (statut === null || horsDeLaTvaFrancaise(regimeInternational)) return null
   const mention = mentionTva(statut.statutTva, statut.articleExoneration)
   return mention !== null && !mentionsLegales.trim().includes(mention) ? refus('mention_tva_absente', mention) : null
 }

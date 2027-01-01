@@ -686,11 +686,16 @@ describe('la mention de TVA d’un avoir', () => {
   it('le refus sous les mots de la base, sur les mentions telles qu’elles partent', async () => {
     const { refusDeLaMentionTvaDeLAvoir } = await import('./validationDeLaFacture')
     const exonere = { statutTva: 'exonere' as const, articleExoneration: 'cgi_261_4_1' as const }
-    expect(refusDeLaMentionTvaDeLAvoir(exonere, '')?.message).toContain('« Exonération de TVA, art. 261, 4, 1° du CGI. »')
-    expect(refusDeLaMentionTvaDeLAvoir(exonere, '  Exonération de TVA, art. 261, 4, 1° du CGI.  ')).toBeNull()
-    expect(refusDeLaMentionTvaDeLAvoir({ statutTva: 'franchise', articleExoneration: null }, 'rien')?.cle).toBe('mention_tva_absente')
-    expect(refusDeLaMentionTvaDeLAvoir({ statutTva: 'redevable', articleExoneration: null }, '')).toBeNull()
-    expect(refusDeLaMentionTvaDeLAvoir(null, '')).toBeNull()
+    expect(refusDeLaMentionTvaDeLAvoir(exonere, '', null)?.message).toContain('« Exonération de TVA, art. 261, 4, 1° du CGI. »')
+    expect(refusDeLaMentionTvaDeLAvoir(exonere, '  Exonération de TVA, art. 261, 4, 1° du CGI.  ', null)).toBeNull()
+    expect(refusDeLaMentionTvaDeLAvoir({ statutTva: 'franchise', articleExoneration: null }, 'rien', null)?.cle).toBe('mention_tva_absente')
+    // prep-e7a#1 : l'avoir d'une opération que la TVA française ne taxe pas ne se voit pas exiger la mention du dossier ;
+    // au régime d'une opération taxable en France, si.
+    expect(refusDeLaMentionTvaDeLAvoir({ statutTva: 'franchise', articleExoneration: null }, 'rien', 'autoliquidation_ue')).toBeNull()
+    expect(refusDeLaMentionTvaDeLAvoir(exonere, '', 'exportation')).toBeNull()
+    expect(refusDeLaMentionTvaDeLAvoir(exonere, '', 'taxable_en_france')?.cle).toBe('mention_tva_absente')
+    expect(refusDeLaMentionTvaDeLAvoir({ statutTva: 'redevable', articleExoneration: null }, '', null)).toBeNull()
+    expect(refusDeLaMentionTvaDeLAvoir(null, '', null)).toBeNull()
   })
 })
 

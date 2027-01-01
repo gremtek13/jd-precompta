@@ -55,7 +55,8 @@
 --      régime ; la nature (biens ou services) que le régime impose ; le numéro de TVA du client exigé (I, 3° et 4°), son
 --      préfixe (EN 16931, BR-CO-09), sa longueur dans l'Union ; le numéro de TVA du VENDEUR exigé par une
 --      autoliquidation ou une livraison intracommunautaire — un exonéré sans numéro attribué, un franchisé de même pour
---      une autoliquidation (CGI, art. 286 ter ; BOI-TVA-DECLA-20-10-20, § 40), un statut à préciser — ; une ligne taxée
+--      une autoliquidation (CGI, art. 286 ter ; BOI-TVA-DECLA-20-10-20, § 40), un statut à préciser, un SIRET de l'émetteur
+--      illisible, chacun sous son remède — ; une ligne taxée
 --      ou une TVA non nulle sous un régime que la TVA française ne taxe pas. L'avoir reprend de sa facture tout ce que le
 --      bloc lit hors de ses lignes et de sa TVA (les trois colonnes, le type du client, la nature et, figés avec elle, le
 --      statut de TVA et le numéro du vendeur) : il passe où elle a passé, seule une ligne taxée le refuse, et un avoir au
@@ -1105,8 +1106,15 @@ begin
         end if;
         if new.regime_international in ('autoliquidation_ue', 'livraison_intracommunautaire') and new.numero_tva_imprime is null then
           -- Un franchisé ne parvient ici que d'une autoliquidation : sa livraison intracommunautaire s'est refusée plus haut.
-          raise exception 'La facture porte %, qui exige le numéro de TVA du vendeur (CGI, ann. II, art. 242 nonies A, I, 3° et 4°) : ce dossier n''en imprime aucun. %, le cabinet coche le numéro attribué (CGI, art. 286 ter) ; un statut de TVA à préciser se précise.',
-            v_regime_lu, case new.regime_international when 'autoliquidation_ue' then 'En franchise ou exonéré' else 'Exonéré' end
+          -- Le remède suit la cause du numéro manquant (numero_tva_du_vendeur, sur le statut et la case que la même écriture
+          -- fige) : un statut à préciser ; la franchise ou l'exonération sans le numéro attribué ; sinon le SIRET de l'émetteur.
+          raise exception 'La facture porte %, qui exige le numéro de TVA du vendeur (CGI, ann. II, art. 242 nonies A, I, 3° et 4°) : ce dossier n''en imprime aucun. %',
+            v_regime_lu, case
+              when new.statut_tva is null then 'Le statut de TVA du dossier est à préciser : le cabinet le précise.'
+              when new.statut_tva = 'franchise' and new.numero_tva_attribue is not true then 'En franchise, le cabinet coche le numéro attribué (CGI, art. 286 ter).'
+              when new.statut_tva = 'exonere' and new.numero_tva_attribue is not true then 'Exonéré, le cabinet coche le numéro attribué (CGI, art. 286 ter).'
+              else 'Le SIRET de l''émetteur manque ou ne se lit pas (neuf ou quatorze chiffres, le SIREN à sa clé) : le cabinet renseigne celui du dossier.'
+            end
             using errcode = '22023';
         end if;
         if new.regime_international <> 'taxable_en_france'

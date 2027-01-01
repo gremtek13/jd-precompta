@@ -37,6 +37,7 @@ import {
 } from '../../lib/avoirDUneFactureReprise'
 import { lireCeQueLAvoirDUneRepriseDemande } from '../../lib/avoirDUneFactureRepriseLecture'
 import { serieDeLaValidation } from '../../lib/validationDeLaFacture'
+import { refusDeLaMentionDuDossierDeLAvoir, regimeQueLAvoirReprend } from '../../lib/factureInternationaleVue'
 import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import {
   REMISES_DES_LIGNES_PREVUES, SANS_REMISE, clesDeLaRemise, montantsEnregistres, refusDesRemisesNumerotees, remiseAuProrata, remiseDeLaSaisie,
@@ -366,9 +367,12 @@ export default function FactureAvoirModal(props: Props) {
   })?.message ?? chronologieDuDossierAvantLeClic({ espace, dateEmission, factures: facturesDeLaSerie })?.message ?? null
   // LA MENTION DE TVA (rang 16 de la garde, qui précède la date) : celle du statut que l'avoir figera — de sa facture figée, du
   // dossier lu sinon —, sur les mentions telles qu'elles partent. Le dossier pas encore lu, la base la juge (la retenue le dit).
-  const refusDeLaMention = refusDeLaMentionTvaDeLAvoir(
-    statutQueLAvoirFige(factureOrigine, lectureCourante?.etat === 'lu' ? lectureCourante.identite : null), mentionsLegales,
-  )?.message ?? null
+  // L'avoir d'une opération que la TVA française ne taxe pas (le régime de sa facture, e7a, derrière son drapeau) : la mention
+  // du dossier n'est pas exigée, elle est refusée s'il la porte (prep-e7a#1) ; drapeau baissé, le régime est nul, comme hier.
+  const statutDeLAvoir = statutQueLAvoirFige(factureOrigine, lectureCourante?.etat === 'lu' ? lectureCourante.identite : null)
+  const regimeDeLAvoir = regimeQueLAvoirReprend(factureOrigine)
+  const refusDeLaMention = refusDeLaMentionTvaDeLAvoir(statutDeLAvoir, mentionsLegales, regimeDeLAvoir)?.message
+    ?? refusDeLaMentionDuDossierDeLAvoir(statutDeLAvoir, regimeDeLAvoir, mentionsLegales)
   const retenue = refusDeLAvoir == null && jugementMentions?.refusDeLEnregistrement == null
     ? retenueReprise ?? jugementMentions?.retenue ?? null : null
   // Ce que l'écran DIT de la retenue : au client, le motif de la base hors de la phrase, en infobulle (PRAT-Q1 (A)) ; au cabinet,

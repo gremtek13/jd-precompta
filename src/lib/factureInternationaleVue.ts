@@ -13,7 +13,8 @@ import {
   FACTURE_INTERNATIONALE_EXPORTEE, LIBELLES_DES_REGIMES, REGIMES_INTERNATIONAUX, horsDeLaTvaFrancaise, mentionDuRegime,
   refusDeLaFactureInternationale, refusDeLaForme, refusDeLaMentionDuDossier,
 } from './factureInternationale'
-import type { FactureEmise, NatureOperation, RegimeInternational, StatutTva, TypeClient } from './types'
+import { mentionTva } from './statutTva'
+import type { ArticleExoneration, FactureEmise, NatureOperation, RegimeInternational, StatutTva, TypeClient } from './types'
 
 // La saisie, en texte de champ.
 export interface SaisieInternationaleEcran {
@@ -79,6 +80,9 @@ export interface InternationaleAJuger {
   nature: NatureOperation | null
   // Le statut de TVA du dossier, que la validation figera.
   statutTva: StatutTva | null
+  // La case du numéro attribué que la validation figera (`numero_tva_attribue` du jugement des mentions figées) ; nulle
+  // tant qu'on ne la lit pas. Elle ne choisit que le remède du refus du numéro du vendeur.
+  numeroTvaAttribue: boolean | null
   // Le numéro de TVA que la validation figera (`numero_tva_imprime` du jugement des mentions figées) ; `undefined` tant que
   // ce jugement n'est pas là — la validation est alors retenue par lui, et le refus qui le lit ne se dit pas à faux.
   numeroTvaDuVendeur: string | null | undefined
@@ -105,12 +109,32 @@ export function jugementInternational(v: InternationaleAJuger): JugementInternat
   if (forme) return { refusDeLEnregistrement: forme, refusDeLaValidation: forme }
   const garde = v.numeroTvaDuVendeur === undefined ? null : refusDeLaFactureInternationale({
     typeClient: v.typeClient, pays: v.qp.pays, numeroTva: v.qp.numeroTva, regime: v.qp.regime, nature: v.nature,
-    statutTva: v.statutTva, numeroTvaDuVendeur: v.numeroTvaDuVendeur, montantTva: v.montantTva, tauxDesLignes: v.tauxDesLignes,
+    statutTva: v.statutTva, numeroTvaAttribue: v.numeroTvaAttribue, numeroTvaDuVendeur: v.numeroTvaDuVendeur, montantTva: v.montantTva, tauxDesLignes: v.tauxDesLignes,
   })
   return {
     refusDeLEnregistrement: null,
     refusDeLaValidation: garde ?? refusDeLaMentionDuDossier(v.qp.regime, v.mentionDuDossier, v.mentionsLegales),
   }
+}
+
+// L'AVOIR (prep-e7a#1) : il reprend le régime de sa facture (la garde le recopie), et la mention de TVA du dossier se juge
+// sur lui comme sur elle — exigée d'une opération que la TVA française taxe (le rang 16, `refusDeLaMentionTvaDeLAvoir`,
+// lib/validationDeLaFacture.ts, qui reçoit ce régime), refusée d'une autre (ci-dessous), au même rang.
+
+/** Le régime que l'avoir reprend de sa facture ; nul drapeau baissé (la colonne n'existe pas), ou pour une facture qui
+ * n'en porte pas. */
+export function regimeQueLAvoirReprend(f: Pick<FactureEmise, 'regime_international'>): RegimeInternational | null {
+  return FACTURE_INTERNATIONALE_EXPORTEE ? f.regime_international ?? null : null
+}
+
+/** Le refus de la mention du dossier pour un avoir, sur le statut qu'il fige et ses mentions TELLES QU'ELLES PARTENT ; nul
+ * sans statut connu, drapeau baissé, ou pour une opération que la TVA française taxe. */
+export function refusDeLaMentionDuDossierDeLAvoir(
+  statut: { statutTva: StatutTva | null; articleExoneration: ArticleExoneration | null } | null,
+  regime: RegimeInternational | null, mentionsLegales: string,
+): string | null {
+  if (!FACTURE_INTERNATIONALE_EXPORTEE || statut === null) return null
+  return refusDeLaMentionDuDossier(regime, mentionTva(statut.statutTva, statut.articleExoneration), mentionsLegales)
 }
 
 // Le libellé d'une option : le régime tel que les refus le nomment, sans son article, une capitale en tête.
