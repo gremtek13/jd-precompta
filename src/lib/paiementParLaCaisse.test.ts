@@ -382,7 +382,9 @@ describe('le reste au centime — la caisse refuse là où la banque alignerait'
     // Un paiement retiré ne compte plus.
     const retire = dossier({ caisse: caisse({ operations: [operation({ id: 'apport' }), operation({ id: 'p1', genre: 'paiement', date: '2026-03-02', montant: -20, piece_id: 'qa', retire_le: '2026-03-03T08:00:00Z' })] }) })
     expect(payer(-39.99, quarante(), retire)?.message).toMatch(/une sortie de 40,00 €/)
-    expect(payer(-0.01, quarante({ statut: 'a_valider', paiementsDuReleve: [{ montant: -40 }] }))?.message)
+    // Réglée par la caisse seule (réglée par le relevé, la préparée 74 refuse avant, au 8 bis : plus bas).
+    const regleeParLaCaisse = dossier({ caisse: caisse({ operations: [operation({ id: 'apport' }), operation({ id: 'p1', genre: 'paiement', date: '2026-03-02', montant: -40, piece_id: 'qa' })] }) })
+    expect(payer(-0.01, quarante({ statut: 'a_valider' }), regleeParLaCaisse)?.message)
       .toBe("Cette pièce est déjà réglée par ses autres paiements : ce paiement la paierait de 0,01 € en trop, sous l'écart où une pièce se dit réglée, et son écriture ne s'équilibrerait pas.")
   })
 
@@ -419,6 +421,59 @@ describe('le reste au centime — la caisse refuse là où la banque alignerait'
       }
     }
     expect(juges).toBeGreaterThan(60000)
+  })
+})
+
+// sql-caisse#1 : la fiche du cabinet disait « permis » là où la préparée 74 (20261227085430) refuse — le 8 bis (une pièce que le
+// relevé règle déjà, tout statut, après le sens) et le 9 ter (une pièce validée que le relevé règle en partie, payée au-delà de son
+// reste, après le reste au centime). Ses deux refus, dits avant le clic, sous les mots de la base.
+describe('la préparée 74 avant le clic : la pièce que le relevé règle, au cabinet', () => {
+  const cent = (o: Partial<PieceDuPaiement> = {}) => piece({ statut: 'validee', montant_ttc: 100, ...o })
+  const payer = (montant: number, p: PieceDuPaiement, d = dossier()) => juger({ piece_id: 'qa', date: '2026-03-05', montant }, d, [p])
+  const client = () => dossier({ quiEcrit: 'client', utilisateur: 'u' })
+
+  it('le 8 bis : réglée par le relevé à l’écart d’alignement près, pour tout statut ; le client sous ses mots', () => {
+    const attendu = { code: '23514', message: MOTS_DU_PAIEMENT.reglee_par_le_releve.gabarit }
+    expect(payer(-10, cent({ paiementsDuReleve: [{ montant: -100 }] }))).toEqual(attendu)
+    expect(payer(-10, cent({ statut: 'a_valider', paiementsDuReleve: [{ montant: -98 }] }))).toEqual(attendu)
+    expect(payer(-10, cent({ paiementsDuReleve: [{ montant: -60 }, { montant: -40 }] }))).toEqual(attendu)
+    // Payée en trop par le relevé : réglée aussi (`abs(ttc) - abs(relevé)` négatif).
+    expect(payer(-10, cent({ paiementsDuReleve: [{ montant: -130 }] }))).toEqual(attendu)
+    expect(payer(-10, cent({ paiementsDuReleve: [{ montant: -100 }] }), client()))
+      .toEqual({ code: '23514', message: MOTS_DU_PAIEMENT.reglee_par_le_releve_client.gabarit })
+  })
+
+  it('le 8 bis ne retient ni une pièce payée en partie, ni un rejet qui défait le paiement, ni une devise, ni un montant nul ou absent', () => {
+    expect(payer(-2, cent({ paiementsDuReleve: [{ montant: -97.9 }] }))?.message).not.toBe(MOTS_DU_PAIEMENT.reglee_par_le_releve.gabarit)
+    expect(payer(-100, cent({ paiementsDuReleve: [{ montant: -100 }, { montant: 100 }] }))).toBeNull()
+    expect(payer(-10, cent({ devise: 'USD', paiementsDuReleve: [{ montant: -100 }] }))?.message).not.toBe(MOTS_DU_PAIEMENT.reglee_par_le_releve.gabarit)
+    expect(payer(-10, cent({ montant_ttc: null, paiementsDuReleve: [{ montant: -100 }] }))).toBeNull()
+    expect(payer(-10, cent({ montant_ttc: 0, statut: 'a_valider', paiementsDuReleve: [{ montant: -100 }] }))).toBeNull()
+  })
+
+  it('le 8 bis vient après le sens : un paiement à l’envers se dit d’abord comme tel', () => {
+    expect(payer(10, cent({ paiementsDuReleve: [{ montant: -100 }] }))?.message).toBe(MOTS_DU_PAIEMENT.sens.gabarit)
+  })
+
+  it('le 9 ter : validée, payée 60 € par le relevé, 50 € d’espèces refusés sous le reste dépassé (10,00 €) ; 40 € passent', () => {
+    const p = cent({ paiementsDuReleve: [{ montant: -60 }] })
+    expect(payer(-50, p)).toEqual({
+      code: '22023',
+      message: 'Avec ce que le relevé et la caisse règlent déjà de cette pièce, ce paiement la réglerait de 10,00 € au-delà de son montant : saisissez au plus ce qui reste à régler.',
+    })
+    expect(payer(-50, p)?.message).toBe(sansApostrophes(MOTS_DU_PAIEMENT.au_dela_du_releve.gabarit).replace('%', '10,00'))
+    expect(payer(-40, p)).toBeNull()
+    expect(payer(-50, p, client())).toEqual({ code: '22023', message: MOTS_DU_PAIEMENT.au_dela_du_releve_client.gabarit })
+    // Dans l'écart (2 €), le reste au centime le dit avant, comme la base.
+    expect(payer(-41, p)?.message).toMatch(/payés en trop/)
+    // Ses paiements par la caisse comptent : 60 au relevé, 30 en espèces déjà, 20 de plus passent de 10 € le reste.
+    const avecCaisse = dossier({ caisse: caisse({ operations: [operation({ id: 'apport' }), operation({ id: 'p1', genre: 'paiement', date: '2026-03-02', montant: -30, piece_id: 'qa' })] }) })
+    expect(payer(-20, p, avecCaisse)?.message).toMatch(/de 10,00 € au-delà de son montant/)
+  })
+
+  it('le 9 ter ne retient ni une pièce à valider, ni une pièce que le relevé ne paie pas', () => {
+    expect(payer(-50, cent({ statut: 'a_valider', paiementsDuReleve: [{ montant: -60 }] }))).toBeNull()
+    expect(payer(-100, cent())).toBeNull()
   })
 })
 

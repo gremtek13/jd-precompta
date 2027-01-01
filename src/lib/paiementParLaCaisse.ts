@@ -216,6 +216,19 @@ export function resteAuCentime(
   return { resteApres: pieceCentimes - Math.abs(netApres), exact: Math.sign(exact) === signe ? exact : null }
 }
 
+/**
+ * LE RELEVÉ DE LA PIÈCE, TEL QUE LA PRÉPARÉE 74 LE JUGE (sql-caisse#1, 01/01/2027) : la somme signée de ses paiements par le
+ * relevé (`paiementsDuReleve`, les trois sources de la base), en centimes, et l'écart d'alignement de la pièce tel que la base
+ * l'écrit — `least(abs(ttc) * 0.02, 5)`, en centimes exacts, jamais arrondi (`seuilAlignement` l'est à l'écran). Nul pour une
+ * pièce sans montant, de montant nul ou en devise : la base ne juge alors ni le 8 bis ni le 9 ter.
+ */
+function releveDeLaPiece(piece: Pick<PieceDuPaiement, 'montant_ttc' | 'devise' | 'paiementsDuReleve'>): { pieceCentimes: number; releve: number; seuil: number } | null {
+  if (piece.montant_ttc == null || piece.montant_ttc === 0 || (piece.devise != null && piece.devise !== 'EUR')) return null
+  const pieceCentimes = Math.abs(Math.round(piece.montant_ttc * 100))
+  const releve = piece.paiementsDuReleve.reduce((s, x) => s + Math.round(x.montant * 100), 0)
+  return { pieceCentimes, releve, seuil: Math.min(pieceCentimes * 0.02, 500) }
+}
+
 const eurosDits = (centimes: number) => `${Math.floor(Math.abs(centimes) / 100)},${String(Math.abs(centimes) % 100).padStart(2, '0')}`
 
 /** Ce que la saisie d'un paiement envoie : ses paramètres, rien d'autre. */
@@ -290,6 +303,12 @@ export function jugerSelonLeLecteur(saisie: SaisieDuReglement, dossier: DossierD
   if ((leMontant.centimes > 0) !== entrent) return non(refusDuPaiement('sens'))
   if (lue.lecteur === 'cabinet') {
     const p = lue.piece
+    const duReleve = CAISSE_HORS_DES_PIECES_REGLEES_EN_BASE ? releveDeLaPiece(p) : null
+    // 8 bis (la préparée 74, sql-caisse#1). Une pièce que le relevé règle déjà, pour tout statut : sa somme signée non nulle, le
+    //      reste au plus l'écart d'alignement — un paiement par la caisse la réglerait deux fois. Au client, ses mots sans la banque.
+    if (duReleve !== null && duReleve.releve !== 0 && duReleve.pieceCentimes - Math.abs(duReleve.releve) <= duReleve.seuil) {
+      return non(refusDuPaiement(dossier.quiEcrit === 'client' ? 'reglee_par_le_releve_client' : 'reglee_par_le_releve'))
+    }
     // 9. Une pièce validée : ses paiements par la caisse non retirés ne dépassent pas son montant.
     if (p.statut === 'validee' && p.montant_ttc != null
       && dejaPayeParLaCaisse(p.id, dossier.caisse) + Math.abs(leMontant.centimes) > Math.abs(Math.round(p.montant_ttc * 100))) {
@@ -303,6 +322,18 @@ export function jugerSelonLeLecteur(saisie: SaisieDuReglement, dossier: DossierD
       if (auCentime.exact === null) return non(refusDuPaiement('au_centime_deja_reglee', eurosDits(auCentime.resteApres)))
       return non(refusDuPaiement('au_centime', eurosDits(auCentime.resteApres),
         auCentime.resteApres > 0 ? 'à régler' : 'payés en trop', auCentime.exact > 0 ? 'une entrée' : 'une sortie', eurosDits(auCentime.exact)))
+    }
+    // 9 ter (la préparée 74, sql-caisse#1). Une pièce validée que le relevé règle en partie : la caisse règle son reste, pas
+    //       au-delà de l'écart d'alignement — sur TOUS ses paiements, la caisse et ce paiement compris.
+    if (duReleve !== null && p.statut === 'validee' && duReleve.releve !== 0) {
+      const net = dossier.caisse.operations
+        .filter((o) => o.genre === 'paiement' && o.piece_id === p.id && o.retire_le == null)
+        .reduce((s, o) => s + Math.round(o.montant * 100), duReleve.releve)
+      const resteApres = duReleve.pieceCentimes - Math.abs(net + leMontant.centimes)
+      if (resteApres < -duReleve.seuil) {
+        if (dossier.quiEcrit === 'client') return non(refusDuPaiement('au_dela_du_releve_client'))
+        return non(refusDuPaiement('au_dela_du_releve', eurosDits(resteApres)))
+      }
     }
   }
   // Le paiement, tel que la base l'insère.

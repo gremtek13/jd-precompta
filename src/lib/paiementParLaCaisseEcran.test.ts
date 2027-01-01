@@ -5,7 +5,7 @@ import {
   montantPropose, paiementNomme, paiementsDeLaLecture, paiementsDeLaPiece, pieceDuPaiement, piecesPayeesEnEspeces,
   refusDeLaDesignationParLaCaisse, refusDeSuppressionParLaCaisse, regleeParLeReleve, refusDuRetraitDuPaiement, refusDuTypeDeLaPiece, resteARegler,
   saisieDuReglement, SUPPRESSION_CITEE_PAR_LA_CAISSE, SUPPRESSION_PAYEE_PAR_LA_CAISSE, suppressionRetenueParLaCaisse,
-  verdictDuReglement, type LectureDeLaCaisseDeLaPiece,
+  verdictDeLaCorrection, verdictDuReglement, type LectureDeLaCaisseDeLaPiece,
 } from './paiementParLaCaisseEcran'
 import { dossierDeLEcran, MONTANT_ILLISIBLE_AU_CABINET, type ContexteDeLaCaisse, type DonneesDeLaCaisse } from './caisseEcran'
 import type { ModeleComptable } from './engagement'
@@ -150,8 +150,8 @@ describe('la pièce telle que la fonction la lit', () => {
 // là. Un AVERTISSEMENT avant le clic, sur le reste de TOUS ses paiements ; rien n'est refusé (un acompte en banque et un solde en
 // espèces se font) ; rien quand il n'y a rien à dire.
 describe('l’avertissement avant le clic : la pièce que la banque paie déjà, ou payée en trop', () => {
-  const piece = (paiementsDuReleve: { montant: number }[], o: Partial<{ montant_ttc: number | null; devise: string }> = {}) =>
-    ({ id: 'p1', montant_ttc: 120 as number | null, devise: 'EUR', paiementsDuReleve, ...o })
+  const piece = (paiementsDuReleve: { montant: number }[], o: Partial<{ statut: Piece['statut']; montant_ttc: number | null; devise: string }> = {}) =>
+    ({ id: 'p1', statut: 'a_valider' as Piece['statut'], montant_ttc: 120 as number | null, devise: 'EUR', paiementsDuReleve, ...o })
   const avec = (operations: OperationCaisse[] = []) => ({ operations })
   const dit = (texte: string | null) => (texte === null ? null : sansInsecable(texte))
 
@@ -171,8 +171,15 @@ describe('l’avertissement avant le clic : la pièce que la banque paie déjà,
   })
 
   it('déjà réglée par le relevé, ou payée en trop au-delà de l’écart : le montant en trop, et le point qui le dira', () => {
+    // sql-caisse#1 : la pièce que le relevé règle déjà, la préparée 74 refuse ce paiement (8 bis), et la fiche le refuse avant le
+    // clic : le trop-payé ne se dit plus comme un point que la Vue d'ensemble dirait ensuite.
     expect(dit(avertissementDuReglement(piece([{ montant: -120 }]), avec(), -5000)))
-      .toBe('Cette pièce est déjà payée de 120,00 € par le relevé : ses paiements la règlent déjà. Ce paiement la paierait de 50,00 € en trop, tous paiements compris — un paiement en double ? La Vue d’ensemble le dira (« pièce payée plus que son montant »).')
+      .toBe('Cette pièce est déjà payée de 120,00 € par le relevé : ses paiements la règlent déjà.')
+    // Payée en partie par le relevé : à valider, la base laisse passer et la Vue d'ensemble le dira ; validée, le 9 ter refuse.
+    expect(dit(avertissementDuReglement(piece([{ montant: -20 }]), avec(), -15000)))
+      .toBe('Cette pièce est déjà payée de 20,00 € par le relevé : il en reste 100,00 € à régler, tous paiements compris. Ce paiement la paierait de 50,00 € en trop, tous paiements compris — un paiement en double ? La Vue d’ensemble le dira (« pièce payée plus que son montant »).')
+    expect(dit(avertissementDuReglement(piece([{ montant: -20 }], { statut: 'validee' }), avec(), -15000)))
+      .toBe('Cette pièce est déjà payée de 20,00 € par le relevé : il en reste 100,00 € à régler, tous paiements compris.')
     // Au-delà par la caisse seule : la seconde phrase seule. Dans l'écart (2,40 € pour 120 €), rien : le refus au centime le dit.
     expect(dit(avertissementDuReglement(piece([]), avec([APPORT, PAYE]), -8000)))
       .toBe('Ce paiement la paierait de 10,00 € en trop, tous paiements compris — un paiement en double ? La Vue d’ensemble le dira (« pièce payée plus que son montant »).')
@@ -238,6 +245,20 @@ describe('le verdict avant le clic, sur la saisie telle qu’elle part', () => {
 
   it('une saisie sans date part sans date ; un montant illisible part nul', () => {
     expect(saisieDuReglement({ date: '', montant: 'x' }, 'p1')).toEqual({ piece_id: 'p1', date: null, montant: null })
+  })
+})
+
+// sql-caisse#1 : « Corriger » un paiement en espèces d'une pièce que le relevé règle depuis en entier — `remplacer_paiement_par_la_caisse`
+// rappelle `regler_piece_par_la_caisse`, qui refuse au 8 bis ; la fiche le dit avant le clic.
+describe('la correction d’un paiement d’une pièce que le relevé règle en entier', () => {
+  it('dit le 8 bis (reglee_par_le_releve) avant le clic', () => {
+    const piece = { id: 'p1', type_piece: 'achat' as const, statut: 'validee' as const, montant_ttc: 80, devise: 'EUR', exemplaire: null, paiementsDuReleve: [{ montant: -80 }] }
+    const ancien = operation({ id: 'pa', genre: 'paiement', date: '2026-03-05', montant: -80, piece_id: 'p1' })
+    const v = verdictDeLaCorrection({ date: '2026-03-06', montant: '-80' }, ancien, CTX, donnees({ operations: [APPORT, ancien] }), piece)
+    expect(v).toEqual({ etat: 'refuse', message: MOTS_DU_PAIEMENT.reglee_par_le_releve.gabarit })
+    // Sans paiement du relevé, la même correction passe.
+    const libre = verdictDeLaCorrection({ date: '2026-03-06', montant: '-80' }, ancien, CTX, donnees({ operations: [APPORT, ancien] }), { ...piece, paiementsDuReleve: [] })
+    expect(libre.etat).toBe('permis')
   })
 })
 
