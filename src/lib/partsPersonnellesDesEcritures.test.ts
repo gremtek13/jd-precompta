@@ -247,3 +247,29 @@ describe('les parts absentes, ou une pièce sans part : l’écriture d’hier, 
     })
   }
 })
+
+// Filet du 01/01/2027 — la note de frais d'un repas entièrement personnel (filet-ecritures#1). Un repas de 5,20 € en 2026 : le seuil
+// de 5,50 € (BOI-BNC-BASE-40-60-60) n'est pas atteint, rien n'est déductible, la part personnelle est le TTC entier. Au compte de
+// l'exploitant, la part (débit) et la contrepartie (crédit) se compensent en un solde nul : aucune ligne, car la base refuse un
+// montant nul, et une ligne à zéro ferait tomber tout le lot de « Générer », l'insertion étant d'un seul tenant.
+describe('Filet du 01/01/2027 — la note de frais d’un repas entièrement personnel', () => {
+  const SANDWICH = partDesRepas({ ttcCentimes: 520, nombreDeRepas: 1, millesime: 2026 })
+  if (!SANDWICH.ok) throw new Error('le repas de 5,20 € ne se calcule plus')
+  const sandwich = piece({ id: 'p-sandwich', type_piece: 'note_frais', montant_ttc: 5.2, part_personnelle_centimes: SANDWICH.personnelleCentimes })
+  const note = piece({ id: 'p-note', type_piece: 'note_frais', part_personnelle_centimes: REPAS.personnelleCentimes })
+
+  it('la part personnelle est le TTC entier, et le solde nul au 108000 ne fait aucune ligne', () => {
+    expect(SANDWICH.personnelleCentimes).toBe(520)
+    expect(ecrire(sandwich, releve([]), lues([sandwich]))).toEqual([])
+  })
+
+  it('« Générer » écarte la pièce sans ligne et écrit les autres du lot', () => {
+    const parts = lues([sandwich, note])
+    const generation = ecrituresAGenerer(D, [{ piece: sandwich, ...CIBLE }, { piece: note, ...CIBLE }], [], false, releve([]), TRESORERIE, null, BANQUES, parts)
+    expect(generation.lignes.map((l) => [l.piece_id, l.compte, l.sens, l.montant])).toEqual([
+      ['p-note', '625700', 'debit', 15.9], ['p-note', '108000', 'credit', 15.9],
+    ])
+    expect(generation.lignes.every((l) => l.montant > 0)).toBe(true)
+    expect([generation.pieces.map((p) => p.id), generation.enAttenteDePaiement, generation.partsRetenues]).toEqual([['p-note'], [], []])
+  })
+})

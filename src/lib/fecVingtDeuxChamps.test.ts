@@ -917,3 +917,58 @@ describe('les contrôles du fichier à vingt-deux champs voient chacun son défa
     expect(anomaliesBnc(juste, new Set())).toContain(`${vente} : IdClient « ${SIREN_VALIDE} » n'est ni un numéro de facture ni un SIREN du jeu`)
   })
 })
+
+// Filet du 01/01/2027 — le poste des frais d'un mouvement d'encaissements, et celui d'un mouvement ventilé dont deux parts portent
+// le même compte (filet-fec#1 et #2), lus sur la ligne entière du fichier.
+describe('Filet du 01/01/2027 — NatOp des frais retenus et des parts ventilées sur un même compte', () => {
+  it('les 2 € retenus sur une remise d’encaissements : une ligne 627000 au débit, sous « Frais financiers »', () => {
+    const base = sourcesDuDossierBascule()
+    // La remise de chèques du 22/11 : 100 € encaissés, 98 € crédités, 2 € retenus — le seuil min(2 %, 5 €) juste atteint.
+    const sources = { ...base, mouvements: base.mouvements.map((m) => (m.id === 'm2' ? { ...m, montant: 98 } : m)) }
+    const c = composition(sources, 'tresorerie', PLAN_PAR_DEFAUT)
+    const factures = sources.factures.map((f) => facture({ ...f, tiers_siret: f.id === 'f2' ? SIRET_VALIDE : SIRET_INVALIDE, tiers_nom: NOMS[0] }))
+    const f = genererFec(brouillonDesVentes(c), [], CATEGORIES, [], modeleDeTest('tresorerie'), sources.mouvements.map(ligneBancaire), SANS_LETTRAGE,
+      c.ecritures, OPERATIONS_DE_CAISSE_ABSENTES, exportes(entreesVides({ registre: sources.encaissements, factures })))
+    expect(desequilibresDgfip(f)).toEqual([])
+    const rows = colonnes(f).slice(1)
+    const frais = rows.filter((r) => r[4] === '627000')
+    expect(frais.map((r) => [r[0], r[11], r[12], ...r.slice(18)])).toEqual([
+      ['BQ', '2,00', '0,00', '20251122', 'Chèque', `Remise en banque${SEPARATEUR_DU_POSTE}Frais financiers`, ''],
+    ])
+    // La ligne de banque du même mouvement garde la nature seule, et son crédit de 98 €.
+    const banque = rows.filter((r) => r[2] === frais[0][2] && r[4] === '512000')
+    expect(banque.map((r) => [r[11], r[12], r[20]])).toEqual([['98,00', '0,00', 'Remise en banque']])
+  })
+
+  // Un débit de 150 € ventilé en deux parts au 606400 : 100 € sous la catégorie de bureau, 50 € sous une autre catégorie.
+  const ventileSurUnCompte = (seconde: Categorie) => {
+    const j = dossierComplet(VIDES)
+    const mouvements = [...j.mouvements, mouvement({ id: 'm-v2', date: '2026-04-20', montant: -150, ventilee: true })]
+    const brouillon = [
+      ...j.brouillon,
+      ligne({ id: 'v2-1', ligne_bancaire_id: 'm-v2', compte: '606400', sens: 'debit', montant: 100, date: '2026-04-20' }),
+      ligne({ id: 'v2-2', ligne_bancaire_id: 'm-v2', compte: '606400', sens: 'debit', montant: 50, date: '2026-04-20' }),
+      ligne({ id: 'v2-3', ligne_bancaire_id: 'm-v2', compte: '512000', sens: 'credit', montant: 150, date: '2026-04-20' }),
+    ]
+    const entrees = {
+      ...j.entrees,
+      ventilations: [...j.entrees.ventilations, { ligne_bancaire_id: 'm-v2', categorie_id: 'c-bureau' }, { ligne_bancaire_id: 'm-v2', categorie_id: seconde.id }],
+    }
+    const f = genererFec(brouillon, j.pieces, [...CATEGORIES, seconde], j.aNouveaux, modeleDeTest('tresorerie'), mouvements, SANS_LETTRAGE,
+      j.ventes, j.caisse, exportes(entrees))
+    return colonnes(f).slice(1).filter((r) => r[18] === '20260420').map((r) => [r[4], r[11], r[12], r[20]])
+  }
+
+  it('deux parts au même compte sous deux postes : la ligne n’en porte aucun, on ne choisit pas', () => {
+    expect(ventileSurUnCompte(categorie('c-bureau-b', '606400', 'Achats', NOMS[4]))).toEqual([
+      ['606400', '100,00', '0,00', 'Dépense'], ['606400', '50,00', '0,00', 'Dépense'], ['512000', '0,00', '150,00', 'Dépense'],
+    ])
+  })
+
+  it('deux parts au même compte sous le même poste, de deux catégories : le poste se dit', () => {
+    const poste = 'Dépense — Fournitures de bureau, frais de documentation, de correspondance et de téléphone'
+    expect(ventileSurUnCompte(categorie('c-bureau-c', '606400', 'Fournitures de bureau', NOMS[1]))).toEqual([
+      ['606400', '100,00', '0,00', poste], ['606400', '50,00', '0,00', poste], ['512000', '0,00', '150,00', 'Dépense'],
+    ])
+  })
+})

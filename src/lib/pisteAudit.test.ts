@@ -824,3 +824,40 @@ describe('genererPisteAuditCsv — aucune formule', () => {
       .toBe(`2026-03-10;606000;Achat;12,50;0,00;EDF;2026-03-09;12,50;facture.pdf;${'ab'.repeat(32)};2026-03-10;PRLV EDF;-12,50;`)
   })
 })
+
+// Filet du 01/01/2027 — les montants des lignes créditrices d'un à-nouveau et d'un forfait kilométrique, lus sur la ligne entière du
+// CSV remis au vérificateur (filet-piste#2 et #3).
+describe('Filet du 01/01/2027 — pisteAudit, le crédit d’un à-nouveau et d’un forfait', () => {
+  const EN_TETE_ET_CORPS = (lignes: LignePisteAudit[]) => genererPisteAuditCsv(lignes).split('\r\n').slice(1)
+
+  it('l’à-nouveau créditeur du 101000 porte son crédit de 6 000 €, au débit rien', () => {
+    const an: ANouveau = {
+      id: 'an-2', dossier_id: 'd1', date: '2026-01-01', compte: '101000', compte_origine: '101000', libelle: 'Capital',
+      sens: 'credit', montant: 6000, source_nom: 'balance-2025.csv', source_empreinte: 'f'.repeat(64), ...A_NOUVEAU_NON_VALIDE,
+      created_at: '2026-09-26T10:00:00Z',
+    }
+    const lignes = pisteAudit([], [], [], [an], SANS_REGISTRE, PARTS_PERSONNELLES_ABSENTES)
+    expect(lignes).toHaveLength(1)
+    expect(lignes[0]).toMatchObject({ compte: '101000', debit: 0, credit: 6000, manque: [] })
+    expect(EN_TETE_ET_CORPS(lignes)).toEqual([
+      `2026-01-01;101000;À-nouveau Capital;0,00;6000,00;;;;balance-2025.csv;${'f'.repeat(64)};;;;`,
+    ])
+  })
+
+  it('la ligne créditrice du forfait au 108000 porte son crédit de 10 234 €, au débit rien', () => {
+    const zoe: VehiculeDossier = {
+      id: 'v1', dossier_id: 'd1', annee: 2026, modele: 'Zoé', type: 'voiture', puissance_fiscale: 5, bareme: 'bnc',
+      motorisation: 'electrique', carburant: null, km_professionnel: 20_000, inscrit_immobilisations: false,
+      amortissements_a_reintegrer: null, created_at: '2026-01-05T10:00:00Z', updated_at: '2026-01-05T10:00:00Z',
+    }
+    const credit = ecriture({
+      id: 'ik-c', piece_id: null, ligne_bancaire_id: null, vehicule_id: 'v1', declaration_tva_id: null, date: '2026-12-31',
+      compte: '108000', sens: 'credit', montant: 10_234, libelle: 'Indemnités kilométriques 2026 — Zoé',
+    })
+    const lignes = pisteAudit([credit], [], [], [], { ...SANS_REGISTRE, vehicules: [zoe] }, PARTS_PERSONNELLES_ABSENTES)
+    expect(lignes.map((l) => [l.compte, l.debit, l.credit, l.manque])).toEqual([['108000', 0, 10_234, []]])
+    expect(EN_TETE_ET_CORPS(lignes)).toEqual([
+      '2026-12-31;108000;Indemnités kilométriques 2026 — Zoé;0,00;10234,00;;2026-12-31;;Barème kilométrique 2026 : Zoé, 20\u202f000 km professionnels;;;;;',
+    ])
+  })
+})

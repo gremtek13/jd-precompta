@@ -336,3 +336,22 @@ describe('l’état des écritures libres : la pièce de chaque écriture, le mo
 
 const EMPREINTE_DIX_HUIT = 'b8d1e80eb52430ffd59907b5a4b4255fc915ed6a7809354480a23d4d282008bd'
 const EMPREINTE_VINGT_DEUX = '179433443b353be7d037f740a869af2d1857154db42605c197d12722b70b73ec'
+
+// Filet du 01/01/2027 — la pièce citée par une écriture libre, cherchée aussi parmi les pièces validées du dossier (filet-piste#1).
+// EcrituresTab passe en `pieces` les pièces de l'exercice seulement, en `factures` les validées et les citées non validées : une pièce
+// citée d'un autre exercice, ou « à valider » (ELQ8-Q1 (B)), n'est que dans `factures`.
+describe('Filet du 01/01/2027 — la piste d’audit, la pièce citée hors des pièces de l’exercice', () => {
+  it('la ligne entière est celle de la pièce citée chargée avec l’exercice : rien ne manque, l’empreinte entière', () => {
+    const parFactures = pisteAudit(BROUILLON_2026, [], [], [], { ...registre(LUES), factures: [PIECE_CITEE] }, PARTS_PERSONNELLES_ABSENTES)
+      .find((l) => l.ecritureId === 'b1')!
+    expect([parFactures.pieceFichier, parFactures.pieceEmpreinte, parFactures.manque]).toEqual([
+      'État des écritures libres 2026 (EL2026-0003), version 2 du 05/01/2027 par expert@cabinet.test'
+        + ' ; pièce citée : Pièce déposée le 20/12/2026, empreinte abcdef01',
+      'abcdef0123456789abcdef000000000000000000000000000000000000000000',
+      [],
+    ])
+    const parPieces = pisteAudit(BROUILLON_2026, [PIECE_CITEE], [], [], registre(LUES), PARTS_PERSONNELLES_ABSENTES)
+      .find((l) => l.ecritureId === 'b1')!
+    expect(parFactures).toEqual(parPieces)
+  })
+})

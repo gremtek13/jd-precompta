@@ -9,6 +9,7 @@ import { formaterMontant, texteCompatiblePdf } from './gabarit2035'
 import { geometrieDuCadre7 } from './gabaritCadre7'
 import type { GeometrieDuCadre7 } from './gabaritCadre7'
 import { cadre7DeLExercice } from './cadre7'
+import type { Cadre7ARemplir } from './cadre7'
 import { indemniteKilometriqueCentimes, vehiculeDuDossier } from './baremeKilometrique'
 import type { VehiculeDossier } from './types'
 
@@ -548,5 +549,57 @@ describe('remplir2035 — la relecture à l’œil des PDF', () => {
     expect(activite.x).toBeCloseTo(209.6 + 6, 0)
     expect(activite.x + activite.largeur).toBeLessThanOrEqual(431.1 - 4 + 0.5)
     expect(activite.texte.endsWith('…')).toBe(true)
+  })
+})
+
+// Filet du 01/01/2027 — ce que remplir2035 rend sans cadre 7, et le « à saisir » du total A à la ligne 23 (filet-2035-pdf#1 à #3).
+describe('Filet du 01/01/2027 — remplir2035, la ligne 23 et le cadre 7', () => {
+  // Un véhicule au barème dont l'indemnité ne se calcule pas : le total A « à saisir » (cadre7.ts, `toutesCalculees` faux).
+  const CADRE_A_SAISIR: Cadre7ARemplir = {
+    lignes: [{
+      nom: 'Clio', modele: 'Clio', type: 'T', puissanceFiscale: 5, bareme: 'bnc', motorisation: 'thermique', carburant: 'diesel',
+      kilometres: 8000, indemnite: 'a_saisir', amortissements: null,
+    }],
+    totalA: 'a_saisir',
+    totalB: null,
+  }
+  let sansCadre: Awaited<ReturnType<typeof remplir2035>>
+  let aSaisir: Awaited<ReturnType<typeof remplir2035>>
+  let page1ASaisir: Fragment[] = []
+  let vierge1: Fragment[] = []
+
+  beforeAll(async () => {
+    vi.stubGlobal('fetch', async (chemin: string) => {
+      const octets = readFileSync(`public${chemin}`)
+      return { ok: true, status: 200, arrayBuffer: async () => octets.buffer.slice(octets.byteOffset, octets.byteOffset + octets.byteLength) }
+    })
+    try {
+      sansCadre = await remplir2035(new Map([['BA', 1000]]), ENTETE, null, 2025, null, null)
+      aSaisir = await remplir2035(new Map([['AA', 60000]]), { nom: 'Dupont', activite: null, siret: null }, null, 2025, CADRE_A_SAISIR, null)
+      page1ASaisir = await fragmentsDeLaPage(aSaisir.pdf, 1)
+      vierge1 = await fragmentsDeLaPage(new Uint8Array(readFileSync('public/formulaires/2035-sd-2026.pdf')), 1)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('sans cadre 7, ni le cadre ni la ligne 23 ne se disent « non repérés », et aucun véhicule ne manque', () => {
+    expect([sansCadre.cadre7Repere, sansCadre.ligne23Reperee, sansCadre.vehiculesSansLigne]).toEqual([true, true, []])
+  })
+
+  it('un total A « à saisir » : la croix ET « à saisir » dans la cellule de la ligne 23, la ligne repérée', () => {
+    expect(aSaisir.ligne23Reperee).toBe(true)
+    const reste = vierge1.map((f) => `${f.texte}@${Math.round(f.x)},${Math.round(f.y)}`)
+    const ajoutes = page1ASaisir.filter((f) => {
+      const k = reste.indexOf(`${f.texte}@${Math.round(f.x)},${Math.round(f.y)}`)
+      if (k < 0) return true
+      reste.splice(k, 1)
+      return false
+    }).filter((f) => Math.abs(f.y - 258.4) < 1.5 && f.x < 450)
+    expect(ajoutes.map((f) => f.texte).sort()).toEqual(['X', 'à saisir'])
+    const mots = ajoutes.find((f) => f.texte === 'à saisir')!
+    // La cellule de la ligne 23, entre les filets x ≈ 249,2 et 348,4.
+    expect(mots.x).toBeGreaterThan(249.2)
+    expect(mots.x + mots.largeur).toBeLessThan(348.4)
   })
 })

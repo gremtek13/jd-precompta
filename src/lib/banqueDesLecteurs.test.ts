@@ -130,3 +130,24 @@ describe('les deux rendus de la banque au FEC (MCB-Q4)', () => {
     expect(rendreLesBanquesAuFec(NUMEROTATION, 'un_seul_512', PLAN_PAR_DEFAUT, RETENU)).toEqual({ refus: (RETENU as { raison: string }).raison })
   })
 })
+
+// Filet du 01/01/2027 — des comptes bancaires illisibles : la piste ne juge alors que la banque du rôle, jamais une charge ni un
+// 512 propre qu'elle ne sait pas (filet-piste#4 ; la même règle que rupturesPisteAudit, plus haut).
+describe('Filet du 01/01/2027 — la piste d’audit sur des comptes bancaires illisibles', () => {
+  it('seul le 512 du rôle manque de son mouvement ; le 606100 et le 512200 non', () => {
+    const registre = {
+      ouverture: null, immobilisations: [], factures: [], vehicules: [], ventes: SANS_VENTE_FACTUREE, caisse: OPERATIONS_DE_CAISSE_ABSENTES,
+      plan: PLAN_PAR_DEFAUT, banques: RETENU,
+    }
+    const lignes = pisteAudit([
+      ecriture({ id: 'e1', compte: '606100', piece_id: null }),
+      ecriture({ id: 'e2', compte: '512200', sens: 'credit', piece_id: null }),
+      ecriture({ id: 'e3', compte: '512000', sens: 'credit', piece_id: null }),
+    ], [], [], [], registre, PARTS_PERSONNELLES_ABSENTES)
+    expect(Object.fromEntries(lignes.map((l) => [l.compte, l.manque]))).toEqual({
+      '606100': ['justificatif'],
+      '512200': ['justificatif'],
+      '512000': ['justificatif', 'mouvement bancaire'],
+    })
+  })
+})
