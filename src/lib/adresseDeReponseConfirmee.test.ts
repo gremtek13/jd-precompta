@@ -95,9 +95,22 @@ describe('l’adresse en vigueur (la règle d’adresse_de_reponse_du_dossier)',
   it('la phrase nomme l’adresse en vigueur, ou l’adresse de qui envoie ; rien sur une adresse confirmée', () => {
     expect(phraseDeLAdresseProposee([V1, V2], D, V2)).toBe(
       'Proposée : elle ne vaut que pour les e-mails du compte qui l’a posée, tant que le cabinet ne l’a pas confirmée. '
-      + 'Les autres e-mails du dossier répondent en attendant à cabinet@example.test.')
+      + 'Les factures, les devis et les relances de factures des autres comptes répondent en attendant à cabinet@example.test.')
     expect(phraseDeLAdresseProposee([{ ...V2, remplace_id: null }], D, { ...V2, remplace_id: null })).toMatch(/à l’adresse du compte qui les envoie\.$/)
     expect(phraseDeLAdresseProposee([V1], D, V1)).toBeNull()
+  })
+
+  it('la phrase ne nomme que les types que send-email range à l’adresse du dossier (preparees-66-67-68#1)', () => {
+    // La relance de pièces et celle d'une demande répondent toujours à qui les envoie : « les autres e-mails du dossier »
+    // mentait pour elles. Les types sont lus dans la source de send-email, jamais recopiés.
+    const types = /const TYPES_A_L_ADRESSE_DU_DOSSIER: readonly string\[\] = \[([^\]]*)\]/.exec(SEND_EMAIL)?.[1]
+    expect(types).toBeDefined()
+    expect(types!.split(',').map(t => t.trim().replace(/"/g, '')).sort()).toEqual(['devis', 'facture', 'relance_facture'])
+    for (const versions of [[V1, V2], [{ ...V2, remplace_id: null }]]) {
+      const phrase = phraseDeLAdresseProposee(versions, D, versions[versions.length - 1])!
+      expect(phrase).toContain('Les factures, les devis et les relances de factures des autres comptes répondent en attendant à ')
+      expect(phrase).not.toMatch(/autres e-mails du dossier/)
+    }
   })
 })
 
