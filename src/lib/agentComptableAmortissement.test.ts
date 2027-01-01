@@ -31,12 +31,15 @@ import type { PlanComptable } from './planComptable'
 // aucune dotation pendant que la 2035 en compte une en case CH — en français, à un comptable qui n'ira pas
 // vérifier — ou réclamerait une dotation déjà écrite, juste au centime.
 
-// Le drapeau de src/lib du bien oublié à la reprise (BIENREPRIS2-Q1 (B)), joué dans ses deux états : baissé par défaut, comme le
-// dépôt ; levé le temps d'un test du bloc qui lui est consacré. `DRAPEAU_DU_DEPOT` en garde la valeur réelle, que la copie redit.
+// Le drapeau de src/lib du bien oublié à la reprise (BIENREPRIS2-Q1 (B)), joué dans ses deux états : par défaut, celui du dépôt —
+// la copie déployée le redit, et chaque comparaison de ce fichier la confronte à src/lib dans le MÊME état, baissé ou levé ; baissé
+// ou levé le temps d'un test du bloc qui lui est consacré. `drapeau.reel` en garde la valeur réelle (simulation de la levée du
+// 01/01/2027 : le défaut figé à « baissé » rendait la copie levée fausse partout, alors qu'elle suivait src/lib).
 const drapeau = vi.hoisted(() => ({ leve: false, reel: null as boolean | null }))
 vi.mock('./bienReprisApresLaValidationDrapeau', async (importer) => {
   const reel = await importer<typeof import('./bienReprisApresLaValidationDrapeau')>()
   drapeau.reel = reel.BIEN_REPRIS_APRES_LA_VALIDATION_PREVU
+  drapeau.leve = reel.BIEN_REPRIS_APRES_LA_VALIDATION_PREVU
   return { get BIEN_REPRIS_APRES_LA_VALIDATION_PREVU() { return drapeau.leve } }
 })
 
@@ -879,7 +882,7 @@ describe.each(PLANS_DES_GARDES)('agent-comptable / bloc AMORTISSEMENT : le bien 
         expect(etats(rendu), `${anneeCourante}`).toEqual(etats(attendu))
         expect(etats(copie.dotationsEnDefaut(rendu, anneeCourante))).toEqual(etats(dotationsEnDefaut(attendu, anneeCourante)))
       }
-    } finally { drapeau.leve = false }
+    } finally { drapeau.leve = drapeau.reel! }
   }
   const echoue = (f: () => void) => {
     let erreur: unknown = null

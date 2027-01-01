@@ -70,7 +70,7 @@ import { lireLePlanDeLaReprise, lireLesComptesDesCategories, reglerPuisRelireLeP
 import { planDepuisLaBalance } from '../../src/lib/planDepuisLaBalance'
 import { etatDuPlanPropose } from '../../src/lib/planDepuisLaBalanceVue'
 import { acquisitionsDesBiens, compteAmortissement, dotationsDuRegistre, refusBienRepris } from '../../src/lib/amortissements'
-import { champsDuCumulRepris, refusCumulRepris, refusDuCumulFige } from '../../src/lib/cumulRepris'
+import { champsDuCumulRepris, refusCumulRepris, refusDuCumulFige, refusDuCumulReprisAu } from '../../src/lib/cumulRepris'
 import { confronterLesAmortissementsRepris } from '../../src/lib/repriseDesAmortissements'
 import { banquesDuDossier, planDuMouvement, type BanquesDuDossier } from '../../src/lib/banqueDuMouvement'
 import { ecritureDuMouvement, refusAffectation } from '../../src/lib/affectationBanque'
@@ -127,7 +127,11 @@ import {
 } from '../../src/lib/soldeDOuvertureDUnCompteAjoute'
 import { ecrireLeSoldeDOuverture, lireLesSoldesDOuverture } from '../../src/lib/soldeDOuvertureLecture'
 import { referenceDuSoldeDOuverture } from '../../src/lib/soldeDOuvertureDesExports'
-import { BIEN_REPRIS_APRES_LA_VALIDATION_PREVU, champsDuCumulApresLaValidation, dateDuCumulApresLaValidation, refusDuBienReprisApresLaValidation } from '../../src/lib/bienReprisApresLaValidation'
+import {
+  BIEN_REPRIS_APRES_LA_VALIDATION_PREVU, bienInscritApresLaValidation, champsDuCumulApresLaValidation, dateDuCumulApresLaValidation,
+  refusDuBienReprisApresLaValidation,
+} from '../../src/lib/bienReprisApresLaValidation'
+import { confronterLesCumulsApresLaValidation } from '../../src/lib/cumulsApresLaValidationConfrontes'
 import { lireLaDetteReprise } from '../../src/lib/paiementDeLaDetteRepriseLecture'
 import { retirerContrepartieBanque } from '../../src/lib/contrepartieBanque'
 
@@ -473,35 +477,12 @@ async function ficheModifier(d: string, compteId: string, change: Partial<{ depu
   return { dit: null, i: error ? issueDe(error as never) : data ? { ok: true, refus: '' } : { ok: false, refus: 'aucune ligne écrite' } }
 }
 
-// `--parcours=A,B4,E` : ces parcours seuls (tous par défaut), pour rejouer l'un sans les autres.
+// `--parcours=A,B4,E` : ces parcours seuls (tous par défaut), pour rejouer l'un sans les autres ; F, le bien oublié à la reprise gardé
+// jusqu'à sa sortie, ne se joue que le drapeau de la n° 142 levé (`--lever=BIEN_REPRIS_APRES_LA_VALIDATION_PREVU`).
 const PARCOURS = process.argv.find((x) => x.startsWith('--parcours='))?.slice('--parcours='.length).split(',') ?? null
 const joue = (p: string) => PARCOURS === null || PARCOURS.includes(p)
-if (joue('A')) {
-// ══ A. LE BIEN REPRIS ═════════════════════════════════════════════════════════════════════════════════════════════════════
-console.log('\n══ A. LE BIEN REPRIS D’UN PRATICIEN, PREMIÈRE ANNÉE TENUE 2025')
-const A = await nouveauDossier('BIEN REPRIS', '2012-09-01')
-// Les deux natures du dossier (« Ajouter une nature », Immobilisations).
-const NATURE_MED = nouvelId(3)
-const NATURE_MOB = nouvelId(3)
-brancherLaPoche(adresse!, CHEF)
-{
-  const { error } = await poche.from('natures_immobilisation').insert([
-    { id: NATURE_MED, dossier_id: A, libelle: 'Matériel médical', duree_annees_defaut: 5, ordre: 1, compte_immobilisation: '215400' },
-    { id: NATURE_MOB, dossier_id: A, libelle: 'Mobilier', duree_annees_defaut: 10, ordre: 2, compte_immobilisation: '218400' },
-  ])
-  if (error) throw new Error(`les natures : ${error.code} ${error.message}`)
-}
-// La balance de l'ancien logiciel au 31/12/2024 : l'échographe (6 000 €, 2 400 € amortis), le mobilier amorti en entier, la banque.
-const BALANCE_A = ['Compte;Libellé;Débit;Crédit', '215400;Matériel médical;6000,00;', '281540;Amort. matériel médical;;2400,00',
-  '218400;Mobilier;1500,00;', '281840;Amort. mobilier;;1500,00', '512000;Banque;8000,00;', '108000;Compte de l’exploitant;;11600,00'].join('\n')
-{
-  const i = await reprendreLaBalance(A, BALANCE_A)
-  attendu('A1. la balance reprise au 01/01/2025 (enregistrer_a_nouveaux), le bien et son 28 compris', i.ok, i.refus)
-}
-// Le compte principal, par la fiche (le dossier n'en a aucun : la fiche le propose principal).
-const PRINCIPAL_A = (await ficheCreer(A, { libelle: 'Compte courant', ouvertLe: '2012-09-01' })).id!
-// « Ajouter un bien repris » : le formulaire, ce qu'il dit avant le clic, l'insertion.
-const OUVERTURE_A = '2025-01-01'
+// Trois gestes du parcours A, aussi joués par le parcours F (le bien oublié à la reprise) : hors du bloc de A, qui les porte de
+// son côté comme hier.
 /** `cumulAuEnvoye` : la date du cumul envoyée à la base quoi que l'écran juge (A8b : celle que la n° 142 admet, le drapeau baissé). */
 async function ajouterUnBienRepris(d: string, ouverture: string | null, s: { libelle: string; natureId: string; valeur: string; dateAcquisition: string; dateMiseEnService: string; duree: string; cumulRepris: string }, cumulAuEnvoye?: string) {
   const lu = lire(d)
@@ -521,29 +502,6 @@ async function ajouterUnBienRepris(d: string, ouverture: string | null, s: { lib
     date_acquisition: s.dateAcquisition, date_mise_en_service: s.dateMiseEnService, duree_annees: Number(s.duree), ...envoyes })
   return { id, dit, i: issueDe(error as never) }
 }
-const ECHO = await ajouterUnBienRepris(A, OUVERTURE_A, { libelle: 'Échographe repris', natureId: NATURE_MED, valeur: '6000', dateAcquisition: '2022-07-01', dateMiseEnService: '2022-07-01', duree: '5', cumulRepris: '2400' })
-confronter('A2. « Ajouter un bien repris » : l’échographe, son cumul repris de 2 400 € au 31/12/2024', ECHO.dit, ECHO.i, false)
-const MOB = await ajouterUnBienRepris(A, OUVERTURE_A, { libelle: 'Mobilier repris', natureId: NATURE_MOB, valeur: '1500', dateAcquisition: '2014-03-01', dateMiseEnService: '2014-03-01', duree: '10', cumulRepris: '1500' })
-confronter('A2b. « Ajouter un bien repris » : le mobilier amorti en entier à la reprise (cumul = valeur)', MOB.dit, MOB.i, false)
-// La reprise confrontée au registre (IMMO-Q1) : juste, puis sous un cumul faux, puis remise.
-function repriseConfrontee(d: string) {
-  const lu = lire(d)
-  return confronterLesAmortissementsRepris(lu.immobilisations, lu.natures, lu.aNouveaux, valides(lu), PLAN)
-}
-{
-  const r = repriseConfrontee(A)
-  attendu('A3. la reprise confrontée au registre (IMMO-Q1) : aucun écart, compte par compte', r !== null && r.ecarts.length === 0 && r.sousUnAutreNumero.length === 0,
-    JSON.stringify(r).slice(0, 300), r ? `confrontée au ${r.date}` : '')
-  brancherLaPoche(adresse!, CHEF)
-  const { error } = await poche.from('immobilisations').update({ cumul_repris: 2000 }).eq('id', ECHO.id).select('id').maybeSingle()
-  const faux = repriseConfrontee(A)
-  const e = faux?.ecarts.find((x) => x.compte === compteAmortissement('215400'))
-  if (error) verdict('A3b. un cumul repris faux (2 000 € pour 2 400 € à la balance)', 'DÉFAUT', `la modification refusée : ${error.code} ${error.message}`)
-  else verdict('A3b. un cumul repris faux (2 000 € pour 2 400 € à la balance) : l’attention le dit', e && e.ecartCentimes === -40000 ? 'DIT' : 'DÉFAUT',
-    e ? `${e.compte} : registre ${euros(e.registreCentimes)}, reprise ${euros(e.repriseCentimes)}, écart ${euros(e.ecartCentimes)}` : `aucun écart dit : ${JSON.stringify(faux).slice(0, 200)}`)
-  await poche.from('immobilisations').update({ cumul_repris: 2400 }).eq('id', ECHO.id).select('id').maybeSingle()
-}
-// Les relevés de 2025 et 2026 : une recette chaque mois, le loyer (sa pièce), les frais bancaires.
 function operationsDe(an: number, recette: number): OperationDuFichier[] {
   const ops: OperationDuFichier[] = []
   for (let m = 1; m <= 12; m++) {
@@ -571,6 +529,56 @@ async function anneeDuPraticien(d: string, an: number, principal: string, soldeD
   attendu(`A4. « Générer » les loyers de ${an}`, g.ok, g.refus, `${g.lignes} ligne(s)`)
   return fin
 }
+
+if (joue('A')) {
+// ══ A. LE BIEN REPRIS ═════════════════════════════════════════════════════════════════════════════════════════════════════
+console.log('\n══ A. LE BIEN REPRIS D’UN PRATICIEN, PREMIÈRE ANNÉE TENUE 2025')
+const A = await nouveauDossier('BIEN REPRIS', '2012-09-01')
+// Les deux natures du dossier (« Ajouter une nature », Immobilisations).
+const NATURE_MED = nouvelId(3)
+const NATURE_MOB = nouvelId(3)
+brancherLaPoche(adresse!, CHEF)
+{
+  const { error } = await poche.from('natures_immobilisation').insert([
+    { id: NATURE_MED, dossier_id: A, libelle: 'Matériel médical', duree_annees_defaut: 5, ordre: 1, compte_immobilisation: '215400' },
+    { id: NATURE_MOB, dossier_id: A, libelle: 'Mobilier', duree_annees_defaut: 10, ordre: 2, compte_immobilisation: '218400' },
+  ])
+  if (error) throw new Error(`les natures : ${error.code} ${error.message}`)
+}
+// La balance de l'ancien logiciel au 31/12/2024 : l'échographe (6 000 €, 2 400 € amortis), le mobilier amorti en entier, la banque.
+const BALANCE_A = ['Compte;Libellé;Débit;Crédit', '215400;Matériel médical;6000,00;', '281540;Amort. matériel médical;;2400,00',
+  '218400;Mobilier;1500,00;', '281840;Amort. mobilier;;1500,00', '512000;Banque;8000,00;', '108000;Compte de l’exploitant;;11600,00'].join('\n')
+{
+  const i = await reprendreLaBalance(A, BALANCE_A)
+  attendu('A1. la balance reprise au 01/01/2025 (enregistrer_a_nouveaux), le bien et son 28 compris', i.ok, i.refus)
+}
+// Le compte principal, par la fiche (le dossier n'en a aucun : la fiche le propose principal).
+const PRINCIPAL_A = (await ficheCreer(A, { libelle: 'Compte courant', ouvertLe: '2012-09-01' })).id!
+// « Ajouter un bien repris » : le formulaire, ce qu'il dit avant le clic, l'insertion.
+const OUVERTURE_A = '2025-01-01'
+const ECHO = await ajouterUnBienRepris(A, OUVERTURE_A, { libelle: 'Échographe repris', natureId: NATURE_MED, valeur: '6000', dateAcquisition: '2022-07-01', dateMiseEnService: '2022-07-01', duree: '5', cumulRepris: '2400' })
+confronter('A2. « Ajouter un bien repris » : l’échographe, son cumul repris de 2 400 € au 31/12/2024', ECHO.dit, ECHO.i, false)
+const MOB = await ajouterUnBienRepris(A, OUVERTURE_A, { libelle: 'Mobilier repris', natureId: NATURE_MOB, valeur: '1500', dateAcquisition: '2014-03-01', dateMiseEnService: '2014-03-01', duree: '10', cumulRepris: '1500' })
+confronter('A2b. « Ajouter un bien repris » : le mobilier amorti en entier à la reprise (cumul = valeur)', MOB.dit, MOB.i, false)
+// La reprise confrontée au registre (IMMO-Q1) : juste, puis sous un cumul faux, puis remise.
+function repriseConfrontee(d: string) {
+  const lu = lire(d)
+  return confronterLesAmortissementsRepris(lu.immobilisations, lu.natures, lu.aNouveaux, valides(lu), PLAN)
+}
+{
+  const r = repriseConfrontee(A)
+  attendu('A3. la reprise confrontée au registre (IMMO-Q1) : aucun écart, compte par compte', r !== null && r.ecarts.length === 0 && r.sousUnAutreNumero.length === 0,
+    JSON.stringify(r).slice(0, 300), r ? `confrontée au ${r.date}` : '')
+  brancherLaPoche(adresse!, CHEF)
+  const { error } = await poche.from('immobilisations').update({ cumul_repris: 2000 }).eq('id', ECHO.id).select('id').maybeSingle()
+  const faux = repriseConfrontee(A)
+  const e = faux?.ecarts.find((x) => x.compte === compteAmortissement('215400'))
+  if (error) verdict('A3b. un cumul repris faux (2 000 € pour 2 400 € à la balance)', 'DÉFAUT', `la modification refusée : ${error.code} ${error.message}`)
+  else verdict('A3b. un cumul repris faux (2 000 € pour 2 400 € à la balance) : l’attention le dit', e && e.ecartCentimes === -40000 ? 'DIT' : 'DÉFAUT',
+    e ? `${e.compte} : registre ${euros(e.registreCentimes)}, reprise ${euros(e.repriseCentimes)}, écart ${euros(e.ecartCentimes)}` : `aucun écart dit : ${JSON.stringify(faux).slice(0, 200)}`)
+  await poche.from('immobilisations').update({ cumul_repris: 2400 }).eq('id', ECHO.id).select('id').maybeSingle()
+}
+// Les relevés de 2025 et 2026 : une recette chaque mois, le loyer (sa pièce), les frais bancaires.
 const FIN_2025_A = await anneeDuPraticien(A, 2025, PRINCIPAL_A, 8000)
 // Les dotations de 2025, puis CH recalculé à la main : le plan continué depuis le cumul repris, la valeur nette restante répartie sur
 // les jours qui restent (30/360) — 3 600 € du 01/01/2025 au 30/06/2027 (900 jours), soit 1 440 € par an ; le mobilier, rien.
@@ -1468,6 +1476,142 @@ async function compteAjoute() {
   }
 }
 if (joue('E')) await compteAjoute()
+
+// ══ F. LE BIEN OUBLIÉ À LA REPRISE, GARDÉ : SON CUMUL CORRIGÉ, SA DOTATION, LE COMPTE 28, SA SORTIE (BIENREPRIS142-levee) ══════════
+// Ce que le parcours A ne joue pas (le bien inscrit après la validation s'y retire aussitôt, A8c) : un bien que la balance reprise
+// porte (215400 au débit, 12 000 € ; 281540 au crédit, 2 400 € au 31/12/2024) et que le registre a oublié ; 2025 validé sans lui,
+// donc sans sa dotation 2025 ; inscrit avec le cumul de l'ancien tableau au 31/12/2025 (4 800 €), puis corrigé à 5 000 € avant la
+// validation de 2026 ; sa dotation 2026 au plan continué ; 2026 validé ; sa cession le 20/01/2027 pour 3 000 €, écrite. Le drapeau de
+// la n° 142 levé seulement (`--lever=BIEN_REPRIS_APRES_LA_VALIDATION_PREVU`) : baissé, l'inscription se refuse des deux côtés, et le
+// parcours s'arrête là. Les montants à la main (30/360, le cumul arrondi, jamais l'annuité) :
+//   - rang(31/12/2025) = 729 359, fin du plan au 31/12/2028 : 1 080 jours après le cumul ; dotation 2026 = 7 000 × 360 ÷ 1 080 =
+//     2 333,33 € (cumul 7 333,33 € au 31/12/2026) ;
+//   - la veille de la cession, le 19/01/2027 : 379 jours après le cumul ; pratiqués = 5 000 + 7 000 × 379 ÷ 1 080 = 7 456,48 € ;
+//     complément 2027 = 123,15 € ; valeur nette 4 543,52 € ; moins-value 1 543,52 €, à court terme (CK ; 1 544 € au formulaire) ;
+//   - le 281540 aux écritures après la sortie : 2 400 + 2 333,33 + 123,15 − 7 456,48 = −2 600 € (débiteur) : la dotation 2025 et la
+//     correction, jamais passées — l'attention `cumuls-apres-la-validation-en-ecart` le dit dès l'inscription.
+async function bienOublieGarde() {
+  console.log('\n══ F. LE BIEN OUBLIÉ À LA REPRISE, GARDÉ JUSQU’À SA SORTIE (la n° 142, le drapeau levé)')
+  const F = await nouveauDossier('BIEN OUBLIÉ', '2012-09-01')
+  const OUVERTURE_F = '2025-01-01'
+  const NATURE_F = nouvelId(3)
+  brancherLaPoche(adresse!, CHEF)
+  {
+    const { error } = await poche.from('natures_immobilisation').insert({ id: NATURE_F, dossier_id: F, libelle: 'Matériel médical', duree_annees_defaut: 5, ordre: 1, compte_immobilisation: '215400' })
+    if (error) throw new Error(`la nature : ${error.code} ${error.message}`)
+  }
+  const BALANCE_F = ['Compte;Libellé;Débit;Crédit', '215400;Matériel médical;12000,00;', '281540;Amort. matériel médical;;2400,00',
+    '512000;Banque;8000,00;', '108000;Compte de l’exploitant;;17600,00'].join('\n')
+  attendu('F1. la balance reprise au 01/01/2025 : le bien au 215400 et son ancien cumul au 281540', (await reprendreLaBalance(F, BALANCE_F)).ok, 'refusée')
+  const PRINCIPAL_F = (await ficheCreer(F, { libelle: 'Compte courant', ouvertLe: '2012-09-01' })).id!
+  const FIN_2025_F = await anneeDuPraticien(F, 2025, PRINCIPAL_F, 8000)
+  {
+    const { e, i } = await valider(F, 2025, `BIEN OUBLIÉ ${RUN}`)
+    if (e.etat.validable !== i.ok) verdict('F2. la validation de 2025, le bien absent du registre', 'DÉFAUT', `l’écran dit ${dire(e)}, la base ${i.ok ? 'valide' : `refuse (« ${i.refus} »)`}`)
+    else attendu('F2. la validation de 2025, le bien absent du registre (l’écran et la base d’accord)', i.ok, `${dire(e)} ; ${i.refus}`)
+    if (!i.ok) return
+  }
+  const saisie = { libelle: 'Appareil oublié à la reprise', natureId: NATURE_F, valeur: '12000', dateAcquisition: '2024-01-01', dateMiseEnService: '2024-01-01', duree: '5', cumulRepris: '4800' }
+  const oublie = await ajouterUnBienRepris(F, OUVERTURE_F, saisie)
+  if (!BIEN_REPRIS_APRES_LA_VALIDATION_PREVU) {
+    confronter('F3. le bien oublié inscrit après la validation, le drapeau baissé : refusé des deux côtés (la suite attend le drapeau levé)', oublie.dit, oublie.i, true)
+    return
+  }
+  confronter('F3. le bien oublié inscrit après la validation, son cumul de 4 800 € au 31/12/2025', oublie.dit, oublie.i, false)
+  if (!oublie.i.ok) return
+  // La correction du cumul par la fiche du bien (`refusDuCumulDeLaFiche`), avant la validation de 2026 : la base l'accepte.
+  {
+    const lu = lire(F)
+    const origine = lu.immobilisations.find((x) => x.id === oublie.id)!
+    const frontiere = frontiereDeValidation(valides(lu))
+    const champs = champsDuCumulApresLaValidation('5000', origine.cumul_repris_au!)
+    const dit = bienInscritApresLaValidation(origine, OUVERTURE_F, frontiere)
+      ? refusDuCumulReprisAu({ ...saisie, cumulRepris: '5000' }, origine.cumul_repris_au!) ?? refusDuCumulFige(origine, champs, valides(lu))
+      : 'la fiche ne le reconnaît pas comme inscrit après la validation'
+    brancherLaPoche(adresse!, CHEF)
+    const { data, error } = await poche.from('immobilisations').update(champs).eq('id', oublie.id).select('id').maybeSingle()
+    confronter('F4. son cumul corrigé à 5 000 € par la fiche, 2026 pas encore validé', dit, (error ? issueDe(error as never) : data ? issueDe(null) : { ok: false, refus: 'aucune ligne' }), false)
+  }
+  const ecarts = (frontiere: string) => {
+    const lu = lire(F)
+    return confronterLesCumulsApresLaValidation({
+      immobilisations: lu.immobilisations, natures: lu.natures, reprise: lu.aNouveaux, ecritures: lu.brouillon, frontiere,
+      sorties: { etat: 'lues', sorties: lu.sorties }, plan: PLAN,
+    })?.ecarts.map((x) => `${x.compte} registre ${euros(x.registreCentimes)}, écritures ${euros(x.ecrituresCentimes)}, écart ${euros(x.ecartCentimes)}`).join(' ; ') ?? 'muette'
+  }
+  {
+    const dit = ecarts('2025-12-31')
+    verdict('F5. le compte 28 confronté au registre au 31/12/2025 (BIENREPRIS4-Q1) : 2 600 € d’écart', dit === '281540 registre 5000.00, écritures 2400.00, écart 2600.00' ? 'DIT' : 'DÉFAUT', dit)
+  }
+  // 2026 : le relevé, la dotation au plan continué, CH, la validation, le FEC.
+  await anneeDuPraticien(F, 2026, PRINCIPAL_F, FIN_2025_F)
+  {
+    const r = await ecrireLesDotations(F, 2026)
+    const lu = lire(F)
+    const dot = lu.brouillon.filter((x) => x.immobilisation_id === oublie.id && x.date === '2026-12-31' && x.sens === 'debit').reduce((t, x) => t + C(x.montant), 0)
+    const main = Math.floor((2 * 700000 * 360 + 1080) / (2 * 1080))
+    attendu('F6. « Écrire les dotations » de 2026 : 2 333,33 €, le plan continué depuis le cumul corrigé', r.refus.length === 0 && dot === main, `${r.refus.join(' ; ')} ; brouillon ${euros(dot)}, main ${euros(main)}`, `${r.ecrites} écrite(s)`)
+    const refus2025 = await rpc('ecrire_dotation_amortissement', { p_immobilisation_id: oublie.id, p_annee: 2025, p_ecritures: [
+      { compte: PLAN.dotations_amortissements, sens: 'debit', montant: 2400, libelle: 'Dotation 2025' }, { compte: '281540', sens: 'credit', montant: 2400, libelle: 'Dotation 2025' }] })
+    verdict('F6. la dotation 2025, dans le cumul, se refuse en base', refus2025.ok ? 'DÉFAUT' : 'REFUSÉ', refus2025.ok ? 'acceptée' : refus2025.refus)
+    const e = await ecran(F, 2026)
+    attendu('F7. CH de la 2035 de 2026 : la seule dotation du bien oublié, 2 333,33 € (2 333 € au formulaire)', C(e.valeurs.get('CH') ?? 0) === main, `CH ${e.valeurs.get('CH')}, main ${euros(main)}`)
+    const { e: ev, i } = await valider(F, 2026, `BIEN OUBLIÉ ${RUN}`)
+    if (ev.etat.validable !== i.ok) verdict('F7. la validation de 2026', 'DÉFAUT', `l’écran dit ${dire(ev)}, la base ${i.ok ? 'valide' : `refuse (« ${i.refus} »)`}`)
+    else attendu('F7. la validation de 2026 (l’écran et la base d’accord ; l’écart du compte 28, une attention)', i.ok, `${dire(ev)} ; ${i.refus}`)
+    if (!i.ok) return
+    jugerLeFec('F7. le FEC de 2026 jugé par outils/fec/controleur.mjs', F, 2026)
+    const dit = ecarts('2026-12-31')
+    verdict('F7. le compte 28 au 31/12/2026 : toujours 2 600 € d’écart', dit === '281540 registre 7333.33, écritures 4733.33, écart 2600.00' ? 'DIT' : 'DÉFAUT', dit)
+  }
+  // Le cumul figé par la validation de 2026 (`garder_cumul_repris`), dit avant le clic par la fiche.
+  {
+    const lu = lire(F)
+    const origine = lu.immobilisations.find((x) => x.id === oublie.id)!
+    const champs = champsDuCumulApresLaValidation('5100', origine.cumul_repris_au!)
+    const dit = refusDuCumulFige(origine, champs, valides(lu))
+    brancherLaPoche(adresse!, CHEF)
+    const { data, error } = await poche.from('immobilisations').update(champs).eq('id', oublie.id).select('id').maybeSingle()
+    confronter('F8. son cumul changé après la validation de 2026 : figé', dit, (error ? issueDe(error as never) : data ? issueDe(null) : { ok: false, refus: 'aucune ligne' }), true)
+  }
+  // La cession le 20/01/2027 pour 3 000 €, jugée par la section, gardée, écrite.
+  {
+    const lu = lire(F)
+    const bien = lu.immobilisations.find((x) => x.id === oublie.id)!
+    const j = jugerLaSaisie({ ...bien, valeur: Number(bien.valeur) }, { ...SAISIE_DE_SORTIE_VIDE, nature: 'cession' as const, date: '2027-01-20', prix: '3000' }, valides(lu), PARTS_PROFESSIONNELLES_DES_BIENS_ABSENTES)
+    if (j.refus !== null || !j.sortie) { verdict('F9. la cession du bien oublié le 20/01/2027', 'DÉFAUT', `l’écran refuse : ${j.refus}`); return }
+    const pratiques = 500000 + Math.floor((2 * 700000 * 379 + 1080) / (2 * 1080))
+    const c = j.calcul
+    attendu('F9. le calcul de la cession égal à la main : pratiqués 7 456,48, complément 123,15, valeur nette 4 543,52, moins-value à court terme 1 543,52',
+      c.amortissementsPratiques === pratiques && c.dotationDeLAnnee === pratiques - 733333 && c.valeurNette === 1200000 - pratiques && c.courtTerme === 300000 - (1200000 - pratiques) && c.longTerme === 0,
+      `pratiqués ${euros(c.amortissementsPratiques)}, complément ${euros(c.dotationDeLAnnee)}, VNC ${euros(c.valeurNette)}, CT ${euros(c.courtTerme)}, LT ${euros(c.longTerme)}`)
+    brancherLaPoche(adresse!, CHEF)
+    const { data, error } = await poche.from('sorties_d_immobilisations').insert({ dossier_id: F, immobilisation_id: bien.id, ...colonnesDeLaSortie(j.sortie, null) }).select('id').maybeSingle()
+    attendu('F9. la cession gardée (sorties_d_immobilisations)', !error && !!data, error ? `${error.code} ${error.message}` : 'aucune ligne')
+    if (!data) return
+    const lu2 = lire(F)
+    const sortie = lu2.sorties.find((s) => s.id === (data as { id: string }).id)!
+    const etat = etatDeLaSortieEcrite({
+      sortie, bien: lu2.immobilisations.find((x) => x.id === bien.id)!, compteImmobilisation: compteDeLaNature(bien.nature_id, new Map(lu2.natures.map((n) => [n.id, n]))),
+      mode: MODELE.mode, ouverture: OUVERTURE_F, frontiere: frontiereDeValidation(valides(lu2)), aujourdhui: AUJOURDHUI, plan: PLAN_DES_SORTIES, lignesDesSorties: [], dotationsDuBien: lu2.brouillon.filter((x) => x.immobilisation_id === bien.id),
+    })
+    const lignes = ecrituresAEnvoyer(etat)
+    const i = lignes === null ? { ok: false, refus: `ne se compose pas (${JSON.stringify(etat).slice(0, 200)})` } : await rpc('ecrire_sortie_d_immobilisation', { p_sortie_id: sortie.id, p_ecritures: lignes })
+    attendu('F10. l’écriture de la cession (ecrire_sortie_d_immobilisation), équilibrée', i.ok && lignes !== null
+      && lignes.filter((l) => l.sens === 'debit').reduce((t, l) => t + C(l.montant), 0) === lignes.filter((l) => l.sens === 'credit').reduce((t, l) => t + C(l.montant), 0),
+      i.refus, lignes ? lignes.map((l) => `${l.compte} ${l.sens === 'debit' ? 'D' : 'C'} ${Number(l.montant).toFixed(2)}`).join(', ') : '')
+    const lu3 = lire(F)
+    const s215 = soldeAu(lu3, '215400', 2027)
+    const s281 = soldeAu(lu3, '281540', 2027)
+    attendu('F11. le 215400 soldé par la cession', s215 === 0, `215400 ${euros(s215)}`)
+    verdict('F11. le 281540 après la cession : débiteur de 2 600 € (la dotation 2025 et la correction, jamais passées ; l’attention l’a dit depuis l’inscription)',
+      s281 === 260000 ? 'DIT' : 'DÉFAUT', `281540 ${euros(s281)}`)
+    const e27 = await ecran(F, 2027)
+    attendu('F12. la 2035 de 2027 : CH le complément (123,15 €), CK la moins-value à court terme (1 543,52 €)', C(e27.valeurs.get('CH') ?? 0) === pratiques - 733333 && C(e27.valeurs.get('CK') ?? 0) === 1200000 - pratiques - 300000,
+      `CH ${e27.valeurs.get('CH')}, CK ${e27.valeurs.get('CK')}`)
+  }
+}
+if (joue('F')) await bienOublieGarde()
 
 // ── Le compte rendu ───────────────────────────────────────────────────────────────────────────────────────────────────
 const parGenre = new Map<Genre, number>()
