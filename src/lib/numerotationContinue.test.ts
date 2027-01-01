@@ -321,3 +321,13 @@ describe('le jugement d’une série : celui de jugement_de_la_serie, sur les ca
     expect(corps).toContain("else public.numero_du_modele(p_modele, p_annee, (t.v->>0)::integer) || ' à '")
   })
 })
+
+describe('Filet du 01/01/2027 — le segment après le premier tiret (filet-numerotation#3)', () => {
+  // refus_du_modele : le segment qui suit le premier tiret est le compteur seul, ou neuf chiffres au plus
+  // ('^[0-9]{1,9}$'), et un tiret en tête compte (strpos(...) > 0, l'indice 0 de JavaScript).
+  it('neuf chiffres passent, dix se refusent ; un modèle qui commence par un tiret se juge aussi', () => {
+    expect(refusDuModele('F-123456789-{N:4}', false)).toBeNull()
+    expect(refusDuModele('F-1234567890-{N:4}', false)).toBe(REFUS_DU_MODELE.apresLeTiret)
+    expect(refusDuModele('-F{N:4}', false)).toBe(REFUS_DU_MODELE.apresLeTiret)
+  })
+})

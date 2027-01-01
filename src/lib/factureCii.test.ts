@@ -39,6 +39,7 @@ import {
   decimal,
   donneesDeLaFacture,
   factureCii,
+  INDEMNITE_DE_RECOUVREMENT,
   mentionsImprimees,
   numeroTvaImprime,
   montantsDuDocument,
@@ -1056,5 +1057,55 @@ describe('refusDuDestinataire : le refus de la ligne est celui de refusEmission,
       // Une entreprise, un organisme public : rien ne tient au destinataire ; non dit, la fenêtre le dit avec le reste.
       expect(refus).toBeNull()
     }
+  })
+})
+
+describe('Filet du 01/01/2027 — le générateur CII (filet-facture-cii#1 à #4)', () => {
+  // #1 : l'organisme public est un professionnel (C. com., art. L441-9, I) : l'escompte, les pénalités et l'indemnité
+  // forfaitaire s'impriment et partent dans BT-20 et la note AAB, comme pour une entreprise.
+  it('une facture figée à un organisme public garde escompte, pénalités et indemnité, sur le papier et dans le CII', () => {
+    expect(conditionsFigees({ type_client: 'organisme_public', moyen_prefere: 'virement', escompte: 'E', penalites: 'P' }))
+      .toEqual({ moyen: 'Moyen de paiement préféré : virement.', escompte: 'E', penalites: 'P', indemnite: INDEMNITE_DE_RECOUVREMENT })
+    const d = donneesFigees({
+      facture: {
+        type_client: 'organisme_public', tiers_siren: SIREN_PUBLIC, tiers_siret: '10000020700017',
+        statut_tva: 'redevable', article_exoneration: null, numero_tva_attribue: false, numero_tva_imprime: TVA_VENDEUR,
+        moyen_prefere: 'virement',
+        escompte: 'Pas d’escompte pour paiement anticipé.',
+        penalites: 'Pénalités de retard : trois fois le taux d’intérêt légal.',
+      },
+    })
+    const x = xmlDe(d)
+    expect(x).toContain(
+      `<ram:Description>Moyen de paiement préféré : virement. Pénalités de retard : trois fois le taux d’intérêt légal. ${INDEMNITE_DE_RECOUVREMENT}</ram:Description>`,
+    )
+    expect(x).toContain('<ram:Content>Pas d’escompte pour paiement anticipé.</ram:Content>\n      <ram:SubjectCode>AAB</ram:SubjectCode>')
+    expect(ceQueLaFactureImprime(d.facture as FactureEmise)!.conditions).toContain(INDEMNITE_DE_RECOUVREMENT)
+  })
+
+  // #2 : une période d'un seul jour est admise (la base : periode_fin >= periode_debut) et part telle quelle en BG-14.
+  it('une période de prestation d’un seul jour se transmet, du 15/09 au 15/09', () => {
+    const d = donnees({ facture: { periode_debut: '2026-09-15', periode_fin: '2026-09-15' } })
+    expect(refusEmission(d)).toEqual([])
+    expect(xmlDe(d)).toMatch(
+      /<ram:BillingSpecifiedPeriod>\s*<ram:StartDateTime>\s*<udt:DateTimeString format="102">20260915<\/udt:DateTimeString>\s*<\/ram:StartDateTime>\s*<ram:EndDateTime>\s*<udt:DateTimeString format="102">20260915<\/udt:DateTimeString>/,
+    )
+  })
+
+  // #3 : un acompte versé le jour même n'est pas « à venir ».
+  it('un acompte versé le jour même se transmet, en 386, BT-9 au jour du versement', () => {
+    const d = donnees({ acompte: { acompte: true, dateVersement: AUJOURD_HUI } })
+    expect(refusEmission(d)).toEqual([])
+    const x = xmlDe(d)
+    expect(x).toContain('<ram:TypeCode>386</ram:TypeCode>')
+    expect(x).toMatch(/<ram:DueDateDateTime>\s*<udt:DateTimeString format="102">20261007<\/udt:DateTimeString>/)
+  })
+
+  // #4 : une ligne offerte (prix 0) garde sa quantité positive ; seul un prix NÉGATIF retourne la quantité.
+  it('une ligne à prix nul part avec sa quantité positive', () => {
+    const x = xmlDe(donnees({ lignes: [ligne(), ligne({ ordre: 2, designation: 'Séance offerte', prix_unitaire_ht: 0 })] }))
+    expect(x.match(/<ram:BilledQuantity unitCode="C62">-?[\d.]+</g))
+      .toEqual(['<ram:BilledQuantity unitCode="C62">1<', '<ram:BilledQuantity unitCode="C62">1<'])
+    expect(montantsDuDocument({ type: 'facture' }, [ligne({ prix_unitaire_ht: 0 })], null).lignes[0]).toMatchObject({ quantite: 1, prix: 0 })
   })
 })

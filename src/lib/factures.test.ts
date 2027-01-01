@@ -376,3 +376,16 @@ describe('arrondiDesRemisesAuPlafond', () => {
     expect(arrondiDesRemisesAuPlafond(PLAFOND, origine, [LIGNE], null, [1])).toBeNull()
   })
 })
+
+describe('Filet du 01/01/2027 — lignesSaisies (filet-numerotation#1)', () => {
+  // Une remise de 20 € dont on a oublié le libellé : écartée, elle se COMPTE, pour que l'écran dise qu'elle ne part pas
+  // (la facture partirait à 100,00 € HT au lieu de 80,00 €).
+  it('une ligne sans désignation à prix NÉGATIF est écartée et comptée', () => {
+    const r = lignesSaisies([
+      { designation: 'Séance', quantite: 1, prix_unitaire_ht: 100, taux_tva: 0 },
+      { designation: '', quantite: 1, prix_unitaire_ht: -20, taux_tva: 0 },
+    ])
+    expect(r.ecartees).toBe(1)
+    expect(r.valides.map((l) => l.designation)).toEqual(['Séance'])
+  })
+})

@@ -830,3 +830,22 @@ describe('mentionsAFiger', () => {
     expect([...ajoutees].sort()).toEqual([...colonnes, 'contact_id'].sort())
   })
 })
+
+describe('Filet du 01/01/2027 — l’avoir d’une facture figée reprend son identité et son article (filet-facture-validation#2)', () => {
+  it('forme, capital, ville du RCS, article et case du numéro de TVA : ceux de la facture, jamais ceux du dossier d’aujourd’hui', () => {
+    // La facture a figé une SAS au capital de 1 000 € immatriculée à Lyon, exonérée sous le 261-4-1° avec son numéro ; le
+    // dossier est depuis passé en entrepreneur individuel (1000), sans capital ni RCS, sous un autre article, sans la case.
+    const origine: MentionsDeLOrigine = {
+      mentions_figees: true, statut_tva: 'exonere', article_exoneration: 'cgi_261_4_1', numero_tva_attribue: true,
+      numero_tva_imprime: 'FR11123456782', denomination_imprimee: 'ESSAI SAS', forme_juridique: '5710', capital: 1000,
+      rcs_ville: 'Lyon', mentions_identite: null,
+    }
+    const dossier: EntreeDesMentions['dossier'] = {
+      statut_tva: 'exonere', article_exoneration: 'cgi_261_4_4_a', numero_tva_attribue: false, denomination_imprimee: 'ESSAI SAS',
+      forme_juridique: '1000', capital: null, rcs_ville: null, mentions_identite: null,
+    }
+    const m = mentionsAFiger({ dossierId: 'd1', emetteurSiret: '12345678200010', origine, dossier, versions: [], mandataire: null })
+    expect(m !== 'rompue' && [m.article_exoneration, m.numero_tva_attribue, m.forme_juridique, m.capital, m.rcs_ville])
+      .toEqual(['cgi_261_4_1', true, '5710', 1000, 'Lyon'])
+  })
+})

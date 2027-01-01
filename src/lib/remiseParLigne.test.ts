@@ -290,3 +290,11 @@ describe('une lecture de lignes dont la remise doit être dite (RL5 : une colonn
     expect(lectureAvecSaRemise(partielle, true)).toBe(partielle)
   })
 })
+
+describe('Filet du 01/01/2027 — remiseDeLaSaisie (filet-numerotation#2)', () => {
+  // La ligne offerte : 100 % d'un brut de 60,00 € font 6 000 centimes, une remise égale au brut, que la base admet.
+  it('une remise de 100 % saisie en pourcentage part, égale au brut de la ligne', () => {
+    expect(remiseDeLaSaisie({ valeur: '100', en: 'pourcentage', motif: 'Offert' }, { quantite: 1, prix_unitaire_ht: 60, taux_tva: 0 }, false, 1))
+      .toEqual({ remise: { remise_centimes: 6000, remise_motif: 'Offert' } })
+  })
+})

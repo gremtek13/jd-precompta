@@ -285,3 +285,15 @@ describe('apercuDeTransmission : ce qui empêcherait la facture validée de part
     expect(r).toEqual({ cas: 'a_completer', refus: [expect.stringContaining('Ligne 1 : la quantité ne s’écrit pas avec quatre décimales')], ailleurs: 0 })
   })
 })
+
+describe('Filet du 01/01/2027 — les bornes que la base admet (filet-facture-validation#3)', () => {
+  it('une période d’un seul jour passe : la base tient periode_fin >= periode_debut', () => {
+    expect(refusDesMentions(saisie({ prestation: 'periode', periodeDebut: '2026-09-01', periodeFin: '2026-09-01' }), '', 'facture')).toEqual([])
+  })
+
+  it('un code service de 100 caractères et un numéro d’engagement de 50 passent, pile sur leur borne', () => {
+    expect(refusDesMentions(saisie({ typeClient: 'organisme_public', codeService: 'x'.repeat(100), numeroEngagement: 'x'.repeat(50) }), '', 'facture'))
+      .toEqual([])
+    expect(refusDesMentions(saisie({ typeClient: 'assujetti', numeroEngagement: 'x'.repeat(50) }), '', 'facture')).toEqual([])
+  })
+})
