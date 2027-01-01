@@ -327,6 +327,16 @@ export function gesteCoupeDit(geste: GesteCoupe, constat: Constat, nom: string, 
     `${tete} avant la réponse : « ${nom} » est peut-être retiré. Regarder la liste des appareils une fois le réseau revenu, avant de recommencer.`)
 }
 
+/** La phrase d'une inscription dont le facteur a disparu du service (retiré d'un autre onglet, ou effacé par le service), quand un
+ *  refus RENDU de la confirmation et la liste relue le disent (securite-du-compte#1, relecture du 01/01/2027) : l'inscription se
+ *  ferme, et l'appareil s'ajoute de nouveau. */
+export function inscriptionDisparueDit(nom: string, registre: Registre): string {
+  return dire(registre,
+    `L’appareil « ${nom} » n’est plus inscrit : ajoutez-le de nouveau.`,
+    `L’appareil « ${nom} » n’est plus inscrit : ajoute-le de nouveau.`,
+    `L’appareil « ${nom} » n’est plus inscrit : l’ajouter de nouveau.`)
+}
+
 // ── Les refus du service ─────────────────────────────────────────────────────────────────────────────────────────────
 export type Etape = 'lecture' | 'inscription' | 'verification' | 'retrait' | 'actualisation'
 
