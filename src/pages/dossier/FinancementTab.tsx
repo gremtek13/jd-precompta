@@ -22,6 +22,9 @@ import { SITUATIONS_PUBLIEES_EXPORTEES } from '../../lib/situationsPubliees'
 import SituationsPubliees from './SituationsPubliees'
 import { PREVISIONS_PUBLIEES_PREVUES } from '../../lib/previsionsPubliees'
 import PrevisionsPubliees from './PrevisionsPubliees'
+import AvisDuModuleFerme from '../../components/AvisDuModuleFerme'
+import { useModulesOuverts } from '../../context/ModulesOuverts'
+import { estOuvert } from '../../lib/modulesDuCabinet'
 import { partsDuReleve, type PartDuReleve } from '../../lib/partsDuReleve'
 import { calculerPlanTresorerie, dateDuDepart, echeancesCotisations, echeancesEmprunts, reserveSurMoyenne, reserveSurSolde, soldeBanqueADate, type EcheanceConnue, type OuvertureBanque } from '../../lib/planTresorerie'
 import { ouvertureBanque } from '../../lib/aNouveaux'
@@ -858,6 +861,7 @@ function PlanTresorerieModal({ dossierId, lectureDuPlan, lignesBanque, lignesDuR
   ouverture: OuvertureBanque | null; soldeActuel: number
   emprunts: Emprunt[]; cotisations: CotisationDeclaree[]; onClose: () => void
 }) {
+  const { ouverts: modulesOuverts } = useModulesOuverts()
   // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
   const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
     fermer: onClose,
@@ -976,8 +980,12 @@ function PlanTresorerieModal({ dossierId, lectureDuPlan, lignesBanque, lignesDuR
         </div>
 
         {/* La prévision publiée au client « Banque » (C8-Q2), derrière le drapeau de sa migration : le même plan, au jour de
-            Paris, sans les échéances ni le nom d'un emprunt. */}
+            Paris, sans les échéances ni le nom d'un emprunt ; sous le module « Espace client de gestion », dont « Ma trésorerie »
+            est (relecture du 01/01/2027, le scanner des sections étendu par sql-options-tenue#1). */}
         {PREVISIONS_PUBLIEES_PREVUES && (
+          <AvisDuModuleFerme quoi="La publication de la prévision au client" module="espace_client" cadre="dossier" />
+        )}
+        {PREVISIONS_PUBLIEES_PREVUES && estOuvert('espace_client', modulesOuverts) && (
           <PrevisionsPubliees
             dossierId={dossierId}
             moisAffiches={plan.lignes.map((l) => l.mois)}
@@ -1005,6 +1013,7 @@ function SituationIntermediaireModal({ dossierId, assujettiTva, modeComptable, p
   lectureIncomplete: string | null
   onClose: () => void
 }) {
+  const { ouverts: modulesOuverts } = useModulesOuverts()
   // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
   const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
     fermer: onClose,
@@ -1078,8 +1087,13 @@ function SituationIntermediaireModal({ dossierId, assujettiTva, modeComptable, p
         </div>
         <VentesFactureesDeLaSituation situation={situation} />
         {/* Publier la situation au client « Comptes » (ligne 51.5, étape C4b), avec sa migration seulement : le même calcul,
-            à la même date, et sur la même période de l'exercice précédent. */}
+            à la même date, et sur la même période de l'exercice précédent ; sous le module « Tenue et déclarations », dont la
+            case « Comptes » et « Mes comptes » sont et que la base exige à la publication (frontiere_de_la_tenue) : sans lui,
+            le refus ne venait qu'après le clic (sql-options-tenue#2, relecture du 01/01/2027). */}
         {SITUATIONS_PUBLIEES_EXPORTEES && (
+          <AvisDuModuleFerme quoi="La publication de la situation au client" module="tenue" cadre="dossier" />
+        )}
+        {SITUATIONS_PUBLIEES_EXPORTEES && estOuvert('tenue', modulesOuverts) && (
           <SituationsPubliees
             dossierId={dossierId} arreteeAu={dateFin} assujettiTva={assujettiTva} lectureDeLaSituation={lectureIncomplete}
             calculer={(debut, fin) => calculerSituationIntermediaire(piecesValidees, categories, immobilisations, cotisations, debut, fin, assujettiTva, paiements, modeComptable, partsReleve, ventesFacturees, plan, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, partsPersonnelles)}

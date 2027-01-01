@@ -1,6 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import FinancementTab from './FinancementTab'
+import { ModulesFournis } from '../../context/ModulesOuverts'
+import { MODULES_OPTIONNELS, type ModuleOptionnel } from '../../lib/modulesDuCabinet'
 import { PLAN_PAR_DEFAUT } from '../../lib/planComptable'
 import { phraseDesInteretsDUnLocalEnConstruction } from '../../lib/interetsDUnLocalEnConstruction'
 import type { Categorie, CotisationDeclaree, Immobilisation, LigneBancaire, Piece } from '../../lib/types'
@@ -434,6 +436,28 @@ describe('FinancementTab — « Publier au client », drapeau par drapeau', () =
     expect(await within(modale).findByRole('heading', { name: 'Publier au client' })).toBeTruthy()
     await waitFor(() => expect(faux.lues).toContain('situations_publiees'))
   })
+
+  // LE CABINET SANS LA TENUE (sql-options-tenue#2, relecture du 01/01/2027) : la situation publiée est de la tenue (la case
+  // « Comptes », « Mes comptes »), que `frontiere_de_la_tenue` exige en base à la publication ; le bloc s'offrait quand même et
+  // le refus ne venait qu'après le clic. La situation se calcule toujours (Financement est du socle) ; l'avis du module à la place.
+  it('la tenue fermée : la situation se calcule, sans « Publier au client », l’avis du module à sa place', async () => {
+    faux.pieces = [recette()]
+    faux.categories = [CATEGORIE]
+    const ouverts = MODULES_OPTIONNELS.filter((m): m is ModuleOptionnel => m !== 'tenue')
+    render(
+      <ModulesFournis etat={{ etat: 'lus', ouverts }}>
+        <FinancementTab plan={PLAN_PAR_DEFAUT} ventesParLesFactures={false} dossierId="d" assujettiTva modeComptable="tresorerie" />
+      </ModulesFournis>,
+    )
+    await cliquerGenerer(await screen.findByRole('heading', { name: 'Situation intermédiaire', level: 3 }))
+    await act(async () => { fireEvent.change(screen.getByLabelText('À la date du'), { target: { value: '2026-06-30' } }) })
+    const modale = screen.getByRole('heading', { name: 'Situation intermédiaire', level: 2 }).closest('.card') as HTMLElement
+    expect(totalDuPoste(modale, 'Recettes')).not.toBeNull()
+    expect(within(modale).queryByRole('heading', { name: 'Publier au client' })).toBeNull()
+    expect(within(modale).queryByRole('button', { name: /Publier cette situation/ })).toBeNull()
+    expect(faux.lues).not.toContain('situations_publiees')
+    expect(modale.querySelector('[data-module-ferme="tenue"]')?.textContent).toMatch(/^La publication de la situation au client appartient au module /)
+  })
 })
 
 // LA PRÉVISION PUBLIÉE AU CLIENT, SOUS LE PLAN DE TRÉSORERIE (C8-Q2) : le câblage — le bloc et sa lecture suivent le
@@ -460,6 +484,24 @@ describe('FinancementTab — « Publier au client » sous le plan de trésorerie
     expect(within(modale).getAllByRole('row').length).toBeGreaterThan(1)
     expect(within(modale).queryByRole('heading', { name: 'Publier au client' })).toBeNull()
     expect(faux.lues).not.toContain('previsions_publiees')
+  })
+
+  // « Ma trésorerie » est de l'espace client de gestion : sans lui, le cabinet publiait une prévision que le client ne voyait
+  // nulle part (relecture du 01/01/2027, le scanner des sections étendu par sql-options-tenue#1).
+  it('levé, l’espace client de gestion fermé : le plan se calcule, sans « Publier au client », l’avis du module à sa place', async () => {
+    previsionsDuTest.prevues = true
+    const ouverts = MODULES_OPTIONNELS.filter((m): m is ModuleOptionnel => m !== 'espace_client')
+    render(
+      <ModulesFournis etat={{ etat: 'lus', ouverts }}>
+        <FinancementTab plan={PLAN_PAR_DEFAUT} ventesParLesFactures={false} dossierId="d" assujettiTva={false} modeComptable="tresorerie" />
+      </ModulesFournis>,
+    )
+    await cliquerGenerer(await screen.findByRole('heading', { name: 'Plan de trésorerie', level: 3 }))
+    const modale = screen.getByRole('heading', { name: 'Plan de trésorerie', level: 2 }).closest('.card') as HTMLElement
+    expect(within(modale).getAllByRole('row').length).toBeGreaterThan(1)
+    expect(within(modale).queryByRole('heading', { name: 'Publier au client' })).toBeNull()
+    expect(faux.lues).not.toContain('previsions_publiees')
+    expect(modale.querySelector('[data-module-ferme="espace_client"]')?.textContent).toMatch(/^La publication de la prévision au client appartient au module /)
   })
 
   it('levé : le bloc présent, sa lecture partie, et la prévision porte les mois du plan affiché', async () => {
