@@ -18,10 +18,14 @@ const TAILLES: Record<BlocDuPdf['genre'], number> = { titre: 16, intertitre: 11.
  */
 export function enWinAnsi(texte: string): string {
   return texte
+    // Une tabulation, un saut de page ou de ligne verticale (une liste numérotée collée de Word) n'ont aucun glyphe dans
+    // WinAnsi : pdf-lib levait « WinAnsi cannot encode » et la lettre figée ne s'imprimait plus (lettres-du-client#1).
+    .replace(/[\t\f\v]/g, ' ')
+    .replace(/\r\n?/g, '\n')
     .replace(/[    ]/g, ' ')
     .replace(/[‐‑‒]/g, '-')
     .replace(/\u2212/g, '–')
-    .replace(/[^\n\t -~¡-ÿ–—‘’‚“”„†‡•…‰‹›€ŒœŠšŸŽžƒˆ˜™]/g, '?')
+    .replace(/[^\n -~¡-ÿ–—‘’‚“”„†‡•…‰‹›€ŒœŠšŸŽžƒˆ˜™]/g, '?')
 }
 
 /** Coupe un paragraphe en lignes d'au plus `largeur` points, au mot ; un mot plus long que la ligne se coupe à la lettre. */
