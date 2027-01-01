@@ -331,3 +331,28 @@ describe('les mois de l’année à calculer que le relevé ne couvre pas (estim
     expect(p).not.toMatch(/\b(tu|ton|ta|tes|toi)\b/i)
   })
 })
+
+// Filet du 01/01/2027 (filet-projection#1 et #3), la règle (A) levée. La base rend les contrôles triés par `id`, un UUID, sans
+// rapport avec la chronologie : le premier jour contrôlé d'un compte se TRIE, sinon février manquant cesse d'être attendu et la
+// projection annualise 30 000 € sur quatre mois (90 000 €) au lieu de se taire. Et un mois qu'aucun compte n'attend n'est jamais
+// « couvert » (`[].every` vaut vrai) : la phrase dirait « mars 2027 » couvert quand le relevé ne part que du 15.
+describe('Filet du 01/01/2027 — projectionAttendLeReleve : le premier jour contrôlé trié, le mois sans attendant', () => {
+  it('des relevés arrivés à rebours : le premier jour est le plus ancien, et février manquant retient la projection', () => {
+    const lignes = ['2027-01', '2027-03', '2027-04', '2027-05'].map((m) => mvt('cb-1', `${m}-10`, 10_000))
+    const ctl = releves('cb-1', [mensuelles('2027-01', '2027-01')[0], ...mensuelles('2027-03', '2027-04')], lignes).reverse()
+    expect(ctl.map((k) => k.periode_debut)).toEqual(['2027-04-01', '2027-03-01', '2027-01-01'])
+    const l = lecture([PRINCIPAL], lignes, ctl)
+    expect(l.parCompte[0].premierJourControle).toBe('2027-01-01')
+    faux.parCompte = true
+    expect(attenteDeLaProjection('2027-05-10', 'tresorerie', l))
+      .toEqual({ etat: 'attend', mois: '2027-02', dernierCouvert: '2027-04', comptesSansReleve: [] })
+  })
+
+  it('un premier relevé contrôlé du 15 au 31 mars, avril manquant : aucun mois n’est encore couvert, pas même mars', () => {
+    const lignes = mensuels('cb-1', '2027-03', '2027-05')
+    const l = lecture([PRINCIPAL], lignes, releves('cb-1', [['2027-03-15', '2027-03-31']], lignes))
+    faux.parCompte = true
+    expect(attenteDeLaProjection('2027-05-02', 'tresorerie', l))
+      .toEqual({ etat: 'attend', mois: '2027-04', dernierCouvert: null, comptesSansReleve: [] })
+  })
+})

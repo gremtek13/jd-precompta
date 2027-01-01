@@ -185,3 +185,39 @@ describe('classifieDocument — le nom que se donne une facture l’emporte (D4)
     expect(classifieDocument([...longue, 'Facture n° 1', 'Total 10,00 €', 'attestation jointe'])).toBe('attestation')
   })
 })
+
+// Filet du 01/01/2027 (filet-extraction#3 et #4) : des marqueurs que la copie déployée porte et qu'aucun cas n'essayait. Sans
+// eux, le document tombe au défaut « facture » : une pièce d'achat « à valider », son total lu comme une charge.
+describe('Filet du 01/01/2027 — classificationDuDocument : le SNIR et les en-têtes d’attestation', () => {
+  it('un relevé SNIR, sans « relevé d’honoraires » ni « relevé individuel », reste un relevé d’activité (« autre »)', () => {
+    // Le relevé qui justifie les recettes du praticien : rangé en Pièces, ses 92 340,00 € seraient une charge de la 2035.
+    expect(classifieDocument(['RELEVE SNIR 2025', 'Total des honoraires 92 340,00'])).toBe('autre')
+    expect(classifieDocument(['Relevé SNIR — année 2025', 'Montant 52 357,00'])).toBe('autre')
+  })
+
+  it('l’en-tête de la DGFiP fait une attestation, accentué ou non', () => {
+    // L'avis d'impôt personnel : une pièce d'achat de 4 812,00 € serait le justificatif proposé du débit qui paie l'impôt.
+    expect(classifieDocument(['DIRECTION GÉNÉRALE DES FINANCES PUBLIQUES', 'AVIS D’IMPÔT 2026 SUR LES REVENUS 2025',
+      'Montant à payer 4 812,00 €'])).toBe('attestation')
+    expect(classifieDocument(['DIRECTION GENERALE DES FINANCES PUBLIQUES', 'AVIS D IMPOT 2026 SUR LES REVENUS 2025',
+      'Montant a payer 4 812,00 EUR'])).toBe('attestation')
+  })
+
+  it('« échéancier annuel » sans organisme social, et « certificat de », font une attestation', () => {
+    expect(classifieDocument(['MAIRIE FICTIVE', 'Échéancier annuel 2026', '10/02/2026 120,00'])).toBe('attestation')
+    expect(classifieDocument(['CABINET MÉDICAL FICTIF', 'Certificat de scolarité', 'Fait le 10/01/2026'])).toBe('attestation')
+  })
+})
+
+// Filet du 01/01/2027 (filet-extraction#2) : la dernière place admise du titre (`LIGNES_DU_TITRE`, dix lignes). Un en-tête de
+// fournisseur de neuf lignes (nom, adresse, code postal, téléphone, SIRET, APE, puis le destinataire en trois lignes) met le
+// titre à l'index 9 : le borne réduite, module et copie ensemble, la prime de 86,40 € partirait dans Documents, hors de la
+// 2035, le débit sans justificatif. Le cas symétrique, un titre à l'index 10, est essayé plus haut.
+describe('Filet du 01/01/2027 — titreDeFacture : le titre à la dixième ligne', () => {
+  it('« FACTURE N° … » à l’index 9, sous neuf lignes d’en-tête, l’emporte encore sur « attestation »', () => {
+    const entete = Array.from({ length: 9 }, (_, i) => `en-tête ${i}`)
+    expect(classifieDocument([...entete, 'FACTURE N° 2026-041', 'Total TTC 86,40 €', 'Votre attestation de conformité est jointe']))
+      .toBe('facture')
+    expect(classifieDocument([...entete, 'FACTURE N° 2026-041', 'Total TTC 86,40 €', 'Solde précédent 0,00 €'])).toBe('facture')
+  })
+})

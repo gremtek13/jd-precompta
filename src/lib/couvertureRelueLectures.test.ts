@@ -211,3 +211,14 @@ describe('les contrôles que « Ma banque » du client lit (lib/banqueClientLect
     expect(avec.lignes.map((k) => [k.id, k.solde_initial, k.somme_mouvements])).toEqual([['k1', 1000, 100], ['k2', 1100, 150], ['k3', 1250, 300]])
   })
 })
+
+// Filet du 01/01/2027 (filet-projection#1) : la base rend les contrôles par `id`, un UUID, sans rapport avec la chronologie (le
+// faux client n'ordonne rien : l'ordre de la table est celui de la réponse). Le premier jour contrôlé, du dossier comme de chaque
+// compte, est le plus ancien des débuts, jamais celui du premier contrôle rendu.
+describe('Filet du 01/01/2027 — le premier jour contrôlé, des contrôles rendus à rebours', () => {
+  it('du dossier et du compte : le 1er janvier, les contrôles arrivés mars, février, janvier', async () => {
+    faux.tables.controles_releves_bancaires = nues([...CONTROLES].reverse())
+    const r = await lireLesMoisRecusDuReleve(D, 'cabinet')
+    expect(r.ok ? [r.premierJourControle, r.parCompte.map((c) => c.premierJourControle)] : r.motif).toEqual(['2026-01-01', ['2026-01-01']])
+  })
+})

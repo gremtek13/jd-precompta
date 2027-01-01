@@ -55,3 +55,17 @@ describe('echeancesDeLApprobation', () => {
     expect(echeancesDeLApprobation(2026, null, aujourdHuiAParis())[0].etat).toBe('a_venir')
   })
 })
+
+// Filet du 01/01/2027 (filet-echeances#2 et #3) : les bornes des délais, et le rappel des dividendes réservé à ceux qui existent.
+describe('Filet du 01/01/2027 — echeancesDeLApprobation : le dernier jour des délais, l’affectation sans dividende', () => {
+  it('une décision du 30 juin et une mise en paiement du 30 septembre : les deux délais sont tenus, le dernier jour compris', () => {
+    const r = echeancesDeLApprobation(2026, decision({ dateDecision: '2027-06-30', dateMiseEnPaiement: '2027-09-30' }), '2027-07-01')
+    expect(r[0]).toMatchObject({ id: 'approbation', etat: 'tenu', dit: 'Décision du 30/06/2027.' })
+    expect(r[2]).toMatchObject({ id: 'dividendes', etat: 'tenu', dit: 'Mise en paiement décidée le 30/09/2027.' })
+  })
+
+  it('des comptes approuvés sans dividende : aucun rappel de mise en paiement, même après le 30 septembre', () => {
+    expect(echeancesDeLApprobation(2026, decision({ dividendesCentimes: 0, dateMiseEnPaiement: null }), '2027-10-01').map((x) => x.id))
+      .toEqual(['approbation', 'greffe'])
+  })
+})

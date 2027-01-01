@@ -221,3 +221,24 @@ describe('SIM-MOIS-Q1 : les mots, sous le chiffre', () => {
     expect(aCeJourOuALaBorne(2027, null)).toBe('à ce jour')
   })
 })
+
+// Filet du 01/01/2027 (filet-projection#2) : un compte dont le premier relevé contrôlé commence le 1er du mois en cours attend ce
+// mois-ci (le mois en cours ÉGAL à son premier mois attendu) : il borne. Sans lui, la borne tombe au jour même : la projection
+// annualise sur cinq jours que rien ne couvre (un faux bas), et l'écran affirme une couverture que rien n'a importée.
+describe('Filet du 01/01/2027 — dernierJourCouvertDeLaProjection : le premier relevé contrôlé au 1er du mois en cours', () => {
+  it('janvier importé sans solde, février contrôlé du 01 au 15 : la borne est le 15 février, pas le 20', () => {
+    const lignes = [...JANVIER, mvt('cb-1', '2027-02-03', 5_000)]
+    const c = comptes([PRINCIPAL], lignes, releves('cb-1', [['2027-02-01', '2027-02-15']], lignes))
+    expect(c[0].premierJourControle).toBe('2027-02-01')
+    expect(dernierJourCouvertDeLaProjection('2027-02-20', 'tresorerie', c)).toBe('2027-02-15')
+  })
+
+  it('un second compte contrôlé pour la première fois du 01 au 10 mars borne encore, le principal allant au 18', () => {
+    const lignes = [...JANVIER, mvt('cb-2', '2027-03-05', 50)]
+    const controles = [
+      ...releves('cb-1', [mois('2027-01'), mois('2027-02'), ['2027-03-01', '2027-03-18']], lignes),
+      ...releves('cb-2', [['2027-03-01', '2027-03-10']], lignes),
+    ]
+    expect(dernierJourCouvertDeLaProjection('2027-03-20', 'tresorerie', comptes([PRINCIPAL, LIVRET], lignes, controles))).toBe('2027-03-10')
+  })
+})

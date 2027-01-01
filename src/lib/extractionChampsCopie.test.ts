@@ -150,3 +150,40 @@ describe('le harnais de mesure et la production nomment le MÊME modèle', () =>
     expect(mesure).toBe(production)
   })
 })
+
+// Filet du 01/01/2027 (filet-extraction#1) : les bornes « séparateur » de `citationEntiere`. Le TEXTE
+// ci-dessus ne porte aucun nombre à séparateur de milliers point ou virgule, et aucun de ses cas ne
+// coupe une citation juste avant ou juste après un séparateur : une copie déployée qui perdrait
+// `(?<!\d[.,])` ou `(?![.,]\d)` retiendrait « 239,12 € » lu dans « 1.239,12 € » — un TTC faux de
+// 1 000,00 € écrit sur la pièce — ou « 4 » lu dans « 4,56 », et la batterie resterait verte. Chaque
+// issue est donc affirmée ici en clair, pour chaque copie, et confrontée à src/lib.
+const TEXTE_SEPARATEURS = ['Net à payer 1.239,12 €', 'TVA 4,56 €', 'Total HT 1 234,56 €'].join('\n')
+
+for (const fonction of FONCTIONS_AUTOPORTEES) describe(`Filet du 01/01/2027 — ${fonction} / les bornes « séparateur » de la copie`, () => {
+  const deployee = copieDeployee(fonction)
+
+  const REJETEES: CitationsChamps[] = [
+    { totalTtc: '239,12 €' }, // commence juste après « 1. » (trois chiffres) : le TTC amputé de 1 000 €
+    { totalTva: '56 €' },     // commence juste après « 4, » (moins de trois chiffres)
+    { totalTtc: '1.239' },    // s'arrête juste avant « ,12 »
+    { totalTva: '4' },        // s'arrête juste avant « ,56 »
+    { totalHt: '1 234' },     // s'arrête juste avant « ,56 » : 0,56 € perdus
+  ]
+  const RETENUES: CitationsChamps[] = [{ totalTtc: '1.239,12 €' }, { totalTva: '4,56' }, { totalHt: '1 234,56 €' }]
+
+  it('rejette une citation qui commence ou s’arrête sur un séparateur, comme src/lib', () => {
+    for (const cas of REJETEES) {
+      const r = deployee(cas, TEXTE_SEPARATEURS)
+      expect(r.retenues, `retenue à tort : ${JSON.stringify(cas)}`).toEqual({})
+      expect(r).toEqual(verifierCitations(cas, TEXTE_SEPARATEURS))
+    }
+  })
+
+  it('retient la même valeur citée entière, comme src/lib', () => {
+    for (const cas of RETENUES) {
+      const r = deployee(cas, TEXTE_SEPARATEURS)
+      expect(r.retenues, `rejetée à tort : ${JSON.stringify(cas)}`).toEqual(cas)
+      expect(r).toEqual(verifierCitations(cas, TEXTE_SEPARATEURS))
+    }
+  })
+})
