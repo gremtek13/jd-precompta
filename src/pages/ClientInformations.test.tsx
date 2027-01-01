@@ -21,6 +21,9 @@ const faux = vi.hoisted(() => ({
   // Le refus d'une insertion (le message et le code de la base), nul quand elle passe.
   refusEcriture: null as { message: string; code?: string } | null,
   enregistrements: [] as Record<string, unknown>[],
+  // accueil-ventes-client#1 : l'insertion écrit la ligne, puis sa réponse se perd.
+  ecritAvantDeCouper: false,
+  misesAJour: [] as { id: string; modification: Record<string, unknown> }[],
 }))
 
 // Le sélecteur de société écrit dans l'authentification : le double retient la société active et
@@ -31,11 +34,26 @@ vi.mock('../lib/supabase', () => ({
   supabase: {
     from: () => {
       let dossierId = ''
+      let miseAJour: { id: string; modification: Record<string, unknown> } | null = null
       const chaine: Record<string, unknown> = {}
       Object.assign(chaine, {
         select: () => chaine,
-        eq: (colonne: string, valeur: string) => { if (colonne === 'dossier_id') dossierId = valeur; return chaine },
+        eq: (colonne: string, valeur: string) => {
+          if (colonne === 'dossier_id') dossierId = valeur
+          if (colonne === 'id' && miseAJour) miseAJour.id = valeur
+          return chaine
+        },
+        is: () => chaine,
+        update: (modification: Record<string, unknown>) => { miseAJour = { id: '', modification }; return chaine },
         maybeSingle: () => {
+          if (miseAJour) {
+            faux.misesAJour.push(miseAJour)
+            const { id, modification } = miseAJour
+            for (const [cle, ligne] of Object.entries(faux.informations)) {
+              if (ligne?.id === id) faux.informations[cle] = { ...ligne, ...modification, updated_at: '2027-01-01T11:00:00Z' }
+            }
+            return Promise.resolve({ data: { id: miseAJour.id }, error: null })
+          }
           const id = dossierId
           return (faux.retenues[id] ?? Promise.resolve()).then(() => (faux.refus
             ? { data: null, error: { message: faux.refus, code: '42501' } }
@@ -44,6 +62,10 @@ vi.mock('../lib/supabase', () => ({
         // Sans ligne lue, l'enregistrement insère (VERS-Q1, lib/informationsDossier.ts) ; une ligne lue se modifie.
         insert: (ligne: Record<string, unknown>) => {
           faux.enregistrements.push(ligne)
+          if (faux.ecritAvantDeCouper) {
+            faux.informations[String(ligne.dossier_id)] = { ...ligne, id: 'i-ecrite', updated_at: '2027-01-01T10:00:00Z' }
+            return Promise.resolve({ error: { message: 'TypeError: Load failed' } })
+          }
           return Promise.resolve({ error: faux.refusEcriture })
         },
       })
@@ -108,6 +130,8 @@ beforeEach(() => {
   faux.refus = null
   faux.refusEcriture = null
   faux.enregistrements = []
+  faux.ecritAvantDeCouper = false
+  faux.misesAJour = []
 })
 
 describe('Mes informations — une lecture refusée', () => {
@@ -159,6 +183,26 @@ describe('Mes informations — un enregistrement refusé', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' })) })
     await screen.findByText(INFORMATIONS_PEUT_ETRE_ENREGISTREES)
     expect(document.body.textContent).not.toMatch(/Load failed|n’ont pas pu être enregistrées/)
+  })
+
+  // accueil-ventes-client#1 (relecture adverse du 01/01/2027) : la réponse perdue ne relisait rien ; le réessai insérait de nouveau,
+  // se heurtait à sa propre ligne (« ont changé depuis leur lecture ») et la saisie faite entre-temps disparaissait.
+  it('une réponse perdue relit la ligne sans toucher à la saisie : le second Enregistrer modifie la ligne relue', async () => {
+    faux.informations = { a: null }
+    faux.ecritAvantDeCouper = true
+    await afficher()
+    const champ = (await screen.findByLabelText(/Autres informations utiles/)) as HTMLTextAreaElement
+    fireEvent.change(champ, { target: { value: 'Première saisie' } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' })) })
+    await screen.findByText(INFORMATIONS_PEUT_ETRE_ENREGISTREES)
+    faux.ecritAvantDeCouper = false
+    fireEvent.change(await screen.findByLabelText(/Autres informations utiles/), { target: { value: 'Première saisie, mutuelle X' } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' })) })
+    expect(faux.enregistrements).toHaveLength(1)
+    expect(faux.misesAJour).toHaveLength(1)
+    expect(faux.misesAJour[0]).toMatchObject({ id: 'i-ecrite', modification: { notes: 'Première saisie, mutuelle X' } })
+    expect(document.body.textContent).not.toMatch(/ont changé depuis leur lecture/)
+    expect(await notes()).toBe('Première saisie, mutuelle X')
   })
 
   it('une ligne créée depuis la lecture se dit au client en le tutoyant, jamais en le vouvoyant', async () => {

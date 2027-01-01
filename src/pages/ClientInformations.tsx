@@ -46,15 +46,18 @@ export default function ClientInformations() {
 
   // Seule la dernière lecture partie écrit : une relecture plus ancienne, revenue après, ne remplace rien (lib/derniereLecture.ts).
   const commencerLecture = useDerniereLecture()
-  async function load() {
+  // `garderLaSaisie` : après une réponse perdue, la ligne lue (sa version) se relit, mais le formulaire reste tel que tu l'as tapé —
+  // sinon le réessai, parti de la version d'avant ta propre écriture, se disait « changées depuis leur lecture » et ta saisie
+  // d'entre-temps disparaissait (accueil-ventes-client#1, relecture adverse du 01/01/2027 ; la règle d'InformationsTab).
+  async function load(garderLaSaisie = false) {
     const courante = commencerLecture()
     if (!dossierId) return
-    setLoading(true)
+    if (!garderLaSaisie) setLoading(true)
     const { informations, erreur } = await chargerInformationsDossier(dossierId)
     if (!courante()) return
     setErreurChargement(erreur)
     setInformationsLues(informations)
-    if (informations) {
+    if (informations && !garderLaSaisie) {
       setVehiculeType(informations.vehicule_type)
       setVehiculeLibelle(informations.vehicule_libelle ?? '')
       setJoursTravailles(informations.jours_travailles_an != null ? String(informations.jours_travailles_an) : '')
@@ -88,14 +91,17 @@ export default function ClientInformations() {
         setError(erreur.changee
           ? { phrase: INFORMATIONS_CHANGEES_DEPUIS_AU_CLIENT, technique: null }
           : { phrase: estUneCoupureDuReseau(technique) ? INFORMATIONS_PEUT_ETRE_ENREGISTREES : INFORMATIONS_NON_ENREGISTREES, technique })
-        // Changées depuis la lecture : la ligne se relit, pour que le prochain enregistrement parte de ce que la base porte.
-        if (erreur.changee) load()
+        // Changées depuis la lecture : la ligne se relit, pour que le prochain enregistrement parte de ce que la base porte. Coupée :
+        // elle se relit aussi, la saisie gardée, avant que le verrou ne tombe.
+        if (erreur.changee) await load()
+        else if (erreur.coupee) await load(true)
         return
       }
       setSaved(true)
       load()
     } catch (err) {
       setError({ phrase: estUneCoupureDuReseau(err) ? INFORMATIONS_PEUT_ETRE_ENREGISTREES : INFORMATIONS_NON_ENREGISTREES, technique: messageErreur(err) })
+      if (estUneCoupureDuReseau(err)) await load(true)
     } finally {
       enregistrementEnCours.current = false
       setSaving(false)
