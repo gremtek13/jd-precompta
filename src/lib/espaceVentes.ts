@@ -114,6 +114,14 @@ export const REECRITURES_CLIENT: readonly { de: string; vers: string }[] = [
   { de: 'Rouvrez cette fenêtre.', vers: 'Rouvre cette fenêtre.' },
   { de: 'relisez-la avant de recommencer', vers: 'relis-la avant de recommencer' },
   { de: 'relisez-les avant de recommencer', vers: 'relis-les avant de recommencer' },
+  // lib/factureCii.ts, `refusDuCii` : une facture figée ne se corrige pas dans l'onglet TVA (cii#1), plus longue que les phrases
+  // qu'elle remplace.
+  {
+    de: 'Cette facture a figé à sa validation le statut de TVA du dossier, son article d’exonération et son numéro de TVA : '
+      + 'l’onglet TVA n’y change plus rien. Elle se corrige par un avoir, puis une nouvelle facture, une fois l’onglet TVA réglé.',
+    vers: 'Cette facture a figé à sa validation ton statut de TVA, ton article d’exonération et ton numéro de TVA : elle se corrige '
+      + 'par un avoir, puis une nouvelle facture, une fois que ton cabinet a précisé ton statut de TVA.',
+  },
   // lib/factureCii.ts, `refusEmission` (règle G1.47 ; copie gardée dans les deux fonctions qui transmettent).
   {
     de: 's’il en a un, sa case se coche dans l’onglet TVA du dossier, sous son statut de TVA.',

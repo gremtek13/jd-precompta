@@ -17,7 +17,7 @@ import {
 import { REFUS_ENREGISTREMENT_CONTACT, REFUS_REPRISE_CONTACT } from './contacts'
 import { manqueMentionTva, motifExoneration, refusDeLaMentionTva, refusTauxPositif } from './statutTva'
 import { REFUS_SANS_PENALITES, retenueIllisible, retenueMandataireIllisible } from './mentionsFigeesVue'
-import { refusEmission } from './factureCii'
+import { REFUS_CII_DU_STATUT_FIGE, refusEmission } from './factureCii'
 import { refusDesMentions, saisieDesMentions } from './mentionsFacture'
 import {
   REFUS_CLASSEMENT, REFUS_CONTRE_PASSATION, REFUS_DECLARATION, REFUS_ENREGISTREMENT, REFUS_ENREGISTREMENT_DES_REPRISES,
@@ -57,6 +57,7 @@ const PRODUITES: Record<string, () => string> = {
   'refusEmission, règle G1.47': () => refusEmission(donnees({
     lignes: [ligne({ taux_tva: 0 })], vendeur: { statutTva: 'franchise', numeroTva: null },
   })).join(' '),
+  'refusDuCii, une facture figée (cii#1)': () => REFUS_CII_DU_STATUT_FIGE,
   'obligationEncaissee, statut à préciser': () => obligationEncaissee({
     id: 'f1', statut: 'validee', type: 'facture', date_emission: '2027-10-01', type_client: 'assujetti',
     nature_operation: 'services', option_debits: false,

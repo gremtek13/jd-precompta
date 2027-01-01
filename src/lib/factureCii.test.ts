@@ -44,6 +44,8 @@ import {
   montantsDuDocument,
   numeroAdmis,
   refusDuDestinataire,
+  refusDuCii,
+  REFUS_CII_DU_STATUT_FIGE,
   numeroTvaFrancais,
   refusEmission,
   REFUS_DE_LA_CASE_DEJA_PAYEE,
@@ -429,6 +431,41 @@ describe('donneesDeLaFacture : la facture de la base, assemblée pour le génér
           + 's’il en a un, sa case se coche dans l’onglet TVA du dossier, sous son statut de TVA.',
       ])
     }
+  })
+
+  // cii#1 (relecture adverse du 01/01/2027) : une facture FIGÉE lit son statut, son article et sa case figés, jamais ceux du dossier ;
+  // cocher la case dans l'onglet TVA n'y change rien. Son refus nomme le seul remède, un avoir puis une nouvelle facture.
+  it('une facture figée exonérée sans numéro attribué, à un organisme public : le refus nomme l’avoir, jamais l’onglet TVA du dossier', () => {
+    const figee = facture(zero, {
+      type_client: 'organisme_public', tiers_siren: SIREN_PUBLIC, tiers_siret: '10000020700017', mentions_figees: true,
+      statut_tva: 'exonere', article_exoneration: 'cgi_261_4_1', numero_tva_attribue: false, numero_tva_imprime: null,
+    })
+    const d = donneesDeLaFacture(figee, zero, { statut_tva: 'exonere', article_exoneration: 'cgi_261_4_1', numero_tva_attribue: true },
+      null, SANS_ACOMPTE_CII, AUJOURD_HUI)
+    expect(refusDuCii(d)).toEqual([REFUS_CII_DU_STATUT_FIGE])
+    expect(REFUS_CII_DU_STATUT_FIGE).toMatch(/un avoir, puis une nouvelle facture/)
+    expect(REFUS_CII_DU_STATUT_FIGE).not.toContain('onglet TVA du dossier')
+    // Le bloc copié dans les fonctions qui transmettent dit ce qu'il disait.
+    expect(refusEmission(d)).toEqual([expect.stringContaining('sa case se coche dans l’onglet TVA du dossier')])
+  })
+
+  it('une facture figée sans statut de TVA : un seul refus, celui de l’avoir ; les autres refus restent', () => {
+    const figee = facture(zero, {
+      type_client: 'organisme_public', tiers_siren: SIREN_PUBLIC, tiers_siret: '10000020700017', mentions_figees: true,
+      statut_tva: null, article_exoneration: null, numero_tva_attribue: false, numero_tva_imprime: null, date_echeance: null,
+    })
+    const d = donneesDeLaFacture(figee, zero, { statut_tva: 'redevable', article_exoneration: null, numero_tva_attribue: false },
+      null, SANS_ACOMPTE_CII, AUJOURD_HUI)
+    const refus = refusDuCii(d)
+    expect(refus.filter((r) => r === REFUS_CII_DU_STATUT_FIGE)).toHaveLength(1)
+    expect(refus.some((r) => r.includes('onglet TVA du dossier'))).toBe(false)
+    expect(refus).toContain('La date d’échéance est à indiquer : la facture porte la date à laquelle le règlement doit intervenir (art. L441-9 du code de commerce).')
+  })
+
+  it('une facture d’avant A7a (non figée) garde le renvoi à l’onglet TVA : le dossier y fait foi', () => {
+    const d = donneesDeLaFacture(factureAuPublic, zero, { statut_tva: 'exonere', article_exoneration: 'cgi_261_4_1', numero_tva_attribue: false },
+      null, SANS_ACOMPTE_CII, AUJOURD_HUI)
+    expect(refusDuCii(d)).toEqual(refusEmission(d))
   })
 
   // LA CASE PAR DOSSIER (décision du cabinet du 08/10/2026) : le numéro qu'il a se calcule de son SIREN, comme celui

@@ -1152,10 +1152,28 @@ export const REFUS_CII_D_UNE_REPRISE = 'Cette facture est reprise de l’ancien 
   + 'l’application — son original, et sa transmission, vivent dans l’ancien logiciel. Pour la corriger, un avoir de '
   + 'l’application, qui la cite par son numéro et sa date.'
 
-/** Ce qui empêche de transmettre : une facture reprise, sous ses mots ; sinon le jugement des fonctions (`refusEmission`). */
+// ── UNE FACTURE FIGÉE NE SE CORRIGE PAS DANS L'ONGLET TVA (cii#1, relecture adverse du 01/01/2027) — HORS DE LA COPIE ──────────
+//
+// Une facture validée depuis A7a fige son statut de TVA, son article d'exonération et la case du numéro de TVA (`mentions_figees`) :
+// `donneesDeLaFacture` ne lit alors que ces valeurs, jamais celles du dossier. Les refus qui renvoient à l'onglet TVA (le statut à
+// préciser, l'article manquant, la case du numéro de la règle G1.47) désignaient un remède qui ne change plus rien : le cabinet
+// cochait la case, et le même refus revenait. Sur une facture figée, ils se disent sous une seule phrase, qui nomme le seul remède :
+// un avoir, puis une nouvelle facture. Le bloc copié dans les fonctions qui transmettent ne change pas.
+
+export const REFUS_CII_DU_STATUT_FIGE = 'Cette facture a figé à sa validation le statut de TVA du dossier, son article '
+  + 'd’exonération et son numéro de TVA : l’onglet TVA n’y change plus rien. Elle se corrige par un avoir, puis une nouvelle '
+  + 'facture, une fois l’onglet TVA réglé.'
+
+const renvoieALOngletTva = (refus: string) => refus.includes('l’onglet TVA du dossier')
+
+/** Ce qui empêche de transmettre : une facture reprise, sous ses mots ; sinon le jugement des fonctions (`refusEmission`), dont les
+ *  renvois à l'onglet TVA se disent, sur une facture figée, sous le seul remède qui vaille (`REFUS_CII_DU_STATUT_FIGE`). */
 export function refusDuCii(d: DonneesCii): string[] {
   if (estUneFactureReprise(d.facture)) return [REFUS_CII_D_UNE_REPRISE]
-  return refusEmission(d)
+  const refus = refusEmission(d)
+  if (d.facture.mentions_figees !== true || !refus.some(renvoieALOngletTva)) return refus
+  const premier = refus.findIndex(renvoieALOngletTva)
+  return refus.flatMap((r, i) => (i === premier ? [REFUS_CII_DU_STATUT_FIGE] : renvoieALOngletTva(r) ? [] : [r]))
 }
 
 // ── Mentions imprimées ─────────────────────────────────────────────────────────────────────────────────────────────
