@@ -29,15 +29,19 @@
 --   DF8. `ma_double_authentification` : l'exigence, la satisfaction, l'espace.
 --   DF9. L'appareil perdu : après `retirer_second_facteur`, un jeton émis avant le retrait (son `iat`) ne lit plus rien,
 --        `aal2` compris, exigé ou non, ni dans la seconde du retrait, ni sans `iat` numérique (sans lever) ; un jeton émis
---        après (la reconnexion) lit ses accès, et un compte sans retrait lit comme hier.
+--        après (la reconnexion) lit ses accès, et un compte sans retrait lit comme hier. Et un jeton émis PENDANT la
+--        transaction du retrait, avant ses suppressions (un renouvellement de GoTrue, d'une seconde postérieure au début de
+--        la transaction), est refusé : la date du retrait est celle de ses suppressions (`clock_timestamp()`), pas `now()`
+--        (prep-20#4, relecture du 01/01/2027 ; la course elle-même, à deux sessions, s'est jouée à la main sur une copie).
 --   DF10. SEC2-Q2 : l'auteur d'un affaiblissement a donné son code. À aal1, un chef ne lève ni ne retire sur un compte de
 --        son cabinet, le super-administrateur non plus, sous les mots que l'écran redit, et rien n'a changé (l'exigence, le
 --        facteur, aucune trace) ; à aal2, ils le font. Exiger renforce : à aal1 aussi. Un compte sans autorité reçoit le
 --        refus d'hier, au caractère près, à aal1 comme à aal2 : l'autorité se juge d'abord.
--- Quinze mutations, qui doivent mordre (M-DF1 à M-DF15), chacune annulée avec sa sous-transaction : M-DF8 à M-DF11 ôtent la
+-- Seize mutations, qui doivent mordre (M-DF1 à M-DF16), chacune annulée avec sa sous-transaction : M-DF8 à M-DF11 ôtent la
 -- clause du retrait, la réservent au compte exigé, la laissent passer sans `iat`, ou la font refuser pour toujours ;
 -- M-DF12 et M-DF13 ôtent le refus de l'auteur sans code de lever, puis de retirer (le corps relu au catalogue, la condition
--- rendue fausse) ; M-DF14 et M-DF15 le jugent AVANT l'autorité, dans l'une puis l'autre.
+-- rendue fausse) ; M-DF14 et M-DF15 le jugent AVANT l'autorité, dans l'une puis l'autre ; M-DF16 date de nouveau le
+-- retrait du début de sa transaction (`now()`, le corps relu au catalogue).
 -- Le 12/12/2026 : DF1, M-DF1 et M-DF8 attendaient « memberships=1 », l'unique accès du client d'essai sur la réplique ; la
 -- production lui en porte deux, et l'essai y tombait (DF1 en faute, M-DF1 et M-DF8 sans mordre). Ils comparent désormais
 -- à la lecture d'hier et comptent ses accès en base. Et rien de ce que l'essai rend ne dépend d'une ligne hors de ses
@@ -115,7 +119,7 @@ declare
   d_test constant uuid := '001c7ed7-c23b-4590-901e-693489f8af24';
   d_client constant uuid := 'ac538d93-7da3-4403-bca6-2d7836810a6f';
   d_quatre constant uuid := 'd0551e20-0000-4000-8000-000000000004';
-  obs text; obs2 text; n bigint; n2 bigint; j jsonb; mutation text; t0 bigint; b boolean; b2 boolean; b3 boolean;
+  obs text; obs2 text; n bigint; n2 bigint; j jsonb; mutation text; t0 bigint; t1 bigint; b boolean; b2 boolean; b3 boolean;
   o1 text; o2 text; o3 text; o4 text;
   -- DF1 : les lectures d'hier, et ce que l'essai sait de ses comptes, compté en base.
   ref_c text; ref_s text; ref_m text; acces_c bigint; dossiers_c uuid[]; pieces_client bigint; tous_dossiers bigint;
@@ -338,6 +342,19 @@ begin
   reset role;
   v := v || jsonb_build_array(jsonb_build_array('DF9. un jeton sans iat numérique : refusé au compte qui a un retrait, comme hier sans retrait',
     'C sans iat ; C iat « hier » ; S sans iat', b::text || ' ; ' || b2::text || ' ; ' || b3::text, not b and not b2 and b3));
+  -- Le jeton émis PENDANT la transaction du retrait, avant ses suppressions (prep-20#4) : celle de l'essai a commencé plus
+  -- d'une seconde avant (le sommeil), comme celle de PostgREST quand le verrou se fait attendre ; le renouvellement que
+  -- GoTrue finit alors émet un jeton d'une seconde postérieure à `now()`. La date du retrait, prise après les suppressions,
+  -- le refuse ; prise au début de la transaction, elle le laissait passer jusqu'à son expiration (M-DF16). C reçoit un
+  -- facteur, le perd de nouveau, et reste exigé : l'état que DF10 attend.
+  insert into auth.mfa_factors (user_id, friendly_name, status) values (c, 'téléphone C, pendant le retrait', 'verified');
+  perform pg_sleep(1.1);
+  t1 := floor(extract(epoch from clock_timestamp()))::bigint;
+  perform pg_temp.comme(s, 'aal2'); obs := pg_temp.raison(format('select public.retirer_second_facteur(%L)', c)); reset role;
+  perform pg_temp.comme(c, 'aal2', 'dossiers', t1); b := public.deux_facteurs_satisfaits(); reset role;
+  v := v || jsonb_build_array(jsonb_build_array('DF9. un jeton émis pendant la transaction du retrait, avant ses suppressions, est refusé',
+    'C aal2, iat ' || (t1 - t0) || ' s après le début de la transaction', obs || ' ; satisfait ' || b::text,
+    obs = 'accepté' and t1 > t0 and not b));
 
   -- ── DF10 : SEC2-Q2, l'auteur d'un affaiblissement a donné son code ─────────────────────────────────────────────────
   -- L'état laissé par DF6 et DF9 : M a son facteur, plus d'exigence ; C n'a plus de facteur, reste exigé (l'exigence que K
@@ -427,7 +444,7 @@ declare
   d_test constant uuid := '001c7ed7-c23b-4590-901e-693489f8af24';
   d_client constant uuid := 'ac538d93-7da3-4403-bca6-2d7836810a6f';
   obs text; n bigint; mut text; att text; mord boolean; def text; mute text;
-  ref_c text; ref_m text; acces_c bigint;
+  ref_c text; ref_m text; acces_c bigint; t1 bigint;
   t0 constant bigint := floor(extract(epoch from now()))::bigint;
   -- M-DF12 à M-DF15 : la condition de SEC2-Q2, telle que le corps l'écrit, et le refus qu'elle lève.
   condition constant text := $r$if coalesce(auth.jwt() ->> 'aal', '') <> 'aal2' then$r$;
@@ -442,7 +459,7 @@ begin
   perform pg_temp.comme(m, 'aal1'); ref_m := pg_temp.lu_partout(); reset role;
   select count(*) into acces_c from public.memberships where user_id = c;
   for mut in select unnest(array['M-DF1', 'M-DF2', 'M-DF3', 'M-DF4', 'M-DF5', 'M-DF6', 'M-DF7', 'M-DF8', 'M-DF9', 'M-DF10', 'M-DF11',
-                                 'M-DF12', 'M-DF13', 'M-DF14', 'M-DF15']) loop
+                                 'M-DF12', 'M-DF13', 'M-DF14', 'M-DF15', 'M-DF16']) loop
     obs := null; mord := false;
     begin
       insert into auth.mfa_factors (user_id, friendly_name, status) values (s, 'S', 'verified'), (m, 'M', 'verified');
@@ -585,6 +602,25 @@ begin
             perform pg_temp.comme(c, 'aal1'); obs := pg_temp.raison(format('select public.retirer_second_facteur(%L)', m)); reset role;
           end if;
           mord := obs = code_d_abord;
+        end if;
+      elsif mut = 'M-DF16' then
+        -- La date du retrait remise au début de sa transaction (le corps relu au catalogue) : le jeton que GoTrue émet pendant
+        -- elle, d'une seconde postérieure à son début et avant les suppressions, passe de nouveau.
+        att := 'DF9 en faute (un jeton émis pendant la transaction du retrait passe : sa date remise à now())';
+        def := pg_get_functiondef('public.retirer_second_facteur(uuid)'::regprocedure);
+        mute := replace(def, 'auth.uid(), clock_timestamp());', 'auth.uid(), now());');
+        if mute = def then
+          obs := 'la mutation n''a rien changé (la date des suppressions n''est pas dans le corps)';
+        else
+          execute mute;
+          insert into auth.mfa_factors (user_id, friendly_name, status) values (c, 'C', 'verified');
+          perform pg_sleep(1.1);
+          t1 := floor(extract(epoch from clock_timestamp()))::bigint;
+          perform pg_temp.comme(s, 'aal2'); obs := pg_temp.raison(format('select public.retirer_second_facteur(%L)', c)); reset role;
+          perform pg_temp.comme(c, 'aal2', 'dossiers', t1);
+          obs := obs || ' ; satisfait ' || public.deux_facteurs_satisfaits()::text;
+          reset role;
+          mord := t1 > t0 and obs = 'accepté ; satisfait true';
         end if;
       end if;
       raise exception 'ANNULATION_ESSAI';

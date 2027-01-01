@@ -11,7 +11,7 @@ import Login from './pages/Login'
 import NouveauMotDePasse from './pages/NouveauMotDePasse'
 import CodeDeConnexion from './pages/CodeDeConnexion'
 import { etatDeLaSession, facteursDeLaSession, niveauDuJeton, porteDeLApplication, registreDe } from './lib/doubleAuthentification'
-import { DEUX_FACTEURS_EXIGES_EXPORTE, porteDeLExigence } from './lib/deuxFacteursExiges'
+import { DEUX_FACTEURS_EXIGES_EXPORTE, SESSION_FERMEE_PAR_LE_RETRAIT, porteDeLExigence } from './lib/deuxFacteursExiges'
 import { useExigenceDeuxFacteurs } from './lib/useExigenceDeuxFacteurs'
 import InscriptionExigee from './pages/InscriptionExigee'
 import { mesVentesOuvertes } from './lib/espaceVentesDrapeau'
@@ -126,7 +126,9 @@ function Gate() {
   // Rien n'est encore exigé en base (premier temps).
   const porte = session ? porteDeLApplication(etatDeLaSession(session)) : 'ouverte'
   // LE SECOND TEMPS (C7, SEC-Q3), derrière son drapeau : un compte que le cabinet a exigé et qui n'a plus de facteur est
-  // mené à l'inscription avant tout écran ; la base ne lui ouvre rien d'autre. Le drapeau baissé, la porte d'hier seule.
+  // mené à l'inscription avant tout écran ; la base ne lui ouvre rien d'autre. Une session que le retrait du second facteur a
+  // fermée — la base refuse tout jeton d'avant lui, `aal2` compris — se reconnecte, avant tout écran (prep-20#3). Le drapeau
+  // baissé, la porte d'hier seule.
   const exigence = useExigenceDeuxFacteurs(session?.user.id ?? null, session?.access_token ?? null)
   const porteExigee = session
     ? porteDeLExigence(DEUX_FACTEURS_EXIGES_EXPORTE, niveauDuJeton(session.access_token), exigence, etatDeLaSession(session))
@@ -160,6 +162,14 @@ function Gate() {
       <div className="login-shell">
         <p role="alert">La double authentification de ce compte n’a pas pu être vérifiée : rien ne s’ouvre avant elle.</p>
         <button type="button" className="btn btn-sm" onClick={signOut}>Se déconnecter</button>
+      </div>
+    )
+  }
+  if (porteExigee === 'reconnexion') {
+    return (
+      <div className="login-shell">
+        <p role="alert">{SESSION_FERMEE_PAR_LE_RETRAIT}</p>
+        <button type="button" className="btn btn-sm" onClick={signOut}>Se reconnecter</button>
       </div>
     )
   }

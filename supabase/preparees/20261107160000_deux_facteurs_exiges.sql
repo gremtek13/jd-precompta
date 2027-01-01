@@ -40,8 +40,9 @@
 --
 -- LES FONCTIONS DU CABINET (SEC-Q4) : `exiger_deux_facteurs` (sur un compte qui a un facteur VÉRIFIÉ), `lever_deux_facteurs`,
 -- `retirer_second_facteur` (l'appareil perdu : tous les facteurs du compte, et ses sessions, que GoTrue ne renouvelle plus —
--- un téléphone perdu avec une session ouverte ne réinscrit pas un facteur à lui —, la trace gardée — sa date refuse aussitôt
--- tout jeton émis avant elle, `aal2` compris ; l'exigence RESTE, et le compte est mené à une nouvelle inscription avant
+-- un téléphone perdu avec une session ouverte ne réinscrit pas un facteur à lui —, la trace gardée — sa date, l'instant où
+-- les sessions sont parties (`clock_timestamp()`, pas le début de la transaction), refuse aussitôt tout jeton émis avant
+-- elle, `aal2` compris ; l'exigence RESTE, et le compte est mené à une nouvelle inscription avant
 -- tout écran, SEC-Q3). L'autorité : le super-administrateur sur tout
 -- compte ; le chef d'un cabinet sur les membres de son cabinet et les clients de ses dossiers, jamais sur un chef ni sur un
 -- super-administrateur. Lever ou retirer (ce qui affaiblit) demande deux choses (SEC2-Q2, « oui aux deux », 07/11/2026) :
@@ -61,8 +62,13 @@
 -- `retirer_second_facteur`) : `apply_migration` attendra une confirmation ; elle se colle alors dans l'éditeur SQL, dans
 -- une transaction, avec sa ligne d'historique.
 -- ORDRE : après les migrations de supabase/preparees/ (sauf `droits_hors_rls`, indépendante), B1 (les trois cases) et
--- e7a (la facture internationale). Retour : supabase/preparees/retour/20261107160100_retour_deux_facteurs_exiges.sql
--- (destructif : il efface les exigences et la trace — l'accord du cabinet).
+-- e7a (la facture internationale). Ses drapeaux APRÈS elle, jamais avant (levés sans elle, l'écran et les fonctions
+-- appellent des fonctions absentes : rien ne s'ouvre, et chaque fonction rend 503) : d'abord `DEUX_FACTEURS_EXIGES_EN_BASE`
+-- dans les quatorze Edge Functions qui portent le bloc DEUX FACTEURS, redéployées, PUIS `DEUX_FACTEURS_EXIGES_EXPORTE`
+-- (src/lib/deuxFacteursExiges.ts), qui seul offre de poser une exigence — posée pendant que les fonctions l'ignorent, elle
+-- les laisserait agir pour un jeton `aal1` du compte. Retour : supabase/preparees/retour/20261107160100_retour_deux_facteurs_exiges.sql
+-- (destructif : il efface les exigences et la trace — l'accord du cabinet), l'inverse : les deux drapeaux baissés,
+-- l'application et les fonctions remises en ligne, PUIS ses deux temps (son en-tête, L'ORDRE).
 
 do $garde$
 declare
@@ -359,8 +365,13 @@ begin
   -- renouvellement partent en cascade), et ne réinscrit donc pas un facteur à lui.
   with fermees as (delete from auth.sessions s where s.user_id = p_compte returning 1)
   select count(*) into n_sessions from fermees;
-  insert into public.retraits_deux_facteurs (user_id, facteurs, sessions, retire_par)
-  values (p_compte, n_facteurs, n_sessions, auth.uid());
+  -- La date du retrait : l'instant où ses sessions sont parties (`clock_timestamp()`, APRÈS les deux suppressions), jamais
+  -- le début de la transaction (`now()`, le défaut de la colonne) — un jeton que GoTrue émettait entre les deux (un
+  -- renouvellement fini avant la suppression, ou qu'elle a attendu) portait un `iat` postérieur et survivait au retrait
+  -- jusqu'à son expiration (relecture des préparées du 01/01/2027, prep-20#4). Un renouvellement qui vient après trouve
+  -- ses lignes supprimées.
+  insert into public.retraits_deux_facteurs (user_id, facteurs, sessions, retire_par, retire_le)
+  values (p_compte, n_facteurs, n_sessions, auth.uid(), clock_timestamp());
   return jsonb_build_object('facteurs', n_facteurs, 'sessions', n_sessions);
 end;
 $$;

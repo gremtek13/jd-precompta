@@ -172,17 +172,31 @@ export function monExigenceLue(brut: unknown): MonExigence | null {
 
 export type ExigenceLue = { etat: 'lecture' } | { etat: 'illisible' } | { etat: 'lue'; valeur: MonExigence }
 
-export type PorteDeLExigence = 'ouverte' | 'lecture' | 'illisible' | 'inscription'
+export type PorteDeLExigence = 'ouverte' | 'lecture' | 'illisible' | 'inscription' | 'reconnexion'
 
 /**
  * La porte du second temps, AVANT tout écran (SEC-Q3) : un compte exigé sans facteur vérifié est mené à l'inscription ;
- * un compte exigé qui a un facteur passe par la porte du code (premier temps, `porteDeLApplication`). Une session `aal2`
- * passe sans lecture ; une lecture pas encore revenue attend ; illisible, rien ne s'ouvre (le côté fermé : la base
- * refuserait tout de toute façon à un compte exigé). Le drapeau baissé : la porte du premier temps, seule.
+ * un compte exigé qui a un facteur passe par la porte du code (premier temps, `porteDeLApplication`). Une lecture pas encore
+ * revenue attend ; illisible, rien ne s'ouvre (le côté fermé : la base refuserait tout de toute façon à un compte exigé). Le
+ * drapeau baissé : la porte du premier temps, seule.
+ *
+ * LE RETRAIT DU SECOND FACTEUR (prep-20#3, relecture des préparées du 01/01/2027) : la base refuse alors tout jeton émis avant
+ * lui, `aal2` compris, exigé ou non, et GoTrue a fermé ses sessions. « satisfaite » est `deux_facteurs_satisfaits()` — vraie à
+ * `aal2` ou sans exigence, sauf un retrait postérieur au jeton : fausse alors que le niveau ou l'absence d'exigence la rendrait
+ * vraie, elle ne peut venir que de lui, et la session ne peut plus rien ouvrir. Elle se reconnecte, avant tout écran (hier, la
+ * porte s'ouvrait — à `aal2` sans rien lire — et chaque écran tombait sur le refus DF403). Un compte exigé à `aal1` n'est pas
+ * satisfait de toute façon : l'inscription sans facteur, le code avec.
  */
 export function porteDeLExigence(exporte: boolean, niveau: Niveau | null, lue: ExigenceLue, etat: EtatDuCompte): PorteDeLExigence {
-  if (!exporte || niveau === 'aal2') return 'ouverte'
+  if (!exporte) return 'ouverte'
   if (lue.etat === 'lecture') return 'lecture'
   if (lue.etat === 'illisible') return 'illisible'
-  return lue.valeur.exigee && !lue.valeur.satisfaite && etat === 'sans-facteur' ? 'inscription' : 'ouverte'
+  const { exigee, satisfaite } = lue.valeur
+  if (satisfaite) return 'ouverte'
+  if (niveau === 'aal2' || !exigee) return 'reconnexion'
+  return etat === 'sans-facteur' ? 'inscription' : 'ouverte'
 }
+
+/** Ce que dit la porte de la reconnexion : à l'infinitif, sans tu ni vous, comme celle d'une lecture illisible. */
+export const SESSION_FERMEE_PAR_LE_RETRAIT =
+  'Le second facteur de ce compte a été retiré : cette session est fermée et ne peut plus rien ouvrir. Se reconnecter pour continuer.'

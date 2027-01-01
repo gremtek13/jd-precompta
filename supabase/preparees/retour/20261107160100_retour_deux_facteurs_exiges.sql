@@ -3,6 +3,21 @@
 -- explicite du cabinet, et se colle dans l'éditeur SQL (le mot `drop` fait attendre `apply_migration`). Les facteurs que
 -- `retirer_second_facteur` a retirés ne reviennent pas (le compte les a réinscrits, ou non) : c'est GoTrue qui les tient.
 --
+-- L'ORDRE : D'ABORD l'application, PUIS les deux temps de ce texte. Drapeaux levés, l'écran lit `ma_double_authentification`
+-- à chaque session, et chacune des quatorze Edge Functions qui portent le bloc DEUX FACTEURS appelle
+-- `deux_facteurs_satisfaits` : le second temps les supprime, et tomberaient alors du côté fermé toute session sans code
+-- (« rien ne s'ouvre avant elle ») et chaque appel de ces fonctions (503) — relecture des préparées du 01/01/2027, prep-20#1.
+--   1. Dans un même commit, baisser `DEUX_FACTEURS_EXIGES_EXPORTE` (src/lib/deuxFacteursExiges.ts) et
+--      `DEUX_FACTEURS_EXIGES_EN_BASE` dans les quatorze fonctions : agent-comptable, banque-connexion, create-cabinet,
+--      create-client-access, create-team-member, delete-cabinet, extract-piece, plateforme-agreee, proposer-categorie,
+--      send-email, superpdp-credentials, superpdp-emit, superpdp-sync, taux-change-bce.
+--   2. L'application remise en ligne (`deploy.yml` vert) et les quatorze fonctions redéployées, chacune vérifiée par
+--      `allerretour.py`.
+--   3. Le premier temps, validé et vérifié, PUIS le second.
+--   Entre l'étape 2 et le second temps, la base exige encore : un compte exigé resté sans appareil (après un retrait) voit ses
+--   écrans refusés, l'application ne le menant plus à l'inscription. Lever son exigence AVANT l'étape 1, depuis l'onglet
+--   Accès ou la page Équipe (qui ne l'offrent que drapeau levé), l'évite.
+--
 -- EN DEUX TEMPS, DEUX COLLAGES, CHACUN DANS SA TRANSACTION. PostgREST appelle par son nom, à chaque requête, la fonction
 -- que règle `pgrst.db_pre_request`, et ne relit ce réglage qu'à la notification `reload config`, qui ne part qu'à la
 -- validation de la transaction : la fonction supprimée dans la même transaction que le réglage, toute requête de l'API de
@@ -12,7 +27,8 @@
 --   contrôle qui le suit ne rend aucune ligne, et PostgREST a rechargé sa configuration (son journal le dit).
 --   SECOND TEMPS : le reste, un second collage, avec la ligne d'historique `retour_deux_facteurs_exiges`. Sa garde refuse
 --   tant que le réglage est posé, et refuse d'être jouée dans la transaction du premier temps (un identifiant de
---   transaction déjà attribué : le premier temps vient d'y écrire).
+--   transaction déjà attribué : le premier temps vient d'y écrire) ; ses refus redisent L'ORDRE. Elle ne peut pas voir les
+--   drapeaux, qui vivent dans l'application et les fonctions : l'étape 2 se vérifie avant le premier temps.
 
 -- ══ PREMIER TEMPS ═══════════════════════════════════════════════════════════════════════════════════════════════════
 
@@ -36,14 +52,14 @@ notify pgrst, 'reload config';
 do $garde_second$
 begin
   if pg_current_xact_id_if_assigned() is not null then
-    raise exception 'Le second temps du retour se joue dans sa propre transaction : valider d''abord le premier, vérifier que PostgREST a rechargé sa configuration, puis coller le second seul.';
+    raise exception 'Le second temps du retour se joue dans sa propre transaction : valider d''abord le premier, vérifier que PostgREST a rechargé sa configuration, puis coller le second seul — et les deux seulement après l''application et les quatorze Edge Functions baissées (DEUX_FACTEURS_EXIGES_EXPORTE, DEUX_FACTEURS_EXIGES_EN_BASE) et remises en ligne : levées, elles appellent les fonctions que ce second temps supprime.';
   end if;
   if to_regclass('public.exigences_deux_facteurs') is null or to_regprocedure('public.deux_facteurs_satisfaits()') is null then
     raise exception 'La migration deux_facteurs_exiges n''est pas en base : rien à défaire.';
   end if;
   if exists (select 1 from pg_db_role_setting s cross join lateral unnest(s.setconfig) as v(reglage)
               where s.setrole = to_regrole('authenticator') and v.reglage like 'pgrst.db_pre_request=%') then
-    raise exception 'La pré-requête de PostgREST est encore posée sur authenticator : jouer d''abord le premier temps du retour, le valider, et vérifier que PostgREST a rechargé sa configuration.';
+    raise exception 'La pré-requête de PostgREST est encore posée sur authenticator : jouer d''abord le premier temps du retour, le valider, et vérifier que PostgREST a rechargé sa configuration — après l''application et les quatorze Edge Functions baissées (DEUX_FACTEURS_EXIGES_EXPORTE, DEUX_FACTEURS_EXIGES_EN_BASE) et remises en ligne.';
   end if;
 end
 $garde_second$;

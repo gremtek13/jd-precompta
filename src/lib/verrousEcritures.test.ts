@@ -226,7 +226,7 @@ const PORTES_DECLAREES: Record<string, { nature: Nature; raison: string }> = {
   'lib:useExigenceDeuxFacteurs': {
     nature: 'lecture',
     raison: '`ma_double_authentification` (C7, second temps) : la porte lit ce que la base exige du compte connecté, '
-      + 'une fois par compte et par niveau ; rien n’est écrit.',
+      + 'par compte et par niveau, et de nouveau au retour sur l’onglet (prep-20#3) ; rien n’est écrit.',
   },
   'lib:lireLeModeleDuCabinet': {
     nature: 'lecture',
