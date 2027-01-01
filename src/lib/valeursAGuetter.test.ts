@@ -16,10 +16,11 @@ const RACINE = new URL('../../', import.meta.url).pathname
 const DOCUMENT = 'docs/valeurs-a-guetter.md'
 
 // Les planchers, relevés le 19/12/2026 (21 entrées, 29 lignes « Où », 36 identifiants), remontés à la main le 01/01/2027 (jour-2#1 :
-// le taux des indemnités journalières et l'entrée des lois de l'année) : 24 entrées, 38 lignes « Où », 49 identifiants.
+// le taux des indemnités journalières et l'entrée des lois de l'année), puis pour jourd-19#3 (les constantes des taux de l'Urssaf
+// nommées) : 24 entrées, 39 lignes « Où », 56 identifiants.
 const PLANCHER_DES_ENTREES = 24
-const PLANCHER_DES_LIGNES_OU = 38
-const PLANCHER_DES_IDENTIFIANTS = 49
+const PLANCHER_DES_LIGNES_OU = 39
+const PLANCHER_DES_IDENTIFIANTS = 56
 
 const texte = readFileSync(join(RACINE, DOCUMENT), 'utf8')
 const lignes = texte.split('\n')
@@ -48,6 +49,30 @@ function lireLesLignesOu(): LigneOu[] {
 }
 
 const lignesOu = lireLesLignesOu()
+
+/**
+ * Les constantes de premier niveau, non exportées, d'un module de taux dont la valeur est un nombre, une table ou un objet : dans
+ * src/lib/voletSocialPamc.ts, les taux et leurs points. Aucune ne porte d'année (la seule garde d'année est
+ * `ANNEES_DES_TAUX_DE_L_URSSAF`, exportée). Une expression régulière ou une fonction n'est pas un taux.
+ */
+function constantesSansAnnee(code: string): string[] {
+  return [...code.matchAll(/^const ([A-Z][A-Z0-9_]*)(?::[^=\n]+)? = ([-\d[{])/gm)].map((x) => x[1])
+}
+
+/**
+ * Celles qu'aucune ligne « Où » de l'entrée 2 ne nomme « sans année » : le nom sur la ligne même (que le scanner des constantes lit),
+ * « sans année » sur elle ou sa suite.
+ */
+function nonNommees(noms: string[]): string[] {
+  const debut = lignes.findIndex((l) => l.startsWith('### 2. '))
+  const fin = lignes.findIndex((l) => l.startsWith('### 3. '))
+  const ou = lignesOu.filter((l) => l.numero - 1 > debut && l.numero - 1 < fin).map((l) => {
+    let suite = l.numero
+    while (suite < lignes.length && lignes[suite].startsWith('  ')) suite++
+    return { ligne: lignes[l.numero - 1], entiere: lignes.slice(l.numero - 1, suite).join(' ') }
+  }).filter((l) => /\*\*sans\s+année\*\*/.test(l.entiere))
+  return noms.filter((nom) => !ou.some((l) => l.ligne.includes(`\`${nom}\``)))
+}
 
 describe('docs/valeurs-a-guetter.md', () => {
   it('porte la règle de relecture et la date de la dernière relecture', () => {
@@ -95,6 +120,25 @@ describe('docs/valeurs-a-guetter.md', () => {
     expect(fautes).toEqual([])
   })
 
+  // jourd-19#2 : l'entrée des lois de l'année avait repris le numéro 22, déjà celui de la LFSS, et le relevé de tête renvoyait à
+  // « (entrée 22) », qui désignait deux entrées aux états contraires.
+  it('chaque entrée a son numéro à elle, de 1 au dernier, et chaque renvoi « entrée N » désigne une entrée qui existe', () => {
+    const numeros = lignes.map((l) => /^### (\d+)\. /.exec(l)?.[1]).filter((n): n is string => n !== undefined).map(Number)
+    expect(numeros.length).toBeGreaterThanOrEqual(PLANCHER_DES_ENTREES)
+    expect(new Set(numeros).size, 'deux entrées au même numéro').toBe(numeros.length)
+    expect([...numeros].sort((a, b) => a - b)).toEqual(numeros.map((_, i) => i + 1))
+    const renvois = [...texte.matchAll(/\bentrées? ((?:\d+(?:,| et| à|) ?)+)/g)]
+      .flatMap((m) => [...m[1].matchAll(/\d+/g)].map((x) => Number(x[0])))
+    expect(renvois.length).toBeGreaterThan(10)
+    expect(renvois.filter((n) => !numeros.includes(n))).toEqual([])
+  })
+
+  it('une loi que le relevé dit promulguée n’est plus, dans aucune entrée, « à lire à sa promulgation »', () => {
+    const releve = texte.slice(texte.indexOf('**Relevé du'), texte.indexOf('\n\n', texte.indexOf('**Relevé du')))
+    expect(releve).toMatch(/sont promulguées/)
+    expect(texte).not.toMatch(/à lire à sa promulgation/)
+  })
+
   // jour-2#1 (relecture adverse des documents du 01/01/2027) : la date de relecture avait avancé sans le relevé qu'elle suppose, et
   // ce que la relecture du jour avait trouvé restait dans un fichier que rien ne désignait.
   it('le relevé est celui de la dernière relecture, et désigne le fichier des valeurs parues de ce jour, qui existe', () => {
@@ -109,17 +153,26 @@ describe('docs/valeurs-a-guetter.md', () => {
     expect(existsSync(join(RACINE, fichier)), fichier).toBe(true)
   })
 
-  it('un taux de l’Urssaf sans année dans le code est nommé, « sans année », sur une ligne « Où » de l’entrée 2', () => {
+  // jourd-19#3 : la garde ne capturait qu'un nom (`INDEMNITES_JOURNALIERES`) ; les autres taux du module, tous sans année, passaient
+  // pour annuels. Elle part désormais de TOUTES les constantes de premier niveau du module dont la valeur est un nombre, une table
+  // ou un objet (les taux et leurs points), chacune exigée sur une ligne « Où » de l'entrée 2 qui la dit « sans année ».
+  it('chaque taux sans année du module de l’Urssaf est nommé, « sans année », sur une ligne « Où » de l’entrée 2', () => {
     const code = readFileSync(join(RACINE, 'src/lib/voletSocialPamc.ts'), 'utf8')
-    // Une constante numérique nue (ni table, ni fonction) : elle vaut pour toutes les années que `ANNEES_DES_TAUX_DE_L_URSSAF` ouvre.
-    const sansAnnee = [...code.matchAll(/^const (INDEMNITES_JOURNALIERES) = \d+(?:\.\d+)?\s*$/gm)].map((x) => x[1])
-    const entree2 = texte.slice(texte.indexOf('### 2. '), texte.indexOf('### 3. '))
-    for (const nom of sansAnnee) {
-      const ligne = entree2.split('\n- ').find((l) => l.startsWith('**Où :**') && l.includes(`\`${nom}\``)) ?? ''
-      expect(ligne, nom).toMatch(/\*\*sans\s+année\*\*/)
-    }
-    // Le jour où le taux devient une table par année, cette garde n'a plus d'objet : elle le dit en échouant.
-    expect(sansAnnee, 'INDEMNITES_JOURNALIERES est devenu annuel : retirer « sans année » du document et ce cas').toEqual(['INDEMNITES_JOURNALIERES'])
+    const sansAnnee = constantesSansAnnee(code)
+    // Le plancher : le scanner qui ne verrait plus rien ne passe pas pour juste.
+    expect(sansAnnee.length).toBeGreaterThanOrEqual(8)
+    expect(sansAnnee).toContain('INDEMNITES_JOURNALIERES')
+    expect(nonNommees(sansAnnee)).toEqual([])
+    // La règle commune, dite d'une phrase : l'ajout d'une année vaut confirmation de chaque taux.
+    const entree2 = texte.slice(texte.indexOf('### 2. '), texte.indexOf('### 3. ')).replace(/\s+/g, ' ')
+    expect(entree2).toMatch(/\*\*tous les taux du module sont sans année\*\*/)
+    expect(entree2).toMatch(/ajouter 2027 à cette liste vaut confirmation de chacun/)
+  })
+
+  it('la garde des taux sans année mord : une constante plantée que l’entrée 2 ne nomme pas est une faute', () => {
+    const code = readFileSync(join(RACINE, 'src/lib/voletSocialPamc.ts'), 'utf8')
+    const plante = `${code}\nconst TAUX_PLANTE = 1.5\nconst TABLE_PLANTEE: readonly number[] = [1]\nconst FORME_PLANTEE = /a/\n`
+    expect(nonNommees(constantesSansAnnee(plante))).toEqual(['TAUX_PLANTE', 'TABLE_PLANTEE'])
   })
 
   it('le scanner mord : un identifiant planté introuvable serait une faute', () => {

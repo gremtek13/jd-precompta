@@ -265,6 +265,10 @@ function lireOfx(texte: string, format: FormatOfxQif): LectureOfxQif {
   const corps = sansCommentaires(texte.slice(debut))
   const comptes: CompteOfx[] = []
   const pile: string[] = []
+  // Combien de fois chaque nom est ouvert dans la pile (jourd-10#1) : une fermante dont le nom n'y est pas ne la parcourt pas.
+  // Sans lui, quarante mille « </Z> » après quarante mille « <A> » la reparcouraient chacune en entier (1,6 milliard de
+  // comparaisons) ; avec lui, `lastIndexOf` ne parcourt que les cases qu'il retire, chacune retirée une fois.
+  const ouverts = new Map<string, number>()
   let compte: CompteOfx | null = null
   let operation: OperationOfx | null = null
   let dansLedger = false
@@ -277,9 +281,9 @@ function lireOfx(texte: string, format: FormatOfxQif): LectureOfxQif {
     if (m[1] === '/') {
       // Une balise fermante ferme son agrégat et tout ce qui y reste ouvert (une feuille SGML vide) ; celle d'une feuille
       // XML, que la pile ne porte pas, ne ferme rien.
-      const i = pile.lastIndexOf(nom)
-      if (i < 0) continue
-      const fermes = pile.splice(i)
+      if (!ouverts.get(nom)) continue
+      const fermes = pile.splice(pile.lastIndexOf(nom))
+      for (const ferme of fermes) ouverts.set(ferme, (ouverts.get(ferme) ?? 1) - 1)
       if (fermes.includes('STMTTRN')) operation = null
       if (fermes.includes('LEDGERBAL')) dansLedger = false
       if (fermes.includes('STMTRS')) compte = null
@@ -291,6 +295,7 @@ function lireOfx(texte: string, format: FormatOfxQif): LectureOfxQif {
         return { format, refus: `Ce fichier est ${natureDUnAutreReleve(nom)}, pas le relevé d’un compte bancaire : il ne s’importe pas ici.` }
       }
       pile.push(nom)
+      ouverts.set(nom, (ouverts.get(nom) ?? 0) + 1)
       if (nom === 'STMTRS') {
         compte = { curdef: null, operations: [], balamt: null, dtasof: null, acctid: null, dtstart: null, dtend: null }
         comptes.push(compte)

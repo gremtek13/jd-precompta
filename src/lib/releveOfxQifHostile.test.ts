@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { lireReleveOfxQif, type LectureOfxQif } from './releveOfxQif'
 
 // L'IMPORT D'UN RELEVÉ OFX, EN TEMPS LINÉAIRE SUR UN FICHIER HOSTILE (relecture du 01/01/2027). L'import de l'onglet Banque lit
@@ -39,5 +39,48 @@ describe('lireReleveOfxQif : des ouvertures jamais refermées se lisent en un pa
     expect(montants(lireReleveOfxQif(ofx(`<!-- ${cachee} -->\r\n${OPERATION}`)))).toEqual(LUS)
     expect(montants(lireReleveOfxQif(ofx(`<!-- a --> ${OPERATION} <!-- b -->`)))).toEqual(LUS)
     expect(montants(lireReleveOfxQif(ofx(`<!-- jamais refermé ${OPERATION}`)))).toEqual(LUS)
+  })
+})
+
+// jourd-10#1 (relecture adverse du 01/01/2027) : une balise fermante que la pile ne porte pas la parcourait en entier
+// (`lastIndexOf`) sans rien retirer — quarante mille « <A> » puis quarante mille « </Z> » (280 Kio), 1,6 milliard de
+// comparaisons. Le coût se borne ici par un COMPTE (les cases de la pile que `lastIndexOf` parcourt), jamais par une horloge :
+// au plus deux fois le nombre de balises, quelle que soit la machine.
+describe('lireReleveOfxQif : des fermantes sans ouvrante ne reparcourent pas la pile', () => {
+  const N = 20_000
+  let espion: ReturnType<typeof vi.spyOn> | null = null
+  afterEach(() => { espion?.mockRestore(); espion = null })
+
+  /** Lit le fichier en comptant les cases de tableau que `lastIndexOf` parcourt, depuis la fin. */
+  function lireEnComptant(texte: string): { lu: LectureOfxQif | null; parcourues: number } {
+    const original = Array.prototype.lastIndexOf
+    let parcourues = 0
+    espion = vi.spyOn(Array.prototype, 'lastIndexOf').mockImplementation(function (this: unknown[], ...args: [unknown, number?]) {
+      const i = original.apply(this, args as [unknown, number])
+      parcourues += i < 0 ? this.length : this.length - i
+      return i
+    })
+    const lu = lireReleveOfxQif(texte)
+    espion.mockRestore()
+    espion = null
+    return { lu, parcourues }
+  }
+
+  it('après </OFX> : l’opération lue, la pile parcourue au plus deux fois par balise', () => {
+    const { lu, parcourues } = lireEnComptant(ofx(OPERATION, '<A>'.repeat(N) + '</Z>'.repeat(N)))
+    expect(montants(lu)).toEqual(LUS)
+    expect(parcourues).toBeLessThanOrEqual(2 * 2 * N)
+  })
+
+  it('dans le corps, avant </BANKTRANLIST> : l’opération et le solde lus, la pile parcourue au plus deux fois par balise', () => {
+    const { lu, parcourues } = lireEnComptant(ofx(`${OPERATION}\r\n${'<A>'.repeat(N)}${'</Z>'.repeat(N)}`))
+    expect(montants(lu)).toEqual(LUS)
+    expect(parcourues).toBeLessThanOrEqual(2 * 2 * N)
+  })
+
+  it('des fermantes qui retrouvent leur ouvrante profonde : chaque case retirée une fois, jamais reparcourue', () => {
+    const { lu, parcourues } = lireEnComptant(ofx(OPERATION, `<B>${'<A>'.repeat(N)}${'</B><B>'.repeat(N)}`))
+    expect(montants(lu)).toEqual(LUS)
+    expect(parcourues).toBeLessThanOrEqual(2 * 3 * N)
   })
 })

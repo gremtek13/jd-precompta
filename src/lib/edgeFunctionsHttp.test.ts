@@ -1602,23 +1602,39 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   },
   {
     slug: 'superpdp-sync', quoi: 'la borne des cent factures nouvelles qui coupe sans le dire',
-    remplacements: [['        if (aTraiter.length === MAX_FACTURES_PAR_SYNC) {\n          tronquee = true\n', '        if (aTraiter.length === MAX_FACTURES_PAR_SYNC) {\n']],
+    remplacements: [['        if (aTraiter.length === MAX_FACTURES_PAR_SYNC) {\n          coupure = "nouvelles"\n', '        if (aTraiter.length === MAX_FACTURES_PAR_SYNC) {\n']],
     scenario: `${RELEVE_DE_SUPER_PDP} — la cent unième facture nouvelle au milieu d’une page : la relève s’y arrête et le dit`,
   },
   {
     slug: 'superpdp-sync', quoi: 'une page de plus demandée les cent factures nouvelles déjà rassemblées',
-    remplacements: [[' || aTraiter.length === MAX_FACTURES_PAR_SYNC) {\n        tronquee = true\n        break\n      }\n      avant = dernier', ') {\n        tronquee = true\n        break\n      }\n      avant = dernier']],
+    remplacements: [[' || aTraiter.length === MAX_FACTURES_PAR_SYNC) {\n        coupure = aTraiter.length === MAX_FACTURES_PAR_SYNC ? "nouvelles" : "historique"\n        break\n      }\n      avant = dernier', ') {\n        coupure = aTraiter.length === MAX_FACTURES_PAR_SYNC ? "nouvelles" : "historique"\n        break\n      }\n      avant = dernier']],
     scenario: `${RELEVE_DE_SUPER_PDP} — au-delà de cent factures nouvelles, la relève tronquée le dit`,
   },
   {
     slug: 'superpdp-sync', quoi: 'la relève coupée qui ne se dit pas dans les erreurs',
-    remplacements: [['    if (tronquee) {\n', '    if (false) {\n']],
+    remplacements: [['    if (coupure === "nouvelles") {\n', '    if (false) {\n']],
     scenario: `${RELEVE_DE_SUPER_PDP} — au-delà de cent factures nouvelles, la relève tronquée le dit`,
+  },
+  // jourd-5#1, jourd-6#1 : une coupure qu'une relance ne fait pas avancer, dite comme si elle le faisait.
+  {
+    slug: 'superpdp-sync', quoi: 'la coupure à vingt pages qui promet qu’une relance les importera',
+    remplacements: [['        coupure = page === PAGES_PAR_SYNC ? "historique" : "lenteur"\n', '        coupure = page === PAGES_PAR_SYNC ? "nouvelles" : "lenteur"\n']],
+    scenario: `${RELEVE_DE_SUPER_PDP} — cent factures anciennes au-delà de la vingtième page : aucune importée, la relance dite sans effet`,
+  },
+  {
+    slug: 'superpdp-sync', quoi: 'la page qui ne recule pas, qui promet qu’une relance les importera',
+    remplacements: [['        coupure = aTraiter.length === MAX_FACTURES_PAR_SYNC ? "nouvelles" : "historique"\n', '        coupure = "nouvelles"\n']],
+    scenario: `${RELEVE_DE_SUPER_PDP} — une page suivante qui ne recule pas : la relève s’arrête et le dit`,
+  },
+  {
+    slug: 'superpdp-sync', quoi: 'la lenteur de Super PDP dite comme la borne des pages',
+    remplacements: [['        coupure = page === PAGES_PAR_SYNC ? "historique" : "lenteur"\n', '        coupure = "historique"\n']],
+    scenario: `${RELEVE_DE_SUPER_PDP} — Super PDP lente : la relève s’arrête avant le mur, le dit, et les détails suivent`,
   },
   {
     slug: 'superpdp-sync', quoi: 'la relève sans borne de pages',
     remplacements: [['      if (page === PAGES_PAR_SYNC || ', '      if (']],
-    scenario: `${RELEVE_DE_SUPER_PDP} — vingt pages lues, toutes connues, la relève coupée le dit`,
+    scenario: `${RELEVE_DE_SUPER_PDP} — vingt pages lues, toutes connues, la relève coupée le dit, sans promettre qu’une relance ira plus loin`,
   },
   {
     slug: 'superpdp-sync', quoi: 'la relève qui suit une page qui ne recule pas',

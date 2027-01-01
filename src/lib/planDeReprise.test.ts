@@ -117,9 +117,23 @@ describe('l’étape 6 reverse chaque fichier sous le type que l’application l
     expect(types(ligneDe('piece')).sort()).toEqual([...TYPES_ADMIS.pieces].sort())
   })
 
-  it('seul le seau `pieces` voit ses bornes levées le temps de reverser', () => {
+  // jourd-19#1 : l'étape 6 exigeait un type que le dépôt qu'elle décrivait (le tableau de bord) ne laisse pas choisir, et
+  // levait les bornes de `pieces` « si le système impose un autre type » — le fichier y entrait alors sous ce type-là. Elle
+  // nomme désormais un dépôt qui fixe le type, pour les trois seaux, et ne lève aucune borne.
+  it('un dépôt qui fixe le type, pour les trois seaux, et aucune borne levée', () => {
     const six = etape(6).replace(/\s+/g, ' ')
-    expect(six).toMatch(/Pour le seau `pieces` seul, si le système qui dépose impose un autre type, lever les bornes/)
-    expect(six).toMatch(/Les bornes de `ventes` et de `documents-cabinet` ne se lèvent pas/)
+    expect(six).not.toMatch(/impose un autre type, lever les bornes/)
+    expect(six).not.toMatch(/lever les bornes le temps de reverser/)
+    expect(six).toMatch(/Aucune borne ne se lève, pour aucun seau/)
+    expect(six).toMatch(/Reverser donc par l'API du stockage, qui fixe le type\*\*, pour les trois seaux/)
+    expect(six).toContain('{ contentType: <type>, upsert: false }')
+    // Ce que l'étape dit du client installé se confronte à lui : sa version, et qu'un Blob y perd `contentType`.
+    const version = (JSON.parse(lire('node_modules/@supabase/storage-js/package.json')) as { version: string }).version
+    expect(six).toContain(`(storage-js ${version})`)
+    expect(lire('src/lib/bornesStockage.ts')).toContain(`storage-js ${version}`)
+    expect(lire('src/lib/bornesStockage.ts').replace(/\s*\/\/\s*/g, ' ')).toMatch(/`Blob` en multipart et y IGNORE l'option `contentType`/)
+    expect(six).toMatch(/pour un `Blob`, ce client ignore `contentType` et envoie le type du Blob/)
+    // Ce qu'aucun fichier du dépôt n'établit se dit à vérifier, jamais à l'indicatif.
+    expect(six).toMatch(/restent à vérifier le jour venu/)
   })
 })

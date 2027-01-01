@@ -592,15 +592,21 @@ Deno.serve(async (req: Request) => {
     // identifiant illisible ou qui ne recule pas, ou quand le reste du mur ne laisse plus un appel entier pour une page de plus :
     // si Super PDP en garde d'autres, plus anciennes, la réponse le dit (`tronquee`), jamais le silence. Une page qui ne se lit
     // pas arrête tout, avant le moindre import.
+    //
+    // CE QUE LA RELANCE FAIT, SELON LA COUPURE (jourd-5#1, jourd-6#1, relecture adverse du 01/01/2027). Rien ne se garde d'une
+    // synchronisation à l'autre : chacune repart de la plus récente. Arrêtée à cent factures NOUVELLES, une relance va plus loin,
+    // les factures importées devenues connues ; arrêtée à vingt pages, sur un identifiant illisible ou une page qui ne recule pas,
+    // elle relit les mêmes pages et s'arrête au même endroit ; arrêtée par la lenteur de Super PDP, elle ne va plus loin que s'il
+    // répond plus vite. La phrase dit chacune, et ne promet que ce que la relance fait.
     const aTraiter: InvoiceListItem[] = []
     const vues = new Set<number>()
     let ecartees = 0
     let dejaConnues = 0
-    let tronquee = false
+    let coupure: "nouvelles" | "historique" | "lenteur" | null = null
     let avant: number | undefined
     releve: for (let page = 0; ; page++) {
       if (page === PAGES_PAR_SYNC || (page > 0 && echeance - Date.now() < DELAI_APPEL_MS + RESTE_MINIMAL_D_UN_APPEL_MS)) {
-        tronquee = true
+        coupure = page === PAGES_PAR_SYNC ? "historique" : "lenteur"
         break
       }
       const url = new URL(`${SUPERPDP_ENDPOINT}/v1.beta/invoices`)
@@ -628,7 +634,7 @@ Deno.serve(async (req: Request) => {
           continue
         }
         if (aTraiter.length === MAX_FACTURES_PAR_SYNC) {
-          tronquee = true
+          coupure = "nouvelles"
           break releve
         }
         aTraiter.push(element as InvoiceListItem)
@@ -636,7 +642,7 @@ Deno.serve(async (req: Request) => {
       if (body?.has_before !== true) break
       const dernier = data.length === 0 ? undefined : (data[data.length - 1] as { id?: unknown } | null)?.id
       if (!identifiantLisible(dernier) || (avant !== undefined && dernier >= avant) || aTraiter.length === MAX_FACTURES_PAR_SYNC) {
-        tronquee = true
+        coupure = aTraiter.length === MAX_FACTURES_PAR_SYNC ? "nouvelles" : "historique"
         break
       }
       avant = dernier
@@ -732,8 +738,12 @@ Deno.serve(async (req: Request) => {
         erreurs.push(`Facture ${item.id} : une erreur inattendue l'a arrêtée, rien d'importé pour elle.`)
       }
     }
-    if (tronquee) {
+    if (coupure === "nouvelles") {
       erreurs.push("D'autres factures, plus anciennes, restent chez Super PDP : cette synchronisation ne les a pas lues. Relancez-la pour les importer.")
+    } else if (coupure === "historique") {
+      erreurs.push("Super PDP garde des factures plus anciennes que cette synchronisation n'a pas pu lire. Une nouvelle synchronisation repart des plus récentes et s'arrêtera au même endroit : elle ne les lira pas non plus. Vérifiez sur Super PDP celles qui manqueraient au dossier.")
+    } else if (coupure === "lenteur") {
+      erreurs.push("Super PDP a répondu trop lentement : cette synchronisation s'est arrêtée avant de lire les factures plus anciennes. Une nouvelle synchronisation repart des plus récentes : elle ne les atteindra que si Super PDP répond plus vite.")
     }
     if (restantes > 0) {
       erreurs.push(`${restantes} facture(s) restent à importer : Super PDP a tardé, et la fonction s'est arrêtée avant d'être coupée — relancez la synchronisation.`)
@@ -745,7 +755,7 @@ Deno.serve(async (req: Request) => {
       en_attente_traitement: enAttenteTraitement,
       ecartees,
       restantes,
-      tronquee,
+      tronquee: coupure !== null,
       erreurs,
     })
   } catch (err) {

@@ -454,18 +454,21 @@ incompréhensible trois étapes plus loin.
    redéposés par l'étape 5 (la sauvegarde ne porte que leurs lignes) : sans ce reversement, les lignes de `documents_cabinet`
    désignent un fichier absent, et le client ne peut plus ouvrir ses documents. Une pièce déposée après la copie n'est dans aucun ZIP : elle se redemande
    au client. Depuis la migration `bornes_du_stockage` (ligne
-   22.6), rejouée à l'étape 2, le seau n'admet qu'une liste de types et une taille : un fichier
-   redéposé par le tableau de bord y part sous le type que lui donne le système qui le dépose, et
-   un CSV de Windows (`application/vnd.ms-excel`) ou l'original XML d'une facture reçue d'une
-   plateforme (`text/xml`) y serait refusé. Les seaux `ventes` (PNG, JPEG, PDF, texte brut et CSV, 20 Mio) et
-   `documents-cabinet` (PDF, JPEG ou PNG, 20 Mio) ont leurs bornes de même : un fichier reversé sous un autre type y est
-   refusé, et se reverse sous le type que l'application lui avait donné (dernière colonne du tableau ci-dessus) : un original repris
-   en `application/pdf`, `text/csv` ou, pour un `.xml`, `text/plain`, jamais sous un type XML (`application/xml`, `text/xml`) —
-   servi sous un type XML, un original peut porter du script, comme un SVG ; un document du cabinet en PDF, JPEG ou PNG. Pour le seau `pieces` seul, si le
-   système qui dépose impose un autre type, lever les bornes le temps de reverser (le retour arrière écrit en tête de la
-   migration, qui ne rend que `pieces`, `packs` et `cabinet-logos`), reverser sous le type de la dernière colonne, puis
-   rejouer la migration et `supabase/essais/bornesStockage.sql` : elle ne rejuge pas un fichier déjà déposé, qui garde le
-   type de son reversement. Les bornes de `ventes` et de `documents-cabinet` ne se lèvent pas. **Le logo des factures** (seau `ventes`, étape A5c1) n'est dans aucun pack ;
+   22.6), rejouée à l'étape 2, chaque seau n'admet qu'une liste de types et une taille : `pieces` (les types de sa ligne
+   ci-dessus, 20 Mio), `ventes` (PNG, JPEG, PDF, texte brut et CSV, 20 Mio), `documents-cabinet` (PDF, JPEG ou PNG, 20 Mio). Un
+   fichier redéposé par le tableau de bord y part sous le type que lui donne le système qui le dépose : un CSV de Windows
+   (`application/vnd.ms-excel`) ou l'original XML d'une facture (`text/xml`) y serait refusé, et rien n'y montre un choix du
+   type (à vérifier le jour venu). **Reverser donc par l'API du stockage, qui fixe le type**, pour les trois seaux : le client
+   `@supabase/supabase-js` du dépôt (storage-js 2.112.4), sous la clé secrète (jamais au dépôt ni au navigateur),
+   `storage.from(<seau>).upload(<chemin de la ligne>, <octets>, { contentType: <type>, upsert: false })`, les octets passés en
+   `Uint8Array` : pour un `Blob`, ce client ignore `contentType` et envoie le type du Blob (`src/lib/bornesStockage.ts`), qui
+   se construit alors sous ce type (`new Blob([octets], { type })`). Le type est celui que l'application lui avait donné
+   (dernière colonne du tableau ci-dessus) : un original repris en `application/pdf`, `text/csv` ou, pour un `.xml`,
+   `text/plain`, jamais sous un type XML (`application/xml`, `text/xml`) — servi sous un type XML, un original peut porter du
+   script, comme un SVG ; un document du cabinet en PDF, JPEG ou PNG. Aucune borne ne se lève, pour aucun seau : levées, elles
+   laisseraient entrer un fichier sous le type imposé, et rejouées, elles ne rejugent pas un fichier déjà déposé. Ce
+   reversement n'a pas de script au dépôt : l'écrire et l'essayer sur une réplique, et dire ce qu'il fait d'un fichier que le
+   seau refuse encore sous son type (plus grand que sa borne), restent à vérifier le jour venu. **Le logo des factures** (seau `ventes`, étape A5c1) n'est dans aucun pack ;
    depuis l'étape A5c2b, la sauvegarde (format 2) porte le fichier de chaque logo qu'une version des paramètres de
    facturation désigne, et **l'étape 5 le redépose elle-même** : après toutes les lignes, au CHEMIN que la version
    désigne (`<dossier>/logos/<empreinte>.png` ou `.jpg`), son EMPREINTE SHA-256 vérifiée avant le dépôt, sans jamais

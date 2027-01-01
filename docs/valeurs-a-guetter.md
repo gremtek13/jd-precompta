@@ -11,7 +11,7 @@ Les années suivantes suivent la même règle : une valeur qui change chaque ann
 
 **Relevé du 01/01/2027, rien saisi** (le détail, source par source : `docs/valeurs-parues-au-01-01-2027.md`). Les lois de finances
 et de financement de la sécurité sociale pour 2027 sont promulguées — n° 2026-1330 et n° 2026-1331 du 30/12/2026, JO du 31/12/2026
-(entrée 22) — ; leur texte n'est pas lu. Le décret n° 2026-1179 du 15/12/2026 porterait le taux des indemnités journalières des
+(entrées 22 et 24) — ; leur texte n'est pas lu. Le décret n° 2026-1179 du 15/12/2026 porterait le taux des indemnités journalières des
 libéraux de 0,30 % à 0,40 % au 01/01/2027 (entrée 2), lu sur une copie non officielle seulement. Parus : le SMIC horaire à 12,51 €
 (entrée 3) et le taux de la BCE à 2,90 % au 1er janvier (entrée 11). Légifrance, impots.gouv.fr, le BOFiP et urssaf.fr étaient fermés
 ce jour, jusqu'au 04/01/2027 : ce qui en dépend est à relire à partir de cette date.
@@ -38,7 +38,10 @@ Lecture d'une entrée : **Quoi** ; **Où** (le fichier et la constante ; une lig
 ### 2. Les taux des cotisations de l'Urssaf (maladie, indemnités journalières, allocations familiales, CSG-CRDS, CURPS, formation)
 
 - **Quoi :** les taux et prises en charge de l'estimation des cotisations d'un praticien.
-- **Où :** `src/lib/voletSocialPamc.ts` — `ANNEES_DES_TAUX_DE_L_URSSAF`, `TAUX_CURPS`
+- **Où :** `src/lib/voletSocialPamc.ts` — `ANNEES_DES_TAUX_DE_L_URSSAF`, la seule garde d'année des taux : **tous les taux du
+  module sont sans année**, ses constantes (les deux lignes qui suivent) comme ceux que le calcul écrit lui-même (la CSG-CRDS,
+  l'abattement) ; ajouter 2027 à cette liste vaut confirmation de chacun, qui sinon se calculerait en silence au taux de 2026.
+- **Où :** `src/lib/voletSocialPamc.ts` — `MALADIE`, `MALADIE_AU_DELA_DE_TROIS_PLAFONDS`, `MALADIE_RESTE_AU_PRATICIEN`, `CONTRIBUTION_ADDITIONNELLE`, `ALLOCATIONS_FAMILIALES`, `PRISE_EN_CHARGE_ALLOCATIONS_SECTEUR_1`, `TAUX_CURPS`, les constantes des taux, **sans année**
 - **Où :** `src/lib/voletSocialPamc.ts` — `INDEMNITES_JOURNALIERES`, le taux des indemnités journalières (art. D. 621-3), **sans
   année** : la saisie de 2027 doit en faire un taux par année (décret n° 2026-1179, 0,40 % à vérifier sur Légifrance), sinon 2027,
   une fois dans `ANNEES_DES_TAUX_DE_L_URSSAF`, se calculerait en silence à 0,30 %.
@@ -175,8 +178,9 @@ Lecture d'une entrée : **Quoi** ; **Où** (le fichier et la constante ; une lig
   que rien ne le dise (entrée 19).
 - **Source :** Légifrance, la loi de financement de la sécurité sociale pour 2027 telle que promulguée, et la décision du Conseil
   constitutionnel qui la précède ; puis le moteur public de l'Urssaf pour les taux.
-- **Parution :** à vérifier (le texte promulgué n'a pas été lu).
-- **État au 20/12/2026 :** **à lire à sa promulgation**, avant de saisir quoi que ce soit des entrées 2, 3 et 19.
+- **Parution :** promulguée (loi n° 2026-1331 du 30/12/2026, JO du 31/12/2026 ; décision n° 2026-918 DC du 30/12/2026).
+- **État au 01/01/2027 :** **promulguée, texte non lu** (Légifrance fermé jusqu'au 04/01/2027) : à lire avant de saisir quoi que ce
+  soit des entrées 2, 3 et 19 (`docs/valeurs-parues-au-01-01-2027.md`, n° 22 ; entrée 24).
 
 ### 23. Les dates limites de dépôt de 2027 (2035, 2042, DSFU et DSI)
 
@@ -277,7 +281,7 @@ Lecture d'une entrée : **Quoi** ; **Où** (le fichier et la constante ; une lig
 - **Parution :** le calendrier fiscal de l'année, à confronter dès sa publication (à vérifier quand).
 - **État au 19/12/2026 :** 2027 calculé ; **la date limite de la 2035 de 2027 à confronter au calendrier publié.**
 
-### 22. Les lois de finances et de financement de la sécurité sociale de l'année
+### 24. Les lois de finances et de financement de la sécurité sociale de l'année
 
 - **Quoi :** le texte promulgué de chacune, lu sur Légifrance : ce qu'il change aux entrées 2, 3, 12 à 20 décide de ce qui se saisit.
 - **Où :** `src/lib/voletSocialPamc.ts` — `ANNEES_DES_TAUX_DE_L_URSSAF` (la loi de financement, avec `src/lib/declaration2035.ts`)

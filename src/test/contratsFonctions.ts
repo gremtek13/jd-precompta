@@ -523,6 +523,24 @@ export const INTERROGATION_SOUS_UNE_BORNE_NULLE = 'le travail Textract pas fini 
 export const LECTURE_PARTIELLE_DE_TEXTRACT = 'le travail Textract en PARTIAL_SUCCESS : la lecture ne l’attend pas jusqu’à sa borne, 500 qui le dit, rien de rendu, S3 retiré (edge-extract-piece-1701#2)'
 export const PAGINATION_AU_DELA_DE_LA_BORNE = 'la pagination d’un PDF qui passe la borne de la lecture : 500 « trop longue » en français, rien de tronqué, S3 retiré'
 export const RELEVE_DE_SUPER_PDP = 'la relève de Super PDP, des plus récentes aux plus anciennes (superpdp-sync#1)'
+
+/**
+ * Ce que la réponse d'une relève coupée dit de la relance (jourd-5#1, jourd-6#1) : « nouvelles », la seule coupure qu'une relance
+ * fait avancer, qui promet l'import ; « historique » (vingt pages, identifiant illisible, page qui ne recule pas), qui dit qu'une
+ * relance ne lira pas plus loin ; « lenteur ». Une seule des trois, jamais deux ; `null` si aucune, ou plusieurs.
+ */
+function coupureDite(r: Resultat): 'nouvelles' | 'historique' | 'lenteur' | null {
+  const erreurs = ((corpsDe(r).erreurs ?? []) as string[])
+  const dites = [
+    ...(erreurs.some((e) => e === "D'autres factures, plus anciennes, restent chez Super PDP : cette synchronisation ne les a pas lues. Relancez-la pour les importer.") ? ['nouvelles' as const] : []),
+    ...(erreurs.some((e) => /^Super PDP garde des factures plus anciennes que cette synchronisation n'a pas pu lire\. .*elle ne les lira pas non plus\./.test(e)) ? ['historique' as const] : []),
+    ...(erreurs.some((e) => /^Super PDP a répondu trop lentement : .*elle ne les atteindra que si Super PDP répond plus vite\.$/.test(e)) ? ['lenteur' as const] : []),
+  ]
+  const relancesPromises = erreurs.filter((e) => /Relancez-la pour les importer/.test(e)).length
+  if (dites.length !== 1) return null
+  if (dites[0] !== 'nouvelles' && relancesPromises > 0) return null
+  return dites[0]
+}
 export const TYPE_DU_DOCUMENT_DE_SUPER_PDP = 'le type du document rendu par Super PDP (superpdp-sync#2)'
 export const APPEL_DE_LA_LECTURE_SANS_REPONSE = 'un appel de la lecture sans réponse : 500 qui le dit, avant le mur de la plateforme (extract-piece-1#1)'
 export const TEXTRACT_AU_DEBIT = 'Textract au débit dépassé (ThrottlingException) : le 500 d’hier, en français, et le code `lecture_passagere` que receive-email lit (RECEP-PASSAGER-Q1 (A))'
@@ -8710,6 +8728,7 @@ const SUPERPDP_SYNC: ContratFonction = {
         verifier: (r, m) => [
           ...septSeuleImportee(IDENTIFIANTS_ILLISIBLES.length + 1)(r, m),
           ...(corpsDe(r).tronquee === true ? [] : ['la relève coupée ne se dit pas']),
+          ...(coupureDite(r) === 'historique' ? [] : [`un dernier identifiant illisible promet une relance : ${r.texte.slice(0, 300)}`]),
         ],
       },
     },
@@ -8747,19 +8766,38 @@ const SUPERPDP_SYNC: ContratFonction = {
         ],
         verifier: (r) => [
           ...(corpsDe(r).tronquee === true && corpsDe(r).en_attente_traitement === 100 ? [] : [`réponse : ${r.texte.slice(0, 300)}`]),
-          ...(((corpsDe(r).erreurs ?? []) as string[]).some((e) => /^D'autres factures, plus anciennes, restent chez Super PDP/.test(e))
-            ? [] : [`la relève tronquée ne se dit pas : ${r.texte.slice(0, 300)}`]),
+          // Arrêtée à cent NOUVELLES, une relance va plus loin (les importées deviennent connues) : la phrase le promet, elle seule.
+          ...(coupureDite(r) === 'nouvelles' ? [] : [`la relève tronquée ne se dit pas comme une relance qui avance : ${r.texte.slice(0, 300)}`]),
         ],
       },
     },
+    // jourd-5#1, jourd-6#1 (relecture adverse du 01/01/2027) : toute coupure promettait « Relancez-la pour les importer ». Or la
+    // relève repart toujours de la plus récente : coupée à vingt pages, une relance relit les mêmes pages et s'arrête au même
+    // endroit. La phrase le dit, sans rien promettre.
     {
-      nom: `${RELEVE_DE_SUPER_PDP} — vingt pages lues, toutes connues, la relève coupée le dit`,
+      nom: `${RELEVE_DE_SUPER_PDP} — vingt pages lues, toutes connues, la relève coupée le dit, sans promettre qu’une relance ira plus loin`,
       preparer: (m) => superPdpSelonSaReference(m, 2_050, 2_050, (id) => factureDeLaReference(id)),
       requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: D } }),
       attendu: {
         statut: 200,
         depenses: ['réseau POST api.superpdp.tech/oauth2/token', ...Array.from({ length: 20 }, () => 'réseau GET api.superpdp.tech/v1.beta/invoices')],
-        verifier: (r) => (corpsDe(r).tronquee === true && corpsDe(r).deja_connues === 2_000 && corpsDe(r).importees === 0 ? [] : [`réponse : ${r.texte.slice(0, 300)}`]),
+        verifier: (r) => [
+          ...(corpsDe(r).tronquee === true && corpsDe(r).deja_connues === 2_000 && corpsDe(r).importees === 0 ? [] : [`réponse : ${r.texte.slice(0, 300)}`]),
+          ...(coupureDite(r) === 'historique' ? [] : [`la coupure à vingt pages promet une relance : ${r.texte.slice(0, 300)}`]),
+        ],
+      },
+    },
+    {
+      nom: `${RELEVE_DE_SUPER_PDP} — cent factures anciennes au-delà de la vingtième page : aucune importée, la relance dite sans effet`,
+      preparer: (m) => superPdpSelonSaReference(m, 2_100, 2_000, (id) => factureDeLaReference(id)),
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: D } }),
+      attendu: {
+        statut: 200,
+        depenses: ['réseau POST api.superpdp.tech/oauth2/token', ...Array.from({ length: 20 }, () => 'réseau GET api.superpdp.tech/v1.beta/invoices')],
+        verifier: (r) => [
+          ...(corpsDe(r).tronquee === true && corpsDe(r).deja_connues === 2_000 && corpsDe(r).importees === 0 ? [] : [`réponse : ${r.texte.slice(0, 300)}`]),
+          ...(coupureDite(r) === 'historique' ? [] : [`la coupure à vingt pages promet une relance : ${r.texte.slice(0, 300)}`]),
+        ],
       },
     },
     {
@@ -8776,7 +8814,10 @@ const SUPERPDP_SYNC: ContratFonction = {
       attendu: {
         statut: 200,
         depenses: ['réseau POST api.superpdp.tech/oauth2/token', 'réseau GET api.superpdp.tech/v1.beta/invoices', 'réseau GET api.superpdp.tech/v1.beta/invoices'],
-        verifier: (r) => (corpsDe(r).tronquee === true && corpsDe(r).deja_connues === 3 ? [] : [`réponse : ${r.texte.slice(0, 300)}`]),
+        verifier: (r) => [
+          ...(corpsDe(r).tronquee === true && corpsDe(r).deja_connues === 3 ? [] : [`réponse : ${r.texte.slice(0, 300)}`]),
+          ...(coupureDite(r) === 'historique' ? [] : [`une page qui ne recule pas promet une relance : ${r.texte.slice(0, 300)}`]),
+        ],
       },
     },
     (() => {
@@ -8795,6 +8836,7 @@ const SUPERPDP_SYNC: ContratFonction = {
               ...(JSON.stringify(departs.slice(0, 4)) === '[0,24000,48000,72000]' ? [] : [`appels partis à ${JSON.stringify(departs)} ms`]),
               // Les cinquante nouvelles de la troisième page : une lue à 96 s, les quarante-neuf autres dites restantes.
               ...(c.tronquee === true && c.deja_connues === 250 && c.en_attente_traitement === 1 && c.restantes === 49 ? [] : [`réponse : ${r.texte.slice(0, 300)}`]),
+              ...(coupureDite(r) === 'lenteur' ? [] : [`la lenteur de Super PDP se dit mal : ${r.texte.slice(0, 300)}`]),
             ]
           },
         },
@@ -9191,9 +9233,30 @@ const SUPERPDP_EMIT: ContratFonction = {
             ...(corpsDe(r).ok === true && corpsDe(r).superpdp_invoice_id === 43 ? [] : [r.texte.slice(0, 200)]),
             ...(/partie sous le numéro Super PDP 43/.test(avertissement) && /ne doit pas être abandonnée/.test(avertissement)
               ? [] : [`l’avertissement ne le dit pas : ${avertissement}`]),
+            // jourd-5#2 : l'état que l'écran n'affiche pas (« en cours ») ne se nomme pas ; la reprise par « Actualiser » se dit.
+            ...(!/en cours/.test(avertissement) && /« Actualiser », dans quelques minutes, la reprendra\.$/.test(avertissement)
+              ? [] : [`l’avertissement nomme un état que l’écran n’affiche pas : ${avertissement}`]),
             // La réservation est fraîche : une autre requête pourrait encore l'écrire, rien ne la reprend dans celle-ci.
             ...(lignes(m, 'transmissions_factures')[0]?.etat === 'envoi' ? [] : [`transmission : ${JSON.stringify(lignes(m, 'transmissions_factures')[0])}`]),
           ]
+        },
+      },
+    },
+    {
+      nom: `${DEPOT_NON_ENREGISTRE} — trois échecs : la transmission dite sous le libellé de l’écran, « Issue inconnue », à ne pas abandonner`,
+      preparer: (m) => {
+        superPdpQuiRecoit(m); factureValidee(m); transmissionsReservables(m)
+        m.pannes.push({ table: 'transmissions_factures', operation: 'update', erreur: { code: '57014', message: 'canceling statement due to statement timeout' }, fois: 2 })
+        m.pannes.push({ table: 'factures_emises', operation: 'update', erreur: { code: '57014', message: 'canceling statement due to statement timeout' }, fois: 1 })
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: EMISSION('envoyer') }),
+      attendu: {
+        statut: 200,
+        verifier: (r) => {
+          const avertissement = String(corpsDe(r).avertissement)
+          return /^La facture est partie sous le numéro Super PDP 43, que ni sa transmission ni la facture n'ont pu noter : sa transmission reste « Issue inconnue » et ne doit pas être abandonnée/.test(avertissement)
+            && !/en cours/.test(avertissement)
+            ? [] : [`l’avertissement : ${avertissement} ; ${r.texte.slice(0, 200)}`]
         },
       },
     },

@@ -2281,8 +2281,9 @@ Deno.serve(async (req: Request) => {
     }
     if (!suiviEcrit) {
       avertissements.push(updateError
-        ? `La facture est partie sous le numéro Super PDP ${issue.id}, que ni sa transmission ni la facture n'ont pu noter : sa transmission reste « en cours » et ne doit pas être abandonnée ; le numéro se retrouve sur Super PDP.`
-        : `La facture est partie sous le numéro Super PDP ${issue.id}, mais sa transmission n'a pas pu l'enregistrer : elle reste « en cours » et ne doit pas être abandonnée ; « Actualiser », dans quelques minutes, la reprendra.`)
+        // L'état se nomme comme l'écran le nomme (jourd-5#2) : « Issue inconnue », jamais « en cours », qu'il n'affiche pas.
+        ? `La facture est partie sous le numéro Super PDP ${issue.id}, que ni sa transmission ni la facture n'ont pu noter : sa transmission reste « Issue inconnue » et ne doit pas être abandonnée ; le numéro se retrouve sur Super PDP.`
+        : `La facture est partie sous le numéro Super PDP ${issue.id}, mais sa transmission n'a pas pu l'enregistrer : elle ne doit pas être abandonnée ; « Actualiser », dans quelques minutes, la reprendra.`)
     } else if (updateError) {
       avertissements.push("Son numéro Super PDP n'a pas pu être noté sur la facture : « Actualiser » le reprendra de sa transmission.")
     }
