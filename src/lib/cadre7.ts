@@ -1,3 +1,4 @@
+import { arrondiFiscalDesCentimes } from './arrondiFiscal'
 import { indemniteKilometriqueCentimes, vehiculeDuDossier } from './baremeKilometrique'
 import { nomDuVehicule } from './forfaitKilometrique'
 import type { VehiculeDossier } from './types'
@@ -98,10 +99,10 @@ const CARBURANTS: Record<NonNullable<VehiculeDossier['carburant']>, string> = {
   diesel: 'Diesel', super_sans_plomb: 'Sans plomb', gpl: 'GPL',
 }
 
-// L'euro le plus proche, en entiers (la moitié vers le haut) : `Math.round` sur des centimes divisés par 100 dériverait.
-function eurosArrondis(centimes: number): number {
-  return Math.floor((centimes + 50) / 100)
-}
+// L'euro le plus proche, 0,50 € compté pour 1 : la règle unique des formulaires (lib/arrondiFiscal.ts), jamais une seconde
+// écrite ici. Les montants du cadre sont des centimes entiers et jamais négatifs (une indemnité du barème, un amortissement
+// saisi que `amortissementsEnCentimes` refuse sous zéro) : sur eux, elle rend ce que rendait `Math.floor((c + 50) / 100)`.
+const eurosArrondis = arrondiFiscalDesCentimes
 
 // Les euros de chaque ligne, dont la somme est EXACTEMENT le total arrondi : chaque ligne à l'euro inférieur, puis l'euro
 // manquant aux plus grands restes (à égalité, l'ordre du cadre). Arrondies chacune de son côté, deux lignes de 0,50 €
