@@ -3,7 +3,7 @@
 //
 // Mode d'emploi, depuis la racine du dépôt, sur une base copiée de la réplique (jamais `postgres`) :
 //
-//     createdb -T mere -O proprietaire jourj      (sous l'utilisateur postgres, sur une COPIE de réplique à 337)
+//     createdb -T mere -O proprietaire jourj      (sous l'utilisateur postgres, sur une COPIE de réplique à 352)
 //     node outils/repetition/lancer.mjs --jour-j postgresql://postgres@127.0.0.1:<port>/jourj [--deja-appliquees] [--preparees-seules] [--avec-les-passes] [--sorties=<dossier>] [--horloge=AAAA-MM-JJ]
 //
 // `--horloge=AAAA-MM-JJ` (25/12/2026) relance TOUT sous libfaketime (paquet `faketime`) : le serveur de la réplique redémarré par
@@ -216,6 +216,9 @@ const GESTES_NON_JOUES: Record<string, string> = {
   '128': 'le drapeau levé',
   '140': 'la constante levée',
   '141': 'la constante levée',
+  '101': 'REGLES_PARTENT_AVEC_LE_CABINET_EN_BASE levée',
+  '217': 'REFUS_SANS_NUMERO_DES_AVOIRS_DE_REPRISE_EN_BASE levée',
+  '218': 'REFUS_SANS_NUMERO_AU_PLAFOND_D_UN_AVOIR_EN_BASE levée',
 }
 const enBase = (no: string) => {
   const p = TABLEAU.preparees.find((x) => x.no === no)
