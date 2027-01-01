@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ControleARelire, MouvementARelire } from './couvertureRelue'
-import { detailDesRelevesQuiNeTiennentPlus, phraseDuReleveQuiNeTientPlus, relevesQuiNeTiennentPlus } from './relevesQuiNeTiennentPlus'
+import { detailDesRelevesQuiNeTiennentPlus, phraseDuReleveQuiNeTientPlus, relevesQuiNeTiennentPlus, relevesQuiRetiennentLaValidation } from './relevesQuiNeTiennentPlus'
 
 // LES RELEVÉS QUI NE TIENNENT PLUS DEPUIS LEUR IMPORT (REL-BQ1-Q4 (A)) : la ligne de l'onglet Banque et le détail de l'attention
 // de la Vue d'ensemble. Ce que ces cas gardent : seul un relevé relu `mouvements_changes` est dit, compte après compte, avec son
@@ -51,5 +51,20 @@ describe('les relevés qui ne tiennent plus (`relevesQuiNeTiennentPlus`)', () =>
     const dits = relevesQuiNeTiennentPlus([{ nom: null, controles: quatre, lignes: [] }])
     expect(detailDesRelevesQuiNeTiennentPlus(dits!)).toBe('du 01/01/2026 au 28/01/2026 : 1,00\u00a0€ de moins qu’à l’import ; '
       + 'du 01/02/2026 au 28/02/2026 : 1,00\u00a0€ de moins qu’à l’import ; du 01/03/2026 au 28/03/2026 : 1,00\u00a0€ de moins qu’à l’import ; et 1 autre.')
+  })
+})
+
+describe('Filet du 01/01/2027 — les bornes de l’exercice que retient un relevé qui ne tient plus (filet-remede#2)', () => {
+  it('un relevé qui commence le 31 décembre (au matin) retient l’exercice qui finit ce jour-là, et le suivant', () => {
+    // Sommé à 10 à l'import ; en base 10 + 5 = 15 : il ne tient plus. Il couvrirait du 31/12/2025 au 30/01/2026.
+    const parts = [{ nom: null, controles: [k('borne', '2025-12-31', '2026-01-30', 0, 10)], lignes: [m('2025-12-31', 10), m('2026-01-05', 5)] }]
+    expect(relevesQuiRetiennentLaValidation(parts, 2025)?.map((r) => r.controle.id)).toEqual(['borne'])
+    expect(relevesQuiRetiennentLaValidation(parts, 2026)?.map((r) => r.controle.id)).toEqual(['borne'])
+  })
+
+  it('un relevé qui finit le 1er janvier retient l’exercice qui commence ce jour-là', () => {
+    const parts = [{ nom: null, controles: [k('fin', '2025-12-02', '2026-01-01', 0, 10)], lignes: [m('2025-12-10', 10), m('2026-01-01', 5)] }]
+    expect(relevesQuiRetiennentLaValidation(parts, 2026)?.map((r) => r.controle.id)).toEqual(['fin'])
+    expect(relevesQuiRetiennentLaValidation(parts, 2025)?.map((r) => r.controle.id)).toEqual(['fin'])
   })
 })

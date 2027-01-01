@@ -401,3 +401,37 @@ describe('la répétition, avril réimporté en OFX (variante a2)', () => {
 // Le type des mouvements reçus : la signature seule compte, et une ligne en base peut porter d'autres colonnes.
 const _type: MouvementSigne = m('2025-06-01', 'x', 1)
 void _type
+
+describe('Filet du 01/01/2027 — la concordance se rompt dans les deux sens (filet-jumeaux#1)', () => {
+  it('un mouvement que le relevé en base porte et que le fichier n’a pas rompt la concordance : le jumeau n’est que possible', () => {
+    // Fenêtre du fichier : 05/06 au 15/06. Écart par (jour, centimes) : 05/06|-90000 → +1 −1 = 0 ; 15/06|40000 → +1 −1 = 0 ;
+    // 10/06|-2790 → −1 (la librairie n'est qu'en base). Un écart NÉGATIF seul : la concordance tombe.
+    const base = [m('2025-06-05', 'PRLV SEPA URSSAF FICTIVE COTISATIONS PROVISIONNELLES', -900), m('2025-06-10', 'CB LIBRAIRIE FICTIVE', -27.9),
+      m('2025-06-15', 'VIR CLIENT FICTIF', 400)]
+    const fichier = [m('2025-06-05', 'PRLV SEPA URSSAF FICTIVE COTISAT', -900, null), m('2025-06-15', 'VIR CLIENT FICTIF', 400, null)]
+    const p = partagerAvecLesJumeaux(fichier, base, JUIN, AUCUN)
+    // Le virement : même date, même libellé, même montant — un double exact (la source du fichier ne compte pas à la signature).
+    expect(p.dejaPresentes).toBe(1)
+    expect(p.jumeaux).toEqual([expect.objectContaining({ rang: 0, nature: 'possible', raison: 'releve_different', importee: true })])
+    expect(p.nouvelles).toEqual([fichier[0]])
+    expect(p.retenus).toBe(0)
+  })
+
+  it('le parking passé au compte le lendemain et une librairie que seul le relevé en base porte : le passage du 31/03 entre', () => {
+    const MARS: PeriodeCouverte[] = [{ debut: '2025-03-01', fin: '2025-03-31' }]
+    const jour = (j: number) => `2025-03-${String(j).padStart(2, '0')}`
+    const parkingsEnBase = Array.from({ length: 31 }, (_, k) => m(jour(k + 1), 'CB PARKING FICTIF CENTRE', -3.5, 'mars.csv'))
+    const parkingsDuPdf = Array.from({ length: 31 }, (_, k) => m(jour(k + 1), 'PAIEMENT CB PARKING FICTIF CENTRE', -3.5, null))
+    const virement = m('2025-03-10', 'VIR CLIENT FICTIF', 400, 'mars.csv')
+    // La librairie achetée le 28/02, au relevé en base le 01/03, au PDF de février : absente du fichier de mars.
+    const base = [...parkingsEnBase, virement, m('2025-03-01', 'CB LIBRAIRIE FICTIVE', -27.9, 'mars.csv')]
+    const fichier = [...parkingsDuPdf, { ...virement, source_fichier: null }]
+    const p = partagerAvecLesJumeaux(fichier, base, MARS, AUCUN)
+    expect(p.dejaPresentes).toBe(1)
+    expect(p.jumeaux).toHaveLength(31)
+    expect(p.jumeaux.filter((j) => j.nature === 'probable')).toEqual([])
+    expect(p.jumeaux.every((j) => j.raison === 'releve_different' && j.importee)).toBe(true)
+    expect(p.retenus).toBe(0)
+    expect(p.nouvelles).toContain(parkingsDuPdf[30])
+  })
+})

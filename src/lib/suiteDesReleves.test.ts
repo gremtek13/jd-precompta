@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { formatMoney } from './format'
 import {
-  controleDuFichier, controlesAvecLeFichier, jonctionsDesReleves, phraseDeLaRupture, phraseDeLaSuiteDuFichier, PHRASE_FICHIER_SANS_SOLDES,
+  controleDuFichier, controlesAvecLeFichier, detailDesRuptures, jonctionsDesReleves, phraseDeLaRupture, phraseDeLaSuiteDuFichier, PHRASE_FICHIER_SANS_SOLDES,
   PHRASE_SUITE_NON_VERIFIEE, rupturesDesReleves, type MouvementDuReleve, type ReleveControle,
 } from './suiteDesReleves'
 
@@ -148,5 +148,30 @@ describe('phraseDeLaSuiteDuFichier : ce que l’import dit', () => {
   it('ce qui ne se compare pas se dit, sans ⚠', () => {
     const phrase = phraseDeLaSuiteDuFichier([JUILLET], [...LIGNES, mvt('2025-08-12', -300, 'aout.ofx')], controleDuFichier('septembre.csv', k))
     expect(phrase).toMatch(/^Le relevé du 01\/07\/2025 au 31\/07\/2025 \(« juillet\.csv »\) et le relevé du 01\/09\/2025 au 30\/09\/2025 \(« septembre\.csv »\) ne se comparent pas : des mouvements/)
+  })
+})
+
+describe('Filet du 01/01/2027 — la suite des relevés (filet-jumeaux#3, filet-jumeaux#4)', () => {
+  it('deux relevés qui se recouvrent : la rupture prend l’attendu et l’écart au MATIN du premier jour du suivant', () => {
+    // Juillet : final 1 200, un mouvement de +50 le 31/07. Matin du 31/07 = 1 200 − 50 = 1 150 ; soir = 1 200. Août s'ouvre à 1 100 :
+    // ni l'un ni l'autre, une rupture de 1 100 − 1 150 = −50.
+    const juillet = releve('juillet', '2025-07-01', '2025-07-31', 1000, 1200)
+    const lignes = [mvt('2025-07-10', 150, 'juillet.csv'), mvt('2025-07-31', 50, 'juillet.csv')]
+    const aout = releve('aout', '2025-07-31', '2025-08-31', 1100, 900)
+    const j = jonctionsDesReleves([juillet, aout], lignes)
+    expect(j).toEqual([{ precedent: juillet, suivant: aout, etat: 'rupture', attendu: 115000, lu: 110000, ecart: -5000, recouvrement: true }])
+    const r = rupturesDesReleves(j)
+    expect(phraseDeLaRupture(r[0])).toContain(`porte ${formatMoney(1150)} au matin du 31/07/2025`)
+    expect(phraseDeLaRupture(r[0])).toContain(`un écart de ${formatMoney(50)}.`)
+    expect(detailDesRuptures(r)).toBe(`du 01/07/2025 au 31/07/2025, puis du 31/07/2025 au 31/08/2025 : un écart de ${formatMoney(50)}.`)
+  })
+
+  it('un mouvement du fichier du précédent, ou du suivant, daté entre les deux périodes ne fait pas taire la comparaison', () => {
+    // Juillet arrêté au 30/07 (final 1 200), son fichier porte aussi le 31/07 ; septembre s'ouvre à 750 : août manque, −450.
+    const juillet = releve('juillet', '2025-07-01', '2025-07-30', 1000, 1200)
+    const septembre = releve('septembre', '2025-09-01', '2025-09-30', 750, 800)
+    const attendu = [{ precedent: juillet, suivant: septembre, etat: 'rupture', attendu: 120000, lu: 75000, ecart: -45000, recouvrement: false }]
+    expect(jonctionsDesReleves([juillet, septembre], [mvt('2025-07-10', 150, 'juillet.csv'), mvt('2025-07-31', 50, 'juillet.csv')])).toEqual(attendu)
+    expect(jonctionsDesReleves([juillet, septembre], [mvt('2025-07-10', 150, 'juillet.csv'), mvt('2025-08-31', 50, 'septembre.csv')])).toEqual(attendu)
   })
 })

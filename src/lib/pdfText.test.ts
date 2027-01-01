@@ -205,3 +205,24 @@ describe('extractPdfLignes — un PDF qui ne s’ouvre pas se dit en français (
     }
   })
 })
+
+describe('Filet du 01/01/2027 — la tolérance verticale qui regroupe les fragments en lignes (filet-releve-pdf#1)', () => {
+  it('un montant à 1 pt de sa date reste sur sa ligne ; la ligne suivante à 11 pt en est une autre', async () => {
+    const lignes = await extractPdfLignes(enPdf(await pdfDeTexte([
+      { texte: '05/01/2026 VIR CPAM', x: 50, y: 300 }, { texte: '123,45', x: 400, y: 301 },
+      { texte: '06/01/2026 PRLV URSSAF', x: 50, y: 289 }, { texte: '-517,00', x: 380, y: 289 },
+    ])))
+    expect(lignes).toEqual([
+      { texte: '05/01/2026 VIR CPAM 123,45', xFin: 400 },
+      { texte: '06/01/2026 PRLV URSSAF -517,00', xFin: 380 },
+    ])
+  })
+
+  it('la borne est de 2 pt : à 2 pt le fragment rejoint la ligne, à 3 pt il en ouvre une autre', async () => {
+    const lignes = await extractPdfLignes(enPdf(await pdfDeTexte([
+      { texte: 'A', x: 50, y: 300 }, { texte: 'B', x: 100, y: 302 },
+      { texte: 'C', x: 50, y: 250 }, { texte: 'D', x: 100, y: 247 },
+    ])))
+    expect(lignes).toEqual([{ texte: 'A B', xFin: 100 }, { texte: 'C', xFin: 50 }, { texte: 'D', xFin: 100 }])
+  })
+})

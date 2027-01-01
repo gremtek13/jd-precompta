@@ -477,3 +477,24 @@ describe('parseLignesFromPdf — une ligne datée au montant illisible (R1-colle
     expect(phraseDesMontantsIllisiblesDuPdf(tous('05/01/26 VIR CPAM 50,00'))).toBeNull()
   })
 })
+
+describe('Filet du 01/01/2027 — le seuil des deux colonnes et le libellé d’une date trouvée ailleurs (filet-releve-pdf#2, #3)', () => {
+  it('le seuil sépare dès un écart de 28 unités, jamais en deçà', () => {
+    // Débits de 430 à 450, crédits de 490 à 510 : le plus grand écart est 40 (450 → 490), le seuil au milieu, 470.
+    expect(seuilDeuxColonnes([430, 440, 450, 490, 500, 510])).toBe(470)
+    // Une seule colonne au désalignement de 20 unités : pas deux colonnes.
+    expect(seuilDeuxColonnes([430, 450])).toBeNull()
+    // À la borne : 28 sépare (au milieu, 414), 27,5 non.
+    expect(seuilDeuxColonnes([400, 428])).toBe(414)
+    expect(seuilDeuxColonnes([400, 427.5])).toBeNull()
+  })
+
+  it('de bout en bout : un crédit à 40 unités à droite du débit se lit en crédit', () => {
+    const lignes: LignePdf[] = [{ texte: '05/01/2026 PRLV URSSAF 1517,00', xFin: 430 }, { texte: '15/01/2026 VIR SEPA CPAM 5675,02', xFin: 470 }]
+    expect(parseLignesFromPdf(lignes, 'debit_credit').map((l) => l.montant)).toEqual([-1517, 5675.02])
+  })
+
+  it('une date précédée d’un code d’opération : le libellé commence après elle', () => {
+    expect(operations(releve('OP 44 12/03/2026 VIREMENT CPAM 45,20'))).toEqual([{ date: '2026-03-12', libelle: 'VIREMENT CPAM', montant: 45.2 }])
+  })
+})

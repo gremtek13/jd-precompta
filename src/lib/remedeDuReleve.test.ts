@@ -373,3 +373,60 @@ describe('mouvementsEnTrop — ce que l’import du relevé n’a pas écrit', (
     expect(m.refus).toMatch(/ne date pas ses opérations comme le relevé/)
   })
 })
+
+describe('Filet du 01/01/2027 — le remède d’un relevé qui ne tient plus (filet-remede#1, #3, #4)', () => {
+  const APRES_LE_RELEVE = '2026-07-20T00:00:00Z'
+  const AUTRE: AutreReleveDuRemede = { id: 'juin-juillet', compte_bancaire_id: 'cb-1', source_fichier: 'juin-juillet.csv',
+    coherent: true, periode_debut: '2026-06-15', periode_fin: '2026-07-15', created_at: APRES_LE_RELEVE, convention_du_solde: 'matin',
+    solde_initial: 1000, solde_final: 1057.5, somme_mouvements: 57.5 }
+  const REELLE = ligne('reelle', { date: '2026-06-30', source_fichier: 'juin-juillet.csv', created_at: APRES_LE_RELEVE })
+  const DE_JUILLET = ligne('juillet', { date: '2026-07-05', libelle: 'VIR CLIENT', montant: 100, source_fichier: 'juin-juillet.csv', created_at: APRES_LE_RELEVE })
+  const QUI_TIENT = /^Il fait partie du relevé contrôlé « juin-juillet\.csv », importé après celui-ci, qui tient/
+
+  it('(#1) l’opération au PREMIER jour de l’autre relevé qui tient ne se retire pas', () => {
+    // L'autre relevé couvre du 30/06 au 15/07 (matin) : −42,50 + 100 = 57,50, sa somme d'import — il tient, et couvre le 30/06.
+    const autre = { ...AUTRE, periode_debut: '2026-06-30' }
+    expect(mouvementsEnTrop(JUIN, [REELLE, DE_JUILLET], AUCUNE, null, [autre]).mouvements[0].refus).toMatch(QUI_TIENT)
+  })
+
+  it('(#1) sans convention gardée : il tient au matin (57,50), pas la veille au soir (100) — l’une suffit à retenir', () => {
+    const autre = { ...AUTRE, periode_debut: '2026-06-30', convention_du_solde: null }
+    expect(mouvementsEnTrop(JUIN, [REELLE, DE_JUILLET], AUCUNE, null, [autre]).mouvements[0].refus).toMatch(QUI_TIENT)
+  })
+
+  it('(#1) l’opération au DERNIER jour de l’autre relevé qui tient ne se retire pas', () => {
+    const autre = { ...AUTRE, periode_debut: '2026-06-01', periode_fin: '2026-06-30', solde_final: 957.5, somme_mouvements: -42.5 }
+    expect(mouvementsEnTrop(JUIN, [REELLE], AUCUNE, null, [autre]).mouvements[0].refus).toMatch(QUI_TIENT)
+  })
+
+  it('(#3) un achat du fichier daté AVANT la période ne rend pas répété un montant que la période ne porte qu’une fois', () => {
+    const AVANT = '2026-06-20T00:00:00Z'
+    const jour = (j: number) => `2026-06-${String(j).padStart(2, '0')}`
+    const pdf = (j: number, libelle: string, montant: number) =>
+      ligne(`pdf-${String(j).padStart(2, '0')}-${montant}`, { date: jour(j), libelle, montant, source_fichier: 'juin.pdf', created_at: AVANT })
+    const csv = (j: number, libelle: string, montant: number) => ligne(`csv-${String(j).padStart(2, '0')}-${montant}`, { date: jour(j), libelle, montant })
+    const jours = Array.from({ length: 30 }, (_, i) => i + 1)
+    const lignes = [
+      ...jours.map((j) => pdf(j, 'PAIEMENT CB PARKING GARE', -3)), pdf(12, 'PAIEMENT CB PHARMACIE', -47.12),
+      ...jours.map((j) => csv(j, 'CB PARKING GARE', -3)), csv(13, 'CB PHARMACIE', -47.12),
+      // Une autre pharmacie du même montant, achetée en mai : hors de la période, elle ne se compte pas.
+      ligne('pdf-mai', { date: '2026-05-28', libelle: 'PAIEMENT CB PHARMACIE', montant: -47.12, source_fichier: 'juin.pdf', created_at: AVANT }),
+    ]
+    const r = mouvementsEnTrop({ ...JUIN, ecartCentimes: -13712 }, lignes, AUCUNE, null, []).mouvements
+    expect(r.filter((m) => m.refus === null)).toEqual([])
+    expect(r.find((m) => m.ligne.id === 'pdf-30--3')).toMatchObject({ fichierConcorde: false })
+  })
+
+  it('(#4) l’ensemble de REMEDE-Q2 ne se compte que sur les désignés que rien ne retient', () => {
+    const debit = ligne('debit', { libelle: 'CB', montant: -100, source_fichier: 'x.ofx', created_at: '2026-07-05T00:00:00Z' })
+    const credit = ligne('credit', { libelle: 'VIR', montant: 30, source_fichier: 'x.ofx', created_at: '2026-07-05T00:00:01Z' })
+    const vieux = ligne('vieux', { libelle: 'AUTRE', montant: -5, source_fichier: 'x.ofx', created_at: '2026-06-20T00:00:00Z' })
+    // Offerts : le débit et le crédit, −100 + 30 = −70 ≠ −75 : pas d'ensemble. Avec « vieux » (refusé), −75 : il ne doit pas compter.
+    const r = mouvementsEnTrop({ ...JUIN, ecartCentimes: -7500 }, [EDF_DU_RELEVE, debit, credit, vieux], AUCUNE, null, []).mouvements
+    const de = (id: string) => r.find((m) => m.ligne.id === id)
+    expect(de('credit')).toMatchObject({ avecLesAutresDesignes: false, rapprocheLEcart: false })
+    expect(de('credit')?.refus).toMatch(/^Le retirer ne rapprocherait pas de zéro/)
+    expect(de('debit')?.refus).toBeNull()
+    expect(de('vieux')?.refus).toMatch(/^Rien ne montre/)
+  })
+})

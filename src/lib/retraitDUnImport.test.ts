@@ -403,3 +403,25 @@ describe('ce que la carte et la confirmation disent', () => {
     expect(seul).toContain('Le nom du fichier est alors libre')
   })
 })
+
+describe('Filet du 01/01/2027 — les bornes de la période du contrôle, la somme au centime (filet-retrait-import#1, #2, #3)', () => {
+  // La base (`retirer_import_de_releve`, 3 bis et 2 bis) compte un mouvement daté du premier ou du dernier jour du contrôle DANS sa
+  // période : `l.date >= v_controle.periode_debut and l.date <= v_controle.periode_fin`. Le mouvement est SEUL dans son lot : avec un
+  // autre d'un jour intérieur, le lot resterait dans la période quelle que soit la borne.
+  for (const [borne, date] of [['le dernier jour', '2025-03-31'], ['le premier jour', '2025-03-01']] as const) {
+    const seul = { ...A1, date }
+    it(`(#1) un mouvement seul ${borne} du contrôle est de son import : le retrait s’offre`, () => {
+      expect(mouvementsDUnAutreImport(X, [seul])).toEqual([])
+      expect(juge({ lignes: [seul] }).refus).toBeNull()
+    })
+    it(`(#2) son lot ${borne} du contrôle n’est pas une seconde ligne « sans contrôle » : elle n’est plus celle qu’on a lue`, () => {
+      expect(importsDuReleve([X], [seul])).toEqual([importDuControle(X)])
+      expect(jugeSans({ controles: [X], lignes: [seul] }).refus).toBe(REFUS_DU_RETRAIT.plusCeluiLu)
+    })
+  }
+
+  it('(#3) la somme d’un import s’arrondit au centime, jamais ne se tronque (1,15 × 100 = 114,999…)', () => {
+    expect(juge({ lignes: [{ ...A1, montant: -1.15 }, { ...A2, montant: -0.57 }] }).sommeCentimes).toBe(-172)
+    expect(jugeSans({ lignes: [{ ...A1, montant: 0.29 }] }).sommeCentimes).toBe(29)
+  })
+})
