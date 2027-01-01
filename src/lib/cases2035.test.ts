@@ -1090,3 +1090,51 @@ describe('le libellé de la ligne : un poste se dit d’une seule façon dans le
     expect(releve().get('AA')).toEqual(new Map([[POSTE_VENTES_FACTUREES, ['Recettes', POSTE_VENTES_FACTUREES]]]))
   })
 })
+
+// FILET DU 01/01/2027 — ce que les tests d'hier ne voyaient pas dans les cases « dont » et leur arrondi (relevé adverse
+// filet-2035-cases#1 à #4). Chaque attendu recalculé à la main, au centime.
+describe('Filet du 01/01/2027 — les cases « dont », leur porteuse et l’arrondi', () => {
+  it('filet-2035-cases#1 : un « dont » qui dépasse sa porteuse de plus d’un centime, même de moins d’un euro, se dit', () => {
+    // Notice 2035-NOT-SD, renvoi (13) : BT est une part de BK. Une échéance Urssaf de 1 000,00 € (BT) et un remboursement de
+    // 0,60 € classé sous « Charges sociales personnelles » : BK = 999,40. 1 000,00 > 999,40 + 0,01 : l'incohérence se dit ;
+    // le centime de tolérance est celui du module (« une saisie contradictoire, pas un arrondi »), pas un euro.
+    expect(incoherencesDesCases(new Map([['BT', 1000], ['BK', 999.4]])).map((i) => [i.porteuse.code, i.totalSousCases, i.montantPorteuse]))
+      .toEqual([['BK', 1000, 999.4]])
+    // Deux centimes au-delà (850,02 contre 850,00, renvoi (9)) : au-delà de la tolérance d'un centime.
+    expect(incoherencesDesCases(new Map([['BW', 850.02], ['BG', 850]])).map((i) => i.porteuse.code)).toEqual(['BG'])
+  })
+
+  it('filet-2035-cases#2 : une porteuse négative sans aucun « dont » n’est pas une incohérence (la case négative se dit ailleurs)', () => {
+    // Un avoir de 45 € de fournitures sans achat du poste dans l'exercice : BM = −45, BY = 0. Rien à comparer : 0 « dont ».
+    expect(incoherencesDesCases(new Map([['BM', -45], ['BK', -120], ['BG', -10]]))).toEqual([])
+    // Par le moteur : la case négative est BM, et seule elle se dit ; aucune « dont » incohérente à côté.
+    const d = declaration({ depenses: [ligne({ poste: 'Fournitures de bureau', montant: -45 })] })
+    expect(casesNegatives(d).map((c) => [c.case.code, c.montant])).toEqual([['BM', -45]])
+    expect(incoherencesDesCases(valeursDesCases(d, AUCUNE_SAISIE_2035).valeurs)).toEqual([])
+  })
+
+  it('filet-2035-cases#3 : des postes décimaux qui s’annulent dans une case la laissent à zéro, pas à un bruit négatif', () => {
+    // BH : 10,10 + 20,20 − 30,30. En virgule flottante, dans l'ordre de l'addition, −3,55e−15 ; au centime, zéro.
+    // Zéro n'est pas négatif : aucune « case négative » ne retient la validation d'un exercice juste.
+    const d = declaration({
+      depenses: [
+        ligne({ poste: 'Honoraires ne constituant pas des rétrocessions', montant: 10.1 }),
+        ligne({ poste: "Primes d'assurance", montant: 20.2 }),
+        ligne({ poste: 'Entretien et réparations', montant: -30.3 }),
+      ],
+    })
+    expect(10.1 + 20.2 - 30.3).toBeLessThan(0) // le bruit existe bien : le test n'est pas aveugle
+    expect(casesNegatives(d)).toEqual([])
+    const { cases } = repartirEnCases(d)
+    expect(cases.map((c) => c.case.code)).toEqual(['BH'])
+    expect(Math.abs(cases[0].montant)).toBe(0)
+  })
+
+  it('filet-2035-cases#4 : à égalité de relèvement, l’euro de trop se retire du premier « dont » dans l’ordre du formulaire', () => {
+    // L'exemple du commentaire du module : BK 10 201,20, BT 9 000,60, BZ 1 200,60. Arrondis : 10 201, 9 001, 1 201 ; un euro de
+    // « dont » de trop (9 001 + 1 201 − 10 201 = 1), au centime 9 000,60 + 1 200,60 = 10 201,20 ≤ 10 201,20. BT et BZ sont
+    // relevés tous deux de 40 centimes : l'ordre du formulaire (BT, ligne 25, avant BZ) départage, BT perd l'euro.
+    const a = arrondirPourFormulaire(new Map([['BK', 10_201.2], ['BT', 9_000.6], ['BZ', 1_200.6]]), 2025)
+    expect([a.get('BK'), a.get('BT'), a.get('BZ')]).toEqual([10_201, 9_000, 1_201])
+  })
+})

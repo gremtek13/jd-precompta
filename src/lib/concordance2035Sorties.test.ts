@@ -305,3 +305,56 @@ describe('une sortie qui ne se compose pas, ou d’avant l’ouverture', () => {
       .toEqual(new Map())
   })
 })
+
+// FILET DU 01/01/2027 — ce que les tests d'hier ne voyaient pas de la concordance d'une sortie (relevé adverse
+// filet-2035-concordance#1 à #4). L'ORDINATEUR : 3 000 €, trois ans depuis le 01/01/2025, 1 000 € par an, 500 € au 30/06/2026.
+describe('Filet du 01/01/2027 — la concordance d’une sortie', () => {
+  const comptes = { valeurNette: '657000', produits: '757000' }
+
+  it('filet-2035-concordance#1 : un compte que seule la composition attend (le 757 d’un retrait) se confronte aussi à l’écrit', () => {
+    // Cession écrite le 01/07/2026 (681100 D 500, 657000 D 1 500), puis changée en reprise dans le patrimoine privé à 1 800 € sans
+    // « Réécrire la sortie ». La composition attend 657000 −1 500 € et 757000 +1 800 € ; l'écrit ne porte pas le 757.
+    // La 2035 : la dotation jusqu'à la veille, −500 €, plus l'attendu (+300 €) = −200 € ; l'écrit : −500 − 1 500 = −2 000 €.
+    const cession = sortie({ id: 's-4', immobilisation_id: 'i-ordi', nature: 'cession', date_sortie: '2026-07-01', prix: 2500 })
+    const { c } = concorder(2026, [ORDINATEUR], [{ ...cession, nature: 'retrait', prix: 1800 }], ecriteDeLaSortie(cession, ORDINATEUR))
+    expect(motifs(c)).toEqual([['sortie:s-4', 'sortie_a_reecrire', -200, -2000]])
+    expect(c.concorde).toBe(false)
+    expect(c.sortiesDitesAPart).toEqual([])
+    // Une sortie du 1er janvier jamais écrite : aucune dotation jusqu'à la veille, rien de déclaré ni d'écrit ; la valeur nette,
+    // 3 000 − 1 000 = 2 000 €, que seule la composition attend au 657, manque au brouillon.
+    const premierJanvier = sortie({ id: 's-6', immobilisation_id: 'i-ordi', date_sortie: '2026-01-01' })
+    const jamaisEcrite = concorder(2026, [ORDINATEUR], [premierJanvier], []).c
+    expect(motifs(jamaisEcrite)).toEqual([['sortie:s-6', 'sortie_a_ecrire', -2000, 0]])
+    expect(jamaisEcrite.concorde).toBe(false)
+  })
+
+  it('filet-2035-concordance#2 : une sortie datée du jour même de l’ouverture s’écrit, comme le compositeur l’écrit', () => {
+    // Le compositeur ne tient dans les à-nouveaux qu'une sortie STRICTEMENT avant l'ouverture (ecrituresDeLaSortie.ts). Le rebut du
+    // 01/01/2026, ouverture 01/01/2026 : la valeur nette au 31/12/2025, 3 000 − 1 000 = 2 000 €, au 657.
+    const rebut = sortie({ immobilisation_id: 'i-ordi', date_sortie: '2026-01-01' })
+    expect(horsDesLignesDeLaSortie(rebut, ORDINATEUR, '2026-01-01', null, comptes)).toEqual(new Map([['657000', -200000]]))
+    const composee = ecritureDeLaSortie({
+      sortie: sortieAJugerDeLaLigne(ORDINATEUR, rebut), libelleDuBien: 'x', compteImmobilisation: '218300', mode: 'tresorerie',
+      ouverture: '2026-01-01', frontiere: null, aujourdhui: '2030-01-01', comptes: COMPTES,
+    })
+    if (composee.refus !== null) throw new Error(composee.refus)
+    expect(composee.lignes.filter((l) => /^[67]/.test(l.compte)).map((l) => [l.compte, l.sens, l.montant])).toEqual([['657000', 'debit', 2000]])
+  })
+
+  it('filet-2035-concordance#3 : la dotation du 31/12 d’un bien sorti le 31/12 se dit « dotation d’un bien sorti », à retirer', () => {
+    // La table mise au rebut le 31/12/2026, sa dotation entière du 31/12/2026 déjà écrite : 4 352,14 / 5 = 870,428, soit 870,43 €.
+    // « Au plus tard le 31 décembre de l'exercice » : le 31 lui-même en est.
+    const c = concorder(2026, [TABLE], [sortie({ date_sortie: '2026-12-31' })], dotationEcrite(TABLE, 2026)).c
+    const ecart = c.ecarts.find((e) => e.cle === 'bien:i-table')
+    expect(ecart).toMatchObject({ motif: 'dotation_apres_la_sortie', ecritures: -870.43 })
+    expect(phraseDeLEcart(ecart!)).toMatch(/À retirer/)
+  })
+
+  it('filet-2035-concordance#4 : le rebut d’un bien entièrement amorti n’est pas une sortie « dite à part » pour 0,00 €', () => {
+    // Amorti de 3 × 1 000 € à fin 2027 : au 15/06/2028, valeur nette nulle, aucune dotation en 2028, rien au 657 ni au 757.
+    const { c } = concorder(2028, [ORDINATEUR], [sortie({ immobilisation_id: 'i-ordi', date_sortie: '2028-06-15' })], [])
+    expect(c.ecarts).toEqual([])
+    expect(c.sortiesDitesAPart).toEqual([])
+    expect(effetDesSortiesDitesAPart(c)).toBeNull()
+  })
+})

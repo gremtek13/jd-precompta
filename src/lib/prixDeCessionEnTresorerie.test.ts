@@ -363,3 +363,23 @@ describe('le prix de cession encaissé par la caisse et par une pièce de vente 
     expect(phraseDeLEcart(caisse)).toMatch(/Les encaissements \(relevé, caisse et pièces de vente\) classés au 757000 sans poste font 1.300,00.€ pour 1.200,00.€ .*: 100,00.€ de trop\..* ou un encaissement qui n’est pas un prix de cession/)
   })
 })
+
+// FILET DU 01/01/2027 — ce que les tests d'hier ne voyaient pas du moteur de la 2035 (relevé adverse filet-2035-moteur#2).
+describe('Filet du 01/01/2027 — le prix de cession encaissé ne compte que des pièces validées', () => {
+  it('filet-2035-moteur#2 : une pièce de vente « à valider » au compte des prix n’ajoute rien au prix encaissé', () => {
+    // Le crédit de 1 200 € du 10/06/2026 classé au 757 sans poste, pour la cession de 1 200 € du 01/06/2026 ; et le bon de l'acheteur,
+    // 1 200 €, déposé « à valider » sous la même catégorie, sans paiement. La 2035 ne compte que les pièces validées : l'encaissé reste
+    // 1 200 € (120 000 centimes), dans la limite du prix, et le crédit ne retombe pas « sans poste ».
+    const prix = credit({ categorie_id: 'c-prix' })
+    const bon = pieceFictive({ id: 'p-bon', dossier_id: 'd1', type_piece: 'vente', statut: 'a_valider', categorie_id: 'c-prix', date_piece: '2026-06-05',
+      montant_ht: 1200, montant_tva: 0, montant_ttc: 1200, tiers: 'Acheteur' })
+    const declaration = calculerDeclaration2035(
+      2026, [bon], CATEGORIES, [ORDINATEUR], [], [], false, paiementsDesPieces([prix], [], [], []), partsDuReleve([prix], CATEGORIES, [], false), [], PLAN,
+      ventesFactureesVides('d1'), { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES, VEHICULES_AU_REEL_ABSENTS,
+    )
+    expect(declaration.prixDeCessionEncaisses).toMatchObject({ etat: 'acceptes', encaisseCentimes: PRIX, totalDesPrixCentimes: PRIX, pieces: [] })
+    expect(declaration.prixDeCessionEncaisses?.parts.map((p) => p.ligne.id)).toEqual(['l-prix'])
+    expect(declaration.exclusions.mouvementsSansPoste).toEqual([])
+    expect(declaration.exclusions.sansPoste).toEqual([])
+  })
+})

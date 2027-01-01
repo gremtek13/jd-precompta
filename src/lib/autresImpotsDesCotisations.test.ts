@@ -20,10 +20,12 @@ import { jugerLaModification, partReunie, saisieDe, valeursReunies, type Context
 import { PLAN_DECALE, PLAN_PAR_DEFAUT, planDeLaReponse, rolesLusAuPlan, type PlanComptable } from './planComptable'
 import { CAISSE_ABSENTE } from './recettesDeCaisse'
 import { calculerSituationIntermediaire } from './situationIntermediaire'
-import type { CotisationDeclaree, EcritureBrouillon, LigneBancaire, ModeComptable } from './types'
+import { paiementsDesPieces } from './rattachement'
+import type { Categorie, CotisationDeclaree, EcritureBrouillon, LigneBancaire, ModeComptable } from './types'
 import { comptesSurPlusieursPostes } from './unCompteUnPoste'
 import { AUCUNE_SAISIE_2035 } from './saisies2035'
 import { NON_VALIDEE } from '../test/ecritures'
+import { piece as pieceFictive } from '../test/compositionsAuPlan'
 import { LIBELLES_PAR_DEFAUT, planLuDe } from '../test/modeles'
 import { ROLES_DE_LA_BASE } from '../test/rolesDeLaBase'
 import { definitionsSql, derniereDefinitionSql, fichiersDuSchema } from '../test/schema'
@@ -383,5 +385,26 @@ describe('drapeau levé : « Modifier » et « Réunir »', () => {
       .toEqual({ montant_autres_impots: null })
     expect(partReunie(cotisation(), { ...cotisation({ id: 'k2' }), montant_autres_impots: undefined })).toEqual({})
     expect(valeursReunies(cotisation(), cotisation({ id: 'k2', montant_autres_impots: 5 })).montant_autres_impots).toBe(25)
+  })
+})
+
+// FILET DU 01/01/2027 — ce que les tests d'hier ne voyaient pas du moteur de la 2035 (relevé adverse filet-2035-moteur#1).
+describe('Filet du 01/01/2027 — la part « autres impôts » que le revenu brut social ne rend pas', () => {
+  it('filet-2035-moteur#1 : elle ne compte que les échéances, jamais une pièce rangée elle aussi sous « Autres impôts »', () => {
+    lever()
+    // L'échéance Urssaf de 500 € et ses 20 € de CFP (EXP58-Q6), et une pièce de 150 € de droits payée le 10/04/2026 sous une
+    // catégorie au poste « Autres impôts » (BS). Un non-assujetti retient le TTC : BS = 20 + 150 = 170 €. Mais seuls les 20 € de
+    // l'échéance ont quitté BK : le renvoi (26) ne rend que BK et BV, la pièce n'y a jamais été. La part non rendue : 2 000 centimes.
+    const droits = pieceFictive({ id: 'p-imp', dossier_id: 'd1', type_piece: 'achat', categorie_id: 'c-imp', date_piece: '2026-04-08',
+      montant_ht: 150, montant_tva: 0, montant_ttc: 150, tiers: 'Service des impôts' })
+    const categories: Categorie[] = [{ id: 'c-imp', dossier_id: 'd1', code: 'droits', libelle: 'Droits d’enregistrement', ordre: 40, compte_comptable: '637800', poste_2035: POSTE_AUTRES_IMPOTS }]
+    const paiement = mouvement({ id: 'l-imp', date: '2026-04-10', montant: -150, libelle: 'PRLV DGFIP', piece_id: 'p-imp', cotisation_id: null })
+    const d = calculerDeclaration2035(
+      2026, [droits], categories, [], cotisationsComptees([cotisation()], [mouvement()], 'tresorerie'), [], false,
+      paiementsDesPieces([mouvement(), paiement], [], [], []), [], [], AVEC_LE_ROLE,
+      ventesFactureesVides('d1'), { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS,
+    )
+    expect(d.depenses.find((l) => l.poste === POSTE_AUTRES_IMPOTS)?.montant).toBe(170)
+    expect(partAutresImpotsDesCotisations(d)).toBe(2000)
   })
 })
