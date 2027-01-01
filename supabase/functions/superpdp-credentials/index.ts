@@ -27,6 +27,13 @@ function json(body: unknown, status = 200) {
   })
 }
 
+/** Une erreur de la base sans code (ni SQLSTATE ni code de PostgREST) : un `fetch` qui a levé — l'écriture a pu aboutir, sa
+ *  réponse s'est perdue (la règle de `refusRenduParLaBase`, src/lib/retraitDuDepot.ts, à l'envers). */
+function reponseDeLaBasePerdue(erreur: unknown): boolean {
+  const code = erreur !== null && typeof erreur === "object" ? (erreur as { code?: unknown }).code : undefined
+  return typeof code !== "string" || code.trim() === ""
+}
+
 /** Un champ du corps qui se lit comme un texte : un texte, ou rien (absent, nul — « requis » le refuse ensuite). */
 function texteOuAbsent(valeur: unknown): valeur is string | null | undefined {
   return valeur == null || typeof valeur === "string"
@@ -315,12 +322,19 @@ Deno.serve(async (req: Request) => {
       .upsert({ dossier_id: dossierId, client_id: clientId, client_secret: clientSecret, updated_at: new Date().toISOString() })
     // Un refus de la base se dit dans une phrase de la fonction (relecture adverse du 12/12/2026) : son message seul, en
     // anglais, arrivait à l'écran sans dire ce qui n'avait pas été fait. Le secret n'y figure jamais.
+    // Une erreur sans code est une réponse perdue (relecture du 01/01/2027) : l'écriture a pu passer, rien ne dit « rien n'a changé ».
+    if (error && reponseDeLaBasePerdue(error)) {
+      return json({ error: "La base n'a pas répondu à l'enregistrement des identifiants Super PDP : l'issue n'est pas connue, ils ont peut-être été enregistrés. Le statut du dossier se relit avant de recommencer." }, 503)
+    }
     if (error) return json({ error: `Les identifiants Super PDP n'ont pas pu être enregistrés (${citationDeLErreur(error)}) : rien n'a changé.` }, 500)
     return json({ ok: true })
   }
 
   if (action === "remove") {
     const { error } = await admin.from("superpdp_credentials").delete().eq("dossier_id", dossierId)
+    if (error && reponseDeLaBasePerdue(error)) {
+      return json({ error: "La base n'a pas répondu au retrait des identifiants Super PDP : l'issue n'est pas connue, ils ont peut-être été retirés. Le statut du dossier se relit avant de recommencer." }, 503)
+    }
     if (error) return json({ error: `Les identifiants Super PDP n'ont pas pu être retirés (${citationDeLErreur(error)}) : ils restent en place.` }, 500)
     return json({ ok: true })
   }

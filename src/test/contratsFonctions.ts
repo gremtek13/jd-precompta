@@ -8241,7 +8241,8 @@ const SUPERPDP_CREDENTIALS: ContratFonction = {
       nom: `${action}, la base en panne : 500 en français qui le dit`,
       preparer: (m) => {
         identifiantsSuperPdp(m); m.secrets.push(SECRET_SAISI)
-        m.pannes.push({ table: 'superpdp_credentials', operation: action === 'save' ? 'upsert' : 'delete', erreur: { message: 'permission denied for table superpdp_credentials' } })
+        // Un refus que la base rend porte son code (42501) ; une erreur sans code est une réponse perdue (edgeReponsesPerdues.test.ts).
+        m.pannes.push({ table: 'superpdp_credentials', operation: action === 'save' ? 'upsert' : 'delete', erreur: { message: 'permission denied for table superpdp_credentials', code: '42501' } })
       },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: D, action, client_id: 'client-nouveau', client_secret: SECRET_SAISI } }),
       attendu: { statut: 500, refusEnFrancais: true },

@@ -17,6 +17,9 @@ const faux = vi.hoisted(() => ({
   // second clic arrive — et porte `refusSynchronisation` quand il y en a un.
   porteSynchronisation: null as Promise<void> | null,
   refusSynchronisation: null as string | null,
+  // L'enregistrement ou le retrait des identifiants rend une erreur (la réponse perdue) ; le statut relu dit alors `configured`.
+  echecEcriture: false,
+  configured: true,
 }))
 
 vi.mock('../../lib/supabase', () => ({
@@ -30,7 +33,11 @@ vi.mock('../../lib/supabase', () => ({
             : { data: { importees: 0, deja_connues: 2, en_attente_traitement: 0, erreurs: [] }, error: null })
           return (faux.porteSynchronisation ?? Promise.resolve()).then(repondre)
         }
-        return Promise.resolve({ data: { configured: true, client_id: 'app-cabinet' }, error: null })
+        const action = (options.body as { action?: string }).action
+        if ((action === 'save' || action === 'remove') && faux.echecEcriture) {
+          return Promise.resolve({ data: null, error: new Error('Failed to send a request to the Edge Function') })
+        }
+        return Promise.resolve({ data: { configured: faux.configured, client_id: faux.configured ? 'app-cabinet' : null }, error: null })
       },
     },
   },
@@ -67,6 +74,8 @@ beforeEach(() => {
   faux.lecturesPlateforme = []
   faux.porteSynchronisation = null
   faux.refusSynchronisation = null
+  faux.echecEcriture = false
+  faux.configured = true
   repondre({ donnees: { connexion: null }, erreur: null, drapeaux: SANS_DRAPEAU })
 })
 
@@ -154,5 +163,25 @@ describe('SuperPdpModal — le verrou de la synchronisation', () => {
     await act(async () => { bouton.click() })
 
     expect(synchronisations()).toHaveLength(2)
+  })
+})
+
+// UNE RÉPONSE PERDUE N'EST PAS UN ÉCHEC (relecture du 01/01/2027, edge-superpdp-credentials-1#1) : un enregistrement ou un retrait
+// dont la réponse ne revient pas a pu passer ; la fenêtre relit le statut, comme après un succès, et ne garde pas « Configuré »
+// sur des identifiants retirés.
+describe('SuperPdpModal — l’écriture des identifiants sans réponse', () => {
+  const statuts = () => faux.appels.filter((a) => (a.body as { action?: string }).action === 'status')
+
+  it('un retrait sans réponse : l’erreur se dit, puis le statut se relit', async () => {
+    await ouvrir()
+    expect(statuts()).toHaveLength(1)
+    faux.echecEcriture = true
+    // Le retrait a pu passer : le statut relu le dit.
+    faux.configured = false
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await act(async () => { (screen.getByRole('button', { name: 'Retirer' }) as HTMLButtonElement).click() })
+    confirmer.mockRestore()
+    expect(statuts()).toHaveLength(2)
+    expect(screen.queryByText('Configuré')).toBeNull()
   })
 })

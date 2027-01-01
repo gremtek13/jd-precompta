@@ -120,6 +120,8 @@ export default function SuperPdpModal(props: Props) {
       })
       if (data?.error || invokeError) {
         setError(motsDe(data?.error ?? await extraireErreurFonction(invokeError, "Échec de l'enregistrement.")))
+        // Une réponse perdue n'est pas un échec : l'écriture a pu passer. Le statut se relit, comme après un succès.
+        await chargerStatut()
         return
       }
       setClientId('')
@@ -152,6 +154,8 @@ export default function SuperPdpModal(props: Props) {
       })
       if (invokeError) {
         setError(motsDe(await extraireErreurFonction(invokeError, "Le retrait des identifiants a échoué.")))
+        // Une réponse perdue n'est pas un échec : le retrait a pu passer. Le statut se relit, comme après un succès.
+        await chargerStatut()
         return
       }
       setError(null)
