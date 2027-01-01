@@ -151,8 +151,20 @@ describe('ouvertureDeLOfx — ce que le fichier ne permet pas de contrôler', ()
     expect(sansObjet({ ...DECEMBRE, fin: null })).toMatch(/DTSTART et DTEND/)
   })
   it('un solde daté après la fin de la liste compte des opérations que le fichier ne porte pas (un relevé exporté plus tard)', () => {
-    expect(sansObjet({ ...DECEMBRE, solde: { date: '2027-01-15', montant: 1500 } }))
-      .toMatch(/^Le solde comptable du fichier est daté du 15\/01\/2027, après la fin de sa liste d’opérations \(le 31\/12\/2026\)/)
+    // an-jour-j#2 (relecture adverse du 01/01/2027) : douze OFX mensuels de 2026 téléchargés le 15/01/2027 portent chacun le solde du
+    // jour ; aucun ne se contrôle, et la raison disait pourquoi sans dire quoi demander. Elle dit le remède, la règle inchangée.
+    const r = ouvertureDeLOfx({ ...DECEMBRE, solde: { date: '2027-01-15', montant: 1500 } }, [NOVEMBRE], 'releve-decembre.ofx')
+    if (r.etat !== 'sans_objet') throw new Error(`attendu sans objet, rendu ${r.etat}`)
+    expect(r.raison).toMatch(/^Le solde comptable du fichier est daté du 15\/01\/2027, après la fin de sa liste d’opérations \(le 31\/12\/2026\)/)
+    expect(r.raison).toContain('Le relevé s’importe sans contrôle de son arithmétique, et aucun de ses jours ne compte comme couvert.')
+    expect(r.raison).toMatch(/demandez à la banque le CSV qui porte les soldes, ou le PDF de chaque relevé, ou un seul OFX qui va jusqu’au jour même/)
+    expect(phraseDeLOuverture(r)).toBe(r.raison)
+    // Même un mois de janvier 2026, sans aucun relevé contrôlé avant lui : la même branche, le même remède.
+    const janvier = ouvertureDeLOfx({ ...DECEMBRE, debut: '2026-01-01', fin: '2026-01-31', operations: [], solde: { date: '2027-01-15', montant: 1500 } }, [], 'janvier.ofx')
+    expect(janvier.etat).toBe('sans_objet')
+    expect(janvier.etat === 'sans_objet' && janvier.raison).toMatch(/un seul OFX qui va jusqu’au jour même/)
+    // Les autres refus ne portent pas ce remède : ils ne tiennent pas au jour du téléchargement.
+    expect(sansObjet({ ...DECEMBRE, solde: { date: '2026-11-30', montant: 1000 } })).not.toMatch(/jusqu’au jour même/)
     // Une fin exclusive (la spécification) au lendemain du dernier jour : le solde du 31/12 se contrôle.
     expect(ouvertureDeLOfx({ ...DECEMBRE, fin: '2027-01-01' }, [NOVEMBRE], 'x.ofx').etat).toBe('par_l_enchainement')
   })

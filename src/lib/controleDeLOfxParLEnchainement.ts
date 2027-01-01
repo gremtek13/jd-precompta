@@ -121,6 +121,11 @@ function veilleDe(jour: string): string {
 }
 
 const SANS_CONTROLE = ' Le relevé s’importe sans contrôle de son arithmétique, et aucun de ses jours ne compte comme couvert.'
+// LE REMÈDE D'UN OFX TÉLÉCHARGÉ APRÈS SA PÉRIODE (an-jour-j#2, relecture adverse du 01/01/2027) : son solde comptable est
+// d'ordinaire celui du jour du téléchargement, et aucun de ses jours ne se couvre — douze OFX mensuels de 2026 téléchargés en
+// janvier 2027 laissaient l'année entière non couverte, sans que l'aperçu dise quoi demander. Un texte, aucune règle changée.
+const REMEDE_DU_SOLDE_APRES_LA_PERIODE = ' Pour que ses jours comptent comme couverts, demandez à la banque le CSV qui porte les soldes, '
+  + 'ou le PDF de chaque relevé, ou un seul OFX qui va jusqu’au jour même : il se contrôle jusqu’à la veille, le solde d’ouverture saisi.'
 
 /**
  * La fin du contrôle d'un OFX : le solde comptable et les opérations qu'il compte quand la banque a répondu après le jour de ce
@@ -217,7 +222,8 @@ export function ouvertureDeLOfx(ofx: OfxAControler, controles: readonly Controle
   }
   if (cloture.date > ofx.fin) {
     return { etat: 'sans_objet', raison: `Le solde comptable du fichier est daté du ${formatDate(cloture.date)}, après la fin de sa liste `
-      + `d’opérations (le ${formatDate(ofx.fin)}) : il compte des opérations que le fichier ne porte pas.${SANS_CONTROLE}` }
+      + `d’opérations (le ${formatDate(ofx.fin)}) : il compte des opérations que le fichier ne porte pas.${SANS_CONTROLE}`
+      + REMEDE_DU_SOLDE_APRES_LA_PERIODE }
   }
   if (ofx.operations.some((o) => o.date < debut)) {
     return { etat: 'sans_objet', raison: `Le fichier porte des opérations datées avant le début qu’il annonce (le ${formatDate(debut)}).${SANS_CONTROLE}` }
