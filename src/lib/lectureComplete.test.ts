@@ -118,6 +118,117 @@ describe('lireTout — une collection entière, et la preuve qu’elle l’est',
     expect(motif).not.toMatch(/TypeError|Load failed/)
   })
 
+  describe('une liste qu’une écriture change entre deux tranches (lectures-socle#1, 01/01/2027)', () => {
+    // Un serveur VIVANT : ses lignes restent triées par identifiant (le tri total), et `ecrire` passe entre deux tranches, au
+    // rang d'appel donné — une autre session qui importe un relevé, `receive-email` qui dépose, un retrait. Chaque tranche
+    // relit la table telle qu'elle est À CET INSTANT, comme PostgREST (une requête HTTP par tranche, aucun instantané commun).
+    function serveurVivant(ids: number[], ecrire: (appel: number, table: number[]) => void) {
+      const table = [...ids].sort((a, b) => a - b)
+      const appels: [number, number][] = []
+      return {
+        appels,
+        table,
+        tranche(debut: number, fin: number) {
+          ecrire(appels.length, table)
+          table.sort((a, b) => a - b)
+          appels.push([debut, fin])
+          return Promise.resolve({ data: table.slice(debut, fin + 1).map((id) => ({ id })), error: null, count: table.length })
+        },
+      }
+    }
+    // 620 mouvements, d'identifiants 0, 10, 20… : la place d'en glisser d'autres avant la position 500.
+    const SIX_CENT_VINGT = Array.from({ length: 620 }, (_, i) => i * 10)
+    const ids = (lignes: { id: number }[]) => lignes.map((l) => l.id)
+
+    it('une insertion avant la position lue : relue, la liste est celle d’un même instant — ni doublon, ni ligne neuve absente', async () => {
+      // Le scénario du relecteur : 40 lignes neuves, dont 32 se rangent avant la position 500. Sans la relecture, la seconde
+      // tranche rendait les positions 500 à 659 de la liste neuve, dont 32 déjà lues : 660 lignes, « complète », 32 doublons.
+      const s = serveurVivant(SIX_CENT_VINGT, (appel, table) => {
+        if (appel !== 1) return
+        for (let k = 0; k < 32; k++) table.push(k * 10 + 5)
+        for (let k = 0; k < 8; k++) table.push(6200 + k)
+      })
+      const { lignes, complete, motif } = await lireTout<{ id: number }>(s.tranche, 500)
+      expect([complete, motif]).toEqual([true, null])
+      expect(ids(lignes)).toEqual(s.table)
+      expect(new Set(ids(lignes)).size).toBe(660)
+    })
+
+    it('une suppression avant la position lue : relue, la ligne retirée n’y est plus et celle qui a glissé y est', async () => {
+      // Le compte passe de 620 à 619 et la longueur recollée lui est égale : la ligne 5000 glissait en position 499, déjà
+      // dépassée, et la ligne 0, retirée, restait dans la liste.
+      const s = serveurVivant(SIX_CENT_VINGT, (appel, table) => {
+        if (appel === 1) table.splice(0, 1)
+      })
+      const { lignes, complete } = await lireTout<{ id: number }>(s.tranche, 500)
+      expect(complete).toBe(true)
+      expect(ids(lignes)).toEqual(s.table)
+      expect(ids(lignes)).not.toContain(0)
+      expect(ids(lignes)).toContain(5000)
+    })
+
+    it('un compte inchangé, mais une ligne déjà reçue qui revient (une insertion avant, une suppression après) : relue', async () => {
+      const s = serveurVivant(SIX_CENT_VINGT, (appel, table) => {
+        if (appel !== 1) return
+        table.push(5)
+        table.splice(table.indexOf(6190), 1)
+      })
+      const { lignes, complete } = await lireTout<{ id: number }>(s.tranche, 500)
+      expect(complete).toBe(true)
+      expect(ids(lignes)).toEqual(s.table)
+      expect(new Set(ids(lignes)).size).toBe(620)
+    })
+
+    it('une liste qui change encore pendant la relecture se dit partielle, jamais complète — et la lecture s’arrête', async () => {
+      // Une reprise qui dépose des centaines de pièces d'affilée : chaque passe voit la table grandir. Deux passes, pas une de
+      // plus, puis l'aveu ; l'écran affiche son bandeau et ne commande rien.
+      const s = serveurVivant(SIX_CENT_VINGT, (appel, table) => {
+        if (appel % 2 === 1) table.push(-appel)
+      })
+      const { complete, motif } = await lireTout<{ id: number }>(s.tranche, 500)
+      expect(complete).toBe(false)
+      expect(motif).toBe('la liste a changé pendant la lecture, et encore pendant sa relecture : il suffit de relire, ou de recharger la page')
+      expect(s.appels.map(([debut]) => debut)).toEqual([0, 500, 0, 500])
+    })
+
+    it('des lignes sans identifiant : le compte seul juge', async () => {
+      let appel = 0
+      const lot = (n: number, depart: number) => Array.from({ length: n }, (_, i) => ({ montant: depart + i }))
+      const { lignes, complete } = await lireTout<{ montant: number }>(async (debut) => {
+        appel++
+        // Première passe : 3 annoncées, une quatrième arrivée avant la seconde tranche. Relecture : 4, stable.
+        if (appel === 1) return { data: lot(2, 0), error: null, count: 3 }
+        if (appel === 2) return { data: lot(2, 2), error: null, count: 4 }
+        return { data: lot(Math.min(2, 4 - debut), debut), error: null, count: 4 }
+      }, 2)
+      expect(complete).toBe(true)
+      expect(lignes).toEqual(lot(4, 0))
+      expect(appel).toBe(4)
+    })
+
+    it('une lecture d’une seule tranche n’est jamais relue : une requête est un instantané', async () => {
+      // Deux lignes de même identifiant DANS une tranche ne viennent pas d'une écriture concurrente : rien n'est jugé, la
+      // lecture d'hier à l'octet.
+      let appels = 0
+      const { lignes, complete } = await lireTout<{ id: number }>(async () => {
+        appels++
+        return { data: [{ id: 1 }, { id: 1 }], error: null, count: 2 }
+      })
+      expect([lignes, complete, appels]).toEqual([[{ id: 1 }, { id: 1 }], true, 1])
+    })
+
+    it('une tranche refusée pendant la relecture se dit comme d’habitude, par son code', async () => {
+      let appel = 0
+      const { complete, motif } = await lireTout<{ id: number }>(async (debut) => {
+        appel++
+        if (appel === 3) return { data: null, error: { message: 'x', code: '42501' }, count: null }
+        return { data: [{ id: debut }], error: null, count: appel === 1 ? 2 : 3 }
+      }, 1)
+      expect(complete).toBe(false)
+      expect(motif).toBe('lecture interrompue après 0 ligne : la base n’a pas rendu la suite de la liste, code 42501')
+    })
+  })
+
   it('ne boucle pas indéfiniment sur un total annoncé trop grand', async () => {
     // Un compte annoncé plus grand que ce que le serveur rendra jamais : sans l'arrêt sur tranche
     // vide, la boucle ne se terminerait pas. Le test vaut autant par son verdict que par le fait

@@ -45,6 +45,9 @@ const base = {
   // Les tables dont un connecté ne lit pas `*` (42501) : `cabinets` depuis `plafonds_hors_du_client` (OPT1-Q3, 245, 20/11/2026),
   // qui ne lui rend que ses colonnes hors des plafonds — la base de production, posée par `beforeEach`.
   etoileRefusee: new Set<string>(),
+  // Une écriture d'une autre session qui passe AVANT la lecture de rang `rang` (compté de 0) de sa table : entre deux tranches,
+  // quand `rang` vaut 1 (lectures-socle#1, 01/01/2027). Chaque tranche relit la table telle qu'elle est alors, comme PostgREST.
+  ecritureAvantLaLecture: {} as Record<string, { rang: number; ecrire: (lignes: Ligne[]) => void; vus?: number }>,
 }
 // Ce que chaque lecture a demandé (`select`), table par table.
 const selections: { table: string; colonnes: string }[] = []
@@ -89,6 +92,12 @@ function constructeur(table: string) {
     if (erreur) return Promise.resolve({ data: null, error: erreur, count: null })
     const coupure = base.erreurDeLecture[table]
     if (coupure && coupure.apres-- <= 0) return Promise.resolve({ data: null, error: coupure.erreur, count: null })
+    const entre = base.ecritureAvantLaLecture[table]
+    if (entre) {
+      const rang = entre.vus ?? 0
+      entre.vus = rang + 1
+      if (rang === entre.rang) entre.ecrire((base.tables[table] ??= []))
+    }
     journal.push({ table, filtres: [...filtres], tri: [...tri] })
     let lignes = base.tables[table] ?? []
     for (const f of filtres) lignes = appliquerFiltre(lignes, f)
@@ -270,6 +279,7 @@ beforeEach(() => {
   base.erreurALInsertion = {}
   base.erreurAuLot = {}
   base.etoileRefusee = new Set(['cabinets'])
+  base.ecritureAvantLaLecture = {}
   selections.length = 0
   journal.length = 0
   ecritures.length = 0
@@ -371,6 +381,44 @@ describe('export d’un dossier', () => {
     const { contenu } = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     expect(contenu.lignes_bancaires).toHaveLength(total)
     expect(new Set(contenu.lignes_bancaires.map((l) => l.id)).size).toBe(total)
+  })
+
+  describe('une écriture passée entre deux tranches de la lecture (lectures-socle#1, 01/01/2027)', () => {
+    // Le compte annoncé et la longueur recollée pouvaient rester égaux : une insertion avant la position lue rendait une ligne
+    // deux fois (un doublon de clé primaire, refusé à la restauration) ; une suppression en faisait sauter une (perdue en
+    // silence). La sauvegarde est refusée : le compte a changé d'une tranche à l'autre, ou une clé déjà reçue revient.
+    const total = TAILLE_PAGE + 37
+    const id = (i: number) => `l${String(i).padStart(6, '0')}`
+    beforeEach(() => {
+      base.tables.lignes_bancaires = Array.from({ length: total }, (_, i) => ({ id: id(i), dossier_id: DOSSIER }))
+    })
+
+    it('une insertion avant la position lue : refusée', async () => {
+      base.ecritureAvantLaLecture.lignes_bancaires = { rang: 1, ecrire: (l) => { l.push({ id: `${id(0)}a`, dossier_id: DOSSIER }) } }
+      await expect(exporterDossier(DOSSIER, 'chef_ou_super_administrateur')).rejects.toThrow(
+        `Sauvegarde refusée : la table « lignes_bancaires » annonçait ${total} lignes, puis ${total + 1} pendant sa lecture. Une écriture a eu lieu pendant la lecture — relancer la sauvegarde.`)
+    })
+
+    it('une suppression avant la position lue : refusée — la ligne qui glissait aurait été perdue', async () => {
+      base.ecritureAvantLaLecture.lignes_bancaires = { rang: 1, ecrire: (l) => { l.splice(0, 1) } }
+      await expect(exporterDossier(DOSSIER, 'chef_ou_super_administrateur')).rejects.toThrow(
+        `la table « lignes_bancaires » annonçait ${total} lignes, puis ${total - 1} pendant sa lecture`)
+    })
+
+    it('un compte inchangé, mais une ligne déjà reçue qui revient : refusée', async () => {
+      base.ecritureAvantLaLecture.lignes_bancaires = {
+        rang: 1,
+        ecrire: (l) => { l.push({ id: `${id(0)}a`, dossier_id: DOSSIER }); l.splice(l.findIndex((x) => x.id === id(total - 1)), 1) },
+      }
+      await expect(exporterDossier(DOSSIER, 'chef_ou_super_administrateur')).rejects.toThrow(
+        'Sauvegarde refusée : une ligne de la table « lignes_bancaires » est revenue dans deux tranches de sa lecture. Une écriture a eu lieu pendant la lecture — relancer la sauvegarde.')
+    })
+
+    it('la même écriture passée avant la première tranche ne change rien : une sauvegarde juste', async () => {
+      base.ecritureAvantLaLecture.lignes_bancaires = { rang: 0, ecrire: (l) => { l.push({ id: `${id(0)}a`, dossier_id: DOSSIER }) } }
+      const { contenu } = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
+      expect(new Set(contenu.lignes_bancaires.map((l) => l.id)).size).toBe(total + 1)
+    })
   })
 
   it('trie sur la clé primaire réelle, pas sur « id »', async () => {

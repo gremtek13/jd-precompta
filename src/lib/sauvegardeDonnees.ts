@@ -47,7 +47,7 @@ import {
   type LienPerdu,
   type ReferenceExterne,
 } from './sauvegarde'
-import { accorderLeGroupe } from './pluriel'
+import { accorder, accorderLeGroupe, nombreEcrit } from './pluriel'
 
 // La lecture réelle d'un dossier, en face du socle de `sauvegarde.ts` qui, lui, ne parle jamais au
 // réseau. La séparation n'est pas de la coquetterie : l'ordre des tables, la carte des chemins et les
@@ -185,14 +185,38 @@ async function lireToutesLesLignes(
   const tri = clePrimaire(table)
   const lignes: Ligne[] = []
   let annonce: number | null = null
+  // LE POINT 2 NE TENAIT PAS SEUL (lectures-socle#1, 01/01/2027) : une écriture passée entre deux tranches, AVANT la position lue,
+  // décale les lignes sans rompre l'égalité finale — une insertion fait relire une ligne déjà reçue (un doublon de clé primaire,
+  // que la restauration refuse), une suppression en fait sauter une (perdue en silence). Deux indices le disent : le compte annoncé
+  // qui change d'une tranche à l'autre, et une clé primaire d'une tranche précédente qui revient (jugée quand la ligne porte
+  // toute sa clé). Une suppression avant la position lue et une insertion après elle, au même compte, restent hors de portée :
+  // seul un instantané les verrait.
+  const clesRecues = new Set<string>()
 
   for (let debut = 0; ; debut += TAILLE_PAGE) {
     let requete = filtrer(requeteDeBase(table, colonnes))
     for (const colonne of tri) requete = requete.order(colonne) as typeof requete
     const { data, error, count } = await requete.range(debut, debut + TAILLE_PAGE - 1)
     if (error) throw error
-    if (count != null) annonce = count
-    lignes.push(...((data ?? []) as unknown as Ligne[]))
+    if (count != null) {
+      if (annonce != null && count !== annonce) {
+        throw new Error(
+          `Sauvegarde refusée : la table « ${table} » annonçait ${accorder(annonce, 'ligne')}, puis ${nombreEcrit(count)} pendant sa lecture. ` +
+            'Une écriture a eu lieu pendant la lecture — relancer la sauvegarde.',
+        )
+      }
+      annonce = count
+    }
+    const lot = (data ?? []) as unknown as Ligne[]
+    const cles = lot.flatMap((ligne) => (tri.every((c) => ligne[c] !== undefined) ? [JSON.stringify(tri.map((c) => ligne[c]))] : []))
+    if (cles.some((cle) => clesRecues.has(cle))) {
+      throw new Error(
+        `Sauvegarde refusée : une ligne de la table « ${table} » est revenue dans deux tranches de sa lecture. ` +
+          'Une écriture a eu lieu pendant la lecture — relancer la sauvegarde.',
+      )
+    }
+    for (const cle of cles) clesRecues.add(cle)
+    lignes.push(...lot)
     if (!data || data.length < TAILLE_PAGE) break
   }
 

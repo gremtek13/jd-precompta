@@ -424,20 +424,34 @@ describe('tri total — le socle de sauvegarde le dérive au lieu de l’écrire
 // ────────────────────────────────────────────────────────────────────────────────────────────────
 
 describe('tri non total — ce que le drapeau `complete` ne peut pas dire', () => {
-  it('rend `complete: true` sur un jeu qui porte un doublon et à qui il manque une ligne', async () => {
+  // LA FRONTIÈRE A BOUGÉ LE 01/01/2027 (lectures-socle#1) : une ligne qui porte un `id` et revient d'une tranche à l'autre se voit
+  // désormais (la lecture se relit, puis se dit partielle). Reste sans défense la ligne qui n'en porte pas — une sélection sans
+  // sa clé —, que rien de générique ne distingue d'une ligne légitimement identique : c'est elle que ce test fige.
+  it('rend `complete: true` sur un jeu SANS identifiant qui porte un doublon et à qui il manque une ligne', async () => {
     // Trois lignes en base (a, b, c), tranches de deux. Le serveur, faute de tri total, sert « b »
     // deux fois et jamais « c » — ce que produit un `ORDER BY date` sur deux lignes de même date.
-    const tranches = [[{ id: 'a' }, { id: 'b' }], [{ id: 'b' }]]
-    const lecture = await lireTout<{ id: string }>(
+    const tranches = [[{ libelle: 'a' }, { libelle: 'b' }], [{ libelle: 'b' }]]
+    const lecture = await lireTout<{ libelle: string }>(
       (debut) => Promise.resolve({ data: tranches[debut / 2] ?? [], error: null, count: 3 }),
       2,
     )
 
     expect(lecture.complete).toBe(true)
     expect(lecture.motif).toBeNull()
-    expect(lecture.lignes.map((l) => l.id)).toEqual(['a', 'b', 'b'])
+    expect(lecture.lignes.map((l) => l.libelle)).toEqual(['a', 'b', 'b'])
     // La ligne « c » n'a jamais été servie, et rien dans le résultat ne le dit.
-    expect(lecture.lignes.some((l) => l.id === 'c')).toBe(false)
+    expect(lecture.lignes.some((l) => l.libelle === 'c')).toBe(false)
+  })
+
+  it('le même jeu AVEC un identifiant : le doublon d’une tranche à l’autre se voit, relu, puis dit partiel', async () => {
+    const tranches = [[{ id: 'a' }, { id: 'b' }], [{ id: 'b' }]]
+    let appels = 0
+    const lecture = await lireTout<{ id: string }>(
+      (debut) => { appels++; return Promise.resolve({ data: tranches[debut / 2] ?? [], error: null, count: 3 }) },
+      2,
+    )
+    expect([lecture.complete, appels]).toEqual([false, 4])
+    expect(lecture.motif).toMatch(/^la liste a changé pendant la lecture/)
   })
 
   it('dit bien « incomplet » quand la troncature est ORDINAIRE — la garde symétrique', async () => {

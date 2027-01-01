@@ -67,27 +67,61 @@ function causeDuRefus(error: { code?: unknown }): string {
   return `la base n’a pas rendu la suite de la liste, ${code}`
 }
 
-export async function lireTout<T>(
+// UNE LISTE QU'UNE ÉCRITURE CHANGE ENTRE DEUX TRANCHES (lectures-socle#1, 01/01/2027). Chaque tranche est une requête à elle, sans
+// instantané commun : une écriture passée entre deux (une autre session qui importe un relevé, `receive-email` qui dépose, un
+// retrait) décale les positions, et la tranche suivante relit une ligne déjà reçue ou en saute une vivante — la longueur recollée
+// pouvant égaler le dernier compte, la lecture se disait « complète », fausse en silence. Deux indices la trahissent : le compte
+// annoncé qui change d'une tranche à l'autre, et une ligne d'une tranche précédente qui revient, reconnue à son `id` (la clé
+// primaire de toute table qui en porte un ; une ligne sans `id` n'est jugée que par le compte). La lecture se refait alors une
+// fois, entière ; changée encore, elle se dit partielle, jamais complète. Reste hors de portée une suppression avant la position
+// lue et une insertion après elle, au même compte, sans ligne revenue : seul un instantané la verrait, que PostgREST ne donne pas
+// d'une requête à l'autre. Une lecture d'une seule tranche est un instantané : elle n'est jamais relue.
+export const LISTE_CHANGEE_PENDANT_LA_LECTURE =
+  'la liste a changé pendant la lecture, et encore pendant sa relecture : il suffit de relire, ou de recharger la page'
+
+/** L'identifiant d'une ligne qui en porte un (`id`, texte ou nombre), sinon indéfini. */
+function identifiantDe(ligne: unknown): unknown {
+  if (ligne === null || typeof ligne !== 'object') return undefined
+  const id = (ligne as { id?: unknown }).id
+  return typeof id === 'string' || typeof id === 'number' ? id : undefined
+}
+
+/** Une passe : la lecture entière, arrêtée dès que la liste se montre changée (`changee`, la lecture alors sans valeur). */
+async function unePasse<T>(
   tranche: (debut: number, fin: number) => PromiseLike<TrancheLue<T>>,
-  taille: number = TAILLE_TRANCHE,
-): Promise<LectureComplete<T>> {
+  taille: number,
+): Promise<{ lecture: LectureComplete<T>; changee: boolean }> {
   const lignes: T[] = []
   let annonce: number | null = null
+  // Les identifiants des tranches déjà reçues : deux lignes d'une MÊME tranche viennent d'une seule requête, jamais d'une écriture
+  // passée entre deux.
+  const recus = new Set<unknown>()
+  const changee = () => ({ lecture: { lignes, complete: false, motif: LISTE_CHANGEE_PENDANT_LA_LECTURE }, changee: true })
 
   for (;;) {
     const { data, error, count } = await tranche(lignes.length, lignes.length + taille - 1)
     if (error) {
       return {
-        lignes,
-        complete: false,
-        // Une connexion coupée se dit en français, jamais par le message du moteur (« TypeError: Failed to fetch ») : une lecture
-        // n'écrit rien, il suffit de la refaire (12/12/2026). Tout autre refus, par son seul code (`causeDuRefus`).
-        motif: `lecture interrompue après ${lignes.length} ${accordDe(lignes.length, 'ligne')} : ${
-          estUneCoupureDuReseau(error) ? COUPURE_D_UNE_LECTURE : causeDuRefus(error)}`,
+        lecture: {
+          lignes,
+          complete: false,
+          // Une connexion coupée se dit en français, jamais par le message du moteur (« TypeError: Failed to fetch ») : une lecture
+          // n'écrit rien, il suffit de la refaire (12/12/2026). Tout autre refus, par son seul code (`causeDuRefus`).
+          motif: `lecture interrompue après ${lignes.length} ${accordDe(lignes.length, 'ligne')} : ${
+            estUneCoupureDuReseau(error) ? COUPURE_D_UNE_LECTURE : causeDuRefus(error)}`,
+        },
+        changee: false,
       }
     }
-    if (count != null) annonce = count
+    // Le premier compte annoncé fait foi ; un autre, plus loin, dit que la liste a changé pendant la lecture.
+    if (count != null) {
+      if (annonce != null && count !== annonce) return changee()
+      annonce = count
+    }
     const lot = data ?? []
+    const identifiants = lot.map(identifiantDe).filter((id) => id !== undefined)
+    if (identifiants.some((id) => recus.has(id))) return changee()
+    for (const id of identifiants) recus.add(id)
     lignes.push(...lot)
 
     // Une tranche vide est le seul arrêt sûr quand le serveur ne rend plus rien : sans elle, un
@@ -101,14 +135,27 @@ export async function lireTout<T>(
   }
 
   if (annonce == null) {
-    return { lignes, complete: false, motif: `la base n'a pas annoncé de total : ${lignes.length} ${accordDe(lignes.length, 'ligne')} ${accordDe(lignes.length, 'lue')}, sans garantie que ce soit tout` }
+    return { lecture: { lignes, complete: false, motif: `la base n'a pas annoncé de total : ${lignes.length} ${accordDe(lignes.length, 'ligne')} ${accordDe(lignes.length, 'lue')}, sans garantie que ce soit tout` }, changee: false }
   }
   if (lignes.length !== annonce) {
     return {
-      lignes,
-      complete: false,
-      motif: `${lignes.length} ${accordDe(lignes.length, 'ligne')} ${accordDe(lignes.length, 'lue')} sur ${annonce} ${accordDe(annonce, 'annoncée')}`,
+      lecture: {
+        lignes,
+        complete: false,
+        motif: `${lignes.length} ${accordDe(lignes.length, 'ligne')} ${accordDe(lignes.length, 'lue')} sur ${annonce} ${accordDe(annonce, 'annoncée')}`,
+      },
+      changee: false,
     }
   }
-  return { lignes, complete: true, motif: null }
+  return { lecture: { lignes, complete: true, motif: null }, changee: false }
+}
+
+export async function lireTout<T>(
+  tranche: (debut: number, fin: number) => PromiseLike<TrancheLue<T>>,
+  taille: number = TAILLE_TRANCHE,
+): Promise<LectureComplete<T>> {
+  const premiere = await unePasse(tranche, taille)
+  if (!premiere.changee) return premiere.lecture
+  // Changée pendant la lecture : une relecture entière, une seule, dont le verdict fait foi.
+  return (await unePasse(tranche, taille)).lecture
 }

@@ -4141,20 +4141,40 @@ function codeDuRefusDeLaTranche(error: unknown): string {
   return typeof code === "string" && /^[A-Za-z0-9_]{1,40}$/.test(code) ? `code ${code}` : "erreur sans code"
 }
 
-async function lireTout<T>(
+// Une liste qu'une écriture change entre deux tranches (lectures-socle#1, 01/01/2027) : le compte annoncé qui change, ou une ligne
+// d'une tranche précédente qui revient (son `id`), la fait relire une fois, entière ; changée encore, elle se dit partielle. Une
+// lecture d'une seule tranche est un instantané : jamais relue. La règle et son pourquoi : src/lib/lectureComplete.ts.
+const LISTE_CHANGEE_PENDANT_LA_LECTURE =
+  "la liste a changé pendant la lecture, et encore pendant sa relecture : il suffit de relire, ou de recharger la page"
+
+function identifiantDe(ligne: unknown): unknown {
+  if (ligne === null || typeof ligne !== "object") return undefined
+  const id = (ligne as { id?: unknown }).id
+  return typeof id === "string" || typeof id === "number" ? id : undefined
+}
+
+async function unePasse<T>(
   tranche: (debut: number, fin: number) => PromiseLike<TrancheLue<T>>,
-  taille: number = TAILLE_TRANCHE,
-): Promise<LectureComplete<T>> {
+  taille: number,
+): Promise<{ lecture: LectureComplete<T>; changee: boolean }> {
   const lignes: T[] = []
   let annonce: number | null = null
+  const recus = new Set<unknown>()
+  const changee = () => ({ lecture: { lignes, complete: false, motif: LISTE_CHANGEE_PENDANT_LA_LECTURE }, changee: true })
 
   for (;;) {
     const { data, error, count } = await tranche(lignes.length, lignes.length + taille - 1)
     if (error) {
-      return { lignes, complete: false, motif: `lecture interrompue après ${lignes.length} ${accordDe(lignes.length, 'ligne')} : ${codeDuRefusDeLaTranche(error)}` }
+      return { lecture: { lignes, complete: false, motif: `lecture interrompue après ${lignes.length} ${accordDe(lignes.length, 'ligne')} : ${codeDuRefusDeLaTranche(error)}` }, changee: false }
     }
-    if (count != null) annonce = count
+    if (count != null) {
+      if (annonce != null && count !== annonce) return changee()
+      annonce = count
+    }
     const lot = data ?? []
+    const identifiants = lot.map(identifiantDe).filter((id) => id !== undefined)
+    if (identifiants.some((id) => recus.has(id))) return changee()
+    for (const id of identifiants) recus.add(id)
     lignes.push(...lot)
 
     if (lot.length === 0) break
@@ -4163,12 +4183,21 @@ async function lireTout<T>(
   }
 
   if (annonce == null) {
-    return { lignes, complete: false, motif: `la base n'a pas annoncé de total : ${lignes.length} ${accordDe(lignes.length, 'ligne')} ${accordDe(lignes.length, 'lue')}, sans garantie que ce soit tout` }
+    return { lecture: { lignes, complete: false, motif: `la base n'a pas annoncé de total : ${lignes.length} ${accordDe(lignes.length, 'ligne')} ${accordDe(lignes.length, 'lue')}, sans garantie que ce soit tout` }, changee: false }
   }
   if (lignes.length !== annonce) {
-    return { lignes, complete: false, motif: `${lignes.length} ${accordDe(lignes.length, 'ligne')} ${accordDe(lignes.length, 'lue')} sur ${annonce} ${accordDe(annonce, 'annoncée')}` }
+    return { lecture: { lignes, complete: false, motif: `${lignes.length} ${accordDe(lignes.length, 'ligne')} ${accordDe(lignes.length, 'lue')} sur ${annonce} ${accordDe(annonce, 'annoncée')}` }, changee: false }
   }
-  return { lignes, complete: true, motif: null }
+  return { lecture: { lignes, complete: true, motif: null }, changee: false }
+}
+
+async function lireTout<T>(
+  tranche: (debut: number, fin: number) => PromiseLike<TrancheLue<T>>,
+  taille: number = TAILLE_TRANCHE,
+): Promise<LectureComplete<T>> {
+  const premiere = await unePasse(tranche, taille)
+  if (!premiere.changee) return premiere.lecture
+  return (await unePasse(tranche, taille)).lecture
 }
 // ── FIN PAGINATION ───────────────────────────────────────────────────────────────────────────────
 

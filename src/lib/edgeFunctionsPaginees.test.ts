@@ -190,13 +190,34 @@ function serveur(lignes: number[], plafond: number, options: { compte?: number |
   }
 }
 
-const CAS: { nom: string; fabrique: () => (d: number, f: number) => Promise<TrancheLue<number>> }[] = [
+/**
+ * Un serveur VIVANT (lectures-socle#1, 01/01/2027) : `ecrire` passe avant la tranche de rang `appel`, comme une autre session
+ * entre deux requêtes ; chaque tranche relit la table telle qu'elle est alors. Des lignes `{ id }` quand `avecIdentifiants`,
+ * sinon des nombres (le compte seul juge).
+ */
+function serveurVivant(ids: number[], plafond: number, ecrire: (appel: number, table: number[]) => void, avecIdentifiants = true) {
+  const table = [...ids]
+  let appel = 0
+  return (debut: number, fin: number): Promise<TrancheLue<number | { id: number }>> => {
+    ecrire(appel++, table)
+    table.sort((a, b) => a - b)
+    const tranche = table.slice(debut, Math.min(fin + 1, debut + plafond))
+    return Promise.resolve({ data: avecIdentifiants ? tranche.map((id) => ({ id })) : tranche, error: null, count: table.length })
+  }
+}
+const SEPT = [10, 20, 30, 40, 50, 60, 70]
+
+const CAS: { nom: string; fabrique: () => (d: number, f: number) => Promise<TrancheLue<number | { id: number }>> }[] = [
   { nom: 'le serveur plafonne à 2 alors qu’on demande 500', fabrique: () => serveur([1, 2, 3, 4, 5], 2) },
   { nom: 'table vide, compte annoncé à zéro', fabrique: () => serveur([], 500) },
   { nom: 'aucun compte annoncé — donc INCOMPLÈTE', fabrique: () => serveur([1, 2, 3], 500, { compte: null }) },
   { nom: 'le serveur se tait en annonçant toujours le vrai total', fabrique: () => serveur([1, 2, 3, 4, 5], 2, { muetApres: 2 }) },
   { nom: 'le serveur refuse en cours de route', fabrique: () => serveur([1, 2, 3, 4, 5], 2, { erreurApres: 2 }) },
   { nom: 'une seule tranche suffit', fabrique: () => serveur([1, 2, 3], 500) },
+  { nom: 'une insertion avant la position lue entre deux tranches — relue', fabrique: () => serveurVivant(SEPT, 4, (a, t) => { if (a === 1) t.push(5) }) },
+  { nom: 'une suppression avant la position lue, sans identifiants — relue au compte', fabrique: () => serveurVivant(SEPT, 4, (a, t) => { if (a === 1) t.splice(0, 1) }, false) },
+  { nom: 'un compte inchangé, une ligne déjà reçue qui revient — relue', fabrique: () => serveurVivant(SEPT, 4, (a, t) => { if (a === 1) { t.push(5); t.splice(t.indexOf(70), 1) } }) },
+  { nom: 'une liste qui change encore pendant la relecture — PARTIELLE', fabrique: () => serveurVivant(SEPT, 4, (a, t) => { if (a % 2 === 1) t.push(-a) }) },
 ]
 
 // POURQUOI LA RÉFÉRENCE EXTÉRIEURE EST LA MOITIÉ DU GARDE, MESURÉ PLUTÔT QU'AFFIRMÉ :
@@ -217,13 +238,22 @@ describe.each(['agent-comptable', 'superpdp-sync'])('la copie de lireTout dans %
   // (12/12/2026) ; les copies des Edge Functions, le code seul depuis le 25/12/2026 (règle du lot 4 : leur motif part au modèle ou
   // au journal, jamais le message de la base) — elles gardaient le message. Tout le reste — les lignes, `complete`, le motif jusqu'à « … ligne(s) : »
   // et tout motif qui n'est pas un refus — se compare à l'identique.
-  const sansLaCauseDuRefus = (l: { lignes: number[]; complete: boolean; motif: string | null }) =>
+  const sansLaCauseDuRefus = (l: { lignes: unknown[]; complete: boolean; motif: string | null }) =>
     ({ ...l, motif: l.motif?.replace(/^(lecture interrompue après \d+ lignes? : ).+$/s, '$1<cause>') ?? null })
 
   it.each(CAS)('se comporte comme celle de src/ — $nom', async ({ fabrique }) => {
-    const attendu = await lireTout<number>(fabrique())
-    const obtenu = await copie<number>(fabrique())
+    const attendu = await lireTout<number | { id: number }>(fabrique())
+    const obtenu = await copie<number | { id: number }>(fabrique())
     expect(sansLaCauseDuRefus(obtenu)).toEqual(sansLaCauseDuRefus(attendu))
+  })
+
+  it('relit une liste changée entre deux tranches, et dit PARTIELLE celle qui change encore (lectures-socle#1)', async () => {
+    // La comparaison à src/ ne suffit pas seule : deux copies fausses de la même façon s'y égaleraient. Le verdict, écrit ici.
+    const [insertion, encore] = [CAS[6], CAS[9]]
+    const relue = await copie<number | { id: number }>(insertion.fabrique())
+    expect([relue.complete, relue.lignes]).toEqual([true, [5, 10, 20, 30, 40, 50, 60, 70].map((id) => ({ id }))])
+    const partielle = await copie<number | { id: number }>(encore.fabrique())
+    expect([partielle.complete, partielle.motif]).toEqual([false, 'la liste a changé pendant la lecture, et encore pendant sa relecture : il suffit de relire, ou de recharger la page'])
   })
 
   it('la seule divergence est la cause d’un refus : la copie dit le code seul, jamais le message, src/ le code dans sa phrase', async () => {
