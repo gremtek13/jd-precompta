@@ -259,6 +259,16 @@ export function phraseDuSoldeAuJourDeLImport(r: Pick<SoldesAuJourDeLImport, 'ram
   return null
 }
 
+// La phrase de `phraseDesSoldes` pour les soldes du contrôle d'un import. Les deux soldes datés après aujourd'hui sont écartés du
+// contrôle, pas manquants : `phraseDuSoldeAuJourDeLImport` en dit la raison, et « Aucune ligne de solde reconnue » la
+// contredirait (diff-11#1, diff-22#1).
+export function phraseDesSoldesDuControle(r: {
+  soldesDuControle: readonly unknown[]; soldesAuJour: Pick<SoldesAuJourDeLImport, 'sansControle'>
+}): string | null {
+  if (r.soldesAuJour.sansControle) return null
+  return phraseDesSoldes(r.soldesDuControle.length)
+}
+
 function centimes(n: number): number {
   return Math.round(n * 100)
 }

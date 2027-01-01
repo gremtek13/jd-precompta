@@ -7717,6 +7717,26 @@ describe('Relecture — import d’un relevé CSV', () => {
     await act(async () => { bouton.click() })
     expect(controles()).toEqual([expect.objectContaining({ coherent: true, periode_debut: '2025-03-01', periode_fin: jour })])
   })
+  // diff-11#1, diff-22#1 : les deux soldes datés à venir (2069) ; la phrase du jour de l'import dit pourquoi rien ne se contrôle,
+  // et « Aucune ligne de solde reconnue » ne se dit ni dans l'aperçu ni après l'import, les deux lignes l'étant.
+  it('ne dit pas « Aucune ligne de solde reconnue » de deux soldes datés après aujourd’hui', async () => {
+    reinitialiser()
+    faux.lignes = []
+    rendre()
+    const bouton = await deposer([
+      'Date;Libellé;Montant',
+      '01/03/2025;PRLV SEPA ORANGE;-40,00',
+      '01/12/2069;SOLDE AU 30/11/2069;1 000,00',
+      '31/12/2069;SOLDE AU 31/12/2069;960,00',
+    ].join('\n'), 1) as HTMLButtonElement
+    expect(screen.getByTestId('solde-au-jour-de-l-import').textContent).toMatch(/^Les deux soldes du fichier sont datés après aujourd’hui/)
+    expect(screen.queryByText(/Aucune ligne de solde reconnue/)).toBeNull()
+    await act(async () => { bouton.click() })
+    expect(insere().map((l) => l.libelle)).toEqual(['PRLV SEPA ORANGE'])
+    expect(controles()).toEqual([])
+    expect(alertes.join('\n')).toMatch(/2 lignes de solde écartées/)
+    expect(alertes.join('\n')).not.toMatch(/Aucune ligne de solde reconnue/)
+  })
   it('dit, avant et après l’import, un relevé qui n’a pas exactement deux soldes', async () => {
     reinitialiser()
     faux.lignes = []
