@@ -3410,7 +3410,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       {/* Les paiements de l'assurance maladie (NOE4) : une section à part, sous son drapeau, sur la lecture de l'onglet ; sous
           les imports, l'association au relevé (NOE5b) : ses contrôles et le lot des concordances. Elle ne touche ni au
           classement des crédits ni au rapprochement des pièces. */}
-      {estOuvert('assurance_maladie', modulesOuverts) && <PaiementsAssuranceMaladie espace="cabinet" dossierId={dossierId} codeNaf={codeNaf} partagee={paiementsAssuranceMaladie}>
+      {estOuvert('assurance_maladie', modulesOuverts) && <PaiementsAssuranceMaladie espace="cabinet" dossierId={dossierId} codeNaf={codeNaf} anneesValidees={anneesValidees} partagee={paiementsAssuranceMaladie}>
         <AssociationDansLaSection
           rapprochement={rapprochementAssuranceMaladie} occupe={ecritureDuReleveEnCours}
           erreur={erreurAssuranceMaladie} message={messageAssuranceMaladie} onAssocierLeLot={associerAssuranceMaladie}

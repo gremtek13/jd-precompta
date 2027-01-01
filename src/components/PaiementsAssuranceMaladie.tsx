@@ -12,12 +12,12 @@ import {
   type EncodageDuFichier, type Separateur,
 } from '../lib/contactsImportFichier'
 import {
-  PAIEMENTS_ASSURANCE_MALADIE_PREVUS, aLaFormeDUnEnTete, confrontationAuxPaiementsEnBase, genresDesColonnes, importAEnvoyer, lireLesPaiements,
+  PAIEMENTS_ASSURANCE_MALADIE_PREVUS, REFUS_DE_LA_FONCTION, aLaFormeDUnEnTete, confrontationAuxPaiementsEnBase, genresDesColonnes, importAEnvoyer, lireLesPaiements,
   refusAvantLEnvoi, refusDeLImport, refusDuReglage, type ImportAEnvoyer,
 } from '../lib/paiementsAssuranceMaladie'
 import {
   EXPLICATION_DES_REJETS_NON_DITS, FICHIER_ILLISIBLE_DIT, FICHIER_SANS_LIGNE_DIT, LIBELLES_DES_PARTS, PRESENTATION_AU_CABINET, REJETS_NON_DITS_COURT, rejetsDuTableauDits, PRESENTATION_AU_CLIENT, RAPPEL_AU_CABINET, SANS_LA_CASE_BANQUE, USAGES, VIDE_DIT,
-  confirmationDeLImport, confirmationDuRetrait, ecartsDits, genreDit, montantDit, organismeDuPaiementDit, phraseApresLImport,
+  confirmationDeLImport, confirmationDuRetrait, ecartsDits, importsDansUnExerciceValide, genreDit, montantDit, organismeDuPaiementDit, phraseApresLImport,
   refusDeLaTailleDesPaiements, reglageChoisi, reglageVide, rejetsDits, totalDesPaiements, type ReglageDUnePartALEcran,
   type UsageDUneColonne, PREMIERE_LIGNE_SANS_EN_TETE,
 } from '../lib/paiementsAssuranceMaladieVue'
@@ -77,9 +77,12 @@ function refusDuGesteDImport(erreur: unknown, geste: 'import' | 'retrait', espac
   return estUneCoupureDuReseau(erreur) ? gesteDImportCoupe(geste, espace) : pourLEspace(espace, messageErreur(erreur, repli))
 }
 
-export default function PaiementsAssuranceMaladie({ espace, dossierId, codeNaf, partagee, children }: {
+export default function PaiementsAssuranceMaladie({ espace, dossierId, codeNaf, anneesValidees, partagee, children }: {
   espace: EspaceVentes
   dossierId: string
+  /** Les exercices validés du dossier, que le cabinet lit : un import qui y tombe ne s'offre plus au retrait, la raison dite
+   *  avant le clic (scen-noemie-annee#2). Nul chez le client, qui ne les lit pas : la base tranche. */
+  anneesValidees: readonly number[] | null
   /** `dossiers.code_naf` tel que l'écran l'a lu : `undefined` tant qu'il ne l'est pas, `null` quand le dossier n'en a pas. */
   codeNaf: string | null | undefined
   /** La lecture que l'écran qui monte la section tient déjà ; absente, la section lit elle-même. */
@@ -89,19 +92,26 @@ export default function PaiementsAssuranceMaladie({ espace, dossierId, codeNaf, 
 }) {
   if (!PAIEMENTS_ASSURANCE_MALADIE_PREVUS) return null
   if (partagee) {
-    return <SectionSelonLaRegle key={dossierId} espace={espace} dossierId={dossierId} codeNaf={codeNaf} lecture={partagee}>{children}</SectionSelonLaRegle>
+    return (
+      <SectionSelonLaRegle key={dossierId} espace={espace} dossierId={dossierId} codeNaf={codeNaf} anneesValidees={anneesValidees} lecture={partagee}>
+        {children}
+      </SectionSelonLaRegle>
+    )
   }
-  return <SectionAutonome key={dossierId} espace={espace} dossierId={dossierId} codeNaf={codeNaf} />
+  return <SectionAutonome key={dossierId} espace={espace} dossierId={dossierId} codeNaf={codeNaf} anneesValidees={anneesValidees} />
 }
 
-function SectionAutonome({ espace, dossierId, codeNaf }: { espace: EspaceVentes; dossierId: string; codeNaf: string | null | undefined }) {
+function SectionAutonome({ espace, dossierId, codeNaf, anneesValidees }: {
+  espace: EspaceVentes; dossierId: string; codeNaf: string | null | undefined; anneesValidees: readonly number[] | null
+}) {
   const lecture = useLesPaiementsAssuranceMaladie(dossierId, espace)
-  return <SectionSelonLaRegle espace={espace} dossierId={dossierId} codeNaf={codeNaf} lecture={lecture} />
+  return <SectionSelonLaRegle espace={espace} dossierId={dossierId} codeNaf={codeNaf} anneesValidees={anneesValidees} lecture={lecture} />
 }
 
 /** La règle de lib/sectionAssuranceMaladie.ts, sur le code et sur les imports lus : hors d'elle, rien ne se montre. */
-function SectionSelonLaRegle({ espace, dossierId, codeNaf, lecture, children }: {
-  espace: EspaceVentes; dossierId: string; codeNaf: string | null | undefined; lecture: LecturePartagee; children?: ReactNode
+function SectionSelonLaRegle({ espace, dossierId, codeNaf, anneesValidees, lecture, children }: {
+  espace: EspaceVentes; dossierId: string; codeNaf: string | null | undefined; anneesValidees: readonly number[] | null
+  lecture: LecturePartagee; children?: ReactNode
 }) {
   // Un import PROUVÉ pour ce dossier se retient (noemie-ecran#1, relecture adverse du 26/12/2026) : sur un dossier que ses seuls
   // imports rendent éligible, une relecture refusée ou partielle après un geste coupé ne prouvait plus rien, et la section se
@@ -113,11 +123,11 @@ function SectionSelonLaRegle({ espace, dossierId, codeNaf, lecture, children }: 
   if (imports === 'aucun' && prouvePour !== null) setProuvePour(null)
   const retenus = imports === 'inconnu' && prouvePour === dossierId ? 'au-moins-un' : imports
   if (!sectionAssuranceMaladie(codeNaf, retenus).offerte) return null
-  return <Section espace={espace} dossierId={dossierId} lecture={lecture}>{children}</Section>
+  return <Section espace={espace} dossierId={dossierId} anneesValidees={anneesValidees} lecture={lecture}>{children}</Section>
 }
 
-function Section({ espace, dossierId, lecture, children }: {
-  espace: EspaceVentes; dossierId: string; lecture: LecturePartagee; children?: ReactNode
+function Section({ espace, dossierId, anneesValidees, lecture, children }: {
+  espace: EspaceVentes; dossierId: string; anneesValidees: readonly number[] | null; lecture: LecturePartagee; children?: ReactNode
 }) {
   const client = espace === 'client'
   const [fenetre, setFenetre] = useState(false)
@@ -134,6 +144,8 @@ function Section({ espace, dossierId, lecture, children }: {
     && (lu.remplacements === null || lu.remplacements.complete) ? lu : null
   // Les imports dont un paiement est associé à un crédit : leur retrait se refuse, et se dit avant le clic.
   const associes = entier ? importsAssocies(entier.paiements.lignes, entier.associations) : null
+  // Les imports qu'un exercice validé retient (scen-noemie-annee#2) : côté cabinet, « Retirer » s'y refuse avant le clic.
+  const figes = entier ? importsDansUnExerciceValide(entier.paiements.lignes, anneesValidees) : new Set<string>()
   // Les paiements associés à un crédit (NOE4R-Q2) : une journée qui en porte un ne se remplace pas, et se dit avant le clic.
   // Mémoïsé sur la lecture : un Set neuf à chaque rendu referait tout l'aperçu de la fenêtre d'import.
   const lignesAssociees = entier?.associations?.lignes
@@ -268,7 +280,7 @@ function Section({ espace, dossierId, lecture, children }: {
               </div>
               <ListeDesImports
                 espace={espace} imports={entier.imports.lignes} paiements={entier.paiements.lignes} enCours={enCours}
-                associes={associes ?? new Set()} remplacements={entier.remplacements?.lignes ?? []}
+                associes={associes ?? new Set()} figes={figes} remplacements={entier.remplacements?.lignes ?? []}
                 aRetirer={aRetirer} onDemanderRetrait={setARetirer} onRetirer={(id) => { void retirer(id) }}
               />
               {children}
@@ -290,13 +302,15 @@ function Section({ espace, dossierId, lecture, children }: {
   )
 }
 
-function ListeDesImports({ espace, imports, paiements, enCours, associes, remplacements, aRetirer, onDemanderRetrait, onRetirer }: {
+function ListeDesImports({ espace, imports, paiements, enCours, associes, figes, remplacements, aRetirer, onDemanderRetrait, onRetirer }: {
   espace: EspaceVentes
   imports: readonly ImportAssuranceMaladie[]
   paiements: readonly PaiementAssuranceMaladie[]
   enCours: boolean
   /** Les imports dont un paiement est associé à un crédit du relevé : « Retirer » s'y refuse, avant le clic. */
   associes: ReadonlySet<string>
+  /** Les imports dont un paiement tombe dans un exercice validé (côté cabinet seul) : « Retirer » s'y refuse, avant le clic. */
+  figes: ReadonlySet<string>
   /** La trace des remplacements (NOE4R-Q2), lue en entier ; vide sous son drapeau baissé. */
   remplacements: readonly RemplacementAssuranceMaladie[]
   aRetirer: string | null
@@ -305,11 +319,12 @@ function ListeDesImports({ espace, imports, paiements, enCours, associes, rempla
 }) {
   if (imports.length === 0) return <p className="muted" style={{ margin: 0 }}>{VIDE_DIT[espace]}</p>
   const recents = [...imports].reverse()
-  const enConfirmation = recents.find((i) => i.id === aRetirer && !associes.has(i.id)) ?? null
+  const enConfirmation = recents.find((i) => i.id === aRetirer && !associes.has(i.id) && !figes.has(i.id)) ?? null
   const remplaceesParJournee = journeesRemplacees(remplacements)
   // Les cellules restent courtes ; ce qu'elles abrègent se dit une fois, sous le tableau (le banc de la démonstration).
   const rejetsNonDits = recents.some((i) => rejetsDuTableauDits({ nombre: i.nombre_de_rejets, montant_centimes: i.montant_rejete_centimes }) === null)
   const unAssocie = recents.some((i) => associes.has(i.id))
+  const unFige = recents.some((i) => figes.has(i.id) && !associes.has(i.id))
   return (
     <>
       <h4 style={{ marginBottom: 6 }}>Les imports</h4>
@@ -332,6 +347,8 @@ function ListeDesImports({ espace, imports, paiements, enCours, associes, rempla
                   <td data-libelle="">
                     {associes.has(i.id) ? (
                       <span className="muted" title={refusDuRetraitDImportDit(espace)}>Associé au relevé</span>
+                    ) : figes.has(i.id) ? (
+                      <span className="muted" title={REFUS_DE_LA_FONCTION.retraitExerciceValide}>Exercice validé</span>
                     ) : (
                       <button type="button" className="btn btn-outline btn-sm" disabled={enCours} onClick={() => onDemanderRetrait(i.id)}>
                         Retirer
@@ -346,6 +363,7 @@ function ListeDesImports({ espace, imports, paiements, enCours, associes, rempla
       </div>
       {rejetsNonDits && <p className="muted" style={{ margin: '6px 0 0', fontSize: '0.85rem' }}>{EXPLICATION_DES_REJETS_NON_DITS}</p>}
       {unAssocie && <p className="muted" style={{ margin: '6px 0 0', fontSize: '0.85rem' }}>{`Associé au relevé. ${refusDuRetraitDImportDit(espace)}`}</p>}
+      {unFige && <p className="muted" style={{ margin: '6px 0 0', fontSize: '0.85rem' }}>{`Exercice validé. ${REFUS_DE_LA_FONCTION.retraitExerciceValide}`}</p>}
       {enConfirmation && (
         <div role="alert" style={{ marginTop: 10 }}>
           <p style={{ marginTop: 0 }}>
