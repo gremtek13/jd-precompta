@@ -209,6 +209,20 @@ describe('le refus du module se dit AVANT le clic, sur la saisie telle qu’elle
     expect(bouton).toHaveProperty('disabled', false)
   })
 
+  // numerotation#1 (relecture adverse du 01/01/2027) : la carte disait « écrivez un motif » sur des champs vides, comme si un motif
+  // suffisait, alors que la série continuée par l'application ne se confirme plus.
+  it('une série déjà continuée dit d’emblée que la fin ne se confirme plus, jamais « un motif »', async () => {
+    appels.lire.mockReset().mockResolvedValue(lecture({ valides: 1 }))
+    monter()
+    const bouton = await screen.findByRole('button', { name: 'Confirmer la fin' })
+    const deja = 'L\'application a déjà continué la série du modèle F{AAAA}-{N:4} (2026) : la fin de sa suite reprise ne se confirme plus.'
+    expect(screen.getByText(deja)).toBeTruthy()
+    expect(screen.queryByText('Le cabinet écrit ce qui fonde son geste : un motif de 1 000 caractères au plus.')).toBeNull()
+    fireEvent.change(screen.getAllByLabelText('Motif (ce qui fonde le geste)')[0], { target: { value: 'Relevé de l’ancien logiciel' } })
+    expect(screen.getByText(deja)).toBeTruthy()
+    expect(bouton).toHaveProperty('disabled', true)
+  })
+
   it('lever des trous : seul un numéro qui manque se lève', async () => {
     monter()
     const bouton = await screen.findByRole('button', { name: 'Lever ces trous' })

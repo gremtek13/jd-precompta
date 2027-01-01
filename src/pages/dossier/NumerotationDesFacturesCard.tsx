@@ -4,9 +4,10 @@ import { useAnnee } from '../../context/AnneeContext'
 import { useAuth } from '../../context/AuthContext'
 import { CARTE_DE_LA_NUMEROTATION_OFFERTE, NUMEROTATION_CONTINUE_PREVUE, numeroDuModele } from '../../lib/numerotationContinue'
 import {
-  EMPLACEMENTS, carteDesSeries, confirmationDeLaFin, confirmationDeLaPose, confirmationDesTrous, jugerLaFin, jugerLaPose,
+  EMPLACEMENTS, REFUS_DU_GESTE, carteDesSeries, confirmationDeLaFin, confirmationDeLaPose, confirmationDesTrous, jugerLaFin, jugerLaPose,
   jugerLesTrous, titreDEmplacement, type SerieAffichee,
 } from '../../lib/numerotationContinueCarte'
+import { libelleDeSerie } from '../../lib/numerotationContinue'
 import {
   confirmerLaFin, leverLesTrous, lireLaNumerotation, poserLeModele, type Issue, type LectureDeLaNumerotation,
 } from '../../lib/numerotationContinueLecture'
@@ -82,6 +83,12 @@ function CarteDeLaNumerotation({ dossierId }: { dossierId: string }) {
     ? jugerLaPose(dossierId, emplacement, { modele, annuel, depuis: depuisSaisi ?? String(annee), premier: premierPose }, lecture.modeles)
     : null
   const fin = serieLue && annee !== null ? jugerLaFin(dossierId, annee, serieLue, { dernier: finDernier, motif: finMotif }) : null
+  // Ce que la carte DIT du refus de la fin : une série que l'application a déjà continuée ne se confirme plus, quel que soit le motif —
+  // `jugerLaFin`, dans l'ordre de la base, juge le motif d'abord, et la carte disait « écrivez un motif » sur des champs vides
+  // (numerotation#1, relecture adverse du 01/01/2027). Le bouton reste grisé sous le refus du module.
+  const refusDitDeLaFin = serieLue && annee !== null && serieLue.valides > 0
+    ? REFUS_DU_GESTE.dejaContinuee(libelleDeSerie(serieLue.modele, serieLue.annuel, annee))
+    : fin?.refus ?? null
   const trous = serieLue && annee !== null
     ? jugerLesTrous(dossierId, annee, serieLue, { premier: trousPremier, dernier: trousDernier, motif: trousMotif })
     : null
@@ -227,8 +234,8 @@ function CarteDeLaNumerotation({ dossierId }: { dossierId: string }) {
                   <textarea id="numerotation-fin-motif" rows={2} value={finMotif} disabled={enCours}
                     onChange={(e) => setFinMotif(e.target.value)} />
                 </div>
-                {fin.refus !== null && (finDernier !== '' || finMotif !== '' || serieLue.valides > 0) && (
-                  <p className="muted" role="status">{fin.refus}</p>
+                {refusDitDeLaFin !== null && (finDernier !== '' || finMotif !== '' || serieLue.valides > 0) && (
+                  <p className="muted" role="status">{refusDitDeLaFin}</p>
                 )}
                 <button type="button" className="btn btn-outline btn-sm" disabled={enCours || fin.refus !== null}
                   onClick={confirmerLaFinDeLaSerie}>
