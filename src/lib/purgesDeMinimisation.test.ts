@@ -67,6 +67,14 @@ describe('les purges de minimisation (RGPD5-Q1, RGPD5-Q2)', () => {
     expect((await lireLaPurgeable(leve, 'empreintes', 'd', true)).etat).toBe('illisible')
   })
 
+  it('le compte nul des empreintes ne nie pas un import déjà purgé (purges#2)', () => {
+    // La base ne compte qu'un import qui porte ENCORE ses empreintes : un import purgé, aux années validées depuis plus
+    // d'un an, sort du compte. La phrase ne dit donc que ce que le compte établit.
+    const phrase = phraseDuCompte('empreintes', 0)
+    expect(phrase).toContain('qui porte encore ses empreintes')
+    expect(phrase).not.toContain('aucun import n’a toutes ses années validées')
+  })
+
   it('les phrases : le compte, zéro compris, et l’issue — ce que la base a retiré, ou son refus', () => {
     expect(phraseDuCompte('empreintes', 0)).toMatch(/^Aucune empreinte/)
     expect(phraseDuCompte('empreintes', 3)).toContain('3 empreintes')
