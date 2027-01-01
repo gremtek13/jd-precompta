@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 // PAS envoyé quand il n'y a rien à archiver.
 const reponses = {
   select: { data: [] as { piece_id: string }[] | null, error: null as { message: string; code?: string } | null },
-  single: { data: null as { texte: string } | null },
+  single: { data: null as { texte: string } | null, error: null as { message: string; code: string } | null },
   upsert: { error: null as { message: string } | null },
   supprime: { error: null as { message: string } | null },
   // Plafond du serveur et total annoncé — voir lib/lectureComplete.ts.
@@ -70,7 +70,7 @@ beforeEach(() => {
   upsert = null
   onConflict = undefined
   reponses.select = { data: [], error: null }
-  reponses.single = { data: null }
+  reponses.single = { data: null, error: null }
   reponses.upsert = { error: null }
   reponses.plafond = null
   reponses.compteAnnonce = null
@@ -212,15 +212,24 @@ describe('lecture', () => {
   })
 
   it('rend le texte d’une pièce', () => {
-    reponses.single = { data: { texte: 'FOUR MICRO-ONDES' } }
-    return texteOcrDeLaPiece('p1').then((t) => { expect(t).toBe('FOUR MICRO-ONDES') })
+    reponses.single = { data: { texte: 'FOUR MICRO-ONDES' }, error: null }
+    return texteOcrDeLaPiece('p1').then((t) => { expect(t).toEqual({ texte: 'FOUR MICRO-ONDES', erreur: null }) })
   })
 
   it('rend null pour une pièce déposée avant qu’on conserve le texte', () => {
     // Cas normal, pas une anomalie : l'écran ne doit pas proposer « texte lu » sur ces pièces tant
     // qu'elles n'ont pas été relues.
-    reponses.single = { data: null }
-    return texteOcrDeLaPiece('p1').then((t) => { expect(t).toBeNull() })
+    reponses.single = { data: null, error: null }
+    return texteOcrDeLaPiece('p1').then((t) => { expect(t).toEqual({ texte: null, erreur: null }) })
+  })
+
+  it('texteOcrDeLaPiece rend l’erreur d’une lecture refusée (purges#1)', () => {
+    // Un refus n'est pas une absence : l'écran qui confondait les deux restait sur « Chargement… ».
+    reponses.single = { data: null, error: { message: 'permission denied for table piece_textes_ocr', code: '42501' } }
+    return texteOcrDeLaPiece('p1').then((t) => {
+      expect(t.texte).toBeNull()
+      expect(t.erreur).not.toBeNull()
+    })
   })
 })
 

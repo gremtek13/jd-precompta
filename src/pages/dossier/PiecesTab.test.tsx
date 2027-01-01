@@ -45,6 +45,8 @@ const faux = vi.hoisted(() => ({
   // Les pièces dont le texte OCR est en base, et l'échec éventuel de cette lecture.
   avecTexte: new Set<string>(),
   erreurPresence: null as string | null,
+  // Ce que rend la lecture du texte d'UNE pièce (« ▸ texte lu ») : son texte, ou l'échec de la lecture (purges#1).
+  lectureTexte: { texte: null, erreur: null } as { texte: string | null; erreur: string | null },
   // Les fichiers retirés du stockage, appel par appel.
   retraits: [] as string[][],
   // Les pièces dont la suppression ne touche AUCUNE ligne sans lever d'erreur — ce que rend PostgREST quand la
@@ -310,7 +312,7 @@ vi.mock('./AdresseReceptionModal', () => ({
 // facturés). Une doublure qui invente ses champs fait planter l'écran avant le premier test.
 vi.mock('../../lib/texteOcr', () => ({
   piecesAvecTexteOcr: async () => ({ avecTexte: faux.avecTexte, erreur: faux.erreurPresence }),
-  texteOcrDeLaPiece: async () => null,
+  texteOcrDeLaPiece: async () => faux.lectureTexte,
   // La fiche « hors de France » d'une pièce d'achat relit son texte, et le passe par ce filtre (aucun texte ici).
   texteOcrExploitable: (texte: string | null | undefined) => texte?.trim() || null,
 }))
@@ -347,6 +349,7 @@ function poser(pieces: unknown[], commentaires: PieceCommentaire[] = []) {
   faux.retenueMaj = null
   faux.avecTexte = new Set()
   faux.erreurPresence = null
+  faux.lectureTexte = { texte: null, erreur: null }
   faux.retraits = []
   faux.sansEffet = new Set()
   faux.refusMaj = null
@@ -744,6 +747,28 @@ describe('PiecesTab — la fiche d’une pièce dans le panneau de droite', () =
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: '▾ texte lu' })) })
     expect(screen.queryByText('Texte lu sur le document')).toBeNull()
     expect(screen.getByRole('button', { name: '▸ texte lu' })).toBeTruthy()
+  })
+
+  it('le texte lu dont la lecture échoue le dit, sans rester en chargement (purges#1)', async () => {
+    poser(trois())
+    faux.avecTexte = new Set(['p1'])
+    faux.lectureTexte = { texte: null, erreur: 'Accès refusé.' }
+    monter('toutes')
+    const deplier = await screen.findByRole('button', { name: '▸ texte lu' })
+    await act(async () => { fireEvent.click(deplier) })
+    await waitFor(() => expect(screen.getByText(/Le texte lu n’a pas pu être relu : Accès refusé\./)).toBeTruthy())
+    expect(screen.queryByText('Chargement…')).toBeNull()
+  })
+
+  it('le texte lu absent de la base le dit, sans rester en chargement (purges#1)', async () => {
+    poser(trois())
+    faux.avecTexte = new Set(['p1'])
+    faux.lectureTexte = { texte: null, erreur: null }
+    monter('toutes')
+    const deplier = await screen.findByRole('button', { name: '▸ texte lu' })
+    await act(async () => { fireEvent.click(deplier) })
+    await waitFor(() => expect(screen.getByText('Aucun texte lu n’est gardé pour cette pièce.')).toBeTruthy())
+    expect(screen.queryByText('Chargement…')).toBeNull()
   })
 
   it('une pièce validée dans sa fiche le dit sur sa ligne', async () => {

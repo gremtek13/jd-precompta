@@ -265,7 +265,9 @@ export default function PiecesTab({
   const [doublonsTexte, setDoublonsTexte] = useState<DoublonDeTexte[]>([])
   // Le texte de la pièce dépliée, chargé à la demande. Une seule à la fois : c'est une consultation
   // ponctuelle pour lever un doute, pas une colonne du tableau.
-  const [ocrOuvert, setOcrOuvert] = useState<{ pieceId: string; texte: string | null } | null>(null)
+  // Trois états de la ligne ouverte (purges#1) : en cours (`lu` faux), lue (le texte, ou son absence), ou l'échec dit —
+  // un refus confondu avec le chargement laissait « Chargement… » pour toujours.
+  const [ocrOuvert, setOcrOuvert] = useState<TexteLuOuvert | null>(null)
   // CE QU'UN EXERCICE VALIDÉ A FIGÉ (lib/validationExercice.ts) : pièce → exercice de sa première écriture validée.
   // Une telle pièce ne change plus que dans ses notes et son sous-dossier, et ne se supprime plus — la base le refuse
   // (`garder_piece_validee`). Lue ici pour que la fiche, la suppression et les lots le disent AVANT. Son drapeau est
@@ -843,9 +845,9 @@ export default function PiecesTab({
     if (ocrOuvert?.pieceId === pieceId) { setOcrOuvert(null); return }
     // Affiché tout de suite en « chargement », sinon un document de plusieurs pages laisse la ligne
     // muette assez longtemps pour qu'on reclique.
-    setOcrOuvert({ pieceId, texte: null })
-    const texte = await texteOcrDeLaPiece(pieceId)
-    setOcrOuvert((actuel) => (actuel?.pieceId === pieceId ? { pieceId, texte } : actuel))
+    setOcrOuvert({ pieceId, lu: false, texte: null, erreur: null })
+    const { texte, erreur } = await texteOcrDeLaPiece(pieceId)
+    setOcrOuvert((actuel) => (actuel?.pieceId === pieceId ? { pieceId, lu: true, texte, erreur } : actuel))
   }
 
   // Catégorie suggérée pour une pièce pas encore catégorisée, d'après son tiers — règle du dossier ou
@@ -1677,6 +1679,9 @@ export default function PiecesTab({
 
 const AUCUN_COMMENTAIRE: PieceCommentaire[] = []
 
+/** Le texte lu d'une ligne dépliée : en cours (`lu` faux), lu (le texte, ou null s'il n'est pas gardé), ou l'échec dit. */
+interface TexteLuOuvert { pieceId: string; lu: boolean; texte: string | null; erreur: string | null }
+
 /** Les gestes d'une ligne de Justificatifs : ceux du dernier rendu de l'onglet, sous une identité stable. */
 interface GestesDUneLigne {
   ouvrir: (p: Piece) => void
@@ -1699,7 +1704,7 @@ const LigneDePiece = memo(function LigneDePiece({
   ouverte: boolean
   cochee: boolean
   /** Le texte lu, déplié sous la ligne ; nul replié. */
-  texteOuvert: { texte: string | null } | null
+  texteOuvert: TexteLuOuvert | null
   avecTexteLu: boolean
   fil: PieceCommentaire[]
   /** Le libellé de sa catégorie, nul sans catégorie ; et celui de la catégorie suggérée, nul sans suggestion. */
@@ -1923,9 +1928,13 @@ const LigneDePiece = memo(function LigneDePiece({
                   qui a servi à remplir les champs ci-dessus.
                 </span>
               </div>
-              {texteOuvert.texte === null
+              {!texteOuvert.lu
                 ? <p className="muted" style={{ margin: 0 }}>Chargement…</p>
-                : <pre className="texte-lu-corps">{texteOuvert.texte}</pre>}
+                : texteOuvert.erreur !== null
+                  ? <p className="error-text" style={{ margin: 0 }}>Le texte lu n’a pas pu être relu : {texteOuvert.erreur}</p>
+                  : texteOuvert.texte === null
+                    ? <p className="muted" style={{ margin: 0 }}>Aucun texte lu n’est gardé pour cette pièce.</p>
+                    : <pre className="texte-lu-corps">{texteOuvert.texte}</pre>}
             </div>
           </td>
         </tr>
