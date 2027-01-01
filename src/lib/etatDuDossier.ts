@@ -14,6 +14,7 @@
 import type { ReponseDeLaBase } from './couvertureReleve'
 import { anneeDe, formatDate, moisDe } from './format'
 import { messageErreur } from './messageErreur'
+import { exerciceReclame } from './premiereAnneeTenue'
 
 export const ETAT_DU_DOSSIER_EXPORTE: boolean = true
 
@@ -135,4 +136,22 @@ export function phraseDeLExerciceAuJour(e: EtatDUnExercice, jour: string): strin
 /** La pastille d'un exercice au jour donné : neutre pour l'exercice qui commence, rien n'en étant encore attendu. */
 export function statutDeLExerciceAuJour(e: EtatDUnExercice, jour: string): 'warning' | 'neutral' | 'ok' {
   return exerciceQuiCommence(e, jour) ? 'neutral' : statutDeLExercice(e)
+}
+
+// LA PREMIÈRE ANNÉE TENUE (etat-du-dossier#1, 01/01/2027). La base rend toujours l'année du jour et la précédente, sans lire
+// `dossiers.premiere_annee_tenue` : un praticien dont le cabinet tient le dossier depuis 2027 lisait « Ton cabinet attend encore
+// tes pièces de 2026 », pastille orange, au-dessus de tuiles qui, elles, suivent la première année tenue et ne réclament rien de
+// 2026. La règle de NEUF3Q3-Q1 (A) (décision du cabinet du 03/12/2026, « les écrans du client suivent la première année tenue ») :
+// la carte ne montre pas un exercice « pièces attendues » d'avant elle. Elle ne fait que retirer une demande : un exercice validé,
+// en révision ou en cours reste montré ; une première année non dite (nulle : colonne non lue, lecture ratée, autre société) montre
+// tout, comme hier — le sens sûr. La phase lue n'est pas changée.
+
+/** Les exercices que la carte montre, dans l'ordre de la base : sans un exercice « pièces attendues » d'avant la première année. */
+export function exercicesMontres(exercices: readonly EtatDUnExercice[], premiereAnneeTenue: number | null): EtatDUnExercice[] {
+  return exercices.filter((e) => e.phase !== 'pieces_attendues' || exerciceReclame(e.annee, premiereAnneeTenue))
+}
+
+/** Plus aucun exercice à montrer (une première année à venir, posée en décembre) : jamais une liste vide, la phrase qui la nomme. */
+export function phraseSansExerciceMontre(premiereAnneeTenue: number): string {
+  return `Ton cabinet tient ton dossier à partir de ${premiereAnneeTenue} : rien à lui envoyer pour l’instant.`
 }

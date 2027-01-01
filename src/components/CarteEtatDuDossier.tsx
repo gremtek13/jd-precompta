@@ -4,7 +4,8 @@
 // exercice. Rien ne s'écrit d'ici.
 import Widget from './widgets/Widget'
 import {
-  ETAT_DU_DOSSIER_EXPORTE, phraseDeLExerciceAuJour, SI_LA_LECTURE_MANQUE, statutDeLExercice, statutDeLExerciceAuJour, TITRE_DE_LA_CARTE,
+  ETAT_DU_DOSSIER_EXPORTE, exercicesMontres, phraseDeLExerciceAuJour, phraseSansExerciceMontre, SI_LA_LECTURE_MANQUE, statutDeLExercice,
+  statutDeLExerciceAuJour, TITRE_DE_LA_CARTE,
 } from '../lib/etatDuDossier'
 import { useJourDeParis } from '../lib/jourDeParis'
 import { useEtatDuDossier } from '../lib/etatDuDossierLecture'
@@ -14,7 +15,9 @@ const CLASSE_DE_LA_PASTILLE: Record<ReturnType<typeof statutDeLExercice>, string
   warning: 'check-attention', ok: '', neutral: 'check-neutre',
 }
 
-export default function CarteEtatDuDossier({ dossierId }: { dossierId: string | null }) {
+// `premiereAnneeTenue` : celle du dossier AFFICHÉ, que l'accueil lit déjà (nulle sur une lecture ratée ou une autre société) ;
+// obligatoire, pour qu'aucun montage n'oublie la règle de NEUF3Q3-Q1 (A) (lib/etatDuDossier.ts, `exercicesMontres`).
+export default function CarteEtatDuDossier({ dossierId, premiereAnneeTenue }: { dossierId: string | null; premiereAnneeTenue: number | null }) {
   const lecture = useEtatDuDossier(dossierId)
   // Le jour de Paris, relu à minuit et au retour sur l'onglet : l'exercice qui commence se dit jusqu'au 31 janvier inclus.
   const jour = useJourDeParis()
@@ -24,9 +27,11 @@ export default function CarteEtatDuDossier({ dossierId }: { dossierId: string | 
   }
   return (
     <Widget className="span-5" titre={TITRE_DE_LA_CARTE} sousTitre={lecture.complete ? 'Où en est chaque exercice.' : undefined}>
-      {lecture.complete ? (
+      {lecture.complete && premiereAnneeTenue !== null && exercicesMontres(lecture.exercices, premiereAnneeTenue).length === 0 ? (
+        <p className="check-ligne-detail">{phraseSansExerciceMontre(premiereAnneeTenue)}</p>
+      ) : lecture.complete ? (
         <ul className="liste-etat-dossier" aria-label="Où en est chaque exercice">
-          {lecture.exercices.map((e) => (
+          {exercicesMontres(lecture.exercices, premiereAnneeTenue).map((e) => (
             <li key={e.annee} className="check-ligne" data-statut={statutDeLExerciceAuJour(e, jour)}>
               {/* Le statut se lit à une pastille (28/11/2026) : calculé, il n'était porté que par `data-statut`, qu'aucun style ne
                   lisait — et la puce par défaut de la liste, retirée, laissait à sa place un retrait vide de quarante pixels. */}

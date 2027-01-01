@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { motsDuCabinet } from './espaceVentes'
 import {
   ETAT_DU_DOSSIER_EXPORTE, exercicesDeLaBase, lectureDeLEtat, lireLEtatDuDossier, phraseDeLExercice, SI_LA_LECTURE_MANQUE,
-  exerciceQuiCommence, phraseDeLExerciceAuJour, statutDeLExercice, statutDeLExerciceAuJour, TITRE_DE_LA_CARTE, type EtatDUnExercice,
+  exerciceQuiCommence, exercicesMontres, phraseDeLExerciceAuJour, phraseSansExerciceMontre, statutDeLExercice, statutDeLExerciceAuJour,
+  TITRE_DE_LA_CARTE, type EtatDUnExercice,
 } from './etatDuDossier'
 import { fichiersDuSchema } from '../test/schema'
 
@@ -127,5 +128,34 @@ describe('l’exercice qui commence, en janvier (JANV-Q4)', () => {
 
   it('la phrase de janvier passe les mots du client', () => {
     expect(motsDuCabinet(phraseDeLExerciceAuJour(attendu(2027), '2027-01-15'))).toEqual([])
+  })
+})
+
+// etat-du-dossier#1 : la base rend toujours l'année du jour et la précédente ; un exercice d'avant la première année tenue du dossier
+// n'est pas tenu par le cabinet, et la carte ne réclame pas ses pièces (NEUF3Q3-Q1 (A), la règle des tuiles et de « Mes pièces »).
+describe('les exercices que la carte montre, au regard de la première année tenue', () => {
+  const de = (annee: number, phase: EtatDUnExercice['phase'], valideLe: string | null = null): EtatDUnExercice =>
+    ({ annee, phase, valideLe, declaration2035: false })
+
+  it('un exercice « pièces attendues » d’avant la première année tenue ne se montre pas ; l’année tenue, si', () => {
+    const lus = [de(2027, 'pieces_attendues'), de(2026, 'pieces_attendues')]
+    expect(exercicesMontres(lus, 2027).map((e) => e.annee)).toEqual([2027])
+    expect(exercicesMontres(lus, 2026).map((e) => e.annee)).toEqual([2027, 2026])
+  })
+
+  it('une première année non dite (nulle) montre tout, comme hier', () => {
+    const lus = [de(2027, 'pieces_attendues'), de(2026, 'pieces_attendues')]
+    expect(exercicesMontres(lus, null)).toEqual(lus)
+  })
+
+  it('un exercice validé, en révision ou en cours d’avant la première année reste montré : la règle ne fait que retirer une demande', () => {
+    const lus = [de(2026, 'validee', '2027-04-30'), de(2025, 'en_revision'), de(2024, 'en_cours')]
+    expect(exercicesMontres(lus, 2027)).toEqual(lus)
+  })
+
+  it('plus rien à montrer : une phrase aux mots du client, qui nomme l’année tenue', () => {
+    expect(exercicesMontres([de(2026, 'pieces_attendues'), de(2025, 'pieces_attendues')], 2027)).toEqual([])
+    expect(phraseSansExerciceMontre(2027)).toBe('Ton cabinet tient ton dossier à partir de 2027 : rien à lui envoyer pour l’instant.')
+    expect(motsDuCabinet(phraseSansExerciceMontre(2027))).toEqual([])
   })
 })

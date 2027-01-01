@@ -27,7 +27,7 @@ beforeEach(() => {
 describe('la carte de l’état du dossier', () => {
   it('drapeau baissé : ni appel, ni carte', () => {
     etat.leve = false
-    const { container } = render(<CarteEtatDuDossier dossierId="d1" />)
+    const { container } = render(<CarteEtatDuDossier dossierId="d1" premiereAnneeTenue={null} />)
     expect(container.innerHTML).toBe("")
     expect(etat.rpc).not.toHaveBeenCalled()
   })
@@ -35,7 +35,7 @@ describe('la carte de l’état du dossier', () => {
   it('un squelette avant la lecture, puis chaque exercice aux mots du client, sans écrire', async () => {
     let rendre: (v: unknown) => void = () => {}
     etat.rpc.mockReturnValue(new Promise((r) => { rendre = r }))
-    render(<CarteEtatDuDossier dossierId="d1" />)
+    render(<CarteEtatDuDossier dossierId="d1" premiereAnneeTenue={null} />)
     expect(screen.getByLabelText('Chargement de l’état de ton dossier')).toBeTruthy()
     expect(screen.queryByText(/Exercice/)).toBeNull()
     await act(async () => { rendre({ data: exercices, error: null }) })
@@ -50,7 +50,7 @@ describe('la carte de l’état du dossier', () => {
   // Le statut de chaque exercice se lit à une pastille (28/11/2026) : il n'était porté que par un attribut qu'aucun style ne lisait.
   it('chaque exercice porte la pastille de son statut', async () => {
     etat.rpc.mockResolvedValue({ data: [...exercices, { annee: 2024, phase: 'en_revision', valide_le: null, declaration_2035: false }], error: null })
-    render(<CarteEtatDuDossier dossierId="d1" />)
+    render(<CarteEtatDuDossier dossierId="d1" premiereAnneeTenue={null} />)
     await screen.findByText('Exercice 2026')
     const pastille = (annee: number) => screen.getByText(`Exercice ${annee}`).closest('li')!.querySelector('.check-dot')!.className
     expect(pastille(2026)).toContain('check-attention')
@@ -60,7 +60,7 @@ describe('la carte de l’état du dossier', () => {
 
   it('une lecture refusée se dit, sans exercice', async () => {
     etat.rpc.mockResolvedValue({ data: null, error: { message: 'Accès refusé à ce dossier.' } })
-    render(<CarteEtatDuDossier dossierId="d1" />)
+    render(<CarteEtatDuDossier dossierId="d1" premiereAnneeTenue={null} />)
     expect((await screen.findByRole('status')).textContent).toContain('L’état de ton dossier n’a pas pu être lu.')
     expect(screen.queryByText(/Exercice/)).toBeNull()
   })
@@ -68,8 +68,8 @@ describe('la carte de l’état du dossier', () => {
   it('la réponse d’une société quittée ne s’affiche pas sous une autre', async () => {
     const rendus: ((v: unknown) => void)[] = []
     etat.rpc.mockImplementation(() => new Promise((r) => { rendus.push(r) }))
-    const { rerender } = render(<CarteEtatDuDossier dossierId="d1" />)
-    rerender(<CarteEtatDuDossier dossierId="d2" />)
+    const { rerender } = render(<CarteEtatDuDossier dossierId="d1" premiereAnneeTenue={null} />)
+    rerender(<CarteEtatDuDossier dossierId="d2" premiereAnneeTenue={null} />)
     await act(async () => { rendus[0]({ data: exercices, error: null }) })
     expect(screen.queryByText('Exercice 2026')).toBeNull()
     expect(screen.getByLabelText('Chargement de l’état de ton dossier')).toBeTruthy()
@@ -94,7 +94,7 @@ describe('la carte de l’état du dossier au passage d’année', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2027-01-15T10:00:00+01:00'))
     etat.rpc.mockResolvedValue({ data: annees, error: null })
-    render(<CarteEtatDuDossier dossierId="d1" />)
+    render(<CarteEtatDuDossier dossierId="d1" premiereAnneeTenue={null} />)
     await screen.findByText('Exercice 2027')
     expect(screen.getByText('Aucun mois de 2027 n’est encore fini : rien à envoyer avant février.')).toBeTruthy()
     expect(screen.queryByText('Ton cabinet attend encore tes pièces de 2027.')).toBeNull()
@@ -107,9 +107,52 @@ describe('la carte de l’état du dossier au passage d’année', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2027-02-01T00:30:00+01:00'))
     etat.rpc.mockResolvedValue({ data: annees, error: null })
-    render(<CarteEtatDuDossier dossierId="d1" />)
+    render(<CarteEtatDuDossier dossierId="d1" premiereAnneeTenue={null} />)
     await screen.findByText('Exercice 2027')
     expect(screen.getByText('Ton cabinet attend encore tes pièces de 2027.')).toBeTruthy()
     expect(pastille(2027)).toContain('check-attention')
+  })
+})
+
+// etat-du-dossier#1 : la carte réclamait, en orange, les pièces d'une année que le cabinet ne tient pas, au-dessus des tuiles qui
+// suivent la première année tenue (NEUF3Q3-Q1 (A)).
+describe('la carte de l’état du dossier et la première année tenue', () => {
+  afterEach(() => { vi.useRealTimers() })
+  const annees = [
+    { annee: 2027, phase: 'pieces_attendues', valide_le: null, declaration_2035: false },
+    { annee: 2026, phase: 'pieces_attendues', valide_le: null, declaration_2035: false },
+  ]
+
+  it('ne réclame pas les pièces d’un exercice d’avant la première année tenue', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-03-10T10:00:00+01:00'))
+    etat.rpc.mockResolvedValue({ data: annees, error: null })
+    const { container } = render(<CarteEtatDuDossier dossierId="d1" premiereAnneeTenue={2027} />)
+    await screen.findByText('Exercice 2027')
+    expect(screen.queryByText('Exercice 2026')).toBeNull()
+    expect(screen.queryByText('Ton cabinet attend encore tes pièces de 2026.')).toBeNull()
+    expect(container.querySelectorAll('.check-attention')).toHaveLength(1)
+  })
+
+  it('une première année nulle garde le comportement d’hier', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-03-10T10:00:00+01:00'))
+    etat.rpc.mockResolvedValue({ data: annees, error: null })
+    render(<CarteEtatDuDossier dossierId="d1" premiereAnneeTenue={null} />)
+    await screen.findByText('Exercice 2027')
+    expect(screen.getByText('Ton cabinet attend encore tes pièces de 2026.')).toBeTruthy()
+  })
+
+  it('une première année à venir : aucune liste vide, la phrase qui la nomme', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T10:00:00+01:00'))
+    etat.rpc.mockResolvedValue({ data: [
+      { annee: 2026, phase: 'pieces_attendues', valide_le: null, declaration_2035: false },
+      { annee: 2025, phase: 'pieces_attendues', valide_le: null, declaration_2035: false },
+    ], error: null })
+    render(<CarteEtatDuDossier dossierId="d1" premiereAnneeTenue={2027} />)
+    expect(await screen.findByText('Ton cabinet tient ton dossier à partir de 2027 : rien à lui envoyer pour l’instant.')).toBeTruthy()
+    expect(screen.queryByText(/Exercice/)).toBeNull()
+    expect(screen.queryByRole('list')).toBeNull()
   })
 })
