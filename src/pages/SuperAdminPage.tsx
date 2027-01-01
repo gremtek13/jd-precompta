@@ -522,10 +522,8 @@ export default function SuperAdminPage() {
                       <button
                         type="button"
                         className="btn btn-danger btn-sm"
-                        disabled={c.nb_dossiers > 0 || c.nb_admins > 0}
-                        title={c.nb_dossiers > 0 || c.nb_admins > 0
-                          ? `Retirez d'abord ses ${accorder(c.nb_dossiers, 'dossier')} et ${accorder(c.nb_admins, 'membre')} d'équipe.`
-                          : undefined}
+                        disabled={suppressionRetenue(c) !== null}
+                        title={suppressionRetenue(c) ?? undefined}
                         onClick={() => setASupprimer(c)}
                       >
                         Supprimer
@@ -636,7 +634,7 @@ export default function SuperAdminPage() {
       {aSupprimer && chefAConfirmer === null && (
         <ConfirmationSuppression
           titre="Supprimer ce cabinet"
-          description={`Cette action supprime définitivement le cabinet « ${aSupprimer.nom} ». Impossible tant qu'il a encore des dossiers ou des membres d'équipe (retirez-les d'abord) ; sans dossier, et son comptable en chef seul dans l'équipe, son adresse vous est demandée ensuite : il part avec le cabinet.\n\nPartent avec lui, sans retour : sa charte et son logo, ses modules ouverts et les plafonds de son assistant, son modèle de plan comptable, le journal de consommation de son assistant et les attestations des copies de ses fichiers.\n\n${phraseDesRegles}`}
+          description={`Cette action supprime définitivement le cabinet « ${aSupprimer.nom} ». Impossible tant qu'il a encore des dossiers ou d'autres membres d'équipe que son comptable en chef (retirez-les d'abord) ; sans dossier, et son comptable en chef seul dans l'équipe, son adresse vous est demandée ensuite : il part avec le cabinet.\n\nPartent avec lui, sans retour : sa charte et son logo, ses modules ouverts et les plafonds de son assistant, son modèle de plan comptable, le journal de consommation de son assistant et les attestations des copies de ses fichiers.\n\n${phraseDesRegles}`}
           nomAttendu={aSupprimer.nom}
           boutonLabel="Supprimer définitivement"
           enCours={suppressionEnCours}
@@ -647,6 +645,18 @@ export default function SuperAdminPage() {
       )}
     </>
   )
+}
+
+/** Ce qui retient « Supprimer » avant le clic, ou nul : un dossier, ou plus d'un membre d'équipe. Le membre SEUL n'y est pas
+ *  (super-admin#1, relecture du 01/01/2027) : `create-cabinet` écrit toujours le chef, et aucun écran ne retire le chef seul,
+ *  si bien que griser dès un membre rendait inatteignable le chemin de CABNEUF-Q1 (A) — `delete-cabinet` juge ce membre, rend
+ *  `chefAConfirmer` si c'est le chef seul (la seconde confirmation nomme son adresse), son refus d'hier sinon. */
+function suppressionRetenue(c: { nb_dossiers: number; nb_admins: number }): string | null {
+  const aRetirer = [
+    c.nb_dossiers > 0 ? `ses ${accorder(c.nb_dossiers, 'dossier')}` : null,
+    c.nb_admins > 1 ? 'les autres membres de son équipe que son comptable en chef' : null,
+  ].filter((x): x is string => x !== null)
+  return aRetirer.length === 0 ? null : `Retirez d'abord ${aRetirer.join(' et ')}.`
 }
 
 const overlayStyle: CSSProperties = {

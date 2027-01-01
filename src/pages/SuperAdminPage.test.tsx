@@ -38,6 +38,8 @@ const faux = vi.hoisted(() => ({
   argumentsRpc: [] as unknown[],
   // Les lignes `agent_conversations` que l'assistant recopie (le compteur d'hier).
   conversations: [] as Record<string, unknown>[],
+  // Les lignes `cabinet_admins` du parc (super-admin#1) : vides ailleurs.
+  admins: [] as Record<string, unknown>[],
   // Les mises à jour de `cabinets` (les plafonds) et la ligne que la base en rend (nulle : écartée, ou changée depuis).
   misesAJour: [] as unknown[],
   ligneRendue: { id: 'c1' } as unknown,
@@ -57,7 +59,8 @@ vi.mock('../lib/supabase', () => ({
     // Les lectures du parc — cabinets, dossiers, membres, accès, usage de l'assistant — rendent un parc vide, lu en
     // entier : rien de ce que ce test garde n'en dépend.
     from: (table: string) => {
-      const lignes = table === 'cabinets' ? faux.cabinets : table === 'agent_conversations' ? faux.conversations : []
+      const lignes = table === 'cabinets' ? faux.cabinets : table === 'agent_conversations' ? faux.conversations
+        : table === 'cabinet_admins' ? faux.admins : []
       const chaine: Record<string, unknown> = {}
       Object.assign(chaine, {
         select: () => chaine,
@@ -117,6 +120,7 @@ beforeEach(() => {
   faux.refusConsommations = null
   faux.argumentsRpc = []
   faux.conversations = []
+  faux.admins = []
   faux.misesAJour = []
   faux.ligneRendue = { id: 'c1' }
   faux.reponse = null
@@ -446,6 +450,34 @@ describe('SuperAdminPage — le parcours d’un cabinet neuf, relu', () => {
     await act(async () => { screen.getByRole('button', { name: 'Supprimer le cabinet et son chef' }).click() })
     expect(faux.appels.filter((a) => a.nom === 'delete-cabinet').map((a) => a.body)).toEqual([{ cabinetId: 'c1' }, { cabinetId: 'c1', chefConfirme: adresse }])
     expect(screen.queryByRole('button', { name: 'Supprimer le cabinet et son chef' })).toBeNull()
+  })
+
+  // super-admin#1 (relecture du 01/01/2027) : `create-cabinet` écrit toujours le chef, et le faux client d'hier ne rendait aucune
+  // ligne `cabinet_admins` — le bouton, grisé dès un membre, fermait le chemin de CABNEUF-Q1 (A) dans l'application. Le chef seul
+  // le laisse offert ; un second membre le retient, et l'infobulle dit lequel retirer.
+  it('un cabinet sans dossier dont le chef est le seul membre offre « Supprimer », puis la confirmation de son adresse', async () => {
+    faux.cabinets = [UN_CABINET]
+    faux.admins = [{ cabinet_id: 'c1', user_id: 'u-chef' }]
+    faux.plafonds = [{ cabinet_id: 'c1', limite_ia_alerte_usd: null, limite_ia_blocage_usd: null }]
+    const adresse = 'chef@cabinet-neuf.invalid'
+    faux.erreur = new FunctionsHttpError(new Response(JSON.stringify({ error: 'Confirmez son adresse.', chefAConfirmer: adresse }), { status: 409, headers: { 'Content-Type': 'application/json' } }))
+    await act(async () => { render(<SuperAdminPage />) })
+    const supprimer = screen.getByRole('button', { name: 'Supprimer' }) as HTMLButtonElement
+    expect(supprimer.disabled).toBe(false)
+    expect(supprimer.title).toBe('')
+    await act(async () => { supprimer.click() })
+    await act(async () => { fireEvent.change(screen.getByLabelText('Tapez « Cabinet Vide » pour confirmer'), { target: { value: 'Cabinet Vide' } }) })
+    await act(async () => { screen.getByRole('button', { name: 'Supprimer définitivement' }).click() })
+    expect(screen.getByRole('button', { name: 'Supprimer le cabinet et son chef' })).toBeTruthy()
+  })
+
+  it('deux membres : « Supprimer » retenu, l’infobulle dit ce qu’il faut retirer', async () => {
+    faux.cabinets = [UN_CABINET]
+    faux.admins = [{ cabinet_id: 'c1', user_id: 'u-chef' }, { cabinet_id: 'c1', user_id: 'u-membre' }]
+    await act(async () => { render(<SuperAdminPage />) })
+    const supprimer = screen.getByRole('button', { name: 'Supprimer' }) as HTMLButtonElement
+    expect(supprimer.disabled).toBe(true)
+    expect(supprimer.title).toBe('Retirez d\'abord les autres membres de son équipe que son comptable en chef.')
   })
 
   it('le chef à confirmer, puis « Annuler » : la fenêtre suivante repart de la première confirmation, sans adresse', async () => {
