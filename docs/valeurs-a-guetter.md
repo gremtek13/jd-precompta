@@ -6,7 +6,7 @@ valeur, ce qui est PARU et PAS ENCORE SAISI. Elle ne saisit rien d'elle-même : 
 citée dans le code et le test du module mis à jour. Une valeur saisie change son état ci-dessous, et la date de relecture avance.
 Les années suivantes suivent la même règle : une valeur qui change chaque année se guette pour l'année N + 1 dès l'automne de N.
 
-**Dernière relecture : 25/12/2026** (sur le dépôt du jour ; les fichiers et constantes nommés sont gardés par
+**Dernière relecture : 01/01/2027** (sur le dépôt du jour ; les fichiers et constantes nommés sont gardés par
 `src/lib/valeursAGuetter.test.ts`, qui refuse un fichier disparu ou une constante renommée).
 
 **Relevé du 25/12/2026, rien saisi.** Les lois de finances et de financement de la sécurité sociale pour 2027 ne sont pas promulguées
