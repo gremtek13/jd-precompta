@@ -2748,7 +2748,12 @@ if (valide.ok && !args.includes('--sans-restauration')) {
   }
 }
 
-console.log(`\nRÉSUMÉ — ${refus.length} refus : ${refus.length ? '\n' + refus.map((r) => `  [${r.etape}] ${r.tag} : ${r.refus}`).slice(0, 60).join('\n') : 'aucun'}`)
+// Les constats (« · ») se comptent ici aussi (01/01/2027) : jusque-là le résumé ne disait que les refus, et la veille du 15/01 rendait
+// « 0 refus » sur une passe où 12s ne s'était pas joué. 12o sautée (l'horloge d'avant le 16/01), ce qui l'attend le dit en constat
+// (les prélèvements de janvier de 12j, la preuve du 512000 au 31/12, 12s, 12u) : le résumé le rappelle, sous une horloge du 16/01
+// ou après ils tombent à zéro (veille rejouée sous le 20/01/2027, tout-le-parcours et second-compte : 0 constat).
+const ofxSautee = args.includes('--sans-ofx') || aujourdHuiAParis() < `${ANNEE + 2}-01-16`
+console.log(`\nRÉSUMÉ — ${refus.length} refus, ${constats.length} constat(s)${constats.length && ofxSautee ? ' (12o non jouée : ce qui l’attend se constate)' : ''} : ${refus.length || constats.length ? '\n' + [...refus.map((r) => `  [${r.etape}] ${r.tag} : ${r.refus}`), ...constats.map((c) => `  · ${c}`)].slice(0, 60).join('\n') : 'aucun'}`)
 console.log(`Dossier ${DOSSIER} (cabinet ${CABINET}) laissé dans la réplique.`)
 
 // ── Utilitaires ──────────────────────────────────────────────────────────────────────────────────────────────────────

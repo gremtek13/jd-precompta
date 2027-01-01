@@ -19,7 +19,10 @@
 #                         ATTENTION : la passe `deux-comptes` exige elle aussi une horloge de 2027 (sous une date de 2026, l'outil
 #                         sort en code 1 : « L'outil se joue sous une horloge de 2027 ») ; et l'étape 12o de `second-compte` (l'année
 #                         en OFX enchaînés, jusqu'au fichier de janvier daté du 15) ne se joue qu'à partir du 16/01 : sous une
-#                         horloge d'avant, elle se dit AUTREMENT dans la sortie de la passe.
+#                         horloge d'avant, elle se dit AUTREMENT dans la sortie de la passe ; et ce qui l'attend ne se joue pas
+#                         non plus (les prélèvements de janvier de 12j, la preuve du 512000 au 31/12, 12s et 12u de
+#                         `tout-le-parcours`) : des constats, que le RÉSUMÉ de la passe compte depuis le 01/01/2027 (code 0 quand
+#                         même). Pour éprouver 12s — le parcours du cabinet —, jouer `second-compte,tout-le-parcours` sous le 20/01.
 #   --port=N              le port TCP de la copie, sur 127.0.0.1 (54700 par défaut).
 #   --sorties=<dossier>   la sortie entière de chaque passe, dans <dossier>/<passe>.txt (par défaut un dossier sous /tmp).
 #   --passes=a,b,…        les passes à jouer, dans cet ordre (par défaut toutes, ci-dessous).
