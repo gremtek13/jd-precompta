@@ -81,7 +81,7 @@ const V2: ParametresFacturation = versionParametres({
   adresse_de_reponse_confirmee_le: null,
 })
 const PHRASE = 'Proposée : elle ne vaut que pour les e-mails du compte qui l’a posée, tant que le cabinet ne l’a pas confirmée. '
-  + 'Les autres e-mails du dossier répondent en attendant à cabinet@example.test.'
+  + 'Les factures, les devis et les relances de factures des autres comptes répondent en attendant à cabinet@example.test.'
 
 beforeEach(() => {
   etat.prevue = false

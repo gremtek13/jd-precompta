@@ -106,7 +106,10 @@ export function pastilleDeLAdresse(v: VersionDeLAdresse): 'Proposée' | null {
 
 /**
  * Ce que l'écran dit sous une adresse proposée, aux deux espaces, en mots neutres : à qui elle vaut, et à quoi répondent en
- * attendant les autres e-mails du dossier. Nul pour une adresse qui n'est pas proposée, ou sur des versions mal lues.
+ * attendant les factures, les devis et les relances de factures des autres comptes — les seuls types que send-email range à
+ * l'adresse du dossier (`TYPES_A_L_ADRESSE_DU_DOSSIER`) ; la relance de pièces et celle d'une demande répondent toujours à qui
+ * les envoie, et la phrase ne les nomme pas (preparees-66-67-68#1). Nul pour une adresse qui n'est pas proposée, ou sur des
+ * versions mal lues.
  */
 export function phraseDeLAdresseProposee(versions: readonly VersionDeLAdresse[], dossierId: string, v: VersionDeLAdresse): string | null {
   if (etatDeLAdresse(v) !== 'proposee') return null
@@ -114,8 +117,8 @@ export function phraseDeLAdresseProposee(versions: readonly VersionDeLAdresse[],
   if (enVigueur === 'rompue' || enVigueur === 'non lue') return null
   return 'Proposée : elle ne vaut que pour les e-mails du compte qui l’a posée, tant que le cabinet ne l’a pas confirmée. '
     + (enVigueur === null
-      ? 'Les autres e-mails du dossier répondent en attendant à l’adresse du compte qui les envoie.'
-      : `Les autres e-mails du dossier répondent en attendant à ${enVigueur}.`)
+      ? 'Les factures, les devis et les relances de factures des autres comptes répondent en attendant à l’adresse du compte qui les envoie.'
+      : `Les factures, les devis et les relances de factures des autres comptes répondent en attendant à ${enVigueur}.`)
 }
 
 /** Ce que la confirmation dit au cabinet, avant le clic : ce que le geste change, et la vérification à faire. */
