@@ -56,6 +56,8 @@ const faux = vi.hoisted(() => ({
   // Le drapeau de la version lue (VERSART-Q1, la n° 47, 320), joué par un accesseur : levé dans le module, baissé ici par défaut —
   // l'état d'avant, gardé éprouvé tant que son code existe —, levé par les cas de la version lue.
   versionLue: false,
+  // articles#1 : la réponse d'`enregistrer_article` se perd — avant l'écriture (`avant`) ou après elle (`apres`).
+  coupe: null as null | 'avant' | 'apres',
 }))
 
 vi.mock('../../lib/versionLueDesFiches', async (original) => ({
@@ -96,7 +98,9 @@ vi.mock('../../lib/supabase', async () => {
           ? { ...existant, ...champs, modifie_par: 'u-moi', modifie_le: instant }
           : { id: `neuf-${faux.articles.length + 1}`, dossier_id: params.p_dossier_id, retire_le: null, retire_par: null, cree_par: 'u-moi',
             cree_le: instant, modifie_par: null, modifie_le: null, ...champs }
+        if (faux.coupe === 'avant') return { data: null, error: { message: 'TypeError: Failed to fetch' } }
         faux.articles = existant ? faux.articles.map((a) => (a.id === id ? ecrit : a)) : [...faux.articles, ecrit]
+        if (faux.coupe === 'apres') return { data: null, error: { message: 'TypeError: Failed to fetch' } }
         return { data: ecrit, error: null }
       },
       from: (table: string) => {
@@ -215,6 +219,7 @@ beforeEach(() => {
   faux.factureEnAttente = []
   faux.drapeau = true
   faux.versionLue = false
+  faux.coupe = null
 })
 
 afterEach(() => {
@@ -828,6 +833,50 @@ describe.each(['cabinet', 'client'] as const)('Un article dans la facture — «
     expect(within(screen.getByRole('dialog', { name: 'Nouvel article' })).getByRole('alert').textContent).toBe('Accès refusé à ce dossier.')
     expect(faux.lectures).toBe(lecturesAvant + 1)
     expect(provenanceDeLaLigne(0)).toBeNull()
+  })
+
+  it('articles#1 : une réponse perdue APRÈS l’insertion ferme la fenêtre, la ligne prend l’article relu, aucun second appel', async () => {
+    await ligneALaMain('redevable', '12.5', '10')
+    fireEvent.click(boutonDeLigne('Enregistrer comme article'))
+    const fenetre = await screen.findByRole('dialog', { name: 'Nouvel article' })
+    fireEvent.change(within(fenetre).getByLabelText('Nature'), { target: { value: 'services' } })
+    faux.coupe = 'apres'
+    await act(async () => { fireEvent.click(within(fenetre).getByRole('button', { name: 'Enregistrer' })) })
+    expect(ecritures()).toHaveLength(1)
+    expect(screen.queryByRole('dialog', { name: 'Nouvel article' })).toBeNull()
+    expect(screen.getByRole('status').textContent).toBe('La connexion à internet s’est coupée avant la réponse, mais la liste relue montre l’article : il est enregistré.')
+    expect(provenanceDeLaLigne(0)).toBe('Séance à la main')
+    expect(boutonsDeLigne('Enregistrer comme article')).toHaveLength(0)
+    expect(screen.queryByText(/Failed to fetch/)).toBeNull()
+  })
+
+  it('articles#1 : une réponse perdue AVANT l’insertion laisse la fenêtre ouverte, la saisie se refait', async () => {
+    await ligneALaMain('redevable', '12.5', '10')
+    fireEvent.click(boutonDeLigne('Enregistrer comme article'))
+    const fenetre = await screen.findByRole('dialog', { name: 'Nouvel article' })
+    fireEvent.change(within(fenetre).getByLabelText('Nature'), { target: { value: 'services' } })
+    faux.coupe = 'avant'
+    await act(async () => { fireEvent.click(within(fenetre).getByRole('button', { name: 'Enregistrer' })) })
+    const ouverte = screen.getByRole('dialog', { name: 'Nouvel article' })
+    expect(within(ouverte).getByRole('alert').textContent).toMatch(/ne montre pas cet article : il n’est pas enregistré/)
+    expect(provenanceDeLaLigne(0)).toBeNull()
+    faux.coupe = null
+    await act(async () => { fireEvent.click(within(ouverte).getByRole('button', { name: 'Enregistrer' })) })
+    expect(ecritures()).toHaveLength(2)
+    expect(faux.articles.filter((a) => a.designation === 'Séance à la main')).toHaveLength(1)
+  })
+
+  it('articles#1 : une réponse perdue que la relecture ne tranche pas (liste lue en partie) ferme la fenêtre sur « peut-être enregistré »', async () => {
+    await ligneALaMain('redevable', '12.5', '10')
+    fireEvent.click(boutonDeLigne('Enregistrer comme article'))
+    const fenetre = await screen.findByRole('dialog', { name: 'Nouvel article' })
+    fireEvent.change(within(fenetre).getByLabelText('Nature'), { target: { value: 'services' } })
+    faux.coupe = 'apres'
+    faux.muetApres = 1
+    await act(async () => { fireEvent.click(within(fenetre).getByRole('button', { name: 'Enregistrer' })) })
+    expect(ecritures()).toHaveLength(1)
+    expect(screen.queryByRole('dialog', { name: 'Nouvel article' })).toBeNull()
+    expect(screen.getByText(/est peut-être enregistré/)).toBeTruthy()
   })
 
   it('UN verrou : trois clics du même rendu, une seule écriture', async () => {

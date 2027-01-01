@@ -14,7 +14,8 @@ import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { motifDeLaLecture, motifSelonLEspace } from '../../lib/motifAuClient'
 import { LIGNE_ECRITE_ET_SA_VERSION, versionRendue } from '../../lib/versionTenueParLaBase'
 import { LIBELLE_NOTES_FACTURE, LIBELLE_NOTES_FACTURE_CLIENT } from '../../lib/droitsAcces'
-import { pourLEspace, pourLEspaceSiTexte } from '../../lib/espaceVentes'
+import { pourLEspace, pourLEspaceSiTexte, refusDUnGesteDesVentes } from '../../lib/espaceVentes'
+import { issueDUneCreationCoupee, phraseDeLaCreationCoupee } from '../../lib/creationCoupee'
 import { MENTION_FRANCHISE, exonerationDe, manqueMentionTva, mentionTva, refusDeLaMentionTva, refusTauxPositif } from '../../lib/statutTva'
 import { ARTICLES_EXPORTES, NATURES_ARTICLE, UNITES_ARTICLE, nomDansUnRefus } from '../../lib/articles'
 import { lireLesArticles, type LectureDesArticles } from '../../lib/articlesLecture'
@@ -714,35 +715,47 @@ export default function FactureFormModal(props: Props) {
   // Celui du client (enregistrer le client de la facture comme contact) : le même, à lui, exclusif des deux autres dans les deux sens.
   const gesteContactEnCours = useRef(false)
 
-  async function relireArticles() {
+  // Rend ce qu'elle a lu (nul sur un échec, ou quand une lecture plus récente l'a devancée) : une création coupée se juge dessus.
+  async function relireArticles(): Promise<LectureDesArticles | null> {
     const courante = commencerRelireArticles()
     try {
       const lu = await lireLesArticles(dossierId)
-      if (!courante()) return
+      if (!courante()) return null
       if (dossierAffiche.current === dossierId) setLectureArticles({ cle: dossierId, lu })
+      return lu
     } catch (e) {
-      if (!courante()) return
+      if (!courante()) return null
       if (dossierAffiche.current === dossierId) {
         setLectureArticles({ cle: dossierId, echec: e })
       }
+      return null
     }
   }
 
-  async function sousVerrou<T>(repli: string, ecrire: () => Promise<T>, message: (ecrit: T) => string): Promise<T | null> {
+  // `surCoupure` : un geste dont la réponse s'est perdue (connexion coupée) se juge sur la liste que la relecture rend, AVANT que le
+  // verrou ne tombe — la base a peut-être écrit, et un second clic sur la même saisie créerait un second article (articles#1,
+  // relecture adverse du 01/01/2027 ; le motif d'ArticlesVue, `lib/creationCoupee.ts`).
+  async function sousVerrou<T>(
+    repli: string, ecrire: () => Promise<T>, message: (ecrit: T) => string,
+    surCoupure?: (relue: LectureDesArticles | null) => void,
+  ): Promise<T | null> {
     if (gesteArticleEnCours.current || gesteContactEnCours.current || enregistrementEnCours.current) return null
     gesteArticleEnCours.current = true
     setArticleOccupe(true)
     setErreurArticle(null)
     setMessageArticle(null)
     let resultat: T | null = null
+    let coupe = false
     try {
       const ecrit = await ecrire()
       setMessageArticle(message(ecrit))
       resultat = ecrit
     } catch (e) {
-      setErreurArticle(messageErreur(e, repli))
+      coupe = estUneCoupureDuReseau(e)
+      setErreurArticle(coupe ? pourLEspace(espace, refusDUnGesteDesVentes(e, repli)) : messageErreur(e, repli))
     } finally {
-      await relireArticles()
+      const relue = await relireArticles()
+      if (coupe && surCoupure) surCoupure(relue)
       gesteArticleEnCours.current = false
       setArticleOccupe(false)
     }
@@ -816,10 +829,30 @@ export default function FactureFormModal(props: Props) {
       setErreurArticle(refus.message)
       return
     }
+    // Un article NEUF ne se refait pas à l'aveugle : ce qui le désigne, tel que la base le range (sans blancs aux bords), et les
+    // articles lus avant le geste. Coupée, la relecture tranche : faite, la ligne prend l'article relu et la fenêtre se ferme ;
+    // absente, elle reste et la saisie se refait ; non tranchée, elle se ferme sur la phrase « peut-être enregistré », dite hors d'elle.
+    const envoyee = saisieEnvoyee(saisie)
+    const designation = envoyee.designation.trim()
+    const reference = envoyee.reference === null ? null : envoyee.reference.trim()
+    const avant = new Set(articlesEntiers.map((a) => a.id))
+    const reconnue = (a: Article) => a.designation.trim() === designation && (a.reference === null ? null : a.reference.trim()) === reference
     const ecrit = await sousVerrou(
       'L’article n’a pas pu être enregistré.',
-      () => enregistrerArticle(dossierId, null, saisieEnvoyee(saisie)),
+      () => enregistrerArticle(dossierId, null, envoyee),
       (a) => `Article « ${nomDansUnRefus(a.designation)} » enregistré.`,
+      (relue) => {
+        const issue = issueDUneCreationCoupee(avant, relue, 1, reconnue)
+        const phrase = phraseDeLaCreationCoupee(issue, 'article', espace)
+        if (issue === 'faite') {
+          const trouve = relue?.lignes.find((a) => !avant.has(a.id) && reconnue(a)) ?? null
+          if (trouve) setProvenance((p) => avecProvenance(p, cle, trouve.id))
+          setErreurArticle(null)
+          setMessageArticle(phrase)
+          setFenetreArticle(null)
+        } else if (issue === 'absente') setErreurArticle(phrase)
+        else setFenetreArticle(null)
+      },
     )
     if (ecrit) {
       // La ligne prend le nouvel article pour provenance : elle est désormais celle d'un article du catalogue.
