@@ -341,7 +341,15 @@ export interface ErreurFactice {
  * Une panne posée par le test : la prochaine demande qui lui correspond rend cette erreur — `fois` : combien de fois ;
  * `sauter` : combien de demandes correspondantes passent d'abord (la seconde lecture d'une table, pas la première).
  */
-export type Panne = { erreur: ErreurFactice; fois?: number; sauter?: number } & (
+export type Panne = {
+  erreur: ErreurFactice; fois?: number; sauter?: number
+  /**
+   * La demande ABOUTIT, puis sa réponse se perd (relecture du 01/01/2027, les réponses perdues) : l'écriture d'une table ou l'opération
+   * d'administration des comptes se fait, et la fonction reçoit l'erreur quand même — un `fetch` qui lève après l'envoi. Sans lui, la
+   * panne refuse avant rien faire, comme toujours.
+   */
+  apresEcriture?: boolean
+} & (
   | { table: string; operation?: Operation }
   | { rpc: string }
   | { auth: 'getUser' | 'createUser' | 'listUsers' | 'updateUserById' | 'getUserById' | 'deleteUser' }
@@ -550,6 +558,11 @@ export function nouveauMonde(): Monde {
 
 /** La panne qui répond à cette demande, consommée si elle a un nombre de fois. */
 function panneDe(monde: Monde, correspond: (p: Panne) => boolean): ErreurFactice | null {
+  return panneEtSonMoment(monde, correspond)?.erreur ?? null
+}
+
+/** La panne qui répond à cette demande, et si elle vient après l'écriture (`apresEcriture`) ; consommée comme `panneDe`. */
+function panneEtSonMoment(monde: Monde, correspond: (p: Panne) => boolean): { erreur: ErreurFactice; apresEcriture: boolean } | null {
   const index = monde.pannes.findIndex(correspond)
   if (index < 0) return null
   const panne = monde.pannes[index]
@@ -576,7 +589,7 @@ function panneDe(monde: Monde, correspond: (p: Panne) => boolean): ErreurFactice
       value(this: ErreurFactice) { return `Error: ${this.message}` }, enumerable: false, configurable: true, writable: true,
     })
   }
-  return panne.erreur
+  return { erreur: panne.erreur, apresEcriture: panne.apresEcriture === true }
 }
 
 let compteurIdentifiants = 0
@@ -1463,8 +1476,17 @@ class RequeteFactice {
       monde.journal.push({ genre: 'ecriture', table: this.table, operation: this.operation, role })
     }
     if (refus) return echec(refus)
-    const panne = panneDe(monde, (p) => 'table' in p && p.table === this.table && (p.operation ?? this.operation) === this.operation)
-    if (panne) return echec(panne)
+    const trouvee = panneEtSonMoment(monde, (p) => 'table' in p && p.table === this.table && (p.operation ?? this.operation) === this.operation)
+    if (trouvee && !trouvee.apresEcriture) return echec(trouvee.erreur)
+    if (trouvee) {
+      // L'écriture passe, sa réponse se perd : ce qu'elle a écrit reste, la fonction reçoit l'erreur (`apresEcriture`).
+      try {
+        if (this.operation !== 'select') this.ecrire()
+      } catch (e) {
+        if (!(e instanceof ErreurPostgrest)) throw e
+      }
+      return echec(trouvee.erreur)
+    }
     try {
       if (this.operation === 'select') return this.lire(role, utilisateur)
       if (role !== 'service') {
@@ -1815,8 +1837,9 @@ function serviceAuthentification(monde: Monde, contexte: { cle: 'publiable' | 's
   const admin = <T>(operation: 'createUser' | 'listUsers' | 'updateUserById' | 'getUserById' | 'deleteUser', faire: () => T) => {
     monde.journal.push({ genre: 'comptes', operation })
     if (contexte.cle !== 'secrete') return { data: { user: null, users: [] }, error: refusAdmin }
-    const panne = panneDe(monde, (p) => 'auth' in p && p.auth === operation)
-    if (panne) return { data: { user: null, users: [] }, error: panne }
+    const trouvee = panneEtSonMoment(monde, (p) => 'auth' in p && p.auth === operation)
+    if (trouvee && trouvee.apresEcriture) faire()
+    if (trouvee) return { data: { user: null, users: [] }, error: trouvee.erreur }
     return faire()
   }
   return {

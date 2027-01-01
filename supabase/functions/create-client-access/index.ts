@@ -351,6 +351,28 @@ interface AppelantDeLAttestation {
 }
 
 /** L'attestation de l'ouverture, sous la session de l'appelant ; vraie si la base l'a écrite. Ne lève jamais. */
+/** Une erreur de la base sans code (ni SQLSTATE ni code de PostgREST) : la requête a pu aboutir, sa réponse s'est perdue. */
+function reponseDeLaBasePerdue(erreur: unknown): boolean {
+  const code = erreur !== null && typeof erreur === "object" ? (erreur as { code?: unknown }).code : undefined
+  return typeof code !== "string" || code === ""
+}
+
+/** L'accès de ce compte sur ce dossier, relu sous la clé du service après une réponse perdue : son identifiant, « absent », ou
+ *  « illisible » (la relecture en échec, ou qui lève). */
+async function accesEcritMalgreLaReponse(
+  admin: ReturnType<typeof createClient>, userId: string, dossierId: string,
+): Promise<{ id: string } | "absent" | "illisible"> {
+  try {
+    const { data, error } = await admin.from("memberships").select("id")
+      .eq("user_id", userId).eq("dossier_id", dossierId).eq("role", "client").maybeSingle()
+    if (error) return "illisible"
+    const id = (data as { id?: unknown } | null)?.id
+    return typeof id === "string" && id !== "" ? { id } : "absent"
+  } catch {
+    return "illisible"
+  }
+}
+
 async function attesterLOuverture(appelant: AppelantDeLAttestation, dossierId: string, accesId: unknown): Promise<boolean> {
   if (typeof accesId !== "string" || accesId === "") return false
   try {
@@ -589,9 +611,25 @@ Deno.serve(async (req: Request) => {
   const insertion = supabaseAdmin
     .from("memberships")
     .insert({ user_id: clientUserId, dossier_id: dossierId, role: "client", email })
-  const { data: accesEcrit, error: membershipError } = OUVERTURES_ATTESTEES_EN_BASE
+  const ecrit = OUVERTURES_ATTESTEES_EN_BASE
     ? await insertion.select("id").single()
     : { ...(await insertion), data: null }
+  let accesEcrit: unknown = ecrit.data
+  let membershipError = ecrit.error
+  // UNE RÉPONSE PERDUE N'EST PAS UN REFUS (relecture du 01/01/2027) : une erreur sans code de la base est un `fetch` qui a levé —
+  // l'insertion a pu être écrite, sans son attestation. L'accès d'un compte existant se relit : écrit, il s'atteste plus bas comme
+  // tout autre ; absent, rien n'a changé ; la relecture en échec, l'issue est dite inconnue, jamais « rien n'a changé ». Un compte
+  // créé par cet appel se retire comme sur tout échec (ses accès partent avec lui, `on delete cascade`).
+  if (membershipError && compte === "existant" && reponseDeLaBasePerdue(membershipError)) {
+    const relu = await accesEcritMalgreLaReponse(supabaseAdmin, clientUserId, dossierId)
+    if (relu === "illisible") {
+      return json({ error: "La base n'a pas répondu à l'écriture de l'accès : il a peut-être été écrit. Relisez la liste des accès de ce dossier avant de recommencer. Le mot de passe du compte n'a pas été touché." }, 503)
+    }
+    if (relu !== "absent") {
+      accesEcrit = relu
+      membershipError = null
+    }
+  }
   if (membershipError) {
     // Un compte créé par cet appel se retire avant toute réponse (voir retirerLeCompteCree) ; il n'avait aucun accès, et
     // un refus d'unicité ne peut venir que d'une course sur ce compte neuf : il ne se dit pas « cet accès existe déjà ».
