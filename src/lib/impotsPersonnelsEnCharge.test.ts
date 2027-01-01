@@ -36,6 +36,8 @@ const CATEGORIES = [
   categorie({ id: 'honoraires', libelle: 'Honoraires', compte_comptable: '706000', poste_2035: 'Recettes' }),
   categorie({ id: 'salaires', libelle: 'Salaires', compte_comptable: '641000', poste_2035: 'Salaires nets et avantages en nature' }),
   categorie({ id: 'charges-salaires', libelle: 'Charges sur salaires', compte_comptable: '645000', poste_2035: 'Charges sociales sur salaires' }),
+  // Le poste court « Salaires », que le rattachement range aussi en BB (ligne 9) et que la base admet (attentions-charges#1).
+  categorie({ id: 'salaires-court', libelle: 'Secrétaire', compte_comptable: '641000', poste_2035: 'Salaires' }),
 ]
 
 const cherche = (o: {
@@ -106,6 +108,15 @@ describe('impotsPersonnelsEnCharge', () => {
     expect(cherche({
       lignes: [mouvement({ id: 's', categorie_id: 'salaires' }), mouvement({ id: 't', categorie_id: 'charges-salaires' })],
       pieces: [piece({ categorie_id: 'salaires' })],
+    })).toEqual([])
+  })
+
+  // attentions-charges#1 (relecture du 01/01/2027) : le poste se jugeait à son libellé long exact ; « Salaires », la même case BB,
+  // laissait nommer le reversement de l'impôt retenu sur la paie.
+  it('n’écarte pas moins sous le poste court « Salaires » (la même case BB)', () => {
+    expect(cherche({
+      lignes: [mouvement({ id: 'sc', categorie_id: 'salaires-court', libelle: 'PRLV SEPA DGFIP PRELEVEMENT A LA SOURCE' })],
+      pieces: [piece({ id: 'pc', categorie_id: 'salaires-court' })],
     })).toEqual([])
   })
 
