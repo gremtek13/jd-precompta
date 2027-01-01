@@ -155,6 +155,94 @@ describe('convertirEnJpeg', () => {
   })
 })
 
+// UNE CONVERSION PAR LIBHEIF À LA FOIS (relecture adverse du 26/12/2026, depot-praticien#2). « Mes pièces » lit trois fichiers à
+// la fois (lib/lectureDesPieces.ts, `DEPOTS_LUS_A_LA_FOIS`), et chaque lecture convertit sa photo : sans file, trois photos
+// décodées par libheif gardaient ensemble leur `ImageData` et leur canevas pleine taille jusqu'à la fin de leur encodage, et la
+// borne mémoire d'une photo sur un téléphone (`pixelsAdmisParLibheif`, pensée pour une seule) était triplée. La voie native,
+// elle, ne passe pas par la file.
+describe('une seule conversion par libheif à la fois', () => {
+  // Un journal des événements de chaque photo, et un décodage libheif qui attend qu'on le relâche.
+  function outilsTraces(nom: string, trace: string[], options: { natif?: 'leve' | 'ok'; libheif?: 'ok' | 'leve' } = {}) {
+    let relacher: () => void = () => {}
+    const relache = new Promise<void>((r) => { relacher = r })
+    const image = (): ImageDecodee => ({
+      largeur: 4032, hauteur: 3024, dessiner: () => {},
+      liberer: () => { trace.push(`${nom}:libere`) },
+    })
+    const o: OutilsDeConversion = {
+      decoderNativement: async () => {
+        if ((options.natif ?? 'leve') === 'leve') throw new Error('HEIC illisible')
+        trace.push(`${nom}:natif`)
+        return image()
+      },
+      decoderParLibheif: async () => {
+        trace.push(`${nom}:libheif`)
+        await relache
+        if (options.libheif === 'leve') throw new Error('libheif')
+        return image()
+      },
+      encoder: async () => {
+        trace.push(`${nom}:encode`)
+        return jpeg(3 * MIO)
+      },
+    }
+    return { outils: o, relacher }
+  }
+  const attendre = () => new Promise<void>((r) => { setTimeout(r, 0) })
+
+  it('deux conversions demandées ensemble : la seconde ne décode qu’une fois la première encodée et libérée', async () => {
+    const trace: string[] = []
+    const a = outilsTraces('a', trace)
+    const b = outilsTraces('b', trace)
+    const pa = convertirEnJpeg(photo, a.outils)
+    const pb = convertirEnJpeg(photo, b.outils)
+    await attendre()
+    expect(trace).toEqual(['a:libheif'])
+    a.relacher()
+    b.relacher()
+    await Promise.all([pa, pb])
+    expect(trace).toEqual(['a:libheif', 'a:encode', 'a:libere', 'b:libheif', 'b:encode', 'b:libere'])
+  })
+
+  it('un échec de la première ne bloque pas la seconde, et chacune garde son issue', async () => {
+    const trace: string[] = []
+    const a = outilsTraces('a', trace, { libheif: 'leve' })
+    const b = outilsTraces('b', trace)
+    const pa = convertirEnJpeg(photo, a.outils)
+    const pb = convertirEnJpeg(photo, b.outils)
+    await attendre()
+    a.relacher()
+    await expect(pa).rejects.toMatchObject({ code: 'decodage' })
+    await attendre()
+    expect(trace).toEqual(['a:libheif', 'b:libheif'])
+    b.relacher()
+    expect((await pb).type).toBe('image/jpeg')
+  })
+
+  it('la voie native n’attend pas la file : lue par le navigateur, une photo se convertit pendant qu’une autre décode par libheif', async () => {
+    const trace: string[] = []
+    const a = outilsTraces('a', trace)
+    const n = outilsTraces('n', trace, { natif: 'ok' })
+    const pa = convertirEnJpeg(photo, a.outils)
+    await attendre()
+    expect((await convertirEnJpeg(photo, n.outils)).type).toBe('image/jpeg')
+    expect(trace).toEqual(['a:libheif', 'n:natif', 'n:encode', 'n:libere'])
+    a.relacher()
+    await pa
+  })
+
+  it('le poids se juge avant la file : une photo trop lourde se refuse sans attendre la conversion en cours', async () => {
+    const trace: string[] = []
+    const a = outilsTraces('a', trace)
+    const pa = convertirEnJpeg(photo, a.outils)
+    await attendre()
+    const lourde = { size: 51 * MIO } as Blob
+    await expect(convertirEnJpeg(lourde, outilsTraces('l', trace).outils)).rejects.toMatchObject({ code: 'trop_lourde' })
+    a.relacher()
+    await pa
+  })
+})
+
 // LES OUTILS DU NAVIGATEUR EUX-MÊMES, sur un appareil TACTILE (`pointer: coarse` vrai), le décodeur natif simulé : ce qu'on juge,
 // c'est qu'aucune borne de dimensions ne s'applique à la voie native, que le seul canevas créé est celui de l'encodage, sous la
 // limite de Safari, et que l'image y est dessinée réduite. Le décodage réel de Safari n'est pas éprouvé ici (voir l'en-tête).
