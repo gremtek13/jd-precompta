@@ -1,9 +1,13 @@
 -- RETOUR DE 20261112190000_operations_d_inventaire (INV2, ligne 35) — À COLLER, et seulement sur l'accord du cabinet : il
 -- DÉTRUIT la table des régularisations d'inventaire, la colonne `ecritures_brouillon.operation_inventaire_id`, leurs
--- contraintes, leurs déclencheurs et leurs quatre fonctions, et retire du catalogue les six rôles des régularisations. Ce
--- qu'il rend : la base d'avant la migration.
--- Il se refuse tant qu'une régularisation existe ou qu'un plan de dossier règle l'un des six rôles : les relever (un SELECT),
--- les retirer par `retirer_operation_inventaire` et rendre au plan son défaut (`regler_plan_du_dossier`), puis le coller.
+-- contraintes, leurs déclencheurs et leurs cinq fonctions, et retire du catalogue les six rôles des régularisations, avec les
+-- lignes que le modèle de plan d'un cabinet garde encore à ces rôles, aux valeurs du catalogue : PC5 en écrit une par rôle à
+-- chaque enregistrement du modèle (`regler_modele_du_cabinet`), et ce qu'elles portent de plus — l'auteur et l'instant de cet
+-- enregistrement, que ses autres lignes disent aussi — part avec elles. Ce qu'il rend : la base d'avant la migration.
+-- Il se refuse tant qu'une régularisation existe, qu'un plan de dossier règle l'un des six rôles ou que le modèle d'un cabinet
+-- en règle un (un compte, un libellé ou un préfixe autre que ceux du catalogue) : les relever (un SELECT), les retirer par
+-- `retirer_operation_inventaire`, rendre au plan son défaut (`regler_plan_du_dossier`) et au modèle le catalogue
+-- (`regler_modele_du_cabinet`, sans ce rôle), puis le coller.
 -- Baisser `INVENTAIRE_PREVU` (src/lib/inventaire.ts) dans le même déploiement.
 -- Il se refuse aussi tant qu'INV4 (`provisions`) ou INV3 (`validation_de_l_inventaire`) est en base, une fonction de l'une
 -- suffisant à la dire là — toutes sont nommées, une préparée retirée à moitié comprise (06/12/2026) : leurs corps lisent la
@@ -47,6 +51,15 @@ begin
                'factures_non_parvenues', 'factures_a_etablir', 'tva_factures_non_parvenues', 'tva_factures_a_etablir')) then
     raise exception 'retour_operations_d_inventaire : un plan de dossier règle un rôle des régularisations ; le rendre au défaut d''abord.';
   end if;
+  -- Le modèle d'un cabinet (PC5) garde une ligne par rôle du catalogue, et sa garde en refuse tout retrait tant que le cabinet
+  -- existe : seule une ligne qui RÈGLE un rôle — la définition de PC5, celle que `appliquer_modele_du_cabinet` copie — se
+  -- refuse ici ; une ligne aux valeurs du catalogue part plus bas, avec le rôle.
+  if exists (select 1 from public.plan_comptable_cabinet m join public.roles_comptables r on r.role = m.role
+              where m.role in ('charges_constatees_avance', 'produits_constates_avance', 'factures_non_parvenues',
+                               'factures_a_etablir', 'tva_factures_non_parvenues', 'tva_factures_a_etablir')
+                and not (m.compte = r.compte_defaut and m.libelle is null and m.prefixe_auxiliaire is null)) then
+    raise exception 'retour_operations_d_inventaire : le modèle de plan d''un cabinet règle un rôle des régularisations ; le rendre au catalogue d''abord (regler_modele_du_cabinet, sans ce rôle).';
+  end if;
 end
 $garde$;
 
@@ -68,7 +81,18 @@ drop index public.ecritures_brouillon_operation_inventaire;
 alter table public.ecritures_brouillon drop column operation_inventaire_id;
 drop table public.operations_inventaire;
 drop function public.garder_operations_inventaire();
+drop function public.garder_piece_citee_par_l_inventaire();
 drop function public.inventaire_rogne(text);
 drop function public.inventaire_entier(jsonb);
+-- Les lignes du modèle d'un cabinet aux six rôles, aux valeurs du catalogue (la garde de tête a refusé celles qui en règlent
+-- un) : sans elles, le retrait des rôles heurterait la clé étrangère `plan_comptable_cabinet_role_fkey` (23503). La garde du
+-- modèle, qui refuse tout retrait tant que le cabinet existe, est suspendue le temps de cette seule instruction.
+alter table public.plan_comptable_cabinet disable trigger plan_comptable_cabinet_gardes;
+delete from public.plan_comptable_cabinet m using public.roles_comptables r
+ where r.role = m.role
+   and m.role in ('charges_constatees_avance', 'produits_constates_avance', 'factures_non_parvenues', 'factures_a_etablir',
+                  'tva_factures_non_parvenues', 'tva_factures_a_etablir')
+   and m.compte = r.compte_defaut and m.libelle is null and m.prefixe_auxiliaire is null;
+alter table public.plan_comptable_cabinet enable trigger plan_comptable_cabinet_gardes;
 delete from public.roles_comptables where role in ('charges_constatees_avance', 'produits_constates_avance',
   'factures_non_parvenues', 'factures_a_etablir', 'tva_factures_non_parvenues', 'tva_factures_a_etablir');

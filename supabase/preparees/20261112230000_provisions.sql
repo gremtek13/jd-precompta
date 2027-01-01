@@ -29,7 +29,9 @@
 --      saisie par le cabinet, jamais devinée. Une policy `for all to authenticated` sur `admin_du_dossier`, aucune branche
 --      client ; une garde refuse toute écriture que la policy laisserait passer hors de `enregistrer_provision` et
 --      `retirer_provision`, sauf la réinsertion du super-administrateur (la restauration). Son état « soldée » se DÉDUIT de
---      sa dernière évaluation (une cible nulle) : aucune colonne à tenir à jour par trois chemins.
+--      sa dernière évaluation (une cible nulle) : aucune colonne à tenir à jour par trois chemins. La facture et la pièce
+--      qu'elle cite sont de son dossier pour TOUT auteur, la restauration comprise (prep-13#2, 01/01/2027 ; la règle de
+--      SECU4-Q1) : la garde le juge à son tour, la fonction ayant déjà jugé le reste (une facture validée, une pièce de vente).
 --   3. L'évaluation au 31 décembre : une ligne de `operations_inventaire` de nature `provision` (sa cible, `provision_id`),
 --      une évaluation par provision et par exercice (unicité TOTALE `(provision_id, exercice)`). Ses écritures citent
 --      `operation_inventaire_id` au journal OD, sans extourne. INV-Q4, à la recommandation (A) que le cabinet n'a pas encore
@@ -46,7 +48,11 @@
 --   6. Le gel : une provision d'un exercice validé, ou déjà évaluée, ne change ni ne se retire plus ; seule la dernière
 --      évaluation d'une provision change ou se retire (par `retirer_operation_inventaire`, d'INV2), sinon l'écart de la
 --      suivante mentirait. Le verrou PARTAGÉ de la validation se prend avant toute lecture du gel, puis un verrou propre aux
---      provisions du dossier, qui sérialise la ventilation et la chaîne des évaluations.
+--      provisions du dossier, qui sérialise la ventilation et la chaîne des évaluations. Le retrait d'une évaluation ne prend
+--      pas ce verrou : l'évaluation qui suit verrouille donc en PARTAGE la ligne de sa précédente avant de la lire (prep-16#2,
+--      01/01/2027). Un retrait concurrent l'attend, puis sa garde le refuse, la suivante écrite ; un retrait déjà fait, elle
+--      l'attend, puis relit l'état neuf et refuse l'écriture composée sur la précédente retirée
+--      (`evaluationsDeProvisionADeuxSessions.sql`, sur une réplique).
 --   7. Si la double authentification exigée (`deux_facteurs_exiges`) est déjà en base, la policy restrictive `deux_facteurs`
 --      sur la table neuve ; et la porte d'accès (`acces_avant_les_gardes`, en production depuis le 15/11/2026), posée en
 --      clair devant la garde de la table neuve (22/11/2026, § 10) — celle d'`operations_inventaire` est d'INV2.
@@ -221,7 +227,9 @@ revoke execute on function public.provision_cible_precedente(uuid, integer) from
 -- ══ 5. Les gardes ══
 -- La provision : écrite par ses deux fonctions seules (le réglage local `jd.provisions`, qu'elles posent sur leur dossier) ou
 -- réinsérée par le super-administrateur (la restauration, qui réinsère les exercices validés en dernier) ; celle d'un exercice
--- figé, ou déjà évaluée, ne change ni ne se retire plus. Le départ du dossier l'emporte.
+-- figé, ou déjà évaluée, ne change ni ne se retire plus. La facture et la pièce qu'elle cite sont de son dossier, pour tout
+-- auteur (prep-13#2) : une facture ou une pièce d'un autre dossier et un identifiant inconnu se refusent sous les mêmes mots
+-- (la garde tire avant la clé étrangère). Le départ du dossier l'emporte.
 create function public.garder_provisions() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare
@@ -253,6 +261,14 @@ begin
     v_derniere := extract(year from public.frontiere_validation(new.dossier_id))::integer;
     if new.ouverte_en <= v_derniere then
       raise exception 'Cet exercice est validé : ses écritures d’inventaire ne changent plus.' using errcode = '23514';
+    end if;
+    if new.facture_id is not null and (tg_op = 'INSERT' or new.facture_id is distinct from old.facture_id)
+       and not exists (select 1 from public.factures_emises f where f.id = new.facture_id and f.dossier_id = new.dossier_id) then
+      raise exception 'La facture citée n’est pas une facture de ce dossier.' using errcode = '23514';
+    end if;
+    if new.piece_citee_id is not null and (tg_op = 'INSERT' or new.piece_citee_id is distinct from old.piece_citee_id)
+       and not exists (select 1 from public.pieces p where p.id = new.piece_citee_id and p.dossier_id = new.dossier_id) then
+      raise exception 'La pièce citée n’est pas une pièce de ce dossier.' using errcode = '23514';
     end if;
   end if;
   return public.retour_declencheur(tg_op, old, new);
@@ -636,6 +652,12 @@ begin
   if exists (select 1 from public.operations_inventaire o where o.provision_id = v_provision.id and o.exercice > v_exercice) then
     raise exception '%', 'Cette provision est évaluée sur un exercice plus récent : seule sa dernière évaluation change.' using errcode = '23514';
   end if;
+
+  -- La précédente, verrouillée en partage avant d'être lue (prep-16#2) : `retirer_operation_inventaire` ne prend pas le verrou
+  -- des provisions ; sans celui-ci, son retrait et cette évaluation, concurrents, valideraient tous deux, et l'écart se
+  -- compterait sur une évaluation qui n'existe plus.
+  perform 1 from public.operations_inventaire o
+   where o.provision_id = v_provision.id and o.exercice < v_exercice order by o.exercice desc limit 1 for share;
 
   -- 8. La provision soldée : sa dernière évaluation d'avant a une cible nulle ; un risque nouveau est une provision nouvelle.
   if (select o.montant_centimes from public.operations_inventaire o

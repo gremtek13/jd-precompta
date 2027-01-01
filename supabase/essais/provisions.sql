@@ -13,7 +13,8 @@
 --   PV-D. la ventilation d'un compte repris (INV-Q11 (A)) : la somme des parts au plus le solde repris, exactement à la première
 --         évaluation, la provision précédente lue dans la part reprise ;
 --   PV-E. le gel et les gardes : un exercice validé, une provision évaluée, aucune écriture directe hors de la réinsertion du
---         super-administrateur, le départ du dossier.
+--         super-administrateur, la facture et la pièce qu'une provision cite de son dossier pour tout auteur, la restauration
+--         comprise (prep-13#2, 01/01/2027), le départ du dossier.
 -- Puis des MUTATIONS de la migration, chacune dans une sous-transaction annulée, qui doivent faire virer un contrôle au rouge.
 
 begin;
@@ -102,6 +103,8 @@ declare
   pv uuid := 'a1400000-0000-4000-8000-0000000000b1';   -- une pièce de vente de dp
   pac uuid := 'a1400000-0000-4000-8000-0000000000b2';  -- une pièce d'achat de dp
   pb uuid := 'a1400000-0000-4000-8000-0000000000b3';   -- une pièce de vente de db
+  fp uuid := 'a1400000-0000-4000-8000-0000000000c1';   -- une facture (brouillon) de dp
+  fb uuid := 'a1400000-0000-4000-8000-0000000000c2';   -- une facture (brouillon) de db
   -- Les mots du module (src/lib/inventaire.ts, MOTS_DES_REFUS), au caractère près.
   m_tresorerie text := 'L’inventaire ne s’écrit qu’en comptabilité d’engagement : un dossier tenu en comptabilité de trésorerie (recettes encaissées, dépenses payées) n’en reçoit aucun.';
   m_exercice text := 'L’exercice de la régularisation est illisible : une année entre 2000 et 2100.';
@@ -120,6 +123,7 @@ declare
   m_facture text := 'La facture citée n’est pas une facture validée de ce dossier.';
   m_piece text := 'La pièce citée n’est pas une pièce de ce dossier.';
   m_piece_vente text := 'La pièce citée n’est pas une pièce de vente de ce dossier.';
+  m_facture_dossier text := 'La facture citée n’est pas une facture de ce dossier.';
   m_reprise_premier text := 'Une part reprise s’ouvre au premier exercice du dossier, celui de sa balance reprise.';
   m_version_p text := 'Cette provision a changé depuis sa lecture : relire l’inventaire avant de l’écrire.';
   m_nouvelle text := 'Une provision nouvelle ne porte pas de version lue.';
@@ -158,6 +162,7 @@ begin
   insert into pieces (id, dossier_id, storage_path, nom_fichier, type_piece) values
     (pv, dp, dp || '/inv4v.pdf', 'inv4v.pdf', 'vente'), (pac, dp, dp || '/inv4a.pdf', 'inv4a.pdf', 'achat'),
     (pb, db, db || '/inv4b.pdf', 'inv4b.pdf', 'vente');
+  insert into factures_emises (id, dossier_id, tiers_nom) values (fp, dp, 'INV4 essai P'), (fb, db, 'INV4 essai B');
   insert into a_nouveaux (dossier_id, date, compte, sens, montant, source_nom, source_empreinte) values
     (dr, '2025-01-01', '512000', 'debit', 1800, 'essai', repeat('a', 64)),
     (dr, '2025-01-01', '151100', 'credit', 1500, 'essai', repeat('a', 64)),
@@ -338,6 +343,20 @@ begin
   perform pg_temp.verdict('PV-E7. ni ne réécrit une provision en direct', issue, issue = '42501 ' || m_garde);
   issue := pg_temp.tente(chef, format('insert into provisions (dossier_id, genre, compte_provision, objet, ouverte_en, cree_par) values (%L, ''risque'', ''151100'', ''réinsérée'', 2025, %L) returning ''réinsérée''', dp, chef));
   perform pg_temp.verdict('PV-E8. le super-administrateur réinsère (la restauration, le contrôle positif)', issue, issue = 'OK réinsérée');
+  -- La facture et la pièce qu'elle cite (prep-13#2, 01/01/2027) : de son dossier pour tout auteur, la restauration comprise,
+  -- que la garde laisse passer sans juger le reste (une facture validée, une pièce de vente : la fonction seule).
+  issue := pg_temp.tente(chef, format('insert into provisions (dossier_id, genre, compte_provision, objet, ouverte_en, piece_citee_id, cree_par) values (%L, ''risque'', ''151100'', ''réinsérée'', 2025, %L, %L) returning ''réinsérée''', dp, pb, chef));
+  perform pg_temp.verdict('PV-E8b. la restauration ne réinsère pas une provision qui cite la pièce d''un autre dossier (23514)', issue, issue = '23514 ' || m_piece);
+  issue := pg_temp.tente(chef, format('insert into provisions (dossier_id, genre, compte_provision, objet, ouverte_en, piece_citee_id, cree_par) values (%L, ''risque'', ''151100'', ''réinsérée'', 2025, %L, %L) returning ''réinsérée''', dp, gen_random_uuid(), chef));
+  perform pg_temp.verdict('PV-E8c. ni une pièce inconnue, sous les mêmes mots (la garde tire avant la clé étrangère)', issue, issue = '23514 ' || m_piece);
+  issue := pg_temp.tente(chef, format('insert into provisions (dossier_id, genre, compte_provision, objet, ouverte_en, facture_id, cree_par) values (%L, ''depreciation_creance'', ''491000'', ''réinsérée'', 2025, %L, %L) returning ''réinsérée''', dp, fb, chef));
+  perform pg_temp.verdict('PV-E8d. ni la facture d''un autre dossier (23514)', issue, issue = '23514 ' || m_facture_dossier);
+  issue := pg_temp.tente(chef, format('insert into provisions (dossier_id, genre, compte_provision, objet, ouverte_en, facture_id, cree_par) values (%L, ''depreciation_creance'', ''491000'', ''réinsérée'', 2025, %L, %L) returning ''réinsérée''', dp, gen_random_uuid(), chef));
+  perform pg_temp.verdict('PV-E8e. ni une facture inconnue, sous les mêmes mots', issue, issue = '23514 ' || m_facture_dossier);
+  issue := pg_temp.tente(chef, format('insert into provisions (dossier_id, genre, compte_provision, objet, ouverte_en, facture_id, cree_par) values (%L, ''depreciation_creance'', ''491000'', ''réinsérée'', 2025, %L, %L) returning ''réinsérée''', dp, fp, chef));
+  perform pg_temp.verdict('PV-E8f. elle réinsère celle qui cite une facture de son dossier (le contrôle positif)', issue, issue = 'OK réinsérée');
+  issue := pg_temp.tente(chef, format('insert into provisions (dossier_id, genre, compte_provision, objet, ouverte_en, piece_citee_id, cree_par) values (%L, ''depreciation_creance'', ''491000'', ''réinsérée'', 2025, %L, %L) returning ''réinsérée''', dp, pv, chef));
+  perform pg_temp.verdict('PV-E8g. et celle qui cite une pièce de son dossier (le contrôle positif)', issue, issue = 'OK réinsérée');
   issue := pg_temp.tente(chef, format('insert into operations_inventaire (dossier_id, exercice, nature, compte_resultat, compte_regularisation, montant_centimes, objet, provision_id, cree_par) values (%L, 2025, ''provision'', ''681500'', ''151800'', 1, ''x'', %L, %L) returning ''réinsérée''', dp, p1, chef));
   perform pg_temp.verdict('PV-E9. une évaluation réinsérée hors du compte de sa provision', issue, issue = '23514 ' || m_garde_eval);
   issue := pg_temp.tente(chef, format('insert into operations_inventaire (dossier_id, exercice, nature, compte_resultat, compte_regularisation, montant_centimes, objet, cree_par) values (%L, 2025, ''provision'', ''681500'', ''151100'', 1, ''x'', %L) returning ''réinsérée''', dp, chef));
@@ -445,6 +464,22 @@ begin
   exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then issue := sqlstate || ' ' || sqlerrm; end if;
   end;
   insert into pv_mutation (mutation, observe, mord) values ('M-PV8 — la provision soldée admise', issue, issue like 'OK %');
+  -- M-PV9 : le dossier de la pièce citée ôté de la garde (prep-13#2) ; la restauration cite la pièce d'un autre dossier.
+  begin
+    execute replace(pg_get_functiondef('public.garder_provisions()'::regprocedure), ' and p.dossier_id = new.dossier_id', '');
+    issue := pg_temp.tente(chef, format('insert into provisions (dossier_id, genre, compte_provision, objet, ouverte_en, piece_citee_id, cree_par) values (%L, ''risque'', ''151100'', ''réinsérée'', 2025, %L, %L) returning ''réinsérée''', dp, pb, chef));
+    raise exception 'ANNULATION_ESSAI';
+  exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then issue := sqlstate || ' ' || sqlerrm; end if;
+  end;
+  insert into pv_mutation (mutation, observe, mord) values ('M-PV9 — le dossier de la pièce citée ôté de la garde : la restauration cite la pièce d''un autre dossier', issue, issue like 'OK %');
+  -- M-PV10 : le dossier de la facture citée ôté de la garde ; la restauration cite la facture d'un autre dossier.
+  begin
+    execute replace(pg_get_functiondef('public.garder_provisions()'::regprocedure), ' and f.dossier_id = new.dossier_id', '');
+    issue := pg_temp.tente(chef, format('insert into provisions (dossier_id, genre, compte_provision, objet, ouverte_en, facture_id, cree_par) values (%L, ''depreciation_creance'', ''491000'', ''réinsérée'', 2025, %L, %L) returning ''réinsérée''', dp, fb, chef));
+    raise exception 'ANNULATION_ESSAI';
+  exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then issue := sqlstate || ' ' || sqlerrm; end if;
+  end;
+  insert into pv_mutation (mutation, observe, mord) values ('M-PV10 — le dossier de la facture citée ôté de la garde : la restauration cite la facture d''un autre dossier', issue, issue like 'OK %');
 end
 $essai$;
 

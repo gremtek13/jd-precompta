@@ -137,6 +137,33 @@ describe('la migration sous les règles de la base', () => {
     }
   })
 
+  it('la facture et la pièce citées sont de son dossier pour tout auteur, la restauration comprise (prep-13#2)', () => {
+    // SECU4-Q1 : la garde de la table le juge, avant la clé étrangère (une citation inconnue se refuse sous les mêmes mots),
+    // sans rien laisser au super-administrateur ; `enregistrer_provision` le disait déjà pour ses appelants.
+    const garde = /create function public\.garder_provisions\(\) returns trigger\n[\s\S]*?\n\$\$;/.exec(MIGRATION)![0]
+    const juge = garde.slice(garde.indexOf("if tg_op <> 'DELETE'"))
+    expect(juge).toContain('select 1 from public.factures_emises f where f.id = new.facture_id and f.dossier_id = new.dossier_id')
+    expect(juge).toContain("raise exception 'La facture citée n’est pas une facture de ce dossier.' using errcode = '23514';")
+    expect(juge).toContain('select 1 from public.pieces p where p.id = new.piece_citee_id and p.dossier_id = new.dossier_id')
+    expect(juge).toContain("raise exception 'La pièce citée n’est pas une pièce de ce dossier.' using errcode = '23514';")
+    expect(juge.slice(0, juge.indexOf('La pièce citée'))).not.toMatch(/is_super_admin|jd\.inventaire/)
+  })
+
+  it('l’évaluation verrouille sa précédente en partage avant de la lire : le retrait ne prend pas le verrou des provisions (prep-16#2)', () => {
+    const verrou = 'perform 1 from public.operations_inventaire o\n   where o.provision_id = v_provision.id and o.exercice < v_exercice order by o.exercice desc limit 1 for share;'
+    expect(EVALUATION).toContain(verrou)
+    const rang = EVALUATION.indexOf(verrou)
+    expect(EVALUATION.indexOf("hashtextextended('provisions|' || p_dossier_id::text, 0)")).toBeLessThan(rang)
+    expect(rang).toBeLessThan(EVALUATION.indexOf('-- 8. La provision soldée'))
+    expect(rang).toBeLessThan(EVALUATION.indexOf('public.provision_cible_precedente(v_provision.id, v_exercice::integer)'))
+    // Le retrait (INV2, à son empreinte) prend la ligne de l'évaluation pour la mettre à jour, jamais le verrou des provisions.
+    const inv2 = lire('supabase/preparees/20261112190000_operations_d_inventaire.sql')
+    const debut = inv2.indexOf('create function public.retirer_operation_inventaire(')
+    const retrait = inv2.slice(debut, inv2.indexOf('$fonction$;', debut))
+    expect(retrait).toContain('where o.id = p_id for update;')
+    expect(retrait).not.toContain("'provisions|'")
+  })
+
   it('aucune destruction : ni drop ni truncate ; deux suppressions de lignes, dans ses fonctions (elle se colle)', () => {
     expect(MIGRATION).not.toMatch(/\bdrop\b|\btruncate\b/i)
     expect([...MIGRATION.matchAll(/\bdelete from\b/g)]).toHaveLength(2)

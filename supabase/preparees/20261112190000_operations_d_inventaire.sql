@@ -1,7 +1,7 @@
 -- INV2 : LES OPÉRATIONS D'INVENTAIRE, EN BASE (ligne 35) — PRÉPARÉE le 12/11/2026, récrite le 22/11/2026 (la porte d'accès
 -- posée en clair, § 9), PAS APPLIQUÉE. À COLLER : ses deux
 -- fonctions retirent les lignes qu'elles remplacent (le mot de la suppression retient `apply_migration`). Rien de ce qui
--- existe ne se détruit : une table, une colonne, une contrainte, trois déclencheurs (ses deux gardes et la porte), quatre
+-- existe ne se détruit : une table, une colonne, une contrainte, quatre déclencheurs (ses trois gardes et la porte), cinq
 -- fonctions et six rôles s'ajoutent ; aucune ligne, aucune colonne ni aucun objet ne se retire ni ne change.
 --
 -- La conception : docs/conceptions/35-inventaire.md, § 3, § 4.1, § 4.3 à § 4.7. Le module que la base redit : src/lib/inventaire.ts
@@ -53,6 +53,11 @@
 --      s'écrit, recomposée et comparée comme celle de toute régularisation, sous les mêmes refus aux mêmes mots que
 --      src/lib/inventaire.ts (`composerRegularisationReprise`) — son compte de régularisation pris dans la balance, sous les
 --      racines de sa nature, plutôt qu'au plan. La validation du premier exercice la confronte au solde repris (INV3).
+--   9. La pièce qu'une régularisation cite (prep-13#2, 01/01/2027) : une pièce de son dossier, pour TOUT auteur — la fonction,
+--      la restauration du super-administrateur, que `garder_operations_inventaire` laisse passer sans juger la pièce —, comme
+--      celle qu'une écriture libre cite (SECU4-Q1, en production depuis 260) : une garde à part (§ 5), qui laisse intact le
+--      corps de `garder_operations_inventaire`, dont INV4 et INV3 vérifient l'empreinte. Une pièce ne change jamais de dossier
+--      (SECU4-Q2, en base) : seul le côté de la régularisation se garde.
 --
 -- CE QU'ELLE NE FAIT PAS : la validation (la sorte `inventaire`, ses filets, l'état déclaré : INV3), les provisions (INV4),
 -- l'écran (INV5). Aucun dossier n'est en engagement en production (12/11/2026) : rien ne s'y écrit avant INV5.
@@ -63,7 +68,8 @@
 -- dans son `create table`, la colonne `operation_inventaire_id uuid`, sa clé étrangère
 -- (`ecritures_brouillon_operation_inventaire_id_fkey`) et la contrainte `ecritures_brouillon_inventaire_sans_autre_source`,
 -- puis l'index `ecritures_brouillon_operation_inventaire` (83 instructions, puis 84 : `a9f83f2d…`, puis `42878356…`).
--- L'inventaire compte 47 objets de plus (3 425, puis 3 472 : `c2df1569…`, puis `3edc1aaa…`).
+-- L'inventaire compte 47 objets de plus (3 425, puis 3 472 : `c2df1569…`, puis `3edc1aaa…`) ; 49 depuis le 01/01/2027, la
+-- garde de la pièce citée ajoutée (une fonction et un déclencheur, point 9).
 
 do $garde$
 declare
@@ -321,6 +327,24 @@ $$;
 create trigger operations_inventaire_garde before insert or update or delete on public.operations_inventaire
   for each row execute function public.garder_operations_inventaire();
 
+-- La pièce qu'elle cite (prep-13#2) : une pièce de son dossier, pour tout auteur — la fonction, qui l'a déjà jugée (22023),
+-- et la restauration du super-administrateur, que la garde d'au-dessus laisse passer sans juger la pièce. Une pièce d'un
+-- autre dossier et un identifiant inconnu se refusent sous les mêmes mots (la garde tire avant la clé étrangère). Elle tire
+-- après la porte et `operations_inventaire_garde` (l'ordre des noms, octet par octet).
+create function public.garder_piece_citee_par_l_inventaire() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.piece_citee_id is not null
+     and (tg_op = 'INSERT' or new.piece_citee_id is distinct from old.piece_citee_id or new.dossier_id is distinct from old.dossier_id)
+     and not exists (select 1 from public.pieces p where p.id = new.piece_citee_id and p.dossier_id = new.dossier_id) then
+    raise exception 'La pièce citée n’est pas une pièce de ce dossier.' using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+create trigger operations_inventaire_piece_de_son_dossier before insert or update of piece_citee_id, dossier_id
+  on public.operations_inventaire for each row execute function public.garder_piece_citee_par_l_inventaire();
+
 -- Ses écritures : une ligne qui cite une régularisation (avant ou après) ne s'écrit, ne change ni ne part que par sa
 -- fonction, la réinsertion du super-administrateur et le départ du dossier exceptés ; elle appartient à une régularisation
 -- de son dossier, en engagement, à sa date — le 1er janvier seul pour une régularisation reprise, dont la constatation est
@@ -356,6 +380,7 @@ create trigger ecritures_brouillon_inventaire
   before insert or delete or update of operation_inventaire_id, dossier_id, date, compte, sens, montant, libelle
   on public.ecritures_brouillon for each row execute function public.garder_ecriture_d_inventaire();
 revoke execute on function public.garder_operations_inventaire() from public, anon, authenticated;
+revoke execute on function public.garder_piece_citee_par_l_inventaire() from public, anon, authenticated;
 revoke execute on function public.garder_ecriture_d_inventaire() from public, anon, authenticated;
 
 -- ══ 6. Enregistrer une régularisation, et son extourne ══

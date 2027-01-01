@@ -106,9 +106,22 @@ describe('les deux fonctions et les gardes, sous les règles de la base', () => 
     }
     expect(ENREGISTRER.indexOf('admin_du_dossier(p_dossier_id)')).toBeLessThan(ENREGISTRER.indexOf('from public.dossiers'))
     expect(ENREGISTRER.indexOf('pg_advisory_xact_lock_shared')).toBeLessThan(ENREGISTRER.indexOf('frontiere_validation'))
-    for (const g of ['garder_operations_inventaire()', 'garder_ecriture_d_inventaire()', 'inventaire_entier(jsonb)', 'inventaire_rogne(text)']) {
+    for (const g of ['garder_operations_inventaire()', 'garder_piece_citee_par_l_inventaire()', 'garder_ecriture_d_inventaire()',
+      'inventaire_entier(jsonb)', 'inventaire_rogne(text)']) {
       expect(MIGRATION, g).toContain(`revoke execute on function public.${g} from public, anon, authenticated;`)
     }
+  })
+
+  it('la pièce citée est de son dossier pour tout auteur, la restauration comprise, par une garde à part (prep-13#2)', () => {
+    // SECU4-Q1 : la garde tire avant la clé étrangère (une pièce inconnue se refuse sous les mêmes mots) et ne laisse rien au
+    // super-administrateur ; elle est à part de `garder_operations_inventaire`, dont INV4 et INV3 vérifient l'empreinte.
+    expect(MIGRATION).toContain('create trigger operations_inventaire_piece_de_son_dossier before insert or update of piece_citee_id, dossier_id\n'
+      + '  on public.operations_inventaire for each row execute function public.garder_piece_citee_par_l_inventaire();')
+    const garde = /create function public\.garder_piece_citee_par_l_inventaire\(\) returns trigger\n[\s\S]*?\n\$\$;/.exec(MIGRATION)![0]
+    expect(garde).toMatch(/security definer set search_path = public/)
+    expect(garde).toContain('where p.id = new.piece_citee_id and p.dossier_id = new.dossier_id')
+    expect(garde).toContain("raise exception 'La pièce citée n’est pas une pièce de ce dossier.' using errcode = '23514';")
+    expect(garde).not.toMatch(/is_super_admin|jd\.inventaire/)
   })
 
   it('aucune destruction : ni drop ni truncate ; trois suppressions de lignes, dans les deux fonctions (elle se colle)', () => {
@@ -146,6 +159,7 @@ describe('les deux fonctions et les gardes, sous les règles de la base', () => 
       'drop trigger ecritures_brouillon_inventaire on public.ecritures_brouillon;', 'drop function public.garder_ecriture_d_inventaire();',
       'drop constraint ecritures_brouillon_inventaire_sans_autre_source;', 'drop column operation_inventaire_id;',
       'drop table public.operations_inventaire;', 'drop function public.garder_operations_inventaire();',
+      'drop function public.garder_piece_citee_par_l_inventaire();',
       'drop function public.inventaire_rogne(text);', 'drop function public.inventaire_entier(jsonb);']) {
       expect(RETOUR, objet).toContain(objet)
     }

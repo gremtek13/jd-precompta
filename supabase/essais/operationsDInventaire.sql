@@ -11,7 +11,8 @@
 --         trop, un centime de moins, un libellé recopié, une extourne absente refusés ; le remplacement contre la version lue ;
 --   IV-D. le retrait, et le gel : un exercice validé ou figé par la validation suivante ne reçoit, ne change ni ne perd rien ;
 --   IV-E. les gardes : aucune écriture directe, ni de la régularisation ni de ses lignes, sauf la réinsertion du
---         super-administrateur ; une ligne d'inventaire ne cite aucune autre source ;
+--         super-administrateur ; une ligne d'inventaire ne cite aucune autre source ; la pièce qu'une régularisation cite, de
+--         son dossier pour tout auteur, la restauration et la porte des fonctions comprises (prep-13#2, 01/01/2027) ;
 --   IV-R. la régularisation reprise d'une balance (INV3-Q2 (A)) : de l'exercice que la balance reprise au 1er janvier clôt,
 --         sa seule extourne écrite, pour toute nature qu'une régularisation extourne — les charges à payer et produits à
 --         recevoir compris (INV3Q2-Q1 (A)) ; ses refus (la reprise illisible, l'exercice, le compte de la balance sous les
@@ -337,6 +338,32 @@ begin
   issue := pg_temp.tente(chef, format('insert into operations_inventaire (dossier_id, exercice, nature, compte_resultat, compte_regularisation, montant_centimes, objet, cree_par) values (%L, 2025, ''cca'', ''616000'', ''086000'', 100, ''restauration'', %L) returning id::text', da, chef));
   perform pg_temp.verdict('IV-E2c. ni de la classe 0 (23514)', issue,
     issue = '23514 new row for relation "operations_inventaire" violates check constraint "operations_inventaire_comptes"');
+  -- La pièce qu'elle cite (prep-13#2, 01/01/2027) : une pièce de son dossier pour tout auteur — la restauration du
+  -- super-administrateur comprise, que la garde de la table laisse passer sans juger la pièce (SECU4-Q1, la même règle).
+  issue := pg_temp.tente(chef, format('insert into operations_inventaire (dossier_id, exercice, nature, compte_resultat, compte_regularisation, montant_centimes, objet, piece_citee_id, cree_par) values (%L, 2025, ''cca'', ''616000'', ''486000'', 100, ''restauration'', %L, %L) returning id::text', da, pb, chef));
+  perform pg_temp.verdict('IV-E2d. la restauration ne réinsère pas une régularisation qui cite la pièce d''un autre dossier (23514)', issue, issue = '23514 ' || m_piece);
+  issue := pg_temp.tente(chef, format('insert into operations_inventaire (dossier_id, exercice, nature, compte_resultat, compte_regularisation, montant_centimes, objet, piece_citee_id, cree_par) values (%L, 2025, ''cca'', ''616000'', ''486000'', 100, ''restauration'', %L, %L) returning id::text', da, gen_random_uuid(), chef));
+  perform pg_temp.verdict('IV-E2e. ni une pièce inconnue, sous les mêmes mots (la garde tire avant la clé étrangère)', issue, issue = '23514 ' || m_piece);
+  issue := pg_temp.tente(chef, format('insert into operations_inventaire (dossier_id, exercice, nature, compte_resultat, compte_regularisation, montant_centimes, objet, piece_citee_id, cree_par) values (%L, 2025, ''cca'', ''616000'', ''486000'', 100, ''restauration'', %L, %L) returning id::text', da, pa, chef));
+  perform pg_temp.verdict('IV-E2f. elle réinsère celle qui cite une pièce de son dossier (le contrôle positif)', issue, issue like 'OK %');
+  begin
+    perform set_config('jd.inventaire', da::text, true);
+    update operations_inventaire set piece_citee_id = pb where id = id_cca;
+    issue := 'ACCEPTÉ';
+    raise exception 'ANNULATION_ESSAI';
+  exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then issue := sqlstate || ' ' || sqlerrm; end if;
+  end;
+  perform set_config('jd.inventaire', '', true);
+  perform pg_temp.verdict('IV-E2g. même par la porte des fonctions, une régularisation ne passe pas à la pièce d''un autre dossier', issue, issue = '23514 ' || m_piece);
+  begin
+    perform set_config('jd.inventaire', da::text, true);
+    update operations_inventaire set piece_citee_id = pa where id = id_cca;
+    issue := 'ACCEPTÉ';
+    raise exception 'ANNULATION_ESSAI';
+  exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then issue := sqlstate || ' ' || sqlerrm; end if;
+  end;
+  perform set_config('jd.inventaire', '', true);
+  perform pg_temp.verdict('IV-E2h. par la même porte, la pièce de son dossier (le contrôle positif)', issue, issue = 'ACCEPTÉ');
   issue := pg_temp.tente(membre, format('with t as (update operations_inventaire set objet = ''réécrit'' where id = %L returning 1) select count(*)::text from t', id_cca));
   perform pg_temp.verdict('IV-E3. le membre ne réécrit pas une régularisation en direct (aucune policy : rien ne change)', issue, issue = 'OK 0');
   begin
@@ -630,6 +657,30 @@ begin
   exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then issue := sqlstate || ' ' || sqlerrm; end if;
   end;
   insert into iv_mutation (mutation, observe, mord) values ('M-IV13 — le 4084 admis pour une reprise', issue, issue like 'OK %');
+  -- M-IV15 : le dossier de la pièce citée ôté de sa garde (prep-13#2) ; la restauration cite la pièce d'un autre dossier
+  -- (IV-E2d vire au rouge).
+  begin
+    execute replace(pg_get_functiondef('public.garder_piece_citee_par_l_inventaire()'::regprocedure),
+      ' and p.dossier_id = new.dossier_id', '');
+    issue := pg_temp.tente(chef, format('insert into operations_inventaire (dossier_id, exercice, nature, compte_resultat, compte_regularisation, montant_centimes, objet, piece_citee_id, cree_par) values (%L, 2025, ''cca'', ''616000'', ''486000'', 100, ''restauration'', %L, %L) returning id::text', da, pb, chef));
+    raise exception 'ANNULATION_ESSAI';
+  exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then issue := sqlstate || ' ' || sqlerrm; end if;
+  end;
+  insert into iv_mutation (mutation, observe, mord) values ('M-IV15 — le dossier de la pièce citée ôté de sa garde : la restauration cite la pièce d''un autre dossier', issue, issue like 'OK %');
+  -- M-IV16 : la garde de la pièce citée ne tire plus sur une mise à jour (l'insertion seule) ; par la porte des fonctions,
+  -- une régularisation passe à la pièce d'un autre dossier (IV-E2g vire au rouge).
+  begin
+    drop trigger operations_inventaire_piece_de_son_dossier on public.operations_inventaire;
+    create trigger operations_inventaire_piece_de_son_dossier before insert on public.operations_inventaire
+      for each row execute function public.garder_piece_citee_par_l_inventaire();
+    perform set_config('jd.inventaire', da::text, true);
+    update operations_inventaire set piece_citee_id = pb where id = id_cca;
+    issue := 'ACCEPTÉ';
+    raise exception 'ANNULATION_ESSAI';
+  exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then issue := sqlstate || ' ' || sqlerrm; end if;
+  end;
+  perform set_config('jd.inventaire', '', true);
+  insert into iv_mutation (mutation, observe, mord) values ('M-IV16 — la garde de la pièce citée à l''insertion seule : par la porte, la pièce d''un autre dossier', issue, issue = 'ACCEPTÉ');
 end
 $essai$;
 
