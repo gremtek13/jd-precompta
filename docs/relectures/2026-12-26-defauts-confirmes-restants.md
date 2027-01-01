@@ -7,8 +7,6 @@ signal du cabinet. Les numéros de ligne valent pour le commit `a5780e95b`. Une 
 
 ## Dépôt et espace client
 
-- **depot-praticien#2** (mineur (incertain : à mesurer avant de corriger)) — `src/lib/conversionHeic.ts:203` — Trois conversions HEIC par libheif en parallèle sur un appareil tactile : la borne mémoire d'une photo est triplée
-  Correction proposée : Si la mesure le confirme, sérialiser la voie libheif : une file d'une place propre à `decoderParLibheif`, ou un réservoir d'une conversion.
 - **preparees-72-74#1** (mineur) — `supabase/preparees/20261225100000_caisse_hors_des_pieces_reglees_par_le_releve.sql:222` — Le refus 8 bis de la préparée 74 sur l'avoir d'achat n'est pas dit avant le clic dans « Mes pièces »
   Correction proposée : La plus petite : nommer l'avoir d'achat dans la limite écrite de src/lib/especesSurUnePieceRegleeParLeReleve.ts et dans la fiche CAISSE74-migration, à côté des pièces de vente. Ajouter une étape « avoir d'achat rapproché » à supabase/essais/caisseHorsDesPiecesRegleesParLeReleve.sql. Faire juger les avoirs par la lecture de l'écran demanderait de récrire `achats_regles_par_le_releve` : une migration, à présenter au…
 

@@ -39,6 +39,7 @@ import {
   dimensionsLisibles, encoreUnEssai, essaisDEncodage, pixelsAdmisParLibheif, poidsAdmisPourLaConversion, renduGarde, type EssaiDEncodage,
 } from './conversionHeicRegle'
 import { estUnMorceauPerime } from './morceauPerime'
+import { creerReservoir } from './reservoir'
 
 /** Une image décodée : ses dimensions (orientation appliquée), de quoi la dessiner à une taille donnée, et de quoi la libérer. */
 export interface ImageDecodee {
@@ -80,12 +81,32 @@ export async function convertirEnJpeg(fichier: Blob, outils: OutilsDeConversion 
   try {
     image = await outils.decoderNativement(fichier)
   } catch {
-    try {
-      image = await outils.decoderParLibheif(fichier)
-    } catch (e) {
-      throw new ConversionImpossible(codeDuDecodageRate(e))
-    }
+    // La voie libheif, une photo à la fois, du décodage à la libération de l'image (voir `FILE_DE_LIBHEIF`).
+    return FILE_DE_LIBHEIF.executer(async () => {
+      let parLibheif: ImageDecodee
+      try {
+        parLibheif = await outils.decoderParLibheif(fichier)
+      } catch (e) {
+        throw new ConversionImpossible(codeDuDecodageRate(e))
+      }
+      return encoderEnJpeg(parLibheif, outils)
+    })
   }
+  return encoderEnJpeg(image, outils)
+}
+
+// UNE CONVERSION PAR LIBHEIF À LA FOIS (relecture adverse du 26/12/2026, depot-praticien#2). « Mes pièces » lit trois fichiers à
+// la fois (lib/lectureDesPieces.ts, `DEPOTS_LUS_A_LA_FOIS`, sous le réservoir de ClientUpload.tsx), et chaque lecture convertit
+// sa photo (lib/depot.ts, lib/pieceADeposer.ts). Une photo décodée par libheif garde sa pleine taille deux fois en JavaScript
+// (l'`ImageData`, le canevas) de son décodage à sa libération, après l'encodage, et son fichier dans le tas WebAssembly jusqu'à
+// la fin du décodage : trois en même temps triplaient la borne qu'`pixelsAdmisParLibheif` pose pour UNE photo sur un téléphone
+// (trois copies RGBA de 16 777 216 pixels, près de 200 Mo ; le triple, près de 600 Mo). La file tient une photo, du décodage par
+// libheif à la libération de son image ; une conversion qui lève libère sa place (lib/reservoir.ts). La voie native n'y entre
+// pas : son seul canevas pleine taille est celui de l'encodage, déjà borné, et elle ne ralentit pas.
+const FILE_DE_LIBHEIF = creerReservoir(1)
+
+/** Les essais d'encodage d'une image décodée, le rendu gardé, l'image libérée quoi qu'il arrive. */
+async function encoderEnJpeg(image: ImageDecodee, outils: OutilsDeConversion): Promise<Blob> {
   try {
     // Des dimensions qui ne sont pas des entiers positifs : une image mal décodée, jamais « trop grande ».
     const essais = essaisDEncodage(image.largeur, image.hauteur)
