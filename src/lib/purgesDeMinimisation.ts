@@ -172,7 +172,7 @@ export function phraseDeLIssue(issue: IssueDeLaPurge): string {
 export function phraseDuCompte(quoi: QuoiPurger, nombre: number): string {
   if (quoi === 'empreintes') {
     return nombre === 0
-      ? 'Aucune empreinte de lot n’est à purger : aucun import n’a toutes ses années validées depuis plus d’un an.'
+      ? 'Aucune empreinte de lot n’est à purger : aucun import qui porte encore ses empreintes n’a toutes ses années validées depuis plus d’un an.'
       : `${accorderLeGroupe(nombre, 'empreinte[s] de lots de télétransmission [peut|peuvent] être purgée[s]')} : toutes les années de leur import sont validées depuis plus d’un an.`
   }
   return nombre === 0
