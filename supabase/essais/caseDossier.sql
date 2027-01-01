@@ -16,13 +16,13 @@
 --   - `client_du_dossier(…, 'dossier')`, la clé `dossier` de `droits_sur_le_dossier`, `lit_le_dossier` : la case de l'accès
 --     de l'appelant à CE dossier, le cabinet lisant tout ;
 --   - `doublon_au_depot` : l'accès vérifié avant toute lecture (42501), un booléen et rien d'autre — le fichier par son
---     SHA-256 (pièce ou document du dossier), le texte lu par l'expression même de `piece_textes_ocr.texte_md5` — et ses
---     refus (22023) ;
+--     SHA-256 (pièce ou document du dossier), le texte lu par l'expression même de `piece_textes_ocr.texte_md5` —, du seul
+--     dossier DEMANDÉ (ni la pièce, ni le document, ni le texte lu d'un autre dossier ne s'y disent), et ses refus (22023) ;
 --   - `documents_divers.deposant` : le compte de la session, nul sous la clé du service ;
 --   - la trace : la case cochée à la création ou changée, avec son auteur ;
 --   - B6a N'OUVRE RIEN : aucune policy, aucune autre fonction ne lit ce qu'elle pose ; et, par le geste, le client du jeu
 --     voit, table par table et dans le stockage, exactement la même chose sa case décochée et cochée.
--- Et seize MUTATIONS, qui doivent mordre : chacune affaiblit un contrôle le temps d'une sous-transaction et rejoue l'étape
+-- Et dix-neuf MUTATIONS, qui doivent mordre : chacune affaiblit un contrôle le temps d'une sous-transaction et rejoue l'étape
 -- qui le garde.
 --
 -- Trois dossiers jetables du cabinet du dossier `test` (préfixe `b6a00000-0000-4000-8000`), exonérés, en trésorerie : DT, où
@@ -237,6 +237,13 @@ begin
           $q$select doublon_au_depot('{DU}', null, '   ' || chr(10))::text$q$, '22023', 'Rien à comparer : ni l''empreinte du fichier, ni un texte lu.'),
         (55, '55. ni l''un ni l''autre : rien à comparer (22023)', null, null, 'client',
           $q$select doublon_au_depot('{DU}', null, null)::text$q$, '22023', 'Rien à comparer : ni l''empreinte du fichier, ni un texte lu.'),
+        -- Le dossier DEMANDÉ seulement : depuis DT (l'accès A, sans « Dossier »), ce que DU seul porte ne se dit pas.
+        (56, '56. depuis DT, le fichier d''un document d''un AUTRE dossier (DU) : faux', '{DOUBLONS}', 'chef', 'client',
+          $q$select doublon_au_depot('{DT}', '{H2}', null)::text$q$, 'OK', 'false'),
+        (57, '57. … le texte lu d''un document d''un autre dossier : faux', '{DOUBLONS}', 'chef', 'client',
+          $q$select doublon_au_depot('{DT}', null, 'Attestation annuelle 2026')::text$q$, 'OK', 'false'),
+        (58, '58. … le texte lu d''une pièce d''un autre dossier : faux', '{DOUBLONS}', 'chef', 'client',
+          $q$select doublon_au_depot('{DT}', null, 'Facture n° 12 total 30 €')::text$q$, 'OK', 'false'),
         -- Le déposant d'un document.
         -- Son fichier d'abord, à son nom, comme l'API du stockage le pose (src/lib/depot.ts : le fichier, puis la ligne ; B6c
         -- exige qu'une ligne du client désigne un fichier neuf qu'il a déposé, `fichier_neuf_de_l_appelant`).
@@ -271,7 +278,10 @@ begin
         ('M13', 'M13 — la clé « dossier » vraie pour tout accès', $m$FONCTION§droits_sur_le_dossier(uuid)§'dossier', public.admin_du_dossier(p_dossier_id) or public.client_du_dossier(p_dossier_id, 'dossier')§'dossier', public.admin_du_dossier(p_dossier_id) or public.client_du_dossier(p_dossier_id, 'membre')$m$, 32),
         ('M14', 'M14 — le déposant sans valeur par défaut', $m$alter table public.documents_divers alter column deposant set default null$m$, 60),
         ('M15', 'M15 — le déclencheur de la trace ne regarde plus « Dossier »', $m$create or replace trigger memberships_trace_des_droits after insert or update of droit_ventes, droit_banque, droit_caisse, droit_comptes, droit_achats, droit_frais, droit_documents, dossier_id, user_id, id or delete on public.memberships for each row execute function public.tracer_les_droits()$m$, 72),
-        ('M16', 'M16 — le doublon cherche dans tous les dossiers', $m$FONCTION§doublon_au_depot(uuid,text,text)§where p.dossier_id = p_dossier_id and p.storage_hash§where p.storage_hash$m$, 42)
+        ('M16', 'M16 — le doublon cherche dans tous les dossiers', $m$FONCTION§doublon_au_depot(uuid,text,text)§where p.dossier_id = p_dossier_id and p.storage_hash§where p.storage_hash$m$, 42),
+        ('M17', 'M17 — le doublon cherche les documents de tous les dossiers', $m$FONCTION§doublon_au_depot(uuid,text,text)§where d.dossier_id = p_dossier_id and d.storage_hash§where d.storage_hash$m$, 56),
+        ('M18', 'M18 — le doublon cherche les textes lus de tous les dossiers', $m$FONCTION§doublon_au_depot(uuid,text,text)§where t.dossier_id = p_dossier_id and t.texte_md5§where t.texte_md5$m$, 57),
+        ('M19', 'M19 — … la même recopie, le texte lu d''une pièce', $m$FONCTION§doublon_au_depot(uuid,text,text)§where t.dossier_id = p_dossier_id and t.texte_md5§where t.texte_md5$m$, 58)
       )
       select null::text as m, null::text as libelle, null::text as ddl, t.* from etapes t
       union all

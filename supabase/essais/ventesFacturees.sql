@@ -30,10 +30,10 @@
 --     super-administrateur les ouvrent ; personne ne les change sans le réglage ; une écriture ordinaire s'écrit comme hier ;
 --   - G2, LE MOUVEMENT RÉSERVÉ, ET G1 (40 à 59) : le drapeau ne naît posé qu'à la restauration et ne change que par les
 --     deux fonctions du cabinet, sous le réglage de CE mouvement ; le mouvement qui justifie un encaissement d'une
---     facture source ne reçoit aucun autre classement — par la policy du cabinet, par une fonction du relevé, par le rôle
---     des Edge Functions — ; libre, cité par une facture qui n'est pas source, par un encaissement retiré ou contre-passé
---     sans mouvement, il se classe comme hier ; contre-passé par un débit, il reste réservé, et le débit aussi ; classé,
---     il ne reçoit rien d'autre ; les deux contraintes de G1 ;
+--     facture source ne reçoit aucun autre classement — par la policy du cabinet, son seul lien à une pièce compris, par
+--     une fonction du relevé, par le rôle des Edge Functions — ; libre, cité par une facture qui n'est pas source, par
+--     un encaissement retiré ou contre-passé sans mouvement, il se classe comme hier ; contre-passé par un débit, il
+--     reste réservé, et le débit aussi ; classé, il ne reçoit rien d'autre ; les deux contraintes de G1 ;
 --   - LA GARDE DES ENCAISSEMENTS sans les fonctions (60 à 67) ; et, depuis la migration `insertion_des_encaissements`
 --     (VF5H2-Q1), à l'insertion (68 à 69d, et 143c, 143e à 143g) : pour toute facture, ni le propriétaire ni le rôle
 --     des Edge Functions ne citent un mouvement classé par ses encaissements — un crédit, ou le débit qu'une
@@ -252,6 +252,14 @@
 -- trente-neuf tuées, sept équivalentes déclarées d'avance (HISTORIQUE.md, « LA CONTRE-PASSATION SANS MOUVEMENT SUR UN
 -- MOUVEMENT FIGÉ »). En production, cet essai n'est pas rejoué : la signature de la base, migration appliquée, égale
 -- celle de la réplique où il l'a été (« LES TROIS MIGRATIONS DE VF8E-Q1, VF8E ET VF5H2Q1-Q2 EN PRODUCTION »).
+--
+-- 01/01/2027, le filet de la base (aucune migration) : trois contrôles de plus, chacun posant ce qu'il juge et s'annulant
+-- — 46c (le seul lien d'une pièce d'achat posé sur le mouvement réservé, le statut inchangé : aucune contrainte ne lie
+-- `piece_id` au statut, la garde du mouvement réservé seule le refuse), 130b et 131c (le plafond de 5 € des frais, sous
+-- les 2 % d'un crédit, puis d'un débit, de 1 000 €). Sur une réplique à 352 migrations : 342 lignes, 0 en faute, rien
+-- n'est resté ; posées hors de l'essai, la recopie de `garder_mouvement_reserve` sans `piece_id` dans ses deux tuples, et
+-- celles de `classer_mouvement_par_encaissements` sans le `least(50000, …)` du crédit, puis du débit, font virer chacune
+-- son seul contrôle.
 do $essai$
 declare
   chef uuid := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
@@ -310,6 +318,11 @@ begin
       'MR7', '5f200000-0000-4000-8000-0000000000af', 'ER7', '5f200000-0000-4000-8000-0000000000c6',
       'CP7', '5f200000-0000-4000-8000-0000000000c7', 'MD7', '5f200000-0000-4000-8000-0000000000c8',
       'MX', '5f200000-0000-4000-8000-0000000000c9')
+    -- Le filet de la base (01/01/2027) : la pièce d'achat de T que 46c cite, le crédit de 1 000 € de 130b et le débit de
+    -- 1 000 € de 131c, que chacun pose et annule.
+    || jsonb_build_object(
+      'PA', '5f200000-0000-4000-8000-0000000000f4', 'MF', '5f200000-0000-4000-8000-0000000000ca',
+      'MG', '5f200000-0000-4000-8000-0000000000cb')
     || jsonb_build_object(
       'FJ1', $m$'{"tiers_nom":"ESSAI","tiers_siret":"12345678900012","emetteur_nom":"ESSAI","montant_ht":100,"montant_tva":20,"montant_ttc":120}'::jsonb$m$,
       'FJ2', $m$'{"tiers_nom":"ESSAI","tiers_siret":"12345678900012","emetteur_nom":"ESSAI","montant_ht":200,"montant_tva":25.5,"montant_ttc":225.5}'::jsonb$m$,
@@ -521,6 +534,7 @@ begin
     array['controle', '45. … ni sous le réglage d''un AUTRE mouvement', 'postgres', $q$select set_config('jd.classement_encaissements', '{M1}', true); update lignes_bancaires set encaissements_de_factures = true, statut = 'rapprochee' where id = '{M2}'$q$, '42501', '{DRA}'],
     array['controle', '46. réservé, aucun autre classement par la policy du cabinet', 'chef', $q$update lignes_bancaires {BIL} where id = '{M1}'$q$, '23514', '{RES}'],
     array['controle', '46b. la facture nommée : celle du premier encaissement', 'chef', $q$insert into encaissements_factures (dossier_id, facture_id, date_encaissement, montant, moyen, ligne_bancaire_id, cree_le) values ('{T}', '{F1}', '2026-03-03', 1, 'virement', '{M2}', '2026-03-03 10:00+00'), ('{T}', '{F25}', '2026-03-03', 1, 'virement', '{M2}', '2026-03-03 09:00+00'); update lignes_bancaires {BIL} where id = '{M2}'$q$, '23514', 'Ce mouvement justifie un encaissement de la facture F2025-0001, source de sa vente : il se classe par ses encaissements, et par rien d''autre.'],
+    array['controle', '46c. … ni rapproché d''une pièce d''achat du dossier, par la policy du cabinet : le lien seul, le statut inchangé', 'chef', $q$insert into pieces (id, dossier_id, storage_path, nom_fichier, type_piece, statut, date_piece, montant_ttc) values ('{PA}', '{T}', '{T}/essai-filet-achat.pdf', 'essai-filet-achat.pdf', 'achat', 'validee', '2026-03-01', 100); update lignes_bancaires set piece_id = '{PA}' where id = '{M1}'$q$, '23514', '{RES}'],
     array['controle', '47. … ni par une fonction du relevé', 'chef', $q$select ecrire_mouvement_compte_bilan('{M1}', '467000', '[{"compte":"512000","sens":"debit","montant":100},{"compte":"467000","sens":"credit","montant":100}]')$q$, '23514', '{RES}'],
     array['controle', '48. … ni par le rôle des Edge Functions, ni en virement personnel', 'service', $q$update lignes_bancaires set prelevement_personnel = true where id = '{M1}'$q$, '23514', '{RES}'],
     array['controle', '48b. … ni écarté', 'chef', $q$update lignes_bancaires set statut = 'ignoree' where id = '{M1}'$q$, '23514', '{RES}'],
@@ -689,8 +703,10 @@ begin
     array['controle', '128k. … les frais sont ceux du tout : crédité de 1 € de moins que les deux, il se classe', 'chef', $q${DEX}'{PE1}', '{FP}'); {ENC} ('{T}', '{F1}', '2026-03-03', 51, 'virement', '{M2}', null, null), ('{T}', '{FP}', '2026-03-03', 50, 'virement', '{M2}', null, null); {CLA}'{T}', '{M2}')$q$, 'OK', ''],
     array['controle', '129. rang 8 : un crédit que ses encaissements ne font pas', 'chef', $q${CLA}'{T}', '{M7}')$q$, '22023', '{M50}'],
     array['controle', '130. rang 9 : … ou qu''ils dépassent au-delà des frais', 'chef', $q${ENC} ('{T}', '{F1}', '2026-03-03', 120, 'virement', '{M2}', null, null); {CLA}'{T}', '{M2}')$q$, '22023', 'Les encaissements que ce mouvement justifie font 120,00 € pour un crédit de 100,00 € : l''écart dépasse ce que des frais bancaires expliquent.'],
+    array['controle', '130b. … au-delà de 5 €, même sous les 2 % : 1 006 € d''encaissements pour un crédit de 1 000 €', 'chef', $q$insert into lignes_bancaires (id, dossier_id, date, libelle, montant, statut) values ('{MF}', '{T}', '2026-03-03', 'ESSAI', 1000, 'non_rapprochee'); {ENC} ('{T}', '{F1}', '2026-03-03', 1006, 'virement', '{MF}', null, null); {CLA}'{T}', '{MF}')$q$, '22023', 'Les encaissements que ce mouvement justifie font 1006,00 € pour un crédit de 1000,00 € : l''écart dépasse ce que des frais bancaires expliquent.'],
     array['controle', '131. rang 10 : un débit que ses contre-passations dépassent', 'chef', $q$insert into encaissements_factures (id, dossier_id, facture_id, date_encaissement, montant, moyen) values ('{Y1}', '{T}', '{F1}', '2026-03-12', 120, 'virement'); insert into encaissements_factures (id, dossier_id, facture_id, date_encaissement, montant, moyen, ligne_bancaire_id, annule_id, motif) values ('{Y2}', '{T}', '{F1}', '2026-03-12', -120, 'virement', '{M8}', '{Y1}', 'ESSAI'); {CLA}'{T}', '{M8}')$q$, '22023', 'Les contre-passations que ce mouvement justifie font 120,00 € pour un débit de 100,00 € : elles le dépassent.'],
     array['controle', '131b. rang 11 : … ou qu''elles ne le font pas aux frais près', 'chef', $q$insert into encaissements_factures (id, dossier_id, facture_id, date_encaissement, montant, moyen) values ('{Y1}', '{T}', '{F1}', '2026-03-12', 90, 'virement'); insert into encaissements_factures (id, dossier_id, facture_id, date_encaissement, montant, moyen, ligne_bancaire_id, annule_id, motif) values ('{Y2}', '{T}', '{F1}', '2026-03-12', -90, 'virement', '{M8}', '{Y1}', 'ESSAI'); {CLA}'{T}', '{M8}')$q$, '22023', 'Les contre-passations que ce mouvement justifie font 90,00 € pour un débit de 100,00 € : l''écart dépasse ce que des frais bancaires expliquent.'],
+    array['controle', '131c. … au-delà de 5 €, même sous les 2 % : 994 € de contre-passations pour un débit de 1 000 €', 'chef', $q$insert into lignes_bancaires (id, dossier_id, date, libelle, montant, statut) values ('{MG}', '{T}', '2026-03-12', 'ESSAI', -1000, 'non_rapprochee'); insert into encaissements_factures (id, dossier_id, facture_id, date_encaissement, montant, moyen) values ('{Y1}', '{T}', '{F1}', '2026-03-12', 994, 'virement'); insert into encaissements_factures (id, dossier_id, facture_id, date_encaissement, montant, moyen, ligne_bancaire_id, annule_id, motif) values ('{Y2}', '{T}', '{F1}', '2026-03-12', -994, 'virement', '{MG}', '{Y1}', 'ESSAI'); {CLA}'{T}', '{MG}')$q$, '22023', 'Les contre-passations que ce mouvement justifie font 994,00 € pour un débit de 1000,00 € : l''écart dépasse ce que des frais bancaires expliquent.'],
     array['controle', '132. crédité de 2 % de moins (le seuil) : il se classe', 'chef', $q${ENC} ('{T}', '{F1}', '2026-03-15', 100, 'virement', '{M13}', null, null); {CLA}'{T}', '{M13}')$q$, 'OK', ''],
     array['controle', '135. retirer le classement, rang 1 : le client', 'client_vb', $q${RCL}'{T}', '{M1}')$q$, '42501', 'Accès refusé à ce dossier.'],
     array['controle', '136. rang 2 : le mouvement d''un autre dossier', 'chef', $q${RCL}'{T}', '{MA}')$q$, 'P0002', 'Mouvement introuvable dans ce dossier.'],

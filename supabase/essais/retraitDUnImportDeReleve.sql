@@ -22,8 +22,9 @@
 --         refusé par `poser_compte_bancaire`) ; un compte qui n'a pas le dossier ; un relevé dont la période ou le nombre de
 --         mouvements a changé depuis la lecture ; un contrôle nommé sous un autre compte ou un autre nom que les siens (RI-B4c,
 --         RI-B4d : le retrait emporterait le contrôle d'un autre import) ; un relevé reçu de la connexion bancaire ; un relevé d'un
---         exercice validé ; un
---         mouvement de son nom entré par un autre import, hors de sa période (RI-B6b) ; un mouvement lié (rapproché, puis deux liés,
+--         exercice validé, et celui dont seul le premier jour de la période en est (janvier 2026 sous la convention de la veille
+--         au soir, partie du 31/12/2025 : RI-B6c, M33 et M34) ; un mouvement de son nom entré par un autre import, hors de sa
+--         période (RI-B6b) ; un mouvement lié (rapproché, puis deux liés,
 --         puis écrit au brouillon, ventilé, associé à l'assurance maladie) ; une précision ; une pièce proposée qui attend (RI-B12b) ;
 --         un autre relevé du compte qui tient et ne tiendrait plus, par ses mouvements puis par son enchaînement ;
 --   RI-C. ce qui passe : le retrait, ses mouvements et son contrôle partis, sa trace juste, puis le même fichier importé sous le bon
@@ -123,6 +124,8 @@ declare
   meme_lot_apres text; propose text; propose_ecarte text;
   jeu_sans text; retire_sans text; retire_sans_et_verifie text; apparu text; ailleurs text; independant text; trace_sans text;
   trace_incoherente text; avril text; retire_avril text; autre_lot_bis text; reimporte text;
+  -- RI-B6c : « x.csv » en janvier 2026, sa période partie du 31/12/2025 (la veille au soir), et son retrait.
+  janvier text; retire_janvier text;
   -- Les lots (RETRAITIMPORT-Q6 (A)) : l'instant d'insertion des mouvements de « x.csv » du jeu, celui d'un autre import du même nom,
   -- un troisième, et le premier une microseconde plus tard.
   lot1 constant text := '2026-04-01 10:00:00.123456+00';
@@ -249,6 +252,14 @@ begin
   valide := format($q$insert into exercices_valides (dossier_id, annee, valide_le, valide_par, mode_comptable, nb_lignes,
       nb_ecritures, total_debit, total_credit, empreinte, declaration)
       values (%L, 2025, now(), %L, 'tresorerie', 0, 0, 0, 0, repeat('c', 64), '{}'::jsonb);$q$, d, chef);
+  -- Le relevé « x.csv » de janvier 2026 sous la convention de la veille au soir : sa période part du 31/12/2025, dont le soir
+  -- porte le solde initial, ses deux mouvements sont du 05/01/2026 et du 10/01/2026 — le premier jour de sa période, seul,
+  -- tombe dans 2025 (RI-B6c).
+  janvier := replace(replace(jeu_sans, '''2025-03-05''', '''2026-01-05'''), '''2025-03-10''', '''2026-01-10''') || format($q$
+      insert into controles_releves_bancaires (id, dossier_id, compte_bancaire_id, source_fichier, solde_initial, solde_final,
+          somme_mouvements, ecart, coherent, periode_debut, periode_fin, convention_du_solde)
+        values (%L, %L, %L, 'x.csv', 1000, 860, -140, 0, true, '2025-12-31', '2026-01-31', 'veille_au_soir');$q$, kx, d, c2);
+  retire_janvier := format($q$select retirer_import_de_releve(%L, %L, 'x.csv', %L, null, '2025-12-31', '2026-01-31', 2)$q$, d, c2, kx);
   ignore := format($q$update lignes_bancaires set statut = 'ignoree' where id = %L;$q$, a2);
   -- Un mouvement d'un autre fichier du même compte, daté dans la période du relevé : il reste (et le relevé, qui le compte depuis,
   -- ne tient plus : son retrait ne casse rien).
@@ -368,6 +379,9 @@ begin
   issue := pg_temp.joue(jeu || autre_lot, format($q$select retirer_import_de_releve(%L, %L, 'x.csv', %L, null, '2025-03-01', '2025-03-31', 3)$q$, d, c2, kx), 'chef');
   perform pg_temp.verdict('RI-B6b. un mouvement de son nom entré par un autre import, hors de sa période : refusé, nommé', issue,
     issue = 'l''appel : 23514 Le relevé « x.csv » ne se retire pas : son mouvement du 10/02/2025 (-30,00 €) est entré par un autre import, sans aucun mouvement dans sa période (du 01/03/2025 au 31/03/2025) — ce contrôle ne le prouve pas, et le retrait l''emporterait. Retirez d''abord l''import de ce mouvement, sa ligne dans cette carte, puis celui-ci.');
+  issue := pg_temp.joue(janvier || valide, retire_janvier, 'chef');
+  perform pg_temp.verdict('RI-B6c. un relevé de janvier 2026 dont la période part du 31/12/2025 (la veille au soir), 2025 validé : refusé, aux mots du gel', issue,
+    issue = 'l''appel : 23514 Le relevé « x.csv » couvre des jours de l''exercice 2025, validé : il ne se retire plus.');
   issue := pg_temp.joue(jeu || rapproche, retire, 'chef');
   perform pg_temp.verdict('RI-B7. un mouvement rapproché : refusé, nommé', issue, issue = replace(lie, '{RAISON}', 'rapproché ou classé'));
   issue := pg_temp.joue(jeu || rapproche || personnel, retire, 'chef');
@@ -695,6 +709,13 @@ begin
     format($q$select retirer_import_de_releve(%L, %L, 'x.csv', %L, null, '2025-03-01', '2025-03-31', 4)$q$, d, c2, kx), 'chef');
   insert into ri_mutation (mutation, observe, mord) values ('M32 — les autres imports ne se comptent plus : deux lots se disent un (RI-F10)', issue,
     issue not like '%sont entrés par 2 autres imports%');
+  -- Le gel de RI-B6c : le premier jour de la période compte, et le dernier jour de l'exercice validé en est.
+  issue := pg_temp.mute(replace(fonction, 'v_jour := least(v_controle.periode_debut, v_premier);', 'v_jour := v_premier;'),
+    janvier || valide, retire_janvier, 'chef');
+  insert into ri_mutation (mutation, observe, mord) values ('M33 — le gel ne lit plus que les mouvements : le premier jour de la période ne compte plus (RI-B6c)', issue, issue = 'OK');
+  issue := pg_temp.mute(replace(fonction, 'and v_jour <= v_frontiere then', 'and v_jour < v_frontiere then'),
+    janvier || valide, retire_janvier, 'chef');
+  insert into ri_mutation (mutation, observe, mord) values ('M34 — le gel laisse passer le dernier jour de l''exercice validé (RI-B6c)', issue, issue = 'OK');
 end
 $essai$;
 

@@ -22,9 +22,18 @@
 --   16.     Les contrôles POSITIFS : une nature commune, une nature de `test`, l'échéance de `test` sur un document, la déclaration
 --           de `test` sur une écriture.
 --   17.     Le côté cité : le chef ne fait passer dans `test` ni la nature, ni l'échéance, ni la déclaration du voisin.
--- Quatre mutations, qui doivent mordre : M1 (la garde accepte toute catégorie qui existe : 1 tombe), M2 (la porte retirée de
+--   18.     La ligne CITANTE qui change de dossier, sa citation inchangée : le chef ne fait passer au voisin ni une règle de tiers
+--           qui cite une catégorie de `test`, ni une écriture qui cite sa déclaration de TVA (la garde rejuge le dossier).
+--   19.     De même pour la garde sœur de CATDOS2-Q1 (supabase/schema/20261203072917_citations_entre_dossiers.sql) : ni un
+--           supplément qui cite une facture de `test`, ni une écriture qui cite un véhicule de `test`.
+--   20.     Le super-administrateur, que la policy laisse faire des deux côtés, ne rend ni propre à `test` une nature commune, ni
+--           commune une nature de `test`.
+-- Neuf mutations, qui doivent mordre : M1 (la garde accepte toute catégorie qui existe : 1 tombe), M2 (la porte retirée de
 -- `tiers_categories` : 9 rend le refus de la garde), M3 (la garde accepte toute échéance qui existe : 11 tombe), M4 (la garde du
--- cité retirée des échéances : 17 tombe).
+-- cité retirée des échéances : 17 tombe), M5 (la garde du citant ne rejuge plus le dossier d'une citation inchangée : 18 tombe),
+-- M6 (les déclencheurs de 18 sans `dossier_id` : 18 tombe), M7 (de même pour la garde de CATDOS2-Q1 : 19 tombe), M8 (les
+-- déclencheurs de 19 sans `dossier_id` : 19 tombe), M9 (la clause WHEN des natures en « <> », fausse dès qu'un côté est nul : 20
+-- tombe).
 \set ON_ERROR_STOP on
 set client_min_messages = warning;
 begin;
@@ -63,6 +72,9 @@ declare
   nat_v uuid := gen_random_uuid(); nat_t uuid := gen_random_uuid(); nat_c uuid; bien uuid := gen_random_uuid();
   cot_v uuid := gen_random_uuid(); cot_t uuid := gen_random_uuid(); decl_v uuid := gen_random_uuid(); decl_t uuid := gen_random_uuid();
   doc uuid := gen_random_uuid();
+  -- Les lignes CITANTES des étapes 18 et 19 : une règle de tiers, deux écritures du brouillon, une facture, un supplément, un véhicule.
+  tc uuid := gen_random_uuid(); eb uuid := gen_random_uuid(); eb2 uuid := gen_random_uuid();
+  fac_t uuid := gen_random_uuid(); sup uuid := gen_random_uuid(); veh_t uuid := gen_random_uuid();
   m_piece constant text := '23514 La catégorie d''une pièce est une catégorie commune ou une catégorie de son dossier.';
   m_mouvement constant text := '23514 La catégorie d''un mouvement est une catégorie commune ou une catégorie de son dossier.';
   m_tiers constant text := '23514 La catégorie d''un tiers est une catégorie commune ou une catégorie de son dossier.';
@@ -75,7 +87,10 @@ declare
   m_nature_dossier constant text := '23514 Une nature d''immobilisation ne change pas de dossier, ni ne devient commune ou propre à un dossier : ce qui la cite resterait où il est.';
   m_cot_dossier constant text := '23514 Une échéance de cotisation reste dans son dossier : elle ne change pas de dossier.';
   m_decl_dossier constant text := '23514 Une déclaration de TVA reste dans son dossier : elle ne change pas de dossier.';
+  m_supplement constant text := '23514 La facture d''un supplément est une facture de son dossier.';
+  m_vehicule constant text := '23514 Le véhicule d''une écriture est un véhicule de son dossier.';
   o text; o2 text; q1 text; q9 text; q11 text; q17 text; def text;
+  q18 text; q18b text; q19 text; q19b text; q20 text; q20b text; ancre text;
   ecriture_positive constant text := 'insert into ecritures_brouillon (dossier_id, date, compte, libelle, montant, sens, declaration_tva_id) values (%L, ''2026-02-10'', ''445510'', ''Liquidation (essai)'', 10, ''debit'', %L)';
 begin
   if to_regprocedure('public.garder_citation_dans_son_dossier()') is null then
@@ -179,6 +194,35 @@ begin
   insert into cds_verdict values (17, '17. le chef ne fait passer dans test ni la nature, ni l''échéance, ni la déclaration du voisin',
     o = m_nature_dossier || ' | ' || m_cot_dossier || ' | ' || m_decl_dossier, o);
 
+  -- 18 à 20 : la ligne CITANTE qui change de dossier, sa citation inchangée — la garde rejuge le dossier, pas la seule colonne
+  -- (le chef, qui administre les deux dossiers ; la RLS le laisse faire, la garde seule refuse). Le semis, sous le propriétaire.
+  insert into tiers_categories (id, dossier_id, tiers_normalise, categorie_id) values (tc, test, 'essai cds 18', cat_t);
+  insert into ecritures_brouillon (id, dossier_id, date, compte, libelle, montant, sens, declaration_tva_id)
+    values (eb, test, '2026-02-10', '445510', 'Liquidation (essai)', 10, 'debit', decl_t);
+  insert into factures_emises (id, dossier_id, tiers_nom) values (fac_t, test, 'Client de l''essai CDS');
+  insert into supplements (id, dossier_id, type, libelle, facture_id) values (sup, test, 'autre', 'Supplément de l''essai', fac_t);
+  insert into vehicules (id, dossier_id, annee) values (veh_t, test, 2026);
+  -- Une écriture qui cite un véhicule est au 31 décembre (ecritures_brouillon_forfait_au_31_decembre).
+  insert into ecritures_brouillon (id, dossier_id, date, compte, libelle, montant, sens, vehicule_id)
+    values (eb2, test, '2026-12-31', '625100', 'Forfait kilométrique (essai)', 10, 'debit', veh_t);
+  q18 := format('update tiers_categories set dossier_id = %L where id = %L', voisin, tc);
+  q18b := format('update ecritures_brouillon set dossier_id = %L where id = %L', voisin, eb);
+  o := pg_temp.cds_tenter(chef, q18) || ' | ' || pg_temp.cds_tenter(chef, q18b);
+  insert into cds_verdict values (18, '18. le chef ne fait passer au voisin ni la règle de tiers qui cite une catégorie de test, ni l''écriture qui cite sa déclaration de TVA',
+    o = m_tiers || ' | ' || m_ecriture, o);
+  q19 := format('update supplements set dossier_id = %L where id = %L', voisin, sup);
+  q19b := format('update ecritures_brouillon set dossier_id = %L where id = %L', voisin, eb2);
+  o := pg_temp.cds_tenter(chef, q19) || ' | ' || pg_temp.cds_tenter(chef, q19b);
+  insert into cds_verdict values (19, '19. ni le supplément qui cite une facture de test, ni l''écriture qui cite un véhicule de test (CATDOS2-Q1)',
+    o = m_supplement || ' | ' || m_vehicule, o);
+  -- 20 : le super-administrateur, que la policy laisse faire des deux côtés, ne rend pas propre une nature commune, ni commune
+  -- une nature propre (l'un des deux côtés nul : la clause WHEN du déclencheur juge par « is distinct from »).
+  q20 := format('update natures_immobilisation set dossier_id = %L where id = %L', test, nat_c);
+  q20b := format('update natures_immobilisation set dossier_id = null where id = %L', nat_t);
+  o := pg_temp.cds_tenter(chef, q20) || ' | ' || pg_temp.cds_tenter(chef, q20b);
+  insert into cds_verdict values (20, '20. le super-administrateur ne rend ni propre à test une nature commune, ni commune une nature de test',
+    o = m_nature_dossier || ' | ' || m_nature_dossier, o);
+
   -- M1 : la garde accepte toute catégorie qui existe.
   begin
     def := pg_get_functiondef('public.garder_citation_dans_son_dossier()'::regprocedure);
@@ -218,6 +262,75 @@ begin
   exception when others then
     insert into cds_verdict values (104, 'M4. sans la garde du cité, l''échéance du voisin passe dans test : l''étape 17 tombe (mord si accepté)',
       sqlstate = 'CD001' and sqlerrm = 'ACCEPTÉ 1', sqlerrm);
+  end;
+  -- M5 : la garde du citant ne rejuge plus une ligne dont la citation ne change pas, même si son dossier change.
+  begin
+    def := pg_get_functiondef('public.garder_citation_dans_son_dossier()'::regprocedure);
+    ancre := ' and new.dossier_id is not distinct from old.dossier_id then';
+    if position(ancre in def) = 0 then raise exception 'ANCRE M5 absente'; end if;
+    execute replace(def, ancre, ' then');
+    o := pg_temp.cds_tenter(chef, q18) || ' | ' || pg_temp.cds_tenter(chef, q18b);
+    raise exception using errcode = 'CD001', message = o;
+  exception when others then
+    insert into cds_verdict values (105, 'M5. la garde du citant ne rejuge plus le dossier : l''étape 18 tombe (mord si les deux sont acceptées)',
+      sqlstate = 'CD001' and sqlerrm = 'ACCEPTÉ 1 | ACCEPTÉ 1', sqlerrm);
+  end;
+  -- M6 : les déclencheurs de la règle de tiers et de la déclaration d'une écriture ne regardent plus le dossier.
+  begin
+    def := (select pg_get_triggerdef(t.oid) from pg_trigger t where t.tgrelid = 'public.tiers_categories'::regclass
+             and t.tgname = 'tiers_categories_tient_sa_citation_categorie');
+    if position('UPDATE OF categorie_id, dossier_id ON' in coalesce(def, '')) = 0 then raise exception 'ANCRE M6 absente (règle de tiers)'; end if;
+    execute replace(replace(def, 'CREATE TRIGGER', 'CREATE OR REPLACE TRIGGER'), 'UPDATE OF categorie_id, dossier_id ON', 'UPDATE OF categorie_id ON');
+    def := (select pg_get_triggerdef(t.oid) from pg_trigger t where t.tgrelid = 'public.ecritures_brouillon'::regclass
+             and t.tgname = 'ecritures_brouillon_tient_sa_citation_declaration');
+    if position('UPDATE OF declaration_tva_id, dossier_id ON' in coalesce(def, '')) = 0 then raise exception 'ANCRE M6 absente (écriture)'; end if;
+    execute replace(replace(def, 'CREATE TRIGGER', 'CREATE OR REPLACE TRIGGER'), 'UPDATE OF declaration_tva_id, dossier_id ON', 'UPDATE OF declaration_tva_id ON');
+    o := pg_temp.cds_tenter(chef, q18) || ' | ' || pg_temp.cds_tenter(chef, q18b);
+    raise exception using errcode = 'CD001', message = o;
+  exception when others then
+    insert into cds_verdict values (106, 'M6. leurs déclencheurs sans « dossier_id » : l''étape 18 tombe (mord si les deux sont acceptées)',
+      sqlstate = 'CD001' and sqlerrm = 'ACCEPTÉ 1 | ACCEPTÉ 1', sqlerrm);
+  end;
+  -- M7 : la garde de CATDOS2-Q1 ne rejuge plus une ligne dont la citation ne change pas, même si son dossier change.
+  begin
+    def := pg_get_functiondef('public.garder_citation_entre_dossiers()'::regprocedure);
+    ancre := ' and new.dossier_id is not distinct from old.dossier_id then';
+    if position(ancre in def) = 0 then raise exception 'ANCRE M7 absente'; end if;
+    execute replace(def, ancre, ' then');
+    o := pg_temp.cds_tenter(chef, q19) || ' | ' || pg_temp.cds_tenter(chef, q19b);
+    raise exception using errcode = 'CD001', message = o;
+  exception when others then
+    insert into cds_verdict values (107, 'M7. la garde de CATDOS2-Q1 ne rejuge plus le dossier : l''étape 19 tombe (mord si les deux sont acceptés)',
+      sqlstate = 'CD001' and sqlerrm = 'ACCEPTÉ 1 | ACCEPTÉ 1', sqlerrm);
+  end;
+  -- M8 : les déclencheurs du supplément et du véhicule d'une écriture ne regardent plus le dossier.
+  begin
+    def := (select pg_get_triggerdef(t.oid) from pg_trigger t where t.tgrelid = 'public.supplements'::regclass
+             and t.tgname = 'supplements_tient_sa_citation_facture');
+    if position('UPDATE OF facture_id, dossier_id ON' in coalesce(def, '')) = 0 then raise exception 'ANCRE M8 absente (supplément)'; end if;
+    execute replace(replace(def, 'CREATE TRIGGER', 'CREATE OR REPLACE TRIGGER'), 'UPDATE OF facture_id, dossier_id ON', 'UPDATE OF facture_id ON');
+    def := (select pg_get_triggerdef(t.oid) from pg_trigger t where t.tgrelid = 'public.ecritures_brouillon'::regclass
+             and t.tgname = 'ecritures_brouillon_tient_sa_citation_vehicule');
+    if position('UPDATE OF vehicule_id, dossier_id ON' in coalesce(def, '')) = 0 then raise exception 'ANCRE M8 absente (écriture)'; end if;
+    execute replace(replace(def, 'CREATE TRIGGER', 'CREATE OR REPLACE TRIGGER'), 'UPDATE OF vehicule_id, dossier_id ON', 'UPDATE OF vehicule_id ON');
+    o := pg_temp.cds_tenter(chef, q19) || ' | ' || pg_temp.cds_tenter(chef, q19b);
+    raise exception using errcode = 'CD001', message = o;
+  exception when others then
+    insert into cds_verdict values (108, 'M8. leurs déclencheurs sans « dossier_id » : l''étape 19 tombe (mord si les deux sont acceptés)',
+      sqlstate = 'CD001' and sqlerrm = 'ACCEPTÉ 1 | ACCEPTÉ 1', sqlerrm);
+  end;
+  -- M9 : la clause WHEN de la garde du cité des natures recopiée en « <> », fausse dès qu'un des deux côtés est nul.
+  begin
+    def := (select pg_get_triggerdef(t.oid) from pg_trigger t where t.tgrelid = 'public.natures_immobilisation'::regclass
+             and t.tgname = 'natures_immobilisation_vers_un_autre_dossier');
+    if position('WHEN ((old.dossier_id IS DISTINCT FROM new.dossier_id))' in coalesce(def, '')) = 0 then raise exception 'ANCRE M9 absente'; end if;
+    execute replace(replace(def, 'CREATE TRIGGER', 'CREATE OR REPLACE TRIGGER'),
+      'WHEN ((old.dossier_id IS DISTINCT FROM new.dossier_id))', 'WHEN ((old.dossier_id <> new.dossier_id))');
+    o := pg_temp.cds_tenter(chef, q20) || ' | ' || pg_temp.cds_tenter(chef, q20b);
+    raise exception using errcode = 'CD001', message = o;
+  exception when others then
+    insert into cds_verdict values (109, 'M9. la clause WHEN en « <> » : l''étape 20 tombe (mord si les deux sont acceptées)',
+      sqlstate = 'CD001' and sqlerrm = 'ACCEPTÉ 1 | ACCEPTÉ 1', sqlerrm);
   end;
 end $essai$;
 

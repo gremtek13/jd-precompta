@@ -17,7 +17,9 @@
 -- pose), un fichier qui porte ce 30/12/2025 aux mêmes chiffres et le 05/01/2026 neuf s'importe, le neuf seul entré ; un
 -- 30/12/2025 qui diffère de la base (son net, ses régularisations, son nombre de factures) ou qu'elle n'a pas (une autre caisse,
 -- l'autre part, la veille) refuse le fichier sous les mêmes mots, avant le conflit ; un fichier tout entier déjà en base se dit
--- « rien de neuf » ; le conflit d'une année ouverte reste refusé. Ces étapes suivent la règle que la base porte, au marqueur
+-- « rien de neuf » ; le conflit d'une année ouverte reste refusé. Les étapes 22 et 23 (le filet de la base, 01/01/2027) : la
+-- clé entière du paiement passé — le même 30/12/2025 sous un autre régime, la part complémentaire sous un autre organisme, que
+-- la base n'a pas — refuse aussi ; sans elles, aucun essai ne voyait le régime ni l'organisme quitter ce jugement. Ces étapes suivent la règle que la base porte, au marqueur
 -- `NOEAM-Q1` du corps de la fonction d'import : un code « NOEAM <code> » attend, sous la migration, ce code et cet attendu ;
 -- sans elle, le refus de l'exercice validé (22023), que la base oppose alors au fichier entier. Leurs dates sont fixes : 2025
 -- validé, 2026 ouvert. La requête d'une étape NOEAM qui écrit PUIS lit le fait en deux instructions : la seconde voit ce que la
@@ -52,10 +54,14 @@ declare
   a25 jsonb; a26 jsonb;
   imp_2025 text; imp_2025_2026 text; imp_identique text; imp_net text; imp_regul text; imp_factures text; imp_caisse text;
   imp_part text; imp_veille text; imp_conflit text;
+  -- Les étapes 22 et 23 : le même 30/12/2025 sous un autre régime ; la part complémentaire du 30/12/2025 en base sous un
+  -- organisme, et le même paiement sous un autre organisme.
+  a25c jsonb; imp_2025_comp text; imp_regime text; imp_organisme text;
   -- Ce que le chef pose d'abord aux étapes NOEAM : un import d'avant la validation, puis l'exercice 2025 validé.
   exercice_2025 constant text := $q$insert into exercices_valides (dossier_id, annee, valide_le, valide_par, mode_comptable, nb_lignes, nb_ecritures, total_debit, total_credit, empreinte) values ('{DB}', 2025, now(), '{CHEF}', 'engagement', 0, 0, 0, 0, repeat('0', 64))$q$;
   en_2025 constant text := $q$select 1 from importer_paiements_assurance_maladie('{DB}', '{V2025}'::jsonb); {EXERCICE_2025}$q$;
   en_2025_2026 constant text := $q$select 1 from importer_paiements_assurance_maladie('{DB}', '{V2025_2026}'::jsonb); {EXERCICE_2025}$q$;
+  en_2025_comp constant text := $q$select 1 from importer_paiements_assurance_maladie('{DB}', '{V2025_COMP}'::jsonb); {EXERCICE_2025}$q$;
   e record; v_code text; v_msg text; v_req text; v_pose text; v_obs text; v_attendu text; v_code_attendu text;
   verdicts jsonb := '[]'::jsonb;
 begin
@@ -109,6 +115,14 @@ begin
   -- Le 30/12/2025 aux mêmes chiffres, le 05/01/2026 à d'autres chiffres que la base.
   imp_conflit := jsonb_build_object('version', 1, 'paiements', jsonb_build_array(a25,
     jsonb_set(jsonb_set(a26, '{montant_centimes}', '1000'), '{nombre_de_factures}', '2')), 'rejets', null)::text;
+  -- Le 30/12/2025 aux mêmes chiffres sous le régime 2, que la base n'a pas ; le 05/01/2026 neuf.
+  imp_regime := jsonb_build_object('version', 1, 'paiements', jsonb_build_array(jsonb_set(a25, '{regime}', '2'), a26), 'rejets', null)::text;
+  -- La part complémentaire du 30/12/2025 sous l'organisme 1234567890, en base avant la validation ; le même paiement, aux mêmes
+  -- chiffres, sous l'organisme 1234567891, que la base n'a pas ; le 05/01/2026 neuf.
+  a25c := jsonb_build_object('date_journee_comptable', '2025-12-30', 'regime', 1, 'caisse', 691, 'organisme_complementaire', 1234567890,
+    'part', 'complementaire', 'montant_centimes', 2345, 'regularisations_centimes', 0, 'nombre_de_factures', 3);
+  imp_2025_comp := jsonb_build_object('version', 1, 'paiements', jsonb_build_array(a25c), 'rejets', null)::text;
+  imp_organisme := jsonb_build_object('version', 1, 'paiements', jsonb_build_array(jsonb_set(a25c, '{organisme_complementaire}', '1234567891'), a26), 'rejets', null)::text;
   begin
     -- Le jeu : un dossier jetable, et un accès « Banque » du client d'essai, insérés par le propriétaire comme
     -- `create-client-access` les insère — la case posée à l'insertion.
@@ -189,7 +203,12 @@ begin
         'NOEAM 22023', 'Ces paiements sont déjà tous importés : rien de neuf.'),
       (20, '20. le 30/12/2025 passé, un 05/01/2026 en base à d''autres chiffres refuse toujours, sa journée nommée (22023) ; sans la migration, l''exercice validé (22023)',
         '{EN_2025_2026}', 'chef', $q$select 1 from importer_paiements_assurance_maladie('{DB}', '{CONFLIT}'::jsonb)$q$,
-        'NOEAM 22023', 'Un paiement de l''import est déjà en base avec d''autres chiffres (la journée comptable du 05/01/2026) : retirer d''abord l''import qui le porte.')
+        'NOEAM 22023', 'Un paiement de l''import est déjà en base avec d''autres chiffres (la journée comptable du 05/01/2026) : retirer d''abord l''import qui le porte.'),
+      -- La clé entière d'un paiement passé : son régime et son organisme complémentaire comptent comme sa caisse et sa part.
+      (22, '22. un 30/12/2025 que la base n''a pas — les mêmes chiffres sous un autre régime — refuse le fichier (22023)',
+        '{EN_2025}', 'chef', $q$select 1 from importer_paiements_assurance_maladie('{DB}', '{REGIME}'::jsonb)$q$, '22023', '{REFUS_EXERCICE}'),
+      (23, '23. … la part complémentaire du 30/12/2025 en base sous un organisme, le même paiement sous un autre organisme (le client « Banque ») (22023)',
+        '{EN_2025_COMP}', 'client', $q$select 1 from importer_paiements_assurance_maladie('{DB}', '{ORGANISME}'::jsonb)$q$, '22023', '{REFUS_EXERCICE}')
     ) as t(rang, etape, pose, profil, requete, code, attendu) loop
       v_code := 'OK'; v_msg := null; v_obs := null;
       v_attendu := replace(replace(replace(replace(e.attendu,
@@ -207,8 +226,9 @@ begin
       end if;
       begin
         if e.pose is not null then
-          v_pose := replace(replace(replace(e.pose, '{EN_2025_2026}', en_2025_2026), '{EN_2025}', en_2025), '{EXERCICE_2025}', exercice_2025);
-          v_pose := replace(replace(replace(v_pose, '{V2025_2026}', imp_2025_2026), '{V2025}', imp_2025), '{CHEF}', chef);
+          v_pose := replace(replace(replace(replace(e.pose, '{EN_2025_COMP}', en_2025_comp), '{EN_2025_2026}', en_2025_2026), '{EN_2025}', en_2025),
+            '{EXERCICE_2025}', exercice_2025);
+          v_pose := replace(replace(replace(replace(v_pose, '{V2025_COMP}', imp_2025_comp), '{V2025_2026}', imp_2025_2026), '{V2025}', imp_2025), '{CHEF}', chef);
           v_pose := replace(replace(replace(replace(replace(replace(v_pose, '{BASE}', imp_base), '{MILIEU}', imp_milieu), '{SEUL}', imp_seul),
             '{EXTREMES}', imp_extremes), '{AUTRES_REJETS}', imp_autres_rejets), '{DB}', db);
           execute 'set local role authenticated';
@@ -220,6 +240,7 @@ begin
         v_req := replace(replace(replace(replace(replace(replace(e.requete, '{IDENTIQUE}', imp_identique), '{NET}', imp_net), '{REGUL}', imp_regul),
           '{FACTURES}', imp_factures), '{CAISSE}', imp_caisse), '{PART}', imp_part);
         v_req := replace(replace(replace(v_req, '{VEILLE}', imp_veille), '{CONFLIT}', imp_conflit), '{V2025}', imp_2025);
+        v_req := replace(replace(v_req, '{REGIME}', imp_regime), '{ORGANISME}', imp_organisme);
         v_req := replace(replace(replace(replace(replace(replace(v_req, '{BASE}', imp_base), '{MILIEU}', imp_milieu), '{SEUL}', imp_seul),
           '{EXTREMES}', imp_extremes), '{AUTRES_REJETS}', imp_autres_rejets), '{DB}', db);
         begin
