@@ -391,7 +391,7 @@ export default function EcrituresLibresSection({
           )}
           {contexte === null && <p className="muted">Les à-nouveaux du dossier ne sont pas lus en entier : aucune écriture ne se passe d’ici.</p>}
           {blanchissage && formulaire === null && (
-            <BlanchissageADomicile key={exercice} exercice={exercice} mode={mode} categories={categories}
+            <BlanchissageADomicile key={exercice} dossierId={dossierId} exercice={exercice} mode={mode} categories={categories}
               compteDeLExploitant={compteDeLExploitant} ecritures={toutes} desactive={geler || contexte === null}
               proposer={(f) => { setMessage(null); setIncertaine(null); setBlanchissage(false); setFormulaire(f) }}
               fermer={() => setBlanchissage(false)} />

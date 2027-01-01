@@ -821,6 +821,10 @@ const SANS_LECTURE_AU_MONTAGE: Record<string, string> = {
     + 'baissé, elle ne rend ni ne lit rien) ; son propre test (VehiculesAuReel.test.tsx) éprouve « Chargement… » avant la lecture, aucun geste '
     + 'sur une lecture ratée, une année au barème ou figée, un seul envoi pour deux clics ; n’écrit que sur « Poser aux frais réels », '
     + '« Enregistrer les changements » et « Retirer »',
+  'pages/dossier/BlanchissageADomicile.tsx': 'EcrituresLibresSection la monte sur le clic « Évaluer le blanchissage à domicile », jamais '
+    + 'au montage de l’onglet ; elle ne lit que l’option des 2 % (lireLesDeductionsDuMedecin, BLANCH-Q2 (A)) et n’écrit rien ; son test '
+    + '(EcrituresLibresSection.test.tsx) éprouve « Lecture de l’option… » avant le retour, l’avis sur une option choisie, « illisible » sur '
+    + 'une lecture ratée, le silence hors du secteur 1',
   'pages/dossier/DeductionsDuMedecin.tsx': 'drapeau `DEDUCTIONS_DU_MEDECIN_PREVUES` baissé : ClotureTab la monte avec le drapeau, et elle '
     + 'ne rend ni ne lit rien ; levé, son propre test (DeductionsDuMedecin.test.tsx) éprouve « Chargement… » avant la lecture, aucun '
     + 'geste sur une lecture ratée ou une année figée, un seul envoi pour deux clics ; n’écrit que sur « Enregistrer les données », '
