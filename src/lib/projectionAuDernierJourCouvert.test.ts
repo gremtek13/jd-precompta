@@ -158,6 +158,19 @@ describe('SIM-MOIS-Q1 : la projection annualise jusqu’au dernier jour couvert'
     expect(p.couvertJusquAu).toBe('2027-02-15')
   })
 
+  // diff-16#1 : le 20 mars, le relevé de mars pas encore là, la borne tombe le 28 février ; en 30/360 elle valait 58/30 mois, et la
+  // projection surestimait de 3,4 % tout le mois de mars. Une borne au dernier jour d'un mois compte ce mois en entier.
+  it('une borne au dernier jour de février : deux mois pleins, 20 000 € ramenés à 120 000 €', () => {
+    const fevrier = [piece({}), piece({ id: 'fev', date_piece: '2027-02-10', montant_ttc: 10_000 })]
+    const p = projeter(fevrier, [cotisation({}), cotisation({ id: 'fev', echeance: '2027-02-05' })], '2027-03-20', '2027-02-28')
+    expect(p).toMatchObject({ moisEcoules: 2, ca: 20_000, caProjete: 120_000, cotis: 600, cotisationsProjetees: 3_600, couvertJusquAu: '2027-02-28' })
+    // L'année bissextile : le 29 février aussi.
+    const bissextile = projeter(fevrier.map((x) => ({ ...x, date_piece: x.date_piece!.replace('2027', '2028') })), [], '2028-03-20', '2028-02-29')
+    expect(bissextile).toMatchObject({ moisEcoules: 2, ca: 20_000, caProjete: 120_000 })
+    // Une borne au milieu d'un mois garde le 30/360 : le 15 février, un mois et demi (le cas plus haut).
+    expect(projeter(fevrier, [], '2027-03-20', '2027-02-27').moisEcoules).toBeCloseTo(57 / 30, 10)
+  })
+
   it('une borne au jour même ou après lui : le calcul d’hier, la date dite', () => {
     const hier = projeter([piece({})], [], '2027-02-20', null)
     for (const borne of ['2027-02-20', '2027-02-28']) {

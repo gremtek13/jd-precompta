@@ -1,4 +1,4 @@
-import { anneeDe } from './format'
+import { anneeDe, dernierJourDuMois, moisDe } from './format'
 import { AUCUNE_PIECE_CITEE, rattachementsQuiComptent, type PiecesCitees } from './facturesSources'
 import type { PartDuReleve } from './partsDuReleve'
 import { montantRetenu } from './montantRetenu'
@@ -288,11 +288,16 @@ export function projectionAnnuelle(
   // Du 1er janvier au dernier jour couvert, au plus aujourd'hui : la borne fait un « à date », pour les recettes (à leur
   // encaissement) comme pour les échéances. La même règle de montant que le calcul des repères. Les recettes facturées, au mois
   // près : celui de la borne compte en entier (voir `RecettesFacturees`).
-  const fin = couvertJusquAu !== null && !avantLAnnee && couvertJusquAu < dateDuJour ? couvertJusquAu : dateDuJour
+  const bornee = couvertJusquAu !== null && !avantLAnnee && couvertJusquAu < dateDuJour
+  const fin = bornee ? couvertJusquAu : dateDuJour
   const ca = chiffreDAffairesDeLaPeriode(recettes, paiements, debut, fin, assujettiTva, mode, partsDuReleve,
     recettesFacturees, recettesDeCaisse, ecrituresLibres)
   const { cotis, ...dont } = cotisationsEtLeurPartLibre(cotisations, ecrituresLibres, debut, fin)
-  const moisEcoules = avantLAnnee ? 0 : moisEcoulesDeLAnnee(fin)
+  // Une borne au dernier jour d'un mois (le relevé du mois suivant pas encore là) couvre ce mois en entier : des mois pleins, le
+  // numéro du mois. En 30/360, le 28 février valait 58/30 mois, et la projection surestimait de 3,4 % tout le mois de mars
+  // (diff-16#1). `moisEcoulesDeLAnnee` et sa convention restent celles de ses autres appelants, et du jour même.
+  const moisEcoules = avantLAnnee ? 0
+    : bornee && fin === dernierJourDuMois(fin) ? moisDe(fin) : moisEcoulesDeLAnnee(fin)
   const annualiser = (montant: number) => (moisEcoules >= 1 ? (montant * 12) / moisEcoules : null)
   return {
     annee, moisEcoules, ca, cotis, ...dont, caProjete: annualiser(ca), cotisationsProjetees: annualiser(cotis),
