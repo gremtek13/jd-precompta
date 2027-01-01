@@ -283,7 +283,7 @@ describe('les paiements de l’assurance maladie, à l’écran', () => {
     for (const espace of ['client', 'cabinet'] as const) {
       faux.lecture = lus()
       faux.erreur = { message: '<html><head><title>502 Bad Gateway</title></head></html>', details: '', hint: '', code: '' }
-      const { unmount } = render(<PaiementsAssuranceMaladie espace={espace} dossierId="d1" codeNaf="86.90D" />)
+      const { unmount } = render(<PaiementsAssuranceMaladie anneesValidees={null} espace={espace} dossierId="d1" codeNaf="86.90D" />)
       await ouvrirEtDeposer()
       regler()
       fireEvent.click(screen.getByRole('button', { name: 'Importer 1 paiement' }))
