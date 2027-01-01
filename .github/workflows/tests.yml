@@ -21,9 +21,22 @@ on:
     - cron: '17 3 * * 1'
   workflow_dispatch:
 
+# UN LANCEMENT DÉPASSÉ SE COUPE — sur une demande de fusion seulement (ci-workflows#2, relecture du
+# 01/01/2027). Chaque push sur une demande ouverte relance un `verifier` complet ; seul celui de la
+# tête compte pour la fusion (la protection de `main` attend le `verifier` de la tête, que la coupure
+# ne touche pas). Le contrôle de la semaine et un lancement à la main ont pour groupe leur propre
+# lancement : ils ne se heurtent à rien et ne sont jamais coupés.
+concurrency:
+  group: tests-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   verifier:
     runs-on: ubuntu-latest
+    # Une durée maximale, sans quoi une suite qui ne rend pas la main (une promesse pendante, une
+    # horloge simulée) occupe la machine six heures. Mesuré du 20 au 29/12/2026 : une demande de
+    # fusion de 20 à 32 minutes (deux fuseaux), le contrôle de la semaine de 58 à 63 (quatre).
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 60 || 120 }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
