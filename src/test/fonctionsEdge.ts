@@ -408,6 +408,13 @@ export interface Monde {
      * erreur à lui, pour que le scénario finisse et le dise.
      */
     sansReponse?: boolean
+    /**
+     * Resend ne répond pas à l'ENVOI d'un e-mail (relecture du 01/01/2027, send-email) : même règle que `sansReponse` — le faux
+     * attend l'abandon du signal passé en second argument de `emails.send`, puis rend l'erreur du SDK 6.50 (`application_error`,
+     * sans statut). Sans signal, l'envoi attendrait jusqu'au mur : le faux le note (`notes.envoiSansDelai`) et rend une erreur à
+     * lui, pour que le scénario finisse et le dise. Ajouté sans changer les pannes existantes.
+     */
+    envoiSansReponse?: boolean
   }
   fichiers: Map<string, unknown>
   pannes: Panne[]
@@ -2074,7 +2081,7 @@ function clientResend(monde: Monde, env: Environnement) {
     readonly cle: unknown
     readonly webhooks: { verify: (demande: { payload: string; headers: Record<string, unknown>; webhookSecret: unknown }) => unknown }
     readonly emails: {
-      send: (message: Record<string, unknown>) => Promise<unknown>
+      send: (message: Record<string, unknown>, options?: { signal?: unknown }) => Promise<unknown>
       receiving: { attachments: { get: (demande: Record<string, unknown>, options?: { signal?: unknown }) => Promise<unknown> } }
     }
     constructor(cle: unknown) {
@@ -2087,9 +2094,21 @@ function clientResend(monde: Monde, env: Environnement) {
       }
       const refusCle = { data: null, error: { name: 'validation_error', message: 'API key is invalid' } }
       this.emails = {
-        send: async (message) => {
+        send: async (message, options) => {
           monde.journal.push({ genre: 'resend', operation: 'envoyer' })
           if (cle !== env.RESEND_API_KEY) return refusCle
+          if (monde.resend.envoiSansReponse) {
+            const signal = options?.signal
+            if (!(signal instanceof AbortSignal)) {
+              ;(monde.notes.envoiSansDelai ??= []).push(message.subject)
+              return { data: null, error: { name: 'harnais_envoi_sans_delai', message: 'aucun signal' } }
+            }
+            await new Promise<void>((rendre) => {
+              if (signal.aborted) rendre()
+              else signal.addEventListener('abort', () => rendre(), { once: true })
+            })
+            return { data: null, error: { name: 'application_error', statusCode: null, message: 'Unable to fetch data. The request could not be resolved.' } }
+          }
           if (!monde.resend.envoyer) throw new Error('Harnais : envoi d’e-mail non attendu par le test')
           return monde.resend.envoyer(message)
         },
@@ -2228,7 +2247,8 @@ export function chargerFonction(
     },
     'npm:@anthropic-ai/bedrock-sdk@0.33.4': { default: clientBedrock(monde) },
     'npm:@anthropic-ai/sdk@0.124.0': { default: { APIError: ErreurApiModele } },
-    // receive-email épingle le SDK à sa version (la 6.50, qui passe le `signal` de la demande à son `fetch`) ; send-email, pas encore.
+    // receive-email et send-email épinglent le SDK à sa version (la 6.50, qui passe le `signal` de la demande à son `fetch`) ; la majeure
+    // seule reste déclarée pour une source d'avant (une copie mutée).
     'npm:resend@6': { Resend: clientResend(monde, env) },
     'npm:resend@6.50.0': { Resend: clientResend(monde, env) },
   }

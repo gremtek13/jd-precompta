@@ -41,7 +41,7 @@
 // et par jour de Paris (`PLAFOND_CLIENT_PAR_JOUR`), comptés dans le journal avant l'envoi — le domaine d'envoi est
 // celui du cabinet ; la relance d'une demande, que le cabinet seul envoie, entre dans le même plafond (B3BR-Q1 (A)).
 
-import { Resend } from "npm:resend@6"
+import { Resend } from "npm:resend@6.50.0"
 import { createClient } from "npm:@supabase/supabase-js@2"
 
 const corsHeaders = {
@@ -107,6 +107,25 @@ const REFUS_DE_RESEND = new Set([
   "invalid_from_address", "invalid_access", "invalid_parameter", "invalid_region", "missing_required_field",
   "monthly_quota_exceeded", "daily_quota_exceeded", "rate_limit_exceeded", "security_error",
 ])
+
+// L'ENVOI SOUS UN DÉLAI (relecture du 01/01/2027, le défaut de receive-email du 19/12/2026 ici aussi) : un envoi sans délai, devant
+// une API de Resend qui garde la connexion sans répondre, tenait la fonction jusqu'au mur (150 s) — tuée là, elle ne notait pas
+// l'issue inconnue, et la réservation du jour restait prise sans trace. Le SDK, épinglé à la 6.50 (une autre version qui changerait
+// la forme de ses erreurs fausserait le partage entre refus et issue inconnue), passe le `signal` de `emails.send(payload, options)`
+// à son `fetch` ; abandonné, il rend `application_error` sans statut : l'issue inconnue, notée comme toute autre (bloc DES ENVOIS
+// RÉSERVÉS EN BASE). Une minuterie plutôt qu'`AbortSignal.timeout`, que le harnais des Edge Functions sait faire tomber.
+const DELAI_DE_L_ENVOI_A_RESEND_MS = 25_000
+
+/** `faire`, sous un signal que la minuterie abandonne après `delaiMs` ; la minuterie se lève quoi qu'il arrive (copie de receive-email). */
+async function sousDelai<T>(delaiMs: number, faire: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const abandon = new AbortController()
+  const minuterie = setTimeout(() => abandon.abort(), delaiMs)
+  try {
+    return await faire(abandon.signal)
+  } finally {
+    clearTimeout(minuterie)
+  }
+}
 
 /** L'erreur rendue par Resend est-elle un refus certain (rien n'est parti) ? Sinon, l'issue de l'envoi est inconnue. */
 function envoiRefuseParResend(erreur: unknown): boolean {
@@ -1548,13 +1567,14 @@ Deno.serve(async (req: Request) => {
 
   let envoi: { data: { id?: string } | null; error: unknown }
   try {
-    envoi = await resend.emails.send({
+    // Sous son délai (bloc L'ENVOI SOUS UN DÉLAI) : abandonné, l'issue inconnue, jamais un second envoi.
+    envoi = await sousDelai(DELAI_DE_L_ENVOI_A_RESEND_MS, (signal) => resend.emails.send({
       from: expediteurDeLEmail(nomExpediteur),
       to: adresse,
       replyTo: reponse.adresse,
       subject: objet,
       html,
-    })
+    }, { signal }))
   } catch (exception) {
     // Une exception n'est pas un refus : l'issue est inconnue (bloc L'ISSUE D'UN ENVOI). Son nom seul au journal.
     console.error(`[send-email] issue de l'envoi inconnue (exception ${exception instanceof Error ? exception.name : "sans nom"})`)
