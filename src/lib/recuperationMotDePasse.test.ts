@@ -6,7 +6,7 @@ import {
   ADRESSE_DE_RETOUR, AVIS_LIEN_SANS_SESSION, LONGUEUR_MAXIMALE_MOT_DE_PASSE_EN_OCTETS, LONGUEUR_MINIMALE_MOT_DE_PASSE,
   REGLE_DU_MOT_DE_PASSE, SORTES_DE_CARACTERES,
   adresseDejaInscrite, avisDuLienEnvoye, avisDuRefus, lireRetourDuLien, messageErreurDeConnexion, messageErreurDuLien, messageErreurDuLienEnvoye,
-  messageErreurDuMotDePasse, questionDuLienEnvoye, refusDeLaRegle, refusDuMotDePasse, refusDuNouveauMotDePasse,
+  messageErreurDuMotDePasse, motDePasseDejaPris, questionDuLienEnvoye, refusDeLaRegle, refusDuMotDePasse, refusDuNouveauMotDePasse,
 } from './recuperationMotDePasse'
 import {
   LONGUEUR_MAXIMALE_EN_OCTETS, MESSAGE_RELEVE_LE_10_10_2026, REGLE_DU_PROJET_RELEVEE, jeuxDuMessage, jugementDuService,
@@ -550,5 +550,35 @@ describe('le changement de mot de passe d’un compte à second facteur', () => 
     expect(messageErreurDuMotDePasse(new AuthApiError('AAL2 session is required', 401, 'insufficient_aal'))).toBe(
       "Ce compte a un second facteur : son code doit être donné avant de changer le mot de passe. Se déconnecter, puis redemander un lien depuis l'écran de connexion.")
     expect(messageErreurDuMotDePasse(new AuthApiError('expiré', 401, undefined))).toMatch(/^La session ouverte par le lien a expiré/)
+  })
+})
+
+// Filet du 01/01/2027 (lot filet2-G04) : les deux conditions de `motDePasseDejaPris` et le 400 sans code de la connexion.
+describe('Filet du 01/01/2027 — le mot de passe oublié', () => {
+  const P1 = 'Nouveau-Mdp-2027!'
+  const envoyes: ReadonlySet<string> = new Set([P1])
+
+  // filet-mot-de-passe#1 : seul le refus « déjà celui du compte » prouve que le premier envoi a abouti ; une seconde coupure, une session
+  // expirée ou le débit ne concluent rien.
+  it('un envoi resté sans réponse ne se conclut fait que d’un refus « same_password »', () => {
+    expect(motDePasseDejaPris(new AuthRetryableFetchError('Failed to fetch', 0), P1, envoyes)).toBe(false)
+    expect(motDePasseDejaPris(new AuthSessionMissingError(), P1, envoyes)).toBe(false)
+    expect(motDePasseDejaPris(new AuthApiError('Too many requests', 429, 'over_request_rate_limit'), P1, envoyes)).toBe(false)
+    expect(motDePasseDejaPris(new AuthApiError('x', 422, 'same_password'), P1, envoyes)).toBe(true)
+  })
+
+  // filet-mot-de-passe#2 : un « same_password » sur un AUTRE mot de passe que celui parti sans réponse prouve que celui-là n'a pas été posé.
+  it('un refus « same_password » d’un autre mot de passe que celui parti sans réponse garde son refus', () => {
+    const memeMotDePasse = new AuthApiError('New password should be different from the old password.', 422, 'same_password')
+    expect(motDePasseDejaPris(memeMotDePasse, 'Ancien-Mdp-2026!', envoyes)).toBe(false)
+    expect(motDePasseDejaPris(memeMotDePasse, P1, new Set())).toBe(false)
+    expect(motDePasseDejaPris(memeMotDePasse, P1, envoyes)).toBe(true)
+  })
+
+  // filet-mot-de-passe#3 : un 400 sans code, la forme des versions du service qui n'en portaient pas, est le refus des identifiants.
+  it('un 400 sans code se dit « incorrect », un 400 qui porte un autre code garde son message', () => {
+    expect(messageErreurDeConnexion(new AuthApiError('Invalid login credentials', 400, undefined)))
+      .toBe('Adresse e-mail ou mot de passe incorrect.')
+    expect(messageErreurDeConnexion(new AuthApiError('x', 400, 'validation_failed'))).toBe("La connexion n'a pas pu se faire : x")
   })
 })

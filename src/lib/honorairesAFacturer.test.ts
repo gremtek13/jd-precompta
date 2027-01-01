@@ -589,3 +589,53 @@ describe('l’avenant dit ce que chacun de ses forfaits continue (LM7RR-Q1 (A))'
     expect(couvre(el('S1C', 1, '2026-08-01', '2026-09-30'), sansBilan)).not.toBeNull()
   })
 })
+
+// Filet du 01/01/2027 (lot filet2-G04) : le dernier jour d'une lettre sans reconduction (filet-honoraires#1), la plus proche des fins
+// quand une lettre en a deux (#2), la forme comparée d'un lien d'une autre version (#3), la borne haute du nombre d'éléments (#4).
+describe('Filet du 01/01/2027 — à facturer', () => {
+  it('une lettre sans reconduction facture son dernier mois, son dernier trimestre et sa tâche de l’année (filet-honoraires#1)', () => {
+    const S = lettre('S', { reconduction_tacite: false, fin_initiale: '2026-12-31' })
+    expect(lettreEnVigueurLe(S, [S], '2026-12-31')).toBe(true)
+    expect(lettreEnVigueurLe(S, [S], '2027-01-01')).toBe(false)
+    // Au 05/01/2027, à terme échu : le 4e trimestre (300 € HT) et décembre (150 € HT), le tri par début de période.
+    expect(periodesAFacturer([S], [], [], [], '2027-01-05', 'echu').filter((p) => p.periode_fin === '2026-12-31')
+      .map((p) => [p.ligne, p.periode_debut, p.montant_ht])).toEqual([[3, '2026-10-01', 300], [1, '2026-12-01', 150]])
+    // La 2035 de 2026 : sa lettre en vigueur au dernier jour de sa période suffit.
+    expect(refusDeLElement(el('S', 2, '2026-01-01', '2026-12-31'), [S], [], [], [], '2027-01-05')).toBeNull()
+  })
+
+  it('une lettre sans reconduction résiliée avant sa fin s’arrête à la résiliation, et facture ses parts (filet-honoraires#2)', () => {
+    const R = lettre('R', { reconduction_tacite: false, fin_initiale: '2026-12-31', retiree_le: '2026-03-01', fin_au: '2026-03-15' })
+    expect(joursDeVigueur(R, [R])).toEqual({ debut: '2026-01-01', fin: '2026-03-15' })
+    // 300 × 74 / 90 = 246,666… → 246,67 (31 + 28 + 15 jours du 1er trimestre) ; 150 × 15 / 31 = 72,580… → 72,58.
+    expect(periodesAFacturer([R], [], [], [], AUJOURDHUI, 'echu').filter((p) => p.prorata !== null)
+      .map((p) => [p.ligne, p.periode_fin, p.montant_ht])).toEqual([[3, '2026-03-15', 246.67], [1, '2026-03-15', 72.58]])
+    // Un mars entier facturé avant la résiliation : les jours du 16 au 31 sont facturés après la fin.
+    expect(joursFacturesApresLaFin(lien('F', 'R', 1, '2026-03-01', '2026-03-31'), [R], [facture('F', 180)], []))
+      .toEqual({ du: '2026-03-16', au: '2026-03-31', finDeLaLettre: '2026-03-15' })
+  })
+
+  it('la tâche facturée sur une version ne couvre pas le forfait de l’avenant (filet-honoraires#3)', () => {
+    const lettres = [L1, L1B]
+    const liens = [lien('F5', 'L1', 2, '2026-01-01', '2026-12-31')]
+    const factures = [facture('F5', 720, { statut: 'brouillon' })]
+    for (const continuation of [false, true]) {
+      etat.continuation = continuation
+      try {
+        expect(lienQuiCouvre(el('L1B', 1, '2026-08-01', '2026-08-31'), lettres, liens, factures, []), `continuation ${continuation}`).toBeNull()
+        // Juillet à octobre de l'avenant, 4 × 160 € HT.
+        expect(periodesAFacturer(lettres, liens, factures, [], AUJOURDHUI, 'echu').filter((p) => p.lettre_id === 'L1B' && p.ligne === 1)
+          .map((p) => p.periode_debut), `continuation ${continuation}`).toEqual(['2026-07-01', '2026-08-01', '2026-09-01', '2026-10-01'])
+      } finally {
+        etat.continuation = false
+      }
+    }
+  })
+
+  it('une demande de cinquante éléments part, de cinquante et un se refuse (filet-honoraires#4)', () => {
+    const jour = (i: number) => new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10)
+    const elements = (n: number) => Array.from({ length: n }, (_, i) => el('L1', 4, jour(i), jour(i)))
+    expect(refusDeLaDemande(elements(50), [L1], 20)).toBeNull()
+    expect(refusDeLaDemande(elements(51), [L1], 20)).toBe('nombre')
+  })
+})

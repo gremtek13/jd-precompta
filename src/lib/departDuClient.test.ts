@@ -207,3 +207,32 @@ describe('le dossier conservé, dit dans la coque et avant la validation', () =>
     expect(AUCUNE_CONSERVATION).toEqual({ etat: 'aucune' })
   })
 })
+
+// Filet du 01/01/2027 (lot filet2-G04, filet-suppression#2) : le dernier jour de la conservation la fait encore courir, comme la base
+// (`garder_depart_du_dossier` : `v_jusqu >= v_jour`) ; le lendemain, elle ne retient plus rien. Les trois phrases partagent la borne.
+describe('Filet du 01/01/2027 — le jour du terme de la conservation', () => {
+  const conserve = conservation('2036-12-31')
+  const exercices = [exercice(2026)]
+
+  it('le refus de la suppression tient encore le jour du terme, tombe le lendemain', () => {
+    const p = { superAdministrateur: false, conservation: conserve, exercices, paquets: [paquet(2026)] }
+    expect(refusDeLaSuppressionAuDepart({ ...p, jour: '2036-12-31' }))
+      .toBe('Ce dossier est conservé jusqu’au 31/12/2036 : il ne se supprime pas avant. Seul le super-administrateur le retire plus tôt.')
+    expect(refusDeLaSuppressionAuDepart({ ...p, jour: '2037-01-01' })).toBeNull()
+  })
+
+  it('la remise ne dit pas la suppression possible le jour du terme, la dit le lendemain', () => {
+    const auTerme = ceQueDitLaRemise({ exercices, manquants: [], conservation: conserve, jour: '2036-12-31' })
+    expect(auTerme).not.toContain('la suppression est possible')
+    expect(auTerme).toContain('le dossier est conservé jusqu’au 31/12/2036 : il ne se supprime pas avant')
+    expect(ceQueDitLaRemise({ exercices, manquants: [], conservation: conserve, jour: '2037-01-01' }))
+      .toContain('Tous les paquets sont téléchargés : la suppression est possible.')
+  })
+
+  it('la confirmation de la suppression dit la conservation le jour du terme, plus le lendemain', () => {
+    expect(ceQueLaSuppressionPerd({ exercices, manquants: [], conservation: conserve, jour: '2036-12-31' }))
+      .toContain('Le dossier est conservé jusqu’au 31/12/2036 : seul le super-administrateur le supprime avant.')
+    expect(ceQueLaSuppressionPerd({ exercices, manquants: [], conservation: conserve, jour: '2037-01-01' }))
+      .not.toContain('conservé jusqu’au')
+  })
+})

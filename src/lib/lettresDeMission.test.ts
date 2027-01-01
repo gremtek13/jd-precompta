@@ -172,3 +172,13 @@ describe('ce qui se déduit d’une lettre', () => {
     expect(() => motsDuRefus(REFUS_DU_RETRAIT, 'inconnu')).toThrow('Refus inconnu')
   })
 })
+
+// Filet du 01/01/2027 (lot filet2-G04, filet-honoraires#1) : une lettre sans reconduction tacite est en vigueur le dernier jour de
+// sa première période, comme dans la base (`lettre_en_vigueur_le` : `l.fin_initiale < p_jour`), et ne l'est plus le lendemain.
+describe('Filet du 01/01/2027 — le dernier jour d’une lettre sans reconduction', () => {
+  it('en vigueur le jour de sa fin initiale, plus le lendemain', () => {
+    const sans = lettre({ reconduction_tacite: false })
+    expect(lettresEnVigueur([sans], 'c', '2027-12-31').map((l) => l.id)).toEqual(['l1'])
+    expect(lettresEnVigueur([sans], 'c', '2028-01-01')).toEqual([])
+  })
+})

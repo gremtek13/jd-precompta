@@ -587,3 +587,73 @@ describe('les seaux qu’une suppression de dossier vide', () => {
     expect(seauxDuDossier(true, true)).toEqual(['pieces', 'packs', 'ventes', 'documents-cabinet'])
   })
 })
+
+// Filet du 01/01/2027 (lot filet2-G04) : le seau des documents du cabinet vidé par la suppression elle-même (filet-suppression#1), et
+// le contrôle des factures nommées du dossier du cabinet, parcouru par la suppression (filet-suppression#3). La lecture de la
+// désignation et des factures se remplace ici ; hors de ce bloc, elle rend ce que le faux client rendait (aucun dossier désigné).
+const dossierDuCabinet = vi.hoisted(() => ({
+  designe: false,
+  lecture: { etat: 'lue', factures: [] } as
+    | { etat: 'lue'; factures: { id: string; numero: string | null }[] }
+    | { etat: 'illisible'; motif: string },
+}))
+vi.mock('./dossierDuCabinetLecture', () => ({
+  estDesigneCommeDossierDuCabinet: async () => dossierDuCabinet.designe,
+  lireLesFacturesQuiPartent: async (dossierId: string) => ({ ...dossierDuCabinet.lecture, dossierId }),
+}))
+
+describe('Filet du 01/01/2027 — la suppression d’un dossier', () => {
+  beforeEach(() => {
+    depart.lecture = null
+    depart.leve = false
+    dossierDuCabinet.designe = false
+    dossierDuCabinet.lecture = { etat: 'lue', factures: [] }
+  })
+
+  it('un document que le cabinet a mis à disposition part avec le dossier, compté au bilan (filet-suppression#1)', async () => {
+    etat.entrees[`pieces/${D}`] = fichiers(1)
+    etat.entrees[`documents-cabinet/${D}`] = [{ name: 'doc-1', id: null }]
+    etat.entrees[`documents-cabinet/${D}/doc-1`] = [{ name: 'a.pdf', id: 'd1' }]
+    const bilan = await supprimerDossierDefinitivement(D, { superAdministrateur: false })
+    expect(bilan).toEqual({ demandes: 2, retires: 2, echecs: [], inventaireIncomplet: false })
+    const actions = journal.map((j) => `${j.action} ${j.cible}`)
+    expect(actions).toContain(`remove:documents-cabinet ${D}/doc-1/a.pdf`)
+    expect(actions.indexOf(`remove:documents-cabinet ${D}/doc-1/a.pdf`)).toBeLessThan(actions.indexOf(`delete:dossiers ${D}`))
+  })
+
+  describe('le dossier du cabinet : ses factures, exactement celles que la confirmation a nommées (filet-suppression#3)', () => {
+    beforeEach(() => {
+      dossierDuCabinet.designe = true
+      dossierDuCabinet.lecture = { etat: 'lue', factures: [{ id: 'f1', numero: 'F-1' }, { id: 'f2', numero: 'F-2' }] }
+      etat.entrees[`pieces/${D}`] = fichiers(2)
+    })
+
+    it('une facture que la confirmation n’a pas nommée : refusé avant tout retrait', async () => {
+      await expect(supprimerDossierDefinitivement(D, { superAdministrateur: false, facturesNommees: ['f1'] }))
+        .rejects.toThrow('ont changé depuis la confirmation')
+      expect(journal).toEqual([])
+      expect(listes).toEqual([])
+    })
+
+    it('une confirmation qui n’a rien nommé : refusé, même sans facture au dossier', async () => {
+      await expect(supprimerDossierDefinitivement(D, { superAdministrateur: false })).rejects.toThrow('n’a pas nommé')
+      dossierDuCabinet.lecture = { etat: 'lue', factures: [] }
+      await expect(supprimerDossierDefinitivement(D, { superAdministrateur: false })).rejects.toThrow('n’a pas nommé')
+      expect(journal).toEqual([])
+      expect(listes).toEqual([])
+    })
+
+    it('des factures illisibles : refusé avant tout retrait', async () => {
+      dossierDuCabinet.lecture = { etat: 'illisible', motif: 'panne fictive' }
+      await expect(supprimerDossierDefinitivement(D, { superAdministrateur: false, facturesNommees: ['f1', 'f2'] }))
+        .rejects.toThrow('Les factures du dossier du cabinet n’ont pas pu être relues : rien n’a été supprimé (panne fictive).')
+      expect(journal).toEqual([])
+    })
+
+    it('les factures nommées, dans n’importe quel ordre : le dossier part avec son stockage', async () => {
+      const bilan = await supprimerDossierDefinitivement(D, { superAdministrateur: false, facturesNommees: ['f2', 'f1'] })
+      expect(bilan).toEqual({ demandes: 2, retires: 2, echecs: [], inventaireIncomplet: false })
+      expect(journal.map((j) => j.action)).toContain('delete:dossiers')
+    })
+  })
+})
