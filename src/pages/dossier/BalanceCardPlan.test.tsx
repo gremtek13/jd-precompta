@@ -41,6 +41,8 @@ const faux = vi.hoisted(() => ({
   creations: [] as Record<string, unknown>[][],
   // L'ouverture déjà enregistrée du dossier (sql-plan#1) : vide d'ordinaire.
   aNouveaux: [] as Record<string, unknown>[],
+  // La lecture de l'ouverture retenue (jourd-1#1) : tant qu'elle ne revient pas, les à-nouveaux sont « en lecture ».
+  retenueANouveaux: null as Promise<void> | null,
 }))
 
 // La caisse du dossier (sql-6#1), rendue telle que le test la pose : absente d'ordinaire — la carte n'a rien à juger.
@@ -80,7 +82,8 @@ vi.mock('../../lib/supabase', () => ({
             return Promise.resolve({ data: lignes, error: null, count: faux.categories.length + (faux.categoriesEnPartie ? 3 : 0) }).then(suite)
           }
           if (table === 'a_nouveaux') {
-            return Promise.resolve({ data: faux.aNouveaux.slice(debut, fin + 1), error: null, count: faux.aNouveaux.length }).then(suite)
+            return Promise.resolve(faux.retenueANouveaux)
+              .then(() => ({ data: faux.aNouveaux.slice(debut, fin + 1), error: null, count: faux.aNouveaux.length })).then(suite)
           }
           return Promise.resolve({ data: [], error: null, count: 0 }).then(suite)
         },
@@ -176,6 +179,7 @@ beforeEach(() => {
   faux.coupureApresCreation = false
   faux.creations = []
   faux.aNouveaux = []
+  faux.retenueANouveaux = null
   plansRelus.length = 0
   vi.spyOn(window, 'confirm').mockReturnValue(true)
 })
@@ -297,6 +301,47 @@ describe('BalanceCard — la reprise propose le plan (drapeau levé)', () => {
     expect(screen.queryByRole('button', { name: 'Régler le plan' })).toBeNull()
     expect(screen.getByText(/ne se change plus : il porte déjà 2 à-nouveaux, qui resteraient sur les anciens comptes\. Retirez d’abord/)).toBeTruthy()
     expect(nomsDesAppels()).not.toContain('regler_plan_du_dossier')
+  })
+
+  // jourd-1#1 (01/01/2027) : des à-nouveaux pas encore revenus ne se disent pas « lus en partie » — l'attente se dit, sans geste.
+  it('des à-nouveaux en lecture : l’attente se dit, jamais « pas pu être lus en entier », et rien ne s’offre', async () => {
+    faux.retenueANouveaux = new Promise(() => {})
+    render(
+      <AvecExercicesValides annees={[]}>
+        <BalanceCard dossierId="dossier-de-test" planLu={PLAN_LU_PAR_DEFAUT} onPlanRelu={() => {}} premiereAnneeTenue={null} />
+      </AvecExercicesValides>,
+    )
+    await waitFor(() => expect(faux.lecturesCategories).toBeGreaterThan(0))
+    await deposer(DEUX_BANQUES)
+    await screen.findByText('1. Le plan que la balance propose')
+    fireEvent.change(screen.getByLabelText('Compte du rôle « Banque »'), { target: { value: '512100' } })
+
+    expect(screen.getByText('Lecture des à-nouveaux du dossier…')).toBeTruthy()
+    expect(screen.queryByText(/n’ont pas pu être lus en entier/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Régler le plan' })).toBeNull()
+  })
+
+  // jourd-1#2 et jourd-4#1 (01/01/2027) : un exercice validé fige l'ouverture, la carte n'offre pas « Retirer les à-nouveaux » :
+  // le remède du refus ne renvoie pas à ce bouton absent.
+  it('une ouverture figée : le refus ne renvoie pas à « Retirer les à-nouveaux », que la carte n’offre pas', async () => {
+    faux.aNouveaux = [
+      { id: 'an1', dossier_id: 'dossier-de-test', date: '2026-01-01', compte: '512000', compte_origine: '512000', libelle: 'Repris', sens: 'debit', montant: 100, source_nom: 'ancienne.csv', source_hash: 'a'.repeat(64), created_at: '2026-01-02T09:00:00Z' },
+      { id: 'an2', dossier_id: 'dossier-de-test', date: '2026-01-01', compte: '108000', compte_origine: '108000', libelle: 'Repris', sens: 'credit', montant: 100, source_nom: 'ancienne.csv', source_hash: 'a'.repeat(64), created_at: '2026-01-02T09:00:00Z' },
+    ]
+    render(
+      <AvecExercicesValides annees={[2025]}>
+        <BalanceCard dossierId="dossier-de-test" planLu={PLAN_LU_PAR_DEFAUT} onPlanRelu={() => {}} premiereAnneeTenue={null} />
+      </AvecExercicesValides>,
+    )
+    await screen.findByText(/Ouverture enregistrée/)
+    await deposer(DEUX_BANQUES)
+    fireEvent.change(screen.getByLabelText('Compte du rôle « Banque »'), { target: { value: '512100' } })
+
+    expect(screen.queryByRole('button', { name: 'Retirer les à-nouveaux' })).toBeNull()
+    const refus = screen.getByText(/ne se change plus : il porte déjà 2 à-nouveaux/)
+    expect(refus.textContent).not.toContain('Retirer les à-nouveaux')
+    expect(refus.textContent).toContain('Gardez le plan du dossier pour chaque rôle')
+    expect(screen.queryByRole('button', { name: 'Régler le plan' })).toBeNull()
   })
 
   it('dit le refus de la base, ne relit rien, et relâche le verrou', async () => {

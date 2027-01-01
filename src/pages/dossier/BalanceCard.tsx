@@ -260,13 +260,6 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu, premiereAnn
   // proposition, donc aucun geste.
   const propositions = PLAN_DEPUIS_LA_BALANCE_PREVU && balanceEquilibree && categories?.etat === 'lus' && horsDuDossier !== null
     ? planDepuisLaBalance(balanceEquilibree, lu, categories.comptes) : null
-  const etatDuPlan = propositions && horsDuDossier !== null ? etatDuPlanPropose(propositions, choix, lu, horsDuDossier,
-    ouvertureChargee && ouvertureIllisible === null ? ouverture.length : null) : null
-  // Le drapeau levé, les à-nouveaux ne se préparent que sur un plan à jour : rangés sur un autre, la base les refuserait.
-  const planPret = !PLAN_DEPUIS_LA_BALANCE_PREVU || etatDuPlan?.etat === 'a_jour'
-  const preparation = balanceEquilibree && planPret ? preparerANouveaux(balanceEquilibree, exercice, plan, horsDuDossier) : null
-  const anneeCourante = anneeDe(jourDeParis)
-
   // Le refus de la caisse pour l'ouverture d'APRÈS le geste, avant le clic (sql-6#1) ; nul quand ni l'ouverture lue ni celle
   // d'après ne touchent le compte de la caisse du plan. Une caisse pas encore lue, ou lue en partie, retient le geste.
   function refusDeLaCaisse(apres: readonly LigneDOuverture[]): string | null {
@@ -279,10 +272,20 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu, premiereAnn
     }
     return refusDeLaCaisseALaReprise(plan.caisse, caisseDuDossier.donnees, ouverture, apres)
   }
+  const refusCaisseDuRetrait = ouverture.length > 0 ? refusDeLaCaisse([]) : null
+  // Les à-nouveaux pas encore revenus se disent en lecture, jamais comme une lecture partielle (jourd-1#1) ; le remède du refus
+  // ne nomme « Retirer les à-nouveaux » que là où la carte l'offre (jourd-1#2).
+  const etatDuPlan = propositions && horsDuDossier !== null ? etatDuPlanPropose(propositions, choix, lu, horsDuDossier,
+    !ouvertureChargee ? 'a_lire' : ouvertureIllisible === null ? ouverture.length : null,
+    !ouvertureFigee && refusCaisseDuRetrait === null) : null
+  // Le drapeau levé, les à-nouveaux ne se préparent que sur un plan à jour : rangés sur un autre, la base les refuserait.
+  const planPret = !PLAN_DEPUIS_LA_BALANCE_PREVU || etatDuPlan?.etat === 'a_jour'
+  const preparation = balanceEquilibree && planPret ? preparerANouveaux(balanceEquilibree, exercice, plan, horsDuDossier) : null
+  const anneeCourante = anneeDe(jourDeParis)
+
   const refusCaisseDeLEnregistrement = preparation && !preparation.refus
     ? refusDeLaCaisse(preparation.lignes.map((l) => ({ date: dateOuverture(exercice), compte: l.compte, sens: l.sens, montant: l.montant })))
     : null
-  const refusCaisseDuRetrait = ouverture.length > 0 ? refusDeLaCaisse([]) : null
   const exercicesProposes = exercicesProposesALaReprise(anneeCourante, premiereAnneeTenue)
 
   async function reglerLePlan() {
@@ -682,6 +685,7 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu, premiereAnn
                     </p>
                   )}
                   {etatDuPlan.etat === 'refus' && <p className="error-text" style={{ margin: '0 0 8px' }}>{etatDuPlan.refus}</p>}
+                  {etatDuPlan.etat === 'lecture' && <p className="muted" style={{ margin: '0 0 8px' }}>{etatDuPlan.phrase}</p>}
                   {etatDuPlan.etat === 'a_regler' && (
                     <>
                       <p style={{ margin: '0 0 4px' }}>Ce que le réglage change au plan du dossier :</p>

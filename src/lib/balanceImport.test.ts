@@ -210,6 +210,20 @@ describe('une balance à plusieurs paires de colonnes de montants', () => {
     expect(lireBalance(parseCsv('101;Pièce;401000;Fournisseurs;0,00;1250,00\nAB12;Pièce;512000;Banque;1250,00;0,00')).refus).toBeNull()
   })
 
+  // jourd-1#3 (01/01/2027) : la branche se prend dès qu'un seul côté compte plusieurs colonnes — « 1 colonne », jamais « 1 colonnes ».
+  it('une colonne au débit, deux au crédit : le refus s’accorde', () => {
+    const r = lireBalance(parseCsv([
+      'Compte;Libellé;Débit;Crédit;Solde créditeur',
+      '411000;Client;10,00;0,00;0,00',
+      '101000;Capital;0,00;10,00;10,00',
+    ].join('\n')))
+    expect(r.refus).toEqual({ motif: 'plusieurs paires nommées', debits: 1, credits: 2 })
+    const p = phraseDuRefusDesColonnes(r.refus!)
+    expect(p).toContain('L’en-tête nomme 1 colonne au débit et 2 au crédit')
+    expect(p).not.toContain('1 colonnes')
+    expect(phraseDuRefusDesColonnes({ motif: 'plusieurs paires nommées', debits: 2, credits: 1 })).toContain('2 colonnes au débit et 1 au crédit')
+  })
+
   it('dit chaque refus au cabinet, avec son remède', () => {
     const p = phraseDuRefusDesColonnes({ motif: 'plusieurs paires nommées', debits: 3, credits: 3 })
     expect(p).toContain('3 colonnes au débit et 3 au crédit')

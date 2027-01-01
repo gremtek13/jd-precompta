@@ -257,6 +257,28 @@ describe('« Appliquer le modèle du cabinet » sur un dossier existant (PC5b)',
     expect(modeleAUnDossier(lu, PLAN_LU_PAR_DEFAUT, false, AUCUN_COMPTE, SANS_CATEGORIE).etat).toBe('a_appliquer')
   })
 
+  // jourd-3#1 (01/01/2027) : un rôle que le modèle ne règle pas revient au catalogue (`regler_plan_du_dossier` supprime le plan
+  // puis n'insère que le modèle), ce que le déclencheur ne juge pas. La banque tenue au 512100 et un second compte au 512000 :
+  // le modèle qui ne règle pas la banque la ramènerait sur le 512 du second compte, en silence. L'écran retient le geste.
+  it('refuse avant le clic un rôle remis au catalogue sur le 512 propre d’un compte bancaire du dossier', () => {
+    const second = { id: 'cb2', libelle: 'Compte pro 2', principal: false, fin_d_identifiant: '4321', compte: '512000', compte_propre_depuis: '2026-01-01', ouvert_le: null, clos_le: null }
+    const principal = { ...second, id: 'cb1', libelle: 'Compte principal', principal: true, compte: null, compte_propre_depuis: null }
+    const banqueAu512100 = { ...PLAN_LU_PAR_DEFAUT, plan: { ...PLAN_LU_PAR_DEFAUT.plan, banque: '512100' } }
+    const lu = lecture({ clients: { compte: '411100' } })
+    const offre = modeleAUnDossier(lu, banqueAu512100, false, { etat: 'lus', comptes: [principal, second] }, SANS_CATEGORIE)
+    expect(offre).toEqual({
+      etat: 'refus',
+      phrase: 'Le rôle « Banque », que le modèle ne règle pas, reviendrait au compte 512000 du plan de l’application, que tient le '
+        + 'compte bancaire « Compte pro 2 » du dossier : les deux écriraient sur le même compte. Le modèle ne peut pas être appliqué à ce dossier.',
+    })
+    // Le second compte ailleurs : la banque revient au 512000 sans heurter personne, le geste s'offre.
+    expect(modeleAUnDossier(lu, banqueAu512100, false, { etat: 'lus', comptes: [principal, { ...second, compte: '512200' }] }, SANS_CATEGORIE).etat)
+      .toBe('a_appliquer')
+    // La banque déjà au catalogue : elle ne change pas, rien ne se juge sur elle.
+    expect(modeleAUnDossier(lu, PLAN_LU_PAR_DEFAUT, false, { etat: 'lus', comptes: [principal, { ...second, compte: '512200' }] }, SANS_CATEGORIE).etat)
+      .toBe('a_appliquer')
+  })
+
   // R2-plan (01/01/2027) : `regler_plan_du_dossier` refuse (n° 10) les indemnités kilométriques du modèle sur le compte d'une
   // catégorie que CE dossier emploie — la sienne comprise, que `refusDuModele` (les communes seules) ne voit pas. Dit avant le
   // clic, sous les mots de la fonction exportée, avant le refus des comptes bancaires (un déclencheur de l'insertion, qui suit).

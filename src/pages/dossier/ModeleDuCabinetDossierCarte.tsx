@@ -73,19 +73,26 @@ export default function ModeleDuCabinetDossierCarte({ dossierId, cabinetId, plan
   const lecture: LectureDuModele | null = cabinetId === null
     ? { modele: null, motif: 'le cabinet de ce dossier n’est pas connu' }
     : modele !== null && modele.cabinetId === cabinetId ? modele.lecture : null
+  const categoriesDuDossier = categoriesLues !== null && categoriesLues.dossierId === dossierId ? categoriesLues : null
   const offre = modeleAUnDossier(lecture, planLu, anneesValidees.length > 0,
-    comptesLus !== null && comptesLus.dossierId === dossierId ? comptesLus.lecture : null,
-    categoriesLues !== null && categoriesLues.dossierId === dossierId ? categoriesLues : null)
+    comptesLus !== null && comptesLus.dossierId === dossierId ? comptesLus.lecture : null, categoriesDuDossier)
 
   async function appliquer() {
     if (offre.etat !== 'a_appliquer') return
     if (applicationEnCours.current) return
-    if (!window.confirm(confirmationDeLApplication(offre.regles, offre.changements))) return
     applicationEnCours.current = true
     setEnCours(true)
     setErreur(null)
     setMessage(null)
     try {
+      // jourd-3#2 (01/01/2027) : les comptes bancaires se relisent juste avant la confirmation — un compte créé depuis dans la
+      // carte des comptes du même onglet, au 512 que règle le modèle, aurait laissé le geste s'offrir jusqu'au refus de la base.
+      // Changés, l'offre se rejuge sur eux : un refus se dit à la place du bouton, rien ne part.
+      const comptesRelus = await lireLesComptesDuDossier(dossierId)
+      setComptesLus({ dossierId, lecture: comptesRelus })
+      const offreRelue = modeleAUnDossier(lecture, planLu, anneesValidees.length > 0, comptesRelus, categoriesDuDossier)
+      if (offreRelue.etat !== 'a_appliquer') return
+      if (!window.confirm(confirmationDeLApplication(offreRelue.regles, offreRelue.changements))) return
       const issue = await appliquerPuisRelireLePlan(dossierId)
       if (!issue.applique) {
         // Une réponse perdue n'est pas un refus (relecture adverse du 12/12/2026) : la base a peut-être copié le modèle. Le plan

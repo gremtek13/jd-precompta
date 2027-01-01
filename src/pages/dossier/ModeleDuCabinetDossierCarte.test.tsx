@@ -229,6 +229,19 @@ describe('ModeleDuCabinetDossierCarte — le 512 propre d’un compte bancaire d
     expect(nomsDesAppels()).toEqual(['modele_du_cabinet'])
   })
 
+  // jourd-3#2 (01/01/2027) : un compte créé après le montage, dans la carte des comptes du même onglet, au 512 que règle le
+  // modèle — les comptes se relisent au clic, avant la confirmation : le refus se dit, rien ne part.
+  it('un compte créé depuis le montage : relu au clic, le refus se dit, aucune confirmation ni application', async () => {
+    await monter()
+    expect(screen.getByRole('button', { name: BOUTON })).toBeTruthy()
+    comptesDuFaux.lecture = { etat: 'lus', comptes: [second] }
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: BOUTON })) })
+    expect(vi.mocked(window.confirm)).not.toHaveBeenCalled()
+    expect(nomsDesAppels()).toEqual(['modele_du_cabinet'])
+    expect(screen.getByText(/Le compte 512100 tient le compte bancaire « Compte pro 2 » du dossier/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: BOUTON })).toBeNull()
+  })
+
   it('des comptes illisibles retiennent le geste, et le disent', async () => {
     comptesDuFaux.lecture = { etat: 'illisible', motif: 'lecture interrompue' }
     await monter()

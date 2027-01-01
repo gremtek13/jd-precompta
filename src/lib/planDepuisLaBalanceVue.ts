@@ -68,6 +68,8 @@ export type EtatDuPlanPropose =
   | { etat: 'a_regler'; comptes: LigneDuPlanReglee[]; changements: ChangementDuPlan[] }
   /** Le plan lu tient déjà ce que le cabinet retient : les à-nouveaux se rangent sur lui. */
   | { etat: 'a_jour' }
+  /** Les à-nouveaux du dossier ne sont pas encore revenus : rien ne s'affirme ni ne s'offre avant leur retour. */
+  | { etat: 'lecture'; phrase: string }
 
 /**
  * L'état du plan proposé : un rôle « au choix » demande un choix explicite (un des comptes de la balance, ou `null` pour
@@ -78,13 +80,16 @@ export type EtatDuPlanPropose =
  * siennes, et remettrait au catalogue celui que le dossier règle, sans que la confirmation le nomme. Le clic se refuse
  * donc tant qu'un tel rôle est réglé ; garder le plan du dossier, rôle par rôle, le laisse intact.
  *
- * `aNouveaux` : le nombre d'à-nouveaux du dossier, lus EN ENTIER, ou `null` (pas lus, ou en partie). La base refuse tout
- * réglage d'un dossier qui en porte (`regler_plan_du_dossier`, refus 2) : un plan à changer se refuse donc AVANT le clic,
- * aux mots de la base et avec son remède (relecture du 01/01/2027, sql-plan#1) ; sans lecture entière, rien ne s'offre.
- * Les autres raisons de ce refus (écritures au brouillon, soldes reportés…), que la carte ne lit pas, restent à la base.
+ * `aNouveaux` : le nombre d'à-nouveaux du dossier, lus EN ENTIER, `'a_lire'` (la lecture n'est pas revenue : l'attente se
+ * dit, jamais un refus — jourd-1#1) ou `null` (lus en partie). La base refuse tout réglage d'un dossier qui en porte
+ * (`regler_plan_du_dossier`, refus 2) : un plan à changer se refuse donc AVANT le clic, aux mots de la base et avec son
+ * remède (relecture du 01/01/2027, sql-plan#1) ; sans lecture entière, rien ne s'offre. `retraitOffert` : la carte offre
+ * « Retirer les à-nouveaux » (ni ouverture figée par un exercice validé, ni retrait refusé par la caisse) ; sinon le remède
+ * ne le nomme pas (jourd-1#2). Les autres raisons de ce refus (écritures au brouillon, soldes reportés…), que la carte ne lit
+ * pas, restent à la base.
  */
 export function etatDuPlanPropose(propositions: readonly PropositionDuRole[], choix: ChoixDuPlan, lu: PlanLu,
-  horsDeLaLecture: readonly RoleHorsDeLaLecture[], aNouveaux: number | null): EtatDuPlanPropose {
+  horsDeLaLecture: readonly RoleHorsDeLaLecture[], aNouveaux: number | 'a_lire' | null, retraitOffert: boolean): EtatDuPlanPropose {
   const roles = propositions.filter((p) => p.etat === 'au_choix' && !(p.role in choix)).map((p) => p.role)
   if (roles.length > 0) return { etat: 'a_choisir', roles }
   const retenu = planRetenu(propositions, choix, lu)
@@ -93,19 +98,23 @@ export function etatDuPlanPropose(propositions: readonly PropositionDuRole[], ch
   if (changements.length === 0) return { etat: 'a_jour' }
   const regles = horsDeLaLecture.filter((r) => r.regle)
   if (regles.length > 0) return { etat: 'refus', refus: refusDesRolesHorsDeLaLecture(regles) }
+  if (aNouveaux === 'a_lire') return { etat: 'lecture', phrase: LECTURE_DES_A_NOUVEAUX }
   if (aNouveaux === null) return { etat: 'refus', refus: REFUS_SANS_LES_A_NOUVEAUX_LUS }
-  if (aNouveaux > 0) return { etat: 'refus', refus: refusDuPlanSousDesANouveaux(aNouveaux) }
+  if (aNouveaux > 0) return { etat: 'refus', refus: refusDuPlanSousDesANouveaux(aNouveaux, retraitOffert) }
   return { etat: 'a_regler', comptes: retenu.comptes, changements }
 }
+
+export const LECTURE_DES_A_NOUVEAUX = 'Lecture des à-nouveaux du dossier…'
 
 export const REFUS_SANS_LES_A_NOUVEAUX_LUS = 'Les à-nouveaux du dossier n’ont pas pu être lus en entier : le plan ne se règle pas '
   + 'd’ici tant qu’on ne sait pas s’il en porte (la base refuse le réglage d’un dossier qui en porte). Rechargez la page.'
 
-/** Le refus d'un réglage sur un dossier qui porte déjà des à-nouveaux : les mots de la base, puis le remède. */
-export function refusDuPlanSousDesANouveaux(n: number): string {
+/** Le refus d'un réglage sur un dossier qui porte déjà des à-nouveaux : les mots de la base, puis le remède — le retrait
+ *  nommé seulement là où la carte l'offre (`retraitOffert`). */
+export function refusDuPlanSousDesANouveaux(n: number, retraitOffert: boolean): string {
   return `Le plan comptable de ce dossier ne se change plus : il porte déjà ${accorder(n, 'à-nouveau', 'à-nouveaux')}, qui resteraient sur les `
-    + 'anciens comptes. Retirez d’abord les à-nouveaux (« Retirer les à-nouveaux », plus haut), ou gardez le plan du dossier pour '
-    + 'chaque rôle (décochez les comptes proposés, gardez celui du plan là où la balance en offre plusieurs).'
+    + `anciens comptes. ${retraitOffert ? 'Retirez d’abord les à-nouveaux (« Retirer les à-nouveaux », plus haut), ou gardez' : 'Gardez'} `
+    + 'le plan du dossier pour chaque rôle (décochez les comptes proposés, gardez celui du plan là où la balance en offre plusieurs).'
 }
 
 /** Le refus d'un réglage qui remettrait au catalogue un rôle réglé hors de la lecture du plan : il les nomme tous. */

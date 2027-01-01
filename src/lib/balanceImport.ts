@@ -1,4 +1,5 @@
 import { parseMontantBancaire } from './csv'
+import { accorder, accorderLeGroupe } from './pluriel'
 
 // Lecture d'une BALANCE comptable venue d'un autre logiciel — la première pièce d'une reprise de
 // dossier. Un cabinet qui bascule vers cette application arrive avec l'historique de son logiciel
@@ -58,13 +59,13 @@ export function phraseDuRefusDesColonnes(refus: RefusDesColonnes): string {
     + 'puis redéposez-la.'
   switch (refus.motif) {
     case 'plusieurs paires nommées':
-      return `L’en-tête nomme ${refus.debits} colonnes au débit et ${refus.credits} au crédit (report, période, solde…), `
+      return `L’en-tête nomme ${accorder(refus.debits, 'colonne')} au débit et ${refus.credits} au crédit (report, période, solde…), `
         + `et aucune paire ne se désigne comme le solde : la lecture s’arrête plutôt que de choisir une paire par sa place. ${remede}`
     case 'plusieurs paires de solde':
       return `L’en-tête nomme plusieurs colonnes de solde au débit ou au crédit : la lecture s’arrête plutôt que d’en choisir une. ${remede}`
     case 'montants hors de la paire nommée':
-      return `En plus des colonnes « débit » et « crédit » de l’en-tête, ${refus.colonnes} autre${refus.colonnes > 1 ? 's' : ''} `
-        + `colonne${refus.colonnes > 1 ? 's portent' : ' porte'} des montants (un report ou un solde ?) : on ne sait pas si la `
+      return `En plus des colonnes « débit » et « crédit » de l’en-tête, ${accorderLeGroupe(refus.colonnes, 'autre[s] colonne[s] [porte|portent]')} `
+        + `des montants (un report ou un solde ?) : on ne sait pas si la `
         + `paire nommée est le solde ou les seuls mouvements de la période. ${remede}`
     case 'plus de deux colonnes de montants':
       return `${refus.colonnes} colonnes portent des montants, sans en-tête qui les nomme : aucune place ne dit laquelle est le `

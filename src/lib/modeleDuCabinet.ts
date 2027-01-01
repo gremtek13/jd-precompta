@@ -396,6 +396,22 @@ export function modeleAUnDossier(
         }
       }
     }
+    // jourd-3#1 (01/01/2027) : un rôle que le modèle ne règle pas perd sa ligne (`regler_plan_du_dossier` supprime le plan
+    // puis n'insère que le modèle) et retombe sur le compte du catalogue, que le déclencheur ne juge pas. Retombé sur le 512
+    // propre d'un compte bancaire — la banque tenue sur un autre 512, un second compte créé sur celui du catalogue —, le principal et ce compte
+    // écriraient sur le même 512 : la base l'accepte, l'écran retient le geste (le plan effectif après le clic, rôle par rôle).
+    for (const c of changements) {
+      if (comptes.some((l) => l.role === c.role)) continue
+      const tenu = comptesBancaires.comptes.find((b) => b.compte !== null && b.compte === c.apres.compte)
+      if (tenu) {
+        return {
+          etat: 'refus',
+          phrase: `Le rôle « ${nomDuRole(c.role)} », que le modèle ne règle pas, reviendrait au compte ${c.apres.compte} du plan de `
+            + `l’application, que tient le compte bancaire « ${tenu.libelle} » du dossier : les deux écriraient sur le même compte. `
+            + 'Le modèle ne peut pas être appliqué à ce dossier.',
+        }
+      }
+    }
   }
   return { etat: 'a_appliquer', regles: lecture.regles.length, changements }
 }
