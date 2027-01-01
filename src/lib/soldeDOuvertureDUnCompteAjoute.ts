@@ -9,15 +9,15 @@
 // `solde_d_ouverture_attendu`, puis le clic `ecrire_solde_d_ouverture` —, dans le même ordre et sous les mêmes mots : la
 // confrontation au texte de la migration et les cas de son essai (supabase/essais/soldeDOuvertureDUnCompteAjoute.sql) sont dans
 // soldeDOuvertureDUnCompteAjoute.test.ts. Il dit aussi l'état du brouillon et ce que la validation en retient (le préalable
-// `soldes-d-ouverture-a-reprendre`, lot 3, aux mots d'ici). Pur : ni lecture ni écriture ; rien ne l'appelle tant que
-// `SOLDE_D_OUVERTURE_PREVU` est baissé.
+// `soldes-d-ouverture-a-reprendre`, lot 3, aux mots d'ici). Pur : ni lecture ni écriture ; ses appelants ne se branchent
+// que sous `SOLDE_D_OUVERTURE_PREVU` (levé le 29/12/2026, la n° 69 en production, 349).
 
 import { exerciceFige } from './banqueClient'
 import { dateDite, formuler, type CompteBancaire, type RefusDeLaBase, type RefusDit } from './comptesBancaires'
 import { formatMoney } from './format'
 import type { ControleReleveBancaire, SensEcriture } from './types'
 
-// Le drapeau de la préparée n° 69, une feuille (lib/soldeDOuvertureDrapeau.ts) : BAISSÉ.
+// Le drapeau de la n° 69, une feuille (lib/soldeDOuvertureDrapeau.ts) : LEVÉ le 29/12/2026.
 export { SOLDE_D_OUVERTURE_PREVU } from './soldeDOuvertureDrapeau'
 
 /** Les refus de `solde_d_ouverture_attendu`, dans son ordre, aux mots de la base (`%` : les valeurs posées). */
