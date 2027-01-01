@@ -454,9 +454,11 @@ describe('les montants et les taux au format de la DGFiP', () => {
     expect(valeurs(lire(xmlDe(d)), `${CARAC}/ram:ValueAmount`)).toEqual(['4.35'])
   })
 
-  it('un montant que `decimal` refuserait à tort (le plus petit trouvé, au-delà de 2²⁷ €) s’écrit au centime', () => {
+  // `decimal` refusait ce montant à tort jusqu'au 01/01/2027 (son écart toléré, fixe, passait sous l'erreur du flottant : relecture
+  // adverse, edge-plateforme-agreee-2001#1) ; le message ne passait déjà pas par lui (`centimesExacts`). Les deux l'écrivent de même.
+  it('un montant que `decimal` refusait à tort (le plus petit trouvé, au-delà de 2²⁷ €) s’écrit au centime, et `decimal` l’écrit de même', () => {
     const montant = 134_228_634.83
-    expect(decimal(montant, 2)).toBeNull()
+    expect(decimal(montant, 2)).toBe('134228634.83')
     const d = donneesCdar({ encaissement: encaissementCdar({ montant }), parts: [partCdar(20, montant)] })
     expect(valeurs(lire(xmlDe(d)), `${CARAC}/ram:ValueAmount`)).toEqual(['134228634.83'])
   })
