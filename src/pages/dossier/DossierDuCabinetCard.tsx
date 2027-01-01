@@ -11,8 +11,8 @@ import { signalerMajDossiers } from '../../lib/listeDossiers'
 // EN BASE » et « LM2 »), derrière `DOSSIER_DU_CABINET_PREVU` : baissé, elle ne rend rien. Elle dit si ce dossier est celui où
 // le cabinet facture ses propres honoraires (un autre, ou aucun), et offre au CHEF seul de le désigner — ou d'en retirer la
 // désignation — par `designer_dossier_du_cabinet` seule. Ses refus se disent AVANT le clic, aux mots de la fonction
-// (`refusDeLaDesignation`, dans son ordre) ; la confirmation nomme le dossier, celui qu'il remplace, et dit que la désignation
-// devient irréversible dès une facture validée. La lecture est faite par l'onglet (qui la partage avec la zone dangereuse) :
+// (`refusDeLaDesignation`, dans son ordre, les deux déclencheurs compris) ; la confirmation nomme le dossier, celui qu'il remplace,
+// et dit que la désignation devient irréversible dès une facture validée, une lettre de mission ou une fiche liée. La lecture est faite par l'onglet (qui la partage avec la zone dangereuse) :
 // lue en partie ou refusée, la carte le dit et n'offre AUCUN geste ; rien ne s'affirme avant son retour. Le geste passe sous un
 // verrou `useRef`, relâché après la relecture, et la liste des dossiers est prévenue (sa place à part change).
 
@@ -53,6 +53,8 @@ function CarteDuDossierDuCabinet({ dossierId, dossierNom, lecture: lu, onDesigna
       cabinetId: lecture.cabinetId,
       dossierActuel: lecture.dossierActuel,
       actuelPorteUneFactureValidee: lecture.actuelPorteUneFactureValidee,
+      actuelPorteDesFichesLiees: lecture.actuelPorteDesFichesLiees,
+      actuelPorteDesLettres: lecture.actuelPorteDesLettres,
       dossierVise: estDesigne ? null : dossierId,
       // Le cabinet du dossier visé : celui que la base a rendu pour ce dossier-ci (le seul que la carte propose).
       cabinetDuDossierVise: lecture.cabinetId,

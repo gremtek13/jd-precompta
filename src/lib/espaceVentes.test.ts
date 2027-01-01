@@ -34,6 +34,7 @@ import { REFUS_SOLDE_ACOMPTE_EN_BROUILLON } from './acomptesDuDevis'
 import { LIGNES_D_ACOMPTE_FIGEES } from './acomptesDesFactures'
 import type { ReleveStatuts } from './receptionPlateforme'
 import { donnees, ligne } from '../test/facturesCii'
+import { derniereDefinitionSql } from '../test/schema'
 
 // L'ESPACE QUI REGARDE LES VENTES (espace client, étape P4a). Ce que ces cas gardent : chaque phrase que le module réécrit
 // pour le client est bien celle que son module PRODUIT aujourd'hui — une phrase changée à la source ne se réécrirait plus,
@@ -125,6 +126,12 @@ const PRODUITES: Record<string, () => string> = {
   // VOC-Q1 (A) : les phrases d'écran réécrites pour le client, lues dans la source de leur écran.
   // Un geste des ventes parti sans réponse (relecture adverse des ventes, 12/12/2026) : la coupure du navigateur de l'iPhone.
   'refusDUnGesteDesVentes, connexion coupée': () => refusDUnGesteDesVentes({ message: 'TypeError: Load failed' }, 'repli'),
+  // sql-13#1 : le refus de `fixer_echeance_piece` sur une pièce qu'une écriture validée cite, tel que la base le rend (l'année posée).
+  'fixer_echeance_piece, écriture validée (base)': () => {
+    const refus = /raise exception '(Cette pièce porte une écriture validée[^']*(?:''[^']*)*)', v_annee/.exec(derniereDefinitionSql('fixer_echeance_piece'))
+    expect(refus, 'le refus de la pièce figée').not.toBeNull()
+    return refus![1].replace(/''/g, "'").replace('%', '2025')
+  },
   'ReglementsSection (source)': () => readFileSync(resolve(process.cwd(), 'src/pages/dossier/ReglementsSection.tsx'), 'utf8'),
   'FacturesTab (source)': () => readFileSync(resolve(process.cwd(), 'src/pages/dossier/FacturesTab.tsx'), 'utf8'),
   'receptionPlateforme (source)': () => readFileSync(resolve(process.cwd(), 'src/lib/receptionPlateforme.ts'), 'utf8'),
@@ -247,6 +254,12 @@ describe('les réécritures du client', () => {
       const texte = produire()
       expect(pourLEspace('cabinet', texte)).toBe(texte)
     }
+  })
+
+  it('sql-13#1 : le refus de l’échéance d’une facture d’achat figée ne nomme au client ni l’écriture ni l’exercice', () => {
+    const client = pourLEspace('client', PRODUITES['fixer_echeance_piece, écriture validée (base)']())
+    expect(client).toBe('Ton cabinet a clos l’année 2025 : l’échéance de cette facture ne change plus.')
+    expect(client).not.toMatch(/écriture|exercice/)
   })
 
   it('chaque réécriture est tutoyée et ne nomme ni onglet ni « client » titulaire', () => {

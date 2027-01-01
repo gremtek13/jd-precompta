@@ -1,4 +1,5 @@
 import type { LigneBancaire, Piece } from './types'
+import { accorderLeGroupe } from './pluriel'
 import { DEVISE_PIVOT, type MontantsPiece } from './devises'
 
 // Alignement d'une pièce EN EUROS sur le mouvement bancaire qui la paie.
@@ -172,4 +173,51 @@ function alignerSansTvaLue(montants: MontantsPiece, ttc: number): MontantsPiece 
     montant_tva: (tvaAlignee * signe) / 100 || 0,
     montant_ttc: ttc,
   }
+}
+
+// LA PIÈCE QUI PORTE UNE PART PERSONNELLE GARDE SON TTC (relecture adverse du 01/01/2027, sql-15#1). La garde
+// `garder_part_personnelle` (migration `part_personnelle_des_pieces`) refuse tout changement du TTC d'une pièce tant qu'une part
+// y est posée, la part se calculant sur lui : le rapprochement ne tente donc pas de l'aligner sur la banque
+// (lib/reglementBanque.ts), et la fiche du mouvement le dit avant « Associer ». Ce que doit faire alors le rapprochement sur le
+// fond (recalculer la part, refuser, laisser l'écart) est une décision du cabinet, pas tranchée ici.
+
+/** La pièce porte-t-elle une part personnelle (la raison posée) ? */
+export function porteUnePartPersonnelle(piece: Pick<Piece, 'part_personnelle_raison'>): boolean {
+  return piece.part_personnelle_raison != null
+}
+
+/**
+ * Ce mouvement aurait-il aligné le TTC de la pièce, qu'une part personnelle garde ? En devise, un montant d'origine lu suffit
+ * (le débit réel remplace le provisoire, sans seuil) ; en euros, l'écart sous le seuil. Le paiement seul, pour l'avis de la
+ * fiche : le rapprochement juge, lui, sur le total payé.
+ */
+export function alignementRetenuParLaPart(
+  piece: Pick<Piece, 'part_personnelle_raison' | 'devise' | 'montant_devise' | 'montant_ttc'>, ligne: Pick<LigneBancaire, 'montant'>,
+): boolean {
+  if (!porteUnePartPersonnelle(piece) || !ligne.montant) return false
+  if (piece.devise && piece.devise !== DEVISE_PIVOT) return piece.montant_devise != null
+  return ecartAvecBanque(piece, ligne)?.alignable === true
+}
+
+/** L'avis de la fiche du mouvement, avant « Associer ». */
+export const AVIS_DE_LA_PART_QUI_GARDE_LE_TTC = 'Cette pièce porte une part personnelle : son montant ne suivra pas celui de '
+  + 'la banque tant que la part est posée (elle se calcule sur son TTC, que la base garde). L’écriture de banque s’écrira au '
+  + 'montant du mouvement, en écart avec la pièce. Pour aligner la pièce, retirez d’abord sa part, associez, puis posez-la de nouveau.'
+
+/** Ce que le rapprochement dit après coup d'une pièce qu'il n'a pas alignée à cause de sa part. */
+export const PART_QUI_GARDE_LE_TTC = 'la pièce porte une part personnelle, qui garde son TTC : retirez la part, corrigez le '
+  + 'montant de la pièce, puis posez-la de nouveau'
+
+/**
+ * Ce que « Associer », le règlement groupé et les lots disent des pièces dont le montant n'a pas suivi la banque : leurs raisons
+ * (une seule, sans nom, pour « Associer » ; « nom : raison » pour un lot). Le rapprochement, lui, est enregistré.
+ */
+export function phraseDuMontantQuiNAPasSuivi(raisons: readonly string[]): string {
+  if (raisons.length === 1) {
+    return `Le montant de la pièce n’a pas suivi la banque (${raisons[0]}). Le rapprochement est enregistré ; l’écriture de `
+      + 'banque est au montant du mouvement, en écart avec la pièce, tant que la pièce n’est pas corrigée.'
+  }
+  return `${accorderLeGroupe(raisons.length, 'pièce[s] rapprochée[s] dont le montant n’a pas suivi la banque')} :\n${raisons.join('\n')}\n\n`
+    + 'Les rapprochements sont enregistrés ; l’écriture de banque est au montant du mouvement, en écart avec chaque pièce, tant '
+    + 'qu’elle n’est pas corrigée.'
 }

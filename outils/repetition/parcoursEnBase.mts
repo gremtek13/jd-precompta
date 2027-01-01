@@ -170,7 +170,7 @@ export async function jouerLeParcours(ctx: ContexteDuParcours): Promise<SuiteDuP
     const { data, error } = await poche.from('lignes_bancaires').update({ statut: 'rapprochee', piece_id: pieceId }).eq('id', ligne.id).eq('statut', 'non_rapprochee').select('id').maybeSingle()
     if (error || !data) { ctx.constat(`${etape} : le rapprochement ${error ? `refusé (${error.code} « ${String(error.message).slice(0, 200)} »)` : 'n’a écrit aucune ligne'}`); return }
     const autres = deja.filter((p) => ('origine' in p && p.origine === 'caisse') || !('id' in p) || p.id !== ligne.id)
-    const reglee = rejetAccepte(avant, autres, montant) ? avant : await reglerPieceSurBanque(avant, [...autres, { montant }])
+    const reglee = rejetAccepte(avant, autres, montant) ? avant : (await reglerPieceSurBanque(avant, [...autres, { montant }])).piece
     await synchroniserContrepartieBanque(dossier, reglee, { id: ligne.id, date: ligne.date, montant, compte_bancaire_id: ligne.compte_bancaire_id }, ctx.modele, moteurs(lire()).banques)
     console.log(`  ${etape} : rapproché${rejetAccepte(avant, autres, montant) ? ' (un rejet : la pièce garde son montant)' : ''}`)
   }
@@ -187,7 +187,7 @@ export async function jouerLeParcours(ctx: ContexteDuParcours): Promise<SuiteDuP
         const lu2 = lire()
         const avant = lu2.pieces.find((p) => p.id === part.piece_id)!
         const autres = (moteurs(lu2).paiements.get(part.piece_id) ?? []).filter((p) => !('id' in p) || p.id !== ligne.id)
-        const reglee = rejetAccepte(avant, autres, part.montant) ? avant : await reglerPieceSurBanque(avant, [...autres, { montant: part.montant }])
+        const reglee = rejetAccepte(avant, autres, part.montant) ? avant : (await reglerPieceSurBanque(avant, [...autres, { montant: part.montant }])).piece
         await synchroniserContrepartieBanque(dossier, reglee, { id: ligne.id, date: ligne.date, montant: part.montant, compte_bancaire_id: ligne.compte_bancaire_id }, ctx.modele, moteurs(lire()).banques)
       }
       const relu = duCompte(lire()).find((l) => l.id === ligne.id)!

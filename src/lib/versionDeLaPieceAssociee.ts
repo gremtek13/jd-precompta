@@ -90,7 +90,7 @@ function raisonsDesEcarts(lot: RelecturesDuLot): string {
 
 /** « Tout rapprocher » arrêté par une coupure pendant les relectures : rien n'a été écrit. */
 export function phraseDeLaCoupureDuLot(total: number): string {
-  return `Rien n’a été rapproché (0 sur ${nombreEcrit(total)}) : ${CONNEXION_COUPEE} pendant la relecture des pièces, avant toute `
+  return `Rien n’a été rapproché (0 sur ${nombreEcrit(total)}) : ${CONNEXION_COUPEE} pendant la relecture des pièces et des mouvements du lot, avant toute `
     + 'écriture. Relancez « Tout rapprocher » une fois le réseau revenu.'
 }
 

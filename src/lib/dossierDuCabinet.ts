@@ -11,7 +11,12 @@
 /** Levé depuis le 12/11/2026 : la migration `dossier_du_cabinet` est en production (son fichier dans supabase/schema/). */
 export const DOSSIER_DU_CABINET_PREVU: boolean = true
 
-/** Les refus de `designer_dossier_du_cabinet`, dans l'ordre de la fonction, à ses mots et à son code. */
+/**
+ * Les refus de `designer_dossier_du_cabinet`, dans l'ordre de la fonction, à ses mots et à son code — puis ceux des deux
+ * déclencheurs BEFORE UPDATE OF dossier_du_cabinet que sa mise à jour de `cabinets` rencontre ensuite (`garde`), posés par
+ * LM3 et LM4 le 12/11/2026, dans l'ordre où PostgreSQL les appelle (celui de leurs noms : `cabinets_designation_des_fiches_liees`
+ * avant `cabinets_designation_des_lettres`). Jusqu'au 01/01/2027 (sql-22#1), ces deux-là ne se disaient qu'après le clic.
+ */
 export const REFUS_DE_LA_DESIGNATION = [
   { cle: 'acces', code: '42501', modele: 'Accès refusé à ce cabinet.' },
   { cle: 'cabinet', code: 'P0002', modele: 'Cabinet introuvable.' },
@@ -24,6 +29,14 @@ export const REFUS_DE_LA_DESIGNATION = [
   {
     cle: 'mandataire', code: '23514',
     modele: 'Ce dossier porte une facture validée au nom et pour le compte d’un client : il ne devient pas le dossier du cabinet.',
+  },
+  {
+    cle: 'fichesLiees', code: '23514', garde: 'garder_designation_des_fiches_liees',
+    modele: 'Le dossier du cabinet porte des fiches liées aux dossiers de ses clients : sa désignation ne change plus.',
+  },
+  {
+    cle: 'lettres', code: '23514', garde: 'garder_designation_des_lettres',
+    modele: 'Le dossier du cabinet porte des lettres de mission : sa désignation ne change plus.',
   },
 ] as const
 
@@ -45,6 +58,10 @@ export interface EtatDeLaDesignation {
   dossierActuel: string | null
   /** Le dossier actuel porte une facture validée ou reprise (tout statut sauf « brouillon »). */
   actuelPorteUneFactureValidee: boolean
+  /** Le dossier actuel porte une fiche client liée au dossier d'un client (`contacts.dossier_client_id` posé, LM3). */
+  actuelPorteDesFichesLiees: boolean
+  /** Le dossier actuel porte un modèle de lettre de mission ou une lettre de mission (LM4). */
+  actuelPorteDesLettres: boolean
   /** Le dossier à désigner, ou `null` pour retirer la désignation. */
   dossierVise: string | null
   /** Le cabinet du dossier visé, tel que la base le dit. */
@@ -66,6 +83,9 @@ export function refusDeLaDesignation(e: EtatDeLaDesignation): RefusDeLaDesignati
   if (e.dossierActuel !== null && e.actuelPorteUneFactureValidee) return 'irreversible'
   if (e.dossierVise !== null && e.visePorteUnAccesClient) return 'accesClient'
   if (e.dossierVise !== null && e.visePorteUneFactureEnMandataire) return 'mandataire'
+  // Les deux déclencheurs, après le corps de la fonction : un changement ou un retrait de la désignation (la même, rendue plus haut).
+  if (e.dossierActuel !== null && e.actuelPorteDesFichesLiees) return 'fichesLiees'
+  if (e.dossierActuel !== null && e.actuelPorteDesLettres) return 'lettres'
   return null
 }
 
@@ -172,7 +192,8 @@ export function ceQueDitLaDesignation(p: { estLeDossierDuCabinet: boolean; unAut
 
 /**
  * La confirmation de la désignation : elle NOMME le dossier (et celui qu'il remplace), dit ce que la désignation change, et
- * qu'elle devient irréversible dès une facture validée. Celle du retrait nomme le dossier et ce qu'il redevient.
+ * qu'elle se fige dès une facture validée, une lettre de mission ou une fiche liée au dossier d'un client (les trois refus de
+ * la base, sql-22#1). Celle du retrait nomme le dossier et ce qu'il redevient.
  */
 export function confirmationDeLaDesignation(p: { nom: string; retrait: boolean; remplace: string | null }): string {
   if (p.retrait) {
@@ -184,7 +205,8 @@ export function confirmationDeLaDesignation(p: { nom: string; retrait: boolean; 
     + 'Le cabinet y facturera ses honoraires en son propre nom : aucune mention de mandat, la série de numérotation du dossier. '
     + 'Aucun accès client ne pourra s’y poser, et il ne se supprimera que par le chef du cabinet, ses factures avec lui.'
     + (p.remplace !== null ? `\n\nIl remplace « ${p.remplace} », qui redevient un dossier ordinaire.` : '')
-    + '\n\nCette désignation devient irréversible dès que le dossier porte une facture validée.'
+    + '\n\nCette désignation devient irréversible dès que le dossier porte une facture validée, une lettre de mission (ou un '
+    + 'modèle de lettre) ou une fiche client liée au dossier d’un client.'
 }
 
 // ── LE FORMULAIRE D'ACCÈS DE L'ONGLET ACCÈS (ligne 47, LM2) ───────────────────────────────────────────────────────────────

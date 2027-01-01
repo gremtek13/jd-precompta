@@ -393,7 +393,7 @@ beforeEach(() => {
 describe('le dossier du cabinet : son chef le supprime, la confirmation nomme ses factures (LM1-Q1 (B))', () => {
   const DESIGNATION = {
     etat: 'lue', dossierId: 'd1', cabinetId: 'c1', dossierActuel: 'd1', nomDeLActuel: 'Cabinet Martin',
-    actuelPorteUneFactureValidee: true, porteUnAccesClient: false, porteUneFactureEnMandataire: false,
+    actuelPorteUneFactureValidee: true, actuelPorteDesFichesLiees: false, actuelPorteDesLettres: false, porteUnAccesClient: false, porteUneFactureEnMandataire: false,
   }
   const FACTURES = [{ id: 'f2', numero: 'F2026-10' }, { id: 'f1', numero: 'F2026-9' }]
 
@@ -790,7 +790,7 @@ describe('la carte « Numérotation des factures » (A9b, offerte depuis A9B-Q0)
 describe('les cartes de la facturation et des honoraires suivent leur module', () => {
   const DESIGNATION = {
     etat: 'lue', dossierId: 'd1', cabinetId: 'c1', dossierActuel: 'autre', nomDeLActuel: 'Cabinet Martin',
-    actuelPorteUneFactureValidee: false, porteUnAccesClient: false, porteUneFactureEnMandataire: false,
+    actuelPorteUneFactureValidee: false, actuelPorteDesFichesLiees: false, actuelPorteDesLettres: false, porteUnAccesClient: false, porteUneFactureEnMandataire: false,
   }
 
   it('le socle seul : ni la source des ventes, ni la numérotation, ni le dossier du cabinet, ni ses missions', async () => {

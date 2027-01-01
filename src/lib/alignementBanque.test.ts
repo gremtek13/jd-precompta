@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  alignerMontantsSurBanque, ecartAvecBanque, seuilAlignement, soldeDesPaiements,
+  alignementRetenuParLaPart, alignerMontantsSurBanque, ecartAvecBanque, phraseDuMontantQuiNAPasSuivi, seuilAlignement, soldeDesPaiements,
   SEUIL_ALIGNEMENT_PLAFOND_EUR, SEUIL_ALIGNEMENT_RELATIF,
 } from './alignementBanque'
 import { pastillesDePaiement, piecesPayeesEnPartie, piecesPayeesPar, restesAReglerDesPieces } from './controles'
@@ -326,5 +326,26 @@ describe('pastillesDePaiement', () => {
   it('se tait sur des pièces réglées', () => {
     expect(pastillesDePaiementLisibles(['px', 'py'], restes, enTrop, true)).toEqual([])
     expect(pastillesDePaiementLisibles([], restes, enTrop, false)).toEqual([])
+  })
+})
+
+// sql-15#1 : la pièce qui porte une part personnelle garde son TTC ; la fiche le dit quand ce mouvement l'aurait aligné.
+describe('alignementRetenuParLaPart', () => {
+  const base = { devise: 'EUR', montant_devise: null, montant_ttc: 45.9, part_personnelle_raison: 'usage_mixte' as const }
+  it('en euros, sous le seuil seulement', () => {
+    expect(alignementRetenuParLaPart(base, { montant: -45.93 })).toBe(true)
+    expect(alignementRetenuParLaPart(base, { montant: -45.9 })).toBe(false)
+    expect(alignementRetenuParLaPart(base, { montant: -20 })).toBe(false)
+  })
+  it('en devise, dès qu’un montant d’origine est lu', () => {
+    expect(alignementRetenuParLaPart({ ...base, devise: 'USD', montant_devise: 30, montant_ttc: 27.6 }, { montant: -28.15 })).toBe(true)
+    expect(alignementRetenuParLaPart({ ...base, devise: 'USD', montant_devise: null, montant_ttc: 27.6 }, { montant: -28.15 })).toBe(false)
+  })
+  it('sans part, jamais', () => {
+    expect(alignementRetenuParLaPart({ ...base, part_personnelle_raison: null }, { montant: -45.93 })).toBe(false)
+  })
+  it('la phrase d’après : une pièce seule, ou le groupe accordé', () => {
+    expect(phraseDuMontantQuiNAPasSuivi(['raison'])).toMatch(/^Le montant de la pièce n’a pas suivi la banque \(raison\)\. Le rapprochement est enregistré/)
+    expect(phraseDuMontantQuiNAPasSuivi(['a : x', 'b : y'])).toMatch(/^2 pièces rapprochées dont le montant n’a pas suivi la banque :\na : x\nb : y\n\nLes rapprochements/)
   })
 })

@@ -27,7 +27,7 @@ vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ estChef: etat.ch
 
 const D = 'd0000000-0000-4000-8000-000000000001'
 const lue = (p: Partial<Extract<LectureDeLaDesignation, { etat: 'lue' }>> = {}): LectureDeLaDesignation => ({
-  etat: 'lue', dossierId: D, cabinetId: 'cab', dossierActuel: null, nomDeLActuel: null, actuelPorteUneFactureValidee: false,
+  etat: 'lue', dossierId: D, cabinetId: 'cab', dossierActuel: null, nomDeLActuel: null, actuelPorteUneFactureValidee: false, actuelPorteDesFichesLiees: false, actuelPorteDesLettres: false,
   porteUnAccesClient: false, porteUneFactureEnMandataire: false, ...p,
 })
 
@@ -81,6 +81,25 @@ describe('la carte du dossier du cabinet', () => {
     monter(lue({ dossierActuel: D, actuelPorteUneFactureValidee: true }))
     expect(screen.getByText(/^C’est le dossier du cabinet/)).toBeTruthy()
     expect(screen.getByText(motsDuRefus('irreversible'))).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Retirer la désignation' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  // sql-22#1 : les deux déclencheurs de la désignation (lettres de mission, fiches liées) se disent avant le clic, pour un
+  // changement comme pour un retrait, et rien ne part.
+  it('l’ancien dossier désigné porte des lettres de mission ou des fiches liées : le geste se refuse avant le clic', async () => {
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    monter(lue({ dossierActuel: 'autre', nomDeLActuel: 'Ancien dossier', actuelPorteDesLettres: true }))
+    const bouton = screen.getByRole('button', { name: 'Désigner ce dossier à sa place' }) as HTMLButtonElement
+    expect(bouton.disabled).toBe(true)
+    expect(screen.getByText('Le dossier du cabinet porte des lettres de mission : sa désignation ne change plus.')).toBeTruthy()
+    await act(async () => { fireEvent.click(bouton) })
+    expect(confirmer).not.toHaveBeenCalled()
+    expect(etat.appels).toEqual([])
+  })
+
+  it('le retrait aussi, sur un dossier désigné qui porte des fiches liées', () => {
+    monter(lue({ dossierActuel: D, actuelPorteDesFichesLiees: true }))
+    expect(screen.getByText(motsDuRefus('fichesLiees'))).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Retirer la désignation' }) as HTMLButtonElement).disabled).toBe(true)
   })
 

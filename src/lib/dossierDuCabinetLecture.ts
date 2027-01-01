@@ -52,6 +52,10 @@ export type LectureDeLaDesignation =
     nomDeLActuel: string | null
     /** Le dossier désigné porte une facture validée ou reprise (tout statut sauf « brouillon »). */
     actuelPorteUneFactureValidee: boolean
+    /** Le dossier désigné porte une fiche client liée au dossier d'un client (la garde `garder_designation_des_fiches_liees`). */
+    actuelPorteDesFichesLiees: boolean
+    /** Le dossier désigné porte un modèle de lettre de mission ou une lettre (la garde `garder_designation_des_lettres`). */
+    actuelPorteDesLettres: boolean
     /** Ce dossier-ci a un accès client. */
     porteUnAccesClient: boolean
     /** Ce dossier-ci porte une facture validée au nom et pour le compte d'un client (`mandataire_nom` posé). */
@@ -87,6 +91,8 @@ export async function lireLaDesignationDuDossier(dossierId: string): Promise<Lec
 
     let nomDeLActuel: string | null = null
     let actuelPorteUneFactureValidee = false
+    let actuelPorteDesFichesLiees = false
+    let actuelPorteDesLettres = false
     if (actuel !== null) {
       if (actuel !== dossierId) {
         const nom = await supabase.from('dossiers').select('nom').eq('id', actuel).maybeSingle()
@@ -98,6 +104,17 @@ export async function lireLaDesignationDuDossier(dossierId: string): Promise<Lec
         .eq('dossier_id', actuel).neq('statut', 'brouillon'))
       if (typeof validees !== 'number') return illisible(validees.motif)
       actuelPorteUneFactureValidee = validees > 0
+      // Ce que les deux déclencheurs de la désignation comptent (sql-22#1), lu par le chef (`admin_du_dossier`) ; un compte
+      // illisible rend toute la lecture illisible : aucun geste ne s'offre sur ce qu'on ne sait pas.
+      const fiches = await compte(supabase.from('contacts').select('id', { count: 'exact', head: true })
+        .eq('dossier_id', actuel).not('dossier_client_id', 'is', null))
+      if (typeof fiches !== 'number') return illisible(fiches.motif)
+      const modeles = await compte(supabase.from('modeles_lettre_de_mission').select('id', { count: 'exact', head: true }).eq('dossier_id', actuel))
+      if (typeof modeles !== 'number') return illisible(modeles.motif)
+      const lettres = await compte(supabase.from('lettres_de_mission').select('id', { count: 'exact', head: true }).eq('dossier_id', actuel))
+      if (typeof lettres !== 'number') return illisible(lettres.motif)
+      actuelPorteDesFichesLiees = fiches > 0
+      actuelPorteDesLettres = modeles > 0 || lettres > 0
     }
     const acces = await compte(supabase.from('memberships').select('id', { count: 'exact', head: true }).eq('dossier_id', dossierId))
     if (typeof acces !== 'number') return illisible(acces.motif)
@@ -105,7 +122,7 @@ export async function lireLaDesignationDuDossier(dossierId: string): Promise<Lec
       .eq('dossier_id', dossierId).neq('statut', 'brouillon').not('mandataire_nom', 'is', null))
     if (typeof enMandataire !== 'number') return illisible(enMandataire.motif)
     return {
-      etat: 'lue', dossierId, cabinetId, dossierActuel: actuel, nomDeLActuel, actuelPorteUneFactureValidee,
+      etat: 'lue', dossierId, cabinetId, dossierActuel: actuel, nomDeLActuel, actuelPorteUneFactureValidee, actuelPorteDesFichesLiees, actuelPorteDesLettres,
       porteUnAccesClient: acces > 0, porteUneFactureEnMandataire: enMandataire > 0,
     }
   } catch (e) {

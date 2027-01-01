@@ -48,7 +48,7 @@ import { partsPersonnellesPourLesMoteurs } from '../../lib/partsPersonnellesDesM
 import {
   effetDuPaiementAjoute, phrasesDeLEffet, piecesDuRejet, rejetPropose, signauxDuRejet, type ContexteDeLa2035,
 } from '../../lib/rejetDuPaiement'
-import { paiementNet } from '../../lib/alignementBanque'
+import { AVIS_DE_LA_PART_QUI_GARDE_LE_TTC, alignementRetenuParLaPart, paiementNet } from '../../lib/alignementBanque'
 import type {
   Categorie, CotisationDeclaree, DeclarationTva, LigneBancaire, ModeComptable, Piece, RegleAffectationBancaire, ReglementGroupe,
   VentilationBancaire,
@@ -438,7 +438,9 @@ function ListeSignaux({ signaux }: { signaux: Signal[] }) {
   )
 }
 
-function CartePiece({ piece, signaux, action }: { piece: Piece; signaux?: Signal[]; action?: ReactNode }) {
+// `ligne` : le mouvement auquel la carte propose de l'associer. Une pièce qui porte une part personnelle garde son TTC, que ce
+// mouvement aurait aligné : la carte le dit avant « Associer » (sql-15#1, lib/alignementBanque.ts).
+function CartePiece({ piece, signaux, action, ligne }: { piece: Piece; signaux?: Signal[]; action?: ReactNode; ligne?: Pick<LigneBancaire, 'montant'> }) {
   return (
     <div className="carte-rapprochement">
       <div className="carte-rapprochement-entete">
@@ -449,6 +451,9 @@ function CartePiece({ piece, signaux, action }: { piece: Piece; signaux?: Signal
         <strong className="carte-rapprochement-montant">{formatMoney(piece.montant_ttc)}</strong>
       </div>
       {signaux && <ListeSignaux signaux={signaux} />}
+      {ligne && alignementRetenuParLaPart(piece, ligne) && (
+        <p className="fiche-mouvement-note" data-note="part-qui-garde-le-ttc">{AVIS_DE_LA_PART_QUI_GARDE_LE_TTC}</p>
+      )}
       <div className="carte-rapprochement-actions">
         {/* Le justificatif s'ouvre à côté, sans quitter le mouvement : c'est ce qu'on regarde avant de
             confirmer (voir audit ergonomie comparatif). */}
@@ -1699,7 +1704,7 @@ export default function FicheMouvement({
               <CartePiece
                 key={p.id}
                 piece={p}
-                signaux={signauxPiece(p, ligne)}
+                signaux={signauxPiece(p, ligne)} ligne={ligne}
                 action={(
                   <button type="button" className="btn btn-outline btn-sm" disabled={occupe || piecesRetenues} onClick={() => onRapprocher(p.id)}>
                     Associer celle-ci
@@ -1723,7 +1728,7 @@ export default function FicheMouvement({
               <CartePiece
                 key={p.id}
                 piece={p}
-                signaux={signauxPiece(p, ligne)}
+                signaux={signauxPiece(p, ligne)} ligne={ligne}
                 action={(
                   <button type="button" className="btn btn-outline btn-sm" disabled={occupe || piecesRetenues} onClick={() => onRapprocher(p.id)}>
                     Associer cette pièce
@@ -1757,7 +1762,7 @@ export default function FicheMouvement({
         {!proposeeParLEncaissement && !pieceEtEcheance && piecesCandidates.length === 1 && (
           <section className="fiche-mouvement-section">
             <h3>Pièce proposée</h3>
-            <CartePiece piece={piecesCandidates[0]} signaux={signauxPiece(piecesCandidates[0], ligne)} />
+            <CartePiece piece={piecesCandidates[0]} signaux={signauxPiece(piecesCandidates[0], ligne)} ligne={ligne} />
           </section>
         )}
         {!proposeeParLEncaissement && !pieceEtEcheance && piecesCandidates.length > 1 && (
@@ -1771,7 +1776,7 @@ export default function FicheMouvement({
               <CartePiece
                 key={p.id}
                 piece={p}
-                signaux={signauxPiece(p, ligne)}
+                signaux={signauxPiece(p, ligne)} ligne={ligne}
                 action={(
                   <button type="button" className="btn btn-outline btn-sm" disabled={occupe || piecesRetenues} onClick={() => onRapprocher(p.id)}>
                     Associer celle-ci
@@ -2007,6 +2012,9 @@ export default function FicheMouvement({
                       ? 'le paiement d’une dépense : ce crédit ne compterait plus dans les recettes'
                       : 'l’encaissement d’une vente : ce débit ne compterait plus dans les dépenses'}.
                   </p>
+                )}
+                {pieceChoisieAuChoix && !refusPieceChoisie && alignementRetenuParLaPart(pieceChoisieAuChoix, ligne) && (
+                  <p className="fiche-mouvement-note" data-note="part-qui-garde-le-ttc">{AVIS_DE_LA_PART_QUI_GARDE_LE_TTC}</p>
                 )}
                 {pieceChoisieDejaPayee && !refusPieceChoisie && !repriseChoisie && (
                   <p className="fiche-mouvement-note">

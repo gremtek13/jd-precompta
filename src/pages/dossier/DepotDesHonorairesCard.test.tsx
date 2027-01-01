@@ -49,7 +49,7 @@ vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ estChef: etat.es
 const K = 'k0000000-0000-4000-8000-00000000000a'
 const C = 'c0000000-0000-4000-8000-00000000000c'
 const designee = (actuel: string | null = K): LectureDeLaDesignation => ({
-  etat: 'lue', dossierId: K, cabinetId: 'cab', dossierActuel: actuel, nomDeLActuel: 'Cabinet fictif', actuelPorteUneFactureValidee: true,
+  etat: 'lue', dossierId: K, cabinetId: 'cab', dossierActuel: actuel, nomDeLActuel: 'Cabinet fictif', actuelPorteUneFactureValidee: true, actuelPorteDesFichesLiees: false, actuelPorteDesLettres: false,
   porteUnAccesClient: false, porteUneFactureEnMandataire: false,
 })
 const lue = (depots: DepotLu[] = []): LectureDuDepot => ({

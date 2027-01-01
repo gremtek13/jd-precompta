@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { definitionsSql } from '../test/schema'
+import { definitionsSql, derniereDefinitionSql } from '../test/schema'
 import {
   DOSSIER_DU_CABINET_PREVU, REFUS_ACCES_CLIENT, REFUS_CHANGEMENT_DE_CABINET, REFUS_DE_LA_DESIGNATION, REFUS_SUPPRESSION, estLeDossierDuCabinet,
   motsDuRefus, refusDeLaDesignation, refusDeLaSuppression, valideAuNomDuClient, type EtatDeLaDesignation,
@@ -44,13 +44,24 @@ const refusSql = (sql: string) =>
 
 const etat = (p: Partial<EtatDeLaDesignation>): EtatDeLaDesignation => ({
   estChefDuCabinet: true, cabinetId: 'cab', dossierActuel: null, actuelPorteUneFactureValidee: false,
+  actuelPorteDesFichesLiees: false, actuelPorteDesLettres: false,
   dossierVise: 'd', cabinetDuDossierVise: 'cab', visePorteUnAccesClient: false, visePorteUneFactureEnMandataire: false, ...p,
 })
 
 describe('le dossier du cabinet, confronté à sa migration', () => {
   it('designer_dossier_du_cabinet refuse dans l’ordre du module, à ses mots et à ses codes', () => {
     expect(refusSql(fonction('designer_dossier_du_cabinet')))
-      .toEqual(REFUS_DE_LA_DESIGNATION.map((r) => ({ code: r.code, modele: droit(r.modele) })))
+      .toEqual(REFUS_DE_LA_DESIGNATION.filter((r) => !('garde' in r)).map((r) => ({ code: r.code, modele: droit(r.modele) })))
+  })
+  // sql-22#1 : les deux déclencheurs BEFORE UPDATE OF dossier_du_cabinet de LM3 et LM4, que la mise à jour de la fonction rencontre
+  // après son corps, dans l'ordre de leurs noms (PostgreSQL appelle les déclencheurs d'un même moment dans cet ordre).
+  it('les deux déclencheurs de la désignation refusent à leurs mots, en 23514, après le corps de la fonction et dans l’ordre de leurs noms', () => {
+    const gardes = REFUS_DE_LA_DESIGNATION.filter((r) => 'garde' in r)
+    expect(gardes.map((r) => r.cle)).toEqual(['fichesLiees', 'lettres'])
+    expect(REFUS_DE_LA_DESIGNATION.slice(-2)).toEqual(gardes)
+    for (const r of gardes) expect(refusSql(derniereDefinitionSql(r.garde))).toEqual([{ code: r.code, modele: droit(r.modele) }])
+    const noms = ['cabinets_designation_des_fiches_liees', 'cabinets_designation_des_lettres']
+    expect([...noms].sort()).toEqual(noms)
   })
   it('les deux gardes disent les mots du module, en 23514 ; la colonne se refuse en 42501', () => {
     expect(refusSql(fonction('garder_acces_au_dossier_du_cabinet'))).toEqual([{ code: '23514', modele: droit(REFUS_ACCES_CLIENT) }])
@@ -90,7 +101,7 @@ describe('le dossier du cabinet, confronté à sa migration', () => {
     expect(RETOUR).toContain('alter table public.cabinets drop constraint cabinets_dossier_du_cabinet_key;')
   })
   it('l’essai et le bloc DC de rls.sql attendent les mots du module', () => {
-    for (const r of REFUS_DE_LA_DESIGNATION.filter((r) => r.cle !== 'cabinet')) expect(ESSAI).toContain(droit(r.modele).replace(/'/g, "''"))
+    for (const r of REFUS_DE_LA_DESIGNATION.filter((r) => r.cle !== 'cabinet' && !('garde' in r))) expect(ESSAI).toContain(droit(r.modele).replace(/'/g, "''"))
     expect(ESSAI).toContain(droit(REFUS_ACCES_CLIENT).replace(/'/g, "''"))
     expect(ESSAI).toContain(droit(REFUS_SUPPRESSION).replace(/'/g, "''"))
     expect(ESSAI).toContain(REFUS_CHANGEMENT_DE_CABINET)
@@ -110,6 +121,18 @@ describe('les refus dits avant le clic', () => {
     expect(refusDeLaDesignation(etat({ visePorteUnAccesClient: true, visePorteUneFactureEnMandataire: true }))).toBe('accesClient')
     expect(refusDeLaDesignation(etat({ visePorteUneFactureEnMandataire: true }))).toBe('mandataire')
     expect(refusDeLaDesignation(etat({}))).toBeNull()
+  })
+  it('les deux déclencheurs : un changement ou un retrait du dossier qui porte des fiches liées ou des lettres (sql-22#1)', () => {
+    expect(refusDeLaDesignation(etat({ dossierActuel: 'a', actuelPorteDesLettres: true }))).toBe('lettres')
+    expect(refusDeLaDesignation(etat({ dossierVise: null, cabinetDuDossierVise: null, dossierActuel: 'a', actuelPorteDesLettres: true }))).toBe('lettres')
+    expect(refusDeLaDesignation(etat({ dossierActuel: 'a', actuelPorteDesFichesLiees: true }))).toBe('fichesLiees')
+    expect(refusDeLaDesignation(etat({ dossierVise: null, cabinetDuDossierVise: null, dossierActuel: 'a', actuelPorteDesFichesLiees: true }))).toBe('fichesLiees')
+    // Dans l'ordre de la base : le corps de la fonction d'abord, puis les fiches, puis les lettres.
+    expect(refusDeLaDesignation(etat({ dossierActuel: 'a', actuelPorteDesLettres: true, actuelPorteDesFichesLiees: true }))).toBe('fichesLiees')
+    expect(refusDeLaDesignation(etat({ dossierActuel: 'a', actuelPorteDesLettres: true, visePorteUneFactureEnMandataire: true }))).toBe('mandataire')
+    // Aucun dossier désigné, ou le même : rien ne se fige.
+    expect(refusDeLaDesignation(etat({ dossierActuel: 'd', actuelPorteDesLettres: true, actuelPorteDesFichesLiees: true }))).toBeNull()
+    expect(motsDuRefus('lettres')).toBe('Le dossier du cabinet porte des lettres de mission : sa désignation ne change plus.')
   })
   it('redésigner le dossier déjà désigné ne change rien, même irréversible', () => {
     expect(refusDeLaDesignation(etat({ dossierActuel: 'd', actuelPorteUneFactureValidee: true }))).toBeNull()
@@ -162,6 +185,8 @@ describe('l’écran (LM2)', () => {
     expect(c).toContain('« Cabinet fictif »')
     expect(c).toContain('Il remplace « Ancien dossier »')
     expect(c).toContain('irréversible dès que le dossier porte une facture validée')
+    expect(c).toContain('une lettre de mission')
+    expect(c).toContain('une fiche client liée au dossier d’un client')
     expect(confirmationDeLaDesignation({ nom: 'X', retrait: false, remplace: null })).not.toContain('Il remplace')
     const r = confirmationDeLaDesignation({ nom: 'Cabinet fictif', retrait: true, remplace: null })
     expect(r).toContain('Retirer la désignation de « Cabinet fictif »')

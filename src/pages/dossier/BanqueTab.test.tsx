@@ -42,6 +42,10 @@ const faux = vi.hoisted(() => ({
   erreurReleves: null as string | null,
   // La relecture d'une pièce sous sa version (VERROU57-Q2, Q4), refusée ou coupée à la demande.
   erreurRelecturePiece: null as { message: string } | null,
+  // La relecture d'un mouvement avant `rapprocher_cotisation` (sql-5#1), refusée ou coupée à la demande.
+  erreurRelectureMouvement: null as { message: string } | null,
+  // La mise à jour des montants d'une pièce refusée par la base (sql-15#1 : la garde de la part personnelle, 23514).
+  erreurMajPiece: null as { code: string; message: string } | null,
   // Mises à jour de ligne appliquées tout de suite, pour les tests qui ne regardent pas la fenêtre
   // d'attente — ou refusées, pour ceux qui regardent ce que l'écran fait d'un échec.
   majImmediate: false,
@@ -411,6 +415,11 @@ vi.mock('../../lib/supabase', async () => {
           faux.lignes = faux.lignes.filter((l) => l.id !== idFiltre)
           return Promise.resolve({ data: { id: idFiltre }, error: null }).then(suite)
         }
+        // La relecture d'un mouvement juste avant `rapprocher_cotisation` (sql-5#1) : une ligne au plus, filtres appliqués.
+        if (table === 'lignes_bancaires' && operation === 'select' && unique) {
+          if (faux.erreurRelectureMouvement) return Promise.resolve({ data: null, error: faux.erreurRelectureMouvement }).then(suite)
+          return Promise.resolve({ data: filtrer(faux.lignes, predicats)[0] ?? null, error: null }).then(suite)
+        }
         if (table === 'lignes_bancaires') {
           return Promise.resolve({ data: faux.lignes, error: null, count: faux.lignes.length }).then(suite)
         }
@@ -518,6 +527,7 @@ vi.mock('../../lib/supabase', async () => {
           // n'était pas celle qu'ils annonçaient. C'est le coût récurrent de `lireTout`, et il se
           // paie une fois par faux client.
           // La relecture d'« Associer » (VERROU57-Q2) : la pièce sous sa version lue, filtres appliqués, une ligne au plus.
+          if (operation === 'update' && faux.erreurMajPiece) return Promise.resolve({ data: null, error: faux.erreurMajPiece }).then(suite)
           if (unique && operation === 'select' && faux.erreurRelecturePiece) return Promise.resolve({ data: null, error: faux.erreurRelecturePiece }).then(suite)
           if (unique && operation === 'select') return Promise.resolve({ data: filtrer(faux.pieces, predicats)[0] ?? null, error: null }).then(suite)
           return Promise.resolve({ data: faux.pieces, error: null, count: faux.pieces.length }).then(suite)
@@ -688,6 +698,8 @@ function reinitialiser() {
   faux.resoudreUpdateLigne = null
   faux.erreurReleves = null
   faux.erreurRelecturePiece = null
+  faux.erreurRelectureMouvement = null
+  faux.erreurMajPiece = null
   faux.majImmediate = false
   faux.compteMuet = false
   faux.erreurMajLigne = null
@@ -1864,6 +1876,58 @@ describe('BanqueTab — Tout rapprocher règle la pièce sur la banque', () => {
     const bouton = await screen.findByRole('button', { name: /Tout rapprocher automatiquement \(1\)/ })
     await act(async () => { bouton.click() })
     await waitFor(() => expect(faux.updatesPieces).toEqual([expect.objectContaining({ conversion_source: 'banque' })]))
+  })
+})
+
+// sql-15#1 : LA PIÈCE QUI PORTE UNE PART PERSONNELLE GARDE SON TTC (la garde `garder_part_personnelle`). Le rapprochement
+// n'essaie plus de l'aligner, la fiche le dit avant « Associer », et ce qui n'a pas suivi la banque se dit après — un refus
+// rendu par la base aussi, qui tombait dans un `console.error`, le rapprochement annoncé réussi.
+describe('BanqueTab — le montant d’une pièce qui n’a pas suivi la banque se dit', () => {
+  const pieceAvecSaPart = (): Piece => pieceDeTest({
+    devise: 'USD', montant_devise: 120, montant_ttc: 100, taux_change: 1.2, conversion_source: 'bce',
+    part_personnelle_raison: 'usage_mixte', part_personnelle_centimes: 5000,
+  })
+
+  it('« Associer » : la fiche le dit avant, aucune mise à jour du montant, et l’alerte le dit après', async () => {
+    reinitialiser()
+    faux.majImmediate = true
+    faux.pieces = [pieceAvecSaPart()]
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    rendre()
+    await ouvrir('PRLV SEPA FOURNISSEUR')
+    expect(within(volet()).getByText(/Cette pièce porte une part personnelle : son montant ne suivra pas celui de la banque/)).toBeTruthy()
+    await act(async () => { within(volet()).getByRole('button', { name: 'Associer cette pièce' }).click() })
+    await waitFor(() => expect(alerte).toHaveBeenCalledWith(expect.stringContaining('Le montant de la pièce n’a pas suivi la banque (la pièce porte une part personnelle')))
+    expect(faux.updatesPieces.filter((u) => 'montant_ttc' in u)).toEqual([])
+    alerte.mockRestore()
+  })
+
+  it('« Tout rapprocher » : aucune mise à jour du montant, la pièce nommée', async () => {
+    reinitialiser()
+    faux.majImmediate = true
+    faux.pieces = [pieceAvecSaPart()]
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    rendre()
+    const bouton = await screen.findByRole('button', { name: /Tout rapprocher automatiquement \(1\)/ })
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(alerte).toHaveBeenCalledWith(expect.stringMatching(/n’a pas suivi la banque \(Fournisseur : la pièce porte une part personnelle/)))
+    expect(faux.updatesPieces.filter((u) => 'montant_ttc' in u)).toEqual([])
+    alerte.mockRestore()
+  })
+
+  it('un refus rendu par la base se dit, au lieu d’un rapprochement annoncé réussi', async () => {
+    reinitialiser()
+    faux.majImmediate = true
+    faux.pieces = [pieceDeTest({ devise: 'USD', montant_devise: 120, montant_ttc: 100, taux_change: 1.2, conversion_source: 'bce' })]
+    faux.erreurMajPiece = { code: '23514', message: 'Cette pièce porte une part personnelle : retirez-la avant de changer son montant, son type ou la date d\'un repas, puis posez-la de nouveau.' }
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    const erreurs = vi.spyOn(console, 'error').mockImplementation(() => {})
+    rendre()
+    await ouvrir('PRLV SEPA FOURNISSEUR')
+    await act(async () => { within(volet()).getByRole('button', { name: 'Associer cette pièce' }).click() })
+    await waitFor(() => expect(alerte).toHaveBeenCalledWith(expect.stringContaining('Le montant de la pièce n’a pas suivi la banque (Cette pièce porte une part personnelle')))
+    alerte.mockRestore()
+    erreurs.mockRestore()
   })
 })
 
@@ -3759,6 +3823,61 @@ describe('BanqueTab — une échéance de cotisation rapprochée s’écrit', ()
       args: expect.objectContaining({ p_ligne_bancaire_id: 'ligne-1', p_cotisation_id: 'cot-1' }),
     })
     expect(faux.updatesLignes).toEqual([])
+  })
+
+  // sql-5#1 : `rapprocher_cotisation` REMPLACE sans refus le rapprochement d'un mouvement rapproché d'une autre échéance depuis la
+  // lecture du relevé. Le mouvement se relit juste avant l'appel : changé, rien ne part et l'écran le dit.
+  it('« Associer cette échéance » ne part pas sur un mouvement rapproché d’une autre échéance depuis la lecture', async () => {
+    preparer()
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    rendre()
+    await ouvrir('PRLV URSSAF')
+    // Un autre onglet le rapproche de l'échéance CARMF entre-temps.
+    faux.lignes = faux.lignes.map((l) => ({ ...l, statut: 'rapprochee', cotisation_id: 'cot-carmf' }))
+    await act(async () => { within(volet()).getByRole('button', { name: 'Associer cette échéance' }).click() })
+
+    await waitFor(() => expect(alerte).toHaveBeenCalledWith(expect.stringContaining('ce mouvement n’est plus à traiter')))
+    expect(faux.rpcs.filter((r) => r.nom === 'rapprocher_cotisation')).toEqual([])
+    alerte.mockRestore()
+  })
+
+  it('« Associer cette échéance » ne part pas quand la relecture du mouvement est refusée', async () => {
+    preparer()
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    rendre()
+    await ouvrir('PRLV URSSAF')
+    faux.erreurRelectureMouvement = { message: 'permission denied' }
+    await act(async () => { within(volet()).getByRole('button', { name: 'Associer cette échéance' }).click() })
+
+    await waitFor(() => expect(alerte).toHaveBeenCalledWith(expect.stringContaining('le mouvement n’a pas pu être relu avant d’écrire')))
+    expect(faux.rpcs.filter((r) => r.nom === 'rapprocher_cotisation')).toEqual([])
+    alerte.mockRestore()
+  })
+
+  it('« Tout rapprocher » écarte et compte le mouvement rapproché d’une autre échéance depuis la lecture', async () => {
+    preparer()
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    rendre()
+    const bouton = await screen.findByRole('button', { name: /Tout rapprocher automatiquement \(1\)/ })
+    faux.lignes = faux.lignes.map((l) => ({ ...l, statut: 'rapprochee', cotisation_id: 'cot-carmf' }))
+    await act(async () => { bouton.click() })
+
+    await waitFor(() => expect(alerte).toHaveBeenCalledWith('1 mouvement sur 1 n’a pas été rapproché : il n’est plus à traiter (ignoré ou classé entre-temps, depuis un autre écran). Rien n’y a été écrit.'))
+    expect(faux.rpcs.filter((r) => r.nom === 'rapprocher_cotisation')).toEqual([])
+    alerte.mockRestore()
+  })
+
+  it('« Tout rapprocher » s’arrête avant toute écriture quand la relecture d’un mouvement est coupée', async () => {
+    preparer()
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    rendre()
+    const bouton = await screen.findByRole('button', { name: /Tout rapprocher automatiquement \(1\)/ })
+    faux.erreurRelectureMouvement = { message: 'TypeError: Failed to fetch' }
+    await act(async () => { bouton.click() })
+
+    await waitFor(() => expect(alerte).toHaveBeenCalledWith(phraseDeLaCoupureDuLot(1)))
+    expect(faux.rpcs.filter((r) => r.nom === 'rapprocher_cotisation')).toEqual([])
+    alerte.mockRestore()
   })
 
   it('« Ne s’écrit pas » sur un encaissement rapproché d’un appel, et la fiche dit pourquoi', async () => {

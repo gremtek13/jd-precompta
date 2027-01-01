@@ -251,6 +251,11 @@ export const REECRITURES_CLIENT: readonly { de: string; vers: string }[] = [
     de: FENETRE_RETENUE_APRES_UNE_COUPURE,
     vers: 'Relis la liste avant de recommencer : le bouton reste grisé tant que cette fenêtre est ouverte, ta saisie gardée.',
   },
+  // `fixer_echeance_piece` (migration `achats_du_client`), le refus d'une facture d'achat qu'une écriture validée cite (23514),
+  // rendu par la base après le clic de « Mes achats » (sql-13#1) : ses deux morceaux fixes, l'année entre les deux. Le client
+  // ne lit pas les écritures et ne peut le savoir avant ; la phrase ne lui nomme ni l'écriture ni l'exercice.
+  { de: 'Cette pièce porte une écriture validée de l\'exercice ', vers: 'Ton cabinet a clos l’année ' },
+  { de: ' : son échéance ne change plus.', vers: ' : l’échéance de cette facture ne change plus.' },
 ]
 
 // VOC-Q1 (A), mot à mot : ce qui ne tient pas à UNE phrase de module mais revient partout — « contre-passation », « non-assujetti ». Après

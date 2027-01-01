@@ -111,7 +111,7 @@ import type { Emprunt } from '../../lib/emprunts'
 import {
   envoisDuLot, motifPropose, normaliserPourRegle, planAffectationParRegles, refusMotif, sensDuMouvement, signalDuJustificatifPossible, totauxParCategorie,
 } from '../../lib/reglesAffectation'
-import { reglerPieceSurBanque } from '../../lib/reglementBanque'
+import { reglerPieceSurBanque, type ReglementDeLaPiece } from '../../lib/reglementBanque'
 import { sansLesEcartsDeChange, seRegleSansReecriture } from '../../lib/ecartsDeReglement'
 import { lirePiecesFigees, type LecturePiecesFigees } from '../../lib/piecesFigeesLecture'
 import { AUCUN_LETTRAGE_MANUEL, lireLettragesManuels, type LectureLettragesManuels } from '../../lib/lettragesLecture'
@@ -121,6 +121,8 @@ import { libelleTaux } from '../../lib/tvaDuReleve'
 import { ecritureDeLaCotisation, rapprochementsCotisationRefuses, refusRapprochementCotisation } from '../../lib/cotisationRapprochee'
 import { lireTout } from '../../lib/lectureComplete'
 import { RELEVE_CHANGE_DEPUIS_L_APERCU, memesLignes, phraseDeLaRelectureIncomplete } from '../../lib/relectureAvantDEcrire'
+import { phraseDuMontantQuiNAPasSuivi } from '../../lib/alignementBanque'
+import { COLONNES_DU_MOUVEMENT_RELU, mouvementTelQueLu, refusDuMouvementRelu, type EtatDuMouvement } from '../../lib/mouvementDUneEcheanceRelu'
 import { libellePeriode } from '../../lib/declarationTva'
 import {
   ecritureDuPaiementTva, paiementTvaPlausible, raisonPaiementTvaPlausible, refusPaiementTva, suiviDesDeclarations,
@@ -1264,14 +1266,18 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   // total, une pièce en devise dont le rejet ne défait qu'une partie de ce qu'elle a reçu passerait au montant de ce reste,
   // et une pièce en euros pourrait s'aligner, sous le seuil, sur un rejet de quelques centimes. La reprise, elle, la règle :
   // son total est ce que la banque a payé, net.
-  function reglerSiLibre(piece: Piece, ligneId: string, montant: number): Promise<Piece> {
-    if (piecesFigees.figees.has(piece.id)) return Promise.resolve(piece)
+  //
+  // CE QUI N'A PAS SUIVI LA BANQUE SE DIT (sql-15#1) : `nonAlignee`, la raison — une pièce qui porte une part personnelle, que la
+  // base garde sur son TTC et qu'on n'essaie pas d'aligner, ou un refus rendu par la base —, que chaque chemin dit.
+  function reglerSiLibre(piece: Piece, ligneId: string, montant: number): Promise<ReglementDeLaPiece> {
+    const telle = Promise.resolve({ piece, nonAlignee: null })
+    if (piecesFigees.figees.has(piece.id)) return telle
     // Un paiement par la caisse en est toujours un autre (étape C9a) : il n'a pas de mouvement.
     const autres = (paiements.get(piece.id) ?? []).filter((paiement) => paiement.origine === 'caisse' || paiement.id !== ligneId)
-    if (rejetAccepte(piece, autres, montant)) return Promise.resolve(piece)
+    if (rejetAccepte(piece, autres, montant)) return telle
     // EN ENGAGEMENT, le drapeau du change levé (ligne 31) : une facture garde son montant, et le règlement qui la solde
     // écrit l'écart à part (lib/ecartsDeReglement.ts). Toujours faux en trésorerie.
-    if (seRegleSansReecriture(piece, modele.mode)) return Promise.resolve(piece)
+    if (seRegleSansReecriture(piece, modele.mode)) return telle
     return reglerPieceSurBanque(piece, [...autres, { montant }])
   }
 
@@ -1293,6 +1299,14 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     const { data, error } = await supabase.from('pieces').select('id')
       .eq('id', lue.id).eq('dossier_id', dossierId).eq(VERSION_DE_LA_PIECE_ASSOCIEE, lue.updated_at).maybeSingle()
     return { pieceId, erreur: error, ligne: data }
+  }
+
+  // Le mouvement d'une échéance relu juste avant `rapprocher_cotisation` (sql-5#1, lib/mouvementDUneEcheanceRelu.ts) : son statut
+  // et l'échéance qui le rapproche, une ligne au plus.
+  async function relireLeMouvement(ligneId: string): Promise<{ erreur: unknown; ligne: EtatDuMouvement | null }> {
+    const { data, error } = await supabase.from('lignes_bancaires').select(COLONNES_DU_MOUVEMENT_RELU)
+      .eq('id', ligneId).eq('dossier_id', dossierId).maybeSingle()
+    return { erreur: error, ligne: data ? { id: data.id, statut: data.statut, cotisation_id: data.cotisation_id } : null }
   }
 
   async function rapprocher(ligneId: string, pieceId: string): Promise<boolean> {
@@ -1340,7 +1354,8 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     }
     // Le règlement AVANT la contrepartie : celle-ci reprend les montants de la pièce, et les
     // écrirait donc avec la valeur provisoire si l'ordre était inversé (voir lib/reglementBanque.ts).
-    const piece = ligne && pieceAvant ? await reglerSiLibre(pieceAvant, ligne.id, ligne.montant) : pieceAvant
+    const reglee = ligne && pieceAvant ? await reglerSiLibre(pieceAvant, ligne.id, ligne.montant) : null
+    const piece = reglee?.piece ?? pieceAvant
     // Le rapprochement est enregistré ; seule la contrepartie comptable a pu échouer. On le dit sans
     // annuler ce qui a réussi — la contrepartie se recréera au prochain passage, elle est idempotente.
     if (ligne && piece) {
@@ -1352,6 +1367,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
           ?? `Le rapprochement est enregistré, mais ${ecritureDeBanque} n'a pas pu être créée : ${messageErreur(err, 'raison inconnue')}`)
       }
     }
+    if (reglee?.nonAlignee) window.alert(phraseDuMontantQuiNAPasSuivi([reglee.nonAlignee]))
     return true
   }
 
@@ -1368,6 +1384,11 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     if (refus) { window.alert(refus); return false }
     const duMouvement = modeleDe(ligne)
     if (!duMouvement) return false
+    // Le mouvement encore tel que lu (sql-5#1) : la fonction REMPLACE sans refus le rapprochement d'un mouvement rapproché d'une
+    // autre échéance depuis, dans un autre onglet ou une autre session. Changé, ou illisible, rien ne part et l'écran se relit.
+    const relu = await relireLeMouvement(ligne.id)
+    const refusDuRelu = refusDuMouvementRelu(relu.erreur, relu.ligne, ligne)
+    if (refusDuRelu) { window.alert(refusDuRelu); return true }
     const { error } = await supabase.rpc('rapprocher_cotisation', {
       p_ligne_bancaire_id: ligne.id,
       p_cotisation_id: cotisation.id,
@@ -1714,6 +1735,8 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     if (error) { window.alert(echecDuGeste(`Le règlement groupé n'a pas pu être enregistré`, error)); return true }
 
     const echecs: string[] = []
+    // Les pièces dont le montant n'a pas suivi la banque (sql-15#1), dites après le règlement.
+    const nonAlignees: string[] = []
     // Une coupure arrête la suite (relecture adverse du 12/12/2026) : les écritures qui suivent tomberaient sur le même réseau absent,
     // et « n'ont pas pu suivre » dirait l'échec d'écritures peut-être faites.
     const coupure = (err: unknown) => gesteDuCabinetCoupe(err,
@@ -1735,7 +1758,8 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         // Réglée sur le TOTAL que la banque a payé pour elle — cette part, et ses autres paiements : payée aussi
         // ailleurs, la part n'en est qu'une fraction, et l'aligner sur elle seule fausserait la pièce (voir
         // lib/reglementBanque.ts). Une pièce en devise quitte ainsi son cours provisoire.
-        const piece = await reglerSiLibre(pieceAvant, ligne.id, part.montant)
+        const { piece, nonAlignee } = await reglerSiLibre(pieceAvant, ligne.id, part.montant)
+        if (nonAlignee) nonAlignees.push(`${nomDeLaPiece(pieceAvant)} : ${nonAlignee}`)
         await synchroniserContrepartieBanque(dossierId, pieceAuxEcritures(piece, tiersDesPieces.regle), { id: ligne.id, date: ligne.date, montant: part.montant, compte_bancaire_id: ligne.compte_bancaire_id }, modele, banquesDesMouvements)
       } catch (err) {
         const coupee = coupure(err)
@@ -1749,6 +1773,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         + 'Le contrôle des écritures (Écritures) les signale : « Régénérer » les remet en place.',
       )
     }
+    if (nonAlignees.length > 0) window.alert(phraseDuMontantQuiNAPasSuivi(nonAlignees))
     return true
   }
 
@@ -2197,6 +2222,8 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       const echecs: string[] = []
       // Les pièces validées et rapprochées dont seule l'écriture de banque a été refusée : comptées parmi les faites, dites à part.
       const sansEcritureDeBanque: string[] = []
+      // Les pièces dont le montant n'a pas suivi la banque (sql-15#1), dites après le lot.
+      const nonAlignees: string[] = []
       // UNE COUPURE ARRÊTE LE LOT (relecture adverse du 12/12/2026) : il continuait, chaque pièce suivante tombant sur le même
       // réseau absent, et disait en anglais (« TypeError: Failed to fetch ») l'échec d'une pièce que la base avait peut-être
       // validée ou rapprochée. Il s'arrête, dit ce qui est confirmé et ce qui l'est peut-être, et le relevé se relit.
@@ -2250,7 +2277,8 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         faits += 1
 
         try {
-          const piece = await reglerSiLibre(a.piece, a.ligne.id, a.ligne.montant)
+          const { piece, nonAlignee } = await reglerSiLibre(a.piece, a.ligne.id, a.ligne.montant)
+          if (nonAlignee) nonAlignees.push(`${a.piece.tiers ?? a.piece.nom_fichier} : ${nonAlignee}`)
           await synchroniserContrepartieBanque(dossierId, pieceAuxEcritures(piece, tiersDesPieces.regle), a.ligne, modele, banquesDesMouvements)
         } catch (err) {
           // La pièce est validée et le mouvement rapproché ; seule la contrepartie comptable manque.
@@ -2265,6 +2293,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
             ? `\n\nValidées et rapprochées, sans ${ecritureDeBanque} — « Régénérer » (Écritures) la remet en place :\n${sansEcritureDeBanque.join('\n')}` : '')
           + (echecs.length > 0 ? `\n\nÉchecs :\n${echecs.join('\n')}` : ''))
       }
+      if (nonAlignees.length > 0) window.alert(phraseDuMontantQuiNAPasSuivi(nonAlignees))
       return true
     })
   }
@@ -2298,9 +2327,18 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       // CHAQUE PIÈCE DU LOT EST RELUE SOUS SA VERSION D'ABORD (VERROU57-Q4 (A), comme « Associer ») : l'écriture de banque se
       // compose sur la pièce lue ; changée depuis (un autre onglet, une autre session) ou illisible, elle s'écarte, comptée et
       // dite « N sur M », les autres s'écrivent, et l'écran se relit. Une relecture coupée arrête le lot avant toute écriture.
-      const relectures = await Promise.all(maj.flatMap((m) => (m.cotisationId || !m.pieceId ? [] : [relireLaPiece(m.pieceId)])))
+      // LE MOUVEMENT D'UNE ÉCHÉANCE AUSSI (sql-5#1) : `rapprocher_cotisation` remplace sans refus le rapprochement d'un mouvement
+      // rapproché d'une autre échéance depuis la lecture ; relu changé, il est compté à part (`plusATraiter`), rien n'y part ;
+      // illisible, il s'écarte comme un refus ; une relecture coupée arrête le lot avant toute écriture, comme celle d'une pièce.
+      const [relectures, mouvementsRelus] = await Promise.all([
+        Promise.all(maj.flatMap((m) => (m.cotisationId || !m.pieceId ? [] : [relireLaPiece(m.pieceId)]))),
+        Promise.all(maj.flatMap((m) => (m.cotisationId ? [relireLeMouvement(m.ligneId).then((r) => [m.ligneId, r] as const)] : []))),
+      ])
       const relues = jugerLesRelectures(relectures)
-      if (relues.coupe) { window.alert(phraseDeLaCoupureDuLot(maj.length)); return true }
+      const mouvementsRelusParId = new Map(mouvementsRelus)
+      if (relues.coupe || mouvementsRelus.some(([, r]) => r.erreur && estUneCoupureDuReseau(r.erreur))) {
+        window.alert(phraseDeLaCoupureDuLot(maj.length)); return true
+      }
       const ecartees = phraseDesPiecesEcarteesDuLot(relues, maj.length)
       if (ecartees) window.alert(ecartees)
       const aEcrire = maj.filter((m) => m.cotisationId || (m.pieceId !== undefined && relues.telles.has(m.pieceId)))
@@ -2312,6 +2350,9 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
             if (!ligne || !cotisation) return { error: { message: 'mouvement ou échéance introuvable' } }
             const duMouvement = modeleDuMouvement(modele, ligne, banquesDesMouvements)
             if ('refus' in duMouvement) return { error: { message: duMouvement.refus } }
+            const relu = mouvementsRelusParId.get(ligne.id)
+            if (!relu || relu.erreur) return { error: { message: `le mouvement n’a pas pu être relu avant d’écrire (${messageErreur(relu?.erreur, 'raison inconnue')})` } }
+            if (!mouvementTelQueLu(ligne, relu.ligne)) return { error: null, plusATraiter: true }
             const { error } = await supabase.rpc('rapprocher_cotisation', {
               p_ligne_bancaire_id: ligne.id,
               p_cotisation_id: cotisation.id,
@@ -2358,6 +2399,8 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       // rapprochement de cet écran. Il manquait à celui-ci depuis qu'il existe : une pièce en devise
       // rapprochée par le lot restait « provisoire » au cours BCE alors que la banque venait de donner
       // son montant réel — un jumeau qu'on corrige d'un seul côté (voir lib/reglementBanque.ts).
+      // Les pièces dont le montant n'a pas suivi la banque (sql-15#1), dites en une fois.
+      const nonAlignees: string[] = []
       const contreparties = await Promise.allSettled(
         reussies
           .filter((m): m is { ligneId: string; pieceId: string } => !!m.pieceId)
@@ -2365,10 +2408,12 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
             const ligne = lignes.find((l) => l.id === m.ligneId)
             const pieceAvant = pieces.find((p) => p.id === m.pieceId)
             if (!ligne || !pieceAvant) return
-            const piece = await reglerSiLibre(pieceAvant, ligne.id, ligne.montant)
+            const { piece, nonAlignee } = await reglerSiLibre(pieceAvant, ligne.id, ligne.montant)
+            if (nonAlignee) nonAlignees.push(`${pieceAvant.tiers ?? pieceAvant.nom_fichier} : ${nonAlignee}`)
             await synchroniserContrepartieBanque(dossierId, pieceAuxEcritures(piece, tiersDesPieces.regle), ligne, modele, banquesDesMouvements)
           }),
       )
+      if (nonAlignees.length > 0) window.alert(phraseDuMontantQuiNAPasSuivi(nonAlignees))
       // Une contrepartie partie sans réponse est peut-être en base (lot 4) : dite à part des refus rendus, jamais « pas pu être créée ».
       const rejetees = contreparties.filter((r): r is PromiseRejectedResult => r.status === 'rejected')
       const contrepartiesCoupees = rejetees.filter((r) => estUneCoupureDuReseau(r.reason))

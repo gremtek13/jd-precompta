@@ -1,7 +1,8 @@
 import { supabase } from './supabase'
 import { retenirLaVersionLue } from './versionLue'
 import { DEVISE_PIVOT, reglerSurMontantReel } from './devises'
-import { alignerMontantsSurBanque, ecartAvecBanque } from './alignementBanque'
+import { PART_QUI_GARDE_LE_TTC, alignerMontantsSurBanque, ecartAvecBanque, porteUnePartPersonnelle } from './alignementBanque'
+import { messageErreur } from './messageErreur'
 import type { LigneBancaire, Piece } from './types'
 
 // Règle définitivement une pièce sur le mouvement bancaire qui la paie.
@@ -37,12 +38,21 @@ import type { LigneBancaire, Piece } from './types'
 // ne valait qu'une fraction de ce qu'elle coûte — une pièce en devise passait au montant de son DERNIER paiement — ;
 // et en euros, une pièce de 40 € payée 20 + 19,99 gardait un centime que rien n'écrit, qui déséquilibrait son
 // écriture et faisait refuser la validation de son exercice, sans qu'aucun geste puisse le réparer.
-export async function reglerPieceSurBanque(piece: Piece, paiements: readonly Pick<LigneBancaire, 'montant'>[]): Promise<Piece> {
+//
+// CE QUI N'A PAS SUIVI LA BANQUE SE DIT (relecture adverse du 01/01/2027, sql-15#1) : `nonAlignee` porte la raison, à dire par
+// l'appelant (« Associer » et les lots) — une pièce qui porte une part personnelle, que la base garde sur son TTC et qu'on ne
+// tente donc pas d'aligner, ou un refus RENDU par la base. Avant, ce refus tombait dans un `console.error`, et le rapprochement
+// s'annonçait réussi, son écriture de banque au montant du mouvement en écart avec la pièce.
+export type ReglementDeLaPiece = { piece: Piece; nonAlignee: string | null }
+
+export async function reglerPieceSurBanque(piece: Piece, paiements: readonly Pick<LigneBancaire, 'montant'>[]): Promise<ReglementDeLaPiece> {
   const total = { montant: Math.round(paiements.reduce((somme, p) => somme + p.montant, 0) * 100) / 100 }
   const regle = piece.devise && piece.devise !== DEVISE_PIVOT
     ? reglerPieceEnDevise(piece, total)
     : reglerPieceEnEuros(piece, total)
-  if (!regle) return piece
+  if (!regle) return { piece, nonAlignee: null }
+  // La garde `garder_part_personnelle` refuserait ce changement du TTC : rien ne part, et la raison se dit.
+  if (porteUnePartPersonnelle(piece)) return { piece, nonAlignee: PART_QUI_GARDE_LE_TTC }
 
   // La pièce telle que lue (audit du 28/11/2026) : ses montants et son change, d'où le règlement se calcule. Corrigée depuis
   // un autre onglet, elle n'est pas réalignée sur des montants que personne ne regarde plus ; et la ligne rendue dit qu'elle
@@ -60,17 +70,21 @@ export async function reglerPieceSurBanque(piece: Piece, paiements: readonly Pic
     .eq('id', piece.id), piece as unknown as Record<string, unknown>, ['montant_ht', 'montant_tva', 'montant_ttc', 'devise', 'taux_change'])
     .select('id').maybeSingle()
 
-  // Échoue sans faire échouer le rapprochement, qui lui est déjà écrit : la pièce garde sa valeur
-  // provisoire, ce qui est faux de quelques centimes, là où remonter l'erreur ici déferait un
-  // rapprochement correct. L'écart reste visible — la pièce est toujours marquée « provisoire ».
-  if (error || !reglee) {
-    console.error('Règlement de la pièce sur le montant bancaire échoué:', error ?? 'la pièce a changé depuis sa lecture, ou la base l’a écartée')
-    return piece
+  // Échoue sans faire échouer le rapprochement, qui lui est déjà écrit (remonter l'erreur déferait un rapprochement correct) :
+  // la pièce garde ses montants. Un refus RENDU par la base se dit à l'appelant (sql-15#1) ; une pièce changée depuis sa lecture
+  // (aucune ligne rendue) reste au journal, comme hier.
+  if (error) return { piece, nonAlignee: messageErreur(error, 'raison inconnue') }
+  if (!reglee) {
+    console.error('Règlement de la pièce sur le montant bancaire écarté : la pièce a changé depuis sa lecture, ou la base l’a écartée')
+    return { piece, nonAlignee: null }
   }
 
-  return regle.taux_change != null
-    ? { ...piece, ...regle, conversion_source: 'banque' }
-    : { ...piece, montant_ht: regle.montant_ht, montant_tva: regle.montant_tva, montant_ttc: regle.montant_ttc }
+  return {
+    piece: regle.taux_change != null
+      ? { ...piece, ...regle, conversion_source: 'banque' }
+      : { ...piece, montant_ht: regle.montant_ht, montant_tva: regle.montant_tva, montant_ttc: regle.montant_ttc },
+    nonAlignee: null,
+  }
 }
 
 // Le cas d'origine : un provisoire au taux BCE remplacé par le débit réel, sans seuil.

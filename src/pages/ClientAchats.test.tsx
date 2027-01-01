@@ -217,6 +217,22 @@ describe('« Mes achats »', () => {
     expect(await screen.findByText(`L’échéance n’est pas enregistrée : ${REFUS_DES_ACHATS.echeanceChangee}`)).toBeTruthy()
   })
 
+  // sql-13#1 : la base refuse l'échéance d'une facture qu'une écriture validée cite ; le client ne lit pas les écritures, et le
+  // refus lui parvient à ses mots, sans « écriture » ni « exercice ».
+  it('le refus d’une facture d’une année close se dit aux mots du client', async () => {
+    faux.lecture = lecture([piece({})], [], ['p1'])
+    render(<ClientAchats />)
+    const c = await carte('facture-octobre.pdf')
+    fireEvent.click(within(c).getByRole('button', { name: 'Fixer l’échéance' }))
+    fireEvent.change(within(c).getByLabelText('Échéance'), { target: { value: '2026-12-15' } })
+    faux.erreur = { message: 'Cette pièce porte une écriture validée de l\'exercice 2025 : son échéance ne change plus.', code: '23514' }
+    act(() => { fireEvent.click(within(c).getByRole('button', { name: 'Enregistrer l’échéance' })) })
+    await act(async () => { faux.retenir.forEach((r) => r()) })
+    const alerte = await screen.findByText(/L’échéance n’est pas enregistrée/)
+    expect(alerte.textContent).toBe('L’échéance n’est pas enregistrée : Ton cabinet a clos l’année 2025 : l’échéance de cette facture ne change plus.')
+    expect(alerte.textContent).not.toMatch(/écriture|exercice/)
+  })
+
   it('retirer sa déclaration, sur une confirmation qui la nomme ; celle d’un autre accès ne se retire pas d’ici', async () => {
     faux.lecture = lecture([piece({})], [paiement({}), paiement({ id: 'x2', declare_par: 'u2', declare_le: '2026-11-04T09:00:00Z' })], ['p1'])
     const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true)

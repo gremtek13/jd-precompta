@@ -69,7 +69,7 @@ describe('reglerPieceSurBanque — une pièce en euros', () => {
 
     expect(faux.maj).toHaveLength(1)
     expect(faux.maj[0].montant_ttc).toBeCloseTo(120.06, 10)
-    expect(rendue.montant_ttc).toBeCloseTo(120.06, 10)
+    expect(rendue.piece.montant_ttc).toBeCloseTo(120.06, 10)
   })
 
   // UNE PIÈCE EN EUROS N'A AUCUN TAUX DE CHANGE, et lui en écrire un la ferait passer pour
@@ -79,7 +79,7 @@ describe('reglerPieceSurBanque — une pièce en euros', () => {
 
     expect(faux.maj[0]).not.toHaveProperty('taux_change')
     expect(faux.maj[0]).not.toHaveProperty('conversion_source')
-    expect(rendue.conversion_source).toBeNull()
+    expect(rendue.piece.conversion_source).toBeNull()
   })
 
   // GARDE SYMÉTRIQUE — sans elle, « on aligne » serait satisfait par une fonction qui écrase
@@ -88,7 +88,7 @@ describe('reglerPieceSurBanque — une pièce en euros', () => {
     const rendue = await reglerPieceSurBanque(piece({ montant_ttc: 1000, montant_ht: null, montant_tva: null }), [ligne(-500)])
 
     expect(faux.maj).toHaveLength(0)
-    expect(rendue.montant_ttc).toBe(1000)
+    expect(rendue.piece.montant_ttc).toBe(1000)
   })
 
   it('n’écrit rien quand les montants sont déjà identiques', async () => {
@@ -107,7 +107,7 @@ describe('reglerPieceSurBanque — une pièce en euros', () => {
     expect(faux.maj).toHaveLength(1)
     expect(faux.maj[0].taux_change).toBeDefined()
     expect(faux.maj[0].conversion_source).toBe('banque')
-    expect(rendue.conversion_source).toBe('banque')
+    expect(rendue.piece.conversion_source).toBe('banque')
   })
 
   // PAYÉE EN PLUSIEURS FOIS, ELLE SE RÈGLE SUR LE TOTAL. Réglée sur un paiement seul, une pièce de 40 € payée 20 +
@@ -118,7 +118,7 @@ describe('reglerPieceSurBanque — une pièce en euros', () => {
 
     expect(faux.maj).toHaveLength(1)
     expect(faux.maj[0]).toMatchObject({ montant_ttc: 39.99, montant_tva: 6.67, montant_ht: 33.32 })
-    expect(rendue.montant_ttc).toBe(39.99)
+    expect(rendue.piece.montant_ttc).toBe(39.99)
   })
 
   // GARDE SYMÉTRIQUE : un paiement seul, quand d'autres la paient aussi, n'en est qu'une fraction — rien ne bouge
@@ -142,7 +142,7 @@ describe('reglerPieceSurBanque — une pièce en euros', () => {
     )
     expect(faux.maj).toHaveLength(1)
     expect(faux.maj[0].montant_ttc).toBe(131.2)
-    expect(rendue.conversion_source).toBe('banque')
+    expect(rendue.piece.conversion_source).toBe('banque')
   })
 
   // Le total se prend au centime : additionnés tels quels, 0,10 et 0,20 font 0,30000000000000004, et le taux d'une pièce
@@ -164,14 +164,42 @@ describe('reglerPieceSurBanque — une pièce en euros', () => {
     const lue = piece()
     faux.base.get('p1')!.montant_ttc = 150
     const rendue = await reglerPieceSurBanque(lue, [ligne(-120.06)])
-    expect(rendue.montant_ttc).toBe(120)
+    expect(rendue.piece.montant_ttc).toBe(120)
     expect(faux.base.get('p1')!.montant_ttc).toBe(150)
   })
 
-  it('rend la pièce intacte si l’écriture échoue', async () => {
-    faux.erreur = { message: 'refusé' }
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+  it('rend la pièce intacte si l’écriture échoue, et rend le refus de la base à dire (sql-15#1)', async () => {
+    faux.erreur = { code: '23514', message: 'Cette pièce porte une part personnelle : retirez-la avant de changer son montant, son type ou la date d\'un repas, puis posez-la de nouveau.' }
+    const erreurs = vi.spyOn(console, 'error').mockImplementation(() => {})
     const rendue = await reglerPieceSurBanque(piece(), [ligne(-120.06)])
-    expect(rendue.montant_ttc).toBe(120)
+    expect(rendue.piece.montant_ttc).toBe(120)
+    expect(rendue.nonAlignee).toMatch(/^Cette pièce porte une part personnelle/)
+    expect(erreurs).not.toHaveBeenCalled()
+  })
+
+  it('aligné, rien à dire', async () => {
+    expect((await reglerPieceSurBanque(piece(), [ligne(-120.06)])).nonAlignee).toBeNull()
+  })
+})
+
+// sql-15#1 : la garde `garder_part_personnelle` refuse de changer le TTC d'une pièce qui porte une part. Le rapprochement ne
+// tente plus l'alignement (aucune mise à jour ne part) et rend la raison, que « Associer » et les lots disent.
+describe('reglerPieceSurBanque — une pièce qui porte une part personnelle', () => {
+  it('en devise : aucune mise à jour, la raison rendue', async () => {
+    const usd = piece({
+      devise: 'USD', montant_devise: 30, montant_ttc: 27.6, montant_ht: null, montant_tva: null,
+      part_personnelle_raison: 'usage_mixte', part_personnelle_centimes: 1380,
+    })
+    const rendue = await reglerPieceSurBanque(usd, [ligne(-28.15)])
+    expect(faux.maj).toHaveLength(0)
+    expect(rendue.piece.montant_ttc).toBe(27.6)
+    expect(rendue.nonAlignee).toMatch(/part personnelle, qui garde son TTC/)
+  })
+
+  it('en euros, sous le seuil : aucune mise à jour, la raison rendue ; au centime, rien à dire', async () => {
+    const note = piece({ montant_ht: null, montant_tva: null, montant_ttc: 45.9, part_personnelle_raison: 'usage_mixte', part_personnelle_centimes: 2295 })
+    expect((await reglerPieceSurBanque(note, [ligne(-45.93)])).nonAlignee).toMatch(/part personnelle/)
+    expect((await reglerPieceSurBanque(note, [ligne(-45.9)])).nonAlignee).toBeNull()
+    expect(faux.maj).toHaveLength(0)
   })
 })
