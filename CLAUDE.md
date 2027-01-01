@@ -8,7 +8,9 @@ dont 81 % de récits de débogage, environ 475 000 tokens par reprise), puis le 
 tokens par reprise). Les textes d'avant sont dans **HISTORIQUE.md**, que rien ne charge automatiquement — le second sous
 l'entrée « CLAUDE.MD RÉDUIT UNE SECONDE FOIS : LE TEXTE D'AVANT », et les trois entrées condensées le 06/11/2026 sous
 l'entrée « CLAUDE.MD CONDENSÉ : TROIS ENTRÉES D'AVANT », puis les passages condensés le 24/12/2026 sous « 24/12/2026 — CLAUDE.MD CONDENSÉ : LES PASSAGES D'AVANT », et ceux du
-01/01/2027 (283 000 caractères ramenés à 188 000) sous « 01/01/2027 — CLAUDE.MD CONDENSÉ UNE QUATRIÈME FOIS : LES PASSAGES D'AVANT ».
+01/01/2027 (283 000 caractères ramenés à 211 000, ses règles vérifiées une à une) sous « 01/01/2027 — CLAUDE.MD CONDENSÉ UNE
+QUATRIÈME FOIS : LES PASSAGES D'AVANT ». **Une condensation se vérifie avant d'être fusionnée** : l'ancien texte confronté au
+nouveau, morceau par morceau, chaque perte relue par un vérificateur, puis remise en une ligne → « LA CONDENSATION VÉRIFIÉE ».
 
 - Ici : l'état du projet et la règle, en quelques lignes. Le récit — comment un défaut a été trouvé et mesuré, ce que
   les mutations ont montré, les résultats négatifs à ne pas réenquêter — va dans HISTORIQUE.md (sous « Entrées

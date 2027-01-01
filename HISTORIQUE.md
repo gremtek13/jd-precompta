@@ -64760,3 +64760,29 @@ Par lot, un commit par constat, son identifiant dans le message.
   fonctions portent à l'identique, part encore sans borne).
 - Un test à surveiller au-dessus de 2 000 ms : « l'estimation réclame la date de début d'activité » de
   `ParametresDesCotisationsCard.test.tsx` (5 090 ms sous la charge, passe seul).
+
+### 01/01/2027 — LA CONDENSATION VÉRIFIÉE : CENT QUATRE RÈGLES REMISES DANS CLAUDE.MD
+
+La condensation du matin (283 000 caractères ramenés à 188 000) n'avait été relue que par l'agent qui l'avait faite. Avant de la
+fusionner, elle a été vérifiée en adversaire, en lecture seule : l'ancien texte découpé en trente-quatre morceaux, chacun confronté
+au nouveau par un relecteur qui cherche ce qu'une session future ne saurait plus (une règle, un état, une décision du cabinet), puis
+chaque perte relue par un vérificateur chargé de la réfuter.
+
+- Première passe : 1 327 règles lues, 97 pertes rendues, 77 confirmées (14 importantes), 20 réfutées. Les neuf morceaux de
+  « Fonctionnalités actuellement en cours » avaient atteint le plafond de huit pertes par morceau : une seconde passe les a relus
+  (402 règles, 70 pertes rendues, 27 confirmées, 43 réfutées — la plupart déjà redites par la première remise).
+- Les 104 pertes confirmées sont remises, chacune dans la puce qui porte son sujet, en une ligne (deux de la seconde passe
+  l'étaient déjà par la première remise) : 38 règles perdues, 34 affaiblies, 24 états perdus, 8 sens changés. Le fichier finit à 211 000 caractères : un quart de moins que le matin, sans règle en moins.
+- Les sens changés, ceux qui auraient fait agir à tort : le TTC négatif d'une facture refusé en base pour TOUT auteur (et non « au
+  client Ventes seul ») ; le message CDAR (d5) en module seulement, pas en ligne ; les deux refus du virement groupé qui ne nomment
+  plus le tiers (et non un refus nouveau) ; l'acceptation en ligne d'une lettre de mission fermée par la BASE (l'ouvrir demande une
+  migration, jamais la constante seule) ; le débit vers un patient classé hors des classes 7 et 41 qui garde le libellé de la banque
+  (l'exception décidée, PATIENT-DEBIT-Q1, que deux titres niaient) ; le dirigeant non associé au 467 ou au 468, fait et non à venir ;
+  les écrans de l'inventaire, de la liasse et de l'affectation, écrits derrière leurs drapeaux et non « rien d'offert ».
+- Trois états de l'ancien texte étaient eux-mêmes périmés, et sont écrits à l'état d'aujourd'hui : la reprise d'une balance (la règle
+  de PC6, plus « la banque, le 44566 et le 44571 » seuls), le jour du premier dossier réel (la mi-janvier 2027), le refus d'un nom de
+  fichier pris sous un autre compte (il dit le retrait, `RETRAIT_D_UN_IMPORT_PREVU` levé).
+- Contrôles : chaque renvoi `→ « … »` de CLAUDE.md a son titre ici (361 renvois, aucun orphelin) ; le nombre de puces n'a pas baissé ;
+  aucun mot du texte condensé n'a disparu hors de ce qui a été corrigé exprès.
+
+La règle qui en sort, en tête de CLAUDE.md : une condensation se vérifie avant d'être fusionnée.
