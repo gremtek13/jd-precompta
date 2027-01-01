@@ -99,3 +99,69 @@ describe('le ZIP écrit en flux', () => {
     expect(z.depasserait('b', 6, plafond)).toBe(true)
   })
 })
+
+// Filet du 01/01/2027 (filet-zip-sauvegarde#2) : JSZip saute les octets 4 à 25 de l'en-tête local (`readLocalPart`,
+// `reader.skip(22)`) et ne croit que le répertoire central ; un lecteur en flux (`unzip -t`, ZipInputStream, libarchive) lit,
+// lui, l'en-tête local. Ses champs se relisent donc octet par octet, recalculés ici, et confrontés au répertoire central.
+describe('Filet du 01/01/2027 — l’en-tête local et la fin du répertoire, octet par octet', () => {
+  it('signature, version, drapeaux, méthode, date, CRC et tailles de l’en-tête local ; le central et la fin concordent', async () => {
+    const s = sortie()
+    const instant = new Date('2026-11-12T10:00:00Z')
+    const z = new EcrivainZip(s, instant)
+    const contenu = Uint8Array.from({ length: 10 }, (_, i) => i + 1)
+    await z.ajouter('a', contenu)
+    await z.fermer()
+    const tout = s.tout()
+    // 30 + 1 (nom) + 10 (octets) : l'entrée centrale à 41 ; 41 + 46 + 1 : la fin du répertoire à 88 ; 88 + 22 octets en tout.
+    expect(tout.length).toBe(110)
+    const v = new DataView(tout.buffer)
+    const { date, heure } = dateDos(instant)
+    // 12/11/2026 à 11 h 00 à Paris : ((2026 − 1980) << 9) | (11 << 5) | 12 et (11 << 11).
+    expect(date).toBe((46 << 9) | (11 << 5) | 12)
+    expect(heure).toBe(11 << 11)
+    const crcAttendu = crc32(contenu)
+    expect(crcAttendu).not.toBe(0)
+
+    // L'en-tête local (APPNOTE 4.3.7).
+    expect(v.getUint32(0, true)).toBe(0x04034b50)
+    expect(v.getUint16(4, true)).toBe(20)
+    expect(v.getUint16(6, true)).toBe(0x0800)
+    expect(v.getUint16(8, true)).toBe(0)
+    expect(v.getUint16(10, true)).toBe(heure)
+    expect(v.getUint16(12, true)).toBe(date)
+    expect(v.getUint32(14, true)).toBe(crcAttendu)
+    expect(v.getUint32(18, true)).toBe(10)
+    expect(v.getUint32(22, true)).toBe(10)
+    expect(v.getUint16(26, true)).toBe(1)
+    expect(v.getUint16(28, true)).toBe(0)
+    expect(tout[30]).toBe('a'.charCodeAt(0))
+    expect([...tout.slice(31, 41)]).toEqual([...contenu])
+
+    // Le répertoire central (4.3.12) : les mêmes heure, date, CRC et tailles que l'en-tête local.
+    expect(v.getUint32(41, true)).toBe(0x02014b50)
+    expect(v.getUint16(41 + 10, true)).toBe(v.getUint16(8, true))
+    expect(v.getUint16(41 + 12, true)).toBe(v.getUint16(10, true))
+    expect(v.getUint16(41 + 14, true)).toBe(v.getUint16(12, true))
+    expect(v.getUint32(41 + 16, true)).toBe(v.getUint32(14, true))
+    expect(v.getUint32(41 + 20, true)).toBe(v.getUint32(18, true))
+    expect(v.getUint32(41 + 24, true)).toBe(v.getUint32(22, true))
+    expect(v.getUint32(41 + 42, true)).toBe(0)
+
+    // La fin du répertoire central (4.3.16) : les entrées de ce disque ET le total, sa taille et son décalage.
+    expect(v.getUint32(88, true)).toBe(0x06054b50)
+    expect(v.getUint16(96, true)).toBe(1)
+    expect(v.getUint16(98, true)).toBe(1)
+    expect(v.getUint32(100, true)).toBe(47)
+    expect(v.getUint32(104, true)).toBe(41)
+  })
+
+  it('un fichier de dix octets nuls : son CRC n’est pas nul, et l’en-tête local le porte', async () => {
+    const s = sortie()
+    const z = new EcrivainZip(s, new Date('2026-11-12T10:00:00Z'))
+    await z.ajouter('a', new Uint8Array(10))
+    await z.fermer()
+    const v = new DataView(s.tout().buffer)
+    expect(v.getUint32(14, true)).toBe(crc32(new Uint8Array(10)))
+    expect(v.getUint32(14, true)).not.toBe(0)
+  })
+})

@@ -387,3 +387,20 @@ describe('ce que les écrans en disent', () => {
     })).toMatch(/^Logos des factures : 2 fichiers portés, .* avant chaque dépôt\.$/)
   })
 })
+
+// Filet du 01/01/2027 (filet-zip-sauvegarde#3) : le dépôt admet un logo de 512 000 octets tout juste (`taille > borne`) ; la
+// relecture d'une sauvegarde qui le porte ne le refuse pas — sinon tout le fichier serait refusé pour un logo à la borne.
+describe('Filet du 01/01/2027 — un logo pile à la borne du dépôt', () => {
+  it('un fichier de TAILLE_MAX_LOGO_DE_FACTURE octets, annoncé tel quel : aucune incohérence ; un octet de plus, refusé', () => {
+    expect(TAILLE_MAX_LOGO_DE_FACTURE).toBe(512_000)
+    const aLaBorne = { ...fichier(CHEMIN_A, HA, OCTETS_A), octets: TAILLE_MAX_LOGO_DE_FACTURE }
+    const juger = (f: FichierDeSauvegarde) => incoherencesDesLogos(
+      2, { inclus: [logoInclus(f)], manquants: [] }, [f], contenuAvec(version('v1', CHEMIN_A, HA)),
+    )
+    expect(logoInclus(aLaBorne).octets).toBe(512_000)
+    expect(juger(aLaBorne)).toEqual([])
+    const fautes = juger({ ...aLaBorne, octets: TAILLE_MAX_LOGO_DE_FACTURE + 1 })
+    expect(fautes).toHaveLength(1)
+    expect(fautes[0]).toContain('n’a pas un poids d’un à 512000 octets')
+  })
+})

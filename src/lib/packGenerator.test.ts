@@ -31,6 +31,9 @@ const etat = {
   // Les lectures faites, par table, et les téléchargements, par seau : un seau qu'on ne doit pas lire ne se lit pas.
   tables: [] as string[],
   telecharges: [] as string[],
+  // Filet du 01/01/2027 : levé, les deux lectures de `pieces` lisent la même table (`etat.pieces`), et le faux client APPLIQUE leurs
+  // filtres (dossier, statut, période, date nulle), comme la base : retirer un filtre de la requête change ce que le pack porte.
+  filtresAppliques: false,
 }
 
 vi.mock('./bornesStockage', async (importOriginal) => {
@@ -62,7 +65,9 @@ vi.mock('./santeDuDossierLecture', () => ({
   },
 }))
 
-vi.mock('./supabase', () => {
+vi.mock('./supabase', async () => {
+  const { filtrer, predicatEq, predicatIs } = await import('../test/filtresPostgrest')
+  type Predicat = import('../test/filtresPostgrest').Predicat
   type Table = 'pieces' | 'categories' | 'imports_factures' | 'factures_importees' | 'factures_emises'
   const requete = (table: Table) => {
     etat.tables.push(table)
@@ -70,24 +75,28 @@ vi.mock('./supabase', () => {
     // distinguer les deux lectures de `pieces`, faute de pouvoir inspecter les filtres accumulés.
     let source: Table | 'sansDate' = table
     const bornes: { gte?: string; lte?: string } = {}
+    // Une comparaison SQL avec NULL n'est jamais vraie : une borne écarte la ligne sans date, comme la base.
+    const predicats: Predicat[] = []
     // Le faux client honore `range` et annonce un `count` : sans cela, la lecture par tranches
     // tournerait à vide ou boucherait — et surtout le test ne prouverait rien de ce qu'elle garde.
     let debut = 0
     let fin = Number.MAX_SAFE_INTEGER
     const chaine = {
       select: () => chaine,
-      eq: () => chaine,
-      gte: (_col: string, v: string) => { bornes.gte = v; return chaine },
-      lte: (_col: string, v: string) => { bornes.lte = v; return chaine },
+      eq: (col: string, v: unknown) => { predicats.push(predicatEq(col, v)); return chaine },
+      gte: (col: string, v: string) => { bornes.gte = v; predicats.push((l) => l[col] != null && String(l[col]) >= v); return chaine },
+      lte: (col: string, v: string) => { bornes.lte = v; predicats.push((l) => l[col] != null && String(l[col]) <= v); return chaine },
       or: () => chaine,
       order: () => chaine,
       range: (d: number, f: number) => { debut = d; fin = f; return chaine },
-      is: () => { source = 'sansDate'; return chaine },
+      is: (col: string, v: unknown) => { source = 'sansDate'; predicats.push(predicatIs(col, v)); return chaine },
       then: (resoudre: (v: unknown) => unknown) => {
         const brut = etat[source]
         const src = source === 'factures_emises'
           ? { ...brut, data: etat.factures_emises.data.filter((f) => (!bornes.gte || f.date_emission >= bornes.gte) && (!bornes.lte || f.date_emission <= bornes.lte)) }
-          : brut
+          : etat.filtresAppliques && (source === 'pieces' || source === 'sansDate')
+            ? { ...etat.pieces, data: filtrer(etat.pieces.data, predicats) }
+            : brut
         if (src.error) return Promise.resolve(resoudre({ data: null, error: src.error, count: null }))
         const demande = fin - debut + 1
         const taille = etat.plafond == null ? demande : Math.min(demande, etat.plafond)
@@ -165,6 +174,7 @@ beforeEach(() => {
   etat.factures_emises = { data: [], error: null }
   etat.tables = []
   etat.telecharges = []
+  etat.filtresAppliques = false
 })
 
 describe('remplirZipDossier', () => {
@@ -765,5 +775,65 @@ describe('PATIENT-PACK-Q1 (A) : le pack sans nom de patient, derrière son drape
     expect(illisible.chemins.some((c) => c.includes('MARTIN'))).toBe(false)
     const parLesImports = await pack(true, { codeNaf: '69.20Z', imports: 'au-moins-un' })
     expect(parLesImports.chemins.some((c) => c.includes('MARTIN'))).toBe(false)
+  })
+})
+
+// Filet du 01/01/2027 (filet-pack#1 à #3) : la base seule applique la période, le dossier et le statut des deux lectures des pièces
+// du pack ; le faux client les applique ici sur UNE table des pièces, pour que le retrait d'un filtre se voie.
+describe('Filet du 01/01/2027 — les filtres des lectures des pièces du pack, appliqués', () => {
+  beforeEach(() => {
+    etat.filtresAppliques = true
+  })
+
+  it('la période : une pièce d’avant, une d’après, aux deux bornes comprises (filet-pack#1)', async () => {
+    etat.pieces.data = [
+      piece({ id: 'a', date_piece: '2026-02-10', montant_ttc: 120, storage_path: 'd1/a.pdf' }),
+      piece({ id: 'b', date_piece: '2026-05-10', montant_ttc: 80, storage_path: 'd1/b.pdf' }),
+      piece({ id: 'c', date_piece: '2025-12-31', montant_ttc: 50, storage_path: 'd1/c.pdf' }),
+      piece({ id: 'e', date_piece: '2026-03-31', montant_ttc: 10, storage_path: 'd1/e.pdf' }),
+      piece({ id: 'f', date_piece: '2026-01-01', montant_ttc: 5, storage_path: 'd1/f.pdf' }),
+    ]
+    const zip = new JSZip()
+    const r = await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-03-31', null)
+    // 120 + 10 + 5 : février et les deux bornes du trimestre ; ni le 31/12/2025 ni mai.
+    expect(r.nbPieces).toBe(3)
+    expect(r.totalTtc).toBe(135)
+    expect(etat.telecharges.sort()).toEqual(['pieces/d1/a.pdf', 'pieces/d1/e.pdf', 'pieces/d1/f.pdf'])
+    expect(cheminsDuZip(zip).filter((c) => c.startsWith('Pieces/'))).toHaveLength(3)
+    const f = await feuilles(r.excelBlob)
+    expect(f['Récap'].slice(1).map((l) => l[0]).filter((c) => /^\d{4}-\d{2}-\d{2}$/.test(String(c))).sort()).toEqual(['2026-01-01', '2026-02-10', '2026-03-31'])
+  })
+
+  it('le dossier : ni la pièce datée ni la pièce sans date d’un autre dossier que le chef lit aussi (filet-pack#2)', async () => {
+    etat.pieces.data = [
+      piece({ id: 'a', dossier_id: 'd1', storage_path: 'd1/a.pdf', montant_ttc: 120 }),
+      piece({ id: 'z', dossier_id: 'd2', storage_path: 'd2/z.pdf', montant_ttc: 300, tiers: 'AUTRE' }),
+      piece({ id: 'y', dossier_id: 'd2', date_piece: null, storage_path: 'd2/y.pdf', tiers: 'AUTRE' }),
+    ]
+    const r = await remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31', null)
+    expect(r.nbPieces).toBe(1)
+    expect(r.totalTtc).toBe(120)
+    expect(r.manquantes).toEqual([])
+    expect(r.sansDate).toEqual([])
+    const f = await feuilles(r.excelBlob)
+    expect(f['Pièces manquantes']).toBeUndefined()
+    expect(f['Pièces sans date']).toBeUndefined()
+    expect(JSON.stringify(f)).not.toContain('AUTRE')
+  })
+
+  it('le statut des pièces sans date : une pièce à valider sans date n’est pas dite « validée mais sans date » (filet-pack#3)', async () => {
+    etat.pieces.data = [
+      piece({ id: 'ok', storage_path: 'd1/ok.pdf' }),
+      piece({ id: 'nd', date_piece: null, storage_path: 'd1/nd.pdf', nom_fichier: 'nd.pdf' }),
+      piece({ id: 'av', date_piece: null, statut: 'a_valider', storage_path: 'd1/av.pdf', nom_fichier: 'av.pdf' }),
+    ]
+    const r = await remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31', null)
+    expect(r.nbPieces).toBe(1)
+    expect(r.sansDate).toHaveLength(1)
+    expect(r.sansDate[0]).toContain('nd.pdf')
+    expect(r.sansDate[0]).not.toContain('av.pdf')
+    const f = await feuilles(r.excelBlob)
+    expect(f['Pièces sans date']).toHaveLength(2)
+    expect(JSON.stringify(f['Pièces sans date'])).not.toContain('av.pdf')
   })
 })

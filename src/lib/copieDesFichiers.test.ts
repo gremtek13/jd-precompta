@@ -268,3 +268,24 @@ describe('le rappel', () => {
     expect(COPIE_DES_FICHIERS_PREVUE).toBe(true)
   })
 })
+
+// Filet du 01/01/2027 (filet-pack#4) : un original cité deux fois, l'empreinte LISIBLE sur le premier identifiant et la nulle
+// sur le second. La règle garde la première empreinte lisible ; « la dernière l'emporte » rendrait une entrée sans empreinte,
+// qu'un fichier altéré ferait passer de « ÉCART » à « non vérifié ».
+describe('Filet du 01/01/2027 — un original repris cité deux fois, l’empreinte lisible en premier', () => {
+  it('garde l’empreinte et la ligne du premier identifiant, lisible, même quand le second n’en a pas', () => {
+    const chemin = `${DOSSIER}/imports/lot/${'e'.repeat(64)}.pdf`
+    const f = inventaireDuDossier({
+      dossierId: DOSSIER, pieces: [], documents: [], documentsDuCabinet: [],
+      originaux: [
+        { id: 'aaaaaaaa-0000-4000-8000-000000000001', fichier_chemin: chemin, fichier_sha256: 'e'.repeat(64) },
+        { id: 'bbbbbbbb-0000-4000-8000-000000000002', fichier_chemin: chemin, fichier_sha256: null },
+      ],
+    })
+    expect(f).toHaveLength(1)
+    expect(f[0]).toMatchObject({
+      nature: 'original_repris', chemin, attendue: 'e'.repeat(64), ligne: 'aaaaaaaa-0000-4000-8000-000000000001',
+      nom: `factures_reprises/${'e'.repeat(16)}.pdf`,
+    })
+  })
+})

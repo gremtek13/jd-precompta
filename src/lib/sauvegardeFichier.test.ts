@@ -274,3 +274,40 @@ describe('empreinte', () => {
     expect(await empreinte('')).toBe('e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855')
   })
 })
+
+// Filet du 01/01/2027 (filet-zip-sauvegarde#1 et #4). L'empreinte d'un fichier d'HIER se recalcule à la lecture par le code
+// d'AUJOURD'HUI : changer la forme canonique (l'ordre des clés, un séparateur) rendrait « corrompues » toutes les sauvegardes
+// déjà téléchargées, et l'aller-retour dans une seule version du code ne le verrait pas. D'où une forme et deux fichiers figés,
+// écrits le 01/01/2027 par le code de ce jour : des clés en capitales et en minuscules, un chiffre et un « _ » au même rang.
+describe('Filet du 01/01/2027 — la forme canonique et deux sauvegardes figées', () => {
+  // Au format 1 : des lignes seules.
+  const FIGEE_FORMAT_1 = '{"manifeste":{"dossierNom":"Cabinet Martin","cabinetId":"cab1","faiteLe":"2026-09-18T21:30:00.000Z","comptes":{"obligatoires":[],"facultatifs":[]},"referencesExternes":[],"liensPerdus":[],"horsPerimetre":[],"version":1,"dossierId":"d1","lignesParTable":{"dossiers":1,"pieces":1}},"empreinte":"70273f421facd23919984415f5da54423e5028622cecdc8b14b1068a7e5239b8","contenu":{"dossiers":[{"id":"d1","nom":"Cabinet Martin","cabinet_id":"cab1"}],"pieces":[{"id":"p1","dossier_id":"d1","montant_ttc":120.5,"tiers":"Élise","instantane":{"a":1,"B":2,"a_1":0,"a1":0}}]}}'
+  // Au format 2 : un logo de facture porté (un PNG fictif de 74 octets), annoncé au manifeste et désigné par sa version.
+  const FIGEE_FORMAT_2 = '{"manifeste":{"dossierNom":"Cabinet Martin","cabinetId":"cab1","faiteLe":"2026-09-18T21:30:00.000Z","comptes":{"obligatoires":[],"facultatifs":[]},"referencesExternes":[],"liensPerdus":[],"horsPerimetre":[],"version":2,"dossierId":"a5c00000-0000-4000-8000-0000000000d1","lignesParTable":{"dossiers":1,"parametres_facturation":1},"logos":{"inclus":[{"chemin":"a5c00000-0000-4000-8000-0000000000d1/logos/4637cb2ae57a39c71d0a2a1f3110e37bc3cf4c6accc98edc2a60bf7c607f4fdb.png","empreinte":"4637cb2ae57a39c71d0a2a1f3110e37bc3cf4c6accc98edc2a60bf7c607f4fdb","type":"image/png","octets":74}],"manquants":[]}},"empreinte":"7499fc65592e5b3dabcf5df7c8f1fcca05b50d74d52a8a982387f74df251d1c0","contenu":{"dossiers":[{"id":"a5c00000-0000-4000-8000-0000000000d1","nom":"Atelier fictif","cabinet_id":"cab1"}],"parametres_facturation":[{"id":"v1","dossier_id":"a5c00000-0000-4000-8000-0000000000d1","logo_chemin":"a5c00000-0000-4000-8000-0000000000d1/logos/4637cb2ae57a39c71d0a2a1f3110e37bc3cf4c6accc98edc2a60bf7c607f4fdb.png","logo_sha256":"4637cb2ae57a39c71d0a2a1f3110e37bc3cf4c6accc98edc2a60bf7c607f4fdb","Mention":"x","mention_a":"y"}]},"fichiers":[{"seau":"ventes","chemin":"a5c00000-0000-4000-8000-0000000000d1/logos/4637cb2ae57a39c71d0a2a1f3110e37bc3cf4c6accc98edc2a60bf7c607f4fdb.png","empreinte":"4637cb2ae57a39c71d0a2a1f3110e37bc3cf4c6accc98edc2a60bf7c607f4fdb","type":"image/png","octets":74,"base64":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJgggAAAAA="}]}'
+
+  it('la forme canonique range les clés dans l’ordre des unités de code, à tous les niveaux', () => {
+    expect(serialiserCanonique({ b: [1, { c: 'x', D: null }], a: 'é', B: true, a_1: 0, a1: 0 }))
+      .toBe('{"B":true,"a":"é","a1":0,"a_1":0,"b":[1,{"D":null,"c":"x"}]}')
+  })
+
+  it.each([
+    ['au format 1', FIGEE_FORMAT_1, '70273f421facd23919984415f5da54423e5028622cecdc8b14b1068a7e5239b8'],
+    ['au format 2', FIGEE_FORMAT_2, '7499fc65592e5b3dabcf5df7c8f1fcca05b50d74d52a8a982387f74df251d1c0'],
+  ])('une sauvegarde %s écrite hier se relit aujourd’hui, son empreinte recalculée égale à la valeur figée', async (_quoi, texte, figee) => {
+    const brut = JSON.parse(texte) as { empreinte: string; contenu: unknown; fichiers?: unknown }
+    expect(brut.empreinte).toBe(figee)
+    expect(await empreinte(serialiserCanonique(brut.contenu))).toBe(figee)
+    const relue = await lireSauvegarde(texte)
+    expect(relue.contenu).toEqual(brut.contenu)
+    expect(relue.fichiers).toEqual(brut.fichiers)
+  })
+
+  it('le jour du nom est celui de l’horloge de qui télécharge, jamais le jour UTC de l’instant', () => {
+    const faiteLe = '2026-12-31T23:30:00.000Z'
+    const d = new Date(faiteLe)
+    const jour = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    // À Paris (le fuseau des scripts npm), 00 h 30 le 1er janvier 2027 : le nom ne prend pas la veille.
+    if (Intl.DateTimeFormat().resolvedOptions().timeZone === 'Europe/Paris') expect(jour).toBe('2027-01-01')
+    expect(nomFichierSauvegarde(manifeste({ faiteLe }))).toBe(`sauvegarde_Cabinet_Martin_${jour}.json`)
+  })
+})
