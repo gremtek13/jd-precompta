@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   ANNEES_DES_TAUX_DE_L_URSSAF,
+  activiteDeLExercice,
   PLAFONDS_SECURITE_SOCIALE,
   arrondiUrssaf,
   estimerCotisationsUrssaf,
@@ -307,5 +308,38 @@ describe('l’arrondi du moteur de l’Urssaf', () => {
     expect(arrondiUrssaf(1.005, 2)).toBe(1.01)
     expect(arrondiUrssaf(235.5)).toBe(236)
     expect(arrondiUrssaf(5.713_38, 2)).toBe(5.71)
+  })
+})
+
+describe('Filet du 01/01/2027 — l’ACRE d’une création au 1er janvier 2026', () => {
+  // Art. D. 131-6-1 (le module le cite) : une création faite à partir du 1er janvier 2026 n'est exonérée qu'au quart
+  // au plus ; une création d'avant 2026, jusqu'au tout. Le 1er janvier 2026 est du côté du quart.
+  it('range le 1er janvier 2026 parmi les créations de 2026, le 31 décembre 2025 avant', () => {
+    expect(activiteDeLExercice(2026, '2026-01-01').activite?.creeeAvant2026).toBe(false)
+    expect(activiteDeLExercice(2026, '2025-12-31').activite?.creeeAvant2026).toBe(true)
+  })
+
+  it('exonère le quart de la maladie et des indemnités journalières, pas le tout', () => {
+    const reference = CAS_REFERENCE.find((c) => c.cas === '2026, 30000 €, auxiliaire médical créé le 2026-01-01')
+    if (!reference) throw new Error('cas de référence introuvable')
+    const entree: EntreeEstimation = {
+      ...reference.entree,
+      parametres: { tenus: true, debutActivite: '2026-01-01', acre: true, tauxDentiste: null },
+    }
+    // Recalculé à la main : assiette 22 200 € (30 000 − 26 %), sous les 75 % du plafond (36 045 €) ; maladie avant
+    // l'ACRE 503,94 €, le quart exonéré (prorata 365/365) : 125,985 → 126, maladie 377,94 → 378 ; prise en charge
+    // 22 200 × (378 / 22 200 − 0,1 %) = 355,8 → 356 ; indemnités journalières 66,60 − 25 % = 49,95 → 50 ; total
+    // 1 510 + 644 + 378 + 50 + 22 + 120 − 356 = 2 368 € (le tout exonéré rendrait 0, 0, 0 et 2 296 €).
+    expect(estimerCotisationsUrssaf(entree)).toEqual({
+      disponible: true,
+      estimation: {
+        ...reference.attendu,
+        acreAppliquee: true,
+        maladie: 378,
+        priseEnChargeMaladie: 356,
+        indemnitesJournalieres: 50,
+        total: 2368,
+      },
+    })
   })
 })

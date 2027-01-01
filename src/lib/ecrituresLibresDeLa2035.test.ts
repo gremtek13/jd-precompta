@@ -351,3 +351,24 @@ describe('EL4-Q1 — les cotisations de l’estimation lisent les écritures lib
     expect(projection('2025-12-31', avec).ca).toBe(projection('2025-12-31', lues(TOUTES)).ca)
   })
 })
+
+describe('Filet du 01/01/2027 — une recette hors de la 2035 n’entre pas dans le chiffre d’affaires estimé', () => {
+  // Le produit rattaché que la trésorerie passe hors de la 2035 (EXP58-Q3) : 418000 au débit, 706000 au crédit, sans poste,
+  // extourné au 1er janvier. Ni l'exercice ni le suivant ne le comptent (la ligne sans poste rendrait +100 000 puis −100 000).
+  const PRODUIT_RATTACHE = ecriture({
+    id: 'el-par', numero: 9, date: '2025-12-31', libelle: 'Honoraires de décembre facturés en janvier', avec_extourne: true,
+    lignes: [ligneLibre('418000', 'debit', 100000), ligneLibre('706000', 'credit', 100000)],
+  })
+
+  it('recettesComptees et le chiffre d’affaires de la période l’ignorent, à sa date comme à son extourne', () => {
+    expect(recettesComptees(lues([PRODUIT_RATTACHE]), '2025-01-01', '2025-12-31')).toBe(0)
+    expect(recettesComptees(lues([PRODUIT_RATTACHE]), '2026-01-01', '2026-12-31')).toBe(0)
+    for (const [debut, fin] of [['2025-01-01', '2025-12-31'], ['2026-01-01', '2026-12-31']]) {
+      const sansLibre = chiffreDAffairesDeLaPeriode([], new Map(), debut, fin, false, 'tresorerie', [], recettesFactureesVides(),
+        CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES)
+      const avec = chiffreDAffairesDeLaPeriode([], new Map(), debut, fin, false, 'tresorerie', [], recettesFactureesVides(),
+        CAISSE_ABSENTE, lues([PRODUIT_RATTACHE]))
+      expect(avec, debut).toBe(sansLibre)
+    }
+  })
+})

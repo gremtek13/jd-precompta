@@ -89,3 +89,16 @@ describe('les écarts', () => {
       .toEqual(['le secteur gardé n’est pas celui du volet social de 2026 (secteur I)'])
   })
 })
+
+describe('Filet du 01/01/2027 — des dépassements égaux aux honoraires conventionnés', () => {
+  it('DSAW égal à DSAV propose 0 € d’honoraires, sans réserve, et l’écart d’une valeur gardée se dit', () => {
+    for (const centimes of [6_000_000, 0]) {
+      expect(propositionDuVoletSocial(volet({ honorairesConventionnesCentimes: centimes, depassementsCentimes: centimes }), 2026))
+        .toEqual({ proposee: true, secteur: 'secteur_1', honorairesCentimes: 0, reserve: null })
+    }
+    const p = propositionDuVoletSocial(volet({ honorairesConventionnesCentimes: 6_000_000, depassementsCentimes: 6_000_000 }), 2026)
+    expect(ecartsAuVoletSocial(ligne({ honoraires_conventionnels_centimes: 1_000_000 }), p)).toEqual([
+      expect.stringMatching(/^les honoraires conventionnels gardés \(10\s000,00\s€\) ne sont pas ceux du volet social de 2026 \(0,00\s€, DSAV − DSAW\)$/),
+    ])
+  })
+})

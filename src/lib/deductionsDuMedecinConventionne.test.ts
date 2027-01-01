@@ -245,3 +245,19 @@ describe('aucun défaut silencieux : une entrée absente ou fausse refuse tout, 
     if (!vide.ok) expect(vide.refus).toHaveLength(10)
   })
 })
+
+describe('Filet du 01/01/2027 — l’avertissement du délai de dépôt sur des déductions écartées', () => {
+  // BOI-BNC-SECT-40 § 180 : l'avertissement « perdues si… » ne se dit que de déductions qu'un dépôt dans le délai garderait.
+  it.each([
+    ['le secteur II', { secteur: 'secteur_2' } as const, /secteur II/],
+    ['le micro-BNC', { regime: 'micro_bnc' } as const, /micro-BNC/],
+    ['l’exercice en société', { exercice: 'societe_de_personnes' } as const, /associé par associé/],
+  ])('%s, 2035 pas encore déposée : les trois écartées, aucun avertissement', (_nom, p, motif) => {
+    const d = deductions(deductionsDuMedecinConventionne(entree({ ...p, depot: 'pas_encore_deposee' })))
+    for (const x of [d.df, d.dg, d.dh]) {
+      expect(x.retenue).toBe(false)
+      if (!x.retenue) expect(x.raison).toMatch(motif)
+    }
+    expect(d.avertissements).toEqual([])
+  })
+})

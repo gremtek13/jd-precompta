@@ -261,3 +261,29 @@ describe('le poste proposé et l’écart déclaré', () => {
     expect(ecartDeclare(s, 'engagement')).toEqual({ depenses: 0, recettes: 0 })
   })
 })
+
+describe('Filet du 01/01/2027 — l’ouverture, l’extourne et le signe de l’écart déclaré', () => {
+  // La base (enregistrer_ecriture_libre, 20261122150000_ecritures_libres.sql) : `v_date < v_ouverture` refuse, le jour de
+  // l'ouverture passe ; `to_char(v_date, 'MM-DD') <> '12-31'` refuse l'extourne de tout autre jour que le 31 décembre.
+  const premierDossier: ContexteDEcritureLibre = { mode: 'tresorerie', frontiere: null, ouverture: '2026-01-01', aujourdhui: '2026-03-15' }
+
+  it('une écriture datée du jour de l’ouverture passe et se compose ; la veille se refuse', () => {
+    const duJour = saisie({ date: '2026-01-01' })
+    expect(cles(duJour, premierDossier)).toEqual([])
+    expect(composerEcrituresLibres(duJour, premierDossier)).not.toBeNull()
+    expect(cles(saisie({ date: '2025-12-31' }), premierDossier)).toEqual(['avantLOuverture'])
+  })
+
+  it('l’extourne d’un 30 décembre ou d’un 31 mars se refuse, et rien ne se compose', () => {
+    for (const date of ['2025-12-30', '2025-03-31']) {
+      const s = saisie({ date, avecExtourne: true })
+      expect(cles(s), date).toEqual(['extourneHorsDuTrenteEtUn'])
+      expect(composerEcrituresLibres(s, tresorerie), date).toBeNull()
+    }
+  })
+
+  it('une recette au débit hors de la 2035 (une contre-passation) se compte en négatif', () => {
+    const s = saisie({ lignes: [ligne('706000', 'debit', 5000), ligne('108000', 'credit', 5000)] })
+    expect(ecartDeclare(s, 'tresorerie')).toEqual({ depenses: 0, recettes: -5000 })
+  })
+})

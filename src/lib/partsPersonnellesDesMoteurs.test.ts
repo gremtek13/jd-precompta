@@ -8,7 +8,8 @@ import { chargesParPostePourAnnee } from './estimation'
 import { paiementsParLaCaisseSelon } from './paiementParLaCaisse'
 import { fractionDuPourcentage, PART_NON_DEDUCTIBLE_PREVUE, partDesRepas, partDUsageMixte } from './partNonDeductible'
 import {
-  PARTS_PERSONNELLES_ABSENTES, partageDansLesMoteurs, partsPersonnellesPourLesMoteurs, partsPersonnellesSelon, type PartsPersonnelles,
+  PARTS_PERSONNELLES_ABSENTES, partageDansLesMoteurs, partsPersonnellesPourLesMoteurs, partsPersonnellesSelon, phraseDesPartsNonPartagees,
+  type PartsPersonnelles,
 } from './partsPersonnellesDesMoteurs'
 import { banquesDuDossier } from './banqueDuMouvement'
 import { lignesPourPiece } from './ecritures'
@@ -301,5 +302,39 @@ describe('la concordance : l’écriture partagée concorde, celle d’hier est 
     const c = concordance2035(d2035(2026, [faux], releve([mouvement({ montant: -120 })]), lues([faux]), true), ecrites, CONTEXTE(['p-achat']), null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
     expect(c.ecarts.map((e) => e.motif)).toEqual(['part_personnelle_non_partagee'])
     expect(c.concorde).toBe(false)
+  })
+})
+
+describe('Filet du 01/01/2027 — la phrase des parts qui ne se partagent pas (PARTNDM-Q4 (B))', () => {
+  // Une pièce refusée : HT 100 + TVA 19 ne font pas le TTC de 120 €, le partage ne se fait pas sans deviner.
+  const refusee = (jour: number) => piece({
+    id: `p-${jour}`, date_piece: `2026-03-0${jour}`, montant_ht: 100, montant_tva: 19, montant_ttc: 120, part_personnelle_centimes: 3000,
+  })
+  const sept = [7, 3, 5, 1, 6, 2, 4].map(refusee)
+
+  it('rien à dire quand aucune pièce n’est refusée — une pièce partagée ou entière n’y entre pas — ni sur des parts absentes', () => {
+    const entiere = piece({ id: 'p-2', part_personnelle_centimes: null })
+    expect(phraseDesPartsNonPartagees([repas, entiere], lues([repas, entiere]), false)).toBeNull()
+    expect(phraseDesPartsNonPartagees(sept, PARTS_PERSONNELLES_ABSENTES, true)).toBeNull()
+    expect(phraseDesPartsNonPartagees(sept, null, true)).toBeNull()
+  })
+
+  it('sept refusées : comptées, triées par date, six nommées puis « … », les partagées hors de la phrase', () => {
+    const phrase = phraseDesPartsNonPartagees([repas, ...sept], lues([repas, ...sept]), true)
+    expect(phrase).toMatch(/^7 pièces dont la part personnelle ne se partage pas \(01\/03\/2026, 120,00\s€ ; 02\/03\/2026, /)
+    expect(phrase).toContain('06/03/2026')
+    expect(phrase).not.toContain('07/03/2026')
+    expect(phrase).not.toContain('10/03/2026')
+    expect(phrase).toContain(' ; …) : elles ne comptent dans aucun repère calculé ici, ni dans la 2035 — l’estimation se fait sans elles.')
+  })
+
+  it('six refusées sont toutes nommées, sans « … » ; une seule se dit au singulier', () => {
+    const six = sept.filter((p) => p.id !== 'p-7')
+    const phrase = phraseDesPartsNonPartagees(six, lues(six), true)
+    expect(phrase).toContain('06/03/2026, 120,00')
+    expect(phrase).not.toContain('…')
+    expect(phraseDesPartsNonPartagees([refusee(4)], lues([refusee(4)]), true)).toMatch(
+      /^1 pièce dont la part personnelle ne se partage pas \(04\/03\/2026, 120,00\s€\) : elle ne compte dans aucun repère calculé ici, ni dans la 2035 — l’estimation se fait sans elle\./,
+    )
   })
 })

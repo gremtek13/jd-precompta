@@ -212,3 +212,11 @@ describe('la migration cumul_repris_des_biens, son retour et son essai', () => {
     expect(CUMUL_REPRIS_PREVU).toBe(EXPORTEE)
   })
 })
+
+describe('Filet du 01/01/2027 — un champ vidé dans un dossier sans ouverture', () => {
+  // Le seul remède d'un cumul devenu orphelin (la balance reprise retirée) : vider le champ, que rien ne refuse.
+  it('un cumul vide ou fait d’espaces ne se refuse pas, même sans ouverture', () => {
+    expect(refusCumulRepris(saisie({ cumulRepris: '' }), null)).toBeNull()
+    expect(refusCumulRepris(saisie({ cumulRepris: '   ' }), null)).toBeNull()
+  })
+})

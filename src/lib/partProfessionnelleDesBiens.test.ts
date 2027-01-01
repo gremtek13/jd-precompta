@@ -387,3 +387,16 @@ describe('R6 : la sortie compte ses amortissements déduits à la part de chaque
     expect(reintegrationDesBiensMixtesDeCC(undefined)).toBe(0)
   })
 })
+
+describe('Filet du 01/01/2027 — la dotation de CH passée en centimes s’arrondit, jamais se tronque', () => {
+  // 13,05 € sur trois ans : la dotation de 2025 vaut 1 305 / 3 = 435 centimes, soit 4,35 €, et 4,35 × 100 vaut 434,999… en
+  // double. La moitié : 217,5 → 217 déduits (la moitié exacte vers le bas, un montant déductible), 218 réintégrés en CC.
+  it('un bien de 13,05 € sur trois ans, la moitié en 2025 : 435 centimes partagés en 217 et 218', () => {
+    const d = declarer(2025, lues(part(2025, 1, 2)), SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS, [ordinateur({ valeur: 13.05 })])
+    expect(d.reintegrationsDesBiensMixtes?.refus).toEqual([])
+    expect(d.reintegrationsDesBiensMixtes?.biens[0]).toMatchObject({ dotation: 435, deductible: 217, partPersonnelle: 218 })
+    expect(d.reintegrationsDesBiensMixtes?.centimes).toBe(218)
+    expect(cases(d).get('CH')).toBe(4.35)
+    expect(cases(d).get('CC')).toBe(2.18)
+  })
+})

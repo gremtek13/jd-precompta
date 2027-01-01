@@ -268,3 +268,24 @@ describe('Filet du 01/01/2027 — une location qui finit une année suivante (BO
     expect(valeursDesCases(d, AUCUNE_SAISIE_2035).valeurs.get('CC')).toBe(2340)
   })
 })
+
+describe('Filet du 01/01/2027 — les euros de la base passés en centimes s’arrondissent, jamais se tronquent', () => {
+  // 19,99 × 100 vaut 1 998,999… en double : l'arrondi rend 1 999 centimes, la troncature 1 998.
+  it('un loyer non déductible de 19,99 € sur toute l’année : 1 999 centimes en CC', () => {
+    const r = reintegrationsDesVehiculesPourLa2035(2024, [location({
+      annee: 2024, location_debut: '2024-01-01', location_fin: null, genre: 'voiture_particuliere', loyer_non_deductible: 19.99,
+      part_pro_numerateur: 1, part_pro_denominateur: 1,
+    })], [], [], SORTIES_ABSENTES)
+    expect(r.refus).toEqual([])
+    expect(r.vehicules[0]?.loyerNonDeductible).toBe(1999)
+    expect(reintegrationDeCC(r)).toBe(1999)
+  })
+
+  it('un bien dont la dotation de CH vaut 19,99 € (99,95 € sur cinq ans) : le partage la retrouve, rien n’est refusé', () => {
+    const r = reintegrationsDesVehiculesPourLa2035(2024, [auReel({ genre: 'hors_du_plafond', norme_co2: null, co2: null })],
+      [bien({ valeur: 99.95, duree_annees: 5, date_acquisition: '2024-01-01' })], [], SORTIES_ABSENTES)
+    expect(r.refus).toEqual([])
+    expect(r.refus.map((x) => x.refus)).not.toContain(MOTS_DES_VEHICULES_AU_REEL.dotationNonRetrouvee)
+    expect(r.vehicules).toHaveLength(1)
+  })
+})
