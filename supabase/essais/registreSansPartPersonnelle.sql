@@ -9,7 +9,8 @@
 -- Ce qui se prouve ici, et ne se relit pas :
 --   1. LE CATALOGUE : deux fonctions security definer (search_path public), qu'aucun rôle de l'API n'exécute ; deux déclencheurs
 --      à leur définition, chacun à son rang (après la garde des citations du registre, après la garde de la part ; les derniers
---      restent ceux qui jugent le dossier) ;
+--      restent ceux qui jugent le dossier) ; la garde du registre lit la pièce sous son verrou partagé (`for share`), relu dans
+--      son instruction (filet de la base, lot B02, 01/01/2027 : sans lui, aucun contrôle ne tombait) ;
 --   2. L'INSCRIPTION (le côté du registre) : une pièce sans part s'inscrit ; une pièce qui porte une part ne s'inscrit pas, pour
 --      tout auteur — un chef du cabinet qui n'est pas super-administrateur (le compte du client d'essai, rattaché au cabinet le
 --      temps de l'étape), le super-administrateur qui restaure (la pièce avec sa part, puis son bien), le propriétaire hors de la
@@ -77,8 +78,12 @@ begin
     -- Une étape : {rang, étape, ce que le PROPRIÉTAIRE pose d'abord, qui fait le geste (`chef`, `client` ou `super` sous la RLS,
     -- `proprio` hors d'elle), le geste, ce qu'on relit, le code attendu (`OK` : accepté) et ce qu'on relit, ou les mots du refus
     -- (un `%` s'y lit comme dans LIKE)}. `{PIECE}` se remplace avant les autres marques.
+    -- L'étape 1 relit aussi l'instruction par laquelle la garde du registre lit la part : sous le verrou PARTAGÉ de la ligne de
+    -- la pièce (la course de 299 fermée), commentaires retirés et blancs ramenés à un seul. Une transaction seule ne le voit
+    -- pas (la clé étrangère du bien verrouille déjà la même ligne, en partage de clé) ; la course à deux sessions est dans le
+    -- récit.
     for e in select * from (values
-      (1, '1. le catalogue : deux gardes security definer (search_path public) qu''aucun rôle de l''API n''exécute, deux déclencheurs à leur définition et à leur rang',
+      (1, '1. le catalogue : deux gardes security definer (search_path public) qu''aucun rôle de l''API n''exécute, deux déclencheurs à leur définition et à leur rang, la pièce lue sous son verrou partagé',
         null, 'proprio', null,
         $q$(select string_agg(p.proname || ' ' || p.prosecdef::text || ' ' || array_to_string(p.proconfig, ';') || ' '
                               || has_function_privilege('anon', p.oid, 'execute')::text || ' '
@@ -93,11 +98,14 @@ begin
                         ~ '^_acces_avant_les_gardes,(.*,)?immobilisations_tient_sa_citation_piece,immobilisations_tient_sa_piece_sans_part,(.*,)?immobilisations_vers_un_autre_dossier$')::text
            || ' ' || ((select string_agg(t.tgname, ',' order by t.tgname collate "C") from pg_trigger t
                         where t.tgrelid = 'public.pieces'::regclass and not t.tgisinternal and (t.tgtype & 2) <> 0)
-                      ~ '^_acces_avant_les_gardes,(.*,)?pieces_part_personnelle,pieces_part_personnelle_hors_du_registre,(.*,)?pieces_vers_un_autre_dossier$')::text$q$,
+                      ~ '^_acces_avant_les_gardes,(.*,)?pieces_part_personnelle,pieces_part_personnelle_hors_du_registre,(.*,)?pieces_vers_un_autre_dossier$')::text
+           || ' | ' || (select (regexp_replace(regexp_replace(p.prosrc, '[-][-][^\n]*', '', 'g'), '\s+', ' ', 'g')
+                                ~ 'select p\.part_personnelle_raison into v_raison from public\.pieces p where p\.id = new\.piece_id for share;')::text
+                          from pg_proc p where p.oid = 'public.garder_piece_du_registre_sans_part()'::regprocedure)$q$,
         'OK', 'garder_part_hors_du_registre true search_path=public false false false, garder_piece_du_registre_sans_part true search_path=public false false false'
           || ' | CREATE TRIGGER immobilisations_tient_sa_piece_sans_part BEFORE INSERT OR UPDATE OF piece_id ON public.immobilisations FOR EACH ROW WHEN ((new.piece_id IS NOT NULL)) EXECUTE FUNCTION garder_piece_du_registre_sans_part() O'
           || ' ; CREATE TRIGGER pieces_part_personnelle_hors_du_registre BEFORE UPDATE ON public.pieces FOR EACH ROW WHEN ((new.part_personnelle_raison IS NOT NULL)) EXECUTE FUNCTION garder_part_hors_du_registre() O'
-          || ' | true true'),
+          || ' | true true | true'),
       (2, '2. une pièce sans part s''inscrit au registre, par le chef du cabinet (le geste de l''écran)',
         null, 'chef', replace(inscrire, '{PIECE}', '{P1}'),
         replace(compte_du_registre, '{PIECE}', '{P1}'), 'OK', '1'),

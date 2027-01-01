@@ -40,7 +40,9 @@
 --     d'exécution. Jouer une suppression demande une instruction que l'outil d'exécution soumet à une
 --     confirmation de l'utilisateur : ces comportements-là sont éprouvés sur une réplique locale du schéma
 --     (essais locaux de la session du 04/10/2026, 73 et 78 contrôles, et 24 mutations qui mordent toutes) et
---     seulement LUS ici — plus faible, et annoncé comme tel ;
+--     seulement LUS ici — plus faible, et annoncé comme tel —, sauf le retrait d'un bien du registre par la
+--     fonction de l'écran, que la garde refuse sous ses mots (85c, depuis le 01/01/2027 : l'essai ne se joue plus que
+--     sur une réplique) ;
 --   - et que RIEN ne reste en base après l'essai.
 --
 -- Tout se joue dans des dossiers JETABLES, créés dans le cabinet du dossier `test` (et un cabinet jetable),
@@ -214,6 +216,17 @@
 -- facture VALIDÉE du dossier (167, 167e), jamais celui d'une fiche qu'aucun document validé ne désigne (167b : une fiche
 -- seule, ou celle d'un brouillon), ni celui d'une fiche d'un autre dossier (167c) ; chaque étape crée sa fiche et sa facture
 -- et s'annule avec elles, pour ne rien changer à la série de K que les étapes de La Poste prolongent.
+--
+-- 01/01/2027, LE FILET DE LA BASE (lot B02) : trois contrôles épinglent ce qu'aucun ne voyait. 7b — la porte de la
+-- restauration (`garder_ecritures_validees`) est au super-administrateur SEUL : un chef du cabinet qui ne l'est pas (le
+-- client, chef du cabinet jetable) n'insère pas d'écriture validée dans un dossier qu'aucun exercice validé ne fige ; la
+-- garde sans `is_super_admin()` l'acceptait sans qu'aucun contrôle ne tombe. 85b et 85c — un bien que SEULE l'écriture
+-- validée de sa pièce fige (B4, la pièce P1, mis en service en 2025 : aucune écriture ne le cite) : sa valeur ne change
+-- plus, et `retirer_immobilisation` s'arrête à la garde, sous ses mots ; la garde qui ne lit plus la pièce
+-- (`garder_bien_valide` sans `old.piece_id`) fait tomber les deux, celle qui perd le refus de la suppression le seul 85c
+-- (la suppression refusée, mais sous les mots d'une modification). Sur une copie de la réplique saine à 352 : 253
+-- contrôles sur 253 ; chaque mutation ne fait tomber que ses contrôles, et les 250 d'hier gardent leurs verdicts au
+-- caractère près.
 do $essai$
 declare
   chef uuid := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
@@ -316,7 +329,8 @@ begin
       'VP1', 'e55a1000-0000-4000-8004-000000000001', 'VP2', 'e55a1000-0000-4000-8004-000000000002',
       'RG1', 'e55a1000-0000-4000-8004-000000000003', 'XVP', 'e55a1000-0000-4000-8004-000000000021',
       'B1', 'e55a1000-0000-4000-8005-000000000001', 'B2', 'e55a1000-0000-4000-8005-000000000002',
-      'B3', 'e55a1000-0000-4000-8005-000000000003', 'XB24', 'e55a1000-0000-4000-8005-000000000021')
+      'B3', 'e55a1000-0000-4000-8005-000000000003', 'XB24', 'e55a1000-0000-4000-8005-000000000021',
+      'B4', 'e55a1000-0000-4000-8005-000000000004')
     || jsonb_build_object(
       'V1', 'e55a1000-0000-4000-8006-000000000001', 'V2', 'e55a1000-0000-4000-8006-000000000002',
       'XV24', 'e55a1000-0000-4000-8006-000000000021', 'XV25', 'e55a1000-0000-4000-8006-000000000022',
@@ -452,6 +466,10 @@ begin
     array['jeu', 'biens de A', 'postgres', $q$insert into immobilisations (id, dossier_id, piece_id, libelle, valeur, date_acquisition, duree_annees) values
       ('{B1}', '{A}', '{P4}', 'ESSAI Ordinateur', 1200, '2023-06-01', 3), ('{B2}', '{A}', null, 'ESSAI Bien de 2025', 900, '2025-09-01', 3),
       ('{B3}', '{A}', null, 'ESSAI Bien sans écriture', 300, '2024-02-01', 3)$q$, '', ''],
+    -- Un bien que SEULE sa pièce fige (85b, 85c) : P1, achetée en mars 2024, mise en service en janvier 2025 — aucune dotation
+    -- de 2024 ne le cite ; l'écriture de sa pièce, si, et elle est validée avec l'exercice.
+    array['jeu', 'un bien de A que sa seule pièce fige', 'postgres', $q$insert into immobilisations (id, dossier_id, piece_id, libelle, valeur, date_acquisition, date_mise_en_service, duree_annees) values
+      ('{B4}', '{A}', '{P1}', 'ESSAI Bien de la pièce P1', 100, '2024-03-01', '2025-01-05', 3)$q$, '', ''],
     array['jeu', 'cadre 7 de A', 'postgres', $q$insert into vehicules (id, dossier_id, annee, modele, km_professionnel, puissance_fiscale) values
       ('{V1}', '{A}', 2024, 'VÉHICULE ESSAI 2024', 1000, 5), ('{V2}', '{A}', 2025, 'VÉHICULE ESSAI 2025', 900, 5)$q$, '', ''],
     array['jeu', 'écritures de A', 'postgres', $q$insert into ecritures_brouillon (id, dossier_id, piece_id, ligne_bancaire_id, immobilisation_id, vehicule_id, date, compte, libelle, montant, sens) values
@@ -513,6 +531,9 @@ begin
     array['jeu', 'le client devient chef du cabinet jetable', 'postgres', $q$update cabinet_admins set role = 'comptable_en_chef' where user_id = '{CLIENT}' and cabinet_id = '{CJ}'$q$, '', ''],
     array['controle', '6. chef d''un autre cabinet', 'client', $q$select valider_exercice('{A}', 2024, '[]'::jsonb, '[]'::jsonb, '{}'::jsonb)$q$, '42501', 'Seul le chef du cabinet valide un exercice.'],
     array['controle', '7. dossier inexistant', 'chef', $q$select valider_exercice(gen_random_uuid(), 2024, '[]'::jsonb, '[]'::jsonb, '{}'::jsonb)$q$, '42501', 'Seul le chef du cabinet valide un exercice.'],
+    -- La porte de la restauration est au super-administrateur SEUL : un chef qui ne l'est pas n'insère pas d'écriture validée,
+    -- même dans un dossier de son cabinet qu'aucun exercice validé ne fige encore (J1, avant l'étape 8).
+    array['controle', '7b. un chef du cabinet qui n''est pas super-administrateur n''insère pas d''écriture validée dans un dossier sans exercice validé', 'client', $q$insert into ecritures_brouillon (dossier_id, date, compte, libelle, montant, sens, statut, valide_le, journal_code, numero_ecriture, piece_ref, piece_date, compte_lib) values ('{J1}', '2024-06-01', '606100', 'ESSAI FORGÉE', 1, 'debit', 'validee', now(), 'OD', 1, 'x', '2024-06-01', 'Achats')$q$, '42501', 'Une écriture ne se valide que par la validation de son exercice.'],
     array['fait', '8. un chef de cabinet qui n''est pas super-administrateur valide un dossier de son cabinet', 'client', $q$select valider_exercice('{J1}', 2024, '[]'::jsonb, '[]'::jsonb, '{"essai":"J1"}'::jsonb)$q$, 'OK', ''],
     array['valeur', '9. la validation porte le nom de qui l''a faite', 'postgres', $q$select (valide_par = '{CLIENT}')::text || '/' || nb_lignes || '/' || (declaration->>'essai') from exercices_valides where dossier_id = '{J1}'$q$, '', 'true/0/J1'],
 
@@ -631,6 +652,10 @@ begin
     array['controle', '83. la valeur d''un bien amorti en 2024', 'chef', $q$update immobilisations set valeur = 1100 where id = '{B1}'$q$, '23514', 'Ce bien porte une écriture validée de l''exercice 2024 : sa valeur, ses dates et sa durée ne changent plus.'],
     array['controle', '84. sa sauvegarde sans changement passe', 'chef', $q$update immobilisations set libelle = libelle where id = '{B1}'$q$, 'OK', ''],
     array['controle', '85. ce bien ne quitte pas son dossier', 'chef', $q$update immobilisations set dossier_id = '{X}' where id = '{B1}'$q$, '23514', 'Ce bien porte une écriture validée de l''exercice 2024 : sa valeur, ses dates et sa durée ne changent plus.'],
+    -- Le bien que seule l'écriture de sa pièce fige (B4 : aucune écriture ne le cite) : sa valeur ne change plus, et il ne se
+    -- retire plus du registre — la fonction de l'écran jouée jusqu'à la garde, qui refuse la suppression sous ses mots.
+    array['controle', '85b. la valeur d''un bien dont seule la pièce porte une écriture validée', 'chef', $q$update immobilisations set valeur = 1100 where id = '{B4}'$q$, '23514', 'Ce bien porte une écriture validée de l''exercice 2024 : sa valeur, ses dates et sa durée ne changent plus.'],
+    array['controle', '85c. ce bien ne se retire plus du registre (retirer_immobilisation)', 'chef', $q$select retirer_immobilisation('{B4}')$q$, '23514', 'Ce bien porte une écriture validée de l''exercice 2024 : il ne se retire plus du registre.'],
     array['controle', '86. inscrire un bien acquis en 2024', 'chef', $q$insert into immobilisations (dossier_id, libelle, valeur, date_acquisition) values ('{A}', 'ESSAI Tard', 900, '2024-09-01')$q$, '23514', 'L''exercice 2024 est validé : un bien acquis dans cet exercice ne s''inscrit plus au registre.'],
     array['controle', '87. ni un bien acquis avant le premier exercice validé, sans le dire validé', 'chef', $q$insert into immobilisations (dossier_id, libelle, valeur, date_acquisition) values ('{A}', 'ESSAI Ancien', 900, '2023-01-10')$q$, '23514', 'L''exercice 2023 est figé par la validation de l''exercice 2024 : un bien acquis dans cet exercice ne s''inscrit plus au registre.'],
     array['controle', '88. immobiliser une pièce dont l''écriture est validée', 'chef', $q$insert into immobilisations (dossier_id, piece_id, libelle, valeur, date_acquisition) values ('{A}', '{P3}', 'ESSAI Tard', 40, '2025-01-15')$q$, '23514', 'Cette pièce porte une écriture validée : elle ne devient plus une immobilisation.'],

@@ -14,7 +14,9 @@
 -- EXACTEMENT aussi stricts que leurs listes sous le plan par défaut, et jugés contre le plan réglé ; la porte de la
 -- restauration (le dirigeant d'un dossier restauré, le plan restauré jugé en fin de transaction, la policy du
 -- super-administrateur) ; la garde des lignes de pièce ; le catalogue (la sécurité, les droits, les déclencheurs et leur
--- ordre, les policies, les contraintes retirées).
+-- ordre, les policies, les contraintes retirées). La porte de la restauration n'ouvre que l'INSERTION d'un dossier, et d'un
+-- compte de six chiffres sous une racine d'un rôle du dirigeant (83, 84 et 134 ; filet de la base, lot B02, 01/01/2027 :
+-- sans elles, la porte ouverte aussi aux mises à jour, ou à toute longueur, ne faisait tomber aucun contrôle).
 --
 -- Trois dossiers jetables du cabinet du dossier `test` (préfixe `f4c00000-0000-4000-8000`) : DT, en trésorerie, dirigeant au
 -- 455000, avec un accès du client d'essai, une catégorie propre (CT), une catégorie COMMUNE au compte de l'exploitant (C108)
@@ -313,6 +315,14 @@ begin
       (82, '82. une valeur inchangée ne se rejuge pas',
         $q$insert into dossiers (id, nom, cabinet_id, mode_comptable, compte_notes_de_frais) select '{DR}', 'ESSAI PC4 DR', cabinet_id, 'engagement', '455100' from dossiers where id = '{DT}'$q$, 'proprio',
         $q$update dossiers set compte_notes_de_frais = '455100', nom = 'ESSAI PC4 DR bis' where id = '{DR}' returning compte_notes_de_frais$q$, 'OK', '455100'),
+      -- La porte de la restauration n'ouvre que l'INSERTION : par une mise à jour (le choix d'Écritures, sous la RLS), le
+      -- super-administrateur ne porte pas le dirigeant hors des comptes du plan, même sous une racine d'un de ses rôles.
+      (83, '83. le super-administrateur ne change pas le dirigeant vers un compte hors du plan, sous une racine de ses rôles (23514) : la porte de la restauration n''ouvre que l''insertion', null, 'chef',
+        $q$update dossiers set compte_notes_de_frais = '455100' where id = '{DT}' returning compte_notes_de_frais$q$, '23514',
+        format(dirigeant, '455100', '455000', '108000', '467000')),
+      (84, '84. … ni, sous le plan réglé, vers l''ancien compte du dirigeant (23514)', pose_decale, 'chef',
+        $q$update dossiers set compte_notes_de_frais = '455000' where id = '{DT}' returning compte_notes_de_frais$q$, '23514',
+        format(dirigeant, '455000', '455100', '108100', '467100')),
       -- ══ Le plan restauré, jugé en fin de transaction ══
       (85, '85. un plan restauré qui laisse le dirigeant hors de ses rôles (23514, en fin de transaction)',
         $q$insert into plan_comptable_dossier (dossier_id, role, compte) values ('{DT}', 'associe', '455100')$q$, 'proprio',
@@ -443,7 +453,7 @@ begin
         'ok', v_code = e.code and v_msg = e.attendu, 'observe', v_code || ' ' || coalesce(v_msg, '-'));
     end loop;
 
-    -- ══ 130 à 133. EXACTEMENT aussi strict que les listes d'hier, sous le plan par défaut ══
+    -- ══ 130 à 134. EXACTEMENT aussi strict que les listes d'hier, sous le plan par défaut ══
     -- Chaque candidat, par le propriétaire sans session (comme une contrainte, que la RLS ne voit pas), dans sa
     -- sous-transaction : ceux qui passent, dans l'ordre des candidats. Les listes d'hier : 455000, 108000, 467000 ; 401000,
     -- 404000, 411000, 455000, 467000.
@@ -471,6 +481,23 @@ begin
     end loop;
     verdicts := verdicts || jsonb_build_object('rang', 131, 'etape', '131. … et un dossier créé hors de la restauration aussi',
       'ok', v_obs = '455000 108000 467000 ', 'observe', v_obs);
+    -- La restauration (le super-administrateur insère un dossier au dirigeant réglé) : les mêmes candidats, sous sa session ;
+    -- passent les comptes de SIX chiffres sous une racine d'un rôle du dirigeant (le 468 depuis dirigeant_au_468), aucun
+    -- autre compte, aucune autre longueur.
+    v_obs := '';
+    perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
+    foreach c in array array['455000', '108000', '467000', '455100', '108100', '467100', '468000', '512000', '4550000', '455'] loop
+      begin
+        insert into dossiers (id, nom, cabinet_id, mode_comptable, compte_notes_de_frais) values (dr::uuid, 'ESSAI PC4 DR', cabinet, 'tresorerie', c);
+        v_obs := v_obs || c || ' ';
+        raise exception 'ANNULATION_ETAPE';
+      exception when others then
+        if sqlerrm <> 'ANNULATION_ETAPE' and sqlstate <> '23514' then v_obs := v_obs || c || ':' || sqlstate || ' '; end if;
+      end;
+    end loop;
+    perform set_config('request.jwt.claims', '', true);
+    verdicts := verdicts || jsonb_build_object('rang', 134, 'etape', '134. … la restauration (le super-administrateur) : six chiffres sous une racine d''un rôle du dirigeant, aucun autre compte, aucune autre longueur',
+      'ok', v_obs = '455000 108000 467000 455100 108100 467100 ' || case when au_468 then '468000 ' else '' end, 'observe', v_obs);
     v_obs := '';
     foreach c in array array['401000', '404000', '411000', '455000', '467000', '108000', '512000', '401100', '4010000', '445660'] loop
       begin

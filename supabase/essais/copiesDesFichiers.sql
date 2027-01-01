@@ -143,8 +143,8 @@ begin
       end if;
     end;
 
-    -- 4. Les refus du chef, sous leurs mots : un dossier de plus, des comptes illisibles, une empreinte illisible, un
-    --    identifiant nul, un identifiant déjà pris, un cabinet nul.
+    -- 4. Les refus du chef, sous leurs mots : un dossier de plus, un dossier de moins, des comptes illisibles, une empreinte
+    --    illisible, un identifiant nul, un identifiant déjà pris, un cabinet nul.
     begin
       perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
       set local role authenticated;
@@ -154,6 +154,21 @@ begin
         v_obs := v_obs || 'couverture ACCEPTÉE';
       exception when others then
         v_obs := v_obs || sqlstate || (case when sqlerrm like 'La copie porte % dossier(s), le cabinet en a % : elle ne les couvre pas tous. La refaire.' then ' mots' else ' ' || sqlerrm end);
+      end;
+      -- … et un dossier de MOINS : un dossier créé pendant la fabrication (posé par le propriétaire, annulé avec ce sous-bloc)
+      -- laisse la copie en deçà du cabinet, refusée comme celle qui en compte un de trop (la garde qui ne refuserait que le
+      -- trop l'accepterait).
+      begin
+        reset role;
+        insert into dossiers (id, nom, cabinet_id) values (gen_random_uuid(), 'ESSAI COPIES DOSSIER CRÉÉ PENDANT LA COPIE', cabinet);
+        set local role authenticated;
+        perform enregistrer_copie_des_fichiers(gen_random_uuid(), cabinet, n_dossiers, 0, 0, 0, 0, 0, h1);
+        v_obs := v_obs || ' | couverture d''un dossier de moins ACCEPTÉE';
+        raise exception 'ANNULATION_DU_DOSSIER_CREE';
+      exception when others then
+        if sqlerrm <> 'ANNULATION_DU_DOSSIER_CREE' then
+          v_obs := v_obs || ' | ' || sqlstate || (case when sqlerrm like 'La copie porte % dossier(s), le cabinet en a % : elle ne les couvre pas tous. La refaire.' then ' mots' else ' ' || sqlerrm end);
+        end if;
       end;
       begin
         perform enregistrer_copie_des_fichiers(gen_random_uuid(), cabinet, n_dossiers, 2, 2, 1, 0, 0, h1);
@@ -182,8 +197,8 @@ begin
       exception when others then v_obs := v_obs || ' | ' || sqlstate;
       end;
       reset role;
-      verdicts := verdicts || jsonb_build_object('rang', 4, 'etape', '4. les refus du chef : un dossier de plus que le cabinet, des comptes et une empreinte illisibles, un identifiant nul ou déjà pris, un cabinet nul',
-        'ok', v_obs = '23514 mots | 22023 Les comptes de la copie sont illisibles. | 22023 L''empreinte du manifeste de la copie est illisible.'
+      verdicts := verdicts || jsonb_build_object('rang', 4, 'etape', '4. les refus du chef : un dossier de plus ou de moins que le cabinet, des comptes et une empreinte illisibles, un identifiant nul ou déjà pris, un cabinet nul',
+        'ok', v_obs = '23514 mots | 23514 mots | 22023 Les comptes de la copie sont illisibles. | 22023 L''empreinte du manifeste de la copie est illisible.'
                       || ' | 22023 L''identifiant de la copie manque. | 23505 Cette copie est déjà enregistrée. | 42501',
         'observe', v_obs);
       raise exception 'ANNULATION_ETAPE';
