@@ -680,6 +680,21 @@ describe('FichePiece — une facture reçue de la plateforme du client', () => {
     expect(faux.retraits).toEqual([['d1/1-fa-42.xml', 'd1/1-fa-42-lisible.pdf']])
   })
 
+  // apercu-telechargement#1 : l'adresse de l'aperçu, signée au montage pour cinq minutes, expirait sous le lien « Ouvrir dans un
+  // nouvel onglet », qui ouvrait alors l'erreur brute du stockage. Le geste signe une adresse neuve au clic (lib/apercu.ts).
+  it('« Ouvrir dans un onglet » signe une adresse neuve au clic, pas celle du montage', async () => {
+    faux.urlSignee = true
+    monterAvec(pieceDeTest())
+    expect(await screen.findByTitle('Aperçu de la pièce')).toBeTruthy()
+    expect(faux.cheminsSignes).toEqual(['d1/facture.pdf'])
+    expect(screen.queryByRole('link', { name: /Ouvrir dans un nouvel onglet/ })).toBeNull()
+    const onglets = espionnerLesOnglets()
+    await act(async () => { screen.getByRole('button', { name: 'Ouvrir dans un onglet ↗' }).click() })
+    expect(faux.cheminsSignes).toEqual(['d1/facture.pdf', 'd1/facture.pdf'])
+    expect(onglets.appels).toEqual([{ url: '', cible: '_blank' }])
+    expect(onglets.adresses()).toEqual(['https://stockage.exemple/d1/facture.pdf'])
+  })
+
   // GARDE SYMÉTRIQUE : une pièce déposée garde son fichier à remplacer, sa lecture automatique et son aperçu.
   it('une pièce déposée garde son fichier, sa lecture automatique et son seul fichier', async () => {
     faux.urlSignee = true

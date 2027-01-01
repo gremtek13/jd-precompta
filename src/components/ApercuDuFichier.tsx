@@ -22,8 +22,9 @@ export default function ApercuDuFichier({ dossierId, chemin, fichierLocal = null
   genre: GenreDApercu
   // Ce que l'aperçu montre, pour l'image et le cadre du PDF (« Aperçu de la pièce »).
   libelle: string
-  // Le moyen de l'ouvrir en grand. Absent, un lien vers l'adresse signée (la fiche d'une pièce, comme hier) ; donné, un
-  // bouton qui passe par lib/apercu.ts (la fiche d'un document) — il dit lui-même un refus.
+  // Le moyen de l'ouvrir en grand. Donné, un bouton qui signe une adresse neuve au clic par lib/apercu.ts (les fiches d'une
+  // pièce et d'un document) — il dit lui-même un refus ; absent, un lien vers l'adresse de l'aperçu, qui ne vaut que pour un
+  // fichier local : une adresse signée expire après cinq minutes (apercu-telechargement#1).
   ouvrir?: () => void
   // Ce qui suit l'aperçu, qu'il ait pu se faire ou non (la version lisible d'une facture reçue, par exemple).
   children?: ReactNode
