@@ -158,6 +158,8 @@ describe('ouvertureDeLOfx — ce que le fichier ne permet pas de contrôler', ()
     expect(r.raison).toMatch(/^Le solde comptable du fichier est daté du 15\/01\/2027, après la fin de sa liste d’opérations \(le 31\/12\/2026\)/)
     expect(r.raison).toContain('Le relevé s’importe sans contrôle de son arithmétique, et aucun de ses jours ne compte comme couvert.')
     expect(r.raison).toMatch(/demandez à la banque le CSV qui porte les soldes, ou le PDF de chaque relevé, ou un seul OFX qui va jusqu’au jour même/)
+    // jourb-3#1 : l'OFX conseillé s'enchaîne d'abord au relevé précédent ; le solde ne se saisit qu'à défaut.
+    expect(r.raison).toMatch(/jusqu’à la veille, enchaîné au relevé précédent ou par le solde d’ouverture saisi\./)
     expect(phraseDeLOuverture(r)).toBe(r.raison)
     // Même un mois de janvier 2026, sans aucun relevé contrôlé avant lui : la même branche, le même remède.
     const janvier = ouvertureDeLOfx({ ...DECEMBRE, debut: '2026-01-01', fin: '2026-01-31', operations: [], solde: { date: '2027-01-15', montant: 1500 } }, [], 'janvier.ofx')

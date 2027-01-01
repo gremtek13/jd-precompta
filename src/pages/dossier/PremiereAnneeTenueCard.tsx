@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { messageErreur } from '../../lib/messageErreur'
 import { aujourdHuiAParis } from '../../lib/format'
-import { phraseDeLaPremiereAnnee } from '../../lib/phraseDeLaPremiereAnnee'
+import { phraseDeLaPremiereAnnee, type ExercicesClosOuValides } from '../../lib/phraseDeLaPremiereAnnee'
 import { PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE } from '../../lib/premiereAnneeEnJanvierDrapeau'
 import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { retenirLaVersionLue } from '../../lib/versionLue'
@@ -36,15 +36,16 @@ interface Props {
   onPremiereAnneeUpdated: (modification: { premiere_annee_tenue: number | null; updated_at?: string }) => void
   /** Relit la ligne du dossier, quand l'enregistrement n'a rien écrit : changée depuis, ou refusée. */
   onDossierARelire: () => void
-  /** Les exercices clos ou validés (`anneesQuiNeSeReclamentPlus`), que la phrase sous le champ ne réclame pas
-   *  (an-exercice-propose#1). Sans valeur par défaut : une liste illisible se passe vide, du côté qui réclame. */
-  anneesQuiNeSeReclamentPlus: readonly number[]
+  /** Les exercices clos et les exercices validés, à part : la phrase sous le champ ne réclame pas l'exercice précédent clos, et dit
+   *  que le client réclame encore celui qui n'est que validé (an-exercice-propose#1, jourb-2#1). Sans valeur par défaut : une liste
+   *  illisible se passe vide, du côté qui réclame. */
+  exercicesClosOuValides: ExercicesClosOuValides
 }
 
 const NON_ENREGISTREE = 'La première année tenue n’a pas été enregistrée : le dossier a changé depuis sa lecture, ou la base ne l’a pas laissé écrire. Il est relu : recommencez.'
 
 export default function PremiereAnneeTenueCard({
-  dossierId, premiereAnnee, versionDuDossier, onPremiereAnneeUpdated, onDossierARelire, anneesQuiNeSeReclamentPlus,
+  dossierId, premiereAnnee, versionDuDossier, onPremiereAnneeUpdated, onDossierARelire, exercicesClosOuValides,
 }: Props) {
   const [edition, setEdition] = useState(false)
   const [saisie, setSaisie] = useState(premiereAnnee === null ? '' : String(premiereAnnee))
@@ -144,7 +145,7 @@ export default function PremiereAnneeTenueCard({
               aria-invalid={refus !== null}
             />
           </div>
-          {lecture.etat === 'dite' && <p className="muted" id="premiere-annee-reclamee" style={{ fontSize: '0.82rem' }}>{phraseDeLaPremiereAnnee(lecture.annee, aujourdHuiAParis(), PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE, anneesQuiNeSeReclamentPlus)}</p>}
+          {lecture.etat === 'dite' && <p className="muted" id="premiere-annee-reclamee" style={{ fontSize: '0.82rem' }}>{phraseDeLaPremiereAnnee(lecture.annee, aujourdHuiAParis(), PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE, exercicesClosOuValides)}</p>}
           {refus && <p className="error-text">{refus}</p>}
           {erreur && <p className="error-text">{erreur}</p>}
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>

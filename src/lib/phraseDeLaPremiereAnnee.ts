@@ -8,6 +8,12 @@ import { accorderLeGroupe } from './pluriel'
 // La règle que la phrase dit est celle de `exercicesAReclamer` : rien ne se réclame avant la première année tenue, l'exercice en cours
 // compris (CABNEUF-Q5) — l'exercice en cours, s'il est tenu, ses mois finis ; le précédent seulement s'il n'est pas antérieur à elle.
 
+/** Les exercices clos (`exercices_clotures`) et les exercices validés, lus À PART : les écrans du client ne jugent que les premiers. */
+export interface ExercicesClosOuValides { cloturees: readonly number[]; validees: readonly number[] }
+
+/** Aucun exercice clos ni validé : un dossier neuf, ou des marques illisibles (du côté qui réclame). */
+export const AUCUN_EXERCICE_CLOS_NI_VALIDE: ExercicesClosOuValides = { cloturees: [], validees: [] }
+
 /** Le nombre de mois finis de l'année du jour : de 0 (en janvier) à 11 (en décembre). */
 export function moisFinisDeLAnnee(aujourdHui: string): number {
   return Number(aujourdHui.slice(5, 7)) - 1
@@ -16,11 +22,13 @@ export function moisFinisDeLAnnee(aujourdHui: string): number {
 /** La phrase sous le champ pour l'année saisie (un entier jugé par `lireLaSaisieDeLaPremiereAnnee`), au jour donné (AAAA-MM-JJ).
  *  `precedenteEnJanvier` : `PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE` (lib/premiereAnneeEnJanvierDrapeau.ts), que l'appelant lit —
  *  levé, l'année précédente proposée en janvier dit aussi l'autre choix ; baissé, la phrase d'hier au caractère près.
- *  `nePlusReclamees` : les exercices clos ou validés (`anneesQuiNeSeReclamentPlus`, lib/resteAEnvoyer.ts), sans valeur par défaut —
- *  l'exercice précédent qui y figure ne se réclame plus (`exercicesAReclamer`), et la phrase ne le réclame pas non plus
- *  (an-exercice-propose#1, relecture adverse du 01/01/2027) ; une liste illisible se passe vide, du côté qui réclame. */
+ *  `exercices` : les exercices clos et les exercices validés, À PART, sans valeur par défaut — l'exercice précédent clos ne se
+ *  réclame plus nulle part (`exercicesAReclamer`), et la phrase ne le réclame pas non plus (an-exercice-propose#1, relecture adverse
+ *  du 01/01/2027) ; validé sans être clos, il ne se réclame plus à la Vue d'ensemble ni au tableau de bord (VUE-Q1 (A),
+ *  `anneesQuiNeSeReclamentPlus`), mais « Mes pièces » et l'accueil du client, qui ne lisent que les clôtures, le réclament encore, et
+ *  la phrase le dit (jourb-2#1). Une liste illisible se passe vide, du côté qui réclame. */
 export function phraseDeLaPremiereAnnee(
-  annee: number, aujourdHui: string, precedenteEnJanvier: boolean, nePlusReclamees: readonly number[],
+  annee: number, aujourdHui: string, precedenteEnJanvier: boolean, exercices: ExercicesClosOuValides,
 ): string {
   const courante = Number(aujourdHui.slice(0, 4))
   const finis = moisFinisDeLAnnee(aujourdHui)
@@ -35,12 +43,17 @@ export function phraseDeLaPremiereAnnee(
   if (annee > courante) {
     return `Rien ne sera réclamé avant janvier ${annee} : ni les relevés, ni les appels de cotisation, ni les pièces de ${courante}.`
   }
-  if (annee < courante && nePlusReclamees.includes(precedente)) {
+  const precedenteClose = exercices.cloturees.includes(precedente)
+  if (annee < courante && (precedenteClose || exercices.validees.includes(precedente))) {
     // L'exercice précédent clos ou validé ne se réclame plus, quelle que soit la première année tenue : seuls les mois finis de
-    // l'année en cours, et aucun conseil de changer l'année pour faire taire une demande qui n'existe pas.
-    const clos = `L’exercice ${precedente}, clos ou validé, ne se réclame plus.`
+    // l'année en cours, et aucun conseil de changer l'année pour faire taire une demande qui n'existe pas. Validé sans être clos,
+    // les écrans du client le réclament encore jusqu'à sa clôture : la phrase borne ce qu'elle affirme.
+    const clos = precedenteClose
+      ? `L’exercice ${precedente}, clos ou validé, ne se réclame plus.`
+      : `L’exercice ${precedente}, validé, ne se réclame plus à la Vue d’ensemble ni au tableau de bord ; « Mes pièces » et l’accueil `
+        + `de votre client le réclament jusqu’à sa clôture.`
     return finis === 0
-      ? `${clos} Aucun mois de ${courante} n’est encore fini : rien n’est réclamé avant la fin de janvier.`
+      ? `${clos} Aucun mois de ${courante} n’est encore fini${precedenteClose ? ' : rien n’est réclamé avant la fin de janvier' : ''}.`
       : `${clos} Les relevés de chaque mois fini de ${courante} seront réclamés : ${accorderLeGroupe(finis, 'mois')} à ce jour.`
   }
   if (annee < courante) {

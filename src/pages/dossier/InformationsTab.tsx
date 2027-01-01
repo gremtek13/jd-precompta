@@ -34,6 +34,7 @@ import { messageErreur } from '../../lib/messageErreur'
 import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { PAIEMENTS_ASSURANCE_MALADIE_PREVUS } from '../../lib/paiementsAssuranceMaladie'
 import { importsDeLaLecture, phraseDeLaSectionAuCabinet, sectionAssuranceMaladie } from '../../lib/sectionAssuranceMaladie'
+import type { ExercicesClosOuValides } from '../../lib/phraseDeLaPremiereAnnee'
 import { useUnImportDuFacture } from '../../lib/lectureDuFactureAssuranceMaladie'
 import { useLesPaiementsAssuranceMaladie } from '../../lib/lecturePaiementsAssuranceMaladie'
 import ModeleDuCabinetDossierCarte from './ModeleDuCabinetDossierCarte'
@@ -104,9 +105,10 @@ interface Props {
   // lue : nulle quand il ne l'a pas dite, `undefined` quand la lecture ne portait pas la colonne (le dossier pas encore lu, ou la
   // colonne absente) — la carte ne s'offre pas : nulle, elle écraserait d'une valeur qu'elle ignore. Sans valeur par défaut.
   dossierPremiereAnneeTenue: number | null | undefined
-  // Les exercices clos ou validés (`anneesQuiNeSeReclamentPlus`, lib/resteAEnvoyer.ts), tels que `DossierDetail` les a lus : la phrase
-  // de la carte « Première année tenue » ne réclame pas l'exercice précédent qui y figure (an-exercice-propose#1). Sans valeur par défaut.
-  anneesQuiNeSeReclamentPlus: readonly number[]
+  // Les exercices clos et les exercices validés, à part, tels que `DossierDetail` les a lus : la phrase de la carte « Première année
+  // tenue » ne réclame pas l'exercice précédent clos, et dit que le client réclame encore celui qui n'est que validé
+  // (an-exercice-propose#1, jourb-2#1). Sans valeur par défaut.
+  exercicesClosOuValides: ExercicesClosOuValides
   // Le modèle comptable du dossier : le forfait kilométrique s'écrit face au compte du dirigeant qu'il désigne
   // (voir VehiculesCard).
   modele: ModeleComptable
@@ -132,7 +134,7 @@ interface Props {
 
 export default function InformationsTab({
   dossierId, dossierNom, dossierSiret, dossierAdresse, dossierCabinetId, dossierDenomination, dossierRcsVille, dossierFormeJuridique, dossierCapital,
-  dossierCodeNaf, onCodeNafUpdated, dossierPremiereAnneeTenue, anneesQuiNeSeReclamentPlus, modele, onIdentiteUpdated, onPremiereAnneeTenueUpdated, versionDuDossier, onDossierARelire,
+  dossierCodeNaf, onCodeNafUpdated, dossierPremiereAnneeTenue, exercicesClosOuValides, modele, onIdentiteUpdated, onPremiereAnneeTenueUpdated, versionDuDossier, onDossierARelire,
   onReglageUpdated, onPlanRelu, onDepartEcrit,
 }: Props) {
   const { estChef, isSuperAdmin } = useAuth()
@@ -564,7 +566,7 @@ export default function InformationsTab({
       <PremiereAnneeTenueCard
         key={`premiere-annee-${dossierId}`} dossierId={dossierId} premiereAnnee={dossierPremiereAnneeTenue} versionDuDossier={versionDuDossier}
         onPremiereAnneeUpdated={onPremiereAnneeTenueUpdated} onDossierARelire={onDossierARelire}
-        anneesQuiNeSeReclamentPlus={anneesQuiNeSeReclamentPlus}
+        exercicesClosOuValides={exercicesClosOuValides}
       />
     )}
 

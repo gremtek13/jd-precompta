@@ -10,7 +10,7 @@ import { avisDuSiretDuDossier, siretDuDossierAEnregistrer } from '../lib/siretDu
 import { correspondALaRecherche } from '../lib/recherche'
 import { anneeEtMoisEcoules, aujourdHuiAParis, dateRelative, jourEnLettresAParis, moisDe } from '../lib/format'
 import { useJourDeParis } from '../lib/jourDeParis'
-import { phraseDeLaPremiereAnnee } from '../lib/phraseDeLaPremiereAnnee'
+import { AUCUN_EXERCICE_CLOS_NI_VALIDE, phraseDeLaPremiereAnnee } from '../lib/phraseDeLaPremiereAnnee'
 import { PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE } from '../lib/premiereAnneeEnJanvierDrapeau'
 import { INTRODUCTION_DES_PREMIERS_PAS, TITRE_DES_PREMIERS_PAS, premiersPasDuCabinet } from '../lib/premiersPasDuCabinet'
 import { accorder, accorderLeGroupe, forme } from '../lib/pluriel'
@@ -1032,7 +1032,7 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
               />
               <span id="premiere-annee-nouveau-dossier-aide" className={refusDeLAnnee ? 'error-text' : 'muted'} style={{ fontSize: '0.82rem' }}>
                 {refusDeLAnnee ?? (lectureDeLAnnee.etat === 'dite'
-                  ? phraseDeLaPremiereAnnee(lectureDeLAnnee.annee, aujourdHuiAParis(), PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE, [])
+                  ? phraseDeLaPremiereAnnee(lectureDeLAnnee.annee, aujourdHuiAParis(), PREMIERE_ANNEE_PRECEDENTE_EN_JANVIER_PREVUE, AUCUN_EXERCICE_CLOS_NI_VALIDE)
                   : 'Vide, la première année reste « non dite » et tout se réclame comme avant.')}
               </span>
             </div>

@@ -66,7 +66,7 @@ function retenue(): { promesse: Promise<void>; relacher: () => void } {
 interface Rendue { premiere_annee_tenue: number | null; updated_at?: string }
 
 // Comme la page du dossier : ce que la base a écrit devient l'année que la carte reçoit, et la version rendue est gardée.
-function Hote({ depart, rendus, closes = [] }: { depart: number | null; rendus: Rendue[]; closes?: readonly number[] }) {
+function Hote({ depart, rendus, closes = [], valides = [] }: { depart: number | null; rendus: Rendue[]; closes?: readonly number[]; valides?: readonly number[] }) {
   const [annee, setAnnee] = useState(depart)
   const [version, setVersion] = useState(faux.version)
   return (
@@ -80,12 +80,12 @@ function Hote({ depart, rendus, closes = [] }: { depart: number | null; rendus: 
         if (rendue.updated_at) setVersion(rendue.updated_at)
       }}
       onDossierARelire={() => { faux.relectures += 1; setVersion(faux.version) }}
-      anneesQuiNeSeReclamentPlus={closes}
+      exercicesClosOuValides={{ cloturees: closes, validees: valides }}
     />
   )
 }
 
-function monter(depart: number | null, closes: readonly number[] = []) {
+function monter(depart: number | null, closes: readonly number[] = [], valides: readonly number[] = []) {
   faux.ecritures = []
   faux.refus = null
   faux.retenue = null
@@ -95,7 +95,7 @@ function monter(depart: number | null, closes: readonly number[] = []) {
   faux.relectures = 0
   faux.leve = null
   const rendus: Rendue[] = []
-  render(<Hote depart={depart} rendus={rendus} closes={closes} />)
+  render(<Hote depart={depart} rendus={rendus} closes={closes} valides={valides} />)
   return rendus
 }
 
@@ -330,6 +330,22 @@ describe('PremiereAnneeTenueCard — l’exercice précédent clos ne se réclam
       expect(phrase).toContain('L’exercice 2026, clos ou validé, ne se réclame plus.')
       expect(phrase).not.toContain('12 mois de 2026')
       expect(phrase).not.toContain('rien de 2026 ne sera réclamé')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+  // jourb-2#1 : validé sans être clos, 2026 ne se réclame plus au cabinet, mais l'accueil du client et « Mes pièces », qui ne lisent
+  // que les clôtures, le réclament encore ; la phrase le borne.
+  it('au 01/06/2027, 2026 validé sans être clos : la phrase dit que le client le réclame jusqu’à sa clôture', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-06-01T10:00:00+02:00'))
+    try {
+      monter(2026, [], [2026])
+      fireEvent.click(bouton('Changer l’année'))
+      const phrase = document.getElementById('premiere-annee-reclamee')?.textContent ?? ''
+      expect(phrase).toContain('L’exercice 2026, validé, ne se réclame plus à la Vue d’ensemble ni au tableau de bord ; « Mes pièces » et '
+        + 'l’accueil de votre client le réclament jusqu’à sa clôture.')
+      expect(phrase).not.toContain('clos ou validé')
     } finally {
       vi.useRealTimers()
     }

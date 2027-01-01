@@ -338,7 +338,7 @@ function monter(
       onPlanRelu={() => {}}
       onDepartEcrit={() => { faux.departsEcrits += 1 }}
       dossierPremiereAnneeTenue={undefined}
-      anneesQuiNeSeReclamentPlus={[]}
+      exercicesClosOuValides={{ cloturees: [], validees: [] }}
       onPremiereAnneeTenueUpdated={() => {}}
       {...identite}
       {...surcharge}

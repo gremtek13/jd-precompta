@@ -24,7 +24,8 @@ import { ExercicesValidesProvider } from '../context/ExercicesValidesContext'
 import Avatar from '../components/widgets/Avatar'
 import BandeauLecturePartielle from '../components/BandeauLecturePartielle'
 import { anneeDe, aujourdHuiAParis } from '../lib/format'
-import { anneesQuiNeSeReclamentPlus, exerciceEncoreReclame } from '../lib/resteAEnvoyer'
+import { exerciceEncoreReclame } from '../lib/resteAEnvoyer'
+import { AUCUN_EXERCICE_CLOS_NI_VALIDE } from '../lib/phraseDeLaPremiereAnnee'
 import { exerciceOuvertParDefaut } from '../lib/exerciceOuvertParDefaut'
 import { lireAnneesCloturees } from '../lib/clotureExercice'
 import { lireTout } from '../lib/lectureComplete'
@@ -796,8 +797,8 @@ function PageDuDossier() {
                     dossierPremiereAnneeTenue={dossier ? dossier.premiere_annee_tenue : undefined}
                     // Les exercices clos ou validés, que la phrase de la première année tenue ne réclame pas : la règle de
                     // `exerciceReclame` ; l'onglet ne se monte qu'avec eux lus (`pret`).
-                    anneesQuiNeSeReclamentPlus={annees && annees.id === id && exercicesValides
-                      ? anneesQuiNeSeReclamentPlus(annees.cloturees, exercicesValides.map((e) => e.annee)) : []}
+                    exercicesClosOuValides={annees && annees.id === id && exercicesValides
+                      ? { cloturees: annees.cloturees, validees: exercicesValides.map((e) => e.annee) } : AUCUN_EXERCICE_CLOS_NI_VALIDE}
                     modele={modele}
                     // Les valeurs que la base a RENDUES après l'écriture : le dossier lu les prend telles quelles.
                     onIdentiteUpdated={(identite) => modifierDossier(id, identite)}

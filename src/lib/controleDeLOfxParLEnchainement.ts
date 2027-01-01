@@ -125,7 +125,7 @@ const SANS_CONTROLE = ' Le relevé s’importe sans contrôle de son arithmétiq
 // d'ordinaire celui du jour du téléchargement, et aucun de ses jours ne se couvre — douze OFX mensuels de 2026 téléchargés en
 // janvier 2027 laissaient l'année entière non couverte, sans que l'aperçu dise quoi demander. Un texte, aucune règle changée.
 const REMEDE_DU_SOLDE_APRES_LA_PERIODE = ' Pour que ses jours comptent comme couverts, demandez à la banque le CSV qui porte les soldes, '
-  + 'ou le PDF de chaque relevé, ou un seul OFX qui va jusqu’au jour même : il se contrôle jusqu’à la veille, le solde d’ouverture saisi.'
+  + 'ou le PDF de chaque relevé, ou un seul OFX qui va jusqu’au jour même : il se contrôle jusqu’à la veille, enchaîné au relevé précédent ou par le solde d’ouverture saisi.'
 
 /**
  * La fin du contrôle d'un OFX : le solde comptable et les opérations qu'il compte quand la banque a répondu après le jour de ce
