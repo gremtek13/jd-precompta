@@ -38,7 +38,11 @@
 --      d'une période que les validations ont figée. Un dossier que l'appelant ne suit pas se refuse en 42501, avant toute
 --      lecture, comme toute fonction d'un dossier (REPET6-Q1 (A), 04/12/2026 : elles rendaient le vide, que
 --      `fonctionsDuDossierParDAutres` mettait en faute à la répétition refaite à 284).
---   6. Un dossier qui a déclaré ses exercices ne repasse pas en trésorerie (`dossiers_exercices_retiennent_l_engagement`).
+--   6. Un dossier qui a déclaré ses exercices ne repasse pas en trésorerie (`dossiers_exercices_retiennent_l_engagement`),
+--      sous le verrou partagé de la validation, qui la sérialise avec une déclaration (prep-18#1, 01/01/2027). L'ORDRE DES
+--      VERROUS, partout : la ligne (du dossier, ou de l'exercice), puis le verrou de la validation — celui d'une mise à jour ou
+--      d'une suppression directe ; `changer_date_de_cloture` le suit (prep-18#2). L'essai à deux sessions :
+--      supabase/essais/exercicesDuDossierADeuxSessions.sql (une réplique seulement).
 --   7. Si la migration de la double authentification (`deux_facteurs_exiges`) est déjà en base, la policy restrictive
 --      `deux_facteurs` sur la table neuve, que le bloc DF de rls.sql exige d'une table créée après elle.
 --   8. La porte d'accès (`acces_avant_les_gardes`, en production depuis le 15/11/2026), posée en clair devant la garde de
@@ -336,12 +340,20 @@ revoke execute on function public.garder_exercices() from public, anon, authenti
 revoke execute on function public.verifier_la_suite_des_exercices() from public, anon, authenticated;
 
 -- Un dossier qui a déclaré ses exercices ne repasse pas en trésorerie (le modèle ne change déjà que sur un brouillon vide).
+-- Le verrou PARTAGÉ de la validation d'abord (prep-18#1, 01/01/2027) : une déclaration tient le verrou EXCLUSIF jusqu'à sa
+-- validation, et la bascule, qui tient déjà la ligne du dossier (la mise à jour la verrouille avant tout déclencheur BEFORE),
+-- l'attend, puis compte les exercices sur une lecture neuve ; une déclaration qui suit la bascule attend de même, puis lit
+-- la trésorerie et se refuse. Sans lui, la bascule ne voyait pas une déclaration en cours (ni l'inverse : la clé étrangère ne
+-- prend qu'un FOR KEY SHARE, qu'un FOR NO KEY UPDATE ne croise pas), et un dossier en trésorerie gardait un exercice — établi
+-- à deux sessions sur une copie de réplique à 352. L'ordre est celui de `garder_compte_du_dirigeant` sur la même table : la
+-- ligne du dossier, puis le verrou partagé.
 create function public.garder_l_engagement_des_exercices() returns trigger
 language plpgsql
 security definer
 set search_path = public
 as $$
 begin
+  perform pg_advisory_xact_lock_shared(public.cle_validation(new.id));
   if exists (select 1 from public.exercices e where e.dossier_id = new.id) then
     raise exception 'Le dossier a déclaré ses exercices : il reste en comptabilité d''engagement (en trésorerie, l''exercice est l''année civile, qui ne se déclare pas).'
       using errcode = '23514';
@@ -390,6 +402,11 @@ comment on function public.declarer_exercice(uuid, date, date, text, text, date)
 
 -- Changer la date de clôture (§ 3.6) : le DERNIER exercice déclaré, désigné par sa clôture LUE, devient une transition
 -- jusqu'à la nouvelle date ; les suivants se déclarent ensuite sur elle. La garde juge la transition et la suite.
+-- La ligne de l'exercice d'abord, puis le verrou de la validation (prep-18#2, 01/01/2027) : c'est l'ordre d'une mise à jour
+-- ou d'une suppression directe, que la policy ouvre au cabinet — l'exécuteur verrouille la ligne avant de tirer la garde,
+-- qui demande ensuite le verrou. Dans l'ordre inverse, les deux s'attendaient l'une l'autre, et l'une tombait en 40P01, sous
+-- le message anglais de PostgreSQL (établi à deux sessions sur une copie de réplique à 352). Les refus gardent leur ordre :
+-- la trésorerie, puis la clôture lue qui a changé (une ligne supprimée ou changée pendant l'attente ne se lit plus : 40001).
 create function public.changer_date_de_cloture(p_dossier_id uuid, p_fin_lue date, p_nouvelle_cloture date, p_decision text,
                                                p_decision_le date)
 returns uuid
@@ -410,6 +427,9 @@ begin
     raise exception 'Le changement de la date de clôture part mal formé : la clôture lue de l''exercice qu''il change, et la nouvelle.'
       using errcode = '22023';
   end if;
+  select e.id, e.debut into v_id, v_debut from public.exercices e
+   where e.dossier_id = p_dossier_id and e.fin = p_fin_lue
+     for update;
   perform pg_advisory_xact_lock(public.cle_validation(p_dossier_id));
   select d.mode_comptable into v_mode from public.dossiers d where d.id = p_dossier_id;
   if v_mode = 'tresorerie' then
@@ -421,9 +441,6 @@ begin
     raise exception 'Un dossier tenu en comptabilité de trésorerie (recettes encaissées, dépenses payées) suit l''année civile, du 1er janvier au 31 décembre : un exercice du % au % ne s''y déclare pas.',
       to_char(v_debut_civil, 'DD/MM/YYYY'), to_char(p_nouvelle_cloture, 'DD/MM/YYYY') using errcode = '23514';
   end if;
-  select e.id, e.debut into v_id, v_debut from public.exercices e
-   where e.dossier_id = p_dossier_id and e.fin = p_fin_lue
-     for update;
   if v_id is null then
     raise exception 'Les exercices du dossier ont changé depuis leur lecture : aucun ne se clôt plus le %. Relisez-les.',
       to_char(p_fin_lue, 'DD/MM/YYYY') using errcode = '40001';

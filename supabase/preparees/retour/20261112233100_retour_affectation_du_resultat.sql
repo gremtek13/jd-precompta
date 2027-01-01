@@ -3,7 +3,11 @@
 -- `ecritures_brouillon.affectation_id`, leurs contraintes, leurs déclencheurs et leurs huit fonctions, et retire du
 -- catalogue les six rôles de l'affectation. Ce qu'il rend : la base d'avant la migration.
 -- Il se refuse tant qu'une décision existe (même remplacée ou retirée : l'historique se garde) ou qu'un plan de dossier
--- règle l'un des six rôles : les relever (un SELECT) et décider avec le cabinet, puis le coller. Baisser
+-- règle l'un des six rôles : les relever (un SELECT) et décider avec le cabinet, puis le coller. Il se refuse aussi tant que
+-- le modèle de plan d'un cabinet porte l'un d'eux (prep-15#2, 01/01/2027) : tout enregistrement d'un modèle depuis le collage
+-- écrit chacun des rôles du catalogue, et une ligne du modèle ne se retire qu'avec son cabinet (sa garde, 42501) — le retrait
+-- des rôles tombait alors, à la dernière instruction, sur la clé étrangère du modèle (23503, en anglais) ; il ne sert donc
+-- qu'avant le premier enregistrement d'un modèle. Baisser
 -- `AFFECTATION_PREVUE` (src/lib/affectationDuResultat.ts) dans le même déploiement. Après AFF3, son retour d'abord.
 
 do $garde$
@@ -18,6 +22,10 @@ begin
   if exists (select 1 from public.plan_comptable_dossier p where p.role in ('reserve_legale', 'reserves_statutaires', 'autres_reserves',
                'report_a_nouveau_crediteur', 'report_a_nouveau_debiteur', 'dividendes_a_payer')) then
     raise exception 'retour_affectation_du_resultat : un plan de dossier règle un rôle de l''affectation ; le rendre au défaut d''abord.';
+  end if;
+  if exists (select 1 from public.plan_comptable_cabinet m where m.role in ('reserve_legale', 'reserves_statutaires', 'autres_reserves',
+               'report_a_nouveau_crediteur', 'report_a_nouveau_debiteur', 'dividendes_a_payer')) then
+    raise exception 'retour_affectation_du_resultat : le modèle de plan d''un cabinet porte un rôle de l''affectation (tout enregistrement du modèle depuis le collage les y écrit), et une ligne du modèle ne se retire qu''avec son cabinet ; rien n''est retiré.';
   end if;
 end
 $garde$;

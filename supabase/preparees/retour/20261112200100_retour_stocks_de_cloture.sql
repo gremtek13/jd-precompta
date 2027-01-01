@@ -5,7 +5,10 @@
 -- Avant de le coller : relever la table et les lignes qui la citent (deux SELECT), baisser `STOCKS_PREVUS`
 -- (src/lib/stocks.ts) dans le même déploiement. Il refuse de partir si un exercice VALIDÉ porte une écriture de stock (la
 -- validation l'a figée : la retirer changerait des comptes validés), ou si un dossier a réglé l'un des dix rôles dans son
--- plan (la ligne du plan citerait un rôle disparu).
+-- plan (la ligne du plan citerait un rôle disparu), ou si le modèle de plan d'un cabinet porte l'un d'eux (prep-14#2,
+-- 01/01/2027) : tout enregistrement d'un modèle depuis le collage écrit chacun des rôles du catalogue, et une ligne du modèle
+-- ne se retire qu'avec son cabinet (sa garde, 42501) — le retrait des rôles tombait alors, à la dernière instruction, sur la
+-- clé étrangère du modèle (23503, en anglais). Le retour ne sert donc qu'avant le premier enregistrement d'un modèle.
 
 do $garde$
 begin
@@ -19,6 +22,11 @@ begin
        'en_cours_biens', 'en_cours_services', 'stocks_produits', 'stocks_marchandises', 'variation_stocks_matieres',
        'variation_stocks_approvisionnements', 'variation_stocks_marchandises', 'production_stockee')) then
     raise exception 'retour_stocks_de_cloture : le plan d''un dossier règle un rôle des stocks — le retour ne part pas.';
+  end if;
+  if exists (select 1 from public.plan_comptable_cabinet m where m.role in ('stocks_matieres', 'stocks_autres_approvisionnements',
+       'en_cours_biens', 'en_cours_services', 'stocks_produits', 'stocks_marchandises', 'variation_stocks_matieres',
+       'variation_stocks_approvisionnements', 'variation_stocks_marchandises', 'production_stockee')) then
+    raise exception 'retour_stocks_de_cloture : le modèle de plan d''un cabinet porte un rôle des stocks (tout enregistrement du modèle depuis le collage les y écrit), et une ligne du modèle ne se retire qu''avec son cabinet — le retour ne part pas, rien n''est retiré.';
   end if;
 end
 $garde$;

@@ -125,6 +125,32 @@ describe('le drapeau et la migration préparée', () => {
       expect(texte, nom).not.toMatch(/and public\.admin_du_dossier\(d/)
     }
   })
+
+  // prep-18#1 et prep-18#2 (01/01/2027) : partout la ligne, puis le verrou de la validation — l'ordre d'une mise à jour ou d'une
+  // suppression directe, dont l'exécuteur verrouille la ligne avant de tirer la garde, qui prend le verrou. La bascule, qui tient
+  // la ligne du dossier, prend le verrou PARTAGÉ avant de juger les exercices : elle attend une déclaration en cours (et
+  // inversement). L'essai à deux sessions (supabase/essais/exercicesDuDossierADeuxSessions.sql, une réplique seulement) joue les
+  // courses, et ses mutations retirent ou déplacent ces lignes au caractère près : elles doivent y être telles quelles.
+  it('la bascule prend le verrou partagé avant son jugement ; le changement de clôture prend la ligne, puis le verrou', () => {
+    const garde = corps('garder_l_engagement_des_exercices')
+    const partage = garde.indexOf('\n  perform pg_advisory_xact_lock_shared(public.cle_validation(new.id));\n')
+    expect(partage).toBeGreaterThan(garde.indexOf('begin'))
+    expect(partage).toBeLessThan(garde.indexOf('if exists (select 1 from public.exercices e where e.dossier_id = new.id) then'))
+    const changer = corps('changer_date_de_cloture')
+    const paire = '\n  select e.id, e.debut into v_id, v_debut from public.exercices e\n   where e.dossier_id = p_dossier_id and e.fin = p_fin_lue\n'
+      + '     for update;\n  perform pg_advisory_xact_lock(public.cle_validation(p_dossier_id));\n'
+    const ligne = changer.indexOf(paire)
+    expect(ligne).toBeGreaterThan(changer.indexOf("using errcode = '22023'"))
+    expect(changer.match(/for update|pg_advisory_xact_lock/g)).toEqual(['for update', 'pg_advisory_xact_lock'])
+    // Les refus gardent leur ordre, sous le verrou : la trésorerie, la clôture lue qui n'est plus (40001), le dernier exercice.
+    const tresorerie = changer.indexOf("if v_mode = 'tresorerie' then")
+    expect(tresorerie).toBeGreaterThan(ligne + paire.length - 1)
+    expect(changer.indexOf('if v_id is null then')).toBeGreaterThan(tresorerie)
+    expect(changer.indexOf('e.debut > p_fin_lue')).toBeGreaterThan(changer.indexOf('if v_id is null then'))
+    const essai = readFileSync(new URL('supabase/essais/exercicesDuDossierADeuxSessions.sql', RACINE), 'utf8')
+    expect(essai).toContain("partage constant text := '  perform pg_advisory_xact_lock_shared(public.cle_validation(new.id));';")
+    expect(essai).toContain("verrou constant text := '  perform pg_advisory_xact_lock(public.cle_validation(p_dossier_id));';")
+  })
 })
 
 describe('les refus, aux mots du module et dans son ordre', () => {

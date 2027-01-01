@@ -218,6 +218,32 @@ describe('les dix rôles des stocks, jugés à part par planComptable.sql', () =
   })
 })
 
+// prep-14#2 (01/01/2027) : tout enregistrement du modèle de plan d'un cabinet (`regler_modele_du_cabinet`) écrit une ligne
+// pour chaque rôle du catalogue, et sa garde refuse d'en retirer une tant que le cabinet existe (42501). Une garde du retour
+// qui ne lisait que les plans des dossiers laissait partir le retour jusqu'à sa dernière instruction, où le retrait des dix
+// rôles tombait sur la clé étrangère du modèle (23503, en anglais, la réplique l'a montré) : elle les relève aussi, avant
+// tout retrait, sous une phrase qui dit que rien n'est retiré.
+describe('le retour : sa garde relève les plans des dossiers et le modèle d’un cabinet, avant tout retrait', () => {
+  const RETOUR = readFileSync(
+    new URL('../../supabase/preparees/retour/20261112200100_retour_stocks_de_cloture.sql', import.meta.url), 'utf8')
+  const garde = /^do \$garde\$\n[\s\S]*?\n\$garde\$;\n/m.exec(RETOUR)?.[0] ?? ''
+
+  it.each(['plan_comptable_dossier', 'plan_comptable_cabinet'])('%s : les dix rôles, sous un refus en français', (table) => {
+    const clause = new RegExp(`exists \\(select 1 from public\\.${table} (\\w+) where \\1\\.role in \\(([^)]*)\\)\\) then\\s+`
+      + `raise exception '((?:[^']|'')+)';`).exec(garde)
+    expect(clause, table).not.toBeNull()
+    expect([...clause![2].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort()).toEqual(ROLES_DES_STOCKS.map((r) => r.role).sort())
+    expect(clause![3]).toMatch(/^retour_stocks_de_cloture : le (plan d''un dossier|modèle de plan d''un cabinet) /)
+  })
+
+  it('le refus du modèle dit que rien n’est retiré ; la garde précède le premier retrait', () => {
+    expect(garde).toContain("le modèle de plan d''un cabinet porte un rôle des stocks (tout enregistrement du modèle depuis le collage les y écrit), et une ligne du modèle ne se retire qu''avec son cabinet — le retour ne part pas, rien n''est retiré.")
+    expect(RETOUR.indexOf(garde)).toBeGreaterThan(0)
+    expect(RETOUR.indexOf(garde) + garde.length).toBeLessThan(RETOUR.search(/^(drop|delete|alter) /m))
+    expect(RETOUR.trimEnd()).toMatch(/delete from public\.roles_comptables r where r\.role in \([^)]*\);$/)
+  })
+})
+
 // LES CINQ SOURCES NEUVES DU BROUILLON (INV2, LIA2, MCB5g, AFF2, et EL2 depuis le 17/11/2026) : chaque paire a UNE contrainte,
 // au même nom et au même texte dans les deux migrations de la paire, posée par la seconde à se coller ; chaque garde de tête
 // accepte les quatre autres colonnes, présentes ou non, et rien d'autre. Les cinq se collent ainsi dans n'importe quel ordre

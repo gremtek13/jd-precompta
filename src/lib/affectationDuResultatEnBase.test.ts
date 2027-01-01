@@ -197,4 +197,23 @@ describe('l’écriture, le catalogue, le retour', () => {
     const epinglee = /empreinte_roles_affectation constant text := '([0-9a-f]{32})'/.exec(ESSAI_DU_PLAN)?.[1]
     expect(createHash('md5').update(texte, 'utf8').digest('hex')).toBe(epinglee)
   })
+
+  // prep-15#2 (01/01/2027) : tout enregistrement du modèle de plan d'un cabinet écrit une ligne pour chaque rôle du catalogue,
+  // que sa garde ne laisse retirer qu'avec le cabinet (42501) ; la garde du retour, qui ne lisait que les plans des dossiers,
+  // laissait le retrait des six rôles tomber en dernier sur la clé étrangère du modèle (23503, en anglais, la réplique l'a
+  // montré). Elle relève aussi le modèle, avant tout retrait, sous une phrase qui dit que rien n'est retiré.
+  it('la garde du retour relève les plans des dossiers et le modèle d’un cabinet, les six rôles, avant tout retrait', () => {
+    const garde = /^do \$garde\$\n[\s\S]*?\n\$garde\$;\n/m.exec(RETOUR)?.[0] ?? ''
+    for (const table of ['plan_comptable_dossier', 'plan_comptable_cabinet']) {
+      const clause = new RegExp(`exists \\(select 1 from public\\.${table} (\\w+) where \\1\\.role in \\(([^)]*)\\)\\) then\\s+`
+        + `raise exception '((?:[^']|'')+)';`).exec(garde)
+      expect(clause, table).not.toBeNull()
+      expect([...clause![2].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort(), table)
+        .toEqual(ROLES_DE_L_AFFECTATION.map((r) => r.role).sort())
+      expect(clause![3], table).toMatch(/^retour_affectation_du_resultat : (un plan de dossier|le modèle de plan d''un cabinet) /)
+    }
+    expect(garde).toContain("le modèle de plan d''un cabinet porte un rôle de l''affectation (tout enregistrement du modèle depuis le collage les y écrit), et une ligne du modèle ne se retire qu''avec son cabinet ; rien n''est retiré.")
+    expect(RETOUR.indexOf(garde)).toBeGreaterThan(0)
+    expect(RETOUR.indexOf(garde) + garde.length).toBeLessThan(RETOUR.search(/^(drop|delete|alter) /m))
+  })
 })
