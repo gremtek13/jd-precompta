@@ -171,7 +171,7 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   ['src/lib/especesDuClientHorsDesReprises.ts', 4, VOIX_CLIENT],
   ['src/lib/especesSurUnePieceRegleeParLeReleve.ts', 5, VOIX_CLIENT],
   ['src/lib/estimation.ts', 3, VOIX_CLIENT],
-  ['src/lib/etatDuDossier.ts', 9, VOIX_CLIENT],
+  ['src/lib/etatDuDossier.ts', 11, VOIX_CLIENT],
   ['src/lib/factureAssuranceMaladieLecture.ts', 5, VOIX_CLIENT],
   ['src/lib/factureAssuranceMaladieVue.ts', 20, VOIX_CLIENT],
   ['src/lib/gesteDuClientCoupe.ts', 20, VOIX_CLIENT], // quatre de plus le 12/12/2026 (les deux phrases d'une coupure tranchée par la relecture) après six de plus le même jour : le brouillon, la facture et l'avoir de « Mes ventes › Factures »

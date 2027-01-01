@@ -28,6 +28,8 @@ const faux = vi.hoisted(() => ({
   parTable: {} as Record<string, unknown[]>,
   demandees: [] as string[],
   rpcs: [] as { nom: string; args: unknown }[],
+  // Ce que rend `phase_des_exercices`, lue par la carte « Ton dossier chez ton cabinet » : aucun exercice d'emblée.
+  phases: [] as unknown[],
   // Ce que rend `couverture_du_releve` : une valeur, ou un refus.
   couverture: { data: [] as unknown, error: null as { message: string } | null },
   // La réponse de la couverture attend que le test la libère : l'écran se regarde PENDANT la lecture.
@@ -63,7 +65,7 @@ vi.mock('../lib/supabase', () => ({
         // la couverture, pas de cette ligne (ClientHome.ecartees.test.tsx), et la couverture ne leur est pas rendue.
         if (nom === 'pieces_jointes_ecartees_du_client') return { data: [], error: null, count: null, status: 200, statusText: '' }
         // L'état du dossier chez le cabinet (étape C2, en production depuis le 07/11/2026), lu par sa carte : aucun exercice.
-        if (nom === 'phase_des_exercices') return { data: [], error: null, count: null, status: 200, statusText: '' }
+        if (nom === 'phase_des_exercices') return { data: faux.phases, error: null, count: null, status: 200, statusText: '' }
         await faux.porteCouverture
         return { ...faux.couverture, count: null, status: faux.couverture.error ? 400 : 200, statusText: '' }
       }
@@ -88,6 +90,7 @@ function poser(dossier: Record<string, unknown>) {
   }
   faux.demandees = []
   faux.rpcs = []
+  faux.phases = []
   faux.couverture = { data: ['2026-01-01', '2026-02-01'], error: null }
   faux.porteCouverture = null
 }
@@ -131,6 +134,24 @@ describe('ClientHome — la première année tenue du dossier affiché', () => {
     poser({ premiere_annee_tenue: 1999 })
     monter()
     expect(await screen.findByText('Relevés bancaires 2025')).toBeTruthy()
+  })
+
+  // etat-du-dossier#1 : la carte « Ton dossier chez ton cabinet » reçoit la même première année que les tuiles.
+  it('la carte de l’état du dossier suit la même première année : 2025 n’y est plus réclamé ; nulle, comme hier', async () => {
+    const phases = [
+      { annee: 2026, phase: 'pieces_attendues', valide_le: null, declaration_2035: false },
+      { annee: 2025, phase: 'pieces_attendues', valide_le: null, declaration_2035: false },
+    ]
+    poser({ premiere_annee_tenue: 2026 })
+    faux.phases = phases
+    const { unmount } = monter()
+    expect(await screen.findByText('Exercice 2026')).toBeTruthy()
+    expect(screen.queryByText('Ton cabinet attend encore tes pièces de 2025.')).toBeNull()
+    unmount()
+    poser({ premiere_annee_tenue: null })
+    faux.phases = phases
+    monter()
+    expect(await screen.findByText('Ton cabinet attend encore tes pièces de 2025.')).toBeTruthy()
   })
 
   it('la ligne gardée d’une autre société ne sert jamais : seule l’année du dossier affiché compte', async () => {

@@ -459,7 +459,7 @@ export default function ClientHome() {
           grille : elle n'attend pas le chargement des autres cartes. */}
       {banqueOuverte && (
         <div className="bento">
-          <SoldeAccueil key={dossierId} dossierId={dossierId} />
+          <SoldeAccueil key={dossierId} dossierId={dossierId} premiereAnneeTenue={premiereAnneeTenue} />
         </div>
       )}
 
@@ -725,7 +725,7 @@ export default function ClientHome() {
           {ventesOuvertes && (
             <LimiteDuChargement key={`ventes-${dossierId}`}>
               <Suspense fallback={<SqueletteDesVentesDeLAccueil />}>
-                <AccueilVentesClient dossierId={dossierId} />
+                <AccueilVentesClient dossierId={dossierId} premiereAnneeTenue={premiereAnneeTenue} />
               </Suspense>
             </LimiteDuChargement>
           )}
@@ -791,11 +791,11 @@ export default function ClientHome() {
               <DerniersEnvoisAccueil envois={depots.slice(0, NB_DERNIERS_DEPOTS)} />
             )}
           </Widget>
-          <CarteEtatDuDossier key={`etat-${dossierId}`} dossierId={dossierId} />
+          <CarteEtatDuDossier key={`etat-${dossierId}`} dossierId={dossierId} premiereAnneeTenue={premiereAnneeTenue} />
 
           {/* « Mes prochaines échéances » (ligne 51.5, étape C1) : sa propre lecture, à part de `load`, clée par société ; la
               carte lit elle-même la case « Banque » de la société affichée, pour ses montants seulement. */}
-          {dossierEntier && <EcheancierAccueil key={`echeancier-${dossierId}`} dossierId={dossierId} />}
+          {dossierEntier && <EcheancierAccueil key={`echeancier-${dossierId}`} dossierId={dossierId} premiereAnneeTenue={premiereAnneeTenue} />}
         </div>
       )}
       </>)}
