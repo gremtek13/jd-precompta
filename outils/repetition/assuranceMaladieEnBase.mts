@@ -890,8 +890,11 @@ console.log('\n══ H. LES CINQ CONTRÔLES (NOE6), CE QUE L’ASSURANCE MALADI
     const sansCredit = ctrl.paiementsSansCredit.map((p) => p.journee).filter(de26).sort()
     const libresALaMain = paiementsEnBase(S).filter((p) => !payesAssocies.has(p.id) && p.montant_centimes !== 0 && p.date_journee_comptable >= '2026-01-01').map((p) => p.date_journee_comptable).sort()
     console.log(`  paiements libres de 2026, à la main : ${libresALaMain.join(', ')} ; sans crédit dits : ${sansCredit.join(', ')}`)
-    attendu('H2. les paiements sans crédit : le 16/02 (l’écart), le 10/03 corrigé, le 13/04 (crédit écarté), le 16/06 (aucun crédit) — le 11/03 et le 02/06 ont un candidat',
-      JSON.stringify(sansCredit) === JSON.stringify(['2026-02-16', '2026-03-10', '2026-04-13', '2026-06-16']), `dits ${sansCredit.join(', ')}`)
+    // Le 13/04 ne se dit plus (28/12/2026, noemie-associations#1, lib/controlesAssuranceMaladie.ts) : le crédit du 14/04, écarté par
+    // « Ignorer », est « hors » de l'association, dans la fenêtre du paiement et au libellé de l'assurance maladie — il le verse
+    // peut-être ; le paiement n'est pas « qu'aucun crédit ne verse ». À la main, il reste libre (aucune association).
+    attendu('H2. les paiements sans crédit : le 16/02 (l’écart), le 10/03 corrigé, le 16/06 (aucun crédit) — le 11/03 et le 02/06 ont un candidat, le 13/04 son crédit écarté du 14/04',
+      JSON.stringify(sansCredit) === JSON.stringify(['2026-02-16', '2026-03-10', '2026-06-16']) && libresALaMain.includes('2026-04-13'), `dits ${sansCredit.join(', ')}`)
     attendu('H3. aucune association à revoir', ctrl.associationsARevoir.length === 0, JSON.stringify(ctrl.associationsARevoir))
     const ex = ctrl.exercicesEnEcart?.find((e) => e.annee === 2026) ?? null
     // La confrontation de 2026 à la main : les paiements des crédits associés classés en recette, contre ces crédits et les autres

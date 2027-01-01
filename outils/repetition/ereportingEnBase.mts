@@ -72,7 +72,7 @@ const D = uuid('003', 1)
 const SIRET = '73282932000074'
 
 // ── Le compte rendu ─────────────────────────────────────────────────────────────────────────────────────────────────────
-type Verdict = 'PASSE' | 'REFUSÉ, DIT' | 'ÉCRAN SEUL' | 'QUESTION' | 'DÉFAUT'
+type Verdict = 'PASSE' | 'DIT' | 'REFUSÉ, DIT' | 'ÉCRAN SEUL' | 'QUESTION' | 'DÉFAUT'
 const table: { cle: string; verdict: Verdict }[] = []
 const echecs: string[] = []
 function noter(cle: string, geste: string, verdict: Verdict, preuve: string) {
@@ -326,14 +326,19 @@ await declarer('paiements', 'paiements', '2027-09-01', { genre: 'initiale', ops:
     const couvrent = lignes[objet].filter((l) => l.periode.debut <= jour && l.periode.fin >= jour)
     if (couvrent.length === 0) fautes.push(`aucune période des ${objet} ne contient le ${jour} (périodes : ${lignes[objet].map((l) => `${l.periode.debut}…${l.periode.fin}`).join(', ')})`)
   }
-  const dite = lignes.ventes.some((l) => l.calcul.contenu != null && JSON.stringify(l.calcul.contenu).includes(F3))
+  const dansUnContenu = lignes.ventes.some((l) => l.calcul.contenu != null && JSON.stringify(l.calcul.contenu).includes(F3))
     || lignes.ventes.some((l) => l.calcul.refus.some((r) => r.sources?.some((s) => s.id === F3)))
-  if (!dite) fautes.push('la facture du 25/10 n’apparaît dans aucun contenu ni aucun refus de la fenêtre')
-  // Un choix écrit (ereportingEcran.test.ts, « avant le premier régime confirmé ») : une période n'est comptée que dans le régime
-  // de son premier jour, et les jours d'un bimestre commencé sous l'autre régime ne sont d'aucune liste. La vente n'est ni
-  // déclarable ni dite : une question au cabinet (EREP-COUV-Q1), pas un défaut que l'outil tranche.
-  noter('apres-le-changement', 'une vente du 25/10, après le régime « franchise » du 15/10', fautes.length === 0 ? 'PASSE' : 'QUESTION',
-    fautes.length === 0 ? 'dans une période de la fenêtre' : `${fautes.join(' ; ')} — EREP-COUV-Q1`)
+  // EREP-COUV-Q1 (A), réponse du cabinet du 27/12/2026 (lib/ereportingEcran.ts, `periodesDeLObjet`) : la période de la nouvelle
+  // fréquence qui contient le jour du changement est montrée, dite « À cheval, à trancher », sans aucun geste. La vente du 25/10 y
+  // tombe : c'est ce que l'écran doit dire, jamais un silence.
+  const couvrante = lignes.ventes.filter((l) => l.periode.debut <= '2027-10-25' && l.periode.fin >= '2027-10-25')
+  const aCheval = couvrante.filter((l) => l.resume.code === 'a_cheval')
+  const sansGeste = aCheval.length > 0 && aCheval.every((l) => offreDeDeclaration(l).genre === 'aucune')
+  if (!dansUnContenu && !sansGeste) fautes.push(`la facture du 25/10 n’apparaît dans aucun contenu ni aucun refus de la fenêtre, et aucune période à cheval sans geste ne la contient (${couvrante.map((l) => `${l.periode.debut}…${l.periode.fin} ${l.resume.code}`).join(', ') || 'aucune'})`)
+  noter('apres-le-changement', 'une vente du 25/10, après le régime « franchise » du 15/10', fautes.length > 0 ? 'DÉFAUT' : dansUnContenu ? 'PASSE' : 'DIT',
+    fautes.length > 0 ? `${fautes.join(' ; ')} — EREP-COUV-Q1 (A)`
+      : dansUnContenu ? 'dans une période de la fenêtre'
+        : `la période ${aCheval.map((l) => `${l.periode.debut}…${l.periode.fin}`).join(', ')} dite « ${aCheval[0].resume.libelle} », sans geste — EREP-COUV-Q1 (A)`)
 }
 
 // ── 8 ter. La pièce d'un achat déclaré, son montant changé ──────────────────────────────────────────────────────────────
