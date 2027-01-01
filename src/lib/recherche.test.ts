@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { correspondALaRecherche, normaliserPourRecherche } from './recherche'
+import { formatMoney } from './format'
 
 describe('normaliserPourRecherche', () => {
   it('retire les accents et la casse', () => {
@@ -35,6 +36,18 @@ describe('correspondALaRecherche', () => {
     expect(correspondALaRecherche(['Transmedical', 192], '192,00')).toBe(true)
     expect(correspondALaRecherche(['Transmedical', 192], '192.00')).toBe(true)
     expect(correspondALaRecherche(['Transmedical', 192], '193')).toBe(false)
+  })
+
+  // recherche-tri#1 : le montant collé tel que l'écran l'affiche (formatMoney : une espace insécable étroite, puis « € »).
+  it('trouve un montant collé avec son symbole, tel que l’écran l’affiche', () => {
+    expect(correspondALaRecherche(['Transmedical', -192], formatMoney(192))).toBe(true)
+    expect(correspondALaRecherche(['Transmedical', -192], formatMoney(-192))).toBe(true)
+    expect(correspondALaRecherche(['Transmedical', 192], '192,00 €')).toBe(true)
+    expect(correspondALaRecherche(['Transmedical', 192], '192,00€')).toBe(true)
+    expect(correspondALaRecherche(['Transmedical', 1234.5], formatMoney(1234.5))).toBe(true)
+    expect(correspondALaRecherche(['Transmedical', 192], '193,00 €')).toBe(false)
+    // Le symbole seul ne filtre rien, comme une saisie vide.
+    expect(correspondALaRecherche(['Transmedical', 192], '€')).toBe(true)
   })
 
   it('laisse tout passer quand la recherche est vide', () => {

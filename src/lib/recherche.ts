@@ -11,7 +11,8 @@
 //   - accents ignorés des deux côtés, parce qu'on ne tape pas les accents dans une barre de recherche ;
 //   - virgule décimale ramenée au point, pour que « 192,00 » et « 192.00 » trouvent le même montant
 //     (repris de la recherche de BanqueTab, qui gérait déjà ce cas) ;
-//   - plusieurs mots = tous doivent être présents, dans n'importe quel ordre et n'importe quel champ.
+//   - plusieurs mots = tous doivent être présents, dans n'importe quel ordre et n'importe quel champ ;
+//   - le symbole « € » d'un montant collé depuis l'écran ne compte pas.
 export function normaliserPourRecherche(texte: string): string {
   return texte
     .normalize('NFD')
@@ -32,7 +33,10 @@ export function correspondALaRecherche(
   champs: (string | number | null | undefined)[],
   recherche: string,
 ): boolean {
-  const termes = normaliserPourRecherche(recherche).split(/\s+/).filter(Boolean)
+  // Le symbole « € » se retire de chaque terme (recherche-tri#1, relecture du 01/01/2027) : un montant collé tel que l'écran
+  // l'affiche (`formatMoney`, « 192,00 € ») se comparait à « 192.00 », sans symbole, et son terme « € » ne se trouvait jamais
+  // — la liste disait « aucun résultat » en contenant la ligne. Un terme fait du seul symbole ne filtre donc plus rien.
+  const termes = normaliserPourRecherche(recherche).split(/\s+/).map((t) => t.replace(/€/g, '')).filter(Boolean)
   if (termes.length === 0) return true
 
   // Jointure par une espace : un terme ne contient jamais d'espace (on vient de découper dessus),
