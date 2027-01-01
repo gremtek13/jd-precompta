@@ -83,6 +83,18 @@ const REFUS_RANGES: PrepareeLue[] = LES_REFUS.map((s) => {
 const AVEC_LES_REFUS = [...PREPAREES, ...REFUS_RANGES]
 const RELEVE_DES_REFUS = dependances(AVEC_LES_REFUS).filter((d) => LES_REFUS.some((s) => s.no === d.a || s.no === d.b))
 
+// LA 322 (`pages_lues_a_la_reception`, EXTRACT-PAGES-Q1, appliquée par l'outil le 14/12/2026) : la préparée 67 pose sur son compteur une
+// colonne et `rendre_des_pages`, dont le corps le nomme. Son retour, resté sous supabase/preparees/retour/, se refuse tant que la 67 est
+// en base (prep-67#1, 01/01/2027) : la paire se relève sur le texte de l'export, comme celles des sorties et des refus, et le tableau la
+// déclare à la 67 (« suppose_en_production »), que la passe « rebours » du banc joue.
+const FICHIERS_DE_LA_322 = readdirSync(EXPORT).filter((n) => /^\d{14}_pages_lues_a_la_reception\.sql$/.test(n))
+const LA_322: PrepareeLue = {
+  no: '322', apres: [], retour: textePrepare('retour/20261214163500_retour_pages_lues_a_la_reception.sql'),
+  texte: FICHIERS_DE_LA_322.length === 1 ? readFileSync(EXPORT + FICHIERS_DE_LA_322[0], 'utf8') : '',
+}
+const AVEC_LA_322 = [...PREPAREES, LA_322]
+const DE_LA_322 = (d: Pick<Dependance, 'a' | 'b'>) => d.a === '322' || d.b === '322'
+
 /** Les dépendances que la garde du retour de A ne juge pas, chacune sa raison ; leur nombre est épinglé plus bas. */
 const EXCEPTIONS: Record<string, string> = {
   '16←17': 'INV3 ne lit INV4 — `provisions`, `provision_id`, `provision_cible_precedente` — que sous '
@@ -312,6 +324,30 @@ describe('les retours des préparées se jouent à rebours : chaque dépendance 
     const d73 = RELEVE.find((x) => cle(x) === '65←73')
     expect(d73?.forme).toBe('marqueurs')
     expect(d73?.citations.some((c) => c.startsWith('garde de tête → le corps de fonction public.garder_parts_professionnelles_des_biens()'))).toBe(true)
+  })
+
+  it('une migration de l’export que suppose une préparée : 322←67 relevée, gardée par la présence de ce que la 67 crée, déclarée au tableau', () => {
+    expect(FICHIERS_DE_LA_322).toHaveLength(1)
+    const releve = dependances(AVEC_LA_322).filter(DE_LA_322)
+    if (!TABLEAU.preparees.some((p) => p.no === '67')) {
+      // La 67 rangée dans l'export, la paire ne se relève plus ici : ce bloc se retire avec elle.
+      expect(releve).toEqual([])
+      return
+    }
+    expect(releve.map(cle)).toEqual(['322←67'])
+    expect(releve[0].forme).toBe('marqueurs')
+    expect(fautes(releve)).toEqual({})
+    // La présence de `rendre_des_pages` retirée de la garde, ou testée à l'envers : la dépendance n'est plus gardée.
+    const presence = "to_regprocedure('public.rendre_des_pages(uuid, date, integer, integer)') is not null"
+    expect(LA_322.retour.split(presence)).toHaveLength(2)
+    for (const faux of ['false', presence.replace('is not null', 'is null')]) {
+      expect(fautes(releveAvec('322', { retour: LA_322.retour.replace(presence, faux) }, AVEC_LA_322).filter(DE_LA_322)), faux)
+        .toEqual({ '322←67': ['public.rendre_des_pages(uuid,date,integer,integer)'] })
+    }
+    // Le tableau déclare la paire à la 67, la migration de l'export et son retour nommés.
+    expect(TABLEAU.preparees.find((p) => p.no === '67')?.suppose_en_production).toEqual([
+      { migration: FICHIERS_DE_LA_322[0], retour: '20261214163500_retour_pages_lues_a_la_reception.sql' },
+    ])
   })
 
   it('une signature se lit sous sa forme canonique, et ce qui ne se lit pas est une faute, jamais un silence', () => {

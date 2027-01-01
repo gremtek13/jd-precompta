@@ -21,6 +21,7 @@ interface Preparee {
   retour_en_deux_temps?: boolean
   ecarts_voulus?: string[]
   drapeaux_au_rangement?: string[]
+  suppose_en_production?: { migration: string; retour: string }[]
 }
 interface Tableau {
   communs: string[]
@@ -292,6 +293,29 @@ describe('le tableau du banc des migrations préparées', () => {
     for (const f of ['exiger_deux_facteurs', 'lever_deux_facteurs', 'retirer_second_facteur']) {
       expect(preparees, f).toContain(`create function public.${f}(p_compte uuid)`)
     }
+  })
+
+  it('déclare les migrations de l’export qu’une préparée suppose, chacune avec son retour resté sous retour/, que « rebours » joue', () => {
+    // 01/01/2027 : 322 sous la 67 (prep-67#1 : une colonne et une fonction sur son compteur), 249 sous la 71 (prep-71#1 : la liste
+    // des raisons qu'elle remplace). Une préparée rangée dans l'export quitte le tableau avec sa déclaration.
+    const attendues: Record<string, string> = { '67': '20261214161447', '71': '20261121195200' }
+    for (const [no, version] of Object.entries(attendues)) {
+      if (parNo.has(no)) expect(parNo.get(no)!.suppose_en_production?.map((m) => m.migration.slice(0, 14)), no).toEqual([version])
+    }
+    for (const p of tableau.preparees) {
+      for (const m of p.suppose_en_production ?? []) {
+        expect(p.statut, p.fichier).toBe('a_repeter')
+        expect(existsSync(new URL(`supabase/schema/${m.migration}`, RACINE)), m.migration).toBe(true)
+        expect(existsSync(new URL(`supabase/preparees/retour/${m.retour}`, RACINE)), m.retour).toBe(true)
+        expect(m.retour.slice(15), m.retour).toBe(`retour_${m.migration.slice(15)}`)
+        expect(m.migration.slice(0, 14) < p.fichier.slice(0, 14), `${p.fichier} après ${m.migration}`).toBe(true)
+        expect(fichiersPrepares, m.migration).not.toContain(m.migration)
+      }
+    }
+    const banc = lire('outils/preparees/banc.py')
+    expect(banc).toContain("p.get('suppose_en_production', [])")
+    expect(banc).toContain("banc.a_rebours_en_production(mig, sup)")
+    expect(lire('outils/preparees/README.md')).toContain('« suppose_en_production »')
   })
 
   it('coupe un retour en deux temps là où il le dit, et pose le talon pour C7 seule', () => {

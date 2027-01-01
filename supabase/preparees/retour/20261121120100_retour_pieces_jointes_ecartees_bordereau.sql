@@ -3,11 +3,20 @@
 -- ce que l'outil d'application retient. Il rend la liste des quatre raisons d'avant. receive-email se redéploie AVANT lui, sa
 -- constante `BORDEREAUX_ECARTES_A_LA_RECEPTION` baissée.
 --
--- La garde : une ligne `bordereau` ne se supprime jamais ici ; tant qu'il en existe, rien n'est retiré, et leur nombre est dit.
+-- La garde : d'abord la liste des cinq raisons que pose 249, exactement. La préparée 71 (`pieces_jointes_ecartees_numero_de_securite_sociale`,
+-- PATIENT-DOC-Q1) la remplace par six : en base, elle se retire d'abord par son propre retour, sans quoi celui-ci effacerait sa raison
+-- sans un mot, et receive-email ne consignerait plus la pièce jointe qui la porte (prep-71#1, 01/01/2027). Puis une ligne
+-- `bordereau` ne se supprime jamais ici ; tant qu'il en existe, rien n'est retiré, et leur nombre est dit.
 do $garde$
 declare
   n bigint;
+  liste text;
 begin
+  select pg_get_constraintdef(k.oid) into liste from pg_constraint k
+   where k.conrelid = 'public.pieces_jointes_ecartees'::regclass and k.conname = 'pieces_jointes_ecartees_raison';
+  if liste is distinct from 'CHECK ((raison = ANY (ARRAY[''format''::text, ''taille''::text, ''depot''::text, ''vide''::text, ''bordereau''::text])))' then
+    raise exception 'Retour de BOR6 : la liste des raisons n''est pas celle que pose 249 ; si la préparée 71 (pieces_jointes_ecartees_numero_de_securite_sociale) est en base, son retour d''abord : rien n''est retiré.';
+  end if;
   select count(*) into n from public.pieces_jointes_ecartees where raison = 'bordereau';
   if n > 0 then
     raise exception 'Retour de BOR6 : % pièce(s) jointe(s) écartée(s) sous la raison « bordereau » : rien n''est retiré.', n;

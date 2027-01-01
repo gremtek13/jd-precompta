@@ -6,8 +6,8 @@
 -- src/lib/pagesRenduesAuRefusDEmblee.ts) et extract-piece redéployée — devant une extract-piece levée, chaque refus d'emblée
 -- appellerait une fonction absente, que le journal dirait, la réservation gardée : le côté fermé, rien d'autre ne casse. Ce qu'il
 -- détruit : les pages rendues de chaque jour (le compte des refus d'emblée, à confronter à la facturation d'AWS : le relever
--- avant, s'il sert). Aucune autre donnée d'un dossier. Il se colle AVANT le retour de 322, qui ne connaît pas `rendre_des_pages`.
--- La migration se réapplique ensuite telle quelle.
+-- avant, s'il sert). Aucune autre donnée d'un dossier. Il se colle AVANT le retour de 322, qui se refuse tant que `rendre_des_pages`
+-- ou la colonne `pages_rendues` est en base. La migration se réapplique ensuite telle quelle.
 
 do $garde$
 begin

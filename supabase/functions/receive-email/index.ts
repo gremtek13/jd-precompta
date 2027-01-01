@@ -1974,7 +1974,8 @@ export async function lireLeTexteDUnPdf(
 //
 // LEVÉE le 22/11/2026, après l'essai d'un vrai bordereau par le cabinet (BOR6R-Q1). La baisser rend la réception d'avant : tout
 // PDF déposé sans lecture de son texte (l'état baissé reste éprouvé par bordereauxALaReceptionHttp.test.ts). Elle se baisse
-// AVANT tout retour de la migration (supabase/preparees/retour/…_retour_pieces_jointes_ecartees_bordereau.sql).
+// AVANT tout retour de la migration (supabase/preparees/retour/…_retour_pieces_jointes_ecartees_bordereau.sql) ; la préparée 71
+// en base, ce retour vient après le sien, et se refuse tant que la liste des raisons porte la sixième (prep-71#1).
 const BORDEREAUX_ECARTES_A_LA_RECEPTION = true
 
 // LE DOCUMENT QUI PORTE UN NUMÉRO DE SÉCURITÉ SOCIALE, ÉCARTÉ À LA RÉCEPTION (PATIENT-DOC-Q1 (A), préparé le 24/12/2026) : une

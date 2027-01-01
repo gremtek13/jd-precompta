@@ -10,7 +10,9 @@
 --      (`pieces_jointes_ecartees_octets`), un poids inconnu aussi (`pieces_jointes_ecartees_poids_connu`), et une raison voisine
 --      se refuse encore (`pieces_jointes_ecartees_raison`), chacun en 23514.
 --   3. La lecture du client (`pieces_jointes_ecartees_du_client`), au cabinet du dossier : la raison rendue telle quelle, avec son
---      jour et son poids, et rien d'autre.
+--      jour et son poids, et rien d'autre. Seule la ligne de l'essai se juge : la liste lue avant elle, puis après, et leur
+--      différence en multiensemble — une pièce jointe réelle du dossier d'essai, reçue dans les 90 jours sous la même raison, même
+--      du même jour et du même poids, reste hors du verdict et n'est pas rendue (prep-71#2, 01/01/2027).
 --   4. Rien n'est resté.
 do $essai$
 declare
@@ -19,7 +21,8 @@ declare
   -- Des empreintes qu'aucune réception ne porte : 64 chiffres hexadécimaux, fixes.
   e1 constant text := repeat('5e', 32);
   e2 constant text := repeat('6e', 32);
-  v_a text; v_b text; v_c text; v_e text;
+  v_a text; v_b text; v_c text; v_d text; v_e text;
+  v_avant jsonb; v_apres jsonb;
   verdicts jsonb := '[]'::jsonb;
 begin
   -- EN ATTENTE sur la seule liste des cinq raisons de 249 : toute autre liste (une raison mal écrite, une de plus) se juge, et faute.
@@ -90,26 +93,37 @@ begin
     'ok', v_e is null and v_a = '1 numero_de_securite_sociale:4120' and v_b = '23514:octets 23514:poids_connu 23514:raison',
     'observe', concat_ws(' | ', coalesce(v_a, 'nul'), coalesce(v_b, 'nul'), coalesce(v_e, '-')));
 
-  -- 3. La lecture du client, au cabinet du dossier : la raison telle quelle.
+  -- 3. La lecture du client, au cabinet du dossier : la raison telle quelle. La liste lue avant la ligne de l'essai, puis après : ce
+  -- qui s'y ajoute (en multiensemble) est cette ligne seule, et rien ne s'y perd.
   v_e := null;
   begin
+    set local role authenticated;
+    perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
+    v_avant := public.pieces_jointes_ecartees_du_client(dossier_du_client);
+    reset role;
     insert into pieces_jointes_ecartees (dossier_id, raison, octets, empreinte)
       values (dossier_du_client, 'numero_de_securite_sociale', 4120, e1);
     set local role authenticated;
-    perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
-    select string_agg((select string_agg(k, ',' order by k) from jsonb_object_keys(x) k) || ' ' || (x ->> 'raison') || ' '
-                      || (x ->> 'octets') || ' ' || ((x ->> 'jour') = ((now() at time zone 'Europe/Paris')::date)::text)::text, ';')
+    v_apres := public.pieces_jointes_ecartees_du_client(dossier_du_client);
+    select string_agg((select string_agg(k, ',' order by k) from jsonb_object_keys(d.x) k) || ' ' || coalesce(d.x ->> 'raison', 'nul')
+                      || ' ' || coalesce(d.x ->> 'octets', 'nul') || ' '
+                      || coalesce(((d.x ->> 'jour') = ((now() at time zone 'Europe/Paris')::date)::text)::text, 'nul'), ';')
       into v_c
-      from jsonb_array_elements(public.pieces_jointes_ecartees_du_client(dossier_du_client)) x
-     where x ->> 'raison' = 'numero_de_securite_sociale';
+      from (select x from jsonb_array_elements(v_apres) x
+            except all
+            select x from jsonb_array_elements(v_avant) x) d;
+    select count(*)::text into v_d
+      from (select x from jsonb_array_elements(v_avant) x
+            except all
+            select x from jsonb_array_elements(v_apres) x) d;
     raise exception 'ANNULATION_ETAPE';
   exception when others then
     if sqlerrm <> 'ANNULATION_ETAPE' then v_e := sqlstate || ' ' || sqlerrm; end if;
   end;
   reset role;
   verdicts := verdicts || jsonb_build_object('rang', 3, 'etape', '3. la lecture du client, au cabinet du dossier : la raison rendue telle quelle, son jour de Paris et son poids, et rien d''autre',
-    'ok', v_e is null and v_c = 'jour,octets,raison numero_de_securite_sociale 4120 true',
-    'observe', concat_ws(' | ', coalesce(v_c, 'nul'), coalesce(v_e, '-')));
+    'ok', v_e is null and v_c = 'jour,octets,raison numero_de_securite_sociale 4120 true' and v_d = '0',
+    'observe', concat_ws(' | ', coalesce(v_c, 'nul'), coalesce(v_d, 'nul'), coalesce(v_e, '-')));
 
   -- 4. Rien n'est resté.
   verdicts := verdicts || jsonb_build_object('rang', 4, 'etape', '4. rien n''est resté des sous-transactions',

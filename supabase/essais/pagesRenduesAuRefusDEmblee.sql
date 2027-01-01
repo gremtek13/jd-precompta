@@ -2,13 +2,17 @@
 -- supabase/preparees/20261220151700_pages_rendues_au_refus_d_emblee.sql). À REJOUER après la migration, en production comme sur une
 -- réplique : chaque écriture est annulée par sa sous-transaction, et rien ne se rend qui dépende d'une ligne hors du dossier d'essai
 -- (`ac538d93…`, celui du client d'essai). Avant la migration, une ligne « EN ATTENTE ». Un verdict nul est une faute.
+-- Les jours passés gardent leur compteur (rien ne les purge : une pièce jointe lue un autre jour laisse le sien). L'essai ne touche
+-- que la ligne du jour même, et ne sonde « un autre jour » que sur le premier jour passé d'abord vérifié libre et sur le lendemain,
+-- qu'aucune ligne ne peut porter : la garde pose le jour de la base à la naissance d'une ligne et ne le laisse jamais changer
+-- (prep-67#2, 01/01/2027 ; rejoué deux fois de suite, et sous l'horloge du lendemain, un compteur de la veille en base).
 --   1. Le catalogue : la colonne `pages_rendues`, entière, jamais nulle, nulle à la naissance, sous sa contrainte ; aucun droit des
 --      rôles de l'API ni de PUBLIC sur la table ; `rendre_des_pages` aux droits de l'appelant, son chemin fixé, au rôle du service
 --      seul ; la garde, seule, avant les trois écritures.
 --   2. L'anonyme, un compte rattaché à rien et le client n'exécutent pas `rendre_des_pages` (42501).
 --   3. Sous le rôle du service, au plafond de 5 000 pages rendues : deux PDF réservés (la ligne née sans page rendue) ; le premier
---      rendu (vrai), le second gardé (faux : il passerait le plafond), une image rendue (vrai) ; rien à rendre un autre jour ni pour
---      un autre dossier (faux) ; le compte et les pages rendues relus (2 999 et 3 001) ; un dossier, un jour, un réservé et un
+--      rendu (vrai), le second gardé (faux : il passerait le plafond), une image rendue (vrai) ; rien à rendre un autre jour (un
+--      jour passé libre, le lendemain) ni pour un autre dossier (faux) ; le compte et les pages rendues relus (2 999 et 3 001) ; un dossier, un jour, un réservé et un
 --      plafond hors de leurs bornes refusés (22023) ; le règlement de 322 intact, les pages rendues inchangées.
 --   4. Sa garde : une ligne qui naît avec une page rendue (23514) ; des pages rendues qui baissent, qui avancent de plus d'une
 --      réservation, qui avancent sans que le compte baisse d'autant, ou qui deviennent nulles (42501) ; celles qui avancent d'une
@@ -21,6 +25,7 @@ declare
   inconnu constant uuid := gen_random_uuid();
   v_jour constant date := (now() at time zone 'Europe/Paris')::date;
   v_a text; v_b text; v_c text; v_d text; v_e text; v_f text; v_g text;
+  v_libre date;
   verdicts jsonb := '[]'::jsonb;
 begin
   if to_regprocedure('public.rendre_des_pages(uuid, date, integer, integer)') is null then
@@ -35,6 +40,14 @@ begin
   if exists (select 1 from pages_du_jour p where p.dossier_id = dossier_du_client and p.jour = v_jour) then
     raise exception 'ESSAI_IMPOSSIBLE : le dossier d''essai a déjà un compteur des pages aujourd''hui (rejouer demain)';
   end if;
+  if exists (select 1 from pages_du_jour p where p.dossier_id = dossier_du_client and p.jour > v_jour) then
+    raise exception 'ESSAI_IMPOSSIBLE : le dossier d''essai porte un compteur des pages d''un jour à venir, qu''aucune réservation ne pose';
+  end if;
+  -- Le jour passé où l'étape 3 sonde « un autre jour » : le premier qui ne porte aucun compteur.
+  v_libre := v_jour - 1;
+  while exists (select 1 from pages_du_jour p where p.dossier_id = dossier_du_client and p.jour = v_libre) loop
+    v_libre := v_libre - 1;
+  end loop;
 
   -- 1. Le catalogue.
   verdicts := verdicts || jsonb_build_object('rang', 1, 'etape', '1. la colonne pages_rendues entière, jamais nulle, nulle à la naissance, sous sa contrainte ; aucun droit des rôles de l''API ni de PUBLIC sur la table ; rendre_des_pages aux droits de l''appelant, son chemin fixé, au rôle du service seul ; une seule garde',
@@ -96,7 +109,8 @@ begin
                      rendre_des_pages(dossier_du_client, v_jour, 3000, 5000)::text,
                      rendre_des_pages(dossier_du_client, v_jour, 3000, 5000)::text,
                      rendre_des_pages(dossier_du_client, v_jour, 1, 5000)::text,
-                     rendre_des_pages(dossier_du_client, v_jour - 1, 1, 5000)::text,
+                     rendre_des_pages(dossier_du_client, v_libre, 1, 5000)::text,
+                     rendre_des_pages(dossier_du_client, v_jour + 1, 1, 5000)::text,
                      rendre_des_pages(inconnu, v_jour, 1, 5000)::text);
     select p.pages::text || ' ' || p.pages_rendues::text into v_b
       from pages_du_jour p where p.dossier_id = dossier_du_client and p.jour = v_jour;
@@ -116,19 +130,19 @@ begin
       v_d := 'INSÉRÉ';
     exception when others then v_d := sqlstate;
     end;
-    begin update pages_du_jour set pages_rendues = pages_rendues - 1 where dossier_id = dossier_du_client; v_d := v_d || ' BAISSÉ';
+    begin update pages_du_jour set pages_rendues = pages_rendues - 1 where dossier_id = dossier_du_client and jour = v_jour; v_d := v_d || ' BAISSÉ';
     exception when others then v_d := v_d || ' ' || sqlstate; end;
-    begin update pages_du_jour set pages_rendues = pages_rendues + 3001, pages = greatest(pages - 3001, 0) where dossier_id = dossier_du_client;
+    begin update pages_du_jour set pages_rendues = pages_rendues + 3001, pages = greatest(pages - 3001, 0) where dossier_id = dossier_du_client and jour = v_jour;
       v_d := v_d || ' BONDI';
     exception when others then v_d := v_d || ' ' || sqlstate; end;
-    begin update pages_du_jour set pages_rendues = pages_rendues + 1 where dossier_id = dossier_du_client; v_d := v_d || ' SANS RETRAIT';
+    begin update pages_du_jour set pages_rendues = pages_rendues + 1 where dossier_id = dossier_du_client and jour = v_jour; v_d := v_d || ' SANS RETRAIT';
     exception when others then v_d := v_d || ' ' || sqlstate; end;
-    begin update pages_du_jour set pages_rendues = pages_rendues + 1, pages = pages + 1 where dossier_id = dossier_du_client;
+    begin update pages_du_jour set pages_rendues = pages_rendues + 1, pages = pages + 1 where dossier_id = dossier_du_client and jour = v_jour;
       v_d := v_d || ' EN AVANÇANT';
     exception when others then v_d := v_d || ' ' || sqlstate; end;
-    begin update pages_du_jour set pages_rendues = null where dossier_id = dossier_du_client; v_d := v_d || ' NULLES';
+    begin update pages_du_jour set pages_rendues = null where dossier_id = dossier_du_client and jour = v_jour; v_d := v_d || ' NULLES';
     exception when others then v_d := v_d || ' ' || sqlstate; end;
-    begin update pages_du_jour set pages_rendues = pages_rendues + 1, pages = greatest(pages - 1, 0) where dossier_id = dossier_du_client;
+    begin update pages_du_jour set pages_rendues = pages_rendues + 1, pages = greatest(pages - 1, 0) where dossier_id = dossier_du_client and jour = v_jour;
       v_d := v_d || ' RENDU ' || (select p.pages::text || ' ' || p.pages_rendues::text from pages_du_jour p
                                    where p.dossier_id = dossier_du_client and p.jour = v_jour);
     exception when others then v_d := v_d || ' ' || sqlstate; end;
@@ -139,7 +153,7 @@ begin
   end;
   reset role;
   verdicts := verdicts || jsonb_build_object('rang', 3, 'etape', '3. au plafond de 5 000 pages rendues : la ligne née sans page rendue ; le premier PDF rendu, le second gardé, une image rendue ; rien à rendre un autre jour ni pour un autre dossier ; 2 999 pages au compte, 3 001 rendues ; un dossier, un jour, un réservé et un plafond hors bornes refusés (22023) ; le règlement de 322 intact',
-    'ok', v_e is null and v_g = 'true 0' and v_a = 'true,true,false,true,false,false' and v_b = '2999 3001'
+    'ok', v_e is null and v_g = 'true 0' and v_a = 'true,true,false,true,false,false,false' and v_b = '2999 3001'
       and v_c = '22023 22023 22023 22023 22023 22023' and v_f = 'true 1 3001',
     'observe', concat_ws(' | ', coalesce(v_g, 'nul'), coalesce(v_a, 'nul'), coalesce(v_b, 'nul'), coalesce(v_c, 'nul'),
                          coalesce(v_f, 'nul'), coalesce(v_e, '-')));
@@ -148,7 +162,8 @@ begin
 
   -- 5. Rien n'est resté.
   verdicts := verdicts || jsonb_build_object('rang', 5, 'etape', '5. rien n''est resté des sous-transactions : ni compteur, ni garde suspendue',
-    'ok', not exists (select 1 from pages_du_jour p where p.dossier_id in (dossier_du_client, inconnu))
+    'ok', not exists (select 1 from pages_du_jour p
+                       where (p.dossier_id = dossier_du_client and p.jour in (v_jour, v_libre)) or p.dossier_id = inconnu)
       and (select t.tgenabled from pg_trigger t where t.tgrelid = 'public.pages_du_jour'::regclass
             and t.tgname = 'pages_du_jour_garde') = 'O',
     'observe', 'relu');

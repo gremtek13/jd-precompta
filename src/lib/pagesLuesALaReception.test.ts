@@ -4,6 +4,7 @@ import {
   BORNE_DU_PLAFOND_DES_PAGES, CODE_DU_PLAFOND_DES_PAGES, EN_TETE_DU_DOSSIER_DE_LA_RECEPTION, FONCTIONS_DES_PAGES, PAGES_AU_PIRE_D_UN_PDF,
   PAGES_AU_PIRE_D_UNE_IMAGE, PAGES_LUES_A_LA_RECEPTION_EN_BASE, PLAFOND_DES_PAGES_PAR_JOUR, TABLE_DES_PAGES_DU_JOUR,
 } from './pagesLuesALaReception'
+import { COLONNE_DES_PAGES_RENDUES, FONCTION_DES_PAGES_RENDUES } from './pagesRenduesAuRefusDEmblee'
 
 // LE MODULE D'EXTRACT-PAGES-Q1, CONFRONTÉ À SA MIGRATION (la préparée 53, en production depuis le 14/12/2026, 322, rangée dans
 // l'export), À SON RETOUR, À SES ESSAIS ET AUX CONSTANTES D'EXTRACT-PIECE ET DE RECEIVE-EMAIL. Les essais de la base
@@ -73,6 +74,20 @@ describe('le module redit la migration', () => {
     expect(RETOUR).toContain(`drop table public.${TABLE_DES_PAGES_DU_JOUR};`)
     for (const f of Object.values(FONCTIONS_DES_PAGES)) expect(RETOUR).toMatch(new RegExp(`drop function public\\.${f}\\(`, 'i'))
     expect(RETOUR).toContain('drop function public.garder_pages_du_jour();')
+  })
+
+  it('le retour se refuse tant que la préparée 67 est en base : sa fonction ou sa colonne sur le compteur (prep-67#1)', () => {
+    // Le corps de `rendre_des_pages` nomme le compteur sans que le catalogue l'y lie : joué sous la 67, le retour emporterait la
+    // colonne des pages rendues et laisserait la fonction orpheline, que ni la 67 ni son retour ne reprendraient. Sa garde de tête
+    // le refuse avant tout retrait (le banc le rejoue : « suppose_en_production » de la 67) ; sa garde de fin compte la fonction.
+    const garde = RETOUR.slice(RETOUR.indexOf('do $garde$'), RETOUR.indexOf('$garde$;'))
+    expect(RETOUR.indexOf('do $garde$')).toBeGreaterThan(0)
+    expect(RETOUR.indexOf('do $garde$')).toBeLessThan(RETOUR.indexOf('\ndrop '))
+    expect(garde).toContain(`if to_regprocedure('public.${FONCTION_DES_PAGES_RENDUES}(uuid, date, integer, integer)') is not null\n`
+      + `     or exists (select 1 from pg_attribute a where a.attrelid = 'public.${TABLE_DES_PAGES_DU_JOUR}'::regclass and a.attname = '${COLONNE_DES_PAGES_RENDUES}'\n`
+      + `                 and not a.attisdropped) then\n`
+      + `    raise exception 'Le retour de pages_lues_a_la_reception ne se joue pas : la préparée 67 (pages_rendues_au_refus_d_emblee) est en base ; jouer d''abord son retour.';`)
+    expect(RETOUR).toContain(`p.proname in ('reserver_des_pages', 'regler_des_pages', 'garder_pages_du_jour', '${FONCTION_DES_PAGES_RENDUES}')`)
   })
 
   it('les essais l’attendent : l’essai et le bloc PJ de rls.sql EN ATTENTE sans elle, HR5 le met à part, le contrôle 141 compte sa garde', () => {

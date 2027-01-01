@@ -16,7 +16,11 @@ identifiant : la réplique les porte, le banc ne les lit qu'à travers les essai
   **rebours** (06/12/2026) : chaque dépendance déclarée (A dans « apres » de B), sur une base neuve — A, B et ce que B
   suppose en base, le retour de A se refuse par sa garde de tête (P0001), puis les retours à rebours jusqu'à celui de A
   rendent la signature d'avant A ; `src/lib/retoursDesPreparees.test.ts` exige cette garde du texte seul, et que « apres »
-  dise exactement les dépendances qu'il relève. **tous** (25/12/2026) : chaque essai de `supabase/essais/` (248), sur une
+  dise exactement les dépendances qu'il relève. Elle joue aussi (01/01/2027) chaque migration M de l'export qu'une préparée B
+  suppose, son retour resté sous `supabase/preparees/retour/` (« suppose_en_production » de B : 322 sous la 67, 249 sous la
+  71) : B en base, le retour de M se refuse par sa garde de tête (P0001) ; les retours de B et de ce qu'elle suppose, puis
+  celui de M, passent ; M réappliquée rend la signature de départ.
+  **tous** (25/12/2026) : chaque essai de `supabase/essais/` (248), sur une
   base neuve copiée de l'état de la passe, trois à la fois (`--travailleurs`, 1 à 3) — d'abord la base telle que la réplique
   porte la production (« avant »), puis la chaîne entière appliquée (« apres ») —, chacun sous son semis et dans sa
   transaction, `rls.sql` sous son juge ; chaque essai juste, en faute ou impossible (« ESSAI_IMPOSSIBLE »), confronté au

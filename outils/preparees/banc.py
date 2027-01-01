@@ -14,7 +14,10 @@ Le tableau (ordre, dépendances, essais, statut de chaque préparée) vit dans t
   rebours [no…] chaque dépendance déclarée (A dans « apres » de B ; celles qui touchent les numéros donnés), sur une base
                 neuve : A, B et ce que B suppose en base, le retour de A se refuse par sa garde de tête (P0001) ; puis les
                 retours à rebours jusqu'à celui de A rendent la signature étendue d'avant A (retoursDesPreparees.test.ts
-                exige la garde du texte seul, ce banc la joue).
+                exige la garde du texte seul, ce banc la joue). Et chaque migration M de l'export que B suppose, son retour
+                resté sous retour/ (« suppose_en_production » de B, 01/01/2027) : B et ce qu'elle suppose en base, le retour
+                de M se refuse (P0001) ; les retours à rebours, puis celui de M, passent ; M réappliquée rend la signature
+                étendue de départ.
   tous          tous les essais de supabase/essais, chacun sur une base neuve (trois à la fois au plus, --travailleurs), copiée
                 de la base telle que la réplique porte la production (« avant »), puis de la même, la chaîne entière appliquée
                 (« apres ») ; chaque verdict (juste, en faute, impossible) confronté au nombre près à la liste fermée « tous »
@@ -46,6 +49,7 @@ from concurrent.futures import ThreadPoolExecutor
 ICI = os.path.dirname(os.path.abspath(__file__))
 RACINE = os.path.dirname(os.path.dirname(ICI))
 PREP = os.path.join(RACINE, 'supabase', 'preparees')
+SCHEMA = os.path.join(RACINE, 'supabase', 'schema')
 ESSAIS = os.path.join(RACINE, 'supabase', 'essais')
 TABLEAU = json.load(open(os.path.join(ICI, 'tableau.json'), encoding='utf-8'))
 PAR_NO = {p['no']: p for p in TABLEAU['preparees']}
@@ -472,6 +476,52 @@ class Banc:
             self.supprimer_base(base)
 
 
+    def a_rebours_en_production(self, m, b):
+        """M, une migration de l'export (la réplique la porte), et B qui la suppose : B et ce qu'elle suppose en base, le retour
+        de M, resté sous retour/, se refuse par sa garde de tête (P0001), rien de défait ; les retours de B et de ce qu'elle
+        suppose, à rebours, puis celui de M passent ; M réappliquée rend la signature de départ."""
+        base = PREFIXE + 'rp' + m['migration'][:14] + '_' + re.sub(r'\W', '', b)
+        res = {'etiquette': f"{m['migration'][:14]}<-{b}"}
+        jeu = fermeture(b) + [b]
+        retour_de_m = lire(os.path.join(PREP, 'retour', m['retour']))
+        self.creer_base(base)
+        try:
+            self.pre_requete_a_zero()
+            if any(PAR_NO[n].get('talon') for n in jeu):
+                self.talon(base)
+            avant = self.signature(base)
+            for n in jeu:
+                ok, err = self.appliquer(base, n)
+                if not ok:
+                    res['erreur'] = f'{n} ne s\'applique pas : {err}'
+                    return res
+            ok, err = self.appliquer_texte(base, retour_de_m, m['retour'][15:-4], verbeux=True)
+            res['refus'] = err
+            res['refuse_par_la_garde'] = (not ok) and 'P0001' in err
+            res['retours'] = []
+            for n in reversed(jeu):
+                ok, err = self.retour(base, n)
+                res['retours'].append([n, ok, err])
+                if not ok:
+                    return res
+            ok, err = self.appliquer_texte(base, retour_de_m, m['retour'][15:-4])
+            res['retours'].append([m['retour'][:14], ok, err])
+            if not ok:
+                return res
+            res['reapplique'], err = self.appliquer_texte(base, lire(os.path.join(SCHEMA, m['migration'])))
+            if not res['reapplique']:
+                res['erreur'] = f"{m['migration']} ne se réapplique pas : {err}"
+                return res
+            voulus = [v for n in jeu for v in PAR_NO[n].get('ecarts_voulus', [])]
+            ecarts = ecarts_de_signature(avant, self.signature(base), voulus)
+            res['signature_rendue'] = not ecarts
+            res['ecarts'] = ecarts[:8]
+            res['juste'] = res['refuse_par_la_garde'] and res['signature_rendue']
+            return res
+        finally:
+            self.pre_requete_a_zero()
+            self.supprimer_base(base)
+
     # ── La passe « tous » ────────────────────────────────────────────────────────────────────────────────────────────
     def tous(self, ordre):
         """Tous les essais de supabase/essais, chacun sur une base neuve, deux fois : copiés de la base telle que la réplique
@@ -753,6 +803,13 @@ def dependances_declarees(numeros):
             if not numeros or a in numeros or p['no'] in numeros]
 
 
+def dependances_en_production(numeros):
+    """Les couples (M, B) où B suppose M, une migration de l'export dont le retour est resté sous retour/ (« suppose_en_production »),
+    B à répéter ; ceux de B parmi `numeros` quand il y en a."""
+    return [(m, p['no']) for p in TABLEAU['preparees'] if p['statut'] == 'a_repeter'
+            for m in p.get('suppose_en_production', []) if not numeros or p['no'] in numeros]
+
+
 def ecarts_de_signature(avant, apres, voulus):
     """Les lignes de la signature étendue qui diffèrent, hors de celles dont le préfixe est un écart voulu."""
     la, lb = avant.splitlines(), apres.splitlines()
@@ -842,6 +899,8 @@ def main():
         if a.passe in ('rebours', 'tout'):
             for dep, sup in dependances_declarees(a.numeros):
                 banc.consigner('REBOURS', banc.a_rebours(dep, sup))
+            for mig, sup in dependances_en_production(a.numeros):
+                banc.consigner('REBOURS', banc.a_rebours_en_production(mig, sup))
         if a.passe == 'tous' or (a.passe == 'tout' and not a.numeros):
             banc.consigner('TOUS', banc.tous(TABLEAU['ordre_de_la_chaine']))
     except Arret as ex:

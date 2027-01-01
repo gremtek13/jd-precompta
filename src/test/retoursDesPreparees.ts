@@ -23,7 +23,11 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { instructions, type Morceau, morceaux } from './blocsSql'
 
-export interface PrepareeDuTableau { no: string; nom: string; fichier: string; retour: string; apres: string[]; statut: string }
+export interface PrepareeDuTableau {
+  no: string; nom: string; fichier: string; retour: string; apres: string[]; statut: string
+  /** Les migrations de l'export qu'elle suppose, dont le retour est resté sous supabase/preparees/retour/ (01/01/2027). */
+  suppose_en_production?: { migration: string; retour: string }[]
+}
 export interface TableauDuBanc { preparees: PrepareeDuTableau[]; ordre_de_la_chaine: string[] }
 
 /** Le tableau des préparées que rejoue le banc (outils/preparees/tableau.json), sa seule source. */

@@ -30,7 +30,9 @@
 -- L'ORDRE DE MISE EN PRODUCTION (le jour du oui) : cette migration d'abord ; puis la constante de receive-email levée, receive-email
 -- redéployée ; puis le drapeau de l'application (src/lib/numerosDeSecuriteSocialeDrapeau.ts) et la constante d'extract-piece levés
 -- dans un même commit, extract-piece redéployée depuis lui. Le retour, à rebours : le drapeau et extract-piece rebaissés et
--- redéployés, puis receive-email, puis le retour de cette migration, qui refuse tant qu'une ligne porte la raison.
+-- redéployés, puis receive-email, puis le retour de cette migration, qui refuse tant qu'une ligne porte la raison. Il se joue
+-- AVANT le retour de 249 (BOR6), qui se refuse tant qu'elle est en base : joué avant lui, ce dernier effacerait sa raison sans un
+-- mot (prep-71#1, 01/01/2027).
 
 -- LA GARDE DE TÊTE : la table et la liste des cinq raisons de 249 (BOR6), telles qu'elles sont en production le 24/12/2026 ; une
 -- seconde application se refuse.

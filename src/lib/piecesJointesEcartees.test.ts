@@ -37,6 +37,9 @@ const MIGRATION_BORDEREAU = readFileSync(new URL('../../supabase/schema/20261121
 // La sixième raison (PATIENT-DOC-Q1 (A)), préparée, pas appliquée : la préparée 71.
 const MIGRATION_NUMEROS = readFileSync(new URL('../../supabase/preparees/20261224120000_pieces_jointes_ecartees_numero_de_securite_sociale.sql', import.meta.url), 'utf8')
 const RECEIVE_EMAIL = readFileSync(new URL('../../supabase/functions/receive-email/index.ts', import.meta.url), 'utf8')
+// Les retours de 249 (BOR6) et de la 71, qui se jouent à rebours (prep-71#1, 01/01/2027).
+const RETOUR_BORDEREAU = readFileSync(new URL('../../supabase/preparees/retour/20261121120100_retour_pieces_jointes_ecartees_bordereau.sql', import.meta.url), 'utf8')
+const RETOUR_NUMEROS = readFileSync(new URL('../../supabase/preparees/retour/20261224120100_retour_pieces_jointes_ecartees_numero_de_securite_sociale.sql', import.meta.url), 'utf8')
 
 const D = 'd1'
 const ecart = (o: Partial<PieceJointeEcartee> = {}): PieceJointeEcartee => ({
@@ -271,6 +274,35 @@ describe('la table, la fonction qui l’écrit et l’écran disent la même cho
     const consignes = raisonsPreparees.map((r) => ceQueLeCabinetPeutFaire([{ raison: r as PieceJointeEcartee['raison'] }]))
     expect(consignes[0]).toBe(`${consignes[1]} ${PHOTO_HEIC_AU_CABINET}`)
     expect(new Set(consignes.slice(1)).size).toBe(5)
+  })
+
+  it('les retours de 249 et de la 71 se jouent à rebours : chacun exige d’abord la liste exacte que pose sa migration (prep-71#1)', () => {
+    // La 71 remplace la liste des cinq raisons de 249 par six : le retour de 249 joué sous elle effacerait la sixième sans un mot (et
+    // receive-email ne consignerait plus la pièce jointe qui la porte), celui de la 71 joué après lui reposerait `bordereau`. Chaque
+    // garde de tête lit donc la liste du jour et la veut exactement celle de sa migration, avant de compter les lignes de sa raison
+    // et avant tout retrait ; le banc rejoue l'ordre (« suppose_en_production » de la 71, passe « rebours »).
+    const exigee = (raisons: string[]) => `  if liste is distinct from 'CHECK ((raison = ANY (ARRAY[${raisons.map((r) => `''${r}''::text`).join(', ')}])))' then\n`
+      + '    raise exception '
+    const lecture = "  select pg_get_constraintdef(k.oid) into liste from pg_constraint k\n"
+      + "   where k.conrelid = 'public.pieces_jointes_ecartees'::regclass and k.conname = 'pieces_jointes_ecartees_raison';\n"
+    const cinq = ['format', 'taille', 'depot', 'vide', 'bordereau']
+    for (const [retour, raisons, compte] of [
+      [RETOUR_BORDEREAU, cinq, "where raison = 'bordereau';"],
+      [RETOUR_NUMEROS, [...cinq, 'numero_de_securite_sociale'], "where raison = 'numero_de_securite_sociale';"],
+    ] as const) {
+      const garde = retour.slice(retour.indexOf('do $garde$'), retour.indexOf('$garde$;'))
+      expect(retour.indexOf('do $garde$')).toBeGreaterThan(0)
+      expect(retour.indexOf('do $garde$')).toBeLessThan(retour.indexOf('\nalter table'))
+      expect(garde.indexOf(lecture + exigee([...raisons]))).toBeGreaterThan(0)
+      expect(garde.indexOf(exigee([...raisons]))).toBeLessThan(garde.indexOf(compte))
+    }
+    // Les listes exigées sont celles que posent 249 et la 71, au texte près de leur migration.
+    expect(MIGRATION_BORDEREAU).toContain(`check (raison in (${cinq.map((r) => `'${r}'`).join(', ')}));`)
+    expect(MIGRATION_NUMEROS).toContain(`check (raison in (${[...cinq, 'numero_de_securite_sociale'].map((r) => `'${r}'`).join(', ')}));`)
+    // L'ordre se dit là où le cabinet le lit : l'en-tête de la 71, son retour, et receive-email.
+    expect(MIGRATION_NUMEROS).toContain('AVANT le retour de 249 (BOR6), qui se refuse tant qu\'elle est en base')
+    expect(RETOUR_NUMEROS).toContain('Il se colle AVANT le retour de 249 (BOR6)')
+    expect(RECEIVE_EMAIL).toContain('la préparée 71\n// en base, ce retour vient après le sien')
   })
 
   it('le poids : lu pour le format et la taille ; pour un dépôt échoué, inconnu AVANT la lecture, le poids lu après ; zéro pour la vide', () => {
