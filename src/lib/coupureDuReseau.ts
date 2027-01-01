@@ -65,6 +65,17 @@ export function estUneErreurDePasserelle(erreur: unknown): boolean {
 
 const PASSERELLE_AVANT_LA_REPONSE_SEULE = 'le service n’a pas rendu sa réponse'
 
+// LE SERVICE, PAS LA CONNEXION (erreurs-coupures#2, 01/01/2027). Sous une erreur de passerelle, la connexion de l'utilisateur tient :
+// c'est le service qui n'a pas répondu. Les phrases d'un geste coupé (`echecDuGeste`, `gesteDuCabinetCoupe`, `gesteDImportCoupe`) le
+// disent donc du service, comme `messageErreur` — « la connexion à internet s'est coupée… une fois le réseau revenu » envoyait
+// vérifier le wifi. Reconnue brute, ou déjà dite par `messageErreur` puis recomposée (« Le dépôt : Le service n'a pas rendu… »).
+const RELAIS_EN_TETE = `Le${PASSERELLE_AVANT_LA_REPONSE_SEULE.slice(2)} (un relais en amont a répondu à sa place)`
+
+/** Vrai quand un relais a répondu à la place du service, l'erreur brute ou sa phrase déjà recomposée : la connexion tient. */
+export function estUneReponsePerdueParLeService(erreur: unknown): boolean {
+  return estUneErreurDePasserelle(erreur) || texteBrut(erreur).toLowerCase().includes(PASSERELLE_AVANT_LA_REPONSE_SEULE)
+}
+
 /**
  * La coupure, sans s'adresser à personne (sans majuscule ni point final, comme les autres refus du dépôt) : elle ne dit pas ce que
  * la base a fait ou non — une requête partie peut avoir abouti sans que sa réponse revienne ; l'appelant ajoute ce qu'il en sait.
@@ -80,20 +91,26 @@ export const DEPOT_SANS_CONNEXION = `${CONNEXION_COUPEE} : le fichier est à ren
 // UN IMPORT OU UN RETRAIT PARTI SANS RÉPONSE (relecture adverse de « Ma banque », 12/12/2026). Les sections de l'assurance maladie
 // servent les deux espaces ; leur refus recopiait le message du navigateur (« TypeError: Load failed », au téléphone du praticien).
 // La base a pu écrire sans que la réponse revienne : la phrase le dit, et renvoie à la liste des imports avant de refaire le geste.
-const GESTES_COUPES: Record<'import' | 'retrait', Record<'cabinet' | 'client', string>> = {
+const GESTES_COUPES: Record<'import' | 'retrait', Record<'cabinet' | 'client', { fait: string; relire: string }>> = {
   import: {
-    client: 'ton import est peut-être fait. Regarde tes imports une fois le réseau revenu, avant de le refaire.',
-    cabinet: 'l’import est peut-être fait. Relisez les imports une fois le réseau revenu, avant de le refaire.',
+    client: { fait: 'ton import est peut-être fait', relire: 'Regarde tes imports' },
+    cabinet: { fait: 'l’import est peut-être fait', relire: 'Relisez les imports' },
   },
   retrait: {
-    client: 'ton retrait est peut-être fait. Regarde tes imports une fois le réseau revenu, avant de le refaire.',
-    cabinet: 'le retrait est peut-être fait. Relisez les imports une fois le réseau revenu, avant de le refaire.',
+    client: { fait: 'ton retrait est peut-être fait', relire: 'Regarde tes imports' },
+    cabinet: { fait: 'le retrait est peut-être fait', relire: 'Relisez les imports' },
   },
 }
 
-/** Le message d'un import ou d'un retrait dont la réponse n'est pas revenue (connexion coupée), aux mots de l'espace. */
-export function gesteDImportCoupe(geste: 'import' | 'retrait', espace: 'cabinet' | 'client'): string {
-  return `La connexion à internet s’est coupée avant la réponse : ${GESTES_COUPES[geste][espace]}`
+/**
+ * Le message d'un import ou d'un retrait dont la réponse n'est pas revenue, aux mots de l'espace : une connexion coupée (la phrase
+ * d'hier, à l'octet), ou un relais qui a répondu à la place du service, sans « une fois le réseau revenu » (erreurs-coupures#2).
+ */
+export function gesteDImportCoupe(geste: 'import' | 'retrait', espace: 'cabinet' | 'client', erreur: unknown): string {
+  const { fait, relire } = GESTES_COUPES[geste][espace]
+  return estUneReponsePerdueParLeService(erreur)
+    ? `${RELAIS_EN_TETE} : ${fait}. ${relire} avant de le refaire.`
+    : `La connexion à internet s’est coupée avant la réponse : ${fait}. ${relire} une fois le réseau revenu, avant de le refaire.`
 }
 
 // UN GESTE DU CABINET PARTI SANS RÉPONSE (relecture adverse de l'onglet Cotisations, 12/12/2026). L'onglet recopiait le message du
@@ -102,8 +119,10 @@ export function gesteDImportCoupe(geste: 'import' | 'retrait', espace: 'cabinet'
 // que l'appelant dit comme avant.
 // `aRelire` nomme ce que le cabinet relit (12/12/2026) : « la liste » sonnait faux sous un écran qui n'en est pas une — le plan
 // du dossier, le modèle du cabinet, une carte de réglage. Omis, la phrase d'hier à l'octet.
-/** La phrase d'un geste du cabinet dont la réponse n'est pas revenue (connexion coupée), sinon nul. */
+// Sous une erreur de passerelle, la phrase le dit du service, sans « une fois le réseau revenu » (erreurs-coupures#2, 01/01/2027).
+/** La phrase d'un geste du cabinet dont la réponse n'est pas revenue (connexion coupée, ou relais à la place du service), sinon nul. */
 export function gesteDuCabinetCoupe(erreur: unknown, peutEtre: string, aRelire = 'la liste'): string | null {
+  if (estUneReponsePerdueParLeService(erreur)) return `${RELAIS_EN_TETE} : ${peutEtre}. Relisez ${aRelire} avant de recommencer.`
   return estUneCoupureDuReseau(erreur)
     ? `La connexion à internet s’est coupée avant la réponse : ${peutEtre}. Relisez ${aRelire} une fois le réseau revenu, avant de recommencer.`
     : null
@@ -121,7 +140,7 @@ const COUPURE_AVANT_LA_REPONSE_SEULE = 'la connexion à internet s’est coupée
 export const COUPURE_AVANT_LA_REPONSE = `La${COUPURE_AVANT_LA_REPONSE_SEULE.slice(2)} : ${SUITE_DE_LA_COUPURE}`
 
 /** Ce que `messageErreur` rend d'une erreur de passerelle (COUP-Q1 (A)) : la même issue inconnue, sans parler de la connexion. */
-export const PASSERELLE_AVANT_LA_REPONSE = `Le${PASSERELLE_AVANT_LA_REPONSE_SEULE.slice(2)} (un relais en amont a répondu à sa place) : ${SUITE_DE_LA_COUPURE}`
+export const PASSERELLE_AVANT_LA_REPONSE = `${RELAIS_EN_TETE} : ${SUITE_DE_LA_COUPURE}`
 
 /**
  * Le texte d'une erreur dont le message du moteur est remplacé par la phrase française : seul, la phrase entière ; enchâssé dans un

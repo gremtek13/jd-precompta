@@ -47,7 +47,7 @@ import type { FactureAssuranceMaladie as TotalEnBase, ImportFacturesAssuranceMal
 // Le refus d'un import ou d'un retrait : la base, aux mots de l'espace ; une connexion coupée, sans l'anglais du navigateur et
 // sans affirmer que rien n'est parti (relecture adverse de « Ma banque », 12/12/2026).
 function refusDuGesteDImport(erreur: unknown, geste: 'import' | 'retrait', espace: EspaceVentes, repli: string): string {
-  return estUneCoupureDuReseau(erreur) ? gesteDImportCoupe(geste, espace) : pourLEspace(espace, messageErreur(erreur, repli))
+  return estUneCoupureDuReseau(erreur) ? gesteDImportCoupe(geste, espace, erreur) : pourLEspace(espace, messageErreur(erreur, repli))
 }
 
 export default function FactureAssuranceMaladie({ espace, dossierId, codeNaf }: {

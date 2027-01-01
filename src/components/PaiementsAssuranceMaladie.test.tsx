@@ -278,6 +278,26 @@ describe('les paiements de l’assurance maladie, à l’écran', () => {
     }
   })
 
+  // erreurs-coupures#2 (01/01/2027) : un relais qui répond à la place du service n'est pas une connexion coupée.
+  it('un relais qui répond à la place du service pendant l’import : le service le dit, jamais la connexion', async () => {
+    for (const espace of ['client', 'cabinet'] as const) {
+      faux.lecture = lus()
+      faux.erreur = { message: '<html><head><title>502 Bad Gateway</title></head></html>', details: '', hint: '', code: '' }
+      const { unmount } = render(<PaiementsAssuranceMaladie espace={espace} dossierId="d1" codeNaf="86.90D" />)
+      await ouvrirEtDeposer()
+      regler()
+      fireEvent.click(screen.getByRole('button', { name: 'Importer 1 paiement' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Confirmer l’import' }))
+      await act(async () => { faux.retenir.splice(0).forEach((r) => r()) })
+      const dit = document.body.textContent ?? ''
+      expect(dit).not.toMatch(/Bad Gateway|connexion à internet|réseau revenu/)
+      expect(dit).toContain(espace === 'client'
+        ? 'Le service n’a pas rendu sa réponse (un relais en amont a répondu à sa place) : ton import est peut-être fait. Regarde tes imports avant de le refaire.'
+        : 'Le service n’a pas rendu sa réponse (un relais en amont a répondu à sa place) : l’import est peut-être fait. Relisez les imports avant de le refaire.')
+      unmount()
+    }
+  })
+
   // Relecture adverse du 12/12/2026 : la coupure disait « l'import est peut-être fait… » mais la liste n'était pas relue, et la
   // fenêtre restait sur son aperçu d'avant, « Confirmer l'import » toujours offert alors que la base avait pris l'import.
   it('une connexion coupée pendant l’import : la liste est relue, et l’import que la base a pris n’est plus réoffert', async () => {

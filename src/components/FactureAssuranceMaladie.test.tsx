@@ -207,6 +207,26 @@ describe('le facturé à l’assurance maladie, à l’écran', () => {
     expect((screen.getByRole('button', { name: 'Importer' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
+  // erreurs-coupures#2 (01/01/2027) : un relais qui répond à la place du service n'est pas une connexion coupée.
+  it('un relais qui répond à la place du service pendant l’import : le service le dit, jamais la connexion', async () => {
+    for (const espace of ['client', 'cabinet'] as const) {
+      faux.lecture = lus()
+      faux.bordereaux = { 'lot.pdf': { etat: 'lu', bordereaux: [bordereau()] } }
+      faux.reponse = { data: null, error: { message: 'error code: 524', details: '', hint: '', code: '' } }
+      const { unmount } = render(<FactureAssuranceMaladie espace={espace} dossierId="d1" codeNaf="86.90D" />)
+      await ouvrirEtChoisir('lot.pdf')
+      fireEvent.click(screen.getByRole('button', { name: 'Importer 1 lot' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Confirmer l’import' }))
+      await act(async () => { faux.retenir.splice(0).forEach((r) => r()) })
+      const dit = document.body.textContent ?? ''
+      expect(dit).not.toMatch(/error code|connexion à internet|réseau revenu/)
+      expect(dit).toContain(espace === 'client'
+        ? 'Le service n’a pas rendu sa réponse (un relais en amont a répondu à sa place) : ton import est peut-être fait. Regarde tes imports avant de le refaire.'
+        : 'Le service n’a pas rendu sa réponse (un relais en amont a répondu à sa place) : l’import est peut-être fait. Relisez les imports avant de le refaire.')
+      unmount()
+    }
+  })
+
   // Relecture adverse de « Ma banque » (12/12/2026) : une connexion coupée pendant l'import disait « TypeError: Load failed ».
   it('une connexion coupée pendant l’import : ni l’anglais du navigateur, l’import peut-être fait, dans les deux espaces', async () => {
     for (const espace of ['client', 'cabinet'] as const) {

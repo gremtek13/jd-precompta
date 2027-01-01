@@ -1,5 +1,6 @@
 import {
-  COUPURE_AVANT_LA_REPONSE, estUneCoupureDuReseau, estUneErreurDePasserelle, MORCEAU_NON_CHARGE, PASSERELLE_AVANT_LA_REPONSE, remplacerLaCoupure,
+  COUPURE_AVANT_LA_REPONSE, estUneCoupureDuReseau, estUneErreurDePasserelle, estUneReponsePerdueParLeService, MORCEAU_NON_CHARGE,
+  PASSERELLE_AVANT_LA_REPONSE, remplacerLaCoupure,
 } from './coupureDuReseau'
 import { montantsAuFormatDeLApplication } from './montantsDesRefus'
 import { estUnMorceauPerime } from './morceauPerime'
@@ -96,6 +97,8 @@ export function finDePhrase(message: string): string {
 // <raison> » affirme l'échec ; devant une connexion coupée, l'issue est inconnue (la base a pu écrire, la réponse seule s'est
 // perdue) et le constat serait faux. Sur une coupure, la phrase de `coupureDuReseau.ts` SEULE, qui dit l'issue inconnue ; sinon le
 // constat et la raison, comme hier. Le constat ne doit dire qu'un échec simple : « X est fait, mais Y n'a pas pu… » garde sa forme.
+// Sous une erreur de passerelle, la phrase du relais, celle de `messageErreur` : la connexion tient (erreurs-coupures#2, 01/01/2027).
 export function echecDuGeste(constat: string, erreur: unknown, repli = 'raison inconnue'): string {
+  if (estUneReponsePerdueParLeService(erreur)) return PASSERELLE_AVANT_LA_REPONSE
   return estUneCoupureDuReseau(erreur) ? COUPURE_AVANT_LA_REPONSE : `${constat} : ${messageErreur(erreur, repli)}`
 }

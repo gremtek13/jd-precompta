@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  COUPURE_AVANT_LA_REPONSE, COUPURE_D_UNE_LECTURE, estUneCoupureDuReseau, estUneErreurDePasserelle, gesteDuCabinetCoupe, PASSERELLE_AVANT_LA_REPONSE,
-  remplacerLaCoupure,
+  COUPURE_AVANT_LA_REPONSE, COUPURE_D_UNE_LECTURE, estUneCoupureDuReseau, estUneErreurDePasserelle, gesteDImportCoupe, gesteDuCabinetCoupe,
+  PASSERELLE_AVANT_LA_REPONSE, remplacerLaCoupure,
 } from './coupureDuReseau'
 import { messageErreur } from './messageErreur'
 import { GESTE_PEUT_ETRE_ENREGISTRE, issueDuGesteRefuse, refusDuGesteDeCaisse } from './caisseClient'
@@ -115,5 +115,30 @@ describe('une erreur de passerelle est une réponse perdue (COUP-Q1)', () => {
     // Recomposée dans un message plus long, elle se reconnaît encore.
     expect(estUneCoupureDuReseau(new Error(`Le dépôt : ${messageErreur(passerelle)}`))).toBe(true)
     expect(messageErreur({ message: 'permission denied' })).toBe('permission denied')
+  })
+
+  // erreurs-coupures#2 (01/01/2027) : la connexion de l'utilisateur tient, c'est le service qui n'a pas répondu. « La connexion à
+  // internet s'est coupée… une fois le réseau revenu » l'envoyait vérifier son wifi, et contredisait `messageErreur`.
+  it('un geste coupé par un relais le dit du service, jamais de la connexion à internet (erreurs-coupures#2)', () => {
+    const passerelle = { message: '<html><title>502 Bad Gateway</title></html>' }
+    const dit = gesteDuCabinetCoupe(passerelle, 'l’échéance est peut-être enregistrée', 'les échéances')
+    expect(dit).toBe('Le service n’a pas rendu sa réponse (un relais en amont a répondu à sa place) : l’échéance est peut-être '
+      + 'enregistrée. Relisez les échéances avant de recommencer.')
+    expect(gesteDuCabinetCoupe({ name: 'AuthRetryableFetchError', status: 524, message: 'x' }, 'x')).toMatch(/^Le service n’a pas rendu sa réponse/)
+    // Déjà dite par `messageErreur`, puis recomposée : toujours le service, et toujours une réponse perdue.
+    expect(gesteDuCabinetCoupe(new Error(`Le dépôt : ${messageErreur('error code: 520')}`), 'x')).toMatch(/^Le service n’a pas rendu sa réponse/)
+    expect(estUneCoupureDuReseau(new Error(`x : ${dit}`))).toBe(true)
+    // La coupure garde sa phrase, à l'octet.
+    expect(gesteDuCabinetCoupe({ message: 'TypeError: Load failed' }, 'x'))
+      .toBe('La connexion à internet s’est coupée avant la réponse : x. Relisez la liste une fois le réseau revenu, avant de recommencer.')
+    // L'import et le retrait, dans les deux registres.
+    expect(gesteDImportCoupe('import', 'client', passerelle)).toBe('Le service n’a pas rendu sa réponse (un relais en amont a répondu à sa '
+      + 'place) : ton import est peut-être fait. Regarde tes imports avant de le refaire.')
+    expect(gesteDImportCoupe('retrait', 'cabinet', { message: 'error code: 530' })).toBe('Le service n’a pas rendu sa réponse (un relais en '
+      + 'amont a répondu à sa place) : le retrait est peut-être fait. Relisez les imports avant de le refaire.')
+    expect(gesteDImportCoupe('import', 'cabinet', new TypeError('Failed to fetch'))).toBe('La connexion à internet s’est coupée avant la '
+      + 'réponse : l’import est peut-être fait. Relisez les imports une fois le réseau revenu, avant de le refaire.')
+    expect(gesteDImportCoupe('retrait', 'client', { message: 'Load failed' })).toBe('La connexion à internet s’est coupée avant la réponse : '
+      + 'ton retrait est peut-être fait. Regarde tes imports une fois le réseau revenu, avant de le refaire.')
   })
 })

@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { COUPURE_AVANT_LA_REPONSE, MORCEAU_NON_CHARGE } from './coupureDuReseau'
+import { COUPURE_AVANT_LA_REPONSE, MORCEAU_NON_CHARGE, PASSERELLE_AVANT_LA_REPONSE } from './coupureDuReseau'
 import { describe, expect, it } from 'vitest'
 import { echecDuGeste, finDePhrase, messageErreur } from './messageErreur'
 
@@ -100,6 +100,16 @@ describe('echecDuGeste : le constat d’un échec, que la coupure ne contredit p
       .toBe('Le rapprochement n’a pas pu être enregistré : permission denied')
     expect(echecDuGeste('Le bien n’a pas pu être retiré', null)).toBe('Le bien n’a pas pu être retiré : raison inconnue')
     expect(echecDuGeste('X n’a pas été retiré', null, 'refus de la base.')).toBe('X n’a pas été retiré : refus de la base.')
+  })
+  // erreurs-coupures#2 (01/01/2027) : sous une erreur de passerelle, la connexion de l'utilisateur tient ; « la connexion à internet
+  // s'est coupée » l'envoyait vérifier son wifi, et contredisait `messageErreur`, qui dit déjà la phrase du relais.
+  it('une erreur de passerelle : la phrase du relais, jamais celle de la connexion coupée (erreurs-coupures#2)', () => {
+    expect(echecDuGeste('Le rapprochement n’a pas pu être enregistré', { message: 'error code: 520' })).toBe(PASSERELLE_AVANT_LA_REPONSE)
+    expect(echecDuGeste('X', { message: '<html><head><title>502 Bad Gateway</title></head></html>' })).toBe(PASSERELLE_AVANT_LA_REPONSE)
+    expect(echecDuGeste('X', { name: 'AuthRetryableFetchError', status: 503, message: 'x' })).toBe(PASSERELLE_AVANT_LA_REPONSE)
+    // Déjà dite par `messageErreur` (une chaîne rendue par un module), elle se reconnaît encore.
+    expect(echecDuGeste('X', messageErreur('error code: 524'))).toBe(PASSERELLE_AVANT_LA_REPONSE)
+    expect(echecDuGeste('X', new Error(`Le dépôt : ${messageErreur('error code: 524')}`))).toBe(PASSERELLE_AVANT_LA_REPONSE)
   })
 })
 
