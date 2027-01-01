@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
-  ADRESSE_DE_REPONSE_CONFIRMEE_PREVUE, ETATS_DE_L_ADRESSE_DE_REPONSE, REFUS_CONFIRMATION_ADRESSE, adresseEnVigueur, etatDeLAdresse,
+  ADRESSE_DE_REPONSE_CONFIRMEE_PREVUE, CONFIRMATION_DE_L_ADRESSE, ETATS_DE_L_ADRESSE_DE_REPONSE, REFUS_CONFIRMATION_ADRESSE, adresseEnVigueur, etatDeLAdresse,
   pastilleDeLAdresse, phraseDeLAdresseProposee, refusDeConfirmerLAdresse, type VersionDeLAdresse,
 } from './adresseDeReponseConfirmee'
 import { jourEtHeureAParis } from './parametresFacturation'
@@ -111,6 +111,13 @@ describe('l’adresse en vigueur (la règle d’adresse_de_reponse_du_dossier)',
       expect(phrase).toContain('Les factures, les devis et les relances de factures des autres comptes répondent en attendant à ')
       expect(phrase).not.toMatch(/autres e-mails du dossier/)
     }
+  })
+
+  it('la confirmation ne promet pas « tous les e-mails du dossier » : les types de send-email, et eux seuls (jour-13#1)', () => {
+    const fait = CONFIRMATION_DE_L_ADRESSE.fait
+    expect(fait).not.toMatch(/tous les e-mails/)
+    expect(fait).toContain('les factures, les devis et les relances de factures du dossier')
+    expect(fait).toContain('La relance de pièces et celle d’une demande répondent toujours à qui les envoie')
   })
 })
 

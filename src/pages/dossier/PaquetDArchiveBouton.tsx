@@ -19,6 +19,10 @@ import { enregistrerLePaquetTelecharge } from '../../lib/departDuClientLecture'
 //
 // Verrou `useRef` posé avant le `try`, relâché dans le `finally` : deux clics ne fabriquent qu'un paquet.
 //
+// UNE INSTANCE PAR DOSSIER, L'ISSUE ÉTIQUETÉE DE SON EXERCICE (jour-10#1) : l'onglet change d'exercice validé sans démonter le
+// bouton, et une fabrication en cours continue ; son issue ne se dit que sous l'exercice qui l'a produite, et le verrou refuse
+// tout autre paquet tant qu'elle court, quel que soit l'exercice affiché.
+//
 // Une pièce citée sans empreinte de dépôt entre au paquet marquée « non vérifiée » (INAL3-Q1) : le bouton le dit AVANT le
 // clic (`sansEmpreinte`, compté par l'onglet sur les pièces qu'il a lues, `piecesSansEmpreinte`), et le message qui suit le
 // téléchargement redit le nombre que la fabrication a compté.
@@ -41,16 +45,24 @@ export default function PaquetDArchiveBouton({ dossierId, dossierSiret, annee, f
   sansEmpreinte: number
 }) {
   const fabricationEnCours = useRef(false)
-  const [enCours, setEnCours] = useState(false)
-  const [erreur, setErreur] = useState<string | null>(null)
-  const [fait, setFait] = useState<{ fichiers: number; nonVerifiees: number; empreinte: string; avis2035: string | null } | null>(null)
+  // L'exercice dont le paquet se fabrique, ou nul.
+  const [enCours, setEnCours] = useState<number | null>(null)
+  const [issue, setIssue] = useState<{
+    annee: number
+    erreur: string | null
+    fait: { fichiers: number; nonVerifiees: number; empreinte: string; avis2035: string | null } | null
+  } | null>(null)
+  const erreur = issue !== null && issue.annee === annee ? issue.erreur : null
+  const fait = issue !== null && issue.annee === annee ? issue.fait : null
 
   async function fabriquer() {
     if (fabricationEnCours.current || indisponible !== null) return
     fabricationEnCours.current = true
-    setErreur(null)
-    setFait(null)
-    setEnCours(true)
+    // L'exercice du clic : l'issue est la sienne, quel que soit l'exercice affiché quand elle revient.
+    const setErreur = (e: string) => setIssue((avant) => ({ annee, erreur: e, fait: avant?.annee === annee ? avant.fait : null }))
+    const setFait = (f: NonNullable<typeof fait>) => setIssue({ annee, erreur: null, fait: f })
+    setIssue(null)
+    setEnCours(annee)
     try {
       const leFec = fec()
       if (leFec === null) {
@@ -99,7 +111,7 @@ export default function PaquetDArchiveBouton({ dossierId, dossierSiret, annee, f
       setErreur(`Aucun paquet d’archive : ${messageErreur(e, 'la fabrication a été interrompue.')}`)
     } finally {
       fabricationEnCours.current = false
-      setEnCours(false)
+      setEnCours(null)
     }
   }
 
@@ -107,11 +119,11 @@ export default function PaquetDArchiveBouton({ dossierId, dossierSiret, annee, f
     <>
       <button
         className="btn btn-outline btn-sm"
-        disabled={enCours || indisponible !== null}
+        disabled={enCours !== null || indisponible !== null}
         title={indisponible ?? 'Le FEC, la piste d’audit, la 2035 validée (en JSON et en PDF), les originaux des pièces citées (chacun relu à son empreinte), la documentation des traitements et un manifeste, dans un ZIP à garder hors de l’application.'}
         onClick={fabriquer}
       >
-        {enCours ? 'Paquet en cours…' : `Paquet d’archive ${annee}`}
+        {enCours === annee ? 'Paquet en cours…' : enCours !== null ? `Paquet d’archive ${enCours} en cours…` : `Paquet d’archive ${annee}`}
       </button>
       {sansEmpreinte > 0 && !fait && (
         <p className="muted" style={{ flexBasis: '100%' }}>

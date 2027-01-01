@@ -1106,9 +1106,12 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       for (const tranche of tranches) {
         const paires = tranche.flatMap((g) => g.paiementIds.map((paiementId) => ({ paiementId, ligneId: g.mouvementId })))
         const peutEtre = tranche.length > 1 ? 'les associations sont peut-être faites, toutes ou aucune' : 'l’association est peut-être faite'
-        const arret = arretDuLot(faits, n)
-        const dire = (e: unknown) => setErreurAssuranceMaladie(
-          [gesteDuCabinetCoupe(e, peutEtre) ?? messageErreur(e, 'L’association n’a pas pu se faire.'), arret].filter(Boolean).join(' '))
+        const dire = (e: unknown) => {
+          const coupe = gesteDuCabinetCoupe(e, peutEtre)
+          // Coupée, la tranche est partie : l'arrêt ne la dit pas « non partie » (jour-15#2).
+          const arret = arretDuLot(faits, n, coupe === null ? null : tranche.length)
+          setErreurAssuranceMaladie([coupe ?? messageErreur(e, 'L’association n’a pas pu se faire.'), arret].filter(Boolean).join(' '))
+        }
         try {
           const { error } = await supabase.rpc('associer_paiements_assurance_maladie', {
             p_dossier_id: dossierId, p_paiements: paires.map((p) => p.paiementId), p_lignes: paires.map((p) => p.ligneId),
@@ -4247,7 +4250,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       // en silence sur les mauvais montants.
       // Une opération à 0,00 € (un montant effacé dans l'aperçu) ou sans date s'écarte et se compte (`operationsDuPdf`).
       // Une opération datée à venir aussi, par la règle du CSV (IMPORT-FUTUR-PDF (A)) : ni au relevé, ni au contrôle.
-      const { operations, soldes: soldesDesignes, soldesDuControle: soldesDuControlePdf, nulles, sansDate, operationsAVenir } = operationsDuPdf(pdfRows, aujourdHuiAParis())
+      const { operations, soldes: soldesDesignes, soldesDuControle: soldesDuControlePdf, soldesAuJour: soldesAuJourPdf, nulles, sansDate, operationsAVenir } = operationsDuPdf(pdfRows, aujourdHuiAParis())
       // REL-BQ1-Q3 (A) : la date du solde d'ouverture demandée et sans réponse retient l'import, avant toute écriture.
       if (refusConventionPdf) throw new Error(refusConventionPdf)
       if (refusDuFichierPdf) throw new Error(refusDuFichierPdf)
@@ -4289,7 +4292,8 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       // La suite des soldes (RELEVE-Q1), comme pour un CSV : le contrôle du relevé, confronté aux relevés déjà importés.
       const insereesPdf = aInserer.map((r) => ({ date: r.date, montant: r.montant, source_fichier: nomDuPdf }))
       const suitePdf = controlePdf ? phraseDeLaSuiteDuFichier(controlesDuCompte, [...lignesDuCompte, ...insereesPdf], controleDuFichier(nomDuPdf, controlePdf))
-        : soldesDesignes.length > 0 ? phraseDeLaSuiteDuFichier(controlesDuCompte, lignesDuCompte, null) : null
+        // Deux soldes datés à venir, écartés du contrôle : le relevé les a, l'aperçu a dit pourquoi rien ne se contrôle (jour-12#1).
+        : soldesDesignes.length > 0 && !soldesAuJourPdf.sansControle ? phraseDeLaSuiteDuFichier(controlesDuCompte, lignesDuCompte, null) : null
       // L'écart que font les opérations datées à venir se dit pour ce qu'il est, avec son remède, comme pour un CSV.
       const aVenirDitPdf = phraseDuControleSansLesDatesAVenir({ soldesDuControle: soldesDuControlePdf, operations, operationsAVenir })
       const alertePdf = (controlePdf && !controlePdf.coherent
@@ -4447,7 +4451,8 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       // La suite des soldes avec les relevés déjà importés (RELEVE-Q1), dite après l'import : le relevé en base tel qu'il est
       // devenu. Un fichier sans ses deux soldes a sa phrase des soldes ; sans aucune ligne de solde, l'aperçu l'a dit.
       const suite = controle ? phraseDeLaSuiteDuFichier(controlesDuCompte, [...lignesDuCompte, ...aInserer], controleDuFichier(nomDuCsv, controle))
-        : soldes.length > 0 ? phraseDeLaSuiteDuFichier(controlesDuCompte, lignesDuCompte, null) : null
+        // Deux soldes datés à venir, écartés du contrôle : le fichier les a, l'aperçu a dit pourquoi rien ne se contrôle (jour-12#1).
+        : soldes.length > 0 && !interpretation.soldesAuJour.sansControle ? phraseDeLaSuiteDuFichier(controlesDuCompte, lignesDuCompte, null) : null
       // Un écart que font les opérations datées à venir, écartées du relevé et du contrôle, se dit pour ce qu'il est, avec son
       // remède (IMPORT-FUTUR-Q1 (A)) : sinon l'alerte le lirait « il manque probablement des opérations dans le fichier ».
       const aVenirDit = phraseDuControleSansLesDatesAVenir(interpretation)

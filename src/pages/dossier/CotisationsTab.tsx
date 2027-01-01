@@ -136,6 +136,10 @@ function issueDUnAvisDepose(lues: number | null, pdfTropLourd: boolean): string 
     : typo(`L’avis est déposé : ${accorderLeGroupe(lues, 'échéance[s] trouvée[s], à vérifier ci-dessous avant de [la|les] créer')}.`)
 }
 
+// Ce que la confirmation de « Retirer » dit quand les avis rattachés n'ont pas été lus en entier (jour-15#1).
+const AVIS_RATTACHES_LUS_EN_PARTIE = 'Les avis rattachés n’ont pas été lus en entier : si un avis est rattaché à cette échéance, '
+  + 'il redevient non rattaché.'
+
 export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
   dossierId: string; modele: ModeleComptable; exerciceReclame: number
 }) {
@@ -160,6 +164,11 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
   // qui dédoublonnent la création ci-dessous, et un justificatif manquant n'y change rien.
   const [cotisationsIncompletes, setCotisationsIncompletes] = useState<string | null>(null)
   const [documentsCotisation, setDocumentsCotisation] = useState<DocumentDivers[]>([])
+  // Les avis rattachés à une échéance, de TOUTE catégorie (jour-15#1) : un avis reclassé dans Documents (en courrier) garde son
+  // rattachement, que « Retirer » et « Réunir » défont (`on delete set null`) ; la liste des justificatifs, elle, reste aux
+  // documents de la catégorie « cotisation ». Nul : lus en entier.
+  const [avisRattaches, setAvisRattaches] = useState<Pick<DocumentDivers, 'id' | 'nom_fichier' | 'attached_to_cotisation_id'>[]>([])
+  const [avisRattachesIncomplets, setAvisRattachesIncomplets] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -246,7 +255,7 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
   async function load(): Promise<CotisationDeclaree[] | null> {
     const courante = commencerLecture()
     setLoading(true)
-    const [lectureCotisations, lectureDocuments, lecturePaiements, lectureEcritures, lectureOuverture] = await Promise.all([
+    const [lectureCotisations, lectureDocuments, lecturePaiements, lectureEcritures, lectureOuverture, lectureAvisRattaches] = await Promise.all([
       // Tri TOTAL : `echeance` n'est pas unique, donc `id` départage — sans lui, deux tranches
       // se recouvrent ou sautent des lignes, et rien ne le signale.
       lireTout<CotisationDeclaree>((debut, fin) =>
@@ -277,11 +286,17 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
         supabase.from('a_nouveaux').select('id, date', { count: 'exact' })
           .eq('dossier_id', dossierId).order('date').order('id').range(debut, fin),
       ),
+      lireTout<Pick<DocumentDivers, 'id' | 'nom_fichier' | 'attached_to_cotisation_id'>>((debut, fin) =>
+        supabase.from('documents_divers').select('id, nom_fichier, attached_to_cotisation_id', { count: 'exact' })
+          .eq('dossier_id', dossierId).not('attached_to_cotisation_id', 'is', null).order('id').range(debut, fin),
+      ),
     ])
     if (!courante()) return null
     setCotisations(lectureCotisations.lignes)
     setCotisationsIncompletes(lectureCotisations.complete ? null : lectureCotisations.motif)
     setDocumentsCotisation(lectureDocuments.lignes)
+    setAvisRattaches(lectureAvisRattaches.lignes)
+    setAvisRattachesIncomplets(lectureAvisRattaches.complete ? null : lectureAvisRattaches.motif)
     setPaiements(lecturePaiements.lignes)
     setPaiementsIncomplets(lecturePaiements.complete ? null : lecturePaiements.motif)
     setEcritures(lectureEcritures.lignes)
@@ -289,7 +304,7 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
     setOuverture(lectureOuverture.complete ? (lectureOuverture.lignes[0]?.date ?? null) : undefined)
     setOuvertureIncomplete(lectureOuverture.complete ? null : lectureOuverture.motif)
     setLectureIncomplete(
-      [lectureCotisations, lectureDocuments, lecturePaiements]
+      [lectureCotisations, lectureDocuments, lecturePaiements, lectureAvisRattaches]
         .find((l) => !l.complete)?.motif ?? null,
     )
     // Les comptes bancaires se relisent avec le relevé, après lui (relecture adverse du 27/11/2026, lib/useBanquesDuDossier.ts).
@@ -429,10 +444,11 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
     // Payée depuis le compte personnel, elle emporte son paiement et son écriture (la clé est en cascade) : la
     // confirmation le nomme.
     // L'avis rattaché redevient libre (`on delete set null`) : la confirmation le nomme, comme celle de la réunion
-    // (scen-cotisations-annee#1). Les gestes ne s'offrent que sur des justificatifs lus en entier (`gestesSuspendus`).
-    const avis = documentsCotisation.find((d) => d.attached_to_cotisation_id === c.id)?.nom_fichier ?? null
+    // (scen-cotisations-annee#1), de quelque catégorie qu'il soit ; « Retirer » reste offert sur des avis lus en partie, et la
+    // confirmation dit alors qu'elle ne les a pas lus en entier (jour-15#1).
+    const avis = avisDe(c)
     const message = [avertissementRetraitEcheance(paiementDe.get(c.id) ?? null, paiementsIncomplets === null), avertissementSuppressionEcheancePayee(c),
-      avis === null ? null : avisRedevenuNonRattache(avis)]
+      avis !== null ? avisRedevenuNonRattache(avis) : avisRattachesIncomplets !== null ? AVIS_RATTACHES_LUS_EN_PARTIE : null]
       .filter((m) => m !== null).join(' ')
     // La question nomme l'échéance (sa date, son appelé) : « Retirer cette échéance ? » ne disait pas laquelle (banc du 18/12/2026).
     if (!window.confirm(`Retirer l’échéance du ${formatDate(c.echeance)} (${formatMoney(c.montant_appele)} appelés) ?\n\n${message}`)) return
@@ -1241,7 +1257,9 @@ export default function CotisationsTab({ dossierId, modele, exerciceReclame }: {
   }
   const echeanceAModifier = modificationDe === null ? null : cotisations.find((c) => c.id === modificationDe) ?? null
   const echeanceGardee = reunionAvec === null ? null : cotisations.find((c) => c.id === reunionAvec) ?? null
-  const avisDe = (c: CotisationDeclaree) => documentsCotisation.find((d) => d.attached_to_cotisation_id === c.id)?.nom_fichier ?? null
+  function avisDe(c: CotisationDeclaree): string | null {
+    return avisRattaches.find((d) => d.attached_to_cotisation_id === c.id)?.nom_fichier ?? null
+  }
   // La réunion inachevée tient tant que l'échéance à retirer est encore là ; retirée (par le bouton qui la finit ou par
   // « Retirer »), l'avis se tait.
   const inachevee = reunionInachevee && cotisations.some((c) => c.id === reunionInachevee.retiree.id) ? reunionInachevee : null

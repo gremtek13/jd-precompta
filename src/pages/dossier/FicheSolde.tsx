@@ -115,8 +115,9 @@ export default function FicheSolde(p: PropsFicheSolde) {
     compte: c.compte, soldeCentimes: c.soldeCentimes, etat, motif: motif === '' ? null : motif, portee, sources,
     preuveApplication: citerPreuve ? instantane : null, remplaceId: depart === null ? couranteId : depart.id, repriseDe,
   })
-  async function decider(etat: EtatDecisionRevision) {
-    if (!(await p.onDecider(composer(etat)))) return
+  // La saisie vidée, reprise de N−1 comprise : la décision courante fait de nouveau foi (jour-8#1, comme
+  // `reinitialiserLaConclusion` de FicheCycle).
+  function effacerLaSaisie() {
     setSources([])
     setMotif('')
     setPortee('exercice')
@@ -125,6 +126,13 @@ export default function FicheSolde(p: PropsFicheSolde) {
     setDepart(null)
     setRecherche('')
   }
+  async function decider(etat: EtatDecisionRevision) {
+    if (!(await p.onDecider(composer(etat)))) return
+    effacerLaSaisie()
+  }
+  // Une décision prise depuis la saisie (un collègue) : le refus le dit, et rien d'autre ne rendait la saisie à la courante — une
+  // reprise de N−1 la tenait modifiée pour de bon (jour-8#1).
+  const saisieDepassee = depart !== null && depart.id !== couranteId
   // Les mots de la base, ses soldes écrits à sa manière (« est de 5000,00 € au débit ») : à l'écran, au format de l'application.
   const refus = BOUTONS.map((b) => {
     const r = refusDeJustifierSolde(argumentsDeJustifierSolde(p.dossierId, p.annee, composer(b.etat)), p.contexte)
@@ -398,6 +406,13 @@ export default function FicheSolde(p: PropsFicheSolde) {
                 <strong>{`${r.boutons.join(', ')} : `}</strong>{r.message}
               </p>
             ))}
+            {saisieDepassee && (
+              <div className="fiche-mouvement-boutons">
+                <button type="button" className="btn btn-outline btn-sm" disabled={p.occupe} onClick={effacerLaSaisie}>
+                  Effacer la saisie
+                </button>
+              </div>
+            )}
             {p.erreur && <p className="error-text" style={{ margin: 0 }}>{p.erreur}</p>}
           </section>
         ) : (

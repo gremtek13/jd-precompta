@@ -215,3 +215,42 @@ describe('le bouton du paquet d’archive', () => {
   })
 
 })
+
+// jour-10#1 : une clé par année démontait le bouton pendant qu'il fabriquait — l'issue (un enregistrement refusé) se perdait, et un
+// retour sur l'exercice offrait un second paquet. Une seule instance par dossier, l'issue étiquetée de l'exercice qui l'a produite.
+describe('PaquetDArchiveBouton — d’un exercice validé à l’autre, pendant la fabrication', () => {
+  const rendu = (annee: number) => (
+    <PaquetDArchiveBouton
+      dossierId="d1" dossierSiret="12345678900012" annee={annee} indisponible={null} sansEmpreinte={annee === 2026 ? 1 : 0}
+      fec={() => ({ nom: `123456789FEC${annee}1231.txt`, contenu: 'JournalCode\r\nAC' })}
+      pisteAudit={async () => { faux.pistes++; return faux.piste }}
+    />
+  )
+
+  it('l’issue reste à son exercice, et aucun second paquet ne part tant que le premier se fabrique', async () => {
+    faux.enregistrement = { ok: false, message: 'refus fictif' }
+    const { rerender } = render(rendu(2025))
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Paquet d’archive 2025' })) })
+    rerender(rendu(2026))
+    const autre = screen.getByRole('button', { name: /2025 en cours/ }) as HTMLButtonElement
+    expect(autre.disabled).toBe(true)
+    rerender(rendu(2025))
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Paquet en cours…' })) })
+    expect(faux.lectures).toBe(1)
+    rerender(rendu(2026))
+    await act(async () => { faux.liberer!() })
+    await vi.waitFor(() => expect(faux.enregistrements).toHaveLength(1))
+    // Sous 2026 : ni l'issue de 2025, et l'avis d'avant le clic de 2026 reste.
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByText(/1 pièce citée par l’exercice 2026/)).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Paquet d’archive 2026' }) as HTMLButtonElement).disabled).toBe(false)
+    rerender(rendu(2025))
+    expect(screen.getByRole('alert').textContent).toContain('la base ne l’a pas enregistré (refus fictif)')
+  })
+
+  it('l’onglet Écritures ne clé plus le bouton par exercice : il ne se démonte pas pendant la fabrication', () => {
+    const source = readFileSync('src/pages/dossier/EcrituresTab.tsx', 'utf8')
+    const cle = /<PaquetDArchiveBouton\s+key=\{`([^`]*)`\}/.exec(source)?.[1]
+    expect(cle).toBe('paquet-${dossierId}')
+  })
+})

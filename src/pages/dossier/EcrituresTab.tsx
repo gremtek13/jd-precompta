@@ -2503,10 +2503,10 @@ export default function EcrituresTab({
         />
         {/* Le paquet d'archive d'un exercice validé (ligne 44, INAL3a) : il porte CE FEC-là, calculé au clic comme ci-dessus. */}
         {fecValide && typeof anneeFilter === 'number' && (
-          // Sa clé par dossier et par année (depart-du-client#2) : d'un exercice validé à l'autre, l'issue du paquet de l'un ne
-          // reste pas sous le bouton de l'autre, et l'avis d'avant le clic revient.
+          // Sa clé par dossier seul (jour-10#1) : par année, elle démontait le bouton pendant qu'il fabriquait, son issue perdue et
+          // son verrou avec. D'un exercice validé à l'autre, le bouton ne dit que l'issue du sien (depart-du-client#2).
           <PaquetDArchiveBouton
-            key={`paquet-${dossierId}-${anneeFilter}`}
+            key={`paquet-${dossierId}`}
             dossierId={dossierId}
             dossierSiret={dossierSiret}
             annee={anneeFilter}

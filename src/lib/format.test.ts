@@ -619,6 +619,20 @@ describe('dateRelative — des jours civils de Paris, et l’année quand elle n
     expect(dateRelative('2026-12-29T23:30:00Z')).toBe('il y a 2 j')
   })
 
+  // jour-19#1 : le jour du retour à l'heure d'hiver dure 25 h à Paris ; au-delà de 24 h, le même jour civil rendait « hier ».
+  it('compte les jours civils de Paris aux changements d’heure et à minuit juste', () => {
+    le('2026-10-25T22:50:00Z') // 23 h 50 CET le dimanche 25 octobre
+    expect(dateRelative('2026-10-24T22:10:00Z')).toBe('il y a 24 h') // 00 h 10 CEST le même 25
+    expect(dateRelative('2026-10-24T21:50:00Z')).toBe('hier') // 23 h 50 CEST le 24
+    le('2026-03-29T21:50:00Z') // 23 h 50 CEST le dimanche 29 mars, un jour de 23 h
+    expect(dateRelative('2026-03-28T23:10:00Z')).toBe('il y a 22 h') // 00 h 10 CET le même 29
+    expect(dateRelative('2026-03-28T22:50:00Z')).toBe('il y a 23 h') // 23 h 50 CET le 28, moins de 24 h
+    expect(dateRelative('2026-03-28T21:00:00Z')).toBe('hier') // 22 h CET le 28 : 24 h 50, la veille
+    le('2027-01-01T00:00:00+01:00') // minuit juste
+    expect(dateRelative('2026-12-31T00:00:00+01:00')).toBe('hier')
+    expect(dateRelative('2026-12-30T23:59:00+01:00')).toBe('il y a 2 j')
+  })
+
   it('au-delà de sept jours, la date ; son année quand elle n’est pas celle du jour', () => {
     le('2027-01-01T09:00:00+01:00')
     expect(dateRelative('2026-12-15T10:00:00+01:00')).toBe('15 déc. 2026')

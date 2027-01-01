@@ -7855,6 +7855,8 @@ describe('Relecture — import d’un relevé CSV', () => {
     expect(controles()).toEqual([])
     expect(alertes.join('\n')).toMatch(/2 lignes de solde écartées/)
     expect(alertes.join('\n')).not.toMatch(/Aucune ligne de solde reconnue/)
+    // jour-12#1 : le fichier a ses deux soldes, écartés parce qu'à venir ; le bilan ne dit pas qu'il ne les a pas.
+    expect(alertes.join('\n')).not.toMatch(/n’a pas ses deux soldes/)
   })
   it('dit, avant et après l’import, un relevé qui n’a pas exactement deux soldes', async () => {
     reinitialiser()
@@ -8086,6 +8088,21 @@ describe('Relecture — import d’un relevé CSV', () => {
       + `après aujourd’hui \\(${formatDate(jour)}\\) : le contrôle s’arrête à aujourd’hui`))
     await act(async () => { bouton.click() })
     expect(controles()).toEqual([expect.objectContaining({ coherent: true, periode_debut: '2025-03-01', periode_fin: jour })])
+  })
+  // jour-12#1 : deux soldes datés à venir sur un PDF ; le bilan ne dit pas « Ce relevé n'a pas ses deux soldes ».
+  it('le chemin PDF ne dit pas d’un relevé aux deux soldes datés à venir qu’il n’a pas ses deux soldes', async () => {
+    reinitialiser()
+    faux.lignes = []
+    rendre()
+    const bouton = await deposerPdf([
+      { texte: '10/03/2025 PRLV SEPA ORANGE -40,00', xFin: 0 },
+      { texte: '01/12/69 SOLDE AU 30/11/2069 1 000,00', xFin: 0 },
+      { texte: '31/12/69 SOLDE AU 31/12/2069 960,00', xFin: 0 },
+    ], 1) as HTMLButtonElement
+    expect(screen.getByTestId('solde-au-jour-de-l-import').textContent).toMatch(/^Les deux soldes du fichier sont datés après aujourd’hui/)
+    await act(async () => { bouton.click() })
+    expect(insere().map((l) => l.libelle)).toEqual(['PRLV SEPA ORANGE'])
+    expect(alertes.join('\n')).not.toMatch(/n’a pas ses deux soldes/)
   })
 })
 

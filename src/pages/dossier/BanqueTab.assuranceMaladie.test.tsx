@@ -327,7 +327,9 @@ describe('l’association des paiements de l’assurance maladie, dans l’ongle
     faux.erreursRpc = [null, { message: 'TypeError: Load failed', code: '' }]
     await act(async () => { screen.getByRole('button', { name: 'Associer ces 2 crédits' }).click() })
     await waitFor(() => expect(sans(document.body.textContent)).toContain('l’association est peut-être faite'))
-    expect(sans(document.body.textContent)).toContain('1 crédit sur 2 était associé avant cet arrêt ; les suivants ne sont pas partis.')
+    // jour-15#2 : la tranche coupée est partie, et aucune ne la suit : rien n'est dit « non parti ».
+    expect(sans(document.body.textContent)).toContain('1 crédit sur 2 était associé avant cet arrêt.')
+    expect(document.body.textContent).not.toContain('les suivants ne sont pas partis')
     expect(document.body.textContent).not.toMatch(/Load failed|crédits associés à leur paiement/)
     expect(appels('associer_paiements_assurance_maladie')).toHaveLength(avant + 2)
   })

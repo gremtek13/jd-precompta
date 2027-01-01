@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  EN_LECTURE, assuranceMaladieDeLaFiche, associesPourLesVentes, confirmationDuLot, confirmationDuRetraitDAssociation, importsAssocies,
+  EN_LECTURE, arretDuLot, assuranceMaladieDeLaFiche, associesPourLesVentes, confirmationDuLot, confirmationDuRetraitDAssociation, importsAssocies,
   rapprochementDeLOnglet,
   refusDuRetraitDImportDit, retenusParLesVentes, type LectureDesPaiements,
 } from './associationsAssuranceMaladieVue'
@@ -98,5 +98,19 @@ describe('le retrait d’un import associé, dit avant le clic', () => {
     expect(refusDuRetraitDImportDit('cabinet')).toContain(REFUS_DU_RETRAIT_D_UN_IMPORT_ASSOCIE)
     const client = refusDuRetraitDImportDit('client')
     expect(MOTS_DU_CABINET.filter((m) => m.motif.test(client)).map((m) => m.nom)).toEqual([])
+  })
+})
+
+// jour-15#2 : sur une coupure, la tranche en cours est partie (peut-être faite) ; seuls les crédits d'après ne le sont pas, et il n'y
+// en a aucun quand la coupure tombe sur la dernière tranche. Sur un refus rendu par la base, la tranche refusée n'a rien écrit.
+describe('arretDuLot — ce que dit l’arrêt d’un lot en tranches', () => {
+  it('un refus de la base : les suivants ne sont pas partis', () => {
+    expect(arretDuLot(1, 2, null)).toBe('1 crédit sur 2 était associé avant cet arrêt ; les suivants ne sont pas partis.')
+    expect(arretDuLot(0, 2, null)).toBeNull()
+  })
+  it('une coupure : la tranche coupée n’est pas dite non partie, seuls les crédits d’après', () => {
+    expect(arretDuLot(1, 2, 1)).toBe('1 crédit sur 2 était associé avant cet arrêt.')
+    expect(arretDuLot(1, 3, 1)).toBe('1 crédit sur 3 était associé avant cet arrêt ; le crédit d’après n’est pas parti.')
+    expect(arretDuLot(500, 1100, 500)).toBe('500 crédits sur 1\u202f100 étaient associés avant cet arrêt ; les 100 crédits d’après ne sont pas partis.')
   })
 })

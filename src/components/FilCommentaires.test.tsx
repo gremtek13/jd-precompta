@@ -256,4 +256,29 @@ describe('FilCommentaires — un envoi sous une coupure', () => {
     expect(saisie.value).toBe('Le four')
     expect(screen.getByText(/la précision est peut-être envoyée/)).toBeTruthy()
   })
+
+  // jour-20#1 (GESTES-Q1) : le bouton « Ajouter », désactivé pendant l'envoi, perd le focus sous Chromium ; rien ne le rendait,
+  // même sur un échec.
+  it('le focus perdu pendant l’envoi se rend au message d’un échec, et au champ après un succès', async () => {
+    let ouvrir = () => {}
+    faux.porteAjout = new Promise<void>((r) => { ouvrir = r })
+    faux.ajout = { ok: false, message: 'La précision n’a pas été ajoutée.' }
+    const saisie = monter()
+    const bouton = screen.getByRole('button', { name: 'Ajouter' })
+    bouton.focus()
+    // jsdom ne retire pas le focus d'un élément désactivé, ni ne le rend par `blur()` : la perte se joue avant le rendu.
+    await act(async () => { bouton.click(); bouton.blur() })
+    expect(document.activeElement).toBe(document.body)
+    await act(async () => { ouvrir() })
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    expect(document.activeElement).toBe(screen.getByText('La précision n’a pas été ajoutée.'))
+
+    faux.porteAjout = new Promise<void>((r) => { ouvrir = r })
+    faux.ajout = { ok: true, commentaire: commentaire({ id: 'c3', texte: 'Le four' }) }
+    await act(async () => { const b = screen.getByRole('button', { name: 'Ajouter' }); b.focus(); b.click(); b.blur() })
+    expect(document.activeElement).toBe(document.body)
+    await act(async () => { ouvrir() })
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    expect(document.activeElement).toBe(saisie)
+  })
 })

@@ -125,8 +125,11 @@ export function phraseDeLAdresseProposee(versions: readonly VersionDeLAdresse[],
 export const CONFIRMATION_DE_L_ADRESSE = {
   titre: 'Confirmer l’adresse de réponse',
   bouton: 'Confirmer l’adresse',
-  fait: 'Confirmée, elle vaudra pour tous les e-mails du dossier : les factures, les devis et les relances de factures que vous '
-    + 'envoyez y renverront les réponses des clients du praticien.',
+  // Les seuls types que send-email range à l'adresse du dossier (`TYPES_A_L_ADRESSE_DU_DOSSIER`), pour tout compte qui les envoie
+  // (`adresse_de_reponse_de_l_envoi`, l'adresse en vigueur) ; « tous les e-mails du dossier » mentait pour les autres (jour-13#1).
+  fait: 'Confirmée, elle vaudra pour les factures, les devis et les relances de factures du dossier, quel que soit le compte qui '
+    + 'les envoie : les réponses des clients du praticien y arriveront. La relance de pièces et celle d’une demande répondent '
+    + 'toujours à qui les envoie.',
   conseil: 'Vérifiez auprès du praticien, par un autre moyen qu’un e-mail, qu’il a bien choisi cette adresse : un compte volé la '
     + 'changerait pour recevoir les réponses de ses clients.',
 } as const

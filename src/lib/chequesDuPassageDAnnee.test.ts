@@ -55,7 +55,8 @@ describe('chequesDuPassageDAnnee', () => {
   it('se tait en engagement et sous un exercice précédent validé', () => {
     expect(cherche([ligne({})], { mode: 'engagement' })).toEqual([])
     expect(cherche([ligne({})], { validees: [2026] })).toEqual([])
-    expect(cherche([ligne({})], { validees: [2028] })).toHaveLength(1)
+    // jour-4#1 : la frontière du dernier exercice validé fige le mouvement, même deux ans plus loin.
+    expect(cherche([ligne({})], { validees: [2028] })).toEqual([])
   })
 
   // micro-bnc#1 (relecture du 01/01/2027) : l'exercice visé jamais validé (celui d'avant la première année tenue), l'exercice du
@@ -64,6 +65,9 @@ describe('chequesDuPassageDAnnee', () => {
     const remise = ligne({ id: 'r', date: '2025-01-06', libelle: 'REMISE CHEQUES N 3', montant: 240 })
     expect(cherche([remise], { validees: [2025] })).toEqual([])
     expect(cherche([remise], { validees: [] })).toEqual([{ id: 'r', date: '2025-01-06', montant: 240, sens: 'recu', exerciceVise: 2024 }])
+    // jour-4#1 : le premier exercice validé deux ans après le mouvement (la répétition de 2025 rejouée, 2026 validé seul).
+    expect(cherche([remise], { validees: [2026] })).toEqual([])
+    expect(cherche([remise], { validees: [2023] })).toHaveLength(1)
   })
 
   it('écarte ce qui n’entre pas dans la 2035 et ce que le registre des encaissements date déjà', () => {

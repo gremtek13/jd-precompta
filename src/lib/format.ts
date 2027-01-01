@@ -332,7 +332,9 @@ export function dateRelative(iso: string): string {
   const aujourdHui = aujourdHuiAParis()
   const jours = Math.round((Date.UTC(anneeDe(aujourdHui), moisDe(aujourdHui) - 1, jourDe(aujourdHui))
     - Date.UTC(anneeDe(jourDeLInstant), moisDe(jourDeLInstant) - 1, jourDe(jourDeLInstant))) / 86_400_000)
-  if (jours <= 1) return 'hier'
+  // Le même jour civil au-delà de 24 h : le jour du retour à l'heure d'hiver dure 25 h à Paris (jour-19#1).
+  if (jours === 0) return `il y a ${heures} h`
+  if (jours === 1) return 'hier'
   if (jours < 7) return `il y a ${jours} j`
   const formateur = anneeDe(jourDeLInstant) !== anneeDe(aujourdHui)
     ? (formateurRelatifAvecAnnee ??= new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'short', year: 'numeric' }))

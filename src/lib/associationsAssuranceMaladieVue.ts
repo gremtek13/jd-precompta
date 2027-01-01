@@ -172,11 +172,17 @@ export function confirmationDuLot(r: RapprochementCalcule): { resume: string; li
 }
 
 /** Ce que dit l'écran quand le lot s'arrête à la tranche `k` (comptée de zéro) : les crédits associés avant elle, sur le total.
- * Nul quand l'arrêt tombe sur la première : le message d'un seul appel suffit alors. */
-export function arretDuLot(faits: number, total: number): string | null {
-  return faits === 0 ? null
-    : `${accorderLeGroupe(faits, 'crédit[s]')} sur ${nombreEcrit(total)} ${formeDuGroupe(faits, '[était associé|étaient associés]')} avant cet arrêt ; `
-      + 'les suivants ne sont pas partis.'
+ * Nul quand l'arrêt tombe sur la première : le message d'un seul appel suffit alors. `coupee` : le nombre de crédits de la tranche
+ * qu'une coupure a interrompue — partie, peut-être faite, elle n'est pas « non partie » : seuls les crédits d'après le sont, et rien
+ * ne se dit d'eux quand il n'y en a aucun (jour-15#2) ; nul sur un refus rendu par la base, qui n'a rien écrit de la tranche. */
+export function arretDuLot(faits: number, total: number, coupee: number | null): string | null {
+  if (faits === 0) return null
+  const avant = `${accorderLeGroupe(faits, 'crédit[s]')} sur ${nombreEcrit(total)} ${formeDuGroupe(faits, '[était associé|étaient associés]')} avant cet arrêt`
+  if (coupee === null) return `${avant} ; les suivants ne sont pas partis.`
+  const apres = total - faits - coupee
+  return apres <= 0 ? `${avant}.`
+    : apres === 1 ? `${avant} ; le crédit d’après n’est pas parti.`
+      : `${avant} ; les ${nombreEcrit(apres)} crédits d’après ne sont pas partis.`
 }
 
 /** Le bouton du lot, avec son compte. */

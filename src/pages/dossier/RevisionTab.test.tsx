@@ -744,6 +744,34 @@ describe('RevisionTab — la mémoire d’un exercice à l’autre', () => {
     expect(await within(volet()).findByText('reprise de 2024')).toBeDefined()
   })
 
+  // jour-8#1 : la reprise de N−1 pose `repriseDe`, que rien ne remettait à nul ; rencontrée par la décision d'un collègue, la saisie
+  // restait retenue sur l'ancienne courante, les trois boutons refusés pour de bon. « Effacer la saisie » la remet d'aplomb.
+  it('une reprise de N−1 rencontrée par la décision d’un collègue s’efface, et la décision suivante remplace la sienne', async () => {
+    dossierRepris()
+    let premier = true
+    faux.reponseRpc = (nom, args) => {
+      if (nom !== 'justifier_solde' || !premier) return rpcCommeLaBase(nom, args)
+      premier = false
+      faux.tables.revision_justifications.push(decision({
+        id: 'j-collegue', compte: '164000', solde: -5000, etat: 'accepte', motif: 'Motif du collègue', auteur: 'u-collegue',
+      }))
+      return Promise.resolve({ data: null, error: { message: 'Une autre décision a été prise sur ce compte depuis : relire avant de décider.' } })
+    }
+    rendre({ valides: [2024] })
+    await ouvrir('164000')
+    await act(async () => { bouton('Reprendre la justification de 2024').click() })
+    await act(async () => { bouton('Justifier').click() })
+    expect(await within(volet()).findByText('Motif du collègue', { exact: false })).toBeDefined()
+    expect(bouton('Justifier').disabled).toBe(true)
+    await act(async () => { bouton('Effacer la saisie').click() })
+    expect((within(volet()).getByLabelText('Motif') as HTMLTextAreaElement).value).toBe('')
+    saisirMotif('Motif de A')
+    expect(bouton('Accepter sur motif').disabled).toBe(false)
+    await act(async () => { bouton('Accepter sur motif').click() })
+    expect(faux.appels).toHaveLength(2)
+    expect(faux.appels[1].args).toMatchObject({ p_remplace_id: 'j-collegue', p_reprise_de: null, p_motif: 'Motif de A' })
+  })
+
   it('« Vérifier l’empreinte » de N−1 appelle la base une fois, et le dit', async () => {
     dossierRepris()
     rendre({ valides: [2024] })

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { ajouterCommentaire, supprimerCommentaire } from '../lib/commentaires'
 import type { CibleCommentaire } from '../lib/commentaires'
 import { dateRelative } from '../lib/format'
+import { useFocusApresGeste } from '../lib/focusApresGeste'
 import { echecDuGeste } from '../lib/messageErreur'
 import type { PieceCommentaire } from '../lib/types'
 
@@ -51,6 +52,9 @@ export default function FilCommentaires(props: ProprietesFil) {
   // L'envoi dit (commentaires-notes#2) : sans lui, le champ restait modifiable, un complément tapé pendant l'attente s'effaçait à
   // la réponse sans être parti, et un second clic, arrêté par le verrou, ressemblait à un bouton mort.
   const [envoiVisible, setEnvoiVisible] = useState(false)
+  // Le bouton et le champ, désactivés pendant l'envoi, perdent le focus : il se rend à la fin de l'envoi (GESTES-Q1), au
+  // message d'un échec, sinon au champ (jour-20#1).
+  const conteneur = useFocusApresGeste<HTMLDivElement>(envoiVisible)
   // Le verrou du retrait (relecture du 12/12/2026) : le retrait lit la ligne retirée (`AUCUNE_LIGNE_RETIREE`), et le second
   // envoi du même rendu, ne la trouvant plus, faisait dire « n'a pas été retiré » d'un commentaire bien parti. L'état
   // `suppressionEnCours`, lui, n'est que visuel : il dit que l'appel est parti, sans quoi un réseau lent ressemble à un
@@ -103,7 +107,7 @@ export default function FilCommentaires(props: ProprietesFil) {
   }
 
   return (
-    <div className="fil-commentaires">
+    <div className="fil-commentaires" ref={conteneur}>
       {commentaires.length > 0 && (
         <ul className="fil-commentaires-liste">
           {commentaires.map((c) => (
@@ -137,6 +141,7 @@ export default function FilCommentaires(props: ProprietesFil) {
         maxLength={LONGUEUR_MAX_COMMENTAIRE}
         rows={2}
         disabled={envoiVisible}
+        data-focus-apres-geste={erreur ? undefined : ''}
         autoFocus={autoFocus}
         className="fil-commentaires-saisie"
       />
@@ -155,7 +160,7 @@ export default function FilCommentaires(props: ProprietesFil) {
           {envoiVisible ? 'Envoi…' : 'Ajouter'}
         </button>
       </div>
-      {erreur && <p className="error-text" style={{ margin: '6px 0 0' }}>{erreur}</p>}
+      {erreur && <p className="error-text" style={{ margin: '6px 0 0' }} data-focus-apres-geste="">{erreur}</p>}
     </div>
   )
 }

@@ -373,6 +373,30 @@ describe('CotisationsTab — retirer une échéance dit ce que ça défait, et p
     expect(message).not.toContain('Son avis')
   })
 
+  // jour-15#1 : l'avis reclassé dans Documents (en « autre ») reste rattaché, et l'onglet ne lisait que les documents de la catégorie
+  // « cotisation » ; sur des documents lus en partie, la confirmation partait sans l'avis, sans le dire.
+  it('nomme l’avis rattaché reclassé dans une autre catégorie, et dit des avis lus en partie qu’ils ne le sont pas en entier', async () => {
+    faux.cotisations = [cotisation()]
+    faux.documents = [{
+      id: 'doc-1', dossier_id: 'dossier-de-test', sous_dossier_id: null, storage_path: 'dossier-de-test/documents/avis.pdf',
+      storage_hash: 'h', nom_fichier: 'appel-2026.pdf', categorie: 'autre', attached_to_cotisation_id: 'cot-1',
+      created_at: '2026-03-01T09:00:00Z',
+    }]
+    let message = ''
+    vi.spyOn(window, 'confirm').mockImplementation((m?: string) => { message = m ?? ''; return false })
+    monter()
+    await cliquerRetirer()
+    expect(message).toMatch(/Son avis « appel-2026\.pdf » redevient non rattaché\.$/)
+
+    cleanup()
+    faux.documents = [{ ...faux.documents[0], categorie: 'cotisation' }]
+    faux.muetApres.documents_divers = 0
+    monter()
+    await cliquerRetirer()
+    expect(message).toMatch(/Les avis rattachés n’ont pas été lus en entier : si un avis est rattaché à cette échéance, il redevient non rattaché\.$/)
+    expect(faux.rpcs).toEqual([])
+  })
+
   it('dit qu’aucun mouvement ne la paie, quand le relevé est lu en entier', async () => {
     faux.cotisations = [cotisation()]
     let message = ''
