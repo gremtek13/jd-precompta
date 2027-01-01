@@ -361,3 +361,31 @@ describe('mesuré sur un relevé de 3 000 mouvements', () => {
     expect(duree).toBeLessThan(500)
   })
 })
+
+describe('Filet du 01/01/2027 — le rapprochement des paiements de l’assurance maladie (filet-noemie-rapprochement#2 à #4)', () => {
+  it('#2 l’association d’un crédit d’un exercice validé ne se défait plus ; d’un exercice ouvert, si', () => {
+    const avec = (anneesValidees: Set<number>) => calcule(entree([mouvement({ id: 'f', date: '2025-03-04', montant: 50 })],
+      [paiement({ id: 'p', date_journee_comptable: '2025-03-03', montant_centimes: 5000 })],
+      [{ paiement_id: 'p', ligne_bancaire_id: 'f' }], { anneesValidees }))
+    expect(refusDuRetraitDAssociation(avec(new Set([2025])), 'f')).toBe(REFUS_DU_RETRAIT_D_ASSOCIATION.fige)
+    expect(refusDuRetraitDAssociation(avec(new Set([2024])), 'f')).toBeNull()
+  })
+
+  it('#3 un débit dont le libellé nomme la CPAM n’est pas un crédit de l’assurance maladie sans paiement', () => {
+    const r = calcule(entree([mouvement({ id: 'prlv', date: '2026-03-10', montant: -50, libelle: 'PRLV CPAM 75 INDU' })], []))
+    expect(r.controles).toEqual([])
+    // Le même libellé sur un crédit en est un : le libellé seul n'a pas suffi à taire le débit.
+    const credit = calcule(entree([mouvement({ id: 'vir', date: '2026-03-10', montant: 50, libelle: 'PRLV CPAM 75 INDU' })], []))
+    expect(credit.controles.map((c) => c.genre)).toEqual(['credit_sans_paiement'])
+  })
+
+  it('#4 le relevé qui finit pile cinq jours après la journée la couvre ; quatre jours après, non', () => {
+    const avecFin = (date: string) => calcule(entree([mouvement({ id: 'x', date, montant: -10, libelle: 'PRLV FICTIF' })],
+      [paiement({ id: 'p', date_journee_comptable: '2026-01-26', montant_centimes: 12345 })], [], { jour: '2026-02-10' })).controles
+    // 26/01 + 5 jours = 31/01 ; ancienneté au 10/02 : 5 jours de janvier et 10 de février, 15 jours.
+    expect(avecFin('2026-01-31')).toEqual([{ genre: 'paiement_sans_credit', paiementId: 'p', journee: '2026-01-26', montantCentimes: 12345,
+      ancienneteJours: 15, releveCouvre: true }])
+    expect(avecFin('2026-01-30')).toEqual([{ genre: 'paiement_sans_credit', paiementId: 'p', journee: '2026-01-26', montantCentimes: 12345,
+      ancienneteJours: 15, releveCouvre: false }])
+  })
+})

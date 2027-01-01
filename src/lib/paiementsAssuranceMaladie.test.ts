@@ -412,3 +412,51 @@ describe('le réglage et les statuts', () => {
     expect(statutDe('')).toBeNull()
   })
 })
+
+describe('Filet du 01/01/2027 — la lecture des paiements de l’assurance maladie (filet-noemie-lecture#1 à #4)', () => {
+  // Une ligne de l'export réduite aux colonnes que la part obligatoire de REGLAGE nomme (journée 6, régime 7, caisse 8, montant 9,
+  // statut 10) : aucune valeur de patient, de facture ni de lot.
+  const ligneDe = (n: number, regime: string, caisse: string, montant: string) => ({
+    ligne: n, cellules: ['', '', '', '', '', '', '02/11/2026', regime, caisse, montant, 'Payée', '', '', ''],
+  })
+  const obligatoireSeule: ReglageDesColonnes = { parts: [REGLAGE.parts[0]] }
+
+  it('#1 deux régimes d’une même caisse, un même jour : deux agrégats, et ni doublon ni « déjà importé »', () => {
+    // Le régime 02 sous la caisse 691 n'est pas le régime 01 de la même caisse : 26,50 € et 19,00 € restent à part.
+    expect(refusDeLImport(importDe([paiement(), paiement({ regime: 2 })]), JOUR)).toBeNull()
+    const lue = lireLesPaiements([ligneDe(2, '01', '691', '26,50'), ligneDe(3, '02', '691', '19,00')], obligatoireSeule)
+    expect(lue.paiements).toEqual([
+      paiement({ montant_centimes: 2650, nombre_de_factures: 1 }),
+      paiement({ regime: 2, montant_centimes: 1900, nombre_de_factures: 1 }),
+    ])
+    expect(lue.ecartees).toEqual([])
+    // Face à la base qui porte le régime 01, le paiement du régime 02 est nouveau, pas un paiement déjà importé.
+    expect(confrontationAuxPaiementsEnBase(importDe([paiement({ regime: 2 })]), [paiement()]))
+      .toEqual({ conflit: null, nouveaux: 1, dejaImportes: 0 })
+  })
+
+  it('#2 une caisse illisible (vide, « 69A », quatre chiffres) écarte la part sous la raison « organisme »', () => {
+    for (const caisse of ['', '69A', '6910']) {
+      const lue = lireLesPaiements([ligneDe(2, '01', caisse, '26,50')], obligatoireSeule)
+      expect(lue.paiements, caisse).toEqual([])
+      expect(lue.ecartees, caisse).toEqual([{ ligne: 2, part: 'obligatoire', raison: 'organisme' }])
+    }
+  })
+
+  it('#3 même montant, mais un autre nombre de factures ou d’autres régularisations : le conflit, jamais « rien de neuf »', () => {
+    for (const autre of [paiement({ nombre_de_factures: 3 }), paiement({ regularisations_centimes: -100 })]) {
+      const imp = importDe([autre])
+      expect(refusDeLImport(imp, JOUR)).toBeNull()
+      expect(confrontationAuxPaiementsEnBase(imp, [paiement()])).toEqual({ conflit: '2026-11-02', nouveaux: 0, dejaImportes: 1 })
+      expect(refusAvantLEnvoi(imp, JOUR, [paiement()])).toBe(refusDuConflit('2026-11-02'))
+    }
+  })
+
+  it('#4 une seule part sur deux porte un statut : les rejets de cette part sont dits, pas tus', () => {
+    // Dans l'EXPORT, la seule part obligatoire « Rejetée » est l'AMO de 12,00 € ; l'AMC de 3,00 € de la même ligne, sans colonne
+    // de statut, est lue payée.
+    const { lignes } = lignesDuFichier(EXPORT)
+    const lue = lireLesPaiements(lignes, { parts: [REGLAGE.parts[0], { ...REGLAGE.parts[1], statut: null }] })
+    expect(lue.rejets).toEqual({ nombre: 1, montant_centimes: 1200 })
+  })
+})

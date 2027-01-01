@@ -452,3 +452,29 @@ describe('le FEC ne lit rien des paiements de l’assurance maladie', () => {
     expect(interdits.test(`import { citerLesPaiementsDansLaPiste } from './controlesAssuranceMaladie'\n${texte}`)).toBe(true)
   })
 })
+
+describe('Filet du 01/01/2027 — la confrontation de l’exercice (filet-noemie-rapprochement#1)', () => {
+  // Le rapprochement associe un crédit sur son montant et sa date, pas sur son libellé : un crédit associé dont le libellé ne
+  // nomme pas l'assurance maladie (les points de « C.P.A.M. », une mutuelle) se confronte comme les autres.
+  const associeSous = (libelle: string, o: Partial<MouvementControle> = {}) => calcules(entree({
+    lu: lu({ paiements: [paiement({})], associations: [{ paiement_id: 'p1', ligne_bancaire_id: 'm1' }] }),
+    releve: { lignes: [mouvement({ libelle, ...o })], complete: true },
+  })).exercicesEnEcart
+
+  it('classé en charge : l’exercice en écart, le crédit dit hors des recettes, quel que soit son libellé', () => {
+    for (const libelle of ['VIR SEPA C.P.A.M. PARIS 260302', 'VIR HARMONIE MUTUELLE']) {
+      expect(associeSous(libelle, { categorie_id: 'charge' }), libelle).toEqual([{
+        annee: 2026, paiementsAssociesCentimes: 12345, creditsEnRecetteCentimes: 0,
+        associesHorsRecette: [{ mouvementId: 'm1', date: '2026-03-04', montantCentimes: 12345 }],
+        enRecetteSansPaiement: [], associesEnEcart: [], associesAClasser: 0,
+      }])
+    }
+  })
+
+  it('classé en recette pour 120,00 € face à un paiement de 123,45 € : l’association en écart dite', () => {
+    expect(associeSous('VIR SEPA C.P.A.M. PARIS 260302', { montant: 120 })).toEqual([{
+      annee: 2026, paiementsAssociesCentimes: 12345, creditsEnRecetteCentimes: 12000, associesHorsRecette: [],
+      enRecetteSansPaiement: [], associesEnEcart: [{ mouvementId: 'm1', date: '2026-03-04', montantCentimes: 12000 }], associesAClasser: 0,
+    }])
+  })
+})
