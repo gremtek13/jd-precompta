@@ -120,3 +120,33 @@ describe('les mots de la Vue d’ensemble', () => {
     expect(d).toContain('et 2 de plus')
   })
 })
+
+describe('Filet du 01/01/2027 — la TVA en centimes, l’ordre des dates et celui des familles', () => {
+  it('arrondit la TVA au centime, jamais ne la tronque (filet-statut-tva#1)', () => {
+    // 1,15 × 100 = 114,99999999999999 et 0,29 × 100 = 28,999999999999996 en flottant : 115 et 29 centimes.
+    expect(trouvees([piece({ categorie_id: 'carb', montant_tva: 1.15 })])[0].tvaCentimes).toBe(115)
+    expect(trouvees([piece({ categorie_id: 'carb', montant_tva: 0.29 })])[0].tvaCentimes).toBe(29)
+    expect(detailDesPiecesAExclusionProbable(trouvees([piece({ categorie_id: 'carb', montant_tva: 1.15 })]))).toContain('TVA de 1,15')
+  })
+
+  it('range deux dates différentes de la plus ancienne à la plus récente, et le détail nomme les premières (filet-statut-tva#2)', () => {
+    expect(trouvees([
+      piece({ id: 'x', date_piece: '2026-06-01', tiers: 'Hôtel' }), piece({ id: 'y', date_piece: '2026-02-01', tiers: 'Taxi' }),
+    ]).map((p) => p.id)).toEqual(['y', 'x'])
+    // Sept pièces du 10 janvier au 10 juillet, données à rebours : le détail nomme janvier à mai, tait juin et juillet.
+    const sept = Array.from({ length: 7 }, (_, i) => piece({ id: `m${i}`, date_piece: `2026-0${7 - i}-10`, tiers: 'Hôtel' }))
+    const d = detailDesPiecesAExclusionProbable(trouvees(sept))!
+    expect(d).toContain('la pièce du 10/01/2026')
+    expect(d).toContain('la pièce du 10/05/2026')
+    expect(d).not.toContain('10/06/2026')
+    expect(d).not.toContain('10/07/2026')
+    expect(d).toContain('et 2 de plus')
+  })
+
+  it('dit les familles d’une pièce dans l’ordre de la liste, pas dans celui où ses textes les portent (filet-statut-tva#3)', () => {
+    // Le tiers « Taxi Bleu » (transport) est lu avant le fichier « essence.pdf » (carburant) : la liste met le carburant d'abord.
+    const r = trouvees([piece({ categorie_id: null, tiers: 'Taxi Bleu', nom_fichier: 'essence.pdf' })])
+    expect(r[0].familles).toEqual(['carburant', 'transport'])
+    expect(detailDesPiecesAExclusionProbable(r)).toContain('sans catégorie, carburant, transport de personnes)')
+  })
+})

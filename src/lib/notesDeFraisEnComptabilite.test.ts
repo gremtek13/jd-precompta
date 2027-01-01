@@ -175,4 +175,15 @@ describe('les justificatifs à ranger, pour les contrôles', () => {
     // Les accès lus en partie : rien ne se propose pour une note saisie pour soi, et le point non plus.
     expect(justificatifsARanger(lues({ acces: { complete: false, lignes: [] } }), 'tresorerie')).toEqual([])
   })
+
+  describe('Filet du 01/01/2027 — les justificatifs à ranger sur une lecture partielle', () => {
+    it('se tait sur des justificatifs lus en partie, même quand la pièce lue serait à ranger (filet-notes-de-frais-compta#2)', () => {
+      const justificatifs: Extract<NotesDeFraisDesControles, { etat: 'lues' }>['justificatifs'] = {
+        complete: false, lignes: [{ id: 'p1', nom_fichier: 'b.pdf', type_piece: 'achat' }],
+      }
+      // Lus en entier, la même pièce est à ranger : le silence vient de la seule lecture partielle.
+      expect(justificatifsARanger(lues({ justificatifs: { ...justificatifs, complete: true } }), 'tresorerie')).toHaveLength(1)
+      expect(justificatifsARanger(lues({ justificatifs }), 'tresorerie')).toEqual([])
+    })
+  })
 })

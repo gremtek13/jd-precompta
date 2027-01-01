@@ -120,3 +120,34 @@ describe('le blanchissage à domicile (BNC-067)', () => {
     expect(traceDuBlanchissage(saisie())).not.toMatch(/patient|banque/i)
   })
 })
+
+describe('Filet du 01/01/2027 — le montant du formulaire et la borne de la désignation', () => {
+  it('écrit au formulaire le total exact d’un cas non rond, égal au total de la trace (filet-notes-de-frais-compta#1)', () => {
+    // 1 × 45 × 249 = 11 205 centimes : un reste de 5, qui s'écrit « 05 », jamais « 50 ».
+    const s1 = saisie({ articles: [article({ piecesParSemaine: '1', semaines: '45', tarif: '2,49' })] })
+    const f1 = formulaireDuBlanchissage(s1, 'tresorerie', '618000', '108000')
+    expect(f1?.lignes.map((l) => l.montant)).toEqual(['112,05', '112,05'])
+    if (f1 === null) return
+    expect(saisieDuFormulaire(f1).lignes.map((l) => l.centimes)).toEqual([11205, 11205])
+    expect(totalDuBlanchissage(s1)).toBe(11205)
+    expect(f1.motif).toContain('Total évalué : 112,05 €.')
+    // 5 × 46 × 255 = 58 650 centimes : 586,50, sans arrondi à l'euro.
+    const s2 = saisie({ articles: [article({ tarif: '2,55' })] })
+    const f2 = formulaireDuBlanchissage(s2, 'tresorerie', '618000', '108000')
+    expect(f2?.lignes.map((l) => l.montant)).toEqual(['586,50', '586,50'])
+    if (f2 === null) return
+    expect(saisieDuFormulaire(f2).lignes.map((l) => l.centimes)).toEqual([58650, 58650])
+    expect(totalDuBlanchissage(s2)).toBe(58650)
+  })
+
+  it('accepte une désignation de 80 caractères et refuse celle de 81, des deux côtés (filet-notes-de-frais-compta#3)', () => {
+    const d80 = 'B'.repeat(80)
+    expect(articleLu(article({ designation: d80 }))?.centimes).toBe(57500)
+    const s80 = saisie({ articles: [article({ designation: d80 })] })
+    expect(refusDuBlanchissage(s80)).toEqual([])
+    expect(formulaireDuBlanchissage(s80, 'tresorerie', '618000', '108000')).not.toBeNull()
+    const d81 = 'B'.repeat(81)
+    expect(articleLu(article({ designation: d81 }))).toBeNull()
+    expect(refusDuBlanchissage(saisie({ articles: [article({ designation: d81 })] })).map((r) => r.cle)).toEqual(['designationTropLongue'])
+  })
+})
