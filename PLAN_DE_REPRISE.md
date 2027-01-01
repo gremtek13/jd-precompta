@@ -39,7 +39,7 @@ Trois choses différentes, trois mécanismes différents. Aucun ne couvre les au
 | Ce qu'il faut | Où c'est | Comment on le récupère |
 |---|---|---|
 | **Les lignes** (dossiers, pièces, mouvements, écritures, factures, catégories, rapprochements), **et le logo des factures** (depuis l'étape A5c2b) | Base Postgres ; le logo, dans le seau `ventes` | Onglet **Informations** d'un dossier → « Télécharger la sauvegarde ». Un fichier JSON par dossier, qui porte aussi, en base64, le fichier de chaque logo des factures qu'une version des paramètres désigne (format 2). |
-| **Les fichiers** (justificatifs, documents, packs, logos des factures) | Supabase Storage — 5 seaux : `pieces` (privé), `packs` (privé), `cabinet-logos` (public), `ventes` (privé, le logo des factures d'un dossier, depuis l'étape A5c1, et l'original d'une facture reprise), `documents-cabinet` (privé, les documents que le cabinet met à disposition, depuis le 03/12/2026). 148 fichiers, 23 Mo au 18/09/2026 | La copie des fichiers sur un support du cabinet (tableau de bord, INAL6) : un ZIP de tous les dossiers, chaque pièce de tout statut et de tout exercice, sa version lisible, chaque document divers et chaque original repris, relus à leur SHA-256, et un manifeste qui dit les écarts et les manquants ; elle ne compte qu'au manifeste rechargé. Le pack (onglet Packs ; la zone dangereuse n'en construit plus depuis SAUV-Q1, elle renvoie à la sauvegarde et à cette copie) n'en porte qu'une partie : les pièces VALIDÉES et datées, ni celles à valider, ni les sans-date, ni les documents divers (relecture adverse du 27/11/2026). L'export global d'un cabinet de l'écran super-admin est retiré (EXPCAB-Q1 (B)) : la copie des fichiers le remplace. Le logo des factures, par la sauvegarde du dossier (ligne au-dessus). |
+| **Les fichiers** (justificatifs, documents, packs, logos des factures) | Supabase Storage — 5 seaux : `pieces` (privé), `packs` (privé), `cabinet-logos` (public), `ventes` (privé, le logo des factures d'un dossier, depuis l'étape A5c1, et l'original d'une facture reprise), `documents-cabinet` (privé, les documents que le cabinet met à disposition, depuis le 03/12/2026). 148 fichiers, 23 Mo au 18/09/2026 | La copie des fichiers sur un support du cabinet (tableau de bord, INAL6) : un ZIP de tous les dossiers, chaque pièce de tout statut et de tout exercice, sa version lisible, chaque document divers, chaque original repris et chaque document que le cabinet met à disposition (seau `documents-cabinet`), relus à leur SHA-256, et un manifeste qui dit les écarts et les manquants ; elle ne compte qu'au manifeste rechargé. Le pack (onglet Packs ; la zone dangereuse n'en construit plus depuis SAUV-Q1, elle renvoie à la sauvegarde et à cette copie) n'en porte qu'une partie : les pièces VALIDÉES et datées, ni celles à valider, ni les sans-date, ni les documents divers (relecture adverse du 27/11/2026). L'export global d'un cabinet de l'écran super-admin est retiré (EXPCAB-Q1 (B)) : la copie des fichiers le remplace. Le logo des factures, par la sauvegarde du dossier (ligne au-dessus). |
 | **Le code** (application, Edge Functions, schéma des migrations) | Dépôt Git GitHub | `git clone`. |
 
 **Une sauvegarde de lignes sans les fichiers rend un dossier où chaque pièce pointe un justificatif
@@ -308,10 +308,9 @@ incompréhensible trois étapes plus loin.
    (inventaire du §3).
 2. **Le schéma — répété le 07/11/2026 dans une grappe PostgreSQL 17 neuve, et égal à la production**
    (HISTORIQUE.md, « L'EXPORT REJOUÉ DANS UNE BASE VIDE »). Tout est dans `supabase/schema/` : les migrations, une par
-   fichier (264 en production le 28/11/2026 : 261 rangées, la 261e `20261127214813_ouverture_suivante_a_la_validation`, et
-   trois appliquées ce jour-là, `periode_des_imports_assurance_maladie`, `ni_piece_ni_document_ne_change_de_dossier` et
-   `banque_partagee_a_la_validation`, à ranger dans l'export avant de compter sur lui ; aucune ne crée de table ; la dérive
-   du README du schéma compare leur nombre et leurs empreintes à la base), le socle (`socle/`), et `reprise/` : les fondations d'une grappe
+   fichier (leur nombre n'est pas écrit ici, il vieillit à chaque collage : la dérive du README du schéma compare le
+   nombre et les empreintes des fichiers à la base, et une migration appliquée mais pas encore rangée dans l'export se
+   range avant de compter sur lui), le socle (`socle/`), et `reprise/` : les fondations d'une grappe
    nue (`0_fondations_supabase.sql`, ce qu'un projet Supabase porte déjà, au minimum, ses approximations dites en tête),
    une doublure de pg_net (`pg_net/`), les objets d'hier (`objets_d_hier.sql`), l'écart hors export
    (`ecarts_hors_export.sql`), les catégories communes de la production (`categories_communes.sql`, une donnée, depuis le
@@ -372,11 +371,12 @@ incompréhensible trois étapes plus loin.
    - **L'écart hors export** : `pieces.uploaded_by`, NOT NULL dans sa migration, nullable en production (levé hors
      migration). Sans `ecarts_hors_export.sql`, la base rebâtie refuse une pièce sans déposant.
    - **Les catégories communes** (REPBASE-Q1, 01/12/2026) : la migration de départ en insère neuf sous des identifiants
-     tirés au hasard, sans compte ni poste ; la production en a dix (« Gains divers » en plus), comptes et postes posés hors
-     migration. Or l'étape 5 réinsère une ligne partagée dont la CLÉ manque : sans `categories_communes.sql`, chaque
+     tirés au hasard, sans compte ni poste ; la production en a onze (« Gains divers » et, collée le 29/12/2026, « Indemnités journalières » en
+     plus), comptes et postes posés hors migration. Or l'étape 5 réinsère une ligne partagée dont la CLÉ manque : sans `categories_communes.sql`, chaque
      dossier restauré ajouterait ses catégories communes en double (la contrainte `(dossier_id, code)` ne heurte pas deux
      NULL). Le fichier, posé en dernier par `rejouer.py` (règle 7), donne aux neuf de la graine l'identifiant, le libellé,
-     l'ordre, le compte et le poste relevés en production le 01/12/2026, insère la dixième, et vérifie les dix ; il est
+     l'ordre, le compte et le poste relevés en production le 01/12/2026, insère les deux qui manquent (« Gains divers », « Indemnités journalières », relue en production le 29/12/2026), et
+     vérifie les onze ; il est
      idempotent, ne supprime rien, ne touche pas une catégorie qui porte déjà son identifiant de production (la production
      elle-même n'en est pas changée), et refuse sans rien écrire une base où une catégorie de la liste est déjà en double
      ou citée sous l'identifiant qui changerait. Les gardes restent armées : le propriétaire ne subit pas la RLS, et chaque
@@ -419,23 +419,36 @@ incompréhensible trois étapes plus loin.
    fichier, vérifie son empreinte, montre ce qu'il contient, et refuse tout ce qu'il ne peut pas
    faire honnêtement : un fichier abîmé, un dossier déjà présent, un cabinet absent, un lien
    pointant une ligne manquante.
-6. **Les fichiers** — reverser dans le seau `pieces`, aux chemins que portent les lignes restaurées
-   (`pieces.storage_path`, `pieces.lisible_path`, `documents_divers.storage_path`), le contenu de la
-   DERNIÈRE COPIE DES FICHIERS (INAL6) : elle seule porte toutes les pièces, de tout statut, et les
-   documents divers ; un pack ne porte que les pièces validées et datées de sa période. Le ZIP ne nomme
-   jamais un fichier par son chemin de stockage (il porterait le nom déposé) : un fichier « vérifié » du
-   manifeste a pour SHA-256 l'empreinte que sa ligne restaurée garde (`pieces.storage_hash`,
-   `documents_divers.storage_hash`, `fichier_sha256` d'un original repris), et c'est elle qui donne le
-   chemin où le reverser ; la version lisible d'une pièce, sans empreinte en base, porte le nom de sa
-   pièce suivi de `-lisible`. Depuis le 03/12/2026 (SAUV2-Q1), chaque ligne du manifeste porte aussi, en cinquième
-   et sixième colonnes, ce que le fichier est et l'identifiant de la ligne qui le cite en base : c'est par lui,
-   sans rapprocher d'empreinte ni recalculer de nom, que chaque fichier retrouve la ligne restaurée, donc son
-   chemin ; un manifeste d'avant, à quatre colonnes, se rapproche par l'empreinte comme ci-dessus. Une pièce déposée après la copie n'est dans aucun ZIP : elle se redemande
+6. **Les fichiers** — reverser le contenu de la DERNIÈRE COPIE DES FICHIERS ATTESTÉE (INAL6 : son manifeste rechargé,
+   `copies_des_fichiers.rangee_le` posé) : elle seule porte toutes les pièces, de tout statut, les documents divers, tous
+   les originaux repris et les documents du cabinet ; un pack ne porte que les pièces validées et datées de sa période, et
+   les originaux de sa période seulement. **Chaque fichier va dans le seau de sa nature**, que dit la cinquième colonne du
+   manifeste, au chemin que garde la ligne restaurée dont la sixième colonne donne l'identifiant (SAUV2-Q1, 03/12/2026 ;
+   `src/lib/copieDesFichiers.ts`, `SeauCopie`) :
+
+   | Nature (5e colonne) | Nom dans le ZIP, sous le dossier | Seau | Chemin : la ligne citée (6e colonne) |
+   |---|---|---|---|
+   | `piece` | la pièce, sous un nom lisible | `pieces` | `pieces.storage_path` |
+   | `version_lisible` | la pièce, suivie de `-lisible` | `pieces` | `pieces.lisible_path` |
+   | `document` | `documents/<jour>-<id>.<ext>` | `pieces` | `documents_divers.storage_path` |
+   | `original_repris` | `factures_reprises/<empreinte>.<ext>` | `ventes` | `fichier_chemin` de la ligne citée : `imports_factures.id` ou `factures_importees.facture_id` (`<dossier>/imports/<lot>/<empreinte>.<ext>`) |
+   | `document_du_cabinet` | `documents_du_cabinet/<id>.<ext>` | `documents-cabinet` | `documents_cabinet.chemin` (`<dossier>/<document>/<empreinte>.<ext>`) |
+
+   Le ZIP ne nomme jamais un fichier par son chemin de stockage (il porterait le nom déposé) : c'est l'identifiant de la
+   sixième colonne, sans rapprocher d'empreinte ni recalculer de nom, qui retrouve la ligne restaurée, donc le chemin ; un
+   fichier « vérifié » du manifeste a pour SHA-256 l'empreinte que cette ligne garde (`pieces.storage_hash`,
+   `documents_divers.storage_hash`, `fichier_sha256` d'un original repris, `documents_cabinet.sha256`). Un manifeste
+   d'avant le 03/12/2026, à quatre colonnes, se rapproche par l'empreinte, la version lisible d'une pièce, sans empreinte
+   en base, par le nom de sa pièce suivi de `-lisible`. Ni les documents du cabinet ni les originaux repris ne sont
+   redéposés par l'étape 5 (la sauvegarde ne porte que leurs lignes) : sans ce reversement, les lignes de `documents_cabinet`
+   désignent un fichier absent, et le client ne peut plus ouvrir ses documents. Une pièce déposée après la copie n'est dans aucun ZIP : elle se redemande
    au client. Depuis la migration `bornes_du_stockage` (ligne
    22.6), rejouée à l'étape 2, le seau n'admet qu'une liste de types et une taille : un fichier
    redéposé par le tableau de bord y part sous le type que lui donne le système qui le dépose, et
    un CSV de Windows (`application/vnd.ms-excel`) ou l'original XML d'une facture reçue d'une
-   plateforme (`text/xml`) y serait refusé. Lever les bornes le temps de reverser (le retour
+   plateforme (`text/xml`) y serait refusé. Les seaux `ventes` (PNG, JPEG, PDF, texte brut et CSV, 20 Mio) et
+   `documents-cabinet` (PDF, JPEG ou PNG, 20 Mio) ont leurs bornes de même : un fichier reversé sous un autre type y est
+   refusé, et se reverse sous le type de son extension. Lever les bornes le temps de reverser (le retour
    arrière écrit en tête de la migration), reverser, puis rejouer la migration et
    `supabase/essais/bornesStockage.sql`. **Le logo des factures** (seau `ventes`, étape A5c1) n'est dans aucun pack ;
    depuis l'étape A5c2b, la sauvegarde (format 2) porte le fichier de chaque logo qu'une version des paramètres de
@@ -453,8 +466,9 @@ incompréhensible trois étapes plus loin.
    **L'original d'une facture reprise** de l'ancien logiciel (seau `ventes`, `<dossier>/imports/<lot>/<empreinte>.pdf`,
    `.xml` ou `.csv`, étape A8d2, migration `originaux_des_imports` en production depuis le 11/11/2026) : la sauvegarde porte les
    lignes qui le citent (chemin et empreinte), jamais le fichier, et son manifeste le dit ; le pack d'une période le
-   porte sous `Factures_reprises/<lot>/<fichier>`. La restauration ne le redépose PAS : le reverser à la main depuis le
-   pack, au chemin `<dossier>/imports/<lot>/<fichier>`, son empreinte SHA-256 comparée au nom du fichier.
+   porte sous `Factures_reprises/<lot>/<fichier>`. La restauration ne le redépose PAS : le reverser depuis la copie des fichiers, qui les porte tous (tableau ci-dessus,
+   nature `original_repris`), au `fichier_chemin` de la ligne citée, son empreinte SHA-256 comparée à celle que la ligne
+   garde ; le pack d'une période n'en est qu'un repli, pour les seuls originaux de sa période.
    **La caisse d'un dossier** (`operations_caisse`, ligne 26.6, étape C2 ; au plan de sauvegarde depuis le 30/10/2026,
    ses migrations appliquées et son drapeau `CAISSE_EXPORTEE` levé) : des montants, des dates et des natures, sans
    identité ni texte libre — le détail, recette par recette, reste au brouillard du praticien. L'étape 5 la remet avec
@@ -472,12 +486,11 @@ incompréhensible trois étapes plus loin.
 8. **Les Edge Functions** — redéployer depuis `supabase/functions/` via l'outil MCP, chacune avec
    le `verify_jwt` que porte `supabase/config.toml`. L'outil met `true` quand on omet ce paramètre,
    et `receive-email` refuserait alors tous les e-mails entrants à la passerelle, sans un log.
-   Treize des seize fonctions ne se recopient plus (`agent-comptable`, 300 Ko, que l'outil refuse ou coupe ;
-   `extract-piece`, `send-email`, `plateforme-agreee`, `superpdp-emit`, `receive-email`, `delete-cabinet`,
-   `create-client-access`, `taux-change-bce`, `banque-connexion`, `proposer-categorie`, `superpdp-credentials`,
-   `superpdp-sync`) : chacune se déploie par une seule ligne qui importe son fichier du dépôt public à un commit de `main`
-   écrit en entier (CLAUDE.md, « Un déploiement se vérifie »), et `supabase/essais/allerretour.py` compare le fichier de
-   ce commit à celui du dépôt. Trois se recopient encore : `create-cabinet`, `create-team-member`, `evaluer-extraction`.
+   Les seize fonctions ne se recopient plus : chacune se déploie par une seule ligne qui importe son fichier du dépôt
+   public à un commit de `main` écrit en entier (CLAUDE.md, « Un déploiement se vérifie » ; les trois dernières,
+   `create-cabinet`, `create-team-member` et `evaluer-extraction`, depuis le 15 et le 25/12/2026), et
+   `supabase/essais/allerretour.py` compare le fichier de ce commit à celui du dépôt. La recopie ne vaut plus que pour
+   un dépôt devenu privé (`docs/passage-en-prive.md`).
    Cette voie suppose GitHub joignable par l'hébergeur au moment du déploiement, et le dépôt public : s'il ne l'était
    plus, chaque fonction se recopierait (l'assistant en plusieurs fichiers). `verify_jwt` vaut `false` pour onze
    fonctions et `true` pour cinq (`banque-connexion`, `plateforme-agreee`, `proposer-categorie`, `superpdp-emit`,
