@@ -56,6 +56,18 @@
 -- (`p_compte`), la cible de la 15 (`p_affectation_id`). Sur une copie de la réplique à 352 : 0 sans cible, 18 connus sans cible ;
 -- la 12 appliquée, une exception de plus ; la chaîne entière appliquée, 0 sans cible ; l'exception de la 12 retirée, l'essai
 -- EN FAUTE.
+--
+-- 01/01/2027, B10 : les dix-huit reçoivent chacun leur cible, fonction par fonction (les notes de frais, les demandes du
+-- cabinet, le compte du solde d'ouverture, le compte et le contrôle du retrait d'un import, la sortie d'un bien, le mouvement lu
+-- du retrait d'une échéance, le paiement déclaré, la gardée et la retirée d'une réunion — une seconde échéance semée), avec le
+-- complément du semis et les arguments qui mènent chaque témoin jusqu'à son objet, et le client ses huit cases : la liste des
+-- connus sans cible est VIDE. Sur une copie de la réplique à 352 : avant, 164 couples, 0 en faute, 109 prouvés, 55 aveugles,
+-- 1 exception, 0 sans cible, 18 connus sans cible, 142 fonctions ; après, 182 couples, 0 en faute, 0 faute connue, 130 prouvés
+-- (les dix-huit, et trois aveugles d'hier : `declarer_paiement_piece` et `marquer_vues` par les cases du client,
+-- `retirer_echeance_de_cotisation(p_cotisation_id)` par l'échéance lue), 52 aveugles, 1 exception, 0 sans cible, 0 connus sans
+-- cible, 154 fonctions ; DEUX SOCIÉTÉS, 1090 sondes, 0 en faute. Le filtre du dossier retiré de la lecture du compte
+-- (`ecrire_solde_d_ouverture`), de la note (`enregistrer_note_de_frais`, la signature à quinze paramètres) ou des deux
+-- échéances (`reunir_echeances_de_cotisation`) : leur couple, et lui seul, EN FAUTE.
 
 begin;
 do $$ begin
@@ -110,6 +122,25 @@ insert into oda_cibles (param, fonction, tbl) values
   ('p_remplace_id','fixer_seuil_de_signification','revision_seuils'),
   ('p_remplace_id','justifier_solde','revision_justifications'),
   ('p_remplace_id','publier_prevision','previsions_publiees'), ('p_remplace_id','publier_situation','situations_publiees');
+-- B10 (01/01/2027) : les dix-huit paramètres que la production portait sans cible (prep-12#1), chacun la sienne, FONCTION PAR
+-- FONCTION — une note, une demande, un contrôle, un paiement, la gardée sont des noms génériques : une fonction neuve qui en
+-- porterait un sort « sans cible » au lieu d'hériter d'une cible qui ne serait peut-être pas la sienne. La retirée d'une réunion
+-- vise une SECONDE échéance semée dans chaque dossier, sous sa propre clé (`cotisations_declarees#retiree`, le complément du
+-- semis) : la gardée et la retirée sont deux échéances, et le témoin ne se refuse pas comme une échéance réunie à elle-même.
+insert into oda_cibles (param, fonction, tbl) values
+  ('p_note_id','approuver_note_de_frais','notes_de_frais'), ('p_note_id','enregistrer_note_de_frais','notes_de_frais'),
+  ('p_note_id','rembourser_note_de_frais','notes_de_frais'), ('p_note_id','refuser_note_de_frais','notes_de_frais'),
+  ('p_note_id','retirer_note_de_frais','notes_de_frais'), ('p_note_id','soumettre_note_de_frais','notes_de_frais'),
+  ('p_demande_id','clore_demande','demandes_cabinet'), ('p_demande_id','relancer_demande','demandes_cabinet'),
+  ('p_demande_id','repondre_a_la_demande','demandes_cabinet'),
+  ('p_compte_bancaire_id','ecrire_solde_d_ouverture','comptes_bancaires'),
+  ('p_compte_bancaire_id','retirer_import_de_releve','comptes_bancaires'),
+  ('p_controle_id','retirer_import_de_releve','controles_releves_bancaires'),
+  ('p_sortie_id','ecrire_sortie_d_immobilisation','sorties_d_immobilisations'),
+  ('p_mouvement_lu','retirer_echeance_de_cotisation','lignes_bancaires'),
+  ('p_paiement_id','retirer_paiement_declare','paiements_declares'),
+  ('p_gardee_id','reunir_echeances_de_cotisation','cotisations_declarees'),
+  ('p_retiree_id','reunir_echeances_de_cotisation','cotisations_declarees#retiree');
 create function pg_temp.oda_cible(p_fonction text, p_param text) returns text language sql stable as $$
   select coalesce((select tbl from oda_cibles where fonction = p_fonction and param = p_param),
                   (select tbl from oda_cibles where fonction is null and param = p_param)) $$;
@@ -131,20 +162,11 @@ insert into oda_exceptions
     from unnest(array['exiger_deux_facteurs', 'lever_deux_facteurs', 'retirer_second_facteur']) f
    where to_regprocedure('public.' || f || '(uuid)') is not null;
 
--- LES PARAMÈTRES SANS CIBLE QUE LA PRODUCTION PORTAIT DÉJÀ (relevés sur la réplique à 352, le 01/01/2027, prep-12#1) : l'objet
--- d'un dossier que ce balayage ne vise pas encore. Comptés à part, jamais tus, à pourvoir d'une cible ou d'une exception
--- motivée, sur une réplique. Tout AUTRE paramètre sans cible ni exception est EN FAUTE, et une entrée de cette liste qui n'est
--- plus sans cible l'est aussi : la liste se tient au couple près.
+-- LES PARAMÈTRES SANS CIBLE CONNUS : l'objet d'un dossier que ce balayage ne vise pas encore, compté à part, jamais tu, à
+-- pourvoir d'une cible ou d'une exception motivée, sur une réplique. Tout AUTRE paramètre sans cible ni exception est EN FAUTE,
+-- et une entrée de cette liste qui n'est plus sans cible l'est aussi : la liste se tient au couple près. VIDE depuis B10
+-- (01/01/2027) : les dix-huit que la production portait (prep-12#1, relevés à 352) ont chacun leur cible, plus haut.
 create temp table oda_sans_cible_connus (fonction text not null, param text not null, primary key (fonction, param)) on commit drop;
-insert into oda_sans_cible_connus values
-  ('approuver_note_de_frais', 'p_note_id'), ('clore_demande', 'p_demande_id'), ('ecrire_solde_d_ouverture', 'p_compte_bancaire_id'),
-  ('ecrire_sortie_d_immobilisation', 'p_sortie_id'), ('enregistrer_note_de_frais', 'p_note_id'),
-  ('rembourser_note_de_frais', 'p_note_id'), ('refuser_note_de_frais', 'p_note_id'), ('relancer_demande', 'p_demande_id'),
-  ('repondre_a_la_demande', 'p_demande_id'), ('retirer_echeance_de_cotisation', 'p_mouvement_lu'),
-  ('retirer_import_de_releve', 'p_compte_bancaire_id'), ('retirer_import_de_releve', 'p_controle_id'),
-  ('retirer_note_de_frais', 'p_note_id'), ('retirer_paiement_declare', 'p_paiement_id'),
-  ('reunir_echeances_de_cotisation', 'p_gardee_id'), ('reunir_echeances_de_cotisation', 'p_retiree_id'),
-  ('soumettre_note_de_frais', 'p_note_id');
 
 -- Les fautes CONNUES, fichées au cabinet : comptées à part, jamais tues. Toute autre faute fait échouer l'essai. ODA-Q1 ne
 -- l'est que tant que la base porte le corps d'avant `transmission_d_ailleurs_introuvable` : son marqueur dans le corps la retire.
@@ -166,7 +188,12 @@ insert into oda_arguments values
   ('declarer_adresse_reception', 'p_forme', '''SIREN'''), ('declarer_adresse_reception', 'p_identifiant', '''123456782'''),
   ('declarer_ereporting_hors_application', 'p_objet', '''ventes'''),
   ('enregistrer_operation_caisse', 'p_genre', '''recette'''), ('remplacer_operation_caisse', 'p_genre', '''recette'''),
-  ('retirer_ecriture_vente_facturee', 'p_source', '''facture''');
+  ('retirer_ecriture_vente_facturee', 'p_source', '''facture'''),
+  -- B10 : le relevé tel que l'écran l'a lu — sous son contrôle (aucun lot), du nom, de la période et du nombre de mouvements du
+  -- contrôle semé (le complément du semis) ; sinon le retrait refuse le témoin comme l'objet d'ailleurs (« n'est plus celui que
+  -- vous avez lu »). L'échéance telle que l'écran l'a lue se tire de l'échéance semée, après le semis.
+  ('retirer_import_de_releve', 'p_lot', 'null'), ('retirer_import_de_releve', 'p_source_fichier', '''releve-oda.csv'''),
+  ('retirer_import_de_releve', 'p_mouvements_lus', '0');
 
 -- ── Le semis ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 set local session_replication_role = replica;
@@ -217,7 +244,10 @@ do $$ declare r record; o record; v uuid; echecs text := ''; begin
     values (pg_temp.oda('etranger'), 'Dossier étranger de l''essai', 'essai-etranger-oda', pg_temp.oda('cab_autre'));
   -- Le client d'essai : toutes ses cases sur `test`, dossier basculé (la garde de « Ventes » dort pendant le semis).
   update dossiers set ventes_par_les_factures = true, ventes_par_les_factures_depuis = now() where id = pg_temp.oda('propre');
-  update memberships set droit_ventes = true, droit_banque = true, droit_caisse = true, droit_comptes = true
+  -- « Achats », « Notes de frais » et « Documents » aussi (B10) : les notes de frais se jugent sous elles, et sans elles le client
+  -- n'était le témoin d'aucune de leurs fonctions.
+  update memberships set droit_ventes = true, droit_banque = true, droit_caisse = true, droit_comptes = true,
+                         droit_achats = true, droit_frais = true, droit_documents = true, droit_dossier = true
    where user_id = pg_temp.oda('client') and dossier_id = pg_temp.oda('propre');
   if not found then raise exception 'Le client d''essai n''a pas d''accès à `test` : l''essai ne prouverait rien.'; end if;
   insert into cabinet_admins (cabinet_id, user_id, role) values (pg_temp.oda('cab_propre'), pg_temp.oda('chef'), 'comptable_en_chef');
@@ -245,6 +275,59 @@ do $$ declare r record; o record; v uuid; echecs text := ''; begin
     end loop;
   end loop;
   if echecs <> '' then raise notice 'SEMIS : échecs %', echecs; end if;
+end $$;
+
+-- Le complément du semis des paramètres pourvus le 01/01/2027 (B10) : le MÊME dans les trois dossiers, si bien que le témoin et
+-- l'objet d'ailleurs ne diffèrent que par leur dossier. Une ligne qui manque arrête l'essai : sans elle, son couple passerait
+-- pour aveugle sans rien dire.
+do $$ declare o record; v uuid; begin
+  for o in select * from (values ('propre','cab_propre'), ('voisin','cab_propre'), ('etranger','cab_autre')) x(ou, cab) loop
+    -- La note de frais et le paiement déclaré sont ceux du client d'essai : leurs fonctions jugent aussi l'auteur (soumettre,
+    -- retirer, modifier un brouillon ; la branche « Achats » du retrait d'une déclaration), et une fonction qui ne jugerait que
+    -- lui sur l'objet d'ailleurs se verrait. Une nature et un moyen que leurs contraintes acceptent : le témoin d'un retrait
+    -- va jusqu'à l'écriture (sinon il s'arrête sur la contrainte, « x » n'étant ni une nature ni un moyen).
+    update notes_de_frais set auteur = pg_temp.oda('client'), nature = 'autre'
+     where id = (select id from oda_semis where tbl = 'notes_de_frais' and ou = o.ou) returning id into v;
+    if v is null then raise exception 'Le semis n''a pas de note de frais sous « % » : ses couples ne prouveraient rien.', o.ou; end if;
+    v := null;
+    update paiements_declares set declare_par = pg_temp.oda('client'), moyen = 'virement',
+                                  piece_id = (select id from oda_semis where tbl = 'pieces' and ou = o.ou)
+     where id = (select id from oda_semis where tbl = 'paiements_declares' and ou = o.ou)
+       and exists (select 1 from oda_semis where tbl = 'pieces' and ou = o.ou) returning id into v;
+    if v is null then raise exception 'Le semis n''a pas de paiement déclaré, ou pas de pièce, sous « % ».', o.ou; end if;
+    v := null;
+    -- La sortie porte le bien de son dossier : sinon sa fonction la refuse sur le bien (« Accès refusé à cette sortie »), le
+    -- témoin comme l'objet d'ailleurs.
+    update sorties_d_immobilisations set immobilisation_id = (select id from oda_semis where tbl = 'immobilisations' and ou = o.ou)
+     where id = (select id from oda_semis where tbl = 'sorties_d_immobilisations' and ou = o.ou)
+       and exists (select 1 from oda_semis where tbl = 'immobilisations' and ou = o.ou) returning id into v;
+    if v is null then raise exception 'Le semis n''a pas de sortie, ou pas de bien, sous « % ».', o.ou; end if;
+    v := null;
+    -- Le contrôle du relevé porte le compte de son dossier, le nom et la période que l'appel lit (`oda_arguments`).
+    update controles_releves_bancaires
+       set compte_bancaire_id = (select id from oda_semis where tbl = 'comptes_bancaires' and ou = o.ou),
+           source_fichier = 'releve-oda.csv', periode_debut = date '2026-06-15', periode_fin = date '2026-06-15'
+     where id = (select id from oda_semis where tbl = 'controles_releves_bancaires' and ou = o.ou)
+       and exists (select 1 from oda_semis where tbl = 'comptes_bancaires' and ou = o.ou) returning id into v;
+    if v is null then raise exception 'Le semis n''a pas de contrôle de relevé, ou pas de compte, sous « % ».', o.ou; end if;
+    -- La seconde échéance, la retirée d'une réunion.
+    insert into oda_semis values ('cotisations_declarees#retiree', o.ou,
+      pg_temp.oda_semer('cotisations_declarees'::regclass, pg_temp.oda(o.ou), pg_temp.oda(o.cab)));
+  end loop;
+  -- L'échéance telle que l'écran l'a lue (les colonnes que le retrait et la réunion comparent), tirée de l'échéance semée : les
+  -- échéances semées portent les mêmes valeurs dans les trois dossiers, la seconde comprise. La somme nommée d'une réunion la
+  -- reprend (ses clés y sont) : elle n'est pas la somme, et le témoin se refuse sur elle, après les deux versions lues.
+  insert into oda_arguments
+    select a.f, a.p, quote_literal(jsonb_build_object('echeance', c.echeance, 'montant_appele', c.montant_appele,
+             'montant_verse', c.montant_verse, 'montant_csg_crds', c.montant_csg_crds, 'previsionnel', c.previsionnel,
+             'paiement_personnel_le', c.paiement_personnel_le, 'organisme', c.organisme, 'annee_payee', c.annee_payee,
+             'nature', c.nature, 'part_regularisation', c.part_regularisation,
+             'montant_autres_impots', c.montant_autres_impots)::text) || '::jsonb'
+      from public.cotisations_declarees c,
+           (values ('retirer_echeance_de_cotisation', 'p_lue'), ('reunir_echeances_de_cotisation', 'p_gardee_lue'),
+                   ('reunir_echeances_de_cotisation', 'p_retiree_lue'), ('reunir_echeances_de_cotisation', 'p_reunie')) a(f, p)
+     where c.id = (select id from oda_semis where tbl = 'cotisations_declarees' and ou = 'propre');
+  if not found then raise exception 'Le semis n''a pas d''échéance de cotisation sous « propre ».'; end if;
 end $$;
 
 do $$ declare r record; begin
