@@ -396,76 +396,69 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
 
 - **Registre : `RGPD.md`.** Les données de patients sont dans les FICHIERS, pas dans les tables ; le texte OCR est une
   copie dérivée sans durée légale propre (seul levier de minimisation) ; aucune pièce n'atteint ses 10 ans avant 2033.
-- **Pas d'hébergement HDS** (24/09/2026, RGPD.md §8.7) : un praticien ne dépose pas ses bordereaux de télétransmission
-  (secret médical), le relevé SNIR justifie les recettes ; un import NOEMIE ou BOR ne garde que des agrégats et des empreintes,
-  le fichier lu dans le navigateur — du praticien, ou du cabinet sur place ou remis de la main à la main, jamais par e-mail : une
-  transmission que le praticien décide sous son secret (BOR3-RGPD (B), 19/11/2026) ; § 8.7 accepté tel quel, NOE3, NOE5 et BOR3 à
-  coller sans seuil de factures, le doute sur un total à une seule facture écrit (BOR3RGPD-Q1 (C)), le support remis laissé au
-  jugement du cabinet (BOR3RGPD-Q2 (B)), le 20/11/2026, contre la recommandation. Décision du cabinet : la condition tient à la consigne aux
-  clients ; ne pas réenquêter (le refus d'un bordereau au dépôt et à la réception, BOR6, la tient depuis).
+- **Pas d'hébergement HDS** (RGPD.md §8.7) : un praticien ne dépose pas ses bordereaux de télétransmission (secret médical), le relevé
+  SNIR justifie les recettes ; un import NOEMIE ou BOR ne garde que des agrégats et des empreintes, le fichier lu dans le navigateur —
+  du praticien, ou du cabinet sur place ou remis de la main à la main, jamais par e-mail : une transmission que le praticien décide
+  sous son secret ; § 8.7 accepté tel quel, sans seuil de factures, le doute sur un total à une seule facture écrit, le support remis
+  laissé au jugement du cabinet, contre la recommandation. Décision du cabinet : la condition tient à la consigne aux clients ; ne pas
+  réenquêter (le refus d'un bordereau au dépôt et à la réception la tient).
 - **Où partent les données** : `edgeFunctionsRegions.test.ts` (toute région AWS dans l'UE ; `AWS_REGION` relu par
   `evaluer-extraction` avec `limite: 0`). **Les droits chez AWS** : `edgeFunctionsIam.test.ts` (la policy vit chez AWS).
   **Qui voit quoi** : `rls.sql` (tables et stockage, pas la suppression d'un fichier) ; `edgeFunctionsHttp.test.ts` (les
   Edge Functions en HTTP).
 - **Les droits d'une table que la RLS ne garde pas** (TRUNCATE, TRIGGER, REFERENCES, et MAINTAIN de PostgreSQL 17,
   qu'`information_schema` tait : lire `aclexplode`) : `anon` et `authenticated` n'ont plus, sur les tables de public et
-  dans le défaut de `postgres`, que SELECT, INSERT, UPDATE et DELETE — migration `droits_hors_rls`, en production depuis
-  le 07/11/2026 (DHR-Q1 (A), collée : le mot `truncate` retient l'outil) ; une table neuve naît ainsi. Le bloc HR de
+  dans le défaut de `postgres`, que SELECT, INSERT, UPDATE et DELETE (`droits_hors_rls`) ; une table neuve naît ainsi. Le bloc HR de
   `rls.sql` le juge (une régression y est EN FAUTE), `droitsHorsRls.sql` (réplique) tente chaque geste ; LOCK reste ouvert
   par UPDATE et DELETE ; le défaut de `supabase_admin` et le schéma `net` sont hors de portée → « LES DROITS QUE LA RLS NE
-  GARDE PAS », « LES DROITS QUE LA RLS NE GARDE PAS, EN PRODUCTION ».
-- **Aucun seau n'ouvre la mise à jour d'un objet, et une mise à jour relit la cible comme l'insertion** (relecture du
-  13/11/2026) : `stockage_sans_mise_a_jour` (collée) et `texte_ocr_coherent_a_la_mise_a_jour` (par l'outil), en production depuis le
-  15/11/2026 ; trois scanners gardent la règle, sans exception
-  (`stockageSansMiseAJour.test.ts`, `policiesDeMiseAJour.test.ts`, `deuxFacteursDesTablesNeuves.test.ts` : toute préparée
-  qui crée une table pose la restrictive `deux_facteurs` sous condition) ; un essai qui compte des policies met cette
-  restrictive à part (`essaisHorsLaRestrictive.test.ts`) → « SECU3-Q1 ET SECU3-Q2 », « DES ESSAIS DE LA BASE REMIS AU SCHÉMA ».
-- **Le seau public des logos ne se liste que par son cabinet** (NEUF-Q1 (A), `logos_des_cabinets_sans_listage`, en production
-  depuis le 03/12/2026, 283, collée) : une lecture `to authenticated` au cabinet du logo, la forme du chemin jugée avant `admin_du_cabinet` ; l'image
-  reste servie par l'adresse publique, seule lecture de l'application (`logosDesCabinetsSansListage.test.ts`) ; son retour avant celui de
-  SECU3-Q1 → « 02/12/2026 — NEUF-Q1 (A) : LE SEAU DES LOGOS NE SE LISTE PLUS (PRÉPARÉE, PAS APPLIQUÉE) », « NEUF-Q1 EN PRODUCTION (283) ».
+  GARDE PAS ».
+- **Aucun seau n'ouvre la mise à jour d'un objet, et une mise à jour relit la cible comme l'insertion** : trois scanners gardent la
+  règle, sans exception (`stockageSansMiseAJour.test.ts`, `policiesDeMiseAJour.test.ts`, `deuxFacteursDesTablesNeuves.test.ts` : toute
+  préparée qui crée une table pose la restrictive `deux_facteurs` sous condition) ; un essai qui compte des policies met cette
+  restrictive à part (`essaisHorsLaRestrictive.test.ts`) → « SECU3-Q1 ET SECU3-Q2 ».
+- **Le seau public des logos ne se liste que par son cabinet** : une lecture `to authenticated` au cabinet du logo, la forme du chemin
+  jugée avant `admin_du_cabinet` ; l'image reste servie par l'adresse publique, seule lecture de l'application
+  (`logosDesCabinetsSansListage.test.ts`) ; son retour avant celui de SECU3-Q1 → « NEUF-Q1 EN PRODUCTION (283) ».
 - RLS activée sur toutes les tables. **Les accès clients sont restreints** (dépôt de pièces, pas de montants,
   catégories, packs ni autres onglets) — ne jamais les élargir sans décision explicite. **Trois domaines font
   exception** (décision du cabinet du 09/10/2026, « remplacer MEG ») : les devis, les factures et leur facture
   électronique, la vue de la banque — pour un accès qui en porte le DROIT, tenu en base, jamais par l'écran seul ; le
   client y écrit par les fonctions du cabinet, et une policy qui lui ouvre une lecture se présente au cabinet avant
   d'être appliquée.
-- **Sans la case « Dossier », un accès client ne lit en base que ses propres dépôts** (B6c, `lectures_du_client_resserrees`, 297, par
-  l'outil le 06/12/2026, B6C-migration (A) ; `LECTURES_DU_CLIENT_RESSERREES` levé) : ses pièces (`uploaded_by`), leurs fichiers
+- **Sans la case « Dossier », un accès client ne lit en base que ses propres dépôts** : ses pièces (`uploaded_by`), leurs fichiers
   (`fichier_de_ses_depots`), leur texte lu et leurs précisions, ses documents (`deposant`), plus les années clôturées, la coque et ce que
   ses autres cases ouvrent ; son dépôt exige son auteur et un fichier neuf de lui (`fichier_neuf_de_l_appelant`) ; le reste du dossier et
   quatre fonctions sous « Dossier », la règle de `lit_le_dossier` dépliée dans les policies ; l'onglet Accès le dit (`CE_QUE_LIT_TOUT_ACCES`,
-  `ceQueDitLaCaseDossier`, confrontées à l'export par `droitsAcces.test.ts`). B6a (296) : la case, que « Banque », « Caisse » et « Achats »
-  supposent ; `send-email` ne relance une demande que vers un accès « Dossier » (B6C-Q3 (A)), qui recommande la double authentification
-  (B6B-Q2 (A)) ; le retour de B6c, un élargissement, se colle → « B6C RANGÉE (297) : LA RÉPÉTITION, LE COMMIT D'APRÈS », « B6C RELUE »,
-  « B6A EN PRODUCTION (296) », « B6 : LE RESSERREMENT DES LECTURES DU CLIENT, CONÇU ».
+  `ceQueDitLaCaseDossier`, confrontées à l'export par `droitsAcces.test.ts`) ; « Banque », « Caisse » et « Achats » supposent la case ;
+  `send-email` ne relance une demande que vers un accès « Dossier », qui recommande la double authentification ; le retour de ce
+  resserrement, un élargissement, se colle → « B6C RELUE », « B6 : LE RESSERREMENT DES LECTURES DU CLIENT, CONÇU ».
 - **Un accès client ne s'ouvre que par `create-client-access`** (sous la clé du service) ou par la restauration : l'insertion directe dans
-  `memberships` est au seul super-administrateur, `to authenticated` (ACCES1, `acces_ouverts_par_la_fonction_seule`, en production depuis le
-  04/12/2026, 293, par l'outil) ; un chef ou un membre qui l'essaie voit 42501 → « 04/12/2026 — ACCES1 ET CODEMAIL EN PRODUCTION (292, 293) ».
-- **Les droits sont en base** : `memberships.droit_ventes`, `droit_banque` et `droit_caisse`, faux par défaut, changés
-  par `changer_droits_acces` seule, à quatre paramètres (un droit nul y est inchangé ; « Caisse » sur un dossier exonéré
-  ou en franchise seulement, `garder_droit_caisse` ; l'onglet TVA dit ce refus avant le clic, `avisDuStatutSousLaCase`,
-  C11-Q1, et l'onglet Accès ne coche pas « Caisse » en engagement, l'écran plus strict que la base, C11-Q2) — une
-  insertion les pose aussi, celle du service ou du super-administrateur seuls depuis ACCES1 ; « Ventes » ne se porte que sur un dossier
-  basculé (`garder_droit_ventes`, VF8f, en base depuis le 27/10/2026 : 23514 pour tout auteur, l'insertion du
-  super-administrateur exceptée — la restauration) → « « VENTES » NE SE PORTE QUE SUR UN DOSSIER BASCULÉ » ; prédicats
-  `client_du_dossier`, `gere_les_ventes`, `gere_la_banque`, `droits_sur_le_dossier`. « Banque » ouvre la banque du
-  client ; « Ventes » ses ventes et leurs gestes (un mouvement désigné demande aussi « Banque », le débit qu'une
-  contre-passation cite compris → « LA CONTRE-PASSATION NE CITE UN MOUVEMENT QU'AVEC « BANQUE » »), articles, adresse de
-  réception, clients, paramètres (un RIB qu'il pose n'est que PROPOSÉ jusqu'à `confirmer_rib`, le cabinet seul) et le
-  seau `ventes` (lire, déposer ; jamais modifier ni supprimer) ; « Banque » seul n'apprend du RIB que
-  `dernier_changement_de_rib`, jamais le RIB ; l'identité légale, le client ne l'écrit jamais. L'onglet Accès dit ce que
-  la base ouvre à la SESSION du client (`ceQueDisentLesCases`, confronté à l'export) → « LES DROITS D'UN ACCÈS CLIENT,
-  TENUS EN BASE ». **Un texte libre que le cabinet saisit dans une table qu'un droit du client ouvre le dit dans son
-  libellé** (`LIBELLE_*` de `lib/droitsAcces.ts`).
+  `memberships` est au seul super-administrateur, `to authenticated` ; un chef ou un membre qui l'essaie voit 42501 ; le compte d'une
+  équipe ne reçoit pas d'accès client (23514 pour tout auteur, la restauration exceptée), et son entrée dans une équipe retire ses accès
+  client → « 04/12/2026 — ACCES1 ET CODEMAIL EN PRODUCTION (292, 293) ». **Le cabinet d'un dossier ne change que par le
+  super-administrateur**, dans la RLS (42501) → « CFCS-Q1 ET RATT-Q1 EN PRODUCTION ».
+- **Les droits sont en base** : `memberships.droit_ventes`, `droit_banque`, `droit_caisse` (et « Achats », « Notes de frais »,
+  « Documents », « Comptes », « Dossier »), faux par défaut, changés par `changer_droits_acces` seule (un droit nul y est inchangé ;
+  « Caisse » sur un dossier exonéré ou en franchise seulement, `garder_droit_caisse`, l'onglet TVA disant ce refus avant le clic,
+  `avisDuStatutSousLaCase`, et l'onglet Accès ne cochant pas « Caisse » en engagement, l'écran plus strict que la base) — une insertion
+  les pose aussi, celle du service ou du super-administrateur seuls ; « Ventes » ne se porte que sur un dossier basculé
+  (`garder_droit_ventes` : 23514 pour tout auteur, l'insertion du super-administrateur exceptée — la restauration) ; prédicats
+  `client_du_dossier`, `gere_les_ventes`, `gere_la_banque`, `droits_sur_le_dossier`. « Banque » ouvre la banque du client ; « Ventes »
+  ses ventes et leurs gestes (un mouvement désigné demande aussi « Banque », le débit qu'une contre-passation cite compris), articles,
+  adresse de réception, clients, paramètres (un RIB qu'il pose n'est que PROPOSÉ jusqu'à `confirmer_rib`, le cabinet seul) et le seau
+  `ventes` (lire, déposer ; jamais modifier ni supprimer) ; « Banque » seul n'apprend du RIB que `dernier_changement_de_rib`, jamais le
+  RIB ; l'identité légale, le client ne l'écrit jamais. L'onglet Accès dit ce que la base ouvre à la SESSION du client
+  (`ceQueDisentLesCases`, confronté à l'export) → « LES DROITS D'UN ACCÈS CLIENT, TENUS EN BASE », « « VENTES » NE SE PORTE QUE SUR UN
+  DOSSIER BASCULÉ ». **Un texte libre que le cabinet saisit dans une table qu'un droit du client ouvre le dit dans son libellé**
+  (`LIBELLE_*` de `lib/droitsAcces.ts`).
 - **Un resserrement vient en dernier** : ce qui s'ajoute, puis la bascule de l'application, puis le resserrement — une
   lecture que la RLS refuse rend ZÉRO ligne sans erreur, et un écran d'avant croirait le relevé vide → « LA BANQUE DU
   CLIENT : LE RESSERREMENT APPLIQUÉ ».
 - **Aujourd'hui la restriction est une règle d'ÉCRAN** : la base laisse déjà le client lire les montants de ses pièces
   et les catégories ; un texte du cabinet seul ne se range jamais dans une table que le client lit → « L'ESPACE CLIENT
   DEVIENT LE LOGICIEL DE GESTION DU CLIENT : LA CONCEPTION ». **Les notes internes** vivent dans `notes_internes`
-  (aucune branche client) ; les anciennes colonnes `notes` n'existent plus (P0, collée le 06/11/2026) → « LES NOTES
-  INTERNES DU CABINET, HORS DE PORTÉE DU CLIENT », « LES ANCIENNES COLONNES DES NOTES SUPPRIMÉES EN PRODUCTION ».
+  (aucune branche client) ; les anciennes colonnes `notes` n'existent plus → « LES NOTES INTERNES DU CABINET, HORS DE PORTÉE DU
+  CLIENT ».
 - **Les fonctions de la vente acceptent le client** (quatre) : `droits_sur_le_dossier` lu au jeton de l'appelant
   (`droitsDeLAppelant`) avant toute autre lecture, puis l'action jugée par `QUI_PEUT_QUOI` ; sans le droit 404, droits
   illisibles 503 ; le plafond d'e-mails se LIT, il ne se réserve pas → « LES FONCTIONS DE LA VENTE ACCEPTENT LE
@@ -476,64 +469,52 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   partie, refusée ou rompue, l'écran le dit et n'offre AUCUN geste ; un geste passe la fonction SQL seule, sous un
   verrou `useRef` relâché après la relecture ; le refus du module se dit avant le clic, sur la saisie TELLE QU'ELLE
   PART, jamais une règle recopiée ; une saisie RETIENT la version qu'elle remplace ; une confirmation NOMME ce qui
-  part ; « par le client » au cabinet seul, sur des accès lus en entier, jamais deviné ; les mots du client passent
-  `MOTS_DU_CABINET` (aucun onglet, tutoiement), ses refus `REECRITURES_CLIENT` ; `MOTS_REECRITS_CLIENT` passe les phrases entières AVANT les mots à mot (« SIREN_SIRET », « contre-passe », « annulé par une contre-passation »), un mot ne se réécrit pas dans une forme d'adresse ni dans la question d'une fenêtre (`pourLEspace`) → « RELECTURE DU LOT 53 : TROIS RESTES DE VOC-Q1 DANS LES MOTS DU CLIENT ». Écran par écran :
-  - Téléphone du client : la barre du bas porte quatre entrées, le reste au menu « … » et en tuiles (MOB-Q1 (A), `lib/barreDuBasDuClient.ts`) ; « À encaisser » sur toute facture validée, avoirs déduits (ENC-Q1 (A)) ; la CVAE hors de l'échéancier d'un dossier en trésorerie (CVAE-Q1 (A)) ; plus de « J'ai payé » quand les déclarations couvrent le TTC (ACHREG-Q1 (B)), ni sur une facture que le relevé règle (ACHREG-Q2 (B), un oui par facture à l'accès « Achats » et « Dossier », `achats_regles_par_le_releve` en production depuis le 08/12/2026, 303, par l'outil, `ACHATS_REGLES_PAR_LE_RELEVE_PREVUS` levé) → « CINQ RÉPONSES D'ÉCRAN DE L'ESPACE CLIENT », « TROIS MIGRATIONS EN PRODUCTION (302 À 304) ».
-  - « Mes ventes › Factures » sous `mesVentesOuvertes`, la case de la société AFFICHÉE relue ; sans « Banque », rien de
-    la banque → « « MES VENTES › FACTURES » ». « Tes plateformes » : ni réception ni secret → « LES CONNEXIONS DU CLIENT
-    ET LES TUILES DE SON ACCUEIL ». « Par le client » côté cabinet (`lib/auteursVentes.ts`) → « « PAR LE CLIENT » CÔTÉ
-    CABINET ».
-  - « Ma caisse » sous `maCaisseOuverte` : la caisse rejouée sur ce que le client lit, confrontée au total et au solde
-    de la base, sinon aucun geste (le solde gardé, sous une phrase qui le dit, RACLI-Q2), la caisse au soir de la veille du mois dite (`soldeDeLaVeilleDuMois`) ; aucune catégorie, aucun compte, aucun nom → « LA CAISSE : « MA CAISSE », L'ÉCRAN DU
-    PRATICIEN (C12A, LIGNE 26.6) ». Le paiement d'une pièce, dans « Mes pièces » : le sens tiré de la pièce, jamais son
-    montant ; ce que le client ne lit pas jugé par la base seule → « LA CAISSE : LE PAIEMENT D'UNE PIÈCE DEPUIS « MES
-    PIÈCES » (C12B, LIGNE 26.6) », « LA CAISSE : LA RELECTURE DE C11, C12A ET C12B, ET SES CORRECTIONS (LIGNE 26.6) ».
-    « Corriger » un paiement d'un seul geste, cabinet et client (`remplacer_paiement_par_la_caisse`, C12B-Q1) : en
-    production depuis le 04/11/2026, `CORRECTION_DU_PAIEMENT_EXPORTEE` levé, son retour un `drop function` ; les mots
-    qui disent comment reprendre un paiement vivent dans `motsDuRemedeSelon`, jamais en dur → « LA CAISSE : CORRIGER UN
-    PAIEMENT EN ESPÈCES D'UN SEUL GESTE (C12B-Q1) (PRÉPARÉE, PAS APPLIQUÉE) », « LA CAISSE : LA CORRECTION D'UN PAIEMENT
-    EN PRODUCTION (C12B-Q1) ». La saisie d'un mois (C12A-Q1) : tout ou rien par `enregistrer_operations_de_caisse`,
-    jugée par `jugerLaSaisieDUnMois` sur la caisse rejouée, une recette portant l'ensemble de son jour, sans catégorie,
-    taux ni écriture → « LA CAISSE : LA CASE « CAISSE » DITE DANS L'ONGLET TVA, REFUSÉE EN ENGAGEMENT, ET LE MOIS DU
-    PRATICIEN (C11-Q1, C11-Q2, C12A-Q1) ».
-  - « Ma banque » sous `maBanqueOuverte` : l'état DÉDUIT, le solde LU au dernier relevé contrôlé, jamais calculé ; ni
-    catégorie ni écriture → « « MA BANQUE » : L'ÉCRAN DU CLIENT « BANQUE » » ; avec « Ventes », le registre lu APRÈS la
-    case dit le mouvement classé ou réservé par ses encaissements, lu en partie il tait les mouvements libres → « « MA
-    BANQUE » DIT LES ENCAISSEMENTS DE SES FACTURES ». L'accueil en montre le solde et sa courbe, un point par relevé
-    contrôlé, sous « Banque » (`lib/soldeDeLAccueil.ts`, 16/11/2026) : muet sur une lecture partielle, jamais 0.
-    « Mon année » (`lib/analyseDeMaBanque.ts`, 16/11/2026) : entrées, sorties et différence, mois par mois et par année, et
-    le cumul à date contre la même période de l'année d'avant, et « Mon analyse » compte le mois en cours jusqu'au jour même contre le même jour de l'an d'avant, jamais le mois entier (`chiffreDAffairesFacture`) → « CLI6 : QUATRE DÉFAUTS DE L'ESPACE DU PRATICIEN, AU TÉLÉPHONE » ; un mois ne se compte que couvert par un relevé contrôlé
-    cohérent, sinon « non couvert », jamais 0 ; plusieurs comptes, un à la fois, jamais leur total → « « MON ANNÉE » DANS
-    « MA BANQUE » ». « Comparer les années », sous « Mon année » : une courbe par année cochée (l'année en cours et la
-    précédente d'emblée), entrées, sorties ou différence (`courbesDesAnnees`) ; un mois non couvert sans point (la courbe
-    se coupe), un mois en partie en point creux ; chaque année une nuance de la charte ET un trait → « « COMPARER LES
-    ANNÉES » DANS « MON ANNÉE » ». Côté cabinet, la pièce proposée en tête de la fiche ; écarter par
-    `retirer_proposition` seule → « « MA BANQUE » CÔTÉ CABINET ».
-  - « Règlements » : rien ne s'écrit d'ici ; totaux et CSV sur les lignes FILTRÉES → « « MES VENTES › RÈGLEMENTS » » ; chez le client seul, filtres et totaux se replient (`<details class="filtres-repliables">`, `titreDesFiltres`) → « RET11 : LES TOTAUX DES RÈGLEMENTS REPLIÉS CHEZ LE CLIENT, ET DEUX FORMES DE « CONTRE-PASSE » FERMÉES ».
-    « Articles » : un prix infidèle est « illisible », jamais arrondi → « LA LISTE DES ARTICLES, À L'ÉCRAN ».
-  - L'adresse de réception : sans SIRET lisible, aucun geste ; « Vérifier sur l'annuaire » est un LIEN → « L'ADRESSE DE
-    RÉCEPTION, À L'ÉCRAN ». L'encart « Facture électronique » : jamais « active » d'une valeur non lue ; aucune fenêtre
-    dans la grille → « L'ENCART « FACTURE ÉLECTRONIQUE », À L'ÉCRAN ».
-  - « Clients » : un effacé ne s'affiche jamais ; dans une facture, le choix remplit le client ENTIER et l'échéance AU
-    CHOIX, la règle des soins se DIT et ne refuse rien → « UN CLIENT DANS LA FACTURE ». L'import : le fichier ne part
-    nulle part, son encodage dit ; tout ou rien, « ne se défait pas » → « IMPORTER DES CLIENTS, À L'ÉCRAN ». L'export :
-    une copie FIDÈLE que l'import relit → « EXPORTER LA FICHE D'UN CLIENT ».
-  - « Paramètres » : la validation d'une facture les fige depuis le 29/10/2026, le RIB CONFIRMÉ seul, et l'aperçu les
-    imprime depuis A7b → « LA FACTURE FIGE SES MENTIONS, À L'ÉCRAN — ESPACE CLIENT, A7B » ; un RIB proposé retouché par
-    le cabinet est confirmé d'emblée, dit avant le clic (`CONSEIL_VERIFICATION_RIB`) → « LES PARAMÈTRES DE FACTURATION,
-    À L'ÉCRAN ». « Identité du dossier » : relue après écriture ; un entrepreneur individuel a son capital REMIS À NUL ;
-    une colonne absente n'est pas nulle → « L'IDENTITÉ LÉGALE DU DOSSIER, À L'ÉCRAN ».
-  - L'avis d'un changement de RIB : un RIB proposé reste chez le cabinet tant qu'il est le dernier changement, le reste
-    trente jours ; illisible, une ligne discrète, jamais le silence → « L'AVIS D'UN CHANGEMENT DE RIB, À L'ÉCRAN ». Les
-    RIB à confirmer, en tête du tableau de bord, hors de la grille → « LES RIB À CONFIRMER, SUR LE TABLEAU DE BORD ». Le
-    logo : son empreinte recalculée AVANT toute image → « LE LOGO DES FACTURES, À L'ÉCRAN ».
-  - « Mes pièces » et la photo de l'accueil disent sous le dépôt « un fichier par pièce », une facture de plusieurs pages en un
-    seul PDF (`lib/consigneDesPages.ts`, DEPOT-PAGES-Q1) → « ONZIÈME VAGUE ».
-  - « Mes pièces » et « Mes derniers envois » ouvrent le fichier d'un envoi, et lui seul : chemin jugé contre son dossier
-    avant le stockage (`lib/ouvertureDeMesPieces.ts`), `ouvrirApercu` sous verrou, échec dit d'après la `cause`
-    d'`ApercuRefuse` → « LE CLIENT OUVRE LE FICHIER DE SES ENVOIS ».
-  - Les pièces jointes écartées, dites au client : jour, raison et poids sur 90 jours, jamais l'identifiant → « LE
-    CLIENT VOIT UNE PIÈCE JOINTE ÉCARTÉE DANS « MES PIÈCES » ».
+  part ; « par le client » au cabinet seul, sur des accès lus en entier, jamais deviné (`lib/auteursVentes.ts`) ; les mots du client
+  passent `MOTS_DU_CABINET` (aucun onglet, tutoiement), ses refus `REECRITURES_CLIENT` ; `MOTS_REECRITS_CLIENT` passe les phrases
+  entières AVANT les mots à mot (« SIREN_SIRET », « contre-passe », « annulé par une contre-passation »), un mot ne se réécrit pas dans
+  une forme d'adresse ni dans la question d'une fenêtre (`pourLEspace`) → « RELECTURE DU LOT 53 : TROIS RESTES DE VOC-Q1 DANS LES MOTS DU
+  CLIENT ». Écran par écran (le détail → « L'ESPACE CLIENT, LOGICIEL DE GESTION DU CLIENT : LE PREMIER GROUPE, LA PARITÉ, ET AU-DELÀ ») :
+  - Téléphone : la barre du bas porte quatre entrées, le reste au menu « … » et en tuiles (`lib/barreDuBasDuClient.ts`) ; « À
+    encaisser » sur toute facture validée, avoirs déduits ; la CVAE hors de l'échéancier d'un dossier en trésorerie ; plus de « J'ai
+    payé » quand les déclarations couvrent le TTC, ni sur une facture que le relevé règle (un oui par facture à l'accès « Achats » et
+    « Dossier », en base) → « CINQ RÉPONSES D'ÉCRAN DE L'ESPACE CLIENT ».
+  - « Mes ventes › Factures » sous `mesVentesOuvertes`, la case de la société AFFICHÉE relue ; sans « Banque », rien de la banque.
+    « Tes plateformes » : ni réception ni secret. « Règlements » : rien ne s'écrit d'ici ; totaux et CSV sur les lignes FILTRÉES ; chez
+    le client seul, filtres et totaux se replient (`<details class="filtres-repliables">`, `titreDesFiltres`). « Articles » : un prix
+    infidèle est « illisible », jamais arrondi.
+  - « Ma caisse » sous `maCaisseOuverte` : la caisse rejouée sur ce que le client lit, confrontée au total et au solde de la base,
+    sinon aucun geste (le solde gardé, sous une phrase qui le dit), la caisse au soir de la veille du mois dite
+    (`soldeDeLaVeilleDuMois`) ; aucune catégorie, aucun compte, aucun nom ; le paiement d'une pièce depuis « Mes pièces » : le sens tiré
+    de la pièce, jamais son montant, ce que le client ne lit pas jugé par la base seule ; « Corriger » un paiement d'un seul geste
+    (`remplacer_paiement_par_la_caisse`), les mots qui disent comment le reprendre dans `motsDuRemedeSelon`, jamais en dur ; la saisie
+    d'un mois, tout ou rien par `enregistrer_operations_de_caisse`, jugée par `jugerLaSaisieDUnMois` sur la caisse rejouée, une recette
+    portant l'ensemble de son jour, sans catégorie, taux ni écriture → « LA CAISSE : « MA CAISSE », L'ÉCRAN DU PRATICIEN (C12A, LIGNE
+    26.6) ».
+  - « Ma banque » sous `maBanqueOuverte` : l'état DÉDUIT, le solde LU au dernier relevé contrôlé, jamais calculé ; ni catégorie ni
+    écriture ; avec « Ventes », le registre lu APRÈS la case dit le mouvement classé ou réservé par ses encaissements, lu en partie il
+    tait les mouvements libres ; l'accueil en montre le solde et sa courbe, un point par relevé contrôlé (`lib/soldeDeLAccueil.ts`),
+    muet sur une lecture partielle, jamais 0. « Mon année » (`lib/analyseDeMaBanque.ts`) : entrées, sorties et différence, mois par
+    mois et par année, le cumul à date contre la même période de l'année d'avant, et « Mon analyse » compte le mois en cours jusqu'au
+    jour même contre le même jour de l'an d'avant (`chiffreDAffairesFacture`) ; un mois ne se compte que couvert par un relevé
+    contrôlé cohérent, sinon « non couvert », jamais 0 ; plusieurs comptes, un à la fois, jamais leur total ; « Comparer les années »
+    (`courbesDesAnnees`) : une courbe par année cochée, un mois non couvert sans point, un mois en partie en point creux, chaque année
+    une nuance de la charte ET un trait. Côté cabinet, la pièce proposée en tête de la fiche ; écarter par `retirer_proposition` seule
+    → « « MA BANQUE » : L'ÉCRAN DU CLIENT « BANQUE » », « « MON ANNÉE » DANS « MA BANQUE » ».
+  - L'adresse de réception : sans SIRET lisible, aucun geste ; « Vérifier sur l'annuaire » est un LIEN. L'encart « Facture
+    électronique » : jamais « active » d'une valeur non lue ; aucune fenêtre dans la grille.
+  - « Clients » : un effacé ne s'affiche jamais ; dans une facture, le choix remplit le client ENTIER et l'échéance AU CHOIX, la règle
+    des soins se DIT et ne refuse rien ; l'import : le fichier ne part nulle part, son encodage dit ; tout ou rien, « ne se défait
+    pas » ; l'export, une copie FIDÈLE que l'import relit.
+  - « Paramètres » : la validation d'une facture les fige, le RIB CONFIRMÉ seul, et l'aperçu les imprime ; un RIB proposé retouché par
+    le cabinet est confirmé d'emblée, dit avant le clic (`CONSEIL_VERIFICATION_RIB`). « Identité du dossier » : relue après écriture ;
+    un entrepreneur individuel a son capital REMIS À NUL ; une colonne absente n'est pas nulle.
+  - L'avis d'un changement de RIB : un RIB proposé reste chez le cabinet tant qu'il est le dernier changement, le reste trente jours ;
+    illisible, une ligne discrète, jamais le silence ; les RIB à confirmer en tête du tableau de bord, hors de la grille ; le logo : son
+    empreinte recalculée AVANT toute image.
+  - « Mes pièces » et la photo de l'accueil disent sous le dépôt « un fichier par pièce », une facture de plusieurs pages en un seul
+    PDF (`lib/consigneDesPages.ts`) ; « Mes pièces » et « Mes derniers envois » ouvrent le fichier d'un envoi, et lui seul : chemin
+    jugé contre son dossier avant le stockage (`lib/ouvertureDeMesPieces.ts`), `ouvrirApercu` sous verrou, échec dit d'après la `cause`
+    d'`ApercuRefuse` ; les pièces jointes écartées, dites au client : jour, raison et poids sur 90 jours, jamais l'identifiant.
 - **Secrets** côté Supabase, jamais au bundle ni dans un journal ; les tables de connexions n'ont aucune policy ; la clé
   SECRÈTE n'entre ni au dépôt (public) ni au navigateur (`clesSupabase.test.ts`).
 - **Mot de passe oublié** (`lib/recuperationMotDePasse.ts`) : flux IMPLICITE, gardé (le PKCE lierait le lien à son
@@ -541,22 +522,23 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   lit l'adresse AVANT le premier rendu ; le message de la demande est NEUTRE ; un code d'erreur ne s'affiche que s'il en
   a la forme. Le même lien part de l'onglet Accès, sur un clic confirmé, jamais sur une liste d'accès partielle → « MOT
   DE PASSE OUBLIÉ ».
-- **La double authentification** (C7, premier temps, 06/11/2026) : une application d'authentification s'inscrit dans
-  « Sécurité du compte » (`/securite`, monté dans les deux espaces), et un compte qui en a une vérifiée donne son code à
-  la connexion (`CodeDeConnexion`) ; le second temps, préparé le 07/11/2026 derrière ses drapeaux, s'applique en DERNIER
-  (`deux_facteurs_exiges` : l'exigence compte par compte, une policy RESTRICTIVE `deux_facteurs` sur chaque table et sur
-  le stockage, la pré-requête de PostgREST pour les fonctions `security definer`, le bloc DEUX FACTEURS de quatorze Edge
-  Functions ; SEC2-Q1 à Q3) ; une fois appliquée, toute table neuve porte la policy `deux_facteurs` (le bloc DF de
-  `rls.sql`) → « LA DOUBLE AUTHENTIFICATION, PREMIER TEMPS », « LA DOUBLE AUTHENTIFICATION, SECOND TEMPS : EXIGÉE EN
-  BASE ».
+- **La double authentification** : une application d'authentification s'inscrit dans « Sécurité du compte » (`/securite`, monté dans
+  les deux espaces), et un compte qui en a une vérifiée donne son code à la connexion (`CodeDeConnexion`) ; le second temps, préparé
+  derrière ses drapeaux, s'applique en DERNIER (`deux_facteurs_exiges` : l'exigence compte par compte, une policy RESTRICTIVE
+  `deux_facteurs` sur chaque table et sur le stockage, la pré-requête de PostgREST pour les fonctions `security definer`, le bloc DEUX
+  FACTEURS de quatorze Edge Functions) ; une fois appliquée, toute table neuve porte la policy `deux_facteurs` (le bloc DF de
+  `rls.sql`) → « LA DOUBLE AUTHENTIFICATION, PREMIER TEMPS », « LA DOUBLE AUTHENTIFICATION, SECOND TEMPS : EXIGÉE EN BASE ».
 - **Créer un accès ne touche jamais au mot de passe d'un compte existant** (décision du cabinet du 10/10/2026) :
   `compte: "cree"` ou `"existant"` ; d'un compte d'ailleurs, le 409 dit qu'il existe, rien de plus, et l'onglet Accès le
   rattache après une confirmation qui nomme l'adresse (le marqueur, puis le booléen `true` seul), jamais un membre d'un
-  cabinet ni un super-administrateur (23-Q2), la fenêtre disant que son mot de passe a pu être choisi ailleurs et envoyant
-  le lien « Mot de passe oublié » dans le même geste, la case cochée d'emblée, un échec qui ne défait rien (ACCES-Q1) ; l'équipe n'accueille pas un compte client d'un autre cabinet, sous une
-  phrase qui ne le dit pas (23Q2-Q2) ; une lecture qui dit un compte connu lit son erreur (500, rien d'écrit) → « LA
-  CRÉATION D'UN ACCÈS NE CHANGE PLUS LE MOT DE PASSE D'UN COMPTE EXISTANT », « UN COMPTE QUE LE CABINET NE CONNAÎT PAS
-  SE RATTACHE APRÈS UNE CONFIRMATION », « L'ÉQUIPE N'ACCUEILLE PAS LE CLIENT D'UN AUTRE CABINET ».
+  cabinet ni un super-administrateur, la fenêtre disant que son mot de passe a pu être choisi ailleurs et envoyant le lien « Mot de
+  passe oublié » dans le même geste, la case cochée d'emblée, un échec qui ne défait rien ; un compte dont le dernier accès au cabinet a
+  été retiré se rattache de nouveau après une confirmation ; l'équipe n'accueille pas un compte client d'un autre cabinet, sous une
+  phrase qui ne le dit pas ; le client d'un dossier du cabinet n'entre dans l'équipe qu'après une confirmation qui nomme l'adresse, le
+  rôle et l'espace client perdu ; l'équipe ne se modifie que par son rôle (`equipe_par_son_role`) ; une lecture qui dit un compte connu
+  lit son erreur (500, rien d'écrit) → « LA CRÉATION D'UN ACCÈS NE CHANGE PLUS LE MOT DE PASSE D'UN COMPTE EXISTANT », « UN COMPTE QUE
+  LE CABINET NE CONNAÎT PAS SE RATTACHE APRÈS UNE CONFIRMATION », « LE CLIENT D'UN DOSSIER DU CABINET N'ENTRE DANS L'ÉQUIPE QU'APRÈS UNE
+  CONFIRMATION », « L'ÉQUIPE NE CHANGE QUE PAR SON RÔLE ».
 - **La règle des mots de passe est celle du tableau de bord** (une minuscule, une majuscule, un chiffre, un symbole ;
   dix caractères, soixante-douze OCTETS au plus : le maximum de bcrypt, que les trois fonctions refusent en 400 français
   avant tout appel) : les quatre écrans en portent un REFLET (`REGLE_DU_MOT_DE_PASSE`), appliqué avant tout appel, et un
