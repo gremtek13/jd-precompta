@@ -31,6 +31,11 @@
 //       2035 la même qu'avant le paiement, le FEC jugé par outils/fec/controleur.mjs (le paiement au journal de banque), le 404000
 //       soldé à l'ouverture de 2026. La 131 en production depuis le 29/12/2026 (344), son drapeau levé : il se joue d'office.
 //
+//   (E) UN COMPTE AJOUTÉ EN 2026, SON SOLDE D'OUVERTURE (BANQUE-NEUF-Q1 (A), la n° 69, en production depuis le 29/12/2026, 349) :
+//       2025 validé sur un seul compte ; un livret ouvert le 02/03/2026 par la fiche, son relevé contrôlé parti de 3 000 € ; la carte et
+//       le préalable `soldes-d-ouverture-a-reprendre` avant le geste ; « Écrire le solde d'ouverture » (`ecrire_solde_d_ouverture`) ;
+//       l'écriture au 512 du livret face à l'exploitant au jour d'ouverture ; la validation de 2026 ; le FEC, sa sorte `solde-d-ouverture`.
+//
 // Chaque verdict : PASSE (le geste attendu accepté des deux côtés), REFUSÉ (le refus attendu, l'écran et la base d'accord), DIT (ce que
 // l'écran dit et qui est juste), DÉFAUT (l'écran et la base en désaccord, ou un chiffre faux), QUESTION (un choix qui revient au
 // cabinet). L'outil sort 1 s'il compte un DÉFAUT.
@@ -116,6 +121,12 @@ import { lireLesCitationsDuRetrait, retirerLImportDuReleve } from '../../src/lib
 import { relevesQuiNeTiennentPlus } from '../../src/lib/relevesQuiNeTiennentPlus'
 import { argumentsDeLaPrecision } from '../../src/lib/banqueClient'
 import { gesteDuPaiementDeLaDetteReprise, PAIEMENT_DE_LA_DETTE_REPRISE_PREVU } from '../../src/lib/paiementDeLaDetteReprise'
+import {
+  argumentsDuSoldeDOuverture, etatDitDuSoldeDOuverture, gesteDuSoldeDOuverture, libelleDuSoldeDOuverture, MESSAGE_DES_SOLDES_D_OUVERTURE_A_REPRENDRE,
+  SOLDE_D_OUVERTURE_PREVU, soldesDOuvertureDesComptes,
+} from '../../src/lib/soldeDOuvertureDUnCompteAjoute'
+import { ecrireLeSoldeDOuverture, lireLesSoldesDOuverture } from '../../src/lib/soldeDOuvertureLecture'
+import { referenceDuSoldeDOuverture } from '../../src/lib/soldeDOuvertureDesExports'
 import { BIEN_REPRIS_APRES_LA_VALIDATION_PREVU, champsDuCumulApresLaValidation, dateDuCumulApresLaValidation, refusDuBienReprisApresLaValidation } from '../../src/lib/bienReprisApresLaValidation'
 import { lireLaDetteReprise } from '../../src/lib/paiementDeLaDetteRepriseLecture'
 import { retirerContrepartieBanque } from '../../src/lib/contrepartieBanque'
@@ -459,7 +470,7 @@ async function ficheModifier(d: string, compteId: string, change: Partial<{ depu
   return { dit: null, i: error ? issueDe(error as never) : data ? { ok: true, refus: '' } : { ok: false, refus: 'aucune ligne écrite' } }
 }
 
-// `--parcours=A,B4` : ces parcours seuls (tous par défaut), pour rejouer l'un sans les autres.
+// `--parcours=A,B4,E` : ces parcours seuls (tous par défaut), pour rejouer l'un sans les autres.
 const PARCOURS = process.argv.find((x) => x.startsWith('--parcours='))?.slice('--parcours='.length).split(',') ?? null
 const joue = (p: string) => PARCOURS === null || PARCOURS.includes(p)
 if (joue('A')) {
@@ -1354,6 +1365,106 @@ if (joue('B4')) {
     await casLimitesDuRetrait()
   } else verdict('B4. le retrait d’un import (la préparée n° 128)', 'DIT', 'la préparée n° 128 n’est pas en base : B4 ne se joue pas')
 }
+
+// ══ E. UN COMPTE AJOUTÉ EN 2026, SON SOLDE D'OUVERTURE (BANQUE-NEUF-Q1 (A), LA N° 69, EN PRODUCTION DEPUIS LE 29/12/2026, 349) ══════
+// Un dossier neuf, 2025 validé sur son seul compte courant ; le 02/03/2026, un livret professionnel entre au dossier par la fiche
+// « Comptes bancaires », son premier relevé contrôlé part d'un solde de 3 000 €. Le préalable `soldes-d-ouverture-a-reprendre` le
+// dit avant le geste (une règle d'écran seule, BANQUENEUF-Q4 : aucun filet en base, la validation ne se tente donc pas sans lui) ;
+// la carte le lit comme l'écran (`lireLesSoldesDOuverture`, `soldesDOuvertureDesComptes`) ; le geste part par la fonction de
+// l'application (`argumentsDuSoldeDOuverture`, `ecrireLeSoldeDOuverture` → `ecrire_solde_d_ouverture`) ; l'écriture au 512 du
+// compte face à l'exploitant, au jour de `ouvert_le` ; la validation de 2026 ; le FEC, sa sorte `solde-d-ouverture` au journal OD.
+async function compteAjoute() {
+  const etiquette = 'E.'
+  console.log(`\n══ E. UN COMPTE AJOUTÉ EN 2026, SON SOLDE D’OUVERTURE (LA N° 69)`)
+  if (!SOLDE_D_OUVERTURE_PREVU) { verdict(`${etiquette} le solde d’ouverture d’un compte ajouté`, 'DIT', 'le drapeau `SOLDE_D_OUVERTURE_PREVU` baissé : E ne se joue pas'); return }
+  const d = await nouveauDossier('COMPTE AJOUTE', '2018-01-01')
+  const i0 = await reprendreLaBalance(d, ['Compte;Libellé;Débit;Crédit', '512000;Banque;5000,00;', '108000;Compte de l’exploitant;;5000,00'].join('\n'))
+  attendu(`${etiquette} 1. la balance reprise (512000 : 5 000 €)`, i0.ok, i0.refus)
+  const P = (await ficheCreer(d, { libelle: 'Compte courant', ouvertLe: '2018-01-01' })).id!
+  const recettes = (an: number, du = 1) => Array.from({ length: 12 - du + 1 }, (_, k) => k + du).flatMap((m) => [
+    { date: `${an}-${deux(m)}-05`, libelle: `VIR CPAM HONORAIRES ${deux(m)}`, montant: 2500 },
+    { date: `${an}-${deux(m)}-28`, libelle: 'FRAIS TENUE DE COMPTE', montant: -8 },
+  ])
+  const p25 = recettes(2025)
+  const finP25 = Math.round((5000 + somme(p25)) * 100) / 100
+  const imP = await importer(d, `ajoute-principal-2025-${RUN}.csv`, csvCaisseEpargne({ du: '2025-01-01', au: '2025-12-31', soldeDebut: 5000, soldeFin: finP25, operations: p25 }), P)
+  attendu(`${etiquette} 2. le relevé 2025 du compte courant importé (CSV)`, imP.erreur === null, imP.erreur ?? '')
+  attendu(`${etiquette} 2. le classement des mouvements de 2025`, (await classerLesLibres(d, `${etiquette} 2025`)) === 0, 'des refus')
+  if (!(await validerEtConfronter(`${etiquette} 3. la validation de 2025 (un seul compte)`, d, 2025, null))) return
+  // 2026 : le livret entre au dossier le 02/03, par la fiche ; son relevé du 02/03 au 31/12 part de 3 000 €.
+  const OUVERT_LE = '2026-03-02'
+  const creation = await ficheCreer(d, { libelle: 'Livret professionnel', ouvertLe: OUVERT_LE })
+  if (creation.id === null) { verdict(`${etiquette} 4. le livret par la fiche, ouvert le 02/03/2026`, 'DÉFAUT', creation.dit ?? creation.i.refus); return }
+  const S = creation.id
+  const compteS = lire(d).comptes.find((c) => c.id === S)!
+  attendu(`${etiquette} 4. le livret par la fiche, ouvert le 02/03/2026 (${compteS.compte}, propre depuis ${compteS.compte_propre_depuis ?? '—'})`, compteS.ouvert_le === OUVERT_LE, `ouvert le ${compteS.ouvert_le}`)
+  const p26 = recettes(2026)
+  const finP26 = Math.round((finP25 + somme(p26)) * 100) / 100
+  const im26 = await importer(d, `ajoute-principal-2026-${RUN}.csv`, csvCaisseEpargne({ du: '2026-01-01', au: '2026-12-31', soldeDebut: finP25, soldeFin: finP26, operations: p26 }), P)
+  attendu(`${etiquette} 5. le relevé 2026 du compte courant importé (CSV)`, im26.erreur === null, im26.erreur ?? '')
+  const s26 = Array.from({ length: 10 }, (_, k) => ({ date: `2026-${deux(k + 3)}-28`, libelle: 'FRAIS TENUE DE COMPTE', montant: -2 }))
+  const finS26 = Math.round((3000 + somme(s26)) * 100) / 100
+  const imS = await importer(d, `ajoute-livret-2026-${RUN}.csv`, csvCaisseEpargne({ du: OUVERT_LE, au: '2026-12-31', soldeDebut: 3000, soldeFin: finS26, operations: s26 }), S)
+  const kS = imS.lecture.refus === null ? imS.lecture.controle : null
+  attendu(`${etiquette} 5. le relevé du livret importé, du 02/03 au 31/12/2026, contrôlé, parti de 3 000 €`, imS.erreur === null && kS !== null && kS.coherent && C(kS.soldeInitial) === 300000,
+    imS.erreur ?? (kS ? `ouverture ${kS.soldeInitial}, écart ${kS.ecart}` : 'aucun contrôle'))
+  attendu(`${etiquette} 5. le classement des mouvements de 2026`, (await classerLesLibres(d, `${etiquette} 2026`)) === 0, 'des refus')
+  // Avant le geste : la carte (sa lecture et sa recomposition) et le préalable de Clôture, sur les mêmes entrées.
+  const carte = async () => {
+    brancherLaPoche(adresse!, CHEF)
+    const l = await lireLesSoldesDOuverture(d)
+    if (l.etat !== 'lue') return null
+    const lu = lire(d)
+    return soldesDOuvertureDesComptes({
+      comptes: lu.comptes, modeComptable: MODELE.mode, anneesValidees: valides(lu), datesDeLaReprise: l.datesDeLaReprise, releves: l.releves,
+      compteDeLaBanque: PLAN.banque, compteDeLExploitant: PLAN.exploitant, brouillon: l.brouillon,
+    }).find((x) => x.compte.id === S) ?? null
+  }
+  const avant = await carte()
+  const geste = avant ? gesteDuSoldeDOuverture(avant) : null
+  attendu(`${etiquette} 6. la carte « Comptes bancaires » : le solde d’ouverture du livret à écrire, le geste offert`, avant?.etat.etat === 'a_ecrire' && geste?.compose === 'attendu',
+    JSON.stringify(avant?.etat ?? 'illisible').slice(0, 300), `« ${avant ? etatDitDuSoldeDOuverture(avant) : ''} » ; « ${geste?.libelle ?? ''} »`)
+  {
+    const e = await ecran(d, 2026)
+    const p = bloquants(e).find((x) => x.id === 'soldes-d-ouverture-a-reprendre')
+    const detail = p && 'detail' in p ? String(p.detail) : ''
+    verdict(`${etiquette} 6. le préalable « soldes-d-ouverture-a-reprendre » retient 2026 avant le geste (écran seul, BANQUENEUF-Q4 : rien n’est envoyé)`,
+      p && !e.etat.validable && p.message === MESSAGE_DES_SOLDES_D_OUVERTURE_A_REPRENDRE && detail.includes('Livret professionnel') && detail.includes('02/03/2026') ? 'DIT' : 'DÉFAUT',
+      p ? `« ${p.message} » — ${detail.slice(0, 300)}` : `absent : ${dire(e)}`)
+  }
+  if (!avant || avant.attendu.etat !== 'lignes') return
+  // Le geste, comme le bouton de la carte : la composition de l'application, que la base recompose.
+  brancherLaPoche(adresse!, CHEF)
+  const ecrit = await ecrireLeSoldeDOuverture(argumentsDuSoldeDOuverture(d, S, avant.attendu))
+  attendu(`${etiquette} 7. « ${geste!.libelle} » (ecrire_solde_d_ouverture)`, ecrit.ok, ecrit.ok ? '' : ecrit.message)
+  {
+    const lu = lire(d)
+    const lignes = lu.brouillon.filter((x) => (x as { compte_bancaire_ajoute_id?: string | null }).compte_bancaire_ajoute_id === S)
+    const banque = compteS.compte_propre_depuis !== null && OUVERT_LE < compteS.compte_propre_depuis ? PLAN.banque : compteS.compte!
+    const libelle = libelleDuSoldeDOuverture(compteS.compte!, OUVERT_LE)
+    const attendues = [`${banque} debit 300000`, `${PLAN.exploitant} credit 300000`].sort().join(', ')
+    const lues = lignes.map((x) => `${x.compte} ${x.sens} ${C(x.montant)}`).sort().join(', ')
+    attendu(`${etiquette} 7. en base : 3 000 € au débit du ${banque} face au ${PLAN.exploitant}, au ${OUVERT_LE}, sous « ${libelle} »`,
+      lues === attendues && lignes.every((x) => x.date === OUVERT_LE && x.libelle === libelle && !x.piece_id && !x.ligne_bancaire_id), `lu : ${lues} ; ${lignes.map((x) => `${x.date} « ${x.libelle} »`).join(', ')}`)
+    const apres = await carte()
+    attendu(`${etiquette} 7. la carte relue : le solde d’ouverture à jour, plus aucun geste`, apres?.etat.etat === 'a_jour' && gesteDuSoldeDOuverture(apres) === null, JSON.stringify(apres?.etat ?? 'illisible').slice(0, 200), apres ? etatDitDuSoldeDOuverture(apres) ?? '' : '')
+    const au512 = soldeAu(lu, compteS.compte!, 2026)
+    if (banque === compteS.compte) attendu(`${etiquette} 7. le ${compteS.compte} au 31/12/2026 égal au relevé du livret`, au512 === C(finS26), `${euros(au512)} / ${finS26}`)
+  }
+  if (!(await validerEtConfronter(`${etiquette} 8. la validation de 2026 (le solde d’ouverture écrit)`, d, 2026, null))) return
+  jugerLeFec(`${etiquette} 8. le FEC de 2026 jugé par outils/fec/controleur.mjs`, d, 2026)
+  {
+    const f = fecDe(d, 2026)
+    const ref = referenceDuSoldeDOuverture(OUVERT_LE)
+    const lignes = (f?.fec ?? '').split(/\r?\n/).filter((l) => l.split('|').includes(ref) || l.split('\t').includes(ref))
+    const champs = lignes.map((l) => l.split(l.includes('\t') ? '\t' : '|'))
+    const libelle = libelleDuSoldeDOuverture(compteS.compte!, OUVERT_LE)
+    attendu(`${etiquette} 8. au FEC de 2026 : le solde d’ouverture, sorte « solde-d-ouverture » (journal OD, pièce « ${ref} », « ${libelle} »)`,
+      champs.length === 2 && champs.every((c) => c[0] === 'OD' && c.includes(libelle) && c.includes('20260302')),
+      `${champs.length} ligne(s) : ${lignes.join(' / ').slice(0, 400)}`)
+  }
+}
+if (joue('E')) await compteAjoute()
 
 // ── Le compte rendu ───────────────────────────────────────────────────────────────────────────────────────────────────
 const parGenre = new Map<Genre, number>()
