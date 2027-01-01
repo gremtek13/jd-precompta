@@ -127,9 +127,11 @@ interface LectureTrouvee { fichier: string; table: string; extrait: string }
 export function lecturesNonPagineesDe(fichier: string, source: string): LectureTrouvee[] {
   // Le départ accepte toute forme du nom de table (contrôle des gardiens du 02/12/2026 : `.from(TABLE)`, une
   // constante, et `.from("pieces")` passaient sans être examinés) ; un nom qui n'est pas un littéral se compte sous
-  // son expression. `storage.from(` est un seau, jamais une table.
+  // son expression. `storage.from(` est un seau, jamais une table. Un nom de table porte aussi des chiffres (`saisies_2035`,
+  // `categories_couvertes_par_les_2_pourcent` : scanners-2#1, 01/01/2027) ; l'en exclure le rendait invisible, et faisait avaler
+  // sa lecture par le corps de la précédente.
   const departs = [...source.matchAll(
-    /(?<!(?:storage|Array|Buffer)\s*)\.from\(\s*(?:'([a-z_]+)'|"([a-z_]+)"|`([a-z_]+)`|([A-Za-z_$][\w$.]*))\s*\)/g,
+    /(?<!(?:storage|Array|Buffer)\s*)\.from\(\s*(?:'([a-z_][a-z0-9_]*)'|"([a-z_][a-z0-9_]*)"|`([a-z_][a-z0-9_]*)`|([A-Za-z_$][\w$.]*))\s*\)/g,
   )].map((m) => Object.assign(m, { 1: m[1] ?? m[2] ?? m[3] ?? m[4] }))
   const trouves: LectureTrouvee[] = []
   for (const [i, depart] of departs.entries()) {
@@ -221,6 +223,44 @@ describe('plafond PostgREST — aucune collection lue sans compte annoncé', () 
       "const t = await supabase.storage.from(seau).list(chemin)",
     ].join('\n')
     expect(lecturesNonPagineesDe('synthetique.ts', source).map((l) => l.table)).toEqual(['TABLE', 'vehicules'])
+  })
+
+  // scanners-2#1 (01/01/2027) : le littéral n'admettait que `[a-z_]` ; `saisies_2035`, `saisies_2035e` et
+  // `categories_couvertes_par_les_2_pourcent` n'étaient pas des départs — leur lecture n'était pas examinée, et le corps de la
+  // lecture d'avant l'AVALAIT jusqu'au `.from(` suivant (le défaut que la borne du `.from(` suivant avait réparé).
+  it('voit une lecture nue dont la table porte un chiffre, sous ses trois formes de littéral', () => {
+    const source = [
+      "const [a, b, c, e] = await Promise.all([",
+      "  lireTout<Piece>((debut, fin) =>",
+      "    supabase.from('pieces').select('*', { count: 'exact' })",
+      "      .eq('dossier_id', d).order('id').range(debut, fin),",
+      "  ),",
+      "  supabase.from('saisies_2035').select('id').eq('dossier_id', d),",
+      '  supabase.from("saisies_2035e").select(\'id\').eq(\'dossier_id\', d),',
+      "  supabase.from(`categories_couvertes_par_les_2_pourcent`).select('id').eq('dossier_id', d),",
+      "  lireTout<Vehicule>((debut, fin) =>",
+      "    supabase.from('vehicules').select('*', { count: 'exact' })",
+      "      .eq('dossier_id', d).order('id').range(debut, fin),",
+      "  ),",
+      "])",
+    ].join('\n')
+    expect(lecturesNonPagineesDe('synthetique.ts', source).map((l) => l.table))
+      .toEqual(['saisies_2035', 'saisies_2035e', 'categories_couvertes_par_les_2_pourcent'])
+    // Paginée, elle se tait comme les autres.
+    const paginee = "lireTout((debut, fin) => supabase.from('saisies_2035').select('*', { count: 'exact' }).order('id').range(debut, fin))"
+    expect(lecturesNonPagineesDe('synthetique.ts', paginee)).toEqual([])
+    // Et dans la source réelle : la lecture de chacune se tait, et se voit dès que son compte est retiré (le scanner l'examine).
+    for (const [fichier, table] of [
+      ['src/lib/saisies2035Lecture.ts', 'saisies_2035'],
+      ['src/lib/saisies2035ELecture.ts', 'saisies_2035e'],
+      ['src/lib/categoriesCouvertesLecture.ts', 'categories_couvertes_par_les_2_pourcent'],
+    ] as const) {
+      const reelle = readFileSync(fichier, 'utf8')
+      const sansCompte = reelle.replace(new RegExp(`(\\.from\\('${table}'\\)\\.select\\([^)]*?), \\{ count: 'exact' \\}`), '$1')
+      expect(sansCompte, fichier).not.toBe(reelle)
+      expect(lecturesNonPagineesDe(fichier, reelle).map((l) => l.table), fichier).not.toContain(table)
+      expect(lecturesNonPagineesDe(fichier, sansCompte).map((l) => l.table), fichier).toContain(table)
+    }
   })
 
   it('signale une chaîne coupée, qui ne montre ni lecture ni écriture', () => {
