@@ -36,6 +36,15 @@ const faux = vi.hoisted(() => ({
   appels: [] as { nom: string; args: Record<string, unknown> }[],
 }))
 
+// Les comptes bancaires du dossier (plan-comptable#1) : aucun second compte d'ordinaire ; un test pose les siens.
+const comptesDuFaux = vi.hoisted(() => ({
+  lecture: { etat: 'lus', comptes: [] } as import('../../lib/importParCompte').LectureDesComptes,
+  lectures: 0,
+}))
+vi.mock('../../lib/comptesBancairesLecture', () => ({
+  lireLesComptesDuDossier: async () => { comptesDuFaux.lectures++; return comptesDuFaux.lecture },
+}))
+
 vi.mock('../../lib/supabase', () => ({
   supabase: {
     rpc: async (nom: string, args: Record<string, unknown>) => {
@@ -104,6 +113,8 @@ async function monter(options: { cabinetId?: string | null; annees?: number[]; p
 
 beforeEach(() => {
   drapeau.leve = true
+  comptesDuFaux.lecture = { etat: 'lus', comptes: [] }
+  comptesDuFaux.lectures = 0
   faux.modele = { banque: { compte: '512100', libelle: 'Banque principale' } }
   faux.refusModele = null
   faux.retenueModele = null
@@ -126,6 +137,7 @@ describe('ModeleDuCabinetDossierCarte — le drapeau', () => {
     expect(screen.queryByText('Modèle de plan du cabinet')).toBeNull()
     expect(screen.queryByRole('button', { name: BOUTON })).toBeNull()
     expect(faux.appels).toEqual([])
+    expect(comptesDuFaux.lectures).toBe(0)
   })
 
   it('levé : lit le modèle du cabinet du dossier et offre le bouton, avec ce qu’il change', async () => {
@@ -184,6 +196,31 @@ describe('ModeleDuCabinetDossierCarte — les refus, dits avant le clic', () => 
     }
     await monter({ planLu: tenu })
     expect(screen.getByText('Le plan de ce dossier tient déjà le modèle du cabinet : il n’y a rien à appliquer.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: BOUTON })).toBeNull()
+  })
+})
+
+// plan-comptable#1 (relecture du 01/01/2027) : le modèle règle la banque au 512100, qu'un second compte bancaire du dossier tient
+// déjà en 512 propre — la base refusait après la confirmation ; la carte le dit avant, et n'offre rien sur des comptes illisibles.
+describe('ModeleDuCabinetDossierCarte — le 512 propre d’un compte bancaire du dossier', () => {
+  const second = {
+    id: 'cb2', libelle: 'Compte pro 2', principal: false, fin_d_identifiant: '4321', compte: '512100',
+    compte_propre_depuis: '2026-01-01', ouvert_le: null, clos_le: null,
+  }
+
+  it('un compte du modèle qui tient un compte bancaire : le refus aux mots de la base, aucun bouton, rien d’appelé', async () => {
+    comptesDuFaux.lecture = { etat: 'lus', comptes: [second] }
+    await monter()
+    expect(screen.getByText('Le compte 512100 tient le compte bancaire « Compte pro 2 » du dossier : le rôle « Banque » du plan ne le '
+      + 'prend pas. Le modèle ne peut pas être appliqué à ce dossier.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: BOUTON })).toBeNull()
+    expect(nomsDesAppels()).toEqual(['modele_du_cabinet'])
+  })
+
+  it('des comptes illisibles retiennent le geste, et le disent', async () => {
+    comptesDuFaux.lecture = { etat: 'illisible', motif: 'lecture interrompue' }
+    await monter()
+    expect(screen.getByText(/Les comptes bancaires du dossier n’ont pas pu être lus en entier \(lecture interrompue\)/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: BOUTON })).toBeNull()
   })
 })

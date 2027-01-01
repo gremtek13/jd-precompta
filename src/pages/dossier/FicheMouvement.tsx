@@ -3048,7 +3048,8 @@ function SectionDeLaDetteReprise({ geste, fige, occupe, onEcrire }: {
         Cette pièce est la facture d’un bien acquis avant l’ouverture du dossier, mais la balance reprise ne porte aucune dette au
         compte des fournisseurs d’immobilisations du plan ({geste.dette}) : ce paiement ne s’écrit pas ici, et le 512 s’écarte du
         relevé de son montant. Si le mouvement paie autre chose, annulez ce rapprochement ; si la date d’acquisition du registre est
-        fausse, corrigez-la (Immobilisations).
+        fausse, corrigez-la (Immobilisations ; un bien sorti du registre : retirez d’abord sa sortie, corrigez la date, puis
+        ressaisissez-la).
       </p>
     )
   }

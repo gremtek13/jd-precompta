@@ -1,5 +1,6 @@
 import type { LigneANouveau } from './aNouveaux'
 import { formatMoney } from './format'
+import { accorder } from './pluriel'
 import { rolesLusAuPlan, type CleRoleComptable, type CleRoleDuPlan } from './planComptable'
 import {
   planRetenu,
@@ -76,9 +77,14 @@ export type EtatDuPlanPropose =
  * ENTIER que le clic envoie ne les nomme pas : `regler_plan_du_dossier` retire toute ligne du dossier avant d'écrire les
  * siennes, et remettrait au catalogue celui que le dossier règle, sans que la confirmation le nomme. Le clic se refuse
  * donc tant qu'un tel rôle est réglé ; garder le plan du dossier, rôle par rôle, le laisse intact.
+ *
+ * `aNouveaux` : le nombre d'à-nouveaux du dossier, lus EN ENTIER, ou `null` (pas lus, ou en partie). La base refuse tout
+ * réglage d'un dossier qui en porte (`regler_plan_du_dossier`, refus 2) : un plan à changer se refuse donc AVANT le clic,
+ * aux mots de la base et avec son remède (relecture du 01/01/2027, sql-plan#1) ; sans lecture entière, rien ne s'offre.
+ * Les autres raisons de ce refus (écritures au brouillon, soldes reportés…), que la carte ne lit pas, restent à la base.
  */
 export function etatDuPlanPropose(propositions: readonly PropositionDuRole[], choix: ChoixDuPlan, lu: PlanLu,
-  horsDeLaLecture: readonly RoleHorsDeLaLecture[]): EtatDuPlanPropose {
+  horsDeLaLecture: readonly RoleHorsDeLaLecture[], aNouveaux: number | null): EtatDuPlanPropose {
   const roles = propositions.filter((p) => p.etat === 'au_choix' && !(p.role in choix)).map((p) => p.role)
   if (roles.length > 0) return { etat: 'a_choisir', roles }
   const retenu = planRetenu(propositions, choix, lu)
@@ -87,7 +93,19 @@ export function etatDuPlanPropose(propositions: readonly PropositionDuRole[], ch
   if (changements.length === 0) return { etat: 'a_jour' }
   const regles = horsDeLaLecture.filter((r) => r.regle)
   if (regles.length > 0) return { etat: 'refus', refus: refusDesRolesHorsDeLaLecture(regles) }
+  if (aNouveaux === null) return { etat: 'refus', refus: REFUS_SANS_LES_A_NOUVEAUX_LUS }
+  if (aNouveaux > 0) return { etat: 'refus', refus: refusDuPlanSousDesANouveaux(aNouveaux) }
   return { etat: 'a_regler', comptes: retenu.comptes, changements }
+}
+
+export const REFUS_SANS_LES_A_NOUVEAUX_LUS = 'Les à-nouveaux du dossier n’ont pas pu être lus en entier : le plan ne se règle pas '
+  + 'd’ici tant qu’on ne sait pas s’il en porte (la base refuse le réglage d’un dossier qui en porte). Rechargez la page.'
+
+/** Le refus d'un réglage sur un dossier qui porte déjà des à-nouveaux : les mots de la base, puis le remède. */
+export function refusDuPlanSousDesANouveaux(n: number): string {
+  return `Le plan comptable de ce dossier ne se change plus : il porte déjà ${accorder(n, 'à-nouveau', 'à-nouveaux')}, qui resteraient sur les `
+    + 'anciens comptes. Retirez d’abord les à-nouveaux (« Retirer les à-nouveaux », plus haut), ou gardez le plan du dossier pour '
+    + 'chaque rôle (décochez les comptes proposés, gardez celui du plan là où la balance en offre plusieurs).'
 }
 
 /** Le refus d'un réglage qui remettrait au catalogue un rôle réglé hors de la lecture du plan : il les nomme tous. */

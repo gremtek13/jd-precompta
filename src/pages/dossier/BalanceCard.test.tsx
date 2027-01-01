@@ -1,3 +1,4 @@
+import type { OperationCaisse } from '../../lib/types'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import BalanceCard from './BalanceCard'
@@ -46,6 +47,15 @@ const faux = vi.hoisted(() => ({
 vi.mock('../../lib/planDepuisLaBalance', async (original) => ({
   ...(await original<typeof import('../../lib/planDepuisLaBalance')>()),
   PLAN_DEPUIS_LA_BALANCE_PREVU: false,
+}))
+
+// La caisse du dossier (sql-6#1), rendue telle que le test la pose : absente d'ordinaire — la carte n'a rien à juger.
+const caisseDuFaux = vi.hoisted(() => ({ lecture: null as import('../../lib/caisseDuDossierLecture').LectureDeLaCaisseDuDossier | null, lectures: 0 }))
+vi.mock('../../lib/caisseDuDossierLecture', () => ({
+  lireLaCaisseDuDossier: (dossierId: string) => {
+    caisseDuFaux.lectures++
+    return Promise.resolve(caisseDuFaux.lecture ?? { dossierId, etat: 'absente' })
+  },
 }))
 
 vi.mock('../../lib/supabase', () => ({
@@ -165,6 +175,8 @@ function ouvertureExistante() {
 }
 
 beforeEach(() => {
+  caisseDuFaux.lecture = null
+  caisseDuFaux.lectures = 0
   faux.aNouveaux = []
   faux.erreurLecture = null
   faux.appelsRpc = []
@@ -231,6 +243,41 @@ describe('BalanceCard — lire et contrôler', () => {
     expect(screen.queryByText('équilibrée')).toBeNull()
     expect(screen.getByText(/Débit et crédit diffèrent de 0,01\s€ : une balance ne se reprend qu’à écart nul, au centime\./)).toBeTruthy()
     expect(screen.queryAllByText('Ouvrir le dossier avec ces soldes')).toHaveLength(0)
+  })
+
+  // balance-reprise#1 : trois paires (report, période, solde) sans paire du solde nommée — l'en-tête sur deux lignes d'un
+  // export — se refusent en le disant : aucune ligne lue, aucun badge « équilibrée », rien à ouvrir.
+  it('refuse, en le disant, une balance à plusieurs paires de colonnes sans paire du solde nommée', async () => {
+    const troisPaires = [
+      ';;Report;;Mouvements;;Solde;',
+      'Compte;Libelle;Debit;Credit;Debit;Credit;Debit;Credit',
+      '512000;Banque;10 000,00;0,00;50 000,00;45 000,00;15 000,00;0,00',
+      '101000;Capital;0,00;10 000,00;0,00;0,00;0,00;10 000,00',
+      '606100;Achats;0,00;0,00;45 000,00;0,00;45 000,00;0,00',
+      '706000;Prestations;0,00;0,00;0,00;50 000,00;0,00;50 000,00',
+    ].join('\n')
+    await monter()
+    await deposer(fichier(octetsUtf8(troisPaires), 'balance-2024.csv'))
+
+    expect(screen.getByText(/L’en-tête nomme 3 colonnes au débit et 3 au crédit/)).toBeTruthy()
+    expect(screen.queryByText(/ne ressemble pas à une balance/)).toBeNull()
+    expect(screen.queryByText('équilibrée')).toBeNull()
+    expect(screen.queryByText(/Colonnes retenues/)).toBeNull()
+    expect(screen.queryAllByText('Ouvrir le dossier avec ces soldes')).toHaveLength(0)
+  })
+
+  it('lit la paire du solde quand l’en-tête la nomme à côté du report et de la période', async () => {
+    const troisPaires = [
+      'Compte;Libelle;Report debit;Report credit;Debit;Credit;Solde debiteur;Solde crediteur',
+      '101000;Capital;0,00;10 000,00;0,00;0,00;0,00;10 000,00',
+      '512000;Banque;10 000,00;0,00;50 000,00;45 000,00;15 000,00;0,00',
+      '706000;Prestations;0,00;0,00;0,00;5 000,00;0,00;5 000,00',
+    ].join('\n')
+    await monter()
+    await deposer(fichier(octetsUtf8(troisPaires)))
+
+    expect(screen.getByText('équilibrée')).toBeTruthy()
+    expect(screen.getByText(/débit n°7, crédit n°8/)).toBeTruthy()
   })
 
   it('distingue « pas une balance » de « balance vide »', async () => {
@@ -630,5 +677,68 @@ describe('BalanceCard — sous le plan du dossier', () => {
     expect(screen.getByText(/Un compte de banque est repris sur le compte banque de l’application \(512100\)/)).toBeTruthy()
     expect(document.body.textContent).toMatch(/512100/)
     expect(document.body.textContent).not.toMatch(/512000|120000|108000|164000/)
+  })
+})
+
+// sql-6#1 (relecture du 01/01/2027) : une caisse reprise à 400 €, une sortie de 350 € le 15 janvier ; la balance corrigée la reprend
+// à 300 €. La base refuse en fin de transaction — la carte le dit AVANT le clic, aux mots de `texte_caisse_negative`, et retient
+// le geste ; de même pour le retrait ; une caisse lue en partie retient aussi.
+describe('BalanceCard — la caisse reprise, jamais négative', () => {
+  const CAISSE = PLAN_LU_PAR_DEFAUT.plan.caisse
+  const OUVERTURE_DE_LA_CAISSE = [
+    { id: 'c1', dossier_id: 'dossier-de-test', date: '2026-01-01', compte: CAISSE, compte_origine: '531000', libelle: 'Caisse', sens: 'debit', montant: 400, source_nom: 'ancienne.csv', source_empreinte: 'd'.repeat(64), created_at: '2026-01-10T10:00:00Z' },
+    { id: 'c2', dossier_id: 'dossier-de-test', date: '2026-01-01', compte: '101000', compte_origine: '101000', libelle: 'Capital', sens: 'credit', montant: 400, source_nom: 'ancienne.csv', source_empreinte: 'd'.repeat(64), created_at: '2026-01-10T10:00:00Z' },
+  ]
+  const BALANCE_CORRIGEE = ['Compte;Libelle;Debit;Credit', '531000;Caisse;300,00;0,00', '101000;Capital;0,00;300,00'].join('\n')
+  const sortie: OperationCaisse = {
+    id: 's1', dossier_id: 'dossier-de-test', genre: 'prelevement', date: '2026-01-15', montant: 350, categorie_id: null, taux_tva: null,
+    encaissements_du_jour: null, piece_id: null, origine: 'cabinet', remplace_id: null, cree_le: '2026-01-15T08:00:00Z', cree_par: 'u',
+    retire_le: null, retire_par: null,
+  }
+  function caisseLue() {
+    faux.aNouveaux = OUVERTURE_DE_LA_CAISSE.map((a) => ({ ...a }))
+    caisseDuFaux.lecture = {
+      dossierId: 'dossier-de-test', etat: 'lue',
+      donnees: { operations: [sortie], ouvertures: faux.aNouveaux as never, mouvements: [], especes: { etat: 'sans_objet' }, categories: [], piecesPayees: [] },
+    }
+  }
+
+  it('dit le refus du remplacement avant le clic, retient le bouton, et rien ne part', async () => {
+    caisseLue()
+    await monter([], 2026)
+    await deposer(fichier(octetsUtf8(BALANCE_CORRIGEE)))
+    expect(screen.getByText('Ce changement de l’ouverture de la caisse la rendrait négative le 15/01/2026 (−50,00 €).'.replace('’', "'"))).toBeTruthy()
+    const bouton = screen.getByRole('button', { name: 'Remplacer les à-nouveaux' }) as HTMLButtonElement
+    expect(bouton.disabled).toBe(true)
+    await act(async () => { bouton.click() })
+    expect(faux.appelsRpc).toEqual([])
+  })
+
+  it('dit le refus du retrait avant le clic, et rien ne se supprime', async () => {
+    caisseLue()
+    await monter([], 2026)
+    expect(screen.getByText(/Retirer l'ouverture de la caisse, 400,00 €, la rendrait négative le 15\/01\/2026 \(−350,00 €\)/)).toBeTruthy()
+    const bouton = screen.getByRole('button', { name: 'Retirer les à-nouveaux' }) as HTMLButtonElement
+    expect(bouton.disabled).toBe(true)
+    await act(async () => { bouton.click() })
+    expect(faux.appelsSuppression).toBe(0)
+  })
+
+  it('une caisse lue en partie retient les deux gestes, et le dit', async () => {
+    caisseLue()
+    caisseDuFaux.lecture = { dossierId: 'dossier-de-test', etat: 'incomplete', motif: 'les opérations de la caisse : lecture incomplète' }
+    await monter([], 2026)
+    await deposer(fichier(octetsUtf8(BALANCE_CORRIGEE)))
+    expect(screen.getAllByText(/La caisse du dossier n’a pas pu être lue en entier/)).toHaveLength(2)
+    expect((screen.getByRole('button', { name: 'Remplacer les à-nouveaux' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Retirer les à-nouveaux' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('une caisse qui tient laisse le remplacement partir', async () => {
+    caisseLue()
+    await monter([], 2026)
+    await deposer(fichier(octetsUtf8(BALANCE_CORRIGEE.replace(/300,00/g, '350,00'))))
+    expect(screen.queryByText(/rendrait négative/)).toBeTruthy() // le retrait, lui, reste refusé
+    expect((screen.getByRole('button', { name: 'Remplacer les à-nouveaux' }) as HTMLButtonElement).disabled).toBe(false)
   })
 })

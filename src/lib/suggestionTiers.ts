@@ -26,25 +26,47 @@ export type OrigineSuggestion = 'regle' | 'motcle' | 'aucune'
 //
 // L'ordre compte : la première entrée dont un mot-clé apparaît dans le nom gagne. Les familles les
 // plus spécifiques sont donc placées avant les plus générales.
+//
+// UN MOT-CLÉ SE RECONNAÎT EN MOT ENTIER (relecture du 01/01/2027, categories-dossier#2) : hier cherché comme un bout de texte,
+// « auberge » tombait en déplacements par « uber », « Espresso » et « Essonne » par « esso », « Pharmacie Bailly » en loyer
+// par « bail ». Le nom et le mot-clé se découpent en mots (sans accents ni ponctuation) ; un mot-clé de plusieurs mots
+// (« caisse d epargne ») est une suite de mots entiers. Le pluriel d'un mot s'écrit à part quand il se rencontre.
+// « conseil » est retiré : « Conseil départemental de l'Ordre des médecins » (la cotisation ordinale) n'est pas un honoraire.
 const MOTS_CLES: { code: string; mots: string[] }[] = [
   { code: 'assurance', mots: ['assurance', 'assurances', 'mutuelle', 'prevoyance', 'macsf', 'swisslife', 'axa', 'allianz', 'maaf', 'matmut', 'groupama'] },
-  { code: 'frais_bancaires', mots: ['banque', 'banqu', 'caisse d epargne', 'credit agricole', 'bnp', 'societe generale', 'lcl', 'qonto', 'revolut'] },
-  { code: 'loyer', mots: ['loyer', 'bail', 'sci ', 'foncier', 'immobilier'] },
-  { code: 'carburant_deplacements', mots: ['total', 'esso', 'avia', 'bp ', 'shell', 'sncf', 'ulys', 'vinci autoroute', 'peage', 'taxi', 'uber'] },
-  { code: 'honoraires', mots: ['avocat', 'notaire', 'expert comptable', 'comptable', 'conseil', 'huissier'] },
+  { code: 'frais_bancaires', mots: ['banque', 'banques', 'caisse d epargne', 'credit agricole', 'bnp', 'societe generale', 'lcl', 'qonto', 'revolut'] },
+  { code: 'loyer', mots: ['loyer', 'loyers', 'bail', 'sci', 'foncier', 'fonciere', 'immobilier', 'immobiliere'] },
+  { code: 'carburant_deplacements', mots: ['total', 'totalenergies', 'esso', 'avia', 'bp', 'shell', 'sncf', 'ulys', 'vinci autoroute', 'vinci autoroutes', 'peage', 'peages', 'taxi', 'taxis', 'uber'] },
+  { code: 'honoraires', mots: ['avocat', 'avocats', 'notaire', 'notaires', 'expert comptable', 'comptable', 'huissier'] },
 ]
 
-// Normalisation dédiée à la comparaison par mot-clé : accents retirés en plus de ce que fait
-// `normalizeTiers`, parce qu'un OCR rend "prévoyance" ou "prevoyance" selon la qualité du scan.
-function sansAccents(texte: string): string {
-  return texte.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+// L'ASSURANCE MALADIE N'EST PAS UNE ASSURANCE (categories-dossier#2) : la CPAM verse les indemnités journalières, une
+// RECETTE, et « Caisse Primaire d'Assurance Maladie » tombait en « Assurance », une charge, pour tout le groupe d'un clic.
+// Un nom qui désigne un organisme de la sécurité sociale ne reçoit aucune proposition : le cabinet choisit.
+const ORGANISMES_SOCIAUX: string[] = ['cpam', 'caisse primaire', 'assurance maladie', 'assurance retraite', 'assurance vieillesse']
+
+// Les mots d'un nom, sans accents ni ponctuation : un OCR rend « prévoyance » ou « prevoyance » selon la qualité du scan,
+// et « d'épargne », « d epargne » ou « d'Epargne ».
+function motsDe(texte: string): string[] {
+  return texte.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter((m) => m.length > 0)
+}
+
+// Le mot-clé (un ou plusieurs mots) paraît-il, mots entiers et dans l'ordre, parmi les mots du nom ?
+function contientLesMots(nom: readonly string[], motCle: string): boolean {
+  const cherches = motsDe(motCle)
+  if (cherches.length === 0) return false
+  for (let i = 0; i + cherches.length <= nom.length; i++) {
+    if (cherches.every((m, j) => nom[i + j] === m)) return true
+  }
+  return false
 }
 
 export function categorieParMotCle(tiers: string, categories: Categorie[]): string | null {
-  const nom = sansAccents(normalizeTiers(tiers))
-  if (!nom) return null
+  const nom = motsDe(normalizeTiers(tiers))
+  if (nom.length === 0) return null
+  if (ORGANISMES_SOCIAUX.some((o) => contientLesMots(nom, o))) return null
   for (const { code, mots } of MOTS_CLES) {
-    if (!mots.some((mot) => nom.includes(mot))) continue
+    if (!mots.some((mot) => contientLesMots(nom, mot))) continue
     const categorie = categories.find((c) => c.code === code)
     if (categorie) return categorie.id
   }

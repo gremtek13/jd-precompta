@@ -11,6 +11,8 @@ import { appliquerPuisRelireLePlan, lireLeModeleDuCabinet, relireLePlanDuDossier
 import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import type { LectureDuPlan } from '../../lib/planComptable'
 import type { PlanLu } from '../../lib/planDepuisLaBalance'
+import { lireLesComptesDuDossier } from '../../lib/comptesBancairesLecture'
+import type { LectureDesComptes } from '../../lib/importParCompte'
 
 // « APPLIQUER LE MODÈLE DU CABINET » SUR LE PLAN D'UN DOSSIER EXISTANT (ligne 43, étape PC5b ; la règle et les mots :
 // lib/modeleDuCabinet.ts, `modeleAUnDossier` ; le chemin de l'écriture est celui de « Nouveau dossier »,
@@ -45,13 +47,23 @@ export default function ModeleDuCabinetDossierCarte({ dossierId, cabinetId, plan
     void lireLeModeleDuCabinet(cabinetId).then((lu) => { if (!annule) setModele(lu) })
     return () => { annule = true }
   }, [cabinetId])
+  // Les comptes bancaires du dossier, lus en entier (plan-comptable#1) : un compte du modèle qui tient le 512 propre de l'un d'eux
+  // se refuse avant le clic ; illisibles, le geste se retient. Gardés avec le dossier lu : une réponse d'un autre ne se montre pas.
+  const [comptesLus, setComptesLus] = useState<{ dossierId: string; lecture: LectureDesComptes } | null>(null)
+  useEffect(() => {
+    if (!MODELE_DU_CABINET_PREVU) return
+    let annule = false
+    void lireLesComptesDuDossier(dossierId).then((lecture) => { if (!annule) setComptesLus({ dossierId, lecture }) })
+    return () => { annule = true }
+  }, [dossierId])
 
   if (!MODELE_DU_CABINET_PREVU) return null
 
   const lecture: LectureDuModele | null = cabinetId === null
     ? { modele: null, motif: 'le cabinet de ce dossier n’est pas connu' }
     : modele !== null && modele.cabinetId === cabinetId ? modele.lecture : null
-  const offre = modeleAUnDossier(lecture, planLu, anneesValidees.length > 0)
+  const offre = modeleAUnDossier(lecture, planLu, anneesValidees.length > 0,
+    comptesLus !== null && comptesLus.dossierId === dossierId ? comptesLus.lecture : null)
 
   async function appliquer() {
     if (offre.etat !== 'a_appliquer') return

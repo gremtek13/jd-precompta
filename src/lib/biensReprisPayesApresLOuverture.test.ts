@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { acquisitionsDesBiens } from './amortissements'
 import {
   biensReprisPayesApresLOuverture, detailDesBiensReprisPayesApresLOuverture, type BienDuRegistre, type MouvementDuBienRepris,
+  MESSAGE_DES_BIENS_REPRIS_PAYES_APRES_L_OUVERTURE, MESSAGE_DES_BIENS_REPRIS_PAYES_RETENUS, messageDesBiensReprisSansDette,
 } from './biensReprisPayesApresLOuverture'
 import { piecesAComptabiliser } from './ecritures'
 import { SANS_FACTURE_SOURCE } from '../test/ventesFacturees'
@@ -61,5 +62,19 @@ describe('le bien repris payé après l’ouverture, devant les autres contrôle
     expect(mouvementsRapprochesSansContrepartie({
       lignes, pieces: [piece], ecritures: [], exemplaires: new Set(), retenues: new Set(), frontiere: null,
     }).map((l) => l.id)).toEqual(['l1'])
+  })
+})
+
+// scen-bien-repris#2 (relecture du 01/01/2027) : un bien repris sorti du registre ne change plus de date d'acquisition
+// (`garder_bien_sorti`, 20261210150542_biens_sortis_figes.sql : « retirer d'abord sa sortie, puis la ressaisir ») — chaque remède qui
+// propose de corriger cette date le dit, pour qu'un bien déjà sorti ne renvoie pas le cabinet vers un refus.
+describe('le remède de la date d’acquisition d’un bien repris sorti', () => {
+  it.each([
+    ['le préalable bloquant', MESSAGE_DES_BIENS_REPRIS_PAYES_RETENUS],
+    ['l’avertissement sans dette reprise', messageDesBiensReprisSansDette('404000')],
+    ['l’avertissement, drapeau baissé', MESSAGE_DES_BIENS_REPRIS_PAYES_APRES_L_OUVERTURE],
+  ])('%s dit de retirer d’abord la sortie', (_nom, message) => {
+    expect(message).toContain("si la date d'acquisition du registre est fausse, la corriger (Immobilisations ; un bien sorti du "
+      + "registre : retirer d'abord sa sortie, corriger la date, puis la ressaisir)")
   })
 })

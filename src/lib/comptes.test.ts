@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   COMPTE_ARRONDIS_CHARGE, COMPTE_ARRONDIS_PRODUIT, COMPTE_AUTRES_DEBITEURS_CREDITEURS, libelleCompteTenu, libelleDuPlanComptable,
+  PREFIXES_NOMMES_DU_PLAN,
 } from './comptes'
+import { COMPTES_A_DEUX_CHIFFRES_DU_PLAN_GENERAL, RACINES_DU_PLAN_GENERAL } from './compteAuPlanGeneral'
 import { compteAmortissement } from './amortissements'
 import { comptesDuDirigeant } from './engagement'
 import { PLAN_PAR_DEFAUT } from './planComptable'
@@ -54,6 +56,26 @@ describe('les comptes que l’application tient portent l’intitulé du plan co
       ...COMPTES_NOTES_DE_FRAIS.map((c) => c.libelle),
     ]
     for (const ancien of NOMENCLATURE_2019) expect(libelles.join(' | ')).not.toContain(ancien)
+  })
+})
+
+// plan-comptable#2 (relecture du 01/01/2027) : le libellé du plan donnait au 54 « Régies d'avances et accréditifs », un compte que
+// le cadre de 2026 n'a plus (art. 1111-1 : « - », relevé dans lib/compteAuPlanGeneral.ts) — le CompteLib d'une écriture libre sur
+// 541000 portait l'intitulé d'un compte absent de la nomenclature. Chaque préfixe nommé est un compte du cadre ou du plan de 2026.
+describe('libelleDuPlanComptable — aucun compte absent du cadre de 2026', () => {
+  it('chaque préfixe de la table est au cadre (deux chiffres) ou au plan de comptes (trois chiffres, XY0 admis)', () => {
+    const horsDuPlan = PREFIXES_NOMMES_DU_PLAN.filter((p) => {
+      if (p.length === 1) return false
+      if (p.length === 2) return !COMPTES_A_DEUX_CHIFFRES_DU_PLAN_GENERAL.has(p)
+      return !RACINES_DU_PLAN_GENERAL.has(p) && !(p.endsWith('0') && COMPTES_A_DEUX_CHIFFRES_DU_PLAN_GENERAL.has(p.slice(0, 2)))
+    })
+    expect(horsDuPlan).toEqual([])
+    expect(PREFIXES_NOMMES_DU_PLAN.length).toBeGreaterThan(80)
+  })
+
+  it('le 541000 se nomme par sa classe, jamais par un compte que le plan n’a plus', () => {
+    expect(libelleDuPlanComptable('541000')).toBe('Comptes financiers')
+    expect(libelleDuPlanComptable('531000')).toBe('Caisse')
   })
 })
 

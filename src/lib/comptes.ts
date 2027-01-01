@@ -260,7 +260,10 @@ export function libelleCompteTenu(compte: string): string | null {
 // balance l'afficherait « — » et le FEC le nommerait par son numéro. Le plus long préfixe connu l'emporte (274100 :
 // « Prêts »), puis le compte à deux chiffres, puis la classe : le libellé est celui du compte du plan qui le
 // contient, ce qui est juste pour un sous-compte que le cabinet ouvre. Les comptes 1 à 5 du plan comptable général
-// (règlement ANC n° 2014-03) que l'application peut recevoir, et leurs voisins à deux chiffres.
+// (règlement ANC n° 2014-03, version consolidée au 1er janvier 2026) que l'application peut recevoir, et leurs voisins à deux
+// chiffres. Chaque préfixe est un compte du cadre (art. 1111-1) ou du plan de comptes (art. 1121-1) de 2026, confronté au relevé
+// de lib/compteAuPlanGeneral.ts par comptes.test.ts : le 54 « Régies d'avances et accréditifs », que le cadre de 2026 n'a plus,
+// en est retiré (relecture du 01/01/2027) — un 541000 se nomme « Comptes financiers ».
 //
 // PASSÉ EN DERNIER, et c'est voulu : le libellé qu'une catégorie ou qu'une balance reprise donne à un compte est plus
 // précis (« Prêt au cabinet Dupont ») et l'emporte. Nul hors des classes 1 à 5.
@@ -351,10 +354,12 @@ const LIBELLES_DU_PLAN: Readonly<Record<string, string>> = {
   '51': 'Banques, établissements financiers et assimilés',
   '52': 'Instruments de trésorerie',
   '53': 'Caisse',
-  '54': "Régies d'avances et accréditifs",
   '58': 'Virements internes',
   '59': 'Dépréciations des comptes financiers',
 }
+
+/** Les préfixes que la table nomme, pour que le test les confronte au plan de 2026. */
+export const PREFIXES_NOMMES_DU_PLAN: readonly string[] = Object.keys(LIBELLES_DU_PLAN)
 
 export function libelleDuPlanComptable(compte: string): string | null {
   if (!/^[1-5]\d*$/.test(compte)) return null

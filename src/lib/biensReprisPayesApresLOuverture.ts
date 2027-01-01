@@ -68,7 +68,8 @@ export function biensReprisPayesApresLOuverture<M extends MouvementDuBienRepris>
 export const MESSAGE_DES_BIENS_REPRIS_PAYES_APRES_L_OUVERTURE =
   "mouvement[s] rapproché[s] de la facture d'un bien acquis avant l'ouverture du dossier — la balance reprise porte ce bien, rien ne "
   + "s'écrit pour [ce mouvement|ces mouvements], et le 512 s'écarte du relevé d'autant : si le mouvement paie autre chose, annuler "
-  + "ce rapprochement (Banque) ; si la date d'acquisition du registre est fausse, la corriger (Immobilisations) ; si le bien restait "
+  + "ce rapprochement (Banque) ; si la date d'acquisition du registre est fausse, la corriger (Immobilisations ; un bien sorti du "
+  + "registre : retirer d'abord sa sortie, corriger la date, puis la ressaisir) ; si le bien restait "
   + "dû à l'ouverture, ce paiement solde la dette que la balance reprise porte, et l'application ne l'écrit pas : validé ainsi, "
   + "l'exercice reporterait une banque et cette dette fausses."
 
@@ -127,7 +128,8 @@ export const MESSAGE_DES_BIENS_REPRIS_PAYES_RETENUS =
   "mouvement[s] rapproché[s] de la facture d'un bien acquis avant l'ouverture du dossier, sans l'écriture du paiement de sa dette "
   + "reprise — le 512 s'écarte du relevé d'autant : écrire ce paiement depuis la fiche du mouvement (« Écrire le paiement de la "
   + "dette reprise », Banque) ; si le mouvement paie autre chose, annuler ce rapprochement ; si la date d'acquisition du registre est "
-  + "fausse, la corriger (Immobilisations)."
+  + "fausse, la corriger (Immobilisations ; un bien sorti du registre : retirer d'abord sa sortie, corriger la date, puis la "
+  + "ressaisir)."
 
 /** Le préalable bloquant de la borne rejugée (drapeau levé ; la troisième phrase du filet de la 131, la relecture adverse du
  *  25/12/2026) : ce que les mouvements ont payé de la dette reprise sort de celle que la balance reprise porte au compte. Aux mots
@@ -145,6 +147,7 @@ export function messageDesBiensReprisSansDette(dette: string): string {
   return "mouvement[s] rapproché[s] de la facture d'un bien acquis avant l'ouverture du dossier — rien ne s'écrit pour [ce mouvement|ces "
     + `mouvements], et le 512 s'écarte du relevé d'autant : la balance reprise ne porte aucune dette au compte des fournisseurs `
     + `d'immobilisations du plan (${dette}), et l'application n'écrit le paiement que de celle-là ; si le mouvement paie autre chose, `
-    + "annuler ce rapprochement (Banque) ; si la date d'acquisition du registre est fausse, la corriger (Immobilisations)."
+    + "annuler ce rapprochement (Banque) ; si la date d'acquisition du registre est fausse, la corriger (Immobilisations ; un bien "
+    + "sorti du registre : retirer d'abord sa sortie, corriger la date, puis la ressaisir)."
 }
 

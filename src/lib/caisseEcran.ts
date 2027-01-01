@@ -82,6 +82,46 @@ export function etatDeLaCaisseLu(
   }
 }
 
+/** Une ligne d'ouverture telle que la caisse la compte : son compte, son sens, son montant et sa date. */
+export type LigneDOuverture = Pick<ANouveau, 'date' | 'compte' | 'sens' | 'montant'>
+
+/**
+ * LE REFUS DE LA CAISSE À LA REPRISE D'UNE BALANCE, AVANT LE CLIC (relecture du 01/01/2027, sql-6#1) : remplacer les à-nouveaux
+ * (`enregistrer_a_nouveaux` efface puis réinsère) ou les retirer peut rendre la caisse négative un jour qui suit l'ouverture —
+ * des sorties d'espèces déjà saisies sur une caisse reprise plus grosse. La base le refuse en fin de transaction
+ * (`a_nouveaux_caisse_jamais_negative_*`, garder_la_caisse) : ici la caisse rejouée avec l'ouverture d'APRÈS le geste, aux mots
+ * de `texte_caisse_negative`. `apres` vide : un retrait.
+ *
+ * Comme la base : rien à juger quand ni l'ouverture d'avant ni celle d'après ne touchent le compte de la caisse, ni quand le geste
+ * ne peut que garder ou grossir la caisse (aucune caisse reprise avant, une caisse au débit après). Le geste nommé : le retrait
+ * (`retrait_ouverture`, le montant d'avant) quand la caisse ne s'ouvre plus, l'ouverture au crédit, sinon le changement
+ * (`ouverture_change`). La base nomme aujourd'hui un remplacement par la suppression qu'il fait d'abord (« Retirer
+ * l'ouverture… ») : l'écran dit le geste que le cabinet fait — le jour et le solde, ceux que la base rejoue, sont les mêmes.
+ */
+export function refusDeLaCaisseALaReprise(
+  compteCaisse: string,
+  d: Pick<DonneesDeLaCaisse, 'operations' | 'mouvements' | 'especes' | 'piecesPayees'>,
+  avant: readonly LigneDOuverture[],
+  apres: readonly LigneDOuverture[],
+): string | null {
+  const centimes = (lignes: readonly LigneDOuverture[]) => lignes.filter((l) => l.compte === compteCaisse)
+    .reduce((s, l) => s + (l.sens === 'debit' ? 1 : -1) * Math.round(l.montant * 100), 0)
+  const avantCentimes = centimes(avant)
+  const apresCentimes = centimes(apres)
+  if (!(avantCentimes > 0 || apresCentimes < 0)) return null
+  const geste = apresCentimes < 0 ? 'ouverture_au_credit' : apresCentimes === 0 ? 'retrait_ouverture' : 'ouverture_change'
+  const etat: EtatDeLaCaisse = {
+    compteCaisse,
+    ouvertures: apres,
+    operations: d.operations,
+    mouvements: d.mouvements,
+    encaissements: d.especes.etat === 'lues' ? d.especes.encaissements : [],
+    factures: d.especes.etat === 'lues' ? d.especes.factures : [],
+    piecesDeVente: piecesDeVenteDe(d.piecesPayees),
+  }
+  return refusDeLaCaisse(etat, geste, geste === 'retrait_ouverture' ? avantCentimes : apresCentimes)?.message ?? null
+}
+
 /** Ce que l'onglet sait du dossier, en plus de sa caisse : de quoi juger comme la base juge. */
 export interface ContexteDeLaCaisse {
   modele: ModeleComptable

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { controlerBalance, lireBalance, type ControleBalance, type ResultatLectureBalance } from '../../lib/balanceImport'
+import { controlerBalance, lireBalance, phraseDuRefusDesColonnes, type ControleBalance, type ResultatLectureBalance } from '../../lib/balanceImport'
 import { dateOuverture, preparerANouveaux } from '../../lib/aNouveaux'
 import { parseCsv } from '../../lib/csv'
 import { decoderUtf8OuWindows1252 } from '../../lib/decodageTexte'
@@ -31,6 +31,8 @@ import {
   texteDUnEcarte,
 } from '../../lib/planDepuisLaBalanceVue'
 import type { ANouveau } from '../../lib/types'
+import { refusDeLaCaisseALaReprise, type LigneDOuverture } from '../../lib/caisseEcran'
+import { lireLaCaisseDuDossier, type LectureDeLaCaisseDuDossier } from '../../lib/caisseDuDossierLecture'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { useExercicesValides } from '../../context/ExercicesValidesContext'
 import { useRelectureDesAnnees } from '../../context/AnneeContext'
@@ -74,6 +76,7 @@ export const OUVERTURE_FIGEE = 'Un exercice de ce dossier est validé : son ouve
 // ce repli se trompait.
 const decoder = (octets: ArrayBuffer): string => decoderUtf8OuWindows1252(octets).texte
 
+const CAISSE_A_LIRE = 'Lecture de la caisse du dossier…'
 const pluriel = (n: number, mot: string, marque = 's') => `${n} ${mot}${n > 1 ? marque : ''}`
 // Les comptes de la balance d'où vient un candidat, entre parenthèses, seulement quand ils disent autre chose que lui (un 5120000
 // ramené à 512000, deux comptes réunis) : « Retenir 101300 (101300) » répétait le compte (relecture du dossier neuf, 18/12/2026).
@@ -118,6 +121,10 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu, premiereAnn
   const ouvertureChargee = ouvertureLue !== null && ouvertureLue.dossierId === dossierId
   const ouverture = ouvertureChargee ? ouvertureLue.lignes : []
   const ouvertureIllisible = ouvertureChargee ? ouvertureLue.motif : null
+  // sql-6#1 : la caisse du dossier, lue en entier avec l'ouverture — remplacer ou retirer les à-nouveaux peut la rendre négative
+  // un jour qui suit l'ouverture, ce que la base refuse en fin de transaction. Dit avant le clic ; illisible, le geste se retient.
+  const [caisseLue, setCaisseLue] = useState<LectureDeLaCaisseDuDossier | null>(null)
+  const caisseDuDossier = caisseLue && caisseLue.dossierId === dossierId ? caisseLue : null
   const commencer = useDerniereLecture()
 
   // L'exercice qu'ouvrent les soldes : d'ordinaire celui qui suit la balance, donc l'année en cours
@@ -182,24 +189,35 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu, premiereAnn
     return () => { annule = true }
   }, [dossierId])
 
+  // La caisse se lit avec ses espèces des factures sources, basculé ou non : un dossier qui n'a pas basculé n'a aucune facture
+  // source, la lecture n'en rend aucune.
   useEffect(() => {
     const courante = commencer()
-    void lireTout<ANouveau>((debut, fin) =>
-      supabase.from('a_nouveaux').select('*', { count: 'exact' })
-        .eq('dossier_id', dossierId).order('compte').order('id').range(debut, fin),
-    ).then(({ lignes, motif }) => {
-      if (courante()) setOuvertureLue({ dossierId, lignes, motif })
+    void Promise.all([
+      lireTout<ANouveau>((debut, fin) =>
+        supabase.from('a_nouveaux').select('*', { count: 'exact' })
+          .eq('dossier_id', dossierId).order('compte').order('id').range(debut, fin),
+      ),
+      lireLaCaisseDuDossier(dossierId, true),
+    ]).then(([{ lignes, motif }, caisse]) => {
+      if (!courante()) return
+      setOuvertureLue({ dossierId, lignes, motif })
+      setCaisseLue(caisse)
     })
   }, [commencer, dossierId])
 
   async function relireLOuverture() {
     const courante = commencer()
-    const { lignes, motif } = await lireTout<ANouveau>((debut, fin) =>
-      supabase.from('a_nouveaux').select('*', { count: 'exact' })
-        .eq('dossier_id', dossierId).order('compte').order('id').range(debut, fin),
-    )
+    const [{ lignes, motif }, caisse] = await Promise.all([
+      lireTout<ANouveau>((debut, fin) =>
+        supabase.from('a_nouveaux').select('*', { count: 'exact' })
+          .eq('dossier_id', dossierId).order('compte').order('id').range(debut, fin),
+      ),
+      lireLaCaisseDuDossier(dossierId, true),
+    ])
     if (!courante()) return
     setOuvertureLue({ dossierId, lignes, motif })
+    setCaisseLue(caisse)
   }
 
   async function choisir(e: React.ChangeEvent<HTMLInputElement>) {
@@ -242,11 +260,29 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu, premiereAnn
   // proposition, donc aucun geste.
   const propositions = PLAN_DEPUIS_LA_BALANCE_PREVU && balanceEquilibree && categories?.etat === 'lus' && horsDuDossier !== null
     ? planDepuisLaBalance(balanceEquilibree, lu, categories.comptes) : null
-  const etatDuPlan = propositions && horsDuDossier !== null ? etatDuPlanPropose(propositions, choix, lu, horsDuDossier) : null
+  const etatDuPlan = propositions && horsDuDossier !== null ? etatDuPlanPropose(propositions, choix, lu, horsDuDossier,
+    ouvertureChargee && ouvertureIllisible === null ? ouverture.length : null) : null
   // Le drapeau levé, les à-nouveaux ne se préparent que sur un plan à jour : rangés sur un autre, la base les refuserait.
   const planPret = !PLAN_DEPUIS_LA_BALANCE_PREVU || etatDuPlan?.etat === 'a_jour'
   const preparation = balanceEquilibree && planPret ? preparerANouveaux(balanceEquilibree, exercice, plan, horsDuDossier) : null
   const anneeCourante = anneeDe(jourDeParis)
+
+  // Le refus de la caisse pour l'ouverture d'APRÈS le geste, avant le clic (sql-6#1) ; nul quand ni l'ouverture lue ni celle
+  // d'après ne touchent le compte de la caisse du plan. Une caisse pas encore lue, ou lue en partie, retient le geste.
+  function refusDeLaCaisse(apres: readonly LigneDOuverture[]): string | null {
+    if (![...ouverture, ...apres].some((l) => l.compte === plan.caisse)) return null
+    if (caisseDuDossier === null) return CAISSE_A_LIRE
+    if (caisseDuDossier.etat === 'absente') return null
+    if (caisseDuDossier.etat === 'incomplete') {
+      return `La caisse du dossier n’a pas pu être lue en entier (${caisseDuDossier.motif}) : on ne sait pas si ce geste la rendrait `
+        + 'négative un jour qui suit l’ouverture, ce que la base refuse. Rechargez la page.'
+    }
+    return refusDeLaCaisseALaReprise(plan.caisse, caisseDuDossier.donnees, ouverture, apres)
+  }
+  const refusCaisseDeLEnregistrement = preparation && !preparation.refus
+    ? refusDeLaCaisse(preparation.lignes.map((l) => ({ date: dateOuverture(exercice), compte: l.compte, sens: l.sens, montant: l.montant })))
+    : null
+  const refusCaisseDuRetrait = ouverture.length > 0 ? refusDeLaCaisse([]) : null
   const exercicesProposes = exercicesProposesALaReprise(anneeCourante, premiereAnneeTenue)
 
   async function reglerLePlan() {
@@ -291,6 +327,7 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu, premiereAnn
 
   async function enregistrer() {
     if (!preparation || preparation.refus || !empreinte || !nomFichier) return
+    if (refusCaisseDeLEnregistrement !== null) return
     if (!planPret) return
     // Seconde ceinture : le bouton n'est pas rendu sur une ouverture figée.
     if (ouvertureFigee) {
@@ -343,6 +380,7 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu, premiereAnn
 
   async function retirer() {
     if (ouverture.length === 0) return
+    if (refusCaisseDuRetrait !== null) return
     // Une lecture partielle ne commande pas d'écriture : la confirmation nommerait une ouverture qu'on n'a pas pu lire.
     if (ouvertureIllisible !== null || !ouvertureChargee) return
     if (retraitEnCours.current) return
@@ -385,7 +423,7 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu, premiereAnn
   // relevé bancaire déposé par erreur rend `colonnes: null`, et l'annoncer comme une balance vide
   // enverrait chercher un défaut dans le fichier plutôt que dans le geste. Distinction portée par le
   // module ; l'écran ne doit pas la reperdre.
-  const pasUneBalance = lecture !== null && lecture.colonnes === null
+  const pasUneBalance = lecture !== null && lecture.colonnes === null && lecture.refus === null
   const totalOuverture = ouverture.filter((a) => a.sens === 'debit').reduce((s, a) => s + a.montant, 0)
 
   return (
@@ -437,9 +475,13 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu, premiereAnn
           {ouvertureFigee ? (
             <p className="muted" style={{ margin: '8px 0 0' }}>{OUVERTURE_FIGEE}</p>
           ) : (
-            <button type="button" className="btn btn-danger btn-sm" style={{ marginTop: 8 }} onClick={retirer} disabled={retrait}>
-              {retrait ? 'Retrait…' : 'Retirer les à-nouveaux'}
-            </button>
+            <>
+              <button type="button" className="btn btn-danger btn-sm" style={{ marginTop: 8 }} onClick={retirer}
+                disabled={retrait || refusCaisseDuRetrait !== null}>
+                {retrait ? 'Retrait…' : 'Retirer les à-nouveaux'}
+              </button>
+              {refusCaisseDuRetrait && <p className="error-text" style={{ margin: '6px 0 0' }}>{refusCaisseDuRetrait}</p>}
+            </>
           )}
         </div>
       ) : (
@@ -455,6 +497,13 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu, premiereAnn
         <p className="error-text nom-fichier" style={{ marginTop: 12 }}>
           {nomFichier} ne ressemble pas à une balance : aucune colonne ne porte de numéro de compte du
           plan comptable. Ce n’est pas une balance vide — c’est probablement un autre document.
+        </p>
+      )}
+      {/* balance-reprise#1 : plusieurs paires de colonnes de montants (report, période, solde) sans la paire du solde
+          désignée — rien n'est lu, donc rien ne se prépare ni ne s'enregistre, plutôt qu'une paire devinée par sa place. */}
+      {lecture?.refus && (
+        <p className="error-text" style={{ marginTop: 12 }}>
+          <span className="nom-fichier">{nomFichier}</span>{' : '}{phraseDuRefusDesColonnes(lecture.refus)}
         </p>
       )}
 
@@ -748,12 +797,16 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu, premiereAnn
                       type="button"
                       className="btn btn-primary btn-sm"
                       onClick={enregistrer}
-                      disabled={enregistrement || !empreinte || !ouvertureChargee || ouvertureIllisible !== null}
+                      disabled={enregistrement || !empreinte || !ouvertureChargee || ouvertureIllisible !== null
+                        || refusCaisseDeLEnregistrement !== null}
                     >
                       {enregistrement
                         ? 'Enregistrement…'
                         : ouverture.length > 0 ? 'Remplacer les à-nouveaux' : 'Enregistrer les à-nouveaux'}
                     </button>
+                  )}
+                  {!ouvertureFigee && refusCaisseDeLEnregistrement && (
+                    <p className="error-text" style={{ margin: '6px 0 0' }}>{refusCaisseDeLEnregistrement}</p>
                   )}
                 </>
               )}

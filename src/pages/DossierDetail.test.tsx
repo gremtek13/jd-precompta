@@ -59,6 +59,8 @@ const faux = vi.hoisted(() => ({
   retenuesAnnees: {} as Record<string, Promise<void>>,
   // Les dates des à-nouveaux d'une balance reprise, par dossier (la sixième source des années).
   datesANouveaux: {} as Record<string, string[]>,
+  // Les dates des soldes reportés qu'une validation écrit, par dossier : le 1er janvier de l'exercice qu'ils ouvrent.
+  datesSoldesReportes: {} as Record<string, string[]>,
   // Les exercices marqués clos par l'onglet Clôture (`exercices_clotures`), par dossier ; leur lecture refusée à la demande (JANV-Q1).
   clotures: {} as Record<string, number[]>,
   erreurClotures: null as string | null,
@@ -250,6 +252,10 @@ vi.mock('../lib/supabase', () => ({
           }
           if (table === 'a_nouveaux') {
             const lignes = (faux.datesANouveaux[dossierId] ?? []).map((date, i) => ({ id: `an${i}`, date }))
+            return Promise.resolve({ data: lignes, error: null, count: lignes.length }).then(suite)
+          }
+          if (table === 'soldes_reportes') {
+            const lignes = (faux.datesSoldesReportes[dossierId] ?? []).map((date, i) => ({ id: `sr${i}`, date }))
             return Promise.resolve({ data: lignes, error: null, count: lignes.length }).then(suite)
           }
           if (table === 'conservations_des_dossiers') {
@@ -748,6 +754,7 @@ beforeEach(() => {
   faux.datesPieces = { d1: ['2025-03-01', '2026-02-01'], d2: ['2023-05-01', '2024-06-01'] }
   faux.retenuesAnnees = {}
   faux.datesANouveaux = {}
+  faux.datesSoldesReportes = {}
   faux.clotures = {}
   faux.erreurClotures = null
   faux.erreurAnnees = null
@@ -960,7 +967,7 @@ describe('Page d’un dossier — les exercices du sélecteur', () => {
   it('lus en partie, ils le disent : un exercice peut manquer au sélecteur', async () => {
     faux.erreurAnnees = 'refus simulé'
     await afficher('/dossiers/d1/checklist')
-    expect(screen.getByText(/Les dates des justificatifs, relevés, écritures, à-nouveaux, factures et encaissements n'ont pas pu être lues en entier \(lecture interrompue après 0 ligne : la base n’a pas rendu la suite de la liste, code inconnu\)/)).toBeTruthy()
+    expect(screen.getByText(/Les dates des justificatifs, relevés, écritures, à-nouveaux, soldes reportés, factures et encaissements n'ont pas pu être lues en entier \(lecture interrompue après 0 ligne : la base n’a pas rendu la suite de la liste, code inconnu\)/)).toBeTruthy()
     expect(document.body.textContent).not.toContain('refus simulé')
   })
 
@@ -999,7 +1006,7 @@ describe('Page d’un dossier — les exercices du sélecteur', () => {
     faux.encaissements = { d1: [encaissement({ id: 'e1', date_encaissement: '2024-01-10' })] }
     faux.refusVentes = { table, message: 'refus simulé des ventes' }
     await afficher('/dossiers/d1/pieces')
-    expect(screen.getByText(/Les dates des justificatifs, relevés, écritures, à-nouveaux, factures et encaissements n'ont pas pu être lues en entier \(lecture interrompue après 0 ligne : la base n’a pas rendu la suite de la liste, code inconnu\)/)).toBeTruthy()
+    expect(screen.getByText(/Les dates des justificatifs, relevés, écritures, à-nouveaux, soldes reportés, factures et encaissements n'ont pas pu être lues en entier \(lecture interrompue après 0 ligne : la base n’a pas rendu la suite de la liste, code inconnu\)/)).toBeTruthy()
     expect(document.body.textContent).not.toContain('refus simulé des ventes')
     expect(screen.getByText(/un exercice absent de la liste n’est pas forcément vide/)).toBeTruthy()
   })
@@ -1049,6 +1056,19 @@ describe('Page d’un dossier — les exercices du sélecteur', () => {
       expect(choisi()).toBe('2026')
       await act(async () => { fireEvent.click(within(screen.getByRole('tablist', { name: 'Exercice' })).getByRole('tab', { name: '2027' })) })
       expect(choisi()).toBe('2027')
+    })
+
+    // scen-annee-2025-puis-2026#1 (relecture du 01/01/2027) : 2025 validé avant toute donnée de 2026 — seuls les soldes reportés
+    // que la validation a écrits au 01/01/2026 portent 2026. Sans eux, le dossier s'ouvrait sur 2025, déjà figé, et 2026 n'était
+    // pas au sélecteur.
+    it('2025 validé, seuls les soldes reportés au 01/01/2026 : 2026 au sélecteur, et le dossier s’ouvre sur lui', async () => {
+      faux.datesPieces.d1 = ['2025-03-01']
+      faux.valides.d1 = [2025]
+      faux.datesSoldesReportes.d1 = ['2026-01-01']
+      await afficher('/dossiers/d1/pieces')
+      await screen.findByRole('tablist', { name: 'Exercice' })
+      expect(choisi()).toBe('2026')
+      expect(within(screen.getByRole('tablist', { name: 'Exercice' })).getByRole('tab', { name: '2025' })).toBeTruthy()
     })
 
     it('2026 clos, ou validé : 2027', async () => {

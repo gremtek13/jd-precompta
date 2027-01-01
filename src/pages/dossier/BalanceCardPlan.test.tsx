@@ -39,6 +39,17 @@ const faux = vi.hoisted(() => ({
   // La création des catégories du troisième temps : la base écrit, et la réponse se perd (connexion coupée) quand ce levier est levé.
   coupureApresCreation: false,
   creations: [] as Record<string, unknown>[][],
+  // L'ouverture déjà enregistrée du dossier (sql-plan#1) : vide d'ordinaire.
+  aNouveaux: [] as Record<string, unknown>[],
+}))
+
+// La caisse du dossier (sql-6#1), rendue telle que le test la pose : absente d'ordinaire — la carte n'a rien à juger.
+const caisseDuFaux = vi.hoisted(() => ({ lecture: null as import('../../lib/caisseDuDossierLecture').LectureDeLaCaisseDuDossier | null, lectures: 0 }))
+vi.mock('../../lib/caisseDuDossierLecture', () => ({
+  lireLaCaisseDuDossier: (dossierId: string) => {
+    caisseDuFaux.lectures++
+    return Promise.resolve(caisseDuFaux.lecture ?? { dossierId, etat: 'absente' })
+  },
 }))
 
 vi.mock('../../lib/supabase', () => ({
@@ -67,6 +78,9 @@ vi.mock('../../lib/supabase', () => ({
             faux.lecturesCategories++
             const lignes = faux.categories.slice(debut, fin + 1)
             return Promise.resolve({ data: lignes, error: null, count: faux.categories.length + (faux.categoriesEnPartie ? 3 : 0) }).then(suite)
+          }
+          if (table === 'a_nouveaux') {
+            return Promise.resolve({ data: faux.aNouveaux.slice(debut, fin + 1), error: null, count: faux.aNouveaux.length }).then(suite)
           }
           return Promise.resolve({ data: [], error: null, count: 0 }).then(suite)
         },
@@ -133,18 +147,20 @@ const DEUX_BANQUES = [
 
 const plansRelus: [string, LectureDuPlan][] = []
 
-async function monter() {
+async function monter(attendu: RegExp = /Aucun à-nouveau enregistré/) {
   render(
     <AvecExercicesValides annees={[]}>
       <BalanceCard dossierId="dossier-de-test" planLu={PLAN_LU_PAR_DEFAUT} onPlanRelu={(id, lecture) => { plansRelus.push([id, lecture]) }} premiereAnneeTenue={null} />
     </AvecExercicesValides>,
   )
-  await screen.findByText(/Aucun à-nouveau enregistré/)
+  await screen.findByText(attendu)
 }
 
 const nomsDesAppels = () => faux.appels.map((a) => a.nom)
 
 beforeEach(() => {
+  caisseDuFaux.lecture = null
+  caisseDuFaux.lectures = 0
   drapeau.leve = true
   faux.categories = [{ id: 'c1', dossier_id: null, code: 'achats', libelle: 'Achats', ordre: 0, compte_comptable: '606100', poste_2035: 'Achats' }]
   faux.categoriesEnPartie = false
@@ -159,6 +175,7 @@ beforeEach(() => {
   faux.retenueRelecture = null
   faux.coupureApresCreation = false
   faux.creations = []
+  faux.aNouveaux = []
   plansRelus.length = 0
   vi.spyOn(window, 'confirm').mockReturnValue(true)
 })
@@ -263,6 +280,23 @@ describe('BalanceCard — la reprise propose le plan (drapeau levé)', () => {
     await act(async () => { relacher() })
     await screen.findByText(/Plan réglé et relu/)
     expect(nomsDesAppels().filter((n) => n === 'regler_plan_du_dossier')).toHaveLength(1)
+  })
+
+  // sql-plan#1 (relecture du 01/01/2027) : la base refuse tout réglage d'un dossier qui porte des à-nouveaux ; la carte les
+  // lit en entier — elle dit ce refus avant le clic et n'offre pas un bouton voué à lui.
+  it('ne propose pas « Régler le plan » sur un dossier qui porte déjà des à-nouveaux, et dit le refus avant le clic', async () => {
+    const aNouveau = (id: string, compte: string, sens: string) => ({
+      id, dossier_id: 'dossier-de-test', date: '2026-01-01', compte, compte_origine: compte, libelle: 'Repris', sens, montant: 100,
+      source_nom: 'ancienne.csv', source_hash: 'a'.repeat(64), created_at: '2026-01-02T09:00:00Z',
+    })
+    faux.aNouveaux = [aNouveau('an1', '512000', 'debit'), aNouveau('an2', '108000', 'credit')]
+    await monter(/Ouverture enregistrée/)
+    await deposer(DEUX_BANQUES)
+    fireEvent.change(screen.getByLabelText('Compte du rôle « Banque »'), { target: { value: '512100' } })
+
+    expect(screen.queryByRole('button', { name: 'Régler le plan' })).toBeNull()
+    expect(screen.getByText(/ne se change plus : il porte déjà 2 à-nouveaux, qui resteraient sur les anciens comptes\. Retirez d’abord/)).toBeTruthy()
+    expect(nomsDesAppels()).not.toContain('regler_plan_du_dossier')
   })
 
   it('dit le refus de la base, ne relit rien, et relâche le verrou', async () => {

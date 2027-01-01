@@ -49,6 +49,39 @@ describe('categorieParMotCle', () => {
     expect(categorieParMotCle('', categories)).toBeNull()
   })
 
+  // categories-dossier#2 (relecture du 01/01/2027) : un mot-clé se cherchait comme un bout de texte — « auberge » contient
+  // « uber », « espresso » et « Essonne » contiennent « esso », « Bailly » contient « bail ». Un fournisseur se reconnaît
+  // mot à mot, jamais par sous-chaîne (CLAUDE.md).
+  it('ne reconnaît un mot-clé qu’en mot entier', () => {
+    expect(categorieParMotCle('Auberge du Lac', categories)).toBeNull()
+    expect(categorieParMotCle('Espresso', categories)).toBeNull()
+    expect(categorieParMotCle('Centre hospitalier Sud Essonne', categories)).toBeNull()
+    expect(categorieParMotCle('Pharmacie Bailly', categories)).toBeNull()
+    expect(categorieParMotCle('Shellfish & Co', categories)).toBeNull()
+    // Les mots entiers, et les suites de mots, restent reconnus.
+    expect(categorieParMotCle('Station ESSO Rivoli', categories)).toBe('cat-deplacements')
+    expect(categorieParMotCle('Uber B.V.', categories)).toBe('cat-deplacements')
+    expect(categorieParMotCle('Bail commercial — SCI du Parc', categories)).toBe('cat-loyer')
+    expect(categorieParMotCle('BP', categories)).toBe('cat-deplacements')
+    expect(categorieParMotCle('Vinci Autoroutes', categories)).toBe('cat-deplacements')
+    expect(categorieParMotCle('VINCI AUTOROUTE', categories)).toBe('cat-deplacements')
+    expect(categorieParMotCle('Crédit Agricole', categories)).toBe('cat-banque')
+  })
+
+  it('ne propose aucune charge pour l’assurance maladie (une recette : les indemnités journalières)', () => {
+    expect(categorieParMotCle('Caisse Primaire d’Assurance Maladie', categories)).toBeNull()
+    expect(categorieParMotCle("CAISSE PRIMAIRE D'ASSURANCE MALADIE DE L'ESSONNE", categories)).toBeNull()
+    expect(categorieParMotCle('CPAM 91', categories)).toBeNull()
+    expect(categorieParMotCle('Assurance retraite Île-de-France', categories)).toBeNull()
+    // Une compagnie d'assurance reste une assurance.
+    expect(categorieParMotCle('Groupama Assurances Maladie et Prévoyance', categories)).toBe('cat-assurance')
+  })
+
+  it('ne range plus « Conseil … » en honoraires : le conseil de l’Ordre n’est pas un conseil', () => {
+    expect(categorieParMotCle('Conseil départemental de l’Ordre des médecins', categories)).toBeNull()
+    expect(categorieParMotCle('Cabinet Durand, expert-comptable', categories)).toBe('cat-honoraires')
+  })
+
   it('ne propose rien si la catégorie correspondante n’existe pas dans ce dossier', () => {
     // Un cabinet peut avoir supprimé ou renommé une catégorie : le code ne doit pas rendre un id
     // qui ne correspond à rien, sinon l'écriture échouerait sur une clé étrangère inconnue.

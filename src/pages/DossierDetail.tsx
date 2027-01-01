@@ -341,7 +341,7 @@ function PageDuDossier() {
   const commencerLaLectureDesAnnees = useDerniereLecture()
   const lireLesAnnees = useCallback(async (dossierId: string) => {
     const courante = commencerLaLectureDesAnnees()
-    const [pcs, lgs, ecr, fct, enc, anx, clotures] = await Promise.all([
+    const [pcs, lgs, ecr, fct, enc, anx, srp, clotures] = await Promise.all([
       // Lues par tranches : tronquées, elles ne perdent pas des lignes visibles — elles font
       // disparaître un EXERCICE du sélecteur, et tout ce que le cabinet regarde ensuite est filtré
       // par lui (voir lib/lectureComplete.ts). Ce commentaire le disait depuis le début pendant que
@@ -378,6 +378,13 @@ function PageDuDossier() {
         supabase.from('a_nouveaux').select('date', { count: 'exact' })
           .eq('dossier_id', dossierId).order('id').range(debut, fin),
       ),
+      // LES SOLDES REPORTÉS (relecture du 01/01/2027, scen-annee-2025-puis-2026#1) : la validation d'un exercice écrit l'ouverture du
+      // suivant, datée du 1er janvier qu'elle ouvre, avant toute donnée de lui — sans eux, 2025 validé en décembre, le dossier s'ouvrait
+      // sur 2025, déjà figé, et 2026, l'exercice que JANV-Q1 réclame, n'était pas au sélecteur.
+      lireTout<{ date: string }>((debut, fin) =>
+        supabase.from('soldes_reportes').select('date', { count: 'exact' })
+          .eq('dossier_id', dossierId).order('id').range(debut, fin),
+      ),
       // Ne rejette jamais : une lecture refusée rend une liste vide (JANV-Q1, le côté qui réclame l'exercice précédent).
       lireAnneesCloturees(dossierId),
     ])
@@ -392,11 +399,12 @@ function PageDuDossier() {
     }
     for (const e of enc.lignes) annees.add(anneeDe(e.date_encaissement))
     for (const a of anx.lignes) annees.add(anneeDe(a.date))
+    for (const r of srp.lignes) annees.add(anneeDe(r.date))
     setAnnees({
       id: dossierId,
       liste: [...annees].sort((a, b) => b - a),
       // Lues en partie, le motif d'aujourd'hui, de la première qui a manqué : rien ne s'affirme.
-      motif: [pcs, lgs, ecr, fct, enc, anx].find((l) => !l.complete)?.motif ?? null,
+      motif: [pcs, lgs, ecr, fct, enc, anx, srp].find((l) => !l.complete)?.motif ?? null,
       cloturees: clotures.annees,
     })
   }, [commencerLaLectureDesAnnees])
@@ -586,7 +594,7 @@ function PageDuDossier() {
             {cockpit}
             <DossierParcours tab={tab} onChange={allerA} mode={modeLu} />
             <BandeauLecturePartielle
-              quoi="Les dates des justificatifs, relevés, écritures, à-nouveaux, factures et encaissements"
+              quoi="Les dates des justificatifs, relevés, écritures, à-nouveaux, soldes reportés, factures et encaissements"
               motif={motifAnnees}
               consequence={
                 'Le sélecteur d’exercice de l’en-tête peut donc omettre une année — un exercice absent de ' +

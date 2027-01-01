@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { classeDuCompte, controlerBalance, lireBalance } from './balanceImport'
+import { classeDuCompte, controlerBalance, lireBalance, phraseDuRefusDesColonnes } from './balanceImport'
 import { parseCsv } from './csv'
 
 // Balances reconstruites, jamais copiées d'un export réel : ce qu'on teste est la STRUCTURE (un
@@ -117,6 +117,107 @@ describe('lireBalance', () => {
   it('rend un libellé vide plutôt que de se tromper de colonne quand il n\'y en a pas', () => {
     const r = lireBalance(parseCsv('401000;0,00;1250,00\n512000;1250,00;0,00\n606100;10,00;10,00'))
     expect(r.lignes.every((l) => l.libelle === '')).toBe(true)
+  })
+})
+
+// balance-reprise#1 (relecture du 01/01/2027) : une balance porte souvent trois paires — le report (ou l'antérieur), les
+// mouvements de la période, le solde. Hier la première colonne nommée « Débit » l'emportait : la période, sans le report,
+// équilibrée par la partie double, et des à-nouveaux tous faux sous le badge « équilibrée ». En-têtes à la forme des
+// exports des logiciels (report / mouvements / solde, débit et crédit), montants fictifs.
+describe('une balance à plusieurs paires de colonnes de montants', () => {
+  // Le 512 : report 10 000 au débit, période 50 000 au débit et 45 000 au crédit, solde 15 000 au débit.
+  const TROIS_PAIRES = [
+    'Compte;Libellé;Report débit;Report crédit;Débit;Crédit;Solde débiteur;Solde créditeur',
+    '101000;Capital;0,00;10 000,00;0,00;0,00;0,00;10 000,00',
+    '512000;Banque;10 000,00;0,00;50 000,00;45 000,00;15 000,00;0,00',
+    '606100;Achats;0,00;0,00;45 000,00;0,00;45 000,00;0,00',
+    '706000;Prestations;0,00;0,00;0,00;50 000,00;0,00;50 000,00',
+  ].join('\n')
+
+  it('lit la paire du solde d’une balance à report, période et solde', () => {
+    const r = lireBalance(parseCsv(TROIS_PAIRES))
+    expect(r.refus).toBeNull()
+    expect(r.colonnes).toMatchObject({ compte: 0, libelle: 1, debit: 6, credit: 7 })
+    expect(r.lignes.find((l) => l.compte === '512000')).toEqual({ compte: '512000', libelle: 'Banque', debit: 15000, credit: 0 })
+    expect(r.lignes.find((l) => l.compte === '101000')).toMatchObject({ debit: 0, credit: 10000 })
+    expect(controlerBalance(r.lignes)).toMatchObject({ totalDebit: 60000, totalCredit: 60000, equilibree: true })
+  })
+
+  it('lit « Mouvements débit … Solde débit » sur la paire du solde, quel que soit son rang', () => {
+    const r = lireBalance(parseCsv([
+      'N° compte;Intitulé;Mouvements débit;Mouvements crédit;Solde débit;Solde crédit',
+      '512000;Banque;50 000,00;45 000,00;15 000,00;0,00',
+      '101000;Capital;0,00;10 000,00;0,00;10 000,00',
+      '606100;Achats;5 000,00;0,00;5 000,00;0,00',
+    ].join('\n')))
+    expect(r.colonnes).toMatchObject({ debit: 4, credit: 5 })
+    expect(r.lignes[0]).toMatchObject({ compte: '512000', debit: 15000, credit: 0 })
+    // Le solde au crédit AVANT le solde au débit : l'en-tête fait foi, pas la place.
+    const inverse = lireBalance(parseCsv('Compte;Libellé;Débit (période);Crédit (période);Solde créditeur;Solde débiteur\n512000;Banque;50,00;45,00;0,00;5,00'))
+    expect(inverse.colonnes).toMatchObject({ debit: 5, credit: 4 })
+    expect(inverse.lignes[0]).toMatchObject({ debit: 5, credit: 0 })
+  })
+
+  it('refuse un en-tête à deux paires dont aucune ne se nomme le solde (antérieur et période)', () => {
+    const r = lireBalance(parseCsv([
+      'Compte;Intitulé;Antérieur débit;Antérieur crédit;Débit période;Crédit période',
+      '512000;Banque;10 000,00;0,00;50 000,00;45 000,00',
+      '101000;Capital;0,00;10 000,00;0,00;0,00',
+    ].join('\n')))
+    expect(r.refus).toEqual({ motif: 'plusieurs paires nommées', debits: 2, credits: 2 })
+    expect(r.colonnes).toBeNull()
+    expect(r.lignes).toEqual([])
+  })
+
+  it('refuse un en-tête sur deux lignes (« Report | Mouvements | Solde », puis débit et crédit sous chacun)', () => {
+    const r = lireBalance(parseCsv([
+      ';;Report;;Mouvements;;Solde;',
+      'Compte;Libellé;Débit;Crédit;Débit;Crédit;Débit;Crédit',
+      '512000;Banque;10 000,00;0,00;50 000,00;45 000,00;15 000,00;0,00',
+      '101000;Capital;0,00;10 000,00;0,00;0,00;0,00;10 000,00',
+    ].join('\n')))
+    expect(r.refus).toEqual({ motif: 'plusieurs paires nommées', debits: 3, credits: 3 })
+    expect(r.lignes).toEqual([])
+  })
+
+  it('refuse deux paires de solde nommées', () => {
+    const r = lireBalance(parseCsv('Compte;Libellé;Solde débit N-1;Solde crédit N-1;Solde débit;Solde crédit\n512000;Banque;1,00;0,00;2,00;0,00'))
+    expect(r.refus).toEqual({ motif: 'plusieurs paires de solde' })
+  })
+
+  it('refuse une paire nommée à côté d’autres colonnes de montants (un solde signé que l’en-tête ne range pas)', () => {
+    const r = lireBalance(parseCsv([
+      'Compte;Libellé;Débit;Crédit;Solde débit/crédit',
+      '512000;Banque;50 000,00;45 000,00;15 000,00',
+      '101000;Capital;0,00;0,00;-10 000,00',
+    ].join('\n')))
+    expect(r.refus).toEqual({ motif: 'montants hors de la paire nommée', colonnes: 1 })
+    expect(r.lignes).toEqual([])
+  })
+
+  it('refuse une balance sans en-tête à plus de deux colonnes de montants', () => {
+    const r = lireBalance(parseCsv([
+      '512000;Banque;10 000,00;0,00;50 000,00;45 000,00;15 000,00;0,00',
+      '101000;Capital;0,00;10 000,00;0,00;0,00;0,00;10 000,00',
+      '606100;Achats;;;45 000,00;;45 000,00;',
+    ].join('\n')))
+    expect(r.refus).toEqual({ motif: 'plus de deux colonnes de montants', colonnes: 6 })
+    expect(r.colonnes).toBeNull()
+  })
+
+  it('lit toujours une paire seule, et une colonne de texte (libellé, n° de pièce) ne compte pas pour une paire', () => {
+    expect(lireBalance(parseCsv(BALANCE_AVEC_ENTETE)).refus).toBeNull()
+    expect(lireBalance(parseCsv('101;Pièce;401000;Fournisseurs;0,00;1250,00\nAB12;Pièce;512000;Banque;1250,00;0,00')).refus).toBeNull()
+  })
+
+  it('dit chaque refus au cabinet, avec son remède', () => {
+    const p = phraseDuRefusDesColonnes({ motif: 'plusieurs paires nommées', debits: 3, credits: 3 })
+    expect(p).toContain('3 colonnes au débit et 3 au crédit')
+    expect(p).toContain('« Solde débiteur » et « Solde créditeur »')
+    expect(phraseDuRefusDesColonnes({ motif: 'montants hors de la paire nommée', colonnes: 1 })).toContain('1 autre colonne porte des montants')
+    expect(phraseDuRefusDesColonnes({ motif: 'montants hors de la paire nommée', colonnes: 2 })).toContain('2 autres colonnes portent des montants')
+    expect(phraseDuRefusDesColonnes({ motif: 'plus de deux colonnes de montants', colonnes: 6 })).toContain('6 colonnes portent des montants')
+    expect(phraseDuRefusDesColonnes({ motif: 'plusieurs paires de solde' })).toContain('plusieurs colonnes de solde')
   })
 })
 

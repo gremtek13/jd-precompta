@@ -421,8 +421,11 @@ async function reprendreLaBalance(d: string, csv: string): Promise<Issue> {
   const { lecture: planLu, hors } = await lireLePlanDeLaReprise(d)
   const categories = await lireLesComptesDesCategories(d)
   if (planLu.plan === null || hors.etat !== 'lus' || categories.etat !== 'lus') return { ok: false, refus: 'l’écran : le plan ou les catégories ne se lisent pas' }
+  // Les à-nouveaux du dossier, comptés comme la carte les lit (sql-plan#1) : le plan ne se règle plus sous eux.
+  const aNouveaux = await poche.from('a_nouveaux').select('id', { count: 'exact', head: true }).eq('dossier_id', d)
+  if (aNouveaux.error || aNouveaux.count === null) return { ok: false, refus: 'l’écran : les à-nouveaux ne se lisent pas' }
   let lu = { plan: planLu.plan, libelles: planLu.libelles, prefixes: planLu.prefixes }
-  let plan = etatDuPlanPropose(planDepuisLaBalance(lecture.lignes, lu, categories.comptes), {}, lu, hors.roles)
+  let plan = etatDuPlanPropose(planDepuisLaBalance(lecture.lignes, lu, categories.comptes), {}, lu, hors.roles, aNouveaux.count)
   // « Régler le plan du dossier » : le clic de la carte quand la balance propose un autre compte, libellé ou préfixe d'un rôle.
   if (plan.etat === 'a_regler') {
     console.log(`  la carte propose de régler le plan : ${plan.changements.map((c) => JSON.stringify(c)).join(' ; ').slice(0, 400)}`)
@@ -430,7 +433,7 @@ async function reprendreLaBalance(d: string, csv: string): Promise<Issue> {
     if (!r.regle) return { ok: false, refus: `« Régler le plan » : ${r.refus}` }
     if (r.lecture.plan === null) return { ok: false, refus: 'le plan relu ne se lit pas' }
     lu = { plan: r.lecture.plan, libelles: r.lecture.libelles, prefixes: r.lecture.prefixes }
-    plan = etatDuPlanPropose(planDepuisLaBalance(lecture.lignes, lu, categories.comptes), {}, lu, hors.roles)
+    plan = etatDuPlanPropose(planDepuisLaBalance(lecture.lignes, lu, categories.comptes), {}, lu, hors.roles, aNouveaux.count)
     if (Object.entries(PLAN).some(([k, v]) => (lu.plan as Record<string, string>)[k] !== v)) return { ok: false, refus: 'le plan réglé change un compte : l’outil suppose le plan par défaut' }
   }
   if (plan.etat !== 'a_jour') return { ok: false, refus: `l’écran : le plan proposé est « ${plan.etat} »` }

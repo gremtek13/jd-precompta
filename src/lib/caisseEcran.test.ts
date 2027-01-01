@@ -9,7 +9,7 @@ import {
   dossierDeLEcran, especesDuJour, etatDeLaCaisseLu, etatDUneOperationRetiree, fluxDAvantLOuvertureDits, FORMULAIRE_VIDE,
   journalDeLaCaisse, phraseDuFluxDAvantLOuverture,
   libelleDeLaLigne, ligneVide, lireLeMontantSaisi, MONTANT_ILLISIBLE_AU_CABINET, nomDeLOperation, operationsRetirees,
-  phraseDesEspecesDuJour, refusDuRetraitDeLOperation, repriseEtReleveDeBanque, saisieDuFormulaire, soldeAuJour, TAUX_PROPOSES,
+  phraseDesEspecesDuJour, refusDeLaCaisseALaReprise, refusDuRetraitDeLOperation, repriseEtReleveDeBanque, saisieDuFormulaire, soldeAuJour, TAUX_PROPOSES,
   totauxDuJournal,
   verdictDuFormulaire, verdictDuMois, type ContexteDeLaCaisse, type DonneesDeLaCaisse, type EntreesDeLaCaisseDeBanque,
   type FormulaireDeCaisse,
@@ -793,5 +793,43 @@ describe('le paiement d’une pièce, dans l’onglet Caisse', () => {
     const compte = fluxDAvantLOuvertureDits(etatDeLaCaisseLu(MODELE, sans), sans)
     expect(compte.map((f) => f.compte)).toEqual([true])
     expect(phraseDuFluxDAvantLOuverture(compte[0], '2026-01-01')).toMatch(/la caisse le compte, faute d’une ligne de caisse dans la reprise .* à retirer\.$/)
+  })
+})
+
+// sql-6#1 (relecture du 01/01/2027) : remplacer ou retirer les à-nouveaux d'une balance reprise peut rendre la caisse négative
+// après l'ouverture — la base le refuse en fin de transaction, l'écran le dit avant le clic, aux mots de `texte_caisse_negative`.
+describe('refusDeLaCaisseALaReprise', () => {
+  const ouverture = (montant: number, sens: 'debit' | 'credit' = 'debit', compte = CAISSE) => ({ date: '2026-01-01', compte, sens, montant })
+  const banque = (montant: number) => ouverture(montant, 'debit', '512000')
+  const sortie = donnees({ operations: [operation({ id: 's1', genre: 'prelevement', date: '2026-01-15', montant: 350 })] })
+
+  it('un remplacement qui ramène la caisse reprise sous les sorties qui la suivent : le changement de l’ouverture', () => {
+    expect(refusDeLaCaisseALaReprise(CAISSE, sortie, [ouverture(400), banque(1000)], [ouverture(300), banque(1100)]))
+      .toBe('Ce changement de l\'ouverture de la caisse la rendrait négative le 15/01/2026 (−50,00 €).')
+  })
+
+  it('un retrait, ou un remplacement sans caisse : le retrait de l’ouverture, son montant d’avant', () => {
+    const attendu = 'Retirer l\'ouverture de la caisse, 400,00 €, la rendrait négative le 15/01/2026 (−350,00 €) : retire d\'abord les sorties d\'espèces qui la suivent.'
+    expect(refusDeLaCaisseALaReprise(CAISSE, sortie, [ouverture(400), banque(1000)], [])).toBe(attendu)
+    expect(refusDeLaCaisseALaReprise(CAISSE, sortie, [ouverture(400), banque(1000)], [banque(1400)])).toBe(attendu)
+  })
+
+  it('ne dit rien quand la caisse tient, ni quand ni l’avant ni l’après ne touchent la caisse', () => {
+    expect(refusDeLaCaisseALaReprise(CAISSE, sortie, [ouverture(400)], [ouverture(350)])).toBeNull()
+    expect(refusDeLaCaisseALaReprise(CAISSE, sortie, [banque(1000)], [banque(900)])).toBeNull()
+    // Aucune caisse reprise avant, une caisse au débit après : le geste ne peut que la grossir, la base ne juge pas.
+    expect(refusDeLaCaisseALaReprise(CAISSE, sortie, [banque(1000)], [ouverture(100), banque(900)])).toBeNull()
+    // Aucune sortie : le retrait de la caisse la laisse à zéro.
+    expect(refusDeLaCaisseALaReprise(CAISSE, donnees(), [ouverture(400)], [])).toBeNull()
+  })
+
+  it('compte les espèces d’une facture source qui la remplissent, au centime', () => {
+    const avecEspeces = donnees({
+      operations: sortie.operations,
+      especes: { etat: 'lues', encaissements: [ESPECES('e1', '2026-01-10', 49.99)], factures: [FACTURE] },
+    })
+    expect(refusDeLaCaisseALaReprise(CAISSE, avecEspeces, [ouverture(400)], [ouverture(300)]))
+      .toBe('Ce changement de l\'ouverture de la caisse la rendrait négative le 15/01/2026 (−0,01 €).')
+    expect(refusDeLaCaisseALaReprise(CAISSE, avecEspeces, [ouverture(400)], [ouverture(300.01)])).toBeNull()
   })
 })

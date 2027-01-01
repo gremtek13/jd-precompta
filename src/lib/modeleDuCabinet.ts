@@ -30,6 +30,7 @@ import { ROLES_DE_LA_SORTIE, type CleRoleDeLaSortie } from './rolesDeLaSortie'
 import type { LigneDuPlanReglee, PlanLu } from './planDepuisLaBalance'
 import { nomDuRole } from './planDepuisLaBalanceVue'
 import { accorderLeGroupe } from './pluriel'
+import type { LectureDesComptes } from './importParCompte'
 
 // Le nom d'un rôle à l'écran, redonné ici : la carte du modèle ne lit pas les modules de la reprise (PC6), que seule la carte
 // de la balance appelle, derrière son drapeau (planDepuisLaBalance.test.ts).
@@ -321,9 +322,14 @@ export type ModeleAUnDossier =
  * (`comptesDuModele` du modèle lu, le même calcul que la carte du modèle), et ce que l'application en change se juge sur
  * le plan lu — jamais une règle recopiée. Sont dits avant le clic : le modèle illisible (l'accès refusé s'y lit, la base
  * le refusant à qui n'est pas du cabinet), le modèle vide, un exercice validé (le plan se fige avec les écritures) et un
- * plan qui tient déjà le modèle. Ce que la base seule voit — une écriture au brouillon, un à-nouveau — se dit à son refus.
+ * plan qui tient déjà le modèle, et (relecture du 01/01/2027, plan-comptable#1) un compte du modèle qui tient le 512 propre d'un
+ * compte bancaire du dossier, que `garder_plan_hors_des_comptes_bancaires` refuse (23514) — sur les comptes lus en entier
+ * (`comptesBancaires`, `null` : pas revenus ; illisibles, le geste se retient ; `sans_objet` : drapeau des comptes baissé). Ce que
+ * la base seule voit — une écriture au brouillon, un à-nouveau, une catégorie du dossier — se dit à son refus.
  */
-export function modeleAUnDossier(lecture: LectureDuModele | null, lu: PlanLu, exerciceValide: boolean): ModeleAUnDossier {
+export function modeleAUnDossier(
+  lecture: LectureDuModele | null, lu: PlanLu, exerciceValide: boolean, comptesBancaires: LectureDesComptes | null,
+): ModeleAUnDossier {
   if (lecture === null) return { etat: 'lecture', phrase: 'Lecture du modèle de plan du cabinet…' }
   if (lecture.modele === null) {
     return { etat: 'refus', phrase: `Le modèle de plan du cabinet n’a pas pu être lu (${lecture.motif}) : il ne s’applique pas à ce dossier.` }
@@ -334,9 +340,34 @@ export function modeleAUnDossier(lecture: LectureDuModele | null, lu: PlanLu, ex
   if (exerciceValide) {
     return { etat: 'refus', phrase: 'Un exercice de ce dossier est validé : son plan ne change plus, le modèle ne peut pas lui être appliqué.' }
   }
-  const changements = changementsDuModele(comptesDuModele(saisieDuModele(lecture.modele)), lu)
+  const comptes = comptesDuModele(saisieDuModele(lecture.modele))
+  const changements = changementsDuModele(comptes, lu)
   if (changements.length === 0) {
     return { etat: 'refus', phrase: 'Le plan de ce dossier tient déjà le modèle du cabinet : il n’y a rien à appliquer.' }
+  }
+  if (comptesBancaires === null || comptesBancaires.etat === 'en_cours') {
+    return { etat: 'lecture', phrase: 'Lecture des comptes bancaires du dossier…' }
+  }
+  if (comptesBancaires.etat === 'illisible') {
+    return {
+      etat: 'refus',
+      phrase: `Les comptes bancaires du dossier n’ont pas pu être lus en entier (${comptesBancaires.motif}) : on ne sait pas si un compte du `
+        + 'modèle tient l’un d’eux, ce que la base refuse. Rechargez la page.',
+    }
+  }
+  if (comptesBancaires.etat === 'lus') {
+    // Les lignes que `regler_plan_du_dossier` insère sont celles du modèle (le reste revient au catalogue, sans ligne) : le
+    // déclencheur ne juge qu'elles, contre `comptes_bancaires.compte` (nul pour le principal, qui tient le rôle banque).
+    for (const ligne of comptes) {
+      const tenu = comptesBancaires.comptes.find((c) => c.compte !== null && c.compte === ligne.compte)
+      if (tenu) {
+        return {
+          etat: 'refus',
+          phrase: `Le compte ${ligne.compte} tient le compte bancaire « ${tenu.libelle} » du dossier : le rôle « ${nomDuRole(ligne.role)} » `
+            + 'du plan ne le prend pas. Le modèle ne peut pas être appliqué à ce dossier.',
+        }
+      }
+    }
   }
   return { etat: 'a_appliquer', regles: lecture.regles.length, changements }
 }

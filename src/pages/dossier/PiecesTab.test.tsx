@@ -1222,6 +1222,32 @@ describe('PiecesTab — une pièce figée par un exercice validé', () => {
     expect(screen.getByRole('button', { name: 'Catégoriser par fournisseur (2)' })).toBeTruthy()
   })
 
+  // categories-dossier#3 (relecture du 01/01/2027) : les règles lues en partie, « Catégoriser par fournisseur » s'offrait et
+  // son upsert remplaçait une règle que l'écran n'avait pas lue. Une lecture partielle ne commande aucune écriture.
+  it('une lecture partielle des règles de fournisseurs n’offre ni « Catégoriser par fournisseur » ni « Appliquer les suggestions »', async () => {
+    sansCategorie(false)
+    faux.muetApres = { tiers_categories: 1 }
+    monter('toutes')
+    expect(await screen.findByText(/Les listes de référence du dossier n'ont pas pu être lues en entier/)).toBeTruthy()
+    const parFournisseur = screen.getByRole('button', { name: /Catégoriser par fournisseur/ }) as HTMLButtonElement
+    expect(parFournisseur.disabled).toBe(true)
+    expect(parFournisseur.title).toMatch(/lues en partie/)
+    const suggestions = screen.getByRole('button', { name: /Appliquer les suggestions/ }) as HTMLButtonElement
+    expect(suggestions.disabled).toBe(true)
+    await act(async () => { parFournisseur.click() })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('une lecture partielle des pièces figées retient aussi les deux lots', async () => {
+    sansCategorie(true)
+    faux.parTable.immobilisations = [{ id: 'bien-1', piece_id: null }, { id: 'bien-2', piece_id: null }]
+    faux.muetApres = { immobilisations: 1 }
+    monter('toutes')
+    expect(await screen.findByText(/Les écritures validées et les immobilisations du dossier n'ont pas pu être lues en entier/)).toBeTruthy()
+    expect((screen.getByRole('button', { name: /Catégoriser par fournisseur/ }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: /Appliquer les suggestions/ }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
   it('une lecture partielle des pièces figées le dit', async () => {
     poser(deux())
     faux.parTable.immobilisations = [{ id: 'bien-1', piece_id: null }, { id: 'bien-2', piece_id: null }]

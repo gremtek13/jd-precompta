@@ -33,6 +33,43 @@ export interface ResultatLectureBalance {
   colonnes: { compte: number; libelle: number; debit: number; credit: number } | null
   /** Lignes écartées et pourquoi — jamais silencieusement : c'est ce qui permet de diagnostiquer. */
   ignorees: { ligne: string[]; motif: MotifIgnore }[]
+  /**
+   * Une balance qui porte PLUSIEURS paires de colonnes de montants (report, mouvements de la période, solde) sans que son
+   * en-tête désigne celle du solde : la lecture se refuse, `colonnes` nul et aucune ligne, plutôt que de choisir une paire
+   * par sa position. Nul quand la paire lue est sûre (ou que le fichier n'est pas une balance : `colonnes` nul seul).
+   */
+  refus: RefusDesColonnes | null
+}
+
+export type RefusDesColonnes =
+  // L'en-tête nomme plus d'une colonne au débit ou au crédit, aucune paire « solde » ne se désigne seule.
+  | { motif: 'plusieurs paires nommées'; debits: number; credits: number }
+  // L'en-tête nomme deux colonnes « solde » au débit, ou deux au crédit.
+  | { motif: 'plusieurs paires de solde' }
+  // Une paire nommée, mais d'autres colonnes portent des montants : un report ou un solde que l'en-tête ne dit pas.
+  | { motif: 'montants hors de la paire nommée'; colonnes: number }
+  // Sans en-tête, plus de deux colonnes portent des montants : aucune position ne dit laquelle est le solde.
+  | { motif: 'plus de deux colonnes de montants'; colonnes: number }
+
+/** La phrase d'un refus de lecture, à l'écran du cabinet. */
+export function phraseDuRefusDesColonnes(refus: RefusDesColonnes): string {
+  const remede = 'Exportez la balance avec une seule paire de colonnes débit et crédit — le solde de chaque compte, ou ses '
+    + 'cumuls report compris —, ou nommez les colonnes du solde « Solde débiteur » et « Solde créditeur » dans l’en-tête, '
+    + 'puis redéposez-la.'
+  switch (refus.motif) {
+    case 'plusieurs paires nommées':
+      return `L’en-tête nomme ${refus.debits} colonnes au débit et ${refus.credits} au crédit (report, période, solde…), `
+        + `et aucune paire ne se désigne comme le solde : la lecture s’arrête plutôt que de choisir une paire par sa place. ${remede}`
+    case 'plusieurs paires de solde':
+      return `L’en-tête nomme plusieurs colonnes de solde au débit ou au crédit : la lecture s’arrête plutôt que d’en choisir une. ${remede}`
+    case 'montants hors de la paire nommée':
+      return `En plus des colonnes « débit » et « crédit » de l’en-tête, ${refus.colonnes} autre${refus.colonnes > 1 ? 's' : ''} `
+        + `colonne${refus.colonnes > 1 ? 's portent' : ' porte'} des montants (un report ou un solde ?) : on ne sait pas si la `
+        + `paire nommée est le solde ou les seuls mouvements de la période. ${remede}`
+    case 'plus de deux colonnes de montants':
+      return `${refus.colonnes} colonnes portent des montants, sans en-tête qui les nomme : aucune place ne dit laquelle est le `
+        + `solde (report, période, solde ?). ${remede}`
+  }
 }
 
 export type MotifIgnore =
@@ -98,23 +135,71 @@ function colonnesDeMontants(lignesDeCompte: string[][], colonneCompte: number): 
   return a < b ? [a, b] : [b, a]
 }
 
-const ENTETES_DEBIT = ['debit', 'debits', 'solde debiteur', 'debiteur']
-const ENTETES_CREDIT = ['credit', 'credits', 'solde crediteur', 'crediteur']
-
-function sansAccents(texte: string): string {
-  return texte.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
+// Les mots d'un en-tête, sans accents ni ponctuation : « Solde débiteur », « Mouvements débit », « Débit (période) »,
+// « Report crédit ». Un en-tête se reconnaît MOT À MOT, jamais par bout de texte.
+function motsDeLEntete(texte: string): string[] {
+  return texte.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter((m) => m.length > 0)
 }
+
+const MOTS_DU_DEBIT = new Set(['debit', 'debits', 'debiteur', 'debiteurs'])
+const MOTS_DU_CREDIT = new Set(['credit', 'credits', 'crediteur', 'crediteurs'])
+const MOTS_DU_SOLDE = new Set(['solde', 'soldes'])
+
+type ColonnesNommees = { debit: number; credit: number; duSolde: boolean } | { refus: RefusDesColonnes }
 
 // Quand une ligne d'en-tête nomme les colonnes, elle fait foi : c'est la seule source qui distingue
 // vraiment un débit d'un crédit. Cherchée dans les cinq premières lignes seulement — au-delà, ce
 // n'est plus un en-tête mais du contenu qui y ressemble.
-function colonnesParEntete(lignes: string[][]): { debit: number; credit: number } | null {
+//
+// UNE BALANCE PORTE SOUVENT TROIS PAIRES (relecture du 01/01/2027, balance-reprise#1) : « Report débit ; Report crédit ;
+// Débit ; Crédit ; Solde débiteur ; Solde créditeur », ou « Mouvements débit … Solde débit … ». Hier la PREMIÈRE colonne
+// nommée l'emportait : la période, sans le report — et ses deux colonnes s'équilibrent par la partie double, si bien que le
+// contrôle disait « équilibrée » sur des à-nouveaux tous faux. La paire du SOLDE l'emporte quand l'en-tête la nomme, seule ;
+// une seule paire nommée se lit comme hier ; plusieurs sans solde désigné se REFUSENT (la règle des imports de relevé : ce
+// qui n'est pas sûr se refuse), jamais une paire devinée par sa place. Une cellule qui dit à la fois débit et crédit
+// (« Solde D/C », « Solde débit/crédit ») ne désigne ni l'un ni l'autre.
+function colonnesParEntete(lignes: string[][]): ColonnesNommees | null {
   for (const ligne of lignes.slice(0, 5)) {
-    const debit = ligne.findIndex((v) => ENTETES_DEBIT.includes(sansAccents(v)))
-    const credit = ligne.findIndex((v) => ENTETES_CREDIT.includes(sansAccents(v)))
-    if (debit !== -1 && credit !== -1 && debit !== credit) return { debit, credit }
+    const debits: number[] = []
+    const credits: number[] = []
+    const soldesDebit: number[] = []
+    const soldesCredit: number[] = []
+    ligne.forEach((v, i) => {
+      const mots = motsDeLEntete(v)
+      const auDebit = mots.some((m) => MOTS_DU_DEBIT.has(m))
+      const auCredit = mots.some((m) => MOTS_DU_CREDIT.has(m))
+      if (auDebit === auCredit) return
+      const solde = mots.some((m) => MOTS_DU_SOLDE.has(m))
+      if (auDebit) { debits.push(i); if (solde) soldesDebit.push(i) }
+      else { credits.push(i); if (solde) soldesCredit.push(i) }
+    })
+    if (debits.length === 0 || credits.length === 0) continue
+    if (soldesDebit.length > 1 || soldesCredit.length > 1) return { refus: { motif: 'plusieurs paires de solde' } }
+    if (soldesDebit.length === 1 && soldesCredit.length === 1) return { debit: soldesDebit[0], credit: soldesCredit[0], duSolde: true }
+    if (debits.length === 1 && credits.length === 1) return { debit: debits[0], credit: credits[0], duSolde: false }
+    return { refus: { motif: 'plusieurs paires nommées', debits: debits.length, credits: credits.length } }
   }
   return null
+}
+
+// Les colonnes qui ne portent QUE des montants (ou des vides, ou « - » pour zéro) sur les lignes de compte, au moins un :
+// c'est ce qui compte les paires d'une balance. Une colonne de texte (un libellé, un numéro de pièce « AB12 ») n'en est pas.
+function colonnesDeMontantsPurs(lignesDeCompte: string[][], colonneCompte: number): number[] {
+  const largeur = largeurDes(lignesDeCompte)
+  const pures: number[] = []
+  for (let c = 0; c < largeur; c++) {
+    if (c === colonneCompte) continue
+    let lus = 0
+    let pure = true
+    for (const l of lignesDeCompte) {
+      const v = (l[c] ?? '').trim()
+      if (v === '' || v === '-') continue
+      if (parseMontantBancaire(v) === null) { pure = false; break }
+      lus++
+    }
+    if (pure && lus > 0) pures.push(c)
+  }
+  return pures
 }
 
 // La colonne du libellé est celle qui porte le plus de texte non numérique, hors comptes et montants
@@ -140,7 +225,7 @@ function colonneDuLibelle(lignesDeCompte: string[][], exclues: number[]): number
 }
 
 export function lireBalance(rows: string[][]): ResultatLectureBalance {
-  const vide: ResultatLectureBalance = { lignes: [], colonnes: null, ignorees: [] }
+  const vide: ResultatLectureBalance = { lignes: [], colonnes: null, ignorees: [], refus: null }
   const colonneCompte = colonneDesComptes(rows)
   if (colonneCompte === -1) {
     // Aucun numéro de compte nulle part : ce fichier n'est pas une balance. Le dire ainsi plutôt que
@@ -150,8 +235,18 @@ export function lireBalance(rows: string[][]): ResultatLectureBalance {
 
   const lignesDeCompte = rows.filter((l) => estNumeroDeCompte(l[colonneCompte] ?? ''))
   const parEntete = colonnesParEntete(rows)
+  if (parEntete && 'refus' in parEntete) return { ...vide, refus: parEntete.refus }
+  const pures = colonnesDeMontantsPurs(lignesDeCompte, colonneCompte)
+  if (parEntete && !parEntete.duSolde) {
+    // Une paire nommée qui n'est pas celle du solde, à côté d'autres colonnes de montants : le report, ou un solde que
+    // l'en-tête tait. La paire nommée peut n'être que la période : rien ne le dit, la lecture se refuse.
+    const horsDeLaPaire = pures.filter((c) => c !== parEntete.debit && c !== parEntete.credit).length
+    if (horsDeLaPaire > 0) return { ...vide, refus: { motif: 'montants hors de la paire nommée', colonnes: horsDeLaPaire } }
+  } else if (!parEntete && pures.length > 2) {
+    return { ...vide, refus: { motif: 'plus de deux colonnes de montants', colonnes: pures.length } }
+  }
   const parPosition = colonnesDeMontants(lignesDeCompte, colonneCompte)
-  const montants = parEntete ?? (parPosition ? { debit: parPosition[0], credit: parPosition[1] } : null)
+  const montants = parEntete ? { debit: parEntete.debit, credit: parEntete.credit } : (parPosition ? { debit: parPosition[0], credit: parPosition[1] } : null)
   if (!montants) return { ...vide, ignorees: rows.map((ligne) => ({ ligne, motif: 'aucun montant lisible' as const })) }
 
   const libelle = colonneDuLibelle(lignesDeCompte, [colonneCompte, montants.debit, montants.credit])
@@ -178,7 +273,7 @@ export function lireBalance(rows: string[][]): ResultatLectureBalance {
     })
   }
 
-  return { lignes, colonnes, ignorees }
+  return { lignes, colonnes, ignorees, refus: null }
 }
 
 export interface ControleBalance {

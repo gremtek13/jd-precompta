@@ -880,12 +880,18 @@ export default function PiecesTab({
   // Fournisseurs distincts encore à arbitrer — c'est le vrai volume de travail restant, bien plus
   // parlant que le nombre de pièces : sur un import réel, 58 pièces ne portaient que 28 tiers.
   const groupesACategoriser = grouperParTiers(piecesCategorisables, categories, tiersCategories, tiersCategoriesCabinet)
+  // categories-dossier#3 : les règles, les catégories ou les pièces figées lues en partie, les deux lots se retiennent — une
+  // règle non lue serait remplacée en silence par l'upsert de la fenêtre, une catégorie non lue écrite sans se montrer, une
+  // pièce figée prise dans un lot que la base arrête au milieu. Une lecture partielle ne commande aucune écriture.
+  const lotsRetenus = referencesIncompletes !== null || figeesIncompletes !== null
+    ? 'Les listes de référence ou les pièces figées du dossier ont été lues en partie : rechargez la page avant de catégoriser en lot.'
+    : null
 
   // Un seul clic pour reprendre, sur toutes les pièces sans catégorie, la correspondance déjà connue
   // pour leur tiers — sans passer par chaque fiche une par une. Ne fait rien sur les pièces sans
   // correspondance connue : elles restent à catégoriser à la main comme avant.
   async function appliquerSuggestions() {
-    if (suggestionsEnCours.current || piecesAvecSuggestion.length === 0) return
+    if (suggestionsEnCours.current || piecesAvecSuggestion.length === 0 || lotsRetenus !== null) return
     // Posé AVANT le premier `await`, relâché après la relecture.
     suggestionsEnCours.current = true
     setApplyingSuggestions(true)
@@ -1430,12 +1436,12 @@ export default function PiecesTab({
             ouvert — sans lui, ils débordaient du panneau central et le dernier passait sous le volet. */}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {piecesAvecSuggestion.length > 0 && (
-            <button className="btn btn-outline btn-sm" disabled={applyingSuggestions} onClick={appliquerSuggestions}>
+            <button className="btn btn-outline btn-sm" disabled={applyingSuggestions || lotsRetenus !== null} title={lotsRetenus ?? undefined} onClick={appliquerSuggestions}>
               {applyingSuggestions ? 'Application…' : `Appliquer les suggestions (${piecesAvecSuggestion.length})`}
             </button>
           )}
           {groupesACategoriser.length > 0 && (
-            <button className="btn btn-outline btn-sm" onClick={() => setCategoriserTiers(true)}>
+            <button className="btn btn-outline btn-sm" disabled={lotsRetenus !== null} title={lotsRetenus ?? undefined} onClick={() => { if (lotsRetenus === null) setCategoriserTiers(true) }}>
               Catégoriser par fournisseur ({groupesACategoriser.length})
             </button>
           )}
@@ -1676,7 +1682,8 @@ export default function PiecesTab({
         <AdresseReceptionModal espace="cabinet" dossierId={dossierId} onClose={() => setAdresseOuverte(false)} />
       )}
 
-      {categoriserTiers && (
+      {/* Une relecture qui revient en partie retire la fenêtre : elle écrirait sur ce qu'on n'a pas lu. */}
+      {categoriserTiers && lotsRetenus === null && (
         <CategoriserTiersModal
           dossierId={dossierId}
           cabinetId={monCabinetId}
