@@ -1,5 +1,6 @@
 import Widget from '../../components/widgets/Widget'
-import { aujourdHuiAParis, formatDate } from '../../lib/format'
+import { formatDate } from '../../lib/format'
+import { useJourDeParis } from '../../lib/jourDeParis'
 import {
   JOURS_DE_LA_FENETRE, LIMITE_DU_JOURNAL, debutDeLaFenetre, journalDeLEspaceClient, phraseDuCompte,
 } from '../../lib/journalDeLEspaceClient'
@@ -13,8 +14,9 @@ import { useJournalDeLEspaceClient } from '../../lib/journalDeLEspaceClientLectu
 // retour des lectures (un squelette) ; sur une lecture partielle, la carte le dit et ne liste rien. AUCUNE fenêtre ne s'ouvre
 // d'ici (la grille `.bento` est un conteneur), aucun e-mail, aucune notification : une carte qui se lit, sans geste.
 export default function CarteEspaceClient({ dossierId }: { dossierId: string }) {
-  // Le jour à Paris, lu au rendu : la fenêtre se juge à ce jour.
-  const aujourdhui = aujourdHuiAParis()
+  // Le jour à Paris, relu à minuit et au retour sur l'onglet (etat-du-dossier#2) : la fenêtre se juge à ce jour, et la clé de la
+  // lecture (dossier et jour) la relance quand il change.
+  const aujourdhui = useJourDeParis()
   const lecture = useJournalDeLEspaceClient(dossierId, aujourdhui)
   const journal = journalDeLEspaceClient({ acces: lecture.acces, sources: lecture.sources, aujourdhui })
   const depuis = debutDeLaFenetre(aujourdhui)

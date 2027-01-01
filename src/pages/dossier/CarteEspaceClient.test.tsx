@@ -1,6 +1,6 @@
 import '../../test/ecrans'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import CarteEspaceClient from './CarteEspaceClient'
 
 // LA CARTE P10 DE LA VUE D'ENSEMBLE (étape B9b), « Espace client : ce qui a bougé depuis le … ». Ce que ces cas gardent :
@@ -111,6 +111,19 @@ describe('la carte « Espace client : ce qui a bougé »', () => {
     expect(screen.queryByRole('list')).toBeNull()
     expect(document.body.textContent).not.toContain('Pièce déposée')
     expect(document.body.textContent).toContain('Client ajouté')
+  })
+
+  // etat-du-dossier#2 : le jour était lu au rendu seul ; la Vue d'ensemble laissée ouverte le soir gardait au retour sur l'onglet
+  // le titre et la fenêtre de la veille (CLAUDE.md, « Un écran resté ouvert relit le jour de Paris »).
+  it('relit le titre et le journal quand le jour de Paris change, au retour sur l’onglet', async () => {
+    render(<CarteEspaceClient dossierId="d1" />)
+    await screen.findByRole('list', { name: 'Gestes du client' })
+    expect(faux.demandes.filter((d) => d.table !== 'memberships').every((d) => d.borne === '2026-10-07')).toBe(true)
+    vi.setSystemTime(new Date('2026-11-07T10:00:00Z'))
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(await screen.findByText('Espace client : ce qui a bougé depuis le 09/10/2026')).toBeTruthy()
+    await waitFor(() => expect(faux.demandes.some((d) => d.table !== 'memberships' && d.borne === '2026-10-08')).toBe(true))
   })
 
   it('muette sur des accès refusés, même quand toutes les sources sont revenues', async () => {
