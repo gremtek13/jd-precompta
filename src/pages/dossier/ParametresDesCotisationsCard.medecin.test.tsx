@@ -59,6 +59,14 @@ describe('les deux cases d’un médecin dans la carte des paramètres (RET-Q2)'
     expect(question).toMatch(/Dispense du complémentaire CARMF 2025 : non dit → oui/)
   })
 
+  // diff-20#1 : depuis CARMF-DISPENSE-Q1 et Q2 (A), la case ne change aucun montant ; la carte ne la réclame plus (« dites-le »).
+  it('la phrase de la CARMF dit la case informative, sans la réclamer', () => {
+    afficher('medecin_secteur_1')
+    const phrase = screen.getByText(/La CARMF dispense des appels du complémentaire/)
+    expect(phrase.textContent).not.toMatch(/dites-le/)
+    expect(phrase.textContent).toMatch(/l’estimation compte le complémentaire, et la case, informative, ne change aucun montant/)
+  })
+
   it('une autre profession ne les voit pas, et part tout de même sous cinq clés, les cases inchangées', async () => {
     afficher('auxiliaire_medical')
     expect(screen.queryByLabelText('Cumul emploi-retraite en 2025')).toBeNull()
