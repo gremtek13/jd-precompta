@@ -300,3 +300,21 @@ describe('« Enregistrer comme article » — la saisie tirée d’une ligne', (
     expect(saisieDeLaLigne(ligne({ designation: 'P', taux_tva: '0' }), 'redevable').taux).toBe('0')
   })
 })
+
+describe('Filet du 01/01/2027 — ce que le choix ne remplace pas : un champ effacé, des blancs aux bords', () => {
+  const apporte = choixDArticle(CONSULTATION, 'redevable', null).ligne
+
+  it('une quantité effacée n’est pas une quantité à remplacer', () => {
+    expect(ceQueLeChoixRemplace(ligne({ designation: apporte.designation, quantite: '', prix_unitaire_ht: '60' }), apporte)).toEqual([])
+    expect(ceQueLeChoixRemplace(ligne({ designation: 'Prestation', quantite: '  ' }), apporte)).toEqual(['la désignation « Prestation »'])
+  })
+
+  it('un taux effacé n’est pas un taux à remplacer', () => {
+    expect(ceQueLeChoixRemplace(ligne({ designation: apporte.designation, prix_unitaire_ht: '60', taux_tva: '' }), apporte)).toEqual([])
+  })
+
+  it('la désignation de l’article suivie de blancs est la même désignation', () => {
+    expect(ceQueLeChoixRemplace(ligne({ designation: `${apporte.designation} \t`, prix_unitaire_ht: '60' }), apporte)).toEqual([])
+    expect(ceQueLeChoixRemplace(ligne({ designation: ` ${apporte.designation}`, prix_unitaire_ht: '60' }), apporte)).toEqual([])
+  })
+})

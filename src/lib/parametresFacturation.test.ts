@@ -975,3 +975,35 @@ describe('PARAMETRES_FACTURATION_EXPORTES dit ce que porte l’export', () => {
     for (const question of Object.keys(HYPOTHESES_DES_PARAMETRES_FACTURATION)) expect(texte, question).toContain(question)
   })
 })
+
+describe('Filet du 01/01/2027 — qui a posé le RIB, et la dénomination d’un entrepreneur individuel', () => {
+  // V1 : le cabinet pose et confirme le RIB d'un même geste ; V2 le reprend en changeant le SEUL titulaire, ou le SEUL BIC :
+  // c'est un autre RIB, posé par l'auteur de V2 — jamais attribué au cabinet qui avait posé V1 (le faux RIB se repère là).
+  const v1 = premiere({
+    id: 'p1', iban: IBANS_JUSTES[0], bic: 'ESSAFR10', titulaire_compte: 'ESSAI', rib_etat: 'confirme',
+    rib_confirme_par: 'u1', rib_confirme_le: '2026-10-16T08:00:00Z', auteur: 'u1', cree_le: '2026-10-16T08:00:00Z',
+  })
+  const v2 = (o: Partial<VersionDuRib>) => premiere({
+    id: 'p2', remplace_id: 'p1', iban: IBANS_JUSTES[0], bic: 'ESSAFR10', titulaire_compte: 'ESSAI', rib_etat: 'propose',
+    auteur: 'u2', cree_le: '2026-10-17T08:00:00Z', ...o,
+  })
+
+  it('le titulaire seul changé : le RIB est posé par l’auteur de V2, le 17/10', () => {
+    expect(ceQueDitLeRib([v1, v2({ titulaire_compte: 'AUTRE' })], DA, 'p2'))
+      .toEqual({ rib: 'propose', pose: { parQui: 'u2', le: '2026-10-17T08:00:00Z' } })
+  })
+
+  it('le BIC seul changé : de même', () => {
+    expect(ceQueDitLeRib([v1, v2({ bic: 'ESSAFR20' })], DA, 'p2'))
+      .toEqual({ rib: 'propose', pose: { parQui: 'u2', le: '2026-10-17T08:00:00Z' } })
+  })
+
+  it('le témoin : le même RIB entier, repris, reste posé par V1', () => {
+    expect(ceQueDitLeRib([v1, v2({})], DA, 'p2')).toEqual({ rib: 'propose', pose: { parQui: 'u1', le: '2026-10-16T08:00:00Z' } })
+  })
+
+  it('« Entrepreneur individuel » en fin de nom, quelle que soit sa casse, ne reçoit pas « EI » de plus', () => {
+    expect(denominationProposee('Claire Moreau Entrepreneur individuel', '1000')).toBe('Claire Moreau Entrepreneur individuel')
+    expect(denominationProposee('CLAIRE MOREAU ENTREPRENEUR INDIVIDUEL', '1000')).toBe('CLAIRE MOREAU ENTREPRENEUR INDIVIDUEL')
+  })
+})

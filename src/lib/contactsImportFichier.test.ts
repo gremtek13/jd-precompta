@@ -448,3 +448,12 @@ describe('les mots de chaque espace', () => {
     for (const t of cabinet) expect(t, t).not.toMatch(/\b(ton|ta|tes|toi)\b|Vérifie |choisis |Enregistre-le|reprends-le|partage-le/)
   })
 })
+
+describe('Filet du 01/01/2027 — un retour CR seul dans une cellule entre guillemets', () => {
+  it('compte une ligne physique : les lignes de clients commencent aux lignes 1, 2 et 4', () => {
+    // Fin de ligne CR (ancien Mac) ; l'adresse de A tient sur deux lignes physiques (« 1 rue » puis « Bât B »).
+    const r = decoupe('Nom;Adresse\r"A";"1 rue\rBât B"\rB;C\r')
+    expect(r.enregistrements.map((e) => e.ligne)).toEqual([1, 2, 4])
+    expect(r.enregistrements[1].cellules).toEqual(['A', '1 rue\rBât B'])
+  })
+})

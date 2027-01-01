@@ -242,3 +242,74 @@ describe('les mots', () => {
     expect(tauxEnMots(1015)).toBe('10,15 %')
   })
 })
+
+describe('Filet du 01/01/2027 — le taux figé : chaque mot qui l’écarte, et ses bornes', () => {
+  // Chaque texte porte UN seul mot (ou tournure) de la liste, devant un seul pourcentage : le même texte sans ce mot se lit
+  // comme le taux de la facture (le témoin), donc c'est ce mot seul qui l'écarte — retirer un mot de la liste rend son cas rouge.
+  // Les mots sont écrits ici, jamais importés du module : la boucle ne suit pas une liste mutée.
+  const PERIODES: ReadonlyArray<readonly [string, string]> = [
+    ['Pénalités : 0,05 % chaque jour de retard.', 'chaque jour'],
+    ['Pénalités : 1 % tous les mois.', 'tous les mois'],
+    ['Pénalités : 0,5 % toutes les semaines.', 'toutes les semaines'],
+    ['Pénalités : 0,05 % tous les jours.', 'tous les jours'],
+    ['Pénalités : 0,5 % par quinzaine.', 'par quinzaine'],
+    ['Pénalités : 0,5 % toutes les quinzaines.', 'toutes les quinzaines'],
+    ['Pénalités : 4 % tous les trimestres.', 'tous les trimestres'],
+    ['Pénalités : 6 % par semestre.', 'par semestre'],
+    ['Pénalités : 6 % tous les semestres.', 'tous les semestres'],
+    ['Pénalités quotidiennes de 0,05 %.', 'quotidiennes'],
+    ['Pénalités hebdomadaires de 0,2 %.', 'hebdomadaires'],
+    ['Intérêts de retard : 4 % trimestriels.', 'trimestriels'],
+    ['Pénalités : 6 % semestriels.', 'semestriels'],
+  ]
+  const AUTRES_TAUX: ReadonlyArray<readonly [string, string]> = [
+    ['Pénalités au taux d’intérêt légal en vigueur, 4,12 %.', 'légal'],
+    ['Pénalités au taux legal en vigueur, 4,12 %.', 'legal'],
+    ['Pénalités : trois fois 4,12 %.', 'fois'],
+    ['Taux de base majoré, soit 12 %.', 'majoré'],
+    ['Taux de base majore, soit 12 %.', 'majore'],
+    ['Taux Euribor, soit 2,10 %.', 'Euribor'],
+    ['Taux de refinancement, 2,40 %.', 'refinancement'],
+    ['10 points au-dessus, soit 12,40 %.', 'points'],
+    ['Un point au-dessus, soit 3 %.', 'point'],
+    ['Taux de la Banque centrale européenne, 2,40 %.', 'Banque centrale'],
+    ['Taux BCE, soit 2,40 %.', 'BCE'],
+    ['Pénalités : taux directeur + 3 %.', '+'],
+  ]
+
+  it('chaque mot d’une autre période que l’année, seul, écarte le taux ; sans lui, le taux se lit', () => {
+    for (const [texte, mot] of PERIODES) {
+      expect(tauxDeLaFacture(true, texte), texte).toEqual({ origine: 'loi', motif: 'texte_illisible' })
+      expect(tauxDeLaFacture(true, texte.replace(mot, '')).origine, `témoin de ${texte}`).toBe('facture')
+    }
+  })
+
+  it('chaque mot qui rapporte le pourcentage à un autre taux, seul, l’écarte ; sans lui, le taux se lit', () => {
+    for (const [texte, mot] of AUTRES_TAUX) {
+      expect(tauxDeLaFacture(true, texte), texte).toEqual({ origine: 'loi', motif: 'texte_illisible' })
+      expect(tauxDeLaFacture(true, texte.replace(mot, '')).origine, `témoin de ${texte}`).toBe('facture')
+    }
+  })
+
+  it('« quotidiennes de 0,05 % » : 60 jours sur 1 000 € au taux de la loi (20,38 €), pas 0,08 €', () => {
+    // 100 000 × 1240 × 60 / 3 650 000 = 2 038,35… ; lu comme 0,05 % l'an : 100 000 × 5 × 60 / 3 650 000 = 8,2….
+    expect(penalitesDeRetard(entree({ penalitesFigees: 'Pénalités quotidiennes de 0,05 %.', dateEcheance: '2026-10-07', aujourdHui: '2026-12-06' })))
+      .toMatchObject({ etat: 'calculees', taux: { origine: 'loi' }, penalitesCentimes: 2038, periodes: [{ jours: 60, centiemes: 1240 }] })
+  })
+
+  it('« taux d’intérêt légal, 4,12 % » : 30 jours sur 1 000 € au taux de la loi (10,19 €), pas 3,39 €', () => {
+    // 100 000 × 1240 × 30 / 3 650 000 = 1 019,17… ; lu comme 4,12 % : 100 000 × 412 × 30 / 3 650 000 = 338,6….
+    expect(penalitesDeRetard(entree({ penalitesFigees: 'Pénalités au taux d’intérêt légal en vigueur, 4,12 %.', dateEcheance: '2026-10-07', aujourdHui: '2026-11-06' })))
+      .toMatchObject({ etat: 'calculees', taux: { origine: 'loi' }, penalitesCentimes: 1019 })
+  })
+
+  it('un taux nul ne se lit pas ; 100 % se lit, 100,01 % non', () => {
+    expect(tauxDeLaFacture(true, 'Pénalités de retard : 0 %.')).toEqual({ origine: 'loi', motif: 'texte_illisible' })
+    expect(tauxDeLaFacture(true, 'Pénalités de retard : 0,00 %.')).toEqual({ origine: 'loi', motif: 'texte_illisible' })
+    expect(penalitesDeRetard(entree({ penalitesFigees: 'Pénalités de retard : 0 %.', dateEcheance: '2026-10-07', aujourdHui: '2026-11-06' })))
+      .toMatchObject({ etat: 'calculees', taux: { origine: 'loi' }, penalitesCentimes: 1019 })
+    expect(tauxDeLaFacture(true, 'Pénalités : 100 %.')).toEqual({ origine: 'facture', centiemes: 10_000 })
+    expect(tauxDeLaFacture(true, 'Pénalités : 100,01 %.')).toEqual({ origine: 'loi', motif: 'texte_illisible' })
+    expect(tauxDeLaFacture(true, 'Pénalités : 0,01 %.')).toEqual({ origine: 'facture', centiemes: 1 })
+  })
+})

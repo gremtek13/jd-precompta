@@ -100,3 +100,15 @@ describe('operationDuBrouillon — lue des colonnes, comme le formulaire les rel
     expect(operationDuBrouillon({ ...colonnes, type: 'facture' }, true)).toMatchObject({ prestation: 'facture', acompteOuInconnu: true })
   })
 })
+
+describe('Filet du 01/01/2027 — une période d’un seul jour', () => {
+  // Le début égal à la fin n'est pas une période à l'envers : le jour limite est la fin de ce mois, comme toute période d'un mois.
+  const o = operation({ prestation: 'periode', periodeDebut: '2026-11-05', periodeFin: '2026-11-05' })
+
+  it('du 05/11 au 05/11 : réalisée le 05/11, à facturer au plus tard le 30/11, l’avis et la pastille au 01/12', () => {
+    expect(facturerAuPlusTardLe(o)).toEqual({ realisee: '2026-11-05', auPlusTard: '2026-11-30', periodique: true })
+    expect(avisDeLaFactureTardive({ ...o, dateEmission: '2026-11-30' })).toBeNull()
+    expect(avisDeLaFactureTardive({ ...o, dateEmission: '2026-12-01' })).toContain('le 30/11/2026')
+    expect(avisDeLaPrestationAFacturer('brouillon', o, '2026-12-01')?.libelle).toBe('Réalisée le 05/11/2026')
+  })
+})
