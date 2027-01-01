@@ -649,6 +649,17 @@ export function phraseDesOriginauxSansFacture(n: number | null): string | null {
 }
 
 /**
+ * Le retrait dont la réponse s'est perdue est-il FAIT (jourc-20#2) ? La liste relue EN ENTIER le tranche : le lot absent, oui —
+ * l'écran le dit fait et relit l'onglet ; présent, illisible ou non relue, on ne sait pas, et « peut-être fait » reste.
+ */
+export function leRetraitCoupeEstFait(
+  issue: { ok: boolean; coupe?: true; lotId?: string; deposes?: number }, relue: LectureDeLImport | null,
+): boolean {
+  if (issue.ok || !issue.coupe || !issue.lotId || relue === null || relue.etat !== 'lue') return false
+  return !relue.lue.lots.some((l) => l.id === issue.lotId)
+}
+
+/**
  * UN RETRAIT DONT LA RÉPONSE SE PERD (sql-10#1, relecture du 01/01/2027) : `retirer_import` a peut-être retiré le lot, et ses
  * originaux, qu'on ne retire jamais sur une issue inconnue, restent au seau. La liste relue EN ENTIER tranche : le lot absent,
  * plus rien ne les désigne, et la phrase le dit ; présent, illisible ou non relue, elle se tait (le lot est encore là, ou l'on
@@ -657,8 +668,7 @@ export function phraseDesOriginauxSansFacture(n: number | null): string | null {
 export function phraseDesOriginauxDUnRetraitCoupe(
   issue: { ok: boolean; coupe?: true; lotId?: string; deposes?: number }, relue: LectureDeLImport | null,
 ): string | null {
-  if (issue.ok || !issue.coupe || !issue.lotId || !issue.deposes || relue === null || relue.etat !== 'lue') return null
-  if (relue.lue.lots.some((l) => l.id === issue.lotId)) return null
+  if (!leRetraitCoupeEstFait(issue, relue) || !issue.deposes) return null
   return issue.deposes === 1
     ? 'Son original reste dans le stockage, sans ligne qui le désigne : il partira avec le dossier.'
     : `Ses ${issue.deposes} originaux restent dans le stockage, sans ligne qui les désigne : ils partiront avec le dossier.`

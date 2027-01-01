@@ -10,7 +10,7 @@ import {
   CSV_A_VENIR, ENCAISSE_AU_PRORATA, IMPORT_DES_FACTURES_OFFERT, LIBELLES_FORMAT, LIBELLES_NATURE, LIBELLES_TRANSMISSION,
   LIBELLES_TYPE_CLIENT, ORIGINAUX_PAS_ENCORE_GARDES, avisDuDecoupage, bilanDesImports, choixVides, confirmationDeLaDateDeReprise,
   confirmationDesImports, confirmationDuRetrait, fichiersDUnImport, jjmmaaaa, jourDeLImport, jugerLeLot, originauxSansFacture,
-  phraseDesOriginauxDUnRetraitCoupe, phraseDesOriginauxSansFacture, premierDuMois, refusDeLaDateDeReprise,
+  leRetraitCoupeEstFait, phraseDesOriginauxDUnRetraitCoupe, phraseDesOriginauxSansFacture, premierDuMois, refusDeLaDateDeReprise,
   refusDuDossier, REGLES_D_UN_MONTANT_REPRIS, titreDUnImport, type ChoixSaisis, type FichierLu, type IssueDUnImport, type LectureDeLImport, type LotLu,
 } from '../../lib/importDesFacturesVue'
 import {
@@ -163,8 +163,15 @@ export default function ImportDesFactures({ dossierId, onChange }: Props) {
       // La réponse perdue (sql-10#1) : la liste relue dit si le lot est parti, et avec lui ce qui désignait ses originaux.
       const relue = await relire(dossierEcrit)
       if (dossierAffiche.current !== dossierEcrit) return
-      const restes = phraseDesOriginauxDUnRetraitCoupe(issue, relue)
-      setAvis({ dossierId: dossierEcrit, erreur: restes ? `${issue.erreur} ${restes}` : issue.erreur, fait: null })
+      // jourc-20#2 : le lot absent, le retrait est FAIT — dit tel, avec les originaux restés, et l'onglet se relit comme après un
+      // retrait réussi ; sinon « peut-être fait » reste, et rien ne se relit.
+      if (leRetraitCoupeEstFait(issue, relue)) {
+        const restes = phraseDesOriginauxDUnRetraitCoupe(issue, relue)
+        setAvis({ dossierId: dossierEcrit, erreur: null, fait: restes ? `L’import est retiré. ${restes}` : 'L’import est retiré.' })
+        onChange()
+        return
+      }
+      setAvis({ dossierId: dossierEcrit, erreur: issue.erreur, fait: null })
     } finally {
       retraitEnCours.current = false
       setEnCours(false)

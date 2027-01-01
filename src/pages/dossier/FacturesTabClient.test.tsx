@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import FacturesTab from './FacturesTab'
 import { motsDuCabinet } from '../../lib/espaceVentes'
-import { MOUVEMENT_JUGE_PAR_LA_BASE } from '../../lib/encaissementsFactures'
+import { MOUVEMENT_JUGE_PAR_LA_BASE, MOUVEMENT_JUGE_PAR_LA_BASE_FACTURE_D_AVANT } from '../../lib/encaissementsFactures'
 import { facture as factureCii, SIRET_VENDEUR } from '../../test/facturesCii'
 import type {
   EncaissementFacture, EncaissementFactureTaux, FactureEmise, LigneBancaire, StatutTva, TransmissionEncaissement,
@@ -598,14 +598,25 @@ describe('FacturesTab en mode client — la fenêtre des encaissements et la cas
     // Le mouvement d'un encaissement que le cabinet a désigné : dit, sans « — » qui le nierait.
     screen.getByText('Un mouvement du relevé, que ton accès ne montre pas')
     // sql-encaissements#1 : « Retirer » reste offert (la base l'accepte d'un mouvement libre), et la fenêtre dit qu'elle jugera le mouvement.
+    // jourc-20#1 : la facture n'est pas source (d'avant la bascule) : la base ne refuse que le mouvement classé par ses encaissements.
     expect((screen.getByRole('button', { name: 'Retirer' }) as HTMLButtonElement).disabled).toBe(false)
-    screen.getByText(MOUVEMENT_JUGE_PAR_LA_BASE)
+    screen.getByText(MOUVEMENT_JUGE_PAR_LA_BASE_FACTURE_D_AVANT)
+    expect(screen.queryByText(MOUVEMENT_JUGE_PAR_LA_BASE)).toBeNull()
 
     fireEvent.change(screen.getByLabelText('Date de l’encaissement'), { target: { value: '2027-10-20' } })
     fireEvent.change(screen.getByLabelText('Moyen de paiement'), { target: { value: 'virement' } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Enregistrer l’encaissement' })) })
     const appel = faux.rpcs.find((r) => r.nom === 'enregistrer_encaissement')
     expect(appel?.args.p_ligne_bancaire_id).toBeNull()
+  })
+
+  it('sans « Banque », une facture source : la phrase de la base dit tout classement (jourc-20#1)', async () => {
+    poser({ factures: [facture({ source_de_la_vente: true })], encaissements: [encaissement({ ligne_bancaire_id: 'm9' })], parts: [part()] })
+    await monter('client', { banque: false })
+    fireEvent.click(boutonDe('F2027-0001', 'Encaissements'))
+    await screen.findByRole('button', { name: 'Enregistrer l’encaissement' })
+    screen.getByText(MOUVEMENT_JUGE_PAR_LA_BASE)
+    expect(screen.queryByText(MOUVEMENT_JUGE_PAR_LA_BASE_FACTURE_D_AVANT)).toBeNull()
   })
 
   it('avec « Banque » : le relevé est lu, et un mouvement se propose', async () => {

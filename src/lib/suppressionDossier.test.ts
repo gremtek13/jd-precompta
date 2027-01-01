@@ -66,7 +66,7 @@ vi.mock('./supabase', () => ({
     from: (table: string) => ({
       // LE DOSSIER DU CABINET (ligne 47, LM1, en production depuis le 12/11/2026) : sa désignation se lit avant tout retrait
       // (`estDesigneCommeDossierDuCabinet`), et aucun cabinet ne désigne les dossiers de ce fichier — ce chemin-là se joue dans
-      // dossierDuCabinetLecture.test.ts, sous les deux états du drapeau.
+      // dossierDuCabinetSuppression.test.ts, sous les deux états du drapeau.
       select: (colonnes: string) => ({
         eq: (colonne: string) => ({
           maybeSingle: () => {

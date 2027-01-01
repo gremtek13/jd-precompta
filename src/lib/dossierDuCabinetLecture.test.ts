@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // sql-22#1 : la lecture de la désignation compte ce que les deux déclencheurs de `cabinets` jugent dans l'ancien dossier
 // désigné (fiches liées, modèles et lettres de mission) ; un compte illisible rend la lecture illisible. Données FICTIVES.
+// Le reste de ce module (les désignations, les factures qui partent, la garde de la suppression) : dossierDuCabinetSuppression.test.ts.
 
 const faux = vi.hoisted(() => ({
   comptes: {} as Record<string, number>,

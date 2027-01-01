@@ -3,7 +3,7 @@ import {
   AUJOURD_HUI_RELEVE, MONDE, batterie, entierTire, entreeDuCas, lecturesDuMonde, tirage,
 } from '../test/encaissementsBatterie'
 import {
-  ANNEES_ILLISIBLES, FRONTIERE_JUGEE_PAR_LA_BASE, MOUVEMENT_JUGE_PAR_LA_BASE, mouvementJugeParLaBase, LA_BASE_ADMET_LE_GESTE, NE_POURRA_PAS_SE_CLASSER, REFUS_CONTRE_PASSATION,
+  ANNEES_ILLISIBLES, FRONTIERE_JUGEE_PAR_LA_BASE, MOUVEMENT_JUGE_PAR_LA_BASE, MOUVEMENT_JUGE_PAR_LA_BASE_FACTURE_D_AVANT, mouvementJugeParLaBase, LA_BASE_ADMET_LE_GESTE, NE_POURRA_PAS_SE_CLASSER, REFUS_CONTRE_PASSATION,
   REFUS_ENREGISTREMENT, REFUS_RETRAIT, debitsCitables,
   frontiereJugeeParLaBase, inclassableApres, inclassableApresContrePassation, inclassableApresEnregistrement,
   propositionsEncaissement, refusContrePassation, refusContrePassationVente, refusEnregistrement, refusEnregistrementVente,
@@ -302,14 +302,30 @@ describe('les exercices validés illisibles (le client) : la frontière sautée,
   it('retirer sans « Banque » : un mouvement cité et non lu se dit jugé par la base ; lu, ou aucun, rien', () => {
     const e = encaissement({ ligne_bancaire_id: 'm9' })
     expect(refusRetraitVente(D, 'e1', [e], new Set(), [], vente())).toBeNull()
-    expect(mouvementJugeParLaBase('e1', [e], [])).toBe(true)
-    expect(mouvementJugeParLaBase('e1', [e], [{ id: 'm9' }])).toBe(false)
-    expect(mouvementJugeParLaBase('e1', [encaissement({ ligne_bancaire_id: null })], [])).toBe(false)
+    expect(mouvementJugeParLaBase('e1', [e], [], vente())).toBe(MOUVEMENT_JUGE_PAR_LA_BASE)
+    expect(mouvementJugeParLaBase('e1', [e], [{ id: 'm9' }], vente())).toBeNull()
+    expect(mouvementJugeParLaBase('e1', [encaissement({ ligne_bancaire_id: null })], [], vente())).toBeNull()
     // La contre-passation retirée cite le mouvement de l'encaissement qu'elle annule.
     const annule = encaissement({ id: 'e0', ligne_bancaire_id: 'm9' })
-    expect(mouvementJugeParLaBase('e1', [annule, encaissement({ ligne_bancaire_id: null, annule_id: 'e0', montant: -100 })], [])).toBe(true)
-    expect(motsDuCabinet(MOUVEMENT_JUGE_PAR_LA_BASE)).toEqual([])
-    expect(pourLEspace('client', MOUVEMENT_JUGE_PAR_LA_BASE)).toBe(MOUVEMENT_JUGE_PAR_LA_BASE)
+    expect(mouvementJugeParLaBase('e1', [annule, encaissement({ ligne_bancaire_id: null, annule_id: 'e0', montant: -100 })], [], vente()))
+      .toBe(MOUVEMENT_JUGE_PAR_LA_BASE)
+    for (const phrase of [MOUVEMENT_JUGE_PAR_LA_BASE, MOUVEMENT_JUGE_PAR_LA_BASE_FACTURE_D_AVANT]) {
+      expect(motsDuCabinet(phrase)).toEqual([])
+      expect(pourLEspace('client', phrase)).toBe(phrase)
+    }
+  })
+
+  // jourc-20#1 : une facture d'avant la bascule (pas source) ne voit refuser son retrait que sur un mouvement classé PAR SES
+  // ENCAISSEMENTS (`mouvement_classe_facture_d_avant`) ; classé par une catégorie, il se retire comme hier.
+  it('retirer sans « Banque », une facture d’avant la bascule : la phrase nomme le classement par ses encaissements seul', () => {
+    const e = encaissement({ ligne_bancaire_id: 'm9' })
+    const avant = vente({ factures: [factureDuDossier({ source_de_la_vente: false })] })
+    expect(refusRetraitVente(D, 'e1', [e], new Set(), [], avant)).toBeNull()
+    // Lu, classé par une catégorie : la base l'accepte, le module aussi — la phrase ne doit pas dire le contraire.
+    expect(refusRetraitVente(D, 'e1', [e], new Set(), [classe({ id: 'm9', dossier_id: D, date: '2027-10-15', montant: 100 }, { statut: 'rapprochee', categorie_id: 'cat' })], avant)).toBeNull()
+    expect(mouvementJugeParLaBase('e1', [e], [], avant)).toBe(MOUVEMENT_JUGE_PAR_LA_BASE_FACTURE_D_AVANT)
+    expect(MOUVEMENT_JUGE_PAR_LA_BASE_FACTURE_D_AVANT).toContain('s’il est classé par ses encaissements')
+    expect(mouvementJugeParLaBase('e1', [e], [{ id: 'm9' }], avant)).toBeNull()
   })
 
   it('une liste vide n’est pas « illisibles » : elle dit qu’aucun exercice n’est validé', () => {

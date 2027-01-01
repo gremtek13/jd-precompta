@@ -186,7 +186,10 @@ describe('l’écran (LM2)', () => {
     expect(c).toContain('Il remplace « Ancien dossier »')
     expect(c).toContain('irréversible dès que le dossier porte une facture validée')
     expect(c).toContain('une lettre de mission')
-    expect(c).toContain('une fiche client liée au dossier d’un client')
+    // jourc-8#2 : une fiche liée se délie (`delier_fiche_liee`), et la désignation peut alors changer : elle ne la rend pas
+    // irréversible, elle ne la retient que tant qu’elle reste liée.
+    expect(c).not.toMatch(/irréversible[^.]*fiche client liée/)
+    expect(c).toContain('tant qu’une fiche client y reste liée au dossier d’un client')
     expect(confirmationDeLaDesignation({ nom: 'X', retrait: false, remplace: null })).not.toContain('Il remplace')
     const r = confirmationDeLaDesignation({ nom: 'Cabinet fictif', retrait: true, remplace: null })
     expect(r).toContain('Retirer la désignation de « Cabinet fictif »')

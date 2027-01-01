@@ -197,21 +197,28 @@ describe('les originaux d’un lot (drapeau des originaux levé)', () => {
     await waitFor(() => expect(appels.retirer).toHaveBeenCalledWith('d1', AVEC, true, false))
     expect(window.confirm).toHaveBeenCalledWith(expect.stringMatching(/Son original reste dans le stockage : seul le chef du cabinet/))
   })
-  it('la réponse du retrait perdue (sql-10#1) : le lot absent de la liste relue, l’avis dit l’original resté ; présent, rien de plus', async () => {
+  // jourc-20#2 : la liste relue en entier tranche la réponse perdue — le lot absent, le retrait est FAIT, l'onglet se relit
+  // (`onChange`) ; présent, illisible ou non relue, « peut-être fait » reste et rien ne se relit.
+  it('la réponse du retrait perdue (sql-10#1) : le lot absent de la liste relue, le retrait est dit fait, l’original resté, l’onglet relu ; présent, rien de plus', async () => {
     etat.originaux = true
     const COUPE = 'La connexion à internet s’est coupée avant la réponse : le retrait est peut-être fait.'
     appels.retirer.mockResolvedValue({ ok: false, coupe: true, erreur: COUPE, lotId: 'l1', deposes: 1 })
     appels.lire.mockResolvedValueOnce(lue({ lots: [AVEC] })).mockResolvedValueOnce(lue({ lots: [] }))
-    monter()
+    const onChange = vi.fn()
+    monter(onChange)
     fireEvent.click(await screen.findByRole('button', { name: 'Retirer l’import' }))
-    await screen.findByText(`${COUPE} Son original reste dans le stockage, sans ligne qui le désigne : il partira avec le dossier.`)
+    await screen.findByText('L’import est retiré. Son original reste dans le stockage, sans ligne qui le désigne : il partira avec le dossier.')
+    expect(screen.queryByText(/peut-être fait/)).toBeNull()
+    expect(onChange).toHaveBeenCalledTimes(1)
     cleanup()
     appels.lire.mockReset()
     appels.lire.mockResolvedValue(lue({ lots: [AVEC] }))
-    monter()
+    const onChangePresent = vi.fn()
+    monter(onChangePresent)
     fireEvent.click(await screen.findByRole('button', { name: 'Retirer l’import' }))
     await screen.findByText(COUPE)
     expect(screen.queryByText(/sans ligne qui le désigne/)).toBeNull()
+    expect(onChangePresent).not.toHaveBeenCalled()
   })
 })
 

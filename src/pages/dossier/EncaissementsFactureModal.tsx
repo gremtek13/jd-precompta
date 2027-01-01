@@ -11,7 +11,7 @@ import { pourLEspace, pourLEspaceSiTexte, refusDUnGesteDesVentes, type EspaceVen
 import type { LectureComplete } from '../../lib/lectureComplete'
 import BandeauLecturePartielle, { type AccordLecture } from '../../components/BandeauLecturePartielle'
 import {
-  ANNEES_ILLISIBLES, ETATS_DECLARANTS, FRONTIERE_JUGEE_PAR_LA_BASE, MOUVEMENT_JUGE_PAR_LA_BASE, MOYENS_ENCAISSEMENT, mouvementJugeParLaBase, RATTACHEMENT_APRES_LA_FRONTIERE,
+  ANNEES_ILLISIBLES, ETATS_DECLARANTS, FRONTIERE_JUGEE_PAR_LA_BASE, MOYENS_ENCAISSEMENT, mouvementJugeParLaBase, RATTACHEMENT_APRES_LA_FRONTIERE,
   REFUS_DECLARATION, centimesExacts, rattachableApresLaFrontiere,
   contrePassationDe, debitObligatoire, debitsCitables, echeanceDeDeclaration, encaissementsDeclares, frontiereJugeeParLaBase,
   inclassableApresContrePassation, inclassableApresEnregistrement, moyenSansCredit, moyensOfferts, obligationEncaissee,
@@ -1164,6 +1164,7 @@ function Contenu({
               <tbody>
                 {siens.map((e) => {
                   const refusDuRetrait = refusRetraitVente(dossierId, e.id, lu.encaissements, declares, lu.mouvements, vente)
+                  const phraseDuMouvementNonLu = mouvementJugeParLaBase(e.id, lu.encaissements, lu.mouvements, vente)
                   // Ce que la caisse dit du retrait que la fonction accepterait (la relecture du 31/10/2026) : les espèces
                   // déjà servies, sous les mots de la base, ou la caisse pas lue — le bouton grisé ; au client, que la
                   // base en jugera. Hors des espèces d'une facture source, rien.
@@ -1239,8 +1240,8 @@ function Contenu({
                         {caisseRetrait.etat !== 'permis' && (
                           <span className="muted" style={{ fontSize: '0.82rem' }}>{dire(caisseRetrait.message)}</span>
                         )}
-                        {refusDuRetrait == null && !gereLaBanque && mouvementJugeParLaBase(e.id, lu.encaissements, lu.mouvements) && (
-                          <span className="muted" style={{ fontSize: '0.82rem' }}>{MOUVEMENT_JUGE_PAR_LA_BASE}</span>
+                        {refusDuRetrait == null && !gereLaBanque && phraseDuMouvementNonLu !== null && (
+                          <span className="muted" style={{ fontSize: '0.82rem' }}>{phraseDuMouvementNonLu}</span>
                         )}
                         {declarable && (
                           <button

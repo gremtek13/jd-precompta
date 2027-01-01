@@ -2358,16 +2358,24 @@ export function frontiereJugeeParLaBase(
 export const MOUVEMENT_JUGE_PAR_LA_BASE = 'Le mouvement du relevé que cite cet encaissement ne se lit pas d’ici : s’il est classé, '
   + 'ton cabinet en retire d’abord le classement, sans quoi la base refusera le retrait.'
 
-/** L'encaissement (ou celui qu'annule la contre-passation) cite-t-il un mouvement que la fenêtre n'a pas lu ? */
+/** La même phrase pour une facture d'avant la bascule (jourc-20#1) : la base ne refuse son retrait que sur un mouvement classé PAR
+ *  SES ENCAISSEMENTS (`mouvement_classe_facture_d_avant`) ; classé autrement, il se retire comme hier. */
+export const MOUVEMENT_JUGE_PAR_LA_BASE_FACTURE_D_AVANT = 'Le mouvement du relevé que cite cet encaissement ne se lit pas d’ici : '
+  + 's’il est classé par ses encaissements, ton cabinet en retire d’abord ce classement, sans quoi la base refusera le retrait.'
+
+/** Si l'encaissement (ou celui qu'annule la contre-passation) cite un mouvement que la fenêtre n'a pas lu, la phrase à dire sous
+ *  « Retirer », selon que sa facture est source ou non (le jugement de `refusRetraitVente`) ; rien sinon. */
 export function mouvementJugeParLaBase(
   encaissementId: string,
-  encaissements: readonly Pick<EncaissementPourContrePassation, 'id' | 'ligne_bancaire_id' | 'annule_id'>[],
+  encaissements: readonly Pick<EncaissementPourContrePassation, 'id' | 'facture_id' | 'ligne_bancaire_id' | 'annule_id'>[],
   mouvements: readonly Pick<MouvementClasse, 'id'>[],
-): boolean {
+  vente: Pick<ContexteVente, 'factures'>,
+): string | null {
   const e = encaissements.find((x) => x.id === encaissementId)
-  if (!e) return false
+  if (!e) return null
   const ligne = e.ligne_bancaire_id ?? encaissements.find((x) => x.id === e.annule_id)?.ligne_bancaire_id ?? null
-  return ligne != null && !mouvements.some((m) => m.id === ligne)
+  if (ligne == null || mouvements.some((m) => m.id === ligne)) return null
+  return factureSource(e.facture_id, vente) ? MOUVEMENT_JUGE_PAR_LA_BASE : MOUVEMENT_JUGE_PAR_LA_BASE_FACTURE_D_AVANT
 }
 
 /** Ce que la fenêtre du CABINET dit d'un encaissement que `rattachableApresLaFrontiere` désigne (étape VF7a). */

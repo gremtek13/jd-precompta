@@ -519,7 +519,7 @@ export function cumulAvecSortieCentimes(bien: BienAmortissable, jour: string, da
  * Le plan d'amortissement que l'onglet Immobilisations montre (12/12/2026) : `planAmortissement` lui-même sans sortie ; avec une
  * sortie, arrêté à sa VEILLE — les années d'avant telles quelles, l'année de la sortie avec la dotation de la 2035
  * (`dotationDeLExerciceAvecSortie`) et le cumul du même jour (`cumulAvecSortieCentimes`), aucune année après. Une sortie après la
- * fin du plan ne change rien. `planAmortissement` garde sa signature : lib/terrainAmorti.ts l'appelle sur le plan entier.
+ * fin du plan ne change rien. `planAmortissement` garde sa signature (lib/terrainAmorti.ts lit ce plan-ci, la sortie comprise).
  */
 export function planAmortissementAvecSortie(bien: BienAmortissable, dateSortie: string | null): AnnuiteAmortissement[] {
   const plan = planAmortissement(bien)

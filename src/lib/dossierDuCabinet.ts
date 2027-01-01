@@ -192,8 +192,9 @@ export function ceQueDitLaDesignation(p: { estLeDossierDuCabinet: boolean; unAut
 
 /**
  * La confirmation de la désignation : elle NOMME le dossier (et celui qu'il remplace), dit ce que la désignation change, et
- * qu'elle se fige dès une facture validée, une lettre de mission ou une fiche liée au dossier d'un client (les trois refus de
- * la base, sql-22#1). Celle du retrait nomme le dossier et ce qu'il redevient.
+ * qu'elle se fige dès une facture validée ou une lettre de mission, et ne change plus tant qu'une fiche y reste liée au dossier
+ * d'un client (les trois refus de la base, sql-22#1 ; une fiche liée se délie, `delier_fiche_liee`, et ne retient alors plus
+ * rien : jourc-8#2). Celle du retrait nomme le dossier et ce qu'il redevient.
  */
 export function confirmationDeLaDesignation(p: { nom: string; retrait: boolean; remplace: string | null }): string {
   if (p.retrait) {
@@ -205,8 +206,8 @@ export function confirmationDeLaDesignation(p: { nom: string; retrait: boolean; 
     + 'Le cabinet y facturera ses honoraires en son propre nom : aucune mention de mandat, la série de numérotation du dossier. '
     + 'Aucun accès client ne pourra s’y poser, et il ne se supprimera que par le chef du cabinet, ses factures avec lui.'
     + (p.remplace !== null ? `\n\nIl remplace « ${p.remplace} », qui redevient un dossier ordinaire.` : '')
-    + '\n\nCette désignation devient irréversible dès que le dossier porte une facture validée, une lettre de mission (ou un '
-    + 'modèle de lettre) ou une fiche client liée au dossier d’un client.'
+    + '\n\nCette désignation devient irréversible dès que le dossier porte une facture validée ou une lettre de mission (ou un '
+    + 'modèle de lettre). Elle ne change plus non plus tant qu’une fiche client y reste liée au dossier d’un client.'
 }
 
 // ── LE FORMULAIRE D'ACCÈS DE L'ONGLET ACCÈS (ligne 47, LM2) ───────────────────────────────────────────────────────────────

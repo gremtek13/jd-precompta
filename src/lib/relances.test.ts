@@ -115,6 +115,20 @@ describe('le taux que la facture a figé, lu sans deviner', () => {
       .toEqual({ origine: 'facture', centiemes: 1200 })
   })
 
+  // jourc-22#1 : « par jour de retard » ou « pour chaque jour de retard » dit comment le retard se compte, pas la période du
+  // taux, quand le taux lui-même est dit annuel (« 12 % l’an », « par an », « taux annuel ») : il se lit. Un taux sans unité
+  // (RELANCE-UNITE-Q1, au cabinet) n'est pas jugé ici, et un taux au jour reste illisible, même sur une « base annuelle ».
+  it('un taux dit annuel, compté par jour de retard, se lit ; un taux au jour, jamais', () => {
+    for (const texte of [
+      'Pénalités de retard au taux annuel de 12 %, pour chaque jour de retard.', '12 % l’an, calculées par jour de retard',
+      'Pénalités : 12 % par an, par jour de retard.', 'Pénalités de 12 % annuels, pour chaque mois de retard commencé.',
+    ]) expect(tauxDeLaFacture(true, texte), texte).toEqual({ origine: 'facture', centiemes: 1200 })
+    for (const texte of [
+      'Pénalités : 0,05 % par jour de retard, calculées sur une base annuelle de 365 jours.',
+      'Pénalités au taux annuel de 12 %, soit 1 % par mois.', 'Pénalités de 12 % l’an, facturées chaque mois.',
+    ]) expect(tauxDeLaFacture(true, texte), texte).toEqual({ origine: 'loi', motif: 'texte_illisible' })
+  })
+
   it('sans texte, ou sans conditions figées, le taux de la loi', () => {
     expect(tauxDeLaFacture(true, null)).toEqual({ origine: 'loi', motif: 'aucun_texte' })
     expect(tauxDeLaFacture(true, '  ')).toEqual({ origine: 'loi', motif: 'aucun_texte' })
@@ -164,6 +178,21 @@ describe('les pénalités entre entreprises (C. com., L441-10)', () => {
       etat: 'calculees', taux: { origine: 'loi', motif: 'texte_illisible' }, jours: 60, penalitesCentimes: 2038,
       periodes: [{ du: '2026-10-08', au: '2026-12-06', jours: 60, centiemes: 1240 }],
     })
+  })
+
+  // jourc-22#1 : le taux annuel de la facture, lisible, ne passe plus à la loi — au 15/01/2027, sans le taux de 2027-S1, tout le
+  // retard se calcule à 12 % l'an ; illisible, l'état sans taux porte le motif, que l'écran cite avec le texte figé.
+  it('« 12 % l’an, pour chaque jour de retard » : une seule période au taux de la facture, même sans le taux de 2027', () => {
+    const p = penalitesDeRetard(entree({
+      penalitesFigees: 'Pénalités de retard au taux annuel de 12 %, pour chaque jour de retard.', dateEcheance: '2026-12-15', aujourdHui: '2027-01-15',
+    }))
+    expect(p).toMatchObject({
+      etat: 'calculees', taux: { origine: 'facture', centiemes: 1200 }, periodes: [{ du: '2026-12-16', au: '2027-01-15', jours: 31, centiemes: 1200 }],
+    })
+    const illisible = penalitesDeRetard(entree({
+      penalitesFigees: 'Pénalités : 0,05 % par jour de retard.', dateEcheance: '2026-12-15', aujourdHui: '2027-01-15',
+    }))
+    expect(illisible).toMatchObject({ etat: 'taux_manquant', taux: { origine: 'loi', motif: 'texte_illisible' } })
   })
 
   it('l’arrondi au centime, une fois, le demi vers le haut', () => {

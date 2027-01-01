@@ -50,7 +50,7 @@ export default function PenalitesDeRetard({ jours, relanceDite, penalites, texte
             {penalites.calculees.periodes.length > 0 && (
               <><strong>{formatMoney(penalites.calculees.penalitesCentimes / 100)}</strong> jusqu’au {formatDate(penalites.calculees.periodes[penalites.calculees.periodes.length - 1].au)}, </>
             )}
-            le total des pénalités attend ce taux.
+            le total des pénalités attend le taux qui manque.
           </p>
           <ul className="muted" style={{ margin: '0 0 4px', paddingLeft: 18, fontSize: '0.85rem' }}>
             {penalites.calculees.periodes.map((p) => (
@@ -60,7 +60,17 @@ export default function PenalitesDeRetard({ jours, relanceDite, penalites, texte
               <li key={p.du}>du {formatDate(p.du)} au {formatDate(p.au)} : {p.jours} jour{p.jours > 1 ? 's' : ''}, taux {enMotsDuSemestre(p.semestre)} non saisi</li>
             ))}
           </ul>
-          <p className="muted" style={{ margin: 0, fontSize: '0.85rem' }}>{penalites.raison}</p>
+          <p className="muted" style={{ margin: '0 0 4px', fontSize: '0.85rem' }}>{penalites.raison}</p>
+          {/* jourc-22#1 : d'où vient le taux, et le texte figé qui ne se lit pas, comme dans l'écran calculé. */}
+          <p className="muted" style={{ margin: '0 0 4px', fontSize: '0.85rem' }}>
+            {origineDuTauxEnMots(penalites.regime, penalites.taux)}
+            {penalites.taux.origine === 'loi' && penalites.taux.motif === 'texte_illisible' && texteFige ? ` Texte de la facture : « ${texteFige} ».` : ''}
+          </p>
+          {/* jourc-21#2 : des montants s'affichent ici aussi, devant le bouton de relance — le même rappel que l'écran calculé. */}
+          <p className="muted" style={{ margin: 0, fontSize: '0.85rem' }}>
+            Calculées sur le TTC qui reste dû, au jour de Paris, sur 365 jours : montrées pour information, elles ne se
+            facturent jamais seules, et l’e-mail ne les cite pas.
+          </p>
         </>
       ) : (
         <p className="muted" style={{ margin: 0, fontSize: '0.85rem' }}>{penalites.raison}</p>

@@ -7,7 +7,7 @@ import { lireLeMandataire } from './mandataireLecture'
 // requête qui lève ou qu'on refuse, une ligne absente, une colonne qui ne revient pas, tombent du côté signalé avec leur
 // motif, jamais en un nom deviné. La désignation du dossier du cabinet (LM1, en production depuis le 12/11/2026) se lit avec le
 // nom, le drapeau levé ; baissé, l'état d'avant, elle ne se nomme pas (ses deux états joués par un accesseur ; le dossier du
-// cabinet lui-même, « sans mandat », dans dossierDuCabinetLecture.test.ts). Données FICTIVES.
+// cabinet lui-même, « sans mandat », dans dossierDuCabinetSuppression.test.ts). Données FICTIVES.
 
 const faux = vi.hoisted(() => ({
   dossiers: [] as Record<string, unknown>[],

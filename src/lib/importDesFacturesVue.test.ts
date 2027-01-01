@@ -15,7 +15,7 @@ import {
   jourDeLImport,
   originauxSansFacture,
   phraseDesOriginauxSansFacture,
-  phraseDesOriginauxDUnRetraitCoupe,
+  leRetraitCoupeEstFait, phraseDesOriginauxDUnRetraitCoupe,
   refusDeLaDateDeReprise,
   refusDuDossier,
   IMPORT_EN_ENGAGEMENT,
@@ -405,6 +405,13 @@ describe('les originaux d’un import coupé (COUP-Q5)', () => {
     expect(phraseDesOriginauxDUnRetraitCoupe(coupe, null)).toBeNull()
     expect(phraseDesOriginauxDUnRetraitCoupe({ ...coupe, deposes: 0 }, lue([]))).toBeNull()
     expect(phraseDesOriginauxDUnRetraitCoupe({ ok: false }, lue([]))).toBeNull()
+    // jourc-20#2 : la même liste tranche le retrait lui-même — fait le lot absent, même sans original ; sinon on ne sait pas.
+    expect(leRetraitCoupeEstFait(coupe, lue([]))).toBe(true)
+    expect(leRetraitCoupeEstFait({ ...coupe, deposes: 0 }, lue([]))).toBe(true)
+    expect(leRetraitCoupeEstFait(coupe, lue(['l1']))).toBe(false)
+    expect(leRetraitCoupeEstFait(coupe, { etat: 'illisible', dossierId: 'd1', motif: 'x' })).toBe(false)
+    expect(leRetraitCoupeEstFait(coupe, null)).toBe(false)
+    expect(leRetraitCoupeEstFait({ ok: false }, lue([]))).toBe(false)
   })
 
   it('la phrase, accordée ; rien à zéro ni sans liste', () => {

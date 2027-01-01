@@ -218,6 +218,12 @@ const AUTRE_TAUX = /banque\s+centrale|\bbce\b|refinancement|l[ée]gal|\bfois\b|\
 // ANNUEL (365 jours) ; le convertir serait deviner (au prorata ou composé ?), le lire tel quel le diviserait par douze ou
 // par 365. Le texte ne se lit donc pas, et l'écran le cite. « Le jour suivant » (l'exigibilité, L441-10) n'en est pas une.
 const AUTRE_PERIODE = /(?:\bpar|\/|\bchaque|\btou(?:s|tes)\s+les)\s*(?:mois|jours?|semaines?|quinzaines?|trimestres?|semestres?)\b|\bmensuel|\bjournali|\bquotidien|\bhebdomadaire|\btrimestriel|\bsemestriel/iu
+// « Par jour de retard », « pour chaque jour de retard » disent comment le RETARD se compte, pas la période du taux, quand le taux
+// est lui-même dit annuel, collé au pourcentage (« 12 % l’an », « 12 % par an », « 12 % annuels ») ou par « taux annuel »
+// (jourc-22#1) : ces mots-là seuls s'écartent avant de juger la période ; une « base annuelle » ne suffit pas (« 0,05 % par jour
+// de retard, sur une base annuelle » reste illisible). Un taux sans unité n'est pas jugé ici (RELANCE-UNITE-Q1, au cabinet).
+const TAUX_DIT_ANNUEL = /\d\s*(?:%|pour\s*cent\b)\s*(?:l[’']\s*an\b|par\s+an\b|annuel)|\btaux\s+annuel\b/iu
+const PERIODE_DU_RETARD = /(?:\bpar|\bchaque|\btou(?:s|tes)\s+les)\s*(?:jours?|mois|semaines?)\s+de\s+retard\b/giu
 const RENVOI_A_LA_LOI = /(?:banque\s+centrale|\bbce\b|refinancement)/iu
 const DIX_POINTS = /\b(?:10|dix)\s+points?\b/iu
 
@@ -233,7 +239,8 @@ export function tauxDeLaFacture(mentionsFigees: boolean, texte: string | null): 
   if (!mentionsFigees) return { origine: 'loi', motif: 'conditions_non_figees' }
   if (texte == null || texte.trim() === '') return { origine: 'loi', motif: 'aucun_texte' }
   const nombres = [...texte.matchAll(POURCENTAGE)].map((m) => m[1].replace(',', '.'))
-  if (nombres.length === 1 && !AUTRE_TAUX.test(texte) && !AUTRE_PERIODE.test(texte) && /^\d{1,3}(?:\.\d{1,2})?$/.test(nombres[0])) {
+  const periodes = TAUX_DIT_ANNUEL.test(texte) ? texte.replace(PERIODE_DU_RETARD, ' ') : texte
+  if (nombres.length === 1 && !AUTRE_TAUX.test(texte) && !AUTRE_PERIODE.test(periodes) && /^\d{1,3}(?:\.\d{1,2})?$/.test(nombres[0])) {
     const [entiers, decimales = ''] = nombres[0].split('.')
     const centiemes = Number(entiers) * 100 + Number(decimales.padEnd(2, '0'))
     if (centiemes > 0 && centiemes <= 10_000) return { origine: 'facture', centiemes }
@@ -262,6 +269,8 @@ export type Penalites =
     semestres: string[]
     raison: string
     regime: RegimeDesPenalites
+    /** Le taux de la loi et son motif (un taux figé lisible n'attend aucun semestre) : l'écran le dit, et cite un texte illisible (jourc-22#1). */
+    taux: TauxDeLaFacture
     jours: number
     indemniteCentimes: number
     calculees: { periodes: PeriodeDesPenalites[]; penalitesCentimes: number }
@@ -351,8 +360,8 @@ export function penalitesDeRetard(e: EntreeDesPenalites): Penalites {
     return {
       etat: 'taux_manquant', semestres: manquants,
       raison: `Le taux de la BCE ${manquants.map(enMotsDuSemestre).join(' et ')} n’est pas encore dans l’application : `
-        + 'les pénalités ne se calculent pas sans lui.',
-      regime, jours: dernier - premier + 1, indemniteCentimes: INDEMNITE_FORFAITAIRE_CENTIMES,
+        + 'le total des pénalités ne se calcule pas sans lui.',
+      regime, taux, jours: dernier - premier + 1, indemniteCentimes: INDEMNITE_FORFAITAIRE_CENTIMES,
       calculees: { periodes: connues, penalitesCentimes: somme(connues) },
       sansTaux: bornes.filter((b) => manquants.includes(b.semestre))
         .map((b) => ({ du: enDate(b.du), au: enDate(b.au), jours: b.au - b.du + 1, semestre: b.semestre })),

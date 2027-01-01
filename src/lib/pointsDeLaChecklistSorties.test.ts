@@ -161,7 +161,7 @@ describe('le prix de cession encaissé au relevé, dans la Vue d’ensemble (CON
   })
 })
 
-// nl-23#1 : un terrain sorti ne se nomme plus « terrain amorti » ; des sorties illisibles taisent le point.
+// nl-23#1 : un terrain sorti ne se nomme plus « terrain amorti » après l'année de sa sortie ; des sorties illisibles taisent le point.
 describe('le point des terrains amortis et les sorties du registre', () => {
   const terrainNature = nature({ id: 'n-terrain', compte_immobilisation: '211000' })
   const terrain = bien({ id: 'b1', nature_id: 'n-terrain', piece_id: null, valeur: 50_000, date_acquisition: '2022-01-01', duree_annees: 20 })
@@ -173,9 +173,15 @@ describe('le point des terrains amortis et les sorties du registre', () => {
     expect(point(LUES)?.nb).toBe(1)
     expect(point(null)?.nb).toBe(0)
   })
-  it('sorti, l’exercice d’avant sa sortie validé : tu', () => {
-    const r = pointsDeLaChecklist({ ...donnees(LUES), immobilisations: [terrain], natures: [terrainNature] },
-      { ...CONTEXTE, frontiere: '2025-12-31', anneesValidees: [2022, 2023, 2024, 2025] }).tousLesPointsATraiter.find((p) => p.id === 'terrains-amortis')
-    expect(r?.nb).toBe(0)
+  // jourc-4#1 : l'année de la sortie, encore ouverte, l'amortit jusqu'à la veille ; le point ne se tait qu'elle validée.
+  const valide = (frontiere: string, anneesValidees: number[]) => pointsDeLaChecklist({ ...donnees(LUES), immobilisations: [terrain],
+    natures: [terrainNature] }, { ...CONTEXTE, frontiere, anneesValidees }).tousLesPointsATraiter.find((p) => p.id === 'terrains-amortis')
+  it('sorti, l’exercice d’avant sa sortie validé : nommé pour la dotation de 2026 jusqu’à la veille, la sortie à retirer d’abord', () => {
+    const r = valide('2025-12-31', [2022, 2023, 2024, 2025])
+    expect(r?.nb).toBe(1)
+    expect(r?.detail).toMatch(/dont 1.250,00.€ de dotations hors des exercices validés, sorti le 01\/07\/2026 : retirez d’abord sa sortie/)
+  })
+  it('sorti, l’exercice de sa sortie validé : tu', () => {
+    expect(valide('2026-12-31', [2022, 2023, 2024, 2025, 2026])?.nb).toBe(0)
   })
 })
