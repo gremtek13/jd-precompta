@@ -1,9 +1,12 @@
 import { estUnJourCivil } from './adressesReception'
-import { formatDate } from './format'
+import { ajouterJours, formatDate } from './format'
 import {
-  DEBUT_EREPORTING_PME, calendrierEreporting, periodeDe, type FrequenceEreporting, type ObjetEreporting, type PeriodeEreporting,
+  DEBUT_EREPORTING_PME, calendrierEreporting, periodeDe, type FrequenceEreporting, type ObjetEreporting, type PeriodeDuCalendrier,
+  type PeriodeEreporting,
 } from './periodesEreporting'
-import { ARTICLES_D_EXONERATION, PERIODICITES, regimeDeLaPeriode, regimeEnVigueur, type LigneDeRegime } from './regimesEreporting'
+import {
+  ARTICLES_D_EXONERATION, PERIODICITES, regimeDeLaPeriode, regimeEnVigueur, regimeProposeDuDossier, regimesActifs, type LigneDeRegime,
+} from './regimesEreporting'
 import type { ArticleExoneration, EtatFactureElectroniqueLu, PeriodiciteTva, StatutTva } from './types'
 
 // LA FACTURE ÉLECTRONIQUE ET L'E-REPORTING EN UN COUP D'ŒIL (espace client, partie C, étape C3, ligne 51.5 ; conception :
@@ -135,10 +138,57 @@ export type ApercuEreporting =
   | { etat: 'periodes'; periodes: ProchainePeriode[] }
 
 /**
+ * LA PROCHAINE PÉRIODE D'UN OBJET, RÉGIME PAR RÉGIME (ereporting-moteur#2, relecture du 01/01/2027). Le calendrier se tirait
+ * de la seule fréquence du régime du jour : passé de la franchise (par bimestre) à un redevable au mois le 1er novembre, le
+ * 5 novembre l'encart disait « octobre » à traiter, échéance le 10, et le bimestre septembre-octobre dû le 25 ne paraissait
+ * plus nulle part une fois octobre échu. Comme l'écran du cabinet (`periodesDeLObjet`, lib/ereportingEcran.ts) : chaque
+ * régime actif donne ses périodes sur les jours où il vaut — une période compte dans le régime de son premier jour —, avant
+ * le premier celui que le statut d'aujourd'hui propose ; la période de la nouvelle fréquence qui contient le jour d'un
+ * changement s'y ajoute (EREP-COUV-Q1 (A), à cheval, que `regimeDeLaPeriode` dit à trancher). La prochaine : celle dont
+ * l'échéance n'est pas passée, la plus proche, puis la plus ancienne. Nulle quand aucune fréquence ne donne de période.
+ */
+function prochaineDuCalendrier(
+  objet: ObjetEreporting, regimes: readonly LigneDeRegime[], dossier: StatutDuDossierLu & { id: string }, aujourdhui: string,
+): PeriodeEreporting | null {
+  const actifs = regimesActifs(regimes, dossier.id)
+  const frequenceDe = (r: { frequence_transactions: string | null; frequence_paiements: string | null } | null): FrequenceEreporting | null => {
+    const f = r === null ? null : objet === 'paiements' ? r.frequence_paiements : r.frequence_transactions
+    return dans(FREQUENCES, f) ? f : null
+  }
+  const segments: { debut: string; fin: string | null; frequence: FrequenceEreporting | null }[] = []
+  if (actifs.length === 0 || actifs[0].depuis > DEBUT_EREPORTING_PME) {
+    const propose = regimeProposeDuDossier(dossier, null)
+    segments.push({
+      debut: DEBUT_EREPORTING_PME, fin: actifs[0] ? ajouterJours(actifs[0].depuis, -1) : null,
+      frequence: frequenceDe(propose),
+    })
+  }
+  actifs.forEach((r, i) => segments.push({
+    debut: r.depuis, fin: actifs[i + 1] ? ajouterJours(actifs[i + 1].depuis, -1) : null, frequence: frequenceDe(r),
+  }))
+  const candidates: PeriodeDuCalendrier[] = []
+  segments.forEach((segment, i) => {
+    if (segment.frequence === null) return
+    const calendrier = calendrierEreporting(segment.frequence, aujourdhui) ?? []
+    for (const p of calendrier) {
+      if (p.debut >= segment.debut && (segment.fin === null || p.debut <= segment.fin)) candidates.push(p)
+    }
+    if (i > 0 && segments[i - 1].frequence !== segment.frequence) {
+      const aCheval = calendrier.find((p) => p.debut < segment.debut && segment.debut <= p.fin)
+      if (aCheval) candidates.push(aCheval)
+    }
+  })
+  return candidates
+    .filter((p) => p.echeance >= aujourdhui)
+    .sort((a, b) => (a.echeance < b.echeance ? -1 : a.echeance > b.echeance ? 1 : a.debut < b.debut ? -1 : a.debut > b.debut ? 1 : 0))[0] ?? null
+}
+
+/**
  * La prochaine période de chaque objet, au jour de Paris donné : avant le 1er septembre 2027, la première ; ensuite, celle
- * de la prochaine échéance (la première du calendrier dont l'échéance n'est pas passée). Sa fréquence est celle du régime
- * en vigueur ce jour-là — ou au 1er septembre 2027 — ; sans régime confirmé, `sans_regime`. Les paiements n'ont de période
- * que si le régime leur donne une fréquence.
+ * de la prochaine échéance (la première du calendrier dont l'échéance n'est pas passée). Sa fréquence : avant le 1er
+ * septembre 2027, celle du régime en vigueur ce jour-là ; ensuite, celle du régime du premier jour de chaque période
+ * (`prochaineDuCalendrier`). Sans régime confirmé, `sans_regime`. Les paiements n'ont de période que si le régime leur
+ * donne une fréquence.
  */
 export function prochainesPeriodes(e: EreportingLu, dossierId: string, aujourdhui: string): ApercuEreporting {
   if (!estUnJourCivil(aujourdhui)) throw new Error(`Aujourd’hui n'est pas une date civile AAAA-MM-JJ : ${aujourdhui}`)
@@ -152,10 +202,9 @@ export function prochainesPeriodes(e: EreportingLu, dossierId: string, aujourdhu
   ]
   const periodes: ProchainePeriode[] = []
   for (const [objet, frequence] of objets) {
-    if (frequence === null) continue
     const periode = avantLObligation
-      ? periodeDe(DEBUT_EREPORTING_PME, frequence)
-      : calendrierEreporting(frequence, aujourdhui)?.find((p) => p.echeance >= aujourdhui) ?? null
+      ? (frequence === null ? null : periodeDe(DEBUT_EREPORTING_PME, frequence))
+      : prochaineDuCalendrier(objet, regimes, dossier, aujourdhui)
     if (periode === null) continue
     const { frequence: _f, debut, fin, echeance, prudence, libelle, libelleDe } = periode
     const p: PeriodeEreporting = { frequence: _f, debut, fin, echeance, prudence, libelle, libelleDe }
