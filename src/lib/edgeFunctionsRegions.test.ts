@@ -111,6 +111,36 @@ function regionsDesClients(source: string): { argument: string; region: string |
   })
 }
 
+/**
+ * LE PROFIL D'INFÉRENCE DÉCIDE AUSSI OÙ PARTENT LES DONNÉES (docs-rgpd#1, relecture du 01/01/2027). La région du client n'est
+ * que le POINT D'ENTRÉE : un identifiant de modèle préfixé est un profil d'inférence inter-régions, et Bedrock route la
+ * requête parmi les régions du profil. D'après la documentation publique d'AWS (Bedrock, « Geographic cross-Region
+ * inference » : une requête faite à un profil d'une géographie reste dans cette géographie ; billet « Unlocking AI
+ * flexibility in Europe » : une requête partie d'une région de l'UE sur le profil « eu. » n'est routée que vers des régions
+ * de l'UE, ni Londres ni Zurich), seul « eu. » tient les données dans l'Union — à condition que le point d'entrée y soit, ce
+ * que les règles de région ci-dessus gardent. `global.` route dans le monde entier, `us.`, `apac.`, `au.`, `jp.`, `in.`, `ca.`
+ * hors de l'Union. Et Claude Haiku 4.5 n'accepte pas l'identifiant nu en débit à la demande : un identifiant sans profil est
+ * donc une faute aussi, jamais un « point d'entrée seul ».
+ */
+const PROFIL_EUROPEEN = /^eu\.anthropic\./
+const PROFILS_HORS_UE = /["'`]((?:global|us|apac|au|jp|in|ca|us-gov)\.anthropic\.[^"'`]*)["'`]/g
+
+/**
+ * Les fonctions dont le modèle n'est pas lu dans le code, chacune sa raison — comptées au nombre près.
+ * `evaluer-extraction` : le harnais de MESURE compare deux modèles au choix de l'appelant (`modele` du corps, défaut
+ * `MODELE_PAR_DEFAUT`, lui-même tenu ici au profil européen) ; il ne facture, donc n'appelle le modèle, que dans sa fenêtre
+ * datée (`ESSAI_OUVERT_JUSQU_A`, fermée depuis le 25/09/2026) — la rouvrir est un acte délibéré, qui relit cette exception.
+ */
+const MODELES_AU_CHOIX_DE_L_APPELANT: Record<string, { variable: string; defaut: string }> = {
+  'evaluer-extraction': { variable: 'modele', defaut: 'MODELE_PAR_DEFAUT' },
+}
+
+/** Le modèle de chaque appel (`model: …`) d'une source, résolu comme une région : un littéral, ou un `const` du fichier. */
+function modelesDesAppels(source: string): { expression: string; modele: string | null }[] {
+  const code = sansCommentaires(source)
+  return [...code.matchAll(/\bmodel\s*:\s*([^,\n}]+)/g)].map((m) => ({ expression: m[1].trim(), modele: regionDe(m[1], code) }))
+}
+
 function fonctionsAws(): string[] {
   return readdirSync(DOSSIER, { withFileTypes: true })
     .filter((d) => d.isDirectory() && existsSync(new URL(`${d.name}/index.ts`, DOSSIER)))
@@ -160,6 +190,21 @@ describe('régions des Edge Functions qui sortent de Supabase', () => {
       expect(replis.length, `${fonction} lit AWS_REGION sans repli`).toBe(lectures)
       for (const region of replis) expect(REGIONS_UE).toContain(region)
     })
+    it('passe chaque appel à Bedrock par le profil d’inférence européen « eu. » (docs-rgpd#1)', () => {
+      const appels = modelesDesAppels(source)
+      if (/@anthropic-ai\/bedrock-sdk/.test(code)) {
+        expect(appels.length, `aucun appel au modèle lu dans ${fonction} — garde-fou à remettre à jour`).toBeGreaterThan(0)
+      }
+      const exception = MODELES_AU_CHOIX_DE_L_APPELANT[fonction]
+      for (const { expression, modele } of appels) {
+        if (exception && expression === exception.variable) continue
+        expect(modele, `modèle illisible dans « model: ${expression} » (${fonction})`).not.toBeNull()
+        expect(modele, `${fonction} appelle « ${modele} », hors du profil européen`).toMatch(PROFIL_EUROPEEN)
+      }
+      if (exception) expect(regionDe(exception.defaut, code)).toMatch(PROFIL_EUROPEEN)
+      // Filet large : aucun identifiant d'un profil hors de l'Union écrit où que ce soit dans le code.
+      expect([...code.matchAll(PROFILS_HORS_UE)].map((m) => m[1]), fonction).toEqual([])
+    })
   })
 
   it('fait retomber sur la MÊME région toutes les fonctions qui lisent AWS_REGION', () => {
@@ -204,6 +249,17 @@ describe('le balayage lui-même', () => {
       .toBe('eu-central-1')
     const textract = 'import { TextractClient } from "npm:@aws-sdk/client-textract@3"\nconst region = "eu-west-3"\nnew TextractClient({\n  region,\n  credentials: {},\n})'
     expect(regionsDesClients(textract)[0].region).toBe('eu-west-3')
+  })
+
+  it('lit le modèle d’un appel et refuse un profil hors de l’Union, un identifiant nu ou illisible (docs-rgpd#1)', () => {
+    const appel = (modele: string) => avecBedrock(`const MODEL = "${modele}"\nawait client.messages.create({ model: MODEL, max_tokens: 10 })`)
+    expect(modelesDesAppels(appel('eu.anthropic.claude-sonnet-4-6'))[0].modele).toMatch(PROFIL_EUROPEEN)
+    // Le défaut planté : le profil mondial, cité pour son tarif dans agent-comptable.
+    expect(modelesDesAppels(appel('global.anthropic.claude-sonnet-4-6'))[0].modele).not.toMatch(PROFIL_EUROPEEN)
+    expect([...sansCommentaires(appel('global.anthropic.claude-sonnet-4-6')).matchAll(PROFILS_HORS_UE)]).toHaveLength(1)
+    expect([...sansCommentaires(appel('us.anthropic.claude-haiku-4-5-20251001-v1:0')).matchAll(PROFILS_HORS_UE)]).toHaveLength(1)
+    expect(modelesDesAppels(appel('anthropic.claude-haiku-4-5-20251001-v1:0'))[0].modele).not.toMatch(PROFIL_EUROPEEN)
+    expect(modelesDesAppels(avecBedrock('await client.messages.create({ model: corps.modele })'))[0].modele).toBeNull()
   })
 
   it('ne lit pas une région dans un commentaire', () => {
