@@ -349,6 +349,12 @@ export type Panne = {
    * panne refuse avant rien faire, comme toujours.
    */
   apresEcriture?: boolean
+  /**
+   * La demande ne reçoit JAMAIS de réponse (relecture du 01/01/2027) : la lecture d'une table ou l'opération d'administration des
+   * comptes reste pendante, comme une connexion que le serveur garde ouverte. `erreur` n'est pas rendue ; seul un délai de la
+   * fonction en sort. Pour les tables et l'administration des comptes.
+   */
+  sansReponse?: boolean
 } & (
   | { table: string; operation?: Operation }
   | { rpc: string }
@@ -562,7 +568,9 @@ function panneDe(monde: Monde, correspond: (p: Panne) => boolean): ErreurFactice
 }
 
 /** La panne qui répond à cette demande, et si elle vient après l'écriture (`apresEcriture`) ; consommée comme `panneDe`. */
-function panneEtSonMoment(monde: Monde, correspond: (p: Panne) => boolean): { erreur: ErreurFactice; apresEcriture: boolean } | null {
+function panneEtSonMoment(
+  monde: Monde, correspond: (p: Panne) => boolean,
+): { erreur: ErreurFactice; apresEcriture: boolean; sansReponse: boolean } | null {
   const index = monde.pannes.findIndex(correspond)
   if (index < 0) return null
   const panne = monde.pannes[index]
@@ -589,7 +597,7 @@ function panneEtSonMoment(monde: Monde, correspond: (p: Panne) => boolean): { er
       value(this: ErreurFactice) { return `Error: ${this.message}` }, enumerable: false, configurable: true, writable: true,
     })
   }
-  return { erreur: panne.erreur, apresEcriture: panne.apresEcriture === true }
+  return { erreur: panne.erreur, apresEcriture: panne.apresEcriture === true, sansReponse: panne.sansReponse === true }
 }
 
 let compteurIdentifiants = 0
@@ -1477,6 +1485,8 @@ class RequeteFactice {
     }
     if (refus) return echec(refus)
     const trouvee = panneEtSonMoment(monde, (p) => 'table' in p && p.table === this.table && (p.operation ?? this.operation) === this.operation)
+    // Une demande sans réponse reste pendante : la promesse que `then` enchaîne ne se résout jamais (`sansReponse`).
+    if (trouvee?.sansReponse) return new Promise<never>(() => {}) as unknown as ReponseBase
     if (trouvee && !trouvee.apresEcriture) return echec(trouvee.erreur)
     if (trouvee) {
       // L'écriture passe, sa réponse se perd : ce qu'elle a écrit reste, la fonction reçoit l'erreur (`apresEcriture`).
@@ -1838,6 +1848,7 @@ function serviceAuthentification(monde: Monde, contexte: { cle: 'publiable' | 's
     monde.journal.push({ genre: 'comptes', operation })
     if (contexte.cle !== 'secrete') return { data: { user: null, users: [] }, error: refusAdmin }
     const trouvee = panneEtSonMoment(monde, (p) => 'auth' in p && p.auth === operation)
+    if (trouvee?.sansReponse) return new Promise<never>(() => {}) as unknown as T
     if (trouvee && trouvee.apresEcriture) faire()
     if (trouvee) return { data: { user: null, users: [] }, error: trouvee.erreur }
     return faire()

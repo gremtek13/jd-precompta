@@ -417,8 +417,9 @@ describe('extract-piece — ce qui rend la quatrième question gratuite', () => 
   })
 
   it('la sonde n’envoie aucun corps, et reconnaît le refus exact d’`extract-piece`', () => {
+    // Sous son délai depuis la relecture du 01/01/2027 (edgeReponsesPerdues.test.ts) : le signal, et rien d'autre, s'ajoute.
     const appel = SOURCE_MESURE.slice(SOURCE_MESURE.indexOf('const reponseLecture = await fetch('))
-    expect(appel).toMatch(/^const reponseLecture = await fetch\(`\$\{url\}\/functions\/v1\/extract-piece`, \{ method: "POST", headers: \{ apikey: secrete \} \}\)\n/)
+    expect(appel).toMatch(/^const reponseLecture = await fetch\(`\$\{url\}\/functions\/v1\/extract-piece`, \{ method: "POST", headers: \{ apikey: secrete \}, signal \}\)\n/)
     expect(SOURCE_MESURE).toContain('motif === "Fichier vide." ? "« Fichier vide. »"')
     expect(SOURCE_MESURE).toContain('reponseLecture.status === 400 && motifLecture === "« Fichier vide. »"')
   })

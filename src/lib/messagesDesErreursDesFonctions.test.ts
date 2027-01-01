@@ -191,8 +191,12 @@ function champRecu(n: ts.Node): boolean {
   if (!['error', 'msg', 'error_description'].includes(nom)) return false
   let objet = sansParentheses((n as ts.PropertyAccessExpression | ts.ElementAccessExpression).expression)
   if (ts.isAwaitExpression(objet)) objet = sansParentheses(objet.expression)
-  return ts.isCallExpression(objet) && ts.isPropertyAccessExpression(objet.expression) && objet.expression.name.text === 'json'
-    && objet.arguments.length === 0
+  if (!ts.isCallExpression(objet) || !ts.isPropertyAccessExpression(objet.expression)) return false
+  // `reponse.json()`, ou le corps lu sous une borne puis `JSON.parse(…)` (evaluer-extraction, relecture du 01/01/2027) : le même
+  // champ reçu.
+  const appel = objet.expression
+  return (appel.name.text === 'json' && objet.arguments.length === 0)
+    || (appel.name.text === 'parse' && ts.isIdentifier(appel.expression) && appel.expression.text === 'JSON' && objet.arguments.length === 1)
 }
 
 function releve(liste: readonly Source[]): { sorties: Sortie[]; lectures: number; exceptionsNues: Sortie[]; champsRecus: Sortie[] } {
@@ -406,7 +410,7 @@ describe('le message d’une erreur reçue ne sort d’aucune Edge Function (rè
     const recus: [string, string, string][] = [
       ['send-email', 'const cite = citationDeLErreur(error)', 'const cite = typeof (error as { code?: unknown }).code === "string" ? (error as { code: string }).code : "sans code"'],
       ['extract-piece', 'compteur des lectures directes illisible (${citationDeLErreur(rendu.error)})', 'compteur des lectures directes illisible (${rendu.error.code || "sans code"})'],
-      ['evaluer-extraction', 'const motif = (await reponseLecture.json())?.error\n', 'motifLecture = (await reponseLecture.json())?.error ?? "aucun motif"\n      const motif = motifLecture\n'],
+      ['evaluer-extraction', 'const motif = JSON.parse(new TextDecoder().decode(octets))?.error\n', 'motifLecture = JSON.parse(new TextDecoder().decode(octets))?.error ?? "aucun motif"\n      const motif = motifLecture\n'],
     ]
     for (const [fonction, avant, apres] of recus) {
       const { champsRecus } = releve(planter(fonction, avant, apres).filter((x) => x.fonction === fonction))

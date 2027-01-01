@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { CONTRATS, jouerScenario, jugerScenario, type Contexte, type ContratFonction, type Scenario } from '../test/contratsFonctions'
-import { prechauffer, sourceDe } from '../test/fonctionsEdge'
+import { HOTE_PROJET, prechauffer, sourceDe, type Monde } from '../test/fonctionsEdge'
 
 // LES RÉPONSES PERDUES DES EDGE FUNCTIONS (relecture adverse du 01/01/2027, lot « edge-reponses ») : un appel sortant sous un délai,
 // et une réponse qui ne revient pas dite comme une issue INCONNUE, jamais comme un échec certain (CLAUDE.md, « Une réponse perdue
@@ -221,5 +221,110 @@ describe('create-cabinet : le compte écrit, la réponse du service perdue', () 
     }, contexte)
     expect(r.statut).toBe(400)
     expect(phrase(r)).toContain('refuse de créer ce compte')
+  })
+})
+
+// ── superpdp-credentials : l'écriture des identifiants sans réponse (edge-superpdp-credentials-1#1) ────────────────────────────
+const IDENTIFIANTS = contrat('superpdp-credentials')
+const RETIRER = scenarioDe(IDENTIFIANTS, 'retirer : les identifiants disparaissent')
+const ENREGISTRER = scenarioDe(IDENTIFIANTS, 'enregistrer : le secret s’écrit, et ne revient pas')
+const ecriturePerdue = (s: Scenario, operation: 'upsert' | 'delete'): Scenario => ({
+  ...s,
+  preparer: (m, voisine) => {
+    s.preparer?.(m, voisine)
+    m.pannes.push({ table: 'superpdp_credentials', operation, erreur: { ...REPONSE_PERDUE }, apresEcriture: true })
+  },
+})
+
+beforeAll(() => { prechauffer(sourceDe('superpdp-credentials')) })
+
+describe('superpdp-credentials : une écriture dont la réponse se perd', () => {
+  it('le retrait fait, sa réponse perdue : 503 qui dit l’issue inconnue, jamais « ils restent en place »', async () => {
+    const { monde, r } = await jouerScenario(IDENTIFIANTS, ecriturePerdue(RETIRER, 'delete'), contexte)
+    expect(r.statut).toBe(503)
+    expect(phrase(r)).toContain('ils ont peut-être été retirés')
+    expect(phrase(r)).not.toContain('restent en place')
+    expect(monde.base.superpdp_credentials ?? []).toHaveLength(0)
+  })
+
+  it('l’enregistrement fait, sa réponse perdue : 503 qui dit l’issue inconnue, jamais « rien n’a changé »', async () => {
+    const { r } = await jouerScenario(IDENTIFIANTS, ecriturePerdue(ENREGISTRER, 'upsert'), contexte)
+    expect(r.statut).toBe(503)
+    expect(phrase(r)).toContain('ils ont peut-être été enregistrés')
+    expect(phrase(r)).not.toContain('rien n\'a changé')
+  })
+
+  it('un refus que la base rend (son code) garde sa phrase d’échec certain', async () => {
+    const { r } = await jouerScenario(IDENTIFIANTS, {
+      ...RETIRER,
+      preparer: (m, voisine) => {
+        RETIRER.preparer?.(m, voisine)
+        m.pannes.push({ table: 'superpdp_credentials', operation: 'delete', erreur: { message: 'permission denied', code: '42501' } })
+      },
+    }, contexte)
+    expect(r.statut).toBe(500)
+    expect(phrase(r)).toContain('restent en place')
+  })
+})
+
+// ── evaluer-extraction : la sonde « cles » sous un délai, le motif sous une borne (edge-evaluer-extraction-1#1) ───────────────────
+const EVALUER = contrat('evaluer-extraction')
+const CLES = scenarioDe(EVALUER, 'la question « cles » : quatre « acceptée », la vraie extract-piece répond « Fichier vide. », rien de facturé')
+const sonde = (preparer: (m: Monde) => void): Scenario => ({
+  ...CLES,
+  preparer: (m, voisine) => {
+    CLES.preparer?.(m, voisine)
+    // Les délais de la sonde tombent tout de suite ; une réponse du monde factice (une promesse déjà résolue) arrive avant eux.
+    m.minuteriesImmediates = true
+    preparer(m)
+  },
+})
+const verdicts = (r: { json: unknown }) => r.json as Record<string, unknown>
+
+beforeAll(() => { prechauffer(sourceDe('evaluer-extraction')) })
+
+describe('evaluer-extraction : la sonde « cles » devant un appel qui ne répond pas', () => {
+  it('extract-piece ne répond jamais : 200 dans le délai, les trois premières « acceptée », la lecture « sans réponse dans le délai »', async () => {
+    const { r, monde } = await jouerScenario(EVALUER, sonde((m) => {
+      m.hotes[HOTE_PROJET] = (requete) => new Promise<Response>((_rendre, refuser) => {
+        requete.signal.addEventListener('abort', () => refuser(new DOMException('abandonnée', 'AbortError')), { once: true })
+      })
+    }), contexte)
+    expect(r.statut).toBe(200)
+    expect(verdicts(r)).toMatchObject({
+      publishable: 'acceptée', secrete_base: 'acceptée', secrete_comptes: 'acceptée', secrete_lecture: 'sans réponse dans le délai',
+    })
+    expect(monde.exceptions).toEqual([])
+  })
+
+  it('le service des comptes pend : son verdict le dit, et la lecture part quand même', async () => {
+    const { r } = await jouerScenario(EVALUER, sonde((m) => {
+      m.pannes.push({ auth: 'getUserById', erreur: { message: 'jamais rendue' }, sansReponse: true })
+    }), contexte)
+    expect(r.statut).toBe(200)
+    expect(verdicts(r)).toMatchObject({
+      publishable: 'acceptée', secrete_base: 'acceptée', secrete_comptes: 'sans réponse dans le délai', secrete_lecture: 'acceptée',
+    })
+  })
+
+  it('un corps de plusieurs Mio : « réponse illisible », sans le lire en entier', async () => {
+    let morceauxLus = 0
+    const { r } = await jouerScenario(EVALUER, sonde((m) => {
+      m.hotes[HOTE_PROJET] = () => {
+        const morceau = new Uint8Array(64 * 1024).fill(0x20)
+        // Un flux sans fin annoncée, de 8 Mio : la borne doit l'arrêter bien avant.
+        const flux = new ReadableStream<Uint8Array>({
+          pull(controleur) {
+            morceauxLus += 1
+            if (morceauxLus > 128) controleur.close()
+            else controleur.enqueue(morceau)
+          },
+        })
+        return new Response(flux, { status: 400, headers: { 'content-type': 'application/json' } })
+      }
+    }), contexte)
+    expect(r.statut).toBe(200)
+    expect(verdicts(r).secrete_lecture).toBe('inattendu : statut 400, réponse illisible')
+    expect(morceauxLus).toBeLessThan(10)
   })
 })

@@ -505,34 +505,119 @@ async function mesurerCategorisation(supabase, client, dossierId, modele, limite
 async function sonderCles(url) {
   const publique = cleSupabase("SUPABASE_PUBLISHABLE_KEYS", Deno.env.get("SUPABASE_PUBLISHABLE_KEYS"))
   const secrete = cleSupabase("SUPABASE_SECRET_KEYS", Deno.env.get("SUPABASE_SECRET_KEYS"))
-  const { error: refusPublique } = await createClient(url, publique)
+  const publiqueLue = await sousDelai(DELAI_D_UNE_QUESTION_MS, () => createClient(url, publique)
     .from("categories")
-    .select("id", { count: "exact", head: true })
+    .select("id", { count: "exact", head: true }))
   const admin = createClient(url, secrete)
-  const { error: refusBase } = await admin.from("super_admins").select("user_id", { count: "exact", head: true })
-  const { error: reponseComptes } = await admin.auth.admin.getUserById("00000000-0000-0000-0000-000000000000")
-  const reponseLecture = await fetch(`${url}/functions/v1/extract-piece`, { method: "POST", headers: { apikey: secrete } })
+  const baseLue = await sousDelai(DELAI_D_UNE_QUESTION_MS, () => admin.from("super_admins").select("user_id", { count: "exact", head: true }))
+  const comptesLus = await sousDelai(DELAI_D_UNE_QUESTION_MS, () => admin.auth.admin.getUserById("00000000-0000-0000-0000-000000000000"))
   // Le motif que rend la lecture se RECONNAÎT, il ne se recopie pas (relecture adverse du 25/12/2026) : la réponse peut venir de
   // la passerelle comme de la fonction, et un texte reçu ne sort d'aucune Edge Function. Seul « Fichier vide. », qui prouve la clé
-  // admise, se nomme ; tout autre motif se dit par son existence, le statut HTTP le complétant.
-  let motifLecture
-  try {
-    const motif = (await reponseLecture.json())?.error
-    motifLecture = motif === "Fichier vide." ? "« Fichier vide. »"
-      : motif === undefined || motif === null ? "aucun motif" : "un autre motif, non recopié"
-  } catch {
-    motifLecture = "réponse illisible"
-  }
+  // admise, se nomme ; tout autre motif se dit par son existence, le statut HTTP le complétant. La lecture du corps court sous le
+  // même délai que l'appel.
+  const lectureLue = await sousDelai(DELAI_D_UNE_QUESTION_MS, async (signal) => {
+    const reponseLecture = await fetch(`${url}/functions/v1/extract-piece`, { method: "POST", headers: { apikey: secrete }, signal })
+    const octets = await corpsBorne(reponseLecture, MAX_MOTIF_OCTETS)
+    let motifLecture
+    try {
+      if (octets === null) throw new Error("au-delà de la borne")
+      const motif = JSON.parse(new TextDecoder().decode(octets))?.error
+      motifLecture = motif === "Fichier vide." ? "« Fichier vide. »"
+        : motif === undefined || motif === null ? "aucun motif" : "un autre motif, non recopié"
+    } catch {
+      motifLecture = "réponse illisible"
+    }
+    return reponseLecture.status === 400 && motifLecture === "« Fichier vide. »"
+      ? "acceptée"
+      : `inattendu : statut ${reponseLecture.status}, ${motifLecture}`
+  })
+  const refus = (issue: IssueDUneQuestion<{ error?: unknown }>) => "sansReponse" in issue
+    ? verdictSansReponse(issue)
+    : issue.valeur?.error ? `refusée : ${citationDeLErreur(issue.valeur.error)}` : "acceptée"
   return {
-    publishable: refusPublique ? `refusée : ${citationDeLErreur(refusPublique)}` : "acceptée",
-    secrete_base: refusBase ? `refusée : ${citationDeLErreur(refusBase)}` : "acceptée",
-    secrete_comptes: reponseComptes?.status === 404
-      ? "acceptée"
-      : `inattendu : ${reponseComptes ? citationDeLErreur(reponseComptes) : "un compte a été rendu"}`,
-    secrete_lecture: reponseLecture.status === 400 && motifLecture === "« Fichier vide. »"
-      ? "acceptée"
-      : `inattendu : statut ${reponseLecture.status}, ${motifLecture}`,
+    publishable: refus(publiqueLue),
+    secrete_base: refus(baseLue),
+    secrete_comptes: "sansReponse" in comptesLus
+      ? verdictSansReponse(comptesLus)
+      : comptesLus.valeur?.error?.status === 404
+        ? "acceptée"
+        : `inattendu : ${comptesLus.valeur?.error ? citationDeLErreur(comptesLus.valeur.error) : "un compte a été rendu"}`,
+    secrete_lecture: "sansReponse" in lectureLue ? verdictSansReponse(lectureLue) : lectureLue.valeur,
   }
+}
+
+// CHAQUE QUESTION SOUS UN DÉLAI, LA RÉPONSE SOUS UNE BORNE (relecture du 01/01/2027 ; la règle du lot 4) : une passerelle qui
+// garde la connexion, un démarrage à froid d'extract-piece bloqué, un service des comptes qui pend tenaient la sonde jusqu'au mur
+// (150 s) — coupée là, elle ne rendait aucun verdict, pas même ceux des questions déjà passées. Chacune part sous
+// `DELAI_D_UNE_QUESTION_MS` (une minuterie, que le harnais des Edge Functions sait faire tomber, plutôt qu'`AbortSignal.timeout`) ;
+// sans réponse, son verdict le dit et la suivante part. Le motif d'extract-piece se lit sous `MAX_MOTIF_OCTETS` (« Fichier vide. »
+// en tient quelques dizaines), au-delà « réponse illisible », jamais lu en entier.
+const DELAI_D_UNE_QUESTION_MS = 15_000
+const MAX_MOTIF_OCTETS = 16 * 1024
+const SANS_REPONSE_DANS_LE_DELAI = "sans réponse dans le délai"
+
+type IssueDUneQuestion<T> = { valeur: T } | { sansReponse: "delai" | "exception" }
+
+/** `faire` sous un signal que la minuterie abandonne après `delaiMs`, en course avec elle ; une exception se dit, jamais ne lève. */
+async function sousDelai<T>(delaiMs: number, faire: (signal: AbortSignal) => PromiseLike<T>): Promise<IssueDUneQuestion<T>> {
+  const abandon = new AbortController()
+  let minuterie: ReturnType<typeof setTimeout> | undefined
+  const echeance = new Promise<IssueDUneQuestion<T>>((rendre) => {
+    minuterie = setTimeout(() => {
+      abandon.abort()
+      rendre({ sansReponse: "delai" })
+    }, delaiMs)
+  })
+  try {
+    return await Promise.race([Promise.resolve(faire(abandon.signal)).then((valeur): IssueDUneQuestion<T> => ({ valeur })), echeance])
+  } catch {
+    return { sansReponse: abandon.signal.aborted ? "delai" : "exception" }
+  } finally {
+    clearTimeout(minuterie)
+  }
+}
+
+/** Le verdict d'une question restée sans réponse. */
+function verdictSansReponse(issue: { sansReponse: "delai" | "exception" }): string {
+  return issue.sansReponse === "delai" ? SANS_REPONSE_DANS_LE_DELAI : "sans réponse (l'appel a échoué)"
+}
+
+/** Le corps d'une réponse, lu sous une borne d'octets : nul au-delà (annoncé ou lu), jamais lu en entier (le patron de superpdp-sync). */
+async function corpsBorne(reponse: Response, max: number): Promise<Uint8Array | null> {
+  const annonce = Number(reponse.headers.get("content-length") ?? "")
+  if (Number.isFinite(annonce) && annonce > max) {
+    try {
+      await reponse.body?.cancel()
+    } catch {
+      // Un flux déjà interrompu ne retient rien.
+    }
+    return null
+  }
+  if (!reponse.body) return new Uint8Array(0)
+  const lecteur = reponse.body.getReader()
+  const morceaux: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await lecteur.read()
+    if (done) break
+    total += value.length
+    if (total > max) {
+      try {
+        await lecteur.cancel()
+      } catch {
+        // Idem.
+      }
+      return null
+    }
+    morceaux.push(value)
+  }
+  const octets = new Uint8Array(total)
+  let position = 0
+  for (const morceau of morceaux) {
+    octets.set(morceau, position)
+    position += morceau.length
+  }
+  return octets
 }
 
 // ── DÉBUT CLÉS SUPABASE ─────────────────────────────────────────────────────────────────────────
