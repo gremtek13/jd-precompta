@@ -296,6 +296,19 @@ describe('au nom de qui est le justificatif (MANQ2-Q2 (A), FE-109)', () => {
     expect(justificatifAuNomDeDitAuCabinet(km({}))).toBeNull()
   })
 
+  // notes-de-frais#2 (relecture du 01/01/2027) : le refus libère le justificatif (`piece_id` nul) sans toucher à sa
+  // qualification, et un brouillon peut la porter sans pièce : aucune phrase ne dit « ce justificatif » d'une note qui n'en a pas.
+  it('rien ne dit « ce justificatif » d’une note sans justificatif : refusée, ou brouillon sans pièce', () => {
+    const refusee = note({ etat: 'refusee', piece_id: null, justificatif_au_nom_de: 'entreprise' })
+    expect(justificatifAuNomDeDitAuClient(refusee)).toBeNull()
+    expect(justificatifAuNomDeDitAuCabinet(refusee)).toBeNull()
+    const brouillon = note({ etat: 'brouillon', piece_id: null, justificatif_au_nom_de: 'beneficiaire' })
+    expect(justificatifAuNomDeDitAuClient(brouillon)).toBeNull()
+    expect(justificatifAuNomDeDitAuCabinet(note({ etat: 'soumise', piece_id: null, justificatif_au_nom_de: null }))).toBeNull()
+    expect(justificatifAuNomDeDitAuClient(note({ etat: 'refusee', justificatif_au_nom_de: 'entreprise' })))
+      .toBe('Ce justificatif est une facture à ton activité.')
+  })
+
   it('l’attention du cabinet : une note soumise, approuvée ou remboursée qui le dit au nom de l’entreprise, et elle seule', () => {
     for (const etat of ['soumise', 'approuvee', 'remboursee'] as const) {
       const a = attentionDuJustificatifAuNomDe(note({ etat, justificatif_au_nom_de: 'entreprise' }))
