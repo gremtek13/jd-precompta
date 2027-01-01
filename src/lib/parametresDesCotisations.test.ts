@@ -176,3 +176,21 @@ describe('les deux cases d’un médecin (RET-Q2)', () => {
   })
 })
 
+
+// ── Filet du 01/01/2027 — les paramètres des cotisations : les bornes exactes de la date, le taux réaffiché à la virgule ──
+describe('Filet du 01/01/2027 — les paramètres des cotisations', () => {
+  // filet-cotisations-parametres#2 : la contrainte `debuts_d_activite_date` accepte ses deux bornes ; l'écran aussi.
+  it('le 01/01/1900 et le 31/12/2100, bornes de la contrainte, partent', () => {
+    const date = (debutActivite: string) => valeursSaisies({ debutActivite, acre: '', tauxDentiste: '', cumul: '', dispense: '', exoneration: '' })
+    for (const d of ['1900-01-01', '2100-12-31']) {
+      expect(date(d).refus, d).toBeNull()
+      expect(date(d).valeurs?.debut_activite, d).toBe(d)
+    }
+  })
+
+  // filet-cotisations-parametres#3 : un taux lu (0.35) se réaffiche à la virgule dans le formulaire.
+  it('le taux dentiste lu se réaffiche à la virgule', () => {
+    expect(saisieDe({ debut_activite: null, acre: null, taux_dentiste: 0.35 }).tauxDentiste).toBe('0,35')
+    expect(saisieDe({ debut_activite: null, acre: null, taux_dentiste: null }).tauxDentiste).toBe('')
+  })
+})

@@ -222,3 +222,17 @@ describe('l’exonération de 2025 en zone d’intervention prioritaire, tenue (
   })
 })
 
+
+// ── Filet du 01/01/2027 — les cotisations définitives de la CIPAV quand le volet de l'Urssaf ne s'estime pas ─────────────
+describe('Filet du 01/01/2027 — definitivesDeLUrssaf', () => {
+  // filet-cotisations-parametres#1 : un volet de l'Urssaf qui ne s'estime pas se rend tel quel, avec SON motif — jamais celui
+  // de la retraite, et jamais une lecture d'un total qui n'existe pas.
+  it('pour la CIPAV, un volet de l’Urssaf indisponible se rend tel quel, quelle que soit la retraite', () => {
+    const u = { disponible: false as const, motif: 'm' }
+    expect(definitivesDeLUrssaf(u, { disponible: false, motif: 'm' }, 'liberal_cipav')).toBe(u)
+    expect(definitivesDeLUrssaf(u, null, 'liberal_cipav')).toBe(u)
+    const retraite = estimerLaRetraiteAffichee(entree('liberal_cipav'), { tenues: false, cumulChoisi: 'non_renseigne' })
+    if (!retraite.disponible) throw new Error(retraite.motif)
+    expect(definitivesDeLUrssaf(u, retraite, 'liberal_cipav')).toBe(u)
+  })
+})

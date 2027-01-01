@@ -317,3 +317,21 @@ describe('les mots', () => {
     for (const t of textes) expect(motsDuCabinet(t), t).toEqual([])
   })
 })
+
+// ── Filet du 01/01/2027 — « Mon analyse » : une année d'avant négative n'est pas une base ────────────────────────────────
+describe('Filet du 01/01/2027 — « Mon analyse »', () => {
+  // filet-hausse-ca#4 : du 1er au 14 janvier 2026, un avoir seul (−300 € HT) ; du 1er au 14 janvier 2027, 1 000 € facturés.
+  // L'année d'avant est négative : aucune variation, jamais « −433 % » à côté d'un chiffre en hausse.
+  it('une année d’avant négative (avoirs plus forts que les factures) ne donne aucune variation', () => {
+    expect(A.variation({ centimes: 100000, n1Centimes: -30000 })).toBeNull()
+    const ca = A.chiffreDAffairesFacture(listes({
+      factures: [
+        facture({ id: 'av', type: 'avoir', facture_origine_id: 'f0', date_emission: '2026-01-10', montant_ht: -300 }),
+        facture({ id: 'f1', date_emission: '2027-01-10', montant_ht: 1000 }),
+      ],
+    }), '2027-01-14')
+    if (ca.etat !== 'lu') throw new Error(ca.etat)
+    expect(ca.mois).toMatchObject({ centimes: 100000, n1Centimes: -30000 })
+    expect(A.variation(ca.mois)).toBeNull()
+  })
+})

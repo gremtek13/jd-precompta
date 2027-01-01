@@ -749,3 +749,74 @@ describe('les mots', () => {
     expect(motsDuCabinet(module.TRESORERIE_INTRODUCTION_SANS_VENTES)).toEqual([])
   })
 })
+
+// ── Filet du 01/01/2027 — « Ma trésorerie à 90 jours » : les bornes du jour même et l'égalité des deux sources ───────────
+describe('Filet du 01/01/2027 — « Ma trésorerie à 90 jours »', () => {
+  const lignesLues = (lignes: MouvementDuReleve[]) => ({ lignes, complete: true, motif: null })
+
+  // filet-tresorerie-client#1 : l'échéancier rend les échéances à partir d'aujourd'hui INCLUS ; celle du jour est comptée
+  // dans la projection, et ne se dit donc jamais en plus « échue… ni comptée ici ».
+  it('une cotisation due aujourd’hui est comptée une fois, jamais dite échue en plus', () => {
+    const t = projetee(composerTresorerie({
+      achats: FERMES, aujourdHui: '2026-12-05', depart: departLu(100000, '2026-11-30'), creances: { etat: 'fermees' },
+      releve: lignesLues([]),
+      echeances: {
+        etat: 'lues', partiel: null,
+        cotisations: [{ id: 'c1', echeance: '2026-12-05', previsionnel: false, paiement_personnel_le: null, montant_appele: 312, montant_verse: null }],
+        echeances: [echeance({ id: 'cotisation-c1', date: '2026-12-05', montant: { valeur: 312, estimation: false } })],
+      },
+    }))
+    // 312 € = 31 200 centimes ; 100 000 − 31 200 = 68 800.
+    expect(t.mouvements.map((m) => [m.id, m.centimes])).toEqual([['cotisation-c1', -31200]])
+    expect(t.finCentimes).toBe(68800)
+    expect(t.nonComptes.filter((n) => n.cle.startsWith('echeance-echue-'))).toEqual([])
+  })
+
+  // filet-tresorerie-client#2 : un encaissement enregistré AUJOURD'HUI, sans mouvement du relevé, n'est plus un reste dû et
+  // n'est pas dans le solde lu : il se dit, avec sa somme.
+  it('un encaissement enregistré aujourd’hui se dit « encaissé depuis le relevé », avec sa somme', () => {
+    const base = ventes([{ id: 'f1', numero: 'F1', echeance: '2026-12-01', ttc: 500 }])
+    if (base.etat !== 'lues') throw new Error(base.etat)
+    const listes = {
+      ...base.listes,
+      encaissements: [{
+        id: 'e1', dossier_id: 'd1', facture_id: 'f1', annule_id: null, retire_le: null, ligne_bancaire_id: null, moyen: 'virement',
+        montant: 500, date_encaissement: AUJOURDHUI,
+      } as never],
+    }
+    const t = projetee(composerTresorerie({
+      achats: FERMES, aujourdHui: AUJOURDHUI, depart: departLu(0, '2026-10-31'), creances: { etat: 'lues', listes },
+      echeances: echeances([]), releve: lignesLues([]),
+    }))
+    // Réglée en entier : elle sort de la projection.
+    expect(t.mouvements).toEqual([])
+    expect(t.nonComptes.find((n) => n.cle === 'encaisse-depuis-le-releve')?.centimes).toBe(50000)
+  })
+
+  // filet-tresorerie-client#3 : à égalité, le relevé (vérifié) l'emporte sur la déclaration ; un achat payé AVANT le solde
+  // par le relevé est dans le solde, même si le client l'a déclaré payé après.
+  it('à égalité, le relevé l’emporte : un achat rapproché avant le solde n’est jamais « payé depuis le relevé »', () => {
+    const releveDuCabinet = [mouvement({ id: 'm1', piece_id: 'a', montant: -60, date: '2026-11-10' })]
+    const declare = [declaration({ piece_id: 'a', montant: 60, date_paiement: '2026-11-13' })]
+    expect(reglementDeLAchat('a', releveDuCabinet, [], declare, '2026-11-12')).toEqual({ payeCentimes: 6000, apresLeSoldeCentimes: 0 })
+    const t = projetee(avecAchats(achatsLus([piece({ id: 'a', montant_ttc: 60 })], declare), releveDuCabinet))
+    expect(t.mouvements).toEqual([])
+    expect(t.nonComptes.some((n) => n.cle === 'achats-payes-depuis-le-releve')).toBe(false)
+  })
+
+  // filet-tresorerie-client#4 : un compte à 0,00 € n'est pas à découvert — ni au départ, ni après une sortie qui l'y ramène.
+  it('un solde à zéro exactement n’est pas un découvert', () => {
+    const zero = projetee(composerTresorerie({
+      achats: FERMES, releve: RELEVE_VIDE, aujourdHui: AUJOURDHUI, depart: departLu(0), creances: { etat: 'fermees' }, echeances: echeances([]),
+    }))
+    expect(zero.premierDecouvert).toBeNull()
+    const ramene = projetee(composerTresorerie({
+      achats: FERMES, releve: RELEVE_VIDE, aujourdHui: AUJOURDHUI, depart: departLu(10000), creances: { etat: 'fermees' },
+      echeances: echeances([echeance({ id: 'cot', date: '2026-12-05', montant: { valeur: 100, estimation: false } })]),
+    }))
+    // 10 000 centimes − 100 € = 0.
+    expect(ramene.premierDecouvert).toBeNull()
+    expect(ramene.finCentimes).toBe(0)
+    expect(ramene.pointBas).toEqual({ centimes: 0, date: '2026-12-05' })
+  })
+})

@@ -747,3 +747,53 @@ describe('le lot suivant du tableau de bord (CA-DIX-Q1)', () => {
     expect(phraseDesNonCalcules(3, 10)).toContain('en lit 3 de plus')
   })
 })
+
+// ── Filet du 01/01/2027 — l'alerte du chiffre d'affaires : les bornes d'une période, l'année de la marque, le crédit ignoré ──
+describe('Filet du 01/01/2027 — l’alerte du chiffre d’affaires', () => {
+  // filet-hausse-ca#1 : un crédit à traiter daté du DERNIER ou du PREMIER jour d'une période la retient comme un autre. Sans
+  // lui, septembre compterait 7 000 € au lieu de 10 000 € : 27 000 € contre 30 000 €, −10 % pile, une fausse baisse.
+  it('un crédit à traiter du dernier ou du premier jour du trimestre le retient ; celui du 30/09 de l’année d’avant tait sa comparaison', () => {
+    const seuils = { hausse: null, baisse: 10 }
+    const chiffre = chiffreParMois({ ...MOIS_2025, ...MOIS_2026_PLAT, '2026-09': 700_000 })
+    const avecCredit = (date: string) => jugerLaHausse(entrees({
+      seuils, chiffreDAffaires: chiffre, releve: [...releveDe('2025-01', '2026-10'), { date, montant: 3000, statut: 'non_rapprochee' }],
+    }))
+    expect(avecCredit('2026-09-30')).toEqual({
+      etat: 'en_attente', trimestre: { annee: 2026, trimestre: 3 }, seuils, raison: 'mouvements_a_traiter', mois: ['2026-09'],
+    })
+    expect(avecCredit('2026-07-01')).toMatchObject({ etat: 'en_attente', raison: 'mouvements_a_traiter', mois: ['2026-07'] })
+    // L'année d'avant du trimestre et du cumul porte ce crédit ; les douze mois manquent au relevé : rien ne se compare.
+    for (const [date, mois] of [['2025-09-30', '2025-09'], ['2025-07-01', '2025-07']]) {
+      const h = jugerLaHausse(entrees({ releve: [...releveDe('2025-01', '2026-10'), { date, montant: 3000, statut: 'non_rapprochee' }] }))
+      expect(h, date).toMatchObject({
+        etat: 'sans_comparaison',
+        duTrimestre: { etat: 'non_comparable', raison: 'mouvements_a_traiter', mois: [mois] },
+        duCumul: { etat: 'non_comparable', raison: 'mouvements_a_traiter', mois: [mois] },
+      })
+    }
+  })
+
+  // filet-hausse-ca#2 : la lecture rend toutes les marques du dossier ; celle du 3e trimestre 2025 ne tait pas l'alerte du 3e
+  // trimestre 2026 (une baisse de 25 % : 2 250 000 centimes contre 3 000 000).
+  it('la marque « vue avec le client » d’un trimestre de même rang d’une autre année n’y fait rien', () => {
+    const h = jugee(jugerLaHausse(entrees({
+      seuils: { hausse: 20, baisse: 20 },
+      chiffreDAffaires: chiffreParMois({ ...MOIS_2025, ...MOIS_2026_PLAT, '2026-07': 250_000 }),
+      vues: [{ dossier_id: 'd1', annee: 2025, trimestre: 3, vue_par: 'u1', vue_le: '2025-11-16T09:00:00Z' }],
+    })))
+    expect(h.duTrimestre).toMatchObject({ comparaison: { centimes: 2_250_000, precedentCentimes: 3_000_000, variationDixiemes: -250 } })
+    expect(h.vue).toBeNull()
+    expect(alerteAVoir(h)).toBe(true)
+  })
+
+  // filet-hausse-ca#3 : un crédit « ignoré » (Ne pas comptabiliser) est traité ; il ne retient rien. Juillet à 17 500 € :
+  // 37 500 € contre 30 000 €, +25 %.
+  it('un crédit ignoré ne retient pas le trimestre : la hausse se juge', () => {
+    const h = jugee(jugerLaHausse(entrees({
+      releve: [...releveDe('2025-01', '2026-10'), { date: '2026-08-05', montant: 5000, statut: 'ignoree' }],
+      chiffreDAffaires: chiffreParMois({ ...MOIS_2025, ...MOIS_2026_PLAT, '2026-07': 1_750_000 }),
+    })))
+    expect(h.hausse).toBe(true)
+    expect(h.duTrimestre).toMatchObject({ etat: 'comparee', comparaison: { variationDixiemes: 250, franchit: 'hausse' } })
+  })
+})
