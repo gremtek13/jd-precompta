@@ -111,3 +111,21 @@ describe('RGPD.md nomme chaque table et chaque seau de l’export', () => {
     expect(() => seauxDeLExport([{ chemin: 'x.sql', texte: "delete from storage.buckets where id = 'packs';" }])).toThrow()
   })
 })
+
+describe('le §4 bis ne dit pas « aucun accès client » d’une famille qu’une fonction ouvre au client (docs-rgpd#2)', () => {
+  // La ligne des honoraires disait « aucun accès client » alors que `lettres_de_mission_du_client`, accordée à
+  // `authenticated` et gardée par `client_du_dossier(…, 'documents')`, rend au client ses lettres proposées depuis le
+  // 03/12/2026. La fonction est lue dans l'export, jamais supposée.
+  const lettres = fichiersDuSchema().find((f) => /create function public\.lettres_de_mission_du_client\b/.test(f.texte))
+
+  it('l’export ouvre les lettres de mission au client « Documents », et la ligne des honoraires le dit', () => {
+    expect(lettres, 'lettres_de_mission_du_client absente de l’export').toBeDefined()
+    expect(lettres!.texte).toMatch(/client_du_dossier\(p_dossier_id, 'documents'\)/)
+    expect(lettres!.texte).toMatch(/grant execute on function public\.lettres_de_mission_du_client\([^)]*\) to authenticated/)
+    const ligne = REGISTRE.split('\n').find((l) => l.startsWith('| **Les honoraires du cabinet**'))
+    expect(ligne).toBeDefined()
+    expect(ligne).not.toMatch(/aucun accès client/)
+    expect(ligne).toContain('`lettres_de_mission_du_client`')
+    expect(ligne).toContain('accès « Documents »')
+  })
+})
