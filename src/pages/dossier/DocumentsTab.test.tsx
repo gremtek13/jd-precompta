@@ -2,6 +2,8 @@ import { COUPURE_AVANT_LA_REPONSE } from '../../lib/coupureDuReseau'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import DocumentsTab from './DocumentsTab'
+import { ModulesFournis } from '../../context/ModulesOuverts'
+import { MODULES_OPTIONNELS, type ModuleOptionnel } from '../../lib/modulesDuCabinet'
 import { EmplacementPanneauDroit, FournisseurPanneauDroit } from '../../components/PanneauDroit'
 import type { DocumentDivers, SousDossier } from '../../lib/types'
 import { espionnerLesOnglets } from '../../test/ongletsOuverts'
@@ -347,6 +349,28 @@ describe('DocumentsTab — les documents et les demandes du cabinet (B3a)', () =
     rendre()
     expect(await screen.findByText('Section des documents de dossier-de-test')).toBeTruthy()
     expect(screen.getByText('Section des demandes de dossier-de-test')).toBeTruthy()
+    expect(document.querySelector('[data-module-ferme]')).toBeNull()
+  })
+
+  // LE CABINET SANS L'ESPACE CLIENT DE GESTION (sql-options-tenue#1, relecture du 01/01/2027) : « Mes documents », « Mes
+  // demandes », la case « Documents » et la relance par e-mail en sont ; les deux sections s'offraient quand même dans l'onglet
+  // Documents, du socle. L'onglet reste ; les deux sections se taisent, l'avis du module à leur place.
+  it('levé, l’espace client de gestion fermé : ni documents mis à disposition ni demandes, l’avis du module à leur place', async () => {
+    reinitialiser()
+    drapeau.documents = true
+    const ouverts = MODULES_OPTIONNELS.filter((m): m is ModuleOptionnel => m !== 'espace_client')
+    render(
+      <ModulesFournis etat={{ etat: 'lus', ouverts }}>
+        <FournisseurPanneauDroit>
+          <DocumentsTab dossierId="dossier-de-test" />
+          <EmplacementPanneauDroit />
+        </FournisseurPanneauDroit>
+      </ModulesFournis>,
+    )
+    await screen.findByRole('button', { name: "C'est une facture" })
+    expect(screen.queryByText(/Section des/)).toBeNull()
+    expect(document.querySelector('[data-module-ferme="espace_client"]')?.textContent)
+      .toMatch(/^L’envoi de documents et de demandes au client appartient au module /)
   })
 })
 

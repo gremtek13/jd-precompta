@@ -133,11 +133,11 @@ const SOURCES: Source[] = [...fichiers('src/components'), ...fichiers('src/pages
   .map((chemin) => ({ chemin, texte: readFileSync(RACINE + chemin, 'utf8') }))
 
 describe('les sections d’un module ne se montent que sous leur module (OPT3, OPT6)', () => {
-  it('chaque section, dans chaque écran qui la monte (plancher : 9 montages gardés, 7 sections vues)', () => {
+  it('chaque section, dans chaque écran qui la monte (plancher : 13 montages gardés, 11 sections vues)', () => {
     const r = fautesDesSections(SOURCES, MODULE_DE_LA_SECTION, EXCEPTIONS)
     expect(r.fautes).toEqual([])
-    expect(r.montagesGardes).toBeGreaterThanOrEqual(9)
-    expect(r.sectionsVues).toBeGreaterThanOrEqual(7)
+    expect(r.montagesGardes).toBeGreaterThanOrEqual(13)
+    expect(r.sectionsVues).toBeGreaterThanOrEqual(11)
     expect(Object.keys(EXCEPTIONS)).toHaveLength(NOMBRE_D_EXCEPTIONS)
   })
 })
@@ -182,5 +182,15 @@ describe('le relevé des sections, éprouvé par des défauts plantés', () => {
     expect(fautesDesSections([section, neuve, page(`{estOuvert('assurance_maladie', o) && <PaiementsAssuranceMaladie />}<ResumeDesEcrituresLibres />`)], table, {}).fautes)
       .toEqual(['ResumeDesEcrituresLibres (src/components/EcrituresLibresResume.tsx) : une section de « tenue » sans module déclaré'])
     expect(fautesDesSections([section, page('<p />')], table, {}).fautes).toEqual(['PaiementsAssuranceMaladie : déclarée, jamais montée'])
+  })
+  // Les noms ajoutés le 01/01/2027 (sql-options-tenue#1 et #2) : une section de Documents ou de Financement qui publie au client,
+  // absente de la table, se voit par son seul nom de fichier.
+  it('les sections qui publient ou demandent au client se reconnaissent à leur nom : absentes de la table, une faute', () => {
+    const demandes: Source = { chemin: 'src/pages/dossier/DemandesAuClient.tsx', texte: 'export default function DemandesAuClient() { return null }' }
+    const situations: Source = { chemin: 'src/pages/dossier/SituationsPubliees.tsx', texte: 'export default function SituationsPubliees() { return null }' }
+    expect(fautesDesSections([demandes, situations, page('<DemandesAuClient /><SituationsPubliees />')], {}, {}).fautes).toEqual([
+      'DemandesAuClient (src/pages/dossier/DemandesAuClient.tsx) : une section de « espace_client » sans module déclaré',
+      'SituationsPubliees (src/pages/dossier/SituationsPubliees.tsx) : une section de « tenue » sans module déclaré',
+    ])
   })
 })

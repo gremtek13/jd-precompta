@@ -257,6 +257,14 @@ export const MODULE_DE_LA_SECTION: Readonly<Record<string, ModuleOptionnel>> = {
   MissionsEnVigueurCard: 'honoraires',
   // L'état préparatoire de la DAS2 (lib/etatDas2.ts), une déclaration : sous la 2035 de Clôture, de la tenue comme elle.
   EtatDas2Card: 'tenue',
+  // Ce que le cabinet publie ou demande au client depuis un onglet du socle (relecture adverse du 01/01/2027, sql-options-tenue#1
+  // et #2) : les documents mis à disposition et les demandes (onglet Documents) vont à « Mes documents » et « Mes demandes »,
+  // la prévision publiée (Financement) à « Ma trésorerie », de l'espace client ; la situation publiée (Financement) à « Mes
+  // comptes », de la tenue, que `frontiere_de_la_tenue` exige en base à la publication.
+  DocumentsMisADisposition: 'espace_client',
+  DemandesAuClient: 'espace_client',
+  PrevisionsPubliees: 'espace_client',
+  SituationsPubliees: 'tenue',
 }
 
 /** Les noms de fichier qui désignent un module : tout composant ainsi nommé, monté hors de son propre fichier, est une section
@@ -265,6 +273,10 @@ export const NOMS_DES_SECTIONS: readonly (readonly [RegExp, ModuleOptionnel])[] 
   [/AssuranceMaladie|DuContrePaye/, 'assurance_maladie'],
   [/EcrituresLibres|EcritureLibre/, 'tenue'],
   [/ConnexionBancaire/, 'connexion_bancaire'],
+  // Une publication ou une demande au client qui passe par un écran d'un module (relecture du 01/01/2027) : sans ces noms, les
+  // quatre sections de Documents et de Financement échappaient au relevé, la liste fermée ci-dessus ne les nommant pas.
+  [/SituationsPubliees/, 'tenue'],
+  [/PrevisionsPubliees|DocumentsMisADisposition|DemandesAuClient/, 'espace_client'],
 ]
 
 // ── La lecture (le côté fermé) ─────────────────────────────────────────────────────────────────────────────────────────

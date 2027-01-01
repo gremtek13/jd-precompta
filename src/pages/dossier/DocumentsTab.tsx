@@ -12,6 +12,9 @@ import AjouterDocumentsModal from './AjouterDocumentsModal'
 import DocumentsMisADisposition from './DocumentsMisADisposition'
 import DemandesAuClient from './DemandesAuClient'
 import { DOCUMENTS_ET_DEMANDES_PREVUS } from '../../lib/documentsEtDemandes'
+import AvisDuModuleFerme from '../../components/AvisDuModuleFerme'
+import { useModulesOuverts } from '../../context/ModulesOuverts'
+import { estOuvert } from '../../lib/modulesDuCabinet'
 import { documentsAvecTexteOcr, enregistrerTexteOcr, lireTexteOcrDuDocument } from '../../lib/texteOcr'
 import { documentsARelire, relireTextesDocuments } from '../../lib/relectureDocuments'
 import { lireTout } from '../../lib/lectureComplete'
@@ -67,6 +70,7 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
 }) {
   // Le tri choisi d'un clic sur un en-tête (16/11/2026) : l'affichage seul, remis à l'ordre d'origine au changement de dossier.
   const { tri, trierPar, choisirTri } = useTriDuTableau(dossierId)
+  const { ouverts: modulesOuverts } = useModulesOuverts()
   const [documents, setDocuments] = useState<DocumentDivers[]>([])
   const [sousDossiers, setSousDossiers] = useState<SousDossier[]>([])
   const [loading, setLoading] = useState(true)
@@ -1104,12 +1108,18 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
       )}
 
       {/* Les documents que le cabinet met à disposition et ses demandes au client (ligne 51.5, étape B3a) : avec leur
-          migration seulement (`DOCUMENTS_ET_DEMANDES_PREVUS`) — avant, leurs tables n'existent pas. */}
-      {DOCUMENTS_ET_DEMANDES_PREVUS && (
+          migration seulement (`DOCUMENTS_ET_DEMANDES_PREVUS`) — avant, leurs tables n'existent pas —, et sous le module
+          « Espace client de gestion » (sql-options-tenue#1, relecture du 01/01/2027) : « Mes documents », « Mes demandes », la
+          case « Documents » et la relance par e-mail en sont ; sans lui, le cabinet publierait et demanderait vers un espace
+          que le client n'a pas. L'avis du module dit pourquoi à leur place. */}
+      {DOCUMENTS_ET_DEMANDES_PREVUS && estOuvert('espace_client', modulesOuverts) && (
         <>
           <DocumentsMisADisposition dossierId={dossierId} />
           <DemandesAuClient dossierId={dossierId} />
         </>
+      )}
+      {DOCUMENTS_ET_DEMANDES_PREVUS && (
+        <AvisDuModuleFerme quoi="L’envoi de documents et de demandes au client" module="espace_client" cadre="dossier" />
       )}
     </>
   )
