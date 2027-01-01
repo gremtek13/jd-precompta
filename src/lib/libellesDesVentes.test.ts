@@ -373,3 +373,17 @@ describe('aucun nom lu hors de la règle, dans une écriture composée ni dans l
     expect(muter('src/lib/fec.ts', 'auxiliaireDuTiers(tiersAuFec(piece), e.compte, modele)', 'auxiliaireDuTiers(piece ?? { tiers: null }, e.compte, modele)').length).toBe(1)
   })
 })
+
+describe('Filet du 01/01/2027 — la borne de 200 caractères du libellé d’un mouvement des ventes', () => {
+  const entreprise = (numero: string, nom: string) => ({ numero, tiers_siret: SIRET_VALIDE, tiers_nom: nom })
+
+  it('200 caractères pile gardent les noms ; 201 retombent sur les seuls numéros', () => {
+    // « Relevé du 16/12/2026 — » (23) + « F2026-0001 — » (13) + 75 + « , » (2) + « F2026-0002 — » (13) + 74 = 200.
+    const pile = libelleDUnMouvementDesVentes('2026-12-16', [entreprise('F2026-0001', 'A'.repeat(75)), entreprise('F2026-0002', 'B'.repeat(74))])
+    expect(pile).toBe(`Relevé du 16/12/2026 — F2026-0001 — ${'A'.repeat(75)}, F2026-0002 — ${'B'.repeat(74)}`)
+    expect(pile).toHaveLength(200)
+    expect(LONGUEUR_DU_LIBELLE_D_UN_MOUVEMENT).toBe(200)
+    const unDeTrop = libelleDUnMouvementDesVentes('2026-12-16', [entreprise('F2026-0001', 'A'.repeat(75)), entreprise('F2026-0002', 'B'.repeat(75))])
+    expect(unDeTrop).toBe('Relevé du 16/12/2026 — F2026-0001, F2026-0002')
+  })
+})

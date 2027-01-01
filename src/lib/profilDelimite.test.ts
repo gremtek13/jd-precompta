@@ -309,3 +309,39 @@ describe('les noms', () => {
     expect(nomDeLArchiveDelimitee('123456789ECRITURES20261231.csv')).toBe('123456789ECRITURES20261231.zip')
   })
 })
+
+describe('Filet du 01/01/2027 — les journaux réunis sous un même code du logiciel', () => {
+  // Deux écritures écrites à la main (FEC à dix-huit colonnes) : les Achats le 10 janvier, la Banque le 10 février.
+  const ENTETE = ['JournalCode', 'JournalLib', 'EcritureNum', 'EcritureDate', 'CompteNum', 'CompteLib', 'CompAuxNum', 'CompAuxLib',
+    'PieceRef', 'PieceDate', 'EcritureLib', 'Debit', 'Credit', 'EcritureLet', 'DateLet', 'ValidDate', 'Montantdevise', 'Idevise'].join('\t')
+  const ligne = (journal: string, lib: string, num: string, date: string, compte: string, debit: string, credit: string) =>
+    [journal, lib, num, date, compte, 'Compte', '', '', 'P-1', date, 'Libellé', debit, credit, '', '', date, '', ''].join('\t')
+  const FEC = [
+    ENTETE,
+    ligne('AC', 'Achats', 'AC00001', '20260110', '606100', '10,00', '0,00'),
+    ligne('AC', 'Achats', 'AC00001', '20260110', '401000', '0,00', '10,00'),
+    ligne('BQ', 'Banque', 'BQ00001', '20260210', '627000', '5,00', '0,00'),
+    ligne('BQ', 'Banque', 'BQ00001', '20260210', '512000', '0,00', '5,00'),
+  ].join('\r\n') + '\r\n'
+  const reglagesReunis = regles({
+    journaux: { AC: 'HA', BQ: 'HA' }, entete: false,
+    colonnes: [colonne('journal_code'), colonne('journal_lib'), colonne('date'), colonne('compte'), colonne('debit'), colonne('credit')],
+  })
+
+  it('chaque ligne du code HA porte le libellé du premier journal écrit (« Achats »), comme la note le dit', () => {
+    const e = reussi(mettreEnFormeDelimite(FEC, reglagesReunis, null, null))
+    const corps = lire(e.texte, ';', '\r\n')
+    expect(corps).toHaveLength(4)
+    expect(corps.map((l) => l.slice(0, 2))).toEqual([['HA', 'Achats'], ['HA', 'Achats'], ['HA', 'Achats'], ['HA', 'Achats']])
+    expect(e.reunis).toEqual([{
+      eux: 'HA', libelle: 'Achats', journaux: [{ nous: 'AC', libelleDuFec: 'Achats' }, { nous: 'BQ', libelleDuFec: 'Banque' }],
+    }])
+  })
+
+  it('février ne porte que la Banque : aucune réunion ne se dit, un seul journal', () => {
+    const e = reussi(mettreEnFormeDelimite(FEC, reglagesReunis, { du: '2026-02-01', au: '2026-02-28' }, null))
+    expect(e.lignes).toBe(2)
+    expect(e.journaux.map((j) => j.nous)).toEqual(['BQ'])
+    expect(e.reunis).toEqual([])
+  })
+})

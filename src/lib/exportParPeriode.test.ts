@@ -236,3 +236,32 @@ describe('les mois non couverts par un relevé contrôlé', () => {
     expect(phraseDesMoisNonCouverts(['2026-02', '2026-03'])).toMatch(/^Les mois de février 2026 et mars 2026 ne sont pas couverts jusqu’à leur fin/)
   })
 })
+
+describe('Filet du 01/01/2027 — une journée, et les journaux réunis d’une période', () => {
+  it('des bornes d’un seul jour (le 31 décembre) sont une période acceptée', () => {
+    expect(jugerLaPeriode({ sorte: 'bornes', du: '2026-12-31', au: '2026-12-31' }, EXERCICE)).toEqual({
+      ok: true, du: '2026-12-31', au: '2026-12-31', entiere: false, libelle: 'la période du 31/12/2026 au 31/12/2026',
+    })
+  })
+
+  it('AC et BQ sous le même code HA : l’exercice les dit réunis, février (la Banque seule) ne dit aucune réunion', () => {
+    const ENTETE = ['JournalCode', 'JournalLib', 'EcritureNum', 'EcritureDate', 'CompteNum', 'CompteLib', 'CompAuxNum', 'CompAuxLib',
+      'PieceRef', 'PieceDate', 'EcritureLib', 'Debit', 'Credit', 'EcritureLet', 'DateLet', 'ValidDate', 'Montantdevise', 'Idevise'].join('\t')
+    const ligne = (journal: string, lib: string, num: string, date: string, compte: string, debit: string, credit: string) =>
+      [journal, lib, num, date, compte, 'Compte', '', '', 'P-1', date, 'Libellé', debit, credit, '', '', date, '', ''].join('\t')
+    const f = [
+      ENTETE,
+      ligne('AC', 'Achats', 'AC00001', '20260110', '606100', '10,00', '0,00'),
+      ligne('AC', 'Achats', 'AC00001', '20260110', '401000', '0,00', '10,00'),
+      ligne('BQ', 'Banque', 'BQ00001', '20260210', '512000', '5,00', '0,00'),
+      ligne('BQ', 'Banque', 'BQ00001', '20260210', '758000', '0,00', '5,00'),
+    ].join('\r\n') + '\r\n'
+    const ex = exercice(f, reglages({ journaux: { ...REGLAGES_PROPOSES_ACD.journaux, AC: 'HA', BQ: 'HA' } }))
+    expect(ex.reunis).toHaveLength(1)
+    expect(ex.reunis[0].journaux.map((j) => j.nous)).toEqual(['AC', 'BQ'])
+    const fevrier = reussi(restreindreALaPeriode(f, ex, false, { du: '2026-02-01', au: '2026-02-28' }))
+    expect(fevrier.lignes).toBe(2)
+    expect(fevrier.journaux.map((j) => j.nous)).toEqual(['BQ'])
+    expect(fevrier.reunis).toEqual([])
+  })
+})

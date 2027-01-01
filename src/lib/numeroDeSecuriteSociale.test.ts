@@ -200,3 +200,37 @@ describe('ce qui sort du module', () => {
     expect(code).not.toMatch(/\bimport\b|\brequire\(|\bconsole\.|\bDate\b|\bfetch\(|\bDeno\b/)
   })
 })
+
+describe('Filet du 01/01/2027 — les bornes des mois, les cinq 9 et le séparateur du sixième groupe', () => {
+  // Des numéros FICTIFS (commune 999 de Paris, ou 099, qu'aucune commune ne porte) ; la clé fabriquée ici, 97 moins le reste par
+  // 97, jamais par le module, et confrontée à celle calculée à la main.
+  const cle = (corps: string) => String(97 - Number(BigInt(corps) % 97n)).padStart(2, '0')
+  const groupe = (corps: string) =>
+    [corps.slice(0, 1), corps.slice(1, 3), corps.slice(3, 5), corps.slice(5, 7), corps.slice(7, 10), corps.slice(10, 13), cle(corps)].join(' ')
+
+  it('les mois 30, 42, 50 et 51, bornes des plages du cahier de la DSN, sont reconnus', () => {
+    const corps = { 30: '1853075999123', 42: '1854275999123', 50: '1855075999123', 51: '1855175999123' }
+    expect(Object.values(corps).map(cle)).toEqual(['37', '35', '66', '82'])
+    for (const c of Object.values(corps)) {
+      expect(groupe(c)).toMatch(/^1 85 \d\d 75 999 123 \d\d$/)
+      expect(UN(groupe(c)), groupe(c)).toBe(1)
+      expect(UN(c + cle(c)), c).toBe(1)
+    }
+  })
+
+  it('un corps qui finit par cinq 9 exactement (commune 099, rang 999) est reconnu ; six 9 ne le sont pas', () => {
+    const corps = '1920375099999'
+    expect(cle(corps)).toBe('69')
+    expect(UN('1 92 03 75 099 999 69')).toBe(1)
+    expect(UN('192037509999969')).toBe(1)
+    expect(UN(groupe('1920375999999'))).toBe(0)
+  })
+
+  it('des groupes mêlés au sixième séparateur (un point, puis des espaces ; des points, puis une espace) ne sont pas un numéro', () => {
+    expect(cle(INSEE)).toBe('50')
+    expect(UN('1 21 12 77 131.232 50')).toBe(0)
+    expect(UN('1.21.12.77.131 232.50')).toBe(0)
+    // Le même numéro, un seul séparateur : reconnu (le cas témoin).
+    expect(UN('1.21.12.77.131.232.50')).toBe(1)
+  })
+})
