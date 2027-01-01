@@ -671,6 +671,18 @@ describe('les périodes', () => {
 
   // EREP-COUV-Q1 (A) : par décade, puis par mois à partir du 15 octobre — le mois d’octobre, qui contient le jour du
   // changement, se montre « à cheval, à trancher », sans contenu ni geste.
+  // ereporting-ecran#1 (relecture du 01/01/2027) : le null d'un régime confirmé sur les débits se prenait pour une absence, et la
+  // fréquence du statut d'aujourd'hui (l'option décochée depuis) faisait dire « Aucune période n'a encore commencé ».
+  it('un régime confirmé sur les débits, l’option décochée depuis : aucun paiement n’est à déclarer, jamais « aucune période »', async () => {
+    monde({ s: sources({
+      regimes: lu([regime({ depuis: '2027-09-01', tva_sur_debits: true, frequence_paiements: null })]),
+    }) })
+    await monter({ dossier: dossier({ tva_sur_debits: false }) })
+    await act(async () => { fireEvent.click(bouton(/^Paiements de ces ventes/) as HTMLElement) })
+    expect(paragraphe(phrase('Sur option pour la TVA sur les débits, le dossier n’a pas de données de paiement à déclarer.')).length).toBeGreaterThan(0)
+    expect(screen.queryByText(phrase('Aucune période n’a encore commencé pour ce dossier.'))).toBeNull()
+  })
+
   it('une période à cheval sur deux régimes se montre, dite à trancher, sans aucun geste', async () => {
     monde({ s: sources({
       regimes: lu([

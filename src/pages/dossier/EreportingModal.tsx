@@ -470,7 +470,11 @@ function phraseSansPeriode(objet: ObjetEreporting, dossier: DossierEreporting, r
   if (regimes.every((r) => r.retire_le != null) && propose == null) {
     return 'Le statut de TVA du dossier est à préciser (onglet TVA) : sans lui, ni le rythme ni les périodes de ses déclarations ne se savent.'
   }
-  if (objet === 'paiements' && (regimesActifs(regimes, dossier.id).at(-1)?.frequence_paiements ?? propose?.frequence_paiements) == null) {
+  // Le null d'un régime confirmé veut dire « option pour les débits » : la fréquence proposée par le statut d'aujourd'hui ne
+  // se lit qu'en l'absence de régime actif (ereporting-ecran#1, relecture du 01/01/2027 ; `??` prenait ce null pour une absence).
+  const dernier = regimesActifs(regimes, dossier.id).at(-1)
+  const frequenceDesPaiements = dernier ? dernier.frequence_paiements : propose?.frequence_paiements
+  if (objet === 'paiements' && frequenceDesPaiements == null) {
     return 'Sur option pour la TVA sur les débits, le dossier n’a pas de données de paiement à déclarer.'
   }
   return 'Aucune période n’a encore commencé pour ce dossier.'
